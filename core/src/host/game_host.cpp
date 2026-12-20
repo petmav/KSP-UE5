@@ -658,6 +658,7 @@ GameHost::Impl::Flight::~Flight() {
     // StartAndFocusVessel before HighLogic.LoadScene; the sim's destructor resets them)
     FlightDriver::host = FlightDriver::Host{};
     driver.reset();
+    ShipConstruction::env.CurrentGame = nullptr;  // the host's game outlives no scene: a later spawn must not reach it through this pointer
     FlightInputHandler::host = FlightInputHost{};
     if (bubble) bubble->SetFlightInputHandler(nullptr);
     fih.OnDestroy();
@@ -860,13 +861,17 @@ void GameHost::Impl::Flight::Awake() {
         LaunchPlacement lp;
         lp.rootPosition = root->partTransform.position;
         lp.rootRotation = root->partTransform.rotation;
+        // HighLogic.CurrentGame read live (ShipConstruction.cs:349): FlightDriver.Start's Game.Load (scene_drivers.cpp) has replaced and
+        // freed the game the scene started with, so the pointer set before driver->Start() would dangle (launchID++ into freed memory)
         Game* game = HighLogic::CurrentGame();
+        ShipConstruction::env.CurrentGame = game;
         owned.push_back(ShipConstruction::AssembleForLaunch(ship, FlightDriver::LaunchSiteName, "Launch Pad", FlightDriver::newShipFlagURL, *game, im.launchManifest.get(), lp));
     };
     ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();
     levelFrame0 = Time::frameCount;
     driver->Awake();
     driver->Start();
+    ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();  // after Game.Load: the live game, not the freed one
     // the new vessel(s) enter the scene; loaded ones (a resumed flight) enter through the bubble's own Vessel.Load
     for (std::unique_ptr<Vessel>& v : owned) EnterScene(*v);
     // StageManager (the flight scene's StageManager MonoBehaviour) and QuickSaveLoad

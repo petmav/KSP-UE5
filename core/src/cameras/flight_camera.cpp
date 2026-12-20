@@ -425,11 +425,14 @@ void FlightCamera::LateUpdate() {
         if (GameSettings::CAMERA_ORBIT_RIGHT->GetKey()) nextMove.y = f32store(-1.0 * fx(UnscaledDeltaTime()));
     }
     FoRlerp = Mathf::Clamp01(f32store(fx(FoRlerp) + fx(UnscaledDeltaTime()) * fx(orientationSharpness)));
+    // updateFoR(GetChaseFoR(v), FoRlerp): C# evaluates the arguments left to right, and GetChaseFoR resets FoRlerp on a chase-mode
+    // change (FlightCamera.cs:852); C++ leaves the order unspecified (GCC and MSVC read FoRlerp first), so the frame is computed
+    // before FoRlerp is read
     switch (mode) {
         case Modes::AUTO: {
             switch (autoMode) {
-                case Modes::ORBITAL: updateFoR(GetCameraFoR(FoRModes::OBT_ABS), FoRlerp); break;
-                case Modes::FREE: updateFoR(GetCameraFoR(FoRModes::SRF_NORTH), FoRlerp); break;
+                case Modes::ORBITAL: { const Quaternionf f = GetCameraFoR(FoRModes::OBT_ABS); updateFoR(f, FoRlerp); } break;
+                case Modes::FREE: { const Quaternionf f = GetCameraFoR(FoRModes::SRF_NORTH); updateFoR(f, FoRlerp); } break;
                 default: break;
             }
             const Modes autoModeForVessel = GetAutoModeForVessel(av);
@@ -441,24 +444,24 @@ void FlightCamera::LateUpdate() {
             break;
         }
         case Modes::FREE:
-            updateFoR(GetCameraFoR(FoRModes::SRF_NORTH), FoRlerp);
+            { const Quaternionf f = GetCameraFoR(FoRModes::SRF_NORTH); updateFoR(f, FoRlerp); }
             break;
         case Modes::ORBITAL: {
             const double radar = E().radarAltitude ? E().radarAltitude(av) : av->radarAltitude;
             if (radar < 2000.0)
                 setMode(static_cast<Modes>((static_cast<int>(mode) + 1) % 4));
             else
-                updateFoR(GetCameraFoR(FoRModes::OBT_ABS), FoRlerp);
+                { const Quaternionf f = GetCameraFoR(FoRModes::OBT_ABS); updateFoR(f, FoRlerp); }
             break;
         }
         case Modes::CHASE:
-            updateFoR(GetChaseFoR(av), FoRlerp);
+            { const Quaternionf f = GetChaseFoR(av); updateFoR(f, FoRlerp); }
             break;
         case Modes::LOCKED:
             if (IsEVA(av))
                 setMode(Modes::FREE);
             else
-                updateFoR(GetCameraFoR(FoRModes::SHP_REL), FoRlerp);
+                { const Quaternionf f = GetCameraFoR(FoRModes::SHP_REL); updateFoR(f, FoRlerp); }
             break;
     }
     if (FoRlerp != 1.0f) SetCamCoordsFromPosition(cam.position());

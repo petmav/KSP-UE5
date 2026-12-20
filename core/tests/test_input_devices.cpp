@@ -1,5 +1,6 @@
 // WP-50 unit tests, part 3: Mouse, SpaceNavigator, InputSettings listen session, TrackIR.Settings, axis speed multipliers.
 #include "input_test_support.hpp"
+#include <filesystem>
 
 using namespace ksp;
 using json = nlohmann::json;
@@ -365,6 +366,11 @@ TEST_CASE("WP-50 GameSettings: axis incremental speed multipliers, collapsed PAW
 TEST_CASE("WP-50 GameSettings: ResetSettings / SaveSettingsOnNextGameSave / ApplySettings host hooks") {
     InputFixture fixture;
     GameSettings::host = {};
+    // ResetSettings / OnGameSave write configFilePath: point it at a scratch file, never at the settings.cfg of a game root an earlier
+    // case's GameSettings.Awake left there (it would land in testdata/ and be parsed by every later Awake)
+    const std::string savedPath = GameSettings::configFilePath;
+    const std::filesystem::path scratch = std::filesystem::temp_directory_path() / "kspcore_wp50_reset_settings.cfg";
+    GameSettings::configFilePath = scratch.string();
     int applied = 0, presets = 0;
     GameSettings::host.applySettings = [&] { ++applied; };
     GameSettings::host.createDefaultPresetList = [&] { ++presets; };
@@ -390,4 +396,7 @@ TEST_CASE("WP-50 GameSettings: ResetSettings / SaveSettingsOnNextGameSave / Appl
     CHECK(written == 2);
     events::GameEvents::OnGameSettingsWritten.Remove(&w, &W::On);
     GameSettings::host = {};
+    GameSettings::configFilePath = savedPath;
+    std::error_code ec;
+    std::filesystem::remove(scratch, ec);
 }
