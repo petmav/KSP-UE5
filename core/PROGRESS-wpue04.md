@@ -12,8 +12,10 @@ Branch `wpue04` from main `54fab965`, worktree `/root/wt/wpue04`. Implementer (c
    Finding: Unity's native LookRotation with a degenerate up vector is NOT identity in the game (15 of 49 C3 rows), and
    eulerAngles differs from the documented geometrictools formulation (13 of 56 + 1 of 4 C3 rows; up to 0.1 deg near +-90 pitch).
    Both are pre-existing core natives (WP-40), shared with other gates: not changed here, documented.
-4. Gate `tests/test_hud_view.cpp` (5 cases). In progress.
-5. STATUS / README / progress.csv / full suite / pr_review. Pending.
+4. Gate `tests/test_hud_view.cpp` (5 cases): all pass (numbers in STATUS.md). Done. Bug found by the live case: `CelestialBody::transformUp`
+   is never set in core; the navball now derives the body's transform.up from `rotation` (CelestialBody.cs:558).
+5. STATUS / README / progress.csv (0.5) / check_cites aliases. Done. Fresh suite, random-order runs, pr_review: see STATUS.md
+   "Verification".
 
 ## Remaining (next package step, the C ABI)
 See core/STATUS.md "WP-UE-04", section "Remaining ABI step".

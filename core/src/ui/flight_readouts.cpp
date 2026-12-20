@@ -11,7 +11,7 @@
 
 namespace ksp::KSP::UI::Screens {
 
-// uGUITumblerObject.cs:21 TumbleTo
+// KSP/UI/Screens/uGUITumblerObject.cs:21 TumbleTo
 void uGUITumblerObject::TumbleTo(double n, int tumble) {
     n = dotnet::Math::Floor(std::fmod(n, 10.0));  // std-math-ok: C# % on doubles is the exact IEEE fmod
     tgtRot = 36.0 * n;
@@ -26,7 +26,7 @@ void uGUITumblerObject::TumbleTo(double n, int tumble) {
     N = n;
 }
 
-// uGUITumblerObject.cs:43 UpdateDelta (the label strings are prefab data: published are the index and the offset it computes)
+// KSP/UI/Screens/uGUITumblerObject.cs:43 UpdateDelta (the label strings are prefab data: published are the index and the offset it computes)
 void uGUITumblerObject::UpdateDelta(float deltaTime, float sharpness) {
     const double k = static_cast<double>(f32store(fx(sharpness) * fx(deltaTime)));
     if (k > 1.0) {
@@ -39,7 +39,7 @@ void uGUITumblerObject::UpdateDelta(float deltaTime, float sharpness) {
     labelOffset = currRot - static_cast<double>(f32store(fx(static_cast<float>(num)) * 36.0));
 }
 
-// Tumbler.cs:30 TumblerObject.TumbleTo
+// KSP/UI/Screens/Tumbler.cs:30 TumblerObject.TumbleTo
 void Tumbler::TumblerObject::TumbleTo(double n, TumbleDirection tumble) {
     n = dotnet::Math::Floor(std::fmod(n, 10.0));  // std-math-ok: C# % on doubles is the exact IEEE fmod
     tgtRot = 36.0 * n;
@@ -54,7 +54,7 @@ void Tumbler::TumblerObject::TumbleTo(double n, TumbleDirection tumble) {
     N = n;
 }
 
-// Tumbler.cs:52 TumblerObject.Update
+// KSP/UI/Screens/Tumbler.cs:52 TumblerObject.Update
 void Tumbler::TumblerObject::Update(float deltaTime, float sharpness) {
     const double k = static_cast<double>(f32store(fx(sharpness) * fx(deltaTime)));
     if (k > 1.0) {
@@ -65,7 +65,7 @@ void Tumbler::TumblerObject::Update(float deltaTime, float sharpness) {
     localRotation = UnityNative::Euler(Vector3f(static_cast<float>(0.0 - currRot), 0.0f, 0.0f));
 }
 
-// Tumbler.cs:92 Awake
+// KSP/UI/Screens/Tumbler.cs:92 Awake
 Tumbler::Tumbler(int digits, bool hasUnitTumbler) {
     currValue = 0.0;
     tumblers.assign(static_cast<size_t>(digits), TumblerObject{});
@@ -73,14 +73,14 @@ Tumbler::Tumbler(int digits, bool hasUnitTumbler) {
     if (hasUnitTumbler) unitTumbler.emplace();
 }
 
-// Tumbler.cs:106 LateUpdate
+// KSP/UI/Screens/Tumbler.cs:106 LateUpdate
 void Tumbler::LateUpdate(float deltaTime) {
     int num = static_cast<int>(tumblers.size());
     while (num-- > 0) tumblers[static_cast<size_t>(num)].Update(deltaTime, sharpness);
     if (unitTumbler) unitTumbler->UpdateDelta(deltaTime, sharpness);
 }
 
-// Tumbler.cs:121 SetValue
+// KSP/UI/Screens/Tumbler.cs:121 SetValue
 void Tumbler::SetValue(double val) {
     double num = dotnet::Math::Abs(val);
     if (unitTumbler) {
@@ -147,7 +147,7 @@ std::optional<double> AltitudeTumbler::TumblerValue(bool ready, double radarAlti
     return altitude * altitudeMultiplier;
 }
 
-// VerticalSpeedGauge.cs:107 LateUpdate
+// VerticalSpeedGauge.cs:26 LateUpdate
 void VerticalSpeedGauge::LateUpdate(bool ready, double verticalSpeed) {
     if (!ready) return;
     if (sinkRateLEDOn) {

@@ -19,7 +19,7 @@ OrbitRendererBase::OrbitRendererBase()
       sampleE(orbitPoints.size()),
       points3(static_cast<size_t>(GetSegmentCount(sampleResolution))) {}
 
-// OrbitRendererBase.cs:444 GetSegmentCount
+// OrbitRendererBase.cs:443 GetSegmentCount
 int OrbitRendererBase::GetSegmentCount(double sampleResolution_) { return 360 / dotnet::ConvToInt32(sampleResolution_) + 1; }
 
 // ScaledSpace.cs:28 InverseScaleFactor => 1f / Instance.scaleFactor
@@ -51,7 +51,7 @@ void OrbitRendererBase::UpdateSpline(const Orbit& orbit) {
             orbitPoints[static_cast<size_t>(i)] = orbit.getPositionFromEccAnomalyWithSemiMinorAxis(st + itv * static_cast<double>(i), semiMinorAxis);
         }
     }
-    // ScaledSpace.cs:139 LocalToScaledSpace(Vector3d[], List<Vector3>): double num2 = InverseScaleFactor; point * num2 - totalOffset
+    // (ScaledSpace.cs:139) LocalToScaledSpace(Vector3d[], List<Vector3>): double num2 = InverseScaleFactor; point * num2 - totalOffset
     const double num2 = static_cast<double>(InverseScaleFactor());
     for (size_t i = 0; i < orbitPoints.size(); i++) points3[i] = (orbitPoints[i] * num2 - totalOffset).ToVector3f();
     if (orbit.eccentricity < 1.0) {
@@ -103,12 +103,12 @@ std::string OrbitRendererBase::peNodeCaption(const Orbit& orbit) {
     return Localizer::Format("#autoLOC_6002408", {career::FormatNumber(orbit.PeA(), "N0"), Localizer::Format("#autoLOC_7001411")});
 }
 
-// OrbitRendererBase.cs:713 objectNode_OnUpdateCaption, an orbiting vessel: Localizer.Format("#autoLOC_196899", orbit.vel.magnitude.ToString("0.0"))
+// OrbitRendererBase.cs:683 objectNode_OnUpdateCaption, an orbiting vessel (:713): Localizer.Format("#autoLOC_196899", orbit.vel.magnitude.ToString("0.0"))
 std::string OrbitRendererBase::vesselCaptionLine1(const Orbit& orbit) {
     return Localizer::Format("#autoLOC_196899", {career::FormatNumber(orbit.vel.magnitude(), "0.0")});
 }
 
-// OrbitRendererBase.cs:714 Localizer.Format("#autoLOC_196900", orbit.altitude.ToString("N0"))
+// OrbitRendererBase.cs:683 objectNode_OnUpdateCaption, an orbiting vessel (:714): Localizer.Format("#autoLOC_196900", orbit.altitude.ToString("N0"))
 std::string OrbitRendererBase::vesselCaptionLine2(const Orbit& orbit) {
     return Localizer::Format("#autoLOC_196900", {career::FormatNumber(orbit.altitude, "N0")});
 }

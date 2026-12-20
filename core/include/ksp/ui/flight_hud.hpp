@@ -237,7 +237,7 @@ public:
     double st = 0.0, end = 0.0, rng = 0.0, itv = 0.0;
 
     OrbitRendererBase();
-    static int GetSegmentCount(double sampleResolution);  // :444
+    static int GetSegmentCount(double sampleResolution);  // :443
     float InverseScaleFactor() const;                     // ScaledSpace.cs:28
     Vector3d LocalToScaledSpace(const Vector3d& p) const; // ScaledSpace.cs:120
     void UpdateSpline(const Orbit& orbit);                // :276

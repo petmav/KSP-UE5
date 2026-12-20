@@ -85,7 +85,17 @@ NAME_ALIAS = {
               "UpdateSurfaceSpeeds": "UpdatePosVel", "ApplyFlightIntegratorAtmosphere": "FixedUpdate"}
 # WP-40b: EditorToolsUI members ported into EditorLogic under tools* names
 NAME_ALIAS.update({"toolsSetMode": "SetMode", "toolsUpdate": "Update", "toolsOnEditorPartEvent": "onEditorPartEvent"})
-NAME_ALIAS.update({"~TimeWarp": "OnDestroy"})  # wpfix9: the C++ destructor is the MonoBehaviour OnDestroy (TimeWarp.cs:699)
+NAME_ALIAS.update({"~TimeWarp": "OnDestroy"})
+# WP-UE-04: the HUD / map view-models name their ports after what they return (the C# MapNode callbacks, the Awake / Start bodies of
+# the constructors, SetVectorAlphaTint's opacity, AltitudeTumbler.LateUpdate's tumbler value)
+NAME_ALIAS.update({"VectorAlphaTint": "SetVectorAlphaTint", "ascNodePosition": "ascNode_OnUpdatePosition",
+                   "descNodePosition": "descNode_OnUpdatePosition", "apNodePosition": "apNode_OnUpdatePosition",
+                   "peNodePosition": "peNode_OnUpdatePosition", "ascNodeCaption": "ascNode_OnUpdateCaption",
+                   "descNodeCaption": "descNode_OnUpdateCaption", "apNodeCaption": "apNode_OnUpdateCaption",
+                   "peNodeCaption": "peNode_OnUpdateCaption", "vesselCaptionLine1": "objectNode_OnUpdateCaption",
+                   "vesselCaptionLine2": "objectNode_OnUpdateCaption", "apIconVisible": "ApNode_OnUpdateIcon",
+                   "peIconVisible": "PeNode_OnUpdateIcon", "TumblerValue": "LateUpdate", "Tumbler": "Awake",
+                   "OrbitRendererBase": "Start"})  # wpfix9: the C++ destructor is the MonoBehaviour OnDestroy (TimeWarp.cs:699)
 CITE = re.compile(r"^(\s*)// (?:([A-Za-z0-9_/]+)\.cs)?:(\d+)\b")
 FUNC = re.compile(r"(\w+)::(~?\w+)\s*\(")
 

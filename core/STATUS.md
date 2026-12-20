@@ -8074,3 +8074,137 @@ Gates for the colours:
 - **Not independently gated: the colour maths itself** (the Lerp, the noise blend, the products with the deltas). It is the C++ on both sides of the comparison. There is no in-game capture of quad colours (the capture list already asks for a quad mesh at the pad). Evidence so far: the Unreal test `KspUe5.Terrain.PadQuads` (mean colour 42 / 59 / 69 of 255 over the pad's 480 quads, range up to 255, none black) and the screenshot `ue5/slice/shots/wpue11_terrain_pad.png` (green hills, grey-brown mountains, pale KSC flats).
 
 **Still not ported: the other four colour mods** (`PQSMod_VertexColorMap`, `PQSMod_VertexColorMapBlend`, `PQSMod_HeightColorMap`, `PQSMod_VertexSimplexNoiseColor`; they exist only as prefab data rows). Per `data/terrain/pqs_prefab.json` Kerbin, Minmus, Laythe and Eeloo colour their terrain through `PQSLandControl` alone, so their colours are complete; the Mun, Moho, Eve, Duna, Ike, Vall, Bop, Tylo, Gilly, Pol and Dres have one or two of the four enabled and will be coloured incompletely until those are ported (the host builds only Kerbin's sphere today). The reference's `LandControlColors` check "no mod before changed r, g, b" holds for the Mun only because neither side runs `PQSMod_VertexColorMap` (order 10).
+
+## WP-UE-04: HUD and map view-models in core, first part (branch `wpue04`, from main `54fab965`)
+
+State: the navball, the maneuver marker, the speed / altitude / vertical speed readouts and the map view's orbit line with its Ap / Pe /
+AN / DN nodes are ported and gated; the staging stack, resource totals, screen messages, SOI / encounter markers, the burn-time UI and the
+C ABI exposure are not started (list below). `analysis/tiering/progress.csv` WP-UE-04 = 0.5. Nothing in `include/kspcore/`, `src/capi/`
+or `src/host/` changed (WP-UE-03 owns them this wave).
+
+### What is in
+
+| piece | files | KSP source |
+|---|---|---|
+| NavBall: navball rotation (`relativeGymbal`), attitude / offset gymbals (incl. the EVA camera branch), the 8 marker vectors (prograde / retrograde, normal / anti-normal, radial in / out, target / anti-target) with KSP's activity tests (they read the PREVIOUS frame's localPosition) and SetVectorAlphaTint's opacity, the heading text | `include/ksp/ui/flight_hud.hpp`, `src/ui/navball.cpp` | `KSP/UI/Screens/Flight/NavBall.cs:93-238` |
+| NavBallBurnVector, the maneuver-marker part: vectorProgr, the off-ball indication arrow (position, `Quaternion.Euler` rotation), `dVremaining`, the dV readout text | `src/ui/navball.cpp` | `NavBallBurnVector.cs:173-262`, `:282-324`, `:329` |
+| SpeedDisplay: mode title and alignment (`displayDescription`), `Math.Round(GetDisplaySpeed(), 1)` as "0.0" + `#autoLOC_180095` | `src/ui/navball.cpp` | `SpeedDisplay.cs:26-79`, `FlightGlobals.cs:14-19` |
+| Tumbler (digit drums), uGUITumblerObject (unit drum: state, label index and offset), AltitudeTumbler (ASL / AGL switch, DEFAULT shown and written back as ASL, the value fed to the tumbler), VerticalSpeedGauge (sink-rate LED hysteresis, gauge value) | `src/ui/flight_readouts.cpp` | `KSP/UI/Screens/Tumbler.cs`, `uGUITumblerObject.cs`, `AltitudeTumbler.cs:70-167`, `VerticalSpeedGauge.cs:26` |
+| OrbitRendererBase: UpdateSpline (180 samples at E = i * 2 deg, the hyperbola's `[-acos(-1/e), acos(-1/e)]` range), the scaled-space line (`LocalToScaledSpace`, `InverseScaleFactor` = 1f / 6000f, `totalOffset` as an input), the node positions and captions of Ap / Pe / AN / DN, the orbiting vessel's caption lines, the Ap / Pe icon flags | `src/ui/orbit_renderer_view.cpp` | `OrbitRendererBase.cs:217-310`, `:443`, `:683-714`, `:848-905`, `ScaledSpace.cs:28`, `:120`, `:139` |
+| The live path: `ksp::ui::GatherNavBallInput` (FlightGlobals / the active vessel / its ReferenceTransform / the main body -> `NavBallInput`) and `ksp::ui::UpdateFlightHud(FlightHudView&, realDeltaTime)` (every view-model of one frame in the C#'s order) | `src/ui/hud_gather.cpp` | the reads of the classes above |
+
+The body's `transform.up` the navball needs is `(Quaternion)CelestialBody.rotation * Vector3.up` (`CelestialBody.cs:558` assigns the
+transform's rotation); `CelestialBody::transformUp` is never set in core (zero) and is not used.
+
+### Gate (`tests/test_hud_view.cpp`, 5 cases; `tools/wpue04/hud_reference.py` + `hud_ref_math.py` -> `tests/data/wpue04_reference.json`)
+
+The reference is independent Python written from the same C# (no kspcore import, never fed a C++ output): its own Mono-rule Vector3 /
+Quaternion maths, its own Unity natives (Euler, AngleAxis, Inverse, LookRotation, eulerAngles) checked against the in-game C3 capture,
+Mono's NumberFormatter rounding, `Math.Round(x, 1)`, and the stock en-us `dictionary.cfg`. Inputs: every number is a recorded game value
+(C3 quaternions; C8 positions, velocities, orbit elements and Planetarium.Zup; C10 surface velocities; C6 altitudes and frame times;
+body radii from `harness/golden/body_catalog`); the way they are combined into one navball state is a fixed rule in `navball_states()`
+(the combinations are synthetic, the numbers are not). The C++ reads the inputs from the JSON and compares every output.
+
+| test case | rows | compared | result |
+|---|---|---|---|
+| navball, maneuver marker, speed display | 513 states (6 C8 probes, every 5th sample; 715 active markers, 224 off-ball arrows, 145 distinct headings) | 34,371 values (rotation, gymbals, 8 markers x active / position / opacity, heading, burn vector, dV, readout, speed title / alignment / text) | **0 ULP, 0 mismatches**; the arrow rotation (`Quaternion.Euler`, ucrtbase sinf / cosf): 2,052 components, 2,046 bit-exact, max abs difference 2.98e-8 (bound 2^-22, see below) |
+| altimeter drums and vertical speed | 4 tumbler runs (6 + unit, 5, 7 + unit, 4 + unit drums), 3,000 steps; 1,350 vertical-speed steps | 71,400 values (fed value, drum tgtRot / currRot / N, unit drum, label index / offset, negative flag, LED, gauge value) | **0 ULP, 0 mismatches**; the drum rotations (`Quaternion.Euler(-currRot, 0, 0)`): 66,000 components, 65,974 bit-exact, max abs difference 5.96e-8 |
+| map view | 116 C8 orbits (incl. 2 hyperbolic probes, Mun and Sun patches) | 1,685 values (captions Ap / Pe / AN / DN, vessel caption lines, icon flags, InverseScaleFactor, drawEnd, sample anomalies of ellipses) + 20,880 samples | **0 mismatches**; every orbit sample, scaled point and Ap / AN node position equal (bit for bit) to the `Orbit` evaluation at its anomaly; the hyperbola range st / end / itv and its anomalies (Math.Acos, VS2013 CRT): 2,013 values, 703 bit-exact, max 3 ULP of the range end (bound 4) |
+| natives | C3 rows | core's natives with the same per-function outcome as the reference's | Euler 56 / 56, AngleAxis 84 / 84, Inverse 60 / 60 equal to the game; LookRotation(fwd, up) 34 / 49 (all 15 others have a zero, tiny or parallel up vector), LookRotation(fwd) 6 / 7; eulerAngles 43 / 56 + 3 / 4 (see Findings) |
+| live HUD | PhysProf-M2 launched from the KSC pad through `ksp::host::GameHost`, 400 frames, `UpdateFlightHud` every frame | speed text = the rounded `GetDisplaySpeed()`, altitude value = `Vessel.altitude`, heading text = its formula, 8 x 180 map samples of the active orbit equal to the Orbit evaluations, prograde marker on the ball in the climb | pass (314.8 m, 63.8 m/s after 400 frames) |
+
+The bounded leaves: Unity's native sinf / cosf (ucrtbase) and System.Math.Acos (the VS2013 CRT) are not correctly rounded; on Windows the
+reference calls them through ctypes (the JSON then says `"libm": "crt"` and the test compares those leaves exactly), on Linux it uses the
+host's correctly rounded functions (`"libm": "host"`, committed file) and the test bounds them (2^-22 absolute for unit-quaternion
+components, 4 ULP of the hyperbola's range end). Nothing a player reads goes through them: the texts, the navball rotation and the marker
+vectors are exact either way. Mutation check: moving SetVectorAlphaTint's 0.65 to 0.66 in `navball.cpp` fails the navball case with 22
+mismatches (restored).
+
+Data files: `tests/data/wpue04_reference.json` sha256 `3a8610f6d12e0ea3ea037bbcb9c6b29256fcf028ddecb1f71e18c33dcb76d52a` (3.8 MB),
+written by `python3 -I core/tools/wpue04/hud_reference.py` from `harness/captures/out/math_shim_native.json` (`65d636c1...`),
+`harness/captures/out2/orbit_rails_ingame.json` (`5d3fea5c...`), `out2/aero_forces_vessel.json` (`3ebfc304...`), `out2/thermal_step.json`
+(`30a0510e...`), `harness/golden/body_catalog/body_catalog.json` (`bc25e635...`) and the mirror's `Squad/Localization/dictionary.cfg`;
+the file records all six paths and full sha256 values under `origin`.
+
+### Findings
+
+- **Unity's native eulerAngles is not the geometrictools YXZ decomposition** core implements (`UnityNative::EulerAngles`, WP-40): the C3
+  capture's 60 eulerAngles rows differ in 14, by up to 3.8e-6 deg away from the poles and up to 0.1 deg within ~0.1 deg of +-90 deg pitch
+  (Unity returns 89.905 where the 0.999 fudge gives 90), and once by 1.7 deg for a non-unit quaternion. The navball heading text is this
+  function's y as "000", so it can differ from KSP's near a .5 boundary and **on the pad** (a vertical rocket is at the pole): the live
+  test reads "000" on the pad with core's formulation; what KSP shows there is UNVERIFIED (a capture of the navball heading on the pad,
+  or of eulerAngles near the poles, would settle it). Not changed here: the function is shared with WP-24 / WP-40 gates.
+- **Unity's native LookRotation with a degenerate up vector is not the identity**: the game returns a rotation from forward (15 of the 49
+  C3 rows: up zero, tiny or parallel to forward). Core and the reference return identity there. The navball's up is never degenerate.
+- `CelestialBody::transformUp` stays zero in core (the shell was meant to fill it); the HUD derives `transform.up` from `rotation`.
+- The script order of Tumbler.LateUpdate and AltitudeTumbler.LateUpdate inside one frame is not in the decompile; both sides and
+  `UpdateFlightHud` advance the drums, then feed the new value.
+- `(double)(sharpness * deltaTime)` in the drums is rounded to float before the widening (the README's "casts round" rule).
+
+### Not done (remaining for WP-UE-04)
+
+- Staging stack model (`StageManager` / `StageGroup` / `StageIcon` UI state), resource totals (the flight resource panel), the
+  ScreenMessages queue (`ScreenMessages.cs`, `ScreenMessage.cs`), the throttle / G gauges.
+- The map view's patched-conic part: SOI exit / encounter markers and the patches after the first (`PatchRendering.cs`,
+  `PatchedConicRenderer.cs`), OrbitTargeter (closest approach markers), the line opacity (`SplineOpacityUpdate`, needs the map camera
+  distance: WP-UE-03), `CanDrawAnyIcons` (MapViewFiltering, DiscoveryInfo), the object node caption of other situations.
+- NavBallBurnVector's burn time (`CalculateBurnTime`), dV stage markers, burn-before percentage, the buttons and the timers' texts.
+- `Vectrosity` fills the line's point list before UpdateSpline writes it (inferred: the C# indexes `points3[i]` of a list created with a
+  capacity only); `points3` is sized to `GetSegmentCount`.
+- Prefab values not extracted: the navball's serialized fields (initialisers kept), the initial marker positions (zero), the altimeter's
+  digit count and unit drum (FlightHudView uses 6 + unit as a PLACEHOLDER), the drums' label strings, the gauges' needle geometry.
+- The C ABI exposure (below) and the host's per-frame call.
+
+### Remaining ABI step (one small package; `src/capi/` and `include/kspcore/` were WP-UE-03's this wave)
+
+1. `src/host/`: `GameHost` owns a `ksp::ui::FlightHudView` for the FLIGHT scene (created at scene load, reset at teardown) and calls
+   `ksp::ui::UpdateFlightHud(view, realDeltaTime)` after the bubble's LateUpdate (the end of the frame's LateUpdate phase);
+   `realDeltaTime` = the input frame's `real_time_since_startup` difference. Optional: `FlightHudView::activeOrbit` for every vessel /
+   body the map shows (one OrbitRendererBase per orbit).
+2. `include/kspcore/kspcore_view.h` (new, included from `kspcore_c.h`; ABI version stays 2, additive), every struct with a leading
+   `uint32_t struct_size`:
+   - `kspcore_navball_marker { uint8_t active; float local_position[3]; float opacity; }`
+   - `kspcore_navball_view { uint32_t struct_size; uint8_t valid; float rotation[4]; float attitude[4]; kspcore_navball_marker
+     markers[8]; /* prograde, retrograde, normal, anti-normal, radial in, radial out, target, anti-target */ char heading[16];
+     uint8_t maneuver_active, maneuver_vector_active, maneuver_arrow_active; float maneuver_vector[3], maneuver_arrow_position[3],
+     maneuver_arrow_rotation[4]; double maneuver_dv_remaining; char maneuver_readout[32]; }`
+   - `kspcore_readouts_view { uint32_t struct_size; uint32_t speed_mode; uint32_t speed_alignment; char speed_title[32];
+     char speed_text[32]; uint32_t altimeter_mode; uint8_t altitude_valid; double altitude_value; uint32_t drum_count;
+     kspcore_tumbler_drum drums[8]; uint8_t has_unit_drum; kspcore_tumbler_drum unit_drum; int32_t unit_label_index;
+     double unit_label_offset; uint8_t negative; double vertical_speed; uint8_t sink_rate_led; }` with
+     `kspcore_tumbler_drum { double tgt_rot, curr_rot, n; float local_rotation[4]; }`
+   - `kspcore_orbit_view { uint32_t struct_size; uint64_t vessel_id; uint32_t point_count; const double* points /* xyz, the
+     dominant-body frame (orbitPoints - dominant body position, D6) */; const double* sample_e; int32_t draw_end; double ap[3], pe[3],
+     an[3], dn[3] /* same frame, before the /6000 scaling */; uint8_t ap_visible, pe_visible; char ap_caption[64], pe_caption[64],
+     an_caption[64], dn_caption[64], caption_line1[64], caption_line2[64]; }`
+   - calls: `const kspcore_navball_view* kspcore_view_navball(const kspcore_sim*)`, `const kspcore_readouts_view*
+     kspcore_view_readouts(const kspcore_sim*)`, `uint32_t kspcore_view_orbits(const kspcore_sim*, const kspcore_orbit_view** out)`;
+     core-owned, valid until the next `kspcore_frame`; or one `kspcore_snapshot_view` field `const kspcore_hud_view* hud` that points at
+     the three.
+3. Commands (`kspcore_frame.h`): `KSPCORE_CMD_CYCLE_SPEED_MODE` (`SpeedDisplay.OnChangeMode` -> `FlightGlobals.CycleSpeedModes`),
+   `KSPCORE_CMD_ALTIMETER_MODE` (`AltitudeTumbler.ChangeAltimeterMode`); MAP_VIEW (reserved) switches `mapIsEnabled`.
+4. Gate: the pure-C ctest `capi.flight_slice` reads the views each frame and compares them with `FlightHudView` through the C++ twin
+   (same numbers bit for bit); `capi.flight_slice_twin`'s hash must stay `2c4ae66445a41c81` (the HUD only reads, except
+   `AltitudeTumbler.SetModeTumbler` writing DEFAULT -> ASL into `Vessel.altimeterDisplayState`, which KSP does too and which the hash does
+   not include: check).
+
+### Verification (this branch, Linux cloud VM, Clang, all numbers from my own runs)
+
+- `core/build` deleted, `./run_tests.sh -f` (linux-rel, `CMAKE_BUILD_PARALLEL_LEVEL=2`, ccache): the first fresh build failed in Jolt
+  only because ccache handed back the precompiled header of another worktree built at the same time (`/root/wt/wpue03`: "redefinition of
+  Hash<unsigned long>"); the Jolt PCH was rebuilt with `CCACHE_DISABLE=1` in the same fresh tree and the run continued: build 49 s,
+  ctest 310 s, **60 / 60 pass** (`unit.random_order.11 / 27 / 42` included; `capi.flight_slice_twin` 27 s, hash unchanged).
+- Whole unit binary `kspcore_tests --order-by=rand -rs=11` and `-rs=27`: **1,172 cases / 1,723,448 assertions, all pass** (each about
+  6 min). The 5 new cases: 5,262 assertions.
+- `g++ 13 -std=c++20 -fsyntax-only -Wall -Wextra` over `src/ui/*.cpp` and `tests/test_hud_view.cpp`: no warning in the new files.
+- `python3 -I core/tools/ci/pr_review.py --base main`: 0 failing checks; `tools/wp28/check_cites.py` over `src/ui/*.cpp` and
+  `include/ksp/ui/flight_hud.hpp`: 37 cites, 0 mismatches (NAME_ALIAS gained the view-model names, listed there).
+- Circularity: `hud_reference.py` reads only the captures, the body catalog and the dictionary; the C++ test reads the reference's
+  inputs and compares the reference's outputs; nothing the C++ computes is fed back into the reference.
+- The pre-existing `testdata/GameData-mirror/settings.cfg` written by `test_input_flight.cpp` during whole-binary runs was deleted after
+  each run (not committed).
+- Not run here: Windows MSVC, Unreal, any comparison with the running game's navball (no capture of the flight UI exists).
+
+### Commits (branch `wpue04`, from main `54fab965`)
+
+`26d15557` view-models, reference, gate; then this note (cites, docs, progress).
