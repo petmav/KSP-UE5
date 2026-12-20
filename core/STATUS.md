@@ -8138,6 +8138,22 @@ these natives (local) would settle them.
 - `CameraMouseLook.SetMouseLook(true)` locks ACTIONS_ALL, the editor pick / gizmo / reflow bits, KSC_FACILITIES, GUI and MAP_UI: while the
   mouse look is toggled on (\ key) the action groups do not fire. `kspcore_camera_info.mouse_look_locked` tells the shell to hide the cursor.
 - The map objects' scaled positions use the host's ScaledSpace with no offset (`totalOffset` 0): world position x (1 / 6000) as a float.
+- `updateFoR(GetChaseFoR(v), FoRlerp)`: C# evaluates arguments left to right and GetChaseFoR resets `FoRlerp` on a chase-mode change;
+  GCC (and MSVC) evaluate the C++ arguments right to left and passed the stale value (49 of 100 flight sessions failed the gate under GCC,
+  0 under Clang). Every `updateFoR` call now computes the frame into a local first. Checked with a local GCC 13 build: the four WP-UE-03
+  cases and `capi.camera` pass. A later port must keep C#'s left-to-right order wherever an argument has a side effect.
+- Two order leaks found by the `-rs=11` shuffle (the four new test cases moved the order), both older than this package, both fixed here:
+  - heap use after free in the host's flight start: `ShipConstruction::env.CurrentGame` was set before `FlightDriver.Start`, whose `Game.Load`
+    replaces and frees `HighLogic.CurrentGame`; `AssembleForLaunch`'s `launchID++` (ShipConstruction.cs:349) then wrote into freed memory, and
+    the pointer outlived the scene. A later `ContractSystem.ConstructShip` case (prebuilt_spawn's CurrentGameScope keeps a non-null pointer)
+    wrote through it into whatever reused the block: under `-rs=11` one triangle index of Kerbin/KSC#5898 object #339 in the WP-12c loader
+    case. Minimal failing set (ddmin): WP-UE-02 sim destroy, WP-12c materials, WP-38d ContractSystem.ConstructShip, WP-12c loader. A GCC
+    AddressSanitizer build (`-fsanitize=address`, local only) names the read and the free. The host now reads the live game at the spawn,
+    again after `driver->Start()`, and clears the pointer at scene end. The flight-slice hash is unchanged (Linux `bfba72423a073af8`).
+  - The WP-50 GameSettings cases (ResetSettings / OnGameSave, ParseCfg of an older file version) wrote `settings.cfg` to whatever
+    `GameSettings.configFilePath` an earlier host case's `Awake` left, i.e. into `testdata/GameData-mirror/` (an untracked file, with
+    `LANGUAGE = de-de`, that every later `Awake` parses). `InputFixture` now points the path at a scratch file in the temp directory and
+    restores it.
 
 ### Not done
 
@@ -8156,8 +8172,15 @@ these natives (local) would settle them.
 
 ### Verification
 
-See PROGRESS-wpue03.md for the run log: fresh suite, `--order-by=rand -rs=11` / `-rs=27`, `pr_review.py`.
+Own runs, Linux Clang `linux-rel` (see PROGRESS-wpue03.md):
+- fresh suite (`rm -rf core/build`, `./run_tests.sh -f`): 100% tests passed, 0 tests failed out of 61 (configure 1s, build 43s, test 224s);
+  capi.camera 1.50 s, unit.random_order.11 / 27 / 42 120.7 / 51.6 / 62.0 s, capi.flight_slice / _twin pass with the Linux hash `bfba72423a073af8` unchanged.
+- whole unit binary `--order-by=rand -rs=11` and `-rs=27`: 1171 / 1171 cases, 1,718,205 assertions passed each; no settings.cfg left in testdata/.
+- GCC 13 (+ AddressSanitizer, local only): the four WP-UE-03 cases, the WP-UE-02 cases and capi.camera pass with no ASan report; the
+  shuffled whole binary ran 801 of 1171 cases (the camera and host cases among them) with no ASan report before the run was cut off.
+- `g++ -fsyntax-only` over the changed .cpp: clean (the whole tree also compiled under GCC 13).
 
 ### Commits (branch `wpue03`)
 
-`c6d93f5a` the port and the reference gate; `b355f25f` host, snapshot, `kspcore_camera.h`, `capi.camera`; `21fc44b4` cite fixes, README rows; then this note.
+`c6d93f5a` the port and the reference gate; `b355f25f` host, snapshot, `kspcore_camera.h`, `capi.camera`; `21fc44b4` the cite-check alias;
+`7dfa5150` cite fixes, README rows, this section; then the argument-order fix, the two order-leak fixes, progress and this note.

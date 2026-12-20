@@ -12,5 +12,15 @@
 - Mutation checks (each restored): terrain localPitch clamp, chase 0.7 / 0.9 thresholds, terrainPitch max, ORBITAL radar switch,
   wobble, middle double click, map SmoothDamp dt: every one fails the gate.
 
-## Step 2: host wiring, snapshot, C ABI (`kspcore_camera.h`), capi test
-## Step 3: docs (STATUS, README), progress.csv, full verification
+## Step 2 (done): host wiring, snapshot, C ABI (`kspcore_camera.h`), capi test
+- Cameras composed by the flight scene in `game_host.cpp`; snapshot camera block (`valid` 1, mode, pose, FoV, map pose);
+  `kspcore_camera.h` (commands 32-39, `kspcore_camera_get`, `kspcore_camera_map_targets`); `capi.camera` (pure C).
+
+## Step 3 (done): docs, progress.csv, full verification
+- GCC: `updateFoR(GetChaseFoR(v), FoRlerp)` argument order (C# left to right) fixed; GCC 13 gate passes.
+- `-rs=11` shuffle: WP-12c loader failed. ddmin over the shuffled order: WP-UE-02 sim destroy, WP-12c materials, WP-38d
+  ContractSystem.ConstructShip, WP-12c loader. GCC ASan: heap use after free of `ShipConstruction::env.CurrentGame` (host flight start,
+  older than this package). Fixed in the host. Also the WP-50 GameSettings cases no longer write `settings.cfg` into testdata/ (`InputFixture` scratch path).
+- Fresh suite: 100% tests passed, 0 tests failed out of 61 (configure 1s, build 43s, test 224s).
+- Whole binary `--order-by=rand -rs=11` and `-rs=27`: 1171 / 1171 cases, 1,718,205 assertions passed each.
+
