@@ -715,7 +715,7 @@ void FlightCamera::OnVesselChange(Vessel* vessel, const PartTransform* systemRoo
 void FlightCamera::AdjustDistanceToFit(Vessel* vessel) {
     if (vessel == nullptr) return;
     const Vector3f vector = E().craftSize ? E().craftSize(vessel) : ShipConstruction::CalculateCraftSize(vessel->parts, vessel->rootPart);
-    // KSPCameraUtil.cs:29 GetDistanceToFit(objSize, cameraFOV)
+    // KSPCameraUtil.GetDistanceToFit(objSize, cameraFOV) (KSPCameraUtil.cs, line 29)
     const float fit = f32store(fx(Mathf::Max(vector.x, Mathf::Max(vector.y, vector.z))) * 0.5 *
                                (1.0 / fx(Mathf::Tan(f32store(fx(FieldOfView) * fx(Mathf::Deg2Rad) * 0.5)))));
     const float data = Mathf::Max(f32store(fx(fit) * fx(vesselSwitchBackoffFOVFactor) + fx(vesselSwitchBackoffPadding)), distance);
@@ -784,7 +784,7 @@ bool CameraMouseLook::GetMouseLook(bool arbitraryLock) {
     return mouseLocked;
 }
 
-// CameraMouseLook.cs:31
+// CameraMouseLook.cs:32
 void CameraMouseLook::SetMouseLook(bool mLock) {
     if (mLock && !mouseLocked) {
         InputLockManager::SetControlLock(ControlTypes::ACTIONS_ALL | ControlTypes::EDITOR_PAD_PICK_PLACE | ControlTypes::EDITOR_PAD_PICK_COPY |

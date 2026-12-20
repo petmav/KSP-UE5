@@ -12,7 +12,10 @@
 // The two UCRT-dependent natives (sinf / cosf in AngleAxis, Euler and Transform.RotateAround) are bound to the reference's formulation
 // (the correctly rounded double rounded to float) for the gate; a separate case bounds the production binding against it.
 #include <cmath>
+#include <algorithm>
+#include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <cstdint>
 #include <cstring>
 #include <fstream>

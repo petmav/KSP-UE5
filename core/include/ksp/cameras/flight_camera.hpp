@@ -157,71 +157,71 @@ public:
     const PartTransform* Target() const { return targetIsPivot ? nullptr : target; }  // :251 (null also while the pivot is the target)
 
     // ---- lifecycle --------------------------------------------------------------------------------------------------------------
-    void Awake();                          // :253
+    void Awake();                          // :245
     void Start();                          // :262
-    void Startup();                        // :297 (the coroutine body after `while (!FlightGlobals.ready) yield return null`)
-    void OnDestroy();                      // :321
+    void Startup();                        // :301 (the coroutine body after `while (!FlightGlobals.ready) yield return null`)
+    void OnDestroy();                      // :326
 
     // ---- targets ----------------------------------------------------------------------------------------------------------------
-    static void ClearTarget();                                       // :343
-    static void SetTarget(Vessel* vessel);                           // :351
-    static void SetTarget(Part* part);                               // :359
-    static void SetTarget(const PartTransform* transform);           // :367
-    void SetTargetNone();                                            // :375
-    void SetTargetVessel(Vessel* vessel);                            // :380
-    void SetTargetPart(Part* part);                                  // :385
-    void SetTargetTransform(const PartTransform* tgt);               // :390
-    void SetTarget(const PartTransform* tgt, TargetMode targetMode); // :395
-    // :400. `kind` says which object owns `tgt` (C#: target.GetComponent<Vessel>() / GetComponent<Part>()); `owner` is that object.
+    static void ClearTarget();                                       // :352
+    static void SetTarget(Vessel* vessel);                           // :360
+    static void SetTarget(Part* part);                               // :368
+    static void SetTarget(const PartTransform* transform);           // :376
+    void SetTargetNone();                                            // :384
+    void SetTargetVessel(Vessel* vessel);                            // :389
+    void SetTargetPart(Part* part);                                  // :394
+    void SetTargetTransform(const PartTransform* tgt);               // :399
+    void SetTarget(const PartTransform* tgt, TargetMode targetMode); // :404
+    // :409. `kind` says which object owns `tgt` (C#: target.GetComponent<Vessel>() / GetComponent<Part>()); `owner` is that object.
     void SetTarget(const PartTransform* tgt, bool keepWorldPos, TargetMode targetMode, Vessel* ownerVessel = nullptr, Part* ownerPart = nullptr);
-    void TargetActiveVessel();                                       // :919
-    void OnTargetDestroyed();                                        // :931 (Vessel / Part OnJustAboutToBeDestroyed)
+    void TargetActiveVessel();                                       // :907
+    void OnTargetDestroyed();                                        // :919 (Vessel / Part OnJustAboutToBeDestroyed)
 
     // ---- distance, mode, field of view ------------------------------------------------------------------------------------------
-    void SetDistance(float dist);                                    // :480
-    void SetDistanceImmediate(float dist);                           // :485
-    static void SetMode(Modes m) { fetch->setMode(m); }             // :491
-    void setMode(Modes m);                                           // :496
+    void SetDistance(float dist);                                    // :487
+    void SetDistanceImmediate(float dist);                           // :492
+    static void SetMode(Modes m) { fetch->setMode(m); }             // :498
+    void setMode(Modes m);                                           // :503
     static void SetModeImmediate(Modes m) { fetch->setModeImmediate(m); }  // :520
     void setModeImmediate(Modes m);                                  // :525
     void SetNextMode();                                              // :531
-    void SetDefaultFoV();                                            // :1023
-    void ResumeFoV();                                                // :1028
-    void SetFoV(float fov);                                          // :1033
-    void ResetFoV();                                                 // :1044
+    void SetDefaultFoV();                                            // :1028
+    void ResumeFoV();                                                // :1033
+    void SetFoV(float fov);                                          // :1038
+    void ResetFoV();                                                 // :1049
     void EnableCamera();                                             // :961
-    void DisableCamera();                                            // :976
+    void DisableCamera();                                            // :977
     void DisableCamera(bool disableAudioListener);                   // :986
     void DeactivateUpdate() { updateActive = false; }                // :951
     void ActivateUpdate() { updateActive = true; }                   // :956
 
     // ---- per frame --------------------------------------------------------------------------------------------------------------
-    void LateUpdate();                                               // :564
-    void UpdateCameraTransform();                                    // :713
+    void LateUpdate();                                               // :561
+    void UpdateCameraTransform();                                    // :732
 
-    Quaternionf GetCameraFoR(FoRModes mode);                         // :767
-    void updateFoR(const Quaternionf& FoR, float lerpT);             // :773
-    static Modes GetAutoModeForVessel(Vessel* v);                    // :779
-    Quaternionf GetChaseFoR(Vessel* v);                              // :799
+    Quaternionf GetCameraFoR(FoRModes mode);                         // :819
+    void updateFoR(const Quaternionf& FoR, float lerpT);             // :825
+    static Modes GetAutoModeForVessel(Vessel* v);                    // :831
+    Quaternionf GetChaseFoR(Vessel* v);                              // :852
 
     // ---- events -----------------------------------------------------------------------------------------------------------------
-    void OnSceneSwitch(const PartTransform* systemRoot);            // :1049 (onGameSceneLoadRequested; PSystemSetup.Instance.transform)
-    void OnVesselChange(Vessel* vessel, const PartTransform* systemRoot = nullptr);  // :1055
-    void AdjustDistanceToFit(Vessel* vessel);                        // :1071
-    static void MinDistanceBackaway();                               // :1081
-    void OnCameraChange(int cameraManagerMode);                      // :1157 (CameraManager.CameraMode as int; 3 = IVA)
+    void OnSceneSwitch(const PartTransform* systemRoot);            // :1054 (onGameSceneLoadRequested; PSystemSetup.Instance.transform)
+    void OnVesselChange(Vessel* vessel, const PartTransform* systemRoot = nullptr);  // :1060
+    void AdjustDistanceToFit(Vessel* vessel);                        // :1076
+    static void MinDistanceBackaway();                               // :1087
+    void OnCameraChange(int cameraManagerMode);                      // :1162 (CameraManager.CameraMode as int; 3 = IVA)
 
     // ---- navigation helpers ------------------------------------------------------------------------------------------------------
-    cameras::CameraTransform& GetPivot() { return pivot; }                    // :1089
-    cameras::CameraTransform& GetCameraTransform() { return cam; }            // :1094
+    cameras::CameraTransform& GetPivot() { return pivot; }                    // :1095
+    cameras::CameraTransform& GetCameraTransform() { return cam; }            // :1100
     const cameras::CameraTransform& GetPivot() const { return pivot; }
     const cameras::CameraTransform& GetCameraTransform() const { return cam; }
-    void SetCamCoordsFromPosition(const Vector3f& wPos);             // :1099
-    void OnNavigatorHandoff();                                       // :1129
-    Quaternionf getRotation(float pitch, float hdg) const;           // :1139
-    Quaternionf getReferenceFrame() const { return tgtFoR; }         // :1144
-    float getPitch() const { return f32store(fx(camPitch) * fx(57.29578f)); }  // :1149
-    float getYaw() const { return f32store(fx(camHdg) * fx(57.29578f)); }      // :1154
+    void SetCamCoordsFromPosition(const Vector3f& wPos);             // :1105
+    void OnNavigatorHandoff();                                       // :1133
+    Quaternionf getRotation(float pitch, float hdg) const;           // :1142
+    Quaternionf getReferenceFrame() const { return tgtFoR; }         // :1147
+    float getPitch() const { return f32store(fx(camPitch) * fx(57.29578f)); }  // :1152
+    float getYaw() const { return f32store(fx(camHdg) * fx(57.29578f)); }      // :1157
 
     // ---- state the C# keeps private (exposed for the snapshot and the gate) -----------------------------------------------------
     Quaternionf frameOfReference = Quaternionf::identity();
@@ -269,7 +269,7 @@ class CameraMouseLook {
 public:
     static bool MouseLocked() { return mouseLocked; }                 // :8
     static bool GetMouseLook(bool arbitraryLock = false);            // :10
-    static void SetMouseLook(bool mLock);                            // :31
+    static void SetMouseLook(bool mLock);                            // :32
     static void ResetStatics() { mouseLocked = false; }
     // Cursor.lockState / Cursor.visible as KSP last set them (shell presentation)
     static inline bool cursorLocked = false;
@@ -299,15 +299,15 @@ public:
     float existingFlightFoV = -1.0f;
     float existingIVAFoV = -1.0f;
 
-    void Awake() { Instance = this; }                                // :41
-    void Start();                                                    // :46
-    void OnDestroy();                                                // :52
-    void Update();                                                   // :61
+    void Awake() { Instance = this; }                                // :42
+    void Start();                                                    // :47
+    void OnDestroy();                                                // :53
+    void Update();                                                   // :62
     void NextCameraMode();                                           // :87
     void NextCamera();                                               // :124
-    void SetCameraMode(CameraMode mode);                             // :140
-    void SetCameraFlight();                                          // :159
-    void SetCameraMap();                                             // :194
+    void SetCameraMode(CameraMode mode);                             // :141
+    void SetCameraFlight();                                          // :160
+    void SetCameraMap();                                             // :196
 };
 
 }  // namespace ksp

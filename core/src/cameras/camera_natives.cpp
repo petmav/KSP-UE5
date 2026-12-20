@@ -189,8 +189,8 @@ void CameraTransform::SetParent(const CameraTransform* parent, bool worldPositio
     if (worldPositionStays) SetWorldKeepingPose(wp, wr);
 }
 
-// Transform.cs:393 Rotate(axis, angle, relativeTo): the managed half (TransformDirection for Space.Self, angle * ((float)Math.PI / 180f)
-// rounded as a float argument)
+// UnityEngine.Transform.Rotate(axis, angle, relativeTo) (Unity/UnityEngine.CoreModule/UnityEngine/Transform.cs, line 393): the managed
+// half (TransformDirection for Space.Self, angle * ((float)Math.PI / 180f) rounded as a float argument)
 void CameraTransform::Rotate(const Vector3f& axis, float angle, Space relativeTo) {
     const float rad = f32store(fx(angle) * fx(0.0174532924f));
     if (relativeTo == Space::Self)
