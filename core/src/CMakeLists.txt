@@ -25,6 +25,9 @@ add_library(kspcore STATIC
     curves/float_curve.cpp
     fx/fx_curve.cpp
     fx/effect_list.cpp
+    cameras/camera_natives.cpp
+    cameras/flight_camera.cpp
+    cameras/planetarium_camera.cpp
     fx/effect_audio.cpp
     fx/effect_particle.cpp
     fx/effect_anim.cpp
