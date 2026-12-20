@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
 
@@ -107,6 +108,10 @@ public:
     const kspcore_snapshot_view& Snapshot();
     // the bubble's collider proxies of a loaded part (kspcore_part_collider_proxies)
     size_t PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity);
+
+    // ---- camera (kspcore_camera.h, WP-UE-03) ----
+    void CameraInfo(kspcore_camera_info& out);
+    size_t CameraMapTargets(const char** names, size_t capacity);
 
     const std::string& Error() const { return error_; }
 

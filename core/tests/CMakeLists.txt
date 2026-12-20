@@ -265,6 +265,16 @@ add_test(NAME capi.flight_slice
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft ${CMAKE_CURRENT_SOURCE_DIR}/data/c10_states.csv ${_slice_work}/final.hash)
 set_tests_properties(capi.flight_slice PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP slice_hash
                      ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-03: the camera domain through the pure-C ABI (kspcore_camera.h, the snapshot's camera block): pose present and KSP's camera rules
+# (orbit, zoom, the V mode cycle, commands, the map camera) on PhysProf-M2 on the pad
+add_executable(capi_camera capi/capi_camera.c)
+target_include_directories(capi_camera PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_camera PRIVATE kspcore)
+set(_camera_work ${CMAKE_CURRENT_BINARY_DIR}/capi_camera_work)
+add_test(NAME capi.camera
+         COMMAND capi_camera ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_camera_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
+set_tests_properties(capi.camera PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # the C++ twin: the host class driven directly and through the C entry points from C++, same scripted run: the same snapshot hash, and the
 # hash file the pure-C test wrote; kspcore_sim_destroy leaves 0 hygiene leaks
 add_test(NAME capi.flight_slice_twin COMMAND kspcore_tests "-tc=WP-UE-02 flight slice twin*")

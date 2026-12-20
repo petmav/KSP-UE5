@@ -397,6 +397,7 @@ add_library(kspcore STATIC
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp
+    capi/kspcore_camera.cpp
     host/game_process.cpp
     host/game_host.cpp
     host/settings.cpp
