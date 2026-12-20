@@ -1,0 +1,127 @@
+// WP-UE-04: the map view's orbit line samples and node values. Spec: OrbitRendererBase.cs, ScaledSpace.cs.
+#include "ksp/career/format.hpp"
+#include "ksp/celestial/celestial_body.hpp"
+#include "ksp/dotnet/math.hpp"
+#include "ksp/dotnet/mono_float.hpp"
+#include "ksp/localization/localizer.hpp"
+#include "ksp/orbit/orbit.hpp"
+#include "ksp/ui/flight_hud.hpp"
+
+#include <cmath>
+
+namespace ksp {
+
+using KSP::Localization::Localizer;
+
+// OrbitRendererBase.cs:217 Start: orbitPoints = new Vector3d[360 / (int)sampleResolution], the line's point list
+OrbitRendererBase::OrbitRendererBase()
+    : orbitPoints(static_cast<size_t>(360 / dotnet::ConvToInt32(sampleResolution))),
+      sampleE(orbitPoints.size()),
+      points3(static_cast<size_t>(GetSegmentCount(sampleResolution))) {}
+
+// OrbitRendererBase.cs:444 GetSegmentCount
+int OrbitRendererBase::GetSegmentCount(double sampleResolution_) { return 360 / dotnet::ConvToInt32(sampleResolution_) + 1; }
+
+// ScaledSpace.cs:28 InverseScaleFactor => 1f / Instance.scaleFactor
+float OrbitRendererBase::InverseScaleFactor() const { return f32store(1.0 / fx(scaleFactor)); }
+
+// ScaledSpace.cs:120 LocalToScaledSpace(Vector3d)
+Vector3d OrbitRendererBase::LocalToScaledSpace(const Vector3d& p) const {
+    return p * static_cast<double>(InverseScaleFactor()) - totalOffset;
+}
+
+// OrbitRendererBase.cs:276 UpdateSpline
+void OrbitRendererBase::UpdateSpline(const Orbit& orbit) {
+    const double semiMinorAxis = orbit.semiMinorAxis();
+    if (orbit.eccentricity < 1.0) {
+        const int num = dotnet::ConvToInt32(dotnet::Math::Floor(360.0 / sampleResolution));
+        const double num2 = sampleResolution * (3.141592653589793 / 180.0);
+        for (int i = 0; i < num; i++) {
+            sampleE[static_cast<size_t>(i)] = static_cast<double>(i) * num2;
+            orbitPoints[static_cast<size_t>(i)] = orbit.getPositionFromEccAnomalyWithSemiMinorAxis(static_cast<double>(i) * num2, semiMinorAxis);
+        }
+    } else {
+        st = 0.0 - dotnet::Math::Acos(0.0 - 1.0 / orbit.eccentricity);
+        end = dotnet::Math::Acos(0.0 - 1.0 / orbit.eccentricity);
+        rng = end - st;
+        itv = rng / static_cast<double>(static_cast<int>(orbitPoints.size()) - 1);
+        const int num3 = static_cast<int>(orbitPoints.size());
+        for (int i = 0; i < num3; i++) {
+            sampleE[static_cast<size_t>(i)] = st + itv * static_cast<double>(i);
+            orbitPoints[static_cast<size_t>(i)] = orbit.getPositionFromEccAnomalyWithSemiMinorAxis(st + itv * static_cast<double>(i), semiMinorAxis);
+        }
+    }
+    // ScaledSpace.cs:139 LocalToScaledSpace(Vector3d[], List<Vector3>): double num2 = InverseScaleFactor; point * num2 - totalOffset
+    const double num2 = static_cast<double>(InverseScaleFactor());
+    for (size_t i = 0; i < orbitPoints.size(); i++) points3[i] = (orbitPoints[i] * num2 - totalOffset).ToVector3f();
+    if (orbit.eccentricity < 1.0) {
+        points3[points3.size() - 1] = points3[0];
+        drawEnd = static_cast<int>(points3.size()) - 1;
+    } else {
+        drawEnd = static_cast<int>(points3.size()) - 2;
+    }
+}
+
+// OrbitRendererBase.cs:848 ascNode_OnUpdatePosition
+Vector3d OrbitRendererBase::ascNodePosition(const Orbit& orbit) const {
+    return LocalToScaledSpace(orbit.getPositionFromTrueAnomaly((360.0 - orbit.argumentOfPeriapsis) * 0.01745329238474369));
+}
+
+// OrbitRendererBase.cs:853 descNode_OnUpdatePosition
+Vector3d OrbitRendererBase::descNodePosition(const Orbit& orbit) const {
+    return LocalToScaledSpace(orbit.getPositionFromTrueAnomaly((360.0 - orbit.argumentOfPeriapsis + 180.0) * 0.01745329238474369));
+}
+
+// OrbitRendererBase.cs:874 apNode_OnUpdatePosition
+Vector3d OrbitRendererBase::apNodePosition(const Orbit& orbit) const { return LocalToScaledSpace(orbit.getPositionAtT(orbit.period * 0.5)); }
+
+// OrbitRendererBase.cs:890 peNode_OnUpdatePosition
+Vector3d OrbitRendererBase::peNodePosition(const Orbit& orbit, const CelestialBody& driverReferenceBody) const {
+    if (orbit.eccentricity < 1.0) return LocalToScaledSpace(orbit.getPositionAtT(0.0));
+    // driver.referenceBody.position + (Vector3)(orbit.eccVec.xzy.normalized * (0.0 - semiMajorAxis) * (eccentricity - 1.0))
+    const Vector3f off = (orbit.eccVec.xzy().normalized() * (0.0 - orbit.semiMajorAxis) * (orbit.eccentricity - 1.0)).ToVector3f();
+    return LocalToScaledSpace(driverReferenceBody.position + off);
+}
+
+// OrbitRendererBase.cs:858 ascNode_OnUpdateCaption
+std::string OrbitRendererBase::ascNodeCaption(const Orbit& orbit) {
+    return Localizer::Format("#autoLOC_6002405", {career::FormatNumber(orbit.LAN, "0")});
+}
+
+// OrbitRendererBase.cs:863 descNode_OnUpdateCaption
+std::string OrbitRendererBase::descNodeCaption(const Orbit& orbit) {
+    return Localizer::Format("#autoLOC_6002406", {career::FormatNumber(std::fmod(orbit.LAN + 180.0, 360.0), "0")});  // std-math-ok: C# %
+}
+
+// OrbitRendererBase.cs:879 apNode_OnUpdateCaption (cacheAutoLOC_7001411 = Localizer.Format("#autoLOC_7001411"), :986)
+std::string OrbitRendererBase::apNodeCaption(const Orbit& orbit) {
+    return Localizer::Format("#autoLOC_6002409", {career::FormatNumber(orbit.ApA(), "N0"), Localizer::Format("#autoLOC_7001411")});
+}
+
+// OrbitRendererBase.cs:905 peNode_OnUpdateCaption
+std::string OrbitRendererBase::peNodeCaption(const Orbit& orbit) {
+    return Localizer::Format("#autoLOC_6002408", {career::FormatNumber(orbit.PeA(), "N0"), Localizer::Format("#autoLOC_7001411")});
+}
+
+// OrbitRendererBase.cs:713 objectNode_OnUpdateCaption, an orbiting vessel: Localizer.Format("#autoLOC_196899", orbit.vel.magnitude.ToString("0.0"))
+std::string OrbitRendererBase::vesselCaptionLine1(const Orbit& orbit) {
+    return Localizer::Format("#autoLOC_196899", {career::FormatNumber(orbit.vel.magnitude(), "0.0")});
+}
+
+// OrbitRendererBase.cs:714 Localizer.Format("#autoLOC_196900", orbit.altitude.ToString("N0"))
+std::string OrbitRendererBase::vesselCaptionLine2(const Orbit& orbit) {
+    return Localizer::Format("#autoLOC_196900", {career::FormatNumber(orbit.altitude, "N0")});
+}
+
+// OrbitRendererBase.cs:884 ApNode_OnUpdateIcon (visible); DrawIcons.OBJ_PE_AP = 2
+bool OrbitRendererBase::apIconVisible(const Orbit& orbit, bool canDrawAnyIcons, bool stateVectors, int drawIcons) {
+    return canDrawAnyIcons && stateVectors && drawIcons >= 2 && orbit.eccentricity < 1.0;
+}
+
+// OrbitRendererBase.cs:899 PeNode_OnUpdateIcon (visible)
+bool OrbitRendererBase::peIconVisible(const Orbit& orbit, const CelestialBody& driverReferenceBody, bool canDrawAnyIcons, bool stateVectors,
+                                      int drawIcons) {
+    return canDrawAnyIcons && stateVectors && drawIcons >= 2 && orbit.PeR() > driverReferenceBody.Radius;
+}
+
+}  // namespace ksp
