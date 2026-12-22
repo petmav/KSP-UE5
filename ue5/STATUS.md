@@ -630,7 +630,17 @@ Approximations: the particle shaders are stand-ins; Unity's particle integration
 
 Not there: `fx_*` legacy particles and `PREFAB_PARTICLE` effects (Unity Resources / `squadcorefx.ksp`), so most older engines show no plume. No screenshots: the data in this repository draws no plume (empty effect models), and nothing was rendered from the game copy.
 
-### What the user has to run
+### Test results (this worktree, Development Editor, on the merge with `origin/main` incl. #75 and #77)
+
+| run | result |
+|---|---|
+| `Scripts\test.ps1` (`-nullrhi -NoSound`) | 35 of 36 pass; `Parts.StockSweep` fails with "no game copy" (not run in this worktree). Includes `Slice.HeadlessParity` and `Input.DeviceParity` (hash `2c4ae66445a41c81`), `Camera.PoseParity`, `Hud.FlightReadouts`, `Parts.Node*`, `Sky.*`, `Scenery.*`, `Terrain.PadQuads` |
+| `Scripts\test.ps1 -Filter KspUe5.Sky -Render` | 6 of 6 |
+| `Effects.Flight` (Ariane 5, 7,500 frames, stand-ins for the empty files) | 34,584 emitter and 94,591 voice comparisons (12,580 emitting, 13,166 playing, 44,913 with a component), 4 plumes ended, 30 parts left, 0 mismatches at 1e-6 |
+| `Effects.MissingAssets`, `Effects.WaveReader` | pass |
+
+The flight test uses a made-up emitter and a silent clip, because the mirror's files are empty: it shows the plumbing, not the look or sound of the game.
+
 
 The session that wrote this could not read `decompiled/KSP-dev`. From the repository root, after the core build (`core\run_tests.ps1 -BuildOnly`) and `ue5\Scripts\build.ps1`:
 
