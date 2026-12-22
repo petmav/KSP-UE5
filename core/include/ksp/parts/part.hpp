@@ -507,6 +507,8 @@ public:
     void OnCollisionStay(const UnityEngine::Collision& c);             // :3941
     void ResetCollisions();                               // :3949 (the 3-frame DelayedCallback: the host calls ResetCollisionsCheck)
     void ResetCollisionsCheck() { checkAfterResetCollisions = false; }  // :3966
+    void ResetCollisionIgnores();                         // :2212
+    void SetCollisionIgnores();                           // :2217
     void explode();                                       // :4368
     void explode(float offset);                           // :4373 (FX through PartContactEnvironment::explodeFx; then Die)
     virtual void onPartLiftOff() {}                       // :4609 protected virtual

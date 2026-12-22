@@ -49,6 +49,8 @@ struct ContactPoint {
     Part* thisColliderPart = nullptr;    // thisCollider belongs to this part (its Part.collider)
     Part* otherColliderPart = nullptr;   // otherCollider belongs to that part (null: scenery)
     bool thisColliderIsWheelPiston = false;  // thisCollider.CompareTag("Wheel_Piston_Collider")
+    // WP-29f: which colliders of each part touch (bit k = the k-th collider the part gave the physics world, ColliderProxy order)
+    uint64_t thisColliders = 0, otherColliders = 0;
     Vector3f point;
     Vector3f normal;
 };

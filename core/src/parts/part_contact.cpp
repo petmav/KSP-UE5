@@ -240,6 +240,16 @@ void Part::ResetCollisions() {
 }
 
 // Part.cs:4368
+// Part.cs:2212
+void Part::ResetCollisionIgnores() { SetCollisionIgnores(); }
+
+// Part.cs:2217: CollisionManager rebuilds the ignore pairs on the event (CollisionManager.cs:61); the reduced model's pairs are the collision
+// groups of the rigid clusters (physics_world.hpp), so the event has no core listener
+void Part::SetCollisionIgnores() {
+    if (fields.physicalSignificance == static_cast<int32_t>(Part_PhysicalSignificance::FULL) && !fields.skipColliderIgnores)
+        GE::OnCollisionIgnoreUpdate.Fire();
+}
+
 void Part::explode() { explode(0.0f); }
 
 // Part.cs:4373. The transform moves (partTransform.up = local up, Translate(0, offset, 0)) only matter for the FX; FXMonger.Explode is

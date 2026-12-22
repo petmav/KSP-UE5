@@ -126,6 +126,7 @@ add_executable(kspcore_tests
     test_wheel_modules_derived.cpp
     test_wheel_collider.cpp
     test_vessel_wheels.cpp
+    test_wheel_damage.cpp
     ${PROJECT_SOURCE_DIR}/tools/golden_runner/sha256.cpp
     test_save.cpp
     test_hygiene.cpp
@@ -204,6 +205,9 @@ add_test(NAME wheels.geometry COMMAND kspcore_tests "-tc=WP-29d*")
 set_tests_properties(wheels.geometry PROPERTIES LABELS unit TIMEOUT 1800)
 # WP-29e: the wheel package leftovers: the retracted gear's stand-in sphere on the runway, the colliders under the suspension following it (the
 # Transform writes of UpdateVisualWheel against tools/wp29e/visual_reference.py), getLowestPoint's wheel corrections, the brake freeze
+# WP-29f: the wheel damage routes, the persisted suspension positions, the part types no stock craft carries
+add_test(NAME wheels.damage COMMAND kspcore_tests "-tc=WP-29f*")
+set_tests_properties(wheels.damage PROPERTIES LABELS unit TIMEOUT 1800)
 add_test(NAME wheels.leftovers COMMAND kspcore_tests "-tc=WP-29e*")
 set_tests_properties(wheels.leftovers PROPERTIES LABELS unit TIMEOUT 1800)
 # WP-52: Breaking Ground robotics (servos, controller) against the independent Python reference (tools/wp52/servo_reference.py): 0 ULP
