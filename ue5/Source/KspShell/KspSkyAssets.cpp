@@ -355,13 +355,13 @@ UStaticMesh* UKspSkyAssets::Mesh(const FString& File)
 	return Out;
 }
 
-UTexture2D* UKspSkyAssets::Texture(const FString& File, bool bSrgb)
+UTexture2D* UKspSkyAssets::Texture(const FString& File, bool bSrgb, bool bWrapV)
 {
 	if (File.IsEmpty())
 	{
 		return nullptr;
 	}
-	const FString Key = File + (bSrgb ? TEXT("|s") : TEXT("|l"));
+	const FString Key = File + (bSrgb ? TEXT("|s") : TEXT("|l")) + (bWrapV ? TEXT("|w") : TEXT(""));
 	if (const TObjectPtr<UTexture2D>* Found = Textures.Find(Key))
 	{
 		return *Found;
@@ -446,7 +446,7 @@ UTexture2D* UKspSkyAssets::Texture(const FString& File, bool bSrgb)
 	Out->SRGB = bSrgb;
 	// the sky cube's faces end at their edges; the planets' maps wrap in longitude
 	Out->AddressX = File.Contains(TEXT("GalaxyTex")) ? TA_Clamp : TA_Wrap;
-	Out->AddressY = TA_Clamp;
+	Out->AddressY = bWrapV ? TA_Wrap : TA_Clamp;
 	FTexturePlatformData* Platform = Out->GetPlatformData();
 	for (int32 Level = 1; Level < Levels.Num(); ++Level)
 	{

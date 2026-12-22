@@ -85,7 +85,9 @@ public:
 	/** UE axes (Z, X, Y of Unity) in mesh units, winding flipped; texture coordinates stay Unity's. */
 	UStaticMesh* Mesh(const FString& File);
 	/** DXT1 / DXT5 / BC7 blocks of an extracted DDS with its mip chain, rows as stored (bottom first). */
-	UTexture2D* Texture(const FString& File, bool bSrgb);
+	UTexture2D* Texture(const FString& File, bool bSrgb, bool bWrapV = false);
+	/** For another user of the DDS loader (the scenery): the asset root, without reading the sky's descriptions. */
+	void SetRoot(const FString& AssetRoot) { Root = AssetRoot; }
 
 	int32 NumMeshes() const { return Meshes.Num(); }
 	int32 NumTextures() const { return Textures.Num(); }
