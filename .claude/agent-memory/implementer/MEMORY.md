@@ -19,3 +19,4 @@
 - [WP-UE-16a effects lessons](wpue16-effects-lessons.md) — digest-per-step gate with hash fixtures, zDeprecated parts not loaded, 20 min header rebuilds, python heredoc traps, C# quirks kept
 - [wpfix9 leftovers lessons](wpfix9-leftovers-lessons.md) — verify the C# premise, bare Vessel needs loaded=true, Localizer.Format with args needs an instance, DelayedCallback(int)=frames, cite checker quirks, python text-mode CRLF
 - [WP-UE-11b colour lessons](wpue11b-colour-lessons.md) — createColors false bodies, oracle cache, explicit CMake source list, timings
+- [WP-UE-02b host flight lessons](wpue02b-host-flight-lessons.md) — crew/strut start gaps, pure-C test teardown, g++ include check, cite checker

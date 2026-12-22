@@ -85,6 +85,7 @@
 #include "ksp/ui/hud_host.hpp"
 #include "ksp/career/game_variables.hpp"
 #include "ksp/career/upgradeables.hpp"
+#include "ksp/localization/localizer.hpp"
 #include "ksp/orbit/maneuver_node.hpp"
 #include "ksp/orbit/patched_conic_solver.hpp"
 #include "ksp/vessel/delta_v.hpp"
