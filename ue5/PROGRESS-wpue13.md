@@ -5,3 +5,4 @@
 - [x] tests, parity, numbers (no screenshots; see ue5/STATUS.md)
 - [x] STATUS, progress.csv
 - [ ] pr_review, PR
+- [x] ground material compile fix, material and colour tests (after review of PR #75)
