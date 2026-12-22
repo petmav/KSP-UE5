@@ -2088,6 +2088,8 @@ bool GameHost::NewGame(int mode, const std::string& saveName) {
         std::unique_ptr<Game> game = GamePersistence::CreateNewGame(
             saveName, m, params, "Squad/Flags/default", GameScenes::SPACECENTER,
             EditorFacility::None, KSPScenarioType::GetAllScenarioTypesInAssemblies(), folder);
+        // a new game is started from the main menu: a scene still running ends (its vessels leave with it)
+        if (impl_->flight) impl_->EndScene();
         HighLogic::SaveFolder(folder);
         impl_->saveFolder = folder;
         HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
@@ -2105,6 +2107,7 @@ bool GameHost::LoadGame(const std::string& saveName, const std::string& file) {
         std::unique_ptr<Game> game = GamePersistence::LoadGame(file, saveName, true, true);
         if (!game) throw std::runtime_error("no such save or incompatible: " + saveName + "/" + file);
         impl_->saveFolder = saveName;
+        if (impl_->flight) impl_->EndScene();  // loading a game is the main menu's: as in NewGame
         HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
         // HighLogic.CurrentGame = the loaded game (MainMenu.cs:598): without it the pointer stays on the game just freed
         HighLogic::CurrentGame(HighLogic::currentGameOwner.get());

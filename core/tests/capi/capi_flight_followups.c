@@ -320,6 +320,41 @@ int main(int argc, char** argv) {
     kspcore_confignode_release(root);
     printf("switch to the far vessel: %d parts flown, %d parts left 80 km away\n", b_parts, a_parts);
 
+    /* a vessel made by decoupling has its own orbit from the frame after the separation (its OrbitDriver.Start, OrbitDriver.cs:98-117): in
+     * a circular orbit its semi-major axis and altitude are the parent's to within the ejection impulse, and it keeps being tracked */
+    fly("orbit", -1);
+    frames(5);
+    a_id = active()->id;
+    command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(a_id, "Decouple", 0), 0, 0.0, 0.0, "Decouple");
+    CHECK(snap()->vessel_count == 2);
+    frames(1);
+    {
+        int k, j;
+        for (k = 0; k < 2; ++k) {
+            const kspcore_confignode* v;
+            double sma_active = 0.0, sma_other = 0.0, alt_active = 0.0, alt_other = 0.0;
+            save("separated");
+            root = load_save("separated");
+            for (j = 0; (v = kspcore_confignode_get_node(flight_state(root), "VESSEL", j)) != NULL; ++j) {
+                const int other = (int32_t)(uint32_t)strtoul(text_of(v, "persistentId"), NULL, 10) != a_id;
+                *(other ? &sma_other : &sma_active) = number(child(v, "ORBIT", 0), "SMA");
+                *(other ? &alt_other : &alt_active) = number(v, "alt");
+            }
+            kspcore_confignode_release(root);
+            CHECK(sma_active > 790000.0 && sma_other > 790000.0 && fabs(sma_other - sma_active) < 500.0);
+            CHECK(alt_other > 190000.0 && fabs(alt_other - alt_active) < 20.0);
+            printf("separation + %d frames: SMA %.1f / %.1f m, altitude %.1f / %.1f m\n", 1 + 60 * k, sma_active, sma_other, alt_active, alt_other);
+            frames(60);
+        }
+    }
+
+    /* a new game drops every vessel of the flight from the snapshot */
+    CHECK(snap()->vessel_count == 2);
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "fresh") == 1);
+    frames(1);
+    CHECK(snap()->vessel_count == 0 && snap()->part_count == 0);
+    printf("new game: no vessel left in the snapshot\n");
+
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     printf("capi_flight_followups: ok\n");
