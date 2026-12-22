@@ -63,8 +63,19 @@ class KSPSHELL_API UKspSceneDirector : public UTickableWorldSubsystem
 
 public:
 	/** The menu entries (design 6.1) and the pause menu's buttons, as SKspMenu ids. */
-	static const FName StartSandbox, ResumeQuickSave, Quit;
-	static const FName Resume, Revert, Load, Save, MainMenu, RevertToLaunch, Cancel, ExitToMenu, LeaveAnyway, Abandon;
+	static const FName StartSandbox;
+	static const FName ResumeQuickSave;
+	static const FName Quit;
+	static const FName Resume;
+	static const FName Revert;
+	static const FName Load;
+	static const FName Save;
+	static const FName MainMenu;
+	static const FName RevertToLaunch;
+	static const FName Cancel;
+	static const FName ExitToMenu;
+	static const FName LeaveAnyway;
+	static const FName Abandon;
 
 	/** Core frames run behind the loading screen before the scene is shown: the level-loaded events come one frame after the load. */
 	static constexpr int32 FlightReadyFrames = 3;

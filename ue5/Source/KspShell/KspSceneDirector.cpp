@@ -189,21 +189,20 @@ void UKspSceneDirector::TickLoading()
 		++LoadCount;
 		UE_LOG(LogKspShell, Log, TEXT("scene director: kspcore_scene_loaded(%d) took %.2f s"), TargetScene, FPlatformTime::Seconds() - T0);
 		Sim().bHold = false;
-		if (TargetScene == KspScene::Flight)
-		{
-			SettleFrames = 0;
-			Step = ELoadStep::Settle;
-		}
-		else
-		{
-			LastLoadSeconds = FPlatformTime::Seconds() - LoadStartSeconds;
-			ShowMainMenu();
-		}
+		SettleFrames = 0;
+		Step = ELoadStep::Settle;
 		return;
 	}
 	case ELoadStep::Settle:
+		// level-loaded and GUI-ready come with the frames after the load, in the main menu as in flight
 		if (++SettleFrames >= FlightReadyFrames)
 		{
+			if (TargetScene != KspScene::Flight)
+			{
+				LastLoadSeconds = FPlatformTime::Seconds() - LoadStartSeconds;
+				ShowMainMenu();
+				return;
+			}
 			Sim().bHold = true;
 			Step = ELoadStep::Compile;
 		}
@@ -409,6 +408,7 @@ void UKspSceneDirector::ShowMainMenu()
 	State = EKspShellState::MainMenu;
 	PauseDialog = EKspPauseDialog::None;
 	TargetScene = -1;
+	Sim().bHold = true;   // no scene to run; at a cold start there is no game either
 	SetMenu(Content);
 }
 
@@ -444,6 +444,7 @@ void UKspSceneDirector::OnClicked(FName Id)
 	{
 		// the screen goes up now, core's request arrives with the next frame
 		ShowLoadingScreen();
+		Sim().bHold = false;
 		const bool bOk = Id == StartSandbox ? Core.NewSandboxGame(Session.SaveName) && Core.LaunchCraft(Session.Craft, Session.Site)
 		                                    : FKspSceneFlow::ResumeQuickSave(Core, Session.SaveName);
 		if (!bOk)
