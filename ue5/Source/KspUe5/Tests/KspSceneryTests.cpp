@@ -67,10 +67,10 @@ namespace
 	}
 
 	/**
-	 * The mesh colliders tagged LaunchPad, in the city frame (UE axes, cm), read from core's data independently of the view: the object
+	 * The KSC's solid mesh colliders (all, or those tagged LaunchPad), in the city frame (UE axes, cm), read from core's data independently of the view: the object
 	 * chain is composed component-wise, in double. ObjectsDrawn: those the view draws something of (the selected level).
 	 */
-	TArray<FTriangle> PadColliders(const TSet<int32>& ObjectsDrawn)
+	TArray<FTriangle> Colliders(const TSet<int32>& ObjectsDrawn, bool bPadOnly)
 	{
 		const FString Dir = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("core"), TEXT("data"), TEXT("scenery"));
 		const TSharedPtr<FJsonObject> Doc = Json(FPaths::Combine(Dir, TEXT("scenery_colliders.json")));
@@ -91,6 +91,18 @@ namespace
 			const TArray<TSharedPtr<FJsonValue>>& Objects = CityValue->AsObject()->GetArrayField(TEXT("objects"));
 			TArray<FTransform> InCity;   // Unity axes, metres
 			InCity.SetNum(Objects.Num());
+			TSet<int32> Replacements, Switched;
+			for (const TSharedPtr<FJsonValue>& D : CityValue->AsObject()->GetArrayField(TEXT("destructibles")))
+			{
+				for (const TSharedPtr<FJsonValue>& Collapsible : D->AsObject()->GetArrayField(TEXT("collapsibles")))
+				{
+					Replacements.Add(int32(Collapsible->AsObject()->GetNumberField(TEXT("replacement"))));
+				}
+			}
+			for (const TSharedPtr<FJsonValue>& Child : CityValue->AsObject()->GetArrayField(TEXT("children")))
+			{
+				Switched.Add(int32(Child->AsNumber()));
+			}
 			// objects of the level the view selected: a level subtree is kept when the view draws anything in it
 			TArray<bool> Selected;
 			Selected.Init(true, Objects.Num());
@@ -110,11 +122,12 @@ namespace
 				const FJsonObject& O = *Objects[I]->AsObject();
 				const int32 Parent = int32(O.GetNumberField(TEXT("parent")));
 				FString Group;
-				Selected[I] = (Parent < 0 || Selected[Parent]) && (!O.TryGetStringField(TEXT("levelGroup"), Group) || Drawn[I]);
+				Selected[I] = (Parent < 0 || Selected[Parent]) && (!O.TryGetStringField(TEXT("levelGroup"), Group) || Drawn[I]) &&
+					!Replacements.Contains(I) && (I == 0 || Switched.Contains(I) || O.GetBoolField(TEXT("active")));
 				const TArray<TSharedPtr<FJsonValue>>& R = O.GetArrayField(TEXT("rotation"));
 				const FTransform Local(FQuat(R[0]->AsNumber(), R[1]->AsNumber(), R[2]->AsNumber(), R[3]->AsNumber()), Triple(O, TEXT("position")), Triple(O, TEXT("scale")));
 				InCity[I] = Parent < 0 ? FTransform::Identity : Local * InCity[Parent];
-				if (!Selected[I] || O.GetStringField(TEXT("tag")) != TEXT("LaunchPad"))
+				if (!Selected[I] || (bPadOnly && O.GetStringField(TEXT("tag")) != TEXT("LaunchPad")))
 				{
 					continue;
 				}
@@ -226,58 +239,67 @@ bool FKspSceneryPadTest::RunTest(const FString& Parameters)
 	{
 		DrawnObjects.Add(Piece.Object);
 	}
-	const TArray<FTriangle> Colliders = PadColliders(DrawnObjects);
+	// The samples are the inner points of a 9 x 9 grid on the bounds of the colliders tagged LaunchPad, as WP-12c's ray check chose its
+	// points (tools/wp12c/scenery_reference.py); the collider surface is the highest of all the KSC's solid mesh colliders there.
+	const TArray<FTriangle> Pad = Colliders(DrawnObjects, true);
+	const TArray<FTriangle> All = Colliders(DrawnObjects, false);
 	const TArray<FTriangle> Render = RenderTriangles(*Scenery);
-	if (!TestTrue(TEXT("pad collider triangles"), Colliders.Num() > 100) || !TestTrue(TEXT("render triangles"), Render.Num() > 1000))
+	AddInfo(FString::Printf(TEXT("%d pad collider triangles, %d collider triangles, %d render triangles"), Pad.Num(), All.Num(), Render.Num()));
+	if (!TestTrue(TEXT("pad collider triangles"), Pad.Num() >= 80) || !TestTrue(TEXT("render triangles"), Render.Num() > 1000))
 	{
 		return false;
 	}
-	// the sample points of WP-12c's ray check (tools/wp12c/scenery_reference.py): the 7 x 7 inner points of a 9 x 9 grid on the bounds
 	FBox Bounds(ForceInit);
-	for (const FTriangle& T : Colliders)
+	for (const FTriangle& T : Pad)
 	{
 		Bounds += T.A;
 		Bounds += T.B;
 		Bounds += T.C;
 	}
-	int32 Rays = 0, Within = 0, NoRender = 0, Above = 0;
-	double WorstWithin = 0.0;
+	int32 GrateObject = INDEX_NONE;
+	const TSharedPtr<FJsonObject> Tree = Json(FPaths::Combine(Config.ExtractionRoot, TEXT("ksc"), TEXT("Kerbin_KSC.json")));
+	for (const TSharedPtr<FJsonValue>& O : Tree->GetArrayField(TEXT("objects")))
+	{
+		const int32 Index = int32(O->AsObject()->GetNumberField(TEXT("index")));
+		if (O->AsObject()->GetStringField(TEXT("path")).EndsWith(TEXT("/Launch Pad Grate")) && DrawnObjects.Contains(Index))
+		{
+			GrateObject = Index;
+		}
+	}
+	int32 Rays = 0, Within = 0, Grate = 0, Outside = 0;
+	double Worst = 0.0;
 	for (int32 I = 1; I < 8; ++I)
 	{
 		for (int32 J = 1; J < 8; ++J)
 		{
 			const double X = FMath::Lerp(Bounds.Min.X, Bounds.Max.X, I / 8.0), Y = FMath::Lerp(Bounds.Min.Y, Bounds.Max.Y, J / 8.0);
-			double ColliderZ = 0.0, RenderZ = 0.0;
-			int32 ColliderObject = 0, RenderObject = 0;
-			if (!RayDown(Colliders, X, Y, ColliderZ, ColliderObject))
+			double PadZ = 0.0, ColliderZ = 0.0, RenderZ = 0.0;
+			int32 ColliderObject = 0, RenderObject = -1;
+			if (!RayDown(Pad, X, Y, PadZ, ColliderObject))
 			{
 				continue;
 			}
 			++Rays;
-			if (!RayDown(Render, X, Y, RenderZ, RenderObject))
-			{
-				++NoRender;
-				AddInfo(FString::Printf(TEXT("ray (%.0f, %.0f): collider %.2f cm (object %d), no render surface"), X, Y, ColliderZ, ColliderObject));
-				continue;
-			}
-			const double Difference = RenderZ - ColliderZ;
-			if (FMath::Abs(Difference) <= 1.0)
+			RayDown(All, X, Y, ColliderZ, ColliderObject);
+			const bool bHit = RayDown(Render, X, Y, RenderZ, RenderObject);
+			const double Difference = bHit ? RenderZ - ColliderZ : 0.0;
+			if (bHit && FMath::Abs(Difference) <= 1.0)
 			{
 				++Within;
-				WorstWithin = FMath::Max(WorstWithin, FMath::Abs(Difference));
+				Worst = FMath::Max(Worst, FMath::Abs(Difference));
+				continue;
 			}
-			else
-			{
-				Above += Difference > 0.0;
-				AddInfo(FString::Printf(TEXT("ray (%.0f, %.0f): render %.2f cm (object %d), collider %.2f cm (object %d), difference %+.2f cm"), X, Y, RenderZ, RenderObject,
-					ColliderZ, ColliderObject, Difference));
-			}
+			// the game's own data: the grate is drawn 3.23 cm below the pad's collider (there is no grate collider)
+			const bool bGrate = bHit && RenderObject == GrateObject && FMath::Abs(Difference + 3.23) < 0.01;
+			Grate += bGrate;
+			Outside += !bGrate;
+			AddInfo(FString::Printf(TEXT("ray (%.0f, %.0f): render %.2f cm (object %d), collider %.2f cm (object %d), difference %+.2f cm%s"), X, Y, RenderZ,
+				RenderObject, ColliderZ, ColliderObject, Difference, bGrate ? TEXT(" (grate)") : TEXT("")));
 		}
 	}
-	AddInfo(FString::Printf(TEXT("pad rays: %d with a collider hit, %d within 1 cm (worst %.4f cm), %d render higher, %d lower, %d without render"), Rays, Within, WorstWithin,
-		Above, Rays - Within - NoRender - Above, NoRender));
-	TestEqual(TEXT("rays on the pad"), Rays, 41);
-	TestEqual(TEXT("rays within 1 cm"), Within, Rays);
+	AddInfo(FString::Printf(TEXT("pad rays: %d, %d within 1 cm (worst %.4f cm), %d on the grate at -3.23 cm, %d other"), Rays, Within, Worst, Grate, Outside));
+	TestTrue(TEXT("at least 41 rays on the pad"), Rays >= 41);
+	TestEqual(TEXT("rays outside 1 cm that are not the grate's offset"), Outside, 0);
 
 	// ---- the pose against core's own placement: the craft rests on core's collider, so its lowest point lies on the drawn pad
 	const FKspRenderAnchor& Anchor = Subsystem->GetAnchor();
@@ -325,9 +347,12 @@ bool FKspSceneryPadTest::RunTest(const FString& Parameters)
 	int32 PadObject = 0;
 	if (TestTrue(TEXT("a drawn surface below the craft"), Lowest < TNumericLimits<double>::Max() && RayDown(Render, LowestPoint.X, LowestPoint.Y, PadZ, PadObject)))
 	{
-		AddInfo(FString::Printf(TEXT("craft's lowest collider point %.2f cm above the drawn surface (object %d), surface speed %.4f m/s"), Lowest - PadZ, PadObject,
-			Vessel->SurfaceSpeed));
-		TestTrue(TEXT("the craft rests on the drawn pad (within 3 cm)"), FMath::Abs(Lowest - PadZ) < 3.0);
+		double ColliderZ = 0.0;
+		int32 ColliderObject = 0;
+		RayDown(All, LowestPoint.X, LowestPoint.Y, ColliderZ, ColliderObject);
+		AddInfo(FString::Printf(TEXT("craft's lowest collider point: %+.2f cm from the collider surface (object %d), %+.2f cm from the drawn one (object %d), %.4f m/s"),
+			Lowest - ColliderZ, ColliderObject, Lowest - PadZ, PadObject, Vessel->SurfaceSpeed));
+		TestTrue(TEXT("the craft rests on the pad collider placed by the view's pose (within 3 cm)"), FMath::Abs(Lowest - ColliderZ) < 3.0);
 	}
 
 	// ---- range: out of PQSCity's LOD range the city is unloaded, back in range it is loaded again

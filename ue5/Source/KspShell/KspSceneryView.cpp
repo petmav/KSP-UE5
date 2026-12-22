@@ -84,7 +84,12 @@ namespace
 void UKspSceneryView::CityPose(const FVector& RepositionRadial, double InRadiusOffset, double InFinalAngle, const FVector& InInitialUp, double BodyRadius, FVector& OutPosition, FQuat& OutRotation)
 {
 	// PQSCity.cs:306 (repositionToSphere, reorientToSphere); FromToRotation is the shortest arc, AngleAxis turns about Unity's up
-	OutPosition = RepositionRadial.GetSafeNormal() * (BodyRadius + InRadiusOffset);
+	// repositionRadial is a float vector and is normalised in float (Vector3.normalized) before the double multiply: at the planet's
+	// radius that rounding is centimetres. localPosition narrows the product to float again.
+	const FVector3f R(RepositionRadial);
+	const float Length = float(FMath::Sqrt(double(R.X) * R.X + double(R.Y) * R.Y + double(R.Z) * R.Z));
+	const FVector3f N(float(double(R.X) / Length), float(double(R.Y) / Length), float(double(R.Z) / Length));
+	OutPosition = FVector(N) * (BodyRadius + InRadiusOffset);
 	OutPosition = FVector(float(OutPosition.X), float(OutPosition.Y), float(OutPosition.Z));
 	OutRotation = FQuat::FindBetweenNormals(InInitialUp.GetSafeNormal(), OutPosition.GetSafeNormal()) *
 		FQuat(FVector(0.0, 1.0, 0.0), FMath::DegreesToRadians(InFinalAngle));

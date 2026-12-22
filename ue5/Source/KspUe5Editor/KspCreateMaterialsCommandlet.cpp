@@ -252,8 +252,7 @@ namespace
 			break;
 		}
 		// the scenery draws repeated objects as instances (WP-UE-13)
-		bool bNeedsRecompile = false;
-		Material->SetMaterialUsage(bNeedsRecompile, MATUSAGE_InstancedStaticMeshes);
+		Material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
 		Material->PostEditChange();
 		return Material;
 	}
@@ -342,8 +341,7 @@ namespace
 		AmbientRgb->R = AmbientRgb->G = AmbientRgb->B = true;
 		AmbientRgb->A = false;
 		Out->EmissiveColor.Connect(0, G.Mul(Base, 0, AmbientRgb, 0));
-		bool bNeedsRecompile = false;
-		Material->SetMaterialUsage(bNeedsRecompile, MATUSAGE_InstancedStaticMeshes);
+		Material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
 		Material->PostEditChange();
 		return Material;
 	}
