@@ -216,17 +216,21 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
         part->FixedUpdate();  // WP-UE-02: the Part component's own FixedUpdate comes before its modules' (seq 22, 26, 31 ...)
         for (size_t i = 0; i < part->Modules().Count(); ++i) {
             PartModule* m = part->Modules().GetModule(i);
-            if (auto* e = dynamic_cast<ModuleEngines*>(m)) {
-                if (engines) EngineFixedUpdate(*part, *e, v, vp);
-            } else if (auto* r = dynamic_cast<ModuleRCS*>(m)) {
-                if (rcs) RcsFixedUpdate(*part, *r, v, vp);
-            } else if (auto* ls = dynamic_cast<ModuleLiftingSurface*>(m)) {
+            const FlightRole role = m->Role();
+            if (role == FlightRole::None) continue;
+            if (role == FlightRole::Engines) {
+                if (engines) EngineFixedUpdate(*part, static_cast<ModuleEngines&>(*m), v, vp);
+            } else if (role == FlightRole::RCS) {
+                if (rcs) RcsFixedUpdate(*part, static_cast<ModuleRCS&>(*m), v, vp);
+            } else if (role == FlightRole::LiftingSurface || role == FlightRole::ControlSurface) {
+                auto* ls = static_cast<ModuleLiftingSurface*>(m);
                 if (!liftingSurfaces) continue;
                 // the Unity state of ModuleLiftingSurface.FixedUpdate (:170-176): see LiftingFrameOf
                 const PartTransform& bt = part->partTransform;
                 LiftingSurfaceFrame fr = LiftingFrameOf(*part, *ls, vp, v);
                 SurfaceForces f;
-                if (auto* cs = dynamic_cast<ModuleControlSurface*>(ls)) {
+                if (role == FlightRole::ControlSurface) {
+                    auto* cs = static_cast<ModuleControlSurface*>(m);
                     // ModuleControlSurface.FixedUpdate (:366) reads the vessel's control state, CurrentCoM and ReferenceTransform
                     ControlSurfaceFrame cf;
                     cf.surface = fr;
@@ -257,16 +261,17 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
                     }
                 }
                 if (hooks.afterSurface) hooks.afterSurface(*part, *ls, v, vp);
-            } else if (auto* in = dynamic_cast<ModuleResourceIntake*>(m)) {
-                if (intakes) IntakeFixedUpdate(*part, *in, v);
-            } else if (auto* c = dynamic_cast<ModuleCommand*>(m)) {
-                if (command) c->FixedUpdate();  // ModuleCommand.cs:461 -> UpdateControlState (:466)
-            } else if (auto* sm = dynamic_cast<ModuleSAS*>(m)) {
-                if (sas) sm->FixedUpdate();     // ModuleSAS.cs:113
-            } else if (auto* g = dynamic_cast<ModuleGimbal*>(m)) {
-                if (gimbals) GimbalFixedUpdate(*part, *g, v);
-            } else if (auto* w = dynamic_cast<ModuleReactionWheel*>(m)) {
+            } else if (role == FlightRole::Intake) {
+                if (intakes) IntakeFixedUpdate(*part, static_cast<ModuleResourceIntake&>(*m), v);
+            } else if (role == FlightRole::Command) {
+                if (command) static_cast<ModuleCommand*>(m)->FixedUpdate();  // ModuleCommand.cs:461 -> UpdateControlState (:466)
+            } else if (role == FlightRole::SAS) {
+                if (sas) static_cast<ModuleSAS*>(m)->FixedUpdate();  // ModuleSAS.cs:113
+            } else if (role == FlightRole::Gimbal) {
+                if (gimbals) GimbalFixedUpdate(*part, static_cast<ModuleGimbal&>(*m), v);
+            } else if (role == FlightRole::ReactionWheel) {
                 if (!reactionWheels) continue;
+                auto* w = static_cast<ModuleReactionWheel*>(m);
                 // ModuleReactionWheel.cs:158 FixedUpdate -> ActiveUpdate: part.AddTorque(the world torque)
                 w->torqueApplied = false;
                 w->FixedUpdate();
@@ -274,10 +279,10 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
                     PartAddTorque(*part, Vector3d(w->lastTorque));
                     ++wheelTorques;
                 }
-            } else if (auto* servo = dynamic_cast<Expansions::Serenity::BaseServo*>(m)) {
+            } else if (role == FlightRole::Servo) {
                 // WP-20g: BaseServo.cs:873 FixedUpdate (the drive it writes is read by the backend in the physics step)
                 if (!servos) continue;
-                servo->FixedUpdate();
+                static_cast<Expansions::Serenity::BaseServo*>(m)->FixedUpdate();
                 ++servoFixedUpdates;
             }
         }
@@ -314,8 +319,8 @@ void PartModuleForces::IntakeFixedUpdate(Part& part, ModuleResourceIntake& in, V
 // ModuleControlSurface.cs:479 GetPotentialTorque as VesselAutopilot.VesselSAS.GetTotalVesselTorque (VesselAutopilot.cs:474) calls it
 // through AutopilotEnvironment::torqueProviderHook: Part.Rigidbody.worldCenterOfMass of the part's rigid body (transform frame)
 bool PartModuleForces::ControlSurfaceTorque(Vessel& v, PartModule& m, VesselPhysics* vp, Vector3f& pos, Vector3f& neg) {
-    auto* cs = dynamic_cast<ModuleControlSurface*>(&m);
-    if (cs == nullptr) return false;
+    if (m.Role() != FlightRole::ControlSurface) return false;
+    auto* cs = static_cast<ModuleControlSurface*>(&m);
     pos = neg = Vector3f::zero();
     Part* part = dynamic_cast<Part*>(m.part);
     Part* owner = part != nullptr ? RigidBodyPart(part) : nullptr;
@@ -344,8 +349,10 @@ void PartModuleForces::EngineFixedUpdate(Part& part, ModuleEngines& e, Vessel& v
         const std::vector<ModelTransformChain>* thrustChains = nullptr;
         bool moved = false, loaded = false, usable = true;
         for (size_t i = 0; i < part.Modules().Count() && usable; ++i) {
-            auto* g = dynamic_cast<ModuleGimbal*>(part.Modules().GetModule(i));
-            if (g == nullptr || g->gimbalTransforms.empty() || g->newLocalRotations.size() != g->initRots.size()) continue;
+            PartModule* m = part.Modules().GetModule(i);
+            if (m->Role() != FlightRole::Gimbal) continue;
+            auto* g = static_cast<ModuleGimbal*>(m);
+            if (g->gimbalTransforms.empty() || g->newLocalRotations.size() != g->initRots.size()) continue;
             const std::vector<ModelTransformChain>& gimbalChains = Chains(part, g->Get<std::string>("gimbalTransformName"));
             if (gimbalChains.size() != g->initRots.size()) continue;
             for (size_t k = 0; k < gimbalChains.size() && usable; ++k) {
@@ -446,12 +453,12 @@ void PartModuleForces::Update() {
         for (Part* part : parts)
             for (size_t i = 0; i < part->Modules().Count(); ++i) {
                 PartModule* m = part->Modules().GetModule(i);
-                if (auto* r = dynamic_cast<ModuleRCS*>(m)) {
-                    if (rcs && !v->packed) r->Update(v->ctrlState, v->ReferenceTransform().rotation, hooks.precisionMode);
-                } else if (auto* servo = dynamic_cast<Expansions::Serenity::BaseServo*>(m)) {
+                if (m->Role() == FlightRole::RCS) {
+                    if (rcs && !v->packed) static_cast<ModuleRCS*>(m)->Update(v->ctrlState, v->ReferenceTransform().rotation, hooks.precisionMode);
+                } else if (m->Role() == FlightRole::Servo) {
                     // WP-20g: BaseServo.cs:911 Update (Unity's Update of an enabled MonoBehaviour: packed or not)
                     if (!servos) continue;
-                    servo->Update();
+                    static_cast<Expansions::Serenity::BaseServo*>(m)->Update();
                     ++servoUpdates;
                 }
             }
@@ -510,7 +517,7 @@ void PartModuleForces::PoseGimbalTransforms(Vessel& v) {
     if (!gimbals || !hooks.modelTransformChains) return;
     for (Part* part : v.parts)
         for (size_t i = 0; i < part->Modules().Count(); ++i)
-            if (auto* g = dynamic_cast<ModuleGimbal*>(part->Modules().GetModule(i))) PoseGimbal(*part, *g, false);
+            if (PartModule* m = part->Modules().GetModule(i); m->Role() == FlightRole::Gimbal) PoseGimbal(*part, static_cast<ModuleGimbal&>(*m), false);
 }
 
 }  // namespace ksp::physics

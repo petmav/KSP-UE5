@@ -107,6 +107,11 @@ enum class StartState : int {
 // PartModule.PartUpgradeState (PartModule.cs:63)
 enum class PartUpgradeState { NONE, LOCKED, AVAILABLE };
 
+// PartModule::Role: the first of these classes, in the order PartModuleForces::FixedUpdateVessel asks for them, that a module is or derives from.
+// ControlSurface: a ModuleLiftingSurface that is a ModuleControlSurface.
+enum class FlightRole : uint8_t { Unknown, None, Engines, RCS, LiftingSurface, ControlSurface, Intake, Command, SAS, Gimbal, ReactionWheel, Servo };
+FlightRole ClassifyFlightRole(PartModule& module);  // src/modules/flight_role.cpp
+
 class PartModule : public FieldStore {
 public:
     explicit PartModule(const ModuleClassInfo& cls);
@@ -220,10 +225,17 @@ public:
     virtual IAnalyticTemperatureModifier* AsAnalyticTemperatureModifier() { return nullptr; }  // (WP-22)
     virtual IOverheatDisplay* AsOverheatDisplay() { return nullptr; }                // `module is IOverheatDisplay` (WP-22)
     virtual ITorqueProvider* AsTorqueProvider() { return nullptr; }                  // `module is ITorqueProvider` (WP-24)
+    // Which class the per-tick module loops take this object for (`module is ModuleEngines`, ...). Asked with dynamic_cast once per object: its class
+    // never changes, and the loops visit every module of every loaded part five times a tick (WP-PERF-1)
+    FlightRole Role() {
+        if (role_ == FlightRole::Unknown) role_ = ClassifyFlightRole(*this);
+        return role_;
+    }
     virtual ModuleWheelBase* AsWheelBase() { return nullptr; }                       // `module is ModuleWheelBase` (WP-UE-10: asked of every part twice a frame)
 
 private:
     std::string className_, guiName_;
+    FlightRole role_ = FlightRole::Unknown;
     int classID_ = 0;
     uint32_t persistentId_ = 0;
     std::unique_ptr<BaseFieldList> fields_;

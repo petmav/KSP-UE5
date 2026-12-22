@@ -301,11 +301,11 @@ Vector3f VesselSAS::GetTotalVesselTorque(Vessel& v) {
             } else if (ITorqueProvider* tp = module->AsTorqueProvider()) {
                 tp->GetPotentialTorque(pos, neg);
                 isProvider = true;
-            } else if (auto* rcs = dynamic_cast<ModuleRCS*>(module)) {
-                rcs->GetPotentialTorque(pos, neg, vessel_->CurrentCoM(), AutopilotEnvironment::precisionMode ? AutopilotEnvironment::precisionMode() : true);
+            } else if (module->Role() == FlightRole::RCS) {
+                static_cast<ModuleRCS*>(module)->GetPotentialTorque(pos, neg, vessel_->CurrentCoM(), AutopilotEnvironment::precisionMode ? AutopilotEnvironment::precisionMode() : true);
                 isProvider = true;
-            } else if (auto* gimbal = dynamic_cast<ModuleGimbal*>(module)) {
-                gimbal->GetPotentialTorque(pos, neg, vessel_->ReferenceTransform(), vessel_->CurrentCoM());
+            } else if (module->Role() == FlightRole::Gimbal) {
+                static_cast<ModuleGimbal*>(module)->GetPotentialTorque(pos, neg, vessel_->ReferenceTransform(), vessel_->CurrentCoM());
                 isProvider = true;
             }
             if (isProvider) {

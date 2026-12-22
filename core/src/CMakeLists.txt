@@ -261,6 +261,7 @@ add_library(kspcore STATIC
     modules/animation_modules.cpp
     modules/module_members.cpp
     modules/base_field.cpp
+    modules/flight_role.cpp
     modules/base_event.cpp
     modules/part_module.cpp
     modules/axis_groups_manager.cpp
