@@ -301,9 +301,12 @@ game ends frames all the time. `FKspTestWorld` now does it for every test: one r
 frames when the world closes (`EndRenderFrames`). `KspUe5.Scatter.Views` also calls it before every scene and stays at 7.9 GB (7,899 and
 7,886 MB with scatter, 7,887 MB without).
 
-Highest private memory of the test process over the whole suite: **30.3 GB before (41 tests), 17.1 GB after (47 tests)**, sampled every 2 s.
-Before the change it grew up to the last test. Now most of the suite stays below 10 GB, and the 17.1 GB fall into `KspUe5.Shell.SceneFlow`,
-which loads one scene after the other in the same world with few frames between them. What it holds at that moment was not looked at.
+Highest private memory of the test process over the whole suite, sampled every 2 s: **30.3 GB before (41 tests), 17.3 GB after (47 tests;
+17.1 GB in the run before)**. Two tests reach more than 10.2 GB: `KspUe5.Shell.SceneFlow` (17.3) and `KspUe5.Ocean.Views` (15.1). Both load
+one scene after the other in the same world. After each of them the process is back at 6 to 9 GB. What they hold at the peak was not looked at.
+
+Whole suite with a renderer and the game copy, `origin/main` up to #98 and #90 merged: 47 tests, 47 pass. In the pictures the craft is drawn as
+blue outlines, because tests use the committed config mirror, which has no part models.
 
 `KspShell` is compiled without joined source files (`bUseUnity = false`). With the files of this package the module reached 32 sources, from
 which on UnrealBuildTool joins them, and helpers of the same name in several files then collide.

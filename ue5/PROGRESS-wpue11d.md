@@ -4,5 +4,5 @@
 - [x] Extraction: `Tools/extract_scatter.py`, run for all 13 bodies
 - [x] Unreal: `UKspScatterView`, `M_KspScatter` / `M_KspScatterCutout`, cvar `ksp.Scatter`, `KspUe5.Scatter.Views`
 - [x] Pictures from 2, 30 and 300 m looked at; cost of a picture measured (not the frame time of a `-game` flight)
-- [x] Whole Unreal suite: 40 tests, 37 pass, the 3 known failures
-- [x] Fresh core build and suite (75/75), both random orders, `pr_review.py` (0 failing checks)
+- [x] Whole Unreal suite after the merges (#90 to #98): 47 tests, 47 pass; its highest memory 30.3 -> 17.3 GB
+- [x] Fresh core build and suite after the merges (78/78), both random orders, `pr_review.py` (0 failing checks)
