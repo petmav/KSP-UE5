@@ -88,6 +88,7 @@ NAME_ALIAS = {
 # WP-40b: EditorToolsUI members ported into EditorLogic under tools* names
 NAME_ALIAS.update({"toolsSetMode": "SetMode", "toolsUpdate": "Update", "toolsOnEditorPartEvent": "onEditorPartEvent"})
 NAME_ALIAS.update({"~TimeWarp": "OnDestroy"})
+NAME_ALIAS.update({"ApplyFxLine": "ParsePart"})  # WP-UE-16c: the fx_* block of PartLoader.ParsePart
 # WP-UE-04: the HUD / map view-models name their ports after what they return (the C# MapNode callbacks, the Awake / Start bodies of
 # the constructors, SetVectorAlphaTint's opacity, AltitudeTumbler.LateUpdate's tumbler value)
 NAME_ALIAS.update({"VectorAlphaTint": "SetVectorAlphaTint", "ascNodePosition": "ascNode_OnUpdatePosition",

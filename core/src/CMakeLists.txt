@@ -32,6 +32,7 @@ add_library(kspcore STATIC
     fx/effect_particle.cpp
     fx/effect_anim.cpp
     fx/fx_group.cpp
+    fx/fx_prefab_data.cpp
     fx/part_fx.cpp
     fx/fx_modules.cpp
     ui/navball.cpp

@@ -122,3 +122,17 @@ origins and PQS roles vs `core/data/kerbol_body_assets.json` (written by a diffe
 Not independent: Crunched textures (texture2ddecoder is the only codec) and the HUD sprite selection rule / MonoBehaviour field dumps
 (they need the type-tree generator). Mutation test: six single edits (a mesh float, a DDS payload byte, a material colour, a KSC
 position, a sprite border, a PNG pixel) each reported as a mismatch.
+
+## Particle prefabs of the older engines (WP-UE-16c)
+
+`extract_fx_particles.py` writes `ue5/GameAssets/fx/`: for every prefab the part cfgs name (`fx_*` lines, `fxPrefabName`, `prefabName`
+under `PREFAB_*`), the object tree with local transforms, the whole serialized ParticleSystem, the renderer and its materials (shader name,
+colours, textures), the Light values, with origin file, pathID and sha256. Core reads `fx/particles.json` through the game config's
+`extraction_root` (`core/include/ksp/fx/fx_prefab_data.hpp`). What it does not find it lists, and it then exits with status 1.
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_fx_particles.py --game <repo>\decompiled\KSP-dev --out ue5\GameAssets
+```
+
+It has NOT been run on the game copy. `test_extract_fx_particles.py` (ctest `tools.ue5_fx_extract`) runs its logic on synthetic type
+trees; the UnityPy half (ResourceManager and `squadcorefx.ksp` tables, type tree field names, material export) is untested.
