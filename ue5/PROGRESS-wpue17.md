@@ -4,5 +4,6 @@
   the host (timeScale / gamePause lock), ctest capi.scene_flow (core/tests/capi/capi_scene_flow.c).
 - shell: KspShell/KspSceneDirector.*, KspUi/KspMenu.*, KspCoreBridge KspSceneFlow.*, test KspUe5/Tests/KspSceneFlowTests.cpp;
   small edits in KspSimSubsystem (StartSim, SceneLoadHandler, bHold, ReleaseSceneViews, CompleteSceneLoad).
-- runs: core/build/wpue17/{locked.sh,core.sh} (scratch, gitignored).
-- todo: core run, UE build editor + game, tests, shots, core fresh suite, pr_review, STATUS, README, progress.csv, PR.
+- runs: helper scripts in ue5/Saved/wpue17 (locked.sh, core.sh, core_full.sh, ue1-3.sh; gitignored).
+- done: core tests, UE shell test, shots, STATUS. Staging / orbit faults of loaded flights found and fixed.
+- todo: final runs (fresh core, UE suite, render tests, SceneFlow x3, shots), push, PR; merge origin/wpue16b when pushed.
