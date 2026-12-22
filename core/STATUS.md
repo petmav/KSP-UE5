@@ -8395,6 +8395,8 @@ Still deferred: terrain textures, ocean, scatter, descent measurements. `analysi
 Verification (Windows, MSVC, my own runs): `core/build` deleted, `run_tests.ps1 -Fresh` (4 threads, `ctest -j 4`) 63 / 63 pass; unit
 binary `--order-by=rand -rs=11` and `-rs=27`: 1,184 cases / 1,736,065 assertions each, all pass; WSL `g++ -fsyntax-only` over the two
 changed `.cpp` files clean; `pr_review.py --base origin/main` 0 failing checks. Linux build and tests: CI only.
+After the later merge of `origin/main` (#76), deleted `core/build` and a second fresh suite: 64 / 64 pass, hash `2c4ae66445a41c81`, the same
+terrain stream counts. The random-order runs were not repeated after that merge (it touches no terrain code).
 
 ## WP-UE-11, second half, core part: the PQS colour mods and an independent colour gate (branch `wpue11b`, from `wpue04` `da284d4b`, merged with `origin/main` `6d0fecde`)
 
