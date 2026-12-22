@@ -239,6 +239,54 @@ Not done (`progress.csv` 0.9):
   InputManager asset, which is not extracted.
 - Not tried by hand: live mouse drag, the locked mouse look and the hidden cursor in a windowed session (tests inject through the device).
 
+## Flight HUD slice (WP-UE-14, 2026-12-22)
+
+Slate only, no widget blueprints. Core's view-models (`kspcore_view.h`) come through `FKspSim::ReadHud`; module `KspUi` draws the navball
+with its markers, the speed display with its mode switch, the altimeter drums with ASL / AGL, the vertical speed gauge, the staging stack,
+the resource panel, screen messages, and SAS / RCS buttons. Clicks send core's commands (action group 6, speed 48, altimeter 49, resources
+50). The buttons take no keyboard focus (Space stays the stage key). The pointer over a panel is the input frame's UI hover lock.
+The shell computes no displayed value: it formats core's numbers and places them. cvar `ksp.Hud 0` hides the HUD.
+
+Art is read at run time from `ue5/GameAssets`, or from `-KspHudAssets=<dir>`: fonts `*_calibri.ttf` / `*_calibrib.ttf`, the sprites of
+`ui/flight_hud.json` by name, the navball mesh `Sphere01` with material `NavBall`, the marker tiles of the `NavBallVector*` materials. Without
+a directory or an entry the HUD logs `HUD art missing: ...` and draws the engine's font and untextured shapes.
+
+Gates (headless, `Scripts\test.ps1` in the `wpue14` worktree, with `GameAssets` present: 14 pass, 1 not run there):
+
+| test | result |
+|---|---|
+| `KspUe5.Hud.FlightReadouts` | 300 frames of PhysProf-M2 (mirror data), 18,960 widget values against `FKspSim::ReadHud`, 0 mismatches. Space blocked with the pointer on the resource panel; Space at frame 60 changes stage 2 to 1 in that frame's widgets; 240 frames with screen messages; highest altitude 206.6 m; resource rows 3 to 2 in stage mode; 0 art entries missing |
+| `KspUe5.Camera.PoseParity` | 421 frames: position max 0 m, angle max 2.72e-16 rad |
+| `KspUe5.Slice.HeadlessParity`, `KspUe5.Input.DeviceParity` | hash `2c4ae66445a41c81`, unchanged, equal to the ctest twin |
+| `KspUe5.Parts.StockSweep` | **not run in this worktree**: it needs the game copy, which the worktree does not have |
+
+Editor and Game targets build. The core suite was not run: `core/` is unchanged (CI runs it). Hover check by mutation (hover call removed
+from the test, earlier run): first staging moved to frame 25 and the test's frame assertion failed.
+
+Screenshots `slice/shots/wpue14_hud_{pad,ascent}.png` use KSP's HUD art with the repository's **GameData mirror and reduced models** (parts
+show as collider proxies). The fallback without art was checked by one screenshot run, not committed.
+
+Not checked against the real game (no capture of KSP's screen was compared):
+
+- Layout: the canvas transforms are not extracted, so positions of the clusters, the digit cells (measured in the sprite's pixels), font
+  sizes, the navball diameter (216 px) and the marker size (0.4 of the radius) are this shell's choice.
+- Sprite and material names were matched by eye and by their `usedBy` roots.
+- Live mouse clicks and hover in a windowed session were not tried by hand (the test injects them). A scripted `-KspKeys` session ignores
+  the desktop pointer.
+
+Left out, because core has no value for it: throttle gauge, G gauge, SAS / RCS lamps and SAS mode buttons, per-stage delta-v and burn time,
+staging icons (atlas cell selection, `StageIcon.cs:645-656`; the stack shows icon names as text), the vertical speed needle (angle mapping),
+altimeter unit labels. The resource panel's frame is not among the flight HUD sprites.
+
+Core / ABI findings (not edited here):
+
+- `StageManager::Tick` is never called by the hosted game (`core/src/host/game_host.cpp`), so after the first staging `canSeparate` stays
+  false: one staging per hosted flight, and the stack is not re-sorted.
+- The NavBall prefab has `vectorUnitScale` 112 and `vectorUnitCutoff` 2 (`ui/flight_hud.json`); core uses 1 and 0.022.
+- `ui_hover_lock` sets `ALL_SHIP_CONTROLS` in the host, while `kspcore_frame.h` says mouse input: keys are dead while the pointer rests on
+  any HUD panel.
+- Heading reads 000 on the pad (known eulerAngles pole case).
+
 ## Build and iteration timings (wall clock, this laptop; raw log in `timings.log`)
 
 | What | Time |
