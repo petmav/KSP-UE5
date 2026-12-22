@@ -30,6 +30,7 @@
 #include "ksp/modules/parachutes.hpp"
 #include "ksp/modules/module_decouplers.hpp"
 #include "ksp/modules/module_strut.hpp"
+#include "ksp/modules/module_linked_mesh.hpp"
 #include "ksp/modules/module_engines.hpp"
 #include "ksp/modules/module_command.hpp"
 #include "ksp/modules/module_reaction_wheel.hpp"
@@ -208,6 +209,7 @@ void RegisterBuiltinModules() {
     detail::RegisterEvaModules();        // WP-32: KerbalEVA
     detail::RegisterRetractableLadder(); // WP-32: RetractableLadder
     detail::RegisterStrutModules();      // WP-25: CModuleStrut
+    detail::RegisterLinkedMeshModules();  // WP-40c: CModuleLinkedMesh
     detail::RegisterResourceModules();  // ModuleToggleCrossfeed, ModuleResourceAutoShiftState, CModuleFuelLine, EVAResourceContainer (WP-15)
     detail::RegisterInventoryModules();  // WP-33: ModuleInventoryPart (inventory/inventory_ui.cpp)
     Reg<ModuleCargoPart>({"ModuleCargoPart"});

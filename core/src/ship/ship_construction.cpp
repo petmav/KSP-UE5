@@ -15,6 +15,7 @@
 #include "ksp/events/game_events.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/module_structural.hpp"
+#include "ksp/wheels/wheel_modules.hpp"
 #include "ksp/parts/available_part.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_geometry_util.hpp"
@@ -400,11 +401,12 @@ void ShipConstruction::PutShipToGround(ShipConstruct& ship, const SpawnPoint& sp
             partHeightQuery.lowestOnParts[part] = Mathf::Min(partHeightQuery.lowestOnParts[part], l);
         }
     }
-    // :545 SendMessage("OnPutToGround"): LaunchClamp.cs:95. Not ported: the other receiver, ModuleWheelBase.cs:671.
+    // :545 SendMessage("OnPutToGround"): the receivers are LaunchClamp.cs:95 and ModuleWheelBase.cs:671
     for (int k = 0; k < count; k++) {
         Part& part = *parts[static_cast<size_t>(k)];
         for (size_t m = 0; m < part.Modules().Count(); ++m)
             if (auto* clamp = dynamic_cast<LaunchClamp*>(part.Modules().GetModule(m))) clamp->OnPutToGround(partHeightQuery);
+            else if (auto* wheel = dynamic_cast<ModuleWheelBase*>(part.Modules().GetModule(m))) wheel->OnPutToGround(partHeightQuery);
         if (env.onPutToGround) env.onPutToGround(part, partHeightQuery);
     }
     log::Info("putting ship to ground: " + dotnet::FormatSingleG(partHeightQuery.lowestPoint));

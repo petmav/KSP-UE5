@@ -20,6 +20,7 @@
 #include "ksp/modules/module_structural.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part.hpp"
+#include "ksp/physics/collision.hpp"
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/resources/resource_flow_host.hpp"
 #include "ksp/resources/part_resource_library.hpp"
@@ -444,6 +445,20 @@ void ModuleWheelSuspension::OnAwake() {
     Events().Bind("EvtAutoSpringDamperToggle", BaseEvent::Handler([this] { EvtAutoSpringDamperToggle(); }));
 }
 
+namespace {
+// transform.localPosition of a model transform (ModuleWheelSuspension.cs:202); a host without the model hierarchy keeps NativeTransform.position
+Vector3f LocalPositionOf(Part& p, const VehiclePhysics::NativeTransform& t) {
+    Vector3f v;
+    if (WheelModuleEnvironment::getLocalPosition && WheelModuleEnvironment::getLocalPosition(p, &t, v)) return v;
+    return t.position;
+}
+// transform.localPosition = v (ModuleWheelSuspension.cs:206)
+void SetLocalPositionOf(Part& p, VehiclePhysics::NativeTransform& t, const Vector3f& v) {
+    if (WheelModuleEnvironment::setLocalPosition && WheelModuleEnvironment::setLocalPosition(p, &t, v)) return;
+    t.position = v;
+}
+}  // namespace
+
 // ModuleWheelSuspension.cs:184
 void ModuleWheelSuspension::OnStart(StartState) {
     ActionSpringDamperUIUpdate();
@@ -454,8 +469,8 @@ void ModuleWheelSuspension::OnStart(StartState) {
         if (suspensionTransform_ == nullptr) {
             log::Error("[ModuleWheelSuspension]: No transform called " + name + " found in " + p->gameObjectName + " hierarchy");
         } else {
-            if (Get<Vector3f>("suspensionDefaultPos") == -Vector3f::one()) Set<Vector3f>("suspensionDefaultPos", suspensionTransform_->position);
-            if (Get<Vector3f>("suspensionPos") != -Vector3f::one()) suspensionTransform_->position = Get<Vector3f>("suspensionPos");
+            if (Get<Vector3f>("suspensionDefaultPos") == -Vector3f::one()) Set<Vector3f>("suspensionDefaultPos", LocalPositionOf(*p, *suspensionTransform_));
+            if (Get<Vector3f>("suspensionPos") != -Vector3f::one()) SetLocalPositionOf(*p, *suspensionTransform_, Get<Vector3f>("suspensionPos"));
         }
     }
     GameEvents::onVesselPartCountChanged.Add(this, &ModuleWheelSuspension::OnVesselPartCountChanged);
@@ -510,19 +525,19 @@ void ModuleWheelSuspension::FixedUpdate() {
     }
 }
 
-// ModuleWheelSuspension.cs:324 (the transform write-back is the host's; the persisted suspensionPos follows suspensionTransform.localPosition)
+// ModuleWheelSuspension.cs:324 (the persisted suspensionPos follows suspensionTransform.localPosition)
 void ModuleWheelSuspension::LateUpdate() {
     if (!ResourceFlowEnvironment::LoadedSceneIsFlight()) {
         if (Get<Vector3f>("suspensionDefaultPos") == -Vector3f::one() && suspensionTransform_ != nullptr)
-            Set<Vector3f>("suspensionDefaultPos", suspensionTransform_->position);
+            Set<Vector3f>("suspensionDefaultPos", LocalPositionOf(*PartPtr(), *suspensionTransform_));
         return;
     }
     Part* p = PartPtr();
     if (p->State() == PartStates::CARGO) return;
     if (baseSetup && !p->fields.packed) {
-        if (suspensionTransform_ != nullptr) Set<Vector3f>("suspensionPos", suspensionTransform_->position);
+        if (suspensionTransform_ != nullptr) Set<Vector3f>("suspensionPos", LocalPositionOf(*p, *suspensionTransform_));
     } else if (suspensionTransform_ != nullptr && Get<Vector3f>("suspensionPos") != -Vector3f::one()) {
-        suspensionTransform_->position = Get<Vector3f>("suspensionPos");
+        SetLocalPositionOf(*p, *suspensionTransform_, Get<Vector3f>("suspensionPos"));
     }
 }
 
@@ -905,6 +920,10 @@ void ModuleWheelDamage::OnStart(StartState) {
     BaseEvent* eventRepairExternal = Events()["EventRepairExternal"];
     eventRepairExternal->active = Get<bool>("isDamaged") && Get<bool>("isRepairable");
     if (ResourceFlowEnvironment::LoadedSceneIsFlight()) Set<std::string>("brokenStatusWarning", Localizer::Format("#autoLOC_6005093"));
+    // :161-172 impactDamageCollider = the collider of the node impactDamageColliderName under undmgTransform (GetDamageTransforms, :184-205)
+    const std::string undamaged = Get<std::string>("undamagedTransformName"), impactName = Get<std::string>("impactDamageColliderName");
+    impactDamageColliderPresent = !impactName.empty() && !undamaged.empty() && WheelModuleEnvironment::hasImpactCollider &&
+                                  WheelModuleEnvironment::hasImpactCollider(*p, undamaged, impactName);
     subsystemDamage_ = WheelSubsystem("Wheel Damage", 33, this);
     Set<bool>("isDamaged", !Get<bool>("isDamaged"));
     SetDamaged(!Get<bool>("isDamaged"));
@@ -988,7 +1007,9 @@ void ModuleWheelDamage::FixedUpdate() {
         if (!WheelModuleEnvironment::noCrashDamage) {
             const float impactTolerance = Get<float>("impactTolerance");
             if (num7 >= f32store(fx(impactTolerance) * fx(Get<float>("explodeMultiplier")))) {
-                WheelModuleEnvironment::Trace("explode");
+                WheelModuleEnvironment::Trace("explode");  // the screen message and the flight log line are UI
+                if (WheelModuleEnvironment::explodePart) WheelModuleEnvironment::explodePart(*p);
+                else p->explode();
             } else if (num7 >= impactTolerance) {
                 SetDamaged(true);
             }
@@ -1040,6 +1061,20 @@ void ModuleWheelDamage::SetDamaged(bool damaged) {
 
 // ModuleWheelDamage.cs:452 (the EVA skill / repair-kit inventory checks are the host's; the repair itself is SetDamaged(false))
 void ModuleWheelDamage::EventRepairExternal() { SetDamaged(false); }
+
+// ModuleWheelDamage.cs:503: the first contact on impactDamageCollider (this part's collider or the other one) gives the normal
+void ModuleWheelDamage::HandleCollision(const ksp::UnityEngine::Collision& c) {
+    if (!IsImpactDamageEnable()) return;
+    Part* p = PartPtr();
+    const uint64_t mask = impactDamageColliderPresent && WheelModuleEnvironment::impactColliderMask ? WheelModuleEnvironment::impactColliderMask(*p) : 0;
+    for (const ksp::UnityEngine::ContactPoint& contactPoint : c.contacts) {
+        if ((contactPoint.thisColliderPart == p && (contactPoint.thisColliders & mask) != 0) ||
+            (contactPoint.otherColliderPart == p && (contactPoint.otherColliders & mask) != 0)) {
+            HandleCollisionVelocity(nullptr, c.relativeVelocity, contactPoint.normal);
+            return;
+        }
+    }
+}
 
 // ModuleWheelDamage.cs:529
 void ModuleWheelDamage::HandleCollisionVelocity(const Collider*, const Vector3f& velocity, const Vector3f& normal) {
@@ -1208,6 +1243,8 @@ void ModuleWheelDeployment::SetInopSubsystems(bool disable) {
         if (ResourceFlowEnvironment::LoadedSceneIsFlight() && Get<bool>("useStandInCollider") && !standInCollider_) {
             standInCollider_ = true;
             WheelModuleEnvironment::Trace("standIn:create");
+            // CreateStandInCollider (:394-403): a GameObject on layer 0 under the part model, then part.ResetCollisionIgnores()
+            PartPtr()->ResetCollisionIgnores();
         }
     }
     if (!disable && subsystemsDisabled) {
