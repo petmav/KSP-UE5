@@ -394,76 +394,14 @@ UTexture2D* UKspSkyAssets::Texture(const FString& File, bool bSrgb, bool bWrapV)
 		return *Found;
 	}
 	TObjectPtr<UTexture2D>& Slot = Textures.Add(Key, nullptr);
-	TArray64<uint8> Data;
-	if (File.EndsWith(TEXT(".png")))
-	{
-		// the uncompressed textures of the extraction: mip 0 only, rows in the same order as the DDS files (bottom first)
-		IImageWrapperModule& Module = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
-		const TSharedPtr<IImageWrapper> Png = Module.CreateImageWrapper(EImageFormat::PNG);
-		TArray<uint8> Bgra;
-		UTexture2D* Image = nullptr;
-		if (FFileHelper::LoadFileToArray(Data, *FPaths::Combine(Root, File)) && Png && Png->SetCompressed(Data.GetData(), Data.Num()) &&
-			Png->GetRaw(ERGBFormat::BGRA, 8, Bgra))
-		{
-			const TConstArrayView64<uint8> Level0(Bgra.GetData(), Bgra.Num());
-			Image = KspTexture::Create(Png->GetWidth(), Png->GetHeight(), PF_B8G8R8A8, MakeArrayView(&Level0, 1), bSrgb, TA_Wrap, TA_Clamp);
-		}
-		if (!Image)
-		{
-			UE_LOG(LogKspShell, Warning, TEXT("sky: texture %s is missing or unreadable"), *File);
-			++Failures;
-			return nullptr;
-		}
-		Slot = Image;
-		return Image;
-	}
-	auto Word = [&Data](int64 At) { uint32 V; FMemory::Memcpy(&V, Data.GetData() + At, 4); return V; };
-	if (!FFileHelper::LoadFileToArray(Data, *FPaths::Combine(Root, File)) || Data.Num() < 148 || Word(0) != 0x20534444u /* "DDS " */)
-	{
-		UE_LOG(LogKspShell, Warning, TEXT("sky: texture %s is missing or not a DDS file"), *File);
-		++Failures;
-		return nullptr;
-	}
-	const int32 Height = int32(Word(12)), Width = int32(Word(16)), MipCount = FMath::Max(1, int32(Word(28)));
-	const uint32 FourCc = Word(84);
-	EPixelFormat Format = PF_Unknown;
-	int64 Offset = 128;
-	int32 BlockBytes = 16;
-	if (FourCc == 0x31545844u /* DXT1 */)
-	{
-		Format = PF_DXT1;
-		BlockBytes = 8;
-	}
-	else if (FourCc == 0x35545844u /* DXT5 */)
-	{
-		Format = PF_DXT5;
-	}
-	else if (FourCc == 0x30315844u /* DX10 */ && (Word(128) == 98u || Word(128) == 99u))
-	{
-		Format = PF_BC7;
-		Offset = 148;
-	}
-	if (Format == PF_Unknown || Width <= 0 || Height <= 0)
-	{
-		UE_LOG(LogKspShell, Warning, TEXT("sky: texture %s has an unsupported format"), *File);
-		++Failures;
-		return nullptr;
-	}
-	TArray<TConstArrayView64<uint8>> Levels;
-	for (int32 Level = 0; Level < MipCount; ++Level)
-	{
-		const int64 Size = int64(FMath::DivideAndRoundUp(FMath::Max(1, Width >> Level), 4)) * FMath::DivideAndRoundUp(FMath::Max(1, Height >> Level), 4) * BlockBytes;
-		if (Offset + Size > Data.Num())
-		{
-			break;
-		}
-		Levels.Emplace(Data.GetData() + Offset, Size);
-		Offset += Size;
-	}
-	// the sky cube's faces end at their edges; the planets' maps wrap in longitude
-	UTexture2D* Out = KspTexture::Create(Width, Height, Format, Levels, bSrgb, File.Contains(TEXT("GalaxyTex")) ? TA_Clamp : TA_Wrap, bWrapV ? TA_Wrap : TA_Clamp);
+	// the sky cube's faces end at their edges; the planets' maps wrap in longitude. The PNG files are the uncompressed textures of the
+	// extraction: mip 0 only
+	const bool bPng = File.EndsWith(TEXT(".png"));
+	UTexture2D* Out = KspTexture::LoadFile(FPaths::Combine(Root, File), bSrgb, bPng || !File.Contains(TEXT("GalaxyTex")) ? TA_Wrap : TA_Clamp,
+		!bPng && bWrapV ? TA_Wrap : TA_Clamp);
 	if (!Out)
 	{
+		UE_LOG(LogKspShell, Warning, TEXT("sky: texture %s is missing or unreadable"), *File);
 		++Failures;
 		return nullptr;
 	}

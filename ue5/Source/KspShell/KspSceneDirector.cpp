@@ -51,7 +51,6 @@ void UKspSceneDirector::OnWorldBeginPlay(UWorld& InWorld)
 	const FString Repo = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("..")));
 	FKspShellSession Command;
 	Command.Config = UKspSimSubsystem::DefaultGameConfig();
-	FParse::Value(CommandLine, TEXT("KspGameRoot="), Command.Config.GameRoot);
 	FParse::Value(CommandLine, TEXT("KspReducedModels="), Command.Config.ReducedModelDir);
 	FParse::Value(CommandLine, TEXT("KspSite="), Command.Site);
 	Command.Craft = TEXT("harness/inputs/Ships/VAB/Kerbal X.craft");

@@ -20,6 +20,7 @@
 
 #include "engine_thrust_transforms.hpp"
 #include "host_internal.hpp"
+#include "mission_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -416,7 +417,17 @@ std::u16string Utf8ToUtf16(const char* s) {
 // the flight scene
 // =================================================================================================================================
 
-struct GameHost::Impl {
+struct GameHost::Impl : MissionHostScene {
+    // WP-54e: the mission system and what it asks of the scene (mission_host.cpp)
+    std::unique_ptr<MissionHost> missions;
+    void MissionScreenMessage(const std::string& text, float duration) override;
+    PQSCity* MissionKscCity() override;
+    std::optional<Contracts::Lite::SpawnTransformPose> MissionSpawnPose(const std::string& spawnPointName) override;
+    void MissionColliderBounds(Part& part) override;
+    void MissionSetActiveVessel(Vessel& vessel) override;
+    void MissionLeaveScene() override;
+    void MissionInLaunchWorld(const std::function<void()>& fn) override;
+
     // ---- the Unity objects that outlive a scene: the sim's "process of the game" -------------------------------------------------
     StaticStateGuard guard;  // first member: restored last
     CoroutineScheduler scheduler;
@@ -581,6 +592,7 @@ struct GameHost::Impl::Flight {
     void Awake();
     void LaunchSetup();
     // PlayerLoop scripts
+    void ReadWarpInput();
     void FixedUpdateScript();
     void UpdateScript();
     void LateUpdateScript();
@@ -674,7 +686,7 @@ struct GameHost::Impl::Tap {
         im->PostEvent(KSPCORE_EVENT_PART_EXPLODED);
     }
     void OnShift(Vector3d offset, Vector3d offsetNonKrakensbane) {
-        (void)offsetNonKrakensbane;
+        if (im->flight && im->flight->fxHost) im->flight->fxHost->AddShift(offsetNonKrakensbane, Time::fixedDeltaTime);
         const double d[3] = {offset.x, offset.y, offset.z};
         im->PostEvent(KSPCORE_EVENT_FLOATING_ORIGIN_REBASE, 0, 0, 0, nullptr, d, 3);
     }
@@ -755,6 +767,7 @@ GameHost::Impl::Impl() {
     InputEnvironment::device = &device;
     tap = std::make_unique<Tap>(this);
     sceneLog = std::make_unique<SceneLog>();
+    missions = std::make_unique<MissionHost>(*this);
 }
 
 void GameHost::Impl::AttachHeightPqs() {
@@ -771,6 +784,7 @@ GameHost::Impl::~Impl() {
     tap.reset();
     EndScene();
     runner.reset();
+    missions.reset();
     FlightGlobals::Clear();
     Vessel::SpawnedVessels().clear();
     FlightDriver::ResetStatics();
@@ -1515,6 +1529,16 @@ void GameHost::Impl::Flight::SyncMapObjects() {
 
 // ---- PlayerLoop scripts ---------------------------------------------------------------------------------------------------------
 
+// What TimeWarp reads of the input at the moment it runs (KeyBinding.GetKeyDown through the input device, InputLockManager.IsLocked): Update
+// and the autoWarpTo coroutine both look at the keys of the frame they run in
+void GameHost::Impl::Flight::ReadWarpInput() {
+    twEnv.TIME_WARP_INCREASE_down = GameSettings::TIME_WARP_INCREASE->GetKeyDown();
+    twEnv.TIME_WARP_DECREASE_down = GameSettings::TIME_WARP_DECREASE->GetKeyDown();
+    twEnv.TIME_WARP_STOP_down = GameSettings::TIME_WARP_STOP->GetKeyDown();
+    twEnv.MODIFIER_KEY_held = GameSettings::MODIFIER_KEY->GetKey();
+    twEnv.timewarpInputLocked = InputLockManager::IsLocked(ControlTypes::TIMEWARP);  // TimeWarp.cs:266
+}
+
 // FixedUpdate: Planetarium.FixedUpdate (seq 6) then the bubble's FixedUpdate (seq 7-291); the physics step is inside it
 // (tests/physics_bubble_fixture.hpp BubbleScene::Tick)
 void GameHost::Impl::Flight::FixedUpdateScript() {
@@ -1523,6 +1547,8 @@ void GameHost::Impl::Flight::FixedUpdateScript() {
     tw.FixedUpdate();  // TimeWarp.FixedUpdate (:405), trace seq 19
     bubble->FixedUpdate();
     if (deltaV) deltaV->FlightFixedUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:234
+    ReadWarpInput();
+    tw.ResumeAfterFixedUpdate();  // Unity's WaitForFixedUpdate pass, after the physics step: autoWarpTo (TimeWarp.cs:760, :804)
     ++im.fixedSteps;
     ++im.fixedStepsLast;
 }
@@ -1592,12 +1618,8 @@ void GameHost::Impl::Flight::UpdateScript() {
     ModuleDockingNode::TickAll();
     ModuleGrappleNode::TickAll();
     im.ApplyCommands();
-    // TimeWarp.Update (:255): the warp keys of this frame (KeyBinding.GetKeyDown through the input device)
-    twEnv.TIME_WARP_INCREASE_down = GameSettings::TIME_WARP_INCREASE->GetKeyDown();
-    twEnv.TIME_WARP_DECREASE_down = GameSettings::TIME_WARP_DECREASE->GetKeyDown();
-    twEnv.TIME_WARP_STOP_down = GameSettings::TIME_WARP_STOP->GetKeyDown();
-    twEnv.MODIFIER_KEY_held = GameSettings::MODIFIER_KEY->GetKey();
-    tw.Update();
+    ReadWarpInput();
+    tw.Update();  // TimeWarp.Update (:255)
     // FlightInputHandler.Update (:145: the key toggles); the bubble runs FixedUpdate itself
     fih.Update();
     if (switching) switching->Update();  // VesselSwitching.Update (VesselSwitching.cs:35)
@@ -1610,6 +1632,7 @@ void GameHost::Impl::Flight::UpdateScript() {
         quickSave->RunDelayedCalls(Time::time);
     }
     bubble->Update();
+    im.missions->Update();  // MissionSystem.Update (MissionSystem.cs:133): nothing without a mission
     SyncVesselComponents();
     if (solver) {
         solver->StartMoveNext();  // PatchedConicSolver.Start: one maneuver node of the loaded flight plan per frame
@@ -1622,6 +1645,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
     // the same pass: StageManager's SortIconsSequence and cooldownSeparation (StageManager.cs:1150, :1308)
     if (stageManager) stageManager->Tick(static_cast<double>(Time::deltaTime));
+    tw.ResumeAfterUpdate();  // the same pass: autoWarpTo's `yield return null` (TimeWarp.cs:812), CancelAutoWarp's DelayedCallback (:729)
     models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
 }
 
@@ -1637,6 +1661,82 @@ void GameHost::Impl::Flight::LateUpdateScript() {
     if (mapCamera) {
         SyncMapObjects();
         mapCamera->LateUpdate();
+    }
+}
+
+// ---- WP-54e: MissionHostScene ------------------------------------------------------------------------------------------------------
+
+void GameHost::Impl::MissionScreenMessage(const std::string& text, float duration) {
+    const double d[1] = {static_cast<double>(duration)};
+    PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
+}
+
+PQSCity* GameHost::Impl::MissionKscCity() { return flight ? flight->city.get() : nullptr; }
+
+// The launch pad's spawn point where the scene's colliders have it (FlightDriver's launch uses the same). Other sites: none, as the
+// host's own launch (beginNewVessel).
+std::optional<Contracts::Lite::SpawnTransformPose> GameHost::Impl::MissionSpawnPose(const std::string& spawnPointName) {
+    if (!flight || flight->spawnIndex < 0 || spawnPointName != "LaunchPad") return std::nullopt;
+    Vector3d position;
+    QuaternionD rotation;
+    flight->WorldPose(flight->spawnIndex, position, rotation);
+    Contracts::Lite::SpawnTransformPose pose;
+    pose.position = position.ToVector3f();
+    pose.rotation = rotation.ToQuaternionf();
+    pose.localPosition = flight->poses[static_cast<size_t>(flight->spawnIndex)].position;
+    return pose;
+}
+
+void GameHost::Impl::MissionColliderBounds(Part& part) {
+    if (flight) part.colliderBounds = ProxyBounds(part, flight->bubbleOptions.vessel.colliders(part));
+}
+
+void GameHost::Impl::MissionSetActiveVessel(Vessel& vessel) {
+    if (flight) flight->CommandSetActiveVessel(vessel.persistentId);
+}
+
+void GameHost::Impl::MissionLeaveScene() {
+    if (!flight) return;
+    EndScene();
+    runner.reset();
+    scene = -1;
+}
+
+// KSP keeps PSystemSetup, the KSC and the bodies' PQS for the whole game; this host builds them with the flight scene. So a flight
+// scene without a FlightDriver is composed for the call and removed again.
+void GameHost::Impl::MissionInLaunchWorld(const std::function<void()>& fn) {
+    if (flight) throw std::logic_error("a flight scene is running");
+    CoroutineScheduler frames;
+    struct Restore {
+        Impl& im;
+        CoroutineScheduler* const was = HighLogic::scheduler;
+        ~Restore() {
+            im.flight.reset();
+            HighLogic::scheduler = was;
+            HighLogic::setLevelFlags(GameScenes::MAINMENU);
+            SaveEnvironment::Current().loadedScene = GameScenes::MAINMENU;
+        }
+    } restore{*this};
+    HighLogic::scheduler = &frames;
+    flight = std::make_unique<Flight>(*this, GameProcess::Config());
+    flight->Compose();
+    flight->LaunchSetup();
+    HighLogic::setLevelFlags(GameScenes::MAINMENU);
+    SaveEnvironment::Current().loadedScene = GameScenes::MAINMENU;
+    fn();
+}
+
+MissionHost& GameHost::Missions() { return *impl_->missions; }
+
+bool GameHost::StartMission(const std::string& folder, int type, int flags) {
+    try {
+        std::string error;
+        if (!impl_->missions->Start(folder, type, flags, error)) throw std::runtime_error(error);
+        impl_->saveFolder = HighLogic::SaveFolder();
+        return true;
+    } catch (const std::exception& e) {
+        error_ = std::string("kspcore_mission_start: ") + e.what();
+        return false;
     }
 }
 
@@ -1675,6 +1775,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
 
 void GameHost::Impl::EndScene() {
     sceneRunning = false;
+    if (missions) missions->OnSceneEnd();
     flight.reset();
     runner.reset();
     vesselParts.clear();

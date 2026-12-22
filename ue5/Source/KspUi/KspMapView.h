@@ -21,8 +21,6 @@ struct FKspMapFrame
 	FVector CameraPosition = FVector::ZeroVector;
 	FQuat CameraRotation = FQuat::Identity;
 	double VerticalFov = 60.0;
-	/** Seconds since the last Update (the orbit lines' opacity ramp). */
-	double DeltaTime = 0.0;
 	/** Show every node's caption (cvar ksp.MapCaptions); otherwise hovered and pinned nodes only, as KSP does. */
 	bool bAllCaptions = false;
 };
@@ -51,7 +49,20 @@ struct FKspMapNode
 	int32 TargetIndex = INDEX_NONE;
 	/** The maneuver node it is, -1: none. */
 	int32 Maneuver = INDEX_NONE;
+	/** The snapshot body or vessel this node is the icon of. */
+	int32 BodyId = INDEX_NONE;
+	int32 VesselId = 0;
 	bool bCaptionShown = false;
+};
+
+/** A line of the menu a click in the map opens. */
+struct FKspMapMenuEntry
+{
+	FString Label;
+	/** The command it sends. */
+	int32 Command = 0;
+	int32 I0 = 0;
+	double D0 = 0.0;
 };
 
 /** A handle of the maneuver gizmo, in viewport pixels. */
@@ -70,7 +81,9 @@ struct FKspMapHandle
 /**
  * The map view (WP-UE-15): orbit lines from core's samples, the conic patches and flight plan, the nodes and their captions, and the
  * maneuver gizmo, drawn in Slate over the scaled-space scene. Every position and caption is core's; the shell projects them with the
- * map camera. Lines are hidden behind the bodies. Commands (maneuver add / set dV / remove, map target) go back to core.
+ * map camera. Lines are hidden behind the bodies; core decides which orbit lines and icons show and how opaque a line is. A click on
+ * the orbit offers a maneuver, one on a body or vessel its menu (focus or switch to it, set or unset it as the target); the target's
+ * markers (nodes, intersects, closest approach) are nodes of the map. Everything the player does goes back to core as a command.
  */
 class KSPUI_API SKspMapView : public SLeafWidget
 {
@@ -88,7 +101,11 @@ public:
 	const FKspMapNode* FindNode(FName NodeTag) const;
 	/** The selected maneuver node (its gizmo is shown), -1. */
 	int32 SelectedManeuver() const { return Selected; }
-	bool IsAddMenuOpen() const { return bMenu; }
+	bool IsAddMenuOpen() const;
+	/** The open menu's lines from MenuPosition down, each MenuSize large; empty: closed. */
+	const TArray<FKspMapMenuEntry>& MenuEntries() const { return Menu; }
+	static constexpr double MenuWidth = 130.0;
+	static constexpr double MenuRow = 26.0;
 	FVector2D AddMenuPosition() const { return MenuPosition; }
 	/** The UT the "Add Maneuver" button adds at. */
 	double AddMenuUt() const { return MenuUt; }
@@ -120,6 +137,11 @@ private:
 	bool Occluded(const FVector& World) const;
 	void BuildLines();
 	void BuildNodes();
+	void BuildTargetMarkers();
+	/** The lines of a body's or vessel's menu. */
+	void OpenObjectMenu(const FKspMapNode& Node);
+	/** The menu line under a point, -1. */
+	int32 MenuEntryAt(const FVector2D& At) const;
 	void BuildGizmo(const FVector2D& ViewSize);
 	FVector ToScaled(const FVector& Core) const;
 	const FKspBodyState* Body(int32 Id) const;
@@ -130,12 +152,10 @@ private:
 	TArray<FKspMapLine> LineList;
 	TArray<FKspMapNode> NodeList;
 	TArray<FKspMapHandle> HandleList;
-	/** OrbitRendererBase.lineOpacity per line. */
-	TMap<FName, float> Opacity;
 	TSet<FName> Pinned;
 	FName Hovered;
 	int32 Selected = INDEX_NONE;
-	bool bMenu = false;
+	TArray<FKspMapMenuEntry> Menu;
 	FVector2D MenuPosition = FVector2D::ZeroVector;
 	double MenuUt = 0.0;
 	TOptional<FKspMapHandle> DragHandle;

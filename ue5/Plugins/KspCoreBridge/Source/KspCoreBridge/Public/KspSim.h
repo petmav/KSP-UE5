@@ -6,6 +6,8 @@ struct kspcore_sim;
 struct FKspFxFrame;
 struct FKspHudData;
 struct FKspMapData;
+struct FKspPartResourceRow;
+struct FKspPartWindowItem;
 
 /**
  * Unit and axis conversion between core and Unreal (ue5/DESIGN.md 1.3, the one place it lives).
@@ -133,6 +135,21 @@ namespace KspCommand
 	inline constexpr int32 CycleSpeedMode = 48;
 	inline constexpr int32 AltimeterMode = 49;
 	inline constexpr int32 ResourceMode = 50;
+	/** i0: snapshot vessel id. */
+	inline constexpr int32 SetActiveVessel = 7;
+	/** i0: snapshot vessel id / body id; ClearTarget has none. */
+	inline constexpr int32 SetTargetVessel = 54;
+	inline constexpr int32 SetTargetBody = 55;
+	inline constexpr int32 ClearTarget = 56;
+	/** i0: -1 / +1, the burn-before buttons. */
+	inline constexpr int32 BurnPercent = 57;
+	/** i0: 1 shows the start burn read-outs, 0 hides them. */
+	inline constexpr int32 BurnExtended = 58;
+	inline constexpr int32 BurnDismiss = 59;
+	inline constexpr int32 WarpToManeuver = 60;
+	/** i0: a KspMapFilter bit. */
+	inline constexpr int32 MapFilterToggle = 61;
+	inline constexpr int32 MapFilterSolo = 62;
 }
 
 /**
@@ -431,6 +448,16 @@ public:
 	void ReadHud(FKspHudData& Out) const;
 	/** The map view's orbit lines, patches, maneuver nodes and targets (KspView.h). Reading them does not change the simulation. */
 	void ReadMap(FKspMapData& Out) const;
+	/** What the action window of a loaded part lists now (KspView.h); empty for an unknown part. Does not change the simulation. */
+	void ReadPartWindow(uint32 PartId, TArray<FKspPartWindowItem>& Out) const;
+	/** Queues the press of one of that window's buttons for the next Frame(). */
+	void PressPartEvent(uint32 PartId, int32 ModuleIndex, const FString& EventName);
+	/** The resource rows of that window; empty for a part of another vessel. Does not change the simulation. */
+	void ReadPartResources(uint32 PartId, TArray<FKspPartResourceRow>& Out) const;
+	/** Queues the flow toggle of a resource row for the next Frame(). */
+	void SetPartResourceFlow(uint32 PartId, const FString& ResourceName, bool bOpen);
+	/** The map camera distances (over the orbit's semi-major axis) between which a body's orbit line shows; false: no body of this name. */
+	bool SetBodyOrbitRatios(const FString& BodyName, float Lower, float Upper);
 	/** The effects of the frame just run (KspFx.h). Reading them does not change the simulation. */
 	void ReadFx(FKspFxFrame& Out) const;
 	/** The snapshot's camera block. */

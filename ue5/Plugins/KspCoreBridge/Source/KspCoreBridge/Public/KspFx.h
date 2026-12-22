@@ -38,6 +38,28 @@ namespace KspFxEventKind
 	inline constexpr int32 Emit = 3;
 	inline constexpr int32 ParticlePlay = 4;
 	inline constexpr int32 Burst = 5;
+	inline constexpr int32 LegacyPlay = 6;
+}
+
+/** KSPCORE_FX_LEGACY_* object kinds. */
+namespace KspFxLegacyKind
+{
+	inline constexpr int32 Unknown = 0;
+	inline constexpr int32 Particle = 1;
+	inline constexpr int32 Light = 2;
+}
+
+/** KSPCORE_FX_LEGACY_* flags. */
+namespace KspFxLegacyFlag
+{
+	inline constexpr uint32 Playing = 1;
+	inline constexpr uint32 Enabled = 2;
+	inline constexpr uint32 KeepPos = 4;
+	inline constexpr uint32 Placed = 8;
+	inline constexpr uint32 Detached = 16;
+	inline constexpr uint32 Resolved = 32;
+	inline constexpr uint32 SizesWritten = 64;
+	inline constexpr uint32 NodeHidden = 128;
 }
 
 struct FKspFxEmitter
@@ -77,6 +99,30 @@ struct FKspFxAudio
 	uint32 Plays = 0;
 };
 
+/** One object of a part's `fx_*` lines (or of ModuleRCS): a particle system or a light of a Unity prefab (kspcore_fx_legacy). */
+struct FKspFxLegacy
+{
+	uint32 PartId = 0;
+	/** Stable while the part lives. */
+	uint32 ObjectId = 0;
+	int32 Kind = 0;
+	uint32 Flags = 0;
+	/** Rig node the object hangs on; INDEX_NONE: the part transform. */
+	int32 Node = INDEX_NONE;
+	/** particles.json: prefabs[Prefab].objects[path == ObjectPath]. */
+	FString Prefab;
+	FString ObjectPath;
+	/** The FXGroups that hold the object, comma separated. */
+	FString Groups;
+	/** On the node, UE units. The scale is the object's world scale when Placed, else local to the part. */
+	FTransform Local = FTransform::Identity;
+	float Power = 0.0f;
+	float StartSizeMin = 0.0f, StartSizeMax = 0.0f, StartLifetimeMin = 0.0f, StartLifetimeMax = 0.0f;
+	/** Light.intensity (Unity's). */
+	float Intensity = 0.0f;
+	uint32 Plays = 0;
+};
+
 struct FKspFxEvent
 {
 	uint32 PartId = 0;
@@ -94,6 +140,13 @@ struct FKspFxFrame
 	TArray<FKspFxEmitter> Emitters;
 	TArray<FKspFxAudio> Audio;
 	TArray<FKspFxEvent> Events;
+	TArray<FKspFxLegacy> Legacy;
+	/** What FloatingOrigin.setOffset moved the game's world frame by since the last frame (UE cm; kspcore_fx_view.world_shift). */
+	FVector WorldShift = FVector::ZeroVector;
+	/** The physics time of those calls, seconds. */
+	double ShiftSeconds = 0.0;
+	/** FlightGlobals.ship_dns, kg/m^3. */
+	double ShipDensity = 0.0;
 };
 
 /** KSPParticleEmitter.EmissionShape. */

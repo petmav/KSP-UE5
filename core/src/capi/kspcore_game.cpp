@@ -4,6 +4,7 @@
 #include <string>
 
 #include "capi_internal.hpp"
+#include "../host/mission_host.hpp"
 #include "ksp/host/game_host.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/localization/localizer.hpp"
@@ -229,6 +230,52 @@ int kspcore_game_pause_menu(kspcore_sim* sim, kspcore_pause_menu* out) {
         v.title = v.revert_age = v.exit_age = "";
         if (!h.PauseMenuState(v)) return false;
         CopyOut(v, out);
+        return true;
+    });
+}
+// ---- missions (WP-54e) ----
+int kspcore_mission_set_expansion_installed(kspcore_sim* sim, int installed) {
+    return HostCall(sim, "kspcore_mission_set_expansion_installed", [&](ksp::host::GameHost& h) {
+        h.Missions().SetExpansionInstalled(installed != 0);
+        return true;
+    });
+}
+int kspcore_mission_start(kspcore_sim* sim, const char* folder, int type, int flags) {
+    return HostCall(sim, "kspcore_mission_start",
+                    [&](ksp::host::GameHost& h) { return h.StartMission(folder != nullptr ? folder : "", type, flags); });
+}
+int kspcore_mission_get_state(kspcore_sim* sim, kspcore_mission_state* out) {
+    return HostCall(sim, "kspcore_mission_get_state", [&](ksp::host::GameHost& h) {
+        if (out == nullptr) throw std::invalid_argument("out is NULL");
+        kspcore_mission_state v{};
+        v.struct_size = sizeof v;
+        std::string error;
+        if (!h.Missions().State(v, error)) throw std::runtime_error(error);
+        CopyOut(v, out);
+        return true;
+    });
+}
+int kspcore_mission_get_objective(kspcore_sim* sim, int index, kspcore_mission_objective* out) {
+    return HostCall(sim, "kspcore_mission_get_objective", [&](ksp::host::GameHost& h) {
+        if (out == nullptr) throw std::invalid_argument("out is NULL");
+        kspcore_mission_objective v{};
+        v.struct_size = sizeof v;
+        std::string error;
+        if (!h.Missions().Objective(index, v, error)) throw std::runtime_error(error);
+        CopyOut(v, out);
+        return true;
+    });
+}
+const char* kspcore_mission_objectives_text(kspcore_sim* sim) {
+    return Guard("kspcore_mission_objectives_text", "", [&]() -> const char* {
+        ksp::host::GameHost* h = Host(sim, "kspcore_mission_objectives_text");
+        return h != nullptr ? h->Missions().ObjectivesText() : "";
+    });
+}
+int kspcore_mission_close_dialog(kspcore_sim* sim) {
+    return HostCall(sim, "kspcore_mission_close_dialog", [](ksp::host::GameHost& h) {
+        std::string error;
+        if (!h.Missions().CloseDialog(error)) throw std::runtime_error(error);
         return true;
     });
 }

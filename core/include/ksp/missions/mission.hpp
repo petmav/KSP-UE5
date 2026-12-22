@@ -282,6 +282,8 @@ inline constexpr const char* fileExtension = ".mission";    // :130
 // the folder roots (KSPUtil.ApplicationRootPath, ExpansionsUtils.ExpansionsGameDataPath): host paths, "/"-terminated
 struct Paths {
     static inline std::string applicationRootPath = "";                       // KSPUtil.ApplicationRootPath
+    // WP-54e: where GameData/ lies when it is not below applicationRootPath (a host with its saves elsewhere); "" = applicationRootPath
+    static inline std::string gameDataRootPath = "";
     static inline std::string expansionsGameDataPath = "GameData/SquadExpansion/";  // KSPExpansionsUtils.ExpansionsGameDataPath
     static inline std::string steamWorkshopFolder = "";                       // SteamManager.KSPSteamWorkshopFolder
     static inline bool isTestMode = false;                                    // MissionSystem.IsTestMode

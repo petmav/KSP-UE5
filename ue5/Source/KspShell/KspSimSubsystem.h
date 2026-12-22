@@ -13,6 +13,7 @@
 class AKspCamera;
 class FKspHudAssets;
 class FKspInputDevice;
+class FKspPartWindowHost;
 class SKspHud;
 class UKspEffectsView;
 class SKspMapView;
@@ -57,7 +58,8 @@ struct FKspSimTickFunction : public FTickFunction
  * pointer over it is the input frame's UI hover lock. cvar ksp.Hud 0 hides it. Its art comes from ue5/GameAssets, or from
  * -KspHudAssets=<dir> (a directory without art shows the fallback).
  *
- *   -KspShot=<png file>         take a screenshot at sim frame -KspShotFrame=<n> (default 300; later while shaders compile), then quit
+ *   -KspShot=<png file>         take a screenshot at sim frame -KspShotFrame=<n>[;<n>...] (default 300; later while shaders compile),
+ *                               then quit; with several frames the files are <name>_<frame>.png
  */
 UCLASS()
 class KSPSHELL_API UKspSimSubsystem : public UWorldSubsystem
@@ -107,6 +109,8 @@ public:
 	TSharedPtr<SKspHud> GetHud() const { return Hud; }
 	/** The map view's lines, nodes and gizmo (WP-UE-15); null until the map was shown once. */
 	TSharedPtr<SKspMapView> GetMapView() const { return Map; }
+	/** The part action window (WP-UE-14b); null without a sim. */
+	FKspPartWindowHost* GetPartWindow() const { return PartWindow.Get(); }
 	/** Seconds spent updating the map view over the frames that showed it, and those frames. */
 	double GetMapSeconds() const { return MapSeconds; }
 	int64 GetMapFrames() const { return MapFrames; }
@@ -126,6 +130,8 @@ public:
 	const UKspScatterView* GetScatter() const { return Scatter; }
 	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
 	const UKspEffectsView* GetEffects() const { return Effects; }
+	/** Where a part's rig node is in the world (node INDEX_NONE: the part transform), false when the part is not presented. */
+	bool FindPartNode(uint32 PartId, int32 Node, FTransform& OutWorld, bool& bOutShown) const;
 	/** The space center; null before the first presented frame. */
 	const UKspSceneryView* GetScenery() const { return Scenery; }
 	/** The sky; null before the first presented frame. */
@@ -169,6 +175,7 @@ private:
 	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
 	void UpdateMap();
+	void SendBodyOrbitRatios();
 	void CycleMapFocus(const FKspInputFrame& Input);
 	void RemoveMap();
 	void SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D0);
@@ -183,12 +190,13 @@ private:
 	TSharedPtr<SKspHud> Hud;
 	/** The HUD is in the game viewport, with the cursor shown for its buttons. */
 	bool bHudInViewport = false;
+	TSharedPtr<FKspPartWindowHost> PartWindow;
 	TSharedPtr<SKspMapView> Map;
 	bool bMapInViewport = false;
 	double MapSeconds = 0.0;
 	double HudSeconds = 0.0;
 	int64 MapFrames = 0;
-	/** The real delta of the frame being placed (the map's opacity ramp, the effects' particle time). */
+	/** The real delta of the frame being placed (the effects' particle time). */
 	double FrameDt = 0.0;
 	FKspRenderAnchor Anchor;
 	/** Collider proxies per part id (they do not change while a part lives). */
@@ -211,7 +219,9 @@ private:
 	FString ShotFile;
 	/** Scripted key presses of the command-line session: sim frame and key. */
 	TArray<TPair<int64, FKey>> ScriptedKeys;
-	int64 ShotFrame = 300;
+	/** -KspShotFrame: one frame, or a list "300;900" with one file per frame (<name>_<frame>.png). */
+	TArray<int64> ShotFrames = { 300 };
+	int32 NextShot = 0;
 	int64 ShotTakenFrame = -1;
 
 	UPROPERTY(Transient)

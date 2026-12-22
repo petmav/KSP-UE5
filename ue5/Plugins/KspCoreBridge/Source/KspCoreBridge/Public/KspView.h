@@ -122,6 +122,124 @@ struct FKspFlightView
 	uint32 SasShown = 0, SasUsable = 0, SasLit = 0;
 };
 
+/** KSPCORE_FILTER_*: the vessel types the map shows. */
+namespace KspMapFilter
+{
+	inline constexpr int32 Debris = 0x1;
+	inline constexpr int32 Unknown = 0x2;
+	inline constexpr int32 SpaceObjects = 0x4;
+	inline constexpr int32 Probes = 0x8;
+	inline constexpr int32 Rovers = 0x10;
+	inline constexpr int32 Landers = 0x20;
+	inline constexpr int32 Ships = 0x40;
+	inline constexpr int32 Stations = 0x80;
+	inline constexpr int32 Bases = 0x100;
+	inline constexpr int32 Evas = 0x200;
+	inline constexpr int32 Flags = 0x400;
+	inline constexpr int32 Planes = 0x800;
+	inline constexpr int32 Relays = 0x1000;
+	inline constexpr int32 DeployedScience = 0x4000;
+}
+
+struct FKspBurnStageMarker
+{
+	int32 Stage = 0;
+	/** Position on the gauge's 0 .. MaxValue scale, unclamped. */
+	double Value = 0.0;
+	float MaxValue = 0.0f;
+	bool bLabel = false;
+	FString Label;
+};
+
+/** The maneuver burn read-outs (kspcore_burn_view); nothing but bValid is meaningful while bShown is false. */
+struct FKspBurnView
+{
+	bool bValid = false;
+	/** There is a maneuver node. */
+	bool bShown = false;
+	/** Remaining delta-v. */
+	float GaugeValue = 0.0f, GaugeMax = 0.0f;
+	/** The vessel has less delta-v than the node needs. */
+	bool bRedGauge = false;
+	float RedGaugeValue = 0.0f, RedGaugeMax = 0.0f;
+	bool bStartBurnShown = false, bBurnBeforeShown = false, bPercentButtonsEnabled = false;
+	bool bAcceptShown = false, bDismissShown = false, bDismissEnabled = false, bWarpToEnabled = false;
+	int32 BurnBeforePercent = 0;
+	/** TextMeshPro strings, colour tags included. */
+	FString PercentText, BurnTimeText, NodeTimeText, StartBurnText;
+	TArray<FKspBurnStageMarker> Markers;
+};
+
+/** KSPCORE_TARGET_* */
+namespace KspTargetMarker
+{
+	inline constexpr int32 AscendingNode = 0;
+	inline constexpr int32 DescendingNode = 1;
+	inline constexpr int32 Intersect1Own = 2;
+	inline constexpr int32 Intersect1Target = 3;
+	inline constexpr int32 Intersect2Own = 4;
+	inline constexpr int32 Intersect2Target = 5;
+	inline constexpr int32 ApproachOwn = 6;
+	inline constexpr int32 ApproachTarget = 7;
+}
+
+/** A marker of the active vessel's orbit against its target (kspcore_target_marker). Positions: dominant body frame, core axes, metres. */
+struct FKspTargetMarkerView
+{
+	int32 Kind = 0;
+	FVector Position = FVector::ZeroVector;
+	/** The other end of the dotted line while bLine is set. */
+	FVector LineEnd = FVector::ZeroVector;
+	bool bLine = false;
+	/** Header, then up to three lines. */
+	FString Text[4];
+};
+
+struct FKspTargetView
+{
+	bool bValid = false;
+	/** 0: none, or a body. */
+	int32 VesselId = 0;
+	/** -1: none, or a vessel. */
+	int32 BodyId = -1;
+	/** KspMapFilter bits. */
+	int32 MapFilter = 0;
+	TArray<FKspTargetMarkerView> Markers;
+};
+
+/** kspcore_part_window_item kinds. */
+namespace KspPartItem
+{
+	inline constexpr int32 Event = 1;
+	inline constexpr int32 Field = 2;
+}
+
+/** One line of a part's action window (kspcore_part_window): a value, or a button for FKspSim::PressPartEvent. */
+struct FKspPartWindowItem
+{
+	int32 Kind = 0;
+	int32 ModuleIndex = 0;
+	FString ModuleName, Name, GuiName;
+	/** Empty without a group. */
+	FString GroupName, GroupTitle;
+	bool bGroupCollapsed = false;
+	/** Fields: the value as the window shows it, with its units. */
+	FString ValueText;
+	/** "Button", or KSP's UI_Control class of the field. */
+	FString Control;
+};
+
+/** One resource row of a part's action window (kspcore_part_resources). */
+struct FKspPartResourceRow
+{
+	/** The RESOURCE_DEFINITION name, what FKspSim::SetPartResourceFlow takes, and the localised name. */
+	FString Name, Title;
+	double Amount = 0.0, MaxAmount = 0.0;
+	bool bFlow = false;
+	/** The row has the flow toggle. */
+	bool bFlowButton = false;
+};
+
 struct FKspOrbitLine
 {
 	/** The snapshot vessel id, 0 for a body's orbit. */
@@ -136,6 +254,12 @@ struct FKspOrbitLine
 	FVector Ap = FVector::ZeroVector, Pe = FVector::ZeroVector;
 	bool bApVisible = false, bPeVisible = false;
 	FString ApCaption, PeCaption, CaptionLine1, CaptionLine2;
+	/** Draw the line, with this opacity. bOpacityKnown is false for a body whose camera ratios core was not given (SetBodyOrbitRatios). */
+	bool bLineActive = false;
+	float LineOpacity = 1.0f;
+	bool bOpacityKnown = false;
+	/** The orbiting object's own icon (the vessel type filter). */
+	bool bIconVisible = false;
 };
 
 /** KSPCORE_PATCH_NODE_* */
@@ -192,6 +316,7 @@ struct FKspMapData
 	TArray<FKspOrbitLine> Orbits;
 	TArray<FKspPatch> Patches;
 	TArray<FKspManeuver> Maneuvers;
+	FKspTargetView Target;
 	/** PlanetariumCamera's target list (bodies by flightGlobalsIndex, then the loaded vessels) and the current target. */
 	TArray<FString> TargetNames;
 	int32 TargetIndex = -1;
@@ -229,4 +354,8 @@ struct FKspHudData
 	TArray<FKspResourceRow> Resources;
 	TArray<FKspScreenMessage> Messages;
 	FKspFlightView Flight;
+	FKspBurnView Burn;
+	/** The map is shown; its vessel type filter (KspMapFilter bits). */
+	bool bMapView = false;
+	int32 MapFilter = 0;
 };
