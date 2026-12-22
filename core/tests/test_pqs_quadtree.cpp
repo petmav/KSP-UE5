@@ -323,7 +323,8 @@ std::unique_ptr<PQS> MakeSynthSphere(const json& s, Scene* sc) {
     return sphere;
 }
 
-void BuildScene(Scene& sc, const json& s, GlobalStateGuard&, int workerThreads = 0) {
+void BuildScene(Scene& sc, const json& s, GlobalStateGuard&, int workerThreads = 0, terrain::MapLibrary* mapsOverride = nullptr) {
+    terrain::MapLibrary& maps = mapsOverride != nullptr ? *mapsOverride : Maps();
     sc.cache.cachePQInitialCount = 64;
     const json& sp = s.at("sphere");
     if (s.at("kind") == "synth") {
@@ -337,7 +338,7 @@ void BuildScene(Scene& sc, const json& s, GlobalStateGuard&, int workerThreads =
         PQSCache::PresetList->presets.push_back(preset);
         PQSCache::PresetList->preset = "Test";
     } else {
-        sc.sphere = terrain::CreateStockPQS(s.at("body").get<std::string>(), Maps());
+        sc.sphere = terrain::CreateStockPQS(s.at("body").get<std::string>(), maps);
         for (auto& m : sc.sphere->childMods) {
             if (auto* cb = dynamic_cast<PQSMod_CelestialBodyTransform*>(m.get())) {
                 FlightHost(*cb, &sc.target);
@@ -357,7 +358,7 @@ void BuildScene(Scene& sc, const json& s, GlobalStateGuard&, int workerThreads =
             };
         } else {
             const std::string body = s.at("body").get<std::string>();
-            factory = [body] { return terrain::LoadStockPQS(body, Maps()); };
+            factory = [body, &maps] { return terrain::LoadStockPQS(body, maps); };
         }
         sc.workers = std::make_unique<PQSHeightWorkers>(factory, workerThreads);
         sc.sphere->heightWorkers = sc.workers.get();
@@ -659,6 +660,64 @@ TEST_CASE("WP-12a PQSHeightWorkers: every built quad of stock Kerbin / Mun is bi
         CHECK(same == built);
         MESSAGE(std::string(name) << ": " << built << " built quads, " << same << " identical to the inline build ("
                                   << sc.workers->used << " took prefetched heights)");
+    }
+}
+
+// WP-UE-11: the colour statements read state the height pass leaves (VoronoiCraters' r, VertexPlanet's smoothed height,
+// MapDecal's vertActive / u / v), which the workers carry per vertex (PQSMod::SaveBuildState / LoadBuildState).
+TEST_CASE("WP-UE-11 PQSHeightWorkers: coloured quads of Mun, Minmus, Duna, Bop and Tylo are bit-identical to the inline build") {
+    // stand-in colour maps (none is extracted), so the map samplers and the decal colour run
+    terrain::MapLibrary colourMaps(std::string(KSPCORE_DATA_DIR) + "/terrain");
+    const auto source = Maps().Get("moho_height.19981");
+    for (const char* key : {"munColorMap2.19982", "rockymoon_color.19984", "duna_coloraddition.19918", "pyramidcolor.19920", "bigcrater.19915"}) {
+        std::vector<uint8_t> bytes(source->Data().begin(), source->Data().begin() + 512 * 256 * 4);
+        colourMaps.Add(key, std::make_shared<const MapSO>(MapSO::FromSerialized(key, 512, 256, 4, 512 * 4, std::move(bytes))));
+    }
+    const json& base = ScenarioNamed("mun");
+    const double munRadius = 200000.0;
+    for (const char* name : {"Mun", "Minmus", "Duna", "Bop", "Tylo"}) {
+        INFO(name);
+        GlobalStateGuard guard;
+        const terrain::StockPQSInfo* info = terrain::FindStockPQS(name);
+        REQUIRE(info != nullptr);
+        // the Mun scenario's flight, its targets scaled to the body; turned over the body's colour decal if it has one
+        Vector3d over(0.0, 0.0, 0.0);
+        {
+            auto probe = terrain::CreateStockPQS(name, colourMaps);
+            for (const auto& m : probe->childMods)
+                if (auto* d = dynamic_cast<PQSMod_MapDecalBase*>(m.get()))
+                    if (d->colorMap != nullptr) over = Vector3d(d->position).normalized();
+        }
+        json s = base;
+        s["body"] = name;
+        for (json& f : s["frames"]) {
+            const json& tg = f.at("target");
+            Vector3d t(tg[0].get<double>(), tg[1].get<double>(), tg[2].get<double>());
+            t = over.magnitude() > 0.0 ? over * (t.magnitude() * info->pqsRadius / munRadius) : t * (info->pqsRadius / munRadius);
+            f["target"] = json::array({t.x, t.y, t.z});
+        }
+        std::map<std::string, std::string> digests[2];
+        size_t prefetched = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            Scene sc;
+            BuildScene(sc, s, guard, pass == 0 ? 0 : 4, &colourMaps);
+            for (const json& f : s.at("frames")) {
+                const json& tg = f.at("target");
+                sc.target.position = Vector3d(tg[0].get<double>(), tg[1].get<double>(), tg[2].get<double>());
+                for (int k = 0; k < f.at("fixed").get<int>(); k++) sc.sphere->FixedUpdate();
+                for (const json& a : f.at("actions")) {
+                    if (a == "start") sc.sphere->Start();
+                    if (a == "frame") sc.sphere->FrameUpdate();
+                }
+            }
+            for (const PQ* q : WalkSphere(*sc.sphere))
+                if (q->isBuilt) digests[pass][q->name] = MeshDigest(*q);
+            if (sc.workers) prefetched = static_cast<size_t>(sc.workers->used);
+        }
+        CHECK(digests[0].size() == digests[1].size());
+        CHECK(digests[0] == digests[1]);
+        CHECK(prefetched > 0);
+        MESSAGE(std::string(name) << ": " << digests[0].size() << " built quads, " << prefetched << " took prefetched heights");
     }
 }
 

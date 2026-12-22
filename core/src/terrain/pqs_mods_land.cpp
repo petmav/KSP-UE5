@@ -306,6 +306,45 @@ void PQSMod_VertexPlanet::OnVertexBuildHeight(PQSVertexBuildData& data) {
     data.vertHeight += dotnet::Math::Round(vHeight, 5, dotnet::MidpointRounding::ToEven) * deformity;
 }
 
+// PQSMod_VertexPlanet.cs:328 (none matches: the first class, not the last)
+void PQSMod_VertexPlanet::SelectLandClassByHeight(double height) {
+    for (int i = 0; i < lcCount; i++) {
+        LandClass& lc = landClasses[static_cast<size_t>(i)];
+        if (height >= lc.fractalStart && !(height > lc.fractalEnd)) {
+            lcSelected = &lc;
+            lcSelectedIndex = i;
+            return;
+        }
+    }
+    lcSelected = &landClasses.at(0);
+    lcSelectedIndex = 0;
+}
+
+// PQSMod_VertexPlanet.cs:293
+void PQSMod_VertexPlanet::OnVertexBuild(PQSVertexBuildData& data) {
+    if (buildHeightColors) {
+        const float num = static_cast<float>((data.vertHeight - sphere->radius) / colorDeformity);
+        data.vertColor.r = num;
+        data.vertColor.g = num;
+        data.vertColor.b = num;
+        return;
+    }
+    const float num2 = static_cast<float>((data.vertHeight - sphere->radius) / colorDeformity);
+    const double d1 = terrainType.simplex->noiseNormalized(data.directionFromCenter);
+    const float tHeight = Mathf::Clamp01(static_cast<float>((continentialHeightPreSmooth + d1 * terrainType.deformity) * static_cast<double>(num2)));
+    SelectLandClassByHeight(static_cast<double>(tHeight));
+    Color c1 = Color::Lerp(lcSelected->baseColor, lcSelected->colorNoise,
+                           static_cast<float>(lcSelected->colorNoiseAmount * lcSelected->colorNoiseMap.simplex->noiseNormalized(data.directionFromCenter)));
+    if (lcSelected->lerpToNext) {
+        LandClass& lcLerp = landClasses.at(static_cast<size_t>(lcSelectedIndex) + 1);
+        const Color c2 = Color::Lerp(lcLerp.baseColor, lcLerp.colorNoise,
+                                     static_cast<float>(lcLerp.colorNoiseAmount * lcLerp.colorNoiseMap.simplex->noiseNormalized(data.directionFromCenter)));
+        c1 = Color::Lerp(c1, c2, static_cast<float>((static_cast<double>(tHeight) - lcSelected->fractalStart) / (lcSelected->fractalEnd - lcSelected->fractalStart)));
+    }
+    data.vertColor = c1;
+    data.vertColor.a = static_cast<float>(continentialHeightPreSmooth);
+}
+
 void PQSMod_VertexPlanet::VisitSerialized(const SerializedFieldVisitor& v) const {
     PQSMod::VisitSerialized(v);
     auto sw = [&](const std::string& p, const SimplexWrapper& w) {

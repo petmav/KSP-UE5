@@ -38,6 +38,9 @@ add_library(kspcore STATIC
     ui/flight_readouts.cpp
     ui/orbit_renderer_view.cpp
     ui/hud_gather.cpp
+    ui/hud_host.cpp
+    ui/resource_display.cpp
+    ui/screen_messages.cpp
     curves/double_curve.cpp
     curves/serialized_float_curve.cpp
     config/config_node.cpp
@@ -102,6 +105,7 @@ add_library(kspcore STATIC
     terrain/map_so.cpp
     terrain/pqs.cpp
     terrain/pqs_mods.cpp
+    terrain/pqs_mods_color.cpp
     terrain/pqs_mods_land.cpp
     terrain/pqs_land_scatter.cpp
     terrain/pqs_prefab.cpp
@@ -403,6 +407,7 @@ add_library(kspcore STATIC
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp
     capi/kspcore_camera.cpp
+    capi/kspcore_view.cpp
     host/game_process.cpp
     host/game_host.cpp
     host/part_model_host.cpp

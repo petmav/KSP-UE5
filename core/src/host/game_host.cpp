@@ -82,6 +82,7 @@
 #include "ksp/input/mouse.hpp"
 #include "ksp/physics/vessel_physics.hpp"
 #include "kspcore/kspcore_camera.h"
+#include "ksp/ui/hud_host.hpp"
 
 namespace ksp::host {
 
@@ -1272,7 +1273,8 @@ void GameHost::Impl::ApplyCommands() {
                 }
                 break;
             default:
-                break;  // KSPCORE_CMD_SAS_MODE, SET_ACTIVE_VESSEL, PART_EVENT: WP-UE-04 / later packages
+                ksp::ui::HostCommand(c.kind, c.i0);  // kspcore_view.h (WP-UE-04)
+                break;  // KSPCORE_CMD_SAS_MODE, SET_ACTIVE_VESSEL, PART_EVENT: later packages
         }
     }
     commandText.clear();
@@ -1525,6 +1527,7 @@ void GameHost::Impl::BuildSnapshot() {
         }
     }
     snapshot = s;
+    ksp::ui::HostSnapshot(snapshot, flight != nullptr);  // the view-models of kspcore_view.h (WP-UE-04)
 }
 
 uint64_t SnapshotHash(const kspcore_snapshot_view& s) {

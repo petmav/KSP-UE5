@@ -8318,3 +8318,147 @@ the file records all six paths and full sha256 values under `origin`.
 ### Commits (branch `wpue04`, from main `54fab965`)
 
 `26d15557` view-models, reference, gate; then this note (cites, docs, progress).
+
+## WP-UE-11, second half, core part: the PQS colour mods and an independent colour gate (branch `wpue11b`, from `wpue04` `da284d4b`, merged with `origin/main` `6d0fecde`)
+
+**Correction to the first half's note.** `PQSLandControl.createColors` is false on Mun, Minmus, Ike, Vall, Bop, Tylo, Gilly and Pol: there
+it only resets the colour to black in the height pass (`PQSLandControl.cs:743`), and other mods colour the terrain. Minmus (coloured by
+`PQSMod_VertexPlanet`) was therefore not complete, contrary to the section above.
+
+### Ported
+
+| piece | files | C# |
+|---|---|---|
+| `PQSMod_VertexColorMap`, `VertexColorMapBlend`, `HeightColorMap`, `VertexSimplexNoiseColor` | `include/ksp/terrain/pqs_mods_color.hpp`, `src/terrain/pqs_mods_color.cpp` | the four `PQSMod_*.cs` |
+| colour statements of `VoronoiCraters` (Mun), `VertexPlanet` (Minmus), `MapDecal` / `MapDecalTangent` (Duna, Bop) | `pqs_mods.cpp`, `pqs_mods_land.cpp` | `OnVertexBuild`, `GetColorSmoothing`, `SelectLandClassByHeight` |
+| `MapSO.GetPixelColor` (int and double) | `map_so.cpp` | `MapSO.cs:601 / :684` |
+| `Gradient.Evaluate` (Blend mode) for the crater colour ramp | `GradientEvaluate` | native Unity, no C# source: **unverified against the game** |
+| height-pass state for the colours through `PQSHeightWorkers` (`PQSMod::SaveBuildState / LoadBuildState`) | `pqs_parallel.*`, `pqs_build.cpp` | WP-12a optimisation, no C# |
+| generator: colour mod rows and the Gradient emitted; `MapLibrary::TryGet` | `tools/wp11/gen_wp11_terrain.py`, `pqs_prefab_data.cpp` (regenerated, 4,478 prefab fields, capture requirement check 0 problems) | |
+
+A colour map that is not extracted leaves its pointer null and the mod leaves the colour alone (the C# cannot reach that state).
+`tools/wp11/extract_terrain.py` now extracts the colour maps too; it has not been run (the game copy is denied to the session).
+
+### Colour completeness per body (with the repo's data)
+
+| body | colour writers | complete | reason |
+|---|---|---|---|
+| Kerbin | LandControl | yes | |
+| Mun | VertexColorMap, VoronoiCraters (2), SimplexNoise | **no** | base colour map `munColorMap2` missing; the crater ramp's `Gradient.Evaluate` is unverified |
+| Minmus | VertexPlanet | yes | |
+| Moho | SimplexNoise, HeightColorMap | yes | |
+| Eve | LandControl, SimplexNoise, VertexColorMapBlend | **no** | overlay `eve_coloraddition` (blend 0.25) missing |
+| Duna | MapDecal, LandControl, SimplexNoise, VertexColorMapBlend | **no** | `duna_coloraddition` (blend 0.5) and the decal's `pyramidcolor` missing |
+| Ike | VertexColorMap, SimplexNoise | **no** | `desertplanetmoon_coloroverlay` missing |
+| Laythe | LandControl | yes | |
+| Vall | HeightColorMap, SimplexNoise | yes | |
+| Bop | SimplexNoise, MapDecal (2) | **no** | the crater decals' `bigcrater` missing (the rest is complete) |
+| Tylo | VertexColorMap, HeightColorMap | **no** | `rockymoon_color` missing |
+| Gilly | VertexColorMap | **no** | `gilly_coloraddition` missing: black |
+| Pol | SimplexNoise, HeightColorMap | yes | |
+| Dres | SimplexNoise, HeightColorMap | yes | |
+| Eeloo | LandControl | yes | |
+
+Sun and Jool have no PQS. 8 of 15 are complete (in the colour maths: no in-game quad-colour capture exists).
+
+Missing maps, all `MapSO` objects in `decompiled/KSP-dev/KSP_x64_Data/sharedassets9.assets` (name, PathID): `munColorMap2` 19982,
+`desertplanetmoon_coloroverlay` 19925, `rockymoon_color` 19984, `gilly_coloraddition` 19924, `eve_coloraddition` 19922,
+`duna_coloraddition` 19918, `pyramidcolor` 19920, `bigcrater` 19915. To add them (user, from `core/`):
+`extract_terrain.py <game data> <managed libs> <Assembly-CSharp> data/terrain`, then `python -I tools/wp11/gen_wp11_terrain.py .`.
+
+### Gates
+
+| gate | rows | result |
+|---|---|---|
+| unit "WP-UE-11 PQS vertex colours ..." vs `tools/wpue11b/colour_reference.py` | 15 bodies x 240 vertices = 3,600; 9,840 colours (LandControl 1,200; VertexSimplexNoiseColor 2,160; HeightColorMap 1,200; VertexColorMap 960; VertexColorMapBlend 480; VoronoiCraters 480; VertexPlanet 240; MapDecal 720; AltitudeAlpha 2,400) | 0 mismatches, max abs / rel / ULP 0 |
+| unit "WP-UE-11 PQSHeightWorkers ..." | every built quad of Mun 421, Minmus 390, Duna 490, Bop 305, Tylo 421 | worker build bit-identical to the inline build |
+
+The reference reads the decompiled C#, `data/terrain/pqs_prefab.json` and the extracted height maps, generates its own vertex inputs
+(seed 20261222) and reads no C++ output; inputs flow one way. It binds every colour-map key to a **stand-in** (bytes of an extracted
+height map read at 1 to 4 bytes per pixel), so the maths is gated, not the planets' appearance. Inputs, not computed by it: the vertex
+height before PQSLandControl, `radiusMin / radiusDelta`, VertexPlanet's smoothed continental height, the decals' `vertActive / u / v`.
+Data: `tests/data/wpue11b_reference.json`, origin that script, sha256 `81c634e4b46c738f91638ec0ab0f45138daa4f9c9973b9910705a0589db4c571`,
+`--check` regenerates it identically. Mutations (each reverted): the decal smoothing as a product, the HeightColorMap upper bound, a
+dropped decal state restore: each fails.
+
+**WP-12a reference.** Mun's vertex colours changed (its colour mods now run), so `tools/wp12/height_oracle.json` (sha256
+`e77dc0c2b68ca5eea481df257a43ce2d6981fec4eee0da18bf7067a324113c25`) and `tests/data/wp12_reference.json` (sha256
+`7397925a637f3ca8cf77c6774638ca62fd8359433240a5f909d2422b0e72c187`) are regenerated. Compared field by field with the old oracle file:
+heights, centres and height-pass colours identical for Kerbin and Mun; only Mun's build colours differ. Kerbin's are unchanged. In that
+reference the colour maths still comes through the oracle, as before; it is the gate above that checks it.
+
+Deferred: terrain textures, ocean, scatter, descent measurements (the Unreal side of WP-UE-11); ocean-sphere colours; a quad-colour
+capture (also decides `Gradient.Evaluate`). The game host builds only Kerbin's sphere, so none of this changes a running frame yet.
+`analysis/tiering/progress.csv` WP-UE-11 = 0.7.
+
+Verification (Windows, MSVC, my own runs): `core/build` deleted, `run_tests.ps1 -Fresh` (ctest `-j 4`) 61 / 61 pass, heights gates
+included; unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,178 cases / 1,730,422 assertions each, all pass; WSL `g++ -fsyntax-only`
+over the changed `.cpp` files clean; `pr_review.py` 0 failing checks. Linux build and tests: CI only.
+
+## WP-UE-04, second part: the view C ABI, resource panel, staging stack, screen messages (branch `wpue04b`, from `wpue04` `da284d4b`, `origin/main` `6d0fecde` merged)
+
+State: the C ABI of the first part's view-models is in, plus the screen-message queue, the resource panel and the staging stack (icons,
+order, grouping). Per-stage delta-v, the burn-time readout and the SOI / encounter markers are not (reasons below).
+`analysis/tiering/progress.csv` WP-UE-04 = 0.8. `KSPCORE_ABI_VERSION` stays 2; `kspcore_frame.h` and `game_host.hpp` are unchanged.
+
+### What is in
+
+| piece | files | KSP source |
+|---|---|---|
+| `kspcore_view.h`: `kspcore_view_navball`, `_readouts`, `_orbits`, `_screen_messages`, `_staging`, `_resources`; commands 48 (speed mode), 49 (altimeter mode), 50 (resource panel: vessel / stage totals). Every struct starts with `struct_size`; pointers are core-owned until the next frame | `include/kspcore/kspcore_view.h`, `src/capi/kspcore_view.cpp` | |
+| The state behind it: one `HudState` per process, reset at every scene load. `GameHost` calls `HostSnapshot` at the end of `BuildSnapshot` and `HostCommand` from the command switch's default branch (the only two call sites) | `include/ksp/ui/hud_host.hpp`, `src/ui/hud_host.cpp` | |
+| ScreenMessages: post, reuse by equal text (keeps the old duration), expiry, scene reset | `ksp/ui/screen_messages.hpp`, `src/ui/screen_messages.cpp` | `ScreenMessages.cs:108`, `:232`, `:327`, `:410` |
+| ResourceDisplay / ResourceItem: list order (HashSet filled back to front), vessel and current-stage totals (through `PartSet`), bar, rate, the three texts including KSP's double minus on refill | `ksp/ui/resource_display.hpp`, `src/ui/resource_display.cpp` | `ResourceDisplay.cs:291-399`, `ResourceItem.cs:64-168` |
+| Staging stack: a read-out of the live `StageManager` (WP-16): stages, icons in stack order, grouping, active flags, current stage | `src/ui/hud_host.cpp` | `StageManager.cs`, `StageGroup.cs`, `StageIcon.cs` |
+| Orbit lines: the active vessel's always; with the map shown also every other vessel's and orbiting body's, in the dominant body frame. Node positions before ScaledSpace (`*NodeWorldPosition`) | `src/ui/hud_host.cpp`, `src/ui/orbit_renderer_view.cpp` | `OrbitRendererBase.cs:848-905` |
+| The navball now reads `FlightCamera` (the EVA attitude) and the map flag | `src/ui/hud_gather.cpp` | `NavBall.cs:105` |
+
+### Gate
+
+| test | compared | result |
+|---|---|---|
+| ctest `capi.view` (pure C, `tests/capi/capi_view.c` + `hud_probe.cpp`): M2 launched, speed / altimeter / resource-mode commands, map view, quicksave | 1,234,363 view values against the C++ models, every frame | bit for bit, 0 mismatches |
+| ctest `capi.flight_slice` (now also reads and checks every view each frame) | 5,177,260 values | 0 mismatches; state hash `2c4ae66445a41c81` |
+| ctest `capi.flight_slice_twin` (never reads the views) | hash after 4,660 frames | `2c4ae66445a41c81`, as measured on the unmodified tree before the change |
+| unit `tests/test_hud_panels.cpp`, resource panel against `tools/wpue04/panel_reference.py` (3 crafts x 120 steps, 116 single parts x 8 steps, 2,328 rows) | 20,952 values | 0 mismatches. Mutation: the amount's `> 100` to `>= 100` gives 12 mismatches |
+| the same file, screen messages (900 frames) | 3,754 values | 0 mismatches |
+
+The probe reads the staging stack from `StageManager` itself and re-sums the vessel totals from the parts. For the navball, readouts and
+orbits it reads `FlightHudView` / `HudState`, the objects the ABI copies: it checks the copy, not the values (the first part's gate does).
+
+Data: `tests/data/wpue04_panel_reference.json` sha256 `9da9629e522f0d6d96a785b09535d86ae8f43cc3c6a8f56e55f3e2c41f9c97cc`, written by
+`python -I core/tools/wpue04/panel_reference.py` from `aero_forces_vessel.json`, `part_database.json`, `thermal_step.json`
+(`harness/captures/out2/`), the mirror's `dictionary.cfg` and `ResourcesGeneric.cfg`; the file records paths and sha256 under `origin`.
+
+### Deviations (stated in the headers)
+
+- ResourceItem.FixedUpdate runs once per frame over that frame's physics steps (identical at one step per frame).
+- The screen-message areas' capacity logic (`ScreenMessages.cs:135-207`) measures the prefab's text layout: not ported, every message fits.
+- Orbit icon flags assume every MapViewFiltering type on and full discovery knowledge.
+- The EVA kerbal's propellant row is not listed.
+
+### Open finding: eulerAngles near +-90 degrees pitch
+
+Unchanged. A throwaway Python sweep over the 60 C3 rows of core's formulation with singularity thresholds 0.999 to 1.0, with and
+without quaternion normalisation, matched at most 46 of 60: the capture does not settle the formula. A capture of eulerAngles densely
+around the pole (or Unity's native code) would.
+
+### Left
+
+- Per-stage delta-v (`DeltaVStageInfo` in the staging view) and NavBallBurnVector's burn time (`NavBallBurnVector.cs:487`): core creates no
+  `VesselDeltaV` for a flight vessel (that is `Vessel.Start`'s job, in host / vessel code another package owns), and the flight-mode
+  update (`VesselDeltaV.cs:234-300`, `:936-1000`) has no golden.
+- SOI exit / encounter markers and the later patches (`PatchRendering.cs`): the flight host attaches no `PatchedConicSolver` to a vessel,
+  so there are no patches or maneuver nodes to draw. `kspcore_navball_view`'s maneuver fields stay inactive in a hosted flight.
+- OrbitTargeter, line opacity, the throttle / G gauges, the navball's and tumbler's prefab values (first part's list).
+
+### Verification (this branch, Windows MSVC 19.44, all numbers from my own runs)
+
+- `core/build` deleted, `run_tests.ps1 -Fresh` (4 threads, `ctest -j 4`): **62 / 62 pass** (502.6 s test time), `capi.view`,
+  `capi.flight_slice`, `capi.flight_slice_twin` and `unit.random_order.11 / 27 / 42` included.
+- Whole unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,178 cases / 1,724,776 assertions, all pass, each.
+- WSL `g++ -std=c++20 -fsyntax-only` over `src/ui/*.cpp`, `src/capi/kspcore_view.cpp`, `src/host/game_host.cpp`,
+  `tests/test_hud_panels.cpp`, `tests/capi/hud_probe.cpp`, and `gcc -std=c11` over the two C tests: no error.
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks; `check_cites.py` over `src/ui/*.cpp` and
+  `include/ksp/ui/*.hpp`: 44 cites, 0 mismatches.
+- Not run: Linux build and tests (CI does), Unreal, any comparison with the running game's flight UI (no capture of it exists).

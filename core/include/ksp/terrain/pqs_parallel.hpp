@@ -47,6 +47,9 @@ struct PQSBuildHeights {
     std::vector<uint8_t> allowScatter;
     // WP-12d: per vertex, the land-class list PQSLandControl's OnVertexBuild reads (index, normalised delta); empty without a land control
     std::vector<PQSLandControl::BuildState> landControlDeltas;
+    // PQSMod::SaveBuildState of every mod in stack order, modStateStride values per vertex
+    std::vector<double> modState;
+    size_t modStateStride = 0;
     // the geometry the heights belong to
     Matrix4x4f quadMatrix;
     Vector3d positionPlanetRelative;

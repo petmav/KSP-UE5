@@ -18,6 +18,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "hud_probe.h"
 #include "kspcore/kspcore_c.h"
 
 static int failures = 0;
@@ -185,6 +186,8 @@ int main(int argc, char** argv) {
     double *alt, *spd, *mach;
     int ok_flight = 1;
     clock_t t_loop;
+    unsigned long long hud_compared = 0;
+    int hud_mismatches = 0;
 
     if (argc < 8) {
         printf("usage: capi_flight_slice game_root data_dir reduced_model_dir saves_dir craft c10_states.csv hash_out\n");
@@ -295,6 +298,8 @@ int main(int argc, char** argv) {
         }
         snap = kspcore_snapshot(sim);
         track_terrain(snap);
+        /* WP-UE-04: the HUD views of this frame against the C++ models; reading them does not change the state (the twin never does) */
+        hud_mismatches += hud_probe_check(sim, &hud_compared);
         v = active_vessel(snap);
         if (!v) {
             printf("no active vessel at frame %d\n", k);
@@ -384,6 +389,9 @@ int main(int argc, char** argv) {
     free(live_quads);
     live_quads = NULL;
     live_count = live_cap = 0;
+
+    printf("HUD views: %llu values compared with the C++ models, %d mismatches\n", hud_compared, hud_mismatches);
+    CHECK(hud_mismatches == 0 && hud_compared > 1000000ull);
 
     /* the final state hash for the C++ twin */
     snap = kspcore_snapshot(sim);

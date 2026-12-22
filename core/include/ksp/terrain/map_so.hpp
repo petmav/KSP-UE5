@@ -20,6 +20,7 @@
 // bpp-2 quirk reads such a field and colour sampling is not ported yet).
 #pragma once
 
+#include "ksp/unity/color.hpp"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -85,6 +86,8 @@ public:
     float GreyFloat(int x, int y) const;                       // MapSO.cs:562
     uint8_t GetPixelByte(int x, int y) const;                  // MapSO.cs:567
     float GetPixelFloat(int x, int y) const;                   // MapSO.cs:588
+    Color GetPixelColor(int x, int y) const;                   // MapSO.cs:601
+    Color GetPixelColor(double x, double y) const;             // MapSO.cs:684
     HeightAlpha GetPixelHeightAlpha(int x, int y) const;       // MapSO.cs:641
     float GetPixelFloat(float x, float y) const;               // MapSO.cs:668
     HeightAlpha GetPixelHeightAlpha(float x, float y) const;   // MapSO.cs:678

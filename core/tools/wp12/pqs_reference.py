@@ -41,7 +41,7 @@ sys.path.insert(0, HERE)
 
 from pqs_ref_math import (CORE, ROOT, check_natives, check_x87, dbits, dnormalized, f32, fbits, from_dhex,  # noqa: E402
                           from_fhex)
-from pqs_ref_sphere import (REQ, AltitudeAlpha, AltitudeFade, AltitudeUV, CelestialBodyTransform, FlattenArea, LandControlColors,  # noqa: E402
+from pqs_ref_sphere import (REQ, AltitudeAlpha, AltitudeFade, AltitudeUV, CelestialBodyTransform, FlattenArea, BuildColours,  # noqa: E402
                             PassiveReq, QuadEnhanceCoast, QuadMeshColliders, Sphere, SynthHeight, Target,
                             UVPlanetRelativePosition)
 from pqs_ref_tree import MeshCache, Pool  # noqa: E402
@@ -210,9 +210,9 @@ class Oracle:
         os.remove(rpath)
         for bname, r in res["bodies"].items():
             b = self.body(bname)
-            for (vec, state), h in zip(q["bodies"][bname]["public"], r["public"]):
+            for (vec, state), h in zip(q["bodies"][bname]["public"], r.get("public", [])):
                 b["public"][",".join(vec) + "|" + state] = h
-            for e, rr in zip(q["bodies"][bname]["build"], r["build"]):
+            for e, rr in zip(q["bodies"][bname]["build"], r.get("build", [])):
                 b["build"][e["name"]] = {"centre": e["centre"], "sub": e["sub"], "h": rr["h"], "c": rr["c"], "lc": rr["lc"]}
         if "provenance" in res:
             self.data["provenance"] = res["provenance"]
@@ -443,8 +443,6 @@ def make_real_stack(body, host):
             mods.append(AltitudeAlpha(f["order"], f["atmosphereDepth"], bool(f["invert"])))
         elif c == "PQSMod_QuadMeshColliders":
             mods.append(QuadMeshColliders(f["order"], f["maxLevelOffset"]))
-        elif c == "PQSLandControl" and f["createColors"]:
-            mods.append(LandControlColors(f["order"]))
         elif c == "PQSMod_CelestialBodyTransform":
             pf = f["planetFade"]
             cbt = CelestialBodyTransform(f["order"], f["deactivateAltitude"], f["highQualityShaderDeactivateAltitude"],
@@ -454,6 +452,13 @@ def make_real_stack(body, host):
                                                        s["highQualityShaderFadeStart"], s["highQualityShaderFadeEnd"])
                                           for s in f["secondaryFades"]], host)
             mods.append(cbt)
+    # the colour mods as one, at the last one's order (the two stock spheres used here: Kerbin's land control, Mun's colour mods)
+    writers = ("PQSMod_VertexColorMap", "PQSMod_VertexColorMapBlend", "PQSMod_HeightColorMap", "PQSMod_VertexSimplexNoiseColor",
+               "PQSMod_VoronoiCraters", "PQSMod_VertexPlanet")
+    colour_orders = [m["fields"]["order"] for m in b["mods"] if m["fields"]["modEnabled"] and m["activeSelf"]
+                     and (m["class"] in writers or (m["class"] == "PQSLandControl" and m["fields"]["createColors"]))]
+    if colour_orders:
+        mods.append(BuildColours(max(colour_orders)))
     # order ties do not matter here: these mods' effects are independent of each other, except PQSLandControl's alpha, which must
     # come after PQSMod_AltitudeAlpha's; its order (9999991 in the stock prefabs) is above every other mod's
     for i, m in enumerate(mods):
