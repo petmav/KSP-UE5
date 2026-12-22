@@ -930,6 +930,8 @@ Taken before the merge of #93 (water, ground, haze), without a game copy, so par
 - `wpue16d_poodle_vacuum.png`: 157 km, two short blue-white flames under the Poodle, no smoke.
 - `wpue16d_ariane5.png`: the core flame is there. **The two side boosters show no flame**: their flame and sparks are `MODEL_MULTI_PARTICLE` effects of `.mu` models, which need the game copy. Their smoke prefab (`fx_smokeTrail_veryLarge`) is simulated (a temporary log showed about 400 particles per booster, size 24 m, mean alpha 0.17, mean offset about 175 m below the emitter) but does not show in the picture; most likely it is behind the navball and toolbar. Not verified by eye.
 
+With the real part models (2026-12-23, after the soft additive fix; pictures kept outside git): the Ariane 5 at 14.8 km has an orange flame under the core engine and a white plume under each side booster, attached at the nozzles; most of the trails is behind the navball, and no difference from the flight before the fix can be seen there. `KspUe5.Effects -Render` 5 of 5. The soft materials are used by `fx_smokeTrail_veryLarge` and `fx_smokeTrail_aeroSpike` (Smoke5), `fx_exhaustFlame_white` and `fx_exhaustFlame_yellow_medium` (fireball_soft) and `fx_gasBurst_white` (CloudParticle); their new colour was not compared by eye or with the game. Also seen: with the real game data one engine tick during loading advances about 3000 simulation frames, so `-ShotFrame` values below that are all taken just after it (not seen with the collider boxes; not looked into).
+
 Open: the smoke trails are faint to invisible in every picture (for the light trail, core's alpha times the prefab's `_TintColor` is about 0.06 per particle); not compared with the game.
 
 ## The scripted flight to orbit, headless (WP-UE-18a)
