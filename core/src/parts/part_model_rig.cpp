@@ -94,26 +94,33 @@ PartModelRig PartModelRig::Build(float rescaleFactor, const std::vector<ModelIns
         rig.nodes_.clear();
         return rig;
     }
-    rig.prefab_ = rig.nodes_;
-    rig.CollectAnimations(0);
-    rig.ResolveTargets();
+    rig.prefab_ = std::make_shared<const std::vector<RigNode>>(rig.nodes_);
+    auto animations = std::make_shared<std::vector<RigAnimation>>();
+    rig.CollectAnimations(0, *animations);
+    rig.ResolveTargets(*animations);
+    rig.animations_ = std::move(animations);
     return rig;
 }
 
-void PartModelRig::CollectAnimations(int node) {
+const std::vector<RigAnimation>& PartModelRig::Animations() const {
+    static const std::vector<RigAnimation> none;
+    return animations_ ? *animations_ : none;
+}
+
+void PartModelRig::CollectAnimations(int node, std::vector<RigAnimation>& out) const {
     const RigNode& n = nodes_[static_cast<size_t>(node)];
     if (n.src != nullptr)
         for (const AnimationChunk& a : n.src->animations) {
             RigAnimation ra;
             ra.owner = node;
             ra.chunk = &a;
-            animations_.push_back(std::move(ra));
+            out.push_back(std::move(ra));
         }
-    for (int c : n.children) CollectAnimations(c);
+    for (int c : n.children) CollectAnimations(c, out);
 }
 
-void PartModelRig::ResolveTargets() {
-    for (RigAnimation& ra : animations_) {
+void PartModelRig::ResolveTargets(std::vector<RigAnimation>& animations) const {
+    for (RigAnimation& ra : animations) {
         ra.clipTargets.resize(ra.chunk->clips.size());
         for (size_t ci = 0; ci < ra.chunk->clips.size(); ++ci) {
             for (const AnimCurve& c : ra.chunk->clips[ci].curves) {
@@ -121,6 +128,9 @@ void PartModelRig::ResolveTargets() {
                 const int comp = ComponentOf(c.property);
                 const int node = c.path.empty() ? ra.owner : FindPath(ra.owner, c.path);
                 if (comp < 0 || node < 0) continue;  // a curve addressing nothing is ignored (Unity warns once)
+                // A curve without keys (turboJet.mu, the rotation of NozzleInner) leaves the property alone; evaluated it would give 0, a zero quaternion.
+                // UNVERIFIED: native AnimationClip.SetCurve with an empty curve, no capture
+                if (c.keys.empty()) continue;
                 RigAnimation::Target t;
                 t.node = node;
                 t.component = comp;
@@ -200,16 +210,34 @@ RigPose PartModelRig::PartSpace(int node) const {
 }
 
 void PartModelRig::SetLocal(int node, const Vector3f& position, const Quaternionf& rotation) {
-    RigNode& n = nodes_[static_cast<size_t>(node)];
+    RigNode& n = Write(node);
     n.lp = position;
     n.lr = rotation;
 }
 
-void PartModelRig::SetLocalPosition(int node, const Vector3f& position) { nodes_[static_cast<size_t>(node)].lp = position; }
+void PartModelRig::SetLocalPosition(int node, const Vector3f& position) { Write(node).lp = position; }
+void PartModelRig::SetLocalRotation(int node, const Quaternionf& rotation) { Write(node).lr = rotation; }
+void PartModelRig::SetLocalScale(int node, const Vector3f& scale) { Write(node).ls = scale; }
+
+// Transform.rotation setter (WP-UE-10): the native maths of PartSpace's chain, one rounding per operation
+void PartModelRig::SetPartSpaceRotation(int node, const Quaternionf& q) {
+    const int parent = nodes_[static_cast<size_t>(node)].parent;
+    Write(node).lr = parent < 0 ? q : UnityNative::Multiply(UnityNative::Inverse(PartSpace(parent).rotation), q);
+}
+
+void PartModelRig::SetActive(int node, bool active) {
+    if (nodes_[static_cast<size_t>(node)].active != active) Write(node).active = active;
+}
+
+bool PartModelRig::ActiveInHierarchy(int node) const {
+    for (int i = node; i >= 0; i = nodes_[static_cast<size_t>(i)].parent)
+        if (!nodes_[static_cast<size_t>(i)].active) return false;
+    return true;
+}
 
 // Transform.position setter (WP-29e): UnityNative::Inverse / RotateNative are the native maths of PartSpace's chain, one rounding per operation
 void PartModelRig::SetPartSpacePosition(int node, const Vector3f& p) {
-    RigNode& n = nodes_[static_cast<size_t>(node)];
+    RigNode& n = Write(node);
     if (n.parent < 0) {
         n.lp = p;
         return;
@@ -226,10 +254,11 @@ bool PartModelRig::IsChildOf(int node, int ancestor) const {
 }
 
 void PartModelRig::ResetLocal() {
+    ++version_;
     for (size_t i = 0; i < nodes_.size(); ++i) {
-        nodes_[i].lp = prefab_[i].lp;
-        nodes_[i].lr = prefab_[i].lr;
-        nodes_[i].ls = prefab_[i].ls;
+        nodes_[i].lp = (*prefab_)[i].lp;
+        nodes_[i].lr = (*prefab_)[i].lr;
+        nodes_[i].ls = (*prefab_)[i].ls;
     }
 }
 
@@ -250,15 +279,21 @@ std::vector<PartColliderShape> PartModelRig::Colliders() const {
 }
 
 int PartModelRig::FindAnimator(const std::string& transformName, const std::string& clipName) const {
-    for (size_t i = 0; i < animations_.size(); ++i)
-        if (nodes_[static_cast<size_t>(animations_[i].owner)].name == transformName && animations_[i].FindClip(clipName) >= 0) return static_cast<int>(i);
+    const std::vector<RigAnimation>& anims = Animations();
+    for (size_t i = 0; i < anims.size(); ++i)
+        if (nodes_[static_cast<size_t>(anims[i].owner)].name == transformName && anims[i].FindClip(clipName) >= 0) return static_cast<int>(i);
     return -1;
 }
 
 void PartModelRig::SampleClip(int animation, int clip, float time) {
     if (animation < 0 || clip < 0) return;
-    RigAnimation& ra = animations_[static_cast<size_t>(animation)];
-    if (static_cast<size_t>(clip) >= ra.clipTargets.size()) return;
+    const RigAnimation& ra = Animations()[static_cast<size_t>(animation)];
+    if (static_cast<size_t>(clip) >= ra.clipTargets.size() || ra.clipTargets[static_cast<size_t>(clip)].empty()) return;
+    if (sampledVersion_ == version_ && sampledAnimation_ == animation && sampledClip_ == clip && sampledTime_ == time) return;
+    sampledVersion_ = ++version_;
+    sampledAnimation_ = animation;
+    sampledClip_ = clip;
+    sampledTime_ = time;
     // gather per node the components the clip writes, so a rotation is normalised once after all four components are in
     std::vector<int> touchedRot;
     for (const RigAnimation::Target& t : ra.clipTargets[static_cast<size_t>(clip)]) {

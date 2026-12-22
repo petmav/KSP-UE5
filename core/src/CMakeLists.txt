@@ -234,6 +234,7 @@ add_library(kspcore STATIC
     parts/mu_model.cpp
     parts/texture_header.cpp
     parts/part_colliders.cpp
+    parts/part_model.cpp
     parts/part_model_rig.cpp
     parts/part.cpp
     parts/part_modules.cpp
@@ -404,6 +405,7 @@ add_library(kspcore STATIC
     capi/kspcore_camera.cpp
     host/game_process.cpp
     host/game_host.cpp
+    host/part_model_host.cpp
     host/settings.cpp
     capi/kspcore_model.cpp
     capi/kspcore_test.cpp  # test C ABI (include/kspcore/kspcore_test.h): Jolt scenario hash, MXCSR probe

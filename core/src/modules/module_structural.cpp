@@ -461,7 +461,10 @@ void ModuleJettison::Jettison() {
         if (!p->fields.partRendererBoundsIgnore) p->fields.partRendererBoundsIgnore = std::vector<std::string>();
         p->fields.partRendererBoundsIgnore->push_back(jettisonTransformName_);
         // :151 the transform's parent object carries a ModuleDockingNode (docking port shrouds): the hierarchy is the model's (hook), the module test real
-        const bool flag = hooks.jettisonTransformParentIsPartRoot && hooks.jettisonTransformParentIsPartRoot(*p, *this) && p->isDockingPort();
+        // (WP-UE-10: SetupJettisonState re-parents a fairing to the part below, so that part can be the parent object)
+        Part* parentPart = StructuralModel().modelTransformParentPart ? StructuralModel().modelTransformParentPart(*p, jettisonTransformName_) : nullptr;
+        if (parentPart == nullptr && hooks.jettisonTransformParentIsPartRoot && hooks.jettisonTransformParentIsPartRoot(*p, *this)) parentPart = p;
+        const bool flag = parentPart != nullptr && parentPart->isDockingPort();
         if (!Get<bool>("isFairing") || flag) {
             OnMoving.Fire(0.0f, 1.0f);
             if (hooks.jettisonTransformToPhysical) hooks.jettisonTransformToPhysical(*p, *this);
@@ -569,6 +572,13 @@ void ModuleJettison::SetupJettisonState(bool isEditor) {
             if (jettisonTransformPresent_) setActive(true);
             SetFairingDragCube(true);
         }
+    }
+    // :366-384 a fairing with a part below it: its colliders are destroyed (the model's) and, when a decoupler may take the part away (decoupleEnabled), it
+    // becomes a child of that part, so that it leaves with it
+    if (!Get<bool>("isJettisoned") && !isEditor && Get<bool>("isFairing") && jettisonTransformPresent_ && Get<bool>("decoupleEnabled")) {
+        AttachNode* an = p->FindAttachNode(Get<std::string>("bottomNodeName"));
+        if (an != nullptr && an->attachedPart != nullptr && StructuralModel().setModelTransformParent)
+            StructuralModel().setModelTransformParent(*p, jettisonTransformName_, *an->attachedPart);
     }
     if (jettisonTransformPresent_ && Get<bool>("isJettisoned")) setActive(false);
 }
@@ -919,6 +929,7 @@ void LaunchClamp::OnStart(StartState state) {
     Part* p = PartOf();
     if (p->fields.stagingIcon && p->fields.stagingIcon->empty() && Get<bool>("overrideStagingIconIfBlank")) p->fields.stagingIcon = std::string("STRUT");
     p->fields.PermanentGroundContact = true;
+    if (hooks.decoupleAnimation) hooks.decoupleAnimation(*p, *this, Hooks::DecoupleAnimation::Setup);
     if (BaseEvent* e = Events()["Release"]) e->active = false;
     if (hooks.initialHeightFromModel && initialHeight == -1.0f) {
         if (auto d = hooks.initialHeightFromModel(*p)) {
@@ -930,10 +941,12 @@ void LaunchClamp::OnStart(StartState state) {
         Set<float>("scaleFactor", f32store(fx(Get<float>("height")) / fx(initialHeight)));
     }
     if ((static_cast<int>(state) & static_cast<int>(StartState::Landed)) == 0) return;
+    if (hooks.poseTower) hooks.poseTower(*p, *this);
     if (hooks.setJoint) {
         hooks.setJoint(*p);  // StartCoroutine(SetJointWhenPartStarted)
         jointSet = true;
     }
+    if (hooks.decoupleAnimation) hooks.decoupleAnimation(*p, *this, p->parent != nullptr ? Hooks::DecoupleAnimation::Start : Hooks::DecoupleAnimation::End);
     if (p->parent != nullptr) {
         if (BaseEvent* e = Events()["Release"]) e->active = true;
     }
@@ -972,7 +985,8 @@ void LaunchClamp::Release() {
         auto& gc = vessel->GroundContacts;
         gc.erase(std::remove(gc.begin(), gc.end(), p), gc.end());
     }
-    // releaseFx.Burst() and the decouple animation: the model's
+    // releaseFx.Burst(): the shell's
+    if (hooks.decoupleAnimation) hooks.decoupleAnimation(*p, *this, Hooks::DecoupleAnimation::Play);
 }
 
 // LaunchClamp.cs:369

@@ -24,6 +24,10 @@
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
 
+namespace ksp {
+struct PartModelPrototype;
+}
+
 namespace ksp::host {
 
 struct GameConfig {
@@ -76,6 +80,9 @@ public:
     };
     // The rig of the part with that model id, built at the first call and kept; empty (no nodes) when the part has no readable model.
     static const PartRig& Rig(uint32_t modelId);
+    // The same hierarchy as the loaded parts of that type copy it (ksp/parts/part_model.hpp), with its colliders and Animation components; the node numbers are
+    // Rig(modelId)'s. Built at the first call and kept; null when the part has no readable model.
+    static std::shared_ptr<const PartModelPrototype> Prototype(uint32_t modelId);
     // The file of GameDatabase.GetTexture(url), nullptr when the database has no such texture (the string lives as long as the process)
     static const char* TextureFile(const std::string& url);
 };
@@ -106,6 +113,7 @@ public:
     size_t Submit(const kspcore_command* commands, size_t count);
     bool Frame(double dtReal);
     const kspcore_snapshot_view& Snapshot();
+    size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
     // the bubble's collider proxies of a loaded part (kspcore_part_collider_proxies)
     size_t PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity);
 

@@ -100,6 +100,14 @@ struct WheelPhysicsOptions {
     // or any source of PartModelRigs (the real GameData's .mu files). With neither, the WP-29c drag-cube proxy below.
     std::shared_ptr<const WheelModelLibrary> models;
     std::function<std::shared_ptr<mu::PartModelRig>(const Part&)> modelRig;
+    // WP-UE-10: the part's own live model (ksp/parts/part_model.hpp): the wheel record then writes the suspension, wheel, animation and active states into
+    // the same rig every other module of the part uses. `modelRig` stays the source of throw-away copies. Unset: a rig of the record's own, as before.
+    std::function<std::shared_ptr<mu::PartModelRig>(Part&)> liveRig;
+    std::function<std::shared_ptr<Animation>(Part&, int rigAnimation)> liveAnimation;
+    // WP-UE-10: the wheel modules start with the other modules of their part (Part.ModulesOnStart), on records made before that
+    // (FlightScene::hooks.beforePartsStart). Off: the records come with the first tick after it and the wheel modules' OnStart runs a second time then (the
+    // first run has no transforms: "No transform called ... found").
+    bool startWithParts = false;
     bool modelColliders = true;    // the hub colliders from the models weld into the cluster (else the wheel parts stay mass-only)
     // the geometry of a wheel part (true: answered); unset or false: the model rig, then the drag-cube proxy below
     std::function<bool(const Part&, const ModuleWheelBase&, WheelPartGeometry&)> geometry;
@@ -127,7 +135,7 @@ struct WheelPart {
     std::map<int, std::unique_ptr<VehiclePhysics::NativeTransform>> rigTransforms;  // FindModelTransform results by rig node
     struct AnimBinding {
         int rigAnimation = -1;
-        std::unique_ptr<Animation> anim;
+        std::shared_ptr<Animation> anim;
     };
     std::vector<AnimBinding> animations;
     VehiclePhysics::NativeTransform colliderSet;          // the pose the host last gave the collider host (a module write is a difference)
@@ -144,6 +152,7 @@ struct WheelPart {
     bool visualInstalled = false;                         // WP-29e: the controller's VPWheelCollider::visual and visualRaycast are the host's
     bool geometryLocked = false;                          // ModuleWheelBase.wheelSetup re-parented the collider transform to the part
     bool started = false;                                // the wheel modules' OnStart ran
+    bool startedWithPart = false;                        // WP-UE-10: ... by Part.ModulesOnStart, on this record
     bool nativeOn = false;                               // the PhysX wheel exists (collider enabled)
     VehiclePhysics::NativeWheelStep last;                // the last native step (diagnostics)
     VehiclePhysics::NativeWheelGeometry lastGeometry;
@@ -238,6 +247,8 @@ private:
     };
     void Refresh();                                   // a VesselWheels per loaded vessel with wheel parts; drops the gone ones
     void StartWheelModules(VesselWheels& vw);
+    void PrepareStart(WheelPart& w);                  // the collider transform's pose the modules' OnStart reads
+    void BeforePartsStart(Vessel& v);
     void SyncNative(VesselWheels& vw, VesselPhysics& vp);
     void ManagedTick(VesselWheels& vw, VesselPhysics& vp);
     void CollectManagedForces(VesselWheels& vw, VesselPhysics& vp);

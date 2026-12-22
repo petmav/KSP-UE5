@@ -154,6 +154,7 @@ struct WheelPhysicsHost::Saved {
     std::function<bool(const Vessel*)> isActiveVessel;
     std::function<bool(const Part&)> shieldedFromAirstream;
     std::function<void()> beforeFlightIntegrator, beforeVesselUpdate;
+    std::function<void(Vessel&)> beforePartsStart;
     std::function<void(float)> physicsStep;
     std::function<bool(const Part&)> massOnly;
     std::function<std::vector<ColliderProxy>(const Part&)> colliders;
@@ -290,6 +291,11 @@ void WheelPhysicsHost::Install() {
         if (prev) prev();
         Update();
     };
+    s.beforePartsStart = FlightScene::hooks.beforePartsStart;
+    FlightScene::hooks.beforePartsStart = [this, prev = s.beforePartsStart](Vessel& v) {
+        if (prev) prev(v);
+        BeforePartsStart(v);
+    };
     s.physicsStep = bubble_->physicsStep;
     bubble_->physicsStep = [this](float dt) { PhysicsStep(dt); };
     installed_ = true;
@@ -318,6 +324,7 @@ void WheelPhysicsHost::Uninstall() {
     bubble_->Host().options.mutableColliders = s.mutableColliders;
     FlightScene::hooks.beforeFlightIntegrator = s.beforeFlightIntegrator;
     FlightScene::hooks.beforeVesselUpdate = s.beforeVesselUpdate;
+    FlightScene::hooks.beforePartsStart = s.beforePartsStart;
     bubble_->physicsStep = s.physicsStep;
     installed_ = false;
 }
@@ -374,7 +381,8 @@ void WheelPhysicsHost::Refresh() {
                 // part.Rigidbody / its transform: the Unity objects wheelSetup and the controller hold (ModuleWheelBase.cs:279-287)
                 rec->base->partRigidbody = &rec->rb;
                 rec->base->partRigidbodyTransform = &rec->rbTransform;
-                rec->rig = RigFor(*p);  // WP-29d
+                rec->rig = options.liveRig ? options.liveRig(*p) : RigFor(*p);  // WP-29d / WP-UE-10
+                if (rec->rig && !rec->rig->Valid()) rec->rig.reset();
                 if (rec->rig) rec->colliderNode = rec->rig->Find(rec->base->Get<std::string>("wheelColliderTransformName"));
             }
             vw->wheels_.push_back(std::move(rec));
@@ -426,6 +434,37 @@ void WheelPhysicsHost::Refresh() {
     }
 }
 
+// the pose of the collider transform, from the model, the host's geometry or the proxy
+void WheelPhysicsHost::PrepareStart(WheelPart& w) {
+    WheelPartGeometry og;
+    if (w.rig && options.geometry && options.geometry(*w.part, *w.base, og)) {  // a host-supplied geometry overrides the model (WP-29c tests)
+        w.rig.reset();
+        w.colliderNode = -1;
+    }
+    if (w.rig && w.colliderNode >= 0) {
+        const mu::RigPose cp = w.rig->PartSpace(w.colliderNode);
+        w.geometry.position = cp.position;
+        w.geometry.rotation = cp.rotation;
+    } else {
+        w.geometry = GeometryOf(*w.part, *w.base);
+    }
+    PoseFromPart(w.part->partTransform, w.geometry, w.colliderHost);
+    w.colliderSet = w.colliderHost;
+}
+
+// WP-UE-10: the records of the vessel's wheel parts before Part.ModulesOnStart runs their OnStart
+void WheelPhysicsHost::BeforePartsStart(Vessel& v) {
+    if (!options.startWithParts || !options.startModules) return;
+    Refresh();
+    VesselWheels* vw = Find(v);
+    if (vw == nullptr) return;
+    for (auto& w : vw->wheels_) {
+        if (w->started || w->startedWithPart || w->part->fields.started) continue;
+        PrepareStart(*w);
+        w->startedWithPart = true;
+    }
+}
+
 // Part.Start -> PartModule.OnStart of the wheel modules (Part.ModulesOnStart, Part.cs:1663 ff.: in module order), once the part has started
 // (Part::fields.started: WP-20d's StartPartsInFlight). ModuleWheelBase.OnStart starts the wheelSetup coroutine (it waits for an unpacked part).
 void WheelPhysicsHost::StartWheelModules(VesselWheels& vw) {
@@ -433,22 +472,11 @@ void WheelPhysicsHost::StartWheelModules(VesselWheels& vw) {
     for (auto& w : vw.wheels_) {
         if (w->started || !options.startModules) continue;
         if (!w->part->fields.started) continue;
-        WheelPartGeometry og;
-        if (w->rig && options.geometry && options.geometry(*w->part, *w->base, og)) {  // a host-supplied geometry overrides the model (WP-29c tests)
-            w->rig.reset();
-            w->colliderNode = -1;
+        if (!w->startedWithPart) {
+            PrepareStart(*w);
+            const StartState state = v.LandedOrSplashed() ? StartState::Landed : StartState::Flying;
+            for (PartModule* m : w->modules) m->OnStart(state);
         }
-        if (w->rig && w->colliderNode >= 0) {
-            const mu::RigPose cp = w->rig->PartSpace(w->colliderNode);
-            w->geometry.position = cp.position;
-            w->geometry.rotation = cp.rotation;
-        } else {
-            w->geometry = GeometryOf(*w->part, *w->base);
-        }
-        PoseFromPart(w->part->partTransform, w->geometry, w->colliderHost);
-        w->colliderSet = w->colliderHost;
-        const StartState state = v.LandedOrSplashed() ? StartState::Landed : StartState::Flying;
-        for (PartModule* m : w->modules) m->OnStart(state);
         SampleAnimations(*w);  // the animation states OnStart posed apply to the model transforms (deployTgt of a deployed gear)
         // Part.Start (Part.cs:1915-1923): overrideSkillUpdate for a part with one of overrideSkillUpdateModules (ModuleSAS, ModuleWheelSteering):
         // Part.Update then refreshes its PartValues every frame (ModuleWheelSteering's SteeringRadius / CoMfwdLength, Part.cs:4328)
@@ -612,9 +640,12 @@ Animation* WheelPhysicsHost::FindAnimator(Part& p, const std::string& trf, const
                     if (b.rigAnimation == ai) return b.anim.get();
                 WheelPart::AnimBinding b;
                 b.rigAnimation = ai;
-                b.anim = std::make_unique<Animation>();
-                for (const mu::AnimClip& cl : w->rig->Animations()[static_cast<size_t>(ai)].chunk->clips)
-                    b.anim->AddClip(cl.name, cl.Length(), cl.wrapMode == 0 ? WrapMode::Default : static_cast<WrapMode>(cl.wrapMode));
+                if (options.liveRig && options.liveAnimation) b.anim = options.liveAnimation(p, ai);
+                if (!b.anim) {
+                    b.anim = std::make_shared<Animation>();
+                    for (const mu::AnimClip& cl : w->rig->Animations()[static_cast<size_t>(ai)].chunk->clips)
+                        b.anim->AddClip(cl.name, cl.Length(), cl.wrapMode == 0 ? WrapMode::Default : static_cast<WrapMode>(cl.wrapMode));
+                }
                 w->animations.push_back(std::move(b));
                 return w->animations.back().anim.get();
             }

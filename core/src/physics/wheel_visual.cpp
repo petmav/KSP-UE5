@@ -30,8 +30,10 @@ VPWheelCollider::VisualTransformHost MakeRigVisualHost(mu::PartModelRig& rig, st
         return node >= 0 ? UnityNative::EulerAngles(r->At(node).lr).x : 0.0f;
     };
     h.activeInHierarchy = [wheelHidden](NativeTransform*) { return wheelHidden == nullptr || !*wheelHidden; };
-    h.setActive = [wheelHidden](NativeTransform*, bool active) {
+    h.setActive = [r, nodeOf, wheelHidden](NativeTransform* t, bool active) {
         if (wheelHidden != nullptr) *wheelHidden = !active;
+        const int node = nodeOf(t);
+        if (node >= 0) r->SetActive(node, active);  // the shell's view (WP-UE-10); the colliders follow wheelHidden
     };
     return h;
 }
