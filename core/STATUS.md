@@ -8462,3 +8462,136 @@ around the pole (or Unity's native code) would.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks; `check_cites.py` over `src/ui/*.cpp` and
   `include/ksp/ui/*.hpp`: 44 cites, 0 mismatches.
 - Not run: Linux build and tests (CI does), Unreal, any comparison with the running game's flight UI (no capture of it exists).
+
+## WP-UE-10, second half, core side: model state per loaded part (branch `wpue10b`, from `da284d4b`; `wpue04b` merged in)
+
+Every loaded part has its own model: the transform hierarchy of its `.mu` files, its Animation components, and what became of transforms that
+left it. The part modules show, hide, move and re-parent those transforms the way the C# does, and the snapshot sends the nodes that differ
+from the part type's default. Shrouds and part variants no longer overlap once the shell applies the list (below); gimbals, control surfaces,
+gears, legs, bays, ladders and panels move.
+
+### What is in
+
+- `include/ksp/parts/part_model.hpp` (`PartModelPrototype`, one per part type; `PartModel`, one per loaded part): a copy of the type's
+  `mu::PartModelRig`, `Find` / `FindAll` (`Part.FindModelTransform(s)`: not the transforms that left the model), `Reparent` (keeps the world pose, rides on
+  the other part), `Detach`, `Restore`, the Animation components, `Changes()`.
+- `include/ksp/host/part_model_host.hpp` (`PartModelHost`): the modules' transform seams answered from the part's model, and the Unity messages of the
+  model modules nothing else ran:
+
+| module | what happens to the model | C# |
+|---|---|---|
+| ModulePartVariants | GAMEOBJECTS switched on / off, first transform of the name | `PartVariant.cs:471` |
+| ModuleJettison | shroud hidden without a part below or when jettisoned; shown and handed to the part below; thrown off when it is no fairing | `ModuleJettison.cs:344-432`, `:202` |
+| ModuleAnchoredDecoupler | the anchor goes with the part it lets go | `ModuleAnchoredDecoupler.cs:51` |
+| ModuleGimbal, ModuleControlSurface | local rotation of the gimbal / surface transform | `ModuleGimbal.cs:153-229`, `ModuleControlSurface.cs:742` |
+| ModuleParachute | canopy and cap switched, deploy animations, canopy orientation | `ModuleParachute.cs:241-386` |
+| ModuleDeployablePart family | deploy animation, tracking pivot, broken panels | `ModuleDeployablePart.cs:656` |
+| ModuleAnimateGeneric, ModuleAnimationSetter / Group, FXModuleAnimateThrottle / RCS, RetractableLadder | their clips on the model's Animation components | each module |
+| FXModuleLookAtConstraint, FXModuleConstrainPosition | pistons | `FXModuleLookAtConstraint.cs:111`, `FXModuleConstrainPosition.cs:80` |
+| LaunchClamp | tower, anchor, decouple animation | `LaunchClamp.cs:164-302` |
+| ModuleWheel* | through `physics::WheelPhysicsHost`, now installed in the flight scene on the same rig | WP-29c to e |
+
+- Snapshot (`kspcore_frame.h`, documented there): `nodes` is filled with the nodes that differ from the default, complete every frame, grouped by part,
+  ascending. `kspcore_node_pose` keeps its size (48) and every offset; the new `node` (rig index and `KSPCORE_NODE_HIDDEN` / `SCALED` / `REPARENTED`) is in
+  its old tail padding. Scale and new parent come through the added `kspcore_node_details`. `KSPCORE_ABI_VERSION` stays 2.
+- `GameProcess::Prototype(model_id)`. On the repository's mirror the rigs (not the colliders) also read the reduced models of `data/wheel_models` and
+  `data/aero_models`, only when a `reduced_model_dir` is configured. With the real game nothing changes there: the file itself is read.
+
+### Lookup failures (seen by the shell with the real game, verified here)
+
+Cause: the modules' lookups went to hooks nobody had set when the parts started. The wheel host was not installed in the flight host at all, and
+the deployable modules had no model source. It was never the models.
+
+| message | result |
+|---|---|
+| landing leg: `piston`, `leg`, `foot`, `wheelCollider` (3 legs, 12 messages on Kerbal X) | gone: 12 before, 0 after, same craft, same test, with the leg's committed model |
+| `Could not find the pivotName, AntennaHolster` | gone when the part has a model: on the hierarchy KSP itself reported (`harness/captures/out2/part_database.json`) `ModuleDeployableAntenna.OnStart` finds it, without a model it logs the error. In the mirror run the message stays, because the repository has no model of that part |
+| `suncatcher` (solarPanels5) | **not verified**: the transform draws nothing, so the capture does not list it, and the model is not in the repository |
+| parachute: `No animation components found`, `ModuleParachute threw during OnStart` | mirror only (no model in the repository); **not verified** with the real one |
+
+### Gate
+
+`tools/wpue10/model_state_reference.py` computes the expected state from the part cfgs, the `.mu` files and the decompiled C#; it reads no output of the
+port. Origins and sha256 of every file are in the reference. Rerun on Windows it reproduces both committed files byte for byte; it needs numpy, which the local WSL
+lacks, so it was not rerun on Linux.
+
+- `tests/test_part_model_host.cpp`, the real modules on the 72 stock parts whose models the repository holds, **0 ULP**: 10 variants, 30 shroud cases
+  (14 re-parented, from random part poses), 44 gimbal rotations, 27 control surface poses, 76 clip samples, 24 frames of generic animations, 6 of ladders, 4
+  damaged wheels. 36 look-at and 3 constrain pairs against a float64 sequence, tolerance 1e-5 (`Quaternion.LookRotation` is not
+  capture-verified): worst quaternion component 5.8e-7, worst position 3.7e-7 m.
+- `tests/capi/capi_model_state.c` (ctest `capi.model_state`), pure C: Kerbal X on the pad, the node list applied to the rigs as the shell does it, against
+  expectations computed from the craft file: variants, shrouds (the Poodle's rides on the decoupler, 8.5e-7 m from the position the craft file gives), stowed
+  and deployed legs and the ladder bit for bit, gimbals and winglets moving only where and as far as they may. It also checks the old offsets.
+- The state hash of `capi.flight_slice_twin` is unchanged (`2c4ae66445a41c81` on Windows).
+
+### Cost per frame (PhysProf-M2, 153 parts, `capi.flight_slice`, 4660 frames, CPU time)
+
+The final build against main `c2b0dd41` (the tree without this branch) and `da284d4b` (before the view ABI), 9 interleaved rounds:
+
+| | `da284d4b` | main `c2b0dd41` (before) | this branch (after) |
+|---|---|---|---|
+| median, machine busy with other builds | 2.548 ms | 2.914 ms | 3.017 ms |
+| the one quiet round (also each build's minimum) | 0.924 ms | 1.181 ms | 1.178 ms |
+
+This branch against main: median paired difference **+0.103 ms** under load, no difference (-0.003 ms) in the quiet round. The +0.257 ms between `da284d4b` and
+main (median paired and in the quiet round) is not from this branch; between the two lie #69 and the view ABI of #70, whose view-models are built in
+every `BuildSnapshot`. Not investigated here.
+
+Earlier builds of this branch, before main was merged and before the last optimisation below, against `da284d4b`: +0.024 ms (7 pairs, scope timers compiled
+in, medians 0.932 / 0.933 ms) and +0.094 ms (6 pairs pinned to one core, medians 1.325 / 1.402 ms).
+
+Timers around the new passes on the merged tree, two quiet runs of three: about 35,000 cycles a frame, 17 us at the machine's nominal 2.0 GHz. The largest
+is `PartModelHost::LateUpdate`, which holds the look-at / constrain passes: 11,400 cycles. Skipping settled passes did not lower it on this craft
+(11,200 before). The timers do not account for the +0.09 to +0.10 ms seen on a busy machine; the rest is unexplained (noise, or cost outside the timed passes).
+Load matters more than the change: that one timer build gave 4.171, 1.157 and 1.114 ms per frame in three consecutive runs.
+
+| optimisation | kind |
+|---|---|
+| `PartModule::AsWheelBase` instead of a `dynamic_cast` per module, twice a frame over every part (the version without it: paired +0.135 ms, 12 pinned pairs) | exact |
+| `Changes()` recomputed only when a transform, a flag or a parent changed | exact |
+| gimbal and control surface nodes looked up once | exact |
+| a look-at / constrain pass that changed nothing is skipped until the rig changes | exact |
+| an identical clip sample is skipped | exact |
+| look-at / constrain solved in part space, where KSP uses world space | approximate: other float32 roundings, within 1e-5 of the float64 sequence |
+
+### Behaviour that changed
+
+- Wheels, gears and legs work in the flight host: before, a wheeled craft had no wheel physics there.
+- Modules that threw or gave up in OnStart for want of a transform now run, with their drag cube weights (ladder, shrouds). PhysProf-M2 is not affected (hash).
+- A curve without keys (`turboJet.mu`, rotation of `NozzleInner`) leaves its property alone; evaluated it gave a zero quaternion. UNVERIFIED.
+
+### What the shell has to do (`ue5/`, not done here)
+
+1. Facade: expose `nodes` and `kspcore_node_details` per frame. Convert `local_position`, `local_rotation`, `local_scale` with the same three calls as
+   `FKspModels::GetPartRig` (`PositionToUe`, `RotationToUe(...).GetNormalized()`, `DirectionToUe`).
+2. Keep per part actor the component array of `SpawnPartActor` (index = rig node) and the list of nodes changed last frame. `kspcore_node_pose.part_id` equals
+   `kspcore_part_state.id`.
+3. Each frame, for every entry: `N = KSPCORE_NODE_INDEX(node)`. Set the component's relative transform (default scale without a detail). Hide or show the node's
+   own mesh with `KSPCORE_NODE_HIDDEN`, `SetVisibility(..., /*bPropagateToChildren*/ false)`: every hidden node is listed, no walk needed.
+4. A node that was in last frame's list and is not in this one goes back to the template's transform, its template parent, and visible.
+5. Walk the details with a cursor: take the next one whenever `SCALED` or `REPARENTED` is set. `REPARENTED`: attach the component to the root of the actor of
+   `parent_part_id`; the pose is relative to that part. When that actor or the owner is destroyed, the component goes too.
+6. `FKspPartNodeTemplate::bKeep == false` nodes have no component: skip them. A node above a drawing node always has one.
+7. Acceptance: Kerbal X on the pad shows no engine shrouds except the Poodle's; gimbals visibly deflect; G extends legs and ladder.
+
+### Not done
+
+- Variant textures and materials, emissive and colour animations, lights, flag decals. Procedural fairings, robotics servos.
+- Colliders do not follow the model, except the wheel host's own: a hidden shroud keeps its collider, a bay door collides where the prefab has it.
+- Thrown-off shrouds and broken panels disappear; KSP makes debris of them. A shroud that rides on another part goes when its engine is destroyed.
+- `ModuleControlSurface`'s rotating-blade form (`:701`). `KSPCORE_CMD_PART_EVENT` is still not handled, so the shell cannot press part buttons.
+- Parachutes, solar panels, antennas, decouplers, launch clamps and heat shields are wired but have no gate: the repository has no models of them. Extracting
+  their transforms and animations from the game copy (as WP-29d did) would give one.
+- The sun-blocked test of tracking panels is an approximation of KSP's ray cast.
+- UNVERIFIED natives: `Quaternion.LookRotation`, `Euler`, `Lerp`, `RotateTowards`, `Mathf.PerlinNoise` (canopy wobble), the blend of two clips of one layer.
+
+### Verification (this branch with main `c2b0dd41` merged in, Windows MSVC, all numbers from my own runs)
+
+- `core/build` deleted, `run_tests.ps1 -Fresh` (4 threads, `ctest -j 4`): **63 / 63 pass** (configure 5.1 s, build 584.5 s, test 256.8 s), `capi.model_state`,
+  `capi.view`, `capi.flight_slice`, `capi.flight_slice_twin` and `unit.random_order.11 / 27 / 42` included; no test was rerun. The run was on `92019224`;
+  merging #69 and #70 from main afterwards gave the identical git tree.
+- Whole unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,183 cases / 1,732,858 assertions, all pass, each.
+- WSL `g++ -std=c++20 -fsyntax-only` over the 13 changed .cpp files and `gcc -std=c11` over `capi_model_state.c`: no error.
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks. It warns of older cite mismatches on lines this branch did not change.
+- No gate is circular: the reference reads the cfgs, the `.mu` files, the craft file and the C# rules, no output of the port.
+- Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game (no capture of node states exists).

@@ -184,6 +184,7 @@ public:
 
     explicit ModuleWheelBase(const ModuleClassInfo& cls);
     ~ModuleWheelBase() override;
+    ModuleWheelBase* AsWheelBase() override { return this; }
 
     // ---- the host-owned engine objects (wired before OnStart / WheelSetup) ----
     VehiclePhysics::NativeRigidbody* partRigidbody = nullptr;        // part.Rigidbody

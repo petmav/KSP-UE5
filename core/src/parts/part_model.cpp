@@ -1,0 +1,202 @@
+// WP-UE-10: the model of one loaded part. See ksp/parts/part_model.hpp.
+#include "ksp/parts/part_model.hpp"
+
+#include <algorithm>
+#include <functional>
+
+#include "ksp/parts/part.hpp"
+#include "ksp/unity/quaternion_native.hpp"
+
+namespace ksp {
+
+namespace {
+
+void StripNode(mu::Node& n) {
+    n.meshFilters.clear();
+    n.meshFilters.shrink_to_fit();
+    n.lights.clear();
+    n.cameras.clear();
+    n.particleEmitters.clear();
+    for (mu::SkinnedRendererChunk& s : n.skinnedRenderers) s = mu::SkinnedRendererChunk();
+    for (mu::Node& c : n.children) StripNode(c);
+}
+
+bool Same(const Vector3f& a, const Vector3f& b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
+bool Same(const Quaternionf& a, const Quaternionf& b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w; }  // not operator== (Unity's approximate one)
+
+}  // namespace
+
+void PartModelPrototype::StripRenderData(mu::Model& model) {
+    model.materials.clear();
+    model.textures.clear();
+    StripNode(model.root);
+}
+
+PartModel::PartModel(Part& part, std::shared_ptr<const PartModelPrototype> prototype) : part_(&part), prototype_(std::move(prototype)) {
+    rig_ = prototype_ ? std::make_shared<mu::PartModelRig>(prototype_->rig) : std::make_shared<mu::PartModelRig>();
+    for (const mu::RigAnimation& ra : rig_->Animations()) {
+        auto a = std::make_shared<Animation>();
+        for (const mu::AnimClip& c : ra.chunk->clips) a->AddClip(c.name, c.Length(), static_cast<WrapMode>(c.wrapMode));
+        if (ra.chunk->playAutomatically && !ra.chunk->defaultClip.empty()) a->Play(ra.chunk->defaultClip);
+        animations_.push_back(std::move(a));
+    }
+}
+
+const PartModel::Link* PartModel::LinkOf(int node) const {
+    for (const Link& l : links_)
+        if (l.node == node) return &l;
+    return nullptr;
+}
+
+bool PartModel::Left(int node) const {
+    if (links_.empty()) return false;
+    for (int i = node; i >= 0; i = rig_->At(i).parent)
+        if (LinkOf(i) != nullptr) return true;
+    return false;
+}
+
+int PartModel::Find(const std::string& name) const {
+    if (links_.empty()) return rig_->Find(name);
+    for (int i : rig_->FindAll(name))
+        if (!Left(i)) return i;
+    return -1;
+}
+
+std::vector<int> PartModel::FindAll(const std::string& name) const {
+    std::vector<int> all = rig_->FindAll(name);
+    if (!links_.empty()) all.erase(std::remove_if(all.begin(), all.end(), [this](int i) { return Left(i); }), all.end());
+    return all;
+}
+
+int PartModel::FindHeld(const std::string& name) const { return rig_->Find(name); }
+
+// Transform.parent's setter = SetParent(p, worldPositionStays: true): the local pose under the other part that keeps the world pose (native Transform maths,
+// one float32 rounding per operation). Part transforms are not scaled (Part.cs: partTransform.localScale is one).
+void PartModel::Reparent(int node, Part& other) {
+    links_.erase(std::remove_if(links_.begin(), links_.end(), [node](const Link& l) { return l.node == node; }), links_.end());
+    const mu::RigPose p = rig_->PartSpace(node);
+    const PartTransform& own = part_->partTransform;
+    const PartTransform& to = other.partTransform;
+    const Vector3f offset = mu::RotateNative(own.rotation, p.position);
+    const Vector3f world(own.position.x + offset.x, own.position.y + offset.y, own.position.z + offset.z);
+    const Quaternionf inverse = UnityNative::Inverse(to.rotation);
+    Link l;
+    l.node = node;
+    l.other = other.model;
+    l.position = mu::RotateNative(inverse, Vector3f(world.x - to.position.x, world.y - to.position.y, world.z - to.position.z));
+    l.rotation = UnityNative::Multiply(inverse, UnityNative::Multiply(own.rotation, p.rotation));
+    l.scale = p.scale;
+    links_.push_back(std::move(l));
+    ++linkVersion_;
+}
+
+Part* PartModel::ParentPart(int node) const {
+    const Link* l = LinkOf(node);
+    if (l == nullptr || l->detached) return nullptr;
+    const std::shared_ptr<PartModel> other = l->other.lock();
+    return other ? other->part_ : nullptr;
+}
+
+void PartModel::Detach(int node) {
+    links_.erase(std::remove_if(links_.begin(), links_.end(), [node](const Link& l) { return l.node == node; }), links_.end());
+    Link l;
+    l.node = node;
+    l.detached = true;
+    links_.push_back(std::move(l));
+    ++linkVersion_;
+}
+
+bool PartModel::Detached(int node) const {
+    const Link* l = LinkOf(node);
+    return l != nullptr && l->detached;
+}
+
+void PartModel::Restore(int node) {
+    for (int i = node; i < static_cast<int>(rig_->NodeCount()); ++i) {  // preorder: the subtree is one block
+        if (!rig_->IsChildOf(i, node)) break;
+        const mu::RigNode& prefab = rig_->PrefabAt(i);
+        rig_->SetLocal(i, prefab.lp, prefab.lr);
+        rig_->SetLocalScale(i, prefab.ls);
+        rig_->SetActive(i, true);
+        const size_t before = links_.size();
+        links_.erase(std::remove_if(links_.begin(), links_.end(), [i](const Link& l) { return l.node == i; }), links_.end());
+        if (links_.size() != before) ++linkVersion_;
+    }
+}
+
+void PartModel::Sample(size_t animation, const AnimationState& state, float time) {
+    const int clip = rig_->Animations()[animation].FindClip(state.name);
+    if (clip < 0) return;
+    if (time < 0.0f) time = 0.0f;
+    if (time > state.length) time = state.length;
+    rig_->SampleClip(static_cast<int>(animation), clip, time);
+}
+
+void PartModel::SampleState(size_t animation, const std::string& clip, float time) {
+    if (animation >= animations_.size()) return;
+    if (const AnimationState* s = (*animations_[animation])[clip]) Sample(animation, *s, time);
+}
+
+void PartModel::UpdateAnimations(float deltaTime) {
+    struct Playing {
+        const AnimationState* state;
+        bool backwards;
+    };
+    std::vector<Playing> playing;
+    for (size_t k = 0; k < animations_.size(); ++k) {
+        Animation& a = *animations_[k];
+        if (a.animatePhysics || !a.isPlaying()) continue;
+        playing.clear();
+        for (const auto& s : a.States())
+            if (s->enabled && s->weight > 0.0f) playing.push_back({s.get(), s->speed < 0.0f});
+        a.Tick(deltaTime);
+        std::stable_sort(playing.begin(), playing.end(), [](const Playing& x, const Playing& y) { return x.state->layer < y.state->layer; });
+        for (const Playing& p : playing) {
+            float time = p.state->time;
+            if (!p.state->enabled) time = p.backwards ? 0.0f : p.state->length;  // it reached its end in this update
+            Sample(k, *p.state, time);
+        }
+    }
+}
+
+const std::vector<PartModel::NodeState>& PartModel::Changes() {
+    // the parts the re-parented transforms ride on: a dead one takes its transform with it
+    uint64_t parents = 0;
+    for (const Link& l : links_)
+        if (!l.detached && !l.other.expired()) ++parents;
+    if (seenRig_ == rig_->Version() && seenLinks_ == linkVersion_ && seenParents_ == parents) return changes_;
+    seenRig_ = rig_->Version();
+    seenLinks_ = linkVersion_;
+    seenParents_ = parents;
+    ++computations_;
+    changes_.clear();
+    std::vector<char> visible(rig_->NodeCount());
+    for (size_t i = 0; i < rig_->NodeCount(); ++i) {  // preorder: a parent comes before its children
+        const int node = static_cast<int>(i);
+        const mu::RigNode& n = rig_->At(node);
+        const mu::RigNode& prefab = rig_->PrefabAt(node);
+        const Link* l = links_.empty() ? nullptr : LinkOf(node);
+        NodeState s;
+        s.node = node;
+        s.position = n.lp;
+        s.rotation = n.lr;
+        s.scale = n.ls;
+        bool above = n.parent < 0 || visible[static_cast<size_t>(n.parent)] != 0;
+        if (l != nullptr) {
+            const std::shared_ptr<PartModel> other = l->other.lock();
+            above = !l->detached && other != nullptr;
+            if (above) {
+                s.parent = other->part_;
+                s.position = l->position;
+                s.rotation = l->rotation;
+                s.scale = l->scale;
+            }
+        }
+        visible[i] = above && n.active;
+        s.hidden = visible[i] == 0;
+        if (s.hidden || s.parent != nullptr || !Same(n.lp, prefab.lp) || !Same(n.lr, prefab.lr) || !Same(n.ls, prefab.ls)) changes_.push_back(s);
+    }
+    return changes_;
+}
+
+}  // namespace ksp

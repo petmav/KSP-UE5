@@ -1,9 +1,7 @@
 #include "KspSimSubsystem.h"
 
-#include "Components/DirectionalLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
-#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -16,6 +14,7 @@
 #include "KspInputDevice.h"
 #include "KspPartAssets.h"
 #include "KspShell.h"
+#include "KspSkyView.h"
 #include "KspTerrainView.h"
 #include "KspView.h"
 #include "Misc/App.h"
@@ -26,7 +25,7 @@
 #include "UnrealClient.h"
 
 static TAutoConsoleVariable<int32> CVarKspDrawMapOverlay(TEXT("ksp.DrawMapOverlay"), 1,
-	TEXT("In map view draw the bodies and vessels in scaled space as a debug overlay (no scaled-space meshes yet, WP-UE-12)."));
+	TEXT("In map view mark the vessels in scaled space with debug points."));
 
 static TAutoConsoleVariable<int32> CVarKspHud(TEXT("ksp.Hud"), 1, TEXT("Show the flight HUD."));
 
@@ -37,6 +36,9 @@ namespace
 	/** ScaledSpace.ScaleFactor (ScaledSpace.cs:16): world metres per scaled unit. */
 	constexpr double ScaledSpaceScale = 6000.0;
 }
+
+static TAutoConsoleVariable<int32> CVarKspSky(TEXT("ksp.Sky"), 1,
+	TEXT("The sky of the extracted game assets (scaled bodies, skybox, atmosphere). 0: the sunlight only. Read when a scene is built."));
 
 static TAutoConsoleVariable<int32> CVarKspDrawColliderProxies(TEXT("ksp.DrawColliderProxies"), 0,
 	TEXT("Draw the collider proxies of every loaded part as a debug overlay (a part without a readable model always shows them)."));
@@ -141,6 +143,7 @@ bool UKspSimSubsystem::StartSandboxFlight(const FKspGameConfig& Config, const FS
 	FrameCount = 0;
 	CoreSeconds = 0.0;
 	ReanchorSeconds = 0.0;
+	NodeSeconds = 0.0;
 	StartSeconds = FPlatformTime::Seconds();
 	Anchor.Reset();
 	ColliderCache.Reset();
@@ -198,9 +201,15 @@ void UKspSimSubsystem::StopSim()
 		UE_LOG(LogKspShell, Log, TEXT("terrain: %s"), *Terrain->DescribeStats());
 		Terrain->Clear();
 	}
+	if (Sky)
+	{
+		Sky->Clear();
+		Sky = nullptr;
+	}
 	Sim.Reset();
 	UE_LOG(LogKspShell, Log, TEXT("sim stopped: %lld frames, core %.3f ms per frame, render anchor moved %d time(s), %.3f ms in the frames it moved"), FrameCount,
 		FrameCount > 0 ? 1000.0 * CoreSeconds / double(FrameCount) : 0.0, Anchor.MoveCount, 1000.0 * ReanchorSeconds);
+	UE_LOG(LogKspShell, Log, TEXT("part node states: %.4f ms per frame"), FrameCount > 0 ? 1000.0 * NodeSeconds / double(FrameCount) : 0.0);
 }
 
 bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
@@ -290,6 +299,11 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 		{
 			Terrain->Clear();
 		}
+		if (Sky)
+		{
+			Sky->Clear();
+			Sky = nullptr;
+		}
 		if (!Sim->SceneLoaded(RequestedScene))
 		{
 			UE_LOG(LogKspShell, Error, TEXT("kspcore_scene_loaded(%d) failed: %s"), RequestedScene, *FKspSim::LastError());
@@ -340,9 +354,9 @@ void UKspSimSubsystem::Place()
 		// the flight-scale scene is not in scaled space: hidden in map view
 		const bool bMap = View.bValid && View.bMapValid;
 		Terrain->Place(Anchor, Sim->Bodies());
-		Terrain->SetHidden(bMap);
 		UpdatePartActors();
-		UpdateSun();
+		UpdateSky();
+		Terrain->SetHidden(bMap || Sky->HidesTerrain());
 		if (bMap)
 		{
 			DrawMapOverlay();
@@ -468,13 +482,6 @@ void UKspSimSubsystem::DrawMapOverlay()
 	}
 	// snapshot positions are relative to the dominant body's centre, so dividing by the scale factor gives scaled space around it
 	const UWorld* World = GetWorld();
-	for (const FKspBodyState& Body : Sim->Bodies())
-	{
-		const double Radius = Body.Radius * FKspAxis::CmPerMetre / ScaledSpaceScale;
-		const bool bDominant = (Body.Flags & KspBodyFlag::Dominant) != 0;
-		DrawDebugSphere(World, Body.Position / ScaledSpaceScale, float(Radius), bDominant ? 48 : 16,
-			bDominant ? FColor(90, 160, 255) : FColor(150, 150, 150));
-	}
 	for (const FKspVesselState& Vessel : Sim->Vessels())
 	{
 		DrawDebugPoint(World, Vessel.Com / ScaledSpaceScale, 10.0f, FColor(90, 255, 120));
@@ -561,12 +568,21 @@ void UKspSimSubsystem::UpdatePartActors()
 		{
 			if (It.Value())
 			{
+				if (FKspPartInstance* Instance = PartInstances.Find(It.Key()))
+				{
+					KspPartModel::Release(*Instance);
+				}
 				It.Value()->Destroy();
 			}
+			PartInstances.Remove(It.Key());
 			PartsWithoutModel.Remove(It.Key());
 			It.RemoveCurrent();
 		}
 	}
+	// after every part has its actor: a node may ride on another part
+	const double T0 = FPlatformTime::Seconds();
+	KspPartModel::Apply(PartInstances, Sim->Nodes());
+	NodeSeconds += FPlatformTime::Seconds() - T0;
 }
 
 AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
@@ -588,7 +604,7 @@ AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 	for (int32 N = 0; N < Template.Nodes.Num(); ++N)
 	{
 		const FKspPartNodeTemplate& Node = Template.Nodes[N];
-		if (!Node.bKeep)
+		if (!Node.bKeep && !bBuildEveryPartNode)
 		{
 			continue;
 		}
@@ -613,10 +629,14 @@ AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 		}
 		Component->SetMobility(EComponentMobility::Movable);
 		Component->SetupAttachment(Components.IsValidIndex(Node.Parent) && Components[Node.Parent] ? Components[Node.Parent] : Root);
-		Component->SetRelativeTransform(Node.Local);
+		KspPartModel::SetLocal(*Component, Node.Local);
 		Component->RegisterComponent();
 		Components[N] = Component;
 	}
+	FKspPartInstance& Instance = PartInstances.Add(Part.Id);
+	Instance.Template = &Template;
+	Instance.Root = Root;
+	Instance.Nodes.Append(Components);
 	if (!bDraws)
 	{
 		PartsWithoutModel.Add(Part.Id);
@@ -634,20 +654,29 @@ void UKspSimSubsystem::DestroyPartActors()
 		}
 	}
 	PartActors.Reset();
+	PartInstances.Reset();
 	PartsWithoutModel.Reset();
 }
 
-void UKspSimSubsystem::UpdateSun()
+void UKspSimSubsystem::UpdateSky()
 {
-	if (!SunLight)
+	if (!Sky)
 	{
-		// the scene's sun until WP-UE-12 (sky, atmosphere, light colour): white, 10 lux as in the scale spike
-		FActorSpawnParameters Params;
-		Params.ObjectFlags = RF_Transient;
-		SunLight = GetWorld()->SpawnActor<ADirectionalLight>(Params);
-		SunLight->GetRootComponent()->SetMobility(EComponentMobility::Movable);
-		SunLight->GetLightComponent()->SetIntensity(10.0f);
+		Sky = NewObject<UKspSkyView>(this);
+		const FString Repo = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("..")));
+		Sky->Init(GetWorld(), CVarKspSky.GetValueOnGameThread() != 0 ? FKspGame::GetConfig().ExtractionRoot : FString(), Repo);
 	}
-	// light travels from the sun towards the dominant body
-	SunLight->SetActorRotation((-Sim->SunDirection()).Rotation());
+	const FKspCameraState& View = Sim->Camera();
+	FKspSkyFrame Frame;
+	Frame.Bodies = Sim->Bodies();
+	Frame.Anchor = Anchor;
+	Frame.bMap = View.bValid && View.bMapValid;
+	Frame.SunDirection = Sim->SunDirection();
+	Frame.PlanetariumRotation = Sim->PlanetariumRotation();
+	// the camera of this frame: the one UpdateCamera applies next
+	const FQuat Rotation = Frame.bMap ? View.MapRotation : View.Rotation;
+	Frame.CameraForward = Rotation.GetForwardVector();
+	Frame.CameraPosition = Frame.bMap ? View.MapPosition : (View.bValid ? Anchor.ToWorld(View.Position) : FVector::ZeroVector);
+	Frame.VerticalFov = Frame.bMap ? double(AKspCamera::MapVerticalFov) : double(View.VerticalFov);
+	Sky->Update(Frame);
 }

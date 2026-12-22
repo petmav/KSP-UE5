@@ -41,6 +41,7 @@ class IConstruction;
 class ModuleInventoryPart;
 class IAnimatedModule;                 // WP-27 ksp/modules/animated_module.hpp
 class ITorqueProvider;                 // WP-24 ksp/modules/control_types.hpp
+class ModuleWheelBase;                 // ksp/wheels/wheel_modules.hpp
 namespace events {
 template <class... Ts>
 class EventData;                       // ksp/events/event_data.hpp
@@ -219,6 +220,7 @@ public:
     virtual IAnalyticTemperatureModifier* AsAnalyticTemperatureModifier() { return nullptr; }  // (WP-22)
     virtual IOverheatDisplay* AsOverheatDisplay() { return nullptr; }                // `module is IOverheatDisplay` (WP-22)
     virtual ITorqueProvider* AsTorqueProvider() { return nullptr; }                  // `module is ITorqueProvider` (WP-24)
+    virtual ModuleWheelBase* AsWheelBase() { return nullptr; }                       // `module is ModuleWheelBase` (WP-UE-10: asked of every part twice a frame)
 
 private:
     std::string className_, guiName_;

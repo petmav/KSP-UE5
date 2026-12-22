@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
 #include "InputCoreTypes.h"
+#include "KspPartModel.h"
 #include "KspRenderAnchor.h"
 #include "KspSim.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -10,11 +11,11 @@
 #include "KspSimSubsystem.generated.h"
 
 class AKspCamera;
-class ADirectionalLight;
 class FKspHudAssets;
 class FKspInputDevice;
 class SKspHud;
 class UKspPartAssets;
+class UKspSkyView;
 class UKspTerrainView;
 class UKspSimSubsystem;
 
@@ -33,10 +34,10 @@ struct FKspSimTickFunction : public FTickFunction
  *
  *   input -> kspcore_frame -> snapshot -> events (scene loads) -> render anchor -> placement
  *
- * Placement today: one actor per loaded part with the part's own meshes and textures (UKspPartAssets, WP-UE-10), a directional light
- * from core's sun direction, the dominant body's terrain quads (UKspTerrainView, WP-UE-11) and the camera (AKspCamera, WP-UE-09),
+ * Placement today: one actor per loaded part with the part's own meshes and textures (UKspPartAssets, WP-UE-10), the sky (UKspSkyView,
+ * WP-UE-12), the dominant body's terrain quads (UKspTerrainView, WP-UE-11) and the camera (AKspCamera, WP-UE-09),
  * which takes core's flight camera or, in map view, its map camera. In map view the flight-scale scene is hidden and a debug overlay
- * (cvar ksp.DrawMapOverlay) marks the bodies and vessels in scaled space. Collider proxies are a debug overlay (cvar ksp.DrawColliderProxies) and what a part without a readable
+ * (cvar ksp.DrawMapOverlay) marks the vessels in scaled space (the bodies are the sky's scaled meshes). Collider proxies are a debug overlay (cvar ksp.DrawColliderProxies) and what a part without a readable
  * model is drawn with.
  *
  * Command line of a game session (UnrealEditor.exe <uproject> <map> -game):
@@ -88,14 +89,25 @@ public:
 	TSharedPtr<SKspHud> GetHud() const { return Hud; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
+	/** The component tree of a presented part (the node states of WP-UE-10 are applied to it); null when the part is not presented. */
+	const FKspPartInstance* GetPartInstance(uint32 PartId) const { return PartInstances.Find(PartId); }
+	/** Seconds spent applying the node states over the sim's frames. */
+	double GetNodeSeconds() const { return NodeSeconds; }
 	/** The terrain of the dominant body; null before the first quad arrives. */
 	const UKspTerrainView* GetTerrain() const { return Terrain; }
+	/** The sky; null before the first presented frame. */
+	const UKspSkyView* GetSky() const { return Sky; }
 
 	/**
 	 * Whether the scene is presented (part actors, terrain, light). Unset: when the process can render. Tests of the presentation set
 	 * it to true to build the scene in a headless run.
 	 */
 	TOptional<bool> PresentOverride;
+	/**
+	 * Make a component for every rig node, also where nothing draws. Tests of the node states set it: the repository's reduced models
+	 * have no meshes. Read when a part is spawned.
+	 */
+	bool bBuildEveryPartNode = false;
 
 	/** Parity gates and benchmarks: every frame passes exactly this delta to core instead of the world's delta time. */
 	TOptional<double> FixedFrameDt;
@@ -117,7 +129,7 @@ private:
 	void UpdatePartActors();
 	AActor* SpawnPartActor(const FKspPartState& Part);
 	void DestroyPartActors();
-	void UpdateSun();
+	void UpdateSky();
 	void UpdateCamera();
 	void DrawMapOverlay();
 	void UpdateHud();
@@ -138,6 +150,7 @@ private:
 	int64 FrameCount = 0;
 	double CoreSeconds = 0.0;
 	double ReanchorSeconds = 0.0;
+	double NodeSeconds = 0.0;
 	double StartSeconds = 0.0;
 
 	/** The cursor is hidden because core's mouse look is locked; the controller's setting before that. */
@@ -164,11 +177,15 @@ private:
 	UPROPERTY(Transient)
 	TMap<uint32, TObjectPtr<AActor>> PartActors;
 
+	/** Part id -> the nodes of that actor. */
+	TMap<uint32, FKspPartInstance> PartInstances;
+
 	/** Parts whose model draws nothing: shown as their collider proxies. */
 	TSet<uint32> PartsWithoutModel;
 
+	/** Scaled bodies, skybox, sunlight and atmosphere (WP-UE-12). */
 	UPROPERTY(Transient)
-	TObjectPtr<ADirectionalLight> SunLight;
+	TObjectPtr<UKspSkyView> Sky;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspTerrainView> Terrain;

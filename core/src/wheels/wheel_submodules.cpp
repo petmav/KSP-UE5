@@ -17,6 +17,7 @@
 #include "ksp/localization/localizer.hpp"
 #include "ksp/math/mathfx.hpp"
 #include "ksp/modules/base_event.hpp"
+#include "ksp/modules/module_structural.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/physics/physics_globals.hpp"
@@ -1011,6 +1012,12 @@ void ModuleWheelDamage::SetDamaged(bool damaged) {
     Part* p = PartPtr();
     BaseEvent* eventRepairExternal = Events()["EventRepairExternal"];
     const bool isDamaged = Get<bool>("isDamaged");
+    // WP-UE-10, ModuleWheelDamage.cs:374-381 / :398-405: a change swaps the damaged and the undamaged wheel transform (OnStart forces one, :176-177)
+    if (damaged != isDamaged && p != nullptr && StructuralModel().setModelTransformActive) {
+        const std::string dmg = Get<std::string>("damagedTransformName"), undmg = Get<std::string>("undamagedTransformName");
+        if (!dmg.empty()) StructuralModel().setModelTransformActive(*p, dmg, damaged);
+        if (!undmg.empty()) StructuralModel().setModelTransformActive(*p, undmg, !damaged);
+    }
     if (damaged && !isDamaged) {
         if (baseSetup) wheelBase->InopSystems()->AddSubsystem(&subsystemDamage_);
         eventRepairExternal->active = damaged && Get<bool>("isRepairable");
@@ -1131,6 +1138,7 @@ void ModuleWheelDeployment::OnStart(StartState) {
         }
     }
     deploymentSubsystems_ = WheelSubsystem("Wheel Retracted", WheelSubsystem::All, this);
+    anim_->animatePhysics = true;  // ModuleWheelDeployment.cs:246
     anim_->Stop();
     animationState_ = (*anim_)[animState];
     animLength = ResourceFlowEnvironment::LoadedSceneIsFlight() ? animationState_->length : 0.0f;

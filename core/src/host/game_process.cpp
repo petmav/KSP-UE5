@@ -16,6 +16,7 @@
 
 #include "ksp/database/game_data.hpp"
 #include "ksp/parts/part.hpp"
+#include "ksp/parts/part_model.hpp"
 #include "ksp/parts/part_model_rig.hpp"
 #include "ksp/host/game_host.hpp"
 #include "host_internal.hpp"
@@ -35,9 +36,12 @@ struct ProcessState {
     std::vector<std::string> modelNames{""};  // id 0 = unknown
     std::map<std::string, uint32_t> modelIds;
     std::map<uint32_t, GameProcess::PartRig> rigs;
+    std::map<uint32_t, std::shared_ptr<const PartModelPrototype>> prototypes;
     std::map<std::string, std::string> textureFiles;  // url -> file path ("" = none)
     bool reducedRefRead = false;
     nlohmann::json reducedRef;  // <reduced_model_dir>/mucollider_reference.json, null when there is none
+    bool rigFilesRead = false;
+    std::vector<std::pair<std::string, std::string>> rigFiles;  // origin (GameData/...), file: the manifests of wheel_models and aero_models
 };
 
 // preorder ids of a model's nodes, as kspcore_model numbers them (node 0 = the root, a node's children follow it in order)
@@ -48,17 +52,19 @@ void PreorderIds(const mu::Node& n, std::map<const mu::Node*, int>& ids) {
 }
 
 // PartLoader.CompileModel's hierarchy of the prefab (the inputs of MuPartColliders::Shapes), with every rig node tied to its .mu node
-GameProcess::PartRig BuildRig(const Part& prefab) {
-    GameProcess::PartRig out;
-    std::vector<std::shared_ptr<const mu::Model>> models;  // alive while the rig is built
+void BuildRig(const Part& prefab, GameProcess::PartRig& out, std::shared_ptr<const PartModelPrototype>& prototype) {
+    auto proto = std::make_shared<PartModelPrototype>();
+    std::vector<std::shared_ptr<const mu::Model>>& models = proto->models;
     std::vector<mu::ModelInstance> instances;
     for (const PartModelRef& mr : prefab.models) {
         if (!mr.file) continue;
         std::shared_ptr<const mu::Model> m;
-        const std::string file = ProcessModelFile(mr.file->fullPath());
+        const std::string file = ProcessRigFile(mr.file->fullPath());
         if (file.empty()) continue;  // no model for this node
         try {
-            m = std::make_shared<const mu::Model>(mu::ReadModelFile(file));
+            auto read = std::make_shared<mu::Model>(mu::ReadModelFile(file));
+            PartModelPrototype::StripRenderData(*read);
+            m = std::move(read);
         } catch (const std::exception&) {
             continue;
         }
@@ -79,10 +85,11 @@ GameProcess::PartRig BuildRig(const Part& prefab) {
         for (const PartModelRef::TextureReplacement& t : mr.textureReplacements) f.textureReplacements.emplace_back(t.original, t.url);
         out.files.push_back(std::move(f));
     }
-    const mu::PartModelRig rig = mu::PartModelRig::Build(prefab.fields.rescaleFactor, instances);
+    proto->rig = mu::PartModelRig::Build(prefab.fields.rescaleFactor, instances);
+    const mu::PartModelRig& rig = proto->rig;
     if (!rig.Valid()) {
         out.files.clear();
-        return out;
+        return;
     }
     // The rig appends its instances in order, each as one preorder block that starts at the instance's .mu root. A part without MODEL
     // nodes uses one instance only (PartLoader.cs:1914-1927): the files the rig does not use stay listed and no node refers to them.
@@ -118,7 +125,7 @@ GameProcess::PartRig BuildRig(const Part& prefab) {
         if (n.file >= 0) n.fileNode = ids[static_cast<size_t>(n.file)].at(r.src);
         out.nodes.push_back(std::move(n));
     }
-    return out;
+    prototype = std::move(proto);
 }
 
 ProcessState& State() {
@@ -152,6 +159,29 @@ std::string ProcessModelFile(const std::string& path) {
             return s.config.reducedModelDir + "/" + it.value().at("reduced").at("file").get<std::string>();
     }
     return std::string();
+}
+
+std::string ProcessRigFile(const std::string& path) {
+    namespace fs = std::filesystem;
+    ProcessState& s = State();
+    std::error_code ec;
+    if (fs::exists(path, ec) && fs::file_size(path, ec) > 0) return path;
+    if (s.config.reducedModelDir.empty()) return std::string();
+    if (!s.rigFilesRead) {
+        s.rigFilesRead = true;
+        for (const char* dir : {"/wheel_models", "/aero_models"}) {
+            std::ifstream f(s.config.dataDir + dir + "/MANIFEST.json", std::ios::binary);
+            if (!f.good()) continue;
+            const nlohmann::json manifest = nlohmann::json::parse(f);
+            for (const auto& part : manifest.at("parts"))
+                for (const auto& m : part.at("models")) s.rigFiles.emplace_back(m.at("origin").get<std::string>(), s.config.dataDir + dir + "/" + m.at("file").get<std::string>());
+        }
+    }
+    std::string p = path;
+    std::replace(p.begin(), p.end(), '\\', '/');
+    for (const auto& [origin, file] : s.rigFiles)
+        if (p.size() >= origin.size() && p.compare(p.size() - origin.size(), origin.size(), origin) == 0) return file;
+    return ProcessModelFile(path);
 }
 
 terrain::MapLibrary& ProcessMaps() {
@@ -196,9 +226,12 @@ void GameProcess::Shutdown() {
     s.modelNames.assign(1, "");
     s.modelIds.clear();
     s.rigs.clear();
+    s.prototypes.clear();
     s.textureFiles.clear();
     s.reducedRefRead = false;
     s.reducedRef = nlohmann::json();
+    s.rigFilesRead = false;
+    s.rigFiles.clear();
 }
 
 bool GameProcess::Initialised() { return State().initialised; }
@@ -267,11 +300,20 @@ const GameProcess::PartRig& GameProcess::Rig(uint32_t modelId) {
     const auto it = s.rigs.find(modelId);
     if (it != s.rigs.end()) return it->second;
     PartRig rig;
+    std::shared_ptr<const PartModelPrototype> prototype;
     if (modelId < s.modelNames.size()) {
         const AvailablePart* ap = s.data->parts.getPartInfoByName(s.modelNames[modelId]);
-        if (ap != nullptr && ap->partPrefab) rig = BuildRig(*ap->partPrefab);
+        if (ap != nullptr && ap->partPrefab) BuildRig(*ap->partPrefab, rig, prototype);
     }
+    s.prototypes[modelId] = std::move(prototype);
     return s.rigs.emplace(modelId, std::move(rig)).first->second;
+}
+
+std::shared_ptr<const PartModelPrototype> GameProcess::Prototype(uint32_t modelId) {
+    Rig(modelId);
+    ProcessState& s = State();
+    const auto it = s.prototypes.find(modelId);
+    return it == s.prototypes.end() ? nullptr : it->second;
 }
 
 const char* GameProcess::TextureFile(const std::string& url) {

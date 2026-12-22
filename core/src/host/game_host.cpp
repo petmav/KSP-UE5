@@ -28,6 +28,7 @@
 #include "ksp/core/timing_manager.hpp"
 #include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/host/part_model_host.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
@@ -49,6 +50,7 @@
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/physics/scenery_host.hpp"
 #include "ksp/physics/vessel_physics.hpp"
+#include "ksp/physics/vessel_wheels.hpp"
 #include "ksp/save/game.hpp"
 #include "ksp/save/game_parameters.hpp"
 #include "ksp/save/game_persistence.hpp"
@@ -362,6 +364,8 @@ struct GameHost::Impl {
     std::vector<kspcore_body_state> bodies;
     std::vector<kspcore_vessel_state> vessels;
     std::vector<kspcore_part_state> parts;
+    std::vector<kspcore_node_pose> nodes;           // WP-UE-10: the model nodes that differ from their default
+    std::vector<kspcore_node_detail> nodeDetails;
     std::vector<kspcore_terrain_quad> quadsAdded;
     std::vector<kspcore_terrain_removed> quadsRemoved;
     kspcore_snapshot_view snapshot{};
@@ -382,6 +386,7 @@ struct GameHost::Impl {
     void StartScene(GameScenes scene);
     void EndScene();
     void BuildSnapshot();
+    void AddNodes(PartModel& model, uint32_t partId);
     void ApplyCommands();
 };
 
@@ -400,6 +405,8 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<PhysicsBubble> bubble;
     std::unique_ptr<OrbitPhysicsManager> opm;
     std::unique_ptr<EngineModels> engines;
+    std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
+    std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
     FlightInputHandler fih;
     FlightStagingHost stagingHost;
     std::unique_ptr<StageManager> stageManager;
@@ -650,6 +657,8 @@ GameHost::Impl::Flight::~Flight() {
     FlightGlobals::ResetSpeedModesForTests();
     owned.clear();
     Vessel::SpawnedVessels().clear();
+    wheels.reset();
+    models.reset();
     kscHost.reset();
     if (bubble) bubble->Contacts().DropTerrain(im.Kerbin());
     sphere.reset();
@@ -718,6 +727,17 @@ void GameHost::Impl::Flight::Compose() {
     // the engines with their real thrust transforms (WP-17b data)
     engines = std::make_unique<EngineModels>(cfg.dataDir + "/engine_thrust_transforms.json");
     engines->Install(bubble->ModuleForces());
+    // WP-UE-10: the parts' models. Before any part is instantiated: the modules look their transforms up from OnAwake on
+    models = std::make_unique<PartModelHost>(
+        [](const Part& p) { return p.partInfo != nullptr ? GameProcess::Prototype(GameProcess::ModelId(p.partInfo->name)) : nullptr; }, bubble.get());
+    models->Install();
+    WheelPhysicsOptions wo;
+    wo.modelRig = [this](const Part& p) { return models->FreshRig(p); };
+    wo.liveRig = [this](Part& p) { return models->LiveRig(p); };
+    wo.liveAnimation = [this](Part& p, int animation) { return models->LiveAnimation(p, animation); };
+    wo.startWithParts = true;
+    wheels = std::make_unique<WheelPhysicsHost>(*bubble, wo);
+    wheels->Install();
     // the flight scene's input side as FlightDriver sets it up (tests/test_flight_input_feed.cpp InputScene)
     HighLogic::LoadedSceneIsFlight = true;
     FlightDriver::pause = false;
@@ -1097,12 +1117,15 @@ void GameHost::Impl::Flight::UpdateScript() {
         quickSave->RunDelayedCalls(Time::time);
     }
     bubble->Update();
+    models->Update();
     UpdateTerrain();
     Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
+    models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
 }
 
 void GameHost::Impl::Flight::LateUpdateScript() {
     bubble->LateUpdate();
+    models->LateUpdate();
     // the camera controllers' LateUpdate (DESIGN 1.3: after pack / unpack): FlightCamera, then PlanetariumCamera on the map objects'
     // poses of this frame
     if (camera) camera->LateUpdate();
@@ -1259,11 +1282,40 @@ void GameHost::Impl::ApplyCommands() {
 
 // ---- snapshot -------------------------------------------------------------------------------------------------------------------
 
+// WP-UE-10: the nodes of one part's model that differ from the default (kspcore_node_pose, kspcore_node_detail)
+void GameHost::Impl::AddNodes(PartModel& model, uint32_t partId) {
+    static_assert(offsetof(kspcore_node_pose, node) == 44 && sizeof(kspcore_node_pose) == 48, "`node` lies in the tail padding of the reserved struct");
+    for (const PartModel::NodeState& n : model.Changes()) {
+        const mu::RigNode& prefab = model.Rig().PrefabAt(n.node);
+        kspcore_node_pose np{};
+        np.struct_size = sizeof(kspcore_node_pose);
+        np.part_id = partId;
+        np.node_name = prefab.name.c_str();  // the part type's rig: lives as long as the process
+        np.local_position[0] = n.position.x, np.local_position[1] = n.position.y, np.local_position[2] = n.position.z;
+        np.local_rotation[0] = n.rotation.x, np.local_rotation[1] = n.rotation.y, np.local_rotation[2] = n.rotation.z, np.local_rotation[3] = n.rotation.w;
+        np.node = static_cast<uint32_t>(n.node);
+        if (n.hidden) np.node |= KSPCORE_NODE_HIDDEN;
+        if (n.scale.x != prefab.ls.x || n.scale.y != prefab.ls.y || n.scale.z != prefab.ls.z) np.node |= KSPCORE_NODE_SCALED;
+        if (n.parent != nullptr) np.node |= KSPCORE_NODE_REPARENTED;
+        if ((np.node & (KSPCORE_NODE_SCALED | KSPCORE_NODE_REPARENTED)) != 0) {
+            kspcore_node_detail d{};
+            d.struct_size = sizeof(kspcore_node_detail);
+            d.pose_index = static_cast<uint32_t>(nodes.size());
+            d.local_scale[0] = n.scale.x, d.local_scale[1] = n.scale.y, d.local_scale[2] = n.scale.z;
+            d.parent_part_id = n.parent != nullptr ? n.parent->fields.flightID : 0u;
+            nodeDetails.push_back(d);
+        }
+        nodes.push_back(np);
+    }
+}
+
 void GameHost::Impl::BuildSnapshot() {
     snapText.clear();
     bodies.clear();
     vessels.clear();
     parts.clear();
+    nodes.clear();
+    nodeDetails.clear();
     quadsAdded.clear();
     quadsRemoved.clear();
 
@@ -1349,6 +1401,7 @@ void GameHost::Impl::BuildSnapshot() {
     }
     // vessels and parts (loaded vessels only; an unloaded one has no part transforms)
     if (flight && dominant != nullptr) {
+        flight->models->Collect();
         for (Vessel* v : FlightGlobals::Vessels) {
             if (v == nullptr) continue;
             kspcore_vessel_state vs{};
@@ -1387,6 +1440,7 @@ void GameHost::Impl::BuildSnapshot() {
                     ps.rotation[2] = p->partTransform.rotation.z;
                     ps.rotation[3] = p->partTransform.rotation.w;
                     parts.push_back(ps);
+                    if (p->model) AddNodes(*p->model, ps.id);
                 }
             }
             vs.part_count = static_cast<uint32_t>(parts.size()) - vs.first_part;
@@ -1438,6 +1492,8 @@ void GameHost::Impl::BuildSnapshot() {
     s.vessel_count = static_cast<uint32_t>(vessels.size());
     s.parts = parts.data();
     s.part_count = static_cast<uint32_t>(parts.size());
+    s.nodes = nodes.data();
+    s.node_count = static_cast<uint32_t>(nodes.size());
     s.quads_added = quadsAdded.data();
     s.quads_added_count = static_cast<uint32_t>(quadsAdded.size());
     s.quads_removed = quadsRemoved.data();
@@ -1738,6 +1794,11 @@ bool GameHost::Frame(double dtReal) {
 }
 
 const kspcore_snapshot_view& GameHost::Snapshot() { return impl_->snapshot; }
+
+size_t GameHost::NodeDetails(const kspcore_node_detail** out) {
+    if (out != nullptr) *out = impl_->nodeDetails.empty() ? nullptr : impl_->nodeDetails.data();
+    return impl_->nodeDetails.size();
+}
 
 size_t GameHost::PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity) {
     static_assert(sizeof(Vector3f) == 3 * sizeof(float), "hull points are handed out as 3 floats per point");

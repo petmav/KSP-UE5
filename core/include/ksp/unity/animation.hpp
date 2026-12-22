@@ -47,6 +47,7 @@ class Animation {
 public:
     Animation() = default;
     WrapMode wrapMode = WrapMode::Default;  // Animation.wrapMode (the default for states whose own wrapMode is Default)
+    bool animatePhysics = false;            // Animation.animatePhysics: updated in the physics step instead of the frame (WP-UE-10)
 
     // AnimationState AddClip: the host registers the clips of the model
     AnimationState& AddClip(const std::string& name, float length, WrapMode clipWrap = WrapMode::Default);

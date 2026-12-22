@@ -21,8 +21,12 @@
 // renormalisation is the identity; between keys the four components interpolated on their own are off the unit sphere by up to 9.8e-4, which the
 // renormalisation removes (that Unity normalises there is its documented quaternion blend; only the legacy Animation's use of it is not captured).
 // ClampForever on both ends (every shipped wheel clip): the curve clamps outside its key range (ksp::AnimationCurve::Evaluate).
+//
+// WP-UE-10: a rig is one loaded part's hierarchy. The prefab transforms and the clip tables are shared between the copies (a copy costs its node vector), a
+// node carries GameObject.activeSelf, and `Version()` rises with every write, so a reader can keep what it derived from the poses until something moved.
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -39,6 +43,7 @@ struct RigNode {
     Quaternionf lr = Quaternionf::identity();      // local rotation
     Vector3f ls{1.0f, 1.0f, 1.0f};                 // local scale
     const Node* src = nullptr;                     // the .mu node (colliders, tag / layer, wheel chunk); null for the synthetic "model"
+    bool active = true;                            // GameObject.activeSelf (WP-UE-10): PartReader makes every GameObject active (PartReader.cs:205)
     std::vector<int> children;
 };
 
@@ -83,20 +88,32 @@ public:
     // overwrite one node's local transform (a module moving a transform, or the animation)
     void SetLocal(int node, const Vector3f& position, const Quaternionf& rotation);
     void SetLocalPosition(int node, const Vector3f& position);
+    void SetLocalRotation(int node, const Quaternionf& rotation);
+    void SetLocalScale(int node, const Vector3f& scale);
     // Transform.position = p for a node, p in part space (WP-29e): the local position under the node's CURRENT parent that puts it there,
     // parent.InverseTransformPoint(p) = (rotate back by the parent's part-space rotation, divide by its accumulated scale). The root has no
     // parent: its local position is p.
     void SetPartSpacePosition(int node, const Vector3f& p);
+    // Transform.rotation = q for a node, q in part space (WP-UE-10): localRotation = Inverse(parent.rotation) * q. The root's local rotation is q.
+    void SetPartSpaceRotation(int node, const Quaternionf& q);
+    // GameObject.SetActive / activeInHierarchy (WP-UE-10): the node and every node above it are active
+    void SetActive(int node, bool active);
+    bool ActiveInHierarchy(int node) const;
     // Transform.IsChildOf: true for the node itself and for every node below `ancestor`
     bool IsChildOf(int node, int ancestor) const;
-    // back to the prefab transforms
+    // back to the prefab transforms (activeSelf stays)
     void ResetLocal();
+    // the node as built (the prefab's local transform; prefab nodes are active)
+    const RigNode& PrefabAt(int i) const { return (*prefab_)[static_cast<size_t>(i)]; }
+    // rises with every write of a local transform or of activeSelf
+    uint64_t Version() const { return version_; }
 
     // Animation components, in pre-order of their owners
-    const std::vector<RigAnimation>& Animations() const { return animations_; }
+    const std::vector<RigAnimation>& Animations() const;
     // Part.FindModelAnimator(transformName, clipName): index of the component on the (first) transform with that name holding the clip
     int FindAnimator(const std::string& transformName, const std::string& clipName) const;
-    // Animation.Sample for one clip at `time` (seconds): writes the addressed local transforms
+    // Animation.Sample for one clip at `time` (seconds): writes the addressed local transforms. The same sample again with nothing written in between
+    // is skipped (exact: the result is a function of the clip and the time)
     void SampleClip(int animation, int clip, float time);
 
     // The collider shapes of the model in part space at the rig's CURRENT local transforms (pre-order, as BuildPartColliders: at the prefab
@@ -106,10 +123,18 @@ public:
 
 private:
     std::vector<RigNode> nodes_;
-    std::vector<RigNode> prefab_;  // local transforms as built
-    std::vector<RigAnimation> animations_;
-    void CollectAnimations(int node);
-    void ResolveTargets();
+    std::shared_ptr<const std::vector<RigNode>> prefab_;             // local transforms as built, shared by the copies
+    std::shared_ptr<const std::vector<RigAnimation>> animations_;    // the clip tables, shared by the copies
+    uint64_t version_ = 0;
+    int sampledAnimation_ = -1, sampledClip_ = -1;                   // the last SampleClip ...
+    float sampledTime_ = 0.0f;
+    uint64_t sampledVersion_ = 0;                                    // ... and the version it left
+    void CollectAnimations(int node, std::vector<RigAnimation>& out) const;
+    void ResolveTargets(std::vector<RigAnimation>& animations) const;
+    RigNode& Write(int node) {
+        ++version_;
+        return nodes_[static_cast<size_t>(node)];
+    }
 };
 
 }  // namespace ksp::mu
