@@ -11,6 +11,9 @@
 #include "ksp/fineprint/prebuilt_spawn.hpp"
 #include "ksp/kerbals/crew_manifest.hpp"
 #include "ksp/missions/mission_data.hpp"
+#include "ksp/career/upgradeables.hpp"
+#include "ksp/missions/mission_system.hpp"
+#include "ksp/space_center/launch_site.hpp"
 #include "ksp/modules/base_event.hpp"
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/save/proto_vessel.hpp"
@@ -35,6 +38,9 @@ void PreBuiltSpawnEnvironment::Reset() {
     setVesselOrbit = nullptr;
     resetKSCMarkers = nullptr;
     loadedScene = nullptr;
+    facilityCity = nullptr;
+    facilityComponent = nullptr;
+    spawnTransform = nullptr;
 }
 
 namespace {
@@ -62,6 +68,228 @@ PreBuiltSpawnResult Fail(const std::string& message) {
 }
 }  // namespace
 
+// ContractSystem.cs:1234
+void PlaceLanded(ShipConstruct& ship, const PreBuiltVesselSituation& situation, CelestialBody* targetBody, const std::string& craftType,
+                 const std::function<bool()>& clampCheck, SpawnPlacement& placed) {
+    CelestialFrame cf;
+    CelestialFrame::SetFrame(0.0, 0.0, 0.0, cf);
+    const Vector3d surfaceNVector = LatLonGetSurfaceNVector(cf, situation.latitude, situation.longitude);
+    // the temporary "TempObject" GameObject parented to the body only fed alt below (it is destroyed at the end); its transform is not read
+    double alt = 0.0;
+    if (Env::surfaceHeight) {
+        alt = Env::surfaceHeight(targetBody, surfaceNVector) - targetBody->Radius;
+    } else {
+        if (targetBody->pqsController == nullptr) throw NullReferenceException("targetBody.pqsController");
+        alt = targetBody->pqsController->GetSurfaceHeight(surfaceNVector, true) - targetBody->Radius;
+    }
+    placed.splashed = situation.splashed;
+    if (placed.splashed) {
+        if (alt < 0.0) {
+            alt = 0.0;
+            // EditorDriver.editorFacility = vesselSituation.location.facility (the launch clamp check reads it)
+            if (!clampCheck()) {
+                placed.error = "launch clamps";
+                return;
+            }
+        } else {
+            placed.splashed = false;
+        }
+    }
+    placed.altitude = alt;
+    placed.latitude = static_cast<float>(situation.latitude);
+    placed.longitude = static_cast<float>(situation.longitude);
+    const double lat = static_cast<double>(placed.latitude), lon = static_cast<double>(placed.longitude);
+    const Vector3d worldSurfacePosition = targetBody->GetWorldSurfacePosition(lat, lon, alt);
+    const Vector3d relSurfacePosition = targetBody->GetRelSurfacePosition(lat, lon + targetBody->directRotAngle, alt);
+    const Quaternionf quaternion2 = (craftType == "VAB") ? UnityNative::Euler(Vector3f(-90.0f, -90.0f, -90.0f)) : UnityNative::Euler(Vector3f(0.0f, -90.0f, -90.0f));
+    // Quaternion.LookRotation(relSurfacePosition) * quaternion * quaternion2 (the Vector3d converts to Vector3; the product is QuaternionD-converted and back)
+    const Quaternionf quaternionD = (UnityNative::LookRotation(relSurfacePosition.ToVector3f(), Vector3f::up()) * situation.rotation) * quaternion2;
+    PutShipToGround(ship, situation, worldSurfacePosition.ToVector3f(), quaternionD);
+    const double num3 = (worldSurfacePosition - Vector3d()).magnitude();
+    if (num3 > 10000.0) {
+        placed.setPosition = true;
+        placed.position = worldSurfacePosition;
+        log::Info("[MissionSystem]: Vessel " + ship.shipName + ". Distance " + std::to_string(num3) + " Setting pos to a vector");
+    }
+}
+
+namespace {
+// spawnPoint.GetSpawnPointTransform(): false = fail (no seam); nullopt pose = the Transform is null
+bool SpawnPose(const std::string& name, bool found, std::optional<SpawnTransformPose>& pose, SpawnPlacement& placed) {
+    pose.reset();
+    if (!found) return true;
+    if (!Env::spawnTransform) {
+        placed.error = "[MissionSystem]: Vessel Spawning failed, no spawnTransform seam for the spawn point " + name;
+        return false;
+    }
+    pose = Env::spawnTransform(name);
+    return true;
+}
+// MissionSystem.putShiptoGround with a spawn point transform (MissionSystem.cs:1352)
+void PutShipAt(ShipConstruct& ship, const SpawnTransformPose& pose) {
+    SpawnPoint sp;
+    sp.position = pose.position;
+    sp.rotation = pose.rotation;
+    ShipConstruction::PutShipToGround(ship, sp);
+}
+float Float(double v) { return static_cast<float>(v); }
+}  // namespace
+
+// ContractSystem.cs:1264
+void PlacePrelaunch(ShipConstruct& ship, const PreBuiltVesselSituation& situation, SpawnPlacement& placed) {
+    PSystemSetup* setup = PSystemSetup::Instance;
+    if (setup == nullptr) throw NullReferenceException("PSystemSetup.Instance");
+    const std::string& site = situation.launchSite;
+    const std::string noSpawnPoint = "[MissionSystem]: Unable to find Facility spawn point for Vessel :" + situation.vesselName + " Vessel spawning Failed";
+    placed.landedAt = site;
+    placed.displaylandedAt = setup->GetLaunchSiteDisplayName(placed.landedAt);
+    PSystemSetup::SpaceCenterFacility* facility = setup->GetSpaceCenterFacility(site);
+    std::optional<SpawnTransformPose> pose;
+    if (facility != nullptr) {
+        PQSCity* componentInParent = Env::facilityCity ? Env::facilityCity(*facility) : nullptr;
+        if (componentInParent == nullptr) throw NullReferenceException("facilityTransform.GetComponentInParent<PQSCity>()");
+        componentInParent->Orientate();
+        Upgradeables::UpgradeableFacility* component = nullptr;
+        if (Env::facilityComponent) {
+            component = Env::facilityComponent(*facility);
+        } else if (setup->facilityUpgradeableObject) {
+            component = dynamic_cast<Upgradeables::UpgradeableFacility*>(setup->facilityUpgradeableObject(*facility));
+        }
+        if (component == nullptr) throw NullReferenceException("facilityTransform.GetComponent<UpgradeableFacility>()");
+        component->SetupLevels();
+        component->SetLevel(Expansions::Missions::MissionsUtils::GetFacilityLimit(site, component->MaxLevel() + 1) - 1);
+        facility->SetSpawnPointsLatLonAlt();
+        PSystemSetup::SpaceCenterFacility::SpawnPoint* spawnPoint = facility->GetSpawnPoint(site);
+        if (spawnPoint == nullptr) {
+            placed.error = noSpawnPoint;
+            return;
+        }
+        if (!SpawnPose(site, spawnPoint->GetSpawnPointTransform().has_value(), pose, placed)) return;
+        if (!pose) return;
+        PutShipAt(ship, *pose);
+        const float num4 = (pose->position - Vector3f()).magnitude();
+        if (num4 > 10000.0f) {
+            placed.setPosition = true;
+            // sphere.PrecisePosition is the body's position (CelestialBody.cs:316)
+            placed.position = componentInParent->body->position + componentInParent->PlanetRelativePosition() + Vector3d(pose->localPosition);
+            log::Info("[MissionSystem]: Vessel " + ship.shipName + ". Distance " + std::to_string(num4) + " KSC spawnPosition Setting pos to a vector");
+        }
+        if (spawnPoint->latlonaltSet) {
+            placed.latitude = Float(spawnPoint->latitude);
+            placed.longitude = Float(spawnPoint->longitude);
+            placed.altitude = Float(spawnPoint->altitude);
+        } else {
+            double lat = 0.0, lon = 0.0;
+            componentInParent->body->GetLatLonAlt(placed.position, lat, lon, placed.altitude);
+        }
+        return;
+    }
+    LaunchSite* launchSite = setup->GetLaunchSite(site);
+    if (launchSite == nullptr) {
+        placed.error = "[MissionSystem]: Unable to find LaunchSite for Vessel :" + situation.vesselName + " Vessel spawning Failed";
+        return;
+    }
+    if (launchSite->pqsCity != nullptr) {
+        launchSite->pqsCity->Orientate();
+    } else if (launchSite->pqsCity2 != nullptr) {
+        launchSite->pqsCity2->Orientate();
+    } else {
+        placed.error = "[MissionSystem]: Unable to find PQSCity for Vessel :" + situation.vesselName + " Vessel spawning Failed";
+        return;
+    }
+    LaunchSite::SpawnPoint* spawnPoint2 = launchSite->GetSpawnPoint(site);
+    if (spawnPoint2 == nullptr) {
+        placed.error = noSpawnPoint;
+        return;
+    }
+    if (!SpawnPose(site, spawnPoint2->GetSpawnPointTransform().has_value(), pose, placed)) return;
+    if (!pose) return;
+    PutShipAt(ship, *pose);
+    const float num5 = (pose->position - Vector3f()).magnitude();
+    if (num5 > 10000.0f) {
+        placed.setPosition = true;
+        if (launchSite->isPQSCity()) {
+            placed.position = launchSite->pqsCity->body->position + launchSite->pqsCity->PlanetRelativePosition() + Vector3d(pose->localPosition);
+        } else if (launchSite->isPQSCity2()) {
+            placed.position = launchSite->pqsCity2->body->position + launchSite->pqsCity2->PlanetRelativePosition() + Vector3d(pose->localPosition);
+        }
+        log::Info("[MissionSystem]: Vessel " + ship.shipName + ". Distance " + std::to_string(num5) + " spawnPosition Setting pos to a vector");
+    }
+    auto ground = [&](double cityLat, double cityLon, double cityAlt) {
+        if (spawnPoint2->latlonaltSet) {
+            placed.latitude = Float(spawnPoint2->latitude);
+            placed.longitude = Float(spawnPoint2->longitude);
+            if (placed.setPosition) placed.altitude = Float(spawnPoint2->altitude);
+        } else {
+            placed.latitude = Float(cityLat);
+            placed.longitude = Float(cityLon);
+            if (placed.setPosition) placed.altitude = Float(cityAlt);
+        }
+    };
+    if (launchSite->isPQSCity()) ground(launchSite->pqsCity->lat, launchSite->pqsCity->lon, launchSite->pqsCity->alt);
+    if (launchSite->isPQSCity2()) ground(launchSite->pqsCity2->lat, launchSite->pqsCity2->lon, launchSite->pqsCity2->alt);
+}
+
+// ContractSystem.cs:1362
+void FinishAssembled(Vessel& vessel, ProtoVessel& proto, const PreBuiltVesselSituation& situation, const SpawnPlacement& placed, const std::string& flagURL) {
+    using Start = PreBuiltVesselSituation::StartSituation;
+    const bool landed = situation.situation == Start::LANDED;
+    const bool prelaunch = situation.situation == Start::PRELAUNCH;
+    if (placed.splashed) {
+        proto.altitude = placed.altitude;
+        proto.situation = Vessel::Situations::SPLASHED;
+        proto.skipGroundPositioning = true;
+        proto.vesselSpawning = false;
+    } else {
+        // Enum.Parse(Vessel.Situations, location.situation.ToString())
+        proto.situation = landed ? Vessel::Situations::LANDED : (prelaunch ? Vessel::Situations::PRELAUNCH : Vessel::Situations::ORBITING);
+        proto.skipGroundPositioning = vessel.skipGroundPositioning;
+        proto.vesselSpawning = vessel.vesselSpawning;
+    }
+    if (landed || prelaunch) {
+        if (placed.splashed) {
+            proto.landed = false;
+            proto.splashed = true;
+        } else {
+            proto.landed = true;
+            proto.landedAt = vessel.landedAt;
+            proto.displaylandedAt = vessel.displaylandedAt;
+            proto.PQSminLevel = 0;
+            vessel.PQSminLevel = 0;
+            proto.PQSmaxLevel = 0;
+            vessel.PQSmaxLevel = 0;
+        }
+        vessel.latitude = (proto.latitude = static_cast<double>(placed.latitude));
+        vessel.longitude = (proto.longitude = static_cast<double>(placed.longitude));
+        if (placed.setPosition) vessel.altitude = (proto.altitude = placed.altitude);
+    }
+    if (prelaunch) {
+        vessel.launchedFrom = placed.landedAt;
+        proto.launchedFrom = placed.landedAt;
+    }
+    // the wheel brakes: brakeInput, the Brakes action group and the proto vessel's ACTIONGROUPS node
+    std::vector<PartModule*> list = vessel.FindPartModulesImplementing([](PartModule& m) { return dynamic_cast<ModuleWheels::ModuleWheelBrakes*>(&m) != nullptr; });
+    if (!list.empty()) {
+        for (PartModule* m : list) static_cast<ModuleWheels::ModuleWheelBrakes*>(m)->Set<float>("brakeInput", situation.brakesOn ? 1.0f : 0.0f);
+        if (situation.brakesOn) {
+            vessel.ActionGroups().SetGroup(KSPActionGroup::Brakes, true);
+            const int groupIndex = BaseAction::GetGroupIndex(static_cast<int64_t>(KSPActionGroup::Brakes));
+            vessel.ActionGroups().cooldownTimes[static_cast<size_t>(groupIndex)] = 0.0;
+            proto.actionGroups = ConfigNode::Create();
+            vessel.ActionGroups().Save(*proto.actionGroups);
+        }
+    }
+    proto.ResetProtoPartSnapShots();
+    int num6 = 0;
+    for (size_t j = 0; j < proto.protoPartSnapshots.size(); ++j) {
+        ProtoPartSnapshot& pps = *proto.protoPartSnapshots[j];
+        pps.flagURL = flagURL;
+        if (pps.inverseStageIndex > num6) num6 = pps.inverseStageIndex;
+    }
+    proto.stage = num6 + 1;
+    proto.refTransform = vessel.referenceTransformId;
+}
+
 // ContractSystem.cs:1120
 void PreBuiltShipSpawner::SpawnPreBuiltShip(PreBuiltCraftDefinition& craftDef, const PreBuiltVesselSituation& vesselSit) { last = ConstructShip(craftDef, vesselSit); }
 
@@ -79,11 +307,6 @@ PreBuiltSpawnResult PreBuiltShipSpawner::ConstructShip(PreBuiltCraftDefinition& 
     std::string message;
     bool resetCBRequired = false;
     bool originalCBInverseRotation = false;
-    bool flag2 = false;
-    Vector3d vector3d;
-    double alt = 0.0;
-    float num = 0.0f;
-    float num2 = 0.0f;
     if (!shipOut->LoadShipWithParts(*craftDef.craftNode, uniquepersistentId, true, message)) {
         log::Error("[ContractSystem] Failed to load vessel: " + value);
         return Fail(message);
@@ -98,10 +321,8 @@ PreBuiltSpawnResult PreBuiltShipSpawner::ConstructShip(PreBuiltCraftDefinition& 
         }
     }
     VesselCrewManifest crewManifest;
-    const std::string text;
-    const std::string displaylandedAt;
-    bool flag3 = vesselSituation.situation == PreBuiltVesselSituation::StartSituation::LANDED;
-    bool flag4 = flag3 && vesselSituation.splashed;
+    const bool flag3 = vesselSituation.situation == PreBuiltVesselSituation::StartSituation::LANDED;
+    const bool flag5 = vesselSituation.situation == PreBuiltVesselSituation::StartSituation::PRELAUNCH;
     const bool flag6 = vesselSituation.situation == PreBuiltVesselSituation::StartSituation::ORBITING;
     CelestialBody* targetBody = vesselSituation.targetBody;
     // the orbit snapshot: new MissionOrbit(orbit) (orbiting) / new MissionOrbit(targetBody) (landed)
@@ -118,46 +339,24 @@ PreBuiltSpawnResult PreBuiltShipSpawner::ConstructShip(PreBuiltCraftDefinition& 
         }
     }
     Orbit orbit = snapshot.RelativeOrbit(nullptr);
-    if (flag3) orbit.referenceBody = targetBody;
+    if (flag3 || flag5) {
+        if (flag5) {
+            if (PSystemSetup::Instance == nullptr) throw NullReferenceException("PSystemSetup.Instance");
+            CelestialBody* launchSiteBody = PSystemSetup::Instance->GetLaunchSiteBody(vesselSituation.launchSite);
+            if (launchSiteBody != nullptr) targetBody = launchSiteBody;
+        }
+        orbit.referenceBody = targetBody;
+    }
+    SpawnPlacement placed;
     if (flag3) {
-        CelestialFrame cf;
-        CelestialFrame::SetFrame(0.0, 0.0, 0.0, cf);
-        const Vector3d surfaceNVector = LatLonGetSurfaceNVector(cf, vesselSituation.latitude, vesselSituation.longitude);
-        // the temporary "TempObject" GameObject parented to the body only fed alt below (it is destroyed at the end); its transform is not read
-        if (Env::surfaceHeight) {
-            alt = Env::surfaceHeight(targetBody, surfaceNVector) - targetBody->Radius;
-        } else {
-            if (targetBody->pqsController == nullptr) throw NullReferenceException("targetBody.pqsController");
-            alt = targetBody->pqsController->GetSurfaceHeight(surfaceNVector, true) - targetBody->Radius;
-        }
-        if (flag4) {
-            if (alt < 0.0) {
-                alt = 0.0;
-                // EditorDriver.editorFacility = vesselSituation.location.facility (the default VAB; the launch clamp check reads it)
-                const bool ok = Env::checkLaunchClamps ? Env::checkLaunchClamps(*shipOut, vesselSituation, true) : true;
-                if (!ok)
-                    return Fail("[MissionsExpansion] Failed to build mission vessel: " + value +
-                                " as it contains launch clamps and has a starting situation of Orbiting.");
-            } else {
-                flag4 = false;
-            }
-        }
-        num = static_cast<float>(vesselSituation.latitude);
-        num2 = static_cast<float>(vesselSituation.longitude);
-        const Vector3d worldSurfacePosition = targetBody->GetWorldSurfacePosition(static_cast<double>(num), static_cast<double>(num2), alt);
-        const Vector3d relSurfacePosition = targetBody->GetRelSurfacePosition(static_cast<double>(num), static_cast<double>(num2) + targetBody->directRotAngle, alt);
-        const Quaternionf quaternion = vesselSituation.rotation;
-        const std::string craftType = craftDef.craftNode->GetValue("type").value_or("");
-        const Quaternionf quaternion2 = (craftType == "VAB") ? UnityNative::Euler(Vector3f(-90.0f, -90.0f, -90.0f)) : UnityNative::Euler(Vector3f(0.0f, -90.0f, -90.0f));
-        // Quaternion.LookRotation(relSurfacePosition) * quaternion * quaternion2 (the Vector3d converts to Vector3; the product is QuaternionD-converted and back)
-        const Quaternionf quaternionD = (UnityNative::LookRotation(relSurfacePosition.ToVector3f(), Vector3f::up()) * quaternion) * quaternion2;
-        PutShipToGround(*shipOut, vesselSituation, worldSurfacePosition.ToVector3f(), quaternionD);
-        const double num3 = (worldSurfacePosition - Vector3d()).magnitude();
-        if (num3 > 10000.0) {
-            flag2 = true;
-            vector3d = worldSurfacePosition;
-            log::Info("[MissionSystem]: Vessel " + shipOut->shipName + ". Distance " + std::to_string(num3) + " Setting pos to a vector");
-        }
+        PlaceLanded(*shipOut, vesselSituation, targetBody, craftDef.craftNode->GetValue("type").value_or(""),
+                    [&] { return Env::checkLaunchClamps ? Env::checkLaunchClamps(*shipOut, vesselSituation, true) : true; }, placed);
+        if (!placed.error.empty())
+            return Fail("[MissionsExpansion] Failed to build mission vessel: " + value + " as it contains launch clamps and has a starting situation of Orbiting.");
+    }
+    if (flag5) {
+        PlacePrelaunch(*shipOut, vesselSituation, placed);
+        if (!placed.error.empty()) return Fail(placed.error);
     }
     // AssembleForLaunch over the ship the placement left: the root part's world transform is the launch placement
     const std::string flagURL = shipOut->missionFlag != "" ? shipOut->missionFlag : game->flagURL.value_or("");
@@ -176,8 +375,8 @@ PreBuiltSpawnResult PreBuiltShipSpawner::ConstructShip(PreBuiltCraftDefinition& 
     } currentGameScope(game);
     std::unique_ptr<Vessel> vessel2;
     try {
-        vessel2 = ShipConstruction::AssembleForLaunch(*shipOut, text, displaylandedAt, flagURL, *game, &crewManifest, true, false, flag3, false,
-                                                      std::make_shared<Orbit>(orbit), flag6, flag4, placement);
+        vessel2 = ShipConstruction::AssembleForLaunch(*shipOut, placed.landedAt, placed.displaylandedAt, flagURL, *game, &crewManifest, true, false,
+                                                      flag3 || flag5, false, std::make_shared<Orbit>(orbit), flag6, placed.splashed, placement);
         Toggle(*vessel2, false);  // vessel2.gameObject.SetActive(false); MissionSystem.ToggleVesselComponents(vessel2, false)
     } catch (const std::exception& e) {
         PreBuiltSpawnResult failed = Fail("[MissionSystem]: Unable to Assemble Vessel :" + vesselSituation.vesselName + " Vessel spawning Failed");
@@ -186,54 +385,7 @@ PreBuiltSpawnResult PreBuiltShipSpawner::ConstructShip(PreBuiltCraftDefinition& 
     }
     ProtoVessel* proto = vessel2->OwnedProtoVessel();
     if (proto == nullptr) return Fail("[MissionSystem]: Unable to Assemble Vessel :" + vesselSituation.vesselName + " Vessel spawning Failed");
-    if (flag4) {
-        proto->altitude = alt;
-        proto->situation = Vessel::Situations::SPLASHED;
-        proto->skipGroundPositioning = true;
-        proto->vesselSpawning = false;
-    } else {
-        proto->situation = flag6 ? Vessel::Situations::ORBITING : Vessel::Situations::LANDED;  // Enum.Parse(Vessel.Situations, location.situation.ToString())
-        proto->skipGroundPositioning = vessel2->skipGroundPositioning;
-        proto->vesselSpawning = vessel2->vesselSpawning;
-    }
-    if (flag3) {
-        if (flag4) {
-            proto->landed = false;
-            proto->splashed = true;
-        } else {
-            proto->landed = true;
-            proto->landedAt = vessel2->landedAt;
-            proto->displaylandedAt = vessel2->displaylandedAt;
-            proto->PQSminLevel = 0;
-            vessel2->PQSminLevel = 0;
-            proto->PQSmaxLevel = 0;
-            vessel2->PQSmaxLevel = 0;
-        }
-        vessel2->latitude = (proto->latitude = static_cast<double>(num));
-        vessel2->longitude = (proto->longitude = static_cast<double>(num2));
-        if (flag2) vessel2->altitude = (proto->altitude = alt);
-    }
-    // the wheel brakes: brakeInput, the Brakes action group and the proto vessel's ACTIONGROUPS node
-    std::vector<PartModule*> list = vessel2->FindPartModulesImplementing([](PartModule& m) { return dynamic_cast<ModuleWheels::ModuleWheelBrakes*>(&m) != nullptr; });
-    if (!list.empty()) {
-        for (PartModule* m : list) static_cast<ModuleWheels::ModuleWheelBrakes*>(m)->Set<float>("brakeInput", vesselSituation.brakesOn ? 1.0f : 0.0f);
-        if (vesselSituation.brakesOn) {
-            vessel2->ActionGroups().SetGroup(KSPActionGroup::Brakes, true);
-            const int groupIndex = BaseAction::GetGroupIndex(static_cast<int64_t>(KSPActionGroup::Brakes));
-            vessel2->ActionGroups().cooldownTimes[static_cast<size_t>(groupIndex)] = 0.0;
-            proto->actionGroups = ConfigNode::Create();
-            vessel2->ActionGroups().Save(*proto->actionGroups);
-        }
-    }
-    proto->ResetProtoPartSnapShots();
-    int num6 = 0;
-    for (size_t j = 0; j < proto->protoPartSnapshots.size(); ++j) {
-        ProtoPartSnapshot& pps = *proto->protoPartSnapshots[j];
-        pps.flagURL = flagURL;
-        if (pps.inverseStageIndex > num6) num6 = pps.inverseStageIndex;
-    }
-    proto->stage = num6 + 1;
-    proto->refTransform = vessel2->referenceTransformId;
+    FinishAssembled(*vessel2, *proto, vesselSituation, placed, flagURL);
     vessel2->vesselType = shipOut->vesselType;
     proto->vesselType = shipOut->vesselType;
     proto->Save(*node);
@@ -249,7 +401,12 @@ PreBuiltSpawnResult PreBuiltShipSpawner::ConstructShip(PreBuiltCraftDefinition& 
         }
     }
     proto->Load(game->flightState.get(), vessel2.get());
-    if (flag6 && Scene() == GameScenes::FLIGHT && Env::setVesselOrbit) Env::setVesselOrbit(*vessel2);
+    if (flag6 && Scene() == GameScenes::FLIGHT) {
+        // ContractSystem.setVesselOrbit (:1527) = MissionSystem.setVesselOrbit
+        if (Env::setVesselOrbit) Env::setVesselOrbit(*vessel2);
+        else if (Expansions::Missions::Runtime::MissionSystem::Instance != nullptr)
+            Expansions::Missions::Runtime::MissionSystem::Instance->setVesselOrbit(*vessel2);
+    }
     if (Scene() != GameScenes::FLIGHT) {
         proto->persistentId = senv.persistentIds.CheckVesselpersistentId(proto->persistentId, nullptr, false, true);
         vessel2->persistentId = proto->persistentId;
@@ -268,10 +425,10 @@ PreBuiltSpawnResult PreBuiltShipSpawner::ConstructShip(PreBuiltCraftDefinition& 
     if (Scene() == GameScenes::FLIGHT && !vesselSituation.focusOnSpawn) {
         Toggle(*vessel2, false);
         vessel2->GoOnRails();
-        if (flag2) {
-            vessel2->SetPosition(vector3d);
-            vessel2->CoMD = vector3d;
-            vessel2->CoM = vector3d.ToVector3f();
+        if (placed.setPosition) {
+            vessel2->SetPosition(placed.position);
+            vessel2->CoMD = placed.position;
+            vessel2->CoM = placed.position.ToVector3f();
             proto->CoM = vessel2->CoM;
         }
     }
