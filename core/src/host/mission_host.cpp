@@ -83,7 +83,7 @@ struct MissionHost::Owned {
 MissionHost::MissionHost(MissionHostScene& scene) : scene_(scene), owned_(std::make_unique<Owned>()) {
     owned_->facility.UpgradeLevels().resize(3);
     std::error_code ec;
-    // ExpansionsLoader.cs:328 IsExpansionInstalled("MakingHistory"): here the expansion's folder (its signature is not checked)
+    // IsExpansionInstalled (ExpansionsLoader.cs:328), here for "MakingHistory": the expansion's folder, its signature unchecked
     expansionInstalled_ = fs::is_directory(fs::path(GameProcess::Config().gameRoot) / "GameData" / "SquadExpansion" / "MakingHistory", ec);
     Install();
 }
