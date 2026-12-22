@@ -6,4 +6,4 @@
   small edits in KspSimSubsystem (StartSim, SceneLoadHandler, bHold, ReleaseSceneViews, CompleteSceneLoad).
 - runs: helper scripts in ue5/Saved/wpue17 (locked.sh, core.sh, core_full.sh, ue1-3.sh; gitignored).
 - done: core tests, UE shell test, shots, STATUS. Staging / orbit faults of loaded flights found and fixed.
-- todo: final runs (fresh core, UE suite, render tests, SceneFlow x3, shots), push, PR; merge origin/wpue16b when pushed.
+- done: merged main (#78, #79) and wpue16b; final runs (see ue5/STATUS.md "Scene flow"). Left: push and PR.
