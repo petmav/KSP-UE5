@@ -54,6 +54,7 @@
 #include "ksp/physics/flight_integrator.hpp"
 #include "ksp/physics/mu_part_colliders.hpp"
 #include "ksp/physics/orbit_physics_manager.hpp"
+#include "ksp/parts/part_shading.hpp"
 #include "ksp/physics/part_forces.hpp"
 #include "ksp/physics/physics_bubble.hpp"
 #include "ksp/physics/physics_globals.hpp"
@@ -2003,6 +2004,32 @@ void GameHost::Impl::BuildOcean() {
     ocean.quads_removed_count = static_cast<uint32_t>(oceanRemoved.size());
 }
 
+namespace {
+
+// WP-UE-10d: the colours of the part's renderers in flight. Part.cs:4323 (Update): the heat glow of every part, every frame.
+// TemperatureGaugeSystem.cs:36 and :203: the gauges, and with them the edge highlight, exist for the parts with a thermal mass of the
+// active vessel while the flight camera is on (gaugesOn). KerbalEVA takes no rim colour (Part.cs:7117).
+void ShadePart(Part& p, bool gaugesOn, kspcore_part_state& ps) {
+    const Color heat = GetBlackBodyRadiation(static_cast<float>(p.fields.skinTemperature), p.fields.blackBodyRadiationAlphaMult);
+    ps.temperature_color[0] = heat.r;
+    ps.temperature_color[1] = heat.g;
+    ps.temperature_color[2] = heat.b;
+    ps.temperature_color[3] = heat.a;
+    ps.thermal_glow = heat.a;
+    if (!gaugesOn || GameSettings::TEMPERATURE_GAUGES_MODE < 1 || p.fields.thermalMass == 0.0 || p.isVesselEVA()) return;
+    const TemperatureEdge edge = TemperatureGaugeEdge(p.fields.skinTemperature, p.fields.skinMaxTemp, p.fields.temperature, p.fields.maxTemp,
+                                                      p.fields.edgeHighlightThresholdMult, GameSettings::TEMPERATURE_GAUGES_MODE);
+    if (!edge.active) return;
+    const Color rim = HighlightRimColor(edge.color, GameSettings::PART_HIGHLIGHTER_BRIGHTNESSFACTOR);
+    ps.highlight[0] = rim.r;
+    ps.highlight[1] = rim.g;
+    ps.highlight[2] = rim.b;
+    ps.highlight[3] = rim.a;
+    ps.highlight_falloff = kHighlightRimFalloff;
+}
+
+}  // namespace
+
 void GameHost::Impl::BuildSnapshot() {
     snapText.clear();
     bodies.clear();
@@ -2136,6 +2163,7 @@ void GameHost::Impl::BuildSnapshot() {
                     ps.rotation[1] = p->partTransform.rotation.y;
                     ps.rotation[2] = p->partTransform.rotation.z;
                     ps.rotation[3] = p->partTransform.rotation.w;
+                    ShadePart(*p, v == FlightGlobals::ActiveVessel && !flight->MapShown(), ps);
                     parts.push_back(ps);
                     if (p->model) AddNodes(*p->model, ps.id);
                 }
