@@ -5,5 +5,5 @@
 - [x] colour gate case on the game's maps
 - [x] flight slice: hash 2c4ae66445a41c81 unchanged; quad counts and frame time measured
 - [x] STATUS, README, progress.csv
-- [ ] fresh suite, random order, WSL syntax, pr_review
+- [x] fresh suite 63/63, rs 11/27 pass, WSL syntax, pr_review 0 failing
 - [ ] push, PR
