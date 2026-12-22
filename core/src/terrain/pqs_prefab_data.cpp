@@ -48,10 +48,24 @@ std::unique_ptr<PQS> MakeKerbin(MapLibrary& maps, const StockPQSOptions& options
     pqs->childModListCapacity = 64;  // List<PQSMod> after AddRange batches [3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 2, 1, 2, 5, 1, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 10;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 2.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.0;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 10000000.0;
+    pqs->visRadSeaLevelValue = 5.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 10000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.075f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_VertexSimplexHeightAbsolute on Kerbin/_HeightNoise (PathID 20185)
         auto m = std::make_unique<PQSMod_VertexSimplexHeightAbsolute>();
         Base(*m, "PQSMod_VertexSimplexHeightAbsolute", "Kerbin/_HeightNoise", true, 64, true, 20, false);
@@ -1104,10 +1118,24 @@ std::unique_ptr<PQS> MakeMun(MapLibrary& maps, const StockPQSOptions& options) {
     pqs->childModListCapacity = 32;  // List<PQSMod> after AddRange batches [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 4, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 8;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 100.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.5;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 1000000.0;
+    pqs->visRadSeaLevelValue = 3.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 100000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.08f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_CelestialBodyTransform on Mun/_CelestialBody (PathID 20452)
         auto m = std::make_unique<PQSMod_CelestialBodyTransform>();
         Base(*m, "PQSMod_CelestialBodyTransform", "Mun/_CelestialBody", true, 0, true, 0, false);
@@ -1501,10 +1529,24 @@ std::unique_ptr<PQS> MakeMinmus(MapLibrary& maps, const StockPQSOptions& options
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [1, 1, 1, 1, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 5;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 100.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.5;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 1000000.0;
+    pqs->visRadSeaLevelValue = 3.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 100000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.08f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_CelestialBodyTransform on Minmus/_CelestialBody (PathID 20106)
         auto m = std::make_unique<PQSMod_CelestialBodyTransform>();
         Base(*m, "PQSMod_CelestialBodyTransform", "Minmus/_CelestialBody", true, 0, true, 0, false);
@@ -1840,10 +1882,24 @@ std::unique_ptr<PQS> MakeMoho(MapLibrary& maps, const StockPQSOptions& options) 
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [2, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 8;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 2.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.0;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 10000000.0;
+    pqs->visRadSeaLevelValue = 5.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 10000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.075f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_VertexSimplexNoiseColor on Moho/_Color (PathID 20517)
         auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Moho/_Color", true, 32, true, 200, false);
@@ -2029,10 +2085,24 @@ std::unique_ptr<PQS> MakeEve(MapLibrary& maps, const StockPQSOptions& options) {
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [3, 3, 2, 1, 1, 1, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 10;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 2.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.0;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 10000000.0;
+    pqs->visRadSeaLevelValue = 5.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 10000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.075f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_VertexHeightMap on Eve/_HeightNoise (PathID 20547)
         auto m = std::make_unique<PQSMod_VertexHeightMap>();
         Base(*m, "PQSMod_VertexHeightMap", "Eve/_HeightNoise", true, 66, true, 10, false);
@@ -2391,10 +2461,24 @@ std::unique_ptr<PQS> MakeDuna(MapLibrary& maps, const StockPQSOptions& options) 
     pqs->childModListCapacity = 20;  // List<PQSMod> after AddRange batches [5, 1, 3, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 10;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 2.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.0;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 10000000.0;
+    pqs->visRadSeaLevelValue = 5.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 10000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.075f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_VertexHeightMap on Duna/_Height (PathID 20171)
         auto m = std::make_unique<PQSMod_VertexHeightMap>();
         Base(*m, "PQSMod_VertexHeightMap", "Duna/_Height", true, 66, true, 10, false);
@@ -2880,10 +2964,24 @@ std::unique_ptr<PQS> MakeIke(MapLibrary& maps, const StockPQSOptions& options) {
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [1, 3, 1, 1, 2, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 7;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 100.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.5;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 1000000.0;
+    pqs->visRadSeaLevelValue = 3.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 100000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.08f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_CelestialBodyTransform on Ike/_CelestialBody (PathID 20393)
         auto m = std::make_unique<PQSMod_CelestialBodyTransform>();
         Base(*m, "PQSMod_CelestialBodyTransform", "Ike/_CelestialBody", true, 0, true, 0, false);
@@ -3102,10 +3200,24 @@ std::unique_ptr<PQS> MakeLaythe(MapLibrary& maps, const StockPQSOptions& options
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [1, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 10;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 2.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.0;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 10000000.0;
+    pqs->visRadSeaLevelValue = 5.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 10000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.075f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSLandControl on Laythe/_LandClass (PathID 20557)
         auto m = std::make_unique<PQSLandControl>();
         Base(*m, "PQSLandControl", "Laythe/_LandClass", true, 34, true, 100, false);
@@ -3609,10 +3721,24 @@ std::unique_ptr<PQS> MakeVall(MapLibrary& maps, const StockPQSOptions& options) 
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [1, 5, 1, 1, 2, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 9;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 100.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.5;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 1000000.0;
+    pqs->visRadSeaLevelValue = 3.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 100000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.08f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_CelestialBodyTransform on Vall/_CelestialBody (PathID 20020)
         auto m = std::make_unique<PQSMod_CelestialBodyTransform>();
         Base(*m, "PQSMod_CelestialBodyTransform", "Vall/_CelestialBody", true, 0, true, 0, false);
@@ -3876,10 +4002,24 @@ std::unique_ptr<PQS> MakeBop(MapLibrary& maps, const StockPQSOptions& options) {
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 6;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 100.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.5;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 1000000.0;
+    pqs->visRadSeaLevelValue = 3.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 100000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.08f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_CelestialBodyTransform on Bop/_CelestialBody (PathID 20399)
         auto m = std::make_unique<PQSMod_CelestialBodyTransform>();
         Base(*m, "PQSMod_CelestialBodyTransform", "Bop/_CelestialBody", true, 0, true, 0, false);
@@ -4157,10 +4297,24 @@ std::unique_ptr<PQS> MakeTylo(MapLibrary& maps, const StockPQSOptions& options) 
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [1, 5, 1, 1, 2, 1, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 10;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 100.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.5;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 1000000.0;
+    pqs->visRadSeaLevelValue = 3.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 100000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.08f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_CelestialBodyTransform on Tylo/_CelestialBody (PathID 20405)
         auto m = std::make_unique<PQSMod_CelestialBodyTransform>();
         Base(*m, "PQSMod_CelestialBodyTransform", "Tylo/_CelestialBody", true, 0, true, 0, false);
@@ -4444,10 +4598,24 @@ std::unique_ptr<PQS> MakeGilly(MapLibrary& maps, const StockPQSOptions& options)
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [1, 2, 1, 1, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 5;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 100.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.5;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 1000000.0;
+    pqs->visRadSeaLevelValue = 3.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 100000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.08f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_CelestialBodyTransform on Gilly/_CelestialBody (PathID 20155)
         auto m = std::make_unique<PQSMod_CelestialBodyTransform>();
         Base(*m, "PQSMod_CelestialBodyTransform", "Gilly/_CelestialBody", true, 0, true, 0, false);
@@ -4638,10 +4806,24 @@ std::unique_ptr<PQS> MakePol(MapLibrary& maps, const StockPQSOptions& options) {
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [1, 5, 1, 1, 2, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 6;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 100.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.5;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 1000000.0;
+    pqs->visRadSeaLevelValue = 3.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 100000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.08f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_CelestialBodyTransform on Pol/_CelestialBody (PathID 20466)
         auto m = std::make_unique<PQSMod_CelestialBodyTransform>();
         Base(*m, "PQSMod_CelestialBodyTransform", "Pol/_CelestialBody", true, 0, true, 0, false);
@@ -4914,10 +5096,24 @@ std::unique_ptr<PQS> MakeDres(MapLibrary& maps, const StockPQSOptions& options) 
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [2, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 8;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 2.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.0;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 10000000.0;
+    pqs->visRadSeaLevelValue = 5.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 10000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.075f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_VertexSimplexNoiseColor on Dres/_Color (PathID 20289)
         auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Dres/_Color", true, 32, true, 200, false);
@@ -5095,10 +5291,24 @@ std::unique_ptr<PQS> MakeEeloo(MapLibrary& maps, const StockPQSOptions& options)
     pqs->childModListCapacity = 16;  // List<PQSMod> after AddRange batches [1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1]
     pqs->minLevel = 1;
     pqs->maxLevel = 10;
-    // not in pqs_prefab.json (extract_terrain.py PQS_FIELDS before WP-12a): minDetailDistance, maxDetailDistance, subdivisionThreshold, collapseSeaLevelValue, collapseAltitudeValue, collapseAltitudeMax, visRadSeaLevelValue, visRadAltitudeValue, visRadAltitudeMax, detailSeaLevelQuads, detailAltitudeQuads, detailAltitudeMax, maxQuadLenghtsPerFrame, frameTimeDelta, maxFrameTime, surfaceRelativeQuads, seed
-    // -> PQS.Reset() defaults (PQS.cs:565); surfaceRelativeQuads FIXTURE true (see STATUS WP-12a)
+    pqs->minDetailDistance = 10.0;
+    pqs->maxDetailDistance = 2.0;
+    pqs->subdivisionThreshold = 1.0;
+    pqs->collapseSeaLevelValue = 2.0;
+    pqs->collapseAltitudeValue = 16.0;
+    pqs->collapseAltitudeMax = 10000000.0;
+    pqs->visRadSeaLevelValue = 5.0;
+    pqs->visRadAltitudeValue = 1.7999999523162842;
+    pqs->visRadAltitudeMax = 10000.0;
+    pqs->detailSeaLevelQuads = 0.0;
+    pqs->detailAltitudeQuads = 0.0;
+    pqs->detailAltitudeMax = 0.0;
+    pqs->maxQuadLenghtsPerFrame = 0.03f;
+    pqs->frameTimeDelta = 0.0f;
+    pqs->maxFrameTime = 0.075f;
     pqs->surfaceRelativeQuads = true;
-    pqs->lodSettingsFromPrefab = false;
+    pqs->seed = 1;
+    pqs->lodSettingsFromPrefab = true;
     {  // [0] PQSMod_AltitudeAlpha on Eeloo/_Material_ModProjection (PathID 20311)
         auto m = std::make_unique<PQSMod_AltitudeAlpha>();
         Base(*m, "PQSMod_AltitudeAlpha", "Eeloo/_Material_ModProjection", true, 0, false, 999999999, false);
@@ -5426,19 +5636,27 @@ std::unique_ptr<PQS> MakeEeloo(MapLibrary& maps, const StockPQSOptions& options)
 
 const std::vector<StockMapInfo>& StockMaps() {
     static const std::vector<StockMapInfo> maps = {
+        {"bigcrater.19915", "KSP_x64_Data/sharedassets9.assets", 19915, "bigcrater", "bigcrater", 1024, 1024, 3, 3145728, "9d9837050deb3fbc649ce2f4e1cec9f518f4ceabd8ad46c34e6f2efaa8f02786"},
         {"decal_spaceport_0_height.19927", "KSP_x64_Data/sharedassets9.assets", 19927, "decal_spaceport_0_height", "decal_spaceport_0_height", 1024, 1024, 2, 2097152, "30b924a5d6e48547b568b0b895a43f2e18b9f33033f5e730bb4bb2cfa1a932de"},
         {"desertplanet_height.19917", "KSP_x64_Data/sharedassets9.assets", 19917, "desertplanet_height", "desertplanet_height2", 4096, 2048, 1, 8388608, "735347e40a22bc9a715cce803f057b857c9962874fd632b013a0360280cbc948"},
+        {"desertplanetmoon_coloroverlay.19925", "KSP_x64_Data/sharedassets9.assets", 19925, "desertplanetmoon_coloroverlay", "desertplanetmoon_coloroverlay", 1024, 512, 1, 524288, "e997b2ed286e11db96ab045bb511b10446a5d3d036ad9d99be1ee88683f6b001"},
+        {"duna_coloraddition.19918", "KSP_x64_Data/sharedassets9.assets", 19918, "duna_coloraddition", "duna_coloraddition", 4096, 2048, 3, 25165824, "3ca8ae924ad0108265932c78aa9dc47bd4f0b7476ff8b4f9dae88f46811d58a4"},
         {"dwarfplanet1_height.19916", "KSP_x64_Data/sharedassets9.assets", 19916, "dwarfplanet1_height", "dwarfplanet1_height", 2048, 1024, 1, 2097152, "fcd450d09cb698b3a12bdd22a90961f8415b58ddbe671568d24686b16ba40116"},
+        {"eve_coloraddition.19922", "KSP_x64_Data/sharedassets9.assets", 19922, "eve_coloraddition", "eve_coloraddition", 1024, 512, 3, 1572864, "ba97c41057c10c4ddbd5e06193f18817c487dd0c8a9027c5a6d72a6cbb884df8"},
         {"eve_height_new.19923", "KSP_x64_Data/sharedassets9.assets", 19923, "eve_height_new", "eve_height_new", 4096, 2048, 1, 8388608, "bd1b77e6bfb8fa7f9916eb32b6abf2570a14e1552918538487fd4e8332b27130"},
         {"genericoffset.19987", "KSP_x64_Data/sharedassets9.assets", 19987, "genericoffset", "genericoffset", 256, 128, 1, 32768, "2d864c0b789a43214eee8524d3182075125e5ca2cd527f3582ec87ffd94076bc"},
+        {"gilly_coloraddition.19924", "KSP_x64_Data/sharedassets9.assets", 19924, "gilly_coloraddition", "gilly_coloraddition", 1024, 512, 3, 1572864, "8d66b5d848354f590513b2c29216c1998eeca48403656e6dc28615710eb49bd1"},
         {"icemoon_mountains.19988", "KSP_x64_Data/sharedassets9.assets", 19988, "icemoon_mountains", "icemoon_mountains", 1024, 512, 1, 524288, "7e103ebfc2fe63fb01e5a4bc6579b38f47b1e92ff475665f107def36fe56b14a"},
         {"island_runway_decal_heightmap.19928", "KSP_x64_Data/sharedassets9.assets", 19928, "island_runway_decal_heightmap", "island_runway_decal", 256, 256, 2, 131072, "c9afd11a9c0968f791a90173f38172a7ea360057a8469454495afbaab6b31365"},
         {"kerbin_height_new.19929", "KSP_x64_Data/sharedassets9.assets", 19929, "kerbin_height_new", "kerbin_height_new", 4096, 2048, 1, 8388608, "894494c6c346ef00375a38e9e14ac1062d6aeb84a48a382fc7d737813bb7220a"},
         {"ksc_decal_heightMap.19930", "KSP_x64_Data/sharedassets9.assets", 19930, "ksc_decal_heightMap", "ksc_decal_heightMap", 1024, 1024, 2, 2097152, "44f20cb8c20d841d8277e72ec4024c78ad84b31fd04178f89290d798c3ddf82e"},
         {"moho_height.19981", "KSP_x64_Data/sharedassets9.assets", 19981, "moho_height", "moho_height", 2048, 1024, 1, 2097152, "5d786bd54e987239370803cd4d3851fdebb541514aec7c441283a88c1b56d4b9"},
+        {"munColorMap2.19982", "KSP_x64_Data/sharedassets9.assets", 19982, "munColorMap2", "Mun [Albedo]", 4096, 2048, 3, 25165824, "5e29f19e816f315d68e1324b26567d1f6586ae0c606039735629413e1803f948"},
         {"munHeightMap2.19983", "KSP_x64_Data/sharedassets9.assets", 19983, "munHeightMap2", "munHeightMap2", 4096, 2048, 1, 8388608, "228d351bf038418c2effa7e267af8112b880012660794470755723938378c306"},
         {"oceanmoon_height.19931", "KSP_x64_Data/sharedassets9.assets", 19931, "oceanmoon_height", "oceanmoon_height", 4096, 2048, 1, 8388608, "c9cf604b435985b3ee7fdeebea0ca4344546803cc23fb6e4b55db438fa96c363"},
         {"pyramid.19919", "KSP_x64_Data/sharedassets9.assets", 19919, "pyramid", "pyramid", 1024, 1024, 1, 1048576, "5598e9d39b78b85053b51ed7276bfd3e9ac531b771e5dadb4f247a42b53d7a41"},
+        {"pyramidcolor.19920", "KSP_x64_Data/sharedassets9.assets", 19920, "pyramidcolor", "pyramidcolor", 512, 512, 4, 1048576, "8de77f09bdcbd9c5b74717e8f744eb61170c3d34eea87319a1075b8413b93a9c"},
+        {"rockymoon_color.19984", "KSP_x64_Data/sharedassets9.assets", 19984, "rockymoon_color", "rockymoon_color", 512, 256, 3, 393216, "6d533747867541ad5f74b50864fff5345239fcb181b7e54ca1b0f52610460ef9"},
         {"rockymoon_height.19985", "KSP_x64_Data/sharedassets9.assets", 19985, "rockymoon_height", "rockymoon_height", 2048, 1024, 1, 2097152, "cf014b849803b8f095116e2333ddccfbbea136ed46d843f79ca66cff5fa59019"},
         {"saganface.19986", "KSP_x64_Data/sharedassets9.assets", 19986, "saganface", "saganface", 512, 512, 2, 524288, "93cffe03160ba06e6bf0b5629c11913dde350e4b402b782e69efed4f17195885"},
         {"snowydwarfplanet_height.19921", "KSP_x64_Data/sharedassets9.assets", 19921, "snowydwarfplanet_height", "snowydwarfplanet_height", 2048, 1024, 1, 2097152, "d49eddaf125fbbd5d4da77089b7a36b07e4e4fedb9048c80b163d507af117f36"},
