@@ -20,3 +20,4 @@
 - [wpfix9 leftovers lessons](wpfix9-leftovers-lessons.md) — verify the C# premise, bare Vessel needs loaded=true, Localizer.Format with args needs an instance, DelayedCallback(int)=frames, cite checker quirks, python text-mode CRLF
 - [WP-UE-11b colour lessons](wpue11b-colour-lessons.md) — createColors false bodies, oracle cache, explicit CMake source list, timings
 - [WP-UE-10c shell state lessons](wpue10c-shell-state-lessons.md) — UE rotator cache at the pole, meshless mirror tests, lock waits
+- [WP-UE-02b host flight lessons](wpue02b-host-flight-lessons.md) — crew/strut start gaps, pure-C test teardown, g++ include check, cite checker
