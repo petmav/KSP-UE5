@@ -1000,6 +1000,12 @@ void GameHost::Impl::Flight::Awake() {
     ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();  // after Game.Load: the live game, not the freed one
     // the new vessel(s) enter the scene; loaded ones (a resumed flight) enter through the bubble's own Vessel.Load
     for (std::unique_ptr<Vessel>& v : owned) EnterScene(*v);
+    // Unity calls OrbitDriver.Start (OrbitDriver.cs:98) on the vessels of the loaded game too (a resumed flight, or saved craft beside a
+    // new one). Without it their orbit is never tracked: orbit position and velocity stay zero, and the G force reads v / fixedDeltaTime
+    for (Vessel* v : FlightGlobals::Vessels) {
+        const bool launched = std::any_of(owned.begin(), owned.end(), [v](const std::unique_ptr<Vessel>& o) { return o.get() == v; });
+        if (!launched && v->orbitDriver != nullptr) v->orbitDriver->Start();
+    }
     // StageManager (the flight scene's StageManager MonoBehaviour) and QuickSaveLoad
     stageManager = std::make_unique<StageManager>(&stagingHost);
     stageManager->Awake();

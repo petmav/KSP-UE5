@@ -217,6 +217,7 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	{
 		int32 Before = 0, After = 0;
 		TestEqual(FString::Printf(TEXT("%s: staging as after the menu start"), When), StagingText(Flow, Before), Direct);
+		Flow.Tick(100);   // the keys do nothing until the loaded craft is off rails
 		Flow.TapKey(EKeys::SpaceBar);
 		StagingText(Flow, After);
 		TestEqual(FString::Printf(TEXT("%s: Space activates the next stage"), When), After, Before - 1);

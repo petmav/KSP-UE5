@@ -131,6 +131,8 @@ static void check_staging(const char* label) {
     static char now[4096];
     staging_text(now, sizeof now);
     printf("staging %s: %s\n", label, now);
+    printf("G force %s: %.3f\n", label, kspcore_view_flight(sim)->g_force);
+    CHECK(kspcore_view_flight(sim)->g_force < 2.0); /* a craft standing on the pad */
     CHECK(strcmp(now, direct_staging) == 0);
 }
 
@@ -138,6 +140,7 @@ static void check_staging(const char* label) {
 static void space_activates(const char* label) {
     const int32_t before = kspcore_view_staging(sim)->current_stage;
     CHECK(before > 0);
+    frames(100); /* the keys do nothing until the loaded craft is off rails */
     tap(KEY_SPACE);
     frames(20);
     printf("Space %s: current stage %d -> %d\n", label, before, kspcore_view_staging(sim)->current_stage);
