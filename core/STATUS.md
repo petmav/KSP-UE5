@@ -8937,4 +8937,4 @@ harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_fx_particles.py
 ```
 
 Exit status 1 with a list means something was not found or has another shape than assumed: send the list back. Then check that
-`ue5\GameAssets\fx\particles.json` has the 17 `fx_*` names of the parts and that every one has a `particleSystem` or a `light`.
+`ue5\GameAssets\fx\particles.json` has an empty `missing` list (the repository's cfg mirror asks for 22 prefabs: 19 `fx_*` line names and 3 more from `PREFAB_PARTICLE`).
