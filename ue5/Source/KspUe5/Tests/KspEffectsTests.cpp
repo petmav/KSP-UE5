@@ -552,7 +552,8 @@ namespace
 			if (!Def.bWorldSpace)
 			{
 				++Flames;
-				if (FVector::DotProduct(Mean, Up) >= 0.0)
+				// within 25 degrees of the craft's axis: a plume on the part's root instead of its thrust transform points sideways
+				if (FVector::DotProduct(Mean.GetSafeNormal(), Up) >= -0.9)
 				{
 					Fail(FString::Printf(TEXT("%s: the flame is not on the exhaust side (mean %s cm)"), *Row.Prefab, *Mean.ToString()));
 				}
