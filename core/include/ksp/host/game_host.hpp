@@ -125,6 +125,7 @@ public:
     // the bubble's collider proxies of a loaded part (kspcore_part_collider_proxies)
     size_t PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity);
     size_t PartWindow(uint32_t partId, kspcore_part_window_item* out, size_t capacity);  // kspcore_part_window
+    size_t PartResources(uint32_t partId, kspcore_part_resource* out, size_t capacity);  // kspcore_part_resources
 
     // ---- camera (kspcore_camera.h, WP-UE-03) ----
     void CameraInfo(kspcore_camera_info& out);

@@ -427,6 +427,7 @@ struct GameHost::Impl {
     std::vector<kspcore_terrain_removed> droppedQuads;  // the quads of a terrain sphere the flight left (another dominant body)
     // kspcore_part_window: the items of the last call and the strings they point to
     std::vector<PartWindowItem> windowItems;
+    std::vector<PartResourceRow> resourceRows;
     Part* LoadedPart(uint32_t flightId) const;
     void ApplyCommands();
 };
@@ -1576,6 +1577,7 @@ void GameHost::Impl::EndScene() {
     vesselParts.clear();
     droppedQuads.clear();
     windowItems.clear();
+    resourceRows.clear();
     // host glue: a scene left while the pause menu is open (revert, quickload, main menu) must not stay paused
     FlightDriver::pause = false;
     Time::timeScale = 1.0f;
@@ -1678,6 +1680,9 @@ void GameHost::Impl::ApplyCommands() {
                 break;
             case KSPCORE_CMD_PART_EVENT:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) PressPartEvent(*p, c.text, c.i1 - 1);
+                break;
+            case KSPCORE_CMD_PART_RESOURCE_FLOW:
+                if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) SetPartResourceFlow(*p, c.text, c.i1 != 0);
                 break;
             case KSPCORE_CMD_SAS_MODE:
                 // the click on the mode button (VesselAutopilotUI.cs:158); a button the pointer cannot reach does nothing
@@ -2408,6 +2413,25 @@ size_t GameHost::PartWindow(uint32_t partId, kspcore_part_window_item* out, size
         out[i] = o;
     }
     return impl_->windowItems.size();
+}
+
+size_t GameHost::PartResources(uint32_t partId, kspcore_part_resource* out, size_t capacity) {
+    Part* p = impl_->LoadedPart(partId);
+    if (p == nullptr) return 0;
+    impl_->resourceRows = ListPartResources(*p);
+    for (size_t i = 0; i < impl_->resourceRows.size() && i < capacity; ++i) {
+        const PartResourceRow& r = impl_->resourceRows[i];
+        kspcore_part_resource o{};
+        o.struct_size = sizeof o;
+        o.resource_id = r.resourceId;
+        o.flags = (r.flowState ? KSPCORE_PART_RESOURCE_FLOW_ON : 0u) | (r.flowButton ? KSPCORE_PART_RESOURCE_FLOW_BUTTON : 0u);
+        o.amount = r.amount;
+        o.max_amount = r.maxAmount;
+        o.name = r.name.c_str();
+        o.title = r.title.c_str();
+        out[i] = o;
+    }
+    return impl_->resourceRows.size();
 }
 
 size_t GameHost::PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity) {

@@ -34,5 +34,17 @@ std::vector<PartWindowItem> ListPartWindow(Part& p);
 // button now.
 bool PressPartEvent(Part& p, std::string_view eventName, int moduleIndex);
 
+struct PartResourceRow {
+    int resourceId = 0;
+    double amount = 0.0, maxAmount = 0.0;
+    bool flowState = false, flowButton = false;
+    std::string name, title;
+};
+
+// the window's resource rows of `p` in the flight scene (UIPartActionWindow.cs:980-1044, UIPartActionResource.cs:44)
+std::vector<PartResourceRow> ListPartResources(Part& p);
+// the flow toggle (UIPartActionResource.cs:96-108); false when the window has no such toggle or its lock is set
+bool SetPartResourceFlow(Part& p, std::string_view resourceName, bool open);
+
 }  // namespace host
 }  // namespace ksp
