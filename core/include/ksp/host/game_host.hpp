@@ -32,6 +32,7 @@ struct PartModelPrototype;
 namespace ksp::host {
 
 class MissionHost;
+class EvaHost;
 
 struct GameConfig {
     std::string gameRoot;
@@ -119,6 +120,8 @@ public:
     // missions (WP-54e, src/host/mission_host.cpp)
     bool StartMission(const std::string& folder, int type, int flags);
     MissionHost& Missions();
+    // kerbals outside (WP-32b, src/host/eva_host.cpp); throws outside flight
+    EvaHost& Eva();
 
     // ---- frame (kspcore_frame.h) ----
     void SetInput(const kspcore_input_frame& input);

@@ -34,6 +34,7 @@ static kspcore_sim* sim;
 static float real_time;
 static const char* saves_dir;
 static const char* save_folder;
+static const char* extraction_root; /* kspcore_game_config.extraction_root of start_game: set before it, or none */
 
 static struct seen_event {
     int32_t kind, a;
@@ -140,6 +141,7 @@ static void start_game(int argc, char** argv, const char* folder) {
     cfg.data_dir = argv[2];
     cfg.reduced_model_dir = argv[3];
     cfg.saves_dir = saves_dir = argv[4];
+    cfg.extraction_root = extraction_root;
     CHECK(kspcore_game_init(&cfg) == 1);
     CHECK(kspcore_game_load_database(NULL, NULL) == 1);
     sim = kspcore_sim_create();

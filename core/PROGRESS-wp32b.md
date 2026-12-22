@@ -1,0 +1,11 @@
+# WP-32b progress: a kerbal leaves the ship in the hosted game
+
+- [x] host side (`src/host/eva_host.cpp`), C ABI (`include/kspcore/kspcore_eva.h`), physics queries (`PhysicsWorld::RayCastAll`,
+      `OverlapSphereShapes`, `ShapesOverlap`, `ShapeRayCast`; `VesselPhysics::SetPartPose`)
+- [x] exploratory run on the pad: leave, climb down, let go, ragdoll and recover, walk, grab, climb up; `capi.flight_slice_twin`
+      keeps STATE_HASH 2c4ae66445a41c81; EVA unit tests 109 / 109
+- [ ] gate `capi.eva` on the pad (`tools/wp32b/reference.py`)
+- [ ] gate in orbit (jetpack), water, crew death
+- [ ] unit tests of the new physics calls and the data loader
+- [ ] extraction tool for the prefab values, with its test
+- [ ] STATUS / README / progress.csv, checklist, PR

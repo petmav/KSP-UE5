@@ -1078,7 +1078,7 @@ void KerbalEVA::UpdateParachuteInCommandSeat() {
     if (evaChute != nullptr && evaChute->isEnabled && evaChute->deploymentState == ModuleParachute::deploymentStates::STOWED &&
         Key(EvaKey::ChuteDeploy, KeyQuery::Held) && VesselUnderControl()) {
         if (evaChute->IsMovingFastEnoughToDeploy()) evaChute->Deploy();
-        else EvaEnvironment::postedMessages.push_back(Localizer::Format("#autoLOC_8004228"));
+        else EvaEnvironment::Post(Localizer::Format("#autoLOC_8004228"), 4.0f);
     }
     if (evaChute != nullptr && evaChute->deploymentState == ModuleParachute::deploymentStates::CUT)
         evaChute->AllowRepack(!evaChute->IsMovingFastEnoughToDeploy() && vessel->LandedOrSplashed());

@@ -1,0 +1,3337 @@
+{
+ "schema": "ksp-ue5-eva/1",
+ "synthetic": true,
+ "about": "made-up shapes and clip lengths (core/tools/wp32b/make_test_data.py); not the game's values",
+ "parts": {
+  "kerbalEVA": {
+   "footPivot": [
+    0,
+    -0.269,
+    0
+   ],
+   "ladderPivot": [
+    0,
+    0.05,
+    0.12
+   ],
+   "halfHeight": 0.269,
+   "crewCapacity": 1,
+   "transforms": [
+    "canopy",
+    "cap",
+    "base"
+   ],
+   "helmetColliderSetup": {
+    "helmetOnRadius": 0.2,
+    "helmetOnCenter": [
+     0,
+     0.12,
+     0
+    ],
+    "helmetOffRadius": 0.15,
+    "helmetOffCenter": [
+     0,
+     0.12,
+     0
+    ]
+   },
+   "colliders": [
+    {
+     "name": "capsuleCollider",
+     "roles": [
+      "character",
+      "body"
+     ],
+     "ragdollNode": -1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": false,
+     "enabled": true,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Capsule",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.14,
+     "height": 0.538,
+     "direction": 1
+    },
+    {
+     "name": "helmetCollider",
+     "roles": [
+      "character",
+      "helmet"
+     ],
+     "ragdollNode": -1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": false,
+     "enabled": true,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Sphere",
+     "center": [
+      0,
+      0.12,
+      0
+     ],
+     "radius": 0.2
+    },
+    {
+     "name": "ladderCollider",
+     "roles": [
+      "ladder"
+     ],
+     "ragdollNode": -1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": true,
+     "enabled": true,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Capsule",
+     "center": [
+      0,
+      0,
+      0.1
+     ],
+     "radius": 0.15,
+     "height": 0.4,
+     "direction": 1
+    },
+    {
+     "name": "ladderTop",
+     "roles": [
+      "ladderTop"
+     ],
+     "ragdollNode": -1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": true,
+     "enabled": true,
+     "position": [
+      0,
+      0.25,
+      0.12
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Sphere",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.02
+    },
+    {
+     "name": "ladderBottom",
+     "roles": [
+      "ladderBottom"
+     ],
+     "ragdollNode": -1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": true,
+     "enabled": true,
+     "position": [
+      0,
+      -0.2,
+      0.12
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Sphere",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.02
+    },
+    {
+     "name": "torso",
+     "roles": [],
+     "ragdollNode": 0,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": false,
+     "enabled": false,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Sphere",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.15
+    },
+    {
+     "name": "legs",
+     "roles": [],
+     "ragdollNode": 1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": false,
+     "enabled": false,
+     "position": [
+      0,
+      -0.15,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Capsule",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.1,
+     "height": 0.238,
+     "direction": 1
+    },
+    {
+     "name": "arms",
+     "roles": [],
+     "ragdollNode": 2,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": false,
+     "enabled": false,
+     "position": [
+      0,
+      0.02,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Capsule",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.06,
+     "height": 0.5,
+     "direction": 0
+    }
+   ],
+   "ragdollNodes": [
+    {
+     "name": "torso",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "root": true
+    },
+    {
+     "name": "legs",
+     "position": [
+      0,
+      -0.15,
+      0
+     ],
+     "root": false
+    },
+    {
+     "name": "arms",
+     "position": [
+      0,
+      0.02,
+      0
+     ],
+     "root": false
+    }
+   ],
+   "syncLayers": [],
+   "clips": {
+    "syn_idle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_suspendedIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_suspendedIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_run": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_run": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_strafeLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_strafeLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_strafeRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_strafeRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkBack": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkBack": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_turnLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_turnLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_turnRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_turnRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_packExtend": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_packExtend": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_packStow": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_packStow": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_standUpFaceDown": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_standUpFaceDown": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_standUpFaceUp": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_standUpFaceUp": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_JumpFwdStart": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_JumpFwdStart": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_JumpFwdEnd": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_JumpFwdEnd": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_JumpStillStart": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_JumpStillStart": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_JumpStillEnd": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_JumpStillEnd": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_swimIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_swimIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_swimFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_swimFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_swimUpFaceDown": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_swimUpFaceDown": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_swimUpFaceUp": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_swimUpFaceUp": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_walkLowGee": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkLowGee": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkLowGeeSuspendedLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkLowGeeSuspendedLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkLowGeeSuspendedRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkLowGeeSuspendedRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkLowGeeLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkLowGeeLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkLowGeeRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkLowGeeRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderGrabGrounded": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_ladderGrabGrounded": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_ladderGrabSuspended": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_ladderGrabSuspended": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_ladderIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderClimb": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderClimb": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderDescend": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderDescend": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderPushOff": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_ladderPushOff": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_ladderRelease": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_ladderRelease": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_ladderLeanFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderLeanFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderLeanBack": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderLeanBack": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderLeanLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderLeanLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderLeanRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderLeanRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_flagPlant": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_flagPlant": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_seatIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_seatIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_clamber": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_clamber": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_chuteIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_chuteIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_chuteLeanForward": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_chuteLeanForward": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_chuteLeanBackward": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_chuteLeanBackward": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_chuteLeanLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_chuteLeanLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_chuteLeanRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_chuteLeanRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_a": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_a": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_b": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_b": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_c": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_c": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_d": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_d": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_f": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_f": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_g": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_g": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_i": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_i": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_controlpanel_a": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_controlpanel_a": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_controlpanel_b": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_controlpanel_b": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_controlpanel_c": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_controlpanel_c": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_rockSample": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_rockSample": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weld": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weld": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weldGunDraw": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weldGunDraw": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weldGunPutAway": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weldGunPutAway": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weldGunLift": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weldGunLift": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weldSuspended": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weldSuspended": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_playingGolf": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_playingGolf": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_smashBanana": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_smashBanana": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_spinWingnut": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_spinWingnut": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weld_aim_up": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weld_aim_up": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weld_aim_down": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weld_aim_down": {
+     "length": 1.0,
+     "wrapMode": 2
+    }
+   },
+   "animations": {
+    "idle": {
+     "animationName": "syn_idle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "suspendedIdle": {
+     "animationName": "syn_suspendedIdle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkFwd": {
+     "animationName": "syn_walkFwd",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "run": {
+     "animationName": "syn_run",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "strafeLeft": {
+     "animationName": "syn_strafeLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "strafeRight": {
+     "animationName": "syn_strafeRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkBack": {
+     "animationName": "syn_walkBack",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "turnLeft": {
+     "animationName": "syn_turnLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "turnRight": {
+     "animationName": "syn_turnRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "packExtend": {
+     "animationName": "syn_packExtend",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "packStow": {
+     "animationName": "syn_packStow",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "standUpFaceDown": {
+     "animationName": "syn_standUpFaceDown",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "standUpFaceUp": {
+     "animationName": "syn_standUpFaceUp",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "JumpFwdStart": {
+     "animationName": "syn_JumpFwdStart",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "JumpFwdEnd": {
+     "animationName": "syn_JumpFwdEnd",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "JumpStillStart": {
+     "animationName": "syn_JumpStillStart",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "JumpStillEnd": {
+     "animationName": "syn_JumpStillEnd",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "swimIdle": {
+     "animationName": "syn_swimIdle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "swimFwd": {
+     "animationName": "syn_swimFwd",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "swimUpFaceDown": {
+     "animationName": "syn_swimUpFaceDown",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "swimUpFaceUp": {
+     "animationName": "syn_swimUpFaceUp",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkLowGee": {
+     "animationName": "syn_walkLowGee",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkLowGeeSuspendedLeft": {
+     "animationName": "syn_walkLowGeeSuspendedLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkLowGeeSuspendedRight": {
+     "animationName": "syn_walkLowGeeSuspendedRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkLowGeeLeft": {
+     "animationName": "syn_walkLowGeeLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkLowGeeRight": {
+     "animationName": "syn_walkLowGeeRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderGrabGrounded": {
+     "animationName": "syn_ladderGrabGrounded",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderGrabSuspended": {
+     "animationName": "syn_ladderGrabSuspended",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderIdle": {
+     "animationName": "syn_ladderIdle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderClimb": {
+     "animationName": "syn_ladderClimb",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderDescend": {
+     "animationName": "syn_ladderDescend",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderPushOff": {
+     "animationName": "syn_ladderPushOff",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderRelease": {
+     "animationName": "syn_ladderRelease",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderLeanFwd": {
+     "animationName": "syn_ladderLeanFwd",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderLeanBack": {
+     "animationName": "syn_ladderLeanBack",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderLeanLeft": {
+     "animationName": "syn_ladderLeanLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderLeanRight": {
+     "animationName": "syn_ladderLeanRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "flagPlant": {
+     "animationName": "syn_flagPlant",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "seatIdle": {
+     "animationName": "syn_seatIdle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "clamber": {
+     "animationName": "syn_clamber",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "chuteIdle": {
+     "animationName": "syn_chuteIdle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "chuteLeanForward": {
+     "animationName": "syn_chuteLeanForward",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "chuteLeanBackward": {
+     "animationName": "syn_chuteLeanBackward",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "chuteLeanLeft": {
+     "animationName": "syn_chuteLeanLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "chuteLeanRight": {
+     "animationName": "syn_chuteLeanRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_a": {
+     "animationName": "syn_idle_a",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_b": {
+     "animationName": "syn_idle_b",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_c": {
+     "animationName": "syn_idle_c",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_d": {
+     "animationName": "syn_idle_d",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_f": {
+     "animationName": "syn_idle_f",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_g": {
+     "animationName": "syn_idle_g",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_i": {
+     "animationName": "syn_idle_i",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "controlpanel_a": {
+     "animationName": "syn_controlpanel_a",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "controlpanel_b": {
+     "animationName": "syn_controlpanel_b",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "controlpanel_c": {
+     "animationName": "syn_controlpanel_c",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "rockSample": {
+     "animationName": "syn_rockSample",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weld": {
+     "animationName": "syn_weld",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weldGunDraw": {
+     "animationName": "syn_weldGunDraw",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weldGunPutAway": {
+     "animationName": "syn_weldGunPutAway",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weldGunLift": {
+     "animationName": "syn_weldGunLift",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weldSuspended": {
+     "animationName": "syn_weldSuspended",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "playingGolf": {
+     "animationName": "syn_playingGolf",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "smashBanana": {
+     "animationName": "syn_smashBanana",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "spinWingnut": {
+     "animationName": "syn_spinWingnut",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weld_aim_up": {
+     "animationName": "syn_weld_aim_up",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weld_aim_down": {
+     "animationName": "syn_weld_aim_down",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    }
+   }
+  },
+  "kerbalEVAfemale": {
+   "footPivot": [
+    0,
+    -0.269,
+    0
+   ],
+   "ladderPivot": [
+    0,
+    0.05,
+    0.12
+   ],
+   "halfHeight": 0.269,
+   "crewCapacity": 1,
+   "transforms": [
+    "canopy",
+    "cap",
+    "base"
+   ],
+   "helmetColliderSetup": {
+    "helmetOnRadius": 0.2,
+    "helmetOnCenter": [
+     0,
+     0.12,
+     0
+    ],
+    "helmetOffRadius": 0.15,
+    "helmetOffCenter": [
+     0,
+     0.12,
+     0
+    ]
+   },
+   "colliders": [
+    {
+     "name": "capsuleCollider",
+     "roles": [
+      "character",
+      "body"
+     ],
+     "ragdollNode": -1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": false,
+     "enabled": true,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Capsule",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.14,
+     "height": 0.538,
+     "direction": 1
+    },
+    {
+     "name": "helmetCollider",
+     "roles": [
+      "character",
+      "helmet"
+     ],
+     "ragdollNode": -1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": false,
+     "enabled": true,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Sphere",
+     "center": [
+      0,
+      0.12,
+      0
+     ],
+     "radius": 0.2
+    },
+    {
+     "name": "ladderCollider",
+     "roles": [
+      "ladder"
+     ],
+     "ragdollNode": -1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": true,
+     "enabled": true,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Capsule",
+     "center": [
+      0,
+      0,
+      0.1
+     ],
+     "radius": 0.15,
+     "height": 0.4,
+     "direction": 1
+    },
+    {
+     "name": "ladderTop",
+     "roles": [
+      "ladderTop"
+     ],
+     "ragdollNode": -1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": true,
+     "enabled": true,
+     "position": [
+      0,
+      0.25,
+      0.12
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Sphere",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.02
+    },
+    {
+     "name": "ladderBottom",
+     "roles": [
+      "ladderBottom"
+     ],
+     "ragdollNode": -1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": true,
+     "enabled": true,
+     "position": [
+      0,
+      -0.2,
+      0.12
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Sphere",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.02
+    },
+    {
+     "name": "torso",
+     "roles": [],
+     "ragdollNode": 0,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": false,
+     "enabled": false,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Sphere",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.15
+    },
+    {
+     "name": "legs",
+     "roles": [],
+     "ragdollNode": 1,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": false,
+     "enabled": false,
+     "position": [
+      0,
+      -0.15,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Capsule",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.1,
+     "height": 0.238,
+     "direction": 1
+    },
+    {
+     "name": "arms",
+     "roles": [],
+     "ragdollNode": 2,
+     "tag": "Untagged",
+     "layer": 17,
+     "isTrigger": false,
+     "enabled": false,
+     "position": [
+      0,
+      0.02,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ],
+     "kind": "Capsule",
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "radius": 0.06,
+     "height": 0.5,
+     "direction": 0
+    }
+   ],
+   "ragdollNodes": [
+    {
+     "name": "torso",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "root": true
+    },
+    {
+     "name": "legs",
+     "position": [
+      0,
+      -0.15,
+      0
+     ],
+     "root": false
+    },
+    {
+     "name": "arms",
+     "position": [
+      0,
+      0.02,
+      0
+     ],
+     "root": false
+    }
+   ],
+   "syncLayers": [],
+   "clips": {
+    "syn_idle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_suspendedIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_suspendedIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_run": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_run": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_strafeLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_strafeLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_strafeRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_strafeRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkBack": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkBack": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_turnLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_turnLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_turnRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_turnRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_packExtend": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_packExtend": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_packStow": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_packStow": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_standUpFaceDown": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_standUpFaceDown": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_standUpFaceUp": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_standUpFaceUp": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_JumpFwdStart": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_JumpFwdStart": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_JumpFwdEnd": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_JumpFwdEnd": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_JumpStillStart": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_JumpStillStart": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_JumpStillEnd": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_JumpStillEnd": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_swimIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_swimIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_swimFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_swimFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_swimUpFaceDown": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_swimUpFaceDown": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_swimUpFaceUp": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_swimUpFaceUp": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_walkLowGee": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkLowGee": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkLowGeeSuspendedLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkLowGeeSuspendedLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkLowGeeSuspendedRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkLowGeeSuspendedRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkLowGeeLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkLowGeeLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_walkLowGeeRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_walkLowGeeRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderGrabGrounded": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_ladderGrabGrounded": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_ladderGrabSuspended": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_ladderGrabSuspended": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_ladderIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderClimb": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderClimb": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderDescend": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderDescend": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderPushOff": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_ladderPushOff": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_ladderRelease": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_ladderRelease": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_ladderLeanFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderLeanFwd": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderLeanBack": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderLeanBack": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderLeanLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderLeanLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_ladderLeanRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_ladderLeanRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_flagPlant": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_flagPlant": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_seatIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_seatIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_clamber": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "jp_syn_clamber": {
+     "length": 1.0,
+     "wrapMode": 1
+    },
+    "syn_chuteIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_chuteIdle": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_chuteLeanForward": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_chuteLeanForward": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_chuteLeanBackward": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_chuteLeanBackward": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_chuteLeanLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_chuteLeanLeft": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_chuteLeanRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_chuteLeanRight": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_a": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_a": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_b": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_b": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_c": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_c": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_d": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_d": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_f": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_f": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_g": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_g": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_idle_i": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_idle_i": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_controlpanel_a": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_controlpanel_a": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_controlpanel_b": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_controlpanel_b": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_controlpanel_c": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_controlpanel_c": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_rockSample": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_rockSample": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weld": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weld": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weldGunDraw": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weldGunDraw": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weldGunPutAway": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weldGunPutAway": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weldGunLift": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weldGunLift": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weldSuspended": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weldSuspended": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_playingGolf": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_playingGolf": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_smashBanana": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_smashBanana": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_spinWingnut": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_spinWingnut": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weld_aim_up": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weld_aim_up": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "syn_weld_aim_down": {
+     "length": 1.0,
+     "wrapMode": 2
+    },
+    "jp_syn_weld_aim_down": {
+     "length": 1.0,
+     "wrapMode": 2
+    }
+   },
+   "animations": {
+    "idle": {
+     "animationName": "syn_idle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "suspendedIdle": {
+     "animationName": "syn_suspendedIdle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkFwd": {
+     "animationName": "syn_walkFwd",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "run": {
+     "animationName": "syn_run",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "strafeLeft": {
+     "animationName": "syn_strafeLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "strafeRight": {
+     "animationName": "syn_strafeRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkBack": {
+     "animationName": "syn_walkBack",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "turnLeft": {
+     "animationName": "syn_turnLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "turnRight": {
+     "animationName": "syn_turnRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "packExtend": {
+     "animationName": "syn_packExtend",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "packStow": {
+     "animationName": "syn_packStow",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "standUpFaceDown": {
+     "animationName": "syn_standUpFaceDown",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "standUpFaceUp": {
+     "animationName": "syn_standUpFaceUp",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "JumpFwdStart": {
+     "animationName": "syn_JumpFwdStart",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "JumpFwdEnd": {
+     "animationName": "syn_JumpFwdEnd",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "JumpStillStart": {
+     "animationName": "syn_JumpStillStart",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "JumpStillEnd": {
+     "animationName": "syn_JumpStillEnd",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "swimIdle": {
+     "animationName": "syn_swimIdle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "swimFwd": {
+     "animationName": "syn_swimFwd",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "swimUpFaceDown": {
+     "animationName": "syn_swimUpFaceDown",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "swimUpFaceUp": {
+     "animationName": "syn_swimUpFaceUp",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkLowGee": {
+     "animationName": "syn_walkLowGee",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkLowGeeSuspendedLeft": {
+     "animationName": "syn_walkLowGeeSuspendedLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkLowGeeSuspendedRight": {
+     "animationName": "syn_walkLowGeeSuspendedRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkLowGeeLeft": {
+     "animationName": "syn_walkLowGeeLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "walkLowGeeRight": {
+     "animationName": "syn_walkLowGeeRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderGrabGrounded": {
+     "animationName": "syn_ladderGrabGrounded",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderGrabSuspended": {
+     "animationName": "syn_ladderGrabSuspended",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderIdle": {
+     "animationName": "syn_ladderIdle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderClimb": {
+     "animationName": "syn_ladderClimb",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderDescend": {
+     "animationName": "syn_ladderDescend",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderPushOff": {
+     "animationName": "syn_ladderPushOff",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderRelease": {
+     "animationName": "syn_ladderRelease",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderLeanFwd": {
+     "animationName": "syn_ladderLeanFwd",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderLeanBack": {
+     "animationName": "syn_ladderLeanBack",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderLeanLeft": {
+     "animationName": "syn_ladderLeanLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "ladderLeanRight": {
+     "animationName": "syn_ladderLeanRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "flagPlant": {
+     "animationName": "syn_flagPlant",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "seatIdle": {
+     "animationName": "syn_seatIdle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "clamber": {
+     "animationName": "syn_clamber",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "chuteIdle": {
+     "animationName": "syn_chuteIdle",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "chuteLeanForward": {
+     "animationName": "syn_chuteLeanForward",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "chuteLeanBackward": {
+     "animationName": "syn_chuteLeanBackward",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "chuteLeanLeft": {
+     "animationName": "syn_chuteLeanLeft",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "chuteLeanRight": {
+     "animationName": "syn_chuteLeanRight",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_a": {
+     "animationName": "syn_idle_a",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_b": {
+     "animationName": "syn_idle_b",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_c": {
+     "animationName": "syn_idle_c",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_d": {
+     "animationName": "syn_idle_d",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_f": {
+     "animationName": "syn_idle_f",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_g": {
+     "animationName": "syn_idle_g",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "idle_i": {
+     "animationName": "syn_idle_i",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "controlpanel_a": {
+     "animationName": "syn_controlpanel_a",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "controlpanel_b": {
+     "animationName": "syn_controlpanel_b",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "controlpanel_c": {
+     "animationName": "syn_controlpanel_c",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "rockSample": {
+     "animationName": "syn_rockSample",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weld": {
+     "animationName": "syn_weld",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weldGunDraw": {
+     "animationName": "syn_weldGunDraw",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weldGunPutAway": {
+     "animationName": "syn_weldGunPutAway",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weldGunLift": {
+     "animationName": "syn_weldGunLift",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weldSuspended": {
+     "animationName": "syn_weldSuspended",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "playingGolf": {
+     "animationName": "syn_playingGolf",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "smashBanana": {
+     "animationName": "syn_smashBanana",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "spinWingnut": {
+     "animationName": "syn_spinWingnut",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weld_aim_up": {
+     "animationName": "syn_weld_aim_up",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    },
+    "weld_aim_down": {
+     "animationName": "syn_weld_aim_down",
+     "hasJpVariant": true,
+     "scaleWithGravity": false,
+     "speedAt1Gee": 1.0,
+     "start": 0.0,
+     "end": 1.0,
+     "layer": 0,
+     "weight": 1.0,
+     "CutAnimationTime": 0.0,
+     "startExpressionTime": 0.0
+    }
+   }
+  }
+ }
+}

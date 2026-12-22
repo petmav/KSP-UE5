@@ -422,11 +422,13 @@ add_library(kspcore STATIC
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp
     capi/kspcore_fx.cpp
+    capi/kspcore_eva.cpp
     capi/kspcore_camera.cpp
     capi/kspcore_view.cpp
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
+    host/eva_host.cpp
     host/part_window.cpp
     host/part_model_host.cpp
     host/fx_host.cpp

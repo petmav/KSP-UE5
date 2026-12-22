@@ -20,6 +20,7 @@
 
 #include "engine_thrust_transforms.hpp"
 #include "host_internal.hpp"
+#include "eva_host.hpp"
 #include "mission_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
@@ -521,6 +522,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<EngineModels> engines;
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
     std::unique_ptr<FxHost> fxHost;                         // WP-UE-16b: effects (before `models` in destruction order)
+    std::unique_ptr<EvaHost> eva;                           // WP-32b: kerbals outside the ship
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
     FlightInputHandler fih;
     FrameStagingHost stagingHost;
@@ -844,6 +846,7 @@ GameHost::Impl::Flight::~Flight() {
     FlightGlobals::ResetSpeedModesForTests();
     owned.clear();
     Vessel::SpawnedVessels().clear();
+    eva.reset();  // after the kerbals' parts, before the bubble
     wheels.reset();
     models.reset();
     kscHost.reset();
@@ -887,6 +890,7 @@ GameHost::Impl::Flight::~Flight() {
 // pose is that of the moment the vessel's bodies are built: a cover moved later keeps its colliders until they are rebuilt.
 std::vector<ColliderProxy> GameHost::Impl::Flight::ClampColliders(const Part& part, const std::function<std::vector<ColliderProxy>(const Part&)>& prefab) {
     Part& p = const_cast<Part&>(part);
+    if (std::vector<ColliderProxy> kerbal; eva && eva->Colliders(part, kerbal)) return kerbal;  // WP-32b
     const auto* clamp = dynamic_cast<const LaunchClamp*>(p.FindModuleOfClass("LaunchClamp"));
     if (clamp == nullptr && p.FindModuleOfClass("ModuleDockingNode") == nullptr) return prefab(part);
     if (const std::shared_ptr<mu::PartModelRig> rig = models ? models->LiveRig(p) : nullptr; rig && rig->Valid()) {
@@ -940,6 +944,7 @@ void GameHost::Impl::Flight::Compose() {
     const std::string root = cfg.gameRoot;
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
     bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) { return ClampColliders(p, prefab); };
+    bubbleOptions.vessel.mutableColliders = [this](const Part& p) { return eva && eva->HasMovingColliders(p); };  // WP-32b
     bubble = std::make_unique<PhysicsBubble>(*world, bubbleOptions);
     bubble->FlightIntegrators().kernel = AeroKernel::SoA;  // bit for bit the exact port's results (WP-20d's gates), 2.2 times as fast
     bubble->Install();
@@ -992,6 +997,22 @@ void GameHost::Impl::Flight::Compose() {
     fih.Awake();
     fih.Start();
     bubble->SetFlightInputHandler(&fih);
+    // WP-32b: kerbals outside; nothing runs before the first one
+    EvaHostScene es;
+    es.bubble = bubble.get();
+    es.partShapes = [this](Part& p) {
+        const std::shared_ptr<mu::PartModelRig> rig = models->LiveRig(p);
+        return rig && rig->Valid() ? rig->Colliders() : colliders->Shapes(p);
+    };
+    es.screenMessage = [this](const std::string& text, float duration) { im.MissionScreenMessage(text, duration); };
+    es.camera = [this] { return camera.get(); };
+    es.mapShown = [this] { return MapShown(); };
+    es.beginEffects = [this](Vessel& v) {
+        fxHost->BeginParts(v);
+        fxHost->InitializeParts(v);
+    };
+    es.extractionRoot = cfg.extractionRoot;
+    eva = std::make_unique<EvaHost>(std::move(es));
 }
 
 // PQS sphere of Kerbin around the KSC, the KSC colliders at the sandbox facility levels, PSystemSetup's launch sites
@@ -1539,6 +1560,7 @@ void GameHost::Impl::Flight::FixedUpdateScript() {
     tw.FixedUpdate();  // TimeWarp.FixedUpdate (:405), trace seq 19
     KSP_FRAME_LAP("fixed: planetarium, warp");
     bubble->FixedUpdate();
+    eva->AfterFixedUpdate();  // WP-32b: OnCollision* / OnTrigger* of the kerbals outside
     KSP_FRAME_LAP("fixed: physics bubble");
     if (deltaV) deltaV->FlightFixedUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:234
     KSP_FRAME_LAP("fixed: delta-v");
@@ -1629,6 +1651,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     }
     KSP_FRAME_LAP("update: input, commands, warp");
     bubble->Update();
+    eva->Update(im.unscaledDeltaTime);  // WP-32b: KerbalEVA.Update
     im.missions->Update();  // MissionSystem.Update (MissionSystem.cs:133): nothing without a mission
     SyncVesselComponents();
     KSP_FRAME_LAP("update: physics bubble");
@@ -1648,6 +1671,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
     // the same pass: StageManager's SortIconsSequence and cooldownSeparation (StageManager.cs:1150, :1308)
     if (stageManager) stageManager->Tick(static_cast<double>(Time::deltaTime));
+    eva->ResumeAfterUpdate();  // the same pass: the kerbals' coroutines (WP-32b)
     tw.ResumeAfterUpdate();  // the same pass: autoWarpTo's `yield return null` (TimeWarp.cs:812), CancelAutoWarp's DelayedCallback (:729)
     KSP_FRAME_LAP("update: staging, mouse coroutines");
     models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
@@ -1656,6 +1680,7 @@ void GameHost::Impl::Flight::UpdateScript() {
 void GameHost::Impl::Flight::LateUpdateScript() {
     KSP_FRAME_LAP("loop: animations, coroutines");
     bubble->LateUpdate();
+    eva->LateUpdate();  // WP-32b
     ModuleDockingNode::UpdateAll(true);  // ModuleDockingNode.cs:1301, ModuleGrappleNode.cs:500
     ModuleGrappleNode::UpdateAll(true);
     KSP_FRAME_LAP("late: physics bubble");
@@ -1735,6 +1760,11 @@ void GameHost::Impl::MissionInLaunchWorld(const std::function<void()>& fn) {
 }
 
 MissionHost& GameHost::Missions() { return *impl_->missions; }
+
+EvaHost& GameHost::Eva() {
+    if (!impl_->flight || !impl_->flight->eva) throw std::logic_error("no flight is running");
+    return *impl_->flight->eva;
+}
 
 bool GameHost::StartMission(const std::string& folder, int type, int flags) {
     try {

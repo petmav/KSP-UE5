@@ -429,6 +429,7 @@ void VesselPhysics::BuildClusters(const std::vector<PartPhysicsState>& states) {
                     case ShapeKind::ConvexHull: ch.shape = ShapeDesc::ConvexHull(box.hull); break;
                     default: ch.shape = ShapeDesc::Box(box.halfExtents); break;
                 }
+                ch.shape.material = box.material;  // WP-32b
                 ch.position = (r.localPos + r.rot0 * Vector3d(box.center)).ToVector3f();
                 ch.rotation = (r.rot0 * QuaternionD(box.rotation)).ToQuaternionf();
                 ch.userData = static_cast<uint32_t>(i);
@@ -1053,6 +1054,18 @@ void VesselPhysics::TranslatePartCluster(Part& part, const Vector3d& deltaPhysic
     world_->SetPosition(c.body, world_->GetPosition(c.body) + deltaPhysics);
     CacheClusterStates();
     SyncPartTransforms();
+}
+
+// WP-32b: Transform.position / rotation of the part written by a script
+void VesselPhysics::SetPartPose(Part& part, const Vector3d& position, const QuaternionD& rotation) {
+    const int i = PartIndex(part);
+    if (i < 0) return;
+    ClusterRec& c = clusters_[static_cast<size_t>(parts_[static_cast<size_t>(i)]->cluster)];
+    if (c.body == kInvalidBody) return;
+    const QuaternionD turn = rotation * QuaternionD::Inverse(PartRotationNow(i));
+    const Vector3d arm = world_->GetPosition(c.body) - PartPositionNow(i);
+    world_->SetPositionAndRotation(c.body, position + turn * arm, turn * world_->GetRotation(c.body));
+    CacheClusterStates();
 }
 
 Vector3d VesselPhysics::ClusterSupportForce(size_t cluster) const { return cluster < supportF_.size() ? supportF_[cluster] : Vector3d(); }

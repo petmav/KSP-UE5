@@ -33,10 +33,7 @@ using KSP::Localization::Localizer;
 
 namespace {
 NullReferenceException Nre() { return NullReferenceException("Object reference not set to an instance of an object"); }
-void Post(const std::string& text, float duration) {
-    EvaEnvironment::postedMessages.push_back(text);
-    if (EvaEnvironment::postScreenMessage) EvaEnvironment::postScreenMessage(text, duration, 1);
-}
+void Post(const std::string& text, float duration) { EvaEnvironment::Post(text, duration); }
 }  // namespace
 
 // ============================================================================================ EVA propellant / pack models

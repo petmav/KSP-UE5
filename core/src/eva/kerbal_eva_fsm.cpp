@@ -932,7 +932,7 @@ void KerbalEVA::SetupFSMEvents2() {
     On_semi_deploy_parachute = NewEvent("Semi-Deploy Parachute");
     On_semi_deploy_parachute->OnCheckCondition = COND({
         if (evaChute != nullptr && evaChute->isEnabled && evaChute->deploymentState == ModuleParachute::deploymentStates::STOWED && Key(EvaKey::ChuteDeploy, KeyQuery::Held) && VesselUnderControl()) {
-            if (JetpackDeployed()) EvaEnvironment::postedMessages.push_back(Localizer::Format("#autoLOC_8004227"));
+            if (JetpackDeployed()) EvaEnvironment::Post(Localizer::Format("#autoLOC_8004227"), 4.0f);
             else evaChute->Deploy();
         }
         return false;

@@ -127,6 +127,8 @@ struct ColliderProxy {
     bool noInertia = false;
     // WP-29f: ModuleWheelDamage.impactDamageCollider (the collider on the node impactDamageColliderName under the undamaged wheel transform)
     bool impactDamage = false;
+    // WP-32b: the collider's PhysicMaterial (KerbalEVA.ResetPhysicMaterial, KerbalEVA.cs:7272); null = the world's default material, as before
+    std::shared_ptr<const PhysicMaterialDesc> material;
 };
 // The spike's proxy (core/spikes/jolt/src/craft_model.cpp): the box of the part's first drag cube (DragCube center / size), half
 // extents at least 0.05 m; a part without drag cubes gets a 0.5 m cube at its origin.
@@ -525,6 +527,10 @@ public:
     // velocity kept). Both refresh the cluster caches and the part transforms.
     void TranslatePartCluster(Part& part, const Vector3d& deltaPhysics);
     void SetPartVelocity(Part& part, const Vector3d& v);
+    // WP-32b: a script wrote the part's Transform (KerbalEVA: correctGroundedRotation, correctLadderPosition ...); Unity hands it to the
+    // Rigidbody before the next step. The part's cluster moves rigidly so that the part transform is (position, rotation) in the physics frame;
+    // velocities are kept, the part transforms are left as the script wrote them.
+    void SetPartPose(Part& part, const Vector3d& position, const QuaternionD& rotation);
     // WP-20f: `part.rb.angularVelocity = w` (VesselSAS.KillAngularVelocity): the angular velocity of the part's cluster, its centre-of-mass
     // velocity kept (Unity's Rigidbody.angularVelocity setter); physics axes. Refreshes the cluster caches.
     void SetPartAngularVelocity(Part& part, const Vector3d& w);
