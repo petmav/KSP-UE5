@@ -356,3 +356,21 @@
 2026-12-22 23:38:58  headless automation tests                         33.7 s  rc=0
 2026-12-22 23:39:34  headless automation tests                         34.3 s  rc=0
 2026-12-22 23:39:55  fly Kerbal X.craft                                20.8 s  exit=0
+2026-12-23 05:10:39  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     789.0 s  rc=0
+2026-12-23 05:24:16  base KspUe5                                      803.4 s  rc=255
+2026-12-23 05:36:53  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     726.8 s  rc=6
+2026-12-23 05:38:48  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      83.6 s  rc=6
+2026-12-23 05:39:43  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      23.1 s  rc=6
+2026-12-23 05:42:59  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     165.0 s  rc=0
+2026-12-23 05:43:17  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     168.9 s  rc=0
+2026-12-23 05:45:00  ours1 KspUe5.FlightScreen                        120.8 s  rc=255
+2026-12-23 05:45:01  ours1 KspUe5.FlightScreen                        103.1 s  rc=255
+2026-12-23 05:45:24  ours1 KspUe5.Hud.FlightReadouts                   23.0 s  rc=0
+2026-12-23 05:45:45  ours1 KspUe5.Map.Flight                           20.3 s  rc=0
+2026-12-23 05:49:50  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      87.8 s  rc=0
+2026-12-23 05:52:22  ours2 KspUe5.FlightScreen                        151.2 s  rc=0
+2026-12-23 05:59:33  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     226.1 s  rc=0
+2026-12-23 05:59:54  ours2 KspUe5.Map.Flight                          451.1 s  rc=-1
+2026-12-23 06:08:09  pics KspUe5.FlightScreen                         516.3 s  rc=0
+2026-12-23 06:11:11  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      38.0 s  rc=0
+2026-12-23 06:17:41  pics2 KspUe5.FlightScreen                        389.3 s  rc=0
