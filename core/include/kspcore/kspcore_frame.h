@@ -82,14 +82,17 @@ int kspcore_input_set_frame(kspcore_sim* sim, const kspcore_input_frame* input);
 #define KSPCORE_CMD_THROTTLE 4            /* d0: 0..1 (FlightInputHandler.state.mainThrottle) */
 #define KSPCORE_CMD_TIME_WARP_INDEX 5     /* i0: rate index, i1: 0 = on-rails (high) / 1 = physics (low) mode */
 #define KSPCORE_CMD_ACTION_GROUP 6        /* i0: KSPActionGroup bit value to toggle */
-#define KSPCORE_CMD_SET_ACTIVE_VESSEL 7   /* i0: vessel id of the snapshot */
+#define KSPCORE_CMD_SET_ACTIVE_VESSEL 7   /* i0: vessel id of the snapshot. KSP's "Switch To" of the map (FocusObject.cs:46): refused with a
+                                             SCREEN_MESSAGE as FlightGlobals.SetActiveVessel refuses; an unloaded vessel restarts the flight
+                                             scene (SCENE_LOAD_REQUESTED). The [ and ] keys of the input frame are read by core. */
 #define KSPCORE_CMD_MAP_VIEW 8            /* i0: 1 enter, 0 leave (MapView.EnterMapView / ExitMapView; the cameras switch, WP-UE-03) */
 #define KSPCORE_CMD_QUICKSAVE 9
 #define KSPCORE_CMD_QUICKLOAD 10
 #define KSPCORE_CMD_REVERT_TO_LAUNCH 11
 #define KSPCORE_CMD_LOAD_SCENE 12         /* i0: GameScenes (quit to the main menu, space centre ...) */
 #define KSPCORE_CMD_PAUSE 13              /* i0: 1 pause, 0 resume (FlightDriver.SetPause) */
-#define KSPCORE_CMD_PART_EVENT 14         /* i0: part id, text: event name (Part Action Window buttons) */
+#define KSPCORE_CMD_PART_EVENT 14         /* i0: part id, text: event name (Part Action Window buttons, kspcore_part_window), i1: the item's
+                                             module_index + 1, or 0 for the first module that shows the event */
 
 typedef struct kspcore_command {
     uint32_t struct_size;
@@ -276,11 +279,12 @@ typedef struct kspcore_camera_state {
 #define KSPCORE_EVENT_VESSEL_SWITCHED 4      /* id = new active vessel id, a = previous vessel id */
 #define KSPCORE_EVENT_PART_DIED 5            /* id = part id, a = vessel id (FX, audio) */
 #define KSPCORE_EVENT_PART_EXPLODED 6        /* id = part id, a = vessel id, d[0..2] = position relative to the dominant body */
-#define KSPCORE_EVENT_STRUCTURE_CHANGED 7    /* id = vessel id (decouple, dock, part lost): the shell rebuilds its part actors */
+#define KSPCORE_EVENT_STRUCTURE_CHANGED 7    /* id = vessel id: its parts differ from the last snapshot's (decouple, dock, part lost) */
 #define KSPCORE_EVENT_FRAME_CHANGE 8         /* a = old kind, b = new kind, d[0..2] = old-to-new origin offset, d[3..6] = rotation (x y z w) */
 #define KSPCORE_EVENT_FLOATING_ORIGIN_REBASE 9 /* informational, d[0..2] = the offset core moved its world by */
 #define KSPCORE_EVENT_SCREEN_MESSAGE 10      /* text, d[0] = duration seconds, a = position (ScreenMessageStyle) */
-#define KSPCORE_EVENT_SOUND_CUE 11           /* text = cue name, id = part id, d[0] = volume */
+#define KSPCORE_EVENT_SOUND_CUE 11           /* text = cue name, id = part id (0: none), d[0] = volume. Only the sounds of the UI: the parts'
+                                                own sounds are kspcore_fx.h's. Cues: "nextStageClip", "cannotSeparateClip" (StageManager.cs) */
 #define KSPCORE_EVENT_SCENE_LOADED 12        /* a = GameScenes core finished starting */
 
 typedef struct kspcore_event {
@@ -356,6 +360,33 @@ typedef struct kspcore_collider_proxy {
 /* Writes at most `capacity` proxies of the part with the snapshot id `part_id` and returns how many the part has (capacity 0 sizes the
  * buffer). 0 for an unknown or unloaded part and outside a flight scene. */
 size_t kspcore_part_collider_proxies(kspcore_sim* sim, uint32_t part_id, kspcore_collider_proxy* out, size_t capacity);
+
+/* ---- the part action window (view data only) ------------------------------------------------------------------------------ */
+
+#define KSPCORE_PART_ITEM_EVENT 1 /* a button: press it with KSPCORE_CMD_PART_EVENT */
+#define KSPCORE_PART_ITEM_FIELD 2 /* a value */
+
+#define KSPCORE_PART_ITEM_GROUP_COLLAPSED 1u /* the group starts collapsed */
+
+typedef struct kspcore_part_window_item {
+    uint32_t struct_size;
+    int32_t kind;         /* KSPCORE_PART_ITEM_* */
+    int32_t module_index; /* index in the part's module list */
+    uint32_t flags;       /* KSPCORE_PART_ITEM_GROUP_COLLAPSED */
+    const char* module_name;
+    const char* name;          /* KSPField / KSPEvent name */
+    const char* gui_name;      /* localised */
+    const char* group_name;    /* "" without a group */
+    const char* group_title;   /* the group's localised title */
+    const char* value_text;    /* fields: the value formatted as the window shows it, with its units; "" for events */
+    const char* control;       /* "Button" for events, else KSP's UI_Control class ("UI_Label", "UI_Toggle", "UI_FloatRange", ...) */
+} kspcore_part_window_item;
+
+/* What KSP's flight window of the part with the snapshot id `part_id` lists now (UIPartActionWindow: the modules' fields, then their
+ * events, under KSP's activity, range, control and lock rules). Writes at most `capacity` items, each with struct_size set by the library,
+ * and returns how many there are (capacity 0 sizes the buffer). The strings are valid until the next call of this function or the end of
+ * the scene. 0 for an unknown or unloaded part and outside a flight scene. */
+size_t kspcore_part_window(kspcore_sim* sim, uint32_t part_id, kspcore_part_window_item* out, size_t capacity);
 
 #ifdef __cplusplus
 }
