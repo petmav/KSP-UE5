@@ -225,6 +225,134 @@ static void delta_v(kspcore_sim* sim, const char* csv) {
     printf("delta-v: %d stages, total vac %.17g, actual %.17g\n", rows, sv->total_dv_vac, sv->total_dv_actual);
 }
 
+static void print_markers(const kspcore_target_view* tv) {
+    uint32_t i;
+    for (i = 0; i < tv->marker_count; ++i)
+        printf("  target marker %d sep %.3f km [%s | %s | %s | %s]\n", tv->markers[i].kind, tv->markers[i].separation,
+               tv->markers[i].header, tv->markers[i].line1, tv->markers[i].line2, tv->markers[i].line3);
+}
+
+static int has_marker(const kspcore_target_view* tv, int kind) {
+    uint32_t i;
+    for (i = 0; i < tv->marker_count; ++i)
+        if (tv->markers[i].kind == kind) return 1;
+    return 0;
+}
+
+/* WP-UE-04c: the burn read-outs and the target markers of the hosted flight (their values are gated by the unit tests; here the
+ * wiring: the maneuver node at UT + 600 s with 4,000 m/s of the caller, a second node, a body target, a vessel target) */
+static void burn_and_target(kspcore_sim* sim) {
+    const kspcore_burn_view* bv;
+    const kspcore_target_view* tv;
+    const kspcore_maneuver_view* nodes = NULL;
+    const kspcore_orbit_view* orbits = NULL;
+    uint32_t i, n;
+    int mun_line = 0;
+    double start_in, node_in;
+
+    bv = kspcore_view_burn(sim);
+    CHECK(bv != NULL && bv->valid == 1 && bv->struct_size == sizeof *bv && bv->shown == 1);
+    printf("burn: %d%% estimated %.2f s start in %.2f s gauge %.1f/%.1f red %d markers %u [%s] [%s] [%s]\n", bv->burn_before_percent,
+           bv->estimated_burn_time, bv->start_burn_in, bv->gauge_value, bv->gauge_max, bv->red_gauge_active, bv->marker_count,
+           bv->burn_time_text, bv->node_time_text, bv->start_burn_text);
+    CHECK(bv->burn_before_percent == 50 && bv->gauge_max == 4000.0f && bv->gauge_value > 3999.0f && bv->estimated_burn_time > 0.0);
+    CHECK(kspcore_view_maneuvers(sim, &nodes) == 1);
+    node_in = nodes[0].time_to;
+    CHECK(fabs(bv->start_burn_in - (node_in - bv->start_burn_time)) < 0.1 && bv->start_burn_time > 0.0);
+    CHECK(bv->warp_to_enabled == 1 && bv->dismiss_shown == 1 && bv->accept_shown == 0 && bv->marker_count >= 1);
+    start_in = bv->start_burn_in;
+    command(sim, KSPCORE_CMD_BURN_PERCENT, -1, 0, 0.0);
+    frames(sim, 1);
+    bv = kspcore_view_burn(sim);
+    CHECK(bv->burn_before_percent == 40 && bv->start_burn_in > start_in - 1.0);
+    command(sim, KSPCORE_CMD_BURN_PERCENT, 1, 0, 0.0);
+    command(sim, KSPCORE_CMD_BURN_EXTENDED, 1, 0, 0.0);
+    frames(sim, 1);
+    bv = kspcore_view_burn(sim);
+    CHECK(bv->burn_before_percent == 50 && bv->start_burn_shown == 1 && bv->percent_buttons_enabled == 1);
+    command(sim, KSPCORE_CMD_BURN_EXTENDED, 0, 0, 0.0);
+    /* a second node behind the first: nothing changes while the first is the nearer one */
+    command(sim, KSPCORE_CMD_MANEUVER_ADD, 0, 0, kspcore_snapshot(sim)->frame.ut + 2000.0);
+    frames(sim, 2);
+    CHECK(kspcore_view_maneuvers(sim, &nodes) == 2 && kspcore_view_burn(sim)->shown == 1);
+    command(sim, KSPCORE_CMD_MANEUVER_REMOVE, 1, 0, 0.0);
+    command(sim, KSPCORE_CMD_MANEUVER_SET_DV, 0, 2, 860.0);
+    frames(sim, 3);
+
+    /* the Mun as target */
+    tv = kspcore_view_target(sim);
+    CHECK(tv != NULL && tv->valid == 1 && tv->target_body_id == -1 && tv->marker_count == 0);
+    command(sim, KSPCORE_CMD_SET_TARGET_BODY, 2, 0, 0.0);
+    frames(sim, 3);
+    tv = kspcore_view_target(sim);
+    printf("target body %d, %u markers, navball target %d/%d speed mode %u\n", tv->target_body_id, tv->marker_count,
+           kspcore_view_navball(sim)->markers[KSPCORE_MARKER_TARGET].active, kspcore_view_navball(sim)->markers[KSPCORE_MARKER_ANTITARGET].active,
+           kspcore_view_readouts(sim)->speed_mode);
+    print_markers(tv);
+    CHECK(tv->target_body_id == 2);
+    CHECK(has_marker(tv, KSPCORE_TARGET_ASCENDING_NODE) || has_marker(tv, KSPCORE_TARGET_DESCENDING_NODE));
+    n = kspcore_view_orbits(sim, &orbits);
+    for (i = 0; i < n; ++i) {
+        CHECK(orbits[i].ap_visible == 0 && orbits[i].pe_visible == 0);
+        if (orbits[i].body_id == 2) mun_line = orbits[i].line_active && orbits[i].line_opacity == 1.0f && orbits[i].icon_visible;
+    }
+    CHECK(mun_line);
+    command(sim, KSPCORE_CMD_CLEAR_TARGET, 0, 0, 0.0);
+    frames(sim, 2);
+    CHECK(kspcore_view_target(sim)->target_body_id == -1 && kspcore_view_target(sim)->marker_count == 0);
+
+}
+
+/* WP-UE-04c: a dropped stage that is still loaded as target (right after stage_through), and the vessel type filter on it. The
+ * hosted flight gives a vessel made by staging no orbit (semi-major axis 0, obt_velocity 0), so the values of its markers and
+ * relative speed are printed, not checked. */
+static void vessel_target(kspcore_sim* sim) {
+    const kspcore_target_view* tv;
+    const kspcore_orbit_view* orbits = NULL;
+    const kspcore_snapshot_view* s;
+    uint32_t i, n, debris = 0;
+
+    command(sim, KSPCORE_CMD_MAP_VIEW, 1, 0, 0.0);
+    frames(sim, 3);
+    s = kspcore_snapshot(sim);
+    for (i = 0; i < s->vessel_count; ++i) {
+        printf("  vessel %d flags %u situation %d alt %.0f\n", s->vessels[i].id, s->vessels[i].flags, s->vessels[i].situation, s->vessels[i].altitude);
+        if (s->vessels[i].id != s->frame.active_vessel_id && (s->vessels[i].flags & KSPCORE_VESSEL_LOADED) && s->vessels[i].situation != 1)
+            debris = s->vessels[i].id;
+    }
+    CHECK(debris != 0);
+    command(sim, KSPCORE_CMD_SET_TARGET_VESSEL, (int)debris, 0, 0.0);
+    frames(sim, 4);
+    tv = kspcore_view_target(sim);
+    printf("target vessel %d, %u markers, speed mode %u '%s', navball target %d/%d\n", tv->target_vessel_id, tv->marker_count,
+           kspcore_view_readouts(sim)->speed_mode, kspcore_view_readouts(sim)->speed_text,
+           kspcore_view_navball(sim)->markers[KSPCORE_MARKER_TARGET].active, kspcore_view_navball(sim)->markers[KSPCORE_MARKER_ANTITARGET].active);
+    print_markers(tv);
+    CHECK(tv->target_vessel_id == (int32_t)debris);
+    CHECK(kspcore_view_navball(sim)->markers[KSPCORE_MARKER_TARGET].active || kspcore_view_navball(sim)->markers[KSPCORE_MARKER_ANTITARGET].active);
+    command(sim, KSPCORE_CMD_CYCLE_SPEED_MODE, 0, 0, 0.0);
+    command(sim, KSPCORE_CMD_CYCLE_SPEED_MODE, 0, 0, 0.0);
+    frames(sim, 2);
+    printf("speed mode %u '%s' %s\n", kspcore_view_readouts(sim)->speed_mode, kspcore_view_readouts(sim)->speed_title,
+           kspcore_view_readouts(sim)->speed_text);
+    /* the vessel type filter: the debris leaves the map unless it is the target */
+    command(sim, KSPCORE_CMD_CLEAR_TARGET, 0, 0, 0.0);
+    frames(sim, 2);
+    CHECK(kspcore_view_target(sim)->target_vessel_id == 0 && kspcore_view_target(sim)->marker_count == 0);
+    n = kspcore_view_orbits(sim, &orbits);
+    for (i = 0; i < n; ++i)
+        if (orbits[i].vessel_id == (int32_t)debris) CHECK(orbits[i].icon_visible == 0 && orbits[i].line_active == 0);
+    CHECK((kspcore_view_target(sim)->map_filter & KSPCORE_FILTER_DEBRIS) == 0);
+    command(sim, KSPCORE_CMD_MAP_FILTER_TOGGLE, KSPCORE_FILTER_DEBRIS, 0, 0.0);
+    frames(sim, 2);
+    CHECK((kspcore_view_target(sim)->map_filter & KSPCORE_FILTER_DEBRIS) != 0);
+    n = kspcore_view_orbits(sim, &orbits);
+    for (i = 0; i < n; ++i)
+        if (orbits[i].vessel_id == (int32_t)debris) CHECK(orbits[i].icon_visible == 1 && orbits[i].line_active == 0); /* debris line: hover only */
+    command(sim, KSPCORE_CMD_MAP_VIEW, 0, 0, 0.0);
+    frames(sim, 1);
+}
+
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     kspcore_sim* sim;
@@ -257,6 +385,7 @@ int main(int argc, char** argv) {
 
     launch(sim, argv[5]);
     stage_through(sim);
+    vessel_target(sim);
 
     /* a new game: the roster hands out its first kerbals again, so the pod has a pilot (without one there is no SAS) */
     CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "host_gate_2") == 1);
@@ -333,6 +462,8 @@ int main(int argc, char** argv) {
         if (patches[i].end_transition == 3) escape = (patches[i].nodes_visible & KSPCORE_PATCH_NODE_END) != 0 && patches[i].next_body_id == 0;
     }
     CHECK(escape); /* the SOI marker of the planned escape, into the Sun's sphere */
+    burn_and_target(sim);
+
     command(sim, KSPCORE_CMD_MANEUVER_REMOVE, 0, 0, 0.0);
     frames(sim, 2);
     CHECK(kspcore_view_maneuvers(sim, &nodes) == 0);

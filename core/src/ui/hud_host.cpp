@@ -5,11 +5,18 @@
 
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/cameras/planetarium_camera.hpp"
+#include "ksp/career/game_variables.hpp"
+#include "ksp/career/upgradeables.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/core/frame_profile.h"
 #include "ksp/core/unity_time.hpp"
+#include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
+#include "ksp/input/input_lock_manager.hpp"
+#include "ksp/localization/localizer.hpp"
+#include "ksp/orbit/maneuver_node.hpp"
+#include "ksp/orbit/time_warp.hpp"
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
 #include "ksp/orbit/patched_conic_solver.hpp"
@@ -17,9 +24,13 @@
 #include "ksp/resources/part_resource_library.hpp"
 #include "ksp/resources/part_resource_list.hpp"
 #include "ksp/resources/part_set.hpp"
+#include "ksp/save/save_environment.hpp"
 #include "ksp/staging/stage_manager.hpp"
+#include "ksp/ui/body_target.hpp"
+#include "ksp/ui/map_view_filter.hpp"
 #include "ksp/vessel/action_group_list.hpp"
 #include "ksp/vessel/delta_v.hpp"
+#include "ksp/vessel/discovery_info.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_view.h"
@@ -46,6 +57,13 @@ void ResetScene(HudState& h) {
     h.resources = KSP::UI::Screens::ResourceDisplay{};
     h.resourceListKey.clear();
     h.lastRealTime = InputEnvironment::realtimeSinceStartup;
+    h.burn.Awake(GameSettings::DELTAV_BURN_PERCENTAGE);
+    h.burnVesselId = 0;
+    h.targeter.Release();
+    h.targetMarkers.clear();
+    h.lineOpacity.clear();
+    SaveEnvironment& env = SaveEnvironment::Current();
+    env.mapViewFilteringVesselTypeFilter = FilterStateAtStart(env.mapViewFilteringVesselTypeFilter);  // MapViewFiltering.Start
 }
 
 // The published values of one orbit, from an OrbitRendererBase whose UpdateSpline ran on it (OrbitRendererBase.cs:217 LateUpdate).
@@ -67,15 +85,72 @@ OrbitLine Line(const OrbitRendererBase& r, const Orbit& orbit, const Vector3d& c
     o.pe = r.peNodeWorldPosition(orbit, ref) - centre;
     o.an = r.ascNodeWorldPosition(orbit) - centre;
     o.dn = r.descNodeWorldPosition(orbit) - centre;
-    constexpr int kDrawAllIcons = 3;  // MapViewFiltering / DiscoveryInfo are not ported: every icon type on, everything known
-    o.apVisible = OrbitRendererBase::apIconVisible(orbit, true, true, kDrawAllIcons);
-    o.peVisible = OrbitRendererBase::peIconVisible(orbit, ref, true, true, kDrawAllIcons);
     captions.Update(orbit);
     o.apCaption = captions.ap;
     o.peCaption = captions.pe;
     o.anCaption = captions.an;
     o.dnCaption = captions.dn;
     return o;
+}
+
+// the flight map's renderers keep drawIcons = OBJ (OrbitRendererBase.cs:103, Vessel.cs:2287)
+constexpr int kDrawObjectIcon = 1;
+
+// what OrbitRenderer.LateUpdate decides for one orbit while the map is shown (OrbitRendererBase.cs:241, OrbitRenderer.cs:56)
+void RendererState(HudState& h, OrbitLine& line, const Orbit& orbit, Vessel* v, const CelestialBody* body, bool map) {
+    if (!map) return;
+    Vessel* active = FlightGlobals::ActiveVessel;
+    ITargetable* target = FlightGlobals::VesselTarget();
+    const bool focused = target != nullptr && (v != nullptr ? target->GetVessel() == v
+                                                            : target->GetOrbit() == &orbit);
+    const bool passes = v == nullptr || CheckVesselAgainstFilter(*v);
+    const bool debris = v != nullptr && v->vesselType == VesselType::Debris && !focused;
+    const uint64_t key = v != nullptr ? v->persistentId : (1ull << 40) | static_cast<uint64_t>(body->flightGlobalsIndex);
+    float& opacity = h.lineOpacity.try_emplace(key, 1.0f).first->second;
+    const PlanetariumCamera* cam = PlanetariumCamera::fetch;
+    if (!debris && passes && cam != nullptr && cam->target != nullptr) {
+        OpacityInput in;
+        in.isActiveVessel = v != nullptr && v == active;
+        in.isFocused = focused;
+        CelestialBody* focus = cam->target->celestialBody != nullptr ? cam->target->celestialBody
+                               : cam->target->vessel != nullptr ? cam->target->vessel->mainBody()
+                                                                : nullptr;
+        const CelestialBody* sun = Planetarium::fetch != nullptr ? Planetarium::fetch->Sun : nullptr;
+        in.renderable = focus != nullptr && sun != nullptr && IsRenderableOrbit(orbit, *focus, *sun);
+        in.landed = v != nullptr && v->LandedOrSplashed();
+        in.cameraDistance = cam->Distance();
+        in.bodyRadius = orbit.referenceBody->Radius;
+        in.semiMajorAxis = orbit.semiMajorAxis;
+        in.deltaTime = Time::deltaTime;
+        if (body != nullptr) {
+            const auto it = h.bodyCamRatios.find(body->flightGlobalsIndex);
+            line.opacityKnown = it != h.bodyCamRatios.end();
+            if (line.opacityKnown) {
+                in.lower = it->second.first;
+                in.upper = it->second.second;
+            }
+        }
+        if (line.opacityKnown) opacity = SplineOpacityUpdate(opacity, in);
+    }
+    line.lineOpacity = opacity;
+    // OrbitRenderer.cs:30 / :39 orbitDisplayUnlocked
+    bool unlocked = true;
+    if (ScenarioUpgradeableFacilities::Instance != nullptr) {
+        const auto mode = GameVariables::Instance->GetOrbitDisplayMode(
+            ScenarioUpgradeableFacilities::GetFacilityLevel(SpaceCenterFacility::TrackingStation));
+        unlocked = mode >= (v != nullptr ? GameVariables::OrbitDisplayMode::AllOrbits : GameVariables::OrbitDisplayMode::CelestialBodyOrbits);
+    }
+    // bodies: CelestialBody.DiscoveryInfo is Owned (CelestialBody.cs:470)
+    const bool known = v == nullptr || v->GetDiscoveryInfo().HaveKnowledgeAbout(DiscoveryLevels::StateVectors);
+    const int level = v == nullptr ? static_cast<int>(DiscoveryLevels::Owned) : static_cast<int>(v->GetDiscoveryInfo().Level());
+    // drawMode OFF for a vessel with patched conics (MapView.cs:552): its patches are drawn instead
+    const bool drawn = v == nullptr || !v->PatchedConicsAttached();
+    line.lineActive = drawn && opacity > 0.0f && !debris && unlocked && known && passes;
+    const bool icons = CanDrawAnyIcons(map, true, kDrawObjectIcon, passes, level, opacity);
+    line.iconVisible = icons;
+    const int mode = kDrawObjectIcon;  // GetCurrentDrawMode (:930): OBJ, landed or not
+    line.apVisible = OrbitRendererBase::apIconVisible(orbit, icons, known, mode);
+    line.peVisible = OrbitRendererBase::peIconVisible(orbit, *orbit.referenceBody, icons, known, mode);
 }
 
 void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
@@ -91,6 +166,7 @@ void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
         o.vesselId = static_cast<int32_t>(v.persistentId);
         o.captionLine1 = OrbitRendererBase::vesselCaptionLine1(v.orbit());
         o.captionLine2 = OrbitRendererBase::vesselCaptionLine2(v.orbit());
+        RendererState(h, o, v.orbit(), &v, nullptr, map);
         h.orbits.push_back(std::move(o));
     };
     auto hasOrbit = [](const Vessel* v) {
@@ -111,6 +187,7 @@ void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
         r.UpdateSpline(*orbit);
         OrbitLine o = Line(r, *orbit, centre, h.bodyCaptions[b->flightGlobalsIndex]);
         o.bodyId = b->flightGlobalsIndex;
+        RendererState(h, o, *orbit, nullptr, b, true);
         h.orbits.push_back(std::move(o));
     }
 }
@@ -203,6 +280,75 @@ void BuildConics(HudState& h, const kspcore_snapshot_view& s) {
     for (const CelestialBody* b : FlightGlobals::Bodies())
         if (b->flightGlobalsIndex == s.frame.dominant_body_id) centre = b->position;
     h.patches = BuildPatches(solver, v->orbit(), focus, centre);
+}
+
+// NavBallBurnVector.LateUpdate (the read-outs) and OrbitTargeter.LateUpdate
+void BuildBurnAndTarget(HudState& h, bool map) {
+    Vessel* v = FlightGlobals::ActiveVessel;
+    const uint32_t id = v != nullptr ? v->persistentId : 0u;
+    if (id != h.burnVesselId) {  // OnVesselSwitch (NavBallBurnVector.cs:146)
+        h.burn.ClearStageMarkers();
+        h.burnVesselId = id;
+    }
+    GatherBurnInput(h.burnInput, FlightGlobals::ready);
+    const bool autoStep = h.burn.LateUpdate(h.burnInput);
+    if (h.burnInput.hasNode && h.burn.shown && v->patchedConicSolver != nullptr) {
+        const std::shared_ptr<ManeuverNode> node = v->patchedConicSolver->maneuverNodes[0];
+        node->startBurnIn = h.burn.startBurnIn;
+        if (autoStep) node->RemoveSelf();  // :312 AutoStepNodes
+    }
+    RefreshBodyTargets();
+    h.targeter.SyncTarget();
+    h.targeter.UpdateTargetSolver();
+    h.targeter.LateUpdate(map, h.targetMarkers);
+    h.targetVesselId = 0;
+    h.targetBodyId = -1;
+    if (ITargetable* t = FlightGlobals::VesselTarget()) {
+        if (Vessel* other = t->GetVessel()) {
+            h.targetVesselId = static_cast<int32_t>(other->persistentId);
+        } else if (t->GetOrbitDriver() != nullptr && t->GetOrbitDriver()->celestialBody != nullptr) {
+            h.targetBodyId = t->GetOrbitDriver()->celestialBody->flightGlobalsIndex;
+        }
+    }
+    h.mapFilter = SaveEnvironment::Current().mapViewFilteringVesselTypeFilter;
+}
+
+// NavBallBurnVector.cs:599 OnDismissButton, :616 OnWarpToButton
+void BurnButton(HudState& h, bool warp) {
+    Vessel* v = FlightGlobals::ActiveVessel;
+    if (!h.valid || !h.burn.shown || v == nullptr || v->patchedConicSolver == nullptr || v->patchedConicSolver->maneuverNodes.empty()) return;
+    const std::shared_ptr<ManeuverNode> node = v->patchedConicSolver->maneuverNodes[0];
+    if (warp) {
+        if (h.burn.warpToInteractable && TimeWarp::fetch != nullptr)
+            TimeWarp::fetch->WarpTo(node->startBurnIn + Planetarium::GetUniversalTime() - static_cast<double>(GameSettings::WARP_TO_MANNODE_MARGIN));
+        return;
+    }
+    if (InputLockManager::IsUnlocked(ControlTypes::MANNODE_DELETE)) {
+        if (InputLockManager::IsLocked(ControlTypes::WARPTO_LOCK) && TimeWarp::fetch != nullptr) TimeWarp::fetch->CancelAutoWarp(0);
+        node->RemoveSelf();
+    } else {
+        h.messages.PostScreenMessage(Localizer::Format("#autoLOC_460852"), 3.0f, KSPCORE_MESSAGE_UPPER_CENTER,
+                                     InputEnvironment::realtimeSinceStartup);
+    }
+}
+
+// the map click's "set as target" (MapContextMenuOptions.SetAsTarget) and the clear
+void TargetCommand(int kind, int i0) {
+    if (kind == KSPCORE_CMD_CLEAR_TARGET) {
+        FlightGlobals::SetVesselTarget(nullptr);
+    } else if (kind == KSPCORE_CMD_SET_TARGET_VESSEL) {
+        for (Vessel* v : FlightGlobals::Vessels)
+            if (v != FlightGlobals::ActiveVessel && static_cast<int>(v->persistentId) == i0) {
+                FlightGlobals::SetVesselTarget(v);
+                break;
+            }
+    } else {
+        for (CelestialBody* b : FlightGlobals::Bodies())
+            if (b->flightGlobalsIndex == i0) {
+                if (ITargetable* t = BodyTargetable(*b)) FlightGlobals::SetVesselTarget(t);
+                break;
+            }
+    }
 }
 
 // The panel's live reads: ResourceDisplay.cs:301-376 (which parts) and ResourceItem.cs:92-135 (the sums). KSP runs ResourceItem's
@@ -306,6 +452,8 @@ void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
     UpdateFlightHud(h.flight, now - h.lastRealTime);
     h.lastRealTime = now;
     KSP_FRAME_LAP("views: navball, readouts, spline");
+    BuildBurnAndTarget(h, s.camera.map_valid != 0);
+    KSP_FRAME_LAP("views: burn, target");
     BuildOrbits(h, s);
     KSP_FRAME_LAP("views: orbit lines");
     BuildStaging(h);
@@ -319,7 +467,7 @@ void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
     h.valid = true;
 }
 
-void HostCommand(int kind, int /*i0*/) {
+void HostCommand(int kind, int i0) {
     HudState& h = State();
     if (kind == KSPCORE_CMD_CYCLE_SPEED_MODE && h.valid) {
         FlightGlobals::CycleSpeedModes();
@@ -329,7 +477,27 @@ void HostCommand(int kind, int /*i0*/) {
         Vessel* v = FlightGlobals::ActiveVessel;
         h.flight.altitudeTumbler.vesselState = v != nullptr ? &v->altimeterDisplayState : nullptr;
         h.flight.altitudeTumbler.ChangeAltimeterMode();
+    } else if (kind == KSPCORE_CMD_SET_TARGET_VESSEL || kind == KSPCORE_CMD_SET_TARGET_BODY || kind == KSPCORE_CMD_CLEAR_TARGET) {
+        if (h.valid) TargetCommand(kind, i0);
+    } else if (kind == KSPCORE_CMD_BURN_PERCENT && h.valid && h.burn.shown) {
+        if (i0 < 0) h.burn.PercentMinus(GameSettings::DELTAV_BURN_PERCENTAGE);
+        if (i0 > 0) h.burn.PercentPlus(GameSettings::DELTAV_BURN_PERCENTAGE);
+    } else if (kind == KSPCORE_CMD_BURN_EXTENDED) {
+        GameSettings::EXTENDED_BURNTIME = i0 != 0;  // NavBallBurnVector.cs:165 SetAdvancedMode
+    } else if (kind == KSPCORE_CMD_BURN_DISMISS) {
+        BurnButton(h, false);
+    } else if (kind == KSPCORE_CMD_WARP_TO_MANEUVER) {
+        BurnButton(h, true);
+    } else if (kind == KSPCORE_CMD_MAP_FILTER_TOGGLE || kind == KSPCORE_CMD_MAP_FILTER_SOLO) {
+        SaveEnvironment& env = SaveEnvironment::Current();
+        const bool serenity = env.IsExpansionInstalled("Serenity");
+        int& filter = env.mapViewFilteringVesselTypeFilter;
+        filter = kind == KSPCORE_CMD_MAP_FILTER_SOLO ? SoloFilter(filter, i0, serenity) : SetFilter(filter ^ i0, serenity);
     }
 }
+
+void ReleaseFlightUi() { State().targeter.Release(); }
+
+void SetBodyOrbitRatios(int bodyId, float lower, float upper) { State().bodyCamRatios[bodyId] = {lower, upper}; }
 
 }  // namespace ksp::ui

@@ -97,6 +97,9 @@ static void read_views(const kspcore_sim* sim) {
     touched += sv != NULL ? sv->stage_count : 0u;
     touched += kspcore_view_screen_messages(sim, &mv);
     touched += kspcore_view_resources(sim, &res);
+#ifdef KSPCORE_TARGET_ASCENDING_NODE
+    touched += kspcore_view_burn(sim) != NULL && kspcore_view_target(sim) != NULL ? 1u : 0u;
+#endif
 #else
     (void)sim;
 #endif
@@ -188,6 +191,22 @@ int main(int argc, char** argv) {
             kspcore_commands_submit(sim, c, 2);
 #else
             kspcore_commands_submit(sim, c, 1);
+#endif
+#ifdef KSPCORE_CMD_SET_TARGET_BODY
+            { /* a target (the Mun, Minmus) and maneuver nodes, for the burn and target views; every fourth time both go */
+                kspcore_command t[3];
+                const int all_off = k % 1600 == 0;
+                memset(t, 0, sizeof t);
+                for (i = 0; i < 3; ++i) t[i].struct_size = sizeof t[i];
+                t[0].kind = all_off ? KSPCORE_CMD_CLEAR_TARGET : KSPCORE_CMD_SET_TARGET_BODY;
+                t[0].i0 = 2 + k / 800 % 2;
+                t[1].kind = all_off ? KSPCORE_CMD_MANEUVER_REMOVE : KSPCORE_CMD_MANEUVER_ADD;
+                t[1].d0 = kspcore_snapshot(sim)->frame.ut + 300.0;
+                t[2].kind = KSPCORE_CMD_MANEUVER_SET_DV;
+                t[2].i1 = 2;
+                t[2].d0 = 900.0;
+                kspcore_commands_submit(sim, t, all_off ? 2 : 3);
+            }
 #endif
             down[0] = 32;
             in.keys_down = down;

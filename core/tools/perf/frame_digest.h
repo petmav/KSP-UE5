@@ -15,8 +15,8 @@
 #include "kspcore/kspcore_fx.h"
 #include "kspcore/kspcore_view.h"
 
-enum { DIGEST_SNAPSHOT, DIGEST_TERRAIN, DIGEST_FX, DIGEST_HUD, DIGEST_ORBITS, DIGEST_STAGING, DIGEST_CONICS, DIGEST_RESOURCES, DIGEST_COUNT };
-static const char* const digest_names[DIGEST_COUNT] = {"snapshot", "terrain", "fx", "hud", "orbits", "staging", "conics", "resources"};
+enum { DIGEST_SNAPSHOT, DIGEST_TERRAIN, DIGEST_FX, DIGEST_HUD, DIGEST_ORBITS, DIGEST_STAGING, DIGEST_CONICS, DIGEST_RESOURCES, DIGEST_TARGET, DIGEST_COUNT };
+static const char* const digest_names[DIGEST_COUNT] = {"snapshot", "terrain", "fx", "hud", "orbits", "staging", "conics", "resources", "target"};
 static uint64_t digests[DIGEST_COUNT], digest_bytes[DIGEST_COUNT];
 
 static void dg_bytes(int d, const void* data, size_t n) {
@@ -133,7 +133,24 @@ static void digest_frame(kspcore_sim* sim) {
         dg_bytes(DIGEST_ORBITS, orbit[i].points, 3u * sizeof(double) * orbit[i].point_count);
         dg_bytes(DIGEST_ORBITS, orbit[i].sample_e, sizeof(double) * orbit[i].point_count);
         DG_SPAN(DIGEST_ORBITS, &orbit[i], draw_end, caption_line2);
+#ifdef KSPCORE_TARGET_ASCENDING_NODE
+        DG_SPAN(DIGEST_ORBITS, &orbit[i], line_opacity, icon_visible);
+#endif
     }
+
+#ifdef KSPCORE_TARGET_ASCENDING_NODE /* WP-UE-04c */
+    {
+        const kspcore_burn_view* burn = kspcore_view_burn(sim);
+        const kspcore_target_view* target = kspcore_view_target(sim);
+        if (burn != NULL) DG_SPAN(DIGEST_TARGET, burn, valid, marker_count);
+        for (i = 0; burn != NULL && i < burn->marker_count; ++i) {
+            DG_SPAN(DIGEST_TARGET, &burn->markers[i], stage, offset_marker);
+            dg_text(DIGEST_TARGET, burn->markers[i].label);
+        }
+        if (target != NULL) DG_SPAN(DIGEST_TARGET, target, valid, marker_count);
+        for (i = 0; target != NULL && i < target->marker_count; ++i) dg_bytes(DIGEST_TARGET, &target->markers[i], sizeof target->markers[i]);
+    }
+#endif
 
     if (stack != NULL) {
         DG_SPAN(DIGEST_STAGING, stack, valid, stage_count);

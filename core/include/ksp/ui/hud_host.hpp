@@ -9,9 +9,12 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "ksp/ui/burn_vector.hpp"
 #include "ksp/ui/flight_hud.hpp"
+#include "ksp/ui/orbit_targeter.hpp"
 #include "ksp/ui/flight_panels.hpp"
 #include "ksp/ui/resource_display.hpp"
 #include "ksp/ui/screen_messages.hpp"
@@ -30,6 +33,10 @@ struct OrbitLine {
     int drawEnd = 0;
     Vector3d ap, pe, an, dn;
     bool apVisible = false, peVisible = false;
+    float lineOpacity = 1.0f;          // OrbitRendererBase.lineOpacity
+    bool opacityKnown = true;          // false: a body's camera ratios (prefab values) were not given
+    bool lineActive = false;           // OrbitRenderer.GetActive: draw the line
+    bool iconVisible = false;          // the object's own icon
     std::string apCaption, peCaption, anCaption, dnCaption, captionLine1, captionLine2;
 };
 
@@ -91,10 +98,23 @@ struct HudState {
     KSP::UI::Screens::ResourceDisplay resources;
     std::vector<uint64_t> resourceListKey;  // what CreateResourceList was last run for (ResourceDisplay.cs:251 isDirty)
     float lastRealTime = 0.0f;
+    // WP-UE-04c
+    BurnReadouts burn;
+    BurnInput burnInput;
+    uint32_t burnVesselId = 0;
+    OrbitTargeterHost targeter;
+    std::vector<TargetMarker> targetMarkers;
+    int32_t targetVesselId = 0, targetBodyId = -1, mapFilter = 0;
+    std::map<uint64_t, float> lineOpacity;                  // per renderer: a vessel's persistentId, (1 << 40) | body index
+    std::map<int, std::pair<float, float>> bodyCamRatios;   // OrbitRendererData lower / upper (seam; kept across scenes)
 };
 
 const HudState& Hud();
 void HostSnapshot(const kspcore_snapshot_view& snapshot, bool flightScene);
 void HostCommand(int kind, int i0);
+// the flight scene's objects are going away (the target vessel's conic solver)
+void ReleaseFlightUi();
+// a body orbit's OrbitRendererData camera ratios (seam)
+void SetBodyOrbitRatios(int bodyId, float lower, float upper);
 
 }  // namespace ksp::ui
