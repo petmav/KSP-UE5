@@ -6,32 +6,37 @@
 
 class FKspHudAssets;
 class SBorder;
+class SProgressBar;
 class STextBlock;
 class SVerticalBox;
 
 /** A pressed button of the part window: the item's module index and event name. */
 DECLARE_DELEGATE_TwoParams(FKspPartEventPressed, int32, const FString&);
+/** A pressed flow toggle: the resource's name and the state it asks for. */
+DECLARE_DELEGATE_TwoParams(FKspPartFlowPressed, const FString&, bool);
 
 /**
  * The window of a part (WP-UE-14b): its title, the fields and buttons core lists for it this frame (kspcore_part_window, which applies
  * KSP's activity rules) and a close button. Items of a group sit under the group's title, which opens and closes them. Core has no call
- * that changes a field, so toggles and sliders are shown as their values. KSP's window art is not extracted: plain Slate.
+ * that changes a field, so toggles and sliders are shown as their values. Below them the part's resources, amounts written as
+ * UIPartActionResource.cs:69-90 does, with the flow toggle where core gives one. KSP's window art is not extracted: plain Slate.
  *
- * Text widgets carry tags for the tests: pw_title, pw_name_<module>_<name>, pw_value_<module>_<name>. Controls by name: close,
- * event_<module>_<name>, group_<group name>.
+ * Text widgets carry tags for the tests: pw_title, pw_name_<module>_<name>, pw_value_<module>_<name>, pr_name_<resource>,
+ * pr_amount_<resource>, pr_flow_<resource>. Controls by name: close, event_<module>_<name>, group_<group name>, flow_<resource>.
  */
 class KSPUI_API SKspPartWindow : public SCompoundWidget
 {
 public:
 	SLATE_BEGIN_ARGS(SKspPartWindow) {}
 		SLATE_EVENT(FKspPartEventPressed, OnPressed)
+		SLATE_EVENT(FKspPartFlowPressed, OnFlow)
 		SLATE_EVENT(FSimpleDelegate, OnClosed)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& Args, const FKspHudAssets* InAssets);
 	/** Where the window's corner goes, as a fraction of the viewport. */
 	void SetPosition(const FVector2D& Fraction) { Position = Fraction; }
-	void Update(const FString& Title, const TArray<FKspPartWindowItem>& Items);
+	void Update(const FString& Title, const TArray<FKspPartWindowItem>& Items, const TArray<FKspPartResourceRow>& Resources);
 
 	TSharedPtr<SWidget> Control(FName Name) const { return Controls.FindRef(Name); }
 	bool IsPointerOver() const;
@@ -40,10 +45,12 @@ public:
 
 private:
 	void Rebuild(const TArray<FKspPartWindowItem>& Items);
+	void RebuildResources(const TArray<FKspPartResourceRow>& Resources);
 	TSharedRef<SWidget> TextButton(FName Name, const FString& Label, TFunction<void()> Click);
 
 	const FKspHudAssets* Assets = nullptr;
 	FKspPartEventPressed OnPressed;
+	FKspPartFlowPressed OnFlow;
 	FSimpleDelegate OnClosed;
 	FVector2D Position = FVector2D::ZeroVector;
 	TSharedPtr<SBorder> Frame;
@@ -52,6 +59,14 @@ private:
 	TMap<FName, TSharedPtr<SWidget>> Controls;
 	/** The value texts, in the order of the items; null for a button or a hidden item. */
 	TArray<TSharedPtr<STextBlock>> Values;
+	struct FResourceWidgets
+	{
+		TSharedPtr<STextBlock> Amount, Flow;
+		TSharedPtr<SProgressBar> Bar;
+		bool bFlow = false;
+	};
+	/** In the order of the resource rows. */
+	TArray<FResourceWidgets> ResourceRows;
 	/** Group name -> open. Kept while the window lives; a new group starts as core says. */
 	TMap<FString, bool> OpenGroups;
 	/** What the rows were built for: they are rebuilt only when it changes (a button must survive between down and up). */

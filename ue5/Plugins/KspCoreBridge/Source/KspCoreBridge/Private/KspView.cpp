@@ -385,6 +385,47 @@ void FKspSim::PressPartEvent(uint32 PartId, int32 ModuleIndex, const FString& Ev
 	kspcore_commands_submit(Handle, &Command, 1);
 }
 
+void FKspSim::ReadPartResources(uint32 PartId, TArray<FKspPartResourceRow>& Out) const
+{
+	Out.Reset();
+	if (!Handle)
+	{
+		return;
+	}
+	FKspFpGuard Guard;
+	TArray<kspcore_part_resource> Rows;
+	Rows.SetNumZeroed(int32(kspcore_part_resources(Handle, PartId, nullptr, 0)));
+	const int32 Count = Rows.IsEmpty() ? 0 : FMath::Min(Rows.Num(), int32(kspcore_part_resources(Handle, PartId, Rows.GetData(), Rows.Num())));
+	for (int32 I = 0; I < Count; ++I)
+	{
+		FKspPartResourceRow& D = Out.AddDefaulted_GetRef();
+		D.Name = Utf8(Rows[I].name);
+		D.Title = Utf8(Rows[I].title);
+		D.Amount = Rows[I].amount;
+		D.MaxAmount = Rows[I].max_amount;
+		D.bFlow = (Rows[I].flags & KSPCORE_PART_RESOURCE_FLOW_ON) != 0;
+		D.bFlowButton = (Rows[I].flags & KSPCORE_PART_RESOURCE_FLOW_BUTTON) != 0;
+	}
+}
+
+void FKspSim::SetPartResourceFlow(uint32 PartId, const FString& ResourceName, bool bOpen)
+{
+	if (!Handle)
+	{
+		return;
+	}
+	const FTCHARToUTF8 Name(*ResourceName);
+	kspcore_command Command;
+	FMemory::Memzero(Command);
+	Command.struct_size = sizeof(Command);
+	Command.kind = KSPCORE_CMD_PART_RESOURCE_FLOW;
+	Command.i0 = int32(PartId);
+	Command.i1 = bOpen ? 1 : 0;
+	Command.text = Name.Get();
+	FKspFpGuard Guard;
+	kspcore_commands_submit(Handle, &Command, 1);
+}
+
 bool FKspSim::SetBodyOrbitRatios(const FString& BodyName, float Lower, float Upper)
 {
 	const kspcore_snapshot_view* Snapshot = Handle ? kspcore_snapshot(Handle) : nullptr;

@@ -6,6 +6,7 @@ struct kspcore_sim;
 struct FKspFxFrame;
 struct FKspHudData;
 struct FKspMapData;
+struct FKspPartResourceRow;
 struct FKspPartWindowItem;
 
 /**
@@ -401,6 +402,10 @@ public:
 	void ReadPartWindow(uint32 PartId, TArray<FKspPartWindowItem>& Out) const;
 	/** Queues the press of one of that window's buttons for the next Frame(). */
 	void PressPartEvent(uint32 PartId, int32 ModuleIndex, const FString& EventName);
+	/** The resource rows of that window; empty for a part of another vessel. Does not change the simulation. */
+	void ReadPartResources(uint32 PartId, TArray<FKspPartResourceRow>& Out) const;
+	/** Queues the flow toggle of a resource row for the next Frame(). */
+	void SetPartResourceFlow(uint32 PartId, const FString& ResourceName, bool bOpen);
 	/** The map camera distances (over the orbit's semi-major axis) between which a body's orbit line shows; false: no body of this name. */
 	bool SetBodyOrbitRatios(const FString& BodyName, float Lower, float Upper);
 	/** The effects of the frame just run (KspFx.h). Reading them does not change the simulation. */

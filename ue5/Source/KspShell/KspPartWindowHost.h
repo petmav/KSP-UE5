@@ -45,6 +45,8 @@ private:
 	bool bInViewport = false;
 	/** Buttons pressed since the last Update: module index and event name. */
 	TArray<TPair<int32, FString>> Pressed;
+	/** Flow toggles pressed since then: resource name and the state asked for. */
+	TArray<TPair<FString, bool>> Flows;
 	bool bCloseRequested = false;
 	/** The time a right button went down over the scene, negative: none is waiting. */
 	double ClickStart = -1.0;

@@ -770,7 +770,10 @@ bool FKspPartWindowSwitchTest::RunTest(const FString& Parameters)
 		Picture(F, TEXT("part_window"));
 
 		// ---- the window's list against core's, for every part of the craft ----
-		int32 Items = 0, Buttons = 0, Wrong = 0;
+		int32 Items = 0, Buttons = 0, Wrong = 0, Rows = 0, Toggles = 0;
+		FString Titles;
+		// two decimals below 100, none above (UIPartActionResource.cs:75-90)
+		auto Amount = [](double A) { return FString::SanitizeFloat(A < 100.0 ? FMath::RoundHalfToEven(A * 100.0) / 100.0 : FMath::RoundHalfToEven(A), A < 100.0 ? 2 : 0); };
 		TArray<uint32> Ids;
 		for (const FKspPartState& Part : F.Sim().Parts())
 		{
@@ -804,14 +807,85 @@ bool FKspPartWindowSwitchTest::RunTest(const FString& Parameters)
 					AddError(FString::Printf(TEXT("part %u: item %s ('%s' = '%s') is not in its window"), Id, *Key, *Item.GuiName, *Item.ValueText));
 				}
 			}
+			TArray<FKspPartResourceRow> CoreRows;
+			F.Sim().ReadPartResources(Id, CoreRows);
+			for (const FKspPartResourceRow& Row : CoreRows)
+			{
+				++Rows;
+				Toggles += Row.bFlowButton ? 1 : 0;
+				if (!Titles.Contains(Row.Title))
+				{
+					Titles += TEXT(" ") + Row.Title;
+				}
+				const bool bOk = W.FindRef(FName(*(TEXT("pr_amount_") + Row.Name))) == Amount(Row.Amount) + TEXT(" / ") + Amount(Row.MaxAmount)
+					&& W.FindRef(FName(*(TEXT("pr_name_") + Row.Name))) == Outside(Row.Title)
+					&& Window.Control(FName(*(TEXT("flow_") + Row.Name))).IsValid() == Row.bFlowButton;
+				if (!bOk && ++Wrong <= 10)
+				{
+					AddError(FString::Printf(TEXT("part %u: resource %s (%f of %f) is not in its window"), Id, *Row.Name, Row.Amount, Row.MaxAmount));
+				}
+			}
 			Items += Expected;
 			if (Window.ShownItems() != Expected && ++Wrong <= 10)
 			{
 				AddError(FString::Printf(TEXT("part %u: %d items shown, core has %d"), Id, Window.ShownItems(), Expected));
 			}
 		}
-		AddInfo(FString::Printf(TEXT("part windows: %d parts, %d items (%d buttons), %d wrong"), Ids.Num(), Items, Buttons, Wrong));
+		AddInfo(FString::Printf(TEXT("part windows: %d parts, %d items (%d buttons), %d resource rows (%d flow toggles:%s), %d wrong"),
+			Ids.Num(), Items, Buttons, Rows, Toggles, *Titles, Wrong));
 		TestTrue(TEXT("items and buttons were compared"), Items > 0 && Buttons > 0);
+		TestTrue(TEXT("resource rows and flow toggles were compared"), Rows > 0 && Toggles > 0);
+
+		// ---- a resource's flow toggle: closed, then open again, on this part alone ----
+		uint32 Tank = 0;
+		FString Resource;
+		for (const uint32 Id : Ids)
+		{
+			TArray<FKspPartResourceRow> R;
+			F.Sim().ReadPartResources(Id, R);
+			const FKspPartResourceRow* Row = R.FindByPredicate([](const FKspPartResourceRow& X) { return X.bFlowButton && X.bFlow; });
+			if (Row && Tank == 0)
+			{
+				Tank = Id;
+				Resource = Row->Name;
+			}
+		}
+		TestTrue(TEXT("a resource with an open flow toggle"), Tank != 0);
+		auto ClosedRows = [&]()
+		{
+			int32 Closed = 0;
+			for (const uint32 Id : Ids)
+			{
+				TArray<FKspPartResourceRow> R;
+				F.Sim().ReadPartResources(Id, R);
+				for (const FKspPartResourceRow& Row : R)
+				{
+					Closed += Row.bFlow ? 0 : (Id == Tank && Row.Name == Resource ? 1 : 100);
+				}
+			}
+			return Closed;
+		};
+		const int32 ClosedBefore = ClosedRows();
+		Host.Open(Tank, FVector2D(0.5, 0.5));
+		F.Step();
+		for (const int32 Closed : { 1, 0 })
+		{
+			const TSharedPtr<SWidget> Toggle = Host.GetWindow()->Control(FName(*(TEXT("flow_") + Resource)));
+			if (!TestTrue(TEXT("the row's toggle"), Toggle.IsValid()))
+			{
+				break;
+			}
+			StaticCastSharedPtr<SButton>(Toggle)->SimulateClick();
+			F.Step(2);
+			TMap<FName, FString> W;
+			Texts(*Host.GetWindow(), W);
+			TestEqual(FString::Printf(TEXT("%s of part %u after a click: closed rows"), *Resource, Tank), ClosedRows() - ClosedBefore, Closed);
+			TestEqual(TEXT("the toggle's text"), W.FindRef(FName(*(TEXT("pr_flow_") + Resource))), FString(Closed ? TEXT("closed") : TEXT("open")));
+			if (Closed)
+			{
+				Picture(F, TEXT("part_window_resources"));
+			}
+		}
 
 		// ---- close: the button, a click beside the craft ----
 		StaticCastSharedPtr<SButton>(Host.GetWindow()->Control("close"))->SimulateClick();

@@ -6,6 +6,7 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -16,12 +17,19 @@ namespace
 	{
 		return FString::Printf(TEXT("%d_%s"), Item.ModuleIndex, *Item.Name);
 	}
+
+	/** Two decimals below 100, else none (UIPartActionResource.cs:75-90). */
+	FString AmountText(double Amount)
+	{
+		return Amount < 100.0 ? FString::Printf(TEXT("%.2f"), Amount) : FString::Printf(TEXT("%.0f"), Amount);
+	}
 }
 
 void SKspPartWindow::Construct(const FArguments& Args, const FKspHudAssets* InAssets)
 {
 	Assets = InAssets;
 	OnPressed = Args._OnPressed;
+	OnFlow = Args._OnFlow;
 	OnClosed = Args._OnClosed;
 	SAssignNew(TitleText, STextBlock).Tag("pw_title").Font(Assets->Font(12, true)).ColorAndOpacity(FSlateColor(FLinearColor::White));
 	const TSharedRef<SWidget> Close = TextButton("close", TEXT("X"), [this]() { OnClosed.ExecuteIfBound(); });
@@ -78,7 +86,7 @@ bool SKspPartWindow::IsPointerOver() const
 	return Frame->IsHovered();
 }
 
-void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowItem>& Items)
+void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowItem>& Items, const TArray<FKspPartResourceRow>& Resources)
 {
 	TitleText->SetText(FText::FromString(Title));
 	FString NewKey;
@@ -91,10 +99,28 @@ void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowIte
 		NewKey += FString::Printf(TEXT("%d.%s.%s.%s.%d|"), Item.Kind, *ItemKey(Item), *Item.GuiName, *Item.GroupTitle,
 			int32(Item.GroupName.IsEmpty() || OpenGroups[Item.GroupName]));
 	}
+	for (const FKspPartResourceRow& Row : Resources)
+	{
+		NewKey += FString::Printf(TEXT("%s.%s.%d|"), *Row.Name, *Row.Title, int32(Row.bFlowButton));
+	}
 	if (NewKey != Key)
 	{
 		Key = NewKey;
 		Rebuild(Items);
+		RebuildResources(Resources);
+	}
+	for (int32 I = 0; I < Resources.Num(); ++I)
+	{
+		const FKspPartResourceRow& Row = Resources[I];
+		FResourceWidgets& Widgets = ResourceRows[I];
+		Widgets.Amount->SetText(FText::FromString(AmountText(Row.Amount) + TEXT(" / ") + AmountText(Row.MaxAmount)));
+		Widgets.Bar->SetPercent(float(Row.Amount / Row.MaxAmount));
+		Widgets.bFlow = Row.bFlow;
+		if (Widgets.Flow)
+		{
+			Widgets.Flow->SetText(FText::FromString(Row.bFlow ? TEXT("open") : TEXT("closed")));
+			Widgets.Flow->SetColorAndOpacity(FSlateColor(Row.bFlow ? FLinearColor(0.6f, 1.0f, 0.6f) : FLinearColor(1.0f, 0.5f, 0.4f)));
+		}
 	}
 	for (int32 I = 0; I < Items.Num(); ++I)
 	{
@@ -166,5 +192,44 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 				AddItem(K);
 			}
 		}
+	}
+}
+
+void SKspPartWindow::RebuildResources(const TArray<FKspPartResourceRow>& Resources)
+{
+	ResourceRows.Reset();
+	ResourceRows.SetNum(Resources.Num());
+	for (int32 I = 0; I < Resources.Num(); ++I)
+	{
+		const FString& Name = Resources[I].Name;
+		FResourceWidgets& Widgets = ResourceRows[I];
+		const TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+			[
+				SNew(STextBlock).Tag(FName(*(TEXT("pr_name_") + Name))).Font(Assets->Font(10, true)).ColorAndOpacity(FSlateColor(FLinearColor::White))
+				.Text(FText::FromString(KspPlainText(Resources[I].Title)))
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.0f, 0.0f, 0.0f, 0.0f)
+			[
+				SAssignNew(Widgets.Amount, STextBlock).Tag(FName(*(TEXT("pr_amount_") + Name))).Font(Assets->Font(10))
+			];
+		if (Resources[I].bFlowButton)
+		{
+			SAssignNew(Widgets.Flow, STextBlock).Tag(FName(*(TEXT("pr_flow_") + Name))).Font(Assets->Font(10));
+			const TSharedRef<SButton> Toggle = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(4.0f, 0.0f))
+				.OnClicked_Lambda([this, I, Name]()
+				{
+					OnFlow.ExecuteIfBound(Name, !ResourceRows[I].bFlow);
+					return FReply::Handled();
+				})[Widgets.Flow.ToSharedRef()];
+			Controls.Add(FName(*(TEXT("flow_") + Name)), Toggle);
+			Line->AddSlot().AutoWidth().Padding(6.0f, 0.0f, 0.0f, 0.0f)[Toggle];
+		}
+		Rows->AddSlot().AutoHeight().Padding(0.0f, I == 0 ? 5.0f : 2.0f, 0.0f, 0.0f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[Line]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(5.0f)[SAssignNew(Widgets.Bar, SProgressBar)]]
+		];
 	}
 }

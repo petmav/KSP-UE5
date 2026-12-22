@@ -229,6 +229,17 @@ struct FKspPartWindowItem
 	FString Control;
 };
 
+/** One resource row of a part's action window (kspcore_part_resources). */
+struct FKspPartResourceRow
+{
+	/** The RESOURCE_DEFINITION name, what FKspSim::SetPartResourceFlow takes, and the localised name. */
+	FString Name, Title;
+	double Amount = 0.0, MaxAmount = 0.0;
+	bool bFlow = false;
+	/** The row has the flow toggle. */
+	bool bFlowButton = false;
+};
+
 struct FKspOrbitLine
 {
 	/** The snapshot vessel id, 0 for a body's orbit. */
