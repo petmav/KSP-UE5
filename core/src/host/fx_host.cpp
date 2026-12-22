@@ -126,7 +126,7 @@ void FxHost::Trace(const char* what, Part& part, float value) {
     if (traceHook) traceHook(part, what, value);
 }
 
-// Part.cs:1698 (Part.Awake: the part's AudioSource), Part.cs:1783 (Part.Start: fxGroups[i].begin(audioSource))
+// Part.Awake creates the part's AudioSource (Part.cs:1698); Part.Start begins the groups with it (Part.cs:1783: fxGroups[i].begin)
 void FxHost::Begin(Part& part) {
     Hosted& h = Of(part);
     if (h.begun) return;
@@ -140,7 +140,7 @@ void FxHost::Begin(Part& part) {
     part.BeginFXGroups();
 }
 
-// Part.cs:1913 (the end of Part.Start: InitializeEffects)
+// the end of Part.Start calls InitializeEffects (Part.cs:1913)
 void FxHost::Initialize(Part& part) {
     Hosted& h = Of(part);
     if (h.initialized) return;
@@ -171,7 +171,7 @@ void FxHost::Update(float deltaTime, float unscaledDeltaTime) {
     });
 }
 
-// Part.cs:4644 partPause (the part's AudioSource) and the effects' own GameEvents.onGamePause handlers
+// partPause mutes the part's AudioSource (Part.cs:4644); the effects have their own GameEvents.onGamePause handlers
 void FxHost::OnPause() {
     ForLoadedParts([&](Part& p) {
         if (!Of(p).initialized) return;
@@ -181,7 +181,7 @@ void FxHost::OnPause() {
     });
 }
 
-// Part.cs:4655 partUnpause
+// partUnpause restores it (Part.cs:4655)
 void FxHost::OnUnpause() {
     ForLoadedParts([&](Part& p) {
         if (!Of(p).initialized) return;
