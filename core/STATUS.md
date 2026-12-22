@@ -8927,3 +8927,128 @@ differ); `capi.flight_slice_twin` hash `2c4ae66445a41c81` unchanged. `tests/test
 `explodePart` hook (the port now really explodes; the script still compares the trace, 9,832 assertions pass).
 
 Deferred: an in-game capture for the two UNVERIFIED points of item 2; a light test craft for GearFixed / miniLandingLeg weight balance.
+## WP-UE-02d: vessel switching, part buttons and the missing events in the game host (branch `wpue02d`, on top of `wpue17`)
+
+Done:
+
+- `Vessel::MakeActive` / `MakeInactive` carry the rest of Vessel.cs:2047-2095 (flight camera saved and restored, autopilot
+  `SetupModules`, `ResumeStaging`, `ResumeTarget` with its coroutine). The flight start calls `ResumeStaging` only when the vessel is
+  already active, so it does not run twice.
+- `KSPCORE_CMD_SET_ACTIVE_VESSEL` (FocusObject.cs:41-60) and the [ ] keys (the core `VesselSwitching`, unused by the host until now),
+  with KSP's refusals as screen messages.
+- `KSPCORE_CMD_PART_EVENT` and `kspcore_part_window` (`ksp/host/part_window.hpp`): module events and fields with the activity rules
+  of UIPartActionWindow.cs:572 / :800.
+- `KSPCORE_EVENT_STRUCTURE_CHANGED`; `KSPCORE_EVENT_SOUND_CUE` for the two staging sounds (`nextStageClip`, `cannotSeparateClip`).
+  Part sounds are `kspcore_fx.h`'s.
+- The PQS sphere of the dominant body is built after an SOI change (`terrain::FindStockPQS`); the old body's quads are reported removed.
+
+Fixed on the way (the gate found them):
+
+- The host never ran `Vessel::RunDelayedFrameCalls` or the decoupler / docking / grapple `TickAll`: in the hosted flight a decoupler
+  applied no ejection force (ModuleDecouple.cs:143), the new vessel's staging was not resumed and focus did not follow (:124).
+- `LocalizeNumber` with the custom formats "0", "0.0", ... threw; part window values of such fields could not be read.
+
+Gate `capi.vessel_switch` (C ABI only; Kerbal 1 in a 200 km orbit, a control flight against the same save split by the window's
+"Decouple" button; masses from the save's PART and RESOURCE nodes and `ResourcesGeneric.cfg`, ejection force from `Decoupler_1.cfg`):
+
+| check | measured | bound |
+|---|---|---|
+| parts, mass over the split | 19 + 14 = 33; 5.052500 + 13.675000 = 18.727500 t | equal; 1e-4 relative |
+| parting velocity | 0.2712 m/s, expected 0.2710 | 0.005 m/s |
+| combined centre of mass against the control flight, 191 frames | 0.1580 m, level part 0.0016 m | level 0.005 m; speed 0.06 m/s; no acceleration |
+
+Also checked: staging icons, SAS state and camera follow the switch; debris is skipped by [ without the modifier; no engine button on
+the uncommanded stage; a switch under acceleration is refused; Mun terrain quads after a resume in Mun orbit (body_id 2).
+No goldens, no parity table: the checks are conservation and the C# rules. Windows RelWithDebInfo (MSVC 14.44), `run_tests.ps1 -Ci` on a deleted build:
+68/68 tests, unit 1191/1191 cases (1,739,775 assertions) in random order with seeds 11 and 27; `capi.flight_slice_twin` hash
+unchanged (`2c4ae66445a41c81`). Linux was not run here (a g++ syntax check of the changed files only).
+
+Open:
+
+- The new vessel of a split gets half a fixed step of gravity less than the control flight (0.055 m/s at 200 km, constant; the
+  0.16 m above). It is in the physics bubble's handling of a new vessel (WP-20c), not changed here.
+- `kspcore_game_save` in flight writes the Game as loaded, not `Game.Updated()` as GamePersistence.cs:17-22 does. Changing it breaks
+  the `save_differences` check of `capi.scene_flow` (which compares the loaded game), so it is left for that package; F5 is right.
+- `CelestialBody.pqsController` is never attached in the host (vessel `terrainAltitude` is 0). Camera angles saved in a resumed flight
+  are not restored at flight start. Part's own events / fields and resources are not in the part window; the symmetry send of a module
+  button does nothing; SpawnCrew / ResumeNavigation are not ported. Not covered by a test: switching to an unloaded vessel, docking.
+
+For the UE shell: list a part window with `kspcore_part_window`, press with `KSPCORE_CMD_PART_EVENT` (i1 = module_index + 1), play the
+two `SOUND_CUE` names, rebuild a vessel's parts on `STRUCTURE_CHANGED`, and accept terrain quads of bodies other than Kerbin.
+## WP-UE-16c: plumes of the older engines, core side and extraction tool (branch `wpue16c`, from main `7679b187`)
+
+State: core carries the legacy `fx_*` objects across the C ABI and the extraction tool is written. **No real particle data has been read, no
+plume has been seen, the shell half is not written.** Every particle value in the tests is SYNTHETIC.
+
+### What is in
+
+| item | result |
+|---|---|
+| one object per `fx_*` line (`PartLoader.cs:826`) | **the port differed**: `SyncFXGroups` pushed a copy per group; now one `FXParticleSystem` / `FXLight` shared by every group the line names (unit `WP-UE-16c one fx_ line ...`). No stock cfg names two groups on one line, so no stock behaviour changed by this |
+| `ModuleEngines.AutoPlaceFXGroup` and the clones (`ModuleEngines.cs:917-1127`) | ported: `Instantiate` per group and thrust transform, placement (`fxOffset`, or the line's position with Keep Pos), the lights-only-with-a-flameout-group quirk, the destroyed originals |
+| **`Part.Start` order in the host** | **bug of WP-UE-16b, fixed**: the host ran `fxGroups[i].begin` BEFORE the modules' OnStart, the C# runs it after (`Part.cs:1727`, `:1786`). Every group `ModuleEngines` / `ModuleRCS` add was never valid in a hosted flight, so no legacy engine or RCS effect could ever have played |
+| `PREFAB_PARTICLE` rotation | **bug of WP-UE-16b, fixed**: `local_rotation` exported the cfg's (axis, angle) vector as a quaternion; it is now `AngleAxis(w, xyz)` (`PrefabParticleFX.cs:98`) |
+| ABI (`kspcore_fx.h`, additions) | `kspcore_fx_view.legacy` / `legacy_count` (`kspcore_fx_legacy`: prefab, object path, stable id, groups, node and local pose, playing, start size / lifetime, power, intensity, plays, flags), event `KSPCORE_FX_EVENT_LEGACY_PLAY` (the one-shot of `FXGroup.Burst`) |
+| base values | `<extraction_root>/fx/particles.json` (schema `ksp-ue5-fx/1`), loader `ksp::InstallFxPrefabData` behind `FXGroupEnvironment::fxPrefabParticleSystems / fxPrefabLights` and `EffectEnvironment::prefabParticle`; without the file or the prefab the object is unresolved (flag unset, values zero) |
+| `ue5/Tools/extract_fx_particles.py` | written; **not run on the game copy** (off limits to this session, and UnityPy is not installed for it) |
+
+### Gates (own runs, Windows, MSVC 14.44, `origin/main` with #81 and #82 merged)
+
+Fresh build, 70 of 70 ctest tests pass, among them `unit.random_order.11` / `.27` / `.42`. `g++ -fsyntax-only` in WSL over the changed `.cpp`
+files and `pr_review.py` clean. Not run: Linux build and tests (CI does), Unreal.
+
+| gate | result |
+|---|---|
+| `capi.fx_legacy` + `capi.fx_legacy_reference` (stock Kerbal X: launch staging at full throttle, sweep, pause, stagings, run to the end; synthetic prefabs) | 4,552 views, 354,963 calls replayed, 472,753 legacy rows (68,090 playing) and 85,852 audio / event rows, 0 mismatches |
+| `capi.fx` + `capi.fx_reference` (Ariane 5, no prefab data: unresolved) | 4,294 views, 109,900 EFFECTS rows (34,352 emitter, 75,530 audio, 18 event) plus 212,940 legacy rows, 0 mismatches. The Ariane 5's Mainsail covers Keep Pos |
+| `unit` `WP-UE-16*` | 9 cases, 5,548 assertions |
+| `capi.flight_slice_twin` | state hash `2c4ae66445a41c81`, unchanged |
+| `tools.ue5_fx_extract` | the tool's logic on synthetic type trees; the committed fixture is what the tool writes |
+
+The reference (`tools/wpue16c/legacy_fx.py`) is written from the C# and shares no code with the port. Compared bit for bit: groups, kind, flags,
+node, transform index, start size / lifetime, power, intensity, plays, position and scale. Rotations to 1e-6 (the C++ goes through Unity's native
+quaternion functions, the reference computes them in double); a child object of a prefab still under its root: position and scale to 1e-5.
+Both sides read the prefab values from the same file: it is an input, not a value under test. `tests/data/wpue16c/fx/particles.json` is SYNTHETIC
+(origin `ue5/Tools/test_extract_fx_particles.py --write-fixture`, 22 prefabs, `fx_exhaustSparks_flameout` left out on purpose, sha256
+`9f534908254bbf2e70b392038653b83e7a64f8231c6c21e0182389a175d13631`).
+
+### Assumptions that no capture or game data backs
+
+- `Object.Instantiate(component)` of a parented object gives a root object with the same LOCAL position, rotation and scale. Engine behaviour, not
+  in the decompile. It decides where Keep Pos puts a particle system (the line's position in the thrust transform's frame). The Mainsail's cfg
+  positions only make sense in that frame.
+- A serialized `MinMaxCurve` holds constantMin in `minScalar` and constantMax / constant in `scalar`; field names as in Unity 2019.4.
+- The player's `ResourceManager` lists the prefabs under `effects/<name>`; `PREFAB_PARTICLE` names come from there too (`PrefabParticleFX.cs:77`
+  is `Resources.Load`), the tool looks in `squadcorefx.ksp` only for names Resources does not hold.
+- `ModuleRCS.SetupFX` placement is ported but no gate flies a part with that module.
+- An unplaced object nested two or more levels deep in a prefab is exported without its intermediate parents.
+- A legacy engine's `power` group would play its sound on the AudioSource `InitializeFX` adds (`ModuleEngines.cs:1131`), which the view does not
+  export; no stock cfg has a `sound_*` line for `power`.
+
+### What the shell has to do
+
+1. Pass `extraction_root` = `ue5/GameAssets` in the game config (`KspSimSubsystem.cpp` already sets it); core then reads `fx/particles.json`.
+2. Read `kspcore_fx_view.legacy` every frame. Keep one component per (`part_id`, `object_id`); destroy it when the row is gone. Draw nothing for
+   rows with `DETACHED`, `NODE_HIDDEN`, or without `RESOLVED` (log the prefab name once).
+3. In `particles.json` take `prefabs[prefab].objects[]`, the entry whose `path` is `object_path`: `particleSystem.data` (the whole serialized
+   ParticleSystem: InitialModule, EmissionModule, ShapeModule, SizeModule, ColorModule, velocity, ...), `renderer.data` and `renderer.materials`
+   (`fx/materials/*.json`: shader name, colours, textures), `light.data`.
+4. Attach to the rig node `node` (-1: the part transform) with `local_position` / `local_rotation`; `local_scale` is the object's WORLD scale when
+   `PLACED`, else local to the part.
+5. `PLAYING` on/off is `Play` / `Stop` (stop emitting, let live particles die); a change of `plays` or a `KSPCORE_FX_EVENT_LEGACY_PLAY` restarts
+   the system. With `SIZES_WRITTEN`, start size and start lifetime are uniform random between the row's min and max; else the prefab's own.
+6. Lights: `ENABLED` and `intensity`; colour and range from `light.data`.
+7. `PREFAB_PARTICLE` effects stay `kspcore_fx_emitter` rows (`KSPCORE_FX_PREFAB`): `model` is the key in `particles.json`; with `RESOLVED`,
+   `max_emission`, `min_energy` / `max_energy` and `velocity` replace the prefab's rate, start lifetime and velocity over lifetime.
+8. A Shuriken-style particle simulation is new work: the shell's existing one follows `KSPParticleEmitter`.
+
+### For the user (with the game copy)
+
+From the repository root:
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_fx_particles.py --game <repo>\decompiled\KSP-dev --out <repo>\ue5\GameAssets
+```
+
+Exit status 1 with a list means something was not found or has another shape than assumed: send the list back. Then check that
+`ue5\GameAssets\fx\particles.json` has an empty `missing` list (the repository's cfg mirror asks for 22 prefabs: 19 `fx_*` line names and 3 more from `PREFAB_PARTICLE`).

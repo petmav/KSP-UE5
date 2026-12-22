@@ -114,7 +114,8 @@ public:
     void SetRunningGroupsActive(bool active);     // :899
     void SetPowerGroupsActive(bool active);       // :908
     void HijackFX(FXGroup* group, const std::string& groupName);  // :917
-    void SetupFXGroups();                         // :942 (AutoPlaceFXGroup, the parenting under the thrust transforms, is the shell's)
+    void SetupFXGroups();                         // :942
+    void AutoPlaceFXGroup(FXGroup* group, int thruster);  // :1085 (thruster = the index in thrustTransforms)
     void ActivateRunningFX();                     // :1169
     void ActivatePowerFX();                       // :1178
     virtual void InitializeFX();                  // :1129

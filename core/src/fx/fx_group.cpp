@@ -23,11 +23,12 @@ void FXGroup::begin(AudioSourceState* audioRef) {
     initLightValues_.clear();
     initSizeValuesNewSystemVariation_.clear();
     initLifeValuesNewSystemVariation_.clear();
-    for (FXLight& light : lights) {
-        initLightValues_.push_back(light.intensity);
-        light.enabled = false;
+    for (const auto& light : lights) {
+        initLightValues_.push_back(light->intensity);
+        light->enabled = false;
     }
-    for (FXParticleSystem& ps : fxEmittersNewSystem) {
+    for (const auto& system : fxEmittersNewSystem) {
+        FXParticleSystem& ps = *system;
         initSizeValuesNewSystem_.push_back(Mathf::Max(ps.startSizeMax, ps.startSizeMin));
         initLifeValuesNewSystem_.push_back(Mathf::Max(ps.startLifetimeMax, ps.startLifetimeMin));
         initSizeValuesNewSystemVariation_.push_back(Mathf::Abs(f32store(fx(ps.startSizeMax) - fx(ps.startSizeMin))));
@@ -43,10 +44,10 @@ namespace {
 float RandomTime(float length) {
     return FXGroupEnvironment::randomRange ? FXGroupEnvironment::randomRange(0.0f, length) : UnityRandom::Global().Range(0.0f, length);
 }
-void SetParticles(std::vector<FXParticleSystem>& list, bool play) {
-    for (FXParticleSystem& ps : list) {
-        ps.playing = play;
-        if (play) ps.playCount++;
+void SetParticles(std::vector<std::shared_ptr<FXParticleSystem>>& list, bool play) {
+    for (const auto& ps : list) {
+        ps->playing = play;
+        if (play) ps->playCount++;
     }
 }
 }  // namespace
@@ -55,7 +56,7 @@ void SetParticles(std::vector<FXParticleSystem>& list, bool play) {
 void FXGroup::setActive(bool value) {
     const Call call(*this, "active", value ? 1.0f : 0.0f);
     if (!valid_) return;
-    for (FXLight& l : lights) l.enabled = value;
+    for (const auto& l : lights) l->enabled = value;
     SetParticles(fxEmittersNewSystem, value);
     if (!sfx.empty() && audio != nullptr) {
         audio->clip = sfx;
@@ -77,7 +78,7 @@ void FXGroup::setActive(bool value) {
 void FXGroup::setActiveWithAudioFade(bool value, float audioFadeLength) {
     const Call call(*this, "fade", value ? 1.0f : 0.0f, audioFadeLength);
     if (!valid_) return;
-    for (FXLight& l : lights) l.enabled = value;
+    for (const auto& l : lights) l->enabled = value;
     SetParticles(fxEmittersNewSystem, value);
     if (!sfx.empty() && audio != nullptr) {
         audio->clip = sfx;
@@ -125,9 +126,17 @@ void FXGroup::Update() { StepFade(); }
 void FXGroup::Burst() {
     const Call call(*this, "burst");
     if (!valid_) return;
-    for (FXParticleSystem& ps : fxEmittersNewSystem) {
-        ps.playing = true;
-        ps.playCount++;
+    for (const auto& ps : fxEmittersNewSystem) {
+        ps->playing = true;
+        ps->playCount++;
+        if (eventSink != nullptr) {  // ParticleSystem.Play()
+            EffectEvent e;
+            e.kind = "fxGroupPlay";
+            e.effectName = name;
+            e.className = "FXGroup";
+            e.sourceId = ps->id;
+            eventSink->RecordEvent(std::move(e));
+        }
     }
     if (!sfx.empty() && audio != nullptr) {
         oneShots_++;  // audio.PlayOneShot(sfx)
@@ -170,9 +179,14 @@ void FXGroup::SetPower(float pwr) {
     if (clampVisualPower) power_ = Mathf::Lerp(minVisualPower_, maxVisualPower_, pwr);
     else power_ = pwr;
     if (!valid_) return;
-    for (size_t i = 0; i < lights.size(); i++) lights[i].intensity = f32store(fx(initLightValues_.at(i)) * fx(pwr));
+    for (size_t i = 0; i < lights.size(); i++) {
+        lights[i]->intensity = f32store(fx(initLightValues_.at(i)) * fx(pwr));
+        lights[i]->power = power_;
+    }
     for (size_t j = 0; j < fxEmittersNewSystem.size(); j++) {
-        FXParticleSystem& ps = fxEmittersNewSystem[j];
+        FXParticleSystem& ps = *fxEmittersNewSystem[j];
+        ps.power = power_;
+        ps.sizesWritten = true;
         ps.startLifetimeMin = f32store((fx(initLifeValuesNewSystem_.at(j)) - fx(initLifeValuesNewSystemVariation_.at(j))) * fx(power_));
         ps.startLifetimeMax = f32store(fx(initLifeValuesNewSystem_[j]) * fx(power_));
         ps.startSizeMin = f32store((fx(initSizeValuesNewSystem_.at(j)) - fx(initSizeValuesNewSystemVariation_.at(j))) * fx(power_));
@@ -189,9 +203,14 @@ void FXGroup::SetPowerLatch(float pwr) {
     if (clampVisualPower) power_ = Mathf::Lerp(minVisualPower_, maxVisualPower_, pwr);
     else power_ = Mathf::Clamp01(pwr);
     if (!valid_) return;
-    for (size_t i = 0; i < lights.size(); i++) lights[i].intensity = Mathf::Max(f32store(fx(initLightValues_.at(i)) * fx(pwr)), lights[i].intensity);
+    for (size_t i = 0; i < lights.size(); i++) {
+        lights[i]->intensity = Mathf::Max(f32store(fx(initLightValues_.at(i)) * fx(pwr)), lights[i]->intensity);
+        lights[i]->power = power_;
+    }
     for (size_t j = 0; j < fxEmittersNewSystem.size(); j++) {
-        FXParticleSystem& ps = fxEmittersNewSystem[j];
+        FXParticleSystem& ps = *fxEmittersNewSystem[j];
+        ps.power = power_;
+        ps.sizesWritten = true;
         ps.startLifetimeMin = Mathf::Max(f32store(fx(initLifeValuesNewSystem_.at(j)) * fx(power_) - fx(powerVariation) * fx(0.5f)), ps.startLifetimeMin);
         ps.startLifetimeMax = Mathf::Max(f32store(fx(initLifeValuesNewSystem_[j]) * fx(power_) + fx(powerVariation) * fx(0.5f)), ps.startLifetimeMax);
         ps.startSizeMin = Mathf::Max(f32store(fx(initSizeValuesNewSystem_.at(j)) * fx(power_) - fx(powerVariation) * fx(0.5f)), ps.startSizeMin);
@@ -222,8 +241,8 @@ FXGroupState FXGroup::Snapshot() const {
     s.powerVariation = powerVariation;
     s.minVisualPower = minVisualPower_;
     s.maxVisualPower = maxVisualPower_;
-    s.emitters = fxEmittersNewSystem;
-    s.lights = lights;
+    for (const auto& ps : fxEmittersNewSystem) s.emitters.push_back(*ps);
+    for (const auto& l : lights) s.lights.push_back(*l);
     s.sfx = sfx;
     s.hasAudio = audio != nullptr;
     if (audio != nullptr) s.audio = *audio;

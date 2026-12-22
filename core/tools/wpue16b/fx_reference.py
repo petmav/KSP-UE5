@@ -17,6 +17,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'wpue16'))
 import effects_reference as R  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'wpue16c'))
+import legacy_fx as L  # noqa: E402  (WP-UE-16c)
 
 f32, bits = R.f32, R.bits
 SHIP_VOLUME = 0.5  # GameSettings.cs:1174
@@ -123,17 +125,16 @@ class Part:
         self.env = R.Env(part_id)
         self.list = R.build_list(self.env, effects)
         self.node = node
-        self.groups, self.order = R.build_groups(node) if node is not None else ({}, [])
-        if node is None:  # Part.OnLoad's four default groups
-            self.order = ['prelaunch', 'activate', 'active', 'deactivate']
-            self.groups = {n: R.FXGroup(n) for n in self.order}
+        self.groups, self.order = L.groups_of(node, DATA.prefabs)
+        # the modules' OnStart (before Part.Start's begin loop): ModuleEngines.SetupFXGroups
+        L.setup_engines(node, self.groups, self.order, lambda name: len(DATA.find(part_id, name)))
         self.own = self.env.get_part_audio()
         self.started = False
         self.bursts = []
 
     def group(self, name):
         if name not in self.groups:
-            self.groups[name] = R.FXGroup(name)
+            self.groups[name] = L.Group(name)
             self.order.append(name)
         return self.groups[name]
 
@@ -181,6 +182,8 @@ def apply(part, group, name, op, has_a, a, b, idx, now):
         elif op == 'burst':
             before = g.oneshots
             g.burst()
+            if g.valid:  # ParticleSystem.Play() of every system of the group
+                part.bursts += ['X\t%d|6|-1||%08x|%08x|%08x' % (part.id, 0, bits(1.0), 0)] * len(g.ps)
             if g.oneshots != before:  # AudioSource.PlayOneShot(sfx) on the part's source
                 part.bursts.append('X\t%d|5|-1|%s|%08x|%08x|%08x' % (part.id, g.sfx, bits(g.audio.volume), bits(g.audio.pitch), 0))
         else:
@@ -274,8 +277,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--mirror', required=True)
     ap.add_argument('--dump', required=True)
+    ap.add_argument('--fx-data', help='extraction root holding fx/particles.json (WP-UE-16c); without it nothing is resolved')
+    ap.add_argument('--legacy-only', action='store_true', help='a craft without EFFECTS emitters (the Kerbal X)')
     args = ap.parse_args()
     data = Data(args.mirror)
+    data.prefabs = L.Prefabs(args.fx_data)
     install(data)
     watch_audio_events(data)
     parts, order = {}, []
@@ -283,6 +289,7 @@ def main():
     now, ticked = 0.0, False
     frames = rows_compared = calls = 0
     values = {'emitters': 0, 'audio': 0, 'events': 0}
+    legacy_got, legacy_rows, legacy_playing = [], 0, 0
     with open(args.dump, encoding='utf-8') as f:
         for line in f:
             line = line.rstrip('\r\n')
@@ -297,6 +304,12 @@ def main():
                 present = {int(x) for x in t[1:]}
             elif t[0] == 'N':
                 data.nodes.setdefault(int(t[1]), []).append(t[4])
+            elif t[0] == 'L':
+                c = t[1].split('|')
+                floats = [from_bits(x) for x in c[-10:]]
+                exact = c[:-10]
+                exact[5] = str(int(exact[5]) & ~L.HIDDEN)  # the model's own state, as NODE_HIDDEN of the emitters
+                legacy_got.append(('|'.join(exact), floats[0:3], floats[3:7], floats[7:10]))
             elif t[0] in ('E', 'A', 'X'):
                 if t[0] == 'E':
                     # NODE_HIDDEN (32) is the model's own state (WP-UE-10), not the effects': not compared here
@@ -341,12 +354,27 @@ def main():
                     return 1
                 for r in got:
                     values[{'E': 'emitters', 'A': 'audio', 'X': 'events'}[r[0]]] += 1
+                legacy_want = []
+                for pid in order:
+                    part = parts[pid][1]
+                    if part is not None and part.started and pid in present:
+                        legacy_want += L.rows(pid, part.groups, part.order, lambda name, pid=pid: data.find(pid, name))
+                error = L.compare(legacy_got, legacy_want)
+                if error:
+                    print('frame %s (view %d): %s' % (t[1], frames, error))
+                    return 1
+                legacy_rows += len(legacy_got)
+                legacy_playing += sum(1 for r in legacy_got if int(r[0].split('|')[5]) & L.PLAYING)
+                legacy_got = []
                 rows_compared += len(got)
                 frames += 1
                 got = []
     print('capi.fx_reference: %d views, %d calls replayed, %d rows compared (%d emitter, %d audio, %d event), 0 mismatches' % (
         frames, calls, rows_compared, values['emitters'], values['audio'], values['events']))
-    return 0 if frames > 100 and values['emitters'] > 0 and values['audio'] > 0 and values['events'] > 0 else 1
+    print('  legacy objects: %d rows compared, %d of them playing' % (legacy_rows, legacy_playing))
+    emitters_ok = args.legacy_only or values['emitters'] > 0
+    legacy_ok = not args.legacy_only or legacy_playing > 0
+    return 0 if frames > 100 and emitters_ok and legacy_ok and values['audio'] > 0 and values['events'] > 0 else 1
 
 
 if __name__ == '__main__':

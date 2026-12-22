@@ -39,6 +39,7 @@
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/physics/physics_world.hpp"
 #include "ksp/physics/vessel_physics.hpp"
+#include "ksp/save/game.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/save/ship_construct.hpp"
 #include "ksp/terrain/pqs.hpp"
@@ -84,6 +85,7 @@ struct World {
     std::unique_ptr<terrain::MapLibrary> maps;
     std::unique_ptr<PQS> pqs;
     std::map<int, std::vector<Vector3d>> terrainGrids;  // the terrain patch heights per patch size (the spike's static cache)
+    Game sandbox;  // HighLogic.CurrentGame: Vessel.MakeActive's SetupModules reads the game mode (the autopilot skill rule)
     explicit World(bool loadPqs = false) {
         SaveEnvironment::Reset();
         FlightGlobals::Clear();
@@ -91,6 +93,9 @@ struct World {
         o.gameRoot = ksp::testing::GameRoot();
         data.Load(o);
         SaveEnvironment& env = SaveEnvironment::Current();
+        sandbox.Mode = Game_Modes::SANDBOX;
+        sandbox.CrewRoster = std::make_shared<KerbalRoster>(Game_Modes::SANDBOX);
+        env.currentGame = &sandbox;
         env.getPartInfoByName = [this](std::string_view n) { return data.parts.getPartInfoByName(n); };
         env.partExists = [this](std::string_view n) { return data.parts.getPartInfoByName(n) != nullptr; };
         // WP-21b: the v1.8.0 upgrade scripts (v180_ModuleControlSurface.cs:52 GetBaseModule) read the prefab's ctrlSurfaceRange through
