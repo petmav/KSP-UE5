@@ -1,7 +1,9 @@
 // WP-UE-02d: include/ksp/host/part_window.hpp. C# paths are relative to decompiled/KSP-Decompiled/Assembly-CSharp/.
 #include "ksp/host/part_window.hpp"
 
+#include <cmath>
 #include <stdexcept>
+#include <variant>
 
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/input/input_lock_manager.hpp"
@@ -11,7 +13,9 @@
 #include "ksp/localization/localizer.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/resources/part_resource_library.hpp"
+#include "ksp/dotnet/math.hpp"
 #include "ksp/dotnet/mono_float.hpp"
+#include "ksp/unity/mathf.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp::host {
@@ -126,6 +130,103 @@ bool PressPartEvent(Part& p, std::string_view eventName, int moduleIndex) {
         }
     }
     return false;
+}
+
+namespace {
+
+// the float of a control's attribute (UI_FloatRange minValue / maxValue / stepIncrement)
+float Param(const UI_Control& c, std::string_view name) {
+    const cs::CsValue* v = c.Param(name);
+    if (v == nullptr) throw std::runtime_error("UI_Control without " + std::string(name));
+    return cs::AsFloat(*v, 0.0f);
+}
+
+BaseField* ChangeableField(Part& p, int moduleIndex, std::string_view fieldName) {
+    if (moduleIndex < 0 || moduleIndex >= static_cast<int>(p.Modules().Count())) return nullptr;
+    PartModule& m = *p.Modules()[moduleIndex];
+    BaseField* f = m.isEnabled ? m.Fields()[fieldName] : nullptr;
+    if (f == nullptr || !CanActivateField(*f, p) || !f->guiInteractable || !f->uiControlFlight || !f->uiControlFlight->controlEnabled)
+        return nullptr;
+    const UI_Control& c = *f->uiControlFlight;
+    if (!InputLockManager::IsUnlocked(c.requireFullControl ? ControlTypes::TWEAKABLES_FULLONLY : ControlTypes::TWEAKABLES_ANYCONTROL))
+        return nullptr;
+    const bool toggle = c.Is("UI_Toggle") && std::holds_alternative<bool>(f->GetValue());
+    const bool range = c.Is("UI_FloatRange") && std::holds_alternative<float>(f->GetValue());
+    return toggle || range ? f : nullptr;
+}
+
+// object.Equals for the two value types these controls hold (bool, float)
+bool SameValue(const ModuleValue& a, const ModuleValue& b) {
+    if (const bool* x = std::get_if<bool>(&a)) return std::holds_alternative<bool>(b) && std::get<bool>(b) == *x;
+    const float* x = std::get_if<float>(&a);
+    return x != nullptr && std::holds_alternative<float>(b) && std::get<float>(b) == *x;
+}
+
+// C# UIPartActionFieldItem.cs:117 SetFieldValue with :58 SetSymCounterpartValue (the module branch)
+void SetFieldValue(Part& p, int moduleIndex, BaseField& field, const ModuleValue& newValue) {
+    const UI_Control& control = *field.uiControlFlight;
+    const ModuleValue old = field.GetValue();
+    bool changed = !SameValue(old, newValue);
+    if ((static_cast<int>(control.affectSymCounterparts) & static_cast<int>(UI_Scene::Flight)) != 0) {
+        const PartModule& own = *p.Modules()[moduleIndex];
+        for (Part* other : p.symmetryCounterparts) {
+            if (other == nullptr) continue;
+            PartModule* m = nullptr;
+            if (moduleIndex < static_cast<int>(other->Modules().Count()) && other->Modules()[moduleIndex]->moduleName == own.moduleName)
+                m = other->Modules()[moduleIndex];
+            for (size_t i = 0; m == nullptr && i < other->Modules().Count(); ++i)
+                if (other->Modules().GetModule(i)->moduleName == own.moduleName) m = other->Modules().GetModule(i);
+            BaseField* f = m != nullptr ? m->Fields()[field.name()] : nullptr;
+            if (f == nullptr) continue;
+            changed = changed || !SameValue(f->GetValue(), newValue);
+            f->SetValue(newValue);
+        }
+    }
+    if (!changed) return;
+    field.SetValue(newValue);
+    if (control.onFieldChanged) control.onFieldChanged(field, old);
+}
+
+}  // namespace
+
+bool GetPartFieldControl(Part& p, int moduleIndex, std::string_view fieldName, PartFieldControl& out) {
+    const BaseField* f = ChangeableField(p, moduleIndex, fieldName);
+    if (f == nullptr) return false;
+    out = PartFieldControl{};
+    out.toggle = f->uiControlFlight->Is("UI_Toggle");
+    if (out.toggle) {
+        out.value = std::get<bool>(f->GetValue()) ? 1.0 : 0.0;
+    } else {
+        out.value = std::get<float>(f->GetValue());
+        out.minValue = Param(*f->uiControlFlight, "minValue");
+        out.maxValue = Param(*f->uiControlFlight, "maxValue");
+        out.step = Param(*f->uiControlFlight, "stepIncrement");
+    }
+    return true;
+}
+
+bool SetPartField(Part& p, int moduleIndex, std::string_view fieldName, double value) {
+    BaseField* f = ChangeableField(p, moduleIndex, fieldName);
+    if (f == nullptr || std::isnan(value)) return false;
+    if (f->uiControlFlight->Is("UI_Toggle")) {
+        SetFieldValue(p, moduleIndex, *f, ModuleValue(value != 0.0));  // UIPartActionToggle.cs:64 OnTap
+        return true;
+    }
+    // C# UIPartActionFloatRange.cs:50 OnValueChanged: the slider's position, snapped to a step counted from minValue
+    const float min = Param(*f->uiControlFlight, "minValue"), max = Param(*f->uiControlFlight, "maxValue");
+    const float step = Param(*f->uiControlFlight, "stepIncrement");
+    const float slider = Mathf::InverseLerp(min, max, static_cast<float>(value));
+    const float lerped = Mathf::Lerp(0.0f, f32store(fx(max) - fx(min)), slider);
+    const float modded = f32store(std::fmod(fx(lerped), fx(step)));  // std-math-ok: C# float %, exact in IEEE (no rounding)
+    float next = lerped;
+    if (modded != 0.0f)
+        next = fx(modded) < fx(step) * fx(0.5f) ? f32store(fx(lerped) - fx(modded)) : f32store(fx(lerped) + (fx(step) - fx(modded)));
+    next = f32store(fx(next) + fx(min));
+    next = static_cast<float>(dotnet::Math::Round(static_cast<double>(next), 5, dotnet::MidpointRounding::ToEven));
+    // only a move of a whole step counts (:81): the class's own value is the one it last showed
+    const float current = std::get<float>(f->GetValue());
+    if (fx(Mathf::Abs(f32store(fx(next) - fx(current)))) > fx(step) * fx(0.98f)) SetFieldValue(p, moduleIndex, *f, ModuleValue(next));
+    return true;
 }
 
 // C# UIPartActionWindow.cs:1025 (CanActivateResource, flight) and UIPartActionResource.cs:44 (which rows carry the toggle)

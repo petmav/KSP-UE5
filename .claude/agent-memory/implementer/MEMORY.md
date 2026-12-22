@@ -25,3 +25,4 @@
 - [WP-UE-16b effects shell lessons](wpue16b-effects-shell-lessons.md) — fx() shadowing, unity-build clashes, vorbis header, test shutdown, ctest -j
 - [WP-54e mission host lessons](wp54e-mission-host-lessons.md) — mission text traps, registries, main-menu state, CommNet, crash tracing
 - [WP-UE-14b flight screen lessons](wpue14b-flight-screen-lessons.md) — bisect hosted flights with a small C program, dead-vessel tests, prefab object names, Slate pictures from tests
+- [WP-UE-04d flight data lessons](wpue04d-flight-data-lessons.md) — craft limiters, SRB not throttleable, debris orbits, Localizer namespace
