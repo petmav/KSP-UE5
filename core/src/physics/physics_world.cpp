@@ -1042,8 +1042,14 @@ void PhysicsWorld::SetMassProperties(BodyId id, double mass, const double inerti
     if (it == m.compounds.end()) return;
     const JPH::Vec3 com(centerOfMass.x, centerOfMass.y, centerOfMass.z);
     JPH::Ref<JPH::Shape> shape = new JPH::OffsetCenterOfMassShape(it->second.inner, com - it->second.innerCom);
+    const JPH::Vec3 comBefore = m.Bi().GetShape(JPH::BodyID(id))->GetCenterOfMass();
     // keeps the body origin in place and moves the centre of mass (Body::UpdateCenterOfMassInternal)
     m.Bi().SetShape(JPH::BodyID(id), shape, false, JPH::EActivation::DontActivate);
+    // Jolt constraints keep their points relative to the centre of mass: without this a body held to the world creeps with its burning fuel
+    const JPH::Vec3 comMoved = shape->GetCenterOfMass() - comBefore;
+    if (comMoved != JPH::Vec3::sZero())
+        for (Impl::ConstraintSlot& s : m.constraints)
+            if (s.c && (s.a == id || s.b == id)) s.c->NotifyShapeChanged(JPH::BodyID(id), comMoved);
     JPH::BodyLockWrite lock(m.system.GetBodyLockInterfaceNoLock(), JPH::BodyID(id));
     if (!lock.Succeeded() || !lock.GetBody().IsDynamic()) return;
     JPH::MassProperties props;

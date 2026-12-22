@@ -144,6 +144,7 @@ struct VesselPhysics::ServoRec {
 struct VesselPhysics::ClusterRec {
     BodyId body = kInvalidBody;
     bool mutableShape = false;  // WP-29e: the compound is mutable (VesselPhysicsOptions::mutableColliders)
+    ConstraintId worldJoint = kInvalidConstraint;  // WP-UE-02: the launch clamps' joint to the world
     std::vector<int> servos;  // WP-52b: the servo bodies in this cluster
     std::vector<int> parts;  // vessel part order
     Vector3d origin0;        // body origin at creation (physics frame)

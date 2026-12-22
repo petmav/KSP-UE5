@@ -115,10 +115,6 @@ TEST_CASE("WP-20g SendMessage receivers of Part.Pack / Unpack in module order, V
     if (!wp20b::GameAvailable()) return;
     wp20b::World w;
     // stock crafts with docking ports, parachutes, cargo parts and launch clamps (harness/inputs/Ships: the game's own Ships folder)
-    const LaunchClamp::Hooks savedClamp = LaunchClamp::hooks;
-    int clampSet = 0, clampUnset = 0;
-    LaunchClamp::hooks.setJoint = [&](Part&) { ++clampSet; };
-    LaunchClamp::hooks.unsetJoint = [&](Part&) { ++clampUnset; };
     size_t receiversPack = 0, receiversUnpack = 0, parachutes = 0, clamps = 0;
     size_t loaded = 0, refused = 0;
     std::vector<fs::path> crafts;
@@ -165,15 +161,15 @@ TEST_CASE("WP-20g SendMessage receivers of Part.Pack / Unpack in module order, V
         CHECK(v->rootPart->SendPartMessage("OnVesselUnpack") == 0);
         // a clamp's own GameObject (the clamp as the root of its vessel after release): LaunchClamp.cs:324 / :332
         for (Part* p : v->parts)
-            if (p->FindModuleOfClass("LaunchClamp") != nullptr) {
+            if (const auto* clamp = dynamic_cast<const LaunchClamp*>(p->FindModuleOfClass("LaunchClamp"))) {
                 ++clamps;
-                const int s0 = clampSet, u0 = clampUnset;
+                CHECK_FALSE(clamp->jointSet);  // no OnStart ran here
                 CHECK(p->SendPartMessage("OnVesselUnpack") == 1);
-                CHECK(clampSet == s0 + 1);
+                CHECK(clamp->jointSet);
                 CHECK(p->SendPartMessage("OnVesselUnpack") == 1);  // the joint is set: no second SetJoint (:334)
-                CHECK(clampSet == s0 + 1);
+                CHECK(clamp->jointSet);
                 CHECK(p->SendPartMessage("OnVesselPack") == 1);
-                CHECK(clampUnset == u0 + 1);
+                CHECK_FALSE(clamp->jointSet);
             }
         // a DEAD part does not pack (Part.cs:3749)
         Part* last = v->parts.back();
@@ -185,7 +181,6 @@ TEST_CASE("WP-20g SendMessage receivers of Part.Pack / Unpack in module order, V
         CHECK_FALSE(last->fields.packed);
         last->set_State(PartStates::IDLE);
     }
-    LaunchClamp::hooks = savedClamp;
     MESSAGE(loaded << " stock crafts (" << refused << " refused by LoadShip): receivers reached: OnPartUnpack " << receiversUnpack << ", OnPartPack " << receiversPack << " (" << parachutes
                    << " parachutes, " << clamps << " launch clamps)");
     CHECK(loaded >= 4);
