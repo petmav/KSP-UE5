@@ -1007,8 +1007,7 @@ void ModuleWheelDamage::FixedUpdate() {
         if (!WheelModuleEnvironment::noCrashDamage) {
             const float impactTolerance = Get<float>("impactTolerance");
             if (num7 >= f32store(fx(impactTolerance) * fx(Get<float>("explodeMultiplier")))) {
-                // :353-357 (the screen message and the flight log line are UI)
-                WheelModuleEnvironment::Trace("explode");
+                WheelModuleEnvironment::Trace("explode");  // the screen message and the flight log line are UI
                 if (WheelModuleEnvironment::explodePart) WheelModuleEnvironment::explodePart(*p);
                 else p->explode();
             } else if (num7 >= impactTolerance) {

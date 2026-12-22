@@ -239,7 +239,6 @@ void Part::ResetCollisions() {
     checkAfterResetCollisions = true;
 }
 
-// Part.cs:4368
 // Part.cs:2212
 void Part::ResetCollisionIgnores() { SetCollisionIgnores(); }
 
@@ -250,6 +249,7 @@ void Part::SetCollisionIgnores() {
         GE::OnCollisionIgnoreUpdate.Fire();
 }
 
+// Part.cs:4368
 void Part::explode() { explode(0.0f); }
 
 // Part.cs:4373. The transform moves (partTransform.up = local up, Translate(0, offset, 0)) only matter for the FX; FXMonger.Explode is
