@@ -9308,3 +9308,10 @@ Not done / host choices:
 - Shell (`ue5/`, not touched): call `kspcore_mission_start`, follow the scene load events as for a new game, draw `_get_state` / `_get_objective` / dialogs, call `_close_dialog`.
 
 Not run: nothing was compared with the running game; no stock or DLC mission was loaded (the mirror has none).
+
+Verification (Windows, this PC; main `67c8cc0e` (#93) merged):
+- `core/run_tests.ps1 -Ci`: 75 of 75 ctest tests pass.
+- Unit binary `--order-by=rand -rs=11`: 1,232 cases / 1,747,804 assertions, all pass. `-rs=27`: the first run crashed ("Terminate handler called") in `WP-UE-02e hosted flight: every body has its PQS` (`test_flight_slice.cpp:490`); that case alone passes (91 assertions) and the second complete `-rs=27` run passed all 1,232 / 1,747,804. The cause is not identified (other builds and test runs held the machine's memory at the time).
+- Parity hash `2c4ae66445a41c81`, unchanged; no existing test changed.
+- Cost without a mission, one call and one pointer test per frame: about 50 ns above an empty `std::chrono` pair over 4,800 frames of `capi.flight_slice` (temporary instrumentation, removed).
+- WSL `g++ -std=c++20 -fsyntax-only` on the 8 changed `.cpp` files and `gcc` on `capi_mission.c`: no error. `pr_review.py --base origin/main`: 0 failing checks (6 older cite mismatches).
