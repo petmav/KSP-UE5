@@ -9,6 +9,7 @@
 #include "ksp/editor/editor_reroot.hpp"
 #include "ksp/editor/preflight_tests.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/inventory/construction.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
 #include "ksp/input/input_lock_manager.hpp"
@@ -206,6 +207,8 @@ void EditorLogic::SetLocalRotation(Part& p, const Quaternionf& q) {
 void EditorLogic::SetRotation(Part& p, const Quaternionf& q) { p.partTransform.rotation = NormalizeSafe(q); }
 
 PartTransform& EditorLogic::ReferenceTransform(Part& p) {
+    // CompoundPart.cs:334 overrides Part.GetReferenceTransform
+    if (auto* c = dynamic_cast<CompoundPart*>(&p); c != nullptr && c->tweakTargetModule() != nullptr) return c->GetReferenceTransform();
     EditorEnvironment& env = EditorEnvironment::Current();
     if (env.referenceTransform) {
         if (PartTransform* t = env.referenceTransform(p)) return *t;
@@ -213,8 +216,21 @@ PartTransform& EditorLogic::ReferenceTransform(Part& p) {
     return p.partTransform;
 }
 
+// referenceTransform.localPosition (EditorLogic.cs:2541, :2555)
+Vector3f EditorLogic::ReferenceLocalPosition(Part& p, const PartTransform& reference) {
+    if (&reference == &p.partTransform) return LocalPosition(p);
+    if (auto* c = dynamic_cast<CompoundPart*>(&p); c != nullptr && c->tweakTargetModule() != nullptr)
+        if (std::optional<Vector3f> local = c->tweakTargetModule()->ReferenceLocalPosition()) return *local;
+    return p.partTransform.InverseTransformPoint(reference.position);
+}
+
 // Part.cs:1587 SetSymmetryValues
 static void SetSymmetryValues(Part& p, const Vector3f& newPosition, const Quaternionf& newRotation) {
+    // CompoundPart.cs:352 (a tweaked strut moves its target anchor instead)
+    if (auto* c = dynamic_cast<CompoundPart*>(&p); c != nullptr && c->isTweakingTarget()) {
+        c->SetSymmetryValues(newPosition, newRotation);
+        return;
+    }
     p.partTransform.position = newPosition;
     EditorLogic::SetRotation(p, newRotation);
 }
@@ -1158,7 +1174,9 @@ void EditorLogic::OnPartPickedEvent() {
     }
     if (IsFrozen(selectedPart)) unfreeze(selectedPart);
     isCurrentPartFlag = !IsDestroyed(selectedPart) && EditorEnvironment::Current().hasFlagDecalBackground && EditorEnvironment::Current().hasFlagDecalBackground(*selectedPart);
-    // UIPartActionControllerInventory.Instance.CurrentCargoPart = selectedPart (cargo parts): the inventory UI is the shell's
+    // EditorLogic.cs:1804
+    if (!IsDestroyed(selectedPart) && selectedPart->FindModuleOfClass("ModuleCargoPart") != nullptr && UIPartActionControllerInventory::Instance != nullptr)
+        UIPartActionControllerInventory::Instance->SetCurrentCargoPart(selectedPart);
     GameEvents::onEditorPartEvent.Fire(ConstructionEventType::PartPicked, selectedPart);
 }
 
@@ -1239,14 +1257,14 @@ void EditorLogic::onOffsetGizmoUpdate(const Vector3f& dPos) {
         const float threshold = env.FineTweak() ? env.fineOffsetThreshold : 0.1f;
         if (env.setSurfaceAttachActive) env.setSurfaceAttachActive(*selectedPart, true);
         Part* referenceParent = env.referenceParent ? env.referenceParent(*selectedPart) : selectedPart->parent;
+        if (auto* c = dynamic_cast<CompoundPart*>(selectedPart); c != nullptr) referenceParent = c->GetReferenceParent();   // CompoundPart.cs:343
+        if (referenceParent == nullptr) throw NullReferenceException();
         Vector3f offsetGap{};
         if (EditorGeometryUtil::TestPartBoundsSeparate(*selectedPart, *referenceParent, threshold, offsetGap)) {
             if (static_cast<AttachModes>(selectedPart->fields.attachMode) == AttachModes::STACK) {
                 AttachNode* childToParent = selectedPart->FindAttachNodeByPart(selectedPart->parent);
                 AttachNode* parentToChild = selectedPart->parent->FindAttachNodeByPart(selectedPart);
-                const Vector3f localPos = &referenceTransform == &selectedPart->partTransform
-                                              ? LocalPosition(*selectedPart)
-                                              : selectedPart->partTransform.InverseTransformPoint(referenceTransform.position);
+                const Vector3f localPos = ReferenceLocalPosition(*selectedPart, referenceTransform);
                 const Vector3f diff = parentToChild->position - (localPos + selectedPart->fields.attRotation * childToParent->position);
                 if (static_cast<double>(diff.sqrMagnitude()) > static_cast<double>(threshold) * static_cast<double>(parentToChild->size + 1)) {
                     gizmoOffset.transform.position -= offsetGap;
@@ -1259,8 +1277,7 @@ void EditorLogic::onOffsetGizmoUpdate(const Vector3f& dPos) {
         }
         if (env.setSurfaceAttachActive) env.setSurfaceAttachActive(*selectedPart, false);
     }
-    const Vector3f localPos = &referenceTransform == &selectedPart->partTransform ? LocalPosition(*selectedPart)
-                                                                                   : selectedPart->partTransform.InverseTransformPoint(referenceTransform.position);
+    const Vector3f localPos = ReferenceLocalPosition(*selectedPart, referenceTransform);
     selectedPart->fields.attPos = localPos - selectedPart->fields.attPos0;
     GizmoStateToObject(false);
     if (symUpdateMode != 0) UpdateSymmetry(selectedPart, symUpdateMode, symUpdateParent, symUpdateAttachNode);

@@ -24,6 +24,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "wp12"))
+import collider_ref as C  # noqa: E402
 import editor_reference as E  # noqa: E402
 import pqs_ref_math as PM  # noqa: E402
 
@@ -476,6 +477,8 @@ class Sim:
         Sim.offset_space = WORLD     # GizmoOffset.coordSpace / GizmoRotate.coordSpace are statics: a fresh process starts with their defaults
         Sim.rotate_space = SELF
         self.db = db
+        self.clampCount = 0
+        self.inv, self.hoveredPart = None, None
         self.facility = facility
         self.clock = Clock()
         self.inp = Input()
@@ -553,6 +556,30 @@ class Sim:
 
     def alive(self, p):
         return p is not None and not p.destroyed
+
+    # ---- UIPartActionControllerInventory (the data EditorLogic reads and writes; None: no instance) ----
+    def has_module(self, part, name):
+        return any(m["moduleName"] == name for m in self.db["modules"].get(part.name, []))
+
+    def inv_set(self, p):                                   # CurrentCargoPart setter (UIPartActionControllerInventory.cs:139)
+        self.inv["cur"] = p
+        self.trace.append("invmouse:" + self.inv_pid(p))
+
+    def inv_pid(self, p):
+        return "-" if p is None or p.destroyed else str(p.id)
+
+    def inv_release(self):                                  # CurrentCargoPart = null; DestroyHeldPartAsIcon()
+        if self.inv is not None:
+            self.inv_set(None)
+            self.inv["hasIcon"] = False
+
+    def inv_destroy_icon(self):
+        if self.inv is not None:
+            self.inv["hasIcon"] = False
+
+    def inv_row(self):
+        v = self.inv
+        return "inv:%s,%d,%d,%d,%d" % (self.inv_pid(v["cur"]), v["hasIcon"], v["iconActive"], v["heldActive"], v["block"])
 
     def ge(self, name, *args):
         self.trace.append("ge:" + name + ("(" + ",".join(str(a) for a in args) + ")" if args else ""))
@@ -1625,12 +1652,39 @@ class Sim:
         g = self.gizmoOffset
         sel.pos = g.pos
         if sel is not self.rootPart:
-            pass   # TestPartBoundsSeparate needs part bounds (renderers / colliders): no bounds in the part model -> no separation
+            self.clamp_offset(sel)
         local = sel.local_position()
         sel.attPos = vsub(local, sel.attPos0)
         if self.symUpdateMode != 0:
             self.update_symmetry(sel, self.symUpdateMode, self.symUpdateParent, self.symUpdateNode)
         self.fire_part_event("PartOffsetting", sel)
+
+    # EditorLogic.cs:2524-2554: the offset clamp. Colliders come from the .mu models (collider_ref); a part without one is not clamped
+    def clamp_offset(self, sel):
+        parent = sel.parent
+        if parent is None or not C.knows(sel.name) or not C.knows(parent.name):
+            return
+        fine = self.inp.key(KB["fineTweak"])
+        threshold = F(20.0) if fine else F(0.1)
+        rescale = lambda n: F(float(self.db["cfg"].get(n, {}).get("rescaleFactor", ["1.25"])[0]))
+        srf = sel.srf.position if sel.rules["allowSrfAttach"] and sel.srf is not None else None
+        c1 = C.world_colliders(sel.name, rescale(sel.name), sel.pos, sel.rot, srf)
+        c2 = C.world_colliders(parent.name, rescale(parent.name), parent.pos, parent.rot)
+        sep = C.separation(c1, c2, sel.pos, sel is parent, E.sqr_mag)
+        n = E.vnormalized(sep)
+        gap = vsub(sep, E.vmul(n, threshold))
+        if not float(E.sqr_mag(sep)) > float(threshold) * float(threshold):
+            return
+        self.clampCount += 1
+        g = self.gizmoOffset
+        if sel.attachMode == STACK:
+            child_to_parent = sel.find_node_by_part(parent)
+            parent_to_child = parent.find_node_by_part(sel)
+            diff = vsub(parent_to_child.position, vadd(sel.local_position(), E.qmul_vec(sel.attRot, child_to_parent.position)))
+            if not float(E.sqr_mag(diff)) > float(threshold) * float(parent_to_child.size + 1):
+                return
+        g.pos = vsub(g.pos, gap)
+        sel.pos = g.pos
 
     def on_offset_gizmo_updated(self, d_pos):
         if self.selectedPart in self.ship:
@@ -1886,6 +1940,7 @@ class Sim:
                     self.add_to_ship(rp)
                     self.set_backup()
                     self.ge("onEditorPodPicked")
+                    self.inv_release()                      # :1284
                     self.clip("Attach")
                 self.remove_lock("EditorLogic_rootPartMode")
         sp.on_leave = pod_leave
@@ -1899,7 +1954,10 @@ class Sim:
         def place_enter(frm):
             self.delete_symmetry_parts()
             self.restore_symmetry_state()
-            self.clip("PartGrab")
+            if self.inv is not None and self.inv["block"]:    # :1336
+                self.inv["block"] = False
+            else:
+                self.clip("PartGrab")
             if self.selectedPart is self.rootPart:
                 self.ge("onEditorPodSelected")
         sl.on_enter = place_enter
@@ -1926,7 +1984,17 @@ class Sim:
                 if at.possible:
                     sel.set_rotation(qmul(at.rotation, sel.attRot))
                 sel.pos = at.position
-                self.highlight(at.possible, sel)
+                stackable = self.db["parts"][sel.name]["attachRules"].split(",")[:2]
+                if self.has_module(sel, "ModuleCargoPart") and "1" not in stackable:    # :1371
+                    flag3 = False
+                    h = self.hoveredPart
+                    if h is not None and self.has_module(h, "ModuleInventoryPart"):     # an empty inventory: every slot is free
+                        self.highlight(True, sel)
+                        flag3 = True
+                    if not flag3:
+                        self.highlight(False, sel)
+                else:
+                    self.highlight(at.possible, sel)
                 if sel.potentialParent is not None and at.potentialParent is not sel.potentialParent:
                     self.delete_symmetry_parts()
                     self.wipe_symmetry(sel)
@@ -1951,6 +2019,8 @@ class Sim:
             self.ge("onEditorPartPlaced")
             if to is si and self.alive(self.selectedPart):
                 self.selectedPart = None
+                if self.inv is not None:                     # :1463
+                    self.inv_set(None)
             if to is not sr_t:
                 self.srfAttachCursorOffset = ZERO
         sl.on_leave = place_leave
@@ -2193,6 +2263,7 @@ class Sim:
             self.delete_symmetry_parts()
             if self.selectedPart is not self.rootPart:
                 self.freeze(self.selectedPart)
+            self.inv_release()                              # :1921
             self.fire_part_event("PartDropped", self.selectedPart)
             self.on_partDropped.goto = si
         self.on_partDropped.on_event = dropped_event
@@ -2215,6 +2286,7 @@ class Sim:
                 if not flag:
                     self.clip("CannotPlace")
                     self.on_partAttached.goto = sl
+                    self.inv_destroy_icon()                  # :1953
                     return
                 self.attach_part(sel, self.attachment)
                 self.attach_sym_parts(self.cPartAttachments)
@@ -2223,6 +2295,10 @@ class Sim:
                 if self.symmetryModeBeforeNodeAttachment >= 0:
                     self.restore_symmetry_mode_before_node()
             self.set_backup()
+            if self.inv is not None:                        # :1975-1984
+                if self.has_module(sel, "ModuleCargoPart"):
+                    self.inv_set(None)
+                self.inv["hasIcon"] = False
             self.clip("Attach")
             self.on_partAttached.goto = si
             self.center_drag_plane(vadd(sel.pos, self.selPartGrabOffset))
@@ -2236,6 +2312,7 @@ class Sim:
         def deleted_event():
             if self.alive(self.selectedPart):
                 self.destroy_selected_part()
+            self.inv_destroy_icon()                         # :2000
             self.isCurrentPartFlag = False
             self.ge("onEditorPartDeleted")
         self.on_partDeleted.on_event = deleted_event
@@ -2258,6 +2335,11 @@ class Sim:
             if not self.alive(self.selectedPart):
                 return
             self.isCurrentPartFlag = False
+            if self.inv is not None:                        # :2042-2052
+                if self.inv["hasIcon"]:
+                    self.inv["iconActive"] = True
+                if self.inv["cur"] is not None and not self.inv["cur"].destroyed:
+                    self.inv["heldActive"] = False
             self.delete_symmetry_parts()
             if self.selectedPart is not self.rootPart:
                 self.freeze(self.selectedPart)
@@ -2532,6 +2614,8 @@ class Sim:
         if sel in self.frozen:
             self.unfreeze(sel)
         self.isCurrentPartFlag = self.alive(sel) and self.has_flag_decal(sel)
+        if self.alive(sel) and self.has_module(sel, "ModuleCargoPart") and self.inv is not None:    # :1804
+            self.inv_set(sel)
         self.fire_part_event("PartPicked", sel)
 
 
@@ -2677,6 +2761,8 @@ class Sim:
         self.update()
         self.run_coroutines()
         self.late_update()
+        if self.inv is not None:
+            self.trace.append(self.inv_row())
 
     def part_by_id(self, pid):
         for p in self.parts:
@@ -2697,6 +2783,12 @@ class Sim:
             self.ship_to_load_selected(self.craft_paths[c[1]])
         elif k == "inventory":
             self.release_part_to_icon()
+        elif k == "invCreate":
+            self.inv = {"cur": None, "hasIcon": False, "iconActive": False, "heldActive": True, "block": False}
+        elif k == "invState":                               # what the inventory UI would have left behind
+            self.inv["hasIcon"], self.inv["block"] = bool(c[1]), bool(c[2])
+        elif k == "hover":                                  # Mouse.HoveredPart from now on (0: none)
+            self.hoveredPart = None if c[1] == 0 else self.part_by_id(c[1])
         elif k == "allow":
             self.allowSrf = bool(c[1])
             self.allowNode = bool(c[2])

@@ -15,7 +15,10 @@
 #include "ksp/editor/editor_geometry.hpp"
 #include "ksp/editor/editor_reroot.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/inventory/construction.hpp"
 #include "ksp/inventory/inventory.hpp"
+#include "ksp/modules/module_cargo_part.hpp"
+#include "ksp/modules/module_linked_mesh.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
 #include "ksp/input/input_lock_manager.hpp"
@@ -54,6 +57,26 @@ bool KeyDownOf(const std::shared_ptr<KeyBinding>& b) { return b && b->GetKeyDown
 bool KeyUpOf(const std::shared_ptr<KeyBinding>& b) { return b && b->GetKeyUp(); }
 
 constexpr int kMaskWithLayers = 0x200000;
+// UIPartActionControllerInventory.Instance (the headless inventory UI model; null = no inventory UI in the scene)
+UIPartActionControllerInventory* Inv() { return UIPartActionControllerInventory::Instance; }
+// EditorLogic.cs:1284, :1921, :2000: drop the reference to the held cargo part and destroy its icon
+void ReleaseInventoryHeld() {
+    if (Inv() == nullptr) return;
+    Inv()->SetCurrentCargoPart(nullptr);
+    Inv()->DestroyHeldPartAsIcon();
+}
+
+constexpr int kDefaultEquivalent = 8519681;   // LayerUtil.DefaultEquivalent
+
+// selectedPart.onEditorStartTweak() / onEditorEndTweak() (virtual, CompoundPart.cs:290 / :311), then the observer seam
+void StartTweak(Part& p) {
+    if (auto* c = dynamic_cast<CompoundPart*>(&p)) c->onEditorStartTweak();
+    if (Env().onEditorStartTweak) Env().onEditorStartTweak(p);
+}
+void EndTweak(Part& p) {
+    if (auto* c = dynamic_cast<CompoundPart*>(&p)) c->onEditorEndTweak();
+    if (Env().onEditorEndTweak) Env().onEditorEndTweak(p);
+}
 
 }  // namespace
 
@@ -73,6 +96,7 @@ void EditorLogic::Awake() {
     GameEvents::onEditorSymmetryMethodChange.Add(this, &EditorLogic::onSymMethodChange);
     // EditorToolsUI.Start registers this one; it is wired here so a host can add its own observers after Awake (listeners fire last to first)
     GameEvents::onEditorPartEvent.Add(this, &EditorLogic::toolsOnEditorPartEvent);
+    WireCompoundParts();
 }
 
 // EditorLogic.cs:519
@@ -82,6 +106,44 @@ void EditorLogic::OnDestroy() {
     GameEvents::onEditorConstructionModeChange.Remove(this, &EditorLogic::onConstructionModeChanged);
     GameEvents::onEditorSymmetryMethodChange.Remove(this, &EditorLogic::onSymMethodChange);
     GameEvents::onEditorPartEvent.Remove(this, &EditorLogic::toolsOnEditorPartEvent);
+    CompoundPart::hooks = {};
+    LinkedMeshEnvironment::clearSelPartGrabOffset = nullptr;
+}
+
+// CompoundPart.cs:128-795: what CompoundPart reads from EditorLogic, Input, Camera.main and Physics
+void EditorLogic::WireCompoundParts() {
+    CompoundPart::Hooks& h = CompoundPart::hooks;
+    h.editorSelectedPart = [this] { return selectedPart; };
+    h.editorSymmetryIsMirror = [this] { return symmetryMethod == SymmetryMethod::Mirror; };
+    h.editorShipParts = [this] { return ship != nullptr ? ship->liveParts : std::vector<Part*>(); };
+    h.editorSortedShipList = [] { return SortedShipList(); };
+    h.delayedCallback = [this](std::function<void()> fn) { coroutines_.push_back({1, std::move(fn)}); };
+    h.scheduleRaycast = [this](CompoundPart& p) {
+        CompoundPart* part = &p;
+        coroutines_.push_back({1, [this, part] {
+                                  if (!IsDestroyed(part)) part->raycastTarget(part->compoundFields.direction);
+                              }});
+    };
+    h.mousePosition = [] { return In().mousePosition(); };
+    h.mouseButtonUp0 = [] { return In().GetMouseButtonUp(0); };
+    h.deleteKeyDown = [] { return In().GetKeyDown(KeyCode::Delete); };
+    h.worldToScreenPoint = [](const Vector3f& w) { return Env().worldToScreenPoint ? Env().worldToScreenPoint(w) : Vector3f::zero(); };
+    h.mouseRaycastAll = [] {
+        const EditorEnvironment& e = Env();
+        if (!e.raycastAll || !e.screenPointToRay) return std::vector<CompoundRayHit>();
+        return e.raycastAll(e.screenPointToRay(In().mousePosition()), 1000.0f, kDefaultEquivalent);
+    };
+    h.raycast = [this](CompoundPart& self, const Vector3f& origin, const Vector3f& direction, float maxDistance) -> std::optional<CompoundRayHit> {
+        const EditorEnvironment& e = Env();
+        if (!e.compoundRaycast) return std::nullopt;
+        return e.compoundRaycast(self, origin, direction, maxDistance, layerMask);
+    };
+    h.isFrozen = [this](const Part& p) { return IsFrozen(&p); };
+    h.onTargetLinked = [this](CompoundPart&) {
+        ResetBackup();
+        PlayClip(EditorClip::Attach);
+    };
+    LinkedMeshEnvironment::clearSelPartGrabOffset = [this] { selPartGrabOffset = Vector3f::zero(); };
 }
 
 // EditorLogic.cs:545-592 (Start, the state part)
@@ -112,6 +174,11 @@ void EditorLogic::Update() {
     }
     // EditorToolsUI.Update (a separate behaviour; the order of the two Update calls is not defined by the C#: EditorLogic first here)
     toolsUpdate();
+    // Part.Update -> onEditorUpdate (Part.cs:4313), the only override ported being CompoundPart's (again after EditorLogic: order unspecified)
+    for (Part* p : SceneParts()) {
+        auto* c = dynamic_cast<CompoundPart*>(p);
+        if (c != nullptr && !IsDestroyed(c)) c->onEditorUpdate();
+    }
 }
 
 // EditorLogic.cs:2407
@@ -563,7 +630,9 @@ bool EditorLogic::dragOverPlane(Vector3f& position) {
 // EditorLogic.cs:5439
 bool EditorLogic::HeldPartIsStacked() {
     const EditorEnvironment& e = Env();
-    return e.heldPartIsStacked && e.heldPartIsStacked();
+    if (e.heldPartIsStacked) return e.heldPartIsStacked();
+    return Inv() != nullptr && Inv()->CurrentCargoPart() != nullptr &&
+           (UIPartActionControllerInventory::heldPartIsStack || UIPartActionControllerInventory::stackSize > 1);
 }
 
 // ==================================================================================================================================
@@ -651,6 +720,7 @@ void EditorLogic::SetupFSM() {
                 SetBackup();
                 // ship.vesselDeltaV = VesselDeltaV.Create(ship): the delta-v tool is the shell's
                 GameEvents::onEditorPodPicked.Fire(rootPart);
+                ReleaseInventoryHeld();   // EditorLogic.cs:1284
                 (void)num8;   // ResetCrewAssignment (first pod) / the manifest merge (later): the crew dialog is the shell's
                 PlayClip(EditorClip::Attach);
             }
@@ -675,8 +745,8 @@ void EditorLogic::SetupFSM() {
         // selectedPart.gameObject.SetLayerRecursive(1, ...): layers are the shell's
         deleteSymmetryParts();
         RestoreSymmetryState();
-        // UIPartActionControllerInventory.editorPartPickedBlockSfx: the inventory UI is the shell's (null Instance branch)
-        PlayClip(EditorClip::PartGrab);
+        if (Inv() != nullptr && Inv()->editorPartPickedBlockSfx) Inv()->editorPartPickedBlockSfx = false;   // :1336
+        else PlayClip(EditorClip::PartGrab);
         if (selectedPart == RootPart()) GameEvents::onEditorPodSelected.Fire(RootPart());
         // radialSymmetryBtn / radialSymmetryText: the shell
     });
@@ -748,7 +818,7 @@ void EditorLogic::SetupFSM() {
         GameEvents::onEditorPartPlaced.Fire(selectedPart);
         if (to == &st_idle && !IsDestroyed(selectedPart)) {
             selectedPart = nullptr;
-            // UIPartActionControllerInventory.Instance.CurrentCargoPart = null: the inventory UI is the shell's
+            if (Inv() != nullptr) Inv()->SetCurrentCargoPart(nullptr);   // :1463
         }
         if (to != &st_rotate_tweak) srfAttachCursorOffset = Vector3f::zero();
     });
@@ -762,8 +832,7 @@ void EditorLogic::SetupFSM() {
 
     // ---- st_offset_tweak ----
     st_offset_tweak.OnEnter = KFSMStateChange::Lambda(this, [this](KFSMState*) {
-        const EditorEnvironment& env = Env();
-        if (env.onEditorStartTweak) env.onEditorStartTweak(*selectedPart);   // selectedPart.onEditorStartTweak()
+        StartTweak(*selectedPart);   // selectedPart.onEditorStartTweak()
         symUpdateMode = static_cast<int>(selectedPart->symmetryCounterparts.size());
         if (ship->Contains(selectedPart)) {
             symUpdateParent = selectedPart->parent;
@@ -795,8 +864,7 @@ void EditorLogic::SetupFSM() {
         symUpdateParent = nullptr;
         symUpdateAttachNode = nullptr;
         if (to != &st_offset_tweak && to != &st_rotate_tweak && !IsDestroyed(selectedPart)) {
-            const EditorEnvironment& env = Env();
-            if (env.onEditorEndTweak) env.onEditorEndTweak(*selectedPart);
+            EndTweak(*selectedPart);
             if (to == &st_idle) selectedPart = nullptr;
         }
         PlayClip(EditorClip::TweakRelease);
@@ -811,8 +879,7 @@ void EditorLogic::SetupFSM() {
 
     // ---- st_rotate_tweak ----
     st_rotate_tweak.OnEnter = KFSMStateChange::Lambda(this, [this](KFSMState*) {
-        const EditorEnvironment& env = Env();
-        if (env.onEditorStartTweak) env.onEditorStartTweak(*selectedPart);
+        StartTweak(*selectedPart);
         PartTransform& referenceTransform = ReferenceTransform(*selectedPart);
         symUpdateMode = static_cast<int>(selectedPart->symmetryCounterparts.size());
         if (ship->Contains(selectedPart)) {
@@ -857,7 +924,7 @@ void EditorLogic::SetupFSM() {
         symUpdateParent = nullptr;
         symUpdateAttachNode = nullptr;
         if (to != &st_offset_tweak && to != &st_rotate_tweak && !IsDestroyed(selectedPart)) {
-            if (env.onEditorEndTweak) env.onEditorEndTweak(*selectedPart);
+            EndTweak(*selectedPart);
             if (to == &st_idle) selectedPart = nullptr;
         }
         PlayClip(EditorClip::TweakRelease);
@@ -1015,7 +1082,7 @@ void EditorLogic::SetupFSM() {
         // layers and the highlighter: the shell
         deleteSymmetryParts();
         if (selectedPart != rootPart) freeze(selectedPart);
-        // UIPartActionControllerInventory.Instance...: the inventory UI is the shell's
+        ReleaseInventoryHeld();   // :1921
         GameEvents::onEditorPartEvent.Fire(ConstructionEventType::PartDropped, selectedPart);
         on_partDropped.GoToStateOnEvent = &st_idle;
     });
@@ -1040,6 +1107,7 @@ void EditorLogic::SetupFSM() {
             if (!flag) {
                 PlayClip(EditorClip::CannotPlace);
                 on_partAttached.GoToStateOnEvent = &st_place;
+                if (Inv() != nullptr) Inv()->DestroyHeldPartAsIcon();   // :1953
                 return;
             }
             attachPart(selectedPart, attachment);
@@ -1049,7 +1117,17 @@ void EditorLogic::SetupFSM() {
             if (symmetryModeBeforeNodeAttachment >= 0) RestoreSymmetryModeBeforeNodeAttachment();
         }
         SetBackup();
-        // RefreshCrewAssignment, ModuleCargoPart / UIPartActionControllerInventory: the crew dialog and the inventory UI are the shell's
+        // RefreshCrewAssignment: the crew dialog is the shell's
+        {   // :1975-1984
+            auto* moduleCargoPart = dynamic_cast<ModuleCargoPart*>(selectedPart->FindModuleOfClass("ModuleCargoPart"));
+            if (Inv() != nullptr) {
+                if (moduleCargoPart != nullptr && !moduleCargoPart->IsDeployedSciencePart()) {
+                    Inv()->SetCurrentCargoPart(nullptr);
+                    Inv()->currentInventory = nullptr;
+                }
+                Inv()->DestroyHeldPartAsIcon();
+            }
+        }
         PlayClip(EditorClip::Attach);
         on_partAttached.GoToStateOnEvent = &st_idle;
         CenterDragPlane(selectedPart->partTransform.position + selPartGrabOffset);
@@ -1061,6 +1139,7 @@ void EditorLogic::SetupFSM() {
     on_partDeleted.updateMode = KFSMUpdateMode::MANUAL_TRIGGER;
     on_partDeleted.OnEvent = KFSMCallback::Lambda(this, [this] {
         if (!IsDestroyed(selectedPart)) DestroySelectedPart();
+        if (Inv() != nullptr) Inv()->DestroyHeldPartAsIcon();   // :2000
         isCurrentPartFlag = false;
         GameEvents::onEditorPartDeleted.Fire(selectedPart);
     });
@@ -1081,7 +1160,11 @@ void EditorLogic::SetupFSM() {
     on_partOverInventoryPAW.OnEvent = KFSMCallback::Lambda(this, [this] {
         if (IsDestroyed(selectedPart)) return;
         isCurrentPartFlag = false;
-        // layers, highlighter, UIPartActionControllerInventory: the shell
+        // layers, highlighter: the shell
+        if (Inv() != nullptr) {   // :2042-2052
+            if (Inv()->hasCurrentInventoryOnlyIcon) Inv()->iconActive = true;
+            if (Inv()->CurrentCargoPart() != nullptr) Inv()->heldPartActive = false;
+        }
         deleteSymmetryParts();
         if (selectedPart != rootPart) freeze(selectedPart);
         GameEvents::onEditorPartEvent.Fire(ConstructionEventType::PartOverInventoryGrid, selectedPart);
@@ -1127,13 +1210,13 @@ void EditorLogic::SetupFSM() {
         if (Mouse::Left.GetButtonDown() && !Mouse::Left.WasDragging() && !overGizmo && !PointerOverUI()) {
             Part* part2 = pickPart(layerMask | 4 | kMaskWithLayers, In().GetKey(KeyCode::LeftShift), false);
             if (IsDestroyed(part2)) {
-                if (env.onEditorEndTweak) env.onEditorEndTweak(*selectedPart);
+                EndTweak(*selectedPart);
                 selectedPart = nullptr;
                 return true;
             }
             if (EditorGeometryUtil::GetPixelDistance(env.worldToScreenPoint ? env.worldToScreenPoint(gizmoOffsetObj_->transform.position) : Vector3f::zero(),
                                                      In().mousePosition()) > 75.0f) {
-                if (env.onEditorEndTweak) env.onEditorEndTweak(*selectedPart);
+                EndTweak(*selectedPart);
                 selectedPart = part2;
                 return true;
             }
@@ -1186,13 +1269,13 @@ void EditorLogic::SetupFSM() {
         if (Mouse::Left.GetButtonDown() && !Mouse::Left.WasDragging() && !overGizmo && !PointerOverUI()) {
             Part* part = pickPart(layerMask | 4 | kMaskWithLayers, In().GetKey(KeyCode::LeftShift), false);
             if (IsDestroyed(part)) {
-                if (env.onEditorEndTweak) env.onEditorEndTweak(*selectedPart);
+                EndTweak(*selectedPart);
                 selectedPart = nullptr;
                 return true;
             }
             if (EditorGeometryUtil::GetPixelDistance(env.worldToScreenPoint ? env.worldToScreenPoint(gizmoRotateObj_->transform.position) : Vector3f::zero(),
                                                      In().mousePosition()) > 75.0f) {
-                if (env.onEditorEndTweak) env.onEditorEndTweak(*selectedPart);
+                EndTweak(*selectedPart);
                 selectedPart = part;
                 return true;
             }
