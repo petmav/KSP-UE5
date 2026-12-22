@@ -231,7 +231,7 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 			switch (Frame)
 			{
 			case 20: Hover(true); break;
-			case 25: Tap(EKeys::SpaceBar); break;   // over a panel: core's UI lock takes the key away
+			case 25: Tap(EKeys::SpaceBar); break;   // over a panel: KSP does not lock the flight controls there
 			case 35: Hover(false); break;
 			case 40: Device->KeyDown(EKeys::Z); Tap(EKeys::T); break;
 			case 41: Device->KeyUp(EKeys::Z); break;
@@ -276,17 +276,11 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("frames checked"), Check.Frames, 300);
 		TestEqual(TEXT("widget values that differ from core"), Check.Mismatches, 0);
 		TestTrue(TEXT("screen messages were shown and compared"), Check.FramesWithMessages > 0);
-		// frame 25 is under the hover lock: the first staging is the Space of frame 60. The Space of frame 200 is not asserted: core's host
-		// does not advance StageManager's cooldown (ue5/STATUS.md "Flight HUD slice"), so a second staging does not happen yet.
-		TestTrue(TEXT("Space stages"), StagedAt.Num() >= 1);
-		if (StagedAt.Num() >= 1)
-		{
-			TestEqual(TEXT("first staging in the frame of the key, none under the hover lock"), StagedAt[0], 60);
-		}
-		if (StagedAt.Num() >= 2)
-		{
-			TestEqual(TEXT("second staging in the frame of the key"), StagedAt[1], 200);
-		}
+		// Space stages in the frame of the key, also with the pointer over a panel (frame 25): neither StageManager.cs nor FlightInputHandler.cs
+		// asks for the pointer. The craft has two stagings, so the Space of frame 200 finds no stage left.
+		TestEqual(TEXT("the frames in which Space staged"), FString::JoinBy(StagedAt, TEXT(","), [](int32 F) { return FString::FromInt(F); }),
+			FString(TEXT("25,60")));
+		TestEqual(TEXT("all stages were used"), LastStage, 0);
 		Subsystem->StopSim();
 	}
 	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
