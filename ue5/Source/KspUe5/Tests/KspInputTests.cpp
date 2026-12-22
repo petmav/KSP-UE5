@@ -167,6 +167,9 @@ bool FKspInputDeviceFramesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("mouse delta x"), Frame.MouseDelta.X, 2.0f);
 	TestEqual(TEXT("mouse delta y (up is positive)"), Frame.MouseDelta.Y, -6.0f);
 	TestEqual(TEXT("wheel"), Frame.MouseWheel, 1.5f);
+	TestEqual(TEXT("axis Mouse X"), Frame.AxisMouseX, 2.0f * FKspInputDevice::MouseAxisSensitivity);
+	TestEqual(TEXT("axis Mouse Y (up is positive)"), Frame.AxisMouseY, -6.0f * FKspInputDevice::MouseAxisSensitivity);
+	TestEqual(TEXT("axis Mouse ScrollWheel"), Frame.AxisScrollWheel, 1.5f * FKspInputDevice::ScrollWheelSensitivity);
 	TestEqual(TEXT("cursor x"), Frame.MousePosition.X, 100.0);
 	TestEqual(TEXT("cursor y from the bottom"), Frame.MousePosition.Y, 700.0);
 
@@ -174,6 +177,7 @@ bool FKspInputDeviceFramesTest::RunTest(const FString& Parameters)
 	Take();
 	TestEqual(TEXT("frame 5 delta"), Frame.MouseDelta, FVector2f::ZeroVector);
 	TestEqual(TEXT("frame 5 wheel"), Frame.MouseWheel, 0.0f);
+	TestTrue(TEXT("frame 5 mouse axes"), Frame.AxisMouseX == 0.0f && Frame.AxisMouseY == 0.0f && Frame.AxisScrollWheel == 0.0f);
 	TestEqual(TEXT("frame 5 buttons down"), Frame.MouseButtonsDown, 0u);
 
 	// focus lost: everything held is released

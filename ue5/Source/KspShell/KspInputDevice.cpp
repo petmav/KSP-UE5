@@ -190,6 +190,9 @@ void FKspInputDevice::TakeFrame(FKspInputFrame& Out, const FIntPoint& ScreenSize
 	Out.MousePosition = FVector2D(MousePosition.X, double(ScreenSize.Y) - MousePosition.Y);
 	Out.MouseDelta = FVector2f(float(MouseDelta.X), float(-MouseDelta.Y));
 	Out.MouseWheel = Wheel;
+	Out.AxisMouseX = Out.MouseDelta.X * MouseAxisSensitivity;
+	Out.AxisMouseY = Out.MouseDelta.Y * MouseAxisSensitivity;
+	Out.AxisScrollWheel = Wheel * ScrollWheelSensitivity;
 	// Input.GetMouseButton(n) = bit n: Mouse0 (323) is the left button
 	auto Buttons = [](const TArray<int32>& Codes)
 	{

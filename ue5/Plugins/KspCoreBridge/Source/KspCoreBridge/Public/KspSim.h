@@ -107,6 +107,40 @@ public:
 	static FString ModelName(uint32 ModelId);
 };
 
+/** Command kinds (kspcore_frame.h KSPCORE_CMD_*) the shell submits. */
+namespace KspCommand
+{
+	inline constexpr int32 MapView = 8;
+}
+
+/**
+ * The snapshot's camera block (kspcore_camera_state), converted. Position / Rotation: the flight camera, UE axes and centimetres,
+ * relative to the centre of the dominant body. MapPosition / MapRotation: PlanetariumCamera in KSP's scaled space (metres / 6000),
+ * relative to the dominant body's scaled position, one scaled unit = 100 Unreal units. The Unity* members are the values as core sent
+ * them (core axes and units), for the tests that check the conversion.
+ */
+struct FKspCameraState
+{
+	/** A flight scene runs; nothing else is meaningful while false. */
+	bool bValid = false;
+	/** FlightCamera.Modes: 0 auto, 1 free, 2 orbital, 3 chase, 4 locked. */
+	int32 Mode = 0;
+	FVector Position = FVector::ZeroVector;
+	FQuat Rotation = FQuat::Identity;
+	/** Degrees, vertical (Unity's Camera.fieldOfView). */
+	float VerticalFov = 0.0f;
+	/** Metres. */
+	float NearClip = 0.0f;
+	/** The map is shown: the view is the map camera's. */
+	bool bMapValid = false;
+	FVector MapPosition = FVector::ZeroVector;
+	FQuat MapRotation = FQuat::Identity;
+	double UnityPosition[3] = {};
+	double UnityRotation[4] = {};
+	double UnityMapPosition[3] = {};
+	double UnityMapRotation[4] = {};
+};
+
 /** Raw device state of one frame (kspcore_input_frame). Key numbers are UnityEngine.KeyCode values. */
 struct FKspInputFrame
 {
@@ -120,6 +154,10 @@ struct FKspInputFrame
 	uint32 MouseButtonsDown = 0;
 	uint32 MouseButtonsUp = 0;
 	float MouseWheel = 0.0f;
+	/** Unity input-manager axes "Mouse X", "Mouse Y", "Mouse ScrollWheel" (Input.GetAxis): what the camera controllers read. */
+	float AxisMouseX = 0.0f;
+	float AxisMouseY = 0.0f;
+	float AxisScrollWheel = 0.0f;
 	int32 ScreenWidth = 0;
 	int32 ScreenHeight = 0;
 	bool bHasFocus = true;
@@ -263,6 +301,8 @@ public:
 
 	/** Input of the next Frame(). */
 	void SetInput(const FKspInputFrame& Input);
+	/** Queues one command (KspCommand) for the start of the next Frame()'s Update phase. */
+	void SubmitCommand(int32 Kind, int32 I0);
 	/** core's PlayerLoop.Frame with the frame's real delta in seconds, then the views are refreshed. False on a core failure. */
 	bool Frame(double DtReal);
 
@@ -276,6 +316,12 @@ public:
 	TConstArrayView<FKspTerrainRemoved> QuadsRemoved() const { return QuadRemovedView; }
 	/** Unit vector from the centre of the dominant body to the sun, UE axes. */
 	const FVector& SunDirection() const { return SunView; }
+	/** The snapshot's camera block. */
+	const FKspCameraState& Camera() const { return CameraView; }
+	/** CameraMouseLook.MouseLocked: the shell hides the cursor. */
+	bool IsMouseLookLocked() const;
+	/** FlightCamera.Distance and PlanetariumCamera's distance (metres / scaled units) as core holds them; 0 without a flight scene. */
+	void CameraDistances(float& OutFlight, float& OutMap) const;
 	/** The active vessel of the snapshot, null when there is none. */
 	const FKspVesselState* ActiveVessel() const;
 
@@ -293,6 +339,7 @@ private:
 	kspcore_sim* Handle = nullptr;
 	FKspFrameState FrameView;
 	FVector SunView = FVector::ForwardVector;
+	FKspCameraState CameraView;
 	TArray<FKspVesselState> VesselView;
 	TArray<FKspPartState> PartView;
 	TArray<FKspEvent> EventView;

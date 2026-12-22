@@ -1,6 +1,5 @@
 #include "KspSimSubsystem.h"
 
-#include "Camera/CameraActor.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -11,6 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
+#include "KspCamera.h"
 #include "KspInputDevice.h"
 #include "KspPartAssets.h"
 #include "KspShell.h"
@@ -22,6 +22,17 @@
 #include "ShaderCompiler.h"
 #include "UnrealClient.h"
 #include "Widgets/SViewport.h"
+
+static TAutoConsoleVariable<int32> CVarKspDrawMapOverlay(TEXT("ksp.DrawMapOverlay"), 1,
+	TEXT("In map view draw the bodies and vessels in scaled space as a debug overlay (no scaled-space meshes yet, WP-UE-12)."));
+
+namespace
+{
+	/** UnityEngine.KeyCode.M: GameSettings.MAP_VIEW_TOGGLE's default (GameSettings.cs:1260). */
+	constexpr int32 KeyMapViewToggle = 109;
+	/** ScaledSpace.ScaleFactor (ScaledSpace.cs:16): world metres per scaled unit. */
+	constexpr double ScaledSpaceScale = 6000.0;
+}
 
 static TAutoConsoleVariable<int32> CVarKspDrawColliderProxies(TEXT("ksp.DrawColliderProxies"), 0,
 	TEXT("Draw the collider proxies of every loaded part as a debug overlay (a part without a readable model always shows them)."));
@@ -66,6 +77,7 @@ void UKspSimSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	FKspGameConfig Config = DefaultGameConfig();
 	FParse::Value(FCommandLine::Get(), TEXT("KspGameRoot="), Config.GameRoot);
+	FParse::Value(FCommandLine::Get(), TEXT("KspReducedModels="), Config.ReducedModelDir);
 	if (FPaths::IsRelative(Craft))
 	{
 		Craft = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT(".."), Craft));
@@ -78,7 +90,6 @@ void UKspSimSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		UE_LOG(LogKspShell, Error, TEXT("-KspLaunch failed: %s"), *Error);
 		return;
 	}
-	bDebugView = true;
 	FParse::Value(FCommandLine::Get(), TEXT("KspShot="), ShotFile);
 	FString Keys;
 	if (FParse::Value(FCommandLine::Get(), TEXT("KspKeys="), Keys, false))
@@ -165,6 +176,14 @@ void UKspSimSubsystem::StopSim()
 	}
 	InputDevice.Reset();
 	DestroyPartActors();
+	if (Camera)
+	{
+		Camera->Destroy();
+		Camera = nullptr;
+	}
+	bCursorLocked = false;
+	LoggedCameraMode = -1;
+	bLoggedMapView = false;
 	if (PartAssets)
 	{
 		UE_LOG(LogKspShell, Log, TEXT("part assets: %s"), *PartAssets->DescribeStats());
@@ -232,6 +251,11 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	if (InputSource ? InputSource(Input) : DefaultInput(Input))
 	{
 		Sim->SetInput(Input);
+		// MapView.Update reads MAP_VIEW_TOGGLE in KSP; core has the switch (the command) but does not read the key itself
+		if (Sim->Camera().bValid && Input.KeysDown.Contains(KeyMapViewToggle))
+		{
+			Sim->SubmitCommand(KspCommand::MapView, Sim->Camera().bMapValid ? 0 : 1);
+		}
 	}
 	if (!Sim->Frame(DtReal))
 	{
@@ -298,22 +322,33 @@ void UKspSimSubsystem::Place()
 		Terrain->Apply(GetWorld(), Sim->QuadsAdded(), Sim->QuadsRemoved());
 	}
 	const FKspVesselState* Active = Sim->ActiveVessel();
-	if (!Active)
+	const FKspCameraState& View = Sim->Camera();
+	if (!Active && !View.bValid)
 	{
 		return;
 	}
 	const double T0 = FPlatformTime::Seconds();
-	// the focus is the camera once core has one (WP-UE-03); until then the active vessel
-	const bool bMoved = Anchor.Update(Active->Com, Sim->FrameState().FrameChangeSerial);
+	// the focus is the flight camera (core keeps its last pose while the map is shown); before there is one, the active vessel
+	const bool bMoved = Anchor.Update(View.bValid ? View.Position : Active->Com, Sim->FrameState().FrameChangeSerial);
 	if (bPresent)
 	{
+		// the flight-scale scene is not in scaled space: hidden in map view
+		const bool bMap = View.bValid && View.bMapValid;
 		Terrain->Place(Anchor, Sim->Bodies());
+		Terrain->SetHidden(bMap);
 		UpdatePartActors();
 		UpdateSun();
-		DrawColliderProxies();
+		if (bMap)
+		{
+			DrawMapOverlay();
+		}
+		else
+		{
+			DrawColliderProxies();
+		}
 	}
-	UpdateDebugCamera(*Active);
-	if (bMoved)
+	UpdateCamera();
+	if (bMoved && Active)
 	{
 		const double Seconds = FPlatformTime::Seconds() - T0;
 		ReanchorSeconds += Seconds;
@@ -371,33 +406,71 @@ void UKspSimSubsystem::DrawColliderProxies()
 #endif
 }
 
-void UKspSimSubsystem::UpdateDebugCamera(const FKspVesselState& Active)
+void UKspSimSubsystem::UpdateCamera()
 {
-	if (!bDebugView)
+	const FKspCameraState& State = Sim->Camera();
+	if (!State.bValid)
 	{
-		return;
+		return;   // no flight scene: the view stays where it is
 	}
 	UWorld* World = GetWorld();
+	if (!Camera)
+	{
+		FActorSpawnParameters Params;
+		Params.ObjectFlags = RF_Transient;
+		Camera = World->SpawnActor<AKspCamera>(Params);
+	}
+	Camera->Apply(State, Anchor);
+	if (State.Mode != LoggedCameraMode || State.bMapValid != bLoggedMapView)
+	{
+		LoggedCameraMode = State.Mode;
+		bLoggedMapView = State.bMapValid;
+		UE_LOG(LogKspShell, Log, TEXT("camera: frame %lld, flight mode %d, %s view"), FrameCount, State.Mode,
+			State.bMapValid ? TEXT("map") : TEXT("flight"));
+	}
 	APlayerController* Controller = World->GetFirstPlayerController();
 	if (!Controller)
 	{
 		return;
 	}
-	if (!DebugCamera)
+	if (Controller->GetViewTarget() != Camera)
 	{
-		DebugCamera = World->SpawnActor<ACameraActor>();
-		Controller->SetViewTarget(DebugCamera);
+		Controller->SetViewTarget(Camera);
 	}
-	// 25 m to the side of the vessel and 4 m above its centre of mass, "up" = away from the body's centre
-	const FVector Up = Active.Com.GetSafeNormal();
-	FVector Side = FVector::CrossProduct(Up, FVector::UpVector);
-	if (!Side.Normalize())
+	// CameraMouseLook.SetMouseLook hides and locks the cursor
+	const bool bLocked = Sim->IsMouseLookLocked();
+	if (bLocked != bCursorLocked)
 	{
-		Side = FVector::ForwardVector;
+		if (bLocked)
+		{
+			bCursorWasShown = Controller->bShowMouseCursor;
+		}
+		Controller->SetShowMouseCursor(bLocked ? false : bCursorWasShown);
+		bCursorLocked = bLocked;
 	}
-	const FVector Target = Anchor.ToWorld(Active.Com);
-	const FVector Eye = Target + Side * 2500.0 + Up * 400.0;
-	DebugCamera->SetActorLocationAndRotation(Eye, FRotationMatrix::MakeFromXZ(Target - Eye, Up).ToQuat());
+}
+
+void UKspSimSubsystem::DrawMapOverlay()
+{
+#if ENABLE_DRAW_DEBUG
+	if (CVarKspDrawMapOverlay.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	// snapshot positions are relative to the dominant body's centre, so dividing by the scale factor gives scaled space around it
+	const UWorld* World = GetWorld();
+	for (const FKspBodyState& Body : Sim->Bodies())
+	{
+		const double Radius = Body.Radius * FKspAxis::CmPerMetre / ScaledSpaceScale;
+		const bool bDominant = (Body.Flags & KspBodyFlag::Dominant) != 0;
+		DrawDebugSphere(World, Body.Position / ScaledSpaceScale, float(Radius), bDominant ? 48 : 16,
+			bDominant ? FColor(90, 160, 255) : FColor(150, 150, 150));
+	}
+	for (const FKspVesselState& Vessel : Sim->Vessels())
+	{
+		DrawDebugPoint(World, Vessel.Com / ScaledSpaceScale, 10.0f, FColor(90, 255, 120));
+	}
+#endif
 }
 
 // ---- parts ----------------------------------------------------------------------------------------------------------------
@@ -420,7 +493,8 @@ void UKspSimSubsystem::UpdatePartActors()
 		}
 		// every transform is recomputed from the snapshot each frame (DESIGN D6): no sweep, no physics
 		Actor->SetActorLocationAndRotation(Anchor.ToWorld(Part.Position), Part.Rotation, false, nullptr, ETeleportType::TeleportPhysics);
-		Actor->SetActorHiddenInGame((Part.Flags & 1u) != 0);   // bit 0: the part is dead
+		// bit 0: the part is dead
+		Actor->SetActorHiddenInGame((Part.Flags & 1u) != 0 || (Sim->Camera().bValid && Sim->Camera().bMapValid));
 	}
 	for (auto It = PartActors.CreateIterator(); It; ++It)
 	{
