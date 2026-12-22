@@ -12,6 +12,7 @@
 #include "doctest/doctest.h"
 #include "game_root.hpp"
 #include "test_hygiene.hpp"
+#include "test_scratch.hpp"
 
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
@@ -72,7 +73,7 @@ TEST_CASE("WP-UE-10d heat glow and edge highlight against the reference written 
 TEST_CASE("WP-UE-10d the snapshot carries the colours of the heated part") {
     namespace fs = std::filesystem;
     if (!fs::exists(fs::path(ksp::testing::GameRoot()) / "GameData" / "Squad")) return;
-    const fs::path saves = fs::temp_directory_path() / "kspcore_wpue10d" / "saves";
+    const fs::path saves = kspcore_tests::ProcessScratch() / "wpue10d" / "saves";
     fs::create_directories(saves);
     const std::string gameRoot = ksp::testing::GameRoot(), dataDir = KSPCORE_DATA_DIR, reduced = KSPCORE_TEST_DATA_DIR,
                       savesDir = saves.generic_string();
