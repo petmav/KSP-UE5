@@ -8662,3 +8662,21 @@ ABI version stays 2; every addition is at the end of a struct or a new function 
   (before the last merge of main).
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (86 older cite mismatches on unchanged lines).
 - Not run: Linux build and tests (CI does), Unreal, any comparison with the running game's flight UI.
+
+## WP-UE-16b: effects in the flight host and the C ABI (branch `wpue16b`)
+
+The flight host now makes KSP's effect calls (`ksp::host::FxHost`): `Part::InitializeEffects` at the end of `Part.Start`, `BeginFXGroups` with the part's AudioSource, `UpdateFX(dt)` per loaded part and frame, `EffectList::OnGamePause` / `OnGameUnpause`. The ABI gains `kspcore_fx.h` (`kspcore_fx`) and `kspcore_model_get_particle_emitter`; only additions, `KSPCORE_ABI_VERSION` stays 2, the snapshot is unchanged. The `.mu` reader now keeps every `KSPParticleEmitter` value (`PartReader.cs:985`) and feeds `EffectEnvironment::modelEmitter`.
+
+| gate (measured before the merge of `origin/main` with #76) | result |
+|---|---|
+| `capi.fx` + `capi.fx_reference` (Ariane 5: engine start, throttle sweep, pause, staging, running dry) | 4,294 views, 244,884 calls replayed, 115,954 rows compared (34,352 emitter, 81,584 audio, 18 event), 0 mismatches, floats bit for bit |
+| `capi.flight_slice_twin` | state hash `2c4ae66445a41c81`, unchanged, with and without the effect calls (10 runs) |
+
+Cost per frame on PhysProf-M2 (`FxHost::Update` + `Collect`, timed by a temporary build, five interleaved pairs on a shared laptop): without the calls 0; with them 49.7, 56.1, 68.7, 84.4, 111.1 us (median 68.7 us).
+
+Not resolved:
+
+- The repository mirror's effect `.mu` files and sounds are empty. Emitter base values are therefore unknown in every test (`KSPCORE_FX_RESOLVED` unset) and clip lengths are 0. With the game copy they are read; no test here covers that.
+- `squadcorefx.ksp` prefab values (`PREFAB_PARTICLE`) are not in the repository. Stock parts that need them: JetEngine, miniJetEngine, turboJet, turboFanEngine, turboFanSize2, RAPIER, SSME, MassiveBooster, Size2LFB (and v2), Size3AdvancedEngine, Size3EngineCluster, omsEngine, microEngine (and v2), radialEngineMini (and v2), liquidEngineMini (and v2), smallRadialEngine (and v2). Their `MODEL_*` effects work; the prefab particles are not drawn.
+- Legacy `fx_*` lines (52 parts) name Unity Resources particle prefabs: their state is evaluated, nothing carries it to the ABI as an emitter.
+- Seen, not changed: the host's `PlayerLoop` does not stop physics while the game is paused.

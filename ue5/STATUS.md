@@ -510,3 +510,38 @@ cubemap and the two `Texture2DArray`s of the ultra-quality PQS atlas (not decode
   Runs vary 10 to 20% on this shared laptop.
 - Planet-surface jitter is emulated, not imaged. The emulator was validated on the GPU against cubes that use the same
   arithmetic.
+
+## Effects: plumes and sound (WP-UE-16b)
+
+`UKspEffectsView` (`KspEffectsView.cpp`, `KspEffectsAudio.cpp`) draws and plays `FKspSim::ReadFx`. It decides nothing: what runs, and with which values, is core's EFFECTS evaluation.
+
+- Plumes: one CPU particle simulation per emitter after `KSPParticleEmitter.cs`, drawn as a procedural mesh on the effect model's node (gimbals move it), local or world space. Model, texture and tint come from the effect's `.mu` in the game data. Masters `M_KspParticleAdditive` / `M_KspParticleAlpha` (run `Scripts\create_materials.ps1` once).
+- Sound: GameData `.wav` / `.ogg` read at run time into procedural waves; loops and one-shots; volume and pitch from core; Unity's logarithmic rolloff against the camera. Silent with `-NoSound`, paused with the game.
+- A missing model, texture or clip logs one warning and draws / plays nothing.
+
+Approximations: the particle shaders are stand-ins; Unity's particle integration and billboards are reimplemented; the Krakensbane frame velocity is estimated from the active vessel's motion; UE clamps the pitch multiplier to its configured range; random numbers are not Unity's.
+
+Not there: `fx_*` legacy particles and `PREFAB_PARTICLE` effects (Unity Resources / `squadcorefx.ksp`), so most older engines show no plume. No screenshots: the data in this repository draws no plume (empty effect models), and nothing was rendered from the game copy.
+
+### What the user has to run
+
+The session that wrote this could not read `decompiled/KSP-dev`. From the repository root, after the core build (`core\run_tests.ps1 -BuildOnly`) and `ue5\Scripts\build.ps1`:
+
+```
+ue5\Scripts\create_materials.ps1
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_fx_sounds.py --game <repo>\decompiled\KSP-dev --out <repo>\ue5\GameAssets\sounds
+ue5\Scripts\fly.ps1 -Craft "harness\inputs\Ships\VAB\Ariane 5.craft" -Keys "200:Z,200:T,210:SpaceBar,600:SpaceBar"
+```
+
+`KspUe5.Parts.StockSweep` was not run in this worktree (needs the game copy).
+
+Listening and looking check (same `fly.ps1` line, no `-NoSound`):
+
+1. On ignition: an engine start sound, then a continuous engine loop, coming from the rocket.
+2. Shift / Ctrl: loudness and pitch follow the throttle; X silences the liquid engines, the solid boosters keep burning.
+3. Zoom the camera out with the wheel: the sound gets quieter.
+4. Esc (pause): everything stops; unpause: it resumes where it was.
+5. Space again: a decoupler sound; separated parts fall away, their plumes go on or end with their engines.
+6. Run a stage dry: a flame-out sound, the loop stops, the plume fades.
+7. Look at the two large boosters: a plume below each nozzle, following the gimbal (W / S / A / D). Note anything wrong: direction, size, colour, a square or black background, flicker.
+8. The log (`ue5\Saved\Logs`) lines starting `effects:` name every asset that was not found.
