@@ -566,17 +566,8 @@ bool FKspBurnTargetTest::RunTest(const FString& Parameters)
 			F.Step();
 		}
 		AddInfo(FString::Printf(TEXT("warp to the node: rate %.0f with the node in %.1f s"), F.Sim().FrameState().WarpRate, NodeIn()));
-		if (F.Sim().FrameState().WarpRate > 1.0f)
-		{
-			AddWarning(TEXT("core gap: the warp to the node does not slow down before it (the host never calls TimeWarp::ResumeAfterFixedUpdate, ue5/STATUS.md)"));
-			F.Tap(EKeys::Slash);
-			F.Step(100);
-			TestEqual(TEXT("the / key ends the warp"), F.Sim().FrameState().WarpRate, 1.0f);
-		}
-		else
-		{
-			TestTrue(TEXT("the warp ends before the node"), NodeIn() > 20.0);
-		}
+		TestEqual(TEXT("the warp slows down to real time by itself"), F.Sim().FrameState().WarpRate, 1.0f);
+		TestTrue(TEXT("the warp ends about a minute before the burn"), FMath::Abs(F.Hud().Burn.StartBurnIn - 60.0) < 7.0);
 		F.Step(60);
 		if (TestTrue(TEXT("the burn can be dismissed"), F.Hud().Burn.bShown && F.Hud().Burn.bDismissShown && F.Hud().Burn.bDismissEnabled))
 		{
