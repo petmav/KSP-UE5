@@ -827,6 +827,11 @@ Milliseconds per frame under Unreal (no rendering; the machine was shared with u
 | warp orbit | 2022 | 28 | 2.845 | 7.386 | 16.899 | 3.052 | 7.792 |
 | warp down | 250 | 28 | 3.462 | 13.888 | 87.631 | 3.694 | 14.126 |
 
+Rerun after merging `main` with #91 (same day): `KspUe5.Slice` passed, `HeadlessParity` `2c4ae66445a41c81`, `KerbalXToOrbit`
+`1d5bfde53474dab6` after 15,206 frames on both sides (the flight moved with the merged code); the twin's orbit is Ap 90028 m x Pe 77594 m.
+The table above is the earlier run. That rerun waited about 20 minutes on the shared `Build.bat` lock and ran while another worktree's
+editor was open.
+
 ### The playtest list (DESIGN.md 6.1), what this run covers
 
 | item | covered by this run | left to a person |
