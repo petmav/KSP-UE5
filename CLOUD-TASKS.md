@@ -133,7 +133,7 @@ Final message: gate results table, commits, anything not achieved.
 
 Repo side (committed):
 - `.claude/agents/`: `implementer` (Sonnet), `optimizer` (Opus), `classifier` (Haiku, read-only). No reviewer agent: implementers self-verify and CI (build jobs + `review`) gates the merge. Delegate by role; the main session orchestrates.
-- `.claude/settings.json`: default subagent model Sonnet, max 4 concurrent subagents, spawn depth 2 (subagents cannot fan out), Bash timeouts 10/30 min, allowlist for build/test/git/gh commands, deny force-push, visibility changes, repo delete, and reads of `decompiled/KSP-dev/`.
+- `.claude/settings.json`: default subagent model Sonnet, max 8 concurrent subagents, spawn depth 2 (subagents cannot fan out), Bash timeouts 10/30 min, allowlist for build/test/git/gh commands, deny force-push, visibility changes, repo delete, and reads of `decompiled/KSP-dev/`.
 - `.claude/cloud-setup.sh`: the environment setup script (warm `core` build). Paste its contents into the environment's **Setup script** field.
 - `.github/workflows/ci.yml`: Linux (Clang, GCC) + Windows gates on every push/PR.
 
