@@ -31,8 +31,6 @@ static TAutoConsoleVariable<int32> CVarKspHud(TEXT("ksp.Hud"), 1, TEXT("Show the
 
 namespace
 {
-	/** UnityEngine.KeyCode.M: GameSettings.MAP_VIEW_TOGGLE's default (GameSettings.cs:1260). */
-	constexpr int32 KeyMapViewToggle = 109;
 	/** ScaledSpace.ScaleFactor (ScaledSpace.cs:16): world metres per scaled unit. */
 	constexpr double ScaledSpaceScale = 6000.0;
 }
@@ -265,11 +263,6 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	if (InputSource ? InputSource(Input) : DefaultInput(Input))
 	{
 		Sim->SetInput(Input);
-		// MapView.Update reads MAP_VIEW_TOGGLE in KSP; core has the switch (the command) but does not read the key itself
-		if (Sim->Camera().bValid && Input.KeysDown.Contains(KeyMapViewToggle))
-		{
-			Sim->SubmitCommand(KspCommand::MapView, Sim->Camera().bMapValid ? 0 : 1);
-		}
 	}
 	if (!Sim->Frame(DtReal))
 	{

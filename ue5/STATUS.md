@@ -258,7 +258,8 @@ The view is core's (WP-UE-03 controllers); the shell computes no camera behaviou
 snapshot's flight camera relative to the render anchor, or in map view the map camera in scaled units (one unit = 100 Unreal units, the
 dominant body's centre at the origin). The fixed chase camera is gone. Unity's vertical field of view is kept whatever the window's shape;
 the flight near clip is core's. The render anchor follows the camera. `valid = 0` leaves the view alone. Mouse axes (`Mouse X`, `Mouse Y`,
-`Mouse ScrollWheel`) now go from the input device to core; M sends `KSPCORE_CMD_MAP_VIEW`; V reaches core as a key. While the mouse look is
+`Mouse ScrollWheel`) now go from the input device to core; M and V reach core as keys (core reads `MAP_VIEW_TOGGLE` itself since
+WP-UE-02's second part). While the mouse look is
 locked the cursor is hidden. In map view parts and terrain are hidden (they are not in scaled space) and a debug overlay marks bodies and
 vessels (`ksp.DrawMapOverlay`; scaled-space meshes are WP-UE-12).
 
@@ -289,8 +290,6 @@ with the camera not rotated, so AUTO, FREE, CHASE and LOCKED look alike.
 
 Not done (`progress.csv` 0.9):
 
-- Core does not read `GameSettings.MAP_VIEW_TOGGLE`: the shell checks the default key M itself, so a rebound key is ignored, and it does not
-  honour the `MAP_TOGGLE` input lock or `CanUseMap` (`MapView.cs:358-367`). Both belong in core.
 - The map view's field of view of 60 degrees is set in the shell (`CameraManager.cs:221`); the snapshot does not carry it. The map camera's
   near clip is the engine default for the same reason.
 - Mouse axis sensitivities are **assumed** to be a new Unity project's defaults (0.1 per pixel and per notch). The game's values are in its
