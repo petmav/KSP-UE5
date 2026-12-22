@@ -7,7 +7,7 @@ Branch `wpue04b` from `wpue04` (`da284d4b`), `origin/main` `6d0fecde` merged (sa
 2. C ABI `kspcore_view.h` / `src/capi/kspcore_view.cpp` (navball, readouts, orbit lines, screen messages, staging stack, resource panel;
    commands 48-50), state in `ksp/ui/hud_host`, ScreenMessages and ResourceDisplay ports. Two call sites in `game_host.cpp`. Done.
 3. Reference `tools/wpue04/panel_reference.py`, unit `tests/test_hud_panels.cpp`, `capi.view` + probe in `capi.flight_slice`. Written;
-   first full build and test run in progress.
+   fresh suite 62/62, full random-order runs -rs=11 / 27 pass, STATUS written. Done.
 
 ## Left (decided, not started)
 - Per-stage delta-v and NavBallBurnVector's burn time: core creates no `VesselDeltaV` for a flight vessel (Vessel.Start's job, host /
