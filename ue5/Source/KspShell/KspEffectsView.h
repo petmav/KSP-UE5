@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "KspFx.h"
+#include "KspShuriken.h"
 #include "Math/RandomStream.h"
 #include "UObject/Object.h"
 
@@ -9,8 +10,10 @@
 
 class UAudioComponent;
 class UKspPartAssets;
+class UPointLightComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UTexture2D;
 class UProceduralMeshComponent;
 class USceneComponent;
 class USoundAttenuation;
@@ -83,6 +86,39 @@ struct FKspVoice
 	TWeakObjectPtr<USoundWaveProcedural> Wave;
 };
 
+/** One object of the older engine effects (WP-UE-16d): a row of `fx_*` / ModuleRCS or of a PREFAB_PARTICLE effect. */
+struct FKspLegacySystem
+{
+	uint32 PartId = 0;
+	uint32 Id = 0;
+	bool bPrefabEffect = false;
+	const FKspParticleDef* Def = nullptr;
+	FKspShurikenSystem Sim;
+	/** The object in the world (UE) this frame, and its own scale in Unity axes (the particle system's scalingMode is Local). */
+	FVector Location = FVector::ZeroVector;
+	FQuat Rotation = FQuat::Identity;
+	FVector Scale = FVector::OneVector;
+	/** Body relative, of the previous step. */
+	FVector LastLocation = FVector::ZeroVector;
+	bool bHasLast = false;
+	/** Core says it plays and its part and node are shown. */
+	bool bEmitting = false;
+	/** SmokeTrailControl / FXFadeByPressure: the renderer is disabled above the atmosphere. */
+	bool bRendererOn = true;
+	uint32 Plays = 0;
+	/** How often FloatingOrigin.setOffset moves this system's particles per call: its fx groups and FXPrefab's registration. */
+	int32 GroupShifts = 0;
+	/** The step of the last frame the system ran: positions and sizes are read with it. */
+	FKspShurikenStep Step;
+	/** Light.intensity and Light.enabled as last applied. */
+	float LightIntensity = 0.0f;
+	bool bLightOn = false;
+	int32 MeshQuads = 0;
+	TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+	TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+	TWeakObjectPtr<UPointLightComponent> Light;
+};
+
 /** What the view needs of the frame besides core's effects. */
 struct FKspEffectsFrame
 {
@@ -97,6 +133,15 @@ struct FKspEffectsFrame
 	/** The active vessel's centre of mass, body relative, and its frame-change serial. */
 	FVector VesselCom = FVector::ZeroVector;
 	uint32 FrameChangeSerial = 0;
+};
+
+/** Milliseconds of the last frame and in total: the older effects' simulation and mesh building (WP-UE-16d). */
+struct FKspEffectsCost
+{
+	double SimulateMs = 0.0, DrawMs = 0.0, PlumeMs = 0.0;
+	double TotalSimulateMs = 0.0, TotalDrawMs = 0.0, TotalPlumeMs = 0.0;
+	int64 Frames = 0;
+	int32 Particles = 0, Systems = 0;
 };
 
 /** Where a part's node is: false when the part is not presented. Node INDEX_NONE: the part transform. */
@@ -129,6 +174,13 @@ public:
 	const TMap<uint64, FKspPlume>& Plumes() const { return PlumeMap; }
 	const TMap<uint64, FKspVoice>& Voices() const { return VoiceMap; }
 	static uint64 KeyOf(uint32 PartId, uint32 Id) { return (uint64(PartId) << 32) | Id; }
+	/** WP-UE-16d: the `fx_*` objects by KeyOf(part id, object id), and the PREFAB_PARTICLE emitters by KeyOf(part id, emitter id). */
+	const TMap<uint64, FKspLegacySystem>& LegacySystems() const { return LegacyMap; }
+	const TMap<uint64, FKspLegacySystem>& PrefabSystems() const { return PrefabMap; }
+	const FKspParticleLibrary* GetLibrary() const { return Library.Get(); }
+	const FKspEffectsCost& GetCost() const { return Cost; }
+	/** The folder with fx/particles.json (ue5/GameAssets). Empty: ProjectDir/GameAssets. */
+	FString AssetDir;
 	/** Distinct assets that were asked for and are not there. */
 	int32 GetMissingCount() const { return Missing.Num(); }
 	int32 GetOneShotCount() const { return OneShotTotal; }
@@ -143,9 +195,22 @@ private:
 	void Spawn(FKspPlume& Plume, const FKspEffectsFrame& Frame);
 	void Simulate(FKspPlume& Plume, const FKspEffectsFrame& Frame, const FVector& FrameVelocity, const FVector& PartVelocity);
 	void Build(UWorld* World, FKspPlume& Plume, const FKspEffectsFrame& Frame, UKspPartAssets& Assets);
+	void UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame, FKspNodeFinder FindNode);
+	bool LoadLibrary();
+	void RunSystem(FKspLegacySystem& System, const FKspEffectsFrame& Frame, const FKspFxFrame& Fx, const FVector& PartVelocity);
+	void DrawSystem(UWorld* World, FKspLegacySystem& System, const FKspEffectsFrame& Frame);
+	void DrawLight(UWorld* World, FKspLegacySystem& System);
+	void Destroy(FKspLegacySystem& System);
 	UAudioComponent* MakeAudio(UWorld* World, USoundWaveProcedural*& OutWave, const FKspClip& Clip, bool bLoop, float SpatialBlend);
 
 	TMap<uint64, FKspPlume> PlumeMap;
+	TMap<uint64, FKspLegacySystem> LegacyMap, PrefabMap;
+	TUniquePtr<FKspParticleLibrary> Library;
+	bool bLibraryTried = false;
+	FKspEffectsCost Cost;
+	/** Part id -> body-relative position of the previous frame, and that frame's change serial. */
+	TMap<uint32, FVector> LegacyPartPositions;
+	uint32 LegacySerial = 0;
 	TMap<uint64, FKspVoice> VoiceMap;
 	TMap<FString, TUniquePtr<FKspEffectModel>> Models;
 	TMap<FString, TUniquePtr<FKspClip>> Clips;
@@ -165,6 +230,10 @@ private:
 
 	UPROPERTY(Transient)
 	TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Materials;
+
+	/** The particle textures of the extraction, by file. */
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<UTexture2D>> FxTextures;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USoundAttenuation> Attenuation;

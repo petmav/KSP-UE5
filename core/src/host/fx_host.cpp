@@ -413,6 +413,21 @@ void FxHost::Collect() {
     view_.event_count = static_cast<uint32_t>(events_.size());
     view_.legacy = legacy_.data();
     view_.legacy_count = static_cast<uint32_t>(legacy_.size());
+    view_.world_shift[0] = shift_.x;
+    view_.world_shift[1] = shift_.y;
+    view_.world_shift[2] = shift_.z;
+    view_.shift_seconds = shiftSeconds_;
+    shift_ = Vector3d::zero();
+    shiftSeconds_ = 0.0;
+    // FlightGlobals.cs:820
+    const Vessel* active = FlightGlobals::ActiveVessel;
+    view_.ship_density = active != nullptr ? active->atmDensity : 0.0;
+}
+
+// Sums the shifts for the shell, which moves the particles (FloatingOrigin.setOffset, FloatingOrigin.cs:181-288); not a port of a C# method.
+void FxHost::AddShift(const Vector3d& offsetNonKrakensbane, double fixedDeltaTime) {
+    shift_ += offsetNonKrakensbane;
+    shiftSeconds_ += fixedDeltaTime;
 }
 
 // The GameObjects behind Part.fxGroups, each once (in the order the groups first hold them) with the names of its groups

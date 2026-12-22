@@ -108,6 +108,8 @@ void UKspEffectsView::Reset()
 		Host = nullptr;
 	}
 	PlumeMap.Reset();
+	LegacyMap.Reset();
+	PrefabMap.Reset();
 	VoiceMap.Reset();
 	PartPositions.Reset();
 	OneShots.Reset();
@@ -118,7 +120,11 @@ void UKspEffectsView::Reset()
 void UKspEffectsView::Update(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame, UKspPartAssets& Assets, FKspNodeFinder FindNode)
 {
 	Time += Frame.bPaused ? 0.0f : Frame.Dt;
+	const double Before = FPlatformTime::Seconds();
 	UpdatePlumes(World, Fx, Frame, Assets, FindNode);
+	Cost.PlumeMs = (FPlatformTime::Seconds() - Before) * 1000.0;
+	Cost.TotalPlumeMs += Cost.PlumeMs;
+	UpdateLegacy(World, Fx, Frame, FindNode);
 	UpdateVoices(World, Fx, Frame, FindNode);
 }
 
@@ -176,6 +182,10 @@ void UKspEffectsView::UpdatePlumes(UWorld* World, const FKspFxFrame& Fx, const F
 	TMap<uint32, FVector> Positions, PartVelocities;
 	for (const FKspFxEmitter& State : Fx.Emitters)
 	{
+		if (State.Flags & KspFxEmitterFlag::Prefab)
+		{
+			continue;   // PREFAB_PARTICLE: a Unity ParticleSystem, not a KSPParticleEmitter (KspEffectsLegacy.cpp)
+		}
 		const uint64 Key = KeyOf(State.PartId, State.Id);
 		Seen.Add(Key);
 		FKspPlume* Plume = PlumeMap.Find(Key);

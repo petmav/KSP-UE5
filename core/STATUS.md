@@ -8978,8 +8978,9 @@ For the UE shell: list a part window with `kspcore_part_window`, press with `KSP
 two `SOUND_CUE` names, rebuild a vessel's parts on `STRUCTURE_CHANGED`, and accept terrain quads of bodies other than Kerbin.
 ## WP-UE-16c: plumes of the older engines, core side and extraction tool (branch `wpue16c`, from main `7679b187`)
 
-State: core carries the legacy `fx_*` objects across the C ABI and the extraction tool is written. **No real particle data has been read, no
-plume has been seen, the shell half is not written.** Every particle value in the tests is SYNTHETIC.
+State: core carries the legacy `fx_*` objects across the C ABI and the extraction tool is written. Every particle value in the committed tests
+is SYNTHETIC. Updated 2026-12-23: the tool has since been run on a stock copy (23 of 23 prefabs, 0 missing), and the Kerbal X gate run on that
+real data compared 390,817 legacy rows with 0 mismatches. The shell half is WP-UE-16d (`ue5/STATUS.md`, "Effects: legacy plumes").
 
 ### What is in
 
@@ -8991,7 +8992,7 @@ plume has been seen, the shell half is not written.** Every particle value in th
 | `PREFAB_PARTICLE` rotation | **bug of WP-UE-16b, fixed**: `local_rotation` exported the cfg's (axis, angle) vector as a quaternion; it is now `AngleAxis(w, xyz)` (`PrefabParticleFX.cs:98`) |
 | ABI (`kspcore_fx.h`, additions) | `kspcore_fx_view.legacy` / `legacy_count` (`kspcore_fx_legacy`: prefab, object path, stable id, groups, node and local pose, playing, start size / lifetime, power, intensity, plays, flags), event `KSPCORE_FX_EVENT_LEGACY_PLAY` (the one-shot of `FXGroup.Burst`) |
 | base values | `<extraction_root>/fx/particles.json` (schema `ksp-ue5-fx/1`), loader `ksp::InstallFxPrefabData` behind `FXGroupEnvironment::fxPrefabParticleSystems / fxPrefabLights` and `EffectEnvironment::prefabParticle`; without the file or the prefab the object is unresolved (flag unset, values zero) |
-| `ue5/Tools/extract_fx_particles.py` | written; **not run on the game copy** (off limits to this session, and UnityPy is not installed for it) |
+| `ue5/Tools/extract_fx_particles.py` | written in this package; run on a stock copy afterwards (2026-12-23): 23 of 23 prefabs, 0 missing |
 
 ### Gates (own runs, Windows, MSVC 14.44, `origin/main` with #81 and #82 merged)
 

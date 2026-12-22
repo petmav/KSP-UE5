@@ -10,6 +10,10 @@
 static_assert(KspFxEmitterFlag::Emit == KSPCORE_FX_EMIT && KspFxEmitterFlag::Resolved == KSPCORE_FX_RESOLVED &&
 	KspFxEmitterFlag::NodeHidden == KSPCORE_FX_NODE_HIDDEN && KspFxAudioFlag::Loop == KSPCORE_FX_AUDIO_LOOP &&
 	KspFxAudioFlag::Legacy == KSPCORE_FX_AUDIO_LEGACY && KspFxEventKind::Burst == KSPCORE_FX_EVENT_BURST);
+static_assert(KspFxEventKind::LegacyPlay == KSPCORE_FX_EVENT_LEGACY_PLAY && KspFxLegacyKind::Particle == KSPCORE_FX_LEGACY_PARTICLE &&
+	KspFxLegacyKind::Light == KSPCORE_FX_LEGACY_LIGHT && KspFxLegacyFlag::Playing == KSPCORE_FX_LEGACY_PLAYING &&
+	KspFxLegacyFlag::Detached == KSPCORE_FX_LEGACY_DETACHED && KspFxLegacyFlag::SizesWritten == KSPCORE_FX_LEGACY_SIZES_WRITTEN &&
+	KspFxLegacyFlag::NodeHidden == KSPCORE_FX_LEGACY_NODE_HIDDEN);
 
 // named: the module is compiled as one unit with the other bridge sources and their helpers
 namespace KspFxBridge
@@ -41,6 +45,10 @@ void FKspSim::ReadFx(FKspFxFrame& Out) const
 	Out.Emitters.Reset();
 	Out.Audio.Reset();
 	Out.Events.Reset();
+	Out.Legacy.Reset();
+	Out.WorldShift = FVector::ZeroVector;
+	Out.ShiftSeconds = 0.0;
+	Out.ShipDensity = 0.0;
 	FKspFpGuard Guard;
 	const kspcore_fx_view* View = kspcore_fx(Handle);
 	if (!View)
@@ -105,6 +113,32 @@ void FKspSim::ReadFx(FKspFxFrame& Out) const
 		O.MinDistance = X.min_distance;
 		O.MaxDistance = X.max_distance;
 	}
+	Out.Legacy.Reserve(View->legacy_count);
+	for (uint32 I = 0; I < View->legacy_count; ++I)
+	{
+		const kspcore_fx_legacy& L = View->legacy[I];
+		FKspFxLegacy& O = Out.Legacy.AddDefaulted_GetRef();
+		O.PartId = L.part_id;
+		O.ObjectId = L.object_id;
+		O.Kind = L.kind;
+		O.Flags = L.flags;
+		O.Node = L.node;
+		O.Prefab = UTF8_TO_TCHAR(L.prefab);
+		O.ObjectPath = UTF8_TO_TCHAR(L.object_path);
+		O.Groups = UTF8_TO_TCHAR(L.groups);
+		O.Local = Pose(L.local_position, L.local_rotation, L.local_scale);
+		O.Power = L.power;
+		O.StartSizeMin = L.start_size_min;
+		O.StartSizeMax = L.start_size_max;
+		O.StartLifetimeMin = L.start_lifetime_min;
+		O.StartLifetimeMax = L.start_lifetime_max;
+		O.Intensity = L.intensity;
+		O.Plays = L.plays;
+	}
+	const double Shift[3] = { View->world_shift[0], View->world_shift[1], View->world_shift[2] };
+	Out.WorldShift = FKspAxis::PositionToUe(FVector(Shift[0], Shift[1], Shift[2]));
+	Out.ShiftSeconds = View->shift_seconds;
+	Out.ShipDensity = View->ship_density;
 }
 
 bool FKspFxModels::Load(const FString& Path, const FString& ParentUrl, FKspEffectModel& Out, FString& OutError)
