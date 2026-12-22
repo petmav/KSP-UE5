@@ -126,13 +126,29 @@ void UKspSimSubsystem::Deinitialize()
 bool UKspSimSubsystem::StartSandboxFlight(const FKspGameConfig& Config, const FString& SaveName, const FString& CraftPath, const FString& LaunchSite,
 	FString& OutError)
 {
+	if (!StartSim(Config, OutError))
+	{
+		return false;
+	}
+	if (!Sim->NewSandboxGame(SaveName) || !Sim->LaunchCraft(CraftPath, LaunchSite))
+	{
+		OutError = FKspSim::LastError();
+		StopSim();
+		return false;
+	}
+	UE_LOG(LogKspShell, Log, TEXT("sandbox flight: %s from %s"), *CraftPath, *LaunchSite);
+	return true;
+}
+
+bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
+{
 	StopSim();
 	if (!FKspGame::Init(Config, OutError))
 	{
 		return false;
 	}
 	Sim = MakeUnique<FKspSim>();
-	if (!Sim->IsValid() || !Sim->NewSandboxGame(SaveName) || !Sim->LaunchCraft(CraftPath, LaunchSite))
+	if (!Sim->IsValid())
 	{
 		OutError = FKspSim::LastError();
 		Sim.Reset();
@@ -145,6 +161,7 @@ bool UKspSimSubsystem::StartSandboxFlight(const FKspGameConfig& Config, const FS
 	StartSeconds = FPlatformTime::Seconds();
 	Anchor.Reset();
 	ColliderCache.Reset();
+	bHold = false;
 
 	// the input device sees keys and mouse before any widget, while this process has a window
 	InputDevice = MakeShared<FKspInputDevice>();
@@ -159,7 +176,58 @@ bool UKspSimSubsystem::StartSandboxFlight(const FKspGameConfig& Config, const FS
 	TickFunction.bCanEverTick = true;
 	TickFunction.bStartWithTickEnabled = true;
 	TickFunction.RegisterTickFunction(GetWorld()->PersistentLevel);
-	UE_LOG(LogKspShell, Log, TEXT("sim started: %s from %s"), *CraftPath, *LaunchSite);
+	UE_LOG(LogKspShell, Log, TEXT("sim started"));
+	return true;
+}
+
+void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
+{
+	if (bAll)
+	{
+		RemoveMap();
+		Map.Reset();   // KSP builds the map view anew with the flight scene
+		RemoveHud();
+		if (Camera)
+		{
+			Camera->Destroy();
+			Camera = nullptr;
+		}
+		bCursorLocked = false;
+		LoggedCameraMode = -1;
+		bLoggedMapView = false;
+	}
+	Anchor.Reset();
+	ColliderCache.Reset();
+	DestroyPartActors();
+	if (Terrain)
+	{
+		Terrain->Clear();
+	}
+	if (Sky)
+	{
+		Sky->Clear();
+		Sky = nullptr;
+	}
+	if (Effects)
+	{
+		Effects->Reset();   // plumes and sounds of the old scene
+	}
+	if (Scenery)
+	{
+		Scenery->Unload();
+		Scenery = nullptr;
+	}
+}
+
+bool UKspSimSubsystem::CompleteSceneLoad(int32 Scene)
+{
+	if (!Sim->SceneLoaded(Scene))
+	{
+		UE_LOG(LogKspShell, Error, TEXT("kspcore_scene_loaded(%d) failed: %s"), Scene, *FKspSim::LastError());
+		StopSim();
+		return false;
+	}
+	Place();
 	return true;
 }
 
@@ -252,7 +320,7 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 void UKspSimSubsystem::RunFrame(double DtReal)
 {
 	FrameDt = DtReal;
-	if (!Sim)
+	if (!Sim || bHold)
 	{
 		return;
 	}
@@ -288,8 +356,7 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	CoreSeconds += FPlatformTime::Seconds() - T0;
 	++FrameCount;
 
-	// Scene loads. The scene director of WP-UE-17 will build the scene's actor sets over several frames here; until then there is
-	// nothing to build and the scene is ready at once.
+	// Scene loads: the scene director takes them over (WP-UE-17); without one there is nothing to build and the scene is ready at once
 	int32 RequestedScene = -1;
 	for (const FKspEvent& Event : Sim->Events())
 	{
@@ -298,29 +365,9 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 			RequestedScene = Event.A;
 		}
 	}
-	if (RequestedScene >= 0)
+	if (RequestedScene >= 0 && !(SceneLoadHandler && SceneLoadHandler(RequestedScene)))
 	{
-		Anchor.Reset();
-		ColliderCache.Reset();
-		DestroyPartActors();
-		if (Terrain)
-		{
-			Terrain->Clear();
-		}
-		if (Sky)
-		{
-			Sky->Clear();
-			Sky = nullptr;
-		}
-		if (Effects)
-		{
-			Effects->Reset();
-		}
-		if (Scenery)
-		{
-			Scenery->Unload();
-			Scenery = nullptr;
-		}
+		ReleaseSceneViews(false);
 		if (!Sim->SceneLoaded(RequestedScene))
 		{
 			UE_LOG(LogKspShell, Error, TEXT("kspcore_scene_loaded(%d) failed: %s"), RequestedScene, *FKspSim::LastError());

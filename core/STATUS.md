@@ -8863,3 +8863,12 @@ decides both: the stock Kerbal X on the LaunchPad with its default crew, staged 
 - WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the 17 changed `.cpp` files and `gcc -std=c11` over `capi_host.c`: no error.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (10 older cite mismatches on unchanged lines).
 - Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
+
+## WP-UE-17, core side: scene flow C ABI and three host fixes (branch `wpue17`)
+
+- `kspcore_game.h` gained resume_flight, exit_to_main_menu (`PauseMenu.saveAndExit`, PauseMenu.cs:717), pause_menu, scene_events and
+  localize. ctest `capi.scene_flow`.
+- Fixed in the host: the engine half of `FlightDriver.SetPause`; `Vessel.ResumeStaging` at flight start of a loaded game;
+  `OrbitDriver.Start` on loaded vessels (before: zero orbit, G force v / fixedDeltaTime).
+- Open: `Vessel::MakeActive` does not call `ResumeStaging` (Vessel.cs:2076); vessel switching was not tried.
+- Numbers and limits: `ue5/STATUS.md`, "Scene flow".

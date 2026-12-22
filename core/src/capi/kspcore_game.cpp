@@ -6,6 +6,7 @@
 #include "capi_internal.hpp"
 #include "ksp/host/game_host.hpp"
 #include "ksp/input/game_settings.hpp"
+#include "ksp/localization/localizer.hpp"
 #include "kspcore/kspcore_game.h"
 
 namespace {
@@ -207,6 +208,41 @@ int kspcore_game_launch_craft(kspcore_sim* sim, const char* craft_path, const ch
 int kspcore_game_revert_to_launch(kspcore_sim* sim) { return HostCall(sim, "kspcore_game_revert_to_launch", [](ksp::host::GameHost& h) { return h.RevertToLaunch(); }); }
 int kspcore_game_load_scene(kspcore_sim* sim, int scene) { return HostCall(sim, "kspcore_game_load_scene", [&](ksp::host::GameHost& h) { return h.LoadScene(scene); }); }
 int kspcore_scene_loaded(kspcore_sim* sim, int scene) { return HostCall(sim, "kspcore_scene_loaded", [&](ksp::host::GameHost& h) { return h.SceneLoaded(scene); }); }
+int kspcore_game_resume_flight(kspcore_sim* sim, const char* save_name, const char* file) {
+    return HostCall(sim, "kspcore_game_resume_flight", [&](ksp::host::GameHost& h) {
+        return h.ResumeFlight(save_name != nullptr ? save_name : "", file != nullptr ? file : "quicksave");
+    });
+}
+int kspcore_game_exit_to_main_menu(kspcore_sim* sim) {
+    return HostCall(sim, "kspcore_game_exit_to_main_menu", [](ksp::host::GameHost& h) { return h.ExitToMainMenu(); });
+}
+int kspcore_game_pause_menu(kspcore_sim* sim, kspcore_pause_menu* out) {
+    return HostCall(sim, "kspcore_game_pause_menu", [&](ksp::host::GameHost& h) {
+        if (out == nullptr) throw std::invalid_argument("out is NULL");
+        kspcore_pause_menu v{};
+        v.struct_size = sizeof v;
+        v.title = v.revert_age = v.exit_age = "";
+        if (!h.PauseMenuState(v)) return false;
+        CopyOut(v, out);
+        return true;
+    });
+}
+const char* kspcore_game_scene_events(kspcore_sim* sim) {
+    return Guard("kspcore_game_scene_events", "", [&]() -> const char* {
+        ksp::host::GameHost* h = Host(sim, "kspcore_game_scene_events");
+        return h != nullptr ? h->SceneEvents().c_str() : "";
+    });
+}
+const char* kspcore_game_localize(const char* tag, const char* arg) {
+    return Guard("kspcore_game_localize", "", [&]() -> const char* {
+        static std::string text;
+        if (tag == nullptr) throw std::invalid_argument("tag is NULL");
+        using ksp::KSP::Localization::Localizer;
+        text = arg != nullptr ? Localizer::Format(tag, {std::string(arg)}) : Localizer::Format(tag);
+        return text.c_str();
+    });
+}
+
 int kspcore_game_current_scene(kspcore_sim* sim) { return sim != nullptr && sim->host ? sim->host->CurrentScene() : -1; }
 
 // ---- settings ------------------------------------------------------------------------------------------------------------------
