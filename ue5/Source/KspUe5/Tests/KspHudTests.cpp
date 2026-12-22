@@ -423,9 +423,12 @@ namespace
 			for (const FKspOrbitLine& O : Data.Orbits)
 			{
 				const bool bActive = O.BodyId < 0 && O.VesselId == Active;
-				if (O.BodyId >= 0 || (bActive && !Data.Patches.IsEmpty()))
+				const FString LineName = FString::Printf(TEXT("orbit_vessel_%d"), O.VesselId);
+				// the other lines fade with the distance (SplineOpacityUpdate): checked while they are drawn
+				if (O.BodyId >= 0 || (bActive && !Data.Patches.IsEmpty()) ||
+					(!bActive && !Map.Lines().ContainsByPredicate([&LineName](const FKspMapLine& L) { return L.Tag.ToString() == LineName; })))
 				{
-					continue;   // a body's line fades with the distance: checked below when it is drawn
+					continue;
 				}
 				Points(Map, FString::Printf(TEXT("orbit_vessel_%d"), O.VesselId), O.Points, FMath::Min(O.DrawEnd + 1, O.Points.Num()));
 				if (O.bApVisible)
@@ -466,7 +469,7 @@ namespace
 	};
 }
 
-// The Kerbal X flown from the pad by keys (full throttle, SAS, yaw to a pitch programme, Space when a stage is empty), its HUD compared
+// PhysProf-M2 flown from the pad by keys (full throttle, SAS, yaw to a pitch programme, the stage key twice), its HUD compared
 // with core every frame; then the map: lines and Ap / Pe against core every frame, Tab, a maneuver node added on the orbit, its handles
 // dragged and the node removed, each through core's commands.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspMapFlightTest, "KspUe5.Map.Flight",
@@ -478,8 +481,7 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 	{
 		FKspTestWorld TestWorld;
 		UKspSimSubsystem* Subsystem = TestWorld.World->GetSubsystem<UKspSimSubsystem>();
-		const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"),
-			TEXT("Kerbal X.craft"));
+		const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("analysis"), TEXT("physics"), TEXT("craft"), TEXT("PhysProf-M2.craft"));
 		if (!TestNotNull(TEXT("subsystem"), Subsystem) ||
 			!Subsystem->StartSandboxFlight(KspTestPaths::MirrorGameConfig(TEXT("map")), TEXT("map"), Craft, TEXT("LaunchPad"), Error))
 		{
@@ -502,7 +504,7 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 		FKspHudData Data;
 		FKspMapData MapData;
 		const FKspSim* Sim = Subsystem->GetSim();
-		int32 Frame = 0, LastStaged = 0;
+		int32 Frame = 0;
 		TArray<int32> Stages;
 		bool bSteer = false, bBurn = true;
 		auto Step = [&]()
@@ -540,13 +542,14 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 			{
 				Stages.Add(Data.Staging.CurrentStage);
 			}
-			// stage when the current stage has no delta-v left
+			// the second staging on a fixed frame: the flight is the same every run
 			const int32 Current = Data.Staging.CurrentStage;
-			if (Frame - LastStaged > 60 && Current > 2 && Data.Staging.bDeltaVReady && Data.Staging.Stages.IsValidIndex(Current) &&
-				Data.Staging.Stages[Current].DvActual < 1.0f)
+			if (Frame == 1500)
 			{
+				AddInfo(FString::Printf(TEXT("frame %d: staging from %d: dv %.0f burn %.1f s, total %.0f, altitude %.0f m"), Frame, Current,
+					Data.Staging.Stages.IsValidIndex(Current) ? Data.Staging.Stages[Current].DvActual : -1.0f,
+					Data.Staging.Stages.IsValidIndex(Current) ? Data.Staging.Stages[Current].BurnTime : -1.0, Data.Staging.TotalDvActual, Vessel.Altitude));
 				Tap(EKeys::SpaceBar);
-				LastStaged = Frame;
 			}
 			// a pitch programme: the nose's angle from the vertical follows the altitude, by yaw keys towards the east
 			const FKspBodyState* Kerbin = Sim->Bodies().FindByPredicate([Sim](const FKspBodyState& B) { return B.Id == Sim->FrameState().DominantBodyId; });
@@ -567,7 +570,7 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 					Device->KeyUp(EKeys::D);
 				}
 			}
-			if (Frame % 500 == 0)
+			if (Frame % 500 == 0 || (Frame < 1200 && Frame % 100 == 0))
 			{
 				AddInfo(FString::Printf(TEXT("frame %d: altitude %.0f m, speed %.0f m/s, tilt %.1f deg, stage %d, %d parts"), Frame, Vessel.Altitude,
 					Vessel.SurfaceSpeed, Tilt, Current, Vessel.PartCount));

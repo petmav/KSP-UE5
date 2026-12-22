@@ -144,6 +144,7 @@ private:
 	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
 	void UpdateMap();
+	void CycleMapFocus(const FKspInputFrame& Input);
 	void RemoveMap();
 	void SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D0);
 	void UpdateHud();

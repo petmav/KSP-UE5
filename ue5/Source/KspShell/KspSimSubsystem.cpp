@@ -269,6 +269,7 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	if (InputSource ? InputSource(Input) : DefaultInput(Input))
 	{
 		Sim->SetInput(Input);
+		CycleMapFocus(Input);
 	}
 	if (!Sim->Frame(DtReal))
 	{
@@ -535,6 +536,26 @@ void UKspSimSubsystem::UpdateMap()
 	Map->Update(Frame);
 	MapSeconds += FPlatformTime::Seconds() - T0;
 	++MapFrames;
+}
+
+// Tab / left Shift + Tab step the map's focus through its targets (PlanetariumCamera.cs:238-246). Core ports this behind
+// PlanetariumCamera.TabSwitchTargets, a prefab value it leaves false, so a hosted map ignores Tab: the shell sends the target command
+// instead. Remove this when core sets the value, or Tab steps twice.
+void UKspSimSubsystem::CycleMapFocus(const FKspInputFrame& Input)
+{
+	const FKspCameraState& View = Sim->Camera();
+	if (!View.bValid || !View.bMapValid || !Input.KeysDown.Contains(9))   // UnityEngine.KeyCode.Tab
+	{
+		return;
+	}
+	FKspMapData Data;
+	Sim->ReadMap(Data);
+	const int32 Count = Data.TargetNames.Num();
+	if (Count > 0)
+	{
+		const int32 Step = Input.KeysHeld.Contains(304) ? Count - 1 : 1;   // KeyCode.LeftShift
+		Sim->SubmitCommand(KspCommand::MapSetTarget, (FMath::Max(Data.TargetIndex, -1) + Step) % Count);
+	}
 }
 
 void UKspSimSubsystem::RemoveMap()
