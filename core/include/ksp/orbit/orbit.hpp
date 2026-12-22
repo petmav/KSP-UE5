@@ -270,6 +270,8 @@ public:
     Vector3d getPositionFromEccAnomaly(double E) const;                       // Orbit.cs:1036
     Vector3d getRelativePositionFromEccAnomaly(double E) const;               // Orbit.cs:1041
     Vector3d getPositionFromEccAnomalyWithSemiMinorAxis(double E, double semiMinorAxis) const;          // :1064
+    // the same for an ellipse (eccentricity < 1) with Math.Cos(E) and Math.Sin(E) already known (WP-PERF-1)
+    Vector3d getPositionOnEllipse(double cosE, double sinE, double semiMinorAxis) const;
     Vector3d getRelativePositionFromEccAnomalyWithSemiMinorAxis(double E, double semiMinorAxis) const;  // :1069
     Vector3d getPositionFromTrueAnomaly(double tA) const;                     // Orbit.cs:1092
     Vector3d getRelativePositionFromTrueAnomaly(double tA) const;             // Orbit.cs:1097

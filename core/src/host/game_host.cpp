@@ -26,6 +26,7 @@
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/core/coroutine.hpp"
+#include "ksp/core/frame_profile.h"
 #include "ksp/core/log.hpp"
 #include "ksp/core/timing_manager.hpp"
 #include "ksp/core/unity_time.hpp"
@@ -311,6 +312,18 @@ struct TerrainSphere {
     std::map<int, uint32_t> serial;
     uint32_t nextSerial = 1;
     std::vector<PQ*> drawable;
+    std::vector<std::pair<int, int>> reported;  // (id, triangleSet) of `drawable` when DrawableChanged last asked
+
+    // WP-PERF-1: false while the quads to draw are those of the last call, in most frames, and `known` still holds them (its size tells: whoever
+    // clears it to have every quad reported again gets that)
+    bool DrawableChanged() {
+        bool same = reported.size() == drawable.size() && known.size() == drawable.size();
+        for (size_t i = 0; same && i < drawable.size(); ++i) same = reported[i].first == drawable[i]->id && reported[i].second == drawable[i]->mesh.triangleSet;
+        if (same) return false;
+        reported.clear();
+        for (const PQ* q : drawable) reported.emplace_back(q->id, q->mesh.triangleSet);
+        return true;
+    }
 
     TerrainSphere(const std::string& body, terrain::MapLibrary& maps, int heightThreads, const std::string& extractionRoot) {
         cache.cachePQInitialCount = 64;
@@ -951,6 +964,7 @@ void GameHost::Impl::Flight::Compose() {
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
     bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) { return ClampColliders(p, prefab); };
     bubble = std::make_unique<PhysicsBubble>(*world, bubbleOptions);
+    bubble->FlightIntegrators().kernel = AeroKernel::SoA;  // bit for bit the exact port's results (WP-20d's gates), 2.2 times as fast
     bubble->Install();
     bubble->SetFrameOriginWorld(kerbin.position);  // the physics origin at the dominant body's centre (WP-20b's choice)
     // the rotating frame (OrbitPhysicsManager.checkReferenceFrame below the threshold)
@@ -1543,10 +1557,14 @@ void GameHost::Impl::Flight::ReadWarpInput() {
 // (tests/physics_bubble_fixture.hpp BubbleScene::Tick)
 void GameHost::Impl::Flight::FixedUpdateScript() {
     Vessel::env.frameCount = kFrameCountBase + 1000 + (Time::frameCount - levelFrame0);
+    KSP_FRAME_LAP("loop: coroutines, phases");
     im.planetarium.FixedUpdate();
     tw.FixedUpdate();  // TimeWarp.FixedUpdate (:405), trace seq 19
+    KSP_FRAME_LAP("fixed: planetarium, warp");
     bubble->FixedUpdate();
+    KSP_FRAME_LAP("fixed: physics bubble");
     if (deltaV) deltaV->FlightFixedUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:234
+    KSP_FRAME_LAP("fixed: delta-v");
     ReadWarpInput();
     tw.ResumeAfterFixedUpdate();  // Unity's WaitForFixedUpdate pass, after the physics step: autoWarpTo (TimeWarp.cs:760, :804)
     ++im.fixedSteps;
@@ -1601,6 +1619,7 @@ void GameHost::Impl::Flight::UpdateTerrain() {
 
 void GameHost::Impl::Flight::UpdateScript() {
     // Mouse.Update (Mouse.cs:223, the Mouse MonoBehaviour): button states, taps and double clicks the cameras read
+    KSP_FRAME_LAP("loop: coroutines, phases");
     Mouse::Update();
     // Time.timeSinceLevelLoad (Vessel.LateUpdate's bounce check at 5 s and updateSituation after 0.5 s read it)
     Vessel::env.timeSinceLevelLoad += Time::deltaTime;
@@ -1631,29 +1650,40 @@ void GameHost::Impl::Flight::UpdateScript() {
         quickSave->Update();
         quickSave->RunDelayedCalls(Time::time);
     }
+    KSP_FRAME_LAP("update: input, commands, warp");
     bubble->Update();
     im.missions->Update();  // MissionSystem.Update (MissionSystem.cs:133): nothing without a mission
     SyncVesselComponents();
+    KSP_FRAME_LAP("update: physics bubble");
     if (solver) {
         solver->StartMoveNext();  // PatchedConicSolver.Start: one maneuver node of the loaded flight plan per frame
         solver->Update();         // PatchedConicSolver.cs:137
     }
+    KSP_FRAME_LAP("update: patched conics");
     if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
+    KSP_FRAME_LAP("update: delta-v");
     models->Update();
+    KSP_FRAME_LAP("update: part models");
     fxHost->Update(Time::deltaTime, im.unscaledDeltaTime);  // WP-UE-16b: the effect components' Update
+    KSP_FRAME_LAP("update: effects");
     UpdateTerrain();
+    KSP_FRAME_LAP("update: terrain");
     Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
     // the same pass: StageManager's SortIconsSequence and cooldownSeparation (StageManager.cs:1150, :1308)
     if (stageManager) stageManager->Tick(static_cast<double>(Time::deltaTime));
     tw.ResumeAfterUpdate();  // the same pass: autoWarpTo's `yield return null` (TimeWarp.cs:812), CancelAutoWarp's DelayedCallback (:729)
+    KSP_FRAME_LAP("update: staging, mouse coroutines");
     models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
 }
 
 void GameHost::Impl::Flight::LateUpdateScript() {
+    KSP_FRAME_LAP("loop: animations, coroutines");
     bubble->LateUpdate();
     ModuleDockingNode::UpdateAll(true);  // ModuleDockingNode.cs:1301, ModuleGrappleNode.cs:500
     ModuleGrappleNode::UpdateAll(true);
+    KSP_FRAME_LAP("late: physics bubble");
     models->LateUpdate();
+    KSP_FRAME_LAP("late: part models");
     if (sasUi && FlightGlobals::ActiveVessel != nullptr) sasUi->LateUpdate(*FlightGlobals::ActiveVessel);  // VesselAutopilotUI.cs:50
     // the camera controllers' LateUpdate (DESIGN 1.3: after pack / unpack): FlightCamera, then PlanetariumCamera on the map objects'
     // poses of this frame
@@ -1662,6 +1692,7 @@ void GameHost::Impl::Flight::LateUpdateScript() {
         SyncMapObjects();
         mapCamera->LateUpdate();
     }
+    KSP_FRAME_LAP("late: SAS panel, cameras");
 }
 
 // ---- WP-54e: MissionHostScene ------------------------------------------------------------------------------------------------------
@@ -2050,6 +2081,7 @@ void GameHost::Impl::BuildSnapshot() {
     nodes.clear();
     nodeDetails.clear();
     if (flight && flight->fxHost) flight->fxHost->Collect();
+    KSP_FRAME_LAP("snapshot: effects");
     quadsAdded.clear();
     quadsRemoved.clear();
 
@@ -2137,7 +2169,9 @@ void GameHost::Impl::BuildSnapshot() {
     }
     // vessels and parts (loaded vessels only; an unloaded one has no part transforms)
     if (flight && dominant != nullptr) {
+        KSP_FRAME_LAP("snapshot: frame, events, bodies");
         flight->models->Collect();
+        KSP_FRAME_LAP("snapshot: part models");
         for (Vessel* v : FlightGlobals::Vessels) {
             if (v == nullptr) continue;
             kspcore_vessel_state vs{};
@@ -2184,8 +2218,9 @@ void GameHost::Impl::BuildSnapshot() {
         }
     }
     // terrain: the quads added or rebuilt and removed since the last frame
+    KSP_FRAME_LAP("snapshot: vessels, parts, nodes");
     quadsRemoved = std::exchange(droppedQuads, {});
-    if (flight && flight->terrain != nullptr && dominant != nullptr) {
+    if (flight && flight->terrain != nullptr && dominant != nullptr && flight->terrain->DrawableChanged()) {
         TerrainSphere& t = *flight->terrain;
         const int terrainBodyId = flight->terrainBody->flightGlobalsIndex;
         std::map<int, int> now;
@@ -2224,8 +2259,11 @@ void GameHost::Impl::BuildSnapshot() {
             if (now.count(id) == 0) quadsRemoved.push_back(kspcore_terrain_removed{terrainBodyId, id});
         t.known = std::move(now);
     }
+    KSP_FRAME_LAP("snapshot: terrain");
     BuildOcean();
+    KSP_FRAME_LAP("snapshot: ocean");
     BuildScatter();
+    KSP_FRAME_LAP("snapshot: scatter");
     s.bodies = bodies.data();
     s.body_count = static_cast<uint32_t>(bodies.size());
     s.vessels = vessels.data();
@@ -2267,6 +2305,7 @@ void GameHost::Impl::BuildSnapshot() {
         }
     }
     snapshot = s;
+    KSP_FRAME_LAP("snapshot: camera");
     ksp::ui::HostSnapshot(snapshot, flight != nullptr);  // the view-models of kspcore_view.h (WP-UE-04)
 }
 
@@ -2643,6 +2682,7 @@ bool GameHost::Frame(double dtReal) {
             im.EndScene();
             im.scene = -1;
         }
+        KSP_FRAME_LAP(nullptr);
         im.fixedStepsLast = 0;
         im.unscaledDeltaTime = static_cast<float>(dtReal);  // Time.unscaledDeltaTime
         if (im.sceneRunning) {
@@ -2651,6 +2691,7 @@ bool GameHost::Frame(double dtReal) {
             ++im.frameCount;
         }
         im.device.EndFrame();
+        KSP_FRAME_LAP("loop: coroutines, phases");
         im.BuildSnapshot();
         return true;
     } catch (const std::exception& e) {

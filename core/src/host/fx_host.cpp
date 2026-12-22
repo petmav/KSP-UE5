@@ -432,26 +432,31 @@ void FxHost::AddShift(const Vector3d& offsetNonKrakensbane, double fixedDeltaTim
 
 // The GameObjects behind Part.fxGroups, each once (in the order the groups first hold them) with the names of its groups
 void FxHost::CollectLegacy(Part& part, Hosted& h) {
-    std::vector<std::pair<const FXObject*, std::string>> objects;
-    std::unordered_map<const FXObject*, size_t> at;
-    auto add = [&](const FXObject* o, const std::string& group) {
-        if (o->destroyed) return;
-        const auto found = at.emplace(o, objects.size());
-        if (found.second) objects.emplace_back(o, group);
-        else objects[found.first->second].second += "," + group;
+    struct Entry {
+        const FXObject* object;
+        const FXParticleSystem* system;
+        const FXLight* light;
+        std::string groups;
+    };
+    std::vector<Entry> objects;  // a handful per part, none on most: searched, not hashed (this runs for every part in every frame)
+    auto add = [&](const FXObject* o, const std::string& group) -> Entry* {
+        if (o->destroyed) return nullptr;
+        for (Entry& e : objects)
+            if (e.object == o) {
+                e.groups += "," + group;
+                return &e;
+            }
+        objects.push_back(Entry{o, nullptr, nullptr, group});
+        return &objects.back();
     };
     for (const auto& g : part.FXGroupObjects()) {
-        for (const auto& ps : g->fxEmittersNewSystem) add(ps.get(), g->name);
-        for (const auto& l : g->lights) add(l.get(), g->name);
+        for (const auto& ps : g->fxEmittersNewSystem)
+            if (Entry* e = add(ps.get(), g->name)) e->system = ps.get();
+        for (const auto& l : g->lights)
+            if (Entry* e = add(l.get(), g->name)) e->light = l.get();
     }
-    std::unordered_map<const FXObject*, const FXParticleSystem*> particles;
-    std::unordered_map<const FXObject*, const FXLight*> lights;
-    for (const auto& g : part.FXGroupObjects()) {
-        for (const auto& ps : g->fxEmittersNewSystem) particles.emplace(ps.get(), ps.get());
-        for (const auto& l : g->lights) lights.emplace(l.get(), l.get());
-    }
-    for (const auto& entry : objects) {
-        const FXObject& x = *entry.first;
+    for (const Entry& entry : objects) {
+        const FXObject& x = *entry.object;
         kspcore_fx_legacy o{};
         o.struct_size = sizeof o;
         o.part_id = static_cast<uint32_t>(part.fields.flightID);
@@ -468,7 +473,7 @@ void FxHost::CollectLegacy(Part& part, Hosted& h) {
                   (o.node >= 0 && !models_.ModelOf(part).Rig().ActiveInHierarchy(o.node) ? KSPCORE_FX_LEGACY_NODE_HIDDEN : 0u);
         o.prefab = Keep(x.prefab);
         o.object_path = Keep(x.path);
-        o.groups = Keep(entry.second);
+        o.groups = Keep(entry.groups);
         o.transform_name = Keep(x.parentTransform);
         if (x.hasHolder) {  // a child object still under the prefab's root
             Put3(o.local_position, x.holderPosition + x.holderRotation * Scaled(x.holderScale, x.position));
@@ -480,8 +485,8 @@ void FxHost::CollectLegacy(Part& part, Hosted& h) {
             Put3(o.local_scale, x.scale);
         }
         o.power = x.power;
-        if (const auto ps = particles.find(&x); ps != particles.end()) {
-            const FXParticleSystem& s = *ps->second;
+        if (entry.system != nullptr) {
+            const FXParticleSystem& s = *entry.system;
             o.kind = x.resolved ? KSPCORE_FX_LEGACY_PARTICLE : KSPCORE_FX_LEGACY_UNKNOWN;
             o.flags |= (s.playing ? KSPCORE_FX_LEGACY_PLAYING : 0u) | (s.sizesWritten ? KSPCORE_FX_LEGACY_SIZES_WRITTEN : 0u);
             o.start_size_min = s.startSizeMin;
@@ -489,10 +494,10 @@ void FxHost::CollectLegacy(Part& part, Hosted& h) {
             o.start_lifetime_min = s.startLifetimeMin;
             o.start_lifetime_max = s.startLifetimeMax;
             o.plays = static_cast<uint32_t>(s.playCount);
-        } else if (const auto l = lights.find(&x); l != lights.end()) {
+        } else if (entry.light != nullptr) {
             o.kind = KSPCORE_FX_LEGACY_LIGHT;
-            o.flags |= l->second->enabled ? KSPCORE_FX_LEGACY_ENABLED : 0u;
-            o.intensity = l->second->intensity;
+            o.flags |= entry.light->enabled ? KSPCORE_FX_LEGACY_ENABLED : 0u;
+            o.intensity = entry.light->intensity;
         }
         legacy_.push_back(o);
     }
