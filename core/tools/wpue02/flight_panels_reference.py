@@ -61,6 +61,7 @@ lines = ["# written by core/tools/wpue02/flight_panels_reference.py (VesselAutop
 rng = random.Random(20261222)
 levels = [[], [0], [0, 1, 2], [0, 1, 2, 3, 4], list(range(7)), list(range(10))]
 buttons = [[True, True, False] for _ in range(10)]
+buttons[0][2] = True  # Start: SetButtonTrue(0)
 active = levels[0]
 for step in range(600):  # the button objects keep their state from frame to frame, so the rows are one sequence
     if step % 20 == 0:
