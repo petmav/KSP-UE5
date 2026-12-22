@@ -50,6 +50,7 @@ void PQS::EvaluateBuildHeights(const PQ& quad, const Matrix4x4f& m, const PQSMes
     out.allowScatter.resize(n);
     auto* landControlMod = dynamic_cast<PQSLandControl*>(landControl);
     out.landControlDeltas.assign(landControlMod != nullptr ? n : 0, {});
+    out.modState.clear();
     Mod_OnQuadPreBuild(probe);
     vbData_.buildQuad = &probe;
     vbData_.allowScatter = true;
@@ -70,6 +71,8 @@ void PQS::EvaluateBuildHeights(const PQ& quad, const Matrix4x4f& m, const PQSMes
                                                    (IsSentinel(vbData_.vertColor.b) ? 0 : 4) | (IsSentinel(vbData_.vertColor.a) ? 0 : 8));
         out.allowScatter[k] = vbData_.allowScatter ? 1 : 0;
         if (landControlMod != nullptr) landControlMod->CaptureBuildState(out.landControlDeltas[k]);
+        for (PQSMod* mod : mods) mod->SaveBuildState(out.modState);
+        if (i == 0) out.modStateStride = out.modState.size();
     }
     vertexIndex = cache.cacheVertCount;
     Mod_OnQuadBuilt(probe);

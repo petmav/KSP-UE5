@@ -27,6 +27,14 @@ std::shared_ptr<const MapSO> MapLibrary::Get(const std::string& key) {
     throw std::runtime_error("MapLibrary: unknown map key '" + key + "'");
 }
 
+std::shared_ptr<const MapSO> MapLibrary::TryGet(const std::string& key) {
+    auto it = cache_.find(key);
+    if (it != cache_.end()) return it->second;
+    for (const StockMapInfo& m : StockMaps())
+        if (key == m.key) return Get(key);
+    return nullptr;
+}
+
 const StockPQSInfo* FindStockPQS(const std::string& bodyName) {
     for (const StockPQSInfo& b : StockPQSBodies())
         if (bodyName == b.bodyName) return &b;

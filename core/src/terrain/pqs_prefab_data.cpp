@@ -10,6 +10,7 @@
 #include <limits>
 
 #include "ksp/terrain/pqs_mods.hpp"
+#include "ksp/terrain/pqs_mods_color.hpp"
 #include "ksp/terrain/pqs_mods_quad.hpp"
 
 namespace ksp::terrain {
@@ -1125,9 +1126,10 @@ std::unique_ptr<PQS> MakeMun(MapLibrary& maps, const StockPQSOptions& options) {
         pqs->childMods.push_back(std::move(m));
     }
     {  // [1] PQSMod_VertexColorMap on Mun/_Color (PathID 20142)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexColorMap>();
         Base(*m, "PQSMod_VertexColorMap", "Mun/_Color", true, 32, true, 10, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->vertexColorMapKey = "munColorMap2.19982";
+        m->vertexColorMap = maps.TryGet("munColorMap2.19982");
         pqs->childMods.push_back(std::move(m));
     }
     {  // [2] PQSMod_VertexHeightMap on Mun/_Height (PathID 20477)
@@ -1344,9 +1346,15 @@ std::unique_ptr<PQS> MakeMun(MapLibrary& maps, const StockPQSOptions& options) {
         pqs->childMods.push_back(std::move(m));
     }
     {  // [18] PQSMod_VertexSimplexNoiseColor on Mun/_ColorNoise (PathID 20562)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Mun/_ColorNoise", true, 32, true, 200, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->seed = 0;
+        m->blend = 0.125f;
+        m->colorStart = Color(0.0f, 0.0f, 0.0f, 1.0f);
+        m->colorEnd = Color(1.0f, 1.0f, 1.0f, 1.0f);
+        m->octaves = 8.0;
+        m->persistence = 0.6000000238418579;
+        m->frequency = 4.0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [19] PQSMod_VertexSimplexHeight on Mun/_HeightNoise (PathID 20603)
@@ -1393,6 +1401,33 @@ std::unique_ptr<PQS> MakeMun(MapLibrary& maps, const StockPQSOptions& options) {
         m->rOffset = 1.0f;
         m->colorOpacity = 0.7f;
         m->DebugColorMapping = false;
+        m->craterColourRamp.key[0] = Color(0.27058825f, 0.27058825f, 0.27058825f, 1.0f);
+        m->craterColourRamp.ctime[0] = 386;
+        m->craterColourRamp.atime[0] = 0;
+        m->craterColourRamp.key[1] = Color(0.1882353f, 0.1882353f, 0.1882353f, 1.0f);
+        m->craterColourRamp.ctime[1] = 8096;
+        m->craterColourRamp.atime[1] = 65535;
+        m->craterColourRamp.key[2] = Color(0.32941177f, 0.32941177f, 0.32941177f, 0.0f);
+        m->craterColourRamp.ctime[2] = 34695;
+        m->craterColourRamp.atime[2] = 0;
+        m->craterColourRamp.key[3] = Color(0.58431375f, 0.58431375f, 0.58431375f, 0.0f);
+        m->craterColourRamp.ctime[3] = 42020;
+        m->craterColourRamp.atime[3] = 0;
+        m->craterColourRamp.key[4] = Color(0.4f, 0.4f, 0.4f, 0.0f);
+        m->craterColourRamp.ctime[4] = 51850;
+        m->craterColourRamp.atime[4] = 0;
+        m->craterColourRamp.key[5] = Color(0.43137255f, 0.43137255f, 0.43137255f, 0.0f);
+        m->craterColourRamp.ctime[5] = 50501;
+        m->craterColourRamp.atime[5] = 0;
+        m->craterColourRamp.key[6] = Color(0.0f, 0.0f, 0.0f, 0.0f);
+        m->craterColourRamp.ctime[6] = 0;
+        m->craterColourRamp.atime[6] = 0;
+        m->craterColourRamp.key[7] = Color(0.0f, 0.0f, 0.0f, 0.0f);
+        m->craterColourRamp.ctime[7] = 0;
+        m->craterColourRamp.atime[7] = 0;
+        m->craterColourRamp.mode = 0;
+        m->craterColourRamp.numColorKeys = 5;
+        m->craterColourRamp.numAlphaKeys = 2;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [22] PQSMod_VoronoiCraters on Mun/_HeightNoise (PathID 20685)
@@ -1414,6 +1449,33 @@ std::unique_ptr<PQS> MakeMun(MapLibrary& maps, const StockPQSOptions& options) {
         m->rOffset = 1.1f;
         m->colorOpacity = 0.7f;
         m->DebugColorMapping = false;
+        m->craterColourRamp.key[0] = Color(0.23921569f, 0.23921569f, 0.23921569f, 1.0f);
+        m->craterColourRamp.ctime[0] = 0;
+        m->craterColourRamp.atime[0] = 0;
+        m->craterColourRamp.key[1] = Color(0.1882353f, 0.1882353f, 0.1882353f, 1.0f);
+        m->craterColourRamp.ctime[1] = 6361;
+        m->craterColourRamp.atime[1] = 65535;
+        m->craterColourRamp.key[2] = Color(0.21960784f, 0.21960784f, 0.21960784f, 0.0f);
+        m->craterColourRamp.ctime[2] = 27178;
+        m->craterColourRamp.atime[2] = 0;
+        m->craterColourRamp.key[3] = Color(0.5647059f, 0.5647059f, 0.5647059f, 0.0f);
+        m->craterColourRamp.ctime[3] = 41249;
+        m->craterColourRamp.atime[3] = 0;
+        m->craterColourRamp.key[4] = Color(0.4f, 0.4f, 0.4f, 0.0f);
+        m->craterColourRamp.ctime[4] = 52235;
+        m->craterColourRamp.atime[4] = 0;
+        m->craterColourRamp.key[5] = Color(0.4f, 0.4f, 0.4f, 0.0f);
+        m->craterColourRamp.ctime[5] = 52235;
+        m->craterColourRamp.atime[5] = 0;
+        m->craterColourRamp.key[6] = Color(0.0f, 0.0f, 0.0f, 0.0f);
+        m->craterColourRamp.ctime[6] = 0;
+        m->craterColourRamp.atime[6] = 0;
+        m->craterColourRamp.key[7] = Color(0.0f, 0.0f, 0.0f, 0.0f);
+        m->craterColourRamp.ctime[7] = 0;
+        m->craterColourRamp.atime[7] = 0;
+        m->craterColourRamp.mode = 0;
+        m->craterColourRamp.numColorKeys = 5;
+        m->craterColourRamp.numAlphaKeys = 2;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [23] PQSROCControl on Mun/_PQSROCControl (PathID 21018)
@@ -1783,15 +1845,40 @@ std::unique_ptr<PQS> MakeMoho(MapLibrary& maps, const StockPQSOptions& options) 
     pqs->surfaceRelativeQuads = true;
     pqs->lodSettingsFromPrefab = false;
     {  // [0] PQSMod_VertexSimplexNoiseColor on Moho/_Color (PathID 20517)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Moho/_Color", true, 32, true, 200, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->seed = 346434;
+        m->blend = 1.0f;
+        m->colorStart = Color(0.7238806f, 0.7238806f, 0.7238806f, 1.0f);
+        m->colorEnd = Color(0.0f, 0.0f, 0.0f, 1.0f);
+        m->octaves = 12.0;
+        m->persistence = 0.5;
+        m->frequency = 2.0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [1] PQSMod_HeightColorMap on Moho/_Color (PathID 20496)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_HeightColorMap>();
         Base(*m, "PQSMod_HeightColorMap", "Moho/_Color", true, 0, true, 201, false);
-        m->setupRequirements = 32;  // OnSetup result
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "AbyPl";
+            lc.altStart = 0.0;
+            lc.altEnd = 0.4000000059604645;
+            lc.color = Color(0.0f, 0.0f, 0.0f, 1.0f);
+            lc.lerpToNext = true;
+            m->landClasses.push_back(std::move(lc));
+        }
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "Beach";
+            lc.altStart = 0.4000000059604645;
+            lc.altEnd = 1.0;
+            lc.color = Color(0.32835823f, 0.25501657f, 0.20551093f, 1.0f);
+            lc.lerpToNext = false;
+            m->landClasses.push_back(std::move(lc));
+        }
+        m->blend = 0.75f;
+        m->lcCount = 0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [2] PQSMod_AltitudeAlpha on Moho/_Material_ModProjection (PathID 20535)
@@ -2183,15 +2270,23 @@ std::unique_ptr<PQS> MakeEve(MapLibrary& maps, const StockPQSOptions& options) {
         pqs->childMods.push_back(std::move(m));
     }
     {  // [4] PQSMod_VertexSimplexNoiseColor on Eve/_LandClass (PathID 20511)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Eve/_LandClass", true, 32, true, 9999992, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->seed = 454213321;
+        m->blend = 0.1f;
+        m->colorStart = Color(0.0f, 0.0f, 0.0f, 0.0f);
+        m->colorEnd = Color(1.0f, 1.0f, 1.0f, 0.0f);
+        m->octaves = 4.0;
+        m->persistence = 0.6000000238418579;
+        m->frequency = 12.0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [5] PQSMod_VertexColorMapBlend on Eve/_LandClass (PathID 20578)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexColorMapBlend>();
         Base(*m, "PQSMod_VertexColorMapBlend", "Eve/_LandClass", true, 32, true, 9999993, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->vertexColorMapKey = "eve_coloraddition.19922";
+        m->vertexColorMap = maps.TryGet("eve_coloraddition.19922");
+        m->blend = 0.25f;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [6] PQSMod_AltitudeAlpha on Eve/_Material_ModProjection (PathID 20256)
@@ -2658,15 +2753,23 @@ std::unique_ptr<PQS> MakeDuna(MapLibrary& maps, const StockPQSOptions& options) 
         pqs->childMods.push_back(std::move(m));
     }
     {  // [7] PQSMod_VertexColorMapBlend on Duna/_LandClass (PathID 20432)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexColorMapBlend>();
         Base(*m, "PQSMod_VertexColorMapBlend", "Duna/_LandClass", true, 32, true, 9999993, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->vertexColorMapKey = "duna_coloraddition.19918";
+        m->vertexColorMap = maps.TryGet("duna_coloraddition.19918");
+        m->blend = 0.5f;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [8] PQSMod_VertexSimplexNoiseColor on Duna/_LandClass (PathID 20503)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Duna/_LandClass", true, 32, true, 9999992, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->seed = 452635;
+        m->blend = 0.125f;
+        m->colorStart = Color(1.0f, 1.0f, 1.0f, 1.0f);
+        m->colorEnd = Color(0.0f, 0.0f, 0.0f, 1.0f);
+        m->octaves = 4.0;
+        m->persistence = 0.6000000238418579;
+        m->frequency = 24.0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [9] PQSMod_AerialPerspectiveMaterial on Duna/_Material_AerialPerspective (PathID 20590)
@@ -2728,6 +2831,7 @@ std::unique_ptr<PQS> MakeDuna(MapLibrary& maps, const StockPQSOptions& options) 
         m->useAlphaHeightSmoothing = false;
         m->absolute = false;
         m->colorMapKey = "pyramidcolor.19920";
+        m->colorMap = maps.TryGet("pyramidcolor.19920");
         m->smoothHeight = 0.125f;
         m->smoothColor = 0.125f;
         m->removeScatter = false;
@@ -2843,15 +2947,22 @@ std::unique_ptr<PQS> MakeIke(MapLibrary& maps, const StockPQSOptions& options) {
         pqs->childMods.push_back(std::move(m));
     }
     {  // [6] PQSMod_VertexSimplexNoiseColor on Ike/_Color (PathID 20320)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Ike/_Color", true, 32, true, 100, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->seed = 456364;
+        m->blend = 0.05f;
+        m->colorStart = Color(0.0f, 0.0f, 0.0f, 0.0f);
+        m->colorEnd = Color(0.7910448f, 0.7910448f, 0.7910448f, 0.0f);
+        m->octaves = 2.0;
+        m->persistence = 0.5;
+        m->frequency = 2.0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [7] PQSMod_VertexColorMap on Ike/_Color (PathID 20273)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexColorMap>();
         Base(*m, "PQSMod_VertexColorMap", "Ike/_Color", true, 0, true, 99, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->vertexColorMapKey = "desertplanetmoon_coloroverlay.19925";
+        m->vertexColorMap = maps.TryGet("desertplanetmoon_coloroverlay.19925");
         pqs->childMods.push_back(std::move(m));
     }
     {  // [8] PQSLandControl on Ike/Scatter (PathID 20497)
@@ -3583,15 +3694,49 @@ std::unique_ptr<PQS> MakeVall(MapLibrary& maps, const StockPQSOptions& options) 
         pqs->childMods.push_back(std::move(m));
     }
     {  // [8] PQSMod_HeightColorMap on Vall/_Color (PathID 20338)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_HeightColorMap>();
         Base(*m, "PQSMod_HeightColorMap", "Vall/_Color", true, 0, true, 500, false);
-        m->setupRequirements = 32;  // OnSetup result
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "Ice";
+            lc.altStart = -1.0;
+            lc.altEnd = 0.6000000238418579;
+            lc.color = Color(0.115671635f, 0.19508797f, 0.23134327f, 1.0f);
+            lc.lerpToNext = true;
+            m->landClasses.push_back(std::move(lc));
+        }
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "Snow";
+            lc.altStart = 0.6000000238418579;
+            lc.altEnd = 0.699999988079071;
+            lc.color = Color(0.5037574f, 0.6702008f, 0.73134327f, 1.0f);
+            lc.lerpToNext = true;
+            m->landClasses.push_back(std::move(lc));
+        }
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "Snow";
+            lc.altStart = 0.699999988079071;
+            lc.altEnd = 1.0;
+            lc.color = Color(0.74827784f, 0.86834913f, 0.9029851f, 1.0f);
+            lc.lerpToNext = false;
+            m->landClasses.push_back(std::move(lc));
+        }
+        m->blend = 1.0f;
+        m->lcCount = 0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [9] PQSMod_VertexSimplexNoiseColor on Vall/_Color (PathID 20373)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Vall/_Color", true, 0, true, 501, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->seed = 777834934;
+        m->blend = 0.3f;
+        m->colorStart = Color(0.2742586f, 0.2835821f, 0.23896253f, 0.0f);
+        m->colorEnd = Color(0.63432837f, 0.6286346f, 0.5389573f, 0.0f);
+        m->octaves = 8.0;
+        m->persistence = 0.5;
+        m->frequency = 12.0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [10] PQSLandControl on Vall/Scatter (PathID 20245)
@@ -3782,6 +3927,7 @@ std::unique_ptr<PQS> MakeBop(MapLibrary& maps, const StockPQSOptions& options) {
         m->useAlphaHeightSmoothing = false;
         m->absolute = false;
         m->colorMapKey = "bigcrater.19915";
+        m->colorMap = maps.TryGet("bigcrater.19915");
         m->smoothHeight = 0.125f;
         m->smoothColor = 0.125f;
         m->removeScatter = false;
@@ -3842,6 +3988,7 @@ std::unique_ptr<PQS> MakeBop(MapLibrary& maps, const StockPQSOptions& options) {
         m->useAlphaHeightSmoothing = false;
         m->absolute = false;
         m->colorMapKey = "bigcrater.19915";
+        m->colorMap = maps.TryGet("bigcrater.19915");
         m->smoothHeight = 0.125f;
         m->smoothColor = 0.125f;
         m->removeScatter = false;
@@ -3862,9 +4009,15 @@ std::unique_ptr<PQS> MakeBop(MapLibrary& maps, const StockPQSOptions& options) {
         pqs->childMods.push_back(std::move(m));
     }
     {  // [9] PQSMod_VertexSimplexNoiseColor on Bop/_Color (PathID 20162)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Bop/_Color", true, 32, true, 100, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->seed = 64564;
+        m->blend = 1.0f;
+        m->colorStart = Color(0.17164177f, 0.15043062f, 0.1306527f, 1.0f);
+        m->colorEnd = Color(0.29104477f, 0.24073999f, 0.21285364f, 1.0f);
+        m->octaves = 6.0;
+        m->persistence = 0.5;
+        m->frequency = 1.0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [10] PQSLandControl on Bop/Scatter (PathID 20228)
@@ -4095,15 +4248,44 @@ std::unique_ptr<PQS> MakeTylo(MapLibrary& maps, const StockPQSOptions& options) 
         pqs->childMods.push_back(std::move(m));
     }
     {  // [8] PQSMod_HeightColorMap on Tylo/_Color (PathID 20104)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_HeightColorMap>();
         Base(*m, "PQSMod_HeightColorMap", "Tylo/_Color", true, 0, true, 201, false);
-        m->setupRequirements = 32;  // OnSetup result
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "AbyPl";
+            lc.altStart = 0.0;
+            lc.altEnd = 0.10000000149011612;
+            lc.color = Color(0.08955222f, 0.08183172f, 0.07107817f, 1.0f);
+            lc.lerpToNext = true;
+            m->landClasses.push_back(std::move(lc));
+        }
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "Beach";
+            lc.altStart = 0.10000000149011612;
+            lc.altEnd = 0.699999988079071;
+            lc.color = Color(0.18656719f, 0.17547753f, 0.17547753f, 1.0f);
+            lc.lerpToNext = true;
+            m->landClasses.push_back(std::move(lc));
+        }
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "Beach";
+            lc.altStart = 0.699999988079071;
+            lc.altEnd = 1.0;
+            lc.color = Color(0.76119405f, 0.7159483f, 0.7159483f, 1.0f);
+            lc.lerpToNext = false;
+            m->landClasses.push_back(std::move(lc));
+        }
+        m->blend = 0.4f;
+        m->lcCount = 0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [9] PQSMod_VertexColorMap on Tylo/_Color (PathID 20176)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexColorMap>();
         Base(*m, "PQSMod_VertexColorMap", "Tylo/_Color", true, 0, true, 200, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->vertexColorMapKey = "rockymoon_color.19984";
+        m->vertexColorMap = maps.TryGet("rockymoon_color.19984");
         pqs->childMods.push_back(std::move(m));
     }
     {  // [10] PQSLandControl on Tylo/Scatter (PathID 20297)
@@ -4319,9 +4501,10 @@ std::unique_ptr<PQS> MakeGilly(MapLibrary& maps, const StockPQSOptions& options)
         pqs->childMods.push_back(std::move(m));
     }
     {  // [5] PQSMod_VertexColorMap on Gilly/_Color (PathID 21036)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexColorMap>();
         Base(*m, "PQSMod_VertexColorMap", "Gilly/_Color", true, 0, true, 99, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->vertexColorMapKey = "gilly_coloraddition.19924";
+        m->vertexColorMap = maps.TryGet("gilly_coloraddition.19924");
         pqs->childMods.push_back(std::move(m));
     }
     {  // [6] PQSLandControl on Gilly/Scatter (PathID 20398)
@@ -4534,15 +4717,49 @@ std::unique_ptr<PQS> MakePol(MapLibrary& maps, const StockPQSOptions& options) {
         pqs->childMods.push_back(std::move(m));
     }
     {  // [8] PQSMod_VertexSimplexNoiseColor on Pol/_Color (PathID 20489)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Pol/_Color", true, 32, true, 40, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->seed = 9674345;
+        m->blend = 1.0f;
+        m->colorStart = Color(0.92537314f, 0.89968175f, 0.49504223f, 1.0f);
+        m->colorEnd = Color(0.13986012f, 0.14378582f, 0.14925373f, 1.0f);
+        m->octaves = 8.0;
+        m->persistence = 0.5;
+        m->frequency = 4.0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [9] PQSMod_HeightColorMap on Pol/_Color (PathID 20510)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_HeightColorMap>();
         Base(*m, "PQSMod_HeightColorMap", "Pol/_Color", true, 32, true, 41, false);
-        m->setupRequirements = 32;  // OnSetup result
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "AbyPl";
+            lc.altStart = 0.0;
+            lc.altEnd = 0.500000023841858;
+            lc.color = Color(0.5529412f, 0.46666667f, 0.3372549f, 1.0f);
+            lc.lerpToNext = true;
+            m->landClasses.push_back(std::move(lc));
+        }
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "Beach";
+            lc.altStart = 0.500000023841858;
+            lc.altEnd = 0.600000023841858;
+            lc.color = Color(0.6567164f, 0.45889953f, 0.40183696f, 1.0f);
+            lc.lerpToNext = true;
+            m->landClasses.push_back(std::move(lc));
+        }
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "Grass";
+            lc.altStart = 0.600000023841858;
+            lc.altEnd = 1.0;
+            lc.color = Color(0.44705883f, 0.44705883f, 0.44705883f, 1.0f);
+            lc.lerpToNext = false;
+            m->landClasses.push_back(std::move(lc));
+        }
+        m->blend = 0.5f;
+        m->lcCount = 3;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [10] PQSLandControl on Pol/Scatter (PathID 20441)
@@ -4702,15 +4919,49 @@ std::unique_ptr<PQS> MakeDres(MapLibrary& maps, const StockPQSOptions& options) 
     pqs->surfaceRelativeQuads = true;
     pqs->lodSettingsFromPrefab = false;
     {  // [0] PQSMod_VertexSimplexNoiseColor on Dres/_Color (PathID 20289)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_VertexSimplexNoiseColor>();
         Base(*m, "PQSMod_VertexSimplexNoiseColor", "Dres/_Color", true, 32, true, 200, false);
-        m->setupRequirements = 32;  // OnSetup result
+        m->seed = 346434;
+        m->blend = 1.0f;
+        m->colorStart = Color(0.7924528f, 0.76329654f, 0.743859f, 1.0f);
+        m->colorEnd = Color(0.16037738f, 0.16037738f, 0.16037738f, 1.0f);
+        m->octaves = 12.0;
+        m->persistence = 0.5;
+        m->frequency = 2.0;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [1] PQSMod_HeightColorMap on Dres/_Color (PathID 20331)
-        auto m = std::make_unique<PQSModPassive>();
+        auto m = std::make_unique<PQSMod_HeightColorMap>();
         Base(*m, "PQSMod_HeightColorMap", "Dres/_Color", true, 32, true, 201, false);
-        m->setupRequirements = 32;  // OnSetup result
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "AbyPl";
+            lc.altStart = 0.0;
+            lc.altEnd = 0.5;
+            lc.color = Color(0.0f, 0.0f, 0.0f, 1.0f);
+            lc.lerpToNext = true;
+            m->landClasses.push_back(std::move(lc));
+        }
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "Beach";
+            lc.altStart = 0.5;
+            lc.altEnd = 0.550000011920929;
+            lc.color = Color(0.16417909f, 0.16417909f, 0.16417909f, 1.0f);
+            lc.lerpToNext = true;
+            m->landClasses.push_back(std::move(lc));
+        }
+        {
+            PQSMod_HeightColorMap::LandClass lc;
+            lc.name = "Beach";
+            lc.altStart = 0.550000011920929;
+            lc.altEnd = 1.0;
+            lc.color = Color(0.37313432f, 0.37313432f, 0.37313432f, 1.0f);
+            lc.lerpToNext = false;
+            m->landClasses.push_back(std::move(lc));
+        }
+        m->blend = 0.7f;
+        m->lcCount = 3;
         pqs->childMods.push_back(std::move(m));
     }
     {  // [2] PQSMod_AltitudeAlpha on Dres/_Material_ModProjection (PathID 20000)

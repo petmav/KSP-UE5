@@ -8319,6 +8319,82 @@ the file records all six paths and full sha256 values under `origin`.
 
 `26d15557` view-models, reference, gate; then this note (cites, docs, progress).
 
+## WP-UE-11, second half, core part: the PQS colour mods and an independent colour gate (branch `wpue11b`, from `wpue04` `da284d4b`, merged with `origin/main` `6d0fecde`)
+
+**Correction to the first half's note.** `PQSLandControl.createColors` is false on Mun, Minmus, Ike, Vall, Bop, Tylo, Gilly and Pol: there
+it only resets the colour to black in the height pass (`PQSLandControl.cs:743`), and other mods colour the terrain. Minmus (coloured by
+`PQSMod_VertexPlanet`) was therefore not complete, contrary to the section above.
+
+### Ported
+
+| piece | files | C# |
+|---|---|---|
+| `PQSMod_VertexColorMap`, `VertexColorMapBlend`, `HeightColorMap`, `VertexSimplexNoiseColor` | `include/ksp/terrain/pqs_mods_color.hpp`, `src/terrain/pqs_mods_color.cpp` | the four `PQSMod_*.cs` |
+| colour statements of `VoronoiCraters` (Mun), `VertexPlanet` (Minmus), `MapDecal` / `MapDecalTangent` (Duna, Bop) | `pqs_mods.cpp`, `pqs_mods_land.cpp` | `OnVertexBuild`, `GetColorSmoothing`, `SelectLandClassByHeight` |
+| `MapSO.GetPixelColor` (int and double) | `map_so.cpp` | `MapSO.cs:601 / :684` |
+| `Gradient.Evaluate` (Blend mode) for the crater colour ramp | `GradientEvaluate` | native Unity, no C# source: **unverified against the game** |
+| height-pass state for the colours through `PQSHeightWorkers` (`PQSMod::SaveBuildState / LoadBuildState`) | `pqs_parallel.*`, `pqs_build.cpp` | WP-12a optimisation, no C# |
+| generator: colour mod rows and the Gradient emitted; `MapLibrary::TryGet` | `tools/wp11/gen_wp11_terrain.py`, `pqs_prefab_data.cpp` (regenerated, 4,478 prefab fields, capture requirement check 0 problems) | |
+
+A colour map that is not extracted leaves its pointer null and the mod leaves the colour alone (the C# cannot reach that state).
+`tools/wp11/extract_terrain.py` now extracts the colour maps too; it has not been run (the game copy is denied to the session).
+
+### Colour completeness per body (with the repo's data)
+
+| body | colour writers | complete | reason |
+|---|---|---|---|
+| Kerbin | LandControl | yes | |
+| Mun | VertexColorMap, VoronoiCraters (2), SimplexNoise | **no** | base colour map `munColorMap2` missing; the crater ramp's `Gradient.Evaluate` is unverified |
+| Minmus | VertexPlanet | yes | |
+| Moho | SimplexNoise, HeightColorMap | yes | |
+| Eve | LandControl, SimplexNoise, VertexColorMapBlend | **no** | overlay `eve_coloraddition` (blend 0.25) missing |
+| Duna | MapDecal, LandControl, SimplexNoise, VertexColorMapBlend | **no** | `duna_coloraddition` (blend 0.5) and the decal's `pyramidcolor` missing |
+| Ike | VertexColorMap, SimplexNoise | **no** | `desertplanetmoon_coloroverlay` missing |
+| Laythe | LandControl | yes | |
+| Vall | HeightColorMap, SimplexNoise | yes | |
+| Bop | SimplexNoise, MapDecal (2) | **no** | the crater decals' `bigcrater` missing (the rest is complete) |
+| Tylo | VertexColorMap, HeightColorMap | **no** | `rockymoon_color` missing |
+| Gilly | VertexColorMap | **no** | `gilly_coloraddition` missing: black |
+| Pol | SimplexNoise, HeightColorMap | yes | |
+| Dres | SimplexNoise, HeightColorMap | yes | |
+| Eeloo | LandControl | yes | |
+
+Sun and Jool have no PQS. 8 of 15 are complete (in the colour maths: no in-game quad-colour capture exists).
+
+Missing maps, all `MapSO` objects in `decompiled/KSP-dev/KSP_x64_Data/sharedassets9.assets` (name, PathID): `munColorMap2` 19982,
+`desertplanetmoon_coloroverlay` 19925, `rockymoon_color` 19984, `gilly_coloraddition` 19924, `eve_coloraddition` 19922,
+`duna_coloraddition` 19918, `pyramidcolor` 19920, `bigcrater` 19915. To add them (user, from `core/`):
+`extract_terrain.py <game data> <managed libs> <Assembly-CSharp> data/terrain`, then `python -I tools/wp11/gen_wp11_terrain.py .`.
+
+### Gates
+
+| gate | rows | result |
+|---|---|---|
+| unit "WP-UE-11 PQS vertex colours ..." vs `tools/wpue11b/colour_reference.py` | 15 bodies x 240 vertices = 3,600; 9,840 colours (LandControl 1,200; VertexSimplexNoiseColor 2,160; HeightColorMap 1,200; VertexColorMap 960; VertexColorMapBlend 480; VoronoiCraters 480; VertexPlanet 240; MapDecal 720; AltitudeAlpha 2,400) | 0 mismatches, max abs / rel / ULP 0 |
+| unit "WP-UE-11 PQSHeightWorkers ..." | every built quad of Mun 421, Minmus 390, Duna 490, Bop 305, Tylo 421 | worker build bit-identical to the inline build |
+
+The reference reads the decompiled C#, `data/terrain/pqs_prefab.json` and the extracted height maps, generates its own vertex inputs
+(seed 20261222) and reads no C++ output; inputs flow one way. It binds every colour-map key to a **stand-in** (bytes of an extracted
+height map read at 1 to 4 bytes per pixel), so the maths is gated, not the planets' appearance. Inputs, not computed by it: the vertex
+height before PQSLandControl, `radiusMin / radiusDelta`, VertexPlanet's smoothed continental height, the decals' `vertActive / u / v`.
+Data: `tests/data/wpue11b_reference.json`, origin that script, sha256 `81c634e4b46c738f91638ec0ab0f45138daa4f9c9973b9910705a0589db4c571`,
+`--check` regenerates it identically. Mutations (each reverted): the decal smoothing as a product, the HeightColorMap upper bound, a
+dropped decal state restore: each fails.
+
+**WP-12a reference.** Mun's vertex colours changed (its colour mods now run), so `tools/wp12/height_oracle.json` (sha256
+`e77dc0c2b68ca5eea481df257a43ce2d6981fec4eee0da18bf7067a324113c25`) and `tests/data/wp12_reference.json` (sha256
+`7397925a637f3ca8cf77c6774638ca62fd8359433240a5f909d2422b0e72c187`) are regenerated. Compared field by field with the old oracle file:
+heights, centres and height-pass colours identical for Kerbin and Mun; only Mun's build colours differ. Kerbin's are unchanged. In that
+reference the colour maths still comes through the oracle, as before; it is the gate above that checks it.
+
+Deferred: terrain textures, ocean, scatter, descent measurements (the Unreal side of WP-UE-11); ocean-sphere colours; a quad-colour
+capture (also decides `Gradient.Evaluate`). The game host builds only Kerbin's sphere, so none of this changes a running frame yet.
+`analysis/tiering/progress.csv` WP-UE-11 = 0.7.
+
+Verification (Windows, MSVC, my own runs): `core/build` deleted, `run_tests.ps1 -Fresh` (ctest `-j 4`) 61 / 61 pass, heights gates
+included; unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,178 cases / 1,730,422 assertions each, all pass; WSL `g++ -fsyntax-only`
+over the changed `.cpp` files clean; `pr_review.py` 0 failing checks. Linux build and tests: CI only.
+
 ## WP-UE-04, second part: the view C ABI, resource panel, staging stack, screen messages (branch `wpue04b`, from `wpue04` `da284d4b`, `origin/main` `6d0fecde` merged)
 
 State: the C ABI of the first part's view-models is in, plus the screen-message queue, the resource panel and the staging stack (icons,
