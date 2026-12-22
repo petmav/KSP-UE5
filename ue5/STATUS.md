@@ -828,7 +828,7 @@ cubemap and the two `Texture2DArray`s of the ultra-quality PQS atlas (not decode
 
 Approximations: the particle shaders are stand-ins; Unity's particle integration and billboards are reimplemented; the Krakensbane frame velocity is estimated from the active vessel's motion; UE clamps the pitch multiplier to its configured range; random numbers are not Unity's.
 
-Not there: `fx_*` legacy particles and `PREFAB_PARTICLE` effects (Unity Resources / `squadcorefx.ksp`), so most older engines show no plume. **No plume has been seen on screen yet** (see Screenshots).
+Not there in WP-UE-16b: `fx_*` legacy particles and `PREFAB_PARTICLE` effects; added by WP-UE-16d, see "Effects: legacy plumes".
 
 ### Test results (this worktree, on the merge with `origin/main` incl. #78 and #79)
 
@@ -884,6 +884,53 @@ Listening and looking check (same `fly.ps1` line with `-Sound`):
 1. Run the commands below with the real game data and look: plume position, direction, size, colour, gimbal following. This is the first time it can be seen.
 2. `squadcorefx.ksp` prefabs and the legacy `fx_*` particles (Unity Resources) need an extraction tool before those engines show anything (list in `core/STATUS.md`).
 3. Do the listening check.
+
+## Effects: legacy plumes (WP-UE-16d, branch `wpue16d`)
+
+The `fx_*` part effects and `PREFAB_PARTICLE` emitters of the older engines. Core (WP-UE-16c) says what runs and with which values; `FKspSim::ReadFx` carries its legacy rows, the `LegacyPlay` event, the floating origin's shift of the frame and the ship's air density (`kspcore_fx_view::world_shift`, `shift_seconds`, `ship_density`, appended: ABI additions only). `KspShuriken.h/.cpp` reads `GameAssets/fx/particles.json` with its materials and textures and simulates the particle systems; `KspEffectsLegacy.cpp` places them on the craft's nodes, draws camera-facing quads and owns one point light per fx light. The data is game content and is not committed; without it one line per prefab is logged and nothing is drawn. It is written by `Tools/extract_fx_particles.py` (run on a stock copy 2026-12-23: 23 of 23 prefabs, 0 missing).
+
+Simulated (the modules the 23 prefabs enable): Initial, Emission (rate over time, bursts), Shape (sphere, cone, cone volume), Color, Size, Rotation, RotationBySpeed, Force, Velocity (linear), ClampVelocity, InheritVelocity, UV sheet, gravity, local and world simulation space; scripts SmokeTrailControl and FXFadeByPressure; FXPrefab's part in the origin shift. MinMaxCurve modes 0-3 and MinMaxGradient modes 0-4.
+Logged once and not simulated: `startDelay` (fx_anchorGround_dustRocks), velocity over lifetime `radial` and `speedModifier` (fx_drainValve, fx_drainValve_solid), ExternalForces (fx_drainValve_solid; no wind zones), `rateOverDistance` (fx_exhaustFlame_yellow_mini).
+
+Assumptions about Unity (none of it is in the decompile):
+- Curves are cubic Hermite between keys, clamped outside, stepped at an infinite slope; weighted tangents are ignored. MinMaxCurve mode 1/2 multiply by `scalar`; "random between two" takes one uniform number per particle and property.
+- Scaling mode Local: only the object's own localScale scales the system; for an object AutoPlaceFXGroup parented, that is its world scale divided by the node's.
+- The cone emits along +z; the angle grows with the radial position; the shape's rotation is `Quaternion.Euler`.
+- ClampVelocity removes the share `dampen` of the excess per 1/30 s; gravity is 9.81 m/s^2 times the modifier.
+- Rate emission is spread over the frame along the emitter's movement; InheritVelocity is applied once, at birth, for world systems.
+- All renderers are billboards with max particle size 0.5 of the view; sheet rows count from the top.
+- Shaders are stand-ins: 2 x vertex colour x `_TintColor` x texture in gamma space, added or alpha-blended; the soft additive blend (One OneMinusSrcColor) is a premultiplied composite with the colour's largest channel. `KSP/Particles/*` are guessed from their names; `Particles/Standard Unlit` uses `_Color` without the factor two.
+- A gamma value of 1 is 10/pi of scene radiance (a white surface under the sun).
+- Light: the prefab's colour and range, core's `enabled` and `intensity`; Unity's intensity 1 = the sun's 10 lux here; no inverse-square falloff, exponent 8.
+- Physics moves particles with the floating origin as `FloatingOrigin.setOffset` does (FloatingOrigin.cs:181-288). Ported as written: a system that FXPrefab registered and that also sits in a part's fx group is shifted twice per frame shift (lines 219-275), so it drifts by one extra shift against the body.
+
+### Test results (this worktree, merged with `origin/main` up to #93)
+
+| check | result |
+|---|---|
+| `core/run_tests.ps1 -Ci -Fresh` | 74 of 74 ctest entries pass |
+| unit binary `--order-by=rand -rs=11`, `-rs=27` | 1232 of 1232 test cases pass in both |
+| `KspUe5.Effects -Render` (Curves, Flight, Legacy, MissingAssets, WaveReader) | 5 of 5 pass |
+| `KspUe5.Scenery`, `KspUe5.Sky`, `KspUe5.Ocean`, all `-Render` | 5 of 5, 6 of 6, 1 of 1 pass. The first Scenery run crashed (access violation in core's Jolt mesh builder while placing the city colliders; 3.8 GB commit memory was free with two other editor test runs going); the rerun passed 5 of 5. Cause not confirmed |
+| `KspUe5.Effects.Legacy`, Kerbal X, 2601 frames | 134,000 row comparisons, 30,204 emitting, 133,808 new particles checked, 19,844 rate x lifetime checks, 103,041 node positions, 31,200 light rows, 14,633 flame and 3,251 trail direction checks, 0 mismatches; reload leaves no component |
+| `KspUe5.Effects.Curves` | synthetic curve and gradient checks plus 48 values computed by `Tools/shuriken_reference.py` from the prefab data: pass |
+| `KspUe5` (all, before the merge of #85; not rerun after) | `Slice.HeadlessParity` hash `2c4ae66445a41c81` unchanged. Two failures: `Parts.StockSweep` (needs the game copy, not run) and `Hud.FlightReadouts` ("0 -> 0 resource rows"; the same failure appears in the logs of other worktrees without these changes) |
+
+Cost on the RTX 3090 machine, mean over the Kerbal X flight: simulation 0.10 ms, mesh building 0.13 to 0.44 ms per frame (the spread is between runs, with other builds running).
+
+Material assets changed here: `M_KspParticleAdditive`, `M_KspParticleAlpha` (both gain a `Gain` parameter) and the new `M_KspParticleAdditiveSoft` (`KspCreateParticleMaterials.cpp`). After the merge of #93 the whole `Content/Ksp/Materials` set was regenerated with `create_materials.ps1` and committed. The particle materials are unlit and sample no engine fog or haze, so #93 turning the aerial perspective off on Kerbin changes nothing for them; one rendered flight after the merge (130 m and 1.2 km) still shows the flames.
+
+### Screenshots (kept on the machine that made them, not in the repository; read one by one)
+
+Taken before the merge of #93 (water, ground, haze), without a game copy, so parts are collider boxes. `fly.ps1` needs `-KspReducedModels=<repo>\core\tests\data` then: without the reduced models a part has no thrust transform, its plume sits on the part's root and points sideways. Also used: `-UseFixedTimeStep -FPS=50`; `-ShotFrame` accepts a list.
+
+- `wpue16d_pad.png`: Kerbal X at ignition. An orange core flame and white booster flames below the engines, pointing down, about a third of the craft's height. The pad smoke cannot be told from the bright concrete.
+- `wpue16d_1km_after_booster_sep.png`: after the first booster pair left. The remaining flames point down; the dropped pair shows none. No dark squares or checkerboard.
+- `wpue16d_12km.png`: core engine only, orange flame down. A faint smoke trail can be made out lower left.
+- `wpue16d_poodle_vacuum.png`: 157 km, two short blue-white flames under the Poodle, no smoke.
+- `wpue16d_ariane5.png`: the core flame is there. **The two side boosters show no flame**: their flame and sparks are `MODEL_MULTI_PARTICLE` effects of `.mu` models, which need the game copy. Their smoke prefab (`fx_smokeTrail_veryLarge`) is simulated (a temporary log showed about 400 particles per booster, size 24 m, mean alpha 0.17, mean offset about 175 m below the emitter) but does not show in the picture; most likely it is behind the navball and toolbar. Not verified by eye.
+
+Open: the smoke trails are faint to invisible in every picture (for the light trail, core's alpha times the prefab's `_TintColor` is about 0.06 per particle); not compared with the game.
 
 ## The scripted flight to orbit, headless (WP-UE-18a)
 

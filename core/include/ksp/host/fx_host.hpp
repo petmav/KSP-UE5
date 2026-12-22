@@ -16,6 +16,7 @@
 
 #include "kspcore/kspcore_fx.h"
 #include "ksp/fx/effects.hpp"
+#include "ksp/math/vector3d.hpp"
 
 namespace ksp {
 class GameData;
@@ -42,6 +43,8 @@ public:
     // the view of this frame (drains the parts' one-shot events)
     void Collect();
     const kspcore_fx_view& View() const { return view_; }
+    // WP-UE-16d: one FloatingOrigin.setOffset of the frame (FloatingOrigin.cs:181); Collect() hands the sum to the view
+    void AddShift(const Vector3d& offsetNonKrakensbane, double fixedDeltaTime);
 
     // tests: the host's own Part calls, in order ("begin", "init", "update" (value = deltaTime), "pause", "unpause")
     static inline std::function<void(Part&, const char* what, float value)> traceHook;
@@ -79,6 +82,8 @@ private:
     bool databaseIndexed_ = false;
     void IndexDatabase();
     uint32_t nextSerial_ = 1;
+    Vector3d shift_ = Vector3d::zero();  // WP-UE-16d
+    double shiftSeconds_ = 0.0;
     std::vector<kspcore_fx_emitter> emitters_;
     std::vector<kspcore_fx_audio> audio_;
     std::vector<kspcore_fx_event> events_;

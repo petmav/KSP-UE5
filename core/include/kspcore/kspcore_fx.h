@@ -139,6 +139,14 @@ typedef struct kspcore_fx_view {
     uint32_t event_count;
     const kspcore_fx_legacy* legacy;  /* WP-UE-16c */
     uint32_t legacy_count;
+    /* WP-UE-16d: what world space particles need. FloatingOrigin.setOffset moves everything the game's world frame holds by
+     * -offsetNonKrakensbane (FloatingOrigin.cs:181-288): `world_shift` is the sum of the offsetNonKrakensbane applied since the
+     * previous view (metres, Unity world axes), `shift_seconds` the physics time those calls stand for (their count times
+     * fixedDeltaTime, for the velocity * Random.value * deltaTime term, FloatingOrigin.cs:234-238). `ship_density` is
+     * FlightGlobals.ship_dns (kg/m^3), which SmokeTrailControl and FXFadeByPressure read. */
+    double world_shift[3];
+    double shift_seconds;
+    double ship_density;
 } kspcore_fx_view;
 
 /* The effects of the current snapshot. NULL without a sim. */

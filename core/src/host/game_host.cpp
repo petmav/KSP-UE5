@@ -669,7 +669,7 @@ struct GameHost::Impl::Tap {
         im->PostEvent(KSPCORE_EVENT_PART_EXPLODED);
     }
     void OnShift(Vector3d offset, Vector3d offsetNonKrakensbane) {
-        (void)offsetNonKrakensbane;
+        if (im->flight && im->flight->fxHost) im->flight->fxHost->AddShift(offsetNonKrakensbane, Time::fixedDeltaTime);
         const double d[3] = {offset.x, offset.y, offset.z};
         im->PostEvent(KSPCORE_EVENT_FLOATING_ORIGIN_REBASE, 0, 0, 0, nullptr, d, 3);
     }
