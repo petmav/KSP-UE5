@@ -109,6 +109,15 @@ static void digest_frame(kspcore_sim* sim) {
         DG_SPAN(DIGEST_FX, e, volume, power);
     }
 
+#ifdef KSPCORE_FX_LEGACY_PARTICLE
+    for (i = 0; fx != NULL && i < fx->legacy_count; ++i) {
+        const kspcore_fx_legacy* l = &fx->legacy[i];
+        DG_SPAN(DIGEST_FX, l, part_id, transform_index);
+        dg_text(DIGEST_FX, l->prefab), dg_text(DIGEST_FX, l->object_path), dg_text(DIGEST_FX, l->groups), dg_text(DIGEST_FX, l->transform_name);
+        DG_SPAN(DIGEST_FX, l, local_position, plays);
+    }
+#endif
+
     if (nav != NULL) dg_bytes(DIGEST_HUD, nav, sizeof *nav);
     if (read != NULL) dg_bytes(DIGEST_HUD, read, sizeof *read);
     if (flight != NULL) dg_bytes(DIGEST_HUD, flight, sizeof *flight);
