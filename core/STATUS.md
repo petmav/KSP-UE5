@@ -8863,3 +8863,58 @@ decides both: the stock Kerbal X on the LaunchPad with its default crew, staged 
 - WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the 17 changed `.cpp` files and `gcc -std=c11` over `capi_host.c`: no error.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (10 older cite mismatches on unchanged lines).
 - Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
+
+## WP-29f: wheel damage by impact, stand-in ignores, local suspension positions, put-to-ground, two test faults (branch `wp29f`)
+
+No golden or capture covers a wheel, so no ULP table: the evidence is the C# (port with cites), an independent python parse of the `.mu` files
+for the saved node, and behaviour scenarios on KSP's own crafts (`tests/test_wheel_damage.cpp`, ctest `wheels.damage`, 7 cases / 251
+assertions with the `tests/test_ship_construct.cpp` case). All numbers from MSVC 14.44 runs of this package.
+
+1. **Stand-in sphere** (`ModuleWheelDeployment.cs:394-405`): the sphere is a layer-0 object and `Part.ResetCollisionIgnores` (`Part.cs:2212`)
+   now fires `OnCollisionIgnoreUpdate` after it is made. The ignore pairs the C# rebuilds are already covered by the clusters' collision
+   groups, so the event has no core listener. Not separately gated.
+2. **Impact route** (`Part.cs:3541-3552` -> `ModuleWheelDamage.cs:503`): contact events now carry which compound colliders touch
+   (`ContactEvent::colliders1/2`, `ContactPoint::thisColliders`), and a contact on `collisionEnhancer` at `impactDamageVelocity` (M1: 21 m/s)
+   damages the wheel. The downforce spike route also explodes the part at `impactTolerance x explodeMultiplier`. Prospector on its side
+   (wheels meet the ground flank first):
+
+   | drop | impact route | damaged | fastest collisionEnhancer enter |
+   |---|---|---|---|
+   | 5.25 m/s | on | 0 of 4 | 5.17 m/s |
+   | 27 m/s | on | 2 of 4 | 27.03 m/s |
+   | 35 m/s | on | 2 of 4 | 35.03 m/s |
+   | 27.3 m/s | on | 0 of 4 | 5.09 m/s |
+   | 27 m/s | off | 0 of 4 | 27.03 m/s |
+   | 27 m/s, upright | on | 0 of 4 | none |
+
+   Damaged wheels = the wheels whose `collisionEnhancer` entered at the breaking speed; `EventRepairExternal` mends them (immunity 30-90 s).
+   UNVERIFIED (native behaviour, no capture): an upright drop breaks nothing because the suspension takes the speed in one step before
+   `ModuleWheelBase.cs:432-443` reads the rigidbody velocity; and whether a side drop's first sample lands on the enhancer depends on the
+   step phase (the 27.3 m/s row). KSP's own answer for these two needs an in-game capture.
+3. **`suspensionDefaultPos` / `suspensionPos`** save `Transform.localPosition` of the rig node (`ModuleWheelSuspension.cs:200-206, :324-346`):
+   Prospector's four saved positions against the python parse of the `.mu` pose: world error at most 1.08e-6 m.
+4. **`ModuleWheelBase.OnPutToGround`**: the C# caller is `ShipConstruction.PutShipToGround`'s `SendMessage` (`ShipConstruction.cs:545`), so core's
+   `PutShipToGround` calls it (no `game_host.cpp` change). Lowest point in the craft frame: Prospector 8.29167 m, Aeris 3A 8.68067 m.
+5. **Parts no stock craft carries** (swapped into a stock craft, persisted MODULE nodes dropped), all set up, intact, one vessel, at rest:
+
+   | part (craft) | grounded | wheel force / weight (kN) | CoM drift 5 s |
+   |---|---|---|---|
+   | roverWheel3 (Prospector) | 4 of 4 | 58.05 / 58.35 | 0.18 mm |
+   | GearLarge (Aeris 3A) | 3 of 3 | 69.54 / 69.91 | 0.38 mm |
+   | GearFixed (Aeris 3A, 1.0 m lower) | 2 of 3 | 33.65 / 52.90 | 0.00001 mm |
+   | miniLandingLeg (Two-Stage Lander, 1.0 m lower) | 4 of 4 | 1.00 / 106.75 | 0.00001 mm |
+
+   Partly: in the last two rows the hull carries the rest of the weight (the swapped part is shorter than the craft was built around), so their
+   suspension law is not checked by the weight balance. The expected grounded counts in that case are the observed ones, not a reference.
+6. **`settings.cfg` written into `testdata/GameData-mirror`**: already fixed before this package (`InputFixture` redirects the path, WP-UE-03);
+   a whole-binary run of the untouched branch left the tree clean. Added: the hygiene listener clears `GameSettings::configFilePath` and
+   removes and reports a `settings.cfg` under the test data. No other test writing into the source tree was found.
+7. **State leak between cases** (the WP-UE-02 / WP-12c / WP-38d set above): the root cause was fixed in the owner (the host reads the live
+   game and clears the pointer at scene end). The listener now also resets `ShipConstruction::env.CurrentGame / editorShip` and reports a case
+   that leaves them set.
+
+Checks: wheel / rover / landing numbers of the whole-binary run are unchanged from the untouched branch (only timings and printed pointers
+differ); `capi.flight_slice_twin` hash `2c4ae66445a41c81` unchanged. `tests/test_wheel_modules.cpp` gives its flight-less host an
+`explodePart` hook (the port now really explodes; the script still compares the trace, 9,832 assertions pass).
+
+Deferred: an in-game capture for the two UNVERIFIED points of item 2; a light test craft for GearFixed / miniLandingLeg weight balance.
