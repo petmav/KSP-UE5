@@ -19,7 +19,10 @@
 #include "KspPartAssets.h"
 #include "KspShell.h"
 #include "KspSkyView.h"
+#include "KspSkyAssets.h"
+#include "KspSurfaceMaterials.h"
 #include "KspTerrainView.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "KspView.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -203,6 +206,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	{
 		Terrain->Clear();
 	}
+	if (Ocean)
+	{
+		Ocean->Clear();
+	}
 	if (Sky)
 	{
 		Sky->Clear();
@@ -268,6 +275,11 @@ void UKspSimSubsystem::StopSim()
 	{
 		UE_LOG(LogKspShell, Log, TEXT("terrain: %s"), *Terrain->DescribeStats());
 		Terrain->Clear();
+	}
+	if (Ocean)
+	{
+		UE_LOG(LogKspShell, Log, TEXT("ocean: %s"), *Ocean->DescribeStats());
+		Ocean->Clear();
 	}
 	if (Sky)
 	{
@@ -392,17 +404,66 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	}
 }
 
+FString UKspSimSubsystem::SurfaceBodyName(int32 BodyId)
+{
+	if (!SurfaceAssets)
+	{
+		SurfaceAssets = NewObject<UKspSkyAssets>(this);
+		SurfaceAssets->Load(FKspGame::GetConfig().ExtractionRoot, FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT(".."))));
+	}
+	const FKspScaledBodyAsset* Body = SurfaceAssets->Bodies().FindByPredicate([BodyId](const FKspScaledBodyAsset& B) { return B.FlightGlobalsIndex == BodyId; });
+	return Body ? Body->Name : FString();
+}
+
+void UKspSimSubsystem::ApplyTerrain()
+{
+	if (!Terrain)
+	{
+		Terrain = NewObject<UKspTerrainView>(this);
+	}
+	const TConstArrayView<FKspTerrainQuad> Added = Sim->QuadsAdded();
+	const FString Root = FKspGame::GetConfig().ExtractionRoot;
+	if (!Added.IsEmpty() && Added[0].BodyId != GroundMaterialBody && !Root.IsEmpty())
+	{
+		GroundMaterialBody = Added[0].BodyId;
+		const FString BodyName = SurfaceBodyName(GroundMaterialBody);
+		UMaterialInstanceDynamic* Ground = BodyName.IsEmpty() ? nullptr : KspSurface::CreateGround(Terrain, SurfaceAssets, Root, BodyName);
+		Terrain->UseMaterial(Ground);
+		bGroundHasTextures = Ground != nullptr;
+	}
+	Terrain->Apply(GetWorld(), Added, Sim->QuadsRemoved());
+}
+
+void UKspSimSubsystem::ApplyOcean()
+{
+	const FKspOceanState& State = Sim->Ocean();
+	if (State.bPresent && State.BodyId != OceanMaterialBody)
+	{
+		if (Ocean)
+		{
+			Ocean->Clear();
+		}
+		Ocean = NewObject<UKspTerrainView>(this);
+		const FString BodyName = SurfaceBodyName(State.BodyId);   // core has no ocean without the extraction
+		UMaterialInstanceDynamic* Water = KspSurface::CreateOcean(Ocean, SurfaceAssets, FKspGame::GetConfig().ExtractionRoot, BodyName);
+		Ocean->UseMaterial(Water, -10);
+		bOceanHasMaterial = Water != nullptr;
+		OceanMaterialBody = State.BodyId;
+	}
+	if (Ocean && bOceanHasMaterial)
+	{
+		Ocean->Apply(GetWorld(), Sim->OceanAdded(), Sim->OceanRemoved());
+	}
+}
+
 void UKspSimSubsystem::Place()
 {
 	const bool bPresent = PresentOverride.Get(FApp::CanEverRender());
 	if (bPresent)
 	{
 		// the terrain stream is delivered once: taken every frame, whether or not there is a vessel to look at
-		if (!Terrain)
-		{
-			Terrain = NewObject<UKspTerrainView>(this);
-		}
-		Terrain->Apply(GetWorld(), Sim->QuadsAdded(), Sim->QuadsRemoved());
+		ApplyTerrain();
+		ApplyOcean();
 	}
 	const FKspVesselState* Active = Sim->ActiveVessel();
 	const FKspCameraState& View = Sim->Camera();
@@ -421,6 +482,11 @@ void UKspSimSubsystem::Place()
 		UpdatePartActors();
 		UpdateSky();
 		Terrain->SetHidden(bMap || Sky->HidesTerrain());
+		if (Ocean)
+		{
+			Ocean->Place(Anchor, Sim->Bodies());
+			Ocean->SetHidden(bMap || Sky->HidesTerrain() || Sim->Ocean().PlanetOpacity >= 1.0f);
+		}
 		UpdateScenery(bMap || Sky->HidesTerrain());
 		if (!bMap)
 		{
@@ -887,10 +953,16 @@ void UKspSimSubsystem::UpdateSky()
 	Frame.bMap = View.bValid && View.bMapValid;
 	Frame.SunDirection = Sim->SunDirection();
 	Frame.PlanetariumRotation = Sim->PlanetariumRotation();
+	if (Sim->Ocean().bPresent && bOceanHasMaterial)
+	{
+		Frame.OceanFade = Sim->Ocean().PlanetOpacity;
+	}
 	// the camera of this frame: the one UpdateCamera applies next
 	const FQuat Rotation = Frame.bMap ? View.MapRotation : View.Rotation;
 	Frame.CameraForward = Rotation.GetForwardVector();
 	Frame.CameraPosition = Frame.bMap ? View.MapPosition : (View.bValid ? Anchor.ToWorld(View.Position) : FVector::ZeroVector);
 	Frame.VerticalFov = Frame.bMap ? double(AKspCamera::MapVerticalFov) : double(View.VerticalFov);
+	const FKspBodyState* Dominant = Frame.Bodies.FindByPredicate([](const FKspBodyState& B) { return (B.Flags & KspBodyFlag::Dominant) != 0; });
+	Sky->SetSurfaceHaze(bGroundHasTextures && Dominant && Dominant->Id == GroundMaterialBody);
 	Sky->Update(Frame);
 }

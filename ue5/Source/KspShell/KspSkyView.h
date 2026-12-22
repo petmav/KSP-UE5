@@ -11,6 +11,7 @@
 class ADirectionalLight;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UMaterialParameterCollection;
 class USkyAtmosphereComponent;
 class UStaticMeshComponent;
 
@@ -28,6 +29,8 @@ struct FKspSkyFrame
 	FVector SunDirection = FVector::ForwardVector;
 	/** Planetarium.Rotation, UE axes: the skybox turns with it. */
 	FQuat PlanetariumRotation = FQuat::Identity;
+	/** The dominant body's ocean is drawn: the planet opacity of its sphere, which fades later than the land (WP-UE-11c). */
+	TOptional<float> OceanFade;
 };
 
 /**
@@ -48,6 +51,11 @@ public:
 
 	/** The dominant body's scaled version has fully replaced the PQS terrain (planet fade 1): the terrain is not drawn. */
 	bool HidesTerrain() const { return bHidesTerrain; }
+	/**
+	 * The dominant body's ground and water bring the game's haze themselves (KspSurfaceMaterials): the engine's is then off. It cannot
+	 * stand in for the game's, which is gone from 50 km up, while the scaled planet has none at all.
+	 */
+	void SetSurfaceHaze(bool bIn) { bSurfaceHaze = bIn; }
 	/** Tests: the planet fade to use instead of the snapshot's for the dominant body. */
 	TOptional<float> PlanetFadeOverride;
 
@@ -114,8 +122,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UWorld> OwnWorld;
 
+	/** MPC_Ksp: the sun for the materials that light themselves (water). */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollection> Shared;
+
 	int32 AirBody = INDEX_NONE;
 	bool bHidesTerrain = false;
+	bool bSurfaceHaze = false;
 	float Glare = 0.0f;
 	float LightFactor = 1.0f;
 	float LastGalaxyFade = 0.0f;

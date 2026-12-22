@@ -6,6 +6,12 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/Texture2D.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionDDX.h"
+#include "Materials/MaterialExpressionDDY.h"
+#include "Materials/MaterialExpressionPixelDepth.h"
+#include "Materials/MaterialExpressionSceneDepth.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionPixelNormalWS.h"
@@ -92,6 +98,7 @@ namespace
 			Material->BlendMode = Blend;
 			// with the rest of the scene, not in the separate translucency buffer: a scene capture of the scene colour has it too
 			Material->TranslucencyPass = MTP_BeforeDOF;
+			Material->bComputeFogPerPixel = true;   // per vertex, whole triangles of the scaled planet stand out in their own haze
 			UMaterialEditorOnlyData* Out = Material->GetEditorOnlyData();
 			Out->EmissiveColor.Expression = Custom;
 			Out->EmissiveColor.SetMask(1, 1, 1, 1, 0);
@@ -116,6 +123,83 @@ namespace
 	};
 
 	/**
+	 * The scaled planet over its own terrain (WP-UE-11c). It is drawn on a shell above the mountains, but the game shows it at its true
+	 * radius: the maps are read where the line of sight meets the true sphere (every scaled mesh of the game is mapped by longitude and
+	 * latitude, exactly), else its coasts slide against the terrain's. The ocean fades later than the land (PQS.planetFade against
+	 * secondaryFades): what lies behind this pixel at sea level is water. Returns the opacity.
+	 */
+	UMaterialExpressionCustom* OverTerrain(FSkyGraph& G, UMaterialExpressionTextureSampleParameter2D* Main, UMaterialExpressionTextureSampleParameter2D* Bump)
+	{
+		UMaterialExpressionWorldPosition* Ray = G.Add<UMaterialExpressionWorldPosition>();
+		Ray->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
+		UMaterialExpression* Centre = G.Vector(TEXT("PlanetCentre"), FLinearColor(0, 0, -7.0e7f, 6.0e7f));   // from the camera, cm; w: the radius
+
+		// the shell's direction and the true surface's, from the planet's centre
+		G.Code(TEXT("return float4(normalize(Ray - Centre.xyz), 0);"));
+		G.In(TEXT("Ray"), Ray);
+		G.In(TEXT("Centre"), Centre, 5);
+		UMaterialExpressionCustom* Shell = G.Custom;
+		Shell->OutputType = CMOT_Float3;
+		G.Code(TEXT("float3 C = Centre.xyz / Centre.w; float3 D = normalize(Ray); float B = dot(D, C);\n"
+			"float Off2 = max(dot(C, C) - B * B, 0);\n"
+			"return float4(normalize(D * (B - sqrt(max(1 - Off2, 0))) - C), 0);"));   // past the limb: the closest point
+		G.In(TEXT("Ray"), Ray);
+		G.In(TEXT("Centre"), Centre, 5);
+		UMaterialExpressionCustom* True = G.Custom;
+		True->OutputType = CMOT_Float3;
+		UMaterialExpressionTransform* Local[2];
+		for (int32 I = 0; I < 2; ++I)
+		{
+			Local[I] = G.Add<UMaterialExpressionTransform>();
+			Local[I]->Input.Connect(0, I == 0 ? Shell : True);
+			Local[I]->TransformSourceType = TRANSFORMSOURCE_World;
+			Local[I]->TransformType = TRANSFORM_Local;
+		}
+		UMaterialExpressionTextureCoordinate* Uv = G.Add<UMaterialExpressionTextureCoordinate>();
+		// u = 0.25 - longitude / 2 pi, v = 0.5 + latitude / pi (Unity's x, y, z are Y, Z, X here); only the difference is used
+		G.Code(TEXT("float3 A = normalize(ShellDir), B = normalize(TrueDir);\n"
+			"float2 Move = float2(atan2(A.x, A.y) - atan2(B.x, B.y), asin(clamp(B.z, -1, 1)) - asin(clamp(A.z, -1, 1))) / float2(6.28318531, 3.14159265);\n"
+			"Move.x -= round(Move.x);\n"
+			"return float4(Uv + Move * Weight, 0, 0);"));
+		G.In(TEXT("ShellDir"), Local[0]);
+		G.In(TEXT("TrueDir"), Local[1]);
+		G.In(TEXT("Uv"), Uv);
+		G.In(TEXT("Weight"), G.Scalar(TEXT("TrueSurface"), 0.0f));
+		UMaterialExpressionCustom* Moved = G.Custom;
+		Moved->OutputType = CMOT_Float2;
+		UMaterialExpressionDDX* Dx = G.Add<UMaterialExpressionDDX>();
+		UMaterialExpressionDDY* Dy = G.Add<UMaterialExpressionDDY>();
+		Dx->Value.Connect(0, Uv);
+		Dy->Value.Connect(0, Uv);
+		for (UMaterialExpressionTextureSampleParameter2D* Sample : { Main, Bump })
+		{
+			Sample->Coordinates.Connect(0, Moved);
+			Sample->MipValueMode = TMVM_Derivative;   // the moved coordinates jump at the date line, the mesh's own do not
+			Sample->CoordinatesDX.Connect(0, Dx);
+			Sample->CoordinatesDY.Connect(0, Dy);
+		}
+
+		G.Code(TEXT("float Height = length(Ray * (Behind / Depth) - Centre.xyz) - Centre.w;\n"   // cm above sea level of what is drawn behind
+			// water is translucent and leaves no depth: it is there wherever the line of sight meets sea level before anything else
+			"float3 C = Centre.xyz / Centre.w; float3 D = normalize(Ray); float B = dot(D, C); float Past = sqrt(max(dot(C, C) - B * B, 0));\n"
+			"float Entry = B - sqrt(max(1 - Past * Past, 0));\n"
+			"bool Wet = Past < 1 && length(Ray) / Centre.w * (Behind / Depth) > Entry;\n"
+			"float Mine = lerp(Ocean, Land, Wet ? 0 : smoothstep(200, 2000, Height));\n"
+			// the shell reaches past the planet's true edge: nothing there but the mountains that stand in front of the sky
+			"float Edge = smoothstep(1, 1 + 2 * max(fwidth(Past), 1e-6), Past);\n"
+			"return float4(Height > 5e6 && !Wet ? Mine * (1 - Edge * saturate(Weight * 1000)) : Mine, 0, 0, 0);"));
+		G.In(TEXT("Ray"), Ray);
+		G.In(TEXT("Behind"), G.Add<UMaterialExpressionSceneDepth>());
+		G.In(TEXT("Depth"), G.Add<UMaterialExpressionPixelDepth>());
+		G.In(TEXT("Centre"), Centre, 5);
+		G.In(TEXT("Weight"), G.Scalar(TEXT("TrueSurface"), 0.0f));
+		G.In(TEXT("Ocean"), G.Scalar(TEXT("OceanOpacity"), 1.0f));
+		G.In(TEXT("Land"), G.Scalar(TEXT("FadeOpacity"), 1.0f));
+		G.Custom->OutputType = CMOT_Float1;
+		return G.Custom;
+	}
+
+	/**
 	 * A scaled planet: the game's colour map lit by the sun as a Lambert surface (the same radiance as the terrain below it gets from
 	 * the directional light: albedo x lux / pi), with its normal map (Unity's layout, x in alpha and y in green), the scene's ambient,
 	 * and for the RimAerial shaders a rim from the game's colour ramp.
@@ -126,6 +210,7 @@ namespace
 		UMaterialExpressionTextureSampleParameter2D* Main = G.Texture(TEXT("_MainTex"), White, SAMPLERTYPE_Color);
 		UMaterialExpressionTextureSampleParameter2D* Bump = G.Texture(TEXT("_BumpMap"), FlatNormal, SAMPLERTYPE_LinearColor);
 		UMaterialExpressionTextureSampleParameter2D* Ramp = G.Texture(TEXT("_rimColorRamp"), White, SAMPLERTYPE_Color);
+		UMaterialExpressionCustom* Opacity = Blend == BLEND_Translucent ? OverTerrain(G, Main, Bump) : nullptr;
 		// the normal in tangent space, then in world space
 		G.Code(TEXT("float2 XY = float2(A, G) * 2 - 1; return float4(XY, sqrt(saturate(1 - dot(XY, XY))), 0);"));
 		G.In(TEXT("A"), Bump, 4);
@@ -142,8 +227,9 @@ namespace
 		Ambient->ParameterName = TEXT("Ambient");
 		Ambient->ParameterId = Collection->GetParameterId(TEXT("Ambient"));
 
-		// the ramp is read along the sun's height at the surface point
-		G.Code(TEXT("return float4(saturate(dot(Vn, SunDir.xyz) * 0.5 + 0.5), 0.5, 0, 0);"));
+		// The rim as the game's "(RimAerial) Standard" computes it: the ramp is read along the direction of the light (0 on the whole day
+		// side, growing past the terminator) at its upper edge; half a pixel in, because it wraps around.
+		G.Code(TEXT("return float4(clamp(-dot(Vn, SunDir.xyz), 0.5 / 512, 1 - 0.5 / 512), 1, 0, 0);"));
 		G.In(TEXT("Vn"), G.Add<UMaterialExpressionVertexNormalWS>());
 		G.In(TEXT("SunDir"), G.Vector(TEXT("SunDirection"), FLinearColor(1, 0, 0, 0)));
 		UMaterialExpressionCustom* RampUv = G.Custom;
@@ -151,12 +237,14 @@ namespace
 		Ramp->Coordinates.Connect(0, RampUv);
 
 		G.Code(TEXT("float3 L = normalize(SunDir.xyz);\n"
-			"float Day = saturate(dot(Vn, L) * 4 + 0.25);\n"
 			"float3 Albedo = Tex * Tint.rgb;\n"
-			"float3 Colour = Albedo * (saturate(dot(Normal, L)) * saturate(dot(Vn, L) * 8 + 0.5) * Lux / 3.14159265 + Amb.rgb);\n"
+			"float White = max(Lux, 0.001) / 3.14159265;\n"
+			"float3 Colour = Albedo * (saturate(dot(Normal, L)) * saturate(dot(Vn, L) * 8 + 0.5) * White + Amb.rgb);\n"
 			"float Edge = pow(saturate(1 - dot(Vn, V)), max(RimPower, 0.1));\n"
-			"Colour += RampColour * Edge * RimBlend * Rim * Day * Lux / 3.14159265;\n"
-			"return float4(Colour, Opacity);"));
+			// added in gamma space, as displayed: in linear light a faint rim would outshine dark water
+			"float3 Glow = pow(max(RampColour, 0), 1 / 2.2) * Edge * RimBlend * Rim;\n"
+			"Colour = pow(pow(max(Colour / White, 0), 1 / 2.2) + Glow, 2.2) * White;\n"
+			"return float4(Colour + Air * AirInFront, Opacity);"));
 		G.In(TEXT("Tex"), Main);
 		G.In(TEXT("Tint"), G.Vector(TEXT("_Color"), FLinearColor::White));
 		G.In(TEXT("Normal"), World);
@@ -169,7 +257,17 @@ namespace
 		G.In(TEXT("RimPower"), G.Scalar(TEXT("_rimPower"), 3.0f));
 		G.In(TEXT("RimBlend"), G.Scalar(TEXT("_rimBlend"), 1.0f));
 		G.In(TEXT("Rim"), G.Scalar(TEXT("RimStrength"), 0.0f));
-		G.In(TEXT("Opacity"), G.Scalar(TEXT("FadeOpacity"), 1.0f));
+		// another body in the daylight sky: the air in front of it, as for the stars, where the engine's haze is off (SetSurfaceHaze)
+		G.In(TEXT("Air"), G.Add<UMaterialExpressionSkyAtmosphereViewLuminance>());
+		G.In(TEXT("AirInFront"), G.Scalar(TEXT("AirInFront"), 0.0f));
+		if (Opacity)
+		{
+			G.In(TEXT("Opacity"), Opacity);
+		}
+		else
+		{
+			G.In(TEXT("Opacity"), G.Scalar(TEXT("FadeOpacity"), 1.0f));
+		}
 		return G.Save(Blend);
 	}
 
