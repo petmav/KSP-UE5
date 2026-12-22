@@ -4,6 +4,9 @@
 #include <doctest/doctest.h>
 
 #include <filesystem>
+#include <random>
+#include <string>
+#include <system_error>
 
 #include "world38b.hpp"
 #include "ksp/career/upgradeables.hpp"
@@ -33,6 +36,19 @@ using ksp::Expansions::Missions::Actions::ActionCreateVessel;
 namespace LT = ksp::Contracts::Lite;
 using Sys = Runtime::MissionSystem;
 
+// The tests' folder below %TEMP%, one per process and removed at its end: ctest runs the same cases in several processes at once
+inline const std::filesystem::path& Scratch54d() {
+    struct Dir {
+        std::filesystem::path path = std::filesystem::temp_directory_path() / ("kspcore_wp54d_" + std::to_string(std::random_device{}()));
+        ~Dir() {
+            std::error_code ec;
+            std::filesystem::remove_all(path, ec);
+        }
+    };
+    static const Dir dir;
+    return dir.path;
+}
+
 struct SpawnWorld54d {
     World38b w;
     HighLogic hl;  // HighLogic.CurrentGame
@@ -56,7 +72,7 @@ struct SpawnWorld54d {
         Planetarium::fetch->UpdateCBsRecursive(Planetarium::fetch->Sun);
         if (!w.game.Parameters) w.game.Parameters = std::make_shared<GameParameters>();
         w.game.flagURL = "Squad/Flags/default";
-        dir = (std::filesystem::temp_directory_path() / "kspcore_wp54d" / "VAB").string();
+        dir = (Scratch54d() / "world" / "VAB").string();
         std::filesystem::create_directories(dir);
         std::filesystem::copy_file(std::string(KSPCORE_HARNESS_DIR) + "/inputs/Ships/VAB/PhysProf-S.craft", dir + "/PhysProf-S.craft",
                                    std::filesystem::copy_options::overwrite_existing);
