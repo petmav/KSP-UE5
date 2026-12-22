@@ -175,6 +175,10 @@ bool PQS::BuildQuad(PQ& quad) {
             vbData_.allowScatter = pre->allowScatter[k] != 0;
             if (landControl != nullptr && !pre->landControlDeltas.empty())
                 static_cast<PQSLandControl*>(landControl)->RestoreBuildState(pre->landControlDeltas[k]);
+            if (pre->modStateStride != 0) {
+                const double* state = pre->modState.data() + k * pre->modStateStride;
+                for (PQSMod* m : mods) m->LoadBuildState(state);
+            }
         }
         Mod_OnVertexBuild(vbData_);
         vbData_.vertHeight -= radius;

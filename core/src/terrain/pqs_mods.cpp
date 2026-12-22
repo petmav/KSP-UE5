@@ -1,6 +1,7 @@
 // WP-11: height mods (Assembly-CSharp/PQSMod_*.cs). Each function cites its C# source line. Managed float code follows
 // the Mono rule (ksp/dotnet/mono_float.hpp); System.Math calls go through ksp::dotnet::Math.
 #include "ksp/terrain/pqs_mods.hpp"
+#include "ksp/terrain/pqs_mods_color.hpp"
 
 #include <cmath>
 #include <stdexcept>
@@ -259,6 +260,59 @@ void PQSMod_MapDecalBase::VisitCommon(const SerializedFieldVisitor& vis) const {
 }
 
 void PQSMod_MapDecal::OnSetup() { SetupCommon(); }
+
+// PQSMod_MapDecalBase::GetColorSmoothing: PQSMod_MapDecal.cs:214 (the same text in PQSMod_MapDecalTangent.cs)
+float PQSMod_MapDecalBase::GetColorSmoothing(float u_, float v_) {
+    if (u_ < smoothColor) {
+        smoothU = f32store(fx(u_) * fx(smoothCR));
+    } else if (u_ > smoothC1M) {
+        smoothU = f32store((1.0 - fx(u_)) * fx(smoothCR));
+    } else {
+        smoothU = 1.0f;
+    }
+    if (v_ < smoothColor) {
+        smoothV = f32store(fx(v_) * fx(smoothCR));
+    } else if (v_ > smoothC1M) {
+        smoothV = f32store((1.0 - fx(v_)) * fx(smoothCR));
+    } else {
+        smoothV = 1.0f;
+    }
+    return Mathf::Min(smoothU, smoothV);
+}
+
+// PQSMod_MapDecal.cs:243 (PQSMod_MapDecalTangent.cs:241 is the same text)
+void PQSMod_MapDecalBase::OnVertexBuild(PQSVertexBuildData& vbData) {
+    if (!vertActive) {
+        if (DEBUG_HighlightInclusion && quadActive) vbData.vertColor = Color(1.0f, 0.0f, 0.0f, 1.0f);
+        return;
+    }
+    if (colorMap != nullptr) {
+        const Color c1 = colorMap->GetPixelColor(static_cast<double>(u), static_cast<double>(v));
+        smoothFactor = f32store(fx(c1.a) * fx(GetColorSmoothing(u, v)));
+        if (smoothFactor > 0.0f) {
+            Color c2;
+            c2.r = Mathf::Lerp(vbData.vertColor.r, c1.r, smoothFactor);
+            c2.g = Mathf::Lerp(vbData.vertColor.g, c1.g, smoothFactor);
+            c2.b = Mathf::Lerp(vbData.vertColor.b, c1.b, smoothFactor);
+            c2.a = vbData.vertColor.a;
+            vbData.vertColor = c2;
+        }
+    }
+    if (DEBUG_HighlightInclusion) vbData.vertColor = Color(0.0f, 1.0f, 0.0f, 1.0f);
+    vertActive = false;
+}
+
+void PQSMod_MapDecalBase::SaveBuildState(std::vector<double>& out) {
+    out.push_back(vertActive ? 1.0 : 0.0);
+    out.push_back(u);
+    out.push_back(v);
+    vertActive = false;  // the worker runs no OnVertexBuild, which is what clears it in the inline build
+}
+void PQSMod_MapDecalBase::LoadBuildState(const double*& p) {
+    vertActive = *p++ != 0.0;
+    u = static_cast<float>(*p++);
+    v = static_cast<float>(*p++);
+}
 
 // PQSMod_MapDecal.cs:100
 void PQSMod_MapDecal::OnQuadPreBuild(PQ& quad) {
@@ -944,6 +998,17 @@ void PQSMod_VoronoiCraters::VisitSerialized(const SerializedFieldVisitor& v) con
     v("rOffset", V::Of(rOffset));
     v("colorOpacity", V::Of(colorOpacity));
     v("DebugColorMapping", V::Of(DebugColorMapping));
+    VisitGradient(v, "craterColourRamp", craterColourRamp);
+}
+
+// PQSMod_VoronoiCraters.cs:71 (r = r * rFactor + rOffset is a field store: the value the colour ramp reads)
+void PQSMod_VoronoiCraters::OnVertexBuild(PQSVertexBuildData& data) {
+    r = f32store(fx(r) * fx(rFactor) + fx(rOffset));
+    if (DebugColorMapping) {
+        data.vertColor = Color::Lerp(Color(1.0f, 0.0f, 1.0f, 1.0f), data.vertColor, r);
+    } else {
+        data.vertColor = Color::Lerp(data.vertColor, GradientEvaluate(craterColourRamp, r), f32store((1.0 - fx(r)) * fx(colorOpacity)));
+    }
 }
 
 // ---- PQSMod_VoronoiCraters2.cs -------------------------------------------------------------------------------------

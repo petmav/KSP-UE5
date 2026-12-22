@@ -85,10 +85,13 @@ int Run(int argc, char** argv) {
             PQS& p = e[1].get<std::string>() == "built" ? *built : *initial;
             res["public"].push_back(H(p.GetSurfaceHeight(V(e[0]))));
         }
-        PQSMod* landControl = nullptr;
+        // the classes whose OnVertexBuild writes the colour (PQSMod_AltitudeAlpha, alpha only, is evaluated by the reference)
+        std::vector<PQSMod*> colourMods;
         for (PQSMod* m : builder->mods)
-            if (m != nullptr && m->modEnabled && m->className == "PQSLandControl") landControl = m;
-        res["build"] = json::array();
+            for (const char* c : {"PQSLandControl", "PQSMod_VertexColorMap", "PQSMod_VertexColorMapBlend", "PQSMod_HeightColorMap",
+                                  "PQSMod_VertexSimplexNoiseColor", "PQSMod_VoronoiCraters", "PQSMod_VertexPlanet", "PQSMod_MapDecal",
+                                  "PQSMod_MapDecalTangent"})
+                if (m->className == c) colourMods.push_back(m);
         for (const auto& e : bq.at("build")) {
             PQ quad;
             quad.positionPlanetRelative = V(e.at("centre"));
@@ -99,11 +102,11 @@ int Run(int argc, char** argv) {
                 hs.push_back(H(builder->GetSurfaceHeight(V(g))));
                 const Color c = builder->vbData().vertColor;
                 cs.push_back({HF(c.r), HF(c.g), HF(c.b), HF(c.a)});
-                // WP-UE-11: the colour PQSLandControl.OnVertexBuild (PQSLandControl.cs:809, the createColors statements) makes of the
-                // height pass's colour and land-class state. On a copy without scatter, so nothing else of the builder changes.
+                // WP-UE-11: the colour the stack's OnVertexBuild colour statements make of the height pass's colour and state, in
+                // stack order. On a copy without scatter, so nothing else of the builder changes.
                 PQSVertexBuildData lcData = builder->vbData();
                 lcData.allowScatter = false;
-                if (landControl != nullptr) landControl->OnVertexBuild(lcData);
+                for (PQSMod* m : colourMods) m->OnVertexBuild(lcData);
                 ls.push_back({HF(lcData.vertColor.r), HF(lcData.vertColor.g), HF(lcData.vertColor.b), HF(lcData.vertColor.a)});
             }
             builder->Mod_OnQuadBuilt(quad);

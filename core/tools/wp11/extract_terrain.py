@@ -51,6 +51,10 @@ PQS_FIELDS = ["radius", "maxLevel", "minLevel", "maxQTAngle", "subdivisionThresh
 CB_FIELDS = ["bodyName", "Radius", "ocean", "pqsController", "Density", "GeeASL"]
 
 
+# non-height classes whose colour maps the vertex colours sample (WP-UE-11)
+COLOUR_MAP_CLASSES = {"PQSMod_VertexColorMap", "PQSMod_VertexColorMapBlend"}
+
+
 def sha256_file(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -172,12 +176,12 @@ def main():
         return d
 
     def convert(v, consumer, want_data, field=""):
-        # want_data: the mod affects height; colour maps (fields named *color*) are referenced, not extracted
+        # want_data: the mod affects height or writes vertex colour (its MapSO arrays are extracted)
         if isinstance(v, dict):
             if set(v.keys()) == {"m_FileID", "m_PathID"}:
                 if not v["m_PathID"]:
                     return None
-                return ref(v, consumer + "." + field, want_data and "color" not in field.lower())
+                return ref(v, consumer + "." + field, want_data)
             return {k: convert(x, consumer, want_data, k) for k, x in v.items() if k not in ("m_GameObject", "m_Script")}
         if isinstance(v, list):
             return [convert(x, consumer, want_data, field) for x in v]
@@ -216,7 +220,7 @@ def main():
                     continue
                 t = o.read_typetree()
                 consumer = f"{body}:{cpath}:{c}"
-                fields = convert(t, consumer, c in height_classes)
+                fields = convert(t, consumer, c in height_classes or c in COLOUR_MAP_CLASSES)
                 for k in ("m_Enabled", "m_Name", "m_EditorHideFlags", "m_EditorClassIdentifier"):
                     fields.pop(k, None)
                 out.append({"index": len(out), "gameObject": cpath, "activeSelf": active,
