@@ -510,12 +510,28 @@ bool FKspSkyMapViewTest::RunTest(const FString& Parameters)
 					continue;
 				}
 				Lit += Added(I) > 0.02f ? 1 : 0;
-				Edges += FMath::Abs(Added(I) - Added(I - 1)) > 0.02f ? 1 : 0;
+				// a hard edge loses more than half of the light in one pixel; the rim's own brightening towards the limb does not
+				const float Step = FMath::Abs(Added(I) - Added(I - 1));
+				Edges += Step > 0.02f && Step > 0.5f * FMath::Max(Added(I), Added(I - 1)) ? 1 : 0;
 			}
 		}
 		const double EdgeShare = double(Edges) / double(FKspShot::Width * FKspShot::Height);
 		AddInfo(FString::Printf(TEXT("map: the shell lights %lld pixels over the planet, %lld sharp steps (%.4f %% of the picture)"), Lit, Edges, EdgeShare * 100.0));
 		TestTrue(TEXT("no sharp steps of the shell's light over the planet"), EdgeShare < 0.0005);
+		{
+			Meshes[1]->SetWorldScale3D(Meshes[1]->GetComponentScale() / 1.025);
+			const TArray<FLinearColor> Small = Shot.Take(TestWorld.World, Camera, Rotation.Rotator(), 60.0);
+			Meshes[1]->SetWorldScale3D(Meshes[1]->GetComponentScale() * 1.025);
+			int64 N = 0;
+			for (int32 I = 1; I < Small.Num() && I < NoShell.Num(); ++I)
+			{
+				auto OnPlanet = [&](int32 K) { return FMath::Abs(With[K].R - Without[K].R) + FMath::Abs(With[K].G - Without[K].G) > 0.01f; };
+				const float A = Small[I].B - NoShell[I].B, B = Small[I - 1].B - NoShell[I - 1].B, Step = FMath::Abs(A - B);
+				N += I % FKspShot::Width && OnPlanet(I) && OnPlanet(I - 1) && Step > 0.02f && Step > 0.5f * FMath::Max(A, B) ? 1 : 0;
+			}
+			AddInfo(FString::Printf(TEXT("map: control, shell at the planet's radius: %lld sharp steps"), N));
+			TestTrue(TEXT("the measure sees a shell that cuts the surface"), double(N) / double(FKspShot::Width * FKspShot::Height) >= 0.0005);
+		}
 	}
 	Subsystem->StopSim();
 	return true;
