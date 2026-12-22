@@ -27,7 +27,7 @@ Scripts/                  one-liner wrappers; every run appends wall-clock time 
 spike/                    phase-0 scale spike: RESULTS.md, data/*.csv, shots/*.png, logs/
 ```
 
-Engine: `C:\Program Files\Epic Games\UE_5.8` (launcher build 5.8.3). Toolchain: VS 2022, MSVC 14.44. All commands are PowerShell,
+Engine: UE 5.8.3; the scripts look for `$env:KSP_UE_ROOT`, then `C:\Program Files\Epic Games\UE_5.8`, then a registered 5.8 source build (which `build.ps1` never recompiles without `-AllowEngineChanges`). Toolchain: VS 2022, MSVC 14.44. All commands are PowerShell,
 run from anywhere (scripts resolve paths themselves). Do not run more than one editor/game instance at a time.
 
 ## One-liners
