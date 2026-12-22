@@ -46,7 +46,7 @@ Core now runs inside Unreal, once per rendered frame, and ends bit for bit where
   call `kspcore_part_collider_proxies`, cvar `ksp.DrawColliderProxies` (default 1). `Scripts\fly.ps1` starts a sandbox flight in `-game`
   mode from `decompiled\KSP-dev` (`-KspLaunch=<craft>`, default the stock Kerbal X on the LaunchPad) with a fixed chase camera 25 m from
   the vessel; `-Shot <png>` takes a screenshot at a sim frame and quits (`slice/shots/wpue07_pad.png`: Kerbal X on the pad, 73 parts).
-  The chase camera and the proxies are stand-ins until WP-UE-09 and WP-UE-10.
+  The proxies are a stand-in until WP-UE-10; the chase camera was replaced by WP-UE-09 (below).
 
 Gates (all runs mine, this laptop, Development Editor, `-nullrhi`; `Scripts\test.ps1`, 8 / 8 tests pass, 56.7 s):
 
@@ -193,6 +193,51 @@ Not done (`progress.csv` 0.9): `Input.inputString` (typed characters go to Slate
 input-manager axes (`Mouse X`, `Mouse Y`, `Mouse ScrollWheel`, joystick axes: their sensitivities are in the game's InputManager asset,
 not extracted) and joystick axes generally; the UI hover lock is computed but has no test, there being no UI yet. Engine plumes and
 sound do not exist yet, so a launch is silent and flameless.
+
+## Camera application (WP-UE-09, 2026-12-22)
+
+The view is core's (WP-UE-03 controllers); the shell computes no camera behaviour. `AKspCamera` / `UKspCameraComponent` take the
+snapshot's flight camera relative to the render anchor, or in map view the map camera in scaled units (one unit = 100 Unreal units, the
+dominant body's centre at the origin). The fixed chase camera is gone. Unity's vertical field of view is kept whatever the window's shape;
+the flight near clip is core's. The render anchor follows the camera. `valid = 0` leaves the view alone. Mouse axes (`Mouse X`, `Mouse Y`,
+`Mouse ScrollWheel`) now go from the input device to core; M sends `KSPCORE_CMD_MAP_VIEW`; V reaches core as a key. While the mouse look is
+locked the cursor is hidden. In map view parts and terrain are hidden (they are not in scaled space) and a debug overlay marks bodies and
+vessels (`ksp.DrawMapOverlay`; scaled-space meshes are WP-UE-12).
+
+`SetWorldLocationAndRotation` drops a rotation change below 1e-4 degrees (`SceneComponent.cpp`, `SCENECOMPONENT_ROTATOR_TOLERANCE`): the
+first run of the test measured 2.38e-6 rad. `UKspCameraComponent::SetPoseExact` writes the pose itself. Part actors still use the engine
+call and can lag by that much.
+
+Gates (headless, `Scripts\test.ps1` in the `wpue09` worktree: 14 pass, 1 not run there):
+
+| test | result |
+|---|---|
+| `KspUe5.Camera.PoseParity` | 421 frames of a scripted session through the input device (V through AUTO, FREE, CHASE, LOCKED, AUTO; right drag; wheel; M; drag and wheel in the map; M back), 120 of them in the map. Component pose against core's raw values converted in the test: position max 0 m, angle max 2.72e-16 rad (limits 1e-6 m, 1e-6 rad). `GetCameraView`: 0 m, 7.29e-14 rad; vertical FoV of the projection matrix for 1280x720 and 800x600 within 1.67e-6 degrees; near clip within 6.56e-7 cm |
+| `KspUe5.Slice.HeadlessParity`, `KspUe5.Input.DeviceParity` | hash `2c4ae66445a41c81`, unchanged, equal to the ctest twin |
+| `KspUe5.Parts.StockSweep` | **not run in this worktree**: it needs the game copy, which the worktree does not have |
+
+Wheel assertions of `PoseParity`: one notch sets core's flight distance to 1.1 times (30.0001 to 33.0001 m, `FlightCamera.cs:596`) and the
+map distance to 1.12 times (30 to 33.6 units, `PlanetariumCamera.cs:250`, zoomScaleFactor 1.2). The flight camera itself moves only 2%
+(30.00 to 30.60 m): V was pressed seconds earlier, so `FoRlerp` (0.05 per second, `FlightCamera.cs:672`) is still below 1 and every
+`LateUpdate` reads the distance back from the camera's position (`FlightCamera.cs:722-728`). That leaves one ease step of
+sharpness 10 x 0.02 s = 0.2. This is KSP's behaviour; the test asserts 1.02 within 1e-4.
+
+Core suite in the worktree: 61 / 61 (fresh build). Editor and Game targets build.
+
+Screenshots `slice/shots/wpue09_{auto,free,chase,locked,map}.png` (`fly.ps1`, PhysProf-M2 on the pad, sim frame 400) are taken with the
+repository's **GameData mirror and reduced models**, not the game's own meshes: parts show as collider proxies. ORBITAL has none (V skips it
+below 2 km) and was not exercised by the test. Each run's log names the mode shown (`camera: frame N, flight mode M`: 0, 1, 3, 4 and map). The craft stands on the pad
+with the camera not rotated, so AUTO, FREE, CHASE and LOCKED look alike.
+
+Not done (`progress.csv` 0.9):
+
+- Core does not read `GameSettings.MAP_VIEW_TOGGLE`: the shell checks the default key M itself, so a rebound key is ignored, and it does not
+  honour the `MAP_TOGGLE` input lock or `CanUseMap` (`MapView.cs:358-367`). Both belong in core.
+- The map view's field of view of 60 degrees is set in the shell (`CameraManager.cs:221`); the snapshot does not carry it. The map camera's
+  near clip is the engine default for the same reason.
+- Mouse axis sensitivities are **assumed** to be a new Unity project's defaults (0.1 per pixel and per notch). The game's values are in its
+  InputManager asset, which is not extracted.
+- Not tried by hand: live mouse drag, the locked mouse look and the hidden cursor in a windowed session (tests inject through the device).
 
 ## Build and iteration timings (wall clock, this laptop; raw log in `timings.log`)
 
