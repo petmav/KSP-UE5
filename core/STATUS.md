@@ -9278,7 +9278,7 @@ Open:
 - Part's own events / fields are not in the part window (AimCamera / ResetCamera exist as camera commands).
 - SpawnCrew / ResumeNavigation.
 
-## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main up to `f13df2ea` merged)
+## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main up to `67c8cc0e` merged)
 
 Result: the 153-part flight costs **0.648 ms** per frame, before 1.332 ms; 457 parts 1.65 ms, before 3.43 ms; with the map open 0.815 ms, before
 2.721 ms. Every published value of every frame is the same as before, and the parity hash is still `2c4ae66445a41c81`. The recorded "+0.26 ms since
@@ -9349,12 +9349,12 @@ Before / after, #91's tree `d58bcff1` (it contains main `45e476b8`) against the 
 
 For 153 parts that is 3.9 % of the 16.7 ms of a frame, before 8.0 %. The same comparison on main `8288fd5a`, before #86, #87, #89 and #91, gave 0.661, 1.657 and
 0.804 ms: these four cost nothing measurable (#87's burn and target views 0.4 us while there is neither a node nor a target).
-#85 (missions) was merged after these runs and was not timed.
+#85 (missions) and #93 (ocean) were merged after these runs and were not timed.
 
 ### Gates
 
 - The digest mode of `frame_bench` hashes everything the C ABI publishes in every frame (snapshot, node details, terrain meshes, effects, HUD, orbit lines, staging,
-  conics, resources, burn and target; `tools/perf/frame_digest.h`), over a flight with stagings, maneuver nodes, a body target and the map on and off. Main `f13df2ea` against this branch with it merged: **all 9 hashes
+  conics, resources, burn and target; `tools/perf/frame_digest.h`), over a flight with stagings, maneuver nodes, a body target and the map on and off. Main `67c8cc0e` against this branch with it merged: **all 9 hashes
   equal** for PhysProf-M2 (2,400 frames), PhysProf-L2-AS (1,800, 54 vessels at the end), and 1,000 frames each of Kerbal X, Ariane 5, Dynawing, Learstar A1,
   Super-Heavy Lander, Ravenspear Mk3, Stearwing A300 and Aeris 4A. Run by hand, not in CI: it needs an old build.
 - `unit` `test_modules.cpp`: the name index against a scan of the C# class table, for every module class (also absent and hidden names); `Role()` against the
@@ -9382,19 +9382,28 @@ For 153 parts that is 3.9 % of the 16.7 ms of a frame, before 8.0 %. The same co
 Open: `capi_flight_slice` still prints its wall time as "CPU time" (left alone, only the label is wrong). Not measured: Linux, a scene with several loaded vessels,
 physics warp. Nothing for the Unreal shell to do: the ABI did not change.
 
+Not covered: the ocean of #93 exists only with data extracted from the game (`<extraction_root>/pqs/ocean_spheres.json`), so it was absent in every run here.
+`BuildOcean` does the same quad bookkeeping per frame that the terrain no longer does; `TerrainSphere::DrawableChanged` would fit it too, once it can be measured
+(timer stage "snapshot: ocean").
+
 The terrain check compares against the list of quads the shell already holds, so that #88, which clears that list when the flight leaves a body, gets every quad
 again on the way back. That is reasoned from the code; no test flies to another body and back within one flight (`capi.vessel_switch` reloads the scene).
 
 ### Verification (Windows MSVC 14.44, all numbers from my own runs)
 
-- Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with main `f13df2ea`: 74 of 74 passed, `capi.docking` and
-  `capi.flight_followups` among them; build 272.2 s, test 268.8 s.
-- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,230 cases / 1,764,250 assertions, all pass, each.
+- Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with main `67c8cc0e`: 74 of 74 passed, `capi.docking` and
+  `capi.flight_followups` among them; build 258.1 s, test 228.4 s. After the fix of the mission tests below, which rebuilt only the test program:
+  74 of 74 again.
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,233 cases / 1,764,438 assertions, all pass, each.
 - `capi.flight_slice_twin` hash `2c4ae66445a41c81` (from the run's `final.hash`): unchanged.
 - WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the 12 changed `.cpp` files, also with the timers on, and `gcc -std=c11` over `frame_bench.c`: no error.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (19 older cite mismatches on unchanged lines).
-- Two earlier runs failed for lack of memory on the shared PC, not in a check: three unit runs with `bad allocation` (the same binaries passed 70 of 70 in
-  the next run), and one build with MSVC's C1060 "out of heap space" while three Unreal commandlets of another session held 34 GB and 8 GB were left.
+- **Fixed here, from #85:** `test_mission_setup.cpp` kept its files in one fixed folder below %TEMP% and deleted it at the start of every case. Two processes that ran it
+  at once broke each other, two worktrees as well as a shard and a random-order run of one ctest call; it made seed 27 fail once. Now one folder per process
+  (`mission_world54d.hpp`): 36 runs in three processes at the same time pass; before, 24 runs in two processes failed in at least six places.
+- Several earlier runs failed for lack of memory on the shared PC and not in a check: `bad allocation` in changing, unrelated unit tests, and once MSVC's C1060 "out of
+  heap space" while three Unreal commandlets of another session held 34 GB and 8 GB were left. Each was repeated until it ran through. In
+  the last run of seed 11 the PC's free commit memory fell to 0.3 GB; the test process itself needs 1.9 GB.
 - **Not deterministic, and not from this branch:** `capi.flight_followups` (#91) prints one of two values for the semi-major axis 61 frames after the separation in orbit,
   800,228.9 or 800,229.4 m. In 8 runs each, `d58bcff1` gave them 2 and 6 times, this branch 7 and 1; all other lines were equal. The test's tolerance covers both. The
   cause was not looked for.
