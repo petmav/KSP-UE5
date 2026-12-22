@@ -4,7 +4,9 @@
 #include <doctest/doctest.h>
 
 #include <filesystem>
+#include <string>
 
+#include "test_scratch.hpp"
 #include "world38b.hpp"
 #include "ksp/career/upgradeables.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -33,6 +35,8 @@ using ksp::Expansions::Missions::Actions::ActionCreateVessel;
 namespace LT = ksp::Contracts::Lite;
 using Sys = Runtime::MissionSystem;
 
+inline std::filesystem::path Scratch54d() { return kspcore_tests::ProcessScratch() / "wp54d"; }
+
 struct SpawnWorld54d {
     World38b w;
     HighLogic hl;  // HighLogic.CurrentGame
@@ -56,7 +60,7 @@ struct SpawnWorld54d {
         Planetarium::fetch->UpdateCBsRecursive(Planetarium::fetch->Sun);
         if (!w.game.Parameters) w.game.Parameters = std::make_shared<GameParameters>();
         w.game.flagURL = "Squad/Flags/default";
-        dir = (std::filesystem::temp_directory_path() / "kspcore_wp54d" / "VAB").string();
+        dir = (Scratch54d() / "world" / "VAB").string();
         std::filesystem::create_directories(dir);
         std::filesystem::copy_file(std::string(KSPCORE_HARNESS_DIR) + "/inputs/Ships/VAB/PhysProf-S.craft", dir + "/PhysProf-S.craft",
                                    std::filesystem::copy_options::overwrite_existing);

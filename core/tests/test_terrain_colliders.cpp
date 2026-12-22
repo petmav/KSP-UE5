@@ -271,6 +271,35 @@ TEST_CASE("WP-12b TerrainColliders: cook budget defers the cook, a disable befor
     for (size_t i = 0; i < 6; i++) CHECK(tc.Events()[i].seq == i);
 }
 
+// The map of tracked quads is ordered by their address, which differs from process to process; the numbers of the bodies made after the terrain
+// went (the vessels of a separation in orbit) must not, because the contact solver treats the lower number first.
+TEST_CASE("WP-PERF-1 TerrainColliders: the body numbers after the terrain is gone do not depend on where the quads lie in memory") {
+    static constexpr size_t n = 12;
+    const auto numbers = [](size_t stride) {  // quad k lives in slot k * stride % n
+        PhysicsWorld world;
+        FakeSphere fs;
+        std::vector<PQ> quads(n);
+        {
+            TerrainColliders tc(world, fs.sphere, TerrainCollidersOptions{});
+            for (size_t k = 0; k < n; k++) {
+                PQ& q = quads[k * stride % n];
+                FabricateQuad(q, fs.cache.meshCache, 200 + static_cast<int>(k), Vector3d(2500.0 * static_cast<double>(k), 600000.0, 0.0), 2000.0, 0.0, 0.0, 1.0);
+                fs.sphere.onQuadColliderEnabled(q);
+            }
+            REQUIRE(tc.CookedCount() == n);
+        }
+        REQUIRE(world.StaticCount() == 0);
+        std::vector<BodyId> ids;
+        for (size_t k = 0; k < n; k++) ids.push_back(world.CreateBody(BodyDesc{}));
+        return ids;
+    };
+    const std::vector<BodyId> inOrder = numbers(1);
+    CHECK(std::count(inOrder.begin(), inOrder.end(), kInvalidBody) == 0);
+    CHECK(numbers(5) == inOrder);
+    CHECK(numbers(7) == inOrder);
+    CHECK(numbers(11) == inOrder);
+}
+
 TEST_CASE("WP-12b geometry hash is FNV-1a 64 over centre, vertices, indices (value pinned for the Python reference)") {
     const std::vector<Vector3f> v = {Vector3f(1.0f, 2.0f, 3.0f), Vector3f(-4.5f, 0.0f, 0.25f)};
     const std::vector<int> t = {0, 1, 0};

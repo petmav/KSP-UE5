@@ -12,6 +12,7 @@
 #include "doctest/doctest.h"
 #include "nlohmann/json.hpp"
 #include "resource_fixture.hpp"
+#include "test_scratch.hpp"
 
 #include "ksp/core/unity_time.hpp"
 #include "ksp/dotnet/enum.hpp"
@@ -91,7 +92,7 @@ struct InputFixture {
     // scratch file, never at the settings.cfg of the game root an earlier host case's GameSettings.Awake left (testdata/GameData-mirror,
     // parsed by every later Awake)
     std::string savedConfigFilePath = GameSettings::configFilePath;
-    std::filesystem::path scratchConfig = std::filesystem::temp_directory_path() / "kspcore_wp50_settings.cfg";
+    std::filesystem::path scratchConfig = kspcore_tests::ProcessScratch() / "wp50_settings.cfg";
     InputFixture() {
         GameSettings::configFilePath = scratchConfig.string();
         InputLockManager::Reset();
