@@ -397,7 +397,7 @@ void Part::StartData(const StartContext& ctx) {
 }
 
 // ---- crew ----------------------------------------------------------------------------------------------------------------------
-// Part.cs:2279 (the InternalModel seat logic, RegisterExperienceTraits and Vessel.CrewListSetDirty are other packages')
+// Part.cs:2279 (the InternalModel seat logic, Vessel.CrewListSetDirty is another package's)
 bool Part::AddCrewmember(const std::shared_ptr<ProtoCrewMember>& crew) {
     for (const auto& c : protoModuleCrew)
         if (c == crew) {
@@ -407,6 +407,7 @@ bool Part::AddCrewmember(const std::shared_ptr<ProtoCrewMember>& crew) {
     if (static_cast<int>(protoModuleCrew.size()) < fields.CrewCapacity) {
         crew->set_rosterStatus(ProtoCrewMember::RosterStatus::Assigned);
         protoModuleCrew.push_back(crew);
+        crew->RegisterExperienceTraits(*this);  // Part.cs:2287
         crew->seatIdx = -1;
         if (vessel != nullptr && vesselHooks.crewListSetDirty) vesselHooks.crewListSetDirty(*vessel);
         return true;
@@ -425,6 +426,7 @@ bool Part::AddCrewmemberAt(const std::shared_ptr<ProtoCrewMember>& crew, int sea
     if (static_cast<int>(protoModuleCrew.size()) < fields.CrewCapacity) {
         crew->set_rosterStatus(ProtoCrewMember::RosterStatus::Assigned);
         protoModuleCrew.push_back(crew);
+        crew->RegisterExperienceTraits(*this);  // Part.cs:2335
         crew->seatIdx = seatIndex;
         if (vessel != nullptr && vesselHooks.crewListSetDirty) vesselHooks.crewListSetDirty(*vessel);
         return true;
@@ -437,6 +439,7 @@ bool Part::AddCrewmemberAt(const std::shared_ptr<ProtoCrewMember>& crew, int sea
 void Part::RemoveCrewmember(const std::shared_ptr<ProtoCrewMember>& crew) {
     auto it = std::find(protoModuleCrew.begin(), protoModuleCrew.end(), crew);
     if (it != protoModuleCrew.end()) {
+        crew->UnregisterExperienceTraits(*this);  // Part.cs:2264
         crew->set_rosterStatus(ProtoCrewMember::RosterStatus::Available);
         protoModuleCrew.erase(it);
         if (vessel != nullptr && vesselHooks.removeCrew) vesselHooks.removeCrew(*vessel, crew);

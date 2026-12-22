@@ -14,10 +14,10 @@
 //   VerticalSpeedGauge    KSP/UI/Screens/Flight/VerticalSpeedGauge.cs   the sink-rate LED and the gauge value
 //   OrbitRendererBase     OrbitRendererBase.cs                          orbit line samples, Ap / Pe / AN / DN node positions, captions, icon flags
 //
-// Prefab values (serialized fields of the UI prefabs, not in the decompile, not extracted): NavBall's vectorUnitScale /
-// vectorUnitCutoff / vectorVelocityThreshold keep the C# field initialisers (1, 0.022, 0.1); the initial marker localPositions are
-// taken as zero; the tumbler's digit count and whether it has a unit drum are constructor parameters. Each is listed in
-// core/STATUS.md "WP-UE-04".
+// Prefab values (serialized fields of the UI prefabs, not in the decompile): NavBall's vectorUnitScale 112, vectorUnitCutoff 2 and
+// vectorVelocityThreshold 0.1 are the game's (KSP_x64_Data/sharedassets7.assets, root NavBallController, pathID 699); the initial marker
+// localPositions are taken as zero; the tumbler's digit count and whether it has a unit drum are constructor parameters. Each is listed
+// in core/STATUS.md "WP-UE-04".
 #pragma once
 
 #include <array>
@@ -75,9 +75,9 @@ struct NavBallInput {
 
 class NavBall {
 public:
-    // serialized fields (C# initialisers; the prefab's values are not extracted)
-    float vectorUnitScale = 1.0f;
-    float vectorUnitCutoff = 0.022f;
+    // serialized fields: the prefab's values (NavBall.cs:44-50 holds other initialisers)
+    float vectorUnitScale = 112.0f;
+    float vectorUnitCutoff = 2.0f;
     float vectorVelocityThreshold = 0.1f;
     Vector3f rotationOffset{90.0f, 0.0f, 0.0f};  // NavBall.cs:33
 

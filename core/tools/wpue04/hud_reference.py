@@ -100,8 +100,10 @@ class NavBall:
     NAMES = ("prograde", "retrograde", "normal", "antiNormal", "radialIn", "radialOut", "progradeWaypoint", "retrogradeWaypoint")
 
     def __init__(self):
-        self.scale = 1.0
-        self.cutoff = M.f32(0.022)
+        # serialized fields of the NavBall behaviour (not the C# initialisers), extracted from the game's UI prefab:
+        # KSP_x64_Data/sharedassets7.assets, root NavBallController (pathID 699), by the asset extraction into ui/flight_hud.json
+        self.scale = 112.0
+        self.cutoff = M.f32(2.0)
         self.threshold = M.f32(0.1)
         self.offset_euler = (90.0, 0.0, 0.0)
         self.m = {n: Marker() for n in self.NAMES}
