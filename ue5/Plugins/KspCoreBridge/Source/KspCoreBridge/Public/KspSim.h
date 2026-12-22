@@ -369,6 +369,8 @@ public:
 	static FString LastError();
 
 private:
+	friend struct FKspSceneFlow;
+
 	void RefreshViews();
 
 	kspcore_sim* Handle = nullptr;

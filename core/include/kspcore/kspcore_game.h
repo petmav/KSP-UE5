@@ -161,6 +161,46 @@ int kspcore_scene_loaded(kspcore_sim* sim, int scene);
 /* The scene core is in (HighLogic.LoadedScene); -1 without a sim. */
 int kspcore_game_current_scene(kspcore_sim* sim);
 
+/* ---- scene flow, main menu and pause menu (appended, WP-UE-17) --------------------------------------------------------- */
+
+/* While KSPCORE_CMD_PAUSE is on (FlightDriver.SetPause, FlightDriver.cs:415) kspcore_frame runs no fixed step and passes a zero delta
+ * time: UT stands still, the PAUSE key and the UI commands still work, every other control is locked. */
+
+/* Resumes a saved flight from any scene: QuickSaveLoad.quickLoad (QuickSaveLoad.cs:252) of <save_name>/<file>. Queues the FLIGHT scene
+ * load. 1 on success. */
+int kspcore_game_resume_flight(kspcore_sim* sim, const char* save_name, const char* file);
+/* PauseMenu.saveAndExit to the main menu (PauseMenu.cs:717): saves "persistent", queues the MAINMENU scene load. 1 on success. */
+int kspcore_game_exit_to_main_menu(kspcore_sim* sim);
+
+/* What PauseMenu.draw and its sub dialogs test (PauseMenu.cs:157). The texts are valid until the next call. */
+typedef struct kspcore_pause_menu {
+    uint32_t struct_size;
+    int32_t paused;            /* FlightDriver.Pause */
+    int32_t pause_unlocked;    /* InputLockManager.IsUnlocked(ControlTypes.PAUSE): the PAUSE key may open the menu */
+    uint32_t pause_key_serial; /* counts the frames in which GameSettings.PAUSE went up */
+    int32_t revert_shown, revert_enabled; /* "Revert Flight": parameters, FlightDriver.CanRevert */
+    int32_t revert_to_launch;  /* its "Revert to Launch" option (PauseMenu.cs:473) */
+    int32_t load_shown, has_quicksave;
+    int32_t save_shown, save_enabled; /* save_enabled: QuickSaveLoad.QuickSaveClearToSave */
+    int32_t main_menu_shown;
+    int32_t clear_to_save;     /* ClearToSaveStatus, 0 = CLEAR */
+    int32_t can_restart;       /* GameParameters.Flight.CanRestart */
+    int32_t confirm_exit;      /* GameSettings.SHOW_EXIT_TO_MENU_CONFIRMATION */
+    const char* title;         /* the game title box */
+    const char* revert_age;    /* KSPUtil.PrintTime since the launch state */
+    const char* exit_age;      /* KSPUtil.PrintTime since the last save of the current game */
+} kspcore_pause_menu;
+/* 1 in a flight scene, 0 otherwise. */
+int kspcore_game_pause_menu(kspcore_sim* sim, kspcore_pause_menu* out);
+
+/* HighLogic's scene events since the sim was made, one line each in firing order: "request:<scene>" (onGameSceneLoadRequested),
+ * "switch:<from>><to>" (onGameSceneSwitchRequested), "loaded:<scene>" (onLevelWasLoaded), "gui:<scene>" (onLevelWasLoadedGUIReady).
+ * Valid until the next call into the sim. */
+const char* kspcore_game_scene_events(kspcore_sim* sim);
+
+/* Localizer.Format(tag) or, with `arg` not NULL, Format(tag, arg) over the loaded game database. Valid until the next call. */
+const char* kspcore_game_localize(const char* tag, const char* arg);
+
 /* ---- settings -------------------------------------------------------------------------------------------------------- */
 
 /* GameSettings (settings.cfg, GameSettings.cs:1506 Awake / SetDefaultValues / SaveSettings). Names are the C# field names

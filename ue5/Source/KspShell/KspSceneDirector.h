@@ -1,0 +1,159 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "KspSceneFlow.h"
+#include "Subsystems/WorldSubsystem.h"
+
+#include "KspSceneDirector.generated.h"
+
+class FKspHudAssets;
+class SKspMenu;
+class SWidget;
+class UKspSimSubsystem;
+struct FKspMenuContent;
+
+/** What the menu shell starts: the game data, the sandbox entry's craft and the save folder of both menu entries. */
+struct FKspShellSession
+{
+	FKspGameConfig Config;
+	FString Craft;
+	FString Site = TEXT("LaunchPad");
+	FString SaveName = TEXT("slice");
+};
+
+enum class EKspShellState : uint8
+{
+	/** No menu shell in this world (a -KspLaunch session, tests that drive the sim themselves). */
+	Off,
+	MainMenu,
+	/** The loading screen: a scene is being torn down and built. */
+	Loading,
+	Flight
+};
+
+/** Which dialog of the pause menu is open (PauseMenu.cs). */
+enum class EKspPauseDialog : uint8
+{
+	None,
+	Menu,
+	/** "Reverting Flight" (PauseMenu.drawRevertOptions, PauseMenu.cs:559). */
+	Revert,
+	/** "Exit to Main Menu" (PauseMenu.ShowExitToMainConfirmation, PauseMenu.cs:687). */
+	ExitConfirm,
+	/** "Leaving Flight" (PauseMenu.drawExitWithoutSaveOptions, PauseMenu.cs:567): the game cannot be saved now. */
+	ExitWithoutSave
+};
+
+/**
+ * The scene director of ue5/DESIGN.md 2 (WP-UE-17): the main menu, the loading screen between core's "scene load requested" event
+ * and kspcore_scene_loaded, and the flight scene's pause menu. UKspSimSubsystem keeps owning the sim and the views; the director
+ * starts the sim, answers its scene loads and shows the menus.
+ *
+ * A scene load: the loading screen goes up, one engine frame later the old scene's views are released, the next frame calls
+ * kspcore_scene_loaded, core then runs FlightReadyFrames frames (terrain, parts, camera are built from them) and is held while the
+ * materials compile; then the loading screen goes down.
+ *
+ * Command line: -KspMenu starts the shell at the main menu (-KspLaunch's -KspSite, -KspGameRoot, -KspReducedModels apply,
+ * -KspCraft=<file> names the sandbox craft, default the stock Kerbal X). -KspMenuAuto=start|resume presses that entry by itself.
+ */
+UCLASS()
+class KSPSHELL_API UKspSceneDirector : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	/** The menu entries (design 6.1) and the pause menu's buttons, as SKspMenu ids. */
+	static const FName StartSandbox, ResumeQuickSave, Quit;
+	static const FName Resume, Revert, Load, Save, MainMenu, RevertToLaunch, Cancel, ExitToMenu, LeaveAnyway, Abandon;
+
+	/** Core frames run behind the loading screen before the scene is shown: the level-loaded events come one frame after the load. */
+	static constexpr int32 FlightReadyFrames = 3;
+
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UKspSceneDirector, STATGROUP_Tickables); }
+
+	/** Starts the shell at the main menu: initialises core and creates the sim. */
+	bool Start(const FKspShellSession& Session, FString& OutError);
+	/** Removes the menus and stops the sim. */
+	void Shutdown();
+
+	EKspShellState GetState() const { return State; }
+	EKspPauseDialog GetPauseDialog() const { return PauseDialog; }
+	/** The menu or loading screen shown now; null in an unpaused flight. */
+	TSharedPtr<SKspMenu> GetMenu() const { return Menu; }
+	/** Presses a button of the shown menu as a click does. */
+	bool Press(FName Id);
+	/** Scene loads answered so far. */
+	int32 GetLoadCount() const { return LoadCount; }
+	/** Seconds from the last load request to the scene shown. */
+	double GetLastLoadSeconds() const { return LastLoadSeconds; }
+	/** Seconds from process start to the first flight scene shown; 0 before it. */
+	double GetFirstFlightReadySeconds() const { return FirstFlightReadySeconds; }
+
+	/** "Quit" of the main menu; unbound: the process exits. */
+	TFunction<void()> QuitRequested;
+	/** Screenshots of the command line's -KspMenuShots=<dir> session: one of the loading screen per load. */
+	FString LoadingShot;
+	/**
+	 * Called once for every presented loading screen before the scene behind it is touched; returns false to wait another frame
+	 * (screenshots of the loading screen).
+	 */
+	TFunction<bool()> LoadingScreenShown;
+
+private:
+	enum class ELoadStep : uint8
+	{
+		ShowScreen,
+		Release,
+		Build,
+		Settle,
+		Compile
+	};
+
+	UKspSimSubsystem& Sim() const;
+	bool OnSceneRequested(int32 Scene);
+	void TickLoading();
+	void EnterScene();
+	void TickFlight();
+	void ShowMainMenu();
+	void ShowLoadingScreen();
+	void ShowPauseMenu();
+	void ShowRevertDialog();
+	void ShowExitConfirm();
+	void ShowExitWithoutSave();
+	void ClosePauseMenu();
+	void OnClicked(FName Id);
+	void SetMenu(const FKspMenuContent& Content);
+	void RemoveMenu();
+	bool HasQuickSaveFile() const;
+	FString Text(const TCHAR* Tag, const FString* Arg = nullptr) const;
+	void CheckFailed(bool bOk, const TCHAR* What) const;
+
+	FKspShellSession Session;
+	EKspShellState State = EKspShellState::Off;
+	ELoadStep Step = ELoadStep::ShowScreen;
+	EKspPauseDialog PauseDialog = EKspPauseDialog::None;
+	/** SetPause was submitted: the menu is drawn once core is paused (PauseMenu.Display). */
+	bool bOpeningPause = false;
+	int32 TargetScene = -1;
+	int32 SettleFrames = 0;
+	int32 LoadCount = 0;
+	uint32 PauseKeySerial = 0;
+	double LoadStartSeconds = 0.0;
+	double LastLoadSeconds = 0.0;
+	double FirstFlightReadySeconds = 0.0;
+
+	TSharedPtr<FKspHudAssets> Assets;
+	TSharedPtr<SKspMenu> Menu;
+	/** The widget in the game viewport (null in a world without one). */
+	TSharedPtr<SWidget> InViewport;
+
+	// -KspMenuAuto and -KspMenuShots
+	FString AutoEntry;
+	FString ShotDir;
+	int32 AutoFrames = 0;
+	void TickAutomation();
+};
