@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 struct kspcore_sim;
+struct FKspHudData;
 
 /**
  * Unit and axis conversion between core and Unreal (ue5/DESIGN.md 1.3, the one place it lives).
@@ -110,7 +111,13 @@ public:
 /** Command kinds (kspcore_frame.h KSPCORE_CMD_*) the shell submits. */
 namespace KspCommand
 {
+	inline constexpr int32 Stage = 1;
+	/** Toggles a KSPActionGroup bit: RCS 8, SAS 16. */
+	inline constexpr int32 ActionGroup = 6;
 	inline constexpr int32 MapView = 8;
+	inline constexpr int32 CycleSpeedMode = 48;
+	inline constexpr int32 AltimeterMode = 49;
+	inline constexpr int32 ResourceMode = 50;
 }
 
 /**
@@ -316,6 +323,8 @@ public:
 	TConstArrayView<FKspTerrainRemoved> QuadsRemoved() const { return QuadRemovedView; }
 	/** Unit vector from the centre of the dominant body to the sun, UE axes. */
 	const FVector& SunDirection() const { return SunView; }
+	/** Core's HUD view-models of the frame just run (KspView.h). Reading them does not change the simulation. */
+	void ReadHud(FKspHudData& Out) const;
 	/** The snapshot's camera block. */
 	const FKspCameraState& Camera() const { return CameraView; }
 	/** CameraMouseLook.MouseLocked: the shell hides the cursor. */
