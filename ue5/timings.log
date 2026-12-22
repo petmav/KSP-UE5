@@ -430,3 +430,4 @@
 2026-12-23 09:07:03  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      18.7 s  rc=0
 2026-12-23 09:08:14  wpue11d a7                                        69.5 s  rc=0
 2026-12-23 09:10:39  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     117.7 s  rc=0
+2026-12-23 09:35:36  wpue11d full3                                  1,456.9 s  rc=255
