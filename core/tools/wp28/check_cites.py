@@ -101,6 +101,9 @@ NAME_ALIAS.update({"VectorAlphaTint": "SetVectorAlphaTint", "ascNodePosition": "
                    "vesselCaptionLine2": "objectNode_OnUpdateCaption", "apIconVisible": "ApNode_OnUpdateIcon",
                    "peIconVisible": "PeNode_OnUpdateIcon", "TumblerValue": "LateUpdate", "Tumbler": "Awake",
                    "OrbitRendererBase": "Start"})  # wpfix9: the C++ destructor is the MonoBehaviour OnDestroy (TimeWarp.cs:699)
+# WP-UE-04c: the percent buttons, the scaled-space helper of the target markers and the target solver's detach
+NAME_ALIAS.update({"PercentMinus": "btnPercentMinusClick", "PercentPlus": "btnPercentPlusClick",
+                   "ToScaled": "LocalToScaledSpace", "DetachTarget": "DetachPatchedConicsSolver"})
 CITE = re.compile(r"^(\s*)// (?:([A-Za-z0-9_/]+)\.cs)?:(\d+)\b")
 FUNC = re.compile(r"(\w+)::(~?\w+)\s*\(")
 
