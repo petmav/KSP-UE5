@@ -62,29 +62,31 @@ void OrbitRendererBase::UpdateSpline(const Orbit& orbit) {
     }
 }
 
-// OrbitRendererBase.cs:848 ascNode_OnUpdatePosition (the world position, then ScaledSpace.LocalToScaledSpace)
+// The four node positions before ScaledSpace: the world position each on-update callback (:848-:896) hands to LocalToScaledSpace
 Vector3d OrbitRendererBase::ascNodeWorldPosition(const Orbit& orbit) const {
     return orbit.getPositionFromTrueAnomaly((360.0 - orbit.argumentOfPeriapsis) * 0.01745329238474369);
 }
-Vector3d OrbitRendererBase::ascNodePosition(const Orbit& orbit) const { return LocalToScaledSpace(ascNodeWorldPosition(orbit)); }
-
-// OrbitRendererBase.cs:853 descNode_OnUpdatePosition
 Vector3d OrbitRendererBase::descNodeWorldPosition(const Orbit& orbit) const {
     return orbit.getPositionFromTrueAnomaly((360.0 - orbit.argumentOfPeriapsis + 180.0) * 0.01745329238474369);
 }
-Vector3d OrbitRendererBase::descNodePosition(const Orbit& orbit) const { return LocalToScaledSpace(descNodeWorldPosition(orbit)); }
-
-// OrbitRendererBase.cs:874 apNode_OnUpdatePosition
 Vector3d OrbitRendererBase::apNodeWorldPosition(const Orbit& orbit) const { return orbit.getPositionAtT(orbit.period * 0.5); }
-Vector3d OrbitRendererBase::apNodePosition(const Orbit& orbit) const { return LocalToScaledSpace(apNodeWorldPosition(orbit)); }
-
-// OrbitRendererBase.cs:890 peNode_OnUpdatePosition
 Vector3d OrbitRendererBase::peNodeWorldPosition(const Orbit& orbit, const CelestialBody& driverReferenceBody) const {
     if (orbit.eccentricity < 1.0) return orbit.getPositionAtT(0.0);
     // driver.referenceBody.position + (Vector3)(orbit.eccVec.xzy.normalized * (0.0 - semiMajorAxis) * (eccentricity - 1.0))
     const Vector3f off = (orbit.eccVec.xzy().normalized() * (0.0 - orbit.semiMajorAxis) * (orbit.eccentricity - 1.0)).ToVector3f();
     return driverReferenceBody.position + off;
 }
+
+// OrbitRendererBase.cs:848 ascNode_OnUpdatePosition
+Vector3d OrbitRendererBase::ascNodePosition(const Orbit& orbit) const { return LocalToScaledSpace(ascNodeWorldPosition(orbit)); }
+
+// OrbitRendererBase.cs:853 descNode_OnUpdatePosition
+Vector3d OrbitRendererBase::descNodePosition(const Orbit& orbit) const { return LocalToScaledSpace(descNodeWorldPosition(orbit)); }
+
+// OrbitRendererBase.cs:874 apNode_OnUpdatePosition
+Vector3d OrbitRendererBase::apNodePosition(const Orbit& orbit) const { return LocalToScaledSpace(apNodeWorldPosition(orbit)); }
+
+// OrbitRendererBase.cs:890 peNode_OnUpdatePosition
 Vector3d OrbitRendererBase::peNodePosition(const Orbit& orbit, const CelestialBody& driverReferenceBody) const {
     return LocalToScaledSpace(peNodeWorldPosition(orbit, driverReferenceBody));
 }

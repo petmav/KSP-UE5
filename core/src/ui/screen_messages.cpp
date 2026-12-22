@@ -5,8 +5,8 @@
 
 namespace ksp::ui {
 
-// ScreenMessages.cs:327 PostMessage (current == null): a message with the same text is reused and keeps its duration; its start
-// time and style are those of the new post
+// ScreenMessages.cs:232 PostScreenMessage -> PostMessage (:327, current == null): a message with the same text is reused and keeps
+// its duration; its start time and style are those of the new post
 void ScreenMessages::PostScreenMessage(const std::string& message, float duration, int style, float now) {
     for (ScreenMessage& m : activeMessages) {
         if (m.message == message) {

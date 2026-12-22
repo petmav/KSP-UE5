@@ -114,7 +114,7 @@ int main(int argc, char** argv) {
     ro = kspcore_view_readouts(sim);
     CHECK(nb->valid == 1 && ro->valid == 1);
     CHECK(nb == kspcore_view_navball(sim)); /* reading twice within a frame: the same storage */
-    CHECK(strlen(nb->heading) == 3);
+    CHECK(strlen(nb->heading) == 5 && strcmp(nb->heading + 3, "\xC2\xB0") == 0); /* three digits and the degree sign */
     CHECK(ro->speed_mode == KSPCORE_SPEED_SURFACE);
     CHECK(strlen(ro->speed_title) > 0 && strstr(ro->speed_text, "m/s") != NULL);
     CHECK(ro->altitude_valid == 1 && ro->altitude_value > 60.0 && ro->altitude_value < 200.0); /* the pad, ASL */

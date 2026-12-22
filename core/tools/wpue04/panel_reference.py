@@ -97,7 +97,11 @@ def craft_parts():
     crafts = {}
     for r in table(SOURCES["c8"], "structure"):
         crafts.setdefault(r["craft"], []).append((r["part_index"], r["part"]))
-    return {c: [res.get(p, []) for _, p in sorted(v)] for c, v in crafts.items()}
+    out = {c: ([res.get(p, []) for _, p in sorted(v)], 120) for c, v in crafts.items()}
+    # every stock part with resources on its own (the panel of a one-part vessel: the small totals the crafts do not reach)
+    for p in sorted(res):
+        out["part:" + p] = ([res[p]], 8)
+    return out
 
 
 def run_resources():
@@ -105,7 +109,7 @@ def run_resources():
     ids = {n: i + 1 for i, n in enumerate(sorted(names))}  # a stable id per definition; only its identity matters
     dts = [M.from_fhex(r["fixedDeltaTime_hex"]) for r in table(SOURCES["c6"], "vessel")][:4] or [M.f32(0.02)]
     sessions = []
-    for craft, parts in sorted(craft_parts().items()):
+    for craft, (parts, step_count) in sorted(craft_parts().items()):
         # CreateResourceList: a HashSet filled from the parts and their resources back to front
         order = []
         for part in reversed(parts):
@@ -114,10 +118,11 @@ def run_resources():
                     order.append(name)
         items = [Item(ids[n], names[n]) for n in order]
         steps = []
-        for k in range(120):
+        half = step_count // 2
+        for k in range(step_count):
             dt = dts[k % len(dts)]
-            # drain part j by (k * (1 + j % 7)) / 400 of its recorded amount up to step 60, then refill at twice that pace
-            phase = k if k < 60 else max(0, 60 - 2 * (k - 60))
+            # drain part j by (k * (1 + j % 7)) / 400 of its recorded amount up to the half of the session, then refill at twice that pace
+            phase = k if k < half else max(0, half - 2 * (k - half))
             amounts = [[D(max(0.0, a - a * (phase * (1 + j % 7)) / 400.0)) for _n, a, _m, _v in part] for j, part in enumerate(parts)]
             rows = []
             for name, item in zip(order, items):
@@ -181,8 +186,8 @@ def main():
     dst = os.path.join(ROOT, "core", "tests", "data", "wpue04_panel_reference.json")
     with open(dst, "w", encoding="utf-8", newline="\n") as f:
         json.dump(out, f, separators=(",", ":"), ensure_ascii=False)
-    print("crafts:", [(s["craft"], len(s["parts"]), len(s["steps"][0]["rows"])) for s in out["resources"]], "message steps:",
-          len(out["messages"]))
+    print("sessions:", len(out["resources"]), "resource rows:", sum(len(t["rows"]) for s in out["resources"] for t in s["steps"]),
+          "message steps:", len(out["messages"]))
     print("wrote", dst, os.path.getsize(dst), "bytes, sha256", sha(dst))
 
 

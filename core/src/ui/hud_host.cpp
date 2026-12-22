@@ -215,7 +215,7 @@ void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
 
 void HostCommand(int kind, int /*i0*/) {
     HudState& h = State();
-    if (kind == KSPCORE_CMD_CYCLE_SPEED_MODE) {
+    if (kind == KSPCORE_CMD_CYCLE_SPEED_MODE && h.valid) {
         FlightGlobals::CycleSpeedModes();
     } else if (kind == KSPCORE_CMD_RESOURCE_MODE) {
         h.resources.showStage = !h.resources.showStage;  // ResourceDisplay.cs:465 ToggleStageView
