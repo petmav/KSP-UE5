@@ -338,6 +338,7 @@ std::unique_ptr<Part> Part::Instantiate(const Part& original) {
     for (const auto& e : original.effects) p->effects.push_back(e->CreateCopy());
     p->fxDefinitions = original.fxDefinitions;
     p->soundDefinitions = original.soundDefinitions;
+    p->fxScale = original.fxScale;
     p->models = original.models;
     p->materialOverrides = original.materialOverrides;
     // the instance's EffectList is rebuilt from `effects` on first use (Part::Effects)
