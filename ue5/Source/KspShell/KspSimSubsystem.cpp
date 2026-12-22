@@ -19,7 +19,10 @@
 #include "KspPartAssets.h"
 #include "KspShell.h"
 #include "KspSkyView.h"
+#include "KspOceanMaterial.h"
+#include "KspSkyAssets.h"
 #include "KspTerrainView.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "KspView.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -203,6 +206,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	{
 		Terrain->Clear();
 	}
+	if (Ocean)
+	{
+		Ocean->Clear();
+	}
 	if (Sky)
 	{
 		Sky->Clear();
@@ -268,6 +275,11 @@ void UKspSimSubsystem::StopSim()
 	{
 		UE_LOG(LogKspShell, Log, TEXT("terrain: %s"), *Terrain->DescribeStats());
 		Terrain->Clear();
+	}
+	if (Ocean)
+	{
+		UE_LOG(LogKspShell, Log, TEXT("ocean: %s"), *Ocean->DescribeStats());
+		Ocean->Clear();
 	}
 	if (Sky)
 	{
@@ -392,6 +404,38 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	}
 }
 
+void UKspSimSubsystem::ApplyOcean()
+{
+	const FKspOceanState& State = Sim->Ocean();
+	if (State.bPresent && State.BodyId != OceanMaterialBody)
+	{
+		const FString Root = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
+		FString BodyName;
+		for (const FKspBodyState& Body : Sim->Bodies())
+		{
+			BodyName = Body.Id == State.BodyId ? Body.Name : BodyName;
+		}
+		if (!OceanAssets)
+		{
+			OceanAssets = NewObject<UKspSkyAssets>(this);
+			OceanAssets->SetRoot(Root);
+		}
+		if (Ocean)
+		{
+			Ocean->Clear();
+		}
+		Ocean = NewObject<UKspTerrainView>(this);
+		UMaterialInstanceDynamic* Water = KspOcean::CreateMaterial(Ocean, OceanAssets, Root, BodyName);
+		Ocean->UseMaterial(Water);
+		bOceanHasMaterial = Water != nullptr;
+		OceanMaterialBody = State.BodyId;
+	}
+	if (Ocean && bOceanHasMaterial)
+	{
+		Ocean->Apply(GetWorld(), Sim->OceanAdded(), Sim->OceanRemoved());
+	}
+}
+
 void UKspSimSubsystem::Place()
 {
 	const bool bPresent = PresentOverride.Get(FApp::CanEverRender());
@@ -403,6 +447,7 @@ void UKspSimSubsystem::Place()
 			Terrain = NewObject<UKspTerrainView>(this);
 		}
 		Terrain->Apply(GetWorld(), Sim->QuadsAdded(), Sim->QuadsRemoved());
+		ApplyOcean();
 	}
 	const FKspVesselState* Active = Sim->ActiveVessel();
 	const FKspCameraState& View = Sim->Camera();
@@ -421,6 +466,11 @@ void UKspSimSubsystem::Place()
 		UpdatePartActors();
 		UpdateSky();
 		Terrain->SetHidden(bMap || Sky->HidesTerrain());
+		if (Ocean)
+		{
+			Ocean->Place(Anchor, Sim->Bodies());
+			Ocean->SetHidden(bMap || Sky->HidesTerrain() || Sim->Ocean().PlanetOpacity >= 1.0f);
+		}
 		UpdateScenery(bMap || Sky->HidesTerrain());
 		if (!bMap)
 		{

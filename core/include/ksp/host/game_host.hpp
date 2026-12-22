@@ -120,6 +120,7 @@ public:
     bool Frame(double dtReal);
     const kspcore_snapshot_view& Snapshot();
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
+    const kspcore_ocean_view& Ocean();                    // of that snapshot (kspcore_ocean, WP-UE-11c)
     const kspcore_fx_view& Fx();                          // of that snapshot (kspcore_fx.h, WP-UE-16b)
     // the bubble's collider proxies of a loaded part (kspcore_part_collider_proxies)
     size_t PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity);

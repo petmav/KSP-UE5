@@ -1,4 +1,5 @@
 #include "KspCreateMaterialsCommandlet.h"
+#include "KspCreateOceanMaterial.h"
 #include "KspCreateParticleMaterials.h"
 #include "KspCreateSkyMaterials.h"
 
@@ -394,6 +395,7 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	bOk &= SaveAsset(BlackLinear);
 	bOk &= SaveAsset(MakeSceneryGroundMaster(White, BlackLinear, Collection));
 	bOk &= KspSkyMaterials::Create(Collection, White, Black, FlatNormal);   // the sky masters (WP-UE-12)
+	bOk &= KspOceanMaterial::Create(Collection, White, FlatNormal);   // water (WP-UE-11c)
 	bOk &= KspParticleMaterials::Create(White);   // plumes (WP-UE-16b)
 	return bOk ? 0 : 1;
 }

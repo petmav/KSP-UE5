@@ -25,6 +25,8 @@ class KSPSHELL_API UKspTerrainView : public UObject
 	GENERATED_BODY()
 
 public:
+	/** Draws with this material instead of the terrain master: the ocean (WP-UE-11c). Before the first Apply. */
+	void UseMaterial(UMaterialInterface* In) { Material = In; }
 	/** Applies one frame of the terrain stream: removed quads go back to the pool, added or re-stitched ones are (re)built. */
 	void Apply(UWorld* World, TConstArrayView<FKspTerrainQuad> Added, TConstArrayView<FKspTerrainRemoved> Removed);
 	/** Puts the body frame where the snapshot has it, relative to the render anchor. */
@@ -34,6 +36,8 @@ public:
 	/** Destroys everything (scene change). */
 	void Clear();
 
+	/** The body whose quads are held, INDEX_NONE without any. */
+	int32 GetBodyId() const { return BodyId; }
 	int32 NumQuads() const { return Quads.Num(); }
 	/** The component of a quad that is drawn, null otherwise. */
 	const UProceduralMeshComponent* FindQuad(int32 QuadId) const;

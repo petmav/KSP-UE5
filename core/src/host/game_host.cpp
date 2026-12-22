@@ -75,6 +75,7 @@
 #include "ksp/terrain/pq.hpp"
 #include "ksp/terrain/pqs_cache.hpp"
 #include "ksp/terrain/pqs_mods_quad.hpp"
+#include "ksp/terrain/pqs_ocean.hpp"
 #include "ksp/terrain/pqs_parallel.hpp"
 #include "ksp/terrain/pqs_prefab.hpp"
 #include "ksp/unity/random.hpp"
@@ -261,12 +262,38 @@ std::shared_ptr<const mu::Model> LoadPartModel(const std::string& path) {
     }
 }
 
+void CollectDrawable(PQS& sphere, std::vector<PQ*>& out) {
+    out.clear();
+    std::vector<PQ*> stack(sphere.quads.begin(), sphere.quads.end());
+    while (!stack.empty()) {
+        PQ* q = stack.back();
+        stack.pop_back();
+        if (q == nullptr) continue;
+        if (q->isSubdivided) {
+            for (PQ* c : q->subNodes)
+                if (c != nullptr) stack.push_back(c);
+        } else if (q->isBuilt && q->rendererEnabled) {
+            out.push_back(q);
+        }
+    }
+}
+
+// WP-UE-11c: the ocean child sphere of a terrain sphere (ksp/terrain/pqs_ocean.hpp)
+struct OceanSphere {
+    std::unique_ptr<PQS> sphere;
+    const PQSMod_CelestialBodyTransform::AltitudeFade* fade = nullptr;  // the parent's secondaryFades entry that names this GameObject
+    std::map<int, int> known;                                           // as TerrainSphere::known
+    uint32_t nextSerial = 1;
+    std::vector<PQ*> drawable;
+};
+
 // ---- the PQS sphere of the dominant body (WP-12a; the logic of kspcore_pqs_* in src/capi/kspcore_c.cpp) ----------------------------------
 struct TerrainSphere {
     PQSCache cache;
     std::unique_ptr<PQSHeightWorkers> workers;
     PQSTarget target;
     std::unique_ptr<PQS> sphere;
+    std::unique_ptr<OceanSphere> ocean;  // null without one
     PQSMod_CelestialBodyTransform* cbt = nullptr;
     bool started = false;
     std::map<int, int> known;  // quads reported to the shell: id -> the edge index set (PQMesh::triangleSet) they were reported with
@@ -274,7 +301,7 @@ struct TerrainSphere {
     uint32_t nextSerial = 1;
     std::vector<PQ*> drawable;
 
-    TerrainSphere(const std::string& body, terrain::MapLibrary& maps, int heightThreads) {
+    TerrainSphere(const std::string& body, terrain::MapLibrary& maps, int heightThreads, const std::string& extractionRoot) {
         cache.cachePQInitialCount = 64;
         if (heightThreads > 0) {
             terrain::MapLibrary* m = &maps;
@@ -294,17 +321,34 @@ struct TerrainSphere {
                 cb->host.mapIsEnabled = [] { return false; };
                 cbt = cb;
             }
+        if (std::unique_ptr<PQS> o = terrain::LoadOceanPQS(body, extractionRoot)) {
+            ocean = std::make_unique<OceanSphere>();
+            ocean->sphere = std::move(o);
+            ocean->sphere->cache = &cache;
+            ocean->sphere->parentSphere = sphere.get();
+            sphere->childSpheres.push_back(ocean->sphere.get());
+            if (cbt != nullptr)
+                for (const auto& f : cbt->secondaryFades)
+                    if (std::find(f.secondaryRendererNames.begin(), f.secondaryRendererNames.end(), ocean->sphere->name) != f.secondaryRendererNames.end())
+                        ocean->fade = &f;
+        }
         PQSCache::CreateDefaultPresetList();
         sphere->SetTarget(&target);
     }
     ~TerrainSphere() { PQSCache::PresetList.reset(); }
     void Start() {
         sphere->Start();
+        if (ocean) ocean->sphere->Start();  // PQS.Start of the child: after the parent, which has started it already (StartSphere :788)
         started = true;
     }
     void Update(int fixedUpdates) {
         for (int i = 0; i < fixedUpdates; ++i) sphere->FixedUpdate();
         sphere->FrameUpdate();
+        if (ocean) {
+            for (int i = 0; i < fixedUpdates; ++i) ocean->sphere->FixedUpdate();
+            ocean->sphere->FrameUpdate();
+            CollectDrawable(*ocean->sphere, ocean->drawable);
+        }
         drawable.clear();
         std::vector<PQ*> stack(sphere->quads.begin(), sphere->quads.end());
         while (!stack.empty()) {
@@ -420,6 +464,10 @@ struct GameHost::Impl {
     // KSPCORE_EVENT_STRUCTURE_CHANGED: the parts (flightIDs, sorted) of every vessel as the last snapshot had them
     std::map<uint32_t, std::vector<uint32_t>> vesselParts;
     void PostStructureChanges();
+    std::vector<kspcore_terrain_quad> oceanAdded;  // WP-UE-11c, as the three terrain lists
+    std::vector<kspcore_terrain_removed> oceanRemoved, droppedOceanQuads;
+    kspcore_ocean_view ocean{};
+    void BuildOcean();
     std::vector<kspcore_terrain_removed> droppedQuads;  // the quads of a terrain sphere the flight left (another dominant body)
     // kspcore_part_window: the items of the last call and the strings they point to
     std::vector<PartWindowItem> windowItems;
@@ -891,7 +939,7 @@ void GameHost::Impl::Flight::LaunchSetup() {
     // Kerbin's PQS sphere as the flight scene has it (PQS.Start, two frames), the target at the KSC until a vessel is active
     terrain::MapLibrary* maps = nullptr;
     maps = &ProcessMaps();
-    sphere = std::make_unique<TerrainSphere>("Kerbin", *maps, GameProcess::Config().pqsHeightThreads);
+    sphere = std::make_unique<TerrainSphere>("Kerbin", *maps, GameProcess::Config().pqsHeightThreads, GameProcess::Config().extractionRoot);
     sphere->target.position = Vector3d(city->localPosition).normalized() * (kerbin.Radius + 70.0);
     sphere->Start();
     for (int f = 0; f < 2; ++f) sphere->Update(1);
@@ -1417,6 +1465,10 @@ void GameHost::Impl::Flight::SelectTerrain(CelestialBody& body) {
     if (terrain != nullptr) {
         for (const auto& [id, set] : terrain->known) im.droppedQuads.push_back(kspcore_terrain_removed{terrainBody->flightGlobalsIndex, id});
         terrain->known.clear();
+        if (terrain->ocean) {
+            for (const auto& [id, set] : terrain->ocean->known) im.droppedOceanQuads.push_back(kspcore_terrain_removed{terrainBody->flightGlobalsIndex, id});
+            terrain->ocean->known.clear();
+        }
         bubble->Contacts().DropTerrain(*terrainBody);
     }
     terrain = nullptr;
@@ -1426,7 +1478,7 @@ void GameHost::Impl::Flight::SelectTerrain(CelestialBody& body) {
     } else if (terrain::FindStockPQS(body.bodyName) != nullptr) {
         std::unique_ptr<TerrainSphere>& s = otherSpheres[body.bodyName];
         if (!s) {
-            s = std::make_unique<TerrainSphere>(body.bodyName, ProcessMaps(), GameProcess::Config().pqsHeightThreads);
+            s = std::make_unique<TerrainSphere>(body.bodyName, ProcessMaps(), GameProcess::Config().pqsHeightThreads, GameProcess::Config().extractionRoot);
             s->target.position = QuaternionD::Inverse(body.rotation) * (Vector3d(FlightGlobals::ActiveVessel->vesselTransform.position) - body.position);
             s->Start();
             for (int f = 0; f < 2; ++f) s->Update(1);
@@ -1739,6 +1791,60 @@ Part* GameHost::Impl::LoadedPart(uint32_t flightId) const {
     return nullptr;
 }
 
+// WP-UE-11c: the ocean quads added or rebuilt and removed since the last frame (kspcore_ocean), as BuildSnapshot does for the terrain
+void GameHost::Impl::BuildOcean() {
+    oceanAdded.clear();
+    oceanRemoved = std::exchange(droppedOceanQuads, {});
+    ocean = kspcore_ocean_view{};
+    ocean.struct_size = sizeof(kspcore_ocean_view);
+    ocean.planet_opacity = 1.0f;
+    if (flight && flight->terrain != nullptr && flight->terrain->ocean) {
+        TerrainSphere& t = *flight->terrain;
+        OceanSphere& sea = *t.ocean;
+        ocean.present = 1;
+        ocean.body_id = flight->terrainBody->flightGlobalsIndex;
+        ocean.active = sea.sphere->isActive ? 1 : 0;
+        ocean.radius = sea.sphere->radius;
+        if (sea.fade != nullptr) ocean.planet_opacity = sea.fade->a;
+        std::map<int, int> now;
+        for (PQ* q : sea.drawable) {
+            now[q->id] = q->mesh.triangleSet;
+            const auto was = sea.known.find(q->id);
+            if (was != sea.known.end() && was->second == q->mesh.triangleSet) continue;
+            const PQMesh& m = q->mesh;
+            const std::vector<int>& idx = t.cache.meshCache.cacheIndices.at(static_cast<size_t>(m.triangleSet));
+            auto fp = [](const auto& v) -> const float* { return v.empty() ? nullptr : reinterpret_cast<const float*>(v.data()); };
+            kspcore_terrain_quad tq{};
+            tq.quad.id = q->id;
+            tq.quad.subdivision = q->subdivision;
+            tq.quad.vertex_count = static_cast<int>(m.vertices.size());
+            tq.quad.index_count = static_cast<int>(idx.size());
+            tq.quad.origin[0] = q->meshOrigin.x;
+            tq.quad.origin[1] = q->meshOrigin.y;
+            tq.quad.origin[2] = q->meshOrigin.z;
+            tq.quad.positions = fp(m.vertices);
+            tq.quad.normals = fp(m.normals);
+            tq.quad.tangents = fp(m.tangents);
+            tq.quad.uv = fp(m.uv);
+            tq.quad.uv2 = fp(m.uv2);
+            tq.quad.uv3 = fp(m.uv3);
+            tq.quad.uv4 = fp(m.uv4);
+            tq.quad.colors = fp(m.colors);
+            tq.quad.indices = idx.data();
+            tq.build_serial = sea.nextSerial++;
+            tq.body_id = ocean.body_id;
+            oceanAdded.push_back(tq);
+        }
+        for (const auto& [id, set] : sea.known)
+            if (now.count(id) == 0) oceanRemoved.push_back(kspcore_terrain_removed{ocean.body_id, id});
+        sea.known = std::move(now);
+    }
+    ocean.quads_added = oceanAdded.data();
+    ocean.quads_added_count = static_cast<uint32_t>(oceanAdded.size());
+    ocean.quads_removed = oceanRemoved.data();
+    ocean.quads_removed_count = static_cast<uint32_t>(oceanRemoved.size());
+}
+
 void GameHost::Impl::BuildSnapshot() {
     snapText.clear();
     bodies.clear();
@@ -1921,6 +2027,7 @@ void GameHost::Impl::BuildSnapshot() {
             if (now.count(id) == 0) quadsRemoved.push_back(kspcore_terrain_removed{terrainBodyId, id});
         t.known = std::move(now);
     }
+    BuildOcean();
     s.bodies = bodies.data();
     s.body_count = static_cast<uint32_t>(bodies.size());
     s.vessels = vessels.data();
@@ -2326,6 +2433,8 @@ const kspcore_fx_view& GameHost::Fx() {
     static const kspcore_fx_view kNone{static_cast<uint32_t>(sizeof(kspcore_fx_view)), nullptr, 0, nullptr, 0, nullptr, 0};
     return impl_->flight && impl_->flight->fxHost ? impl_->flight->fxHost->View() : kNone;
 }
+
+const kspcore_ocean_view& GameHost::Ocean() { return impl_->ocean; }
 
 size_t GameHost::NodeDetails(const kspcore_node_detail** out) {
     if (out != nullptr) *out = impl_->nodeDetails.empty() ? nullptr : impl_->nodeDetails.data();
