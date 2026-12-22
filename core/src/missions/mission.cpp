@@ -11,7 +11,10 @@
 
 #include "../save/save_util.hpp"
 #include "ksp/career/currency.hpp"
+#include "ksp/celestial/flight_globals.hpp"
+#include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
+#include "ksp/missions/mission_system.hpp"
 #include "ksp/dotnet/number.hpp"
 #include "ksp/dotnet/text.hpp"
 #include "ksp/localization/localizer.hpp"
@@ -1298,6 +1301,21 @@ void Mission::UpdateMission() {
             }
         }
         if (mENode->isEndNode && !mENode->isPaused) DoEndMissionActions();
+    }
+}
+
+// Mission.cs:1647
+void Mission::SwitchActiveVessel(Vessel* vessel, bool saveRevertOnSwitch, bool switchImmediately) {
+    if (!HighLogic::LoadedSceneIsFlight || vessel == nullptr) return;
+    if (switchImmediately) {
+        Runtime::MissionSystem* system = Runtime::MissionSystem::Instance;
+        if (system == nullptr) throw NullReferenceException("MissionSystem.Instance");
+        FlightGlobals::ForceSetActiveVessel(system->returnVessel);
+        saveRevertOnSwitchActiveVessel = saveRevertOnSwitch;
+    } else {
+        vesselToSwitchActive = vessel;
+        switchActiveVessel = true;
+        saveRevertOnSwitchActiveVessel = saveRevertOnSwitch;
     }
 }
 

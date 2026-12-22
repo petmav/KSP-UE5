@@ -18,6 +18,11 @@
 #include "ksp/localization/localizer.hpp"
 #include "ksp/missions/mission.hpp"
 #include "ksp/missions/mission_awards.hpp"
+#include "ksp/missions/mission_system.hpp"
+#include "ksp/orbit/time_warp.hpp"
+#include "ksp/save/proto_vessel.hpp"
+#include "ksp/vessel/vessel.hpp"
+#include "ksp/celestial/flight_globals.hpp"
 #include "ksp/missions/mission_validator.hpp"
 #include "ksp/save/game.hpp"
 #include "ksp/ship/ship_construction.hpp"
@@ -164,11 +169,67 @@ Enumerator ActionCreateVessel::Fire() {
                 break;
             }
         }
-        // the PRELAUNCH recovery of vessels at the site, MissionSystem.ConstructShip, the camera / active-vessel switch and the revert flag
-        // are the flight scene's (ActionCreateEnvironment::spawnCraftVessel)
+        // ActionCreateEnvironment::spawnCraftVessel replaces the branch (the host's own spawn); without it and without a MissionSystem only the
+        // situation bookkeeping runs
+        Runtime::MissionSystem* system = Runtime::MissionSystem::Instance;
+        if (Env::spawnCraftVessel || system == nullptr) {
+            node->mission->situation->AddNodeWithVesselToBuild(node);
+            if (Env::spawnCraftVessel) Env::spawnCraftVessel(*this);
+            node->mission->situation->RemoveLaunchedVessels();
+            co_return;
+        }
+        bool switchActiveVslImmediately = false;
+        Vessel* activeVessel = nullptr;
+        Game* game = HighLogic::CurrentGame();
+        if (game == nullptr) throw NullReferenceException("HighLogic.CurrentGame");
+        game->Updated();
+        if (vesselSituation->location->situation == VesselLocation::VesselStartSituations::PRELAUNCH) {
+            std::vector<ProtoVessel*> list;
+            if (game->flightState) list = ShipConstruction::FindVesselsLandedAt(game->flightState.get(), vesselSituation->location->launchSite);
+            for (ProtoVessel* pv : list) {
+                if (HighLogic::LoadedSceneIsFlight && pv->vesselRef != nullptr && FlightGlobals::ActiveVessel() != nullptr &&
+                    FlightGlobals::ActiveVessel() == pv->vesselRef) {
+                    activeVessel = FlightGlobals::ActiveVessel();
+                    Runtime::MissionSystem::ToggleVesselComponents(*activeVessel, false);
+                    vesselSituation->focusonSpawn = true;
+                    switchActiveVslImmediately = true;
+                    if (Runtime::MissionSystemEnvironment::loadingMask) Runtime::MissionSystemEnvironment::loadingMask("Show");
+                } else {
+                    ShipConstruction::RecoverVesselFromFlight(*pv, *game->flightState);
+                }
+            }
+        }
         node->mission->situation->AddNodeWithVesselToBuild(node);
-        if (Env::spawnCraftVessel) Env::spawnCraftVessel(*this);
+        system->ConstructShip(*vesselSituation, *node->mission, true);
         node->mission->situation->RemoveLaunchedVessels();
+        if (system->returnVessel == nullptr) {
+            log::Warning("[Missions]: Unable to spawn Vessel :" + vesselSituation->vesselName + " Ship Construction Failed");
+            log::Warning(system->errorString);
+        } else if (vesselSituation->focusonSpawn) {
+            TimeWarp::SetRate(0, true);
+            if (HighLogic::LoadedSceneIsFlight) {
+                using Mode = Runtime::MissionCameraMode;
+                const std::optional<Mode> camera =
+                    Runtime::MissionSystemEnvironment::cameraMode ? Runtime::MissionSystemEnvironment::cameraMode() : std::nullopt;
+                if (camera && (*camera == Mode::IVA || *camera == Mode::Internal) && Runtime::MissionSystemEnvironment::setCameraMode)
+                    Runtime::MissionSystemEnvironment::setCameraMode(Mode::Flight);
+                node->mission->SwitchActiveVessel(system->returnVessel, true, switchActiveVslImmediately);
+                if (switchActiveVslImmediately) {
+                    if (activeVessel->protoVessel == nullptr) throw NullReferenceException("activeVessel.protoVessel");
+                    ShipConstruction::RecoverVesselFromFlight(*activeVessel->protoVessel, *game->flightState);
+                }
+                co_yield YieldInstruction::WaitForSeconds(1.0f);
+                if (Runtime::MissionSystemEnvironment::loadingMask) Runtime::MissionSystemEnvironment::loadingMask("");
+                TimeWarp::SetRate(TimeWarp::CurrentRateIndex(), true);
+            } else if (HighLogic::LoadedScene() == GameScenes::TRACKSTATION) {
+                co_yield YieldInstruction::Null();
+                co_yield YieldInstruction::Null();
+                if (Runtime::MissionSystemEnvironment::trackingStationSetVessel)
+                    Runtime::MissionSystemEnvironment::trackingStationSetVessel(system->returnVessel);
+            }
+        } else {
+            node->mission->saveRevertOnSwitchActiveVessel = true;
+        }
     } else {
         log::Warning("[Missions]: Unable to spawn Vessel :" + vesselSituation->vesselName + " Craftfile is blank");
     }
