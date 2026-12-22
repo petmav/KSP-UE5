@@ -54,7 +54,8 @@ struct FKspSimTickFunction : public FTickFunction
  * pointer over it is the input frame's UI hover lock. cvar ksp.Hud 0 hides it. Its art comes from ue5/GameAssets, or from
  * -KspHudAssets=<dir> (a directory without art shows the fallback).
  *
- *   -KspShot=<png file>         take a screenshot at sim frame -KspShotFrame=<n> (default 300; later while shaders compile), then quit
+ *   -KspShot=<png file>         take a screenshot at sim frame -KspShotFrame=<n>[;<n>...] (default 300; later while shaders compile),
+ *                               then quit; with several frames the files are <name>_<frame>.png
  */
 UCLASS()
 class KSPSHELL_API UKspSimSubsystem : public UWorldSubsystem
@@ -119,6 +120,8 @@ public:
 	const UKspTerrainView* GetTerrain() const { return Terrain; }
 	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
 	const UKspEffectsView* GetEffects() const { return Effects; }
+	/** Where a part's rig node is in the world (node INDEX_NONE: the part transform), false when the part is not presented. */
+	bool FindPartNode(uint32 PartId, int32 Node, FTransform& OutWorld, bool& bOutShown) const;
 	/** The space center; null before the first presented frame. */
 	const UKspSceneryView* GetScenery() const { return Scenery; }
 	/** The sky; null before the first presented frame. */
@@ -204,7 +207,9 @@ private:
 	FString ShotFile;
 	/** Scripted key presses of the command-line session: sim frame and key. */
 	TArray<TPair<int64, FKey>> ScriptedKeys;
-	int64 ShotFrame = 300;
+	/** -KspShotFrame: one frame, or a list "300;900" with one file per frame (<name>_<frame>.png). */
+	TArray<int64> ShotFrames = { 300 };
+	int32 NextShot = 0;
 	int64 ShotTakenFrame = -1;
 
 	UPROPERTY(Transient)

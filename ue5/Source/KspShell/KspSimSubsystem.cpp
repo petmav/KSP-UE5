@@ -114,7 +114,21 @@ void UKspSimSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			}
 		}
 	}
-	FParse::Value(FCommandLine::Get(), TEXT("KspShotFrame="), ShotFrame);
+	FString Frames;
+	if (FParse::Value(FCommandLine::Get(), TEXT("KspShotFrame="), Frames, false))
+	{
+		TArray<FString> Entries;
+		Frames.ParseIntoArray(Entries, TEXT(";"));
+		ShotFrames.Reset();
+		for (const FString& Entry : Entries)
+		{
+			ShotFrames.Add(FCString::Atoi64(*Entry));
+		}
+		if (ShotFrames.IsEmpty())
+		{
+			ShotFrames.Add(300);
+		}
+	}
 }
 
 void UKspSimSubsystem::Deinitialize()
@@ -330,7 +344,14 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 		for (const TPair<int64, FKey>& Scripted : ScriptedKeys)
 		{
 			const FKeyEvent Event(Scripted.Value, FModifierKeysState(), 0, false, 0, 0);
-			if (Scripted.Key == FrameCount)
+			if (Scripted.Value == EKeys::MouseScrollUp || Scripted.Value == EKeys::MouseScrollDown)
+			{
+				if (Scripted.Key == FrameCount && InputDevice)
+				{
+					InputDevice->MouseWheel(Scripted.Value == EKeys::MouseScrollUp ? 1.0f : -1.0f);
+				}
+			}
+			else if (Scripted.Key == FrameCount)
 			{
 				FSlateApplication::Get().ProcessKeyDownEvent(Event);
 			}
@@ -380,12 +401,16 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	if (!ShotFile.IsEmpty())
 	{
 		// the shot waits for the shader compiler: a material draws as the engine's grey default until its shaders exist
-		if (ShotTakenFrame < 0 && FrameCount >= ShotFrame && !(GShaderCompilingManager && GShaderCompilingManager->IsCompiling()))
+		if (ShotFrames.IsValidIndex(NextShot) && FrameCount >= ShotFrames[NextShot] && (ShotTakenFrame < 0 || FrameCount > ShotTakenFrame + 5) &&
+			!(GShaderCompilingManager && GShaderCompilingManager->IsCompiling()))
 		{
-			FScreenshotRequest::RequestScreenshot(ShotFile, true, false);
+			const FString Name = ShotFrames.Num() == 1 ? ShotFile
+				: FPaths::Combine(FPaths::GetPath(ShotFile), FString::Printf(TEXT("%s_%lld.png"), *FPaths::GetBaseFilename(ShotFile), ShotFrames[NextShot]));
+			FScreenshotRequest::RequestScreenshot(Name, true, false);
 			ShotTakenFrame = FrameCount;
+			++NextShot;
 		}
-		else if (ShotTakenFrame >= 0 && FrameCount == ShotTakenFrame + 30)
+		else if (NextShot == ShotFrames.Num() && FrameCount == ShotTakenFrame + 30)
 		{
 			FPlatformMisc::RequestExit(false, TEXT("KspShot"));
 		}
@@ -805,6 +830,41 @@ void UKspSimSubsystem::DestroyPartActors()
 	PartsWithoutModel.Reset();
 }
 
+bool UKspSimSubsystem::FindPartNode(uint32 PartId, int32 Node, FTransform& OutWorld, bool& bOutShown) const
+{
+	const FKspPartInstance* Instance = PartInstances.Find(PartId);
+	if (!Instance || !Instance->Root.IsValid())
+	{
+		return false;
+	}
+	bOutShown = true;
+	// a node that draws nothing has no component (an engine's thrustTransform): its transform is composed from the nearest one
+	// above it that has, with core's state of the nodes between
+	FTransform Below = FTransform::Identity;
+	for (int32 N = Node; Instance->Nodes.IsValidIndex(N); N = Instance->Template->Nodes[N].Parent)
+	{
+		if (const USceneComponent* Component = Instance->Nodes[N].Get())
+		{
+			bOutShown = bOutShown && Component->IsVisible();
+			OutWorld = Below * Component->GetComponentTransform();
+			return true;
+		}
+		FTransform Local = Instance->Template->Nodes[N].Local;
+		for (const FKspNodeState& State : Sim->Nodes())
+		{
+			if (State.PartId == PartId && State.Node == N)
+			{
+				Local = FTransform(State.Local.GetRotation(), State.Local.GetLocation(), State.bHasScale ? State.Local.GetScale3D() : Local.GetScale3D());
+				bOutShown = bOutShown && !State.bHidden;
+				break;
+			}
+		}
+		Below = Below * Local;
+	}
+	OutWorld = Below * Instance->Root->GetComponentTransform();
+	return true;
+}
+
 void UKspSimSubsystem::UpdateEffects()
 {
 	if (!PartAssets)
@@ -814,6 +874,7 @@ void UKspSimSubsystem::UpdateEffects()
 	if (!Effects)
 	{
 		Effects = NewObject<UKspEffectsView>(this);
+		Effects->AssetDir = FKspGame::GetConfig().ExtractionRoot;
 		if (OnEffectsCreated)
 		{
 			OnEffectsCreated(*Effects);
@@ -837,37 +898,7 @@ void UKspSimSubsystem::UpdateEffects()
 	}
 	auto FindNode = [this](uint32 PartId, int32 Node, FTransform& OutWorld, bool& bOutShown)
 	{
-		const FKspPartInstance* Instance = PartInstances.Find(PartId);
-		if (!Instance || !Instance->Root.IsValid())
-		{
-			return false;
-		}
-		bOutShown = true;
-		// a node that draws nothing has no component (an engine's thrustTransform): its transform is composed from the nearest one
-		// above it that has, with core's state of the nodes between
-		FTransform Below = FTransform::Identity;
-		for (int32 N = Node; Instance->Nodes.IsValidIndex(N); N = Instance->Template->Nodes[N].Parent)
-		{
-			if (const USceneComponent* Component = Instance->Nodes[N].Get())
-			{
-				bOutShown = bOutShown && Component->IsVisible();
-				OutWorld = Below * Component->GetComponentTransform();
-				return true;
-			}
-			FTransform Local = Instance->Template->Nodes[N].Local;
-			for (const FKspNodeState& State : Sim->Nodes())
-			{
-				if (State.PartId == PartId && State.Node == N)
-				{
-					Local = FTransform(State.Local.GetRotation(), State.Local.GetLocation(), State.bHasScale ? State.Local.GetScale3D() : Local.GetScale3D());
-					bOutShown = bOutShown && !State.bHidden;
-					break;
-				}
-			}
-			Below = Below * Local;
-		}
-		OutWorld = Below * Instance->Root->GetComponentTransform();
-		return true;
+		return FindPartNode(PartId, Node, OutWorld, bOutShown);
 	};
 	Effects->Update(GetWorld(), Fx, Frame, *PartAssets, FindNode);
 }

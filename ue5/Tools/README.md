@@ -134,5 +134,6 @@ colours, textures), the Light values, with origin file, pathID and sha256. Core 
 harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_fx_particles.py --game <repo>\decompiled\KSP-dev --out ue5\GameAssets
 ```
 
-It has NOT been run on the game copy. `test_extract_fx_particles.py` (ctest `tools.ue5_fx_extract`) runs its logic on synthetic type
-trees; the UnityPy half (ResourceManager and `squadcorefx.ksp` tables, type tree field names, material export) is untested.
+In a git worktree add `--lib <main checkout>/harness/lib` (the type trees are gitignored, so the worktree has none).
+It was run on a stock copy on 2026-12-23: 23 of 23 prefabs, 0 missing. `test_extract_fx_particles.py` (ctest `tools.ue5_fx_extract`)
+runs its logic on synthetic type trees.

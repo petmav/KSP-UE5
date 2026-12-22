@@ -18,4 +18,10 @@ namespace KspTexture
 	 */
 	KSPSHELL_API UTexture2D* Create(int32 Width, int32 Height, EPixelFormat Format, TConstArrayView<TConstArrayView64<uint8>> Levels, bool bSrgb,
 		TextureAddress AddressX, TextureAddress AddressY);
+
+	/**
+	 * An extracted texture file: DDS (DXT1, DXT5 or BC7, the levels as stored) or PNG (level 0). Rows are the file's, bottom first as
+	 * Unity uploads them, so Unity's texture coordinates apply unchanged. Null when the file is missing or of another format.
+	 */
+	KSPSHELL_API UTexture2D* LoadFile(const FString& Path, bool bSrgb, TextureAddress AddressX, TextureAddress AddressY);
 }
