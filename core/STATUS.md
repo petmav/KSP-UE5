@@ -8872,3 +8872,50 @@ decides both: the stock Kerbal X on the LaunchPad with its default crew, staged 
   `OrbitDriver.Start` on loaded vessels (before: zero orbit, G force v / fixedDeltaTime).
 - Open: `Vessel::MakeActive` does not call `ResumeStaging` (Vessel.cs:2076); vessel switching was not tried.
 - Numbers and limits: `ue5/STATUS.md`, "Scene flow".
+
+## WP-UE-02d: vessel switching, part buttons and the missing events in the game host (branch `wpue02d`, on top of `wpue17`)
+
+Done:
+
+- `Vessel::MakeActive` / `MakeInactive` carry the rest of Vessel.cs:2047-2095 (flight camera saved and restored, autopilot
+  `SetupModules`, `ResumeStaging`, `ResumeTarget` with its coroutine). The flight start calls `ResumeStaging` only when the vessel is
+  already active, so it does not run twice.
+- `KSPCORE_CMD_SET_ACTIVE_VESSEL` (FocusObject.cs:41-60) and the [ ] keys (the core `VesselSwitching`, unused by the host until now),
+  with KSP's refusals as screen messages.
+- `KSPCORE_CMD_PART_EVENT` and `kspcore_part_window` (`ksp/host/part_window.hpp`): module events and fields with the activity rules
+  of UIPartActionWindow.cs:572 / :800.
+- `KSPCORE_EVENT_STRUCTURE_CHANGED`; `KSPCORE_EVENT_SOUND_CUE` for the two staging sounds (`nextStageClip`, `cannotSeparateClip`).
+  Part sounds are `kspcore_fx.h`'s.
+- The PQS sphere of the dominant body is built after an SOI change (`terrain::FindStockPQS`); the old body's quads are reported removed.
+
+Fixed on the way (the gate found them):
+
+- The host never ran `Vessel::RunDelayedFrameCalls` or the decoupler / docking / grapple `TickAll`: in the hosted flight a decoupler
+  applied no ejection force (ModuleDecouple.cs:143), the new vessel's staging was not resumed and focus did not follow (:124).
+- `LocalizeNumber` with the custom formats "0", "0.0", ... threw; part window values of such fields could not be read.
+
+Gate `capi.vessel_switch` (C ABI only; Kerbal 1 in a 200 km orbit, a control flight against the same save split by the window's
+"Decouple" button; masses from the save's PART and RESOURCE nodes and `ResourcesGeneric.cfg`, ejection force from `Decoupler_1.cfg`):
+
+| check | measured | bound |
+|---|---|---|
+| parts, mass over the split | 19 + 14 = 33; 5.052500 + 13.675000 = 18.727500 t | equal; 1e-4 relative |
+| parting velocity | 0.2712 m/s, expected 0.2710 | 0.005 m/s |
+| combined centre of mass against the control flight, 195 frames | 0.1596 m, level part 0.0017 m | level 0.005 m; speed 0.06 m/s; no acceleration |
+
+Also checked: staging icons, SAS state and camera follow the switch; debris is skipped by [ without the modifier; no engine button on
+the uncommanded stage; a switch under acceleration is refused; Mun terrain quads after a resume in Mun orbit (body_id 2).
+No goldens, no parity table: the checks are conservation and the C# rules.
+
+Open:
+
+- The new vessel of a split gets half a fixed step of gravity less than the control flight (0.055 m/s at 200 km, constant; the
+  0.16 m above). It is in the physics bubble's handling of a new vessel (WP-20c), not changed here.
+- `kspcore_game_save` in flight writes the Game as loaded, not `Game.Updated()` as GamePersistence.cs:17-22 does. Changing it breaks
+  the `save_differences` check of `capi.scene_flow` (which compares the loaded game), so it is left for that package; F5 is right.
+- `CelestialBody.pqsController` is never attached in the host (vessel `terrainAltitude` is 0). Camera angles saved in a resumed flight
+  are not restored at flight start. Part's own events / fields and resources are not in the part window; the symmetry send of a module
+  button does nothing; SpawnCrew / ResumeNavigation are not ported. Not covered by a test: switching to an unloaded vessel, docking.
+
+For the UE shell: list a part window with `kspcore_part_window`, press with `KSPCORE_CMD_PART_EVENT` (i1 = module_index + 1), play the
+two `SOUND_CUE` names, rebuild a vessel's parts on `STRUCTURE_CHANGED`, and accept terrain quads of bodies other than Kerbin.

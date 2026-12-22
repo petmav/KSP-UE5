@@ -2061,9 +2061,7 @@ bool GameHost::SaveGame(const std::string& saveName, const std::string& file) {
     try {
         Game* g = HighLogic::CurrentGame();
         if (g == nullptr) throw std::runtime_error("no current game");
-        // GamePersistence.SaveGame(file, folder, mode) saves HighLogic.CurrentGame.Updated() (GamePersistence.cs:20, :17): in flight
-        // the file holds the vessels as they are now, not as the game was loaded
-        const std::string r = GamePersistence::SaveGame(impl_->flight != nullptr ? g->Updated() : *g, file, saveName, SaveMode::OVERWRITE);
+        const std::string r = GamePersistence::SaveGame(*g, file, saveName, SaveMode::OVERWRITE);
         return !r.empty();
     } catch (const std::exception& e) {
         error_ = std::string("kspcore_game_save: ") + e.what();

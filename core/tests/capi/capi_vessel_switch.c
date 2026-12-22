@@ -441,6 +441,23 @@ static int save_has_part(const char* name, uint32_t uid, const char* part) {
     return found;
 }
 
+/* the flight as it is now, as <save>/<name>.sfs: KSP's quicksave key (GamePersistence.SaveGame of Game.Updated()), then a copy of its
+ * file. (kspcore_game_save writes the game as it was loaded: core/STATUS.md.) */
+static void save_flight(const char* name) {
+    char from[1024], to[1024], buf[8192];
+    FILE *in, *out;
+    size_t n;
+    tap(KEY_F5);
+    save_path(from, sizeof from, "quicksave");
+    save_path(to, sizeof to, name);
+    in = fopen(from, "rb");
+    out = fopen(to, "wb");
+    CHECK(in != NULL && out != NULL);
+    while ((n = fread(buf, 1, sizeof buf, in)) > 0) CHECK(fwrite(buf, 1, n, out) == n);
+    fclose(in);
+    fclose(out);
+}
+
 /* the stack decoupler (Decoupler.1, by the save's PART nodes) farthest from the root: the engine above it stays with the pod */
 static uint32_t lower_decoupler(int32_t vessel_id, const double* origin) {
     const kspcore_snapshot_view* s = kspcore_snapshot(sim);
@@ -527,7 +544,7 @@ int main(int argc, char** argv) {
     resume("orbit");
     frames(150);
     CHECK(active_id() == pod);
-    CHECK(kspcore_game_save(sim, "switch", "whole") == 1);
+    save_flight("whole");
     CHECK(vessel_masses("whole", before, 4) == 1);
     whole = before[0];
     icons_whole = staging_of(pod);
@@ -557,7 +574,7 @@ int main(int argc, char** argv) {
     CHECK(vessel(pod)->part_count + vessel(stage)->part_count == pad_parts);
     CHECK(item(window_of(decoupler), KSPCORE_PART_ITEM_EVENT, "Decouple") == NULL); /* it has decoupled */
     frames(3);
-    CHECK(kspcore_game_save(sim, "switch", "split") == 1);
+    save_flight("split");
     n = vessel_masses("split", after, 4);
     CHECK(n == 2);
     for (i = 0; i < n; ++i) {
