@@ -6,6 +6,7 @@
 #include "IImageWrapper.h"
 #include "IImageWrapperModule.h"
 #include "KspShell.h"
+#include "KspTexture.h"
 #include "MeshDescription.h"
 #include "Modules/ModuleManager.h"
 #include "Misc/FileHelper.h"
@@ -13,7 +14,6 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "StaticMeshAttributes.h"
-#include "TextureResource.h"
 
 namespace
 {
@@ -378,7 +378,8 @@ UTexture2D* UKspSkyAssets::Texture(const FString& File, bool bSrgb, bool bWrapV)
 		if (FFileHelper::LoadFileToArray(Data, *FPaths::Combine(Root, File)) && Png && Png->SetCompressed(Data.GetData(), Data.Num()) &&
 			Png->GetRaw(ERGBFormat::BGRA, 8, Bgra))
 		{
-			Image = UTexture2D::CreateTransient(Png->GetWidth(), Png->GetHeight(), PF_B8G8R8A8, NAME_None, TConstArrayView64<uint8>(Bgra.GetData(), Bgra.Num()));
+			const TConstArrayView64<uint8> Level0(Bgra.GetData(), Bgra.Num());
+			Image = KspTexture::Create(Png->GetWidth(), Png->GetHeight(), PF_B8G8R8A8, MakeArrayView(&Level0, 1), bSrgb, TA_Wrap, TA_Clamp);
 		}
 		if (!Image)
 		{
@@ -386,10 +387,6 @@ UTexture2D* UKspSkyAssets::Texture(const FString& File, bool bSrgb, bool bWrapV)
 			++Failures;
 			return nullptr;
 		}
-		Image->SRGB = bSrgb;
-		Image->AddressY = TA_Clamp;
-		Image->NeverStream = true;
-		Image->UpdateResource();
 		Slot = Image;
 		return Image;
 	}
@@ -425,7 +422,7 @@ UTexture2D* UKspSkyAssets::Texture(const FString& File, bool bSrgb, bool bWrapV)
 		++Failures;
 		return nullptr;
 	}
-	TArray<TPair<int64, int64>> Levels;   // offset, size
+	TArray<TConstArrayView64<uint8>> Levels;
 	for (int32 Level = 0; Level < MipCount; ++Level)
 	{
 		const int64 Size = int64(FMath::DivideAndRoundUp(FMath::Max(1, Width >> Level), 4)) * FMath::DivideAndRoundUp(FMath::Max(1, Height >> Level), 4) * BlockBytes;
@@ -433,31 +430,16 @@ UTexture2D* UKspSkyAssets::Texture(const FString& File, bool bSrgb, bool bWrapV)
 		{
 			break;
 		}
-		Levels.Emplace(Offset, Size);
+		Levels.Emplace(Data.GetData() + Offset, Size);
 		Offset += Size;
 	}
-	UTexture2D* Out = Levels.IsEmpty() ? nullptr
-		: UTexture2D::CreateTransient(Width, Height, Format, NAME_None, TConstArrayView64<uint8>(Data.GetData() + Levels[0].Key, Levels[0].Value));
+	// the sky cube's faces end at their edges; the planets' maps wrap in longitude
+	UTexture2D* Out = KspTexture::Create(Width, Height, Format, Levels, bSrgb, File.Contains(TEXT("GalaxyTex")) ? TA_Clamp : TA_Wrap, bWrapV ? TA_Wrap : TA_Clamp);
 	if (!Out)
 	{
 		++Failures;
 		return nullptr;
 	}
-	Out->SRGB = bSrgb;
-	// the sky cube's faces end at their edges; the planets' maps wrap in longitude
-	Out->AddressX = File.Contains(TEXT("GalaxyTex")) ? TA_Clamp : TA_Wrap;
-	Out->AddressY = bWrapV ? TA_Wrap : TA_Clamp;
-	FTexturePlatformData* Platform = Out->GetPlatformData();
-	for (int32 Level = 1; Level < Levels.Num(); ++Level)
-	{
-		FTexture2DMipMap* Mip = new FTexture2DMipMap(FMath::Max(1, Width >> Level), FMath::Max(1, Height >> Level), 1);
-		Platform->Mips.Add(Mip);
-		Mip->BulkData.Lock(LOCK_READ_WRITE);
-		FMemory::Memcpy(Mip->BulkData.Realloc(Levels[Level].Value), Data.GetData() + Levels[Level].Key, Levels[Level].Value);
-		Mip->BulkData.Unlock();
-	}
-	Out->NeverStream = true;
-	Out->UpdateResource();
 	Slot = Out;
 	return Out;
 }

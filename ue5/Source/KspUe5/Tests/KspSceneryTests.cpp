@@ -802,4 +802,88 @@ bool FKspSceneryMissingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// The city released and made again while the render thread is still drawing it, as in play: out of range and back in one flight (its
+// meshes and textures are cached), and a new flight in the same session (every file of the sky and the city is loaded again).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspSceneryReloadTest, "KspUe5.Scenery.Reload",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspSceneryReloadTest::RunTest(const FString& Parameters)
+{
+	FKspGameConfig Config;
+	if (!Mirror(*this, TEXT("sceneryreload"), Config))
+	{
+		return false;
+	}
+	const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("analysis"), TEXT("physics"), TEXT("craft"), TEXT("PhysProf-M2.craft"));
+	FKspTestWorld TestWorld;
+	UKspSimSubsystem* Subsystem = TestWorld.World->GetSubsystem<UKspSimSubsystem>();
+	if (!TestNotNull(TEXT("the sim subsystem"), Subsystem))
+	{
+		return false;
+	}
+	USceneCaptureComponent2D* Capture = nullptr;
+	if (FApp::CanEverRender())
+	{
+		UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>(TestWorld.World);
+		Target->InitAutoFormat(256, 256);
+		Capture = TestWorld.World->SpawnActor<ASceneCapture2D>()->GetCaptureComponent2D();
+		Capture->TextureTarget = Target;
+		Capture->bCaptureEveryFrame = false;
+		Capture->bCaptureOnMovement = false;
+	}
+	int32 Pieces = 0;
+	for (int32 Flight = 0; Flight < 3; ++Flight)
+	{
+		FString Error;
+		if (!Subsystem->StartSandboxFlight(Config, TEXT("sceneryreload"), Craft, TEXT("LaunchPad"), Error))
+		{
+			AddError(FString::Printf(TEXT("StartSandboxFlight failed: %s"), *Error));
+			return false;
+		}
+		Subsystem->FixedFrameDt = 0.02;
+		Subsystem->PresentOverride = true;
+		for (int32 Frame = 0; Frame < 5 && Subsystem->GetSim(); ++Frame)
+		{
+			TestWorld.Tick(0.02f);
+		}
+		UKspSceneryView* Scenery = const_cast<UKspSceneryView*>(Subsystem->GetScenery());
+		if (!TestNotNull(TEXT("the scenery"), Scenery) || !TestTrue(TEXT("loaded"), Scenery->IsLoaded()))
+		{
+			return false;
+		}
+		const FTransform City = Scenery->CityTransform();
+		const FVector Up = City.GetRotation().GetUpVector();
+		const double Range = Scenery->VisibleRange() * 100.0;
+		// draws the city from 300 m above it; the render thread is not waited for
+		auto Draw = [&]()
+		{
+			if (Capture)
+			{
+				Capture->GetOwner()->SetActorLocationAndRotation(City.GetLocation() + Up * 30000.0, (-Up).Rotation());
+				TestWorld.World->SendAllEndOfFrameUpdates();
+				Capture->CaptureScene();
+			}
+		};
+		Draw();
+		Pieces = Flight == 0 ? Scenery->Pieces().Num() : Pieces;
+		TestTrue(TEXT("the city has pieces"), Pieces > 100);
+		for (int32 Trip = 0; Trip < 2; ++Trip)
+		{
+			Scenery->Update(Subsystem->GetAnchor(), Subsystem->GetSim()->Bodies(), City.GetLocation() + Up * (Range + 1000.0), false);
+			TestFalse(TEXT("unloaded out of range"), Scenery->IsLoaded());
+			CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+			Scenery->Update(Subsystem->GetAnchor(), Subsystem->GetSim()->Bodies(), City.GetLocation(), false);
+			TestTrue(TEXT("loaded again in range"), Scenery->IsLoaded());
+			TestEqual(TEXT("the same pieces"), Scenery->Pieces().Num(), Pieces);
+			Draw();
+		}
+		AddInfo(FString::Printf(TEXT("flight %d: %s"), Flight, *Scenery->DescribeStats()));
+		const TWeakObjectPtr<UKspSceneryView> Old = Scenery;
+		Subsystem->StopSim();
+		CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+		TestFalse(TEXT("the flight's scenery is collected"), Old.IsValid());
+	}
+	FlushRenderingCommands();
+	return true;
+}
+
 #endif
