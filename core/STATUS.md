@@ -9141,3 +9141,8 @@ attaches each body's sphere when the flight builds it (Kerbin at the launch, oth
 - The first probe flights flew straight up and never staged because the pilot stayed in the map view: its input lock (`ControlTypes.cs:75`
   MAPVIEW) holds staging, pitch, yaw, roll and SAS. This is the C#'s behaviour, not a fault.
 - No capture of a Kerbal X ascent exists: C10 is PhysProf-M2, C5 is the editor. The ascent is compared with nothing from the game.
+
+After the merge of `origin/main` (wp29f, wpue02d, wpue16c, wp40c) a fresh build passed 73 / 73 tests, and the unit binary 1202 / 1202 cases
+with seeds 11 and 27. The flight moved with the merged code (not traced to one change): 15,206 frames, Ap 90028.2 m, Pe 77593.8 m, on-rails
+spread 0.000 m, STATE_HASH `1d5bfde53474dab6`; delta-v and stagings as above; `capi.flight_slice` still `2c4ae66445a41c81`. The tables
+above are the run before that merge.

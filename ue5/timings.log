@@ -366,3 +366,8 @@
 2026-12-23 03:56:00  headless automation tests                        430.3 s  rc=255
 2026-12-23 04:09:32  build KspUe5Editor Development -Module=KspUe5     769.0 s  rc=0
 2026-12-23 04:18:39  headless automation tests                         89.6 s  rc=0
+2026-12-23 04:42:41  build KspUe5Editor Development -Module=KspCoreBridge      66.4 s  rc=0
+2026-12-23 04:42:44  build KspUe5Editor Development -Module=KspShell       2.5 s  rc=0
+2026-12-23 04:42:47  build KspUe5Editor Development -Module=KspUi       2.5 s  rc=0
+2026-12-23 04:42:53  build KspUe5Editor Development -Module=KspUe5       6.4 s  rc=0
+2026-12-23 04:42:56  build KspUe5Editor Development -Module=KspUe5Editor       2.4 s  rc=0
