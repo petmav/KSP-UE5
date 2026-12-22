@@ -22,4 +22,4 @@ Branch `wpue02c` (from `wpue11c` b80f038f, `origin/main` 356c12fe merged). The w
 - [x] reference script + gate, capi_host against the capture
 - [x] clamps: put to ground, world joint, foot plate; half-throttle analysis and gate
 - [x] STATUS, README, progress.csv
-- [ ] fresh suite, random orders, WSL syntax, pr_review, PR
+- [x] fresh suite 64 / 64, random orders 11 and 27, WSL syntax, pr_review; then the PR

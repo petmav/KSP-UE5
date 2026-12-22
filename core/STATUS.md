@@ -8833,4 +8833,9 @@ decides both: the stock Kerbal X on the LaunchPad with its default crew, staged 
 
 ### Verification (Windows MSVC; all numbers from my own runs)
 
-@VERIFY@
+- `core/build` deleted, `run_tests.ps1 -Fresh` (4 build jobs, `ctest -j 4`): 64 / 64 pass (393.9 s test time).
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,190 cases / 1,739,706 assertions, all pass, each.
+- `capi.flight_slice` state hash `2c4ae66445a41c81`, read from that run's `final.hash`.
+- WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the 17 changed `.cpp` files and `gcc -std=c11` over `capi_host.c`: no error.
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (10 older cite mismatches on unchanged lines).
+- Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
