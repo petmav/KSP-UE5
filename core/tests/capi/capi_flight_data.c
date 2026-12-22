@@ -7,6 +7,8 @@
  *        - masses: the port's float32 sums of about ten parts, 1e-5 t; delta-v: 1e-5 relative (float mass, float Isp);
  *        - time: at a frame where the value changed, the calculation ran at most one physics step of burn before the amounts read;
  *          between updates, at most 0.2 s plus two steps (the timer is "more than" 0.2 s, checked once per step).
+ *   3. part window title, field changes (limiter, toggle, symmetry), vessel type, filter counts, resource label (part_window_changes);
+ *   4. a vessel made by staging has an orbit and can be targeted.
  *
  *   capi_flight_data <game_root> <data_dir> <reduced_model_dir> <saves_dir> <jumping_flea_craft> <kerbal_1_5_craft>
  */
@@ -394,6 +396,103 @@ static void part_window_changes(const char* craft) {
     }
 }
 
+/* ---- 4. a vessel made by staging has an orbit ------------------------------------------------------------------------------- */
+
+#define KEY_M 109
+
+static double len3(const double* v) { return sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+
+/* sma from the map orbit's apsides; 0 when the map has no line for the vessel */
+static double orbit_sma(int32_t id) {
+    const kspcore_orbit_view* orbits = NULL;
+    const uint32_t n = kspcore_view_orbits(sim, &orbits);
+    uint32_t i;
+    for (i = 0; i < n; ++i)
+        if (orbits[i].vessel_id == id) return 0.5 * (len3(orbits[i].ap) + len3(orbits[i].pe));
+    return 0.0;
+}
+
+/* The debris against the snapshot. The orbit's sma (from the map line's apsides) is compared with vis-viva of the debris' own position
+ * and velocity (finite difference over one frame; `mu` from the ship's circular orbit, v^2 r), 200 m: half a step of gravity in the
+ * velocity is 0.08 m/s, 60 m of sma at 800 km. With mu = 0 (rotating frame, below 100 km: the finite difference is the surface
+ * velocity) the debris' sma is compared with the ship's instead, 200 m, both having left the same state seconds ago. The navball's
+ * target speed is the finite-difference relative speed within its one decimal and 0.1 m/s of acceleration over the frame. */
+static void check_debris(const char* where, int32_t debris, double mu) {
+    double a0[3], d0[3], va[3], vd[3], rel[3], sma, expect, shown = -1.0;
+    const kspcore_readouts_view* r;
+    int k;
+    for (k = 0; k < 3; ++k) a0[k] = active()->com[k], d0[k] = vessel(debris)->com[k];
+    frames(1);
+    for (k = 0; k < 3; ++k) va[k] = (active()->com[k] - a0[k]) / STEP, vd[k] = (vessel(debris)->com[k] - d0[k]) / STEP, rel[k] = vd[k] - va[k];
+    sma = orbit_sma(debris);
+    expect = mu > 0.0 ? 1.0 / (2.0 / len3(vessel(debris)->com) - len3(vd) * len3(vd) / mu) : orbit_sma(active()->id);
+    r = kspcore_view_readouts(sim);
+    CHECK(kspcore_view_target(sim)->target_vessel_id == debris && r->speed_mode == KSPCORE_SPEED_TARGET);
+    CHECK(sscanf(r->speed_text, "%lf", &shown) == 1);
+    printf("%s: distance %.1f m, relative speed %.2f m/s (navball %s), sma %.1f (expected %.1f)\n", where,
+           dist3(active()->com, vessel(debris)->com), len3(rel), r->speed_text, sma, expect);
+    CHECK(sma > 0.0 && fabs(sma - expect) < 200.0);
+    CHECK(fabs(shown - len3(rel)) < 0.15 && len3(rel) < 20.0);
+    CHECK(dist3(active()->com, vessel(debris)->com) < 500.0);
+}
+
+static int32_t stage_for_debris(int32_t ship) {
+    int32_t debris = 0;
+    uint32_t i, k;
+    for (i = 0; i < 3 && debris == 0; ++i) {
+        tap(KEY_SPACE);
+        frames(100);
+        for (k = 0; k < snap()->vessel_count; ++k)
+            if (snap()->vessels[k].id != ship && snap()->vessels[k].vessel_type == KSPCORE_VESSELTYPE_DEBRIS) debris = snap()->vessels[k].id;
+    }
+    CHECK(debris != 0);
+    return debris;
+}
+
+static void debris_orbit(const char* craft) {
+    int32_t ship, debris;
+    double before[3], v[3], mu;
+    int k;
+
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "flightdata_debris") == 1);
+    save_folder = "flightdata_debris";
+    /* 1. in a circular orbit */
+    make_orbit_save(craft);
+    fly("orbit", 0);
+    frames(100);
+    ship = active()->id;
+    for (k = 0; k < 3; ++k) before[k] = active()->com[k];
+    frames(1);
+    for (k = 0; k < 3; ++k) v[k] = (active()->com[k] - before[k]) / STEP;
+    mu = len3(v) * len3(v) * len3(active()->com);
+    printf("mu from the circular orbit: %.4e\n", mu);
+    tap(KEY_SPACE); /* ignition */
+    frames(50);
+    debris = stage_for_debris(ship);
+    command(KSPCORE_CMD_SET_TARGET_VESSEL, debris, 0, 0.0, 0.0, NULL);
+    tap(KEY_M);
+    frames(10);
+    check_debris("orbit", debris, mu);
+    frames(500);
+    check_debris("orbit, 10 s later", debris, mu);
+
+    /* 2. on the way up from the pad */
+    CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
+    enter_flight();
+    frames(150);
+    ship = active()->id;
+    tap(KEY_Z);
+    tap(KEY_SPACE);
+    frames(500);
+    debris = stage_for_debris(ship);
+    command(KSPCORE_CMD_SET_TARGET_VESSEL, debris, 0, 0.0, 0.0, NULL);
+    tap(KEY_M);
+    frames(10);
+    check_debris("ascent", debris, 0.0);
+    frames(300);
+    check_debris("ascent, 6 s later", debris, 0.0);
+}
+
 int main(int argc, char** argv) {
     start_game(argc, argv, "flightdata");
     game_root = argv[1];
@@ -409,6 +508,7 @@ int main(int argc, char** argv) {
     window_data(part_named("solidBooster.sm.v2"));
     CHECK(argc > 6);
     part_window_changes(argv[6]);
+    debris_orbit(argv[6]);
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
