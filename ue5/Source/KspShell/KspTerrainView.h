@@ -29,6 +29,8 @@ public:
 	void Apply(UWorld* World, TConstArrayView<FKspTerrainQuad> Added, TConstArrayView<FKspTerrainRemoved> Removed);
 	/** Puts the body frame where the snapshot has it, relative to the render anchor. */
 	void Place(const FKspRenderAnchor& Anchor, TConstArrayView<FKspBodyState> Bodies);
+	/** Hides or shows the whole terrain (map view: it is not in scaled space). */
+	void SetHidden(bool bHidden);
 	/** Destroys everything (scene change). */
 	void Clear();
 

@@ -249,6 +249,11 @@ void FKspSim::SetInput(const FKspInputFrame& Input)
 	In.mouse_buttons_down = Input.MouseButtonsDown;
 	In.mouse_buttons_up = Input.MouseButtonsUp;
 	In.mouse_wheel = Input.MouseWheel;
+	// an axis not listed reads 0
+	const kspcore_axis_value Axes[] = { { "Mouse X", Input.AxisMouseX }, { "Mouse Y", Input.AxisMouseY },
+		{ "Mouse ScrollWheel", Input.AxisScrollWheel } };
+	In.axes = Axes;
+	In.axis_count = UE_ARRAY_COUNT(Axes);
 	In.screen_width = Input.ScreenWidth;
 	In.screen_height = Input.ScreenHeight;
 	In.has_focus = Input.bHasFocus ? 1 : 0;
@@ -256,6 +261,54 @@ void FKspSim::SetInput(const FKspInputFrame& Input)
 	In.real_time_since_startup = Input.RealTimeSinceStartup;
 	FKspFpGuard Guard;
 	kspcore_input_set_frame(Handle, &In);
+}
+
+void FKspSim::SubmitCommand(int32 Kind, int32 I0)
+{
+	static_assert(KspCommand::MapView == KSPCORE_CMD_MAP_VIEW);
+	if (!Handle)
+	{
+		return;
+	}
+	kspcore_command Command;
+	FMemory::Memzero(Command);
+	Command.struct_size = sizeof(Command);
+	Command.kind = Kind;
+	Command.i0 = I0;
+	FKspFpGuard Guard;
+	kspcore_commands_submit(Handle, &Command, 1);
+}
+
+bool FKspSim::IsMouseLookLocked() const
+{
+	if (!Handle)
+	{
+		return false;
+	}
+	kspcore_camera_info Info;
+	FMemory::Memzero(Info);
+	Info.struct_size = sizeof(Info);
+	FKspFpGuard Guard;
+	return kspcore_camera_get(Handle, &Info) == 1 && Info.valid != 0 && Info.mouse_look_locked != 0;
+}
+
+void FKspSim::CameraDistances(float& OutFlight, float& OutMap) const
+{
+	OutFlight = 0.0f;
+	OutMap = 0.0f;
+	if (!Handle)
+	{
+		return;
+	}
+	kspcore_camera_info Info;
+	FMemory::Memzero(Info);
+	Info.struct_size = sizeof(Info);
+	FKspFpGuard Guard;
+	if (kspcore_camera_get(Handle, &Info) == 1 && Info.valid != 0)
+	{
+		OutFlight = Info.distance;
+		OutMap = Info.map_distance;
+	}
 }
 
 bool FKspSim::Frame(double DtReal)
@@ -282,6 +335,7 @@ void FKspSim::RefreshViews()
 	if (!Snap)
 	{
 		FrameView = FKspFrameState();
+		CameraView = FKspCameraState();
 		return;
 	}
 	const kspcore_frame_state& F = Snap->frame;
@@ -298,6 +352,29 @@ void FKspSim::RefreshViews()
 	FrameView.DominantBodyId = F.dominant_body_id;
 	FrameView.FrameChangeSerial = F.frame_change_serial;
 	FrameView.ActiveVesselId = F.active_vessel_id;
+
+	const kspcore_camera_state& Cam = Snap->camera;
+	CameraView = FKspCameraState();
+	CameraView.bValid = Cam.valid != 0;
+	if (CameraView.bValid)
+	{
+		auto Quat = [](const double* Q) { return FKspAxis::RotationToUe(FQuat(Q[0], Q[1], Q[2], Q[3])).GetNormalized(); };
+		CameraView.Mode = Cam.mode;
+		CameraView.Position = PositionToUe(Cam.position);
+		CameraView.Rotation = Quat(Cam.rotation);
+		CameraView.VerticalFov = Cam.field_of_view;
+		CameraView.NearClip = Cam.near_clip;
+		CameraView.bMapValid = Cam.map_valid != 0;
+		FMemory::Memcpy(CameraView.UnityPosition, Cam.position, sizeof(Cam.position));
+		FMemory::Memcpy(CameraView.UnityRotation, Cam.rotation, sizeof(Cam.rotation));
+		if (CameraView.bMapValid)
+		{
+			CameraView.MapPosition = PositionToUe(Cam.map_position);
+			CameraView.MapRotation = Quat(Cam.map_rotation);
+			FMemory::Memcpy(CameraView.UnityMapPosition, Cam.map_position, sizeof(Cam.map_position));
+			FMemory::Memcpy(CameraView.UnityMapRotation, Cam.map_rotation, sizeof(Cam.map_rotation));
+		}
+	}
 	SunView = FKspAxis::DirectionToUe(FVector(Snap->sun.direction[0], Snap->sun.direction[1], Snap->sun.direction[2]));
 
 	VesselView.Reserve(Snap->vessel_count);

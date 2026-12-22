@@ -9,7 +9,7 @@
 
 #include "KspSimSubsystem.generated.h"
 
-class ACameraActor;
+class AKspCamera;
 class ADirectionalLight;
 class FKspInputDevice;
 class UKspPartAssets;
@@ -32,14 +32,16 @@ struct FKspSimTickFunction : public FTickFunction
  *   input -> kspcore_frame -> snapshot -> events (scene loads) -> render anchor -> placement
  *
  * Placement today: one actor per loaded part with the part's own meshes and textures (UKspPartAssets, WP-UE-10), a directional light
- * from core's sun direction, the dominant body's terrain quads (UKspTerrainView, WP-UE-11) and, for a session started from the command line, a fixed chase camera (the stand-in until the camera
- * packages, WP-UE-03 / 09). Collider proxies are a debug overlay (cvar ksp.DrawColliderProxies) and what a part without a readable
+ * from core's sun direction, the dominant body's terrain quads (UKspTerrainView, WP-UE-11) and the camera (AKspCamera, WP-UE-09),
+ * which takes core's flight camera or, in map view, its map camera. In map view the flight-scale scene is hidden and a debug overlay
+ * (cvar ksp.DrawMapOverlay) marks the bodies and vessels in scaled space. Collider proxies are a debug overlay (cvar ksp.DrawColliderProxies) and what a part without a readable
  * model is drawn with.
  *
  * Command line of a game session (UnrealEditor.exe <uproject> <map> -game):
  *   -KspLaunch=<craft file>     start a sandbox game and launch the craft (absolute, or relative to the repository root)
  *   -KspSite=<LaunchPad|Runway> launch site, default LaunchPad
  *   -KspGameRoot=<dir>          game root, default <repository>/decompiled/KSP-dev
+ *   -KspReducedModels=<dir>      reduced model data for a game root whose .mu files are stubs (core/tests/data for the mirror)
  *   -KspKeys=<frame>:<key>,...   press a key at a sim frame and release it five frames later, as Slate key events (Unreal key names:
  *                               "-KspKeys=100:Z,100:T,110:SpaceBar" is full throttle, SAS, stage)
  *   -KspShot=<png file>         take a screenshot at sim frame -KspShotFrame=<n> (default 300; later while shaders compile), then quit
@@ -74,6 +76,8 @@ public:
 	double GetCoreSeconds() const { return CoreSeconds; }
 	/** Seconds spent placing on the frames in which the anchor moved. */
 	double GetReanchorSeconds() const { return ReanchorSeconds; }
+	/** The camera; null before the first frame of a flight scene. */
+	const AKspCamera* GetCamera() const { return Camera; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
 	/** The terrain of the dominant body; null before the first quad arrives. */
@@ -106,7 +110,8 @@ private:
 	AActor* SpawnPartActor(const FKspPartState& Part);
 	void DestroyPartActors();
 	void UpdateSun();
-	void UpdateDebugCamera(const FKspVesselState& Active);
+	void UpdateCamera();
+	void DrawMapOverlay();
 
 	FKspSimTickFunction TickFunction;
 	TUniquePtr<FKspSim> Sim;
@@ -121,8 +126,14 @@ private:
 	double ReanchorSeconds = 0.0;
 	double StartSeconds = 0.0;
 
+	/** The cursor is hidden because core's mouse look is locked; the controller's setting before that. */
+	bool bCursorLocked = false;
+	bool bCursorWasShown = false;
+	/** The camera mode and view last logged. */
+	int32 LoggedCameraMode = -1;
+	bool bLoggedMapView = false;
+
 	// the command-line session
-	bool bDebugView = false;
 	FString ShotFile;
 	/** Scripted key presses of the command-line session: sim frame and key. */
 	TArray<TPair<int64, FKey>> ScriptedKeys;
@@ -130,7 +141,7 @@ private:
 	int64 ShotTakenFrame = -1;
 
 	UPROPERTY(Transient)
-	TObjectPtr<ACameraActor> DebugCamera;
+	TObjectPtr<AKspCamera> Camera;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspPartAssets> PartAssets;

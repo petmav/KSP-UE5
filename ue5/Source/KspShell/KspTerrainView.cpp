@@ -98,6 +98,14 @@ void UKspTerrainView::Place(const FKspRenderAnchor& Anchor, TConstArrayView<FKsp
 	}
 }
 
+void UKspTerrainView::SetHidden(bool bHidden)
+{
+	if (BodyFrame)
+	{
+		BodyFrame->SetActorHiddenInGame(bHidden);
+	}
+}
+
 void UKspTerrainView::Clear()
 {
 	if (BodyFrame)
