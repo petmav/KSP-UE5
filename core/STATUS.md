@@ -9533,3 +9533,20 @@ again on the way back. That is reasoned from the code; no test flies to another 
   the last run of seed 11 the PC's free commit memory fell to 0.7 GB; the test process itself needs 2 GB. One such run of seed 11 ended in a SIGSEGV
   (`test_vessel_physics.cpp:455`) while seed 27 beside it got `bad allocation`; the case passes 30 of 30 times alone, and the whole seed on the final tree.
 - Not run: the Linux build and tests (CI does), Unreal, the game.
+
+## WP-UE-10d: heat glow and temperature highlight per part (branch `wpue10d`)
+
+The snapshot's `thermal_glow` and `highlight[4]` were "reserved: zero". They are now filled per part, with two appended fields
+(`temperature_color[4]`, `highlight_falloff`; `KSPCORE_ABI_VERSION` stays 2). The drawing side is in `ue5/STATUS.md`.
+
+- `ksp/parts/part_shading.hpp`: `PhysicsGlobals.GetBlackBodyRadiation` (the gradient of the game's prefab), the edge highlight of
+  `TemperatureGauge.GaugeUpdate`, and the highlighter's brightness limit of `Part.cs`. `ksp/host/part_shading_host.hpp` puts them
+  in the snapshot; `game_host.cpp` has one include and one call.
+- Gate: `core/testdata/wpue10d/part_colors.csv`, 57 heat rows and 28 edge rows written by `core/tools/wpue10d/ref_part_colors.py`
+  from the C# and `harness/golden/serialized/physicsglobals.serialized.json` (not from the port). Compared bit for bit: 0 ULP.
+  A second case heats one part of a craft on the pad and reads the colours back from the snapshot (it needs `GameData/Squad` and
+  returns early without it).
+- `_BurnColor` is never set anywhere in the decompiled C#, so nothing is served for it: it stays the material's value.
+- Not done: the mouse-over highlight (the host has no pointer state), `ModuleJettison`'s clearing of the colour on a jettisoned
+  shroud, and the outline post effect of `HighlightingSystem`. The new fields are not part of the snapshot hash. The gradient is
+  evaluated by the existing port of Unity's native `Gradient.Evaluate` (`pqs_mods_color.hpp`).

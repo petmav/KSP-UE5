@@ -23,7 +23,7 @@ namespace
 	constexpr double SunLux = 10.0;                  // UKspSkyView's sun
 	constexpr double SunUnit = SunLux / UE_DOUBLE_PI;   // radiance of the game's colour value 1
 	constexpr double AmbientRadiance = 0.1;          // MPC_Ksp's Ambient
-	constexpr double Radius = 50.0;                  // /Engine/BasicShapes/Sphere
+	constexpr double Radius = 50.0;                  // of the drawn ball
 	constexpr double Distance = 160.0, Fov = 45.0;
 
 	struct FShadeCase
@@ -49,8 +49,15 @@ namespace
 		int32 Count = 0, Over = 0;
 		double Sum = 0.0, Max = 0.0;
 		TArray<double> All;
-		void Add(double E)
+		double Signed = 0.0;
+		FString Worst;
+		void Add(double E, double S, const FString& Where)
 		{
+			Signed += S;
+			if (E > Max)
+			{
+				Worst = Where;
+			}
 			++Count;
 			Sum += E;
 			Max = FMath::Max(Max, E);
@@ -121,10 +128,16 @@ namespace
 		{
 			Ball = Test.World->SpawnActor<AStaticMeshActor>();
 			Ball->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
-			Ball->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+			// the reference below is that of a true sphere: the finest sphere the engine ships (the basic shape's outline is
+			// coarse enough to move N.V by several hundredths near the silhouette)
+			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/EditorMeshes/EditorSphere.EditorSphere"));
+			Ball->GetStaticMeshComponent()->SetStaticMesh(Mesh);
+			Ball->SetActorScale3D(FVector(Radius / Mesh->GetBounds().BoxExtent.X));
 			Sun = Test.World->SpawnActor<ADirectionalLight>();
 			Sun->SetMobility(EComponentMobility::Movable);
 			Sun->GetLightComponent()->SetIntensity(float(SunLux));
+			CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent())->SetDynamicShadowDistanceMovableLight(600.0f);
+			Sun->GetLightComponent()->SetCastShadows(false);
 			Collection = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Ksp/Materials/MPC_Ksp.MPC_Ksp"));
 			Shot = MakeUnique<FKspShot>(Test.World);
 		}
@@ -237,25 +250,28 @@ bool FKspPartsShaderFormulaTest::RunTest(const FString& Parameters)
 				const double Error = FMath::Max3(FMath::Abs(Shown(Got.R) - 255.0 * Want.X), FMath::Abs(Shown(Got.G) - 255.0 * Want.Y),
 					FMath::Abs(Shown(Got.B) - 255.0 * Want.Z));
 				const double NdotL = FVector::DotProduct(N, L);
+				const double Signed = (Shown(Got.R) - 255.0 * Want.X + Shown(Got.G) - 255.0 * Want.Y + Shown(Got.B) - 255.0 * Want.Z) / 3.0;
+				const FString Where = FString::Printf(TEXT("N.L %.3f N.V %.3f drawn %.1f %.1f %.1f want %.1f %.1f %.1f"), NdotL, FVector::DotProduct(N, V),
+					Shown(Got.R), Shown(Got.G), Shown(Got.B), 255.0 * Want.X, 255.0 * Want.Y, 255.0 * Want.Z);
 				if (NdotL > 0.2)
 				{
-					Lit.Add(Error);
+					Lit.Add(Error, Signed, Where);
 				}
 				else if (NdotL > 0.03)
 				{
-					Grazing.Add(Error);
+					Grazing.Add(Error, Signed, Where);
 				}
 				else if (NdotL < -0.05)
 				{
-					Unlit.Add(Error);
+					Unlit.Add(Error, Signed, Where);
 				}
 				if (Case.bCheckSpecular && Spec > 0.2)
 				{
-					Centre.Add(Error);
+					Centre.Add(Error, Signed, Where);
 				}
 				else if (Case.bCheckSpecular && Spec > 0.02)
 				{
-					Edge.Add(Error);
+					Edge.Add(Error, Signed, Where);
 				}
 			}
 		}
@@ -267,15 +283,21 @@ bool FKspPartsShaderFormulaTest::RunTest(const FString& Parameters)
 				return;
 			}
 			const double P99 = Region.P99();
-			AddInfo(FString::Printf(TEXT("%s, %s: %d pixels, mean %.2f, p99 %.2f, max %.2f (of 255)"), Case.Name, Name, Region.Count, Region.Mean(), P99, Region.Max));
+			AddInfo(FString::Printf(TEXT("%s, %s: %d pixels, mean %.2f, p99 %.2f, max %.2f (of 255), signed %.2f; worst: %s"), Case.Name, Name, Region.Count, Region.Mean(), P99, Region.Max,
+				Region.Signed / Region.Count, *Region.Worst));
 			TestTrue(FString::Printf(TEXT("%s, %s: mean %.2f <= %.1f"), Case.Name, Name, Region.Mean(), MeanLimit), Region.Mean() <= MeanLimit);
 			TestTrue(FString::Printf(TEXT("%s, %s: p99 %.2f <= %.1f"), Case.Name, Name, P99, P99Limit), P99 <= P99Limit);
 		};
-		Check(TEXT("lit"), Lit, 2.0, 6.0);
-		Check(TEXT("grazing"), Grazing, 4.0, 10.0);
-		Check(TEXT("unlit"), Unlit, 2.0, 4.0);
-		Check(TEXT("highlight centre"), Centre, 3.0, 8.0);
-		Check(TEXT("highlight edge"), Edge, 3.0, 8.0);
+		// Set from measurement on the development machine (worst case of all nine: mean 1.6, 99th percentile 4.2), with room for another
+		// renderer's dither and precision.  The rim on the unlit side is apart: there it is the whole of the picture's change,
+		// and it rises by about 5 of 255 per degree of normal at the edge of the measured region, so the flat normal map's
+		// 128/255 and the interpolated mesh normals show (measured mean 2.5, 99th percentile 4.3).
+		const bool bRim = Case.Rim.A > 0.0f;
+		Check(TEXT("lit"), Lit, 2.0, 5.0);
+		Check(TEXT("grazing"), Grazing, 2.5, 4.0);
+		Check(TEXT("unlit"), Unlit, bRim ? 3.5 : 1.0, bRim ? 6.0 : 1.0);
+		Check(TEXT("highlight centre"), Centre, 2.5, 5.5);
+		Check(TEXT("highlight edge"), Edge, 2.5, 5.5);
 		TestTrue(FString::Printf(TEXT("%s: the sphere is drawn"), Case.Name), Lit.Count > 10000);
 		if (Case.bCheckSpecular)
 		{
@@ -289,13 +311,20 @@ bool FKspPartsShaderFormulaTest::RunTest(const FString& Parameters)
 		const FVector L = Case.Sun.GetSafeNormal();
 		World.SetSun(Case.Sun);
 		World.Ball->GetStaticMeshComponent()->SetMaterial(0, World.Material(Case));
+		World.Sun->GetLightComponent()->SetCastShadows(true);
+		// the last case above left its colours on the ball
+		FKspPartInstance Instance;
+		Instance.Nodes.Add(World.Ball->GetStaticMeshComponent());
+		Instance.TemperatureColor = FLinearColor(-1.0f, 0.0f, 0.0f, 0.0f);
+		KspPartModel::SetColours(Instance, Case.Temperature, Case.Rim, Case.RimFalloff);
 		AStaticMeshActor* Blocker = World.Test.World->SpawnActor<AStaticMeshActor>();
 		Blocker->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 		Blocker->GetStaticMeshComponent()->SetStaticMesh(World.Ball->GetStaticMeshComponent()->GetStaticMesh());
-		Blocker->SetActorScale3D(FVector(0.2));
-		Blocker->SetActorLocation(L * (Radius + 40.0));
+		Blocker->SetActorScale3D(World.Ball->GetActorScale3D() * 0.3);
+		Blocker->SetActorLocation(L * (Radius + 45.0));
 		const TArray<FLinearColor> Pixels = World.Shot->Take(World.Test.World, FVector(-Distance, 0.0, 0.0), FRotator::ZeroRotator, Fov);
 		// the point of the big ball straight below the blocker, projected into the picture
+		World.Shot->SavePng(FPaths::Combine(PictureDir, TEXT("shadow.png")));
 		const FVector P = L * Radius, D = P - FVector(-Distance, 0.0, 0.0);
 		const double TanV = FMath::Tan(FMath::DegreesToRadians(Fov) * 0.5), TanH = TanV * FKspShot::Width / FKspShot::Height;
 		const int32 X = int32((D.Y / D.X / TanH + 1.0) * 0.5 * FKspShot::Width), Y = int32((1.0 - D.Z / D.X / TanV) * 0.5 * FKspShot::Height);

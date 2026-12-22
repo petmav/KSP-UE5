@@ -980,3 +980,47 @@ Not done in this package: a rendered run, frame times on the graphics card and s
 `.modules` files and the `NetCore` module. Building `KspCoreBridge`, `KspShell`, `KspUi`, `KspUe5` and `KspUe5Editor` with `-Module` one at
 a time succeeds. The cause was not found (UBT's `git status` of the engine tree times out in the same log). Nothing under the engine
 folder was changed. With other builds on the machine `KspShell` took 27 minutes (UBA killing compiles for memory).
+
+## Part shading: the game's own formulas (WP-UE-10d, branch `wpue10d`)
+
+The part masters were a stand-in (this engine's lit model fed with the textures). `M_KspOpaque`, `M_KspMasked` and
+`M_KspTranslucent` now compute what KSP's part shaders compute, in the game's gamma space: Lambert plus the Blinn-Phong highlight
+(power `_Shininess * 128`, strength from the diffuse texture's alpha and `_SpecColor`), the rim term, the temperature colour and the
+emissive map. Per-shader differences (vertex colour, cutoff, translucency, light wrap) are flags in `KspPartAssets.cpp`'s table.
+The formulas were written in our own words from the shaders of the unmodded game; no shader text is in the repository.
+
+Sun shadows are kept: the material stays lit. The value in shadow goes to Emissive and the base colour is solved so that this
+engine's Lambert times the sun gives the difference, so a shadowed point shows the ambient term alone and a lit one the formula.
+
+Heat glow and the temperature gauge's edge highlight reach the materials as custom primitive data (0-3 temperature colour, 4-7 rim
+colour, 8 falloff), written by `KspPartModel::SetColours` when a value changes. No material instance per part.
+
+`KspUe5.Parts.ShaderFormula` (needs `-Render`) draws a sphere with known parameters and compares every pixel with the formula
+evaluated in C++ in the test. Sun shadows are off for these cases (a sphere has none in the formula); one more case puts a small
+ball between the sun and the sphere. Measured, of 255, over nine cases (lit, grazing sun, `_Shininess` 0.078, no highlight, heat
+glow, highlight rim, emissive, cutoff):
+
+| region | mean | 99th percentile | max |
+|---|---|---|---|
+| lit | 0.75 to 1.21 | 1.75 to 3.38 | 4.91 |
+| grazing (N.L 0.03 to 0.2) | 0.75 to 1.54 | 1.38 to 2.33 | 2.78 |
+| unlit side | 0.04 to 0.09 | 0.04 to 0.09 | 0.09 |
+| unlit side with a highlight rim | 2.50 | 4.27 | 4.96 |
+| highlight centre and edge | 1.12 to 1.61 | 2.69 to 4.20 | 4.91 |
+| point in the sun's shadow | 37.4 against 37.3 | | |
+
+The lit side reads 0.4 to 1.1 darker than the formula on average. The rim on the unlit side rises by about 5 per degree of normal
+at the edge of the measured region, so the flat normal map and the interpolated mesh normals show there. Pixels with N.V below 0.2
+are not compared: there the mesh's outline, not the shader, decides.
+
+What differs from the game:
+
+- Underwater fog is not drawn.
+- `KSP/Bumped Specular (Mapped)` is approximated with this engine's roughness model: no reflection probes, and
+  `_SpecularAmbientBoost*` (set by `DynamicAmbientLight`) is not applied. It is not in the comparison above.
+- Translucent parts: one pass blended in this engine's linear space (the game has a depth-only pass first and blends in gamma
+  space). Not in the comparison above.
+- Lights other than the sun (engine lights, lamps) see the solved base colour, which is not the texture's colour on surfaces
+  facing the sun.
+- With shadows on, this engine's shadow map softens the sphere's own terminator; with a 600 cm shadow distance in the test the
+  grazing region read 4.7 darker on average (mean error 6.2).
