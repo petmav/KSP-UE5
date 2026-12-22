@@ -139,7 +139,7 @@ void MissionSystem::SetTestMode(bool value) {
     MissionsUtils::Paths::isTestMode = value;
 }
 
-// MissionSystem.cs:88
+// MissionSystem.cs:87
 void MissionSystem::OnAwake() {
     if (Instance != nullptr && Instance != this) return;  // Object.Destroy(this)
     Instance = this;
@@ -177,12 +177,12 @@ void MissionSystem::OnAwake() {
     }
 }
 
-// MissionSystem.cs:137
+// MissionSystem.cs:133
 void MissionSystem::Update() {
     if (IsActive && Instance != nullptr && HighLogic::LoadedSceneHasPlanetarium()) UpdateMissions();
 }
 
-// MissionSystem.cs:145
+// MissionSystem.cs:141
 void MissionSystem::OnDestroy() {
     Game* game = HighLogic::CurrentGame();
     if (game != nullptr && (game->Mode == Game::Modes::MISSION || game->Mode == Game::Modes::MISSION_BUILDER))
@@ -195,7 +195,7 @@ void MissionSystem::OnDestroy() {
     GE::onGameSceneLoadRequested.Remove(this, &MissionSystem::onGameSceneLoadRequested);
 }
 
-// MissionSystem.cs:164
+// MissionSystem.cs:158
 bool MissionSystem::AddMission(const std::shared_ptr<MissionFileInfo>& missionInfo) {
     try {
         Mission* mission = LoadMission(missionInfo, false, true);
@@ -213,7 +213,7 @@ bool MissionSystem::AddMission(const std::shared_ptr<MissionFileInfo>& missionIn
     }
 }
 
-// MissionSystem.cs:183
+// MissionSystem.cs:178
 Mission* MissionSystem::LoadMission(const std::shared_ptr<MissionFileInfo>& missionInfo, bool loadSavedMission, bool initMission, bool simple) {
     RemoveMissonObject(*missionInfo);
     auto owned = std::make_unique<Mission>(missionInfo);
@@ -248,7 +248,7 @@ Mission* MissionSystem::LoadMission(const std::shared_ptr<MissionFileInfo>& miss
     return nullptr;
 }
 
-// MissionSystem.cs:228
+// MissionSystem.cs:224
 const ConfigNode* MissionSystem::extractmissionNode(const ConfigNode& node) {
     const ConfigNode* configNode = nullptr;
     if (node.HasNode("GAME")) {
@@ -268,7 +268,7 @@ const ConfigNode* MissionSystem::extractmissionNode(const ConfigNode& node) {
     return configNode;
 }
 
-// MissionSystem.cs:320
+// MissionSystem.cs:305
 Enumerator MissionSystem::SetupMissionGame(std::shared_ptr<MissionFileInfo> missionInfo, bool playMission, bool testMode, std::function<void()> onSuccess,
                                            std::function<void()> onFail, std::string overrideSaveFile, bool trackingStation) {
     bool planetariumTimePaused = false;
@@ -434,7 +434,7 @@ void MissionSystem::TakeMissionToStart(Mission& mission) {
     }
 }
 
-// MissionSystem.cs:545
+// MissionSystem.cs:533
 CelestialBody* MissionSystem::GetFlightStateActiveBody(Mission& newMission) {
     VesselSituation* situation = newMission.GetVesselSituationByVesselID(newMission.situation->startVesselID);
     if (situation != nullptr && situation->location) {
@@ -451,7 +451,7 @@ CelestialBody* MissionSystem::GetFlightStateActiveBody(Mission& newMission) {
     return FlightGlobals::GetHomeBody();
 }
 
-// MissionSystem.cs:571
+// MissionSystem.cs:558
 void MissionSystem::SetupCraftSaveFiles(const MissionFileInfo& missionInfo) {
     for (const char* facility : {"VAB/", "SPH/"}) {
         const std::string path = missionInfo.ShipFolderPath() + facility;
@@ -478,7 +478,7 @@ void MissionSystem::SetupCraftSaveFiles(const MissionFileInfo& missionInfo) {
     }
 }
 
-// MissionSystem.cs:634
+// MissionSystem.cs:617
 void MissionSystem::GenerateBriefingDialogNode(Mission& newMission) {
     if (!newMission.situation->showBriefing) return;
     MENode* mENode = MENode::Spawn(&newMission);
@@ -500,7 +500,7 @@ void MissionSystem::GenerateBriefingDialogNode(Mission& newMission) {
     // else gameObject.DestroyGameObject(): the node stays owned by the mission, outside its node list
 }
 
-// MissionSystem.cs:660
+// MissionSystem.cs:644
 void MissionSystem::CheckFireBriefingDialog(Mission& mission, bool chckMissionStarted) {
     if (!mission.situation->showBriefing || ((!chckMissionStarted || mission.isStarted()) && chckMissionStarted) || mission.startNode()->dockedNodes.empty())
         return;
@@ -512,7 +512,7 @@ void MissionSystem::CheckFireBriefingDialog(Mission& mission, bool chckMissionSt
     }
 }
 
-// MissionSystem.cs:683
+// MissionSystem.cs:668
 void MissionSystem::SetupMissionParameters(Mission& mission) {
     Game* game = HighLogic::CurrentGame();
     if (game == nullptr || !game->Parameters) throw NullReferenceException("HighLogic.CurrentGame.Parameters");
@@ -527,7 +527,7 @@ void MissionSystem::SetupMissionParameters(Mission& mission) {
     p.Difficulty.AutoHireCrews = mission.situation->autoGenerateCrew;
 }
 
-// MissionSystem.cs:694
+// MissionSystem.cs:679
 Enumerator MissionSystem::SetupFlight(Mission& mission, bool trackingStation, std::function<void(Mission&)> onCompleted,
                                       std::function<void(Mission&, const std::string&)> onFailed) {
     const std::string message;
@@ -622,7 +622,7 @@ Enumerator MissionSystem::SetupFlight(Mission& mission, bool trackingStation, st
     co_yield YieldInstruction::Null();
 }
 
-// MissionSystem.cs:836
+// MissionSystem.cs:809
 void MissionSystem::ConstructShip(VesselSituation& vesselSituation, Mission& newMission, bool instantiateVessel) {
     using Start = Contracts::Lite::PreBuiltVesselSituation::StartSituation;
     log::Info("[MissionSystem]: Constructing Ship (" + Loc::Format(vesselSituation.vesselName) + ")");
@@ -822,7 +822,7 @@ void MissionSystem::ToggleVesselComponents(Vessel& vessel, bool toggleValue) {
     if (SpawnEnv::toggleVesselComponents) SpawnEnv::toggleVesselComponents(vessel, toggleValue);
 }
 
-// MissionSystem.cs:1301
+// MissionSystem.cs:1302
 void MissionSystem::setVesselOrbit(Vessel& vessel) {
     FlightGlobals::overrideOrbit = true;
     HighLogic::Scheduler().StartCoroutine([]() -> Enumerator {
@@ -877,7 +877,7 @@ void MissionSystem::setBodyRotation(CelestialBody& body, bool& resetCBRequired, 
     }
 }
 
-// MissionSystem.cs:1378
+// MissionSystem.cs:1382
 void MissionSystem::ValidateCrewAssignments(Mission& mission) {
     KerbalRoster* roster = mission.situation->crewRoster.get();
     for (VesselSituation* s : mission.GetAllVesselSituations()) {
@@ -903,7 +903,7 @@ void MissionSystem::ValidateCrewAssignments(Mission& mission) {
     }
 }
 
-// MissionSystem.cs:1431 (UpdateMission is not called on a mission that has ended: DoEndMissionActions runs once)
+// MissionSystem.cs:1422 (UpdateMission is not called on a mission that has ended: DoEndMissionActions runs once)
 void MissionSystem::UpdateMissions() {
     for (size_t i = 0; i < missions.size(); ++i) {
         Mission* mission = missions[i];
@@ -911,12 +911,12 @@ void MissionSystem::UpdateMissions() {
     }
 }
 
-// MissionSystem.cs:1443
+// MissionSystem.cs:1434
 void MissionSystem::OnLoad(ConfigNode& node) {
     HighLogic::Scheduler().StartCoroutine(OnLoadRoutine(node.CreateCopy()), owner_);
 }
 
-// MissionSystem.cs:1449
+// MissionSystem.cs:1439
 Enumerator MissionSystem::OnLoadRoutine(ConfigNode::NodePtr node) {
     co_yield YieldInstruction::Null();
     save_detail::TryGetEnum(*node, "cameraLockOptions", cameraLockOptions_, MissionCameraLockOptions::NoChange);
@@ -954,7 +954,7 @@ Enumerator MissionSystem::OnLoadRoutine(ConfigNode::NodePtr node) {
     GE::Mission::onMissionsLoaded.Fire();
 }
 
-// MissionSystem.cs:1503
+// MissionSystem.cs:1496
 void MissionSystem::OnSave(ConfigNode& node) {
     ConfigNode* configNode = node.AddNode("MISSIONS");
     for (Mission* m : missions) m->Save(*configNode->AddNode("MISSION"));
@@ -962,7 +962,7 @@ void MissionSystem::OnSave(ConfigNode& node) {
     node.AddValue("cameraLockMode", dotnet::EnumToString(cameraLockMode_));
 }
 
-// MissionSystem.cs:1516
+// MissionSystem.cs:1509
 void MissionSystem::CreateCheckpoint(MENode& node, bool addUTStamp) {
     if (!MissionsEnvironment::MakingHistoryInstalled()) return;
     for (auto& group : node.testGroups)
@@ -986,13 +986,13 @@ void MissionSystem::CreateCheckpoint(MENode& node, bool addUTStamp) {
     if (status == ClearToSaveStatus::CLEAR) GamePersistence::SaveGame(game, "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
 }
 
-// MissionSystem.cs:1561
+// MissionSystem.cs:1549
 void MissionSystem::onGameSceneLoadRequested(GameScenes) { IsActive = false; }
 
-// MissionSystem.cs:1566
+// MissionSystem.cs:1554
 void MissionSystem::onMissionStarted(Mission*) { log::Info("[MissionSystem]: Mission Started - MissionSystem"); }
 
-// MissionSystem.cs:1571
+// MissionSystem.cs:1559
 void MissionSystem::onMissionEnded(Mission* mission) {
     DisplayMissionEndMessage(*mission);
     if (!IsTestMode) {
@@ -1001,7 +1001,7 @@ void MissionSystem::onMissionEnded(Mission* mission) {
     }
 }
 
-// MissionSystem.cs:1581
+// MissionSystem.cs:1569
 void MissionSystem::onMissionNodeChanged(Mission* mission, events::GameEvents::FromToAction<MENode*, MENode*> nodeChanges) {
     if (settings::LogNodeActivations()) {
         log::Info("[MissionSystem]: Node Changed in Mission: " + Loc::Format(mission->title()));
@@ -1011,7 +1011,7 @@ void MissionSystem::onMissionNodeChanged(Mission* mission, events::GameEvents::F
     if (IsTestMode && settings::TestAutomaticCheckpoints()) CreateCheckpoint(*nodeChanges.to);
 }
 
-// MissionSystem.cs:1595
+// MissionSystem.cs:1583
 void MissionSystem::onVesselLoaded(Vessel* v) {
     if (!v->isEVA() || v->GetDiscoveryInfo().Level() == DiscoveryLevels::Owned) return;
     if (v->loaded) {
@@ -1025,7 +1025,7 @@ void MissionSystem::onVesselLoaded(Vessel* v) {
     if (discoveryLevels != static_cast<int>(DiscoveryLevels::Owned)) protoVessel->discoveryInfo->SetValue("state", "-1", true);
 }
 
-// MissionSystem.cs:1642
+// MissionSystem.cs:1609
 void MissionSystem::DisplayMissionEndMessage() {
     for (Mission* m : missions) {
         if (m->isEnded()) {
@@ -1035,18 +1035,18 @@ void MissionSystem::DisplayMissionEndMessage() {
     }
 }
 
-// MissionSystem.cs:1661
+// MissionSystem.cs:1629
 void MissionSystem::DisplayMissionEndMessage(Mission& finishedMission) {
     log::Info("[MissionSystem]: Mission Finished - " + finishedMission.gameObjectName);
     if (Env::missionEndDialog) Env::missionEndDialog(finishedMission);
 }
 
-// MissionSystem.cs:1667
+// MissionSystem.cs:1635
 bool MissionSystem::HasFinishedMission() {
     return std::any_of(missions.begin(), missions.end(), [](Mission* m) { return m->isEnded(); });
 }
 
-// MissionSystem.cs:1681
+// MissionSystem.cs:1650
 void MissionSystem::RemoveMissionObjects(bool removeAll) {
     // MissionEditorLogic.Instance's mission: MissionsEnvironment::editorMission
     Mission* editorMission = MissionsEnvironment::editorMission ? MissionsEnvironment::editorMission() : nullptr;
@@ -1061,7 +1061,7 @@ void MissionSystem::RemoveMissionObjects(bool removeAll) {
     }
 }
 
-// MissionSystem.cs:1697
+// MissionSystem.cs:1667
 void MissionSystem::RemoveMissonObject(const MissionFileInfo& fileInfo) {
     for (int num = static_cast<int>(missionObjects.size()) - 1; num >= 0; --num) {
         Mission* component = missionObjects[static_cast<size_t>(num)].get();
@@ -1072,12 +1072,12 @@ void MissionSystem::RemoveMissonObject(const MissionFileInfo& fileInfo) {
     }
 }
 
-// MissionSystem.cs:1717
+// MissionSystem.cs:1684
 void MissionSystem::SetLockedCamera(Mission* mission, MissionCameraModeOptions newCameraMode, MissionCameraLockOptions newCameraLock) {
     if (Instance != nullptr) Instance->UpdateLockedCameraSettings(mission, newCameraMode, newCameraLock);
 }
 
-// MissionSystem.cs:1725
+// MissionSystem.cs:1692
 void MissionSystem::UpdateLockedCameraSettings(Mission* mission, MissionCameraModeOptions newCameraMode, MissionCameraLockOptions newCameraLock) {
     for (Mission* m : missions) {
         if (mission != nullptr && !(m->id() == mission->id())) {
@@ -1102,7 +1102,7 @@ void MissionSystem::UpdateLockedCameraSettings(Mission* mission, MissionCameraMo
     }
 }
 
-// MissionSystem.cs:1759
+// MissionSystem.cs:1741
 bool MissionSystem::AllowCameraSwitch(MissionCameraMode newCameraMode) {
     if (Instance == nullptr || !MissionsEnvironment::MakingHistoryInstalled()) return true;
     const bool unlocked = Instance->cameraLockOptions_ == MissionCameraLockOptions::NoChange || Instance->cameraLockOptions_ == MissionCameraLockOptions::Unlock;
@@ -1115,7 +1115,7 @@ bool MissionSystem::AllowCameraSwitch(MissionCameraMode newCameraMode) {
     }
 }
 
-// MissionSystem.cs:1776
+// MissionSystem.cs:1769
 void MissionSystem::EnforceCameraModeAndLocks() {
     if (Instance == nullptr || !MissionsEnvironment::MakingHistoryInstalled()) return;
     const std::optional<MissionCameraMode> current = Env::cameraMode ? Env::cameraMode() : std::nullopt;
@@ -1131,7 +1131,7 @@ void MissionSystem::EnforceCameraModeAndLocks() {
     if (Instance->cameraLockMode_ == MissionCameraModeOptions::IVA) enforce(MissionCameraMode::IVA);
 }
 
-// MissionSystem.cs:1801
+// MissionSystem.cs:1802
 void MissionSystem::ClearCameraModeAndLocks() {
     Instance->cameraLockMode_ = MissionCameraModeOptions::NoChange;
     Instance->cameraLockOptions_ = MissionCameraLockOptions::NoChange;

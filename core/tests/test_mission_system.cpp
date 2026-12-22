@@ -289,7 +289,7 @@ TEST_CASE("WP-54d MissionSystem.UpdateMissions: DoEndMissionActions runs once (U
         CHECK(finished.count - before == 1);
         CHECK(dialogs == 1);
         CHECK(Sys::HasFinishedMission());
-        // the C# guard is MissionSystem's (MissionSystem.cs:1431), not Mission's
+        // the C# guard is MissionSystem's (MissionSystem.cs:1422), not Mission's
         for (int i = 0; i < 3; ++i) mission->UpdateMission();
         CHECK(finished.count - before == 4);
         Sys::missions.clear();

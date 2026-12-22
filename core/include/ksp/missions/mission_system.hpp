@@ -94,57 +94,57 @@ public:
     MissionCameraLockOptions CameraLockOptions() const { return cameraLockOptions_; }  // :86
     static void SetTestMode(bool value);
 
-    void OnAwake() override;                                              // :88
-    void Update();                                                        // :137
-    void OnDestroy();                                                     // :145
-    bool AddMission(const std::shared_ptr<MissionFileInfo>& missionInfo); // :164
-    // :183 (nullptr when the file is missing or does not load); the mission is owned by missionObjects
+    void OnAwake() override;                                              // :87
+    void Update();                                                        // :133
+    void OnDestroy();                                                     // :141
+    bool AddMission(const std::shared_ptr<MissionFileInfo>& missionInfo); // :158
+    // :178 (nullptr when the file is missing or does not load); the mission is owned by missionObjects
     static Mission* LoadMission(const std::shared_ptr<MissionFileInfo>& missionInfo, bool loadSavedMission = false, bool initMission = false, bool simple = false);
-    static const ConfigNode* extractmissionNode(const ConfigNode& node);  // :228
-    // :320
+    static const ConfigNode* extractmissionNode(const ConfigNode& node);  // :224
+    // :305
     Enumerator SetupMissionGame(std::shared_ptr<MissionFileInfo> missionInfo, bool playMission, bool testMode, std::function<void()> onSuccess = nullptr,
                                 std::function<void()> onFail = nullptr, std::string overrideSaveFile = "", bool trackingStation = false);
-    CelestialBody* GetFlightStateActiveBody(Mission& newMission);        // :545
-    void SetupCraftSaveFiles(const MissionFileInfo& missionInfo);        // :571
-    void GenerateBriefingDialogNode(Mission& newMission);                // :634
-    void CheckFireBriefingDialog(Mission& mission, bool chckMissionStarted);  // :660
-    static void SetupMissionParameters(Mission& mission);                // :683
-    // :694
+    CelestialBody* GetFlightStateActiveBody(Mission& newMission);        // :533
+    void SetupCraftSaveFiles(const MissionFileInfo& missionInfo);        // :558
+    void GenerateBriefingDialogNode(Mission& newMission);                // :617
+    void CheckFireBriefingDialog(Mission& mission, bool chckMissionStarted);  // :644
+    static void SetupMissionParameters(Mission& mission);                // :668
+    // :679
     Enumerator SetupFlight(Mission& mission, bool trackingStation = false, std::function<void(Mission&)> onCompleted = nullptr,
                            std::function<void(Mission&, const std::string&)> onFailed = nullptr);
-    void ConstructShip(VesselSituation& vesselSituation, Mission& newMission, bool instantiateVessel);  // :836 (no yield before its end: a function)
+    void ConstructShip(VesselSituation& vesselSituation, Mission& newMission, bool instantiateVessel);  // :809 (no yield before its end: a function)
     static void ToggleVesselComponents(Vessel& vessel, bool toggleValue);  // :1276
-    void setVesselOrbit(Vessel& vessel);                                  // :1301
+    void setVesselOrbit(Vessel& vessel);                                  // :1302
     static void setVesselOrbitPosition(Vessel& vessel);                   // :1312
     static void setBodyRotation(CelestialBody& body, bool& resetCBRequired, bool& originalCBInverseRotation);  // :1333
-    void ValidateCrewAssignments(Mission& mission);                       // :1378
-    void UpdateMissions();                                                // :1431
-    void OnLoad(ConfigNode& node) override;                               // :1443
-    void OnSave(ConfigNode& node) override;                               // :1503
-    static void CreateCheckpoint(MENode& node, bool addUTStamp = false);  // :1516
-    static void DisplayMissionEndMessage();                               // :1642
-    static void DisplayMissionEndMessage(Mission& finishedMission);       // :1661
-    static bool HasFinishedMission();                                     // :1667
-    static void RemoveMissionObjects(bool removeAll = false);             // :1681
-    static void RemoveMissonObject(const MissionFileInfo& fileInfo);      // :1697
+    void ValidateCrewAssignments(Mission& mission);                       // :1382
+    void UpdateMissions();                                                // :1422
+    void OnLoad(ConfigNode& node) override;                               // :1434
+    void OnSave(ConfigNode& node) override;                               // :1496
+    static void CreateCheckpoint(MENode& node, bool addUTStamp = false);  // :1509
+    static void DisplayMissionEndMessage();                               // :1609
+    static void DisplayMissionEndMessage(Mission& finishedMission);       // :1629
+    static bool HasFinishedMission();                                     // :1635
+    static void RemoveMissionObjects(bool removeAll = false);             // :1650
+    static void RemoveMissonObject(const MissionFileInfo& fileInfo);      // :1667
     static void TakeMissionToStart(Mission& mission);                     // missionToStart = newMission
-    static void SetLockedCamera(Mission* mission, MissionCameraModeOptions newCameraMode, MissionCameraLockOptions newCameraLock);  // :1717
-    static bool AllowCameraSwitch(MissionCameraMode newCameraMode);       // :1759
-    static void EnforceCameraModeAndLocks();                              // :1776
+    static void SetLockedCamera(Mission* mission, MissionCameraModeOptions newCameraMode, MissionCameraLockOptions newCameraLock);  // :1684
+    static bool AllowCameraSwitch(MissionCameraMode newCameraMode);       // :1741
+    static void EnforceCameraModeAndLocks();                              // :1769
     // ScenarioModuleFactory "MissionSystem" and the MissionsEnvironment seams that name MissionSystem (MissionsUtils::Paths::isTestMode,
     // missionSystemActive, checkFireBriefingDialog, setLockedCamera, toStart objects, HighLogic::removeMission*)
     static void Register();
     static void ResetStatics();
 
 private:
-    void UpdateLockedCameraSettings(Mission* mission, MissionCameraModeOptions newCameraMode, MissionCameraLockOptions newCameraLock);  // :1725
-    static void ClearCameraModeAndLocks();                                // :1801
-    Enumerator OnLoadRoutine(ConfigNode::NodePtr node);                   // :1449
-    void onGameSceneLoadRequested(GameScenes scene);                      // :1561
-    void onMissionStarted(Mission* mission);                              // :1566
-    void onMissionEnded(Mission* mission);                                // :1571
-    void onMissionNodeChanged(Mission* mission, events::GameEvents::FromToAction<MENode*, MENode*> nodeChanges);  // :1581
-    void onVesselLoaded(Vessel* v);                                       // :1595
+    void UpdateLockedCameraSettings(Mission* mission, MissionCameraModeOptions newCameraMode, MissionCameraLockOptions newCameraLock);  // :1692
+    static void ClearCameraModeAndLocks();                                // :1802
+    Enumerator OnLoadRoutine(ConfigNode::NodePtr node);                   // :1439
+    void onGameSceneLoadRequested(GameScenes scene);                      // :1549
+    void onMissionStarted(Mission* mission);                              // :1554
+    void onMissionEnded(Mission* mission);                                // :1559
+    void onMissionNodeChanged(Mission* mission, events::GameEvents::FromToAction<MENode*, MENode*> nodeChanges);  // :1569
+    void onVesselLoaded(Vessel* v);                                       // :1583
 
     MissionCameraModeOptions cameraLockMode_ = MissionCameraModeOptions::NoChange;          // :39
     MissionCameraLockOptions cameraLockOptions_ = MissionCameraLockOptions::Unlock;         // :41
