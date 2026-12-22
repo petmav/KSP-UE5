@@ -256,6 +256,18 @@ const FKspSkyMaterial* UKspSkyAssets::Material(const FString& File)
 		if (Pair.Value->AsObject()->TryGetStringField(TEXT("texture"), Path))
 		{
 			Slot->Textures.Add(FString(Pair.Key), Path);
+			FVector4f& Tiling = Slot->Tilings.Add(FString(Pair.Key), FVector4f(1.0f, 1.0f, 0.0f, 0.0f));
+			const TArray<TSharedPtr<FJsonValue>>* Pairs = nullptr;
+			if (Pair.Value->AsObject()->TryGetArrayField(TEXT("scale"), Pairs) && Pairs->Num() == 2)
+			{
+				Tiling.X = float((*Pairs)[0]->AsNumber());
+				Tiling.Y = float((*Pairs)[1]->AsNumber());
+			}
+			if (Pair.Value->AsObject()->TryGetArrayField(TEXT("offset"), Pairs) && Pairs->Num() == 2)
+			{
+				Tiling.Z = float((*Pairs)[0]->AsNumber());
+				Tiling.W = float((*Pairs)[1]->AsNumber());
+			}
 		}
 	}
 	return Slot.Get();
@@ -304,7 +316,17 @@ UStaticMesh* UKspSkyAssets::Mesh(const FString& File)
 	{
 		return Fail(TEXT("does not match its description"));
 	}
-	const uint32* Indices = reinterpret_cast<const uint32*>(Data.GetData() + IndexOffset);
+	UStaticMesh* Out = BuildMesh(Count, P, N, T, U, reinterpret_cast<const uint32*>(Data.GetData() + IndexOffset), IndexCount);
+	if (!Out)
+	{
+		return Fail(TEXT("could not be built"));
+	}
+	Slot = Out;
+	return Out;
+}
+
+UStaticMesh* UKspSkyAssets::BuildMesh(int32 Count, const float* P, const float* N, const float* T, const float* U, const uint32* Indices, int64 IndexCount)
+{
 	// Unity (x, y, z) -> UE (z, x, y), as FKspAxis::DirectionToUe
 	auto Axis = [](const float* V) { return FVector3f(V[2], V[0], V[1]); };
 
@@ -357,12 +379,7 @@ UStaticMesh* UKspSkyAssets::Mesh(const FString& File)
 	BuildParams.bFastBuild = true;
 	BuildParams.bMarkPackageDirty = false;
 	BuildParams.bCommitMeshDescription = false;
-	if (!Out->BuildFromMeshDescriptions({ &Description }, BuildParams))
-	{
-		return Fail(TEXT("could not be built"));
-	}
-	Slot = Out;
-	return Out;
+	return Out->BuildFromMeshDescriptions({ &Description }, BuildParams) ? Out : nullptr;
 }
 
 UTexture2D* UKspSkyAssets::Texture(const FString& File, bool bSrgb, bool bWrapV)

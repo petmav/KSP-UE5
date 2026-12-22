@@ -1,2 +1,3 @@
 - [Shell quirks (WP-20f)](feedback_shell_quirks.md) — heredocs with apostrophes fail; output hook elides lines; no git stash during builds; noisy timings
 - [Flight fixture lifecycle](project_flight_fixture_lifecycle.md) — PadScene lacks the module lifecycle; wp20d::StartModules gives KSP's cube weights and SAS
+- [Terrain scatter (WP-UE-11d)](project_scatter_wpue11d.md) — scene history changes last digits; PQS clock; build-order rule; places with each kind; shader facts

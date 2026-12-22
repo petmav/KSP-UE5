@@ -17,6 +17,7 @@
 #include "KspFx.h"
 #include "KspMapView.h"
 #include "KspPartAssets.h"
+#include "KspScatterView.h"
 #include "KspShell.h"
 #include "KspSkyView.h"
 #include "KspSkyAssets.h"
@@ -40,6 +41,10 @@ static TAutoConsoleVariable<int32> CVarKspSky(TEXT("ksp.Sky"), 1,
 	TEXT("The sky of the extracted game assets (scaled bodies, skybox, atmosphere). 0: the sunlight only. Read when a scene is built."));
 
 static TAutoConsoleVariable<int32> CVarKspScenery(TEXT("ksp.Scenery"), 1, TEXT("Draw the Kerbal Space Center from the extracted game assets."));
+
+static TAutoConsoleVariable<float> CVarKspScatter(TEXT("ksp.Scatter"), -1.0f,
+	TEXT("Trees, grass and rocks on the terrain. -1: as the game's setting PLANET_SCATTER says (off by default, as in KSP); 0: off; up to 1: on with this ")
+	TEXT("density (PLANET_SCATTER_FACTOR, KSP's default is 0.5). Read when a flight scene starts."));
 
 static TAutoConsoleVariable<int32> CVarKspDrawColliderProxies(TEXT("ksp.DrawColliderProxies"), 0,
 	TEXT("Draw the collider proxies of every loaded part as a debug overlay (a part without a readable model always shows them)."));
@@ -77,6 +82,11 @@ FKspGameConfig UKspSimSubsystem::DefaultGameConfig()
 void UKspSimSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
+	float Density = 0.0f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("KspScatter="), Density))
+	{
+		CVarKspScatter->Set(Density, ECVF_SetByCommandline);
+	}
 	FString Craft;
 	if (!FParse::Value(FCommandLine::Get(), TEXT("KspLaunch="), Craft))
 	{
@@ -210,6 +220,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	{
 		Ocean->Clear();
 	}
+	if (Scatter)
+	{
+		Scatter->Clear();
+	}
 	if (Sky)
 	{
 		Sky->Clear();
@@ -228,6 +242,7 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 
 bool UKspSimSubsystem::CompleteSceneLoad(int32 Scene)
 {
+	ApplyScatterSetting();
 	if (!Sim->SceneLoaded(Scene))
 	{
 		UE_LOG(LogKspShell, Error, TEXT("kspcore_scene_loaded(%d) failed: %s"), Scene, *FKspSim::LastError());
@@ -280,6 +295,12 @@ void UKspSimSubsystem::StopSim()
 	{
 		UE_LOG(LogKspShell, Log, TEXT("ocean: %s"), *Ocean->DescribeStats());
 		Ocean->Clear();
+	}
+	if (Scatter)
+	{
+		UE_LOG(LogKspShell, Log, TEXT("scatter: %s"), *Scatter->DescribeStats());
+		Scatter->Clear();
+		Scatter = nullptr;
 	}
 	if (Sky)
 	{
@@ -380,6 +401,7 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	if (RequestedScene >= 0 && !(SceneLoadHandler && SceneLoadHandler(RequestedScene)))
 	{
 		ReleaseSceneViews(false);
+		ApplyScatterSetting();
 		if (!Sim->SceneLoaded(RequestedScene))
 		{
 			UE_LOG(LogKspShell, Error, TEXT("kspcore_scene_loaded(%d) failed: %s"), RequestedScene, *FKspSim::LastError());
@@ -456,6 +478,37 @@ void UKspSimSubsystem::ApplyOcean()
 	}
 }
 
+void UKspSimSubsystem::ApplyScatterSetting()
+{
+	const float Density = CVarKspScatter.GetValueOnGameThread();
+	if (Density >= 0.0f)
+	{
+		FKspGame::SetSetting(TEXT("PLANET_SCATTER"), Density > 0.0f ? TEXT("True") : TEXT("False"));
+		if (Density > 0.0f)
+		{
+			FKspGame::SetSetting(TEXT("PLANET_SCATTER_FACTOR"), FString::SanitizeFloat(FMath::Min(Density, 1.0f)));
+		}
+	}
+}
+
+void UKspSimSubsystem::ApplyScatter()
+{
+	const FKspScatterState& State = Sim->Scatter();
+	if (State.bPresent && (!Scatter || Scatter->GetBodyId() != State.BodyId))
+	{
+		if (!Scatter)
+		{
+			Scatter = NewObject<UKspScatterView>(this);
+		}
+		const FString BodyName = SurfaceBodyName(State.BodyId);
+		Scatter->Setup(SurfaceAssets, FKspGame::GetConfig().ExtractionRoot, BodyName, State);
+	}
+	if (Scatter)
+	{
+		Scatter->Apply(GetWorld(), Sim->ScatterAdded(), Sim->ScatterRemoved());
+	}
+}
+
 void UKspSimSubsystem::Place()
 {
 	const bool bPresent = PresentOverride.Get(FApp::CanEverRender());
@@ -464,6 +517,7 @@ void UKspSimSubsystem::Place()
 		// the terrain stream is delivered once: taken every frame, whether or not there is a vessel to look at
 		ApplyTerrain();
 		ApplyOcean();
+		ApplyScatter();
 	}
 	const FKspVesselState* Active = Sim->ActiveVessel();
 	const FKspCameraState& View = Sim->Camera();
@@ -486,6 +540,11 @@ void UKspSimSubsystem::Place()
 		{
 			Ocean->Place(Anchor, Sim->Bodies());
 			Ocean->SetHidden(bMap || Sky->HidesTerrain() || Sim->Ocean().PlanetOpacity >= 1.0f);
+		}
+		if (Scatter)
+		{
+			Scatter->Place(Anchor, Sim->Bodies());
+			Scatter->SetHidden(bMap || Sky->HidesTerrain());
 		}
 		UpdateScenery(bMap || Sky->HidesTerrain());
 		if (!bMap)

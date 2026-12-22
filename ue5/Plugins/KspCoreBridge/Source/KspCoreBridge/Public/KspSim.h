@@ -108,6 +108,9 @@ public:
 	static int32 PartCount();
 	/** The AvailablePart name of a snapshot part's model id, empty when unknown. */
 	static FString ModelName(uint32 ModelId);
+	/** One of the game's settings (settings.cfg) by its C# field name and in the file's own format; empty / false when there is none. */
+	static FString GetSetting(const FString& Name);
+	static bool SetSetting(const FString& Name, const FString& Value);
 };
 
 /** Command kinds (kspcore_frame.h KSPCORE_CMD_*) the shell submits. */
@@ -304,6 +307,50 @@ struct FKspTerrainRemoved
 	int32 Id = INDEX_NONE;
 };
 
+/** A kind of object scattered over a body's ground: trees, grass, rocks (kspcore_scatter_kind, WP-UE-11d). */
+struct FKspScatterKind
+{
+	int32 Kind = INDEX_NONE;
+	/** With the body's name the key of GameAssets/pqs/scatter.json. */
+	FString Name;
+	bool bCastShadows = true;
+	bool bReceiveShadows = true;
+	int32 MaxScatter = 0;
+	/** Centimetres along the local up, already in the instances' places. */
+	double VerticalOffset = 0.0;
+};
+
+/** What one ground quad carries of one kind. */
+struct FKspScatterQuad
+{
+	/** Names this placement for the life of the sim. */
+	uint32 Id = 0;
+	int32 BodyId = INDEX_NONE;
+	int32 Kind = INDEX_NONE;
+	/** FKspTerrainQuad::Id of the ground below. */
+	int32 QuadId = INDEX_NONE;
+	/** Body-fixed, centimetres: the ground quad's origin. */
+	FVector Origin = FVector::ZeroVector;
+	/** Relative to it. The scale takes a mesh in metres to centimetres. */
+	TArray<FTransform> Instances;
+};
+
+struct FKspScatterRemoved
+{
+	uint32 Id = 0;
+	int32 BodyId = INDEX_NONE;
+	int32 Kind = INDEX_NONE;
+};
+
+/** kspcore_scatter; its quads come through ScatterAdded / ScatterRemoved, the removed ones first. */
+struct FKspScatterState
+{
+	/** The game's setting is on for this flight and the body has kinds. */
+	bool bPresent = false;
+	int32 BodyId = INDEX_NONE;
+	TArray<FKspScatterKind> Kinds;
+};
+
 /** Payload as core sent it (kspcore_event): D is in core's axes and metres. */
 struct FKspEvent
 {
@@ -373,6 +420,9 @@ public:
 	const FKspOceanState& Ocean() const { return OceanView; }
 	TConstArrayView<FKspTerrainQuad> OceanAdded() const { return OceanAddedView; }
 	TConstArrayView<FKspTerrainRemoved> OceanRemoved() const { return OceanRemovedView; }
+	const FKspScatterState& Scatter() const { return ScatterView; }
+	TConstArrayView<FKspScatterQuad> ScatterAdded() const { return ScatterAddedView; }
+	TConstArrayView<FKspScatterRemoved> ScatterRemoved() const { return ScatterRemovedView; }
 	/** Unit vector from the centre of the dominant body to the sun, UE axes. */
 	const FVector& SunDirection() const { return SunView; }
 	/** kspcore_sun_state.planetarium_rotation (Planetarium.Rotation), UE axes. */
@@ -420,4 +470,8 @@ private:
 	FKspOceanState OceanView;
 	TArray<FKspTerrainQuad> OceanAddedView;
 	TArray<FKspTerrainRemoved> OceanRemovedView;
+	void RefreshScatter();
+	FKspScatterState ScatterView;
+	TArray<FKspScatterQuad> ScatterAddedView;
+	TArray<FKspScatterRemoved> ScatterRemovedView;
 };

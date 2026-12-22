@@ -7,10 +7,11 @@
 #   .\fly.ps1 -Keys '100:Z,100:T,110:SpaceBar'            # scripted key presses (sim frame : Unreal key name): throttle, SAS, stage
 #   .\fly.ps1 -Menu                                       # start at the main menu (WP-UE-17): sandbox, resume quicksave, quit;
 #                                                       # in flight F5 / F9 and Escape (pause menu)
+#   .\fly.ps1 -Scatter 0.5                                # trees, grass and rocks (KSP's setting is off by default; its density is 0.5)
 #   .\fly.ps1 -Sound                                      # with sound (off by default); a session ends after -TimeoutMin (30) minutes
 # Keys in a session without -Shot are yours: KSP's own bindings (Z / X throttle, Shift / Ctrl, T SAS, Space stage, W A S D Q E).
 param([string]$Craft = 'harness\inputs\Ships\VAB\Kerbal X.craft', [string]$Site = 'LaunchPad', [string]$Shot = '', [int]$ShotFrame = 300,
-      [string]$Keys = '', [string]$Extra = '', [int]$TimeoutMin = 30, [switch]$Menu, [switch]$Sound)
+      [string]$Keys = '', [string]$Scatter = '', [string]$Extra = '', [int]$TimeoutMin = 30, [switch]$Menu, [switch]$Sound)
 . "$PSScriptRoot\common.ps1"
 $log = Join-Path $ProjRoot 'Saved\Logs\fly.log'
 # the engine's empty map with the plain game mode (the project's default game mode is the scale spike's)
@@ -24,6 +25,7 @@ if ($Shot) {
 }
 if (-not $Sound) { $a += '-NoSound' }
 if ($Keys) { $a += "-KspKeys=$Keys" }
+if ($Scatter) { $a += "-KspScatter=$Scatter" }
 if ($Extra) { $a += $Extra.Split(' ') }
 $sw = [Diagnostics.Stopwatch]::StartNew()
 $p = Start-Process -FilePath $Editor -ArgumentList $a -PassThru

@@ -9277,3 +9277,43 @@ Open:
 - The docking node's target switching (`vesselTarget` / `setVesselTarget`) and the same-vessel joint are not wired in the host.
 - Part's own events / fields are not in the part window (AimCamera / ResetCamera exist as camera commands).
 - SpawnCrew / ResumeNavigation.
+
+## WP-UE-11d, core side: the terrain scatter in the hosted flight (branch `wpue11d`)
+
+- C ABI addition `kspcore_scatter` (`kspcore_frame.h`): the kinds of the dominant body, and the scatter quads added and removed since the
+  last snapshot. A scatter quad is what one ground quad carries of one kind; its instances (place, turn, size) are relative to the ground
+  quad's origin. An id names one placement for the life of the sim. `KSPCORE_ABI_VERSION` stays 2.
+- `ksp/host/scatter_stream.hpp`: compares what `PQSLandControl` shows with what was listed. It does not place anything itself.
+- The game's settings: `PLANET_SCATTER` (KSP's default is **False**) and `PLANET_SCATTER_FACTOR` (0.5) reach `PQS.Start` through the ported
+  `PQS_KSPBinder`. As in KSP they are read when the sphere starts, so a change counts from the next flight scene. All spheres of one flight
+  use the values its scene started with (KSP starts every body's sphere once, with the game). `maxSpeed` and the cache limits are the
+  ported code's.
+- The flight's terrain sphere had no clock: `PQS.targetSpeed` (PQS.cs:1296) was 0 / 0, so no scatter quad made after the sphere's start was
+  ever filled. It now reads the shell's `real_time_since_startup`.
+- `LandClassScatter.BuildCache` frees objects that `SphereInactive` destroyed; they piled up with every sphere reset.
+
+Where trees stand depends on the order the ground was built in. `OnQuadBuilt` (PQSLandControl.cs:850) clears only positive sums, and
+beaches, deserts, snow and the sea floor have negative densities, so they leave a deficit for the quads built next. The flight builds the
+space centre's ground first, so 15 S 100 E has only grass there, while a sphere started at that place has trees too. This follows from the
+C#; it was not compared with the running game.
+
+Gates (own runs; no capture of the game covers scatter):
+
+- `tests/test_scatter_stream.cpp`, 4 cases: 16 scatter quads against the independent WP-12d reference (10 instances compared in
+  full, 0 values differ); a flight of 14 km and up to 175 km: 1,280 quads added, 1,136 removed, the sum equal to the active objects in every frame, no
+  id twice, no growth over 6 resets; reused objects, two bodies and shadow flags; the setting off.
+- `capi.scatter`, a C program on the hosted flight: default off, on, changed during a flight, off again, density 0.5 and 1 (12,948 and
+  13,000 instances), a wood (385 quads, 54,989 instances), a hop during which 68 quads come, a landing on the Mun (104 quads of rocks).
+  The first 10 instances of every quad lie on a line between two neighbouring vertices of the ground quad, to 0.0001 m. The snapshot hashes
+  of the flights with and without scatter are equal.
+- Parity hash of `capi.flight_slice`: `2c4ae66445a41c81`, unchanged.
+
+Cost of `kspcore_frame` in `capi.scatter`, scatter off / on, over several runs: plain 0.60-0.88 / 0.67-0.97 ms, wood 1.0-1.9 / 1.0-1.9 ms
+per frame. The runs differ from each other by more than off and on do, so the cost is below about 0.1 ms and not known better.
+
+Found on the way, not changed:
+
+- A vessel resumed at the Mun is thrown away from it: a Kerbal 1 set down at 5 N 30 E is at 2.9 km after 80 frames, and in a low orbit the
+  distance falls by 59 m per frame, while its speeds read normally. Kerbin orbits at 80 and 200 km are fine. The Mun part of
+  `capi.scatter` therefore only runs for 80 frames.
+- A Kerbal 1 set down at 15 S 100 E tips over and breaks after about 4 s (a slope).
