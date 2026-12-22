@@ -2,14 +2,14 @@
 # The craft is drawn with its own meshes and textures on Kerbin's terrain; the camera is KSP's (core's controllers): right drag, wheel, V, M.
 #   .\fly.ps1                                      # stock Kerbal X on the LaunchPad, game data from decompiled\KSP-dev
 #   .\fly.ps1 -Craft 'analysis\physics\craft\PhysProf-M2.craft'
-#   .\fly.ps1 -Shot spike\shots\pad.png -ShotFrame 300    # screenshot at sim frame 300, then quit
+#   .\fly.ps1 -Shot spike\shots\pad.png -ShotFrame 300    # screenshot at sim frame 300, then quit; '300;900' takes pad_300.png and pad_900.png
 #   .\fly.ps1 -Keys '100:V,200:M'                        # camera: next mode, then the map
 #   .\fly.ps1 -Keys '100:Z,100:T,110:SpaceBar'            # scripted key presses (sim frame : Unreal key name): throttle, SAS, stage
 #   .\fly.ps1 -Menu                                       # start at the main menu (WP-UE-17): sandbox, resume quicksave, quit;
 #                                                       # in flight F5 / F9 and Escape (pause menu)
 #   .\fly.ps1 -Sound                                      # with sound (off by default); a session ends after -TimeoutMin (30) minutes
 # Keys in a session without -Shot are yours: KSP's own bindings (Z / X throttle, Shift / Ctrl, T SAS, Space stage, W A S D Q E).
-param([string]$Craft = 'harness\inputs\Ships\VAB\Kerbal X.craft', [string]$Site = 'LaunchPad', [string]$Shot = '', [int]$ShotFrame = 300,
+param([string]$Craft = 'harness\inputs\Ships\VAB\Kerbal X.craft', [string]$Site = 'LaunchPad', [string]$Shot = '', [string]$ShotFrame = '300',
       [string]$Keys = '', [string]$Extra = '', [int]$TimeoutMin = 30, [switch]$Menu, [switch]$Sound)
 . "$PSScriptRoot\common.ps1"
 $log = Join-Path $ProjRoot 'Saved\Logs\fly.log'
@@ -20,9 +20,10 @@ $a = @("`"$Uproject`"", '/Engine/Maps/Entry?game=/Script/Engine.GameModeBase', '
 $a += if ($Menu) { @('-KspMenu', "-KspCraft=`"$Craft`"") } else { "-KspLaunch=`"$Craft`"" }
 if ($Shot) {
     if (-not [IO.Path]::IsPathRooted($Shot)) { $Shot = Join-Path $ProjRoot $Shot }
-    $a += @("-KspShot=`"$Shot`"", "-KspShotFrame=$ShotFrame", '-unattended')
+    $a += @("-KspShot=`"$Shot`"", "-KspShotFrame=`"$ShotFrame`"", '-unattended')
 }
 if (-not $Sound) { $a += '-NoSound' }
+if ($Extra -notlike '*-KspGameRoot=*') { $a += @(Get-GameRootArgument | Where-Object { $_ }) }
 if ($Keys) { $a += "-KspKeys=$Keys" }
 if ($Extra) { $a += $Extra.Split(' ') }
 $sw = [Diagnostics.Stopwatch]::StartNew()

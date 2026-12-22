@@ -27,6 +27,21 @@ $Global:ProjRoot = Split-Path -Parent $PSScriptRoot
 $Global:Uproject = Join-Path $ProjRoot 'KspUe5.uproject'
 $Global:TimingLog = Join-Path $ProjRoot 'timings.log'
 
+# The editor argument for the game copy. The shell looks in decompiled\KSP-dev of its own checkout; a git worktree has none (gitignored), so it
+# uses the one of the main checkout. $env:KSP_GAME_ROOT overrides both. $null when there is nothing to say.
+function Get-GameRootArgument {
+    $repo = Split-Path -Parent $ProjRoot
+    $root = $env:KSP_GAME_ROOT
+    if (-not $root) {
+        if (Test-Path (Join-Path $repo 'decompiled\KSP-dev\GameData')) { return $null }
+        $gitDir = & git -C $repo rev-parse --path-format=absolute --git-common-dir 2>$null
+        if (-not $gitDir) { return $null }
+        $root = Join-Path (Split-Path -Parent $gitDir) 'decompiled\KSP-dev'
+    }
+    if (-not (Test-Path (Join-Path $root 'GameData'))) { return $null }
+    return "-KspGameRoot=$($root -replace '\\', '/')"
+}
+
 function Write-Timing([string]$What, [double]$Seconds, [string]$Extra = '') {
     $line = '{0:yyyy-MM-dd HH:mm:ss}  {1,-44} {2,9:N1} s  {3}' -f (Get-Date), $What, $Seconds, $Extra
     Add-Content -Path $TimingLog -Value $line -Encoding utf8

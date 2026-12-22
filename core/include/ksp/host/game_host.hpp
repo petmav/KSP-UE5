@@ -32,6 +32,8 @@ struct PartModelPrototype;
 
 namespace ksp::host {
 
+class MissionHost;
+
 struct GameConfig {
     std::string gameRoot;
     std::string dataDir;
@@ -115,6 +117,9 @@ public:
     bool FlyVessel(const std::string& saveName, const std::string& file, int vesselIndex);
     bool PauseMenuState(kspcore_pause_menu& out);
     const std::string& SceneEvents();
+    // missions (WP-54e, src/host/mission_host.cpp)
+    bool StartMission(const std::string& folder, int type, int flags);
+    MissionHost& Missions();
 
     // ---- frame (kspcore_frame.h) ----
     void SetInput(const kspcore_input_frame& input);
