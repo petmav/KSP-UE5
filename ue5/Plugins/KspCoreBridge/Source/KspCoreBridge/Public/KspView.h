@@ -5,7 +5,8 @@
 /**
  * The facade of kspcore/kspcore_view.h (WP-UE-04): copies of core's flight HUD view-models as FKspSim::ReadHud returns them after a frame.
  * Every value is core's, unchanged: the navball's vectors and quaternions stay in KSP's navball space (unit ball, x right, y up, +z towards
- * the viewer), strings keep KSP's TextMeshPro colour tags. The orbit lines (map view) are not read here: WP-UE-15.
+ * the viewer), strings keep KSP's TextMeshPro colour tags. The map view's orbit lines, patches and maneuver nodes are read apart
+ * (FKspSim::ReadMap): their points stay core's doubles (dominant body frame, core axes, metres).
  */
 
 /** KSPCORE_MARKER_* */
@@ -86,6 +87,12 @@ struct FKspStagingStage
 {
 	int32 InverseStage = 0;
 	TArray<FKspStagingIcon> Icons;
+	/** DeltaVStageInfo of this stage; all zero while bHasDeltaV is false. */
+	bool bHasDeltaV = false;
+	float DvVac = 0.0f, DvAsl = 0.0f, DvActual = 0.0f;
+	float TwrVac = 0.0f, TwrAsl = 0.0f, TwrActual = 0.0f;
+	float StartMass = 0.0f, EndMass = 0.0f;
+	double BurnTime = 0.0;
 };
 
 struct FKspStagingView
@@ -94,6 +101,101 @@ struct FKspStagingView
 	int32 CurrentStage = 0;
 	/** Index = stage number; stage 0 is the bottom of the stack. */
 	TArray<FKspStagingStage> Stages;
+	/** VesselDeltaV.IsReady and the vessel totals. */
+	bool bDeltaVReady = false;
+	double TotalDvVac = 0.0, TotalDvAsl = 0.0, TotalDvActual = 0.0;
+	double TotalBurnTime = 0.0;
+};
+
+/** ThrottleGauge / GeeGauge inputs (unclamped) and the SAS button column (kspcore_flight_view). */
+struct FKspFlightView
+{
+	bool bValid = false;
+	float Throttle = 0.0f;
+	double GForce = 0.0;
+	bool bSas = false;
+	bool bRcs = false;
+	bool bSasUiVisible = false;
+	/** VesselAutopilot.AutopilotMode: 0 stability assist .. 9 maneuver. */
+	int32 SasMode = 0;
+	/** Bit i = mode i. */
+	uint32 SasShown = 0, SasUsable = 0, SasLit = 0;
+};
+
+struct FKspOrbitLine
+{
+	/** The snapshot vessel id, 0 for a body's orbit. */
+	int32 VesselId = 0;
+	/** The snapshot body id of the orbiting body, -1 for a vessel's orbit. */
+	int32 BodyId = -1;
+	int32 ReferenceBodyId = -1;
+	/** Dominant body frame, core axes, metres. */
+	TArray<FVector> Points;
+	/** The last point index the line is drawn to. */
+	int32 DrawEnd = 0;
+	FVector Ap = FVector::ZeroVector, Pe = FVector::ZeroVector;
+	bool bApVisible = false, bPeVisible = false;
+	FString ApCaption, PeCaption, CaptionLine1, CaptionLine2;
+};
+
+/** KSPCORE_PATCH_NODE_* */
+namespace KspPatchNode
+{
+	inline constexpr uint32 Ap = 1;
+	inline constexpr uint32 Pe = 2;
+	inline constexpr uint32 End = 4;
+	inline constexpr uint32 RefBody = 8;
+}
+
+/** Orbit.PatchTransitionType */
+namespace KspTransition
+{
+	inline constexpr int32 Initial = 0;
+	inline constexpr int32 Final = 1;
+	inline constexpr int32 Encounter = 2;
+	inline constexpr int32 Escape = 3;
+	inline constexpr int32 Maneuver = 4;
+	inline constexpr int32 Impact = 5;
+}
+
+struct FKspPatch
+{
+	int32 Index = 0;
+	/** A patch after a maneuver node: dotted line. */
+	bool bFlightPlan = false;
+	bool bVisible = false;
+	int32 ColorIndex = 0;
+	int32 ReferenceBodyId = -1;
+	int32 NextBodyId = -1;
+	int32 StartTransition = 0;
+	int32 EndTransition = 0;
+	double StartUt = 0.0;
+	double EndUt = 0.0;
+	TArray<FVector> Points;
+	FVector Ap = FVector::ZeroVector, Pe = FVector::ZeroVector, Start = FVector::ZeroVector, End = FVector::ZeroVector, RefBody = FVector::ZeroVector;
+	uint32 NodesVisible = 0;
+	FString ApCaption, PeCaption, EndCaption, RefBodyCaption;
+};
+
+struct FKspManeuver
+{
+	double Ut = 0.0;
+	/** Radial, normal, prograde, m/s. */
+	double DeltaV[3] = {};
+	double BurnDv = 0.0;
+	double TimeTo = 0.0;
+};
+
+struct FKspMapData
+{
+	/** The active vessel's orbit first. */
+	TArray<FKspOrbitLine> Orbits;
+	TArray<FKspPatch> Patches;
+	TArray<FKspManeuver> Maneuvers;
+	/** PlanetariumCamera's target list (bodies by flightGlobalsIndex, then the loaded vessels) and the current target. */
+	TArray<FString> TargetNames;
+	int32 TargetIndex = -1;
+	double CameraDistance = 0.0;
 };
 
 struct FKspResourceRow
@@ -126,4 +228,5 @@ struct FKspHudData
 	FKspStagingView Staging;
 	TArray<FKspResourceRow> Resources;
 	TArray<FKspScreenMessage> Messages;
+	FKspFlightView Flight;
 };

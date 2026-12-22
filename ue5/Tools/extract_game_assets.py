@@ -605,6 +605,43 @@ def cat_ui(ex):
 HUD_ROOTS_KEY = ("sharedassets7.assets", 982)
 
 
+# Prefab values the flight HUD and the map view use and the other categories do not carry: class -> what reads them.
+MAP_CLASSES = {
+    "MapView",               # patchColors, targetPatchColors (MapView.cs:42)
+    "OrbitRenderer",         # orbitColor, nodeColor, lower / upperCamVsSmaRatio per body (PSystemManager.cs:160)
+    "ThrottleGauge", "GeeGauge", "RotationalGauge",   # needle ranges: minValue, maxValue, minRot, maxRot (RotationalGauge.cs:12)
+    "LinearGauge",           # the vertical speed gauge's needle
+    "AltitudeTumbler", "uGUITumblerObject",           # the altimeter's unit labels
+    "ManeuverGizmo",         # sensitivity, multiplier (ManeuverGizmoBase.cs:52) and the handle transforms
+    "VesselAutopilotUI",     # which sprite each SAS mode button shows
+    "StageIcon",             # defaultIconSize, defaultIconMap (StageIcon.cs:25)
+}
+
+
+def cat_map(ex):
+    g = ex.g
+    out = []
+    for key in g.all("MonoBehaviour"):
+        try:
+            cls = g.mb_class(key)
+        except Exception:  # noqa: BLE001
+            continue
+        name = (cls or "").split(".")[-1]
+        if name not in MAP_CLASSES:
+            continue
+        fields = dump_mb(ex, key, cls)
+        if fields is None:
+            continue
+        owner = ""
+        go = g.tt(key).get("m_GameObject", {})
+        if go.get("m_FileID") == 0 and (key[0], go.get("m_PathID")) in g.objs:
+            owner = g.name_of((key[0], go["m_PathID"]))
+        out.append({"class": name, "gameObject": owner, "origin": {"file": key[0], "pathID": key[1]}, "fields": fields})
+    ex.emit_json("ui/map_values.json", {"schema": "ksp-ue5-map-values/1", "components": out}, "map", HUD_ROOTS_KEY)
+    missing = sorted(MAP_CLASSES - {c["class"] for c in out})
+    return {"components": len(out), "classesNotFound": missing}
+
+
 # ======================================================================================================================================
 def main():
     ap = argparse.ArgumentParser()
@@ -614,12 +651,12 @@ def main():
     ap.add_argument("--pqs-prefab", help="core/data/terrain/pqs_prefab.json", default=os.path.join(HERE, "..", "..", "core", "data", "terrain", "pqs_prefab.json"))
     ap.add_argument("--scenery", help="core/data/scenery/scenery_colliders.json", default=os.path.join(HERE, "..", "..", "core", "data", "scenery", "scenery_colliders.json"))
     ap.add_argument("--summary", help="write the small summary JSON here")
-    ap.add_argument("--only", help="comma list of categories (scaled_space,skybox,pqs,ksc,fonts,ui); default all")
+    ap.add_argument("--only", help="comma list of categories (scaled_space,skybox,pqs,ksc,fonts,ui,map); default all")
     args = ap.parse_args()
     out = os.path.abspath(args.out)
     if os.path.isdir(out) and os.listdir(out):
         raise SystemExit("output directory %s is not empty" % out)
-    only = set(args.only.split(",")) if args.only else {"scaled_space", "skybox", "pqs", "ksc", "fonts", "ui"}
+    only = set(args.only.split(",")) if args.only else {"scaled_space", "skybox", "pqs", "ksc", "fonts", "ui", "map"}
     t0 = time.time()
     g = Game(args.game, args.lib)
     print("loaded %d objects in %.1f s" % (len(g.objs), time.time() - t0))
@@ -647,6 +684,9 @@ def main():
         rel, st = cat_ui(ex)
         summary["ui"] = st
         print("ui:", st)
+    if "map" in only:
+        summary["map"] = cat_map(ex)
+        print("map:", summary["map"])
 
     # source files consulted: sha256 of every one (asset files and their .resS streams)
     sources = {}

@@ -7,6 +7,12 @@
 class FKspHudAssets;
 struct FKspHudSprite;
 
+/** The sprite over the rectangle of the widget's local space. */
+void KspDrawSprite(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, const FKspHudSprite& Sprite, const FVector2f& Min,
+	const FVector2f& Max, FColor Color);
+/** A TextMeshPro string without its tags. */
+FString KspPlainText(const FString& Rich);
+
 /**
  * The navball: core's navball view drawn with KSP's sphere mesh and texture when the extraction has them, else a plain disc with the
  * markers as labelled squares. Screen x is the navball's x, screen up its y, the viewer looks at its +z side (NavBall.cs:144, where a
@@ -44,6 +50,12 @@ public:
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer,
 		const FWidgetStyle& Style, bool bEnabled) const override;
 	virtual FVector2D ComputeDesiredSize(float) const override;
+	const FKspHudSprite* GetSprite() const { return Sprite; }
+	void SetSprite(const FKspHudSprite* InSprite)
+	{
+		Sprite = InSprite;
+		Invalidate(EInvalidateWidgetReason::Paint);
+	}
 
 private:
 	const FKspHudSprite* Sprite = nullptr;

@@ -263,7 +263,7 @@ void FKspSim::SetInput(const FKspInputFrame& Input)
 	kspcore_input_set_frame(Handle, &In);
 }
 
-void FKspSim::SubmitCommand(int32 Kind, int32 I0)
+void FKspSim::SubmitCommand(int32 Kind, int32 I0, int32 I1, double D0)
 {
 	static_assert(KspCommand::MapView == KSPCORE_CMD_MAP_VIEW && KspCommand::Stage == KSPCORE_CMD_STAGE && KspCommand::ActionGroup == KSPCORE_CMD_ACTION_GROUP);
 	if (!Handle)
@@ -275,6 +275,8 @@ void FKspSim::SubmitCommand(int32 Kind, int32 I0)
 	Command.struct_size = sizeof(Command);
 	Command.kind = Kind;
 	Command.i0 = I0;
+	Command.i1 = I1;
+	Command.d0 = D0;
 	FKspFpGuard Guard;
 	kspcore_commands_submit(Handle, &Command, 1);
 }
