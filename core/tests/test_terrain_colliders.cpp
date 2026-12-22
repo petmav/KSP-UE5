@@ -274,7 +274,7 @@ TEST_CASE("WP-12b TerrainColliders: cook budget defers the cook, a disable befor
 // The map of tracked quads is ordered by their address, which differs from process to process; the numbers of the bodies made after the terrain
 // went (the vessels of a separation in orbit) must not, because the contact solver treats the lower number first.
 TEST_CASE("WP-PERF-1 TerrainColliders: the body numbers after the terrain is gone do not depend on where the quads lie in memory") {
-    constexpr size_t n = 12;
+    static constexpr size_t n = 12;
     const auto numbers = [](size_t stride) {  // quad k lives in slot k * stride % n
         PhysicsWorld world;
         FakeSphere fs;
