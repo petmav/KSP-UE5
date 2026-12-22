@@ -16,6 +16,7 @@
 #include "ksp/resources/part_resource_library.hpp"
 #include "ksp/resources/resource_flow_host.hpp"
 #include "ksp/unity/mathf.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 #include "ksp/vessel/flight_ctrl_state.hpp"
 #include "ksp/vessel/vessel.hpp"
 
@@ -275,10 +276,24 @@ void ModuleRCS::SetupFX() {
     int num = 0;
     for (size_t i = 0; i < thrusterTransforms.size(); i++) {
         auto item = std::make_unique<FXGroup>(Get<std::string>("fxPrefix") + std::to_string(num));
+        // Instantiate(Resources.Load(...)) under the thruster transform; only the root object's ParticleSystem joins the group (:853)
+        std::vector<FXParticleSystem> systems;
         if (FXGroupEnvironment::fxPrefabParticleSystems) {
-            for (const auto& ps : FXGroupEnvironment::fxPrefabParticleSystems(Get<std::string>("fxPrefabName"))) item->fxEmittersNewSystem.push_back(ps);
+            systems = FXGroupEnvironment::fxPrefabParticleSystems(Get<std::string>("fxPrefabName"));
         } else {
-            item->fxEmittersNewSystem.push_back(FXParticleSystem{});
+            systems.emplace_back();
+            systems.back().resolved = false;
+        }
+        for (FXParticleSystem& ps : systems) {
+            if (!ps.path.empty()) continue;
+            ps.id = FXGroupEnvironment::nextObjectId++;
+            ps.prefab = Get<std::string>("fxPrefabName");
+            ps.placed = true;
+            ps.parentTransform = Get<std::string>("thrusterTransformName");
+            ps.parentIndex = static_cast<int>(i);
+            ps.rotation = UnityNative::Euler(Get<Vector3f>("fxOffsetRot"));
+            ps.position = Get<Vector3f>("fxOffset");
+            item->fxEmittersNewSystem.push_back(std::make_shared<FXParticleSystem>(ps));
         }
         thrusterFX.push_back(p->AddFXGroup(std::move(item)));
         num++;

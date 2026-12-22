@@ -122,7 +122,16 @@ void AppendNodeColliderShapes(const Node& node, const std::string& path, const V
             }
             case ColliderKind::Mesh: {
                 s.vertices.reserve(c.mesh.vertices.size());
-                for (const Vector3f& v : c.mesh.vertices) s.vertices.push_back(PlacedAt(pos, rot, scl, v));
+                Vector3f lo, hi;
+                for (const Vector3f& v : c.mesh.vertices) {
+                    const Vector3f q = Scaled(scl, v);
+                    if (s.vertices.empty()) lo = hi = q;
+                    lo = Vector3f(std::min(lo.x, q.x), std::min(lo.y, q.y), std::min(lo.z, q.z));
+                    hi = Vector3f(std::max(hi.x, q.x), std::max(hi.y, q.y), std::max(hi.z, q.z));
+                    s.vertices.push_back(PlacedAt(pos, rot, scl, v));
+                }
+                s.localCenter = Vector3f((lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f, (lo.z + hi.z) * 0.5f);
+                s.localHalfExtents = Vector3f((hi.x - lo.x) * 0.5f, (hi.y - lo.y) * 0.5f, (hi.z - lo.z) * 0.5f);
                 for (const auto& t : c.mesh.triangleLists) s.triangles.insert(s.triangles.end(), t.begin(), t.end());
                 break;
             }

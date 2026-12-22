@@ -125,6 +125,8 @@ struct ColliderProxy {
     // WP-29e: a collider that follows a suspension (the colliders under a wheel's suspension / caliper / wheel transforms) is a shape of the compound
     // but not part of ProxyInertiaPerUnitMass's estimate (the WP-29d calibration of the wheel parts' tensors is the static hull)
     bool noInertia = false;
+    // WP-29f: ModuleWheelDamage.impactDamageCollider (the collider on the node impactDamageColliderName under the undamaged wheel transform)
+    bool impactDamage = false;
 };
 // The spike's proxy (core/spikes/jolt/src/craft_model.cpp): the box of the part's first drag cube (DragCube center / size), half
 // extents at least 0.05 m; a part without drag cubes gets a 0.5 m cube at its origin.

@@ -53,7 +53,7 @@ struct LoadedRover {
 // `gearRetracted` (WP-29e): the craft as a save with its gear up, i.e. every ModuleWheelDeployment persisted as stateString = Retracted,
 // position = 0 (ModuleWheelDeployment.OnStart then runs FSMSetup("Retracted"): the animation at its retracted end, TsubSys not reached, the
 // stand-in collider created at the wheel set-up)
-inline LoadedRover LoadRover(World& w, const std::string& name, bool gearRetracted = false) {
+inline LoadedRover LoadRover(World& w, const std::string& name, bool gearRetracted = false, const std::function<void(ConfigNode&)>& mutate = nullptr) {
     LoadedRover out;
     const std::string path = StockCraftPath(name);
     ConfigNode::NodePtr root = ConfigNode::Load(path);
@@ -63,6 +63,7 @@ inline LoadedRover LoadRover(World& w, const std::string& name, bool gearRetract
     KSPUpgradePipeline::Process(root, sn ? *sn : std::string(), SaveUpgradePipeline::LoadContext::Craft, [&](const ConfigNode::NodePtr& n) { up = n; },
                                 [&](KSPUpgradePipeline::UpgradeFailOption, const ConfigNode::NodePtr&) {});
     REQUIRE(up != nullptr);
+    if (mutate) mutate(*up);  // WP-29f: e.g. another part in place of a wheel part
     if (gearRetracted)
         for (ConfigNode* part : up->nodes().GetNodes("PART"))
             for (ConfigNode* mod : part->nodes().GetNodes("MODULE")) {

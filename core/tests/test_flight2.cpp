@@ -158,7 +158,12 @@ TEST_CASE("WP-19a FlightGlobals.SetActiveVessel: refusals, events, packing, the 
     GE::OnFlightGlobalsReady.Add(hRd);
     GE::onVesselSwitchingToUnloaded.Add(hUn);
     std::vector<std::string> messages;
-    FlightGlobals::env.postScreenMessage = [&](const std::string& m) { messages.push_back(m); };
+    // Vessel.MakeActive -> ResumeTarget clears the target and says so (Vessel.cs:2171, FlightGlobals.SetVesselTarget): counted apart
+    int targetCleared = 0;
+    FlightGlobals::env.postScreenMessage = [&](const std::string& m) {
+        if (m == Localizer::Format("#autoLOC_339139")) ++targetCleared;
+        else messages.push_back(m);
+    };
     std::vector<int> focus;
     FlightGlobals::env.startAndFocusVessel = [&](int i) { focus.push_back(i); };
     int saved = 0;
@@ -173,6 +178,7 @@ TEST_CASE("WP-19a FlightGlobals.SetActiveVessel: refusals, events, packing, the 
     CHECK(FlightGlobals::ActiveVesselView == &a->FlightView());
     CHECK_FALSE(FlightGlobals::ready);  // "notready" fired; FixedUpdate sets it again
     CHECK(log == std::vector<std::string>{"notready", "switching ->a", "change a"});
+    CHECK(targetCleared == 1);
     CHECK_FALSE(FlightGlobals::SetActiveVessel(a));  // already active
     log.clear();
     // refused: the active vessel is in an atmosphere

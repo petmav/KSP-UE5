@@ -177,6 +177,8 @@ struct VesselEnvironment {
     // WP-19c: FlightCamera.CamHdg / CamPitch / CamMode (the flight camera is the host's), read by OnSaveFlightState for the active vessel
     // (Vessel.cs:3617); unset = no camera (the vessel's own fields are saved)
     std::function<void(float& camHdg, float& camPitch, int& camMode)> flightCamera;
+    // MakeActive (Vessel.cs:2055): `saved` = camMode != -1: the camera takes the mode and angles; else its angles become 0
+    std::function<void(int camMode, float camPitch, float camHdg, bool saved)> restoreFlightCamera;
     // a host override of Vessel.Clean; unset = ProtoVessel.Clean (WP-19c: recovery, funds, removal from the flight state)
     std::function<void(Vessel&, const std::string&)> cleanVessel;
     // PartSet rebuild after the part list changed (WP-15): UpdateResourceSets
@@ -511,6 +513,7 @@ public:
     void Unload();                                                 // :1868
     ProtoVessel* BackupVessel();                                   // :1969
     void MakeActive();                                             // :2047
+    void ResumeTarget();                                           // :2155
     void MakeInactive();                                           // :2081
     void GoOnRails();                                              // :2356
     void GoOffRails();                                             // :2395
@@ -667,6 +670,8 @@ private:
     bool controlLockSet_ = false;
     bool controlLockPartial_ = false;
     std::unique_ptr<VesselValues> vesselValues_;
+    void waitAndResumeTargetInfo(int framesToWait, uint32_t serial);  // :2181
+    uint32_t resumeTargetSerial_ = 0;
     std::unique_ptr<VesselAutopilot> autopilot_;  // Vessel.cs:310
     std::unique_ptr<ActionGroupList> actionGroups_;
     std::unique_ptr<DiscoveryInfo> discoveryInfo_;

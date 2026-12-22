@@ -2340,3 +2340,65 @@ TEST_CASE("WP-18 ship costs equal the C9 part database: AvailablePart.cost, modu
     CHECK(resourceCostMatches == 4204);   // measured: the other 78 parts have a different resource set than the prefab (tank sizes changed in the craft)
     CHECK(defaultFill > 0);
 }
+
+// ModuleWheelBase.OnPutToGround (ModuleWheelBase.cs:671) is one of the receivers of ShipConstruction.PutShipToGround's
+// SendMessage("OnPutToGround") (ShipConstruction.cs:545). The parts of a just-assembled ship have not run OnStart (WheelOrgPosR = 0, as
+// the C# auto-property), so a wheel with no groundHeightOffset reaches down position.y - radius and one with an offset position.y -
+// groundHeightOffset; the expected shift is computed here from the two cfg values, the part positions and nothing else.
+TEST_CASE("WP-29f PutShipToGround: the wheel modules' OnPutToGround lowers the lowest point (Prospector: radius; Aeris 3A: groundHeightOffset)") {
+    if (!GameAvailable()) return;
+    Game15 g;
+    LogCapture quiet;
+    ShipConstructionScope scope;
+    auto cfg = [](const std::string& path, const char* key) {
+        ConfigNode::NodePtr root = ConfigNode::Load(ksp::testing::GameRoot() + "/GameData/Squad/Parts/Wheel/" + path);
+        REQUIRE(root != nullptr);
+        for (ConfigNode* mod : root->nodes().GetNode("PART")->nodes().GetNodes("MODULE"))
+            if (*mod->GetValuePtr("name") == "ModuleWheelBase") return std::stof(*mod->GetValuePtr(key));
+        FAIL("no ModuleWheelBase");
+        return 0.0f;
+    };
+    struct Case {
+        const char* craft;
+        const char* part;
+        const char* cfgPath;
+    };
+    for (const Case& c : {Case{"Prospector Rover", "roverWheel1", "roverWheelM1/roverWheelM1.cfg"}, Case{"Aeris 3A", "SmallGearBay", "LandingGear/GearSmall.cfg"}}) {
+        CAPTURE(c.craft);
+        const float radius = cfg(c.cfgPath, "radius"), offset = cfg(c.cfgPath, "groundHeightOffset");
+        ShipConstruct ship;
+        std::string err;
+        bool loaded = false;
+        for (const CraftFile& cf : AllCrafts()) {
+            if (std::filesystem::path(cf.path).stem().string() != c.craft) continue;
+            ConfigNode::NodePtr up = Upgraded(cf.path);
+            REQUIRE(up != nullptr);
+            loaded = ship.LoadShipWithParts(*up, 0, true, err);
+            break;
+        }
+        REQUIRE_MESSAGE(loaded, err);
+        float lowest = 3.40282347E+38f;
+        int wheels = 0;
+        std::vector<Vector3f> before;
+        for (Part* p : ship.liveParts) {
+            before.push_back(p->partTransform.position);
+            p->colliderBounds.clear();
+            if (p->partInfo->name == c.part) {
+                ++wheels;
+                const float reach = offset != 0.0f ? offset : radius;
+                lowest = std::min(lowest, p->partTransform.position.y - reach);
+            }
+        }
+        REQUIRE(wheels >= 3);
+        SpawnPoint spawn;
+        spawn.position = Vector3f{10.0f, 70.0f, -5.0f};
+        spawn.rotation = Quaternionf::identity();
+        ShipConstruction::PutShipToGround(ship, spawn);
+        for (size_t i = 0; i < ship.liveParts.size(); ++i) {
+            const Vector3f& now = ship.liveParts[i]->partTransform.position;
+            CHECK(now.y == doctest::Approx(before[i].y - lowest + 70.0f).epsilon(1e-6));
+            CHECK(now.x == doctest::Approx(before[i].x + 10.0f).epsilon(1e-6));
+        }
+        MESSAGE(std::string(c.craft) << ": lowest point " << lowest << " m in the craft frame (" << wheels << " wheel parts, radius " << radius << ", offset " << offset << ")");
+    }
+}

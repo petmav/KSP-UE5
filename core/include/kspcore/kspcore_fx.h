@@ -51,6 +51,43 @@ typedef struct kspcore_fx_emitter {
     float local_scale[3];
 } kspcore_fx_emitter;
 
+/* WP-UE-16c, the legacy effects: the objects of the part's `fx_*` lines (Unity Resources prefabs "Effects/<name>") and of ModuleRCS. */
+#define KSPCORE_FX_LEGACY_UNKNOWN 0  /* the prefab's data is not available: a particle system or a light, nothing below is meaningful */
+#define KSPCORE_FX_LEGACY_PARTICLE 1
+#define KSPCORE_FX_LEGACY_LIGHT 2
+
+#define KSPCORE_FX_LEGACY_PLAYING 1u        /* ParticleSystem playing (Play / Stop) */
+#define KSPCORE_FX_LEGACY_ENABLED 2u        /* Light.enabled */
+#define KSPCORE_FX_LEGACY_KEEP_POS 4u       /* the line's "true": the thrust transform placement keeps the line's position */
+#define KSPCORE_FX_LEGACY_PLACED 8u         /* moved under `node` by AutoPlaceFXGroup / ModuleRCS: local_scale is the WORLD scale */
+#define KSPCORE_FX_LEGACY_DETACHED 16u      /* a clone KSP leaves at the scene root: not on the part, never drawn */
+#define KSPCORE_FX_LEGACY_RESOLVED 32u      /* the prefab's data was read (<extraction_root>/fx/particles.json) */
+#define KSPCORE_FX_LEGACY_SIZES_WRITTEN 64u /* SetPower wrote start_size_* / start_lifetime_*: they replace the prefab's (two constants) */
+#define KSPCORE_FX_LEGACY_NODE_HIDDEN 128u  /* the node's GameObject is inactive */
+
+/* One object. KSP makes ONE per `fx_*` line and adds it to every group the line names (`groups`, comma separated). The pose is local to
+ * `node` (-1: the part transform; with DETACHED: the scene). */
+typedef struct kspcore_fx_legacy {
+    uint32_t struct_size;
+    uint32_t part_id;
+    uint32_t object_id;       /* stable while the part lives */
+    int32_t kind;             /* KSPCORE_FX_LEGACY_* kind */
+    uint32_t flags;           /* KSPCORE_FX_LEGACY_* flags */
+    int32_t node;
+    int32_t transform_index;  /* PLACED: the i-th transform of transform_name; else -1 */
+    const char* prefab;       /* fx_exhaustFlame_blue ... : the key in particles.json */
+    const char* object_path;  /* the object inside the prefab, "" = its root */
+    const char* groups;
+    const char* transform_name;
+    float local_position[3];
+    float local_rotation[4];
+    float local_scale[3];
+    float power;              /* of the group whose SetPower / SetPowerLatch wrote last (after its visual min / max) */
+    float start_size_min, start_size_max, start_lifetime_min, start_lifetime_max;
+    float intensity;          /* Light.intensity */
+    uint32_t plays;           /* ParticleSystem.Play() calls: a change on a playing system is a restart */
+} kspcore_fx_legacy;
+
 #define KSPCORE_FX_AUDIO_LOOP 1u
 #define KSPCORE_FX_AUDIO_PLAYING 2u  /* AudioSource.isPlaying */
 #define KSPCORE_FX_AUDIO_PAUSED 4u
@@ -76,6 +113,7 @@ typedef struct kspcore_fx_audio {
 #define KSPCORE_FX_EVENT_EMIT 3        /* KSPParticleEmitter.Emit() of an event without power */
 #define KSPCORE_FX_EVENT_PARTICLE_PLAY 4
 #define KSPCORE_FX_EVENT_BURST 5       /* FXGroup.Burst: AudioSource.PlayOneShot(clip) on the part's source */
+#define KSPCORE_FX_EVENT_LEGACY_PLAY 6 /* FXGroup.Burst: ParticleSystem.Play() of the object source_id; effect_name is the group */
 
 /* One-shot calls of the frame, in call order. */
 typedef struct kspcore_fx_event {
@@ -99,6 +137,8 @@ typedef struct kspcore_fx_view {
     uint32_t audio_count;
     const kspcore_fx_event* events;
     uint32_t event_count;
+    const kspcore_fx_legacy* legacy;  /* WP-UE-16c */
+    uint32_t legacy_count;
 } kspcore_fx_view;
 
 /* The effects of the current snapshot. NULL without a sim. */

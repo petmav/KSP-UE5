@@ -385,6 +385,7 @@ public:
     FXGroup* FindFXGroup(const std::string& groupID);   // :1525
     FXGroup* AddFXGroup(std::unique_ptr<FXGroup> group);  // fxGroups.Add(group)
     void BeginFXGroups();                               // Part.Start :1783 (fxGroups[i].begin(audioSource), last to first)
+    const std::vector<std::unique_ptr<FXGroup>>& FXGroupObjects() const { return fxGroupObjects_; }
     void UpdateFX(float deltaTime);                     // the per-frame MonoBehaviour side: EffectList.Update and the fade coroutines
     // Part.SendEvent: the events of the part's modules, then parent / children / fuelLookupTargets / attached parts
     void SendEvent(std::string_view eventName, BaseEventDetails* data = nullptr, int maxDepth = INT32_MAX);  // :6207
@@ -507,6 +508,8 @@ public:
     void OnCollisionStay(const UnityEngine::Collision& c);             // :3941
     void ResetCollisions();                               // :3949 (the 3-frame DelayedCallback: the host calls ResetCollisionsCheck)
     void ResetCollisionsCheck() { checkAfterResetCollisions = false; }  // :3966
+    void ResetCollisionIgnores();                         // :2212
+    void SetCollisionIgnores();                           // :2217
     void explode();                                       // :4368
     void explode(float offset);                           // :4373 (FX through PartContactEnvironment::explodeFx; then Die)
     virtual void onPartLiftOff() {}                       // :4609 protected virtual
@@ -560,7 +563,12 @@ private:
     std::vector<std::unique_ptr<FXGroup>> fxGroupObjects_;
     size_t fxGroupNamesSynced_ = 0;
     bool fxDefinitionsApplied_ = false;
+public:
+    float fxScale = 1.25f;  // PartLoader.cs:668 `num2` (rescaleFactor, or `scale` x rescaleFactor): the fx_* lines' positions are in these units
+private:
     void SyncFXGroups();
+    void ApplyFxLine(const std::string& prefab, const std::string& value, const std::function<FXGroup*(const std::string&)>& find,
+                     const std::function<void(const std::string&)>& ensureName, EffectList* sink);  // PartLoader.cs:826
     static inline uint32_t nextInstanceID_ = 1;
 
     friend class PartLoader;

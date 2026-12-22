@@ -145,6 +145,16 @@ struct WheelModuleEnvironment {
     static inline std::function<VehiclePhysics::NativeTransform*(Part&, const std::string&)> findModelTransform;
     // Part.FindModelAnimator(transformName, stateName)
     static inline std::function<Animation*(Part&, const std::string& animationTrfName, const std::string& stateName)> findModelAnimator;
+    // WP-29f: transform.localPosition of a model transform findModelTransform returned (false: unknown to the host, the caller keeps its own
+    // position), and its setter (true: the model was written)
+    static inline std::function<bool(Part&, const VehiclePhysics::NativeTransform*, Vector3f&)> getLocalPosition;
+    static inline std::function<bool(Part&, const VehiclePhysics::NativeTransform*, const Vector3f&)> setLocalPosition;
+    // WP-29f: ModuleWheelDamage.impactDamageCollider (ModuleWheelDamage.cs:161-172): does the node `collider` under the transform `undamaged`
+    // carry a collider; and which of the part's colliders it is (the bits of ContactPoint.thisColliders)
+    static inline std::function<bool(Part&, const std::string& undamaged, const std::string& collider)> hasImpactCollider;
+    static inline std::function<uint64_t(Part&)> impactColliderMask;
+    // WP-29f: Part.explode from inside the wheel tick (ModuleWheelDamage.FixedUpdate); unset: at once
+    static inline std::function<void(Part&)> explodePart;
     // Animation.Sample(): applies the animation state to the model transforms (FindTransformAnimationTime samples at every candidate time)
     static inline std::function<void(Animation&)> sampleAnimation;
     // Part.Modules[index] as ModuleStatusLight / FindModuleImplementing<ModuleLight>()
@@ -169,6 +179,10 @@ struct WheelModuleEnvironment {
     }
     static void Reset();
 };
+
+namespace UnityEngine {
+struct Collision;
+}
 
 namespace ModuleWheels {
 class ModuleWheelDamage;
@@ -512,6 +526,7 @@ public:
     bool CanBeOffset() override { return !Get<bool>("isDamaged"); }     // :488
     bool CanBeRotated() override { return !Get<bool>("isDamaged"); }    // :493
     bool IsImpactDamageEnable();                             // :105
+    void HandleCollision(const ksp::UnityEngine::Collision& c);   // :503
     void HandleCollisionVelocity(const VehiclePhysics::Collider* other, const Vector3f& velocity, const Vector3f& normal);   // :529
     IConstruction* AsConstruction() override { return this; }
     float repairImmunityTimeLeft() const { return repairImmunityTimeLeft_; }

@@ -50,6 +50,7 @@ add_executable(kspcore_tests
     test_mu_colliders.cpp
     test_mu_render.cpp
     test_effects.cpp
+    test_fx_legacy.cpp
     test_cameras.cpp
     test_hud_view.cpp
     test_hud_panels.cpp
@@ -84,6 +85,7 @@ add_executable(kspcore_tests
     test_commnet.cpp
     test_editor.cpp
     test_editor_fsm.cpp
+    test_compound_editor.cpp
     test_progress.cpp
     test_contracts.cpp
     test_serenity.cpp
@@ -127,6 +129,7 @@ add_executable(kspcore_tests
     test_wheel_modules_derived.cpp
     test_wheel_collider.cpp
     test_vessel_wheels.cpp
+    test_wheel_damage.cpp
     ${PROJECT_SOURCE_DIR}/tools/golden_runner/sha256.cpp
     test_save.cpp
     test_hygiene.cpp
@@ -205,6 +208,9 @@ add_test(NAME wheels.geometry COMMAND kspcore_tests "-tc=WP-29d*")
 set_tests_properties(wheels.geometry PROPERTIES LABELS unit TIMEOUT 1800)
 # WP-29e: the wheel package leftovers: the retracted gear's stand-in sphere on the runway, the colliders under the suspension following it (the
 # Transform writes of UpdateVisualWheel against tools/wp29e/visual_reference.py), getLowestPoint's wheel corrections, the brake freeze
+# WP-29f: the wheel damage routes, the persisted suspension positions, the part types no stock craft carries
+add_test(NAME wheels.damage COMMAND kspcore_tests "-tc=WP-29f*")
+set_tests_properties(wheels.damage PROPERTIES LABELS unit TIMEOUT 1800)
 add_test(NAME wheels.leftovers COMMAND kspcore_tests "-tc=WP-29e*")
 set_tests_properties(wheels.leftovers PROPERTIES LABELS unit TIMEOUT 1800)
 # WP-52: Breaking Ground robotics (servos, controller) against the independent Python reference (tools/wp52/servo_reference.py): 0 ULP
@@ -287,6 +293,18 @@ find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 add_test(NAME capi.fx_reference COMMAND ${Python3_EXECUTABLE} -I
          ${PROJECT_SOURCE_DIR}/tools/wpue16b/fx_reference.py --mirror ${KSP_GAMEDATA_ROOT} --dump ${_fx_work}/fx_dump.tsv)
 set_tests_properties(capi.fx_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED fx_dump)
+# WP-UE-16c: the legacy fx_* objects, on the stock Kerbal X with the SYNTHETIC prefab data of tests/data/wpue16c (written by
+# ue5/Tools/test_extract_fx_particles.py); the reference is tools/wpue16c/legacy_fx.py
+add_test(NAME capi.fx_legacy
+         COMMAND capi_fx ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_fx_work}/ksp/saves_legacy
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_fx_work}/fx_legacy_dump.tsv ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue16c)
+set_tests_properties(capi.fx_legacy PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP fx_legacy_dump ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.fx_legacy_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpue16b/fx_reference.py
+         --mirror ${KSP_GAMEDATA_ROOT} --dump ${_fx_work}/fx_legacy_dump.tsv --fx-data ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue16c --legacy-only)
+set_tests_properties(capi.fx_legacy_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED fx_legacy_dump)
+# WP-UE-16c: the extraction tool's logic on synthetic type trees (no game data)
+add_test(NAME tools.ue5_fx_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/../ue5/Tools/test_extract_fx_particles.py
+         --mirror ${KSP_GAMEDATA_ROOT} --fixture ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue16c)
 
 # WP-UE-03: the camera domain through the pure-C ABI (kspcore_camera.h, the snapshot's camera block): pose present and KSP's camera rules
 # (orbit, zoom, the V mode cycle, commands, the map camera) on PhysProf-M2 on the pad
@@ -316,6 +334,16 @@ add_test(NAME capi.scene_flow
          COMMAND capi_scene_flow ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_flow_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
 set_tests_properties(capi.scene_flow PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
+# undivided control flight, KSP's two ways of switching, the structure and sound events, the terrain of another body
+add_executable(capi_vessel_switch capi/capi_vessel_switch.c)
+target_include_directories(capi_vessel_switch PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_vessel_switch PRIVATE kspcore)
+set(_switch_work ${CMAKE_CURRENT_BINARY_DIR}/capi_vessel_switch_work)
+add_test(NAME capi.vessel_switch
+         COMMAND capi_vessel_switch ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_switch_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.vessel_switch PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
 # against the C++ view-models bit for bit
 add_executable(capi_view capi/capi_view.c capi/hud_probe.cpp)
