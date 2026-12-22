@@ -94,8 +94,8 @@ namespace
 			if (!Patch.bFlightPlan && Patch.Index == 0)
 			{
 				Out.apsides = 1;
-				Out.ap_alt = FKspAxis::PositionToUnity(Patch.Ap).Size() - Out.body_radius;
-				Out.pe_alt = FKspAxis::PositionToUnity(Patch.Pe).Size() - Out.body_radius;
+				Out.ap_alt = Patch.Ap.Size() - Out.body_radius;   // the map data is in core's metres already
+				Out.pe_alt = Patch.Pe.Size() - Out.body_radius;
 			}
 		}
 		return true;

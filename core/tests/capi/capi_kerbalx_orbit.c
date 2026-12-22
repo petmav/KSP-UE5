@@ -108,6 +108,7 @@ int main(int argc, char** argv) {
     double *phase_ms;
     int k, i, n_frames = 0, prev_parts = 0, last_press = -1000000, verbose = argc > 7;
     int parts_min[KX_PHASES], parts_max[KX_PHASES];
+    int rails_frames = 0;
     double pad_dv = 0.0, ap_min = 1e30, ap_max = -1e30, pe_min = 1e30, pe_max = -1e30, t_start;
 
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -203,6 +204,7 @@ int main(int argc, char** argv) {
             }
         if (k == KX_SETTLE - 1) pad_dv = obs.total_dv_vac;
         if (phase == KX_WARP_HOLD && obs.apsides && obs.warp_index > 0) {
+            ++rails_frames;
             if (obs.ap_alt < ap_min) ap_min = obs.ap_alt;
             if (obs.ap_alt > ap_max) ap_max = obs.ap_alt;
             if (obs.pe_alt < pe_min) pe_min = obs.pe_alt;
@@ -236,7 +238,8 @@ int main(int argc, char** argv) {
     printf("orbit at the end: Ap %.1f m, Pe %.1f m\n", obs.ap_alt, obs.pe_alt);
     CHECK(obs.pe_alt > 70000.0);
     printf("on rails: Ap %.3f .. %.3f m (spread %.3f), Pe %.3f .. %.3f m (spread %.3f)\n", ap_min, ap_max, ap_max - ap_min, pe_min, pe_max, pe_max - pe_min);
-    CHECK(ap_max - ap_min < 10.0 && pe_max - pe_min < 10.0);
+    CHECK(rails_frames > 100); /* warp did engage: the orbit was watched on rails */
+    CHECK(rails_frames > 0 && ap_max - ap_min < 10.0 && pe_max - pe_min < 10.0);
 
     {
         const uint64_t h = kspcore_snapshot_hash(kspcore_snapshot(sim));

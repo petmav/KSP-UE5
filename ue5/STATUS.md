@@ -802,3 +802,47 @@ Listening and looking check (same `fly.ps1` line with `-Sound`):
 1. Run the commands below with the real game data and look: plume position, direction, size, colour, gimbal following. This is the first time it can be seen.
 2. `squadcorefx.ksp` prefabs and the legacy `fx_*` particles (Unity Resources) need an extraction tool before those engines show anything (list in `core/STATUS.md`).
 3. Do the listening check.
+
+## The scripted flight to orbit, headless (WP-UE-18a)
+
+`KspUe5.Slice.KerbalXToOrbit` flies the stock Kerbal X (`harness/inputs/Ships/VAB/Kerbal X.craft`) from the pad to orbit under `-nullrhi`
+on the GameData mirror. The pilot (`core/tests/capi/kerbalx_pilot.h`) is shared with the ctest `capi.kerbalx_orbit`; here its keys go
+through `FKspInputDevice`, it reads the bridge's snapshot, HUD and map data, and `test.ps1` runs the ctest twin first. No set values,
+commands or teleports.
+
+Run on 2026-12-23, editor modules built one at a time (`build.ps1 -Module`): `KspUe5.Slice` passed, `HeadlessParity` hash
+`2c4ae66445a41c81` on both sides, `KerbalXToOrbit` hash `10cd0340ab6b02bf` after 15,211 frames on both sides. The orbit is the twin's,
+Ap 90409 m x Pe 77693 m, 3249 of 6662 m/s spent, four stagings. The Ap 87367 m / Pe 76847 m in the Unreal log line are the pilot's last
+map-view reading, taken while the engine was still burning.
+
+Milliseconds per frame under Unreal (no rendering; the machine was shared with up to seven other agents and their builds):
+
+| phase | frames | parts | core mean | core worst 1 % from | core max | world tick mean | tick worst 1 % from |
+|---|---|---|---|---|---|---|---|
+| pad | 111 | 73 | 1.052 | 8.800 | 11.060 | 1.221 | 9.154 |
+| ascent | 5546 | 28..70 | 0.945 | 3.149 | 5.725 | 1.114 | 3.376 |
+| coast | 6195 | 28 | 0.716 | 1.508 | 5.115 | 0.903 | 1.745 |
+| circularise | 787 | 28 | 0.843 | 2.928 | 5.507 | 1.011 | 3.163 |
+| warp up | 300 | 28 | 2.555 | 5.299 | 5.636 | 2.724 | 5.458 |
+| warp orbit | 2022 | 28 | 2.845 | 7.386 | 16.899 | 3.052 | 7.792 |
+| warp down | 250 | 28 | 3.462 | 13.888 | 87.631 | 3.694 | 14.126 |
+
+### The playtest list (DESIGN.md 6.1), what this run covers
+
+| item | covered by this run | left to a person |
+|---|---|---|
+| launch from the pad | yes, the flight starts on the pad; the menu and VAB path is `SceneFlow`'s | the menu, the load screen |
+| fly by the KSP keys | Z, X, T, Space, W S A D, M, `,` and `.` through the input device | how the steering and camera feel; mouse; docking-mode keys |
+| staging | four separations, no other loss on the flown vessel | what the separations look and sound like |
+| orbit above 70 km | yes | |
+| map view and time warp | M and rails warp through one orbit, apsides steady | how the map view looks |
+| quicksave, quickload, revert | no (`SceneFlow`) | |
+
+Not done in this package: a rendered run, frame times on the graphics card and screenshots.
+
+### Build note
+
+`build.ps1` for the whole editor target stopped with `FailedDueToEngineChange` (`-NoEngineChanges`): UBT wanted to rewrite engine
+`.modules` files and the `NetCore` module. Building `KspCoreBridge`, `KspShell`, `KspUi`, `KspUe5` and `KspUe5Editor` with `-Module` one at
+a time succeeds. The cause was not found (UBT's `git status` of the engine tree times out in the same log). Nothing under the engine
+folder was changed. With other builds on the machine `KspShell` took 27 minutes (UBA killing compiles for memory).
