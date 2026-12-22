@@ -415,3 +415,7 @@
 2026-12-23 07:09:24  merged KspUe5.FlightScreen                     1,488.0 s  rc=0
 2026-12-23 07:11:42  wpue14b_full                                     113.2 s  rc=3
 2026-12-23 07:14:59  wpue14b_full2                                    157.8 s  rc=255
+2026-12-23 07:16:16  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      61.3 s  rc=0
+2026-12-23 07:17:02  mut KspUe5.FlightScreen                           45.9 s  rc=255
+2026-12-23 07:17:49  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      22.0 s  rc=0
+2026-12-23 07:20:42  wpue14b_full3                                    160.4 s  rc=255

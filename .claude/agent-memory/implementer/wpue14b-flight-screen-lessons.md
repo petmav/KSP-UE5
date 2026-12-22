@@ -29,5 +29,12 @@ has `_gameObject` and `bodyName` side by side.
 **Pictures of Slate widgets in a test**: `FWidgetRenderer` (module UMG) draws the live HUD / map / window stack to a render target when the test
 runs with `-Render`; save under `ue5/Saved` only (game textures). It shows the exact state the test is checking.
 
+**Merge main before writing down a core fault.** One of the two warp faults of this package was fixed by #91 while the package ran; only the run
+after the merge showed it. A test that accepts "works, or fails in the known way" hides both the fix and the next fault: make it strict at once.
+
+**Slow builds and starts**: an editor that hangs after `TurnkeySupport` waits for the UnrealBuildTool lock (`Build.bat -Mode=ValidatePlatforms`).
+Compilers with no CPU use page in the shared PCH from the hard disk: read the file once with `dd`. "Ran out of memory" in a test log is the
+machine's commit limit, not the test: wait for 14 GB free commit and run again.
+
 **Edit scripts**: assert that each replacement matches once, and look at `git diff` before starting a build. One of mine stopped at its first
 assertion and the build that followed would have run on the old sources.

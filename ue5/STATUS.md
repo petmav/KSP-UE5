@@ -681,15 +681,27 @@ half of 450 kN over one step on about 5.3 t gives 0.85. The decoupler sits 0.58 
 engines and destroy the core stage 43 frames later. The test now stages the second time at frame 270, after the buttons, and fails if the
 vessel dies. Whether the wreck looks the same in the game was not checked (no capture of this flight).
 
-### Core faults found (not edited here)
+Gates (this branch, merged with main 67c8cc0e; core rebuilt):
 
-1. **No time warp starts in orbit in a hosted flight**, by the `.` key or by "Warp to". `TimeWarp::getMaxOnRailsRateIdx` throws
-   (`core/src/orbit/time_warp.cpp:413`) because the host never sets `CelestialBody::pqsController` (radiusMax, radius, meshVertMax; TimeWarp.cs:528).
-   The exception ends that frame's `UpdateScript`.
-2. "Warp to" would not go on or stop even then: the host calls `tw.Update()` and `tw.FixedUpdate()` (`game_host.cpp:1475`, `:1407`) but never
-   `ResumeAfterUpdate()` / `ResumeAfterFixedUpdate()`, which run the rest of autoWarpTo (the protocol is in `time_warp.hpp:4-6`).
+| run | result |
+|---|---|
+| headless suite | 43 tests, 41 pass; `Effects.MissingAssets` (also fails on main, fixed by `wpue16d`) and `Parts.StockSweep` (no game copy) fail. Before (45e476b8): 38 tests, 35 pass |
+| `Slice.HeadlessParity`, `Input.DeviceParity` | hash `2c4ae66445a41c81`, unchanged |
+| `FlightScreen.OrbitLines` | 8,500 orbit lines against core: 4,030 hidden, 4,203 partly faded, 0 wrong; ratios for 16 of 16 bodies |
+| `FlightScreen.PartWindowAndSwitch` | 33 parts: 104 fields and buttons, 17 resource rows, 0 wrong; a flow toggle closes and opens its row alone; split and two switches with 33 of 33 part actors in place |
+| one deliberate fault per item (wrong burn text, no line fade, wrong window row, dead flow toggle, actors for the active vessel only) | each caught by its test |
 
-`FlightScreen.BurnAndTarget` accepts either a warp or fault 1 as proof that the click arrived, and prints a warning while there is no warp.
+Only by eye, in the pictures of `-Render` (kept in `ue5/Saved`, they show game textures): the look of the burn panel, filter bar and part window, that the
+glowing filter sprite `_1` means "on", and the AN / DN sprites. The labels of stage ticks that lie close together overlap. No picture was compared with the game.
+
+### Core fault found (not edited here)
+
+**"Warp to" never slows down by itself.** The host calls `tw.Update()` and `tw.FixedUpdate()` (`core/src/host/game_host.cpp:1577`, `:1500`) but
+never `ResumeAfterUpdate()` / `ResumeAfterFixedUpdate()`, which run the rest of KSP's autoWarpTo (`time_warp.cpp:678`, `:687`; the protocol is in
+`time_warp.hpp:4-7`). In a hosted flight the button starts the warp at 5x, and it still runs at 5x with the node in 15.2 s, where KSP stops 60 s before
+the start of the burn (NavBallBurnVector.cs:620). By the code the "TimeWarpTo" lock on most controls (`WARPTO_LOCK`, TimeWarp.cs:752) stays on
+meanwhile; the `/` key ends the warp. `FlightScreen.BurnAndTarget` prints a warning while
+this is so, and checks the end before the node once it is fixed. (Before #91 no warp started in orbit at all: `pqsController` was not set.)
 
 ### ABI gaps
 

@@ -24,7 +24,6 @@
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
-#include "Misc/OutputDevice.h"
 #include "Misc/Paths.h"
 #include "Slate/WidgetRenderer.h"
 #include "Styling/CoreStyle.h"
@@ -310,19 +309,6 @@ namespace KspFlightScreen
 		F.T.TestTrue(FString::Printf(TEXT("picture %s"), *File), FImageUtils::SaveImageByExtension(*File, FImageView(Pixels.GetData(), ViewSize.X, ViewSize.Y)));
 	}
 
-	/** Counts core's reports of its missing terrain data for the on-rails warp limits, which end every warp of a hosted orbit. */
-	struct FWarpErrors : public FOutputDevice
-	{
-		TAtomic<int32> Count{ 0 };
-		FWarpErrors() { GLog->AddOutputDevice(this); }
-		virtual ~FWarpErrors() { GLog->RemoveOutputDevice(this); }
-		virtual bool CanBeUsedOnAnyThread() const override { return true; }
-		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type, const FName& Category) override
-		{
-			Count += Category == FName("LogKspCore") && FCString::Strstr(Text, TEXT("TimeWarp.getMaxOnRailsRateIdx")) ? 1 : 0;
-		}
-	};
-
 	/** The navball stands in the middle of the screen whatever is shown beside it: its speed display is centred on it. */
 	void CheckNavballPlace(FAutomationTestBase& T, FFlight& F, const TCHAR* When)
 	{
@@ -569,29 +555,28 @@ bool FKspBurnTargetTest::RunTest(const FString& Parameters)
 		F.Step(5);
 		// warp to the node
 		const float Rate = F.Sim().FrameState().WarpRate;
-		{
-			FWarpErrors Errors;
-			F.Click(TEXT("burn_warp"));
-			F.Step(50);
-			const bool bWarps = F.Sim().FrameState().WarpRate > Rate;
-			// core's hosted flight cannot warp on rails yet (ue5/STATUS.md): then its own error shows that the click got to TimeWarp.WarpTo
-			TestTrue(TEXT("the warp button reaches core's TimeWarp.WarpTo"), bWarps || Errors.Count.Load() > 0);
-			if (!bWarps)
-			{
-				const int32 Before = Errors.Count.Load();
-				F.Tap(EKeys::Period);
-				F.Step(50);
-				AddWarning(FString::Printf(TEXT("core gap: no warp starts in orbit (TimeWarp.getMaxOnRailsRateIdx has no pqsController); the . key: rate %.0f, %d more errors"),
-					F.Sim().FrameState().WarpRate, Errors.Count.Load() - Before));
-			}
-		}
+		F.Click(TEXT("burn_warp"));
+		F.Step(50);
+		TestTrue(TEXT("the warp button starts the warp"), F.Sim().FrameState().WarpRate > Rate);
 		CheckBurn(*this, F);
-		for (int32 I = 0; I < 3000 && F.Sim().FrameState().WarpRate > 1.0f; ++I)
+		// KSP warps to WARP_TO_MANNODE_MARGIN (60 s) before the start of the burn (NavBallBurnVector.cs:620) and slows down by itself
+		auto NodeIn = [&F]() { const FKspMapData Data = F.Map(); return Data.Maneuvers.IsEmpty() ? -1.0 : double(Data.Maneuvers[0].TimeTo); };
+		for (int32 I = 0; I < 8000 && F.Sim().FrameState().WarpRate > 1.0f && (I % 50 != 0 || NodeIn() > 20.0); ++I)
 		{
 			F.Step();
 		}
-		AddInfo(FString::Printf(TEXT("after the warp: rate %.0f, node in %.1f s"), F.Sim().FrameState().WarpRate,
-			F.Map().Maneuvers.IsEmpty() ? -1.0 : F.Map().Maneuvers[0].TimeTo));
+		AddInfo(FString::Printf(TEXT("warp to the node: rate %.0f with the node in %.1f s"), F.Sim().FrameState().WarpRate, NodeIn()));
+		if (F.Sim().FrameState().WarpRate > 1.0f)
+		{
+			AddWarning(TEXT("core gap: the warp to the node does not slow down before it (the host never calls TimeWarp::ResumeAfterFixedUpdate, ue5/STATUS.md)"));
+			F.Tap(EKeys::Slash);
+			F.Step(100);
+			TestEqual(TEXT("the / key ends the warp"), F.Sim().FrameState().WarpRate, 1.0f);
+		}
+		else
+		{
+			TestTrue(TEXT("the warp ends before the node"), NodeIn() > 20.0);
+		}
 		F.Step(60);
 		if (TestTrue(TEXT("the burn can be dismissed"), F.Hud().Burn.bShown && F.Hud().Burn.bDismissShown && F.Hud().Burn.bDismissEnabled))
 		{
