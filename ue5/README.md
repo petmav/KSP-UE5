@@ -28,7 +28,7 @@ Scripts/                  one-liner wrappers; every run appends wall-clock time 
 spike/                    phase-0 scale spike: RESULTS.md, data/*.csv, shots/*.png, logs/
 ```
 
-Engine: `C:\Program Files\Epic Games\UE_5.8` (launcher build 5.8.3). Toolchain: VS 2022, MSVC 14.44. All commands are PowerShell,
+Engine: UE 5.8.3; the scripts look for `$env:KSP_UE_ROOT`, then `C:\Program Files\Epic Games\UE_5.8`, then a registered 5.8 source build (which `build.ps1` never recompiles without `-AllowEngineChanges`). Toolchain: VS 2022, MSVC 14.44. All commands are PowerShell,
 run from anywhere (scripts resolve paths themselves). Do not run more than one editor/game instance at a time.
 
 ## One-liners
@@ -45,7 +45,7 @@ run from anywhere (scripts resolve paths themselves). Do not run more than one e
 | Run the rendered sky tests | `.\Scripts\test.ps1 -Filter KspUe5.Sky -Render` | about 1 min |
 | Run every rendered scene test in one process (textures, scenery, sky) | `.\Scripts\test.ps1 -Filter KspUe5.Textures+KspUe5.Scenery+KspUe5.Sky -Render` | about 2 min |
 | (Re)generate the master materials (after changing `KspCreateMaterialsCommandlet.cpp`) | `.\Scripts\create_materials.ps1` | 27 s |
-| Fly: sandbox flight in `-game` mode with KSP's keys (Z / X, Shift / Ctrl, T, Space, W A S D Q E); own meshes and textures, terrain, KSP's cameras (right drag, wheel, V, M map) | `.\Scripts\fly.ps1` (`-Craft`, `-Site`, `-Keys '<frame>:<key>,...'`, `-Shot <png> -ShotFrame <n>`) | 13 to 22 s for a 330-frame screenshot run |
+| Fly: sandbox flight in `-game` mode with KSP's keys (Z / X, Shift / Ctrl, T, Space, W A S D Q E); own meshes and textures, terrain, KSP's cameras (right drag, wheel, V, M map) | `.\Scripts\fly.ps1` (`-Craft`, `-Site`, `-Keys '<frame>:<key>,...'`, `-Shot <png> -ShotFrame <n>`, `-Menu`, `-Sound`) | 13 to 22 s for a 330-frame screenshot run |
 | Run the full scale spike | `.\Scripts\spike.ps1 -Tag full2` | 3.5 min |
 | Quick spike smoke run | `.\Scripts\spike.ps1 -Tag smoke -Quick -Variants None,UE10k -Stress 0` | 46 s |
 | Spike CSVs to Markdown tables | `python -I spike\analyze.py full2` | 1 s |

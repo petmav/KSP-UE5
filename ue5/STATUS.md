@@ -547,14 +547,18 @@ Fixed here:
 
 Open:
 
-- **Map near stall, not reproduced.** One capture run took about 230 s for the 230 map frames of a PhysProf-M2 ascent. The same craft and keys
-  here, with and without `-unattended`, ran at 5 to 11 ms per frame up to frame 2540 (no `-Shot` in those runs). Cause unknown. The new
-  50 ms check in `Map.Flight` has no Slate paint in it, so it would not catch a stall in painting. The earlier 2.58 ms map cost was an average
-  that included the first call, which creates the widget and loads its art.
-- **Pale angular patches in the map (also on main), cause not found.** The patches look the same with the shell at radius 1.0 and 1.025, so
-  its radius is not the cause. In the map the shell's code hides the terrain actor, the sky atmosphere and the parts. Not tried by eye: the
-  layer switches added for this, `ksp.ScaledShell 0`, `ksp.ScaledBump 0`, `ksp.ScaledRamp 0` (read when the sky is built), for example
-  `fly.ps1 -Keys '100:M' -Extra "-dpcvars=ksp.ScaledBump=0"` (that command line is untested).
+- **Pale angular patches in the map (also before this package): they come from the planet material's rim haze.** With `ksp.ScaledRamp 0` they are
+  gone; with `ksp.ScaledBump 0` or another shell radius they stay (`fly.ps1 -Keys '100:M' -Extra "-dpcvars=ksp.ScaledRamp=0"`, looked at by
+  eye). The haze is `pow(1 - dot(Vn, V), _rimPower)` in `KspCreateSkyMaterials.cpp`, with the vertex normal `Vn` of the scaled mesh, so the
+  normals of some vertices are the likely reason. Not checked: those normals themselves, and whether the game shows the same patches.
+- The "map near stall" of an earlier version of this note was no fault of the map: the laptop was in standby from 20:58:46 to 21:02:35 during
+  that run (Windows event log, Kernel-Power 506 / 507). The same flight ran three more times at 11 to 13 ms per map frame. The 50 ms check in
+  `Map.Flight` has no Slate paint in it, so it covers the building of the map and not its drawing.
+
+Screenshots (Kerbal X and PhysProf-M2 with the repository mirror, so the craft is drawn as collider boxes): `wpue15_map_pad.png` (soft rim, green
+land with haze towards the limb, the patches at the lower right), `wpue15_map_far.png` (orbit lines of the bodies), `wpue15_map_ascent.png` (Ap
+marker over the vessel; the trajectory itself is inside the planet and hidden), `wpue15_hud_ascent.png` (stage icons with delta-v, TWR and burn
+time, SAS modes, throttle and G). Not seen in any picture: an orbit of the vessel, a maneuver node and its gizmo.
 
 Deviations and limits:
 
@@ -770,7 +774,7 @@ ue5\Scripts\fly.ps1 -Craft "harness\inputs\Ships\VAB\Ariane 5.craft" -Keys "200:
 
 `KspUe5.Parts.StockSweep` was not run in this worktree (needs the game copy).
 
-Listening and looking check (same `fly.ps1` line, no `-NoSound`):
+Listening and looking check (same `fly.ps1` line with `-Sound`):
 
 1. On ignition: an engine start sound, then a continuous engine loop, coming from the rocket.
 2. Shift / Ctrl: loudness and pitch follow the throttle; X silences the liquid engines, the solid boosters keep burning.
