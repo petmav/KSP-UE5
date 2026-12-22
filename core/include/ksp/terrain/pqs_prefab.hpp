@@ -53,6 +53,9 @@ class MapLibrary {
 public:
     explicit MapLibrary(std::string terrainDataDir);
     std::shared_ptr<const MapSO> Get(const std::string& key);
+    // Get, but null for a key this build has no data for (the colour maps not in data/terrain/maps). The colour
+    // mods then leave the vertex colour as it is.
+    std::shared_ptr<const MapSO> TryGet(const std::string& key);
     void Add(const std::string& key, std::shared_ptr<const MapSO> map);  // a caller-provided map (modded bodies)
     const std::string& DataDir() const { return dir_; }
 

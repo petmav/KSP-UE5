@@ -156,7 +156,7 @@ NOISE = S(("noiseType", "enum:PQSNoiseType"), ("deformity", "f"), ("seed", "i"),
           ("persistance", "f"), ("octaves", "i"), ("mode", "enum:LibNoise::NoiseQuality"))
 SIMPLEX5 = S(("seed", "i"), ("deformity", "d"), ("octaves", "d"), ("persistence", "d"), ("frequency", "d"))
 DECAL = S(("radius", "d"), ("position", "v3"), ("angle", "f"), ("heightMap", "map"), ("heightMapDeformity", "d"),
-          ("cullBlack", "b"), ("useAlphaHeightSmoothing", "b"), ("absolute", "b"), ("colorMap", "mapkey", "colorMapKey"),
+          ("cullBlack", "b"), ("useAlphaHeightSmoothing", "b"), ("absolute", "b"), ("colorMap", "colourmap", "colorMap"),
           ("smoothHeight", "f"), ("smoothColor", "f"), ("removeScatter", "b"), ("DEBUG_HighlightInclusion", "b"))
 
 SPECS = {
@@ -198,7 +198,8 @@ SPECS = {
         ("deformation", "d"), ("voronoiSeed", "i"), ("voronoiDisplacement", "d"), ("voronoiFrequency", "d"),
         ("craterCurve", "curve"), ("jitterCurve", "curve"), ("simplexSeed", "i"), ("simplexOctaves", "d"),
         ("simplexPersistence", "d"), ("simplexFrequency", "d"), ("jitter", "f"), ("jitterHeight", "f"),
-        ("rFactor", "f"), ("rOffset", "f"), ("colorOpacity", "f"), ("DebugColorMapping", "b")),
+        ("rFactor", "f"), ("rOffset", "f"), ("colorOpacity", "f"), ("DebugColorMapping", "b"),
+        ("craterColourRamp", "gradient")),
     "PQSMod_VoronoiCraters2": S(
         ("deformation", "d"), ("voronoiSeed", "i"), ("voronoiFrequency", "d"), ("craterCurve", "curve"),
         ("jitterSeed", "i"), ("jitterOctaves", "d"), ("jitterPersistence", "d"), ("jitterFrequency", "d"),
@@ -237,12 +238,19 @@ WP12_SPECS = {
     "PQSMod_QuadMeshColliders": S(("maxLevelOffset", "i"), ("physicsMaterial", "objname", "physicsMaterialName")),
     "PQSMod_CelestialBodyTransform": "custom",
 }
+# WP-UE-11: the colour mods (ksp/terrain/pqs_mods_color.hpp); none affects height
+COLOUR_SPECS = {
+    "PQSMod_VertexColorMap": S(("vertexColorMap", "colourmap")),
+    "PQSMod_VertexColorMapBlend": S(("vertexColorMap", "colourmap"), ("blend", "f")),
+    "PQSMod_HeightColorMap": "custom",
+    "PQSMod_VertexSimplexNoiseColor": S(("seed", "i"), ("blend", "f"), ("colorStart", "color"), ("colorEnd", "color"),
+                                        ("octaves", "d"), ("persistence", "d"), ("frequency", "d")),
+}
 FADE_FIELDS = [("fadeFloatName", "s"), ("fadeStart", "f"), ("fadeEnd", "f"), ("valueStart", "f"), ("valueEnd", "f"),
                ("highQualityShaderFadeStart", "f"), ("highQualityShaderFadeEnd", "f")]
 # JSON fields of height mods that this port does not consume (colour output, scatter objects, object references)
 IGNORED = {
     "*": {"sphere": "PQS back-reference (set by SetupMods)"},
-    "PQSMod_VoronoiCraters": {"craterColourRamp": "Gradient (colour output, OnVertexBuild)"},
     "PQSMod_VoronoiCraters2": {"craterColourRamp": "Gradient (colour output, OnVertexBuild)"},
     "PQSMod_FlattenArea": {"body": "CelestialBody reference (unused by the height path)"},
     "PQSMod_CelestialBodyTransform": {"body": "CelestialBody reference (the host link, PQSMod_CelestialBodyTransform::host)"},
@@ -316,6 +324,27 @@ class Gen:
                 out.append("%s%s.%s = %s;" % (ind, target, f, lit_double(v[f])))
                 self.consumed += 1
             return
+        if kind == "colourmap":
+            key = v["map"] if v else ""
+            out.append("%s%sKey = %s;" % (ind, target, lit_str(key)))
+            # null when the prefab has none, and when the colour map is not extracted (tools/wp11/extract_terrain.py)
+            if key:
+                out.append("%s%s = maps.TryGet(%s);" % (ind, target, lit_str(key)))
+            self.consumed += 1
+            return
+        if kind == "gradient":
+            for i in range(8):
+                out.append("%s%s.key[%d] = %s;" % (ind, target, i, self.value("color", v["key%d" % i])))
+                out.append("%s%s.ctime[%d] = %d;" % (ind, target, i, v["ctime%d" % i]))
+                out.append("%s%s.atime[%d] = %d;" % (ind, target, i, v["atime%d" % i]))
+            out.append("%s%s.mode = %d;" % (ind, target, v["m_Mode"]))
+            out.append("%s%s.numColorKeys = %d;" % (ind, target, v["m_NumColorKeys"]))
+            out.append("%s%s.numAlphaKeys = %d;" % (ind, target, v["m_NumAlphaKeys"]))
+            known = {"%s%d" % (k, i) for k in ("key", "ctime", "atime") for i in range(8)}
+            if set(v) - known - {"m_Mode", "m_NumColorKeys", "m_NumAlphaKeys", "m_ColorSpace"}:
+                raise SystemExit("gradient: unknown fields %s" % sorted(set(v) - known))
+            self.consumed += 27
+            return
         if kind == "simplexnoise":
             for f, k in (("seed", "i"), ("frequency", "d"), ("persistence", "d"), ("octaves", "i")):
                 out.append("%s%s.%s = %s;" % (ind, target, f, self.value(k, v[f])))
@@ -336,7 +365,7 @@ class Gen:
         c = m["class"]
         f = m["fields"]
         ind = "        "
-        spec = SPECS.get(c) if m["height_mod"] else WP12_SPECS.get(c)
+        spec = SPECS.get(c) if m["height_mod"] else WP12_SPECS.get(c, COLOUR_SPECS.get(c))
         if m["height_mod"] and spec is None:
             raise SystemExit("height mod class without a spec: " + c)
         cpp = c if spec is not None else "PQSModPassive"
@@ -408,6 +437,21 @@ class Gen:
             self.assign(out, "m->" + jf, kind, f[jf], ind)
             known.add(jf)
         return known
+
+    def custom_PQSMod_HeightColorMap(self, f, out, ind):
+        for i, lc in enumerate(f["landClasses"]):
+            out.append("%s{" % ind)
+            out.append("%s    PQSMod_HeightColorMap::LandClass lc;" % ind)
+            for jf, kind in (("name", "s"), ("altStart", "d"), ("altEnd", "d"), ("color", "color"), ("lerpToNext", "b")):
+                self.assign(out, "lc." + jf, kind, lc[jf], ind + "    ")
+            unknown = set(lc) - {"name", "altStart", "altEnd", "color", "lerpToNext"}
+            if unknown:
+                raise SystemExit("HeightColorMap landClasses[%d]: unknown fields %s" % (i, sorted(unknown)))
+            out.append("%s    m->landClasses.push_back(std::move(lc));" % ind)
+            out.append("%s}" % ind)
+        self.assign(out, "m->blend", "f", f["blend"], ind)
+        self.assign(out, "m->lcCount", "i", f["lcCount"], ind)
+        return {"landClasses", "blend", "lcCount"}
 
     def custom_PQSMod_CelestialBodyTransform(self, f, out, ind):
         known = {"planetFade", "secondaryFades"}
@@ -515,6 +559,7 @@ def main():
     out.append("#include <limits>")
     out.append("")
     out.append('#include "ksp/terrain/pqs_mods.hpp"')
+    out.append('#include "ksp/terrain/pqs_mods_color.hpp"')
     out.append('#include "ksp/terrain/pqs_mods_quad.hpp"')
     out.append("")
     out.append("namespace ksp::terrain {")

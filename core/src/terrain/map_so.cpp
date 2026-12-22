@@ -111,6 +111,25 @@ float MapSO::GetPixelFloat(int x, int y) const {
     return retVal;
 }
 
+// MapSO.cs:601
+Color MapSO::GetPixelColor(int x, int y) const {
+    const int index = PixelIndex(x, y);
+    // Byte2Float * (float)(int)_data[i], stored by the Color constructor
+    const auto f = [&](int i) { return f32store(fx(Byte2Float) * static_cast<double>(At(data_, i))); };
+    if (bpp_ == 3) return Color(f(index), f(index + 1), f(index + 2), 1.0f);
+    if (bpp_ == 4) return Color(f(index), f(index + 1), f(index + 2), f(index + 3));
+    const float retVal = f(index);
+    if (bpp_ == 2) return Color(retVal, retVal, retVal, f(index + 1));
+    return Color(retVal, retVal, retVal, 1.0f);
+}
+
+// MapSO.cs:684
+Color MapSO::GetPixelColor(double x, double y) const {
+    const BilinearCoords c = ConstructBilinearCoords(x, y);
+    return Color::Lerp(Color::Lerp(GetPixelColor(c.minX, c.minY), GetPixelColor(c.maxX, c.minY), c.midX),
+                       Color::Lerp(GetPixelColor(c.minX, c.maxY), GetPixelColor(c.maxX, c.maxY), c.midX), c.midY);
+}
+
 // MapSO.cs:641
 MapSO::HeightAlpha MapSO::GetPixelHeightAlpha(int x, int y) const {
     const int index = PixelIndex(x, y);

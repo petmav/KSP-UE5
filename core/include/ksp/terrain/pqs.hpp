@@ -117,6 +117,11 @@ public:
     virtual void OnQuadUpdate(PQ&) {}                        // PQSMod.cs:113
     virtual void OnQuadUpdateNormals(PQ&) {}                 // PQSMod.cs:117
 
+    // WP-12a PQSHeightWorkers: state OnVertexBuildHeight leaves for OnVertexBuild, carried per vertex from the worker
+    // sphere to the building one. SaveBuildState appends; LoadBuildState consumes the same count and advances `p`.
+    virtual void SaveBuildState(std::vector<double>&) {}
+    virtual void LoadBuildState(const double*&) {}
+
     // True for classes that override OnVertexBuildHeight (the capture's `height_mod`).
     virtual bool AffectsHeight() const { return false; }
     // Every serialized field this port consumes (base fields included), for the prefab test.

@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "ksp/physics/physics_globals.hpp"
 #include "ksp/terrain/libnoise.hpp"
 #include "ksp/terrain/map_so.hpp"
 #include "ksp/terrain/pqs.hpp"
@@ -318,11 +319,15 @@ public:
     MapSORef heightMap;
     double heightMapDeformity = 0.0;
     bool cullBlack = false, useAlphaHeightSmoothing = false, absolute = false;
-    std::string colorMapKey;  // colorMap (colour output not ported): its map key
+    std::string colorMapKey;  // colorMap: its map key ("" = null in the prefab)
+    MapSORef colorMap;        // null when the prefab has none, or when the map is not extracted (MapLibrary::TryGet)
     float smoothHeight = 0.0f, smoothColor = 0.0f;
     bool removeScatter = false, DEBUG_HighlightInclusion = false;
 
+    void OnVertexBuild(PQSVertexBuildData& data) override;  // MapDecal.cs:243 / MapDecalTangent.cs:241
     void OnQuadBuilt(PQ& quad) override;  // MapDecal.cs:273 / MapDecalTangent.cs:271
+    void SaveBuildState(std::vector<double>& out) override;
+    void LoadBuildState(const double*& p) override;
     bool AffectsHeight() const override { return true; }
     static double Lerp(double v2, double v1, double dt);
 
@@ -341,6 +346,7 @@ public:
 protected:
     void SetupCommon();
     float GetHeightSmoothing(float u_, float v_);
+    float GetColorSmoothing(float u_, float v_);
     void VisitCommon(const SerializedFieldVisitor& vis) const;
 };
 
@@ -666,11 +672,15 @@ public:
     float jitter = 0.5f, jitterHeight = 0.1f;
     float rFactor = 0.5f, rOffset = 1.0f, colorOpacity = 1.0f;
     bool DebugColorMapping = false;
+    Gradient craterColourRamp;
     std::shared_ptr<LibNoise::Voronoi> voronoi;
     std::shared_ptr<Simplex> simplex;
     float vorH = 0.0f, spxH = 0.0f, jtt = 0.0f, r = 0.0f, h = 0.0f;
     void OnSetup() override;
     void OnVertexBuildHeight(PQSVertexBuildData& data) override;
+    void OnVertexBuild(PQSVertexBuildData& data) override;  // PQSMod_VoronoiCraters.cs:71
+    void SaveBuildState(std::vector<double>& out) override { out.push_back(r); }
+    void LoadBuildState(const double*& p) override { r = static_cast<float>(*p++); }
     bool AffectsHeight() const override { return true; }
     void VisitSerialized(const SerializedFieldVisitor& v) const override;
 };
@@ -740,6 +750,12 @@ public:
 
     void OnSetup() override;
     void OnVertexBuildHeight(PQSVertexBuildData& data) override;
+    void OnVertexBuild(PQSVertexBuildData& data) override;  // PQSMod_VertexPlanet.cs:293
+    void SaveBuildState(std::vector<double>& out) override { out.push_back(continentialHeightPreSmooth); }
+    void LoadBuildState(const double*& p) override { continentialHeightPreSmooth = *p++; }
+    void SelectLandClassByHeight(double height);            // PQSMod_VertexPlanet.cs:328
+    LandClass* lcSelected = nullptr;
+    int lcSelectedIndex = 0;
     double GetVertexMaxHeight() override { return deformity * 1.2; }
     bool AffectsHeight() const override { return true; }
     void VisitSerialized(const SerializedFieldVisitor& v) const override;
