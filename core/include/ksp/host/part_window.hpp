@@ -1,7 +1,8 @@
 // WP-UE-02d: the view data and the button press of a part action window (UIPartActionWindow.cs, UIPartActionButton.cs): which module
 // fields and events KSP's flight window shows for a part, and pressing one. No layout. Part's own [KSPField] / [KSPEvent] members
 // (Part.cs:7713 AimCamera, :7926 ToggleAutoStrut, :8620 ToggleRigidAttachment, :8848 RemoveFromSymmetry, ...) are not modelled by
-// kspcore's Part, and resource sliders are not listed.
+// kspcore's Part. The resource rows and their flow toggle are ListPartResources / SetPartResourceFlow (WP-UE-02e); the
+// amount sliders are not.
 #pragma once
 
 #include <string>

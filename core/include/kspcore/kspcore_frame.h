@@ -191,7 +191,7 @@ typedef struct kspcore_vessel_state {
 
 typedef struct kspcore_part_state {
     uint32_t struct_size;
-    uint32_t id;          /* Part.persistentId (stable) */
+    uint32_t id;          /* Part.flightID, the save's PART "uid" (stable across save and load) */
     int32_t vessel_id;
     uint32_t model_id;    /* kspcore_game_model_name(model_id) = the part's AvailablePart name; WP-UE-05 keys model handles by it */
     uint32_t flags;       /* bit 0: dead */
