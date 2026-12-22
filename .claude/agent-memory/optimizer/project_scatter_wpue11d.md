@@ -20,8 +20,11 @@ metadata:
 - **A third of the scatter is off the drawn ground by KSP's rule** (PQSLandControl.cs:452-459 against the diagonal of PQS.cs:1646-1651). A
   check "stands on the triangle below" fails for exactly that third. Measure the distance to the rule's lines instead.
 - **Unreal tests that load many scenes grow by 1.4 GB per scene** (26 GB in one run) because a test holds the engine's loop: no render frame
-  ends, and D3D12 frees pages only in `RHIEndFrame`. Call `CollectGarbage` and `FKspTestWorld::EndRenderFrames()` before each load. To find
+  ends, and D3D12 frees pages only in `RHIEndFrame`. `FKspTestWorld` ends frames in `Tick` and when it closes; a test that loads several
+  scenes in one world also calls `CollectGarbage` and `EndRenderFrames()` before each load (`Shell.SceneFlow` does not: 17 GB). To find
   such a cause: run with `-llm` and print the tags that grew (here `D3D12AllocatorUnused`), with and without your feature, per frame and per load.
+- **A game module with 32 or more sources (generated ones count) becomes a unity build**, and equal helper names in anonymous namespaces then
+  collide. After adding files, look for C2084 / C2264 in files you did not touch. `KspShell` has `bUseUnity = false` for that reason.
 - **UBT can say "Target is up to date" with a new source file in the folder**: touch the module's `Build.cs`, then check that the log compiles it.
 - **`FKspShot::Take` takes the vertical field of view** (60 degrees = focal length 623.5 pixels at 720 lines). Small objects cover a handful of
   pixels at 300 m: look for a change where the object is projected, not for a share of the picture.

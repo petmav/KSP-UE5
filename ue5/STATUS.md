@@ -297,8 +297,16 @@ material and one component per kind; per scatter quad only the transforms are ke
 
 A test that loads many scenes grew by 1.4 GB per scene, with and without scatter, and reached 26 GB. A test holds the engine's loop, so no
 render frame ends, and D3D12 gives freed memory back only at the end of a frame (`RHIEndFrame`, after 20 frames without use). A flight in the
-game ends frames all the time. `FKspTestWorld::EndRenderFrames` does it in a test; `KspUe5.Scatter.Views` calls it before every scene and
-now stays at 7.9 GB (7,899 and 7,886 MB with scatter, 7,887 MB without). Other tests that load several scenes do not call it yet.
+game ends frames all the time. `FKspTestWorld` now does it for every test: one render frame per `Tick`, and a garbage collection and 25
+frames when the world closes (`EndRenderFrames`). `KspUe5.Scatter.Views` also calls it before every scene and stays at 7.9 GB (7,899 and
+7,886 MB with scatter, 7,887 MB without).
+
+Highest private memory of the test process over the whole suite: **30.3 GB before (41 tests), 17.1 GB after (47 tests)**, sampled every 2 s.
+Before the change it grew up to the last test. Now most of the suite stays below 10 GB, and the 17.1 GB fall into `KspUe5.Shell.SceneFlow`,
+which loads one scene after the other in the same world with few frames between them. What it holds at that moment was not looked at.
+
+`KspShell` is compiled without joined source files (`bUseUnity = false`). With the files of this package the module reached 32 sources, from
+which on UnrealBuildTool joins them, and helpers of the same name in several files then collide.
 
 Judged by eye only, from pictures at 2, 30 and 300 m (`Saved/ksp/scatter/shots`), not against captures of the game: the leaves are cut out,
 trunks and grass meet the ground near the camera, distant trees fade into the haze with the ground.
