@@ -272,7 +272,6 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 			}
 		}
 	}
-	FrameDt = float(DtReal);
 	const double T0 = FPlatformTime::Seconds();
 	FKspInputFrame Input;
 	if (InputSource ? InputSource(Input) : DefaultInput(Input))
@@ -778,7 +777,7 @@ void UKspSimSubsystem::UpdateEffects()
 	const FKspCameraState& View = Sim->Camera();
 	const FKspVesselState* Active = Sim->ActiveVessel();
 	FKspEffectsFrame Frame;
-	Frame.Dt = FrameDt;
+	Frame.Dt = float(FrameDt);
 	Frame.bPaused = Sim->FrameState().bPaused;
 	Frame.bHidden = View.bValid && View.bMapValid;
 	Frame.Origin = Anchor.Origin;

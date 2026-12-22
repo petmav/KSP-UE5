@@ -169,7 +169,7 @@ private:
 	double MapSeconds = 0.0;
 	double HudSeconds = 0.0;
 	int64 MapFrames = 0;
-	/** The real delta of the frame being placed (the map's opacity ramp). */
+	/** The real delta of the frame being placed (the map's opacity ramp, the effects' particle time). */
 	double FrameDt = 0.0;
 	FKspRenderAnchor Anchor;
 	/** Collider proxies per part id (they do not change while a part lives). */
@@ -214,9 +214,6 @@ private:
 	/** Plumes and sounds (WP-UE-16b). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspEffectsView> Effects;
-
-	/** The delta of the running frame, for the effects' own particle time. */
-	float FrameDt = 0.0f;
 	/** The Kerbal Space Center's render meshes (WP-UE-13). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspSceneryView> Scenery;

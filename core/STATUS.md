@@ -8745,9 +8745,9 @@ ABI version stays 2; every addition is at the end of a struct or a new function 
 
 The flight host now makes KSP's effect calls (`ksp::host::FxHost`): `Part::InitializeEffects` at the end of `Part.Start`, `BeginFXGroups` with the part's AudioSource, `UpdateFX(dt)` per loaded part and frame, `EffectList::OnGamePause` / `OnGameUnpause`. The ABI gains `kspcore_fx.h` (`kspcore_fx`) and `kspcore_model_get_particle_emitter`; only additions, `KSPCORE_ABI_VERSION` stays 2, the snapshot is unchanged. The `.mu` reader now keeps every `KSPParticleEmitter` value (`PartReader.cs:985`) and feeds `EffectEnvironment::modelEmitter`.
 
-| gate (on the merge with `origin/main` incl. #75, #77; fresh build, 66 of 66 ctest tests pass) | result |
+| gate (on the merge with `origin/main` incl. #78, #79; fresh build, 66 of 66 ctest tests pass, 1,191 unit cases / 1,739,774 assertions in random orders 11 and 27) | result |
 |---|---|
-| `capi.fx` + `capi.fx_reference` (Ariane 5: engine start, throttle sweep, pause, staging, running dry) | 4,294 views, 244,884 calls replayed, 115,954 rows compared (34,352 emitter, 81,584 audio, 18 event), 0 mismatches, floats bit for bit |
+| `capi.fx` + `capi.fx_reference` (Ariane 5: engine start, throttle sweep, pause, staging, running dry) | 4,294 views, 248,039 calls replayed, 109,855 rows compared (34,352 emitter, 75,485 audio, 18 event), 0 mismatches, floats bit for bit |
 | `capi.flight_slice_twin` | state hash `2c4ae66445a41c81`, unchanged, with and without the effect calls (10 runs) |
 
 Cost per frame on PhysProf-M2 (`FxHost::Update` + `Collect`, timed by a temporary build, five interleaved pairs on a shared laptop): without the calls 0; with them 49.7, 56.1, 68.7, 84.4, 111.1 us (median 68.7 us).

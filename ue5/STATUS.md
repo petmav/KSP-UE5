@@ -691,14 +691,18 @@ Approximations: the particle shaders are stand-ins; Unity's particle integration
 
 Not there: `fx_*` legacy particles and `PREFAB_PARTICLE` effects (Unity Resources / `squadcorefx.ksp`), so most older engines show no plume. **No plume has been seen on screen yet** (see Screenshots).
 
-### Test results (this worktree, Development Editor, on the merge with `origin/main` incl. #75 and #77)
+### Test results (this worktree, on the merge with `origin/main` incl. #78 and #79)
+
+Editor and Game targets build.
 
 | run | result |
 |---|---|
-| `Scripts\test.ps1` (`-nullrhi -NoSound`) | 35 of 36 pass; `Parts.StockSweep` fails with "no game copy" (not run in this worktree). Includes `Slice.HeadlessParity` and `Input.DeviceParity` (hash `2c4ae66445a41c81`), `Camera.PoseParity`, `Hud.FlightReadouts`, `Parts.Node*`, `Sky.*`, `Scenery.*`, `Terrain.PadQuads` |
-| `Scripts\test.ps1 -Filter KspUe5.Sky -Render` | 6 of 6 |
-| `Effects.Flight` (Ariane 5, 7,500 frames, stand-ins for the empty files) | 34,584 emitter and 94,591 voice comparisons (12,580 emitting, 13,166 playing, 44,913 with a component), 4 plumes ended, 30 parts left, 0 mismatches at 1e-6 |
+| `Scripts\test.ps1` (`-nullrhi -NoSound`) | 36 of 37 pass; `Parts.StockSweep` fails with "no game copy" (not run in this worktree). Includes `Slice.HeadlessParity` and `Input.DeviceParity` (hash `2c4ae66445a41c81`), `Camera.PoseParity`, `Hud.FlightReadouts`, `Parts.Node*` |
+| `Scripts\test.ps1 -Render` for Sky, Scenery, Textures, Map, Effects | 18 of 18 |
+| `Effects.Flight` (Ariane 5, 7,500 frames, stand-ins for the empty files), headless | 34,400 emitter and 86,474 voice comparisons (12,580 emitting, 13,120 playing, 44,782 with a component), 4 plumes ended, 47 parts left, 0 mismatches at 1e-6 |
 | `Effects.MissingAssets`, `Effects.WaveReader` | pass |
+
+No Unreal test expectation was changed for the crew mass and launch clamps of #79. The screenshots below were taken before #78 and #79 were merged.
 
 The flight test uses a made-up emitter and a silent clip, because the mirror's files are empty: it shows the plumbing, not the look or sound of the game.
 
