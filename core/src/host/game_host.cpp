@@ -32,14 +32,18 @@
 #include "ksp/events/game_events.hpp"
 #include "ksp/host/fx_host.hpp"
 #include "ksp/host/part_model_host.hpp"
+#include "ksp/host/part_window.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/inventory/inventory.hpp"
 #include "ksp/kerbals/crew_manifest.hpp"
+#include "ksp/modules/module_decouplers.hpp"
+#include "ksp/modules/module_docking_node.hpp"
 #include "ksp/modules/module_engines.hpp"
 #include "ksp/modules/module_gimbal.hpp"
+#include "ksp/modules/module_grapple_node.hpp"
 #include "ksp/modules/module_structural.hpp"
 #include "ksp/modules/scenario_runner.hpp"
 #include "ksp/modules/vessel_module.hpp"
@@ -82,6 +86,7 @@
 #include "ksp/vessel/vessel_autopilot.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "ksp/vessel/vessel_assembly.hpp"
+#include "ksp/vessel/vessel_switching.hpp"
 #include "ksp/cameras/flight_camera.hpp"
 #include "ksp/cameras/planetarium_camera.hpp"
 #include "ksp/input/mouse.hpp"
@@ -176,7 +181,11 @@ private:
 
 // The flight scene's staging host: StageManager's waits are counted in the player loop's frames
 struct FrameStagingHost final : FlightStagingHost {
+    std::function<void(const char*)> play;
     int FrameCount() const override { return Time::frameCount; }
+    void PlayOneShot(const char* cue) override {
+        if (play) play(cue);
+    }
 };
 
 // ---- engine models (host glue: the model reader's answer to Part.FindModelTransforms) -----------------------------------------------
@@ -421,6 +430,13 @@ struct GameHost::Impl {
     void EndScene();
     void BuildSnapshot();
     void AddNodes(PartModel& model, uint32_t partId);
+    // KSPCORE_EVENT_STRUCTURE_CHANGED: the parts (flightIDs, sorted) of every vessel as the last snapshot had them
+    std::map<uint32_t, std::vector<uint32_t>> vesselParts;
+    void PostStructureChanges();
+    std::vector<kspcore_terrain_removed> droppedQuads;  // the quads of a terrain sphere the flight left (another dominant body)
+    // kspcore_part_window: the items of the last call and the strings they point to
+    std::vector<PartWindowItem> windowItems;
+    Part* LoadedPart(uint32_t flightId) const;
     void ApplyCommands();
 };
 
@@ -455,7 +471,16 @@ struct GameHost::Impl::Flight {
     void DetachVesselComponents();
     void SyncVesselComponents();
     std::unique_ptr<FlightDriver> driver;
-    std::unique_ptr<TerrainSphere> sphere;
+    std::unique_ptr<TerrainSphere> sphere;  // Kerbin's (PSystemSetup and the launch sites hold its PQS)
+    std::map<std::string, std::unique_ptr<TerrainSphere>> otherSpheres;  // built when a body first dominates the flight
+    TerrainSphere* terrain = nullptr;                                    // the sphere of the dominant body; null where it has no PQS
+    CelestialBody* terrainBody = nullptr;
+    void SelectTerrain(CelestialBody& body);
+    std::unique_ptr<VesselSwitching> switching;  // VesselSwitching.cs: the [ and ] keys
+    std::set<uint32_t> startedOrbits;            // persistentIds whose OrbitDriver.Start has run
+    void StartSwitching();
+    void CommandSetActiveVessel(uint32_t id);
+    void StartNewVessels();
     PQS cityPqs;
     std::unique_ptr<PQSCity> city;
     std::unique_ptr<SceneryCityHost> kscHost;
@@ -720,6 +745,9 @@ void GameHost::Impl::PostEvent(int kind, int a, int b, int id, const char* text,
 GameHost::Impl::Flight::~Flight() {
     // scene end (STATUS.md WP-20g host contract): the cameras (they hold the vessels' callbacks), the vessels, then the scenery / wheel /
     // servo hosts, then the bubble (Uninstall)
+    switching.reset();
+    ModuleDecouplerBase::forceSetActiveVessel = nullptr;
+    FlightGlobals::env.postScreenMessage = nullptr;
     StopCameras();
     DetachVesselComponents();
     sasUi.reset();
@@ -743,7 +771,9 @@ GameHost::Impl::Flight::~Flight() {
     wheels.reset();
     models.reset();
     kscHost.reset();
-    if (bubble) bubble->Contacts().DropTerrain(im.Kerbin());
+    if (bubble && terrainBody != nullptr) bubble->Contacts().DropTerrain(*terrainBody);
+    terrain = nullptr;
+    otherSpheres.clear();
     sphere.reset();
     setup.reset();
     space_center::SceneGraph::Reset();
@@ -880,6 +910,8 @@ void GameHost::Impl::Flight::LaunchSetup() {
     sphere->Start();
     for (int f = 0; f < 2; ++f) sphere->Update(1);
     bubble->Contacts().HostTerrain(kerbin, *sphere->sphere);
+    terrain = sphere.get();
+    terrainBody = &kerbin;
     // the KSC colliders (WP-12c), every facility at its top level (sandbox)
     const SceneryCity& ksc = *scenery.Find("Kerbin/KSC");
     SceneryLevels lv;
@@ -966,6 +998,7 @@ void GameHost::Impl::Flight::EnterScene(Vessel& v) {
     v.UpdateResourceSets();
     v.CoMD = Vector3d(v.vesselTransform.position) + QuaternionD(v.vesselTransform.rotation) * Vector3d(v.localCoM);
     v.orbitDriver->Start();
+    startedOrbits.insert(v.persistentId);
 }
 
 void GameHost::Impl::Flight::Awake() {
@@ -1025,8 +1058,14 @@ void GameHost::Impl::Flight::Awake() {
     for (Vessel* v : FlightGlobals::Vessels) {
         const bool launched = std::any_of(owned.begin(), owned.end(), [v](const std::unique_ptr<Vessel>& o) { return o.get() == v; });
         if (!launched && v->orbitDriver != nullptr) v->orbitDriver->Start();
+        startedOrbits.insert(v->persistentId);
     }
     // StageManager (the flight scene's StageManager MonoBehaviour) and QuickSaveLoad
+    ModuleDecouplerBase::forceSetActiveVessel = [](Vessel* v) { FlightGlobals::ForceSetActiveVessel(v); };  // FlightGlobals.cs:958
+    stagingHost.play = [this](const char* cue) {
+        const double d[1] = {1.0};  // AudioSource.PlayOneShot(clip): volume scale 1
+        im.PostEvent(KSPCORE_EVENT_SOUND_CUE, 0, 0, 0, cue, d, 1);
+    };
     stageManager = std::make_unique<StageManager>(&stagingHost);
     stageManager->Awake();
     quickSave = std::make_unique<QuickSaveLoad>();
@@ -1051,14 +1090,18 @@ void GameHost::Impl::Flight::Awake() {
     Vessel::env.frameCount += 1000;  // every vessel made so far is past its physics hold (Vessel.PhysicsHoldExpired)
     opm = std::make_unique<OrbitPhysicsManager>();
     opm->Start();
-    active->MakeActive();
-    // Vessel.cs:2076 (the end of Vessel.MakeActive): the staging stack is built from the parts' icons, at the vessel's current stage
-    // (ResumeStaging, Vessel.cs:2140; StageManager.OnVesselResumeStaging, StageManager.cs:286). A loaded flight has no stack without it.
-    active->ResumeStaging();
+    // Vessel.MakeActive runs once, as under FlightDriver.Start (a loaded flight: FlightGlobals.SetActiveVessel, FlightDriver.cs:224; a new
+    // launch: ShipConstruction.cs:420). The loaded flight's ran above, before this scene had a StageManager, so its ResumeStaging (the
+    // staging stack at the vessel's current stage: Vessel.cs:2140, StageManager.cs:286) is what is left to run.
+    if (active->state == Vessel::State::ACTIVE)
+        active->ResumeStaging();
+    else
+        active->MakeActive();
     if (!owned.empty()) StageManager::BeginFlight();  // FlightDriver.cs:371: a new launch starts above its last stage
     AttachVesselComponents(*active);
     Vessel::env.timeSinceLevelLoad = 0.0f;  // Time.timeSinceLevelLoad
     StartCameras();
+    StartSwitching();
 }
 
 // ---- WP-UE-03: the cameras --------------------------------------------------------------------------------------------------------
@@ -1120,6 +1163,13 @@ void GameHost::Impl::Flight::StartCameras() {
         camHdg = FlightCamera::CamHdg();
         camPitch = FlightCamera::CamPitch();
         camMode = FlightCamera::CamMode();
+    };
+    // Vessel.MakeActive (Vessel.cs:2055-2065): the camera as the vessel last had it
+    Vessel::env.restoreFlightCamera = [](int camMode, float camPitch, float camHdg, bool saved) {
+        if (FlightCamera::fetch == nullptr) return;
+        if (saved) FlightCamera::fetch->setModeImmediate(static_cast<FlightCamera::Modes>(camMode));
+        FlightCamera::CamPitch(saved ? camPitch : 0.0f);
+        FlightCamera::CamHdg(saved ? camHdg : 0.0f);
     };
     // FlightGlobals.SetActiveVessel: FlightCamera.SetTarget(vessel)
     FlightGlobals::env.flightCameraSetTarget = [](Vessel* v) {
@@ -1212,6 +1262,49 @@ void GameHost::Impl::Flight::SyncVesselComponents() {
     if (active != nullptr && active->loaded) AttachVesselComponents(*active);
 }
 
+// The flight scene's VesselSwitching behaviour and the messages of a refused switch (FlightGlobals.cs:985-1012)
+void GameHost::Impl::Flight::StartSwitching() {
+    auto message = [this](const std::string& text) {
+        const double d[1] = {5.0};
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
+    };
+    FlightGlobals::env.postScreenMessage = message;
+    switching = std::make_unique<VesselSwitching>();
+    switching->env.mapIsEnabled = [this] { return MapShown(); };
+    switching->env.paused = [] { return FlightDriver::pause; };
+    switching->env.focusPrevKeyDown = [] { return GameSettings::FOCUS_PREV_VESSEL->GetKeyDown(); };
+    switching->env.focusNextKeyDown = [] { return GameSettings::FOCUS_NEXT_VESSEL->GetKeyDown(); };
+    switching->env.modifierKeyHeld = [] { return GameSettings::MODIFIER_KEY->GetKey(); };
+    switching->env.setCameraFlight = [this] { cameraManager.SetCameraFlight(); };
+    switching->env.postScreenMessage = message;
+}
+
+// KSPCORE_CMD_SET_ACTIVE_VESSEL: the map's "Switch To" (KSP/UI/Screens/Mapview/MapContextMenuOptions/FocusObject.cs:41-60); the vessel
+// switching lock as the map node's double click checks it (OrbitRendererBase.cs:581)
+void GameHost::Impl::Flight::CommandSetActiveVessel(uint32_t id) {
+    Vessel* target = nullptr;
+    for (Vessel* v : FlightGlobals::Vessels)
+        if (v != nullptr && v->persistentId == id) target = v;
+    if (target == nullptr || InputLockManager::IsLocked(ControlTypes::VESSEL_SWITCHING)) return;
+    if (target->GetDiscoveryInfo().Level() != DiscoveryLevels::Owned) return;  // UnownedVessel: KSP offers the tracking station
+    Game* game = HighLogic::CurrentGame();
+    if (game != nullptr && !game->Parameters->Flight.CanSwitchVesselsFar) {
+        const double d[1] = {5.0};
+        const std::string text = KSP::Localization::Localizer::Format("#autoLOC_465647");
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
+        return;
+    }
+    if (!FlightGlobals::SetActiveVessel(target)) return;
+    ExitMapView();
+    FlightInputHandler::SetNeutralControls();
+}
+
+// What Unity does a frame after a vessel was made in flight (Part.decouple / Undock): its OrbitDriver.Start (OrbitDriver.cs:98)
+void GameHost::Impl::Flight::StartNewVessels() {
+    for (Vessel* v : FlightGlobals::Vessels)
+        if (v != nullptr && v->orbitDriver != nullptr && startedOrbits.insert(v->persistentId).second) v->orbitDriver->Start();
+}
+
 bool GameHost::Impl::Flight::CanUseMap() const {
     Game* game = HighLogic::CurrentGame();
     return game == nullptr || game->Parameters->Flight.CanUseMap;
@@ -1277,6 +1370,7 @@ void GameHost::Impl::Flight::StopCameras() {
     PlanetariumCamera::env = PlanetariumCameraEnvironment{};
     CameraManager::env = CameraManager::Environment{};
     Vessel::env.flightCamera = nullptr;
+    Vessel::env.restoreFlightCamera = nullptr;
     FlightGlobals::env.flightCameraSetTarget = nullptr;
     Mouse::ResetStatics();
 }
@@ -1334,15 +1428,42 @@ void GameHost::Impl::Flight::FixedUpdateScript() {
     ++im.fixedStepsLast;
 }
 
+// The PQS sphere follows the dominant body: the body's sphere is built when it first dominates (PQS.Start, two frames, as at the
+// launch) and its ground is hosted for the contacts; the quads the shell holds of the sphere left behind are reported as removed.
+void GameHost::Impl::Flight::SelectTerrain(CelestialBody& body) {
+    if (&body == terrainBody) return;
+    if (terrain != nullptr) {
+        for (const auto& [id, set] : terrain->known) im.droppedQuads.push_back(kspcore_terrain_removed{terrainBody->flightGlobalsIndex, id});
+        terrain->known.clear();
+        bubble->Contacts().DropTerrain(*terrainBody);
+    }
+    terrain = nullptr;
+    terrainBody = &body;
+    if (&body == &im.Kerbin()) {
+        terrain = sphere.get();
+    } else if (terrain::FindStockPQS(body.bodyName) != nullptr) {
+        std::unique_ptr<TerrainSphere>& s = otherSpheres[body.bodyName];
+        if (!s) {
+            s = std::make_unique<TerrainSphere>(body.bodyName, ProcessMaps(), GameProcess::Config().pqsHeightThreads);
+            s->target.position = QuaternionD::Inverse(body.rotation) * (Vector3d(FlightGlobals::ActiveVessel->vesselTransform.position) - body.position);
+            s->Start();
+            for (int f = 0; f < 2; ++f) s->Update(1);
+        }
+        terrain = s.get();
+    }
+    if (terrain != nullptr) bubble->Contacts().HostTerrain(body, *terrain->sphere);
+}
+
 void GameHost::Impl::Flight::UpdateTerrain() {
     // the PQS target is the active vessel's position in the body-fixed frame (PQS.SetTarget: the flight camera / active vessel)
     Vessel* av = FlightGlobals::ActiveVessel;
-    CelestialBody& kerbin = im.Kerbin();
-    if (av != nullptr && av->mainBody() == &kerbin) {
-        const Vector3d rel = Vector3d(av->vesselTransform.position) - kerbin.position;
-        sphere->target.position = QuaternionD::Inverse(kerbin.rotation) * rel;
+    if (av != nullptr && av->mainBody() != nullptr) SelectTerrain(*av->mainBody());
+    if (terrain == nullptr) return;
+    if (av != nullptr && av->mainBody() == terrainBody) {
+        const Vector3d rel = Vector3d(av->vesselTransform.position) - terrainBody->position;
+        terrain->target.position = QuaternionD::Inverse(terrainBody->rotation) * rel;
     }
-    sphere->Update(1);
+    terrain->Update(1);
     ++sphereFrames;
 }
 
@@ -1353,6 +1474,16 @@ void GameHost::Impl::Flight::UpdateScript() {
     // Time.timeSinceLevelLoad (Vessel.LateUpdate's bounce check at 5 s and updateSituation after 0.5 s read it)
     Vessel::env.timeSinceLevelLoad += Time::deltaTime;
     Vessel::env.deltaTime = Time::deltaTime;
+    // the vessels made since the last frame, and what they and the others deferred by a frame (CallbackUtil.DelayedCallback(1, ...):
+    // Part.decouple's ResumeStaging, ResumeTarget's wait)
+    StartNewVessels();
+    for (Vessel* v : std::vector<Vessel*>(FlightGlobals::Vessels))
+        if (v != nullptr) v->RunDelayedFrameCalls();
+    // the coroutines and LateUpdate of the decouplers (ModuleDecouple.OnDecouple applies the ejection force two frames after the decouple
+    // and its WaitAndSwitchFocus moves the focus to the reference part's vessel), docking and grapple nodes: as Unity runs them
+    ModuleDecouplerBase::TickAll();
+    ModuleDockingNode::TickAll();
+    ModuleGrappleNode::TickAll();
     im.ApplyCommands();
     // TimeWarp.Update (:255): the warp keys of this frame (KeyBinding.GetKeyDown through the input device)
     twEnv.TIME_WARP_INCREASE_down = GameSettings::TIME_WARP_INCREASE->GetKeyDown();
@@ -1362,6 +1493,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     tw.Update();
     // FlightInputHandler.Update (:145: the key toggles); the bubble runs FixedUpdate itself
     fih.Update();
+    if (switching) switching->Update();  // VesselSwitching.Update (VesselSwitching.cs:35)
     UpdateMapView();         // MapView.Update (MapView.cs:352): MAP_VIEW_TOGGLE
     cameraManager.Update();  // CameraManager.Update (CameraManager.cs:62): CAMERA_MODE / CAMERA_NEXT
     // PauseMenu.Update (PauseMenu.cs:123) reads the PAUSE key; the menu itself is the shell's
@@ -1448,6 +1580,9 @@ void GameHost::Impl::EndScene() {
     sceneRunning = false;
     flight.reset();
     runner.reset();
+    vesselParts.clear();
+    droppedQuads.clear();
+    windowItems.clear();
     // host glue: a scene left while the pause menu is open (revert, quickload, main menu) must not stay paused
     FlightDriver::pause = false;
     Time::timeScale = 1.0f;
@@ -1545,6 +1680,12 @@ void GameHost::Impl::ApplyCommands() {
                         flight->mapCamera->SetTarget(c.i0);
                 }
                 break;
+            case KSPCORE_CMD_SET_ACTIVE_VESSEL:
+                if (flight) flight->CommandSetActiveVessel(static_cast<uint32_t>(c.i0));
+                break;
+            case KSPCORE_CMD_PART_EVENT:
+                if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) PressPartEvent(*p, c.text, c.i1 - 1);
+                break;
             case KSPCORE_CMD_SAS_MODE:
                 // the click on the mode button (VesselAutopilotUI.cs:158); a button the pointer cannot reach does nothing
                 if (flight && flight->sasUi && av != nullptr && flight->sasUi->Clickable(c.i0)) flight->sasUi->OnClickButton(*av, c.i0);
@@ -1568,7 +1709,7 @@ void GameHost::Impl::ApplyCommands() {
                 break;
             default:
                 ksp::ui::HostCommand(c.kind, c.i0);  // kspcore_view.h (WP-UE-04)
-                break;  // KSPCORE_CMD_SET_ACTIVE_VESSEL, PART_EVENT: later packages
+                break;
         }
     }
     commandText.clear();
@@ -1601,6 +1742,32 @@ void GameHost::Impl::AddNodes(PartModel& model, uint32_t partId) {
         }
         nodes.push_back(np);
     }
+}
+
+void GameHost::Impl::PostStructureChanges() {
+    if (!flight) return;
+    std::map<uint32_t, std::vector<uint32_t>> now;
+    for (Vessel* v : FlightGlobals::Vessels) {
+        if (v == nullptr) continue;
+        std::vector<uint32_t>& ids = now[v->persistentId];
+        if (v->loaded)
+            for (Part* p : v->parts)
+                if (p != nullptr) ids.push_back(p->fields.flightID);
+        std::sort(ids.begin(), ids.end());
+        const auto was = vesselParts.find(v->persistentId);
+        if (was != vesselParts.end() && was->second != ids) PostEvent(KSPCORE_EVENT_STRUCTURE_CHANGED, 0, 0, static_cast<int>(v->persistentId));
+    }
+    vesselParts = std::move(now);
+}
+
+Part* GameHost::Impl::LoadedPart(uint32_t flightId) const {
+    if (!flight) return nullptr;
+    for (Vessel* v : FlightGlobals::Vessels) {
+        if (v == nullptr || !v->loaded) continue;
+        for (Part* p : v->parts)
+            if (p != nullptr && p->fields.flightID == flightId) return p;
+    }
+    return nullptr;
 }
 
 void GameHost::Impl::BuildSnapshot() {
@@ -1653,6 +1820,7 @@ void GameHost::Impl::BuildSnapshot() {
         f.warp_rate = 1.0f;
     }
     s.frame = f;
+    PostStructureChanges();
     // the events of the frame; their texts live in eventText until the next snapshot (a deque swap keeps the element addresses)
     events = pendingEvents;
     pendingEvents.clear();
@@ -1673,8 +1841,9 @@ void GameHost::Impl::BuildSnapshot() {
             snapText.push_back(b->bodyName);
             bs.name = snapText.back().c_str();
             bs.flags = (b == dominant ? KSPCORE_BODY_DOMINANT : 0u) | KSPCORE_BODY_SCALED_VISIBLE;
-            if (b == dominant && flight && flight->sphere && flight->sphere->started && flight->sphere->sphere->isActive) bs.flags |= KSPCORE_BODY_PQS_ACTIVE;
-            bs.planet_fade = (b == dominant && flight && flight->sphere && flight->sphere->cbt != nullptr) ? flight->sphere->cbt->planetFade.a : 1.0f;
+            const TerrainSphere* ts = flight && flight->terrainBody == b ? flight->terrain : nullptr;
+            if (b == dominant && ts != nullptr && ts->started && ts->sphere->isActive) bs.flags |= KSPCORE_BODY_PQS_ACTIVE;
+            bs.planet_fade = (b == dominant && ts != nullptr && ts->cbt != nullptr) ? ts->cbt->planetFade.a : 1.0f;
             put3(bs.position, b->position - centre);
             bs.rotation[0] = b->rotation.x;
             bs.rotation[1] = b->rotation.y;
@@ -1747,8 +1916,10 @@ void GameHost::Impl::BuildSnapshot() {
     }
     // terrain: the quads added or rebuilt and removed since the last frame
     KSP_FRAME_LAP("snapshot: vessels, parts, nodes");
-    if (flight && flight->sphere && dominant != nullptr && flight->sphere->DrawableChanged()) {
-        TerrainSphere& t = *flight->sphere;
+    quadsRemoved = std::exchange(droppedQuads, {});
+    if (flight && flight->terrain != nullptr && dominant != nullptr && flight->terrain->DrawableChanged()) {
+        TerrainSphere& t = *flight->terrain;
+        const int terrainBodyId = flight->terrainBody->flightGlobalsIndex;
         std::map<int, int> now;
         for (PQ* q : t.drawable) {
             now[q->id] = q->mesh.triangleSet;
@@ -1778,11 +1949,11 @@ void GameHost::Impl::BuildSnapshot() {
             out.indices = idx.data();
             out.collider = q->meshColliderEnabled ? 1 : 0;
             tq.build_serial = t.nextSerial++;
-            tq.body_id = dominant->flightGlobalsIndex;
+            tq.body_id = terrainBodyId;
             quadsAdded.push_back(tq);
         }
         for (const auto& [id, set] : t.known)
-            if (now.count(id) == 0) quadsRemoved.push_back(kspcore_terrain_removed{dominant->flightGlobalsIndex, id});
+            if (now.count(id) == 0) quadsRemoved.push_back(kspcore_terrain_removed{terrainBodyId, id});
         t.known = std::move(now);
     }
     KSP_FRAME_LAP("snapshot: terrain");
@@ -2198,6 +2369,29 @@ const kspcore_fx_view& GameHost::Fx() {
 size_t GameHost::NodeDetails(const kspcore_node_detail** out) {
     if (out != nullptr) *out = impl_->nodeDetails.empty() ? nullptr : impl_->nodeDetails.data();
     return impl_->nodeDetails.size();
+}
+
+size_t GameHost::PartWindow(uint32_t partId, kspcore_part_window_item* out, size_t capacity) {
+    Part* p = impl_->LoadedPart(partId);
+    if (p == nullptr) return 0;
+    impl_->windowItems = ListPartWindow(*p);
+    for (size_t i = 0; i < impl_->windowItems.size() && i < capacity; ++i) {
+        const PartWindowItem& it = impl_->windowItems[i];
+        kspcore_part_window_item o{};
+        o.struct_size = sizeof(kspcore_part_window_item);
+        o.kind = it.isEvent ? KSPCORE_PART_ITEM_EVENT : KSPCORE_PART_ITEM_FIELD;
+        o.module_index = it.moduleIndex;
+        o.flags = it.groupStartCollapsed ? KSPCORE_PART_ITEM_GROUP_COLLAPSED : 0u;
+        o.module_name = it.moduleName.c_str();
+        o.name = it.name.c_str();
+        o.gui_name = it.guiName.c_str();
+        o.group_name = it.groupName.c_str();
+        o.group_title = it.groupDisplayName.c_str();
+        o.value_text = it.valueText.c_str();
+        o.control = it.control.c_str();
+        out[i] = o;
+    }
+    return impl_->windowItems.size();
 }
 
 size_t GameHost::PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity) {

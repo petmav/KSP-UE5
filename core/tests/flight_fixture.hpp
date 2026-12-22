@@ -12,6 +12,8 @@
 #include "doctest/doctest.h"
 #include "nlohmann/json.hpp"
 
+#include "ksp/save/game.hpp"
+#include "ksp/save/save_environment.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -78,8 +80,12 @@ struct FlightEnv {
     std::unique_ptr<CelestialSystem> sys;
     TimeWarp tw;
     TimeWarpEnvironment twEnv;
+    Game sandbox;  // HighLogic.CurrentGame: Vessel.MakeActive's SetupModules reads the game mode (the autopilot skill rule)
     FlightEnv() {
         Reset();
+        sandbox.Mode = Game_Modes::SANDBOX;
+        sandbox.CrewRoster = std::make_shared<KerbalRoster>(Game_Modes::SANDBOX);
+        SaveEnvironment::Current().currentGame = &sandbox;
         KSP::Localization::Localizer::Shutdown();  // Format(template, params) needs the instance the game always has
         KSP::Localization::Localizer::Init();
         pg.physicsDatabaseFilename = kHarness + "/inputs/Physics.cfg";

@@ -1266,7 +1266,11 @@ void StageManager::ActivateStage(int stage) {
             }
         }
     }
-    if (flag) return;  // cannotSeparateClip
+    if (flag) {
+        sm->host_->PlayOneShot("cannotSeparateClip");  // StageManager.cs:1263-1268
+        return;
+    }
+    sm->host_->PlayOneShot("nextStageClip");  // StageManager.cs:1270-1274
     GE::onStageActivate.Fire(stage);
     activeVessel->updateResourcesOnEvent = false;
     std::vector<Part*> list;
