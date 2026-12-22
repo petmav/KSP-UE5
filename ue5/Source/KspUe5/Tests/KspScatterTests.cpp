@@ -222,9 +222,9 @@ bool FKspScatterViewsTest::RunTest(const FString& Parameters)
 			{ { TEXT("sit"), TEXT("LANDED") }, { TEXT("landed"), TEXT("True") }, { TEXT("landedAt"), FString() }, { TEXT("displaylandedAt"), FString() },
 				{ TEXT("lat"), FString::Printf(TEXT("%.17g"), Place.Latitude) }, { TEXT("lon"), FString::Printf(TEXT("%.17g"), Place.Longitude) } },
 			{ { TEXT("REF"), FString::FromInt(Place.Body) } });
-		// a player's session collects these between frames; a test holds the editor's loop, and every scene is over a gigabyte
+		// a player's session gives the old scene back between frames; a test holds the engine's loop, and every scene is over a gigabyte
 		CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
-		FlushRenderingCommands();
+		FKspTestWorld::EndRenderFrames();
 		return FFileHelper::SaveStringToFile(Save, *QuickSave) && FKspSceneFlow::ResumeQuickSave(*Subsystem->MutableSim(), TEXT("scatter")) && Run(60);
 	};
 
@@ -484,7 +484,7 @@ bool FKspScatterViewsTest::RunTest(const FString& Parameters)
 	auto Alive = [&](const TCHAR* When)
 	{
 		CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
-		FlushRenderingCommands();
+		FKspTestWorld::EndRenderFrames();
 		FAlive Out;
 		for (TObjectIterator<UObject> It; It; ++It)
 		{

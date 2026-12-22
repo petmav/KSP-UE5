@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "RHICommandList.h"
+#include "RenderingThread.h"
 
 /**
  * A game world ticked by a test, without game instance or game mode (the project's default game mode is the scale spike's).
@@ -36,5 +38,18 @@ struct FKspTestWorld
 	{
 		World->Tick(LEVELTICK_All, DeltaSeconds);
 		++GFrameCounter;
+	}
+
+	/**
+	 * Ends render frames as the engine's loop does (FEngineLoop::Tick). A test holds that loop, and D3D12 gives freed memory back only at the
+	 * end of a frame, when it was not used for 20 of them (FD3D12DynamicRHI::RHIEndFrame). For tests that load many scenes.
+	 */
+	static void EndRenderFrames(int32 Count = 25)
+	{
+		for (int32 I = 0; I < Count; ++I)
+		{
+			ENQUEUE_RENDER_COMMAND(KspTestEndFrame)([](FRHICommandListImmediate& RHICmdList) { RHICmdList.EndFrame(); });
+			FlushRenderingCommands();
+		}
 	}
 };

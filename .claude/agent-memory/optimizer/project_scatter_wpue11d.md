@@ -19,9 +19,10 @@ metadata:
   `_Cutoff`. The Standard shader lays `_BumpMap` with `_MainTex`'s tiling.
 - **A third of the scatter is off the drawn ground by KSP's rule** (PQSLandControl.cs:452-459 against the diagonal of PQS.cs:1646-1651). A
   check "stands on the triangle below" fails for exactly that third. Measure the distance to the rule's lines instead.
-- **Unreal tests that load many scenes run out of memory**: each load leaves about 0.7 GB (1.4 GB committed), with scatter or without; the
-  UObject counts stay equal, so it is native memory. Call `CollectGarbage` before each load, keep the loads few (8 in this test), and
-  compare object counts, not process memory, to look for a leak of your own.
+- **Unreal tests that load many scenes grow by 1.4 GB per scene** (26 GB in one run) because a test holds the engine's loop: no render frame
+  ends, and D3D12 frees pages only in `RHIEndFrame`. Call `CollectGarbage` and `FKspTestWorld::EndRenderFrames()` before each load. To find
+  such a cause: run with `-llm` and print the tags that grew (here `D3D12AllocatorUnused`), with and without your feature, per frame and per load.
+- **UBT can say "Target is up to date" with a new source file in the folder**: touch the module's `Build.cs`, then check that the log compiles it.
 - **`FKspShot::Take` takes the vertical field of view** (60 degrees = focal length 623.5 pixels at 720 lines). Small objects cover a handful of
   pixels at 300 m: look for a change where the object is projected, not for a share of the picture.
 - **Instances are floats relative to their component**: the component has to stand near them (`RebaseDistance` 5 km = 0.03 cm).

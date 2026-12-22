@@ -291,6 +291,15 @@ runs): grassland 0.4 to 1.1 ms, pines 0.3 to 0.6, cacti 0.0 to 0.5, wood 0.7 to 
 to 0.16 ms per scatter quad on the game thread, up to 55 ms in the frame in which a scene starts. The frame time of a flight in `-game` was
 not measured.
 
+Memory, the wood, one process with scatter and one without (committed): from the start of the process to the loaded scene +4,555 MB in both,
+over the next 1,500 frames -2 MB in both. The scatter's own share is below what the runs differ by (about 40 MB). There is one mesh, one
+material and one component per kind; per scatter quad only the transforms are kept.
+
+A test that loads many scenes grew by 1.4 GB per scene, with and without scatter, and reached 26 GB. A test holds the engine's loop, so no
+render frame ends, and D3D12 gives freed memory back only at the end of a frame (`RHIEndFrame`, after 20 frames without use). A flight in the
+game ends frames all the time. `FKspTestWorld::EndRenderFrames` does it in a test; `KspUe5.Scatter.Views` calls it before every scene and
+now stays at 7.9 GB (7,899 and 7,886 MB with scatter, 7,887 MB without). Other tests that load several scenes do not call it yet.
+
 Judged by eye only, from pictures at 2, 30 and 300 m (`Saved/ksp/scatter/shots`), not against captures of the game: the leaves are cut out,
 trunks and grass meet the ground near the camera, distant trees fade into the haze with the ground.
 
@@ -305,9 +314,6 @@ Approximations:
 Open:
 
 - No capture of the game covers scatter. No boulders of Kerbin were found in a 10 x 20 degree grid of its land.
-- Every flight scene that is loaded leaves about 0.7 GB in the process, with and without scatter; the number of Unreal objects stays the
-  same, and core alone stays at 330 to 440 MB over the scene loads of `capi.scatter`. So it is native memory on the Unreal side; not
-  caused by this package, and the cause was not looked for.
 
 ## Input device (WP-UE-08, 2026-11-18)
 
