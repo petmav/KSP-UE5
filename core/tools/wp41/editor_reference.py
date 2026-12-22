@@ -851,8 +851,8 @@ def check_stock(g, r, marks, args, saves):
     r.near(stage[3], asl * G0 * math.log(full / (full - burnt)), 0.5, "stock file: sea level delta-v")
     # the size that the game wrote for this craft (Renderer.bounds of the meshes; here the boxes of PartDatabase.cfg, 4 digits)
     again = parse_cfg(saves / "Ships/SPH/Auto-Saved Ship.craft").get("size")
-    r.near3(floats(again), floats(stock.root.get("size")), 0.04, "stock file: size of the craft")
-    r.near3(floats(own.root.get("size"))[1:2] + [0, 0], floats(stock.root.get("size"))[1:2] + [0, 0], 0.04, "stock craft: height of the craft")
+    r.near3(floats(again), floats(stock.root.get("size")), 1e-3, "stock file: size of the craft")
+    r.near3(floats(own.root.get("size"))[1:2] + [0, 0], floats(stock.root.get("size"))[1:2] + [0, 0], 1e-3, "stock craft: height of the craft")
 
 
 def check_events(r, m):
