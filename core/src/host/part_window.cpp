@@ -217,7 +217,7 @@ bool SetPartField(Part& p, int moduleIndex, std::string_view fieldName, double v
     const float step = Param(*f->uiControlFlight, "stepIncrement");
     const float slider = Mathf::InverseLerp(min, max, static_cast<float>(value));
     const float lerped = Mathf::Lerp(0.0f, f32store(fx(max) - fx(min)), slider);
-    const float modded = f32store(std::fmod(fx(lerped), fx(step)));
+    const float modded = f32store(std::fmod(fx(lerped), fx(step)));  // std-math-ok: C# float %, exact in IEEE (no rounding)
     float next = lerped;
     if (modded != 0.0f)
         next = fx(modded) < fx(step) * fx(0.5f) ? f32store(fx(lerped) - fx(modded)) : f32store(fx(lerped) + (fx(step) - fx(modded)));

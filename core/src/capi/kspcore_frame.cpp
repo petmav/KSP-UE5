@@ -134,7 +134,7 @@ const char* kspcore_part_resource_label(const char* name) {
         ksp::PartResourceLibrary* lib = ksp::PartResourceLibrary::Instance();
         const ksp::PartResourceDefinition* d = lib != nullptr ? lib->GetDefinition(name) : nullptr;
         if (d == nullptr) return "";
-        // UIPartActionResource.cs:26: String.Length of the display name, in UTF-16 units
+        // the limit is on String.Length of the display name, that is UTF-16 units (UIPartActionResource.cs:26)
         const std::string title = ksp::KSP::Localization::Localizer::Format(d->displayName());
         size_t units = 0;
         for (const unsigned char c : title) units += (c & 0xC0) == 0x80 ? 0 : (c >= 0xF0 ? 2 : 1);
