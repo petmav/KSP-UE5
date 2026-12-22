@@ -832,7 +832,6 @@ void EditorLogic::SetupFSM() {
 
     // ---- st_offset_tweak ----
     st_offset_tweak.OnEnter = KFSMStateChange::Lambda(this, [this](KFSMState*) {
-        const EditorEnvironment& env = Env();
         StartTweak(*selectedPart);   // selectedPart.onEditorStartTweak()
         symUpdateMode = static_cast<int>(selectedPart->symmetryCounterparts.size());
         if (ship->Contains(selectedPart)) {
@@ -865,7 +864,6 @@ void EditorLogic::SetupFSM() {
         symUpdateParent = nullptr;
         symUpdateAttachNode = nullptr;
         if (to != &st_offset_tweak && to != &st_rotate_tweak && !IsDestroyed(selectedPart)) {
-            const EditorEnvironment& env = Env();
             EndTweak(*selectedPart);
             if (to == &st_idle) selectedPart = nullptr;
         }
@@ -881,7 +879,6 @@ void EditorLogic::SetupFSM() {
 
     // ---- st_rotate_tweak ----
     st_rotate_tweak.OnEnter = KFSMStateChange::Lambda(this, [this](KFSMState*) {
-        const EditorEnvironment& env = Env();
         StartTweak(*selectedPart);
         PartTransform& referenceTransform = ReferenceTransform(*selectedPart);
         symUpdateMode = static_cast<int>(selectedPart->symmetryCounterparts.size());
