@@ -25,6 +25,7 @@
 #endif
 
 #include "kspcore/kspcore_c.h"
+#include "kspcore/kspcore_editor.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
 #include "kspcore/kspcore_view.h"
@@ -385,6 +386,13 @@ static void ladder(const char* craft) {
     "NODE\n{\ntitle = " title "\nid = " id "\ndockParentNodeID = " ID_START "\nACTIONS\n{\nACTIONMODULE\n{\n" action "}\n}\n}\n"
 #define DOCK_ID(n) "d0000000-0000-0000-0000-00000000000" n
 
+static int editor_runs(void) {
+    kspcore_editor_view v;
+    memset(&v, 0, sizeof v);
+    v.struct_size = sizeof v;
+    return kspcore_editor_get(sim, &v);
+}
+
 static const char* const yard_mission =
     "MISSION\n{\nid = b0000000-0000-0000-0000-000000000002\ntitle = Yard\nbriefing = Look around.\n"
     "expansionVersion = 1.12.0\nisScoreEnabled = True\nmaxScore = 10\n"
@@ -444,6 +452,7 @@ static void yard(const char* craft) {
     CHECK(kspcore_settings_set("MISSION_TEST_AUTOMATIC_CHECKPOINTS", "True") == 1);
 
     CHECK(kspcore_mission_start(sim, "Yard", KSPCORE_MISSION_USER, KSPCORE_MISSION_START_TEST) == 1);
+    CHECK(editor_runs() == 0);
     load_requested(KSPCORE_SCENE_FLIGHT);
     frames(100);
     print_state("yard");
@@ -515,6 +524,12 @@ int main(int argc, char** argv) {
     CHECK(kspcore_mission_start(sim, "NoSuchMission", KSPCORE_MISSION_USER, 0) == 0);
 
     ladder(argv[5]);
+    /* WP-41a: a mission started while an editor is open closes the editor */
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "vab_first") == 1);
+    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_BUILDING, NULL) == 1);
+    load_requested(KSPCORE_SCENE_EDITOR);
+    frames(2);
+    CHECK(editor_runs() == 1);
     yard(argv[5]);
 
     kspcore_sim_destroy(sim);

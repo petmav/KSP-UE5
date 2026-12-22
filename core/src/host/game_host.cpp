@@ -1697,7 +1697,7 @@ void GameHost::Impl::MissionSetActiveVessel(Vessel& vessel) {
 }
 
 void GameHost::Impl::MissionLeaveScene() {
-    if (!flight) return;
+    if (!flight && !editor) return;
     EndScene();
     runner.reset();
     scene = -1;

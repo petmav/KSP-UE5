@@ -772,6 +772,16 @@ static void open_editor(int facility, int startup, const char* craft) {
     look();
     CHECK(v.facility == facility);
 }
+/* the craft files of an earlier run in the same work folder: the editor would restore the last ship and ask before it writes over a file */
+static void remove_crafts(const char* saves) {
+    static const char* const files[] = {"VAB/Gate Rocket", "VAB/Gate Stock", "VAB/Auto-Saved Ship", "SPH/Auto-Saved Ship"};
+    char path[1200];
+    size_t i;
+    for (i = 0; i < sizeof files / sizeof files[0]; ++i) {
+        snprintf(path, sizeof path, "%s/wp41a/Ships/%s.craft", saves, files[i]);
+        remove(path);
+    }
+}
 static void save_craft(const char* name, const char* description) {
     ecmd(KSPCORE_CMD_EDITOR_SHIP_NAME, 0, 0, name);
     ecmd(KSPCORE_CMD_EDITOR_DESCRIPTION, 0, 0, description);
@@ -819,6 +829,7 @@ int main(int argc, char** argv) {
         printf("usage: %s game_root data_dir reduced_model_dir saves_dir steps.tsv dump.tsv stock.craft\n", argv[0]);
         return 2;
     }
+    remove_crafts(argv[4]);
     start_game(argc, argv, "wp41a");
     out = fopen(argv[6], "w");
     CHECK(out != NULL);
@@ -952,6 +963,8 @@ int main(int argc, char** argv) {
     ecmd(KSPCORE_CMD_EDITOR_STAGE_ADD, 0, 0, NULL); /* its author put the booster into a stage of its own (sqor = 1 in the file) */
     ecmd(KSPCORE_CMD_EDITOR_STAGE_MOVE_PART, (int)ship_part("solidBooster.sm.v2", 0), 1, NULL);
     mark("stock");
+    ecmd(KSPCORE_CMD_EDITOR_SHIP_NAME, 0, 0, "Gate Rocket"); /* another ship's file: the editor asks (EditorLogic.cs:4456) and writes nothing */
+    CHECK(kspcore_editor_save(sim, 0) == 2);
     save_craft("Gate Stock", "");
     n_seen = 0;
     CHECK(kspcore_editor_exit(sim, 0) == 1);
