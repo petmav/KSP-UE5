@@ -12,6 +12,7 @@
 #include "KspSkyView.h"
 #include "KspTerrainView.h"
 #include "KspTestPaths.h"
+#include "KspTestShot.h"
 #include "KspTestWorld.h"
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
@@ -31,80 +32,6 @@ namespace
 	FString AssetRoot()
 	{
 		return FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("ue5"), TEXT("GameAssets"));
-	}
-
-	/** Reads what a camera sees as linear scene colour. */
-	struct FKspShot
-	{
-		ASceneCapture2D* Actor = nullptr;
-		UTextureRenderTarget2D* Target = nullptr;
-		bool bWarm = false;
-		static constexpr int32 Width = 1280, Height = 720;
-
-		FKspShot(UWorld* World)
-		{
-			Target = NewObject<UTextureRenderTarget2D>();
-			Target->AddToRoot();
-			Target->RenderTargetFormat = RTF_RGBA16f;
-			Target->InitAutoFormat(Width, Height);
-			Actor = World->SpawnActor<ASceneCapture2D>();
-			USceneCaptureComponent2D* Capture = Actor->GetCaptureComponent2D();
-			Capture->TextureTarget = Target;
-			Capture->CaptureSource = SCS_SceneColorHDR;
-			Capture->bCaptureEveryFrame = false;
-			Capture->bCaptureOnMovement = false;
-			Capture->bAlwaysPersistRenderingState = true;
-		}
-
-		~FKspShot() { Target->RemoveFromRoot(); }
-
-		TArray<FLinearColor> Take(UWorld* World, const FVector& Location, const FRotator& Rotation, double VerticalFov)
-		{
-			USceneCaptureComponent2D* Capture = Actor->GetCaptureComponent2D();
-			Actor->SetActorLocationAndRotation(Location, Rotation);
-			Capture->FOVAngle = float(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(VerticalFov) * 0.5) * Width / Height)));
-			if (GShaderCompilingManager)
-			{
-				GShaderCompilingManager->FinishAllCompilation();
-			}
-			World->SendAllEndOfFrameUpdates();
-			FlushRenderingCommands();
-			// the first captures of a new view lack the atmosphere tables and streamed data: warm up, then read
-			// a material's shaders are compiled when a draw first asks for them: draw, wait, then draw what is read
-			for (int32 I = 0; I < (bWarm ? 2 : 8); ++I)
-			{
-				Capture->CaptureScene();
-				FlushRenderingCommands();
-				if (GShaderCompilingManager)
-				{
-					GShaderCompilingManager->FinishAllCompilation();
-				}
-			}
-			bWarm = true;
-			TArray<FLinearColor> Pixels;
-			Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels);
-			return Pixels;
-		}
-	};
-
-	double MeanLuminance(const TArray<FLinearColor>& Pixels)
-	{
-		double Sum = 0.0;
-		for (const FLinearColor& P : Pixels)
-		{
-			Sum += 0.2126 * P.R + 0.7152 * P.G + 0.0722 * P.B;
-		}
-		return Pixels.IsEmpty() ? 0.0 : Sum / Pixels.Num();
-	}
-
-	bool NeedsRenderer(FAutomationTestBase& Test)
-	{
-		if (FApp::CanEverRender())
-		{
-			return true;
-		}
-		Test.AddInfo(TEXT("skipped: no renderer (-nullrhi). Run Scripts\\test.ps1 -Filter KspUe5.Sky -Render"));
-		return false;
 	}
 
 	void Show(const AActor* Actor, bool bShow)

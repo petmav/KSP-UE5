@@ -28,6 +28,13 @@ Files: `extract_game_assets.py` (CLI, categories, manifest), `ksp_unity.py` (loa
 `ksp_textures.py` (DDS / PNG writers), `ksp_mesh.py` (mesh binary), `ksc_scenery.py` (KSC tree replay), `verify_game_assets.py` (the
 independent check), `extraction_summary.json` (counts and digests of the last run, no game content).
 
+`extract_ocean_pqs.py` is run separately, after the main extraction (WP-UE-11c). It adds `pqs/ocean_spheres.json`, the settings of the three
+ocean spheres, which core reads at run time; the file is not in the manifest. Without it no water is drawn.
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_ocean_pqs.py --game <repo>\decompiled\KSP-dev --out ue5\GameAssets
+```
+
 ## Output layout (what the shell reads)
 
 ```
