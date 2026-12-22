@@ -321,6 +321,8 @@ UStaticMesh* UKspSceneryView::Mesh(const FString& File)
 		const FVector2f Uv = U ? FVector2f(U[2 * V], U[2 * V + 1]) : FVector2f::ZeroVector;
 		UVs.Set(Instance, 0, Uv);
 		UVs.Set(Instance, 1, U1 ? FVector2f(U1[2 * V], U1[2 * V + 1]) : Uv);
+		Copy->Uv0.Add(Uv);
+		Copy->Uv1.Add(UVs.Get(Instance, 1));
 	}
 
 	UStaticMesh* Out = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);

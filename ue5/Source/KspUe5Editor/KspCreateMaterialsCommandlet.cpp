@@ -296,7 +296,7 @@ namespace
 	 * The shader's source is not available; the inputs are its material's, their combination is inferred: grass at UV0 x tiling (near
 	 * tiling, fading to the far one with the camera distance), tarmac and mask on the second UV set, mask red = tarmac.
 	 */
-	UMaterial* MakeSceneryGroundMaster(UTexture2D* White, UTexture2D* Black, UMaterialParameterCollection* Collection)
+	UMaterial* MakeSceneryGroundMaster(UTexture2D* White, UTexture2D* BlackLinear, UMaterialParameterCollection* Collection)
 	{
 		UMaterial* Material = NewAsset<UMaterial>(TEXT("M_KspSceneryGround"));
 		FGraph G{ Material };
@@ -323,7 +323,7 @@ namespace
 		UMaterialExpression* Tarmac = G.Texture(TEXT("Tarmac"), White, SAMPLERTYPE_Color, TarmacUv);
 		UMaterialExpression* TarmacTinted = G.Mul(Tarmac, PinRgb, G.Vector(TEXT("TarmacColor"), FLinearColor::White), PinRgb);
 
-		UMaterialExpression* Mask = G.Texture(TEXT("BlendMask"), Black, SAMPLERTYPE_LinearColor, Uv1);
+		UMaterialExpression* Mask = G.Texture(TEXT("BlendMask"), BlackLinear, SAMPLERTYPE_LinearColor, Uv1);
 		Mask->Desc = TEXT("red: tarmac");
 		UMaterialExpressionLinearInterpolate* Base = G.Add<UMaterialExpressionLinearInterpolate>();
 		Base->A.Connect(0, GrassTinted);
@@ -388,7 +388,10 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 		bOk &= SaveAsset(MakeMaster(Master.Key, Master.Value, White, Black, FlatNormal, Collection));
 	}
 	bOk &= SaveAsset(MakeTerrainMaster(Collection));
-	bOk &= SaveAsset(MakeSceneryGroundMaster(White, Black, Collection));
+	// the ground's blend mask is data, sampled linear: its default has to be a linear texture too, or the material does not compile
+	UTexture2D* BlackLinear = MakeDefaultTexture(TEXT("T_KspBlackLinear"), FColor(0, 0, 0, 255), false);
+	bOk &= SaveAsset(BlackLinear);
+	bOk &= SaveAsset(MakeSceneryGroundMaster(White, BlackLinear, Collection));
 	bOk &= KspSkyMaterials::Create(Collection, White, Black, FlatNormal);   // the sky masters (WP-UE-12)
 	return bOk ? 0 : 1;
 }

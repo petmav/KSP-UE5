@@ -17,6 +17,8 @@ class UWorld;
 struct FKspSceneryMesh
 {
 	TArray<FVector3f> Positions;
+	/** The two texture coordinate sets (the second equals the first when the mesh has one). */
+	TArray<FVector2f> Uv0, Uv1;
 	TArray<uint32> Indices;
 };
 

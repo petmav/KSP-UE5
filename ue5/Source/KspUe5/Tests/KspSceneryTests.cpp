@@ -1,12 +1,24 @@
 // Automation tests of the space center scenery (WP-UE-13). Headless (-nullrhi); they need the extraction ue5/GameAssets.
 #include "CoreMinimal.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "RenderingThread.h"
+#include "TextureResource.h"
 #include "Dom/JsonObject.h"
 #include "KspSceneryView.h"
 #include "KspSim.h"
 #include "KspSimSubsystem.h"
 #include "KspTestPaths.h"
 #include "KspTestWorld.h"
+#include "HAL/FileManager.h"
+#include "Misc/App.h"
+#include "MaterialDomain.h"
+#include "MaterialShared.h"
+#include "Materials/Material.h"
+#include "RHIShaderPlatform.h"
+#include "ShaderCompiler.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -180,6 +192,30 @@ namespace
 		return Out;
 	}
 
+	/** The compile errors of a material's base material on this platform ("" = it compiles; a failed one is drawn as the default material). */
+	FString CompileErrors(const UMaterialInterface* Material)
+	{
+		const UMaterial* Base = Material ? Material->GetMaterial() : nullptr;
+		if (!Base)
+		{
+			return TEXT("no material");
+		}
+		if (Base == UMaterial::GetDefaultMaterial(MD_Surface))
+		{
+			return TEXT("the engine's default material");
+		}
+		if (GShaderCompilingManager)
+		{
+			GShaderCompilingManager->FinishAllCompilation();
+		}
+		const FMaterialResource* Resource = Base->GetMaterialResource(GMaxRHIShaderPlatform);
+		if (!Resource)
+		{
+			return TEXT("no material resource");
+		}
+		return FString::Join(Resource->GetCompileErrors(), TEXT("; "));
+	}
+
 	bool Mirror(FAutomationTestBase& Test, const TCHAR* Name, FKspGameConfig& Out)
 	{
 		Out = KspTestPaths::MirrorGameConfig(Name);
@@ -232,6 +268,27 @@ bool FKspSceneryPadTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("missing materials"), Stats.MissingMaterials, 0);
 	TestEqual(TEXT("missing textures"), Stats.MissingTextures, 0);
 	TestEqual(TEXT("unknown shaders"), Stats.UnknownShaders.Num(), 0);
+
+	// every section of every component is drawn with a material that compiles (a null or failed one is drawn as the engine's default)
+	// materials have shader maps only with a renderer: Scripts\test.ps1 -Filter KspUe5.Scenery -Render
+	int32 Sections = 0, Bad = 0;
+	TSet<const UStaticMeshComponent*> Seen;
+	for (const FKspSceneryPiece& Piece : FApp::CanEverRender() ? Scenery->Pieces() : TConstArrayView<FKspSceneryPiece>())
+	{
+		bool bAlready = false;
+		Seen.Add(Piece.Component, &bAlready);
+		for (int32 Slot = 0; !bAlready && Slot < Piece.Component->GetNumMaterials(); ++Slot)
+		{
+			++Sections;
+			const FString Errors = CompileErrors(Piece.Component->GetMaterial(Slot));
+			if (!Errors.IsEmpty() && ++Bad <= 5)
+			{
+				AddInfo(FString::Printf(TEXT("%s section %d: %s"), *Piece.Mesh, Slot, *Errors));
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d component sections, %d without a working material"), Sections, Bad));
+	TestEqual(TEXT("scenery sections without a working material"), Bad, 0);
 
 	// ---- render surface against collider surface, 41 vertical rays on the pad
 	TSet<int32> DrawnObjects;
@@ -365,6 +422,368 @@ bool FKspSceneryPadTest::RunTest(const FString& Parameters)
 	Mutable->Update(Anchor, Sim->Bodies(), Here + FVector(Range - 1000.0, 0, 0), true);
 	TestTrue(TEXT("loaded again in range"), Scenery->IsLoaded());
 	AddInfo(FString::Printf(TEXT("reload from the cache: %.3f s"), Scenery->GetStats().LoadSeconds));
+	Subsystem->StopSim();
+	return true;
+}
+
+// every master material of the shell (parts, terrain, sky, scenery: all of /Game/Ksp/Materials) compiles
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspSceneryMasterMaterialsTest, "KspUe5.Scenery.MasterMaterials",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspSceneryMasterMaterialsTest::RunTest(const FString& Parameters)
+{
+	if (!FApp::CanEverRender())
+	{
+		AddInfo(TEXT("skipped: no renderer (run with Scripts\\test.ps1 -Filter KspUe5.Scenery -Render)"));
+		return true;
+	}
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Ksp"), TEXT("Materials"), TEXT("M_*.uasset")), true, false);
+	TestTrue(TEXT("the masters are there"), Files.Num() >= 13);
+	for (const FString& File : Files)
+	{
+		const FString Name = FPaths::GetBaseFilename(File);
+		const UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Ksp/Materials/%s.%s"), *Name, *Name));
+		const FString Errors = CompileErrors(Material);
+		TestTrue(FString::Printf(TEXT("%s compiles %s"), *Name, *Errors), Errors.IsEmpty());
+	}
+	AddInfo(FString::Printf(TEXT("%d master materials checked"), Files.Num()));
+	return true;
+}
+
+namespace
+{
+	/** Level 0 of an extracted DXT1 / DXT5 texture as linear values, rows as stored (v = 0 first). sRGB: the colour channels are decoded. */
+	struct FKspImage
+	{
+		int32 Width = 0, Height = 0;
+		TArray<FVector3f> Pixels;
+
+		bool Load(const FString& File, bool bSrgb)
+		{
+			TArray<uint8> Data;
+			if (!FFileHelper::LoadFileToArray(Data, *File) || Data.Num() < 128)
+			{
+				return false;
+			}
+			Height = *reinterpret_cast<const int32*>(Data.GetData() + 12);
+			Width = *reinterpret_cast<const int32*>(Data.GetData() + 16);
+			const bool bDxt1 = FMemory::Memcmp(Data.GetData() + 84, "DXT1", 4) == 0;
+			const int32 BlockBytes = bDxt1 ? 8 : 16;
+			if (128 + int64((Width + 3) / 4) * ((Height + 3) / 4) * BlockBytes > Data.Num())
+			{
+				return false;
+			}
+			Pixels.SetNumZeroed(Width * Height);
+			const uint8* Block = Data.GetData() + 128;
+			for (int32 By = 0; By < Height; By += 4)
+			{
+				for (int32 Bx = 0; Bx < Width; Bx += 4, Block += BlockBytes)
+				{
+					const uint8* C = Block + BlockBytes - 8;
+					const uint16 C0 = uint16(C[0] | (C[1] << 8)), C1 = uint16(C[2] | (C[3] << 8));
+					auto Rgb = [](uint16 V) { return FVector3f(((V >> 11) & 31) / 31.0f, ((V >> 5) & 63) / 63.0f, (V & 31) / 31.0f); };
+					FVector3f Palette[4] = { Rgb(C0), Rgb(C1), FVector3f::ZeroVector, FVector3f::ZeroVector };
+					if (C0 > C1 || !bDxt1)
+					{
+						Palette[2] = (Palette[0] * 2.0f + Palette[1]) / 3.0f;
+						Palette[3] = (Palette[0] + Palette[1] * 2.0f) / 3.0f;
+					}
+					else
+					{
+						Palette[2] = (Palette[0] + Palette[1]) * 0.5f;
+					}
+					for (FVector3f& P : Palette)
+					{
+						for (int32 K = 0; K < 3 && bSrgb; ++K)
+						{
+							P[K] = P[K] <= 0.04045f ? P[K] / 12.92f : FMath::Pow((P[K] + 0.055f) / 1.055f, 2.4f);
+						}
+					}
+					const uint32 Bits = C[4] | (C[5] << 8) | (C[6] << 16) | (uint32(C[7]) << 24);
+					for (int32 I = 0; I < 16; ++I)
+					{
+						const int32 X = Bx + I % 4, Y = By + I / 4;
+						if (X < Width && Y < Height)
+						{
+							Pixels[Y * Width + X] = Palette[(Bits >> (2 * I)) & 3];
+						}
+					}
+				}
+			}
+			return true;
+		}
+		FVector3f Mean() const
+		{
+			FVector3d Sum = FVector3d::ZeroVector;
+			for (const FVector3f& P : Pixels)
+			{
+				Sum += FVector3d(P);
+			}
+			return FVector3f(Sum / FMath::Max(1, Pixels.Num()));
+		}
+		/** The smallest and largest red value within Radius texels of a wrapped coordinate. */
+		void Range(const FVector2f& Uv, int32 Radius, float& OutMin, float& OutMax) const
+		{
+			OutMin = 1.0f;
+			OutMax = 0.0f;
+			const int32 X = int32(FMath::Frac(Uv.X) * Width), Y = int32(FMath::Frac(Uv.Y) * Height);
+			for (int32 Dy = -Radius; Dy <= Radius; ++Dy)
+			{
+				for (int32 Dx = -Radius; Dx <= Radius; ++Dx)
+				{
+					const float V = Pixels[((Y + Dy + Height) % Height) * Width + ((X + Dx + Width) % Width)].X;
+					OutMin = FMath::Min(OutMin, V);
+					OutMax = FMath::Max(OutMax, V);
+				}
+			}
+		}
+	};
+
+	/** The sRGB byte of a linear value: what a screenshot shows. */
+	int32 Byte(float Linear)
+	{
+		const float V = Linear <= 0.0031308f ? Linear * 12.92f : 1.055f * FMath::Pow(Linear, 1.0f / 2.4f) - 0.055f;
+		return FMath::Clamp(FMath::RoundToInt(V * 255.0f), 0, 255);
+	}
+	FString Bytes(const FVector3f& C) { return FString::Printf(TEXT("(%d, %d, %d)"), Byte(C.X), Byte(C.Y), Byte(C.Z)); }
+}
+
+// Needs a renderer: the ground stand-in's colour against its textures at points of known mask value, and against core's terrain colour
+// where the space center's ground ends.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspSceneryGroundColorTest, "KspUe5.Scenery.GroundColor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspSceneryGroundColorTest::RunTest(const FString& Parameters)
+{
+	if (!FApp::CanEverRender())
+	{
+		AddInfo(TEXT("skipped: no renderer (run with Scripts\\test.ps1 -Filter KspUe5.Scenery -Render)"));
+		return true;
+	}
+	FKspGameConfig Config;
+	if (!Mirror(*this, TEXT("sceneryground"), Config))
+	{
+		return false;
+	}
+	const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("analysis"), TEXT("physics"), TEXT("craft"), TEXT("PhysProf-M2.craft"));
+	FKspTestWorld TestWorld;
+	UKspSimSubsystem* Subsystem = TestWorld.World->GetSubsystem<UKspSimSubsystem>();
+	FString Error;
+	if (!TestNotNull(TEXT("the sim subsystem"), Subsystem) || !Subsystem->StartSandboxFlight(Config, TEXT("sceneryground"), Craft, TEXT("LaunchPad"), Error))
+	{
+		AddError(FString::Printf(TEXT("StartSandboxFlight failed: %s"), *Error));
+		return false;
+	}
+	Subsystem->FixedFrameDt = 0.02;
+	Subsystem->PresentOverride = true;
+	for (int32 Frame = 0; Frame < 30 && Subsystem->GetSim(); ++Frame)
+	{
+		TestWorld.Tick(0.02f);
+	}
+	const UKspSceneryView* Scenery = Subsystem->GetScenery();
+	if (!TestNotNull(TEXT("the scenery"), Scenery) || !TestTrue(TEXT("loaded"), Scenery->IsLoaded()))
+	{
+		return false;
+	}
+	const FTransform City = Scenery->CityTransform();
+	const TArray<FTriangle> Render = RenderTriangles(*Scenery);
+
+	ASceneCapture2D* CaptureActor = TestWorld.World->SpawnActor<ASceneCapture2D>();
+	UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>();
+	Target->AddToRoot();
+	Target->RenderTargetFormat = RTF_RGBA16f;
+	Target->InitAutoFormat(128, 128);
+	USceneCaptureComponent2D* Capture = CaptureActor->GetCaptureComponent2D();
+	Capture->TextureTarget = Target;
+	Capture->CaptureSource = SCS_BaseColor;
+	Capture->bCaptureEveryFrame = false;
+	Capture->bCaptureOnMovement = false;
+	Capture->bAlwaysPersistRenderingState = true;
+	// the mean base colour of a patch 4 m wide below a camera 10 m above a point of the city frame
+	constexpr double Height = 1000.0, Patch = 400.0;
+	auto Colour = [&](const FVector& InCity)
+	{
+		const FVector Up = City.GetRotation().GetUpVector();
+		CaptureActor->SetActorLocationAndRotation(City.TransformPosition(InCity) + Up * Height, (-Up).Rotation());
+		Capture->FOVAngle = float(FMath::RadiansToDegrees(2.0 * FMath::Atan(Patch * 0.5 / Height)));
+		TestWorld.World->SendAllEndOfFrameUpdates();
+		for (int32 I = 0; I < 3; ++I)
+		{
+			if (GShaderCompilingManager)
+			{
+				GShaderCompilingManager->FinishAllCompilation();
+			}
+			Capture->CaptureScene();
+			FlushRenderingCommands();
+		}
+		TArray<FLinearColor> Pixels;
+		Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels);
+		FVector3f Sum = FVector3f::ZeroVector;
+		for (const FLinearColor& P : Pixels)
+		{
+			Sum += FVector3f(P.R, P.G, P.B);
+		}
+		return Sum / float(FMath::Max(1, Pixels.Num()));
+	};
+
+	// ---- points of the ground meshes whose mask is pure around them and which nothing else of the scenery covers
+	struct FSample
+	{
+		FVector At;
+		FString Material;
+		bool bTarmac;
+		FVector3f Expected, Got;
+	};
+	TArray<FSample> Samples;
+	TMap<FString, TUniquePtr<FKspImage>> Images;
+	auto Image = [&](const FString& File, bool bSrgb) -> const FKspImage&
+	{
+		TUniquePtr<FKspImage>& Slot = Images.FindOrAdd(File);
+		if (!Slot)
+		{
+			Slot = MakeUnique<FKspImage>();
+			TestTrue(*File, Slot->Load(FPaths::Combine(Config.ExtractionRoot, File), bSrgb));
+		}
+		return *Slot;
+	};
+	const TSharedPtr<FJsonObject> Tree = Json(FPaths::Combine(Config.ExtractionRoot, TEXT("ksc"), TEXT("Kerbin_KSC.json")));
+	int32 Found[2] = { 0, 0 };
+	for (const FKspSceneryPiece& Piece : Scenery->Pieces())
+	{
+		const FKspSceneryMesh* Mesh = Scenery->MeshData(Piece.Mesh);
+		const TSharedPtr<FJsonObject> Info = Json(FPaths::Combine(Config.ExtractionRoot, Piece.Mesh));
+		const TArray<TSharedPtr<FJsonValue>>& Materials = Tree->GetArrayField(TEXT("objects"))[Piece.Object]->AsObject()->GetArrayField(TEXT("renderers"))[0]->AsObject()->GetArrayField(TEXT("materials"));
+		const FTransform ToCity = UKspSceneryView::PieceTransform(Piece).GetRelativeTransform(City);
+		// Mesh->Indices holds the triangles of every submesh in order, degenerate ones left out: walk the submeshes the same way
+		int32 At = 0, SubIndex = 0;
+		for (const TSharedPtr<FJsonValue>& Sub : Info->GetArrayField(TEXT("submeshes")))
+		{
+			const int32 First = At;
+			At += int32(Sub->AsObject()->GetNumberField(TEXT("indexCount")));
+			const int32 Slot = SubIndex++;
+			if (!Materials.IsValidIndex(Slot))
+			{
+				continue;
+			}
+			const FString File = Materials[Slot]->AsString();
+			const TSharedPtr<FJsonObject> Material = Json(FPaths::Combine(Config.ExtractionRoot, File));
+			if (!Material || Material->GetStringField(TEXT("shader")) != TEXT("KSP/Scenery/Diffuse Ground KSC"))
+			{
+				continue;
+			}
+			const TSharedPtr<FJsonObject> Textures = Material->GetObjectField(TEXT("textures"));
+			auto TextureOf = [&](const TCHAR* Name) { return Textures->GetObjectField(Name)->GetStringField(TEXT("texture")); };
+			const FKspImage& Mask = Image(TextureOf(TEXT("_BlendMaskTexture")), false);
+			for (int32 T = First; T + 2 < FMath::Min(At, Mesh->Indices.Num()); T += 3)
+			{
+				const uint32 A = Mesh->Indices[T], B = Mesh->Indices[T + 1], C = Mesh->Indices[T + 2];
+				const FVector Pa = ToCity.TransformPosition(FVector(Mesh->Positions[A])), Pb = ToCity.TransformPosition(FVector(Mesh->Positions[B])),
+					Pc = ToCity.TransformPosition(FVector(Mesh->Positions[C]));
+				const FVector Centre = (Pa + Pb + Pc) / 3.0;
+				// large flat triangles only: a 4 m patch at the centroid stays inside
+				if (FVector::CrossProduct(Pb - Pa, Pc - Pa).Size() < 2.0 * 2000.0 * 2000.0 || Centre.Size2D() < 15000.0)
+				{
+					continue;
+				}
+				float Min, Max;
+				Mask.Range((Mesh->Uv1[A] + Mesh->Uv1[B] + Mesh->Uv1[C]) / 3.0f, FMath::Max(8, Mask.Width / 128), Min, Max);
+				const bool bTarmac = Min > 0.95f;
+				if ((!bTarmac && Max > 0.05f) || Found[bTarmac] >= 4 ||
+					Samples.ContainsByPredicate([&](const FSample& S) { return S.bTarmac == bTarmac && FVector::Dist2D(S.At, Centre) < 20000.0; }))
+				{
+					continue;
+				}
+				double Top = 0.0;
+				int32 TopObject = -1;
+				if (!RayDown(Render, Centre.X, Centre.Y, Top, TopObject) || FMath::Abs(Top - Centre.Z) > 1.0)
+				{
+					continue;
+				}
+				const FKspImage& Tarmac = Image(TextureOf(TEXT("_TarmacTexture")), true);
+				const FKspImage& Near = Image(TextureOf(TEXT("_NearGrassTexture")), true);
+				const FKspImage& Far = Image(TextureOf(TEXT("_FarGrassTexture")), true);
+				auto Tint = [&](const TCHAR* Name)
+				{
+					const TArray<TSharedPtr<FJsonValue>>& V = Material->GetObjectField(TEXT("colors"))->GetArrayField(Name);
+					return FVector3f(FMath::Pow(float(V[0]->AsNumber()), 2.2f), FMath::Pow(float(V[1]->AsNumber()), 2.2f), FMath::Pow(float(V[2]->AsNumber()), 2.2f));
+				};
+				// 10 m below the camera: a tenth of the way to the far grass (blend distance 100 m)
+				const FVector3f Expected = bTarmac ? Tarmac.Mean() * Tint(TEXT("_TarmacColor")) : FMath::Lerp(Near.Mean(), Far.Mean(), 0.1f) * Tint(TEXT("_GrassColor"));
+				Samples.Add({ Centre, FPaths::GetBaseFilename(File), bTarmac, Expected, FVector3f::ZeroVector });
+				++Found[bTarmac];
+			}
+		}
+	}
+	TestTrue(TEXT("pure grass and pure tarmac points"), Found[0] >= 2 && Found[1] >= 2);
+	for (FSample& S : Samples)
+	{
+		S.Got = Colour(S.At);
+		AddInfo(FString::Printf(TEXT("%s at (%.0f, %.0f) m, %s: rendered %s, textures x tint %s (sRGB bytes)"), S.bTarmac ? TEXT("tarmac") : TEXT("grass"),
+			S.At.X / 100.0, S.At.Y / 100.0, *S.Material, *Bytes(S.Got), *Bytes(S.Expected)));
+		// a 4 m patch against the whole texture's mean: within a quarter
+		for (int32 K = 0; K < 3; ++K)
+		{
+			TestTrue(FString::Printf(TEXT("%s channel %d within 25%% of its inputs"), *S.Material, K), FMath::Abs(S.Got[K] - S.Expected[K]) <= 0.25f * S.Expected[K] + 0.005f);
+		}
+	}
+
+	// ---- where the space center's ground ends: its grass against core's terrain colour beside it
+	TArray<FTriangle> Ground;
+	TSet<int32> GroundObjects;
+	for (const FKspSceneryPiece& Piece : Scenery->Pieces())
+	{
+		for (int32 Slot = 0; Slot < Piece.Component->GetNumMaterials(); ++Slot)
+		{
+			const UMaterialInterface* M = Piece.Component->GetMaterial(Slot);
+			if (M && M->GetMaterial()->GetName() == TEXT("M_KspSceneryGround"))
+			{
+				GroundObjects.Add(Piece.Object);
+			}
+		}
+	}
+	for (const FTriangle& T : Render)
+	{
+		if (GroundObjects.Contains(T.Object))
+		{
+			Ground.Add(T);
+		}
+	}
+	int32 Edges = 0;
+	FVector3f StepSum = FVector3f::ZeroVector;
+	for (int32 Direction = 0; Direction < 8; ++Direction)
+	{
+		const FVector2D D(FMath::Cos(Direction * UE_DOUBLE_PI / 4.0), FMath::Sin(Direction * UE_DOUBLE_PI / 4.0));
+		// walk out from the city origin; the edge is the last step with ground below
+		double Edge = 0.0, EdgeZ = 0.0;
+		for (double R = 20000.0; R < 400000.0; R += 2000.0)
+		{
+			double Z = 0.0;
+			int32 Object = -1;
+			if (RayDown(Ground, D.X * R, D.Y * R, Z, Object))
+			{
+				Edge = R;
+				EdgeZ = Z;
+			}
+		}
+		// inside: 30 m in from the edge, the ground the topmost surface there; outside: 30 m out, no scenery at all
+		double Z = 0.0, Top = 0.0;
+		int32 Object = -1;
+		const double In = Edge - 3000.0, Out = Edge + 3000.0;
+		if (Edge <= 0.0 || !RayDown(Ground, D.X * In, D.Y * In, Z, Object) || !RayDown(Render, D.X * In, D.Y * In, Top, Object) || Top > Z + 1.0 ||
+			RayDown(Render, D.X * Out, D.Y * Out, EdgeZ, Object))
+		{
+			AddInfo(FString::Printf(TEXT("edge at %3d degrees: not sampled (another surface at the inside or outside point)"), Direction * 45));
+			continue;
+		}
+		const FVector3f Inside = Colour(FVector(D.X * In, D.Y * In, Z));
+		const FVector3f Outside = Colour(FVector(D.X * Out, D.Y * Out, Z));
+		++Edges;
+		StepSum += FVector3f(Byte(Inside.X) - Byte(Outside.X), Byte(Inside.Y) - Byte(Outside.Y), Byte(Inside.Z) - Byte(Outside.Z));
+		AddInfo(FString::Printf(TEXT("edge at %3d degrees, %.0f m out: KSC ground %s, terrain %s"), Direction * 45, Edge / 100.0, *Bytes(Inside), *Bytes(Outside)));
+	}
+	TestTrue(TEXT("edges found"), Edges >= 3);
+	AddInfo(FString::Printf(TEXT("mean step at the edge of the KSC ground over %d places, KSC minus terrain in sRGB bytes: (%+.0f, %+.0f, %+.0f)"), Edges,
+		StepSum.X / FMath::Max(1, Edges), StepSum.Y / FMath::Max(1, Edges), StepSum.Z / FMath::Max(1, Edges)));
+	Target->RemoveFromRoot();
 	Subsystem->StopSim();
 	return true;
 }
