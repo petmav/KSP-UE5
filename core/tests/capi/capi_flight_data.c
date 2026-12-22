@@ -215,11 +215,13 @@ static void set_field(uint32_t part, int module, const char* name, double value)
 
 static void window_data(uint32_t srb) {
     kspcore_confignode* root = load_cfg(SRB_CFG);
-    const char* title = kspcore_game_localize(text_of(child(root, "PART", 0), "title"), NULL);
+    char expected[128], title[128]; /* copies: each returned text is valid until the next call only */
     uint32_t i, ships = 0, debris = 0;
-    CHECK(title[0] != '#' && title[0] != '\0');
-    printf("part title: %s\n", kspcore_part_title(sim, srb));
-    CHECK(strncmp(kspcore_part_title(sim, srb), title, strlen(kspcore_part_title(sim, srb))) == 0 && kspcore_part_title(sim, srb)[0] != '\0');
+    snprintf(expected, sizeof expected, "%s", kspcore_game_localize(text_of(child(root, "PART", 0), "title"), NULL));
+    snprintf(title, sizeof title, "%s", kspcore_part_title(sim, srb));
+    CHECK(expected[0] != '#' && expected[0] != '\0');
+    printf("part title: %s\n", title);
+    CHECK(strcmp(title, expected) == 0);
     CHECK(kspcore_part_title(sim, 0)[0] == '\0');
     kspcore_confignode_release(root);
 
