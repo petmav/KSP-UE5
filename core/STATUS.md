@@ -9277,3 +9277,56 @@ Open:
 - The docking node's target switching (`vesselTarget` / `setVesselTarget`) and the same-vessel joint are not wired in the host.
 - Part's own events / fields are not in the part window (AimCamera / ResetCamera exist as camera commands).
 - SpawnCrew / ResumeNavigation.
+
+## WP-UE-18a: the Kerbal X flown to orbit through the C ABI (branch `wpue18`)
+
+ctest `capi.kerbalx_orbit` (`tests/capi/capi_kerbalx_orbit.c`, pilot in `tests/capi/kerbalx_pilot.h`, original test code): the stock
+Kerbal X (`harness/inputs/Ships/VAB/Kerbal X.craft`) from the pad to orbit on the GameData mirror. The pilot reads the snapshot and the HUD / map
+view-models and acts only through keys (Z, X, T, Space, W S A D, M, `,` `.`). No set values, commands or teleports.
+
+| result (fresh Windows run of the whole suite, machine shared with other agents) | value |
+|---|---|
+| orbit | Ap 90409.1 m, Pe 77693.3 m |
+| staging | 4 Space presses: 73 -> 70 -> 56 -> 42 -> 28 parts; no other part loss on the flown vessel |
+| one orbit on rails (UT about 280 to 2280) | Ap and Pe spread 0.000 m |
+| delta-v (staging stack, vacuum) | 6662 m/s on the pad, 3414 left, 3249 spent |
+| frames | 15,211 of 0.02 s |
+| `capi.flight_slice` parity hash | `2c4ae66445a41c81`, unchanged |
+| whole suite | 68 / 68 before the merge of `origin/main` #83; unit binary random seeds 11 and 27: 1191 / 1191 cases, 1,739,774 assertions |
+
+Core time per frame (input set + `kspcore_frame` + snapshot, ms, same run):
+
+| phase | frames | parts | mean | worst 1 % from | max |
+|---|---|---|---|---|---|
+| pad | 111 | 73 | 3.007 | 34.852 | 65.033 |
+| ascent | 5546 | 28..70 | 2.597 | 4.699 | 3027.298 |
+| coast | 6195 | 28 | 0.769 | 1.872 | 6.166 |
+| circularise | 787 | 28 | 0.954 | 3.281 | 5.606 |
+| warp up | 300 | 28 | 3.183 | 8.004 | 8.313 |
+| warp orbit | 2022 | 28 | 2.991 | 8.102 | 15.921 |
+| warp down | 250 | 28 | 4.038 | 21.948 | 104.859 |
+
+The 3.0 s maximum in the ascent was one frame while six tests ran in parallel; a run of three tests had a maximum of 16 ms there. Not examined.
+
+### Fault found (the fix that stays is wpue02e's)
+
+The host never assigned `CelestialBody.pqsController`. `TimeWarp.getMaxOnRailsRateIdx` threw on it (`KspHost.Flight.Update threw:
+TimeWarp.getMaxOnRailsRateIdx: mainBody.pqsController`), so `.` never engaged rails warp in a hosted flight. This branch and wpue02e
+(#91: `AttachHeightPqs`) fixed it independently; #91's version is kept and `game_host.cpp` is as on `main`. `capi.kerbalx_orbit` is the
+flown check of it: with the assignment missing it fails both rails checks (warp never engages).
+
+### Seen, not changed (none checked against the game)
+
+- The staging stack's delta-v and stage masses do not follow the burn: the burning stage showed the same start mass and delta-v while the
+  resource panel drained, and the totals changed only after the time warp. The pilot therefore stages on the resource panel's Liquid Fuel
+  consumption rate. To check against `VesselDeltaV.cs`.
+- `TimeWarp`'s screen messages stay in `TimeWarpEnvironment.screenMessages`; the host does not post them, so a refused warp is silent.
+- Three parts of dropped debris exploded about 670 frames after the third separation.
+- The first probe flights flew straight up and never staged because the pilot stayed in the map view: its input lock (`ControlTypes.cs:75`
+  MAPVIEW) holds staging, pitch, yaw, roll and SAS. This is the C#'s behaviour, not a fault.
+- No capture of a Kerbal X ascent exists: C10 is PhysProf-M2, C5 is the editor. The ascent is compared with nothing from the game.
+
+After the merge of `origin/main` (wp29f, wpue02d, wpue16c, wp40c) a fresh build passed 73 / 73 tests, and the unit binary 1202 / 1202 cases
+with seeds 11 and 27. The flight moved with the merged code (not traced to one change): 15,206 frames, Ap 90028.2 m, Pe 77593.8 m, on-rails
+spread 0.000 m, STATE_HASH `1d5bfde53474dab6`; delta-v and stagings as above; `capi.flight_slice` still `2c4ae66445a41c81`. The tables
+above are the run before that merge.
