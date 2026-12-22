@@ -360,6 +360,88 @@ Not done:
   so it sits inside Kerbin (96.4 scaled units from the centre, radius 100). It needs WP-UE-02's MapView port. `KspUe5.Sky.MapView`
   skips while the camera is inside the body and checks the picture once it is outside. No map screenshot.
 - Load hitch on the first frame; sunlight colour and flare data; ocean; atmosphere fit; the 110 km brightness gap.
+## KSC scenery rendering (WP-UE-13, 2026-12-22)
+
+The shell draws the Kerbal Space Center from `GameAssets/ksc` (`Source/KspShell/KspSceneryView`), read at run time. cvar `ksp.Scenery`
+(default 1). Hidden in map view and with the terrain at high altitude; unloaded beyond PQSCity's LOD range (50 km, `PQSCity.cs:234`) or
+when Kerbin's sphere is inactive. A missing extraction is one warning and no scenery.
+
+**The first push drew the ground as the engine's checkerboard.** "0 missing materials" was true of the descriptions, but
+`M_KspSceneryGround` did not compile (the blend mask sampled linear over the sRGB default `T_KspBlack`), so 21 of the 268 sections used the
+default material. The log said so and no test failed. The mask's default is now `T_KspBlackLinear`, and two `-Render` checks fail on the old
+asset: `Scenery.MasterMaterials` (all 14 masters in `Content/Ksp/Materials` compile) and `Scenery.Pad` (every scenery section has a material
+that compiles). Under `-nullrhi` there is no material resource, so both are skipped there.
+
+Screenshots in `slice/shots/`, `fly.ps1` with mirror data (the craft shows as collider proxies), the camera moved with scripted arrow and
+zoom keys: `wpue13_pad.png`, `wpue13_pad_from_west.png`, `wpue13_ksc_above.png`. They were taken by the main session after the ground fix.
+Pad, crawlerway, runway, buildings and coast are in place. The KSC grass is visibly yellower than the terrain around it, most of all from
+above; whether KSP shows the same edge was not compared. The colour numbers below come from render-target read-back.
+
+**Gap in the C ABI.** It exports no scenery pose, facility level or destruction state. The shell derives the pose from the PQSCity fields in
+`core/data/terrain/pqs_prefab.json` and the body's radius and rotation, shows the highest level of every facility (what core's host places:
+`SceneryLevels` fallback -1) and always shows buildings intact. `repositionRadial` has to be normalised in float, as Unity's
+`Vector3.normalized` does: in double the city sat centimetres away from core's colliders.
+
+Gates (headless, `Scripts\test.ps1`, PhysProf-M2 on the pad, mirror data plus `GameAssets`):
+
+| quantity | result |
+|---|---|
+| active tree | 622 of 2,795 objects, 172 renderers, 128 meshes, 179,013 triangles, 130 components (21 instanced), 268 sections |
+| missing meshes / materials / textures, unknown shaders | 0 / 0 / 0 / 0 |
+| pad rays (7 x 7 grid on the bounds of the `LaunchPad` colliders; surface = highest of all KSC mesh colliders) | 43 hit the pad; 41 within 1 cm (worst 0.0013 cm), 2 at -3.23 cm |
+| craft's lowest collider point (core, through the ABI) against the collider surface under the view's pose | -0.01 cm |
+| `Slice.HeadlessParity`, `Input.DeviceParity` | hash `2c4ae66445a41c81`, unchanged |
+| whole `KspUe5` suite, headless | 29 tests, 28 pass; `Parts.StockSweep` not run in this worktree (no game copy) |
+| `KspUe5.Sky` with `-Render` | 6 / 6 pass |
+| `KspUe5.Scenery` with `-Render` | 4 / 4 pass |
+
+The two rays outside 1 cm are on the launch pad grate. The game draws it 3.23 cm below the pad's collider, and it has no collider of its
+own; an independent Python read of the extraction and `scenery_meshes.bin` gives the same -3.23 cm. The DESIGN criterion (all rays within
+1 cm) is therefore met for 41 rays and cannot be met on the grate without moving the game's mesh. The test pins that offset (+-0.01 cm).
+
+Cost, `-game -RenderOffscreen` 1280 x 720, 900 frames, medians of the last 600, two alternating runs each, mirror data (parts as collider
+proxies, so only the difference means something; laptop iGPU, shared machine):
+
+| | without (`ksp.Scenery 0`) | with |
+|---|---|---|
+| draw calls | 361 | 497 |
+| primitives drawn | 67,018 | 84,754 |
+| GPU ms | 2.71, 2.64 | 3.76, 3.77 |
+| frame ms | 4.46, 3.71 | 4.35, 4.41 |
+
+(Measured again after the material fix; the earlier figures had the ground on the default material.)
+
+Loading is synchronous: 3.83 s the first time in the headless test, 0.51 to 0.60 s in the game runs (file cache warm), 0.002 s to
+re-create the components after an unload.
+
+Ground colour (`Scenery.GroundColor`, `-Render`: mean base colour of a 4 m patch from 10 m up, sRGB bytes):
+
+- At 8 points whose mask is pure around them (4 grass, 4 tarmac) the render matches texture mean x material tint within a quarter; the
+  largest difference seen is 9 bytes (one tarmac point: 119, 121, 119 against 128). This checks that the inputs are wired as intended, not
+  that the combination is KSP's.
+- Where the KSC ground ends, 30 m inside against 30 m outside (core's terrain colour), 7 of 8 directions (one was covered):
+
+| direction (deg) | 0 | 45 | 90 | 180 | 225 | 270 | 315 |
+|---|---|---|---|---|---|---|---|
+| KSC ground | 97,103,66 | 88,92,61 | 133,133,129 | 127,129,124 | 93,97,63 | 116,119,104 | 86,91,60 |
+| terrain | 87,91,60 | 89,92,62 | 85,90,59 | 86,90,59 | 89,92,62 | 86,91,60 | 86,91,60 |
+
+  Grass edges step by 0 to 12 bytes. At 90, 180 and 270 degrees the ground's own mask is tarmac (255, 255, 213 on the second UV set) right
+  at the edge, so grey meets terrain green: 28 to 70 bytes. Mean over the 7: +19, +18, +26. Whether KSP shows grey there is not known.
+
+**Intermittent crash, cause unknown.** `-Filter KspUe5.Scenery+KspUe5.Sky -Render` (one process) crashed in 2 of 3 runs with an access
+violation on the render thread during `Sky.FadeCrossover`; the third run passed 10 / 10. `Sky` alone (3 runs), and `Sky` after any one or
+two of the scenery tests (4 runs), passed. The engine's symbols are not installed, so the call stack names no function.
+
+Stand-ins and limits:
+- `KSP/Scenery/Diffuse Ground KSC` has no source here. `M_KspSceneryGround` uses its material's inputs with an inferred combination (grass on
+  UV0, tarmac and mask on UV1, mask red = tarmac). Decal, water and additive shaders map to the generic translucent / additive masters.
+- Transforms compose component-wise, as core's collider placement does; 4 renderers below a non-uniformly scaled, rotated parent would be
+  sheared in Unity.
+- Lights, particle systems, animations and Unity LOD data are not in the extraction. 4 skinned renderers are drawn as static meshes.
+  Textures are sampled with wrapping (the extraction's wrap modes are not read).
+- Only `Kerbin/KSC` is extracted; the other PQSCity objects are not drawn.
+
 ## Flight HUD slice (WP-UE-14, 2026-12-22)
 
 Slate only, no widget blueprints. Core's view-models (`kspcore_view.h`) come through `FKspSim::ReadHud`; module `KspUi` draws the navball
