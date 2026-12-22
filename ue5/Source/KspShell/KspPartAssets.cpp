@@ -6,13 +6,13 @@
 #include "ImageCore.h"
 #include "KspShell.h"
 #include "KspSim.h"
+#include "KspTexture.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "MeshDescription.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "StaticMeshAttributes.h"
-#include "TextureResource.h"
 
 namespace
 {
@@ -101,29 +101,6 @@ namespace
 			FMemory::Memcpy(B, Temp.GetData(), Row);
 		}
 	}
-
-	UTexture2D* MakeTexture(UObject* Outer, int32 Width, int32 Height, EPixelFormat Format, TConstArrayView<TConstArrayView64<uint8>> Mips, bool bSrgb)
-	{
-		UTexture2D* Texture = UTexture2D::CreateTransient(Width, Height, Format, NAME_None, Mips[0]);
-		if (!Texture)
-		{
-			return nullptr;
-		}
-		Texture->SRGB = bSrgb;
-		Texture->AddressX = TA_Wrap;
-		Texture->AddressY = TA_Wrap;
-		FTexturePlatformData* PlatformData = Texture->GetPlatformData();
-		for (int32 Level = 1; Level < Mips.Num(); ++Level)
-		{
-			FTexture2DMipMap* Mip = new FTexture2DMipMap(FMath::Max(1, Width >> Level), FMath::Max(1, Height >> Level), 1);
-			PlatformData->Mips.Add(Mip);
-			Mip->BulkData.Lock(LOCK_READ_WRITE);
-			FMemory::Memcpy(Mip->BulkData.Realloc(Mips[Level].Num()), Mips[Level].GetData(), Mips[Level].Num());
-			Mip->BulkData.Unlock();
-		}
-		Texture->UpdateResource();
-		return Texture;
-	}
 }
 
 // ---- textures -------------------------------------------------------------------------------------------------------------
@@ -171,7 +148,7 @@ UTexture2D* UKspPartAssets::GetTexture(const FString& Url, bool bAsNormalMap)
 		}
 		if (Mips.Num() > 0)
 		{
-			Texture = MakeTexture(this, Header.Width, Header.Height, Header.bDxt1 ? PF_DXT1 : PF_DXT5, Mips, bSrgb);
+			Texture = KspTexture::Create(Header.Width, Header.Height, Header.bDxt1 ? PF_DXT1 : PF_DXT5, Mips, bSrgb, TA_Wrap, TA_Wrap);
 		}
 	}
 	else if (Header.bLoadable && Header.Width > 0 && Header.Height > 0)
@@ -215,7 +192,7 @@ UTexture2D* UKspPartAssets::GetTexture(const FString& Url, bool bAsNormalMap)
 				ToUnityNormalMap(Bgra);
 			}
 			const TConstArrayView64<uint8> Level0(Bgra.GetData(), Bgra.Num());
-			Texture = MakeTexture(this, Header.Width, Header.Height, PF_B8G8R8A8, MakeArrayView(&Level0, 1), bSrgb);
+			Texture = KspTexture::Create(Header.Width, Header.Height, PF_B8G8R8A8, MakeArrayView(&Level0, 1), bSrgb, TA_Wrap, TA_Wrap);
 		}
 	}
 	if (!Texture)
