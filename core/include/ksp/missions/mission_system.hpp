@@ -55,6 +55,8 @@ struct MissionSystemEnvironment {
     static inline std::function<void(Mission&)> missionEndDialog;
     // mission.GenerateMissionLaunchSites(null) (MakingHistory launch site objects)
     static inline std::function<void(Mission&)> generateLaunchSites;
+    // the parameters a new mission game is created with, for what the host cannot run (WP-54e: CommNet). Unset: the mission's own.
+    static inline std::function<void(GameParameters&)> hostParameters;
     // mission.MissionCriticalError(errorString) (popup and scene reset)
     static inline std::function<void(Mission&, const std::string&)> missionCriticalError;
     // CameraManager.Instance.currentCameraMode (nullopt = no CameraManager) / SetCameraMode

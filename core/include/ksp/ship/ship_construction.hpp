@@ -61,6 +61,9 @@ struct ShipConstructionEnvironment {
     // Part.SendMessage("OnPutToGround", query) for receivers other than LaunchClamp and ModuleWheelBase, which PutShipToGround calls
     // itself; unset: none
     std::function<void(Part&, PartHeightQuery&)> onPutToGround;
+    // fills Part::colliderBounds of a part that has none when the ship is put to ground (WP-54e: a ship spawned by the mission
+    // system, whose caller does not reach the model reader itself); unset: the bounds are the caller's
+    std::function<void(Part&)> colliderBounds;
     // AnalyticsUtil.LogVesselLaunched (nothing)
 };
 

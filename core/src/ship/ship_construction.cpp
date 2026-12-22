@@ -381,6 +381,9 @@ Part* ShipConstruction::findFirstControlSource(Vessel& v) {
 void ShipConstruction::PutShipToGround(ShipConstruct& ship, const SpawnPoint& spawnPoint) {
     PartHeightQuery partHeightQuery(3.40282347E+38f);  // float.MaxValue
     std::vector<Part*>& parts = ship.liveParts;
+    if (env.colliderBounds)
+        for (Part* part : parts)
+            if (part->colliderBounds.empty()) env.colliderBounds(*part);
     std::function<float(Part&)> lowestOf = [&lowestOf](Part& p) {
         float lowest = 3.40282347E+38f;
         for (const Bounds& b : p.colliderBounds) lowest = Mathf::Min(lowest, b.min().y);

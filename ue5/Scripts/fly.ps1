@@ -23,6 +23,7 @@ if ($Shot) {
     $a += @("-KspShot=`"$Shot`"", "-KspShotFrame=$ShotFrame", '-unattended')
 }
 if (-not $Sound) { $a += '-NoSound' }
+if ($Extra -notlike '*-KspGameRoot=*') { $a += @(Get-GameRootArgument | Where-Object { $_ }) }
 if ($Keys) { $a += "-KspKeys=$Keys" }
 if ($Extra) { $a += $Extra.Split(' ') }
 $sw = [Diagnostics.Stopwatch]::StartNew()
