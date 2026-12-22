@@ -75,6 +75,11 @@
 #include "ksp/vessel/vessel_autopilot.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "ksp/vessel/vessel_assembly.hpp"
+#include "ksp/cameras/flight_camera.hpp"
+#include "ksp/cameras/planetarium_camera.hpp"
+#include "ksp/input/mouse.hpp"
+#include "ksp/physics/vessel_physics.hpp"
+#include "kspcore/kspcore_camera.h"
 
 namespace ksp::host {
 
@@ -336,6 +341,8 @@ struct GameHost::Impl {
     HighLogic hl;
     FrameInputDevice device;
     bool hasFocus = true;
+    bool uiHover = false;                // the input frame's ui_hover_lock (EventSystem.current.IsPointerOverGameObject())
+    float unscaledDeltaTime = 0.02f;     // Time.unscaledDeltaTime: the real frame delta of kspcore_frame
     std::deque<kspcore_command> commands;
     std::deque<std::string> commandText;
     std::string saveFolder;
@@ -408,6 +415,18 @@ struct GameHost::Impl::Flight {
     std::vector<SceneryObjectPose> poses;
     int levelFrame0 = 0;
     uint64_t sphereFrames = 0;
+    // WP-UE-03: the scene's cameras (FlightCamera on the "Camera 00" rig, CameraManager, PlanetariumCamera with the MapObjects of the
+    // bodies and vessels in scaled space)
+    std::unique_ptr<FlightCamera> camera;
+    CameraManager cameraManager;
+    std::unique_ptr<PlanetariumCamera> mapCamera;
+    std::vector<std::unique_ptr<MapObject>> mapObjects;
+    std::vector<std::string> mapNames;  // kspcore_camera_map_targets
+    void StartCameras();
+    void StopCameras();
+    void SyncMapObjects();
+    MapObject* MapObjectOf(const Vessel* v);
+    MapObject* MapObjectOf(const CelestialBody* b);
 
     Flight(Impl& i, const GameConfig& c) : im(i), cfg(c) {}
     ~Flight();
@@ -611,7 +630,9 @@ void GameHost::Impl::PostEvent(int kind, int a, int b, int id, const char* text,
 // =================================================================================================================================
 
 GameHost::Impl::Flight::~Flight() {
-    // scene end (STATUS.md WP-20g host contract): the vessels, then the scenery / wheel / servo hosts, then the bubble (Uninstall)
+    // scene end (STATUS.md WP-20g host contract): the cameras (they hold the vessels' callbacks), the vessels, then the scenery / wheel /
+    // servo hosts, then the bubble (Uninstall)
+    StopCameras();
     if (driver) {
         HighLogic::Scheduler().StopAllCoroutines(driver->owner);
         driver->OnDestroy();
@@ -637,6 +658,7 @@ GameHost::Impl::Flight::~Flight() {
     // StartAndFocusVessel before HighLogic.LoadScene; the sim's destructor resets them)
     FlightDriver::host = FlightDriver::Host{};
     driver.reset();
+    ShipConstruction::env.CurrentGame = nullptr;  // the host's game outlives no scene: a later spawn must not reach it through this pointer
     FlightInputHandler::host = FlightInputHost{};
     if (bubble) bubble->SetFlightInputHandler(nullptr);
     fih.OnDestroy();
@@ -839,13 +861,17 @@ void GameHost::Impl::Flight::Awake() {
         LaunchPlacement lp;
         lp.rootPosition = root->partTransform.position;
         lp.rootRotation = root->partTransform.rotation;
+        // HighLogic.CurrentGame read live (ShipConstruction.cs:349): FlightDriver.Start's Game.Load (scene_drivers.cpp) has replaced and
+        // freed the game the scene started with, so the pointer set before driver->Start() would dangle (launchID++ into freed memory)
         Game* game = HighLogic::CurrentGame();
+        ShipConstruction::env.CurrentGame = game;
         owned.push_back(ShipConstruction::AssembleForLaunch(ship, FlightDriver::LaunchSiteName, "Launch Pad", FlightDriver::newShipFlagURL, *game, im.launchManifest.get(), lp));
     };
     ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();
     levelFrame0 = Time::frameCount;
     driver->Awake();
     driver->Start();
+    ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();  // after Game.Load: the live game, not the freed one
     // the new vessel(s) enter the scene; loaded ones (a resumed flight) enter through the bubble's own Vessel.Load
     for (std::unique_ptr<Vessel>& v : owned) EnterScene(*v);
     // StageManager (the flight scene's StageManager MonoBehaviour) and QuickSaveLoad
@@ -877,6 +903,151 @@ void GameHost::Impl::Flight::Awake() {
     }
     (void)kerbin;
     Vessel::env.timeSinceLevelLoad = 0.0f;  // Time.timeSinceLevelLoad
+    StartCameras();
+}
+
+// ---- WP-UE-03: the cameras --------------------------------------------------------------------------------------------------------
+
+MapObject* GameHost::Impl::Flight::MapObjectOf(const Vessel* v) {
+    for (const std::unique_ptr<MapObject>& m : mapObjects)
+        if (m->vessel == v) return m.get();
+    return nullptr;
+}
+
+MapObject* GameHost::Impl::Flight::MapObjectOf(const CelestialBody* b) {
+    for (const std::unique_ptr<MapObject>& m : mapObjects)
+        if (m->celestialBody == b) return m.get();
+    return nullptr;
+}
+
+// The scene objects the cameras need, in the order KSP's flight scene starts them: FlightCamera (Awake / Start, then the Startup
+// coroutine once FlightGlobals.ready: here right after FlightDriver.Start made the vessel active), CameraManager (Awake / Start:
+// SetCameraFlight), PlanetariumCamera (Awake / Start on the active vessel's MapObject, inactive until the map is shown).
+void GameHost::Impl::Flight::StartCameras() {
+    FlightCameraEnvironment e;
+    // target.GetComponentCached<Rigidbody>(): a loaded, unpacked vessel's root part Rigidbody (the reduced rigid-body model's cluster of
+    // the root part); a part target reads its vessel's root cluster (the reduced model has no per-part Rigidbody)
+    e.targetRigidbody = [this](const PartTransform* t, Vector3f& angularVelocity) {
+        for (Vessel* v : FlightGlobals::Vessels) {
+            if (v == nullptr || !v->loaded || v->packed) continue;
+            bool mine = &v->vesselTransform == t;
+            for (Part* p : v->parts)
+                if (!mine && p != nullptr && &p->partTransform == t) mine = true;
+            if (!mine) continue;
+            const VesselPhysics* vp = bubble->Host().Find(*v);
+            Vector3f pointVelocity;
+            return vp != nullptr && vp->RootRigidbody(v->vesselTransform.position, pointVelocity, angularVelocity);
+        }
+        return false;
+    };
+    // Physics.Raycast(.., 32768 = "Local Scenery", Ignore triggers): the bubble's static colliders (terrain quads, KSC)
+    e.raycastTerrain = [this](const Vector3f& origin, const Vector3f& direction, float maxDistance, Vector3f& hitPoint) {
+        const PhysicsWorld::RayHit h = bubble->World().RayCast(bubble->StaticPhysicsFromWorld(Vector3d(origin)), Vector3d(direction),
+                                                               static_cast<double>(maxDistance), PhysicsWorld::kLayerStatic);
+        if (!h.hit) return false;
+        hitPoint = origin + direction * static_cast<float>(h.distance);
+        return true;
+    };
+    e.pointerOverUI = [this] { return im.uiHover; };
+    e.unscaledDeltaTime = [this] { return im.unscaledDeltaTime; };
+    e.postScreenMessage = [this](const std::string& message, float duration) {
+        const double d[1] = {static_cast<double>(duration)};
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, message.c_str(), d, 1);  // ScreenMessageStyle.UPPER_CENTER
+    };
+    FlightCamera::env = e;
+    camera = std::make_unique<FlightCamera>();
+    camera->Awake();
+    camera->Start();
+    camera->Startup();
+    // Vessel.OnSaveFlightState reads FlightCamera.CamHdg / CamPitch / CamMode for the active vessel (Vessel.cs:3617)
+    Vessel::env.flightCamera = [](float& camHdg, float& camPitch, int& camMode) {
+        if (FlightCamera::fetch == nullptr) return;
+        camHdg = FlightCamera::CamHdg();
+        camPitch = FlightCamera::CamPitch();
+        camMode = FlightCamera::CamMode();
+    };
+    // FlightGlobals.SetActiveVessel: FlightCamera.SetTarget(vessel)
+    FlightGlobals::env.flightCameraSetTarget = [](Vessel* v) {
+        if (v != nullptr) FlightCamera::SetTarget(v);
+    };
+    cameraManager.Awake();
+    cameraManager.Start();
+    // the map: one MapObject per body (CelestialBody.MapObject) and per vessel (Vessel.mapObject), PlanetariumCamera's target list
+    PlanetariumCameraEnvironment pe;
+    pe.universalTime = [] { return Planetarium::GetUniversalTime(); };
+    pe.activeVesselMapObject = [this] { return MapObjectOf(FlightGlobals::ActiveVessel); };
+    pe.homeBodyMapObject = [this] { return MapObjectOf(&im.Kerbin()); };
+    PlanetariumCamera::env = pe;
+    mapCamera = std::make_unique<PlanetariumCamera>();
+    mapCamera->Awake();
+    for (CelestialBody* b : im.sys->Bodies()) {
+        auto m = std::make_unique<MapObject>();
+        m->name = b->bodyName;
+        m->celestialBody = b;
+        m->bodyRadius = b->Radius;
+        m->sphereOfInfluence = b->sphereOfInfluence;
+        mapCamera->AddTarget(m.get());
+        mapObjects.push_back(std::move(m));
+    }
+    SyncMapObjects();
+    mapCamera->initialTarget = MapObjectOf(FlightGlobals::ActiveVessel);
+    mapCamera->target = mapCamera->initialTarget;
+    mapCamera->Start();
+    mapCamera->Deactivate();  // MapView is not shown at flight start: the behaviour waits for MapView.EnterMapView
+    // the target readout (PlanetariumCamera.SetTarget) reaches the shell from here on (Start's focus on the active vessel is silent here)
+    PlanetariumCamera::env.postScreenMessage = [this](const std::string& message, float duration) {
+        const double d[1] = {static_cast<double>(duration)};
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, message.c_str(), d, 1);
+    };
+}
+
+void GameHost::Impl::Flight::StopCameras() {
+    if (mapCamera) mapCamera.reset();
+    mapObjects.clear();
+    cameraManager.OnDestroy();
+    camera.reset();
+    CameraMouseLook::SetMouseLook(false);  // CameraMouseLook.OnLevelLoaded
+    FlightCamera::env = FlightCameraEnvironment{};
+    PlanetariumCamera::env = PlanetariumCameraEnvironment{};
+    CameraManager::env = CameraManager::Environment{};
+    Vessel::env.flightCamera = nullptr;
+    FlightGlobals::env.flightCameraSetTarget = nullptr;
+    Mouse::ResetStatics();
+}
+
+// The vessels' MapObjects follow FlightGlobals.Vessels (KSP adds and removes them with the vessels: PlanetariumCamera.AddTarget,
+// OnVesselDestroy), and every MapObject's transform is its object's scaled-space pose (ScaledSpace.LocalToScaledSpace: world position x
+// InverseScaleFactor; the host's ScaledSpace has no offset).
+void GameHost::Impl::Flight::SyncMapObjects() {
+    for (size_t i = 0; i < mapObjects.size();) {
+        MapObject* m = mapObjects[i].get();
+        const bool gone = m->vessel != nullptr && std::find(FlightGlobals::Vessels.begin(), FlightGlobals::Vessels.end(), m->vessel) == FlightGlobals::Vessels.end();
+        if (gone) {
+            mapCamera->OnVesselDestroy(m->vessel, m);
+            mapObjects.erase(mapObjects.begin() + static_cast<std::ptrdiff_t>(i));
+        } else {
+            ++i;
+        }
+    }
+    for (Vessel* v : FlightGlobals::Vessels) {
+        if (v == nullptr || MapObjectOf(v) != nullptr) continue;
+        auto m = std::make_unique<MapObject>();
+        m->name = v->vesselName;
+        m->vessel = v;
+        mapCamera->AddTarget(m.get());
+        mapObjects.push_back(std::move(m));
+    }
+    const double isf = static_cast<double>(PlanetariumCamera::InverseScaleFactor);
+    for (const std::unique_ptr<MapObject>& m : mapObjects) {
+        if (m->celestialBody != nullptr) {
+            m->transform.position = (m->celestialBody->position * isf).ToVector3f();
+            m->transform.rotation = m->celestialBody->rotation.ToQuaternionf();
+        } else if (m->vessel != nullptr) {
+            m->transform.position = (Vector3d(m->vessel->vesselTransform.position) * isf).ToVector3f();
+            m->transform.rotation = m->vessel->vesselTransform.rotation;
+            if (m->vessel->orbitDriver != nullptr && m->vessel->orbitDriver->orbit != nullptr) m->semiMajorAxis = m->vessel->orbit().semiMajorAxis;
+        }
+    }
 }
 
 // ---- PlayerLoop scripts ---------------------------------------------------------------------------------------------------------
@@ -905,6 +1076,8 @@ void GameHost::Impl::Flight::UpdateTerrain() {
 }
 
 void GameHost::Impl::Flight::UpdateScript() {
+    // Mouse.Update (Mouse.cs:223, the Mouse MonoBehaviour): button states, taps and double clicks the cameras read
+    Mouse::Update();
     // Time.timeSinceLevelLoad (Vessel.LateUpdate's bounce check at 5 s and updateSituation after 0.5 s read it)
     Vessel::env.timeSinceLevelLoad += Time::deltaTime;
     Vessel::env.deltaTime = Time::deltaTime;
@@ -917,15 +1090,26 @@ void GameHost::Impl::Flight::UpdateScript() {
     tw.Update();
     // FlightInputHandler.Update (:145: the key toggles); the bubble runs FixedUpdate itself
     fih.Update();
+    cameraManager.Update();  // CameraManager.Update (CameraManager.cs:62): CAMERA_MODE / CAMERA_NEXT
     if (quickSave) {
         quickSave->Update();
         quickSave->RunDelayedCalls(Time::time);
     }
     bubble->Update();
     UpdateTerrain();
+    Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
 }
 
-void GameHost::Impl::Flight::LateUpdateScript() { bubble->LateUpdate(); }
+void GameHost::Impl::Flight::LateUpdateScript() {
+    bubble->LateUpdate();
+    // the camera controllers' LateUpdate (DESIGN 1.3: after pack / unpack): FlightCamera, then PlanetariumCamera on the map objects'
+    // poses of this frame
+    if (camera) camera->LateUpdate();
+    if (mapCamera) {
+        SyncMapObjects();
+        mapCamera->LateUpdate();
+    }
+}
 
 // =================================================================================================================================
 // Impl: scenes, commands, snapshot
@@ -1005,8 +1189,67 @@ void GameHost::Impl::ApplyCommands() {
             case KSPCORE_CMD_LOAD_SCENE:
                 HighLogic::LoadScene(static_cast<GameScenes>(c.i0));
                 break;
+            case KSPCORE_CMD_MAP_VIEW:
+                // MapView.EnterMapView / ExitMapView: CameraManager.SetCameraMap + PlanetariumCamera.Activate, and back
+                if (flight && flight->camera) {
+                    if (c.i0 != 0 && flight->cameraManager.currentCameraMode != CameraManager::CameraMode::Map) {
+                        flight->cameraManager.SetCameraMap();
+                        if (flight->cameraManager.currentCameraMode == CameraManager::CameraMode::Map) flight->mapCamera->Activate();
+                    } else if (c.i0 == 0 && flight->cameraManager.currentCameraMode == CameraManager::CameraMode::Map) {
+                        flight->mapCamera->Deactivate();
+                        flight->cameraManager.SetCameraFlight();
+                    }
+                }
+                break;
+            case KSPCORE_CMD_CAMERA_SET_MODE:
+                if (flight && flight->camera && c.i0 >= 0 && c.i0 <= 4) {
+                    if (c.i1 != 0)
+                        flight->camera->setModeImmediate(static_cast<FlightCamera::Modes>(c.i0));
+                    else
+                        flight->camera->setMode(static_cast<FlightCamera::Modes>(c.i0));
+                }
+                break;
+            case KSPCORE_CMD_CAMERA_NEXT_MODE:
+                if (flight && flight->camera) flight->camera->SetNextMode();
+                break;
+            case KSPCORE_CMD_CAMERA_SET_DISTANCE:
+                if (flight && flight->camera) flight->camera->SetDistance(static_cast<float>(c.d0));
+                break;
+            case KSPCORE_CMD_CAMERA_SET_FOV:
+                if (flight && flight->camera) {
+                    if (c.d0 > 0.0)
+                        flight->camera->SetFoV(static_cast<float>(c.d0));
+                    else
+                        flight->camera->SetDefaultFoV();
+                }
+                break;
+            case KSPCORE_CMD_CAMERA_TARGET_ACTIVE:
+                if (flight && flight->camera) flight->camera->TargetActiveVessel();
+                break;
+            case KSPCORE_CMD_CAMERA_SET_ANGLES:
+                if (flight && flight->camera) {
+                    FlightCamera::CamPitch(static_cast<float>(c.d0));
+                    FlightCamera::CamHdg(static_cast<float>(c.d1));
+                }
+                break;
+            case KSPCORE_CMD_CAMERA_TARGET_PART:
+                if (flight && flight->camera) {
+                    for (Vessel* v : FlightGlobals::Vessels)
+                        if (v != nullptr && v->loaded)
+                            for (Part* p : v->parts)
+                                if (p != nullptr && p->fields.flightID == static_cast<uint32_t>(c.i0)) flight->camera->SetTargetPart(p);
+                }
+                break;
+            case KSPCORE_CMD_MAP_SET_TARGET:
+                if (flight && flight->mapCamera) {
+                    if (c.text != nullptr)
+                        flight->mapCamera->SetTarget(std::string(c.text));
+                    else
+                        flight->mapCamera->SetTarget(c.i0);
+                }
+                break;
             default:
-                break;  // KSPCORE_CMD_SAS_MODE, SET_ACTIVE_VESSEL, MAP_VIEW, PART_EVENT: WP-UE-04 / later packages
+                break;  // KSPCORE_CMD_SAS_MODE, SET_ACTIVE_VESSEL, PART_EVENT: WP-UE-04 / later packages
         }
     }
     commandText.clear();
@@ -1200,6 +1443,31 @@ void GameHost::Impl::BuildSnapshot() {
     s.events = events.data();
     s.event_count = static_cast<uint32_t>(events.size());
     s.camera.struct_size = sizeof(kspcore_camera_state);
+    // WP-UE-03: the flight camera's pose (relative to the dominant body), the map camera's in scaled units
+    if (flight && flight->camera && dominant != nullptr) {
+        const FlightCamera& fc = *flight->camera;
+        const Vector3f cp = fc.GetCameraTransform().position();
+        const Quaternionf cr = fc.GetCameraTransform().rotation();
+        s.camera.valid = 1;
+        s.camera.mode = static_cast<int32_t>(fc.mode);
+        put3(s.camera.position, Vector3d(cp) - centre);
+        s.camera.rotation[0] = cr.x;
+        s.camera.rotation[1] = cr.y;
+        s.camera.rotation[2] = cr.z;
+        s.camera.rotation[3] = cr.w;
+        s.camera.field_of_view = fc.mainCameraFieldOfView;
+        s.camera.near_clip = fc.camera00NearClipPlane;
+        if (flight->mapCamera && flight->cameraManager.currentCameraMode == CameraManager::CameraMode::Map) {
+            const Vector3f mp = flight->mapCamera->GetCameraTransform().position();
+            const Quaternionf mr = flight->mapCamera->GetCameraTransform().rotation();
+            s.camera.map_valid = 1;
+            put3(s.camera.map_position, Vector3d(mp) - centre * static_cast<double>(PlanetariumCamera::InverseScaleFactor));
+            s.camera.map_rotation[0] = mr.x;
+            s.camera.map_rotation[1] = mr.y;
+            s.camera.map_rotation[2] = mr.z;
+            s.camera.map_rotation[3] = mr.w;
+        }
+    }
     snapshot = s;
 }
 
@@ -1418,6 +1686,7 @@ bool GameHost::SceneLoaded(int scene) {
 void GameHost::SetInput(const kspcore_input_frame& in) {
     impl_->device.Set(in);
     impl_->hasFocus = in.has_focus != 0;
+    impl_->uiHover = in.ui_hover_lock != 0;
     InputEnvironment::screenWidth = in.screen_width > 0 ? in.screen_width : InputEnvironment::screenWidth;
     InputEnvironment::screenHeight = in.screen_height > 0 ? in.screen_height : InputEnvironment::screenHeight;
     InputEnvironment::realtimeSinceStartup = in.real_time_since_startup;
@@ -1451,6 +1720,7 @@ bool GameHost::Frame(double dtReal) {
             im.scene = -1;
         }
         im.fixedStepsLast = 0;
+        im.unscaledDeltaTime = static_cast<float>(dtReal);  // Time.unscaledDeltaTime
         if (im.sceneRunning) {
             im.loop->Frame(static_cast<float>(dtReal));
             ++im.frameCount;
@@ -1501,6 +1771,69 @@ size_t GameHost::PartColliderProxies(uint32_t partId, kspcore_collider_proxy* ou
         }
     }
     return 0;
+}
+
+// kspcore_camera_get (WP-UE-03)
+void GameHost::CameraInfo(kspcore_camera_info& o) {
+    std::memset(&o, 0, sizeof o);
+    o.struct_size = sizeof(kspcore_camera_info);
+    o.map_target_index = -1;
+    Impl::Flight* f = impl_->flight.get();
+    if (f == nullptr || !f->camera) return;
+    const FlightCamera& fc = *f->camera;
+    const CelestialBody* dominant = FlightGlobals::currentMainBody;
+    const Vector3d centre = dominant != nullptr ? dominant->position : Vector3d();
+    o.valid = 1;
+    o.camera_manager_mode = static_cast<int32_t>(f->cameraManager.currentCameraMode);
+    o.mode = static_cast<int32_t>(fc.mode);
+    o.auto_mode = static_cast<int32_t>(fc.autoMode);
+    o.target_mode = static_cast<int32_t>(fc.targetMode);
+    o.frame_of_reference = static_cast<int32_t>(fc.FoRMode);
+    o.target_vessel_id = fc.vesselTarget != nullptr ? static_cast<int32_t>(fc.vesselTarget->persistentId) : 0;
+    o.target_part_id = fc.partTarget != nullptr ? fc.partTarget->fields.flightID : 0u;
+    o.distance = fc.Distance();
+    o.min_distance = fc.minDistance;
+    o.max_distance = fc.maxDistance;
+    o.pitch = fc.camPitch;
+    o.heading = fc.camHdg;
+    o.offset_pitch = fc.offsetPitch;
+    o.offset_heading = fc.offsetHdg;
+    o.field_of_view = fc.FieldOfView;
+    o.field_of_view_default = fc.fovDefault;
+    o.camera_altitude = fc.cameraAlt;
+    o.mouse_look_locked = CameraMouseLook::MouseLocked() ? 1 : 0;
+    const Vector3d pp = Vector3d(fc.GetPivot().position()) - centre;
+    const Quaternionf pr = fc.GetPivot().rotation();
+    o.pivot_position[0] = pp.x, o.pivot_position[1] = pp.y, o.pivot_position[2] = pp.z;
+    o.pivot_rotation[0] = pr.x, o.pivot_rotation[1] = pr.y, o.pivot_rotation[2] = pr.z, o.pivot_rotation[3] = pr.w;
+    const Quaternionf& fr = fc.frameOfReference;
+    o.frame_of_reference_rotation[0] = fr.x, o.frame_of_reference_rotation[1] = fr.y;
+    o.frame_of_reference_rotation[2] = fr.z, o.frame_of_reference_rotation[3] = fr.w;
+    if (f->mapCamera) {
+        const PlanetariumCamera& mc = *f->mapCamera;
+        o.map_enabled = mc.enabled ? 1 : 0;
+        for (size_t i = 0; i < mc.targets.size(); ++i)
+            if (mc.targets[i] == mc.target) o.map_target_index = static_cast<int32_t>(i);
+        if (mc.target != nullptr) {
+            impl_->snapText.push_back(mc.target->name);
+            o.map_target_name = impl_->snapText.back().c_str();
+        }
+        o.map_distance = mc.Distance();
+        o.map_pitch = mc.camPitch;
+        o.map_heading = mc.camHdg;
+        o.map_min_distance = mc.minDistance > mc.minRadiusDistance ? mc.minDistance : mc.minRadiusDistance;
+        o.map_max_distance = mc.maxDistance;
+    }
+}
+
+size_t GameHost::CameraMapTargets(const char** names, size_t capacity) {
+    Impl::Flight* f = impl_->flight.get();
+    if (f == nullptr || !f->mapCamera) return 0;
+    const std::vector<MapObject*>& t = f->mapCamera->targets;
+    f->mapNames.clear();
+    for (MapObject* m : t) f->mapNames.push_back(m != nullptr ? m->name : std::string());
+    for (size_t i = 0; i < t.size() && i < capacity && names != nullptr; ++i) names[i] = f->mapNames[i].c_str();
+    return t.size();
 }
 
 }  // namespace ksp::host

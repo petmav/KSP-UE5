@@ -24,6 +24,8 @@ CLASS_FILE = {
     "ModuleSpaceObjectAnalysisBase": "ModuleAsteroidAnalysis",
 }
 NAME_ALIAS = {
+              # WP-UE-03: FlightCamera's call of FlightGlobals.GetFoR(mode) (the active vessel's reference transform and body)
+              "GetFoRFromFlightGlobals": "GetFoR",
               # WP-UE-16a: the effect classes' overloaded OnEvent(power) / OnEvent(power, idx), OnDestroy, the Unity Update of the FX modules, FXGroup's VolumeFade coroutine
               "OnEventPower": "OnEvent", "PoweredEvent": "OnEvent", "~AudioMultiPooledFX": "OnDestroy", "StartFade": "VolumeFade", "FindFXGroup": "findFxGroup",
               "OnUpdate": "Update",
