@@ -1025,6 +1025,61 @@ def s52_offset_clamp_after_rotation():
     return s
 
 
+@session
+def s53_inventory_cargo_parts():
+    s = Sc("s53_inventory_cargo_parts", note="cargo parts with a UIPartActionControllerInventory: pick, attach, drop, delete, over-inventory, the flags the UI leaves (:1284, :1336, :1463, :1804, :1921-2052)")
+    s.step(cmds=[("invCreate",)])
+    pod(s)
+    s.step(cmds=[("invState", 1, 1)])
+    t = stack_part(s, "fuelTankSmallFlat")
+    b = attach_srf(s, "batteryPack", t, off=v3(0.2, 0.0, 0.0))
+    s.settle(1)
+    click_on(s, b)                                       # picked: the cargo part becomes CurrentCargoPart
+    s.settle(1)
+    s.step(cmds=[("invState", 1, 0)])
+    s.step(cmds=[("inventory",)])                        # over an inventory grid
+    s.settle(1)
+    s.step(cmds=[("spawn", "batteryPack")])
+    s.settle(1)
+    s.step(cmds=[("invState", 1, 0)])
+    loose = s.sim.selectedPart
+    click_empty(s)                                       # dropped
+    s.settle(2)
+    s.step(cmds=[("invState", 1, 1)])
+    click_on(s, loose)                                   # a loose cargo part picked up again: CurrentCargoPart = it (:1804)
+    s.settle(2)
+    s.step(cmds=[("inventory",)])                        # over the grid while the UI shows an icon
+    s.settle(1)
+    click_on(s, loose)
+    s.settle(1)
+    s.step(cmds=[("invState", 1, 0)])
+    s.step(kd=["Delete"])
+    s.settle(2)
+    return s
+
+
+@session
+def s54_inventory_hover():
+    s = Sc("s54_inventory_hover", note="a cargo part that attaches to nothing, held over a part with an inventory (Mouse.HoveredPart, :1371)")
+    s.step(cmds=[("invCreate",)])
+    p = pod(s)
+    t = stack_part(s, "fuelTankSmallFlat")
+    m = s.aim(vadd(t.pos, v3(0.0, 0.3, 0.0)))
+    s.step(cmds=[("spawn", "evaRepairKit")], mouse=m)
+    s.settle(2, mouse=m)
+    s.step(cmds=[("hover", p.id)], mouse=m)
+    s.settle(2, mouse=m)
+    s.step(cmds=[("hover", t.id)], mouse=m)              # a part without an inventory
+    s.settle(2, mouse=m)
+    s.step(cmds=[("hover", 0)], mouse=m)
+    s.settle(1, mouse=m)
+    s.click(mouse=m)                                     # it cannot be attached
+    s.settle(2)
+    s.step(kd=["Delete"])
+    s.settle(2)
+    return s
+
+
 def collider_rows():
     """GetPartColliders() / Collider.bounds of every part with a model in core/data at one fixed pose (collider_ref)"""
     db = E.load_part_db()

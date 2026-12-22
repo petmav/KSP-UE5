@@ -23,6 +23,7 @@
 #include "ksp/editor/editor_reroot.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/input/mouse.hpp"
+#include "ksp/inventory/construction.hpp"
 #include "ksp/math/mathfx.hpp"
 #include "nlohmann/json.hpp"
 #include "resource_fixture.hpp"
@@ -293,6 +294,18 @@ SessionResult RunSession(Game15& g, const json& s, const Vector3f& camera) {
     Session S(g, editor, s);
     Observer obs;
     obs.tr = &S.trace;
+    // WP-40c: a session may create the inventory controller ("invCreate"); Mouse.HoveredPart is scripted ("hover")
+    std::unique_ptr<UIPartActionControllerInventory> inv;
+    Part* hovered = nullptr;
+    Mouse::hoveredPartProvider = [&hovered] { return hovered; };
+    struct InventoryWatch {
+        std::vector<std::string>* tr = nullptr;
+        Session* session = nullptr;
+        EditorLogic* editor = nullptr;
+        std::string Pid(Part* p) const { return p == nullptr || editor->IsDestroyed(p) ? "-" : session->Pid(p); }
+        void Changed(Part* p) { tr->push_back("invmouse:" + Pid(p)); }
+    } watch{&S.trace, &S, &editor};
+    GameEvents::OnInventoryPartOnMouseChanged.Add(&watch, &InventoryWatch::Changed);
 
     env.cameraPosition = [camera] { return camera; };
     env.screenPointToRay = [&S](const Vector3f& sp) {
@@ -412,6 +425,11 @@ SessionResult RunSession(Game15& g, const json& s, const Vector3f& camera) {
             else if (k2 == "new") editor.NewShip();
             else if (k2 == "load") editor.ShipToLoadSelected(CraftPath(c[1].get<std::string>()), KSP::UI::Screens::CraftBrowserDialog_LoadType::Normal);
             else if (k2 == "inventory") editor.ReleasePartToIcon();
+            else if (k2 == "invCreate") inv = std::make_unique<UIPartActionControllerInventory>();
+            else if (k2 == "invState") {
+                inv->hasCurrentInventoryOnlyIcon = c[1].get<int>() != 0;
+                inv->editorPartPickedBlockSfx = c[2].get<int>() != 0;
+            } else if (k2 == "hover") hovered = c[1].get<int>() == 0 ? nullptr : S.PartById(c[1].get<int>());
             else if (k2 == "allow") {
                 editor.allowSrfAttachment = c[1].get<int>() != 0;
                 editor.allowNodeAttachment = c[2].get<int>() != 0;
@@ -428,12 +446,19 @@ SessionResult RunSession(Game15& g, const json& s, const Vector3f& camera) {
         editor.Update();
         editor.RunCoroutines();
         editor.LateUpdate();
+        if (inv)
+            S.trace.push_back("inv:" + watch.Pid(inv->CurrentCargoPart()) + "," + (inv->hasCurrentInventoryOnlyIcon ? "1" : "0") + "," +
+                              (inv->iconActive ? "1" : "0") + "," + (inv->heldPartActive ? "1" : "0") + "," + (inv->editorPartPickedBlockSfx ? "1" : "0"));
         compare(fr["trace"], fr["hash"].get<std::string>(), k + 1, "frame");
         res.frames++;
     }
     if (res.failure.empty() && S.seamIdx != s["seam"].size()) res.failure = "seam log not consumed: " + std::to_string(S.seamIdx) + " of " + std::to_string(s["seam"].size());
     res.seamCalls = S.seamIdx;
     obs.Unregister();
+    GameEvents::OnInventoryPartOnMouseChanged.Remove(&watch, &InventoryWatch::Changed);
+    Mouse::hoveredPartProvider = nullptr;
+    if (inv) inv->SetCurrentCargoPart(nullptr);
+    inv.reset();
     editor.OnDestroy();
     return res;
 }
