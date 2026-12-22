@@ -1276,6 +1276,7 @@ void GameHost::Impl::Flight::AttachVesselComponents(Vessel& v) {
 
 void GameHost::Impl::Flight::DetachVesselComponents() {
     ksp::ui::Sources().deltaV = nullptr;
+    ksp::ui::ReleaseFlightUi();  // WP-UE-04c: the target vessel's conic solver
     if (deltaV) HighLogic::Scheduler().StopAllCoroutines(kDeltaVOwner);
     deltaV.reset();
     bool alive = false;

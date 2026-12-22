@@ -5,6 +5,8 @@
 #include <vector>
 
 #include "capi_internal.hpp"
+#include "ksp/celestial/celestial_body.hpp"
+#include "ksp/celestial/flight_globals.hpp"
 #include "ksp/ui/hud_host.hpp"
 #include "kspcore/kspcore_view.h"
 
@@ -33,6 +35,11 @@ struct Cache {
     std::vector<std::vector<double>> patchPoints;
     std::vector<kspcore_patch_view> patches;
     std::vector<kspcore_maneuver_view> maneuvers;
+    kspcore_burn_view burn{};
+    std::vector<kspcore_burn_stage_marker> burnMarkers;
+    std::vector<std::string> burnLabels;
+    kspcore_target_view target{};
+    std::vector<kspcore_target_marker> targetMarkers;
 };
 
 // UTF-8, NUL terminated, cut at a character boundary
@@ -84,6 +91,14 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
     c.patchPoints.clear();
     c.patches.clear();
     c.maneuvers.clear();
+    c.burn = kspcore_burn_view{};
+    c.burn.struct_size = sizeof c.burn;
+    c.burnMarkers.clear();
+    c.burnLabels.clear();
+    c.target = kspcore_target_view{};
+    c.target.struct_size = sizeof c.target;
+    c.target.target_body_id = -1;
+    c.targetMarkers.clear();
     if (!owned) return;
 
     c.messageText.reserve(h.messages.activeMessages.size());
@@ -291,8 +306,86 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
         Copy(o.dn_caption, l.dnCaption);
         Copy(o.caption_line1, l.captionLine1);
         Copy(o.caption_line2, l.captionLine2);
+        o.line_opacity = l.lineOpacity;
+        o.opacity_known = l.opacityKnown ? 1 : 0;
+        o.line_active = l.lineActive ? 1 : 0;
+        o.icon_visible = l.iconVisible ? 1 : 0;
         c.orbits.push_back(o);
     }
+
+    const ksp::ui::BurnReadouts& b = h.burn;
+    kspcore_burn_view& bv = c.burn;
+    bv.valid = 1;
+    bv.burn_before_percent = b.burnBeforePercent;
+    Copy(bv.percent_text, b.percentText);
+    if (b.shown) {
+        bv.shown = 1;
+        bv.gauge_value = b.gaugeValue;
+        bv.gauge_max = b.gaugeMax;
+        bv.red_gauge_active = b.redGaugeActive ? 1 : 0;
+        bv.red_gauge_value = b.redGaugeValue;
+        bv.red_gauge_max = b.redGaugeMax;
+        bv.dv_remaining = f.burnVector.dVremaining;
+        bv.estimated_burn_time = b.estimatedBurnTime;
+        bv.start_burn_time = b.startBurnTime;
+        bv.start_burn_in = b.startBurnIn;
+        bv.accuracy = b.accuracy;
+        bv.enough_dv = b.enoughDeltaV ? 1 : 0;
+        bv.start_burn_shown = b.sbtShown ? 1 : 0;
+        bv.burn_before_shown = b.burnBeforeShown ? 1 : 0;
+        bv.percent_buttons_enabled = b.percentButtonsInteractable ? 1 : 0;
+        bv.accept_shown = b.acceptShown ? 1 : 0;
+        bv.dismiss_shown = b.dismissShown ? 1 : 0;
+        bv.dismiss_enabled = b.dismissInteractable ? 1 : 0;
+        bv.warp_to_enabled = b.warpToInteractable ? 1 : 0;
+        Copy(bv.burn_time_text, b.ebtText);
+        Copy(bv.node_time_text, b.tdnText);
+        Copy(bv.start_burn_text, b.sbtText);
+        c.burnLabels.reserve(b.markers.size());
+        for (const ksp::ui::BurnStageMarker& m : b.markers) {
+            kspcore_burn_stage_marker o{};
+            o.struct_size = sizeof o;
+            o.stage = m.stage;
+            o.stage_dv = m.stageDV;
+            o.value = m.value;
+            o.max_value = m.maxValue;
+            o.offset_marker = m.offsetMarker ? 1 : 0;
+            c.burnLabels.push_back(m.label);
+            o.label = c.burnLabels.back().c_str();
+            c.burnMarkers.push_back(o);
+        }
+        bv.marker_count = static_cast<uint32_t>(c.burnMarkers.size());
+        bv.markers = c.burnMarkers.empty() ? nullptr : c.burnMarkers.data();
+    }
+
+    kspcore_target_view& t = c.target;
+    t.valid = 1;
+    t.target_vessel_id = h.targetVesselId;
+    t.target_body_id = h.targetBodyId;
+    t.map_filter = h.mapFilter;
+    const kspcore_snapshot_view* snapshot = h.owner;
+    ksp::Vector3d centre;
+    for (const ksp::CelestialBody* body : ksp::FlightGlobals::Bodies())
+        if (body->flightGlobalsIndex == snapshot->frame.dominant_body_id) centre = body->position;
+    for (const ksp::ui::TargetMarker& m : h.targetMarkers) {
+        kspcore_target_marker o{};
+        o.struct_size = sizeof o;
+        o.kind = static_cast<int32_t>(m.kind);
+        Copy3(o.pos, m.pos - centre);
+        if (m.line) Copy3(o.pos2, m.pos2 - centre);
+        o.line = m.line ? 1 : 0;
+        o.separation = m.separation;
+        o.rel_speed = m.relSpeed;
+        o.ut = m.ut;
+        o.relative_inclination = m.relativeInclination;
+        Copy(o.header, m.header);
+        Copy(o.line1, m.line1);
+        Copy(o.line2, m.line2);
+        Copy(o.line3, m.line3);
+        c.targetMarkers.push_back(o);
+    }
+    t.marker_count = static_cast<uint32_t>(c.targetMarkers.size());
+    t.markers = c.targetMarkers.empty() ? nullptr : c.targetMarkers.data();
 }
 
 // the cache of the calling thread, refreshed when the HUD state moved on; nullptr without a sim or a game
@@ -320,6 +413,27 @@ const kspcore_navball_view* kspcore_view_navball(const kspcore_sim* sim) {
     return Guard("kspcore_view_navball", static_cast<const kspcore_navball_view*>(nullptr), [&]() -> const kspcore_navball_view* {
         const Cache* c = Read(sim, "kspcore_view_navball");
         return c != nullptr ? &c->navball : nullptr;
+    });
+}
+
+const kspcore_burn_view* kspcore_view_burn(const kspcore_sim* sim) {
+    return Guard("kspcore_view_burn", static_cast<const kspcore_burn_view*>(nullptr), [&]() -> const kspcore_burn_view* {
+        const Cache* c = Read(sim, "kspcore_view_burn");
+        return c != nullptr ? &c->burn : nullptr;
+    });
+}
+
+const kspcore_target_view* kspcore_view_target(const kspcore_sim* sim) {
+    return Guard("kspcore_view_target", static_cast<const kspcore_target_view*>(nullptr), [&]() -> const kspcore_target_view* {
+        const Cache* c = Read(sim, "kspcore_view_target");
+        return c != nullptr ? &c->target : nullptr;
+    });
+}
+
+void kspcore_view_set_body_orbit_ratios(int32_t body_id, float lower, float upper) {
+    Guard("kspcore_view_set_body_orbit_ratios", 0, [&]() -> int {
+        ksp::ui::SetBodyOrbitRatios(body_id, lower, upper);
+        return 0;
     });
 }
 

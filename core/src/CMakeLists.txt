@@ -410,6 +410,11 @@ add_library(kspcore STATIC
     vessel/vessel_delta_v.cpp
     vessel/vessel_delta_v_flight.cpp
     ui/flight_panels.cpp
+    ui/burn_vector.cpp
+    ui/orbit_targeter.cpp
+    ui/orbit_targeter_host.cpp
+    ui/map_view_filter.cpp
+    ui/body_target.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp

@@ -55,6 +55,7 @@ add_executable(kspcore_tests
     test_cameras.cpp
     test_hud_view.cpp
     test_hud_panels.cpp
+    test_burn_target.cpp
     test_wheel_models.cpp
     test_wheel_gear.cpp
     test_wheel_visual.cpp
