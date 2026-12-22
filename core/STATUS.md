@@ -8865,6 +8865,15 @@ decides both: the stock Kerbal X on the LaunchPad with its default crew, staged 
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (10 older cite mismatches on unchanged lines).
 - Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
 
+## WP-UE-17, core side: scene flow C ABI and three host fixes (branch `wpue17`)
+
+- `kspcore_game.h` gained resume_flight, exit_to_main_menu (`PauseMenu.saveAndExit`, PauseMenu.cs:717), pause_menu, scene_events and
+  localize. ctest `capi.scene_flow`.
+- Fixed in the host: the engine half of `FlightDriver.SetPause`; `Vessel.ResumeStaging` at flight start of a loaded game;
+  `OrbitDriver.Start` on loaded vessels (before: zero orbit, G force v / fixedDeltaTime).
+- Open: `Vessel::MakeActive` does not call `ResumeStaging` (Vessel.cs:2076); vessel switching was not tried.
+- Numbers and limits: `ue5/STATUS.md`, "Scene flow".
+
 ## WP-54d: MissionSystem, ActionCreateVessel scene branch, ConstructShip PRELAUNCH (branch `wp54d`, from main `7679b187`)
 
 Ported: `Runtime/MissionSystem.cs` (`src/missions/mission_system.cpp`: add / load / remove missions, SetupMissionGame, SetupFlight, ConstructShip, crew validation, UpdateMissions, OnLoad / OnSave, checkpoints, event handlers, camera locks, end messages); `MissionsUtils.GetFacilityLimit`; `Mission.SwitchActiveVessel`; `MissionSituation.startScene` / `startFacility`; the scene branch of `ActionCreateVessel.Fire`; `ContractSystem.cs:1264-1360` (`PlacePrelaunch`, shared with MissionSystem.ConstructShip together with `PlaceLanded` / `FinishAssembled`). Camera, briefing / end dialogs, loading mask, scene switch, tracking station and collision bypass are `MissionSystemEnvironment` seams; the Unity objects of the launch pad are `PreBuiltSpawnEnvironment::facilityCity` / `facilityComponent` / `spawnTransform`. The GameSettings it reads are in `mission_system_settings.cpp` (`game_settings.hpp` and the mission headers both declare `Editor::ValidatorMode`).
