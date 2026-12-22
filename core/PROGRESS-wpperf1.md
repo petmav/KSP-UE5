@@ -9,7 +9,8 @@ Results, method and tables: `STATUS.md` "WP-PERF-1".
 | sampling profile of today's frame (own tool, not committed) | done: 15.6 % field names, 13.1 % `dynamic_cast`, 11.5 % drag curves, 5.3 % sines of the orbit spline |
 | name index, module roles, SoA kernel in the host, spline table, terrain check, kept body captions | done, all bit-identical |
 | #84 (legacy effects) measured after its merge, its three maps per part replaced by one list | done: +0.068 ms before, +0.027 after |
-| digest of everything the C ABI publishes, main `8288fd5a` against this branch, 10 crafts | equal |
+| digest of everything the C ABI publishes, main `f13df2ea` against this branch, 10 crafts | equal |
 | 457 parts, open map | measured |
 | resource panel: format only the rows that changed | not done, about 5 us, below the noise |
-| `origin/main` up to `20e6a26b` (#86, #89) merged, fresh suite | see STATUS |
+| #91 merged: docking and grapple nodes got a flight role | done, `capi.docking` equal in both builds |
+| `origin/main` up to `f13df2ea` (#85, #91) merged, fresh suite | see STATUS |

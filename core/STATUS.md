@@ -9264,7 +9264,7 @@ Open:
 - Part's own events / fields are not in the part window (AimCamera / ResetCamera exist as camera commands).
 - SpawnCrew / ResumeNavigation.
 
-## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main `45e476b8` and #91's `d58bcff1` merged)
+## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main up to `f13df2ea` merged)
 
 Result: the 153-part flight costs **0.648 ms** per frame, before 1.332 ms; 457 parts 1.65 ms, before 3.43 ms; with the map open 0.815 ms, before
 2.721 ms. Every published value of every frame is the same as before, and the parity hash is still `2c4ae66445a41c81`. The recorded "+0.26 ms since
@@ -9335,17 +9335,18 @@ Before / after, #91's tree `d58bcff1` (it contains main `45e476b8`) against the 
 
 For 153 parts that is 3.9 % of the 16.7 ms of a frame, before 8.0 %. The same comparison on main `8288fd5a`, before #86, #87, #89 and #91, gave 0.661, 1.657 and
 0.804 ms: these four cost nothing measurable (#87's burn and target views 0.4 us while there is neither a node nor a target).
+#85 (missions) was merged after these runs and was not timed.
 
 ### Gates
 
 - The digest mode of `frame_bench` hashes everything the C ABI publishes in every frame (snapshot, node details, terrain meshes, effects, HUD, orbit lines, staging,
-  conics, resources, burn and target; `tools/perf/frame_digest.h`), over a flight with stagings, maneuver nodes, a body target and the map on and off. `d58bcff1` against this branch with it merged: **all 9 hashes
+  conics, resources, burn and target; `tools/perf/frame_digest.h`), over a flight with stagings, maneuver nodes, a body target and the map on and off. Main `f13df2ea` against this branch with it merged: **all 9 hashes
   equal** for PhysProf-M2 (2,400 frames), PhysProf-L2-AS (1,800, 54 vessels at the end), and 1,000 frames each of Kerbal X, Ariane 5, Dynawing, Learstar A1,
   Super-Heavy Lander, Ravenspear Mk3, Stearwing A300 and Aeris 4A. Run by hand, not in CI: it needs an old build.
 - `unit` `test_modules.cpp`: the name index against a scan of the C# class table, for every module class (also absent and hidden names); `Role()` against the
   C# base classes in that table. Every role must occur, so a role that `ClassifyFlightRole` forgets fails here.
 - `capi.docking` (#91): docking and grapple nodes are dispatched by role too (`FlightRole::DockingNode`, `GrappleNode`). Its output is the same, line for line, in both
-  builds. A module without a role runs through the whole chain instead of leaving it early, so a class that is added to the chain without a role still runs.
+  builds, and it fails when the docking role is taken out of `ClassifyFlightRole` (tried by hand). A module without a role runs through the whole chain instead of leaving it early, so a class that is added to the chain without a role still runs.
 - `unit` `test_hud_view.cpp` (WP-UE-04's gate, extended): every spline sample equals the unchanged `getPositionFromEccAnomalyWithSemiMinorAxis`; the kept
   captions against the Python reference, one object over all orbits.
 - The SoA kernel: WP-20d's gates (bit for bit the exact port, whole flights, C10).
@@ -9372,13 +9373,13 @@ again on the way back. That is reasoned from the code; no test flies to another 
 
 ### Verification (Windows MSVC 14.44, all numbers from my own runs)
 
-- Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with #91: 74 of 74 passed, `capi.docking` and `capi.flight_followups` among them;
-  build 406.9 s, test 208.6 s.
-- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,207 cases / 1,757,251 assertions, all pass, each.
+- Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with main `f13df2ea`: 74 of 74 passed, `capi.docking` and
+  `capi.flight_followups` among them; build 272.2 s, test 268.8 s.
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,230 cases / 1,764,250 assertions, all pass, each.
 - `capi.flight_slice_twin` hash `2c4ae66445a41c81` (from the run's `final.hash`): unchanged.
 - WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the 12 changed `.cpp` files, also with the timers on, and `gcc -std=c11` over `frame_bench.c`: no error.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (19 older cite mismatches on unchanged lines).
-- Two runs before this one failed for lack of memory on the shared PC, not in a check: three unit runs with `bad allocation` (the same binaries passed 70 of 70 in
+- Two earlier runs failed for lack of memory on the shared PC, not in a check: three unit runs with `bad allocation` (the same binaries passed 70 of 70 in
   the next run), and one build with MSVC's C1060 "out of heap space" while three Unreal commandlets of another session held 34 GB and 8 GB were left.
 - **Not deterministic, and not from this branch:** `capi.flight_followups` (#91) prints one of two values for the semi-major axis 61 frames after the separation in orbit,
   800,228.9 or 800,229.4 m. In 8 runs each, `d58bcff1` gave them 2 and 6 times, this branch 7 and 1; all other lines were equal. The test's tolerance covers both. The
