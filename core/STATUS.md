@@ -8652,3 +8652,13 @@ ABI version stays 2; every addition is at the end of a struct or a new function 
 - NavBall marker positions are now in NavBall units (radius 112); `KspNavball.cpp` normalises them, so nothing changes there.
 - New to draw: staging delta-v fields, `kspcore_view_flight`, patches and maneuver nodes. While patches exist KSP draws them instead of
   the vessel's orbit line.
+
+### Verification (Windows MSVC, after merging `origin/main`; all numbers from my own runs)
+
+- `core/build` deleted, `run_tests.ps1 -Fresh` (4 build jobs, `ctest -j 4`): 64 / 64 pass (271.9 s test time).
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,184 cases / 1,732,861 assertions, all pass, each.
+- `capi.flight_slice` state hash `2c4ae66445a41c81` (unchanged).
+- WSL `g++ -std=c++20 -fsyntax-only` over the branch's changed `.cpp` files and `gcc -std=c11` over the two changed C tests: no error
+  (before the last merge of main).
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (86 older cite mismatches on unchanged lines).
+- Not run: Linux build and tests (CI does), Unreal, any comparison with the running game's flight UI.
