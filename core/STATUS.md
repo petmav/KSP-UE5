@@ -9277,3 +9277,34 @@ Open:
 - The docking node's target switching (`vesselTarget` / `setVesselTarget`) and the same-vessel joint are not wired in the host.
 - Part's own events / fields are not in the part window (AimCamera / ResetCamera exist as camera commands).
 - SpawnCrew / ResumeNavigation.
+
+## WP-54e: the ported mission system runs in the hosted game (branch `wp54e`, from main `f13df2ea`)
+
+Done: `src/host/mission_host.{hpp,cpp}` (MissionHost; `game_host.cpp` keeps the hooks and the scene functions it asks for). The host does what KSP does: `MissionSystem::Register()` (the ScenarioModule of every mission game, created by the scene's ScenarioRunner and destroyed with it), the node / score / award / adjuster / restriction registries, `MissionSystem.Update` once per frame, and the mission dialog's Play (`MissionPlayDialog.cs:622-638`: `SetupMissionGame`, `Game.Start`, `RemoveMissionObjects`, from a main menu without a game, `MainMenu.cs:178`). The host builds the KSC with a flight scene, so a mission start composes a flight scene without a FlightDriver for the length of the call (`MissionInLaunchWorld`) and removes it again. C ABI, additions only, ABI version 2: `kspcore_mission_start` (also resumes the mission's save), `_set_expansion_installed`, `_get_state` (title, briefing, state, active node, score, end message and score text, the oldest open dialog), `_get_objective`, `_objectives_text`, `_close_dialog`. Saving, loading and leaving a mission are the ordinary calls with the folder `missions/<folder>`.
+
+| Seam | State |
+|---|---|
+| `MissionsEnvironment` set by the host | `makingHistoryInstalled` (the expansion's folder, or the ABI override; its signature is not checked), `nowTicks`, `postScreenMessage`, `validatorSetting` (the setting's default), `craftFileBookkeeping`, `loadedPartNames`, `setActiveVessel`, `saveRevertToVesselSpawn`, `persistentVesselIdExists`, `updateMissionFileInfo`; by `Register()`: `missionSystemActive`, `checkFireBriefingDialog`, `setLockedCamera` |
+| `MissionsEnvironment` core defaults | `newGuid`, `universalTime`, `gameUniversalTime`, `startCoroutine`, `createSituationDefaults` |
+| `MissionsEnvironment` gaps | `partVessel` (a live part of this port carries no persistentId), `makingHistorySignedMission`, `buildMissionFileHash`, `makingHistoryVersion` (expansion files), `analytics`, `updateValidationLed`, `basicNodeIconURL`, `categoryColor`, `addNodeLabel` / `removeNodeLabel`, `screenMessages`, `refreshMissionRequested`, `missionToTest`, `editorMission`, `createPlaceholderCraft` (mission builder / editor UI); `rebuildCraftFileList`, `processMappedVesselNodeMap`, `craftFileExists` are unused with the bookkeeping on |
+| `ActionCreateEnvironment` set by the host | `createVesselNode`, `createPartNode`, `createDiscoveryNode`, `addVessel` (`Game.AddVessel`), `surfaceHeight`, `cometVesselNode` (CometManager over the game database), `evaDefaultHelmetOn`, `evaDefaultNeckRingOn` |
+| `ActionCreateEnvironment` core defaults | `hasPQS`, `uniqueFlightID`, `createRandomOrbitAround`, `fromToRotation`, `angleAxis`, `lookRotation`; `spawnCraftVessel` stays unset so that the ported branch runs |
+| `ActionCreateEnvironment` gaps | `launchSiteWorldPosition` (gizmo position), `createPlaceholderCraft`, `craftIsIncompatible`, `loadedSceneIsMissionBuilder`, `validateCraft`, `updateLauncherButtonPlayAnim` (builder) |
+| `MissionSystemEnvironment` | `missionEndDialog` (counted in `end_serial`), `hostParameters` (new: CommNet off), `missionCriticalError` (during a start); `switchScene`, `loadingMask`, `generateLaunchSites`, `cameraMode`, `setCameraMode`, `trackingStationSetVessel`, `collisionBypass` stay unset |
+| others | `NodeLibraryEnvironment::spawnMessageDialog` / `postScreenMessage` / `forceSetActiveVessel`, asteroid / comet names, launch site and part titles, the tests' main body and orbit velocity, `PreBuiltSpawnEnvironment::facilityCity` / `facilityComponent` / `spawnTransform` and `ShipConstruction::env.colliderBounds` (only while a mission spawns) |
+
+Gate: `capi.mission` (`tests/capi/capi_mission.c`, pure C, craft `analysis/physics/craft/PhysProf-S.craft`). Two SYNTHETIC missions written in the test; expected values are that text's and the cited C#'s. "Ladder": briefing, craft on the pad, altitude objectives at 250 m and 900 m with completion scores 40 and 25; no score and no node change on the pad; save in the climb, main menu, resume with `kspcore_mission_start` (asks for FLIGHT) and `kspcore_game_fly_vessel`, same node and score, finish: succeeded, 65, the end message, one end dialog, `MissionScoreInfo.cfg` written. "Yard" (test play): `ActionCreateAsteroid`, `Comet`, `Kerbal`, `Flag` beside the craft as starting actions (one vessel each with its id and part), an automatic checkpoint with `MISSION_TEST_AUTOMATIC_CHECKPOINTS` on and none with it off, failed end node, score not recorded. These are behaviour checks: no positions or orbits of the spawned vessels are compared (WP-54b / 54d gate those).
+
+Fixed here (found by the gate):
+- loading or saving a part whose cfg names no attach node (`flag`) dereferenced a null `srfAttachNode` (`proto_part_live.cpp`); in the C# the field is serialized and never null. This also crashed outside missions.
+- `BaseMissionsPath` assumed the game's files lie below the saves' root (`Paths::gameDataRootPath`).
+
+Not done / host choices:
+- CommNet is off in mission games, as in `kspcore_game_new`: the host runs no network, and with it on a probe has no control level. A mission or a save of the real game with CommNet on keeps probes uncontrollable.
+- A new kerbal cannot be generated in the host (`CrewGenerator`'s name lists are Unity Resources, not in GameData): `ActionCreateKerbal` without a `kerbalName` of the mission's roster, and any other generated crew, makes the start fail. Extracting the lists needs the game copy.
+- Missions that start in the VAB / SPH or at the space centre: the start sets the game up, but the host has no editor scene and keeps no mission system outside a flight (untested).
+- Only the launch pad has a spawn point (as the host's own launch); runway and Making History sites are not wired.
+- The mission builder; `PositionMobileLaunchPad`: a component of the Making History mobile launch pad's prefab that raycasts to the ground and stretches its legs (`LaunchSiteSituation.cs:109`, `LaunchSite.cs:206`). It needs the prefab's pivot data extracted from the game, a ground raycast and the expansion's launch site objects in the scene.
+- Shell (`ue5/`, not touched): call `kspcore_mission_start`, follow the scene load events as for a new game, draw `_get_state` / `_get_objective` / dialogs, call `_close_dialog`.
+
+Not run: nothing was compared with the running game; no stock or DLC mission was loaded (the mirror has none).
