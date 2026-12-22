@@ -7,9 +7,11 @@
  * does the same work in every run: the script takes, per frame, the minimum over the runs, which removes preemption and most of the
  * load of other processes.
  *
- * argv: game_root data_dir reduced_model_dir saves_dir craft frames out.bin [core=N] [map=FRAME] [noviews] [probe]
- * out.bin: float64 nanoseconds, COLUMNS per frame: kspcore_frame, the view getters, kspcore_fx + kspcore_node_details, the HUD probe,
+ * argv: game_root data_dir reduced_model_dir saves_dir craft frames out.bin [core=N] [map=FRAME] [noviews] [probe] [digest]
+ * out.bin: float64 nanoseconds, COLUMNS per frame: kspcore_frame, the view getters, kspcore_fx, the HUD probe,
  * then the stages of a KSPCORE_FRAME_PROFILE build (zero otherwise).
+ * digest: also hashes everything the C ABI publishes, over a flight with three more stagings and the map on and off (frame_digest.h);
+ * equal digests of two builds = the same values in every frame.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -21,7 +23,6 @@
 #include <windows.h>
 #include <intrin.h>
 #else
-#include <sched.h>
 #include <time.h>
 #endif
 
@@ -34,6 +35,9 @@
 #endif
 #ifdef KSP_BENCH_HUD_PROBE
 #include "hud_probe.h"
+#endif
+#ifdef KSPCORE_FX_H
+#include "frame_digest.h"
 #endif
 #ifdef KSPCORE_FRAME_PROFILE
 #include "ksp/core/frame_profile.h"
@@ -113,10 +117,10 @@ int main(int argc, char** argv) {
     const kspcore_snapshot_view* snap = NULL;
     double *out, sum = 0.0;
     FILE* f;
-    int frames, k, i, core = 8, map_frame = -1, views = 1, probe = 0;
+    int frames, k, i, core = 8, map_frame = -1, views = 1, probe = 0, digest = 0;
     uint64_t cpu = 0;
     if (argc < 8) {
-        printf("usage: frame_bench game_root data_dir reduced_model_dir saves_dir craft frames out.bin [core=N] [map=FRAME] [noviews] [probe]\n");
+        printf("usage: frame_bench game_root data_dir reduced_model_dir saves_dir craft frames out.bin [core=N] [map=FRAME] [noviews] [probe] [digest]\n");
         return 2;
     }
     frames = atoi(argv[6]);
@@ -125,6 +129,7 @@ int main(int argc, char** argv) {
         if (strncmp(argv[i], "map=", 4) == 0) map_frame = atoi(argv[i] + 4);
         if (strcmp(argv[i], "noviews") == 0) views = 0;
         if (strcmp(argv[i], "probe") == 0) probe = 1;
+        if (strcmp(argv[i], "digest") == 0) digest = 1;
     }
     clock_init(core);
     memset(&cfg, 0, sizeof cfg);
@@ -172,6 +177,22 @@ int main(int argc, char** argv) {
             c.i0 = 1;
             kspcore_commands_submit(sim, &c, 1);
         }
+        if (digest && k > 100 && k % 400 == 0) { /* more of the views: a stage, the resource panel's other mode, the map on and off */
+            kspcore_command c[2];
+            memset(c, 0, sizeof c);
+            c[0].struct_size = c[1].struct_size = sizeof c[0];
+            c[0].kind = KSPCORE_CMD_MAP_VIEW;
+            c[0].i0 = k / 400 % 2;
+#ifdef KSPCORE_CMD_RESOURCE_MODE
+            c[1].kind = KSPCORE_CMD_RESOURCE_MODE;
+            kspcore_commands_submit(sim, c, 2);
+#else
+            kspcore_commands_submit(sim, c, 1);
+#endif
+            down[0] = 32;
+            in.keys_down = down;
+            in.keys_down_count = 1;
+        }
         kspcore_input_set_frame(sim, &in);
         c0 = thread_ticks();
         t0 = ticks();
@@ -206,11 +227,17 @@ int main(int argc, char** argv) {
         }
 #endif
         sum += row[0];
+#ifdef KSPCORE_FX_H
+        if (digest) digest_frame(sim);
+#endif
     }
     snap = kspcore_snapshot(sim);
     printf("HASH %016llx parts %u vessels %u alt %.1f CPU_MS_PER_FRAME %.4f WALL_MS_PER_FRAME %.4f TOUCHED %llu\n",
            (unsigned long long)kspcore_snapshot_hash(snap), snap->part_count, snap->vessel_count, snap->vessel_count > 0 ? snap->vessels[0].altitude : 0.0,
            (double)cpu * ns_per_tick / 1e6 / frames, sum / 1e6 / frames, (unsigned long long)touched);
+#ifdef KSPCORE_FX_H
+    for (i = 0; digest && i < DIGEST_COUNT; ++i) printf("DIGEST %-9s %016llx over %llu bytes\n", digest_names[i], (unsigned long long)digests[i], (unsigned long long)digest_bytes[i]);
+#endif
 #ifdef KSPCORE_FRAME_PROFILE
     for (i = 0; i < STAGE_COLUMNS && kspcore_frame_profile_name(i) != NULL; ++i) printf("STAGE %d %s\n", i, kspcore_frame_profile_name(i));
 #endif
