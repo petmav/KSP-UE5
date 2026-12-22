@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 struct kspcore_sim;
+struct FKspFxFrame;
 struct FKspHudData;
 struct FKspMapData;
 
@@ -364,6 +365,8 @@ public:
 	void ReadHud(FKspHudData& Out) const;
 	/** The map view's orbit lines, patches, maneuver nodes and targets (KspView.h). Reading them does not change the simulation. */
 	void ReadMap(FKspMapData& Out) const;
+	/** The effects of the frame just run (KspFx.h). Reading them does not change the simulation. */
+	void ReadFx(FKspFxFrame& Out) const;
 	/** The snapshot's camera block. */
 	const FKspCameraState& Camera() const { return CameraView; }
 	/** CameraMouseLook.MouseLocked: the shell hides the cursor. */

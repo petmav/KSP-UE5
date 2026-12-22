@@ -3,6 +3,8 @@
 // through the input device, the engine loop is the world's tick.
 
 #include "HAL/FileManager.h"
+#include "KspEffectsView.h"
+#include "KspFx.h"
 #include "KspInputDevice.h"
 #include "KspMenu.h"
 #include "KspSceneDirector.h"
@@ -174,6 +176,15 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	// the scene is built in this headless run too, so that what a load releases and builds is exercised
 	Flow.Sim->PresentOverride = true;
 	Flow.Sim->FixedFrameDt = 0.02;
+	// the mirror's sound files are empty: a silent clip stands in (as in KspEffectsTests.cpp), so that there are voices to pause and drop
+	Flow.Sim->OnEffectsCreated = [](UKspEffectsView& View)
+	{
+		const TSharedRef<FKspClip> Clip = MakeShared<FKspClip>();   // synthetic: 0.25 s of silence
+		Clip->SampleRate = 22050;
+		Clip->Channels = 1;
+		Clip->Pcm.SetNumZeroed(11024);
+		View.StandInClip = Clip;
+	};
 	int32 LoadingScreens = 0;
 	Flow.Director->LoadingScreenShown = [&LoadingScreens, &Flow]
 	{
@@ -329,6 +340,28 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	TestTrue(TEXT("reverted to the loaded flight's launch state"), Flow.Ut() >= MenuSaveUt && Flow.Ut() < MenuSaveUt + 1.0);
 	TestEqual(TEXT("reverted: all parts"), Flow.Sim->GetSim()->Parts().Num(), 73);
 	CheckStaging(TEXT("after the revert"));
+	// the engines lit by that stage, at full throttle: their sounds play, and are silent while the pause menu is open
+	const auto CountVoices = [&Flow](bool bSoundingOnly)
+	{
+		int32 Count = 0;
+		if (const UKspEffectsView* Effects = Flow.Sim->GetEffects())
+		{
+			for (const TPair<uint64, FKspVoice>& Voice : Effects->Voices())
+			{
+				Count += !bSoundingOnly || (Voice.Value.bPlaying && !Voice.Value.bPaused) ? 1 : 0;
+			}
+		}
+		return Count;
+	};
+	Flow.TapKey(EKeys::Z);
+	Flow.Tick(20);
+	TestTrue(TEXT("engine sounds play"), CountVoices(true) > 0);
+	Flow.OpenPauseMenu();
+	Flow.Tick(5);
+	TestEqual(TEXT("pause menu: no sound plays"), CountVoices(true), 0);
+	Flow.Press(UKspSceneDirector::Resume);
+	Flow.Tick(5);
+	TestTrue(TEXT("resumed: the sounds play again"), CountVoices(true) > 0);
 	if (!Quickload(TEXT("F9 after the revert")))
 	{
 		return false;
@@ -348,6 +381,7 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 		return false;
 	}
 	Flow.Tick(3);
+	TestEqual(TEXT("main menu: no sounds"), Flow.Sim->GetEffects() ? Flow.Sim->GetEffects()->Voices().Num() + Flow.Sim->GetEffects()->Plumes().Num() : 0, 0);
 	TestEqual(TEXT("main menu: no parts"), Flow.Sim->GetSim()->Parts().Num(), 0);
 	TestNull(TEXT("main menu: the flight HUD is gone"), Flow.Sim->GetHud().Get());
 	TestNull(TEXT("main menu: the flight camera is gone"), Flow.Sim->GetCamera());

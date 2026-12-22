@@ -52,7 +52,7 @@ typedef struct kspcore_model_info {
     int32_t version;    /* .mu file version (0 to 5 in the stock game) */
     const char* header; /* the string after the version (unused by KSP) */
     int32_t node_count, mesh_count, renderer_count, material_count, texture_count;
-    int32_t light_count, camera_count, particle_emitter_count; /* particle emitters: count only, their values are not kept */
+    int32_t light_count, camera_count, particle_emitter_count; /* kspcore_model_get_particle_emitter */
     int32_t animation_count, clip_count;                       /* Animation components / legacy clips */
     int32_t collider_count;                                    /* collider chunks (kept by core, not exposed here) */
     int32_t materials_chunk_count, textures_chunk_count;
@@ -199,6 +199,33 @@ typedef struct kspcore_model_light {
     float spot_angle;       /* 30 (Unity default) when absent */
 } kspcore_model_light;
 int kspcore_model_get_light(const kspcore_model* model, int light, kspcore_model_light* out);
+
+/* WP-UE-16b: the values of a `.mu` ParticleEmitter chunk (KSPParticleEmitter; PartReader.cs:985). `emitter` counts over the model
+ * in preorder, like kspcore_model_info.particle_emitter_count; `material_slot` is kspcore_model_particle_emitter_material. */
+typedef struct kspcore_model_particle_emitter {
+    uint32_t struct_size;
+    int32_t node;
+    int32_t emit;
+    int32_t shape;          /* KSPParticleEmitter.EmissionShape */
+    float shape3d[3], shape2d[2], shape1d;
+    float color[4];
+    int32_t use_world_space;
+    float min_size, max_size, min_energy, max_energy;
+    int32_t min_emission, max_emission;
+    float world_velocity[3], local_velocity[3], rnd_velocity[3];
+    float emitter_velocity_scale, angular_velocity, rnd_angular_velocity;
+    int32_t rnd_rotation, does_animate_color;
+    float color_animation[5][4];
+    float world_rotation_axis[3], local_rotation_axis[3];
+    float size_grow;
+    float rnd_force[3], force[3];
+    float damping;
+    float length_scale, velocity_scale, max_particle_size;
+    int32_t render_mode;    /* 3 Stretch, 4 HorizontalBillboard, 5 VerticalBillboard, else Billboard */
+    int32_t uv_animation_x_tile, uv_animation_y_tile, uv_animation_cycles;
+    int32_t material_slot;
+} kspcore_model_particle_emitter;
+int kspcore_model_get_particle_emitter(const kspcore_model* model, int emitter, kspcore_model_particle_emitter* out);
 
 typedef struct kspcore_model_camera {
     uint32_t struct_size;

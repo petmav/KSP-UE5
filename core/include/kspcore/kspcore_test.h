@@ -38,6 +38,15 @@ unsigned kspcore_test_mxcsr(void);
  * compare what the linked Jolt actually is with the definitions in the link manifest. Static string, never freed. */
 const char* kspcore_test_jolt_config(void);
 
+/* WP-UE-16b: observes what the modules ask of the parts' effects, for the reference replay of capi.fx. `group` = 0: Part.Effect(name
+ * [, a][, transform_idx]) (op = effect name, has_a says whether a power was passed); 1: a call on the legacy FXGroup `name`
+ * (op = "active", "fade", "power", "powerLatch", "latch", "unlatch", "burst", "visualMinMax" with a, b); 2: the host's own call on the
+ * part (op = "begin", "init", "update" with a = deltaTime, "pause", "unpause"). part_id = the snapshot's part id.
+ * NULL removes the observer. Process wide. */
+typedef void (*kspcore_test_fx_call_fn)(void* user, uint32_t part_id, int group, const char* name, const char* op, int has_a, float a,
+                                        float b, int transform_idx);
+void kspcore_test_fx_observe(kspcore_test_fx_call_fn fn, void* user);
+
 #ifdef __cplusplus
 }
 #endif

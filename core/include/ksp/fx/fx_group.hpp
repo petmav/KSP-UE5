@@ -64,6 +64,10 @@ public:
     EffectList* eventSink = nullptr;                    // the part's EffectList (Burst records an event there)
     static inline float unscaledTime = 0.0f;            // Time.unscaledTime (the host sets it per frame)
 
+    // tests: observes the OUTERMOST call a module makes on a group (op: "active", "fade", "power", "powerLatch", "latch", "unlatch",
+    // "burst", "visualMinMax"; a, b its float arguments)
+    static inline std::function<void(FXGroup&, const char* op, float a, float b)> callHook;
+
     explicit FXGroup(const std::string& groupID);       // :91
     bool isValid() const { return valid_; }             // :49
     float minVisualPower() const { return minVisualPower_; }  // :60
@@ -95,6 +99,15 @@ private:
     float power_ = 0.0f;
     std::vector<float> initSizeValuesNewSystem_, initLifeValuesNewSystem_, initLightValues_, initSizeValuesNewSystemVariation_, initLifeValuesNewSystemVariation_;
     int oneShots_ = 0;
+    static inline int callDepth_ = 0;
+    struct Call {  // RAII: reports the outermost call to callHook
+        Call(FXGroup& g, const char* op, float a = 0.0f, float b = 0.0f) {
+            if (callDepth_++ == 0 && callHook) callHook(g, op, a, b);
+        }
+        ~Call() { --callDepth_; }
+        Call(const Call&) = delete;
+        Call& operator=(const Call&) = delete;
+    };
     struct Fade {
         bool running = false;
         float startTime = 0.0f, startVolume = 0.0f, endVolume = 0.0f, fadeLength = 0.0f;

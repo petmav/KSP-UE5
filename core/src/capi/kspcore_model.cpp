@@ -53,6 +53,11 @@ struct kspcore_model {
     };
     std::vector<ClipRef> clips;
     std::vector<int32_t> particleMaterials;
+    struct EmitterRef {
+        int32_t node;
+        const mu::ParticleEmitterChunk* p;
+    };
+    std::vector<EmitterRef> emitters;
     std::vector<std::string> textureUrls;
     std::vector<std::pair<int32_t, int32_t>> ignored, ignoredMesh;
     int32_t colliderCount = 0;
@@ -122,7 +127,10 @@ void Build(kspcore_model& m, const mu::Node& n, int32_t parent) {
     }
     for (const mu::LightChunk& l : n.lights) m.lights.push_back({id, &l});
     for (const mu::CameraChunk& c : n.cameras) m.cameras.push_back({id, &c});
-    for (const mu::ParticleEmitterChunk& p : n.particleEmitters) m.particleMaterials.push_back(p.materialSlot);
+    for (const mu::ParticleEmitterChunk& p : n.particleEmitters) {
+        m.particleMaterials.push_back(p.materialSlot);
+        m.emitters.push_back({id, &p});
+    }
     for (const mu::AnimationChunk& a : n.animations) {
         const int32_t animIndex = static_cast<int32_t>(m.animations.size());
         m.animations.push_back({id, static_cast<int32_t>(m.clips.size()), &a});
@@ -440,6 +448,55 @@ int kspcore_model_get_light(const kspcore_model* m, int light, kspcore_model_lig
         v.has_spot_angle = r.c->hasSpotAngle ? 1 : 0;
         v.spot_angle = r.c->spotAngle;
         return Emit("kspcore_model_get_light", v, out);
+    });
+}
+
+// WP-UE-16b: PartReader.ReadParticles (PartReader.cs:985)
+int kspcore_model_get_particle_emitter(const kspcore_model* m, int emitter, kspcore_model_particle_emitter* out) {
+    return Guard<int>("kspcore_model_get_particle_emitter", 0, [&]() {
+        if (!CheckIndex("kspcore_model_get_particle_emitter", m, emitter, m ? m->emitters.size() : 0, "particle emitter")) return 0;
+        const kspcore_model::EmitterRef& r = m->emitters[static_cast<size_t>(emitter)];
+        const mu::ParticleEmitterChunk& p = *r.p;
+        kspcore_model_particle_emitter v;
+        std::memset(&v, 0, sizeof v);
+        v.struct_size = sizeof v;
+        v.node = r.node;
+        v.emit = p.emit ? 1 : 0;
+        v.shape = p.shape;
+        auto v3 = [](float* o, const Vector3f& a) { o[0] = a.x, o[1] = a.y, o[2] = a.z; };
+        v3(v.shape3d, p.shape3D);
+        v.shape2d[0] = p.shape2D[0], v.shape2d[1] = p.shape2D[1];
+        v.shape1d = p.shape1D;
+        for (int i = 0; i < 4; ++i) v.color[i] = p.color[static_cast<size_t>(i)];
+        v.use_world_space = p.useWorldSpace ? 1 : 0;
+        v.min_size = p.minSize, v.max_size = p.maxSize;
+        v.min_energy = p.minEnergy, v.max_energy = p.maxEnergy;
+        v.min_emission = p.minEmission, v.max_emission = p.maxEmission;
+        v3(v.world_velocity, p.worldVelocity);
+        v3(v.local_velocity, p.localVelocity);
+        v3(v.rnd_velocity, p.rndVelocity);
+        v.emitter_velocity_scale = p.emitterVelocityScale;
+        v.angular_velocity = p.angularVelocity;
+        v.rnd_angular_velocity = p.rndAngularVelocity;
+        v.rnd_rotation = p.rndRotation ? 1 : 0;
+        v.does_animate_color = p.doesAnimateColor ? 1 : 0;
+        for (int i = 0; i < 5; ++i)
+            for (int k = 0; k < 4; ++k) v.color_animation[i][k] = p.colorAnimation[static_cast<size_t>(i)][static_cast<size_t>(k)];
+        v3(v.world_rotation_axis, p.worldRotationAxis);
+        v3(v.local_rotation_axis, p.localRotationAxis);
+        v.size_grow = p.sizeGrow;
+        v3(v.rnd_force, p.rndForce);
+        v3(v.force, p.force);
+        v.damping = p.damping;
+        v.length_scale = p.lengthScale;
+        v.velocity_scale = p.velocityScale;
+        v.max_particle_size = p.maxParticleSize;
+        v.render_mode = p.particleRenderMode;
+        v.uv_animation_x_tile = p.uvAnimationXTile;
+        v.uv_animation_y_tile = p.uvAnimationYTile;
+        v.uv_animation_cycles = p.uvAnimationCycles;
+        v.material_slot = p.materialSlot;
+        return Emit("kspcore_model_get_particle_emitter", v, out);
     });
 }
 

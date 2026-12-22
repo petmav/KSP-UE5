@@ -54,6 +54,7 @@ bool TransformActive(Part* part, const std::string& name, int index) {
     return EffectEnvironment::transformActiveInHierarchy(*part, name, index);
 }
 void PlaySource(AudioSourceState& s) {
+    ++s.plays;
     s.playing = true;
     s.paused = false;
     s.elapsed = 0.0f;
@@ -78,6 +79,18 @@ void EffectBehaviour::Emit(const std::string& kind, int transformIdx, int emitte
     e.hasPower = hasPower;
     e.power = power;
     owner->RecordEvent(std::move(e));
+}
+
+// an AudioSource.Play / Stop of this behaviour: the event carries the source as it is now
+void EffectBehaviour::EmitAudio(const std::string& kind, int transformIdx, const AudioSourceState& source, bool hasPower, float power) const {
+    if (owner == nullptr) return;
+    Emit(kind, transformIdx, static_cast<int>(source.id), hasPower, power);
+    EffectEvent& e = owner->LastEvent();
+    e.sourceId = source.id;
+    e.clip = source.clip;
+    e.volume = source.volume;
+    e.pitch = source.pitch;
+    e.maxDistance = source.maxDistance;
 }
 
 EffectInstanceState EffectBehaviour::Snapshot() const {

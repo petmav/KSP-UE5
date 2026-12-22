@@ -115,7 +115,7 @@ void AudioFX::Play(float power) {
     audioSource->spatialBlend = 1.0f;
     if (!rt_.isPaused && (!audioSource->playing || !loop)) {
         fx_detail::PlaySource(*audioSource);
-        Emit("audioPlay", -1, static_cast<int>(audioSource->id), true, power);
+        EmitAudio("audioPlay", -1, *audioSource, true, power);
     }
 }
 
@@ -206,7 +206,7 @@ void AudioLoopFX::Play(float power) {
     rt_.src->spatialBlend = 1.0f;
     if (!rt_.src->playing && !rt_.isPaused) {
         fx_detail::PlaySource(*rt_.src);
-        Emit("audioPlay", -1, static_cast<int>(rt_.src->id), true, power);
+        EmitAudio("audioPlay", -1, *rt_.src, true, power);
     }
 }
 // AudioLoopFX.cs:30
@@ -282,7 +282,7 @@ void AudioSingleFX::Play(float power) {
     audioSource->spatialBlend = 1.0f;
     if (!audioSource->playing && !rt_.isPaused) {
         fx_detail::PlaySource(*audioSource);
-        Emit("audioPlay", -1, static_cast<int>(audioSource->id), true, power);
+        EmitAudio("audioPlay", -1, *audioSource, true, power);
     }
 }
 // AudioSingleFX.cs:45
@@ -382,10 +382,10 @@ void AudioMultiFX::Play(float power, int transformIdx) {
     if (!rt_.isPaused) {
         if (!rt_.source->playing && num > 0.0f) {
             fx_detail::PlaySource(*rt_.source);
-            Emit("audioPlay", transformIdx, static_cast<int>(rt_.source->id), true, power);
+            EmitAudio("audioPlay", transformIdx, *rt_.source, true, power);
         } else if (rt_.source->playing && num <= 0.0f) {
             fx_detail::StopSource(*rt_.source);
-            Emit("audioStop", transformIdx, static_cast<int>(rt_.source->id), true, power);
+            EmitAudio("audioStop", transformIdx, *rt_.source, true, power);
         }
     }
 }
@@ -581,7 +581,7 @@ void AudioMultiPooledFX::Play(float power, int transformIdx) {
         // source.isActiveAndEnabled: the host is active, the parent transform must be active in the hierarchy too
         if (fx_detail::TransformActive(hostPart, transformName, parent)) {
             fx_detail::PlaySource(ps.source);
-            Emit("audioPlay", transformIdx, static_cast<int>(ps.source.id), true, power);
+            EmitAudio("audioPlay", transformIdx, ps.source, true, power);
         }
         rt_.source = idx;
     } else if (rt_.source >= 0 && num > 0.0f) {
@@ -591,7 +591,7 @@ void AudioMultiPooledFX::Play(float power, int transformIdx) {
     } else if (rt_.source >= 0 && num <= 0.0f) {
         PooledSource& ps = *p.arena[static_cast<size_t>(rt_.source)];
         fx_detail::StopSource(ps.source);
-        Emit("audioStop", transformIdx, static_cast<int>(ps.source.id), true, power);
+        EmitAudio("audioStop", transformIdx, ps.source, true, power);
         ReleaseSource(rt_.source);
     }
 }
@@ -626,6 +626,10 @@ void AudioMultiPooledFX::OnGamePause() {
 void AudioMultiPooledFX::OnGameUnpause() {
     if (rt_.isPaused) rt_.isPaused = false;
 }
+void AudioMultiPooledFX::CollectSources(std::vector<const AudioSourceState*>& out) const {
+    if (rt_.source >= 0) out.push_back(&ThePool().arena[static_cast<size_t>(rt_.source)]->source);
+}
+
 void AudioMultiPooledFX::Describe(EffectInstanceState& s) const {
     s.floats = {{"isPaused", rt_.isPaused ? 1.0f : 0.0f}, {"channel", static_cast<float>(channel)}, {"transforms", static_cast<float>(rt_.modelParents.size())}};
     for (size_t i = 0; i < rt_.volumes.size(); i++) s.floats.emplace_back("volume" + std::to_string(i), rt_.volumes[i]);

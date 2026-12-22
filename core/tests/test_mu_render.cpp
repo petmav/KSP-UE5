@@ -486,3 +486,44 @@ TEST_CASE("WP-UE-05 texture headers: the GameData mirror's 895 DDS and 2 MBM hea
     CHECK(mbm == 2);
     CHECK(dxt1 + dxt5 + unloadable == dds);
 }
+
+// WP-UE-16b: the KSPParticleEmitter values the reader keeps, through the C ABI, against a SYNTHETIC model whose k-th value in file order is
+// k (tools/wpue16b/particle_mu.py, from PartReader.cs:985).
+TEST_CASE("WP-UE-16b particle emitter values in PartReader's order") {
+    const std::string path = kData + "wpue16b/syn_particles.mu";
+    kspcore_model* model = kspcore_model_load_file(path.c_str(), "syn");
+    REQUIRE(model != nullptr);
+    kspcore_model_particle_emitter e{};
+    e.struct_size = sizeof e;
+    REQUIRE(kspcore_model_get_particle_emitter(model, 0, &e) == 1);
+    CHECK(e.emit == 1);
+    CHECK(e.shape == 1);
+    float got[] = {e.shape3d[0], e.shape3d[1], e.shape3d[2], e.shape2d[0], e.shape2d[1], e.shape1d, e.color[0], e.color[1], e.color[2], e.color[3],
+                   e.min_size, e.max_size, e.min_energy, e.max_energy};
+    for (int k = 0; k < 14; ++k) CHECK(got[k] == static_cast<float>(k + 2));
+    CHECK(e.use_world_space == 0);
+    CHECK(e.min_emission == 16);
+    CHECK(e.max_emission == 17);
+    for (int k = 0; k < 3; ++k) {
+        CHECK(e.world_velocity[k] == static_cast<float>(18 + k));
+        CHECK(e.local_velocity[k] == static_cast<float>(21 + k));
+        CHECK(e.rnd_velocity[k] == static_cast<float>(24 + k));
+        CHECK(e.rnd_force[k] == static_cast<float>(57 + k));
+        CHECK(e.force[k] == static_cast<float>(60 + k));
+    }
+    CHECK(e.angular_velocity == 28.0f);
+    CHECK(e.rnd_angular_velocity == 29.0f);
+    CHECK(e.rnd_rotation == 1);
+    CHECK(e.does_animate_color == 0);
+    for (int c = 0; c < 5; ++c)
+        for (int k = 0; k < 4; ++k) CHECK(e.color_animation[c][k] == static_cast<float>(30 + 4 * c + k));
+    CHECK(e.size_grow == 56.0f);
+    CHECK(e.length_scale == 64.0f);
+    CHECK(e.velocity_scale == 65.0f);
+    CHECK(e.max_particle_size == 66.0f);
+    CHECK(e.render_mode == 3);
+    CHECK(e.uv_animation_x_tile == 68);
+    CHECK(e.uv_animation_y_tile == 69);
+    CHECK(kspcore_model_get_particle_emitter(model, 1, &e) == 0);
+    kspcore_model_release(model);
+}
