@@ -285,6 +285,7 @@ public:
     // the coroutines EditorLogic starts (CallbackUtil.DelayedCallback(1, ...) in RestoreState): the host calls this once per frame after
     // Update, like Mouse::ResumeCoroutines (a coroutine started inside Update first resumes in the next frame pass)
     void RunCoroutines();
+    void WireCompoundParts();   // CompoundPart::hooks over this editor (Awake)
     void StartEditor(bool isRestart);                       // :606
     void NewShip();                                         // :4023 (the unsaved-changes dialog is EditorEnvironment::newShipDialog)
     void OnNewShipConfirm();                                // :4046
@@ -343,6 +344,7 @@ public:
     static void SetLocalRotation(Part& p, const Quaternionf& q);
     static void SetRotation(Part& p, const Quaternionf& q);   // transform.rotation = q (Unity normalises on set)
     static PartTransform& ReferenceTransform(Part& p);      // Part.GetReferenceTransform()
+    static Vector3f ReferenceLocalPosition(Part& p, const PartTransform& reference);   // referenceTransform.localPosition
 
 private:
     // st_place state (:300-340)

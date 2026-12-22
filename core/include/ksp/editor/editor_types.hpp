@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "ksp/parts/compound_part.hpp"
 #include "ksp/parts/part_data.hpp"
 #include "ksp/parts/part_types.hpp"
 #include "ksp/save/save_enums.hpp"
@@ -58,6 +59,14 @@ struct EditorSurfaceHit {
     std::string colliderName;           // hit.collider.name (becomes srfAttachNode.srfAttachMeshName)
     bool noAttachTag = false;           // hit.collider.CompareTag("NoAttach")
     bool fairingPanelCollider = false;  // the collider belongs to a ModuleProceduralFairing panel (the attachment is refused)
+};
+
+// One collider of Part.GetPartColliders() as EditorGeometryUtil.GetPartBoundsSeparation reads it: Collider.bounds (world AABB) and what
+// isValidPartCollider (EditorGeometryUtil.cs:36) answers. A WheelCollider's bounds are not modelled: boundsKnown = false.
+struct EditorPartCollider {
+    Bounds bounds{};
+    bool valid = true;
+    bool boundsKnown = true;
 };
 
 // UnityEngine.Ray as the editor reads it (Camera.ScreenPointToRay); the constructor normalises the direction like Ray(origin, direction)
@@ -122,7 +131,17 @@ struct EditorEnvironment {
                         Vector3f& srfNormal)>
         findPartSurface;
     // EditorGeometryUtil.isValidPartCollider (collider tags / layer / WheelCollider): the colliders that count for a part; unset: all
+    // (only read for the stored Part::colliderBounds fallback, when partColliders is unset)
     std::function<bool(Part&, size_t colliderIndex)> isValidPartCollider;
+    // Part.GetPartColliders() at the part's current pose (EditorModelColliders::Install provides it from the .mu models). false: the model of
+    // this part is not available, and the bounds test then reports no separation (no offset clamp). Unset: Part::colliderBounds as stored.
+    std::function<bool(Part&, std::vector<EditorPartCollider>&)> partColliders;
+    // CompoundPart.GetPartColliders (CompoundPart.cs:366): the colliders under obj_targetAnchor (tweaking) or obj_mainAnchor. false: unknown
+    std::function<bool(Part&, bool tweakingTarget, std::vector<EditorPartCollider>&)> compoundColliders;
+    // CompoundPart's Physics queries: RaycastAll (:535) and the part's own Raycast (:612, the part itself excluded)
+    std::function<std::vector<CompoundRayHit>(const EditorRay& ray, float maxDistance, int layerMask)> raycastAll;
+    std::function<std::optional<CompoundRayHit>(CompoundPart& self, const Vector3f& origin, const Vector3f& direction, float maxDistance, int layerMask)>
+        compoundRaycast;
     // Part.editorCollision is set by the physics collision callbacks of the editor scene
     std::map<const Part*, Part*> editorCollision;
     // Part.surfaceAttachGO (the surface attach collider toggled while offset-gizmo testing): a no-op without an engine
@@ -149,7 +168,8 @@ struct EditorEnvironment {
     std::function<bool(bool offsetGizmo)> mouseOverGizmo;
     // audioSource.PlayOneShot(clip)
     std::function<void(EditorClip clip)> playOneShot;
-    // EditorLogic.HeldPartIsStacked(): UIPartActionControllerInventory.Instance != null && CurrentCargoPart != null && (heldPartIsStack || stackSize > 1); unset: false
+    // EditorLogic.HeldPartIsStacked(): UIPartActionControllerInventory.Instance != null && CurrentCargoPart != null && (heldPartIsStack || stackSize > 1); unset: that
+    // expression over the headless UIPartActionControllerInventory::Instance (false without one)
     std::function<bool()> heldPartIsStacked;
     // Part.onEditorStartTweak / onEditorEndTweak (virtual; only CompoundPart overrides them: the compound tweak mode is the shell's)
     std::function<void(Part&)> onEditorStartTweak;

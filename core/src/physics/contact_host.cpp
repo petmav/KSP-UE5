@@ -331,6 +331,8 @@ Collision ContactHost::MakeCollision(const PhysicsWorld::ContactEvent& e, bool m
     ContactPoint cp;
     cp.thisColliderPart = thisPart;
     cp.otherColliderPart = otherStatic ? nullptr : otherPart;
+    cp.thisColliders = mirrored ? e.colliders2 : e.colliders1;
+    cp.otherColliders = otherStatic ? 0 : (mirrored ? e.colliders1 : e.colliders2);
     cp.point = bubble_->WorldFromPhysics(e.point).ToVector3f();
     cp.normal = (mirrored ? -e.normal : e.normal).ToVector3f();
     c.contacts.push_back(cp);

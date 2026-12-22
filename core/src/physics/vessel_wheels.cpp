@@ -29,6 +29,18 @@ using namespace ModuleWheels;
 
 namespace {
 
+// ModuleWheelDamage.cs:161-166: Part.FindHeirarchyTransform(undmgTransform, impactDamageColliderName) with a collider on it; -1: none
+int ImpactNode(const mu::PartModelRig& rig, const std::string& undamaged, const std::string& collider) {
+    if (undamaged.empty() || collider.empty()) return -1;
+    const int u = rig.Find(undamaged);
+    if (u < 0) return -1;
+    for (int i = 0; i < static_cast<int>(rig.NodeCount()); ++i) {
+        const mu::RigNode& n = rig.At(i);
+        if (n.name == collider && rig.IsChildOf(i, u) && n.src != nullptr && !n.src->colliders.empty()) return i;
+    }
+    return -1;
+}
+
 ModuleWheelBase* WheelBaseOf(const Part& p) {
     for (size_t i = 0; i < p.Modules().Count(); ++i)
         if (ModuleWheelBase* b = p.Modules()[i]->AsWheelBase()) return b;
@@ -151,6 +163,12 @@ struct WheelPhysicsHost::Saved {
     std::function<float()> timeSinceLevelLoad;
     std::function<WheelColliderInfo(const Collider*)> describeCollider;
     std::function<NativeTransform*(Part&, const std::string&)> findModelTransform;
+    decltype(WheelModuleEnvironment::getLocalPosition) getLocalPosition;
+    decltype(WheelModuleEnvironment::setLocalPosition) setLocalPosition;
+    decltype(WheelModuleEnvironment::hasImpactCollider) hasImpactCollider;
+    decltype(WheelModuleEnvironment::impactColliderMask) impactColliderMask;
+    decltype(WheelModuleEnvironment::explodePart) explodePart;
+    decltype(PartContactEnvironment::wheelDamage) wheelDamage;
     std::function<bool(const Vessel*)> isActiveVessel;
     std::function<bool(const Part&)> shieldedFromAirstream;
     std::function<void()> beforeFlightIntegrator, beforeVesselUpdate;
@@ -202,6 +220,45 @@ void WheelPhysicsHost::Install() {
     s.colliderClosestPoints = Vessel::env.colliderClosestPoints;
     s.setRigidbodyFrozen = WheelModuleEnvironment::setRigidbodyFrozen;
     s.wheelColliderCreated = WheelModuleEnvironment::wheelColliderCreated;
+    s.getLocalPosition = WheelModuleEnvironment::getLocalPosition;
+    s.setLocalPosition = WheelModuleEnvironment::setLocalPosition;
+    s.hasImpactCollider = WheelModuleEnvironment::hasImpactCollider;
+    s.impactColliderMask = WheelModuleEnvironment::impactColliderMask;
+    s.explodePart = WheelModuleEnvironment::explodePart;
+    s.wheelDamage = PartContactEnvironment::wheelDamage;
+    // WP-29f: the persisted suspension positions are Transform.localPosition of a model node; the impact collider of ModuleWheelDamage and
+    // the contact route into it (Part.CheckCollision, Part.cs:3541-3552); an explode() from the managed wheel tick runs after the tick
+    WheelModuleEnvironment::getLocalPosition = [this](Part& p, const NativeTransform* t, Vector3f& out) {
+        const auto [rec, node] = RigNodeOf(p, t);
+        if (rec == nullptr) return false;
+        out = rec->rig->At(node).lp;
+        return true;
+    };
+    WheelModuleEnvironment::setLocalPosition = [this](Part& p, const NativeTransform* t, const Vector3f& v) {
+        const auto [rec, node] = RigNodeOf(p, t);
+        if (rec == nullptr) return false;
+        rec->rig->SetLocalPosition(node, v);
+        for (auto& [idx, slot] : rec->rigTransforms) PoseOfRig(p.partTransform, rec->rig->PartSpace(idx), *slot);
+        return true;
+    };
+    WheelModuleEnvironment::hasImpactCollider = [this](Part& p, const std::string& undamaged, const std::string& collider) {
+        const WheelPart* rec = RecordOf(p);
+        std::shared_ptr<mu::PartModelRig> rig = rec != nullptr && rec->rig ? rec->rig : RigFor(p);
+        return rig && ImpactNode(*rig, undamaged, collider) >= 0;
+    };
+    WheelModuleEnvironment::impactColliderMask = [this](Part& p) {
+        uint64_t mask = 0;
+        const std::vector<ColliderProxy> hub = HubColliders(p);
+        for (size_t k = 0; k < hub.size() && k < 64; ++k)
+            if (hub[k].impactDamage) mask |= uint64_t(1) << k;
+        return mask;
+    };
+    WheelModuleEnvironment::explodePart = [this](Part& p) { exploding_.push_back(&p); };
+    PartContactEnvironment::wheelDamage = [prev = s.wheelDamage](Part& p, const UnityEngine::Collision& c) {
+        if (prev) prev(p, c);
+        for (size_t i = 0; i < p.Modules().Count(); i++)
+            if (auto* d = dynamic_cast<ModuleWheelDamage*>(p.Modules().GetModule(i))) d->HandleCollision(c);
+    };
     WheelModuleEnvironment::wheelColliderCreated = [this](Part& p, VPWheelCollider& vc) {
         WheelPart* rec = RecordOf(p);
         if (rec != nullptr) InstallVisual(*rec, vc);
@@ -316,6 +373,13 @@ void WheelPhysicsHost::Uninstall() {
     Vessel::env.colliderClosestPoints = s.colliderClosestPoints;
     WheelModuleEnvironment::setRigidbodyFrozen = s.setRigidbodyFrozen;
     WheelModuleEnvironment::wheelColliderCreated = s.wheelColliderCreated;
+    WheelModuleEnvironment::getLocalPosition = s.getLocalPosition;
+    WheelModuleEnvironment::setLocalPosition = s.setLocalPosition;
+    WheelModuleEnvironment::hasImpactCollider = s.hasImpactCollider;
+    WheelModuleEnvironment::impactColliderMask = s.impactColliderMask;
+    WheelModuleEnvironment::explodePart = s.explodePart;
+    PartContactEnvironment::wheelDamage = s.wheelDamage;
+    exploding_.clear();
     for (auto& kv : freezes_) bubble_->World().RemoveConstraint(kv.second.id);
     freezes_.clear();
     frozen_.clear();
@@ -722,6 +786,7 @@ std::string RigPath(const mu::PartModelRig& rig, int node) {
     return path;
 }
 bool UnderPath(const std::string& path, const std::string& root) { return path == root || path.compare(0, root.size() + 1, root + "/") == 0; }
+
 std::string ModuleField(const Part& part, const char* module, const char* name) {
     std::string v;
     if (PartModule* m = const_cast<Part&>(part).FindModuleOfClass(module)) {
@@ -771,6 +836,12 @@ std::vector<ColliderProxy> WheelPhysicsHost::HubColliders(const Part& part) {
         const int node = name.empty() ? -1 : rig->Find(name);
         if (node >= 0) moving.push_back(RigPath(*rig, node));
     }
+    std::string impactPath;  // ModuleWheelDamage.impactDamageCollider's node
+    {
+        const int i = ImpactNode(*rig, ModuleField(part, "ModuleWheelDamage", "undamagedTransformName"),
+                                 ModuleField(part, "ModuleWheelDamage", "impactDamageColliderName"));
+        if (i >= 0) impactPath = RigPath(*rig, i);
+    }
     std::vector<ColliderProxy> out;
     WheelPart* mrec = RecordOf(part);   // the hull cache lives in the record (a rebuild of a convex hull and its mass properties per tick would cost 3x the tick)
     for (const mu::PartColliderShape& s : shapes) {  // one proxy per shape (ProxiesFromShapes skips triggers and degenerate meshes)
@@ -794,6 +865,7 @@ std::vector<ColliderProxy> WheelPhysicsHost::HubColliders(const Part& part) {
         for (const std::string& m : moving) follows = follows || UnderPath(s.path, m);
         for (ColliderProxy& p : one) {
             p.noInertia = follows;
+            p.impactDamage = s.path == impactPath;
             out.push_back(std::move(p));
         }
     }
@@ -1007,6 +1079,14 @@ std::vector<VesselEnvironment::ColliderPoint> WheelPhysicsHost::PlacementPoints(
         for (int ch : n.children) walk(ch);
     };
     walk(0);
+    // the retracted gear's stand-in sphere (ModuleWheelDeployment.cs:394-403): a Collider under the part model on layer 0, so
+    // Vessel.cs:2589-2637 takes its ClosestPoint; its name "StandIn Collider" matches neither wheel role
+    if (const std::optional<ColliderProxy> si = StandInProxy(part)) {
+        VesselEnvironment::ColliderPoint cp;
+        cp.z = worldZ(si->center) - si->radius;
+        cp.role = VesselEnvironment::ColliderRole::Plain;
+        out.push_back(cp);
+    }
     return out;
 }
 
@@ -1121,6 +1201,22 @@ void WheelPhysicsHost::FixedUpdateManaged() {
         if (v.packed) continue;
         if (VesselPhysics* vp = bubble_->Host().Find(v)) ManagedTick(*vw, *vp);
     }
+    ExplodePending();
+}
+
+// ModuleWheelDamage.FixedUpdate's part.explode() (the records and vessels the tick iterates stay until it is over)
+void WheelPhysicsHost::ExplodePending() {
+    for (Part* p : std::exchange(exploding_, {}))
+        if (p->State() != PartStates::DEAD) p->explode();
+}
+
+std::pair<WheelPart*, int> WheelPhysicsHost::RigNodeOf(const Part& p, const NativeTransform* t) const {
+    WheelPart* rec = RecordOf(p);
+    if (rec == nullptr || !rec->rig) return {nullptr, -1};
+    if (t == &rec->colliderHost && rec->colliderNode >= 0) return {rec, rec->colliderNode};
+    for (const auto& [idx, slot] : rec->rigTransforms)
+        if (slot.get() == t) return {rec, idx};
+    return {nullptr, -1};
 }
 
 void WheelPhysicsHost::ManagedSubstep(float h) {
@@ -1131,6 +1227,7 @@ void WheelPhysicsHost::ManagedSubstep(float h) {
         if (v.packed) continue;
         if (VesselPhysics* vp = bubble_->Host().Find(v)) ManagedTick(*vw, *vp);
     }
+    ExplodePending();
 }
 
 WheelPhysicsHost::OtherPart* WheelPhysicsHost::OtherPartFor(VesselPhysics& owner, uint32_t partIndex) {

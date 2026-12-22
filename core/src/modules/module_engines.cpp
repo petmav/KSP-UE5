@@ -24,9 +24,29 @@
 #include "ksp/resources/resource_flow_host.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/unity/mathf.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp {
+
+namespace {
+// UnityEngine.Object.Instantiate(component): the object is cloned with its local values and no parent (its world pose is those values)
+template <class T>
+std::shared_ptr<T> Instantiate(const std::shared_ptr<T>& original) {
+    auto c = std::make_shared<T>(*original);
+    c->id = FXGroupEnvironment::nextObjectId++;
+    c->detached = true;
+    c->placed = false;
+    c->hasHolder = false;
+    c->parentTransform.clear();
+    c->parentIndex = -1;
+    if constexpr (std::is_same_v<T, FXParticleSystem>) {
+        c->playing = false;
+        c->playCount = 0;
+    }
+    return c;
+}
+}  // namespace
 
 using aero::D;
 using aero::FE;
@@ -909,8 +929,8 @@ void ModuleEngines::HijackFX(FXGroup* group, const std::string& groupName) {
     Part* p = PartPtr();
     if (group == nullptr || p == nullptr) return;
     auto g = std::make_unique<FXGroup>(Get<std::string>("fxGroupPrefix") + groupName);
-    g->lights = group->lights;
-    g->fxEmittersNewSystem = group->fxEmittersNewSystem;
+    for (const auto& l : group->lights) g->lights.push_back(Instantiate(l));
+    for (const auto& ps : group->fxEmittersNewSystem) g->fxEmittersNewSystem.push_back(Instantiate(ps));
     g->sfx = group->sfx;
     g->audio = group->audio;
     FXGroup* added = p->AddFXGroup(std::move(g));
@@ -939,8 +959,9 @@ void ModuleEngines::SetupFXGroups() {
     for (size_t i = 0; i < thrustTransforms.size(); i++) {
         auto copyOf = [&](FXGroup* src, const std::string& name, std::vector<FXGroup*>& list) {
             auto g = std::make_unique<FXGroup>(prefix + name + std::to_string(num));
-            g->lights = src->lights;
-            g->fxEmittersNewSystem = src->fxEmittersNewSystem;
+            for (const auto& l : src->lights) g->lights.push_back(Instantiate(l));
+            for (const auto& ps : src->fxEmittersNewSystem) g->fxEmittersNewSystem.push_back(Instantiate(ps));
+            AutoPlaceFXGroup(g.get(), static_cast<int>(i));
             list.push_back(p->AddFXGroup(std::move(g)));
         };
         if (flameoutGroup != nullptr) copyOf(flameoutGroup, "Flameout", flameoutGroups);
@@ -948,7 +969,12 @@ void ModuleEngines::SetupFXGroups() {
         if (powerGroup != nullptr) copyOf(powerGroup, "Power", powerGroups);
         num++;
     }
+    auto destroy = [](FXGroup& g) {  // Object.Destroy(component.gameObject)
+        for (const auto& l : g.lights) l->destroyed = true;
+        for (const auto& ps : g.fxEmittersNewSystem) ps->destroyed = true;
+    };
     if (flameoutGroup != nullptr) {
+        destroy(*flameoutGroup);
         flameoutGroup->lights.clear();
         flameoutGroup->fxEmittersNewSystem.clear();
     }
@@ -958,14 +984,38 @@ void ModuleEngines::SetupFXGroups() {
             if (flameoutGroup == nullptr) throw NullReferenceException();
             (void)flameoutGroup->lights.at(n);
         }
+        destroy(*powerGroup);
         powerGroup->lights.clear();
         powerGroup->fxEmittersNewSystem.clear();
         SetPowerGroupsActive(false);
     }
     if (runningGroup != nullptr) {
+        destroy(*runningGroup);
         runningGroup->lights.clear();
         runningGroup->fxEmittersNewSystem.clear();
         SetRunningGroupsActive(false);
+    }
+}
+
+// ModuleEngines.cs:1085: the clones go under the thrust transform. A particle system sits at fxOffset (at its own local values when its name
+// says Keep Pos) turned -90 degrees about X; a light, placed only when there is a "flameout" group, keeps identity. The world scale survives the
+// reparenting, so `scale` stays the object's own.
+void ModuleEngines::AutoPlaceFXGroup(FXGroup* group, int thruster) {
+    if (group == nullptr) return;
+    const Vector3f fxOffset = Get<Vector3f>("fxOffset");
+    auto place = [&](FXObject& o) {
+        o.detached = false;
+        o.placed = true;
+        o.parentTransform = Get<std::string>("thrustVectorTransformName");
+        o.parentIndex = thruster;
+        if (!o.keepPos) o.position = fxOffset;
+        o.rotation = Quaternionf::identity();
+    };
+    if (flameoutGroup != nullptr)
+        for (const auto& l : group->lights) place(*l);
+    for (const auto& ps : group->fxEmittersNewSystem) {
+        place(*ps);
+        ps->rotation = UnityNative::Euler(Vector3f(-90.0f, 0.0f, 0.0f));  // transform.Rotate(-90f, 0f, 0f) from identity
     }
 }
 

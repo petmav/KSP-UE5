@@ -47,6 +47,9 @@ public:
     virtual Part* SelectedPart() { return nullptr; }    // EditorLogic.SelectedPart
     // Time.frameCount for Tick(): a coroutine that yielded in this frame resumes in a later one. -1 = the caller ticks between frames.
     virtual int FrameCount() const { return -1; }
+    // the StageManager object's AudioSource.PlayOneShot (StageManager.cs:1266, :1273); `cue` is the C# clip field's name (the clip
+    // itself is a prefab reference that core does not have)
+    virtual void PlayOneShot(const char* cue) { (void)cue; }
 };
 
 // Flight scene over FlightRegistry::ActiveVessel
