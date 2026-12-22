@@ -109,7 +109,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07500000298023224,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 2.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.0,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 10000000.0,
+    "visRadSeaLevelValue": 5.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 10000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -4489,7 +4508,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07999999821186066,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 100.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.5,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 1000000.0,
+    "visRadSeaLevelValue": 3.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 100000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -6379,7 +6417,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07999999821186066,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 100.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.5,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 1000000.0,
+    "visRadSeaLevelValue": 3.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 100000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -7186,7 +7243,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07500000298023224,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 2.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.0,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 10000000.0,
+    "visRadSeaLevelValue": 5.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 10000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -7826,7 +7902,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07500000298023224,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 2.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.0,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 10000000.0,
+    "visRadSeaLevelValue": 5.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 10000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -8750,7 +8845,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07500000298023224,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 2.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.0,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 10000000.0,
+    "visRadSeaLevelValue": 5.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 10000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -10219,7 +10333,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07999999821186066,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 100.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.5,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 1000000.0,
+    "visRadSeaLevelValue": 3.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 100000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -10870,7 +11003,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07500000298023224,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 2.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.0,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 10000000.0,
+    "visRadSeaLevelValue": 5.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 10000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -12119,7 +12271,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07999999821186066,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 100.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.5,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 1000000.0,
+    "visRadSeaLevelValue": 3.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 100000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -12821,7 +12992,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07999999821186066,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 100.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.5,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 1000000.0,
+    "visRadSeaLevelValue": 3.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 100000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -13575,7 +13765,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07999999821186066,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 100.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.5,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 1000000.0,
+    "visRadSeaLevelValue": 3.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 100000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -14363,7 +14572,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07999999821186066,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 100.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.5,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 1000000.0,
+    "visRadSeaLevelValue": 3.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 100000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -14865,7 +15093,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07999999821186066,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 100.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.5,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 1000000.0,
+    "visRadSeaLevelValue": 3.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 100000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -15576,7 +15823,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07500000298023224,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 2.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.0,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 10000000.0,
+    "visRadSeaLevelValue": 5.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 10000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 1,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {
@@ -16187,7 +16453,26 @@
     "parentSphere": {
      "m_FileID": 0,
      "m_PathID": 0
-    }
+    },
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.07500000298023224,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 10.0,
+    "maxDetailDistance": 2.0,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.0,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 10000000.0,
+    "visRadSeaLevelValue": 5.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadAltitudeMax": 10000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "surfaceRelativeQuads": 1,
+    "meshCastShadows": 0,
+    "meshRecieveShadows": 1
    },
    "mods": [
     {

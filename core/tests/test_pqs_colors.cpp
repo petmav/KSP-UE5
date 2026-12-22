@@ -67,20 +67,13 @@ bool Writes(const PQSMod& m) {
 
 }  // namespace
 
-TEST_CASE("WP-UE-11 PQS vertex colours: every stock body against the independent reference, 0 ULP") {
-    Restore restore;
-    const nlohmann::json root = nlohmann::json::parse(std::ifstream(std::string(KSPCORE_TEST_DATA_DIR) + "/wpue11b_reference.json"));
-    // the reference's stand-in colour maps (bytes of extracted height maps), added over whatever MapLibrary has for the key
-    terrain::MapLibrary maps(kTerrainData);
-    for (const auto& [key, s] : root.at("standIns").items()) {
-        const auto source = maps.Get(s.at("source").get<std::string>());
-        const int w = s.at("width").get<int>(), h = s.at("height").get<int>(), bpp = s.at("bpp").get<int>();
-        std::vector<uint8_t> bytes(source->Data().begin(), source->Data().begin() + static_cast<std::ptrdiff_t>(w) * h * bpp);
-        maps.Add(key, std::make_shared<const MapSO>(MapSO::FromSerialized(key, w, h, bpp, w * bpp, std::move(bytes))));
-    }
+namespace {
+
+// the writers of every body in `cases` on `maps`, 0 ULP
+void CheckBodies(const nlohmann::json& cases, terrain::MapLibrary& maps, size_t wantBodies) {
     size_t bodies = 0, vertices = 0, colours = 0;
     std::map<std::string, size_t> perClass;
-    for (const auto& b : root.at("bodies")) {
+    for (const auto& b : cases) {
         const std::string name = b.at("body").get<std::string>();
         INFO(name);
         auto pqs = terrain::CreateStockPQS(name, maps);
@@ -158,7 +151,33 @@ TEST_CASE("WP-UE-11 PQS vertex colours: every stock body against the independent
         CHECK(bad == 0);
         bodies++;
     }
-    CHECK(bodies == 15);
+    CHECK(bodies == wantBodies);
     for (const auto& [cls, n] : perClass) MESSAGE(cls << ": " << n << " colours");
     MESSAGE(bodies << " bodies, " << vertices << " vertices, " << colours << " colours compared");
+}
+
+nlohmann::json Reference() {
+    return nlohmann::json::parse(std::ifstream(std::string(KSPCORE_TEST_DATA_DIR) + "/wpue11b_reference.json"));
+}
+
+}  // namespace
+
+TEST_CASE("WP-UE-11 PQS vertex colours: every stock body against the independent reference, 0 ULP") {
+    Restore restore;
+    const nlohmann::json root = Reference();
+    // the reference's stand-in colour maps (bytes of extracted height maps), added over whatever MapLibrary has for the key
+    terrain::MapLibrary maps(kTerrainData);
+    for (const auto& [key, s] : root.at("standIns").items()) {
+        const auto source = maps.Get(s.at("source").get<std::string>());
+        const int w = s.at("width").get<int>(), h = s.at("height").get<int>(), bpp = s.at("bpp").get<int>();
+        std::vector<uint8_t> bytes(source->Data().begin(), source->Data().begin() + static_cast<std::ptrdiff_t>(w) * h * bpp);
+        maps.Add(key, std::make_shared<const MapSO>(MapSO::FromSerialized(key, w, h, bpp, w * bpp, std::move(bytes))));
+    }
+    CheckBodies(root.at("bodies"), maps, 15);
+}
+
+TEST_CASE("WP-UE-11 PQS vertex colours: the seven bodies with colour maps on the game's maps, 0 ULP") {
+    Restore restore;
+    terrain::MapLibrary maps(kTerrainData);
+    CheckBodies(Reference().at("realMapBodies"), maps, 7);
 }
