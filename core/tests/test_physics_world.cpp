@@ -233,6 +233,33 @@ TEST_CASE("WP-20a PhysicsWorld: free fall under a per-body force equals the semi
     CHECK(std::fabs(p.y - continuous) <= kG * dd * t / 2.0 + 1e-3);
 }
 
+TEST_CASE("WP-UE-02 PhysicsWorld: a body fixed to the world stays where it is while its mass and centre of mass change under load") {
+    PhysicsWorld w;
+    CompoundBodyDesc d;
+    CompoundChild box;
+    box.shape = ShapeDesc::Box(Vector3f(1.0f, 5.0f, 1.0f));
+    d.children.push_back(box);
+    d.position = Vector3d(600000.0, 70.0, 0.0);
+    d.mass = 100.0;
+    for (int i = 0; i < 3; ++i) d.inertia[i][i] = 1000.0;
+    const BodyId id = w.CreateCompoundBody(d);
+    REQUIRE(id != kInvalidBody);
+    REQUIRE(w.CreateFixedToWorldConstraint(id, w.GetCenterOfMassPosition(id)) != kInvalidConstraint);
+    double worst = 0.0;
+    for (int k = 1; k <= 500; ++k) {  // 10 s: the lower half burns, the weight turns into twice as much lift
+        const float t = static_cast<float>(k) / 500.0f;
+        const double mass = 100.0 - 50.0 * static_cast<double>(t);
+        w.SetMassProperties(id, mass, d.inertia, Vector3f(0.3f * t, 2.0f * t, 0.0f));
+        w.AddForce(id, Vector3d(0.0, kG * mass * (3.0 * static_cast<double>(t) - 1.0), 0.0));
+        w.Step(0.02f);
+        worst = std::max(worst, (w.GetPosition(id) - d.position).magnitude());
+    }
+    const Vector3d com = w.GetCenterOfMassPosition(id) - d.position;
+    MESSAGE("the body origin moved at most " << worst << " m, the centre of mass is at (" << com.x << ", " << com.y << ")");
+    CHECK(worst < 1e-3);
+    CHECK(std::fabs(com.y - 2.0) < 2e-3);
+}
+
 TEST_CASE("WP-20a PhysicsWorld: a box dropped on a static floor comes to rest on it (layers, contact, no sleeping)") {
     PhysicsWorld w;
     MakeBox(w, Vector3d(1.0e5, -0.5, -2.0e5), Vector3f(50, 0.5f, 50), MotionType::Static);  // top face at y = 0

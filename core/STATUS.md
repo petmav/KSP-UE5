@@ -8706,19 +8706,18 @@ ABI version stays 2; every addition is at the end of a struct or a new function 
 - `unit` `test_flight_panels.cpp` vs `tools/wpue02/flight_panels_reference.py`: 3,680 rows (600 SAS UI frames, 80 relativity cases, 3,000
   node visibility cases), exact. Data `tests/data/wpue02_panels.csv` sha256 `0ff47ebbeeaa99ef6557ed7cf0c808687f625a63d45880e006ed3c493945b01d`.
 - `capi.host`: per-stage values of the Kerbal X on the pad vs `tests/data/wpue02_kerbal_x_stages.csv` (sha256
-  `0b143e23365056b98b6cab2335fd63fd5c8958afd4d6c11af1bff0c61e9c09b3`, written by `tools/wpue02/flight_dv_reference.py` from the C5 capture
+  `81a5ee2a6afadbea07b623e8b7caf4e3d23b487aa546bdf8a537c1be12ed3f39`, written by `tools/wpue02/flight_dv_reference.py` from the C5 capture
   `harness/captures/out2/deltav_readout.json`, sha256 `fdf2f2762b4e59b086fbc218714816a4cdc5264a6503f3d7f23b9dc7c01e3c6a`), 5 stages: burn time
-  0 ULP; masses within 3e-5 t, vacuum TWR and delta-v within 1e-5 relative of the capture's values less the crew mass (next item).
+  0 ULP; masses within 3e-5 t, vacuum TWR and delta-v within 1e-5 relative of the capture's values (compared directly since `wpue02c`; before,
+  the crew mass was subtracted from them).
 
 ### Open and unverified
 
-- **Crew mass is missing in flight.** `Part.FixedUpdate` (`Part.cs:4175` and the kerbal's resources and inventory) is not ported, so a
-  crewed vessel is short 0.094 t per kerbal (0.282 t on the Kerbal X pod) in physics and in the delta-v readout. Porting it changes the
-  flight dynamics of every crewed vessel and was not done here.
+- Crew mass was missing in flight here; ported on `wpue02c`, see "WP-UE-02, crew mass in flight".
 - Flight-mode delta-v has no capture: C5 is the editor. Actual and sea-level delta-v / TWR, the update timing and the event handlers are
   unverified against the game.
-- The Kerbal X at the initial half throttle, staged on the pad, sinks about 2 m in 1 s and breaks its radial decouplers. Not checked
-  against the game; at full throttle it flies.
+- The Kerbal X staged on the pad "at the initial half throttle" sank about 2 m in 1 s and broke its radial decouplers: settled on `wpue02c`
+  (the throttle was 0, and the craft stood 3.1 m too low with clamps that did not hold it), same section.
 - Patch points and captions use the ported `Trajectory`; the drawn lines, colours and `Vectrosity` spline have no capture.
 - Altimeter unit labels and the throttle / G gauge needle ranges are prefab values not in the extraction (`decompiled/KSP-dev` is not
   readable in this session); the view publishes `unit_label_index` and unclamped gauge inputs.
@@ -8765,3 +8764,102 @@ Not resolved:
 - `squadcorefx.ksp` prefab values (`PREFAB_PARTICLE`) are not in the repository. Stock parts that need them: JetEngine, miniJetEngine, turboJet, turboFanEngine, turboFanSize2, RAPIER, SSME, MassiveBooster, Size2LFB (and v2), Size3AdvancedEngine, Size3EngineCluster, omsEngine, microEngine (and v2), radialEngineMini (and v2), liquidEngineMini (and v2), smallRadialEngine (and v2). Their `MODEL_*` effects work; the prefab particles are not drawn.
 - Legacy `fx_*` lines (52 parts) name Unity Resources particle prefabs: their state is evaluated, nothing carries it to the ABI as an emitter.
 - Seen, not changed: the host's `PlayerLoop` does not stop physics while the game is paused.
+
+## WP-UE-02, crew mass in flight, and the Kerbal X staged on the pad (branch `wpue02c`, from `wpue11c`, `origin/main` `356c12fe` merged)
+
+### What the game does, and what is ported
+
+`Part.FixedUpdate` in flight (`Part.cs:4092`, from `:4153`) is `Part::FixedUpdate` (`src/parts/part_fixed_update.cpp`), called for every loaded
+part before its modules (the measured script order: `run1-L_calltrace.csv` seq 22-276, FlightIntegrator 278). So the mass of a tick is in
+`FlightIntegrator.UpdateMassStats` of the same tick: rb.mass, centre of mass, inertia, thermal mass, vessel mass, `VesselDeltaV`, HUD.
+
+- Not ACTIVE: `UpdateMass` (`:4169`). ACTIVE: the mass statements of `ModulesOnFixedUpdate`. Then `KerbalCrewMass * crew count`, and per crew member
+  `ActiveFixedUpdate`, `ResourceMass`, `InventoryMass`. A kerbal's own EVA part skips them.
+- `inventoryMass += num2` (`:4189`) is kept as it is: on an ACTIVE part `inventoryMass` grows by the crew's inventory mass every tick, and
+  `kerbalInventoryMass` stays 0. Only the debug screen reads either.
+- One kerbal is 0.094 t: 0.045 (`Physics.cfg` kerbalCrewMass) + 0.004 evaChute + 0.02 evaJetpack + 5 x 0.005 EVA Propellant. `PartLoader.cs:1226` takes the
+  same 0.094 t per seat off the prefab mass of parts with `ModuleCommand` (0.045 t per seat off other crewed parts), so a full pod has its cfg mass.
+- The host installs `KerbalInventory`; before, a kerbal's resource and inventory mass were 0.
+- `UpdateMass` every tick also gives a lone landed cargo part its settling mass of 4 t for the first 3 s (`ModuleCargoPart.cs:216`); one expectation of
+  `test_contact_scenarios.cpp` changed from 0.5 t to 4 t for it.
+
+Two host defects found on the way: `LaunchCraft` gave every seat the same first kerbal, so one of three seats was filled; it now makes the crew
+`EditorLogic.cs:5183` makes (`KerbalRoster.DefaultCrewForVessel`: the seats of the first control source, pilot first). A kerbal gets its chute and
+jetpack only in the main menu and the editors (`ModuleInventoryPart.cs:750`); `NewGame` and the launch crew now run in those scenes, whatever
+scene the host is in.
+
+### The Kerbal X staged on the pad
+
+The old note said: at the initial half throttle it sinks about 2 m in 1 s and breaks its radial decouplers. What it measured was throttle **0**
+(`GameSettings.cs:1226` `PRELAUNCH_DEFAULT_THROTTLE = 0f`) and three defects of ours:
+
+1. The craft stood 3.1 m too low: `LaunchClamp.OnPutToGround` never ran in the host, so the clamps' towers were not stretched. The root is now at
+   95.9037 m; the pad surface of capture C6 plus the root's height in the craft file is 95.9145 m.
+2. The clamps did not hold the craft: `LaunchClamp.SetJoint` (`LaunchClamp.cs:268`) had no counterpart. Now a cluster with a set clamp is fixed to the
+   world, and the load solve takes each clamp as a support. Moving the centre of mass of such a body made Jolt's joint creep; fixed
+   (`PhysicsWorld::SetMassProperties` tells the constraints).
+3. Its crew was missing.
+
+A fourth one showed up at the landing: when a step broke joints, the vessels were rebound before that step's contacts were handed out, and the part
+that hit the ground got no `OnCollisionEnter`. It survived any speed. The contact host now looks the parts up first.
+
+What it does now, and what the C# says about the game (128.655 t after staging, the start mass of C5's stage 7):
+
+| throttle | thrust, T/W | now | the game |
+|---|---|---|---|
+| 0 | 0 | free fall over 5.1 m, 9.95 m/s when the bell touches: the Mainsail explodes, the joints of all six radial decouplers break, 27 of 70 parts stay | falls too: nothing holds it. No RB anchor: `VesselAnchorExceptions` has `LaunchClamp` (`Vessel.cs:1567`). 5.1 m of free fall end at 10 m/s, over the Mainsail's crashTolerance of 7, so the Mainsail explodes (`Part.cs:3613`) |
+| 0.5 | 1195.7 kN, 0.948 | sinks 5.12 m in about 5 s, never faster than 1.90 m/s, nothing breaks; stands on the Mainsail and lifts off by itself once T/W passes 1 (15 s after staging) | T/W is under 1, so it sinks too, about 5 m in 5 s; the touch at about 2 m/s is under every crashTolerance involved. |
+| 1 | 2391 kN, 1.898 | climbs at once | climbs |
+
+So sinking at half throttle is the game's behaviour, not a defect; breaking the decouplers in 1 s was the free fall.
+
+Undecided without a capture: whether PhysX breaks the decoupler joints in the 10 m/s impact (here the load solve breaks all six, `joint.breakForce`
+from the C#) or at the 2 m/s touch (here none), and whether the released clamps' real colliders touch the boosters on the way down. The capture that
+decides both: the stock Kerbal X on the LaunchPad with its default crew, staged at 0 % and in a second run at 50 % throttle, per physics tick for
+10 s: root altitude, vertical speed, `ctrlState.mainThrottle`, engine thrust, `onPartJointBreak` (part, force), `onPartDie`, contacts
+(`Part.OnCollisionEnter`: part, other collider, relative velocity), and each clamp part's position.
+
+### Gates
+
+- `unit` `test_crew_mass_flight.cpp` vs `tools/wpue02/crew_mass_reference.py` (reads the cfgs and the C# rules, no output of the port): every crewable
+  stock part, 0 to capacity crew, 84 rows of 17 parts, `mass` / `kerbalMass` / `kerbalResourceMass` / `inventoryMass` bit for bit (float32); the
+  Jumping Flea flown empty and with its pilot: part and rb masses bit for bit, total mass 1e-12 relative, centre of mass 2e-6 m (float32 poses),
+  inertia 1e-6 of the tensor. 2.476 t to 2.570 t, centre of mass 0.681 m to 0.656 m below the pod. Data `tests/data/wpue02_crew_mass.json` sha256
+  `a9c6b5cfe4ed07ccbfff61f874fc052ac878c7eb765ad89b7b66b97448c9b14d`. The script checks its kerbal against the C5 capture's Kerbal X (editor, 3 crew):
+  0.28200019 t captured, 0.28200000 t computed.
+- `capi.host`: the hosted, crewed Kerbal X against the C5 capture itself, nothing subtracted: masses within 8e-6 t,
+  vacuum delta-v and TWR within 2.2e-7 relative (a few float32 ULP; the gate allows 3e-5 t and 1e-5), burn times 0 ULP.
+- `unit` `test_flight_slice.cpp`, the Kerbal X on the pad at throttle 0 and 0.5: height against C6, held against twice its weight, clamps stay when
+  released, mass, fall, Mainsail lost at 0 and nothing lost at 0.5. Checked to fail without the world joint and without the contact fix.
+- `unit` `test_physics_world.cpp`: a body fixed to the world keeps its place while its mass and centre of mass change under load
+  (moved 0 m; 2.0 m without the fix).
+- `capi.flight_slice` state hash: `2c4ae66445a41c81`, unchanged (PhysProf-M2 has no crew and no clamps).
+
+### Exact, approximate, changed
+
+- Exact: the part masses. Approximate: nothing new.
+- Changed: the clamps hold from the first unpacked step on; the C# sets a clamp's joint one frame after its part unpacked (`LaunchClamp.cs:258`). One world joint per rigid
+  cluster instead of one per clamp (the clamps' share of the load is in the load solve).
+- Fixture: this repository has no readable `launchClamp1/model.mu`, so a clamp's collider is a plate at the tower's foot. The drag-cube box used for
+  other unreadable parts would reach into the boosters and carry the released rocket. With the game's files present the real colliders are used, at the
+  tower's stretched pose; that path has not run in a flight here.
+
+### Open and unverified
+
+- No capture of a crewed vessel in flight. The crew mass in flight is gated against the C# and, in the editor, against C5; not against flight.
+- Not ported from `Part.FixedUpdate`: the editor branch (`:4100-4151`; the golden runner has its own), the temperature / pressure / G limit checks
+  (`:4194-4210`), `HeatGaugeUpdate`, the IVA model.
+- `DefaultCrewForVessel` hires nobody in the host: with too few available kerbals seats stay empty, as in the game without auto-hire.
+- `ModuleWheelBase.OnPutToGround` (`ModuleWheelBase.cs:671`) is not called by the host's `PutShipToGround` either.
+- The clamp's real colliders in this repository: `mkdir -p core/tests/data/clampmodels && python -I core/tools/wp29d/reduce_mu.py
+  decompiled/KSP-dev/GameData/Squad/Parts/Utility/launchClamp1/model.mu core/tests/data/clampmodels/launchClamp1.mu` writes the reduced model
+  (it needs the game copy, which this session may not read); then the plate above can go.
+
+### Verification (Windows MSVC; all numbers from my own runs)
+
+- `core/build` deleted, `run_tests.ps1 -Fresh` (4 build jobs, `ctest -j 4`): 64 / 64 pass (393.9 s test time).
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,190 cases / 1,739,706 assertions, all pass, each.
+- `capi.flight_slice` state hash `2c4ae66445a41c81`, read from that run's `final.hash`.
+- WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the 17 changed `.cpp` files and `gcc -std=c11` over `capi_host.c`: no error.
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (10 older cite mismatches on unchanged lines).
+- Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.

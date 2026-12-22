@@ -68,6 +68,7 @@ add_executable(kspcore_tests
     test_contact_reference.cpp
     test_flight_input_feed.cpp
     test_host_wiring.cpp
+    test_crew_mass_flight.cpp
     test_vab_launch.cpp
     test_flight_slice.cpp
     test_part_model_host.cpp

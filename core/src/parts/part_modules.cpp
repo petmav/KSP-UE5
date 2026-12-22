@@ -286,6 +286,16 @@ void Part::ModulesOnFixedUpdate() {
     ApplyMass(*this, num);
 }
 
+// The mass statements of ModulesOnFixedUpdate (Part.cs:5712)
+void Part::ModulesOnFixedUpdateMass() {
+    float num = 0.0f;
+    InitPrefabMass(*this);
+    for (size_t i = 0; i < modules_.Count(); i++)
+        if (IPartMassModifier* mm = modules_.GetModule(i)->AsMassModifier())
+            num = f32store(fx(num) + fx(mm->GetModuleMass(fields.prefabMass, ModifierStagingSituation::CURRENT)));
+    ApplyMass(*this, num);
+}
+
 // Part.cs:5751
 void Part::ModulesOnUpdate() {
     for (size_t i = 0; i < modules_.Count(); i++) {

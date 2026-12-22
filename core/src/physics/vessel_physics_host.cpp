@@ -133,6 +133,7 @@ void VesselPhysicsHost::AfterStepAll() {
     lastBreaks_.clear();
     std::vector<VesselPhysics*> bound;
     for (auto& vp : vessels_) bound.push_back(vp.get());
+    if (beforeBreaks && std::any_of(bound.begin(), bound.end(), [](const VesselPhysics* vp) { return !vp->Breaks().empty(); })) beforeBreaks();
     for (VesselPhysics* vp : bound) {
         const std::vector<VesselPhysics::JointBreak> breaks = vp->Breaks();
         for (const VesselPhysics::JointBreak& b : breaks) HandleBreak(*vp, b);
