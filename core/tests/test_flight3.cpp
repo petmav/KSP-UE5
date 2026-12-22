@@ -412,6 +412,10 @@ TEST_CASE("WP-19a VesselSwitching.Update: the next / previous loaded vessel, unc
         VesselSwitching::env.modifierKeyHeld = [&] { return sc["modifier"].get<bool>(); };
         VesselSwitching::env.loadedSceneIsFlight = [&] { return sc["sceneFlight"].get<bool>(); };
         VesselSwitching::env.postScreenMessage = [&](const std::string& m) { messages.push_back(m); };
+        // the switch itself says that the target was cleared (Vessel.ResumeTarget, Vessel.cs:2171): not VesselSwitching's message
+        FlightGlobals::env.postScreenMessage = [&](const std::string& m) {
+            if (m != Localizer::Format("#autoLOC_339139")) messages.push_back(m);
+        };
         VesselSwitching::env.resumeVesselCtrlState = [&](Vessel&) {};
         if (sc["locked"].get<bool>()) InputLockManager::SetControlLock(ControlTypes::VESSEL_SWITCHING, "wp19a");
         VesselSwitching switching;

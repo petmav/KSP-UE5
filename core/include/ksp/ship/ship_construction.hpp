@@ -58,8 +58,8 @@ struct ShipConstructionEnvironment {
     std::function<void(ShipConstruct*, const std::string& craftPath, bool expansion)> captureStockThumbnail;
     // PSystemSetup.Instance.GetSpaceCenterFacility(landedAt) == null -> IsStockLaunchSite(landedAt) (AssembleForLaunch; only a lookup)
     std::function<bool(const std::string&)> isStockLaunchSite;
-    // Part.SendMessage("OnPutToGround", query) for the receivers other than LaunchClamp, which PutShipToGround calls itself (landing gear:
-    // ModuleWheelBase.cs:671, not ported); unset: none
+    // Part.SendMessage("OnPutToGround", query) for receivers other than LaunchClamp and ModuleWheelBase, which PutShipToGround calls
+    // itself; unset: none
     std::function<void(Part&, PartHeightQuery&)> onPutToGround;
     // AnalyticsUtil.LogVesselLaunched (nothing)
 };

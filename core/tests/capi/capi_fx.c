@@ -4,7 +4,10 @@
  * modules and the host made on the parts' effects (the test ABI's observer) and, after every frame, the view. tools/wpue16b/
  * fx_reference.py replays the calls on its own model of KSP's effect classes and compares every view row (ctest capi.fx_reference).
  *
- *     capi_fx <game root> <data dir> <tests data dir> <saves dir> <craft> <dump>
+ *     capi_fx <game root> <data dir> <tests data dir> <saves dir> <craft> <dump> [<extraction root>]
+ *
+ * WP-UE-16c: the legacy fx_* objects too (ctest capi.fx_legacy, the stock Kerbal X, whose engines have only those; with <extraction root>
+ * the SYNTHETIC prefab data of tests/data/wpue16c).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,11 +33,49 @@ static int failures = 0;
 static FILE* dump;
 static int frame_no = 0;
 static int max_emitting = 0, max_playing = 0, stop_events = 0, burst_events = 0;
+static int max_legacy_playing = 0, max_lights_on = 0, legacy_plays = 0;
 
 static unsigned int bits(float f) {
     unsigned int u;
     memcpy(&u, &f, 4);
     return u;
+}
+
+/* (part, object) -> prefab of the legacy objects seen: an id keeps its object while the part lives */
+static struct {
+    uint32_t part, id;
+    char prefab[64];
+} seen[8192];
+static int seen_count = 0;
+
+static void legacy_rows(const kspcore_fx_view* v) {
+    uint32_t i, j;
+    int k, playing = 0, lights = 0;
+    for (i = 0; i < v->legacy_count; ++i) {
+        const kspcore_fx_legacy* o = &v->legacy[i];
+        CHECK(o->struct_size == sizeof(kspcore_fx_legacy));
+        for (j = 0; j < i; ++j) CHECK(!(v->legacy[j].part_id == o->part_id && v->legacy[j].object_id == o->object_id));
+        for (k = 0; k < seen_count; ++k)
+            if (seen[k].part == o->part_id && seen[k].id == o->object_id) break;
+        if (k < seen_count) {
+            CHECK(strcmp(seen[k].prefab, o->prefab) == 0);
+        } else if (seen_count < 8192) {
+            seen[seen_count].part = o->part_id;
+            seen[seen_count].id = o->object_id;
+            strncpy(seen[seen_count].prefab, o->prefab, sizeof seen[0].prefab - 1);
+            ++seen_count;
+        }
+        if (o->flags & KSPCORE_FX_LEGACY_PLAYING) ++playing;
+        if (o->flags & KSPCORE_FX_LEGACY_ENABLED) ++lights;
+        fprintf(dump, "L\t%u|%s|%s|%s|%d|%u|%d|%d|%s|%08x|%08x|%08x|%08x|%08x|%08x|%u|", o->part_id, o->prefab, o->object_path, o->groups,
+                o->kind, o->flags, o->node, o->transform_index, o->transform_name, bits(o->power), bits(o->start_size_min),
+                bits(o->start_size_max), bits(o->start_lifetime_min), bits(o->start_lifetime_max), bits(o->intensity), o->plays);
+        fprintf(dump, "%08x|%08x|%08x|%08x|%08x|%08x|%08x|%08x|%08x|%08x\n", bits(o->local_position[0]), bits(o->local_position[1]),
+                bits(o->local_position[2]), bits(o->local_rotation[0]), bits(o->local_rotation[1]), bits(o->local_rotation[2]),
+                bits(o->local_rotation[3]), bits(o->local_scale[0]), bits(o->local_scale[1]), bits(o->local_scale[2]));
+    }
+    if (playing > max_legacy_playing) max_legacy_playing = playing;
+    if (lights > max_lights_on) max_lights_on = lights;
 }
 
 static void observe(void* user, uint32_t part, int group, const char* name, const char* op, int has_a, float a, float b, int idx) {
@@ -91,8 +132,10 @@ static void view_rows(kspcore_sim* sim) {
         fprintf(dump, "A\t%u|%u|%s|%d|%08x|%08x|%08x|%08x|%08x|%u\n", a->part_id, a->flags, a->clip, a->node, bits(a->volume), bits(a->pitch),
                 bits(a->spatial_blend), bits(a->min_distance), bits(a->max_distance), a->plays);
     }
+    legacy_rows(v);
     for (i = 0; i < v->event_count; ++i) {
         const kspcore_fx_event* x = &v->events[i];
+        if (x->kind == KSPCORE_FX_EVENT_LEGACY_PLAY) ++legacy_plays;
         if (x->kind == KSPCORE_FX_EVENT_AUDIO_STOP) ++stop_events;
         if (x->kind == KSPCORE_FX_EVENT_BURST) ++burst_events;
         fprintf(dump, "X\t%u|%d|%d|%s|%08x|%08x|%08x\n", x->part_id, x->kind, x->emitter_index, x->clip, bits(x->volume), bits(x->pitch),
@@ -153,13 +196,16 @@ int main(int argc, char** argv) {
     kspcore_sim* sim;
     int i, stage, quiet, lastStage;
     uint32_t parts0;
+    int legacy;
     if (argc < 7) return 2;
+    legacy = argc > 7;
     memset(&cfg, 0, sizeof cfg);
     cfg.struct_size = sizeof cfg;
     cfg.game_root = argv[1];
     cfg.data_dir = argv[2];
     cfg.reduced_model_dir = argv[3];
     cfg.saves_dir = argv[4];
+    cfg.extraction_root = legacy ? argv[7] : NULL;
     cfg.physics_threads = 1;
     cfg.pqs_height_threads = 1;
     dump = fopen(argv[6], "wb");
@@ -179,16 +225,18 @@ int main(int argc, char** argv) {
     new_parts(sim);
     view_rows(sim);
     parts0 = active_parts(sim);
-    printf("Ariane 5: %u parts on the pad\n", parts0);
+    printf("%s: %u parts on the pad\n", argv[5], parts0);
     frames(sim, 50);
-    command(sim, KSPCORE_CMD_THROTTLE, 0, 0.0);
+    /* the Kerbal X has no solids: it leaves the pad at full throttle with the one launch staging (the Ariane 5 first ignites at zero) */
+    command(sim, KSPCORE_CMD_THROTTLE, 0, legacy ? 1.0 : 0.0);
     command(sim, KSPCORE_CMD_SAS_ENABLE, 1, 0.0);
     frames(sim, 10);
     /* engine start: the first stages of the stack */
-    for (stage = 0; stage < 2; ++stage) {
+    for (stage = 0; stage < (legacy ? 1 : 2); ++stage) {
         frame(sim, KEY_SPACE);
         frames(sim, 60);
     }
+    if (legacy) frames(sim, 400); /* climb clear of the pad before the sweep */
     /* throttle sweep */
     for (i = 0; i <= 10; ++i) {
         command(sim, KSPCORE_CMD_THROTTLE, 0, i / 10.0);
@@ -226,7 +274,15 @@ int main(int argc, char** argv) {
     }
     printf("frames %d, parts at the end %u, at most %d emitting emitters and %d playing sources, %d stop events, %d bursts\n", frame_no,
            active_parts(sim), max_emitting, max_playing, stop_events, burst_events);
-    CHECK(max_emitting > 0);
+    printf("legacy: at most %d playing systems and %d enabled lights, %d play events, %d objects seen\n", max_legacy_playing,
+           max_lights_on, legacy_plays, seen_count);
+    if (legacy) {
+        CHECK(max_legacy_playing > 0);
+        CHECK(max_lights_on > 0);
+        CHECK(legacy_plays > 0);
+    } else {
+        CHECK(max_emitting > 0);
+    }
     CHECK(max_playing > 0);
     CHECK(burst_events > 0);
     CHECK(active_parts(sim) < parts0);
