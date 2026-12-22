@@ -1,0 +1,229 @@
+// WP-UE-04: see ksp/ui/hud_host.hpp. No ported statement: the models are ksp/ui/flight_hud.hpp and ksp/ui/screen_messages.hpp.
+#include "ksp/ui/hud_host.hpp"
+
+#include "ksp/celestial/celestial_body.hpp"
+#include "ksp/celestial/flight_globals.hpp"
+#include "ksp/core/unity_time.hpp"
+#include "ksp/input/input_device.hpp"
+#include "ksp/orbit/orbit.hpp"
+#include "ksp/orbit/orbit_driver.hpp"
+#include "ksp/parts/part.hpp"
+#include "ksp/resources/part_resource_library.hpp"
+#include "ksp/resources/part_resource_list.hpp"
+#include "ksp/resources/part_set.hpp"
+#include "ksp/staging/stage_manager.hpp"
+#include "ksp/vessel/vessel.hpp"
+#include "kspcore/kspcore_frame.h"
+#include "kspcore/kspcore_view.h"
+
+namespace ksp::ui {
+
+namespace {
+
+HudState& State() {
+    static HudState state;
+    return state;
+}
+
+void ResetScene(HudState& h) {
+    h.valid = false;
+    h.flight = FlightHudView{};
+    h.messages.DestroyMessages();
+    h.orbits.clear();
+    h.staging = StagingState{};
+    h.resources = KSP::UI::Screens::ResourceDisplay{};
+    h.resourceListKey.clear();
+    h.lastRealTime = InputEnvironment::realtimeSinceStartup;
+}
+
+// The published values of one orbit, from an OrbitRendererBase whose UpdateSpline ran on it (OrbitRendererBase.cs:217 LateUpdate).
+OrbitLine Line(const OrbitRendererBase& r, const Orbit& orbit, const Vector3d& centre) {
+    OrbitLine o;
+    o.points.reserve(r.orbitPoints.size() * 3);
+    for (const Vector3d& p : r.orbitPoints) {
+        const Vector3d q = p - centre;
+        o.points.insert(o.points.end(), {q.x, q.y, q.z});
+    }
+    o.sampleE = r.sampleE;
+    o.drawEnd = r.drawEnd;
+    const CelestialBody& ref = *orbit.referenceBody;
+    o.referenceBodyId = ref.flightGlobalsIndex;
+    o.ap = r.apNodeWorldPosition(orbit) - centre;
+    o.pe = r.peNodeWorldPosition(orbit, ref) - centre;
+    o.an = r.ascNodeWorldPosition(orbit) - centre;
+    o.dn = r.descNodeWorldPosition(orbit) - centre;
+    constexpr int kDrawAllIcons = 3;  // MapViewFiltering / DiscoveryInfo are not ported: every icon type on, everything known
+    o.apVisible = OrbitRendererBase::apIconVisible(orbit, true, true, kDrawAllIcons);
+    o.peVisible = OrbitRendererBase::peIconVisible(orbit, ref, true, true, kDrawAllIcons);
+    o.apCaption = OrbitRendererBase::apNodeCaption(orbit);
+    o.peCaption = OrbitRendererBase::peNodeCaption(orbit);
+    o.anCaption = OrbitRendererBase::ascNodeCaption(orbit);
+    o.dnCaption = OrbitRendererBase::descNodeCaption(orbit);
+    return o;
+}
+
+void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
+    h.orbits.clear();
+    const CelestialBody* dominant = nullptr;
+    for (const CelestialBody* b : FlightGlobals::Bodies())
+        if (b->flightGlobalsIndex == s.frame.dominant_body_id) dominant = b;
+    const Vector3d centre = dominant != nullptr ? dominant->position : Vector3d();
+    const bool map = s.camera.map_valid != 0;
+    auto vesselLine = [&](Vessel& v, const OrbitRendererBase& r) {
+        OrbitLine o = Line(r, v.orbit(), centre);
+        o.vesselId = static_cast<int32_t>(v.persistentId);
+        o.captionLine1 = OrbitRendererBase::vesselCaptionLine1(v.orbit());
+        o.captionLine2 = OrbitRendererBase::vesselCaptionLine2(v.orbit());
+        h.orbits.push_back(std::move(o));
+    };
+    auto hasOrbit = [](const Vessel* v) {
+        return v != nullptr && v->orbitDriver != nullptr && v->orbitDriver->orbit != nullptr && v->orbitDriver->orbit->referenceBody != nullptr;
+    };
+    Vessel* active = FlightGlobals::ActiveVessel;
+    if (hasOrbit(active)) vesselLine(*active, h.flight.activeOrbit);
+    if (!map) return;
+    OrbitRendererBase r;
+    for (Vessel* v : FlightGlobals::Vessels) {
+        if (v == active || !hasOrbit(v)) continue;
+        r.UpdateSpline(v->orbit());
+        vesselLine(*v, r);
+    }
+    for (const CelestialBody* b : FlightGlobals::Bodies()) {
+        const Orbit* orbit = BodyOrbit(b);
+        if (orbit == nullptr || orbit->referenceBody == nullptr || orbit->referenceBody == b) continue;
+        r.UpdateSpline(*orbit);
+        OrbitLine o = Line(r, *orbit, centre);
+        o.bodyId = b->flightGlobalsIndex;
+        h.orbits.push_back(std::move(o));
+    }
+}
+
+void BuildStaging(HudState& h) {
+    h.staging = StagingState{};
+    StageManager* sm = StageManager::Instance;
+    if (sm == nullptr) return;
+    h.staging.valid = true;
+    h.staging.currentStage = StageManager::CurrentStage();
+    for (StageGroup* g : sm->Stages()) {
+        StagingStageState s;
+        s.inverseStage = g->inverseStageIndex;
+        for (const StageIcon* i : g->Icons()) {
+            if (i == nullptr || i->part == nullptr) continue;
+            StagingIconState o;
+            o.partId = i->part->fields.flightID;
+            o.icon = i->part->fields.stagingIcon.value_or(std::string());
+            o.inverseStage = i->InverseStage();
+            o.groupLeadId = i->groupLead != nullptr && i->groupLead->part != nullptr ? i->groupLead->part->fields.flightID : 0u;
+            o.groupedCount = static_cast<uint32_t>(i->groupedIcons.size());
+            o.grouped = i->grouped;
+            o.expanded = i->expanded;
+            o.active = i->active;
+            s.icons.push_back(std::move(o));
+        }
+        h.staging.stages.push_back(std::move(s));
+    }
+}
+
+// The panel's live reads: ResourceDisplay.cs:301-376 (which parts) and ResourceItem.cs:92-135 (the sums). KSP runs ResourceItem's
+// FixedUpdate every physics step; here it runs once per frame over the steps of that frame (the same values at one step per frame).
+void UpdateResources(HudState& h, const kspcore_snapshot_view& s) {
+    KSP::UI::Screens::ResourceDisplay& panel = h.resources;
+    Vessel* v = FlightGlobals::ActiveVessel;
+    if (v == nullptr) return;
+    std::vector<Part*> listed;
+    std::unique_ptr<PartSet> stageSet;
+    if (panel.showStage) {
+        auto stageParts = std::make_shared<PartHashSet>();
+        const int num2 = v->currentStage - 2;
+        size_t count = v->parts.size();
+        while (count-- > 0) {
+            Part* part = v->parts[count];
+            if (part->State() != PartStates::ACTIVE || !part->crossfeedPartSet) continue;
+            for (Part* current : *part->crossfeedPartSet->GetParts())
+                if (current->fields.inverseStage > num2) stageParts->Add(current);
+        }
+        stageSet = std::make_unique<PartSet>(stageParts);
+        stageSet->RebuildInPlace();
+        for (Part* p : *stageParts) listed.push_back(p);
+    } else {
+        listed.assign(v->parts.begin(), v->parts.end());
+    }
+    std::vector<uint64_t> key{v->persistentId, panel.showStage ? 1u : 0u};
+    for (Part* p : listed) key.push_back(p->fields.flightID);
+    if (key != h.resourceListKey) {
+        std::vector<std::vector<KSP::UI::Screens::ResourceSample>> samples;
+        for (Part* p : listed) {
+            samples.emplace_back();
+            PartResourceList& list = p->ResourceList();
+            for (int i = 0; i < static_cast<int>(list.size()); ++i) {
+                const PartResource& r = list.At(i);
+                samples.back().push_back({r.info->id(), r.info->displayName(), r.amount, r.maxAmount, r.isVisible});
+            }
+        }
+        panel.CreateResourceList(samples);
+        h.resourceListKey = std::move(key);
+    }
+    const float dt = static_cast<float>(Time::fixedDeltaTime * static_cast<float>(s.frame.fixed_steps_last));
+    for (KSP::UI::Screens::ResourceItem& item : panel.resourceItems) {
+        if (s.frame.fixed_steps_last > 0) {
+            double current = 0.0, total = 0.0;
+            if (stageSet) {
+                stageSet->GetConnectedResourceTotals(item.resourceID, current, total, true);
+            } else {
+                size_t count = v->parts.size();
+                while (count-- > 0) {
+                    const PartResource* r = v->parts[count]->ResourceList().Get(item.resourceID);
+                    if (r != nullptr) {
+                        total += r->maxAmount;
+                        current += r->amount;
+                    }
+                }
+            }
+            item.FixedUpdate(current, total, dt);
+        }
+        item.Update();
+    }
+}
+
+}  // namespace
+
+const HudState& Hud() { return State(); }
+
+void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
+    HudState& h = State();
+    const float now = InputEnvironment::realtimeSinceStartup;
+    bool loaded = false;
+    for (uint32_t i = 0; i < s.event_count; ++i) loaded = loaded || s.events[i].kind == KSPCORE_EVENT_SCENE_LOADED;
+    if (h.owner != &s || loaded || (!flightScene && h.valid)) ResetScene(h);
+    h.owner = &s;
+    ++h.revision;
+    for (uint32_t i = 0; i < s.event_count; ++i) {
+        const kspcore_event& e = s.events[i];
+        if (e.kind == KSPCORE_EVENT_SCREEN_MESSAGE && e.text != nullptr)
+            h.messages.PostScreenMessage(e.text, static_cast<float>(e.d[0]), e.a, now);
+    }
+    h.messages.Update(now);
+    if (!flightScene || s.frame.frame_count == 0) return;
+    h.flight.mapIsEnabled = s.camera.map_valid != 0;
+    UpdateFlightHud(h.flight, now - h.lastRealTime);
+    h.lastRealTime = now;
+    BuildOrbits(h, s);
+    BuildStaging(h);
+    UpdateResources(h, s);
+    h.valid = true;
+}
+
+void HostCommand(int kind, int /*i0*/) {
+    HudState& h = State();
+    if (kind == KSPCORE_CMD_CYCLE_SPEED_MODE) {
+        FlightGlobals::CycleSpeedModes();
+    } else if (kind == KSPCORE_CMD_RESOURCE_MODE) {
+        h.resources.showStage = !h.resources.showStage;  // ResourceDisplay.cs:465 ToggleStageView
+    } else if (kind == KSPCORE_CMD_ALTIMETER_MODE && h.flight.started) {
+        Vessel* v = FlightGlobals::ActiveVessel;
+        h.flight.altitudeTumbler.vesselState = v != nullptr ? &v->altimeterDisplayState : nullptr;
+        h.flight.altitudeTumbler.ChangeAltimeterMode();
+    }
+}
+
+}  // namespace ksp::ui

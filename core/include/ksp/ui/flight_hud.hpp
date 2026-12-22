@@ -247,6 +247,11 @@ public:
     Vector3d descNodePosition(const Orbit& orbit) const;   // :853
     Vector3d apNodePosition(const Orbit& orbit) const;     // :874
     Vector3d peNodePosition(const Orbit& orbit, const CelestialBody& driverReferenceBody) const;  // :890
+    // the same nodes before ScaledSpace (world metres)
+    Vector3d ascNodeWorldPosition(const Orbit& orbit) const;
+    Vector3d descNodeWorldPosition(const Orbit& orbit) const;
+    Vector3d apNodeWorldPosition(const Orbit& orbit) const;
+    Vector3d peNodeWorldPosition(const Orbit& orbit, const CelestialBody& driverReferenceBody) const;
     // captions (MapNode.CaptionData.Header)
     static std::string ascNodeCaption(const Orbit& orbit);   // :858
     static std::string descNodeCaption(const Orbit& orbit);  // :863
@@ -276,6 +281,7 @@ struct FlightHudView {
     KSP::UI::Screens::Flight::VerticalSpeedGauge verticalSpeed;
     OrbitRendererBase activeOrbit;
     bool started = false;
+    bool mapIsEnabled = false;  // MapView.MapIsEnabled, set by the host
     FlightGlobals_SpeedDisplayModes lastSpeedMode = FlightGlobals_SpeedDisplayModes::Surface;
     std::optional<double> altitudeValue;  // the value fed to the tumbler this frame
 };
