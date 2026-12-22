@@ -35,6 +35,12 @@ static int frame_no = 0;
 static int max_emitting = 0, max_playing = 0, stop_events = 0, burst_events = 0;
 static int max_legacy_playing = 0, max_lights_on = 0, legacy_plays = 0;
 
+static unsigned int bits(float f) {
+    unsigned int u;
+    memcpy(&u, &f, 4);
+    return u;
+}
+
 /* (part, object) -> prefab of the legacy objects seen: an id keeps its object while the part lives */
 static struct {
     uint32_t part, id;
@@ -70,12 +76,6 @@ static void legacy_rows(const kspcore_fx_view* v) {
     }
     if (playing > max_legacy_playing) max_legacy_playing = playing;
     if (lights > max_lights_on) max_lights_on = lights;
-}
-
-static unsigned int bits(float f) {
-    unsigned int u;
-    memcpy(&u, &f, 4);
-    return u;
 }
 
 static void observe(void* user, uint32_t part, int group, const char* name, const char* op, int has_a, float a, float b, int idx) {
@@ -227,14 +227,16 @@ int main(int argc, char** argv) {
     parts0 = active_parts(sim);
     printf("%s: %u parts on the pad\n", argv[5], parts0);
     frames(sim, 50);
-    command(sim, KSPCORE_CMD_THROTTLE, 0, 0.0);
+    /* the Kerbal X has no solids: it leaves the pad at full throttle with the one launch staging (the Ariane 5 first ignites at zero) */
+    command(sim, KSPCORE_CMD_THROTTLE, 0, legacy ? 1.0 : 0.0);
     command(sim, KSPCORE_CMD_SAS_ENABLE, 1, 0.0);
     frames(sim, 10);
     /* engine start: the first stages of the stack */
-    for (stage = 0; stage < 2; ++stage) {
+    for (stage = 0; stage < (legacy ? 1 : 2); ++stage) {
         frame(sim, KEY_SPACE);
         frames(sim, 60);
     }
+    if (legacy) frames(sim, 400); /* climb clear of the pad before the sweep */
     /* throttle sweep */
     for (i = 0; i <= 10; ++i) {
         command(sim, KSPCORE_CMD_THROTTLE, 0, i / 10.0);
