@@ -85,6 +85,9 @@ int kspcore_input_set_frame(kspcore_sim* sim, const kspcore_input_frame* input);
 #define KSPCORE_CMD_SET_ACTIVE_VESSEL 7   /* i0: vessel id of the snapshot. KSP's "Switch To" of the map (FocusObject.cs:46): refused with a
                                              SCREEN_MESSAGE as FlightGlobals.SetActiveVessel refuses; an unloaded vessel restarts the flight
                                              scene (SCENE_LOAD_REQUESTED). The [ and ] keys of the input frame are read by core. */
+#define KSPCORE_CMD_PART_RESOURCE_FLOW 15 /* i0: part id, text: resource name, i1: 0 closed / 1 open. The flow toggle of the part window
+                                           * (UIPartActionResource.cs:96-108); nothing happens without that button or while TWEAKABLES_ANYCONTROL
+                                           * is locked. Symmetry counterparts keep their own setting, as in KSP. */
 #define KSPCORE_CMD_MAP_VIEW 8            /* i0: 1 enter, 0 leave (MapView.EnterMapView / ExitMapView; the cameras switch, WP-UE-03) */
 #define KSPCORE_CMD_QUICKSAVE 9
 #define KSPCORE_CMD_QUICKLOAD 10
@@ -188,7 +191,7 @@ typedef struct kspcore_vessel_state {
 
 typedef struct kspcore_part_state {
     uint32_t struct_size;
-    uint32_t id;          /* Part.persistentId (stable) */
+    uint32_t id;          /* Part.flightID, the save's PART "uid" (stable across save and load) */
     int32_t vessel_id;
     uint32_t model_id;    /* kspcore_game_model_name(model_id) = the part's AvailablePart name; WP-UE-05 keys model handles by it */
     uint32_t flags;       /* bit 0: dead */
@@ -387,6 +390,25 @@ typedef struct kspcore_part_window_item {
  * and returns how many there are (capacity 0 sizes the buffer). The strings are valid until the next call of this function or the end of
  * the scene. 0 for an unknown or unloaded part and outside a flight scene. */
 size_t kspcore_part_window(kspcore_sim* sim, uint32_t part_id, kspcore_part_window_item* out, size_t capacity);
+
+/* ---- the part action window's resource rows (appended, WP-UE-02e) --------------------------------------------------------- */
+
+#define KSPCORE_PART_RESOURCE_FLOW_ON 1u     /* PartResource.flowState */
+#define KSPCORE_PART_RESOURCE_FLOW_BUTTON 2u /* the row has the flow toggle: KSPCORE_CMD_PART_RESOURCE_FLOW */
+
+typedef struct kspcore_part_resource {
+    uint32_t struct_size;
+    int32_t resource_id; /* PartResourceDefinition.id */
+    uint32_t flags;      /* KSPCORE_PART_RESOURCE_* */
+    double amount, max_amount;
+    const char* name;  /* the RESOURCE_DEFINITION name, what the command takes */
+    const char* title; /* its localised display name */
+} kspcore_part_resource;
+
+/* The resource rows of the flight window of the part with the snapshot id `part_id`, in the part's resource order: a part of the active
+ * vessel only, its visible resources with a non-zero maximum (UIPartActionWindow.cs:1025-1044). Same buffer protocol, string lifetime
+ * and refusals as kspcore_part_window. */
+size_t kspcore_part_resources(kspcore_sim* sim, uint32_t part_id, kspcore_part_resource* out, size_t capacity);
 
 #ifdef __cplusplus
 }

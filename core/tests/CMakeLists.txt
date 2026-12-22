@@ -347,6 +347,25 @@ add_test(NAME capi.vessel_switch
          COMMAND capi_vessel_switch ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_switch_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
 set_tests_properties(capi.vessel_switch PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-02e: saving in flight, flying a saved vessel again, the switch to an unloaded vessel, the part window's resources
+add_executable(capi_flight_followups capi/capi_flight_followups.c)
+target_include_directories(capi_flight_followups PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_flight_followups PRIVATE kspcore)
+set(_followups_work ${CMAKE_CURRENT_BINARY_DIR}/capi_flight_followups_work)
+add_test(NAME capi.flight_followups
+         COMMAND capi_flight_followups ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_followups_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.flight_followups PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-02e: two stock docking ports (Aeris 4A's): decouple, dock by their own pull, undock
+add_executable(capi_docking capi/capi_docking.c)
+target_include_directories(capi_docking PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_docking PRIVATE kspcore)
+set(_docking_work ${CMAKE_CURRENT_BINARY_DIR}/capi_docking_work)
+add_test(NAME capi.docking
+         COMMAND capi_docking ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_docking_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 4A.craft"
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/ComSat Lx.craft")
+set_tests_properties(capi.docking PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
 # against the C++ view-models bit for bit
 add_executable(capi_view capi/capi_view.c capi/hud_probe.cpp)
