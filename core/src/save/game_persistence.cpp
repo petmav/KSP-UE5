@@ -232,7 +232,7 @@ std::unique_ptr<Game> GamePersistence::CreateNewGame(const std::string& name, Ga
                                                      const std::vector<KSPScenarioType>& scenarioTypes,
                                                      std::string& saveFolder) {
     SaveEnvironment::Current().persistentIds.ClearpersistentIdDictionaries();
-    // :311 mission games live under saves/missions/ (saves/test_missions/ in the builder)
+    // GamePersistence.cs:311: mission games live under saves/missions/ (saves/test_missions/ in the builder)
     const std::string text = (mode == Game_Modes::MISSION || mode == Game_Modes::MISSION_BUILDER) ? Expansions::Missions::MissionsUtils::SavesPath()
                                                                                                   : std::string();
     const std::string localized = Localizer::Instance() ? Localizer::Format(name) : name;
