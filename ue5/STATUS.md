@@ -373,7 +373,10 @@ default material. The log said so and no test failed. The mask's default is now 
 asset: `Scenery.MasterMaterials` (all 14 masters in `Content/Ksp/Materials` compile) and `Scenery.Pad` (every scenery section has a material
 that compiles). Under `-nullrhi` there is no material resource, so both are skipped there.
 
-No screenshot was taken or looked at by this package's implementer; the colour numbers below come from render-target read-back.
+Screenshots in `slice/shots/`, `fly.ps1` with mirror data (the craft shows as collider proxies), the camera moved with scripted arrow and
+zoom keys: `wpue13_pad.png`, `wpue13_pad_from_west.png`, `wpue13_ksc_above.png`. They were taken by the main session after the ground fix.
+Pad, crawlerway, runway, buildings and coast are in place. The KSC grass is visibly yellower than the terrain around it, most of all from
+above; whether KSP shows the same edge was not compared. The colour numbers below come from render-target read-back.
 
 **Gap in the C ABI.** It exports no scenery pose, facility level or destruction state. The shell derives the pose from the PQSCity fields in
 `core/data/terrain/pqs_prefab.json` and the body's radius and rotation, shows the highest level of every facility (what core's host places:

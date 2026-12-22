@@ -232,3 +232,7 @@
 2026-12-22 16:54:36  headless automation tests                         43.9 s  rc=0
 2026-12-22 16:55:46  headless automation tests                         55.1 s  rc=0
 2026-12-22 16:56:48  headless automation tests                         60.3 s  rc=0
+2026-12-22 16:58:00  fly PhysProf-M2.craft                             22.6 s  exit=0
+2026-12-22 16:58:23  fly PhysProf-M2.craft                             22.7 s  exit=0
+2026-12-22 16:58:45  fly PhysProf-M2.craft                             20.9 s  exit=0
+2026-12-22 16:59:07  fly PhysProf-M2.craft                             21.4 s  exit=0
