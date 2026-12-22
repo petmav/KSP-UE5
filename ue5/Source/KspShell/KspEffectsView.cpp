@@ -87,7 +87,7 @@ void UKspEffectsView::Warn(const FString& Key, const FString& Text)
 
 AActor* UKspEffectsView::GetHost(UWorld* World)
 {
-	if (!Host)
+	if (!IsValid(Host))
 	{
 		FActorSpawnParameters Params;
 		Params.ObjectFlags = RF_Transient;
@@ -102,7 +102,7 @@ AActor* UKspEffectsView::GetHost(UWorld* World)
 
 void UKspEffectsView::Reset()
 {
-	if (Host)
+	if (IsValid(Host))
 	{
 		Host->Destroy();
 		Host = nullptr;
