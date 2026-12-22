@@ -127,6 +127,7 @@ public:
         // the transforms the module looked up in OnStart and keeps (gimbal, control surface), valid while LinkVersion() == nodesAt
         std::vector<int> nodes;
         uint64_t nodesAt = ~0ull;
+        uint64_t settledAt = ~0ull;  // look-at / constrain: the rig version this module's pass left unchanged
     };
     std::vector<Entry> entries;
     bool scanned = false;
@@ -198,7 +199,14 @@ public:
             else if (e.kind == Kind::ControlSurface) ApplyControlSurface(e);
         }
     }
-    void ApplyConstraints(const std::vector<ConstraintDescription>& list) {
+    // The poses depend on the rig alone (part space), so a pass that changed nothing changes nothing again until the rig does
+    void ApplyConstraints(Entry& e, const std::vector<ConstraintDescription>& list) {
+        const uint64_t before = Rig().Version();
+        if (list.empty() || e.settledAt == before) return;
+        ApplyConstraintList(list);
+        if (Rig().Version() == before) e.settledAt = before;
+    }
+    void ApplyConstraintList(const std::vector<ConstraintDescription>& list) {
         for (const ConstraintDescription& d : list) {
             const std::vector<int> movers = FindAll(d.moverName);
             const int target = Find(d.targetName);
@@ -831,13 +839,13 @@ void PartModelHost::FixedUpdate(Part& part) {
                 case K::LookAt: {
                     auto& m = static_cast<FXModuleLookAtConstraint&>(*e.module);
                     m.OnFixedUpdate();
-                    h.ApplyConstraints(m.TakeTracked());
+                    h.ApplyConstraints(e, m.TakeTracked());
                     break;
                 }
                 case K::Constrain: {
                     auto& m = static_cast<FXModuleConstrainPosition&>(*e.module);
                     m.OnFixedUpdate();
-                    h.ApplyConstraints(m.TakeTracked());
+                    h.ApplyConstraints(e, m.TakeTracked());
                     break;
                 }
                 default: break;
@@ -866,13 +874,13 @@ void PartModelHost::Update(Part& part) {
                 case K::LookAt: {
                     auto& m = static_cast<FXModuleLookAtConstraint&>(*e.module);
                     m.OnUpdate();
-                    h.ApplyConstraints(m.TakeTracked());
+                    h.ApplyConstraints(e, m.TakeTracked());
                     break;
                 }
                 case K::Constrain: {
                     auto& m = static_cast<FXModuleConstrainPosition&>(*e.module);
                     m.OnUpdate();
-                    h.ApplyConstraints(m.TakeTracked());
+                    h.ApplyConstraints(e, m.TakeTracked());
                     break;
                 }
                 default: break;
@@ -902,13 +910,13 @@ void PartModelHost::LateUpdate(Part& part) {
                 case K::LookAt: {
                     auto& m = static_cast<FXModuleLookAtConstraint&>(*e.module);
                     m.LateUpdate();
-                    h.ApplyConstraints(m.TakeTracked());
+                    h.ApplyConstraints(e, m.TakeTracked());
                     break;
                 }
                 case K::Constrain: {
                     auto& m = static_cast<FXModuleConstrainPosition&>(*e.module);
                     m.LateUpdate();
-                    h.ApplyConstraints(m.TakeTracked());
+                    h.ApplyConstraints(e, m.TakeTracked());
                     break;
                 }
                 default: break;

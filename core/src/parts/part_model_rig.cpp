@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <functional>
 
 #include "ksp/unity/quaternion_native.hpp"
@@ -222,7 +223,9 @@ void PartModelRig::SetLocalScale(int node, const Vector3f& scale) { Write(node).
 // Transform.rotation setter (WP-UE-10): the native maths of PartSpace's chain, one rounding per operation
 void PartModelRig::SetPartSpaceRotation(int node, const Quaternionf& q) {
     const int parent = nodes_[static_cast<size_t>(node)].parent;
-    Write(node).lr = parent < 0 ? q : UnityNative::Multiply(UnityNative::Inverse(PartSpace(parent).rotation), q);
+    const Quaternionf local = parent < 0 ? q : UnityNative::Multiply(UnityNative::Inverse(PartSpace(parent).rotation), q);
+    // the same bits again (a look-at piston at rest): nothing changed, the version stays
+    if (std::memcmp(&nodes_[static_cast<size_t>(node)].lr, &local, sizeof local) != 0) Write(node).lr = local;
 }
 
 void PartModelRig::SetActive(int node, bool active) {
@@ -237,14 +240,14 @@ bool PartModelRig::ActiveInHierarchy(int node) const {
 
 // Transform.position setter (WP-29e): UnityNative::Inverse / RotateNative are the native maths of PartSpace's chain, one rounding per operation
 void PartModelRig::SetPartSpacePosition(int node, const Vector3f& p) {
-    RigNode& n = Write(node);
-    if (n.parent < 0) {
-        n.lp = p;
-        return;
+    const int parent = nodes_[static_cast<size_t>(node)].parent;
+    Vector3f local = p;
+    if (parent >= 0) {
+        const RigPose pp = PartSpace(parent);
+        const Vector3f d = RotateNative(UnityNative::Inverse(pp.rotation), Vector3f(p.x - pp.position.x, p.y - pp.position.y, p.z - pp.position.z));
+        local = Vector3f(d.x / pp.scale.x, d.y / pp.scale.y, d.z / pp.scale.z);
     }
-    const RigPose pp = PartSpace(n.parent);
-    const Vector3f d = RotateNative(UnityNative::Inverse(pp.rotation), Vector3f(p.x - pp.position.x, p.y - pp.position.y, p.z - pp.position.z));
-    n.lp = Vector3f(d.x / pp.scale.x, d.y / pp.scale.y, d.z / pp.scale.z);
+    if (std::memcmp(&nodes_[static_cast<size_t>(node)].lp, &local, sizeof local) != 0) Write(node).lp = local;  // see SetPartSpaceRotation
 }
 
 bool PartModelRig::IsChildOf(int node, int ancestor) const {
