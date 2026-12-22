@@ -8757,6 +8757,8 @@ Also: `kspcore_tests -tc="WP-UE-16b*"` reads a synthetic `.mu` (`tests/data/wpue
 
 The reference replays the calls the host made (name and arguments) through its own evaluation: the values are checked independently, the choice and order of the host's calls are not (they are cited to the C# in `fx_host.cpp`).
 
+Where to continue: the open seams below, and the on-screen and listening checks in `ue5/STATUS.md` "Effects: plumes and sound" ("Where to continue").
+
 Not resolved:
 
 - The repository mirror's effect `.mu` files and sounds are empty. Emitter base values are therefore unknown in every test (`KSPCORE_FX_RESOLVED` unset) and clip lengths are 0. With the game copy they are read; no test here covers that.

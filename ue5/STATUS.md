@@ -662,3 +662,21 @@ Listening and looking check (same `fly.ps1` line, no `-NoSound`):
 6. Run a stage dry: a flame-out sound, the loop stops, the plume fades.
 7. Look at the two large boosters: a plume below each nozzle, following the gimbal (W / S / A / D). Note anything wrong: direction, size, colour, a square or black background, flicker.
 8. The log (`ue5\Saved\Logs`) lines starting `effects:` name every asset that was not found.
+
+### Screenshots
+
+`slice/shots/wpue16_{pad,ascent}.png`: Ariane 5, full throttle, `fly.ps1` with `-KspGameRoot=<repo>/core/testdata/GameData-mirror`, frames 500 and 1400.
+
+- **Neither shows any plume, smoke or glow.** The mirror's effect models are empty, so there is nothing to draw. These pictures record that; they are not
+  evidence that plumes work.
+- The vessel is drawn as blue collider boxes (the mirror has no part models). The pad shot is just after liftoff (103 m, 9.4 m/s); the ascent shot
+  is at 189 m, 24.8 m/s, after the second staging (no solid fuel left on the vessel).
+- The engine end of the rocket is behind the navball and the top is behind the altimeter, so with the game data zoom out (mouse wheel) before judging plumes.
+- Log: 5 missing assets (the two mirror `.wav` files cannot be read; three Resources clips are not extracted), and core reports
+  `Cannot find transform of name 'fxPoint'` / `'smokePoint'`, expected with empty part models. **If those lines appear with the real game data, that is a bug.**
+
+### Where to continue
+
+1. Run the commands below with the real game data and look: plume position, direction, size, colour, gimbal following. This is the first time it can be seen.
+2. `squadcorefx.ksp` prefabs and the legacy `fx_*` particles (Unity Resources) need an extraction tool before those engines show anything (list in `core/STATUS.md`).
+3. Do the listening check.
