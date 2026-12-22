@@ -3,6 +3,11 @@
 // capture.part_database gate covers the 32,911 module_fields rows of the real parts; these cases pin the host's API.
 #include <cstring>
 #include <limits>
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "doctest/doctest.h"
 #include "ksp/config/config_node.hpp"
@@ -306,6 +311,55 @@ TEST_CASE("WP-06 ModuleFactory: unregistered classes are generic, unknown classe
     EnglishLocalizer loc;
     auto light = NewModule("ModuleLight");  // generic PartModule: schema fields, events, no behaviour
     CHECK(light->Get<std::string>("animationName") == "LightAnimation");
+}
+
+// WP-PERF-1. The reference is the class table made from the C# (fields in reflection order, base classes), not the index or the casts.
+TEST_CASE("WP-PERF-1 FieldStore::IndexOf finds what a scan of the class's field list finds; PartModule::Role is `module is T`") {
+    EnglishLocalizer loc;
+    size_t names = 0, absent = 0, hidden = 0;
+    const auto check = [&](const FieldStore& store) {
+        const std::vector<const ModuleFieldInfo*> fields = store.Class().Fields();
+        const auto scan = [&](std::string_view name) {
+            for (size_t i = 0; i < fields.size(); i++)
+                if (name == fields[i]->name) return static_cast<int>(i);
+            return -1;
+        };
+        for (size_t i = 0; i < fields.size(); i++, names++) {
+            const std::string name = fields[i]->name;
+            CHECK(store.IndexOf(name) == scan(name));
+            if (scan(name) != static_cast<int>(i)) hidden++;  // a base class's field of the same name
+            for (const std::string& other : {name + "X", name.substr(0, name.size() - 1), std::string(1, name[0])}) {
+                CHECK(store.IndexOf(other) == scan(other));
+                absent += scan(other) < 0;
+            }
+        }
+        CHECK(store.IndexOf("") == -1);
+    };
+    const std::pair<const char*, FlightRole> order[] = {
+        {"ModuleEngines", FlightRole::Engines}, {"ModuleRCS", FlightRole::RCS}, {"ModuleControlSurface", FlightRole::ControlSurface},
+        {"ModuleLiftingSurface", FlightRole::LiftingSurface}, {"ModuleResourceIntake", FlightRole::Intake}, {"ModuleCommand", FlightRole::Command},
+        {"ModuleSAS", FlightRole::SAS}, {"ModuleGimbal", FlightRole::Gimbal}, {"ModuleReactionWheel", FlightRole::ReactionWheel}, {"BaseServo", FlightRole::Servo}};
+    std::map<FlightRole, int> roles;
+    std::string generic;
+    for (const ModuleClassInfo& cls : ModuleClasses()) {
+        const std::shared_ptr<PartModule> m = ModuleFactory::Create(cls);
+        if (!m) continue;
+        check(*m);
+        FlightRole want = FlightRole::None;
+        for (const auto& [name, role] : order)
+            if (want == FlightRole::None && cls.Is(name)) want = role;
+        if (want != FlightRole::None && !ModuleFactory::IsRegistered(cls.name)) {  // no C++ class of its own: a plain PartModule
+            generic += std::string(" ") + cls.name;
+            want = FlightRole::None;
+        }
+        CHECK_MESSAGE(m->Role() == want, cls.name);
+        CHECK(m->Role() == want);  // the stored answer
+        roles[want]++;
+    }
+    for (const auto& [name, role] : order) CHECK_MESSAGE(roles[role] > 0, name);
+    CHECK(hidden > 0);
+    MESSAGE("field names " << names << " (" << hidden << " hidden by a derived class's), absent names " << absent << "; engine classes " << roles[FlightRole::Engines]
+                           << ", servo classes " << roles[FlightRole::Servo] << ", classes without a role " << roles[FlightRole::None] << "; generic:" << generic);
 }
 
 TEST_CASE("WP-06 VesselModuleManager: order, activation, wrappers") {

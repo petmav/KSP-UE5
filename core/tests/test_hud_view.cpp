@@ -36,6 +36,7 @@
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/ui/flight_hud.hpp"
+#include "ksp/ui/hud_host.hpp"
 #include "ksp/unity/quaternion_native.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "kspcore/kspcore_c.h"
@@ -385,6 +386,7 @@ TEST_CASE("WP-UE-04 map view: OrbitRendererBase samples equal the Orbit evaluati
     Cmp cmp;
     size_t cases = 0, samples = 0, sampleMismatches = 0;
     std::string firstSample;
+    ui::NodeCaptions captions;  // one object over all cases: a text it wrongly kept would differ from the reference
     for (const auto& c : Reference()["map"]) {
         CelestialBody* body = env.sys->GetBodyByName(c["body"].get<std::string>());
         REQUIRE(body != nullptr);
@@ -410,6 +412,10 @@ TEST_CASE("WP-UE-04 map view: OrbitRendererBase samples equal the Orbit evaluati
             cmp.EqDoubleTol(Hd(r.st), c["st"], where + ".st", r.st);
             cmp.EqDoubleTol(Hd(r.end), c["end"], where + ".end", r.end);
             cmp.EqDoubleTol(Hd(r.itv), c["itv"], where + ".itv", r.itv);
+        }
+        for (int again = 0; again < 2; ++again) {
+            captions.Update(o);
+            CHECK(json({captions.ap, captions.pe, captions.an, captions.dn}) == json({c["ap"], c["pe"], c["an"], c["dn"]}));
         }
         json want = c;
         for (const char* k : {"id", "frame", "body", "inc", "e", "sma", "LAN", "argPe", "mEp", "epoch", "vel", "altitude", "Ei", "st", "end", "itv"}) want.erase(k);
