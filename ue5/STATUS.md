@@ -853,29 +853,30 @@ Assumptions about Unity (none of it is in the decompile):
 - Light: the prefab's colour and range, core's `enabled` and `intensity`; Unity's intensity 1 = the sun's 10 lux here; no inverse-square falloff, exponent 8.
 - Physics moves particles with the floating origin as `FloatingOrigin.setOffset` does (FloatingOrigin.cs:181-288). Ported as written: a system that FXPrefab registered and that also sits in a part's fx group is shifted twice per frame shift (lines 219-275), so it drifts by one extra shift against the body.
 
-### Test results (this worktree, merged with `origin/main` up to #85)
+### Test results (this worktree, merged with `origin/main` up to #93)
 
 | check | result |
 |---|---|
-| `core/run_tests.ps1 -Ci` (after the merge of #85) | 72 of 72 ctest entries pass |
-| unit binary `--order-by=rand -rs=11`, `-rs=27` (before the merge of #85) | 1205 of 1205 test cases pass in both |
-| `KspUe5.Effects.*` (Curves, Flight, Legacy, MissingAssets, WaveReader) | pass |
+| `core/run_tests.ps1 -Ci -Fresh` | 74 of 74 ctest entries pass |
+| unit binary `--order-by=rand -rs=11`, `-rs=27` | 1232 of 1232 test cases pass in both |
+| `KspUe5.Effects -Render` (Curves, Flight, Legacy, MissingAssets, WaveReader) | 5 of 5 pass |
+| `KspUe5.Scenery`, `KspUe5.Sky`, `KspUe5.Ocean`, all `-Render` | 5 of 5, 6 of 6, 1 of 1 pass. The first Scenery run crashed (access violation in core's Jolt mesh builder while placing the city colliders; 3.8 GB commit memory was free with two other editor test runs going); the rerun passed 5 of 5. Cause not confirmed |
 | `KspUe5.Effects.Legacy`, Kerbal X, 2601 frames | 134,000 row comparisons, 30,204 emitting, 133,808 new particles checked, 19,844 rate x lifetime checks, 103,041 node positions, 31,200 light rows, 14,633 flame and 3,251 trail direction checks, 0 mismatches; reload leaves no component |
 | `KspUe5.Effects.Curves` | synthetic curve and gradient checks plus 48 values computed by `Tools/shuriken_reference.py` from the prefab data: pass |
-| `KspUe5` (all, before the merge of #85) | `Slice.HeadlessParity` hash `2c4ae66445a41c81` unchanged. Two failures: `Parts.StockSweep` (needs the game copy, not run) and `Hud.FlightReadouts` ("0 -> 0 resource rows"; the same failure appears in the logs of other worktrees without these changes) |
+| `KspUe5` (all, before the merge of #85; not rerun after) | `Slice.HeadlessParity` hash `2c4ae66445a41c81` unchanged. Two failures: `Parts.StockSweep` (needs the game copy, not run) and `Hud.FlightReadouts` ("0 -> 0 resource rows"; the same failure appears in the logs of other worktrees without these changes) |
 
 Cost on the RTX 3090 machine, mean over the Kerbal X flight: simulation 0.10 ms, mesh building 0.13 to 0.44 ms per frame (the spread is between runs, with other builds running).
 
-The `.uasset` files of the three particle masters are regenerated: `M_KspParticleAdditive`, `M_KspParticleAlpha` (both gain a `Gain` parameter) and the new `M_KspParticleAdditiveSoft` (`KspCreateParticleMaterials.cpp`).
+Material assets changed here: `M_KspParticleAdditive`, `M_KspParticleAlpha` (both gain a `Gain` parameter) and the new `M_KspParticleAdditiveSoft` (`KspCreateParticleMaterials.cpp`). After the merge of #93 the whole `Content/Ksp/Materials` set was regenerated with `create_materials.ps1` and committed. The particle materials are unlit and sample no engine fog or haze, so #93 turning the aerial perspective off on Kerbin changes nothing for them; one rendered flight after the merge (130 m and 1.2 km) still shows the flames.
 
 ### Screenshots (`slice/shots/`, read one by one)
 
-Taken without a game copy, so parts are collider boxes. `fly.ps1` needs `-KspReducedModels=<repo>\core\tests\data` then: without the reduced models a part has no thrust transform, its plume sits on the part's root and points sideways. Also used: `-UseFixedTimeStep -FPS=50`; `-ShotFrame` accepts a list.
+Taken before the merge of #93 (water, ground, haze), without a game copy, so parts are collider boxes. `fly.ps1` needs `-KspReducedModels=<repo>\core\tests\data` then: without the reduced models a part has no thrust transform, its plume sits on the part's root and points sideways. Also used: `-UseFixedTimeStep -FPS=50`; `-ShotFrame` accepts a list.
 
 - `wpue16d_pad.png`: Kerbal X at ignition. An orange core flame and white booster flames below the engines, pointing down, about a third of the craft's height. The pad smoke cannot be told from the bright concrete.
 - `wpue16d_1km_after_booster_sep.png`: after the first booster pair left. The remaining flames point down; the dropped pair shows none. No dark squares or checkerboard.
 - `wpue16d_12km.png`: core engine only, orange flame down. A faint smoke trail can be made out lower left.
 - `wpue16d_poodle_vacuum.png`: 157 km, two short blue-white flames under the Poodle, no smoke.
-- `wpue16d_ariane5.png`: the core flame is there. **The two side boosters show no flame**: their flame and sparks are `MODEL_MULTI_PARTICLE` effects of `.mu` models, which need the game copy. Their smoke prefab cannot be seen in the picture.
+- `wpue16d_ariane5.png`: the core flame is there. **The two side boosters show no flame**: their flame and sparks are `MODEL_MULTI_PARTICLE` effects of `.mu` models, which need the game copy. Their smoke prefab (`fx_smokeTrail_veryLarge`) is simulated (a temporary log showed about 400 particles per booster, size 24 m, mean alpha 0.17, mean offset about 175 m below the emitter) but does not show in the picture; most likely it is behind the navball and toolbar. Not verified by eye.
 
-Open: the smoke trails are faint to invisible in every picture (core's alpha times the prefab's `_TintColor` is about 0.06 per particle); not compared with the game.
+Open: the smoke trails are faint to invisible in every picture (for the light trail, core's alpha times the prefab's `_TintColor` is about 0.06 per particle); not compared with the game.
