@@ -8900,3 +8900,11 @@ Not gated (ported, no test runs them): SetupMissionGame, SetupFlight, SetupCraft
 Not ported / not wired: PositionMobileLaunchPad; the craft validation behind `validateCraft`; `MissionSystem::Register()` is called by no host, and no host sets the new seams (`src/host/` and `ue5/` are outside this package). Without a registered MissionSystem (and without `spawnCraftVessel`) `ActionCreateVessel.Fire` behaves as before.
 
 Unverified: nothing here was compared with the running game.
+
+Verification (Windows, VS 2022 cl 14.44, origin/main `be73b9fa` merged):
+- `core/run_tests.ps1 -Fresh -Ci`: 67 of 67 ctest tests pass.
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,202 cases / 1,745,650 assertions, all pass, each.
+- `capi.flight_slice` state hash `2c4ae66445a41c81`, unchanged.
+- WSL `g++ -std=c++20 -fsyntax-only` over the 7 changed `.cpp` files: no error.
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (6 older cite mismatches on unchanged lines).
+- Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
