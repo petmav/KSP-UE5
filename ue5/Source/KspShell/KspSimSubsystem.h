@@ -11,7 +11,9 @@
 
 class AKspCamera;
 class ADirectionalLight;
+class FKspHudAssets;
 class FKspInputDevice;
+class SKspHud;
 class UKspPartAssets;
 class UKspTerrainView;
 class UKspSimSubsystem;
@@ -44,6 +46,9 @@ struct FKspSimTickFunction : public FTickFunction
  *   -KspReducedModels=<dir>      reduced model data for a game root whose .mu files are stubs (core/tests/data for the mirror)
  *   -KspKeys=<frame>:<key>,...   press a key at a sim frame and release it five frames later, as Slate key events (Unreal key names:
  *                               "-KspKeys=100:Z,100:T,110:SpaceBar" is full throttle, SAS, stage)
+ * The flight HUD (SKspHud, WP-UE-14) shows core's view-models of every presented frame; its clicks go back as core's commands and the
+ * pointer over it is the input frame's UI hover lock. cvar ksp.Hud 0 hides it.
+ *
  *   -KspShot=<png file>         take a screenshot at sim frame -KspShotFrame=<n> (default 300; later while shaders compile), then quit
  */
 UCLASS()
@@ -78,6 +83,8 @@ public:
 	double GetReanchorSeconds() const { return ReanchorSeconds; }
 	/** The camera; null before the first frame of a flight scene. */
 	const AKspCamera* GetCamera() const { return Camera; }
+	/** The flight HUD; null before the first presented frame of a sim. */
+	TSharedPtr<SKspHud> GetHud() const { return Hud; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
 	/** The terrain of the dominant body; null before the first quad arrives. */
@@ -112,11 +119,17 @@ private:
 	void UpdateSun();
 	void UpdateCamera();
 	void DrawMapOverlay();
+	void UpdateHud();
+	void RemoveHud();
+	void SubmitHudCommand(int32 Kind, int32 I0);
 
 	FKspSimTickFunction TickFunction;
 	TUniquePtr<FKspSim> Sim;
 	TSharedPtr<FKspInputDevice> InputDevice;
 	bool bHadFocus = true;
+	TSharedPtr<SKspHud> Hud;
+	/** The HUD is in the game viewport, with the cursor shown for its buttons. */
+	bool bHudInViewport = false;
 	FKspRenderAnchor Anchor;
 	/** Collider proxies per part id (they do not change while a part lives). */
 	TMap<uint32, TArray<FKspColliderProxy>> ColliderCache;

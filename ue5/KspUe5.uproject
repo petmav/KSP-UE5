@@ -11,6 +11,11 @@
 			"AdditionalDependencies": [ "Engine", "CoreUObject" ]
 		},
 		{
+			"Name": "KspUi",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "KspShell",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
