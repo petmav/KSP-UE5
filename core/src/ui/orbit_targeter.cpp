@@ -90,7 +90,7 @@ void UpdateTargetMarkers(const TargetMarkerInput& in, std::vector<TargetMarker>&
             out.push_back(std::move(m));
         };
         node(TargetMarkerKind::AscendingNode, ta1, ta2, true);
-        node(TargetMarkerKind::DescendingNode, std::fmod(ta1 + kPi, kPi * 2.0), std::fmod(ta2 + kPi, kPi * 2.0), false);
+        node(TargetMarkerKind::DescendingNode, std::fmod(ta1 + kPi, kPi * 2.0), std::fmod(ta2 + kPi, kPi * 2.0), false);  // std-math-ok: C# % on doubles is the exact IEEE fmod
     }
     if (in.targetIsVessel && sameBody && in.ref->PeApIntersects(*in.target, 10000.0)) {
         double ffp = 0.0, ffs = 0.0, sfp = 0.0, sfs = 0.0;
