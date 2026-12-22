@@ -9212,10 +9212,10 @@ Open:
 - Part's own events / fields are not in the part window (AimCamera / ResetCamera exist as camera commands).
 - SpawnCrew / ResumeNavigation.
 
-## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main up to `20e6a26b` merged)
+## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main `45e476b8` and #91's `d58bcff1` merged)
 
-Result: the 153-part flight costs **0.661 ms** per frame, before 1.373 ms; 457 parts 1.66 ms, before 3.42 ms; with the map open 0.804 ms, before
-2.689 ms. Every published value of every frame is the same as before, and the parity hash is still `2c4ae66445a41c81`. The recorded "+0.26 ms since
+Result: the 153-part flight costs **0.648 ms** per frame, before 1.332 ms; 457 parts 1.65 ms, before 3.43 ms; with the map open 0.815 ms, before
+2.721 ms. Every published value of every frame is the same as before, and the parity hash is still `2c4ae66445a41c81`. The recorded "+0.26 ms since
 #70" is #70 alone, 0.14 ms on this PC. Half of that was one table of sines computed again in every frame.
 
 ### Method
@@ -9271,26 +9271,29 @@ All changes are **exact**: the same bits come out. Nothing is approximate, nothi
 | map open: the four captions of each body are formatted when their values change | 0.078 (t), map only | the text depends on these three numbers only |
 | `FxHost::CollectLegacy` (#84): one short list instead of three hash maps per part | 0.039 | the same rows in the same order |
 
-With the map open the spline table counts 17 times (one line per body and vessel): the orbit lines went from 1,280 to 87 us.
+With the map open the spline table counts 17 times (one line per body and vessel): the orbit lines went from 1,280 to 90 us.
 
-Before / after, main `8288fd5a` (#88) against this branch with that main merged:
+Before / after, #91's tree `d58bcff1` (it contains main `45e476b8`) against the same tree with this branch:
 
 | case | before | range | after | range |
 |---|---|---|---|---|
-| PhysProf-M2, 153 parts, 8 rounds | 1.373 | 1.407 - 1.431 | **0.661** | 0.664 - 0.665 |
-| PhysProf-L2-AS, 457 parts, 6 rounds | 3.420 | 3.444 - 3.534 | **1.657** | 1.666 - 1.667 |
-| PhysProf-M2, map open from frame 200, 8 rounds | 2.689 | 2.694 - 2.712 | **0.804** | 0.807 - 0.807 |
+| PhysProf-M2, 153 parts, 8 rounds | 1.332 | 1.337 - 1.339 | **0.648** | 0.649 - 0.652 |
+| PhysProf-L2-AS, 457 parts, 6 rounds | 3.426 | 3.462 - 3.470 | **1.651** | 1.662 - 1.663 |
+| PhysProf-M2, map open from frame 200, 8 rounds | 2.721 | 2.744 - 2.745 | **0.815** | 0.818 - 0.819 |
 
-For 153 parts that is 4.0 % of the 16.7 ms of a frame, before 8.2 %. #86 and #89 were merged after these runs; they were not timed.
+For 153 parts that is 3.9 % of the 16.7 ms of a frame, before 8.0 %. The same comparison on main `8288fd5a`, before #86, #87, #89 and #91, gave 0.661, 1.657 and
+0.804 ms: these four cost nothing measurable (#87's burn and target views 0.4 us while there is neither a node nor a target).
 
 ### Gates
 
 - The digest mode of `frame_bench` hashes everything the C ABI publishes in every frame (snapshot, node details, terrain meshes, effects, HUD, orbit lines, staging,
-  conics, resources; `tools/perf/frame_digest.h`), over a flight with stagings and the map on and off. Main `8288fd5a` against this branch with that main merged: **all 8 hashes
+  conics, resources, burn and target; `tools/perf/frame_digest.h`), over a flight with stagings, maneuver nodes, a body target and the map on and off. `d58bcff1` against this branch with it merged: **all 9 hashes
   equal** for PhysProf-M2 (2,400 frames), PhysProf-L2-AS (1,800, 54 vessels at the end), and 1,000 frames each of Kerbal X, Ariane 5, Dynawing, Learstar A1,
   Super-Heavy Lander, Ravenspear Mk3, Stearwing A300 and Aeris 4A. Run by hand, not in CI: it needs an old build.
 - `unit` `test_modules.cpp`: the name index against a scan of the C# class table, for every module class (also absent and hidden names); `Role()` against the
-  C# base classes in that table.
+  C# base classes in that table. Every role must occur, so a role that `ClassifyFlightRole` forgets fails here.
+- `capi.docking` (#91): docking and grapple nodes are dispatched by role too (`FlightRole::DockingNode`, `GrappleNode`). Its output is the same, line for line, in both
+  builds. A module without a role runs through the whole chain instead of leaving it early, so a class that is added to the chain without a role still runs.
 - `unit` `test_hud_view.cpp` (WP-UE-04's gate, extended): every spline sample equals the unchanged `getPositionFromEccAnomalyWithSemiMinorAxis`; the kept
   captions against the Python reference, one object over all orbits.
 - The SoA kernel: WP-20d's gates (bit for bit the exact port, whole flights, C10).
@@ -9299,15 +9302,15 @@ For 153 parts that is 4.0 % of the 16.7 ms of a frame, before 8.2 %. #86 and #89
 
 | item | size | judgement |
 |---|---|---|
-| physics tick | 379 | FlightIntegrator about 125, the modules' FixedUpdate about 95; spread over many functions |
-| `FlightIntegrator.Update`, `VesselPrecalculate` and others in Update | 53 | real work, KSP does it per frame |
-| planetarium: orbits and rotations of 17 bodies | 47 | x87 sine and cosine, needed bit for bit |
+| physics tick | 382 | FlightIntegrator about 125, the modules' FixedUpdate about 95; spread over many functions |
+| `FlightIntegrator.Update`, `VesselPrecalculate` and others in Update | 54 | real work, KSP does it per frame |
+| planetarium: orbits and rotations of 17 bodies | 48 | x87 sine and cosine, needed bit for bit |
 | terrain quadtree | 29 | real work |
 | fields still found by name | about 20 | could keep an index per use; many places |
 | resource panel | 17 | about 5 of it formats rows that did not change: below the noise, left |
-| active orbit line with its captions | 15 | values change in flight |
+| active orbit line with its captions | 16 | values change in flight |
 | effects, snapshot half | 38 | 27 of it the legacy rows of #84: four strings copied per object and frame, though they hardly ever change |
-| map open: orbit lines / conics | 87 / 87 | 17 lines of 180 points; trajectories sampled again as the C# does |
+| map open: orbit lines / conics | 90 / 88 | 17 lines of 180 points; trajectories sampled again as the C# does |
 
 Open: `capi_flight_slice` still prints its wall time as "CPU time" (left alone, only the label is wrong). Not measured: Linux, a scene with several loaded vessels,
 physics warp. Nothing for the Unreal shell to do: the ABI did not change.
@@ -9317,12 +9320,15 @@ again on the way back. That is reasoned from the code; no test flies to another 
 
 ### Verification (Windows MSVC 14.44, all numbers from my own runs)
 
-- Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with main `20e6a26b`: 72 of 72 passed; build 710.0 s, test 186.2 s.
-- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,203 cases / 1,757,150 assertions, all pass, each.
+- Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with #91: 74 of 74 passed, `capi.docking` and `capi.flight_followups` among them;
+  build 406.9 s, test 208.6 s.
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,207 cases / 1,757,251 assertions, all pass, each.
 - `capi.flight_slice_twin` hash `2c4ae66445a41c81` (from the run's `final.hash`): unchanged.
 - WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the 12 changed `.cpp` files, also with the timers on, and `gcc -std=c11` over `frame_bench.c`: no error.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (19 older cite mismatches on unchanged lines).
-- An earlier fresh run on main `51171b63` had three failed unit runs, all `bad allocation` in terrain, HUD and wheel tests. The same binaries passed 70 of 70 in
-  the next run, and none of the test files needs more than 0.16 GB alone. The PC's commit limit (68 GB) is shared with six other agents and an Unreal Editor; that
-  it was reached is the likely cause, not a proven one.
+- Two runs before this one failed for lack of memory on the shared PC, not in a check: three unit runs with `bad allocation` (the same binaries passed 70 of 70 in
+  the next run), and one build with MSVC's C1060 "out of heap space" while three Unreal commandlets of another session held 34 GB and 8 GB were left.
+- **Not deterministic, and not from this branch:** `capi.flight_followups` (#91) prints one of two values for the semi-major axis 61 frames after the separation in orbit,
+  800,228.9 or 800,229.4 m. In 8 runs each, `d58bcff1` gave them 2 and 6 times, this branch 7 and 1; all other lines were equal. The test's tolerance covers both. The
+  cause was not looked for.
 - Not run: the Linux build and tests (CI does), Unreal, the game.
