@@ -1,7 +1,7 @@
-#include "KspSim.h"
+#include "KspView.h"
 
 #include "KspCoreBridge.h"
-#include "KspView.h"
+#include "KspSim.h"
 
 #include "kspcore/kspcore_view.h"
 
