@@ -571,6 +571,7 @@ struct GameHost::Impl::Flight {
     void Awake();
     void LaunchSetup();
     // PlayerLoop scripts
+    void ReadWarpInput();
     void FixedUpdateScript();
     void UpdateScript();
     void LateUpdateScript();
@@ -1505,6 +1506,16 @@ void GameHost::Impl::Flight::SyncMapObjects() {
 
 // ---- PlayerLoop scripts ---------------------------------------------------------------------------------------------------------
 
+// What TimeWarp reads of the input at the moment it runs (KeyBinding.GetKeyDown through the input device, InputLockManager.IsLocked): Update
+// and the autoWarpTo coroutine both look at the keys of the frame they run in
+void GameHost::Impl::Flight::ReadWarpInput() {
+    twEnv.TIME_WARP_INCREASE_down = GameSettings::TIME_WARP_INCREASE->GetKeyDown();
+    twEnv.TIME_WARP_DECREASE_down = GameSettings::TIME_WARP_DECREASE->GetKeyDown();
+    twEnv.TIME_WARP_STOP_down = GameSettings::TIME_WARP_STOP->GetKeyDown();
+    twEnv.MODIFIER_KEY_held = GameSettings::MODIFIER_KEY->GetKey();
+    twEnv.timewarpInputLocked = InputLockManager::IsLocked(ControlTypes::TIMEWARP);  // TimeWarp.cs:266
+}
+
 // FixedUpdate: Planetarium.FixedUpdate (seq 6) then the bubble's FixedUpdate (seq 7-291); the physics step is inside it
 // (tests/physics_bubble_fixture.hpp BubbleScene::Tick)
 void GameHost::Impl::Flight::FixedUpdateScript() {
@@ -1513,6 +1524,8 @@ void GameHost::Impl::Flight::FixedUpdateScript() {
     tw.FixedUpdate();  // TimeWarp.FixedUpdate (:405), trace seq 19
     bubble->FixedUpdate();
     if (deltaV) deltaV->FlightFixedUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:234
+    ReadWarpInput();
+    tw.ResumeAfterFixedUpdate();  // Unity's WaitForFixedUpdate pass, after the physics step: autoWarpTo (TimeWarp.cs:760, :804)
     ++im.fixedSteps;
     ++im.fixedStepsLast;
 }
@@ -1582,12 +1595,8 @@ void GameHost::Impl::Flight::UpdateScript() {
     ModuleDockingNode::TickAll();
     ModuleGrappleNode::TickAll();
     im.ApplyCommands();
-    // TimeWarp.Update (:255): the warp keys of this frame (KeyBinding.GetKeyDown through the input device)
-    twEnv.TIME_WARP_INCREASE_down = GameSettings::TIME_WARP_INCREASE->GetKeyDown();
-    twEnv.TIME_WARP_DECREASE_down = GameSettings::TIME_WARP_DECREASE->GetKeyDown();
-    twEnv.TIME_WARP_STOP_down = GameSettings::TIME_WARP_STOP->GetKeyDown();
-    twEnv.MODIFIER_KEY_held = GameSettings::MODIFIER_KEY->GetKey();
-    tw.Update();
+    ReadWarpInput();
+    tw.Update();  // TimeWarp.Update (:255)
     // FlightInputHandler.Update (:145: the key toggles); the bubble runs FixedUpdate itself
     fih.Update();
     if (switching) switching->Update();  // VesselSwitching.Update (VesselSwitching.cs:35)
@@ -1613,6 +1622,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
     // the same pass: StageManager's SortIconsSequence and cooldownSeparation (StageManager.cs:1150, :1308)
     if (stageManager) stageManager->Tick(static_cast<double>(Time::deltaTime));
+    tw.ResumeAfterUpdate();  // the same pass: autoWarpTo's `yield return null` (TimeWarp.cs:812), CancelAutoWarp's DelayedCallback (:729)
     models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
 }
 

@@ -20,9 +20,19 @@ if ((Test-Path $slice) -and (('KspUe5.Slice.HeadlessParity' -like "$Filter*") -o
     & $slice "$repo\core\testdata\GameData-mirror" "$repo\core\data" "$repo\core\tests\data" "$work\ksp\saves" `
         "$repo\analysis\physics\craft\PhysProf-M2.craft" "$repo\core\tests\data\c10_states.csv" "$work\final.hash" | Select-Object -Last 1
 }
+# The ctest twin of KspUe5.Slice.KerbalXToOrbit (ctest capi.kerbalx_orbit): the same scripted pilot flies the Kerbal X to orbit through the
+# C ABI and writes the final state hash and frame count to tests\capi_kerbalx_orbit_work\final.hash (about 30 s).
+$orbit = Join-Path $coreBuild 'tests\capi_kerbalx_orbit.exe'
+if ((Test-Path $orbit) -and ('KspUe5.Slice.KerbalXToOrbit' -like "$Filter*")) {
+    $repo = Split-Path -Parent $ProjRoot
+    $work = Join-Path $coreBuild 'tests\capi_kerbalx_orbit_work'
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    & $orbit "$repo\core\testdata\GameData-mirror" "$repo\core\data" "$repo\core\tests\data" "$work\ksp\saves" `
+        "$repo\harness\inputs\Ships\VAB\Kerbal X.craft" "$work\final.hash" | Select-Object -Last 1
+}
 $sw = [Diagnostics.Stopwatch]::StartNew()
 & $EditorCmd $Uproject "-ExecCmds=Automation RunTests $Filter; Quit" -unattended -nopause $(if ($Render) { '-RenderOffscreen' } else { '-nullrhi' }) -NoSound -NoSplash `
-    "-ReportExportPath=$report" "-abslog=$log" -log | Out-Null
+    "-ReportExportPath=$report" "-abslog=$log" $(Get-GameRootArgument) -log | Out-Null
 $rc = $LASTEXITCODE
 $secs = $sw.Elapsed.TotalSeconds
 Select-String -Path $log -Pattern 'Test Completed|Result=|Error:|kspcore build info|max per-frame jitter|level \d+: edge|state hash|world tick|TEST COMPLETE|Tests? (Passed|Failed)' |

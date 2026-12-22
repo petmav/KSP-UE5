@@ -356,6 +356,40 @@
 2026-12-22 23:38:58  headless automation tests                         33.7 s  rc=0
 2026-12-22 23:39:34  headless automation tests                         34.3 s  rc=0
 2026-12-22 23:39:55  fly Kerbal X.craft                                20.8 s  exit=0
+2026-12-23 05:10:39  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     789.0 s  rc=0
+2026-12-23 05:24:16  base KspUe5                                      803.4 s  rc=255
+2026-12-23 05:36:53  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     726.8 s  rc=6
+2026-12-23 05:38:48  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      83.6 s  rc=6
+2026-12-23 05:39:43  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      23.1 s  rc=6
+2026-12-23 05:42:59  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     165.0 s  rc=0
+2026-12-23 05:43:17  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     168.9 s  rc=0
+2026-12-23 05:45:00  ours1 KspUe5.FlightScreen                        120.8 s  rc=255
+2026-12-23 05:45:01  ours1 KspUe5.FlightScreen                        103.1 s  rc=255
+2026-12-23 05:45:24  ours1 KspUe5.Hud.FlightReadouts                   23.0 s  rc=0
+2026-12-23 05:45:45  ours1 KspUe5.Map.Flight                           20.3 s  rc=0
+2026-12-23 05:49:50  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      87.8 s  rc=0
+2026-12-23 05:52:22  ours2 KspUe5.FlightScreen                        151.2 s  rc=0
+2026-12-23 05:59:33  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     226.1 s  rc=0
+2026-12-23 05:59:54  ours2 KspUe5.Map.Flight                          451.1 s  rc=-1
+2026-12-23 06:08:09  pics KspUe5.FlightScreen                         516.3 s  rc=0
+2026-12-23 06:11:11  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      38.0 s  rc=0
+2026-12-23 06:17:41  pics2 KspUe5.FlightScreen                        389.3 s  rc=0
+2026-12-23 02:31:16  build KspUe5Editor Development                    94.9 s  rc=5
+2026-12-23 02:49:48  build KspUe5Editor Development                    69.9 s  rc=5
+2026-12-23 02:53:44  build KspUe5Editor Development -Module=KspCoreBridge     214.7 s  rc=0
+2026-12-23 03:21:08  build KspUe5Editor Development -Module=KspShell   1,624.2 s  rc=0
+2026-12-23 03:23:41  build KspUe5Editor Development -Module=KspUi     151.6 s  rc=0
+2026-12-23 03:32:13  build KspUe5Editor Development -Module=KspUe5     512.4 s  rc=0
+2026-12-23 03:37:52  build KspUe5Editor Development -Module=KspUe5Editor     338.5 s  rc=0
+2026-12-23 03:56:00  headless automation tests                        430.3 s  rc=255
+2026-12-23 04:09:32  build KspUe5Editor Development -Module=KspUe5     769.0 s  rc=0
+2026-12-23 04:18:39  headless automation tests                         89.6 s  rc=0
+2026-12-23 04:42:41  build KspUe5Editor Development -Module=KspCoreBridge      66.4 s  rc=0
+2026-12-23 04:42:44  build KspUe5Editor Development -Module=KspShell       2.5 s  rc=0
+2026-12-23 04:42:47  build KspUe5Editor Development -Module=KspUi       2.5 s  rc=0
+2026-12-23 04:42:53  build KspUe5Editor Development -Module=KspUe5       6.4 s  rc=0
+2026-12-23 04:42:56  build KspUe5Editor Development -Module=KspUe5Editor       2.4 s  rc=0
+2026-12-23 06:51:58  headless automation tests                      1,940.8 s  rc=0
 2026-12-23 03:36:08  build KspUe5Editor Development                 1,349.8 s  rc=5
 2026-12-23 03:40:16  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      98.6 s  rc=6
 2026-12-23 03:41:20  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      37.4 s  rc=0
@@ -392,3 +426,12 @@
 2026-12-23 05:25:19  wpue11c_full                                     783.5 s  rc=255
 2026-12-23 05:42:20  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     129.1 s  rc=0
 2026-12-23 05:47:53  wpue11c_full                                     320.0 s  rc=255
+2026-12-23 06:31:09  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     528.4 s  rc=-1
+2026-12-23 06:44:35  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     774.5 s  rc=0
+2026-12-23 07:09:24  merged KspUe5.FlightScreen                     1,488.0 s  rc=0
+2026-12-23 07:11:42  wpue14b_full                                     113.2 s  rc=3
+2026-12-23 07:14:59  wpue14b_full2                                    157.8 s  rc=255
+2026-12-23 07:16:16  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      61.3 s  rc=0
+2026-12-23 07:17:02  mut KspUe5.FlightScreen                           45.9 s  rc=255
+2026-12-23 07:17:49  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      22.0 s  rc=0
+2026-12-23 07:20:42  wpue14b_full3                                    160.4 s  rc=255

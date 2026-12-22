@@ -13,6 +13,7 @@
 class AKspCamera;
 class FKspHudAssets;
 class FKspInputDevice;
+class FKspPartWindowHost;
 class SKspHud;
 class UKspEffectsView;
 class SKspMapView;
@@ -105,6 +106,8 @@ public:
 	TSharedPtr<SKspHud> GetHud() const { return Hud; }
 	/** The map view's lines, nodes and gizmo (WP-UE-15); null until the map was shown once. */
 	TSharedPtr<SKspMapView> GetMapView() const { return Map; }
+	/** The part action window (WP-UE-14b); null without a sim. */
+	FKspPartWindowHost* GetPartWindow() const { return PartWindow.Get(); }
 	/** Seconds spent updating the map view over the frames that showed it, and those frames. */
 	double GetMapSeconds() const { return MapSeconds; }
 	int64 GetMapFrames() const { return MapFrames; }
@@ -165,6 +168,7 @@ private:
 	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
 	void UpdateMap();
+	void SendBodyOrbitRatios();
 	void CycleMapFocus(const FKspInputFrame& Input);
 	void RemoveMap();
 	void SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D0);
@@ -179,12 +183,13 @@ private:
 	TSharedPtr<SKspHud> Hud;
 	/** The HUD is in the game viewport, with the cursor shown for its buttons. */
 	bool bHudInViewport = false;
+	TSharedPtr<FKspPartWindowHost> PartWindow;
 	TSharedPtr<SKspMapView> Map;
 	bool bMapInViewport = false;
 	double MapSeconds = 0.0;
 	double HudSeconds = 0.0;
 	int64 MapFrames = 0;
-	/** The real delta of the frame being placed (the map's opacity ramp, the effects' particle time). */
+	/** The real delta of the frame being placed (the effects' particle time). */
 	double FrameDt = 0.0;
 	FKspRenderAnchor Anchor;
 	/** Collider proxies per part id (they do not change while a part lives). */

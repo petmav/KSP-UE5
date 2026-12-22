@@ -376,6 +376,15 @@ add_test(NAME capi.docking
                  "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 4A.craft"
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/ComSat Lx.craft")
 set_tests_properties(capi.docking PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-14c: "warp to" the maneuver node: speeds up, slows down by itself before the burn, ends on the player's keys
+add_executable(capi_warp_to capi/capi_warp_to.c)
+target_include_directories(capi_warp_to PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_warp_to PRIVATE kspcore)
+set(_warp_to_work ${CMAKE_CURRENT_BINARY_DIR}/capi_warp_to_work)
+add_test(NAME capi.warp_to
+         COMMAND capi_warp_to ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_warp_to_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.warp_to PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
 # against the C++ view-models bit for bit
 add_executable(capi_view capi/capi_view.c capi/hud_probe.cpp)
@@ -679,3 +688,18 @@ ksp_golden_gate(capture.deltav_stages deltav_stages GOLDEN ${KSP_CAPTURES2_DIR}/
                 TOL ${KSP_CAPTURE_TOL} TABLES stages,totals,parts
                 DROP_COLUMNS "totals:calc_events"
                 COLUMNS "parts:craft_id,part_index,part,decoupleStage,activationStage,isEngine")
+
+# WP-UE-18: the Kerbal X flown from the pad to orbit by a scripted pilot (capi/kerbalx_pilot.h) that reads only the snapshot and the HUD
+# views and acts only through keys; writes the final state hash for the Unreal twin (KspUe5.Slice.KerbalXToOrbit).
+add_executable(capi_kerbalx_orbit capi/capi_kerbalx_orbit.c)
+target_include_directories(capi_kerbalx_orbit PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_kerbalx_orbit PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_kerbalx_orbit PRIVATE m)
+endif()
+set(_orbit_work ${CMAKE_CURRENT_BINARY_DIR}/capi_kerbalx_orbit_work)
+file(MAKE_DIRECTORY ${_orbit_work})
+add_test(NAME capi.kerbalx_orbit
+         COMMAND capi_kerbalx_orbit ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_orbit_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_orbit_work}/final.hash)
+set_tests_properties(capi.kerbalx_orbit PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
