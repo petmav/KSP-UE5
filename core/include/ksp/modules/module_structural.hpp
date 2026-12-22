@@ -38,6 +38,10 @@ struct StructuralModelHooks {
     std::function<bool(Part&, const std::string&)> modelTransformActive;     // transform.gameObject.activeSelf
     std::function<void(Part&, const std::string&, bool)> setModelTransformActive;  // transform.gameObject.SetActive(value)
     std::function<Vector3f(Part&)> partColliderBoundsSize;                  // base.part.collider.bounds.size
+    // WP-UE-10: transform.parent = newParent.transform (the world pose stays), and the part whose root object transform.parent is (null: another transform,
+    // the usual case: a model transform hangs below the part's "model" child)
+    std::function<void(Part&, const std::string&, Part& newParent)> setModelTransformParent;
+    std::function<Part*(Part&, const std::string&)> modelTransformParentPart;
 };
 inline StructuralModelHooks& StructuralModel() {
     static StructuralModelHooks h;
@@ -275,6 +279,11 @@ public:
         std::function<void(Part&)> setJoint;           // SetJoint (:278, ConfigurableJoint)
         std::function<void(Part&)> unsetJoint;         // UnsetJoint (:293)
         std::function<std::optional<float>(Part&)> initialHeightFromModel;  // Vector3.Distance(anchor.position, towerStretch.position)
+        // WP-UE-10: the tower transforms of a landed clamp (:220-234: towerStretch.localScale, towerPivot / anchor rotation, anchor position) and the
+        // decouple animation: set up (:187-196), rewound (:247) or at its end (:254) in OnStart, played by Release (:361-365)
+        std::function<void(Part&, LaunchClamp&)> poseTower;
+        enum class DecoupleAnimation { Setup, Start, End, Play };
+        std::function<void(Part&, LaunchClamp&, DecoupleAnimation)> decoupleAnimation;
     };
     static inline Hooks hooks;
 

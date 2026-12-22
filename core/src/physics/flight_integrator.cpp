@@ -22,6 +22,7 @@
 #include "ksp/physics/physical_object.hpp"
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/unity/matrix_native.hpp"
+#include "ksp/vessel/flight_scene.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp::physics {
@@ -83,6 +84,7 @@ void StartVesselInFlight(Vessel& vessel) {
     std::vector<Part*> fresh;
     for (Part* p : parts)
         if (p != nullptr && !p->fields.started) fresh.push_back(p);
+    if (!fresh.empty() && FlightScene::hooks.beforePartsStart) FlightScene::hooks.beforePartsStart(vessel);
     const std::optional<VesselSituations> situation(vessel.situation);
     for (Part* p : fresh) p->ModulesOnStart(p->GetModuleStartState(false, true, situation));  // Part.cs:1727
     StartPartsInFlight(vessel);
@@ -90,6 +92,7 @@ void StartVesselInFlight(Vessel& vessel) {
     for (Part* p : fresh)
         for (size_t i = 0; i < p->Modules().Count(); ++i)
             if (auto* j = dynamic_cast<ModuleJettison*>(p->Modules().GetModule(i))) j->LateUpdate();
+    if (!fresh.empty() && FlightScene::hooks.afterPartsStart) FlightScene::hooks.afterPartsStart(vessel);
 }
 
 FlightIntegrator::FlightIntegrator(Vessel& v) {

@@ -194,15 +194,42 @@ typedef struct kspcore_part_state {
     float reserved0;
 } kspcore_part_state;
 
-/* A re-posed local transform below a part (a gimbal, an animation, a wheel): sparse list. Reserved until WP-UE-16 / the animation
- * packages: node_count is 0 now. */
+/* The model state of the loaded parts (WP-UE-10): the transforms of a part's model whose state differs from the part type's default,
+ * which is the rig of kspcore_game_part_rig_node(model_id, ...) with every node active. Rules:
+ *   - The list is complete every frame. A node that is not in it is at its default pose and visible; so a node that left the list
+ *     since the last frame goes back to the default. A part in its default state has no entry at all.
+ *   - Entries are grouped by part (in the order of `parts`) and ascending by node inside a part.
+ *   - `local_position` / `local_rotation` are the node's local transform (Unity's localPosition / localRotation: relative to the rig
+ *     parent, node 0 relative to the part transform), ready to replace the default ones. The poses of the nodes below follow from the
+ *     hierarchy: a child of a moved node is only listed when its own local transform changed too.
+ *   - KSPCORE_NODE_HIDDEN: do not draw this node's own meshes. Every hidden node is listed, also the ones that are hidden because a
+ *     GameObject above them is inactive, so the shell needs no walk up the tree. The transform is still valid (a visible effect may
+ *     hang on it in KSP only when the object is active: nothing below a hidden node is ever visible).
+ *   - KSPCORE_NODE_SCALED / KSPCORE_NODE_REPARENTED: the entry has a kspcore_node_detail (kspcore_node_details below) with the local
+ *     scale, and the part the transform rides on now (an engine shroud belongs to the part below it once the vessel is in flight).
+ * `node` holds the rig node number in its low 24 bits and the flags in the high 8. It lies in what was the struct's tail padding:
+ * the size and the offsets of the older fields are unchanged. `node_name` is the rig node's name (not unique: use `node`). */
+#define KSPCORE_NODE_HIDDEN 0x01000000u
+#define KSPCORE_NODE_SCALED 0x02000000u
+#define KSPCORE_NODE_REPARENTED 0x04000000u
+#define KSPCORE_NODE_INDEX(node) ((int32_t)((node) & 0x00ffffffu))
 typedef struct kspcore_node_pose {
     uint32_t struct_size;
     uint32_t part_id;
     const char* node_name;
     float local_position[3];
     float local_rotation[4];
+    uint32_t node; /* KSPCORE_NODE_INDEX | KSPCORE_NODE_* */
 } kspcore_node_pose;
+
+/* The rest of a node's state, for the few entries that have the SCALED or the REPARENTED flag. In the order of `nodes`: a consumer that
+ * walks `nodes` takes the next detail whenever one of the two flags is set. */
+typedef struct kspcore_node_detail {
+    uint32_t struct_size;
+    uint32_t pose_index;     /* index into kspcore_snapshot_view.nodes */
+    float local_scale[3];    /* Unity's localScale (the default scale when only REPARENTED is set) */
+    uint32_t parent_part_id; /* REPARENTED: the pose is relative to the transform of this part (kspcore_part_state.id); else 0 */
+} kspcore_node_detail;
 
 /* Sparse FX parameter (engine power, throttle-driven scale / volume / pitch). Reserved until WP-UE-16: fx_count is 0 now. */
 typedef struct kspcore_fx_param {
@@ -290,6 +317,10 @@ typedef struct kspcore_snapshot_view {
 /* The snapshot of the frame just run (the state before the first frame when no frame ran). NULL without a sim. Not a copy: valid
  * until the next kspcore_frame. */
 const kspcore_snapshot_view* kspcore_snapshot(kspcore_sim* sim);
+
+/* The kspcore_node_detail list of the current snapshot: returns the count and sets `*out` (NULL when there is none). Same life time as
+ * the snapshot. */
+size_t kspcore_node_details(kspcore_sim* sim, const kspcore_node_detail** out);
 
 /* State hash for the parity gates (DESIGN 1.5): FNV-1a 64 over the bytes of the snapshot's frame (ut, frame_count, fixed_steps),
  * then every body (id, position, rotation), vessel (flags, situation, com, root pose) and part (model_id, position, rotation) in list

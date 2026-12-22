@@ -25,6 +25,8 @@
 
 namespace ksp {
 
+class Vessel;
+
 struct FlightScene {
     struct Hooks {
         std::function<void()> afterPrecalc;        // between seq 7-9 and 15 (nothing of the 19a set runs there)
@@ -33,6 +35,9 @@ struct FlightScene {
         // Update, between FlightGlobals.Update (332) and Vessel.Update (578): Part.Update / ModulesOnUpdate (ModuleRCS.Update) and
         // FlightIntegrator.Update (WP-20d; PHYSICS-ENGINE-REVIEW.md 1.2's Update group)
         std::function<void()> beforeVesselUpdate;
+        // WP-UE-10: around Part.Start of a vessel's fresh parts (StartVesselInFlight, Part.cs:1663): before the first OnStart (a host gives the parts what
+        // their modules look up: the model transforms), and after the last OnStartFinished
+        std::function<void(Vessel&)> beforePartsStart, afterPartsStart;
     };
     static inline Hooks hooks;
 

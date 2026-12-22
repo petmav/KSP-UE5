@@ -84,6 +84,8 @@ struct PartModelRenderer {
 class EffectList;
 class FXGroup;
 
+class PartModel;
+
 class Part : public PartPrefab {
 public:
     Part();
@@ -143,6 +145,9 @@ public:
     Delegate<void()> OnEditorDetach = Delegate<void()>::Static(&Part::NoCallback);
     Delegate<void()> OnEditorDestroy = Delegate<void()>::Static(&Part::NoCallback);
     bool hasRigidbody = false;                     // `rb != null` (the Rigidbody itself is the physics engine's)
+    // WP-UE-10: the GameObject hierarchy below this instance's transform (ksp/parts/part_model.hpp), made by the host's model source on first use
+    // (ksp/host/part_model_host.hpp); null without one and on prefabs. Instantiate leaves the clone's empty: it gets its own.
+    std::shared_ptr<PartModel> model;
     // renderers of the model (PartGeometryUtil input); empty without a model reader
     std::vector<PartModelRenderer> modelRenderers;
     std::vector<Bounds> colliderBounds;            // FindModelComponents<Collider> bounds

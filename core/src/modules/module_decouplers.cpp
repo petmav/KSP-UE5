@@ -336,8 +336,11 @@ void ModuleAnchoredDecoupler::OnStart(StartState state) {
     ModuleDecouplerBase::OnStart(state);
     Part* p = PartOf();
     if (p->fields.stagingIcon && p->fields.stagingIcon->empty() && Get<bool>("overrideStagingIconIfBlank")) p->fields.stagingIcon = std::string("DECOUPLER_HOR");
-    // anchor = FindModelTransform(anchorName); `if (isDecoupled) anchor.gameObject.SetActive(false)`: the model's
-    if (Get<bool>("isDecoupled")) Events()["Decouple"]->active = false;
+    // :25-30 anchor = FindModelTransform(anchorName); a decoupled part's anchor is gone (it left with the other part)
+    if (Get<bool>("isDecoupled")) {
+        if (StructuralModel().setModelTransformActive) StructuralModel().setModelTransformActive(*p, Get<std::string>("anchorName"), false);
+        Events()["Decouple"]->active = false;
+    }
 }
 
 // ModuleAnchoredDecoupler.cs:33
@@ -350,9 +353,11 @@ void ModuleAnchoredDecoupler::OnDecouple() {
     ModuleDecouplerBase::OnDecouple();
     Part* p = PartOf();
     if (explosiveNode != nullptr && explosiveNode->attachedPart != nullptr) {
-        if (fxFound)  // if (fx != null) fx.Burst(); (anchor.parent = otherPart.transform: model)
+        if (fxFound)  // if (fx != null) fx.Burst();
             if (FXGroup* g = p->FindFXGroup(Get<std::string>("fxGroupName"))) g->Burst();
         otherPart = explosiveNode->attachedPart;
+        // :51-54 `if (anchor != null) anchor.parent = otherPart.transform`
+        if (StructuralModel().setModelTransformParent) StructuralModel().setModelTransformParent(*p, Get<std::string>("anchorName"), *otherPart);
         if (otherPart == p->parent) p->decouple();
         else otherPart->decouple();
     }
