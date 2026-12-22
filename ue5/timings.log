@@ -290,3 +290,5 @@
 2026-12-22 21:05:43  effects tests                                     71.6 s  rc=0
 2026-12-22 21:09:44  all headless automation tests                    118.7 s  rc=255
 2026-12-22 21:12:10  sky tests rendered                                65.1 s  rc=0
+2026-12-22 21:27:19  fly Ariane 5.craft                                27.5 s  exit=0
+2026-12-22 21:27:41  fly Ariane 5.craft                                21.7 s  exit=0

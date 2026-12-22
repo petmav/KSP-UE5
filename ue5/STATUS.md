@@ -628,7 +628,7 @@ cubemap and the two `Texture2DArray`s of the ultra-quality PQS atlas (not decode
 
 Approximations: the particle shaders are stand-ins; Unity's particle integration and billboards are reimplemented; the Krakensbane frame velocity is estimated from the active vessel's motion; UE clamps the pitch multiplier to its configured range; random numbers are not Unity's.
 
-Not there: `fx_*` legacy particles and `PREFAB_PARTICLE` effects (Unity Resources / `squadcorefx.ksp`), so most older engines show no plume. No screenshots: the data in this repository draws no plume (empty effect models), and nothing was rendered from the game copy.
+Not there: `fx_*` legacy particles and `PREFAB_PARTICLE` effects (Unity Resources / `squadcorefx.ksp`), so most older engines show no plume. **No plume has been seen on screen yet** (see Screenshots).
 
 ### Test results (this worktree, Development Editor, on the merge with `origin/main` incl. #75 and #77)
 
