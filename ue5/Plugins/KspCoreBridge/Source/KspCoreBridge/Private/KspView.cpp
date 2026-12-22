@@ -4,6 +4,7 @@
 #include "KspSim.h"
 
 #include "kspcore/kspcore_camera.h"
+#include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_view.h"
 
 static_assert(KspMarker::Count == KSPCORE_MARKER_COUNT && KspMarker::Prograde == KSPCORE_MARKER_PROGRADE &&
@@ -17,6 +18,24 @@ static_assert(KspCommand::CycleSpeedMode == KSPCORE_CMD_CYCLE_SPEED_MODE && KspC
 	"KspCommand mirrors KSPCORE_CMD_* of the view domain");
 static_assert(KspCommand::SasMode == KSPCORE_CMD_SAS_MODE && KspCommand::MapSetTarget == KSPCORE_CMD_MAP_SET_TARGET,
 	"KspCommand mirrors KSPCORE_CMD_* of the frame and camera domains");
+static_assert(KspCommand::SetActiveVessel == KSPCORE_CMD_SET_ACTIVE_VESSEL && KspCommand::SetTargetVessel == KSPCORE_CMD_SET_TARGET_VESSEL &&
+	KspCommand::SetTargetBody == KSPCORE_CMD_SET_TARGET_BODY && KspCommand::ClearTarget == KSPCORE_CMD_CLEAR_TARGET &&
+	KspCommand::BurnPercent == KSPCORE_CMD_BURN_PERCENT && KspCommand::BurnExtended == KSPCORE_CMD_BURN_EXTENDED &&
+	KspCommand::BurnDismiss == KSPCORE_CMD_BURN_DISMISS && KspCommand::WarpToManeuver == KSPCORE_CMD_WARP_TO_MANEUVER &&
+	KspCommand::MapFilterToggle == KSPCORE_CMD_MAP_FILTER_TOGGLE && KspCommand::MapFilterSolo == KSPCORE_CMD_MAP_FILTER_SOLO,
+	"KspCommand mirrors KSPCORE_CMD_* (WP-UE-04c, WP-UE-02d)");
+static_assert(KspMapFilter::Debris == KSPCORE_FILTER_DEBRIS && KspMapFilter::Unknown == KSPCORE_FILTER_UNKNOWN &&
+	KspMapFilter::SpaceObjects == KSPCORE_FILTER_SPACE_OBJECTS && KspMapFilter::Probes == KSPCORE_FILTER_PROBES &&
+	KspMapFilter::Rovers == KSPCORE_FILTER_ROVERS && KspMapFilter::Landers == KSPCORE_FILTER_LANDERS && KspMapFilter::Ships == KSPCORE_FILTER_SHIPS &&
+	KspMapFilter::Stations == KSPCORE_FILTER_STATIONS && KspMapFilter::Bases == KSPCORE_FILTER_BASES && KspMapFilter::Evas == KSPCORE_FILTER_EVAS &&
+	KspMapFilter::Flags == KSPCORE_FILTER_FLAGS && KspMapFilter::Planes == KSPCORE_FILTER_PLANES && KspMapFilter::Relays == KSPCORE_FILTER_RELAYS &&
+	KspMapFilter::DeployedScience == KSPCORE_FILTER_DEPLOYED_SCIENCE, "KspMapFilter mirrors KSPCORE_FILTER_*");
+static_assert(KspTargetMarker::AscendingNode == KSPCORE_TARGET_ASCENDING_NODE && KspTargetMarker::DescendingNode == KSPCORE_TARGET_DESCENDING_NODE &&
+	KspTargetMarker::Intersect1Own == KSPCORE_TARGET_INTERSECT1_OWN && KspTargetMarker::Intersect1Target == KSPCORE_TARGET_INTERSECT1_TARGET &&
+	KspTargetMarker::Intersect2Own == KSPCORE_TARGET_INTERSECT2_OWN && KspTargetMarker::Intersect2Target == KSPCORE_TARGET_INTERSECT2_TARGET &&
+	KspTargetMarker::ApproachOwn == KSPCORE_TARGET_APPROACH_OWN && KspTargetMarker::ApproachTarget == KSPCORE_TARGET_APPROACH_TARGET,
+	"KspTargetMarker mirrors KSPCORE_TARGET_*");
+static_assert(KspPartItem::Event == KSPCORE_PART_ITEM_EVENT && KspPartItem::Field == KSPCORE_PART_ITEM_FIELD, "KspPartItem mirrors KSPCORE_PART_ITEM_*");
 static_assert(KspPatchNode::Ap == KSPCORE_PATCH_NODE_AP && KspPatchNode::Pe == KSPCORE_PATCH_NODE_PE && KspPatchNode::End == KSPCORE_PATCH_NODE_END &&
 	KspPatchNode::RefBody == KSPCORE_PATCH_NODE_REF_BODY, "KspPatchNode mirrors KSPCORE_PATCH_NODE_*");
 
@@ -149,6 +168,39 @@ void FKspSim::ReadHud(FKspHudData& Out) const
 		V.SasUsable = F->sas_usable;
 		V.SasLit = F->sas_lit;
 	}
+	if (const kspcore_burn_view* B = kspcore_view_burn(Handle); B && B->valid)
+	{
+		FKspBurnView& V = Out.Burn;
+		V.bValid = true;
+		V.bShown = B->shown != 0;
+		V.GaugeValue = B->gauge_value;
+		V.GaugeMax = B->gauge_max;
+		V.bRedGauge = B->red_gauge_active != 0;
+		V.RedGaugeValue = B->red_gauge_value;
+		V.RedGaugeMax = B->red_gauge_max;
+		V.bStartBurnShown = B->start_burn_shown != 0;
+		V.bBurnBeforeShown = B->burn_before_shown != 0;
+		V.bPercentButtonsEnabled = B->percent_buttons_enabled != 0;
+		V.bAcceptShown = B->accept_shown != 0;
+		V.bDismissShown = B->dismiss_shown != 0;
+		V.bDismissEnabled = B->dismiss_enabled != 0;
+		V.bWarpToEnabled = B->warp_to_enabled != 0;
+		V.BurnBeforePercent = B->burn_before_percent;
+		V.PercentText = Utf8(B->percent_text);
+		V.BurnTimeText = Utf8(B->burn_time_text);
+		V.NodeTimeText = Utf8(B->node_time_text);
+		V.StartBurnText = Utf8(B->start_burn_text);
+		for (uint32 I = 0; I < B->marker_count; ++I)
+		{
+			const kspcore_burn_stage_marker& M = Element(B->markers, I);
+			V.Markers.Add({ M.stage, M.value, M.max_value, M.offset_marker != 0, Utf8(M.label) });
+		}
+	}
+	if (const kspcore_target_view* T = kspcore_view_target(Handle); T && T->valid)
+	{
+		Out.bMapView = CameraView.bValid && CameraView.bMapValid;
+		Out.MapFilter = T->map_filter;
+	}
 	const kspcore_resource_row* Rows = nullptr;
 	const uint32 RowCount = kspcore_view_resources(Handle, &Rows);
 	for (uint32 I = 0; I < RowCount; ++I)
@@ -206,6 +258,10 @@ void FKspSim::ReadMap(FKspMapData& Out) const
 		D.PeCaption = Utf8(O.pe_caption);
 		D.CaptionLine1 = Utf8(O.caption_line1);
 		D.CaptionLine2 = Utf8(O.caption_line2);
+		D.bLineActive = O.line_active != 0;
+		D.LineOpacity = O.line_opacity;
+		D.bOpacityKnown = O.opacity_known != 0;
+		D.bIconVisible = O.icon_visible != 0;
 	}
 	const kspcore_patch_view* Patches = nullptr;
 	const uint32 PatchCount = kspcore_view_patches(Handle, &Patches);
@@ -246,6 +302,26 @@ void FKspSim::ReadMap(FKspMapData& Out) const
 		D.BurnDv = M.burn_dv;
 		D.TimeTo = M.time_to;
 	}
+	if (const kspcore_target_view* T = kspcore_view_target(Handle); T && T->valid)
+	{
+		Out.Target.bValid = true;
+		Out.Target.VesselId = T->target_vessel_id;
+		Out.Target.BodyId = T->target_body_id;
+		Out.Target.MapFilter = T->map_filter;
+		for (uint32 I = 0; I < T->marker_count; ++I)
+		{
+			const kspcore_target_marker& M = Element(T->markers, I);
+			FKspTargetMarkerView& D = Out.Target.Markers.AddDefaulted_GetRef();
+			D.Kind = M.kind;
+			D.Position = Vec3(M.pos);
+			D.LineEnd = Vec3(M.pos2);
+			D.bLine = M.line != 0;
+			D.Text[0] = Utf8(M.header);
+			D.Text[1] = Utf8(M.line1);
+			D.Text[2] = Utf8(M.line2);
+			D.Text[3] = Utf8(M.line3);
+		}
+	}
 	const char* Names[512];
 	const size_t Count = FMath::Min<size_t>(kspcore_camera_map_targets(Handle, Names, UE_ARRAY_COUNT(Names)), UE_ARRAY_COUNT(Names));
 	for (size_t I = 0; I < Count; ++I)
@@ -260,4 +336,108 @@ void FKspSim::ReadMap(FKspMapData& Out) const
 		Out.TargetIndex = Info.map_target_index;
 		Out.CameraDistance = Info.map_distance;
 	}
+}
+
+void FKspSim::ReadPartWindow(uint32 PartId, TArray<FKspPartWindowItem>& Out) const
+{
+	Out.Reset();
+	if (!Handle)
+	{
+		return;
+	}
+	FKspFpGuard Guard;
+	TArray<kspcore_part_window_item> Items;
+	Items.SetNumZeroed(int32(kspcore_part_window(Handle, PartId, nullptr, 0)));
+	// the strings live until the next call: this one writes them all
+	const int32 Count = Items.IsEmpty() ? 0 : FMath::Min(Items.Num(), int32(kspcore_part_window(Handle, PartId, Items.GetData(), Items.Num())));
+	for (int32 I = 0; I < Count; ++I)
+	{
+		const kspcore_part_window_item& Item = Items[I];
+		FKspPartWindowItem& D = Out.AddDefaulted_GetRef();
+		D.Kind = Item.kind;
+		D.ModuleIndex = Item.module_index;
+		D.ModuleName = Utf8(Item.module_name);
+		D.Name = Utf8(Item.name);
+		D.GuiName = Utf8(Item.gui_name);
+		D.GroupName = Utf8(Item.group_name);
+		D.GroupTitle = Utf8(Item.group_title);
+		D.bGroupCollapsed = (Item.flags & KSPCORE_PART_ITEM_GROUP_COLLAPSED) != 0;
+		D.ValueText = Utf8(Item.value_text);
+		D.Control = Utf8(Item.control);
+	}
+}
+
+void FKspSim::PressPartEvent(uint32 PartId, int32 ModuleIndex, const FString& EventName)
+{
+	if (!Handle)
+	{
+		return;
+	}
+	const FTCHARToUTF8 Name(*EventName);
+	kspcore_command Command;
+	FMemory::Memzero(Command);
+	Command.struct_size = sizeof(Command);
+	Command.kind = KSPCORE_CMD_PART_EVENT;
+	Command.i0 = int32(PartId);
+	Command.i1 = ModuleIndex + 1;
+	Command.text = Name.Get();
+	FKspFpGuard Guard;
+	kspcore_commands_submit(Handle, &Command, 1);
+}
+
+void FKspSim::ReadPartResources(uint32 PartId, TArray<FKspPartResourceRow>& Out) const
+{
+	Out.Reset();
+	if (!Handle)
+	{
+		return;
+	}
+	FKspFpGuard Guard;
+	TArray<kspcore_part_resource> Rows;
+	Rows.SetNumZeroed(int32(kspcore_part_resources(Handle, PartId, nullptr, 0)));
+	const int32 Count = Rows.IsEmpty() ? 0 : FMath::Min(Rows.Num(), int32(kspcore_part_resources(Handle, PartId, Rows.GetData(), Rows.Num())));
+	for (int32 I = 0; I < Count; ++I)
+	{
+		FKspPartResourceRow& D = Out.AddDefaulted_GetRef();
+		D.Name = Utf8(Rows[I].name);
+		D.Title = Utf8(Rows[I].title);
+		D.Amount = Rows[I].amount;
+		D.MaxAmount = Rows[I].max_amount;
+		D.bFlow = (Rows[I].flags & KSPCORE_PART_RESOURCE_FLOW_ON) != 0;
+		D.bFlowButton = (Rows[I].flags & KSPCORE_PART_RESOURCE_FLOW_BUTTON) != 0;
+	}
+}
+
+void FKspSim::SetPartResourceFlow(uint32 PartId, const FString& ResourceName, bool bOpen)
+{
+	if (!Handle)
+	{
+		return;
+	}
+	const FTCHARToUTF8 Name(*ResourceName);
+	kspcore_command Command;
+	FMemory::Memzero(Command);
+	Command.struct_size = sizeof(Command);
+	Command.kind = KSPCORE_CMD_PART_RESOURCE_FLOW;
+	Command.i0 = int32(PartId);
+	Command.i1 = bOpen ? 1 : 0;
+	Command.text = Name.Get();
+	FKspFpGuard Guard;
+	kspcore_commands_submit(Handle, &Command, 1);
+}
+
+bool FKspSim::SetBodyOrbitRatios(const FString& BodyName, float Lower, float Upper)
+{
+	const kspcore_snapshot_view* Snapshot = Handle ? kspcore_snapshot(Handle) : nullptr;
+	for (uint32 I = 0; Snapshot && I < Snapshot->body_count; ++I)
+	{
+		const kspcore_body_state& Body = Element(Snapshot->bodies, I);
+		if (Utf8(Body.name) == BodyName)
+		{
+			FKspFpGuard Guard;
+			kspcore_view_set_body_orbit_ratios(Body.id, Lower, Upper);
+			return true;
+		}
+	}
+	return false;
 }

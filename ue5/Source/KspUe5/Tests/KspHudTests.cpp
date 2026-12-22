@@ -311,7 +311,6 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 			case 35: Hover(false); break;
 			case 40: Device->KeyDown(EKeys::Z); Tap(EKeys::T); break;
 			case 41: Device->KeyUp(EKeys::Z); break;
-			case 60: Tap(EKeys::SpaceBar); break;
 			case 100: Title = Data.Readouts.SpeedTitle; Click(TEXT("speed")); break;
 			case 101: TestNotEqual(TEXT("the speed button cycles the mode"), Data.Readouts.SpeedTitle, Title); break;
 			case 120: Click(TEXT("altimeter")); break;
@@ -320,6 +319,7 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 			case 141: TestEqual(TEXT("and back to ASL"), Data.Readouts.AltimeterMode, 1u); break;
 			case 160:
 				RowsBefore = Data.Resources.Num();
+				TestTrue(TEXT("the vessel's totals first"), RowsBefore > 0 && !Data.Resources[0].bStageMode);
 				MaxBefore = Data.Resources.IsEmpty() ? FString() : Data.Resources[0].MaxText;
 				Click(TEXT("resource_mode"));
 				break;
@@ -327,8 +327,11 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 				TestTrue(TEXT("the resource button shows the stage's totals"), !Data.Resources.IsEmpty() && Data.Resources[0].bStageMode);
 				break;
 			case 180: Click(TEXT("sas")); Click(TEXT("rcs")); break;
-			case 200: Tap(EKeys::SpaceBar); break;
 			case 220: Tap(EKeys::V); break;   // the camera mode: core posts a screen message
+			// The second staging drops all 16 boosters with their engines burning. The decouplers push them out below their centres of mass
+			// (ModuleAnchoredDecoupler.cs:64), so they tip inwards and destroy the core stage 43 frames later: the buttons come before.
+			case 270: Tap(EKeys::SpaceBar); break;
+			case 290: Tap(EKeys::SpaceBar); break;
 			default: break;
 			}
 			TestWorld.Tick(0.02f);
@@ -353,10 +356,12 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("widget values that differ from core"), Check.Mismatches, 0);
 		TestTrue(TEXT("screen messages were shown and compared"), Check.FramesWithMessages > 0);
 		// Space stages in the frame of the key, also with the pointer over a panel (frame 25): neither StageManager.cs nor FlightInputHandler.cs
-		// asks for the pointer. The craft has two stagings, so the Space of frame 200 finds no stage left.
+		// asks for the pointer. The craft has two stagings, so the Space of frame 290 finds no stage left.
 		TestEqual(TEXT("the frames in which Space staged"), FString::JoinBy(StagedAt, TEXT(","), [](int32 F) { return FString::FromInt(F); }),
-			FString(TEXT("25,60")));
+			FString(TEXT("25,270")));
 		TestEqual(TEXT("all stages were used"), LastStage, 0);
+		// a destroyed vessel has empty panels, which compare equal without testing anything
+		TestTrue(TEXT("the vessel lived through the flight"), Sim && Sim->ActiveVessel() && Sim->ActiveVessel()->PartCount > 0);
 		Subsystem->StopSim();
 	}
 	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());

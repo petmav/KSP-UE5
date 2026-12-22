@@ -12,6 +12,8 @@ void KspDrawSprite(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G
 	const FVector2f& Max, FColor Color);
 /** A TextMeshPro string without its tags. */
 FString KspPlainText(const FString& Rich);
+/** The same; Color becomes the first colour tag's, and stays when there is none. */
+FString KspPlainText(const FString& Rich, FLinearColor& Color);
 
 /**
  * The navball: core's navball view drawn with KSP's sphere mesh and texture when the extraction has them, else a plain disc with the
@@ -26,6 +28,8 @@ public:
 
 	void Construct(const FArguments& Args, const FKspHudAssets* InAssets) { Assets = InAssets; }
 	void SetView(const FKspNavballView& InView);
+	/** Where a marker (KspMarker::*, or KspMarker::Count: the burn vector) is drawn: x right, y down from the centre in ball radii. False: not drawn. */
+	bool MarkerOffset(int32 Index, FVector2f& Out) const;
 
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer,
 		const FWidgetStyle& Style, bool bEnabled) const override;

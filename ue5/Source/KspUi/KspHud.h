@@ -6,6 +6,7 @@
 
 class FKspHudAssets;
 class SBorder;
+class SKspBurnBar;
 class SHorizontalBox;
 class SKspNavball;
 struct FKspHudSprite;
@@ -28,7 +29,11 @@ DECLARE_DELEGATE_TwoParams(FKspHudCommand, int32, int32);
  * throttle_text, gee_text, res_name_<id>, res_amount_<id>, res_max_<id>, res_rate_<id>, msg_<index>.
  *
  * Not drawn, because the value is not extracted or core has none: the throttle and G needles (their ranges are prefab values; the
- * numbers are shown), the burn time of the maneuver indicator (NavBallBurnVector's is not in core).
+ * numbers are shown).
+ *
+ * With a maneuver node the burn panel right of the navball (KspHudBurn.cpp, WP-UE-14b) shows the burn gauge with the texts burn_time,
+ * burn_node_time, burn_start, burn_percent and the buttons burn_minus, burn_plus, burn_extended_on / _off, burn_warp, burn_accept,
+ * burn_dismiss. In the map the bar at the top left filters the vessel types: controls filter_<KspMapFilter bit in hex>.
  */
 class KSPUI_API SKspHud : public SCompoundWidget
 {
@@ -48,6 +53,11 @@ public:
 	/** The panels that take the pointer, and the clickable controls, by name (buttons "speed", "altimeter", "sas", "rcs", "resource_mode", "sas_mode_<mode>"; panels "AltimeterPanel", "VerticalSpeedPanel", "NavballPanel", "TogglePanel", "GaugePanel", "SasPanel", "StagingPanel", "ResourcePanel"). */
 	TSharedPtr<SWidget> Control(FName Name) const { return Controls.FindRef(Name); }
 	const FKspHudAssets& GetAssets() const { return *Assets; }
+	/** SKspNavball::MarkerOffset of the HUD's navball. */
+	bool NavMarkerOffset(int32 Index, FVector2f& Out) const;
+	const SKspBurnBar& GetBurnBar() const { return *BurnBar; }
+	/** The filter button of a KspMapFilter bit shows its type as on. */
+	bool IsFilterLit(int32 Bit) const;
 
 private:
 	/** A region that takes the pointer; its flat background shows only when Art (the sprite its content draws) is missing. */
@@ -59,6 +69,10 @@ private:
 	TSharedRef<STextBlock> Text(FName InTag, float Size, const FLinearColor& Color = FLinearColor::White, bool bBold = false);
 	void RebuildStaging(const FKspStagingView& Staging);
 	void UpdateFlight(const FKspFlightView& Flight);
+	TSharedRef<SWidget> BuildBurn();
+	void UpdateBurn(const FKspBurnView& Burn);
+	TSharedRef<SWidget> BuildFilter();
+	void UpdateFilter(bool bMapView, int32 Filter);
 	void RebuildResources(const TArray<FKspResourceRow>& Rows);
 	void RebuildMessages(const TArray<FKspScreenMessage>& Messages);
 
@@ -74,6 +88,13 @@ private:
 	TSharedPtr<SWidget> SasLamp, RcsLamp;
 	const FKspHudSprite* SasLampSprite = nullptr;
 	FString SasKey;
+	TSharedPtr<SKspBurnBar> BurnBar;
+	TSharedPtr<STextBlock> BurnTime, BurnNodeTime, BurnStart, BurnPercent;
+	TSharedPtr<SHorizontalBox> BurnPercentRow;
+	/** Filter bit -> the picture of its button. */
+	TMap<int32, TSharedPtr<SWidget>> FilterPictures;
+	/** The filter the pictures show; no filter has every bit. */
+	int32 ShownFilter = -1;
 	TSharedPtr<SVerticalBox> MessageBoxes[5];
 	TArray<TSharedPtr<SWidget>> Panels;
 	TMap<FName, TSharedPtr<SWidget>> Controls;
