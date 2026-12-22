@@ -172,8 +172,8 @@ def key(s, k, held=(), n=1, **kw):
         s.step(kd=[k], kh=list(held), **kw)
 
 
-def pod(s):
-    s.step(cmds=[("spawn", "mk1pod.v2")])
+def pod(s, name="mk1pod.v2"):
+    s.step(cmds=[("spawn", name)])
     s.settle(2)
     return s.sim.rootPart
 
@@ -930,6 +930,122 @@ def s48_world_space_toggle_in_tweak():
     return s
 
 
+@session
+def s49_rotate_tweak_new_part_from_list():
+    s = Sc("s49_rotate_tweak_new_part_from_list", note="rotate tweak of a surface part, then a new part from the list: st_rotate_tweak.OnLeave to st_place with the stale SRF attachment (:1623)")
+    pod(s)
+    t1 = stack_part(s, "fuelTankSmallFlat")
+    b = attach_srf(s, "batteryPack", t1, off=v3(0.2, 0.0, 0.0))
+    s.step(cmds=[("mode", 2)])
+    s.settle(2)
+    click_on(s, b)
+    s.settle(1)
+    m = s.aim(vadd(t1.pos, v3(0.0, 0.3, 0.0)))
+    s.step(cmds=[("spawn", "batteryPack")], mouse=m)
+    s.settle(3, mouse=m)
+    s.click(mouse=m)
+    s.settle(2)
+    return s
+
+
+def clamp_ship(s):
+    """Mark1Cockpit, fuelTank, fuelTank.long: parts whose .mu colliders are in core/data/aero_models"""
+    pod(s, "Mark1Cockpit")
+    t = stack_part(s, "fuelTank")
+    u = stack_part(s, "fuelTank.long")
+    return t, u
+
+
+def offset_drag(s, axis, d, **kw):
+    s.step(cmds=[("offsetStart",), ("offsetMove", axis, d), ("offsetEnd",)], **kw)
+    s.settle(1)
+
+
+@session
+def s50_offset_clamp_stack():
+    s = Sc("s50_offset_clamp_stack", note="offset drags of stack-attached parts with the collider clamp: inside the threshold, far, fine tweak, world space")
+    t, u = clamp_ship(s)
+    s.step(cmds=[("mode", 1)])
+    s.settle(2)
+    click_on(s, u)
+    s.settle(1)
+    offset_drag(s, [0.0, 1.0, 0.0], 0.04)
+    offset_drag(s, [0.0, 1.0, 0.0], -3.0)
+    offset_drag(s, [1.0, 0.0, 0.0], 2.5)
+    offset_drag(s, [0.0, 0.0, 1.0], -4.0)
+    offset_drag(s, [0.0, 1.0, 0.0], 30.0, kh=["LeftShift"])
+    offset_drag(s, [1.0, 0.0, 0.0], 5.0, kh=["LeftShift"])
+    s.step(ku=["F"])
+    offset_drag(s, [1.0, 0.0, 0.0], 3.0)
+    click_empty(s)
+    s.settle(1)
+    click_on(s, t)
+    s.settle(1)
+    offset_drag(s, [1.0, 0.0, 0.0], 3.0)
+    s.step(cmds=[("mode", 0)])
+    s.settle(2)
+    return s
+
+
+@session
+def s51_offset_clamp_surface_symmetry():
+    s = Sc("s51_offset_clamp_surface_symmetry", note="offset drags of a surface part with symmetry: the Surface Attach Collider and the radial counterparts")
+    t, u = clamp_ship(s)
+    key(s, "X")
+    b = attach_srf(s, "linearRcs", t, off=v3(0.2, 0.0, 0.0))
+    s.step(cmds=[("mode", 1)])
+    s.settle(2)
+    click_on(s, b)
+    s.settle(1)
+    offset_drag(s, [1.0, 0.0, 0.0], 2.0)
+    offset_drag(s, [0.0, 1.0, 0.0], -2.0)
+    offset_drag(s, [0.0, 0.0, 1.0], 0.05)
+    s.step(cmds=[("mode", 0)])
+    s.settle(2)
+    return s
+
+
+@session
+def s52_offset_clamp_after_rotation():
+    s = Sc("s52_offset_clamp_after_rotation", note="rotate a part, then drag it: the world bounds of rotated colliders")
+    t, u = clamp_ship(s)
+    s.step(cmds=[("mode", 2)])
+    s.settle(2)
+    click_on(s, u)
+    s.settle(1)
+    s.step(cmds=[("rotateStart",), ("rotateMove", [0.0, 0.0, 1.0], 37.0), ("rotateEnd", [0.0, 0.0, 1.0], 37.0)])
+    s.settle(1)
+    s.step(cmds=[("mode", 1)])
+    s.settle(1)
+    offset_drag(s, [1.0, 0.0, 0.0], 2.0)
+    offset_drag(s, [0.0, 1.0, 0.0], 2.0)
+    offset_drag(s, [1.0, 0.0, 1.0], -1.5)
+    s.step(cmds=[("mode", 0)])
+    s.settle(2)
+    return s
+
+
+def collider_rows():
+    """GetPartColliders() / Collider.bounds of every part with a model in core/data at one fixed pose (collider_ref)"""
+    db = E.load_part_db()
+    pos = v3(1.5, -2.25, 3.125)
+    rot = E.normalize_safe((F(0.1), F(0.3), F(-0.2), F(0.9)))
+    rows = []
+    for name in sorted(L.C.MANIFEST):
+        if name not in db["parts"]:
+            continue
+        rescale = F(float(db["cfg"].get(name, {}).get("rescaleFactor", ["1.25"])[0]))
+        nodes = db["nodes"].get(name, [])
+        allow = db["parts"][name]["attachRules"].split(",")[3].strip() == "1"
+        srf = None
+        if nodes and allow:
+            srf = tuple(E.from_hex(nodes[-1]["position_%s_hex" % k]) for k in "xyz")
+        cols = L.C.world_colliders(name, rescale, pos, rot, srf)
+        rows.append({"part": name, "surfaceAttach": srf is not None,
+                     "colliders": [[[hexf(x) for x in c], [hexf(x) for x in e], v, k] for c, e, v, k in cols]})
+    return {"pos": [hexf(x) for x in pos], "rot": [hexf(x) for x in rot], "parts": rows}
+
+
 def main():
     dump = None
     if "--dump" in sys.argv:
@@ -950,7 +1066,7 @@ def main():
         for t in sorted(tr):
             if t.startswith("st:"):
                 st.append(t[3:])
-        print("%-44s frames %3d seam %4d  %s" % (s.name, len(s.frames), len(s.sim.seam), s.state()), file=sys.stderr)
+        print("%-44s frames %3d seam %4d  clamps %2d  %s" % (s.name, len(s.frames), len(s.sim.seam), s.sim.clampCount, s.state()), file=sys.stderr)
     states_seen = set()
     events_seen = set()
     for t in seen:
@@ -961,7 +1077,7 @@ def main():
         if t.startswith("ev:"):
             events_seen.add(t[3:])
     cov = {"statesMissing": [x for x in STATES if x not in states_seen], "eventsMissing": [x for x in EVENTS if x not in events_seen]}
-    json.dump({"camera": [hexf(c) for c in CAM], "sessions": out, "coverage": cov}, sys.stdout, separators=(",", ":"))
+    json.dump({"camera": [hexf(c) for c in CAM], "sessions": out, "coverage": cov, "colliders": collider_rows()}, sys.stdout, separators=(",", ":"))
     sys.stdout.write("\n")
     print(json.dumps(cov), file=sys.stderr)
 

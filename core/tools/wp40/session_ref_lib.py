@@ -24,6 +24,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "wp12"))
+import collider_ref as C  # noqa: E402
 import editor_reference as E  # noqa: E402
 import pqs_ref_math as PM  # noqa: E402
 
@@ -476,6 +477,7 @@ class Sim:
         Sim.offset_space = WORLD     # GizmoOffset.coordSpace / GizmoRotate.coordSpace are statics: a fresh process starts with their defaults
         Sim.rotate_space = SELF
         self.db = db
+        self.clampCount = 0
         self.facility = facility
         self.clock = Clock()
         self.inp = Input()
@@ -1625,12 +1627,39 @@ class Sim:
         g = self.gizmoOffset
         sel.pos = g.pos
         if sel is not self.rootPart:
-            pass   # TestPartBoundsSeparate needs part bounds (renderers / colliders): no bounds in the part model -> no separation
+            self.clamp_offset(sel)
         local = sel.local_position()
         sel.attPos = vsub(local, sel.attPos0)
         if self.symUpdateMode != 0:
             self.update_symmetry(sel, self.symUpdateMode, self.symUpdateParent, self.symUpdateNode)
         self.fire_part_event("PartOffsetting", sel)
+
+    # EditorLogic.cs:2524-2554: the offset clamp. Colliders come from the .mu models (collider_ref); a part without one is not clamped
+    def clamp_offset(self, sel):
+        parent = sel.parent
+        if parent is None or not C.knows(sel.name) or not C.knows(parent.name):
+            return
+        fine = self.inp.key(KB["fineTweak"])
+        threshold = F(20.0) if fine else F(0.1)
+        rescale = lambda n: F(float(self.db["cfg"].get(n, {}).get("rescaleFactor", ["1.25"])[0]))
+        srf = sel.srf.position if sel.rules["allowSrfAttach"] and sel.srf is not None else None
+        c1 = C.world_colliders(sel.name, rescale(sel.name), sel.pos, sel.rot, srf)
+        c2 = C.world_colliders(parent.name, rescale(parent.name), parent.pos, parent.rot)
+        sep = C.separation(c1, c2, sel.pos, sel is parent, E.sqr_mag)
+        n = E.vnormalized(sep)
+        gap = vsub(sep, E.vmul(n, threshold))
+        if not float(E.sqr_mag(sep)) > float(threshold) * float(threshold):
+            return
+        self.clampCount += 1
+        g = self.gizmoOffset
+        if sel.attachMode == STACK:
+            child_to_parent = sel.find_node_by_part(parent)
+            parent_to_child = parent.find_node_by_part(sel)
+            diff = vsub(parent_to_child.position, vadd(sel.local_position(), E.qmul_vec(sel.attRot, child_to_parent.position)))
+            if not float(E.sqr_mag(diff)) > float(threshold) * float(parent_to_child.size + 1):
+                return
+        g.pos = vsub(g.pos, gap)
+        sel.pos = g.pos
 
     def on_offset_gizmo_updated(self, d_pos):
         if self.selectedPart in self.ship:

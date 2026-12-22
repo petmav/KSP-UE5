@@ -2,14 +2,17 @@
 #include "ksp/parts/compound_part.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/number.hpp"
 #include "ksp/dotnet/text.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/input/input_lock_manager.hpp"
 #include "ksp/math/mathfx.hpp"
 #include "ksp/modules/part_structural_modules.hpp"
 #include "ksp/save/save_environment.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp {
@@ -30,6 +33,7 @@ CompoundPart::CompoundPart() { className = "CompoundPart"; }
 
 CompoundPart::~CompoundPart() {
     if (subscribed_) GE::onEditorPartEvent.Remove(this, &CompoundPart::OnEditorEvent);
+    // the target may already be gone (test teardown frees parts in any order): the delegates are removed by DumpTarget / OnPartDestroy
 }
 
 // CompoundPart.cs:128
@@ -41,6 +45,7 @@ void CompoundPart::onPartAwake() {
     if (!subscribed_) {
         GE::onEditorPartEvent.Add(this, &CompoundPart::OnEditorEvent);
         subscribed_ = true;
+        OnEditorDestroy += Delegate<void()>::Bind(this, &CompoundPart::OnOwnEditorDestroy);  // Part.OnDestroy runs onPartDestroy
     }
     set_isCompund(true);
 }
@@ -79,11 +84,12 @@ void CompoundPart::OnLoad(ConfigNode& node) {
     if (node.TryGetValue("col", col)) compoundFields.targetMeshColName = col;
 }
 
-// CompoundPart.cs:234 (the editor / flight input locks are not modelled; the data half)
+// CompoundPart.cs:234 (the flight branch, LockEVAEditor, is the EVA construction package's)
 void CompoundPart::onPartAttach(Part*) {
     if (SceneEditor()) {
         Part* selected = hooks.editorSelectedPart ? hooks.editorSelectedPart() : nullptr;
         if (selected == this) {
+            lockEditor();
             set_attachState(AttachState::Attaching);
         } else {
             set_attachState(AttachState::Detached);
@@ -114,6 +120,7 @@ void CompoundPart::onPartDetach() {
 // CompoundPart.cs:283
 void CompoundPart::OnPartDestroy() {
     DumpTarget();
+    unlockEditor();
     if (subscribed_) {
         GE::onEditorPartEvent.Remove(this, &CompoundPart::OnEditorEvent);
         subscribed_ = false;
@@ -191,9 +198,16 @@ bool CompoundPart::SetTarget(Part* tgt, const std::string& tgtColName) {
     target = tgt;
     compoundFields.targetMeshColName = tgtColName;
     if (target != nullptr) {
-        // target.frozen: a Part member of the EVA construction package (not modelled): never frozen here
-        // the editor's OnEditorDetach / OnEditorDestroy / OnEditorAttach callbacks (onTargetDetach / Destroy / Reattach) are not wired:
-        // the host calls OnTargetDetach / OnTargetDestroy
+        if (hooks.isFrozen && hooks.isFrozen(*target)) {
+            target = nullptr;
+            return false;
+        }
+        if (SceneEditor()) {
+            target->OnEditorDetach += Delegate<void()>::Bind(this, &CompoundPart::OnTargetDetach);
+            target->OnEditorDestroy += Delegate<void()>::Bind(this, &CompoundPart::OnTargetDestroy);
+            target->OnEditorAttach += Delegate<void()>::Bind(this, &CompoundPart::OnTargetReattach);
+            callbackTarget_ = target;
+        }
         tgtId_ = target->fields.craftID;
         targetPersistentId_ = target->fields.persistentId;
         UpdateWorldValues();
@@ -214,9 +228,10 @@ void CompoundPart::UpdateWorldValues() {
 // CompoundPart.cs:683
 void CompoundPart::DumpTarget() {
     if (target != nullptr) {
+        UnhookTarget();
         if (SceneFlight()) GE::OnFlightCompoundPartDetached.Fire(this);
     }
-    // onEditorEndTweak(): the tweak mode is the editor's
+    onEditorEndTweak();
     wTgtPos_ = Vector3f::zero();
     wTgtRot_ = Quaternionf::identity();
     UnsetLink();
@@ -234,6 +249,14 @@ void CompoundPart::SetLink() {
 void CompoundPart::UnsetLink() {
     auto mods = CmpModules(*this);
     for (size_t n = mods.size(); n-- > 0;) mods[n]->OnTargetLost();
+}
+
+void CompoundPart::UnhookTarget() {
+    if (callbackTarget_ == nullptr) return;
+    callbackTarget_->OnEditorDetach = callbackTarget_->OnEditorDetach - Delegate<void()>::Bind(this, &CompoundPart::OnTargetDetach);
+    callbackTarget_->OnEditorDestroy = callbackTarget_->OnEditorDestroy - Delegate<void()>::Bind(this, &CompoundPart::OnTargetDestroy);
+    callbackTarget_->OnEditorAttach = callbackTarget_->OnEditorAttach - Delegate<void()>::Bind(this, &CompoundPart::OnTargetReattach);
+    callbackTarget_ = nullptr;
 }
 
 // CompoundPart.cs:375 / :384
@@ -292,6 +315,226 @@ ConfigNode CompoundPart::ParseCustomPartData(const std::string& customPartData) 
         }
     }
     return configNode;
+}
+
+// CompoundPart.cs:128 (the loop keeps the last module implementing ICMTweakTarget)
+ICMTweakTarget* CompoundPart::tweakTargetModule() const {
+    ICMTweakTarget* found = nullptr;
+    auto& modules = const_cast<CompoundPart*>(this)->Modules();
+    for (size_t i = 0; i < modules.Count(); i++)
+        if (auto* t = dynamic_cast<ICMTweakTarget*>(modules.GetModule(i))) found = t;
+    return found;
+}
+
+// CompoundPart.cs:54
+bool CompoundPart::isTweakingTarget() const {
+    ICMTweakTarget* t = tweakTargetModule();
+    return t != nullptr && t->TweakingTarget();
+}
+void CompoundPart::set_isTweakingTarget(bool value) {
+    if (ICMTweakTarget* t = tweakTargetModule()) t->set_TweakingTarget(value);
+}
+
+// CompoundPart.cs:290
+void CompoundPart::onEditorStartTweak() {
+    ICMTweakTarget* t = tweakTargetModule();
+    if (t == nullptr) return;
+    if (!tweakStarted_) {
+        t->SelectTweakTarget(hooks.mousePosition ? hooks.mousePosition() : Vector3f::zero());
+        tweakStarted_ = true;
+    }
+    if (tweakEnded_) {
+        tweakEnded_ = false;
+        ToggleSymmetryCounterpartsTweak(isTweakingTarget());
+    }
+}
+
+// CompoundPart.cs:311
+void CompoundPart::onEditorEndTweak() {
+    set_isTweakingTarget(false);
+    ToggleSymmetryCounterpartsTweak(false);
+    tweakEnded_ = true;
+    tweakStarted_ = false;
+}
+
+// CompoundPart.cs:318
+void CompoundPart::ToggleSymmetryCounterpartsTweak(bool toggleValue) {
+    for (Part* sc : symmetryCounterparts)
+        if (auto* compoundPart = dynamic_cast<CompoundPart*>(sc)) compoundPart->set_isTweakingTarget(toggleValue);
+}
+
+// CompoundPart.cs:336
+PartTransform& CompoundPart::GetReferenceTransform() {
+    if (ICMTweakTarget* t = tweakTargetModule()) return t->GetReferenceTransform();
+    return partTransform;
+}
+
+// CompoundPart.cs:354
+void CompoundPart::SetSymmetryValues(const Vector3f& newPosition, const Quaternionf& newRotation) {
+    ICMTweakTarget* t = tweakTargetModule();
+    if (t == nullptr || !t->SetSymmetryValues(newPosition, newRotation)) {
+        partTransform.position = newPosition;
+        partTransform.rotation = newRotation;
+    }
+}
+
+// CompoundPart.cs:393 (the editor's OnEditorAttach of the target)
+void CompoundPart::OnTargetReattach() {
+    auto schedule = [](CompoundPart& p) {
+        if (hooks.scheduleRaycast) hooks.scheduleRaycast(p);
+    };
+    schedule(*this);
+    const bool mirror = hooks.editorSymmetryIsMirror && hooks.editorSymmetryIsMirror();
+    if (!mirror) {
+        for (Part* sc : symmetryCounterparts) {
+            auto* compoundPart = dynamic_cast<CompoundPart*>(sc);
+            if (compoundPart == nullptr) throw NullReferenceException();  // (CompoundPart) cast
+            compoundPart->compoundFields.direction = compoundFields.direction;
+            schedule(*compoundPart);
+        }
+    } else {
+        Vector3f vector = partTransform.TransformDirection(compoundFields.direction);
+        vector = Vector3f(-vector.x, vector.y, vector.z);
+        for (Part* sc : symmetryCounterparts) {
+            auto* compoundPart2 = dynamic_cast<CompoundPart*>(sc);
+            if (compoundPart2 == nullptr) throw NullReferenceException();
+            compoundPart2->compoundFields.direction = compoundPart2->partTransform.InverseTransformDirection(vector);
+            schedule(*compoundPart2);
+        }
+    }
+}
+
+// CompoundPart.cs:410
+void CompoundPart::onEditorUpdate() {
+    if (attachState() == AttachState::Attaching) onAttachUpdate();
+}
+
+// CompoundPart.cs:442
+void CompoundPart::onAttachUpdate() {
+    if (compoundFields.direction != Vector3f::zero()) {
+        compoundFields.targetPosition = partTransform.InverseTransformPoint(hit_.point);
+        compoundFields.targetRotation = UnityNative::FromToRotation(Vector3f::right(), partTransform.InverseTransformDirection(hit_.normal));
+        PreviewAttachment(compoundFields.direction, compoundFields.targetPosition, compoundFields.targetRotation);
+        if (hooks.mouseButtonUp0 && hooks.mouseButtonUp0() &&
+            Vector3f::Distance(partTransform.position, hit_.point) <= compoundFields.maxLength) {
+            EndPreview();
+            raycastTarget(compoundFields.direction);
+            if (SceneEditor()) {
+                if (static_cast<SymmetryMethod>(fields.symMethod) == SymmetryMethod::Radial) {
+                    for (Part* sc : symmetryCounterparts) {
+                        auto* c = dynamic_cast<CompoundPart*>(sc);
+                        if (c == nullptr) throw NullReferenceException();
+                        c->raycastTarget(compoundFields.direction);
+                    }
+                } else if (static_cast<SymmetryMethod>(fields.symMethod) == SymmetryMethod::Mirror) {
+                    Vector3f vector = partTransform.TransformDirection(compoundFields.direction);
+                    vector = Vector3f(-vector.x, vector.y, vector.z);
+                    for (Part* sc : symmetryCounterparts) {
+                        auto* obj = dynamic_cast<CompoundPart*>(sc);
+                        if (obj == nullptr) throw NullReferenceException();
+                        obj->raycastTarget(obj->partTransform.InverseTransformDirection(vector));
+                    }
+                }
+            }
+            if (target != nullptr) {
+                if (SceneEditor()) {
+                    if (hooks.onTargetLinked) hooks.onTargetLinked(*this);
+                    if (hooks.delayedCallback) hooks.delayedCallback([this] { unlockEditor(); });
+                }
+                GE::onEditorCompoundPartLinked.Fire(this);
+                return;
+            }
+        }
+    }
+    if (hooks.deleteKeyDown && hooks.deleteKeyDown()) {
+        DumpTarget();
+        for (Part* sc : symmetryCounterparts) {
+            auto* c = dynamic_cast<CompoundPart*>(sc);
+            if (c == nullptr) throw NullReferenceException();
+            c->DumpTarget();
+        }
+        if (SceneEditor()) unlockEditor();
+    }
+    compoundFields.direction = findTargetDirection();
+}
+
+// CompoundPart.cs:533 (`hit` keeps the last element looked at, also a skipped one)
+Vector3f CompoundPart::findTargetDirection() {
+    std::vector<CompoundRayHit> hits = hooks.mouseRaycastAll ? hooks.mouseRaycastAll() : std::vector<CompoundRayHit>();
+    std::stable_sort(hits.begin(), hits.end(), [](const CompoundRayHit& a, const CompoundRayHit& b) { return a.distance < b.distance; });
+    for (const CompoundRayHit& h : hits) {
+        hit_ = h;
+        if (h.part != nullptr && h.part->fields.persistentId != fields.persistentId)
+            return partTransform.InverseTransformPoint(hit_.point).normalized();
+    }
+    return Vector3f::zero();
+}
+
+// CompoundPart.cs:556 / :566
+void CompoundPart::lockEditor() {
+    InputLockManager::SetControlLock(ControlTypes::EDITOR_SOFT_LOCK | ControlTypes::EDITOR_EDIT_STAGES, "CompoundPart_Placement");
+}
+void CompoundPart::unlockEditor() { InputLockManager::RemoveControlLock("CompoundPart_Placement"); }
+
+// CompoundPart.cs:605 (Physics.Raycast clears `hit` when it misses; Debug.DrawRay is not ported)
+bool CompoundPart::raycastTarget(const Vector3f& dir) {
+    compoundFields.direction = dir;
+    bool result = false;
+    std::optional<CompoundRayHit> h;
+    if (hooks.raycast) h = hooks.raycast(*this, partTransform.position, partTransform.TransformDirection(dir), compoundFields.maxLength);
+    hit_ = h.value_or(CompoundRayHit{});
+    if (h && h->part != nullptr && !(hooks.isFrozen && hooks.isFrozen(*h->part))) {
+        compoundFields.targetPosition = partTransform.InverseTransformPoint(hit_.point);
+        compoundFields.targetRotation = UnityNative::FromToRotation(Vector3f::right(), partTransform.InverseTransformDirection(hit_.normal));
+        result = true;
+        SetTarget(h->part, h->colliderName);
+    }
+    return result;
+}
+
+// CompoundPart.cs:728
+void CompoundPart::PreviewAttachment(const Vector3f& rDir, const Vector3f& rPos, const Quaternionf& rRot) {
+    auto mine = CmpModules(*this);
+    for (size_t n = mine.size(); n-- > 0;) mine[n]->OnPreviewAttachment(rDir, rPos, rRot);
+    if (static_cast<SymmetryMethod>(fields.symMethod) == SymmetryMethod::Radial) {
+        for (Part* sc : symmetryCounterparts) {
+            auto mods = CmpModules(*sc);
+            for (size_t n = mods.size(); n-- > 0;) mods[n]->OnPreviewAttachment(rDir, rPos, rRot);
+        }
+    }
+    if (static_cast<SymmetryMethod>(fields.symMethod) != SymmetryMethod::Mirror) return;
+    Vector3f vector = partTransform.TransformDirection(compoundFields.direction);
+    vector = Vector3f(-vector.x, vector.y, vector.z);
+    for (Part* sc : symmetryCounterparts) {
+        auto* compoundPart2 = dynamic_cast<CompoundPart*>(sc);
+        if (compoundPart2 == nullptr) throw NullReferenceException();
+        const Vector3f vector2 = compoundPart2->partTransform.InverseTransformDirection(vector);
+        const Vector3f rPos2 = vector2 * rPos.magnitude();
+        const Quaternionf anchorRot = compoundPart2->getAnchorRot(vector2, compoundPart2->compoundFields.targetRotation);
+        auto mods = CmpModules(*compoundPart2);
+        for (size_t n = mods.size(); n-- > 0;) mods[n]->OnPreviewAttachment(vector2, rPos2, anchorRot);
+    }
+}
+
+// CompoundPart.cs:761
+void CompoundPart::EndPreview() {
+    auto mine = CmpModules(*this);
+    for (size_t n = mine.size(); n-- > 0;) mine[n]->OnPreviewEnd();
+    for (Part* sc : symmetryCounterparts) {
+        auto mods = CmpModules(*sc);
+        for (size_t n = mods.size(); n-- > 0;) mods[n]->OnPreviewEnd();
+    }
+}
+
+// CompoundPart.cs:778
+Quaternionf CompoundPart::getAnchorRot(const Vector3f& rDir, const Quaternionf& defaultRot) {
+    Quaternionf result = defaultRot;
+    std::optional<CompoundRayHit> h;
+    if (hooks.raycast) h = hooks.raycast(*this, partTransform.position, partTransform.TransformDirection(rDir), compoundFields.maxLength);
+    hit_ = h.value_or(CompoundRayHit{});
+    if (h && h->part != nullptr && !(hooks.isFrozen && hooks.isFrozen(*h->part)))
+        result = UnityNative::FromToRotation(Vector3f::right(), partTransform.InverseTransformDirection(hit_.normal));
+    return result;
 }
 
 }  // namespace ksp
