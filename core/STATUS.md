@@ -8075,6 +8075,116 @@ Gates for the colours:
 
 **Still not ported: the other four colour mods** (`PQSMod_VertexColorMap`, `PQSMod_VertexColorMapBlend`, `PQSMod_HeightColorMap`, `PQSMod_VertexSimplexNoiseColor`; they exist only as prefab data rows). Per `data/terrain/pqs_prefab.json` Kerbin, Minmus, Laythe and Eeloo colour their terrain through `PQSLandControl` alone, so their colours are complete; the Mun, Moho, Eve, Duna, Ike, Vall, Bop, Tylo, Gilly, Pol and Dres have one or two of the four enabled and will be coloured incompletely until those are ported (the host builds only Kerbin's sphere today). The reference's `LandControlColors` check "no mod before changed r, g, b" holds for the Mun only because neither side runs `PQSMod_VertexColorMap` (order 10).
 
+## WP-UE-03: camera controllers in core (branch `wpue03`, from main `54fab965`)
+
+State: FlightCamera (all five modes) and PlanetariumCamera are ported, gated against an independent Python reference at 0 ULP, run by the
+game host, and their pose is in the snapshot through the C ABI. `analysis/tiering/progress.csv` WP-UE-03 = 0.9 (what is left is under
+"Not done"). No in-game camera capture exists: the gate is the decompiled C# (and Unity's decompiled managed code), not the running game.
+
+### What is in
+
+| piece | files | KSP source |
+|---|---|---|
+| FlightCamera: Startup, targets (vessel / part / transform / none, OnTargetDestroyed, TargetActiveVessel), setMode / setModeImmediate / SetNextMode, LateUpdate (wheel / keypad zoom, Alt + wheel / keys FoV, right-button orbit, middle-button offsets and their double-click reset, the arrow keys, FoRlerp), the five modes (AUTO with the auto-mode switch, FREE, ORBITAL with its 2 km radar-altitude fall-back to CHASE, CHASE with its four chase modes, LOCKED with the EVA fall-back), UpdateCameraTransform (minHeight, the terrain raycast pitch, the depth-to-unlock pitch, pivot rotation, pivot translate, the Rigidbody wobble, the camera lerp, the local pitch clamp, the offsets), GetAutoModeForVessel, GetChaseFoR, SetCamCoordsFromPosition, AdjustDistanceToFit (KSPCameraUtil.GetDistanceToFit), OnVesselChange, FoV and near clip (OnCameraChange) | `include/ksp/cameras/flight_camera.hpp`, `src/cameras/flight_camera.cpp` | `FlightCamera.cs`, `FlightGlobals.cs:1594` getFoR (SRF_NORTH, OBT_ABS, OBT_CTR, SHP_REL), `KSPCameraUtil.cs:29` |
+| CameraMouseLook (the toggle, the right-button look, the unlock rules, the InputLockManager lock) | same | `CameraMouseLook.cs` |
+| CameraManager for the flight scene: Update (CAMERA_MODE, CAMERA_NEXT), NextCameraMode, NextCamera, SetCameraFlight, SetCameraMap | same | `CameraManager.cs:42-233` |
+| PlanetariumCamera: Start, SetTarget (body / vessel distance limits), CAMERA_RESET, Tab / Shift-Tab cycling, wheel / keypad zoom, mouse-look and arrow-key orbit, the pivot rotation with Planetarium.InverseRotAngle, the camera lerp, the all-locked branch, the pivot SmoothDamp, Activate / Deactivate, AddTarget / RemoveTarget / FindNearestTarget / OnVesselDestroy / onVesselSwitching; a minimal MapObject | `include/ksp/cameras/planetarium_camera.hpp`, `src/cameras/planetarium_camera.cpp` | `PlanetariumCamera.cs`, `ScaledSpace.cs:28` |
+| Native Unity functions and the transform model (per-operation float32): Quaternion.Lerp, NormalizeSafe, RotateVectorByQuat, AxisAngleToQuaternion; `CameraTransform` (parent, local pose, world getters / setters, SetParent with and without worldPositionStays, Rotate / RotateAround) | `include/ksp/cameras/camera_natives.hpp`, `src/cameras/camera_natives.cpp` | Unity's managed `Transform.cs:393` (Rotate); the natives have no C# source |
+| Host: FlightCamera Awake / Start / Startup after FlightDriver.Start, CameraManager Awake / Start, PlanetariumCamera with one MapObject per body and per vessel (kept in step with FlightGlobals.Vessels, poses in scaled units), CameraManager.Update in the Update script, the cameras' LateUpdate after the bubble's, Mouse.Update and the Mouse coroutine pass in the frame, Time.unscaledDeltaTime = the real frame delta, the terrain raycast on the bubble's static colliders, the Rigidbody wobble from the root part's cluster, Vessel.OnSaveFlightState's camera fields, FlightGlobals.SetActiveVessel's FlightCamera.SetTarget, MAP_VIEW | `src/host/game_host.cpp` (`StartCameras`, `StopCameras`, `SyncMapObjects`) | `FlightDriver.cs`, `MapView` (EnterMapView / ExitMapView: only the camera switch) |
+| C ABI: the snapshot's `kspcore_camera_state` filled (valid, mode, pose relative to the dominant body, FoV, near clip; map_valid and the map pose in scaled units relative to the dominant body's scaled position); `kspcore_camera.h` (`kspcore_camera_get`, `kspcore_camera_map_targets`, `KSPCORE_CMD_CAMERA_SET_MODE / NEXT_MODE / SET_DISTANCE / SET_FOV / TARGET_ACTIVE / SET_ANGLES / TARGET_PART`, `KSPCORE_CMD_MAP_SET_TARGET`); `KSPCORE_CMD_MAP_VIEW` implemented | `include/kspcore/kspcore_camera.h`, `include/kspcore/kspcore_frame.h` (comments only), `src/capi/kspcore_camera.cpp` | `ue5/DESIGN.md` 1.3, 5.2 |
+
+ABI: `KSPCORE_ABI_VERSION` stays 2, `KSPCORE_FRAME_ABI` stays 1. No existing struct layout changed: the reserved `kspcore_camera_state` slot is filled as
+declared; `kspcore_camera.h` is a new domain header (the umbrella `kspcore_c.h` already included it with `__has_include`); the camera command
+kinds start at 32. `kspcore_c.h`, `kspcore_frame.h`, `kspcore_camera.h` compile as C99 / C11 `-pedantic` and as C++20.
+
+### Gates (Linux Clang, `linux-rel`, my own runs)
+
+| test | rows | result |
+|---|---|---|
+| unit "WP-UE-03 FlightCamera: every mode against the independent reference, 0 ULP" (`tests/test_cameras.cpp`) | 100 sessions (20 each AUTO, FREE, ORBITAL, CHASE, LOCKED), 9,100 frames (91 per session incl. the Startup state); 35 values per frame (camera and pivot pose, frame of reference, pitch, heading, distance, endPitch, FoRlerp, FoV, offsets, camera altitude, minHeight, terrainPitch, localPitch, mode, auto mode, target mode, FoR mode, screen-message count) | 0 mismatches, max 0 ULP |
+| unit "WP-UE-03 PlanetariumCamera: map sessions against the independent reference, 0 ULP" | 20 sessions, 1,820 frames; 24 values per frame (camera and pivot pose, SmoothDamp velocity, pitch, heading, distance, minRadiusDistance, target index, message count, enabled) | 0 mismatches, max 0 ULP |
+| unit "WP-UE-03 camera natives: the production (UCRT sinf / cosf) bindings ..." | 23,676 components each | AngleAxis max 1 ULP, Euler 0 ULP, sinf / cosf 1 ULP from the reference formulation the gate binds |
+| unit "WP-UE-03 camera transform model ..." | SetParent keeps the world pose, SetRotation round trip, Rotate about up turns forward into right | pass |
+| `capi.camera` (pure C, `tests/capi/capi_camera.c`) | 851 frames of PhysProf-M2 on the pad; the pose is present from the first snapshot, finite, unit rotation, at the camera distance from the pivot (1e-5 relative at start, 1e-3 settled) and looking at it (cos > 0.999); right-button orbit = 10 x 5 x 0.04 rad; wheel 0.1 = distance x 0.9; V: FREE, CHASE (ORBITAL below 2 km), LOCKED, AUTO with a screen message each; the commands; the struct_size rule; MAP_VIEW: map_valid, the vessel's MapObject at its world position / 6000 and the map camera at the map distance from it, map orbit 10 x 1 x 0.5 rad, Mun as target (distance >= 2 R / 6000), back to flight | pass, 2.0 s |
+| `capi.flight_slice`, `capi.flight_slice_twin` | unchanged | pass; Linux state hash `bfba72423a073af8` with and without this branch (built both ways here): the cameras do not feed the simulation. The Windows hash `2c4ae66445a41c81` is not reproducible on Linux; CI's Windows job checks it |
+
+The reference (`tools/wpue03/camera_reference.py`) is written from the C# and Unity's decompiled managed code, not from the C++, and generates its own
+inputs (seed 20261220); `--check` regenerates the file byte for byte. `tests/data/wpue03_reference.json`: origin `core/tools/wpue03/camera_reference.py`,
+sha256 `cbd5f8c07d20067cd377472fa76488b37c4ebf50d74649ad371e386f68fbab9a`, 3.7 MB. Inputs only flow from the JSON into both ports; no expected value
+is derived from a C++ output (no circularity). The input goes through core's GameSettings bindings (`SetDefaultValues`), KeyBinding / AxisBinding
+(`AXIS_MOUSEWHEEL`), InputLockManager and the IInputDevice seam; the world (two vessels' transforms, centre of mass, orbit values, the
+navball velocity, the target vessel, the Rigidbody angular velocity, a terrain sphere at the vessel's altitude, the body below the vessel) is
+scripted. Branch coverage of the reference run: terrain hit 1,912 frames, local pitch clamp 261, every mode, all four chase modes
+(Target_SrfUp 45 frames), part targets 78, mouse look locked 181 map frames, CAMERA_RESET 44, Tab 28. Mutation checks (each reverted):
+the local pitch clamp, the 0.7 and 0.9 chase thresholds, `Max(terrainPitch, meshPitch)`, the ORBITAL 2 km switch, the wobble, the
+middle-button double click and the map SmoothDamp time step each fail the gate.
+
+### Natives (UNVERIFIED against Unity)
+
+No capture of Quaternion.Lerp, Transform.Rotate, the transform hierarchy or LookRotation exists. They follow Unity's documented C++
+formulation: Lerp = component lerp towards q2 (or -q2 when the dot is negative) then q / |q|, t clamped; Transform.rotation =
+parent * local (the native product order of WP-17b); SetRotation / localRotation = NormalizeSafe(Inverse(parent) * q); Transform::RotateAround
+= the axis into the transform's frame, normalised when its square magnitude exceeds 1e-5, localRotation = NormalizeSafe(local * axis-angle);
+positions = parent position + RotateVectorByQuat(parent rotation, local). The Python uses the same formulation, so for these functions the gate
+is a consistency check. sinf / cosf are the UCRT's in production and the correctly rounded value in the gate (bounded above). A capture of
+these natives (local) would settle them.
+
+### Findings (a later implementer must know)
+
+- On the pad the V cycle never shows ORBITAL: `LateUpdate` switches ORBITAL to `(mode + 1) % 4` = CHASE while radarAltitude < 2 km in the
+  same frame (FlightCamera.cs ORBITAL case); the C ABI test checks that sequence.
+- `FlightCamera.Startup` sets `FLT_CAMERA_ORBIT_SENS` (0.04), not the 0.05 field initializer; PlanetariumCamera keeps its own 0.5.
+- The flight camera's `LateUpdate` does not run while CameraManager shows the map (its GameObject is inactive): the snapshot keeps its last pose.
+- `CameraMouseLook.SetMouseLook(true)` locks ACTIONS_ALL, the editor pick / gizmo / reflow bits, KSC_FACILITIES, GUI and MAP_UI: while the
+  mouse look is toggled on (\ key) the action groups do not fire. `kspcore_camera_info.mouse_look_locked` tells the shell to hide the cursor.
+- The map objects' scaled positions use the host's ScaledSpace with no offset (`totalOffset` 0): world position x (1 / 6000) as a float.
+- `updateFoR(GetChaseFoR(v), FoRlerp)`: C# evaluates arguments left to right and GetChaseFoR resets `FoRlerp` on a chase-mode change;
+  GCC (and MSVC) evaluate the C++ arguments right to left and passed the stale value (49 of 100 flight sessions failed the gate under GCC,
+  0 under Clang). Every `updateFoR` call now computes the frame into a local first. Checked with a local GCC 13 build: the four WP-UE-03
+  cases and `capi.camera` pass. A later port must keep C#'s left-to-right order wherever an argument has a side effect.
+- Two order leaks found by the `-rs=11` shuffle (the four new test cases moved the order), both older than this package, both fixed here:
+  - heap use after free in the host's flight start: `ShipConstruction::env.CurrentGame` was set before `FlightDriver.Start`, whose `Game.Load`
+    replaces and frees `HighLogic.CurrentGame`; `AssembleForLaunch`'s `launchID++` (ShipConstruction.cs:349) then wrote into freed memory, and
+    the pointer outlived the scene. A later `ContractSystem.ConstructShip` case (prebuilt_spawn's CurrentGameScope keeps a non-null pointer)
+    wrote through it into whatever reused the block: under `-rs=11` one triangle index of Kerbin/KSC#5898 object #339 in the WP-12c loader
+    case. Minimal failing set (ddmin): WP-UE-02 sim destroy, WP-12c materials, WP-38d ContractSystem.ConstructShip, WP-12c loader. A GCC
+    AddressSanitizer build (`-fsanitize=address`, local only) names the read and the free. The host now reads the live game at the spawn,
+    again after `driver->Start()`, and clears the pointer at scene end. The flight-slice hash is unchanged (Linux `bfba72423a073af8`).
+  - The WP-50 GameSettings cases (ResetSettings / OnGameSave, ParseCfg of an older file version) wrote `settings.cfg` to whatever
+    `GameSettings.configFilePath` an earlier host case's `Awake` left, i.e. into `testdata/GameData-mirror/` (an untracked file, with
+    `LANGUAGE = de-de`, that every later `Awake` parses). `InputFixture` now points the path at a scratch file in the temp directory and
+    restores it.
+
+### Not done
+
+- The serialized field values of the flight scene's FlightCamera and PlanetariumCamera objects (minPitch, maxPitch, startDistance, maxDistance,
+  sharpness ... in the scene file) are not extracted: the C# field initializers are used. Needs a local extraction from the game's level data.
+- The camera FX shakes (CameraFX / CameraFXModules: engine and explosion shake) are not ported: KSP's empty FX list is the case ported.
+- TrackIR, the SpaceNavigator camera control (OnNavigatorTakeOver / AbortExternalControl), the highlighter, the reflection probe, the
+  AudioListener, ScaledCamera: shell presentation or other packages.
+- PlanetariumCamera's double-click picking of a map object under the cursor (Camera.ScreenPointToRay, Renderer.bounds, WorldToScreenPoint): needs
+  the shell's projection. The tracking station scene (PlanetariumCamera there) is not composed by the host.
+- IVA / internal cameras (CameraManager.SetCameraIVA, KerbalPortraitGallery overlay): WP-34. VAB / SPH and SpaceCenter cameras (the rest of WP-47).
+- Part targets use the vessel root cluster's angular velocity for the wobble (the reduced rigid-body model has no per-part Rigidbody);
+  `Part.CoMOffset` is not in core's Part (zero).
+- Vessel.MakeActive's `FlightCamera.SetModeImmediate(camMode)` / CamPitch / CamHdg restore (Vessel.cs:2047) is not in core's MakeActive; the
+  save side (OnSaveFlightState) is wired.
+
+### Verification
+
+Own runs, Linux Clang `linux-rel` (see PROGRESS-wpue03.md):
+- fresh suite (`rm -rf core/build`, `./run_tests.sh -f`): 100% tests passed, 0 tests failed out of 61 (configure 1s, build 43s, test 224s);
+  capi.camera 1.50 s, unit.random_order.11 / 27 / 42 120.7 / 51.6 / 62.0 s, capi.flight_slice / _twin pass with the Linux hash `bfba72423a073af8` unchanged.
+- whole unit binary `--order-by=rand -rs=11` and `-rs=27`: 1171 / 1171 cases, 1,718,205 assertions passed each; no settings.cfg left in testdata/.
+- GCC 13 (+ AddressSanitizer, local only): the four WP-UE-03 cases, the WP-UE-02 cases and capi.camera pass with no ASan report; the
+  shuffled whole binary ran 801 of 1171 cases (the camera and host cases among them) with no ASan report before the run was cut off.
+- `g++ -fsyntax-only` over the changed .cpp: clean (the whole tree also compiled under GCC 13).
+
+### Commits (branch `wpue03`)
+
+`c6d93f5a` the port and the reference gate; `b355f25f` host, snapshot, `kspcore_camera.h`, `capi.camera`; `21fc44b4` the cite-check alias;
+`7dfa5150` cite fixes, README rows, this section; then the argument-order fix, the two order-leak fixes, progress and this note.
+
 ## WP-UE-04: HUD and map view-models in core, first part (branch `wpue04`, from main `54fab965`)
 
 State: the navball, the maneuver marker, the speed / altitude / vertical speed readouts and the map view's orbit line with its Ap / Pe /

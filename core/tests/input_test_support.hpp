@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <set>
@@ -86,7 +87,13 @@ public:
 // restores the process-wide input statics
 struct InputFixture {
     ScriptedDevice dev;
+    // GameSettings.WriteCfg (ResetSettings, OnGameSave, a ParseCfg of an older file version) writes configFilePath: a case points it at a
+    // scratch file, never at the settings.cfg of the game root an earlier host case's GameSettings.Awake left (testdata/GameData-mirror,
+    // parsed by every later Awake)
+    std::string savedConfigFilePath = GameSettings::configFilePath;
+    std::filesystem::path scratchConfig = std::filesystem::temp_directory_path() / "kspcore_wp50_settings.cfg";
     InputFixture() {
+        GameSettings::configFilePath = scratchConfig.string();
         InputLockManager::Reset();
         ExtendedInput::Reset();
         InputEnvironment::device = &dev;
@@ -101,6 +108,9 @@ struct InputFixture {
         Time::deltaTime = 0.02f;
     }
     ~InputFixture() {
+        GameSettings::configFilePath = savedConfigFilePath;
+        std::error_code ec;
+        std::filesystem::remove(scratchConfig, ec);
         InputEnvironment::device = nullptr;
         InputLockManager::Reset();
         ExtendedInput::Reset();

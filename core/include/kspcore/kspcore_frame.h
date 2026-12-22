@@ -20,7 +20,7 @@
  *
  * Every struct has a leading `uint32_t struct_size` (set by the producer to sizeof of its version); a consumer written against an
  * older header reads the fields it knows. Fields are only ever appended. Slots marked "reserved" are present and zero until the
- * package that owns them lands (camera: WP-UE-03, view-models: WP-UE-04, model handles: WP-UE-05, FX: WP-UE-16).
+ * package that owns them lands (view-models: WP-UE-04, model handles: WP-UE-05, FX: WP-UE-16; the camera block is WP-UE-03's, filled).
  */
 #ifndef KSPCORE_FRAME_H
 #define KSPCORE_FRAME_H
@@ -81,7 +81,7 @@ int kspcore_input_set_frame(kspcore_sim* sim, const kspcore_input_frame* input);
 #define KSPCORE_CMD_TIME_WARP_INDEX 5     /* i0: rate index, i1: 0 = on-rails (high) / 1 = physics (low) mode */
 #define KSPCORE_CMD_ACTION_GROUP 6        /* i0: KSPActionGroup bit value to toggle */
 #define KSPCORE_CMD_SET_ACTIVE_VESSEL 7   /* i0: vessel id of the snapshot */
-#define KSPCORE_CMD_MAP_VIEW 8            /* i0: 1 enter, 0 leave (MapView.EnterMapView / ExitMapView) */
+#define KSPCORE_CMD_MAP_VIEW 8            /* i0: 1 enter, 0 leave (MapView.EnterMapView / ExitMapView; the cameras switch, WP-UE-03) */
 #define KSPCORE_CMD_QUICKSAVE 9
 #define KSPCORE_CMD_QUICKLOAD 10
 #define KSPCORE_CMD_REVERT_TO_LAUNCH 11
@@ -225,17 +225,18 @@ typedef struct kspcore_terrain_removed {
     int32_t quad_id;
 } kspcore_terrain_removed;
 
-/* Camera pose and mode: reserved for WP-UE-03 (FlightCamera, PlanetariumCamera). `valid` is 0 now. */
+/* Camera pose and mode (WP-UE-03: FlightCamera, PlanetariumCamera; the full rules are in kspcore_camera.h). `valid` = 1 while a flight
+ * scene runs. */
 typedef struct kspcore_camera_state {
     uint32_t struct_size;
     int32_t valid;
-    int32_t mode;           /* reserved */
-    double position[3];     /* relative to the dominant body's centre */
+    int32_t mode;           /* KSPCORE_CAMERA_MODE_* (FlightCamera.Modes) */
+    double position[3];     /* the flight camera, relative to the dominant body's centre */
     double rotation[4];
     float field_of_view;    /* degrees */
-    float near_clip;
-    int32_t map_valid;      /* map camera, reserved */
-    double map_position[3];
+    float near_clip;        /* "Camera 00".nearClipPlane */
+    int32_t map_valid;      /* 1 while the map is shown (CameraManager.CameraMode.Map) */
+    double map_position[3]; /* the map camera in scaled units (metres / 6000), relative to the dominant body's scaled position */
     double map_rotation[4];
 } kspcore_camera_state;
 
