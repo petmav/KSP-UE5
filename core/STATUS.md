@@ -9437,5 +9437,5 @@ editor controls and of `ModulePartVariants` (`:370`); `onSymmetryFieldChanged`. 
 For the shell (`ue5/`, not edited): rebuild; replace a screen message on equal non-zero `b`; draw the part window's title and controls with
 `kspcore_part_title` / `kspcore_part_field` and send `KSPCORE_CMD_PART_FIELD`; pick map icons by `vessel_type`.
 
-Runs after merging `origin/main` (#94, #97), fresh build: ctest 78 / 78; unit binary 1232 / 1232 cases with seeds 11 and 27; parity hash
+Runs after merging `origin/main` (#94, #97), fresh build: ctest 78 / 78; unit binary 1232 / 1232 cases with seeds 11 and 27. After also merging #96 and #98 (effects host, link limit): ctest 78 / 78 again, random-order runs not repeated. Parity hash
 `2c4ae66445a41c81` unchanged. g++ 13 `-fsyntax-only` over the changed sources: clean.
