@@ -17,6 +17,7 @@
 #include "doctest/doctest.h"
 #include "game_root.hpp"
 #include "nlohmann/json.hpp"
+#include "test_scratch.hpp"
 
 #include "ksp/aero/lifting_surface.hpp"
 #include "ksp/core/log.hpp"
@@ -68,7 +69,7 @@ struct ProcessScope {
     ProcessScope() : scene(SaveEnvironment::Current().loadedScene) {
         const std::string root = ksp::testing::GameRoot(), data = KSPCORE_DATA_DIR, reduced = KSPCORE_TEST_DATA_DIR;
         if (!fs::exists(fs::path(root) / "GameData" / "Squad")) return;
-        const std::string saves = (fs::temp_directory_path() / "kspcore_wpue10" / "saves").generic_string();
+        const std::string saves = (kspcore_tests::ProcessScratch() / "wpue10" / "saves").generic_string();
         fs::create_directories(saves);
         kspcore_game_config cfg{};
         cfg.struct_size = sizeof cfg;

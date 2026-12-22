@@ -1,6 +1,7 @@
 #include "ksp/modules/base_field.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <mutex>
 #include <unordered_map>
 
@@ -168,16 +169,62 @@ KSPFieldAttribute GetKSPFieldAttribute(const ModuleFieldInfo& info) {
 
 // ---- FieldStore ---------------------------------------------------------------------------------------------------------
 
-FieldStore::FieldStore(const ModuleClassInfo& cls) : cls_(&cls), infos_(cls.Fields()) {
+namespace {
+
+// over the length and the first and last eight characters (the comparison that follows is over all of them)
+uint32_t NameHash(std::string_view s) {
+    const size_t n = s.size();
+    uint64_t a = 0, b = 0;
+    if (n >= 8) {
+        std::memcpy(&a, s.data(), 8);
+        std::memcpy(&b, s.data() + n - 8, 8);
+    } else {
+        for (const char c : s) a = (a << 8) | static_cast<unsigned char>(c);
+    }
+    uint64_t h = (a ^ (b * 0x9E3779B97F4A7C15ull) ^ n) * 0xD6E8FEB86659FD93ull;
+    h ^= h >> 32;
+    return static_cast<uint32_t>(h);
+}
+
+// the index of a class: one per ModuleClassInfo
+std::shared_ptr<const FieldNameIndex> NamesOf(const ModuleClassInfo& cls, const std::vector<const ModuleFieldInfo*>& infos) {
+    static std::mutex mutex;
+    static std::unordered_map<const ModuleClassInfo*, std::shared_ptr<const FieldNameIndex>> all;
+    const std::lock_guard<std::mutex> lock(mutex);
+    std::shared_ptr<const FieldNameIndex>& p = all[&cls];
+    if (!p || !p->IsFor(infos)) p = std::make_shared<const FieldNameIndex>(infos);  // (another class at the address of a destroyed one)
+    return p;
+}
+
+}  // namespace
+
+FieldNameIndex::FieldNameIndex(const std::vector<const ModuleFieldInfo*>& infos) : infos_(infos) {
+    size_t size = 8;
+    while (size < 4 * infos.size()) size *= 2;
+    slots_.resize(size);
+    for (size_t i = 0; i < infos.size(); i++) {
+        const std::string_view name = infos[i]->name;
+        if (Find(name) >= 0) continue;  // the first field of a name answers
+        const uint32_t h = NameHash(name);
+        size_t at = h & (size - 1);
+        while (slots_[at].index >= 0) at = (at + 1) & (size - 1);
+        slots_[at] = Slot{h, static_cast<int32_t>(i), name};
+    }
+}
+
+int FieldNameIndex::Find(std::string_view name) const {
+    const uint32_t h = NameHash(name);
+    for (size_t at = h & (slots_.size() - 1); slots_[at].index >= 0; at = (at + 1) & (slots_.size() - 1))
+        if (slots_[at].hash == h && slots_[at].name == name) return slots_[at].index;
+    return -1;
+}
+
+FieldStore::FieldStore(const ModuleClassInfo& cls) : cls_(&cls), infos_(cls.Fields()), names_(NamesOf(cls, infos_)) {
     values_.reserve(infos_.size());
     for (const ModuleFieldInfo* f : infos_) values_.push_back(cs::FieldInitialValue(*f));
 }
 
-int FieldStore::IndexOf(std::string_view name) const {
-    for (size_t i = 0; i < infos_.size(); i++)
-        if (name == infos_[i]->name) return static_cast<int>(i);
-    return -1;
-}
+int FieldStore::IndexOf(std::string_view name) const { return names_->Find(name); }
 
 ModuleValue* FieldStore::Value(std::string_view name) {
     const int i = IndexOf(name);
