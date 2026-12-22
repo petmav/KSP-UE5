@@ -1,5 +1,6 @@
 # Runs the KspUe5 automation tests headless (no GPU: -nullrhi) and prints the result lines.
-param([string]$Filter = 'KspUe5', [string]$Label = 'headless automation tests')
+# -Render: run with a renderer (-RenderOffscreen) for the tests that read pixels back (KspUe5.Sky).
+param([string]$Filter = 'KspUe5', [string]$Label = 'headless automation tests', [switch]$Render)
 . "$PSScriptRoot\common.ps1"
 $log = Join-Path $ProjRoot 'Saved\Logs\automation.log'
 $report = Join-Path $ProjRoot 'Saved\Automation'
@@ -20,7 +21,7 @@ if ((Test-Path $slice) -and (('KspUe5.Slice.HeadlessParity' -like "$Filter*") -o
         "$repo\analysis\physics\craft\PhysProf-M2.craft" "$repo\core\tests\data\c10_states.csv" "$work\final.hash" | Select-Object -Last 1
 }
 $sw = [Diagnostics.Stopwatch]::StartNew()
-& $EditorCmd $Uproject "-ExecCmds=Automation RunTests $Filter; Quit" -unattended -nopause -nullrhi -NoSound -NoSplash `
+& $EditorCmd $Uproject "-ExecCmds=Automation RunTests $Filter; Quit" -unattended -nopause $(if ($Render) { '-RenderOffscreen' } else { '-nullrhi' }) -NoSound -NoSplash `
     "-ReportExportPath=$report" "-abslog=$log" -log | Out-Null
 $rc = $LASTEXITCODE
 $secs = $sw.Elapsed.TotalSeconds

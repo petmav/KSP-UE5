@@ -377,6 +377,8 @@ void FKspSim::RefreshViews()
 		}
 	}
 	SunView = FKspAxis::DirectionToUe(FVector(Snap->sun.direction[0], Snap->sun.direction[1], Snap->sun.direction[2]));
+	PlanetariumView = FKspAxis::RotationToUe(FQuat(Snap->sun.planetarium_rotation[0], Snap->sun.planetarium_rotation[1], Snap->sun.planetarium_rotation[2],
+		Snap->sun.planetarium_rotation[3]));
 
 	VesselView.Reserve(Snap->vessel_count);
 	for (uint32 I = 0; I < Snap->vessel_count; ++I)
