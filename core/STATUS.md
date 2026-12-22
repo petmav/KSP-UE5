@@ -9199,11 +9199,15 @@ Gates (no golden or capture covers these; expected values come from the saves' n
 Windows RelWithDebInfo (MSVC 14.44), `run_tests.ps1 -Ci`, incremental build: 74/74; `capi.flight_slice_twin` hash unchanged
 (`2c4ae66445a41c81`). Linux: not run here.
 
+The two host gaps WP-UE-04c reported: a vessel made by staging has its orbit from the frame after the separation (checked on the
+merged tree: every dropped Kerbal X stage saves an SMA within 1 km of the flown vessel's; `capi.host` now asserts the target speed and
+separations against a dropped stage), and `kspcore_game_new` / `kspcore_game_load` end a running flight (`capi.host`,
+`capi.flight_followups`).
+
 Open:
 
 - Docking ports other than `dockingPortLateral` have no model in the repository: with the real game root the host reads their .mu,
   not verified here. "Decouple Node" of a PreAttached pair is therefore not tested (the inline port has no `referenceAttachNode`).
 - The docking node's target switching (`vesselTarget` / `setVesselTarget`) and the same-vessel joint are not wired in the host.
 - Part's own events / fields are not in the part window (AimCamera / ResetCamera exist as camera commands).
-- SpawnCrew / ResumeNavigation; `obt_velocity` of a separated vessel is not visible through this ABI without the target views of
-  WP-UE-04c (PR #87).
+- SpawnCrew / ResumeNavigation.
