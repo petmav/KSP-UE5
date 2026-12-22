@@ -23,3 +23,5 @@
 - [WP-UE-11c terrain data lessons](wpue11c-terrain-data-lessons.md) — shared Temp names, stale binaries after before/after builds, reference settings
 - [WP-UE-02b host flight lessons](wpue02b-host-flight-lessons.md) — crew/strut start gaps, pure-C test teardown, g++ include check, cite checker
 - [WP-UE-16b effects shell lessons](wpue16b-effects-shell-lessons.md) — fx() shadowing, unity-build clashes, vorbis header, test shutdown, ctest -j
+- [WP-54e mission host lessons](wp54e-mission-host-lessons.md) — mission text traps, registries, main-menu state, CommNet, crash tracing
+- [WP-UE-14b flight screen lessons](wpue14b-flight-screen-lessons.md) — bisect hosted flights with a small C program, dead-vessel tests, prefab object names, Slate pictures from tests

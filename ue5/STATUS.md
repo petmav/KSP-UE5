@@ -598,11 +598,11 @@ Deviations and limits:
 - Orbit lines fade by opacity only (no `_FadeStrength` gradient). Patch and body orbit colours are placeholders (prefab values not extracted).
 - Throttle and G gauges show text over the dial, no needle; vertical speed needle range and altimeter unit labels are still missing.
 - SAS button sprites are matched by name (radial in / out mapping unverified). Every vessel has the ship icon (no vessel type in the ABI).
-- Double click focus works on map icons only; no target selection, so no AN / DN against a target; no maneuver burn time.
+- Double click focus works on map icons only. (Target selection, its AN / DN and the burn time: WP-UE-14b.)
 - No screenshots were committed by this package's agent.
 
-To get the missing prefab values (user's machine, game copy needed), then copy `ui/map_values.json` into `ue5/GameAssets/ui/`; the shell does
-not read it yet:
+To get the missing prefab values (user's machine, game copy needed), then copy `ui/map_values.json` into `ue5/GameAssets/ui/`; the shell reads
+the body distance ratios from it (WP-UE-14b):
 
     <harness>/tools-cache/venv/Scripts/python.exe -I ue5/Tools/extract_game_assets.py --game <KSP-dev> --out <empty dir> --only map
 
@@ -659,8 +659,59 @@ Unity assets under the game's `KSP_x64_Data/`; `Tools/extract_game_assets.py` ha
 until one is added (the menu, loading and pause panels stay plain). The fonts are KSP's, the dialog texts come from the game's
 localization.
 
-Not covered: vessel switching was not tried (`Vessel::MakeActive` in core does not call `ResumeStaging` as the C# does; only the
-flight start does).
+Not covered: vessel switching (since then `FlightScreen.PartWindowAndSwitch`, WP-UE-14b).
+
+## Flight screen: burn, target, orbit lines, vessel switch, part window (WP-UE-14b, branch `wpue14b`)
+
+| item | what the player gets | where |
+|---|---|---|
+| Burn | right of the navball, while there is a maneuver node: gauge with its red part and stage ticks, burn time, time to the node, start burn, percentage with - / +, "Start burn: show / hide" (KSP's `EXTENDED_BURNTIME` setting, which has no screen here), "Warp to", "Done", "Delete" | `KspUi/KspHudBurn.cpp`, `KspBurnBar.h` |
+| Target | a click on a body or another vessel in the map opens a menu: Focus View or Switch To, Set as Target / Unset Target. AN / DN, intersects and closest approaches are nodes of the map with core's texts; the navball markers were there already | `KspUi/KspMapView.*` |
+| Filter | in the map, top left: vessel types, left click on / off, right click this type alone | `KspUi/KspHudBurn.cpp` |
+| Orbit lines | core decides which lines show and how opaque they are; the shell's own fade is gone. The camera ratios of the 16 orbiting bodies come from `ui/map_values.json`; without the file one log line says so and the body lines stay opaque | `KspMapView.cpp`, `KspMapValues.*` |
+| Vessel switch | nothing had to be fixed for part actors, camera, staging stack and HUD. Fixed: the map kept the selected node, a drag and the open menu of the vessel left | `KspMapView.cpp` |
+| Part window | short right click on a part: name, values, buttons, groups that open and close, then the resources with amounts, bar and flow toggle (`kspcore_part_resources`, #91). X, a right click beside the craft or the loss of the part closes it. One window at a time | `KspUi/KspPartWindow.*`, `KspShell/KspPartWindowHost.*` |
+
+The click finds the part by the pointer's ray against core's collider proxies (the parts have no physics bodies in the shell).
+
+`Hud.FlightReadouts` failed on main (45e476b8): "the resource button shows the stage's totals". Not the button: the vessel was dead. Since #88
+the decouplers' ejection force acts in a hosted flight (`game_host.cpp` `ModuleDecouplerBase::TickAll`; with only that call removed, the old
+flight returns). The force agrees with `ModuleAnchoredDecoupler.cs:64` and `Part.cs:8663`: the boosters of PhysProf-M2 leave at 0.84 m/s,
+half of 450 kN over one step on about 5.3 t gives 0.85. The decoupler sits 0.58 m below a booster's centre of mass, so the boosters tip inwards with burning
+engines and destroy the core stage 43 frames later. The test now stages the second time at frame 270, after the buttons, and fails if the
+vessel dies. Whether the wreck looks the same in the game was not checked (no capture of this flight).
+
+Gates (this branch, merged with main 67c8cc0e; core rebuilt):
+
+| run | result |
+|---|---|
+| headless suite | 43 tests, 41 pass; `Effects.MissingAssets` (also fails on main, fixed by `wpue16d`) and `Parts.StockSweep` (no game copy) fail. Before (45e476b8): 38 tests, 35 pass |
+| `Slice.HeadlessParity`, `Input.DeviceParity` | hash `2c4ae66445a41c81`, unchanged |
+| `FlightScreen.OrbitLines` | 8,500 orbit lines against core: 4,030 hidden, 4,203 partly faded, 0 wrong; ratios for 16 of 16 bodies |
+| `FlightScreen.PartWindowAndSwitch` | 33 parts: 104 fields and buttons, 17 resource rows, 0 wrong; a flow toggle closes and opens its row alone; split and two switches with 33 of 33 part actors in place |
+| one deliberate fault per item (wrong burn text, no line fade, wrong window row, dead flow toggle, actors for the active vessel only) | each caught by its test |
+
+Only by eye, in the pictures of `-Render` (kept in `ue5/Saved`, they show game textures): the look of the burn panel, filter bar and part window, that the
+glowing filter sprite `_1` means "on", and the AN / DN sprites. The labels of stage ticks that lie close together overlap. No picture was compared with the game.
+
+### Core fault found, fixed by WP-UE-14c
+
+"Warp to" started the warp and never slowed down: the host did not resume KSP's autoWarpTo coroutine. Fixed in the host (`core/STATUS.md`,
+WP-UE-14c); `FlightScreen.BurnAndTarget` now requires that the warp ends by itself a minute before the burn. (Before #91 no warp started in
+orbit at all: `pqsController` was not set.)
+
+### ABI gaps
+
+- No localised part title (the window shows the configuration name), and no call that changes a field: toggles and sliders show their value only.
+- No vessel type (every icon is the ship), no object counts for the filter.
+- No short form (`abbreviation`) of a resource name: KSP shows it for names over 14 letters (UIPartActionResource.cs:29).
+- A vessel made by staging in a hosted flight has no orbit in core, so target markers and relative speed against it mean nothing.
+
+### Look and layout, not from KSP
+
+The gauge is a straight bar: the arc of KSP's gauge is not extracted. Panel places, button captions and the menu's looks are ours. The burn
+sounds and the UI sound cues are not played (effects branch). Several part windows at once, symmetry partners and resource transfer are
+missing. `map_values.json` also holds KSP's orbit and node colours, which the map does not use yet.
 
 ## Build and iteration timings (wall clock, this laptop; raw log in `timings.log`)
 

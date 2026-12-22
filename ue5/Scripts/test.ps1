@@ -32,7 +32,7 @@ if ((Test-Path $orbit) -and ('KspUe5.Slice.KerbalXToOrbit' -like "$Filter*")) {
 }
 $sw = [Diagnostics.Stopwatch]::StartNew()
 & $EditorCmd $Uproject "-ExecCmds=Automation RunTests $Filter; Quit" -unattended -nopause $(if ($Render) { '-RenderOffscreen' } else { '-nullrhi' }) -NoSound -NoSplash `
-    "-ReportExportPath=$report" "-abslog=$log" -log | Out-Null
+    "-ReportExportPath=$report" "-abslog=$log" $(Get-GameRootArgument) -log | Out-Null
 $rc = $LASTEXITCODE
 $secs = $sw.Elapsed.TotalSeconds
 Select-String -Path $log -Pattern 'Test Completed|Result=|Error:|kspcore build info|max per-frame jitter|level \d+: edge|state hash|world tick|TEST COMPLETE|Tests? (Passed|Failed)' |

@@ -218,6 +218,74 @@ const char* kspcore_settings_get(const char* name);
 /* 1 if the name is a known setting and the text parsed. */
 int kspcore_settings_set(const char* name, const char* value);
 
+/* ---- missions (appended, WP-54e) ------------------------------------------------------------------------------------- */
+
+/* The Making History mission system in the hosted game: MissionSystem (the ScenarioModule of every mission game,
+ * MissionSystem.cs) is created by the flight scene's scenario runner, saved with the game and updated once per frame. A mission game
+ * is saved and loaded with the ordinary calls; its save folder is "missions/<folder>" ("test_missions/<folder>" in test mode):
+ * kspcore_game_save / kspcore_game_resume_flight / F5 / F9. It is left with kspcore_game_exit_to_main_menu.
+ *
+ * Mission folders hold persistent.mission (and Ships/VAB, Ships/SPH): */
+#define KSPCORE_MISSION_STOCK 0 /* <game_root>/GameData/SquadExpansion/MakingHistory/Missions/<folder> */
+#define KSPCORE_MISSION_USER 1  /* <saves_dir>/../Missions/<folder> (saves_dir is <root>/saves) */
+#define KSPCORE_MISSION_BASE 3  /* <game_root>/GameData/Squad/Missions/<folder> */
+
+/* The mission builder's "test" play (MissionEditorLogic.cs:909): no score is recorded, automatic checkpoints follow
+ * the MISSION_TEST_AUTOMATIC_CHECKPOINTS setting. */
+#define KSPCORE_MISSION_START_TEST 1
+
+/* 1 = Making History counts as installed. Default: whether <game_root>/GameData/SquadExpansion/MakingHistory exists. */
+int kspcore_mission_set_expansion_installed(kspcore_sim* sim, int installed);
+
+/* The mission dialog's Play (MissionPlayDialog.cs:622): from the main menu; a running flight ends. Sets the mission's game up (or
+ * resumes its save) and starts it, which queues the scene load (event KSPCORE_EVENT_SCENE_LOAD_REQUESTED). 1 on success. */
+int kspcore_mission_start(kspcore_sim* sim, const char* folder, int type, int flags);
+
+#define KSPCORE_MISSION_NOT_STARTED 0
+#define KSPCORE_MISSION_RUNNING 1
+#define KSPCORE_MISSION_SUCCEEDED 2
+#define KSPCORE_MISSION_FAILED 3
+
+typedef struct kspcore_mission_state {
+    uint32_t struct_size;
+    int32_t state; /* KSPCORE_MISSION_NOT_STARTED ... _FAILED */
+    const char* title;
+    const char* briefing;
+    const char* active_node_id;
+    const char* active_node_title;
+    const char* active_node_description;
+    int32_t score_enabled;
+    int32_t objective_count;
+    double score, max_score;
+    /* what the end dialog shows (MissionEndDialog.cs:146-151); "" until the mission has ended */
+    const char* end_message;
+    const char* end_score_text;
+    uint32_t end_serial; /* counts the times the end dialog was asked for */
+    /* message dialogs (the briefing, dialog nodes): the oldest open one. The mission does not advance while the briefing is open. */
+    int32_t dialog_count;
+    const char* dialog_heading;
+    const char* dialog_message;
+    const char* dialog_button;
+} kspcore_mission_state;
+
+typedef struct kspcore_mission_objective {
+    uint32_t struct_size;
+    const char* node_id;
+    const char* title;
+    const char* description;
+    int32_t reached; /* the node has been activated */
+    int32_t active;  /* it is the active node */
+    int32_t next;    /* it is one of the next objectives */
+} kspcore_mission_objective;
+
+/* 1 while a scene with a running mission is up, else 0 (kspcore_last_error). Strings are valid until the next call. */
+int kspcore_mission_get_state(kspcore_sim* sim, kspcore_mission_state* out);
+int kspcore_mission_get_objective(kspcore_sim* sim, int index, kspcore_mission_objective* out);
+/* Mission.PrintObjectives (Mission.cs:1027): the objective tree as KSP prints it, rich text. "" without a mission. */
+const char* kspcore_mission_objectives_text(kspcore_sim* sim);
+/* Presses the button of the oldest open dialog. 1 on success. */
+int kspcore_mission_close_dialog(kspcore_sim* sim);
+
 #ifdef __cplusplus
 }
 #endif

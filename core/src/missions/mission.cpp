@@ -856,7 +856,7 @@ std::string ExpansionRootPath() { return Paths::expansionsGameDataPath + "Making
 // MissionsUtils.cs:180
 std::string StockMissionsPath() { return ExpansionRootPath() + "Missions/"; }
 // MissionsUtils.cs:182
-std::string BaseMissionsPath() { return Paths::applicationRootPath + "GameData/Squad/Missions/"; }
+std::string BaseMissionsPath() { return (Paths::gameDataRootPath.empty() ? Paths::applicationRootPath : Paths::gameDataRootPath) + "GameData/Squad/Missions/"; }
 // MissionsUtils.cs:184
 std::string UsersMissionsPath() { return Paths::applicationRootPath + "Missions/"; }
 // MissionsUtils.cs:194

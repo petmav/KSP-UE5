@@ -101,7 +101,13 @@ Notes:
 - `KspUe5.Camera.PoseParity`: a scripted session through the input device (V, right drag, wheel, M); every frame the camera component
   holds core's camera pose within 1e-6 m and 1e-6 rad, with core's vertical field of view and near clip.
 - `KspUe5.Hud.FlightReadouts`: 300 frames of a scripted flight; every number and text in the HUD's widgets equals core's view-model, the
-  staging stack changes in the frame core stages, hovering a panel blocks Space. With `GameAssets` present, all HUD art must load.
+  staging stack changes in the frame core stages, Space stages with the pointer over a panel too, and the vessel lives to the end. With
+  `GameAssets` present, all HUD art must load.
+- `KspUe5.FlightScreen.BurnAndTarget`, `.OrbitLines`, `.PartWindowAndSwitch`, `.PickRay` (WP-UE-14b; GameData mirror; the 16 body ratios need
+  `GameAssets/ui/map_values.json`): the burn panel, map targets and the filter against core's views, through clicks; every orbit line's
+  visibility and opacity against core; part windows of every part, resource flow toggles, a split by the window's button, part actors, camera
+  and staging stack after switching; the click's ray against spheres, boxes, capsules and hulls. With `-Render` they save pictures of the
+  live HUD in `Saved/FlightScreen/`.
 - `KspUe5.Input.KeyCodeTable`: the `FKey` to `UnityEngine.KeyCode` table and its unmapped list cover the decompiled enum exactly.
 - `KspUe5.Input.DeviceFrames`: the device's per-frame view of key and mouse events (Unity's `Input` semantics).
 - `KspUe5.Input.DeviceParity`: the parity run with the keys as key events through the device; same hash as the ctest twin.

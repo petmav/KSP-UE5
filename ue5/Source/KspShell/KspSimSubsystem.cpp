@@ -15,8 +15,10 @@
 #include "KspInputDevice.h"
 #include "KspEffectsView.h"
 #include "KspFx.h"
+#include "KspMapValues.h"
 #include "KspMapView.h"
 #include "KspPartAssets.h"
+#include "KspPartWindowHost.h"
 #include "KspShell.h"
 #include "KspSkyView.h"
 #include "KspSkyAssets.h"
@@ -165,6 +167,7 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	Anchor.Reset();
 	ColliderCache.Reset();
 	bHold = false;
+	PartWindow = MakeShared<FKspPartWindowHost>();
 
 	// the input device sees keys and mouse before any widget, while this process has a window
 	InputDevice = MakeShared<FKspInputDevice>();
@@ -198,6 +201,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 		bCursorLocked = false;
 		LoggedCameraMode = -1;
 		bLoggedMapView = false;
+	}
+	if (PartWindow)
+	{
+		PartWindow->Close();
 	}
 	Anchor.Reset();
 	ColliderCache.Reset();
@@ -255,6 +262,7 @@ void UKspSimSubsystem::StopSim()
 		FSlateApplication::Get().UnregisterInputPreProcessor(InputDevice);
 	}
 	InputDevice.Reset();
+	PartWindow.Reset();
 	RemoveMap();
 	Map.Reset();
 	RemoveHud();
@@ -319,7 +327,8 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 	}
 	// the pointer is over shell UI: core locks the ship controls while it is (the HUD, and the map's maneuver gizmo and menu). A scripted session
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
-	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()));
+	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()) ||
+		(PartWindow && PartWindow->IsPointerOver()));
 	if (bHadFocus && !bFocus)
 	{
 		InputDevice->ReleaseAll();   // no key-up reaches a window without focus
@@ -358,6 +367,7 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	{
 		Sim->SetInput(Input);
 		CycleMapFocus(Input);
+		PartWindow->HandleInput(Input, *Sim);
 	}
 	if (!Sim->Frame(DtReal))
 	{
@@ -501,6 +511,7 @@ void UKspSimSubsystem::Place()
 		const double HudStart = FPlatformTime::Seconds();
 		UpdateHud();
 		HudSeconds += FPlatformTime::Seconds() - HudStart;
+		PartWindow->Update(GetWorld(), *Sim, Hud ? &Hud->GetAssets() : nullptr);
 	}
 	if (bMoved && Active)
 	{
@@ -642,6 +653,7 @@ void UKspSimSubsystem::UpdateMap()
 		FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
 		const TSharedRef<FKspHudAssets> Assets = MakeShared<FKspHudAssets>(Art);
 		Map = SNew(SKspMapView, Assets).OnCommand(FKspMapCommand::CreateUObject(this, &UKspSimSubsystem::SubmitMapCommand));
+		SendBodyOrbitRatios();
 	}
 	if (!bMapInViewport && GetWorld()->GetFirstPlayerController() && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport)
 	{
@@ -657,11 +669,26 @@ void UKspSimSubsystem::UpdateMap()
 	Frame.CameraPosition = View.MapPosition;
 	Frame.CameraRotation = View.MapRotation;
 	Frame.VerticalFov = double(AKspCamera::MapVerticalFov);
-	Frame.DeltaTime = FrameDt;
 	Frame.bAllCaptions = CVarKspMapCaptions.GetValueOnGameThread() != 0;
 	Map->Update(Frame);
 	MapSeconds += FPlatformTime::Seconds() - T0;
 	++MapFrames;
+}
+
+// The camera distances between which core shows a body's orbit line are the system prefab's; core has no copy of them.
+void UKspSimSubsystem::SendBodyOrbitRatios()
+{
+	TMap<FString, FVector2f> Ratios;
+	int32 Sent = 0;
+	if (LoadKspBodyOrbitRatios(FKspGame::GetConfig().ExtractionRoot, Ratios))
+	{
+		for (const TPair<FString, FVector2f>& Body : Ratios)
+		{
+			Sent += Sim->SetBodyOrbitRatios(Body.Key, Body.Value.X, Body.Value.Y) ? 1 : 0;
+		}
+	}
+	UE_LOG(LogKspShell, Log, TEXT("map: camera distances of %d body orbit lines from ui/map_values.json%s"), Sent,
+		Sent == 0 ? TEXT(" (without them the lines do not fade)") : TEXT(""));
 }
 
 // Tab / left Shift + Tab step the map's focus through its targets (PlanetariumCamera.cs:238-246). Core ports this behind

@@ -170,7 +170,8 @@ void ProtoPartSnapshot::storePartRefs() {
     // the vessel's part list = the parts of the snapshots, in order (pVesselRef.vesselRef.parts)
     std::vector<Part*> vesselParts;
     for (const auto& other : pVesselRef->protoPartSnapshots) vesselParts.push_back(other->partRef);
-    srfAttachNode = AttachNodeSnapshot(*partRef->srfAttachNode, vesselParts);
+    // (null only for a part whose cfg names no attach node, the flag: the C# serialized field is then a default AttachNode)
+    srfAttachNode = AttachNodeSnapshot(partRef->srfAttachNode ? *partRef->srfAttachNode : AttachNode(), vesselParts);
     for (const AttachNode& n : partRef->attachNodes) attachNodes.emplace_back(n, vesselParts);
 }
 
@@ -354,8 +355,12 @@ std::unique_ptr<Part> ProtoPartSnapshot::Load(Vessel* vesselRef, const std::vect
 // ProtoPartSnapshot.cs:1065
 void ProtoPartSnapshot::Init(const std::vector<Part*>& vesselParts) {
     for (int idx : symLinkIdxs) partRef->symmetryCounterparts.push_back(vesselParts.at(static_cast<size_t>(idx)));
-    partRef->srfAttachNode->attachedPart = srfAttachNode ? srfAttachNode->findAttachedPart(vesselParts) : nullptr;
-    if (srfAttachNode) partRef->srfAttachNode->srfAttachMeshName = srfAttachNode->srfAttachMeshName.value_or(std::string());
+    // Part.srfAttachNode is a serialized field in the C#, so never null; here a part whose cfg names no attach node (Squad/Parts/
+    // Prebuilt/flag.cfg) has none, and there is nothing to attach
+    if (partRef->srfAttachNode) {
+        partRef->srfAttachNode->attachedPart = srfAttachNode ? srfAttachNode->findAttachedPart(vesselParts) : nullptr;
+        if (srfAttachNode) partRef->srfAttachNode->srfAttachMeshName = srfAttachNode->srfAttachMeshName.value_or(std::string());
+    }
     for (AttachNode& node : partRef->attachNodes) {
         // FindAttachNodeSnapShot (:1111): the first snapshot with that id
         const AttachNodeSnapshot* snap = nullptr;

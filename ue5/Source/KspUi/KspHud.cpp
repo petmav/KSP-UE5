@@ -8,7 +8,6 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
@@ -18,32 +17,6 @@ namespace
 {
 	const FLinearColor DarkPanel(0.015f, 0.015f, 0.015f, 0.8f);
 	const FLinearColor LightPanel(0.45f, 0.45f, 0.45f, 0.9f);
-
-	/** A TextMeshPro string as core sends it ("<color=#RRGGBB>...</color>"): the text without tags, the colour of the first tag. */
-	FString PlainText(const FString& Rich, FLinearColor& Color)
-	{
-		const int32 At = Rich.Find(TEXT("<color=#"));
-		if (At != INDEX_NONE && Rich.Len() >= At + 14)
-		{
-			Color = FLinearColor(FColor::FromHex(Rich.Mid(At + 8, 6)));
-		}
-		FString Out;
-		Out.Reserve(Rich.Len());
-		for (int32 I = 0; I < Rich.Len(); ++I)
-		{
-			if (Rich[I] == TEXT('<'))
-			{
-				const int32 End = Rich.Find(TEXT(">"), ESearchCase::CaseSensitive, ESearchDir::FromStart, I);
-				if (End != INDEX_NONE)
-				{
-					I = End;
-					continue;
-				}
-			}
-			Out.AppendChar(Rich[I]);
-		}
-		return Out;
-	}
 
 	void Set(const TSharedPtr<STextBlock>& Block, const FString& Value)
 	{
@@ -67,7 +40,7 @@ namespace
 	void SetRich(const TSharedPtr<STextBlock>& Block, const FString& Rich)
 	{
 		FLinearColor Color = FLinearColor::Black;
-		Set(Block, PlainText(Rich, Color));
+		Set(Block, KspPlainText(Rich, Color));
 		Block->SetColorAndOpacity(FSlateColor(Color));
 	}
 }
@@ -243,7 +216,8 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Gauges]
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Ball]
-			+ SHorizontalBox::Slot().FillWidth(1.0f)[SNew(SSpacer)]
+			// the box stays while the burn panel in it is collapsed: without this slot the navball would move out of the middle
+			+ SHorizontalBox::Slot().FillWidth(1.0f)[SNew(SBox).Visibility(EVisibility::SelfHitTestInvisible).HAlign(HAlign_Left).VAlign(VAlign_Bottom)[BuildBurn()]]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom)
 		[
@@ -256,6 +230,7 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom)[Staging]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)[BuildFilter()]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top)[Resources];
 
 	// ScreenMessageStyle: upper centre, upper left, upper right, lower centre, kerbal EVA (placed with the upper centre)
@@ -271,6 +246,11 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 	}
 	SetVisibility(EVisibility::SelfHitTestInvisible);
 	ChildSlot[Root];
+}
+
+bool SKspHud::NavMarkerOffset(int32 Index, FVector2f& Out) const
+{
+	return Navball->MarkerOffset(Index, Out);
 }
 
 bool SKspHud::IsPointerOverUi() const
@@ -309,6 +289,8 @@ void SKspHud::Update(const FKspHudData& Data)
 
 	RebuildStaging(Data.Staging);
 	UpdateFlight(Data.Flight);
+	UpdateBurn(Data.Burn);
+	UpdateFilter(Data.bMapView, Data.MapFilter);
 	RebuildResources(Data.Resources);
 	RebuildMessages(Data.Messages);
 }
@@ -531,7 +513,7 @@ void SKspHud::RebuildMessages(const TArray<FKspScreenMessage>& Messages)
 	{
 		FLinearColor Color = FLinearColor(1.0f, 0.85f, 0.2f);
 		TSharedRef<STextBlock> Block = Text(FName(*FString::Printf(TEXT("msg_%d"), I)), 14, FLinearColor::White, true);
-		Block->SetText(FText::FromString(PlainText(Messages[I].Text, Color)));
+		Block->SetText(FText::FromString(KspPlainText(Messages[I].Text, Color)));
 		Block->SetColorAndOpacity(FSlateColor(Color));
 		Block->SetShadowOffset(FVector2D(1.0, 1.0));
 		MessageBoxes[FMath::Clamp(Messages[I].Style, 0, 4)]->AddSlot().AutoHeight().HAlign(HAlign_Center)[Block];

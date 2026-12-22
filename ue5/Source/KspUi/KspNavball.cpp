@@ -103,6 +103,16 @@ void KspDrawSprite(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G
 	DrawSprite(Out, Layer, Geometry, Sprite, Min, Max, Color);
 }
 
+FString KspPlainText(const FString& Rich, FLinearColor& Color)
+{
+	const int32 At = Rich.Find(TEXT("<color=#"));
+	if (At != INDEX_NONE && Rich.Len() >= At + 14)
+	{
+		Color = FLinearColor(FColor::FromHex(Rich.Mid(At + 8, 6)));
+	}
+	return KspPlainText(Rich);
+}
+
 FString KspPlainText(const FString& Rich)
 {
 	FString Out;
@@ -127,6 +137,23 @@ void SKspNavball::SetView(const FKspNavballView& InView)
 {
 	View = InView;
 	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+bool SKspNavball::MarkerOffset(int32 Index, FVector2f& Out) const
+{
+	if (Index == KspMarker::Count)
+	{
+		// core's positions are in navball units: VectorUnitScale 112 is the ball's radius (kspcore_view.h)
+		Out = FVector2f(View.ManeuverVector.X, -View.ManeuverVector.Y) / 112.0f;
+		return View.bValid && View.bManeuver && View.bManeuverVector;
+	}
+	if (!View.bValid || Index < 0 || Index > KspMarker::Count || !View.Markers[Index].bActive)
+	{
+		return false;
+	}
+	const FVector3f Direction = View.Markers[Index].LocalPosition.GetSafeNormal();
+	Out = FVector2f(Direction.X, -Direction.Y);
+	return true;
 }
 
 int32 SKspNavball::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer,
@@ -156,12 +183,12 @@ int32 SKspNavball::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, co
 	for (int32 I = 0; I < KspMarker::Count; ++I)
 	{
 		const FKspNavMarker& Marker = View.Markers[I];
-		if (!Marker.bActive)
+		FVector2f Offset;
+		if (!MarkerOffset(I, Offset))
 		{
 			continue;
 		}
-		const FVector3f Direction = Marker.LocalPosition.GetSafeNormal();
-		const FVector2f At = Centre + FVector2f(Direction.X, -Direction.Y) * Radius;
+		const FVector2f At = Centre + Offset * Radius;
 		const uint8 Alpha = uint8(FMath::Clamp(Marker.Opacity, 0.0f, 1.0f) * 255.0f);
 		const FKspHudSprite* Tile = Assets ? Assets->Marker(I) : nullptr;
 		if (Tile)
