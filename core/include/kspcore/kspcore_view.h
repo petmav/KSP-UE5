@@ -37,6 +37,32 @@ extern "C" {
 #define KSPCORE_CMD_MANEUVER_SET_DV 52 /* i0: node index, i1: 0 radial / 1 normal / 2 prograde, d0: m/s (ManeuverNode.OnGizmoUpdated) */
 #define KSPCORE_CMD_MANEUVER_REMOVE 53 /* i0: node index (ManeuverNode.RemoveSelf) */
 #define KSPCORE_CMD_RESOURCE_MODE 50    /* the resource panel's options button: vessel totals <-> current stage (ResourceDisplay.cs:465) */
+/* WP-UE-04c */
+#define KSPCORE_CMD_SET_TARGET_VESSEL 54  /* i0: snapshot vessel id (FlightGlobals.SetVesselTarget and its rules) */
+#define KSPCORE_CMD_SET_TARGET_BODY 55    /* i0: snapshot body id */
+#define KSPCORE_CMD_CLEAR_TARGET 56
+#define KSPCORE_CMD_BURN_PERCENT 57       /* i0 < 0 / > 0: the burn-before - / + button (NavBallBurnVector.cs:560) */
+#define KSPCORE_CMD_BURN_EXTENDED 58      /* i0: GameSettings.EXTENDED_BURNTIME (SetAdvancedMode) */
+#define KSPCORE_CMD_BURN_DISMISS 59       /* the accept / delete button of the burn gauge */
+#define KSPCORE_CMD_WARP_TO_MANEUVER 60   /* its warp-to button (TimeWarp.WarpTo) */
+#define KSPCORE_CMD_MAP_FILTER_TOGGLE 61  /* i0: a KSPCORE_FILTER_* bit (a filter button's left click) */
+#define KSPCORE_CMD_MAP_FILTER_SOLO 62    /* i0: a KSPCORE_FILTER_* bit (right click) */
+
+/* MapViewFiltering.VesselTypeFilter */
+#define KSPCORE_FILTER_DEBRIS 0x1
+#define KSPCORE_FILTER_UNKNOWN 0x2
+#define KSPCORE_FILTER_SPACE_OBJECTS 0x4
+#define KSPCORE_FILTER_PROBES 0x8
+#define KSPCORE_FILTER_ROVERS 0x10
+#define KSPCORE_FILTER_LANDERS 0x20
+#define KSPCORE_FILTER_SHIPS 0x40
+#define KSPCORE_FILTER_STATIONS 0x80
+#define KSPCORE_FILTER_BASES 0x100
+#define KSPCORE_FILTER_EVAS 0x200
+#define KSPCORE_FILTER_FLAGS 0x400
+#define KSPCORE_FILTER_PLANES 0x800
+#define KSPCORE_FILTER_RELAYS 0x1000
+#define KSPCORE_FILTER_DEPLOYED_SCIENCE 0x4000
 
 /* ---- navball (NavBall.cs, NavBallBurnVector.cs) ------------------------------------------------------------------------------ */
 
@@ -126,6 +152,12 @@ typedef struct kspcore_orbit_view {
     uint8_t ap_visible, pe_visible; /* the icon flags with every icon type enabled (MapViewFiltering is not ported) */
     char ap_caption[96], pe_caption[96], an_caption[96], dn_caption[96];
     char caption_line1[96], caption_line2[96]; /* the orbiting vessel's caption; empty for a body */
+    /* Appended (WP-UE-04c). The icon flags above follow MapViewFiltering and the renderer's drawIcons (OBJ: no Ap / Pe / AN / DN on
+     * another orbit; the active and the target vessel's come from their patches and the target markers). */
+    float line_opacity;     /* OrbitRendererBase.lineOpacity, 0 .. 1 */
+    uint8_t opacity_known;  /* 0: a body without camera ratios (kspcore_view_set_body_orbit_ratios): the opacity stays 1 */
+    uint8_t line_active;    /* draw the line (OrbitRenderer.GetActive); false outside the map and for a vessel with patched conics */
+    uint8_t icon_visible;   /* the object's own icon */
 } kspcore_orbit_view;
 
 /* ---- screen messages (ScreenMessages.cs) -------------------------------------------------------------------------------------- */
@@ -253,6 +285,73 @@ typedef struct kspcore_resource_row {
     const char* rate_text;
 } kspcore_resource_row;
 
+/* ---- maneuver burn read-outs (NavBallBurnVector.cs) --------------------------------------------------------------------------- */
+
+typedef struct kspcore_burn_stage_marker {
+    uint32_t struct_size;
+    int32_t stage;
+    double stage_dv;        /* cumulated delta-v down to this stage */
+    double value;           /* the marker's position on the gauge's 0 .. max_value scale, unclamped */
+    float max_value;
+    uint8_t offset_marker;  /* draw the stage label */
+    const char* label;
+} kspcore_burn_stage_marker;
+
+typedef struct kspcore_burn_view {
+    uint32_t struct_size;
+    uint8_t valid;
+    uint8_t shown;                       /* there is a maneuver node; nothing below is meaningful otherwise */
+    float gauge_value, gauge_max;        /* remaining delta-v bar (deltaVGauge) */
+    uint8_t red_gauge_active;            /* the vessel has less delta-v than the node needs */
+    float red_gauge_value, red_gauge_max;
+    double dv_remaining;
+    double estimated_burn_time, start_burn_time, start_burn_in; /* s */
+    float accuracy;
+    uint8_t enough_dv;
+    uint8_t start_burn_shown, burn_before_shown, percent_buttons_enabled; /* GameSettings.EXTENDED_BURNTIME */
+    uint8_t accept_shown, dismiss_shown, dismiss_enabled, warp_to_enabled;
+    int32_t burn_before_percent;
+    char percent_text[64];
+    char burn_time_text[96];             /* ebtText, TextMeshPro colour tags included */
+    char node_time_text[96];             /* TdnText */
+    char start_burn_text[96];            /* sbtText */
+    uint32_t marker_count;
+    const kspcore_burn_stage_marker* markers; /* core-owned */
+} kspcore_burn_view;
+
+/* ---- target markers of the map view (OrbitTargeter.cs) ------------------------------------------------------------------------ */
+
+#define KSPCORE_TARGET_ASCENDING_NODE 0
+#define KSPCORE_TARGET_DESCENDING_NODE 1
+#define KSPCORE_TARGET_INTERSECT1_OWN 2
+#define KSPCORE_TARGET_INTERSECT1_TARGET 3
+#define KSPCORE_TARGET_INTERSECT2_OWN 4
+#define KSPCORE_TARGET_INTERSECT2_TARGET 5
+#define KSPCORE_TARGET_APPROACH_OWN 6
+#define KSPCORE_TARGET_APPROACH_TARGET 7
+
+typedef struct kspcore_target_marker {
+    uint32_t struct_size;
+    int32_t kind;               /* KSPCORE_TARGET_* */
+    double pos[3], pos2[3];     /* dominant body frame, metres; pos2: the other end of the dotted line when line != 0 */
+    uint8_t line;
+    double separation;          /* km */
+    double rel_speed;           /* m/s */
+    double ut;
+    double relative_inclination; /* degrees */
+    char header[96], line1[96], line2[96], line3[96];
+} kspcore_target_marker;
+
+typedef struct kspcore_target_view {
+    uint32_t struct_size;
+    uint8_t valid;
+    int32_t target_vessel_id;   /* 0: none or a body */
+    int32_t target_body_id;     /* -1: none or a vessel */
+    int32_t map_filter;         /* MapViewFiltering.vesselTypeFilter, KSPCORE_FILTER_* bits */
+    uint32_t marker_count;
+    const kspcore_target_marker* markers;
+} kspcore_target_view;
+
 /* ---- calls -------------------------------------------------------------------------------------------------------------------- */
 
 const kspcore_navball_view* kspcore_view_navball(const kspcore_sim* sim);
@@ -275,6 +374,12 @@ const kspcore_flight_view* kspcore_view_flight(const kspcore_sim* sim);
 /* The active vessel's conic patches and flight plan while the map is shown (empty otherwise). While there are patches KSP draws them
  * instead of the vessel's orbit line: patch 0 is the current orbit. */
 uint32_t kspcore_view_patches(const kspcore_sim* sim, const kspcore_patch_view** out);
+
+/* WP-UE-04c */
+const kspcore_burn_view* kspcore_view_burn(const kspcore_sim* sim);
+const kspcore_target_view* kspcore_view_target(const kspcore_sim* sim);
+/* A body orbit's OrbitRendererData lowerCamVsSmaRatio / upperCamVsSmaRatio (prefab values that are not extracted). */
+void kspcore_view_set_body_orbit_ratios(int32_t body_id, float lower, float upper);
 
 /* The maneuver nodes, by time. */
 uint32_t kspcore_view_maneuvers(const kspcore_sim* sim, const kspcore_maneuver_view** out);

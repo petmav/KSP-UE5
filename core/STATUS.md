@@ -9144,4 +9144,59 @@ Verification (Windows, VS 2022 cl 14.44, origin/main `20e6a26b` merged):
 - WSL `g++ -std=c++20 -fsyntax-only` over the 9 changed `.cpp` files: no error.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (13 older cite mismatches on unchanged lines).
 
+## WP-UE-04c: HUD and map view-models, rest (branch `wpue04c`, from `7679b187`, `ci-vs-select` merged)
+
+Done: `NavBallBurnVector`'s read-outs (`CalculateBurnTime`, stage markers, red gauge, burn / node / start-burn texts, burn-before
+percentage, warp-to and dismiss buttons, `AutoStepNodes`); `OrbitTargeter` (target selection with the target's conic solver,
+reference patch, ascending / descending nodes, the intersects, the closest approach to a body, captions); `OrbitRendererBase`'s
+line opacity; `MapViewFiltering`'s vessel type filter and `CanDrawAnyIcons`; `CelestialBody` as target. All through
+`kspcore_view.h` as additions (commands 54-62, `kspcore_view_burn`, `kspcore_view_target`,
+`kspcore_view_set_body_orbit_ratios`, four fields at the end of `kspcore_orbit_view`); `KSPCORE_ABI_VERSION` stays 2.
+The speed display's target mode and the navball's target markers were already there; they now have a target to show.
+
+Behaviour change: the orbit views' `ap_visible` / `pe_visible` are now 0. The flight map's renderers keep `drawIcons = OBJ`
+(`Vessel.cs:2287`, `OrbitRendererBase.cs:103`); the earlier part forced all icons.
+
+Gate (`tests/test_burn_target.cpp` vs `tools/wpue04/burn_target_reference.py`; scripted states, seed 20261223, no capture of the
+flight UI exists; `tests/data/wpue04c_reference.json` sha256 `9f2bd5f248d1b19466f6885b234c5a16d98087e578282d265f1e46d44fef8d72`):
+
+| Table | Rows | Values compared | Max abs / rel / ULP |
+|---|---|---|---|
+| burn read-outs (24 runs, 0 to 6 stages) | 960 frames | 31,722 | 0 / 0 / 0, texts exact |
+| target markers (400 cases) | 793 markers | 13,881 | 0 / 0 / 0, texts exact |
+| reference patch, filter, opacity | 3,000 + 986 checks + 3,600 frames | 12,384 | 0 / 0 / 0 |
+
+The `Orbit` and `PatchRendering` answers the targeter asks for, and `CalculateTimeRequiredDV`, are scripted closed forms on both
+sides: the gate covers the view-model, not those solvers (they have their own gates). The two `Math.Acos` results are compared
+exactly where the reference could call the game's CRT (Windows), else within 1e-12 relative (Linux). Not gated by the Python
+reference: `OrbitTargeterHost` (solver attach / detach, patch gathering) and `BodyTargetable`; `capi.host` runs them.
+
+Per-frame cost added (RelWithDebInfo, this PC, `std::chrono` around the code in one `capi.host` run, instrumentation removed):
+no node and no target about 0.7 us (+ 0.4 us for the orbit lines' opacity and icons); with a maneuver node about 20 us (burn input
+with the stage list about 10, texts about 8); with a target in the map view 10 us (body) to 100 us (vessel with intersects);
+setting a vessel target once 30-120 us (its conic solver). The markers reuse no trajectory samples and compute none.
+
+Deferred / not done:
+- The stage markers' clustering opacity (needs the prefab's needle angles); the maneuver cursor node and context menu;
+  `MapViewFiltering`'s per-type object counts; saving the settings after a percentage change (host).
+- `Camera` distance over semi-major axis ratios of the bodies' renderers are prefab values not in the repository: the shell passes
+  them with `kspcore_view_set_body_orbit_ratios`, else a body's line opacity stays 1 (`opacity_known` 0). Vessels use the code's
+  0.03 / 25.
+- A body target's transform is refreshed once per snapshot (one frame behind KSP's).
+- The target vessel's own conic patches are not published in `kspcore_view_patches`.
+- Host gap found, not fixed (`game_host.cpp` belongs to another package): a vessel made by staging in the hosted flight has no
+  orbit (semi-major axis 0, `obt_velocity` 0, also while loaded and unpacked), and a vessel dropped in an earlier game is still in
+  the snapshot after `kspcore_game_new`. With such a target the relative speed and the markers are meaningless (90.0 degrees,
+  NaN separation).
+
+For the UE shell (`ue5/`, not built here): draw the burn gauge and texts from `kspcore_view_burn`, the markers from
+`kspcore_view_target` (positions in the dominant body frame, metres; `separation` km, texts ready), send commands 54-62, pass the body orbit ratios,
+and hide an orbit line when `line_active` is 0, with `line_opacity` as its alpha.
+
+Verification (own runs, on the tree merged with `origin/main` `2f4f97ef`):
+- `core/build` deleted, `core/run_tests.ps1 -Ci -Fresh` (VS 2022, cl 14.44): 67 / 67 pass (364.5 s test time).
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,194 cases / 1,739,782 assertions, all pass, each.
+- `capi.flight_slice` state hash `2c4ae66445a41c81` (unchanged).
+- WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the changed `.cpp` files and `gcc -std=c11` over `capi_host.c`: no error.
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks.
 - Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
