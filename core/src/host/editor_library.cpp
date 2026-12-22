@@ -105,6 +105,9 @@ size_t EditorLibrary::Parts(const kspcore_editor_part_query& q, bool podSelect, 
         const auto& list = s.Group(q.group);
         if (q.category < 0 || static_cast<size_t>(q.category) >= list.size()) throw std::invalid_argument("no such part category");
         filter = list[static_cast<size_t>(q.category)].filter;
+    } else {  // no such list in the game: what its search can find (BasePartCategorizer.cs:253)
+        static const int32_t none = static_cast<int32_t>(kEnum_PartCategories.Parse("none"));
+        filter = [](const AvailablePart& p) { return p.category != none; };
     }
     s.partText.clear();
     s.partView.clear();
@@ -199,7 +202,7 @@ size_t EditorLibrary::Crafts(const std::string& gameRoot, int facility, const ks
             std::string why;
             const bool known = ShipConstruction::IsCompatible(t.config.get(), &why);
             o.compatible = known && t.shipPartsUnlocked ? 1u : 0u;
-            o.error = State::Keep(s.craftText, known ? (t.shipPartsUnlocked ? std::string() : Localizer::Format("#autoLOC_452457")) : why);
+            o.error = State::Keep(s.craftText, known ? (t.shipPartsUnlocked ? std::string() : Localizer::Format("#autoLOC_6003097")) : why);  // CraftEntry.cs:350
             s.craftView.push_back(o);
         }
     };

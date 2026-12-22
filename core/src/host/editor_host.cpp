@@ -491,23 +491,20 @@ void EditorHost::State::PlaceThrustTransforms() {
     }
 }
 
-// Renderer.bounds of every part, which ShipConstruction.CalculateCraftSize (ShipConstruction.cs:564) merges: the world box of the part's first drag
-// cube. DragCubeSystem measured that cube's centre and size from the renderers in the part's own axes, so it is their box (4 digits in
-// PartDatabase.cfg); Unity too turns a mesh's local box into a world box.
+// Renderer.bounds of every part, which ShipConstruction.CalculateCraftSize (ShipConstruction.cs:564) merges: the world box of the part's drag cube box
+// (DragCubeBox; 4 digits in PartDatabase.cfg). Unity too turns a mesh's local box into a world box.
 void EditorHost::State::PlaceRendererBounds() {
     for (Part* p : alive) {
         const PartTransform& t = p->partTransform;
-        const Vector3f axes[3] = {t.rotation * Vector3f::right(), t.up(), t.forward()};
-        p->modelRenderers.clear();
-        for (const physics::ColliderProxy& c : physics::DragCubeColliderProxy(*p)) {
-            const float half[3] = {c.halfExtents.x, c.halfExtents.y, c.halfExtents.z};
-            Vector3f e = Vector3f::zero();
-            for (int i = 0; i < 3; ++i) e += Vector3f(std::fabs(axes[i].x), std::fabs(axes[i].y), std::fabs(axes[i].z)) * half[i];
-            PartModelRenderer r;
-            r.name = "model";
-            r.bounds = Bounds(t.TransformPoint(c.center), e * 2.0f);
-            p->modelRenderers.push_back(std::move(r));
-        }
+        const Vector3f axes[3] = {t.right(), t.up(), t.forward()};
+        const physics::ColliderProxy c = DragCubeBox(*p);
+        const float half[3] = {c.halfExtents.x, c.halfExtents.y, c.halfExtents.z};
+        Vector3f e = Vector3f::zero();
+        for (int i = 0; i < 3; ++i) e += Vector3f(std::fabs(axes[i].x), std::fabs(axes[i].y), std::fabs(axes[i].z)) * half[i];
+        PartModelRenderer r;
+        r.name = "model";
+        r.bounds = Bounds(t.TransformPoint(c.center), e * 2.0f);
+        p->modelRenderers.assign(1, r);
     }
 }
 void EditorHost::State::OnAboutToSaveShip(ShipConstruct*) {

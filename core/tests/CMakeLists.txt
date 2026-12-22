@@ -695,7 +695,26 @@ add_test(NAME capi.kerbalx_orbit
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_orbit_work}/final.hash)
 set_tests_properties(capi.kerbalx_orbit PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
-# WP-41a: the editor scene (VAB / SPH) through the pure-C ABI of kspcore_editor.h
+# WP-41a: the editor scene (VAB / SPH) through the pure-C ABI of kspcore_editor.h: a rocket and the stock craft Jumping Flea built with mouse and
+# keys, edited, saved, loaded, launched, staged, reverted. tools/wp41/editor_reference.py (own .cfg parser, nothing of kspcore) writes where the mouse
+# goes (steps) and afterwards checks what the program saw and the files it saved (reference).
 add_executable(capi_editor capi/capi_editor.c)
 target_include_directories(capi_editor PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_editor PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_editor PRIVATE m)
+endif()
+set(_editor_work ${CMAKE_CURRENT_BINARY_DIR}/capi_editor_work)
+set(_editor_stock "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Jumping Flea.craft")
+file(MAKE_DIRECTORY ${_editor_work})
+add_test(NAME capi.editor_steps COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp41/editor_reference.py steps
+         --mirror ${KSP_GAMEDATA_ROOT} --craft ${_editor_stock} --out ${_editor_work}/steps.tsv)
+set_tests_properties(capi.editor_steps PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP editor_steps)
+add_test(NAME capi.editor
+         COMMAND capi_editor ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_editor_work}/ksp/saves
+                 ${_editor_work}/steps.tsv ${_editor_work}/dump.tsv ${_editor_stock})
+set_tests_properties(capi.editor PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED editor_steps FIXTURES_SETUP editor_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.editor_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp41/editor_reference.py check
+         --mirror ${KSP_GAMEDATA_ROOT} --craft ${_editor_stock} --dump ${_editor_work}/dump.tsv --saves ${_editor_work}/ksp/saves/wp41a)
+set_tests_properties(capi.editor_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED editor_dump)

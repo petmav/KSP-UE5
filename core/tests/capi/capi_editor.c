@@ -1,10 +1,11 @@
 /*
  * WP-41a: the editor scene through the C ABI only (kspcore_editor.h), as a shell would drive it: mouse, keys, buttons. Pure C.
  *
- *   capi_editor <game root> <data dir> <reduced model dir> <saves dir> <reference file> [<stock craft> <craft reference>]
+ *   capi_editor <game root> <data dir> <reduced model dir> <saves dir> <steps file> <dump file> <stock craft>
  *
- * <reference file> comes from core/tools/wp41/editor_reference.py, which reads the part .cfg files itself (python, no kspcore): part list, masses, costs, node
- * positions, the expected stack and the delta-v of the rocket this program builds.
+ * The steps (where the mouse goes) come from core/tools/wp41/editor_reference.py, which reads the part .cfg files and the stock craft itself (Python,
+ * nothing of kspcore). This program writes what it sees into the dump, and the same script checks it: poses, masses, costs, stages, delta-v, the part
+ * list, the crew, the saved files.
  */
 #include "capi_followups_common.h"
 
@@ -275,7 +276,7 @@ static void angle_snap(int on) {
 static struct step {
     char kind[16], part[64];
     double p[3], n[3];
-    int parent, sym, method;
+    int parent, sym, method, snap;
     uint32_t id;
 } steps[MAX_STEPS];
 static int n_steps;
@@ -298,8 +299,8 @@ static void read_steps(const char* file, const char* craft) {
         if (sscanf(line, "root\t%63s", s->part) == 1) {
             strcpy(s->kind, "root");
         } else {
-            CHECK(sscanf(line, "%15s %63s %lf %lf %lf %lf %lf %lf %d %d %d", s->kind, s->part, &s->p[0], &s->p[1], &s->p[2], &s->n[0], &s->n[1], &s->n[2], &s->parent, &s->sym,
-                         &s->method) == 11);
+            CHECK(sscanf(line, "%15s %63s %lf %lf %lf %lf %lf %lf %d %d %d %d", s->kind, s->part, &s->p[0], &s->p[1], &s->p[2], &s->n[0], &s->n[1], &s->n[2], &s->parent, &s->sym,
+                         &s->method, &s->snap) == 12);
         }
         ++n_steps;
     }
@@ -314,6 +315,7 @@ static void hold(struct step* s) {
     else
         camera(s->p, 0.0, 0.0, -14.0);
     symmetry(s->sym, s->method);
+    angle_snap(s->snap);
     press_icon(s->part);
     CHECK(v.held == 1 && strcmp(part_of(v.selected_id)->name, s->part) == 0);
     s->id = v.selected_id;
@@ -343,15 +345,6 @@ static void build(const char* file, const char* craft) {
         CHECK(v.held == 0 && part_of(s->id) != NULL && (part_of(s->id)->flags & KSPCORE_EDITOR_PART_IN_SHIP) != 0);
         CHECK(part_of(s->id)->symmetry_count == (uint32_t)(s->sym - 1));
     }
-}
-
-static void enter_editor(void) {
-    CHECK(requested_scene() == KSPCORE_SCENE_EDITOR);
-    n_seen = 0;
-    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_EDITOR) == 1);
-    CHECK(kspcore_game_current_scene(sim) == KSPCORE_SCENE_EDITOR);
-    eframes(2);
-    look();
 }
 
 /* the camera in front of a point of a part (its origin plus an offset), the mouse on it */
@@ -572,21 +565,266 @@ static void rotation_keys(void) {
     CHECK(v.held == 0 && v.part_count == v.editor_part_count);
 }
 
+/* ---- the part list ---------------------------------------------------------------------------------------------------------------- */
+
+static void write_names(const kspcore_editor_part_query* q) {
+    const kspcore_editor_part_info* p;
+    size_t i, n = kspcore_editor_parts(sim, q, &p, NULL);
+    for (i = 0; i < n; ++i) fprintf(out, "%s%s", i == 0 ? "" : ",", p[i].name);
+    fprintf(out, "\n");
+}
+static void part_list(void) {
+    static const char* const words[] = {"decoupler", "mk1 pod", "fin", "engine liquid", "xyzzy"};
+    kspcore_editor_part_query q;
+    const kspcore_editor_part_info* p;
+    const kspcore_editor_part_resource_info* r;
+    size_t i, n;
+    int group;
+    memset(&q, 0, sizeof q);
+    q.struct_size = sizeof q;
+    fprintf(out, "mark\tpart_list\n");
+    for (group = 0; group < 4; ++group) {
+        const kspcore_editor_category* c;
+        static kspcore_editor_category copy[64];
+        static char names[64][64];
+        n = kspcore_editor_categories(sim, group, &c);
+        CHECK(n > 0 && n <= 64);
+        for (i = 0; i < n; ++i) {
+            copy[i] = c[i];
+            snprintf(names[i], sizeof names[i], "%s", c[i].name);
+            CHECK(c[i].title != NULL && c[i].title[0] != '\0' && c[i].title[0] != '#');
+        }
+        for (i = 0; i < n; ++i) {
+            q.group = group, q.category = copy[i].index, q.search = NULL;
+            fprintf(out, "category\t%d\t%d\t%s\t%d\t", group, copy[i].index, names[i], copy[i].part_count);
+            write_names(&q);
+        }
+    }
+    q.group = -1;
+    for (i = 0; i < sizeof words / sizeof words[0]; ++i) {
+        q.search = words[i];
+        fprintf(out, "search\t%s\t", words[i]);
+        write_names(&q);
+    }
+    q.search = NULL;
+    for (i = KSPCORE_EDITOR_SORT_NAME; i <= KSPCORE_EDITOR_SORT_COST; ++i) {
+        q.sort = (int32_t)i;
+        fprintf(out, "sorted\t%d\t", (int)i);
+        write_names(&q);
+    }
+    q.sort = KSPCORE_EDITOR_SORT_NAME;
+    n = kspcore_editor_parts(sim, &q, &p, &r);
+    CHECK(n > 300);
+    for (i = 0; i < n; ++i) {
+        uint32_t k;
+        fprintf(out, "info\t%s\t%s\t%.9g\t%.9g\t%.9g\t%d\t%s\t", p[i].name, p[i].title, p[i].cost, p[i].mass, p[i].mass_dry, p[i].crew_capacity, p[i].tech_required);
+        for (k = 0; k < p[i].resource_count; ++k) fprintf(out, "%s%s:%.9g", k == 0 ? "" : ",", r[p[i].first_resource + k].name, r[p[i].first_resource + k].amount);
+        fprintf(out, "\n");
+    }
+}
+
+/* ---- crew, report, stages --------------------------------------------------------------------------------------------------------- */
+
+static void crew(const char* label) {
+    const kspcore_editor_seat* s;
+    const kspcore_editor_kerbal* k;
+    size_t i, n;
+    mark(label);
+    n = kspcore_editor_crew(sim, &s);
+    for (i = 0; i < n; ++i) fprintf(out, "seat\t%s\t%d\t%s\t%s\t%d\n", part_of(s[i].part_id)->name, s[i].seat, s[i].kerbal, s[i].trait, s[i].attached);
+    n = kspcore_editor_crew_available(sim, &k);
+    for (i = 0; i < n; ++i) fprintf(out, "available\t%s\t%s\n", k[i].name, k[i].trait);
+}
+static void report(void) {
+    const kspcore_editor_concern* c;
+    size_t i, n;
+    uint32_t k;
+    eframes(5);
+    look();
+    n = kspcore_editor_report(sim, &c);
+    for (i = 0; i < n; ++i) {
+        fprintf(out, "concern\t%s\t%d\t", c[i].type, c[i].severity);
+        for (k = 0; k < c[i].part_count; ++k) fprintf(out, "%s%s", k == 0 ? "" : ",", part_of(c[i].part_ids[k])->name);
+        fprintf(out, "\n");
+        CHECK(c[i].title[0] != '\0' && c[i].title[0] != '#');
+    }
+}
+static void stage_edits(void) {
+    const uint32_t chute = ship_part("parachuteSingle", 0);
+    ecmd(KSPCORE_CMD_EDITOR_STAGE_ADD, 0, 0, NULL);
+    mark("stage_added");
+    ecmd(KSPCORE_CMD_EDITOR_STAGE_MOVE_PART, (int)chute, 1, NULL);
+    mark("stage_moved");
+    ecmd(KSPCORE_CMD_EDITOR_STAGE_MOVE_PART, (int)chute, 0, NULL);
+    ecmd(KSPCORE_CMD_EDITOR_STAGE_REMOVE, 1, 0, NULL);
+    mark("stage_restored");
+}
+static int window_has(uint32_t part, const char* name, int kind) {
+    static kspcore_part_window_item items[128];
+    const size_t n = kspcore_part_window(sim, part, items, 128);
+    size_t i;
+    CHECK(n <= 128);
+    for (i = 0; i < n; ++i)
+        if (strcmp(items[i].name, name) == 0) return items[i].kind == kind && items[i].gui_name[0] != '\0' && items[i].gui_name[0] != '#';
+    return 0;
+}
+/* the part window in the editor: values, resources and the button that takes the decoupler out of the staging */
+static void part_window(void) {
+    kspcore_part_resource res[8];
+    const uint32_t decoupler = ship_part("Decoupler.1", 0), tank = ship_part("fuelTankSmall", 0);
+    CHECK(kspcore_part_resources(sim, tank, res, 8) == 2);
+    CHECK(strcmp(res[0].name, "LiquidFuel") == 0 && res[0].amount == 90.0 && res[0].max_amount == 90.0);
+    CHECK(strcmp(res[1].name, "Oxidizer") == 0 && res[1].amount == 110.0 && res[1].max_amount == 110.0);
+    CHECK(window_has(ship_part("liquidEngine3.v2", 0), "thrustPercentage", KSPCORE_PART_ITEM_FIELD));
+    CHECK(!window_has(decoupler, "ToggleStaging", KSPCORE_PART_ITEM_EVENT));
+    CHECK(kspcore_settings_set("ADVANCED_TWEAKABLES", "True") == 1); /* "Advanced Tweakables" of the settings screen */
+    CHECK(window_has(decoupler, "ToggleStaging", KSPCORE_PART_ITEM_EVENT));
+    command(KSPCORE_CMD_PART_EVENT, (int)decoupler, 0, 0.0, 0.0, "ToggleStaging");
+    eframes(3);
+    mark("staging_off");
+    command(KSPCORE_CMD_PART_EVENT, (int)decoupler, 0, 0.0, 0.0, "ToggleStaging");
+    eframes(3);
+    mark("staging_on");
+    ecmd(KSPCORE_CMD_EDITOR_STAGE_ADD, 0, 0, NULL);
+    ecmd(KSPCORE_CMD_EDITOR_STAGE_MOVE_PART, (int)decoupler, 1, NULL);
+    mark("staging_restored");
+    CHECK(kspcore_settings_set("ADVANCED_TWEAKABLES", "False") == 1);
+}
+static void crew_edits(void) {
+    const uint32_t pod = ship_part("mk1pod.v2", 0);
+    crew("crew_default");
+    CHECK(kspcore_editor_crew_action(sim, KSPCORE_EDITOR_CREW_CLEAR) == 1);
+    eframes(3);
+    crew("crew_cleared");
+    report();
+    CHECK(kspcore_editor_crew_assign(sim, pod, 0, "Valentina Kerman") == 1);
+    eframes(3);
+    crew("crew_valentina");
+    CHECK(kspcore_editor_crew_action(sim, KSPCORE_EDITOR_CREW_DEFAULT) == 1);
+    eframes(3);
+    crew("crew_reset");
+    report();
+}
+
+/* ---- the scenes ------------------------------------------------------------------------------------------------------------------- */
+
+static void turn(const float q[4], const double a[3], double o[3]) {
+    const double x = q[0], y = q[1], z = q[2], w = q[3];
+    const double t0 = 2 * (y * a[2] - z * a[1]), t1 = 2 * (z * a[0] - x * a[2]), t2 = 2 * (x * a[1] - y * a[0]);
+    o[0] = a[0] + w * t0 + y * t2 - z * t1, o[1] = a[1] + w * t1 + z * t0 - x * t2, o[2] = a[2] + w * t2 + x * t1 - y * t0;
+}
+/* a pod on a booster whose real colliders are in the repository; two fins in mirror symmetry, clicked `degrees` around the booster with angle snap */
+static void snap_and_mirror(const char* file, double degrees) {
+    uint32_t booster;
+    int i;
+    double d[3], p[3];
+    const double local[3] = {sin(degrees * 3.14159265358979323846 / 180.0), 0.0, cos(degrees * 3.14159265358979323846 / 180.0)};
+    read_steps(file, "stock");
+    press_icon("mk1pod.v2");
+    eframes(3);
+    look();
+    CHECK(v.part_count == 1);
+    for (i = 1; i < n_steps && strcmp(steps[i].part, "solidBooster.sm.v2") != 0; ++i) {}
+    CHECK(i < n_steps);
+    {
+        double q[3];
+        const double below[3] = {steps[i].p[0], steps[i].p[1] - 15.0, steps[i].p[2]}; /* from the pod; the steps are written for the VAB's spawn point */
+        turn(state_of(v.root_id)->rotation, below, d);                                /* new parts lie along +z in the SPH */
+        where(v.root_id, q);
+        p[0] = q[0] + d[0], p[1] = q[1] + d[1], p[2] = q[2] + d[2];
+    }
+    camera(p, 14.0, 0.0, 0.0);
+    symmetry(1, 1 /* mirror */);
+    press_icon("solidBooster.sm.v2");
+    point_at(p);
+    look();
+    CHECK(v.attach_possible == 1 && v.attach_mode == 0);
+    click();
+    booster = ship_part("solidBooster.sm.v2", 0);
+    where(booster, p);
+    turn(state_of(booster)->rotation, local, d);
+    camera(p, d[0] * 7.0, d[1] * 7.0, d[2] * 7.0);
+    angle_snap(1);
+    symmetry(2, 1 /* mirror */);
+    press_icon("basicFin");
+    point_at(p); /* the ray goes to the axis and meets the booster's side on the way */
+    look();
+    CHECK(v.held == 1 && v.attach_possible == 1 && v.attach_mode == 1 && v.attach_parent_id == booster);
+    click();
+    eframes(2);
+    mark("snap_mirror");
+    angle_snap(0);
+}
+static void scene(int to) {
+    int i;
+    for (i = 0; i < 5 && requested_scene() < 0; ++i) frame_all(0, NULL, 0, NULL, 0);
+    CHECK(requested_scene() == to);
+    n_seen = 0;
+    CHECK(kspcore_scene_loaded(sim, to) == 1);
+    CHECK(kspcore_game_current_scene(sim) == to);
+    frame_all(0, NULL, 0, NULL, 0);
+}
+static void open_editor(int facility, int startup, const char* craft) {
+    n_seen = 0;
+    CHECK(kspcore_editor_open(sim, facility, startup, craft) == 1);
+    scene(KSPCORE_SCENE_EDITOR);
+    eframes(3);
+    look();
+    CHECK(v.facility == facility);
+}
+static void save_craft(const char* name, const char* description) {
+    ecmd(KSPCORE_CMD_EDITOR_SHIP_NAME, 0, 0, name);
+    ecmd(KSPCORE_CMD_EDITOR_DESCRIPTION, 0, 0, description);
+    look();
+    CHECK(strcmp(v.ship_name, name) == 0 && strcmp(v.ship_description, description) == 0 && v.can_save == 1 && v.unsaved_changes == 1);
+    CHECK(kspcore_editor_save(sim, 0) == 1);
+    look();
+    CHECK(v.unsaved_changes == 0);
+}
+/* launch, answering the pre-flight checks with "proceed"; the names of the failed ones go into the dump */
+static void launch(const char* site) {
+    int r, i;
+    n_seen = 0;
+    r = kspcore_editor_launch(sim, site);
+    CHECK(r != 0);
+    for (i = 0; i < 20 && requested_scene() < 0; ++i) {
+        kspcore_editor_check c;
+        memset(&c, 0, sizeof c);
+        c.struct_size = sizeof c;
+        if (kspcore_editor_check_get(sim, &c) == 1) {
+            fprintf(out, "check\t%s\t%s\n", c.type, c.title);
+            CHECK(c.proceed != NULL);
+            CHECK(kspcore_editor_check_answer(sim, 1) != 0);
+        }
+        eframes(1);
+    }
+    scene(KSPCORE_SCENE_FLIGHT);
+    frames(10);
+}
+static void flight_mark(const char* label) {
+    const kspcore_vessel_state* a = active();
+    const kspcore_staging_view* g = kspcore_view_staging(sim);
+    CHECK(a != NULL);
+    fprintf(out, "mark\t%s\nflight\t%s\t%u\t%d\t%d\t%u\t%.17g\t%.17g\n", label, a->name, a->part_count, a->situation, g->current_stage, snap()->vessel_count,
+            a->altitude, snap()->frame.ut);
+}
+
 int main(int argc, char** argv) {
     uint32_t id;
-    int levels;
-    if (argc != 7) {
-        printf("usage: %s game_root data_dir reduced_model_dir saves_dir steps.tsv dump.tsv\n", argv[0]);
+    int levels, facility;
+    static char craft_file[1024];
+    const kspcore_craft_file* crafts;
+    size_t n;
+    if (argc != 8) {
+        printf("usage: %s game_root data_dir reduced_model_dir saves_dir steps.tsv dump.tsv stock.craft\n", argv[0]);
         return 2;
     }
     start_game(argc, argv, "wp41a");
     out = fopen(argv[6], "w");
     CHECK(out != NULL);
 
-    n_seen = 0;
-    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_BUILDING, NULL) == 1);
-    frames(1);
-    enter_editor();
+    open_editor(KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_BUILDING, NULL);
+    CHECK(kspcore_editor_can_revert(sim, &facility) == 0);
     CHECK(v.facility == KSPCORE_FACILITY_VAB && v.part_count == 0 && strcmp(v.state, "st_podSelect") == 0);
 
     build(argv[5], "rocket");
@@ -651,11 +889,100 @@ int main(int argc, char** argv) {
     rotation_keys();
     mark("after_rotation_keys");
     tools();
+    stage_edits();
+    part_window();
+    crew_edits();
+    part_list();
 
-    ecmd(KSPCORE_CMD_EDITOR_SHIP_NAME, 0, 0, "Gate Rocket");
-    ecmd(KSPCORE_CMD_EDITOR_DESCRIPTION, 0, 0, "built with the mouse");
-    CHECK(kspcore_editor_save(sim, 0) == 1);
-    printf("saved %s\n", kspcore_editor_saved_path(sim));
+    save_craft("Gate Rocket", "built with the mouse");
+    snprintf(craft_file, sizeof craft_file, "%s", kspcore_editor_saved_path(sim));
+    n = kspcore_editor_crafts(sim, KSPCORE_FACILITY_VAB, &crafts);
+    CHECK(n >= 1);
+    CHECK(strcmp(crafts[0].name, "Gate Rocket") == 0 && crafts[0].part_count == 9 && crafts[0].stage_count == 3 && crafts[0].compatible == 1 && crafts[0].stock == 0);
+
+    /* a new ship, the rocket from its file again, a second copy of it into the hand and away */
+    CHECK(kspcore_editor_new_ship(sim, 0) == 1);
+    eframes(3);
+    look();
+    CHECK(v.part_count == 0 && v.editor_part_count == 0 && strcmp(v.state, "st_podSelect") == 0);
+    CHECK(kspcore_editor_load_craft(sim, craft_file, 0) == 1);
+    eframes(3);
+    mark("loaded");
+    CHECK(strcmp(v.ship_name, "Gate Rocket") == 0 && strcmp(v.ship_description, "built with the mouse") == 0);
+    CHECK(kspcore_editor_load_craft(sim, craft_file, 1) == 1);
+    {
+        const double away[3] = {4.0, 14.0, 0.0};
+        camera(away, 0.0, 0.0, -14.0);
+        point_at(away);
+    }
+    mark("merged");
+    CHECK(v.held == 1);
+    key(KEY_DELETE);
+    eframes(3);
+
+    /* launch, stage twice, back to the editor */
+    fprintf(out, "mark\tlaunch\n");
+    launch("LaunchPad");
+    flight_mark("pad");
+    save("launched");
+    frames(100); /* the craft settles on the pad; its physics start late */
+    command(KSPCORE_CMD_THROTTLE, 0, 0, 1.0, 0.0, NULL);
+    tap(32); /* space: the engine */
+    frames(3);
+    flight_mark("engine_on");
+    frames(150);
+    flight_mark("burning"); /* an upper stage engine: it does not lift the craft off the pad */
+    save("burning");
+    tap(32); /* the decoupler */
+    frames(5);
+    flight_mark("decoupled");
+    CHECK(kspcore_editor_can_revert(sim, &facility) == 1 && facility == KSPCORE_FACILITY_VAB);
+    n_seen = 0;
+    CHECK(kspcore_editor_revert(sim) == 1);
+    scene(KSPCORE_SCENE_EDITOR);
+    eframes(3);
+    crew("reverted");
+    CHECK(kspcore_editor_can_revert(sim, &facility) == 0);
+
+    /* the stock craft, part by part */
+    CHECK(kspcore_editor_new_ship(sim, 1) == 1);
+    eframes(3);
+    build(argv[5], "stock");
+    mark("stock_built");
+    ecmd(KSPCORE_CMD_EDITOR_STAGE_ADD, 0, 0, NULL); /* its author put the booster into a stage of its own (sqor = 1 in the file) */
+    ecmd(KSPCORE_CMD_EDITOR_STAGE_MOVE_PART, (int)ship_part("solidBooster.sm.v2", 0), 1, NULL);
+    mark("stock");
+    save_craft("Gate Stock", "");
+    n_seen = 0;
+    CHECK(kspcore_editor_exit(sim, 0) == 1);
+    scene(KSPCORE_SCENE_SPACECENTER);
+    {
+        kspcore_editor_view none;
+        memset(&none, 0, sizeof none);
+        none.struct_size = sizeof none;
+        CHECK(kspcore_editor_get(sim, &none) == 0);
+        CHECK(kspcore_snapshot(sim)->part_count == 0);
+    }
+
+    /* the other building; the stock file itself, from the runway */
+    open_editor(KSPCORE_FACILITY_SPH, KSPCORE_EDITOR_START_BUILDING, NULL);
+    CHECK(v.part_count == 0);
+    snap_and_mirror(argv[5], 38.0);
+    CHECK(kspcore_editor_load_craft(sim, argv[7], 0) == 1);
+    eframes(3);
+    mark("sph");
+    launch("Runway");
+    flight_mark("runway");
+    n_seen = 0;
+    CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
+    scene(KSPCORE_SCENE_MAINMENU);
+    fprintf(out, "mark\tevents\n");
+    {
+        const char* e = kspcore_game_scene_events(sim);
+        fprintf(out, "events\t");
+        for (; *e != '\0'; ++e) fputc(*e == '\n' ? ' ' : *e, out);
+        fprintf(out, "\n");
+    }
 
     fclose(out);
     kspcore_sim_destroy(sim);

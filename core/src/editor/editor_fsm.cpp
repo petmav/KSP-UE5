@@ -214,6 +214,7 @@ std::vector<Part*> EditorLogic::SceneParts() const {
         for (const auto& p : s->ownedParts) out.push_back(p.get());
     };
     for (const auto& s : oldShips_) addShip(s.get());
+    for (const auto& s : mergedConstructs_) addShip(s.get());
     addShip(shipOwned_.get());
     std::sort(out.begin(), out.end(), [](const Part* a, const Part* b) { return a->instanceID < b->instanceID; });
     out.erase(std::unique(out.begin(), out.end()), out.end());

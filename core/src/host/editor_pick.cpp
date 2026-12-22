@@ -203,11 +203,32 @@ PickShape PickShape::From(const mu::PartColliderShape& s) {
     }
 }
 
+int HeaviestDragCube(const Part& p) {
+    if (p.DragCubes.None()) return -1;
+    const auto& cubes = p.DragCubes.Cubes();
+    int best = -1;
+    for (size_t i = 0; i < cubes.size(); ++i)
+        if (best < 0 || cubes[i].Weight() >= cubes[static_cast<size_t>(best)].Weight()) best = static_cast<int>(i);
+    return best;
+}
+physics::ColliderProxy DragCubeBox(const Part& p) {
+    physics::ColliderProxy c;
+    const int i = HeaviestDragCube(p);
+    if (i < 0) return c;
+    const DragCube& cube = p.DragCubes.Cubes()[static_cast<size_t>(i)];
+    const Vector3f size = cube.Size();
+    c.center = cube.Center();
+    c.halfExtents = Vector3f(size.x * 0.5f, size.y * 0.5f, size.z * 0.5f);
+    return c;
+}
+
 EditorPick::Entry& EditorPick::EntryOf(Part& p) {
     const mu::PartModelRig* rig = rig_ ? rig_(p) : nullptr;
     if (rig != nullptr && !rig->Valid()) rig = nullptr;
     auto it = cache_.find(&p);
-    if (it != cache_.end() && it->second.instanceID == p.instanceID && it->second.rig == rig && (rig == nullptr || it->second.version == rig->Version())) return it->second;
+    if (it != cache_.end() && it->second.instanceID == p.instanceID && it->second.rig == rig && (rig == nullptr || it->second.version == rig->Version()) &&
+        (!it->second.fixture || it->second.cube == HeaviestDragCube(p)))
+        return it->second;
     Entry e;
     e.instanceID = p.instanceID;
     e.rig = rig;
@@ -231,15 +252,15 @@ EditorPick::Entry& EditorPick::EntryOf(Part& p) {
     }
     if (e.shapes.empty()) {
         e.fixture = true;
-        for (const physics::ColliderProxy& c : physics::DragCubeColliderProxy(p)) {
-            mu::PartColliderShape s;
-            s.path = "model";
-            s.kind = mu::ColliderKind::Box;
-            s.center = c.center;
-            s.halfExtents = c.halfExtents;
-            s.nodeRotation = c.rotation;
-            e.shapes.push_back(PickShape::From(s));
-        }
+        e.cube = HeaviestDragCube(p);
+        const physics::ColliderProxy c = DragCubeBox(p);
+        mu::PartColliderShape s;
+        s.path = "model";
+        s.kind = mu::ColliderKind::Box;
+        s.center = c.center;
+        s.halfExtents = c.halfExtents;
+        s.nodeRotation = c.rotation;
+        e.shapes.push_back(PickShape::From(s));
     }
     return cache_[&p] = std::move(e);
 }

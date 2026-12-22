@@ -296,7 +296,7 @@ size_t kspcore_editor_categories(kspcore_sim* sim, int group, const kspcore_edit
 
 typedef struct kspcore_editor_part_query {
     uint32_t struct_size;
-    int32_t group;             /* KSPCORE_EDITOR_GROUP_*; -1: every part */
+    int32_t group;             /* KSPCORE_EDITOR_GROUP_*; -1: every part that has a category */
     int32_t category;          /* kspcore_editor_category.index */
     const char* search;        /* not empty: the search field; it replaces the category (PartCategorizer.SearchFilterResult) */
     int32_t sort;              /* KSPCORE_EDITOR_SORT_* */

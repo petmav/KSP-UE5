@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "ksp/physics/vessel_physics.hpp"
 #include "ksp/editor/editor_types.hpp"
 #include "ksp/parts/part_colliders.hpp"
 
@@ -82,6 +83,7 @@ private:
         const mu::PartModelRig* rig = nullptr;
         uint64_t version = 0;
         bool fixture = false;
+        int cube = -1;  // the drag cube of the fixture box
         std::vector<PickShape> shapes;
     };
     Entry& EntryOf(Part& p);
@@ -89,5 +91,12 @@ private:
     ShapeSource files_;
     std::map<const Part*, Entry> cache_;
 };
+
+// The box that stands in for a part's renderers and, without a readable model, for its colliders: the drag cube with the most weight now, so a stowed
+// parachute has its packed box. Among equals the last: LoadCubes reads the file backwards (DragCubeList.cs:899), so that is the file's first cube (a
+// fresh parachute: three weights of 1, PACKED last; harness/captures/out2/part_database.json, table drag_cubes). DragCubeSystem measured centre and
+// size from the renderers in the part's own axes.
+int HeaviestDragCube(const Part& p);  // -1: the part has none
+physics::ColliderProxy DragCubeBox(const Part& p);
 
 }  // namespace ksp::host
