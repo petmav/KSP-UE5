@@ -731,7 +731,7 @@ Vector3d Orbit::getPositionFromEccAnomalyWithSemiMinorAxis(double E_, double sem
     return referenceBody->position + getRelativePositionFromEccAnomalyWithSemiMinorAxis(E_, semiMinorAxis_).xzy();
 }
 
-// Orbit.cs:1064 with the elliptic branch of :1069
+// WP-PERF-1, no C# member of its own: getPositionFromEccAnomalyWithSemiMinorAxis for eccentricity < 1, the cosine and sine given
 Vector3d Orbit::getPositionOnEllipse(double cosE, double sinE, double semiMinorAxis_) const {
     const double num = semiMajorAxis * (cosE - eccentricity);
     const double num2 = semiMinorAxis_ * sinE;

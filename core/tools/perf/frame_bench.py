@@ -86,7 +86,9 @@ def main():
     if a.stages:
         labels = []
         for name in stages:
-            labels += [x for x in stages[name].values() if x not in labels]
+            for x in stages[name].values():
+                if x not in labels:
+                    labels.append(x)
         labels.sort(key=lambda x: ['fixed', 'updat', 'loop:', 'late:', 'snaps', 'views'].index(x[:5]))
         print('\n%-36s' % 'stage, us per frame' + ''.join('%12s' % n for n, _ in builds))
         total = {n: 0.0 for n, _ in builds}

@@ -424,6 +424,21 @@ Order inside `filter_golden.py`, per table: TABLES, KEYS, KEEP_ROWS then DROP_RO
 filter option (golden.confignode_roundtrip, curves_eval, orbit_propagation, physics_constants, body_catalog,
 atmosphere_curves, patched_conics, aero_forces) compare the harness file as is.
 
+### Frame timing (WP-PERF-1)
+
+`tools/perf/frame_bench.c` flies the hosted flight of `capi.flight_slice` and writes the time of every frame; `tools/perf/frame_bench.py` runs several
+builds of it in turns on one core and prints ms per frame per build (method and limits: STATUS.md "WP-PERF-1"). Not a test.
+
+```
+cmake --preset relwithdebinfo -DKSPCORE_BUILD_DEV_TOOLS=ON [-DKSPCORE_FRAME_PROFILE=ON]
+cmake --build --preset relwithdebinfo --target frame_bench          (keep a copy of the executable per version to compare)
+python -I core/tools/perf/frame_bench.py --rounds 8 --frames 2400 [--map 200] [--craft PhysProf-L2-AS] [--stages] before=a.exe after=b.exe
+```
+
+`KSPCORE_FRAME_PROFILE` (off by default) compiles in the stage timers `--stages` prints; without it `KSP_FRAME_LAP` is an empty statement. A new stage
+is one line, `KSP_FRAME_LAP("name")`, after the code it measures. `frame_bench <arguments> digest` prints hashes of everything the C ABI publishes in
+every frame: equal digests of two builds mean that a change altered no published value.
+
 ## Linking into Unreal (C ABI)
 
 The UE 5.8 shell (`..\ue5\Plugins\KspCoreBridge`) links `build\RelWithDebInfo\kspcore.lib` and compiles against
