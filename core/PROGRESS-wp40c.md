@@ -4,4 +4,4 @@
 - [x] CompoundPart tweak mode + CModuleLinkedMesh (compound_reference.py, test_compound_editor.cpp)
 - [x] inventory / cargo branches (sessions s53, s54); st_rotate_tweak -> st_place (s49)
 - [x] STATUS / README / progress.csv
-- [ ] final fresh suite, random order, parity hash, WSL g++, PR
+- [x] fresh suite 67/67, random order rs=11/27, parity hash unchanged, WSL g++, pr_review

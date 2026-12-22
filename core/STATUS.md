@@ -8903,3 +8903,12 @@ The strut / fuel line models are not in the repository: the compound gate uses a
 - UNVERIFIED against the game: `Collider.bounds` of a convex mesh as its local AABB placed by the transform; transform / collider sync before the clamp; `Part.Update` of compound parts running after `EditorLogic.Update`; the target anchor is held in world space (a part moved without a following `UpdateTargetCoords` leaves it behind).
 - Not ported: the EVA construction halves (`LockEVAEditor`, `OnConstructionModeUpdate`, `OnInventoryMode*`), effects, `VesselDeltaV`, the inventory UI itself.
 - Shell (UE; not built or run here): install `EditorModelColliders` (or its own `partColliders`), `LinkedMeshEnvironment::rig`, `compoundColliders`, `raycastAll`, `compoundRaycast`, and call the compound modules' `OnStart` for parts the editor creates.
+
+### Verification (this PC, VS 2022 / cl 14.44)
+
+- `run_tests.ps1 -Ci -Fresh` (CMAKE_BUILD_PARALLEL_LEVEL=4, `core/build` deleted by `-Fresh`): 67 of 67 ctest entries passed (build 242.5 s, test 297.4 s).
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,193 cases / 1,740,230 assertions, all pass, each.
+- `capi.flight_slice_twin` hash `2c4ae66445a41c81` (read from the run's `final.hash`): unchanged.
+- WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the changed `.cpp` files: no error (only the existing `part.hpp` unused-parameter warning).
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (7 older cite mismatches on unchanged lines).
+- Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
