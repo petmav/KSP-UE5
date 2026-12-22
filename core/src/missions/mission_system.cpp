@@ -419,7 +419,7 @@ Enumerator MissionSystem::SetupMissionGame(std::shared_ptr<MissionFileInfo> miss
         TakeMissionToStart(*newMission);
     }
     if (playMission && !testMode && MissionsEnvironment::analytics)
-        // MissionSystem.cs:518: AnalyticsUtil under `if (missionInfo.HasSave)`, a File.Exists at this point: a game created above already has its save
+        // the C# reads missionInfo.HasSave (a File.Exists) again here, in MissionSystem.SetupMissionGame: a game created above already has its save
         MissionsEnvironment::analytics(Exists(missionInfo->SaveFolderPath() + "persistent.sfs") ? "LogSaveGameResumed" : "LogSaveGameCreated",
                                        newMission);
     Mask("");
