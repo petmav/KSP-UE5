@@ -168,6 +168,7 @@ public:
     void FixedUpdate();                                   // :1277
     void LateUpdate();                                    // :1301
     // One Unity frame for the coroutines of every live docking node (lateFSMStart, WaitAndSwitchFocus)
+    static void UpdateAll(bool late);                   // Update / LateUpdate of every node of a loaded vessel
     static void TickAll();
 
     void OnPartMenuOpen(UIPartActionWindow* window, Part* inpPart);  // :769

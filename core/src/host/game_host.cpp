@@ -798,6 +798,7 @@ GameHost::Impl::Flight::~Flight() {
     TimeWarp::environment = nullptr;
     OrbitPhysicsManager::env = OrbitPhysicsManager::Environment{};
     FlightScene::hooks = FlightScene::Hooks{};
+    DockingEnvironment::modelTransformPose = nullptr;
     im.Kerbin().inverseRotation = false;
     GameSettings::PHYSICS_EASE = true;
     Vessel::SpawnedVessels().clear();
@@ -806,14 +807,18 @@ GameHost::Impl::Flight::~Flight() {
 // The colliders of a part; those of a launch clamp at the pose its tower has now. LaunchClamp.OnStart (LaunchClamp.cs:220-234) stretches the
 // tower down to the ground, and Vessel.CheckGroundCollision (Vessel.cs:2493) then finds the vessel's lowest point there: with the prefab's
 // short tower it would lower the whole vessel onto the clamps.
+// Docking ports likewise take their colliders from the live model: an inline or shielded port's cover opens (ModuleAnimateGeneric) and its colliders
+// move with the transforms; with the prefab's closed pose (or the drag-cube box where the .mu is a stub) two ports stop short of captureRange. The
+// pose is that of the moment the vessel's bodies are built: a cover moved later keeps its colliders until they are rebuilt.
 std::vector<ColliderProxy> GameHost::Impl::Flight::ClampColliders(const Part& part, const std::function<std::vector<ColliderProxy>(const Part&)>& prefab) {
     Part& p = const_cast<Part&>(part);
     const auto* clamp = dynamic_cast<const LaunchClamp*>(p.FindModuleOfClass("LaunchClamp"));
-    if (clamp == nullptr) return prefab(part);
+    if (clamp == nullptr && p.FindModuleOfClass("ModuleDockingNode") == nullptr) return prefab(part);
     if (const std::shared_ptr<mu::PartModelRig> rig = models ? models->LiveRig(p) : nullptr; rig && rig->Valid()) {
         std::vector<ColliderProxy> posed = physics::ProxiesFromShapes(rig->Colliders());
         if (!posed.empty()) return posed;
     }
+    if (clamp == nullptr) return prefab(part);
     // FIXTURE where the model is not readable (the repository's GameData mirror has no launchClamp1/model.mu): only a plate at the tower's
     // foot, `height` below obj_girder. The drag-cube box MuPartColliders falls back to is no use here: it ends 3.1 m above the ground and
     // reaches into the boosters the clamp holds, which then hang on the released clamp. kGirderY is obj_girder's part-space height: `height`
@@ -873,6 +878,24 @@ void GameHost::Impl::Flight::Compose() {
     models = std::make_unique<PartModelHost>(
         [](const Part& p) { return p.partInfo != nullptr ? GameProcess::Prototype(GameProcess::ModelId(p.partInfo->name)) : nullptr; }, bubble.get());
     models->Install();
+    // Part.FindModelTransform for the docking and grapple nodes (ModuleDockingNode.cs:311, ModuleGrappleNode.cs): the world pose of a transform of the
+    // part's model, at its current local transforms; no model or no such transform: null
+    DockingEnvironment::modelTransformPose = [this](Part& p, const std::string& name) -> std::optional<DockPose> {
+        const std::shared_ptr<mu::PartModelRig> rig = models->LiveRig(p);
+        const int node = rig != nullptr && rig->Valid() ? rig->Find(name) : -1;
+        if (node < 0) return std::nullopt;
+        const auto local = rig->PartSpace(node);
+        PartTransform l;
+        l.position = local.position;
+        l.rotation = local.rotation;
+        const PartTransform w = ChildTransform(p.partTransform, l);
+        DockPose pose;
+        pose.position = w.position;
+        pose.forward = w.rotation * Vector3f(0.0f, 0.0f, 1.0f);
+        pose.up = w.rotation * Vector3f(0.0f, 1.0f, 0.0f);
+        pose.right = w.rotation * Vector3f(1.0f, 0.0f, 0.0f);
+        return pose;
+    };
     fxHost = std::make_unique<FxHost>(*models, ProcessGameData());  // WP-UE-16b
     fxHost->LoadPrefabData(cfg.extractionRoot);                      // WP-UE-16c
     WheelPhysicsOptions wo;
@@ -1487,6 +1510,8 @@ void GameHost::Impl::Flight::UpdateScript() {
         if (v != nullptr) v->RunDelayedFrameCalls();
     // the coroutines and LateUpdate of the decouplers (ModuleDecouple.OnDecouple applies the ejection force two frames after the decouple
     // and its WaitAndSwitchFocus moves the focus to the reference part's vessel), docking and grapple nodes: as Unity runs them
+    ModuleDockingNode::UpdateAll(false);  // Unity's Update message: ModuleDockingNode.cs:1239, ModuleGrappleNode.cs:483
+    ModuleGrappleNode::UpdateAll(false);
     ModuleDecouplerBase::TickAll();
     ModuleDockingNode::TickAll();
     ModuleGrappleNode::TickAll();
@@ -1526,6 +1551,8 @@ void GameHost::Impl::Flight::UpdateScript() {
 
 void GameHost::Impl::Flight::LateUpdateScript() {
     bubble->LateUpdate();
+    ModuleDockingNode::UpdateAll(true);  // ModuleDockingNode.cs:1301, ModuleGrappleNode.cs:500
+    ModuleGrappleNode::UpdateAll(true);
     models->LateUpdate();
     if (sasUi && FlightGlobals::ActiveVessel != nullptr) sasUi->LateUpdate(*FlightGlobals::ActiveVessel);  // VesselAutopilotUI.cs:50
     // the camera controllers' LateUpdate (DESIGN 1.3: after pack / unpack): FlightCamera, then PlanetariumCamera on the map objects'
