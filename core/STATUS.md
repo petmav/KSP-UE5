@@ -8905,7 +8905,9 @@ Gate `capi.vessel_switch` (C ABI only; Kerbal 1 in a 200 km orbit, a control fli
 
 Also checked: staging icons, SAS state and camera follow the switch; debris is skipped by [ without the modifier; no engine button on
 the uncommanded stage; a switch under acceleration is refused; Mun terrain quads after a resume in Mun orbit (body_id 2).
-No goldens, no parity table: the checks are conservation and the C# rules.
+No goldens, no parity table: the checks are conservation and the C# rules. Windows RelWithDebInfo (MSVC 14.44), `run_tests.ps1 -Ci` on a deleted build:
+68/68 tests, unit 1191/1191 cases (1,739,775 assertions) in random order with seeds 11 and 27; `capi.flight_slice_twin` hash
+unchanged (`2c4ae66445a41c81`). Linux was not run here (a g++ syntax check of the changed files only).
 
 Open:
 
