@@ -285,6 +285,45 @@ void FKspHudAssets::LoadFlightHud()
 	{
 		Markers[I] = LoadMaterial(MarkerMaterials[I]);
 	}
+	Maneuver = LoadMaterial(TEXT("NavBallVectorManeuver"));
+	Arrow = LoadMaterial(TEXT("NavBallVectorManeuverArrow"));
+}
+
+const FKspHudSprite* FKspHudAssets::StageIcon(const FString& Name)
+{
+	if (const TUniquePtr<FKspHudSprite>* Found = StageIcons.Find(Name))
+	{
+		return Found->Get();
+	}
+	TUniquePtr<FKspHudSprite>& Slot = StageIcons.Add(Name);
+	// DefaultIcons (DefaultIcons.cs): the atlas cell is the value - 1, CUSTOM = 0 has none (its texture comes from the part)
+	static const TCHAR* const Icons[] = { TEXT("CUSTOM"), TEXT("MYSTERY_PART"), TEXT("LIQUID_ENGINE"), TEXT("SOLID_BOOSTER"), TEXT("COMMAND_POD"),
+		TEXT("DECOUPLER_VERT"), TEXT("DECOUPLER_HOR"), TEXT("FUEL_TANK"), TEXT("PARACHUTES"), TEXT("WINGLETS"), TEXT("SAS"), TEXT("STRUT"),
+		TEXT("STRUT_CONNECTOR"), TEXT("ADV_SAS"), TEXT("RCS_TANK"), TEXT("RCS_MODULE"), TEXT("FUEL_LINE"), TEXT("LANDING_LEG"), TEXT("REACTION_WHEEL"),
+		TEXT("WHEEL"), TEXT("LANDING_GEAR"), TEXT("PROBE"), TEXT("SCIENCE_GENERIC") };
+	int32 Value = INDEX_NONE;
+	for (int32 I = 1; I < UE_ARRAY_COUNT(Icons); ++I)
+	{
+		if (Name == Icons[I])
+		{
+			Value = I;
+		}
+	}
+	const TSharedPtr<FJsonObject> Entry = Hud ? Named(*Hud, TEXT("textures"), TEXT("StageIconMapDefault"), TEXT("Flight")) : nullptr;
+	const FSlateBrush* Atlas = Value != INDEX_NONE && Entry ? Texture(Entry->GetStringField(TEXT("file"))) : nullptr;
+	if (!Atlas)
+	{
+		return nullptr;
+	}
+	// StageIcon.SetIcon (KSP/UI/Screens/StageIcon.cs:645): cells of defaultIconSize = 64 pixels, v = 1 at the top row
+	const int32 Cells = int32(Atlas->ImageSize.X) / 64;
+	const int32 X = (Value - 1) % Cells, Y = (Value - 1) / Cells;
+	Slot = MakeUnique<FKspHudSprite>();
+	Slot->Texture = Atlas;
+	Slot->Uv.Min = FVector2f(float(X) / float(Cells), 1.0f - float(Y + 1) / float(Cells));
+	Slot->Uv.Max = Slot->Uv.Min + FVector2f(1.0f / float(Cells), 1.0f / float(Cells));
+	Slot->Size = FVector2f(64.0f, 64.0f);
+	return Slot.Get();
 }
 
 const FKspHudSprite* FKspHudAssets::Sprite(const FString& Name)

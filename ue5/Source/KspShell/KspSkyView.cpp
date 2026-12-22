@@ -11,6 +11,11 @@
 
 namespace
 {
+	// layers of a scaled body switched off one at a time, to find which of them draws an artefact (read when the body is spawned)
+	TAutoConsoleVariable<int32> CVarKspScaledShell(TEXT("ksp.ScaledShell"), 1, TEXT("0: no atmosphere shell on scaled bodies"));
+	TAutoConsoleVariable<int32> CVarKspScaledBump(TEXT("ksp.ScaledBump"), 1, TEXT("0: no normal map on scaled bodies"));
+	TAutoConsoleVariable<int32> CVarKspScaledRamp(TEXT("ksp.ScaledRamp"), 1, TEXT("0: no aerial rim in the scaled bodies' own material"));
+
 	/** The sun's illuminance, lux, as the scale spike and WP-UE-10. The Sun prefab's Light values are not extracted. */
 	constexpr float SunLux = 10.0f;
 	constexpr int32 SunIndex = 0;
@@ -143,6 +148,10 @@ UMaterialInstanceDynamic* UKspSkyView::MakeBodyMaterial(const FKspSkyNode& Node,
 	for (const TPair<FString, FString>& Slot : In->Textures)
 	{
 		const bool bData = Slot.Key == TEXT("_BumpMap") || Slot.Key == TEXT("_NoiseMap");
+		if (Slot.Key == TEXT("_BumpMap") && CVarKspScaledBump.GetValueOnGameThread() == 0)
+		{
+			continue;
+		}
 		if (UTexture2D* Texture = Assets->Texture(Slot.Value, !bData))
 		{
 			Out->SetTextureParameterValue(FName(*Slot.Key), Texture);
@@ -159,7 +168,7 @@ UMaterialInstanceDynamic* UKspSkyView::MakeBodyMaterial(const FKspSkyNode& Node,
 		Out->SetScalarParameterValue(FName(*Value.Key), Value.Value);
 	}
 	// only the RimAerial shaders have an aerial rim; the Simple ones carry the floats without a ramp
-	Out->SetScalarParameterValue(TEXT("RimStrength"), In->Textures.Contains(TEXT("_rimColorRamp")) ? 1.0f : 0.0f);
+	Out->SetScalarParameterValue(TEXT("RimStrength"), In->Textures.Contains(TEXT("_rimColorRamp")) && CVarKspScaledRamp.GetValueOnGameThread() != 0 ? 1.0f : 0.0f);
 	return Out;
 }
 
@@ -182,6 +191,11 @@ void UKspSkyView::SpawnBody(const FKspScaledBodyAsset& Asset)
 		UMaterialInterface* Material = N == 0 ? static_cast<UMaterialInterface*>(Body.Opaque)
 			: MakeBodyMaterial(Node, bSun ? TEXT("M_KspCorona") : TEXT("M_KspAtmoRim"));
 		UStaticMeshComponent* Component = AddMesh(Body.Actor, Node, Material);
+		if (UMaterialInstanceDynamic* Shell = N > 0 && !bSun ? Cast<UMaterialInstanceDynamic>(Material) : nullptr)
+		{
+			Shell->SetScalarParameterValue(TEXT("ShellScale"), float(Node.Scale));   // shell and planet meshes have the same radius
+			Component->SetHiddenInGame(CVarKspScaledShell.GetValueOnGameThread() == 0);
+		}
 		// the prefab's root position is where the prefab was saved, not a placement: the planet node sits at the actor
 		const double Scale = N == 0 ? Node.Scale : Node.Scale * Planet.Scale;
 		Component->SetRelativeLocation(N == 0 ? FVector::ZeroVector : FKspAxis::DirectionToUe(Node.Position) * Planet.Scale);

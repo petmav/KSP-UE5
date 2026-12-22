@@ -513,6 +513,67 @@ Core / ABI findings (not edited here):
   while the pointer rested on a panel. `Hud.FlightReadouts` now expects both stagings, one of them with the pointer over a panel.
 - Heading reads 000 on the pad (known eulerAngles pole case).
 
+## Map view slice and flight HUD values (WP-UE-15, WP-UE-14, branch wpue15)
+
+M shows core's map: `SKspMapView` (`Source/KspUi/KspMapView.*`, drawn with Slate) has the vessel and body orbit lines from core's samples, the
+patches and the flight plan, Ap / Pe / encounter / AN / DN / maneuver nodes, a maneuver gizmo (add on the orbit, pull prograde / normal /
+radial, delete) through core's commands, and Tab / Shift+Tab focus. The HUD adds per-stage delta-v / TWR / burn time, totals, throttle and G
+text, SAS mode buttons, SAS / RCS lamps and the navball's maneuver marker. cvar `ksp.MapCaptions 1` pins all captions.
+
+Numbers from this branch's runs (merged with main at 356c12fe):
+
+| run | result |
+|---|---|
+| headless suite | 29 passed, 1 failed (`Parts.StockSweep`: not run in this worktree, no game copy) |
+| `-Render` suite | 29 passed, 1 failed (`Parts.StockSweep`, same reason); no "Failed to compile Material" |
+| game target `KspUe5` | builds |
+| `Slice.HeadlessParity` hash | 2c4ae66445a41c81 |
+| `Map.Flight` (Kerbal X, 3 stagings) | 39737 HUD values, 0 mismatches; 251280 line vertices, largest relative error 2.2e-16; 480 Ap / Pe labels, 0 mismatches |
+| maneuver | node at 5.0e-5 of the radius from the clicked point; prograde pull 50.0 m/s; normal pull turns the plane 2.2 degrees |
+| map open in ascent (game thread, rendered) | 7.65 ms per frame over 200 frames, worst 14.0 ms |
+| frame cost (rendered) | map update 0.34 ms over 383 frames, HUD 0.25 ms |
+| atmosphere shell (rendered) | adds 0.025 blue over the disc (planet 0.207); outward from the limb 0.385, 0.237, 0.122, 0.043, 0.006 |
+
+Fixed here:
+
+- Atmosphere shell: the map's planet was washed out and ringed by a hard bright band. `M_KspAtmoRim` now shades by how close the view ray
+  passes to the centre: faint haze over the disc, brightest at the limb, zero at the shell's outer edge. The shell has
+  `AtmosphereFromGround.Start`'s local scale (scaleToApply, else 1.025); at the planet's radius it cut through the surface.
+  `Sky.MapView` checks the disc and the radial profile, and no longer skips when the camera is inside Kerbin.
+- The throttle and G texts were drawn over curved caption sprites of dials that are not extracted: plain captions now.
+- The navball moved sideways when the SAS mode buttons appeared: it has its own centred slot now (no automated check of its position).
+- A node with a NaN position (core gives a NaN apoapsis for some wreckage orbits) took every click in the map.
+- Tab did nothing in a hosted map: core leaves `PlanetariumCamera.TabSwitchTargets` false, so the shell sends the target command.
+
+Open:
+
+- **Map near stall, not reproduced.** One capture run took about 230 s for the 230 map frames of a PhysProf-M2 ascent. The same craft and keys
+  here, with and without `-unattended`, ran at 5 to 11 ms per frame up to frame 2540 (no `-Shot` in those runs). Cause unknown. The new
+  50 ms check in `Map.Flight` has no Slate paint in it, so it would not catch a stall in painting. The earlier 2.58 ms map cost was an average
+  that included the first call, which creates the widget and loads its art.
+- **Pale angular patches in the map (also on main), cause not found.** The patches look the same with the shell at radius 1.0 and 1.025, so
+  its radius is not the cause. In the map the shell's code hides the terrain actor, the sky atmosphere and the parts. Not tried by eye: the
+  layer switches added for this, `ksp.ScaledShell 0`, `ksp.ScaledBump 0`, `ksp.ScaledRamp 0` (read when the sky is built), for example
+  `fly.ps1 -Keys '100:M' -Extra "-dpcvars=ksp.ScaledBump=0"` (that command line is untested).
+
+Deviations and limits:
+
+- KSP's AtmosphereFromGround shader source is not available, so its cull and depth state are unknown; `M_KspAtmoRim` is still our stand-in.
+- A maneuver can be added only on a closed final patch: the view has no time per orbit point, the shell derives it by Kepler.
+- Orbit lines fade by opacity only (no `_FadeStrength` gradient). Patch and body orbit colours are placeholders (prefab values not extracted).
+- Throttle and G gauges show text over the dial, no needle; vertical speed needle range and altimeter unit labels are still missing.
+- SAS button sprites are matched by name (radial in / out mapping unverified). Every vessel has the ship icon (no vessel type in the ABI).
+- Double click focus works on map icons only; no target selection, so no AN / DN against a target; no maneuver burn time.
+- No screenshots were committed by this package's agent.
+
+To get the missing prefab values (user's machine, game copy needed), then copy `ui/map_values.json` into `ue5/GameAssets/ui/`; the shell does
+not read it yet:
+
+    <harness>/tools-cache/venv/Scripts/python.exe -I ue5/Tools/extract_game_assets.py --game <KSP-dev> --out <empty dir> --only map
+
+ABI gaps (core not edited): no time per point in `kspcore_patch_view`; no node position in `kspcore_maneuver_view`; no AN / DN visibility
+flags or semi-major axis in `kspcore_orbit_view`; no vessel type; map target only as index and name; no burn time.
+
 ## Build and iteration timings (wall clock, this laptop; raw log in `timings.log`)
 
 | What | Time |

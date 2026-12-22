@@ -97,6 +97,32 @@ namespace
 	}
 }
 
+void KspDrawSprite(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, const FKspHudSprite& Sprite, const FVector2f& Min,
+	const FVector2f& Max, FColor Color)
+{
+	DrawSprite(Out, Layer, Geometry, Sprite, Min, Max, Color);
+}
+
+FString KspPlainText(const FString& Rich)
+{
+	FString Out;
+	Out.Reserve(Rich.Len());
+	for (int32 I = 0; I < Rich.Len(); ++I)
+	{
+		if (Rich[I] == TEXT('<'))
+		{
+			const int32 End = Rich.Find(TEXT(">"), ESearchCase::CaseSensitive, ESearchDir::FromStart, I);
+			if (End != INDEX_NONE)
+			{
+				I = End;
+				continue;
+			}
+		}
+		Out.AppendChar(Rich[I]);
+	}
+	return Out;
+}
+
 void SKspNavball::SetView(const FKspNavballView& InView)
 {
 	View = InView;
@@ -150,6 +176,38 @@ int32 SKspNavball::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, co
 			FSlateDrawElement::MakeText(Out, Layer + 2, Geometry.ToPaintGeometry(FVector2f(40.0f, 14.0f), FSlateLayoutTransform(At + FVector2f(6.0f, -7.0f))),
 				FString(Labels[I]), FCoreStyle::GetDefaultFontStyle("Regular", 8), ESlateDrawEffect::None, FLinearColor(1.0f, 1.0f, 1.0f, Alpha / 255.0f));
 		}
+	}
+	// NavBallBurnVector: the maneuver vector on the ball, or the arrow towards it when it is behind
+	auto DrawManeuver = [&](const FVector3f& Local, const FKspHudSprite* Tile, const FQuat4f* Turn)
+	{
+		// core's positions are in navball units: VectorUnitScale 112 is the ball's radius (kspcore_view.h)
+		const FVector2f At = Centre + FVector2f(Local.X, -Local.Y) * (Radius / 112.0f);
+		const FVector2f Half(0.2f * Radius, 0.2f * Radius);
+		if (!Tile)
+		{
+			DrawDisc(Out, Layer + 1, Geometry, At, 5.0f, FColor(60, 120, 255, 255));
+		}
+		else if (!Turn)
+		{
+			DrawSprite(Out, Layer + 1, Geometry, *Tile, At - Half, At + Half, FColor::White);
+		}
+		else
+		{
+			const FVector3f Up3 = Turn->RotateVector(FVector3f(0.0f, 1.0f, 0.0f));
+			const FVector2f Up = FVector2f(Up3.X, -Up3.Y).GetSafeNormal();
+			const FVector2f Right(-Up.Y, Up.X);
+			const FVector2f Points[4] = { At + (Up - Right) * Half.X, At + (Up + Right) * Half.X, At + (Right - Up) * Half.X, At - (Up + Right) * Half.X };
+			const FVector2f Uv[4] = { FVector2f(Tile->Uv.Min.X, Tile->Uv.Max.Y), Tile->Uv.Max, FVector2f(Tile->Uv.Max.X, Tile->Uv.Min.Y), Tile->Uv.Min };
+			Draw(Out, Layer + 1, Geometry, Tile->Texture, MakeArrayView(Points), MakeArrayView(Uv), { 0, 1, 2, 0, 2, 3 }, FColor::White);
+		}
+	};
+	if (View.bManeuver && View.bManeuverVector)
+	{
+		DrawManeuver(View.ManeuverVector, Assets ? Assets->ManeuverMarker() : nullptr, nullptr);
+	}
+	if (View.bManeuver && View.bManeuverArrow)
+	{
+		DrawManeuver(View.ManeuverArrowPosition, Assets ? Assets->ManeuverArrow() : nullptr, &View.ManeuverArrowRotation);
 	}
 	return Layer + 3;
 }
