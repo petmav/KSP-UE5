@@ -466,6 +466,16 @@ def make_real_stack(body, host):
     return mods, cbt, b["pqs"], rmin, rmax
 
 
+# the PQS component's serialized level-of-detail fields (PQS.cs:188-320), as extract_terrain.py read them from the prefab
+def apply_lod_fields(sphere, pqsj):
+    for name in ("subdivisionThreshold", "collapseSeaLevelValue", "collapseAltitudeValue", "collapseAltitudeMax",
+                 "visRadSeaLevelValue", "visRadAltitudeValue", "visRadAltitudeMax", "minDetailDistance", "maxDetailDistance"):
+        setattr(sphere, name, float(pqsj[name]))
+    for name in ("maxQuadLenghtsPerFrame", "maxFrameTime", "frameTimeDelta"):
+        setattr(sphere, name, f32(pqsj[name]))
+    sphere.surfaceRelativeQuads = bool(pqsj["surfaceRelativeQuads"])
+
+
 def run(sc, oracle=None, exact_builds=None, cache_pool=None):
     host = {"vessel": None}
     tgt = Target((0.0, 0.0, 0.0))
@@ -484,7 +494,7 @@ def run(sc, oracle=None, exact_builds=None, cache_pool=None):
         mods, cbt, pqsj, rmin, rmax = make_real_stack(sc["body"], host)
         heights = OracleHeights(oracle, sc["body"], rmin, rmax, exact_builds)
         sphere = Sphere(pqsj["gameObject"], pqsj["radius"], mods, pool, heights)
-        sphere.surfaceRelativeQuads = True  # FIXTURE (as the generated C++ factory: not in pqs_prefab.json)
+        apply_lod_fields(sphere, pqsj)
         sphere.buildTangents = bool(pqsj.get("buildTangents", 0))
         sphere.minLevel, sphere.maxLevel = pqsj["minLevel"], pqsj["maxLevel"]
         sp = sc["sphere"]
