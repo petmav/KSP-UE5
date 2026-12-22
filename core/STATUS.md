@@ -9092,3 +9092,118 @@ The strut / fuel line models are not in the repository: the compound gate uses a
 - WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the changed `.cpp` files: no error (only the existing `part.hpp` unused-parameter warning).
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (7 older cite mismatches on unchanged lines).
 - Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
+
+## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main up to `20e6a26b` merged)
+
+Result: the 153-part flight costs **0.661 ms** per frame, before 1.373 ms; 457 parts 1.66 ms, before 3.42 ms; with the map open 0.804 ms, before
+2.689 ms. Every published value of every frame is the same as before, and the parity hash is still `2c4ae66445a41c81`. The recorded "+0.26 ms since
+#70" is #70 alone, 0.14 ms on this PC. Half of that was one table of sines computed again in every frame.
+
+### Method
+
+- `tools/perf/frame_bench.c`: the flight of `capi.flight_slice` (PhysProf-M2 on the pad, 100 frames, then Z / T / Space) through the C ABI; every
+  `kspcore_frame` is timed alone with the time stamp counter, the process pinned to one core.
+- `tools/perf/frame_bench.py`: runs the builds in turns. The simulation is deterministic, so frame k is the same work in every run: per frame the
+  minimum over the rounds counts, which removes preemption. The figure is the mean over the frames; "range" is the same figure from the odd and from the
+  even rounds alone. Two runs of the same executable differed by 0.011 ms (5 rounds). Nothing below 0.01 ms is claimed.
+- `KSPCORE_FRAME_PROFILE` (CMake, off): stage timers in `game_host.cpp` and `hud_host.cpp`. Off, the macro is an empty statement. On, they cost less than
+  the noise (1.2415 against 1.2335 ms).
+- PC: Ryzen 9 7950X3D, MSVC 14.44, RelWithDebInfo, six other agents building at the same time. Absolute times are therefore high; the differences count.
+- **The older figures are wall time.** `capi_flight_slice` prints "CPU time" from `clock()`, which is wall time in the MSVC runtime, and its loop includes the
+  test's own HUD probe (0.0045 ms). So 1.35 ms, 0.924 ms and 1.181 ms in the sections above cannot be compared with the ones here.
+
+### Attribution per merge (PhysProf-M2, 2,380 frames, 8 rounds, one session)
+
+| build | ms per frame | range | against the line above |
+|---|---|---|---|
+| `586f2238`, before #70 | 1.050 | 1.053 - 1.083 | |
+| `c2b0dd41`, #70 view-models and their ABI | 1.194 | 1.202 - 1.228 | **+0.144** |
+| `124bac8d`, #73 a model rig per part | 1.210 | 1.213 - 1.247 | +0.016 |
+| `5d6a77bd`, #76 staging, delta-v, conics | 1.210 | 1.216 - 1.229 | +0.001 |
+| `356c12fe`, #77 terrain detail settings | 1.204 | 1.207 - 1.246 | -0.006 |
+| `01184566`, #79 crew mass | 1.203 | 1.211 - 1.220 | -0.001 |
+| `7679b187`, #80 effects | 1.246 | 1.255 - 1.259 | **+0.043** |
+| this branch, before main was merged | 0.606 | 0.610 - 0.610 | -0.640 |
+
+(The range lies above the figure because half the rounds give a higher minimum.) All eight builds end in the same state hash. #71, #72, #74, #75 and #78 do
+not touch `core/src` or `core/include`.
+
+- The 0.257 ms recorded with #73 were measured from `da284d4b`, that is over #69 and #70, on a laptop. #69 (terrain colours) costs nothing measurable: 1.123 to
+  1.127 ms in a separate session. The rest of the difference is the slower machine and wall time.
+- By stage timer, #70 is navball / readouts / orbit spline 77 us, resource panel 18, active orbit line 17, staging 2.6 and the getters 2.
+  #80 is effects 7 in Update and 12 in the snapshot; the other 24 us sit in no single stage. #73's stages add up to 8, #76's to about 12,
+  which the totals do not resolve.
+- Most of the waste was older than #70: names, casts and the exact aero kernel in the physics tick.
+- #84 (legacy effects) came in while this was measured. It cost **+0.068 ms** on top of the optimised code (0.628 to 0.696, 8 rounds), all of it in the
+  snapshot: three `unordered_map` per part and frame, which MSVC allocates even when they stay empty. Now +0.027 (0.621 to 0.648), the rows themselves.
+
+### What was changed
+
+All changes are **exact**: the same bits come out. Nothing is approximate, nothing changed. Measured one on top of the other (PhysProf-M2, 8 rounds, one session:
+1.224, 1.057, 0.869, 0.604 ms); (t): from the stage timers.
+
+| change | gain, ms per frame | why the result is the same |
+|---|---|---|
+| `FieldStore::IndexOf`: an index of the field names per module class instead of a scan with `strlen` and `memcmp` | 0.167 | the first field of a name in list order, as the scan found |
+| `PartModule::Role()`: a module's class is asked once per object; five loops per tick asked with up to ten `dynamic_cast` each | 0.188 | a C++ object's class never changes; the order of the questions is kept |
+| `GameHost` flies WP-20d's SoA aero kernel; it was built and gated but never switched on | 0.145, what the step's 0.265 leaves after the next two | WP-20d: bit for bit the exact port |
+| `OrbitRendererBase::UpdateSpline`: sine and cosine of the 180 fixed anomalies of an ellipse once per process | 0.070 (t) | the same `Math.Sin` / `Math.Cos` of the same argument |
+| `BuildSnapshot`: no quad bookkeeping while the drawn quads are those of the last frame | 0.050 (t) | then nothing was added or removed |
+| map open: the four captions of each body are formatted when their values change | 0.078 (t), map only | the text depends on these three numbers only |
+| `FxHost::CollectLegacy` (#84): one short list instead of three hash maps per part | 0.039 | the same rows in the same order |
+
+With the map open the spline table counts 17 times (one line per body and vessel): the orbit lines went from 1,280 to 87 us.
+
+Before / after, main `8288fd5a` (#88) against this branch with that main merged:
+
+| case | before | range | after | range |
+|---|---|---|---|---|
+| PhysProf-M2, 153 parts, 8 rounds | 1.373 | 1.407 - 1.431 | **0.661** | 0.664 - 0.665 |
+| PhysProf-L2-AS, 457 parts, 6 rounds | 3.420 | 3.444 - 3.534 | **1.657** | 1.666 - 1.667 |
+| PhysProf-M2, map open from frame 200, 8 rounds | 2.689 | 2.694 - 2.712 | **0.804** | 0.807 - 0.807 |
+
+For 153 parts that is 4.0 % of the 16.7 ms of a frame, before 8.2 %. #86 and #89 were merged after these runs; they were not timed.
+
+### Gates
+
+- The digest mode of `frame_bench` hashes everything the C ABI publishes in every frame (snapshot, node details, terrain meshes, effects, HUD, orbit lines, staging,
+  conics, resources; `tools/perf/frame_digest.h`), over a flight with stagings and the map on and off. Main `8288fd5a` against this branch with that main merged: **all 8 hashes
+  equal** for PhysProf-M2 (2,400 frames), PhysProf-L2-AS (1,800, 54 vessels at the end), and 1,000 frames each of Kerbal X, Ariane 5, Dynawing, Learstar A1,
+  Super-Heavy Lander, Ravenspear Mk3, Stearwing A300 and Aeris 4A. Run by hand, not in CI: it needs an old build.
+- `unit` `test_modules.cpp`: the name index against a scan of the C# class table, for every module class (also absent and hidden names); `Role()` against the
+  C# base classes in that table.
+- `unit` `test_hud_view.cpp` (WP-UE-04's gate, extended): every spline sample equals the unchanged `getPositionFromEccAnomalyWithSemiMinorAxis`; the kept
+  captions against the Python reference, one object over all orbits.
+- The SoA kernel: WP-20d's gates (bit for bit the exact port, whole flights, C10).
+
+### What remains (PhysProf-M2, us per frame)
+
+| item | size | judgement |
+|---|---|---|
+| physics tick | 379 | FlightIntegrator about 125, the modules' FixedUpdate about 95; spread over many functions |
+| `FlightIntegrator.Update`, `VesselPrecalculate` and others in Update | 53 | real work, KSP does it per frame |
+| planetarium: orbits and rotations of 17 bodies | 47 | x87 sine and cosine, needed bit for bit |
+| terrain quadtree | 29 | real work |
+| fields still found by name | about 20 | could keep an index per use; many places |
+| resource panel | 17 | about 5 of it formats rows that did not change: below the noise, left |
+| active orbit line with its captions | 15 | values change in flight |
+| effects, snapshot half | 38 | 27 of it the legacy rows of #84: four strings copied per object and frame, though they hardly ever change |
+| map open: orbit lines / conics | 87 / 87 | 17 lines of 180 points; trajectories sampled again as the C# does |
+
+Open: `capi_flight_slice` still prints its wall time as "CPU time" (left alone, only the label is wrong). Not measured: Linux, a scene with several loaded vessels,
+physics warp. Nothing for the Unreal shell to do: the ABI did not change.
+
+The terrain check compares against the list of quads the shell already holds, so that #88, which clears that list when the flight leaves a body, gets every quad
+again on the way back. That is reasoned from the code; no test flies to another body and back within one flight (`capi.vessel_switch` reloads the scene).
+
+### Verification (Windows MSVC 14.44, all numbers from my own runs)
+
+- Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with main `20e6a26b`: 72 of 72 passed; build 710.0 s, test 186.2 s.
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,203 cases / 1,757,150 assertions, all pass, each.
+- `capi.flight_slice_twin` hash `2c4ae66445a41c81` (from the run's `final.hash`): unchanged.
+- WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the 12 changed `.cpp` files, also with the timers on, and `gcc -std=c11` over `frame_bench.c`: no error.
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (19 older cite mismatches on unchanged lines).
+- An earlier fresh run on main `51171b63` had three failed unit runs, all `bad allocation` in terrain, HUD and wheel tests. The same binaries passed 70 of 70 in
+  the next run, and none of the test files needs more than 0.16 GB alone. The PC's commit limit (68 GB) is shared with six other agents and an Unreal Editor; that
+  it was reached is the likely cause, not a proven one.
+- Not run: the Linux build and tests (CI does), Unreal, the game.
