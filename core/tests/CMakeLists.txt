@@ -83,6 +83,7 @@ add_executable(kspcore_tests
     test_commnet.cpp
     test_editor.cpp
     test_editor_fsm.cpp
+    test_compound_editor.cpp
     test_progress.cpp
     test_contracts.cpp
     test_serenity.cpp

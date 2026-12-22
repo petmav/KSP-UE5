@@ -123,7 +123,7 @@ private:
     uint32_t targetPersistentId_ = 0;
     CompoundPart* original_ = nullptr;
     Vector3f wTgtPos_{};
-    Quaternionf wTgtRot_ = Quaternionf::identity();
+    Quaternionf wTgtRot_{0.0f, 0.0f, 0.0f, 0.0f};                        // no initialiser in C#: (0,0,0,0) until SetTarget / DumpTarget
     bool subscribed_ = false;
     bool tweakStarted_ = false;                                          // :44
     bool tweakEnded_ = true;                                             // :46

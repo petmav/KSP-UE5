@@ -68,6 +68,7 @@ private:
     LinkedMeshRig rig_;
     PartTransform anchorWorld_;                                  // obj_targetAnchor (Transform.position / rotation)
     Quaternionf lineRotation_ = Quaternionf::identity();
+    void SetLineRotation(const Quaternionf& world);
     float lineScaleZ_ = 1.0f;
     CompoundPart* Compound() const;
     void TrackAnchor(bool setTgtAnchor, const Vector3f& rDir, const Vector3f& rPos, const Quaternionf& rRot);   // :243

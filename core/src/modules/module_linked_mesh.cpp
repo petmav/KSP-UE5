@@ -37,6 +37,7 @@ void CModuleLinkedMesh::OnStart(StartState) {
     anchorWorld_.position = p->partTransform.TransformPoint(rig_.targetAnchor.pose.position);
     anchorWorld_.rotation = p->partTransform.rotation * rig_.targetAnchor.pose.rotation;
     anchorWorld_.localScale = rig_.targetAnchor.pose.localScale;
+    lineRotation_ = p->partTransform.rotation * rig_.line.pose.rotation;   // Transform.rotation of obj_line as the model has it
     rig_.line.active = false;
     rig_.targetAnchor.active = false;
     if (rig_.startCap.present) rig_.startCap.active = true;
@@ -153,7 +154,7 @@ void CModuleLinkedMesh::TrackAnchor(bool setTgtAnchor, const Vector3f&, const Ve
             } else {
                 rig_.line.active = true;
                 const float magnitude = vector.magnitude();
-                lineRotation_ = UnityNative::LookRotation(vector / magnitude, p->partTransform.forward());
+                SetLineRotation(UnityNative::LookRotation(vector / magnitude, p->partTransform.forward()));
                 lineScaleZ_ = static_cast<float>(magnitude * p->fields.scaleFactor);
                 rig_.endCap.pose.rotation = QuaternionExtensions::Inverse(anchorWorld_.rotation) * lineRotation_;  // endCap.rotation = line.rotation
             }
@@ -170,13 +171,20 @@ void CModuleLinkedMesh::TrackAnchor(bool setTgtAnchor, const Vector3f&, const Ve
                     log::Error("[CModuleLinkedMesh]: Look vector magnitude invalid.");
                     return;
                 }
-                lineRotation_ = UnityNative::LookRotation(vector2 / magnitude2, p->partTransform.forward());
+                SetLineRotation(UnityNative::LookRotation(vector2 / magnitude2, p->partTransform.forward()));
                 lineScaleZ_ = static_cast<float>(magnitude2 * p->fields.scaleFactor);
             }
         }
     }
     if (rig_.startCap.present)
         rig_.startCap.pose.rotation = QuaternionExtensions::Inverse(p->partTransform.rotation) * lineRotation_;  // startCap.rotation = line.rotation
+}
+
+// obj_line is a child of the part: Transform.rotation stores the local rotation, the getter composes it with the part again
+void CModuleLinkedMesh::SetLineRotation(const Quaternionf& world) {
+    CompoundPart* p = Compound();
+    rig_.line.pose.rotation = QuaternionExtensions::Inverse(p->partTransform.rotation) * world;
+    lineRotation_ = p->partTransform.rotation * rig_.line.pose.rotation;
 }
 
 namespace detail {
