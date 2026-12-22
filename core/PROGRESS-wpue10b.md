@@ -14,6 +14,7 @@ Branch `wpue10b`, from `da284d4b` (= the tree of main `6d0fecde`, merged). Resul
 - [x] Reference `tools/wpue10/model_state_reference.py`, unit gate `tests/test_part_model_host.cpp`, C gate `tests/capi/capi_model_state.c`.
 - [x] Lookup failures examined (see STATUS).
 - [x] Frame cost measured, one hot spot removed (`PartModule::AsWheelBase`).
+- [x] Merged `wpue04b` (#70) and main `c2b0dd41`; fresh suite 63 / 63, random orders 11 and 27, GCC syntax check, `pr_review.py` (STATUS "Verification").
 - [ ] Shell side: not this package (`ue5/` belongs to another one). The exact steps are in STATUS "What the shell has to do".
 
 ## Things that cost time
@@ -24,4 +25,5 @@ Branch `wpue10b`, from `da284d4b` (= the tree of main `6d0fecde`, merged). Resul
   its target"; the reference runs the same sequence in float64 instead.
 - `turboJet.mu` has rotation curves without keys. Evaluated, they give a zero quaternion; they are skipped now (UNVERIFIED native behaviour).
 - The reduced `.mu` files of `tests/data/mucollider` keep no material animations: `FXModuleAnimateThrottle` cannot find its clips on the mirror.
+- A timing against an old base mixes in everything merged since: the final comparison needed a build of main itself (`git archive` to a temp folder).
 - Asking every part `dynamic_cast<ModuleWheelBase*>` per module, twice a frame, was the largest cost of the first version.
