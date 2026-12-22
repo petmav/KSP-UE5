@@ -265,7 +265,7 @@ void FKspSim::SetInput(const FKspInputFrame& Input)
 
 void FKspSim::SubmitCommand(int32 Kind, int32 I0)
 {
-	static_assert(KspCommand::MapView == KSPCORE_CMD_MAP_VIEW);
+	static_assert(KspCommand::MapView == KSPCORE_CMD_MAP_VIEW && KspCommand::Stage == KSPCORE_CMD_STAGE && KspCommand::ActionGroup == KSPCORE_CMD_ACTION_GROUP);
 	if (!Handle)
 	{
 		return;
