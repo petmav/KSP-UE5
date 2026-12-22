@@ -42,6 +42,11 @@ void WheelModuleEnvironment::Reset() {
     wheelColliderCreated = nullptr;
     isActiveVessel = nullptr;
     shieldedFromAirstream = nullptr;
+    getLocalPosition = nullptr;
+    setLocalPosition = nullptr;
+    hasImpactCollider = nullptr;
+    impactColliderMask = nullptr;
+    explodePart = nullptr;
 }
 
 // ---- WheelSubsystems -----------------------------------------------------------------------------------------------------------------------

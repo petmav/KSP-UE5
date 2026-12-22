@@ -432,6 +432,7 @@ void VesselPhysics::BuildClusters(const std::vector<PartPhysicsState>& states) {
                 ch.position = (r.localPos + r.rot0 * Vector3d(box.center)).ToVector3f();
                 ch.rotation = (r.rot0 * QuaternionD(box.rotation)).ToQuaternionf();
                 ch.userData = static_cast<uint32_t>(i);
+                ch.colliderIndex = static_cast<uint32_t>(&box - r.colliders.data());
                 d.children.push_back(ch);
             }
         }

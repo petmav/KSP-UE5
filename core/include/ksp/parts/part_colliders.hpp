@@ -59,6 +59,9 @@ struct PartColliderShape {
     int32_t axis = 1;                  // Capsule direction in the node's frame
     std::vector<Vector3f> vertices;    // Mesh: part-space vertices of the (convex) collider mesh
     std::vector<int32_t> triangles;    // Mesh: all submesh triangle lists concatenated
+    // Mesh: the collider mesh's local bounds with nodeScale applied (Collider.bounds is this box placed by the transform; WP-40c)
+    Vector3f localCenter;
+    Vector3f localHalfExtents;
 };
 
 // Collider shapes of the part, pre-order over the transform hierarchy (a node's own colliders, then its children): exactly the
