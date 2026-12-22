@@ -428,6 +428,7 @@ add_library(kspcore STATIC
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
+    host/part_shading_host.cpp
     host/part_window.cpp
     host/part_model_host.cpp
     host/fx_host.cpp
