@@ -336,7 +336,7 @@ UStaticMesh* UKspSceneryView::Mesh(const FString& File)
 		const FName Slot_(*FString::Printf(TEXT("Section%d"), Section++));
 		const FPolygonGroupID Group = Description.CreatePolygonGroup();
 		Attributes.GetPolygonGroupMaterialSlotNames()[Group] = Slot_;
-		Out->GetStaticMaterials().Add(FStaticMaterial(UMaterial::GetDefaultMaterial(MD_Surface), Slot_, Slot_));
+		Out->GetStaticMaterials().Add(FStaticMaterial(UMaterial::GetDefaultMaterial(MD_Surface), Slot_));
 		for (int64 I = First; I + 2 < First + Num && I + 2 < IndexCount; I += 3)
 		{
 			const uint32 A = Indices[I] + Base, B = Indices[I + 1] + Base, C = Indices[I + 2] + Base;

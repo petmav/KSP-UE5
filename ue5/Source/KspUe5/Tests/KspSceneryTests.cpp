@@ -213,7 +213,12 @@ namespace
 		{
 			return TEXT("no material resource");
 		}
+#if WITH_EDITOR
 		return FString::Join(Resource->GetCompileErrors(), TEXT("; "));
+#else
+		// a cooked build keeps no error texts: a material that failed has no shader map
+		return Resource->GetGameThreadShaderMap() ? FString() : FString(TEXT("no shader map"));
+#endif
 	}
 
 	bool Mirror(FAutomationTestBase& Test, const TCHAR* Name, FKspGameConfig& Out)
