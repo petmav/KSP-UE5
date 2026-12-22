@@ -731,6 +731,7 @@ GameHost::Impl::Flight::~Flight() {
     models.reset();
     kscHost.reset();
     if (bubble) bubble->Contacts().DropTerrain(im.Kerbin());
+    im.Kerbin().pqsController = nullptr;
     sphere.reset();
     setup.reset();
     space_center::SceneGraph::Reset();
@@ -865,6 +866,8 @@ void GameHost::Impl::Flight::LaunchSetup() {
     sphere->Start();
     for (int f = 0; f < 2; ++f) sphere->Update(1);
     bubble->Contacts().HostTerrain(kerbin, *sphere->sphere);
+    // the body's terrain sphere (CelestialBody.pqsController): TimeWarp.cs:503 throws without it, so rails warp never engaged here
+    kerbin.pqsController = sphere->sphere.get();
     // the KSC colliders (WP-12c), every facility at its top level (sandbox)
     const SceneryCity& ksc = *scenery.Find("Kerbin/KSC");
     SceneryLevels lv;
