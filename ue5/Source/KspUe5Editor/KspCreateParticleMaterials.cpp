@@ -1,6 +1,7 @@
-// The particle masters of WP-UE-16b. The game's KSP/Particles shaders ship compiled; these are stand-ins written from their names and
-// properties: 2 x vertex colour x _TintColor x _MainTex in the game's gamma space, added (SrcAlpha One) or blended
-// (SrcAlpha OneMinusSrcAlpha), unlit and two-sided.
+// The particle masters of WP-UE-16b, unlit and two-sided, computed in the game's gamma space as the game's shaders do.
+// KSP/Particles/Additive and Alpha Blended: 2 x vertex colour x _TintColor x _MainTex, added (SrcAlpha One) or blended
+// (SrcAlpha OneMinusSrcAlpha). KSP/Particles/Additive (Soft): texture x vertex colour, times its own alpha, times the tint's rgb
+// (no factor two; the tint's alpha does not reach the colour), blended One OneMinusSrcColor.
 #include "KspCreateParticleMaterials.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -47,7 +48,7 @@ namespace
 		// the texture arrives linear: the product is made in gamma space as the game does, then taken back
 		// Gain: what a gamma value of 1 is in the scene's linear radiance (a white surface under the sun, SunLux / pi); 1 leaves it
 		Code->Code = bSoft
-			? TEXT("float4 C = saturate(2 * float4(V, VA) * Tint * float4(pow(max(T, 0), 1 / 2.2), TA)); C.rgb *= C.a;")
+			? TEXT("float4 C = saturate(float4(V, VA) * float4(pow(max(T, 0), 1 / 2.2), TA)); C.rgb = saturate(C.rgb * C.a * Tint.rgb);")
 			  TEXT(" return float4(pow(C.rgb, 2.2) * Gain, max(C.r, max(C.g, C.b)));")
 			: TEXT("float4 C = saturate(2 * float4(V, VA) * Tint * float4(pow(max(T, 0), 1 / 2.2), TA)); return float4(pow(C.rgb, 2.2) * Gain, C.a);");
 		Code->Inputs.Reset();
