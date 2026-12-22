@@ -16,8 +16,8 @@ class UProceduralMeshComponent;
  * spike); the origin is a double in the body's fixed frame. All quads hang below one actor that stands for that frame, so a frame costs
  * one transform when the body or the render anchor moves and nothing otherwise.
  *
- * Drawn with the PQS vertex colours only (the colour maps of the stock mod stack); the surface textures of the game's terrain
- * material are not applied yet.
+ * Drawn with the material of UseMaterial (KspSurfaceMaterials.h: the game's ground textures, the ocean's water), without one with the
+ * PQS vertex colours alone.
  */
 UCLASS()
 class KSPSHELL_API UKspTerrainView : public UObject
@@ -25,8 +25,11 @@ class KSPSHELL_API UKspTerrainView : public UObject
 	GENERATED_BODY()
 
 public:
-	/** Draws with this material instead of the terrain master: the ocean (WP-UE-11c). Before the first Apply. */
-	void UseMaterial(UMaterialInterface* In) { Material = In; }
+	/**
+	 * The material of quads that are made from now on, null for the vertex-colour master. Water is translucent and has to be drawn
+	 * before the scaled planet that fades over it: a negative sort priority.
+	 */
+	void UseMaterial(UMaterialInterface* In, int32 InSortPriority = 0) { Material = In; SortPriority = InSortPriority; }
 	/** Applies one frame of the terrain stream: removed quads go back to the pool, added or re-stitched ones are (re)built. */
 	void Apply(UWorld* World, TConstArrayView<FKspTerrainQuad> Added, TConstArrayView<FKspTerrainRemoved> Removed);
 	/** Puts the body frame where the snapshot has it, relative to the render anchor. */
@@ -71,6 +74,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> Material;
 
+	int32 SortPriority = 0;
 	int32 BodyId = INDEX_NONE;
 	FStats Stats;
 };

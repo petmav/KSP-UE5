@@ -244,10 +244,16 @@ private:
 	TObjectPtr<UKspTerrainView> Ocean;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UKspSkyAssets> OceanAssets;
+	TObjectPtr<UKspSkyAssets> SurfaceAssets;
 
-	/** The ocean quads of the frame, with the water material of their body; nothing is drawn for a body whose material was not extracted. */
+	/** The name of a body by its FlightGlobals index, from the extracted scaled bodies; empty when it is not among them. */
+	FString SurfaceBodyName(int32 BodyId);
+	/** The terrain quads of the frame, with the ground material of their body; vertex colours alone where it was not extracted. */
+	void ApplyTerrain();
+	/** The ocean quads of the frame, with the water material of their body; nothing is drawn where it was not extracted. */
 	void ApplyOcean();
+	int32 GroundMaterialBody = INDEX_NONE;
+	bool bGroundHasTextures = false;
 	int32 OceanMaterialBody = INDEX_NONE;
 	bool bOceanHasMaterial = false;
 };

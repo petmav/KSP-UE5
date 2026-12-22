@@ -379,6 +379,11 @@ namespace
 					Out.Colors[V] = FLinearColor(C[0], C[1], C[2], C[3]).ToFColor(false);   // stored values, no gamma conversion
 				}
 			}
+			Out.SurfaceData.SetNumUninitialized(Count);
+			for (int32 V = 0; V < Count; ++V)
+			{
+				Out.SurfaceData[V] = FVector2D(Q.colors ? Q.colors[4 * V + 3] : 1.0f, Q.uv2 ? Q.uv2[2 * V + 1] : 0.0f);
+			}
 			// Unity front faces are clockwise: flip the order; drop triangles that point outside the vertices
 			Out.Indices.Reserve(Q.index_count);
 			for (int32 K = 0; K + 2 < Q.index_count; K += 3)
@@ -404,6 +409,8 @@ void FKspSim::RefreshViews()
 	BodyView.Reset();
 	QuadAddedView.Reset();
 	QuadRemovedView.Reset();
+	OceanAddedView.Reset();
+	OceanRemovedView.Reset();
 	const kspcore_snapshot_view* Snap = kspcore_snapshot(Handle);
 	if (!Snap)
 	{

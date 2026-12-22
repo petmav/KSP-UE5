@@ -70,15 +70,17 @@ void UKspTerrainView::Apply(UWorld* World, TConstArrayView<FKspTerrainQuad> Adde
 			Component->SetGenerateOverlapEvents(false);
 			Component->bUseAsyncCooking = false;
 			Component->SetCastShadow(false);
+			Component->TranslucencySortPriority = SortPriority;
 			Component->SetupAttachment(BodyFrame->GetRootComponent());
 			Component->RegisterComponent();
 			Component->SetMaterial(0, Material);
 			++Stats.ComponentsMade;
 		}
 		Component->SetRelativeLocation(Quad.Origin);
-		// for materials that need the exact place on the planet (M_KspOcean), metres in the body frame
+		// for materials that need the exact place on the planet (M_KspOcean, M_KspGround), metres in the body frame
 		Component->SetCustomPrimitiveDataVector3(0, Quad.Origin / FKspAxis::CmPerMetre);
-		Component->CreateMeshSection(0, Quad.Positions, Quad.Indices, Quad.Normals, Quad.UV0, Quad.Colors, TArray<FProcMeshTangent>(), false);
+		Component->CreateMeshSection(0, Quad.Positions, Quad.Indices, Quad.Normals, Quad.UV0, Quad.SurfaceData, TArray<FVector2D>(), TArray<FVector2D>(),
+			Quad.Colors, TArray<FProcMeshTangent>(), false);
 		++Stats.Added;
 	}
 	Stats.MaxAtOnce = FMath::Max(Stats.MaxAtOnce, Quads.Num());

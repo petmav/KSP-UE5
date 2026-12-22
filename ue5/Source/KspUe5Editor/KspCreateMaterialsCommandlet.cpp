@@ -1,5 +1,5 @@
 #include "KspCreateMaterialsCommandlet.h"
-#include "KspCreateOceanMaterial.h"
+#include "KspCreateSurfaceMaterials.h"
 #include "KspCreateParticleMaterials.h"
 #include "KspCreateSkyMaterials.h"
 
@@ -374,6 +374,16 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	Ambient.Id = FGuid(0x4B535031, 0x416D6269, 0x656E7400, 0x00000001);   // fixed: regenerating must not orphan the materials' references
 	Ambient.DefaultValue = FLinearColor(0.1f, 0.1f, 0.1f, 1.0f);
 	Collection->VectorParameters.Add(Ambient);
+	FCollectionVectorParameter Sun;   // UKspSkyView: the way to the sun, and what a white surface facing it gives back (lux / pi)
+	Sun.ParameterName = TEXT("Sun");
+	Sun.Id = FGuid(0x4B535031, 0x53756E00, 0x00000000, 0x00000002);
+	Sun.DefaultValue = FLinearColor(0.0f, 0.0f, 1.0f, 3.0f);
+	Collection->VectorParameters.Add(Sun);
+	FCollectionVectorParameter Air;   // UKspSkyView: x = _heightDensityAtViewer, how much of the haze is left at the camera's height
+	Air.ParameterName = TEXT("Air");
+	Air.Id = FGuid(0x4B535031, 0x41697200, 0x00000000, 0x00000003);
+	Air.DefaultValue = FLinearColor(1.0f, 0.0f, 0.0f, 0.0f);
+	Collection->VectorParameters.Add(Air);
 	Collection->PostEditChange();
 	bOk &= SaveAsset(Collection);
 
@@ -395,7 +405,8 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	bOk &= SaveAsset(BlackLinear);
 	bOk &= SaveAsset(MakeSceneryGroundMaster(White, BlackLinear, Collection));
 	bOk &= KspSkyMaterials::Create(Collection, White, Black, FlatNormal);   // the sky masters (WP-UE-12)
-	bOk &= KspOceanMaterial::Create(Collection, White, FlatNormal);   // water (WP-UE-11c)
+	bOk &= KspSurfaceMaterials::CreateOcean(Collection, FlatNormal);   // water and textured ground (WP-UE-11c)
+	bOk &= KspSurfaceMaterials::CreateGround(Collection, FlatNormal);
 	bOk &= KspParticleMaterials::Create(White);   // plumes (WP-UE-16b)
 	return bOk ? 0 : 1;
 }

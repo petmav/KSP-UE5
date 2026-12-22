@@ -282,6 +282,8 @@ struct FKspTerrainQuad
 	TArray<FVector> Positions;
 	TArray<FVector> Normals;
 	TArray<FVector2D> UV0;
+	/** What the ground shader reads beside the colour: x the colour's alpha (the height factor, too coarse in 8 bits), y uv2.y (1 - cos slope). */
+	TArray<FVector2D> SurfaceData;
 	TArray<FColor> Colors;
 	TArray<int32> Indices;
 };
