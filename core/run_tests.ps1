@@ -32,7 +32,12 @@ if (-not $vs) { throw 'No Visual Studio 2022 installation with the x64 C++ tools
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 
 # ---- import the x64 developer environment (cl.exe, link.exe, INCLUDE, LIB) into this process
-$envDump = & cmd.exe /s /c "`"$vcvars`" >nul 2>&1 && set"
+# CI pins the toolset to the development machine's (README "Toolchain on this machine"): the runner image's default moves
+# without notice, and with MSVC 14.52.37025 the Jolt ground contacts are lost (README "CI speed (Windows)").
+$vcvarsArgs = ''
+if ($Ci) { $vcvarsArgs = ' -vcvars_ver=14.44' }
+$envDump = & cmd.exe /s /c "`"$vcvars`"$vcvarsArgs >nul 2>&1 && set"
+if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat$vcvarsArgs failed ($LASTEXITCODE): is that toolset installed in $vs?" }
 foreach ($line in $envDump) {
     $i = $line.IndexOf('=')
     if ($i -gt 0) { [Environment]::SetEnvironmentVariable($line.Substring(0, $i), $line.Substring($i + 1), 'Process') }
