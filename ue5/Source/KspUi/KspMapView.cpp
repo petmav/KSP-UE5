@@ -77,13 +77,14 @@ const FKspMapNode* SKspMapView::FindNode(FName NodeTag) const
 bool SKspMapView::Project(const FVector& World, const FVector2D& ViewSize, FVector2D& Out) const
 {
 	const FVector Local = Frame.CameraRotation.UnrotateVector(World - Frame.CameraPosition);
-	if (Local.X <= 1.0e-3)
+	// !(>) also drops NaN: core gives a NaN apoapsis for some wreckage orbits, and a NaN position would pass every distance test and take all clicks
+	if (!(Local.X > 1.0e-3))
 	{
 		return false;
 	}
 	const double Focal = 0.5 * ViewSize.Y / FMath::Tan(0.5 * FMath::DegreesToRadians(Frame.VerticalFov));
 	Out = 0.5 * ViewSize + FVector2D(Local.Y, -Local.Z) * (Focal / Local.X);
-	return true;
+	return !Out.ContainsNaN();
 }
 
 bool SKspMapView::Occluded(const FVector& World) const

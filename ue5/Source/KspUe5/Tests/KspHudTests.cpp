@@ -469,7 +469,7 @@ namespace
 	};
 }
 
-// PhysProf-M2 flown from the pad by keys (full throttle, SAS, yaw to a pitch programme, the stage key twice), its HUD compared
+// The Kerbal X flown from the pad by keys (full throttle, SAS, yaw to a pitch programme, the stage key three times), its HUD compared
 // with core every frame; then the map: lines and Ap / Pe against core every frame, Tab, a maneuver node added on the orbit, its handles
 // dragged and the node removed, each through core's commands.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspMapFlightTest, "KspUe5.Map.Flight",
@@ -481,7 +481,8 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 	{
 		FKspTestWorld TestWorld;
 		UKspSimSubsystem* Subsystem = TestWorld.World->GetSubsystem<UKspSimSubsystem>();
-		const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("analysis"), TEXT("physics"), TEXT("craft"), TEXT("PhysProf-M2.craft"));
+		const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"),
+			TEXT("Kerbal X.craft"));
 		if (!TestNotNull(TEXT("subsystem"), Subsystem) ||
 			!Subsystem->StartSandboxFlight(KspTestPaths::MirrorGameConfig(TEXT("map")), TEXT("map"), Craft, TEXT("LaunchPad"), Error))
 		{
@@ -515,16 +516,16 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 		};
 
 		// ---- ascent: about 100 s of powered flight ----
-		Device->KeyDown(EKeys::Z);
-		Tap(EKeys::T);
-		Step();
-		Device->KeyUp(EKeys::Z);
-		// the launch clamps are released by the first staging; StageManager takes it once the flight scene has settled
-		while (Sim && Frame < 60)
+		// throttle, SAS and launch once the flight scene has settled (a throttle key while the vessel is packed does nothing)
+		while (Sim && Frame < 100)
 		{
 			Step();
 		}
+		Device->KeyDown(EKeys::Z);
+		Tap(EKeys::T);
 		Tap(EKeys::SpaceBar);
+		Step();
+		Device->KeyUp(EKeys::Z);
 		for (; Sim && Frame < 2600;)
 		{
 			Step();
@@ -544,7 +545,7 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 			}
 			// the second staging on a fixed frame: the flight is the same every run
 			const int32 Current = Data.Staging.CurrentStage;
-			if (Frame == 1500)
+			if (Frame == 1500 || Frame == 2300)
 			{
 				AddInfo(FString::Printf(TEXT("frame %d: staging from %d: dv %.0f burn %.1f s, total %.0f, altitude %.0f m"), Frame, Current,
 					Data.Staging.Stages.IsValidIndex(Current) ? Data.Staging.Stages[Current].DvActual : -1.0f,
@@ -618,22 +619,6 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 		// the target list is the bodies in id order, then the vessels: what the focus colour and the body captions rely on
 		TestEqual(TEXT("targets = bodies + vessels"), MapData.TargetNames.Num(), Sim->Bodies().Num() + Sim->Vessels().Num());
 
-		// Tab cycles the focus through every target and comes back
-		const int32 Start = MapData.TargetIndex, Count = MapData.TargetNames.Num();
-		int32 Cycled = 0;
-		FString Focused;
-		for (int32 I = 1; I <= Count && Sim; ++I)
-		{
-			Tap(EKeys::Tab);
-			Step();
-			Step();
-			Sim->ReadMap(MapData);
-			Check.Frame(*Map, *Sim);
-			Cycled += MapData.TargetIndex == (Start + I) % Count ? 1 : 0;
-			Focused += FString::Printf(TEXT(" %d"), MapData.TargetIndex);
-		}
-		AddInfo(FString::Printf(TEXT("Tab: from %d:%s"), Start, *Focused));
-		TestEqual(TEXT("Tab steps through every target"), Cycled, Count);
 		TestEqual(TEXT("map values that differ from core"), Check.Mismatches, 0);
 
 		// ---- a maneuver node on the orbit ----
@@ -756,6 +741,24 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("map values that differ from core, with the flight plan"), Check.Mismatches, 0);
 		Pull(TEXT("delete"), 0);
 		TestEqual(TEXT("the delete button removes the node"), MapData.Maneuvers.Num(), 0);
+
+		// Tab cycles the focus through every target and comes back (last: the camera keeps the distance it zoomed out to)
+		const int32 Start = MapData.TargetIndex, Count = MapData.TargetNames.Num();
+		int32 Cycled = 0;
+		FString Focused;
+		for (int32 I = 1; I <= Count && Sim; ++I)
+		{
+			Tap(EKeys::Tab);
+			Step();
+			Step();
+			Sim->ReadMap(MapData);
+			Check.Frame(*Map, *Sim);
+			Cycled += MapData.TargetIndex == (Start + I) % Count ? 1 : 0;
+			Focused += FString::Printf(TEXT(" %d"), MapData.TargetIndex);
+		}
+		AddInfo(FString::Printf(TEXT("Tab: from %d:%s"), Start, *Focused));
+		TestEqual(TEXT("Tab steps through every target"), Cycled, Count);
+		TestEqual(TEXT("map values that differ from core, while cycling"), Check.Mismatches, 0);
 
 		// M leaves the map
 		Tap(EKeys::M);
