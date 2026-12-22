@@ -111,6 +111,7 @@ public:
     // scene flow for the shell's scene director and menus (WP-UE-17)
     bool ResumeFlight(const std::string& saveName, const std::string& file);
     bool ExitToMainMenu();
+    bool FlyVessel(const std::string& saveName, const std::string& file, int vesselIndex);
     bool PauseMenuState(kspcore_pause_menu& out);
     const std::string& SceneEvents();
 

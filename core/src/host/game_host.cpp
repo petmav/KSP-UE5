@@ -365,6 +365,10 @@ struct GameHost::Impl {
     std::unique_ptr<PlayerLoop> loop;
     Planetarium planetarium;
     std::unique_ptr<CelestialSystem> sys;
+    // CelestialBody.pqsController: in KSP every body's PQS exists for the whole game. Bodies the flight has no built sphere for hold
+    // these height-only spheres (same mods, same GetSurfaceHeight); the dominant body holds the flight's own sphere while it lasts.
+    std::map<std::string, std::unique_ptr<PQS>> heightPqs;
+    void AttachHeightPqs();
     HighLogic hl;
     FrameInputDevice device;
     bool hasFocus = true;
@@ -682,6 +686,15 @@ GameHost::Impl::Impl() {
     sceneLog = std::make_unique<SceneLog>();
 }
 
+void GameHost::Impl::AttachHeightPqs() {
+    for (CelestialBody* b : sys->Bodies()) {
+        if (terrain::FindStockPQS(b->bodyName) == nullptr) continue;
+        std::unique_ptr<PQS>& p = heightPqs[b->bodyName];
+        if (!p) p = terrain::LoadStockPQS(b->bodyName, ProcessMaps(), terrain::StockPQSOptions{});
+        b->pqsController = p.get();
+    }
+}
+
 GameHost::Impl::~Impl() {
     sceneLog.reset();
     tap.reset();
@@ -762,6 +775,8 @@ GameHost::Impl::Flight::~Flight() {
     terrain = nullptr;
     otherSpheres.clear();
     sphere.reset();
+    im.AttachHeightPqs();  // the flight's spheres are gone: every body's pqsController is a height-only one again
+    Vessel::env.pqsSurfaceHeight = nullptr;
     setup.reset();
     space_center::SceneGraph::Reset();
     // (FlightDriver's statics are not reset here: they hold what the NEXT flight scene starts from, set by StartWithNewLaunch /
@@ -895,6 +910,12 @@ void GameHost::Impl::Flight::LaunchSetup() {
     sphere->target.position = Vector3d(city->localPosition).normalized() * (kerbin.Radius + 70.0);
     sphere->Start();
     for (int f = 0; f < 2; ++f) sphere->Update(1);
+    im.AttachHeightPqs();
+    kerbin.pqsController = sphere->sphere.get();
+    // Vessel.CheckGroundCollision and getCorrectedLandedAltitude (Vessel.cs:2504, :2717): GetSurfaceHeight(n, true)
+    Vessel::env.pqsSurfaceHeight = [](CelestialBody& b, const Vector3d& n) {
+        return b.pqsController != nullptr ? b.pqsController->GetSurfaceHeight(n, true) : b.Radius;
+    };
     bubble->Contacts().HostTerrain(kerbin, *sphere->sphere);
     terrain = sphere.get();
     terrainBody = &kerbin;
@@ -1433,7 +1454,10 @@ void GameHost::Impl::Flight::SelectTerrain(CelestialBody& body) {
         }
         terrain = s.get();
     }
-    if (terrain != nullptr) bubble->Contacts().HostTerrain(body, *terrain->sphere);
+    if (terrain != nullptr) {
+        body.pqsController = terrain->sphere.get();
+        bubble->Contacts().HostTerrain(body, *terrain->sphere);
+    }
 }
 
 void GameHost::Impl::Flight::UpdateTerrain() {
@@ -2050,6 +2074,8 @@ bool GameHost::LoadGame(const std::string& saveName, const std::string& file) {
         if (!game) throw std::runtime_error("no such save or incompatible: " + saveName + "/" + file);
         impl_->saveFolder = saveName;
         HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
+        // HighLogic.CurrentGame = the loaded game (MainMenu.cs:598): without it the pointer stays on the game just freed
+        HighLogic::CurrentGame(HighLogic::currentGameOwner.get());
         HighLogic::currentGameOwner->Load();  // Game.cs:539
         return true;
     } catch (const std::exception& e) {
@@ -2058,11 +2084,14 @@ bool GameHost::LoadGame(const std::string& saveName, const std::string& file) {
     }
 }
 
+// GamePersistence.SaveGame(saveFileName, saveFolder, saveMode) (GamePersistence.cs:8-22): the current game is Updated() first. Out of
+// a flight this host keeps no vessels in FlightGlobals (the space centre and tracking station scenes are the shell's), so there the
+// loaded FlightState already is the current one and Updated() would write a save without vessels: the game is written as it is.
 bool GameHost::SaveGame(const std::string& saveName, const std::string& file) {
     try {
         Game* g = HighLogic::CurrentGame();
         if (g == nullptr) throw std::runtime_error("no current game");
-        const std::string r = GamePersistence::SaveGame(*g, file, saveName, SaveMode::OVERWRITE);
+        const std::string r = GamePersistence::SaveGame(impl_->flight ? g->Updated(GameScenes::LOADING) : *g, file, saveName, SaveMode::OVERWRITE);
         return !r.empty();
     } catch (const std::exception& e) {
         error_ = std::string("kspcore_game_save: ") + e.what();
@@ -2142,6 +2171,32 @@ bool GameHost::ResumeFlight(const std::string& saveName, const std::string& file
     }
 }
 
+// KSCVesselMarkers.cs:71 / SpaceTracking.cs:589: FlightDriver.StartAndFocusVessel(file, index) (FlightDriver.cs:509)
+bool GameHost::FlyVessel(const std::string& saveName, const std::string& file, int vesselIndex) {
+    try {
+        const ConfigNode::NodePtr root = GamePersistence::LoadSFSFile(file, saveName);
+        if (!root || !root->HasNode("GAME") || !root->GetNode("GAME")->HasNode("FLIGHTSTATE"))
+            throw std::runtime_error("no such save or no flight state: " + saveName + "/" + file);
+        const auto* state = root->GetNode("GAME")->GetNode("FLIGHTSTATE");
+        const int count = static_cast<int>(state->GetNodes("VESSEL").size());
+        const int index = vesselIndex < 0 ? std::stoi(state->GetValue("activeVessel").value_or("0")) : vesselIndex;
+        if (index < 0 || index >= count) throw std::runtime_error("no vessel " + std::to_string(index) + " in " + saveName + "/" + file);
+        HighLogic::SaveFolder(saveName);
+        impl_->saveFolder = saveName;
+        if (!impl_->flight) {
+            std::unique_ptr<Game> game = GamePersistence::LoadGame(file, saveName, true, true);
+            if (!game) throw std::runtime_error("incompatible save: " + saveName + "/" + file);
+            HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
+            HighLogic::CurrentGame(HighLogic::currentGameOwner.get());
+        }
+        FlightDriver::StartAndFocusVessel(file, index);
+        return true;
+    } catch (const std::exception& e) {
+        error_ = std::string("kspcore_game_fly_vessel: ") + e.what();
+        return false;
+    }
+}
+
 // PauseMenu.saveAndExit(GameScenes.MAINMENU, HighLogic.CurrentGame.Updated()) (PauseMenu.cs:717, its callers at :698)
 bool GameHost::ExitToMainMenu() {
     try {
@@ -2149,7 +2204,7 @@ bool GameHost::ExitToMainMenu() {
         if (g == nullptr) throw std::runtime_error("no current game");
         events::GameEvents::onSceneConfirmExit.Fire(g->startScene);
         SaveEnvironment::Current().persistentIds.ClearpersistentIdDictionaries();
-        GamePersistence::SaveGame(g->Updated(), "persistent", impl_->saveFolder, SaveMode::OVERWRITE);
+        GamePersistence::SaveGame(impl_->flight ? g->Updated() : *g, "persistent", impl_->saveFolder, SaveMode::OVERWRITE);
         HighLogic::LoadScene(GameScenes::MAINMENU);
         return true;
     } catch (const std::exception& e) {
