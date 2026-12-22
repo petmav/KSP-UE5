@@ -1,4 +1,5 @@
 #include "KspSimSubsystem.h"
+#include "KspSceneryView.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -37,6 +38,8 @@ namespace
 
 static TAutoConsoleVariable<int32> CVarKspSky(TEXT("ksp.Sky"), 1,
 	TEXT("The sky of the extracted game assets (scaled bodies, skybox, atmosphere). 0: the sunlight only. Read when a scene is built."));
+
+static TAutoConsoleVariable<int32> CVarKspScenery(TEXT("ksp.Scenery"), 1, TEXT("Draw the Kerbal Space Center from the extracted game assets."));
 
 static TAutoConsoleVariable<int32> CVarKspDrawColliderProxies(TEXT("ksp.DrawColliderProxies"), 0,
 	TEXT("Draw the collider proxies of every loaded part as a debug overlay (a part without a readable model always shows them)."));
@@ -204,6 +207,11 @@ void UKspSimSubsystem::StopSim()
 		Sky->Clear();
 		Sky = nullptr;
 	}
+	if (Scenery)
+	{
+		Scenery->Unload();
+		Scenery = nullptr;
+	}
 	Sim.Reset();
 	UE_LOG(LogKspShell, Log, TEXT("sim stopped: %lld frames, core %.3f ms per frame, render anchor moved %d time(s), %.3f ms in the frames it moved"), FrameCount,
 		FrameCount > 0 ? 1000.0 * CoreSeconds / double(FrameCount) : 0.0, Anchor.MoveCount, 1000.0 * ReanchorSeconds);
@@ -297,6 +305,11 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 			Sky->Clear();
 			Sky = nullptr;
 		}
+		if (Scenery)
+		{
+			Scenery->Unload();
+			Scenery = nullptr;
+		}
 		if (!Sim->SceneLoaded(RequestedScene))
 		{
 			UE_LOG(LogKspShell, Error, TEXT("kspcore_scene_loaded(%d) failed: %s"), RequestedScene, *FKspSim::LastError());
@@ -350,6 +363,7 @@ void UKspSimSubsystem::Place()
 		UpdatePartActors();
 		UpdateSky();
 		Terrain->SetHidden(bMap || Sky->HidesTerrain());
+		UpdateScenery(bMap || Sky->HidesTerrain());
 		if (bMap)
 		{
 			DrawMapOverlay();
@@ -371,6 +385,27 @@ void UKspSimSubsystem::Place()
 		UE_LOG(LogKspShell, Log, TEXT("render anchor moved (%d): frame %lld, altitude %.0f m, placement of that frame %.3f ms"), Anchor.MoveCount, FrameCount,
 			Active->Altitude, 1000.0 * Seconds);
 	}
+}
+
+void UKspSimSubsystem::UpdateScenery(bool bHidden)
+{
+	if (CVarKspScenery.GetValueOnGameThread() == 0)
+	{
+		if (Scenery)
+		{
+			Scenery->Unload();
+		}
+		return;
+	}
+	if (!Scenery)
+	{
+		Scenery = NewObject<UKspSceneryView>(this);
+		Scenery->Init(GetWorld(), FKspGame::GetConfig().ExtractionRoot, FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT(".."))));
+	}
+	const FKspCameraState& View = Sim->Camera();
+	const FKspVesselState* Active = Sim->ActiveVessel();
+	const FVector Focus = Anchor.ToWorld(View.bValid ? View.Position : (Active ? Active->Com : FVector::ZeroVector));
+	Scenery->Update(Anchor, Sim->Bodies(), Focus, bHidden);
 }
 
 void UKspSimSubsystem::DrawColliderProxies()
