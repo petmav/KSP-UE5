@@ -424,7 +424,7 @@ void FxHost::Collect() {
     view_.ship_density = active != nullptr ? active->atmDensity : 0.0;
 }
 
-// FloatingOrigin.cs:181
+// Sums the shifts for the shell, which moves the particles (FloatingOrigin.setOffset, FloatingOrigin.cs:181-288); not a port of a C# method.
 void FxHost::AddShift(const Vector3d& offsetNonKrakensbane, double fixedDeltaTime) {
     shift_ += offsetNonKrakensbane;
     shiftSeconds_ += fixedDeltaTime;
