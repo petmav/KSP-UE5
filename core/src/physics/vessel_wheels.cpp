@@ -31,7 +31,7 @@ namespace {
 
 ModuleWheelBase* WheelBaseOf(const Part& p) {
     for (size_t i = 0; i < p.Modules().Count(); ++i)
-        if (auto* b = dynamic_cast<ModuleWheelBase*>(p.Modules()[i])) return b;
+        if (ModuleWheelBase* b = p.Modules()[i]->AsWheelBase()) return b;
     return nullptr;
 }
 

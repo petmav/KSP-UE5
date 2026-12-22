@@ -124,6 +124,9 @@ public:
         Kind kind;
         bool started = false;  // Unity's Start message (ModuleAnimationGroup)
         bool failed = false;   // it threw once: logged
+        // the transforms the module looked up in OnStart and keeps (gimbal, control surface), valid while LinkVersion() == nodesAt
+        std::vector<int> nodes;
+        uint64_t nodesAt = ~0ull;
     };
     std::vector<Entry> entries;
     bool scanned = false;
@@ -187,12 +190,12 @@ public:
     void SetWorldRotation(int node, const Quaternionf& q) { Rig().SetPartSpaceRotation(node, UnityNative::Multiply(UnityNative::Inverse(Owner().partTransform.rotation), q)); }
 
     // ---- what the ports keep as numbers
-    void ApplyGimbal(ModuleGimbal& g);
-    void ApplyControlSurface(ModuleControlSurface& cs);
+    void ApplyGimbal(Entry& e);
+    void ApplyControlSurface(Entry& e);
     void ApplyForceModules() {
         for (Entry& e : entries) {
-            if (e.kind == Kind::Gimbal) ApplyGimbal(static_cast<ModuleGimbal&>(*e.module));
-            else if (e.kind == Kind::ControlSurface) ApplyControlSurface(static_cast<ModuleControlSurface&>(*e.module));
+            if (e.kind == Kind::Gimbal) ApplyGimbal(e);
+            else if (e.kind == Kind::ControlSurface) ApplyControlSurface(e);
         }
     }
     void ApplyConstraints(const std::vector<ConstraintDescription>& list) {
@@ -247,9 +250,14 @@ public:
 // ModuleGimbal.FixedUpdate: t.localRotation of gimbalTransforms[i] = FindModelTransforms(gimbalTransformName)[i]. The force host may know fewer transforms than
 // the model has (the ones above a thrust transform, core/data/engine_thrust_transforms.json): then the list is the model's transforms with a thrust transform at or
 // below them.
-void PartModelHost::Hosted::ApplyGimbal(ModuleGimbal& g) {
+void PartModelHost::Hosted::ApplyGimbal(Entry& e) {
+    ModuleGimbal& g = static_cast<ModuleGimbal&>(*e.module);
     if (g.newLocalRotations.empty()) return;
-    std::vector<int> nodes = FindAll(Str(g, "gimbalTransformName"));
+    std::vector<int>& nodes = e.nodes;
+    if (e.nodesAt != LinkVersion() || nodes.size() != g.newLocalRotations.size()) {
+        nodes = FindAll(Str(g, "gimbalTransformName"));
+        e.nodesAt = LinkVersion();
+    }
     if (nodes.size() != g.newLocalRotations.size()) {
         std::vector<int> thrust;
         PartModuleList& mods = Owner().Modules();
@@ -267,8 +275,13 @@ void PartModelHost::Hosted::ApplyGimbal(ModuleGimbal& g) {
 
 // ModuleControlSurface.cs:742 / :800: ctrlSurface.localRotation = Quaternion.AngleAxis(deflection, Vector3.right) * neutral, where neutral is the transform's
 // prefab rotation (:297). The module's own `neutral` stays the identity (its forces do not read it), so what it holds is the AngleAxis alone; q * identity is q.
-void PartModelHost::Hosted::ApplyControlSurface(ModuleControlSurface& cs) {
-    const int node = Find(Str(cs, "transformName"));
+void PartModelHost::Hosted::ApplyControlSurface(Entry& e) {
+    ModuleControlSurface& cs = static_cast<ModuleControlSurface&>(*e.module);
+    if (e.nodesAt != LinkVersion() || e.nodes.empty()) {
+        e.nodes = {Find(Str(cs, "transformName"))};
+        e.nodesAt = LinkVersion();
+    }
+    const int node = e.nodes.front();
     if (node < 0) return;
     const Quaternionf q = cs.ctrlSurfaceLocalRotation * Rig().PrefabAt(node).lr;
     if (!Same(Rig().At(node).lr, q)) Rig().SetLocalRotation(node, q);

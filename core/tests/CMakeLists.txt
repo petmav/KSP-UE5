@@ -277,6 +277,16 @@ add_test(NAME capi.camera
          COMMAND capi_camera ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_camera_work}/ksp/saves
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.camera PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-10: the snapshot's node list from a pure C program, applied to the parts' rigs the way the shell does it: Kerbal X on the pad, against
+# the expectations of tools/wpue10/model_state_reference.py --craft
+add_executable(capi_model_state capi/capi_model_state.c)
+target_include_directories(capi_model_state PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_model_state PRIVATE kspcore)
+add_test(NAME capi.model_state
+         COMMAND capi_model_state ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data
+                 ${CMAKE_CURRENT_BINARY_DIR}/capi_model_state_work/ksp/saves "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft"
+                 ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue10_kerbal_x_model_state.txt)
+set_tests_properties(capi.model_state PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # the C++ twin: the host class driven directly and through the C entry points from C++, same scripted run: the same snapshot hash, and the
 # hash file the pure-C test wrote; kspcore_sim_destroy leaves 0 hygiene leaks
 add_test(NAME capi.flight_slice_twin COMMAND kspcore_tests "-tc=WP-UE-02 flight slice twin*")

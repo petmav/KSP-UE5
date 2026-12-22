@@ -27,6 +27,7 @@ Native Unity maths: float32, one rounding per operation. The CRT's sinf / cosf a
 ucrtbase.dll gives the same bits for every angle it uses.
 
 Run:  python -I core/tools/wpue10/model_state_reference.py > core/tests/data/wpue10_model_state_reference.json   (byte-reproducible, seed 1010)
+      python -I core/tools/wpue10/model_state_reference.py --craft > core/tests/data/wpue10_kerbal_x_model_state.txt  (Kerbal X on the pad, for the C test)
 """
 import ctypes
 import hashlib
@@ -533,7 +534,112 @@ def constraint_cases(rig, part):
     return {"modules": out, "movers": poses}
 
 
+# ---- a craft on the launch pad (ctest capi.model_state) -------------------------------------------------------------------------------------------------
+CRAFT = "harness/inputs/Ships/VAB/Kerbal X.craft"
+UPGRADE = {"liquidEngine1-2": "liquidEngineMainsail.v2"}  # SaveUpgradePipeline/v1120_liquidEngine1_2.cs:20-21
+
+
+def craft_expectations(files):
+    """What the snapshot's node list must say about the craft's parts, as text for a C program (one block per part type):
+
+      part <name> <parts of that type> <rig nodes>
+      hidden <count> <node>...            every node that is not drawn, all the time (variant switches, shrouds)
+      free <node>                         moved by the wheel physics: not checked
+      pose <start|gear> <node> <10 hex>   local position, rotation, scale: at rest, and after the gear action group ran its course; every node without a line is
+                                          at the rig's default
+      look <node> <7 numbers>             pose in part space, float64 (look-at / constrain pistons at rest)
+      ride <node> <part name> <10 numbers>  re-parented: pose relative to that part, float64, from the craft's part positions
+      swing <node> <degrees> <0|1>        a gimbal or control surface: at the default without input; within that angle with it; 1: moves in the first stage
+      end
+    """
+    root = parse_cfg(open(os.path.join(CORE, "..", CRAFT), encoding="utf-8-sig").read())
+    cfgs = {}
+    for cfg in part_cfgs():
+        p = parse_cfg(open(os.path.join(MIRROR, cfg), encoding="utf-8-sig").read()).all("PART")[0]
+        cfgs[p.get("name").replace("_", ".")] = (p, cfg)
+    kinds, by_id = {}, {}
+    for p in root.all("PART"):
+        craft_name, uid = p.get("part").rsplit("_", 1)
+        by_id[uid] = p
+        kinds.setdefault(UPGRADE.get(craft_name, craft_name), []).append(p)
+    vec = lambda s: np.array([float(x) for x in s.split(",")])
+    first_stage = max(int(p.get("istg")) for p in root.all("PART"))
+    lines, gear_frames = ["craft %s %s" % (sha(os.path.join(CORE, "..", CRAFT)), CRAFT)], 0
+    for name in sorted(k for k in kinds if k in cfgs):
+        part, cfg = cfgs[name]
+        try:
+            rig, posed = PartRig(part, cfg, files), PartRig(part, cfg, files)  # `rig`: the active flags; `posed`: the poses
+        except KeyError:
+            continue
+        parts = kinds[name]
+        saved = lambda p, module: next((m for m in p.all("MODULE") if m.get("name") == module), Cfg(""))
+        lines.append("part %s %d %d" % (name, len(parts), len(rig.nodes)))
+        poses, free, extra = {}, set(), []
+        variants = variants_of(part)
+        if any(v.all("GAMEOBJECTS") for v in variants):  # ModulePartVariants.cs:217 GetVariantIndex: 0 for a name it does not know; :440 baseVariant, :452 selectedVariant
+            module = next(m for m in part.all("MODULE") if m.get("name") == "ModulePartVariants")
+            chosen = {saved(p, "ModulePartVariants").get("selectedVariant", module.get("baseVariant")) for p in parts}
+            assert len(chosen) == 1 and module.get("baseVariant") is not None
+            apply_variant(rig, next((v for v in variants if v.get("name") in chosen), variants[0]))
+        for m in part.all("MODULE"):
+            kind = m.get("name")
+            if kind == "ModuleJettison":
+                node_name = m.get("bottomNodeName", "bottom")
+                attached = {next((v.split(",")[1].split("_")[1] for k, v in p.values if k == "attN" and v.split(",")[0] == node_name), None) for p in parts}
+                gone = {boolean(saved(p, "ModuleJettison").get("isJettisoned")) for p in parts}
+                assert len(attached) == 1 and len(gone) == 1
+                below, gone = attached.pop(), gone.pop()
+                t = next(n for n in (rig.find(x) for x in m.get("jettisonName", "Fairing").split(",")) if n is not None and n.active)
+                t.active = below is not None and not gone
+                if t.active and boolean(m.get("isFairing"), True):
+                    own, other = parts[0], by_id[below]
+                    frame = Frame64(rig)
+                    pos, rot = frame.pose(t)
+                    q, inv = vec(own.get("rot")), Frame64.conj(vec(other.get("rot")))
+                    pos = Frame64.rot(inv, vec(own.get("pos")) + Frame64.rot(q, pos) - vec(other.get("pos")))
+                    rot = Frame64.mul(inv, Frame64.mul(q, rot))
+                    scale = [float(x) for x in W.part_space(t)[7:10]]
+                    extra.append("ride %d %s %s" % (rig.index[id(t)], other.get("part").rsplit("_", 1)[0], " ".join("%.9g" % x for x in list(pos) + list(rot) + scale)))
+            elif kind in ("ModuleGimbal", "ModuleControlSurface"):
+                active = all(int(p.get("istg")) == first_stage for p in parts) if kind == "ModuleGimbal" else True
+                angle = float(m.get("gimbalRange", "10") if kind == "ModuleGimbal" else m.get("ctrlSurfaceRange", "15"))
+                nodes = rig.find_all(m.get("gimbalTransformName", "gimbal")) if kind == "ModuleGimbal" else [rig.find(m.get("transformName", "obj_ctrlSrf"))]
+                extra += ["swing %d %.9g %d" % (rig.index[id(n)], angle, active) for n in nodes]
+            elif kind in ("ModuleWheelSuspension", "ModuleWheelBogey", "ModuleWheelBase"):
+                n = rig.find(m.get({"ModuleWheelSuspension": "suspensionTransformName", "ModuleWheelBogey": "bogeyTransformName",
+                                    "ModuleWheelBase": "wheelColliderTransformName"}[kind], ""))
+                if n is not None:
+                    free.add(rig.index[id(n)])
+            elif kind == "ModuleWheelDeployment":  # ModuleWheelDeployment.cs:244-277: normalizedTime = position; deployed: deployedPosition
+                assert {(saved(p, kind).get("stateString"), saved(p, kind).get("position")) for p in parts} == {("Retracted", "0")}
+                owner, clip = next((o, c) for _, o, _, c in clips_of(posed) if c["name"] == m.get("animationStateName"))
+                length = clip_length(clip)
+                for phase, at in (("start", 0.0), ("gear", float(m.get("deployedPosition", "1")))):
+                    posed.reset()
+                    W.sample(posed.nodes, owner, clip, F(F(at) * length))
+                    poses[phase] = posed.changed()
+                gear_frames = max(gear_frames, int(math.ceil(float(length) / float(m.get("extendDurationFactor", "1")) / 0.02)))
+            elif kind == "RetractableLadder":  # RetractableLadder.cs:178-182
+                assert {saved(p, kind).get("StateName") for p in parts} == {"Retracted"}
+                poses["start"] = poses["gear"] = ladder_cases(posed, part)["retracted"]
+        constraints = constraint_cases(posed, part) if not clips_of(posed) else None  # at rest: nothing else moves the pistons of the engines
+        if constraints:
+            extra += ["look %s %s" % (i, " ".join("%.9g" % x for x in v)) for i, v in sorted(constraints["movers"].items(), key=lambda kv: int(kv[0]))]
+        hidden = rig.hidden()
+        lines.append(" ".join(["hidden", str(len(hidden))] + [str(i) for i in hidden]))
+        lines += ["free %d" % i for i in sorted(free)]
+        for phase, nodes in sorted(poses.items()):
+            lines += ["pose %s %s %s" % (phase, i, " ".join(v)) for i, v in sorted(nodes.items(), key=lambda kv: int(kv[0])) if int(i) not in free]
+        lines += extra + ["end"]
+    lines.insert(1, "gear_frames %d" % gear_frames)
+    return "\n".join(lines) + "\n"
+
+
 def main():
+    sys.stdout.reconfigure(newline="\n")  # the same bytes on every platform
+    if sys.argv[1:] == ["--craft"]:
+        sys.stdout.write(craft_expectations(model_files()))
+        return
     rng = random.Random(SEED)
     files = model_files()
     out = {"format": "kspcore-wpue10-model-state/1",

@@ -87,6 +87,8 @@ public:
     // The nodes whose state differs from the prefab, ascending. Recomputed only when a transform, activeSelf or a parent changed since the last call.
     const std::vector<NodeState>& Changes();
     size_t ChangeComputations() const { return computations_; }  // diagnostics
+    // moves when a transform leaves the model or comes back: what Find / FindAll answered may be stale then
+    uint64_t LinkVersion() const { return linkVersion_; }
 
 private:
     struct Link {
