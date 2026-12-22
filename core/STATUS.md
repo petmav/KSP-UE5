@@ -9522,7 +9522,7 @@ again on the way back. That is reasoned from the code; no test flies to another 
 ### Verification (Windows MSVC 14.44, all numbers from my own runs)
 
 - Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with main `7036ebc7`: 77 of 77 passed; configure 2.6 s, build 390.2 s,
-  test 301.7 s.
+  test 301.7 s. With #98 (`aa7b0fa4`) merged on top, not fresh: 77 of 77 again, both hashes below unchanged.
 - Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,235 cases / 1,764,463 assertions, all pass, each.
 - `capi.flight_slice_twin` hash `2c4ae66445a41c81` (from the run's `final.hash`): unchanged. `capi.kerbalx_orbit` (#92, Kerbal X from the pad to
   orbit, 15,206 frames, stages separated in space): `1d5bfde53474dab6`, as main gives in 9 of 9 runs.

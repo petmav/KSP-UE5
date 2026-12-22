@@ -1,3 +1,4 @@
 - [Shell quirks (WP-20f)](feedback_shell_quirks.md) — heredocs with apostrophes fail; output hook elides lines; no git stash during builds; noisy timings
 - [Flight fixture lifecycle](project_flight_fixture_lifecycle.md) — PadScene lacks the module lifecycle; wp20d::StartModules gives KSP's cube weights and SAS
 - [Frame timing](project_frame_timing.md) — frame_bench.py in one session, 0.01 ms noise; clock() is wall time; digest mode for "same results"
+- [Determinism faults](project_determinism_faults.md) — two runs, two hashes: dump states per frame; shared TEMP folders, pointer-keyed maps
