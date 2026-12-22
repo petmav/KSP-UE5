@@ -169,6 +169,25 @@ typedef struct kspcore_sun_state {
 #define KSPCORE_VESSEL_LANDED 8
 #define KSPCORE_VESSEL_SPLASHED 16
 
+/* VesselType (Vessel.vesselType), appended (WP-UE-04d): what the map's and the target's icon is chosen by */
+#define KSPCORE_VESSELTYPE_DEBRIS 0
+#define KSPCORE_VESSELTYPE_SPACE_OBJECT 1
+#define KSPCORE_VESSELTYPE_UNKNOWN 2
+#define KSPCORE_VESSELTYPE_PROBE 3
+#define KSPCORE_VESSELTYPE_RELAY 4
+#define KSPCORE_VESSELTYPE_ROVER 5
+#define KSPCORE_VESSELTYPE_LANDER 6
+#define KSPCORE_VESSELTYPE_SHIP 7
+#define KSPCORE_VESSELTYPE_PLANE 8
+#define KSPCORE_VESSELTYPE_STATION 9
+#define KSPCORE_VESSELTYPE_BASE 10
+#define KSPCORE_VESSELTYPE_EVA 11
+#define KSPCORE_VESSELTYPE_FLAG 12
+#define KSPCORE_VESSELTYPE_DEPLOYED_SCIENCE_CONTROLLER 13
+#define KSPCORE_VESSELTYPE_DEPLOYED_SCIENCE_PART 14
+#define KSPCORE_VESSELTYPE_DROPPED_PART 15
+#define KSPCORE_VESSELTYPE_DEPLOYED_GROUND_PART 16
+
 typedef struct kspcore_vessel_state {
     uint32_t struct_size;
     int32_t id;          /* Vessel.persistentId reinterpreted (stable across frames and quicksave / quickload) */
@@ -187,6 +206,8 @@ typedef struct kspcore_vessel_state {
     float mach;            /* FlightIntegrator atm.mach */
     float vertical_speed;  /* Vessel.verticalSpeed (m/s) */
     float reserved1;
+    int32_t vessel_type;   /* KSPCORE_VESSELTYPE_*, appended (WP-UE-04d) */
+    int32_t reserved2;
 } kspcore_vessel_state;
 
 typedef struct kspcore_part_state {
@@ -432,6 +453,39 @@ typedef struct kspcore_part_resource {
  * vessel only, its visible resources with a non-zero maximum (UIPartActionWindow.cs:1025-1044). Same buffer protocol, string lifetime
  * and refusals as kspcore_part_window. */
 size_t kspcore_part_resources(kspcore_sim* sim, uint32_t part_id, kspcore_part_resource* out, size_t capacity);
+
+/* ---- the part action window's title and labels (appended, WP-UE-04d) ------------------------------------------------------ */
+
+/* The localised title of the part with the snapshot id `part_id` (AvailablePart.title), which heads its window. "" for an unknown or
+ * unloaded part and outside a flight scene. Valid until the next call. */
+const char* kspcore_part_title(kspcore_sim* sim, uint32_t part_id);
+
+/* The label of a resource row when its title does not fit (UIPartActionResource.cs:26-28: titles over 14 characters other than
+ * "Electric Charge" show the definition's abbreviation): that abbreviation, or "" when the row shows the title. `name` is
+ * kspcore_part_resource.name. Valid until the next call. */
+const char* kspcore_part_resource_label(const char* name);
+
+/* ---- changing a field of the part window (appended, WP-UE-04d) ------------------------------------------------------------- */
+
+#define KSPCORE_PART_CONTROL_TOGGLE 1      /* UI_Toggle: value 0 / 1 */
+#define KSPCORE_PART_CONTROL_FLOAT_RANGE 2 /* UI_FloatRange: a slider from min_value to max_value in steps of `step` */
+
+typedef struct kspcore_part_field_control {
+    uint32_t struct_size; /* in: sizeof(kspcore_part_field_control) */
+    int32_t kind;         /* KSPCORE_PART_CONTROL_* */
+    double value, min_value, max_value, step;
+} kspcore_part_field_control;
+
+/* The control of the field item (kspcore_part_window_item.module_index, .name) of the part with the snapshot id `part_id`. 1 and *out
+ * filled when the player can change it now; 0 otherwise: the window does not list it, it is not interactable, its control is
+ * disabled, locked, or of another class than the two above (UI_ChooseOption, UI_FloatEdit, ... are not supported). */
+int32_t kspcore_part_field(kspcore_sim* sim, uint32_t part_id, int32_t module_index, const char* name, kspcore_part_field_control* out);
+
+/* The change itself is the command KSPCORE_CMD_PART_FIELD (kspcore_commands_submit), applied in the next frame under the same rules:
+ * i0 = part id, i1 = module index, text = field name, d0 = where the toggle or slider is put. A slider value snaps to the step; a
+ * move of less than one step is ignored (UIPartActionFloatRange.cs:81). The symmetry counterparts follow where KSP's control does
+ * (UI_Control.affectSymCounterparts). A refused change does nothing. */
+#define KSPCORE_CMD_PART_FIELD 63
 
 #ifdef __cplusplus
 }

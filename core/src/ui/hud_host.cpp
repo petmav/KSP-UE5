@@ -155,6 +155,7 @@ void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
     auto vesselLine = [&](Vessel& v, const OrbitRendererBase& r) {
         OrbitLine o = Line(r, v.orbit(), centre);
         o.vesselId = static_cast<int32_t>(v.persistentId);
+        o.vesselType = static_cast<int32_t>(v.vesselType);
         o.captionLine1 = OrbitRendererBase::vesselCaptionLine1(v.orbit());
         o.captionLine2 = OrbitRendererBase::vesselCaptionLine2(v.orbit());
         RendererState(h, o, v.orbit(), &v, nullptr, map);

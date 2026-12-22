@@ -698,6 +698,9 @@ ModuleServiceModule::~ModuleServiceModule() { GE::onVesselSwitching.Remove(this,
 
 // ModuleServiceModule.cs:72
 void ModuleServiceModule::OnStart(StartState state) {
+    // ModuleServiceModule.cs:181
+    if (BaseField* cutaway = Fields()["openCutaway"]; cutaway != nullptr && cutaway->uiControlFlight)
+        cutaway->uiControlFlight->onFieldChanged = [this](BaseField&, const ModuleValue&) { OnFieldUpdated("openCutaway"); };
     PartModule::OnStart(state);
     Setup();
 }

@@ -473,6 +473,7 @@ struct GameHost::Impl {
     kspcore_ocean_view ocean{};
     void BuildOcean();
     std::vector<kspcore_terrain_removed> droppedQuads;  // the quads of a terrain sphere the flight left (another dominant body)
+    std::string partTitle;  // kspcore_part_title
     // kspcore_part_window: the items of the last call and the strings they point to
     std::vector<PartWindowItem> windowItems;
     std::vector<PartResourceRow> resourceRows;
@@ -1797,6 +1798,9 @@ void GameHost::Impl::ApplyCommands() {
             case KSPCORE_CMD_PART_EVENT:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) PressPartEvent(*p, c.text, c.i1 - 1);
                 break;
+            case KSPCORE_CMD_PART_FIELD:
+                if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) SetPartField(*p, c.i1, c.text, c.d0);
+                break;
             case KSPCORE_CMD_PART_RESOURCE_FLOW:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) SetPartResourceFlow(*p, c.text, c.i1 != 0);
                 break;
@@ -2054,6 +2058,7 @@ void GameHost::Impl::BuildSnapshot() {
             vs.first_part = static_cast<uint32_t>(parts.size());
             vs.altitude = (Vector3d(v->vesselTransform.position) - centre).magnitude() - dominant->Radius;  // the root part's altitude (tests: PadScene::RootAltitude)
             vs.vertical_speed = static_cast<float>(v->verticalSpeed);
+            vs.vessel_type = static_cast<int32_t>(v->vesselType);
             if (const FlightIntegrator* fi = flight->bubble->FlightIntegrators().Find(*v)) {
                 vs.surface_speed = static_cast<float>(fi->atm.spd);
                 vs.mach = static_cast<float>(fi->atm.mach);
@@ -2589,6 +2594,26 @@ size_t GameHost::PartWindow(uint32_t partId, kspcore_part_window_item* out, size
         out[i] = o;
     }
     return impl_->windowItems.size();
+}
+
+bool GameHost::PartField(uint32_t partId, int moduleIndex, const char* name, kspcore_part_field_control& out) {
+    Part* p = impl_->LoadedPart(partId);
+    PartFieldControl c;
+    if (p == nullptr || !GetPartFieldControl(*p, moduleIndex, name, c)) return false;
+    out.kind = c.toggle ? KSPCORE_PART_CONTROL_TOGGLE : KSPCORE_PART_CONTROL_FLOAT_RANGE;
+    out.value = c.value;
+    out.min_value = c.minValue;
+    out.max_value = c.maxValue;
+    out.step = c.step;
+    return true;
+}
+
+// AvailablePart.title, the header of the part window (UIPartActionWindow.cs:322)
+const char* GameHost::PartTitle(uint32_t partId) {
+    impl_->partTitle.clear();
+    if (Part* p = impl_->LoadedPart(partId); p != nullptr && p->partInfo != nullptr)
+        impl_->partTitle = KSP::Localization::Localizer::Format(p->partInfo->title);
+    return impl_->partTitle.c_str();
 }
 
 size_t GameHost::PartResources(uint32_t partId, kspcore_part_resource* out, size_t capacity) {
