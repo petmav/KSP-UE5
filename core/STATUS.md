@@ -8901,7 +8901,7 @@ Gate `capi.vessel_switch` (C ABI only; Kerbal 1 in a 200 km orbit, a control fli
 |---|---|---|
 | parts, mass over the split | 19 + 14 = 33; 5.052500 + 13.675000 = 18.727500 t | equal; 1e-4 relative |
 | parting velocity | 0.2712 m/s, expected 0.2710 | 0.005 m/s |
-| combined centre of mass against the control flight, 195 frames | 0.1596 m, level part 0.0017 m | level 0.005 m; speed 0.06 m/s; no acceleration |
+| combined centre of mass against the control flight, 191 frames | 0.1580 m, level part 0.0016 m | level 0.005 m; speed 0.06 m/s; no acceleration |
 
 Also checked: staging icons, SAS state and camera follow the switch; debris is skipped by [ without the modifier; no engine button on
 the uncommanded stage; a switch under acceleration is refused; Mun terrain quads after a resume in Mun orbit (body_id 2).
