@@ -388,3 +388,5 @@
 2026-12-23 04:49:15  commandlet KspCreateMaterials                     28.9 s  rc=0
 2026-12-23 04:50:11  KspUe5.Ocean                                      54.7 s  rc=0
 2026-12-23 04:50:48  KspUe5.Sky                                        36.5 s  rc=0
+2026-12-23 05:12:04  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     802.6 s  rc=0
+2026-12-23 05:25:19  wpue11c_full                                     783.5 s  rc=255

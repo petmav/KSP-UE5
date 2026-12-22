@@ -1,6 +1,7 @@
 // WP-UE-11c: the ocean child sphere of Kerbin's PQS (ksp/terrain/pqs_ocean.hpp) with SYNTHETIC settings (tests/data/wpue11c). Expected
 // values are geometry (a sphere of the PQS radius under the target) and the C#'s rules: PQS.ChildSpheres follow their parent (PQS.cs:788,
 // :1210, :1232) and AltitudeFade.DoFade (PQSMod_CelestialBodyTransform.cs:35) between the prefab's 80 and 150 km.
+#include <array>
 #include <cmath>
 #include <map>
 #include <set>
@@ -14,6 +15,8 @@
 #include "ksp/terrain/pqs_mods_quad.hpp"
 #include "ksp/terrain/pqs_ocean.hpp"
 #include "ksp/terrain/pqs_prefab.hpp"
+#include "ksp/unity/random.hpp"
+#include "ksp/util/simplex.hpp"
 
 using namespace ksp;
 
@@ -21,7 +24,20 @@ namespace {
 
 const std::string kFixture = std::string(KSPCORE_TEST_DATA_DIR) + "/wpue11c";
 
+// building a PQS rewrites the noise tables and the state of UnityEngine.Random that all tests share
+struct GlobalStateGuard {
+    std::array<int, 256> simplexP = Simplex::StaticPermutation();
+    std::array<int, 256> simplexNoiseP = SimplexNoise::StaticPermutation();
+    UnityRandom::State random = UnityRandom::Global().state();
+    ~GlobalStateGuard() {
+        Simplex::StaticPermutation() = simplexP;
+        SimplexNoise::StaticPermutation() = simplexNoiseP;
+        UnityRandom::Global().SetState(random);
+    }
+};
+
 struct Scene {
+    GlobalStateGuard guard;  // first: restored last
     terrain::MapLibrary maps{std::string(KSPCORE_DATA_DIR) + "/terrain"};
     PQSCache cache;
     PQSTarget target;
