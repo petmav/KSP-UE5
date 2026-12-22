@@ -38,20 +38,20 @@ struct LinkedMeshEnvironment {
 class CModuleLinkedMesh : public CompoundPartModule, public ICMTweakTarget {
 public:
     using CompoundPartModule::CompoundPartModule;
-    static constexpr float lineMinimumLength = 0.01f;            // :52
+    static constexpr float lineMinimumLength = 0.01f;            // :45
 
-    bool TweakingTarget() const override { return tweakingTarget_; }        // :54
+    bool TweakingTarget() const override { return tweakingTarget_; }        // :47
     void set_TweakingTarget(bool value) override { tweakingTarget_ = value; }
-    PartTransform& GetReferenceTransform() override;             // :66
-    bool SetSymmetryValues(const Vector3f& newPosition, const Quaternionf& newRotation) override;   // :75
+    PartTransform& GetReferenceTransform() override;             // :59
+    bool SetSymmetryValues(const Vector3f& newPosition, const Quaternionf& newRotation) override;   // :68
     std::optional<Vector3f> ReferenceLocalPosition() const override;
-    void SelectTweakTarget(const Vector3f& mousePosition) override;         // :93
-    void OnStart(StartState state) override;                     // :102
-    void OnTargetSet(Part* target) override;                     // :137
-    void OnTargetLost() override;                                // :187
-    void OnPreviewAttachment(const Vector3f& rDir, const Vector3f& rPos, const Quaternionf& rRot) override;   // :214
-    void OnPreviewEnd() override;                                // :233
-    void OnTargetUpdate() override;                              // :238
+    void SelectTweakTarget(const Vector3f& mousePosition) override;         // :87
+    void OnStart(StartState state) override;                     // :95
+    void OnTargetSet(Part* target) override;                     // :130
+    void OnTargetLost() override;                                // :179
+    void OnPreviewAttachment(const Vector3f& rDir, const Vector3f& rPos, const Quaternionf& rRot) override;   // :207
+    void OnPreviewEnd() override;                                // :229
+    void OnTargetUpdate() override;                              // :234
 
     bool activeInPreview() const { return activeInPreview_; }
     bool rigged() const { return rigged_; }
@@ -63,7 +63,7 @@ public:
 
 private:
     bool activeInPreview_ = false;
-    bool tweakingTarget_ = false;                                // :44
+    bool tweakingTarget_ = false;                                // :39
     bool rigged_ = false;
     LinkedMeshRig rig_;
     PartTransform anchorWorld_;                                  // obj_targetAnchor (Transform.position / rotation)
@@ -71,7 +71,7 @@ private:
     void SetLineRotation(const Quaternionf& world);
     float lineScaleZ_ = 1.0f;
     CompoundPart* Compound() const;
-    void TrackAnchor(bool setTgtAnchor, const Vector3f& rDir, const Vector3f& rPos, const Quaternionf& rRot);   // :243
+    void TrackAnchor(bool setTgtAnchor, const Vector3f& rDir, const Vector3f& rPos, const Quaternionf& rRot);   // :239
 };
 
 namespace detail {

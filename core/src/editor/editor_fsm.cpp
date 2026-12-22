@@ -110,7 +110,7 @@ void EditorLogic::OnDestroy() {
     LinkedMeshEnvironment::clearSelPartGrabOffset = nullptr;
 }
 
-// CompoundPart.cs:114-795: what CompoundPart reads from EditorLogic, Input, Camera.main and Physics
+// CompoundPart.cs:128-795: what CompoundPart reads from EditorLogic, Input, Camera.main and Physics
 void EditorLogic::WireCompoundParts() {
     CompoundPart::Hooks& h = CompoundPart::hooks;
     h.editorSelectedPart = [this] { return selectedPart; };

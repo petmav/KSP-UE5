@@ -81,7 +81,7 @@ public:
     Quaternionf wTgtRot() const { return wTgtRot_; }                     // :48
     AttachState attachState() const { return static_cast<AttachState>(compoundFields.attachState); }
     void set_attachState(AttachState s) { compoundFields.attachState = static_cast<int32_t>(s); }
-    bool needsDirectionFlip = false;                                     // :36 private
+    bool needsDirectionFlip = false;                                     // :38 private
 
     void onPartAwake() override;                                         // :128
     void onCopy(Part* original, bool asSymCPart) override;               // :114
@@ -105,15 +105,15 @@ public:
 
     // ---- WP-40c: tweak mode and target flow -----------------------------------------------------------------------------
     ICMTweakTarget* tweakTargetModule() const;                           // :50 (the last module implementing it, onPartAwake :131)
-    bool isTweakingTarget() const;                                       // :54
+    bool isTweakingTarget() const;                                       // :60
     void set_isTweakingTarget(bool value);
     void onEditorStartTweak();                                           // :290
     void onEditorEndTweak();                                             // :311
-    PartTransform& GetReferenceTransform();                              // :336
-    Part* GetReferenceParent() { return isTweakingTarget() ? target : parent; }   // :345
-    void SetSymmetryValues(const Vector3f& newPosition, const Quaternionf& newRotation);   // :354
-    void onEditorUpdate();                                               // :410
-    bool raycastTarget(const Vector3f& dir);                             // :605
+    PartTransform& GetReferenceTransform();                              // :334
+    Part* GetReferenceParent() { return isTweakingTarget() ? target : parent; }   // :343
+    void SetSymmetryValues(const Vector3f& newPosition, const Quaternionf& newRotation);   // :352
+    void onEditorUpdate();                                               // :422
+    bool raycastTarget(const Vector3f& dir);                             // :616
     void OnTargetReattach();                                             // :393
     bool tweakStarted() const { return tweakStarted_; }
 
@@ -125,20 +125,20 @@ private:
     Vector3f wTgtPos_{};
     Quaternionf wTgtRot_{0.0f, 0.0f, 0.0f, 0.0f};                        // no initialiser in C#: (0,0,0,0) until SetTarget / DumpTarget
     bool subscribed_ = false;
-    bool tweakStarted_ = false;                                          // :44
-    bool tweakEnded_ = true;                                             // :46
-    CompoundRayHit hit_{};                                               // :24
+    bool tweakStarted_ = false;                                          // :51
+    bool tweakEnded_ = true;                                             // :53
+    CompoundRayHit hit_{};                                               // :28
     Part* callbackTarget_ = nullptr;                                     // the part whose OnEditor* delegates hold our handlers
     void SetLink();                                                      // :708
     void UnsetLink();                                                    // :717
-    void ToggleSymmetryCounterpartsTweak(bool toggleValue);              // :318
-    void onAttachUpdate();                                               // :442
-    Vector3f findTargetDirection();                                      // :533
-    void PreviewAttachment(const Vector3f& rDir, const Vector3f& rPos, const Quaternionf& rRot);   // :728
-    void EndPreview();                                                   // :761
-    Quaternionf getAnchorRot(const Vector3f& rDir, const Quaternionf& defaultRot);   // :778
-    void lockEditor();                                                   // :556
-    void unlockEditor();                                                 // :566
+    void ToggleSymmetryCounterpartsTweak(bool toggleValue);              // :319
+    void onAttachUpdate();                                               // :501
+    Vector3f findTargetDirection();                                      // :572
+    void PreviewAttachment(const Vector3f& rDir, const Vector3f& rPos, const Quaternionf& rRot);   // :726
+    void EndPreview();                                                   // :765
+    Quaternionf getAnchorRot(const Vector3f& rDir, const Quaternionf& defaultRot);   // :783
+    void lockEditor();                                                   // :591
+    void unlockEditor();                                                 // :601
     void UnhookTarget();
     void OnOwnEditorDestroy() { OnPartDestroy(); }
 };

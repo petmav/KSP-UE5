@@ -207,7 +207,7 @@ void EditorLogic::SetLocalRotation(Part& p, const Quaternionf& q) {
 void EditorLogic::SetRotation(Part& p, const Quaternionf& q) { p.partTransform.rotation = NormalizeSafe(q); }
 
 PartTransform& EditorLogic::ReferenceTransform(Part& p) {
-    // CompoundPart.cs:336 overrides Part.GetReferenceTransform
+    // CompoundPart.cs:334 overrides Part.GetReferenceTransform
     if (auto* c = dynamic_cast<CompoundPart*>(&p); c != nullptr && c->tweakTargetModule() != nullptr) return c->GetReferenceTransform();
     EditorEnvironment& env = EditorEnvironment::Current();
     if (env.referenceTransform) {
@@ -226,7 +226,7 @@ Vector3f EditorLogic::ReferenceLocalPosition(Part& p, const PartTransform& refer
 
 // Part.cs:1587 SetSymmetryValues
 static void SetSymmetryValues(Part& p, const Vector3f& newPosition, const Quaternionf& newRotation) {
-    // CompoundPart.cs:354 (a tweaked strut moves its target anchor instead)
+    // CompoundPart.cs:352 (a tweaked strut moves its target anchor instead)
     if (auto* c = dynamic_cast<CompoundPart*>(&p); c != nullptr && c->isTweakingTarget()) {
         c->SetSymmetryValues(newPosition, newRotation);
         return;
@@ -1257,7 +1257,7 @@ void EditorLogic::onOffsetGizmoUpdate(const Vector3f& dPos) {
         const float threshold = env.FineTweak() ? env.fineOffsetThreshold : 0.1f;
         if (env.setSurfaceAttachActive) env.setSurfaceAttachActive(*selectedPart, true);
         Part* referenceParent = env.referenceParent ? env.referenceParent(*selectedPart) : selectedPart->parent;
-        if (auto* c = dynamic_cast<CompoundPart*>(selectedPart); c != nullptr) referenceParent = c->GetReferenceParent();   // CompoundPart.cs:345
+        if (auto* c = dynamic_cast<CompoundPart*>(selectedPart); c != nullptr) referenceParent = c->GetReferenceParent();   // CompoundPart.cs:343
         if (referenceParent == nullptr) throw NullReferenceException();
         Vector3f offsetGap{};
         if (EditorGeometryUtil::TestPartBoundsSeparate(*selectedPart, *referenceParent, threshold, offsetGap)) {

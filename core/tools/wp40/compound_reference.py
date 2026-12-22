@@ -83,13 +83,13 @@ class Strut(Body):
         self.active = {"line": False, "targetAnchor": False, "startCap": True, "endCap": True, "targetCollider": False}
 
     # ---- CModuleLinkedMesh ----
-    def on_target_set(self):                                             # :137
+    def on_target_set(self):                                             # :130
         for n in ("endCap", "startCap", "targetCollider", "line", "targetAnchor"):
             if n != "endCap" or self.endcap:
                 self.active[n] = True
         self.track(True, self.direction, self.targetPosition, self.targetRotation)
 
-    def on_target_lost(self):                                            # :187 (editor: the start cap stays)
+    def on_target_lost(self):                                            # :179 (editor: the start cap stays)
         self.active["targetAnchor"] = False
         self.active["line"] = False
         if self.endcap:
@@ -97,7 +97,7 @@ class Strut(Body):
         self.active["targetCollider"] = False
         self.scene.log.append("clearGrab")
 
-    def on_preview(self, rDir, rPos, rRot):                              # :214
+    def on_preview(self, rDir, rPos, rRot):                              # :207
         on = rDir != ZERO and float(E.sqr_mag(rPos)) <= float(MAX_LENGTH) * float(MAX_LENGTH)
         self.active["line"] = on
         self.active["targetAnchor"] = on
@@ -109,7 +109,7 @@ class Strut(Body):
         self.lineLocal = qmul(conj(self.rot), world)
         self.lineRot = qmul(self.rot, self.lineLocal)
 
-    def track(self, set_anchor, rDir, rPos, rRot):                       # :243
+    def track(self, set_anchor, rDir, rPos, rRot):                       # :239
         if not self.tweaking:
             if set_anchor:
                 self.anchorPos = self.tp(rPos)
@@ -136,7 +136,7 @@ class Strut(Body):
                     self.endCapLocal = qmul(conj(self.anchorRot), self.lineRot)
         self.startCapLocal = qmul(conj(self.rot), self.lineRot)
 
-    def select_tweak_target(self, mouse):                                # :93
+    def select_tweak_target(self, mouse):                                # :87
         screen = lambda p: (E.f(float(p[0]) * 100.0), E.f(float(p[1]) * 100.0), p[2])
         a = vmag(vsub(mouse, screen(self.pos)))
         b = vmag(vsub(mouse, screen(self.anchorPos)))
@@ -201,7 +201,7 @@ class Strut(Body):
     def hit_normal(self):
         return self.hit[2] if self.hit else ZERO
 
-    def raycast_target(self, direction):                                 # :605
+    def raycast_target(self, direction):                                 # :616
         self.direction = direction
         h = self.raycast(direction)
         if h and h[0] is not None and h[0].i not in self.scene.frozen:
@@ -211,13 +211,13 @@ class Strut(Body):
             return True
         return False
 
-    def anchor_rot(self, direction, default):                            # :778
+    def anchor_rot(self, direction, default):                            # :783
         h = self.raycast(direction)
         if h and h[0] is not None and h[0].i not in self.scene.frozen:
             return L.from_to_rotation(RIGHT, self.itd(self.hit_normal()))
         return default
 
-    def preview(self, rDir, rPos, rRot):                                 # :728
+    def preview(self, rDir, rPos, rRot):                                 # :726
         self.on_preview(rDir, rPos, rRot)
         if self.symMethod == RADIAL:
             for c in self.counterparts:
@@ -231,7 +231,7 @@ class Strut(Body):
             r = c.anchor_rot(d, c.targetRotation)
             c.on_preview(d, p, r)
 
-    def update(self, mouse_up, delete):                                  # :410 / :442
+    def update(self, mouse_up, delete):                                  # :422 / :501
         if self.attachState != 1:
             return
         if self.direction != ZERO:
@@ -260,7 +260,7 @@ class Strut(Body):
             for c in self.counterparts:
                 c.dump_target()
             self.lock(False)
-        self.direction = self.find_direction()                           # :533
+        self.direction = self.find_direction()                           # :572
 
     def find_direction(self):
         for h in sorted(self.scene.mouse_hits, key=lambda h: float(h[3])):

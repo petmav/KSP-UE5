@@ -18,7 +18,7 @@ bool Flight() { return SaveEnvironment::Current().loadedScene == GameScenes::FLI
 
 CompoundPart* CModuleLinkedMesh::Compound() const { return dynamic_cast<CompoundPart*>(compoundPart); }
 
-// CModuleLinkedMesh.cs:102
+// CModuleLinkedMesh.cs:95
 void CModuleLinkedMesh::OnStart(StartState) {
     CompoundPart* p = Compound();
     if (p == nullptr) return;
@@ -45,7 +45,7 @@ void CModuleLinkedMesh::OnStart(StartState) {
     tweakingTarget_ = false;
 }
 
-// CModuleLinkedMesh.cs:66
+// CModuleLinkedMesh.cs:59
 PartTransform& CModuleLinkedMesh::GetReferenceTransform() {
     CompoundPart* p = Compound();
     const bool selected = CompoundPart::hooks.partTweakerSelected && CompoundPart::hooks.partTweakerSelected(*p);
@@ -61,7 +61,7 @@ std::optional<Vector3f> CModuleLinkedMesh::ReferenceLocalPosition() const {
     return rig_.anchorParent.InverseTransformPoint(p->partTransform.InverseTransformPoint(anchorWorld_.position));
 }
 
-// CModuleLinkedMesh.cs:75
+// CModuleLinkedMesh.cs:68
 bool CModuleLinkedMesh::SetSymmetryValues(const Vector3f& newPosition, const Quaternionf& newRotation) {
     if (tweakingTarget_) {
         if (!rigged_) throw NullReferenceException();
@@ -71,7 +71,7 @@ bool CModuleLinkedMesh::SetSymmetryValues(const Vector3f& newPosition, const Qua
     return tweakingTarget_;
 }
 
-// CModuleLinkedMesh.cs:93
+// CModuleLinkedMesh.cs:87
 void CModuleLinkedMesh::SelectTweakTarget(const Vector3f& mousePosition) {
     CompoundPart* p = Compound();
     if (!rigged_ || !CompoundPart::hooks.worldToScreenPoint) return;
@@ -80,7 +80,7 @@ void CModuleLinkedMesh::SelectTweakTarget(const Vector3f& mousePosition) {
     set_TweakingTarget(num2 < num);
 }
 
-// CModuleLinkedMesh.cs:137
+// CModuleLinkedMesh.cs:130
 void CModuleLinkedMesh::OnTargetSet(Part* target) {
     if (!rigged_) return;
     if (rig_.endCap.present) rig_.endCap.active = true;
@@ -93,7 +93,7 @@ void CModuleLinkedMesh::OnTargetSet(Part* target) {
     TrackAnchor(true, p->compoundFields.direction, p->compoundFields.targetPosition, p->compoundFields.targetRotation);
 }
 
-// CModuleLinkedMesh.cs:187
+// CModuleLinkedMesh.cs:179
 void CModuleLinkedMesh::OnTargetLost() {
     if (!rigged_) return;
     rig_.targetAnchor.active = false;
@@ -106,7 +106,7 @@ void CModuleLinkedMesh::OnTargetLost() {
     }
 }
 
-// CModuleLinkedMesh.cs:214
+// CModuleLinkedMesh.cs:207
 void CModuleLinkedMesh::OnPreviewAttachment(const Vector3f& rDir, const Vector3f& rPos, const Quaternionf& rRot) {
     if (!rigged_) return;
     CompoundPart* p = Compound();
@@ -119,17 +119,17 @@ void CModuleLinkedMesh::OnPreviewAttachment(const Vector3f& rDir, const Vector3f
     if (Editor()) TrackAnchor(true, rDir, rPos, rRot);
 }
 
-// CModuleLinkedMesh.cs:233
+// CModuleLinkedMesh.cs:229
 void CModuleLinkedMesh::OnPreviewEnd() { OnTargetLost(); }
 
-// CModuleLinkedMesh.cs:238
+// CModuleLinkedMesh.cs:234
 void CModuleLinkedMesh::OnTargetUpdate() {
     if (!rigged_) return;
     CompoundPart* p = Compound();
     TrackAnchor(Editor(), p->compoundFields.direction, p->compoundFields.targetPosition, p->compoundFields.targetRotation);
 }
 
-// CModuleLinkedMesh.cs:243
+// CModuleLinkedMesh.cs:239
 void CModuleLinkedMesh::TrackAnchor(bool setTgtAnchor, const Vector3f&, const Vector3f& rPos, const Quaternionf& rRot) {
     CompoundPart* p = Compound();
     const bool selected = CompoundPart::hooks.partTweakerSelected && CompoundPart::hooks.partTweakerSelected(*p);

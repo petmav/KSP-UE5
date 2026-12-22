@@ -326,7 +326,7 @@ ICMTweakTarget* CompoundPart::tweakTargetModule() const {
     return found;
 }
 
-// CompoundPart.cs:54
+// CompoundPart.cs:60
 bool CompoundPart::isTweakingTarget() const {
     ICMTweakTarget* t = tweakTargetModule();
     return t != nullptr && t->TweakingTarget();
@@ -357,19 +357,19 @@ void CompoundPart::onEditorEndTweak() {
     tweakStarted_ = false;
 }
 
-// CompoundPart.cs:318
+// CompoundPart.cs:319
 void CompoundPart::ToggleSymmetryCounterpartsTweak(bool toggleValue) {
     for (Part* sc : symmetryCounterparts)
         if (auto* compoundPart = dynamic_cast<CompoundPart*>(sc)) compoundPart->set_isTweakingTarget(toggleValue);
 }
 
-// CompoundPart.cs:336
+// CompoundPart.cs:334
 PartTransform& CompoundPart::GetReferenceTransform() {
     if (ICMTweakTarget* t = tweakTargetModule()) return t->GetReferenceTransform();
     return partTransform;
 }
 
-// CompoundPart.cs:354
+// CompoundPart.cs:352
 void CompoundPart::SetSymmetryValues(const Vector3f& newPosition, const Quaternionf& newRotation) {
     ICMTweakTarget* t = tweakTargetModule();
     if (t == nullptr || !t->SetSymmetryValues(newPosition, newRotation)) {
@@ -378,7 +378,7 @@ void CompoundPart::SetSymmetryValues(const Vector3f& newPosition, const Quaterni
     }
 }
 
-// CompoundPart.cs:393 (the editor's OnEditorAttach of the target)
+// CompoundPart.cs:393 onTargetReattach (the editor's OnEditorAttach of the target)
 void CompoundPart::OnTargetReattach() {
     auto schedule = [](CompoundPart& p) {
         if (hooks.scheduleRaycast) hooks.scheduleRaycast(p);
@@ -404,12 +404,12 @@ void CompoundPart::OnTargetReattach() {
     }
 }
 
-// CompoundPart.cs:410
+// CompoundPart.cs:422
 void CompoundPart::onEditorUpdate() {
     if (attachState() == AttachState::Attaching) onAttachUpdate();
 }
 
-// CompoundPart.cs:442
+// CompoundPart.cs:501
 void CompoundPart::onAttachUpdate() {
     if (compoundFields.direction != Vector3f::zero()) {
         compoundFields.targetPosition = partTransform.InverseTransformPoint(hit_.point);
@@ -458,7 +458,7 @@ void CompoundPart::onAttachUpdate() {
     compoundFields.direction = findTargetDirection();
 }
 
-// CompoundPart.cs:533 (`hit` keeps the last element looked at, also a skipped one)
+// CompoundPart.cs:572 (`hit` keeps the last element looked at, also a skipped one)
 Vector3f CompoundPart::findTargetDirection() {
     std::vector<CompoundRayHit> hits = hooks.mouseRaycastAll ? hooks.mouseRaycastAll() : std::vector<CompoundRayHit>();
     std::stable_sort(hits.begin(), hits.end(), [](const CompoundRayHit& a, const CompoundRayHit& b) { return a.distance < b.distance; });
@@ -470,13 +470,13 @@ Vector3f CompoundPart::findTargetDirection() {
     return Vector3f::zero();
 }
 
-// CompoundPart.cs:556 / :566
+// CompoundPart.cs:591 / :601
 void CompoundPart::lockEditor() {
     InputLockManager::SetControlLock(ControlTypes::EDITOR_SOFT_LOCK | ControlTypes::EDITOR_EDIT_STAGES, "CompoundPart_Placement");
 }
 void CompoundPart::unlockEditor() { InputLockManager::RemoveControlLock("CompoundPart_Placement"); }
 
-// CompoundPart.cs:605 (Physics.Raycast clears `hit` when it misses; Debug.DrawRay is not ported)
+// CompoundPart.cs:616 (Physics.Raycast clears `hit` when it misses; Debug.DrawRay is not ported)
 bool CompoundPart::raycastTarget(const Vector3f& dir) {
     compoundFields.direction = dir;
     bool result = false;
@@ -492,7 +492,7 @@ bool CompoundPart::raycastTarget(const Vector3f& dir) {
     return result;
 }
 
-// CompoundPart.cs:728
+// CompoundPart.cs:726
 void CompoundPart::PreviewAttachment(const Vector3f& rDir, const Vector3f& rPos, const Quaternionf& rRot) {
     auto mine = CmpModules(*this);
     for (size_t n = mine.size(); n-- > 0;) mine[n]->OnPreviewAttachment(rDir, rPos, rRot);
@@ -516,7 +516,7 @@ void CompoundPart::PreviewAttachment(const Vector3f& rDir, const Vector3f& rPos,
     }
 }
 
-// CompoundPart.cs:761
+// CompoundPart.cs:765
 void CompoundPart::EndPreview() {
     auto mine = CmpModules(*this);
     for (size_t n = mine.size(); n-- > 0;) mine[n]->OnPreviewEnd();
@@ -526,7 +526,7 @@ void CompoundPart::EndPreview() {
     }
 }
 
-// CompoundPart.cs:778
+// CompoundPart.cs:783
 Quaternionf CompoundPart::getAnchorRot(const Vector3f& rDir, const Quaternionf& defaultRot) {
     Quaternionf result = defaultRot;
     std::optional<CompoundRayHit> h;
