@@ -942,10 +942,9 @@ void LaunchClamp::OnStart(StartState state) {
     }
     if ((static_cast<int>(state) & static_cast<int>(StartState::Landed)) == 0) return;
     if (hooks.poseTower) hooks.poseTower(*p, *this);
-    if (hooks.setJoint) {
-        hooks.setJoint(*p);  // StartCoroutine(SetJointWhenPartStarted)
-        jointSet = true;
-    }
+    // :241 StartCoroutine(SetJointWhenPartStarted): the joint comes one frame after the part has unpacked, at the pose of that frame. Here it
+    // holds from the first step of the unpacked clamp (changed: the vessel does not fall for the one or two steps before the joint).
+    jointSet = true;
     if (hooks.decoupleAnimation) hooks.decoupleAnimation(*p, *this, p->parent != nullptr ? Hooks::DecoupleAnimation::Start : Hooks::DecoupleAnimation::End);
     if (p->parent != nullptr) {
         if (BaseEvent* e = Events()["Release"]) e->active = true;
@@ -959,18 +958,8 @@ void LaunchClamp::OnActive() {
 }
 
 // LaunchClamp.cs:324 / :332
-void LaunchClamp::OnVesselPack() {
-    if (jointSet) {
-        if (hooks.unsetJoint) hooks.unsetJoint(*PartOf());
-        jointSet = false;
-    }
-}
-void LaunchClamp::OnVesselUnpack() {
-    if (!jointSet && hooks.setJoint) {
-        hooks.setJoint(*PartOf());
-        jointSet = true;
-    }
-}
+void LaunchClamp::OnVesselPack() { jointSet = false; }
+void LaunchClamp::OnVesselUnpack() { jointSet = true; }
 
 // LaunchClamp.cs:341
 void LaunchClamp::ReleaseClamp(KSPActionParam&) { Release(); }

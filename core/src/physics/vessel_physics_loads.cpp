@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 #include "ksp/core/log.hpp"
+#include "ksp/modules/module_structural.hpp"
 #include "ksp/physics/vessel_physics.hpp"
 #include "vessel_physics_internal.hpp"
 
@@ -243,7 +244,7 @@ void VesselPhysics::ComputeLoads() {
     const double dt = static_cast<double>(stepDt_);
     const double inv = 1.0 / dt;
     const size_t n = parts_.size();
-    // ---- the ground supports: parts (their RigidBodyPart) whose colliders touched static geometry during the step
+    // ---- the ground supports: parts (their RigidBodyPart) whose colliders touched static geometry during the step, and clamps
     std::vector<int>& supports = scratchSupports_;
     supports.clear();
     for (const PhysicsWorld::StaticContact& sc : world_->StaticContacts()) {
@@ -256,6 +257,8 @@ void VesselPhysics::ComputeLoads() {
         const int owner = r.rb ? static_cast<int>(sc.subShapeUserData) : r.owner;
         if (owner >= 0) supports.push_back(owner);
     }
+    for (const auto& [i, clamp] : clamps_)  // a launch clamp's joint to the world (WP-UE-02)
+        if (clamp->jointSet && parts_[static_cast<size_t>(i)]->owner >= 0) supports.push_back(parts_[static_cast<size_t>(i)]->owner);
     std::sort(supports.begin(), supports.end());
     supports.erase(std::unique(supports.begin(), supports.end()), supports.end());
     supportParts_ = supports;

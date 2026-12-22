@@ -36,7 +36,8 @@
 //   like every other PartModule (Unity runs a part's MonoBehaviours in component order after Part.FixedUpdate; run1-L_calltrace.csv has
 //   no servo, the craft had none), FixedUpdate in this slot for every loaded vessel, Update in the frame half (Update()). The joint drive
 //   they write (ConfigurableJointData) is WP-52b's backend (UseServoBackend).
-// Not run here: Part.FixedUpdate itself (temperature / g / pressure limits, crew, ModulesOnFixedUpdate of ACTIVE parts) and every
+//   WP-UE-02: Part.FixedUpdate (Part.cs:4091, Part::FixedUpdate) of every part before its modules: the module mass and the crew's mass.
+// Not run here: the rest of Part.FixedUpdate (temperature / g / pressure limits, see part_fixed_update.cpp) and every
 // module without a force record or control role (they belong to their packages: ModuleAlternator, FX modules ...); exhaust damage
 // raycasts; gimbal transforms that are not on the chain of a model transform the host reports (no actuation without a chain).
 #pragma once

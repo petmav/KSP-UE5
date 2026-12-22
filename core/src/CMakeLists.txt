@@ -242,6 +242,7 @@ add_library(kspcore STATIC
     parts/part_model_rig.cpp
     parts/part.cpp
     parts/part_modules.cpp
+    parts/part_fixed_update.cpp
     parts/part_resource_flow.cpp
     parts/part_variant.cpp
     parts/part_geometry_util.cpp

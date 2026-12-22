@@ -213,6 +213,7 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
     const std::vector<Part*> parts = v.parts;
     for (Part* part : parts) {
         if (part == nullptr) continue;
+        part->FixedUpdate();  // WP-UE-02: the Part component's own FixedUpdate comes before its modules' (seq 22, 26, 31 ...)
         for (size_t i = 0; i < part->Modules().Count(); ++i) {
             PartModule* m = part->Modules().GetModule(i);
             if (auto* e = dynamic_cast<ModuleEngines*>(m)) {

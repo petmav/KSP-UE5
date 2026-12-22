@@ -1,7 +1,6 @@
 # origin harness/captures/out2/deltav_readout.json sha256 fdf2f2762b4e59b086fbc218714816a4cdc5264a6503f3d7f23b9dc7c01e3c6a
 # written by core/tools/wpue02/flight_dv_reference.py; craft_Kerbal_X, body Kerbin
 # stage,deltaVinVac,TWRVac,startMass,endMass (float32 bits),stageBurnTime (float64 bits)
-crew,0.2820002
 7,4397037C,400D7A55,4300A7AE,42E94F5C,402A88D240000000
 6,43AFBC01,400A9391,42DE35C2,42C635C2,402F45A160000000
 5,43D21ED7,40069620,42BB1C28,42A31C28,403308D280000000

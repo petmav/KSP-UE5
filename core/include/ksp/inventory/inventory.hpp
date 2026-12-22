@@ -395,6 +395,9 @@ struct KerbalInventory {
     static void Install();    // hooks
     static void Uninstall();
     static void ClearAll();
+    // The garbage collector's part: drops the modules of the kerbals that only their own module still refers to (kerbalReference), which are
+    // the kerbals of a game that a quickload or a new game has replaced.
+    static void ForgetUnreferenced();
 };
 
 

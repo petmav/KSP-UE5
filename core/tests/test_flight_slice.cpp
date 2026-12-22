@@ -4,6 +4,7 @@
 //   * kspcore_sim_destroy leaves nothing behind the unit-test hygiene checks (tests/test_hygiene.*) would flag, and a new sim can be made.
 // The heavy case (the whole scripted ascent, three runs) runs only when KSPCORE_SLICE_TWIN is set (ctest capi.flight_slice_twin);
 // the short case runs in every unit shard.
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -12,11 +13,19 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doctest/doctest.h"
 #include "game_root.hpp"
+#include "ksp/celestial/celestial_body.hpp"
+#include "ksp/celestial/flight_globals.hpp"
+#include "ksp/events/game_events.hpp"
 #include "ksp/host/game_host.hpp"
+#include "ksp/input/flight_input_handler.hpp"
+#include "ksp/modules/module_decouplers.hpp"
+#include "ksp/parts/part.hpp"
+#include "ksp/vessel/vessel.hpp"
 #include "kspcore/kspcore_c.h"
 #include "test_hygiene.hpp"
 
@@ -363,7 +372,114 @@ TEST_CASE("WP-UE-02 the stock Kerbal X launches from the pad through the ABI: 73
     }
     MESSAGE("Kerbal X: " << partsBefore << " parts on the pad, " << parts << " after the first stage, altitude " << alt0 << " m before the launch keys, " << alt1 << " m 340 frames after");
     CHECK(partsBefore == 73);
-    CHECK(parts == 70);  // observed: StageManager's first stage drops three parts (UNVERIFIED which; the launch clamps are the likely ones)
+    CHECK(parts == 70);  // the three launch clamps go (the next test looks at them)
     CHECK(alt1 > alt0 + 20.0);
     kspcore_sim_destroy(sim);
+}
+
+namespace {
+struct PartDeaths {
+    std::vector<std::string> names;
+    PartDeaths() { ksp::events::GameEvents::onPartDie.Add(this, &PartDeaths::OnDie); }
+    ~PartDeaths() { ksp::events::GameEvents::onPartDie.Remove(this, &PartDeaths::OnDie); }
+    void OnDie(ksp::Part* p) { names.push_back(p->partInfo->name); }
+};
+double HeightOf(const ksp::Part& p) {
+    const ksp::CelestialBody& body = *p.vessel->mainBody();
+    return (ksp::Vector3d(p.partTransform.position) - body.position).magnitude() - body.Radius;
+}
+}  // namespace
+
+// The Kerbal X hangs in three TT18-A clamps with its Mainsail 5 m above the pad. Staged without enough thrust it must come down: the clamps
+// let go (LaunchClamp.cs OnActivate -> Release) and nothing else holds it. What the crash rule makes of the landing follows from the C#:
+// a part whose collision is faster than its crashTolerance explodes (Part.cs:3613 HandleCollision; the Mainsail's is 7 m/s,
+// GameData/Squad/Parts/Engine/liquidEngineMainsail_v2/liquidEngineMainsail_v2.cfg:42; the craft upgrade replaces the old liquidEngine1-2).
+TEST_CASE("WP-UE-02 the stock Kerbal X staged on the pad below T/W 1: held at the VAB height, falls on its Mainsail; at half throttle it settles unbroken") {
+    if (!GameAvailable()) return;
+    const std::string kerbalX = std::string(KSPCORE_PROJECT_ROOT) + "/harness/inputs/Ships/VAB/Kerbal X.craft";
+    if (!fs::exists(kerbalX)) return;
+    const Paths p;
+    ProcessGuard pg(p);
+    REQUIRE(pg.ok);
+    // the pad surface of capture C6 (harness/captures/out2/thermal_step.json: PhysProf-S rests with its root at 79.28840435668826 m, its lowest
+    // collider 6.869718 m below), and the root part's height over the VAB floor in the craft file: PutShipToGround keeps the two apart
+    const double padSurface = 79.28840435668826 - 6.869718, rootInVab = 23.4957905;
+    for (const float throttle : {0.0f, 0.5f}) {
+        CAPTURE(throttle);
+        ksp::host::GameHost host;
+        REQUIRE(host.NewGame(KSPCORE_MODE_SANDBOX, throttle > 0.0f ? "wpue02_kx_half" : "wpue02_kx_zero"));
+        REQUIRE(host.LaunchCraft(kerbalX, "LaunchPad"));
+        REQUIRE(host.Frame(0.02));
+        REQUIRE(host.SceneLoaded(KSPCORE_SCENE_FLIGHT));
+        Script script;
+        script.settle = -1;
+        int32_t down[3], held[1];
+        int frame = 0;
+        auto run = [&](int32_t key) {
+            kspcore_input_frame in = script.Frame(frame++, down, held);
+            if (key != 0) {
+                down[0] = key;
+                in.keys_down = down;
+                in.keys_down_count = 1;
+            }
+            host.SetInput(in);
+            REQUIRE(host.Frame(0.02));
+        };
+        PartDeaths deaths;
+        for (int k = 0; k < 60; ++k) run(0);
+        ksp::Vessel* v = ksp::FlightGlobals::ActiveVessel;
+        REQUIRE(v != nullptr);
+        CHECK(v->parts.size() == 73);
+        // GameSettings.cs:1226 PRELAUNCH_DEFAULT_THROTTLE = 0
+        CHECK(v->ctrlState.mainThrottle == 0.0f);
+        const double rest = HeightOf(*v->rootPart);
+        CHECK(std::fabs(rest - (padSurface + rootInVab)) < 0.05);
+        std::vector<std::pair<ksp::Part*, double>> clamps;
+        for (ksp::Part* q : v->parts)
+            if (q->partInfo->name == "launchClamp1") clamps.emplace_back(q, HeightOf(*q));
+        REQUIRE(clamps.size() == 3);
+        // the clamps hold it to the world (LaunchClamp.cs:268 SetJoint: every axis locked, no break limit), not only over the pad: twice its
+        // weight pulling up for half a second does not move it
+        const ksp::Vector3d up = (ksp::Vector3d(v->rootPart->partTransform.position) - v->mainBody()->position).normalized();
+        for (int k = 0; k < 25; ++k) {
+            for (ksp::Part* q : v->parts)
+                ksp::ModuleDecouplerBase::addForce(*q, (up * (2.0 * 9.81 * static_cast<double>(q->fields.mass + q->GetResourceMass()))).ToVector3f());
+            run(0);
+        }
+        CHECK(std::fabs(HeightOf(*v->rootPart) - rest) < 1e-3);
+        CHECK(v->parts.size() == 73);
+
+        ksp::FlightInputHandler::state.mainThrottle = throttle;
+        run(kKeySpace);
+        double mass = 0.0;
+        for (ksp::Part* q : v->parts) mass += q->fields.mass + q->GetResourceMass();
+        CHECK(v->parts.size() == 70);
+        CHECK(std::fabs(mass - 128.65499877929688) < 3e-5);  // C5's stage 7 start mass (tests/data/wpue02_kerbal_x_stages.csv 4300A7AE), three kerbals in it
+        // down to the ground: free fall takes sqrt(2 * 5.1 / 9.81) = 1.0 s, at T/W 0.95 it takes 5 s
+        double fastest = 0.0, lowest = rest;
+        const int frames = throttle > 0.0f ? 320 : 70;
+        for (int k = 0; k < frames; ++k) {
+            run(0);
+            const double h = HeightOf(*v->rootPart);
+            fastest = std::max(fastest, (lowest - h) / 0.02);
+            lowest = std::min(lowest, h);
+        }
+        const auto mainsails = std::count(deaths.names.begin(), deaths.names.end(), "liquidEngineMainsail.v2");
+        MESSAGE("throttle " << throttle << ": root at " << rest << " m, " << mass << " t after staging, sinks " << rest - lowest << " m, up to " << fastest
+                            << " m/s, then " << v->parts.size() << " parts, " << deaths.names.size() << " died, landed " << v->Landed);
+        for (const auto& [q, h] : clamps) {
+            CHECK(q->vessel != v);
+            CHECK(std::fabs(HeightOf(*q) - h) < 0.01);  // a released clamp stays where it stands
+        }
+        CHECK(rest - lowest > 4.9);
+        if (throttle == 0.0f) {
+            CHECK(fastest > 7.0);
+            CHECK(mainsails == 1);
+        } else {
+            CHECK(fastest < 7.0);
+            CHECK(deaths.names.empty());
+            CHECK(v->parts.size() == 70);
+            CHECK(v->Landed);
+        }
+    }
 }
