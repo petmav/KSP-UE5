@@ -33,9 +33,11 @@
 #include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
 #include "ksp/input/input_lock_manager.hpp"
+#include "ksp/inventory/inventory.hpp"
 #include "ksp/kerbals/crew_manifest.hpp"
 #include "ksp/modules/module_engines.hpp"
 #include "ksp/modules/module_gimbal.hpp"
+#include "ksp/modules/module_structural.hpp"
 #include "ksp/modules/scenario_runner.hpp"
 #include "ksp/modules/vessel_module.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
@@ -467,6 +469,7 @@ struct GameHost::Impl::Flight {
     ~Flight();
 
     void Compose();
+    std::vector<ColliderProxy> ClampColliders(const Part& part, const std::function<std::vector<ColliderProxy>(const Part&)>& prefab);
     void Awake();
     void LaunchSetup();
     // PlayerLoop scripts
@@ -615,6 +618,7 @@ GameHost::Impl::Impl() {
         requestedScene = buildIndex;
         PostEvent(KSPCORE_EVENT_SCENE_LOAD_REQUESTED, buildIndex);
     };
+    KerbalInventory::Install();  // ProtoCrewMember.kerbalModule: what a kerbal carries (its mass in flight, the default INVENTORY of a new one)
     loop = std::make_unique<PlayerLoop>(scheduler);
     InputEnvironment::device = &device;
     tap = std::make_unique<Tap>(this);
@@ -630,6 +634,8 @@ GameHost::Impl::~Impl() {
     QuickSaveLoad::ResetStatics();
     HighLogic::currentGameOwner = nullptr;
     SaveEnvironment::Current().currentGame = nullptr;
+    KerbalInventory::ClearAll();
+    KerbalInventory::Uninstall();
     loop.reset();
     sys.reset();
     Planetarium::Zup = Planetarium::AwakeZup(0.0);
@@ -717,6 +723,33 @@ GameHost::Impl::Flight::~Flight() {
     Vessel::SpawnedVessels().clear();
 }
 
+// The colliders of a part; those of a launch clamp at the pose its tower has now. LaunchClamp.OnStart (LaunchClamp.cs:220-234) stretches the
+// tower down to the ground, and Vessel.CheckGroundCollision (Vessel.cs:2493) then finds the vessel's lowest point there: with the prefab's
+// short tower it would lower the whole vessel onto the clamps.
+std::vector<ColliderProxy> GameHost::Impl::Flight::ClampColliders(const Part& part, const std::function<std::vector<ColliderProxy>(const Part&)>& prefab) {
+    Part& p = const_cast<Part&>(part);
+    const auto* clamp = dynamic_cast<const LaunchClamp*>(p.FindModuleOfClass("LaunchClamp"));
+    if (clamp == nullptr) return prefab(part);
+    if (const std::shared_ptr<mu::PartModelRig> rig = models ? models->LiveRig(p) : nullptr; rig && rig->Valid()) {
+        std::vector<ColliderProxy> posed = physics::ProxiesFromShapes(rig->Colliders());
+        if (!posed.empty()) return posed;
+    }
+    std::vector<ColliderProxy> out = prefab(part);
+    if (clamp->jointSet) {
+        // FIXTURE where the model is not readable (the repository's GameData mirror has no launchClamp1/model.mu): a plate at the tower's foot,
+        // `height` below obj_girder. kGirderY is that transform's part-space height: `height` less the clamp's own height above the VAB floor,
+        // the same in every stock craft with this clamp to 2e-6 m (harness/inputs/Ships/VAB, LaunchClamp.cs:305 height = towerStretch.position.y).
+        constexpr float kGirderY = 0.66015f, kPlate = 0.05f;
+        ColliderProxy foot;
+        foot.kind = ShapeKind::Box;
+        foot.halfExtents = Vector3f(0.5f, kPlate, 0.5f);
+        foot.center = Vector3f(0.0f, kGirderY - clamp->Get<float>("height") + kPlate, 0.0f);
+        foot.noInertia = true;
+        out.push_back(foot);
+    }
+    return out;
+}
+
 void GameHost::Impl::Flight::Compose() {
     CelestialBody& kerbin = im.Kerbin();
     SaveEnvironment::Current().loadedScene = GameScenes::FLIGHT;  // HighLogic.LoadedSceneIsFlight (module FixedUpdates check it)
@@ -747,7 +780,7 @@ void GameHost::Impl::Flight::Compose() {
     // real colliders from the parts' .mu files, drag-cube boxes where there is no readable model (WP-mucol, the FIXTURE of MuPartColliders)
     const std::string root = cfg.gameRoot;
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
-    bubbleOptions.vessel.colliders = colliders->Hook();
+    bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) { return ClampColliders(p, prefab); };
     bubble = std::make_unique<PhysicsBubble>(*world, bubbleOptions);
     bubble->Install();
     bubble->SetFrameOriginWorld(kerbin.position);  // the physics origin at the dominant body's centre (WP-20b's choice)
@@ -1327,6 +1360,7 @@ void GameHost::Impl::EndScene() {
     sceneRunning = false;
     flight.reset();
     runner.reset();
+    KerbalInventory::ForgetUnreferenced();
 }
 
 void GameHost::Impl::ApplyCommands() {

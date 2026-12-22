@@ -1,7 +1,7 @@
 /*
  * WP-UE-02 ctest capi.host: what a flyable flight needs of the game host, through the pure-C ABI only, on the stock Kerbal X:
  * staging through the whole stack, the pointer over the UI, the SAS / throttle gauges, the map key, per-stage delta-v against the
- * values derived from the in-game C5 capture (tests/data/wpue02_kerbal_x_stages.csv), maneuver nodes and the map's conic patches.
+ * values of the in-game C5 capture (tests/data/wpue02_kerbal_x_stages.csv), maneuver nodes and the map's conic patches.
  */
 #include <math.h>
 #include <stdio.h>
@@ -185,50 +185,39 @@ static void stage_through(kspcore_sim* sim) {
 }
 
 /*
- * The stages against the C5 capture (editor VesselDeltaV). A hosted vessel's parts do not carry their crew's mass (Part.FixedUpdate,
- * Part.cs:4175, is not ported: see STATUS.md), so every mass is short by exactly the three kerbals the capture's manifest has. Burn
- * time does not depend on it (exact); masses, vacuum TWR and vacuum delta-v follow from the capture's values and that offset.
+ * The stages against the C5 capture (editor VesselDeltaV with the three kerbals of its manifest aboard), value for value: the hosted
+ * vessel carries the same three kerbals (Part.FixedUpdate, Part.cs:4165-4190), so no value is adjusted.
  */
 static void delta_v(kspcore_sim* sim, const char* csv) {
     const kspcore_staging_view* sv = kspcore_view_staging(sim);
     FILE* f = fopen(csv, "r");
     char line[512];
     int rows = 0;
-    double crew = 0.0;
     CHECK(f != NULL);
     CHECK(sv != NULL && sv->delta_v_ready == 1);
     if (f == NULL || sv == NULL) return;
     while (fgets(line, sizeof line, f) != NULL) {
         int stage;
-        unsigned int dv, twr, m0, m1;
+        unsigned int bits[4];
         unsigned long long burn;
         float v[4];
-        double b, m0f, m1f, dv_expected, twr_expected;
+        double b;
         uint32_t i;
         const kspcore_staging_stage* s = NULL;
-        if (sscanf(line, "crew,%lf", &crew) == 1) continue;
-        if (line[0] == '#' || sscanf(line, "%d,%x,%x,%x,%x,%llx", &stage, &dv, &twr, &m0, &m1, &burn) != 6) continue;
+        if (line[0] == '#' || sscanf(line, "%d,%x,%x,%x,%x,%llx", &stage, &bits[0], &bits[1], &bits[2], &bits[3], &burn) != 6) continue;
         for (i = 0; i < sv->stage_count; ++i)
             if (sv->stages[i].inverse_stage == stage) s = &sv->stages[i];
         ++rows;
         CHECK(s != NULL && s->has_delta_v == 1);
         if (s == NULL) continue;
-        memcpy(&v[0], &dv, 4);
-        memcpy(&v[1], &twr, 4);
-        memcpy(&v[2], &m0, 4);
-        memcpy(&v[3], &m1, 4);
+        memcpy(v, bits, sizeof v);
         memcpy(&b, &burn, 8);
-        m0f = v[2] - crew;
-        m1f = v[3] - crew;
-        dv_expected = v[0] * log(m0f / m1f) / log((double)v[2] / v[3]);
-        twr_expected = v[1] * v[2] / m0f;
-        printf("  stage %d: dv_vac %.9g (expected %.9g) twr_vac %.9g (%.9g) mass %.9g/%.9g (%.9g/%.9g) burn %.17g (%.17g) actual dv %.9g\n",
-               stage, s->dv_vac, dv_expected, s->twr_vac, twr_expected, s->start_mass, s->end_mass, m0f, m1f, s->burn_time, b, s->dv_actual);
-        CHECK(crew > 0.0);
-        CHECK(fabs(s->start_mass - m0f) < 3e-5); /* float32 sums of up to 73 parts near 128 t */
-        CHECK(fabs(s->end_mass - m1f) < 3e-5);
-        CHECK(fabs(s->dv_vac - dv_expected) < 1e-5 * dv_expected);
-        CHECK(fabs(s->twr_vac - twr_expected) < 1e-5 * twr_expected);
+        printf("  stage %d: dv_vac %.9g (captured %.9g) twr_vac %.9g (%.9g) mass %.9g/%.9g (%.9g/%.9g) burn %.17g (%.17g) actual dv %.9g\n",
+               stage, s->dv_vac, v[0], s->twr_vac, v[1], s->start_mass, s->end_mass, v[2], v[3], s->burn_time, b, s->dv_actual);
+        CHECK(fabs(s->start_mass - v[2]) < 3e-5); /* float32 sums of up to 73 parts near 128 t */
+        CHECK(fabs(s->end_mass - v[3]) < 3e-5);
+        CHECK(fabs(s->dv_vac - v[0]) < 1e-5 * v[0]);
+        CHECK(fabs(s->twr_vac - v[1]) < 1e-5 * v[1]);
         CHECK(memcmp(&s->burn_time, &b, 8) == 0);
     }
     fclose(f);

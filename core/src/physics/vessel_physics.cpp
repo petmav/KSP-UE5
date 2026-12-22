@@ -13,6 +13,7 @@
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/dotnet/mono_float.hpp"
+#include "ksp/modules/module_structural.hpp"
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/physics/physics_globals.hpp"
@@ -247,6 +248,10 @@ void VesselPhysics::IndexParts() {
         if (!r.sameVesselCollision) sameVesselCollisionAll_ = false;
         r.vesselFrame = VesselFrameTransform(p);
     }
+    clamps_.clear();
+    for (size_t i = 0; i < n; ++i)
+        for (size_t k = 0; k < parts_[i]->part->Modules().Count(); ++k)
+            if (const auto* clamp = dynamic_cast<const LaunchClamp*>(parts_[i]->part->Modules().GetModule(k))) clamps_.emplace_back(static_cast<int>(i), clamp);
     // WP-52b: the servo bodies. FlightIntegrator.cs:476-480 (UpdateMassStats, unpacked): with a servoRb, rb.mass = servoRb.mass = num2 / 2f;
     // Part.cs:4263 ValidateInertiaTensor gives both inertiaTensor * Max(1, mass) (:4265 / :4269).
     servos_.clear();
@@ -611,6 +616,25 @@ void VesselPhysics::RebuildWelds() {
         w.b = cb;
         w.pointBodyA = QuaternionD::Inverse(A.q) * (point - A.origin);
         welds_.push_back(w);
+    }
+}
+
+// LaunchClamp.SetJoint (LaunchClamp.cs:278): a ConfigurableJoint to the world with every axis locked and no break limit on each clamp. The
+// clamps of one cluster are one rigid body here, so one constraint holds them all; the load solve takes each clamp as a support of its own.
+void VesselPhysics::UpdateWorldJoints() {
+    if (clamps_.empty()) return;
+    for (size_t ci = 0; ci < clusters_.size(); ++ci) {
+        ClusterRec& c = clusters_[ci];
+        if (c.body == kInvalidBody) continue;
+        const bool held = std::any_of(clamps_.begin(), clamps_.end(), [&](const auto& k) {
+            return k.second->jointSet && parts_[static_cast<size_t>(k.first)]->cluster == static_cast<int>(ci);
+        });
+        if (held && c.worldJoint == kInvalidConstraint) {
+            c.worldJoint = world_->CreateFixedToWorldConstraint(c.body, c.com);
+        } else if (!held && c.worldJoint != kInvalidConstraint) {
+            world_->RemoveConstraint(c.worldJoint);
+            c.worldJoint = kInvalidConstraint;
+        }
     }
 }
 
@@ -1166,6 +1190,7 @@ size_t VesselPhysics::UpdateMassProperties() {
 // m r x v of a part is not damped by angular drag in KSP either).
 void VesselPhysics::Flush(float dt) {
     const double h = static_cast<double>(dt);
+    UpdateWorldJoints();
     // WP-20c: the step the load solve of AfterStep explains: the part forces of this tick (kept), the velocities before it
     const bool loads = options_.loadSolve != LoadSolve::None;
     if (loads) {

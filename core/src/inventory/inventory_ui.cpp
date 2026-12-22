@@ -1164,6 +1164,9 @@ ModuleInventoryPart* KerbalInventory::ModuleFor(ProtoCrewMember& crew) {
 
 void KerbalInventory::Forget(ProtoCrewMember* crew) { Records().erase(crew); }
 void KerbalInventory::ClearAll() { Records().clear(); }
+void KerbalInventory::ForgetUnreferenced() {
+    std::erase_if(Records(), [](const auto& r) { return r.second.module->kerbalReference.use_count() == 1; });
+}
 
 // ProtoCrewMember.cs:831 SaveInventory
 void ProtoCrewMember::SaveInventory(ModuleInventoryPart* inventory) {

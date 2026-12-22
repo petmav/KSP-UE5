@@ -69,6 +69,7 @@
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp {
+class LaunchClamp;           // ksp/modules/module_structural.hpp (WP-26)
 struct AeroForces;          // ksp/aero/flight_integrator_aero.hpp (WP-21)
 struct SurfaceForces;       // ksp/aero/lifting_surface.hpp (WP-21)
 struct EngineThrustResult;  // ksp/modules/module_engines.hpp (WP-23)
@@ -660,6 +661,7 @@ private:
     void SecureAutoStruts();
     void ReleaseAutoStruts();
     void RebuildWelds();  // the inter-cluster fixed constraints from the live joints
+    void UpdateWorldJoints();  // WP-UE-02: one fixed constraint to the world per cluster that holds a launch clamp with its joint set
     void ComputeLoads();
     void BuildLoadModel(const std::vector<int>& supports);
     bool StrutLinked();
@@ -685,6 +687,7 @@ private:
     // WP-52b: the servo bodies (vessel part order of their parts) and part index -> servo index (-1)
     std::vector<ServoRec> servos_;
     std::vector<int> servoOfPart_;
+    std::vector<std::pair<int, const LaunchClamp*>> clamps_;  // WP-UE-02: the parts with a LaunchClamp
     std::vector<int> servoOfNode_;       // load-model node -> servo (-1: a part node)
     std::vector<int> nodeOfServo_;       // servo -> its load-model node (-1)
     std::vector<int> servoElement_;      // servo -> its element of the graph solve (-1)
