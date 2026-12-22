@@ -848,6 +848,14 @@ void UKspSimSubsystem::UpdatePartActors()
 	const double T0 = FPlatformTime::Seconds();
 	KspPartModel::Apply(PartInstances, Sim->Nodes());
 	NodeSeconds += FPlatformTime::Seconds() - T0;
+	// heat glow and highlight (KSP: MaterialColorUpdater and Part.Highlight write them to the part's renderers)
+	for (const FKspPartState& Part : Sim->Parts())
+	{
+		if (FKspPartInstance* Instance = PartInstances.Find(Part.Id))
+		{
+			KspPartModel::SetColours(*Instance, Part.TemperatureColor, Part.RimColor, Part.RimFalloff);
+		}
+	}
 }
 
 AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)

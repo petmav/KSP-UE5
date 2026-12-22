@@ -10,9 +10,12 @@
 #include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionDivide.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
+#include "Materials/MaterialExpressionPixelNormalWS.h"
 #include "Materials/MaterialExpressionDotProduct.h"
 #include "Materials/MaterialExpressionLinearInterpolate.h"
 #include "Materials/MaterialExpressionMultiply.h"
@@ -162,14 +165,83 @@ namespace
 	enum class EKind { Opaque, Masked, Translucent, Additive, Unlit, UnlitTranslucent };
 
 	/**
-	 * One master material. Parameters (set per part material by UKspPartAssets from the .mu material chunk):
+	 * The lighting of KSP's part shaders (KSP/Bumped Specular and its family), written anew from the formulas of the user's copy, in the
+	 * game's gamma space (x_g = the sRGB encoding of a sampled texture, colours as the .mu stores them):
+	 *   C = MainTex * Color (rgba), times the vertex colour where the game's shader uses it; N from BumpMap; L to the sun; H = (V + L) / |..|
+	 *   colour = C.rgb * (ambient + Lc * max(N.L, 0)) + pow(max(N.H, 0), Shininess * 128) * C.a * SpecColor * Lc
+	 *            + (pow(1 - sat(N.V), falloff) * RimColor.rgb * RimColor.a + Temperature.rgb * Temperature.a + Emissive) * opacity
+	 * Unreal adds light linearly, the game in gamma space: both the shadowed value (no sun term) and the lit one are computed here and
+	 * converted (gamma 1 = SunUnit of radiance). The shadowed one is emissive; the difference goes into BaseColor divided by the N.L
+	 * that Unreal's Lambert term multiplies it with, so a lit and an unshadowed pixel get the game's value and cast shadows still work.
+	 */
+	const TCHAR* PartShading = TEXT(
+		"float3 T = Tex <= 0.0031308 ? Tex * 12.92 : 1.055 * pow(max(Tex, 1e-7), 1 / 2.4) - 0.055;\n"
+		"float3 Te = Emi <= 0.0031308 ? Emi * 12.92 : 1.055 * pow(max(Emi, 1e-7), 1 / 2.4) - 0.055;\n"
+		"float3 Sm = SpecMapRgb <= 0.0031308 ? SpecMapRgb * 12.92 : 1.055 * pow(max(SpecMapRgb, 1e-7), 1 / 2.4) - 0.055;\n"
+		"float4 C = float4(T * Col.rgb, TexA * Col.a);\n"
+		"float3 Vc = lerp(float3(1, 1, 1), Vertex, VertexTint);\n"
+		"float Gloss = C.a * lerp(1, VertexA, VertexTint);\n"
+		"float3 Diff = C.rgb * Vc * (1 - Mapped * max(Sm.r, max(Sm.g, Sm.b)));\n"
+		"float3 n = normalize(Nrm);\n"
+		"float NV = saturate(dot(n, V));\n"
+		"float Fall = HighFalloff > 0 ? HighFalloff : RimFalloff;\n"
+		"float3 Em = pow(max(1 - NV, 1e-6), Fall) * Rim.rgb * Rim.a * RimGlow + Temp.rgb * Temp.a * HeatGlow\n"
+		"	+ Te * EmiColor.rgb * EmiColor.a + Sm * SpecTint * Mapped;\n"
+		"float Cover = C.a * Opacity;\n"
+		"float Facing = Fresnel > 0 ? pow(max(NV, 1e-6), Fresnel) : 1;\n"
+		"float Raw = dot(n, Sun.xyz);\n"
+		"float N = saturate(Raw);\n"
+		"float NH = saturate(dot(n, normalize(V + Sun.xyz)));\n"
+		"float Power = Shininess * 128, Amount = Gloss;\n"
+		"float3 Light = float3(N, N, N), Ambient = Diff;\n"
+		"if (Wrap > 0.5)\n"
+		"{\n"
+		"	Amount = TexA * Shininess; Power = Amount * 128;\n"
+		"	Diff = T; Ambient = T;\n"
+		"	Light = Raw * (1 - Col.rgb * 0.5) + Col.rgb * 0.5;\n"
+		"}\n"
+		"float3 Spec = Mapped > 0.5 ? float3(0, 0, 0) : pow(max(NH, 1e-6), Power) * Amount * SpecCol.rgb;\n"
+		"float LF = saturate(Sun.w / SunUnit);\n"
+		"float Lc = pow(max(LF, 1e-6), 1 / 2.2);\n"
+		"float3 A = pow(max(Amb.rgb, 0) / SunUnit, 1 / 2.2);\n"
+		"Em *= Masked > 0.5 ? Cover : Opacity;\n"
+		"float3 Base = min(Ambient * A + Em, 1);\n"
+		"float3 Lit = min(Base + Lc * (Diff * Light + ((Raw > 0.001) ? Spec : float3(0, 0, 0))), 1);\n"
+		"float3 E = pow(max(Base, 0), 2.2);\n"
+		"float3 L = pow(max(Lit, 0), 2.2);\n"
+		"float K = N * LF;\n"
+		"float3 Albedo;\n"
+		"if (Raw > 0.001 && LF > 1e-4)\n"
+		"{\n"
+		"	Albedo = max(L - E, 0) / max(K, 1e-4);\n"
+		"	Glow = (E + max(Albedo - 1, 0) * K) * SunUnit;\n"
+		"	Albedo = min(Albedo, 1);\n"
+		"}\n"
+		"else\n"
+		"{\n"
+		// the sun gives nothing here: other lights see the surface's own colour
+		"	Albedo = pow(max(Diff, 0), 2.2);\n"
+		"	Glow = (Wrap > 0.5 ? L : E) * SunUnit;\n"
+		"}\n"
+		"Alpha = Masked > 0.5 ? Cover : Facing * Cover + (Fresnel >= 0 ? max(Spec.r, max(Spec.g, Spec.b)) * (Raw > 0.001 ? 1 : 0) * SpecAlpha : 0);\n"
+		"float F0 = dot(Sm, float3(0.299, 0.587, 0.114));\n"
+		"Specular = Mapped * saturate(pow(F0, 2.2) / 0.08);\n"   // this engine's Specular 1 is a reflectance of 0.08
+		"Roughness = Mapped > 0.5 ? saturate(1 - Shininess) : 1;\n"
+		"return Albedo;");
+
+	/**
+	 * One master material. Parameters (set per part material by UKspPartAssets from the .mu material chunk; colours and factors are the
+	 * game's own numbers, gamma values):
 	 *   MainTex, MainTexST (scale xy, offset zw), Color           _MainTex with its tiling, _Color
 	 *   BumpMap                                                  _BumpMap in Unity's normal-map layout: x in alpha, y in green
-	 *   Emissive, EmissiveColor                                  _Emissive, _EmissiveColor (rgb scaled by its alpha)
-	 *   SpecLevel, Shininess                                     luminance of _SpecColor (0 for shaders without specular), _Shininess
-	 *   Cutoff, Opacity                                          _Cutoff (alpha test), _Opacity
-	 * KSP's shaders are Blinn-Phong in gamma space; this is a physically based stand-in with the same inputs (DESIGN open decision O7):
-	 * the gloss map is the alpha of _MainTex, as in KSP/Specular.
+	 *   Emissive, EmissiveColor                                  _Emissive, _EmissiveColor
+	 *   SpecColor (black: no highlight), Shininess               _SpecColor, _Shininess
+	 *   Cutoff, Opacity, Fresnel, RimFalloff                     _Cutoff (alpha test), _Opacity, _Fresnel, _RimFalloff
+	 *   VertexTint, Wrap, Mapped, SpecMap, SpecTint              what the shader does besides (see the rules in KspPartAssets)
+	 *   HeatGlow, RimGlow                                        0 for shaders without _TemperatureColor / _RimColor
+	 *   SpecAlpha                                                1: the highlight adds to the opacity (the transparent family)
+	 * Custom primitive data of a part's mesh components (UKspSimSubsystem): 0-3 _TemperatureColor, 4-7 _RimColor, 8 _RimFalloff of a
+	 * highlight (0: the material's). SunUnit is the radiance of the game's colour value 1 (SunLux / pi).
 	 */
 	UMaterial* MakeMaster(const TCHAR* Name, EKind Kind, UTexture2D* White, UTexture2D* Black, UTexture2D* FlatNormal, UMaterialParameterCollection* Collection)
 	{
@@ -184,34 +256,30 @@ namespace
 
 		UMaterialExpression* Main = G.Texture(TEXT("MainTex"), White, SAMPLERTYPE_Color, Uv);
 		UMaterialExpressionVectorParameter* Color = G.Vector(TEXT("Color"), FLinearColor::White);
-		UMaterialExpression* BaseColor = G.Mul(Main, PinRgb, Color, PinRgb);
-		UMaterialExpression* Alpha = G.Mul(G.Mul(Main, PinA, Color, PinA), 0, G.Scalar(TEXT("Opacity"), 1.0f), 0);
-
+		UMaterialExpression* Opacity = G.Scalar(TEXT("Opacity"), 1.0f);
+		UMaterialExpression* Alpha = G.Mul(G.Mul(Main, PinA, Color, PinA), 0, Opacity, 0);
 		UMaterialExpression* EmissiveTexture = G.Texture(TEXT("Emissive"), Black, SAMPLERTYPE_Color, Uv);
 		UMaterialExpressionVectorParameter* EmissiveColor = G.Vector(TEXT("EmissiveColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
-		UMaterialExpression* Emissive = G.Mul(G.Mul(EmissiveTexture, PinRgb, EmissiveColor, PinRgb), 0, EmissiveColor, PinA);
+		UMaterialExpression* MaskValue = Alpha;
 
 		if (bUnlit)
 		{
 			Material->SetShadingModel(MSM_Unlit);
+			auto Linear = [&G](UMaterialExpression* Colour) -> UMaterialExpression*
+			{
+				UMaterialExpressionPower* P = G.Add<UMaterialExpressionPower>();
+				P->Base.Connect(PinRgb, Colour);
+				P->Exponent.Connect(0, G.Constant(2.2f));
+				return P;
+			};
+			UMaterialExpression* BaseColor = G.Mul(Main, PinRgb, Linear(Color), 0);
+			UMaterialExpression* Emissive = G.Mul(G.Mul(EmissiveTexture, PinRgb, Linear(EmissiveColor), 0), 0, EmissiveColor, PinA);
 			// an additive surface adds its colour scaled by its alpha
 			UMaterialExpression* Lit = Kind == EKind::Additive ? G.Mul(BaseColor, 0, Alpha, 0) : BaseColor;
 			Out->EmissiveColor.Connect(0, G.Sum(Lit, 0, Emissive, 0));
 		}
 		else
 		{
-			Out->BaseColor.Connect(0, BaseColor);
-			// the flat ambient light of the scene (KSP: RenderSettings.ambientLight), a scene-wide value
-			UMaterialExpressionCollectionParameter* Ambient = G.Add<UMaterialExpressionCollectionParameter>();
-			Ambient->Collection = Collection;
-			Ambient->ParameterName = TEXT("Ambient");
-			Ambient->ParameterId = Collection->GetParameterId(TEXT("Ambient"));
-			UMaterialExpressionComponentMask* AmbientRgb = G.Add<UMaterialExpressionComponentMask>();   // the parameter is a float4
-			AmbientRgb->Input.Connect(0, Ambient);
-			AmbientRgb->R = AmbientRgb->G = AmbientRgb->B = true;
-			AmbientRgb->A = false;
-			Out->EmissiveColor.Connect(0, G.Sum(Emissive, 0, G.Mul(BaseColor, 0, AmbientRgb, 0), 0));
-
 			// normal = (a, g) * 2 - 1, z rebuilt
 			UMaterialExpression* Bump = G.Texture(TEXT("BumpMap"), FlatNormal, SAMPLERTYPE_LinearColor, Uv);
 			UMaterialExpression* Xy = G.Sub(G.Mul(G.Append(Bump, PinA, Bump, PinG), 0, G.Constant(2.0f), 0), 0, G.Constant(1.0f), 0);
@@ -226,12 +294,91 @@ namespace
 			Z->Input.Connect(0, Saturate);
 			Out->Normal.Connect(0, G.Append(Xy, 0, Z, 0));
 
-			Out->Specular.Connect(0, G.Mul(G.Mul(G.Scalar(TEXT("SpecLevel"), 0.0f), 0, Main, PinA), 0, G.Constant(0.5f), 0));
-			UMaterialExpressionLinearInterpolate* Roughness = G.Add<UMaterialExpressionLinearInterpolate>();
-			Roughness->A.Connect(0, G.Constant(0.9f));
-			Roughness->B.Connect(0, G.Constant(0.3f));
-			Roughness->Alpha.Connect(0, G.Scalar(TEXT("Shininess"), 0.4f));
-			Out->Roughness.Connect(0, Roughness);
+			UMaterialExpressionCustom* Code = G.Add<UMaterialExpressionCustom>();
+			Code->OutputType = CMOT_Float3;
+			Code->Code = PartShading;
+			Code->Inputs.Reset();
+			for (const TPair<const TCHAR*, ECustomMaterialOutputType>& Extra : { TPair<const TCHAR*, ECustomMaterialOutputType>(TEXT("Glow"), CMOT_Float3),
+				TPair<const TCHAR*, ECustomMaterialOutputType>(TEXT("Alpha"), CMOT_Float1), TPair<const TCHAR*, ECustomMaterialOutputType>(TEXT("Specular"), CMOT_Float1),
+				TPair<const TCHAR*, ECustomMaterialOutputType>(TEXT("Roughness"), CMOT_Float1) })
+			{
+				FCustomOutput& Output = Code->AdditionalOutputs.AddDefaulted_GetRef();
+				Output.OutputName = Extra.Key;
+				Output.OutputType = Extra.Value;
+			}
+			Code->RebuildOutputs();
+			auto In = [Code](const TCHAR* InputName, UMaterialExpression* From, int32 Pin = 0)
+			{
+				FCustomInput& Input = Code->Inputs.AddDefaulted_GetRef();
+				Input.InputName = InputName;
+				Input.Input.Connect(Pin, From);
+			};
+			// a vector parameter's pin 5 is all four numbers
+			constexpr int32 PinRgba = 5;
+			In(TEXT("Tex"), Main, PinRgb);
+			In(TEXT("TexA"), Main, PinA);
+			In(TEXT("Col"), Color, PinRgba);
+			UMaterialExpression* Vertex = G.Add<UMaterialExpressionVertexColor>();
+			In(TEXT("Vertex"), Vertex, PinRgb);
+			In(TEXT("VertexA"), Vertex, PinA);
+			In(TEXT("Emi"), EmissiveTexture, PinRgb);
+			In(TEXT("EmiColor"), EmissiveColor, PinRgba);
+			UMaterialExpression* SpecMap = G.Texture(TEXT("SpecMap"), Black, SAMPLERTYPE_Color, Uv);
+			In(TEXT("SpecMapRgb"), SpecMap, PinRgb);
+			In(TEXT("SpecCol"), G.Vector(TEXT("SpecColor"), FLinearColor(0.0f, 0.0f, 0.0f, 1.0f)), PinRgba);
+			In(TEXT("Shininess"), G.Scalar(TEXT("Shininess"), 0.4f));
+			In(TEXT("Opacity"), Opacity);
+			In(TEXT("Fresnel"), G.Scalar(TEXT("Fresnel"), 0.0f));
+			In(TEXT("RimFalloff"), G.Scalar(TEXT("RimFalloff"), 0.1f));
+			In(TEXT("VertexTint"), G.Scalar(TEXT("VertexTint"), 0.0f));
+			In(TEXT("Wrap"), G.Scalar(TEXT("Wrap"), 0.0f));
+			In(TEXT("Mapped"), G.Scalar(TEXT("Mapped"), 0.0f));
+			In(TEXT("SpecTint"), G.Scalar(TEXT("SpecTint"), 0.05f));
+			In(TEXT("HeatGlow"), G.Scalar(TEXT("HeatGlow"), 1.0f));
+			In(TEXT("RimGlow"), G.Scalar(TEXT("RimGlow"), 1.0f));
+			In(TEXT("SpecAlpha"), G.Scalar(TEXT("SpecAlpha"), 0.0f));
+			In(TEXT("Masked"), G.Constant(Kind == EKind::Masked ? 1.0f : 0.0f));
+			In(TEXT("SunUnit"), G.Scalar(TEXT("SunUnit"), 10.0f / UE_PI));
+			auto Primitive = [&G](const TCHAR* ParameterName, int32 Index)
+			{
+				UMaterialExpressionVectorParameter* P = G.Vector(ParameterName, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
+				P->bUseCustomPrimitiveData = true;
+				P->PrimitiveDataIndex = uint8(Index);
+				return P;
+			};
+			In(TEXT("Temp"), Primitive(TEXT("TemperatureColor"), 0), PinRgba);
+			In(TEXT("Rim"), Primitive(TEXT("RimColor"), 4), PinRgba);
+			UMaterialExpressionScalarParameter* HighFalloff = G.Add<UMaterialExpressionScalarParameter>();
+			HighFalloff->ParameterName = TEXT("HighlightFalloff");
+			HighFalloff->DefaultValue = 0.0f;
+			HighFalloff->bUseCustomPrimitiveData = true;
+			HighFalloff->PrimitiveDataIndex = 8;
+			In(TEXT("HighFalloff"), HighFalloff);
+			UMaterialExpressionCollectionParameter* Ambient = G.Add<UMaterialExpressionCollectionParameter>();
+			Ambient->Collection = Collection;
+			Ambient->ParameterName = TEXT("Ambient");
+			Ambient->ParameterId = Collection->GetParameterId(TEXT("Ambient"));
+			In(TEXT("Amb"), Ambient);
+			UMaterialExpressionCollectionParameter* Sun = G.Add<UMaterialExpressionCollectionParameter>();
+			Sun->Collection = Collection;
+			Sun->ParameterName = TEXT("Sun");
+			Sun->ParameterId = Collection->GetParameterId(TEXT("Sun"));
+			In(TEXT("Sun"), Sun);
+			In(TEXT("Nrm"), G.Add<UMaterialExpressionPixelNormalWS>());
+			In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
+			Out->BaseColor.Connect(0, Code);
+			Out->EmissiveColor.Connect(1, Code);
+			Out->Specular.Connect(3, Code);
+			Out->Roughness.Connect(4, Code);
+			MaskValue = G.Add<UMaterialExpressionComponentMask>();
+			UMaterialExpressionComponentMask* CoverOf = Cast<UMaterialExpressionComponentMask>(MaskValue);
+			CoverOf->Input.Connect(2, Code);
+			CoverOf->R = true;
+			Alpha = CoverOf;
+			if (Kind == EKind::Translucent)
+			{
+				Material->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+			}
 		}
 
 		switch (Kind)
@@ -239,8 +386,8 @@ namespace
 		case EKind::Masked:
 			Material->BlendMode = BLEND_Masked;
 			Material->OpacityMaskClipValue = 0.5f;
-			// drawn where alpha > Cutoff
-			Out->OpacityMask.Connect(0, G.Sum(G.Sub(Main, PinA, G.Scalar(TEXT("Cutoff"), 0.5f), 0), 0, G.Constant(0.5f), 0));
+			// drawn where opacity * the texture's alpha > Cutoff (KSP/Alpha/Cutoff)
+			Out->OpacityMask.Connect(0, G.Sum(G.Sub(MaskValue, 0, G.Scalar(TEXT("Cutoff"), 0.5f), 0), 0, G.Constant(0.5f), 0));
 			break;
 		case EKind::Translucent:
 		case EKind::UnlitTranslucent:
