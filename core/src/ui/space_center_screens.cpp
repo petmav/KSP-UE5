@@ -364,7 +364,7 @@ std::vector<RDNodeView> RDNodes(const std::string& search) {
         v.lineFrom = n.lineFrom;
         v.lineTo = n.lineTo;
         v.partsTotal = Visible(n.tech.partsAssigned);
-        // RDNode.cs:418 PartsNotUnlocked
+        // PartsNotUnlocked (RDNode.cs:418-422)
         v.partsNotUnlocked = std::max(0, Visible(n.tech.partsAssigned) - Visible(n.tech.partsPurchased));
         for (const AvailablePart* p : n.tech.partsAssigned) v.searchHit = v.searchHit || SearchHit(*p, search, terms);
         out.push_back(std::move(v));
@@ -559,7 +559,7 @@ CrewRow Row(CrewList list, const KerbalRoster::PCM& pcm) {
     CrewRow r;
     r.list = list;
     r.name = pcm->name().value_or("");
-    // CrewListItem.cs:173 SetXP: the trait is created when missing
+    // CrewListItem.cs:177 SetExperienceTrait (in SetXP): the trait is created when missing
     if (!pcm->experienceTrait) KerbalRoster::SetExperienceTrait(*pcm);
     if (pcm->experienceTrait) r.trait = Localizer::Format(pcm->experienceTrait->Title());
     r.type = static_cast<int>(pcm->type());

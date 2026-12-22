@@ -964,7 +964,7 @@ std::string CurrencyExchanger::GetDescription() {
                               Localizer::Format("#autoLOC_303823")});
 }
 
-// Strategy.cs:459 GetEffectText (KSPRichTextUtil.cs:3 / :13 for the dates)
+// Strategy.cs:100 Effect -> :459 GetEffectText (KSPRichTextUtil.cs:3 / :13 for the dates)
 std::string Strategy::Effect() {
     const std::string params = "<b><color=#BEC2AE>";  // RichTextUtil.cs:15 colorParams
     auto param = [&](const std::string& title, const std::string& value) { return params + title + ":</color></b> " + value + "\n\n"; };

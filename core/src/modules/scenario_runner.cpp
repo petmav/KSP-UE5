@@ -59,7 +59,7 @@ ScenarioRunner::~ScenarioRunner() {
     if (instance_ == this) instance_ = nullptr;
 }
 
-// ScenarioRunner.cs:39
+// ScenarioRunner.cs:35
 void ScenarioRunner::OnGameSceneLoadRequested(GameScenes) {
     // a destroyed MonoBehaviour compares equal to null (WP-46a: the protos must not keep the pointer)
     for (auto& p : protoModules_) p->moduleRef = nullptr;

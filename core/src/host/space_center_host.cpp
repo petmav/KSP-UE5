@@ -261,7 +261,7 @@ void SpaceCenterHost::Start(Game& game, CoroutineScheduler& scheduler, const std
     // the roster fills its applicant list from the name tables: without them it is left as the save has it
     m.crewNames = m.CrewNames();
     if (game.CrewRoster && m.crewNames) game.CrewRoster->Init(game);
-    // Game.cs:539 Load: the scene's ScenarioRunner takes the game's scenario modules (the flight state's vessels are not made: the
+    // What Game.Load does for the modules (Game.cs:560): the scene's ScenarioRunner takes the game's scenario modules (the flight state's vessels are not made: the
     // screens read the ProtoVessels)
     ScenarioRunner::SetProtoModules(game.scenarios);
     // the MonoBehaviour Start of the modules, which Unity calls before the first frame
