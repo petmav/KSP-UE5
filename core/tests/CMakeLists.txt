@@ -3,6 +3,7 @@ set(KSP_LOAD_LOG "${PROJECT_SOURCE_DIR}/testdata/logs/ksp-capture-capture2-final
 # ---- unit tests (doctest) -------------------------------------------------------------------------------------------
 add_executable(kspcore_tests
     test_main.cpp
+    test_flight_panels.cpp
     test_dotnet_number.cpp
     test_dotnet_text.cpp
     test_math.cpp
@@ -279,6 +280,15 @@ add_test(NAME capi.camera
          COMMAND capi_camera ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_camera_work}/ksp/saves
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.camera PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-02: staging, UI hover, gauges, map key, delta-v, maneuver nodes and conic patches of the game host through the pure-C ABI
+add_executable(capi_host capi/capi_host.c)
+target_include_directories(capi_host PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_host PRIVATE kspcore)
+set(_host_work ${CMAKE_CURRENT_BINARY_DIR}/capi_host_work)
+add_test(NAME capi.host
+         COMMAND capi_host ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_host_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue02_kerbal_x_stages.csv)
+set_tests_properties(capi.host PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
 # against the C++ view-models bit for bit
 add_executable(capi_view capi/capi_view.c capi/hud_probe.cpp)

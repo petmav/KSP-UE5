@@ -6,7 +6,8 @@
  * kspcore_scene_loaded or kspcore_sim_destroy. Reading a view never changes the simulation. The getters answer NULL without a sim or a
  * game (kspcore_last_error); without a flight scene (or before its first frame) the struct is returned with valid = 0.
  *
- * Positions and rotations are in KSP's UI space for the navball (unit-ball local positions, x / y / z, quaternions x, y, z, w) and in
+ * Positions and rotations are in KSP's UI space for the navball (NavBall units, the ball's radius 112 = NavBall.vectorUnitScale; x / y / z,
+ * quaternions x, y, z, w) and in
  * the dominant body frame of the snapshot (world metres minus the dominant body's position, core's world axes) for the orbit lines.
  * Strings are UTF-8, NUL terminated, truncated at a character boundary when they do not fit.
  *
@@ -32,6 +33,9 @@ extern "C" {
 
 #define KSPCORE_CMD_CYCLE_SPEED_MODE 48 /* the click on the speed readout: SpeedDisplay.OnChangeMode -> FlightGlobals.CycleSpeedModes */
 #define KSPCORE_CMD_ALTIMETER_MODE 49   /* AltitudeTumbler.ChangeAltimeterMode (ASL <-> AGL) */
+#define KSPCORE_CMD_MANEUVER_ADD 51    /* d0: UT (PatchedConicSolver.AddManeuverNode); only while the solver is attached */
+#define KSPCORE_CMD_MANEUVER_SET_DV 52 /* i0: node index, i1: 0 radial / 1 normal / 2 prograde, d0: m/s (ManeuverNode.OnGizmoUpdated) */
+#define KSPCORE_CMD_MANEUVER_REMOVE 53 /* i0: node index (ManeuverNode.RemoveSelf) */
 #define KSPCORE_CMD_RESOURCE_MODE 50    /* the resource panel's options button: vessel totals <-> current stage (ResourceDisplay.cs:465) */
 
 /* ---- navball (NavBall.cs, NavBallBurnVector.cs) ------------------------------------------------------------------------------ */
@@ -159,6 +163,12 @@ typedef struct kspcore_staging_stage {
     int32_t inverse_stage;      /* the number of the stage */
     uint32_t first_icon;        /* range into kspcore_staging_view.icons, in the stack's order */
     uint32_t icon_count;
+    /* Appended (WP-UE-02): DeltaVStageInfo of VesselDeltaV.GetStage(inverse_stage); all zero while has_delta_v is 0. */
+    uint8_t has_delta_v;        /* the calculations are ready and have this stage */
+    float dv_vac, dv_asl, dv_actual;    /* m/s (deltaVinVac, deltaVatASL, deltaVActual) */
+    float twr_vac, twr_asl, twr_actual;
+    float start_mass, end_mass; /* t */
+    double burn_time;           /* s (stageBurnTime) */
 } kspcore_staging_stage;
 
 typedef struct kspcore_staging_view {
@@ -169,7 +179,64 @@ typedef struct kspcore_staging_view {
     const kspcore_staging_stage* stages; /* in StageManager.Stages order (index = stage number; stage 0 is the bottom of the stack) */
     uint32_t icon_count;
     const kspcore_staging_icon* icons;
+    /* Appended (WP-UE-02): the vessel totals of VesselDeltaV. */
+    uint8_t delta_v_ready;      /* VesselDeltaV.IsReady */
+    double total_dv_vac, total_dv_asl, total_dv_actual; /* m/s */
+    double total_burn_time;     /* s */
 } kspcore_staging_view;
+
+/* ---- throttle and G gauges, SAS and RCS (ThrottleGauge.cs, GeeGauge.cs, VesselAutopilotUI.cs) --------------------------------- */
+
+/* The gauge needles' ranges are prefab values that are not extracted: the fields are the values the gauges receive, unclamped.
+ * The three masks are indexed by VesselAutopilot.AutopilotMode (bit 0 StabilityAssist .. bit 9 Maneuver), the KSPCORE_CMD_SAS_MODE
+ * values. A click (the command) reaches a mode only while sas_ui_visible and its bits in sas_shown and sas_usable are set. */
+typedef struct kspcore_flight_view {
+    uint32_t struct_size;
+    uint8_t valid;
+    float throttle;        /* FlightCtrlState.mainThrottle of the active vessel */
+    double g_force;        /* Vessel.geeForce */
+    uint8_t sas_enabled;   /* ActionGroups[SAS] */
+    uint8_t rcs_enabled;   /* ActionGroups[RCS] */
+    uint8_t sas_ui_visible;
+    int32_t sas_mode;      /* VesselAutopilot.Mode */
+    uint32_t sas_shown;    /* the button exists for the pilot / probe core */
+    uint32_t sas_usable;   /* and can be set now (a target, a maneuver node ...) */
+    uint32_t sas_lit;
+} kspcore_flight_view;
+
+/* ---- patched conics and maneuver nodes (PatchedConicRenderer.cs, PatchRendering.cs) ------------------------------------------- */
+
+#define KSPCORE_PATCH_NODE_AP 1
+#define KSPCORE_PATCH_NODE_PE 2
+#define KSPCORE_PATCH_NODE_END 4      /* SOI encounter / escape: end */
+#define KSPCORE_PATCH_NODE_REF_BODY 8
+
+typedef struct kspcore_patch_view {
+    uint32_t struct_size;
+    int32_t index;            /* position in the solver's patches (flight_plan 0) or flight plan */
+    uint8_t flight_plan;      /* 1: after a maneuver node (dotted line) */
+    uint8_t visible;
+    int32_t color_index;      /* MapView.PatchColors index (the colours are prefab values that are not extracted) */
+    int32_t reference_body_id;
+    int32_t next_body_id;     /* the next patch's body for an encounter / escape, else -1 */
+    int32_t start_transition; /* Orbit.PatchTransitionType: INITIAL 0, FINAL 1, ENCOUNTER 2, ESCAPE 3, MANEUVER 4, IMPACT 5 */
+    int32_t end_transition;
+    int32_t relativity;       /* PatchRendering.RelativityMode */
+    double start_ut, end_ut;
+    uint32_t point_count;
+    const double* points;     /* 3 per point, dominant body frame, metres */
+    double ap[3], pe[3], start[3], end[3], ref_body[3];
+    uint32_t nodes_visible;   /* KSPCORE_PATCH_NODE_* */
+    char ap_caption[96], pe_caption[96], end_caption[96], ref_body_caption[96]; /* header and time line, '\n' between */
+} kspcore_patch_view;
+
+typedef struct kspcore_maneuver_view {
+    uint32_t struct_size;
+    double ut;
+    double delta_v[3];        /* radial, normal, prograde (ManeuverNode.DeltaV) */
+    double burn_dv;           /* |GetBurnVector| */
+    double time_to;           /* ut - now */
+} kspcore_maneuver_view;
 
 /* ---- resource panel (ResourceDisplay.cs, ResourceItem.cs) --------------------------------------------------------------------- */
 
@@ -202,6 +269,15 @@ const kspcore_staging_view* kspcore_view_staging(const kspcore_sim* sim);
 
 /* The rows of the resource panel in its list order. Returns the count and sets *out (NULL when the count is 0). */
 uint32_t kspcore_view_resources(const kspcore_sim* sim, const kspcore_resource_row** out);
+
+const kspcore_flight_view* kspcore_view_flight(const kspcore_sim* sim);
+
+/* The active vessel's conic patches and flight plan while the map is shown (empty otherwise). While there are patches KSP draws them
+ * instead of the vessel's orbit line: patch 0 is the current orbit. */
+uint32_t kspcore_view_patches(const kspcore_sim* sim, const kspcore_patch_view** out);
+
+/* The maneuver nodes, by time. */
+uint32_t kspcore_view_maneuvers(const kspcore_sim* sim, const kspcore_maneuver_view** out);
 
 #ifdef __cplusplus
 }

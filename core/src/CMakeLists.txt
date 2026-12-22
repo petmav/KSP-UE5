@@ -403,6 +403,8 @@ add_library(kspcore STATIC
     vessel/delta_v_engine_info.cpp
     vessel/delta_v_stage_info.cpp
     vessel/vessel_delta_v.cpp
+    vessel/vessel_delta_v_flight.cpp
+    ui/flight_panels.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp

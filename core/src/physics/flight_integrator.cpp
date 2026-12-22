@@ -1,5 +1,6 @@
 // WP-20d: FlightIntegrator over the rigid bodies; see include/ksp/physics/flight_integrator.hpp. C# paths are relative to
 // decompiled/KSP-Decompiled/Assembly-CSharp/.
+#include "ksp/parts/compound_part.hpp"
 #include "ksp/physics/flight_integrator.hpp"
 
 #include <algorithm>
@@ -88,7 +89,11 @@ void StartVesselInFlight(Vessel& vessel) {
     const std::optional<VesselSituations> situation(vessel.situation);
     for (Part* p : fresh) p->ModulesOnStart(p->GetModuleStartState(false, true, situation));  // Part.cs:1727
     StartPartsInFlight(vessel);
-    for (Part* p : fresh) p->ModulesOnStartFinished(p->GetModuleStartState(false, true, situation));  // Part.cs:1945
+    for (Part* p : fresh) {
+        // Part.cs:1943 onStartComplete (CompoundPart.cs:169: struts and fuel lines take their targets), then :1945
+        if (auto* compound = dynamic_cast<CompoundPart*>(p)) compound->OnStartComplete();
+        p->ModulesOnStartFinished(p->GetModuleStartState(false, true, situation));
+    }
     for (Part* p : fresh)
         for (size_t i = 0; i < p->Modules().Count(); ++i)
             if (auto* j = dynamic_cast<ModuleJettison*>(p->Modules().GetModule(i))) j->LateUpdate();

@@ -8,6 +8,7 @@
 #include "ksp/save/ship_construct.hpp"
 #include "ksp/staging/stage_manager.hpp"
 #include "ksp/core/coroutine_host.hpp"
+#include "ksp/core/unity_time.hpp"
 #include "ksp/vessel/delta_v.hpp"
 #include "ksp/vessel/vessel.hpp"
 
@@ -214,7 +215,7 @@ void DeltaVEngineStageSet::RemoveInvalidEnginesWorkingSet() {
 // VesselDeltaV.cs
 // ============================================================================================================================
 
-VesselDeltaV::~VesselDeltaV() = default;
+VesselDeltaV::~VesselDeltaV() { UnsubscribeFlight(); }
 
 // VesselDeltaV.cs:154 Create(Vessel)
 std::unique_ptr<VesselDeltaV> VesselDeltaV::Create(Vessel* vesselRef) {
@@ -567,6 +568,7 @@ Enumerator VesselDeltaV::RunCalculationsCoroutine() {
         co_yield YieldInstruction::Null();  // :920
     }
     ResetSimulationResources();
+    flightLastFullUpdateTime_ = Time::time;  // :933
     if (useMultipleInfoLists) {
         engineStageSet->operatingIndex = engineStageSet->workingIndex;
         engineStageSet->flightSceneOperatingIndex = engineStageSet->operatingIndex;
@@ -583,6 +585,7 @@ Enumerator VesselDeltaV::RunCalculationsCoroutine() {
 
 // VesselDeltaV.cs:943
 void VesselDeltaV::SimulateFlightScene() {
+    flightLastStageUpdateTime_ = Time::time;  // :945
     if (StageManager::StageCount() <= 0) return;
     updateFlightScene_ = true;
     if (useMultipleInfoLists) {

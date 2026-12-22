@@ -2,16 +2,21 @@
 #include "ksp/ui/hud_host.hpp"
 
 #include "ksp/celestial/celestial_body.hpp"
+#include "ksp/cameras/planetarium_camera.hpp"
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/celestial/planetarium.hpp"
 #include "ksp/core/unity_time.hpp"
 #include "ksp/input/input_device.hpp"
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
+#include "ksp/orbit/patched_conic_solver.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/resources/part_resource_library.hpp"
 #include "ksp/resources/part_resource_list.hpp"
 #include "ksp/resources/part_set.hpp"
 #include "ksp/staging/stage_manager.hpp"
+#include "ksp/vessel/action_group_list.hpp"
+#include "ksp/vessel/delta_v.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_view.h"
@@ -31,6 +36,9 @@ void ResetScene(HudState& h) {
     h.messages.DestroyMessages();
     h.orbits.clear();
     h.staging = StagingState{};
+    h.status = FlightStatus{};
+    h.patches.clear();
+    h.maneuvers.clear();
     h.resources = KSP::UI::Screens::ResourceDisplay{};
     h.resourceListKey.clear();
     h.lastRealTime = InputEnvironment::realtimeSinceStartup;
@@ -104,9 +112,29 @@ void BuildStaging(HudState& h) {
     if (sm == nullptr) return;
     h.staging.valid = true;
     h.staging.currentStage = StageManager::CurrentStage();
+    VesselDeltaV* dv = Sources().deltaV;
+    if (dv != nullptr && dv->IsReady()) {
+        h.staging.deltaVReady = true;
+        h.staging.totalDvVac = dv->TotalDeltaVVac();
+        h.staging.totalDvAsl = dv->TotalDeltaVASL();
+        h.staging.totalDvActual = dv->TotalDeltaVActual();
+        h.staging.totalBurnTime = dv->TotalBurnTime();
+    }
     for (StageGroup* g : sm->Stages()) {
         StagingStageState s;
         s.inverseStage = g->inverseStageIndex;
+        if (const DeltaVStageInfo* i = dv != nullptr && dv->IsReady() ? dv->GetStage(g->inverseStageIndex) : nullptr) {
+            s.hasDeltaV = true;
+            s.dvVac = i->deltaVinVac;
+            s.dvAsl = i->deltaVatASL;
+            s.dvActual = i->deltaVActual;
+            s.twrVac = i->TWRVac;
+            s.twrAsl = i->TWRASL;
+            s.twrActual = i->TWRActual;
+            s.startMass = i->startMass;
+            s.endMass = i->endMass;
+            s.burnTime = i->stageBurnTime;
+        }
         for (const StageIcon* i : g->Icons()) {
             if (i == nullptr || i->part == nullptr) continue;
             StagingIconState o;
@@ -122,6 +150,50 @@ void BuildStaging(HudState& h) {
         }
         h.staging.stages.push_back(std::move(s));
     }
+}
+
+// ThrottleGauge.cs / GeeGauge.cs LateUpdate (the EVA jetpack's throttle lamp has no hosted kerbal), and the SAS button column
+void BuildStatus(HudState& h) {
+    h.status = FlightStatus{};
+    Vessel* v = FlightGlobals::ActiveVessel;
+    if (v == nullptr) return;
+    h.status.throttle = v->ctrlState.mainThrottle;
+    h.status.gForce = v->geeForce;
+    h.status.sas = v->ActionGroups()[KSPActionGroup::SAS];
+    h.status.rcs = v->ActionGroups()[KSPActionGroup::RCS];
+    h.status.sasMode = static_cast<int>(v->Autopilot().Mode());
+    if (const VesselAutopilotUI* ui = VesselAutopilotUI::Instance) {
+        h.status.sasUiVisible = ui->uiIsActive;
+        for (int i = 0; i < VesselAutopilotUI::kButtons; i++) {
+            const VesselAutopilotUI::Button& b = ui->modeButtons[static_cast<size_t>(i)];
+            if (b.shown) h.status.sasShown |= 1u << i;
+            if (b.shown && b.interactable) h.status.sasUsable |= 1u << i;
+            if (b.shown && b.state) h.status.sasLit |= 1u << i;
+        }
+    }
+}
+
+// The map's conics (PatchedConicRenderer.LateUpdate draws nothing but the node UI outside the map) and the maneuver nodes
+void BuildConics(HudState& h, const kspcore_snapshot_view& s) {
+    h.patches.clear();
+    h.maneuvers.clear();
+    Vessel* v = FlightGlobals::ActiveVessel;
+    if (v == nullptr || v->patchedConicSolver == nullptr || v->orbitDriver == nullptr || v->orbitDriver->orbit == nullptr) return;
+    PatchedConicSolver& solver = *v->patchedConicSolver;
+    h.maneuvers = BuildManeuvers(solver, v->orbit());
+    // PatchedConicRenderer.cs:92, :123
+    if (s.camera.map_valid == 0 || Planetarium::Pause() || Time::timeScale == 0.0f || v->orbitDriver->updateMode == OrbitDriver::UpdateMode::IDLE ||
+        v->LandedOrSplashed())
+        return;
+    const CelestialBody* focus = nullptr;
+    if (const PlanetariumCamera* cam = PlanetariumCamera::fetch; cam != nullptr && cam->target != nullptr)
+        focus = cam->target->celestialBody != nullptr ? cam->target->celestialBody
+                : cam->target->vessel != nullptr ? cam->target->vessel->mainBody()
+                                                 : nullptr;
+    Vector3d centre;
+    for (const CelestialBody* b : FlightGlobals::Bodies())
+        if (b->flightGlobalsIndex == s.frame.dominant_body_id) centre = b->position;
+    h.patches = BuildPatches(solver, v->orbit(), focus, centre);
 }
 
 // The panel's live reads: ResourceDisplay.cs:301-376 (which parts) and ResourceItem.cs:92-135 (the sums). KSP runs ResourceItem's
@@ -189,6 +261,11 @@ void UpdateResources(HudState& h, const kspcore_snapshot_view& s) {
 
 const HudState& Hud() { return State(); }
 
+FlightSources& Sources() {
+    static FlightSources sources;
+    return sources;
+}
+
 void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
     HudState& h = State();
     const float now = InputEnvironment::realtimeSinceStartup;
@@ -209,6 +286,8 @@ void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
     h.lastRealTime = now;
     BuildOrbits(h, s);
     BuildStaging(h);
+    BuildStatus(h);
+    BuildConics(h, s);
     UpdateResources(h, s);
     h.valid = true;
 }

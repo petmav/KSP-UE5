@@ -45,6 +45,8 @@ public:
     virtual Part* RootPart() = 0;                      // EditorLogic.RootPart / FlightGlobals.ActiveVessel.rootPart
     virtual Vessel* ActiveVessel() { return nullptr; }  // FlightGlobals.ActiveVessel (flight scene)
     virtual Part* SelectedPart() { return nullptr; }    // EditorLogic.SelectedPart
+    // Time.frameCount for Tick(): a coroutine that yielded in this frame resumes in a later one. -1 = the caller ticks between frames.
+    virtual int FrameCount() const { return -1; }
 };
 
 // Flight scene over FlightRegistry::ActiveVessel
@@ -215,6 +217,8 @@ public:
     void UpdateStageGroups(bool seqOverride = true);     // :1193
     // Unity frame / coroutine stand-ins: one frame of `dt` seconds advances the SortIcons coroutine (3 frames after the last request)
     // and the cooldownSeparation wait (:1308)
+    // Call once per frame where Unity resumes `yield return null` (after every Update). A wait started in the current frame of the
+    // host (IStagingHost::FrameCount) is not advanced.
     void Tick(double dt = 0.0);
     void FlushSort();                                    // Tick() until the pending SortIcons ran
     bool SortPending() const { return sortRoutine_; }
@@ -252,6 +256,7 @@ private:
     int GetParachuteStageIndex(int currentIndex);        // :637
     void SortIconsSequence(Part* p, bool switchingVessels, bool deleteManualStages);  // :1160
     void UpdateStageGroup(StageGroup* group, int index, bool seqOverride = true);     // :1202
+    void AdvanceSort();                                                               // :1150, one resume of the coroutine
     std::vector<StageIcon*> AddPartsWithStageiconsToListRecursive(Part* part);        // :1376
     void AddPartsWithStageiconsToListRecursive(std::vector<StageIcon*>& partsWithIcons, Part* part);  // :1383
     StageGroup* NewStageGroup();
@@ -275,6 +280,7 @@ private:
     Part* pendingPart_ = nullptr;                           // coroutine arguments
     bool pendingSwitching_ = false, pendingDeleteManual_ = false;
     double cooldown_ = 0.0;
+    int sortYieldFrame_ = -1, cooldownFrame_ = -1;          // the host frame the two waits started in
     std::vector<std::function<void()>> subscriptions_;       // removal closures run by ~StageManager
     friend class FlightStagingHost;
 };

@@ -29,6 +29,7 @@
 
 #include "ksp/core/coroutine.hpp"
 #include "ksp/core/timing_manager.hpp"
+#include "ksp/events/game_events.hpp"
 #include "ksp/math/mathfx.hpp"
 #include "ksp/modules/module_engines.hpp"
 #include "ksp/parts/part.hpp"
@@ -457,6 +458,11 @@ public:
     void SimulateFlightScene();                                      // :943
     void SimulateLastStage(bool recalcVesselTotals = true);          // :982
 
+    // ---- the flight scene's instance (vessel_delta_v_flight.cpp): the MonoBehaviour messages and GameEvents of Mode::Vessel --------
+    void StartFlight();                                              // :187 Start and its subscriptions, :283 OnDestroy undoes them
+    void FlightFixedUpdate(CoroutineScheduler& scheduler, int owner);  // :234
+    void FlightUpdate(CoroutineScheduler& scheduler, int owner);       // :239
+
 private:
     enum class PartStageComparisonOperator { LessThan, NotEqual, Equal };
     VesselDeltaV() = default;
@@ -476,6 +482,31 @@ private:
     bool resetPartCaches_ = false;
     int runCount_ = 0;
     int frames_ = 3;                                    // :82
+    double vesselEventDelayTime_ = 0.0;                 // :98, Time.time of the event that delays the next run
+    double flightLastFullUpdateTime_ = 0.0, flightLastStageUpdateTime_ = 0.0;  // :100, :102
+    bool flightSubscribed_ = false;
+
+    void CheckFlightDirtyAndRun(CoroutineScheduler& scheduler, int owner);  // :247
+    void StartDelayedRun(CoroutineScheduler& scheduler, int owner);         // :264
+    bool IsActiveVesselDv() const;
+    void UnsubscribeFlight();
+    void OnSOIChanged(events::GameEvents::HostedFromToAction<Vessel*, CelestialBody*> data);      // :313
+    void OnStagingSeparationIndices();                                        // :321
+    void OnGUIStageSequenceModified();                                        // :333
+    void OnPartResourceFlowStateChange(events::GameEvents::HostedFromToAction<PartResource*, bool> data);  // :345
+    void OnStageActivate(int stage);                                          // :353
+    void OnEngineThrustPercentageChanged(ModuleEngines* engine);              // :370
+    void OnVesselGoOffRails(Vessel* vessel);                                  // :382
+    void OnEngineActiveChange(ModuleEngines* engine);                         // :390
+    void OnVesselChange(Vessel* vessel);                                      // :436
+    void OnMultiModeEngineSwitchActive(MultiModeEngine* engine);              // :444
+    void OnDockingComplete(events::GameEvents::FromToAction<Part*, Part*> action);        // :478
+    void OnVesselsUndocking(Vessel* oldVessel, Vessel* newVessel);            // :486
+    void OnStagesChanged(int stage);                                          // :494
+    void OnPartCrossfeedStateChange(Part* part);                              // :506
+    void OnVesselWasModified(Vessel* modified);                               // :534
+    void OnChangeEngineDVIncludeState(ModuleEngines* engine);                 // :547
+
     int completedEvents_ = 0;
 
     void CalculateSeparationStageIndexes(const std::vector<Part*>& parts);   // :555
