@@ -77,6 +77,16 @@ struct EditorRay {
     EditorRay(const Vector3f& o, const Vector3f& d) : origin(o), direction(d.normalized()) {}
 };
 
+// What EditorLogic does with the crew assignment (ShipConstruction.ShipManifest and CrewAssignmentDialog) at the places the port names; the owner of the
+// manifest implements them (WP-41a: host/editor_host.cpp)
+enum class EditorCrewStep : int {
+    ResetAutoHire,   // ResetCrewAssignment(ShipConfig, allowAutoHire: true)      EditorLogic.cs:1291
+    Reset,           // ResetCrewAssignment(ShipConfig, allowAutoHire: false)     EditorLogic.cs:759, :2362
+    Cached,          // the manifest kept beside the cached ship                  EditorLogic.cs:702-722
+    NewPod,          // Filter + MergeInto(DefaultCrewForVessel)                  EditorLogic.cs:1295-1298
+    Refresh          // RefreshCrewAssignment(ShipConfig, GetPartExistsFilter())  EditorLogic.cs:1789, :1973, :2800, :3113
+};
+
 // The audio clips EditorLogic plays through its AudioSource (EditorLogic.cs:60-84); the clip assets are the shell's
 enum class EditorClip : int { PartGrab, PartRelease, Attach, CannotPlace, TweakGrab, TweakRelease, DeletePart, ReRoot };
 
@@ -176,6 +186,8 @@ struct EditorEnvironment {
     std::function<void(Part&)> onEditorEndTweak;
     // EditorLogic.NewShip: the unsaved-changes dialog (EditorLogic.cs:4031); true = the Discard button (OnNewShipConfirm), false = Cancel; unset: Discard
     std::function<bool()> newShipDialog;
+    // the crew assignment follows the ship (unset: no crew dialog in the scene, as `CrewAssignmentDialog.Instance == null`)
+    std::function<void(EditorCrewStep)> crewAssignment;
     // EditorLogic.partSearchUpdate / PartCategorizer, ScreenMessages.PostScreenMessage: observers only
     std::function<void(const std::string&)> postScreenMessage;
 

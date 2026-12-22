@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "kspcore/kspcore_camera.h"
+#include "kspcore/kspcore_editor.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_fx.h"
 #include "kspcore/kspcore_game.h"
@@ -131,6 +132,30 @@ public:
     // ---- camera (kspcore_camera.h, WP-UE-03) ----
     void CameraInfo(kspcore_camera_info& out);
     size_t CameraMapTargets(const char** names, size_t capacity);
+
+    // ---- editor (kspcore_editor.h, WP-41a); int results as that header states them, false = failed ----
+    int EditorOpen(int facility, int startup, const std::string& craftPath);
+    int EditorRevert();
+    int EditorCanRevert(int& facility);
+    int EditorExit(bool discard);
+    int EditorNewShip(bool discard);
+    int EditorLoadCraft(const std::string& path, bool merge);
+    int EditorSave(bool overwrite);
+    const char* EditorSavedPath();
+    bool EditorCrafts(int facility, const kspcore_craft_file** out, size_t& count);
+    int EditorSetCamera(const double position[3], const float rotation[4], float verticalFov, float nearClip);
+    int EditorSetSceneValues(const kspcore_editor_scene_values& values);
+    const kspcore_editor_view* EditorView();
+    bool EditorCategories(int group, const kspcore_editor_category** out, size_t& count);
+    bool EditorParts(const kspcore_editor_part_query& query, const kspcore_editor_part_info** out, const kspcore_editor_part_resource_info** resources, size_t& count);
+    bool EditorCrew(const kspcore_editor_seat** out, size_t& count);
+    bool EditorCrewAvailable(const kspcore_editor_kerbal** out, size_t& count);
+    int EditorCrewAssign(uint32_t partId, int seat, const std::string& kerbal);
+    int EditorCrewAction(int action);
+    bool EditorReport(const kspcore_editor_concern** out, size_t& count);
+    int EditorLaunch(const std::string& site);
+    bool EditorCheckGet(kspcore_editor_check& out);
+    int EditorCheckAnswer(bool proceed);
 
     const std::string& Error() const { return error_; }
 

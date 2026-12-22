@@ -1081,7 +1081,7 @@ void EditorLogic::DestroySelectedPart() {
         GameEvents::onEditorPartEvent.Fire(ConstructionEventType::PartDeleted, selectedPart);
         displayAttachNodeIcons(ship->liveParts, selectedPart, false, false, false);
         deletePartAndSymmetryParts(selectedPart);
-        // RefreshCrewAssignment(ShipConstruction.ShipConfig, GetPartExistsFilter()): the crew dialog is the shell's
+        if (EditorEnvironment::Current().crewAssignment) EditorEnvironment::Current().crewAssignment(EditorCrewStep::Refresh);
         selectedPart = nullptr;
         isCurrentPartFlag = false;
         if (fsm.Started()) {
@@ -1165,7 +1165,8 @@ void EditorLogic::OnPartPickedEvent() {
         if (num5) {
             GameEvents::onEditorPartPicked.Fire(selectedPart);
             SetBackup();
-            // if (selectedPart.CrewCapacity > 0) RefreshCrewAssignment(...): the crew dialog is the shell's
+            if (selectedPart->fields.CrewCapacity > 0 && EditorEnvironment::Current().crewAssignment)
+                EditorEnvironment::Current().crewAssignment(EditorCrewStep::Refresh);
             GameEvents::onEditorPartEvent.Fire(ConstructionEventType::PartDetached, selectedPart);
             return;
         }
@@ -1376,7 +1377,7 @@ void EditorLogic::RestoreState(int offset, bool inPodSelect) {
     ShipConstruction::SanitizeCraftIDs(ship->liveParts, false);
     ShipConstruction::ShipConfig = ship->SaveShip();
     GameEvents::onEditorRestoreState.Fire();
-    // RefreshCrewAssignment(ShipConstruction.ShipConfig, GetPartExistsFilter()): the crew dialog is the shell's
+    if (EditorEnvironment::Current().crewAssignment) EditorEnvironment::Current().crewAssignment(EditorCrewStep::Refresh);
     GameEvents::onEditorShipModified.Fire(ship);
     GameEvents::onEditorUndo.Fire(ship);
     if (fsm.Started()) fsm.RunEvent(&on_undoRedo);

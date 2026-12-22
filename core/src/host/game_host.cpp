@@ -29,6 +29,7 @@
 #include "ksp/core/timing_manager.hpp"
 #include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/host/editor_host.hpp"
 #include "ksp/host/fx_host.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/host/part_window.hpp"
@@ -456,6 +457,12 @@ struct GameHost::Impl {
     std::unique_ptr<Flight> flight;
     std::unique_ptr<Tap> tap;
     std::shared_ptr<VesselCrewManifest> launchManifest = std::make_shared<VesselCrewManifest>();  // the launch dialog's crew assignment (LaunchCraft fills the seats)
+    // the EDITOR scene (WP-41a, editor_host.cpp) and what the shell gave it for the process
+    EditorSceneValues editorValues;
+    std::unique_ptr<EditorHost> editor;
+    std::unique_ptr<EditorLibrary> library;
+    void StartEditorScene();
+    void EnterEditor(int facility, int startup, const std::string& craftPath);
 
     Impl();
     ~Impl();
@@ -527,6 +534,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<PSystemSetup> setup;
     std::vector<std::unique_ptr<Vessel>> owned;  // vessels the launch path made (the host owns the Vessel objects)
     int spawnIndex = -1;
+    std::string spawnTitle = "Launch Pad";  // displaylandedAt of the launch
     std::vector<bool> present;
     std::vector<SceneryObjectPose> poses;
     int levelFrame0 = 0;
@@ -753,6 +761,11 @@ GameHost::Impl::~Impl() {
     FlightGlobals::Clear();
     Vessel::SpawnedVessels().clear();
     FlightDriver::ResetStatics();
+    EditorDriver::ResetStatics();
+    ShipConstruction::ClearBackups();
+    ShipConstruction::ShipConfig = nullptr;
+    ShipConstruction::ShipManifest = nullptr;
+    ShipConstruction::ShipType = EditorFacility::None;
     QuickSaveLoad::ResetStatics();
     HighLogic::currentGameOwner = nullptr;
     SaveEnvironment::Current().currentGame = nullptr;
@@ -1037,6 +1050,17 @@ void GameHost::Impl::Flight::LaunchSetup() {
     }
     setup->SetupFacilities();
     spawnIndex = SceneryFindObject(ksc, "KSC/SpaceCenter/LaunchPad/Facility/LaunchPad_spawn", present);
+    // FlightDriver.Start (FlightDriver.cs:290-310): the spawn point of the selected site when it is not the pad's (WP-41a: launches from the SPH)
+    if (FlightDriver::LaunchSiteName != "LaunchPad")
+        for (const SceneryFacility& f : scenery.facilities)
+            for (const auto& [name, url] : f.spawnPoints) {
+                if (f.name != FlightDriver::LaunchSiteName && name != FlightDriver::LaunchSiteName) continue;
+                const int i = SceneryFindObject(ksc, f.facilityTransformName + "/" + url, present);
+                if (i < 0) continue;
+                spawnIndex = i;
+                spawnTitle = KSP::Localization::Localizer::Format(f.facilityName);
+                return;
+            }
 }
 
 // the vessel enters the flight scene (what Unity runs before its first FixedUpdate: Part.Start with the module lifecycle, the
@@ -1124,7 +1148,7 @@ void GameHost::Impl::Flight::Awake() {
         // freed the game the scene started with, so the pointer set before driver->Start() would dangle (launchID++ into freed memory)
         Game* game = HighLogic::CurrentGame();
         ShipConstruction::env.CurrentGame = game;
-        owned.push_back(ShipConstruction::AssembleForLaunch(ship, FlightDriver::LaunchSiteName, "Launch Pad", FlightDriver::newShipFlagURL, *game, im.launchManifest.get(), lp));
+        owned.push_back(ShipConstruction::AssembleForLaunch(ship, FlightDriver::LaunchSiteName, spawnTitle, FlightDriver::newShipFlagURL, *game, im.launchManifest.get(), lp));
     };
     ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();
     levelFrame0 = Time::frameCount;
@@ -1653,6 +1677,8 @@ void GameHost::Impl::StartScene(GameScenes s) {
         Flight* f = flight.get();
         loop->AddScript("KspHost.Flight", PlayerLoop::TimingOrderKey(TimingManager::TimingStage::Normal), Delegate<void()>::Bind(f, &Flight::UpdateScript),
                         Delegate<void()>::Bind(f, &Flight::FixedUpdateScript), Delegate<void()>::Bind(f, &Flight::LateUpdateScript));
+    } else if (s == GameScenes::EDITOR) {
+        StartEditorScene();
     } else {
         HighLogic::fetch->OnSceneLoaded(static_cast<int>(s), false);
     }
@@ -1663,6 +1689,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
 void GameHost::Impl::EndScene() {
     sceneRunning = false;
     flight.reset();
+    editor.reset();
     runner.reset();
     vesselParts.clear();
     droppedQuads.clear();
@@ -1796,6 +1823,14 @@ void GameHost::Impl::ApplyCommands() {
                 }
                 break;
             default:
+                if (c.kind >= KSPCORE_CMD_EDITOR_PART_ICON) {  // kspcore_editor.h (WP-41a); a refused command is only logged
+                    try {
+                        if (editor) editor->Command(c);
+                    } catch (const std::exception& e) {
+                        log::Warning(std::string("[KspHost.Editor] command: ") + e.what());
+                    }
+                    break;
+                }
                 ksp::ui::HostCommand(c.kind, c.i0);  // kspcore_view.h (WP-UE-04)
                 break;
         }
@@ -1825,7 +1860,7 @@ void GameHost::Impl::AddNodes(PartModel& model, uint32_t partId) {
             d.struct_size = sizeof(kspcore_node_detail);
             d.pose_index = static_cast<uint32_t>(nodes.size());
             d.local_scale[0] = n.scale.x, d.local_scale[1] = n.scale.y, d.local_scale[2] = n.scale.z;
-            d.parent_part_id = n.parent != nullptr ? n.parent->fields.flightID : 0u;
+            d.parent_part_id = n.parent != nullptr ? (editor ? n.parent->instanceID : n.parent->fields.flightID) : 0u;
             nodeDetails.push_back(d);
         }
         nodes.push_back(np);
@@ -1849,6 +1884,7 @@ void GameHost::Impl::PostStructureChanges() {
 }
 
 Part* GameHost::Impl::LoadedPart(uint32_t flightId) const {
+    if (editor) return editor->FindPart(flightId);  // an editor part has no flightID: its instance id (kspcore_editor.h)
     if (!flight) return nullptr;
     for (Vessel* v : FlightGlobals::Vessels) {
         if (v == nullptr || !v->loaded) continue;
@@ -2053,6 +2089,21 @@ void GameHost::Impl::BuildSnapshot() {
             vessels.push_back(vs);
         }
     }
+    if (editor) {  // WP-41a: the ship, the held part and the parts lying about, in the editor's world
+        for (Part* p : editor->CollectParts()) {
+            kspcore_part_state ps{};
+            ps.struct_size = sizeof(kspcore_part_state);
+            ps.id = p->instanceID;
+            ps.model_id = p->partInfo != nullptr ? GameProcess::ModelId(p->partInfo->name) : 0u;
+            put3(ps.position, Vector3d(p->partTransform.position));
+            ps.rotation[0] = p->partTransform.rotation.x;
+            ps.rotation[1] = p->partTransform.rotation.y;
+            ps.rotation[2] = p->partTransform.rotation.z;
+            ps.rotation[3] = p->partTransform.rotation.w;
+            parts.push_back(ps);
+            if (p->model) AddNodes(*p->model, ps.id);
+        }
+    }
     // terrain: the quads added or rebuilt and removed since the last frame
     quadsRemoved = std::exchange(droppedQuads, {});
     if (flight && flight->terrain != nullptr && dominant != nullptr) {
@@ -2207,7 +2258,7 @@ bool GameHost::NewGame(int mode, const std::string& saveName) {
             saveName, m, params, "Squad/Flags/default", GameScenes::SPACECENTER,
             EditorFacility::None, KSPScenarioType::GetAllScenarioTypesInAssemblies(), folder);
         // a new game is started from the main menu: a scene still running ends (its vessels leave with it)
-        if (impl_->flight) impl_->EndScene();
+        if (impl_->flight || impl_->editor) impl_->EndScene();
         HighLogic::SaveFolder(folder);
         impl_->saveFolder = folder;
         HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
@@ -2225,7 +2276,7 @@ bool GameHost::LoadGame(const std::string& saveName, const std::string& file) {
         std::unique_ptr<Game> game = GamePersistence::LoadGame(file, saveName, true, true);
         if (!game) throw std::runtime_error("no such save or incompatible: " + saveName + "/" + file);
         impl_->saveFolder = saveName;
-        if (impl_->flight) impl_->EndScene();  // loading a game is the main menu's: as in NewGame
+        if (impl_->flight || impl_->editor) impl_->EndScene();  // loading a game is the main menu's: as in NewGame
         HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
         // HighLogic.CurrentGame = the loaded game (MainMenu.cs:598): without it the pointer stays on the game just freed
         HighLogic::CurrentGame(HighLogic::currentGameOwner.get());
@@ -2682,6 +2733,152 @@ size_t GameHost::CameraMapTargets(const char** names, size_t capacity) {
     for (MapObject* m : t) f->mapNames.push_back(m != nullptr ? m->name : std::string());
     for (size_t i = 0; i < t.size() && i < capacity && names != nullptr; ++i) names[i] = f->mapNames[i].c_str();
     return t.size();
+}
+
+// =================================================================================================================================
+// the editor scene (kspcore_editor.h, WP-41a); the work is in editor_host.cpp, editor_host_ui.cpp and editor_library.cpp
+// =================================================================================================================================
+
+void GameHost::Impl::StartEditorScene() {
+    EditorServices sv;
+    sv.config = &GameProcess::Config();
+    sv.scheduler = &scheduler;
+    sv.kerbin = &Kerbin();
+    sv.bodies = sys->Bodies();
+    sv.sun = planetarium.Sun;
+    sv.uiHover = &uiHover;
+    sv.manifest = &launchManifest;
+    sv.applyCommands = [this] { ApplyCommands(); };
+    sv.post = [this](int kind, int a, int b, int id, const char* text, const double* d, int nd) { PostEvent(kind, a, b, id, text, d, nd); };
+    editor = std::make_unique<EditorHost>(std::move(sv), editorValues);
+    editor->Compose();
+    HighLogic::fetch->OnSceneLoaded(static_cast<int>(GameScenes::EDITOR), false);
+    editor->Start();
+    EditorHost* e = editor.get();
+    loop->AddScript("KspHost.Editor", PlayerLoop::TimingOrderKey(TimingManager::TimingStage::Normal), Delegate<void()>::Bind(e, &EditorHost::UpdateScript),
+                    Delegate<void()>::Bind(e, &EditorHost::FixedUpdateScript), Delegate<void()>::Bind(e, &EditorHost::LateUpdateScript));
+}
+
+// VehicleAssemblyBuilding.OnClicked / SpacePlaneHangarBuilding.OnClicked (VehicleAssemblyBuilding.cs:37)
+void GameHost::Impl::EnterEditor(int facility, int startup, const std::string& craftPath) {
+    Game* g = HighLogic::CurrentGame();
+    if (g == nullptr) throw std::runtime_error("no current game (kspcore_game_new / kspcore_game_load first)");
+    if (facility != KSPCORE_FACILITY_VAB && facility != KSPCORE_FACILITY_SPH) throw std::invalid_argument("unknown editor facility");
+    if (flight) throw std::runtime_error("a flight runs: kspcore_editor_revert, or leave it first");
+    const bool vab = facility == KSPCORE_FACILITY_VAB;
+    if (g->Mode == Game::Modes::SCENARIO_NON_RESUMABLE || (g->Parameters && !(vab ? g->Parameters->SpaceCenter.CanGoInVAB : g->Parameters->SpaceCenter.CanGoInSPH)))
+        throw std::runtime_error("the game does not let the player into this building");
+    const EditorFacility f = static_cast<EditorFacility>(facility);
+    if (startup == KSPCORE_EDITOR_START_BUILDING)
+        startup = ShipConstruction::ShipConfig != nullptr && ShipConstruction::ShipType == f ? KSPCORE_EDITOR_START_RESTORE : KSPCORE_EDITOR_START_CLEAN;
+    GamePersistence::SaveGame(*g, "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
+    if (startup == KSPCORE_EDITOR_START_FILE) {
+        std::error_code ec;
+        if (!fs::exists(fs::path(craftPath), ec)) throw std::runtime_error("no such craft file: " + craftPath);
+        EditorDriver::StartAndLoadVessel(craftPath, f);  // EditorDriver.cs:265
+        return;
+    }
+    if (startup != KSPCORE_EDITOR_START_CLEAN && startup != KSPCORE_EDITOR_START_RESTORE) throw std::invalid_argument("unknown start-up behaviour");
+    EditorDriver::StartupBehaviour = static_cast<EditorDriver::StartupBehaviours>(startup);
+    EditorDriver::StartEditor(f);                        // EditorDriver.cs:273
+}
+
+namespace {
+// f() with its exceptions turned into the failure result `fail` and `error`
+template <class R, class F>
+R EditorCall(std::string& error, const char* where, R fail, F&& f) {
+    try {
+        return f();
+    } catch (const std::exception& e) {
+        error = std::string(where) + ": " + e.what();
+        return fail;
+    }
+}
+EditorHost& RunningEditor(const std::unique_ptr<EditorHost>& e) {
+    if (!e) throw std::runtime_error("no editor scene runs");
+    return *e;
+}
+}  // namespace
+
+int GameHost::EditorOpen(int facility, int startup, const std::string& craftPath) {
+    return EditorCall(error_, "kspcore_editor_open", 0, [&] { return impl_->EnterEditor(facility, startup, craftPath), 1; });
+}
+int GameHost::EditorCanRevert(int& facility) {
+    // PauseMenu.cs:482
+    const Game* g = HighLogic::CurrentGame();
+    facility = static_cast<int>(ShipConstruction::ShipType);
+    return impl_->flight && g != nullptr && g->Parameters && g->Parameters->Flight.CanLeaveToEditor && FlightDriver::CanRevertToPrelaunch &&
+                   ShipConstruction::ShipConfig != nullptr && ShipConstruction::ShipType != EditorFacility::None
+               ? 1
+               : 0;
+}
+int GameHost::EditorRevert() {
+    return EditorCall(error_, "kspcore_editor_revert", 0, [&] {
+        int facility = 0;
+        if (EditorCanRevert(facility) == 0) throw std::runtime_error("this flight cannot be reverted to the editor");
+        FlightDriver::RevertToPrelaunch(ShipConstruction::ShipType);  // FlightDriver.cs:487
+        return 1;
+    });
+}
+int GameHost::EditorExit(bool discard) {
+    return EditorCall(error_, "kspcore_editor_exit", 0, [&] { return RunningEditor(impl_->editor).Exit(discard); });
+}
+int GameHost::EditorNewShip(bool discard) {
+    return EditorCall(error_, "kspcore_editor_new_ship", 0, [&] { return RunningEditor(impl_->editor).NewShip(discard); });
+}
+int GameHost::EditorLoadCraft(const std::string& path, bool merge) {
+    return EditorCall(error_, "kspcore_editor_load_craft", 0, [&] { return RunningEditor(impl_->editor).LoadCraft(path, merge), 1; });
+}
+int GameHost::EditorSave(bool overwrite) {
+    return EditorCall(error_, "kspcore_editor_save", 0, [&] { return RunningEditor(impl_->editor).Save(overwrite); });
+}
+const char* GameHost::EditorSavedPath() { return impl_->editor ? impl_->editor->SavedPath().c_str() : ""; }
+int GameHost::EditorSetCamera(const double position[3], const float rotation[4], float fov, float nearClip) {
+    return EditorCall(error_, "kspcore_editor_set_camera", 0, [&] { return RunningEditor(impl_->editor).SetCamera(position, rotation, fov, nearClip), 1; });
+}
+int GameHost::EditorSetSceneValues(const kspcore_editor_scene_values& v) {
+    impl_->editorValues.Apply(v);
+    if (impl_->editor) impl_->editor->SceneValuesChanged();
+    return 1;
+}
+const kspcore_editor_view* GameHost::EditorView() { return impl_->editor ? impl_->editor->View() : nullptr; }
+namespace {
+EditorLibrary& Library(std::unique_ptr<EditorLibrary>& l) {
+    if (!l) l = std::make_unique<EditorLibrary>();
+    return *l;
+}
+}  // namespace
+bool GameHost::EditorCrafts(int facility, const kspcore_craft_file** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_crafts", false, [&] { return n = Library(impl_->library).Crafts(GameProcess::Config().gameRoot, facility, out), true; });
+}
+bool GameHost::EditorCategories(int group, const kspcore_editor_category** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_categories", false, [&] { return n = Library(impl_->library).Categories(group, out), true; });
+}
+bool GameHost::EditorParts(const kspcore_editor_part_query& q, const kspcore_editor_part_info** out, const kspcore_editor_part_resource_info** resources, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_parts", false,
+                      [&] { return n = Library(impl_->library).Parts(q, impl_->editor && impl_->editor->SelectingRoot(), out, resources), true; });
+}
+bool GameHost::EditorCrew(const kspcore_editor_seat** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_crew", false, [&] { return n = RunningEditor(impl_->editor).Crew(out), true; });
+}
+bool GameHost::EditorCrewAvailable(const kspcore_editor_kerbal** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_crew_available", false, [&] { return n = RunningEditor(impl_->editor).CrewAvailable(out), true; });
+}
+int GameHost::EditorCrewAssign(uint32_t partId, int seat, const std::string& kerbal) {
+    return EditorCall(error_, "kspcore_editor_crew_assign", 0, [&] { return RunningEditor(impl_->editor).CrewAssign(partId, seat, kerbal), 1; });
+}
+int GameHost::EditorCrewAction(int action) {
+    return EditorCall(error_, "kspcore_editor_crew_action", 0, [&] { return RunningEditor(impl_->editor).CrewAction(action), 1; });
+}
+bool GameHost::EditorReport(const kspcore_editor_concern** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_report", false, [&] { return n = RunningEditor(impl_->editor).Report(out), true; });
+}
+int GameHost::EditorLaunch(const std::string& site) {
+    return EditorCall(error_, "kspcore_editor_launch", 0, [&] { return RunningEditor(impl_->editor).Launch(site); });
+}
+bool GameHost::EditorCheckGet(kspcore_editor_check& out) { return impl_->editor && impl_->editor->CheckGet(out); }
+int GameHost::EditorCheckAnswer(bool proceed) {
+    return EditorCall(error_, "kspcore_editor_check_answer", 0, [&] { return RunningEditor(impl_->editor).CheckAnswer(proceed); });
 }
 
 }  // namespace ksp::host

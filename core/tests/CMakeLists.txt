@@ -694,3 +694,8 @@ add_test(NAME capi.kerbalx_orbit
          COMMAND capi_kerbalx_orbit ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_orbit_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_orbit_work}/final.hash)
 set_tests_properties(capi.kerbalx_orbit PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-41a: the editor scene (VAB / SPH) through the pure-C ABI of kspcore_editor.h
+add_executable(capi_editor capi/capi_editor.c)
+target_include_directories(capi_editor PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_editor PRIVATE kspcore)

@@ -12,6 +12,7 @@
 #include "ksp/parts/part.hpp"
 #include "ksp/resources/part_resource_library.hpp"
 #include "ksp/dotnet/mono_float.hpp"
+#include "ksp/space_center/high_logic.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp::host {
@@ -39,6 +40,7 @@ std::string ValueText(const BaseField& f) {
 // C# UIPartActionWindow.cs:800 (CanActivateEvent, the flight branch; NumericInputModeAndFocusedItem is UI state: false)
 bool CanActivateEvent(const BaseEvent& evt, const Part& p) {
     if (!GameSettings::ADVANCED_TWEAKABLES && evt.advancedTweakable) return false;
+    if (HighLogic::LoadedSceneIsEditor) return evt.guiActiveEditor && evt.active && !evt.EventIsDisabledByVariant();  // UI_Scene.Editor (:825)
     Vessel* active = FlightGlobals::ActiveVessel;
     if (active == nullptr || p.vessel == nullptr) return false;
     if (active == p.vessel) {
@@ -59,6 +61,7 @@ bool CanActivateEvent(const BaseEvent& evt, const Part& p) {
 // C# UIPartActionWindow.cs:572 (CanActivateField, the flight branch)
 bool CanActivateField(const BaseField& fld, const Part& p) {
     if (!GameSettings::ADVANCED_TWEAKABLES && fld.advancedTweakable) return false;
+    if (HighLogic::LoadedSceneIsEditor) return fld.guiActiveEditor;  // UI_Scene.Editor (:586)
     Vessel* active = FlightGlobals::ActiveVessel;
     if (active == nullptr) return false;
     if (!(active == p.vessel) &&
@@ -86,7 +89,8 @@ std::vector<PartWindowItem> ListPartWindow(Part& p) {
             it.groupStartCollapsed = f->group.startCollapsed;
             // UIPartActionLabel: BaseField.GuiString (BaseField.cs:705) without the name in front
             it.valueText = ValueText(*f);
-            it.control = f->uiControlFlight ? f->uiControlFlight->typeName : "UI_Label";
+            const auto& control = HighLogic::LoadedSceneIsEditor ? f->uiControlEditor : f->uiControlFlight;
+            it.control = control ? control->typeName : "UI_Label";
             out.push_back(std::move(it));
         }
     }
@@ -131,11 +135,12 @@ bool PressPartEvent(Part& p, std::string_view eventName, int moduleIndex) {
 // C# UIPartActionWindow.cs:1025 (CanActivateResource, flight) and UIPartActionResource.cs:44 (which rows carry the toggle)
 std::vector<PartResourceRow> ListPartResources(Part& p) {
     std::vector<PartResourceRow> out;
-    if (FlightGlobals::ActiveVessel == nullptr || FlightGlobals::ActiveVessel != p.vessel) return out;
+    const bool inEditor = HighLogic::LoadedSceneIsEditor;
+    if (!inEditor && (FlightGlobals::ActiveVessel == nullptr || FlightGlobals::ActiveVessel != p.vessel)) return out;
     const int count = static_cast<int>(p.Resources.Count());
     for (int i = 0; i < count; ++i) {
         const PartResource& r = p.Resources.At(i);
-        if (r.maxAmount == 0.0 || !r.isVisible) continue;
+        if (r.maxAmount == 0.0 || !r.isVisible || (inEditor && !r.isTweakable)) continue;  // :1015
         PartResourceRow row;
         row.name = r.resourceName;
         row.title = r.info != nullptr ? KSP::Localization::Localizer::Format(r.info->displayName()) : r.resourceName;

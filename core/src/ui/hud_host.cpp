@@ -25,6 +25,7 @@
 #include "ksp/staging/stage_manager.hpp"
 #include "ksp/ui/body_target.hpp"
 #include "ksp/ui/map_view_filter.hpp"
+#include "ksp/space_center/high_logic.hpp"
 #include "ksp/vessel/action_group_list.hpp"
 #include "ksp/vessel/delta_v.hpp"
 #include "ksp/vessel/discovery_info.hpp"
@@ -183,6 +184,9 @@ void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
     }
 }
 
+// the snapshot's part id: Part.flightID in flight, the editor's instance id for a part that never flew (kspcore_editor.h, WP-41a)
+uint32_t SnapshotId(const Part& p) { return HighLogic::LoadedSceneIsEditor ? p.instanceID : p.fields.flightID; }
+
 void BuildStaging(HudState& h) {
     h.staging = StagingState{};
     StageManager* sm = StageManager::Instance;
@@ -215,10 +219,10 @@ void BuildStaging(HudState& h) {
         for (const StageIcon* i : g->Icons()) {
             if (i == nullptr || i->part == nullptr) continue;
             StagingIconState o;
-            o.partId = i->part->fields.flightID;
+            o.partId = SnapshotId(*i->part);
             o.icon = i->part->fields.stagingIcon.value_or(std::string());
             o.inverseStage = i->InverseStage();
-            o.groupLeadId = i->groupLead != nullptr && i->groupLead->part != nullptr ? i->groupLead->part->fields.flightID : 0u;
+            o.groupLeadId = i->groupLead != nullptr && i->groupLead->part != nullptr ? SnapshotId(*i->groupLead->part) : 0u;
             o.groupedCount = static_cast<uint32_t>(i->groupedIcons.size());
             o.grouped = i->grouped;
             o.expanded = i->expanded;
@@ -426,7 +430,11 @@ void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
             h.messages.PostScreenMessage(e.text, static_cast<float>(e.d[0]), e.a, now);
     }
     h.messages.Update(now);
-    if (!flightScene || s.frame.frame_count == 0) return;
+    if (!flightScene) {
+        BuildStaging(h);  // the editor's stack (WP-41a); no StageManager in the other scenes: an invalid view
+        return;
+    }
+    if (s.frame.frame_count == 0) return;
     h.flight.mapIsEnabled = s.camera.map_valid != 0;
     UpdateFlightHud(h.flight, now - h.lastRealTime);
     h.lastRealTime = now;
