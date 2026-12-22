@@ -366,9 +366,160 @@ def ksc_cases():
     return out
 
 
+# ---- ORBITING vessels (MissionOrbit.cs:218 RelativeOrbit, MissionSystem.cs:1312 setVesselOrbitPosition) --------------------------------
+KERBIN = {"mu": 3.5316e12, "radius": 600000.0, "soi": 84159286.0}  # game values; the test REQUIREs the body to have them
+
+
+def kepler_position(a, e, inc, lan, argpe, mna, epoch, ut):
+    """Keplerian position in the reference body's inertial frame (z = polar axis); inc / lan / argpe in degrees, mna in radians."""
+    n = math.sqrt(KERBIN["mu"] / a ** 3)
+    m = math.remainder(mna + n * (ut - epoch), 2.0 * math.pi)
+    big_e = m if e < 0.8 else math.pi
+    for _ in range(100):
+        big_e -= (big_e - e * math.sin(big_e) - m) / (1.0 - e * math.cos(big_e))
+    x, y = a * (math.cos(big_e) - e), a * math.sqrt(1.0 - e * e) * math.sin(big_e)
+    cw, sw = math.cos(math.radians(argpe)), math.sin(math.radians(argpe))
+    x, y = cw * x - sw * y, sw * x + cw * y
+    ci, si = math.cos(math.radians(inc)), math.sin(math.radians(inc))
+    y, z = ci * y, si * y
+    co, so = math.cos(math.radians(lan)), math.sin(math.radians(lan))
+    return (co * x - so * y, so * x + co * y, z)
+
+
+def orbit_cases():
+    out = []
+    for i in range(12):
+        big = i % 4 == 3  # beyond 0.99 of the sphere of influence: setVesselOrbitPosition clamps the semi-major axis
+        a = RNG.uniform(9.0e7, 2.0e8) if big else RNG.uniform(7.0e5, 1.2e7)
+        c = {"sma": a, "ecc": RNG.uniform(0.0, 0.05 if a < 2.0e6 else 0.4), "inc": RNG.uniform(1.0, 170.0), "lan": RNG.uniform(0.0, 360.0),
+             "argpe": RNG.uniform(0.0, 360.0), "mna": RNG.uniform(0.0, 6.0), "epoch": RNG.uniform(0.0, 5000.0),
+             "startUT": RNG.uniform(0.0, 20000.0), "ut": RNG.uniform(0.0, 40000.0)}
+        period = 2.0 * math.pi * math.sqrt(a ** 3 / KERBIN["mu"])
+        mna = c["mna"] - (c["startUT"] * 360.0 / period) * (math.pi / 180.0)
+        pos = kepler_position(a, c["ecc"], c["inc"], c["lan"], c["argpe"], mna, c["epoch"], c["ut"])
+        r = math.sqrt(sum(v * v for v in pos))
+        c["relative"] = {"mna": mna}
+        c["spawned"] = {"sma": min(KERBIN["soi"] * 0.99, a), "epoch": c["ut"], "lat": math.degrees(math.asin(pos[2] / r)),
+                        "lonInertial": math.degrees(math.atan2(pos[1], pos[0])), "alt": r - KERBIN["radius"], "pos": list(pos)}
+        # ConstructShip: RelativeOrbit changes meanAnomalyAtEpoch on a copy without Init() (MissionOrbit.cs:223, Orbit.cs:321-332), so the
+        # assembled vessel is positioned with the STORED mean anomaly; the ORBIT node is the snapshot taken at assembly (ProtoVessel.cs:163)
+        raw = kepler_position(a, c["ecc"], c["inc"], c["lan"], c["argpe"], c["mna"], c["epoch"], c["ut"])
+        d = math.sqrt(sum(v * v for v in raw))
+        c["assembled"] = {"lat": math.degrees(math.asin(raw[2] / d)), "alt": d - KERBIN["radius"]}
+        out.append(c)
+    return out
+
+
+# ---- LANDED placement (MissionSystem.cs:836-960) --------------------------------------------------------------------------------------
+def euler(x, y, z):
+    """Quaternion.Euler: z, then x, then y (degrees)."""
+    def axis(i, deg):
+        q = [0.0, 0.0, 0.0, math.cos(math.radians(deg) / 2)]
+        q[i] = math.sin(math.radians(deg) / 2)
+        return tuple(q)
+    return qmul(qmul(axis(1, y), axis(0, x)), axis(2, z))
+
+
+def look_rotation(f, up=(0.0, 1.0, 0.0)):
+    def norm(v):
+        n = math.sqrt(sum(c * c for c in v))
+        return tuple(c / n for c in v)
+
+    def cross(a, b):
+        return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+    f = norm(f)
+    r = norm(cross(up, f))
+    u = cross(f, r)
+    m = ((r[0], u[0], f[0]), (r[1], u[1], f[1]), (r[2], u[2], f[2]))
+    tr = m[0][0] + m[1][1] + m[2][2]
+    if tr > 0:
+        s = math.sqrt(tr + 1.0) * 2
+        return ((m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s, s / 4)
+    i = max(range(3), key=lambda k: m[k][k])
+    j, k = (i + 1) % 3, (i + 2) % 3
+    s = math.sqrt(m[i][i] - m[j][j] - m[k][k] + 1.0) * 2
+    q = [0.0, 0.0, 0.0, (m[k][j] - m[j][k]) / s]
+    q[i], q[j], q[k] = s / 4, (m[j][i] + m[i][j]) / s, (m[k][i] + m[i][k]) / s
+    return tuple(q)
+
+
+def landed_cases():
+    out = []
+    for i in range(16):
+        c = {"lat": RNG.uniform(-80.0, 80.0), "lon": RNG.uniform(-180.0, 180.0), "drot": RNG.uniform(0.0, 360.0),
+             "height": RNG.uniform(-900.0, -1.0) if i % 3 == 0 else RNG.uniform(1.0, 3000.0), "splashed": i % 2 == 0,
+             "rotation": [RNG.uniform(0.0, 360.0) for _ in range(3)], "brakes": RNG.random() > 0.5}
+        alt = (KERBIN["radius"] + c["height"]) - KERBIN["radius"]
+        splashed = c["splashed"]
+        if splashed:
+            if alt < 0.0:
+                alt = 0.0
+            else:
+                splashed = False
+        lat, lon = f32(c["lat"]), f32(c["lon"])
+        la, lo = math.radians(lat), math.radians(lon + c["drot"])
+        rel = [(KERBIN["radius"] + alt) * v for v in (math.cos(la) * math.cos(lo), math.sin(la), math.cos(la) * math.sin(lo))]
+        q = qmul(qmul(look_rotation(rel), euler(*[f32(v) for v in c["rotation"]])), euler(-90.0, -90.0, -90.0))  # the craft is a VAB craft
+        c["expect"] = {"lat": lat, "lon": lon, "alt": alt, "splashed": splashed, "rel": rel, "quat": list(q)}
+        out.append(c)
+    return out
+
+
+# ---- SetupFlight's vessel loop (MissionSystem.cs:679-807) ------------------------------------------------------------------------------
+def flight_cases():
+    scripts = []
+    fixed = [[(False, True, False)], [(False, True, False), (False, True, False)], [(True, False, False), (False, True, False)]]
+    for i in range(14):
+        if i < len(fixed):
+            vessels = [{"ok": ok, "ready": r, "launched": l} for ok, r, l in [(a, b, c) for a, b, c in fixed[i]]]
+        else:
+            vessels = [{"ok": RNG.random() > 0.3, "ready": RNG.random() > 0.25, "launched": RNG.random() > 0.85} for _ in range(RNG.randint(1, 4))]
+        scripts.append({"vessels": vessels, "start": RNG.randrange(len(vessels)), "flags": RNG.randint(0, 2), "trackingStation": i % 6 == 5,
+                        "startUT": float(RNG.randint(0, 100000))})
+    for c in scripts:
+        names, start_index, failed, remaining = [], 0, False, []
+        for n, v in enumerate(c["vessels"]):
+            if (v["ready"] and not v["launched"]) or c["trackingStation"]:
+                if v["ok"]:
+                    if n == c["start"]:
+                        start_index = len(names)
+                    names.append("Vessel %d" % n)
+                else:
+                    failed = True
+            elif not v["launched"]:
+                remaining.append("Vessel %d" % n)
+        if failed and not names:
+            c["expect"] = {"failed": True}
+            continue
+        c["expect"] = {"failed": False, "activeVessel": start_index, "vessels": names, "flags": c["flags"], "remaining": remaining}
+    return scripts
+
+
+# ---- SetupCraftSaveFiles (MissionSystem.cs:558-615) and CreateCheckpoint's file names (MissionSystem.cs:1509) --------------------------
+def craft_copy_case():
+    inputs = ["Ships/VAB/a.craft", "Ships/VAB/B.CRAFT", "Ships/VAB/notes.txt", "Ships/SPH/plane.craft", "Ships/SPH/plane.loadmeta",
+              "Ships/other.craft", "Banners/Menu/default.png", "Banners/Success/default.png", "Banners/Fail/unused.png"]
+    files = [p for p in inputs if p.startswith(("Ships/VAB/", "Ships/SPH/")) and p.lower().endswith(".craft")]
+    # every MEBannerType gets a folder; only the banner the mission names (default.png of its type) is copied when it exists
+    files += [p for p in inputs if p.startswith("Banners/") and p.endswith("/default.png")]
+    return {"inputs": inputs, "files": sorted(files), "dirs": ["Banners/Fail", "Banners/Menu", "Banners/Success", "Ships/SPH", "Ships/VAB"]}
+
+
+def checkpoint_cases():
+    out = []
+    for _ in range(12):
+        guid = "%08x-%04x-%04x-%04x-%012x" % (RNG.getrandbits(32), RNG.getrandbits(16), RNG.getrandbits(16), RNG.getrandbits(16), RNG.getrandbits(48))
+        ut = RNG.uniform(0.0, 1.0e6)
+        stamp = RNG.random() > 0.4
+        out.append({"id": guid, "ut": ut, "stamp": stamp, "name": "checkpoint_%s" % guid + ("_%.2f" % ut if stamp else "")})
+    return out
+
+
 json.dump({
     "comment": "generated by core/tools/wp54d/ref54d.py (from the C# only); synthetic scenarios except 'ksc' (game scenery data)",
     "facility": facility_cases(), "camera": camera_cases(), "onload": onload_cases(), "extract": extract_cases(), "crew": crew_cases(),
     "discovery": discovery_cases(), "placement": placement_cases(), "ksc": ksc_cases(),
+    "orbit": orbit_cases(), "landed": landed_cases(), "flight": flight_cases(), "craftCopy": craft_copy_case(), "checkpoint": checkpoint_cases(),
 }, sys.stdout, separators=(",", ":"))
 sys.stdout.write("\n")

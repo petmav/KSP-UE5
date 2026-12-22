@@ -105,6 +105,7 @@ add_executable(kspcore_tests
     test_missions3.cpp
     test_mission_system.cpp
     test_mission_spawn.cpp
+    test_mission_setup.cpp
     test_node_library.cpp
     test_inventory.cpp
     test_inventory_rules.cpp

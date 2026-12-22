@@ -419,7 +419,9 @@ Enumerator MissionSystem::SetupMissionGame(std::shared_ptr<MissionFileInfo> miss
         TakeMissionToStart(*newMission);
     }
     if (playMission && !testMode && MissionsEnvironment::analytics)
-        MissionsEnvironment::analytics(hasSave ? "LogSaveGameResumed" : "LogSaveGameCreated", newMission);
+        // :516 missionInfo.HasSave is File.Exists now: a game created above already has its save
+        MissionsEnvironment::analytics(Exists(missionInfo->SaveFolderPath() + "persistent.sfs") ? "LogSaveGameResumed" : "LogSaveGameCreated",
+                                       newMission);
     Mask("");
     if (onSuccess) onSuccess();
 }
@@ -465,7 +467,7 @@ void MissionSystem::SetupCraftSaveFiles(const MissionFileInfo& missionInfo) {
     if (!DirExists(bannerPath)) return;
     fs::create_directories(text2);
     // missionInfo.SimpleMission
-    Mission* simple = LoadMission(std::make_shared<MissionFileInfo>(missionInfo), false, false, true);
+    Mission* simple = LoadMission(std::make_shared<MissionFileInfo>(missionInfo), Exists(missionInfo.SaveFolderPath() + "persistent.sfs"), false, true);
     if (simple == nullptr) throw NullReferenceException("missionInfo.SimpleMission");
     for (MEBannerType type : {MEBannerType::Menu, MEBannerType::Success, MEBannerType::Fail}) {
         const char* name = type == MEBannerType::Menu ? "Menu" : (type == MEBannerType::Success ? "Success" : "Fail");
