@@ -18,6 +18,7 @@
 
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
+#include "kspcore/kspcore_view.h"
 
 #define CHECK(cond)                                                                                     \
     do {                                                                                                \
@@ -30,6 +31,7 @@
 
 /* UnityEngine.KeyCode */
 #define KEY_ESCAPE 27
+#define KEY_SPACE 32
 #define KEY_F5 286
 #define KEY_F9 290
 #define KEY_Z 122
@@ -102,6 +104,34 @@ static void set_pause(int on) {
     c.i0 = on;
     CHECK(kspcore_commands_submit(sim, &c, 1) == 1);
     frames(1);
+}
+
+/* the staging stack as text: the current stage, then each stage's number and icons */
+static void staging_text(char* out, size_t size) {
+    const kspcore_staging_view* v = kspcore_view_staging(sim);
+    size_t at = 0;
+    uint32_t s, i;
+    CHECK(v != NULL);
+    at += (size_t)snprintf(out, size, "current %d, %u stages:", v->current_stage, v->stage_count);
+    for (s = 0; s < v->stage_count; ++s) {
+        at += (size_t)snprintf(out + at, size - at, " [%d:", v->stages[s].inverse_stage);
+        for (i = 0; i < v->stages[s].icon_count; ++i) {
+            const kspcore_staging_icon* k = &v->icons[v->stages[s].first_icon + i];
+            at += (size_t)snprintf(out + at, size - at, " %s%s", k->icon, k->grouped ? "+" : "");
+        }
+        at += (size_t)snprintf(out + at, size - at, "]");
+        CHECK(at < size);
+    }
+}
+
+static char direct_staging[4096]; /* of the first launch */
+
+/* the staging of this flight equals the direct launch's (a flight without it has no stages and Space does nothing) */
+static void check_staging(const char* label) {
+    static char now[4096];
+    staging_text(now, sizeof now);
+    printf("staging %s: %s\n", label, now);
+    CHECK(strcmp(now, direct_staging) == 0);
 }
 
 typedef struct state {
@@ -232,6 +262,9 @@ int main(int argc, char** argv) {
     launched = read_state();
     print_state("launched", launched);
     CHECK(launched.parts == 73);
+    staging_text(direct_staging, sizeof direct_staging);
+    printf("staging of the direct launch: %s\n", direct_staging);
+    CHECK(kspcore_view_staging(sim)->stage_count > 1 && kspcore_view_staging(sim)->current_stage == (int32_t)kspcore_view_staging(sim)->stage_count);
     m = pause_menu();
     printf("pause menu: title '%s' revert %d/%d/%d load %d/%d save %d/%d menu %d clear %d confirm %d age '%s'\n", m.title, m.revert_shown,
            m.revert_enabled, m.revert_to_launch, m.load_shown, m.has_quicksave, m.save_shown, m.save_enabled, m.main_menu_shown,
@@ -263,6 +296,7 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_FLIGHT);
     loaded = read_state();
     print_state("loaded", loaded);
+    check_staging("after the quickload");
     CHECK(kspcore_game_save(sim, "flow", "after_load") == 1);
     CHECK(save_differences("quicksave", "after_load") == 0);
     printf("quicksaved -> loaded: %.6f m in the planet's axes, altitude %+.9f m\n", apart(saved, loaded), loaded.altitude - saved.altitude);
@@ -280,6 +314,7 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_FLIGHT);
     loaded_again = read_state();
     print_state("loaded again", loaded_again);
+    check_staging("after the second quickload");
     printf("loaded -> loaded again: %.6f m\n", apart(loaded, loaded_again));
     CHECK(loaded_again.ut == loaded.ut && apart(loaded, loaded_again) < 0.01);
     CHECK(loaded.ut == saved.ut);
@@ -309,6 +344,7 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_FLIGHT);
     reverted = read_state();
     print_state("reverted", reverted);
+    check_staging("after the revert");
     frames(10);
     CHECK(pause_menu().paused == 0);
     CHECK(ut() > reverted.ut + 0.1);
@@ -326,6 +362,7 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_FLIGHT);
     resumed = read_state();
     print_state("resumed", resumed);
+    check_staging("resumed from the main menu");
     CHECK(kspcore_game_save(sim, "flow", "after_resume") == 1);
     CHECK(save_differences("quicksave", "after_resume") == 0);
     CHECK(resumed.ut == loaded.ut && apart(loaded, resumed) < 0.01);
@@ -338,6 +375,7 @@ int main(int argc, char** argv) {
     launch("flow2", argv[5]);
     frames(20);
     CHECK(read_state().parts == 73);
+    check_staging("of the second launch");
     CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
     load_requested(KSPCORE_SCENE_MAINMENU);
     frames(2);
@@ -367,6 +405,16 @@ int main(int argc, char** argv) {
     print_state("resumed in a new sim", resumed);
     CHECK(resumed.parts == 73 && resumed.ut == loaded.ut);
     frames(20);
+    check_staging("resumed in a new sim");
+    /* Space activates the first stage of a loaded flight */
+    {
+        const int32_t before = kspcore_view_staging(sim)->current_stage;
+        CHECK(before > 0);
+        tap(KEY_SPACE);
+        frames(20);
+        printf("Space: current stage %d -> %d\n", before, kspcore_view_staging(sim)->current_stage);
+        CHECK(kspcore_view_staging(sim)->current_stage == before - 1);
+    }
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     printf("capi_scene_flow: ok\n");
