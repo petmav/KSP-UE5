@@ -3,10 +3,12 @@
 // Unity metres in Unity axes; positions are converted to UE when they leave the emitter's frame.
 #include "KspEffectsView.h"
 
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "KspPartAssets.h"
 #include "KspShell.h"
+#include "KspSim.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 
@@ -17,14 +19,21 @@ namespace
 	/** Krakensbane.MaxV (Krakensbane.cs:7): above it the game's world frame moves with the active vessel. */
 	constexpr double FrameVelocityThreshold = 500.0;   // cm/s
 
+	/** UnityEngine.Random.Range(-half, half). */
+	float Within(FRandomStream& R, double Half)
+	{
+		return R.FRandRange(float(-Half), float(Half));
+	}
+
 	FVector RandomIn(FRandomStream& R, const FVector& Half)
 	{
-		return FVector(R.FRandRange(-Half.X, Half.X), R.FRandRange(-Half.Y, Half.Y), R.FRandRange(-Half.Z, Half.Z));
+		const float X = Within(R, Half.X), Y = Within(R, Half.Y), Z = Within(R, Half.Z);
+		return FVector(X, Y, Z);
 	}
 
 	FVector InsideUnitSphere(FRandomStream& R)
 	{
-		return R.VRand() * FMath::Pow(R.FRand(), 1.0f / 3.0f);
+		return FVector(R.VRand()) * FMath::Pow(R.FRand(), 1.0f / 3.0f);
 	}
 
 	/** KSPParticleEmitter.cs:327, the position of the emission shape. */
@@ -49,9 +58,9 @@ namespace
 		case EKspParticleShape::Cuboid:
 			return RandomIn(R, M.Shape3D);
 		case EKspParticleShape::Plane:
-			return FVector(R.FRandRange(-M.Shape2D.X, M.Shape2D.X), 0.0, R.FRandRange(-M.Shape2D.Y, M.Shape2D.Y));
+			return FVector(Within(R, M.Shape2D.X), 0.0, Within(R, M.Shape2D.Y));
 		case EKspParticleShape::Line:
-			return FVector(R.FRandRange(-M.Shape1D, M.Shape1D) * 0.5f, 0.0, 0.0);
+			return FVector(Within(R, M.Shape1D) * 0.5f, 0.0, 0.0);
 		default:
 			return FVector::ZeroVector;
 		}

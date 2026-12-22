@@ -233,6 +233,7 @@ int main(int argc, char** argv) {
     kspcore_test_fx_observe(NULL, NULL);
     fclose(dump);
     kspcore_sim_destroy(sim);
+    kspcore_game_shutdown();
     printf("capi.fx: %d failures\n", failures);
     return failures != 0;
 }

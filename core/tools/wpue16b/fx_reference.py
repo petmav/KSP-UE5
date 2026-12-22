@@ -85,7 +85,7 @@ def fade_step(g, now):
         return
     start, v0, v1, length = g.fade
     a = g.audio
-    if a.playing and not now >= f32(start + length):
+    if a.playing and not now >= start + length:  # the float sum is compared unrounded (Mono)
         num = f32((start + length - now) / length)
         num = f32(num * num)
         a.volume = f32(num * v0 + v1 * (1.0 - num))
