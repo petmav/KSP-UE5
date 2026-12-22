@@ -143,7 +143,7 @@ private:
 	void UpdateSky();
 	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
-	void UpdateMap(double DtReal);
+	void UpdateMap();
 	void RemoveMap();
 	void SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D0);
 	void UpdateHud();
@@ -162,6 +162,8 @@ private:
 	double MapSeconds = 0.0;
 	double HudSeconds = 0.0;
 	int64 MapFrames = 0;
+	/** The real delta of the frame being placed (the map's opacity ramp). */
+	double FrameDt = 0.0;
 	FKspRenderAnchor Anchor;
 	/** Collider proxies per part id (they do not change while a part lives). */
 	TMap<uint32, TArray<FKspColliderProxy>> ColliderCache;

@@ -461,6 +461,18 @@ bool FKspSkyMapViewTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestFalse(TEXT("Kerbin is not hidden"), Kerbin->IsHidden());
+	// the atmosphere shell lies wholly above the surface (AtmosphereFromGround.cs:132): at the planet's own radius the two cut
+	// through each other and pale angular patches lie over the map
+	TArray<UStaticMeshComponent*> Meshes;
+	Kerbin->GetComponents(Meshes);
+	if (!TestEqual(TEXT("Kerbin has the planet and the shell"), Meshes.Num(), 2))
+	{
+		Subsystem->StopSim();
+		return false;
+	}
+	auto Extent = [](const UStaticMeshComponent* C) { return C->GetStaticMesh()->GetBounds().BoxExtent.GetMax() * C->GetComponentScale().X; };
+	AddInfo(FString::Printf(TEXT("map: planet mesh half extent %.2f units, shell %.2f"), Extent(Meshes[0]) / 100.0, Extent(Meshes[1]) / 100.0));
+	TestTrue(TEXT("the shell is outside the highest surface"), Extent(Meshes[1]) > Extent(Meshes[0]) * 1.01);
 	if (NeedsRenderer(*this))
 	{
 		FKspShot Shot(TestWorld.World);
@@ -476,6 +488,34 @@ bool FKspSkyMapViewTest::RunTest(const FString& Parameters)
 		const double Share = With.IsEmpty() ? 0.0 : double(Changed) / With.Num();
 		AddInfo(FString::Printf(TEXT("map: hiding Kerbin changes %.1f%% of the pixels"), Share * 100.0));
 		TestTrue(TEXT("Kerbin covers part of the map view"), Share > 0.05);
+		// what the shell adds is smooth over the picture; where it cuts the surface its light stops at sharp edges
+		Meshes[1]->SetVisibility(false);
+		const TArray<FLinearColor> NoShell = Shot.Take(TestWorld.World, Camera, Rotation.Rotator(), 60.0);
+		Meshes[1]->SetVisibility(true);
+		int64 Lit = 0, Edges = 0;
+		auto Added = [&With, &NoShell](int32 I) { return With[I].B - NoShell[I].B; };
+		for (int32 Y = 0; Y < FKspShot::Height; ++Y)
+		{
+			for (int32 X = 1; X < FKspShot::Width; ++X)
+			{
+				const int32 I = Y * FKspShot::Width + X;
+				if (I >= With.Num() || I >= NoShell.Num() || Without.Num() <= I)
+				{
+					continue;
+				}
+				// over the planet only (its limb against the sky is an edge of its own)
+				auto OnPlanet = [&](int32 K) { return FMath::Abs(With[K].R - Without[K].R) + FMath::Abs(With[K].G - Without[K].G) > 0.01f; };
+				if (!OnPlanet(I) || !OnPlanet(I - 1))
+				{
+					continue;
+				}
+				Lit += Added(I) > 0.02f ? 1 : 0;
+				Edges += FMath::Abs(Added(I) - Added(I - 1)) > 0.02f ? 1 : 0;
+			}
+		}
+		const double EdgeShare = double(Edges) / double(FKspShot::Width * FKspShot::Height);
+		AddInfo(FString::Printf(TEXT("map: the shell lights %lld pixels over the planet, %lld sharp steps (%.4f %% of the picture)"), Lit, Edges, EdgeShare * 100.0));
+		TestTrue(TEXT("no sharp steps of the shell's light over the planet"), EdgeShare < 0.0005);
 	}
 	Subsystem->StopSim();
 	return true;

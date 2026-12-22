@@ -243,6 +243,7 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 
 void UKspSimSubsystem::RunFrame(double DtReal)
 {
+	FrameDt = DtReal;
 	if (!Sim)
 	{
 		return;
@@ -369,7 +370,7 @@ void UKspSimSubsystem::Place()
 	UpdateCamera();
 	if (bPresent)
 	{
-		UpdateMap(DtReal);
+		UpdateMap();
 		const double HudStart = FPlatformTime::Seconds();
 		UpdateHud();
 		HudSeconds += FPlatformTime::Seconds() - HudStart;
@@ -499,7 +500,7 @@ void UKspSimSubsystem::UpdateCamera()
 
 // ---- map view -------------------------------------------------------------------------------------------------------------
 
-void UKspSimSubsystem::UpdateMap(double DtReal)
+void UKspSimSubsystem::UpdateMap()
 {
 	const FKspCameraState& View = Sim->Camera();
 	if (!View.bValid || !View.bMapValid)
@@ -529,7 +530,7 @@ void UKspSimSubsystem::UpdateMap(double DtReal)
 	Frame.CameraPosition = View.MapPosition;
 	Frame.CameraRotation = View.MapRotation;
 	Frame.VerticalFov = double(AKspCamera::MapVerticalFov);
-	Frame.DeltaTime = DtReal;
+	Frame.DeltaTime = FrameDt;
 	Frame.bAllCaptions = CVarKspMapCaptions.GetValueOnGameThread() != 0;
 	Map->Update(Frame);
 	MapSeconds += FPlatformTime::Seconds() - T0;

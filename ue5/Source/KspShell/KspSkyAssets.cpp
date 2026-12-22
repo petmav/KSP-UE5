@@ -146,6 +146,16 @@ bool UKspSkyAssets::Load(const FString& AssetRoot, const FString& RepoRoot)
 		for (const TSharedPtr<FJsonValue>& Value : In->GetArrayField(TEXT("nodes")))
 		{
 			Body.Nodes.Add(ReadNode(Value->AsObject()));
+			// AtmosphereFromGround.Start sets the shell's local scale: scaleToApply, 1.025 when it is not set (AtmosphereFromGround.cs:132).
+			// Without it the shell is the planet's size and cuts through the surface
+			if (const TSharedPtr<FJsonObject> Shell = BehaviourFields(Value->AsObject(), TEXT("AtmosphereFromGround")))
+			{
+				if (Shell->GetNumberField(TEXT("doScale")) != 0.0)
+				{
+					const double ScaleToApply = Shell->GetNumberField(TEXT("scaleToApply"));
+					Body.Nodes.Last().Scale = ScaleToApply > 0.0 ? ScaleToApply : double(1.025f);
+				}
+			}
 			if (const TSharedPtr<FJsonObject> Fader = BehaviourFields(Value->AsObject(), TEXT("ScaledSpaceFader")))
 			{
 				Body.FadeStart = float(Fader->GetNumberField(TEXT("fadeStart")));

@@ -85,7 +85,7 @@ public:
 	const TArray<FKspMapLine>& Lines() const { return LineList; }
 	const TArray<FKspMapNode>& Nodes() const { return NodeList; }
 	const TArray<FKspMapHandle>& Handles() const { return HandleList; }
-	const FKspMapNode* FindNode(FName Tag) const;
+	const FKspMapNode* FindNode(FName NodeTag) const;
 	/** The selected maneuver node (its gizmo is shown), -1. */
 	int32 SelectedManeuver() const { return Selected; }
 	bool IsAddMenuOpen() const { return bMenu; }

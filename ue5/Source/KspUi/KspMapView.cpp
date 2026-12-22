@@ -16,7 +16,7 @@ namespace
 	/** ASSUMPTION: the gizmo's handle length on screen (the ManeuverGizmo prefab's geometry is not extracted). */
 	constexpr double HandlePixels = 60.0;
 	/** ManeuverGizmoHandle.maxPullScale, minValueLimit, maxValueLimit (ManeuverGizmoHandle.cs). */
-	constexpr double MaxPullScale = 2.0, MinValue = -0.25, MaxValue = 1.0;
+	constexpr double MaxPullScale = 2.0, MinDrag = -0.25, MaxDrag = 1.0;
 	/** ManeuverGizmoBase.sensitivity and multiplier (ManeuverGizmoBase.cs:52, :54; the C# field values). */
 	constexpr double DragSensitivity = 2.0, DragMultiplier = 5.0;
 	constexpr double PickPixels = 8.0;
@@ -69,9 +69,9 @@ const FKspBodyState* SKspMapView::Body(int32 Id) const
 	return Frame.Bodies.FindByPredicate([Id](const FKspBodyState& B) { return B.Id == Id; });
 }
 
-const FKspMapNode* SKspMapView::FindNode(FName Tag) const
+const FKspMapNode* SKspMapView::FindNode(FName NodeTag) const
 {
-	return NodeList.FindByPredicate([Tag](const FKspMapNode& N) { return N.Tag == Tag; });
+	return NodeList.FindByPredicate([NodeTag](const FKspMapNode& N) { return N.Tag == NodeTag; });
 }
 
 bool SKspMapView::Project(const FVector& World, const FVector2D& ViewSize, FVector2D& Out) const
@@ -125,7 +125,7 @@ void SKspMapView::Update(const FKspMapFrame& InFrame)
 	if (DragHandle && Selected != INDEX_NONE)
 	{
 		const double Drag = FVector2D::DotProduct(Pointer - GrabAt, DragHandle->Axis);
-		const double Value = FMath::Clamp(Drag / (HandlePixels * MaxPullScale), MinValue, MaxValue);
+		const double Value = FMath::Clamp(Drag / (HandlePixels * MaxPullScale), MinDrag, MaxDrag);
 		const double Delta = FMath::Pow(FMath::Abs(Value), DragSensitivity) * DragMultiplier * FMath::Sign(Value);
 		if (Delta != 0.0)
 		{
@@ -184,9 +184,9 @@ void SKspMapView::BuildLines()
 			continue;
 		}
 		const bool bFocused = bVessel ? O.VesselId == FocusedVessel : O.BodyId == FocusedBody;
-		const FName Tag(*(bVessel ? FString::Printf(TEXT("orbit_vessel_%d"), O.VesselId) : FString::Printf(TEXT("orbit_body_%d"), O.BodyId)));
+		const FName LineTag(*(bVessel ? FString::Printf(TEXT("orbit_vessel_%d"), O.VesselId) : FString::Printf(TEXT("orbit_body_%d"), O.BodyId)));
 		// OrbitRendererBase.SplineOpacityUpdate
-		float& Alpha = Opacity.FindOrAdd(Tag, 1.0f);
+		float& Alpha = Opacity.FindOrAdd(LineTag, 1.0f);
 		if (bActive || bFocused)
 		{
 			Alpha = 1.0f;
@@ -212,7 +212,7 @@ void SKspMapView::BuildLines()
 			continue;
 		}
 		FKspMapLine& Line = LineList.AddDefaulted_GetRef();
-		Line.Tag = Tag;
+		Line.Tag = LineTag;
 		const float Grey = (bVessel ? VesselGrey : BodyGrey) * 0.5f;
 		Line.Color = bFocused ? Lime(Alpha) : Srgb(Grey, Grey, Grey, Alpha);
 		for (int32 I = 0; I <= O.DrawEnd && I < O.Points.Num(); ++I)
@@ -243,11 +243,11 @@ void SKspMapView::BuildNodes()
 {
 	NodeList.Reset();
 	const int32 BodyCount = Frame.Bodies.Num();
-	auto Add = [this](const FString& Tag, const FVector& Position, const TCHAR* Sprite, const FString& Caption, const FLinearColor& Color,
+	auto Add = [this](const FString& Name, const FVector& Position, const TCHAR* Sprite, const FString& Caption, const FLinearColor& Color,
 		float Size) -> FKspMapNode&
 	{
 		FKspMapNode& Node = NodeList.AddDefaulted_GetRef();
-		Node.Tag = FName(*Tag);
+		Node.Tag = FName(*Name);
 		Node.Position = Position;
 		Node.Sprite = Sprite;
 		Node.Caption = Caption;
