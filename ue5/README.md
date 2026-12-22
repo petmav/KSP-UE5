@@ -13,7 +13,7 @@ No Blueprints: everything is C++ so agents can read and change it.
 KspUe5.uproject
 Source/KspUe5/            game module: spike code (Spike/), automation tests (Tests/)
 Source/KspShell/          the shell (DESIGN 1.2): UKspSimSubsystem (owns the sim, runs core's frame per rendered frame, one actor per
-                          part), render anchor, UKspPartAssets (meshes, textures and materials built at run time from the game's files)
+                          part), render anchor, UKspPartAssets (meshes, textures and materials built at run time from the game's files), KspPartModel (core's node states on the components)
                           UKspTerrainView (the dominant body's terrain quads), FKspInputDevice (keys and mouse to core), AKspCamera (core's camera pose)
 |                           UKspSkyView / UKspSkyAssets (scaled bodies, skybox, Sun and atmosphere from GameAssets; cvar ksp.Sky)
 Source/KspUi/             the flight HUD in Slate: core's view-models drawn with KSP's fonts, sprites and navball from GameAssets
@@ -72,7 +72,7 @@ Notes:
 
 ## Tests
 
-`Source/KspUe5/Tests/` (`KspBridgeTests.cpp`, `KspPartTests.cpp`, `KspInputTests.cpp`, `KspSimTests.cpp`, `KspTerrainTests.cpp`, `KspUe5Tests.cpp`), all under the `KspUe5.` prefix:
+`Source/KspUe5/Tests/` (`KspBridgeTests.cpp`, `KspPartTests.cpp`, `KspPartStateTests.cpp`, `KspInputTests.cpp`, `KspSimTests.cpp`, `KspTerrainTests.cpp`, `KspUe5Tests.cpp`), all under the `KspUe5.` prefix:
 
 - `KspUe5.Bridge.LinksCore`: calls `kspcore_build_info()` through the bridge, checks /MD CRT, `_ITERATOR_DEBUG_LEVEL=0`, C++20, ABI v2 (compiled
   and reported), manifest lists both libraries, manifest `JPH_*` definitions equal the Jolt configuration of the linked library.
@@ -88,6 +88,9 @@ Notes:
   `core\build\RelWithDebInfo\tests\capi_flight_slice_work\final.hash`; `Scripts\test.ps1` runs the twin first). DESIGN 1.5 point 5.
 - `KspUe5.Parts.StockSweep` (needs `decompiled\KSP-dev`): every stock part's rig, `.mu` files, meshes, materials and textures built; 0 unknown
   shaders, 0 missing or unusable textures, 0 failed model files; the winding flip checked on every triangle against the vertex normals.
+- `KspUe5.Parts.NodeFlight`, `NodeGimbalGear`, `NodeCost`, `NodeApply` (WP-UE-10, second half; GameData mirror, no game copy): every frame, every
+  part's node components (transform, parent, visibility) against core's node list and, for unlisted nodes, against the part rig;
+  gimbals under the pitch key and the gear group on Kerbal X; the cost per frame on PhysProf-L2; apply / restore / re-parent / release alone.
 - `KspUe5.Camera.PoseParity`: a scripted session through the input device (V, right drag, wheel, M); every frame the camera component
   holds core's camera pose within 1e-6 m and 1e-6 rad, with core's vertical field of view and near clip.
 - `KspUe5.Hud.FlightReadouts`: 300 frames of a scripted flight; every number and text in the HUD's widgets equals core's view-model, the

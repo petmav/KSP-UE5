@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
 #include "InputCoreTypes.h"
+#include "KspPartModel.h"
 #include "KspRenderAnchor.h"
 #include "KspSim.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -88,6 +89,10 @@ public:
 	TSharedPtr<SKspHud> GetHud() const { return Hud; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
+	/** The component tree of a presented part (the node states of WP-UE-10 are applied to it); null when the part is not presented. */
+	const FKspPartInstance* GetPartInstance(uint32 PartId) const { return PartInstances.Find(PartId); }
+	/** Seconds spent applying the node states over the sim's frames. */
+	double GetNodeSeconds() const { return NodeSeconds; }
 	/** The terrain of the dominant body; null before the first quad arrives. */
 	const UKspTerrainView* GetTerrain() const { return Terrain; }
 	/** The sky; null before the first presented frame. */
@@ -98,6 +103,11 @@ public:
 	 * it to true to build the scene in a headless run.
 	 */
 	TOptional<bool> PresentOverride;
+	/**
+	 * Make a component for every rig node, also where nothing draws. Tests of the node states set it: the repository's reduced models
+	 * have no meshes. Read when a part is spawned.
+	 */
+	bool bBuildEveryPartNode = false;
 
 	/** Parity gates and benchmarks: every frame passes exactly this delta to core instead of the world's delta time. */
 	TOptional<double> FixedFrameDt;
@@ -140,6 +150,7 @@ private:
 	int64 FrameCount = 0;
 	double CoreSeconds = 0.0;
 	double ReanchorSeconds = 0.0;
+	double NodeSeconds = 0.0;
 	double StartSeconds = 0.0;
 
 	/** The cursor is hidden because core's mouse look is locked; the controller's setting before that. */
@@ -165,6 +176,9 @@ private:
 	/** Part id -> the actor that draws it. */
 	UPROPERTY(Transient)
 	TMap<uint32, TObjectPtr<AActor>> PartActors;
+
+	/** Part id -> the nodes of that actor. */
+	TMap<uint32, FKspPartInstance> PartInstances;
 
 	/** Parts whose model draws nothing: shown as their collider proxies. */
 	TSet<uint32> PartsWithoutModel;

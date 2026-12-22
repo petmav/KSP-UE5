@@ -1,0 +1,40 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/SceneComponent.h"
+#include "KspPartAssets.h"
+#include "KspSim.h"
+
+/**
+ * The component tree of one presented part and the model state applied to it (WP-UE-10, second half). The shell computes no model state
+ * of its own: what is visible and where a node sits comes from core's node list (FKspSim::Nodes), everything else is the template.
+ */
+struct FKspPartInstance
+{
+	/** Owned by UKspPartAssets, which outlives the instance. */
+	const FKspPartTemplate* Template = nullptr;
+	/** The part transform: the root component of the part's actor. */
+	TWeakObjectPtr<USceneComponent> Root;
+	/** Index = rig node. Null: no component for it (nothing draws there), or it went with the part it was riding on. */
+	TArray<TWeakObjectPtr<USceneComponent>> Nodes;
+	/** The nodes of the last frame's list, ascending: the ones to put back when they leave it. */
+	TArray<int32> Changed;
+};
+
+namespace KspPartModel
+{
+	/**
+	 * Sets a component's relative transform exactly. SetRelativeTransform drops moves below 1e-4 cm / degree and keeps a rotator, which
+	 * loses the quaternion near the poles; a model node must be where core says.
+	 */
+	KSPSHELL_API void SetLocal(USceneComponent& Component, const FTransform& Local);
+
+	/**
+	 * Applies the frame's node list: transform, parent and visibility of every listed node; a node that left the list goes back to the
+	 * template. `Parts` holds every presented part, keyed by the part id of the snapshot.
+	 */
+	KSPSHELL_API void Apply(TMap<uint32, FKspPartInstance>& Parts, TConstArrayView<FKspNodeState> States);
+
+	/** Before the actor of a part is destroyed: the nodes of other parts that ride on it go with it. */
+	KSPSHELL_API void Release(FKspPartInstance& Part);
+}

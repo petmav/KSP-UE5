@@ -327,6 +327,7 @@ void FKspSim::RefreshViews()
 {
 	VesselView.Reset();
 	PartView.Reset();
+	NodeView.Reset();
 	EventView.Reset();
 	BodyView.Reset();
 	QuadAddedView.Reset();
@@ -408,6 +409,32 @@ void FKspSim::RefreshViews()
 		Out.Flags = P.flags;
 		Out.Position = PositionToUe(P.position);
 		Out.Rotation = RotationToUe(P.rotation);
+	}
+	const kspcore_node_detail* Details = nullptr;
+	const size_t DetailCount = kspcore_node_details(Handle, &Details);
+	size_t Detail = 0;
+	NodeView.Reserve(Snap->node_count);
+	for (uint32 I = 0; I < Snap->node_count; ++I)
+	{
+		const kspcore_node_pose& N = Snap->nodes[I];
+		FKspNodeState& Out = NodeView.AddDefaulted_GetRef();
+		Out.PartId = N.part_id;
+		Out.Node = KSPCORE_NODE_INDEX(N.node);
+		Out.bHidden = (N.node & KSPCORE_NODE_HIDDEN) != 0;
+		FVector Scale = FVector::OneVector;
+		// the details come in the order of the nodes: the next one belongs to the next entry with either flag
+		if ((N.node & (KSPCORE_NODE_SCALED | KSPCORE_NODE_REPARENTED)) != 0 && Detail < DetailCount)
+		{
+			const kspcore_node_detail& D = Details[Detail++];
+			// a scale is a size along the node's own axes: axis map, no unit factor (as FKspModels::GetPartRig)
+			Scale = FKspAxis::DirectionToUe(FVector(D.local_scale[0], D.local_scale[1], D.local_scale[2]));
+			Out.bHasScale = true;
+			Out.bReparented = (N.node & KSPCORE_NODE_REPARENTED) != 0;
+			Out.ParentPartId = D.parent_part_id;
+		}
+		Out.Local = FTransform(
+			FKspAxis::RotationToUe(FQuat(N.local_rotation[0], N.local_rotation[1], N.local_rotation[2], N.local_rotation[3])).GetNormalized(),
+			FKspAxis::PositionToUe(FVector(N.local_position[0], N.local_position[1], N.local_position[2])), Scale);
 	}
 	BodyView.Reserve(Snap->body_count);
 	for (uint32 I = 0; I < Snap->body_count; ++I)

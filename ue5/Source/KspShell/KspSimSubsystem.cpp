@@ -143,6 +143,7 @@ bool UKspSimSubsystem::StartSandboxFlight(const FKspGameConfig& Config, const FS
 	FrameCount = 0;
 	CoreSeconds = 0.0;
 	ReanchorSeconds = 0.0;
+	NodeSeconds = 0.0;
 	StartSeconds = FPlatformTime::Seconds();
 	Anchor.Reset();
 	ColliderCache.Reset();
@@ -208,6 +209,7 @@ void UKspSimSubsystem::StopSim()
 	Sim.Reset();
 	UE_LOG(LogKspShell, Log, TEXT("sim stopped: %lld frames, core %.3f ms per frame, render anchor moved %d time(s), %.3f ms in the frames it moved"), FrameCount,
 		FrameCount > 0 ? 1000.0 * CoreSeconds / double(FrameCount) : 0.0, Anchor.MoveCount, 1000.0 * ReanchorSeconds);
+	UE_LOG(LogKspShell, Log, TEXT("part node states: %.4f ms per frame"), FrameCount > 0 ? 1000.0 * NodeSeconds / double(FrameCount) : 0.0);
 }
 
 bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
@@ -566,12 +568,21 @@ void UKspSimSubsystem::UpdatePartActors()
 		{
 			if (It.Value())
 			{
+				if (FKspPartInstance* Instance = PartInstances.Find(It.Key()))
+				{
+					KspPartModel::Release(*Instance);
+				}
 				It.Value()->Destroy();
 			}
+			PartInstances.Remove(It.Key());
 			PartsWithoutModel.Remove(It.Key());
 			It.RemoveCurrent();
 		}
 	}
+	// after every part has its actor: a node may ride on another part
+	const double T0 = FPlatformTime::Seconds();
+	KspPartModel::Apply(PartInstances, Sim->Nodes());
+	NodeSeconds += FPlatformTime::Seconds() - T0;
 }
 
 AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
@@ -593,7 +604,7 @@ AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 	for (int32 N = 0; N < Template.Nodes.Num(); ++N)
 	{
 		const FKspPartNodeTemplate& Node = Template.Nodes[N];
-		if (!Node.bKeep)
+		if (!Node.bKeep && !bBuildEveryPartNode)
 		{
 			continue;
 		}
@@ -618,10 +629,14 @@ AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 		}
 		Component->SetMobility(EComponentMobility::Movable);
 		Component->SetupAttachment(Components.IsValidIndex(Node.Parent) && Components[Node.Parent] ? Components[Node.Parent] : Root);
-		Component->SetRelativeTransform(Node.Local);
+		KspPartModel::SetLocal(*Component, Node.Local);
 		Component->RegisterComponent();
 		Components[N] = Component;
 	}
+	FKspPartInstance& Instance = PartInstances.Add(Part.Id);
+	Instance.Template = &Template;
+	Instance.Root = Root;
+	Instance.Nodes.Append(Components);
 	if (!bDraws)
 	{
 		PartsWithoutModel.Add(Part.Id);
@@ -639,6 +654,7 @@ void UKspSimSubsystem::DestroyPartActors()
 		}
 	}
 	PartActors.Reset();
+	PartInstances.Reset();
 	PartsWithoutModel.Reset();
 }
 
