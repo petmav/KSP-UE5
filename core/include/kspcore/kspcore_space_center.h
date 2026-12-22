@@ -46,8 +46,10 @@ extern "C" {
 /* The prefab values the repo's data does not hold, as ConfigNode text, used from the next SPACECENTER load on:
  *   FACILITY { id = SpaceCenter/<name>  LEVEL { cost =  linePrefix =  textBase = } ... }   one LEVEL per upgrade level
  *   REPUTATION_CURVES { addition { key = time value [inTangent outTangent] } subtraction { ... } }   GameVariables' prefab curves
+ *   SITE_GENERATOR { GreekMap { Element = ... } ... }   FinePrint's SiteGeneratorInfo TextAsset (waypoint and site names)
+ *   CREW_NAMES { lastName = Kerman  KerbalNamesMale { Element = ... } KerbalNamesFemale KerbalSpecialNamesMale KerbalSpecialNamesFemale }
  * Without a FACILITY node that facility has no levels (it cannot be upgraded and counts as fully upgraded); without the curves
- * reputation changes evaluate to 0. Returns 0, or -1 with kspcore_last_error. */
+ * reputation changes evaluate to 0; without the name tables no applicants are generated, without SITE_GENERATOR site names are blank. Returns 0, or -1 with kspcore_last_error. */
 int kspcore_sc_set_prefab_data(kspcore_sim* sim, const char* config_text);
 
 typedef struct kspcore_sc_status {

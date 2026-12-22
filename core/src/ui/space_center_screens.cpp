@@ -561,7 +561,7 @@ CrewRow Row(CrewList list, const KerbalRoster::PCM& pcm) {
     r.name = pcm->name().value_or("");
     // CrewListItem.cs:173 SetXP: the trait is created when missing
     if (!pcm->experienceTrait) KerbalRoster::SetExperienceTrait(*pcm);
-    if (pcm->experienceTrait) r.trait = pcm->experienceTrait->Title();
+    if (pcm->experienceTrait) r.trait = Localizer::Format(pcm->experienceTrait->Title());
     r.type = static_cast<int>(pcm->type());
     r.level = pcm->experienceLevel;
     r.courage = pcm->courage;
@@ -1008,6 +1008,14 @@ int CountActive() {
     return n;
 }
 
+void RefreshAdministration() {
+    const float level = ScenarioUpgradeableFacilities::GetFacilityLevel(SpaceCenterFacility::Administration);
+    CareerEnvironment::AdministrationState& a = CareerEnvironment::Current().administration;
+    a.MaxActiveStrategies = GameVariables::Instance->GetActiveStrategyLimit(level);
+    a.MaxStrategyCommitLevel = GameVariables::Instance->GetStrategyCommitRange(level);
+    a.ActiveStrategyCount = CountActive();
+}
+
 StrategyRow MakeRow(Strategies::Strategy& s) {
     StrategyRow r;
     r.name = s.Config()->Name();
@@ -1034,15 +1042,12 @@ StrategyRow MakeRow(Strategies::Strategy& s) {
 
 }  // namespace
 
-// Administration.cs Start
+// Administration.cs Awake: the counters of the facility's level (read at every use: the saved levels arrive with the scenario modules)
 void AdministrationOpen() {
-    const float level = ScenarioUpgradeableFacilities::GetFacilityLevel(SpaceCenterFacility::Administration);
     CareerEnvironment::AdministrationState& a = CareerEnvironment::Current().administration;
     a.present = true;
-    a.MaxActiveStrategies = GameVariables::Instance->GetActiveStrategyLimit(level);
-    a.MaxStrategyCommitLevel = GameVariables::Instance->GetStrategyCommitRange(level);
-    a.ActiveStrategyCount = CountActive();
-    a.RedrawPanels = [] { CareerEnvironment::Current().administration.ActiveStrategyCount = CountActive(); };
+    RefreshAdministration();
+    a.RedrawPanels = [] { RefreshAdministration(); };
 }
 
 void AdministrationClose() { CareerEnvironment::Current().administration = CareerEnvironment::AdministrationState{}; }
@@ -1052,7 +1057,7 @@ AdministrationView Administration() {
     Strategies::StrategySystem* s = Strategies::StrategySystem::Instance();
     if (s == nullptr || !CareerEnvironment::Current().administration.present) return v;
     CareerEnvironment::AdministrationState& a = CareerEnvironment::Current().administration;
-    a.ActiveStrategyCount = CountActive();
+    RefreshAdministration();
     v.activeCount = a.ActiveStrategyCount;
     v.maxActive = a.MaxActiveStrategies;
     v.maxCommit = a.MaxStrategyCommitLevel;
@@ -1068,7 +1073,8 @@ AdministrationView Administration() {
 ActionResult AdministrationSelect(const std::string& strategy, float factor, StrategyRow& out) {
     ActionResult r;
     Strategies::Strategy* s = FindStrategy(strategy);
-    if (s == nullptr) return r;
+    if (s == nullptr || !CareerEnvironment::Current().administration.present) return r;
+    RefreshAdministration();
     if (factor >= 0.0f && s->HasFactorSlider() && !s->IsActive()) s->SetFactor(std::min(factor, 1.0f));
     out = MakeRow(*s);
     r.ok = true;

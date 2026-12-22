@@ -30,6 +30,8 @@ public:
     // the scene ends: what the modules hold goes back into the game
     void End();
     bool Active() const;
+    // a frame of the scene: universal time runs
+    void Advance(double dt);
     // game.scenarios = what the live modules would save
     void Sync();
 

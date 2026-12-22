@@ -6,6 +6,7 @@
 
 #include "kspcore/kspcore_space_center.h"
 #include "ksp/career/career.hpp"
+#include "ksp/celestial/planetarium.hpp"
 #include "ksp/config/config_node.hpp"
 #include "ksp/contracts/agents.hpp"
 #include "ksp/contracts/contract_environment.hpp"
@@ -18,6 +19,8 @@
 #include "ksp/dotnet/number.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/fineprint/contracts.hpp"
+#include "ksp/fineprint/utilities.hpp"
+#include "ksp/kerbals/crew_generator.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/scenario_runner.hpp"
 #include "ksp/save/crew.hpp"
@@ -57,8 +60,9 @@ struct Facility {
 }  // namespace
 
 struct SpaceCenterHost::Impl {
-    ConfigNode::NodePtr prefab;
+    ConfigNode::NodePtr prefab, sites;
     Game* game = nullptr;
+    bool crewNames = false;
     std::unique_ptr<GameVariables> variables;
     std::unique_ptr<Contracts::Agents::AgentList> agents;
     std::map<std::string, std::unique_ptr<Facility>> facilities;
@@ -126,6 +130,43 @@ struct SpaceCenterHost::Impl {
         facilities[name] = std::move(f);
     }
 
+    // the kerbal name tables of the prefab data (the shape of the game's TextAssets); false when there are none at all
+    bool CrewNames() const {
+        const ConfigNode* n = prefab ? prefab->GetNode("CREW_NAMES") : nullptr;
+        if (n != nullptr) {
+            auto list = [n](const char* table) {
+                const ConfigNode* t = n->GetNode(table);
+                return t != nullptr ? t->GetValues("Element") : std::vector<std::string>();
+            };
+            const auto last = n->GetValue("lastName");
+            CrewGenerator::SetNameTables(list("KerbalNamesMale"), list("KerbalNamesFemale"), list("KerbalSpecialNamesMale"),
+                                         list("KerbalSpecialNamesFemale"), last ? std::string(*last) : std::string("Kerman"));
+        }
+        return CrewGenerator::KerbalNamesMale().has_value() || static_cast<bool>(CrewGenerator::loadTextAsset);
+    }
+
+    // HighLogic.LoadScene: the runner destroys its modules on this event, so the game takes their state first (the listener added last
+    // runs first)
+    void OnSceneLoadRequested(GameScenes) {
+        if (game != nullptr && ScenarioRunner::Instance() != nullptr) game->scenarios = ScenarioRunner::GetUpdatedProtoModules();
+    }
+
+    // FinePrint's site names are a TextAsset (TextAssets/SiteGenerator/<lang>/SiteGeneratorInfo) the data does not hold: the prefab
+    // data's SITE_GENERATOR node, or lists of one empty element each (names without the parts it would add)
+    void SiteNames() {
+        const ConfigNode* n = prefab ? prefab->GetNode("SITE_GENERATOR") : nullptr;
+        if (n != nullptr) {
+            sites = n->CreateCopy();
+        } else {
+            sites = std::make_shared<ConfigNode>("SITE_GENERATOR");
+            for (const char* list : {"GreekMap", "Alphanumeric", "UniqueSites", "GenericPrefixes", "DeveloperPrefixes", "AbstractPrefixes",
+                                     "AbstractSuffixes", "planetSuffixes", "LandSuffixes", "HomeSuffixes"})
+                sites->AddNode(list)->AddValue("Element", "");
+        }
+        ksp::Contracts::Lite::FinePrintEnvironment::siteGeneratorInfo = sites.get();
+        ksp::Contracts::Lite::StringUtilities::LoadSiteGenerationInfo();
+    }
+
     void Seams(CoroutineScheduler& scheduler, const std::string& gameRoot) {
         ScienceEnvironment::getConfigNodes = [](std::string_view type) { return ProcessGameData().database.GetConfigNodes(type); };
         ScienceEnvironment::loadedParts = [] {
@@ -174,6 +215,11 @@ struct SpaceCenterHost::Impl {
         ksp::FinePrint::InstallAll();
         GameDatabase* db = GameDatabase::Instance();
         if (db == nullptr) throw std::runtime_error("no game database");
+        // ContractDefs: the game database's Contracts node
+        for (ConfigNode* n : db->GetConfigNodes("Contracts")) {
+            Contracts::ContractDefsLite::Load(*n);
+            break;
+        }
         Contracts::TextGen::Reset();
         Contracts::TextGen::Setup();
         agents = std::make_unique<Contracts::Agents::AgentList>();
@@ -207,9 +253,14 @@ void SpaceCenterHost::Start(Game& game, CoroutineScheduler& scheduler, const std
         }
     }
     m.Contracts_();
+    m.SiteNames();
     ksp::ui::sc::InstallContractTexts();
     m.game = &game;
-    if (game.CrewRoster) game.CrewRoster->Init(game);
+    // Planetarium at the space center: universal time runs on from the save's
+    if (Planetarium::fetch != nullptr && game.flightState) Planetarium::fetch->time = game.flightState->universalTime;
+    // the roster fills its applicant list from the name tables: without them it is left as the save has it
+    m.crewNames = m.CrewNames();
+    if (game.CrewRoster && m.crewNames) game.CrewRoster->Init(game);
     // Game.cs:539 Load: the scene's ScenarioRunner takes the game's scenario modules (the flight state's vessels are not made: the
     // screens read the ProtoVessels)
     ScenarioRunner::SetProtoModules(game.scenarios);
@@ -224,7 +275,15 @@ void SpaceCenterHost::Start(Game& game, CoroutineScheduler& scheduler, const std
         if (Facility& f = *m.facilities[name]; f.object) f.object->RegisterInstance();
     }
     ksp::ui::sc::AdministrationOpen();
-    ksp::ui::sc::AstronautOpen();
+    GE::onGameSceneLoadRequested.Add(&m, &Impl::OnSceneLoadRequested);
+    if (m.crewNames) ksp::ui::sc::AstronautOpen();
+}
+
+// Planetarium.cs FixedUpdate: time += fixedDeltaTime (the space center runs at warp 1); FlightState.universalTime is what is saved
+void SpaceCenterHost::Advance(double dt) {
+    if (!Active() || Planetarium::fetch == nullptr) return;
+    Planetarium::fetch->time += dt;
+    if (impl_->game->flightState) impl_->game->flightState->universalTime = Planetarium::fetch->time;
 }
 
 void SpaceCenterHost::Sync() {
@@ -236,6 +295,7 @@ void SpaceCenterHost::End() {
     Impl& m = *impl_;
     if (!Active()) return;
     Sync();
+    GE::onGameSceneLoadRequested.Remove(&m, &Impl::OnSceneLoadRequested);
     for (auto& [name, f] : m.facilities)
         if (f->object) {
             f->object->UnregisterInstance();
@@ -249,6 +309,10 @@ void SpaceCenterHost::End() {
     m.agents.reset();
     m.variables.reset();
     Impl::RemoveSeams();
+    Contracts::ContractDefsLite::Clear();
+    ksp::Contracts::Lite::FinePrintEnvironment::siteGeneratorInfo = nullptr;
+    ksp::Contracts::Lite::StringUtilities::LoadSiteGenerationInfo();
+    Contracts::ContractsEnvironment::Reset();
 }
 
 SpaceCenterBuilding* SpaceCenterHost::Building(const std::string& facilityName) {

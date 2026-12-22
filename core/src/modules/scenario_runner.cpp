@@ -61,6 +61,8 @@ ScenarioRunner::~ScenarioRunner() {
 
 // ScenarioRunner.cs:39
 void ScenarioRunner::OnGameSceneLoadRequested(GameScenes) {
+    // a destroyed MonoBehaviour compares equal to null (WP-46a: the protos must not keep the pointer)
+    for (auto& p : protoModules_) p->moduleRef = nullptr;
     for (auto& m : modules_)
         if (m) m->runner = nullptr;  // DestroyImmediate
     modules_.clear();
@@ -155,6 +157,7 @@ void ScenarioRunner::LoadModules(std::vector<std::shared_ptr<ProtoScenarioModule
 }
 
 void ScenarioRunner::ClearModules() {
+    for (auto& p : protoModules_) p->moduleRef = nullptr;
     modules_.clear();
 }
 
