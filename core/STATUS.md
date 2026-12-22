@@ -8746,7 +8746,7 @@ ABI version stays 2; every addition is at the end of a struct or a new function 
 
 The flight host now makes KSP's effect calls (`ksp::host::FxHost`): `Part::InitializeEffects` at the end of `Part.Start`, `BeginFXGroups` with the part's AudioSource, `UpdateFX(dt)` per loaded part and frame, `EffectList::OnGamePause` / `OnGameUnpause`. The ABI gains `kspcore_fx.h` (`kspcore_fx`) and `kspcore_model_get_particle_emitter`; only additions, `KSPCORE_ABI_VERSION` stays 2, the snapshot is unchanged. The `.mu` reader now keeps every `KSPParticleEmitter` value (`PartReader.cs:985`) and feeds `EffectEnvironment::modelEmitter`.
 
-| gate (measured before the merge of `origin/main` with #76) | result |
+| gate (on the merge with `origin/main` incl. #75, #77; fresh build, 66 of 66 ctest tests pass) | result |
 |---|---|
 | `capi.fx` + `capi.fx_reference` (Ariane 5: engine start, throttle sweep, pause, staging, running dry) | 4,294 views, 244,884 calls replayed, 115,954 rows compared (34,352 emitter, 81,584 audio, 18 event), 0 mismatches, floats bit for bit |
 | `capi.flight_slice_twin` | state hash `2c4ae66445a41c81`, unchanged, with and without the effect calls (10 runs) |
