@@ -9307,6 +9307,8 @@ Gates (own runs; no capture of the game covers scatter):
   The first 10 instances of every quad lie on a line between two neighbouring vertices of the ground quad, to 0.0001 m. The snapshot hashes
   of the flights with and without scatter are equal.
 - Parity hash of `capi.flight_slice`: `2c4ae66445a41c81`, unchanged.
+- Windows, fresh build (`run_tests.ps1 -Ci -Fresh`): 75/75. `kspcore_tests.exe --order-by=rand` with `-rs=11` and `-rs=27`: 1,236 cases, 0 failed.
+  Linux: only a syntax check in WSL here, the suite runs in CI.
 
 Cost of `kspcore_frame` in `capi.scatter`, scatter off / on, over several runs: plain 0.60-0.88 / 0.67-0.97 ms, wood 1.0-1.9 / 1.0-1.9 ms
 per frame. The runs differ from each other by more than off and on do, so the cost is below about 0.1 ms and not known better.

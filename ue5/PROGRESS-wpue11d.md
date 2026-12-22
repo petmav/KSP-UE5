@@ -5,4 +5,4 @@
 - [x] Unreal: `UKspScatterView`, `M_KspScatter` / `M_KspScatterCutout`, cvar `ksp.Scatter`, `KspUe5.Scatter.Views`
 - [x] Pictures from 2, 30 and 300 m looked at; cost of a picture measured (not the frame time of a `-game` flight)
 - [x] Whole Unreal suite: 40 tests, 37 pass, the 3 known failures
-- [ ] Fresh core build and suite, both random orders, `pr_review.py`, PR
+- [x] Fresh core build and suite (75/75), both random orders, `pr_review.py` (0 failing checks)

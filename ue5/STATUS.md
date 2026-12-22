@@ -306,7 +306,8 @@ Open:
 
 - No capture of the game covers scatter. No boulders of Kerbin were found in a 10 x 20 degree grid of its land.
 - Every flight scene that is loaded leaves about 0.7 GB in the process, with and without scatter; the number of Unreal objects stays the
-  same. Not caused by this package; the cause was not looked for.
+  same, and core alone stays at 330 to 440 MB over the scene loads of `capi.scatter`. So it is native memory on the Unreal side; not
+  caused by this package, and the cause was not looked for.
 
 ## Input device (WP-UE-08, 2026-11-18)
 
