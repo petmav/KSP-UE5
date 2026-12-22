@@ -585,6 +585,7 @@ void ReplayRun(Rig& rig, const json& run, const json& ref, Diff& d, long& ticks,
     WheelModuleEnvironment::scheduler = &rig.sched;
     WheelModuleEnvironment::maximumSurfaceGeeASL = [&] { return JD(ref["env"]["MAX_SURFACE_GEE"]); };
     WheelModuleEnvironment::timeSinceLevelLoad = [] { return 10.0f; };
+    WheelModuleEnvironment::explodePart = [](Part&) {};  // no flight here: the explode is in the trace (ModuleWheelDamage.cs:357)
     WheelModuleEnvironment::trace = [&rig](const std::string& s) { rig.trace.push_back(s); };
     WheelModuleEnvironment::describeCollider = [&rig](const Collider* c) {
         WheelColliderInfo info;

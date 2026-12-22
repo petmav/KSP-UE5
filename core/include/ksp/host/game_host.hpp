@@ -123,6 +123,7 @@ public:
     const kspcore_fx_view& Fx();                          // of that snapshot (kspcore_fx.h, WP-UE-16b)
     // the bubble's collider proxies of a loaded part (kspcore_part_collider_proxies)
     size_t PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity);
+    size_t PartWindow(uint32_t partId, kspcore_part_window_item* out, size_t capacity);  // kspcore_part_window
 
     // ---- camera (kspcore_camera.h, WP-UE-03) ----
     void CameraInfo(kspcore_camera_info& out);

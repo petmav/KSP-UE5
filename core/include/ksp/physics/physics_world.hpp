@@ -113,6 +113,7 @@ struct CompoundChild {
     Vector3f position;                              // body space, relative to the body origin
     Quaternionf rotation = Quaternionf::identity();
     uint32_t userData = 0;                          // sub-shape user data (the part index of the caller)
+    uint32_t colliderIndex = 0;                     // which of its owner's colliders this is (ContactEvent::colliders1 / 2; >= 64 is not reported)
 };
 
 struct CompoundBodyDesc {
@@ -318,6 +319,9 @@ public:
         Vector3d point;                // physics frame: the deepest contact point on body1 (Exit: the last one)
         Vector3d normal;               // unit, pointing from body2 towards body1 (the direction body1 is pushed out)
         float depth = 0.0f;            // penetration (negative: separation within the contact offset)
+        // WP-29f: the colliders of each side that touch in this pair (bit k = CompoundChild::colliderIndex k; Collision.contacts[i].thisCollider).
+        // A body that is no compound has bit 0.
+        uint64_t colliders1 = 0, colliders2 = 0;
         Vector3d v1, w1, com1;         // body1's linear / angular velocity and centre of mass when the contact was found
         Vector3d v2, w2, com2;         // body2's (zero for a static body)
     };

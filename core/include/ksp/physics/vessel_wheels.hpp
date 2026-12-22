@@ -53,6 +53,7 @@
 #include <set>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "ksp/core/coroutine.hpp"
@@ -271,6 +272,10 @@ private:
     void UpdateColliders();
     bool HasMovingColliders(const Part& part) const;                        // the part's cluster needs a mutable compound
     WheelPart* RecordOf(const Part& part) const;
+    // WP-29f: the record and rig node behind a model transform findModelTransform returned; the queued Part.explode calls of the wheel tick
+    std::pair<WheelPart*, int> RigNodeOf(const Part& p, const VehiclePhysics::NativeTransform* t) const;
+    void ExplodePending();
+    std::vector<Part*> exploding_;
     void InstallVisual(WheelPart& w, VehiclePhysics::VPWheelCollider& vc);                                       // VPWheelCollider::visual (the Transform writes of UpdateVisualWheel) onto the rig
     int RigNodeOf(WheelPart& w, const VehiclePhysics::NativeTransform* t) const;
     void ApplyFreezes();   // the brake "schloompa": a frozen wheel part holds its cluster (a weld to the world) for the freeze time

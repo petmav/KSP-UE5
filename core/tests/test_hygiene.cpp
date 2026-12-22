@@ -3,6 +3,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
@@ -26,6 +27,7 @@
 #include "ksp/modules/part_module.hpp"
 #include "ksp/science/science.hpp"
 #include "ksp/save/save_environment.hpp"
+#include "ksp/ship/ship_construction.hpp"
 
 namespace kspcore_tests {
 namespace {
@@ -83,6 +85,21 @@ void Restore(const std::string& test) {
         ++i;
     }
     SaveEnvironment::Reset();
+    // WP-29f: ShipConstruction.env.CurrentGame stands for HighLogic.CurrentGame (the C# has one static), so a pointer a case leaves there
+    // outlives its game; WP-UE-03's use after free was one (STATUS, "Two order leaks"; the host now clears its own). editorShip likewise.
+    if (ShipConstruction::env.CurrentGame != nullptr || ShipConstruction::env.editorShip != nullptr) {
+        Report("ShipConstruction.env.CurrentGame / editorShip", test);
+        ShipConstruction::env.CurrentGame = nullptr;
+        ShipConstruction::env.editorShip = nullptr;
+    }
+    // WP-29f: GameSettings.configFilePath is what WriteCfg writes; a host case's Awake leaves it inside the game root (testdata/GameData-mirror,
+    // once committed by accident). Every case starts with none (WriteCfg then writes nothing), and a settings.cfg left in the repository's
+    // mirror is reported and removed (a real game root is never touched)
+    GameSettings::configFilePath.clear();
+    if (const std::filesystem::path root = ksp::testing::GameRoot(); root.string().rfind(KSPCORE_TESTDATA_DIR, 0) == 0) {
+        std::error_code ec;
+        if (std::filesystem::remove(root / "settings.cfg", ec)) Report("settings.cfg in the testdata game root", test);
+    }
     // WP-20g: GameSettings at KSP's defaults in every case. KSP runs GameSettings.Awake (SetDefaultValues, GameSettings.cs:1529) once
     // when the game starts, so no code of the game sees the C# field initialisers (0 / false / null for most of the 447 fields); a host
     // does the same (GameSettings::Awake). Before this, the statics were 0 until a case ran SetDefaultValues (WP-50's InputFixture) and kept

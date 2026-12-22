@@ -316,6 +316,7 @@ add_library(kspcore STATIC
     # WP-40 editor core: EditorLogic data side, geometry / re-root / enum helpers, pre-flight tests, markers, gizmos
     editor/editor_logic.cpp
     editor/editor_fsm.cpp
+    editor/editor_colliders.cpp
     editor/editor_geometry.cpp
     editor/preflight_tests.cpp
     editor/editor_markers.cpp
@@ -343,6 +344,7 @@ add_library(kspcore STATIC
     eva/flight_eva.cpp
     eva/kerbal.cpp
     modules/module_strut.cpp
+    modules/module_linked_mesh.cpp
     modules/module_engines.cpp
     modules/module_gimbal.cpp
     modules/module_rcs.cpp
@@ -417,6 +419,7 @@ add_library(kspcore STATIC
     capi/kspcore_view.cpp
     host/game_process.cpp
     host/game_host.cpp
+    host/part_window.cpp
     host/part_model_host.cpp
     host/fx_host.cpp
     host/settings.cpp

@@ -84,6 +84,7 @@ add_executable(kspcore_tests
     test_commnet.cpp
     test_editor.cpp
     test_editor_fsm.cpp
+    test_compound_editor.cpp
     test_progress.cpp
     test_contracts.cpp
     test_serenity.cpp
@@ -130,6 +131,7 @@ add_executable(kspcore_tests
     test_wheel_modules_derived.cpp
     test_wheel_collider.cpp
     test_vessel_wheels.cpp
+    test_wheel_damage.cpp
     ${PROJECT_SOURCE_DIR}/tools/golden_runner/sha256.cpp
     test_save.cpp
     test_hygiene.cpp
@@ -208,6 +210,9 @@ add_test(NAME wheels.geometry COMMAND kspcore_tests "-tc=WP-29d*")
 set_tests_properties(wheels.geometry PROPERTIES LABELS unit TIMEOUT 1800)
 # WP-29e: the wheel package leftovers: the retracted gear's stand-in sphere on the runway, the colliders under the suspension following it (the
 # Transform writes of UpdateVisualWheel against tools/wp29e/visual_reference.py), getLowestPoint's wheel corrections, the brake freeze
+# WP-29f: the wheel damage routes, the persisted suspension positions, the part types no stock craft carries
+add_test(NAME wheels.damage COMMAND kspcore_tests "-tc=WP-29f*")
+set_tests_properties(wheels.damage PROPERTIES LABELS unit TIMEOUT 1800)
 add_test(NAME wheels.leftovers COMMAND kspcore_tests "-tc=WP-29e*")
 set_tests_properties(wheels.leftovers PROPERTIES LABELS unit TIMEOUT 1800)
 # WP-52: Breaking Ground robotics (servos, controller) against the independent Python reference (tools/wp52/servo_reference.py): 0 ULP
@@ -331,6 +336,16 @@ add_test(NAME capi.scene_flow
          COMMAND capi_scene_flow ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_flow_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
 set_tests_properties(capi.scene_flow PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
+# undivided control flight, KSP's two ways of switching, the structure and sound events, the terrain of another body
+add_executable(capi_vessel_switch capi/capi_vessel_switch.c)
+target_include_directories(capi_vessel_switch PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_vessel_switch PRIVATE kspcore)
+set(_switch_work ${CMAKE_CURRENT_BINARY_DIR}/capi_vessel_switch_work)
+add_test(NAME capi.vessel_switch
+         COMMAND capi_vessel_switch ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_switch_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.vessel_switch PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
 # against the C++ view-models bit for bit
 add_executable(capi_view capi/capi_view.c capi/hud_probe.cpp)

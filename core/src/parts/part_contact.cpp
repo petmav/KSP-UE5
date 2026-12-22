@@ -239,6 +239,16 @@ void Part::ResetCollisions() {
     checkAfterResetCollisions = true;
 }
 
+// Part.cs:2212
+void Part::ResetCollisionIgnores() { SetCollisionIgnores(); }
+
+// Part.cs:2217: CollisionManager rebuilds the ignore pairs on the event (CollisionManager.cs:61); the reduced model's pairs are the collision
+// groups of the rigid clusters (physics_world.hpp), so the event has no core listener
+void Part::SetCollisionIgnores() {
+    if (fields.physicalSignificance == static_cast<int32_t>(Part_PhysicalSignificance::FULL) && !fields.skipColliderIgnores)
+        GE::OnCollisionIgnoreUpdate.Fire();
+}
+
 // Part.cs:4368
 void Part::explode() { explode(0.0f); }
 

@@ -8874,6 +8874,108 @@ decides both: the stock Kerbal X on the LaunchPad with its default crew, staged 
 - Open: `Vessel::MakeActive` does not call `ResumeStaging` (Vessel.cs:2076); vessel switching was not tried.
 - Numbers and limits: `ue5/STATUS.md`, "Scene flow".
 
+## WP-29f: wheel damage by impact, stand-in ignores, local suspension positions, put-to-ground, two test faults (branch `wp29f`)
+
+No golden or capture covers a wheel, so no ULP table: the evidence is the C# (port with cites), an independent python parse of the `.mu` files
+for the saved node, and behaviour scenarios on KSP's own crafts (`tests/test_wheel_damage.cpp`, ctest `wheels.damage`, 7 cases / 251
+assertions with the `tests/test_ship_construct.cpp` case). All numbers from MSVC 14.44 runs of this package.
+
+1. **Stand-in sphere** (`ModuleWheelDeployment.cs:394-405`): the sphere is a layer-0 object and `Part.ResetCollisionIgnores` (`Part.cs:2212`)
+   now fires `OnCollisionIgnoreUpdate` after it is made. The ignore pairs the C# rebuilds are already covered by the clusters' collision
+   groups, so the event has no core listener. Not separately gated.
+2. **Impact route** (`Part.cs:3541-3552` -> `ModuleWheelDamage.cs:503`): contact events now carry which compound colliders touch
+   (`ContactEvent::colliders1/2`, `ContactPoint::thisColliders`), and a contact on `collisionEnhancer` at `impactDamageVelocity` (M1: 21 m/s)
+   damages the wheel. The downforce spike route also explodes the part at `impactTolerance x explodeMultiplier`. Prospector on its side
+   (wheels meet the ground flank first):
+
+   | drop | impact route | damaged | fastest collisionEnhancer enter |
+   |---|---|---|---|
+   | 5.25 m/s | on | 0 of 4 | 5.17 m/s |
+   | 27 m/s | on | 2 of 4 | 27.03 m/s |
+   | 35 m/s | on | 2 of 4 | 35.03 m/s |
+   | 27.3 m/s | on | 0 of 4 | 5.09 m/s |
+   | 27 m/s | off | 0 of 4 | 27.03 m/s |
+   | 27 m/s, upright | on | 0 of 4 | none |
+
+   Damaged wheels = the wheels whose `collisionEnhancer` entered at the breaking speed; `EventRepairExternal` mends them (immunity 30-90 s).
+   UNVERIFIED (native behaviour, no capture): an upright drop breaks nothing because the suspension takes the speed in one step before
+   `ModuleWheelBase.cs:432-443` reads the rigidbody velocity; and whether a side drop's first sample lands on the enhancer depends on the
+   step phase (the 27.3 m/s row). KSP's own answer for these two needs an in-game capture.
+3. **`suspensionDefaultPos` / `suspensionPos`** save `Transform.localPosition` of the rig node (`ModuleWheelSuspension.cs:200-206, :324-346`):
+   Prospector's four saved positions against the python parse of the `.mu` pose: world error at most 1.08e-6 m.
+4. **`ModuleWheelBase.OnPutToGround`**: the C# caller is `ShipConstruction.PutShipToGround`'s `SendMessage` (`ShipConstruction.cs:545`), so core's
+   `PutShipToGround` calls it (no `game_host.cpp` change). Lowest point in the craft frame: Prospector 8.29167 m, Aeris 3A 8.68067 m.
+5. **Parts no stock craft carries** (swapped into a stock craft, persisted MODULE nodes dropped), all set up, intact, one vessel, at rest:
+
+   | part (craft) | grounded | wheel force / weight (kN) | CoM drift 5 s |
+   |---|---|---|---|
+   | roverWheel3 (Prospector) | 4 of 4 | 58.05 / 58.35 | 0.18 mm |
+   | GearLarge (Aeris 3A) | 3 of 3 | 69.54 / 69.91 | 0.38 mm |
+   | GearFixed (Aeris 3A, 1.0 m lower) | 2 of 3 | 33.65 / 52.90 | 0.00001 mm |
+   | miniLandingLeg (Two-Stage Lander, 1.0 m lower) | 4 of 4 | 1.00 / 106.75 | 0.00001 mm |
+
+   Partly: in the last two rows the hull carries the rest of the weight (the swapped part is shorter than the craft was built around), so their
+   suspension law is not checked by the weight balance. The expected grounded counts in that case are the observed ones, not a reference.
+6. **`settings.cfg` written into `testdata/GameData-mirror`**: already fixed before this package (`InputFixture` redirects the path, WP-UE-03);
+   a whole-binary run of the untouched branch left the tree clean. Added: the hygiene listener clears `GameSettings::configFilePath` and
+   removes and reports a `settings.cfg` under the test data. No other test writing into the source tree was found.
+7. **State leak between cases** (the WP-UE-02 / WP-12c / WP-38d set above): the root cause was fixed in the owner (the host reads the live
+   game and clears the pointer at scene end). The listener now also resets `ShipConstruction::env.CurrentGame / editorShip` and reports a case
+   that leaves them set.
+
+Checks: wheel / rover / landing numbers of the whole-binary run are unchanged from the untouched branch (only timings and printed pointers
+differ); `capi.flight_slice_twin` hash `2c4ae66445a41c81` unchanged. `tests/test_wheel_modules.cpp` gives its flight-less host an
+`explodePart` hook (the port now really explodes; the script still compares the trace, 9,832 assertions pass).
+
+Deferred: an in-game capture for the two UNVERIFIED points of item 2; a light test craft for GearFixed / miniLandingLeg weight balance.
+## WP-UE-02d: vessel switching, part buttons and the missing events in the game host (branch `wpue02d`, on top of `wpue17`)
+
+Done:
+
+- `Vessel::MakeActive` / `MakeInactive` carry the rest of Vessel.cs:2047-2095 (flight camera saved and restored, autopilot
+  `SetupModules`, `ResumeStaging`, `ResumeTarget` with its coroutine). The flight start calls `ResumeStaging` only when the vessel is
+  already active, so it does not run twice.
+- `KSPCORE_CMD_SET_ACTIVE_VESSEL` (FocusObject.cs:41-60) and the [ ] keys (the core `VesselSwitching`, unused by the host until now),
+  with KSP's refusals as screen messages.
+- `KSPCORE_CMD_PART_EVENT` and `kspcore_part_window` (`ksp/host/part_window.hpp`): module events and fields with the activity rules
+  of UIPartActionWindow.cs:572 / :800.
+- `KSPCORE_EVENT_STRUCTURE_CHANGED`; `KSPCORE_EVENT_SOUND_CUE` for the two staging sounds (`nextStageClip`, `cannotSeparateClip`).
+  Part sounds are `kspcore_fx.h`'s.
+- The PQS sphere of the dominant body is built after an SOI change (`terrain::FindStockPQS`); the old body's quads are reported removed.
+
+Fixed on the way (the gate found them):
+
+- The host never ran `Vessel::RunDelayedFrameCalls` or the decoupler / docking / grapple `TickAll`: in the hosted flight a decoupler
+  applied no ejection force (ModuleDecouple.cs:143), the new vessel's staging was not resumed and focus did not follow (:124).
+- `LocalizeNumber` with the custom formats "0", "0.0", ... threw; part window values of such fields could not be read.
+
+Gate `capi.vessel_switch` (C ABI only; Kerbal 1 in a 200 km orbit, a control flight against the same save split by the window's
+"Decouple" button; masses from the save's PART and RESOURCE nodes and `ResourcesGeneric.cfg`, ejection force from `Decoupler_1.cfg`):
+
+| check | measured | bound |
+|---|---|---|
+| parts, mass over the split | 19 + 14 = 33; 5.052500 + 13.675000 = 18.727500 t | equal; 1e-4 relative |
+| parting velocity | 0.2712 m/s, expected 0.2710 | 0.005 m/s |
+| combined centre of mass against the control flight, 191 frames | 0.1580 m, level part 0.0016 m | level 0.005 m; speed 0.06 m/s; no acceleration |
+
+Also checked: staging icons, SAS state and camera follow the switch; debris is skipped by [ without the modifier; no engine button on
+the uncommanded stage; a switch under acceleration is refused; Mun terrain quads after a resume in Mun orbit (body_id 2).
+No goldens, no parity table: the checks are conservation and the C# rules. Windows RelWithDebInfo (MSVC 14.44), `run_tests.ps1 -Ci` on a deleted build:
+68/68 tests, unit 1191/1191 cases (1,739,775 assertions) in random order with seeds 11 and 27; `capi.flight_slice_twin` hash
+unchanged (`2c4ae66445a41c81`). Linux was not run here (a g++ syntax check of the changed files only).
+
+Open:
+
+- The new vessel of a split gets half a fixed step of gravity less than the control flight (0.055 m/s at 200 km, constant; the
+  0.16 m above). It is in the physics bubble's handling of a new vessel (WP-20c), not changed here.
+- `kspcore_game_save` in flight writes the Game as loaded, not `Game.Updated()` as GamePersistence.cs:17-22 does. Changing it breaks
+  the `save_differences` check of `capi.scene_flow` (which compares the loaded game), so it is left for that package; F5 is right.
+- `CelestialBody.pqsController` is never attached in the host (vessel `terrainAltitude` is 0). Camera angles saved in a resumed flight
+  are not restored at flight start. Part's own events / fields and resources are not in the part window; the symmetry send of a module
+  button does nothing; SpawnCrew / ResumeNavigation are not ported. Not covered by a test: switching to an unloaded vessel, docking.
+
+For the UE shell: list a part window with `kspcore_part_window`, press with `KSPCORE_CMD_PART_EVENT` (i1 = module_index + 1), play the
+two `SOUND_CUE` names, rebuild a vessel's parts on `STRUCTURE_CHANGED`, and accept terrain quads of bodies other than Kerbin.
 ## WP-UE-16c: plumes of the older engines, core side and extraction tool (branch `wpue16c`, from main `7679b187`)
 
 State: core carries the legacy `fx_*` objects across the C ABI and the extraction tool is written. **No real particle data has been read, no
@@ -8952,6 +9054,45 @@ harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_fx_particles.py
 Exit status 1 with a list means something was not found or has another shape than assumed: send the list back. Then check that
 `ue5\GameAssets\fx\particles.json` has an empty `missing` list (the repository's cfg mirror asks for 22 prefabs: 19 `fx_*` line names and 3 more from `PREFAB_PARTICLE`).
 
+## WP-40c: editor core leftovers (branch `wp40c`, from main `7679b187`, merged main `2f4f97ef`)
+
+### Ported
+
+- Offset clamp (`EditorLogic.cs:2524-2554`). The C# takes its bounds from COLLIDERS, not renderers: `Part.GetPartColliders` (`Part.cs:1557`, the colliders under `model`) and `Collider.ClosestPointOnBounds`; the Surface Attach Collider (`Part.cs:1760`) is added for the selected part. `ksp/editor/editor_colliders.hpp` supplies them from the reduced `.mu` models in the repository; `GetPartBoundsSeparation` (`EditorGeometryUtil.cs:17`) runs over them. A part without a model is NOT clamped.
+- `CompoundPart` editor flow: `onEditorStartTweak / EndTweak` (`:290-320`), `GetReferenceTransform`, `SetSymmetryValues`, `OnTargetReattach`, `onAttachUpdate`, `findTargetDirection`, `raycastTarget`, preview / end preview / anchor rotation, the `CompoundPart_Placement` lock and the target's `OnEditor*` hooks. `CModuleLinkedMesh` (`CompoundParts/CModuleLinkedMesh.cs`). Two corrections found by the gate: `wTgtRot` starts as `(0,0,0,0)`; `obj_line`'s rotation is stored local to the part.
+- Inventory / cargo branches of `EditorLogic` (`:1284`, `:1336`, `:1371` over a hovered inventory, `:1463`, `:1804`, `:1921`, `:1953`, `:1975-1984`, `:2000`, `:2042-2052`), data side; the controller UI stays a seam.
+- `st_rotate_tweak.OnLeave` towards `st_place` with a new part (`:1623`): reached by session `s49`.
+
+### Parts whose colliders the repository has (57)
+
+`core/data/aero_models` (47): GearMedium GearSmall JetEngine MK1Fuselage MK1IntakeFuselage Mark1Cockpit R8winglet SmallGearBay StandardCtrlSrf SurfAntenna advSasModule airlinerCtrlSrf airlinerMainWing airlinerTailFin batteryBank delta.small deltaWing dockingPortLateral elevon2 elevon3 elevon5 fuelTank fuelTank.long linearRcs mk2Fuselage mk2SpacePlaneAdapter mk3CargoBayM mk3CargoBayS mk3CargoRamp mk3Cockpit.Shuttle mk3CrewCabin noseCone radialEngineBody ramAirIntake shockConeIntake smallCtrlSrf structuralWing telescopicLadder telescopicLadderBay toroidalAerospike turboFanEngine turboFanSize2 turboJet wingConnector2 wingShuttleDelta wingShuttleRudder wingStrake. `core/data/wheel_models` (10 further): GearFixed GearFree GearLarge landingLeg1 landingLeg1-2 miniLandingLeg roverWheel1 roverWheel2 roverWheel3 wheelMed. A part with a wheel collider has unknown bounds there (no separation). Every other part: no clamp (the mirror's `.mu` files are empty). The WP-40b sessions `s01`-`s48` use uncovered parts, so their drags are unchanged.
+
+### Gates (0 ULP; no expected value comes from the C++)
+
+| gate | reference | compared | result |
+|---|---|---|---|
+| `test_editor_fsm.cpp` sessions | `tools/wp40/session_reference.py` | 54 sessions, 1,809 frames, 6,707 trace rows, 100,926 part values, 3,757 seam calls | exact |
+| `test_editor_fsm.cpp` collider bounds | `tools/wp40/collider_ref.py` | 57 parts, 198 bounds | exact |
+| `test_compound_editor.cpp` | `tools/wp40/compound_reference.py` | 4 scenes, 132 steps, 166 compound states | exact |
+
+`tests/data/wp40b_reference.json` sha256 `779749e5b97139db0e5328de2b1396b657e22840de078fc35b408a7eafcb7125`, `tests/data/wp40c_compound_reference.json` sha256 `abf1bd90659f9f361a419083028126a36c568c3b242b199422d23b68b79afcb0` (both generated by the tools named; inputs: `harness/captures/out2/part_database.json`, `core/data/*/MANIFEST.json`).
+
+The strut / fuel line models are not in the repository: the compound gate uses a SYNTHETIC rig and scripted physics results, so it compares flow and arithmetic, not stock geometry.
+
+### Unverified / not ported
+
+- UNVERIFIED against the game: `Collider.bounds` of a convex mesh as its local AABB placed by the transform; transform / collider sync before the clamp; `Part.Update` of compound parts running after `EditorLogic.Update`; the target anchor is held in world space (a part moved without a following `UpdateTargetCoords` leaves it behind).
+- Not ported: the EVA construction halves (`LockEVAEditor`, `OnConstructionModeUpdate`, `OnInventoryMode*`), effects, `VesselDeltaV`, the inventory UI itself.
+- Shell (UE; not built or run here): install `EditorModelColliders` (or its own `partColliders`), `LinkedMeshEnvironment::rig`, `compoundColliders`, `raycastAll`, `compoundRaycast`, and call the compound modules' `OnStart` for parts the editor creates.
+
+### Verification (this PC, VS 2022 / cl 14.44)
+
+- `run_tests.ps1 -Ci -Fresh` (CMAKE_BUILD_PARALLEL_LEVEL=4, `core/build` deleted by `-Fresh`): 67 of 67 ctest entries passed (build 242.5 s, test 297.4 s).
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,193 cases / 1,740,230 assertions, all pass, each.
+- `capi.flight_slice_twin` hash `2c4ae66445a41c81` (read from the run's `final.hash`): unchanged.
+- WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the changed `.cpp` files: no error (only the existing `part.hpp` unused-parameter warning).
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (7 older cite mismatches on unchanged lines).
+
 ## WP-54d: MissionSystem, ActionCreateVessel scene branch, ConstructShip PRELAUNCH (branch `wp54d`, from main `7679b187`)
 
 Ported: `Runtime/MissionSystem.cs` (`src/missions/mission_system.cpp`: add / load / remove missions, SetupMissionGame, SetupFlight, ConstructShip, crew validation, UpdateMissions, OnLoad / OnSave, checkpoints, event handlers, camera locks, end messages); `MissionsUtils.GetFacilityLimit`; `Mission.SwitchActiveVessel`; `MissionSituation.startScene` / `startFacility`; the scene branch of `ActionCreateVessel.Fire`; `ContractSystem.cs:1264-1360` (`PlacePrelaunch`, shared with MissionSystem.ConstructShip together with `PlaceLanded` / `FinishAssembled`). Camera, briefing / end dialogs, loading mask, scene switch, tracking station and collision bypass are `MissionSystemEnvironment` seams; the Unity objects of the launch pad are `PreBuiltSpawnEnvironment::facilityCity` / `facilityComponent` / `spawnTransform`. The GameSettings it reads are in `mission_system_settings.cpp` (`game_settings.hpp` and the mission headers both declare `Editor::ValidatorMode`).
@@ -9002,4 +9143,5 @@ Verification (Windows, VS 2022 cl 14.44, origin/main `51171b63` merged):
 - `capi.flight_slice` state hash `2c4ae66445a41c81`, unchanged.
 - WSL `g++ -std=c++20 -fsyntax-only` over the 9 changed `.cpp` files: no error.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (13 older cite mismatches on unchanged lines).
+
 - Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.

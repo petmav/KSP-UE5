@@ -71,23 +71,40 @@ bool EditorGeometryUtil::TestPartBoundsSeparate(Part& p1, Part& p2, float thresh
     return static_cast<double>(partBoundsSeparation.sqrMagnitude()) > static_cast<double>(threshold) * static_cast<double>(threshold);
 }
 
+// Part.GetPartColliders (Part.cs:1557; CompoundPart.cs:366 overrides it in the editor when it has a tweak target module)
+static bool GetPartColliders(Part& p, std::vector<EditorPartCollider>& out) {
+    EditorEnvironment& env = EditorEnvironment::Current();
+    out.clear();
+    if (auto* c = dynamic_cast<CompoundPart*>(&p); c != nullptr && c->tweakTargetModule() != nullptr && env.compoundColliders)
+        return env.compoundColliders(p, c->isTweakingTarget(), out);
+    if (env.partColliders) return env.partColliders(p, out);
+    for (size_t i = 0; i < p.colliderBounds.size(); i++) {
+        EditorPartCollider col;
+        col.bounds = p.colliderBounds[i];
+        col.valid = !env.isValidPartCollider || env.isValidPartCollider(p, i);
+        out.push_back(col);
+    }
+    return true;
+}
+
 // EditorGeometryUtil.cs:17 (the colliders are the parts' world-space collider bounds; Debug.DrawLine / DebugDrawUtil are not ported)
 Vector3f EditorGeometryUtil::GetPartBoundsSeparation(Part& p1, Part& p2) {
-    EditorEnvironment& env = EditorEnvironment::Current();
     float num = 3.40282347E+38f;
     Vector3f vector = Vector3f::zero();
     Vector3f vector2 = Vector3f::zero();
-    auto valid = [&](Part& p, size_t i) { return !env.isValidPartCollider || env.isValidPartCollider(p, i); };
-    int num2 = static_cast<int>(p1.colliderBounds.size());
+    std::vector<EditorPartCollider> partColliders, partColliders2;
+    if (!GetPartColliders(p1, partColliders) || !GetPartColliders(p2, partColliders2)) return Vector3f::zero();  // unknown model: a seam, no clamp
+    int num2 = static_cast<int>(partColliders.size());
     while (num2-- > 0) {
-        const Bounds& collider = p1.colliderBounds[static_cast<size_t>(num2)];
-        if (!valid(p1, static_cast<size_t>(num2))) continue;
-        for (int num3 = static_cast<int>(p2.colliderBounds.size()) - 1; num3 >= 0; num3--) {
-            const Bounds& collider2 = p2.colliderBounds[static_cast<size_t>(num3)];
+        const EditorPartCollider& collider = partColliders[static_cast<size_t>(num2)];
+        if (!collider.valid) continue;
+        for (int num3 = static_cast<int>(partColliders2.size()) - 1; num3 >= 0; num3--) {
+            const EditorPartCollider& collider2 = partColliders2[static_cast<size_t>(num3)];
             const bool same = &p1 == &p2 && num2 == num3;
-            if (!same || valid(p2, static_cast<size_t>(num3))) {
-                const Vector3f vector3 = ClosestPointOnBounds(collider2, EditorLogic::ReferenceTransform(p1).position);
-                const Vector3f vector4 = ClosestPointOnBounds(collider, vector3);
+            if (!same || collider2.valid) {
+                if (!collider2.boundsKnown) return Vector3f::zero();  // a WheelCollider as collider2: bounds not modelled
+                const Vector3f vector3 = ClosestPointOnBounds(collider2.bounds, EditorLogic::ReferenceTransform(p1).position);
+                const Vector3f vector4 = ClosestPointOnBounds(collider.bounds, vector3);
                 const float sqrMagnitude = (vector4 - vector3).sqrMagnitude();
                 if (sqrMagnitude < num) {
                     num = sqrMagnitude;

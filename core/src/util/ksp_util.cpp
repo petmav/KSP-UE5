@@ -180,6 +180,11 @@ std::string FormatWith(double value, std::string_view format, bool isFloat) {
         const int n = digits(format, 2);  // NumberFormatInfo.NumberDecimalDigits
         return isFloat ? dotnet::FormatSingleF(static_cast<float>(value), n) : dotnet::FormatDoubleF(value, n);
     }
+    // the custom formats "0", "0.0", "0.00" ... (zero placeholders only) print what "F0", "F1", "F2" ... print
+    if (format == "0" || (format.starts_with("0.") && format.size() > 2 && format.find_first_not_of('0', 2) == std::string_view::npos)) {
+        const int n = format.size() == 1 ? 0 : static_cast<int>(format.size() - 2);
+        return isFloat ? dotnet::FormatSingleF(static_cast<float>(value), n) : dotnet::FormatDoubleF(value, n);
+    }
     if (k == 'R' && format.size() == 1)
         return isFloat ? dotnet::FormatSingleR(static_cast<float>(value)) : dotnet::FormatDoubleR(value);
     throw std::logic_error("kspcore: unsupported numeric format \"" + std::string(format) +

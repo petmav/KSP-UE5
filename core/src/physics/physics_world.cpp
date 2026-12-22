@@ -240,6 +240,18 @@ private:
     static uint64_t PairKey(const JPH::Body& a, const JPH::Body& b) {
         return (static_cast<uint64_t>(a.GetID().GetIndexAndSequenceNumber()) << 32) | b.GetID().GetIndexAndSequenceNumber();
     }
+    // WP-29f: the bit of the compound child a sub-shape belongs to (CompoundChild::colliderIndex is the compound's sub-shape user data)
+    static uint64_t ColliderBit(const JPH::Body& b, const JPH::SubShapeID& id) {
+        const JPH::Shape* s = b.GetShape();
+        if (s->GetSubType() == JPH::EShapeSubType::OffsetCenterOfMass) s = static_cast<const JPH::OffsetCenterOfMassShape*>(s)->GetInnerShape();
+        uint32_t k = 0;
+        if (s->GetType() == JPH::EShapeType::Compound) {
+            const auto* c = static_cast<const JPH::CompoundShape*>(s);
+            JPH::SubShapeID rest;
+            k = c->GetCompoundUserData(c->GetSubShapeIndexFromID(id, rest));
+        }
+        return k < 64 ? uint64_t(1) << k : 0;
+    }
     static void Kinematics(const JPH::Body& b, Vector3d& v, Vector3d& w, Vector3d& com) {
         if (b.IsStatic()) {
             v = w = com = Vector3d();
@@ -263,6 +275,8 @@ private:
         const JPH::Vec3 axis = r.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
         e.normal = FromVec3(flip ? axis : -axis);  // Jolt's axis moves shape 2 out: shape 1 goes along -axis
         e.depth = r.mPenetrationDepth;
+        if (!A.IsStatic()) e.colliders1 = ColliderBit(A, flip ? r.mSubShapeID2 : r.mSubShapeID1);
+        if (!e.otherStatic) e.colliders2 = ColliderBit(B, flip ? r.mSubShapeID1 : r.mSubShapeID2);
         Kinematics(A, e.v1, e.w1, e.com1);
         Kinematics(B, e.v2, e.w2, e.com2);
         const SubKey sk(e.sub1, e.other);
@@ -276,7 +290,14 @@ private:
         // (an order-independent choice, so the result does not depend on the worker threads)
         if (it == rec.subs.end()) {
             rec.subs.emplace(sk, e);
-        } else if (e.depth > it->second.depth ||
+            return;
+        }
+        // the touching colliders are the union over the pair's validations; the kinematics are the deepest one's
+        e.colliders1 |= it->second.colliders1;
+        e.colliders2 |= it->second.colliders2;
+        it->second.colliders1 = e.colliders1;
+        it->second.colliders2 = e.colliders2;
+        if (e.depth > it->second.depth ||
                    (e.depth == it->second.depth && std::make_tuple(e.point.x, e.point.y, e.point.z) < std::make_tuple(it->second.point.x, it->second.point.y, it->second.point.z))) {
             it->second = e;
         }
@@ -923,7 +944,7 @@ BodyId PhysicsWorld::CreateCompoundBody(const CompoundBodyDesc& d) {
         for (const CompoundChild& c : d.children)
             sc.AddShape(JPH::Vec3(c.position.x, c.position.y, c.position.z),
                         JPH::Quat(c.rotation.x, c.rotation.y, c.rotation.z, c.rotation.w).Normalized(), MakeChildShape(c.shape, c.userData, m.MaterialFor(c.shape.material)),
-                        c.userData);
+                        c.colliderIndex);
         JPH::ShapeSettings::ShapeResult r = sc.Create();
         if (r.HasError()) {
             log::Warning(std::string("PhysicsWorld::CreateCompoundBody: ") + r.GetError().c_str());
@@ -946,7 +967,7 @@ BodyId PhysicsWorld::CreateCompoundBody(const CompoundBodyDesc& d) {
         for (const CompoundChild& c : d.children)
             sc.AddShape(JPH::Vec3(c.position.x, c.position.y, c.position.z),
                         JPH::Quat(c.rotation.x, c.rotation.y, c.rotation.z, c.rotation.w).Normalized(), MakeChildShape(c.shape, c.userData, m.MaterialFor(c.shape.material)),
-                        c.userData);
+                        c.colliderIndex);
         JPH::ShapeSettings::ShapeResult r = sc.Create();
         if (r.HasError()) {
             log::Warning(std::string("PhysicsWorld::CreateCompoundBody: ") + r.GetError().c_str());
