@@ -316,6 +316,8 @@ public:
 	TConstArrayView<FKspTerrainRemoved> QuadsRemoved() const { return QuadRemovedView; }
 	/** Unit vector from the centre of the dominant body to the sun, UE axes. */
 	const FVector& SunDirection() const { return SunView; }
+	/** kspcore_sun_state.planetarium_rotation (Planetarium.Rotation), UE axes. */
+	const FQuat& PlanetariumRotation() const { return PlanetariumView; }
 	/** The snapshot's camera block. */
 	const FKspCameraState& Camera() const { return CameraView; }
 	/** CameraMouseLook.MouseLocked: the shell hides the cursor. */
@@ -339,6 +341,7 @@ private:
 	kspcore_sim* Handle = nullptr;
 	FKspFrameState FrameView;
 	FVector SunView = FVector::ForwardVector;
+	FQuat PlanetariumView = FQuat::Identity;
 	FKspCameraState CameraView;
 	TArray<FKspVesselState> VesselView;
 	TArray<FKspPartState> PartView;

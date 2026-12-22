@@ -9,7 +9,9 @@ public class KspShell : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "KspCoreBridge" });
 		// part meshes and textures are built at run time from the game's own files (KspPartAssets)
 		PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "StaticMeshDescription", "ImageCore", "ImageWrapper", "RenderCore", "RHI",
-			"ProceduralMeshComponent" });   // terrain quads (KspTerrainView)
+			"ProceduralMeshComponent",
+			"Json" });   // the extraction's descriptions (KspSkyAssets)
+		// ProceduralMeshComponent: terrain quads (KspTerrainView)
 		// headers sit next to their sources and are included by name, also from the KspUe5 tests
 		PublicIncludePaths.Add(ModuleDirectory);
 	}

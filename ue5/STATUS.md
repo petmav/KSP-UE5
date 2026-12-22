@@ -239,6 +239,57 @@ Not done (`progress.csv` 0.9):
   InputManager asset, which is not extracted.
 - Not tried by hand: live mouse drag, the locked mouse look and the hidden cursor in a windowed session (tests inject through the device).
 
+## Sky: scaled space, skybox, sun, atmosphere (WP-UE-12, 2026-12-22)
+
+`UKspSkyView` / `UKspSkyAssets` (`Source/KspShell`) load `ue5/GameAssets` at run time: one actor per body with its ScaledVersion mesh and
+textures (true size within 60,000 km, impostor shell to 80,000 km beyond), the GalaxyCube, the Sun's surface and coronas, the sunlight
+and a `USkyAtmosphere` for the dominant body. In map view the bodies sit in scaled units and replace the debug body markers. Without
+`GameAssets` there is one warning and the sunlight only. `ksp.Sky 0` gives the same.
+
+Behaviour written from the decompilation (cited at each function, `KspSkyMaths.h`, `KspSkyView.cpp`): `ScaledSpaceFader` opacity,
+`GalaxyCubeControl` glare / atmosphere / daylight fade and rotation, `Sun.LateUpdate`'s horizon fade, `SunCoronas`' billboard,
+`ScaledMovement`'s body rotation. The planet fade is core's `planet_fade`.
+
+Approximations (the game's shaders ship without source):
+
+- Master materials `M_KspScaled(Fade)`, `M_KspSunSurface`, `M_KspCorona`, `M_KspAtmoRim`, `M_KspSky` are stand-ins built from the
+  materials' property names and values. Planets are Lambert plus a rim from `_rimColorRamp`; lighting is in linear space.
+- Atmosphere: Rayleigh ratio from KSP's default wavelengths, the rest chosen (Earth-like green optical depth, scale height depth / 12.5,
+  Mie 0.12 x, g 0.85). Not compared with KSP by eye or by capture.
+- Sunlight is white, 10 lux: the Sun prefab's `Light` colour and intensity and `SunFlare.brightnessCurve` are not extracted. The horizon
+  fade uses `Sun.cs`'s C# defaults for `fadeStart` / `fadeEnd`. No lens flare: its asset is not extracted. Corona size does not animate.
+- `GalaxyCubeControl`'s pressure comes from the prefab pressure curve in `harness/golden/serialized` evaluated in the shell: core's ABI
+  has no static pressure at the camera. Line of sight to the sun uses body spheres. Altitude stands in for `PQS.visibleAltitude`.
+- While the terrain is there the dominant body's sphere is drawn 7 km above its radius (so it covers the mountains), and it keeps the
+  translucent material at every opacity in the flight view (changing to the opaque one was a visible step).
+
+Results (Development Editor, this laptop):
+
+| | result |
+|---|---|
+| `KspUe5.Sky.MunDisc` (renderer) | Mun at 12,000 km: disc 140 x 142 px, mesh vertices projected 139.58 x 141.26 px; by area 139.79 px. At 200,000 km (drawn at 74,000 km): 140 x 142 px, 139.88 x 141.61 px; 140.15 px |
+| the same against a plain sphere | the game's Mun mesh has a mean radius of 203.2 km: its sphere is 139.40 px (within 1 px); a 200 km sphere is 137.18 px (2.6 px less) |
+| `KspUe5.Sky.FadeCrossover` (renderer) | 40 km looking down: largest step 0.102 % (mean luminance 0.1698 to 0.1585); 110 km towards the limb: 0.707 % (0.1588 to 0.0540) |
+| full headless suite | 17 pass, 1 fail: `KspUe5.Parts.StockSweep` **not run in this worktree** (needs the game copy). The two rendered sky tests skip there |
+| `HeadlessParity`, `DeviceParity`, `PoseParity` | pass; hash `2c4ae66445a41c81` unchanged |
+| Game target | builds |
+
+The crossfade has no step, but its two ends do not look alike: at 110 km the scaled planet is about a third as bright as the terrain
+(translucent surfaces get far less aerial perspective there than opaque ones, and the colour maps differ). This needs eyes.
+The fade test sets the fade itself with the camera still; it does not fly the descent.
+
+Pad frame time (PhysProf-M2, `fly.ps1` with the repository mirror, so parts are collider proxies; 1280 x 720, CSV profiler, median of the
+last 600 of 1,200 frames, two runs each):
+
+| | sky off (`ksp.Sky 0`) | sky on |
+|---|---|---|
+| frame | 3.48 / 3.53 ms | 3.79 / 3.79 ms |
+| GPU | 2.34 / 2.32 ms | 2.67 / 2.64 ms |
+| first placement frame | 4.9 to 6.3 ms | 1.1 to 2.1 s (the textures are loaded there, in one frame) |
+
+Not done: **the screenshots (pad, 70 km, orbit, map)** were not made, so the sky has not been looked at by anyone; the load hitch;
+sunlight colour and flare data; ocean; atmosphere fit.
+
 ## Build and iteration timings (wall clock, this laptop; raw log in `timings.log`)
 
 | What | Time |

@@ -10,9 +10,9 @@
 #include "KspSimSubsystem.generated.h"
 
 class AKspCamera;
-class ADirectionalLight;
 class FKspInputDevice;
 class UKspPartAssets;
+class UKspSkyView;
 class UKspTerrainView;
 class UKspSimSubsystem;
 
@@ -31,10 +31,10 @@ struct FKspSimTickFunction : public FTickFunction
  *
  *   input -> kspcore_frame -> snapshot -> events (scene loads) -> render anchor -> placement
  *
- * Placement today: one actor per loaded part with the part's own meshes and textures (UKspPartAssets, WP-UE-10), a directional light
- * from core's sun direction, the dominant body's terrain quads (UKspTerrainView, WP-UE-11) and the camera (AKspCamera, WP-UE-09),
+ * Placement today: one actor per loaded part with the part's own meshes and textures (UKspPartAssets, WP-UE-10), the sky (UKspSkyView,
+ * WP-UE-12), the dominant body's terrain quads (UKspTerrainView, WP-UE-11) and the camera (AKspCamera, WP-UE-09),
  * which takes core's flight camera or, in map view, its map camera. In map view the flight-scale scene is hidden and a debug overlay
- * (cvar ksp.DrawMapOverlay) marks the bodies and vessels in scaled space. Collider proxies are a debug overlay (cvar ksp.DrawColliderProxies) and what a part without a readable
+ * (cvar ksp.DrawMapOverlay) marks the vessels in scaled space (the bodies are the sky's scaled meshes). Collider proxies are a debug overlay (cvar ksp.DrawColliderProxies) and what a part without a readable
  * model is drawn with.
  *
  * Command line of a game session (UnrealEditor.exe <uproject> <map> -game):
@@ -82,6 +82,8 @@ public:
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
 	/** The terrain of the dominant body; null before the first quad arrives. */
 	const UKspTerrainView* GetTerrain() const { return Terrain; }
+	/** The sky; null before the first presented frame. */
+	const UKspSkyView* GetSky() const { return Sky; }
 
 	/**
 	 * Whether the scene is presented (part actors, terrain, light). Unset: when the process can render. Tests of the presentation set
@@ -109,7 +111,7 @@ private:
 	void UpdatePartActors();
 	AActor* SpawnPartActor(const FKspPartState& Part);
 	void DestroyPartActors();
-	void UpdateSun();
+	void UpdateSky();
 	void UpdateCamera();
 	void DrawMapOverlay();
 
@@ -153,8 +155,9 @@ private:
 	/** Parts whose model draws nothing: shown as their collider proxies. */
 	TSet<uint32> PartsWithoutModel;
 
+	/** Scaled bodies, skybox, sunlight and atmosphere (WP-UE-12). */
 	UPROPERTY(Transient)
-	TObjectPtr<ADirectionalLight> SunLight;
+	TObjectPtr<UKspSkyView> Sky;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspTerrainView> Terrain;
