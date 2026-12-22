@@ -8864,6 +8864,15 @@ decides both: the stock Kerbal X on the LaunchPad with its default crew, staged 
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (10 older cite mismatches on unchanged lines).
 - Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
 
+## WP-UE-17, core side: scene flow C ABI and three host fixes (branch `wpue17`)
+
+- `kspcore_game.h` gained resume_flight, exit_to_main_menu (`PauseMenu.saveAndExit`, PauseMenu.cs:717), pause_menu, scene_events and
+  localize. ctest `capi.scene_flow`.
+- Fixed in the host: the engine half of `FlightDriver.SetPause`; `Vessel.ResumeStaging` at flight start of a loaded game;
+  `OrbitDriver.Start` on loaded vessels (before: zero orbit, G force v / fixedDeltaTime).
+- Open: `Vessel::MakeActive` does not call `ResumeStaging` (Vessel.cs:2076); vessel switching was not tried.
+- Numbers and limits: `ue5/STATUS.md`, "Scene flow".
+
 ## WP-UE-16c: plumes of the older engines, core side and extraction tool (branch `wpue16c`, from main `7679b187`)
 
 State: core carries the legacy `fx_*` objects across the C ABI and the extraction tool is written. **No real particle data has been read, no
@@ -8881,12 +8890,15 @@ plume has been seen, the shell half is not written.** Every particle value in th
 | base values | `<extraction_root>/fx/particles.json` (schema `ksp-ue5-fx/1`), loader `ksp::InstallFxPrefabData` behind `FXGroupEnvironment::fxPrefabParticleSystems / fxPrefabLights` and `EffectEnvironment::prefabParticle`; without the file or the prefab the object is unresolved (flag unset, values zero) |
 | `ue5/Tools/extract_fx_particles.py` | written; **not run on the game copy** (off limits to this session, and UnityPy is not installed for it) |
 
-### Gates (own runs, Windows, MSVC 14.44)
+### Gates (own runs, Windows, MSVC 14.44, `origin/main` with #81 and #82 merged)
+
+Fresh build, 70 of 70 ctest tests pass, among them `unit.random_order.11` / `.27` / `.42`. `g++ -fsyntax-only` in WSL over the changed `.cpp`
+files and `pr_review.py` clean. Not run: Linux build and tests (CI does), Unreal.
 
 | gate | result |
 |---|---|
-| `capi.fx_legacy` + `capi.fx_legacy_reference` (stock Kerbal X: launch staging at full throttle, sweep, pause, stagings, run to the end; synthetic prefabs) | 4,552 views, 354,963 calls replayed, 472,708 legacy rows (67,910 playing) and 85,807 audio / event rows, 0 mismatches |
-| `capi.fx` + `capi.fx_reference` (Ariane 5, no prefab data: unresolved) | 4,294 views, 109,855 EFFECTS rows as before (34,352 emitter, 75,485 audio, 18 event) plus 212,895 legacy rows, 0 mismatches. The Ariane 5's Mainsail covers Keep Pos |
+| `capi.fx_legacy` + `capi.fx_legacy_reference` (stock Kerbal X: launch staging at full throttle, sweep, pause, stagings, run to the end; synthetic prefabs) | 4,552 views, 354,963 calls replayed, 472,753 legacy rows (68,090 playing) and 85,852 audio / event rows, 0 mismatches |
+| `capi.fx` + `capi.fx_reference` (Ariane 5, no prefab data: unresolved) | 4,294 views, 109,900 EFFECTS rows (34,352 emitter, 75,530 audio, 18 event) plus 212,940 legacy rows, 0 mismatches. The Ariane 5's Mainsail covers Keep Pos |
 | `unit` `WP-UE-16*` | 9 cases, 5,548 assertions |
 | `capi.flight_slice_twin` | state hash `2c4ae66445a41c81`, unchanged |
 | `tools.ue5_fx_extract` | the tool's logic on synthetic type trees; the committed fixture is what the tool writes |

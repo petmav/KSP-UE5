@@ -74,6 +74,18 @@ public:
 	 * the next frames: core requests the scene load, the shell answers.
 	 */
 	bool StartSandboxFlight(const FKspGameConfig& Config, const FString& SaveName, const FString& CraftPath, const FString& LaunchSite, FString& OutError);
+	// the scene director's part (KspSceneDirector, WP-UE-17)
+	/** Initialises core (once per process) and creates the sim, with no game yet; StartSandboxFlight does this itself. */
+	bool StartSim(const FKspGameConfig& Config, FString& OutError);
+	FKspSim* MutableSim() { return Sim.Get(); }
+	/** Takes over a requested scene load when it returns true; unbound, or false: the scene is loaded in the same frame. */
+	TFunction<bool(int32 Scene)> SceneLoadHandler;
+	/** No core frames (a scene is being built). */
+	bool bHold = false;
+	/** Releases what the sim's current scene shows; with bAll the HUD and the camera too. */
+	void ReleaseSceneViews(bool bAll);
+	/** kspcore_scene_loaded; false stops the sim. */
+	bool CompleteSceneLoad(int32 Scene);
 	/** Destroys the sim and logs the session's frame statistics. */
 	void StopSim();
 
