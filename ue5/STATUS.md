@@ -447,7 +447,8 @@ Stand-ins and limits:
 Slate only, no widget blueprints. Core's view-models (`kspcore_view.h`) come through `FKspSim::ReadHud`; module `KspUi` draws the navball
 with its markers, the speed display with its mode switch, the altimeter drums with ASL / AGL, the vertical speed gauge, the staging stack,
 the resource panel, screen messages, and SAS / RCS buttons. Clicks send core's commands (action group 6, speed 48, altimeter 49, resources
-50). The buttons take no keyboard focus (Space stays the stage key). The pointer over a panel is the input frame's UI hover lock.
+50). The buttons take no keyboard focus (Space stays the stage key). The pointer over a panel is the input frame's UI hover
+flag; core keeps only the wheel and the map's double click from the cameras then.
 The shell computes no displayed value: it formats core's numbers and places them. cvar `ksp.Hud 0` hides the HUD.
 
 Art is read at run time from `ue5/GameAssets`, or from `-KspHudAssets=<dir>`: fonts `*_calibri.ttf` / `*_calibrib.ttf`, the sprites of
@@ -483,11 +484,8 @@ altimeter unit labels. The resource panel's frame is not among the flight HUD sp
 
 Core / ABI findings (not edited here):
 
-- `StageManager::Tick` is never called by the hosted game (`core/src/host/game_host.cpp`), so after the first staging `canSeparate` stays
-  false: one staging per hosted flight, and the stack is not re-sorted.
-- The NavBall prefab has `vectorUnitScale` 112 and `vectorUnitCutoff` 2 (`ui/flight_hud.json`); core uses 1 and 0.022.
-- `ui_hover_lock` sets `ALL_SHIP_CONTROLS` in the host, while `kspcore_frame.h` says mouse input: keys are dead while the pointer rests on
-  any HUD panel.
+- Fixed by WP-UE-02's second part: one staging per hosted flight, NavBall `vectorUnitScale` / `vectorUnitCutoff`, and keys that were dead
+  while the pointer rested on a panel. `Hud.FlightReadouts` now expects both stagings, one of them with the pointer over a panel.
 - Heading reads 000 on the pad (known eulerAngles pole case).
 
 ## Build and iteration timings (wall clock, this laptop; raw log in `timings.log`)

@@ -307,7 +307,7 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 			switch (Frame)
 			{
 			case 20: Hover(true); break;
-			case 25: Tap(EKeys::SpaceBar); break;   // over a panel: core's UI lock takes the key away
+			case 25: Tap(EKeys::SpaceBar); break;   // over a panel: KSP does not lock the flight controls there
 			case 35: Hover(false); break;
 			case 40: Device->KeyDown(EKeys::Z); Tap(EKeys::T); break;
 			case 41: Device->KeyUp(EKeys::Z); break;
@@ -352,12 +352,11 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("frames checked"), Check.Frames, 300);
 		TestEqual(TEXT("widget values that differ from core"), Check.Mismatches, 0);
 		TestTrue(TEXT("screen messages were shown and compared"), Check.FramesWithMessages > 0);
-		// frame 25 is under the hover lock: the first staging is the Space of frame 60
-		if (TestEqual(TEXT("two stagings"), StagedAt.Num(), 2))
-		{
-			TestEqual(TEXT("first staging in the frame of the key, none under the hover lock"), StagedAt[0], 60);
-			TestEqual(TEXT("second staging in the frame of the key"), StagedAt[1], 200);
-		}
+		// Space stages in the frame of the key, also with the pointer over a panel (frame 25): neither StageManager.cs nor FlightInputHandler.cs
+		// asks for the pointer. The craft has two stagings, so the Space of frame 200 finds no stage left.
+		TestEqual(TEXT("the frames in which Space staged"), FString::JoinBy(StagedAt, TEXT(","), [](int32 F) { return FString::FromInt(F); }),
+			FString(TEXT("25,60")));
+		TestEqual(TEXT("all stages were used"), LastStage, 0);
 		Subsystem->StopSim();
 	}
 	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
@@ -518,6 +517,11 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 		Tap(EKeys::T);
 		Step();
 		Device->KeyUp(EKeys::Z);
+		// the launch clamps are released by the first staging; StageManager takes it once the flight scene has settled
+		while (Sim && Frame < 60)
+		{
+			Step();
+		}
 		Tap(EKeys::SpaceBar);
 		for (; Sim && Frame < 2600;)
 		{
@@ -614,6 +618,7 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 		// Tab cycles the focus through every target and comes back
 		const int32 Start = MapData.TargetIndex, Count = MapData.TargetNames.Num();
 		int32 Cycled = 0;
+		FString Focused;
 		for (int32 I = 1; I <= Count && Sim; ++I)
 		{
 			Tap(EKeys::Tab);
@@ -622,7 +627,9 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 			Sim->ReadMap(MapData);
 			Check.Frame(*Map, *Sim);
 			Cycled += MapData.TargetIndex == (Start + I) % Count ? 1 : 0;
+			Focused += FString::Printf(TEXT(" %d"), MapData.TargetIndex);
 		}
+		AddInfo(FString::Printf(TEXT("Tab: from %d:%s"), Start, *Focused));
 		TestEqual(TEXT("Tab steps through every target"), Cycled, Count);
 		TestEqual(TEXT("map values that differ from core"), Check.Mismatches, 0);
 
