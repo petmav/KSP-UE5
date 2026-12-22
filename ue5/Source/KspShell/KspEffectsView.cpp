@@ -402,23 +402,22 @@ void UKspEffectsView::Build(UWorld* World, FKspPlume& Plume, const FKspEffectsFr
 		Mesh->RegisterComponent();
 		Mesh->SetMaterial(0, *Found);
 		Plume.Mesh = Mesh;
-		Plume.MeshCapacity = 0;
+		Plume.MeshQuads = 0;
 	}
 	Mesh->SetVisibility(!Frame.bHidden && Count > 0);
 	if (Count == 0)
 	{
 		return;
 	}
-	// quads relative to the component, which sits at the emitter; a fixed capacity so that the section is only updated
-	const int32 Capacity = FMath::Max(64, int32(FMath::RoundUpToPowerOfTwo(Count)));
-	const bool bCreate = Capacity > Plume.MeshCapacity;
-	const int32 Quads = bCreate ? Capacity : Plume.MeshCapacity;
+	// quads relative to the component, which sits at the emitter: exactly one per particle (empty quads are refused as degenerate),
+	// so the section is made again when the count changes and only updated otherwise
+	const bool bCreate = Count != Plume.MeshQuads;
 	TArray<FVector> Vertices;
 	TArray<FVector2D> UVs;
 	TArray<FLinearColor> Colors;
-	Vertices.Init(FVector::ZeroVector, Quads * 4);
-	UVs.Init(FVector2D::ZeroVector, Quads * 4);
-	Colors.Init(FLinearColor::Transparent, Quads * 4);
+	Vertices.SetNum(Count * 4);
+	UVs.SetNum(Count * 4);
+	Colors.SetNum(Count * 4);
 
 	const FVector Base = Plume.Emitter.GetLocation();
 	const FVector Eye = Frame.Camera.GetLocation();
@@ -488,14 +487,14 @@ void UKspEffectsView::Build(UWorld* World, FKspPlume& Plume, const FKspEffectsFr
 	if (bCreate)
 	{
 		TArray<int32> Triangles;
-		Triangles.Reserve(Quads * 6);
-		for (int32 Q = 0; Q < Quads; ++Q)
+		Triangles.Reserve(Count * 6);
+		for (int32 Q = 0; Q < Count; ++Q)
 		{
 			const int32 B = 4 * Q;
 			Triangles.Append({ B, B + 1, B + 2, B, B + 2, B + 3 });
 		}
 		Mesh->CreateMeshSection_LinearColor(0, Vertices, Triangles, TArray<FVector>(), UVs, Colors, TArray<FProcMeshTangent>(), false, false);
-		Plume.MeshCapacity = Quads;
+		Plume.MeshQuads = Count;
 	}
 	else
 	{

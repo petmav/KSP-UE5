@@ -77,7 +77,7 @@ namespace
 					const TSharedRef<FKspClip> Clip = MakeShared<FKspClip>();   // synthetic: 0.25 s of silence
 					Clip->SampleRate = 22050;
 					Clip->Channels = 1;
-					Clip->Pcm.SetNumZeroed(11025);
+					Clip->Pcm.SetNumZeroed(11024);
 					View.StandInClip = Clip;
 				};
 			}

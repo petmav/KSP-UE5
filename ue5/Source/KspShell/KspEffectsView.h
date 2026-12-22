@@ -63,7 +63,8 @@ struct FKspPlume
 	int32 Frames = 0;
 	TArray<FKspParticle> Particles;
 	FRandomStream Random;
-	int32 MeshCapacity = 0;
+	/** Quads of the mesh section as it was last created. */
+	int32 MeshQuads = 0;
 	TWeakObjectPtr<UProceduralMeshComponent> Mesh;
 };
 

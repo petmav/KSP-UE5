@@ -100,9 +100,11 @@ bool KspClips::Load(const FString& File, FKspClip& Out, FString& OutError)
 		OutError = TEXT("cannot read the file");
 		return false;
 	}
+	// a wave is queued in whole sample frames
+	auto Trim = [&Out]() { Out.Pcm.SetNum(Out.Pcm.Num() - Out.Pcm.Num() % (2 * Out.Channels)); return Out.Pcm.Num() > 0; };
 	if (FMemory::Memcmp(Bytes.GetData(), "RIFF", 4) == 0)
 	{
-		return LoadWave(Bytes, Out, OutError);
+		return LoadWave(Bytes, Out, OutError) && Trim();
 	}
 	if (FMemory::Memcmp(Bytes.GetData(), "OggS", 4) == 0)
 	{
@@ -117,7 +119,7 @@ bool KspClips::Load(const FString& File, FKspClip& Out, FString& OutError)
 		Vorbis.ExpandFile(Out.Pcm.GetData(), &Info);
 		Out.SampleRate = Info.SampleRate;
 		Out.Channels = Info.NumChannels;
-		return Out.Channels > 0 && Out.SampleRate > 0;
+		return Out.Channels > 0 && Out.SampleRate > 0 && Trim();
 	}
 	OutError = TEXT("neither WAVE nor Ogg");
 	return false;
