@@ -12,9 +12,11 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "ksp/events/game_events.hpp"
 #include "ksp/missions/mission.hpp"
 #include "ksp/missions/mission_extras.hpp"
 #include "ksp/save/game.hpp"
@@ -125,7 +127,7 @@ public:
     static bool HasFinishedMission();                                     // :1667
     static void RemoveMissionObjects(bool removeAll = false);             // :1681
     static void RemoveMissonObject(const MissionFileInfo& fileInfo);      // :1697
-    static void TakeMissionToStart(Mission    static void RemoveMissonObject(const MissionFileInfo& fileInfo);      // :1697 mission);                     // missionToStart = newMission
+    static void TakeMissionToStart(Mission& mission);                     // missionToStart = newMission
     static void SetLockedCamera(Mission* mission, MissionCameraModeOptions newCameraMode, MissionCameraLockOptions newCameraLock);  // :1717
     static bool AllowCameraSwitch(MissionCameraMode newCameraMode);       // :1759
     static void EnforceCameraModeAndLocks();                              // :1776
@@ -141,7 +143,7 @@ private:
     void onGameSceneLoadRequested(GameScenes scene);                      // :1561
     void onMissionStarted(Mission* mission);                              // :1566
     void onMissionEnded(Mission* mission);                                // :1571
-    void onMissionNodeChanged(Mission* mission, GameEvents::FromToAction<MENode*, MENode*> nodeChanges);  // :1581
+    void onMissionNodeChanged(Mission* mission, events::GameEvents::FromToAction<MENode*, MENode*> nodeChanges);  // :1581
     void onVesselLoaded(Vessel* v);                                       // :1595
 
     MissionCameraModeOptions cameraLockMode_ = MissionCameraModeOptions::NoChange;          // :39

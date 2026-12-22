@@ -1,6 +1,6 @@
 # WP-54d progress
 
 - [x] specs read; prebuilt_spawn PRELAUNCH + shared placement; mission_system; Fire scene branch; SwitchActiveVessel
-- [ ] build (ci-vs-select merged)
-- [ ] Python reference + tests
+- [x] build (ci-vs-select merged)
+- [x] Python reference + tests (11 cases pass), STATUS, README, progress.csv
 - [ ] checklist, PR

@@ -1319,6 +1319,25 @@ void Mission::SwitchActiveVessel(Vessel* vessel, bool saveRevertOnSwitch, bool s
     }
 }
 
+// MissionSituation.cs:92
+GameScenes MissionSituation::startScene() const {
+    switch (startType) {
+        case StartTypeEnum::VAB:
+        case StartTypeEnum::SPH: return GameScenes::EDITOR;
+        case StartTypeEnum::VesselList: return GameScenes::FLIGHT;
+        default: return GameScenes::SPACECENTER;
+    }
+}
+
+// MissionSituation.cs:109
+EditorFacility MissionSituation::startFacility() const {
+    switch (startType) {
+        case StartTypeEnum::SPH: return EditorFacility::SPH;
+        case StartTypeEnum::VAB: return EditorFacility::VAB;
+        default: return EditorFacility::None;
+    }
+}
+
 // Mission.cs:922
 void Mission::DoEndMissionActions() {
     isSuccesful_ = activeNode_->missionEndOptions == MissionEndOptions::Success;

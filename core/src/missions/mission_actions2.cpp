@@ -187,9 +187,9 @@ Enumerator ActionCreateVessel::Fire() {
             std::vector<ProtoVessel*> list;
             if (game->flightState) list = ShipConstruction::FindVesselsLandedAt(game->flightState.get(), vesselSituation->location->launchSite);
             for (ProtoVessel* pv : list) {
-                if (HighLogic::LoadedSceneIsFlight && pv->vesselRef != nullptr && FlightGlobals::ActiveVessel() != nullptr &&
-                    FlightGlobals::ActiveVessel() == pv->vesselRef) {
-                    activeVessel = FlightGlobals::ActiveVessel();
+                if (HighLogic::LoadedSceneIsFlight && pv->vesselRef != nullptr && FlightGlobals::ActiveVessel != nullptr &&
+                    FlightGlobals::ActiveVessel == pv->vesselRef) {
+                    activeVessel = FlightGlobals::ActiveVessel;
                     Runtime::MissionSystem::ToggleVesselComponents(*activeVessel, false);
                     vesselSituation->focusonSpawn = true;
                     switchActiveVslImmediately = true;

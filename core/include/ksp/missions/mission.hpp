@@ -172,6 +172,8 @@ public:
     uint32_t startVesselID = 0;                             // :36
     // :38 / :41 / :64 / :66 (internal)
     DictionaryValueList<VesselSituation*, Guid> vesselSituationList;
+    GameScenes startScene() const;                          // MissionSituation.cs:92
+    EditorFacility startFacility() const;                   // :109
     std::vector<IActionModule*> startingActions;
     std::shared_ptr<ConfigNode> vesselsToBuildNode;
     std::shared_ptr<ConfigNode> startingActionsNode;

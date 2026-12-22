@@ -10,13 +10,12 @@
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/enum.hpp"
-#include "ksp/dotnet/mathf.hpp"
+#include "ksp/dotnet/mono_float.hpp"
 #include "ksp/dotnet/number.hpp"
 #include "ksp/unity/quaternion_native.hpp"
 #include "ksp/dotnet/text.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/fineprint/prebuilt_spawn.hpp"
-#include "ksp/input/game_settings.hpp"
 #include "ksp/kerbals/crew_manifest.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/missions/mission_actions.hpp"
@@ -41,6 +40,8 @@
 #include "ksp/util/ksp_util.hpp"
 #include "ksp/vessel/discovery_info.hpp"
 #include "ksp/vessel/vessel.hpp"
+#include "../save/save_util.hpp"
+#include "mission_system_settings.hpp"
 
 namespace ksp::Expansions::Missions {
 
@@ -336,7 +337,7 @@ Enumerator MissionSystem::SetupMissionGame(std::shared_ptr<MissionFileInfo> miss
         MissionSituation& newSituation = *newMission->situation;
         std::string saveFolder;
         game = GamePersistence::CreateNewGame(newMission->PersistentSaveName(), playMission ? Game::Modes::MISSION : Game::Modes::MISSION_BUILDER,
-                                              newSituation.gameParameters, "", newSituation.startScene, newSituation.startFacility,
+                                              newSituation.gameParameters, "", newSituation.startScene(), newSituation.startFacility(),
                                               KSPScenarioType::GetAllScenarioTypesInAssemblies(), saveFolder);
         HighLogic::currentGameOwner = game;
         HighLogic::CurrentGame(game.get());
@@ -394,7 +395,7 @@ Enumerator MissionSystem::SetupMissionGame(std::shared_ptr<MissionFileInfo> miss
         game->missionToStart = ConfigNode::Create("MISSIONTOSTART");
         newMission->Save(*game->missionToStart);
         if (playMission) {
-            const std::string savedName = GamePersistence::SaveGame("persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE, newSituation.startScene);
+            const std::string savedName = GamePersistence::SaveGame("persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE, newSituation.startScene());
             co_yield YieldInstruction::Null();
             if (!savedName.empty())
                 CopyOver(missionInfo->SaveFolderPath() + "persistent.sfs", missionInfo->SaveFolderPath() + "reset.missionsfs");
@@ -576,7 +577,7 @@ Enumerator MissionSystem::SetupFlight(Mission& mission, bool trackingStation, st
                 co_yield YieldInstruction::Null();
             }
             vesselsNodes.push_back(asteroid->GetProtoVesselNode());
-            if (asteroid->GetPersistentId() == situation.startVesselID) startVslIndx = totalVslIndex;
+            if (asteroid->GetPersistentID() == situation.startVesselID) startVslIndx = totalVslIndex;
             totalVslIndex++;
         } else if (auto* comet = dynamic_cast<Actions::ActionCreateComet*>(action)) {
             if (comet->location->locationChoice == ParamChoices_VesselSimpleLocation::Choices::orbit) {
@@ -585,7 +586,7 @@ Enumerator MissionSystem::SetupFlight(Mission& mission, bool trackingStation, st
                 co_yield YieldInstruction::Null();
             }
             vesselsNodes.push_back(comet->GetProtoVesselNode());
-            if (comet->GetPersistentId() == situation.startVesselID) startVslIndx = totalVslIndex;
+            if (comet->GetPersistentID() == situation.startVesselID) startVslIndx = totalVslIndex;
             totalVslIndex++;
         } else if (auto* kerbal = dynamic_cast<Actions::ActionCreateKerbal*>(action)) {
             if (kerbal->location->locationChoice == ParamChoices_VesselSimpleLocation::Choices::orbit) {
@@ -683,7 +684,7 @@ void MissionSystem::ConstructShip(VesselSituation& vesselSituation, Mission& new
         sit.longitude = location.vesselGroundLocation->longitude;
         sit.splashed = location.vesselGroundLocation->splashed;
         // MissionQuaternion.quaternion = Quaternion.Euler(eulerAngles)
-        sit.rotation = UnityNative::Euler(location.vesselGroundLocation->rotation.eulerAngles());
+        sit.rotation = UnityNative::Euler(location.vesselGroundLocation->rotation->eulerAngles());
     }
     auto clampCheck = [&](bool overrideSituationCheck) {
         return SpawnEnv::checkLaunchClamps ? SpawnEnv::checkLaunchClamps(*shipOut, sit, overrideSituationCheck) : true;
@@ -830,7 +831,7 @@ void MissionSystem::setVesselOrbit(Vessel& vessel) {
         FlightGlobals::overrideOrbit = false;
     }(), owner_);
     setVesselOrbitPosition(vessel);
-    vessel.ignoreCollisionsFrames = 60;
+    vessel.SetIgnoreCollisionsFrames(60);
     if (Env::collisionBypass) Env::collisionBypass(true);
     // vessel.protoVessel = new ProtoVessel(vessel, preCreate: true)
     auto replaced = std::make_shared<ProtoVessel>(vessel, true);
@@ -918,8 +919,8 @@ void MissionSystem::OnLoad(ConfigNode& node) {
 // MissionSystem.cs:1449
 Enumerator MissionSystem::OnLoadRoutine(ConfigNode::NodePtr node) {
     co_yield YieldInstruction::Null();
-    node->TryGetEnum("cameraLockOptions", cameraLockOptions_, MissionCameraLockOptions::NoChange);
-    node->TryGetEnum("cameraLockMode", cameraLockMode_, MissionCameraModeOptions::NoChange);
+    save_detail::TryGetEnum(*node, "cameraLockOptions", cameraLockOptions_, MissionCameraLockOptions::NoChange);
+    save_detail::TryGetEnum(*node, "cameraLockMode", cameraLockMode_, MissionCameraModeOptions::NoChange);
     if (!missionScoreInfo) missionScoreInfo = MissionScoreInfo::LoadScores();
     if (node->HasNode("MISSIONS")) {
         for (const ConfigNode* configNode : node->GetNode("MISSIONS")->GetNodes("MISSION")) {
@@ -967,8 +968,8 @@ void MissionSystem::CreateCheckpoint(MENode& node, bool addUTStamp) {
     for (auto& group : node.testGroups)
         for (auto& module : group->testModules)
             if (!module->ShouldCreateCheckpoint()) return;
-    const ClearToSaveStatus status = FlightGlobals::ActiveVessel() == nullptr ? ClearToSaveStatus::NOT_WHILE_MOVING_OVER_SURFACE : FlightGlobals::ClearToSave();
-    if (status != ClearToSaveStatus::CLEAR && !GameSettings::CAN_ALWAYS_QUICKSAVE &&
+    const ClearToSaveStatus status = FlightGlobals::ActiveVessel == nullptr ? ClearToSaveStatus::NOT_WHILE_MOVING_OVER_SURFACE : FlightGlobals::ClearToSave();
+    if (status != ClearToSaveStatus::CLEAR && !settings::CanAlwaysQuicksave() &&
         (status == ClearToSaveStatus::NOT_WHILE_ON_A_LADDER || status == ClearToSaveStatus::NOT_WHILE_MOVING_OVER_SURFACE || node.isStartNode)) {
         MissionsEnvironment::PostScreenMessage(FlightGlobals::GetNotClearToSaveStatusReason(status, "Checkpoint"), 2.0f);
         return;
@@ -1001,13 +1002,13 @@ void MissionSystem::onMissionEnded(Mission* mission) {
 }
 
 // MissionSystem.cs:1581
-void MissionSystem::onMissionNodeChanged(Mission* mission, GameEvents::FromToAction<MENode*, MENode*> nodeChanges) {
-    if (GameSettings::MISSION_LOG_NODE_ACTIVATIONS) {
+void MissionSystem::onMissionNodeChanged(Mission* mission, events::GameEvents::FromToAction<MENode*, MENode*> nodeChanges) {
+    if (settings::LogNodeActivations()) {
         log::Info("[MissionSystem]: Node Changed in Mission: " + Loc::Format(mission->title()));
         log::Info("[MissionSystem]: fromNode: " + Loc::Format(nodeChanges.from->Title()));
         log::Info("[MissionSystem]: toNode: " + Loc::Format(nodeChanges.to->Title()));
     }
-    if (IsTestMode && GameSettings::MISSION_TEST_AUTOMATIC_CHECKPOINTS) CreateCheckpoint(*nodeChanges.to);
+    if (IsTestMode && settings::TestAutomaticCheckpoints()) CreateCheckpoint(*nodeChanges.to);
 }
 
 // MissionSystem.cs:1595
