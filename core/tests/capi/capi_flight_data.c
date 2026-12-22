@@ -376,10 +376,20 @@ static void part_window_changes(const char* craft) {
     CHECK(rcs_module >= 0);
     set_field(rcs[0], rcs_module, "thrustPercentage", 70.0);
     for (i = 0; i < n; ++i) CHECK(control_of(rcs[i], rcs_module, "thrustPercentage").value == 70.0);
+    /* the switch's text is its control's (UIPartActionToggle.cs:44-62): ModuleRCS.cs:50 names #autoLOC_6001071 / _6001072, which
+     * the mirror's dictionary.cfg:6540-6541 gives as Disabled / Enabled */
     c = control_of(rcs[0], rcs_module, "rcsEnabled");
     CHECK(c.kind == KSPCORE_PART_CONTROL_TOGGLE && c.value == 1.0);
+    {
+        char text[64];
+        CHECK(field_module(rcs[0], "rcsEnabled", text, sizeof text) == rcs_module && strcmp(text, "Enabled") == 0);
+    }
     set_field(rcs[0], rcs_module, "rcsEnabled", 0.0);
     CHECK(control_of(rcs[0], rcs_module, "rcsEnabled").value == 0.0);
+    {
+        char text[64];
+        CHECK(field_module(rcs[0], "rcsEnabled", text, sizeof text) == rcs_module && strcmp(text, "Disabled") == 0);
+    }
     for (i = 1; i < n; ++i) CHECK(control_of(rcs[i], rcs_module, "rcsEnabled").value == 1.0);
 
     /* the thrust: full throttle, ignition, the liquid propellant drains at 80 % of the flow */

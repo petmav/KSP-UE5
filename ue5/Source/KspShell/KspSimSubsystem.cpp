@@ -768,7 +768,9 @@ void UKspSimSubsystem::UpdateHud()
 		FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
 		FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
 		const TSharedRef<FKspHudAssets> Assets = MakeShared<FKspHudAssets>(Art);
-		Hud = SNew(SKspHud, Assets).OnCommand(FKspHudCommand::CreateUObject(this, &UKspSimSubsystem::SubmitHudCommand));
+		HudAssets = Assets;
+		Hud = SNew(SKspHud, Assets).OnCommand(FKspHudCommand::CreateUObject(this, &UKspSimSubsystem::SubmitHudCommand))
+			.OnMissionDialog(FSimpleDelegate::CreateWeakLambda(this, [this]() { bCloseMissionDialog = true; }));
 	}
 	APlayerController* Controller = GetWorld()->GetFirstPlayerController();
 	if (!bHudInViewport && Controller && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport)
@@ -780,6 +782,12 @@ void UKspSimSubsystem::UpdateHud()
 		Mode.SetHideCursorDuringCapture(false);
 		Controller->SetInputMode(Mode);
 		bHudInViewport = true;
+	}
+	// not from inside the button's own handler: the press is applied here
+	if (bCloseMissionDialog)
+	{
+		bCloseMissionDialog = false;
+		Sim->CloseMissionDialog();
 	}
 	FKspHudData Data;
 	Sim->ReadHud(Data);

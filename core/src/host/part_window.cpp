@@ -9,6 +9,7 @@
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/modules/base_event.hpp"
 #include "ksp/modules/base_field.hpp"
+#include "ksp/modules/cs_expr.hpp"
 #include "ksp/modules/part_module.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/parts/part.hpp"
@@ -32,6 +33,14 @@ namespace {
 // BaseField.GuiString's value part. A format of guiFormat that kspcore's number formatter does not have yet (Mono's other custom
 // and N / P formats) must not fail the window: the value then shows unformatted.
 std::string ValueText(const BaseField& f) {
+    // C# UIPartActionToggle.cs:44 (SetButtonState): a switch's status is its control's enabled / disabled text (UI_Toggle.cs:15-17)
+    if (f.uiControlFlight && f.uiControlFlight->Is("UI_Toggle")) {
+        const auto value = f.GetValue();
+        if (const bool* on = std::get_if<bool>(&value)) {
+            const cs::CsValue* text = f.uiControlFlight->Param(*on ? "enabledText" : "disabledText");
+            if (text != nullptr) return KSP::Localization::Localizer::Format(cs::AsString(*text, std::string()));
+        }
+    }
     try {
         return f.GetStringValue(true).value_or("") + f.guiUnits;
     } catch (const std::logic_error&) {

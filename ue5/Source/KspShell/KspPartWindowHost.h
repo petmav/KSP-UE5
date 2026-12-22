@@ -47,6 +47,14 @@ private:
 	TArray<TPair<int32, FString>> Pressed;
 	/** Flow toggles pressed since then: resource name and the state asked for. */
 	TArray<TPair<FString, bool>> Flows;
+	/** Fields changed since then: module index, field name and the value asked for. */
+	struct FFieldChange
+	{
+		int32 ModuleIndex = 0;
+		FString Name;
+		double Value = 0.0;
+	};
+	TArray<FFieldChange> Changes;
 	bool bCloseRequested = false;
 	/** The time a right button went down over the scene, negative: none is waiting. */
 	double ClickStart = -1.0;

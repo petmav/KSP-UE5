@@ -105,6 +105,8 @@ public:
 	const AKspCamera* GetCamera() const { return Camera; }
 	/** The flight HUD; null before the first presented frame of a sim. */
 	TSharedPtr<SKspHud> GetHud() const { return Hud; }
+	/** The art the HUD was built with; a test builds a widget of its own with it. Only while there is a HUD. */
+	TSharedRef<FKspHudAssets> GetHudAssetsShared() const { return HudAssets.ToSharedRef(); }
 	/** The map view's lines, nodes and gizmo (WP-UE-15); null until the map was shown once. */
 	TSharedPtr<SKspMapView> GetMapView() const { return Map; }
 	/** The part action window (WP-UE-14b); null without a sim. */
@@ -184,6 +186,9 @@ private:
 	TSharedPtr<FKspInputDevice> InputDevice;
 	bool bHadFocus = true;
 	TSharedPtr<SKspHud> Hud;
+	/** The mission dialog's button was pressed. */
+	bool bCloseMissionDialog = false;
+	TSharedPtr<FKspHudAssets> HudAssets;
 	/** The HUD is in the game viewport, with the cursor shown for its buttons. */
 	bool bHudInViewport = false;
 	TSharedPtr<FKspPartWindowHost> PartWindow;

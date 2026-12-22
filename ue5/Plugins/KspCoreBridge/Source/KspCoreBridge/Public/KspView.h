@@ -207,6 +207,61 @@ struct FKspTargetView
 	TArray<FKspTargetMarkerView> Markers;
 };
 
+/** KSPCORE_VESSELTYPE_* (VesselType.cs). */
+namespace KspVesselType
+{
+	inline constexpr int32 Debris = 0;
+	inline constexpr int32 SpaceObject = 1;
+	inline constexpr int32 Unknown = 2;
+	inline constexpr int32 Probe = 3;
+	inline constexpr int32 Relay = 4;
+	inline constexpr int32 Rover = 5;
+	inline constexpr int32 Lander = 6;
+	inline constexpr int32 Ship = 7;
+	inline constexpr int32 Plane = 8;
+	inline constexpr int32 Station = 9;
+	inline constexpr int32 Base = 10;
+	inline constexpr int32 Eva = 11;
+	inline constexpr int32 Flag = 12;
+	inline constexpr int32 DeployedScienceController = 13;
+	inline constexpr int32 DeployedSciencePart = 14;
+	inline constexpr int32 DroppedPart = 15;
+	inline constexpr int32 DeployedGroundPart = 16;
+}
+
+/** KSPCORE_PART_CONTROL_* */
+namespace KspPartControl
+{
+	inline constexpr int32 None = 0;
+	inline constexpr int32 Toggle = 1;
+	inline constexpr int32 FloatRange = 2;
+}
+
+/** A mission of the Making History mission system as the flight screen shows it (kspcore_mission_get_state / _objective). */
+struct FKspMissionObjective
+{
+	FString Title, Description;
+	bool bReached = false, bActive = false, bNext = false;
+};
+
+struct FKspMissionView
+{
+	/** A scene with a running mission is up; nothing else is meaningful while false. */
+	bool bValid = false;
+	/** KSPCORE_MISSION_*: 0 not started, 1 running, 2 succeeded, 3 failed. */
+	int32 State = 0;
+	FString Title;
+	bool bScoreEnabled = false;
+	double Score = 0.0, MaxScore = 0.0;
+	TArray<FKspMissionObjective> Objectives;
+	/** The end dialog's texts (MissionEndDialog.cs:146-151); empty until the mission has ended. EndSerial counts the askings. */
+	FString EndMessage, EndScoreText;
+	uint32 EndSerial = 0;
+	/** The oldest open message dialog; none while DialogCount is 0. */
+	int32 DialogCount = 0;
+	FString DialogHeading, DialogMessage, DialogButton;
+};
+
 /** kspcore_part_window_item kinds. */
 namespace KspPartItem
 {
@@ -227,6 +282,9 @@ struct FKspPartWindowItem
 	FString ValueText;
 	/** "Button", or KSP's UI_Control class of the field. */
 	FString Control;
+	/** Fields the player can change now (kspcore_part_field): the control's kind (KspPartControl), value and range. */
+	int32 ControlKind = KspPartControl::None;
+	double ControlValue = 0.0, ControlMin = 0.0, ControlMax = 0.0, ControlStep = 0.0;
 };
 
 /** One resource row of a part's action window (kspcore_part_resources). */
@@ -234,6 +292,8 @@ struct FKspPartResourceRow
 {
 	/** The RESOURCE_DEFINITION name, what FKspSim::SetPartResourceFlow takes, and the localised name. */
 	FString Name, Title;
+	/** The abbreviation KSP shows for a long title (UIPartActionResource.cs:26-28), empty when the row shows the title. */
+	FString Label;
 	double Amount = 0.0, MaxAmount = 0.0;
 	bool bFlow = false;
 	/** The row has the flow toggle. */
@@ -260,6 +320,8 @@ struct FKspOrbitLine
 	bool bOpacityKnown = false;
 	/** The orbiting object's own icon (the vessel type filter). */
 	bool bIconVisible = false;
+	/** KspVesselType of a vessel's orbit, -1 for a body's. */
+	int32 VesselType = -1;
 };
 
 /** KSPCORE_PATCH_NODE_* */
@@ -358,4 +420,7 @@ struct FKspHudData
 	/** The map is shown; its vessel type filter (KspMapFilter bits). */
 	bool bMapView = false;
 	int32 MapFilter = 0;
+	/** While the map is shown: the number on each filter button (MapViewFiltering.cs:194-263), by KspMapFilter bit. */
+	TMap<int32, int32> FilterCounts;
+	FKspMissionView Mission;
 };

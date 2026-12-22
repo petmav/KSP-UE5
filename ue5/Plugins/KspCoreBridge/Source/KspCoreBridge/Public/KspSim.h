@@ -237,6 +237,8 @@ struct FKspVesselState
 	float SurfaceSpeed = 0.0f;
 	float Mach = 0.0f;
 	float VerticalSpeed = 0.0f;
+	/** KspVesselType. */
+	int32 VesselType = 0;
 };
 
 struct FKspPartState
@@ -406,6 +408,16 @@ public:
 	void ReadPartResources(uint32 PartId, TArray<FKspPartResourceRow>& Out) const;
 	/** Queues the flow toggle of a resource row for the next Frame(). */
 	void SetPartResourceFlow(uint32 PartId, const FString& ResourceName, bool bOpen);
+	/** AvailablePart.title of a loaded part, localised; empty for an unknown one. Does not change the simulation. */
+	FString PartTitle(uint32 PartId) const;
+	/** Queues the change of a toggle (0 / 1) or slider field of a part's window for the next Frame(); core snaps the value to the step. */
+	void SetPartField(uint32 PartId, int32 ModuleIndex, const FString& Name, double Value);
+	/** The mission dialog's Play (MissionPlayDialog.cs:622) from the main menu: a mission folder of type KSPCORE_MISSION_*. */
+	bool StartMission(const FString& Folder, int32 Type, int32 Flags);
+	/** Making History counts as installed, whatever the game root holds. */
+	void SetMissionExpansionInstalled(bool bInstalled);
+	/** Presses the button of the oldest open mission dialog. */
+	bool CloseMissionDialog();
 	/** The map camera distances (over the orbit's semi-major axis) between which a body's orbit line shows; false: no body of this name. */
 	bool SetBodyOrbitRatios(const FString& BodyName, float Lower, float Upper);
 	/** The effects of the frame just run (KspFx.h). Reading them does not change the simulation. */
