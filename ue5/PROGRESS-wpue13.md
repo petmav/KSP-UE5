@@ -6,3 +6,4 @@
 - [x] STATUS, progress.csv
 - [ ] pr_review, PR
 - [x] ground material compile fix, material and colour tests (after review of PR #75)
+- [x] intermittent render-thread crash: cause (mip list changed after the resource request), fix (KspTexture), tests, runs; see ue5/STATUS.md

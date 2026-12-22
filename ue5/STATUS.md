@@ -391,9 +391,10 @@ Gates (headless, `Scripts\test.ps1`, PhysProf-M2 on the pad, mirror data plus `G
 | pad rays (7 x 7 grid on the bounds of the `LaunchPad` colliders; surface = highest of all KSC mesh colliders) | 43 hit the pad; 41 within 1 cm (worst 0.0013 cm), 2 at -3.23 cm |
 | craft's lowest collider point (core, through the ABI) against the collider surface under the view's pose | -0.01 cm |
 | `Slice.HeadlessParity`, `Input.DeviceParity` | hash `2c4ae66445a41c81`, unchanged |
-| whole `KspUe5` suite, headless | 29 tests, 28 pass; `Parts.StockSweep` not run in this worktree (no game copy) |
+| whole `KspUe5` suite, headless | 33 tests, 32 pass; `Parts.StockSweep` not run in this worktree (no game copy) |
 | `KspUe5.Sky` with `-Render` | 6 / 6 pass |
-| `KspUe5.Scenery` with `-Render` | 4 / 4 pass |
+| `KspUe5.Scenery` and `KspUe5.Textures` with `-Render` | 5 / 5 and 3 / 3 pass |
+| Editor and Game targets | build, 0 warnings (the Game target failed on two editor-only calls of the scenery code until 2026-12-22) |
 
 The two rays outside 1 cm are on the launch pad grate. The game draws it 3.23 cm below the pad's collider, and it has no collider of its
 own; an independent Python read of the extraction and `scenery_meshes.bin` gives the same -3.23 cm. The DESIGN criterion (all rays within
@@ -429,9 +430,33 @@ Ground colour (`Scenery.GroundColor`, `-Render`: mean base colour of a 4 m patch
   Grass edges step by 0 to 12 bytes. At 90, 180 and 270 degrees the ground's own mask is tarmac (255, 255, 213 on the second UV set) right
   at the edge, so grey meets terrain green: 28 to 70 bytes. Mean over the 7: +19, +18, +26. Whether KSP shows grey there is not known.
 
-**Intermittent crash, cause unknown.** `-Filter KspUe5.Scenery+KspUe5.Sky -Render` (one process) crashed in 2 of 3 runs with an access
-violation on the render thread during `Sky.FadeCrossover`; the third run passed 10 / 10. `Sky` alone (3 runs), and `Sky` after any one or
-two of the scenery tests (4 runs), passed. The engine's symbols are not installed, so the call stack names no function.
+**Render-thread crash: cause and fix.** `-Filter KspUe5.Scenery+KspUe5.Sky -Render` crashed intermittently on the render thread (first seen in
+2 of 3 runs).
+
+- Cause: a data race in the shell's texture loaders. `UTexture2D::CreateTransient` requests the render resource itself when it is given pixel
+  data (engine `Texture2D.cpp:1352`). The loaders then added the other mip levels to the same texture. At the fifth level the mip list
+  (`FTexturePlatformData::Mips`) is reallocated, while the render thread reads the size of level 0 through it
+  (`FTexture2DResource::CreateTexture`).
+- Evidence: in both first minidumps the game thread stands in `UKspSkyAssets::Texture`, in the loader's own second `UpdateResource`. The render
+  thread's stack holds the texture description: 14641 x 44 and 15 x 0 for textures of 1024 x 1024, format DXT5, 1 mip. The first gives exactly
+  the pitch 58624 and size 644864 of the engine's upload warning. Six more dumps show
+  the same line. It is not a garbage collection or release fault: the game thread is still making the texture.
+- Where: `KspSkyAssets` (sky since WP-UE-12, also used by the scenery) and `KspPartAssets` (WP-UE-10), so it was on main. The part loader has the
+  same code but could not be run here (no game copy).
+- Normal play: yes. Every flight loads its sky and scenery textures again, 94 of them with five or more levels; at the measured rate that
+  makes a bad load in roughly one flight of eight (an estimate; the 7 `fly.ps1` runs on this branch had none that crashed). Leaving the 50 km range and coming back, and the map view, load no textures. A run that does not
+  crash can still upload with a wrong size (`LogTextureUpload` warning).
+- Fix: `KspTexture::Create` builds the whole mip chain, then requests the resource once. All three users go through it. The game thread no longer
+  waits for the render thread at every texture: 0.29 to 0.42 ms per load in the stress test (16 runs), 2.56 ms before (one run).
+
+| `-Render` runs, one process each | before | after |
+|---|---|---|
+| `Scenery` (the 4 tests of then) + `Sky` | 3 of 10 crashed, 1 more with the upload warning | 10 of 10 pass, `Reload` and `Textures` included; no warning |
+| `Textures.LoadStress` (2,400 loads) | 3 of 4 crashed, the other with 2 upload warnings | 16 of 16 pass, no warning |
+| `Textures.Ownership` (the loader must not wait for a held render thread) | fails for 4 of 4 textures | passes |
+
+  Before, about 1 to 2 loads in 1,000 went wrong; after, none in 46,720. `Scenery.Reload` covers three flights in one session, the city out of
+  range and back, and garbage collection while the render thread still draws it.
 
 Stand-ins and limits:
 - `KSP/Scenery/Diffuse Ground KSC` has no source here. `M_KspSceneryGround` uses its material's inputs with an inferred combination (grass on
