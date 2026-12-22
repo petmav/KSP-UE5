@@ -59,7 +59,7 @@ EditorPartCatalog::EditorPartCatalog(const PartLoader& loader, std::vector<std::
 // BasePartCategorizer.cs:246
 std::vector<std::string> EditorPartCatalog::SearchTagSplit(std::string_view terms) { return dotnet::Split(LowerInvariant(dotnet::Trim(terms)), " |;,-", true); }
 
-// BasePartCategorizer.cs:194 (TagMatchType, :153: the tag's first character says how it matches)
+// BasePartCategorizer.cs:207 (TagMatchType, :166: the tag's first character says how it matches)
 bool EditorPartCatalog::TermMatchesTag(const std::string& term, std::string tag) {
     const char c = tag.empty() ? '_' : tag[0];
     static const std::string kinds = "<>?)(][}{";
@@ -92,7 +92,7 @@ bool EditorPartCatalog::PartMatchesSearch(const AvailablePart& part, const std::
     return true;
 }
 
-// EditorLogic.cs:476
+// rootPartsOnlyFilter, EditorLogic.cs:476
 bool EditorPartCatalog::RootPartsOnly(const AvailablePart& p) {
     if (p.partPrefab == nullptr) return true;
     if (!p.partPrefab->fields.attachRules) throw NullReferenceException("Part.attachRules is null");

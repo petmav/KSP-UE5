@@ -409,7 +409,8 @@ typedef struct kspcore_part_window_item {
 /* What KSP's flight window of the part with the snapshot id `part_id` lists now (UIPartActionWindow: the modules' fields, then their
  * events, under KSP's activity, range, control and lock rules). Writes at most `capacity` items, each with struct_size set by the library,
  * and returns how many there are (capacity 0 sizes the buffer). The strings are valid until the next call of this function or the end of
- * the scene. 0 for an unknown or unloaded part and outside a flight scene. */
+ * the scene. 0 for an unknown or unloaded part and outside a flight or editor scene (in the editor, WP-41a: the ids of kspcore_editor.h and
+ * the editor's rules, UI_Scene.Editor). */
 size_t kspcore_part_window(kspcore_sim* sim, uint32_t part_id, kspcore_part_window_item* out, size_t capacity);
 
 /* ---- the part action window's resource rows (appended, WP-UE-02e) --------------------------------------------------------- */

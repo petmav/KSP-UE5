@@ -127,7 +127,7 @@ size_t EditorLibrary::Parts(const kspcore_editor_part_query& q, bool podSelect, 
         o.tech_required = keep(p->TechRequired);
         o.bulkhead_profiles = keep(p->bulkheadProfiles.value_or(""));
         o.category = p->category;
-        // PartListTooltip.cs:222, :629: the price is not below minimumCost, the mass is the prefab's with its modules
+        // the tooltip: the price is not below minimumCost (PartListTooltip.cs:223), the mass is the prefab's with its modules (:276)
         const float cost = EditorPartCatalog::Cost(*p);
         o.cost = Mathf::Clamp(cost, p->minimumCost, Mathf::Abs(cost));
         o.mass_dry = f32store(fx(prefab.fields.mass) + fx(prefab.GetModuleMass(prefab.fields.mass)));
