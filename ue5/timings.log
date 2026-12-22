@@ -303,6 +303,14 @@
 2026-12-22 21:22:38  headless automation tests                        192.2 s  rc=255
 2026-12-22 21:24:06  build KspUe5 Development                          70.5 s  rc=0
 2026-12-22 21:26:28  headless automation tests                        127.9 s  rc=255
+2026-12-22 21:28:16  fly Kerbal X.craft                                25.6 s  exit=0
+2026-12-22 21:29:02  fly Kerbal X.craft                                44.6 s  exit=0
+2026-12-22 21:29:27  fly Kerbal X.craft                                23.9 s  exit=0
+2026-12-22 21:29:49  fly Kerbal X.craft                                21.6 s  exit=0
+2026-12-22 21:30:25  fly PhysProf-M2.craft                             34.6 s  exit=0
+2026-12-22 21:32:34  fly Kerbal X.craft                                22.2 s  exit=0
+2026-12-22 21:33:09  fly PhysProf-M2.craft                             35.0 s  exit=0
+2026-12-22 21:33:47  fly PhysProf-M2.craft                             37.1 s  exit=0
 2026-12-22 20:23:00  build KspUe5Editor Development                   257.0 s  rc=6
 2026-12-22 20:29:15  build KspUe5Editor Development                    40.7 s  rc=6
 2026-12-22 20:31:50  build KspUe5Editor Development                     4.8 s  rc=6
