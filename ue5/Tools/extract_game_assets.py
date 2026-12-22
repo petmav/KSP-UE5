@@ -633,7 +633,7 @@ def cat_map(ex):
         if fields is None:
             continue
         owner = ""
-        go = g.tt(key).get("m_GameObject", {})
+        go = g.mb_fields(key, cls).get("m_GameObject", {})
         if go.get("m_FileID") == 0 and (key[0], go.get("m_PathID")) in g.objs:
             owner = g.name_of((key[0], go["m_PathID"]))
         out.append({"class": name, "gameObject": owner, "origin": {"file": key[0], "pathID": key[1]}, "fields": fields})
