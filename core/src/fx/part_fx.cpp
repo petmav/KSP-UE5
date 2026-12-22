@@ -53,7 +53,7 @@ void Part::Effect(const std::string& effectName, float effectPower, int transfor
 
 // ---- legacy FXGroups -------------------------------------------------------------------------------------------------------
 
-// PartLoader.cs:826: one `fx_*` line instantiates ONE prefab object (localPosition / up in the units of num2) and adds its ParticleSystem(s),
+// PartLoader.cs:642 (ParsePart, its fx_* block at lines 824-888): one `fx_*` line instantiates ONE prefab object (localPosition / up in the units of num2) and adds its ParticleSystem(s),
 // or its Light, to every group named from the 7th value on ("true" at the 8th is the Keep Pos flag). A prefab with neither ends the line.
 void Part::ApplyFxLine(const std::string& prefab, const std::string& value, const std::function<FXGroup*(const std::string&)>& find,
                        const std::function<void(const std::string&)>& ensureName, EffectList* sink) {
