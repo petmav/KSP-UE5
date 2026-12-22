@@ -224,6 +224,11 @@ lists counts and SHA-256s) and `testdata/logs/*.log`. Set env `KSP_GAMEDATA_ROOT
 
 The Windows CI job (`run_tests.ps1 -Fresh -Ci`) uses ccache as the MSVC compiler launcher, restored/saved through `hendrikmuhs/ccache-action` (pinned). Objects embed their debug info (`/Z7`: `CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded`, set unconditionally in `CMakeLists.txt`, CMP0141 NEW through `cmake_minimum_required 3.28`), which is what lets ccache cache MSVC objects; no floating-point, `/O` or `/arch` flag changes. `-Ci` also sets `KSPCORE_BUILD_DEV_TOOLS=OFF` so `wp12_height_oracle` and `wp12_bench` (used by no ctest test) are not built. Local builds default to precompiled headers (`KSPCORE_PCH`, MSVC only: `src/pch.hpp` for kspcore, `tests/pch.hpp` for kspcore_tests, `test_main.cpp` excluded). ccache cannot cache `/Yu` compilations, so whenever a compiler launcher is set (`CMAKE_CXX_COMPILER_LAUNCHER`, also via the env var) `KSPCORE_PCH` defaults to OFF and Jolt's own PCH is disabled too (`cmake/ksp_jolt.cmake`). Linux presets are unaffected. Measurements: `PROGRESS-ciwin.md`.
 
+`-Ci` pins the compiler to toolset 14.44 (`vcvars64.bat -vcvars_ver=14.44`), the version used on the development machine. The runner
+image `windows-2025-vs2026` moved its default from MSVC 14.51.36231 (image 20261103.298, suite green) to 14.52.37025 (image
+20261213.340), and 16 tests failed there on branches that touch no physics code: wheels and parts have no ground contacts. The
+cause (code generation, or undefined behaviour of ours that the new optimiser exposes) is not examined; remove the pin only after it is.
+
 ### Toolchain on this machine
 
 | tool | path / version |
