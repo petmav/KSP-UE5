@@ -13,6 +13,8 @@ public class KspShell : ModuleRules
 			"VorbisAudioDecoder",   // the game's .ogg sounds (KspEffectsAudio)
 			"Json" });   // the extraction's descriptions (KspSkyAssets)
 		// ProceduralMeshComponent: terrain quads (KspTerrainView)
+		// IAudioFormat.h declares FSoundQualityInfo, which FVorbisAudioInfo fills; header only, nothing of the module is linked
+		PrivateIncludePathModuleNames.Add("TargetPlatform");
 		// headers sit next to their sources and are included by name, also from the KspUe5 tests
 		PublicIncludePaths.Add(ModuleDirectory);
 	}

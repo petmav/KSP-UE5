@@ -11,7 +11,8 @@ static_assert(KspFxEmitterFlag::Emit == KSPCORE_FX_EMIT && KspFxEmitterFlag::Res
 	KspFxEmitterFlag::NodeHidden == KSPCORE_FX_NODE_HIDDEN && KspFxAudioFlag::Loop == KSPCORE_FX_AUDIO_LOOP &&
 	KspFxAudioFlag::Legacy == KSPCORE_FX_AUDIO_LEGACY && KspFxEventKind::Burst == KSPCORE_FX_EVENT_BURST);
 
-namespace
+// named: the module is compiled as one unit with the other bridge sources and their helpers
+namespace KspFxBridge
 {
 	template <class T>
 	T Sized()
@@ -31,6 +32,9 @@ namespace
 			FKspAxis::PositionToUe(Vec(Position)), FKspAxis::DirectionToUe(Vec(Scale)));
 	}
 }
+
+using KspFxBridge::Col;
+using KspFxBridge::Pose;
 
 void FKspSim::ReadFx(FKspFxFrame& Out) const
 {
@@ -60,7 +64,7 @@ void FKspSim::ReadFx(FKspFxFrame& Out) const
 		O.MaxEmission = E.max_emission;
 		O.MinEnergy = E.min_energy;
 		O.MaxEnergy = E.max_energy;
-		O.LocalVelocity = Vec(E.velocity);
+		O.LocalVelocity = KspFxBridge::Vec(E.velocity);
 		O.EmissionPower = E.emission_power;
 		O.EnergyPower = E.energy_power;
 		O.SpeedPower = E.speed_power;
@@ -119,7 +123,7 @@ bool FKspFxModels::Load(const FString& Path, const FString& ParentUrl, FKspEffec
 		return false;
 	}
 	const kspcore_model* Model = Handle.Model;
-	kspcore_model_particle_emitter E = Sized<kspcore_model_particle_emitter>();
+	kspcore_model_particle_emitter E = KspFxBridge::Sized<kspcore_model_particle_emitter>();
 	if (kspcore_model_get_particle_emitter(Model, 0, &E) != 1)
 	{
 		OutError = TEXT("no particle emitter");
@@ -128,7 +132,7 @@ bool FKspFxModels::Load(const FString& Path, const FString& ParentUrl, FKspEffec
 	// the chain from the emitter node up to the model root; the root's position and rotation are replaced by the effect's
 	for (int32 N = E.node; N >= 0;)
 	{
-		kspcore_model_node Node = Sized<kspcore_model_node>();
+		kspcore_model_node Node = KspFxBridge::Sized<kspcore_model_node>();
 		if (kspcore_model_get_node(Model, N, &Node) != 1)
 		{
 			OutError = TEXT("bad node");
@@ -144,7 +148,7 @@ bool FKspFxModels::Load(const FString& Path, const FString& ParentUrl, FKspEffec
 	}
 	Out.bEmit = E.emit != 0;
 	Out.Shape = E.shape;
-	Out.Shape3D = Vec(E.shape3d);
+	Out.Shape3D = KspFxBridge::Vec(E.shape3d);
 	Out.Shape2D = FVector2D(E.shape2d[0], E.shape2d[1]);
 	Out.Shape1D = E.shape1d;
 	Out.Color = Col(E.color);
@@ -155,9 +159,9 @@ bool FKspFxModels::Load(const FString& Path, const FString& ParentUrl, FKspEffec
 	Out.MaxEnergy = E.max_energy;
 	Out.MinEmission = E.min_emission;
 	Out.MaxEmission = E.max_emission;
-	Out.WorldVelocity = Vec(E.world_velocity);
-	Out.LocalVelocity = Vec(E.local_velocity);
-	Out.RndVelocity = Vec(E.rnd_velocity);
+	Out.WorldVelocity = KspFxBridge::Vec(E.world_velocity);
+	Out.LocalVelocity = KspFxBridge::Vec(E.local_velocity);
+	Out.RndVelocity = KspFxBridge::Vec(E.rnd_velocity);
 	Out.AngularVelocity = E.angular_velocity;
 	Out.RndAngularVelocity = E.rnd_angular_velocity;
 	Out.bRndRotation = E.rnd_rotation != 0;
@@ -167,8 +171,8 @@ bool FKspFxModels::Load(const FString& Path, const FString& ParentUrl, FKspEffec
 		Out.ColorAnimation[K] = Col(E.color_animation[K]);
 	}
 	Out.SizeGrow = E.size_grow;
-	Out.RndForce = Vec(E.rnd_force);
-	Out.Force = Vec(E.force);
+	Out.RndForce = KspFxBridge::Vec(E.rnd_force);
+	Out.Force = KspFxBridge::Vec(E.force);
 	Out.LengthScale = E.length_scale;
 	Out.VelocityScale = E.velocity_scale;
 	Out.MaxParticleSize = E.max_particle_size;
@@ -178,13 +182,13 @@ bool FKspFxModels::Load(const FString& Path, const FString& ParentUrl, FKspEffec
 
 	// the material the Materials chunk gives this emitter: the model's material with the emitter's slot (PartReader.cs:1060)
 	const int32 Slot = kspcore_model_particle_emitter_material(Model, 0);
-	kspcore_model_material Material = Sized<kspcore_model_material>();
+	kspcore_model_material Material = KspFxBridge::Sized<kspcore_model_material>();
 	if (Slot >= 0 && kspcore_model_get_material(Model, Slot, &Material) == 1)
 	{
 		Out.Shader = UTF8_TO_TCHAR(Material.shader_name);
 		for (int32 P = 0; P < Material.property_count; ++P)
 		{
-			kspcore_model_property Property = Sized<kspcore_model_property>();
+			kspcore_model_property Property = KspFxBridge::Sized<kspcore_model_property>();
 			if (kspcore_model_get_property(Model, Slot, P, &Property) != 1)
 			{
 				continue;
@@ -196,7 +200,7 @@ bool FKspFxModels::Load(const FString& Path, const FString& ParentUrl, FKspEffec
 			}
 			else if (Property.kind == KSPCORE_PROP_TEXTURE && Name == TEXT("_MainTex"))
 			{
-				kspcore_model_texture Texture = Sized<kspcore_model_texture>();
+				kspcore_model_texture Texture = KspFxBridge::Sized<kspcore_model_texture>();
 				if (kspcore_model_get_texture(Model, Property.texture_id, &Texture) == 1)
 				{
 					Out.Texture = UTF8_TO_TCHAR(Texture.url);

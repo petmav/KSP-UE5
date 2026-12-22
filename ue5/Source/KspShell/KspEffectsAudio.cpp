@@ -4,9 +4,11 @@
 #include "KspEffectsView.h"
 
 #include "Components/AudioComponent.h"
+#include "AudioDecompress.h"
 #include "Decoders/VorbisAudioInfo.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "Interfaces/IAudioFormat.h"   // FSoundQualityInfo
 #include "KspShell.h"
 #include "KspSim.h"
 #include "Misc/FileHelper.h"
