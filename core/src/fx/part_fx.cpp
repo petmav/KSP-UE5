@@ -2,11 +2,13 @@
 // FXGroup objects behind Part.fxGroups.
 #include <algorithm>
 
+#include "ksp/parts/cs_parse.hpp"
 #include "ksp/dotnet/text.hpp"
 #include "ksp/fx/effect_classes.hpp"
 #include "ksp/fx/effects.hpp"
 #include "ksp/fx/fx_group.hpp"
 #include "ksp/parts/part.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 
 namespace ksp {
 
@@ -51,8 +53,75 @@ void Part::Effect(const std::string& effectName, float effectPower, int transfor
 
 // ---- legacy FXGroups -------------------------------------------------------------------------------------------------------
 
-// Builds the FXGroup objects of fxGroupNames. The part's fx_* lines (PartLoader.cs:826) add one particle system / light per line to every group
-// named from the 7th value on ("true" is the Keep Pos flag); the sound_* lines (PartLoader.cs:1507 LoadSound, ConstructSoundFXGroup :1556) set
+// PartLoader.cs:826: one `fx_*` line instantiates ONE prefab object (localPosition / up in the units of num2) and adds its ParticleSystem(s),
+// or its Light, to every group named from the 7th value on ("true" at the 8th is the Keep Pos flag). A prefab with neither ends the line.
+void Part::ApplyFxLine(const std::string& prefab, const std::string& value, const std::function<FXGroup*(const std::string&)>& find,
+                       const std::function<void(const std::string&)>& ensureName, EffectList* sink) {
+    const std::vector<std::string> a = dotnet::Split(value, ",", false);
+    if (a.size() < 7) return;
+    auto number = [&](int i) { return cs::FloatParse(a[static_cast<size_t>(i)]); };
+    const Vector3f localPosition = Vector3f(number(0), number(1), number(2)) * fxScale;
+    const Vector3f up = Vector3f(number(3), number(4), number(5)) * fxScale;
+    const bool keepPos = a.size() > 7 && dotnet::Trim(a[7]) == "true";
+
+    std::vector<FXParticleSystem> systems;
+    std::vector<FXLight> prefabLights;
+    if (FXGroupEnvironment::fxPrefabParticleSystems) {
+        systems = FXGroupEnvironment::fxPrefabParticleSystems(prefab);
+    } else {
+        systems.emplace_back();
+        systems.back().resolved = false;
+    }
+    if (FXGroupEnvironment::fxPrefabLights) prefabLights = FXGroupEnvironment::fxPrefabLights(prefab);
+    if (!systems.empty()) prefabLights.clear();
+
+    // gameObject2.transform: parent = part.transform, localPosition, up (the setter: rotation = FromToRotation(Vector3.up, value))
+    const Quaternionf rotation = UnityNative::FromToRotation(Vector3f(0.0f, 1.0f, 0.0f), up);
+    Vector3f rootScale{1.0f, 1.0f, 1.0f};  // the prefab root keeps its scale
+    for (const FXParticleSystem& s : systems)
+        if (s.path.empty()) rootScale = s.scale;
+    for (const FXLight& l : prefabLights)
+        if (l.path.empty()) rootScale = l.scale;
+    auto instantiate = [&](auto object) {
+        object.id = FXGroupEnvironment::nextObjectId++;
+        object.prefab = prefab;
+        object.keepPos = keepPos;
+        if (object.path.empty()) {
+            object.position = localPosition;
+            object.rotation = rotation;
+        } else {
+            object.hasHolder = true;
+            object.holderPosition = localPosition;
+            object.holderRotation = rotation;
+            if (object.resolved) rootScale = object.holderScale;
+        }
+        object.holderScale = rootScale;
+        return std::make_shared<decltype(object)>(object);
+    };
+    std::vector<std::shared_ptr<FXParticleSystem>> particleObjects;
+    std::vector<std::shared_ptr<FXLight>> lightObjects;
+    for (const FXParticleSystem& s : systems) particleObjects.push_back(instantiate(s));
+    for (const FXLight& l : prefabLights) lightObjects.push_back(instantiate(l));
+
+    for (size_t j = 6; j < a.size(); j++) {
+        const std::string text = dotnet::Trim(a[j]);
+        if (text == "true") continue;
+        FXGroup* g = find(text);
+        if (g == nullptr) {
+            ensureName(text);
+            auto ng = std::make_unique<FXGroup>(text);
+            ng->eventSink = sink;
+            g = ng.get();
+            fxGroupObjects_.push_back(std::move(ng));
+            fxGroupNamesSynced_ = fxGroupNames.size();
+        }
+        if (particleObjects.empty() && lightObjects.empty()) break;  // "fx object ... doesn't have any required components"
+        for (const auto& s : particleObjects) g->fxEmittersNewSystem.push_back(s);
+        for (const auto& l : lightObjects) g->lights.push_back(l);
+    }
+}
+
+// Builds the FXGroup objects of fxGroupNames. The part's fx_* lines (ApplyFxLine) come first; the sound_* lines (PartLoader.cs:1507 LoadSound, ConstructSoundFXGroup :1556) set
 // `sfx` of the groups named by the value (a missing group is created with the UNTRIMMED text). fx lines are applied before sound lines (the part
 // keeps the two lists apart, so a sound line that precedes an fx line in the cfg would create its group earlier in C#: only the list order).
 void Part::SyncFXGroups() {
@@ -73,29 +142,7 @@ void Part::SyncFXGroups() {
             fxGroupObjects_.push_back(std::move(g));
         }
         fxGroupNamesSynced_ = fxGroupNames.size();
-        for (const auto& def : fxDefinitions) {
-            const std::vector<std::string> a = dotnet::Split(def.second, ",", false);
-            for (size_t j = 6; j < a.size(); j++) {
-                const std::string text = dotnet::Trim(a[j]);
-                if (text == "true") continue;
-                FXGroup* g = find(text);
-                if (g == nullptr) {
-                    ensureName(text);
-                    auto ng = std::make_unique<FXGroup>(text);
-                    ng->eventSink = sink;
-                    g = ng.get();
-                    fxGroupObjects_.push_back(std::move(ng));
-                    fxGroupNamesSynced_ = fxGroupNames.size();
-                }
-                if (FXGroupEnvironment::fxPrefabParticleSystems) {
-                    for (const auto& ps : FXGroupEnvironment::fxPrefabParticleSystems(def.first)) g->fxEmittersNewSystem.push_back(ps);
-                } else {
-                    g->fxEmittersNewSystem.push_back(FXParticleSystem{});
-                }
-                if (FXGroupEnvironment::fxPrefabLights)
-                    for (const auto& l : FXGroupEnvironment::fxPrefabLights(def.first)) g->lights.push_back(l);
-            }
-        }
+        for (const auto& def : fxDefinitions) ApplyFxLine(def.first, def.second, find, ensureName, sink);
         for (const auto& def : soundDefinitions) {
             if (!fx_detail::ClipExists(def.first)) continue;  // LoadSound: "ERROR: no sound file found"
             const std::vector<std::string> a = dotnet::Split(def.second, ",", false);
