@@ -1,5 +1,6 @@
 // WP-UE-04: one frame of the flight HUD view-models from the live FlightGlobals state. No ported statement here except the reads the
 // C# classes make (cited per field in ksp/ui/flight_hud.hpp); the host calls UpdateFlightHud after its LateUpdate.
+#include "ksp/cameras/flight_camera.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/orbit/maneuver_node.hpp"
@@ -29,8 +30,12 @@ bool GatherNavBallInput(NavBallInput& in) {
     in.bodyUp = cb->rotation.ToQuaternionf() * Vector3f::up();
     in.bodyRadius = cb->Radius;
     in.isEVA = v->isEVA();
-    in.mapIsEnabled = false;     // MapView is not in core yet (WP-UE-15 / WP-44)
-    in.hasFlightCamera = false;  // FlightCamera is WP-UE-03's (EVA attitude from the camera: not wired here)
+    in.hasFlightCamera = FlightCamera::fetch != nullptr;  // NavBall.cs:105 (the EVA kerbal's attitude follows the camera)
+    if (in.hasFlightCamera) {
+        in.cameraReferenceFrame = FlightCamera::fetch->getReferenceFrame();
+        in.camHdg = FlightCamera::fetch->camHdg;
+        in.camPitch = FlightCamera::fetch->camPitch;
+    }
     in.speedMode = FlightGlobals::speedDisplayMode();
     in.obtVelocity = FlightGlobals::ship_obtVelocity();
     in.srfVelocity = FlightGlobals::ship_srfVelocity();
@@ -65,6 +70,7 @@ void UpdateFlightHud(FlightHudView& view, float realDeltaTime) {
     view.altitudeTumbler.vesselState = v ? &v->altimeterDisplayState : nullptr;
     NavBallInput nb;
     GatherNavBallInput(nb);
+    nb.mapIsEnabled = view.mapIsEnabled;  // MapView.MapIsEnabled
     view.navBall.Update(nb);  // NavBall.Update
 
     NavBallBurnVectorInput bv;

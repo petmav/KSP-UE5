@@ -51,6 +51,7 @@ add_executable(kspcore_tests
     test_effects.cpp
     test_cameras.cpp
     test_hud_view.cpp
+    test_hud_panels.cpp
     test_wheel_models.cpp
     test_wheel_gear.cpp
     test_wheel_visual.cpp
@@ -258,7 +259,7 @@ set_tests_properties(model.reader PROPERTIES LABELS unit TIMEOUT 600)
 # WP-UE-02: the game host through the C ABI v2, pure C: PhysProf-M2 launched from the KSC LaunchPad as capture C10 flew it (keys Z, T, Space in
 # the input frame), its ascent compared with KSP's own C10 states (tests/data/c10_states.csv, extracted bit for bit from
 # harness/captures/out2/aero_forces_vessel.json by tools/wpue02/extract_c10_states.py) at WP-20f's tolerances; writes the final snapshot hash.
-add_executable(capi_flight_slice capi/capi_flight_slice.c)
+add_executable(capi_flight_slice capi/capi_flight_slice.c capi/hud_probe.cpp)
 target_include_directories(capi_flight_slice PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_flight_slice PRIVATE kspcore)
 set(_slice_work ${CMAKE_CURRENT_BINARY_DIR}/capi_flight_slice_work)
@@ -277,6 +278,16 @@ add_test(NAME capi.camera
          COMMAND capi_camera ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_camera_work}/ksp/saves
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.camera PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
+# against the C++ view-models bit for bit
+add_executable(capi_view capi/capi_view.c capi/hud_probe.cpp)
+target_include_directories(capi_view PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_view PRIVATE kspcore)
+set(_view_work ${CMAKE_CURRENT_BINARY_DIR}/capi_view_work)
+add_test(NAME capi.view
+         COMMAND capi_view ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_view_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
+set_tests_properties(capi.view PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # the C++ twin: the host class driven directly and through the C entry points from C++, same scripted run: the same snapshot hash, and the
 # hash file the pure-C test wrote; kspcore_sim_destroy leaves 0 hygiene leaks
 add_test(NAME capi.flight_slice_twin COMMAND kspcore_tests "-tc=WP-UE-02 flight slice twin*")
