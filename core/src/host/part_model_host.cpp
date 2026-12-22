@@ -125,7 +125,7 @@ public:
         bool started = false;  // Unity's Start message (ModuleAnimationGroup)
         bool failed = false;   // it threw once: logged
         // the transforms the module looked up in OnStart and keeps (gimbal, control surface), valid while LinkVersion() == nodesAt
-        std::vector<int> nodes;
+        std::vector<int> nodes{};
         uint64_t nodesAt = ~0ull;
         uint64_t settledAt = ~0ull;  // look-at / constrain: the rig version this module's pass left unchanged
     };
