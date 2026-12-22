@@ -8,6 +8,7 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
@@ -189,22 +190,25 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 		+ SVerticalBox::Slot().AutoHeight()[Button("rcs", KspCommand::ActionGroup, 8,
 			SNew(STextBlock).Margin(FMargin(8.0f, 2.0f)).Text(FText::FromString(TEXT("RCS"))).Font(Assets->Font(12)))]);
 
-	// ThrottleGauge / GeeGauge: the dials without needles (the needles' ranges are not extracted), the values as numbers
-	auto Dial = [this](const TCHAR* Art, TSharedPtr<STextBlock>& Block, const TCHAR* InTag)
+	// ThrottleGauge / GeeGauge: the extracted sprites are only the curved captions of dials that were not extracted (and the needles' ranges
+	// neither), so the values are numbers under plain captions
+	auto Dial = [this](const TCHAR* Caption, TSharedPtr<STextBlock>& Block, const TCHAR* InTag)
 	{
 		Block = Text(InTag, 13, FLinearColor::White, true);
-		Block->SetShadowOffset(FVector2D(1.0, 1.0));
-		return SNew(SBox).WidthOverride(80.0f).HeightOverride(80.0f)
+		return SNew(SBox).WidthOverride(64.0f)
 		[
-			SNew(SOverlay)
-			+ SOverlay::Slot()[Sprite(Art)]
-			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Block.ToSharedRef()]
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
+				SNew(STextBlock).Text(FText::FromString(Caption)).Font(Assets->Font(10)).ColorAndOpacity(FSlateColor(FLinearColor(0.6f, 0.6f, 0.6f)))
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Block.ToSharedRef()]
 		];
 	};
-	const TSharedRef<SWidget> Gauges = Panel("GaugePanel", "GaugeThrottle", DarkPanel, 2.0f,
+	const TSharedRef<SWidget> Gauges = Panel("GaugePanel", FString(), DarkPanel, 4.0f,
 		SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[Dial(TEXT("GaugeThrottle"), Throttle, TEXT("throttle_text"))]
-		+ SVerticalBox::Slot().AutoHeight()[Dial(TEXT("GaugeGee"), Gee, TEXT("gee_text"))]);
+		+ SVerticalBox::Slot().AutoHeight()[Dial(TEXT("Throttle"), Throttle, TEXT("throttle_text"))]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 6.0f, 0.0f, 0.0f)[Dial(TEXT("G force"), Gee, TEXT("gee_text"))]);
 	const TSharedRef<SWidget> SasModes = Panel("SasPanel", FString(), DarkPanel, 3.0f, SAssignNew(SasBox, SHorizontalBox));
 	SasModes->SetVisibility(EVisibility::Collapsed);
 
@@ -227,17 +231,28 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 			+ SHorizontalBox::Slot().AutoWidth()[Altimeter]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4.0f, 0.0f, 0.0f, 0.0f)[Sink]
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom)
+		// the navball keeps its place at the bottom centre: equal fill slots on both sides, and what comes and goes above it (the SAS modes,
+		// the maneuver readout) is in its own slot so that its width moves nothing
+		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Bottom)
 		[
 			SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Toggles]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Gauges]
-			+ SHorizontalBox::Slot().AutoWidth()
+			+ SHorizontalBox::Slot().FillWidth(1.0f).HAlign(HAlign_Right).VAlign(VAlign_Bottom)
 			[
-				SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Maneuver.ToSharedRef()]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SasModes]
-				+ SVerticalBox::Slot().AutoHeight()[Ball]
+				SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Toggles]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Gauges]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Ball]
+			+ SHorizontalBox::Slot().FillWidth(1.0f)[SNew(SSpacer)]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom)
+		[
+			SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Maneuver.ToSharedRef()]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SasModes]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SBox).Visibility(EVisibility::HitTestInvisible).HeightOverride_Lambda([Ball]() { return FOptionalSize(float(Ball->GetDesiredSize().Y)); })
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom)[Staging]

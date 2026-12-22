@@ -488,50 +488,55 @@ bool FKspSkyMapViewTest::RunTest(const FString& Parameters)
 		const double Share = With.IsEmpty() ? 0.0 : double(Changed) / With.Num();
 		AddInfo(FString::Printf(TEXT("map: hiding Kerbin changes %.1f%% of the pixels"), Share * 100.0));
 		TestTrue(TEXT("Kerbin covers part of the map view"), Share > 0.05);
-		// what the shell adds is smooth over the picture; where it cuts the surface its light stops at sharp edges
+		// what the shell adds, against how close each pixel's ray passes to the planet's centre (in planet radii): the disc stays the
+		// planet's own colour, and the glow falls from the limb to nothing at the shell's outer edge
 		Meshes[1]->SetVisibility(false);
 		const TArray<FLinearColor> NoShell = Shot.Take(TestWorld.World, Camera, Rotation.Rotator(), 60.0);
 		Meshes[1]->SetVisibility(true);
-		int64 Lit = 0, Edges = 0;
-		auto Added = [&With, &NoShell](int32 I) { return With[I].B - NoShell[I].B; };
-		for (int32 Y = 0; Y < FKspShot::Height; ++Y)
+		const double Radius = Kerbin->GetActorScale3D().X * FKspAxis::CmPerMetre;   // a scaled body's radius is 100 units at scale 100
+		const double Focal = 0.5 * FKspShot::Height / FMath::Tan(FMath::DegreesToRadians(30.0));
+		const FVector Forward = Rotation.GetForwardVector(), Right = Rotation.GetRightVector(), Up = Rotation.GetUpVector();
+		constexpr int32 Rings = 5;
+		double Disc = 0.0, DiscBase = 0.0, Ring[Rings] = {};
+		int64 DiscPixels = 0, RingPixels[Rings] = {};
+		for (int32 I = 0; I < With.Num() && I < NoShell.Num(); ++I)
 		{
-			for (int32 X = 1; X < FKspShot::Width; ++X)
+			const double Px = I % FKspShot::Width + 0.5 - 0.5 * FKspShot::Width, Py = 0.5 * FKspShot::Height - (I / FKspShot::Width + 0.5);
+			const FVector Ray = (Forward * Focal + Right * Px + Up * Py).GetSafeNormal();
+			const double X = FVector::CrossProduct(ToKerbin, Ray).Size() / Radius;
+			const double Added = FMath::Max(With[I].B - NoShell[I].B, 0.0f);
+			if (FVector::DotProduct(ToKerbin, Ray) <= 0.0)
 			{
-				const int32 I = Y * FKspShot::Width + X;
-				if (I >= With.Num() || I >= NoShell.Num() || Without.Num() <= I)
-				{
-					continue;
-				}
-				// over the planet only (its limb against the sky is an edge of its own)
-				auto OnPlanet = [&](int32 K) { return FMath::Abs(With[K].R - Without[K].R) + FMath::Abs(With[K].G - Without[K].G) > 0.01f; };
-				if (!OnPlanet(I) || !OnPlanet(I - 1))
-				{
-					continue;
-				}
-				Lit += Added(I) > 0.02f ? 1 : 0;
-				// a hard edge loses more than half of the light in one pixel; the rim's own brightening towards the limb does not
-				const float Step = FMath::Abs(Added(I) - Added(I - 1));
-				Edges += Step > 0.02f && Step > 0.5f * FMath::Max(Added(I), Added(I - 1)) ? 1 : 0;
+				continue;
+			}
+			if (X < 0.9)
+			{
+				Disc += Added;
+				DiscBase += NoShell[I].B;
+				++DiscPixels;
+			}
+			else if (X >= 1.0 && X < 1.025)
+			{
+				const int32 N = FMath::Min(int32((X - 1.0) / 0.005), Rings - 1);
+				Ring[N] += Added;
+				++RingPixels[N];
 			}
 		}
-		const double EdgeShare = double(Edges) / double(FKspShot::Width * FKspShot::Height);
-		AddInfo(FString::Printf(TEXT("map: the shell lights %lld pixels over the planet, %lld sharp steps (%.4f %% of the picture)"), Lit, Edges, EdgeShare * 100.0));
-		TestTrue(TEXT("no sharp steps of the shell's light over the planet"), EdgeShare < 0.0005);
+		Disc /= FMath::Max<int64>(DiscPixels, 1);
+		DiscBase /= FMath::Max<int64>(DiscPixels, 1);
+		FString Profile;
+		bool bFalls = true;
+		for (int32 N = 0; N < Rings; ++N)
 		{
-			Meshes[1]->SetWorldScale3D(Meshes[1]->GetComponentScale() / 1.025);
-			const TArray<FLinearColor> Small = Shot.Take(TestWorld.World, Camera, Rotation.Rotator(), 60.0);
-			Meshes[1]->SetWorldScale3D(Meshes[1]->GetComponentScale() * 1.025);
-			int64 N = 0;
-			for (int32 I = 1; I < Small.Num() && I < NoShell.Num(); ++I)
-			{
-				auto OnPlanet = [&](int32 K) { return FMath::Abs(With[K].R - Without[K].R) + FMath::Abs(With[K].G - Without[K].G) > 0.01f; };
-				const float A = Small[I].B - NoShell[I].B, B = Small[I - 1].B - NoShell[I - 1].B, Step = FMath::Abs(A - B);
-				N += I % FKspShot::Width && OnPlanet(I) && OnPlanet(I - 1) && Step > 0.02f && Step > 0.5f * FMath::Max(A, B) ? 1 : 0;
-			}
-			AddInfo(FString::Printf(TEXT("map: control, shell at the planet's radius: %lld sharp steps"), N));
-			TestTrue(TEXT("the measure sees a shell that cuts the surface"), double(N) / double(FKspShot::Width * FKspShot::Height) >= 0.0005);
+			Ring[N] /= FMath::Max<int64>(RingPixels[N], 1);
+			Profile += FString::Printf(TEXT(" %.3f (%lld px)"), Ring[N], RingPixels[N]);
+			bFalls &= N == 0 || Ring[N] <= Ring[N - 1];
 		}
+		AddInfo(FString::Printf(TEXT("map: the shell adds %.4f blue over the disc (planet %.4f, %lld px); outward from the limb:%s"), Disc, DiscBase, DiscPixels, *Profile));
+		TestTrue(TEXT("the disc and the limb are both in the picture"), DiscPixels > 0 && RingPixels[0] > 0 && RingPixels[Rings - 1] > 0);
+		TestTrue(TEXT("the disc keeps the planet's colour"), Disc < 0.15 * DiscBase);
+		TestTrue(TEXT("the glow falls outwards"), bFalls);
+		TestTrue(TEXT("the glow ends softly at the outer edge"), Ring[Rings - 1] < 0.1 * Ring[0]);
 	}
 	Subsystem->StopSim();
 	return true;

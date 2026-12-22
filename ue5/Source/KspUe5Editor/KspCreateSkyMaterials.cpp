@@ -227,14 +227,18 @@ namespace
 	bool MakeRim()
 	{
 		FSkyGraph G(TEXT("M_KspAtmoRim"));
-		G.Code(TEXT("float N = saturate(dot(Vn, V));\n"
-			"float Edge = pow(1 - N, 3);\n"
+		// X is how close the view ray passes to the body's centre, in planet radii (from the shell point's normal; the shell's radius is Shell).
+		// Thin haze over the disc rising to the limb, then fading to nothing at the shell's outer edge: no band with a hard rim
+		G.Code(TEXT("float C = dot(Vn, V);\n"
+			"float X = sqrt(saturate(1 - C * C)) * Shell;\n"
+			"float Glow = X <= 1 ? pow(X, 12) : pow(saturate((Shell - X) / max(Shell - 1, 0.001)), 2);\n"
 			"float Day = saturate(dot(Vn, normalize(SunDir.xyz)) * 2 + 0.3);\n"
-			"return float4(float3(0.29, 0.48, 1.0) * Edge * Day * Lux / 3.14159265 * 0.5, 1);"));
+			"return float4(float3(0.29, 0.48, 1.0) * Glow * Day * Lux / 3.14159265 * 0.15, 1);"));
 		G.In(TEXT("Vn"), G.Add<UMaterialExpressionVertexNormalWS>());
 		G.In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
 		G.In(TEXT("SunDir"), G.Vector(TEXT("SunDirection"), FLinearColor(1, 0, 0, 0)));
 		G.In(TEXT("Lux"), G.Scalar(TEXT("SunLux"), 10.0f));
+		G.In(TEXT("Shell"), G.Scalar(TEXT("ShellScale"), 1.025f));
 		return G.Save(BLEND_Additive);
 	}
 }

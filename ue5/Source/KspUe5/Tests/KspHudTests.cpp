@@ -760,6 +760,21 @@ bool FKspMapFlightTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Tab steps through every target"), Cycled, Count);
 		TestEqual(TEXT("map values that differ from core, while cycling"), Check.Mismatches, 0);
 
+		// the map stays quick while the craft keeps climbing (game thread: core, placement, the map's lines and nodes; no Slate paint here)
+		{
+			double Worst = 0.0, Total = 0.0;
+			for (int32 I = 0; I < 200 && Sim; ++I)
+			{
+				const double Before = FPlatformTime::Seconds();
+				Step();
+				const double Seconds = FPlatformTime::Seconds() - Before;
+				Total += Seconds;
+				Worst = FMath::Max(Worst, Seconds);
+			}
+			AddInfo(FString::Printf(TEXT("map in ascent: %.2f ms per frame over 200 frames, worst %.1f ms"), 5.0 * Total, 1000.0 * Worst));
+			TestTrue(TEXT("frames with the map open stay under 50 ms on average"), Total < 200 * 0.05);
+		}
+
 		// M leaves the map
 		Tap(EKeys::M);
 		Step();
