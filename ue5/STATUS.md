@@ -239,6 +239,70 @@ Not done (`progress.csv` 0.9):
   InputManager asset, which is not extracted.
 - Not tried by hand: live mouse drag, the locked mouse look and the hidden cursor in a windowed session (tests inject through the device).
 
+## Sky: scaled space, skybox, sun, atmosphere (WP-UE-12, 2026-12-22)
+
+`UKspSkyView` / `UKspSkyAssets` (`Source/KspShell`) load `ue5/GameAssets` at run time: one actor per body with its ScaledVersion mesh and
+textures (true size within 60,000 km, impostor shell to 80,000 km beyond), the GalaxyCube, the Sun's surface and coronas, the sunlight
+and a `USkyAtmosphere` for the dominant body. In map view the bodies sit in scaled units and replace the debug body markers. Without
+`GameAssets` there is one warning and the sunlight only. `ksp.Sky 0` gives the same.
+
+Behaviour written from the decompilation (cited at each function, `KspSkyMaths.h`, `KspSkyView.cpp`): `ScaledSpaceFader` opacity,
+`GalaxyCubeControl` glare / atmosphere / daylight fade and rotation, `Sun.LateUpdate`'s horizon fade, `SunCoronas`' billboard,
+`ScaledMovement`'s body rotation. The planet fade is core's `planet_fade`.
+
+Approximations (the game's shaders ship without source):
+
+- Master materials `M_KspScaled(Fade)`, `M_KspSunSurface`, `M_KspCorona`, `M_KspAtmoRim`, `M_KspSky` are stand-ins built from the
+  materials' property names and values. Planets are Lambert plus a rim from `_rimColorRamp`; lighting is in linear space.
+- Atmosphere: Rayleigh ratio from KSP's default wavelengths, the rest chosen (Earth-like green optical depth, scale height depth / 12.5,
+  Mie 0.12 x, g 0.85). Not compared with KSP by eye or by capture.
+- Sunlight is white, 10 lux: the Sun prefab's `Light` colour and intensity and `SunFlare.brightnessCurve` are not extracted. The horizon
+  fade uses `Sun.cs`'s C# defaults for `fadeStart` / `fadeEnd`. No lens flare: its asset is not extracted. Corona size does not animate.
+- Two directional lights stand for the one sun. The surface light is not an atmosphere light, so the ground keeps core's colour (KSP
+  does not filter its sunlight through an atmosphere). The other lights no geometry and drives the sky only. With one atmosphere sun
+  light the engine multiplied it by the air's transmittance: ground ochre, not green, at a sun 15.5 degrees from the zenith.
+- `GalaxyCubeControl`'s pressure comes from the prefab pressure curve in `harness/golden/serialized` evaluated in the shell: core's ABI
+  has no static pressure at the camera. Line of sight to the sun uses body spheres. Altitude stands in for `PQS.visibleAltitude`.
+- While the terrain is there the dominant body's sphere is drawn 7 km above its radius (so it covers the mountains), and it keeps the
+  translucent material at every opacity in the flight view (changing to the opaque one was a visible step).
+
+Results (Development Editor, this laptop):
+
+| | result |
+|---|---|
+| `KspUe5.Sky.MunDisc` (renderer) | Mun at 12,000 km: disc 140 x 142 px, mesh vertices projected 139.58 x 141.26 px; by area 139.79 px. At 200,000 km (drawn at 74,000 km): 140 x 142 px, 139.88 x 141.61 px; 140.15 px |
+| the same against a plain sphere | the game's Mun mesh has a mean radius of 203.2 km: its sphere is 139.40 px (within 1 px); a 200 km sphere is 137.18 px (2.6 px less) |
+| `KspUe5.Sky.FadeCrossover` (renderer) | 40 km looking down: largest step 0.279 % (mean luminance 0.2538 to 0.1922); 110 km towards the limb: 0.782 % (0.2066 to 0.0540) |
+| `KspUe5.Sky.GroundColor` (renderer) | pad terrain from 30 m, linear r g b: 0.3116 0.3412 0.1486 with the atmosphere and without it. With the single atmosphere sun light the test fails: 0.1114 0.0674 0.0105 with it |
+| `KspUe5.Sky.MapView` | **skipped with a warning**, see "Not done" |
+| full headless suite | 20 pass, 1 fail: `KspUe5.Parts.StockSweep` **not run in this worktree** (needs the game copy). The rendered sky tests skip there |
+| `HeadlessParity`, `DeviceParity`, `PoseParity`, `Hud.FlightReadouts` | pass; hash `2c4ae66445a41c81` unchanged |
+| Game target | builds |
+
+The crossfade has no step, but its two ends do not look alike: at 110 km the scaled planet is about a quarter to a third as bright as
+the terrain. This is not the cause of the brown ground: hiding the atmosphere leaves both ends' means unchanged. Both ends use the same
+lighting formula, so the likely difference is the two colour sources (PQS vertex colours, with no ocean surface over the seabed,
+against the scaled colour map); not proven. The fade test sets the fade itself with the camera still; it does not fly the descent.
+
+Pad frame time (PhysProf-M2, `fly.ps1` with the repository mirror, so parts are collider proxies; 1280 x 720, CSV profiler, median of the
+last 600 of 1,200 frames, two runs each):
+
+| | sky off (`ksp.Sky 0`) | sky on |
+|---|---|---|
+| frame | 5.43 / 5.17 ms | 5.77 / 5.71 ms |
+| GPU | 2.79 / 2.86 ms | 3.27 / 3.22 ms |
+| first placement frame | 4.9 to 6.3 ms | 1.1 to 2.1 s (the textures are loaded there, in one frame) |
+
+Screenshots in `slice/shots/`, mirror data and reduced models (parts are collider proxies): `wpue12_pad.png` is a `fly.ps1` run at
+frame 250. `wpue12_70km.png` and `wpue12_orbit.png` (100 km) are scene captures with the camera placed at altitude over the pad and no
+vessel flown there, made by a temporary test that is not committed.
+
+Not done:
+
+- **Map view**: Kerbin is not visible. core's map command does not place the camera as `MapView.EnterMapView` does (`MapView.cs:296-304`),
+  so it sits inside Kerbin (96.4 scaled units from the centre, radius 100). It needs WP-UE-02's MapView port. `KspUe5.Sky.MapView`
+  skips while the camera is inside the body and checks the picture once it is outside. No map screenshot.
+- Load hitch on the first frame; sunlight colour and flare data; ocean; atmosphere fit; the 110 km brightness gap.
 ## Flight HUD slice (WP-UE-14, 2026-12-22)
 
 Slate only, no widget blueprints. Core's view-models (`kspcore_view.h`) come through `FKspSim::ReadHud`; module `KspUi` draws the navball
