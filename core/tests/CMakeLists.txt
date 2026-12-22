@@ -356,6 +356,15 @@ add_test(NAME capi.flight_followups
          COMMAND capi_flight_followups ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_followups_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
 set_tests_properties(capi.flight_followups PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-54e: a synthetic mission in the game host: start, craft on the pad, objectives by flying, save, resume, end, score
+add_executable(capi_mission capi/capi_mission.c)
+target_include_directories(capi_mission PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_mission PRIVATE kspcore)
+set(_mission_work ${CMAKE_CURRENT_BINARY_DIR}/capi_mission_work)
+add_test(NAME capi.mission
+         COMMAND capi_mission ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_mission_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-S.craft)
+set_tests_properties(capi.mission PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-02e: two stock docking ports (Aeris 4A's): decouple, dock by their own pull, undock
 add_executable(capi_docking capi/capi_docking.c)
 target_include_directories(capi_docking PRIVATE ${PROJECT_SOURCE_DIR}/include)

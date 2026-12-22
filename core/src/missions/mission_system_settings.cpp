@@ -9,3 +9,9 @@ bool LogNodeActivations() { return GameSettings::MISSION_LOG_NODE_ACTIVATIONS; }
 bool TestAutomaticCheckpoints() { return GameSettings::MISSION_TEST_AUTOMATIC_CHECKPOINTS; }
 bool CanAlwaysQuicksave() { return GameSettings::CAN_ALWAYS_QUICKSAVE; }
 }  // namespace ksp::Expansions::Missions::Runtime::settings
+
+// WP-54e: what the hosted mission system's action modules and validator read
+namespace ksp::Expansions::Missions::Runtime::settings {
+bool EvaDefaultHelmetOn() { return GameSettings::EVA_DEFAULT_HELMET_ON; }
+bool EvaDefaultNeckRingOn() { return GameSettings::EVA_DEFAULT_NECKRING_ON; }
+}  // namespace ksp::Expansions::Missions::Runtime::settings

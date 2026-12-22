@@ -77,6 +77,7 @@ void MissionSystemEnvironment::Reset() {
     loadingMask = nullptr;
     missionEndDialog = nullptr;
     generateLaunchSites = nullptr;
+    hostParameters = nullptr;
     missionCriticalError = nullptr;
     cameraMode = nullptr;
     setCameraMode = nullptr;
@@ -336,6 +337,7 @@ Enumerator MissionSystem::SetupMissionGame(std::shared_ptr<MissionFileInfo> miss
         co_yield YieldInstruction::Null();
         MissionSituation& newSituation = *newMission->situation;
         std::string saveFolder;
+        if (Env::hostParameters && newSituation.gameParameters) Env::hostParameters(*newSituation.gameParameters);
         game = GamePersistence::CreateNewGame(newMission->PersistentSaveName(), playMission ? Game::Modes::MISSION : Game::Modes::MISSION_BUILDER,
                                               newSituation.gameParameters, "", newSituation.startScene(), newSituation.startFacility(),
                                               KSPScenarioType::GetAllScenarioTypesInAssemblies(), saveFolder);
