@@ -361,6 +361,58 @@ Not done:
   so it sits inside Kerbin (96.4 scaled units from the centre, radius 100). It needs WP-UE-02's MapView port. `KspUe5.Sky.MapView`
   skips while the camera is inside the body and checks the picture once it is outside. No map screenshot.
 - Load hitch on the first frame; sunlight colour and flare data; ocean; atmosphere fit; the 110 km brightness gap.
+## KSC scenery rendering (WP-UE-13, 2026-12-22)
+
+The shell draws the Kerbal Space Center from `GameAssets/ksc` (`Source/KspShell/KspSceneryView`), read at run time. cvar `ksp.Scenery`
+(default 1). Hidden in map view and with the terrain at high altitude; unloaded beyond PQSCity's LOD range (50 km, `PQSCity.cs:234`) or
+when Kerbin's sphere is inactive. A missing extraction is one warning and no scenery.
+
+**Not looked at.** No screenshot of the space center was taken or committed in this package. Everything below is measured from numbers, so
+nothing here says the picture looks right. To look: `Scripts\fly.ps1 -Shot slice\shots\wpue13_pad.png`.
+
+**Gap in the C ABI.** It exports no scenery pose, facility level or destruction state. The shell derives the pose from the PQSCity fields in
+`core/data/terrain/pqs_prefab.json` and the body's radius and rotation, shows the highest level of every facility (what core's host places:
+`SceneryLevels` fallback -1) and always shows buildings intact. `repositionRadial` has to be normalised in float, as Unity's
+`Vector3.normalized` does: in double the city sat centimetres away from core's colliders.
+
+Gates (headless, `Scripts\test.ps1`, PhysProf-M2 on the pad, mirror data plus `GameAssets`):
+
+| quantity | result |
+|---|---|
+| active tree | 622 of 2,795 objects, 172 renderers, 128 meshes, 179,013 triangles, 130 components (21 instanced), 268 sections |
+| missing meshes / materials / textures, unknown shaders | 0 / 0 / 0 / 0 |
+| pad rays (7 x 7 grid on the bounds of the `LaunchPad` colliders; surface = highest of all KSC mesh colliders) | 43 hit the pad; 41 within 1 cm (worst 0.0013 cm), 2 at -3.23 cm |
+| craft's lowest collider point (core, through the ABI) against the collider surface under the view's pose | -0.01 cm |
+| `Slice.HeadlessParity`, `Input.DeviceParity` | hash `2c4ae66445a41c81`, unchanged |
+| whole `KspUe5` suite | 27 tests, 26 pass; `Parts.StockSweep` not run in this worktree (no game copy) |
+| `KspUe5.Sky` with `-Render` | 6 / 6 pass |
+
+The two rays outside 1 cm are on the launch pad grate. The game draws it 3.23 cm below the pad's collider, and it has no collider of its
+own; an independent Python read of the extraction and `scenery_meshes.bin` gives the same -3.23 cm. The DESIGN criterion (all rays within
+1 cm) is therefore met for 41 rays and cannot be met on the grate without moving the game's mesh. The test pins that offset (+-0.01 cm).
+
+Cost, `-game -RenderOffscreen` 1280 x 720, 900 frames, medians of the last 600, two alternating runs each, mirror data (parts as collider
+proxies, so only the difference means something; laptop iGPU, shared machine):
+
+| | without (`ksp.Scenery 0`) | with |
+|---|---|---|
+| draw calls | 361 | 497 |
+| primitives drawn | 67,018 | 84,754 |
+| GPU ms | 2.80, 2.91 | 3.81, 3.86 |
+| frame ms | 4.62, 5.50 | 4.85, 5.17 |
+
+Loading is synchronous: 3.83 s the first time in the headless test, 0.52 to 0.60 s in the game runs (file cache warm), 0.002 s to
+re-create the components after an unload.
+
+Stand-ins and limits:
+- `KSP/Scenery/Diffuse Ground KSC` has no source here. `M_KspSceneryGround` uses its material's inputs with an inferred combination (grass on
+  UV0, tarmac and mask on UV1, mask red = tarmac). Decal, water and additive shaders map to the generic translucent / additive masters.
+- Transforms compose component-wise, as core's collider placement does; 4 renderers below a non-uniformly scaled, rotated parent would be
+  sheared in Unity.
+- Lights, particle systems, animations and Unity LOD data are not in the extraction. 4 skinned renderers are drawn as static meshes.
+  Textures are sampled with wrapping (the extraction's wrap modes are not read).
+- Only `Kerbin/KSC` is extracted; the other PQSCity objects are not drawn.
+
 ## Flight HUD slice (WP-UE-14, 2026-12-22)
 
 Slate only, no widget blueprints. Core's view-models (`kspcore_view.h`) come through `FKspSim::ReadHud`; module `KspUi` draws the navball
