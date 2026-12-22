@@ -1,6 +1,8 @@
 // WP-UE-04: see ksp/ui/hud_host.hpp. No ported statement: the models are ksp/ui/flight_hud.hpp and ksp/ui/screen_messages.hpp.
 #include "ksp/ui/hud_host.hpp"
 
+#include <cstring>
+
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/cameras/planetarium_camera.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -36,6 +38,7 @@ void ResetScene(HudState& h) {
     h.flight = FlightHudView{};
     h.messages.DestroyMessages();
     h.orbits.clear();
+    h.bodyCaptions.clear();
     h.staging = StagingState{};
     h.status = FlightStatus{};
     h.patches.clear();
@@ -46,12 +49,15 @@ void ResetScene(HudState& h) {
 }
 
 // The published values of one orbit, from an OrbitRendererBase whose UpdateSpline ran on it (OrbitRendererBase.cs:217 LateUpdate).
-OrbitLine Line(const OrbitRendererBase& r, const Orbit& orbit, const Vector3d& centre) {
+OrbitLine Line(const OrbitRendererBase& r, const Orbit& orbit, const Vector3d& centre, NodeCaptions& captions) {
     OrbitLine o;
-    o.points.reserve(r.orbitPoints.size() * 3);
+    o.points.resize(r.orbitPoints.size() * 3);
+    double* to = o.points.data();
     for (const Vector3d& p : r.orbitPoints) {
         const Vector3d q = p - centre;
-        o.points.insert(o.points.end(), {q.x, q.y, q.z});
+        *to++ = q.x;
+        *to++ = q.y;
+        *to++ = q.z;
     }
     o.sampleE = r.sampleE;
     o.drawEnd = r.drawEnd;
@@ -64,10 +70,11 @@ OrbitLine Line(const OrbitRendererBase& r, const Orbit& orbit, const Vector3d& c
     constexpr int kDrawAllIcons = 3;  // MapViewFiltering / DiscoveryInfo are not ported: every icon type on, everything known
     o.apVisible = OrbitRendererBase::apIconVisible(orbit, true, true, kDrawAllIcons);
     o.peVisible = OrbitRendererBase::peIconVisible(orbit, ref, true, true, kDrawAllIcons);
-    o.apCaption = OrbitRendererBase::apNodeCaption(orbit);
-    o.peCaption = OrbitRendererBase::peNodeCaption(orbit);
-    o.anCaption = OrbitRendererBase::ascNodeCaption(orbit);
-    o.dnCaption = OrbitRendererBase::descNodeCaption(orbit);
+    captions.Update(orbit);
+    o.apCaption = captions.ap;
+    o.peCaption = captions.pe;
+    o.anCaption = captions.an;
+    o.dnCaption = captions.dn;
     return o;
 }
 
@@ -79,7 +86,8 @@ void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
     const Vector3d centre = dominant != nullptr ? dominant->position : Vector3d();
     const bool map = s.camera.map_valid != 0;
     auto vesselLine = [&](Vessel& v, const OrbitRendererBase& r) {
-        OrbitLine o = Line(r, v.orbit(), centre);
+        NodeCaptions captions;
+        OrbitLine o = Line(r, v.orbit(), centre, captions);
         o.vesselId = static_cast<int32_t>(v.persistentId);
         o.captionLine1 = OrbitRendererBase::vesselCaptionLine1(v.orbit());
         o.captionLine2 = OrbitRendererBase::vesselCaptionLine2(v.orbit());
@@ -101,7 +109,7 @@ void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
         const Orbit* orbit = BodyOrbit(b);
         if (orbit == nullptr || orbit->referenceBody == nullptr || orbit->referenceBody == b) continue;
         r.UpdateSpline(*orbit);
-        OrbitLine o = Line(r, *orbit, centre);
+        OrbitLine o = Line(r, *orbit, centre, h.bodyCaptions[b->flightGlobalsIndex]);
         o.bodyId = b->flightGlobalsIndex;
         h.orbits.push_back(std::move(o));
     }
@@ -259,6 +267,18 @@ void UpdateResources(HudState& h, const kspcore_snapshot_view& s) {
 }
 
 }  // namespace
+
+void NodeCaptions::Update(const Orbit& orbit) {
+    const double now[3] = {orbit.LAN, orbit.ApA(), orbit.PeA()}, shown[3] = {lan, apA, peA};
+    if (!ap.empty() && std::memcmp(now, shown, sizeof now) == 0) return;
+    lan = now[0];
+    apA = now[1];
+    peA = now[2];
+    ap = OrbitRendererBase::apNodeCaption(orbit);
+    pe = OrbitRendererBase::peNodeCaption(orbit);
+    an = OrbitRendererBase::ascNodeCaption(orbit);
+    dn = OrbitRendererBase::descNodeCaption(orbit);
+}
 
 const HudState& Hud() { return State(); }
 

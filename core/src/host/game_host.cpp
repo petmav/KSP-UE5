@@ -265,6 +265,17 @@ struct TerrainSphere {
     std::map<int, uint32_t> serial;
     uint32_t nextSerial = 1;
     std::vector<PQ*> drawable;
+    std::vector<std::pair<int, int>> reported;  // (id, triangleSet) of `drawable` when DrawableChanged last asked
+
+    // WP-PERF-1: false while the quads to draw are those of the last call, in most frames: `known` then holds exactly them already
+    bool DrawableChanged() {
+        bool same = reported.size() == drawable.size();
+        for (size_t i = 0; same && i < drawable.size(); ++i) same = reported[i].first == drawable[i]->id && reported[i].second == drawable[i]->mesh.triangleSet;
+        if (same) return false;
+        reported.clear();
+        for (const PQ* q : drawable) reported.emplace_back(q->id, q->mesh.triangleSet);
+        return true;
+    }
 
     TerrainSphere(const std::string& body, terrain::MapLibrary& maps, int heightThreads) {
         cache.cachePQInitialCount = 64;
@@ -785,6 +796,7 @@ void GameHost::Impl::Flight::Compose() {
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
     bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) { return ClampColliders(p, prefab); };
     bubble = std::make_unique<PhysicsBubble>(*world, bubbleOptions);
+    bubble->FlightIntegrators().kernel = AeroKernel::SoA;  // bit for bit the exact port's results (WP-20d's gates), 2.2 times as fast
     bubble->Install();
     bubble->SetFrameOriginWorld(kerbin.position);  // the physics origin at the dominant body's centre (WP-20b's choice)
     // the rotating frame (OrbitPhysicsManager.checkReferenceFrame below the threshold)
@@ -1678,8 +1690,8 @@ void GameHost::Impl::BuildSnapshot() {
         }
     }
     // terrain: the quads added or rebuilt and removed since the last frame
-    if (flight && flight->sphere && dominant != nullptr) {
     KSP_FRAME_LAP("snapshot: vessels, parts, nodes");
+    if (flight && flight->sphere && dominant != nullptr && flight->sphere->DrawableChanged()) {
         TerrainSphere& t = *flight->sphere;
         std::map<int, int> now;
         for (PQ* q : t.drawable) {

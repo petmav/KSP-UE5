@@ -731,6 +731,14 @@ Vector3d Orbit::getPositionFromEccAnomalyWithSemiMinorAxis(double E_, double sem
     return referenceBody->position + getRelativePositionFromEccAnomalyWithSemiMinorAxis(E_, semiMinorAxis_).xzy();
 }
 
+// Orbit.cs:1064 with the elliptic branch of :1069
+Vector3d Orbit::getPositionOnEllipse(double cosE, double sinE, double semiMinorAxis_) const {
+    const double num = semiMajorAxis * (cosE - eccentricity);
+    const double num2 = semiMinorAxis_ * sinE;
+    const Vector3d r = OrbitFrame.X * num + OrbitFrame.Y * num2;
+    return referenceBody->position + Zup().WorldToLocal(r).xzy();
+}
+
 // Orbit.cs:1069
 Vector3d Orbit::getRelativePositionFromEccAnomalyWithSemiMinorAxis(double E_, double semiMinorAxis_) const {
     double num;

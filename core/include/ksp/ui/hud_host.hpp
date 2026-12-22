@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -68,6 +69,13 @@ struct FlightSources {
 };
 FlightSources& Sources();
 
+// WP-PERF-1: a body's node captions with the values they show; its orbit never changes, so on the open map they are formatted once
+struct NodeCaptions {
+    double lan = 0.0, apA = 0.0, peA = 0.0;
+    std::string ap, pe, an, dn;  // `ap` is empty until the first Update
+    void Update(const Orbit& orbit);
+};
+
 struct HudState {
     const kspcore_snapshot_view* owner = nullptr;  // the sim's snapshot (its address identifies the game host)
     uint64_t revision = 0;                         // bumped by every HostSnapshot
@@ -75,6 +83,7 @@ struct HudState {
     FlightHudView flight;
     ScreenMessages messages;
     std::vector<OrbitLine> orbits;
+    std::map<int, NodeCaptions> bodyCaptions;  // by flightGlobalsIndex
     StagingState staging;
     FlightStatus status;
     std::vector<PatchView> patches;
