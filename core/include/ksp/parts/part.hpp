@@ -340,6 +340,10 @@ public:
     void ModulesOnStartFinished(StartState state);  // :5674
     void ModulesBeforePartAttachJoint(StartState state);  // :5694
     void ModulesOnFixedUpdate();                   // :5712
+    // :5712 without the OnFixedUpdate calls: needPrefabMass and `mass = prefabMass + sum of GetModuleMass`. Part::FixedUpdate uses it for an
+    // ACTIVE part: no stock module but ModuleComet overrides PartModule.OnFixedUpdate, and the C++ modules that name their Unity FixedUpdate
+    // OnFixedUpdate (ModuleEngines, FXModule*) already run in the force and model slots.
+    void ModulesOnFixedUpdateMass();
     void ModulesOnUpdate();                        // :5751
     void InitializeModules();                      // :5770
     // PartLoader hooks: the record list parallels the module list (PartModuleData::module is the module object)
@@ -434,6 +438,7 @@ public:
 
     // ---- mass, cost, size (:4026, 7518-7561) --------------------------------------------------------------------------------
     void UpdateMass();                             // :4026
+    void FixedUpdate();                            // :4091 the flight branch: the mass of the modules, then of the crew (part_fixed_update.cpp)
     float GetModuleCosts(float defaultCost, ModifierStagingSituation sit = ModifierStagingSituation::CURRENT);  // :7518
     float GetModuleMass(float defaultMass, ModifierStagingSituation sit = ModifierStagingSituation::CURRENT);   // :7532
     Vector3f GetModuleSize(const Vector3f& defaultSize, ModifierStagingSituation sit = ModifierStagingSituation::CURRENT);  // :7546

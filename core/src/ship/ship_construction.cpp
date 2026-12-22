@@ -14,6 +14,7 @@
 #include "ksp/dotnet/text.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/localization/localizer.hpp"
+#include "ksp/modules/module_structural.hpp"
 #include "ksp/parts/available_part.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_geometry_util.hpp"
@@ -399,8 +400,13 @@ void ShipConstruction::PutShipToGround(ShipConstruct& ship, const SpawnPoint& sp
             partHeightQuery.lowestOnParts[part] = Mathf::Min(partHeightQuery.lowestOnParts[part], l);
         }
     }
-    if (env.onPutToGround)
-        for (int k = 0; k < count; k++) env.onPutToGround(*parts[static_cast<size_t>(k)], partHeightQuery);
+    // :545 SendMessage("OnPutToGround"): LaunchClamp.cs:95. Not ported: the other receiver, ModuleWheelBase.cs:671.
+    for (int k = 0; k < count; k++) {
+        Part& part = *parts[static_cast<size_t>(k)];
+        for (size_t m = 0; m < part.Modules().Count(); ++m)
+            if (auto* clamp = dynamic_cast<LaunchClamp*>(part.Modules().GetModule(m))) clamp->OnPutToGround(partHeightQuery);
+        if (env.onPutToGround) env.onPutToGround(part, partHeightQuery);
+    }
     log::Info("putting ship to ground: " + dotnet::FormatSingleG(partHeightQuery.lowestPoint));
     // Quaternion.ToAngleAxis (native): angle = 2 acos(w) in degrees, axis = xyz / sqrt(1 - w^2) (x axis when the angle is ~0)
     const Quaternionf& q = spawnPoint.rotation;

@@ -578,6 +578,59 @@ not read it yet:
 ABI gaps (core not edited): no time per point in `kspcore_patch_view`; no node position in `kspcore_maneuver_view`; no AN / DN visibility
 flags or semi-major axis in `kspcore_orbit_view`; no vessel type; map target only as index and name; no burn time.
 
+## Scene flow: main menu, scene director, pause menu (WP-UE-17, branch `wpue17`)
+
+Built: `KspShell/KspSceneDirector` (main menu -> loading screen -> scene tear-down and rebuild -> `kspcore_scene_loaded`), the Slate
+`SKspMenu` (`KspUi/KspMenu`), the C ABI facade `FKspSceneFlow`, F5 / F9 through core's `QuickSaveLoad`, and the Esc menu after
+`PauseMenu.cs` (resume, revert to launch, quickload, quicksave, quit to menu, with their confirmations). Start it with
+`Scripts\fly.ps1 -Menu` (`-KspMenu`). A scene change releases the camera, HUD, map view, parts, terrain, sky, scenery and
+effects (plumes and sounds).
+
+Gates:
+- `KspUe5.Shell.SceneFlow` (headless, GameData mirror): menu -> flight -> F5 -> F9 -> pause menu -> revert -> menu -> resume -> menu,
+  9 loads. Engine sounds play, are silent while the pause menu is open, and no sound or plume is left in the main menu (the mirror's
+  sound files are empty, so a silent stand-in clip is used, as in the effects tests). `HighLogic` events per load: request, switch, level loaded, GUI ready (WP-42's order). After the menu start, the quickload and
+  the revert: the same staging stack (8 stages, same icons and groups) and Space activates the next stage.
+- ctest `capi.scene_flow`: the same through the C ABI, plus a cold-start resume and a second launch. A save written right after a load
+  equals `quicksave.sfs` line for line except `ModuleReactionWheel.stateString` (rewritten by `OnStart`); the root part is within 1 cm of
+  the quicksaved place in the planet's axes (measured 0.000000 m); G force on the pad below 2.
+- The design asked for "the state hash after a quickload equals the quicksaved one". It does not: the snapshot hash covers positions in
+  core's world axes, whose turn against the rotating planet is not saved, and per-scene frame counters. The two checks above replace it.
+
+Core faults found and fixed here (all in `core/src/host/game_host.cpp`, none visible to a new launch):
+- Pause did nothing: `FlightDriver::host.setTimeScalePause` was not set.
+- A loaded flight (quickload, revert, resume) had no staging stack, so Space did nothing: `Vessel.MakeActive`'s `ResumeStaging` was not
+  called.
+- A loaded flight had no orbit tracking (`OrbitDriver.Start` never ran on loaded vessels): orbit position and velocity stayed zero and
+  the G gauge read about 892 G. A probe flight after a quickload now matches the direct launch in altitude, speed and G force over 12 s.
+
+Runs on the merged tree (main with #78 and #79, plus `wpue16b` b196b48d):
+- Editor and game targets: 0 warnings.
+- Headless suite: 38 tests, 37 pass, `Parts.StockSweep` fails as expected here (it needs the game copy). Parity hash `2c4ae66445a41c81`.
+- `-Render` Sky, Scenery, Textures, Map, Effects: 18 / 18, no "Failed to compile Material".
+- `KspUe5.Shell.SceneFlow` three times in a row: 3 / 3.
+- Core, fresh build: ctest 67 / 67; unit binary in random order, seeds 11 and 27: 1191 / 1191 each.
+
+Cold start to "flight ready" (GameData mirror with reduced models, Development Editor, uncooked): 13.5 s in the rendered `-game` run,
+16.9 / 18.1 / 20.7 s in the three headless test runs; 55 s once while another agent's core suite loaded the machine. Target 30 s. Not
+measured on the game copy, whose part models and textures load: run `Scripts\fly.ps1 -Menu` and read the `flight ready` log line.
+
+Screenshots (`slice/shots/`, mirror data, so the craft is drawn as collider wireframes: the mirror has no part models):
+`wpue17_menu.png` (three plain buttons on black; "Resume quicksave" is greyed until a quicksave exists), `wpue17_loading.png` ("Loading..." box on black),
+`wpue17_pause.png` (dimmed pad, HUD with STAGE 8, plain pause panel), `wpue17_after_quickload.png` (the pad with HUD, STAGE 8 and 0.99 G).
+
+Differences from KSP, on purpose for the slice: "Load Save..." loads the quicksave and "Save Game..." writes it (KSP opens its load
+browser and name dialog); Space Center, Tracking Station, Settings, revert to VAB and the "don't show again" toggle are absent; the
+sandbox entry reuses the save folder `slice`, so an older quicksave stays; the menu needs `-KspMenu` (the default map is unchanged).
+
+Not shipped yet: KSP's main menu scene, loading screen pictures and tips, and the dialog skin art are not in `ue5/GameAssets`. They are
+Unity assets under the game's `KSP_x64_Data/`; `Tools/extract_game_assets.py` has no category for them, so there is no command to run
+until one is added (the menu, loading and pause panels stay plain). The fonts are KSP's, the dialog texts come from the game's
+localization.
+
+Not covered: vessel switching was not tried (`Vessel::MakeActive` in core does not call `ResumeStaging` as the C# does; only the
+flight start does).
+
 ## Build and iteration timings (wall clock, this laptop; raw log in `timings.log`)
 
 | What | Time |
@@ -682,3 +735,70 @@ cubemap and the two `Texture2DArray`s of the ultra-quality PQS atlas (not decode
   Runs vary 10 to 20% on this shared laptop.
 - Planet-surface jitter is emulated, not imaged. The emulator was validated on the GPU against cubes that use the same
   arithmetic.
+
+## Effects: plumes and sound (WP-UE-16b)
+
+`UKspEffectsView` (`KspEffectsView.cpp`, `KspEffectsAudio.cpp`) draws and plays `FKspSim::ReadFx`. It decides nothing: what runs, and with which values, is core's EFFECTS evaluation.
+
+- Plumes: one CPU particle simulation per emitter after `KSPParticleEmitter.cs`, drawn as a procedural mesh on the effect model's node (gimbals move it), local or world space. Model, texture and tint come from the effect's `.mu` in the game data. Masters `M_KspParticleAdditive` / `M_KspParticleAlpha` (run `Scripts\create_materials.ps1` once).
+- Sound: GameData `.wav` / `.ogg` read at run time into procedural waves; loops and one-shots; volume and pitch from core; Unity's logarithmic rolloff against the camera. Silent with `-NoSound`, paused with the game.
+- A missing model, texture or clip logs one warning and draws / plays nothing.
+
+Approximations: the particle shaders are stand-ins; Unity's particle integration and billboards are reimplemented; the Krakensbane frame velocity is estimated from the active vessel's motion; UE clamps the pitch multiplier to its configured range; random numbers are not Unity's.
+
+Not there: `fx_*` legacy particles and `PREFAB_PARTICLE` effects (Unity Resources / `squadcorefx.ksp`), so most older engines show no plume. **No plume has been seen on screen yet** (see Screenshots).
+
+### Test results (this worktree, on the merge with `origin/main` incl. #78 and #79)
+
+Editor and Game targets build.
+
+| run | result |
+|---|---|
+| `Scripts\test.ps1` (`-nullrhi -NoSound`) | 36 of 37 pass; `Parts.StockSweep` fails with "no game copy" (not run in this worktree). Includes `Slice.HeadlessParity` and `Input.DeviceParity` (hash `2c4ae66445a41c81`), `Camera.PoseParity`, `Hud.FlightReadouts`, `Parts.Node*` |
+| `Scripts\test.ps1 -Render` for Sky, Scenery, Textures, Map, Effects | 18 of 18 |
+| `Effects.Flight` (Ariane 5, 7,500 frames, stand-ins for the empty files), headless | 34,400 emitter and 86,474 voice comparisons (12,580 emitting, 13,120 playing, 44,782 with a component), 4 plumes ended, 47 parts left, 0 mismatches at 1e-6 |
+| `Effects.MissingAssets`, `Effects.WaveReader` | pass |
+
+No Unreal test expectation was changed for the crew mass and launch clamps of #79. The screenshots below were taken before #78 and #79 were merged.
+
+The flight test uses a made-up emitter and a silent clip, because the mirror's files are empty: it shows the plumbing, not the look or sound of the game.
+
+
+The session that wrote this could not read `decompiled/KSP-dev`. From the repository root, after the core build (`core\run_tests.ps1 -BuildOnly`) and `ue5\Scripts\build.ps1`:
+
+```
+ue5\Scripts\create_materials.ps1
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_fx_sounds.py --game <repo>\decompiled\KSP-dev --out <repo>\ue5\GameAssets\sounds
+ue5\Scripts\fly.ps1 -Craft "harness\inputs\Ships\VAB\Ariane 5.craft" -Keys "200:Z,200:T,210:SpaceBar,600:SpaceBar"
+```
+
+`KspUe5.Parts.StockSweep` was not run in this worktree (needs the game copy).
+
+Listening and looking check (same `fly.ps1` line with `-Sound`):
+
+1. On ignition: an engine start sound, then a continuous engine loop, coming from the rocket.
+2. Shift / Ctrl: loudness and pitch follow the throttle; X silences the liquid engines, the solid boosters keep burning.
+3. Zoom the camera out with the wheel: the sound gets quieter.
+4. Esc (pause): everything stops; unpause: it resumes where it was.
+5. Space again: a decoupler sound; separated parts fall away, their plumes go on or end with their engines.
+6. Run a stage dry: a flame-out sound, the loop stops, the plume fades.
+7. Look at the two large boosters: a plume below each nozzle, following the gimbal (W / S / A / D). Note anything wrong: direction, size, colour, a square or black background, flicker.
+8. The log (`ue5\Saved\Logs`) lines starting `effects:` name every asset that was not found.
+
+### Screenshots
+
+`slice/shots/wpue16_{pad,ascent}.png`: Ariane 5, full throttle, `fly.ps1` with `-KspGameRoot=<repo>/core/testdata/GameData-mirror`, frames 500 and 1400.
+
+- **Neither shows any plume, smoke or glow.** The mirror's effect models are empty, so there is nothing to draw. These pictures record that; they are not
+  evidence that plumes work.
+- The vessel is drawn as blue collider boxes (the mirror has no part models). The pad shot is just after liftoff (103 m, 9.4 m/s); the ascent shot
+  is at 189 m, 24.8 m/s, after the second staging (no solid fuel left on the vessel).
+- The engine end of the rocket is behind the navball and the top is behind the altimeter, so with the game data zoom out (mouse wheel) before judging plumes.
+- Log: 5 missing assets (the two mirror `.wav` files cannot be read; three Resources clips are not extracted), and core reports
+  `Cannot find transform of name 'fxPoint'` / `'smokePoint'`, expected with empty part models. **If those lines appear with the real game data, that is a bug.**
+
+### Where to continue
+
+1. Run the commands below with the real game data and look: plume position, direction, size, colour, gimbal following. This is the first time it can be seen.
+2. `squadcorefx.ksp` prefabs and the legacy `fx_*` particles (Unity Resources) need an extraction tool before those engines show anything (list in `core/STATUS.md`).
+3. Do the listening check.

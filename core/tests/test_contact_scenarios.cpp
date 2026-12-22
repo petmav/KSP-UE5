@@ -537,7 +537,9 @@ TEST_CASE("WP-20e vessel on vessel: a part landing on a landed vessel is landed 
                                      << r.bLanded << " at '" << r.bLandedAt << "' (A at '" << r.aLandedAt << "'), dead " << r.aDead << " / " << r.bDead);
         CHECK(r.layer == 0);
         CHECK(r.otherPart == r.aRoot);
-        CHECK(r.massSeenByB == doctest::Approx(0.5).epsilon(1e-6));
+        // A is one landed cargo part (0.5 t, probeStackLarge.cfg): for the 3 s after Part.Unpack it settles with prefabMass = 4 on Kerbin
+        // (ModuleCargoPart.cs:90, :216-218), which Part.FixedUpdate puts into its mass (Part.cs:4169 UpdateMass)
+        CHECK(r.massSeenByB == 4.0f);
         CHECK(r.impactB == doctest::Approx(r.impactA).epsilon(1e-6));  // the two sides of one collision
         CHECK(r.bLanded);
         CHECK(r.bLandedAt == r.aLandedAt);

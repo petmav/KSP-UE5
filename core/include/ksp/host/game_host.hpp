@@ -22,6 +22,7 @@
 
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_frame.h"
+#include "kspcore/kspcore_fx.h"
 #include "kspcore/kspcore_game.h"
 
 namespace ksp {
@@ -107,6 +108,11 @@ public:
     bool LoadScene(int scene);
     bool SceneLoaded(int scene);
     int CurrentScene() const;
+    // scene flow for the shell's scene director and menus (WP-UE-17)
+    bool ResumeFlight(const std::string& saveName, const std::string& file);
+    bool ExitToMainMenu();
+    bool PauseMenuState(kspcore_pause_menu& out);
+    const std::string& SceneEvents();
 
     // ---- frame (kspcore_frame.h) ----
     void SetInput(const kspcore_input_frame& input);
@@ -114,6 +120,7 @@ public:
     bool Frame(double dtReal);
     const kspcore_snapshot_view& Snapshot();
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
+    const kspcore_fx_view& Fx();                          // of that snapshot (kspcore_fx.h, WP-UE-16b)
     // the bubble's collider proxies of a loaded part (kspcore_part_collider_proxies)
     size_t PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity);
 

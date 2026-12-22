@@ -276,8 +276,6 @@ public:
     // the tower's transforms (anchor / pivot / stretch positions, collider bounds) are the model's: `towerExtension` supplies what the C#
     // reads from them when the tower is extended in flight (ExtendTower :133, a ground raycast)
     struct Hooks {
-        std::function<void(Part&)> setJoint;           // SetJoint (:278, ConfigurableJoint)
-        std::function<void(Part&)> unsetJoint;         // UnsetJoint (:293)
         std::function<std::optional<float>(Part&)> initialHeightFromModel;  // Vector3.Distance(anchor.position, towerStretch.position)
         // WP-UE-10: the tower transforms of a landed clamp (:220-234: towerStretch.localScale, towerPivot / anchor rotation, anchor position) and the
         // decouple animation: set up (:187-196), rewound (:247) or at its end (:254) in OnStart, played by Release (:361-365)
@@ -290,6 +288,8 @@ public:
     float initialHeight = -1.0f;                    // :25 public
     Quaternionf towerRotation = Quaternionf::identity();  // :29 private
     bool extension_enabled = false;                 // :33 private
+    // `clampJoint != null` (:22): SetJoint (:278) locks the clamp's Rigidbody to the world, in all six degrees of freedom and without a break
+    // limit, until UnsetJoint (:293). Release leaves it: the tower stays where it is. VesselPhysics reads it before every step (WP-UE-02).
     bool jointSet = false;
 
     void EnableExtension() { extension_enabled = true; }  // :55

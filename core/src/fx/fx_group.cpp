@@ -53,6 +53,7 @@ void SetParticles(std::vector<FXParticleSystem>& list, bool play) {
 
 // FXGroup.cs:133
 void FXGroup::setActive(bool value) {
+    const Call call(*this, "active", value ? 1.0f : 0.0f);
     if (!valid_) return;
     for (FXLight& l : lights) l.enabled = value;
     SetParticles(fxEmittersNewSystem, value);
@@ -74,6 +75,7 @@ void FXGroup::setActive(bool value) {
 // FXGroup.cs:173 (the coroutine's first iteration runs inside StartCoroutine, before audio.Play(): a source that is not playing yet takes the end
 // volume at once)
 void FXGroup::setActiveWithAudioFade(bool value, float audioFadeLength) {
+    const Call call(*this, "fade", value ? 1.0f : 0.0f, audioFadeLength);
     if (!valid_) return;
     for (FXLight& l : lights) l.enabled = value;
     SetParticles(fxEmittersNewSystem, value);
@@ -121,6 +123,7 @@ void FXGroup::Update() { StepFade(); }
 
 // FXGroup.cs:240
 void FXGroup::Burst() {
+    const Call call(*this, "burst");
     if (!valid_) return;
     for (FXParticleSystem& ps : fxEmittersNewSystem) {
         ps.playing = true;
@@ -134,6 +137,11 @@ void FXGroup::Burst() {
             e.effectName = name;
             e.className = "FXGroup";
             e.instanceName = sfx;
+            e.sourceId = audio->id;
+            e.clip = sfx;
+            e.volume = audio->volume;
+            e.pitch = audio->pitch;
+            e.maxDistance = audio->maxDistance;
             eventSink->RecordEvent(std::move(e));
         }
     }
@@ -141,6 +149,7 @@ void FXGroup::Burst() {
 
 // FXGroup.cs:255
 void FXGroup::SetVisualMinMax(float min, float max) {
+    const Call call(*this, "visualMinMax", min, max);
     minVisualPower_ = min;
     maxVisualPower_ = max;
     clampVisualPower = true;
@@ -148,6 +157,7 @@ void FXGroup::SetVisualMinMax(float min, float max) {
 
 // FXGroup.cs:262
 void FXGroup::SetLatch(bool latch) {
+    const Call call(*this, "latch", latch ? 1.0f : 0.0f);
     if (valid_ && latch) {
         setActive(true);
         activeLatch = true;
@@ -156,6 +166,7 @@ void FXGroup::SetLatch(bool latch) {
 
 // FXGroup.cs:271
 void FXGroup::SetPower(float pwr) {
+    const Call call(*this, "power", pwr);
     if (clampVisualPower) power_ = Mathf::Lerp(minVisualPower_, maxVisualPower_, pwr);
     else power_ = pwr;
     if (!valid_) return;
@@ -173,6 +184,7 @@ void FXGroup::SetPower(float pwr) {
 
 // FXGroup.cs:310
 void FXGroup::SetPowerLatch(float pwr) {
+    const Call call(*this, "powerLatch", pwr);
     if (!activeLatch) return;
     if (clampVisualPower) power_ = Mathf::Lerp(minVisualPower_, maxVisualPower_, pwr);
     else power_ = Mathf::Clamp01(pwr);
@@ -191,6 +203,7 @@ void FXGroup::SetPowerLatch(float pwr) {
 
 // FXGroup.cs:354
 void FXGroup::Unlatch() {
+    const Call call(*this, "unlatch");
     if (valid_ && activeLatch) {
         setActive(false);
         activeLatch = false;

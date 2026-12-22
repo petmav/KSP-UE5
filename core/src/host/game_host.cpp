@@ -15,6 +15,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "engine_thrust_transforms.hpp"
@@ -28,14 +29,17 @@
 #include "ksp/core/timing_manager.hpp"
 #include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/host/fx_host.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
 #include "ksp/input/input_lock_manager.hpp"
+#include "ksp/inventory/inventory.hpp"
 #include "ksp/kerbals/crew_manifest.hpp"
 #include "ksp/modules/module_engines.hpp"
 #include "ksp/modules/module_gimbal.hpp"
+#include "ksp/modules/module_structural.hpp"
 #include "ksp/modules/scenario_runner.hpp"
 #include "ksp/modules/vessel_module.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
@@ -384,6 +388,12 @@ struct GameHost::Impl {
     uint32_t fixedStepsLast = 0, frameChangeSerial = 0;
     int lastFrameKind = KSPCORE_FRAME_ROTATING;
 
+    // the scene flow's GameEvents as text, in firing order (kspcore_game_scene_events)
+    struct SceneLog;
+    std::unique_ptr<SceneLog> sceneLog;
+    std::string title, revertAge, exitAge;  // texts of kspcore_game_pause_menu
+    uint32_t pauseKeySerial = 0;            // GameSettings.PAUSE.GetKeyUp frames seen (PauseMenu.Update)
+
     struct Flight;
     struct Tap;
     std::unique_ptr<Flight> flight;
@@ -417,6 +427,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<OrbitPhysicsManager> opm;
     std::unique_ptr<EngineModels> engines;
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
+    std::unique_ptr<FxHost> fxHost;                         // WP-UE-16b: effects (before `models` in destruction order)
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
     FlightInputHandler fih;
     FrameStagingHost stagingHost;
@@ -467,6 +478,7 @@ struct GameHost::Impl::Flight {
     ~Flight();
 
     void Compose();
+    std::vector<ColliderProxy> ClampColliders(const Part& part, const std::function<std::vector<ColliderProxy>(const Part&)>& prefab);
     void Awake();
     void LaunchSetup();
     // PlayerLoop scripts
@@ -569,6 +581,29 @@ struct GameHost::Impl::Tap {
     }
 };
 
+struct GameHost::Impl::SceneLog {
+    std::string text;
+    void Line(const std::string& s) { text += s + "\n"; }
+    void Request(GameScenes s) { Line("request:" + std::to_string(static_cast<int>(s))); }
+    void Switch(events::GameEvents::FromToAction<GameScenes, GameScenes> a) {
+        Line("switch:" + std::to_string(static_cast<int>(a.from)) + ">" + std::to_string(static_cast<int>(a.to)));
+    }
+    void Loaded(GameScenes s) { Line("loaded:" + std::to_string(static_cast<int>(s))); }
+    void Gui(GameScenes s) { Line("gui:" + std::to_string(static_cast<int>(s))); }
+    SceneLog() {
+        events::GameEvents::onGameSceneLoadRequested.Add(this, &SceneLog::Request);
+        events::GameEvents::onGameSceneSwitchRequested.Add(this, &SceneLog::Switch);
+        events::GameEvents::onLevelWasLoaded.Add(this, &SceneLog::Loaded);
+        events::GameEvents::onLevelWasLoadedGUIReady.Add(this, &SceneLog::Gui);
+    }
+    ~SceneLog() {
+        events::GameEvents::onGameSceneLoadRequested.Remove(this, &SceneLog::Request);
+        events::GameEvents::onGameSceneSwitchRequested.Remove(this, &SceneLog::Switch);
+        events::GameEvents::onLevelWasLoaded.Remove(this, &SceneLog::Loaded);
+        events::GameEvents::onLevelWasLoadedGUIReady.Remove(this, &SceneLog::Gui);
+    }
+};
+
 GameHost::Impl::Impl() {
     // process start of the game (STATUS.md WP-20g "Host contract"): the World fixture's constructor, over the process-level GameData
     SaveEnvironment::Reset();
@@ -615,12 +650,15 @@ GameHost::Impl::Impl() {
         requestedScene = buildIndex;
         PostEvent(KSPCORE_EVENT_SCENE_LOAD_REQUESTED, buildIndex);
     };
+    KerbalInventory::Install();  // ProtoCrewMember.kerbalModule: what a kerbal carries (its mass in flight, the default INVENTORY of a new one)
     loop = std::make_unique<PlayerLoop>(scheduler);
     InputEnvironment::device = &device;
     tap = std::make_unique<Tap>(this);
+    sceneLog = std::make_unique<SceneLog>();
 }
 
 GameHost::Impl::~Impl() {
+    sceneLog.reset();
     tap.reset();
     EndScene();
     runner.reset();
@@ -630,6 +668,8 @@ GameHost::Impl::~Impl() {
     QuickSaveLoad::ResetStatics();
     HighLogic::currentGameOwner = nullptr;
     SaveEnvironment::Current().currentGame = nullptr;
+    KerbalInventory::ClearAll();
+    KerbalInventory::Uninstall();
     loop.reset();
     sys.reset();
     Planetarium::Zup = Planetarium::AwakeZup(0.0);
@@ -717,6 +757,32 @@ GameHost::Impl::Flight::~Flight() {
     Vessel::SpawnedVessels().clear();
 }
 
+// The colliders of a part; those of a launch clamp at the pose its tower has now. LaunchClamp.OnStart (LaunchClamp.cs:220-234) stretches the
+// tower down to the ground, and Vessel.CheckGroundCollision (Vessel.cs:2493) then finds the vessel's lowest point there: with the prefab's
+// short tower it would lower the whole vessel onto the clamps.
+std::vector<ColliderProxy> GameHost::Impl::Flight::ClampColliders(const Part& part, const std::function<std::vector<ColliderProxy>(const Part&)>& prefab) {
+    Part& p = const_cast<Part&>(part);
+    const auto* clamp = dynamic_cast<const LaunchClamp*>(p.FindModuleOfClass("LaunchClamp"));
+    if (clamp == nullptr) return prefab(part);
+    if (const std::shared_ptr<mu::PartModelRig> rig = models ? models->LiveRig(p) : nullptr; rig && rig->Valid()) {
+        std::vector<ColliderProxy> posed = physics::ProxiesFromShapes(rig->Colliders());
+        if (!posed.empty()) return posed;
+    }
+    // FIXTURE where the model is not readable (the repository's GameData mirror has no launchClamp1/model.mu): only a plate at the tower's
+    // foot, `height` below obj_girder. The drag-cube box MuPartColliders falls back to is no use here: it ends 3.1 m above the ground and
+    // reaches into the boosters the clamp holds, which then hang on the released clamp. kGirderY is obj_girder's part-space height: `height`
+    // less the clamp's own height above the VAB floor, the same in every stock craft with this clamp to 2e-6 m (harness/inputs/Ships/VAB;
+    // LaunchClamp.cs:294 height = towerStretch.position.y).
+    const float height = clamp->Get<float>("height");
+    if (!(height > 0.0f)) return prefab(part);
+    constexpr float kGirderY = 0.66015f, kPlate = 0.05f;
+    ColliderProxy foot;
+    foot.kind = ShapeKind::Box;
+    foot.halfExtents = Vector3f(0.5f, kPlate, 0.5f);
+    foot.center = Vector3f(0.0f, kGirderY - height + kPlate, 0.0f);
+    return {foot};
+}
+
 void GameHost::Impl::Flight::Compose() {
     CelestialBody& kerbin = im.Kerbin();
     SaveEnvironment::Current().loadedScene = GameScenes::FLIGHT;  // HighLogic.LoadedSceneIsFlight (module FixedUpdates check it)
@@ -747,7 +813,7 @@ void GameHost::Impl::Flight::Compose() {
     // real colliders from the parts' .mu files, drag-cube boxes where there is no readable model (WP-mucol, the FIXTURE of MuPartColliders)
     const std::string root = cfg.gameRoot;
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
-    bubbleOptions.vessel.colliders = colliders->Hook();
+    bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) { return ClampColliders(p, prefab); };
     bubble = std::make_unique<PhysicsBubble>(*world, bubbleOptions);
     bubble->Install();
     bubble->SetFrameOriginWorld(kerbin.position);  // the physics origin at the dominant body's centre (WP-20b's choice)
@@ -761,6 +827,7 @@ void GameHost::Impl::Flight::Compose() {
     models = std::make_unique<PartModelHost>(
         [](const Part& p) { return p.partInfo != nullptr ? GameProcess::Prototype(GameProcess::ModelId(p.partInfo->name)) : nullptr; }, bubble.get());
     models->Install();
+    fxHost = std::make_unique<FxHost>(*models, ProcessGameData());  // WP-UE-16b
     WheelPhysicsOptions wo;
     wo.modelRig = [this](const Part& p) { return models->FreshRig(p); };
     wo.liveRig = [this](Part& p) { return models->LiveRig(p); };
@@ -878,7 +945,9 @@ void GameHost::Impl::Flight::EnterScene(Vessel& v) {
     }
     if (std::find(FlightGlobals::Vessels.begin(), FlightGlobals::Vessels.end(), &v) == FlightGlobals::Vessels.end()) FlightGlobals::AddVessel(&v);
     FlightGlobals::SortVessel(&v, true);
+    fxHost->BeginParts(v);
     StartVesselInFlight(v);
+    fxHost->InitializeParts(v);
     v.UpdateResourceSets();
     v.CoMD = Vector3d(v.vesselTransform.position) + QuaternionD(v.vesselTransform.rotation) * Vector3d(v.localCoM);
     v.orbitDriver->Start();
@@ -896,6 +965,17 @@ void GameHost::Impl::Flight::Awake() {
         return fs::exists(fs::path(path), ec);
     };
     FlightDriver::host.frameCount = [] { return Time::frameCount; };
+    // C# FlightDriver.cs:415 (the engine half of SetPause: Time.timeScale, the "gamePause" lock, TimeWarp.SetRate on unpause)
+    FlightDriver::host.setTimeScalePause = [](bool paused) {
+        if (paused) {
+            Time::timeScale = 0.0f;
+            InputLockManager::SetControlLock(~(ControlTypes::UI | ControlTypes::PAUSE), "gamePause");
+        } else if (Time::timeScale == 0.0f) {
+            Time::timeScale = 1.0f;
+            TimeWarp::SetRate(TimeWarp::CurrentRateIndex(), true, false);
+            InputLockManager::RemoveControlLock("gamePause");
+        }
+    };
     // FlightDriver.cs:299 FloatingOrigin.SetOffset(spawn position): the spawn transform at the origin of Unity's world
     FlightDriver::host.placeAtSpawn = [](const Vector3d& spawn) { FloatingOrigin::SetOffset(spawn); };
     // FlightDriver.cs:366-369: PutShipToGround on the spawn transform (its Unity world pose after the offset), AssembleForLaunch
@@ -925,6 +1005,12 @@ void GameHost::Impl::Flight::Awake() {
     ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();  // after Game.Load: the live game, not the freed one
     // the new vessel(s) enter the scene; loaded ones (a resumed flight) enter through the bubble's own Vessel.Load
     for (std::unique_ptr<Vessel>& v : owned) EnterScene(*v);
+    // Unity calls OrbitDriver.Start (OrbitDriver.cs:98) on the vessels of the loaded game too (a resumed flight, or saved craft beside a
+    // new one). Without it their orbit is never tracked: orbit position and velocity stay zero, and the G force reads v / fixedDeltaTime
+    for (Vessel* v : FlightGlobals::Vessels) {
+        const bool launched = std::any_of(owned.begin(), owned.end(), [v](const std::unique_ptr<Vessel>& o) { return o.get() == v; });
+        if (!launched && v->orbitDriver != nullptr) v->orbitDriver->Start();
+    }
     // StageManager (the flight scene's StageManager MonoBehaviour) and QuickSaveLoad
     stageManager = std::make_unique<StageManager>(&stagingHost);
     stageManager->Awake();
@@ -951,10 +1037,10 @@ void GameHost::Impl::Flight::Awake() {
     opm = std::make_unique<OrbitPhysicsManager>();
     opm->Start();
     active->MakeActive();
-    if (!owned.empty()) {
-        active->ResumeStaging();  // Vessel.cs:2140: UpdateStageability(false, false) + CreateIcon
-        StageManager::BeginFlight();
-    }
+    // Vessel.cs:2076 (the end of Vessel.MakeActive): the staging stack is built from the parts' icons, at the vessel's current stage
+    // (ResumeStaging, Vessel.cs:2140; StageManager.OnVesselResumeStaging, StageManager.cs:286). A loaded flight has no stack without it.
+    active->ResumeStaging();
+    if (!owned.empty()) StageManager::BeginFlight();  // FlightDriver.cs:371: a new launch starts above its last stage
     AttachVesselComponents(*active);
     Vessel::env.timeSinceLevelLoad = 0.0f;  // Time.timeSinceLevelLoad
     StartCameras();
@@ -1258,6 +1344,8 @@ void GameHost::Impl::Flight::UpdateScript() {
     fih.Update();
     UpdateMapView();         // MapView.Update (MapView.cs:352): MAP_VIEW_TOGGLE
     cameraManager.Update();  // CameraManager.Update (CameraManager.cs:62): CAMERA_MODE / CAMERA_NEXT
+    // PauseMenu.Update (PauseMenu.cs:123) reads the PAUSE key; the menu itself is the shell's
+    if (GameSettings::PAUSE->GetKeyUp()) ++im.pauseKeySerial;
     if (quickSave) {
         quickSave->Update();
         quickSave->RunDelayedCalls(Time::time);
@@ -1270,6 +1358,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     }
     if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
     models->Update();
+    fxHost->Update(Time::deltaTime, im.unscaledDeltaTime);  // WP-UE-16b: the effect components' Update
     UpdateTerrain();
     Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
     // the same pass: StageManager's SortIconsSequence and cooldownSeparation (StageManager.cs:1150, :1308)
@@ -1327,6 +1416,11 @@ void GameHost::Impl::EndScene() {
     sceneRunning = false;
     flight.reset();
     runner.reset();
+    // host glue: a scene left while the pause menu is open (revert, quickload, main menu) must not stay paused
+    FlightDriver::pause = false;
+    Time::timeScale = 1.0f;
+    InputLockManager::RemoveControlLock("gamePause");
+    KerbalInventory::ForgetUnreferenced();
 }
 
 void GameHost::Impl::ApplyCommands() {
@@ -1484,6 +1578,7 @@ void GameHost::Impl::BuildSnapshot() {
     parts.clear();
     nodes.clear();
     nodeDetails.clear();
+    if (flight && flight->fxHost) flight->fxHost->Collect();
     quadsAdded.clear();
     quadsRemoved.clear();
 
@@ -1739,6 +1834,15 @@ namespace {
 
 std::string SaveDir(const std::string& saveName) { return (fs::path(GameProcess::Config().savesDir) / saveName).generic_string(); }
 
+// The scene KSP makes a call in, for a host that may be asked for it in any scene. It decides what a kerbal carries: only in the main menu
+// and in the editors does ProtoCrewMember.SetDefaultInventory put the chute and the jetpack in (ModuleInventoryPart.cs:750).
+struct SceneOfCall {
+    const GameScenes scene;
+    explicit SceneOfCall(GameScenes s) : scene(std::exchange(SaveEnvironment::Current().loadedScene, s)) {}
+    ~SceneOfCall() { SaveEnvironment::Current().loadedScene = scene; }
+    SceneOfCall(const SceneOfCall&) = delete;
+    SceneOfCall& operator=(const SceneOfCall&) = delete;
+};
 }  // namespace
 
 bool GameHost::NewGame(int mode, const std::string& saveName) {
@@ -1752,6 +1856,7 @@ bool GameHost::NewGame(int mode, const std::string& saveName) {
         // (Vessel.GetControlLevel, Vessel.cs:1384), and the network (KSC ground station, link graph) is not part of this package's host:
         // the slice flies with the probe's own control. STATUS.md WP-UE-02 "Not done".
         params->Difficulty.EnableCommNet = false;
+        const SceneOfCall mainMenu(GameScenes::MAINMENU);  // MainMenu.cs:461
         std::unique_ptr<Game> game = GamePersistence::CreateNewGame(
             saveName, m, params, "Squad/Flags/default", GameScenes::SPACECENTER,
             EditorFacility::None, KSPScenarioType::GetAllScenarioTypesInAssemblies(), folder);
@@ -1837,13 +1942,97 @@ bool GameHost::QuickLoad() {
     }
 }
 
+// Resumes a saved flight from any scene (the main menu's "Resume quicksave"): QuickSaveLoad.quickLoad (QuickSaveLoad.cs:252), which
+// ends in FlightDriver.StartAndFocusVessel and queues the FLIGHT scene load
+bool GameHost::ResumeFlight(const std::string& saveName, const std::string& file) {
+    try {
+        if (!GamePersistence::LoadSFSFile(file, saveName)) throw std::runtime_error("no such save: " + saveName + "/" + file);
+        HighLogic::SaveFolder(saveName);
+        impl_->saveFolder = saveName;
+        // Out of a flight there may be no game at all (a cold start): the save is loaded as the current game first, as the main menu's
+        // load does before it starts it (MainMenu.cs:598)
+        if (!impl_->flight) {
+            std::unique_ptr<Game> game = GamePersistence::LoadGame(file, saveName, true, true);
+            if (!game) throw std::runtime_error("incompatible save: " + saveName + "/" + file);
+            HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
+            HighLogic::CurrentGame(HighLogic::currentGameOwner.get());
+        }
+        const int before = impl_->requestedScene;
+        QuickSaveLoad* running = QuickSaveLoad::fetch;
+        std::unique_ptr<QuickSaveLoad> own;
+        if (running == nullptr) own = std::make_unique<QuickSaveLoad>();
+        (running != nullptr ? running : own.get())->quickLoad(file, saveName);
+        if (impl_->requestedScene < 0 || impl_->requestedScene == before) throw std::runtime_error("the save holds no flight to resume: " + saveName + "/" + file);
+        return true;
+    } catch (const std::exception& e) {
+        error_ = std::string("kspcore_game_resume_flight: ") + e.what();
+        return false;
+    }
+}
+
+// PauseMenu.saveAndExit(GameScenes.MAINMENU, HighLogic.CurrentGame.Updated()) (PauseMenu.cs:717, its callers at :698)
+bool GameHost::ExitToMainMenu() {
+    try {
+        Game* g = HighLogic::CurrentGame();
+        if (g == nullptr) throw std::runtime_error("no current game");
+        events::GameEvents::onSceneConfirmExit.Fire(g->startScene);
+        SaveEnvironment::Current().persistentIds.ClearpersistentIdDictionaries();
+        GamePersistence::SaveGame(g->Updated(), "persistent", impl_->saveFolder, SaveMode::OVERWRITE);
+        HighLogic::LoadScene(GameScenes::MAINMENU);
+        return true;
+    } catch (const std::exception& e) {
+        error_ = std::string("kspcore_game_exit_to_main_menu: ") + e.what();
+        return false;
+    }
+}
+
+// What PauseMenu.draw and its sub dialogs test (PauseMenu.cs:157)
+bool GameHost::PauseMenuState(kspcore_pause_menu& o) {
+    try {
+        Impl& im = *impl_;
+        Game* g = HighLogic::CurrentGame();
+        if (g == nullptr || !im.flight || FlightGlobals::ActiveVessel == nullptr) throw std::runtime_error("the pause menu needs a running flight scene");
+        const GameParameters::FlightParams& f = g->Parameters->Flight;
+        o.paused = FlightDriver::pause ? 1 : 0;
+        o.pause_unlocked = InputLockManager::IsUnlocked(ControlTypes::PAUSE) ? 1 : 0;
+        o.pause_key_serial = im.pauseKeySerial;
+        o.revert_shown = (f.CanLeaveToEditor || f.CanRestart) ? 1 : 0;
+        o.revert_enabled = FlightDriver::CanRevert() ? 1 : 0;
+        o.revert_to_launch = (FlightDriver::CanRevertToPostInit && f.CanRestart && FlightDriver::PostInitState != nullptr) ? 1 : 0;
+        im.revertAge = o.revert_to_launch ? KSPUtil::PrintTime(Planetarium::GetUniversalTime() - FlightDriver::PostInitState->UniversalTime, 3, false) : "";
+        o.load_shown = f.CanQuickLoad ? 1 : 0;
+        o.has_quicksave = HasQuickSave() ? 1 : 0;
+        o.save_shown = (f.CanQuickSave && FlightGlobals::ActiveVessel->state != Vessel::State::DEAD) ? 1 : 0;
+        o.save_enabled = QuickSaveLoad::QuickSaveClearToSave() ? 1 : 0;
+        o.main_menu_shown = g->Mode != Game::Modes::SCENARIO_NON_RESUMABLE ? 1 : 0;
+        o.clear_to_save = static_cast<int32_t>(FlightGlobals::ClearToSave(false));
+        o.can_restart = f.CanRestart ? 1 : 0;
+        im.exitAge = KSPUtil::PrintTime(Planetarium::GetUniversalTime() - g->UniversalTime(), 3, false);
+        o.confirm_exit = GameSettings::SHOW_EXIT_TO_MENU_CONFIRMATION ? 1 : 0;
+        // the title box (PauseMenu.cs:164)
+        const std::string t = g->Title.value_or("");
+        const size_t paren = t.rfind('(');
+        using KSP::Localization::Localizer;
+        im.title = paren != std::string::npos && paren > 0 ? Localizer::Format(t.substr(0, paren - 1)) + " " + t.substr(paren) : Localizer::Format(t);
+        o.title = im.title.c_str();
+        o.revert_age = im.revertAge.c_str();
+        o.exit_age = im.exitAge.c_str();
+        return true;
+    } catch (const std::exception& e) {
+        error_ = std::string("kspcore_game_pause_menu: ") + e.what();
+        return false;
+    }
+}
+
+const std::string& GameHost::SceneEvents() { return impl_->sceneLog->text; }
+
 bool GameHost::LaunchCraft(const std::string& craftPath, const std::string& launchSite) {
     try {
         if (HighLogic::CurrentGame() == nullptr) throw std::runtime_error("no current game (kspcore_game_new / kspcore_game_load first)");
         std::error_code ec;
         if (!fs::exists(fs::path(craftPath), ec)) throw std::runtime_error("no such craft file: " + craftPath);
-        // The launch dialog's crew assignment (CrewAssignmentDialog's default fill; host glue, the dialog itself is UI): every crewable seat
-        // of the craft gets the next available Kerbal of the roster (KerbalRoster.GetNextOrNewKerbal, KerbalRoster.cs:281)
+        // The VAB's crew assignment (EditorLogic.cs:5183 KerbalRoster.DefaultCrewForVessel; the dialog itself is UI): the seats of the
+        // craft's first control source with crew capacity, a pilot first
         std::string launchPath = craftPath;
         {
             ConfigNode::NodePtr craft = ConfigNode::Load(craftPath);
@@ -1861,12 +2050,9 @@ bool GameHost::LaunchCraft(const std::string& craftPath, const std::string& laun
             if (!upgraded->Save(out.generic_string())) throw std::runtime_error("cannot write " + out.generic_string());
             launchPath = out.generic_string();
             craft = upgraded;
-            impl_->launchManifest = VesselCrewManifest::FromConfigNode(*craft);
             Game* game = HighLogic::CurrentGame();
-            if (game != nullptr && game->CrewRoster)
-                for (const std::shared_ptr<PartCrewManifest>& pcm : impl_->launchManifest->GetCrewableParts())
-                    for (size_t seat = 0; seat < pcm->partCrew.size(); ++seat)
-                        if (pcm->partCrew[seat].empty()) pcm->AddCrewToSeat(game->CrewRoster->GetNextOrNewKerbal(), static_cast<int>(seat));
+            const SceneOfCall editor(GameScenes::EDITOR);
+            impl_->launchManifest = game->CrewRoster ? game->CrewRoster->DefaultCrewForVessel(*craft) : VesselCrewManifest::FromConfigNode(*craft);
         }
         // FlightDriver.StartWithNewLaunch (FlightDriver.cs:461): saves the game as "persistent", then HighLogic.LoadScene(FLIGHT)
         FlightDriver::StartWithNewLaunch(launchPath, "Squad/Flags/default", launchSite, impl_->launchManifest.get());
@@ -1949,7 +2135,8 @@ bool GameHost::Frame(double dtReal) {
         im.fixedStepsLast = 0;
         im.unscaledDeltaTime = static_cast<float>(dtReal);  // Time.unscaledDeltaTime
         if (im.sceneRunning) {
-            im.loop->Frame(static_cast<float>(dtReal));
+            // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
+            im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
             ++im.frameCount;
         }
         im.device.EndFrame();
@@ -1962,6 +2149,11 @@ bool GameHost::Frame(double dtReal) {
 }
 
 const kspcore_snapshot_view& GameHost::Snapshot() { return impl_->snapshot; }
+
+const kspcore_fx_view& GameHost::Fx() {
+    static const kspcore_fx_view kNone{static_cast<uint32_t>(sizeof(kspcore_fx_view)), nullptr, 0, nullptr, 0, nullptr, 0};
+    return impl_->flight && impl_->flight->fxHost ? impl_->flight->fxHost->View() : kNone;
+}
 
 size_t GameHost::NodeDetails(const kspcore_node_detail** out) {
     if (out != nullptr) *out = impl_->nodeDetails.empty() ? nullptr : impl_->nodeDetails.data();

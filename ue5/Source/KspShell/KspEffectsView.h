@@ -1,0 +1,175 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "KspFx.h"
+#include "Math/RandomStream.h"
+#include "UObject/Object.h"
+
+#include "KspEffectsView.generated.h"
+
+class UAudioComponent;
+class UKspPartAssets;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UProceduralMeshComponent;
+class USceneComponent;
+class USoundAttenuation;
+class USoundWaveProcedural;
+
+/** 16 bit PCM of one clip of the game. */
+struct FKspClip
+{
+	TArray<uint8> Pcm;
+	int32 SampleRate = 0;
+	int32 Channels = 0;
+	double Seconds() const { return SampleRate > 0 && Channels > 0 ? double(Pcm.Num()) / (2.0 * SampleRate * Channels) : 0.0; }
+};
+
+namespace KspClips
+{
+	/** Reads a RIFF WAVE (PCM 8 / 16 / 24 bit, float) or Ogg Vorbis file, the two sound formats in GameData. */
+	KSPSHELL_API bool Load(const FString& File, FKspClip& Out, FString& OutError);
+}
+
+struct FKspParticle
+{
+	/** Unity axes, metres: in the emitter's frame, or for a world space emitter body-relative UE centimetres. */
+	FVector Position = FVector::ZeroVector;
+	FVector Velocity = FVector::ZeroVector;
+	/** Acceleration, same frame as Velocity. */
+	FVector Force = FVector::ZeroVector;
+	float Age = 0.0f, Life = 1.0f, Size = 0.0f, Rotation = 0.0f;
+	/** World space: the share of the part's velocity this particle falls behind by (EffectBehaviour.cs:42). */
+	float Drag = 0.0f;
+};
+
+/** One emitter of core's view and the particles the shell draws for it. */
+struct FKspPlume
+{
+	/** The last state taken from core. */
+	FKspFxEmitter State;
+	/** Null: the model or its texture is missing (nothing is drawn). */
+	const FKspEffectModel* Model = nullptr;
+	/** The emitter node in the world (UE), of the last frame it had a part. */
+	FTransform Emitter = FTransform::Identity;
+	/** The render anchor Emitter was taken against: an emitter without a part follows the anchor's moves. */
+	FVector Origin = FVector::ZeroVector;
+	/** Emitting this frame: core's flag, the part present and the node shown. */
+	bool bEmitting = false;
+	/** The part left the snapshot: no more emission, the particles live out their time. */
+	bool bOrphan = false;
+	float Overflow = 0.0f;
+	float AmountPerSecond = 0.0f;
+	int32 Frames = 0;
+	TArray<FKspParticle> Particles;
+	FRandomStream Random;
+	/** Quads of the mesh section as it was last created. */
+	int32 MeshQuads = 0;
+	TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+};
+
+/** One audio source of core's view and its component. */
+struct FKspVoice
+{
+	FKspFxAudio State;
+	/** AudioSource.volume x the logarithmic rolloff at the camera's distance: what the component is set to. */
+	float AppliedVolume = 0.0f;
+	float AppliedPitch = 1.0f;
+	float Rolloff = 1.0f;
+	bool bPlaying = false;
+	bool bPaused = false;
+	const FKspClip* Clip = nullptr;
+	TWeakObjectPtr<UAudioComponent> Component;
+	TWeakObjectPtr<USoundWaveProcedural> Wave;
+};
+
+/** What the view needs of the frame besides core's effects. */
+struct FKspEffectsFrame
+{
+	float Dt = 0.0f;
+	bool bPaused = false;
+	/** Map view: the flight-scale scene is hidden. */
+	bool bHidden = false;
+	FTransform Camera = FTransform::Identity;
+	float VerticalFovDegrees = 60.0f;
+	/** A dominant-body-relative position is Position - Origin in the world (FKspRenderAnchor). */
+	FVector Origin = FVector::ZeroVector;
+	/** The active vessel's centre of mass, body relative, and its frame-change serial. */
+	FVector VesselCom = FVector::ZeroVector;
+	uint32 FrameChangeSerial = 0;
+};
+
+/** Where a part's node is: false when the part is not presented. Node INDEX_NONE: the part transform. */
+using FKspNodeFinder = TFunctionRef<bool(uint32 PartId, int32 Node, FTransform& OutWorld, bool& bOutShown)>;
+
+/**
+ * Draws and plays core's effects (WP-UE-16b): one particle simulation per emitter after KSPParticleEmitter.cs, one audio component
+ * per audio source. It decides nothing: whether something runs, and with which values, is core's EFFECTS evaluation (kspcore_fx.h).
+ * Models, textures and clips are the game's own files; a missing one is logged once and that emitter or source stays silent.
+ */
+UCLASS()
+class KSPSHELL_API UKspEffectsView : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	void Update(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame, UKspPartAssets& Assets, FKspNodeFinder FindNode);
+	/**
+	 * Tests only: what stands in for a model or clip file that cannot be read (the repository mirror's are empty files), so that the
+	 * simulation and the components run. Never set in a game session. A stand-in model also supplies the emission and energy core
+	 * could not resolve.
+	 */
+	TSharedPtr<const FKspEffectModel> StandInModel;
+	TSharedPtr<const FKspClip> StandInClip;
+
+	/** Destroys every component and forgets the state (scene change, end of the sim). */
+	void Reset();
+
+	/** Key: KeyOf(part id, emitter / source id). */
+	const TMap<uint64, FKspPlume>& Plumes() const { return PlumeMap; }
+	const TMap<uint64, FKspVoice>& Voices() const { return VoiceMap; }
+	static uint64 KeyOf(uint32 PartId, uint32 Id) { return (uint64(PartId) << 32) | Id; }
+	/** Distinct assets that were asked for and are not there. */
+	int32 GetMissingCount() const { return Missing.Num(); }
+	int32 GetOneShotCount() const { return OneShotTotal; }
+
+private:
+	void UpdatePlumes(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame, UKspPartAssets& Assets, FKspNodeFinder FindNode);
+	void UpdateVoices(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame, FKspNodeFinder FindNode);
+	const FKspEffectModel* GetModel(const FKspFxEmitter& State);
+	const FKspClip* GetClip(const FString& Clip, const FString& ClipFile);
+	void Warn(const FString& Key, const FString& Text);
+	AActor* GetHost(UWorld* World);
+	void Spawn(FKspPlume& Plume, const FKspEffectsFrame& Frame);
+	void Simulate(FKspPlume& Plume, const FKspEffectsFrame& Frame, const FVector& FrameVelocity, const FVector& PartVelocity);
+	void Build(UWorld* World, FKspPlume& Plume, const FKspEffectsFrame& Frame, UKspPartAssets& Assets);
+	UAudioComponent* MakeAudio(UWorld* World, USoundWaveProcedural*& OutWave, const FKspClip& Clip, bool bLoop, float SpatialBlend);
+
+	TMap<uint64, FKspPlume> PlumeMap;
+	TMap<uint64, FKspVoice> VoiceMap;
+	TMap<FString, TUniquePtr<FKspEffectModel>> Models;
+	TMap<FString, TUniquePtr<FKspClip>> Clips;
+	TSet<FString> Missing;
+	/** Part id -> body-relative position of the previous frame (the part's velocity). */
+	TMap<uint32, FVector> PartPositions;
+	/** One-shot components and the time they end. */
+	TArray<TPair<double, TWeakObjectPtr<UAudioComponent>>> OneShots;
+	int32 OneShotTotal = 0;
+	double Time = 0.0;
+	FVector LastCom = FVector::ZeroVector;
+	uint32 LastSerial = 0;
+	bool bHasLastCom = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> Host;
+
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Materials;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundAttenuation> Attenuation;
+
+	/** Keeps the waves of live components from the collector. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UObject>> Held;
+};

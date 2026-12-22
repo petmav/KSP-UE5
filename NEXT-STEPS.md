@@ -37,8 +37,8 @@ From the repository root on `main`, after `core\run_tests.ps1 -BuildOnly` and `u
 2. Kerbal X with its real parts: `ue5\Scripts\fly.ps1 -Menu`. Full throttle (Z) before Space: a new flight starts at zero throttle and the Kerbal X
    then falls off its clamps and loses its main engine. Try F5, F9, Esc, revert, quit. Read the `flight ready` time in `ue5\Saved\Logs`.
 3. Plumes: `ue5\Scripts\fly.ps1 -Craft "harness\inputs\Ships\VAB\Ariane 5.craft" -Keys "200:Z,200:T,210:SpaceBar,600:SpaceBar"`; the two boosters should
-   burn visibly. The checklist for looking and listening is in `ue5/STATUS.md`, "Effects: plumes and sound". `fly.ps1` passes `-NoSound`, so
-   take that argument out of the script for the listening check.
+   burn visibly. The checklist for looking and listening is in `ue5/STATUS.md`, "Effects: plumes and sound". Add `-Sound` to
+   hear anything (`fly.ps1` is silent without it). A session ends by itself after 30 minutes; `-TimeoutMin 120` for a longer one.
 4. `ue5\Scripts\test.ps1 -Filter KspUe5.Parts.StockSweep`.
 
 ### Next (not started), in this order

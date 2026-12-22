@@ -242,6 +242,7 @@ add_library(kspcore STATIC
     parts/part_model_rig.cpp
     parts/part.cpp
     parts/part_modules.cpp
+    parts/part_fixed_update.cpp
     parts/part_resource_flow.cpp
     parts/part_variant.cpp
     parts/part_geometry_util.cpp
@@ -408,11 +409,13 @@ add_library(kspcore STATIC
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp
+    capi/kspcore_fx.cpp
     capi/kspcore_camera.cpp
     capi/kspcore_view.cpp
     host/game_process.cpp
     host/game_host.cpp
     host/part_model_host.cpp
+    host/fx_host.cpp
     host/settings.cpp
     capi/kspcore_model.cpp
     capi/kspcore_test.cpp  # test C ABI (include/kspcore/kspcore_test.h): Jolt scenario hash, MXCSR probe

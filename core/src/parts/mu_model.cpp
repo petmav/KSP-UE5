@@ -646,30 +646,55 @@ private:
         return c;
     }
 
-    ParticleEmitterChunk ReadParticles() {  // :985
-        r_.boolean();
-        r_.i32();
-        r_.skipFloats(3 + 2 + 1);  // shape3D, shape2D, shape1D
-        r_.skipFloats(4);          // color
-        r_.boolean();
-        r_.skipFloats(4);  // minSize, maxSize, minEnergy, maxEnergy
-        r_.i32();
-        r_.i32();
-        r_.skipFloats(3 * 3);  // world / local / random velocity
-        r_.skipFloats(3);      // emitterVelocityScale, angularVelocity, rndAngularVelocity
-        r_.boolean();
-        r_.boolean();
-        r_.skipFloats(4 * 5);  // colorAnimation[5]
-        r_.skipFloats(6);      // world / local rotation axis
-        r_.skipFloats(1 + 3 + 3 + 1);  // sizeGrow, rndForce, force, damping
-        r_.boolean();
-        r_.boolean();
-        r_.skipFloats(3);  // lengthScale, velocityScale, maxParticleSize
-        r_.i32();          // render mode
-        r_.i32();
-        r_.i32();
-        r_.i32();          // uvAnimation x / y / cycles
+    // PartReader.cs:985 ReadParticles
+    ParticleEmitterChunk ReadParticles() {
         ParticleEmitterChunk p;
+        auto v3 = [this](Vector3f& v) {
+            v.x = r_.f32();
+            v.y = r_.f32();
+            v.z = r_.f32();
+        };
+        auto col = [this](std::array<float, 4>& c) {
+            for (float& f : c) f = r_.f32();
+        };
+        p.emit = r_.boolean();
+        p.shape = r_.i32();
+        v3(p.shape3D);
+        p.shape2D[0] = r_.f32();
+        p.shape2D[1] = r_.f32();
+        p.shape1D = r_.f32();
+        col(p.color);
+        p.useWorldSpace = r_.boolean();
+        p.minSize = r_.f32();
+        p.maxSize = r_.f32();
+        p.minEnergy = r_.f32();
+        p.maxEnergy = r_.f32();
+        p.minEmission = r_.i32();
+        p.maxEmission = r_.i32();
+        v3(p.worldVelocity);
+        v3(p.localVelocity);
+        v3(p.rndVelocity);
+        p.emitterVelocityScale = r_.f32();
+        p.angularVelocity = r_.f32();
+        p.rndAngularVelocity = r_.f32();
+        p.rndRotation = r_.boolean();
+        p.doesAnimateColor = r_.boolean();
+        for (auto& c : p.colorAnimation) col(c);
+        v3(p.worldRotationAxis);
+        v3(p.localRotationAxis);
+        p.sizeGrow = r_.f32();
+        v3(p.rndForce);
+        v3(p.force);
+        p.damping = r_.f32();
+        p.castShadows = r_.boolean();
+        p.recieveShadows = r_.boolean();
+        p.lengthScale = r_.f32();
+        p.velocityScale = r_.f32();
+        p.maxParticleSize = r_.f32();
+        p.particleRenderMode = r_.i32();
+        p.uvAnimationXTile = r_.i32();
+        p.uvAnimationYTile = r_.i32();
+        p.uvAnimationCycles = r_.i32();
         p.materialSlot = r_.i32();  // :1060 material index
         NoteMaterialSlot(p.materialSlot);
         return p;
