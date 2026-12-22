@@ -13,6 +13,21 @@
 #define KEY_LCTRL 306
 #define KEY_LSHIFT 304
 #define KEY_DELETE 127
+#define KEY_C 99
+#define KEY_R 114
+#define KEY_X 120
+#define KEY_Y 121
+#define KEY_Z 122
+#define KEY_A 97
+#define KEY_D 100
+#define KEY_E 101
+#define KEY_Q 113
+#define KEY_S 115
+#define KEY_W 119
+#define KEY_1 49
+#define KEY_2 50
+#define KEY_3 51
+#define KEY_4 52
 #define KEY_LALT 308
 
 #define SCREEN_W 1280
@@ -96,7 +111,9 @@ static void move_to(double x, double y, double z) {
     aim(p);
     eframes(2);
 }
+/* the button is down in two frames: KSP forgets the last drag only in the second one (Mouse.cs:50-60) */
 static void click(void) {
+    frame_all(1, NULL, 0, NULL, 0);
     frame_all(1, NULL, 0, NULL, 0);
     eframes(3);
 }
@@ -117,37 +134,532 @@ static const kspcore_part_state* state_of(uint32_t id) {
         if (s->parts[i].id == id) return &s->parts[i];
     return NULL;
 }
-static void dump(const char* what) {
+static const kspcore_editor_part* part_of(uint32_t id) {
+    uint32_t i;
+    for (i = 0; i < v.editor_part_count; ++i)
+        if (v.parts[i].id == id) return &v.parts[i];
+    return NULL;
+}
+/* the n-th part of the ship named `name` */
+static uint32_t ship_part(const char* name, int n) {
     uint32_t i;
     look();
-    printf("-- %s: state %s mode %d parts %u root %u sel %u hover %u held %d possible %d parent %u sym %d/%d undo %d/%d mass %.6f cost %.3f\n", what, v.state, v.mode, v.part_count,
-           v.root_id, v.selected_id, v.hovered_id, v.held, v.attach_possible, v.attach_parent_id, v.symmetry_count, v.symmetry_method, v.undo_level, v.undo_count, v.mass, v.cost);
+    for (i = 0; i < v.editor_part_count; ++i)
+        if (strcmp(v.parts[i].name, name) == 0 && (v.parts[i].flags & KSPCORE_EDITOR_PART_IN_SHIP) != 0 && n-- == 0) return v.parts[i].id;
+    return 0;
+}
+static void where(uint32_t id, double out[3]) {
+    const kspcore_part_state* s = state_of(id);
+    int i;
+    CHECK(s != NULL);
+    for (i = 0; i < 3; ++i) out[i] = s->position[i];
+}
+
+/* ---- the dump the reference checks -------------------------------------------------------------------------------------------------- */
+
+static FILE* out;
+static void mark(const char* label) {
+    const kspcore_snapshot_view* s;
+    const kspcore_staging_view* g;
+    uint32_t i;
+    look();
+    if (v.part_count > 0) { /* the delta-v simulation runs over several frames after a change of the ship */
+        eframes(20); /* (a ship without engines never gets a result: VesselDeltaV.cs:872) */
+        for (i = 0; i < 100 && !kspcore_view_staging(sim)->delta_v_ready; ++i) eframes(1);
+    }
+    look();
+    s = kspcore_snapshot(sim);
+    CHECK(v.editor_part_count == s->part_count);
+    fprintf(out, "mark\t%s\n", label);
+    fprintf(out, "camera\t%.17g\t%.17g\t%.17g\n", cam_pos[0], cam_pos[1], cam_pos[2]);
+    fprintf(out, "view\t%s\t%d\t%u\t%u\t%u\t%u\t%d\t%d\t%u\t%d\t%d\t%.17g\t%.17g\t%.17g\t%.17g\t%.17g\t%.17g\t%d\t%d\n", v.state, v.mode, v.part_count, v.root_id, v.selected_id, v.hovered_id,
+            v.held, v.attach_possible, v.attach_parent_id, v.symmetry_count, v.symmetry_method, v.mass, v.mass_dry, v.mass_fuel, v.cost, v.cost_dry, v.cost_fuel, v.undo_level,
+            v.undo_count);
     for (i = 0; i < v.editor_part_count; ++i) {
         const kspcore_editor_part* p = &v.parts[i];
-        const kspcore_part_state* s = state_of(p->id);
-        printf("   %u %-20s parent %u flags %03x stage %d mass %.4f cost %.2f pos %.4f %.4f %.4f rot %.4f %.4f %.4f %.4f\n", p->id, p->name, p->parent_id, p->flags, p->stage, p->mass, p->cost,
-               s->position[0], s->position[1], s->position[2], s->rotation[0], s->rotation[1], s->rotation[2], s->rotation[3]);
+        const kspcore_part_state* t = &s->parts[i];
+        CHECK(t->id == p->id);
+        CHECK(strcmp(kspcore_game_model_name(t->model_id), p->name) == 0);
+        fprintf(out, "part\t%u\t%s\t%u\t%u\t%d\t%.9g\t%.9g\t%u\t%d\t%.17g\t%.17g\t%.17g\t%.9g\t%.9g\t%.9g\t%.9g\n", p->id, p->name, p->parent_id, p->flags, p->stage, p->mass, p->cost,
+                p->symmetry_count, p->variant, t->position[0], t->position[1], t->position[2], t->rotation[0], t->rotation[1], t->rotation[2], t->rotation[3]);
+    }
+    g = kspcore_view_staging(sim);
+    CHECK(g != NULL);
+    for (i = 0; i < g->stage_count; ++i) {
+        const kspcore_staging_stage* k = &g->stages[i];
+        uint32_t j;
+        fprintf(out, "stage\t%d\t%d\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.17g\n", k->inverse_stage, k->has_delta_v, k->dv_vac, k->dv_asl, k->twr_vac, k->twr_asl, k->start_mass, k->end_mass,
+                k->burn_time);
+        for (j = 0; j < k->icon_count; ++j)
+            fprintf(out, "icon\t%d\t%u\t%s\t%u\n", k->inverse_stage, g->icons[k->first_icon + j].part_id, g->icons[k->first_icon + j].icon, g->icons[k->first_icon + j].grouped_count);
     }
 }
 
-int main(int argc, char** argv) {
-    const char* root = argv[1];
-    if (argc < 6) return 2;
-    (void)root;
-    start_game(argc, argv, "wp41a");
-    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_BUILDING, NULL) == 1);
+/* ---- the camera and the parts ------------------------------------------------------------------------------------------------------- */
+
+static double cross_and_norm(const double a[3], const double b[3], double o[3]) {
+    double l;
+    int i;
+    o[0] = a[1] * b[2] - a[2] * b[1], o[1] = a[2] * b[0] - a[0] * b[2], o[2] = a[0] * b[1] - a[1] * b[0];
+    l = sqrt(o[0] * o[0] + o[1] * o[1] + o[2] * o[2]);
+    for (i = 0; i < 3 && l > 1e-9; ++i) o[i] /= l;
+    return l;
+}
+/* the camera at `target + from`, looking at the target, no roll */
+static void camera(const double target[3], double fx, double fy, double fz) {
+    const double up[3] = {0.0, 1.0, 0.0};
+    double f[3], r[3], u[3], l = sqrt(fx * fx + fy * fy + fz * fz), m[3][3], t, q[4];
+    int i;
+    f[0] = -fx / l, f[1] = -fy / l, f[2] = -fz / l;
+    cam_pos[0] = target[0] + fx, cam_pos[1] = target[1] + fy, cam_pos[2] = target[2] + fz;
+    if (cross_and_norm(up, f, r) < 1e-6) r[0] = 1.0, r[1] = 0.0, r[2] = 0.0;
+    cross_and_norm(f, r, u);
+    for (i = 0; i < 3; ++i) m[i][0] = r[i], m[i][1] = u[i], m[i][2] = f[i];
+    t = m[0][0] + m[1][1] + m[2][2];
+    if (t > 0.0) {
+        const double k = sqrt(t + 1.0) * 2.0;
+        q[3] = 0.25 * k, q[0] = (m[2][1] - m[1][2]) / k, q[1] = (m[0][2] - m[2][0]) / k, q[2] = (m[1][0] - m[0][1]) / k;
+    } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+        const double k = sqrt(1.0 + m[0][0] - m[1][1] - m[2][2]) * 2.0;
+        q[3] = (m[2][1] - m[1][2]) / k, q[0] = 0.25 * k, q[1] = (m[0][1] + m[1][0]) / k, q[2] = (m[0][2] + m[2][0]) / k;
+    } else if (m[1][1] > m[2][2]) {
+        const double k = sqrt(1.0 + m[1][1] - m[0][0] - m[2][2]) * 2.0;
+        q[3] = (m[0][2] - m[2][0]) / k, q[0] = (m[0][1] + m[1][0]) / k, q[1] = 0.25 * k, q[2] = (m[1][2] + m[2][1]) / k;
+    } else {
+        const double k = sqrt(1.0 + m[2][2] - m[0][0] - m[1][1]) * 2.0;
+        q[3] = (m[1][0] - m[0][1]) / k, q[0] = (m[0][2] + m[2][0]) / k, q[1] = (m[1][2] + m[2][1]) / k, q[2] = 0.25 * k;
+    }
+    for (i = 0; i < 4; ++i) cam_rot[i] = (float)q[i];
+}
+static void point_at(const double p[3]) {
+    aim(p);
+    eframes(3);
+}
+static void press_icon(const char* part) {
+    ecmd(KSPCORE_CMD_EDITOR_PART_ICON, 0, 0, part);
+    look();
+}
+static void symmetry(int count, int method) {
+    int i;
+    look();
+    if (v.symmetry_method != method) {
+        const int32_t k = KEY_R;
+        kspcore_input_frame in;
+        frame_all(0, &k, 1, &k, 1);
+        /* the method changes when the key goes up (EditorLogic.cs:1151) */
+        memset(&in, 0, sizeof in);
+        in.struct_size = sizeof in;
+        in.screen_width = SCREEN_W, in.screen_height = SCREEN_H, in.has_focus = 1;
+        in.real_time_since_startup = real_time;
+        in.keys_up = &k, in.keys_up_count = 1;
+        in.mouse_position[0] = mouse[0], in.mouse_position[1] = mouse[1];
+        CHECK(kspcore_input_set_frame(sim, &in) == 1);
+        CHECK(kspcore_frame(sim, 0.02) == 1);
+        look();
+        CHECK(v.symmetry_method == method);
+    }
+    for (i = 0; i < 9 && v.symmetry_count != count; ++i) {
+        key(KEY_X);
+        look();
+    }
+    CHECK(v.symmetry_count == count);
+}
+static void angle_snap(int on) {
+    look();
+    if (v.angle_snap != on) key(KEY_C);
+    look();
+    CHECK(v.angle_snap == on);
+}
+
+#define MAX_STEPS 64
+static struct step {
+    char kind[16], part[64];
+    double p[3], n[3];
+    int parent, sym, method;
+    uint32_t id;
+} steps[MAX_STEPS];
+static int n_steps;
+
+static void read_steps(const char* file, const char* craft) {
+    char line[512], name[64];
+    int in = 0;
+    FILE* f = fopen(file, "r");
+    CHECK(f != NULL);
+    n_steps = 0;
+    while (fgets(line, sizeof line, f) != NULL) {
+        struct step* s = &steps[n_steps];
+        if (sscanf(line, "craft\t%63s", name) == 1) {
+            in = strcmp(name, craft) == 0;
+            continue;
+        }
+        if (!in) continue;
+        CHECK(n_steps < MAX_STEPS);
+        memset(s, 0, sizeof *s);
+        if (sscanf(line, "root\t%63s", s->part) == 1) {
+            strcpy(s->kind, "root");
+        } else {
+            CHECK(sscanf(line, "%15s %63s %lf %lf %lf %lf %lf %lf %d %d %d", s->kind, s->part, &s->p[0], &s->p[1], &s->p[2], &s->n[0], &s->n[1], &s->n[2], &s->parent, &s->sym,
+                         &s->method) == 11);
+        }
+        ++n_steps;
+    }
+    fclose(f);
+    CHECK(n_steps > 1);
+}
+
+/* the held part goes where the step says; the click follows separately */
+static void hold(struct step* s) {
+    if (strcmp(s->kind, "surface") == 0)
+        camera(s->p, s->n[0] * 7.0, s->n[1] * 7.0, s->n[2] * 7.0);
+    else
+        camera(s->p, 0.0, 0.0, -14.0);
+    symmetry(s->sym, s->method);
+    press_icon(s->part);
+    CHECK(v.held == 1 && strcmp(part_of(v.selected_id)->name, s->part) == 0);
+    s->id = v.selected_id;
+    point_at(s->p);
+    look();
+}
+static void build(const char* file, const char* craft) {
+    int i;
+    read_steps(file, craft);
+    angle_snap(0);
+    for (i = 0; i < n_steps; ++i) {
+        struct step* s = &steps[i];
+        if (i == 0) {
+            press_icon(s->part);
+            eframes(3);
+            look();
+            CHECK(v.part_count == 1 && v.held == 0);
+            s->id = v.root_id;
+            continue;
+        }
+        hold(s);
+        if (!(v.attach_possible == 1 && v.attach_parent_id == steps[s->parent].id)) printf("step %d (%s): possible %d, parent %u, wanted %u\n", i, s->part, v.attach_possible, v.attach_parent_id, steps[s->parent].id);
+        CHECK(v.attach_possible == 1 && v.attach_parent_id == steps[s->parent].id);
+        CHECK(v.attach_mode == (strcmp(s->kind, "surface") == 0 ? 1 : 0));
+        click();
+        look();
+        CHECK(v.held == 0 && part_of(s->id) != NULL && (part_of(s->id)->flags & KSPCORE_EDITOR_PART_IN_SHIP) != 0);
+        CHECK(part_of(s->id)->symmetry_count == (uint32_t)(s->sym - 1));
+    }
+}
+
+static void enter_editor(void) {
+    CHECK(requested_scene() == KSPCORE_SCENE_EDITOR);
     n_seen = 0;
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_EDITOR) == 1);
+    CHECK(kspcore_game_current_scene(sim) == KSPCORE_SCENE_EDITOR);
+    eframes(2);
+    look();
+}
+
+/* the camera in front of a point of a part (its origin plus an offset), the mouse on it */
+static void look_at_part_from(uint32_t id, double dy, double fx, double fz) {
+    double p[3];
+    where(id, p);
+    p[1] += dy;
+    camera(p, fx, 0.0, fz);
+    point_at(p);
+    look();
+}
+static void look_at_part(uint32_t id, double dy) { look_at_part_from(id, dy, 0.0, -9.0); }
+static void hovers(uint32_t id) {
+    if (v.hovered_id != id)
+        printf("the mouse is over %u %s, not %u %s\n", v.hovered_id, v.hovered_id != 0 ? part_of(v.hovered_id)->name : "", id, part_of(id) != NULL ? part_of(id)->name : "?");
+    CHECK(v.hovered_id == id);
+}
+static void hold_key_and_click(int32_t k) {
+    frame_all(0, &k, 1, &k, 1);
+    frame_all(1, &k, 1, NULL, 0);
+    frame_all(1, &k, 1, NULL, 0);
+    frame_all(0, &k, 1, NULL, 0);
     eframes(3);
-    dump("empty");
-    ecmd(KSPCORE_CMD_EDITOR_PART_ICON, 0, 0, "mk1pod.v2");
+    look();
+}
+static void undo(int n) {
+    while (n-- > 0) {
+        key_with(KEY_LCTRL, KEY_Z);
+        eframes(3);
+    }
+}
+static void redo(int n) {
+    while (n-- > 0) {
+        key_with(KEY_LCTRL, KEY_Y);
+        eframes(3);
+    }
+}
+
+/* the gizmo's handle for `axis` (or the first visible one) dragged by `d` metres (offset) or along its circle (rotate) */
+static void drag_handle(int axis, double d) {
+    const kspcore_editor_gizmo_handle* h = NULL;
+    double p[3], q[3];
+    uint32_t i;
+    int k;
+    look();
+    for (i = 0; i < v.gizmo_handle_count && h == NULL; ++i)
+        if (v.gizmo_handles[i].axis == axis && v.gizmo_handles[i].visible) h = &v.gizmo_handles[i];
+    CHECK(h != NULL);
+    for (k = 0; k < 3; ++k) p[k] = h->position[k], q[k] = h->position[k] + d * h->direction[k];
+    point_at(p);
+    look();
+    frame_all(1, NULL, 0, NULL, 0);
+    for (k = 1; k <= 10; ++k) {
+        double r[3];
+        int j;
+        for (j = 0; j < 3; ++j) r[j] = p[j] + (q[j] - p[j]) * k / 10.0;
+        aim(r);
+        frame_all(1, NULL, 0, NULL, 0);
+    }
+    frame_all(1, NULL, 0, NULL, 0);
     eframes(3);
-    dump("pod");
-    ecmd(KSPCORE_CMD_EDITOR_PART_ICON, 0, 0, "fuelTankSmall");
-    dump("tank in hand");
-    move_to(3.0, 14.0, 0.0);
-    dump("tank moved");
-    move_to(0.0, 14.0, 0.0);
-    dump("tank below");
+}
+
+/* the ring of the rotate gizmo about `axis` (0..2), dragged by about `degrees` */
+static void drag_ring(int axis, double degrees) {
+    const kspcore_editor_gizmo_handle* h = NULL;
+    double c[3], u[3], w[3], n[3], r;
+    uint32_t i;
+    int k, j;
+    look();
+    for (i = 0; i < v.gizmo_handle_count && h == NULL; ++i)
+        if (v.gizmo_handles[i].axis == axis && v.gizmo_handles[i].visible) h = &v.gizmo_handles[i];
+    CHECK(h != NULL);
+    r = h->radius;
+    for (k = 0; k < 3; ++k) c[k] = h->position[k], n[k] = h->direction[k];
+    /* the point of the ring nearest to the camera, and the direction of a positive turn there */
+    for (k = 0; k < 3; ++k) u[k] = cam_pos[k] - c[k];
+    {
+        const double d = u[0] * n[0] + u[1] * n[1] + u[2] * n[2];
+        double l;
+        for (k = 0; k < 3; ++k) u[k] -= d * n[k];
+        l = sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
+        for (k = 0; k < 3; ++k) u[k] /= l;
+    }
+    cross_and_norm(n, u, w);
+    for (k = 0; k <= 12; ++k) {
+        const double t = degrees * k / 12.0 * 3.14159265358979323846 / 180.0;
+        double p[3];
+        for (j = 0; j < 3; ++j) p[j] = c[j] + r * (cos(t) * u[j] + sin(t) * w[j]);
+        if (k == 0) point_at(p);
+        aim(p);
+        frame_all(1, NULL, 0, NULL, 0);
+        if (k == 0) {
+            look();
+            CHECK(v.gizmo_handles[axis].dragged == 1);
+        }
+    }
+    frame_all(1, NULL, 0, NULL, 0);
+    eframes(3);
+}
+
+/* a click beside the ship lets go of the selected part */
+static void click_away(void) {
+    const double p[3] = {-6.0, 20.0, 0.0};
+    camera(p, 0.0, 0.0, -9.0);
+    point_at(p);
+    click();
+    look();
+    if (v.selected_id != 0) printf("still selected: %u, %s, gizmo %d, hovered %u\n", v.selected_id, v.state, v.gizmo, v.hovered_id);
+    CHECK(v.selected_id == 0 && v.gizmo == KSPCORE_EDITOR_GIZMO_NONE);
+}
+
+/* the offset, rotate and root tools (keys 2, 3, 4), each step undone again */
+static void tools(void) {
+    uint32_t id = ship_part("liquidEngine3.v2", 0);
+    key(KEY_2);
+    look();
+    CHECK(v.mode == KSPCORE_EDITOR_MODE_OFFSET && strcmp(v.state, "st_offset_select") == 0);
+    look_at_part(id, -0.3);
+    hovers(id);
+    click();
+    look();
+    CHECK(strcmp(v.state, "st_offset_tweak") == 0 && v.gizmo == KSPCORE_EDITOR_GIZMO_OFFSET && v.selected_id == id && v.gizmo_handle_count == 6);
+    drag_handle(0, 0.25); /* +x */
+    mark("offset_engine");
+    click_away();
+    id = ship_part("basicFin", 0);
+    look_at_part(id, 0.1);
+    hovers(id);
+    click();
+    look();
+    CHECK(v.selected_id == id);
+    drag_handle(2, 0.2); /* +y */
+    mark("offset_fins");
+    key(KEY_1);
+    undo(2);
+    mark("offset_undone");
+
+    id = ship_part("basicFin", 0);
+    angle_snap(1);
+    key(KEY_3);
+    look();
+    CHECK(v.mode == KSPCORE_EDITOR_MODE_ROTATE && strcmp(v.state, "st_rotate_select") == 0);
+    look_at_part(id, 0.1);
+    hovers(id);
+    click();
+    look();
+    CHECK(strcmp(v.state, "st_rotate_tweak") == 0 && v.gizmo == KSPCORE_EDITOR_GIZMO_ROTATE && v.gizmo_handle_count == 3);
+    camera(cam_pos, 3.0, 2.0, -2.0); /* off the axes: every ring can be grabbed */
+    {
+        double p[3];
+        where(id, p);
+        camera(p, 5.0, 4.0, -7.0);
+        eframes(2);
+    }
+    drag_ring(0, 33.0);
+    mark("rotate_fins");
+    key(KEY_1);
+    undo(1);
+    mark("rotate_undone");
+
+    key(KEY_4);
+    look();
+    CHECK(v.mode == KSPCORE_EDITOR_MODE_ROOT);
+    id = ship_part("mk1pod.v2", 0);
+    look_at_part(id, 0.0);
+    hovers(id);
+    click(); /* the present root: the tool asks for a new one */
+    look();
+    CHECK(strcmp(v.state, "st_root_select") == 0 && v.selected_id == id && (part_of(id)->flags & KSPCORE_EDITOR_PART_ROOT_CANDIDATE) == 0);
+    id = ship_part("fuelTankSmall", 0);
+    CHECK((part_of(id)->flags & KSPCORE_EDITOR_PART_ROOT_CANDIDATE) != 0);
+    look_at_part_from(id, 0.3, 6.4, -6.4); /* between two fins */
+    hovers(id);
+    eframes(40); /* the root tool takes a single click, not the second of a double click (PartSelector.cs:81) */
+    click();
+    look();
+    CHECK(strcmp(v.state, "st_place") == 0 && v.mode == KSPCORE_EDITOR_MODE_PLACE && v.root_id == id && v.held == 1);
+    {
+        double p[3];
+        where(id, p);
+        p[0] += 1.0, p[2] += 1.0;
+        point_at(p); /* the whole ship hangs at the mouse */
+        mark("reroot_in_hand");
+        click();
+    }
+    mark("reroot");
+    key(KEY_1);
+    undo(1);
+    mark("reroot_undone");
+    angle_snap(0);
+}
+
+/* one part in the hand, away from the ship: every rotation key once, coarse and fine */
+static void rotation_keys(void) {
+    static const struct { const char* label; int32_t key; int shift; } keys[] = {
+        {"rot:pitchUp", KEY_S, 0}, {"rot:pitchDown", KEY_W, 1}, {"rot:yawLeft", KEY_A, 0}, {"rot:yawRight", KEY_D, 1}, {"rot:rollLeft", KEY_Q, 0},
+        {"rot:rollRight", KEY_E, 1}, {"rot:reset", KEY_SPACE, 0}};
+    const double p[3] = {4.0, 14.0, 0.0};
+    size_t i;
+    camera(p, 0.0, 0.0, -14.0);
+    symmetry(1, 0);
+    press_icon("fuelTankSmall");
+    point_at(p);
+    mark("rot:start");
+    CHECK(v.held == 1 && v.attach_possible == 0);
+    for (i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
+        if (keys[i].shift)
+            key_with(KEY_LSHIFT, keys[i].key);
+        else
+            key(keys[i].key);
+        eframes(2);
+        mark(keys[i].label);
+    }
+    ecmd(KSPCORE_CMD_EDITOR_LIST_CLICK, 0, 0, NULL);
+    eframes(2);
+    look();
+    CHECK(v.held == 0 && v.part_count == v.editor_part_count);
+}
+
+int main(int argc, char** argv) {
+    uint32_t id;
+    int levels;
+    if (argc != 7) {
+        printf("usage: %s game_root data_dir reduced_model_dir saves_dir steps.tsv dump.tsv\n", argv[0]);
+        return 2;
+    }
+    start_game(argc, argv, "wp41a");
+    out = fopen(argv[6], "w");
+    CHECK(out != NULL);
+
+    n_seen = 0;
+    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_BUILDING, NULL) == 1);
+    frames(1);
+    enter_editor();
+    CHECK(v.facility == KSPCORE_FACILITY_VAB && v.part_count == 0 && strcmp(v.state, "st_podSelect") == 0);
+
+    build(argv[5], "rocket");
+    mark("rocket");
+
+    /* undo to the pod, redo to the rocket (Ctrl+Z, Ctrl+Y) */
+    levels = v.undo_count;
+    undo(levels - 1);
+    mark("undone");
+    CHECK(v.can_undo == 0 && v.can_redo == 1);
+    redo(levels - 1);
+    mark("redone");
+    CHECK(v.can_undo == 1 && v.can_redo == 0);
+
+    /* take the engine off, let it go in the air, take it again, throw it away on the part list */
+    id = ship_part("liquidEngine3.v2", 0);
+    look_at_part(id, -0.3);
+    hovers(id);
+    click();
+    mark("engine_in_hand");
+    {
+        const double away[3] = {4.0, 13.0, 0.0};
+        camera(away, 0.0, 0.0, -14.0);
+        point_at(away);
+        click();
+        mark("engine_loose");
+        id = 0;
+        look();
+        {
+            uint32_t i;
+            for (i = 0; i < v.editor_part_count; ++i)
+                if (v.parts[i].flags & KSPCORE_EDITOR_PART_DETACHED) id = v.parts[i].id;
+        }
+        CHECK(id != 0);
+        look_at_part(id, -0.3);
+        hovers(id);
+        click();
+        look();
+        CHECK(v.held == 1 && v.selected_id == id);
+        ecmd(KSPCORE_CMD_EDITOR_LIST_CLICK, 0, 0, NULL);
+        eframes(2);
+        mark("engine_deleted");
+    }
+    undo(2); /* taking a part off and throwing it away are two steps */
+    mark("engine_back");
+
+    /* a copy of the tank and everything below it (Alt + click), deleted with the key */
+    id = ship_part("fuelTankSmall", 0);
+    look_at_part_from(id, 0.3, 6.4, -6.4); /* between two fins */
+    hovers(id);
+    hold_key_and_click(KEY_LALT);
+    {
+        const double away[3] = {4.0, 14.0, 0.0};
+        camera(away, 0.0, 0.0, -14.0);
+        point_at(away);
+    }
+    mark("copy_in_hand");
+    key(KEY_DELETE);
+    eframes(2);
+    mark("copy_deleted");
+
+    rotation_keys();
+    mark("after_rotation_keys");
+    tools();
+
+    ecmd(KSPCORE_CMD_EDITOR_SHIP_NAME, 0, 0, "Gate Rocket");
+    ecmd(KSPCORE_CMD_EDITOR_DESCRIPTION, 0, 0, "built with the mouse");
+    CHECK(kspcore_editor_save(sim, 0) == 1);
+    printf("saved %s\n", kspcore_editor_saved_path(sim));
+
+    fclose(out);
+    kspcore_sim_destroy(sim);
+    kspcore_game_shutdown();
+    printf("capi_editor: ok\n");
     return 0;
 }

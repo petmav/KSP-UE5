@@ -650,6 +650,7 @@ EditorGizmos::GizmoHost HostOf(Part& p) {
     PartTransform& ref = EditorLogic::ReferenceTransform(p);
     EditorGizmos::GizmoHost h;
     h.transform = &ref;
+    h.part = &ref == &p.partTransform ? &p : nullptr;
     h.parent = (&ref == &p.partTransform) ? (p.parent != nullptr ? &p.parent->partTransform : nullptr) : &p.partTransform;
     return h;
 }
@@ -715,7 +716,7 @@ void EditorLogic::SetupFSM() {
     st_podSelect.OnLeave = KFSMStateChange::Lambda(this, [this](KFSMState* to) {
         if (to == &st_idle) {
             if (fsm.LastEvent() == &on_podSelect && !IsDestroyed(rootPart) && !ship->Contains(rootPart)) {
-                rootPart->partTransform.position = initialPodPosition();
+                SetPosition(*rootPart, initialPodPosition());
                 rootPart->fields.attPos0 = initialPodPosition();
                 SetRotation(*rootPart, vesselRotation);
                 rootPart->fields.attRotation0 = vesselRotation;
@@ -765,7 +766,7 @@ void EditorLogic::SetupFSM() {
         if (!IsDestroyed(selectedPart)) {
             Vector3f position = Vector3f::zero();
             if (dragOverPlane(position))
-                selectedPart->partTransform.position = Vector3f::Lerp(selectedPart->partTransform.position, position, dragSharpness * Time::deltaTime);
+                SetPosition(*selectedPart, Vector3f::Lerp(selectedPart->partTransform.position, position, dragSharpness * Time::deltaTime));
             SetRotation(*selectedPart, vesselRotation * selectedPart->fields.initRotation * selectedPart->fields.attRotation);
             if (!skipPartAttach) {
                 attachment = checkAttach(selectedPart);
@@ -781,7 +782,7 @@ void EditorLogic::SetupFSM() {
             selectedPart->fields.attRotation0 = attachment.rotation;
             selectedPart->fields.attPos0 = attachment.position;
             if (attachment.possible) SetRotation(*selectedPart, attachment.rotation * selectedPart->fields.attRotation);
-            selectedPart->partTransform.position = attachment.position;
+            SetPosition(*selectedPart, attachment.position);
             const AttachRules rules = selectedPart->fields.attachRules.value_or(AttachRules{});
             if (selectedPart->isCargoPart() && !rules.StackOrSurfaceAttachable()) {
                 bool flag3 = false;

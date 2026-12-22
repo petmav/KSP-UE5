@@ -188,6 +188,8 @@ struct EditorEnvironment {
     std::function<bool()> newShipDialog;
     // the crew assignment follows the ship (unset: no crew dialog in the scene, as `CrewAssignmentDialog.Instance == null`)
     std::function<void(EditorCrewStep)> crewAssignment;
+    // a part object is being destroyed: Part.OnDestroy's outside effects (Part.cs:2004: its stage icon leaves the stack); unset: nothing
+    std::function<void(Part&)> onPartDestroyed;
     // EditorLogic.partSearchUpdate / PartCategorizer, ScreenMessages.PostScreenMessage: observers only
     std::function<void(const std::string&)> postScreenMessage;
 

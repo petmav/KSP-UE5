@@ -142,6 +142,9 @@ struct EditorHost::State final : IEditorScene {
     void StartNewParts();
     void StartPart(Part& p);
     void UpdatePartMass(Part& p);
+    void PlaceThrustTransforms();
+    void PlaceRendererBounds();
+    void OnAboutToSaveShip(ShipConstruct* ship);
     int LayerOf(Part& p) const;
     bool InShip(const Part* p) const;
     bool Held(const Part* p) const;            // below the selected part or one of its symmetry copies while st_place runs

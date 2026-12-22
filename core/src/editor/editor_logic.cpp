@@ -3,6 +3,7 @@
 #include "ksp/dotnet/math.hpp"
 
 #include <algorithm>
+#include <unordered_map>
 
 #include "ksp/core/exceptions.hpp"
 #include "ksp/editor/editor_geometry.hpp"
@@ -181,9 +182,47 @@ void EditorLogicBase::AssignAttachIcon(Part* part, AttachNode& node, bool stackN
 
 EditorLogic::EditorLogic() { fetch = this; }
 
+// The editor's parts are one Unity hierarchy: Part.setParent makes a part a child of its parent's transform (Part.cs:3237), attachPart and
+// detachPart do it again (EditorLogic.cs:3848, :3884), so a part takes its whole subtree along when it moves. Unity keeps a child's local pose; here
+// the poses are world poses, so the local one is kept beside them and read from the old poses when something else placed the child since.
+namespace {
+struct ChildPose {
+    const Part* parent = nullptr;
+    PartTransform parentWorld, world;   // the poses `position` / `rotation` belong to
+    Vector3f position;                  // Transform.localPosition / localRotation
+    Quaternionf rotation;
+};
+std::unordered_map<const Part*, ChildPose> childPoses;
+
+bool SamePose(const PartTransform& a, const PartTransform& b) {
+    return a.position.x == b.position.x && a.position.y == b.position.y && a.position.z == b.position.z && a.rotation.x == b.rotation.x &&
+           a.rotation.y == b.rotation.y && a.rotation.z == b.rotation.z && a.rotation.w == b.rotation.w;
+}
+
+void CarryChildren(const Part& p, const PartTransform& before) {
+    if (SamePose(before, p.partTransform)) return;
+    for (Part* c : p.children) {
+        if (c == nullptr || c->parent != &p) continue;
+        const PartTransform old = c->partTransform;
+        ChildPose& local = childPoses[c];
+        if (local.parent != &p || !SamePose(local.parentWorld, before) || !SamePose(local.world, old)) {
+            local.parent = &p;
+            local.position = before.InverseTransformPoint(old.position);
+            local.rotation = Inverse(before.rotation) * old.rotation;
+        }
+        c->partTransform.position = p.partTransform.TransformPoint(local.position);
+        c->partTransform.rotation = NormalizeSafe(p.partTransform.rotation * local.rotation);
+        local.parentWorld = p.partTransform;
+        local.world = c->partTransform;
+        CarryChildren(*c, old);
+    }
+}
+}  // namespace
+
 EditorLogic::~EditorLogic() {
     OnDestroy();   // the GameEvents listeners Awake registered (a no-op for an editor that was never awakened)
     if (fetch == this) fetch = nullptr;
+    childPoses.clear();
 }
 
 Vector3f EditorLogic::LocalPosition(const Part& p) {
@@ -196,15 +235,31 @@ Quaternionf EditorLogic::LocalRotation(const Part& p) {
     return p.partTransform.rotation;
 }
 
-void EditorLogic::SetLocalPosition(Part& p, const Vector3f& v) {
-    p.partTransform.position = p.parent != nullptr ? p.parent->partTransform.TransformPoint(v) : v;
+void EditorLogic::SetLocalPosition(Part& p, const Vector3f& v) { SetPosition(p, p.parent != nullptr ? p.parent->partTransform.TransformPoint(v) : v); }
+
+void EditorLogic::SetLocalRotation(Part& p, const Quaternionf& q) { SetRotation(p, p.parent != nullptr ? p.parent->partTransform.rotation * q : q); }
+
+void EditorLogic::SetPosition(Part& p, const Vector3f& v) {
+    const PartTransform before = p.partTransform;
+    p.partTransform.position = v;
+    CarryChildren(p, before);
 }
 
-void EditorLogic::SetLocalRotation(Part& p, const Quaternionf& q) {
-    p.partTransform.rotation = NormalizeSafe(p.parent != nullptr ? p.parent->partTransform.rotation * q : q);
+void EditorLogic::SetRotation(Part& p, const Quaternionf& q) {
+    const PartTransform before = p.partTransform;
+    p.partTransform.rotation = NormalizeSafe(q);
+    CarryChildren(p, before);
 }
 
-void EditorLogic::SetRotation(Part& p, const Quaternionf& q) { p.partTransform.rotation = NormalizeSafe(q); }
+// the same for a part's reference transform, which is the part's own one unless a module gives another (ReferenceTransform)
+void EditorLogic::SetReferencePosition(Part& p, PartTransform& reference, const Vector3f& v) {
+    if (&reference == &p.partTransform) SetPosition(p, v);
+    else reference.position = v;
+}
+void EditorLogic::SetReferenceRotation(Part& p, PartTransform& reference, const Quaternionf& q) {
+    if (&reference == &p.partTransform) SetRotation(p, q);
+    else reference.rotation = NormalizeSafe(q);
+}
 
 PartTransform& EditorLogic::ReferenceTransform(Part& p) {
     // CompoundPart.cs:334 overrides Part.GetReferenceTransform
@@ -231,7 +286,7 @@ static void SetSymmetryValues(Part& p, const Vector3f& newPosition, const Quater
         c->SetSymmetryValues(newPosition, newRotation);
         return;
     }
-    p.partTransform.position = newPosition;
+    EditorLogic::SetPosition(p, newPosition);
     EditorLogic::SetRotation(p, newRotation);
 }
 
@@ -522,7 +577,7 @@ void EditorLogic::UpdateChildMirrorSymmetry(Part* part, Part* mirrorRoot, int sy
             const bool flag = part2->OnWillBeMirrored(rotation, attachNode, part);
             if (attachNode != nullptr && !flag && attachNode->orientation.x != 0.0f) rotation = UnityNative::AngleAxis(180.0f, direction) * rotation;
             Part* counterpart = part2->symmetryCounterparts[static_cast<size_t>(symIdx)];
-            counterpart->partTransform.position = position;
+            SetPosition(*counterpart, position);
             SetRotation(*counterpart, rotation);
             UpdateChildMirrorSymmetry(part2, mirrorRoot, symIdx);
         }
@@ -815,7 +870,7 @@ std::vector<Attachment> EditorLogic::CheckSymPartsAttach(const Attachment& oAtta
                 }
                 attachment.possible = attachNode != nullptr && !attachment.collision && attachNode3 != nullptr;
                 highlightSelected(attachment.possible, part);
-                if (attachment.possible) part->partTransform.position = attachment.position;
+                if (attachment.possible) SetPosition(*part, attachment.position);
                 array[i] = attachment;
             } else {
                 attachment.callerPartNode = nullptr;
@@ -933,7 +988,7 @@ Part* EditorLogic::InstantiateCopy(Part* p) {
         c->partInfo = o->partInfo;
         c->gameObjectName = o->gameObjectName;
         c->partTransform = o->partTransform;
-        c->fields.craftID = o->fields.craftID;
+        c->fields.craftID = static_cast<uint32_t>(c->instanceID);  // Part.Awake of the clone (Part.cs:1619)
         c->partActionsNode = o->partActionsNode;
         map[o] = c.get();
         if (IsFrozen(o)) frozenParts_.insert(c.get());   // Part.frozen is a public field: Object.Instantiate copies it
@@ -1000,7 +1055,7 @@ Part* EditorLogic::SpawnPart(const AvailablePart& partInfo) {
     selectedPart = part;
     SetRotation(*selectedPart, !IsDestroyed(rootPart) ? rootPart->partTransform.rotation : selectedPart->fields.initRotation);
     Vector3f position = Vector3f::zero();
-    if (dragOverPlane(position)) selectedPart->partTransform.position = position;
+    if (dragOverPlane(position)) SetPosition(*selectedPart, position);
     selPartGrabOffset = Vector3f::zero();
     selectedPart->fields.attRotation = Quaternionf::identity();
     selectedPart->fields.attRotation0 = LocalRotation(*selectedPart);
@@ -1036,7 +1091,7 @@ void EditorLogic::SpawnConstruct(ShipConstruct* construct) {
     selectedPart = construct->liveParts[0]->localRoot();
     SetRotation(*selectedPart, !IsDestroyed(rootPart) ? rootPart->partTransform.rotation : selectedPart->fields.initRotation);
     Vector3f position = Vector3f::zero();
-    if (dragOverPlane(position)) selectedPart->partTransform.position = position;
+    if (dragOverPlane(position)) SetPosition(*selectedPart, position);
     selPartGrabOffset = Vector3f::zero();
     selectedPart->fields.attRotation = Quaternionf::identity();
     selectedPart->fields.attRotation0 = LocalRotation(*selectedPart);
@@ -1046,7 +1101,11 @@ void EditorLogic::SpawnConstruct(ShipConstruct* construct) {
 }
 
 // Object.Destroy(part.gameObject): the Part stays allocated (Unity's fake null) and is marked destroyed
-void EditorLogic::Destroy(Part* p) { destroyed_.insert(p); }
+void EditorLogic::Destroy(Part* p) {
+    if (!destroyed_.insert(p).second) return;
+    if (EditorEnvironment::Current().onPartDestroyed) EditorEnvironment::Current().onPartDestroyed(*p);
+    Part::allParts.erase(std::remove(Part::allParts.begin(), Part::allParts.end(), p), Part::allParts.end());  // Part.OnDestroy (Part.cs:2067)
+}
 
 // EditorLogic.cs:3049
 void EditorLogic::DeletePart(Part* part) {
@@ -1104,7 +1163,7 @@ void EditorLogic::UpdatePlacement() {
     selectedPart->fields.attRotation0 = attachment.rotation;
     selectedPart->fields.attPos0 = attachment.position;
     if (attachment.possible) SetRotation(*selectedPart, attachment.rotation * selectedPart->fields.attRotation);
-    selectedPart->partTransform.position = attachment.position;
+    SetPosition(*selectedPart, attachment.position);
     highlightSelected(attachment.possible, selectedPart);
     if (selectedPart->potentialParent != nullptr && attachment.potentialParent != selectedPart->potentialParent) {
         deleteSymmetryParts();
@@ -1197,16 +1256,17 @@ void EditorLogic::onRotateGizmoUpdate(const Quaternionf& dRot) {
     PartTransform& referenceTransform = ReferenceTransform(*selectedPart);
     switch (gizmoRotate.coordSpace) {
     case UnityEngine::Space::Self:
-        referenceTransform.rotation = NormalizeSafe(gizmoRotate.transform.rotation * selectedPart->fields.initRotation);
+        SetReferenceRotation(*selectedPart, referenceTransform, gizmoRotate.transform.rotation * selectedPart->fields.initRotation);
         break;
     case UnityEngine::Space::World:
-        referenceTransform.rotation = NormalizeSafe(dRot * gizmoRotate.hostRot0);
+        SetReferenceRotation(*selectedPart, referenceTransform, dRot * gizmoRotate.hostRot0);
         break;
     }
     selectedPart->fields.attRotation0 = LocalRotation(*selectedPart);
     selectedPart->fields.attRotation = gizmoAttRotate * Inverse(gizmoAttRotate0) * LocalRotation(*selectedPart);
     if (symUpdateAttachNode != nullptr) {
-        referenceTransform.position += getPivotOffset(gizmoPivot, referenceTransform.TransformPoint(symUpdateAttachNode->position));
+        SetReferencePosition(*selectedPart, referenceTransform,
+                             referenceTransform.position + getPivotOffset(gizmoPivot, referenceTransform.TransformPoint(symUpdateAttachNode->position)));
         gizmoRotate.transform.position = gizmoPivot;
     }
     GizmoStateToObject(true);
@@ -1234,7 +1294,7 @@ void EditorLogic::partRotationResetUpdate() {
         SetLocalRotation(*selectedPart, gizmoAttRotate0);
         selectedPart->fields.attRotation0 = gizmoAttRotate0;
         if (symUpdateAttachNode != nullptr) {
-            selectedPart->partTransform.position += getPivotOffset(gizmoPivot, selectedPart->partTransform.TransformPoint(symUpdateAttachNode->position));
+            SetPosition(*selectedPart, selectedPart->partTransform.position + getPivotOffset(gizmoPivot, selectedPart->partTransform.TransformPoint(symUpdateAttachNode->position)));
             gizmoRotate.transform.position = selectedPart->partTransform.position;
         }
         GizmoStateToObject(true);
@@ -1253,7 +1313,7 @@ void EditorLogic::onOffsetGizmoUpdate(const Vector3f& dPos) {
     GizmoStateFromObject(false);
     EditorEnvironment& env = EditorEnvironment::Current();
     PartTransform& referenceTransform = ReferenceTransform(*selectedPart);
-    referenceTransform.position = gizmoOffset.transform.position;
+    SetReferencePosition(*selectedPart, referenceTransform, gizmoOffset.transform.position);
     if (selectedPart != rootPart) {
         const float threshold = env.FineTweak() ? env.fineOffsetThreshold : 0.1f;
         if (env.setSurfaceAttachActive) env.setSurfaceAttachActive(*selectedPart, true);
@@ -1269,11 +1329,11 @@ void EditorLogic::onOffsetGizmoUpdate(const Vector3f& dPos) {
                 const Vector3f diff = parentToChild->position - (localPos + selectedPart->fields.attRotation * childToParent->position);
                 if (static_cast<double>(diff.sqrMagnitude()) > static_cast<double>(threshold) * static_cast<double>(parentToChild->size + 1)) {
                     gizmoOffset.transform.position -= offsetGap;
-                    referenceTransform.position = gizmoOffset.transform.position;
+                    SetReferencePosition(*selectedPart, referenceTransform, gizmoOffset.transform.position);
                 }
             } else {
                 gizmoOffset.transform.position -= offsetGap;
-                referenceTransform.position = gizmoOffset.transform.position;
+                SetReferencePosition(*selectedPart, referenceTransform, gizmoOffset.transform.position);
             }
         }
         if (env.setSurfaceAttachActive) env.setSurfaceAttachActive(*selectedPart, false);

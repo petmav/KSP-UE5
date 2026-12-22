@@ -594,7 +594,8 @@ int EditorHost::Save(bool overwrite) {
     ShipConstruction::CreateBackup(ship);
     e.undoIndexAtLastSave = e.UndoLevel();
     e.vesselNameAtLastSave = ship.shipName;
-    s.savedPath = ShipConstruction::SaveShipToPath(e.shipNameField, EditorDriver::DefaultCraftSavePath);
+    // SaveShipToPath returns the directory (ShipConstruction.cs:139); the shell gets the file
+    s.savedPath = ShipConstruction::SaveShipToPath(e.shipNameField, EditorDriver::DefaultCraftSavePath) + "/" + KSPUtil::SanitizeString(e.shipNameField, '_', true) + ".craft";
     return kRunning;
 }
 
@@ -778,6 +779,7 @@ void EditorHost::State::BuildView() {
         view.mass_fuel = static_cast<double>(fuel);
         totalMass = ship->GetTotalMass();
         view.mass = static_cast<double>(totalMass);
+        PlaceRendererBounds();
         size = ShipConstruction::CalculateCraftSize(*ship);
         for (Part* p : ship->liveParts) UpdatePartMass(*p);  // GetShipMass runs Part.UpdateMass, which forgets the crew until the next FixedUpdate
     }
@@ -882,6 +884,7 @@ void EditorHost::State::BuildView() {
     if (any && view.root_id != 0) {
         view.com_valid = 1;
         Put(view.com, EditorMarker_CoM::findCenterOfMass(root));
+        PlaceThrustTransforms();
         const EditorRay thrust = EditorMarker_CoT::FindCoT(root);
         if (Vector3f::Dot(thrust.direction, thrust.direction) > 0.0f) {
             view.cot_valid = 1;

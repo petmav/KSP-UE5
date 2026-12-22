@@ -8,6 +8,8 @@
 #include <stdexcept>
 
 #include "host_internal.hpp"
+#include "ksp/physics/vessel_physics.hpp"
+#include "ksp/aero/lifting_surface.hpp"
 #include "ksp/career/career.hpp"
 #include "ksp/career/funding.hpp"
 #include "ksp/science/science.hpp"
@@ -186,6 +188,9 @@ void EditorHost::State::Compose() {
         return out;
     };
 
+    // ModuleLiftingSurface.OnCenterOfLiftQuery (ModuleLiftingSurface.cs:373): the home body's speed of sound outside a flight
+    ModuleLiftingSurface::hooks.speedOfSound = [this](double pressure, double density) { return svc.kerbin->GetSpeedOfSound(pressure, density); };
+
     // PSystemSetup lives in every scene of the game; the editor asks it for the launch sites only (no PQS is loaded: no spawn transforms)
     setup = std::make_unique<PSystemSetup>();
     setup->Awake();
@@ -246,6 +251,10 @@ void EditorHost::State::Start() {
     modelColliders->Install(env);
     env.mouseOverGizmo = [this](bool offset) { return HandleUnderMouse(offset) >= 0; };
     env.crewAssignment = [this](EditorCrewStep step) { OnCrewStep(step); };
+    env.onPartDestroyed = [](Part& p) {  // Part.OnDestroy (Part.cs:2004)
+        GameEvents::onPartDestroyed.Fire(&p);
+        p.RemoveStageIcon();
+    };
     env.postScreenMessage = [this](const std::string& text) { Notify(text, 5.0f); };
     env.onHighlightSelected = [this](Part& p, bool attach, bool reset) {
         // EditorLogic.highlightSelected (EditorLogic.cs:3968): the part and its children, the root part excepted
@@ -373,6 +382,7 @@ void EditorHost::State::Teardown() {
     ShipConstruct::editorRootPart = nullptr;
     ShipConstruction::env = ShipConstructionEnvironment{};
     ModuleEngines::findModelTransforms = nullptr;
+    ModuleLiftingSurface::hooks.speedOfSound = nullptr;
     DeltaVGlobals::homeBody = nullptr;
     DeltaVGlobals::appValues.reset();
     setup.reset();
@@ -466,6 +476,45 @@ void EditorHost::State::UpdatePartMass(Part& p) {
     p.fields.mass = mass;
 }
 
+// ModuleEngines.thrustTransforms are Unity transforms, which follow the part; the port keeps poses. The multipliers are the prefab's
+// (ModuleEngines.cs:692: equal shares; no stock engine has a transformMultipliers node), read before this scene knew the transforms.
+void EditorHost::State::PlaceThrustTransforms() {
+    for (Part* p : alive) {
+        const int count = static_cast<int>(p->Modules().Count());
+        for (int i = 0; i < count; ++i) {
+            auto* e = dynamic_cast<ModuleEngines*>(p->Modules().GetModule(static_cast<size_t>(i)));
+            if (e == nullptr) continue;
+            e->thrustTransforms = ModuleEngines::findModelTransforms(*p, e->Get<std::string>("thrustVectorTransformName"));
+            if (e->thrustTransformMultipliers.size() != e->thrustTransforms.size())
+                e->thrustTransformMultipliers.assign(e->thrustTransforms.size(), 1.0f / static_cast<float>(e->thrustTransforms.size()));
+        }
+    }
+}
+
+// Renderer.bounds of every part, which ShipConstruction.CalculateCraftSize (ShipConstruction.cs:564) merges: the world box of the part's first drag
+// cube. DragCubeSystem measured that cube's centre and size from the renderers in the part's own axes, so it is their box (4 digits in
+// PartDatabase.cfg); Unity too turns a mesh's local box into a world box.
+void EditorHost::State::PlaceRendererBounds() {
+    for (Part* p : alive) {
+        const PartTransform& t = p->partTransform;
+        const Vector3f axes[3] = {t.rotation * Vector3f::right(), t.up(), t.forward()};
+        p->modelRenderers.clear();
+        for (const physics::ColliderProxy& c : physics::DragCubeColliderProxy(*p)) {
+            const float half[3] = {c.halfExtents.x, c.halfExtents.y, c.halfExtents.z};
+            Vector3f e = Vector3f::zero();
+            for (int i = 0; i < 3; ++i) e += Vector3f(std::fabs(axes[i].x), std::fabs(axes[i].y), std::fabs(axes[i].z)) * half[i];
+            PartModelRenderer r;
+            r.name = "model";
+            r.bounds = Bounds(t.TransformPoint(c.center), e * 2.0f);
+            p->modelRenderers.push_back(std::move(r));
+        }
+    }
+}
+void EditorHost::State::OnAboutToSaveShip(ShipConstruct*) {
+    RefreshAlive();
+    PlaceRendererBounds();
+}
+
 void EditorHost::State::FixedUpdate() {
     if (!started) return;
     StartNewParts();
@@ -474,6 +523,7 @@ void EditorHost::State::FixedUpdate() {
         models->FixedUpdate(*p);
     }
     editor.FixedUpdate();
+    PlaceThrustTransforms();
     if (deltaV) deltaV->CheckDirtyAndRun(*svc.scheduler, kDeltaVOwner);  // VesselDeltaV.FixedUpdate (VesselDeltaV.cs:234)
 }
 
@@ -554,6 +604,7 @@ void EditorHost::State::Listen(bool on) {
     wire(GameEvents::onMultiModeEngineSwitchActive, &State::OnMultiMode);
     wire(GameEvents::onEditorShowPartList, &State::OnShowPartList);
     wire(GameEvents::onEditorStarted, &State::OnEditorStarted);
+    wire(GameEvents::onAboutToSaveShip, &State::OnAboutToSaveShip);
 }
 
 void EditorHost::State::OnShipModified(ShipConstruct*) {
