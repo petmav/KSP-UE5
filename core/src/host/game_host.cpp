@@ -1459,8 +1459,8 @@ void GameHost::Impl::Flight::UpdateScript() {
     StartNewVessels();
     for (Vessel* v : std::vector<Vessel*>(FlightGlobals::Vessels))
         if (v != nullptr) v->RunDelayedFrameCalls();
-    // the coroutines and LateUpdate of the decouplers (ModuleDecouple.cs:143 applies the ejection force two frames after the decouple,
-    // :124 moves the focus to the reference part's vessel), docking and grapple nodes: a frame after they started, as Unity runs them
+    // the coroutines and LateUpdate of the decouplers (ModuleDecouple.OnDecouple applies the ejection force two frames after the decouple
+    // and its WaitAndSwitchFocus moves the focus to the reference part's vessel), docking and grapple nodes: as Unity runs them
     ModuleDecouplerBase::TickAll();
     ModuleDockingNode::TickAll();
     ModuleGrappleNode::TickAll();

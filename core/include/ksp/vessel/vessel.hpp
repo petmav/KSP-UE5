@@ -670,7 +670,7 @@ private:
     bool controlLockSet_ = false;
     bool controlLockPartial_ = false;
     std::unique_ptr<VesselValues> vesselValues_;
-    void WaitAndResumeTarget(int framesToWait, uint32_t serial);  // :2181
+    void waitAndResumeTargetInfo(int framesToWait, uint32_t serial);  // :2181
     uint32_t resumeTargetSerial_ = 0;
     std::unique_ptr<VesselAutopilot> autopilot_;  // Vessel.cs:310
     std::unique_ptr<ActionGroupList> actionGroups_;

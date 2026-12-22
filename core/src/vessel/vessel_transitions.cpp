@@ -264,15 +264,15 @@ void Vessel::ResumeTarget() {
     targetable = targetObject;
     FlightGlobals::SetVesselTarget(nullptr, true);
     const uint32_t serial = ++resumeTargetSerial_;  // StopCoroutine("waitAndResumeTarget")
-    if (targetable != nullptr) WaitAndResumeTarget(121, serial);  // one `yield return null`, then up to 120 frames
+    if (targetable != nullptr) waitAndResumeTargetInfo(121, serial);  // one `yield return null`, then up to 120 frames
 }
 
-// Vessel.cs:2181
-void Vessel::WaitAndResumeTarget(int framesToWait, uint32_t serial) {
+// Vessel.cs:2179 waitAndResumeTargetInfo
+void Vessel::waitAndResumeTargetInfo(int framesToWait, uint32_t serial) {
     delayedFrameCalls.push_back([this, framesToWait, serial] {
         if (serial != resumeTargetSerial_) return;
         if (framesToWait > 0 && (framesToWait == 121 || !PhysicsHoldExpired() || pTI.FindTarget() == nullptr)) {
-            WaitAndResumeTarget(framesToWait - 1, serial);
+            waitAndResumeTargetInfo(framesToWait - 1, serial);
             return;
         }
         if (ITargetable* saved = pTI.FindTarget(); saved != nullptr && FlightGlobals::ActiveVessel == this) {
