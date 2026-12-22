@@ -11,6 +11,8 @@
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/core/exceptions.hpp"
+#include "ksp/modules/module_docking_node.hpp"
+#include "ksp/modules/module_grapple_node.hpp"
 #include "ksp/modules/module_command.hpp"
 #include "ksp/modules/module_engines.hpp"
 #include "ksp/modules/module_gimbal.hpp"
@@ -263,6 +265,10 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
                 if (command) c->FixedUpdate();  // ModuleCommand.cs:461 -> UpdateControlState (:466)
             } else if (auto* sm = dynamic_cast<ModuleSAS*>(m)) {
                 if (sas) sm->FixedUpdate();     // ModuleSAS.cs:113
+            } else if (auto* dn = dynamic_cast<ModuleDockingNode*>(m)) {
+                dn->FixedUpdate();              // ModuleDockingNode.cs:1277: the FSM's FixedUpdate (node approach search, acquire forces)
+            } else if (auto* gn = dynamic_cast<ModuleGrappleNode*>(m)) {
+                gn->FixedUpdate();              // ModuleGrappleNode.cs:492
             } else if (auto* g = dynamic_cast<ModuleGimbal*>(m)) {
                 if (gimbals) GimbalFixedUpdate(*part, *g, v);
             } else if (auto* w = dynamic_cast<ModuleReactionWheel*>(m)) {

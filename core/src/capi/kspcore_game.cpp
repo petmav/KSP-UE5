@@ -213,6 +213,11 @@ int kspcore_game_resume_flight(kspcore_sim* sim, const char* save_name, const ch
         return h.ResumeFlight(save_name != nullptr ? save_name : "", file != nullptr ? file : "quicksave");
     });
 }
+int kspcore_game_fly_vessel(kspcore_sim* sim, const char* save_name, const char* file, int vessel_index) {
+    return HostCall(sim, "kspcore_game_fly_vessel", [&](ksp::host::GameHost& h) {
+        return h.FlyVessel(save_name != nullptr ? save_name : "", file != nullptr ? file : "persistent", vessel_index);
+    });
+}
 int kspcore_game_exit_to_main_menu(kspcore_sim* sim) {
     return HostCall(sim, "kspcore_game_exit_to_main_menu", [](ksp::host::GameHost& h) { return h.ExitToMainMenu(); });
 }

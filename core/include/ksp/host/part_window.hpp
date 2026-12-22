@@ -1,7 +1,8 @@
 // WP-UE-02d: the view data and the button press of a part action window (UIPartActionWindow.cs, UIPartActionButton.cs): which module
 // fields and events KSP's flight window shows for a part, and pressing one. No layout. Part's own [KSPField] / [KSPEvent] members
 // (Part.cs:7713 AimCamera, :7926 ToggleAutoStrut, :8620 ToggleRigidAttachment, :8848 RemoveFromSymmetry, ...) are not modelled by
-// kspcore's Part, and resource sliders are not listed.
+// kspcore's Part. The resource rows and their flow toggle are ListPartResources / SetPartResourceFlow (WP-UE-02e); the
+// amount sliders are not.
 #pragma once
 
 #include <string>
@@ -33,6 +34,18 @@ std::vector<PartWindowItem> ListPartWindow(Part& p);
 // a click on the button `eventName` of module `moduleIndex` (-1: the first module that shows one). False when the window has no such
 // button now.
 bool PressPartEvent(Part& p, std::string_view eventName, int moduleIndex);
+
+struct PartResourceRow {
+    int resourceId = 0;
+    double amount = 0.0, maxAmount = 0.0;
+    bool flowState = false, flowButton = false;
+    std::string name, title;
+};
+
+// the window's resource rows of `p` in the flight scene (UIPartActionWindow.cs:980-1044, UIPartActionResource.cs:44)
+std::vector<PartResourceRow> ListPartResources(Part& p);
+// the flow toggle (UIPartActionResource.cs:96-108); false when the window has no such toggle or its lock is set
+bool SetPartResourceFlow(Part& p, std::string_view resourceName, bool open);
 
 }  // namespace host
 }  // namespace ksp

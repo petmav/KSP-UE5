@@ -198,11 +198,18 @@ static state read_state(void) {
     return st;
 }
 
-/* lines of two saves of folder "flow" that differ, not counting stateString */
-static int save_differences(const char* a, const char* b) {
+/* lines of two saves of folder "flow" that differ, not counting stateString. With `flight_save` the second file was written by
+ * kspcore_game_save in the flight scene, which re-captures the live vessels (GamePersistence.SaveGame, GamePersistence.cs:8-22):
+ * then these lines may differ too, each checked for what it may become, and every other line is still compared exactly:
+ *   scene      Game.Updated(LOADING) (Game.cs:381) makes it SPACECENTER (5) from the quicksave's FLIGHT (7);
+ *   ctrl, mass values of the loaded vessel that its first FixedUpdate has not set yet (the save is taken before any frame): ctrl
+ *              False, the pod's mass without its three kerbals (PartLoader takes their seat mass off the prefab);
+ *   SMA .. MNA the orbit of the landed vessel, recomputed from the loaded position (1e-3 relative). */
+static int save_differences(const char* a, const char* b, int flight_save) {
+    static const char* orbit_keys[] = {"SMA", "ECC", "INC", "LPE", "LAN", "MNA"};
     char path[1024], line_a[4096], line_b[4096];
     FILE *fa, *fb;
-    int differ = 0, lines = 0;
+    int differ = 0, lines = 0, scene_changed = 0;
     snprintf(path, sizeof path, "%s/flow/%s.sfs", saves_dir, a);
     fa = fopen(path, "r");
     snprintf(path, sizeof path, "%s/flow/%s.sfs", saves_dir, b);
@@ -211,10 +218,22 @@ static int save_differences(const char* a, const char* b) {
     for (;;) {
         const char* ra = fgets(line_a, sizeof line_a, fa);
         const char* rb = fgets(line_b, sizeof line_b, fb);
+        char ka[64] = "", kb[64] = "", va[256] = "", vb[256] = "";
+        int k, allowed = 0;
         if (ra == NULL && rb == NULL) break;
         CHECK(ra != NULL && rb != NULL);
         ++lines;
-        if (strcmp(line_a, line_b) != 0 && strstr(line_a, "stateString = ") == NULL) {
+        if (strcmp(line_a, line_b) == 0 || strstr(line_a, "stateString = ") != NULL) continue;
+        sscanf(line_a, " %63s = %255s", ka, va);
+        sscanf(line_b, " %63s = %255s", kb, vb);
+        if (flight_save && strcmp(ka, kb) == 0) {
+            if (strcmp(ka, "scene") == 0) allowed = strcmp(va, "7") == 0 && strcmp(vb, "5") == 0, scene_changed += allowed;
+            if (strcmp(ka, "ctrl") == 0) allowed = strcmp(va, "True") == 0 && strcmp(vb, "False") == 0;
+            if (strcmp(ka, "mass") == 0) allowed = fabs(atof(va) - 3 * 0.094 - atof(vb)) < 1e-5;
+            for (k = 0; k < 6; ++k)
+                if (strcmp(ka, orbit_keys[k]) == 0) allowed = fabs(atof(va) - atof(vb)) <= 1e-3 * (1.0 + fabs(atof(va)));
+        }
+        if (!allowed) {
             printf("line %d: %s  vs  %s", lines, line_a, line_b);
             ++differ;
         }
@@ -222,6 +241,7 @@ static int save_differences(const char* a, const char* b) {
     fclose(fa);
     fclose(fb);
     CHECK(lines > 1000);
+    CHECK(scene_changed == flight_save);
     return differ;
 }
 
@@ -310,7 +330,7 @@ int main(int argc, char** argv) {
     loaded = read_state();
     print_state("loaded", loaded);
     CHECK(kspcore_game_save(sim, "flow", "after_load") == 1);
-    CHECK(save_differences("quicksave", "after_load") == 0);
+    CHECK(save_differences("quicksave", "after_load", 1) == 0);
     printf("quicksaved -> loaded: %.6f m in the planet's axes, altitude %+.9f m\n", apart(saved, loaded), loaded.altitude - saved.altitude);
     CHECK(apart(saved, loaded) < 0.01 && fabs(loaded.altitude - saved.altitude) < 0.01);
     frames(1);
@@ -373,12 +393,16 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_MAINMENU);
     frames(5);
     CHECK(kspcore_snapshot(sim)->part_count == 0);
+    /* the loader and writer alone: out of a flight nothing is re-captured, so the loaded quicksave is written back line for line */
+    CHECK(kspcore_game_load(sim, "flow", "quicksave") == 1);
+    CHECK(kspcore_game_save(sim, "flow", "round_trip") == 1);
+    CHECK(save_differences("quicksave", "round_trip", 0) == 0);
     CHECK(kspcore_game_resume_flight(sim, "flow", "quicksave") == 1);
     load_requested(KSPCORE_SCENE_FLIGHT);
     resumed = read_state();
     print_state("resumed", resumed);
     CHECK(kspcore_game_save(sim, "flow", "after_resume") == 1);
-    CHECK(save_differences("quicksave", "after_resume") == 0);
+    CHECK(save_differences("quicksave", "after_resume", 1) == 0);
     CHECK(resumed.ut == loaded.ut && apart(loaded, resumed) < 0.01);
     frames(20);
     check_staging("resumed from the main menu");

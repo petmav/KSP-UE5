@@ -2,6 +2,7 @@
 // VesselPrecalculate.cs 387-498; FlightIntegrator.cs 621-623, 861-914).
 #include <cmath>
 
+#include "ksp/terrain/pqs.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_atmosphere.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -324,6 +325,9 @@ Vector3d Vessel::FrameVelocity() const {
 
 // Vessel.cs:2721
 double Vessel::PQSAltitude() {
+    // Vessel.cs:2723: with a PQS attached, GetSurfaceHeight without the quad build override (the hook alone is for bodies without one)
+    if (CelestialBody* b = mainBody(); b != nullptr && b->pqsController != nullptr)
+        return b->pqsController->GetSurfaceHeight(b->GetRelSurfaceNVector(latitude, longitude)) - b->Radius;
     if (env.pqsSurfaceHeight && mainBody() != nullptr)
         return env.pqsSurfaceHeight(*mainBody(), mainBody()->GetRelSurfaceNVector(latitude, longitude)) - mainBody()->Radius;
     return -1.0;
