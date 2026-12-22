@@ -25,6 +25,7 @@
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/core/coroutine.hpp"
+#include "ksp/core/frame_profile.h"
 #include "ksp/core/log.hpp"
 #include "ksp/core/timing_manager.hpp"
 #include "ksp/core/unity_time.hpp"
@@ -1259,10 +1260,14 @@ void GameHost::Impl::Flight::SyncMapObjects() {
 // (tests/physics_bubble_fixture.hpp BubbleScene::Tick)
 void GameHost::Impl::Flight::FixedUpdateScript() {
     Vessel::env.frameCount = kFrameCountBase + 1000 + (Time::frameCount - levelFrame0);
+    KSP_FRAME_LAP("loop: coroutines, phases");
     im.planetarium.FixedUpdate();
     tw.FixedUpdate();  // TimeWarp.FixedUpdate (:405), trace seq 19
+    KSP_FRAME_LAP("fixed: planetarium, warp");
     bubble->FixedUpdate();
+    KSP_FRAME_LAP("fixed: physics bubble");
     if (deltaV) deltaV->FlightFixedUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:234
+    KSP_FRAME_LAP("fixed: delta-v");
     ++im.fixedSteps;
     ++im.fixedStepsLast;
 }
@@ -1281,6 +1286,7 @@ void GameHost::Impl::Flight::UpdateTerrain() {
 
 void GameHost::Impl::Flight::UpdateScript() {
     // Mouse.Update (Mouse.cs:223, the Mouse MonoBehaviour): button states, taps and double clicks the cameras read
+    KSP_FRAME_LAP("loop: coroutines, phases");
     Mouse::Update();
     // Time.timeSinceLevelLoad (Vessel.LateUpdate's bounce check at 5 s and updateSituation after 0.5 s read it)
     Vessel::env.timeSinceLevelLoad += Time::deltaTime;
@@ -1300,25 +1306,36 @@ void GameHost::Impl::Flight::UpdateScript() {
         quickSave->Update();
         quickSave->RunDelayedCalls(Time::time);
     }
+    KSP_FRAME_LAP("update: input, commands, warp");
     bubble->Update();
     SyncVesselComponents();
+    KSP_FRAME_LAP("update: physics bubble");
     if (solver) {
         solver->StartMoveNext();  // PatchedConicSolver.Start: one maneuver node of the loaded flight plan per frame
         solver->Update();         // PatchedConicSolver.cs:137
     }
+    KSP_FRAME_LAP("update: patched conics");
     if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
+    KSP_FRAME_LAP("update: delta-v");
     models->Update();
+    KSP_FRAME_LAP("update: part models");
     fxHost->Update(Time::deltaTime, im.unscaledDeltaTime);  // WP-UE-16b: the effect components' Update
+    KSP_FRAME_LAP("update: effects");
     UpdateTerrain();
+    KSP_FRAME_LAP("update: terrain");
     Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
     // the same pass: StageManager's SortIconsSequence and cooldownSeparation (StageManager.cs:1150, :1308)
     if (stageManager) stageManager->Tick(static_cast<double>(Time::deltaTime));
+    KSP_FRAME_LAP("update: staging, mouse coroutines");
     models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
 }
 
 void GameHost::Impl::Flight::LateUpdateScript() {
+    KSP_FRAME_LAP("loop: animations, coroutines");
     bubble->LateUpdate();
+    KSP_FRAME_LAP("late: physics bubble");
     models->LateUpdate();
+    KSP_FRAME_LAP("late: part models");
     if (sasUi && FlightGlobals::ActiveVessel != nullptr) sasUi->LateUpdate(*FlightGlobals::ActiveVessel);  // VesselAutopilotUI.cs:50
     // the camera controllers' LateUpdate (DESIGN 1.3: after pack / unpack): FlightCamera, then PlanetariumCamera on the map objects'
     // poses of this frame
@@ -1327,6 +1344,7 @@ void GameHost::Impl::Flight::LateUpdateScript() {
         SyncMapObjects();
         mapCamera->LateUpdate();
     }
+    KSP_FRAME_LAP("late: SAS panel, cameras");
 }
 
 // =================================================================================================================================
@@ -1525,6 +1543,7 @@ void GameHost::Impl::BuildSnapshot() {
     nodes.clear();
     nodeDetails.clear();
     if (flight && flight->fxHost) flight->fxHost->Collect();
+    KSP_FRAME_LAP("snapshot: effects");
     quadsAdded.clear();
     quadsRemoved.clear();
 
@@ -1610,7 +1629,9 @@ void GameHost::Impl::BuildSnapshot() {
     }
     // vessels and parts (loaded vessels only; an unloaded one has no part transforms)
     if (flight && dominant != nullptr) {
+        KSP_FRAME_LAP("snapshot: frame, events, bodies");
         flight->models->Collect();
+        KSP_FRAME_LAP("snapshot: part models");
         for (Vessel* v : FlightGlobals::Vessels) {
             if (v == nullptr) continue;
             kspcore_vessel_state vs{};
@@ -1658,6 +1679,7 @@ void GameHost::Impl::BuildSnapshot() {
     }
     // terrain: the quads added or rebuilt and removed since the last frame
     if (flight && flight->sphere && dominant != nullptr) {
+    KSP_FRAME_LAP("snapshot: vessels, parts, nodes");
         TerrainSphere& t = *flight->sphere;
         std::map<int, int> now;
         for (PQ* q : t.drawable) {
@@ -1695,6 +1717,7 @@ void GameHost::Impl::BuildSnapshot() {
             if (now.count(id) == 0) quadsRemoved.push_back(kspcore_terrain_removed{dominant->flightGlobalsIndex, id});
         t.known = std::move(now);
     }
+    KSP_FRAME_LAP("snapshot: terrain");
     s.bodies = bodies.data();
     s.body_count = static_cast<uint32_t>(bodies.size());
     s.vessels = vessels.data();
@@ -1736,6 +1759,7 @@ void GameHost::Impl::BuildSnapshot() {
         }
     }
     snapshot = s;
+    KSP_FRAME_LAP("snapshot: camera");
     ksp::ui::HostSnapshot(snapshot, flight != nullptr);  // the view-models of kspcore_view.h (WP-UE-04)
 }
 
@@ -1994,6 +2018,7 @@ bool GameHost::Frame(double dtReal) {
             im.EndScene();
             im.scene = -1;
         }
+        KSP_FRAME_LAP(nullptr);
         im.fixedStepsLast = 0;
         im.unscaledDeltaTime = static_cast<float>(dtReal);  // Time.unscaledDeltaTime
         if (im.sceneRunning) {
@@ -2001,6 +2026,7 @@ bool GameHost::Frame(double dtReal) {
             ++im.frameCount;
         }
         im.device.EndFrame();
+        KSP_FRAME_LAP("loop: coroutines, phases");
         im.BuildSnapshot();
         return true;
     } catch (const std::exception& e) {

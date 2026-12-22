@@ -481,3 +481,12 @@ include=${PROJECT_SOURCE_DIR}/include${_ksp_nl}\
 lib=$<TARGET_FILE:kspcore>${_ksp_nl}\
 lib=$<TARGET_FILE:Jolt>${_ksp_nl}\
 $<JOIN:$<LIST:TRANSFORM,$<TARGET_PROPERTY:Jolt,INTERFACE_COMPILE_DEFINITIONS>,PREPEND,define=>,${_ksp_nl}>${_ksp_nl}")
+
+# WP-PERF-1: the per-frame stage timers of the flight host (ksp/core/frame_profile.h). Off: the laps are empty statements.
+option(KSPCORE_FRAME_PROFILE "Compile the frame stage timers into kspcore (tools/perf/frame_bench.py)" OFF)
+if(KSPCORE_FRAME_PROFILE)
+    target_sources(kspcore PRIVATE core/frame_profile.cpp)
+    # only the files that hold laps, so that switching it does not rebuild the library
+    set_property(SOURCE host/game_host.cpp ui/hud_host.cpp core/frame_profile.cpp APPEND PROPERTY COMPILE_DEFINITIONS KSPCORE_FRAME_PROFILE)
+    target_compile_definitions(kspcore INTERFACE KSPCORE_FRAME_PROFILE)
+endif()

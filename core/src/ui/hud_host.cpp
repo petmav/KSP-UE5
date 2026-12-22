@@ -5,6 +5,7 @@
 #include "ksp/cameras/planetarium_camera.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
+#include "ksp/core/frame_profile.h"
 #include "ksp/core/unity_time.hpp"
 #include "ksp/input/input_device.hpp"
 #include "ksp/orbit/orbit.hpp"
@@ -284,11 +285,17 @@ void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
     h.flight.mapIsEnabled = s.camera.map_valid != 0;
     UpdateFlightHud(h.flight, now - h.lastRealTime);
     h.lastRealTime = now;
+    KSP_FRAME_LAP("views: navball, readouts, spline");
     BuildOrbits(h, s);
+    KSP_FRAME_LAP("views: orbit lines");
     BuildStaging(h);
+    KSP_FRAME_LAP("views: staging");
     BuildStatus(h);
+    KSP_FRAME_LAP("views: status");
     BuildConics(h, s);
+    KSP_FRAME_LAP("views: conics");
     UpdateResources(h, s);
+    KSP_FRAME_LAP("views: resources");
     h.valid = true;
 }
 
