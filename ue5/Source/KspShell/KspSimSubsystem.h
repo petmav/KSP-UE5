@@ -14,6 +14,7 @@ class AKspCamera;
 class FKspHudAssets;
 class FKspInputDevice;
 class SKspHud;
+class UKspEffectsView;
 class SKspMapView;
 class UKspPartAssets;
 class UKspSceneryView;
@@ -104,6 +105,8 @@ public:
 	double GetNodeSeconds() const { return NodeSeconds; }
 	/** The terrain of the dominant body; null before the first quad arrives. */
 	const UKspTerrainView* GetTerrain() const { return Terrain; }
+	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
+	const UKspEffectsView* GetEffects() const { return Effects; }
 	/** The space center; null before the first presented frame. */
 	const UKspSceneryView* GetScenery() const { return Scenery; }
 	/** The sky; null before the first presented frame. */
@@ -119,6 +122,8 @@ public:
 	 * have no meshes. Read when a part is spawned.
 	 */
 	bool bBuildEveryPartNode = false;
+	/** Runs on the effects view when it is made (tests give it stand-ins for the mirror's empty asset files). */
+	TFunction<void(UKspEffectsView&)> OnEffectsCreated;
 
 	/** Parity gates and benchmarks: every frame passes exactly this delta to core instead of the world's delta time. */
 	TOptional<double> FixedFrameDt;
@@ -141,6 +146,7 @@ private:
 	AActor* SpawnPartActor(const FKspPartState& Part);
 	void DestroyPartActors();
 	void UpdateSky();
+	void UpdateEffects();
 	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
 	void UpdateMap();
@@ -163,7 +169,7 @@ private:
 	double MapSeconds = 0.0;
 	double HudSeconds = 0.0;
 	int64 MapFrames = 0;
-	/** The real delta of the frame being placed (the map's opacity ramp). */
+	/** The real delta of the frame being placed (the map's opacity ramp, the effects' particle time). */
 	double FrameDt = 0.0;
 	FKspRenderAnchor Anchor;
 	/** Collider proxies per part id (they do not change while a part lives). */
@@ -205,6 +211,9 @@ private:
 	/** Parts whose model draws nothing: shown as their collider proxies. */
 	TSet<uint32> PartsWithoutModel;
 
+	/** Plumes and sounds (WP-UE-16b). */
+	UPROPERTY(Transient)
+	TObjectPtr<UKspEffectsView> Effects;
 	/** The Kerbal Space Center's render meshes (WP-UE-13). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspSceneryView> Scenery;

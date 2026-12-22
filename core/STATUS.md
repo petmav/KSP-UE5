@@ -8741,6 +8741,30 @@ ABI version stays 2; every addition is at the end of a struct or a new function 
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (86 older cite mismatches on unchanged lines).
 - Not run: Linux build and tests (CI does), Unreal, any comparison with the running game's flight UI.
 
+## WP-UE-16b: effects in the flight host and the C ABI (branch `wpue16b`)
+
+The flight host now makes KSP's effect calls (`ksp::host::FxHost`): `Part::InitializeEffects` at the end of `Part.Start`, `BeginFXGroups` with the part's AudioSource, `UpdateFX(dt)` per loaded part and frame, `EffectList::OnGamePause` / `OnGameUnpause`. The ABI gains `kspcore_fx.h` (`kspcore_fx`) and `kspcore_model_get_particle_emitter`; only additions, `KSPCORE_ABI_VERSION` stays 2, the snapshot is unchanged. The `.mu` reader now keeps every `KSPParticleEmitter` value (`PartReader.cs:985`) and feeds `EffectEnvironment::modelEmitter`.
+
+| gate (on the merge with `origin/main` incl. #78, #79; fresh build, 66 of 66 ctest tests pass, 1,191 unit cases / 1,739,774 assertions in random orders 11 and 27) | result |
+|---|---|
+| `capi.fx` + `capi.fx_reference` (Ariane 5: engine start, throttle sweep, pause, staging, running dry) | 4,294 views, 248,039 calls replayed, 109,855 rows compared (34,352 emitter, 75,485 audio, 18 event), 0 mismatches, floats bit for bit |
+| `capi.flight_slice_twin` | state hash `2c4ae66445a41c81`, unchanged, with and without the effect calls (10 runs) |
+
+Cost per frame on PhysProf-M2 (`FxHost::Update` + `Collect`, timed by a temporary build, five interleaved pairs on a shared laptop): without the calls 0; with them 49.7, 56.1, 68.7, 84.4, 111.1 us (median 68.7 us).
+
+Also: `kspcore_tests -tc="WP-UE-16b*"` reads a synthetic `.mu` (`tests/data/wpue16b/syn_particles.mu`, sha256 `2e75efbe943036d1c8a598caef4a04455214c98dcea4d7a89dfb9e904b2176f1`, from `tools/wpue16b/particle_mu.py`) and checks the particle emitter values against `PartReader.cs:985`'s read order. No test reads a real effect model.
+
+The reference replays the calls the host made (name and arguments) through its own evaluation: the values are checked independently, the choice and order of the host's calls are not (they are cited to the C# in `fx_host.cpp`).
+
+Where to continue: the open seams below, and the on-screen and listening checks in `ue5/STATUS.md` "Effects: plumes and sound" ("Where to continue").
+
+Not resolved:
+
+- The repository mirror's effect `.mu` files and sounds are empty. Emitter base values are therefore unknown in every test (`KSPCORE_FX_RESOLVED` unset) and clip lengths are 0. With the game copy they are read; no test here covers that.
+- `squadcorefx.ksp` prefab values (`PREFAB_PARTICLE`) are not in the repository. Stock parts that need them: JetEngine, miniJetEngine, turboJet, turboFanEngine, turboFanSize2, RAPIER, SSME, MassiveBooster, Size2LFB (and v2), Size3AdvancedEngine, Size3EngineCluster, omsEngine, microEngine (and v2), radialEngineMini (and v2), liquidEngineMini (and v2), smallRadialEngine (and v2). Their `MODEL_*` effects work; the prefab particles are not drawn.
+- Legacy `fx_*` lines (52 parts) name Unity Resources particle prefabs: their state is evaluated, nothing carries it to the ABI as an emitter.
+- Seen, not changed: the host's `PlayerLoop` does not stop physics while the game is paused.
+
 ## WP-UE-02, crew mass in flight, and the Kerbal X staged on the pad (branch `wpue02c`, from `wpue11c`, `origin/main` `356c12fe` merged)
 
 ### What the game does, and what is ported

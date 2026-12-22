@@ -54,6 +54,8 @@ struct AudioSourceState {
     bool paused = false;
     int transformIndex = -1;   // the model transform the source rides on (-1 = the part)
     float elapsed = 0.0f;      // seconds since Play (one-shot end detection, see EffectEnvironment::audioClipLength)
+    float minDistance = 1.0f;  // AudioSource.minDistance (no effect class writes it: Unity's default)
+    uint32_t plays = 0;        // Play() calls so far (WP-UE-16b: a consumer that misses the frame still sees a restart)
 };
 
 // KSPParticleEmitter / ParticleSystem as data
@@ -88,6 +90,10 @@ struct EffectEvent {
     int emitterIndex = -1;     // -1 = all emitters
     bool hasPower = false;
     float power = 0.0f;
+    // WP-UE-16b, "audioPlay" / "fxGroupBurst": the source at the moment of the call (a one-shot may be gone before the frame ends)
+    uint32_t sourceId = 0;
+    std::string clip;
+    float volume = 0.0f, pitch = 1.0f, maxDistance = 500.0f;
 };
 
 struct KSPParticleEmitterBase {  // KSPParticleEmitter values of the model prefab (read by ModelParticleFX.OnInitialize)
@@ -149,8 +155,13 @@ public:
     virtual void OnGamePause() {}
     virtual void OnGameUnpause() {}
     virtual void Describe(EffectInstanceState&) const {}
+    // WP-UE-16b, the per-frame view without the strings of Snapshot(): the sources and emitters the instance owns now
+    virtual void CollectSources(std::vector<const AudioSourceState*>&) const {}
+    virtual const std::vector<EmitterState>* Emitters() const { return nullptr; }
+    virtual const std::string* TransformName() const { return nullptr; }  // the model transform the instance rides on
 
     void Emit(const std::string& kind, int transformIdx, int emitterIndex, bool hasPower, float power) const;
+    void EmitAudio(const std::string& kind, int transformIdx, const AudioSourceState& source, bool hasPower, float power) const;
     EffectInstanceState Snapshot() const;
     bool subscribedToPause = false;  // OnInitialize added the GameEvents.onGamePause / onGameUnpause handlers
 };
@@ -180,6 +191,7 @@ public:
     std::vector<EffectEvent> TakeEvents();
     const std::vector<EffectEvent>& events() const { return events_; }
     void RecordEvent(EffectEvent e) { events_.push_back(std::move(e)); }
+    EffectEvent& LastEvent() { return events_.back(); }  // the one just recorded
     size_t EffectCount() const;                                                  // behaviours over every effect name
     std::vector<std::string> loadErrors;  // "EffectList: Cannot find an effect type with node name of 'X'" (Debug.LogError texts)
     AudioSourceState partAudioSource;     // hostPart.GetComponent<AudioSource>() (the EVA branch of AudioFX.Play)
