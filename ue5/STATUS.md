@@ -574,6 +574,59 @@ not read it yet:
 ABI gaps (core not edited): no time per point in `kspcore_patch_view`; no node position in `kspcore_maneuver_view`; no AN / DN visibility
 flags or semi-major axis in `kspcore_orbit_view`; no vessel type; map target only as index and name; no burn time.
 
+## Scene flow: main menu, scene director, pause menu (WP-UE-17, branch `wpue17`)
+
+Built: `KspShell/KspSceneDirector` (main menu -> loading screen -> scene tear-down and rebuild -> `kspcore_scene_loaded`), the Slate
+`SKspMenu` (`KspUi/KspMenu`), the C ABI facade `FKspSceneFlow`, F5 / F9 through core's `QuickSaveLoad`, and the Esc menu after
+`PauseMenu.cs` (resume, revert to launch, quickload, quicksave, quit to menu, with their confirmations). Start it with
+`Scripts\fly.ps1 -Menu` (`-KspMenu`). A scene change releases the camera, HUD, map view, parts, terrain, sky, scenery and
+effects (plumes and sounds).
+
+Gates:
+- `KspUe5.Shell.SceneFlow` (headless, GameData mirror): menu -> flight -> F5 -> F9 -> pause menu -> revert -> menu -> resume -> menu,
+  9 loads. Engine sounds play, are silent while the pause menu is open, and no sound or plume is left in the main menu (the mirror's
+  sound files are empty, so a silent stand-in clip is used, as in the effects tests). `HighLogic` events per load: request, switch, level loaded, GUI ready (WP-42's order). After the menu start, the quickload and
+  the revert: the same staging stack (8 stages, same icons and groups) and Space activates the next stage.
+- ctest `capi.scene_flow`: the same through the C ABI, plus a cold-start resume and a second launch. A save written right after a load
+  equals `quicksave.sfs` line for line except `ModuleReactionWheel.stateString` (rewritten by `OnStart`); the root part is within 1 cm of
+  the quicksaved place in the planet's axes (measured 0.000000 m); G force on the pad below 2.
+- The design asked for "the state hash after a quickload equals the quicksaved one". It does not: the snapshot hash covers positions in
+  core's world axes, whose turn against the rotating planet is not saved, and per-scene frame counters. The two checks above replace it.
+
+Core faults found and fixed here (all in `core/src/host/game_host.cpp`, none visible to a new launch):
+- Pause did nothing: `FlightDriver::host.setTimeScalePause` was not set.
+- A loaded flight (quickload, revert, resume) had no staging stack, so Space did nothing: `Vessel.MakeActive`'s `ResumeStaging` was not
+  called.
+- A loaded flight had no orbit tracking (`OrbitDriver.Start` never ran on loaded vessels): orbit position and velocity stayed zero and
+  the G gauge read about 892 G. A probe flight after a quickload now matches the direct launch in altitude, speed and G force over 12 s.
+
+Runs on the merged tree (main with #78 and #79, plus `wpue16b` b196b48d):
+- Editor and game targets: 0 warnings.
+- Headless suite: 38 tests, 37 pass, `Parts.StockSweep` fails as expected here (it needs the game copy). Parity hash `2c4ae66445a41c81`.
+- `-Render` Sky, Scenery, Textures, Map, Effects: 18 / 18, no "Failed to compile Material".
+- `KspUe5.Shell.SceneFlow` three times in a row: 3 / 3.
+- Core, fresh build: ctest 67 / 67; unit binary in random order, seeds 11 and 27: 1191 / 1191 each.
+
+Cold start to "flight ready" (GameData mirror with reduced models, Development Editor, uncooked): 13.5 s in the rendered `-game` run,
+16.9 / 18.1 / 20.7 s in the three headless test runs; 55 s once while another agent's core suite loaded the machine. Target 30 s. Not
+measured on the game copy, whose part models and textures load: run `Scripts\fly.ps1 -Menu` and read the `flight ready` log line.
+
+Screenshots (`slice/shots/`, mirror data, so the craft is drawn as collider wireframes: the mirror has no part models):
+`wpue17_menu.png` (three plain buttons on black; "Resume quicksave" is greyed until a quicksave exists), `wpue17_loading.png` ("Loading..." box on black),
+`wpue17_pause.png` (dimmed pad, HUD with STAGE 8, plain pause panel), `wpue17_after_quickload.png` (the pad with HUD, STAGE 8 and 0.99 G).
+
+Differences from KSP, on purpose for the slice: "Load Save..." loads the quicksave and "Save Game..." writes it (KSP opens its load
+browser and name dialog); Space Center, Tracking Station, Settings, revert to VAB and the "don't show again" toggle are absent; the
+sandbox entry reuses the save folder `slice`, so an older quicksave stays; the menu needs `-KspMenu` (the default map is unchanged).
+
+Not shipped yet: KSP's main menu scene, loading screen pictures and tips, and the dialog skin art are not in `ue5/GameAssets`. They are
+Unity assets under the game's `KSP_x64_Data/`; `Tools/extract_game_assets.py` has no category for them, so there is no command to run
+until one is added (the menu, loading and pause panels stay plain). The fonts are KSP's, the dialog texts come from the game's
+localization.
+
+Not covered: vessel switching was not tried (`Vessel::MakeActive` in core does not call `ResumeStaging` as the C# does; only the
+flight start does).
+
 ## Build and iteration timings (wall clock, this laptop; raw log in `timings.log`)
 
 | What | Time |

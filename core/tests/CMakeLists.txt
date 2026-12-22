@@ -306,6 +306,15 @@ add_test(NAME capi.host
          COMMAND capi_host ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_host_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue02_kerbal_x_stages.csv)
 set_tests_properties(capi.host PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-17: the scene flow of the shell (menu, flight, quicksave / quickload, pause, revert, main menu, resume) through the C ABI
+add_executable(capi_scene_flow capi/capi_scene_flow.c)
+target_include_directories(capi_scene_flow PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_scene_flow PRIVATE kspcore)
+set(_flow_work ${CMAKE_CURRENT_BINARY_DIR}/capi_scene_flow_work)
+add_test(NAME capi.scene_flow
+         COMMAND capi_scene_flow ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_flow_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+set_tests_properties(capi.scene_flow PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
 # against the C++ view-models bit for bit
 add_executable(capi_view capi/capi_view.c capi/hud_probe.cpp)
