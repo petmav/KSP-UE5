@@ -10,4 +10,4 @@
 
 - tests/test_mission_setup.cpp (12 cases) + tests/mission_world54d.hpp; ref54d.py gained orbit, landed, flight, craftCopy, checkpoint.
 - Fixed: CreateNewGame missions/ prefix, SimpleMission HasSave, analytics HasSave.
-- Merged origin/main (#84). Fresh suite 70/70, rs 11 and 27 1,216 cases pass, parity hash 2c4ae66445a41c81. Pushed.
+- Merged origin/main (#84, then #86 #88 #89). Fresh suite 72/72, rs 11 and 27 1,225 cases pass, parity hash 2c4ae66445a41c81. Pushed.

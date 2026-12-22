@@ -9137,9 +9137,9 @@ Not ported / not wired: PositionMobileLaunchPad; the craft validation behind `va
 
 Unverified: nothing here was compared with the running game.
 
-Verification (Windows, VS 2022 cl 14.44, origin/main `51171b63` merged):
-- `core/run_tests.ps1 -Fresh -Ci`: 70 of 70 ctest tests pass.
-- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,216 cases / 1,746,809 assertions, all pass, each. One `-rs=27` run made while other builds held the machine's memory failed two unrelated cases with `bad allocation`; the rerun passed.
+Verification (Windows, VS 2022 cl 14.44, origin/main `20e6a26b` merged):
+- `core/run_tests.ps1 -Fresh -Ci`: 72 of 72 ctest tests pass.
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,225 cases / 1,747,517 assertions, all pass, each. One earlier `-rs=27` run (before the last merge), made while other builds held the machine's memory, failed two unrelated cases with `bad allocation`; its rerun passed.
 - `capi.flight_slice` state hash `2c4ae66445a41c81`, unchanged.
 - WSL `g++ -std=c++20 -fsyntax-only` over the 9 changed `.cpp` files: no error.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (13 older cite mismatches on unchanged lines).
