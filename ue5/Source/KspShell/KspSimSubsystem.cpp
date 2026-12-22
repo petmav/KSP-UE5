@@ -182,6 +182,8 @@ void UKspSimSubsystem::StopSim()
 		Camera = nullptr;
 	}
 	bCursorLocked = false;
+	LoggedCameraMode = -1;
+	bLoggedMapView = false;
 	if (PartAssets)
 	{
 		UE_LOG(LogKspShell, Log, TEXT("part assets: %s"), *PartAssets->DescribeStats());
@@ -419,6 +421,13 @@ void UKspSimSubsystem::UpdateCamera()
 		Camera = World->SpawnActor<AKspCamera>(Params);
 	}
 	Camera->Apply(State, Anchor);
+	if (State.Mode != LoggedCameraMode || State.bMapValid != bLoggedMapView)
+	{
+		LoggedCameraMode = State.Mode;
+		bLoggedMapView = State.bMapValid;
+		UE_LOG(LogKspShell, Log, TEXT("camera: frame %lld, flight mode %d, %s view"), FrameCount, State.Mode,
+			State.bMapValid ? TEXT("map") : TEXT("flight"));
+	}
 	APlayerController* Controller = World->GetFirstPlayerController();
 	if (!Controller)
 	{

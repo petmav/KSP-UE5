@@ -107,6 +107,8 @@ bool FKspCameraPoseParityTest::RunTest(const FString& Parameters)
 		bool bWasMap = false;
 		TArray<int32> Modes;
 		double DistanceBeforeWheel = 0.0, DistanceAfterWheel = 0.0, MapDistanceBeforeWheel = 0.0, MapDistanceAfterWheel = 0.0;
+		// core's own distances (the value the wheel sets; the camera eases towards it)
+		float Flight0 = 0.0f, Flight1 = 0.0f, Map0 = 0.0f, Map1 = 0.0f, Unused = 0.0f;
 		FQuat BeforeDrag = FQuat::Identity, AfterDrag = FQuat::Identity, MapBeforeDrag = FQuat::Identity, MapAfterDrag = FQuat::Identity;
 		for (int32 Tick = 0; Tick <= LastFrame && Subsystem->GetSim(); ++Tick)
 		{
@@ -164,6 +166,10 @@ bool FKspCameraPoseParityTest::RunTest(const FString& Parameters)
 			const int32 Ran = Frame - 1;
 			const FKspVesselState* Vessel = Sim->ActiveVessel();
 			const double Distance = Vessel ? (State.Position - Vessel->Com).Size() : 0.0;
+			if (Ran == 229) { Sim->CameraDistances(Flight0, Unused); }
+			if (Ran == 230) { Sim->CameraDistances(Flight1, Unused); }
+			if (Ran == 369) { Sim->CameraDistances(Unused, Map0); }
+			if (Ran == 370) { Sim->CameraDistances(Unused, Map1); }
 			if (Ran == 185) { BeforeDrag = State.Rotation; }
 			if (Ran == 225) { AfterDrag = State.Rotation; DistanceBeforeWheel = Distance; }
 			if (Ran == 275) { DistanceAfterWheel = Distance; }
@@ -182,6 +188,8 @@ bool FKspCameraPoseParityTest::RunTest(const FString& Parameters)
 		AddInfo(FString::Printf(TEXT("camera-vessel distance %.1f -> %.1f cm over the wheel; map camera %.1f -> %.1f units"), DistanceBeforeWheel,
 			DistanceAfterWheel, MapDistanceBeforeWheel, MapDistanceAfterWheel));
 
+		AddInfo(FString::Printf(TEXT("core's distances over one wheel notch: flight %.6g -> %.6g m, map %.6g -> %.6g units"), Flight0, Flight1, Map0, Map1));
+
 		TestTrue(TEXT("frames were compared"), Compared >= LastFrame - 5);
 		TestTrue(TEXT("component position within 1e-6 m"), MaxPosition <= 1e-6);
 		TestTrue(TEXT("component rotation within 1e-6 rad"), MaxAngle <= 1e-6);
@@ -189,12 +197,18 @@ bool FKspCameraPoseParityTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("view rotation within 1e-6 rad"), MaxViewAngle <= 1e-6);
 		TestTrue(TEXT("vertical field of view"), MaxFov <= 1e-4);
 		TestTrue(TEXT("near clip"), MaxNear <= 1e-4);
-		// (KSP eases the camera towards the new distance, so half a second after a notch it is only part of the way)
 		// the modes V cycles through on the pad (ORBITAL is skipped below 2 km)
 		TestEqual(TEXT("flight camera modes, in order"), Modes, TArray<int32>({ 0, 1, 3, 4, 0 }));
 		TestTrue(TEXT("M entered the map and left it"), MapFrames > 100 && Entries == 1 && !bWasMap);
 		TestTrue(TEXT("the right-button drag turned the flight camera"), AngleBetween(BeforeDrag, AfterDrag) > 0.1);
-		TestTrue(TEXT("the wheel moved the flight camera out"), DistanceAfterWheel > 1.01 * DistanceBeforeWheel);
+		// One notch is 0.1 of "Mouse ScrollWheel": the flight camera's distance grows by that factor (FlightCamera.cs:596), the map
+		// camera's by 0.1 * zoomScaleFactor 1.2 (PlanetariumCamera.cs:250).
+		TestTrue(TEXT("one notch sets the flight distance to 1.1 times"), FMath::Abs(Flight1 / Flight0 - 1.1f) <= 1e-5f);
+		TestTrue(TEXT("one notch sets the map distance to 1.12 times"), FMath::Abs(Map1 / Map0 - 1.12f) <= 1e-5f);
+		// The camera itself stops after one ease step: V was pressed seconds earlier, so FoRlerp (0.05 per second, FlightCamera.cs:672)
+		// is still below 1 and every LateUpdate reads the distance back from the camera's position (FlightCamera.cs:722-728). The step
+		// is sharpness 10 * 0.02 s = 0.2 of the way: 1 + 0.1 * 0.2 = 1.02.
+		TestTrue(TEXT("the flight camera moved out by one ease step"), FMath::Abs(DistanceAfterWheel / DistanceBeforeWheel - 1.02) <= 1e-4);
 		TestTrue(TEXT("the right-button drag turned the map camera"), AngleBetween(MapBeforeDrag, MapAfterDrag) > 0.1);
 		TestTrue(TEXT("the wheel moved the map camera out"), MapDistanceAfterWheel > 1.01 * MapDistanceBeforeWheel);
 		Subsystem->StopSim();

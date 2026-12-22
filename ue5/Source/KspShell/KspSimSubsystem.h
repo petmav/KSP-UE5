@@ -129,6 +129,9 @@ private:
 	/** The cursor is hidden because core's mouse look is locked; the controller's setting before that. */
 	bool bCursorLocked = false;
 	bool bCursorWasShown = false;
+	/** The camera mode and view last logged. */
+	int32 LoggedCameraMode = -1;
+	bool bLoggedMapView = false;
 
 	// the command-line session
 	FString ShotFile;

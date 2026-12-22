@@ -320,6 +320,8 @@ public:
 	const FKspCameraState& Camera() const { return CameraView; }
 	/** CameraMouseLook.MouseLocked: the shell hides the cursor. */
 	bool IsMouseLookLocked() const;
+	/** FlightCamera.Distance and PlanetariumCamera's distance (metres / scaled units) as core holds them; 0 without a flight scene. */
+	void CameraDistances(float& OutFlight, float& OutMap) const;
 	/** The active vessel of the snapshot, null when there is none. */
 	const FKspVesselState* ActiveVessel() const;
 

@@ -292,6 +292,25 @@ bool FKspSim::IsMouseLookLocked() const
 	return kspcore_camera_get(Handle, &Info) == 1 && Info.valid != 0 && Info.mouse_look_locked != 0;
 }
 
+void FKspSim::CameraDistances(float& OutFlight, float& OutMap) const
+{
+	OutFlight = 0.0f;
+	OutMap = 0.0f;
+	if (!Handle)
+	{
+		return;
+	}
+	kspcore_camera_info Info;
+	FMemory::Memzero(Info);
+	Info.struct_size = sizeof(Info);
+	FKspFpGuard Guard;
+	if (kspcore_camera_get(Handle, &Info) == 1 && Info.valid != 0)
+	{
+		OutFlight = Info.distance;
+		OutMap = Info.map_distance;
+	}
+}
+
 bool FKspSim::Frame(double DtReal)
 {
 	if (!Handle)
