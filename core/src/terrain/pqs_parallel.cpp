@@ -71,7 +71,7 @@ void PQS::EvaluateBuildHeights(const PQ& quad, const Matrix4x4f& m, const PQSMes
                                                    (IsSentinel(vbData_.vertColor.b) ? 0 : 4) | (IsSentinel(vbData_.vertColor.a) ? 0 : 8));
         out.allowScatter[k] = vbData_.allowScatter ? 1 : 0;
         if (landControlMod != nullptr) landControlMod->CaptureBuildState(out.landControlDeltas[k]);
-        for (PQSMod* m : mods) m->SaveBuildState(out.modState);
+        for (PQSMod* mod : mods) mod->SaveBuildState(out.modState);
         if (i == 0) out.modStateStride = out.modState.size();
     }
     vertexIndex = cache.cacheVertCount;

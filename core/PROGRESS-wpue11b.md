@@ -9,4 +9,6 @@
 - [x] Build + gate run: 0 ULP (15 bodies, 3600 vertices, 9840 colours); mutations caught
 - [x] wp12 reference regenerated (only Mun build colours changed; heights identical)
 - [x] extract_terrain.py extracts colour maps (not run: the game copy is denied to the session)
-- [ ] STATUS / README / progress.csv, full verification, PR
+- [x] STATUS, README, progress.csv
+- [x] full verification (61/61, rs 11 and 27, WSL syntax, pr_review)
+- [ ] PR
