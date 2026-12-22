@@ -3,6 +3,7 @@
 #include "KspCoreBridge.h"
 #include "KspSim.h"
 
+#include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_view.h"
 
 static_assert(KspMarker::Count == KSPCORE_MARKER_COUNT && KspMarker::Prograde == KSPCORE_MARKER_PROGRADE &&
@@ -11,13 +12,29 @@ static_assert(KspMarker::Count == KSPCORE_MARKER_COUNT && KspMarker::Prograde ==
 	KspMarker::RadialOut == KSPCORE_MARKER_RADIAL_OUT && KspMarker::Target == KSPCORE_MARKER_TARGET &&
 	KspMarker::AntiTarget == KSPCORE_MARKER_ANTITARGET, "KspMarker mirrors KSPCORE_MARKER_*");
 static_assert(KspCommand::CycleSpeedMode == KSPCORE_CMD_CYCLE_SPEED_MODE && KspCommand::AltimeterMode == KSPCORE_CMD_ALTIMETER_MODE &&
-	KspCommand::ResourceMode == KSPCORE_CMD_RESOURCE_MODE, "KspCommand mirrors KSPCORE_CMD_* of the view domain");
+	KspCommand::ResourceMode == KSPCORE_CMD_RESOURCE_MODE && KspCommand::ManeuverAdd == KSPCORE_CMD_MANEUVER_ADD &&
+	KspCommand::ManeuverSetDv == KSPCORE_CMD_MANEUVER_SET_DV && KspCommand::ManeuverRemove == KSPCORE_CMD_MANEUVER_REMOVE,
+	"KspCommand mirrors KSPCORE_CMD_* of the view domain");
+static_assert(KspCommand::SasMode == KSPCORE_CMD_SAS_MODE && KspCommand::MapSetTarget == KSPCORE_CMD_MAP_SET_TARGET,
+	"KspCommand mirrors KSPCORE_CMD_* of the frame and camera domains");
+static_assert(KspPatchNode::Ap == KSPCORE_PATCH_NODE_AP && KspPatchNode::Pe == KSPCORE_PATCH_NODE_PE && KspPatchNode::End == KSPCORE_PATCH_NODE_END &&
+	KspPatchNode::RefBody == KSPCORE_PATCH_NODE_REF_BODY, "KspPatchNode mirrors KSPCORE_PATCH_NODE_*");
 
 namespace
 {
 	FString Utf8(const char* Text) { return Text ? FString(UTF8_TO_TCHAR(Text)) : FString(); }
 	FVector3f Vec(const float* V) { return FVector3f(V[0], V[1], V[2]); }
 	FQuat4f Quat(const float* Q) { return FQuat4f(Q[0], Q[1], Q[2], Q[3]); }
+
+	void CopyPoints(TArray<FVector>& Out, const double* Points, uint32 Count)
+	{
+		Out.Reserve(Count);
+		for (uint32 I = 0; I < Count; ++I)
+		{
+			Out.Emplace(Points[3 * I], Points[3 * I + 1], Points[3 * I + 2]);
+		}
+	}
+	FVector Vec3(const double* V) { return FVector(V[0], V[1], V[2]); }
 
 	// struct_size rule: the elements of an array are as large as the producer's version of them
 	template <typename T>
@@ -83,11 +100,26 @@ void FKspSim::ReadHud(FKspHudData& Out) const
 	{
 		Out.Staging.bValid = true;
 		Out.Staging.CurrentStage = S->current_stage;
+		Out.Staging.bDeltaVReady = S->delta_v_ready != 0;
+		Out.Staging.TotalDvVac = S->total_dv_vac;
+		Out.Staging.TotalDvAsl = S->total_dv_asl;
+		Out.Staging.TotalDvActual = S->total_dv_actual;
+		Out.Staging.TotalBurnTime = S->total_burn_time;
 		for (uint32 I = 0; I < S->stage_count; ++I)
 		{
 			const kspcore_staging_stage& Stage = Element(S->stages, I);
 			FKspStagingStage& Dst = Out.Staging.Stages.AddDefaulted_GetRef();
 			Dst.InverseStage = Stage.inverse_stage;
+			Dst.bHasDeltaV = Stage.has_delta_v != 0;
+			Dst.DvVac = Stage.dv_vac;
+			Dst.DvAsl = Stage.dv_asl;
+			Dst.DvActual = Stage.dv_actual;
+			Dst.TwrVac = Stage.twr_vac;
+			Dst.TwrAsl = Stage.twr_asl;
+			Dst.TwrActual = Stage.twr_actual;
+			Dst.StartMass = Stage.start_mass;
+			Dst.EndMass = Stage.end_mass;
+			Dst.BurnTime = Stage.burn_time;
 			for (uint32 K = 0; K < Stage.icon_count; ++K)
 			{
 				const kspcore_staging_icon& Icon = Element(S->icons, Stage.first_icon + K);
@@ -102,6 +134,20 @@ void FKspSim::ReadHud(FKspHudData& Out) const
 				D.bActive = Icon.active != 0;
 			}
 		}
+	}
+	if (const kspcore_flight_view* F = kspcore_view_flight(Handle); F && F->valid)
+	{
+		FKspFlightView& V = Out.Flight;
+		V.bValid = true;
+		V.Throttle = F->throttle;
+		V.GForce = F->g_force;
+		V.bSas = F->sas_enabled != 0;
+		V.bRcs = F->rcs_enabled != 0;
+		V.bSasUiVisible = F->sas_ui_visible != 0;
+		V.SasMode = F->sas_mode;
+		V.SasShown = F->sas_shown;
+		V.SasUsable = F->sas_usable;
+		V.SasLit = F->sas_lit;
 	}
 	const kspcore_resource_row* Rows = nullptr;
 	const uint32 RowCount = kspcore_view_resources(Handle, &Rows);
@@ -130,5 +176,88 @@ void FKspSim::ReadHud(FKspHudData& Out) const
 		D.Duration = M.duration;
 		D.StartTime = M.start_time;
 		D.Text = Utf8(M.text);
+	}
+}
+
+void FKspSim::ReadMap(FKspMapData& Out) const
+{
+	Out = FKspMapData();
+	if (!Handle)
+	{
+		return;
+	}
+	FKspFpGuard Guard;
+	const kspcore_orbit_view* Orbits = nullptr;
+	const uint32 OrbitCount = kspcore_view_orbits(Handle, &Orbits);
+	for (uint32 I = 0; I < OrbitCount; ++I)
+	{
+		const kspcore_orbit_view& O = Element(Orbits, I);
+		FKspOrbitLine& D = Out.Orbits.AddDefaulted_GetRef();
+		D.VesselId = O.vessel_id;
+		D.BodyId = O.body_id;
+		D.ReferenceBodyId = O.reference_body_id;
+		CopyPoints(D.Points, O.points, O.point_count);
+		D.DrawEnd = O.draw_end;
+		D.Ap = Vec3(O.ap);
+		D.Pe = Vec3(O.pe);
+		D.bApVisible = O.ap_visible != 0;
+		D.bPeVisible = O.pe_visible != 0;
+		D.ApCaption = Utf8(O.ap_caption);
+		D.PeCaption = Utf8(O.pe_caption);
+		D.CaptionLine1 = Utf8(O.caption_line1);
+		D.CaptionLine2 = Utf8(O.caption_line2);
+	}
+	const kspcore_patch_view* Patches = nullptr;
+	const uint32 PatchCount = kspcore_view_patches(Handle, &Patches);
+	for (uint32 I = 0; I < PatchCount; ++I)
+	{
+		const kspcore_patch_view& P = Element(Patches, I);
+		FKspPatch& D = Out.Patches.AddDefaulted_GetRef();
+		D.Index = P.index;
+		D.bFlightPlan = P.flight_plan != 0;
+		D.bVisible = P.visible != 0;
+		D.ColorIndex = P.color_index;
+		D.ReferenceBodyId = P.reference_body_id;
+		D.NextBodyId = P.next_body_id;
+		D.StartTransition = P.start_transition;
+		D.EndTransition = P.end_transition;
+		D.StartUt = P.start_ut;
+		D.EndUt = P.end_ut;
+		CopyPoints(D.Points, P.points, P.point_count);
+		D.Ap = Vec3(P.ap);
+		D.Pe = Vec3(P.pe);
+		D.Start = Vec3(P.start);
+		D.End = Vec3(P.end);
+		D.RefBody = Vec3(P.ref_body);
+		D.NodesVisible = P.nodes_visible;
+		D.ApCaption = Utf8(P.ap_caption);
+		D.PeCaption = Utf8(P.pe_caption);
+		D.EndCaption = Utf8(P.end_caption);
+		D.RefBodyCaption = Utf8(P.ref_body_caption);
+	}
+	const kspcore_maneuver_view* Maneuvers = nullptr;
+	const uint32 ManeuverCount = kspcore_view_maneuvers(Handle, &Maneuvers);
+	for (uint32 I = 0; I < ManeuverCount; ++I)
+	{
+		const kspcore_maneuver_view& M = Element(Maneuvers, I);
+		FKspManeuver& D = Out.Maneuvers.AddDefaulted_GetRef();
+		D.Ut = M.ut;
+		FMemory::Memcpy(D.DeltaV, M.delta_v, sizeof(D.DeltaV));
+		D.BurnDv = M.burn_dv;
+		D.TimeTo = M.time_to;
+	}
+	const char* Names[512];
+	const size_t Count = FMath::Min<size_t>(kspcore_camera_map_targets(Handle, Names, UE_ARRAY_COUNT(Names)), UE_ARRAY_COUNT(Names));
+	for (size_t I = 0; I < Count; ++I)
+	{
+		Out.TargetNames.Add(Utf8(Names[I]));
+	}
+	kspcore_camera_info Info;
+	FMemory::Memzero(Info);
+	Info.struct_size = sizeof(Info);
+	if (kspcore_camera_get(Handle, &Info) == 1 && Info.valid != 0)
+	{
+		Out.TargetIndex = Info.map_target_index;
+		Out.CameraDistance = Info.map_distance;
 	}
 }

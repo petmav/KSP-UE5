@@ -8,6 +8,7 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
@@ -177,13 +178,39 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 		SNew(SBox).WidthOverride(110.0f).HeightOverride(110.0f)[Gauge]);
 
 	const TSharedRef<SWidget> Ball = Panel("NavballPanel", "NavBall_BG_Baked", FLinearColor(0.015f, 0.015f, 0.015f, 0.35f), 0.0f, BuildNavball());
-	// RCS 8, SAS 16: KSPActionGroup (KSPActionGroup.cs); core has no view of their state, so these are plain buttons, not KSP's lamps
+	// RCS 8, SAS 16: KSPActionGroup (KSPActionGroup.cs); the lamps are KSP's sprites, set from core's flight view
+	SasLamp = SNew(SKspSprite, Assets->Sprite("LEDSASOff")).Tag("sas_lamp");
+	RcsLamp = SNew(SKspSprite, Assets->Sprite("LEDRCSOff")).Tag("rcs_lamp");
 	const TSharedRef<SWidget> Toggles = Panel("TogglePanel", FString(), DarkPanel, 6.0f,
 		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SasLamp.ToSharedRef()]
 		+ SVerticalBox::Slot().AutoHeight()[Button("sas", KspCommand::ActionGroup, 16,
 			SNew(STextBlock).Margin(FMargin(8.0f, 2.0f)).Text(FText::FromString(TEXT("SAS"))).Font(Assets->Font(12)))]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)[Button("rcs", KspCommand::ActionGroup, 8,
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 4.0f, 0.0f, 0.0f)[RcsLamp.ToSharedRef()]
+		+ SVerticalBox::Slot().AutoHeight()[Button("rcs", KspCommand::ActionGroup, 8,
 			SNew(STextBlock).Margin(FMargin(8.0f, 2.0f)).Text(FText::FromString(TEXT("RCS"))).Font(Assets->Font(12)))]);
+
+	// ThrottleGauge / GeeGauge: the extracted sprites are only the curved captions of dials that were not extracted (and the needles' ranges
+	// neither), so the values are numbers under plain captions
+	auto Dial = [this](const TCHAR* Caption, TSharedPtr<STextBlock>& Block, const TCHAR* InTag)
+	{
+		Block = Text(InTag, 13, FLinearColor::White, true);
+		return SNew(SBox).WidthOverride(64.0f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
+				SNew(STextBlock).Text(FText::FromString(Caption)).Font(Assets->Font(10)).ColorAndOpacity(FSlateColor(FLinearColor(0.6f, 0.6f, 0.6f)))
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Block.ToSharedRef()]
+		];
+	};
+	const TSharedRef<SWidget> Gauges = Panel("GaugePanel", FString(), DarkPanel, 4.0f,
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()[Dial(TEXT("Throttle"), Throttle, TEXT("throttle_text"))]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 6.0f, 0.0f, 0.0f)[Dial(TEXT("G force"), Gee, TEXT("gee_text"))]);
+	const TSharedRef<SWidget> SasModes = Panel("SasPanel", FString(), DarkPanel, 3.0f, SAssignNew(SasBox, SHorizontalBox));
+	SasModes->SetVisibility(EVisibility::Collapsed);
 
 	const TSharedRef<SWidget> Staging = Panel("StagingPanel", FString(), DarkPanel, 6.0f,
 		SNew(SBox).MinDesiredWidth(150.0f)[SAssignNew(StagingBox, SVerticalBox)]);
@@ -204,15 +231,28 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 			+ SHorizontalBox::Slot().AutoWidth()[Altimeter]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4.0f, 0.0f, 0.0f, 0.0f)[Sink]
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom)
+		// the navball keeps its place at the bottom centre: equal fill slots on both sides, and what comes and goes above it (the SAS modes,
+		// the maneuver readout) is in its own slot so that its width moves nothing
+		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Bottom)
 		[
 			SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Toggles]
-			+ SHorizontalBox::Slot().AutoWidth()
+			+ SHorizontalBox::Slot().FillWidth(1.0f).HAlign(HAlign_Right).VAlign(VAlign_Bottom)
 			[
-				SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Maneuver.ToSharedRef()]
-				+ SVerticalBox::Slot().AutoHeight()[Ball]
+				SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Toggles]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Gauges]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Ball]
+			+ SHorizontalBox::Slot().FillWidth(1.0f)[SNew(SSpacer)]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom)
+		[
+			SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Maneuver.ToSharedRef()]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SasModes]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SBox).Visibility(EVisibility::HitTestInvisible).HeightOverride_Lambda([Ball]() { return FOptionalSize(float(Ball->GetDesiredSize().Y)); })
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom)[Staging]
@@ -268,6 +308,7 @@ void SKspHud::Update(const FKspHudData& Data)
 	SinkLed->SetVisibility(R.bValid && R.bSinkRateLed ? EVisibility::HitTestInvisible : EVisibility::Hidden);
 
 	RebuildStaging(Data.Staging);
+	UpdateFlight(Data.Flight);
 	RebuildResources(Data.Resources);
 	RebuildMessages(Data.Messages);
 }
@@ -282,7 +323,9 @@ void SKspHud::RebuildStaging(const FKspStagingView& Staging)
 		{
 			Key += FString::Printf(TEXT(",%u.%d.%d.%u.%s"), Icon.PartId, int32(Icon.bActive), int32(Icon.bGrouped), Icon.GroupedCount, *Icon.Icon);
 		}
+		Key += FString::Printf(TEXT(";%d.%.0f.%.2f.%.1f"), int32(Stage.bHasDeltaV), Stage.DvActual, Stage.TwrActual, Stage.BurnTime);
 	}
+	Key += FString::Printf(TEXT("#%d.%.0f"), int32(Staging.bDeltaVReady), Staging.TotalDvActual);
 	if (Key == StagingKey)
 	{
 		return;
@@ -310,19 +353,109 @@ void SKspHud::RebuildStaging(const FKspStagingView& Staging)
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Current]
 		];
 	}
+	// the vessel total and the per-stage values of VesselDeltaV (KSP shows the actual ones in flight)
+	if (Staging.bDeltaVReady)
+	{
+		Line(TEXT("dv_total"), FString::Printf(TEXT("dV %.0f m/s"), Staging.TotalDvActual), 11, 0.0f, true);
+	}
 	// stage 0 is the bottom of the stack
 	for (int32 S = Staging.Stages.Num() - 1; S >= 0; --S)
 	{
 		const FKspStagingStage& Stage = Staging.Stages[S];
 		Line(FName(*FString::Printf(TEXT("stage_%d"), S)), FString::FromInt(Stage.InverseStage), 12, 0.0f, true);
+		if (Stage.bHasDeltaV && (Stage.DvActual > 0.0f || Stage.BurnTime > 0.0))
+		{
+			TSharedRef<SHorizontalBox> Values = SNew(SHorizontalBox);
+			auto Value = [this, &Values, S](const TCHAR* Prefix, const FString& Shown)
+			{
+				TSharedRef<STextBlock> Block = Text(FName(*FString::Printf(TEXT("%s_%d"), Prefix, S)), 9, FLinearColor(0.7f, 1.0f, 0.7f));
+				Block->SetText(FText::FromString(Shown));
+				Values->AddSlot().AutoWidth().Padding(0.0f, 0.0f, 8.0f, 0.0f)[Block];
+			};
+			Value(TEXT("stage_dv"), FString::Printf(TEXT("%.0f m/s"), Stage.DvActual));
+			Value(TEXT("stage_twr"), FString::Printf(TEXT("TWR %.2f"), Stage.TwrActual));
+			Value(TEXT("stage_burn"), FString::Printf(TEXT("%.1f s"), Stage.BurnTime));
+			StagingBox->AddSlot().AutoHeight().Padding(14.0f, 0.0f, 0.0f, 0.0f)[Values];
+		}
+		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
 		for (const FKspStagingIcon& Icon : Stage.Icons)
 		{
-			if (Icon.bActive && !Icon.bGrouped)
+			if (!Icon.bActive || Icon.bGrouped)
 			{
-				const FString Value = Icon.GroupedCount > 0 ? FString::Printf(TEXT("%s +%u"), *Icon.Icon, Icon.GroupedCount) : Icon.Icon;
-				Line(FName(*FString::Printf(TEXT("icon_%u"), Icon.PartId)), Value, 10, 14.0f, false);
+				continue;
+			}
+			const FName InTag(*FString::Printf(TEXT("icon_%u"), Icon.PartId));
+			if (const FKspHudSprite* Picture = Assets->StageIcon(Icon.Icon))
+			{
+				TSharedRef<STextBlock> Count = Text(InTag, 9);
+				Count->SetText(FText::FromString(Icon.GroupedCount > 0 ? FString::Printf(TEXT("+%u"), Icon.GroupedCount) : FString()));
+				Row->AddSlot().AutoWidth().VAlign(VAlign_Bottom).Padding(0.0f, 0.0f, 2.0f, 0.0f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(24.0f).HeightOverride(24.0f)
+						[SNew(SKspSprite, Picture).Tag(FName(*FString::Printf(TEXT("iconimg_%u"), Icon.PartId)))]]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Count]
+				];
+			}
+			else
+			{
+				Line(InTag, Icon.GroupedCount > 0 ? FString::Printf(TEXT("%s +%u"), *Icon.Icon, Icon.GroupedCount) : Icon.Icon, 10, 14.0f, false);
 			}
 		}
+		StagingBox->AddSlot().AutoHeight().Padding(14.0f, 0.0f, 0.0f, 0.0f)[Row];
+	}
+}
+
+void SKspHud::UpdateFlight(const FKspFlightView& Flight)
+{
+	Set(Throttle, Flight.bValid ? FString::Printf(TEXT("%.0f %%"), 100.0f * Flight.Throttle) : FString());
+	Set(Gee, Flight.bValid ? FString::Printf(TEXT("%.2f G"), Flight.GForce) : FString());
+
+	const FString Key = FString::Printf(TEXT("%d%d%d%d.%u.%u.%u"), int32(Flight.bValid), int32(Flight.bSas), int32(Flight.bRcs),
+		int32(Flight.bSasUiVisible), Flight.SasShown, Flight.SasUsable, Flight.SasLit);
+	if (Key == SasKey)
+	{
+		return;
+	}
+	SasKey = Key;
+	auto Lamp = [this](const TSharedPtr<SWidget>& Widget, const TCHAR* Name)
+	{
+		StaticCastSharedPtr<SKspSprite>(Widget)->SetSprite(Assets->Sprite(Name));
+	};
+	Lamp(SasLamp, Flight.bSas ? TEXT("LEDSASOn") : TEXT("LEDSASOff"));
+	Lamp(RcsLamp, Flight.bRcs ? TEXT("LEDRCSOn") : TEXT("LEDRCSOff"));
+
+	// VesselAutopilot.AutopilotMode order; the sprites are matched by name (the button prefab's references are not extracted)
+	static const TCHAR* const Sprites[10] = { TEXT("stability"), TEXT("prograde"), TEXT("retrograde"), TEXT("normal"), TEXT("antinormal"),
+		TEXT("radial"), TEXT("antiradial"), TEXT("target"), TEXT("antitarget"), TEXT("manoeuver") };
+	SasBox->ClearChildren();
+	for (int32 Mode = 0; Mode < 10; ++Mode)
+	{
+		Controls.Remove(FName(*FString::Printf(TEXT("sas_mode_%d"), Mode)));
+	}
+	const bool bShow = Flight.bValid && Flight.bSasUiVisible && Flight.SasShown != 0;
+	if (const TSharedPtr<SWidget> SasPanel = Controls.FindRef("SasPanel"))
+	{
+		SasPanel->SetVisibility(bShow ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+	for (int32 Mode = 0; bShow && Mode < 10; ++Mode)
+	{
+		if (!(Flight.SasShown & (1u << Mode)))
+		{
+			continue;
+		}
+		const bool bUsable = (Flight.SasUsable & (1u << Mode)) != 0;
+		const bool bLit = (Flight.SasLit & (1u << Mode)) != 0;
+		TSharedRef<SWidget> Picture = Assets->Sprite(Sprites[Mode]) ? Sprite(Sprites[Mode])
+			: TSharedRef<SWidget>(SNew(STextBlock).Font(Assets->Font(9)).Text(FText::FromString(Sprites[Mode])));
+		TSharedRef<SWidget> Widget = Button(FName(*FString::Printf(TEXT("sas_mode_%d"), Mode)), KspCommand::SasMode, Mode,
+			SNew(SBox).WidthOverride(24.0f).HeightOverride(24.0f)[Picture]);
+		Widget->SetEnabled(bUsable);
+		SasBox->AddSlot().AutoWidth()
+		[
+			SNew(SBorder).Padding(1.0f).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FSlateColor(bLit ? FLinearColor(0.1f, 0.6f, 0.9f) : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f)))[Widget]
+		];
 	}
 }
 

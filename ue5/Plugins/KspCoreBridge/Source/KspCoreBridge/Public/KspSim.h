@@ -4,6 +4,7 @@
 
 struct kspcore_sim;
 struct FKspHudData;
+struct FKspMapData;
 
 /**
  * Unit and axis conversion between core and Unreal (ue5/DESIGN.md 1.3, the one place it lives).
@@ -115,6 +116,16 @@ namespace KspCommand
 	/** Toggles a KSPActionGroup bit: RCS 8, SAS 16. */
 	inline constexpr int32 ActionGroup = 6;
 	inline constexpr int32 MapView = 8;
+	/** i0: VesselAutopilot.AutopilotMode. */
+	inline constexpr int32 SasMode = 3;
+	/** i0: index into the map's target list. */
+	inline constexpr int32 MapSetTarget = 39;
+	/** d0: UT. */
+	inline constexpr int32 ManeuverAdd = 51;
+	/** i0: node, i1: 0 radial / 1 normal / 2 prograde, d0: m/s. */
+	inline constexpr int32 ManeuverSetDv = 52;
+	/** i0: node. */
+	inline constexpr int32 ManeuverRemove = 53;
 	inline constexpr int32 CycleSpeedMode = 48;
 	inline constexpr int32 AltimeterMode = 49;
 	inline constexpr int32 ResourceMode = 50;
@@ -331,7 +342,7 @@ public:
 	/** Input of the next Frame(). */
 	void SetInput(const FKspInputFrame& Input);
 	/** Queues one command (KspCommand) for the start of the next Frame()'s Update phase. */
-	void SubmitCommand(int32 Kind, int32 I0);
+	void SubmitCommand(int32 Kind, int32 I0, int32 I1 = 0, double D0 = 0.0);
 	/** core's PlayerLoop.Frame with the frame's real delta in seconds, then the views are refreshed. False on a core failure. */
 	bool Frame(double DtReal);
 
@@ -351,6 +362,8 @@ public:
 	const FQuat& PlanetariumRotation() const { return PlanetariumView; }
 	/** Core's HUD view-models of the frame just run (KspView.h). Reading them does not change the simulation. */
 	void ReadHud(FKspHudData& Out) const;
+	/** The map view's orbit lines, patches, maneuver nodes and targets (KspView.h). Reading them does not change the simulation. */
+	void ReadMap(FKspMapData& Out) const;
 	/** The snapshot's camera block. */
 	const FKspCameraState& Camera() const { return CameraView; }
 	/** CameraMouseLook.MouseLocked: the shell hides the cursor. */

@@ -12,7 +12,7 @@ Python 3.12 with UnityPy 1.25 (the harness venv). Run with `-I`; the scripts liv
 
 ```
 harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_game_assets.py --game <repo>\decompiled\KSP-dev --out ue5\GameAssets ^
-    [--summary ue5\Tools\extraction_summary.json] [--only scaled_space,skybox,pqs,ksc,fonts,ui]
+    [--summary ue5\Tools\extraction_summary.json] [--only scaled_space,skybox,pqs,ksc,fonts,ui,map]
 harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\verify_game_assets.py --game <repo>\decompiled\KSP-dev --assets ue5\GameAssets ^
     [--summary ue5\Tools\extraction_summary.json]
 ```
@@ -79,6 +79,7 @@ The shell keys its caches on (path, sha256).
 | `ksc` | the `Kerbin/KSC` city (pad, VAB, SPH, runway, tracking station, administration, R&D, mission control, buildings, all facility levels): per object index the renderers (MeshFilter / MeshRenderer: mesh, materials, shadow flags) | `sharedassets9` city + nested prefabs (`sharedassets2/9/...`) |
 | `fonts` | every Font object with embedded data: Calibri family, HEADINGFONT, dotty, Twin Marker, Perfect DOS VGA 437 | `sharedassets0/4`, `resources` |
 | `ui` | flight HUD sprites, 3D HUD objects, see below | `sharedassets7` (flight scene) and shared UI files |
+| `map` | `ui/map_values.json`: serialized fields of the MapView, OrbitRenderer, gauge, tumbler, maneuver gizmo, SAS button and staging icon components (patch and orbit colours, needle ranges, unit labels). For an existing extraction: run with `--only map` into an empty directory and copy the file | every asset file |
 
 **KSC placement.** The render tree is built by replaying the same `NestedPrefabSpawner` and `UpgradeableObject` spawners as
 `core/tools/mucollider/extract_scenery_colliders.py`, and the tool refuses to write unless index, path, parent, source GameObject,

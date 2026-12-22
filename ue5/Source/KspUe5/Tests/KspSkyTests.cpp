@@ -454,14 +454,25 @@ bool FKspSkyMapViewTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("map: camera %.1f units from Kerbin's centre, %.1f from the vessel, vessel %.1f from the centre; view . to-centre %.3f; view . vessel-up %.3f; Kerbin hidden %d, scale %.1f"),
 		ToKerbin.Size() / 100.0, (Camera - VesselAt).Size() / 100.0, VesselAt.Size() / 100.0, FVector::DotProduct(Rotation.GetForwardVector(), ToKerbin.GetSafeNormal()),
 		FVector::DotProduct(Rotation.GetForwardVector(), VesselAt.GetSafeNormal()), Kerbin->IsHidden() ? 1 : 0, Kerbin->GetActorScale3D().X));
-	// core's map command does not yet place the camera as KSP does (MapView.cs:296-304); inside the body there is no picture to check
-	if (ToKerbin.Size() / 100.0 <= Kerbin->GetActorScale3D().X)
+	// core places the map camera as MapView.Start does (MapView.cs:296-304): outside the body, so there is a picture to check
+	if (!TestTrue(TEXT("the map camera is outside Kerbin"), ToKerbin.Size() / 100.0 > Kerbin->GetActorScale3D().X))
 	{
-		AddWarning(TEXT("SKIPPED: the map camera is inside Kerbin; needs WP-UE-02's MapView port (MapView.cs:296-304)"));
 		Subsystem->StopSim();
-		return true;
+		return false;
 	}
 	TestFalse(TEXT("Kerbin is not hidden"), Kerbin->IsHidden());
+	// the atmosphere shell lies wholly above the surface (AtmosphereFromGround.cs:132): at the planet's own radius the two cut
+	// through each other and pale angular patches lie over the map
+	TArray<UStaticMeshComponent*> Meshes;
+	Kerbin->GetComponents(Meshes);
+	if (!TestEqual(TEXT("Kerbin has the planet and the shell"), Meshes.Num(), 2))
+	{
+		Subsystem->StopSim();
+		return false;
+	}
+	auto Extent = [](const UStaticMeshComponent* C) { return C->GetStaticMesh()->GetBounds().BoxExtent.GetMax() * C->GetComponentScale().X; };
+	AddInfo(FString::Printf(TEXT("map: planet mesh half extent %.2f units, shell %.2f"), Extent(Meshes[0]) / 100.0, Extent(Meshes[1]) / 100.0));
+	TestTrue(TEXT("the shell is outside the highest surface"), Extent(Meshes[1]) > Extent(Meshes[0]) * 1.01);
 	if (NeedsRenderer(*this))
 	{
 		FKspShot Shot(TestWorld.World);
@@ -477,6 +488,55 @@ bool FKspSkyMapViewTest::RunTest(const FString& Parameters)
 		const double Share = With.IsEmpty() ? 0.0 : double(Changed) / With.Num();
 		AddInfo(FString::Printf(TEXT("map: hiding Kerbin changes %.1f%% of the pixels"), Share * 100.0));
 		TestTrue(TEXT("Kerbin covers part of the map view"), Share > 0.05);
+		// what the shell adds, against how close each pixel's ray passes to the planet's centre (in planet radii): the disc stays the
+		// planet's own colour, and the glow falls from the limb to nothing at the shell's outer edge
+		Meshes[1]->SetVisibility(false);
+		const TArray<FLinearColor> NoShell = Shot.Take(TestWorld.World, Camera, Rotation.Rotator(), 60.0);
+		Meshes[1]->SetVisibility(true);
+		const double Radius = Kerbin->GetActorScale3D().X * FKspAxis::CmPerMetre;   // a scaled body's radius is 100 units at scale 100
+		const double Focal = 0.5 * FKspShot::Height / FMath::Tan(FMath::DegreesToRadians(30.0));
+		const FVector Forward = Rotation.GetForwardVector(), Right = Rotation.GetRightVector(), Up = Rotation.GetUpVector();
+		constexpr int32 Rings = 5;
+		double Disc = 0.0, DiscBase = 0.0, Ring[Rings] = {};
+		int64 DiscPixels = 0, RingPixels[Rings] = {};
+		for (int32 I = 0; I < With.Num() && I < NoShell.Num(); ++I)
+		{
+			const double Px = I % FKspShot::Width + 0.5 - 0.5 * FKspShot::Width, Py = 0.5 * FKspShot::Height - (I / FKspShot::Width + 0.5);
+			const FVector Ray = (Forward * Focal + Right * Px + Up * Py).GetSafeNormal();
+			const double X = FVector::CrossProduct(ToKerbin, Ray).Size() / Radius;
+			const double Added = FMath::Max(With[I].B - NoShell[I].B, 0.0f);
+			if (FVector::DotProduct(ToKerbin, Ray) <= 0.0)
+			{
+				continue;
+			}
+			if (X < 0.9)
+			{
+				Disc += Added;
+				DiscBase += NoShell[I].B;
+				++DiscPixels;
+			}
+			else if (X >= 1.0 && X < 1.025)
+			{
+				const int32 N = FMath::Min(int32((X - 1.0) / 0.005), Rings - 1);
+				Ring[N] += Added;
+				++RingPixels[N];
+			}
+		}
+		Disc /= FMath::Max<int64>(DiscPixels, 1);
+		DiscBase /= FMath::Max<int64>(DiscPixels, 1);
+		FString Profile;
+		bool bFalls = true;
+		for (int32 N = 0; N < Rings; ++N)
+		{
+			Ring[N] /= FMath::Max<int64>(RingPixels[N], 1);
+			Profile += FString::Printf(TEXT(" %.3f (%lld px)"), Ring[N], RingPixels[N]);
+			bFalls &= N == 0 || Ring[N] <= Ring[N - 1];
+		}
+		AddInfo(FString::Printf(TEXT("map: the shell adds %.4f blue over the disc (planet %.4f, %lld px); outward from the limb:%s"), Disc, DiscBase, DiscPixels, *Profile));
+		TestTrue(TEXT("the disc and the limb are both in the picture"), DiscPixels > 0 && RingPixels[0] > 0 && RingPixels[Rings - 1] > 0);
+		TestTrue(TEXT("the disc keeps the planet's colour"), Disc < 0.15 * DiscBase);
+		TestTrue(TEXT("the glow falls outwards"), bFalls);
+		TestTrue(TEXT("the glow ends softly at the outer edge"), Ring[Rings - 1] < 0.1 * Ring[0]);
 	}
 	Subsystem->StopSim();
 	return true;
