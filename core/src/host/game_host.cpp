@@ -267,9 +267,10 @@ struct TerrainSphere {
     std::vector<PQ*> drawable;
     std::vector<std::pair<int, int>> reported;  // (id, triangleSet) of `drawable` when DrawableChanged last asked
 
-    // WP-PERF-1: false while the quads to draw are those of the last call, in most frames: `known` then holds exactly them already
+    // WP-PERF-1: false while the quads to draw are those of the last call, in most frames, and `known` still holds them (its size tells: whoever
+    // clears it to have every quad reported again gets that)
     bool DrawableChanged() {
-        bool same = reported.size() == drawable.size();
+        bool same = reported.size() == drawable.size() && known.size() == drawable.size();
         for (size_t i = 0; same && i < drawable.size(); ++i) same = reported[i].first == drawable[i]->id && reported[i].second == drawable[i]->mesh.triangleSet;
         if (same) return false;
         reported.clear();
