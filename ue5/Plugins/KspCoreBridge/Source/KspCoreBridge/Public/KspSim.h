@@ -220,6 +220,28 @@ struct FKspPartState
 	FQuat Rotation = FQuat::Identity;
 };
 
+/**
+ * One node of a part's model whose state differs from the part type's default (kspcore_node_pose with its kspcore_node_detail, WP-UE-10),
+ * converted as FKspModels::GetPartRig converts the rig. The list is complete every frame: a node that is not in it is at its default
+ * transform, under its default parent, and visible.
+ */
+struct FKspNodeState
+{
+	/** FKspPartState::Id. */
+	uint32 PartId = 0;
+	/** Index into the part's rig (FKspPartRig::Nodes). */
+	int32 Node = INDEX_NONE;
+	/** Do not draw this node's own meshes (the nodes below have entries of their own). */
+	bool bHidden = false;
+	/** Local holds a scale of its own (scaled or re-parented nodes); else the default scale applies. */
+	bool bHasScale = false;
+	/** Local is relative to the transform of the part ParentPartId. */
+	bool bReparented = false;
+	uint32 ParentPartId = 0;
+	/** The node's local transform: relative to its rig parent (node 0: to the part), or to ParentPartId's part. */
+	FTransform Local = FTransform::Identity;
+};
+
 /** A celestial body: its centre relative to the dominant body's centre and the rotation of its fixed frame, UE axes and centimetres. */
 struct FKspBodyState
 {
@@ -316,6 +338,8 @@ public:
 	const FKspFrameState& FrameState() const { return FrameView; }
 	TConstArrayView<FKspVesselState> Vessels() const { return VesselView; }
 	TConstArrayView<FKspPartState> Parts() const { return PartView; }
+	/** The changed model nodes of the loaded parts, grouped by part (in the order of Parts()), ascending by node inside a part. */
+	TConstArrayView<FKspNodeState> Nodes() const { return NodeView; }
 	TConstArrayView<FKspEvent> Events() const { return EventView; }
 	TConstArrayView<FKspBodyState> Bodies() const { return BodyView; }
 	/** The terrain stream of the last Frame() / SceneLoaded(): each entry is delivered once. */
@@ -351,6 +375,7 @@ private:
 	FKspCameraState CameraView;
 	TArray<FKspVesselState> VesselView;
 	TArray<FKspPartState> PartView;
+	TArray<FKspNodeState> NodeView;
 	TArray<FKspEvent> EventView;
 	TArray<FKspBodyState> BodyView;
 	TArray<FKspTerrainQuad> QuadAddedView;
