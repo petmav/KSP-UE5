@@ -15,6 +15,7 @@ class FKspHudAssets;
 class FKspInputDevice;
 class SKspHud;
 class UKspPartAssets;
+class UKspSceneryView;
 class UKspSkyView;
 class UKspTerrainView;
 class UKspSimSubsystem;
@@ -95,6 +96,8 @@ public:
 	double GetNodeSeconds() const { return NodeSeconds; }
 	/** The terrain of the dominant body; null before the first quad arrives. */
 	const UKspTerrainView* GetTerrain() const { return Terrain; }
+	/** The space center; null before the first presented frame. */
+	const UKspSceneryView* GetScenery() const { return Scenery; }
 	/** The sky; null before the first presented frame. */
 	const UKspSkyView* GetSky() const { return Sky; }
 
@@ -130,6 +133,7 @@ private:
 	AActor* SpawnPartActor(const FKspPartState& Part);
 	void DestroyPartActors();
 	void UpdateSky();
+	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
 	void DrawMapOverlay();
 	void UpdateHud();
@@ -182,6 +186,10 @@ private:
 
 	/** Parts whose model draws nothing: shown as their collider proxies. */
 	TSet<uint32> PartsWithoutModel;
+
+	/** The Kerbal Space Center's render meshes (WP-UE-13). */
+	UPROPERTY(Transient)
+	TObjectPtr<UKspSceneryView> Scenery;
 
 	/** Scaled bodies, skybox, sunlight and atmosphere (WP-UE-12). */
 	UPROPERTY(Transient)
