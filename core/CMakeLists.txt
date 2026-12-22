@@ -21,6 +21,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Every test executable links the whole kspcore.lib with its debug info, 0.7 to 1.8 GB of memory per link.exe. Ninja starts as
+# many links as compiles, which ran a 64 GB machine out of memory with two builds and an editor open: at most 4 links run together.
+if(CMAKE_GENERATOR MATCHES "Ninja" AND NOT DEFINED CMAKE_JOB_POOL_LINK)
+    set_property(GLOBAL PROPERTY JOB_POOLS ksp_link=4)
+    set(CMAKE_JOB_POOL_LINK ksp_link)
+endif()
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Unreal Engine 5.8 link requirements (ue5/README.md "What the core must provide"), applied to EVERY configuration:
 #   * release CRT DLL (/MD) even in Debug -> _ITERATOR_DEBUG_LEVEL=0 (UE never uses the debug CRT; LNK2038 otherwise)
