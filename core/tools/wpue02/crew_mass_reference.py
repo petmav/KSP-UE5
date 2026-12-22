@@ -1,9 +1,10 @@
 """The crew's share of a part's mass in flight (WP-UE-02), worked out from the game's config files and the C# rules, without kspcore.
 
 Inputs: Physics.cfg, the part and resource .cfg files of the GameData mirror (byte copies of the game's files, MANIFEST.json there) and the
-stock craft Jumping Flea. Rules, all in Assembly-CSharp:
+stock craft Jumping Flea; the in-game C5 capture checks the mass of a kerbal. Rules, all in Assembly-CSharp:
 
-  PartLoader.cs:1282-1293      mass -= PerSeatReduction * CrewCapacity (PerCommandSeatReduction with a KerbalSeat), if applyKerbalMassModification
+  UrlDir.cs:627                the folder zDeprecated is not loaded
+  PartLoader.cs:1226, 1282     mass -= PerSeatReduction * CrewCapacity (PerCommandSeatReduction with a ModuleCommand), if applyKerbalMassModification
   Part.cs:4026 UpdateMass      mass = prefabMass + the modules' mass (0 for a new part of the kinds below)
   Part.cs:4165-4190            kerbalMass = Count * KerbalCrewMass; mass += kerbalMass; per kerbal mass += ResourceMass, mass += InventoryMass
   ProtoCrewMember.cs:775, 789  0 for a tourist, else the EVA part's resources and its inventory module
@@ -89,6 +90,8 @@ for cfg in sorted((MIRROR / "GameData/Squad/Resources").glob("*.cfg")):
 
 part_cfg = {}
 for cfg in sorted((MIRROR / "GameData").rglob("*.cfg")):
+    if "zDeprecated" in cfg.parts:
+        continue
     text = cfg.read_text(encoding="utf-8-sig", errors="replace")
     if re.search(r"(?m)^\s*PART\s*\{?\s*(//.*)?$", text):
         for p in nodes(parse(text), "PART"):
@@ -105,7 +108,7 @@ def prefab_mass(node):
     mass = f32(float(value(node, "mass")))
     seats = int(value(node, "CrewCapacity", "0"))
     if value(node, "applyKerbalMassModification", "true").lower() == "true" and seats > 0:
-        command = any(value(m, "name") == "KerbalSeat" for m in nodes(node, "MODULE"))
+        command = any(value(m, "name") == "ModuleCommand" for m in nodes(node, "MODULE"))
         reduction = f32((COMMAND_SEAT if command else SEAT) * float(seats))
         mass = f32(mass - reduction)
     return mass
@@ -193,13 +196,30 @@ for crew in ("", "c"):
         moment = [m + rb * c for m, c in zip(moment, com)]
     flea.append({"kerbals": crew, "parts": parts, "totalMass": total, "centerOfMass": [m / total for m in moment]})
 
+# ---- what the game itself added for the three kerbals of the editor's crew manifest: the captured mass of the Kerbal X less its parts
+CAPTURE = ROOT / "harness/captures/out2/deltav_readout.json"
+tables = {t["name"]: t for t in json.loads(read(CAPTURE))["tables"]}
+
+
+def table(name):
+    columns = [c["name"] for c in tables[name]["columns"]]
+    return [r if isinstance(r, dict) else dict(zip(columns, r)) for r in tables[name]["rows"]]
+
+
+captured = [r for r in table("craft") if r["craft_id"] == "craft_Kerbal_X"][0]["total_mass"]
+captured -= sum(p["mass"] + p["resource_mass"] for p in table("parts") if p["craft_id"] == "craft_Kerbal_X")
+computed = 3.0 * (KERBAL + RESOURCES + INVENTORY)
+assert abs(captured - computed) < 1e-5, (captured, computed)  # binary32 near 128 t: 7.6e-6
+
 OUT.write_text(json.dumps({
     "about": "WP-UE-02: written by core/tools/wpue02/crew_mass_reference.py from the files below (float32 values as bit patterns)",
     "origins": [{"path": k, "sha256": v} for k, v in sorted(used.items())],
     "kerbal": {"crewMass": bits(KERBAL), "resourceMass": bits(RESOURCES), "inventoryMass": bits(INVENTORY), "inventory": stored},
+    "capturedCrewOfThree": captured,
     "parts": rows,
     "jumpingFlea": flea,
 }, indent=1) + "\n", encoding="utf-8", newline="\n")
+print("three kerbals: captured", captured, "computed", computed)
 print(len(rows), "rows of", len({r["part"] for r in rows}), "parts; one kerbal", f32(KERBAL + f32(RESOURCES + INVENTORY)), "t")
 for f in flea:
     print(f["kerbals"] or "-", f["totalMass"], f["centerOfMass"])

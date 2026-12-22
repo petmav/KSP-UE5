@@ -15,6 +15,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "engine_thrust_transforms.hpp"
@@ -734,20 +735,19 @@ std::vector<ColliderProxy> GameHost::Impl::Flight::ClampColliders(const Part& pa
         std::vector<ColliderProxy> posed = physics::ProxiesFromShapes(rig->Colliders());
         if (!posed.empty()) return posed;
     }
-    std::vector<ColliderProxy> out = prefab(part);
-    if (clamp->jointSet) {
-        // FIXTURE where the model is not readable (the repository's GameData mirror has no launchClamp1/model.mu): a plate at the tower's foot,
-        // `height` below obj_girder. kGirderY is that transform's part-space height: `height` less the clamp's own height above the VAB floor,
-        // the same in every stock craft with this clamp to 2e-6 m (harness/inputs/Ships/VAB, LaunchClamp.cs:305 height = towerStretch.position.y).
-        constexpr float kGirderY = 0.66015f, kPlate = 0.05f;
-        ColliderProxy foot;
-        foot.kind = ShapeKind::Box;
-        foot.halfExtents = Vector3f(0.5f, kPlate, 0.5f);
-        foot.center = Vector3f(0.0f, kGirderY - clamp->Get<float>("height") + kPlate, 0.0f);
-        foot.noInertia = true;
-        out.push_back(foot);
-    }
-    return out;
+    // FIXTURE where the model is not readable (the repository's GameData mirror has no launchClamp1/model.mu): only a plate at the tower's
+    // foot, `height` below obj_girder. The drag-cube box MuPartColliders falls back to is no use here: it ends 3.1 m above the ground and
+    // reaches into the boosters the clamp holds, which then hang on the released clamp. kGirderY is obj_girder's part-space height: `height`
+    // less the clamp's own height above the VAB floor, the same in every stock craft with this clamp to 2e-6 m (harness/inputs/Ships/VAB;
+    // LaunchClamp.cs:294 height = towerStretch.position.y).
+    const float height = clamp->Get<float>("height");
+    if (!(height > 0.0f)) return prefab(part);
+    constexpr float kGirderY = 0.66015f, kPlate = 0.05f;
+    ColliderProxy foot;
+    foot.kind = ShapeKind::Box;
+    foot.halfExtents = Vector3f(0.5f, kPlate, 0.5f);
+    foot.center = Vector3f(0.0f, kGirderY - height + kPlate, 0.0f);
+    return {foot};
 }
 
 void GameHost::Impl::Flight::Compose() {
@@ -1773,6 +1773,15 @@ namespace {
 
 std::string SaveDir(const std::string& saveName) { return (fs::path(GameProcess::Config().savesDir) / saveName).generic_string(); }
 
+// The scene KSP makes a call in, for a host that may be asked for it in any scene. It decides what a kerbal carries: only in the main menu
+// and in the editors does ProtoCrewMember.SetDefaultInventory put the chute and the jetpack in (ModuleInventoryPart.cs:750).
+struct SceneOfCall {
+    const GameScenes scene;
+    explicit SceneOfCall(GameScenes s) : scene(std::exchange(SaveEnvironment::Current().loadedScene, s)) {}
+    ~SceneOfCall() { SaveEnvironment::Current().loadedScene = scene; }
+    SceneOfCall(const SceneOfCall&) = delete;
+    SceneOfCall& operator=(const SceneOfCall&) = delete;
+};
 }  // namespace
 
 bool GameHost::NewGame(int mode, const std::string& saveName) {
@@ -1786,6 +1795,7 @@ bool GameHost::NewGame(int mode, const std::string& saveName) {
         // (Vessel.GetControlLevel, Vessel.cs:1384), and the network (KSC ground station, link graph) is not part of this package's host:
         // the slice flies with the probe's own control. STATUS.md WP-UE-02 "Not done".
         params->Difficulty.EnableCommNet = false;
+        const SceneOfCall mainMenu(GameScenes::MAINMENU);  // MainMenu.cs:461
         std::unique_ptr<Game> game = GamePersistence::CreateNewGame(
             saveName, m, params, "Squad/Flags/default", GameScenes::SPACECENTER,
             EditorFacility::None, KSPScenarioType::GetAllScenarioTypesInAssemblies(), folder);
@@ -1876,8 +1886,8 @@ bool GameHost::LaunchCraft(const std::string& craftPath, const std::string& laun
         if (HighLogic::CurrentGame() == nullptr) throw std::runtime_error("no current game (kspcore_game_new / kspcore_game_load first)");
         std::error_code ec;
         if (!fs::exists(fs::path(craftPath), ec)) throw std::runtime_error("no such craft file: " + craftPath);
-        // The launch dialog's crew assignment (CrewAssignmentDialog's default fill; host glue, the dialog itself is UI): every crewable seat
-        // of the craft gets the next available Kerbal of the roster (KerbalRoster.GetNextOrNewKerbal, KerbalRoster.cs:281)
+        // The VAB's crew assignment (EditorLogic.cs:5183 KerbalRoster.DefaultCrewForVessel; the dialog itself is UI): the seats of the
+        // craft's first control source with crew capacity, a pilot first
         std::string launchPath = craftPath;
         {
             ConfigNode::NodePtr craft = ConfigNode::Load(craftPath);
@@ -1895,12 +1905,9 @@ bool GameHost::LaunchCraft(const std::string& craftPath, const std::string& laun
             if (!upgraded->Save(out.generic_string())) throw std::runtime_error("cannot write " + out.generic_string());
             launchPath = out.generic_string();
             craft = upgraded;
-            impl_->launchManifest = VesselCrewManifest::FromConfigNode(*craft);
             Game* game = HighLogic::CurrentGame();
-            if (game != nullptr && game->CrewRoster)
-                for (const std::shared_ptr<PartCrewManifest>& pcm : impl_->launchManifest->GetCrewableParts())
-                    for (size_t seat = 0; seat < pcm->partCrew.size(); ++seat)
-                        if (pcm->partCrew[seat].empty()) pcm->AddCrewToSeat(game->CrewRoster->GetNextOrNewKerbal(), static_cast<int>(seat));
+            const SceneOfCall editor(GameScenes::EDITOR);
+            impl_->launchManifest = game->CrewRoster ? game->CrewRoster->DefaultCrewForVessel(*craft) : VesselCrewManifest::FromConfigNode(*craft);
         }
         // FlightDriver.StartWithNewLaunch (FlightDriver.cs:461): saves the game as "persistent", then HighLogic.LoadScene(FLIGHT)
         FlightDriver::StartWithNewLaunch(launchPath, "Squad/Flags/default", launchSite, impl_->launchManifest.get());

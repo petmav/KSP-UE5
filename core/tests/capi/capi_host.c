@@ -164,7 +164,7 @@ static void stage_through(kspcore_sim* sim) {
     parts0 = active_parts(sim);
     printf("staging: current stage %d, %u stages, %u parts\n", start, stage_count0, parts0);
     CHECK(start >= 5 && stage_count0 >= 5 && parts0 == 73);
-    frame(sim, KEY_Z, 0, 0.0f); /* full throttle: at the initial half throttle the stack settles back onto the pad and breaks up */
+    frame(sim, KEY_Z, 0, 0.0f); /* full throttle: the initial throttle is 0 (GameSettings.cs:1226), and the stack would fall 5 m onto the pad */
     for (expected = start - 1; expected >= 0; --expected) {
         const uint32_t before = active_parts(sim);
         frame(sim, KEY_SPACE, 0, 0.0f);

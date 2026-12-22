@@ -46,9 +46,16 @@ struct CrewedGame {
         FlightDriver::ResetStatics();
         SaveEnvironment::Current().currentGame = nullptr;
     }
-    // 'c' a crew member, 't' a tourist
+    // 'c' a crew member, 't' a tourist. Made in the main menu, where a new game makes its kerbals: ModuleInventoryPart.cs:750 puts the
+    // default parts into an inventory there and in the editors only, so a kerbal made in the flight scene carries nothing.
     static std::shared_ptr<ProtoCrewMember> Kerbal(char kind, int n) {
-        return std::make_shared<ProtoCrewMember>(kind == 't' ? ProtoCrewMember::KerbalType::Tourist : ProtoCrewMember::KerbalType::Crew, "Kerbal " + std::to_string(n));
+        const GameScenes scene = SaveEnvironment::Current().loadedScene;
+        SaveEnvironment::Current().loadedScene = GameScenes::MAINMENU;
+        auto k = std::make_shared<ProtoCrewMember>(kind == 't' ? ProtoCrewMember::KerbalType::Tourist : ProtoCrewMember::KerbalType::Crew, "Kerbal " + std::to_string(n));
+        KerbalRoster::SetExperienceTrait(*k);
+        k->SetDefaultInventory();
+        SaveEnvironment::Current().loadedScene = scene;
+        return k;
     }
 };
 
@@ -164,7 +171,8 @@ TEST_CASE("WP-UE-02 crew mass in a flight: rb.mass, centre of mass, inertia and 
     const nlohmann::json ref = Reference();
     wp20b::World w(true);
     struct Run {
-        double mass = 0.0, inertia[3][3] = {};
+        double mass = 0.0;
+        double inertiaTrace = 0.0, inertiaLong = 0.0;  // the vessel's tensor: the sum of its three moments, the moment about the pod's long axis
         Vector3d com;
         std::vector<float> partMass, rbMass;
         double podThermalMass = 0.0;
@@ -184,9 +192,16 @@ TEST_CASE("WP-UE-02 crew mass in a flight: rb.mass, centre of mass, inertia and 
         REQUIRE(vp->ClusterCount() == 1);
         Run r;
         r.mass = vp->ClusterMass(0);
-        vp->ClusterInertia(0, r.inertia);
         const physics::PartPhysicsState root = vp->PartState(*v->parts[0]);
         r.com = QuaternionD::Inverse(root.rotation) * (vp->ClusterCenterOfMass(0) - root.position);
+        double inertia[3][3];
+        vp->ClusterInertia(0, inertia);
+        const Vector3d axis = root.rotation * Vector3d(0.0, 1.0, 0.0);
+        const double u[3] = {axis.x, axis.y, axis.z};
+        for (int a = 0; a < 3; ++a) {
+            r.inertiaTrace += inertia[a][a];
+            for (int b = 0; b < 3; ++b) r.inertiaLong += u[a] * inertia[a][b] * u[b];
+        }
         for (Part* p : v->parts) {
             r.partMass.push_back(p->fields.mass);
             r.rbMass.push_back(vp->PartMass(*p));
@@ -214,12 +229,15 @@ TEST_CASE("WP-UE-02 crew mass in a flight: rb.mass, centre of mass, inertia and 
     REQUIRE(runs.size() == 2);
     MESSAGE("Jumping Flea: " << runs[0].mass << " t empty, " << runs[1].mass << " t with its pilot, centre of mass " << runs[0].com.y << " -> " << runs[1].com.y << " m below the pod");
     // the inertia about the centre of mass follows from the pilot's mass m at the pod's rigid body (it stays under 1 t, so its own tensor
-    // does not change, Part.cs:4265): the parallel axis term of m against the empty vessel's centre of mass, M m / (M + m) d^2
+    // does not change, Part.cs:4265): the parallel axis term of m against the empty vessel's centre of mass, M m / (M + m) d^2, about the
+    // two axes across the vessel and nothing about its long axis. The part poses are float32: 1e-6 of the whole tensor.
     const double m = runs[1].mass - runs[0].mass, M = runs[0].mass, d = runs[0].com.y;
     const double expected = M * m / (M + m) * d * d;
     CHECK(runs[1].rbMass[0] < 1.0f);
-    for (int k : {0, 2}) CHECK(runs[1].inertia[k][k] - runs[0].inertia[k][k] == doctest::Approx(expected).epsilon(1e-5));
-    CHECK(runs[1].inertia[1][1] - runs[0].inertia[1][1] == doctest::Approx(0.0).epsilon(1e-6));
+    const double tolerance = 1e-6 * runs[0].inertiaTrace;
+    CHECK(expected > 100.0 * tolerance);
+    CHECK(std::fabs(runs[1].inertiaTrace - runs[0].inertiaTrace - 2.0 * expected) < tolerance);
+    CHECK(std::fabs(runs[1].inertiaLong - runs[0].inertiaLong) < tolerance);
     // FlightIntegrator.cs:458-462: mass * the standard specific heat (Physics.cfg: 800) * thermalMassModifier (1 for the pod)
     CHECK(runs[1].podThermalMass - runs[0].podThermalMass ==
           doctest::Approx((static_cast<double>(runs[1].partMass[0]) - static_cast<double>(runs[0].partMass[0])) * PhysicsGlobals::StandardSpecificHeatCapacity()).epsilon(1e-9));

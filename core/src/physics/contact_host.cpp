@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <unordered_set>
+#include <utility>
 
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -56,6 +57,7 @@ void ContactHost::Install() {
     VesselEnvironment& env = Vessel::env;
     saved_ = env;
     world.SetContactEventTracking(options.collisions, options.contactOffset);
+    bubble_->Host().beforeBreaks = [this] { BindContacts(); };
     if (options.groundProbes) {
         // Vessel.cs:2652 GetHeightFromTerrain: Physics.Raycast(vesselTransform.position, -up, out hit, num, 32768): the static layer
         env.heightFromTerrainProbe = [this](Vessel& v, float maxDistance, Vector3f& hitNormal) -> std::optional<float> {
@@ -212,6 +214,8 @@ void ContactHost::Uninstall() {
     for (auto& [v, a] : anchors_) bubble_->World().RemoveConstraint(a.id);
     anchors_.clear();
     bubble_->World().SetContactEventTracking(false);
+    bubble_->Host().beforeBreaks = nullptr;
+    pending_.clear();
     pairs_.clear();
     buoyancy_.clear();
     enhancers_.clear();
@@ -275,9 +279,24 @@ CollisionEnhancer* ContactHost::Enhancer(const Part& part) const {
 
 // ===================================================================================== collisions
 
-// A Collision for the part `thisPart` (its collider touched) against the other side of `e` (mirrored: the event seen from body2)
-Collision ContactHost::MakeCollision(const PhysicsWorld::ContactEvent& e, bool mirrored, Part* thisPart, Part* otherPart, VesselPhysics* vpThis,
-                                     VesselPhysics* vpOther) const {
+ContactHost::ContactSide ContactHost::SideOf(VesselPhysics* vp, Part* part, const Vector3d& eventCom) const {
+    ContactSide s;
+    s.part = part;
+    s.bound = vp != nullptr;
+    if (vp == nullptr || part == nullptr) return s;
+    Part* o = OwnerOf(part);
+    const int cl = vp->ClusterOf(*o);
+    s.arm = vp->PartState(*o).centerOfMass - (cl >= 0 ? vp->ClusterCenterOfMass(static_cast<size_t>(cl)) : eventCom);
+    if (const Part* owner = RigidBodyPart(part)) {
+        s.hasRigidbody = true;
+        s.rigidbodyMass = vp->PartMass(*owner);
+    }
+    return s;
+}
+
+// A Collision for the part `self.part` (its collider touched) against the other side of `e` (mirrored: the event seen from body2)
+Collision ContactHost::MakeCollision(const PhysicsWorld::ContactEvent& e, bool mirrored, const ContactSide& self, const ContactSide& other) const {
+    Part *const thisPart = self.part, *const otherPart = other.part;
     Collision c;
     const bool otherStatic = !mirrored && e.otherStatic;
     if (otherStatic) {
@@ -295,26 +314,16 @@ Collision ContactHost::MakeCollision(const PhysicsWorld::ContactEvent& e, bool m
         c.tag = "Untagged";
         c.name = otherPart != nullptr ? otherPart->gameObjectName : std::string();
         c.otherPart = otherPart;
-        Part* owner = otherPart != nullptr ? RigidBodyPart(otherPart) : nullptr;
-        c.otherHasRigidbody = owner != nullptr && vpOther != nullptr;
-        c.otherRigidbodyMass = c.otherHasRigidbody ? vpOther->PartMass(*owner) : 0.0f;
+        c.otherHasRigidbody = other.hasRigidbody;
+        c.otherRigidbodyMass = other.rigidbodyMass;
     }
     // Collision.relativeVelocity: the two parts' rb velocities (at their centres of mass) at the contact, before the solve
-    auto pointVelocity = [](const Vector3d& v, const Vector3d& w, const Vector3d& com, const Vector3d& p) { return v + Vector3d::Cross(w, p - com); };
-    const Vector3d vB1 = mirrored ? e.v2 : e.v1, wB1 = mirrored ? e.w2 : e.w1, comB1 = mirrored ? e.com2 : e.com1;
-    const Vector3d vB2 = mirrored ? e.v1 : e.v2, wB2 = mirrored ? e.w1 : e.w2, comB2 = mirrored ? e.com1 : e.com2;
+    const Vector3d vB1 = mirrored ? e.v2 : e.v1, wB1 = mirrored ? e.w2 : e.w1;
+    const Vector3d vB2 = mirrored ? e.v1 : e.v2, wB2 = mirrored ? e.w1 : e.w2;
     Vector3d vThis, vOther;
-    if (vpThis != nullptr && thisPart != nullptr) {
-        Part* o = OwnerOf(thisPart);
-        const int cl = vpThis->ClusterOf(*o);
-        const Vector3d arm = vpThis->PartState(*o).centerOfMass - (cl >= 0 ? vpThis->ClusterCenterOfMass(static_cast<size_t>(cl)) : comB1);
-        vThis = pointVelocity(vB1, wB1, Vector3d(), arm);
-    }
-    if (!otherStatic && vpOther != nullptr && otherPart != nullptr) {
-        Part* o = OwnerOf(otherPart);
-        const int cl = vpOther->ClusterOf(*o);
-        const Vector3d arm = vpOther->PartState(*o).centerOfMass - (cl >= 0 ? vpOther->ClusterCenterOfMass(static_cast<size_t>(cl)) : comB2);
-        vOther = pointVelocity(vB2, wB2, Vector3d(), arm);
+    if (self.bound && thisPart != nullptr) vThis = vB1 + Vector3d::Cross(wB1, self.arm);
+    if (!otherStatic && other.bound && otherPart != nullptr) {
+        vOther = vB2 + Vector3d::Cross(wB2, other.arm);
     } else if (!otherStatic) {
         vOther = vB2;  // a body that is no vessel's (a physical object): its centre-of-mass velocity
     }
@@ -328,51 +337,59 @@ Collision ContactHost::MakeCollision(const PhysicsWorld::ContactEvent& e, bool m
     return c;
 }
 
+void ContactHost::BindContacts() {
+    for (std::vector<PhysicsWorld::ContactEvent>& events : bubble_->World().TakeContactEventLog()) {
+        PendingStep p;
+        p.sides.resize(events.size());
+        for (size_t i = 0; i < events.size(); ++i) {
+            const PhysicsWorld::ContactEvent& e = events[i];
+            if (e.kind == Kind::Exit) continue;
+            int cl = -1;
+            if (VesselPhysics* vp = BindingOfBody(e.body1, cl)) p.sides[i].first = SideOf(vp, vp->PartAt(e.sub1), e.com1);
+            if (e.otherStatic) continue;
+            if (VesselPhysics* vp = BindingOfBody(e.body2, cl)) p.sides[i].second = SideOf(vp, vp->PartAt(static_cast<size_t>(e.other)), e.com2);
+        }
+        p.events = std::move(events);
+        pending_.push_back(std::move(p));
+    }
+}
+
 void ContactHost::DispatchContacts() {
     if (recordDispatch) lastDispatch_.clear();
     // Every world step since the last dispatch, in order: one step per FixedUpdate as in Unity, or WP-29c's physics-warp substeps (several
     // world steps in one FixedUpdate, PhysicsBubble::physicsStep). A contact that begins or ends inside any substep reaches the parts
     // (its Enter carries that substep's impact); OnCollisionStay goes once per FixedUpdate and pair, as Unity calls it, in the last step
     // that reported the pair as kept.
-    const std::vector<std::vector<PhysicsWorld::ContactEvent>> log = bubble_->World().TakeContactEventLog();
+    BindContacts();
+    const std::vector<PendingStep> log = std::exchange(pending_, {});
     if (log.empty()) return;
     using PairKey = std::tuple<BodyId, uint32_t, BodyId, uint64_t>;
     std::map<PairKey, size_t> lastStay;
     if (log.size() > 1)
         for (size_t s = 0; s < log.size(); ++s)
-            for (const PhysicsWorld::ContactEvent& e : log[s])
+            for (const PhysicsWorld::ContactEvent& e : log[s].events)
                 if (e.kind == Kind::Stay) lastStay[std::make_tuple(e.body1, e.sub1, e.body2, e.other)] = s;
     for (size_t step = 0; step < log.size(); ++step) {
-        const std::vector<PhysicsWorld::ContactEvent>& events = log[step];
         // new contacts, kept ones, then lost ones (see the header comment)
-        for (const Kind pass : {Kind::Enter, Kind::Stay, Kind::Exit}) DispatchPass(events, pass, step, lastStay);
+        for (const Kind pass : {Kind::Enter, Kind::Stay, Kind::Exit}) DispatchPass(log[step], pass, step, lastStay);
     }
     substepsDispatched_ = log.size();
 }
 
-void ContactHost::DispatchPass(const std::vector<PhysicsWorld::ContactEvent>& events, PhysicsWorld::ContactEvent::Kind pass, size_t step,
+void ContactHost::DispatchPass(const PendingStep& pending, PhysicsWorld::ContactEvent::Kind pass, size_t step,
                                const std::map<std::tuple<BodyId, uint32_t, BodyId, uint64_t>, size_t>& lastStay) {
-    for (const PhysicsWorld::ContactEvent& e : events) {
+    for (size_t i = 0; i < pending.events.size(); ++i) {
+        const PhysicsWorld::ContactEvent& e = pending.events[i];
         if (e.kind != pass) continue;
         const auto key = std::make_tuple(e.body1, e.sub1, e.body2, e.other);
         if (pass == Kind::Stay && !lastStay.empty()) {
             const auto ls = lastStay.find(key);
             if (ls == lastStay.end() || ls->second != step) continue;  // OnCollisionStay once per FixedUpdate
         }
-        Part *c1 = nullptr, *c2 = nullptr;
-        VesselPhysics *vp1 = nullptr, *vp2 = nullptr;
+        ContactSide side1 = pending.sides[i].first, side2 = pending.sides[i].second;
+        Part *c1 = side1.part, *c2 = side2.part;
         if (pass != Kind::Exit) {
-            int cl1 = -1, cl2 = -1;
-            vp1 = BindingOfBody(e.body1, cl1);
-            if (e.otherStatic) {
-                if (vp1 == nullptr) continue;  // a physical object on the ground: no part
-                c1 = vp1->PartAt(e.sub1);
-            } else {
-                vp2 = BindingOfBody(e.body2, cl2);
-                if (vp1 != nullptr) c1 = vp1->PartAt(e.sub1);
-                if (vp2 != nullptr) c2 = vp2->PartAt(static_cast<size_t>(e.other));
-                if (c1 == nullptr && c2 == nullptr) continue;
-            }
+            if (c1 == nullptr && c2 == nullptr) continue;  // physical objects: no part
             PairMemory& m = pairs_[key];
             m.colliderPart1 = c1;
             m.colliderPart2 = c2;
@@ -389,8 +406,8 @@ void ContactHost::DispatchPass(const std::vector<PhysicsWorld::ContactEvent>& ev
             if (c2 != nullptr && !Alive(c2)) c2 = nullptr;
             if (e.otherStatic && bubble_->World().StaticBody(e.other) == kInvalidBody) continue;
             if (!e.otherStatic && (c1 == nullptr || c2 == nullptr)) continue;
-            if (c1 != nullptr && c1->vessel != nullptr) vp1 = BindingOf(*c1->vessel);
-            if (c2 != nullptr && c2->vessel != nullptr) vp2 = BindingOf(*c2->vessel);
+            side1 = SideOf(c1 != nullptr && c1->vessel != nullptr ? BindingOf(*c1->vessel) : nullptr, c1, e.com1);
+            side2 = SideOf(c2 != nullptr && c2->vessel != nullptr ? BindingOf(*c2->vessel) : nullptr, c2, e.com2);
         }
         auto send = [&](Part* receiver, const Collision& col, Part* colliderPart) {
             if (receiver == nullptr || receiver->vessel == nullptr) return;
@@ -401,9 +418,9 @@ void ContactHost::DispatchPass(const std::vector<PhysicsWorld::ContactEvent>& ev
                 case Kind::Exit: ++exits_; receiver->OnCollisionExit(col); break;
             }
         };
-        if (c1 != nullptr && c1->State() != PartStates::DEAD) send(OwnerOf(c1), MakeCollision(e, false, c1, c2, vp1, vp2), c1);
+        if (c1 != nullptr && c1->State() != PartStates::DEAD) send(OwnerOf(c1), MakeCollision(e, false, side1, side2), c1);
         if (!e.otherStatic && c2 != nullptr && Alive(c2) && c2->State() != PartStates::DEAD)
-            send(OwnerOf(c2), MakeCollision(e, true, c2, c1, vp2, vp1), c2);
+            send(OwnerOf(c2), MakeCollision(e, true, side2, side1), c2);
     }
 }
 
@@ -459,8 +476,12 @@ void ContactHost::UpdateAnchors(float dt) {
 
 void ContactHost::AfterPhysicsStep(float dt) {
     UpdateAnchors(dt);
-    if (options.collisions) DispatchContacts();
-    else bubble_->World().TakeContactEventLog();  // drained: no messages
+    if (options.collisions) {
+        DispatchContacts();
+    } else {  // drained: no messages
+        bubble_->World().TakeContactEventLog();
+        pending_.clear();
+    }
 }
 
 // ===================================================================================== PartBuoyancy

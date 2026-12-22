@@ -824,6 +824,8 @@ public:
     void FlushAll(float dt);
     // AfterStep of every binding, then the joint breaks (see the class comment), then ProcessStructuralChanges
     void AfterStepAll();
+    // seam (WP-20e's contact host): called once per AfterStepAll whose step broke a joint, before the breaks change any vessel
+    std::function<void()> beforeBreaks;
     // FlushAll, PhysicsWorld::Step(dt), AfterStepAll (the tick's physics half for hosts and tests)
     void Step(float dt);
 

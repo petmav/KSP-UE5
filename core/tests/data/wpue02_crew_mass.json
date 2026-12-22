@@ -102,16 +102,12 @@
    "sha256": "ef56a08848ac097b263249d2c49a2d8a251761a5a353a0833a60871a5457beef"
   },
   {
-   "path": "core/testdata/GameData-mirror/GameData/Squad/zDeprecated/Parts/Command/Mk1-2Pod/mk1-2CommandPod.cfg",
-   "sha256": "b23cd862981f66846f45ea3ff16923950f0869e2bdc955a2c901726a4d0a7b3e"
-  },
-  {
-   "path": "core/testdata/GameData-mirror/GameData/Squad/zDeprecated/Parts/Command/mk1pod_v1/mk1Pod.cfg",
-   "sha256": "7548f1ad7e1c153fc95e68eab26d6620523be4d159f1da86d78cb8d0bc89f9da"
-  },
-  {
    "path": "core/testdata/GameData-mirror/Physics.cfg",
    "sha256": "080dbae2f764ebc566d2816f7310cd08f3f17dbb2ee8ac005f7f1c115f59c016"
+  },
+  {
+   "path": "harness/captures/out2/deltav_readout.json",
+   "sha256": "fdf2f2762b4e59b086fbc218714816a4cdc5264a6503f3d7f23b9dc7c01e3c6a"
   },
   {
    "path": "harness/inputs/Ships/VAB/Jumping Flea.craft",
@@ -127,6 +123,7 @@
    "evaJetpack"
   ]
  },
+ "capturedCrewOfThree": 0.28200019500002327,
  "parts": [
   {
    "part": "Large.Crewed.Lab",
@@ -237,64 +234,10 @@
    "inventoryMass": "3D48B439"
   },
   {
-   "part": "Mark1-2Pod",
-   "kerbals": "",
-   "prefabMass": "40775C29",
-   "mass": "40775C29",
-   "kerbalMass": "00000000",
-   "kerbalResourceMass": "00000000",
-   "inventoryMass": "00000000"
-  },
-  {
-   "part": "Mark1-2Pod",
-   "kerbals": "c",
-   "prefabMass": "40775C29",
-   "mass": "407D6042",
-   "kerbalMass": "3D3851EC",
-   "kerbalResourceMass": "00000000",
-   "inventoryMass": "3D48B439"
-  },
-  {
-   "part": "Mark1-2Pod",
-   "kerbals": "ccc",
-   "prefabMass": "40775C29",
-   "mass": "4084B438",
-   "kerbalMass": "3E0A3D71",
-   "kerbalResourceMass": "00000000",
-   "inventoryMass": "3E16872B"
-  },
-  {
-   "part": "Mark1-2Pod",
-   "kerbals": "cct",
-   "prefabMass": "40775C29",
-   "mass": "408322D0",
-   "kerbalMass": "3E0A3D71",
-   "kerbalResourceMass": "00000000",
-   "inventoryMass": "3DC8B439"
-  },
-  {
-   "part": "Mark1-2Pod",
-   "kerbals": "t",
-   "prefabMass": "40775C29",
-   "mass": "407A3D71",
-   "kerbalMass": "3D3851EC",
-   "kerbalResourceMass": "00000000",
-   "inventoryMass": "00000000"
-  },
-  {
-   "part": "Mark1-2Pod",
-   "kerbals": "ttc",
-   "prefabMass": "40775C29",
-   "mass": "40819168",
-   "kerbalMass": "3E0A3D71",
-   "kerbalResourceMass": "00000000",
-   "inventoryMass": "3D48B439"
-  },
-  {
    "part": "Mark1Cockpit",
    "kerbals": "",
-   "prefabMass": "3F9A3D71",
-   "mass": "3F9A3D71",
+   "prefabMass": "3F93F7CF",
+   "mass": "3F93F7CF",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -302,26 +245,26 @@
   {
    "part": "Mark1Cockpit",
    "kerbals": "c",
-   "prefabMass": "3F9A3D71",
-   "mass": "3FA645A2",
-   "kerbalMass": "3D3851EC",
-   "kerbalResourceMass": "00000000",
-   "inventoryMass": "3D48B439"
-  },
-  {
-   "part": "Mark1Cockpit",
-   "kerbals": "t",
-   "prefabMass": "3F9A3D71",
+   "prefabMass": "3F93F7CF",
    "mass": "3FA00000",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
+   "inventoryMass": "3D48B439"
+  },
+  {
+   "part": "Mark1Cockpit",
+   "kerbals": "t",
+   "prefabMass": "3F93F7CF",
+   "mass": "3F99BA5E",
+   "kerbalMass": "3D3851EC",
+   "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
   },
   {
    "part": "Mark2Cockpit",
    "kerbals": "",
-   "prefabMass": "3F747AE1",
-   "mass": "3F747AE1",
+   "prefabMass": "3F67EF9E",
+   "mass": "3F67EF9E",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -329,8 +272,8 @@
   {
    "part": "Mark2Cockpit",
    "kerbals": "c",
-   "prefabMass": "3F747AE1",
-   "mass": "3F8645A2",
+   "prefabMass": "3F67EF9E",
+   "mass": "3F800000",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -338,8 +281,8 @@
   {
    "part": "Mark2Cockpit",
    "kerbals": "t",
-   "prefabMass": "3F747AE1",
-   "mass": "3F800000",
+   "prefabMass": "3F67EF9E",
+   "mass": "3F7374BD",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -401,8 +344,8 @@
   {
    "part": "cupola",
    "kerbals": "",
-   "prefabMass": "3F651EB8",
-   "mass": "3F651EB8",
+   "prefabMass": "3F589375",
+   "mass": "3F589375",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -410,8 +353,8 @@
   {
    "part": "cupola",
    "kerbals": "c",
-   "prefabMass": "3F651EB8",
-   "mass": "3F7D2F1B",
+   "prefabMass": "3F589375",
+   "mass": "3F70A3D8",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -419,8 +362,8 @@
   {
    "part": "cupola",
    "kerbals": "t",
-   "prefabMass": "3F651EB8",
-   "mass": "3F70A3D7",
+   "prefabMass": "3F589375",
+   "mass": "3F641894",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -428,8 +371,8 @@
   {
    "part": "landerCabinSmall",
    "kerbals": "",
-   "prefabMass": "3F0E147B",
-   "mass": "3F0E147B",
+   "prefabMass": "3F018938",
+   "mass": "3F018938",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -437,8 +380,8 @@
   {
    "part": "landerCabinSmall",
    "kerbals": "c",
-   "prefabMass": "3F0E147B",
-   "mass": "3F2624DE",
+   "prefabMass": "3F018938",
+   "mass": "3F19999B",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -446,8 +389,8 @@
   {
    "part": "landerCabinSmall",
    "kerbals": "t",
-   "prefabMass": "3F0E147B",
-   "mass": "3F19999A",
+   "prefabMass": "3F018938",
+   "mass": "3F0D0E57",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -455,8 +398,8 @@
   {
    "part": "mk1-3pod",
    "kerbals": "",
-   "prefabMass": "401DC28F",
-   "mass": "401DC28F",
+   "prefabMass": "40145A1C",
+   "mass": "40145A1C",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -464,8 +407,8 @@
   {
    "part": "mk1-3pod",
    "kerbals": "c",
-   "prefabMass": "401DC28F",
-   "mass": "4023C6A8",
+   "prefabMass": "40145A1C",
+   "mass": "401A5E35",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -473,8 +416,8 @@
   {
    "part": "mk1-3pod",
    "kerbals": "ccc",
-   "prefabMass": "401DC28F",
-   "mass": "402FCED9",
+   "prefabMass": "40145A1C",
+   "mass": "40266666",
    "kerbalMass": "3E0A3D71",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3E16872B"
@@ -482,8 +425,8 @@
   {
    "part": "mk1-3pod",
    "kerbals": "cct",
-   "prefabMass": "401DC28F",
-   "mass": "402CAC08",
+   "prefabMass": "40145A1C",
+   "mass": "40234395",
    "kerbalMass": "3E0A3D71",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3DC8B439"
@@ -491,8 +434,8 @@
   {
    "part": "mk1-3pod",
    "kerbals": "t",
-   "prefabMass": "401DC28F",
-   "mass": "4020A3D7",
+   "prefabMass": "40145A1C",
+   "mass": "40173B64",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -500,44 +443,17 @@
   {
    "part": "mk1-3pod",
    "kerbals": "ttc",
-   "prefabMass": "401DC28F",
-   "mass": "40298937",
+   "prefabMass": "40145A1C",
+   "mass": "402020C4",
    "kerbalMass": "3E0A3D71",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
   },
   {
-   "part": "mk1pod",
-   "kerbals": "",
-   "prefabMass": "3F4147AE",
-   "mass": "3F4147AE",
-   "kerbalMass": "00000000",
-   "kerbalResourceMass": "00000000",
-   "inventoryMass": "00000000"
-  },
-  {
-   "part": "mk1pod",
-   "kerbals": "c",
-   "prefabMass": "3F4147AE",
-   "mass": "3F595811",
-   "kerbalMass": "3D3851EC",
-   "kerbalResourceMass": "00000000",
-   "inventoryMass": "3D48B439"
-  },
-  {
-   "part": "mk1pod",
-   "kerbals": "t",
-   "prefabMass": "3F4147AE",
-   "mass": "3F4CCCCD",
-   "kerbalMass": "3D3851EC",
-   "kerbalResourceMass": "00000000",
-   "inventoryMass": "00000000"
-  },
-  {
    "part": "mk1pod.v2",
    "kerbals": "",
-   "prefabMass": "3F4147AE",
-   "mass": "3F4147AE",
+   "prefabMass": "3F34BC6B",
+   "mass": "3F34BC6B",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -545,8 +461,8 @@
   {
    "part": "mk1pod.v2",
    "kerbals": "c",
-   "prefabMass": "3F4147AE",
-   "mass": "3F595811",
+   "prefabMass": "3F34BC6B",
+   "mass": "3F4CCCCE",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -554,8 +470,8 @@
   {
    "part": "mk1pod.v2",
    "kerbals": "t",
-   "prefabMass": "3F4147AE",
-   "mass": "3F4CCCCD",
+   "prefabMass": "3F34BC6B",
+   "mass": "3F40418A",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -563,8 +479,8 @@
   {
    "part": "mk2Cockpit.Inline",
    "kerbals": "",
-   "prefabMass": "3FF47AE1",
-   "mass": "3FF47AE1",
+   "prefabMass": "3FE7EF9E",
+   "mass": "3FE7EF9E",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -572,8 +488,8 @@
   {
    "part": "mk2Cockpit.Inline",
    "kerbals": "c",
-   "prefabMass": "3FF47AE1",
-   "mass": "40004189",
+   "prefabMass": "3FE7EF9E",
+   "mass": "3FF3F7CF",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -581,8 +497,8 @@
   {
    "part": "mk2Cockpit.Inline",
    "kerbals": "cc",
-   "prefabMass": "3FF47AE1",
-   "mass": "400645A2",
+   "prefabMass": "3FE7EF9E",
+   "mass": "40000000",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3DC8B439"
@@ -590,8 +506,8 @@
   {
    "part": "mk2Cockpit.Inline",
    "kerbals": "ct",
-   "prefabMass": "3FF47AE1",
-   "mass": "400322D1",
+   "prefabMass": "3FE7EF9E",
+   "mass": "3FF9BA5F",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -599,8 +515,8 @@
   {
    "part": "mk2Cockpit.Inline",
    "kerbals": "t",
-   "prefabMass": "3FF47AE1",
-   "mass": "3FFA3D70",
+   "prefabMass": "3FE7EF9E",
+   "mass": "3FEDB22D",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -608,8 +524,8 @@
   {
    "part": "mk2Cockpit.Inline",
    "kerbals": "tc",
-   "prefabMass": "3FF47AE1",
-   "mass": "400322D1",
+   "prefabMass": "3FE7EF9E",
+   "mass": "3FF9BA5F",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -617,8 +533,8 @@
   {
    "part": "mk2Cockpit.Standard",
    "kerbals": "",
-   "prefabMass": "3FF47AE1",
-   "mass": "3FF47AE1",
+   "prefabMass": "3FE7EF9E",
+   "mass": "3FE7EF9E",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -626,8 +542,8 @@
   {
    "part": "mk2Cockpit.Standard",
    "kerbals": "c",
-   "prefabMass": "3FF47AE1",
-   "mass": "40004189",
+   "prefabMass": "3FE7EF9E",
+   "mass": "3FF3F7CF",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -635,8 +551,8 @@
   {
    "part": "mk2Cockpit.Standard",
    "kerbals": "cc",
-   "prefabMass": "3FF47AE1",
-   "mass": "400645A2",
+   "prefabMass": "3FE7EF9E",
+   "mass": "40000000",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3DC8B439"
@@ -644,8 +560,8 @@
   {
    "part": "mk2Cockpit.Standard",
    "kerbals": "ct",
-   "prefabMass": "3FF47AE1",
-   "mass": "400322D1",
+   "prefabMass": "3FE7EF9E",
+   "mass": "3FF9BA5F",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -653,8 +569,8 @@
   {
    "part": "mk2Cockpit.Standard",
    "kerbals": "t",
-   "prefabMass": "3FF47AE1",
-   "mass": "3FFA3D70",
+   "prefabMass": "3FE7EF9E",
+   "mass": "3FEDB22D",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -662,8 +578,8 @@
   {
    "part": "mk2Cockpit.Standard",
    "kerbals": "tc",
-   "prefabMass": "3FF47AE1",
-   "mass": "400322D1",
+   "prefabMass": "3FE7EF9E",
+   "mass": "3FF9BA5F",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -725,8 +641,8 @@
   {
    "part": "mk2LanderCabin",
    "kerbals": "",
-   "prefabMass": "401A3D71",
-   "mass": "401A3D71",
+   "prefabMass": "4013F7CF",
+   "mass": "4013F7CF",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -734,8 +650,8 @@
   {
    "part": "mk2LanderCabin",
    "kerbals": "c",
-   "prefabMass": "401A3D71",
-   "mass": "4020418A",
+   "prefabMass": "4013F7CF",
+   "mass": "4019FBE8",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -743,8 +659,8 @@
   {
    "part": "mk2LanderCabin",
    "kerbals": "cc",
-   "prefabMass": "401A3D71",
-   "mass": "402645A2",
+   "prefabMass": "4013F7CF",
+   "mass": "40200000",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3DC8B439"
@@ -752,8 +668,8 @@
   {
    "part": "mk2LanderCabin",
    "kerbals": "ct",
-   "prefabMass": "401A3D71",
-   "mass": "402322D1",
+   "prefabMass": "4013F7CF",
+   "mass": "401CDD2F",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -761,8 +677,8 @@
   {
    "part": "mk2LanderCabin",
    "kerbals": "t",
-   "prefabMass": "401A3D71",
-   "mass": "401D1EB9",
+   "prefabMass": "4013F7CF",
+   "mass": "4016D917",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -770,8 +686,8 @@
   {
    "part": "mk2LanderCabin",
    "kerbals": "tc",
-   "prefabMass": "401A3D71",
-   "mass": "402322D1",
+   "prefabMass": "4013F7CF",
+   "mass": "401CDD2F",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -779,8 +695,8 @@
   {
    "part": "mk2LanderCabin.v2",
    "kerbals": "",
-   "prefabMass": "3FA1EB85",
-   "mass": "3FA1EB85",
+   "prefabMass": "3F956042",
+   "mass": "3F956042",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -788,8 +704,8 @@
   {
    "part": "mk2LanderCabin.v2",
    "kerbals": "c",
-   "prefabMass": "3FA1EB85",
-   "mass": "3FADF3B6",
+   "prefabMass": "3F956042",
+   "mass": "3FA16873",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -797,8 +713,8 @@
   {
    "part": "mk2LanderCabin.v2",
    "kerbals": "cc",
-   "prefabMass": "3FA1EB85",
-   "mass": "3FB9FBE8",
+   "prefabMass": "3F956042",
+   "mass": "3FAD70A5",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3DC8B439"
@@ -806,8 +722,8 @@
   {
    "part": "mk2LanderCabin.v2",
    "kerbals": "ct",
-   "prefabMass": "3FA1EB85",
-   "mass": "3FB3B646",
+   "prefabMass": "3F956042",
+   "mass": "3FA72B03",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -815,8 +731,8 @@
   {
    "part": "mk2LanderCabin.v2",
    "kerbals": "t",
-   "prefabMass": "3FA1EB85",
-   "mass": "3FA7AE14",
+   "prefabMass": "3F956042",
+   "mass": "3F9B22D1",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -824,8 +740,8 @@
   {
    "part": "mk2LanderCabin.v2",
    "kerbals": "tc",
-   "prefabMass": "3FA1EB85",
-   "mass": "3FB3B646",
+   "prefabMass": "3F956042",
+   "mass": "3FA72B03",
    "kerbalMass": "3DB851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -833,8 +749,8 @@
   {
    "part": "mk3Cockpit.Shuttle",
    "kerbals": "",
-   "prefabMass": "40547AE1",
-   "mass": "40547AE1",
+   "prefabMass": "4047EF9E",
+   "mass": "4047EF9E",
    "kerbalMass": "00000000",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -842,8 +758,8 @@
   {
    "part": "mk3Cockpit.Shuttle",
    "kerbals": "c",
-   "prefabMass": "40547AE1",
-   "mass": "405A7EFA",
+   "prefabMass": "4047EF9E",
+   "mass": "404DF3B7",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -851,8 +767,8 @@
   {
    "part": "mk3Cockpit.Shuttle",
    "kerbals": "cccc",
-   "prefabMass": "40547AE1",
-   "mass": "406C8B44",
+   "prefabMass": "4047EF9E",
+   "mass": "40600001",
    "kerbalMass": "3E3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3E48B439"
@@ -860,8 +776,8 @@
   {
    "part": "mk3Cockpit.Shuttle",
    "kerbals": "ccct",
-   "prefabMass": "40547AE1",
-   "mass": "40696873",
+   "prefabMass": "4047EF9E",
+   "mass": "405CDD30",
    "kerbalMass": "3E3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3E16872B"
@@ -869,8 +785,8 @@
   {
    "part": "mk3Cockpit.Shuttle",
    "kerbals": "t",
-   "prefabMass": "40547AE1",
-   "mass": "40575C29",
+   "prefabMass": "4047EF9E",
+   "mass": "404AD0E6",
    "kerbalMass": "3D3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "00000000"
@@ -878,8 +794,8 @@
   {
    "part": "mk3Cockpit.Shuttle",
    "kerbals": "tttc",
-   "prefabMass": "40547AE1",
-   "mass": "406322D1",
+   "prefabMass": "4047EF9E",
+   "mass": "4056978E",
    "kerbalMass": "3E3851EC",
    "kerbalResourceMass": "00000000",
    "inventoryMass": "3D48B439"
@@ -972,8 +888,8 @@
    "parts": [
     {
      "part": "mk1pod.v2",
-     "mass": "3F4147AE",
-     "rbMass": "3F4B851F"
+     "mass": "3F34BC6B",
+     "rbMass": "3F3EF9DC"
     },
     {
      "part": "parachuteSingle",
@@ -1011,11 +927,11 @@
      "rbMass": "3C23D70A"
     }
    ],
-   "totalMass": 2.5250000189989805,
+   "totalMass": 2.476000053808093,
    "centerOfMass": [
-    -4.575407262833377e-11,
-    -0.6679391976114853,
-    -7.55481656143325e-10
+    -4.6659544323571244e-11,
+    -0.6811576938640419,
+    -7.704326149675958e-10
    ]
   },
   {
@@ -1023,8 +939,8 @@
    "parts": [
     {
      "part": "mk1pod.v2",
-     "mass": "3F595811",
-     "rbMass": "3F639582"
+     "mass": "3F4CCCCE",
+     "rbMass": "3F570A3F"
     },
     {
      "part": "parachuteSingle",
@@ -1062,11 +978,11 @@
      "rbMass": "3C23D70A"
     }
    ],
-   "totalMass": 2.6190000604838133,
+   "totalMass": 2.570000095292926,
    "centerOfMass": [
-    -4.411188682236288e-11,
-    -0.6439658066856269,
-    -7.283662283546812e-10
+    -4.495292995024408e-11,
+    -0.6562437447952443,
+    -7.422533561804603e-10
    ]
   }
  ]

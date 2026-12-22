@@ -12,6 +12,8 @@
 //                       contacts first, so a part sliding from one terrain quad to the next never reads as airborne for a moment).
 //                       Several world steps in one FixedUpdate (WP-29c's physics-warp substeps): every step's Enter / Exit in step order,
 //                       OnCollisionStay once per pair (PhysicsWorld::TakeContactEventLog).
+//                       A step that also breaks joints: the parts are looked up before the breaks rebind the vessels (BindContacts), the
+//                       messages follow the OnJointBreak ones.
 //   static colliders    every static body of the world is a collider with a GameObject: layer (15 Local Scenery for terrain and KSC, the
 //                       default), tag ("Untagged", or LaunchPad / Runway ... of KSC objects: Vessel.SetLandedAt), name, a PQ (terrain
 //                       quad: the body), CrashObjectName. RegisterStatic / RegisterStaticRange; TerrainColliders hosted per body register
@@ -40,6 +42,7 @@
 #include <memory>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "ksp/physics/collision.hpp"
@@ -149,6 +152,19 @@ public:
     std::function<void(const Vector3f& position, float power)> splashFx;
 
 private:
+    // One side of a contact, taken from the binding of the step that reported it
+    struct ContactSide {
+        Part* part = nullptr;        // the collider's part; null: a static collider or a physical object
+        bool bound = false;          // the body is a vessel's
+        Vector3d arm;                // from the body's centre of mass to the one of the part's rigidbody
+        bool hasRigidbody = false;
+        float rigidbodyMass = 0.0f;
+    };
+    // The contact events of one world step, not dispatched yet, with both sides of each (Exit: PairMemory has the parts)
+    struct PendingStep {
+        std::vector<PhysicsWorld::ContactEvent> events;
+        std::vector<std::pair<ContactSide, ContactSide>> sides;
+    };
     struct PairMemory {
         Part* colliderPart1 = nullptr;
         Part* colliderPart2 = nullptr;   // null for a static collider
@@ -170,10 +186,13 @@ private:
     VesselPhysics* BindingOf(const Vessel& v) const;
     VesselPhysics* BindingOfBody(BodyId body, int& cluster) const;
     Vector3d PartRbVelocity(VesselPhysics& vp, Part& part) const;  // physics-frame velocity of the part's rb (centre of mass)
-    UnityEngine::Collision MakeCollision(const PhysicsWorld::ContactEvent& e, bool mirrored, Part* thisColliderPart, Part* otherColliderPart,
-                            VesselPhysics* vp1, VesselPhysics* vp2) const;
+    ContactSide SideOf(VesselPhysics* vp, Part* part, const Vector3d& eventCom) const;
+    UnityEngine::Collision MakeCollision(const PhysicsWorld::ContactEvent& e, bool mirrored, const ContactSide& self, const ContactSide& other) const;
+    // Takes the world's undispatched events and finds their parts. Before the messages, and before a step's joint breaks: these rebind the
+    // vessels, and the bodies the events name are gone then (VesselPhysicsHost::beforeBreaks).
+    void BindContacts();
     void DispatchContacts();
-    void DispatchPass(const std::vector<PhysicsWorld::ContactEvent>& events, PhysicsWorld::ContactEvent::Kind pass, size_t step,
+    void DispatchPass(const PendingStep& pending, PhysicsWorld::ContactEvent::Kind pass, size_t step,
                       const std::map<std::tuple<BodyId, uint32_t, BodyId, uint64_t>, size_t>& lastStay);
     void UpdateAnchors(float dt);
     PartBuoyancy::Env BuoyancyEnv();
@@ -193,6 +212,7 @@ private:
     std::vector<StaticRange> ranges_;
     StaticColliderInfo defaultInfo_;
     std::map<std::tuple<BodyId, uint32_t, BodyId, uint64_t>, PairMemory> pairs_;
+    std::vector<PendingStep> pending_;
     std::map<const Part*, std::pair<uint32_t, std::unique_ptr<PartBuoyancy>>> buoyancy_;   // keyed by part, with its flightID
     std::map<const Part*, std::pair<uint32_t, std::unique_ptr<CollisionEnhancer>>> enhancers_;
     std::map<const Vessel*, Anchor> anchors_;
