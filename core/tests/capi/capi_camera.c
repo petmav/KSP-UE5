@@ -308,7 +308,8 @@ int main(int argc, char** argv) {
     ci = info_of(sim);
     CHECK(ci.camera_manager_mode == KSPCORE_CAMERA_MANAGER_FLIGHT && ci.map_enabled == 0);
     CHECK(s->camera.valid == 1 && s->camera.map_valid == 0);
-    for (k = 0; k < 60; ++k) s = step(sim, 0, 0, 0.0f, 0.0f, 0.0f);
+    /* MapView.cs:634-636: leaving the map puts the camera at maxDistance and lets it close in on startDistance */
+    for (k = 0; k < 120; ++k) s = step(sim, 0, 0, 0.0f, 0.0f, 0.0f);
     ci = info_of(sim);
     check_flight_pose(s, &ci, 1e-3);
 

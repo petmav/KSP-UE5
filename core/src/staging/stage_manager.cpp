@@ -1158,8 +1158,10 @@ void StageManager::SortIcons(bool instant, Part* p, bool switchingVessels, bool 
         pendingSwitching_ = switchingVessels;
         pendingDeleteManual_ = deleteManualStages;
         coroutineFramesToWait_ = 2;
+        sortYieldFrame_ = host_->FrameCount();
     } else {
         coroutineFramesToWait_ = 2;
+        sortYieldFrame_ = host_->FrameCount();  // the running routine decrements from 2 in the next frame
     }
 }
 
@@ -1183,27 +1185,31 @@ void StageManager::SortIconsSequence(Part* p, bool switchingVessels, bool delete
 
 // one frame: the SortIcons coroutine (`for (cfw = frames; cfw >= 0; cfw--) yield`) and cooldownSeparation (:1308)
 void StageManager::Tick(double dt) {
-    if (cooldown_ > 0.0) {
+    const int frame = host_->FrameCount();
+    if (cooldown_ > 0.0 && (frame < 0 || frame != cooldownFrame_)) {
         cooldown_ -= dt;
         if (cooldown_ <= 0.0) {
             cooldown_ = 0.0;
             canSeparate_ = true;
         }
     }
-    if (sortRoutine_) {
-        coroutineFramesToWait_--;
-        if (coroutineFramesToWait_ < 0) {
-            Part* p = pendingPart_;
-            const bool sw = pendingSwitching_, dm = pendingDeleteManual_;
-            SortIconsSequence(p, sw, dm);
-            sortRoutine_ = false;
-        }
+    if (sortRoutine_ && (frame < 0 || frame != sortYieldFrame_)) AdvanceSort();
+}
+
+// :1150 one resume of the SortIcons coroutine
+void StageManager::AdvanceSort() {
+    coroutineFramesToWait_--;
+    if (coroutineFramesToWait_ < 0) {
+        Part* p = pendingPart_;
+        const bool sw = pendingSwitching_, dm = pendingDeleteManual_;
+        SortIconsSequence(p, sw, dm);
+        sortRoutine_ = false;
     }
 }
 
 void StageManager::FlushSort() {
     int guard = 0;
-    while (sortRoutine_ && guard++ < 1000) Tick();
+    while (sortRoutine_ && guard++ < 1000) AdvanceSort();
 }
 
 // :1193
@@ -1278,6 +1284,7 @@ void StageManager::ActivateStage(int stage) {
     sm->SetCurrentStage(stage);
     sm->canSeparate_ = false;
     sm->cooldown_ = StagingCooldownTimer();  // StartCoroutine(cooldownSeparation(PhysicsGlobals.StagingCooldownTimer))
+    sm->cooldownFrame_ = sm->host_->FrameCount();
     sm->SortIcons(true);
     activeVessel->updateResourcesOnEvent = true;
     activeVessel->UpdateResourceSetsIfDirty();

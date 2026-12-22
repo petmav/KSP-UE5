@@ -245,6 +245,7 @@ void ProtoPartSnapshot::ConfigurePart(Vessel* vesselRef, Part& partToConfigure, 
     // reference transform: the model's transform by name (FindModelTransform), else the part's own transform
     partToConfigure.SetReferenceTransformName(refTransformName.empty() ? partToConfigure.gameObjectName : refTransformName);
     partToConfigure.protoModuleCrew = protoModuleCrew;
+    for (const auto& crew : partToConfigure.protoModuleCrew) crew->RegisterExperienceTraits(partToConfigure);  // ProtoPartSnapshot.cs:758
     partToConfigure.SetMirror(mirror);
     partToConfigure.fields.symMethod = static_cast<int32_t>(symMethod);
     if (partActions) partToConfigure.partActionsNode = partActions->CreateCopy();

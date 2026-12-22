@@ -83,6 +83,11 @@
 #include "ksp/physics/vessel_physics.hpp"
 #include "kspcore/kspcore_camera.h"
 #include "ksp/ui/hud_host.hpp"
+#include "ksp/career/game_variables.hpp"
+#include "ksp/career/upgradeables.hpp"
+#include "ksp/orbit/maneuver_node.hpp"
+#include "ksp/orbit/patched_conic_solver.hpp"
+#include "ksp/vessel/delta_v.hpp"
 
 namespace ksp::host {
 
@@ -161,6 +166,11 @@ private:
     uint32_t mouseHeld_ = 0, mouseDown_ = 0, mouseUp_ = 0;
     Vector3f mouse_;
     std::u16string text_;
+};
+
+// The flight scene's staging host: StageManager's waits are counted in the player loop's frames
+struct FrameStagingHost final : FlightStagingHost {
+    int FrameCount() const override { return Time::frameCount; }
 };
 
 // ---- engine models (host glue: the model reader's answer to Part.FindModelTransforms) -----------------------------------------------
@@ -408,9 +418,17 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
     FlightInputHandler fih;
-    FlightStagingHost stagingHost;
+    FrameStagingHost stagingHost;
     std::unique_ptr<StageManager> stageManager;
     std::unique_ptr<QuickSaveLoad> quickSave;
+    // the active vessel's flight-UI components (Vessel.Start: VesselDeltaV; MakeActive: PatchedConicSolver) and the SAS button column
+    std::unique_ptr<VesselDeltaV> deltaV;
+    std::unique_ptr<PatchedConicSolver> solver;
+    Vessel* componentVessel = nullptr;
+    std::unique_ptr<ksp::ui::VesselAutopilotUI> sasUi;
+    void AttachVesselComponents(Vessel& v);
+    void DetachVesselComponents();
+    void SyncVesselComponents();
     std::unique_ptr<FlightDriver> driver;
     std::unique_ptr<TerrainSphere> sphere;
     PQS cityPqs;
@@ -430,6 +448,14 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<PlanetariumCamera> mapCamera;
     std::vector<std::unique_ptr<MapObject>> mapObjects;
     std::vector<std::string> mapNames;  // kspcore_camera_map_targets
+    // MapView's state across enter / exit (MapView.cs:69-75); Start's flight branch sets it (:296-304)
+    float mapCamDistance = 0.0f, mapCamHdg = 0.0f, mapCamPitch = 0.0f;
+    int mapCamFocus = 0;
+    bool MapShown() const { return cameraManager.currentCameraMode == CameraManager::CameraMode::Map; }
+    bool CanUseMap() const;
+    void UpdateMapView();
+    void EnterMapView();
+    void ExitMapView();
     void StartCameras();
     void StopCameras();
     void SyncMapObjects();
@@ -641,6 +667,9 @@ GameHost::Impl::Flight::~Flight() {
     // scene end (STATUS.md WP-20g host contract): the cameras (they hold the vessels' callbacks), the vessels, then the scenery / wheel /
     // servo hosts, then the bubble (Uninstall)
     StopCameras();
+    DetachVesselComponents();
+    sasUi.reset();
+    DeltaVGlobals::homeBody = nullptr;
     if (driver) {
         HighLogic::Scheduler().StopAllCoroutines(driver->owner);
         driver->OnDestroy();
@@ -904,6 +933,10 @@ void GameHost::Impl::Flight::Awake() {
         im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, message.c_str(), d, 1);
     };
     quickSave->start();
+    // DeltaVGlobals (InitDeltaVGlobal, DeltaVGlobals.cs:93-112, and Start :78): the home body the flight calculations read
+    DeltaVGlobals::homeBody = &kerbin;
+    DeltaVGlobals::_doStockSimulations = DeltaVGameSettings::DELTAV_CALCULATIONS_ENABLED;
+    sasUi = std::make_unique<ksp::ui::VesselAutopilotUI>();
     // FlightDriver.Start's focus on a resumed vessel; a new launch: the spawned vessel is the active one
     Vessel* active = !owned.empty() ? owned.front().get() : (FlightGlobals::ActiveVessel != nullptr ? FlightGlobals::ActiveVessel : nullptr);
     if (active == nullptr && !FlightGlobals::Vessels.empty()) active = FlightGlobals::Vessels.front();
@@ -920,9 +953,8 @@ void GameHost::Impl::Flight::Awake() {
     if (!owned.empty()) {
         active->ResumeStaging();  // Vessel.cs:2140: UpdateStageability(false, false) + CreateIcon
         StageManager::BeginFlight();
-        stageManager->FlushSort();
     }
-    (void)kerbin;
+    AttachVesselComponents(*active);
     Vessel::env.timeSinceLevelLoad = 0.0f;  // Time.timeSinceLevelLoad
     StartCameras();
 }
@@ -991,6 +1023,11 @@ void GameHost::Impl::Flight::StartCameras() {
     FlightGlobals::env.flightCameraSetTarget = [](Vessel* v) {
         if (v != nullptr) FlightCamera::SetTarget(v);
     };
+    CameraManager::env.canUseMap = [this] { return CanUseMap(); };
+    CameraManager::env.postScreenMessage = [this](const std::string& message, float duration) {
+        const double d[1] = {static_cast<double>(duration)};
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, message.c_str(), d, 1);
+    };
     cameraManager.Awake();
     cameraManager.Start();
     // the map: one MapObject per body (CelestialBody.MapObject) and per vessel (Vessel.mapObject), PlanetariumCamera's target list
@@ -998,6 +1035,7 @@ void GameHost::Impl::Flight::StartCameras() {
     pe.universalTime = [] { return Planetarium::GetUniversalTime(); };
     pe.activeVesselMapObject = [this] { return MapObjectOf(FlightGlobals::ActiveVessel); };
     pe.homeBodyMapObject = [this] { return MapObjectOf(&im.Kerbin()); };
+    pe.pointerOverUI = [this] { return im.uiHover; };
     PlanetariumCamera::env = pe;
     mapCamera = std::make_unique<PlanetariumCamera>();
     mapCamera->Awake();
@@ -1015,6 +1053,12 @@ void GameHost::Impl::Flight::StartCameras() {
     mapCamera->target = mapCamera->initialTarget;
     mapCamera->Start();
     mapCamera->Deactivate();  // MapView is not shown at flight start: the behaviour waits for MapView.EnterMapView
+    // MapView.cs:296-304 (Start, flight scene)
+    Vessel* av = FlightGlobals::ActiveVessel;
+    mapCamDistance = mapCamera->startDistance;
+    mapCamHdg = f32store((0.0f - (static_cast<float>(FlightGlobals::ship_longitude()) + 90.0f)) * (static_cast<float>(3.141592653589793) / 180.0f));
+    mapCamPitch = 0.5f;
+    mapCamFocus = static_cast<int>(std::find(mapCamera->targets.begin(), mapCamera->targets.end(), MapObjectOf(av)) - mapCamera->targets.begin());
     // the target readout (PlanetariumCamera.SetTarget) reaches the shell from here on (Start's focus on the active vessel is silent here)
     PlanetariumCamera::env.postScreenMessage = [this](const std::string& message, float duration) {
         const double d[1] = {static_cast<double>(duration)};
@@ -1022,7 +1066,106 @@ void GameHost::Impl::Flight::StartCameras() {
     };
 }
 
+namespace {
+constexpr int kDeltaVOwner = 0x44560001;  // the coroutine owner of the flight VesselDeltaV
+}
+
+// Vessel.cs:1767 / :1809 (VesselDeltaV.Create) and :2054 (MakeActive: AttachPatchedConicsSolver, :2280). KSP gives every vessel a
+// VesselDeltaV; only the active vessel's computes (VesselDeltaV.cs:251), so the host makes that one.
+void GameHost::Impl::Flight::AttachVesselComponents(Vessel& v) {
+    componentVessel = &v;
+    deltaV = VesselDeltaV::Create(&v);
+    deltaV->StartFlight();
+    ksp::ui::Sources().deltaV = deltaV.get();
+    // Vessel.cs:2338 patchedConicsUnlocked
+    const bool unlocked = ScenarioUpgradeableFacilities::Instance == nullptr ||
+                          GameVariables::Instance->GetOrbitDisplayMode(ScenarioUpgradeableFacilities::GetFacilityLevel(
+                              SpaceCenterFacility::TrackingStation)) == GameVariables::OrbitDisplayMode::PatchedConics;
+    if (!unlocked || v.orbitDriver == nullptr) return;
+    solver = std::make_unique<PatchedConicSolver>(*v.orbitDriver);
+    v.patchedConicSolver = solver.get();
+    v.set_PatchedConicsAttached(true);
+    solver->Load(v.flightPlanNode);
+}
+
+void GameHost::Impl::Flight::DetachVesselComponents() {
+    ksp::ui::Sources().deltaV = nullptr;
+    if (deltaV) HighLogic::Scheduler().StopAllCoroutines(kDeltaVOwner);
+    deltaV.reset();
+    bool alive = false;
+    for (Vessel* v : FlightGlobals::Vessels) alive = alive || v == componentVessel;
+    if (alive && solver) {
+        componentVessel->patchedConicSolver = nullptr;
+        componentVessel->set_PatchedConicsAttached(false);
+    }
+    solver.reset();
+    componentVessel = nullptr;
+}
+
+// a vessel switch or the loss of the active vessel moves the components
+void GameHost::Impl::Flight::SyncVesselComponents() {
+    Vessel* active = FlightGlobals::ActiveVessel;
+    if (active == componentVessel) return;
+    DetachVesselComponents();
+    if (active != nullptr && active->loaded) AttachVesselComponents(*active);
+}
+
+bool GameHost::Impl::Flight::CanUseMap() const {
+    Game* game = HighLogic::CurrentGame();
+    return game == nullptr || game->Parameters->Flight.CanUseMap;
+}
+
+// MapView.cs:352-378 (Update): the key, its input lock and the game parameter
+void GameHost::Impl::Flight::UpdateMapView() {
+    if (!camera || !mapCamera) return;
+    if (!GameSettings::MAP_VIEW_TOGGLE->GetKeyDown() || !InputLockManager::IsUnlocked(ControlTypes::MAP_TOGGLE)) return;
+    if (HighLogic::CurrentGame() == nullptr) return;
+    if (!CanUseMap()) {
+        const double d[1] = {5.0};
+        const std::string message = KSP::Localization::Localizer::Format("#autoLOC_7003264");
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, message.c_str(), d, 1);
+        return;
+    }
+    if (!MapShown())
+        EnterMapView();
+    else
+        ExitMapView();
+}
+
+// MapView.cs:530-585 (enterMapView), the camera and input-lock part; the orbit renderers are the views of kspcore_view.h
+void GameHost::Impl::Flight::EnterMapView() {
+    if (!camera || !mapCamera || MapShown()) return;
+    cameraManager.SetCameraMap();  // refuses (with KSP's message) when the game parameters do not allow the map
+    if (!MapShown()) return;
+    mapCamera->Activate();
+    InputLockManager::SetControlLock(ControlTypes::MAPVIEW, "MapView");
+    mapCamera->camHdg = mapCamHdg;
+    mapCamera->camPitch = mapCamPitch;
+    mapCamera->SetTarget(mapCamFocus);
+    mapCamera->SetDistance(mapCamDistance);
+    camera->SetDistance(f32store(fx(mapCamDistance) * fx(6000.0f)));  // ScaledSpace.ScaleFactor
+    events::GameEvents::OnMapEntered.Fire();
+}
+
+// MapView.cs:595-660 (exitMapView)
+void GameHost::Impl::Flight::ExitMapView() {
+    if (!camera || !mapCamera || !MapShown()) return;
+    events::GameEvents::OnMapExited.Fire();
+    mapCamera->Deactivate();
+    mapCamDistance = mapCamera->Distance();
+    mapCamHdg = mapCamera->camHdg;
+    mapCamPitch = mapCamera->camPitch;
+    mapCamFocus = static_cast<int>(std::find(mapCamera->targets.begin(), mapCamera->targets.end(), mapCamera->target) - mapCamera->targets.begin());
+    cameraManager.SetCameraFlight();  // CameraManager.PreviousCameraMode: IVA is WP-34's, so the previous mode is the flight camera
+    camera->setModeImmediate(camera->mode);
+    camera->SetDistanceImmediate(camera->maxDistance);
+    camera->SetDistance(camera->startDistance);
+    camera->AdjustDistanceToFit(FlightGlobals::ActiveVessel);
+    InputLockManager::RemoveControlLock("MapView");  // :651
+}
+
 void GameHost::Impl::Flight::StopCameras() {
+    InputLockManager::RemoveControlLock("MapView");  // MapView.cs:443 (OnDestroy)
     if (mapCamera) mapCamera.reset();
     mapObjects.clear();
     cameraManager.OnDestroy();
@@ -1080,6 +1223,7 @@ void GameHost::Impl::Flight::FixedUpdateScript() {
     im.planetarium.FixedUpdate();
     tw.FixedUpdate();  // TimeWarp.FixedUpdate (:405), trace seq 19
     bubble->FixedUpdate();
+    if (deltaV) deltaV->FlightFixedUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:234
     ++im.fixedSteps;
     ++im.fixedStepsLast;
 }
@@ -1111,21 +1255,31 @@ void GameHost::Impl::Flight::UpdateScript() {
     tw.Update();
     // FlightInputHandler.Update (:145: the key toggles); the bubble runs FixedUpdate itself
     fih.Update();
+    UpdateMapView();         // MapView.Update (MapView.cs:352): MAP_VIEW_TOGGLE
     cameraManager.Update();  // CameraManager.Update (CameraManager.cs:62): CAMERA_MODE / CAMERA_NEXT
     if (quickSave) {
         quickSave->Update();
         quickSave->RunDelayedCalls(Time::time);
     }
     bubble->Update();
+    SyncVesselComponents();
+    if (solver) {
+        solver->StartMoveNext();  // PatchedConicSolver.Start: one maneuver node of the loaded flight plan per frame
+        solver->Update();         // PatchedConicSolver.cs:137
+    }
+    if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
     models->Update();
     UpdateTerrain();
     Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
+    // the same pass: StageManager's SortIconsSequence and cooldownSeparation (StageManager.cs:1150, :1308)
+    if (stageManager) stageManager->Tick(static_cast<double>(Time::deltaTime));
     models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
 }
 
 void GameHost::Impl::Flight::LateUpdateScript() {
     bubble->LateUpdate();
     models->LateUpdate();
+    if (sasUi && FlightGlobals::ActiveVessel != nullptr) sasUi->LateUpdate(*FlightGlobals::ActiveVessel);  // VesselAutopilotUI.cs:50
     // the camera controllers' LateUpdate (DESIGN 1.3: after pack / unpack): FlightCamera, then PlanetariumCamera on the map objects'
     // poses of this frame
     if (camera) camera->LateUpdate();
@@ -1214,16 +1368,8 @@ void GameHost::Impl::ApplyCommands() {
                 HighLogic::LoadScene(static_cast<GameScenes>(c.i0));
                 break;
             case KSPCORE_CMD_MAP_VIEW:
-                // MapView.EnterMapView / ExitMapView: CameraManager.SetCameraMap + PlanetariumCamera.Activate, and back
-                if (flight && flight->camera) {
-                    if (c.i0 != 0 && flight->cameraManager.currentCameraMode != CameraManager::CameraMode::Map) {
-                        flight->cameraManager.SetCameraMap();
-                        if (flight->cameraManager.currentCameraMode == CameraManager::CameraMode::Map) flight->mapCamera->Activate();
-                    } else if (c.i0 == 0 && flight->cameraManager.currentCameraMode == CameraManager::CameraMode::Map) {
-                        flight->mapCamera->Deactivate();
-                        flight->cameraManager.SetCameraFlight();
-                    }
-                }
+                // MapView.EnterMapView / ExitMapView (MapView.cs:507, :522); the MAP_VIEW_TOGGLE key is read by core (UpdateMapView)
+                if (flight) c.i0 != 0 ? flight->EnterMapView() : flight->ExitMapView();
                 break;
             case KSPCORE_CMD_CAMERA_SET_MODE:
                 if (flight && flight->camera && c.i0 >= 0 && c.i0 <= 4) {
@@ -1272,9 +1418,30 @@ void GameHost::Impl::ApplyCommands() {
                         flight->mapCamera->SetTarget(c.i0);
                 }
                 break;
+            case KSPCORE_CMD_SAS_MODE:
+                // the click on the mode button (VesselAutopilotUI.cs:158); a button the pointer cannot reach does nothing
+                if (flight && flight->sasUi && av != nullptr && flight->sasUi->Clickable(c.i0)) flight->sasUi->OnClickButton(*av, c.i0);
+                break;
+            case KSPCORE_CMD_MANEUVER_ADD:
+                if (flight && flight->solver) flight->solver->AddManeuverNode(c.d0);
+                break;
+            case KSPCORE_CMD_MANEUVER_SET_DV:
+                if (flight && flight->solver && c.i0 >= 0 && c.i0 < static_cast<int>(flight->solver->maneuverNodes.size()) && c.i1 >= 0 && c.i1 < 3) {
+                    const std::shared_ptr<ManeuverNode> node = flight->solver->maneuverNodes[static_cast<size_t>(c.i0)];
+                    Vector3d dv = node->DeltaV;
+                    (c.i1 == 0 ? dv.x : c.i1 == 1 ? dv.y : dv.z) = c.d0;
+                    node->OnGizmoUpdated(dv, node->UT);
+                }
+                break;
+            case KSPCORE_CMD_MANEUVER_REMOVE:
+                if (flight && flight->solver && c.i0 >= 0 && c.i0 < static_cast<int>(flight->solver->maneuverNodes.size())) {
+                    const std::shared_ptr<ManeuverNode> node = flight->solver->maneuverNodes[static_cast<size_t>(c.i0)];
+                    node->RemoveSelf();
+                }
+                break;
             default:
                 ksp::ui::HostCommand(c.kind, c.i0);  // kspcore_view.h (WP-UE-04)
-                break;  // KSPCORE_CMD_SAS_MODE, SET_ACTIVE_VESSEL, PART_EVENT: later packages
+                break;  // KSPCORE_CMD_SET_ACTIVE_VESSEL, PART_EVENT: later packages
         }
     }
     commandText.clear();
@@ -1751,8 +1918,8 @@ void GameHost::SetInput(const kspcore_input_frame& in) {
     InputEnvironment::realtimeSinceStartup = in.real_time_since_startup;
     if (impl_->flight) {
         impl_->flight->fih.OnApplicationFocus(impl_->hasFocus);
-        if (in.ui_hover_lock != 0) InputLockManager::SetControlLock(ControlTypes::ALL_SHIP_CONTROLS, "KspUiHover");
-        else InputLockManager::RemoveControlLock("KspUiHover");
+        // ui_hover_lock sets no InputLockManager lock: no panel of KSP's flight UI locks controls while the pointer rests on it. It is
+        // EventSystem.current.IsPointerOverGameObject(), which the cameras read (FlightCamera.cs:587, PlanetariumCamera.cs:212, :248)
     }
 }
 
