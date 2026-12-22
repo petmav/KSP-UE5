@@ -12,6 +12,8 @@
 #include "KspHud.h"
 #include "KspHudAssets.h"
 #include "KspInputDevice.h"
+#include "KspEffectsView.h"
+#include "KspFx.h"
 #include "KspPartAssets.h"
 #include "KspShell.h"
 #include "KspSkyView.h"
@@ -206,6 +208,12 @@ void UKspSimSubsystem::StopSim()
 		Sky->Clear();
 		Sky = nullptr;
 	}
+	if (Effects)
+	{
+		UE_LOG(LogKspShell, Log, TEXT("effects: %d missing asset(s), %d one-shot(s)"), Effects->GetMissingCount(), Effects->GetOneShotCount());
+		Effects->Reset();
+		Effects = nullptr;
+	}
 	Sim.Reset();
 	UE_LOG(LogKspShell, Log, TEXT("sim stopped: %lld frames, core %.3f ms per frame, render anchor moved %d time(s), %.3f ms in the frames it moved"), FrameCount,
 		FrameCount > 0 ? 1000.0 * CoreSeconds / double(FrameCount) : 0.0, Anchor.MoveCount, 1000.0 * ReanchorSeconds);
@@ -260,6 +268,7 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 			}
 		}
 	}
+	FrameDt = float(DtReal);
 	const double T0 = FPlatformTime::Seconds();
 	FKspInputFrame Input;
 	if (InputSource ? InputSource(Input) : DefaultInput(Input))
@@ -303,6 +312,10 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 		{
 			Sky->Clear();
 			Sky = nullptr;
+		}
+		if (Effects)
+		{
+			Effects->Reset();
 		}
 		if (!Sim->SceneLoaded(RequestedScene))
 		{
@@ -369,6 +382,7 @@ void UKspSimSubsystem::Place()
 	UpdateCamera();
 	if (bPresent)
 	{
+		UpdateEffects();
 		UpdateHud();
 	}
 	if (bMoved && Active)
@@ -656,6 +670,69 @@ void UKspSimSubsystem::DestroyPartActors()
 	PartActors.Reset();
 	PartInstances.Reset();
 	PartsWithoutModel.Reset();
+}
+
+void UKspSimSubsystem::UpdateEffects()
+{
+	if (!PartAssets)
+	{
+		return;
+	}
+	if (!Effects)
+	{
+		Effects = NewObject<UKspEffectsView>(this);
+	}
+	FKspFxFrame Fx;
+	Sim->ReadFx(Fx);
+	const FKspCameraState& View = Sim->Camera();
+	const FKspVesselState* Active = Sim->ActiveVessel();
+	FKspEffectsFrame Frame;
+	Frame.Dt = FrameDt;
+	Frame.bPaused = Sim->FrameState().bPaused;
+	Frame.bHidden = View.bValid && View.bMapValid;
+	Frame.Origin = Anchor.Origin;
+	Frame.VesselCom = Active ? Active->Com : FVector::ZeroVector;
+	Frame.FrameChangeSerial = Sim->FrameState().FrameChangeSerial;
+	if (View.bValid)
+	{
+		Frame.Camera = FTransform(View.Rotation, Anchor.ToWorld(View.Position));
+		Frame.VerticalFovDegrees = View.VerticalFov;
+	}
+	auto FindNode = [this](uint32 PartId, int32 Node, FTransform& OutWorld, bool& bOutShown)
+	{
+		const FKspPartInstance* Instance = PartInstances.Find(PartId);
+		if (!Instance || !Instance->Root.IsValid())
+		{
+			return false;
+		}
+		bOutShown = true;
+		// a node that draws nothing has no component (an engine's thrustTransform): its transform is composed from the nearest one
+		// above it that has, with core's state of the nodes between
+		FTransform Below = FTransform::Identity;
+		for (int32 N = Node; Instance->Nodes.IsValidIndex(N); N = Instance->Template->Nodes[N].Parent)
+		{
+			if (const USceneComponent* Component = Instance->Nodes[N].Get())
+			{
+				bOutShown = bOutShown && Component->IsVisible();
+				OutWorld = Below * Component->GetComponentTransform();
+				return true;
+			}
+			FTransform Local = Instance->Template->Nodes[N].Local;
+			for (const FKspNodeState& State : Sim->Nodes())
+			{
+				if (State.PartId == PartId && State.Node == N)
+				{
+					Local = FTransform(State.Local.GetRotation(), State.Local.GetLocation(), State.bHasScale ? State.Local.GetScale3D() : Local.GetScale3D());
+					bOutShown = bOutShown && !State.bHidden;
+					break;
+				}
+			}
+			Below = Below * Local;
+		}
+		OutWorld = Below * Instance->Root->GetComponentTransform();
+		return true;
+	};
+	Effects->Update(GetWorld(), Fx, Frame, *PartAssets, FindNode);
 }
 
 void UKspSimSubsystem::UpdateSky()

@@ -270,6 +270,22 @@ add_test(NAME capi.flight_slice
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft ${CMAKE_CURRENT_SOURCE_DIR}/data/c10_states.csv ${_slice_work}/final.hash)
 set_tests_properties(capi.flight_slice PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP slice_hash
                      ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-16b: the effects view (kspcore_fx.h) through a scripted Ariane 5 flight, pure C; its dump replayed against the independent Python
+# model of KSP's effect classes (tools/wpue16b/fx_reference.py, on tools/wpue16's): 0 ULP.
+add_executable(capi_fx capi/capi_fx.c)
+target_include_directories(capi_fx PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_fx PRIVATE kspcore)
+set(_fx_work ${CMAKE_CURRENT_BINARY_DIR}/capi_fx_work)
+file(MAKE_DIRECTORY ${_fx_work})
+add_test(NAME capi.fx
+         COMMAND capi_fx ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_fx_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Ariane 5.craft" ${_fx_work}/fx_dump.tsv)
+set_tests_properties(capi.fx PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP fx_dump ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+add_test(NAME capi.fx_reference COMMAND ${Python3_EXECUTABLE} -I
+         ${PROJECT_SOURCE_DIR}/tools/wpue16b/fx_reference.py --mirror ${KSP_GAMEDATA_ROOT} --dump ${_fx_work}/fx_dump.tsv)
+set_tests_properties(capi.fx_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED fx_dump)
+
 # WP-UE-03: the camera domain through the pure-C ABI (kspcore_camera.h, the snapshot's camera block): pose present and KSP's camera rules
 # (orbit, zoom, the V mode cycle, commands, the map camera) on PhysProf-M2 on the pad
 add_executable(capi_camera capi/capi_camera.c)

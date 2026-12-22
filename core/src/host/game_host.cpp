@@ -28,6 +28,7 @@
 #include "ksp/core/timing_manager.hpp"
 #include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/host/fx_host.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 #include "ksp/input/game_settings.hpp"
@@ -416,6 +417,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<OrbitPhysicsManager> opm;
     std::unique_ptr<EngineModels> engines;
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
+    std::unique_ptr<FxHost> fx;                         // WP-UE-16b: effects (before `models` in destruction order)
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
     FlightInputHandler fih;
     FrameStagingHost stagingHost;
@@ -760,6 +762,7 @@ void GameHost::Impl::Flight::Compose() {
     models = std::make_unique<PartModelHost>(
         [](const Part& p) { return p.partInfo != nullptr ? GameProcess::Prototype(GameProcess::ModelId(p.partInfo->name)) : nullptr; }, bubble.get());
     models->Install();
+    fx = std::make_unique<FxHost>(*models, ProcessGameData());  // WP-UE-16b
     WheelPhysicsOptions wo;
     wo.modelRig = [this](const Part& p) { return models->FreshRig(p); };
     wo.liveRig = [this](Part& p) { return models->LiveRig(p); };
@@ -877,7 +880,9 @@ void GameHost::Impl::Flight::EnterScene(Vessel& v) {
     }
     if (std::find(FlightGlobals::Vessels.begin(), FlightGlobals::Vessels.end(), &v) == FlightGlobals::Vessels.end()) FlightGlobals::AddVessel(&v);
     FlightGlobals::SortVessel(&v, true);
+    fx->BeginParts(v);
     StartVesselInFlight(v);
+    fx->InitializeParts(v);
     v.UpdateResourceSets();
     v.CoMD = Vector3d(v.vesselTransform.position) + QuaternionD(v.vesselTransform.rotation) * Vector3d(v.localCoM);
     v.orbitDriver->Start();
@@ -1269,6 +1274,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     }
     if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
     models->Update();
+    fx->Update(Time::deltaTime, im.unscaledDeltaTime);  // WP-UE-16b: the effect components' Update
     UpdateTerrain();
     Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
     // the same pass: StageManager's SortIconsSequence and cooldownSeparation (StageManager.cs:1150, :1308)
@@ -1483,6 +1489,7 @@ void GameHost::Impl::BuildSnapshot() {
     parts.clear();
     nodes.clear();
     nodeDetails.clear();
+    if (flight && flight->fx) flight->fx->Collect();
     quadsAdded.clear();
     quadsRemoved.clear();
 
@@ -1961,6 +1968,11 @@ bool GameHost::Frame(double dtReal) {
 }
 
 const kspcore_snapshot_view& GameHost::Snapshot() { return impl_->snapshot; }
+
+const kspcore_fx_view& GameHost::Fx() {
+    static const kspcore_fx_view kNone{static_cast<uint32_t>(sizeof(kspcore_fx_view)), nullptr, 0, nullptr, 0, nullptr, 0};
+    return impl_->flight && impl_->flight->fx ? impl_->flight->fx->View() : kNone;
+}
 
 size_t GameHost::NodeDetails(const kspcore_node_detail** out) {
     if (out != nullptr) *out = impl_->nodeDetails.empty() ? nullptr : impl_->nodeDetails.data();

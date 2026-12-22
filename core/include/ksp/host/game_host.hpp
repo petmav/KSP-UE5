@@ -22,6 +22,7 @@
 
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_frame.h"
+#include "kspcore/kspcore_fx.h"
 #include "kspcore/kspcore_game.h"
 
 namespace ksp {
@@ -114,6 +115,7 @@ public:
     bool Frame(double dtReal);
     const kspcore_snapshot_view& Snapshot();
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
+    const kspcore_fx_view& Fx();                          // of that snapshot (kspcore_fx.h, WP-UE-16b)
     // the bubble's collider proxies of a loaded part (kspcore_part_collider_proxies)
     size_t PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity);
 

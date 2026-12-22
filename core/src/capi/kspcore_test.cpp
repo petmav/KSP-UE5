@@ -1,6 +1,10 @@
 // Test C ABI of kspcore (include/kspcore/kspcore_test.h): the physics scenario whose state hash the Unreal automation test
 // KspUe5.Bridge.JoltStep compares with its ctest twin (capi.jolt_step), the MXCSR probe of the bridge's FP guard, and the
 // Jolt configuration probe. Every entry point catches all C++ exceptions; nothing but C types crosses the boundary.
+#include "ksp/fx/effects.hpp"
+#include "ksp/fx/fx_group.hpp"
+#include "ksp/host/fx_host.hpp"
+#include "ksp/parts/part.hpp"
 #include "kspcore/kspcore_test.h"
 
 #include <cstdint>
@@ -111,3 +115,22 @@ const char* kspcore_test_jolt_config(void) {
 }
 
 }  // extern "C"
+
+void kspcore_test_fx_observe(kspcore_test_fx_call_fn fn, void* user) {
+    if (fn == nullptr) {
+        ksp::Part::effectCallHook = nullptr;
+        ksp::FXGroup::callHook = nullptr;
+        ksp::host::FxHost::traceHook = nullptr;
+        return;
+    }
+    ksp::Part::effectCallHook = [fn, user](ksp::Part& p, const std::string& name, bool hasPower, float power, int idx) {
+        fn(user, static_cast<uint32_t>(p.persistentId), 0, name.c_str(), name.c_str(), hasPower ? 1 : 0, power, 0.0f, idx);
+    };
+    ksp::FXGroup::callHook = [fn, user](ksp::FXGroup& g, const char* op, float a, float b) {
+        if (g.eventSink == nullptr || g.eventSink->hostPart == nullptr) return;
+        fn(user, static_cast<uint32_t>(g.eventSink->hostPart->persistentId), 1, g.name.c_str(), op, 1, a, b, -1);
+    };
+    ksp::host::FxHost::traceHook = [fn, user](ksp::Part& p, const char* what, float value) {
+        fn(user, static_cast<uint32_t>(p.persistentId), 2, "", what, 1, value, 0.0f, -1);
+    };
+}

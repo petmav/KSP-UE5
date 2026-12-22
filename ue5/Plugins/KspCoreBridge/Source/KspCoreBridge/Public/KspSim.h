@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 struct kspcore_sim;
+struct FKspFxFrame;
 struct FKspHudData;
 
 /**
@@ -351,6 +352,8 @@ public:
 	const FQuat& PlanetariumRotation() const { return PlanetariumView; }
 	/** Core's HUD view-models of the frame just run (KspView.h). Reading them does not change the simulation. */
 	void ReadHud(FKspHudData& Out) const;
+	/** The effects of the frame just run (KspFx.h). Reading them does not change the simulation. */
+	void ReadFx(FKspFxFrame& Out) const;
 	/** The snapshot's camera block. */
 	const FKspCameraState& Camera() const { return CameraView; }
 	/** CameraMouseLook.MouseLocked: the shell hides the cursor. */

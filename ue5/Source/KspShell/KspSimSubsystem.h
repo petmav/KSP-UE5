@@ -14,6 +14,7 @@ class AKspCamera;
 class FKspHudAssets;
 class FKspInputDevice;
 class SKspHud;
+class UKspEffectsView;
 class UKspPartAssets;
 class UKspSkyView;
 class UKspTerrainView;
@@ -95,6 +96,8 @@ public:
 	double GetNodeSeconds() const { return NodeSeconds; }
 	/** The terrain of the dominant body; null before the first quad arrives. */
 	const UKspTerrainView* GetTerrain() const { return Terrain; }
+	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
+	const UKspEffectsView* GetEffects() const { return Effects; }
 	/** The sky; null before the first presented frame. */
 	const UKspSkyView* GetSky() const { return Sky; }
 
@@ -130,6 +133,7 @@ private:
 	AActor* SpawnPartActor(const FKspPartState& Part);
 	void DestroyPartActors();
 	void UpdateSky();
+	void UpdateEffects();
 	void UpdateCamera();
 	void DrawMapOverlay();
 	void UpdateHud();
@@ -182,6 +186,13 @@ private:
 
 	/** Parts whose model draws nothing: shown as their collider proxies. */
 	TSet<uint32> PartsWithoutModel;
+
+	/** Plumes and sounds (WP-UE-16b). */
+	UPROPERTY(Transient)
+	TObjectPtr<UKspEffectsView> Effects;
+
+	/** The delta of the running frame, for the effects' own particle time. */
+	float FrameDt = 0.0f;
 
 	/** Scaled bodies, skybox, sunlight and atmosphere (WP-UE-12). */
 	UPROPERTY(Transient)

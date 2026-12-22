@@ -8,8 +8,8 @@
 //     lists, bone weights, bind poses), MeshRenderer / SkinnedMeshRenderer (shadow flags, material slots, bounds, bone names), the
 //     Materials chunk (shader name and every property: colour / vector / float / range / texture id + scale + offset; the
 //     version < 4 fixed table is translated into the same property list), the Textures chunk (file name, type), Light, Camera.
-//   * ParticleEmitter chunks are PARSED AND SKIPPED except their count and material slot (the shell maps the cfg's particle effects).
-// Not kept (parsed and dropped, listed in core/STATUS.md): the ParticleEmitter values, Mesh.RecalculateBounds (derived), the int
+//   * ParticleEmitter chunks (WP-UE-16b): every value (the effect models' emitters: EffectEnvironment::modelEmitter and the shell).
+// Not kept (parsed and dropped, listed in core/STATUS.md): Mesh.RecalculateBounds (derived), the int
 // after each animation keyframe (kept raw in AnimKey::unused), the second int of MeshStart (kept in RenderMesh::headerInt).
 //
 // Collider chunks (PartReader.cs line numbers):
@@ -193,7 +193,28 @@ struct CameraChunk {  // :970
     float fieldOfView = 0.0f, nearClipPlane = 0.0f, farClipPlane = 0.0f, depth = 0.0f;
 };
 
-struct ParticleEmitterChunk {  // :985: only the material slot is kept (the other ~70 values are parsed and dropped)
+struct ParticleEmitterChunk {  // :985 (WP-UE-16b: every value the chunk carries, with KSPParticleEmitter's names)
+    bool emit = false;
+    int32_t shape = 0;  // KSPParticleEmitter.EmissionShape
+    Vector3f shape3D{};
+    std::array<float, 2> shape2D{};
+    float shape1D = 0.0f;
+    std::array<float, 4> color{};
+    bool useWorldSpace = false;
+    float minSize = 0.0f, maxSize = 0.0f, minEnergy = 0.0f, maxEnergy = 0.0f;
+    int32_t minEmission = 0, maxEmission = 0;
+    Vector3f worldVelocity{}, localVelocity{}, rndVelocity{};
+    float emitterVelocityScale = 0.0f, angularVelocity = 0.0f, rndAngularVelocity = 0.0f;
+    bool rndRotation = false, doesAnimateColor = false;
+    std::array<std::array<float, 4>, 5> colorAnimation{};
+    Vector3f worldRotationAxis{}, localRotationAxis{};
+    float sizeGrow = 0.0f;
+    Vector3f rndForce{}, force{};
+    float damping = 0.0f;
+    bool castShadows = false, recieveShadows = false;
+    float lengthScale = 0.0f, velocityScale = 0.0f, maxParticleSize = 0.0f;
+    int32_t particleRenderMode = 0;  // the raw int (:1031: 3 Stretch, 4 HorizontalBillboard, 5 VerticalBillboard, else Billboard)
+    int32_t uvAnimationXTile = 0, uvAnimationYTile = 0, uvAnimationCycles = 0;
     int32_t materialSlot = 0;
 };
 

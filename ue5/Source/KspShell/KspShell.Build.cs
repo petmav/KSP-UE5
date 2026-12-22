@@ -10,6 +10,7 @@ public class KspShell : ModuleRules
 		// part meshes and textures are built at run time from the game's own files (KspPartAssets)
 		PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "StaticMeshDescription", "ImageCore", "ImageWrapper", "RenderCore", "RHI",
 			"ProceduralMeshComponent",
+			"VorbisAudioDecoder",   // the game's .ogg sounds (KspEffectsAudio)
 			"Json" });   // the extraction's descriptions (KspSkyAssets)
 		// ProceduralMeshComponent: terrain quads (KspTerrainView)
 		// headers sit next to their sources and are included by name, also from the KspUe5 tests

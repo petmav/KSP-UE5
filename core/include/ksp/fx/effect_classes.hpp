@@ -41,6 +41,9 @@ public:
     void OnGamePause() override;
     void OnGameUnpause() override;
     void Describe(EffectInstanceState& s) const override;
+    void CollectSources(std::vector<const AudioSourceState*>& out) const override {
+        for (const auto& src : rt_.sources) out.push_back(&src);
+    }
     void SetTime(float newTime);  // :150
     // AudioFX.SetSourceVolume (:227): source.volume = GameSettings.<channel>_VOLUME * volumeSet
     static void SetSourceVolume(AudioSourceState& source, float volumeSet, AudioChannel channel);
@@ -76,6 +79,9 @@ public:
     void OnGamePause() override;
     void OnGameUnpause() override;
     void Describe(EffectInstanceState& s) const override;
+    void CollectSources(std::vector<const AudioSourceState*>& out) const override {
+        if (rt_.src) out.push_back(&*rt_.src);
+    }
 
 private:
     struct Rt {
@@ -106,6 +112,9 @@ public:
     void OnGamePause() override;
     void OnGameUnpause() override;
     void Describe(EffectInstanceState& s) const override;
+    void CollectSources(std::vector<const AudioSourceState*>& out) const override {
+        for (const auto& src : rt_.sources) out.push_back(&src);
+    }
 
 private:
     struct Rt {
@@ -136,6 +145,10 @@ public:
     void OnGamePause() override;
     void OnGameUnpause() override;
     void Describe(EffectInstanceState& s) const override;
+    void CollectSources(std::vector<const AudioSourceState*>& out) const override {
+        if (rt_.source) out.push_back(&*rt_.source);
+    }
+    const std::string* TransformName() const override { return &transformName; }
 
 private:
     struct Rt {
@@ -172,6 +185,8 @@ public:
     void OnGamePause() override;
     void OnGameUnpause() override;
     void Describe(EffectInstanceState& s) const override;
+    void CollectSources(std::vector<const AudioSourceState*>& out) const override;
+    const std::string* TransformName() const override { return &transformName; }
 
     // the static Pool<PooledAudioSource> (tests reset it)
     void OnPooledSourceReleased();  // the onRelease closure (source = null)
@@ -208,6 +223,7 @@ public:
     void OnLoad(const ConfigNode& node) override;
     void OnSave(ConfigNode& node) const override;
     void Describe(EffectInstanceState& s) const override;
+    const std::string* TransformName() const override { return &transformName; }
 
 protected:
     struct Base {
@@ -235,6 +251,7 @@ public:
     void OnEvent() override;
     void OnEventPower(float power) override;
     void Describe(EffectInstanceState& s) const override;
+    const std::vector<EmitterState>* Emitters() const override { return &rt_.emitters; }
 
 private:
     using Rt = RtBase;
@@ -249,6 +266,7 @@ public:
     void OnEvent(int transformIdx) override;
     void OnEventPower(float power, int transformIdx) override;
     void Describe(EffectInstanceState& s) const override;
+    const std::vector<EmitterState>* Emitters() const override { return &rt_.emitters; }
 
 private:
     using Rt = RtBase;
@@ -270,6 +288,7 @@ public:
     void OnLoad(const ConfigNode& node) override;
     void OnSave(ConfigNode& node) const override;
     void Describe(EffectInstanceState& s) const override;
+    const std::string* TransformName() const override { return &transformName; }
 
 protected:
     struct RtBase {
@@ -292,6 +311,7 @@ public:
     void OnEvent() override;
     void OnEventPower(float power) override;
     void Describe(EffectInstanceState& s) const override;
+    const std::vector<EmitterState>* Emitters() const override { return &rt_.emitters; }
 
 private:
     using Rt = RtBase;
@@ -306,6 +326,7 @@ public:
     void OnEvent(int transformIdx) override;
     void OnEventPower(float power, int transformIdx) override;
     void Describe(EffectInstanceState& s) const override;
+    const std::vector<EmitterState>* Emitters() const override { return &rt_.emitters; }
 
 private:
     using Rt = RtBase;
