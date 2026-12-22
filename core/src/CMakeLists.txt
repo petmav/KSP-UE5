@@ -109,6 +109,7 @@ add_library(kspcore STATIC
     terrain/pqs_mods_color.cpp
     terrain/pqs_mods_land.cpp
     terrain/pqs_land_scatter.cpp
+    terrain/pqs_ocean.cpp
     terrain/pqs_prefab.cpp
     terrain/pqs_prefab_data.cpp
     terrain/pq.cpp
@@ -191,6 +192,8 @@ add_library(kspcore STATIC
     missions/mission_awards.cpp
     missions/mission_validator.cpp
     missions/mission.cpp
+    missions/mission_system.cpp
+    missions/mission_system_settings.cpp
     missions/mission_data.cpp
     missions/vessel_restrictions.cpp
     missions/vessel_situation.cpp

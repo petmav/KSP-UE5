@@ -81,6 +81,7 @@ un_tests.ps1`
 | 69. WP-19c flight registry close-out (branch `wp19c`, from main `839f2f5f`; number 69 because 68 (wp12d) and 70 (wp29e) are taken on other branches, the order may be fixed on merge) | done for the engine-agnostic part (see the WP-19c section; WP-19 at 1.0): QuickSaveLoad (save / load orchestration, keys, hold-to-load, the dialogs as seams), VesselRetrieval, FlightState() live capture and FlightState.Load, Game.Load / Start, FlightDriver.Start loading its cache, ProtoVessel.Clean / GetSituationString, the EVA part lookup, FlightGlobals' debug orbit setters, the navball block and the switch to an unloaded vessel (a new flight scene); FlightState / ProtoVessel shared as in the C#. Gated: physprofile quicksave -> quickload -> quicksave **byte-identical** through the flight scene, an independent Python reference of the rules (400 + 300 + 300 + 32 + 16 + 400 cases, all identical), flow scenarios, the WP-04 corpus unchanged. Excluded: the dialog objects, GameObject caches, the camera frame of reference, an editor context menu, the comet VFX |
 | 70. WP-29e wheel package leftovers: the stand-in sphere on the ground, colliders that follow the suspension, getLowestPoint wheel scan, the brake freeze, the animation rotations (branch `wp29e`, from main `839f2f5f`; number 70 because 68 (WP-12d) and 69 (WP-19c) are taken on other branches, the order may be fixed on merge) | done for the testable leftovers (see the WP-29e section; capture C11 stays blocked, WP-29 0.97): the Aeris 3A gear-up rests on its stand-in sphere on the real runway (sphere bottom -2.4 mm, pitch change 0.3571 deg vs 0.3585 predicted; the stand-in ends at Position >= TsubSys); the Transform writes of `VPWheelCollider.UpdateVisualWheel` are ported and the colliders under the suspension / caliper / wheel follow it in a Jolt mutable compound (130 cases / 2,040 poses vs an independent numpy reference, 0 mismatches; the LY bays have no such colliders); `PlacementPoints` follows the C# enumeration (inactive subtrees, roles by node name, VPWheelCollider radius), 246 points vs a float64 reference at 6.2e-7 m (Bug-E placement 11.2 cm lower, its rest numbers return to the WP-29d section, all gates unchanged); the brake freeze stays a cluster weld (evaluated); the 2,733 stored animation rotations are unit to 8.4e-8 (tag dropped); no tolerance touched |
 | 71. wpfix9 small core leftovers (branch `wpfix9`, from main `9bef14d2`, main `7cae56c3` merged) | items 1, 2, 3 (`.loadmeta` cache, SerenityContractDefs, CometVessel start-up), 4a (PartBuoyancy servoRb.drag) and 6 (input locks on the real InputLockManager) done; 4b (ApplyUpgradeNode), 4c (connectedMassScale) and 5 (negative-zero format) skipped with reasons; 7 done for FlightEVA / CrewTransfer / Kerbal (CrewHatchController and RetractableLadder not tested), which found and fixed a port bug in `FlightEVA.onGoForEVA` (velocity point); see the wpfix9 section | - | pass |
+| 72. WP-54d mission runtime rest (branch `wp54d`, from main `7679b187`) | MissionSystem, the PRELAUNCH branches of ContractSystem.ConstructShip and the scene branch of ActionCreateVessel.Fire ported; decisions gated against `tools/wp54d/ref54d.py`; SetupMissionGame, SetupFlight and the other file and scene parts gated in temp directories (3 porting bugs found and fixed there). See the WP-54d section |
 
 ## Test results (wp52b merged with origin/main incl. WP-12c, measured 2026-10-20: 49 / 49 ctest tests pass in a worktree, `kspcore_tests` 1,043 cases / 1,642,430 assertions; earlier: main 703e3d6d: all 50 ctest tests pass, measured 2026-10-14; the list below was written at 36 tests, since then added: unit shards, unit.random_order, robotics, wheels.*; all 36 ctest tests pass (35 in a worktree: `corpus.saves` registers only where decompiled/KSP-dev exists; WP-27 adds no ctest test, only 16 `unit` cases): Linux Clang/GCC and Windows MSVC in CI; WP-00L added libm.portable_vs_dll, WP-14 capture.vessel_state, WP-15 capture.resource_mass, WP-16 capture.staging_sequence, WP-18 capture.ship_construct, WP-21 golden.aero_forces, capture.aero_forces_mono, capture.aero_forces_vessel, WP-22 capture.atmosphere_thermal_offsets, capture.thermal_step, WP-23 golden.engine_thrust, capture.engine_deltav, WP-17 capture.deltav_stages, WP-31 data.roster_experience, WP-19a capture.vessel_rails)
 
@@ -9092,6 +9093,57 @@ The strut / fuel line models are not in the repository: the compound gate uses a
 - WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the changed `.cpp` files: no error (only the existing `part.hpp` unused-parameter warning).
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (7 older cite mismatches on unchanged lines).
 
+## WP-54d: MissionSystem, ActionCreateVessel scene branch, ConstructShip PRELAUNCH (branch `wp54d`, from main `7679b187`)
+
+Ported: `Runtime/MissionSystem.cs` (`src/missions/mission_system.cpp`: add / load / remove missions, SetupMissionGame, SetupFlight, ConstructShip, crew validation, UpdateMissions, OnLoad / OnSave, checkpoints, event handlers, camera locks, end messages); `MissionsUtils.GetFacilityLimit`; `Mission.SwitchActiveVessel`; `MissionSituation.startScene` / `startFacility`; the scene branch of `ActionCreateVessel.Fire`; `ContractSystem.cs:1264-1360` (`PlacePrelaunch`, shared with MissionSystem.ConstructShip together with `PlaceLanded` / `FinishAssembled`). Camera, briefing / end dialogs, loading mask, scene switch, tracking station and collision bypass are `MissionSystemEnvironment` seams; the Unity objects of the launch pad are `PreBuiltSpawnEnvironment::facilityCity` / `facilityComponent` / `spawnTransform`. The GameSettings it reads are in `mission_system_settings.cpp` (`game_settings.hpp` and the mission headers both declare `Editor::ValidatorMode`).
+
+The `UpdateMission` note of the WP-54 section: in the C# the guard is MissionSystem's (`UpdateMissions` skips `isEnded`, MissionSystem.cs:1422); `Mission.UpdateMission` itself repeats `DoEndMissionActions`. Ported as the C# has it and gated (one `onFinished` through `UpdateMissions`, three more from three direct calls).
+
+`GetLatLonAlt` in `PQSCity2.Orientate` leaves lat / lon / alt as those of the float32 local position (Crater site: alt 163.718 against the prefab's 163.717); the reference computes them the same way.
+
+| Table (`tests/data/wp54d_reference.json`, synthetic unless noted) | Cases | Compare |
+|---|---|---|
+| facility limits | 60 | exact |
+| camera locks (40 scripts of 25 steps: state of the system and two missions, allowed switches, camera calls) | 1000 | exact |
+| OnLoad camera values (member names only) | 84 | exact |
+| extractmissionNode | 80 | exact |
+| ValidateCrewAssignments without a craft | 30 | exact |
+| onVesselLoaded discovery levels | 100 | exact |
+| PRELAUNCH placement (facility, PQSCity, PQSCity2, the three error exits) | 104 | 0 ULP |
+| KSC launch pad and runway from `data/scenery/scenery_colliders.json` (game data; 3 facility levels each) | 6 | lat / lon 1e-5 deg, alt 0.1 m (float32 transform chain against a double reference), facility level exact |
+| ConstructShip ORBITING: ORBIT node, lat / alt, inverse rotation restored (double Kepler reference) | 12 | SMA / EPH / ECC exact; angles 1e-9 deg; MNA 1e-9 relative; lat 1e-7 deg; alt 1e-4 m + 1e-9 relative |
+| setVesselOrbit: clamped SMA, epoch, lat / lon / alt, radius, the 2 s override | 12 | SMA 1e-8 relative (SOI rounded in the reference); lat 1e-7 deg; lon 1e-6 deg; alt 1e-4 m + 1e-9 relative |
+| ConstructShip LANDED: ground point, splashed rule, craft rotation, the VESSEL node | 16 | lat / lon 1e-9 deg, alt 1e-6 m, ground position 0.1 m, quaternion 1 - \|dot\| under 1e-5 |
+| SetupFlight: vessels built, active index, map filter, UT, launched vessels removed | 14 | exact |
+| SetupCraftSaveFiles: files and folders written | 1 | exact |
+| CreateCheckpoint file names | 12 | exact |
+
+`tests/data/wp54d_reference.json`: generated by `tools/wp54d/ref54d.py` from the decompiled C# (no game files except the WP-42 city rows the script reads), sha256 `1a8c2b0d0a88edfedceb6ad225bd873945bf63914ae2cd93e2d6712c532c9c4c`.
+
+`tests/test_mission_system.cpp` 9 cases / 5,834 assertions; `tests/test_mission_spawn.cpp` 2 cases / 43 assertions; `tests/test_mission_setup.cpp` 12 cases / 1,124 assertions (world fixture `tests/mission_world54d.hpp`). `test_mission_setup.cpp` covers LoadMission from disk and from a save, AddMission, SetupCraftSaveFiles, GenerateBriefingDialogNode, SetupMissionGame (new game, existing save, player-built vessel, blocked, null, test mode), SetupFlight, CreateCheckpoint, setVesselOrbit, ConstructShip LANDED / ORBITING, Fire in FLIGHT and TRACKSTATION, GetFlightStateActiveBody, CheckFireBriefingDialog, the end dialog and RemoveMissionObjects. Call order, events and files are asserted against the C#; all files are written below the temporary directory.
+
+Synthetic in these tests: the `.mission` files (the stock `Squad/Missions/*/persistent.mission` of the mirror are empty), the launch pad objects, the ground contact, the surface height of the LANDED cases and the flight-state capture in the FLIGHT case. The spawn cases, and the call-order assertions, have no independent reference beyond the C# reading. In the KSC rows the test picks the scenery object of each level; only the facility level itself comes from the port.
+
+Porting bugs the new tests' preparation found, fixed here:
+- `GamePersistence.CreateNewGame` did not put mission games under `saves/missions/` (`test_missions/`), GamePersistence.cs:311: every new mission game would have failed at the copy to `reset.missionsfs`. `HighLogic.SaveFolder` now carries the prefix too.
+- `SetupCraftSaveFiles` read the banners from the mission file even with a save; `MissionFileInfo.SimpleMission` loads with `HasSave` (MissionFileInfo.cs:62).
+- the save-game analytics event used the `HasSave` value from before the new save was written (MissionSystem.cs:516).
+
+C# behaviour kept and gated: `RelativeOrbit` changes the mean anomaly on a copy without `Init()`, so ConstructShip places an orbiting vessel with the stored mean anomaly, and the VESSEL node keeps the assembly's orbit snapshot (unclamped, not re-epoched) while its lat / lon / alt are `setVesselOrbitPosition`'s. `Mission.PersistentSaveName` names the current game's folder whenever that game is a mission.
+
+Not gated: SetupFlight's asteroid, comet and kerbal starting actions (only flags run), onMissionNodeChanged's automatic checkpoint (needs the `MISSION_TEST_AUTOMATIC_CHECKPOINTS` setting), onMissionEnded's score saving.
+
+Not ported / not wired: PositionMobileLaunchPad; the craft validation behind `validateCraft`; `MissionSystem::Register()` is called by no host, and no host sets the new seams (`src/host/` and `ue5/` are outside this package). Without a registered MissionSystem (and without `spawnCraftVessel`) `ActionCreateVessel.Fire` behaves as before. A host that registers it must also set `MissionsEnvironment::craftFileBookkeeping` (default false: a loaded mission then has no craft list and every spawn fails) and `ActionCreateEnvironment::createPartNode` (unset: flag, asteroid, comet and kerbal actions throw).
+
+Unverified: nothing here was compared with the running game.
+
+Verification (Windows, VS 2022 cl 14.44, origin/main `20e6a26b` merged):
+- `core/run_tests.ps1 -Fresh -Ci`: 72 of 72 ctest tests pass.
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,225 cases / 1,747,517 assertions, all pass, each. One earlier `-rs=27` run (before the last merge), made while other builds held the machine's memory, failed two unrelated cases with `bad allocation`; its rerun passed.
+- `capi.flight_slice` state hash `2c4ae66445a41c81`, unchanged.
+- WSL `g++ -std=c++20 -fsyntax-only` over the 9 changed `.cpp` files: no error.
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (13 older cite mismatches on unchanged lines).
+
 ## WP-UE-04c: HUD and map view-models, rest (branch `wpue04c`, from `7679b187`, `ci-vs-select` merged)
 
 Done: `NavBallBurnVector`'s read-outs (`CalculateBurnTime`, stage markers, red gauge, burn / node / start-burn texts, burn-before
@@ -9148,3 +9200,80 @@ Verification (own runs, on the tree merged with `origin/main` `2f4f97ef`):
 - WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the changed `.cpp` files and `gcc -std=c11` over `capi_host.c`: no error.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks.
 - Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
+
+## WP-UE-11c, core side: the ocean sphere of the dominant body (branch `wpue11c`)
+
+- `ksp/terrain/pqs_ocean.hpp`: `LoadOceanPQS` builds the ocean PQS (KerbinOcean, EveOcean, LaytheOcean) with its prefab settings and
+  `PQSMod_UVPlanetRelativePosition`. The settings are game data and are read at run time from `<extraction_root>/pqs/ocean_spheres.json`
+  (`ue5/Tools/extract_ocean_pqs.py`). Without the file there is no ocean surface, as before; water contact (WP-20e) does not depend on it.
+- `GameHost` starts, targets, shows and hides it with its parent (`PQS.ChildSpheres`), and drives its opacity as
+  `PQSMod_CelestialBodyTransform.secondaryFades` does.
+- C ABI addition `kspcore_ocean` (`kspcore_frame.h`): quads added and removed, `planet_opacity`, `active`. ABI version unchanged.
+- Tests: `tests/test_pqs_ocean.cpp`, 3 cases on synthetic settings (`tests/data/wpue11c`): missing file, body or schema; sea level and
+  refinement towards the target; the fade between 80 and 150 km. They check behaviour, not values recorded from the game.
+
+Not ported: `PQSMod_RemoveQuadMap` (Eve and Laythe), so only Kerbin's ocean is complete. `PQSMod_OceanFX` is done in the Unreal material.
+The Unreal side is in `ue5/STATUS.md`, "Ocean and ground materials". `analysis/tiering/progress.csv`: WP-UE-11 = 0.88, WP-UE-12 = 0.85.
+
+## WP-UE-02e: game host follow-ups, saving in flight, docking, restored view (branch `wpue02e`, on top of `wp29f` / `wpue02d`)
+
+What changed:
+
+- `kspcore_game_save` and "Exit to main menu" during a flight write `Game.Updated()` (GamePersistence.cs:17-22), so the flight's
+  progress is in the file (scene SPACECENTER, as `SaveGame` writes it; QuickSave writes FLIGHT). Out of a flight the loaded game is
+  written as before. `kspcore_game_load` from the main menu left `HighLogic.CurrentGame` on the freed game (crash, MainMenu.cs:598).
+- New `kspcore_game_fly_vessel` (`FlightDriver.StartAndFocusVessel`: the space centre's and tracking station's "Fly").
+- `CelestialBody.pqsController`: every body with a stock PQS has one (15 of 17), the flight's terrain sphere for the dominant body;
+  `Vessel.terrainAltitude` and `PQSAltitude` come from it (Vessel.cs:2504, :2717).
+- Docking was dead in the host: the docking / grapple nodes had no model transforms, their Unity `Update` / `FixedUpdate` were never
+  called, and the collider of an opened port stayed at the prefab pose. All four are wired (`core/src/physics/part_forces.cpp` calls
+  the two modules' `FixedUpdate`; the parity hash did not move). A port's colliders are those of the moment the vessel's bodies are
+  built: a cover moved later keeps them until a rebuild.
+- A new or loaded game ends a running flight (its vessels stayed in the snapshot after `kspcore_game_new`).
+- Part window: `kspcore_part_resources` (rows as UIPartActionWindow.cs:980-1044) and `KSPCORE_CMD_PART_RESOURCE_FLOW`
+  (UIPartActionResource.cs:96-108). `KSPCORE_ABI_VERSION` stays 2; the frame.h comment on part ids now says flightID.
+
+Read in the C#, no code change:
+
+- Camera angles saved in a flight are NOT restored at flight start by KSP either: `SetActiveVessel` restores them
+  (Vessel.cs:2055-2065) and the `FlightCamera.Startup` coroutine then waits for `FlightGlobals.ready` and writes pitch 0.2,
+  heading 0.3, mode AUTO (FlightCamera.cs:301-325). The host does the same; `capi.flight_followups` asserts it. Reading only, no capture.
+- A symmetry send of a module button does nothing in KSP (UIPartActionButton.cs:30-47 sends the event id to the counterparts' Part
+  events, which do not hold module events).
+- Split and gravity: `Vessel.Initialize` runs `precalc.RunFirst()` on the new vessel (Vessel.cs:1771, VesselPrecalculate.cs:123),
+  which the port's `Initialize` does not (vessel_transitions.cpp), and `OrbitDriver.Start` tracks the body with `-fdtLast`
+  (OrbitDriver.cs:98-117). Whether KSP's new vessel loses the same half step depends on Unity's script order against the physics
+  step, which the C# does not show. Nothing changed; a capture of a decouple would settle it.
+
+`capi.scene_flow`: its `save_differences` compared the flight's save with the loaded game, which only held because nothing of the
+flight was written. It now allows, for the two saves made in flight, exactly: scene FLIGHT -> SPACECENTER (once), `ctrl` True ->
+False, mass lower by three seats of crew (3 x 0.094 t, before the first physics step), and ORBIT SMA / ECC / INC / LPE / LAN / MNA
+within 1e-3 relative; everything else stays exact. The exact comparison of the old kind is kept as a new round trip at the main menu
+(load, save, compare: no difference allowed).
+
+Gates (no golden or capture covers these; expected values come from the saves' nodes, the harness PQS capture and the C# rules):
+
+- `capi.flight_followups`: pad and orbit save flown again (position within 0.05 m, stage, parts, resources, SMA to 1e-5), resource
+  rows against the RESOURCE nodes, flow toggle, unloaded switch with refusals 465647 / 6002346, a separated vessel's SMA (within
+  500 m of the parent's) and altitude (within 20 m) 1 and 61 frames after, no vessel left after a new game.
+- `capi.docking`: the Aeris 4A's inline port with what hangs from it (subtree craft written from the stock file at run time, with a
+  stock probe core from "ComSat Lx" so it is controllable), twice, face to face in orbit: Disabled -> cover -> Ready, docked after
+  40 frames, one vessel "Alpha", states Docked (docker) / (dockee), parts / part mass / LF / MP conserved, "Undock" gives "Alpha"
+  and "Beta" again (Beta's Debris becomes Probe, Part.cs:3307-3322).
+- PQS doctest: `TerrainAltitude` at the KSC and Mun points of `harness/captures/out2/terrain_height.json`.
+
+Windows RelWithDebInfo (MSVC 14.44), `run_tests.ps1 -Ci`, incremental build: 74/74; `capi.flight_slice_twin` hash unchanged
+(`2c4ae66445a41c81`). Linux: not run here.
+
+The two host gaps WP-UE-04c reported: a vessel made by staging has its orbit from the frame after the separation (checked on the
+merged tree: every dropped Kerbal X stage saves an SMA within 1 km of the flown vessel's; `capi.host` now asserts the target speed and
+separations against a dropped stage), and `kspcore_game_new` / `kspcore_game_load` end a running flight (`capi.host`,
+`capi.flight_followups`).
+
+Open:
+
+- Docking ports other than `dockingPortLateral` have no model in the repository: with the real game root the host reads their .mu,
+  not verified here. "Decouple Node" of a PreAttached pair is therefore not tested (the inline port has no `referenceAttachNode`).
+- The docking node's target switching (`vesselTarget` / `setVesselTarget`) and the same-vessel joint are not wired in the host.
+- Part's own events / fields are not in the part window (AimCamera / ResetCamera exist as camera commands).
+- SpawnCrew / ResumeNavigation.

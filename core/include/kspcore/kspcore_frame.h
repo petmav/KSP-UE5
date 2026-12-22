@@ -85,6 +85,9 @@ int kspcore_input_set_frame(kspcore_sim* sim, const kspcore_input_frame* input);
 #define KSPCORE_CMD_SET_ACTIVE_VESSEL 7   /* i0: vessel id of the snapshot. KSP's "Switch To" of the map (FocusObject.cs:46): refused with a
                                              SCREEN_MESSAGE as FlightGlobals.SetActiveVessel refuses; an unloaded vessel restarts the flight
                                              scene (SCENE_LOAD_REQUESTED). The [ and ] keys of the input frame are read by core. */
+#define KSPCORE_CMD_PART_RESOURCE_FLOW 15 /* i0: part id, text: resource name, i1: 0 closed / 1 open. The flow toggle of the part window
+                                           * (UIPartActionResource.cs:96-108); nothing happens without that button or while TWEAKABLES_ANYCONTROL
+                                           * is locked. Symmetry counterparts keep their own setting, as in KSP. */
 #define KSPCORE_CMD_MAP_VIEW 8            /* i0: 1 enter, 0 leave (MapView.EnterMapView / ExitMapView; the cameras switch, WP-UE-03) */
 #define KSPCORE_CMD_QUICKSAVE 9
 #define KSPCORE_CMD_QUICKLOAD 10
@@ -188,7 +191,7 @@ typedef struct kspcore_vessel_state {
 
 typedef struct kspcore_part_state {
     uint32_t struct_size;
-    uint32_t id;          /* Part.persistentId (stable) */
+    uint32_t id;          /* Part.flightID, the save's PART "uid" (stable across save and load) */
     int32_t vessel_id;
     uint32_t model_id;    /* kspcore_game_model_name(model_id) = the part's AvailablePart name; WP-UE-05 keys model handles by it */
     uint32_t flags;       /* bit 0: dead */
@@ -257,6 +260,24 @@ typedef struct kspcore_terrain_removed {
     int32_t quad_id;
 } kspcore_terrain_removed;
 
+/* WP-UE-11c: the ocean surface of the dominant body, the child sphere of its PQS (KerbinOcean, EveOcean, LaytheOcean). Same rules as the
+ * snapshot's terrain quads, but the ids are the ocean sphere's own. `planet_opacity` is the _PlanetOpacity its material gets from
+ * PQSMod_CelestialBodyTransform.secondaryFades (0 = the ocean is opaque, 1 = the scaled planet has taken over:
+ * draw nothing then, quads of the far side may still be listed). `present` = 0 without
+ * <extraction_root>/pqs/ocean_spheres.json, on a body without ocean and outside flight; the removed quads are then still listed. */
+typedef struct kspcore_ocean_view {
+    uint32_t struct_size;
+    int32_t present;
+    int32_t body_id;
+    int32_t active;        /* PQS.isActive of the ocean sphere */
+    float planet_opacity;
+    double radius;
+    const kspcore_terrain_quad* quads_added;
+    uint32_t quads_added_count;
+    const kspcore_terrain_removed* quads_removed;
+    uint32_t quads_removed_count;
+} kspcore_ocean_view;
+
 /* Camera pose and mode (WP-UE-03: FlightCamera, PlanetariumCamera; the full rules are in kspcore_camera.h). `valid` = 1 while a flight
  * scene runs. */
 typedef struct kspcore_camera_state {
@@ -324,6 +345,9 @@ typedef struct kspcore_snapshot_view {
  * until the next kspcore_frame. */
 const kspcore_snapshot_view* kspcore_snapshot(kspcore_sim* sim);
 
+/* The ocean of the current snapshot (NULL without a sim). Same life time as the snapshot. */
+const kspcore_ocean_view* kspcore_ocean(kspcore_sim* sim);
+
 /* The kspcore_node_detail list of the current snapshot: returns the count and sets `*out` (NULL when there is none). Same life time as
  * the snapshot. */
 size_t kspcore_node_details(kspcore_sim* sim, const kspcore_node_detail** out);
@@ -387,6 +411,25 @@ typedef struct kspcore_part_window_item {
  * and returns how many there are (capacity 0 sizes the buffer). The strings are valid until the next call of this function or the end of
  * the scene. 0 for an unknown or unloaded part and outside a flight scene. */
 size_t kspcore_part_window(kspcore_sim* sim, uint32_t part_id, kspcore_part_window_item* out, size_t capacity);
+
+/* ---- the part action window's resource rows (appended, WP-UE-02e) --------------------------------------------------------- */
+
+#define KSPCORE_PART_RESOURCE_FLOW_ON 1u     /* PartResource.flowState */
+#define KSPCORE_PART_RESOURCE_FLOW_BUTTON 2u /* the row has the flow toggle: KSPCORE_CMD_PART_RESOURCE_FLOW */
+
+typedef struct kspcore_part_resource {
+    uint32_t struct_size;
+    int32_t resource_id; /* PartResourceDefinition.id */
+    uint32_t flags;      /* KSPCORE_PART_RESOURCE_* */
+    double amount, max_amount;
+    const char* name;  /* the RESOURCE_DEFINITION name, what the command takes */
+    const char* title; /* its localised display name */
+} kspcore_part_resource;
+
+/* The resource rows of the flight window of the part with the snapshot id `part_id`, in the part's resource order: a part of the active
+ * vessel only, its visible resources with a non-zero maximum (UIPartActionWindow.cs:1025-1044). Same buffer protocol, string lifetime
+ * and refusals as kspcore_part_window. */
+size_t kspcore_part_resources(kspcore_sim* sim, uint32_t part_id, kspcore_part_resource* out, size_t capacity);
 
 #ifdef __cplusplus
 }

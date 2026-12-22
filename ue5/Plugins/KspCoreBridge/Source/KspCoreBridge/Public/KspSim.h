@@ -298,8 +298,20 @@ struct FKspTerrainQuad
 	TArray<FVector> Positions;
 	TArray<FVector> Normals;
 	TArray<FVector2D> UV0;
+	/** What the ground shader reads beside the colour: x the colour's alpha (the height factor, too coarse in 8 bits), y uv2.y (1 - cos slope). */
+	TArray<FVector2D> SurfaceData;
 	TArray<FColor> Colors;
 	TArray<int32> Indices;
+};
+
+/** The ocean surface of the dominant body (kspcore_ocean, WP-UE-11c); its quads come through OceanAdded / OceanRemoved. */
+struct FKspOceanState
+{
+	bool bPresent = false;
+	int32 BodyId = INDEX_NONE;
+	/** _PlanetOpacity of the ocean's material: 0 = opaque water, 1 = nothing to draw. */
+	float PlanetOpacity = 1.0f;
+	double Radius = 0.0;
 };
 
 struct FKspTerrainRemoved
@@ -373,6 +385,10 @@ public:
 	/** The terrain stream of the last Frame() / SceneLoaded(): each entry is delivered once. */
 	TConstArrayView<FKspTerrainQuad> QuadsAdded() const { return QuadAddedView; }
 	TConstArrayView<FKspTerrainRemoved> QuadsRemoved() const { return QuadRemovedView; }
+	/** The ocean's stream, by the rules of the terrain's; its quad ids are its own. */
+	const FKspOceanState& Ocean() const { return OceanView; }
+	TConstArrayView<FKspTerrainQuad> OceanAdded() const { return OceanAddedView; }
+	TConstArrayView<FKspTerrainRemoved> OceanRemoved() const { return OceanRemovedView; }
 	/** Unit vector from the centre of the dominant body to the sun, UE axes. */
 	const FVector& SunDirection() const { return SunView; }
 	/** kspcore_sun_state.planetarium_rotation (Planetarium.Rotation), UE axes. */
@@ -423,4 +439,7 @@ private:
 	TArray<FKspBodyState> BodyView;
 	TArray<FKspTerrainQuad> QuadAddedView;
 	TArray<FKspTerrainRemoved> QuadRemovedView;
+	FKspOceanState OceanView;
+	TArray<FKspTerrainQuad> OceanAddedView;
+	TArray<FKspTerrainRemoved> OceanRemovedView;
 };
