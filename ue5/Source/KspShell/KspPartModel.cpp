@@ -51,10 +51,9 @@ void KspPartModel::SetLocal(USceneComponent& Component, const FTransform& Local)
 	{
 		return;
 	}
-	// the cache keeps the quaternion the rotator was made from, which is what the component's transform is built with
-	FRotationConversionCache Cache;
-	const FRotator Rotator = Cache.QuatToRotator(Rotation);
-	Component.SetRelativeRotationCache(Cache);
+	// The component stores a rotator and a cache of the quaternion it came from. Near a pole (pitch +-90, common in the models) many
+	// quaternions give the same rotator, so the cache itself is given the quaternion; SetRelativeRotationCache would skip it there.
+	const FRotator Rotator = Component.GetRelativeRotationCache().QuatToRotator(Rotation);
 	Component.SetRelativeLocation_Direct(Location);
 	Component.SetRelativeRotation_Direct(Rotator);
 	Component.SetRelativeScale3D_Direct(Scale);

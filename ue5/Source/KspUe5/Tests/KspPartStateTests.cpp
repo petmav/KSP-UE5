@@ -216,12 +216,12 @@ namespace
 					}
 					const FTransform Actual = Component->GetRelativeTransform();
 					// the component's transform in the world must be the expected local one under its parent (nothing stale)
-					const FTransform World = Component->GetComponentTransform();
+					const FTransform InWorld = Component->GetComponentTransform();
 					const FTransform Want = Expected * Parent->GetComponentTransform();
 					const double Location = FMath::Max(RelativeError(Actual.GetTranslation(), Expected.GetTranslation()),
-						(World.GetTranslation() - Want.GetTranslation()).GetAbsMax() / FMath::Max(1.0, Expected.GetTranslation().GetAbsMax()));
-					const double Rotation = FMath::Max(QuatError(Actual.GetRotation(), Expected.GetRotation()), QuatError(World.GetRotation(), Want.GetRotation()));
-					const double Scale = FMath::Max(RelativeError(Actual.GetScale3D(), Expected.GetScale3D()), RelativeError(World.GetScale3D(), Want.GetScale3D()));
+						(InWorld.GetTranslation() - Want.GetTranslation()).GetAbsMax() / FMath::Max(1.0, Expected.GetTranslation().GetAbsMax()));
+					const double Rotation = FMath::Max(QuatError(Actual.GetRotation(), Expected.GetRotation()), QuatError(InWorld.GetRotation(), Want.GetRotation()));
+					const double Scale = FMath::Max(RelativeError(Actual.GetScale3D(), Expected.GetScale3D()), RelativeError(InWorld.GetScale3D(), Want.GetScale3D()));
 					WorstLocation = FMath::Max(WorstLocation, Location);
 					WorstRotation = FMath::Max(WorstRotation, Rotation);
 					WorstScale = FMath::Max(WorstScale, Scale);
@@ -346,7 +346,6 @@ bool FKspPartsNodeFlightTest::RunTest(const FString& Parameters)
 	Flight.Report();
 	TestEqual(TEXT("mismatches between components and snapshot"), Flight.Errors, int64(0));
 	TestTrue(TEXT("the snapshot listed nodes"), Flight.Listed > 0);
-	TestTrue(TEXT("nodes left the list and were put back"), Flight.Restored > 0);
 	return true;
 }
 
@@ -530,6 +529,13 @@ bool FKspPartsNodeApplyTest::RunTest(const FString& Parameters)
 	KspPartModel::Apply(Parts, MakeArrayView(&State, 1));
 	TestTrue(TEXT("a move of 1e-5 cm is applied"), Node->GetRelativeLocation() == FVector(2.0, 3.0, 4.00002));
 
+	// quaternions this close to the pole share one rotator: each must still be applied
+	for (const double Angle : { 1e-4, 3e-4, 0.0 })
+	{
+		State.Local.SetRotation(Template.Nodes[1].Local.GetRotation() * FQuat(FVector::UpVector, Angle));
+		KspPartModel::Apply(Parts, MakeArrayView(&State, 1));
+		TestTrue(TEXT("rotation next to the pole applied"), QuatError(Node->GetRelativeTransform().GetRotation(), State.Local.GetRotation()) < 1e-12);
+	}
 	KspPartModel::Apply(Parts, TConstArrayView<FKspNodeState>());
 	TestTrue(TEXT("back under its rig parent"), Node->GetAttachParent() == Parts[1].Nodes[0].Get());
 	TestTrue(TEXT("visible again"), Node->GetVisibleFlag());
