@@ -5,14 +5,18 @@
 #   .\fly.ps1 -Shot spike\shots\pad.png -ShotFrame 300    # screenshot at sim frame 300, then quit
 #   .\fly.ps1 -Keys '100:V,200:M'                        # camera: next mode, then the map
 #   .\fly.ps1 -Keys '100:Z,100:T,110:SpaceBar'            # scripted key presses (sim frame : Unreal key name): throttle, SAS, stage
+#   .\fly.ps1 -Menu                                       # start at the main menu (WP-UE-17): sandbox, resume quicksave, quit;
+#                                                       # in flight F5 / F9 and Escape (pause menu)
 # Keys in a session without -Shot are yours: KSP's own bindings (Z / X throttle, Shift / Ctrl, T SAS, Space stage, W A S D Q E).
 param([string]$Craft = 'harness\inputs\Ships\VAB\Kerbal X.craft', [string]$Site = 'LaunchPad', [string]$Shot = '', [int]$ShotFrame = 300,
-      [string]$Keys = '', [string]$Extra = '', [int]$TimeoutMin = 30)
+      [string]$Keys = '', [string]$Extra = '', [int]$TimeoutMin = 30, [switch]$Menu)
 . "$PSScriptRoot\common.ps1"
 $log = Join-Path $ProjRoot 'Saved\Logs\fly.log'
 # the engine's empty map with the plain game mode (the project's default game mode is the scale spike's)
 $a = @("`"$Uproject`"", '/Engine/Maps/Entry?game=/Script/Engine.GameModeBase', '-game', '-windowed', '-ResX=1280', '-ResY=720', '-NoSound',
-       '-nosplash', "-abslog=`"$log`"", "-KspLaunch=`"$Craft`"", "-KspSite=$Site")
+       '-nosplash', "-abslog=`"$log`"", "-KspSite=$Site")
+# the menu shell starts the craft from its sandbox entry; without -Menu the sim subsystem launches it at once
+$a += if ($Menu) { @('-KspMenu', "-KspCraft=`"$Craft`"") } else { "-KspLaunch=`"$Craft`"" }
 if ($Shot) {
     if (-not [IO.Path]::IsPathRooted($Shot)) { $Shot = Join-Path $ProjRoot $Shot }
     $a += @("-KspShot=`"$Shot`"", "-KspShotFrame=$ShotFrame", '-unattended')

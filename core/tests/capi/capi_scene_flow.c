@@ -3,6 +3,12 @@
  * pause menu -> revert -> main menu -> resume quicksave -> main menu -> second launch. Checks the HighLogic event order of WP-42 (request,
  * switch, loaded, gui per scene load), that the pause stops time, and that a quickload restores the quicksaved state.
  *
+ * "The quicksaved state" is what KSP persists: a save written right after the load equals quicksave.sfs, line for line, except
+ * ModuleReactionWheel's stateString (a status text that OnStart rewrites before the first FixedUpdate, ModuleReactionWheel.cs:79).
+ * The snapshot hash is not the same: its positions are in core's world axes, whose turn against the rotating planet is not part of a
+ * save. The craft's position in the planet's own axes is compared instead: the root part's right after the load, the centre of mass
+ * one frame later (before the first fixed step core's CoMD is not yet the loaded vessel's).
+ *
  *   capi_scene_flow <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft>
  */
 #include <math.h>
@@ -101,10 +107,38 @@ static void set_pause(int on) {
 typedef struct state {
     double ut;
     uint32_t parts;
-    double altitude, latitude, longitude;
+    double altitude, com[3];
+    double fixed[3]; /* the centre of mass in the dominant body's own axes */
+    double root[3];  /* the root part's transform, same axes */
     int32_t situation;
     uint64_t hash;
 } state;
+
+/* conj(rotation) * (world - position) * rotation of the dominant body */
+static void body_fixed(const kspcore_snapshot_view* s, const double* world, double* out) {
+    uint32_t i;
+    for (i = 0; i < s->body_count; ++i) {
+        const kspcore_body_state* b = &s->bodies[i];
+        if ((b->flags & KSPCORE_BODY_DOMINANT) == 0) continue;
+        {
+            const double x = -b->rotation[0], y = -b->rotation[1], z = -b->rotation[2], w = b->rotation[3];
+            const double v[3] = {world[0] - b->position[0], world[1] - b->position[1], world[2] - b->position[2]};
+            const double t[3] = {2.0 * (y * v[2] - z * v[1]), 2.0 * (z * v[0] - x * v[2]), 2.0 * (x * v[1] - y * v[0])};
+            out[0] = v[0] + w * t[0] + y * t[2] - z * t[1];
+            out[1] = v[1] + w * t[1] + z * t[0] - x * t[2];
+            out[2] = v[2] + w * t[2] + x * t[1] - y * t[0];
+        }
+        return;
+    }
+    CHECK(0 && "no dominant body");
+}
+
+/* metres between two body-fixed positions */
+static double metres(const double* a, const double* b) {
+    const double x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+    return sqrt(x * x + y * y + z * z);
+}
+static double apart(state a, state b) { return metres(a.root, b.root); }
 
 static state read_state(void) {
     const kspcore_snapshot_view* s = kspcore_snapshot(sim);
@@ -113,16 +147,44 @@ static state read_state(void) {
     st.ut = s->frame.ut;
     st.parts = s->part_count;
     st.altitude = s->vessels[0].altitude;
-    st.latitude = s->vessels[0].latitude;
-    st.longitude = s->vessels[0].longitude;
+    memcpy(st.com, s->vessels[0].com, sizeof st.com);
+    body_fixed(s, s->vessels[0].com, st.fixed);
+    body_fixed(s, s->vessels[0].root_position, st.root);
     st.situation = s->vessels[0].situation;
     st.hash = kspcore_snapshot_hash(s);
     return st;
 }
 
+/* lines of two saves of folder "flow" that differ, not counting stateString */
+static int save_differences(const char* a, const char* b) {
+    char path[1024], line_a[4096], line_b[4096];
+    FILE *fa, *fb;
+    int differ = 0, lines = 0;
+    snprintf(path, sizeof path, "%s/flow/%s.sfs", saves_dir, a);
+    fa = fopen(path, "r");
+    snprintf(path, sizeof path, "%s/flow/%s.sfs", saves_dir, b);
+    fb = fopen(path, "r");
+    CHECK(fa != NULL && fb != NULL);
+    for (;;) {
+        const char* ra = fgets(line_a, sizeof line_a, fa);
+        const char* rb = fgets(line_b, sizeof line_b, fb);
+        if (ra == NULL && rb == NULL) break;
+        CHECK(ra != NULL && rb != NULL);
+        ++lines;
+        if (strcmp(line_a, line_b) != 0 && strstr(line_a, "stateString = ") == NULL) {
+            printf("line %d: %s  vs  %s", lines, line_a, line_b);
+            ++differ;
+        }
+    }
+    fclose(fa);
+    fclose(fb);
+    CHECK(lines > 1000);
+    return differ;
+}
+
 static void print_state(const char* label, state s) {
-    printf("%s: ut %.17g parts %u alt %.17g lat %.17g lon %.17g sit %d hash %016llx\n", label, s.ut, s.parts, s.altitude, s.latitude,
-           s.longitude, s.situation, (unsigned long long)s.hash);
+    printf("%s: ut %.17g parts %u alt %.17g com %.17g %.17g %.17g sit %d hash %016llx\n", label, s.ut, s.parts, s.altitude, s.com[0],
+           s.com[1], s.com[2], s.situation, (unsigned long long)s.hash);
 }
 
 static void launch(const char* save, const char* craft) {
@@ -155,7 +217,14 @@ int main(int argc, char** argv) {
     CHECK(kspcore_game_load_database(NULL, NULL) == 1);
     sim = kspcore_sim_create();
     CHECK(sim != NULL);
-    CHECK(strcmp(kspcore_game_localize("#autoLOC_360539", NULL), "#autoLOC_360539") != 0 || 1);
+    CHECK(strcmp(kspcore_game_localize("#autoLOC_360539", NULL), "Resume Flight") == 0);
+
+    /* the quicksave of an earlier run of this test */
+    {
+        char path[1024];
+        snprintf(path, sizeof path, "%s/flow/quicksave.sfs", saves_dir);
+        remove(path);
+    }
 
     /* menu -> flight */
     launch("flow", argv[5]);
@@ -195,6 +264,15 @@ int main(int argc, char** argv) {
     loaded = read_state();
     print_state("loaded", loaded);
     CHECK(kspcore_game_save(sim, "flow", "after_load") == 1);
+    CHECK(save_differences("quicksave", "after_load") == 0);
+    printf("quicksaved -> loaded: %.6f m in the planet's axes, altitude %+.9f m\n", apart(saved, loaded), loaded.altitude - saved.altitude);
+    CHECK(apart(saved, loaded) < 0.01 && fabs(loaded.altitude - saved.altitude) < 0.01);
+    frames(1);
+    {
+        const state one = read_state();
+        printf("centre of mass one frame after the load: %.6f m from the quicksaved one\n", metres(saved.fixed, one.fixed));
+        CHECK(metres(saved.fixed, one.fixed) < 0.01);
+    }
     frames(100);
 
     /* the same quickload twice gives the same state */
@@ -202,7 +280,9 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_FLIGHT);
     loaded_again = read_state();
     print_state("loaded again", loaded_again);
-    CHECK(loaded_again.hash == loaded.hash);
+    printf("loaded -> loaded again: %.6f m\n", apart(loaded, loaded_again));
+    CHECK(loaded_again.ut == loaded.ut && apart(loaded, loaded_again) < 0.01);
+    CHECK(loaded.ut == saved.ut);
     CHECK(loaded.parts == saved.parts && loaded.situation == saved.situation);
     frames(50);
 
@@ -232,7 +312,9 @@ int main(int argc, char** argv) {
     frames(10);
     CHECK(pause_menu().paused == 0);
     CHECK(ut() > reverted.ut + 0.1);
-    CHECK(reverted.parts == 73 && reverted.ut < saved.ut);
+    /* every flight scene takes its own launch state (FlightDriver.PostInit, FlightDriver.cs:376, a few frames after it starts): after a
+     * quickload on the pad "Revert to Launch" goes back to the loaded flight, not to the first roll-out */
+    CHECK(reverted.parts == 73 && reverted.ut >= loaded_again.ut && reverted.ut < loaded_again.ut + 0.5);
 
     /* quit to the main menu, resume the quicksave from it */
     set_pause(1);
@@ -244,7 +326,9 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_FLIGHT);
     resumed = read_state();
     print_state("resumed", resumed);
-    CHECK(resumed.hash == loaded.hash);
+    CHECK(kspcore_game_save(sim, "flow", "after_resume") == 1);
+    CHECK(save_differences("quicksave", "after_resume") == 0);
+    CHECK(resumed.ut == loaded.ut && apart(loaded, resumed) < 0.01);
     frames(20);
 
     /* a second launch in the same sim */

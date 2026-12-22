@@ -1892,6 +1892,14 @@ bool GameHost::ResumeFlight(const std::string& saveName, const std::string& file
         if (!GamePersistence::LoadSFSFile(file, saveName)) throw std::runtime_error("no such save: " + saveName + "/" + file);
         HighLogic::SaveFolder(saveName);
         impl_->saveFolder = saveName;
+        // Out of a flight there may be no game at all (a cold start): the save is loaded as the current game first, as the main menu's
+        // load does before it starts it (MainMenu.cs:598)
+        if (!impl_->flight) {
+            std::unique_ptr<Game> game = GamePersistence::LoadGame(file, saveName, true, true);
+            if (!game) throw std::runtime_error("incompatible save: " + saveName + "/" + file);
+            HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
+            HighLogic::CurrentGame(HighLogic::currentGameOwner.get());
+        }
         const int before = impl_->requestedScene;
         QuickSaveLoad* running = QuickSaveLoad::fetch;
         std::unique_ptr<QuickSaveLoad> own;
@@ -1911,7 +1919,7 @@ bool GameHost::ExitToMainMenu() {
         Game* g = HighLogic::CurrentGame();
         if (g == nullptr) throw std::runtime_error("no current game");
         events::GameEvents::onSceneConfirmExit.Fire(g->startScene);
-        FlightGlobals::ClearpersistentIdDictionaries();
+        SaveEnvironment::Current().persistentIds.ClearpersistentIdDictionaries();
         GamePersistence::SaveGame(g->Updated(), "persistent", impl_->saveFolder, SaveMode::OVERWRITE);
         HighLogic::LoadScene(GameScenes::MAINMENU);
         return true;
@@ -1942,7 +1950,7 @@ bool GameHost::PauseMenuState(kspcore_pause_menu& o) {
         o.main_menu_shown = g->Mode != Game::Modes::SCENARIO_NON_RESUMABLE ? 1 : 0;
         o.clear_to_save = static_cast<int32_t>(FlightGlobals::ClearToSave(false));
         o.can_restart = f.CanRestart ? 1 : 0;
-        im.exitAge = KSPUtil::PrintTime(Planetarium::GetUniversalTime() - g->UniversalTime, 3, false);
+        im.exitAge = KSPUtil::PrintTime(Planetarium::GetUniversalTime() - g->UniversalTime(), 3, false);
         o.confirm_exit = GameSettings::SHOW_EXIT_TO_MENU_CONFIRMATION ? 1 : 0;
         // the title box (PauseMenu.cs:164)
         const std::string t = g->Title.value_or("");

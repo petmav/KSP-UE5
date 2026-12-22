@@ -186,7 +186,6 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	TestFalse(TEXT("no menu in flight"), Flow.Director->GetMenu().IsValid());
 	TestEqual(TEXT("Kerbal X"), Flow.Sim->GetSim()->Parts().Num(), 73);
 	TestNotNull(TEXT("its parts are presented"), Flow.Sim->GetPartInstance(Flow.Sim->GetSim()->Parts()[0].Id));
-	const double LaunchUt = Flow.Ut();
 	Flow.Tick(100);
 
 	// F5: core's QuickSaveLoad through the input device; the state is the one of the frame that saved
@@ -273,7 +272,9 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestTrue(TEXT("reverted to the launch time"), FMath::Abs(Flow.Ut() - LaunchUt) < 0.2);
+	// every flight scene takes its own launch state a few frames after it starts (FlightDriver.PostInit, FlightDriver.cs:376): after a
+	// quickload on the pad, revert goes back to the loaded flight
+	TestTrue(TEXT("reverted to the loaded flight's launch state"), Flow.Ut() >= MenuSaveUt && Flow.Ut() < MenuSaveUt + 1.0);
 	TestEqual(TEXT("reverted: all parts"), Flow.Sim->GetSim()->Parts().Num(), 73);
 
 	// quit to the menu

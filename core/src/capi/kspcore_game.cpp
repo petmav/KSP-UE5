@@ -237,7 +237,7 @@ const char* kspcore_game_localize(const char* tag, const char* arg) {
     return Guard("kspcore_game_localize", "", [&]() -> const char* {
         static std::string text;
         if (tag == nullptr) throw std::invalid_argument("tag is NULL");
-        using KSP::Localization::Localizer;
+        using ksp::KSP::Localization::Localizer;
         text = arg != nullptr ? Localizer::Format(tag, {std::string(arg)}) : Localizer::Format(tag);
         return text.c_str();
     });
