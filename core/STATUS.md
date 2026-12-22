@@ -9201,6 +9201,20 @@ Verification (own runs, on the tree merged with `origin/main` `2f4f97ef`):
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks.
 - Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
 
+## WP-UE-11c, core side: the ocean sphere of the dominant body (branch `wpue11c`)
+
+- `ksp/terrain/pqs_ocean.hpp`: `LoadOceanPQS` builds the ocean PQS (KerbinOcean, EveOcean, LaytheOcean) with its prefab settings and
+  `PQSMod_UVPlanetRelativePosition`. The settings are game data and are read at run time from `<extraction_root>/pqs/ocean_spheres.json`
+  (`ue5/Tools/extract_ocean_pqs.py`). Without the file there is no ocean surface, as before; water contact (WP-20e) does not depend on it.
+- `GameHost` starts, targets, shows and hides it with its parent (`PQS.ChildSpheres`), and drives its opacity as
+  `PQSMod_CelestialBodyTransform.secondaryFades` does.
+- C ABI addition `kspcore_ocean` (`kspcore_frame.h`): quads added and removed, `planet_opacity`, `active`. ABI version unchanged.
+- Tests: `tests/test_pqs_ocean.cpp`, 3 cases on synthetic settings (`tests/data/wpue11c`): missing file, body or schema; sea level and
+  refinement towards the target; the fade between 80 and 150 km. They check behaviour, not values recorded from the game.
+
+Not ported: `PQSMod_RemoveQuadMap` (Eve and Laythe), so only Kerbin's ocean is complete. `PQSMod_OceanFX` is done in the Unreal material.
+The Unreal side is in `ue5/STATUS.md`, "Ocean and ground materials". `analysis/tiering/progress.csv`: WP-UE-11 = 0.88, WP-UE-12 = 0.85.
+
 ## WP-UE-02e: game host follow-ups, saving in flight, docking, restored view (branch `wpue02e`, on top of `wp29f` / `wpue02d`)
 
 What changed:

@@ -260,6 +260,24 @@ typedef struct kspcore_terrain_removed {
     int32_t quad_id;
 } kspcore_terrain_removed;
 
+/* WP-UE-11c: the ocean surface of the dominant body, the child sphere of its PQS (KerbinOcean, EveOcean, LaytheOcean). Same rules as the
+ * snapshot's terrain quads, but the ids are the ocean sphere's own. `planet_opacity` is the _PlanetOpacity its material gets from
+ * PQSMod_CelestialBodyTransform.secondaryFades (0 = the ocean is opaque, 1 = the scaled planet has taken over:
+ * draw nothing then, quads of the far side may still be listed). `present` = 0 without
+ * <extraction_root>/pqs/ocean_spheres.json, on a body without ocean and outside flight; the removed quads are then still listed. */
+typedef struct kspcore_ocean_view {
+    uint32_t struct_size;
+    int32_t present;
+    int32_t body_id;
+    int32_t active;        /* PQS.isActive of the ocean sphere */
+    float planet_opacity;
+    double radius;
+    const kspcore_terrain_quad* quads_added;
+    uint32_t quads_added_count;
+    const kspcore_terrain_removed* quads_removed;
+    uint32_t quads_removed_count;
+} kspcore_ocean_view;
+
 /* Camera pose and mode (WP-UE-03: FlightCamera, PlanetariumCamera; the full rules are in kspcore_camera.h). `valid` = 1 while a flight
  * scene runs. */
 typedef struct kspcore_camera_state {
@@ -326,6 +344,9 @@ typedef struct kspcore_snapshot_view {
 /* The snapshot of the frame just run (the state before the first frame when no frame ran). NULL without a sim. Not a copy: valid
  * until the next kspcore_frame. */
 const kspcore_snapshot_view* kspcore_snapshot(kspcore_sim* sim);
+
+/* The ocean of the current snapshot (NULL without a sim). Same life time as the snapshot. */
+const kspcore_ocean_view* kspcore_ocean(kspcore_sim* sim);
 
 /* The kspcore_node_detail list of the current snapshot: returns the count and sets `*out` (NULL when there is none). Same life time as
  * the snapshot. */
