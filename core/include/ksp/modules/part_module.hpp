@@ -109,7 +109,8 @@ enum class PartUpgradeState { NONE, LOCKED, AVAILABLE };
 
 // PartModule::Role: the first of these classes, in the order PartModuleForces::FixedUpdateVessel asks for them, that a module is or derives from.
 // ControlSurface: a ModuleLiftingSurface that is a ModuleControlSurface.
-enum class FlightRole : uint8_t { Unknown, None, Engines, RCS, LiftingSurface, ControlSurface, Intake, Command, SAS, Gimbal, ReactionWheel, Servo };
+enum class FlightRole : uint8_t { Unknown, None, Engines, RCS, LiftingSurface, ControlSurface, Intake, Command, SAS, Gimbal, ReactionWheel, Servo,
+                                  DockingNode, GrappleNode };
 FlightRole ClassifyFlightRole(PartModule& module);  // src/modules/flight_role.cpp
 
 class PartModule : public FieldStore {

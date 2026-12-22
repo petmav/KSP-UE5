@@ -328,6 +328,11 @@ static void vessel_target(kspcore_sim* sim) {
            kspcore_view_readouts(sim)->speed_mode, kspcore_view_readouts(sim)->speed_text,
            kspcore_view_navball(sim)->markers[KSPCORE_MARKER_TARGET].active, kspcore_view_navball(sim)->markers[KSPCORE_MARKER_ANTITARGET].active);
     print_markers(tv);
+    /* WP-UE-02e: the dropped stage has its own orbit, so the relative speed and the markers are numbers: the separation speed of a
+     * stage a moment old is metres per second, not the orbital speed a vessel without an orbit would give */
+    CHECK(kspcore_view_readouts(sim)->speed_mode == 2);
+    CHECK(atof(kspcore_view_readouts(sim)->speed_text) > 0.0 && atof(kspcore_view_readouts(sim)->speed_text) < 100.0);
+    for (i = 0; i < tv->marker_count; ++i) CHECK(tv->markers[i].separation == tv->markers[i].separation && tv->markers[i].separation < 1000.0);
     CHECK(tv->target_vessel_id == (int32_t)debris);
     CHECK(kspcore_view_navball(sim)->markers[KSPCORE_MARKER_TARGET].active || kspcore_view_navball(sim)->markers[KSPCORE_MARKER_ANTITARGET].active);
     command(sim, KSPCORE_CMD_CYCLE_SPEED_MODE, 0, 0, 0.0);
@@ -389,6 +394,8 @@ int main(int argc, char** argv) {
 
     /* a new game: the roster hands out its first kerbals again, so the pod has a pilot (without one there is no SAS) */
     CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "host_gate_2") == 1);
+    CHECK(kspcore_frame(sim, 0.02) == 1);
+    CHECK(kspcore_snapshot(sim)->vessel_count == 0 && kspcore_snapshot(sim)->part_count == 0); /* WP-UE-02e: the flight ended */
     launch(sim, argv[5]);
     frames(sim, 100);
     fv = kspcore_view_flight(sim);

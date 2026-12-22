@@ -101,4 +101,13 @@ size_t kspcore_part_window(kspcore_sim* sim, uint32_t part_id, kspcore_part_wind
     });
 }
 
+size_t kspcore_part_resources(kspcore_sim* sim, uint32_t part_id, kspcore_part_resource* out, size_t capacity) {
+    return Guard("kspcore_part_resources", static_cast<size_t>(0), [&]() -> size_t {
+        ksp::host::GameHost* h = Host(sim, "kspcore_part_resources");
+        if (h == nullptr) return 0;
+        if (out == nullptr && capacity != 0) throw std::invalid_argument("out is NULL");
+        return h->PartResources(part_id, out, capacity);
+    });
+}
+
 }  // extern "C"

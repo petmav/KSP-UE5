@@ -79,6 +79,18 @@ ModuleDockingNode::~ModuleDockingNode() {
 Part* ModuleDockingNode::PartOf() const { return dynamic_cast<Part*>(part); }
 
 // one frame of the coroutines (lateFSMStart, WaitAndSwitchFocus), in module creation order
+// Unity's Update and LateUpdate messages to the nodes of loaded vessels (the FSM's transitions run in Update)
+void ModuleDockingNode::UpdateAll(bool late) {
+    std::vector<ModuleDockingNode*> mods(live_);
+    for (ModuleDockingNode* m : mods) {
+        if (std::find(live_.begin(), live_.end(), m) == live_.end()) continue;
+        Part* p = m->PartOf();
+        if (p == nullptr || p->vessel == nullptr || !p->vessel->loaded) continue;
+        if (late) m->LateUpdate();
+        else m->Update();
+    }
+}
+
 void ModuleDockingNode::TickAll() {
     std::vector<ModuleDockingNode*> mods(live_);
     for (ModuleDockingNode* m : mods) {

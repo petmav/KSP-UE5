@@ -338,7 +338,8 @@ TEST_CASE("WP-PERF-1 FieldStore::IndexOf finds what a scan of the class's field 
     const std::pair<const char*, FlightRole> order[] = {
         {"ModuleEngines", FlightRole::Engines}, {"ModuleRCS", FlightRole::RCS}, {"ModuleControlSurface", FlightRole::ControlSurface},
         {"ModuleLiftingSurface", FlightRole::LiftingSurface}, {"ModuleResourceIntake", FlightRole::Intake}, {"ModuleCommand", FlightRole::Command},
-        {"ModuleSAS", FlightRole::SAS}, {"ModuleGimbal", FlightRole::Gimbal}, {"ModuleReactionWheel", FlightRole::ReactionWheel}, {"BaseServo", FlightRole::Servo}};
+        {"ModuleSAS", FlightRole::SAS}, {"ModuleGimbal", FlightRole::Gimbal}, {"ModuleReactionWheel", FlightRole::ReactionWheel}, {"BaseServo", FlightRole::Servo},
+        {"ModuleDockingNode", FlightRole::DockingNode}, {"ModuleGrappleNode", FlightRole::GrappleNode}};
     std::map<FlightRole, int> roles;
     std::string generic;
     for (const ModuleClassInfo& cls : ModuleClasses()) {

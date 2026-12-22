@@ -11,6 +11,8 @@
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/core/exceptions.hpp"
+#include "ksp/modules/module_docking_node.hpp"
+#include "ksp/modules/module_grapple_node.hpp"
 #include "ksp/modules/module_command.hpp"
 #include "ksp/modules/module_engines.hpp"
 #include "ksp/modules/module_gimbal.hpp"
@@ -216,8 +218,7 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
         part->FixedUpdate();  // WP-UE-02: the Part component's own FixedUpdate comes before its modules' (seq 22, 26, 31 ...)
         for (size_t i = 0; i < part->Modules().Count(); ++i) {
             PartModule* m = part->Modules().GetModule(i);
-            const FlightRole role = m->Role();
-            if (role == FlightRole::None) continue;
+            const FlightRole role = m->Role();  // a class added to this chain needs a role of its own (FlightRole, ClassifyFlightRole)
             if (role == FlightRole::Engines) {
                 if (engines) EngineFixedUpdate(*part, static_cast<ModuleEngines&>(*m), v, vp);
             } else if (role == FlightRole::RCS) {
@@ -284,6 +285,10 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
                 if (!servos) continue;
                 static_cast<Expansions::Serenity::BaseServo*>(m)->FixedUpdate();
                 ++servoFixedUpdates;
+            } else if (role == FlightRole::DockingNode) {
+                static_cast<ModuleDockingNode*>(m)->FixedUpdate();  // ModuleDockingNode.cs:1277: the FSM's FixedUpdate (node approach search, acquire forces)
+            } else if (role == FlightRole::GrappleNode) {
+                static_cast<ModuleGrappleNode*>(m)->FixedUpdate();  // ModuleGrappleNode.cs:492
             }
         }
     }
