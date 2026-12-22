@@ -9,6 +9,7 @@
 // is a C# `float` holds a float32 (stores follow the Mono rule), a `double` a double, and so on.
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -85,6 +86,24 @@ struct KSPFieldAttribute {
 // The attribute record of a schema field (arguments evaluated, guiName/guiUnits localised).
 KSPFieldAttribute GetKSPFieldAttribute(const ModuleFieldInfo& info);
 
+// WP-PERF-1: field name -> its first position in a class's field list (what a scan of the list finds). One per class, never changed after it is
+// built, so any thread may read it: the per-tick module code reaches its fields by name several thousand times a frame.
+class FieldNameIndex {
+public:
+    explicit FieldNameIndex(const std::vector<const ModuleFieldInfo*>& infos);
+    int Find(std::string_view name) const;  // -1 when absent
+    bool IsFor(const std::vector<const ModuleFieldInfo*>& infos) const { return infos_ == infos; }
+
+private:
+    struct Slot {
+        uint32_t hash = 0;
+        int32_t index = -1;  // -1: empty
+        std::string_view name;
+    };
+    std::vector<const ModuleFieldInfo*> infos_;
+    std::vector<Slot> slots_;  // a power of two, open addressing
+};
+
 // Per-instance KSPField storage (C#: the object's fields, initialised by the class's field initialisers in the
 // constructor chain). PartModule, ScenarioModule and VesselModule derive from it.
 class FieldStore {
@@ -121,6 +140,7 @@ private:
     const ModuleClassInfo* cls_;
     std::vector<const ModuleFieldInfo*> infos_;
     std::vector<ModuleValue> values_;
+    std::shared_ptr<const FieldNameIndex> names_;
 };
 
 // BaseField.cs
