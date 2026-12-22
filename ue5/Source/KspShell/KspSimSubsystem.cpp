@@ -9,21 +9,25 @@
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
 #include "KspCamera.h"
+#include "KspHud.h"
+#include "KspHudAssets.h"
 #include "KspInputDevice.h"
 #include "KspPartAssets.h"
 #include "KspShell.h"
 #include "KspSkyView.h"
 #include "KspTerrainView.h"
+#include "KspView.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "ShaderCompiler.h"
 #include "UnrealClient.h"
-#include "Widgets/SViewport.h"
 
 static TAutoConsoleVariable<int32> CVarKspDrawMapOverlay(TEXT("ksp.DrawMapOverlay"), 1,
 	TEXT("In map view mark the vessels in scaled space with debug points."));
+
+static TAutoConsoleVariable<int32> CVarKspHud(TEXT("ksp.Hud"), 1, TEXT("Show the flight HUD."));
 
 namespace
 {
@@ -177,6 +181,7 @@ void UKspSimSubsystem::StopSim()
 		FSlateApplication::Get().UnregisterInputPreProcessor(InputDevice);
 	}
 	InputDevice.Reset();
+	RemoveHud();
 	DestroyPartActors();
 	if (Camera)
 	{
@@ -217,11 +222,11 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 		if (FSlateApplication::IsInitialized())
 		{
 			bFocus = FSlateApplication::Get().IsActive();
-			// the pointer is over shell UI when it is over something that is not the game viewport itself
-			const TSharedPtr<SViewport> ViewportWidget = FSlateApplication::Get().GetGameViewport();
-			bUiHover = ViewportWidget.IsValid() && !ViewportWidget->IsDirectlyHovered();
 		}
 	}
+	// the pointer is over shell UI: core locks the ship controls while it is (the HUD is the only such UI). A scripted session
+	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
+	bUiHover = ScriptedKeys.IsEmpty() && Hud && Hud->IsPointerOverUi();
 	if (bHadFocus && !bFocus)
 	{
 		InputDevice->ReleaseAll();   // no key-up reaches a window without focus
@@ -311,7 +316,7 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 		// the shot waits for the shader compiler: a material draws as the engine's grey default until its shaders exist
 		if (ShotTakenFrame < 0 && FrameCount >= ShotFrame && !(GShaderCompilingManager && GShaderCompilingManager->IsCompiling()))
 		{
-			FScreenshotRequest::RequestScreenshot(ShotFile, false, false);
+			FScreenshotRequest::RequestScreenshot(ShotFile, true, false);
 			ShotTakenFrame = FrameCount;
 		}
 		else if (ShotTakenFrame >= 0 && FrameCount == ShotTakenFrame + 30)
@@ -360,6 +365,10 @@ void UKspSimSubsystem::Place()
 		}
 	}
 	UpdateCamera();
+	if (bPresent)
+	{
+		UpdateHud();
+	}
 	if (bMoved && Active)
 	{
 		const double Seconds = FPlatformTime::Seconds() - T0;
@@ -476,6 +485,56 @@ void UKspSimSubsystem::DrawMapOverlay()
 		DrawDebugPoint(World, Vessel.Com / ScaledSpaceScale, 10.0f, FColor(90, 255, 120));
 	}
 #endif
+}
+
+// ---- HUD ------------------------------------------------------------------------------------------------------------------
+
+void UKspSimSubsystem::UpdateHud()
+{
+	if (CVarKspHud.GetValueOnGameThread() == 0)
+	{
+		RemoveHud();
+		return;
+	}
+	if (!Hud)
+	{
+		FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
+		FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
+		const TSharedRef<FKspHudAssets> Assets = MakeShared<FKspHudAssets>(Art);
+		Hud = SNew(SKspHud, Assets).OnCommand(FKspHudCommand::CreateUObject(this, &UKspSimSubsystem::SubmitHudCommand));
+	}
+	APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+	if (!bHudInViewport && Controller && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport)
+	{
+		GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10);
+		// clicks reach the HUD's buttons and still the input device (a pre-processor sees them first)
+		Controller->SetShowMouseCursor(true);
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		Controller->SetInputMode(Mode);
+		bHudInViewport = true;
+	}
+	FKspHudData Data;
+	Sim->ReadHud(Data);
+	Hud->Update(Data);
+}
+
+void UKspSimSubsystem::RemoveHud()
+{
+	if (bHudInViewport && Hud && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
+	}
+	bHudInViewport = false;
+	Hud.Reset();
+}
+
+void UKspSimSubsystem::SubmitHudCommand(int32 Kind, int32 I0)
+{
+	if (Sim)
+	{
+		Sim->SubmitCommand(Kind, I0);
+	}
 }
 
 // ---- parts ----------------------------------------------------------------------------------------------------------------
