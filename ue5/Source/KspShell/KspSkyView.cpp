@@ -8,6 +8,8 @@
 #include "Engine/World.h"
 #include "KspShell.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 
 namespace
 {
@@ -277,7 +279,7 @@ void UKspSkyView::PlaceBody(const FKspScaledBodyAsset& Asset, const FKspSkyFrame
 	const bool bDominant = (State.Flags & KspBodyFlag::Dominant) != 0;
 	FVector Position;
 	double Unit = FlightUnit;
-	float Opacity = 1.0f;
+	float Opacity = 1.0f, OceanOpacity = 1.0f;
 	double Inflate = 1.0;
 	if (Frame.bMap)
 	{
@@ -305,15 +307,23 @@ void UKspSkyView::PlaceBody(const FKspScaledBodyAsset& Asset, const FKspSkyFrame
 			const double Altitude = DistanceM - State.Radius;
 			// KSP composites the PQS (faded by _PlanetOpacity) over the scaled planet (faded by _Opacity)
 			Opacity = Fade * KspSky::ScaledFaderOpacity(Altitude, Asset.FadeStart, Asset.FadeEnd);
-			bHidesTerrain = Opacity >= 1.0f;   // only once the sphere covers it completely
+			const float OceanFade = PlanetFadeOverride.IsSet() ? Fade : Frame.OceanFade.Get(Fade);
+			OceanOpacity = OceanFade * KspSky::ScaledFaderOpacity(Altitude, Asset.FadeStart, Asset.FadeEnd);
+			bHidesTerrain = Opacity >= 1.0f && OceanOpacity >= 1.0f;   // only once the sphere covers it completely
 			// while the terrain is there the sphere is drawn above it, afterwards it eases back to its true radius
-			const double Ease = FMath::Clamp((Altitude - 120000.0) / 30000.0, 0.0, 1.0);
-			Inflate = 1.0 + (TerrainClearanceM / State.Radius) * (Fade >= 1.0f ? 1.0 - Ease : 1.0);
+			// (an ocean is there up to 150 km and its sphere is switched off at 160 km)
+			const double Ease = Frame.OceanFade ? FMath::Clamp((Altitude - 150000.0) / 10000.0, 0.0, 1.0) : FMath::Clamp((Altitude - 120000.0) / 30000.0, 0.0, 1.0);
+			Inflate = 1.0 + (TerrainClearanceM / State.Radius) * (Fade >= 1.0f && OceanFade >= 1.0f ? 1.0 - Ease : 1.0);
 		}
 	}
+	if (bDominant && !Frame.bMap && !PlanetFadeOverride.IsSet() && (State.Flags & KspBodyFlag::PqsActive) == 0)
+	{
+		// a sphere that was switched off keeps some of its quads; the game has them at opacity 1, invisible
+		bHidesTerrain = true;
+	}
 	Opacities.Add(Asset.FlightGlobalsIndex, Opacity);
-	Body.Actor->SetActorHiddenInGame(Opacity <= 0.0f);
-	if (Opacity <= 0.0f)
+	Body.Actor->SetActorHiddenInGame(Opacity <= 0.0f && OceanOpacity <= 0.0f);
+	if (Opacity <= 0.0f && OceanOpacity <= 0.0f)
 	{
 		return;
 	}
@@ -341,6 +351,11 @@ void UKspSkyView::PlaceBody(const FKspScaledBodyAsset& Asset, const FKspSkyFrame
 			Material->SetVectorParameterValue(TEXT("SunDirection"), FLinearColor(ToSun.X, ToSun.Y, ToSun.Z, 0.0f));
 			Material->SetScalarParameterValue(TEXT("SunLux"), SunLux);
 			Material->SetScalarParameterValue(TEXT("FadeOpacity"), Opacity);
+			Material->SetScalarParameterValue(TEXT("AirInFront"), bSurfaceHaze && !bDominant && !Frame.bMap ? 1.0f : 0.0f);
+			Material->SetScalarParameterValue(TEXT("OceanOpacity"), OceanOpacity);
+			const FVector ToCentre = Position - Frame.CameraPosition;
+			Material->SetVectorParameterValue(TEXT("PlanetCentre"), FLinearColor(ToCentre.X, ToCentre.Y, ToCentre.Z, State.Radius * FKspAxis::CmPerMetre * (Unit / FlightUnit)));
+			Material->SetScalarParameterValue(TEXT("TrueSurface"), float((Inflate - 1.0) / (TerrainClearanceM / State.Radius)));
 		}
 	}
 	for (int32 N = 1; N < Body.Parts.Num(); ++N)
@@ -436,6 +451,18 @@ void UKspSkyView::UpdateLight(const FKspSkyFrame& Frame, const FKspBodyState* Do
 	SunLight->SetActorRotation((-Frame.SunDirection).Rotation());
 	SkySun->SetActorRotation((-Frame.SunDirection).Rotation());
 	SunLight->GetLightComponent()->SetIntensity(SunLux * LightFactor);
+	if (!Shared)
+	{
+		Shared = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Ksp/Materials/MPC_Ksp.MPC_Ksp"));
+	}
+	if (UMaterialParameterCollectionInstance* Values = Shared ? OwnWorld->GetParameterCollectionInstance(Shared) : nullptr)
+	{
+		const FVector& Sun = Frame.SunDirection;
+		Values->SetVectorParameterValue(TEXT("Sun"), FLinearColor(Sun.X, Sun.Y, Sun.Z, SunLux * LightFactor / UE_PI));
+		// PQSMod_AerialPerspectiveMaterial.cs:49-53; heightFalloff 6.75 and atmosphereDepth 150 km on all seven bodies that have it
+		const double Height = Dominant ? FVector::Dist(Frame.CameraPosition, Frame.Anchor.ToWorld(Dominant->Position)) / FKspAxis::CmPerMetre - Dominant->Radius : 0.0;
+		Values->SetVectorParameterValue(TEXT("Air"), FLinearColor(float(FMath::Exp(-6.75 * Height / 150000.0)), 0.0f, 0.0f, 0.0f));
+	}
 }
 
 void UKspSkyView::UpdateAtmosphere(const FKspSkyFrame& Frame, const FKspBodyState* Dominant)
@@ -476,6 +503,7 @@ void UKspSkyView::UpdateAtmosphere(const FKspSkyFrame& Frame, const FKspBodyStat
 	if (AtmosphereActor)
 	{
 		Air->SetVisibility(bShow);
+		Air->SetAerialPespectiveViewDistanceScale(bSurfaceHaze ? 0.0f : 1.0f);
 		if (bShow)
 		{
 			AtmosphereActor->SetActorLocation(Frame.Anchor.ToWorld(Dominant->Position));

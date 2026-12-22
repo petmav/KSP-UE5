@@ -19,6 +19,7 @@ class SKspMapView;
 class UKspPartAssets;
 class UKspSceneryView;
 class UKspSkyView;
+class UKspSkyAssets;
 class UKspTerrainView;
 class UKspSimSubsystem;
 
@@ -117,6 +118,8 @@ public:
 	double GetNodeSeconds() const { return NodeSeconds; }
 	/** The terrain of the dominant body; null before the first quad arrives. */
 	const UKspTerrainView* GetTerrain() const { return Terrain; }
+	/** The ocean surface of the dominant body (WP-UE-11c), null until a body with one is there. */
+	const UKspTerrainView* GetOcean() const { return Ocean; }
 	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
 	const UKspEffectsView* GetEffects() const { return Effects; }
 	/** The space center; null before the first presented frame. */
@@ -236,4 +239,21 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspTerrainView> Terrain;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UKspTerrainView> Ocean;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UKspSkyAssets> SurfaceAssets;
+
+	/** The name of a body by its FlightGlobals index, from the extracted scaled bodies; empty when it is not among them. */
+	FString SurfaceBodyName(int32 BodyId);
+	/** The terrain quads of the frame, with the ground material of their body; vertex colours alone where it was not extracted. */
+	void ApplyTerrain();
+	/** The ocean quads of the frame, with the water material of their body; nothing is drawn where it was not extracted. */
+	void ApplyOcean();
+	int32 GroundMaterialBody = INDEX_NONE;
+	bool bGroundHasTextures = false;
+	int32 OceanMaterialBody = INDEX_NONE;
+	bool bOceanHasMaterial = false;
 };

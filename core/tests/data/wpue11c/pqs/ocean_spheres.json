@@ -1,0 +1,33 @@
+{
+ "schema": "ksp-ue5-ocean/1",
+ "note": "SYNTHETIC test data, not the game's values",
+ "oceans": {
+  "Kerbin": {
+   "gameObject": "KerbinOcean",
+   "pqs": {
+    "radius": 600000.0,
+    "seed": 1,
+    "frameTimeDelta": 0.0,
+    "maxFrameTime": 0.075,
+    "minLevel": 1,
+    "maxLevel": 6,
+    "maxQuadLenghtsPerFrame": 0.03,
+    "subdivisionThreshold": 1.0,
+    "collapseSeaLevelValue": 2.0,
+    "collapseAltitudeValue": 16.0,
+    "collapseAltitudeMax": 10000000.0,
+    "visRadSeaLevelValue": 7.0,
+    "visRadAltitudeValue": 2.0,
+    "visRadAltitudeMax": 10000.0,
+    "detailSeaLevelQuads": 0.0,
+    "detailAltitudeQuads": 0.0,
+    "detailAltitudeMax": 0.0,
+    "minDetailDistance": 7.0,
+    "maxDetailDistance": 2.0,
+    "surfaceRelativeQuads": 1,
+    "buildTangents": 0,
+    "isFakeBuild": 0
+   }
+  }
+ }
+}

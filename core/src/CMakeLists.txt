@@ -109,6 +109,7 @@ add_library(kspcore STATIC
     terrain/pqs_mods_color.cpp
     terrain/pqs_mods_land.cpp
     terrain/pqs_land_scatter.cpp
+    terrain/pqs_ocean.cpp
     terrain/pqs_prefab.cpp
     terrain/pqs_prefab_data.cpp
     terrain/pq.cpp
