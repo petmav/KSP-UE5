@@ -24,20 +24,20 @@ using Localizer = KSP::Localization::Localizer;
 
 // ---- VesselAutopilotUI ----------------------------------------------------------------------------------------------------------
 
-// VesselAutopilotUI.cs:28
+// C# VesselAutopilotUI.cs:28
 VesselAutopilotUI::VesselAutopilotUI() {
     Instance = this;
     SetButtonTrue(0);
     events::GameEvents::onVesselChange.Add(this, &VesselAutopilotUI::OnVesselChange);
 }
 
-// VesselAutopilotUI.cs:44
+// C# VesselAutopilotUI.cs:44
 VesselAutopilotUI::~VesselAutopilotUI() {
     events::GameEvents::onVesselChange.Remove(this, &VesselAutopilotUI::OnVesselChange);
     if (Instance == this) Instance = nullptr;
 }
 
-// VesselAutopilotUI.cs:50 (onKerbalLevelUp and OnGameSettingsApplied only re-run SetPilotSkill: no flight host raises them)
+// VesselAutopilotUI.cs:48 (onKerbalLevelUp and OnGameSettingsApplied only re-run SetPilotSkill: no flight host raises them)
 void VesselAutopilotUI::LateUpdate(Vessel& v) {
     if (requiresUpdate > 0) {
         requiresUpdate--;
@@ -90,7 +90,7 @@ VesselAutopilotUI::Actions VesselAutopilotUI::Update(const Inputs& in) {
     return a;
 }
 
-// VesselAutopilotUI.cs:158
+// VesselAutopilotUI.cs:160
 void VesselAutopilotUI::OnClickButton(Vessel& v, int buttonIndex) {
     const int mode = static_cast<int>(v.Autopilot().Mode());
     if (buttonIndex == mode)
@@ -103,13 +103,13 @@ bool VesselAutopilotUI::Clickable(int i) const {
     return uiIsActive && i >= 0 && i < kButtons && modeButtons[static_cast<size_t>(i)].shown && modeButtons[static_cast<size_t>(i)].interactable;
 }
 
-// VesselAutopilotUI.cs:142
+// VesselAutopilotUI.cs:144
 void VesselAutopilotUI::OnVesselChange(Vessel* v) {
     requiresUpdate = 20;
     if (v != nullptr) OnClickButton(*v, 0);
 }
 
-// VesselAutopilotUI.cs:171
+// VesselAutopilotUI.cs:173
 void VesselAutopilotUI::SetButtonTrue(int btn) {
     for (int i = 0; i < kButtons; i++) {
         Button& b = modeButtons[static_cast<size_t>(i)];
@@ -117,7 +117,7 @@ void VesselAutopilotUI::SetButtonTrue(int btn) {
     }
 }
 
-// VesselAutopilotUI.cs:196
+// VesselAutopilotUI.cs:212
 void VesselAutopilotUI::SetPilotSkill(Vessel& v) {
     activeModes.clear();
     for (int i = 0; i < kButtons; i++)

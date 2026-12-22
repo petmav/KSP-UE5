@@ -181,7 +181,7 @@ void BuildConics(HudState& h, const kspcore_snapshot_view& s) {
     if (v == nullptr || v->patchedConicSolver == nullptr || v->orbitDriver == nullptr || v->orbitDriver->orbit == nullptr) return;
     PatchedConicSolver& solver = *v->patchedConicSolver;
     h.maneuvers = BuildManeuvers(solver, v->orbit());
-    // PatchedConicRenderer.cs:93, :123
+    // PatchedConicRenderer.cs:92, :123
     if (s.camera.map_valid == 0 || Planetarium::Pause() || Time::timeScale == 0.0f || v->orbitDriver->updateMode == OrbitDriver::UpdateMode::IDLE ||
         v->LandedOrSplashed())
         return;

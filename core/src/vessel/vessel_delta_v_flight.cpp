@@ -18,7 +18,7 @@ namespace ksp {
 
 using GE = events::GameEvents;
 
-// VesselDeltaV.cs:187 (Start, the flight branch)
+// C# VesselDeltaV.cs:187 (Start, the flight branch)
 void VesselDeltaV::StartFlight() {
     Start();
     if (flightSubscribed_) return;
@@ -42,7 +42,7 @@ void VesselDeltaV::StartFlight() {
     GE::onVesselSOIChanged.Add(this, &VesselDeltaV::OnSOIChanged);
 }
 
-// VesselDeltaV.cs:283 (OnDestroy)
+// C# VesselDeltaV.cs:283 (OnDestroy)
 void VesselDeltaV::UnsubscribeFlight() {
     if (!flightSubscribed_) return;
     flightSubscribed_ = false;
@@ -65,15 +65,15 @@ void VesselDeltaV::UnsubscribeFlight() {
     GE::onVesselSOIChanged.Remove(this, &VesselDeltaV::OnSOIChanged);
 }
 
-// VesselDeltaV.cs:234
+// C# VesselDeltaV.cs:234
 void VesselDeltaV::FlightFixedUpdate(CoroutineScheduler& scheduler, int owner) { CheckFlightDirtyAndRun(scheduler, owner); }
 
-// VesselDeltaV.cs:239
+// C# VesselDeltaV.cs:239
 void VesselDeltaV::FlightUpdate(CoroutineScheduler& scheduler, int owner) {
     if (calcsDirty_ && FlightDriver::Pause()) CheckFlightDirtyAndRun(scheduler, owner);
 }
 
-// VesselDeltaV.cs:247 (CheckDirtyAndRun, the flight branch)
+// C# VesselDeltaV.cs:247 (CheckDirtyAndRun, the flight branch)
 void VesselDeltaV::CheckFlightDirtyAndRun(CoroutineScheduler& scheduler, int owner) {
     if (!_doStockSimulation ||
         (_vessel != nullptr && (FlightGlobals::ActiveVessel == nullptr || FlightGlobals::ActiveVessel != _vessel || !FlightGlobals::ready || !_vessel->loaded)))
@@ -94,7 +94,7 @@ void VesselDeltaV::CheckFlightDirtyAndRun(CoroutineScheduler& scheduler, int own
         SimulateFlightScene();
 }
 
-// VesselDeltaV.cs:264: `simulation = StartCoroutine(CallbackUtil.DelayedCallback(frames, ... RunCalculations))`
+// C# VesselDeltaV.cs:264: `simulation = StartCoroutine(CallbackUtil.DelayedCallback(frames, ... RunCalculations))`
 void VesselDeltaV::StartDelayedRun(CoroutineScheduler& scheduler, int owner) {
     CoroutineScheduler* sched = &scheduler;
     scheduler.StartCoroutine(
@@ -107,7 +107,7 @@ bool VesselDeltaV::IsActiveVesselDv() const {
     return _vessel != nullptr && FlightGlobals::ActiveVessel != nullptr && FlightGlobals::ActiveVessel->persistentId == _vessel->persistentId;
 }
 
-// VesselDeltaV.cs:313
+// C# VesselDeltaV.cs:313
 void VesselDeltaV::OnSOIChanged(GE::HostedFromToAction<Vessel*, CelestialBody*> data) {
     if (IsActiveVesselDv() && data.host->persistentId == _vessel->persistentId) SetCalcsDirty(false, true);
 }
@@ -119,7 +119,7 @@ void VesselDeltaV::OnStagingSeparationIndices() {
 void VesselDeltaV::OnGUIStageSequenceModified() {
     if (IsActiveVesselDv()) SetCalcsDirty(true, true);
 }
-// VesselDeltaV.cs:345
+// C# VesselDeltaV.cs:345
 void VesselDeltaV::OnPartResourceFlowStateChange(GE::HostedFromToAction<PartResource*, bool> data) {
     if (deltav_ext::ContainsPart(_partInfo, data.host->part)) SetCalcsDirty(true, true);
 }
@@ -165,7 +165,7 @@ void VesselDeltaV::OnMultiModeEngineSwitchActive(MultiModeEngine* engine) {
             }
     if (flag) SetCalcsDirty(true, true);
 }
-// VesselDeltaV.cs:478 (the C# condition as written: the second alternative does not test _vessel)
+// C# VesselDeltaV.cs:478 (the C# condition as written: the second alternative does not test _vessel)
 void VesselDeltaV::OnDockingComplete(GE::FromToAction<Part*, Part*> action) {
     if ((IsActiveVesselDv() && action.from->vessel->persistentId == _vessel->persistentId) || action.to->vessel->persistentId == _vessel->persistentId)
         vesselEventDelayTime_ = Time::time;
@@ -175,19 +175,19 @@ void VesselDeltaV::OnVesselsUndocking(Vessel* oldVessel, Vessel* newVessel) {
     if ((IsActiveVesselDv() && oldVessel->persistentId == _vessel->persistentId) || newVessel->persistentId == _vessel->persistentId)
         vesselEventDelayTime_ = Time::time;
 }
-// VesselDeltaV.cs:494
+// C# VesselDeltaV.cs:494
 void VesselDeltaV::OnStagesChanged(int /*stage*/) {
     if (IsActiveVesselDv()) SetCalcsDirty(true, true);
 }
-// VesselDeltaV.cs:506
+// C# VesselDeltaV.cs:506
 void VesselDeltaV::OnPartCrossfeedStateChange(Part* part) {
     if (_vessel != nullptr && std::find(_vessel->parts.begin(), _vessel->parts.end(), part) != _vessel->parts.end()) SetCalcsDirty(true);
 }
-// VesselDeltaV.cs:534
+// C# VesselDeltaV.cs:534
 void VesselDeltaV::OnVesselWasModified(Vessel* modified) {
     if (_vessel != nullptr && modified->persistentId == _vessel->persistentId) SetCalcsDirty(false, true);
 }
-// VesselDeltaV.cs:547
+// C# VesselDeltaV.cs:547
 void VesselDeltaV::OnChangeEngineDVIncludeState(ModuleEngines* engine) {
     for (const auto& info : _partInfo)
         if (info->part == static_cast<Part*>(engine->part)) {

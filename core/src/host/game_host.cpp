@@ -1070,7 +1070,7 @@ namespace {
 constexpr int kDeltaVOwner = 0x44560001;  // the coroutine owner of the flight VesselDeltaV
 }
 
-// Vessel.cs:1767 / :1809 (VesselDeltaV.Create) and :2054 (MakeActive: AttachPatchedConicsSolver, :2280). KSP gives every vessel a
+// C# Vessel.cs:1767 / :1809 (VesselDeltaV.Create) and :2054 (MakeActive: AttachPatchedConicsSolver, :2280). KSP gives every vessel a
 // VesselDeltaV; only the active vessel's computes (VesselDeltaV.cs:251), so the host makes that one.
 void GameHost::Impl::Flight::AttachVesselComponents(Vessel& v) {
     componentVessel = &v;
@@ -1115,7 +1115,7 @@ bool GameHost::Impl::Flight::CanUseMap() const {
     return game == nullptr || game->Parameters->Flight.CanUseMap;
 }
 
-// MapView.cs:352-378 (Update): the key, its input lock and the game parameter
+// C# MapView.cs:352-378 (Update): the key, its input lock and the game parameter
 void GameHost::Impl::Flight::UpdateMapView() {
     if (!camera || !mapCamera) return;
     if (!GameSettings::MAP_VIEW_TOGGLE->GetKeyDown() || !InputLockManager::IsUnlocked(ControlTypes::MAP_TOGGLE)) return;
@@ -1132,7 +1132,7 @@ void GameHost::Impl::Flight::UpdateMapView() {
         ExitMapView();
 }
 
-// MapView.cs:530-585 (enterMapView), the camera and input-lock part; the orbit renderers are the views of kspcore_view.h
+// C# MapView.cs:530-585 (enterMapView), the camera and input-lock part; the orbit renderers are the views of kspcore_view.h
 void GameHost::Impl::Flight::EnterMapView() {
     if (!camera || !mapCamera || MapShown()) return;
     cameraManager.SetCameraMap();  // refuses (with KSP's message) when the game parameters do not allow the map
@@ -1147,7 +1147,7 @@ void GameHost::Impl::Flight::EnterMapView() {
     events::GameEvents::OnMapEntered.Fire();
 }
 
-// MapView.cs:595-660 (exitMapView)
+// C# MapView.cs:595-660 (exitMapView)
 void GameHost::Impl::Flight::ExitMapView() {
     if (!camera || !mapCamera || !MapShown()) return;
     events::GameEvents::OnMapExited.Fire();

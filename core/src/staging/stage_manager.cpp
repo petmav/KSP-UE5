@@ -1196,7 +1196,7 @@ void StageManager::Tick(double dt) {
     if (sortRoutine_ && (frame < 0 || frame != sortYieldFrame_)) AdvanceSort();
 }
 
-// :1150 one resume of the SortIcons coroutine
+// C# :1150 one resume of the SortIcons coroutine
 void StageManager::AdvanceSort() {
     coroutineFramesToWait_--;
     if (coroutineFramesToWait_ < 0) {
