@@ -14,6 +14,7 @@
 #include "ksp/save/game.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/vessel/vessel.hpp"
+#include "ksp/vessel/vessel_autopilot.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 
 namespace ksp {
@@ -236,18 +237,59 @@ ProtoVessel* Vessel::BackupVessel() {
     return protoVessel;
 }
 
-// Vessel.cs:2047 (camera, IVA, autopilot, staging icons and the target/waypoint resume are scene work)
+// Vessel.cs:2047. AttachPatchedConicsSolver (:2054) is the host's (the solver is made for the active vessel only); SpawnCrew (:2075, IVA)
+// and ResumeNavigation (:2078, navigationWaypoint) have no core counterpart; no PartModule or Vessel component implements OnVesselActive.
 void Vessel::MakeActive() {
     state = State::ACTIVE;
     if (!loaded) Load();
+    // :2055-2065: the flight camera's mode and angles as this vessel last had them
+    if (env.restoreFlightCamera) env.restoreFlightCamera(static_cast<int>(camMode), campth, camhdg, camMode != -1.0f);
+    autopilot_->SetupModules();  // :2074
+    ResumeStaging();             // :2076
+    ResumeTarget();              // :2077
+}
+
+// Vessel.cs:2155 (ResumeTarget) and :2181 (waitAndResumeTargetInfo, as one delayed call per frame). `pTI == null` is Type::Null here;
+// the coroutine's `savedTgt.GetOrbitDriver().Renderer != null` is the map view's renderer, which core does not have.
+void Vessel::ResumeTarget() {
+    ITargetable* targetable = protoVessel != nullptr ? protoVessel->targetInfo.FindTarget() : nullptr;
+    if (targetObject == nullptr) {
+        if (targetable != nullptr) {
+            targetObject = targetable;
+            pTI = ProtoTargetInfo(protoVessel->targetInfo);
+        }
+    } else if (pTI.targetType == ProtoTargetInfo::Type::Null) {
+        pTI = ProtoTargetInfo(targetObject);
+    }
+    targetable = targetObject;
+    FlightGlobals::SetVesselTarget(nullptr, true);
+    const uint32_t serial = ++resumeTargetSerial_;  // StopCoroutine("waitAndResumeTarget")
+    if (targetable != nullptr) WaitAndResumeTarget(121, serial);  // one `yield return null`, then up to 120 frames
+}
+
+// Vessel.cs:2181
+void Vessel::WaitAndResumeTarget(int framesToWait, uint32_t serial) {
+    delayedFrameCalls.push_back([this, framesToWait, serial] {
+        if (serial != resumeTargetSerial_) return;
+        if (framesToWait > 0 && (framesToWait == 121 || !PhysicsHoldExpired() || pTI.FindTarget() == nullptr)) {
+            WaitAndResumeTarget(framesToWait - 1, serial);
+            return;
+        }
+        if (ITargetable* saved = pTI.FindTarget(); saved != nullptr && FlightGlobals::ActiveVessel == this) {
+            FlightGlobals::SetVesselTarget(saved, true);
+            pTI = ProtoTargetInfo();
+        }
+    });
 }
 
 // Vessel.cs:2081
 void Vessel::MakeInactive() {
     if (controlLockSet_) controlLockSet_ = false;
     if (state != State::DEAD) {
-        if (state == State::ACTIVE) {
-            // camhdg / campth / camMode of the flight camera: the host keeps them in the fields before this call
+        if (state == State::ACTIVE && env.flightCamera) {  // :2090-2095
+            int mode = static_cast<int>(camMode);
+            env.flightCamera(camhdg, campth, mode);
+            camMode = static_cast<float>(mode);
         }
         state = State::INACTIVE;
     }
