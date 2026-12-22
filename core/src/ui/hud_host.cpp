@@ -423,7 +423,7 @@ void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
     for (uint32_t i = 0; i < s.event_count; ++i) {
         const kspcore_event& e = s.events[i];
         if (e.kind == KSPCORE_EVENT_SCREEN_MESSAGE && e.text != nullptr)
-            h.messages.PostScreenMessage(e.text, static_cast<float>(e.d[0]), e.a, now);
+            h.messages.PostScreenMessage(e.text, static_cast<float>(e.d[0]), e.a, now, e.b);
     }
     h.messages.Update(now);
     if (!flightScene || s.frame.frame_count == 0) return;

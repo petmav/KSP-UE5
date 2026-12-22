@@ -561,6 +561,9 @@ struct GameHost::Impl::Flight {
     void LaunchSetup();
     // PlayerLoop scripts
     void ReadWarpInput();
+    void PostWarpMessages();
+    std::string warpSlotText;  // the last warpMessage text posted as an event, and when (real seconds)
+    float warpSlotTime = 0.0f;
     void FixedUpdateScript();
     void UpdateScript();
     void LateUpdateScript();
@@ -1503,6 +1506,28 @@ void GameHost::Impl::Flight::ReadWarpInput() {
     twEnv.timewarpInputLocked = InputLockManager::IsLocked(ControlTypes::TIMEWARP);  // TimeWarp.cs:266
 }
 
+// TimeWarp's messages as events (b = the ScreenMessage object's slot). A persistent object gives at most one event per frame (its last
+// text); autoWarpTo rewrites warpMessage every step, so that one is repeated only when the text changed or half its duration passed.
+void GameHost::Impl::Flight::PostWarpMessages() {
+    std::vector<TimeWarpEnvironment::ScreenPost>& posts = twEnv.screenPosts;
+    const float now = InputEnvironment::realtimeSinceStartup;
+    for (size_t i = 0; i < posts.size(); ++i) {
+        const TimeWarpEnvironment::ScreenPost& p = posts[i];
+        bool superseded = false;
+        for (size_t j = i + 1; j < posts.size() && p.slot != 0; ++j) superseded = superseded || posts[j].slot == p.slot;
+        if (superseded) continue;
+        if (p.slot == 2) {
+            if (p.text == warpSlotText && now - warpSlotTime < 0.5f * p.duration) continue;
+            warpSlotText = p.text;
+            warpSlotTime = now;
+        }
+        const double d[1] = {static_cast<double>(p.duration)};
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, p.style, p.slot, 0, p.text.c_str(), d, 1);
+    }
+    posts.clear();
+    twEnv.screenMessages.clear();
+}
+
 // FixedUpdate: Planetarium.FixedUpdate (seq 6) then the bubble's FixedUpdate (seq 7-291); the physics step is inside it
 // (tests/physics_bubble_fixture.hpp BubbleScene::Tick)
 void GameHost::Impl::Flight::FixedUpdateScript() {
@@ -1625,6 +1650,7 @@ void GameHost::Impl::Flight::LateUpdateScript() {
         SyncMapObjects();
         mapCamera->LateUpdate();
     }
+    PostWarpMessages();
 }
 
 // =================================================================================================================================
@@ -1696,7 +1722,7 @@ void GameHost::Impl::ApplyCommands() {
             case KSPCORE_CMD_TIME_WARP_INDEX:
                 if (TimeWarp::fetch != nullptr) {
                     TimeWarp::fetch->Mode = c.i1 != 0 ? TimeWarp::Modes::LOW : TimeWarp::Modes::HIGH;
-                    TimeWarp::SetRate(c.i0, false, false);
+                    TimeWarp::SetRate(c.i0, false, true);  // the warp button (TimeWarp.cs:225 btnSetHighRate): setRate posts its line
                 }
                 break;
             case KSPCORE_CMD_PAUSE:

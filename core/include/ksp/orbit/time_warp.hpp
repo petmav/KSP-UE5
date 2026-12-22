@@ -58,6 +58,15 @@ struct TimeWarpEnvironment {
 
     // ---- outputs ----
     std::vector<std::string> screenMessages;          // ScreenMessages.PostScreenMessage texts, in order
+    // the same posts with what the ScreenMessage carries (WP-UE-04d). slot: 0 a message of its own; else one persistent ScreenMessage
+    // object that a new post rewrites (1 `screenText`, 2 `warpMessage`). style: ScreenMessageStyle.cs (0 UPPER_CENTER, 3 LOWER_CENTER)
+    struct ScreenPost {
+        std::string text;
+        float duration;
+        int style;
+        int slot;
+    };
+    std::vector<ScreenPost> screenPosts;
     // (InputLockManager locks go to the real InputLockManager: "TimeWarpLock", "TimeWarpTo")
     int physWarpWarningShown = 0;                     // ShowPWarpWarning calls
     bool paused = false;                              // FlightDriver.SetPause
@@ -164,6 +173,7 @@ private:
     void PostScreenMessage(const std::string& text);
     void PostScreenMessage();
     void PostWarpMessage(const std::string& text);
+    void Post(const std::string& text, float duration, int style, int slot);
     void ShowPWarpWarning();
     void btnSetHighRate(int rate);
     void btnSetLowRate(int rate);

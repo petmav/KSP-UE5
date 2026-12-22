@@ -304,6 +304,8 @@ typedef struct kspcore_camera_state {
 #define KSPCORE_EVENT_FRAME_CHANGE 8         /* a = old kind, b = new kind, d[0..2] = old-to-new origin offset, d[3..6] = rotation (x y z w) */
 #define KSPCORE_EVENT_FLOATING_ORIGIN_REBASE 9 /* informational, d[0..2] = the offset core moved its world by */
 #define KSPCORE_EVENT_SCREEN_MESSAGE 10      /* text, d[0] = duration seconds, a = position (ScreenMessageStyle) */
+                                             /* b != 0 (WP-UE-04d): a message object KSP posts again and again; it replaces the
+                                              * earlier message with the same b (1 TimeWarp's rate / refusal line, 2 "warp to") */
 #define KSPCORE_EVENT_SOUND_CUE 11           /* text = cue name, id = part id (0: none), d[0] = volume. Only the sounds of the UI: the parts'
                                                 own sounds are kspcore_fx.h's. Cues: "nextStageClip", "cannotSeparateClip" (StageManager.cs) */
 #define KSPCORE_EVENT_SCENE_LOADED 12        /* a = GameScenes core finished starting */
