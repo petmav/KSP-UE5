@@ -20,6 +20,9 @@
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/unity/mathf.hpp"
 #include "ksp/util/enum_extensions.hpp"
+#include "ksp/input/game_settings.hpp"
+#include "ksp/save/save_environment.hpp"
+#include "ksp/util/ksp_util.hpp"
 
 namespace ksp::Strategies {
 
@@ -897,6 +900,103 @@ std::vector<Strategy*> StrategySystem::GetStrategies(const std::string& departme
 
 void StrategySystem::Register() {
     ScenarioModuleFactory::Register("StrategySystem", [](const std::string&) { return std::unique_ptr<ScenarioModule>(new StrategySystem()); });
+}
+
+
+// ---- WP-46a: the effect texts of the Administration screen ------------------------------------------------------------------------
+
+namespace {
+
+std::string CurrencyDescription(Currency c) {
+    for (const auto& m : ksp::dotnet::EnumTraits<Currency>::members)
+        if (m.value == c && m.description != nullptr) return Localizer::Format(m.description);
+    return {};
+}
+
+// StrategyEffect.cs:83
+std::string ToPercentage(float percentage, const char* format) {
+    const float num = f32store(fx(percentage) * fx(100.0f) - fx(100.0f));
+    return std::string(num > 0.0f ? "+" : "") + career::FormatNumber(num, format) + "%";
+}
+
+std::string Times100(float v) { return career::FormatNumber(f32store(fx(v) * fx(100.0f)), "0.##"); }
+
+}  // namespace
+
+// Effects/ValueModifier.cs:31
+std::string ValueModifier::GetDescription() {
+    return Localizer::Format("#autoLOC_6002357", {ToPercentage(ParentLerp(minValue_, maxValue_), "0.##"), effectDescription_});
+}
+
+// Effects/CurrencyOperation.cs:44
+std::string CurrencyOperation::GetDescription() {
+    const float v = ParentLerp(minValue_, maxValue_);
+    switch (op_) {
+        case Operator::Add:
+            return Localizer::Format("#autoLOC_6002355", {v > 0.0f ? "+" : "", career::FormatNumber(v, "N1"), CurrencyDescription(currency_),
+                                                          effectDescription_});
+        case Operator::Multiply:
+            return Localizer::Format("#autoLOC_6002356", {ToPercentage(v, "0.##"), CurrencyDescription(currency_), effectDescription_});
+        case Operator::Set:
+            return Localizer::Format("#autoLOC_303952", {CurrencyDescription(currency_), career::FormatNumber(v, "N1"), effectDescription_});
+    }
+    return Localizer::Format("#autoLOC_303954", {effectDescription_});
+}
+
+// Effects/CurrencyConverter.cs:92
+std::string CurrencyConverter::GetDescription() {
+    const float rate = ParentLerp(minRate_, maxRate_);
+    const std::string share = Times100(ParentLerp(minShare_, maxShare_));
+    if (rate < 1.0f)
+        return Localizer::Format("#autoLOC_303660", {share, CurrencyDescription(input_), effectDescription_}) + "\n" +
+               Localizer::Format("#autoLOC_303661", {CurrencyDescription(output_),
+                                                     career::FormatNumber(f32store(fx(1.0f) / fx(rate)), "0.###"), CurrencyDescription(input_)});
+    return Localizer::Format("#autoLOC_303665", {share, CurrencyDescription(input_), effectDescription_}) + "\n" +
+           Localizer::Format("#autoLOC_303666", {career::FormatNumber(rate, "0.###"), CurrencyDescription(output_), CurrencyDescription(input_)});
+}
+
+// CurrencyExchanger.cs:76
+std::string CurrencyExchanger::GetDescription() {
+    const double totalInput = GetTotalInput(ParentLerp(minShare_, maxShare_));
+    return Localizer::Format("#autoLOC_6002354",
+                             {career::FormatNumber(GetTotalOutput(totalInput, ParentLerp(minRate_, maxRate_)), "0.###"),
+                              CurrencyDescription(output_), career::FormatNumber(totalInput, "0.##"), CurrencyDescription(input_),
+                              Localizer::Format("#autoLOC_303823")});
+}
+
+// Strategy.cs:459 GetEffectText (KSPRichTextUtil.cs:3 / :13 for the dates)
+std::string Strategy::Effect() {
+    const std::string params = "<b><color=#BEC2AE>";  // RichTextUtil.cs:15 colorParams
+    auto param = [&](const std::string& title, const std::string& value) { return params + title + ":</color></b> " + value + "\n\n"; };
+    auto dateCompact = [&](const char* tag, double value) {
+        const double now = SaveUniversalTime();
+        return param(Localizer::Format(tag), GameSettings::SHOW_DEADLINES_AS_DATES
+                                                 ? KSPUtil::PrintDate(value, true, true)
+                                                 : KSPUtil::PrintDateDeltaCompact(now - value, true, true, true));
+    };
+    std::string text = "<b><color=#feb200>" + Localizer::Format("#autoLOC_304560") + " </color></b>\n";
+    for (auto& effect : effects_) text += params + "* " + effect->Description() + "</color></b>\n";
+    text += "\n";
+    if (isActive_) {
+        if (LeastDuration() != 0.0) {
+            text += "\n" + (!(LeastDuration() - SaveUniversalTime() > 0.0)
+                                ? dateCompact("#autoLOC_304641", LeastDuration())
+                                : param(Localizer::Format("#autoLOC_304637"), "True"));
+        }
+        if (LongestDuration() != 0.0) text += "\n" + dateCompact("#autoLOC_304646", LongestDuration());
+        return text;
+    }
+    if (LeastDuration() != 0.0) text += param(Localizer::Format("#autoLOC_304654"), KSPUtil::PrintDateNew(LeastDuration(), true));
+    if (LongestDuration() != 0.0) text += param(Localizer::Format("#autoLOC_304658"), KSPUtil::PrintDateNew(LongestDuration(), true));
+    std::string costs;
+    if (InitialCostFunds() != 0.0f)
+        costs += "<color=#B4D455><sprite=\"CurrencySpriteAsset\" name=\"Funds\" tint=1>  " + career::FormatNumber(InitialCostFunds(), "F0") + "   </color>";
+    if (InitialCostScience() != 0.0f)
+        costs += "<color=#6DCFF6><sprite=\"CurrencySpriteAsset\" name=\"Science\" tint=1> " + career::FormatNumber(InitialCostScience(), "F0") + "   </color>";
+    if (InitialCostReputation() != 0.0f)
+        costs += "<color=#E0D503><sprite=\"CurrencySpriteAsset\" name=\"Reputation\" tint=1> " + career::FormatNumber(InitialCostReputation(), "F0") + "   </color>";
+    if (!costs.empty()) text += "<b><color=#EDED8B>" + Localizer::Format("#autoLOC_304674") + ":</color></b> " + costs + "\n\n";
+    return text;
 }
 
 }  // namespace ksp::Strategies

@@ -1,0 +1,49 @@
+// WP-46a: the host's space center: the career scenario modules of the running game, the facilities and the commands of the building
+// screens (ksp/ui/space_center_screens.hpp). Owned by GameHost; alive between the start and the end of a SPACECENTER scene.
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "ksp/ui/space_center_screens.hpp"
+
+namespace ksp {
+class CoroutineScheduler;
+class Game;
+}
+struct kspcore_command;
+
+namespace ksp::host {
+
+class SpaceCenterHost {
+public:
+    SpaceCenterHost();
+    ~SpaceCenterHost();
+
+    // ConfigNode text with the prefab values the repo does not hold (see kspcore_space_center.h); replaces earlier data, used at the
+    // next scene start. Throws on text that does not parse.
+    void SetPrefabData(const std::string& text);
+
+    // the SPACECENTER scene started (its scheduler and ScenarioRunner exist); `game` is HighLogic.CurrentGame
+    void Start(Game& game, CoroutineScheduler& scheduler, const std::string& gameRoot);
+    // the scene ends: what the modules hold goes back into the game
+    void End();
+    bool Active() const;
+    // game.scenarios = what the live modules would save
+    void Sync();
+
+    // false: not a command of this domain. `text` is kspcore_command.text ("" when NULL).
+    bool Command(int kind, double d0, const std::string& text);
+    const ksp::ui::sc::ActionResult& LastResult() const;
+    int LastCommand() const;
+
+    SpaceCenterBuilding* Building(const std::string& facilityName);
+    const std::vector<std::string>& FacilityNames() const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace ksp::host

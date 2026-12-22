@@ -21,6 +21,7 @@
 #include "engine_thrust_transforms.hpp"
 #include "host_internal.hpp"
 #include "mission_host.hpp"
+#include "space_center_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -419,6 +420,7 @@ std::u16string Utf8ToUtf16(const char* s) {
 struct GameHost::Impl : MissionHostScene {
     // WP-54e: the mission system and what it asks of the scene (mission_host.cpp)
     std::unique_ptr<MissionHost> missions;
+    std::unique_ptr<SpaceCenterHost> spaceCenter;  // WP-46a (space_center_host.hpp)
     void MissionScreenMessage(const std::string& text, float duration) override;
     PQSCity* MissionKscCity() override;
     std::optional<Contracts::Lite::SpawnTransformPose> MissionSpawnPose(const std::string& spawnPointName) override;
@@ -759,6 +761,7 @@ GameHost::Impl::Impl() {
     tap = std::make_unique<Tap>(this);
     sceneLog = std::make_unique<SceneLog>();
     missions = std::make_unique<MissionHost>(*this);
+    spaceCenter = std::make_unique<SpaceCenterHost>();
 }
 
 void GameHost::Impl::AttachHeightPqs() {
@@ -1735,6 +1738,7 @@ void GameHost::Impl::MissionInLaunchWorld(const std::function<void()>& fn) {
 }
 
 MissionHost& GameHost::Missions() { return *impl_->missions; }
+SpaceCenterHost& GameHost::SpaceCenter() { return *impl_->spaceCenter; }
 
 bool GameHost::StartMission(const std::string& folder, int type, int flags) {
     try {
@@ -1776,6 +1780,8 @@ void GameHost::Impl::StartScene(GameScenes s) {
                         Delegate<void()>::Bind(f, &Flight::FixedUpdateScript), Delegate<void()>::Bind(f, &Flight::LateUpdateScript));
     } else {
         HighLogic::fetch->OnSceneLoaded(static_cast<int>(s), false);
+        if (s == GameScenes::SPACECENTER && HighLogic::CurrentGame() != nullptr)  // WP-46a: SpaceCenterMain.cs:22
+            spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot);
     }
     sceneRunning = true;
     PostEvent(KSPCORE_EVENT_SCENE_LOADED, static_cast<int>(s));
@@ -1784,6 +1790,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
 void GameHost::Impl::EndScene() {
     sceneRunning = false;
     if (missions) missions->OnSceneEnd();
+    if (spaceCenter) spaceCenter->End();
     flight.reset();
     runner.reset();
     vesselParts.clear();
@@ -1918,6 +1925,7 @@ void GameHost::Impl::ApplyCommands() {
                 }
                 break;
             default:
+                if (spaceCenter->Command(c.kind, c.d0, c.text != nullptr ? c.text : "")) break;  // kspcore_space_center.h
                 ksp::ui::HostCommand(c.kind, c.i0);  // kspcore_view.h (WP-UE-04)
                 break;
         }
@@ -2373,6 +2381,7 @@ bool GameHost::SaveGame(const std::string& saveName, const std::string& file) {
     try {
         Game* g = HighLogic::CurrentGame();
         if (g == nullptr) throw std::runtime_error("no current game");
+        impl_->spaceCenter->Sync();  // WP-46a: what the space center's modules hold
         const std::string r = GamePersistence::SaveGame(impl_->flight ? g->Updated(GameScenes::LOADING) : *g, file, saveName, SaveMode::OVERWRITE);
         return !r.empty();
     } catch (const std::exception& e) {
@@ -2645,6 +2654,7 @@ bool GameHost::Frame(double dtReal) {
         im.fixedStepsLast = 0;
         im.unscaledDeltaTime = static_cast<float>(dtReal);  // Time.unscaledDeltaTime
         if (im.sceneRunning) {
+            if (im.spaceCenter->Active()) im.ApplyCommands();  // WP-46a: no flight scene applies them
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
             ++im.frameCount;
