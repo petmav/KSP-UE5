@@ -246,9 +246,8 @@ static void burn_and_target(kspcore_sim* sim) {
     const kspcore_target_view* tv;
     const kspcore_maneuver_view* nodes = NULL;
     const kspcore_orbit_view* orbits = NULL;
-    const kspcore_snapshot_view* s;
-    uint32_t i, n, debris = 0;
-    int k, mun_line = 0;
+    uint32_t i, n;
+    int mun_line = 0;
     double start_in, node_in;
 
     bv = kspcore_view_burn(sim);

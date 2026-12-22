@@ -6,4 +6,5 @@
 - [x] build clean, tests green, parity hash unchanged; cost measured
 - [ ] cost measurement, cites, pr_review, fresh suite, random order, WSL syntax check
 - [x] STATUS.md, README, progress.csv
-- [ ] fresh suite, random order, WSL syntax check, PR
+- [x] fresh suite (67/67), random order, WSL syntax check
+- [ ] PR

@@ -8921,3 +8921,11 @@ Deferred / not done:
 For the UE shell (`ue5/`, not built here): draw the burn gauge and texts from `kspcore_view_burn`, the markers from
 `kspcore_view_target` (positions in the dominant body frame, metres; `separation` km, texts ready), send commands 54-62, pass the body orbit ratios,
 and hide an orbit line when `line_active` is 0, with `line_opacity` as its alpha.
+
+Verification (own runs, on the tree merged with `origin/main` `2f4f97ef`):
+- `core/build` deleted, `core/run_tests.ps1 -Ci -Fresh` (VS 2022, cl 14.44): 67 / 67 pass (364.5 s test time).
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,194 cases / 1,739,782 assertions, all pass, each.
+- `capi.flight_slice` state hash `2c4ae66445a41c81` (unchanged).
+- WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the changed `.cpp` files and `gcc -std=c11` over `capi_host.c`: no error.
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks.
+- Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game.
