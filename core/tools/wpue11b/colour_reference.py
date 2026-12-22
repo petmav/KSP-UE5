@@ -10,9 +10,10 @@ of the stock PQS spheres (0 ULP).
 Arithmetic: Mono float rule (float expressions in double, rounded where stored). Native Unity code without C# source
 (UnityEngine.Random, AnimationCurve, Gradient) is re-stated here from its documented behaviour in per-operation float32.
 
-Colour maps: none of the game's colour maps is extracted, so every colour-map key is bound to a STAND-IN, the first
-width*height*bpp bytes of an extracted height map read at 1 to 4 bytes per pixel. The stand-ins gate the maths
-(MapSO.GetPixelColor's four layouts, the bilinear sample, the blends), not the planets' appearance.
+Colour maps: two sets of cases. "bodies" (all 15) bind every colour-map key to a STAND-IN, the first width*height*bpp bytes
+of an extracted height map read at 1 to 4 bytes per pixel: MapSO.GetPixelColor's four layouts run even though the game's maps
+have only 1, 3 and 4. "realMapBodies" (the seven bodies that sample a colour map) use the game's own maps of
+core/data/terrain/maps, on the same vertex inputs.
 """
 
 import argparse
@@ -287,7 +288,8 @@ STAND_INS = {
 
 
 class Maps:
-    def __init__(self):
+    def __init__(self, real=False):
+        self.real = real
         manifest = json.load(open(os.path.join(TERRAIN, "manifest.json"), encoding="utf-8"))
         self.info = {m["key"]: m for m in manifest["maps"]}
         self.raw = {}
@@ -302,6 +304,8 @@ class Maps:
         return Map(self.bytes_of(key), m["width"], m["height"], m["bpp"])
 
     def colour(self, key):
+        if self.real:
+            return self.height(key)  # the same MapSO container: width, height, bytes per pixel and data of the manifest
         src, w, h, bpp = STAND_INS[key]
         return Map(self.bytes_of(src)[: w * h * bpp], w, h, bpp)
 
@@ -628,11 +632,17 @@ def generate(cs):
     prefab_path = os.path.join(TERRAIN, "pqs_prefab.json")
     prefab = json.load(open(prefab_path, encoding="utf-8"))
     bodies = [body_case(b, maps) for b in prefab["bodies"] if "mods" in b]
+    real = Maps(real=True)
+    sampled = {c["body"] for c in bodies if c["colourMaps"]}
+    real_bodies = [body_case(b, real) for b in prefab["bodies"] if "mods" in b and b["bodyName"] in sampled]
+    used = sorted({k for c in real_bodies for k in c["colourMaps"]})
+    assert len(real_bodies) == 7 and used == sorted(STAND_INS), (sampled, used)
     doc = {"provenance": {"generator": "core/tools/wpue11b/colour_reference.py", "seed": SEED,
                           "prefab": "core/data/terrain/pqs_prefab.json",
                           "prefab_sha256": hashlib.sha256(open(prefab_path, "rb").read().replace(b"\r\n", b"\n")).hexdigest()},
            "standIns": {k: {"source": v[0], "width": v[1], "height": v[2], "bpp": v[3]} for k, v in sorted(STAND_INS.items())},
-           "bodies": bodies}
+           "bodies": bodies,
+           "realMapBodies": real_bodies}
     return json.dumps(doc, separators=(",", ":"), sort_keys=True) + "\n"
 
 

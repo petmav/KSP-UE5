@@ -16,6 +16,7 @@ class FKspInputDevice;
 class SKspHud;
 class UKspEffectsView;
 class UKspPartAssets;
+class UKspSceneryView;
 class UKspSkyView;
 class UKspTerrainView;
 class UKspSimSubsystem;
@@ -98,6 +99,8 @@ public:
 	const UKspTerrainView* GetTerrain() const { return Terrain; }
 	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
 	const UKspEffectsView* GetEffects() const { return Effects; }
+	/** The space center; null before the first presented frame. */
+	const UKspSceneryView* GetScenery() const { return Scenery; }
 	/** The sky; null before the first presented frame. */
 	const UKspSkyView* GetSky() const { return Sky; }
 
@@ -136,6 +139,7 @@ private:
 	void DestroyPartActors();
 	void UpdateSky();
 	void UpdateEffects();
+	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
 	void DrawMapOverlay();
 	void UpdateHud();
@@ -195,6 +199,9 @@ private:
 
 	/** The delta of the running frame, for the effects' own particle time. */
 	float FrameDt = 0.0f;
+	/** The Kerbal Space Center's render meshes (WP-UE-13). */
+	UPROPERTY(Transient)
+	TObjectPtr<UKspSceneryView> Scenery;
 
 	/** Scaled bodies, skybox, sunlight and atmosphere (WP-UE-12). */
 	UPROPERTY(Transient)

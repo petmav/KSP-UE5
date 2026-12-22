@@ -10,6 +10,8 @@
 #include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionDivide.h"
+#include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionDotProduct.h"
 #include "Materials/MaterialExpressionLinearInterpolate.h"
 #include "Materials/MaterialExpressionMultiply.h"
@@ -250,6 +252,8 @@ namespace
 		default:
 			break;
 		}
+		// the scenery draws repeated objects as instances (WP-UE-13)
+		Material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
 		Material->PostEditChange();
 		return Material;
 	}
@@ -281,6 +285,64 @@ namespace
 		AmbientRgb->R = AmbientRgb->G = AmbientRgb->B = true;
 		AmbientRgb->A = false;
 		Out->EmissiveColor.Connect(0, G.Mul(Linear, 0, AmbientRgb, 0));
+		Material->PostEditChange();
+		return Material;
+	}
+}
+
+namespace
+{
+	/**
+	 * The stand-in for "KSP/Scenery/Diffuse Ground KSC" (WP-UE-13): grass blended into tarmac by the mask, lit like the other masters.
+	 * The shader's source is not available; the inputs are its material's, their combination is inferred: grass at UV0 x tiling (near
+	 * tiling, fading to the far one with the camera distance), tarmac and mask on the second UV set, mask red = tarmac.
+	 */
+	UMaterial* MakeSceneryGroundMaster(UTexture2D* White, UTexture2D* BlackLinear, UMaterialParameterCollection* Collection)
+	{
+		UMaterial* Material = NewAsset<UMaterial>(TEXT("M_KspSceneryGround"));
+		FGraph G{ Material };
+		UMaterialEditorOnlyData* Out = Material->GetEditorOnlyData();
+		UMaterialExpression* Uv0 = G.Add<UMaterialExpressionTextureCoordinate>();
+		UMaterialExpressionTextureCoordinate* Uv1 = G.Add<UMaterialExpressionTextureCoordinate>();
+		Uv1->CoordinateIndex = 1;
+
+		UMaterialExpression* Near = G.Texture(TEXT("NearGrass"), White, SAMPLERTYPE_Color, G.Mul(Uv0, 0, G.Scalar(TEXT("NearTiling"), 0.3f), 0));
+		UMaterialExpression* Far = G.Texture(TEXT("FarGrass"), White, SAMPLERTYPE_Color, G.Mul(Uv0, 0, G.Scalar(TEXT("FarTiling"), 0.01f), 0));
+		UMaterialExpressionSaturate* Fade = G.Add<UMaterialExpressionSaturate>();
+		UMaterialExpressionDivide* Ratio = G.Add<UMaterialExpressionDivide>();
+		Ratio->A.Connect(0, G.Add<UMaterialExpressionPixelDepth>());
+		Ratio->B.Connect(0, G.Scalar(TEXT("FarDistance"), 10000.0f));
+		Fade->Input.Connect(0, Ratio);
+		UMaterialExpressionLinearInterpolate* Grass = G.Add<UMaterialExpressionLinearInterpolate>();
+		Grass->A.Connect(PinRgb, Near);
+		Grass->B.Connect(PinRgb, Far);
+		Grass->Alpha.Connect(0, Fade);
+		UMaterialExpression* GrassTinted = G.Mul(Grass, 0, G.Vector(TEXT("GrassColor"), FLinearColor::White), PinRgb);
+
+		UMaterialExpressionVectorParameter* St = G.Vector(TEXT("TarmacST"), FLinearColor(1.0f, 1.0f, 0.0f, 0.0f));
+		UMaterialExpression* TarmacUv = G.Sum(G.Mul(Uv1, 0, G.Append(St, PinR, St, PinG), 0), 0, G.Append(St, PinB, St, PinA), 0);
+		UMaterialExpression* Tarmac = G.Texture(TEXT("Tarmac"), White, SAMPLERTYPE_Color, TarmacUv);
+		UMaterialExpression* TarmacTinted = G.Mul(Tarmac, PinRgb, G.Vector(TEXT("TarmacColor"), FLinearColor::White), PinRgb);
+
+		UMaterialExpression* Mask = G.Texture(TEXT("BlendMask"), BlackLinear, SAMPLERTYPE_LinearColor, Uv1);
+		Mask->Desc = TEXT("red: tarmac");
+		UMaterialExpressionLinearInterpolate* Base = G.Add<UMaterialExpressionLinearInterpolate>();
+		Base->A.Connect(0, GrassTinted);
+		Base->B.Connect(0, TarmacTinted);
+		Base->Alpha.Connect(PinR, Mask);
+		Out->BaseColor.Connect(0, Base);
+		Out->Roughness.Connect(0, G.Constant(0.9f));
+		Out->Specular.Connect(0, G.Constant(0.0f));
+		UMaterialExpressionCollectionParameter* Ambient = G.Add<UMaterialExpressionCollectionParameter>();
+		Ambient->Collection = Collection;
+		Ambient->ParameterName = TEXT("Ambient");
+		Ambient->ParameterId = Collection->GetParameterId(TEXT("Ambient"));
+		UMaterialExpressionComponentMask* AmbientRgb = G.Add<UMaterialExpressionComponentMask>();
+		AmbientRgb->Input.Connect(0, Ambient);
+		AmbientRgb->R = AmbientRgb->G = AmbientRgb->B = true;
+		AmbientRgb->A = false;
+		Out->EmissiveColor.Connect(0, G.Mul(Base, 0, AmbientRgb, 0));
+		Material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
 		Material->PostEditChange();
 		return Material;
 	}
@@ -327,6 +389,10 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 		bOk &= SaveAsset(MakeMaster(Master.Key, Master.Value, White, Black, FlatNormal, Collection));
 	}
 	bOk &= SaveAsset(MakeTerrainMaster(Collection));
+	// the ground's blend mask is data, sampled linear: its default has to be a linear texture too, or the material does not compile
+	UTexture2D* BlackLinear = MakeDefaultTexture(TEXT("T_KspBlackLinear"), FColor(0, 0, 0, 255), false);
+	bOk &= SaveAsset(BlackLinear);
+	bOk &= SaveAsset(MakeSceneryGroundMaster(White, BlackLinear, Collection));
 	bOk &= KspSkyMaterials::Create(Collection, White, Black, FlatNormal);   // the sky masters (WP-UE-12)
 	bOk &= KspParticleMaterials::Create(White);   // plumes (WP-UE-16b)
 	return bOk ? 0 : 1;
