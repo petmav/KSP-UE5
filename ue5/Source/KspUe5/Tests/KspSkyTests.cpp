@@ -2,6 +2,7 @@
 // pixels back and need a renderer: Scripts\test.ps1 -Filter KspUe5.Sky -Render
 #include "CoreMinimal.h"
 #include "Components/SceneCaptureComponent2D.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/StaticMesh.h"
@@ -389,6 +390,171 @@ bool FKspSkyFadeTest::RunTest(const FString& Parameters)
 		Sky->PlanetFadeOverride.Reset();
 		Subsystem->StopSim();
 	}
+	return true;
+}
+
+// Map view on the launch pad, as the player enters it (M): the camera is outside the dominant body and the body is on screen where the
+// camera sees it (pixels change when its actor is hidden).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspSkyMapViewTest, "KspUe5.Sky.MapView",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspSkyMapViewTest::RunTest(const FString& Parameters)
+{
+	const FString Repo = KspTestPaths::RepoRoot();
+	FKspGameConfig Config = KspTestPaths::MirrorGameConfig(TEXT("skymap"));
+	Config.ExtractionRoot = AssetRoot();
+	const FString Craft = FPaths::Combine(Repo, TEXT("analysis"), TEXT("physics"), TEXT("craft"), TEXT("PhysProf-M2.craft"));
+	if (FKspGame::IsInitialised() && !(FKspGame::GetConfig() == Config) && !FKspGame::Shutdown())
+	{
+		AddError(TEXT("core is initialised with another configuration and a sim is running"));
+		return false;
+	}
+	FKspTestWorld TestWorld;
+	UKspSimSubsystem* Subsystem = TestWorld.World->GetSubsystem<UKspSimSubsystem>();
+	FString Error;
+	if (!TestNotNull(TEXT("the sim subsystem"), Subsystem) ||
+		!Subsystem->StartSandboxFlight(Config, TEXT("skymap"), Craft, TEXT("LaunchPad"), Error))
+	{
+		AddError(FString::Printf(TEXT("StartSandboxFlight failed: %s"), *Error));
+		return false;
+	}
+	Subsystem->FixedFrameDt = 0.02;
+	Subsystem->PresentOverride = true;
+	int32 Frame = 0;
+	Subsystem->InputSource = [&Frame](FKspInputFrame& Input)
+	{
+		Input.ScreenWidth = 1280;
+		Input.ScreenHeight = 720;
+		if (Frame == 100)
+		{
+			Input.KeysDown.Add(109);   // UnityEngine.KeyCode.M
+		}
+		return true;
+	};
+	for (; Frame < 130 && Subsystem->GetSim(); ++Frame)
+	{
+		TestWorld.Tick(0.02f);
+	}
+	const FKspSim* Sim = Subsystem->GetSim();
+	const UKspSkyView* Sky = Subsystem->GetSky();
+	if (!TestNotNull(TEXT("the sim runs"), Sim) || !TestNotNull(TEXT("sky"), Sky) || !TestTrue(TEXT("the map is shown"), Sim->Camera().bMapValid))
+	{
+		return false;
+	}
+	const AActor* Kerbin = Sky->FindBody(1);
+	const FKspVesselState* Vessel = Sim->ActiveVessel();
+	if (!TestNotNull(TEXT("Kerbin's actor"), Kerbin) || !TestNotNull(TEXT("vessel"), Vessel))
+	{
+		return false;
+	}
+	const FVector Camera = Sim->Camera().MapPosition;
+	const FQuat Rotation = Sim->Camera().MapRotation;
+	const FVector VesselAt = Vessel->Com / KspSky::ScaledSpaceFactor;
+	const FVector ToKerbin = Kerbin->GetActorLocation() - Camera;
+	// scaled units (100 Unreal units each): Kerbin's radius is 100
+	AddInfo(FString::Printf(TEXT("map: camera %.1f units from Kerbin's centre, %.1f from the vessel, vessel %.1f from the centre; view . to-centre %.3f; view . vessel-up %.3f; Kerbin hidden %d, scale %.1f"),
+		ToKerbin.Size() / 100.0, (Camera - VesselAt).Size() / 100.0, VesselAt.Size() / 100.0, FVector::DotProduct(Rotation.GetForwardVector(), ToKerbin.GetSafeNormal()),
+		FVector::DotProduct(Rotation.GetForwardVector(), VesselAt.GetSafeNormal()), Kerbin->IsHidden() ? 1 : 0, Kerbin->GetActorScale3D().X));
+	// core's map command does not yet place the camera as KSP does (MapView.cs:296-304); inside the body there is no picture to check
+	if (ToKerbin.Size() / 100.0 <= Kerbin->GetActorScale3D().X)
+	{
+		AddWarning(TEXT("SKIPPED: the map camera is inside Kerbin; needs WP-UE-02's MapView port (MapView.cs:296-304)"));
+		Subsystem->StopSim();
+		return true;
+	}
+	TestFalse(TEXT("Kerbin is not hidden"), Kerbin->IsHidden());
+	if (NeedsRenderer(*this))
+	{
+		FKspShot Shot(TestWorld.World);
+		const TArray<FLinearColor> With = Shot.Take(TestWorld.World, Camera, Rotation.Rotator(), 60.0);
+		Show(Kerbin, false);
+		const TArray<FLinearColor> Without = Shot.Take(TestWorld.World, Camera, Rotation.Rotator(), 60.0);
+		Show(Kerbin, true);
+		int64 Changed = 0;
+		for (int32 I = 0; I < With.Num() && I < Without.Num(); ++I)
+		{
+			Changed += (FMath::Abs(With[I].R - Without[I].R) + FMath::Abs(With[I].G - Without[I].G) + FMath::Abs(With[I].B - Without[I].B)) > 0.01f ? 1 : 0;
+		}
+		const double Share = With.IsEmpty() ? 0.0 : double(Changed) / With.Num();
+		AddInfo(FString::Printf(TEXT("map: hiding Kerbin changes %.1f%% of the pixels"), Share * 100.0));
+		TestTrue(TEXT("Kerbin covers part of the map view"), Share > 0.05);
+	}
+	Subsystem->StopSim();
+	return true;
+}
+
+// The ground keeps core's colour under a low sun: the mean colour of the pad's terrain seen from 30 m is the same with the atmosphere
+// as without it (over that distance the air itself adds next to nothing).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspSkyGroundTest, "KspUe5.Sky.GroundColor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspSkyGroundTest::RunTest(const FString& Parameters)
+{
+	if (!NeedsRenderer(*this))
+	{
+		return true;
+	}
+	const FString Repo = KspTestPaths::RepoRoot();
+	FKspGameConfig Config = KspTestPaths::MirrorGameConfig(TEXT("skyground"));
+	Config.ExtractionRoot = AssetRoot();
+	const FString Craft = FPaths::Combine(Repo, TEXT("analysis"), TEXT("physics"), TEXT("craft"), TEXT("PhysProf-M2.craft"));
+	if (FKspGame::IsInitialised() && !(FKspGame::GetConfig() == Config) && !FKspGame::Shutdown())
+	{
+		AddError(TEXT("core is initialised with another configuration and a sim is running"));
+		return false;
+	}
+	FKspTestWorld TestWorld;
+	UKspSimSubsystem* Subsystem = TestWorld.World->GetSubsystem<UKspSimSubsystem>();
+	FString Error;
+	if (!TestNotNull(TEXT("the sim subsystem"), Subsystem) ||
+		!Subsystem->StartSandboxFlight(Config, TEXT("skyground"), Craft, TEXT("LaunchPad"), Error))
+	{
+		AddError(FString::Printf(TEXT("StartSandboxFlight failed: %s"), *Error));
+		return false;
+	}
+	Subsystem->FixedFrameDt = 0.02;
+	Subsystem->PresentOverride = true;
+	for (int32 Frame = 0; Frame < 5 && Subsystem->GetSim(); ++Frame)
+	{
+		TestWorld.Tick(0.02f);
+	}
+	const FKspSim* Sim = Subsystem->GetSim();
+	const UKspSkyView* Sky = Subsystem->GetSky();
+	const FKspVesselState* Vessel = Sim ? Sim->ActiveVessel() : nullptr;
+	const AActor* Air = Sky ? Sky->GetAtmosphereActor() : nullptr;
+	if (!TestNotNull(TEXT("vessel"), Vessel) || !TestNotNull(TEXT("atmosphere"), Air))
+	{
+		return false;
+	}
+	const FKspBodyState* Kerbin = Sim->Bodies().FindByPredicate([](const FKspBodyState& B) { return (B.Flags & KspBodyFlag::Dominant) != 0; });
+	if (!TestNotNull(TEXT("Kerbin"), Kerbin))
+	{
+		return false;
+	}
+	const FVector At = Subsystem->GetAnchor().ToWorld(Vessel->RootPosition);
+	const FVector Up = (At - Subsystem->GetAnchor().ToWorld(Kerbin->Position)).GetSafeNormal();
+	// 500 m to the side of the craft, 30 m up, looking down
+	const FVector Side = FVector::CrossProduct(Up, FVector::RightVector).GetSafeNormal();
+	const FVector Camera = At + Up * 3000.0 + Side * 50000.0;
+	FKspShot Shot(TestWorld.World);
+	auto Mean = [&](bool bAir)
+	{
+		USkyAtmosphereComponent* Component = Air->FindComponentByClass<USkyAtmosphereComponent>();
+		Component->SetVisibility(bAir);
+		FLinearColor Sum(0.0f, 0.0f, 0.0f, 0.0f);
+		const TArray<FLinearColor> Pixels = Shot.Take(TestWorld.World, Camera, (-Up).Rotation(), 40.0);
+		for (const FLinearColor& P : Pixels)
+		{
+			Sum += P;
+		}
+		return Sum * (1.0f / FMath::Max(1, Pixels.Num()));
+	};
+	const FLinearColor With = Mean(true), Without = Mean(false);
+	const double SunUp = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Up, Sim->SunDirection())));
+	AddInfo(FString::Printf(TEXT("ground: sun %.1f degrees from the zenith; with air r %.4f g %.4f b %.4f, without r %.4f g %.4f b %.4f"),
+		SunUp, With.R, With.G, With.B, Without.R, Without.G, Without.B));
+	TestTrue(TEXT("the ground is lit"), Without.G > 0.01f);
+	TestTrue(TEXT("red / green unchanged within 5%"), FMath::Abs((With.R / With.G) / (Without.R / Without.G) - 1.0f) < 0.05f);
+	TestTrue(TEXT("blue / green unchanged within 5%"), FMath::Abs((With.B / With.G) / (Without.B / Without.G) - 1.0f) < 0.05f);
+	Subsystem->StopSim();
 	return true;
 }
 

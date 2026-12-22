@@ -54,6 +54,8 @@ public:
 	/** The scaled actor of a body; null without assets. */
 	const AActor* FindBody(int32 FlightGlobalsIndex) const;
 	const AActor* GetSkyCube() const { return SkyActor; }
+	/** The atmosphere's actor; null while no body with an atmosphere has been dominant. */
+	const AActor* GetAtmosphereActor() const { return AtmosphereActor; }
 	/** The opacity the body was last drawn with: 0 = hidden. */
 	float BodyOpacity(int32 FlightGlobalsIndex) const { return Opacities.FindRef(FlightGlobalsIndex); }
 	/** The factor on the sunlight and the sky's fade of the last frame. */
@@ -98,6 +100,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<ADirectionalLight> SunLight;
+
+	/** Lights the sky only (no lighting channel): the sun as the atmosphere sees it. */
+	UPROPERTY(Transient)
+	TObjectPtr<ADirectionalLight> SkySun;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> AtmosphereActor;

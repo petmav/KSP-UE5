@@ -10,10 +10,12 @@ Branch `wpue12`, worktree `.worktrees/wpue12`.
 - Small edits: `KspSim` facade (PlanetariumRotation), `KspSimSubsystem` (sky replaces the stand-in sun light and map body markers).
 - core built in this worktree.
 
-## Measured
+## Review round (merge of origin/main 0ae2eca6)
 
-See `STATUS.md` "Sky": rendered tests pass, full suite 17 pass / 1 not runnable here, game target builds, pad frame time measured.
+- Pad ground colour fixed (two sun lights); `KspUe5.Sky.GroundColor` added.
+- Map view: core gap, `KspUe5.Sky.MapView` skips until WP-UE-02's MapView port is in.
+- Screenshots pad, 70 km, orbit committed. Suite rerun, game target built, frame time remeasured.
 
 ## Left
 
-Screenshots (not made), sunlight / flare data, first-frame load hitch, look of the scaled planet against the terrain.
+Map view and its screenshot (after WP-UE-02); sunlight / flare data; first-frame load hitch; scaled planet against the terrain at 110 km.

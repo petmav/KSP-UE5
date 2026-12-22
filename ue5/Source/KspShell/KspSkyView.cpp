@@ -60,7 +60,18 @@ void UKspSkyView::Init(UWorld* World, const FString& AssetRoot, const FString& R
 	SunLight->GetRootComponent()->SetMobility(EComponentMobility::Movable);
 	UDirectionalLightComponent* Light = CastChecked<UDirectionalLightComponent>(SunLight->GetLightComponent());
 	Light->SetIntensity(SunLux);
-	Light->SetAtmosphereSunLight(true);
+	// Two lights for one sun. KSP lights surfaces with its own sunlight, not with light filtered through an atmosphere, but the engine
+	// multiplies an atmosphere sun light by the atmosphere's transmittance (ground turns brown at a low sun). So this one lights the
+	// surfaces and is not the atmosphere's; the second drives the sky and, with no lighting channel, lights nothing.
+	Light->SetAtmosphereSunLight(false);
+	Light->ForwardShadingPriority = 1;
+	SkySun = World->SpawnActor<ADirectionalLight>(Params);
+	SkySun->GetRootComponent()->SetMobility(EComponentMobility::Movable);
+	UDirectionalLightComponent* AirLight = CastChecked<UDirectionalLightComponent>(SkySun->GetLightComponent());
+	AirLight->SetIntensity(SunLux);
+	AirLight->SetAtmosphereSunLight(true);
+	AirLight->SetCastShadows(false);
+	AirLight->SetLightingChannels(false, false, false);
 
 	if (bAssets)
 	{
@@ -82,7 +93,7 @@ void UKspSkyView::Clear()
 			Pair.Value.Actor->Destroy();
 		}
 	}
-	for (AActor* Actor : { SkyActor.Get(), static_cast<AActor*>(SunLight.Get()), AtmosphereActor.Get() })
+	for (AActor* Actor : { SkyActor.Get(), static_cast<AActor*>(SunLight.Get()), static_cast<AActor*>(SkySun.Get()), AtmosphereActor.Get() })
 	{
 		if (IsValid(Actor))
 		{
@@ -95,6 +106,7 @@ void UKspSkyView::Clear()
 	SkyMaterials.Reset();
 	SkyActor = nullptr;
 	SunLight = nullptr;
+	SkySun = nullptr;
 	AtmosphereActor = nullptr;
 	Air = nullptr;
 	Assets = nullptr;
@@ -408,6 +420,7 @@ void UKspSkyView::UpdateLight(const FKspSkyFrame& Frame, const FKspBodyState* Do
 	}
 	// light travels from the sun towards the dominant body
 	SunLight->SetActorRotation((-Frame.SunDirection).Rotation());
+	SkySun->SetActorRotation((-Frame.SunDirection).Rotation());
 	SunLight->GetLightComponent()->SetIntensity(SunLux * LightFactor);
 }
 
