@@ -85,3 +85,7 @@
 2026-11-18 19:04:15  fly Kerbal X.craft                                13.7 s  exit=0
 2026-11-18 19:05:12  build KspUe5 Development                          30.1 s  rc=0
 2026-11-18 19:06:25  headless automation tests                         62.4 s  rc=0
+2026-12-22 12:17:51  build KspUe5Editor Development                   643.8 s  rc=6
+2026-12-22 12:21:31  build KspUe5Editor Development                    18.4 s  rc=0
+2026-12-22 12:25:21  build KspUe5 Development                         225.8 s  rc=0
+2026-12-22 12:30:09  headless automation tests                        244.7 s  rc=255

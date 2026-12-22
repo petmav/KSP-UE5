@@ -15,12 +15,19 @@
  * key by its place on a US keyboard, as Unreal's FKey does. The KeyCodes no Unreal key produces are listed with the reason
  * (UnmappedKeyCodes); the automation test KspUe5.Input.KeyCodeTable checks that table and list together cover the enum.
  *
- * Not reported yet: Input.inputString (typed characters reach Slate text widgets, not a pre-processor), joystick axes and Unity's
- * input-manager axes ("Mouse X" ...; their sensitivities are in the game's InputManager asset, not extracted).
+ * Unity's input-manager mouse axes ("Mouse X", "Mouse Y", "Mouse ScrollWheel") are reported for the camera controllers, with the
+ * sensitivities of a new Unity project (MouseAxisSensitivity, ScrollWheelSensitivity). ASSUMPTION: KSP's own values are in the game's
+ * InputManager asset, which is not extracted.
+ *
+ * Not reported yet: Input.inputString (typed characters reach Slate text widgets, not a pre-processor) and joystick axes.
  */
 class KSPSHELL_API FKspInputDevice : public IInputProcessor
 {
 public:
+	/** "Mouse X" / "Mouse Y" per pixel of cursor movement, "Mouse ScrollWheel" per wheel notch: Unity's new-project defaults. */
+	static constexpr float MouseAxisSensitivity = 0.1f;
+	static constexpr float ScrollWheelSensitivity = 0.1f;
+
 	/** The KeyCodes of an Unreal key: none, one, or two (a gamepad button is JoystickButtonN and Joystick1ButtonN). */
 	static void KeyCodesOf(const FKey& Key, TArray<int32, TInlineAllocator<2>>& Out);
 
