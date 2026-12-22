@@ -1,7 +1,8 @@
 /*
  * WP-UE-02e item 2: two stock docking ports (the inline Clamp-O-Tron of the stock Aeris 4A, the one port whose model the repository has:
  * data/aero_models/dockingPortLateral__dockingPortInline.mu) through the C ABI, in a 200 km orbit:
- *   - the craft flown is the stock Aeris 4A's port with everything hanging from it (the port's top side is then free);
+ *   - the craft flown is the stock Aeris 4A's port with everything hanging from it (the port's top side is then free), with a
+ *     probeCoreOcto.v2 block of the stock "ComSat Lx" added so that the vessel can be commanded (the craft is written at run time);
  *   - on the pad the port is Disabled behind its cover; its "Toggle" event opens it and the port is Ready;
  *   - a second copy of that vessel (other ids, turned by half a turn) 0.2 m off the port's face: the ports' own pull docks them: one vessel,
  *     the dominant one's name, id and focus (Vessel.cs GetDominantVessel), the states "Docked (docker)" / "Docked (dockee)";
@@ -9,7 +10,7 @@
  * Expected values come from the saves' PART and RESOURCE nodes before each step and from the rules above, not from what the port reports
  * after it.
  *
- *   capi_docking <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft>
+ *   capi_docking <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> <probe_craft>
  */
 #include "capi_followups_common.h"
 
