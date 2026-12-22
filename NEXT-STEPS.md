@@ -1,8 +1,74 @@
 # KSP-UE5: state and next steps
 
-Updated 2026-11-18 (session 7; see "Session 7" below for the current state; the older sections are history).
+Updated 2026-12-22 (session 8; see "Session 8" below for the current state; the older sections are history).
 
-## Session 7 (2026-11-18, Fable, everything inline in the main session) - CURRENT STATE
+## Session 8 (2026-12-22, Opus 5.6 orchestrating, at most 4 agents) - CURRENT STATE
+
+The user asked to merge everything on the remote, then to go on with delegated packages, and in the evening to finish the running batch
+and stop. No agent is running and nothing below "Next" has been started. The first playable version (WP-UE-01 to 18, mean of
+`progress.csv`) went from 40 % to 83 %.
+
+What works now: `ue5\Scripts\fly.ps1 -Menu` opens a plain main menu; from there a Kerbal X stands on the pad of the real space center under a
+sky with sun, stars and scaled planets, with a HUD (navball, staging with delta-v, resources, SAS modes), the map view with orbits and
+maneuver nodes, quicksave / quickload, revert and quit to the menu. Without `-Menu` it starts the flight at once.
+
+### Packages of this session (each merged with all four CI jobs green)
+| PR | package | result |
+|---|---|---|
+| #65, #68 | WP-UE-03, WP-UE-09 | Camera controllers in core and their use in the shell. |
+| #66, #70, #76 | WP-UE-04, WP-UE-02 | HUD and map view-models with C ABI; staging, delta-v, patched conics, maneuvers, SAS view and the map key in the game host. |
+| #67 | CI | Windows toolset pinned to MSVC 14.44: 14.52 breaks the contact tests, root cause open. |
+| #69, #77 | WP-UE-11 | Colour mods, the game's colour maps for all 15 bodies with terrain, and its own detail settings. |
+| #71 | WP-UE-14 | Flight HUD in Slate. |
+| #72 | WP-UE-12 | Sky, sun, stars, scaled bodies. |
+| #73, #74 | WP-UE-10 | A model per loaded part: shrouds, variants, gimbals, legs. |
+| #75 | WP-UE-13 | Space center scenery, and the fix of a render-thread crash in all texture loaders (`KspTexture::Create`). |
+| #78 | WP-UE-15 | Map view; delta-v, SAS modes and stage icons in the HUD. |
+| #79 | WP-UE-02 | Crew mass in flight; launch clamps hold the craft; default crew; impacts of a step that breaks joints. |
+| #80 | WP-UE-16 | Effects through the C ABI, particle plumes and sound in the shell. No plume seen on screen yet. |
+| #81 | WP-UE-17 | Menu, loading screen, scene changes, Esc menu; loaded flights get their staging stack, orbit tracking and a working pause. |
+
+Tests on the final tree: core 67 / 67 ctest; Unreal headless 37 / 38 and rendered 18 / 18. The one failure is `KspUe5.Parts.StockSweep`, which needs
+the game copy and has not been run on any of these branches. Parity hash `2c4ae66445a41c81` unchanged.
+
+### For the user: what only the machine with the game copy can show
+From the repository root on `main`, after `core\run_tests.ps1 -BuildOnly` and `ue5\Scripts\build.ps1`:
+1. Sounds: `harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_fx_sounds.py --game decompiled\KSP-dev --out ue5\GameAssets\sounds`.
+2. Kerbal X with its real parts: `ue5\Scripts\fly.ps1 -Menu`. Full throttle (Z) before Space: a new flight starts at zero throttle and the Kerbal X
+   then falls off its clamps and loses its main engine. Try F5, F9, Esc, revert, quit. Read the `flight ready` time in `ue5\Saved\Logs`.
+3. Plumes: `ue5\Scripts\fly.ps1 -Craft "harness\inputs\Ships\VAB\Ariane 5.craft" -Keys "200:Z,200:T,210:SpaceBar,600:SpaceBar"`; the two boosters should
+   burn visibly. The checklist for looking and listening is in `ue5/STATUS.md`, "Effects: plumes and sound". Add `-Sound` to
+   hear anything (`fly.ps1` is silent without it). A session ends by itself after 30 minutes; `-TimeoutMin 120` for a longer one.
+4. `ue5\Scripts\test.ps1 -Filter KspUe5.Parts.StockSweep`.
+
+### Next (not started), in this order
+1. **Plumes of the older engines.** 25 of the 39 stock engines have no `MODEL_*` particle effect, and all engines of the Kerbal X are among
+   them (Mainsail, LV-T45, Poodle): they use the legacy `fx_*` particles in Unity's Resources or prefabs in `squadcorefx.ksp`. Needed: an extraction tool
+   for those particle systems, their way through the ABI (core evaluates their state already), drawing. Until then the slice's own rocket shows no flame.
+2. **WP-UE-18, integration and playtest:** the scripted flight to orbit (`KspUe5.Slice.KerbalXToOrbit`), frame times on the pad and in the ascent with
+   the real parts, the user's playtest of `ue5/DESIGN.md` 6.1.
+3. WP-UE-11 rest (terrain textures, ocean, scatter), WP-UE-12 rest (Kerbin is much darker from about 110 km up, probably the missing ocean surface).
+4. Idea, agreed with nobody yet: one showcase scene (Kerbal X at sunrise with full lighting, shadows and clouds) after the playtest, to judge what
+   Unreal adds. It needs a stronger graphics card than the laptop's.
+
+### Open points (details in `ue5/STATUS.md` and `core/STATUS.md`)
+- Pale angular patches on Kerbin in the map: the rim haze of the scaled planet's material, which follows the mesh's vertex normals. Not fixed.
+- The space center's grass is yellower than the terrain around it; not compared with the game.
+- `Vessel::MakeActive` in core does not call `ResumeStaging` as the C# does (only the flight start does); vessel switching was not tried.
+- Core costs 0.26 ms per frame more than before #70 (view-models suspected); not examined.
+- Still missing from the extraction: altimeter unit labels, needle ranges of the throttle, G and vertical speed gauges, orbit colours (category `map`
+  of `extract_game_assets.py` exists, was never run, and the shell does not read its output yet), KSP's menu scene, loading pictures and dialog skin.
+- Captures that would settle open questions: the Kerbal X with its crew, staged at 0 % and 50 % throttle, per tick for 10 s (columns in
+  `core/STATUS.md`); a crewed vessel in flight; flight-mode delta-v.
+
+### Environment notes of this session
+- Look at rendered pictures before merging shell work. #75 passed every test with a checkerboard for ground, and #78 with a washed-out planet.
+- A run that seems to hang may be the laptop in standby: check the Windows event log (Kernel-Power 506 / 507) first.
+- One Unreal instance and one core build at a time fit in the 24 GB: agents took turns with lock directories in `.worktrees/`.
+- A branch stacked on another PR can show a false conflict on GitHub after that PR is merged; merging `origin/main` into it clears it.
+- The main checkout is still on the merged branch `wpue08`; its `ue5/GameAssets` holds the user's extraction (gitignored).
+
+## Session 7 (2026-11-18, Fable, everything inline in the main session)
 
 The user asked for all work inline (no subagents), then for graphical progress first, then to stop after the input device. The shell now
 shows and flies a craft: `powershell -File ue5\Scripts\fly.ps1` starts the stock Kerbal X on the pad with KSP's own meshes and textures on

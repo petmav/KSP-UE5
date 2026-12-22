@@ -108,6 +108,11 @@ public:
     bool LoadScene(int scene);
     bool SceneLoaded(int scene);
     int CurrentScene() const;
+    // scene flow for the shell's scene director and menus (WP-UE-17)
+    bool ResumeFlight(const std::string& saveName, const std::string& file);
+    bool ExitToMainMenu();
+    bool PauseMenuState(kspcore_pause_menu& out);
+    const std::string& SceneEvents();
 
     // ---- frame (kspcore_frame.h) ----
     void SetInput(const kspcore_input_frame& input);
