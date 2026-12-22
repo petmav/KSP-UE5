@@ -9384,10 +9384,10 @@ KSP's own quirk, kept: for 20 physics steps after a warp in orbit the g-force re
 (Vessel.cs:2466-2473) assigns `acceleration` where it means to refill `accelSmoothing`, so the average still holds the gravity of the place
 where the warp began.
 
-## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main up to `67c8cc0e` merged)
+## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main up to `7036ebc7` merged)
 
-Result: the 153-part flight costs **0.648 ms** per frame, before 1.332 ms; 457 parts 1.65 ms, before 3.43 ms; with the map open 0.815 ms, before
-2.721 ms. Every published value of every frame is the same as before, and the parity hash is still `2c4ae66445a41c81`. The recorded "+0.26 ms since
+Result: the 153-part flight costs **0.645 ms** per frame, before 1.334 ms; 457 parts 1.65 ms, before 3.43 ms; with the map open 0.806 ms, before
+2.718 ms. Every published value of every frame is the same as before, and the parity hash is still `2c4ae66445a41c81`. The recorded "+0.26 ms since
 #70" is #70 alone, 0.14 ms on this PC. Half of that was one table of sines computed again in every frame.
 
 ### Method
@@ -9445,22 +9445,22 @@ All changes are **exact**: the same bits come out. Nothing is approximate, nothi
 
 With the map open the spline table counts 17 times (one line per body and vessel): the orbit lines went from 1,280 to 90 us.
 
-Before / after, #91's tree `d58bcff1` (it contains main `45e476b8`) against the same tree with this branch:
+Before / after, main `7036ebc7` against the same tree with this branch:
 
 | case | before | range | after | range |
 |---|---|---|---|---|
-| PhysProf-M2, 153 parts, 8 rounds | 1.332 | 1.337 - 1.339 | **0.648** | 0.649 - 0.652 |
-| PhysProf-L2-AS, 457 parts, 6 rounds | 3.426 | 3.462 - 3.470 | **1.651** | 1.662 - 1.663 |
-| PhysProf-M2, map open from frame 200, 8 rounds | 2.721 | 2.744 - 2.745 | **0.815** | 0.818 - 0.819 |
+| PhysProf-M2, 153 parts, 8 rounds | 1.334 | 1.339 - 1.341 | **0.645** | 0.647 - 0.647 |
+| PhysProf-L2-AS, 457 parts, 6 rounds | 3.433 | 3.439 - 3.516 | **1.645** | 1.654 - 1.658 |
+| PhysProf-M2, map open from frame 200, 8 rounds | 2.718 | 2.752 - 2.754 | **0.806** | 0.808 - 0.811 |
 
-For 153 parts that is 3.9 % of the 16.7 ms of a frame, before 8.0 %. The same comparison on main `8288fd5a`, before #86, #87, #89 and #91, gave 0.661, 1.657 and
-0.804 ms: these four cost nothing measurable (#87's burn and target views 0.4 us while there is neither a node nor a target).
-#85 (missions) and #93 (ocean) were merged after these runs and were not timed.
+For 153 parts that is 3.9 % of the 16.7 ms of a frame, before 8.0 %. On #91's tree `d58bcff1` the same comparison gave 1.332 to 0.648, 3.426 to 1.651 and 2.721 to
+0.815 ms, on main `8288fd5a` 0.661, 1.657 and 0.804 ms after: so #85, #86, #87, #89, #91, #93 and #97 cost nothing measurable in these cases (#87's burn and target
+views 0.4 us while there is neither a node nor a target; #93's ocean needs extracted data and was absent).
 
 ### Gates
 
 - The digest mode of `frame_bench` hashes everything the C ABI publishes in every frame (snapshot, node details, terrain meshes, effects, HUD, orbit lines, staging,
-  conics, resources, burn and target; `tools/perf/frame_digest.h`), over a flight with stagings, maneuver nodes, a body target and the map on and off. Main `67c8cc0e` against this branch with it merged: **all 9 hashes
+  conics, resources, burn and target; `tools/perf/frame_digest.h`), over a flight with stagings, maneuver nodes, a body target and the map on and off. Main `7036ebc7` against this branch with it merged: **all 9 hashes
   equal** for PhysProf-M2 (2,400 frames), PhysProf-L2-AS (1,800, 54 vessels at the end), and 1,000 frames each of Kerbal X, Ariane 5, Dynawing, Learstar A1,
   Super-Heavy Lander, Ravenspear Mk3, Stearwing A300 and Aeris 4A. Run by hand, not in CI: it needs an old build.
 - `unit` `test_modules.cpp`: the name index against a scan of the C# class table, for every module class (also absent and hidden names); `Role()` against the
@@ -9470,6 +9470,29 @@ For 153 parts that is 3.9 % of the 16.7 ms of a frame, before 8.0 %. The same co
 - `unit` `test_hud_view.cpp` (WP-UE-04's gate, extended): every spline sample equals the unchanged `getPositionFromEccAnomalyWithSemiMinorAxis`; the kept
   captions against the Python reference, one object over all orbits.
 - The SoA kernel: WP-20d's gates (bit for bit the exact port, whole flights, C10).
+
+### Two sources of different results, found on the way
+
+`unit.random_order.11` failed once in the Windows CI of this branch: two sims with one script ended in different states (`test_flight_slice.cpp`, `CHECK(h1 == h2)`).
+
+1. **Tests that shared a folder** (the CI failure; old, not from this branch). The case kept its saves in one fixed folder below %TEMP%. A flight scene loads
+   `saves/<name>/persistent.sfs`, and 15 frames into its flight the same case in another process writes that file again (`FlightDriver.cs:389`), so the sim began at
+   UT 0.30 s instead of 0. In CI `unit.shard.3` was the other process. At frame 0 only the 16 other bodies stood elsewhere, no part. Shown with a state dump per
+   frame: of 80 sims in 4 processes at a time, the 10 that began at UT 0.30 are the 10 with the other hash, and that hash (6626108121675745276) is the one in the CI log.
+   With a folder per process 64 of 64 runs agree on main and here.
+   Now every test takes its folder from `tests/test_scratch.hpp` (four more had a fixed one), the case checks that the scene begins at UT 0, and
+   "test hygiene: no test keeps its files in a fixed folder" fails for a new one.
+   The case in 4 processes at a time, before: two hashes in one process in 12 of 78 runs of this branch and 1 of 80 of main, where 58 more had the wrong state twice.
+   After: 160 of 160 runs, 320 sims, one hash.
+2. **Terrain bodies left the world in the order of heap addresses** (old, in core). `TerrainColliders` keeps its quads in a map by `PQ*`, and its destructor removed the
+   bodies in that order. Jolt gives freed body numbers out again, last freed first, so the halves of a vessel separated after the ground had gone (in orbit) got
+   other numbers in each process, and the contact solver treats the lower number first. `capi.flight_followups` ended in one of four states: 12 of 38 runs
+   differed from the usual one. Now the bodies go in key order: 49 of 49 runs are equal. Gate: `test_terrain_colliders.cpp` places the same quads differently in memory
+   and compares the numbers of the bodies made afterwards; without the fix it fails in all three other placements.
+   This **changes** no value that was the same in every process before: parity hash, digests and the flight to orbit are as on main.
+
+Left as it is: `WheelPhysicsHost` adds the reactions of wheels standing on other vessels' parts in address order (`others_`), which can change the last bits of a sum
+when two such parts belong to one vessel. No test flies that.
 
 ### What remains (PhysProf-M2, us per frame)
 
@@ -9497,20 +9520,15 @@ again on the way back. That is reasoned from the code; no test flies to another 
 
 ### Verification (Windows MSVC 14.44, all numbers from my own runs)
 
-- Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with main `67c8cc0e`: 74 of 74 passed, `capi.docking` and
-  `capi.flight_followups` among them; build 258.1 s, test 228.4 s. After the fix of the mission tests below, which rebuilt only the test program:
-  74 of 74 again.
-- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,233 cases / 1,764,438 assertions, all pass, each.
-- `capi.flight_slice_twin` hash `2c4ae66445a41c81` (from the run's `final.hash`): unchanged.
-- WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the 12 changed `.cpp` files, also with the timers on, and `gcc -std=c11` over `frame_bench.c`: no error.
+- Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with main `7036ebc7`: 77 of 77 passed; configure 2.6 s, build 390.2 s,
+  test 301.7 s.
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,235 cases / 1,764,463 assertions, all pass, each.
+- `capi.flight_slice_twin` hash `2c4ae66445a41c81` (from the run's `final.hash`): unchanged. `capi.kerbalx_orbit` (#92, Kerbal X from the pad to
+  orbit, 15,206 frames, stages separated in space): `1d5bfde53474dab6`, as main gives in 9 of 9 runs.
+- WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the changed `.cpp` files, also with the timers on, and `gcc -std=c11` over `frame_bench.c`: no error.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (19 older cite mismatches on unchanged lines).
-- **Fixed here, from #85:** `test_mission_setup.cpp` kept its files in one fixed folder below %TEMP% and deleted it at the start of every case. Two processes that ran it
-  at once broke each other, two worktrees as well as a shard and a random-order run of one ctest call; it made seed 27 fail once. Now one folder per process
-  (`mission_world54d.hpp`): 36 runs in three processes at the same time pass; before, 24 runs in two processes failed in at least six places.
 - Several earlier runs failed for lack of memory on the shared PC and not in a check: `bad allocation` in changing, unrelated unit tests, and once MSVC's C1060 "out of
   heap space" while three Unreal commandlets of another session held 34 GB and 8 GB were left. Each was repeated until it ran through. In
-  the last run of seed 11 the PC's free commit memory fell to 0.3 GB; the test process itself needs 1.9 GB.
-- **Not deterministic, and not from this branch:** `capi.flight_followups` (#91) prints one of two values for the semi-major axis 61 frames after the separation in orbit,
-  800,228.9 or 800,229.4 m. In 8 runs each, `d58bcff1` gave them 2 and 6 times, this branch 7 and 1; all other lines were equal. The test's tolerance covers both. The
-  cause was not looked for.
+  the last run of seed 11 the PC's free commit memory fell to 0.7 GB; the test process itself needs 2 GB. One such run of seed 11 ended in a SIGSEGV
+  (`test_vessel_physics.cpp:455`) while seed 27 beside it got `bad allocation`; the case passes 30 of 30 times alone, and the whole seed on the final tree.
 - Not run: the Linux build and tests (CI does), Unreal, the game.
