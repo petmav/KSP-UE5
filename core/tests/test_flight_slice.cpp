@@ -393,7 +393,7 @@ double HeightOf(const ksp::Part& p) {
 // The Kerbal X hangs in three TT18-A clamps with its Mainsail 5 m above the pad. Staged without enough thrust it must come down: the clamps
 // let go (LaunchClamp.cs OnActivate -> Release) and nothing else holds it. What the crash rule makes of the landing follows from the C#:
 // a part whose collision is faster than its crashTolerance explodes (Part.cs:3613 HandleCollision; the Mainsail's is 7 m/s,
-// GameData/Squad/zDeprecated/Parts/Engine/liquidEngineMainsail_v1/liquidEngineMainsail.cfg:36).
+// GameData/Squad/Parts/Engine/liquidEngineMainsail_v2/liquidEngineMainsail_v2.cfg:42; the craft upgrade replaces the old liquidEngine1-2).
 TEST_CASE("WP-UE-02 the stock Kerbal X staged on the pad below T/W 1: held at the VAB height, falls on its Mainsail; at half throttle it settles unbroken") {
     if (!GameAvailable()) return;
     const std::string kerbalX = std::string(KSPCORE_PROJECT_ROOT) + "/harness/inputs/Ships/VAB/Kerbal X.craft";
@@ -438,7 +438,7 @@ TEST_CASE("WP-UE-02 the stock Kerbal X staged on the pad below T/W 1: held at th
         for (ksp::Part* q : v->parts)
             if (q->partInfo->name == "launchClamp1") clamps.emplace_back(q, HeightOf(*q));
         REQUIRE(clamps.size() == 3);
-        // the clamps hold it to the world (LaunchClamp.cs:278 SetJoint: every axis locked, no break limit), not only over the pad: twice its
+        // the clamps hold it to the world (LaunchClamp.cs:268 SetJoint: every axis locked, no break limit), not only over the pad: twice its
         // weight pulling up for half a second does not move it
         const ksp::Vector3d up = (ksp::Vector3d(v->rootPart->partTransform.position) - v->mainBody()->position).normalized();
         for (int k = 0; k < 25; ++k) {
@@ -464,7 +464,7 @@ TEST_CASE("WP-UE-02 the stock Kerbal X staged on the pad below T/W 1: held at th
             fastest = std::max(fastest, (lowest - h) / 0.02);
             lowest = std::min(lowest, h);
         }
-        const auto mainsails = std::count(deaths.names.begin(), deaths.names.end(), "liquidEngine1-2");
+        const auto mainsails = std::count(deaths.names.begin(), deaths.names.end(), "liquidEngineMainsail.v2");
         MESSAGE("throttle " << throttle << ": root at " << rest << " m, " << mass << " t after staging, sinks " << rest - lowest << " m, up to " << fastest
                             << " m/s, then " << v->parts.size() << " parts, " << deaths.names.size() << " died, landed " << v->Landed);
         for (const auto& [q, h] : clamps) {

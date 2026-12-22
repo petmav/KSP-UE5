@@ -1,4 +1,4 @@
-// WP-UE-02: Part.FixedUpdate in the flight scene (Part.cs:4091, the branch from :4153 on). C# paths are relative to
+// WP-UE-02: Part.FixedUpdate in the flight scene (Part.cs:4092, the branch from :4153 on). C# paths are relative to
 // decompiled/KSP-Decompiled/Assembly-CSharp/. PartModuleForces::FixedUpdateVessel (src/physics/part_forces.cpp) calls it for every
 // loaded part before the part's own modules, the measured script order (run1-L_calltrace.csv seq 22-276, FlightIntegrator is 278): the
 // mass set here is the one FlightIntegrator.UpdateMassStats turns into rb.mass and the thermal mass in the same tick.
@@ -11,7 +11,7 @@
 
 namespace ksp {
 
-// Part.cs:4091. Not here: the editor branch (:4100-4151, the CrewAssignmentDialog's manifest), ValidateInertiaTensor (:4159:
+// Part.cs:4092. Not here: the editor branch (:4100-4151, the CrewAssignmentDialog's manifest), ValidateInertiaTensor (:4159:
 // VesselPhysics keeps the tensors), CompoundPart.onPartFixedUpdate (:4160: VesselPhysics::Cut drops the struts between pieces),
 // InternalFixedUpdate (:4165, the IVA model), HeatGaugeUpdate and the CheckPartTemp / Pressure / G limits (:4194-4210).
 void Part::FixedUpdate() {

@@ -286,7 +286,7 @@ void Part::ModulesOnFixedUpdate() {
     ApplyMass(*this, num);
 }
 
-// Part.cs:5712, its mass statements
+// The mass statements of ModulesOnFixedUpdate (Part.cs:5712)
 void Part::ModulesOnFixedUpdateMass() {
     float num = 0.0f;
     InitPrefabMass(*this);

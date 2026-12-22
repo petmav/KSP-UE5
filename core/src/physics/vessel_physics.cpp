@@ -619,7 +619,7 @@ void VesselPhysics::RebuildWelds() {
     }
 }
 
-// LaunchClamp.SetJoint (LaunchClamp.cs:278): a ConfigurableJoint to the world with every axis locked and no break limit on each clamp. The
+// LaunchClamp.SetJoint (LaunchClamp.cs:268): a ConfigurableJoint to the world with every axis locked and no break limit on each clamp. The
 // clamps of one cluster are one rigid body here, so one constraint holds them all; the load solve takes each clamp as a support of its own.
 void VesselPhysics::UpdateWorldJoints() {
     if (clamps_.empty()) return;
