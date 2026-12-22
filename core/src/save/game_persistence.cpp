@@ -13,6 +13,7 @@
 #include "ksp/dotnet/collections.hpp"
 #include "ksp/dotnet/text.hpp"
 #include "ksp/localization/localizer.hpp"
+#include "ksp/missions/mission.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/util/ksp_util.hpp"
 
@@ -223,8 +224,7 @@ bool GamePersistence::UpdateScenarioModules(Game& game, const std::vector<KSPSce
     return result;
 }
 
-// GamePersistence.cs:304 (MissionsUtils.SavesPath for mission modes is "Missions/" in KSP: not handled -- mission
-// games are the MakingHistory package)
+// GamePersistence.cs:308
 std::unique_ptr<Game> GamePersistence::CreateNewGame(const std::string& name, Game_Modes mode,
                                                      std::shared_ptr<GameParameters> parameters,
                                                      const std::string& flagURL, GameScenes startScene,
@@ -232,13 +232,16 @@ std::unique_ptr<Game> GamePersistence::CreateNewGame(const std::string& name, Ga
                                                      const std::vector<KSPScenarioType>& scenarioTypes,
                                                      std::string& saveFolder) {
     SaveEnvironment::Current().persistentIds.ClearpersistentIdDictionaries();
+    // GamePersistence.cs:311: mission games live under saves/missions/ (saves/test_missions/ in the builder)
+    const std::string text = (mode == Game_Modes::MISSION || mode == Game_Modes::MISSION_BUILDER) ? Expansions::Missions::MissionsUtils::SavesPath()
+                                                                                                  : std::string();
     const std::string localized = Localizer::Instance() ? Localizer::Format(name) : name;
-    const std::string text2 = Root() + "saves/" + localized;
+    const std::string text2 = Root() + "saves/" + text + localized;
     fs::create_directories(P(text2));
     fs::create_directories(P(text2 + "/Ships"));
     fs::create_directories(P(text2 + "/Ships/VAB"));
     fs::create_directories(P(text2 + "/Ships/SPH"));
-    saveFolder = localized;
+    saveFolder = text + localized;
     auto game = std::make_unique<Game>();
     game->Mode = mode;
     game->Parameters = std::move(parameters);

@@ -100,6 +100,7 @@ public:
     void Update();                                    // :483
     void FixedUpdate();                               // :492
     void LateUpdate();                                // :500
+    static void UpdateAll(bool late);                   // Update / LateUpdate of every node of a loaded vessel
     static void TickAll();                            // one Unity frame of the coroutines
     Part* FindContactParts();                         // :512
     bool CheckGrappleContact(const DockPose& nodeT, const GrappleEnvironment::Hit& h, float minDist, float minFwdDot);  // :527

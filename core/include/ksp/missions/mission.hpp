@@ -172,6 +172,8 @@ public:
     uint32_t startVesselID = 0;                             // :36
     // :38 / :41 / :64 / :66 (internal)
     DictionaryValueList<VesselSituation*, Guid> vesselSituationList;
+    GameScenes startScene() const;                          // MissionSituation.cs:92
+    EditorFacility startFacility() const;                   // :109
     std::vector<IActionModule*> startingActions;
     std::shared_ptr<ConfigNode> vesselsToBuildNode;
     std::shared_ptr<ConfigNode> startingActionsNode;
@@ -402,6 +404,7 @@ public:
     void ResumeMission();                                   // :797
     void SetStartNode(MENode* newStart);                    // :829
     void UpdateMission();                                   // :835
+    void SwitchActiveVessel(Vessel* vessel, bool saveRevertOnSwitch = false, bool switchImmediately = false);  // :1647
     void SetNextObjectives(MENode* node);                   // :957 (internal)
     bool IsNextObjective(MENode* node);                     // :986
     void RemoveInactiveEvent(MENode* node);                 // :995 (internal)

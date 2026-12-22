@@ -135,7 +135,7 @@ std::shared_ptr<PreBuiltCraftDefinition> ValidateLoadCraftNode(const std::string
 
 // Expansions.Missions.VesselSituation (the members the three contracts fill) handed to PreBuiltEnvironment::spawnPreBuiltShip
 struct PreBuiltVesselSituation {
-    enum class StartSituation : int { LANDED, ORBITING };   // MissionSituation.VesselStartSituations
+    enum class StartSituation : int { LANDED, ORBITING, PRELAUNCH };   // MissionSituation.VesselStartSituations
     CelestialBody* targetBody = nullptr;                    // VesselGroundLocation.targetBody
     double latitude = 0.0;                                  // VesselGroundLocation.latitude
     double longitude = 0.0;                                 // VesselGroundLocation.longitude
@@ -149,6 +149,7 @@ struct PreBuiltVesselSituation {
     std::string craftFile;                                  // :craftFile
     bool focusOnSpawn = false;                              // :focusonSpawn
     std::string vesselName;                                 // :vesselName
+    std::string launchSite;                                 // VesselLocation.launchSite (PRELAUNCH)
 };
 
 // Host seams of the pre-built craft loading

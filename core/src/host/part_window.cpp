@@ -8,7 +8,9 @@
 #include "ksp/modules/base_event.hpp"
 #include "ksp/modules/base_field.hpp"
 #include "ksp/modules/part_module.hpp"
+#include "ksp/localization/localizer.hpp"
 #include "ksp/parts/part.hpp"
+#include "ksp/resources/part_resource_library.hpp"
 #include "ksp/dotnet/mono_float.hpp"
 #include "ksp/vessel/vessel.hpp"
 
@@ -120,6 +122,44 @@ bool PressPartEvent(Part& p, std::string_view eventName, int moduleIndex) {
         for (const auto& e : m.Events()) {
             if (e->name() != eventName || !CanActivateEvent(*e, p)) continue;
             e->Invoke();  // :47
+            return true;
+        }
+    }
+    return false;
+}
+
+// C# UIPartActionWindow.cs:1025 (CanActivateResource, flight) and UIPartActionResource.cs:44 (which rows carry the toggle)
+std::vector<PartResourceRow> ListPartResources(Part& p) {
+    std::vector<PartResourceRow> out;
+    if (FlightGlobals::ActiveVessel == nullptr || FlightGlobals::ActiveVessel != p.vessel) return out;
+    const int count = static_cast<int>(p.Resources.Count());
+    for (int i = 0; i < count; ++i) {
+        const PartResource& r = p.Resources.At(i);
+        if (r.maxAmount == 0.0 || !r.isVisible) continue;
+        PartResourceRow row;
+        row.name = r.resourceName;
+        row.title = r.info != nullptr ? KSP::Localization::Localizer::Format(r.info->displayName()) : r.resourceName;
+        row.resourceId = r.info != nullptr ? r.info->id() : 0;
+        row.amount = r.amount;
+        row.maxAmount = r.maxAmount;
+        row.flowState = r.flowState;
+        row.flowButton = r.info != nullptr && r.info->resourceFlowMode() != 0 /* ResourceFlowMode.NO_FLOW */ && !r.hideFlow;
+        out.push_back(std::move(row));
+    }
+    return out;
+}
+
+// C# UIPartActionResource.cs:96-108 (FlowBtnToggled -> SetButtonState: resource.flowState, this part only)
+bool SetPartResourceFlow(Part& p, std::string_view resourceName, bool open) {
+    if (!InputLockManager::IsUnlocked(ControlTypes::TWEAKABLES_ANYCONTROL)) return false;
+    bool shown = false;
+    for (const PartResourceRow& row : ListPartResources(p)) shown = shown || (row.flowButton && row.name == resourceName);
+    if (!shown) return false;
+    const int count = static_cast<int>(p.Resources.Count());
+    for (int i = 0; i < count; ++i) {
+        PartResource& r = p.Resources.At(i);
+        if (r.resourceName == resourceName) {
+            r.SetFlowState(open);
             return true;
         }
     }
