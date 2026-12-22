@@ -28,6 +28,7 @@
 #include "ksp/vessel/vessel.hpp"
 #include "kspcore/kspcore_c.h"
 #include "test_hygiene.hpp"
+#include "test_scratch.hpp"
 
 namespace fs = std::filesystem;
 
@@ -42,7 +43,7 @@ struct Paths {
     std::string craft = std::string(KSPCORE_PROJECT_ROOT) + "/analysis/physics/craft/PhysProf-M2.craft";
     std::string saves;
     Paths() {
-        const fs::path p = fs::temp_directory_path() / "kspcore_wpue02_twin" / "saves";
+        const fs::path p = kspcore_tests::ProcessScratch() / "wpue02_twin" / "saves";
         fs::create_directories(p);
         saves = p.generic_string();
     }
@@ -92,6 +93,7 @@ uint64_t RunAbi(const Paths& p, const char* save, int frames, uint32_t* parts = 
     REQUIRE(kspcore_game_launch_craft(sim, p.craft.c_str(), "LaunchPad") == 1);
     REQUIRE(kspcore_frame(sim, 0.02) == 1);
     REQUIRE(kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT) == 1);
+    CHECK(kspcore_snapshot(sim)->frame.ut == 0.0);  // the scene loads saves/<save>/persistent.sfs: this game's own, not one another process wrote
     const Script script;
     int32_t down[3], held[1];
     for (int k = 0; k < frames; ++k) {

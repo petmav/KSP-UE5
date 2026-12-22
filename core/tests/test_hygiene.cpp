@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -246,6 +247,28 @@ void LoadStockLocalizer() {
 }
 
 LocalizerScope::~LocalizerScope() { KSP::Localization::Localizer::Shutdown(); }
+
+// ctest runs one case in several processes at once: below %TEMP% each process needs a folder of its own (test_scratch.hpp, or a random name)
+TEST_CASE("test hygiene: no test keeps its files in a fixed folder below %TEMP%") {
+    const std::string call = std::string("temp_directory") + "_path";
+    int files = 0, calls = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(std::filesystem::path(KSPCORE_PROJECT_ROOT) / "core" / "tests")) {
+        const std::string ext = entry.path().extension().string();
+        if (ext != ".cpp" && ext != ".hpp" && ext != ".c" && ext != ".h") continue;
+        ++files;
+        std::ifstream in(entry.path());
+        int number = 0;
+        for (std::string line; std::getline(in, line);) {
+            ++number;
+            if (line.find(call) == std::string::npos) continue;
+            ++calls;
+            INFO(entry.path().filename().string() << ":" << number << ": " << line);
+            CHECK((line.find("random_device{}()") != std::string::npos || line.find("std::to_string(rd())") != std::string::npos));
+        }
+    }
+    CHECK(files > 100);
+    CHECK(calls > 0);
+}
 
 }  // namespace kspcore_tests
 

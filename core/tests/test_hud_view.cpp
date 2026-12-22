@@ -24,6 +24,7 @@
 #include "game_root.hpp"
 #include "nlohmann/json.hpp"
 #include "test_hygiene.hpp"
+#include "test_scratch.hpp"
 
 #include "ksp/career/format.hpp"
 #include "ksp/celestial/celestial_body.hpp"
@@ -454,7 +455,7 @@ TEST_CASE("WP-UE-04 map view: OrbitRendererBase samples equal the Orbit evaluati
 TEST_CASE("WP-UE-04 live HUD: the game host flies PhysProf-M2 and UpdateFlightHud reads it every frame") {
     namespace fs = std::filesystem;
     if (!fs::exists(fs::path(ksp::testing::GameRoot()) / "GameData" / "Squad")) return;
-    const fs::path saves = fs::temp_directory_path() / "kspcore_wpue04" / "saves";
+    const fs::path saves = kspcore_tests::ProcessScratch() / "wpue04" / "saves";
     fs::create_directories(saves);
     const std::string gameRoot = ksp::testing::GameRoot(), dataDir = KSPCORE_DATA_DIR, reduced = KSPCORE_TEST_DATA_DIR,
                       savesDir = saves.generic_string();

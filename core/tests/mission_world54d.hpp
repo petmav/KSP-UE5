@@ -4,10 +4,9 @@
 #include <doctest/doctest.h>
 
 #include <filesystem>
-#include <random>
 #include <string>
-#include <system_error>
 
+#include "test_scratch.hpp"
 #include "world38b.hpp"
 #include "ksp/career/upgradeables.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -36,18 +35,7 @@ using ksp::Expansions::Missions::Actions::ActionCreateVessel;
 namespace LT = ksp::Contracts::Lite;
 using Sys = Runtime::MissionSystem;
 
-// The tests' folder below %TEMP%, one per process and removed at its end: ctest runs the same cases in several processes at once
-inline const std::filesystem::path& Scratch54d() {
-    struct Dir {
-        std::filesystem::path path = std::filesystem::temp_directory_path() / ("kspcore_wp54d_" + std::to_string(std::random_device{}()));
-        ~Dir() {
-            std::error_code ec;
-            std::filesystem::remove_all(path, ec);
-        }
-    };
-    static const Dir dir;
-    return dir.path;
-}
+inline std::filesystem::path Scratch54d() { return kspcore_tests::ProcessScratch() / "wp54d"; }
 
 struct SpawnWorld54d {
     World38b w;
