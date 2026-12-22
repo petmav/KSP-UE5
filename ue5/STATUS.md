@@ -115,7 +115,7 @@ Gate `KspUe5.Parts.StockSweep` (local, the whole stock game; my run, Development
 In the `-game` run of Kerbal X (73 parts, 1280 x 720, laptop iGPU): core 0.56 to 0.81 ms per frame; the frame that spawns the 73 part
 actors and builds their assets takes 201 to 259 ms.
 
-Not done (the second half of WP-UE-10; `analysis/tiering/progress.csv` 0.6):
+Not done at the first half (model state: see the second half below):
 - **Model state.** Every node of a model is drawn. KSP hides and moves nodes at run time: part variants (`ModulePartVariants` GAMEOBJECTS and
   texture / material changes), engine shrouds (`ModuleJettison`), parachute canopies, deployable and animated parts, gimbals. Core holds
   these as per-module values behind separate seams; the snapshot's node list (`kspcore_node_pose`) is reserved and empty. The slice
@@ -126,6 +126,64 @@ Not done (the second half of WP-UE-10; `analysis/tiering/progress.csv` 0.6):
 - Finding for the game host: with the real game root core logs `[ModuleWheelSuspension]: No transform called piston found in landingLeg1-2
   hierarchy` (and the same for `leg`, `foot`, `wheelCollider`) for Kerbal X's landing legs, and `Could not find the pivotName,
   AntennaHolster`: the wheel modules' model lookups do not reach the parts' real models in the host. Not examined here.
+
+## Part rendering, second half: model state (WP-UE-10, 2026-12-22)
+
+The shell applies core's per-part node list (`kspcore_node_pose`, `kspcore_node_details`; `core/STATUS.md` "WP-UE-10, second half, core
+side", its seven steps). It computes no model state: visibility, pose and parent come from the list, everything else is the part's template.
+
+- **Facade**: `FKspSim::Nodes()` (`FKspNodeState`), converted with the calls the part rig uses.
+- **`KspPartModel.{h,cpp}`**: per part actor the component array (index = rig node) and the nodes listed last frame. A listed node gets its
+  transform, visibility (`SetVisibility` without propagation) and parent (re-parented: the other part's root). A node that leaves the list goes
+  back to the template. Before a part actor is destroyed, the nodes of other parts riding on it are destroyed with it.
+- Components are set through the rotation cache and the `_Direct` setters, not `SetRelativeTransform`, which drops moves below 1e-4 cm / degree.
+  Near a rotator pole (pitch +-90, common in the models) many quaternions give one rotator, and `SetRelativeRotationCache` then keeps the old
+  quaternion: the Kerbal X flight showed 1,312 mismatches up to 5.6e-4 before the cache was written through `QuatToRotator`.
+
+Gates (headless, `Scripts\test.ps1` in the `wpue10c` worktree, `-nullrhi`, GameData mirror with reduced models). The reduced models have no
+meshes, so these tests make a component for every rig node (`bBuildEveryPartNode`); nothing is drawn. After every frame every node component of
+every part is compared, listed ones with the converted snapshot, unlisted ones with the part rig read independently of the template: parent,
+visibility flag, relative and world transform. Limit 1e-6 (locations and scales relative to max(1, value) cm, quaternion parts absolute).
+
+| test | result |
+|---|---|
+| `KspUe5.Parts.NodeFlight` | PhysProf-M2 through the input device, 1,200 frames: 157,200 node comparisons, 44,100 listed entries (28,800 hidden), 0 mismatches; worst location 0, rotation 9.89e-9, scale 0. Pitch up against pitch down: 21 nodes differ, up to 6.00 degrees (`liquidEngineMainsail.v2`, `liquidEngine2`). Nothing leaves the list on this craft |
+| `KspUe5.Parts.NodeGimbalGear` | stock Kerbal X, 1,020 frames: 277,440 comparisons, 62,208 listed (25,500 hidden, 1,020 re-parented, 3,060 scaled), 19 restores, 0 mismatches; worst location 3.59e-9, rotation 9.12e-9, scale 0. G: 15 `landingLeg1-2` nodes move, up to 145.0 degrees, and are back after the second G. Pitch key: 11 engine nodes turn up to 3.00 degrees and return on release |
+| `KspUe5.Parts.NodeApply` | re-parent, hide, scale, a 1e-5 cm move, rotations next to the pole, restore, release with the other actor |
+| `KspUe5.Slice.HeadlessParity`, `KspUe5.Input.DeviceParity` | hash `2c4ae66445a41c81`, unchanged, equal to the ctest twin |
+| `KspUe5.Camera.PoseParity` | 421 frames, position max 0 m, angle max 2.72e-16 rad |
+| `KspUe5.Hud.FlightReadouts` | 18,960 widget values, 0 mismatches |
+| `KspUe5.Parts.StockSweep` | **not run in this worktree** (no game copy; it fails here with "no game copy") |
+
+All other `KspUe5.*` tests pass (19 tests, 18 pass, StockSweep the one above). Editor and Game targets build. The core suite was not run:
+this branch changes nothing under `core/` beyond merging `wpue10b`.
+
+Cost of applying the states (same machine, shared with other work; two runs of each):
+
+| craft | parts / node components / listed nodes | ms per frame |
+|---|---|---|
+| PhysProf-L2 (largest in the repository) | 457 / 355 / 105 | 0.075 and 0.079; the same list applied again unchanged 0.010 to 0.011 |
+| PhysProf-M2 | 153 parts, 36.7 listed per frame | 0.028 |
+| Kerbal X | 73 parts, 60.9 listed per frame | 0.049 and 0.055 |
+
+The mirror has rigs for few part types (L2: 355 components on 457 parts), so these are low compared with the real game, where every part has its
+model (2,323 components for one of each stock part) and a moved component also updates its render transform. Not measured there.
+
+Not run in this worktree (no game copy). From the main checkout after the merge:
+
+```
+powershell core\run_tests.ps1 -BuildOnly
+powershell ue5\Scripts\build.ps1
+powershell ue5\Scripts\test.ps1 -Filter KspUe5.Parts
+powershell ue5\Scripts\fly.ps1 -Shot slice\shots\wpue10_parts_state_pad.png
+powershell ue5\Scripts\fly.ps1 -Keys "100:G,500:Z,500:SpaceBar"
+```
+
+Acceptance to check in those (step 7): Kerbal X on the pad shows no engine shrouds except the Poodle's, gimbals visibly deflect, G extends legs
+and ladder. `KspUe5.Parts.Node*` use the mirror and do not need the game copy.
+
+Not done: variant textures and materials, emissive and colour animations, lights (core sends none of them); colliders do not follow the model
+(core). Release (a part destroyed while another part's node rides on it) is covered by `NodeApply` only, not by a flight.
 
 ## Terrain, first half (WP-UE-11, 2026-11-18)
 
