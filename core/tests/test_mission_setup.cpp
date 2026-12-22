@@ -60,7 +60,7 @@ struct SetupWorld54d : SpawnWorld54d {
     Sys system;
     std::vector<std::string> log;
     explicit SetupWorld54d(const std::string& tag) {
-        const fs::path base = fs::temp_directory_path() / "kspcore_wp54d_setup" / tag;
+        const fs::path base = Scratch54d() / "setup" / tag;
         fs::remove_all(base);
         fs::create_directories(base / "KSP_x64_Data");
         root = base.generic_string() + "/";

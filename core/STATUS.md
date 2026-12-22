@@ -9384,3 +9384,152 @@ coroutine; the port has it as `TimeWarp::ResumeAfterFixedUpdate` / `ResumeAfterU
 KSP's own quirk, kept: for 20 physics steps after a warp in orbit the g-force reads up to 2 g and a new warp is refused. `Vessel.GoOffRails`
 (Vessel.cs:2466-2473) assigns `acceleration` where it means to refill `accelSmoothing`, so the average still holds the gravity of the place
 where the warp began.
+
+## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main up to `7036ebc7` merged)
+
+Result: the 153-part flight costs **0.645 ms** per frame, before 1.334 ms; 457 parts 1.65 ms, before 3.43 ms; with the map open 0.806 ms, before
+2.718 ms. Every published value of every frame is the same as before, and the parity hash is still `2c4ae66445a41c81`. The recorded "+0.26 ms since
+#70" is #70 alone, 0.14 ms on this PC. Half of that was one table of sines computed again in every frame.
+
+### Method
+
+- `tools/perf/frame_bench.c`: the flight of `capi.flight_slice` (PhysProf-M2 on the pad, 100 frames, then Z / T / Space) through the C ABI; every
+  `kspcore_frame` is timed alone with the time stamp counter, the process pinned to one core.
+- `tools/perf/frame_bench.py`: runs the builds in turns. The simulation is deterministic, so frame k is the same work in every run: per frame the
+  minimum over the rounds counts, which removes preemption. The figure is the mean over the frames; "range" is the same figure from the odd and from the
+  even rounds alone. Two runs of the same executable differed by 0.011 ms (5 rounds). Nothing below 0.01 ms is claimed.
+- `KSPCORE_FRAME_PROFILE` (CMake, off): stage timers in `game_host.cpp` and `hud_host.cpp`. Off, the macro is an empty statement. On, they cost less than
+  the noise (1.2415 against 1.2335 ms).
+- PC: Ryzen 9 7950X3D, MSVC 14.44, RelWithDebInfo, six other agents building at the same time. Absolute times are therefore high; the differences count.
+- **The older figures are wall time.** `capi_flight_slice` prints "CPU time" from `clock()`, which is wall time in the MSVC runtime, and its loop includes the
+  test's own HUD probe (0.0045 ms). So 1.35 ms, 0.924 ms and 1.181 ms in the sections above cannot be compared with the ones here.
+
+### Attribution per merge (PhysProf-M2, 2,380 frames, 8 rounds, one session)
+
+| build | ms per frame | range | against the line above |
+|---|---|---|---|
+| `586f2238`, before #70 | 1.050 | 1.053 - 1.083 | |
+| `c2b0dd41`, #70 view-models and their ABI | 1.194 | 1.202 - 1.228 | **+0.144** |
+| `124bac8d`, #73 a model rig per part | 1.210 | 1.213 - 1.247 | +0.016 |
+| `5d6a77bd`, #76 staging, delta-v, conics | 1.210 | 1.216 - 1.229 | +0.001 |
+| `356c12fe`, #77 terrain detail settings | 1.204 | 1.207 - 1.246 | -0.006 |
+| `01184566`, #79 crew mass | 1.203 | 1.211 - 1.220 | -0.001 |
+| `7679b187`, #80 effects | 1.246 | 1.255 - 1.259 | **+0.043** |
+| this branch, before main was merged | 0.606 | 0.610 - 0.610 | -0.640 |
+
+(The range lies above the figure because half the rounds give a higher minimum.) All eight builds end in the same state hash. #71, #72, #74, #75 and #78 do
+not touch `core/src` or `core/include`.
+
+- The 0.257 ms recorded with #73 were measured from `da284d4b`, that is over #69 and #70, on a laptop. #69 (terrain colours) costs nothing measurable: 1.123 to
+  1.127 ms in a separate session. The rest of the difference is the slower machine and wall time.
+- By stage timer, #70 is navball / readouts / orbit spline 77 us, resource panel 18, active orbit line 17, staging 2.6 and the getters 2.
+  #80 is effects 7 in Update and 12 in the snapshot; the other 24 us sit in no single stage. #73's stages add up to 8, #76's to about 12,
+  which the totals do not resolve.
+- Most of the waste was older than #70: names, casts and the exact aero kernel in the physics tick.
+- #84 (legacy effects) came in while this was measured. It cost **+0.068 ms** on top of the optimised code (0.628 to 0.696, 8 rounds), all of it in the
+  snapshot: three `unordered_map` per part and frame, which MSVC allocates even when they stay empty. Now +0.027 (0.621 to 0.648), the rows themselves.
+
+### What was changed
+
+All changes are **exact**: the same bits come out. Nothing is approximate, nothing changed. Measured one on top of the other (PhysProf-M2, 8 rounds, one session:
+1.224, 1.057, 0.869, 0.604 ms); (t): from the stage timers.
+
+| change | gain, ms per frame | why the result is the same |
+|---|---|---|
+| `FieldStore::IndexOf`: an index of the field names per module class instead of a scan with `strlen` and `memcmp` | 0.167 | the first field of a name in list order, as the scan found |
+| `PartModule::Role()`: a module's class is asked once per object; five loops per tick asked with up to ten `dynamic_cast` each | 0.188 | a C++ object's class never changes; the order of the questions is kept |
+| `GameHost` flies WP-20d's SoA aero kernel; it was built and gated but never switched on | 0.145, what the step's 0.265 leaves after the next two | WP-20d: bit for bit the exact port |
+| `OrbitRendererBase::UpdateSpline`: sine and cosine of the 180 fixed anomalies of an ellipse once per process | 0.070 (t) | the same `Math.Sin` / `Math.Cos` of the same argument |
+| `BuildSnapshot`: no quad bookkeeping while the drawn quads are those of the last frame | 0.050 (t) | then nothing was added or removed |
+| map open: the four captions of each body are formatted when their values change | 0.078 (t), map only | the text depends on these three numbers only |
+| `FxHost::CollectLegacy` (#84): one short list instead of three hash maps per part | 0.039 | the same rows in the same order |
+
+With the map open the spline table counts 17 times (one line per body and vessel): the orbit lines went from 1,280 to 90 us.
+
+Before / after, main `7036ebc7` against the same tree with this branch:
+
+| case | before | range | after | range |
+|---|---|---|---|---|
+| PhysProf-M2, 153 parts, 8 rounds | 1.334 | 1.339 - 1.341 | **0.645** | 0.647 - 0.647 |
+| PhysProf-L2-AS, 457 parts, 6 rounds | 3.433 | 3.439 - 3.516 | **1.645** | 1.654 - 1.658 |
+| PhysProf-M2, map open from frame 200, 8 rounds | 2.718 | 2.752 - 2.754 | **0.806** | 0.808 - 0.811 |
+
+For 153 parts that is 3.9 % of the 16.7 ms of a frame, before 8.0 %. On #91's tree `d58bcff1` the same comparison gave 1.332 to 0.648, 3.426 to 1.651 and 2.721 to
+0.815 ms, on main `8288fd5a` 0.661, 1.657 and 0.804 ms after: so #85, #86, #87, #89, #91, #93 and #97 cost nothing measurable in these cases (#87's burn and target
+views 0.4 us while there is neither a node nor a target; #93's ocean needs extracted data and was absent).
+
+### Gates
+
+- The digest mode of `frame_bench` hashes everything the C ABI publishes in every frame (snapshot, node details, terrain meshes, effects, HUD, orbit lines, staging,
+  conics, resources, burn and target; `tools/perf/frame_digest.h`), over a flight with stagings, maneuver nodes, a body target and the map on and off. Main `7036ebc7` against this branch with it merged: **all 9 hashes
+  equal** for PhysProf-M2 (2,400 frames), PhysProf-L2-AS (1,800, 54 vessels at the end), and 1,000 frames each of Kerbal X, Ariane 5, Dynawing, Learstar A1,
+  Super-Heavy Lander, Ravenspear Mk3, Stearwing A300 and Aeris 4A. Run by hand, not in CI: it needs an old build.
+- `unit` `test_modules.cpp`: the name index against a scan of the C# class table, for every module class (also absent and hidden names); `Role()` against the
+  C# base classes in that table. Every role must occur, so a role that `ClassifyFlightRole` forgets fails here.
+- `capi.docking` (#91): docking and grapple nodes are dispatched by role too (`FlightRole::DockingNode`, `GrappleNode`). Its output is the same, line for line, in both
+  builds, and it fails when the docking role is taken out of `ClassifyFlightRole` (tried by hand). A module without a role runs through the whole chain instead of leaving it early, so a class that is added to the chain without a role still runs.
+- `unit` `test_hud_view.cpp` (WP-UE-04's gate, extended): every spline sample equals the unchanged `getPositionFromEccAnomalyWithSemiMinorAxis`; the kept
+  captions against the Python reference, one object over all orbits.
+- The SoA kernel: WP-20d's gates (bit for bit the exact port, whole flights, C10).
+
+### Two sources of different results, found on the way
+
+`unit.random_order.11` failed once in the Windows CI of this branch: two sims with one script ended in different states (`test_flight_slice.cpp`, `CHECK(h1 == h2)`).
+
+1. **Tests that shared a folder** (the CI failure; old, not from this branch). The case kept its saves in one fixed folder below %TEMP%. A flight scene loads
+   `saves/<name>/persistent.sfs`, and 15 frames into its flight the same case in another process writes that file again (`FlightDriver.cs:389`), so the sim began at
+   UT 0.30 s instead of 0. In CI `unit.shard.3` was the other process. At frame 0 only the 16 other bodies stood elsewhere, no part. Shown with a state dump per
+   frame: of 80 sims in 4 processes at a time, the 10 that began at UT 0.30 are the 10 with the other hash, and that hash (6626108121675745276) is the one in the CI log.
+   With a folder per process 64 of 64 runs agree on main and here.
+   Now every test takes its folder from `tests/test_scratch.hpp` (four more had a fixed one), the case checks that the scene begins at UT 0, and
+   "test hygiene: no test keeps its files in a fixed folder" fails for a new one.
+   The case in 4 processes at a time, before: two hashes in one process in 12 of 78 runs of this branch and 1 of 80 of main, where 58 more had the wrong state twice.
+   After: 160 of 160 runs, 320 sims, one hash.
+2. **Terrain bodies left the world in the order of heap addresses** (old, in core). `TerrainColliders` keeps its quads in a map by `PQ*`, and its destructor removed the
+   bodies in that order. Jolt gives freed body numbers out again, last freed first, so the halves of a vessel separated after the ground had gone (in orbit) got
+   other numbers in each process, and the contact solver treats the lower number first. `capi.flight_followups` ended in one of four states: 12 of 38 runs
+   differed from the usual one. Now the bodies go in key order: 49 of 49 runs are equal. Gate: `test_terrain_colliders.cpp` places the same quads differently in memory
+   and compares the numbers of the bodies made afterwards; without the fix it fails in all three other placements.
+   This **changes** no value that was the same in every process before: parity hash, digests and the flight to orbit are as on main.
+
+Left as it is: `WheelPhysicsHost` adds the reactions of wheels standing on other vessels' parts in address order (`others_`), which can change the last bits of a sum
+when two such parts belong to one vessel. No test flies that.
+
+### What remains (PhysProf-M2, us per frame)
+
+| item | size | judgement |
+|---|---|---|
+| physics tick | 382 | FlightIntegrator about 125, the modules' FixedUpdate about 95; spread over many functions |
+| `FlightIntegrator.Update`, `VesselPrecalculate` and others in Update | 54 | real work, KSP does it per frame |
+| planetarium: orbits and rotations of 17 bodies | 48 | x87 sine and cosine, needed bit for bit |
+| terrain quadtree | 29 | real work |
+| fields still found by name | about 20 | could keep an index per use; many places |
+| resource panel | 17 | about 5 of it formats rows that did not change: below the noise, left |
+| active orbit line with its captions | 16 | values change in flight |
+| effects, snapshot half | 38 | 27 of it the legacy rows of #84: four strings copied per object and frame, though they hardly ever change |
+| map open: orbit lines / conics | 90 / 88 | 17 lines of 180 points; trajectories sampled again as the C# does |
+
+Open: `capi_flight_slice` still prints its wall time as "CPU time" (left alone, only the label is wrong). Not measured: Linux, a scene with several loaded vessels,
+physics warp. Nothing for the Unreal shell to do: the ABI did not change.
+
+Not covered: the ocean of #93 exists only with data extracted from the game (`<extraction_root>/pqs/ocean_spheres.json`), so it was absent in every run here.
+`BuildOcean` does the same quad bookkeeping per frame that the terrain no longer does; `TerrainSphere::DrawableChanged` would fit it too, once it can be measured
+(timer stage "snapshot: ocean").
+
+The terrain check compares against the list of quads the shell already holds, so that #88, which clears that list when the flight leaves a body, gets every quad
+again on the way back. That is reasoned from the code; no test flies to another body and back within one flight (`capi.vessel_switch` reloads the scene).
+
+### Verification (Windows MSVC 14.44, all numbers from my own runs)
+
+- Fresh suite (`run_tests.ps1 -Ci -Fresh`, `core/build` deleted before) on the tree with main `7036ebc7`: 77 of 77 passed; configure 2.6 s, build 390.2 s,
+  test 301.7 s. With #98 (`aa7b0fa4`) merged on top, not fresh: 77 of 77 again, both hashes below unchanged.
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,235 cases / 1,764,463 assertions, all pass, each.
+- `capi.flight_slice_twin` hash `2c4ae66445a41c81` (from the run's `final.hash`): unchanged. `capi.kerbalx_orbit` (#92, Kerbal X from the pad to
+  orbit, 15,206 frames, stages separated in space): `1d5bfde53474dab6`, as main gives in 9 of 9 runs.
+- WSL `g++ -std=c++20 -fsyntax-only -Wall -Wextra` over the changed `.cpp` files, also with the timers on, and `gcc -std=c11` over `frame_bench.c`: no error.
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (19 older cite mismatches on unchanged lines).
+- Several earlier runs failed for lack of memory on the shared PC and not in a check: `bad allocation` in changing, unrelated unit tests, and once MSVC's C1060 "out of
+  heap space" while three Unreal commandlets of another session held 34 GB and 8 GB were left. Each was repeated until it ran through. In
+  the last run of seed 11 the PC's free commit memory fell to 0.7 GB; the test process itself needs 2 GB. One such run of seed 11 ended in a SIGSEGV
+  (`test_vessel_physics.cpp:455`) while seed 27 beside it got `bad allocation`; the case passes 30 of 30 times alone, and the whole seed on the final tree.
+- Not run: the Linux build and tests (CI does), Unreal, the game.

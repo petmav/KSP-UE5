@@ -8,6 +8,8 @@
 #include "ksp/ui/flight_hud.hpp"
 
 #include <cmath>
+#include <optional>
+#include <vector>
 
 namespace ksp {
 
@@ -30,15 +32,35 @@ Vector3d OrbitRendererBase::LocalToScaledSpace(const Vector3d& p) const {
     return p * static_cast<double>(InverseScaleFactor()) - totalOffset;
 }
 
+namespace {
+
+// WP-PERF-1: Math.Cos and Math.Sin of an ellipse's sample angles, the same for every orbit and frame
+struct EllipseSamples {
+    double resolution;
+    std::vector<double> E, cosE, sinE;
+    explicit EllipseSamples(double r) : resolution(r) {
+        const int num = dotnet::ConvToInt32(dotnet::Math::Floor(360.0 / resolution));
+        const double num2 = resolution * (3.141592653589793 / 180.0);
+        for (int i = 0; i < num; i++) {
+            E.push_back(static_cast<double>(i) * num2);
+            cosE.push_back(dotnet::Math::Cos(E.back()));
+            sinE.push_back(dotnet::Math::Sin(E.back()));
+        }
+    }
+};
+
+}  // namespace
+
 // OrbitRendererBase.cs:276 UpdateSpline
 void OrbitRendererBase::UpdateSpline(const Orbit& orbit) {
     const double semiMinorAxis = orbit.semiMinorAxis();
     if (orbit.eccentricity < 1.0) {
-        const int num = dotnet::ConvToInt32(dotnet::Math::Floor(360.0 / sampleResolution));
-        const double num2 = sampleResolution * (3.141592653589793 / 180.0);
-        for (int i = 0; i < num; i++) {
-            sampleE[static_cast<size_t>(i)] = static_cast<double>(i) * num2;
-            orbitPoints[static_cast<size_t>(i)] = orbit.getPositionFromEccAnomalyWithSemiMinorAxis(static_cast<double>(i) * num2, semiMinorAxis);
+        static const EllipseSamples kDefault(sampleResolution);
+        std::optional<EllipseSamples> other;
+        const EllipseSamples& samples = kDefault.resolution == sampleResolution ? kDefault : other.emplace(sampleResolution);
+        for (size_t i = 0; i < samples.E.size(); i++) {
+            sampleE[i] = samples.E[i];
+            orbitPoints[i] = orbit.getPositionOnEllipse(samples.cosE[i], samples.sinE[i], semiMinorAxis);
         }
     } else {
         st = 0.0 - dotnet::Math::Acos(0.0 - 1.0 / orbit.eccentricity);
