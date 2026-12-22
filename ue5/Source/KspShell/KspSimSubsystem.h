@@ -14,6 +14,7 @@ class AKspCamera;
 class FKspHudAssets;
 class FKspInputDevice;
 class SKspHud;
+class SKspMapView;
 class UKspPartAssets;
 class UKspSceneryView;
 class UKspSkyView;
@@ -37,9 +38,9 @@ struct FKspSimTickFunction : public FTickFunction
  *
  * Placement today: one actor per loaded part with the part's own meshes and textures (UKspPartAssets, WP-UE-10), the sky (UKspSkyView,
  * WP-UE-12), the dominant body's terrain quads (UKspTerrainView, WP-UE-11) and the camera (AKspCamera, WP-UE-09),
- * which takes core's flight camera or, in map view, its map camera. In map view the flight-scale scene is hidden and a debug overlay
- * (cvar ksp.DrawMapOverlay) marks the vessels in scaled space (the bodies are the sky's scaled meshes). Collider proxies are a debug overlay (cvar ksp.DrawColliderProxies) and what a part without a readable
- * model is drawn with.
+ * which takes core's flight camera or, in map view, its map camera. In map view the flight-scale scene is hidden and SKspMapView
+ * (WP-UE-15) draws core's orbit lines, patches and nodes over the sky's scaled bodies (cvar ksp.MapCaptions: every caption). Collider
+ * proxies are a debug overlay (cvar ksp.DrawColliderProxies) and what a part without a readable model is drawn with.
  *
  * Command line of a game session (UnrealEditor.exe <uproject> <map> -game):
  *   -KspLaunch=<craft file>     start a sandbox game and launch the craft (absolute, or relative to the repository root)
@@ -88,6 +89,13 @@ public:
 	const AKspCamera* GetCamera() const { return Camera; }
 	/** The flight HUD; null before the first presented frame of a sim. */
 	TSharedPtr<SKspHud> GetHud() const { return Hud; }
+	/** The map view's lines, nodes and gizmo (WP-UE-15); null until the map was shown once. */
+	TSharedPtr<SKspMapView> GetMapView() const { return Map; }
+	/** Seconds spent updating the map view over the frames that showed it, and those frames. */
+	double GetMapSeconds() const { return MapSeconds; }
+	int64 GetMapFrames() const { return MapFrames; }
+	/** Seconds spent reading and updating the flight HUD. */
+	double GetHudSeconds() const { return HudSeconds; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
 	/** The component tree of a presented part (the node states of WP-UE-10 are applied to it); null when the part is not presented. */
@@ -135,7 +143,9 @@ private:
 	void UpdateSky();
 	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
-	void DrawMapOverlay();
+	void UpdateMap(double DtReal);
+	void RemoveMap();
+	void SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D0);
 	void UpdateHud();
 	void RemoveHud();
 	void SubmitHudCommand(int32 Kind, int32 I0);
@@ -147,6 +157,11 @@ private:
 	TSharedPtr<SKspHud> Hud;
 	/** The HUD is in the game viewport, with the cursor shown for its buttons. */
 	bool bHudInViewport = false;
+	TSharedPtr<SKspMapView> Map;
+	bool bMapInViewport = false;
+	double MapSeconds = 0.0;
+	double HudSeconds = 0.0;
+	int64 MapFrames = 0;
 	FKspRenderAnchor Anchor;
 	/** Collider proxies per part id (they do not change while a part lives). */
 	TMap<uint32, TArray<FKspColliderProxy>> ColliderCache;

@@ -454,12 +454,11 @@ bool FKspSkyMapViewTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("map: camera %.1f units from Kerbin's centre, %.1f from the vessel, vessel %.1f from the centre; view . to-centre %.3f; view . vessel-up %.3f; Kerbin hidden %d, scale %.1f"),
 		ToKerbin.Size() / 100.0, (Camera - VesselAt).Size() / 100.0, VesselAt.Size() / 100.0, FVector::DotProduct(Rotation.GetForwardVector(), ToKerbin.GetSafeNormal()),
 		FVector::DotProduct(Rotation.GetForwardVector(), VesselAt.GetSafeNormal()), Kerbin->IsHidden() ? 1 : 0, Kerbin->GetActorScale3D().X));
-	// core's map command does not yet place the camera as KSP does (MapView.cs:296-304); inside the body there is no picture to check
-	if (ToKerbin.Size() / 100.0 <= Kerbin->GetActorScale3D().X)
+	// core places the map camera as MapView.Start does (MapView.cs:296-304): outside the body, so there is a picture to check
+	if (!TestTrue(TEXT("the map camera is outside Kerbin"), ToKerbin.Size() / 100.0 > Kerbin->GetActorScale3D().X))
 	{
-		AddWarning(TEXT("SKIPPED: the map camera is inside Kerbin; needs WP-UE-02's MapView port (MapView.cs:296-304)"));
 		Subsystem->StopSim();
-		return true;
+		return false;
 	}
 	TestFalse(TEXT("Kerbin is not hidden"), Kerbin->IsHidden());
 	if (NeedsRenderer(*this))

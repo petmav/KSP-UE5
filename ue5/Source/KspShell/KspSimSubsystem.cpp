@@ -13,6 +13,7 @@
 #include "KspHud.h"
 #include "KspHudAssets.h"
 #include "KspInputDevice.h"
+#include "KspMapView.h"
 #include "KspPartAssets.h"
 #include "KspShell.h"
 #include "KspSkyView.h"
@@ -25,16 +26,10 @@
 #include "ShaderCompiler.h"
 #include "UnrealClient.h"
 
-static TAutoConsoleVariable<int32> CVarKspDrawMapOverlay(TEXT("ksp.DrawMapOverlay"), 1,
-	TEXT("In map view mark the vessels in scaled space with debug points."));
 
+static TAutoConsoleVariable<int32> CVarKspMapCaptions(TEXT("ksp.MapCaptions"), 0,
+	TEXT("Show every map node's caption (KSP shows the hovered and the pinned ones)."));
 static TAutoConsoleVariable<int32> CVarKspHud(TEXT("ksp.Hud"), 1, TEXT("Show the flight HUD."));
-
-namespace
-{
-	/** ScaledSpace.ScaleFactor (ScaledSpace.cs:16): world metres per scaled unit. */
-	constexpr double ScaledSpaceScale = 6000.0;
-}
 
 static TAutoConsoleVariable<int32> CVarKspSky(TEXT("ksp.Sky"), 1,
 	TEXT("The sky of the extracted game assets (scaled bodies, skybox, atmosphere). 0: the sunlight only. Read when a scene is built."));
@@ -183,6 +178,8 @@ void UKspSimSubsystem::StopSim()
 		FSlateApplication::Get().UnregisterInputPreProcessor(InputDevice);
 	}
 	InputDevice.Reset();
+	RemoveMap();
+	Map.Reset();
 	RemoveHud();
 	DestroyPartActors();
 	if (Camera)
@@ -232,9 +229,9 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 			bFocus = FSlateApplication::Get().IsActive();
 		}
 	}
-	// the pointer is over shell UI: core locks the ship controls while it is (the HUD is the only such UI). A scripted session
+	// the pointer is over shell UI: core locks the ship controls while it is (the HUD, and the map's maneuver gizmo and menu). A scripted session
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
-	bUiHover = ScriptedKeys.IsEmpty() && Hud && Hud->IsPointerOverUi();
+	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()));
 	if (bHadFocus && !bFocus)
 	{
 		InputDevice->ReleaseAll();   // no key-up reaches a window without focus
@@ -364,11 +361,7 @@ void UKspSimSubsystem::Place()
 		UpdateSky();
 		Terrain->SetHidden(bMap || Sky->HidesTerrain());
 		UpdateScenery(bMap || Sky->HidesTerrain());
-		if (bMap)
-		{
-			DrawMapOverlay();
-		}
-		else
+		if (!bMap)
 		{
 			DrawColliderProxies();
 		}
@@ -376,7 +369,10 @@ void UKspSimSubsystem::Place()
 	UpdateCamera();
 	if (bPresent)
 	{
+		UpdateMap(DtReal);
+		const double HudStart = FPlatformTime::Seconds();
 		UpdateHud();
+		HudSeconds += FPlatformTime::Seconds() - HudStart;
 	}
 	if (bMoved && Active)
 	{
@@ -501,20 +497,61 @@ void UKspSimSubsystem::UpdateCamera()
 	}
 }
 
-void UKspSimSubsystem::DrawMapOverlay()
+// ---- map view -------------------------------------------------------------------------------------------------------------
+
+void UKspSimSubsystem::UpdateMap(double DtReal)
 {
-#if ENABLE_DRAW_DEBUG
-	if (CVarKspDrawMapOverlay.GetValueOnGameThread() == 0)
+	const FKspCameraState& View = Sim->Camera();
+	if (!View.bValid || !View.bMapValid)
 	{
+		RemoveMap();
 		return;
 	}
-	// snapshot positions are relative to the dominant body's centre, so dividing by the scale factor gives scaled space around it
-	const UWorld* World = GetWorld();
-	for (const FKspVesselState& Vessel : Sim->Vessels())
+	const double T0 = FPlatformTime::Seconds();
+	if (!Map)
 	{
-		DrawDebugPoint(World, Vessel.Com / ScaledSpaceScale, 10.0f, FColor(90, 255, 120));
+		FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
+		FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
+		const TSharedRef<FKspHudAssets> Assets = MakeShared<FKspHudAssets>(Art);
+		Map = SNew(SKspMapView, Assets).OnCommand(FKspMapCommand::CreateUObject(this, &UKspSimSubsystem::SubmitMapCommand));
 	}
-#endif
+	if (!bMapInViewport && GetWorld()->GetFirstPlayerController() && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport)
+	{
+		// under the HUD
+		GEngine->GameViewport->AddViewportWidgetContent(Map.ToSharedRef(), 5);
+		bMapInViewport = true;
+	}
+	FKspMapFrame Frame;
+	Sim->ReadMap(Frame.Data);
+	Frame.Vessels.Append(Sim->Vessels().GetData(), Sim->Vessels().Num());
+	Frame.Bodies.Append(Sim->Bodies().GetData(), Sim->Bodies().Num());
+	Frame.ActiveVesselId = Sim->FrameState().ActiveVesselId;
+	Frame.CameraPosition = View.MapPosition;
+	Frame.CameraRotation = View.MapRotation;
+	Frame.VerticalFov = double(AKspCamera::MapVerticalFov);
+	Frame.DeltaTime = DtReal;
+	Frame.bAllCaptions = CVarKspMapCaptions.GetValueOnGameThread() != 0;
+	Map->Update(Frame);
+	MapSeconds += FPlatformTime::Seconds() - T0;
+	++MapFrames;
+}
+
+void UKspSimSubsystem::RemoveMap()
+{
+	// the widget object stays: its pinned captions and opacities live with the sim
+	if (bMapInViewport && Map && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(Map.ToSharedRef());
+	}
+	bMapInViewport = false;
+}
+
+void UKspSimSubsystem::SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D0)
+{
+	if (Sim)
+	{
+		Sim->SubmitCommand(Kind, I0, I1, D0);
+	}
 }
 
 // ---- HUD ------------------------------------------------------------------------------------------------------------------

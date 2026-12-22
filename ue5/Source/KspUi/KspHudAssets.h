@@ -51,6 +51,12 @@ public:
 	/** The marker tile of KSPCORE_MARKER_* (materials NavBallVector*), null when missing. */
 	const FKspHudSprite* Marker(int32 Index) const { return Markers.IsValidIndex(Index) && Markers[Index].Texture ? &Markers[Index] : nullptr; }
 
+	/** The maneuver vector and its off-ball arrow (materials NavBallVectorManeuver, NavBallVectorManeuverArrow), null when missing. */
+	const FKspHudSprite* ManeuverMarker() const { return Maneuver.Texture ? &Maneuver : nullptr; }
+	const FKspHudSprite* ManeuverArrow() const { return Arrow.Texture ? &Arrow : nullptr; }
+	/** The cell of the staging icon atlas StageIconMapDefault for a Part.stagingIcon name (a DefaultIcons name), null when missing. */
+	const FKspHudSprite* StageIcon(const FString& Name);
+
 	/** What could not be loaded, one line each. Also logged. */
 	const TArray<FString>& Missing() const { return MissingList; }
 	bool HasFont() const { return !FontFile.IsEmpty(); }
@@ -78,5 +84,7 @@ private:
 	TMap<FString, TUniquePtr<FKspHudSprite>> Sprites;
 	TUniquePtr<FKspHudMesh> NavballMesh;
 	TArray<FKspHudSprite> Markers;
+	FKspHudSprite Maneuver, Arrow;
+	TMap<FString, TUniquePtr<FKspHudSprite>> StageIcons;
 	TArray<FString> MissingList;
 };

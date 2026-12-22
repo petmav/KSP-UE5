@@ -1,0 +1,675 @@
+#include "KspMapView.h"
+
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "KspHudAssets.h"
+#include "KspNavball.h"
+#include "KspUiLog.h"
+#include "Rendering/DrawElements.h"
+#include "Rendering/SlateRenderer.h"
+#include "Styling/CoreStyle.h"
+
+namespace
+{
+	/** ScaledSpace.InverseScaleFactor's reciprocal (ScaledSpace.cs:16): world metres per scaled unit; positions here are in cm. */
+	constexpr double ScaleFactor = 6000.0;
+	/** ASSUMPTION: the gizmo's handle length on screen (the ManeuverGizmo prefab's geometry is not extracted). */
+	constexpr double HandlePixels = 60.0;
+	/** ManeuverGizmoHandle.maxPullScale, minValueLimit, maxValueLimit (ManeuverGizmoHandle.cs). */
+	constexpr double MaxPullScale = 2.0, MinValue = -0.25, MaxValue = 1.0;
+	/** ManeuverGizmoBase.sensitivity and multiplier (ManeuverGizmoBase.cs:52, :54; the C# field values). */
+	constexpr double DragSensitivity = 2.0, DragMultiplier = 5.0;
+	constexpr double PickPixels = 8.0;
+
+	/** A Unity colour (sRGB) as Slate takes it. */
+	FLinearColor Srgb(float R, float G, float B, float A = 1.0f)
+	{
+		FLinearColor Out = FLinearColor::FromSRGBColor(FColor(uint8(FMath::RoundToInt(R * 255.0f)), uint8(FMath::RoundToInt(G * 255.0f)),
+			uint8(FMath::RoundToInt(B * 255.0f))));
+		Out.A = A;
+		return Out;
+	}
+
+	/** OrbitRenderer.Start's vessel colour 0.71 grey, orbit = half of it (OrbitRenderer.cs:16, OrbitRendererBase.cs:256). */
+	constexpr float VesselGrey = 0.71f;
+	/** OrbitRendererBase's field default for a body whose prefab colour was not extracted (OrbitRendererBase.cs:85, :87). */
+	constexpr float BodyGrey = 0.5f;
+	/** XKCDColors.ElectricLime: the focused orbit (OrbitRenderer.cs GetOrbitColour). */
+	FLinearColor Lime(float A = 1.0f) { return Srgb(0.6588235f, 1.0f, 0.01568628f, A); }
+
+	double SegmentDistance(const FVector2D& P, const FVector2D& A, const FVector2D& B, double& OutT)
+	{
+		const FVector2D D = B - A;
+		const double Len2 = D.SizeSquared();
+		OutT = Len2 > 0.0 ? FMath::Clamp(FVector2D::DotProduct(P - A, D) / Len2, 0.0, 1.0) : 0.0;
+		return FVector2D::Distance(P, A + D * OutT);
+	}
+
+	/** Mean anomaly of a true anomaly on an ellipse. */
+	double MeanAnomaly(double TrueAnomaly, double E)
+	{
+		const double Ecc = 2.0 * FMath::Atan2(FMath::Sqrt(1.0 - E) * FMath::Sin(0.5 * TrueAnomaly), FMath::Sqrt(1.0 + E) * FMath::Cos(0.5 * TrueAnomaly));
+		return Ecc - E * FMath::Sin(Ecc);
+	}
+}
+
+void SKspMapView::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAssets)
+{
+	Assets = InAssets;
+	OnCommand = Args._OnCommand;
+}
+
+FVector SKspMapView::ToScaled(const FVector& Core) const
+{
+	return FKspAxis::PositionToUe(Core) / ScaleFactor;
+}
+
+const FKspBodyState* SKspMapView::Body(int32 Id) const
+{
+	return Frame.Bodies.FindByPredicate([Id](const FKspBodyState& B) { return B.Id == Id; });
+}
+
+const FKspMapNode* SKspMapView::FindNode(FName Tag) const
+{
+	return NodeList.FindByPredicate([Tag](const FKspMapNode& N) { return N.Tag == Tag; });
+}
+
+bool SKspMapView::Project(const FVector& World, const FVector2D& ViewSize, FVector2D& Out) const
+{
+	const FVector Local = Frame.CameraRotation.UnrotateVector(World - Frame.CameraPosition);
+	if (Local.X <= 1.0e-3)
+	{
+		return false;
+	}
+	const double Focal = 0.5 * ViewSize.Y / FMath::Tan(0.5 * FMath::DegreesToRadians(Frame.VerticalFov));
+	Out = 0.5 * ViewSize + FVector2D(Local.Y, -Local.Z) * (Focal / Local.X);
+	return true;
+}
+
+bool SKspMapView::Occluded(const FVector& World) const
+{
+	const FVector Ray = World - Frame.CameraPosition;
+	const double Length = Ray.Size();
+	if (Length <= 0.0)
+	{
+		return false;
+	}
+	const FVector Dir = Ray / Length;
+	for (const FKspBodyState& B : Frame.Bodies)
+	{
+		const FVector Centre = B.Position / ScaleFactor - Frame.CameraPosition;
+		const double Radius = B.Radius * FKspAxis::CmPerMetre / ScaleFactor;
+		const double Along = FVector::DotProduct(Centre, Dir);
+		// hidden only when the sphere's near surface is in front of the point
+		const double Miss2 = Centre.SizeSquared() - Along * Along;
+		if (Along > 0.0 && Miss2 < Radius * Radius && Along - FMath::Sqrt(Radius * Radius - Miss2) < Length * (1.0 - 1.0e-6))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void SKspMapView::Update(const FKspMapFrame& InFrame)
+{
+	Frame = InFrame;
+	if (Selected >= Frame.Data.Maneuvers.Num())
+	{
+		Selected = INDEX_NONE;
+		DragHandle.Reset();
+	}
+	BuildLines();
+	BuildNodes();
+	BuildGizmo(LastViewSize);
+	// ManeuverGizmoHandle.OnMouseDrag + ManeuverGizmoBase.On*Update: once a frame while the handle is held
+	if (DragHandle && Selected != INDEX_NONE)
+	{
+		const double Drag = FVector2D::DotProduct(Pointer - GrabAt, DragHandle->Axis);
+		const double Value = FMath::Clamp(Drag / (HandlePixels * MaxPullScale), MinValue, MaxValue);
+		const double Delta = FMath::Pow(FMath::Abs(Value), DragSensitivity) * DragMultiplier * FMath::Sign(Value);
+		if (Delta != 0.0)
+		{
+			const double NewValue = Frame.Data.Maneuvers[Selected].DeltaV[DragHandle->Component] + DragHandle->Sign * Delta;
+			OnCommand.ExecuteIfBound(KspCommand::ManeuverSetDv, Selected, DragHandle->Component, NewValue);
+		}
+	}
+	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+void SKspMapView::BuildLines()
+{
+	LineList.Reset();
+	const int32 BodyCount = Frame.Bodies.Num();
+	const int32 Target = Frame.Data.TargetIndex;
+	// the focused vessel: the target list is the bodies, then the loaded vessels in the snapshot's order
+	const int32 FocusedVessel = Frame.Vessels.IsValidIndex(Target - BodyCount) ? Frame.Vessels[Target - BodyCount].Id : 0;
+	const int32 FocusedBody = Target >= 0 && Target < BodyCount ? Target : INDEX_NONE;
+
+	TMap<int32, int32> Parent;   // body -> the body it orbits (the Sun has no orbit)
+	for (const FKspOrbitLine& O : Frame.Data.Orbits)
+	{
+		if (O.BodyId >= 0)
+		{
+			Parent.Add(O.BodyId, O.ReferenceBodyId);
+		}
+	}
+	// FindCommonAncestor != Sun: two bodies share a planet system (OrbitRendererBase.cs IsRenderableOrbit)
+	auto Planet = [&Parent](int32 Id)
+	{
+		while (Parent.Contains(Id) && Parent.Contains(Parent[Id]))
+		{
+			Id = Parent[Id];
+		}
+		return Parent.Contains(Id) ? Id : INDEX_NONE;
+	};
+	int32 TargetBody = FocusedBody;
+	if (TargetBody == INDEX_NONE)
+	{
+		for (const FKspOrbitLine& O : Frame.Data.Orbits)
+		{
+			if (O.VesselId != 0 && O.VesselId == FocusedVessel)
+			{
+				TargetBody = O.ReferenceBodyId;
+			}
+		}
+	}
+
+	for (const FKspOrbitLine& O : Frame.Data.Orbits)
+	{
+		const bool bVessel = O.BodyId < 0;
+		const bool bActive = bVessel && O.VesselId == Frame.ActiveVesselId;
+		// while there are patches KSP draws them instead of the vessel's orbit (PatchedConicRenderer.cs)
+		if (bActive && !Frame.Data.Patches.IsEmpty())
+		{
+			continue;
+		}
+		const bool bFocused = bVessel ? O.VesselId == FocusedVessel : O.BodyId == FocusedBody;
+		const FName Tag(*(bVessel ? FString::Printf(TEXT("orbit_vessel_%d"), O.VesselId) : FString::Printf(TEXT("orbit_body_%d"), O.BodyId)));
+		// OrbitRendererBase.SplineOpacityUpdate
+		float& Alpha = Opacity.FindOrAdd(Tag, 1.0f);
+		if (bActive || bFocused)
+		{
+			Alpha = 1.0f;
+		}
+		else
+		{
+			const FKspBodyState* Reference = Body(O.ReferenceBodyId);
+			const bool bRenderable = !Parent.Contains(O.ReferenceBodyId) || O.BodyId == TargetBody ||
+				(TargetBody != INDEX_NONE && Planet(O.ReferenceBodyId) == Planet(TargetBody));
+			float Ratio = 0.0f;
+			if (bRenderable && Reference)
+			{
+				const double Sma = 0.5 * (FVector::Dist(FKspAxis::PositionToUe(O.Ap), Reference->Position) +
+					FVector::Dist(FKspAxis::PositionToUe(O.Pe), Reference->Position)) / FKspAxis::CmPerMetre;
+				Ratio = Sma > 0.0 ? float(Frame.Data.CameraDistance / (Sma / ScaleFactor)) : 0.0f;
+			}
+			// lowerCamVsSmaRatio / upperCamVsSmaRatio field values (OrbitRendererBase.cs:89, :91)
+			const float Step = 0.25f * float(Frame.DeltaTime);
+			Alpha = Ratio > 0.03f && Ratio < 25.0f ? FMath::Min(1.0f, Alpha + Step) : FMath::Max(0.0f, Alpha - Step);
+		}
+		if (Alpha <= 0.0f)
+		{
+			continue;
+		}
+		FKspMapLine& Line = LineList.AddDefaulted_GetRef();
+		Line.Tag = Tag;
+		const float Grey = (bVessel ? VesselGrey : BodyGrey) * 0.5f;
+		Line.Color = bFocused ? Lime(Alpha) : Srgb(Grey, Grey, Grey, Alpha);
+		for (int32 I = 0; I <= O.DrawEnd && I < O.Points.Num(); ++I)
+		{
+			Line.Points.Add(ToScaled(O.Points[I]));
+		}
+	}
+	for (const FKspPatch& P : Frame.Data.Patches)
+	{
+		if (!P.bVisible)
+		{
+			continue;
+		}
+		FKspMapLine& Line = LineList.AddDefaulted_GetRef();
+		Line.Tag = FName(*FString::Printf(TEXT("%s_%d"), P.bFlightPlan ? TEXT("plan") : TEXT("patch"), P.Index));
+		// PatchRendering.patchColor = half the node colour; MapView's patchColors are a prefab value that is not extracted: the
+		// vessel's grey stands in (ue5/STATUS.md "Map view slice")
+		Line.Color = Srgb(VesselGrey * 0.5f, VesselGrey * 0.5f, VesselGrey * 0.5f);
+		Line.bDashed = P.bFlightPlan;
+		for (const FVector& Point : P.Points)
+		{
+			Line.Points.Add(ToScaled(Point));
+		}
+	}
+}
+
+void SKspMapView::BuildNodes()
+{
+	NodeList.Reset();
+	const int32 BodyCount = Frame.Bodies.Num();
+	auto Add = [this](const FString& Tag, const FVector& Position, const TCHAR* Sprite, const FString& Caption, const FLinearColor& Color,
+		float Size) -> FKspMapNode&
+	{
+		FKspMapNode& Node = NodeList.AddDefaulted_GetRef();
+		Node.Tag = FName(*Tag);
+		Node.Position = Position;
+		Node.Sprite = Sprite;
+		Node.Caption = Caption;
+		Node.Color = Color;
+		Node.PixelSize = Size;
+		Node.bCaptionShown = !Caption.IsEmpty() && (Frame.bAllCaptions || Hovered == Node.Tag || Pinned.Contains(Node.Tag));
+		return Node;
+	};
+	const FLinearColor VesselNode = Srgb(VesselGrey, VesselGrey, VesselGrey);
+	for (const FKspBodyState& B : Frame.Bodies)
+	{
+		const FString Name = Frame.Data.TargetNames.IsValidIndex(B.Id) && B.Id < BodyCount ? Frame.Data.TargetNames[B.Id] : FString();
+		Add(FString::Printf(TEXT("node_body_%d"), B.Id), B.Position / ScaleFactor, TEXT("OrbitIcons_CB"), Name,
+			Srgb(BodyGrey, BodyGrey, BodyGrey), 24.0f).TargetIndex = B.Id;
+	}
+	for (int32 K = 0; K < Frame.Vessels.Num(); ++K)
+	{
+		const FKspVesselState& V = Frame.Vessels[K];
+		const FKspOrbitLine* O = Frame.Data.Orbits.FindByPredicate([&V](const FKspOrbitLine& L) { return L.BodyId < 0 && L.VesselId == V.Id; });
+		const bool bFocused = Frame.Data.TargetIndex == BodyCount + K;
+		// the snapshot has no vessel type: the ship icon for every vessel (MapNode.GetIconIndex, KSP/UI/Screens/Mapview/MapNode.cs:786)
+		Add(FString::Printf(TEXT("node_vessel_%d"), V.Id), V.Com / ScaleFactor, TEXT("OrbitIcons_Ship"),
+			O ? O->CaptionLine1 + TEXT("\n") + O->CaptionLine2 : FString(), bFocused ? Lime() : VesselNode, 32.0f).TargetIndex = BodyCount + K;
+		if (O && !(V.Id == Frame.ActiveVesselId && !Frame.Data.Patches.IsEmpty()))
+		{
+			const FLinearColor Color = bFocused ? Lime() : VesselNode;
+			if (O->bApVisible)
+			{
+				Add(FString::Printf(TEXT("node_ap_%d"), V.Id), ToScaled(O->Ap), TEXT("OrbitIcons_Ap"), O->ApCaption, Color, 32.0f);
+			}
+			if (O->bPeVisible)
+			{
+				Add(FString::Printf(TEXT("node_pe_%d"), V.Id), ToScaled(O->Pe), TEXT("OrbitIcons_Pe"), O->PeCaption, Color, 32.0f);
+			}
+		}
+	}
+	for (const FKspPatch& P : Frame.Data.Patches)
+	{
+		if (!P.bVisible)
+		{
+			continue;
+		}
+		const FString Suffix = FString::Printf(TEXT("%s_%d"), P.bFlightPlan ? TEXT("plan") : TEXT("patch"), P.Index);
+		if (P.NodesVisible & KspPatchNode::Ap)
+		{
+			Add(TEXT("node_ap_") + Suffix, ToScaled(P.Ap), TEXT("OrbitIcons_Ap"), P.ApCaption, VesselNode, 32.0f);
+		}
+		if (P.NodesVisible & KspPatchNode::Pe)
+		{
+			Add(TEXT("node_pe_") + Suffix, ToScaled(P.Pe), TEXT("OrbitIcons_Pe"), P.PeCaption, VesselNode, 32.0f);
+		}
+		if (P.NodesVisible & KspPatchNode::End)
+		{
+			const TCHAR* Icon = P.EndTransition == KspTransition::Encounter ? TEXT("OrbitIcons_Encounter")
+				: P.EndTransition == KspTransition::Impact ? TEXT("OrbitIcons_Impact") : TEXT("OrbitIcons_Escape");
+			Add(TEXT("node_end_") + Suffix, ToScaled(P.End), Icon, P.EndCaption, VesselNode, 24.0f);
+		}
+		if (P.NodesVisible & KspPatchNode::RefBody)
+		{
+			Add(TEXT("node_refbody_") + Suffix, ToScaled(P.RefBody), TEXT("OrbitIcons_CB"), P.RefBodyCaption, VesselNode, 20.0f);
+		}
+	}
+	// a maneuver node is where the flight plan patch it starts begins (the maneuver view has no position)
+	for (int32 I = 0; I < Frame.Data.Maneuvers.Num(); ++I)
+	{
+		const double Ut = Frame.Data.Maneuvers[I].Ut;
+		const FKspPatch* After = Frame.Data.Patches.FindByPredicate([Ut](const FKspPatch& P)
+		{
+			return P.bFlightPlan && P.StartTransition == KspTransition::Maneuver && FMath::Abs(P.StartUt - Ut) < 1.0e-3;
+		});
+		if (After)
+		{
+			Add(FString::Printf(TEXT("node_maneuver_%d"), I), ToScaled(After->Start), TEXT("OrbitIcons_Maneuver"), FString(), FLinearColor::White, 32.0f)
+				.Maneuver = I;
+		}
+	}
+}
+
+void SKspMapView::BuildGizmo(const FVector2D& ViewSize)
+{
+	HandleList.Reset();
+	if (Selected == INDEX_NONE)
+	{
+		return;
+	}
+	const FKspMapNode* Node = FindNode(FName(*FString::Printf(TEXT("node_maneuver_%d"), Selected)));
+	const FKspPatch* Before = Frame.Data.Patches.FindByPredicate([](const FKspPatch& P) { return !P.bFlightPlan && P.bVisible; });
+	FVector2D Centre;
+	if (!Node || !Before || !Project(Node->Position, ViewSize, Centre))
+	{
+		return;
+	}
+	// the orbit's tangent at the node, then the node frame of ManeuverNode: LookRotation(prograde, r x v), x = radial
+	double Best = TNumericLimits<double>::Max();
+	FVector Tangent = FVector::ForwardVector, Radius = FVector::UpVector;
+	for (int32 I = 0; I + 1 < Before->Points.Num(); ++I)
+	{
+		const double D = FVector::Dist(ToScaled(Before->Points[I]), Node->Position);
+		if (D < Best && !Before->Points[I + 1].Equals(Before->Points[I]))
+		{
+			Best = D;
+			Tangent = (Before->Points[I + 1] - Before->Points[I]).GetSafeNormal();
+			Radius = Before->Points[I] - Before->RefBody;
+		}
+	}
+	const FVector Normal = FVector::CrossProduct(Radius, Tangent).GetSafeNormal();
+	const FVector Radial = FVector::CrossProduct(Normal, Tangent).GetSafeNormal();
+	const double Step = 0.02 * FVector::Dist(Node->Position, Frame.CameraPosition);
+	auto ScreenAxis = [&](const FVector& Direction, const FVector2D& Fallback)
+	{
+		FVector2D Tip;
+		if (!Project(Node->Position + FKspAxis::DirectionToUe(Direction) * Step, ViewSize, Tip))
+		{
+			return Fallback;
+		}
+		// a direction along the line of sight has no screen direction of its own
+		const FVector2D Delta = Tip - Centre;
+		return Delta.Size() > 2.0 ? Delta.GetSafeNormal() : Fallback;
+	};
+	const struct { const TCHAR* Name; const TCHAR* Sprite; int32 Component; double Sign; FVector Direction; FVector2D Fallback; } Kinds[6] = {
+		{ TEXT("prograde"), TEXT("ManNode_ProgradeButton_0"), 2, 1.0, Tangent, FVector2D(1.0, 0.0) },
+		{ TEXT("retrograde"), TEXT("ManNode_RetrogradeButton_0"), 2, -1.0, -Tangent, FVector2D(-1.0, 0.0) },
+		{ TEXT("normal"), TEXT("ManNode_Normal_Button_0"), 1, 1.0, Normal, FVector2D(0.0, -1.0) },
+		{ TEXT("antinormal"), TEXT("ManNode_AntinormalButton_0"), 1, -1.0, -Normal, FVector2D(0.0, 1.0) },
+		{ TEXT("radialout"), TEXT("ManNode_RadialOutButton_0"), 0, 1.0, Radial, FVector2D(0.7071, -0.7071) },
+		{ TEXT("radialin"), TEXT("ManNode_RadialInButton_0"), 0, -1.0, -Radial, FVector2D(-0.7071, 0.7071) },
+	};
+	for (const auto& Kind : Kinds)
+	{
+		FKspMapHandle& Handle = HandleList.AddDefaulted_GetRef();
+		Handle.Name = Kind.Name;
+		Handle.Sprite = Kind.Sprite;
+		Handle.Component = Kind.Component;
+		Handle.Sign = Kind.Sign;
+		Handle.Axis = ScreenAxis(Kind.Direction, Kind.Fallback);
+		Handle.Position = Centre + Handle.Axis * HandlePixels;
+	}
+	FKspMapHandle& Delete = HandleList.AddDefaulted_GetRef();
+	Delete.Name = "delete";
+	Delete.Sprite = TEXT("ManeuverDeleteButton_0");
+	Delete.Position = Centre + FVector2D(1.3 * HandlePixels, 1.3 * HandlePixels);
+}
+
+bool SKspMapView::PickOrbit(const FVector2D& At, const FVector2D& ViewSize, double& OutUt) const
+{
+	const FKspPatch* Patch = Frame.Data.Patches.FindByPredicate([](const FKspPatch& P) { return !P.bFlightPlan && P.bVisible; });
+	// a closed final patch spans one period from StartUT, which is what makes the time derivable (the view has no time per point)
+	if (!Patch || Patch->EndTransition != KspTransition::Final || Patch->Points.Num() < 3)
+	{
+		return false;
+	}
+	double Best = PickPixels;
+	FVector Point = FVector::ZeroVector;
+	for (int32 I = 0; I + 1 < Patch->Points.Num(); ++I)
+	{
+		const FVector A = ToScaled(Patch->Points[I]), B = ToScaled(Patch->Points[I + 1]);
+		FVector2D Pa, Pb;
+		double T = 0.0;
+		if (Project(A, ViewSize, Pa) && Project(B, ViewSize, Pb))
+		{
+			const double D = SegmentDistance(At, Pa, Pb, T);
+			const FVector P = FMath::Lerp(A, B, T);
+			if (D < Best && !Occluded(P))
+			{
+				Best = D;
+				Point = P;
+			}
+		}
+	}
+	if (Best >= PickPixels)
+	{
+		return false;
+	}
+	const FVector Centre = ToScaled(Patch->RefBody);
+	const FVector Pe = ToScaled(Patch->Pe) - Centre;
+	const double Rp = Pe.Size(), Ra = FVector::Dist(ToScaled(Patch->Ap), Centre);
+	const double E = (Ra - Rp) / (Ra + Rp);
+	const FVector Normal = FVector::CrossProduct(ToScaled(Patch->Points[0]) - Centre, ToScaled(Patch->Points[1]) - Centre).GetSafeNormal();
+	if (!(E >= 0.0 && E < 1.0) || Normal.IsZero())
+	{
+		return false;
+	}
+	const FVector U = Pe.GetSafeNormal(), W = FVector::CrossProduct(Normal, U);
+	auto Anomaly = [&](const FVector& P)
+	{
+		return MeanAnomaly(FMath::Atan2(FVector::DotProduct(P - Centre, W), FVector::DotProduct(P - Centre, U)), E);
+	};
+	double Fraction = (Anomaly(Point) - Anomaly(ToScaled(Patch->Start))) / (2.0 * UE_DOUBLE_PI);
+	Fraction -= FMath::FloorToDouble(Fraction);
+	OutUt = Patch->StartUt + Fraction * (Patch->EndUt - Patch->StartUt);
+	return true;
+}
+
+bool SKspMapView::HasMouseFocus() const
+{
+	if (DragHandle || (bMenu && FBox2D(MenuPosition, MenuPosition + FVector2D(130.0, 26.0)).IsInside(Pointer)))
+	{
+		return true;
+	}
+	return HandleList.ContainsByPredicate([this](const FKspMapHandle& H) { return FVector2D::Distance(H.Position, Pointer) < 16.0; });
+}
+
+bool SKspMapView::Press(const FVector2D& At, const FVector2D& ViewSize, bool bDoubleClick)
+{
+	LastViewSize = ViewSize;
+	Pointer = At;
+	for (const FKspMapHandle& Handle : HandleList)
+	{
+		if (FVector2D::Distance(Handle.Position, At) < 16.0)
+		{
+			if (Handle.Name == "delete")
+			{
+				OnCommand.ExecuteIfBound(KspCommand::ManeuverRemove, Selected, 0, 0.0);
+				Selected = INDEX_NONE;
+				HandleList.Reset();
+			}
+			else
+			{
+				DragHandle = Handle;
+				GrabAt = At;
+			}
+			return true;
+		}
+	}
+	if (bMenu)
+	{
+		bMenu = false;
+		if (FBox2D(MenuPosition, MenuPosition + FVector2D(130.0, 26.0)).IsInside(At))
+		{
+			OnCommand.ExecuteIfBound(KspCommand::ManeuverAdd, 0, 0, MenuUt);
+			return true;
+		}
+	}
+	for (int32 I = NodeList.Num() - 1; I >= 0; --I)
+	{
+		const FKspMapNode& Node = NodeList[I];
+		FVector2D Screen;
+		if (!Project(Node.Position, ViewSize, Screen) || FVector2D::Distance(Screen, At) > 0.5 * Node.PixelSize)
+		{
+			continue;
+		}
+		if (Node.Maneuver != INDEX_NONE)
+		{
+			Selected = Node.Maneuver;
+			BuildGizmo(ViewSize);
+			return true;
+		}
+		if (bDoubleClick)
+		{
+			if (Node.TargetIndex != INDEX_NONE)
+			{
+				OnCommand.ExecuteIfBound(KspCommand::MapSetTarget, Node.TargetIndex, 0, 0.0);
+				return true;
+			}
+		}
+		if (!Pinned.Remove(Node.Tag))
+		{
+			Pinned.Add(Node.Tag);
+		}
+		return true;
+	}
+	Selected = INDEX_NONE;
+	HandleList.Reset();
+	if (PickOrbit(At, ViewSize, MenuUt))
+	{
+		bMenu = true;
+		MenuPosition = At + FVector2D(10.0, -13.0);
+		return true;
+	}
+	return false;
+}
+
+void SKspMapView::Move(const FVector2D& At, const FVector2D& ViewSize)
+{
+	LastViewSize = ViewSize;
+	Pointer = At;
+	Hovered = NAME_None;
+	for (const FKspMapNode& Node : NodeList)
+	{
+		FVector2D Screen;
+		if (Project(Node.Position, ViewSize, Screen) && FVector2D::Distance(Screen, At) <= 0.5 * Node.PixelSize)
+		{
+			Hovered = Node.Tag;
+		}
+	}
+}
+
+void SKspMapView::Release()
+{
+	DragHandle.Reset();
+}
+
+FReply SKspMapView::OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+	if (Event.GetEffectingButton() != EKeys::LeftMouseButton ||
+		!Press(Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()), Geometry.GetLocalSize(), false))
+	{
+		return FReply::Unhandled();
+	}
+	return DragHandle ? FReply::Handled().CaptureMouse(SharedThis(this)) : FReply::Handled();
+}
+
+FReply SKspMapView::OnMouseButtonDoubleClick(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+	return Event.GetEffectingButton() == EKeys::LeftMouseButton &&
+		Press(Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()), Geometry.GetLocalSize(), true)
+		? FReply::Handled() : FReply::Unhandled();
+}
+
+FReply SKspMapView::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+	Move(Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()), Geometry.GetLocalSize());
+	return FReply::Unhandled();
+}
+
+FReply SKspMapView::OnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+	if (DragHandle && Event.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		Release();
+		return FReply::Handled().ReleaseMouseCapture();
+	}
+	return FReply::Unhandled();
+}
+
+int32 SKspMapView::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out,
+	int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
+{
+	const FVector2D Size = Geometry.GetLocalSize();
+	LastViewSize = Size;
+	for (const FKspMapLine& Line : LineList)
+	{
+		TArray<FVector2f> Run;
+		auto Flush = [&]()
+		{
+			if (Run.Num() > 1)
+			{
+				FSlateDrawElement::MakeLines(Out, Layer, Geometry.ToPaintGeometry(), Run, ESlateDrawEffect::None, Line.Color, true, 2.5f);
+			}
+			Run.Reset();
+		};
+		bool bPreviousVisible = false;
+		FVector2D Previous;
+		for (int32 I = 0; I < Line.Points.Num(); ++I)
+		{
+			FVector2D Screen;
+			const bool bVisible = Project(Line.Points[I], Size, Screen) && !Occluded(Line.Points[I]);
+			const bool bGap = Line.bDashed && (I % 2) == 0;
+			if (bVisible && bPreviousVisible && !bGap)
+			{
+				if (Run.IsEmpty())
+				{
+					Run.Add(FVector2f(Previous));
+				}
+				Run.Add(FVector2f(Screen));
+			}
+			else
+			{
+				Flush();
+			}
+			bPreviousVisible = bVisible;
+			Previous = Screen;
+		}
+		Flush();
+	}
+
+	auto Icon = [&](const FString& Name, const FVector2D& Centre, float Pixels, const FLinearColor& Color, int32 AtLayer)
+	{
+		const FKspHudSprite* Sprite = Assets ? Assets->Sprite(Name) : nullptr;
+		const FVector2D Half(0.5f * Pixels, 0.5f * Pixels);
+		if (Sprite)
+		{
+			KspDrawSprite(Out, AtLayer, Geometry, *Sprite, FVector2f(Centre - Half), FVector2f(Centre + Half), Color.ToFColor(true));
+		}
+		else
+		{
+			FSlateDrawElement::MakeBox(Out, AtLayer, Geometry.ToPaintGeometry(FVector2f(Half), FSlateLayoutTransform(FVector2f(Centre - Half * 0.5))),
+				FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, Color);
+		}
+	};
+	auto Text = [&](const FString& Value, const FVector2D& At, const FLinearColor& Color, int32 AtLayer)
+	{
+		const FSlateFontInfo Font = Assets ? Assets->Font(11, true) : FCoreStyle::GetDefaultFontStyle("Bold", 11);
+		FSlateDrawElement::MakeText(Out, AtLayer, Geometry.ToPaintGeometry(FVector2f(300.0f, 16.0f), FSlateLayoutTransform(FVector2f(At) + FVector2f(1.0f, 1.0f))),
+			Value, Font, ESlateDrawEffect::None, FLinearColor::Black);
+		FSlateDrawElement::MakeText(Out, AtLayer + 1, Geometry.ToPaintGeometry(FVector2f(300.0f, 16.0f), FSlateLayoutTransform(FVector2f(At))),
+			Value, Font, ESlateDrawEffect::None, Color);
+	};
+	for (const FKspMapNode& Node : NodeList)
+	{
+		FVector2D Screen;
+		if (!Project(Node.Position, Size, Screen))
+		{
+			continue;
+		}
+		Icon(Node.Sprite, Screen, Node.PixelSize, Node.Color, Layer + 1);
+		if (Node.bCaptionShown)
+		{
+			TArray<FString> Rows;
+			Node.Caption.ParseIntoArrayLines(Rows);
+			for (int32 I = 0; I < Rows.Num(); ++I)
+			{
+				Text(KspPlainText(Rows[I]), Screen + FVector2D(0.5 * Node.PixelSize + 2.0, -8.0 + 14.0 * I), FLinearColor::White, Layer + 2);
+			}
+		}
+	}
+	for (const FKspMapHandle& Handle : HandleList)
+	{
+		Icon(Handle.Sprite, Handle.Position, 26.0f, FLinearColor::White, Layer + 4);
+	}
+	if (Selected != INDEX_NONE && Frame.Data.Maneuvers.IsValidIndex(Selected) && !HandleList.IsEmpty())
+	{
+		const FKspManeuver& M = Frame.Data.Maneuvers[Selected];
+		const FVector2D At = HandleList.Last().Position + FVector2D(-40.0, 20.0);
+		Text(FString::Printf(TEXT("dV %.1f m/s"), M.BurnDv), At, FLinearColor::White, Layer + 5);
+		Text(FString::Printf(TEXT("T %+.0f s"), -M.TimeTo), At + FVector2D(0.0, 15.0), FLinearColor::White, Layer + 5);
+	}
+	if (bMenu)
+	{
+		FSlateDrawElement::MakeBox(Out, Layer + 6, Geometry.ToPaintGeometry(FVector2f(130.0f, 26.0f), FSlateLayoutTransform(FVector2f(MenuPosition))),
+			FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(0.02f, 0.02f, 0.02f, 0.9f));
+		Text(TEXT("Add Maneuver"), MenuPosition + FVector2D(12.0, 5.0), FLinearColor::White, Layer + 7);
+	}
+	return Layer + 9;
+}
