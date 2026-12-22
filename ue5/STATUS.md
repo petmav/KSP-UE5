@@ -746,7 +746,7 @@ cubemap and the two `Texture2DArray`s of the ultra-quality PQS atlas (not decode
 
 Approximations: the particle shaders are stand-ins; Unity's particle integration and billboards are reimplemented; the Krakensbane frame velocity is estimated from the active vessel's motion; UE clamps the pitch multiplier to its configured range; random numbers are not Unity's.
 
-Not there: `fx_*` legacy particles and `PREFAB_PARTICLE` effects (Unity Resources / `squadcorefx.ksp`), so most older engines show no plume. **No plume has been seen on screen yet** (see Screenshots).
+Not there in WP-UE-16b: `fx_*` legacy particles and `PREFAB_PARTICLE` effects; added by WP-UE-16d, see "Effects: legacy plumes".
 
 ### Test results (this worktree, on the merge with `origin/main` incl. #78 and #79)
 
@@ -802,3 +802,22 @@ Listening and looking check (same `fly.ps1` line with `-Sound`):
 1. Run the commands below with the real game data and look: plume position, direction, size, colour, gimbal following. This is the first time it can be seen.
 2. `squadcorefx.ksp` prefabs and the legacy `fx_*` particles (Unity Resources) need an extraction tool before those engines show anything (list in `core/STATUS.md`).
 3. Do the listening check.
+
+## Effects: legacy plumes (WP-UE-16d, branch `wpue16d`)
+
+The `fx_*` part effects and `PREFAB_PARTICLE` emitters of the older engines. Core (WP-UE-16c) says what runs and with which values; `FKspSim::ReadFx` carries its legacy rows, the `LegacyPlay` event, the floating origin's shift of the frame and the ship's air density (`kspcore_fx_view::world_shift`, `shift_seconds`, `ship_density`, appended: ABI additions only). `KspShuriken.h/.cpp` reads `GameAssets/fx/particles.json` with its materials and textures and simulates the particle systems; `KspEffectsLegacy.cpp` places them on the craft's nodes, draws camera-facing quads and owns one point light per fx light. The data is game content and is not committed; without it one line per prefab is logged and nothing is drawn. It is written by `Tools/extract_fx_particles.py` (run on a stock copy 2026-12-23: 23 of 23 prefabs, 0 missing).
+
+Simulated (the modules the 23 prefabs enable): Initial, Emission (rate over time, bursts), Shape (sphere, cone, cone volume), Color, Size, Rotation, RotationBySpeed, Force, Velocity (linear), ClampVelocity, InheritVelocity, UV sheet, gravity, local and world simulation space; scripts SmokeTrailControl and FXFadeByPressure; FXPrefab's part in the origin shift. MinMaxCurve modes 0-3 and MinMaxGradient modes 0-4.
+Logged once and not simulated: `startDelay` (fx_anchorGround_dustRocks), velocity over lifetime `radial` and `speedModifier` (fx_drainValve, fx_drainValve_solid), ExternalForces (fx_drainValve_solid; no wind zones), `rateOverDistance` (fx_exhaustFlame_yellow_mini).
+
+Assumptions about Unity (none of it is in the decompile):
+- Curves are cubic Hermite between keys, clamped outside, stepped at an infinite slope; weighted tangents are ignored. MinMaxCurve mode 1/2 multiply by `scalar`; "random between two" takes one uniform number per particle and property.
+- Scaling mode Local: only the object's own localScale scales the system; for an object AutoPlaceFXGroup parented, that is its world scale divided by the node's.
+- The cone emits along +z; the angle grows with the radial position; the shape's rotation is `Quaternion.Euler`.
+- ClampVelocity removes the share `dampen` of the excess per 1/30 s; gravity is 9.81 m/s^2 times the modifier.
+- Rate emission is spread over the frame along the emitter's movement; InheritVelocity is applied once, at birth, for world systems.
+- All renderers are billboards with max particle size 0.5 of the view; sheet rows count from the top.
+- Shaders are stand-ins: 2 x vertex colour x `_TintColor` x texture in gamma space, added or alpha-blended; the soft additive blend (One OneMinusSrcColor) is a premultiplied composite with the colour's largest channel. `KSP/Particles/*` are guessed from their names; `Particles/Standard Unlit` uses `_Color` without the factor two.
+- A gamma value of 1 is 10/pi of scene radiance (a white surface under the sun).
+- Light: the prefab's colour and range, core's `enabled` and `intensity`; Unity's intensity 1 = the sun's 10 lux here; no inverse-square falloff, exponent 8.
+- Physics moves particles with the floating origin as `FloatingOrigin.setOffset` does (FloatingOrigin.cs:181-288). Ported as written: a system that FXPrefab registered and that also sits in a part's fx group is shifted twice per frame shift (lines 219-275), so it drifts by one extra shift against the body.
