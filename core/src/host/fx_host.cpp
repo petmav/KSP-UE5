@@ -11,6 +11,7 @@
 #include "ksp/fx/effect_classes.hpp"
 #include "ksp/fx/effects.hpp"
 #include "ksp/fx/fx_group.hpp"
+#include "ksp/fx/fx_prefab_data.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/parts/mu_model.hpp"
@@ -47,6 +48,13 @@ uint32_t LittleEndian(const unsigned char* p, int bytes) {
 }
 
 void Put3(float* out, const Vector3f& v) { out[0] = v.x, out[1] = v.y, out[2] = v.z; }
+void Put4(float* out, const Quaternionf& q) { out[0] = q.x, out[1] = q.y, out[2] = q.z, out[3] = q.w; }
+Vector3f Scaled(const Vector3f& a, const Vector3f& b) { return Vector3f(a.x * b.x, a.y * b.y, a.z * b.z); }
+void ResetGroupSeams() {
+    FXGroupEnvironment::fxPrefabParticleSystems = nullptr;
+    FXGroupEnvironment::fxPrefabLights = nullptr;
+    FXGroupEnvironment::nextObjectId = 1;
+}
 
 }  // namespace
 
@@ -82,6 +90,7 @@ float FxHost::ClipFileLength(const std::string& path) {
 
 FxHost::FxHost(PartModelHost& models, GameData& data) : models_(models), data_(data) {
     EffectEnvironment::Reset();
+    ResetGroupSeams();
     AudioMultiPooledFX::ResetPool();
     FXGroup::unscaledTime = 0.0f;
     EffectEnvironment::findModelTransforms = [this](Part& p, const std::string& name) {
@@ -104,6 +113,11 @@ FxHost::~FxHost() {
     GameEvents::onGamePause.Remove(this, &FxHost::OnPause);
     GameEvents::onGameUnpause.Remove(this, &FxHost::OnUnpause);
     EffectEnvironment::Reset();
+    ResetGroupSeams();
+}
+
+void FxHost::LoadPrefabData(const std::string& extractionRoot) {
+    if (!extractionRoot.empty()) InstallFxPrefabData(extractionRoot + "/" + kFxPrefabDataFile);
 }
 
 FxHost::Hosted& FxHost::Of(Part& part) {
@@ -126,7 +140,8 @@ void FxHost::Trace(const char* what, Part& part, float value) {
     if (traceHook) traceHook(part, what, value);
 }
 
-// Part.Awake creates the part's AudioSource (Part.cs:1698); Part.Start begins the groups with it (Part.cs:1783: fxGroups[i].begin)
+// Part.Awake creates the part's AudioSource (Part.cs:1698); Part.Start begins the groups with it (Part.cs:1783: fxGroups[i].begin), after
+// ModulesOnStart (Part.cs:1727): the groups the modules add there (ModuleEngines, ModuleRCS) are begun too
 void FxHost::Begin(Part& part) {
     Hosted& h = Of(part);
     if (h.begun) return;
@@ -263,6 +278,7 @@ void FxHost::Collect() {
     emitters_.clear();
     audio_.clear();
     events_.clear();
+    legacy_.clear();
     text_.clear();
     std::vector<const AudioSourceState*> sources;
     ForLoadedParts([&](Part& part) {
@@ -338,14 +354,15 @@ void FxHost::Collect() {
                     o.emission_power = e.emissionPower;
                     o.energy_power = e.energyPower;
                     o.speed_power = e.speedPower;
-                    Quaternionf q = Quaternionf::identity();
+                    Quaternionf q = Quaternionf::identity();  // PrefabParticleFX.cs:98: AngleAxis(localRotation.w, localRotation)
                     if (model != nullptr) {
                         Put3(o.local_position, model->localPosition);
                         q = UnityNative::Euler(model->localRotation);
                         Put3(o.local_scale, model->localScale);
                     } else if (prefab != nullptr) {
                         Put3(o.local_position, prefab->localOffset);
-                        q = Quaternionf(prefab->localRotation.x, prefab->localRotation.y, prefab->localRotation.z, prefab->localRotation.w);
+                        q = UnityNative::AngleAxis(prefab->localRotation.w,
+                                                   Vector3f(prefab->localRotation.x, prefab->localRotation.y, prefab->localRotation.z));
                         Put3(o.local_scale, prefab->localScale);
                     }
                     o.local_rotation[0] = q.x, o.local_rotation[1] = q.y, o.local_rotation[2] = q.z, o.local_rotation[3] = q.w;
@@ -353,6 +370,7 @@ void FxHost::Collect() {
                 }
             }
         }
+        CollectLegacy(part, h);
         // the legacy groups share the part's AudioSource
         const AudioSourceState& own = list.partAudioSource;
         if (!own.clip.empty()) addAudio(own, -1, "", KSPCORE_FX_AUDIO_LEGACY);
@@ -371,6 +389,8 @@ void FxHost::Collect() {
                 o.kind = KSPCORE_FX_EVENT_PARTICLE_PLAY, o.emitter_index = e.emitterIndex;
             else if (e.kind == "fxGroupBurst")
                 o.kind = KSPCORE_FX_EVENT_BURST;
+            else if (e.kind == "fxGroupPlay")
+                o.kind = KSPCORE_FX_EVENT_LEGACY_PLAY;
             else
                 continue;
             o.source_id = e.sourceId;
@@ -391,6 +411,76 @@ void FxHost::Collect() {
     view_.audio_count = static_cast<uint32_t>(audio_.size());
     view_.events = events_.data();
     view_.event_count = static_cast<uint32_t>(events_.size());
+    view_.legacy = legacy_.data();
+    view_.legacy_count = static_cast<uint32_t>(legacy_.size());
+}
+
+// The GameObjects behind Part.fxGroups, each once (in the order the groups first hold them) with the names of its groups
+void FxHost::CollectLegacy(Part& part, Hosted& h) {
+    std::vector<std::pair<const FXObject*, std::string>> objects;
+    std::unordered_map<const FXObject*, size_t> at;
+    auto add = [&](const FXObject* o, const std::string& group) {
+        if (o->destroyed) return;
+        const auto found = at.emplace(o, objects.size());
+        if (found.second) objects.emplace_back(o, group);
+        else objects[found.first->second].second += "," + group;
+    };
+    for (const auto& g : part.FXGroupObjects()) {
+        for (const auto& ps : g->fxEmittersNewSystem) add(ps.get(), g->name);
+        for (const auto& l : g->lights) add(l.get(), g->name);
+    }
+    std::unordered_map<const FXObject*, const FXParticleSystem*> particles;
+    std::unordered_map<const FXObject*, const FXLight*> lights;
+    for (const auto& g : part.FXGroupObjects()) {
+        for (const auto& ps : g->fxEmittersNewSystem) particles.emplace(ps.get(), ps.get());
+        for (const auto& l : g->lights) lights.emplace(l.get(), l.get());
+    }
+    for (const auto& entry : objects) {
+        const FXObject& x = *entry.first;
+        kspcore_fx_legacy o{};
+        o.struct_size = sizeof o;
+        o.part_id = static_cast<uint32_t>(part.fields.flightID);
+        o.object_id = x.id;
+        o.node = -1;
+        o.transform_index = -1;
+        if (!x.parentTransform.empty()) {
+            const std::vector<int>& n = Nodes(h, x.parentTransform);
+            if (x.parentIndex >= 0 && x.parentIndex < static_cast<int>(n.size())) o.node = n[static_cast<size_t>(x.parentIndex)];
+            o.transform_index = x.parentIndex;
+        }
+        o.flags = (x.keepPos ? KSPCORE_FX_LEGACY_KEEP_POS : 0u) | (x.placed ? KSPCORE_FX_LEGACY_PLACED : 0u) |
+                  (x.detached ? KSPCORE_FX_LEGACY_DETACHED : 0u) | (x.resolved ? KSPCORE_FX_LEGACY_RESOLVED : 0u) |
+                  (o.node >= 0 && !models_.ModelOf(part).Rig().ActiveInHierarchy(o.node) ? KSPCORE_FX_LEGACY_NODE_HIDDEN : 0u);
+        o.prefab = Keep(x.prefab);
+        o.object_path = Keep(x.path);
+        o.groups = Keep(entry.second);
+        o.transform_name = Keep(x.parentTransform);
+        if (x.hasHolder) {  // a child object still under the prefab's root
+            Put3(o.local_position, x.holderPosition + x.holderRotation * Scaled(x.holderScale, x.position));
+            Put4(o.local_rotation, UnityNative::Multiply(x.holderRotation, x.rotation));
+            Put3(o.local_scale, Scaled(x.holderScale, x.scale));
+        } else {
+            Put3(o.local_position, x.position);
+            Put4(o.local_rotation, x.rotation);
+            Put3(o.local_scale, x.scale);
+        }
+        o.power = x.power;
+        if (const auto ps = particles.find(&x); ps != particles.end()) {
+            const FXParticleSystem& s = *ps->second;
+            o.kind = x.resolved ? KSPCORE_FX_LEGACY_PARTICLE : KSPCORE_FX_LEGACY_UNKNOWN;
+            o.flags |= (s.playing ? KSPCORE_FX_LEGACY_PLAYING : 0u) | (s.sizesWritten ? KSPCORE_FX_LEGACY_SIZES_WRITTEN : 0u);
+            o.start_size_min = s.startSizeMin;
+            o.start_size_max = s.startSizeMax;
+            o.start_lifetime_min = s.startLifetimeMin;
+            o.start_lifetime_max = s.startLifetimeMax;
+            o.plays = static_cast<uint32_t>(s.playCount);
+        } else if (const auto l = lights.find(&x); l != lights.end()) {
+            o.kind = KSPCORE_FX_LEGACY_LIGHT;
+            o.flags |= l->second->enabled ? KSPCORE_FX_LEGACY_ENABLED : 0u;
+            o.intensity = l->second->intensity;
+        }
+        legacy_.push_back(o);
+    }
 }
 
 }  // namespace ksp::host

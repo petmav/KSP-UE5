@@ -50,6 +50,7 @@ add_executable(kspcore_tests
     test_mu_colliders.cpp
     test_mu_render.cpp
     test_effects.cpp
+    test_fx_legacy.cpp
     test_cameras.cpp
     test_hud_view.cpp
     test_hud_panels.cpp
@@ -286,6 +287,18 @@ find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 add_test(NAME capi.fx_reference COMMAND ${Python3_EXECUTABLE} -I
          ${PROJECT_SOURCE_DIR}/tools/wpue16b/fx_reference.py --mirror ${KSP_GAMEDATA_ROOT} --dump ${_fx_work}/fx_dump.tsv)
 set_tests_properties(capi.fx_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED fx_dump)
+# WP-UE-16c: the legacy fx_* objects, on the stock Kerbal X with the SYNTHETIC prefab data of tests/data/wpue16c (written by
+# ue5/Tools/test_extract_fx_particles.py); the reference is tools/wpue16c/legacy_fx.py
+add_test(NAME capi.fx_legacy
+         COMMAND capi_fx ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_fx_work}/ksp/saves_legacy
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_fx_work}/fx_legacy_dump.tsv ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue16c)
+set_tests_properties(capi.fx_legacy PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP fx_legacy_dump ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.fx_legacy_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpue16b/fx_reference.py
+         --mirror ${KSP_GAMEDATA_ROOT} --dump ${_fx_work}/fx_legacy_dump.tsv --fx-data ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue16c --legacy-only)
+set_tests_properties(capi.fx_legacy_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED fx_legacy_dump)
+# WP-UE-16c: the extraction tool's logic on synthetic type trees (no game data)
+add_test(NAME tools.ue5_fx_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/../ue5/Tools/test_extract_fx_particles.py
+         --mirror ${KSP_GAMEDATA_ROOT} --fixture ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue16c)
 
 # WP-UE-03: the camera domain through the pure-C ABI (kspcore_camera.h, the snapshot's camera block): pose present and KSP's camera rules
 # (orbit, zoom, the V mode cycle, commands, the map camera) on PhysProf-M2 on the pad

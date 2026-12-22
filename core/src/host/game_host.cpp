@@ -858,6 +858,7 @@ void GameHost::Impl::Flight::Compose() {
         [](const Part& p) { return p.partInfo != nullptr ? GameProcess::Prototype(GameProcess::ModelId(p.partInfo->name)) : nullptr; }, bubble.get());
     models->Install();
     fxHost = std::make_unique<FxHost>(*models, ProcessGameData());  // WP-UE-16b
+    fxHost->LoadPrefabData(cfg.extractionRoot);                      // WP-UE-16c
     WheelPhysicsOptions wo;
     wo.modelRig = [this](const Part& p) { return models->FreshRig(p); };
     wo.liveRig = [this](Part& p) { return models->LiveRig(p); };
@@ -977,8 +978,8 @@ void GameHost::Impl::Flight::EnterScene(Vessel& v) {
     }
     if (std::find(FlightGlobals::Vessels.begin(), FlightGlobals::Vessels.end(), &v) == FlightGlobals::Vessels.end()) FlightGlobals::AddVessel(&v);
     FlightGlobals::SortVessel(&v, true);
-    fxHost->BeginParts(v);
     StartVesselInFlight(v);
+    fxHost->BeginParts(v);  // Part.cs:1783 runs after ModulesOnStart (:1727)
     fxHost->InitializeParts(v);
     v.UpdateResourceSets();
     v.CoMD = Vector3d(v.vesselTransform.position) + QuaternionD(v.vesselTransform.rotation) * Vector3d(v.localCoM);
