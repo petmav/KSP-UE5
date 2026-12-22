@@ -74,8 +74,12 @@ TerrainColliders::TerrainColliders(physics::PhysicsWorld& world, PQS& sphere, co
 TerrainColliders::~TerrainColliders() {
     sphere_.onQuadColliderEnabled = prevEnabled_;
     sphere_.onQuadColliderDisabled = prevDisabled_;
-    for (auto& kv : entries_)
-        if (kv.second->cooked) world_.RemoveStatic(kv.second->key);
+    // in key order: the map is ordered by address, and the order bodies go in decides the numbers later ones get, which the contact solver sees
+    std::vector<uint64_t> keys;
+    for (const auto& kv : entries_)
+        if (kv.second->cooked) keys.push_back(kv.second->key);
+    std::sort(keys.begin(), keys.end());
+    for (const uint64_t key : keys) world_.RemoveStatic(key);
 }
 
 size_t TerrainColliders::AdoptExisting() {
