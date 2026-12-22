@@ -1026,10 +1026,10 @@ void GameHost::Impl::Flight::Awake() {
     opm = std::make_unique<OrbitPhysicsManager>();
     opm->Start();
     active->MakeActive();
-    if (!owned.empty()) {
-        active->ResumeStaging();  // Vessel.cs:2140: UpdateStageability(false, false) + CreateIcon
-        StageManager::BeginFlight();
-    }
+    // Vessel.cs:2076 (the end of Vessel.MakeActive): the staging stack is built from the parts' icons, at the vessel's current stage
+    // (ResumeStaging, Vessel.cs:2140; StageManager.OnVesselResumeStaging, StageManager.cs:286). A loaded flight has no stack without it.
+    active->ResumeStaging();
+    if (!owned.empty()) StageManager::BeginFlight();  // FlightDriver.cs:371: a new launch starts above its last stage
     AttachVesselComponents(*active);
     Vessel::env.timeSinceLevelLoad = 0.0f;  // Time.timeSinceLevelLoad
     StartCameras();

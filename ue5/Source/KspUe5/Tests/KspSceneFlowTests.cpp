@@ -6,6 +6,7 @@
 #include "KspInputDevice.h"
 #include "KspMenu.h"
 #include "KspSceneDirector.h"
+#include "KspView.h"
 #include "KspSimSubsystem.h"
 #include "KspTestPaths.h"
 #include "KspTestWorld.h"
@@ -108,6 +109,26 @@ struct FKspFlightState
 	double Altitude = 0.0;
 };
 
+/** The staging stack as text: the current stage, then each stage's number and icons. Frames first: StageManager sorts in a coroutine. */
+FString StagingText(FKspFlow& Flow, int32& OutCurrent)
+{
+	Flow.Tick(10);
+	FKspHudData Hud;
+	Flow.Sim->MutableSim()->ReadHud(Hud);
+	OutCurrent = Hud.Staging.CurrentStage;
+	FString Text = FString::Printf(TEXT("current %d, %d stages:"), Hud.Staging.CurrentStage, Hud.Staging.Stages.Num());
+	for (const FKspStagingStage& Stage : Hud.Staging.Stages)
+	{
+		Text += FString::Printf(TEXT(" [%d:"), Stage.InverseStage);
+		for (const FKspStagingIcon& Icon : Stage.Icons)
+		{
+			Text += FString::Printf(TEXT(" %s%s"), *Icon.Icon, Icon.bGrouped ? TEXT("+") : TEXT(""));
+		}
+		Text += TEXT("]");
+	}
+	return Text;
+}
+
 FKspFlightState ReadFlight(const FKspFlow& Flow)
 {
 	FKspFlightState State;
@@ -187,6 +208,27 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	TestEqual(TEXT("Kerbal X"), Flow.Sim->GetSim()->Parts().Num(), 73);
 	TestNotNull(TEXT("its parts are presented"), Flow.Sim->GetPartInstance(Flow.Sim->GetSim()->Parts()[0].Id));
 	Flow.Tick(100);
+	int32 Current = 0;
+	const FString Direct = StagingText(Flow, Current);
+	AddInfo(FString::Printf(TEXT("staging: %s"), *Direct));
+	TestTrue(TEXT("menu start: the staging stack is built"), Current == 8);
+	// the same stack (stage count and groups), and Space activates the next stage
+	const auto CheckStaging = [this, &Flow, &Direct](const TCHAR* When)
+	{
+		int32 Before = 0, After = 0;
+		TestEqual(FString::Printf(TEXT("%s: staging as after the menu start"), When), StagingText(Flow, Before), Direct);
+		Flow.TapKey(EKeys::SpaceBar);
+		StagingText(Flow, After);
+		TestEqual(FString::Printf(TEXT("%s: Space activates the next stage"), When), After, Before - 1);
+	};
+	// F9 from here on brings the quicksaved flight back after a stage was fired
+	const auto Quickload = [this, &Flow](const TCHAR* When)
+	{
+		Flow.Sim->GetInputDevice()->KeyDown(EKeys::F9);
+		const bool bGone = Flow.Pump(When, [&Flow] { return Flow.Director->GetState() == EKspShellState::Loading; });
+		Flow.Sim->GetInputDevice()->KeyUp(EKeys::F9);
+		return bGone && Flow.PumpState(When, EKspShellState::Flight);
+	};
 
 	// F5: core's QuickSaveLoad through the input device; the state is the one of the frame that saved
 	Flow.Sim->GetInputDevice()->KeyDown(EKeys::F5);
@@ -224,6 +266,15 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	TestEqual(TEXT("quickload: situation as quicksaved"), Loaded.Situation, Saved.Situation);
 	AddInfo(FString::Printf(TEXT("quicksaved state hash %016llx altitude %.9f, loaded state hash %016llx altitude %.9f"), Saved.Hash, Saved.Altitude,
 		Loaded.Hash, Loaded.Altitude));
+
+	CheckStaging(TEXT("after the quickload"));
+	// the menu start itself: Space on the craft as quicksaved right after it
+	if (!Quickload(TEXT("F9 after staging")))
+	{
+		return false;
+	}
+	int32 Restored = 0;
+	TestEqual(TEXT("second quickload: staging as after the menu start"), StagingText(Flow, Restored), Direct);
 
 	// the pause menu: it stops time, resume starts it again
 	if (!Flow.OpenPauseMenu())
@@ -276,6 +327,11 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	// quickload on the pad, revert goes back to the loaded flight
 	TestTrue(TEXT("reverted to the loaded flight's launch state"), Flow.Ut() >= MenuSaveUt && Flow.Ut() < MenuSaveUt + 1.0);
 	TestEqual(TEXT("reverted: all parts"), Flow.Sim->GetSim()->Parts().Num(), 73);
+	CheckStaging(TEXT("after the revert"));
+	if (!Quickload(TEXT("F9 after the revert")))
+	{
+		return false;
+	}
 
 	// quit to the menu
 	Flow.Tick(10);
@@ -317,10 +373,10 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	TestEqual(TEXT("quit"), Quits, 1);
 
 	// HighLogic's events in WP-42's order: request, switch, level loaded, GUI ready for every load, nothing else
-	// (flight, F9, menu load, revert, main menu, resume, main menu)
+	// (flight, F9, F9, menu load, revert, F9, main menu, resume, main menu)
 	TArray<FString> Expected;
 	int32 From = KspScene::MainMenu;
-	for (const int32 To : { 7, 7, 7, 7, 2, 7, 2 })
+	for (const int32 To : { 7, 7, 7, 7, 7, 7, 2, 7, 2 })
 	{
 		Expected.Add(FString::Printf(TEXT("request:%d"), To));
 		Expected.Add(FString::Printf(TEXT("switch:%d>%d"), From, To));
@@ -330,8 +386,8 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	}
 	const TArray<FString> Events = FKspSceneFlow::SceneEvents(*Flow.Sim->MutableSim());
 	TestEqual(TEXT("HighLogic events"), FString::Join(Events, TEXT(" ")), FString::Join(Expected, TEXT(" ")));
-	TestEqual(TEXT("loading screens"), LoadingScreens, 7);
-	TestEqual(TEXT("loads"), Flow.Director->GetLoadCount(), 7);
+	TestEqual(TEXT("loading screens"), LoadingScreens, 9);
+	TestEqual(TEXT("loads"), Flow.Director->GetLoadCount(), 9);
 
 	Flow.Director->Shutdown();
 	TestNull(TEXT("sim stopped"), Flow.Sim->GetSim());

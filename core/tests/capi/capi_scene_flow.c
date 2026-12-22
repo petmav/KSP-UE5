@@ -134,6 +134,16 @@ static void check_staging(const char* label) {
     CHECK(strcmp(now, direct_staging) == 0);
 }
 
+/* Space activates the next stage */
+static void space_activates(const char* label) {
+    const int32_t before = kspcore_view_staging(sim)->current_stage;
+    CHECK(before > 0);
+    tap(KEY_SPACE);
+    frames(20);
+    printf("Space %s: current stage %d -> %d\n", label, before, kspcore_view_staging(sim)->current_stage);
+    CHECK(kspcore_view_staging(sim)->current_stage == before - 1);
+}
+
 typedef struct state {
     double ut;
     uint32_t parts;
@@ -296,7 +306,6 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_FLIGHT);
     loaded = read_state();
     print_state("loaded", loaded);
-    check_staging("after the quickload");
     CHECK(kspcore_game_save(sim, "flow", "after_load") == 1);
     CHECK(save_differences("quicksave", "after_load") == 0);
     printf("quicksaved -> loaded: %.6f m in the planet's axes, altitude %+.9f m\n", apart(saved, loaded), loaded.altitude - saved.altitude);
@@ -308,18 +317,20 @@ int main(int argc, char** argv) {
         CHECK(metres(saved.fixed, one.fixed) < 0.01);
     }
     frames(100);
+    check_staging("after the quickload");
+    space_activates("after the quickload");
 
     /* the same quickload twice gives the same state */
     CHECK(kspcore_game_quickload(sim) == 1);
     load_requested(KSPCORE_SCENE_FLIGHT);
     loaded_again = read_state();
     print_state("loaded again", loaded_again);
-    check_staging("after the second quickload");
     printf("loaded -> loaded again: %.6f m\n", apart(loaded, loaded_again));
     CHECK(loaded_again.ut == loaded.ut && apart(loaded, loaded_again) < 0.01);
     CHECK(loaded.ut == saved.ut);
     CHECK(loaded.parts == saved.parts && loaded.situation == saved.situation);
     frames(50);
+    check_staging("after the second quickload");
 
     /* the PAUSE key is core's to read, the menu the shell's */
     serial = pause_menu().pause_key_serial;
@@ -344,10 +355,11 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_FLIGHT);
     reverted = read_state();
     print_state("reverted", reverted);
-    check_staging("after the revert");
     frames(10);
     CHECK(pause_menu().paused == 0);
     CHECK(ut() > reverted.ut + 0.1);
+    check_staging("after the revert");
+    space_activates("after the revert");
     /* every flight scene takes its own launch state (FlightDriver.PostInit, FlightDriver.cs:376, a few frames after it starts): after a
      * quickload on the pad "Revert to Launch" goes back to the loaded flight, not to the first roll-out */
     CHECK(reverted.parts == 73 && reverted.ut >= loaded_again.ut && reverted.ut < loaded_again.ut + 0.5);
@@ -362,11 +374,11 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_FLIGHT);
     resumed = read_state();
     print_state("resumed", resumed);
-    check_staging("resumed from the main menu");
     CHECK(kspcore_game_save(sim, "flow", "after_resume") == 1);
     CHECK(save_differences("quicksave", "after_resume") == 0);
     CHECK(resumed.ut == loaded.ut && apart(loaded, resumed) < 0.01);
     frames(20);
+    check_staging("resumed from the main menu");
 
     /* a second launch in the same sim */
     CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
@@ -376,6 +388,7 @@ int main(int argc, char** argv) {
     frames(20);
     CHECK(read_state().parts == 73);
     check_staging("of the second launch");
+    space_activates("after a launch");
     CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
     load_requested(KSPCORE_SCENE_MAINMENU);
     frames(2);
@@ -406,15 +419,7 @@ int main(int argc, char** argv) {
     CHECK(resumed.parts == 73 && resumed.ut == loaded.ut);
     frames(20);
     check_staging("resumed in a new sim");
-    /* Space activates the first stage of a loaded flight */
-    {
-        const int32_t before = kspcore_view_staging(sim)->current_stage;
-        CHECK(before > 0);
-        tap(KEY_SPACE);
-        frames(20);
-        printf("Space: current stage %d -> %d\n", before, kspcore_view_staging(sim)->current_stage);
-        CHECK(kspcore_view_staging(sim)->current_stage == before - 1);
-    }
+    space_activates("in a flight resumed at a cold start");
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     printf("capi_scene_flow: ok\n");
