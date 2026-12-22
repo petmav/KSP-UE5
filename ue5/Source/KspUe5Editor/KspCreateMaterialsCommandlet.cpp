@@ -1,4 +1,5 @@
 #include "KspCreateMaterialsCommandlet.h"
+#include "KspCreateSkyMaterials.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/Texture2D.h"
@@ -325,5 +326,6 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 		bOk &= SaveAsset(MakeMaster(Master.Key, Master.Value, White, Black, FlatNormal, Collection));
 	}
 	bOk &= SaveAsset(MakeTerrainMaster(Collection));
+	bOk &= KspSkyMaterials::Create(Collection, White, Black, FlatNormal);   // the sky masters (WP-UE-12)
 	return bOk ? 0 : 1;
 }

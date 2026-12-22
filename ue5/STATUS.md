@@ -115,7 +115,7 @@ Gate `KspUe5.Parts.StockSweep` (local, the whole stock game; my run, Development
 In the `-game` run of Kerbal X (73 parts, 1280 x 720, laptop iGPU): core 0.56 to 0.81 ms per frame; the frame that spawns the 73 part
 actors and builds their assets takes 201 to 259 ms.
 
-Not done (the second half of WP-UE-10; `analysis/tiering/progress.csv` 0.6):
+Not done at the first half (model state: see the second half below):
 - **Model state.** Every node of a model is drawn. KSP hides and moves nodes at run time: part variants (`ModulePartVariants` GAMEOBJECTS and
   texture / material changes), engine shrouds (`ModuleJettison`), parachute canopies, deployable and animated parts, gimbals. Core holds
   these as per-module values behind separate seams; the snapshot's node list (`kspcore_node_pose`) is reserved and empty. The slice
@@ -126,6 +126,64 @@ Not done (the second half of WP-UE-10; `analysis/tiering/progress.csv` 0.6):
 - Finding for the game host: with the real game root core logs `[ModuleWheelSuspension]: No transform called piston found in landingLeg1-2
   hierarchy` (and the same for `leg`, `foot`, `wheelCollider`) for Kerbal X's landing legs, and `Could not find the pivotName,
   AntennaHolster`: the wheel modules' model lookups do not reach the parts' real models in the host. Not examined here.
+
+## Part rendering, second half: model state (WP-UE-10, 2026-12-22)
+
+The shell applies core's per-part node list (`kspcore_node_pose`, `kspcore_node_details`; `core/STATUS.md` "WP-UE-10, second half, core
+side", its seven steps). It computes no model state: visibility, pose and parent come from the list, everything else is the part's template.
+
+- **Facade**: `FKspSim::Nodes()` (`FKspNodeState`), converted with the calls the part rig uses.
+- **`KspPartModel.{h,cpp}`**: per part actor the component array (index = rig node) and the nodes listed last frame. A listed node gets its
+  transform, visibility (`SetVisibility` without propagation) and parent (re-parented: the other part's root). A node that leaves the list goes
+  back to the template. Before a part actor is destroyed, the nodes of other parts riding on it are destroyed with it.
+- Components are set through the rotation cache and the `_Direct` setters, not `SetRelativeTransform`, which drops moves below 1e-4 cm / degree.
+  Near a rotator pole (pitch +-90, common in the models) many quaternions give one rotator, and `SetRelativeRotationCache` then keeps the old
+  quaternion: the Kerbal X flight showed 1,312 mismatches up to 5.6e-4 before the cache was written through `QuatToRotator`.
+
+Gates (headless, `Scripts\test.ps1` in the `wpue10c` worktree, `-nullrhi`, GameData mirror with reduced models). The reduced models have no
+meshes, so these tests make a component for every rig node (`bBuildEveryPartNode`); nothing is drawn. After every frame every node component of
+every part is compared, listed ones with the converted snapshot, unlisted ones with the part rig read independently of the template: parent,
+visibility flag, relative and world transform. Limit 1e-6 (locations and scales relative to max(1, value) cm, quaternion parts absolute).
+
+| test | result |
+|---|---|
+| `KspUe5.Parts.NodeFlight` | PhysProf-M2 through the input device, 1,200 frames: 157,200 node comparisons, 44,100 listed entries (28,800 hidden), 0 mismatches; worst location 0, rotation 9.89e-9, scale 0. Pitch up against pitch down: 21 nodes differ, up to 6.00 degrees (`liquidEngineMainsail.v2`, `liquidEngine2`). Nothing leaves the list on this craft |
+| `KspUe5.Parts.NodeGimbalGear` | stock Kerbal X, 1,020 frames: 277,440 comparisons, 62,208 listed (25,500 hidden, 1,020 re-parented, 3,060 scaled), 19 restores, 0 mismatches; worst location 3.59e-9, rotation 9.12e-9, scale 0. G: 15 `landingLeg1-2` nodes move, up to 145.0 degrees, and are back after the second G. Pitch key: 11 engine nodes turn up to 3.00 degrees and return on release |
+| `KspUe5.Parts.NodeApply` | re-parent, hide, scale, a 1e-5 cm move, rotations next to the pole, restore, release with the other actor |
+| `KspUe5.Slice.HeadlessParity`, `KspUe5.Input.DeviceParity` | hash `2c4ae66445a41c81`, unchanged, equal to the ctest twin |
+| `KspUe5.Camera.PoseParity` | 421 frames, position max 0 m, angle max 2.72e-16 rad |
+| `KspUe5.Hud.FlightReadouts` | 18,960 widget values, 0 mismatches |
+| `KspUe5.Parts.StockSweep` | **not run in this worktree** (no game copy; it fails here with "no game copy") |
+
+All other `KspUe5.*` tests pass (19 tests, 18 pass, StockSweep the one above). Editor and Game targets build. The core suite was not run:
+this branch changes nothing under `core/` beyond merging `wpue10b`.
+
+Cost of applying the states (same machine, shared with other work; two runs of each):
+
+| craft | parts / node components / listed nodes | ms per frame |
+|---|---|---|
+| PhysProf-L2 (largest in the repository) | 457 / 355 / 105 | 0.075 and 0.079; the same list applied again unchanged 0.010 to 0.011 |
+| PhysProf-M2 | 153 parts, 36.7 listed per frame | 0.028 |
+| Kerbal X | 73 parts, 60.9 listed per frame | 0.049 and 0.055 |
+
+The mirror has rigs for few part types (L2: 355 components on 457 parts), so these are low compared with the real game, where every part has its
+model (2,323 components for one of each stock part) and a moved component also updates its render transform. Not measured there.
+
+Not run in this worktree (no game copy). From the main checkout after the merge:
+
+```
+powershell core\run_tests.ps1 -BuildOnly
+powershell ue5\Scripts\build.ps1
+powershell ue5\Scripts\test.ps1 -Filter KspUe5.Parts
+powershell ue5\Scripts\fly.ps1 -Shot slice\shots\wpue10_parts_state_pad.png
+powershell ue5\Scripts\fly.ps1 -Keys "100:G,500:Z,500:SpaceBar"
+```
+
+Acceptance to check in those (step 7): Kerbal X on the pad shows no engine shrouds except the Poodle's, gimbals visibly deflect, G extends legs
+and ladder. `KspUe5.Parts.Node*` use the mirror and do not need the game copy.
+
+Not done: variant textures and materials, emissive and colour animations, lights (core sends none of them); colliders do not follow the model
+(core). Release (a part destroyed while another part's node rides on it) is covered by `NodeApply` only, not by a flight.
 
 ## Terrain, first half (WP-UE-11, 2026-11-18)
 
@@ -239,6 +297,70 @@ Not done (`progress.csv` 0.9):
   InputManager asset, which is not extracted.
 - Not tried by hand: live mouse drag, the locked mouse look and the hidden cursor in a windowed session (tests inject through the device).
 
+## Sky: scaled space, skybox, sun, atmosphere (WP-UE-12, 2026-12-22)
+
+`UKspSkyView` / `UKspSkyAssets` (`Source/KspShell`) load `ue5/GameAssets` at run time: one actor per body with its ScaledVersion mesh and
+textures (true size within 60,000 km, impostor shell to 80,000 km beyond), the GalaxyCube, the Sun's surface and coronas, the sunlight
+and a `USkyAtmosphere` for the dominant body. In map view the bodies sit in scaled units and replace the debug body markers. Without
+`GameAssets` there is one warning and the sunlight only. `ksp.Sky 0` gives the same.
+
+Behaviour written from the decompilation (cited at each function, `KspSkyMaths.h`, `KspSkyView.cpp`): `ScaledSpaceFader` opacity,
+`GalaxyCubeControl` glare / atmosphere / daylight fade and rotation, `Sun.LateUpdate`'s horizon fade, `SunCoronas`' billboard,
+`ScaledMovement`'s body rotation. The planet fade is core's `planet_fade`.
+
+Approximations (the game's shaders ship without source):
+
+- Master materials `M_KspScaled(Fade)`, `M_KspSunSurface`, `M_KspCorona`, `M_KspAtmoRim`, `M_KspSky` are stand-ins built from the
+  materials' property names and values. Planets are Lambert plus a rim from `_rimColorRamp`; lighting is in linear space.
+- Atmosphere: Rayleigh ratio from KSP's default wavelengths, the rest chosen (Earth-like green optical depth, scale height depth / 12.5,
+  Mie 0.12 x, g 0.85). Not compared with KSP by eye or by capture.
+- Sunlight is white, 10 lux: the Sun prefab's `Light` colour and intensity and `SunFlare.brightnessCurve` are not extracted. The horizon
+  fade uses `Sun.cs`'s C# defaults for `fadeStart` / `fadeEnd`. No lens flare: its asset is not extracted. Corona size does not animate.
+- Two directional lights stand for the one sun. The surface light is not an atmosphere light, so the ground keeps core's colour (KSP
+  does not filter its sunlight through an atmosphere). The other lights no geometry and drives the sky only. With one atmosphere sun
+  light the engine multiplied it by the air's transmittance: ground ochre, not green, at a sun 15.5 degrees from the zenith.
+- `GalaxyCubeControl`'s pressure comes from the prefab pressure curve in `harness/golden/serialized` evaluated in the shell: core's ABI
+  has no static pressure at the camera. Line of sight to the sun uses body spheres. Altitude stands in for `PQS.visibleAltitude`.
+- While the terrain is there the dominant body's sphere is drawn 7 km above its radius (so it covers the mountains), and it keeps the
+  translucent material at every opacity in the flight view (changing to the opaque one was a visible step).
+
+Results (Development Editor, this laptop):
+
+| | result |
+|---|---|
+| `KspUe5.Sky.MunDisc` (renderer) | Mun at 12,000 km: disc 140 x 142 px, mesh vertices projected 139.58 x 141.26 px; by area 139.79 px. At 200,000 km (drawn at 74,000 km): 140 x 142 px, 139.88 x 141.61 px; 140.15 px |
+| the same against a plain sphere | the game's Mun mesh has a mean radius of 203.2 km: its sphere is 139.40 px (within 1 px); a 200 km sphere is 137.18 px (2.6 px less) |
+| `KspUe5.Sky.FadeCrossover` (renderer) | 40 km looking down: largest step 0.279 % (mean luminance 0.2538 to 0.1922); 110 km towards the limb: 0.782 % (0.2066 to 0.0540) |
+| `KspUe5.Sky.GroundColor` (renderer) | pad terrain from 30 m, linear r g b: 0.3116 0.3412 0.1486 with the atmosphere and without it. With the single atmosphere sun light the test fails: 0.1114 0.0674 0.0105 with it |
+| `KspUe5.Sky.MapView` | **skipped with a warning**, see "Not done" |
+| full headless suite | 20 pass, 1 fail: `KspUe5.Parts.StockSweep` **not run in this worktree** (needs the game copy). The rendered sky tests skip there |
+| `HeadlessParity`, `DeviceParity`, `PoseParity`, `Hud.FlightReadouts` | pass; hash `2c4ae66445a41c81` unchanged |
+| Game target | builds |
+
+The crossfade has no step, but its two ends do not look alike: at 110 km the scaled planet is about a quarter to a third as bright as
+the terrain. This is not the cause of the brown ground: hiding the atmosphere leaves both ends' means unchanged. Both ends use the same
+lighting formula, so the likely difference is the two colour sources (PQS vertex colours, with no ocean surface over the seabed,
+against the scaled colour map); not proven. The fade test sets the fade itself with the camera still; it does not fly the descent.
+
+Pad frame time (PhysProf-M2, `fly.ps1` with the repository mirror, so parts are collider proxies; 1280 x 720, CSV profiler, median of the
+last 600 of 1,200 frames, two runs each):
+
+| | sky off (`ksp.Sky 0`) | sky on |
+|---|---|---|
+| frame | 5.43 / 5.17 ms | 5.77 / 5.71 ms |
+| GPU | 2.79 / 2.86 ms | 3.27 / 3.22 ms |
+| first placement frame | 4.9 to 6.3 ms | 1.1 to 2.1 s (the textures are loaded there, in one frame) |
+
+Screenshots in `slice/shots/`, mirror data and reduced models (parts are collider proxies): `wpue12_pad.png` is a `fly.ps1` run at
+frame 250. `wpue12_70km.png` and `wpue12_orbit.png` (100 km) are scene captures with the camera placed at altitude over the pad and no
+vessel flown there, made by a temporary test that is not committed.
+
+Not done:
+
+- **Map view**: Kerbin is not visible. core's map command does not place the camera as `MapView.EnterMapView` does (`MapView.cs:296-304`),
+  so it sits inside Kerbin (96.4 scaled units from the centre, radius 100). It needs WP-UE-02's MapView port. `KspUe5.Sky.MapView`
+  skips while the camera is inside the body and checks the picture once it is outside. No map screenshot.
+- Load hitch on the first frame; sunlight colour and flare data; ocean; atmosphere fit; the 110 km brightness gap.
 ## Flight HUD slice (WP-UE-14, 2026-12-22)
 
 Slate only, no widget blueprints. Core's view-models (`kspcore_view.h`) come through `FKspSim::ReadHud`; module `KspUi` draws the navball
