@@ -9052,3 +9052,62 @@ harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_fx_particles.py
 
 Exit status 1 with a list means something was not found or has another shape than assumed: send the list back. Then check that
 `ue5\GameAssets\fx\particles.json` has an empty `missing` list (the repository's cfg mirror asks for 22 prefabs: 19 `fx_*` line names and 3 more from `PREFAB_PARTICLE`).
+
+## WP-UE-02e: game host follow-ups, saving in flight, docking, restored view (branch `wpue02e`, on top of `wp29f` / `wpue02d`)
+
+What changed:
+
+- `kspcore_game_save` and "Exit to main menu" during a flight write `Game.Updated()` (GamePersistence.cs:17-22), so the flight's
+  progress is in the file (scene SPACECENTER, as `SaveGame` writes it; QuickSave writes FLIGHT). Out of a flight the loaded game is
+  written as before. `kspcore_game_load` from the main menu left `HighLogic.CurrentGame` on the freed game (crash, MainMenu.cs:598).
+- New `kspcore_game_fly_vessel` (`FlightDriver.StartAndFocusVessel`: the space centre's and tracking station's "Fly").
+- `CelestialBody.pqsController`: every body with a stock PQS has one (15 of 17), the flight's terrain sphere for the dominant body;
+  `Vessel.terrainAltitude` and `PQSAltitude` come from it (Vessel.cs:2504, :2717).
+- Docking was dead in the host: the docking / grapple nodes had no model transforms, their Unity `Update` / `FixedUpdate` were never
+  called, and the collider of an opened port stayed at the prefab pose. All four are wired (`core/src/physics/part_forces.cpp` calls
+  the two modules' `FixedUpdate`; the parity hash did not move). A port's colliders are those of the moment the vessel's bodies are
+  built: a cover moved later keeps them until a rebuild.
+- A new or loaded game ends a running flight (its vessels stayed in the snapshot after `kspcore_game_new`).
+- Part window: `kspcore_part_resources` (rows as UIPartActionWindow.cs:980-1044) and `KSPCORE_CMD_PART_RESOURCE_FLOW`
+  (UIPartActionResource.cs:96-108). `KSPCORE_ABI_VERSION` stays 2; the frame.h comment on part ids now says flightID.
+
+Read in the C#, no code change:
+
+- Camera angles saved in a flight are NOT restored at flight start by KSP either: `SetActiveVessel` restores them
+  (Vessel.cs:2055-2065) and the `FlightCamera.Startup` coroutine then waits for `FlightGlobals.ready` and writes pitch 0.2,
+  heading 0.3, mode AUTO (FlightCamera.cs:301-325). The host does the same; `capi.flight_followups` asserts it. Reading only, no capture.
+- A symmetry send of a module button does nothing in KSP (UIPartActionButton.cs:30-47 sends the event id to the counterparts' Part
+  events, which do not hold module events).
+- Split and gravity: `Vessel.Initialize` runs `precalc.RunFirst()` on the new vessel (Vessel.cs:1771, VesselPrecalculate.cs:123),
+  which the port's `Initialize` does not (vessel_transitions.cpp), and `OrbitDriver.Start` tracks the body with `-fdtLast`
+  (OrbitDriver.cs:98-117). Whether KSP's new vessel loses the same half step depends on Unity's script order against the physics
+  step, which the C# does not show. Nothing changed; a capture of a decouple would settle it.
+
+`capi.scene_flow`: its `save_differences` compared the flight's save with the loaded game, which only held because nothing of the
+flight was written. It now allows, for the two saves made in flight, exactly: scene FLIGHT -> SPACECENTER (once), `ctrl` True ->
+False, mass lower by three seats of crew (3 x 0.094 t, before the first physics step), and ORBIT SMA / ECC / INC / LPE / LAN / MNA
+within 1e-3 relative; everything else stays exact. The exact comparison of the old kind is kept as a new round trip at the main menu
+(load, save, compare: no difference allowed).
+
+Gates (no golden or capture covers these; expected values come from the saves' nodes, the harness PQS capture and the C# rules):
+
+- `capi.flight_followups`: pad and orbit save flown again (position within 0.05 m, stage, parts, resources, SMA to 1e-5), resource
+  rows against the RESOURCE nodes, flow toggle, unloaded switch with refusals 465647 / 6002346, a separated vessel's SMA (within
+  500 m of the parent's) and altitude (within 20 m) 1 and 61 frames after, no vessel left after a new game.
+- `capi.docking`: the Aeris 4A's inline port with what hangs from it (subtree craft written from the stock file at run time, with a
+  stock probe core from "ComSat Lx" so it is controllable), twice, face to face in orbit: Disabled -> cover -> Ready, docked after
+  40 frames, one vessel "Alpha", states Docked (docker) / (dockee), parts / part mass / LF / MP conserved, "Undock" gives "Alpha"
+  and "Beta" again (Beta's Debris becomes Probe, Part.cs:3307-3322).
+- PQS doctest: `TerrainAltitude` at the KSC and Mun points of `harness/captures/out2/terrain_height.json`.
+
+Windows RelWithDebInfo (MSVC 14.44), `run_tests.ps1 -Ci`, incremental build: 74/74; `capi.flight_slice_twin` hash unchanged
+(`2c4ae66445a41c81`). Linux: not run here.
+
+Open:
+
+- Docking ports other than `dockingPortLateral` have no model in the repository: with the real game root the host reads their .mu,
+  not verified here. "Decouple Node" of a PreAttached pair is therefore not tested (the inline port has no `referenceAttachNode`).
+- The docking node's target switching (`vesselTarget` / `setVesselTarget`) and the same-vessel joint are not wired in the host.
+- Part's own events / fields are not in the part window (AimCamera / ResetCamera exist as camera commands).
+- SpawnCrew / ResumeNavigation; `obt_velocity` of a separated vessel is not visible through this ABI without the target views of
+  WP-UE-04c (PR #87).

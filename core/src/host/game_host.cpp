@@ -2206,7 +2206,7 @@ bool GameHost::ResumeFlight(const std::string& saveName, const std::string& file
     }
 }
 
-// KSCVesselMarkers.cs:71 / SpaceTracking.cs:589: FlightDriver.StartAndFocusVessel(file, index) (FlightDriver.cs:509)
+// KSCVesselMarkers.cs:68 / SpaceTracking.cs:589: FlightDriver.StartAndFocusVessel(file, index) (FlightDriver.cs:509)
 bool GameHost::FlyVessel(const std::string& saveName, const std::string& file, int vesselIndex) {
     try {
         const ConfigNode::NodePtr root = GamePersistence::LoadSFSFile(file, saveName);
