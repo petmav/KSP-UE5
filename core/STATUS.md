@@ -8230,7 +8230,7 @@ components, 4 ULP of the hyperbola's range end). Nothing a player reads goes thr
 vectors are exact either way. Mutation check: moving SetVectorAlphaTint's 0.65 to 0.66 in `navball.cpp` fails the navball case with 22
 mismatches (restored).
 
-Data files: `tests/data/wpue04_reference.json` sha256 `3a8610f6d12e0ea3ea037bbcb9c6b29256fcf028ddecb1f71e18c33dcb76d52a` (3.8 MB),
+Data files: `tests/data/wpue04_reference.json` sha256 `8e65e73e7ca7382aea7ded33370c81f82587c8e84aee3ae49be27f53b1d3a230` (regenerated on wpue02b with the NavBall prefab values; before: `3a8610f6...`) (3.8 MB),
 written by `python3 -I core/tools/wpue04/hud_reference.py` from `harness/captures/out/math_shim_native.json` (`65d636c1...`),
 `harness/captures/out2/orbit_rails_ingame.json` (`5d3fea5c...`), `out2/aero_forces_vessel.json` (`3ebfc304...`), `out2/thermal_step.json`
 (`30a0510e...`), `harness/golden/body_catalog/body_catalog.json` (`bc25e635...`) and the mirror's `Squad/Localization/dictionary.cfg`;
@@ -8595,3 +8595,70 @@ Load matters more than the change: that one timer build gave 4.171, 1.157 and 1.
 - `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks. It warns of older cite mismatches on lines this branch did not change.
 - No gate is circular: the reference reads the cfgs, the `.mu` files, the craft file and the C# rules, no output of the port.
 - Not run: the Linux build and tests (CI does), Unreal, any comparison with the running game (no capture of node states exists).
+
+## WP-UE-02, remaining part: what the hosted flight lacked (branch `wpue02b`, on top of `wpue10b`)
+
+ABI version stays 2; every addition is at the end of a struct or a new function / command number.
+
+### Done
+
+- Staging: the host runs `StageManager.Update` (`StageManager::Tick`) once per frame; a wait started in a frame does not end in it
+  (`IStagingHost::FrameCount`). The stock Kerbal X stages through its whole stack through the C ABI: parts 73, 70, 56, 42, 28, 17, 17, 3, 3
+  over stages 7 to 0; a second press inside `StagingCooldownTimer` is refused.
+- Pointer over the UI: KSP sets no input lock for a flight UI panel; only the wheel and the map double click are kept from the cameras
+  (`FlightCamera.cs:587`, `PlanetariumCamera.cs:212`, `:248`). `ui_hover_lock` no longer locks `ALL_SHIP_CONTROLS`.
+- NavBall `vectorUnitScale` 112 and `vectorUnitCutoff` 2 (`KSP_x64_Data/sharedassets7.assets`, NavBallController pathID 699, read from the
+  extracted `ui/flight_hud.json`).
+- `VesselDeltaV` for the active vessel (`src/vessel/vessel_delta_v_flight.cpp`) with per-stage delta-v, TWR, masses and burn time and the
+  totals in the staging view. KSP creates one per vessel; only the active vessel's computes, so the host makes that one.
+- `PatchedConicSolver` attached to the active vessel; `kspcore_view_patches`, `kspcore_view_maneuvers`, `KSPCORE_CMD_MANEUVER_ADD / SET_DV /
+  REMOVE`.
+- `kspcore_view_flight`: throttle, G, SAS / RCS, the SAS mode buttons (`VesselAutopilotUI`), `KSPCORE_CMD_SAS_MODE`.
+- Map: core reads `MAP_VIEW_TOGGLE` with `MAP_TOGGLE` and `CanUseMap`, ports `MapView.Start`'s camera values and enter / exit;
+  `KSPCORE_CMD_MAP_VIEW` works. On main the map camera kept heading 0 / pitch 0 and sat inside Kerbin (96.4 scaled units, radius 100);
+  from the pad it is now 104 units out, distance 30, pitch 0.5, heading -(longitude + 90) degrees (checked in `capi.host`).
+- Host gaps found by the new test and fixed: (1) `CompoundPart.OnStartComplete` (`Part.cs:1943`) never ran in flight, so struts and fuel
+  lines had no target; (2) crew never registered their experience traits (`Part.cs:2287`, `:2335`, `ProtoPartSnapshot.cs:758`), so a
+  crewed pod offered no SAS modes. Both change hosted flights of crafts with struts or crew; `capi.flight_slice_twin` keeps
+  `2c4ae66445a41c81`.
+
+### Gates
+
+- `unit` `test_flight_panels.cpp` vs `tools/wpue02/flight_panels_reference.py`: 3,680 rows (600 SAS UI frames, 80 relativity cases, 3,000
+  node visibility cases), exact. Data `tests/data/wpue02_panels.csv` sha256 `0ff47ebbeeaa99ef6557ed7cf0c808687f625a63d45880e006ed3c493945b01d`.
+- `capi.host`: per-stage values of the Kerbal X on the pad vs `tests/data/wpue02_kerbal_x_stages.csv` (sha256
+  `0b143e23365056b98b6cab2335fd63fd5c8958afd4d6c11af1bff0c61e9c09b3`, written by `tools/wpue02/flight_dv_reference.py` from the C5 capture
+  `harness/captures/out2/deltav_readout.json`, sha256 `fdf2f2762b4e59b086fbc218714816a4cdc5264a6503f3d7f23b9dc7c01e3c6a`), 5 stages: burn time
+  0 ULP; masses within 3e-5 t, vacuum TWR and delta-v within 1e-5 relative of the capture's values less the crew mass (next item).
+
+### Open and unverified
+
+- **Crew mass is missing in flight.** `Part.FixedUpdate` (`Part.cs:4175` and the kerbal's resources and inventory) is not ported, so a
+  crewed vessel is short 0.094 t per kerbal (0.282 t on the Kerbal X pod) in physics and in the delta-v readout. Porting it changes the
+  flight dynamics of every crewed vessel and was not done here.
+- Flight-mode delta-v has no capture: C5 is the editor. Actual and sea-level delta-v / TWR, the update timing and the event handlers are
+  unverified against the game.
+- The Kerbal X at the initial half throttle, staged on the pad, sinks about 2 m in 1 s and breaks its radial decouplers. Not checked
+  against the game; at full throttle it flies.
+- Patch points and captions use the ported `Trajectory`; the drawn lines, colours and `Vectrosity` spline have no capture.
+- Altimeter unit labels and the throttle / G gauge needle ranges are prefab values not in the extraction (`decompiled/KSP-dev` is not
+  readable in this session); the view publishes `unit_label_index` and unclamped gauge inputs.
+- The maneuver commands act only while the solver is attached; no gizmo dragging, no `ManeuverNode` UI.
+
+### For the shell (ue5/, not touched)
+
+- Remove the map command the shell sends on key M (`KspSimSubsystem.cpp`, `KeyMapViewToggle`): core now reads the key, so both together
+  toggle twice.
+- NavBall marker positions are now in NavBall units (radius 112); `KspNavball.cpp` normalises them, so nothing changes there.
+- New to draw: staging delta-v fields, `kspcore_view_flight`, patches and maneuver nodes. While patches exist KSP draws them instead of
+  the vessel's orbit line.
+
+### Verification (Windows MSVC, after merging `origin/main`; all numbers from my own runs)
+
+- `core/build` deleted, `run_tests.ps1 -Fresh` (4 build jobs, `ctest -j 4`): 64 / 64 pass (271.9 s test time).
+- Unit binary `--order-by=rand -rs=11` and `-rs=27`: 1,184 cases / 1,732,861 assertions, all pass, each.
+- `capi.flight_slice` state hash `2c4ae66445a41c81` (unchanged).
+- WSL `g++ -std=c++20 -fsyntax-only` over the branch's changed `.cpp` files and `gcc -std=c11` over the two changed C tests: no error
+  (before the last merge of main).
+- `python -I core/tools/ci/pr_review.py --base origin/main`: 0 failing checks (86 older cite mismatches on unchanged lines).
+- Not run: Linux build and tests (CI does), Unreal, any comparison with the running game's flight UI.

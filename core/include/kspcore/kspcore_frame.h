@@ -65,7 +65,9 @@ typedef struct kspcore_input_frame {
     int32_t screen_width;
     int32_t screen_height;
     int32_t has_focus;      /* Application focus (FlightInputHandler.OnApplicationFocus) */
-    int32_t ui_hover_lock;  /* the pointer is over shell UI: mouse input is not delivered to flight controls */
+    /* The pointer is over shell UI (EventSystem.current.IsPointerOverGameObject()). As in KSP it only keeps the mouse wheel and the map's
+     * double click away from the cameras (FlightCamera.cs:587, PlanetariumCamera.cs:212); keys and flight controls are not locked. */
+    int32_t ui_hover_lock;
     float real_time_since_startup; /* Time.realtimeSinceStartup */
 } kspcore_input_frame;
 

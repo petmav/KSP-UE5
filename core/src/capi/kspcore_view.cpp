@@ -28,6 +28,11 @@ struct Cache {
     ksp::ui::StagingState stagingData;
     std::vector<ksp::KSP::UI::Screens::ResourceItem> resourceData;
     std::vector<kspcore_resource_row> resources;
+    kspcore_flight_view flight{};
+    std::vector<ksp::ui::PatchView> patchData;
+    std::vector<std::vector<double>> patchPoints;
+    std::vector<kspcore_patch_view> patches;
+    std::vector<kspcore_maneuver_view> maneuvers;
 };
 
 // UTF-8, NUL terminated, cut at a character boundary
@@ -73,6 +78,12 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
     c.stagingData = ksp::ui::StagingState{};
     c.resourceData.clear();
     c.resources.clear();
+    c.flight = kspcore_flight_view{};
+    c.flight.struct_size = sizeof c.flight;
+    c.patchData.clear();
+    c.patchPoints.clear();
+    c.patches.clear();
+    c.maneuvers.clear();
     if (!owned) return;
 
     c.messageText.reserve(h.messages.activeMessages.size());
@@ -149,6 +160,16 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
         o.inverse_stage = s.inverseStage;
         o.first_icon = static_cast<uint32_t>(c.icons.size());
         o.icon_count = static_cast<uint32_t>(s.icons.size());
+        o.has_delta_v = s.hasDeltaV ? 1 : 0;
+        o.dv_vac = s.dvVac;
+        o.dv_asl = s.dvAsl;
+        o.dv_actual = s.dvActual;
+        o.twr_vac = s.twrVac;
+        o.twr_asl = s.twrAsl;
+        o.twr_actual = s.twrActual;
+        o.start_mass = s.startMass;
+        o.end_mass = s.endMass;
+        o.burn_time = s.burnTime;
         c.stages.push_back(o);
         for (const ksp::ui::StagingIconState& i : s.icons) {
             kspcore_staging_icon k{};
@@ -170,6 +191,65 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
     c.staging.stages = c.stages.empty() ? nullptr : c.stages.data();
     c.staging.icon_count = static_cast<uint32_t>(c.icons.size());
     c.staging.icons = c.icons.empty() ? nullptr : c.icons.data();
+    c.staging.delta_v_ready = c.stagingData.deltaVReady ? 1 : 0;
+    c.staging.total_dv_vac = c.stagingData.totalDvVac;
+    c.staging.total_dv_asl = c.stagingData.totalDvAsl;
+    c.staging.total_dv_actual = c.stagingData.totalDvActual;
+    c.staging.total_burn_time = c.stagingData.totalBurnTime;
+
+    c.flight.valid = 1;
+    c.flight.throttle = h.status.throttle;
+    c.flight.g_force = h.status.gForce;
+    c.flight.sas_enabled = h.status.sas ? 1 : 0;
+    c.flight.rcs_enabled = h.status.rcs ? 1 : 0;
+    c.flight.sas_ui_visible = h.status.sasUiVisible ? 1 : 0;
+    c.flight.sas_mode = h.status.sasMode;
+    c.flight.sas_shown = h.status.sasShown;
+    c.flight.sas_usable = h.status.sasUsable;
+    c.flight.sas_lit = h.status.sasLit;
+
+    c.patchData = h.patches;
+    c.patchPoints.reserve(c.patchData.size());
+    for (const ksp::ui::PatchView& p : c.patchData) {
+        std::vector<double>& points = c.patchPoints.emplace_back();
+        for (const ksp::Vector3d& q : p.points) points.insert(points.end(), {q.x, q.y, q.z});
+        kspcore_patch_view o{};
+        o.struct_size = sizeof o;
+        o.index = p.index;
+        o.flight_plan = p.flightPlan ? 1 : 0;
+        o.visible = p.visible ? 1 : 0;
+        o.color_index = p.colorIndex;
+        o.reference_body_id = p.referenceBodyId;
+        o.next_body_id = p.nextBodyId;
+        o.start_transition = p.startTransition;
+        o.end_transition = p.endTransition;
+        o.relativity = static_cast<int32_t>(p.relativity);
+        o.start_ut = p.startUT;
+        o.end_ut = p.endUT;
+        o.point_count = static_cast<uint32_t>(p.points.size());
+        o.points = points.data();
+        Copy3(o.ap, p.ap);
+        Copy3(o.pe, p.pe);
+        Copy3(o.start, p.start);
+        Copy3(o.end, p.end);
+        Copy3(o.ref_body, p.refBody);
+        o.nodes_visible = (p.nodes.ap ? KSPCORE_PATCH_NODE_AP : 0) | (p.nodes.pe ? KSPCORE_PATCH_NODE_PE : 0) |
+                          (p.nodes.end ? KSPCORE_PATCH_NODE_END : 0) | (p.nodes.refBody ? KSPCORE_PATCH_NODE_REF_BODY : 0);
+        Copy(o.ap_caption, p.apCaption);
+        Copy(o.pe_caption, p.peCaption);
+        Copy(o.end_caption, p.endCaption);
+        Copy(o.ref_body_caption, p.refBodyCaption);
+        c.patches.push_back(o);
+    }
+    for (const ksp::ui::ManeuverView& m : h.maneuvers) {
+        kspcore_maneuver_view o{};
+        o.struct_size = sizeof o;
+        o.ut = m.ut;
+        Copy3(o.delta_v, m.deltaV);
+        o.burn_dv = m.burnDv;
+        o.time_to = m.timeTo;
+        c.maneuvers.push_back(o);
+    }
 
     c.resourceData = h.resources.resourceItems;
     for (const ksp::KSP::UI::Screens::ResourceItem& i : c.resourceData) {
@@ -284,6 +364,33 @@ uint32_t kspcore_view_resources(const kspcore_sim* sim, const kspcore_resource_r
         if (c == nullptr || c->resources.empty()) return 0u;
         if (out != nullptr) *out = c->resources.data();
         return static_cast<uint32_t>(c->resources.size());
+    });
+}
+
+const kspcore_flight_view* kspcore_view_flight(const kspcore_sim* sim) {
+    return Guard("kspcore_view_flight", static_cast<const kspcore_flight_view*>(nullptr), [&]() -> const kspcore_flight_view* {
+        const Cache* c = Read(sim, "kspcore_view_flight");
+        return c != nullptr ? &c->flight : nullptr;
+    });
+}
+
+uint32_t kspcore_view_patches(const kspcore_sim* sim, const kspcore_patch_view** out) {
+    return Guard("kspcore_view_patches", 0u, [&]() -> uint32_t {
+        if (out != nullptr) *out = nullptr;
+        const Cache* c = Read(sim, "kspcore_view_patches");
+        if (c == nullptr || c->patches.empty()) return 0u;
+        if (out != nullptr) *out = c->patches.data();
+        return static_cast<uint32_t>(c->patches.size());
+    });
+}
+
+uint32_t kspcore_view_maneuvers(const kspcore_sim* sim, const kspcore_maneuver_view** out) {
+    return Guard("kspcore_view_maneuvers", 0u, [&]() -> uint32_t {
+        if (out != nullptr) *out = nullptr;
+        const Cache* c = Read(sim, "kspcore_view_maneuvers");
+        if (c == nullptr || c->maneuvers.empty()) return 0u;
+        if (out != nullptr) *out = c->maneuvers.data();
+        return static_cast<uint32_t>(c->maneuvers.size());
     });
 }
 

@@ -11,9 +11,14 @@
 #include <vector>
 
 #include "ksp/ui/flight_hud.hpp"
+#include "ksp/ui/flight_panels.hpp"
 #include "ksp/ui/resource_display.hpp"
 #include "ksp/ui/screen_messages.hpp"
 #include "kspcore/kspcore_c.h"
+
+namespace ksp {
+class VesselDeltaV;
+}
 
 namespace ksp::ui {
 
@@ -36,13 +41,32 @@ struct StagingIconState {
 };
 struct StagingStageState {
     int inverseStage = 0;
+    bool hasDeltaV = false;
+    float dvVac = 0.0f, dvAsl = 0.0f, dvActual = 0.0f, twrVac = 0.0f, twrAsl = 0.0f, twrActual = 0.0f, startMass = 0.0f, endMass = 0.0f;
+    double burnTime = 0.0;
     std::vector<StagingIconState> icons;
 };
 struct StagingState {
     bool valid = false;
     int currentStage = 0;
     std::vector<StagingStageState> stages;
+    bool deltaVReady = false;
+    double totalDvVac = 0.0, totalDvAsl = 0.0, totalDvActual = 0.0, totalBurnTime = 0.0;
 };
+
+struct FlightStatus {
+    float throttle = 0.0f;
+    double gForce = 0.0;
+    bool sas = false, rcs = false, sasUiVisible = false;
+    int sasMode = 0;
+    uint32_t sasShown = 0, sasUsable = 0, sasLit = 0;
+};
+
+// the flight scene's objects the panels read that are no statics of their own (the game host sets and clears them)
+struct FlightSources {
+    VesselDeltaV* deltaV = nullptr;
+};
+FlightSources& Sources();
 
 struct HudState {
     const kspcore_snapshot_view* owner = nullptr;  // the sim's snapshot (its address identifies the game host)
@@ -52,6 +76,9 @@ struct HudState {
     ScreenMessages messages;
     std::vector<OrbitLine> orbits;
     StagingState staging;
+    FlightStatus status;
+    std::vector<PatchView> patches;
+    std::vector<ManeuverView> maneuvers;
     KSP::UI::Screens::ResourceDisplay resources;
     std::vector<uint64_t> resourceListKey;  // what CreateResourceList was last run for (ResourceDisplay.cs:251 isDirty)
     float lastRealTime = 0.0f;
