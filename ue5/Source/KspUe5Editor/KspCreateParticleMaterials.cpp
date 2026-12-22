@@ -7,6 +7,7 @@
 #include "Engine/Texture2D.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
@@ -16,7 +17,8 @@
 
 namespace
 {
-	bool Make(const TCHAR* Name, EBlendMode Blend, UTexture2D* White)
+	/** bSoft: the soft additive blend (One OneMinusSrcColor), approximated by a premultiplied composite with the colour's largest channel. */
+	bool Make(const TCHAR* Name, EBlendMode Blend, UTexture2D* White, bool bSoft = false)
 	{
 		UPackage* Package = CreatePackage(*(FString(TEXT("/Game/Ksp/Materials/")) + Name));
 		Package->FullyLoad();
@@ -43,7 +45,11 @@ namespace
 		Add(Code);
 		Code->OutputType = CMOT_Float4;
 		// the texture arrives linear: the product is made in gamma space as the game does, then taken back
-		Code->Code = TEXT("float4 C = saturate(2 * float4(V, VA) * Tint * float4(pow(max(T, 0), 1 / 2.2), TA)); return float4(pow(C.rgb, 2.2), C.a);");
+		// Gain: what a gamma value of 1 is in the scene's linear radiance (a white surface under the sun, SunLux / pi); 1 leaves it
+		Code->Code = bSoft
+			? TEXT("float4 C = saturate(2 * float4(V, VA) * Tint * float4(pow(max(T, 0), 1 / 2.2), TA)); C.rgb *= C.a;")
+			  TEXT(" return float4(pow(C.rgb, 2.2) * Gain, max(C.r, max(C.g, C.b)));")
+			: TEXT("float4 C = saturate(2 * float4(V, VA) * Tint * float4(pow(max(T, 0), 1 / 2.2), TA)); return float4(pow(C.rgb, 2.2) * Gain, C.a);");
 		Code->Inputs.Reset();
 		auto In = [Code](const TCHAR* Input, UMaterialExpression* E, int32 Pin)
 		{
@@ -56,6 +62,11 @@ namespace
 		In(TEXT("Tint"), Tint, 5);   // RGBA
 		In(TEXT("T"), Texture, 0);
 		In(TEXT("TA"), Texture, 4);
+		UMaterialExpressionScalarParameter* Gain = NewObject<UMaterialExpressionScalarParameter>(Material);
+		Add(Gain);
+		Gain->ParameterName = TEXT("Gain");
+		Gain->DefaultValue = 1.0f;
+		In(TEXT("Gain"), Gain, 0);
 
 		UMaterialEditorOnlyData* Out = Material->GetEditorOnlyData();
 		Out->EmissiveColor.Expression = Code;
@@ -79,5 +90,6 @@ bool KspParticleMaterials::Create(UTexture2D* White)
 {
 	const bool bAdditive = Make(TEXT("M_KspParticleAdditive"), BLEND_Additive, White);
 	const bool bAlpha = Make(TEXT("M_KspParticleAlpha"), BLEND_Translucent, White);
-	return bAdditive && bAlpha;
+	const bool bSoft = Make(TEXT("M_KspParticleAdditiveSoft"), BLEND_AlphaComposite, White, true);
+	return bAdditive && bAlpha && bSoft;
 }
