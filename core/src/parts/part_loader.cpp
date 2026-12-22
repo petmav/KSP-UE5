@@ -665,6 +665,7 @@ std::unique_ptr<AvailablePart> PartLoader::ParsePart(const GameDatabase& db, io:
             part.soundDefinitions.emplace_back(n, v.value);
         }
     }
+    part.fxScale = num2;
     if (part.fields.skinMaxTemp <= 0.0) part.fields.skinMaxTemp = part.fields.maxTemp;
     for (int l = 0; l < node.nodes().Count(); l++) {
         ConfigNode& cn = *node.nodes().Shared(l);

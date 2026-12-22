@@ -1,0 +1,2593 @@
+{
+ "SYNTHETIC": "made-up values from ue5/Tools/test_extract_fx_particles.py --write-fixture; NOT KSP particle data",
+ "missing": [],
+ "prefabs": {
+  "fx_anchorGround_dustRocks": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_anchorGround_dustRocks",
+     "particleSystem": {
+      "base": {
+       "burstCount": 1,
+       "rateOverTime": 35.0,
+       "startLifetimeMax": 2.5,
+       "startLifetimeMin": 1.5,
+       "startSizeMax": 0.75,
+       "startSizeMin": 0.25,
+       "velocityOverLifetime": [
+        0.0,
+        -1.0,
+        0.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 1,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 35.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.5,
+         "scalar": 2.5
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.25,
+         "scalar": 0.75
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.0
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 6,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_anchorground_dustrocks",
+    "file": "synthetic.assets",
+    "pathID": 4,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Cargo/GroundAnchor/groundAnchor.cfg"
+   ],
+   "sha256": "604710af62257a593ca76bb6efd9544db8d5ec24c3c97433bea2a9a9c64419b6"
+  },
+  "fx_drainValve": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_drainValve",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 45.0,
+       "startLifetimeMax": 3.0,
+       "startLifetimeMin": 1.0,
+       "startSizeMax": 2.0,
+       "startSizeMin": 0.5,
+       "velocityOverLifetime": [
+        0.0,
+        -1.5,
+        1.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 45.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.0,
+         "scalar": 3.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 2.0
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 1.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 71,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.5,
+      1.5,
+      1.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_drainvalve",
+    "file": "synthetic.assets",
+    "pathID": 69,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/FuelTank/drainTankFTE-1/ReleaseValve.cfg"
+   ],
+   "sha256": "821adf95e387c987613c6703a2d2c3c9514bd78ccf85c7456cd88a93d5c82117"
+  },
+  "fx_drainValve_solid": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_drainValve_solid",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 28.0,
+       "startLifetimeMax": 4.0,
+       "startLifetimeMin": 1.5,
+       "startSizeMax": 0.75,
+       "startSizeMin": 0.625,
+       "velocityOverLifetime": [
+        0.0,
+        -0.5,
+        0.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 28.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.5,
+         "scalar": 4.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.625,
+         "scalar": 0.75
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -0.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 74,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_drainvalve_solid",
+    "file": "synthetic.assets",
+    "pathID": 72,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/FuelTank/drainTankFTE-1/ReleaseValve.cfg"
+   ],
+   "sha256": "8d63e88f3f698b3f2f7ff6e7cda38574daaab65cd44a6004b5df76175fce54a6"
+  },
+  "fx_exhaustFlame_blue": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustFlame_blue",
+     "particleSystem": {
+      "base": {
+       "burstCount": 1,
+       "rateOverTime": 24.0,
+       "startLifetimeMax": 3.0,
+       "startLifetimeMin": 1.0,
+       "startSizeMax": 0.75,
+       "startSizeMin": 0.25,
+       "velocityOverLifetime": [
+        0.0,
+        -0.5,
+        0.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 1,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 24.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.0,
+         "scalar": 3.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.25,
+         "scalar": 0.75
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -0.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 44,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustflame_blue",
+    "file": "synthetic.assets",
+    "pathID": 42,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/liquidEngineAerospike/liquidEngineAerospike.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-N/liquidEngineLV-N.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T30/liquidEngineLV-T30.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T30_v2/liquidEngineLV-T30_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T45/liquidEngineLV-T45.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T45_v2/liquidEngineLV-T45_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineSkipper_v2/skipperLiquidEngine_v2.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineMainsail_v1/liquidEngineMainsail.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineSkipper_v1/skipperLiquidEngine.cfg"
+   ],
+   "sha256": "ac09dbfb0c87a0ae511ff4c2dde036edce6f553e659aa55a5272244efd142031"
+  },
+  "fx_exhaustFlame_blue_small": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustFlame_blue_small",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 23.0,
+       "startLifetimeMax": 3.0,
+       "startLifetimeMin": 1.5,
+       "startSizeMax": 1.25,
+       "startSizeMin": 0.625,
+       "velocityOverLifetime": [
+        0.0,
+        -1.0,
+        0.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 23.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.5,
+         "scalar": 3.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.625,
+         "scalar": 1.25
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.0
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 50,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustflame_blue_small",
+    "file": "synthetic.assets",
+    "pathID": 48,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/liquidEngineLV-909_v2/liquidEngineLV-909_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineMk55/liquidEngineMk55.cfg",
+    "Squad/Parts/Engine/liquidEnginePoodle_v2/liquidEnginePoodle_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineSSME/SSME.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineLV-909_v1/liquidEngineLV-909.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEnginePoodle_v1/liquidEnginePoodle.cfg"
+   ],
+   "sha256": "625237b60f83c745e278afb789893e6e511127cdee979c659501aa37f5ec38a6"
+  },
+  "fx_exhaustFlame_white": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustFlame_white",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 30.0,
+       "startLifetimeMax": 4.0,
+       "startLifetimeMin": 2.0,
+       "startSizeMax": 0.75,
+       "startSizeMin": 0.5,
+       "velocityOverLifetime": [
+        0.0,
+        -1.5,
+        0.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 30.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 2.0,
+         "scalar": 4.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 0.75
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 62,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustflame_white",
+    "file": "synthetic.assets",
+    "pathID": 60,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/solidBoosterS2-17/solidBoosterS2-17.cfg",
+    "Squad/Parts/Engine/solidBoosterS2-33/solidBoosterS2-33.cfg"
+   ],
+   "sha256": "4549e819fba28e58691cfcf452e87e69d017409b19703a7a18725619a3d4217e"
+  },
+  "fx_exhaustFlame_yellow": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustFlame_yellow",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 54.0,
+       "startLifetimeMax": 2.5,
+       "startLifetimeMin": 0.5,
+       "startSizeMax": 0.75,
+       "startSizeMin": 0.125,
+       "velocityOverLifetime": [
+        0.0,
+        -1.0,
+        0.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 54.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 2.5
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.125,
+         "scalar": 0.75
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.0
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 15,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustflame_yellow",
+    "file": "synthetic.assets",
+    "pathID": 13,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/Size1_SRBs/solidBoosterRT-10_v2.cfg",
+    "Squad/Parts/Engine/Size1_SRBs/solidBoosterRT-5_v2.cfg",
+    "Squad/Parts/Engine/solidBoosterBACC/solidBoosterBACC.cfg",
+    "Squad/zDeprecated/Parts/Engine/solidBoosterRT-10_v1/solidBoosterRT-10.cfg",
+    "Squad/zDeprecated/Parts/Engine/solidBoosterRT-5_v1/solidBoosterRT-5.cfg"
+   ],
+   "sha256": "41bdcb72467b7a71f38ab75392cde3c20f5b8e4a7e9ecfdfb2164fe09be7f139"
+  },
+  "fx_exhaustFlame_yellow_medium": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustFlame_yellow_medium",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 40.0,
+       "startLifetimeMax": 2.5,
+       "startLifetimeMin": 0.5,
+       "startSizeMax": 1.5,
+       "startSizeMin": 0.5,
+       "velocityOverLifetime": [
+        0.0,
+        -1.5,
+        0.5
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 40.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 2.5
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 1.5
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.5
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 53,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustflame_yellow_medium",
+    "file": "synthetic.assets",
+    "pathID": 51,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/liquidEngineMainsail_v2/liquidEngineMainsail_v2.cfg"
+   ],
+   "sha256": "54191d7f05166540a46c700b16717fb5b7bd7a165a1e7ebbb8aa0afc8cb86489"
+  },
+  "fx_exhaustFlame_yellow_mini": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustFlame_yellow_mini",
+     "particleSystem": {
+      "base": {
+       "burstCount": 1,
+       "rateOverTime": 27.0,
+       "startLifetimeMax": 2.5,
+       "startLifetimeMin": 1.5,
+       "startSizeMax": 2.0,
+       "startSizeMin": 0.625,
+       "velocityOverLifetime": [
+        0.0,
+        -1.5,
+        1.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 1,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 27.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.5,
+         "scalar": 2.5
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.625,
+         "scalar": 2.0
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 1.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 56,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustflame_yellow_mini",
+    "file": "synthetic.assets",
+    "pathID": 54,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/liquidEngineMainsail_v2/liquidEngineMainsail_v2.cfg"
+   ],
+   "sha256": "199042a6979dda1ffbf215e98a6af1e108c6e713ba31aad698ce8c130964667f"
+  },
+  "fx_exhaustFlame_yellow_thin": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustFlame_yellow_thin",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 35.0,
+       "startLifetimeMax": 3.0,
+       "startLifetimeMin": 1.0,
+       "startSizeMax": 1.0,
+       "startSizeMin": 0.625,
+       "velocityOverLifetime": [
+        0.0,
+        -1.5,
+        0.5
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 35.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.0,
+         "scalar": 3.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.625,
+         "scalar": 1.0
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.5
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 24,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustflame_yellow_thin",
+    "file": "synthetic.assets",
+    "pathID": 22,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/SolidBoostersF/SolidBoosterF3S0.cfg",
+    "Squad/Parts/Engine/SolidBoostersF/SolidBoosterFM1.cfg"
+   ],
+   "sha256": "ba12f962bbd38e9f0e9308f040ce0335d6a7ce4def4d604e4a7a1e02091a8500"
+  },
+  "fx_exhaustFlame_yellow_tiny": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustFlame_yellow_tiny",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 37.0,
+       "startLifetimeMax": 2.5,
+       "startLifetimeMin": 2.0,
+       "startSizeMax": 0.75,
+       "startSizeMin": 0.375,
+       "velocityOverLifetime": [
+        0.0,
+        -1.0,
+        0.0
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 37.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 2.0,
+         "scalar": 2.5
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.375,
+         "scalar": 0.75
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.0
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 68,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustflame_yellow_tiny",
+    "file": "synthetic.assets",
+    "pathID": 66,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/solidBoosterSep/solidBoosterSep.cfg"
+   ],
+   "sha256": "7f48b144cae5d2b7902fd59ef701515061b5e28a9f2b24bb54d0c1bb17ca13d0"
+  },
+  "fx_exhaustFlame_yellow_tiny_Z": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustFlame_yellow_tiny_Z",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 44.0,
+       "startLifetimeMax": 4.0,
+       "startLifetimeMin": 1.5,
+       "startSizeMax": 1.5,
+       "startSizeMin": 0.25,
+       "velocityOverLifetime": [
+        0.0,
+        -1.0,
+        0.75
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 44.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.5,
+         "scalar": 4.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.25,
+         "scalar": 1.5
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.0
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.75
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 41,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustflame_yellow_tiny_z",
+    "file": "synthetic.assets",
+    "pathID": 39,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/liquidEngine24-77/liquidEngine24-77.cfg",
+    "Squad/Parts/Engine/liquidEngine24-77_v2/liquidEngine24-77_v2.cfg",
+    "Squad/Parts/Engine/liquidEngine48-7S_v2/liquidEngine48-7S_v2.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngine48-7S_v1/liquidEngine48-7S.cfg"
+   ],
+   "sha256": "df2d5849bbfe4f085b9256e8bf5a79e0641ca8cceebd52209a3869c9369048c7"
+  },
+  "fx_exhaustLight_blue": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "Light"
+     ],
+     "light": {
+      "data": {
+       "m_Intensity": 1.75,
+       "m_Range": 10.0
+      },
+      "intensity": 1.75,
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 47,
+       "type": "synthetic"
+      }
+     },
+     "name": "fx_exhaustLight_blue",
+     "particleSystem": null,
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.5,
+      1.5,
+      1.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustlight_blue",
+    "file": "synthetic.assets",
+    "pathID": 45,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/liquidEngineAerospike/liquidEngineAerospike.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-909_v2/liquidEngineLV-909_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-N/liquidEngineLV-N.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T30/liquidEngineLV-T30.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T30_v2/liquidEngineLV-T30_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T45/liquidEngineLV-T45.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T45_v2/liquidEngineLV-T45_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineMainsail_v2/liquidEngineMainsail_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineMk55/liquidEngineMk55.cfg",
+    "Squad/Parts/Engine/liquidEnginePoodle_v2/liquidEnginePoodle_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineSkipper_v2/skipperLiquidEngine_v2.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineLV-909_v1/liquidEngineLV-909.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineMainsail_v1/liquidEngineMainsail.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEnginePoodle_v1/liquidEnginePoodle.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineSkipper_v1/skipperLiquidEngine.cfg"
+   ],
+   "sha256": "123283aa3ec50d729b43fdafac5523ad7cebd618a1ddc09bc506b8d4b8e0bc64"
+  },
+  "fx_exhaustSparks_flameout_2": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustSparks_flameout_2",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 54.0,
+       "startLifetimeMax": 4.0,
+       "startLifetimeMin": 1.0,
+       "startSizeMax": 1.25,
+       "startSizeMin": 0.375,
+       "velocityOverLifetime": [
+        0.0,
+        -0.5,
+        1.0
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 54.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.0,
+         "scalar": 4.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.375,
+         "scalar": 1.25
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -0.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 1.0
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 12,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.5,
+      1.5,
+      1.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustsparks_flameout_2",
+    "file": "synthetic.assets",
+    "pathID": 10,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/MassiveSRB/part.cfg",
+    "Squad/Parts/Engine/OMSEngine/omsEngine.cfg",
+    "Squad/Parts/Engine/Size2LFB/part.cfg",
+    "Squad/Parts/Engine/Size2LFB_v2/part.cfg",
+    "Squad/Parts/Engine/Size3AdvancedEngine/part.cfg",
+    "Squad/Parts/Engine/Size3EngineCluster/part.cfg",
+    "Squad/Parts/Engine/jetEngines/jetEngineAfterburning.cfg",
+    "Squad/Parts/Engine/jetEngines/jetEngineBasic.cfg",
+    "Squad/Parts/Engine/jetEngines/jetEngineBig.cfg",
+    "Squad/Parts/Engine/jetEngines/jetEngineTurbo.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-1_v2/liquidEngineLV-1R _v2.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-1_v2/liquidEngineLV-1_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineSSME/SSME.cfg",
+    "Squad/Parts/Engine/miniJet/SmallJetEngine.cfg",
+    "Squad/Parts/Engine/rapierEngine/rapierEngine.cfg",
+    "Squad/zDeprecated/Parts/Engine/OMSEngine_v1/omsEngine.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineLV-1R_v1/liquidEngineLV-1R.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineLV-1_v1/liquidEngineLV-1.cfg"
+   ],
+   "sha256": "0d389e564b30bb71869fe7989767d3d3c108d5d89016e8996a5290f1e51d894f"
+  },
+  "fx_exhaustSparks_yellow": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_exhaustSparks_yellow",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 39.0,
+       "startLifetimeMax": 4.0,
+       "startLifetimeMin": 1.0,
+       "startSizeMax": 1.25,
+       "startSizeMin": 0.25,
+       "velocityOverLifetime": [
+        0.0,
+        -1.5,
+        1.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 39.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.0,
+         "scalar": 4.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.25,
+         "scalar": 1.25
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 1.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 18,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_exhaustsparks_yellow",
+    "file": "synthetic.assets",
+    "pathID": 16,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/Size1_SRBs/solidBoosterRT-10_v2.cfg",
+    "Squad/Parts/Engine/Size1_SRBs/solidBoosterRT-5_v2.cfg",
+    "Squad/Parts/Engine/SolidBoostersF/SolidBoosterF3S0.cfg",
+    "Squad/Parts/Engine/SolidBoostersF/SolidBoosterFM1.cfg",
+    "Squad/Parts/Engine/solidBoosterBACC/solidBoosterBACC.cfg",
+    "Squad/Parts/Engine/solidBoosterS2-17/solidBoosterS2-17.cfg",
+    "Squad/Parts/Engine/solidBoosterS2-33/solidBoosterS2-33.cfg",
+    "Squad/zDeprecated/Parts/Engine/solidBoosterRT-10_v1/solidBoosterRT-10.cfg",
+    "Squad/zDeprecated/Parts/Engine/solidBoosterRT-5_v1/solidBoosterRT-5.cfg"
+   ],
+   "sha256": "30c0667d993cbd2eece96cdb0f03e8bd2fed63949f924fd9bad6b97116dae579"
+  },
+  "fx_gasBurst_white": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_gasBurst_white",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 55.0,
+       "startLifetimeMax": 3.5,
+       "startLifetimeMin": 0.5,
+       "startSizeMax": 1.75,
+       "startSizeMin": 0.625,
+       "velocityOverLifetime": [
+        0.0,
+        -1.5,
+        1.0
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 55.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 3.5
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.625,
+         "scalar": 1.75
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 1.0
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 3,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.5,
+      1.5,
+      1.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_gasburst_white",
+    "file": "synthetic.assets",
+    "pathID": 1,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Aero/HeatShield/HeatShield2.cfg",
+    "Squad/Parts/Aero/HeatShield/HeatShield3.cfg",
+    "Squad/Parts/Aero/InflatableHeatShield/HeatShield.cfg",
+    "Squad/Parts/Aero/fairings/fairingSize1.cfg",
+    "Squad/Parts/Aero/fairings/fairingSize2.cfg",
+    "Squad/Parts/Aero/fairings/fairingSize3.cfg",
+    "Squad/Parts/Coupling/Decoupler_0.cfg",
+    "Squad/Parts/Coupling/Decoupler_1.cfg",
+    "Squad/Parts/Coupling/Decoupler_2.cfg",
+    "Squad/Parts/Coupling/Decoupler_3.cfg",
+    "Squad/Parts/Coupling/Separator_0.cfg",
+    "Squad/Parts/Coupling/Separator_1.cfg",
+    "Squad/Parts/Coupling/Separator_2.cfg",
+    "Squad/Parts/Coupling/Separator_3.cfg",
+    "Squad/Parts/Structural/structuralPylons/smallHardpoint.cfg",
+    "Squad/Parts/Structural/structuralPylons/structuralPylon.cfg",
+    "Squad/Parts/Utility/decouplerRadialHDM/decouplerRadialHDM.cfg",
+    "Squad/Parts/Utility/decouplerRadialTT-38K/decouplerRadialTT-38K.cfg",
+    "Squad/Parts/Utility/decouplerRadialTT-70/decouplerRadialTT-70.cfg",
+    "Squad/Parts/Utility/launchClamp1/launchClamp1.cfg",
+    "Squad/zDeprecated/Parts/Structural/Size3Decoupler/part.cfg",
+    "Squad/zDeprecated/Parts/Utility/decouplerSeparatorTR-18D/decouplerSeparatorTR-18D.cfg",
+    "Squad/zDeprecated/Parts/Utility/decouplerSeparatorTR-XL/decouplerSeparatorTR-XL.cfg",
+    "Squad/zDeprecated/Parts/Utility/decouplerStack2m/decouplerStack2m.cfg",
+    "Squad/zDeprecated/Parts/Utility/decouplerStackTR-18A/decouplerStackTR-18A.cfg"
+   ],
+   "sha256": "d63899e66fd9d7e78544520170023590c5950022f0be8c5bfc68b5195b1d2a26"
+  },
+  "fx_smokeTrail_aeroSpike": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_smokeTrail_aeroSpike",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 23.0,
+       "startLifetimeMax": 2.5,
+       "startLifetimeMin": 0.5,
+       "startSizeMax": 1.75,
+       "startSizeMin": 0.25,
+       "velocityOverLifetime": [
+        0.0,
+        -0.0,
+        0.75
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 23.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 2.5
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.25,
+         "scalar": 1.75
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -0.0
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.75
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 59,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.5,
+      1.5,
+      1.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_smoketrail_aerospike",
+    "file": "synthetic.assets",
+    "pathID": 57,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/rapierEngine/rapierEngine.cfg"
+   ],
+   "sha256": "5044f3c47830180cc7869039fd58a2b86279ec342889a175c3409f31adf6f9a9"
+  },
+  "fx_smokeTrail_large": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_smokeTrail_large",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 59.0,
+       "startLifetimeMax": 2.5,
+       "startLifetimeMin": 2.0,
+       "startSizeMax": 2.25,
+       "startSizeMin": 0.25,
+       "velocityOverLifetime": [
+        0.0,
+        -1.5,
+        1.0
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 59.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 2.0,
+         "scalar": 2.5
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.25,
+         "scalar": 2.25
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 1.0
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 65,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.5,
+      1.5,
+      1.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_smoketrail_large",
+    "file": "synthetic.assets",
+    "pathID": 63,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/solidBoosterS2-17/solidBoosterS2-17.cfg",
+    "Squad/Parts/Engine/solidBoosterS2-33/solidBoosterS2-33.cfg"
+   ],
+   "sha256": "b7ffa05b1ba552768d14cdddb10b178f95dbf1ee1022ea9461968bab5ffdaedd"
+  },
+  "fx_smokeTrail_light": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform"
+     ],
+     "light": null,
+     "name": "fx_smokeTrail_light",
+     "particleSystem": null,
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "scripts": []
+    },
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "puff",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 52.0,
+       "startLifetimeMax": 4.0,
+       "startLifetimeMin": 0.5,
+       "startSizeMax": 1.0,
+       "startSizeMin": 0.375,
+       "velocityOverLifetime": [
+        0.0,
+        -0.0,
+        0.5
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 52.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 4.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.375,
+         "scalar": 1.0
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -0.0
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.5
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 32,
+       "type": "synthetic"
+      }
+     },
+     "path": "puff",
+     "position": [
+      0.0,
+      0.25,
+      0.5
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.6,
+      0.8
+     ],
+     "scale": [
+      2.0,
+      2.0,
+      2.0
+     ],
+     "scripts": []
+    },
+    {
+     "active": false,
+     "activeSelf": false,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "off",
+     "particleSystem": {
+      "base": {
+       "burstCount": 1,
+       "rateOverTime": 48.0,
+       "startLifetimeMax": 3.0,
+       "startLifetimeMin": 0.5,
+       "startSizeMax": 2.25,
+       "startSizeMin": 0.375,
+       "velocityOverLifetime": [
+        0.0,
+        -1.5,
+        0.75
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 1,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 48.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 3.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.375,
+         "scalar": 2.25
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.75
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 35,
+       "type": "synthetic"
+      }
+     },
+     "path": "off",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "scripts": []
+    },
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "core",
+     "particleSystem": {
+      "base": {
+       "burstCount": 1,
+       "rateOverTime": 32.0,
+       "startLifetimeMax": 4.0,
+       "startLifetimeMin": 2.0,
+       "startSizeMax": 1.75,
+       "startSizeMin": 0.375,
+       "velocityOverLifetime": [
+        0.0,
+        -1.0,
+        0.0
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 1,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 32.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 2.0,
+         "scalar": 4.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.375,
+         "scalar": 1.75
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.0
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 38,
+       "type": "synthetic"
+      }
+     },
+     "path": "core",
+     "position": [
+      0.125,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_smoketrail_light",
+    "file": "synthetic.assets",
+    "pathID": 28,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/jetEngines/jetEngineAfterburning.cfg",
+    "Squad/Parts/Engine/jetEngines/jetEngineBasic.cfg",
+    "Squad/Parts/Engine/jetEngines/jetEngineBig.cfg",
+    "Squad/Parts/Engine/jetEngines/jetEngineTurbo.cfg",
+    "Squad/Parts/Engine/liquidEngineAerospike/liquidEngineAerospike.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-909_v2/liquidEngineLV-909_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-N/liquidEngineLV-N.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T30/liquidEngineLV-T30.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T30_v2/liquidEngineLV-T30_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T45/liquidEngineLV-T45.cfg",
+    "Squad/Parts/Engine/liquidEngineLV-T45_v2/liquidEngineLV-T45_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineMainsail_v2/liquidEngineMainsail_v2.cfg",
+    "Squad/Parts/Engine/liquidEnginePoodle_v2/liquidEnginePoodle_v2.cfg",
+    "Squad/Parts/Engine/liquidEngineSSME/SSME.cfg",
+    "Squad/Parts/Engine/liquidEngineSkipper_v2/skipperLiquidEngine_v2.cfg",
+    "Squad/Parts/Engine/miniJet/SmallJetEngine.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineLV-909_v1/liquidEngineLV-909.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineMainsail_v1/liquidEngineMainsail.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEnginePoodle_v1/liquidEnginePoodle.cfg",
+    "Squad/zDeprecated/Parts/Engine/liquidEngineSkipper_v1/skipperLiquidEngine.cfg"
+   ],
+   "sha256": "b91b3668a03946006a6bc8b05ed1ab76a36cb8ec1d365bcbea0aa2ac86824236"
+  },
+  "fx_smokeTrail_medium": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_smokeTrail_medium",
+     "particleSystem": {
+      "base": {
+       "burstCount": 0,
+       "rateOverTime": 54.0,
+       "startLifetimeMax": 3.0,
+       "startLifetimeMin": 1.5,
+       "startSizeMax": 1.0,
+       "startSizeMin": 0.5,
+       "velocityOverLifetime": [
+        0.0,
+        -0.5,
+        1.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 0,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 54.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.5,
+         "scalar": 3.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 1.0
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -0.5
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 1.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 21,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.5,
+      1.5,
+      1.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_smoketrail_medium",
+    "file": "synthetic.assets",
+    "pathID": 19,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/Size1_SRBs/solidBoosterRT-10_v2.cfg",
+    "Squad/Parts/Engine/Size1_SRBs/solidBoosterRT-5_v2.cfg",
+    "Squad/Parts/Engine/solidBoosterBACC/solidBoosterBACC.cfg",
+    "Squad/zDeprecated/Parts/Engine/solidBoosterRT-10_v1/solidBoosterRT-10.cfg",
+    "Squad/zDeprecated/Parts/Engine/solidBoosterRT-5_v1/solidBoosterRT-5.cfg"
+   ],
+   "sha256": "e3b34052156bd1801b483c4fd54badc6771bb11a3cc07b1b8da787b7a86ca60e"
+  },
+  "fx_smokeTrail_medium_thin": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_smokeTrail_medium_thin",
+     "particleSystem": {
+      "base": {
+       "burstCount": 1,
+       "rateOverTime": 55.0,
+       "startLifetimeMax": 2.5,
+       "startLifetimeMin": 1.0,
+       "startSizeMax": 1.25,
+       "startSizeMin": 0.5,
+       "velocityOverLifetime": [
+        0.0,
+        -0.0,
+        0.0
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 1,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 55.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 1.0,
+         "scalar": 2.5
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.5,
+         "scalar": 1.25
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -0.0
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 27,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.5,
+      1.5,
+      1.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_smoketrail_medium_thin",
+    "file": "synthetic.assets",
+    "pathID": 25,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/SolidBoostersF/SolidBoosterF3S0.cfg",
+    "Squad/Parts/Engine/SolidBoostersF/SolidBoosterFM1.cfg"
+   ],
+   "sha256": "0c658b3f2e1bf78180b005721e9b8b2354ab0a31303b84bf3004a802f99c462d"
+  },
+  "fx_smokeTrail_veryLarge": {
+   "objects": [
+    {
+     "active": true,
+     "activeSelf": true,
+     "components": [
+      "Transform",
+      "ParticleSystem"
+     ],
+     "light": null,
+     "name": "fx_smokeTrail_veryLarge",
+     "particleSystem": {
+      "base": {
+       "burstCount": 1,
+       "rateOverTime": 47.0,
+       "startLifetimeMax": 3.0,
+       "startLifetimeMin": 2.0,
+       "startSizeMax": 1.0,
+       "startSizeMin": 0.375,
+       "velocityOverLifetime": [
+        0.0,
+        -1.0,
+        0.25
+       ]
+      },
+      "data": {
+       "EmissionModule": {
+        "m_BurstCount": 1,
+        "rateOverTime": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 47.0
+        }
+       },
+       "InitialModule": {
+        "startLifetime": {
+         "minMaxState": 3,
+         "minScalar": 2.0,
+         "scalar": 3.0
+        },
+        "startSize": {
+         "minMaxState": 3,
+         "minScalar": 0.375,
+         "scalar": 1.0
+        }
+       },
+       "SyntheticNote": "made up by test_extract_fx_particles.py",
+       "VelocityModule": {
+        "x": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.0
+        },
+        "y": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": -1.0
+        },
+        "z": {
+         "minMaxState": 0,
+         "minScalar": 0.0,
+         "scalar": 0.25
+        }
+       }
+      },
+      "origin": {
+       "file": "synthetic.assets",
+       "pathID": 9,
+       "type": "synthetic"
+      }
+     },
+     "path": "",
+     "position": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "renderer": null,
+     "rotation": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1.5,
+      1.5,
+      1.5
+     ],
+     "scripts": []
+    }
+   ],
+   "origin": {
+    "containerPath": "effects/fx_smoketrail_verylarge",
+    "file": "synthetic.assets",
+    "pathID": 7,
+    "route": "synthetic",
+    "type": "synthetic"
+   },
+   "requestedBy": [
+    "Squad/Parts/Engine/MassiveSRB/part.cfg",
+    "Squad/Parts/Engine/Size2LFB/part.cfg",
+    "Squad/Parts/Engine/Size2LFB_v2/part.cfg",
+    "Squad/Parts/Engine/Size3AdvancedEngine/part.cfg",
+    "Squad/Parts/Engine/Size3EngineCluster/part.cfg"
+   ],
+   "sha256": "ab529b887b79d43f0c2bfe056b1d65c456dce3341b386b86bf2ae6c58f71cf70"
+  }
+ },
+ "requested": [
+  "fx_anchorGround_dustRocks",
+  "fx_drainValve",
+  "fx_drainValve_solid",
+  "fx_exhaustFlame_blue",
+  "fx_exhaustFlame_blue_small",
+  "fx_exhaustFlame_white",
+  "fx_exhaustFlame_yellow",
+  "fx_exhaustFlame_yellow_medium",
+  "fx_exhaustFlame_yellow_mini",
+  "fx_exhaustFlame_yellow_thin",
+  "fx_exhaustFlame_yellow_tiny",
+  "fx_exhaustFlame_yellow_tiny_Z",
+  "fx_exhaustLight_blue",
+  "fx_exhaustSparks_flameout_2",
+  "fx_exhaustSparks_yellow",
+  "fx_gasBurst_white",
+  "fx_smokeTrail_aeroSpike",
+  "fx_smokeTrail_large",
+  "fx_smokeTrail_light",
+  "fx_smokeTrail_medium",
+  "fx_smokeTrail_medium_thin",
+  "fx_smokeTrail_veryLarge"
+ ],
+ "schema": "ksp-ue5-fx/1",
+ "tool": "ue5/Tools/extract_fx_particles.py"
+}

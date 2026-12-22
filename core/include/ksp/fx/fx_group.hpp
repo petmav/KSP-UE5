@@ -13,17 +13,43 @@
 #include <vector>
 
 #include "ksp/fx/effects.hpp"
+#include "ksp/unity/quaternion.hpp"
 
 namespace ksp {
 
-struct FXParticleSystem {
+// WP-UE-16c: what a particle system and a light of a `fx_*` prefab have in common: the GameObject. One object per `fx_*` line (PartLoader.cs:826),
+// shared by every group the line names. Position / rotation / scale are the object's local values under its parent: the part transform, the
+// thrust transform AutoPlaceFXGroup / ModuleRCS.SetupFX put it under (`parentTransform`, `parentIndex`), or nothing (`detached`: a clone
+// Instantiate left at the scene root). A child object of a prefab hangs under the prefab's root object (`holder`) until it is cloned or moved.
+struct FXObject {
+    uint32_t id = 0;       // stable: assigned when the object is instantiated
+    std::string prefab;    // Resources "Effects/<prefab>"
+    std::string path;      // child names from the prefab's root object, "" = the root object
+    bool resolved = true;  // false: the prefab's data is not available (no value of it is meaningful)
+    Vector3f position{};
+    Quaternionf rotation = Quaternionf::identity();
+    Vector3f scale{1.0f, 1.0f, 1.0f};
+    bool hasHolder = false;
+    Vector3f holderPosition{};
+    Quaternionf holderRotation = Quaternionf::identity();
+    Vector3f holderScale{1.0f, 1.0f, 1.0f};
+    bool keepPos = false;    // the name carries "(Keep Pos)"
+    bool detached = false;   // no parent: not on the part
+    bool placed = false;     // moved under a thrust transform
+    bool destroyed = false;  // Object.Destroy (SetupFXGroups' originals)
+    std::string parentTransform;
+    int parentIndex = -1;
+    float power = 0.0f;      // of the group whose SetPower / SetPowerLatch last wrote the object
+};
+struct FXParticleSystem : FXObject {
     bool playing = false;
     // main.startSize / main.startLifetime as MinMaxCurve constants (constantMin / constantMax); `mode` is TwoConstants after SetPower
     float startSizeMin = 0.0f, startSizeMax = 0.0f, startLifetimeMin = 0.0f, startLifetimeMax = 0.0f;
     bool twoConstants = false;
     int playCount = 0;  // Play() calls (Burst / setActive)
+    bool sizesWritten = false;  // SetPower / SetPowerLatch have written startSize / startLifetime
 };
-struct FXLight {
+struct FXLight : FXObject {
     bool enabled = true;
     float intensity = 1.0f;
 };
@@ -43,18 +69,20 @@ struct FXGroupState {
 
 // Seams of the legacy group construction (PartLoader.cs:826 `fx_*` lines instantiate Resources "Effects/<name>" prefabs)
 struct FXGroupEnvironment {
-    // the ParticleSystems / Lights of the prefab `Effects/<fxName>` (unset: one ParticleSystem with zero constants, no light)
+    // the ParticleSystems / Lights a `fx_*` line adds from the prefab `Effects/<fxName>` (PartLoader.cs:826: the root object's ParticleSystem,
+    // else the children's, else the root object's Light). Unset: one unresolved ParticleSystem.
     static inline std::function<std::vector<FXParticleSystem>(const std::string& fxName)> fxPrefabParticleSystems;
     static inline std::function<std::vector<FXLight>(const std::string& fxName)> fxPrefabLights;
     // UnityEngine.Random.Range(min, max) of `audio.time = Random.Range(0f, audio.clip.length)` (unset: the global UnityRandom)
     static inline std::function<float(float, float)> randomRange;
+    static inline uint32_t nextObjectId = 1;
 };
 
 // FXGroup.cs:8
 class FXGroup {
 public:
-    std::vector<FXParticleSystem> fxEmittersNewSystem;  // :10
-    std::vector<FXLight> lights;                        // :12
+    std::vector<std::shared_ptr<FXParticleSystem>> fxEmittersNewSystem;  // :10
+    std::vector<std::shared_ptr<FXLight>> lights;                        // :12
     std::string sfx;                                    // :14 (AudioClip name, empty = null)
     AudioSourceState* audio = nullptr;                  // :16 (null = no AudioSource)
     std::string name;                                   // :34

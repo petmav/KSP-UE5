@@ -34,7 +34,9 @@ public:
     FxHost(const FxHost&) = delete;
     FxHost& operator=(const FxHost&) = delete;
 
-    void BeginParts(Vessel& v);       // Part.Start before the modules' OnStart: the part's AudioSource, fxGroups[i].begin
+    // the game's particle prefabs under <extractionRoot>/fx when they were extracted (ksp/fx/fx_prefab_data.hpp); before the first part
+    void LoadPrefabData(const std::string& extractionRoot);
+    void BeginParts(Vessel& v);       // Part.Start after the modules' OnStart: the part's AudioSource, fxGroups[i].begin
     void InitializeParts(Vessel& v);  // Part.Start's end: InitializeEffects
     void Update(float deltaTime, float unscaledDeltaTime);  // every loaded part: parts not seen yet start first
     // the view of this frame (drains the parts' one-shot events)
@@ -80,6 +82,8 @@ private:
     std::vector<kspcore_fx_emitter> emitters_;
     std::vector<kspcore_fx_audio> audio_;
     std::vector<kspcore_fx_event> events_;
+    std::vector<kspcore_fx_legacy> legacy_;
+    void CollectLegacy(Part& part, Hosted& h);
     std::deque<std::string> text_;
     kspcore_fx_view view_{};
 };
