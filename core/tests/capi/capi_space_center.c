@@ -249,6 +249,38 @@ static void check_nodes(const char* tag) {
     CHECK(n == 63 && bad == 0);
 }
 
+/* RDArchivesController over two SYNTHETIC subjects: data = scv * sbv / dsc, value = sci / cap, science = sci (gain multiplier 1) */
+static void archive(void) {
+    static const char* subjects =
+        "Science\n{\nid = crewReport@KerbinSrfLandedLaunchPad\ntitle = x\ndsc = 1\nscv = 0.5\nsbv = 0.5\nsci = 1.5\ncap = 5\n}\n"
+        "Science\n{\nid = evaReport@MunSrfLandedMidlands\ntitle = y\ndsc = 1\nscv = 1\nsbv = 4\nsci = 3\ncap = 4\n}\n";
+    const kspcore_rd_archive* a;
+    char* at;
+    career_state("0", "", "0");
+    at = strstr(work_save, "name = ResearchAndDevelopment");
+    CHECK(at != NULL);
+    at = strstr(at, "Tech");
+    CHECK(at != NULL);
+    snprintf(edit_buffer, sizeof edit_buffer, "%.*s%s%s", (int)(at - work_save), work_save, subjects, at);
+    strcpy(work_save, edit_buffer);
+    write_save();
+    reload();
+    a = kspcore_sc_rd_archive(sim, NULL, NULL, NULL, NULL, 0, 1); /* by title */
+    /* the titles are rebuilt from the ids when the save loads: "Crew Report ..." sorts before "EVA Report ..." */
+    CHECK(a->total == 2 && a->count == 2 && strncmp(a->reports[0].title, "Crew Report", 11) == 0);
+    CHECK(a->reports[0].data == 0.25f && a->reports[0].value == 0.3f && a->reports[0].science == 1.5f);
+    CHECK(a->reports[1].data == 4.0f && a->reports[1].value == 0.75f && a->reports[1].science == 3.0f);
+    a = kspcore_sc_rd_archive(sim, NULL, NULL, NULL, NULL, 1, 0); /* by data, descending */
+    CHECK(a->reports[0].data == 4.0f);
+    a = kspcore_sc_rd_archive(sim, NULL, NULL, NULL, NULL, 3, 1); /* by science, ascending */
+    CHECK(a->reports[0].data == 0.25f);
+    a = kspcore_sc_rd_archive(sim, "Mun", NULL, NULL, NULL, 0, 1);
+    CHECK(a->total == 2 && a->count == 1 && strcmp(a->reports[0].id, "evaReport@MunSrfLandedMidlands") == 0);
+    a = kspcore_sc_rd_archive(sim, NULL, "crewReport", NULL, NULL, 0, 1);
+    CHECK(a->count == 1 && a->reports[0].data == 0.25f);
+    printf("R&D archive: 2 synthetic subjects, sorted and filtered\n");
+}
+
 static void rnd_screen(void) {
     const row* over = expected("over_limit", NULL);
     const row* first = expected("first_part", NULL);
@@ -315,6 +347,7 @@ static void rnd_screen(void) {
         CHECK(a != NULL && a->total == 0 && a->count == 0);
         printf("R&D archive (new career): %s\n", a->found_text);
     }
+    archive();
 }
 
 /* ---- Astronaut Complex ------------------------------------------------------------------------------------------------------- */
