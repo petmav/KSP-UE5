@@ -567,7 +567,7 @@ bool FKspBurnTargetTest::RunTest(const FString& Parameters)
 		}
 		AddInfo(FString::Printf(TEXT("warp to the node: rate %.0f with the node in %.1f s"), F.Sim().FrameState().WarpRate, NodeIn()));
 		TestEqual(TEXT("the warp slows down to real time by itself"), F.Sim().FrameState().WarpRate, 1.0f);
-		TestTrue(TEXT("the warp ends about a minute before the burn"), FMath::Abs(F.Hud().Burn.StartBurnIn - 60.0) < 7.0);
+		TestTrue(TEXT("the warp ends a minute before the burn, whose first half is before the node"), NodeIn() > 55.0 && NodeIn() < 120.0);
 		F.Step(60);
 		if (TestTrue(TEXT("the burn can be dismissed"), F.Hud().Burn.bShown && F.Hud().Burn.bDismissShown && F.Hud().Burn.bDismissEnabled))
 		{

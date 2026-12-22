@@ -694,14 +694,11 @@ Gates (this branch, merged with main 67c8cc0e; core rebuilt):
 Only by eye, in the pictures of `-Render` (kept in `ue5/Saved`, they show game textures): the look of the burn panel, filter bar and part window, that the
 glowing filter sprite `_1` means "on", and the AN / DN sprites. The labels of stage ticks that lie close together overlap. No picture was compared with the game.
 
-### Core fault found (not edited here)
+### Core fault found, fixed by WP-UE-14c
 
-**"Warp to" never slows down by itself.** The host calls `tw.Update()` and `tw.FixedUpdate()` (`core/src/host/game_host.cpp:1577`, `:1500`) but
-never `ResumeAfterUpdate()` / `ResumeAfterFixedUpdate()`, which run the rest of KSP's autoWarpTo (`time_warp.cpp:678`, `:687`; the protocol is in
-`time_warp.hpp:4-7`). In a hosted flight the button starts the warp at 5x, and it still runs at 5x with the node in 15.2 s, where KSP stops 60 s before
-the start of the burn (NavBallBurnVector.cs:620). By the code the "TimeWarpTo" lock on most controls (`WARPTO_LOCK`, TimeWarp.cs:752) stays on
-meanwhile; the `/` key ends the warp. `FlightScreen.BurnAndTarget` prints a warning while
-this is so, and checks the end before the node once it is fixed. (Before #91 no warp started in orbit at all: `pqsController` was not set.)
+"Warp to" started the warp and never slowed down: the host did not resume KSP's autoWarpTo coroutine. Fixed in the host (`core/STATUS.md`,
+WP-UE-14c); `FlightScreen.BurnAndTarget` now requires that the warp ends by itself a minute before the burn. (Before #91 no warp started in
+orbit at all: `pqsController` was not set.)
 
 ### ABI gaps
 
@@ -887,3 +884,52 @@ Listening and looking check (same `fly.ps1` line with `-Sound`):
 1. Run the commands below with the real game data and look: plume position, direction, size, colour, gimbal following. This is the first time it can be seen.
 2. `squadcorefx.ksp` prefabs and the legacy `fx_*` particles (Unity Resources) need an extraction tool before those engines show anything (list in `core/STATUS.md`).
 3. Do the listening check.
+
+## The scripted flight to orbit, headless (WP-UE-18a)
+
+`KspUe5.Slice.KerbalXToOrbit` flies the stock Kerbal X (`harness/inputs/Ships/VAB/Kerbal X.craft`) from the pad to orbit under `-nullrhi`
+on the GameData mirror. The pilot (`core/tests/capi/kerbalx_pilot.h`) is shared with the ctest `capi.kerbalx_orbit`; here its keys go
+through `FKspInputDevice`, it reads the bridge's snapshot, HUD and map data, and `test.ps1` runs the ctest twin first. No set values,
+commands or teleports.
+
+Run on 2026-12-23, editor modules built one at a time (`build.ps1 -Module`): `KspUe5.Slice` passed, `HeadlessParity` hash
+`2c4ae66445a41c81` on both sides, `KerbalXToOrbit` hash `10cd0340ab6b02bf` after 15,211 frames on both sides. The orbit is the twin's,
+Ap 90409 m x Pe 77693 m, 3249 of 6662 m/s spent, four stagings. The Ap 87367 m / Pe 76847 m in the Unreal log line are the pilot's last
+map-view reading, taken while the engine was still burning.
+
+Milliseconds per frame under Unreal (no rendering; the machine was shared with up to seven other agents and their builds):
+
+| phase | frames | parts | core mean | core worst 1 % from | core max | world tick mean | tick worst 1 % from |
+|---|---|---|---|---|---|---|---|
+| pad | 111 | 73 | 1.052 | 8.800 | 11.060 | 1.221 | 9.154 |
+| ascent | 5546 | 28..70 | 0.945 | 3.149 | 5.725 | 1.114 | 3.376 |
+| coast | 6195 | 28 | 0.716 | 1.508 | 5.115 | 0.903 | 1.745 |
+| circularise | 787 | 28 | 0.843 | 2.928 | 5.507 | 1.011 | 3.163 |
+| warp up | 300 | 28 | 2.555 | 5.299 | 5.636 | 2.724 | 5.458 |
+| warp orbit | 2022 | 28 | 2.845 | 7.386 | 16.899 | 3.052 | 7.792 |
+| warp down | 250 | 28 | 3.462 | 13.888 | 87.631 | 3.694 | 14.126 |
+
+Rerun after merging `main` with #91 (same day): `KspUe5.Slice` passed, `HeadlessParity` `2c4ae66445a41c81`, `KerbalXToOrbit`
+`1d5bfde53474dab6` after 15,206 frames on both sides (the flight moved with the merged code); the twin's orbit is Ap 90028 m x Pe 77594 m.
+The table above is the earlier run. That rerun waited about 20 minutes on the shared `Build.bat` lock and ran while another worktree's
+editor was open.
+
+### The playtest list (DESIGN.md 6.1), what this run covers
+
+| item | covered by this run | left to a person |
+|---|---|---|
+| launch from the pad | yes, the flight starts on the pad; the menu and VAB path is `SceneFlow`'s | the menu, the load screen |
+| fly by the KSP keys | Z, X, T, Space, W S A D, M, `,` and `.` through the input device | how the steering and camera feel; mouse; docking-mode keys |
+| staging | four separations, no other loss on the flown vessel | what the separations look and sound like |
+| orbit above 70 km | yes | |
+| map view and time warp | M and rails warp through one orbit, apsides steady | how the map view looks |
+| quicksave, quickload, revert | no (`SceneFlow`) | |
+
+Not done in this package: a rendered run, frame times on the graphics card and screenshots.
+
+### Build note
+
+`build.ps1` for the whole editor target stopped with `FailedDueToEngineChange` (`-NoEngineChanges`): UBT wanted to rewrite engine
+`.modules` files and the `NetCore` module. Building `KspCoreBridge`, `KspShell`, `KspUi`, `KspUe5` and `KspUe5Editor` with `-Module` one at
+a time succeeds. The cause was not found (UBT's `git status` of the engine tree times out in the same log). Nothing under the engine
+folder was changed. With other builds on the machine `KspShell` took 27 minutes (UBA killing compiles for memory).
