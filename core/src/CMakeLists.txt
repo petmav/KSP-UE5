@@ -34,6 +34,10 @@ add_library(kspcore STATIC
     fx/fx_group.cpp
     fx/part_fx.cpp
     fx/fx_modules.cpp
+    ui/navball.cpp
+    ui/flight_readouts.cpp
+    ui/orbit_renderer_view.cpp
+    ui/hud_gather.cpp
     curves/double_curve.cpp
     curves/serialized_float_curve.cpp
     config/config_node.cpp
