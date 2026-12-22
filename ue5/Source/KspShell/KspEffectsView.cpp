@@ -123,6 +123,11 @@ const FKspEffectModel* UKspEffectsView::GetModel(const FKspFxEmitter& State)
 	TUniquePtr<FKspEffectModel>& Slot = Models.Add(Key);
 	if (State.ModelFile.IsEmpty())
 	{
+		if (StandInModel)
+		{
+			Slot = MakeUnique<FKspEffectModel>(*StandInModel);
+			return Slot.Get();
+		}
 		Warn(Key, FString::Printf(TEXT("effect model '%s' (effect %s) is not in the game data: nothing is drawn"), *State.Model, *State.Effect));
 		return nullptr;
 	}
@@ -130,6 +135,11 @@ const FKspEffectModel* UKspEffectsView::GetModel(const FKspFxEmitter& State)
 	FString Error;
 	if (!FKspFxModels::Load(State.ModelFile, FPaths::GetPath(State.Model), *Model, Error))
 	{
+		if (StandInModel)
+		{
+			Slot = MakeUnique<FKspEffectModel>(*StandInModel);
+			return Slot.Get();
+		}
 		Warn(Key, FString::Printf(TEXT("effect model %s: %s: nothing is drawn"), *State.ModelFile, *Error));
 		return nullptr;
 	}
@@ -167,6 +177,14 @@ void UKspEffectsView::UpdatePlumes(UWorld* World, const FKspFxFrame& Fx, const F
 		}
 		Plume->State = State;
 		Plume->Model = GetModel(State);
+		if (StandInModel && Plume->Model && (State.Flags & KspFxEmitterFlag::Resolved) == 0)
+		{
+			Plume->State.MinEmission = Plume->Model->MinEmission;
+			Plume->State.MaxEmission = Plume->Model->MaxEmission;
+			Plume->State.MinEnergy = Plume->Model->MinEnergy;
+			Plume->State.MaxEnergy = Plume->Model->MaxEnergy;
+			Plume->State.LocalVelocity = Plume->Model->LocalVelocity;
+		}
 		Plume->bOrphan = false;
 		FTransform Node;
 		bool bShown = false;

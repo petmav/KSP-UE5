@@ -681,6 +681,10 @@ void UKspSimSubsystem::UpdateEffects()
 	if (!Effects)
 	{
 		Effects = NewObject<UKspEffectsView>(this);
+		if (OnEffectsCreated)
+		{
+			OnEffectsCreated(*Effects);
+		}
 	}
 	FKspFxFrame Fx;
 	Sim->ReadFx(Fx);

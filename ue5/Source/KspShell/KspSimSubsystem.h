@@ -111,6 +111,8 @@ public:
 	 * have no meshes. Read when a part is spawned.
 	 */
 	bool bBuildEveryPartNode = false;
+	/** Runs on the effects view when it is made (tests give it stand-ins for the mirror's empty asset files). */
+	TFunction<void(UKspEffectsView&)> OnEffectsCreated;
 
 	/** Parity gates and benchmarks: every frame passes exactly this delta to core instead of the world's delta time. */
 	TOptional<double> FixedFrameDt;

@@ -134,6 +134,11 @@ const FKspClip* UKspEffectsView::GetClip(const FString& Clip, const FString& Cli
 		File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets"), TEXT("sounds"), Clip + TEXT(".wav")));
 		if (!FPaths::FileExists(File))
 		{
+			if (StandInClip)
+			{
+				Slot = MakeUnique<FKspClip>(*StandInClip);
+				return Slot.Get();
+			}
 			Warn(Clip, FString::Printf(TEXT("sound '%s' has no file (a Resources clip: run Tools/extract_fx_sounds.py): silent"), *Clip));
 			return nullptr;
 		}
@@ -142,6 +147,11 @@ const FKspClip* UKspEffectsView::GetClip(const FString& Clip, const FString& Cli
 	FString Error;
 	if (!KspClips::Load(File, *Loaded, Error))
 	{
+		if (StandInClip)
+		{
+			Slot = MakeUnique<FKspClip>(*StandInClip);
+			return Slot.Get();
+		}
 		Warn(Clip, FString::Printf(TEXT("sound %s: %s: silent"), *File, *Error));
 		return nullptr;
 	}

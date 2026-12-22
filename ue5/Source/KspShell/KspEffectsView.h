@@ -113,6 +113,14 @@ class KSPSHELL_API UKspEffectsView : public UObject
 
 public:
 	void Update(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame, UKspPartAssets& Assets, FKspNodeFinder FindNode);
+	/**
+	 * Tests only: what stands in for a model or clip file that cannot be read (the repository mirror's are empty files), so that the
+	 * simulation and the components run. Never set in a game session. A stand-in model also supplies the emission and energy core
+	 * could not resolve.
+	 */
+	TSharedPtr<const FKspEffectModel> StandInModel;
+	TSharedPtr<const FKspClip> StandInClip;
+
 	/** Destroys every component and forgets the state (scene change, end of the sim). */
 	void Reset();
 

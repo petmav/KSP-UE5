@@ -1,12 +1,10 @@
-# PROGRESS WP-UE-16b (engine plumes and sound: host, ABI, Unreal shell)
+# WP-UE-16b: engine plumes and sound
 
-Worktree .worktrees/wpue16b, branch wpue16b.
+## State
+- Core written: `.mu` emitter values, `ksp::host::FxHost`, `kspcore_fx.h`, C gate `capi.fx` + `capi.fx_reference`. Syntax-checked with g++ (WSL).
+- Shell written: `KspEffectsView`, `KspEffectsAudio`, `KspFx` (bridge), particle materials, `Tools/extract_fx_sounds.py`, `KspUe5.Effects.*` tests.
+- Next: core build and gates, per-frame cost on PhysProf-M2, Unreal build + materials + automation tests, docs, verification, PR.
 
-## Plan
-1. Core: emitter values from .mu; FxHost (seams + Part calls); kspcore_fx.h ABI; C gate + Python reference; cost measure.
-2. Shell: particle view + audio view from the FX view; loaders from the game data; automation tests; screenshots.
-3. Docs, verification, PR.
-
-## Done
 ## Notes
-- Core host has no pause handling (PlayerLoop ignores FlightDriver.Pause): physics steps while paused. wpue02b territory; FX get the pause events only.
+- The host's PlayerLoop does not stop physics while paused (existing gap, outside this package).
+- Legacy `fx_*` particle prefabs and bare-name sounds are Unity Resources, not GameData. Sounds: user-run extraction. Prefab particles: not drawn.

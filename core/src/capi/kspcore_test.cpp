@@ -124,13 +124,13 @@ void kspcore_test_fx_observe(kspcore_test_fx_call_fn fn, void* user) {
         return;
     }
     ksp::Part::effectCallHook = [fn, user](ksp::Part& p, const std::string& name, bool hasPower, float power, int idx) {
-        fn(user, static_cast<uint32_t>(p.persistentId), 0, name.c_str(), name.c_str(), hasPower ? 1 : 0, power, 0.0f, idx);
+        fn(user, static_cast<uint32_t>(p.fields.flightID), 0, name.c_str(), name.c_str(), hasPower ? 1 : 0, power, 0.0f, idx);
     };
     ksp::FXGroup::callHook = [fn, user](ksp::FXGroup& g, const char* op, float a, float b) {
         if (g.eventSink == nullptr || g.eventSink->hostPart == nullptr) return;
-        fn(user, static_cast<uint32_t>(g.eventSink->hostPart->persistentId), 1, g.name.c_str(), op, 1, a, b, -1);
+        fn(user, static_cast<uint32_t>(g.eventSink->hostPart->fields.flightID), 1, g.name.c_str(), op, 1, a, b, -1);
     };
     ksp::host::FxHost::traceHook = [fn, user](ksp::Part& p, const char* what, float value) {
-        fn(user, static_cast<uint32_t>(p.persistentId), 2, "", what, 1, value, 0.0f, -1);
+        fn(user, static_cast<uint32_t>(p.fields.flightID), 2, "", what, 1, value, 0.0f, -1);
     };
 }

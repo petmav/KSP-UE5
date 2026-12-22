@@ -270,7 +270,7 @@ void FxHost::Collect() {
         if (found == parts_.end() || found->second.part != &part || !found->second.begun) return;
         Hosted& h = found->second;
         EffectList& list = part.Effects();
-        const uint32_t id = static_cast<uint32_t>(part.persistentId);
+        const uint32_t id = static_cast<uint32_t>(part.fields.flightID);
         auto nodeOf = [&](const std::string* name, int index) {
             if (name == nullptr) return -1;
             const std::vector<int>& n = Nodes(h, *name);

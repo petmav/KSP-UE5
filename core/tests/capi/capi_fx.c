@@ -164,10 +164,12 @@ int main(int argc, char** argv) {
     cfg.pqs_height_threads = 1;
     dump = fopen(argv[6], "wb");
     CHECK(dump != NULL);
+    CHECK(kspcore_game_init(&cfg) == 1);
+    CHECK(kspcore_game_load_database(NULL, NULL) == 1);
     sim = kspcore_sim_create();
     CHECK(sim != NULL);
-    CHECK(kspcore_game_init(sim, &cfg) == 1);
     kspcore_test_fx_observe(observe, NULL);
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "fx") == 1);
     CHECK(kspcore_game_launch_craft(sim, argv[5], "LaunchPad") == 1);
     CHECK(kspcore_frame(sim, 0.02) == 1);
     if (!kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT)) {
