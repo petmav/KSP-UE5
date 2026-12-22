@@ -171,6 +171,12 @@ int kspcore_game_current_scene(kspcore_sim* sim);
 int kspcore_game_resume_flight(kspcore_sim* sim, const char* save_name, const char* file);
 /* PauseMenu.saveAndExit to the main menu (PauseMenu.cs:717): saves "persistent", queues the MAINMENU scene load. 1 on success. */
 int kspcore_game_exit_to_main_menu(kspcore_sim* sim);
+/* (Appended, WP-UE-02e.) The "Fly" button of the space centre's vessel markers and the tracking station (KSCVesselMarkers.cs:71,
+ * SpaceTracking.cs:589: FlightDriver.StartAndFocusVessel) on <save_name>/<file>.sfs. `vessel_index` counts the VESSEL nodes of the
+ * file's FLIGHTSTATE from 0; negative: the file's activeVessel. Unlike kspcore_game_resume_flight it flies the vessel whatever scene
+ * the file was saved in (a flight's kspcore_game_save writes SPACECENTER, as GamePersistence.SaveGame does). Queues the FLIGHT scene
+ * load. 1 on success. */
+int kspcore_game_fly_vessel(kspcore_sim* sim, const char* save_name, const char* file, int vessel_index);
 
 /* What PauseMenu.draw and its sub dialogs test (PauseMenu.cs:157). The texts are valid until the next call. */
 typedef struct kspcore_pause_menu {

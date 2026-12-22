@@ -83,6 +83,13 @@ size_t kspcore_node_details(kspcore_sim* sim, const kspcore_node_detail** out) {
     });
 }
 
+const kspcore_ocean_view* kspcore_ocean(kspcore_sim* sim) {
+    return Guard("kspcore_ocean", static_cast<const kspcore_ocean_view*>(nullptr), [&]() -> const kspcore_ocean_view* {
+        ksp::host::GameHost* h = Host(sim, "kspcore_ocean");
+        return h == nullptr ? nullptr : &h->Ocean();
+    });
+}
+
 size_t kspcore_part_collider_proxies(kspcore_sim* sim, uint32_t part_id, kspcore_collider_proxy* out, size_t capacity) {
     return Guard("kspcore_part_collider_proxies", static_cast<size_t>(0), [&]() -> size_t {
         ksp::host::GameHost* h = Host(sim, "kspcore_part_collider_proxies");
@@ -98,6 +105,15 @@ size_t kspcore_part_window(kspcore_sim* sim, uint32_t part_id, kspcore_part_wind
         if (h == nullptr) return 0;
         if (out == nullptr && capacity != 0) throw std::invalid_argument("out is NULL");
         return h->PartWindow(part_id, out, capacity);
+    });
+}
+
+size_t kspcore_part_resources(kspcore_sim* sim, uint32_t part_id, kspcore_part_resource* out, size_t capacity) {
+    return Guard("kspcore_part_resources", static_cast<size_t>(0), [&]() -> size_t {
+        ksp::host::GameHost* h = Host(sim, "kspcore_part_resources");
+        if (h == nullptr) return 0;
+        if (out == nullptr && capacity != 0) throw std::invalid_argument("out is NULL");
+        return h->PartResources(part_id, out, capacity);
     });
 }
 

@@ -199,7 +199,7 @@ KSC flats, the hills and the mountains west of the space centre).
 - **`UKspTerrainView`** (`Source/KspShell`): one `UProceduralMeshComponent` per quad, pooled, all below one actor that stands for the
   body's fixed frame; a frame costs one transform when the body or the render anchor moves. No collision (DESIGN D13), no shadow casting.
 - **`M_KspTerrain`** (generated): the vertex colour (gamma values, converted) as the surface colour, fully rough, plus the scene's ambient.
-  The surface textures of the game's terrain material are not applied yet: this is the colour-map look only.
+  The colour-map look only; since WP-UE-11c it is the fallback for bodies whose ground material is not extracted.
 - `UKspSimSubsystem::PresentOverride` lets a headless test build the presented scene (part actors, terrain, light).
 
 Gate `KspUe5.Terrain.PadQuads` (headless, the repository's mirror and `core/data/terrain`; PhysProf-M2 on the pad, 5 frames; my run):
@@ -218,6 +218,37 @@ the two only meet if the axis map, the body frame, the quad origins and the rend
 Not done (the second half; `progress.csv` 0.5): the terrain material's textures (needs `ue5/GameAssets`, WP-UE-06's extraction, regenerated),
 the ocean sphere, terrain scatter, the descent from 100 km with frame-time limits and the screenshots at six altitudes, the planet fade
 to scaled space (WP-UE-12), shadows from terrain. Only the dominant body has a PQS in the host, and only Kerbin's is built.
+
+## Ocean and ground materials (WP-UE-11c, 2026-12-23)
+
+Kerbin has its water, and its ground carries the game's textures. Both materials follow the game's own shaders (the formulas were read from
+the shader text in the user's copy and written anew; no shader text is in the repository).
+
+- **Ocean**: core starts, targets and hides the ocean sphere with its parent (`core/STATUS.md` "WP-UE-11c"); `UKspSimSubsystem::ApplyOcean`
+  draws its quads with a second `UKspTerrainView`, translucent, sorted behind the scaled planet.
+- **`M_KspOcean`**: the second water texture bent by the first, projected from three sides; half transparent straight down, solid towards the
+  horizon and with distance; colour towards `_ColorFromSpace` from 20 to 60 km; a highlight that fades when the camera looks down.
+- **`M_KspGround`**: low, middle and high layers by height, cliffs by slope, projected from three sides, zoom steps, detail normals.
+- **Haze**: both bring the game's own (`_fogColorRamp`, thinner with the camera's height), so the engine's aerial perspective is switched
+  off while they are drawn (`UKspSkyView::SetSurfaceHaze`). The engine's drew a bright disc with rings below a camera in orbit.
+- **Planet rim** (`M_KspScaled`): `_rimColorRamp` was read the wrong way round and added in linear light. That was the bright patch west of
+  the continent from about 110 km up.
+- `KspSurfaceMaterials` fills both from `GameAssets/pqs/<Body>.json`. Only Kerbin's is extracted; other bodies keep `M_KspTerrain`.
+
+Set-up on each PC (game data, gitignored): `Tools/extract_ocean_pqs.py`, see `Tools/README.md`. Without its output there is no water.
+
+Gate `KspUe5.Ocean.Views` (needs a renderer and the extraction, otherwise it skips): 17 views from 2 m to 170 km, each with and without the
+ocean. It checks that the picture is lit, that both surfaces use their material without compile errors, and that terrain and ocean are drawn
+at 140 km and not at 170 km. Whether the picture looks right was judged by eye, not against captures of the game. Mean luminance straight
+down: 0.145 (50 km), 0.112 (90), 0.104 (110), 0.101 (140), 0.101 (170). `KspUe5.Sky.FadeCrossover`: largest step 0.350 % at 40 km, 0.307 % at 110 km.
+
+Open:
+
+- Trees and rocks (scatter). The placement is in core and bit-exact; the meshes, the ABI and the drawing are missing.
+- Eve's and Laythe's water (`PQSMod_RemoveQuadMap` is not ported) and the ground materials of all bodies but Kerbin.
+- Craft shadows on the water, the view from under water (`_oceanFogDistance`), the space centre's grass still has its stand-in material.
+- The views at 2 and 10 km use the quads of a craft on the pad, so the 10 km picture shows their outer edge. A real flight at that height
+  was not looked at. The descent from 100 km with frame-time limits is not done, and the frame time of the new materials was not measured.
 
 ## Input device (WP-UE-08, 2026-11-18)
 
@@ -359,7 +390,7 @@ Not done:
 - **Map view**: Kerbin is not visible. core's map command does not place the camera as `MapView.EnterMapView` does (`MapView.cs:296-304`),
   so it sits inside Kerbin (96.4 scaled units from the centre, radius 100). It needs WP-UE-02's MapView port. `KspUe5.Sky.MapView`
   skips while the camera is inside the body and checks the picture once it is outside. No map screenshot.
-- Load hitch on the first frame; sunlight colour and flare data; ocean; atmosphere fit; the 110 km brightness gap.
+- Load hitch on the first frame; sunlight colour and flare data; atmosphere fit. (Ocean, and the brightness gap at 110 km: see WP-UE-11c.)
 ## KSC scenery rendering (WP-UE-13, 2026-12-22)
 
 The shell draws the Kerbal Space Center from `GameAssets/ksc` (`Source/KspShell/KspSceneryView`), read at run time. cvar `ksp.Scenery`
@@ -547,7 +578,7 @@ Fixed here:
 
 Open:
 
-- **Pale angular patches in the map (also before this package): they come from the planet material's rim haze.** With `ksp.ScaledRamp 0` they are
+- (Fixed in WP-UE-11c: the rim ramp was read the wrong way round.) **Pale angular patches in the map (also before this package): they come from the planet material's rim haze.** With `ksp.ScaledRamp 0` they are
   gone; with `ksp.ScaledBump 0` or another shell radius they stay (`fly.ps1 -Keys '100:M' -Extra "-dpcvars=ksp.ScaledRamp=0"`, looked at by
   eye). The haze is `pow(1 - dot(Vn, V), _rimPower)` in `KspCreateSkyMaterials.cpp`, with the vertex normal `Vn` of the scaled mesh, so the
   normals of some vertices are the likely reason. Not checked: those normals themselves, and whether the game shows the same patches.

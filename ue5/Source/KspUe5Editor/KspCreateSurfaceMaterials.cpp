@@ -1,0 +1,358 @@
+// The surfaces of the planet spheres (WP-UE-11c): water and textured ground. The two shaders of the game ship compiled; what they compute
+// was read from the copy on this PC, and the maths below is written anew from it, with the property names of the game's materials so that
+// the extracted values go in as they are. Both work on gamma-space values as the game does (Unity's gamma colour space: the textures are
+// loaded as plain numbers) and go to linear light at the end. Both bring the game's own haze, towards _fogColorRamp with the distance and
+// thinner the higher the camera is; the engine's is switched off where they are drawn (UKspSkyView::SetSurfaceHaze). Left out:
+// _oceanFogDistance (a camera under water) and _fogColor (a share of 1 in 100,000). Unity's x, y, z are this engine's Y, Z, X.
+#include "KspCreateSurfaceMaterials.h"
+
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Engine/Texture2D.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionCameraVectorWS.h"
+#include "Materials/MaterialExpressionCollectionParameter.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionLocalPosition.h"
+#include "Materials/MaterialExpressionPixelDepth.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTextureObjectParameter.h"
+#include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialExpressionTransform.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
+#include "Materials/MaterialExpressionVertexColor.h"
+#include "Materials/MaterialExpressionVertexNormalWS.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Misc/PackageName.h"
+#include "UObject/Package.h"
+#include "UObject/SavePackage.h"
+
+namespace
+{
+	/** A material around one custom HLSL node. */
+	struct FSurfaceGraph
+	{
+		UMaterial* Material = nullptr;
+		UMaterialExpressionCustom* Main = nullptr;
+		UMaterialParameterCollection* Collection = nullptr;
+
+		FSurfaceGraph(const TCHAR* Name, UMaterialParameterCollection* InCollection) : Collection(InCollection)
+		{
+			UPackage* Package = CreatePackage(*(FString(TEXT("/Game/Ksp/Materials/")) + Name));
+			Package->FullyLoad();
+			Material = NewObject<UMaterial>(Package, FName(Name), RF_Public | RF_Standalone);
+		}
+
+		template <class T>
+		T* Add()
+		{
+			T* Expression = NewObject<T>(Material);
+			Material->GetExpressionCollection().AddExpression(Expression);
+			return Expression;
+		}
+
+		UMaterialExpressionCustom* Code(const TCHAR* Hlsl, ECustomMaterialOutputType Output)
+		{
+			UMaterialExpressionCustom* C = Add<UMaterialExpressionCustom>();
+			C->OutputType = Output;
+			C->Code = Hlsl;
+			C->Inputs.Reset();
+			return Main = C;
+		}
+
+		/** A further output of the node: pin 1, 2, ... */
+		void Out(const TCHAR* Name, ECustomMaterialOutputType Type)
+		{
+			FCustomOutput& Output = Main->AdditionalOutputs.AddDefaulted_GetRef();
+			Output.OutputName = Name;
+			Output.OutputType = Type;
+			Main->RebuildOutputs();   // else there is no pin to connect to
+		}
+
+		void In(const TCHAR* Name, UMaterialExpression* From, int32 Pin = 0)
+		{
+			FCustomInput& Input = Main->Inputs.AddDefaulted_GetRef();
+			Input.InputName = Name;
+			Input.Input.Connect(Pin, From);
+		}
+
+		/** An input named as the game's property, without its underscore. */
+		void Scalar(const TCHAR* Name, float Default)
+		{
+			UMaterialExpressionScalarParameter* P = Add<UMaterialExpressionScalarParameter>();
+			P->ParameterName = Name;
+			P->DefaultValue = Default;
+			In(Name + 1, P);
+		}
+
+		void Vector(const TCHAR* Name, const FLinearColor& Default)
+		{
+			UMaterialExpressionVectorParameter* P = Add<UMaterialExpressionVectorParameter>();
+			P->ParameterName = Name;
+			P->DefaultValue = Default;
+			In(Name + 1, P, 5);   // all four numbers
+		}
+
+		/** Numbers, not colours: sampled without a conversion. */
+		void Texture(const TCHAR* Name, UTexture2D* Default)
+		{
+			UMaterialExpressionTextureObjectParameter* T = Add<UMaterialExpressionTextureObjectParameter>();
+			T->ParameterName = Name;
+			T->Texture = Default;
+			T->SamplerType = SAMPLERTYPE_LinearColor;
+			In(Name + 1, T);
+		}
+
+		UMaterialExpression* Shared(const TCHAR* Name)
+		{
+			UMaterialExpressionCollectionParameter* P = Add<UMaterialExpressionCollectionParameter>();
+			P->Collection = Collection;
+			P->ParameterName = Name;
+			P->ParameterId = Collection->GetParameterId(Name);
+			return P;
+		}
+
+		/** Where the quad stands on the planet: UKspTerrainView's custom primitive data 0-2, metres in the body's frame. */
+		UMaterialExpression* QuadOrigin()
+		{
+			UMaterialExpressionVectorParameter* P = Add<UMaterialExpressionVectorParameter>();
+			P->ParameterName = TEXT("QuadOrigin");
+			P->DefaultValue = FLinearColor(0, 0, 600000.0f, 0);
+			P->bUseCustomPrimitiveData = true;
+			P->PrimitiveDataIndex = 0;
+			return P;
+		}
+
+		UMaterialExpression* Transform(UMaterialExpression* From, int32 Pin, bool bToLocal)
+		{
+			UMaterialExpressionTransform* T = Add<UMaterialExpressionTransform>();
+			T->Input.Connect(Pin, From);
+			T->TransformSourceType = bToLocal ? TRANSFORMSOURCE_World : TRANSFORMSOURCE_Local;
+			T->TransformType = bToLocal ? TRANSFORM_Local : TRANSFORM_World;
+			return T;
+		}
+
+		bool Save()
+		{
+			Material->PostEditChange();
+			UPackage* Package = Material->GetOutermost();
+			Package->MarkPackageDirty();
+			FAssetRegistryModule::AssetCreated(Material);
+			FSavePackageArgs Args;
+			Args.TopLevelFlags = RF_Public | RF_Standalone;
+			Args.SaveFlags = SAVE_NoError;
+			const bool bOk = UPackage::SavePackage(Package, Material,
+				*FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension()), Args);
+			UE_LOG(LogTemp, Display, TEXT("KspCreateMaterials: saved %s : %s"), *Package->GetName(), bOk ? TEXT("OK") : TEXT("FAILED"));
+			return bOk;
+		}
+	};
+}
+
+bool KspSurfaceMaterials::CreateOcean(UMaterialParameterCollection* Collection, UTexture2D* FlatNormal)
+{
+	FSurfaceGraph G(TEXT("M_KspOcean"), Collection);
+	G.Material->SetShadingModel(MSM_Unlit);
+	G.Material->BlendMode = BLEND_Translucent;   // the sea floor shows through where one looks down into the water
+	G.Material->TranslucencyPass = MTP_BeforeDOF;
+	G.Material->bComputeFogPerPixel = true;
+
+	G.Code(TEXT(
+		"float3 Place = Origin.xyz + Local / 100.0;\n"
+		"float3 D = normalize(Place).yzx, W = abs(D);\n"
+		"float Dist = Depth / 100.0;\n"
+		"float Near = 1 - smoothstep(fadeStart, fadeEnd, Dist);\n"
+		"float3 Eye = Up * length(Place) - Ray / 100.0;\n"   // the camera, seen from the planet's centre
+		"float Haze = 1 - exp(Dist * globalDensity * Thin.x);\n"
+		// the first texture bends the coordinates of the second one, more so with the distance
+		"float Swell = sin(Seconds / 8) * displacement;\n"
+		"float3 P = D * tiling + Swell;\n"
+		"float3 A = Texture2DSample(WaterTex, WaterTexSampler, P.zy).rgb * W.x + Texture2DSample(WaterTex, WaterTexSampler, P.zx).rgb * W.y\n"
+		"	+ Texture2DSample(WaterTex, WaterTexSampler, P.xy).rgb * W.z;\n"
+		"A = lerp(A, A.yzx, Swell) * (1 + 39 * saturate(3 * Haze));\n"
+		"float T = Seconds * dispFreq;\n"
+		"float3 Q = P + A * texDisplacement + T / 20 + float3(0.3 * cos(T + 0.2), -0.2 * sin(T), 0.4 * cos(T));\n"
+		"float3 B = Texture2DSample(WaterTex1, WaterTex1Sampler, Q.zy).rgb * W.x + Texture2DSample(WaterTex1, WaterTex1Sampler, Q.zx).rgb * W.y\n"
+		"	+ Texture2DSample(WaterTex1, WaterTex1Sampler, -Q.xy).rgb * W.z;\n"
+		"float3 C = max(lerp(ColorFromSpace.rgb, B * Color.rgb, Near), 0);\n"
+		"C = lerp(C, fogColorRamp.SampleLevel(fogColorRampSampler, float2(clamp(-dot(Up, Sun.xyz), 0.5 / 512, 1 - 0.5 / 512), 0.5), 0).rgb, Haze);\n"
+		// solid towards the horizon and with the distance
+		"float Rim = pow(saturate(1 - dot(V, Up)) * falloffPower, falloffExp);\n"
+		"Alpha = saturate(lerp(1, lerp(oceanOpacity, 1, Rim), Near));\n"
+		// Blinn-Phong; PQSMod_OceanFX takes the highlight away as the camera turns down to the planet
+		"float Down = acos(clamp(dot(ResolvedView.ViewForward, normalize(Eye)), -1, 1)) / 3.14159265;\n"
+		"float3 S = pow(saturate(dot(Up, normalize(V + Sun.xyz))), Shininess * 128) * Gloss * (1 - saturate((Down - 0.5) * 2)) * saturate(dot(Up, Sun.xyz) * 8 + 0.5);\n"
+		"float3 Lit = pow(C, 2.2);\n"
+		"return Lit * (saturate(dot(Up, Sun.xyz)) * Sun.w + Amb.rgb) + (pow(C + S, 2.2) - Lit) * Sun.w;"), CMOT_Float3);
+	G.Out(TEXT("Alpha"), CMOT_Float1);
+	G.In(TEXT("Origin"), G.QuadOrigin());
+	G.In(TEXT("Local"), G.Add<UMaterialExpressionLocalPosition>());
+	G.In(TEXT("Depth"), G.Add<UMaterialExpressionPixelDepth>());
+	G.In(TEXT("Seconds"), G.Add<UMaterialExpressionTime>());
+	G.In(TEXT("Up"), G.Add<UMaterialExpressionVertexNormalWS>());
+	G.In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
+	UMaterialExpressionWorldPosition* Ray = G.Add<UMaterialExpressionWorldPosition>();
+	Ray->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
+	// Up * |Place| - Ray / 100 is minus the way from the camera to the centre: the camera in a frame at the centre
+	G.In(TEXT("Ray"), Ray);
+	G.In(TEXT("Sun"), G.Shared(TEXT("Sun")));
+	G.In(TEXT("Amb"), G.Shared(TEXT("Ambient")));
+	G.In(TEXT("Thin"), G.Shared(TEXT("Air")));
+	G.Texture(TEXT("_fogColorRamp"), FlatNormal);
+	G.Texture(TEXT("_WaterTex"), FlatNormal);
+	G.Texture(TEXT("_WaterTex1"), FlatNormal);
+	G.Vector(TEXT("_Color"), FLinearColor(0.45f, 0.53f, 0.53f, 1));
+	G.Vector(TEXT("_ColorFromSpace"), FLinearColor(0.14f, 0.23f, 0.28f, 1));
+	G.Scalar(TEXT("_Shininess"), 0.7f);
+	G.Scalar(TEXT("_Gloss"), 0.2f);
+	G.Scalar(TEXT("_tiling"), 1000.0f);
+	G.Scalar(TEXT("_displacement"), 0.05f);
+	G.Scalar(TEXT("_texDisplacement"), -0.31f);
+	G.Scalar(TEXT("_dispFreq"), 0.15f);
+	G.Scalar(TEXT("_oceanOpacity"), 0.5f);
+	G.Scalar(TEXT("_falloffPower"), 1.1f);
+	G.Scalar(TEXT("_falloffExp"), 2.0f);
+	G.Scalar(TEXT("_fadeStart"), 20000.0f);
+	G.Scalar(TEXT("_fadeEnd"), 60000.0f);
+	G.Scalar(TEXT("_globalDensity"), -8.0e-6f);
+
+	UMaterialEditorOnlyData* Out = G.Material->GetEditorOnlyData();
+	Out->EmissiveColor.Connect(0, G.Main);
+	Out->Opacity.Connect(1, G.Main);
+	return G.Save();
+}
+
+bool KspSurfaceMaterials::CreateGround(UMaterialParameterCollection* Collection, UTexture2D* FlatNormal)
+{
+	FSurfaceGraph G(TEXT("M_KspGround"), Collection);
+	G.Material->SetShadingModel(MSM_DefaultLit);
+	G.Material->bTangentSpaceNormal = false;
+
+	// Three layers by height factor (vertex data 1 x) and the cliffs by slope (y), each laid from three sides over the planet's own
+	// coordinates (one metre a tile) and shown at the two powers of _factor around the distance, every step turned by _factorRotation.
+	G.Code(TEXT(
+		"#define KSP_LAID(Tex, Uv) Tex.SampleGrad(Tex##Sampler, Uv, Dx, Dy)\n"
+		"#define KSP_BENT(Tex, Uv) Tex.SampleGrad(Tex##Sampler, Uv, Bx, By).ag\n"
+		"#define KSP_TURN(X) float2((X).x * Co + (X).y * Si, (X).y * Co - (X).x * Si)\n"
+		"float3 P0 = Origin.yzx, P1 = Local.yzx / 100.0, Gx = ddx(P1), Gy = ddy(P1);\n"
+		"float3 N = normalize(Normal).yzx;\n"
+		"float3 W = max(pow(abs(N), 10), 1e-5); W /= W.x + W.y + W.z;\n"
+		"float Dist = Depth / 100.0, Last = 1, Next = 1, Count = 0;\n"
+		"[loop] while (Next < Dist && Count < 15) { Last = Next; Next *= factor; Count += 1; }\n"
+		"float Step = Dist < 1 ? 1 : factor;\n"
+		"float Between = Dist < 1 ? Dist : smoothstep(factorBlendWidth * factor, (1 - factorBlendWidth) * factor, Dist / Last);\n"
+		"float AboveLow = smoothstep(lowStart, lowEnd, Data.x), High = smoothstep(highStart, highEnd, Data.x);\n"
+		"float Low = 1 - AboveLow, Mid = AboveLow - High, Slope = saturate(Data.y * steepPower);\n"
+		"float4 Flat = 0; float3 Cliff = 0; float3 Bent[3] = { float3(0, 0, 0), float3(0, 0, 0), float3(0, 0, 0) };\n"
+		"[unroll] for (int K = 0; K < 2; ++K)\n"
+		"{\n"
+		"	float Part = K == 0 ? 1 - Between : Between;\n"
+		"	[branch] if (Part > 0.002)\n"
+		"	{\n"
+		"		float Si, Co; sincos(radians(factorRotation) * (Count - 1 + K), Si, Co);\n"
+		"		float Scale = K == 0 ? Last : Last * Step;\n"
+		"		[unroll] for (int I = 0; I < 3; ++I)\n"
+		"		{\n"
+		"			float Side = W[I] * Part;\n"
+		"			[branch] if (W[I] > 0.005)\n"
+		"			{\n"
+		"				float2 O2 = I == 0 ? P0.zy : I == 1 ? P0.zx : P0.xy, L2 = I == 0 ? P1.zy : I == 1 ? P1.zx : P1.xy;\n"
+		"				float2 X2 = I == 0 ? Gx.zy : I == 1 ? Gx.zx : Gx.xy, Y2 = I == 0 ? Gy.zy : I == 1 ? Gy.zx : Gy.xy;\n"
+		// the whole tiles up to the quad's origin are taken off first: the rest is small and exact
+		"				float2 Uv = frac(KSP_TURN(O2) / Scale) + KSP_TURN(L2) / Scale, Dx = KSP_TURN(X2) / Scale, Dy = KSP_TURN(Y2) / Scale;\n"
+		// the game lays the normal maps of the top side the other way round (x, z) than its colours (z, x)
+		"				float2 O3 = I == 1 ? O2.yx : O2, L3 = I == 1 ? L2.yx : L2, X3 = I == 1 ? X2.yx : X2, Y3 = I == 1 ? Y2.yx : Y2;\n"
+		"				float2 Bv = frac(KSP_TURN(O3) / Scale) + KSP_TURN(L3) / Scale, Bx = KSP_TURN(X3) / Scale, By = KSP_TURN(Y3) / Scale;\n"
+		"				float4 F = 0; float3 M = 0;\n"
+		"				[branch] if (Low > 0.004) { F += KSP_LAID(lowTex, Uv) * Low; float2 E = KSP_BENT(lowBumpMap, Bv) * 2 - 1; M += float3(E, sqrt(1 - min(dot(E, E), 1))) * Low; }\n"
+		"				[branch] if (Mid > 0.004) { F += KSP_LAID(midTex, Uv) * Mid; float2 E = KSP_BENT(midBumpMap, Bv) * 2 - 1; M += float3(E, sqrt(1 - min(dot(E, E), 1))) * Mid; }\n"
+		"				[branch] if (High > 0.004) { F += KSP_LAID(highTex, Uv) * High; float2 E = KSP_BENT(highBumpMap, Bv) * 2 - 1; M += float3(E, sqrt(1 - min(dot(E, E), 1))) * High; }\n"
+		"				[branch] if (Slope > 0.004)\n"
+		"				{\n"
+		"					Cliff += KSP_LAID(steepTex, Uv).rgb * Side;\n"
+		"					float2 E = KSP_BENT(steepBumpMap, Bv) * 2 - 1; M = lerp(M, float3(E, sqrt(1 - min(dot(E, E), 1))), Slope);\n"
+		"				}\n"
+		"				Flat += F * Side;\n"
+		"				Bent[I] += float3(M.x * Co - M.y * Si, M.x * Si + M.y * Co, M.z) * Part;\n"
+		"			}\n"
+		"		}\n"
+		"	}\n"
+		"}\n"
+		// reoriented onto the ground's own normal, side by side
+		"float3 Sum = 0;\n"
+		"[unroll] for (int J = 0; J < 3; ++J)\n"
+		"{\n"
+		"	float3 T = J == 0 ? float3(N.zy, abs(N.x) + 1) : J == 1 ? float3(N.xz, abs(N.y) + 1) : float3(N.xy, abs(N.z) + 1);\n"
+		"	float3 U = Bent[J] * float3(-1, -1, 1), R = T * dot(T, U) / T.z - U;\n"
+		"	R.z *= N[J] < 0 ? -1 : 1;\n"
+		"	Sum += (J == 0 ? R.zyx : J == 1 ? R.xzy : R.xyz) * W[J];\n"
+		"}\n"
+		"Turned = normalize(Sum + N * 1e-4).zxy;\n"
+		"Smooth = saturate(Flat.a);\n"
+		// the colour of the vertices, more saturated, tints the three layers but not the cliffs
+		"float Grey = dot(Colour, float3(0.299, 0.587, 0.114));\n"
+		"float3 Tint = (lerp(Grey.xxx, Colour, saturation) - tintColor.rgb * tintColor.a) * contrast + tintColor.rgb * tintColor.a;\n"
+		"float3 Mixed = lerp(Flat.rgb * Tint, Cliff, Slope);\n"
+		"float3 Far = fogColorRamp.SampleLevel(fogColorRampSampler, float2(clamp(-dot(normalize(Radial), Sun.xyz), 0.5 / 512, 1 - 0.5 / 512), 0.5), 0).rgb;\n"
+		"Mixed = lerp(Mixed, Far, 1 - exp(Dist * globalDensity * Thin.x)) * albedoBrightness;\n"
+		"Mixed *= 1 - max(specularColor.r, max(specularColor.g, specularColor.b));\n"
+		"return pow(saturate(Mixed), 2.2);"), CMOT_Float3);
+	G.Out(TEXT("Turned"), CMOT_Float3);
+	G.Out(TEXT("Smooth"), CMOT_Float1);
+	UMaterialExpressionCustom* Ground = G.Main;
+	UMaterialExpressionCustom* Radial = G.Code(TEXT("return normalize(Origin.xyz + Local / 100.0);"), CMOT_Float3);
+	G.In(TEXT("Origin"), G.QuadOrigin());
+	G.In(TEXT("Local"), G.Add<UMaterialExpressionLocalPosition>());
+	G.Main = Ground;
+	G.In(TEXT("Radial"), G.Transform(Radial, 0, false));
+	G.In(TEXT("Sun"), G.Shared(TEXT("Sun")));
+	G.In(TEXT("Thin"), G.Shared(TEXT("Air")));
+	G.Texture(TEXT("_fogColorRamp"), FlatNormal);
+	G.Scalar(TEXT("_globalDensity"), -8.0e-6f);
+	G.In(TEXT("Origin"), G.QuadOrigin());
+	G.In(TEXT("Local"), G.Add<UMaterialExpressionLocalPosition>());
+	G.In(TEXT("Normal"), G.Transform(G.Add<UMaterialExpressionVertexNormalWS>(), 0, true));
+	G.In(TEXT("Depth"), G.Add<UMaterialExpressionPixelDepth>());
+	G.In(TEXT("Colour"), G.Add<UMaterialExpressionVertexColor>());
+	UMaterialExpressionTextureCoordinate* Data = G.Add<UMaterialExpressionTextureCoordinate>();
+	Data->CoordinateIndex = 1;
+	G.In(TEXT("Data"), Data);
+	for (const TCHAR* Name : { TEXT("_lowTex"), TEXT("_midTex"), TEXT("_highTex"), TEXT("_steepTex"), TEXT("_lowBumpMap"), TEXT("_midBumpMap"), TEXT("_highBumpMap"), TEXT("_steepBumpMap") })
+	{
+		G.Texture(Name, FlatNormal);
+	}
+	G.Scalar(TEXT("_factor"), 6.0f);
+	G.Scalar(TEXT("_factorBlendWidth"), 0.1f);
+	G.Scalar(TEXT("_factorRotation"), 30.0f);
+	G.Scalar(TEXT("_lowStart"), 0.0f);
+	G.Scalar(TEXT("_lowEnd"), 0.01f);
+	G.Scalar(TEXT("_highStart"), 0.5f);
+	G.Scalar(TEXT("_highEnd"), 1.0f);
+	G.Scalar(TEXT("_steepPower"), 2.5f);
+	G.Scalar(TEXT("_saturation"), 1.5f);
+	G.Scalar(TEXT("_contrast"), 1.0f);
+	G.Scalar(TEXT("_albedoBrightness"), 2.0f);
+	G.Vector(TEXT("_tintColor"), FLinearColor(0.04f, 0.04f, 0.04f, 0.48f));
+	G.Vector(TEXT("_specularColor"), FLinearColor(0.2f, 0.2f, 0.2f, 0.2f));
+
+	UMaterialExpression* World = G.Transform(Ground, 1, false);
+	UMaterialExpressionCustom* Rough = G.Code(TEXT("return 1 - Smooth;"), CMOT_Float1);
+	G.In(TEXT("Smooth"), Ground, 2);
+	UMaterialExpressionCustom* Shine = G.Code(TEXT("return saturate(pow(Grey.g, 2.2) / 0.08);"), CMOT_Float1);   // this engine's Specular 1 is a reflectance of 0.08
+	UMaterialExpressionVectorParameter* Grey = G.Add<UMaterialExpressionVectorParameter>();
+	Grey->ParameterName = TEXT("_specularColor");
+	Grey->DefaultValue = FLinearColor(0.2f, 0.2f, 0.2f, 0.2f);
+	G.In(TEXT("Grey"), Grey);
+	UMaterialExpressionCustom* Glow = G.Code(TEXT("return Base * Amb.rgb;"), CMOT_Float3);
+	G.In(TEXT("Base"), Ground);
+	G.In(TEXT("Amb"), G.Shared(TEXT("Ambient")));
+
+	UMaterialEditorOnlyData* Out = G.Material->GetEditorOnlyData();
+	Out->BaseColor.Connect(0, Ground);
+	Out->Normal.Connect(0, World);
+	Out->Roughness.Connect(0, Rough);
+	Out->Specular.Connect(0, Shine);
+	Out->EmissiveColor.Connect(0, Glow);
+	return G.Save();
+}

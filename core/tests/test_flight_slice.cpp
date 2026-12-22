@@ -483,3 +483,43 @@ TEST_CASE("WP-UE-02 the stock Kerbal X staged on the pad below T/W 1: held at th
         }
     }
 }
+
+// WP-UE-02e item 4: the hosted flight attaches CelestialBody.pqsController. The expected heights are the running game's, from
+// harness/captures/out2/terrain_height.json (the same samples tests/test_terrain.cpp pins): Kerbin at the KSC (scene_probe h_ksc), the
+// vessel position of the capture's provenance, and the Mun at (-82, 102) with no quads built there.
+TEST_CASE("WP-UE-02e hosted flight: every body has its PQS, and terrain heights under the vessel come from it") {
+    if (!GameAvailable()) return;
+    const Paths p;
+    ProcessGuard pg(p);
+    REQUIRE(pg.ok);
+    ksp::host::GameHost host;
+    REQUIRE(host.NewGame(KSPCORE_MODE_SANDBOX, "wpue02e_pqs"));
+    REQUIRE(host.LaunchCraft(p.craft, "LaunchPad"));
+    REQUIRE(host.Frame(0.02));
+    REQUIRE(host.SceneLoaded(KSPCORE_SCENE_FLIGHT));
+    const Script script;
+    int32_t down[3], held[1];
+    for (int k = 0; k < 60; ++k) {
+        host.SetInput(script.Frame(k, down, held));
+        REQUIRE(host.Frame(0.02));
+    }
+    REQUIRE(ksp::FlightGlobals::bodies != nullptr);
+    ksp::CelestialBody* kerbin = nullptr;
+    ksp::CelestialBody* mun = nullptr;
+    for (ksp::CelestialBody* b : *ksp::FlightGlobals::bodies) {
+        if (b->bodyName == "Kerbin") kerbin = b;
+        if (b->bodyName == "Mun") mun = b;
+        // PSystem prefab: 15 of the 17 bodies carry a PQS (not the Sun, not Jool)
+        CHECK_MESSAGE((b->pqsController != nullptr) == (b->bodyName != "Sun" && b->bodyName != "Jool"), b->bodyName);
+    }
+    REQUIRE(kerbin != nullptr);
+    REQUIRE(mun != nullptr);
+    CHECK(kerbin->TerrainAltitude(-0.09720779031430374, -74.55767983607595, true) == 64.78470540174749);
+    CHECK(mun->TerrainAltitude(-82.0, 102.0, true) == 205384.67548674063 - mun->Radius);
+    // the vessel on the pad: Vessel.PQSAltitude (Vessel.cs:2723) is the sphere's height under it (no longer -1)
+    ksp::Vessel* v = ksp::FlightGlobals::ActiveVessel;
+    REQUIRE(v != nullptr);
+    CHECK(v->PQSAltitude() == kerbin->TerrainAltitude(v->latitude, v->longitude, true));
+    CHECK(v->PQSAltitude() > 60.0);
+    CHECK(v->PQSAltitude() < v->altitude);
+}

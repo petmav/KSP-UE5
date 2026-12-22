@@ -52,6 +52,18 @@ ModuleGrappleNode::~ModuleGrappleNode() { live_.erase(std::remove(live_.begin(),
 
 Part* ModuleGrappleNode::PartOf() const { return dynamic_cast<Part*>(part); }
 
+// Unity's Update and LateUpdate messages to the nodes of loaded vessels (the FSM's transitions run in Update)
+void ModuleGrappleNode::UpdateAll(bool late) {
+    std::vector<ModuleGrappleNode*> mods(live_);
+    for (ModuleGrappleNode* m : mods) {
+        if (std::find(live_.begin(), live_.end(), m) == live_.end()) continue;
+        Part* p = m->PartOf();
+        if (p == nullptr || p->vessel == nullptr || !p->vessel->loaded) continue;
+        if (late) m->LateUpdate();
+        else m->Update();
+    }
+}
+
 void ModuleGrappleNode::TickAll() {
     std::vector<ModuleGrappleNode*> mods(live_);
     for (ModuleGrappleNode* m : mods) {
