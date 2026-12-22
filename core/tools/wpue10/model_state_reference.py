@@ -622,6 +622,13 @@ def craft_expectations(files):
             elif kind == "RetractableLadder":  # RetractableLadder.cs:178-182
                 assert {saved(p, kind).get("StateName") for p in parts} == {"Retracted"}
                 poses["start"] = poses["gear"] = ladder_cases(posed, part)["retracted"]
+                toggles = {saved(p, kind).all("ACTIONS")[0].all("ToggleAction")[0].get("actionGroup") for p in parts}
+                if toggles == {"Gear"}:  # the player bound it to the gear group: Extend, speed -1 (:203) down to the clip's start
+                    owner, clip = next((o, c) for _, o, _, c in clips_of(posed) if c["name"] == m.get("ladderRetractAnimationName", "Retract"))
+                    posed.reset()
+                    W.sample(posed.nodes, owner, clip, F(0))
+                    poses["gear"] = posed.changed()
+                    gear_frames = max(gear_frames, int(math.ceil(float(clip_length(clip)) / 0.02)))
         constraints = constraint_cases(posed, part) if not clips_of(posed) else None  # at rest: nothing else moves the pistons of the engines
         if constraints:
             extra += ["look %s %s" % (i, " ".join("%.9g" % x for x in v)) for i, v in sorted(constraints["movers"].items(), key=lambda kv: int(kv[0]))]

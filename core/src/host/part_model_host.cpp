@@ -273,9 +273,10 @@ void PartModelHost::Hosted::ApplyGimbal(Entry& e) {
         if (!Same(Rig().At(nodes[i]).lr, g.newLocalRotations[i])) Rig().SetLocalRotation(nodes[i], g.newLocalRotations[i]);
 }
 
-// ModuleControlSurface.cs:742 / :800: ctrlSurface.localRotation = Quaternion.AngleAxis(deflection, Vector3.right) * neutral, where neutral is the transform's
-// prefab rotation (:297). The module's own `neutral` stays the identity (its forces do not read it), so what it holds is the AngleAxis alone; q * identity is q.
 void PartModelHost::Hosted::ApplyControlSurface(Entry& e) {
+    // ctrlSurface.localRotation = Quaternion.AngleAxis(deflection, Vector3.right) * neutral (ModuleControlSurface.cs:742, :800), where neutral is the
+    // transform's prefab rotation. The module's own `neutral` stays the identity (its forces do not read it), so what it holds is the AngleAxis alone;
+    // q * identity is q.
     ModuleControlSurface& cs = static_cast<ModuleControlSurface&>(*e.module);
     if (e.nodesAt != LinkVersion() || e.nodes.empty()) {
         e.nodes = {Find(Str(cs, "transformName"))};

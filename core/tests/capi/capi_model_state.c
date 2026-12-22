@@ -7,7 +7,7 @@
  * tools/wpue10/model_state_reference.py --craft (the format is described there); nothing in it was written by the port:
  *   - at rest: which nodes are not drawn (engine variants, shrouds), the stowed legs and the retracted ladder bit for bit, the Poodle's
  *     shroud riding on the decoupler below, the look-at pistons of the engines;
- *   - the gear action group: the legs' deployed pose, bit for bit;
+ *   - the gear action group: the legs deployed and the ladder extended (the craft binds both to it), bit for bit;
  *   - the first stage with a pitch input: the gimbals of the burning engines and the winglets turn, within their ranges, about one axis;
  *     the engines that are not lit do not; without the input everything returns to the default.
  * In every checked frame: a node with no entry is at the default, an entry differs from it, the list is grouped by part and ascending.
@@ -407,7 +407,7 @@ int main(int argc, char** argv) {
     cmd.i0 = ACTION_GROUP_GEAR;
     CHECK(kspcore_commands_submit(sim, &cmd, 1) == 1);
     for (i = 0; i < gear_frames + 10; ++i) step(sim, NULL, 0, 0);
-    check_parts(sim, GEAR, 0, "legs out");
+    check_parts(sim, GEAR, 0, "gear group");
 
     keys[0] = KEY_Z; /* full throttle */
     keys[1] = KEY_SPACE;
