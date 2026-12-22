@@ -61,7 +61,7 @@ void SKspMenu::Construct(const FArguments& InArgs, const FKspMenuContent& InCont
 			[
 				SNew(SBox).WidthOverride(Columns > 1 ? ButtonWidth : WideButtonWidth).HeightOverride(ButtonHeight)
 				[
-					SAssignNew(Widget, SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).IsEnabled(Button.bEnabled).IsFocusable(false)
+					SAssignNew(Widget, SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).ContentPadding(FMargin(0.0f)).IsEnabled(Button.bEnabled).IsFocusable(false)
 						.OnClicked_Lambda([this, Id]()
 						{
 							OnClicked.ExecuteIfBound(Id);
