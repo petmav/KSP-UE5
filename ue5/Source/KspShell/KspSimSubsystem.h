@@ -47,7 +47,8 @@ struct FKspSimTickFunction : public FTickFunction
  *   -KspKeys=<frame>:<key>,...   press a key at a sim frame and release it five frames later, as Slate key events (Unreal key names:
  *                               "-KspKeys=100:Z,100:T,110:SpaceBar" is full throttle, SAS, stage)
  * The flight HUD (SKspHud, WP-UE-14) shows core's view-models of every presented frame; its clicks go back as core's commands and the
- * pointer over it is the input frame's UI hover lock. cvar ksp.Hud 0 hides it.
+ * pointer over it is the input frame's UI hover lock. cvar ksp.Hud 0 hides it. Its art comes from ue5/GameAssets, or from
+ * -KspHudAssets=<dir> (a directory without art shows the fallback).
  *
  *   -KspShot=<png file>         take a screenshot at sim frame -KspShotFrame=<n> (default 300; later while shaders compile), then quit
  */

@@ -5,6 +5,7 @@
 #include "Widgets/SLeafWidget.h"
 
 class FKspHudAssets;
+struct FKspHudSprite;
 
 /**
  * The navball: core's navball view drawn with KSP's sphere mesh and texture when the extraction has them, else a plain disc with the
@@ -24,9 +25,26 @@ public:
 		const FWidgetStyle& Style, bool bEnabled) const override;
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(Diameter, Diameter); }
 
-	static constexpr float Diameter = 220.0f;
+	/** The ball's diameter: the ring of the sprite NavBall_BG_Baked is 209 px across, core's markers sit at NavBall's 112 units. */
+	static constexpr float Diameter = 216.0f;
 
 private:
 	const FKspHudAssets* Assets = nullptr;
 	FKspNavballView View;
+};
+
+/** A sprite stretched over the widget; draws nothing when the sprite is missing. */
+class SKspSprite : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SKspSprite) {}
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& Args, const FKspHudSprite* InSprite) { Sprite = InSprite; }
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer,
+		const FWidgetStyle& Style, bool bEnabled) const override;
+	virtual FVector2D ComputeDesiredSize(float) const override;
+
+private:
+	const FKspHudSprite* Sprite = nullptr;
 };

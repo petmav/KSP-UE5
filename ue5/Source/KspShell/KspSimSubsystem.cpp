@@ -217,8 +217,9 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 			bFocus = FSlateApplication::Get().IsActive();
 		}
 	}
-	// the pointer is over shell UI: core locks the ship controls while it is (the HUD is the only such UI)
-	bUiHover = Hud && Hud->IsPointerOverUi();
+	// the pointer is over shell UI: core locks the ship controls while it is (the HUD is the only such UI). A scripted session
+	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
+	bUiHover = ScriptedKeys.IsEmpty() && Hud && Hud->IsPointerOverUi();
 	if (bHadFocus && !bFocus)
 	{
 		InputDevice->ReleaseAll();   // no key-up reaches a window without focus
@@ -492,7 +493,9 @@ void UKspSimSubsystem::UpdateHud()
 	}
 	if (!Hud)
 	{
-		const TSharedRef<FKspHudAssets> Assets = MakeShared<FKspHudAssets>(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets"))));
+		FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
+		FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
+		const TSharedRef<FKspHudAssets> Assets = MakeShared<FKspHudAssets>(Art);
 		Hud = SNew(SKspHud, Assets).OnCommand(FKspHudCommand::CreateUObject(this, &UKspSimSubsystem::SubmitHudCommand));
 	}
 	APlayerController* Controller = GetWorld()->GetFirstPlayerController();

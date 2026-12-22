@@ -52,6 +52,17 @@ namespace
 		}
 	}
 
+	/** A widget at pixel position inside a fixed-size cluster. */
+	void Place(const TSharedRef<SOverlay>& Cluster, float X, float Y, float W, float H, const TSharedRef<SWidget>& Widget)
+	{
+		Cluster->AddSlot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(X, Y, 0.0f, 0.0f)[SNew(SBox).WidthOverride(W).HeightOverride(H)[Widget]];
+	}
+
+	TSharedRef<SWidget> Centred(const TSharedRef<SWidget>& Widget)
+	{
+		return SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)[Widget];
+	}
+
 	void SetRich(const TSharedPtr<STextBlock>& Block, const FString& Rich)
 	{
 		FLinearColor Color = FLinearColor::Black;
@@ -65,30 +76,25 @@ TSharedRef<STextBlock> SKspHud::Text(FName InTag, float Size, const FLinearColor
 	return SNew(STextBlock).Tag(InTag).Font(Assets->Font(Size, bBold)).ColorAndOpacity(FSlateColor(Color));
 }
 
-TSharedRef<SWidget> SKspHud::Panel(const FString& Role, const FLinearColor& Fallback, TSharedRef<SWidget> Content)
+TSharedRef<SWidget> SKspHud::Panel(FName Name, const FString& Art, const FLinearColor& Fallback, float Padding, TSharedRef<SWidget> Content)
 {
-	const FKspHudSprite* Sprite = Assets->Sprite(Role);
-	const FSlateBrush* Brush = FCoreStyle::Get().GetBrush("WhiteBrush");
-	FLinearColor Tint = Fallback;
-	if (Sprite && Sprite->Atlas)
-	{
-		TSharedPtr<FSlateBrush> Own = MakeShared<FSlateBrush>(*Sprite->Atlas);
-		// the atlas keeps Unity's row order (first row = bottom): the region is turned over
-		Own->SetUVRegion(FBox2f(FVector2f(Sprite->Uv.Min.X, Sprite->Uv.Max.Y), FVector2f(Sprite->Uv.Max.X, Sprite->Uv.Min.Y)));
-		PanelBrushes.Add(Own);
-		Brush = Own.Get();
-		Tint = FLinearColor::White;
-	}
-	TSharedRef<SBorder> Border = SNew(SBorder).BorderImage(Brush).BorderBackgroundColor(FSlateColor(Tint)).Padding(6.0f)[Content];
+	const bool bArt = !Art.IsEmpty() && Assets->Sprite(Art) != nullptr;
+	TSharedRef<SBorder> Border = SNew(SBorder).BorderImage(bArt ? FCoreStyle::Get().GetBrush("NoBorder") : FCoreStyle::Get().GetBrush("WhiteBrush"))
+		.BorderBackgroundColor(FSlateColor(Fallback)).Padding(Padding)[Content];
 	Panels.Add(Border);
-	Controls.FindOrAdd(FName(*Role), Border);
+	Controls.Add(Name, Border);
 	return Border;
+}
+
+TSharedRef<SWidget> SKspHud::Sprite(const FString& Name)
+{
+	return SNew(SKspSprite, Assets->Sprite(Name)).Visibility(EVisibility::HitTestInvisible);
 }
 
 TSharedRef<SWidget> SKspHud::Button(FName Name, int32 Command, int32 I0, TSharedRef<SWidget> Content)
 {
 	// not focusable: a focused button would take Space, which is KSP's stage key
-	TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).OnClicked_Lambda([this, Command, I0]()
+	TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).ButtonStyle(FCoreStyle::Get(), Name == "speed" || Name == "altimeter" ? "NoBorder" : "Button").ContentPadding(0.0f).OnClicked_Lambda([this, Command, I0]()
 	{
 		OnCommand.ExecuteIfBound(Command, I0);
 		return FReply::Handled();
@@ -97,56 +103,97 @@ TSharedRef<SWidget> SKspHud::Button(FName Name, int32 Command, int32 I0, TShared
 	return Widget;
 }
 
+// The sprite FlightTopBarExtended is 277 x 151; its digit window, measured in its pixels: the ASL / AGL slot at x 9..30, six digit cells
+// of 22 px from x 31, the unit cell at x 163..184, all at y 76..113.
+TSharedRef<SWidget> SKspHud::BuildAltimeter()
+{
+	const FLinearColor Ink(0.01f, 0.01f, 0.01f);
+	const bool bArt = Assets->Sprite("FlightTopBarExtended_ASL_AGL_with_shadows") != nullptr;
+	const FLinearColor Digits = bArt ? Ink : FLinearColor::White;
+	TSharedRef<SOverlay> Cluster = SNew(SOverlay);
+	Place(Cluster, 0.0f, 0.0f, 277.0f, 151.0f, Sprite("FlightTopBarExtended_ASL_AGL_with_shadows"));
+	SAssignNew(AltMode, STextBlock).Tag("alt_mode").Font(Assets->Font(Assets->HasFont() ? 10 : 8, true)).ColorAndOpacity(FSlateColor(FLinearColor::White));
+	Place(Cluster, 9.0f, 76.0f, 22.0f, 37.0f, Button("altimeter", KspCommand::AltimeterMode, 0, Centred(AltMode.ToSharedRef())));
+	AltDigits.SetNum(DigitCells);
+	for (int32 Drum = 0; Drum < DigitCells; ++Drum)
+	{
+		AltDigits[Drum] = Text(FName(*FString::Printf(TEXT("alt_digit_%d"), Drum)), 20, Digits, true);
+		Place(Cluster, 31.0f + 22.0f * float(DigitCells - 1 - Drum), 76.0f, 22.0f, 37.0f, Centred(AltDigits[Drum].ToSharedRef()));
+	}
+	AltSign = Text("alt_sign", 16, FLinearColor::Red, true);
+	Place(Cluster, 27.0f, 76.0f, 10.0f, 37.0f, Centred(AltSign.ToSharedRef()));
+	AltUnit = Text("alt_unit", 16, FLinearColor::White, true);
+	Place(Cluster, 163.0f, 76.0f, 22.0f, 37.0f, Centred(AltUnit.ToSharedRef()));
+	return SNew(SBox).WidthOverride(277.0f).HeightOverride(151.0f)[Cluster];
+}
+
+// NavBall_BG_Baked (290 x 236) frames the ball: its ring is centred on (145, 121), it has a dark box for the speed at the top (centre
+// (145, 22)) and one for the heading at the bottom; NavBallSpeedGaugeFrame and NavBallHeadingFrame go over them.
+TSharedRef<SWidget> SKspHud::BuildNavball()
+{
+	constexpr float Top = 6.0f;   // the speed frame overhangs the background's top edge
+	const float Ball = SKspNavball::Diameter;
+	const FLinearColor Green(0.2f, 0.9f, 0.2f);
+	TSharedRef<SOverlay> Cluster = SNew(SOverlay);
+	Place(Cluster, 145.0f - 0.5f * Ball, Top + 121.0f - 0.5f * Ball, Ball, Ball, SAssignNew(Navball, SKspNavball, &Assets.ToSharedRef().Get()));
+	Place(Cluster, 145.0f - 0.5f * Ball, Top + 121.0f - 0.5f * Ball, Ball, Ball, Sprite("navBall_shading"));
+	Place(Cluster, 0.0f, Top, 290.0f, 236.0f, Sprite("NavBall_BG_Baked"));
+	Place(Cluster, 145.0f - 58.5f, Top + 121.0f - 7.0f, 117.0f, 36.0f, Sprite("NavBallCursor"));
+
+	Place(Cluster, 62.5f, Top - 6.0f, 165.0f, 56.0f, Sprite("NavBallSpeedGaugeFrame"));
+	SpeedTitle = Text("speed_title", 10, Green);
+	SpeedValue = Text("speed_text", 16, Green, true);
+	Place(Cluster, 76.0f, Top + 1.0f, 138.0f, 41.0f, Button("speed", KspCommand::CycleSpeedMode, 0,
+		SNew(SBox).Padding(FMargin(4.0f, 1.0f))
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[SpeedTitle.ToSharedRef()]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)[SpeedValue.ToSharedRef()]
+		]));
+
+	Place(Cluster, 80.0f, Top + 206.0f, 125.0f, 44.0f, Sprite("NavBallHeadingFrame"));
+	Heading = Text("heading", 14);
+	Place(Cluster, 127.0f, Top + 210.0f, 61.0f, 24.0f, Centred(Heading.ToSharedRef()));
+	return SNew(SBox).WidthOverride(290.0f).HeightOverride(Top + 250.0f)[Cluster];
+}
+
 void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAssets)
 {
 	Assets = InAssets;
 	OnCommand = Args._OnCommand;
 
-	SAssignNew(AltMode, STextBlock).Tag("alt_mode").Font(Assets->Font(12, true));
-	AltDrums = Text("alt_drums", 24, FLinearColor::White, true);
-	AltUnit = Text("alt_unit", 12);
-	VerticalSpeed = Text("vs_text", 16);
-	SpeedTitle = Text("speed_title", 12, FLinearColor(0.2f, 0.9f, 0.2f));
-	SpeedValue = Text("speed_text", 18, FLinearColor(0.2f, 0.9f, 0.2f), true);
-	Heading = Text("heading", 14);
+	VerticalSpeed = Text("vs_text", 14, FLinearColor::White, true);
 	Maneuver = Text("maneuver_readout", 12);
 	SinkLed = SNew(SBox).WidthOverride(10.0f).HeightOverride(10.0f)
 		[SNew(SImage).Image(FCoreStyle::Get().GetBrush("WhiteBrush")).ColorAndOpacity(FSlateColor(FLinearColor::Red))];
 
-	const TSharedRef<SWidget> Altimeter = Panel(TEXT("AltimeterPanel"), DarkPanel,
-		SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Button("altimeter", KspCommand::AltimeterMode, 0, AltMode.ToSharedRef())]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.0f, 0.0f)[AltDrums.ToSharedRef()]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[AltUnit.ToSharedRef()]);
-	const TSharedRef<SWidget> Sink = Panel(TEXT("VerticalSpeedPanel"), DarkPanel,
-		SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[VerticalSpeed.ToSharedRef()]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4.0f, 0.0f)[SinkLed.ToSharedRef()]);
+	const TSharedRef<SWidget> Altimeter = Panel("AltimeterPanel", "FlightTopBarExtended_ASL_AGL_with_shadows", DarkPanel, 0.0f, BuildAltimeter());
+	// GaugeVerticalSpeed is drawn without its needle: the needle's angle for a speed is a prefab value nobody extracted
+	TSharedRef<SOverlay> Gauge = SNew(SOverlay);
+	Place(Gauge, 0.0f, 0.0f, 110.0f, 110.0f, Sprite("GaugeVerticalSpeed"));
+	Place(Gauge, 58.0f, 45.0f, 46.0f, 20.0f, Centred(VerticalSpeed.ToSharedRef()));
+	Place(Gauge, 50.0f, 28.0f, 10.0f, 10.0f, SinkLed.ToSharedRef());
+	const TSharedRef<SWidget> Sink = Panel("VerticalSpeedPanel", "GaugeVerticalSpeed", DarkPanel, 0.0f,
+		SNew(SBox).WidthOverride(110.0f).HeightOverride(110.0f)[Gauge]);
 
-	const TSharedRef<SWidget> Speed = Panel(TEXT("SpeedPanel"), DarkPanel,
-		Button("speed", KspCommand::CycleSpeedMode, 0,
-			SNew(SBox).WidthOverride(140.0f)
-			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[SpeedTitle.ToSharedRef()]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SpeedValue.ToSharedRef()]
-			]));
-	const TSharedRef<SWidget> Ball = Panel(TEXT("NavballFrame"), FLinearColor(0.015f, 0.015f, 0.015f, 0.35f),
-		SAssignNew(Navball, SKspNavball, &Assets.ToSharedRef().Get()));
-	// RCS 8, SAS 16: KSPActionGroup (KSPActionGroup.cs); core has no view of their state, so the buttons show none
-	const TSharedRef<SWidget> Toggles = Panel(TEXT("NavballFrame"), DarkPanel,
+	const TSharedRef<SWidget> Ball = Panel("NavballPanel", "NavBall_BG_Baked", FLinearColor(0.015f, 0.015f, 0.015f, 0.35f), 0.0f, BuildNavball());
+	// RCS 8, SAS 16: KSPActionGroup (KSPActionGroup.cs); core has no view of their state, so these are plain buttons, not KSP's lamps
+	const TSharedRef<SWidget> Toggles = Panel("TogglePanel", FString(), DarkPanel, 6.0f,
 		SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[Button("sas", KspCommand::ActionGroup, 16, SNew(STextBlock).Text(FText::FromString(TEXT("SAS"))).Font(Assets->Font(12)))]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)
-			[Button("rcs", KspCommand::ActionGroup, 8, SNew(STextBlock).Text(FText::FromString(TEXT("RCS"))).Font(Assets->Font(12)))]);
+		+ SVerticalBox::Slot().AutoHeight()[Button("sas", KspCommand::ActionGroup, 16,
+			SNew(STextBlock).Margin(FMargin(8.0f, 2.0f)).Text(FText::FromString(TEXT("SAS"))).Font(Assets->Font(12)))]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)[Button("rcs", KspCommand::ActionGroup, 8,
+			SNew(STextBlock).Margin(FMargin(8.0f, 2.0f)).Text(FText::FromString(TEXT("RCS"))).Font(Assets->Font(12)))]);
 
-	const TSharedRef<SWidget> Staging = Panel(TEXT("StagingPanel"), DarkPanel, SNew(SBox).MinDesiredWidth(150.0f)[SAssignNew(StagingBox, SVerticalBox)]);
-	const TSharedRef<SWidget> Resources = Panel(TEXT("ResourcePanel"), LightPanel,
+	const TSharedRef<SWidget> Staging = Panel("StagingPanel", FString(), DarkPanel, 6.0f,
+		SNew(SBox).MinDesiredWidth(150.0f)[SAssignNew(StagingBox, SVerticalBox)]);
+	// the resource app's frame is not among the flight HUD sprites
+	const TSharedRef<SWidget> Resources = Panel("ResourcePanel", FString(), LightPanel, 6.0f,
 		SNew(SBox).WidthOverride(230.0f)
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
-				[Button("resource_mode", KspCommand::ResourceMode, 0, SNew(STextBlock).Text(FText::FromString(TEXT("Vessel / Stage"))).Font(Assets->Font(10)))]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)[Button("resource_mode", KspCommand::ResourceMode, 0,
+				SNew(STextBlock).Margin(FMargin(8.0f, 2.0f)).Text(FText::FromString(TEXT("Vessel / Stage"))).Font(Assets->Font(10)))]
 			+ SVerticalBox::Slot().AutoHeight()[SAssignNew(ResourceBox, SVerticalBox)]
 		]);
 
@@ -155,7 +202,7 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 		[
 			SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible)
 			+ SHorizontalBox::Slot().AutoWidth()[Altimeter]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(4.0f, 0.0f, 0.0f, 0.0f)[Sink]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4.0f, 0.0f, 0.0f, 0.0f)[Sink]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom)
 		[
@@ -165,9 +212,7 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 			[
 				SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Maneuver.ToSharedRef()]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Speed]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Ball]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Heading.ToSharedRef()]
+				+ SVerticalBox::Slot().AutoHeight()[Ball]
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom)[Staging]
@@ -176,7 +221,7 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 	// ScreenMessageStyle: upper centre, upper left, upper right, lower centre, kerbal EVA (placed with the upper centre)
 	const EHorizontalAlignment Horizontal[5] = { HAlign_Center, HAlign_Left, HAlign_Right, HAlign_Center, HAlign_Center };
 	const EVerticalAlignment Vertical[5] = { VAlign_Top, VAlign_Top, VAlign_Top, VAlign_Bottom, VAlign_Top };
-	const float Inset[5] = { 80.0f, 80.0f, 320.0f, 300.0f, 110.0f };
+	const float Inset[5] = { 160.0f, 160.0f, 320.0f, 300.0f, 190.0f };
 	for (int32 I = 0; I < 5; ++I)
 	{
 		SAssignNew(MessageBoxes[I], SVerticalBox).Visibility(EVisibility::HitTestInvisible);
@@ -213,20 +258,12 @@ void SKspHud::Update(const FKspHudData& Data)
 	SpeedTitle->SetJustification(R.SpeedAlignment == 0 ? ETextJustify::Left : R.SpeedAlignment == 2 ? ETextJustify::Right : ETextJustify::Center);
 
 	Set(AltMode, !R.bValid ? FString() : R.AltimeterMode == 2 ? TEXT("AGL") : TEXT("ASL"));
-	FString Drums;
-	if (R.bValid)
+	for (int32 Drum = 0; Drum < AltDigits.Num(); ++Drum)
 	{
-		for (int32 I = R.DrumDigits.Num() - 1; I >= 0; --I)
-		{
-			Drums.AppendInt(int32(R.DrumDigits[I]));
-		}
-		if (R.bNegative)
-		{
-			Drums.InsertAt(0, TEXT('-'));
-		}
+		Set(AltDigits[Drum], R.bValid && R.DrumDigits.IsValidIndex(Drum) ? FString::FromInt(int32(R.DrumDigits[Drum])) : FString());
 	}
-	Set(AltDrums, Drums);
-	Set(AltUnit, R.bValid && R.bHasUnitDrum && R.UnitDigit != 0.0 ? FString::Printf(TEXT("unit %d"), int32(R.UnitDigit)) : FString());
+	Set(AltSign, R.bValid && R.bNegative ? TEXT("-") : FString());
+	Set(AltUnit, R.bValid && R.bHasUnitDrum && R.UnitDigit != 0.0 ? FString::FromInt(int32(R.UnitDigit)) : FString());
 	Set(VerticalSpeed, R.bValid ? FString::Printf(TEXT("%.1f"), R.VerticalSpeed) : FString());
 	SinkLed->SetVisibility(R.bValid && R.bSinkRateLed ? EVisibility::HitTestInvisible : EVisibility::Hidden);
 
@@ -262,7 +299,17 @@ void SKspHud::RebuildStaging(const FKspStagingView& Staging)
 		Block->SetText(FText::FromString(Value));
 		StagingBox->AddSlot().AutoHeight().Padding(Indent, 0.0f, 0.0f, 0.0f)[Block];
 	};
-	Line("stage_current", FString::Printf(TEXT("STAGE %d"), Staging.CurrentStage), 14, 0.0f, true);
+	{
+		const bool bArt = Assets->Sprite("StageTumblerBackground") != nullptr;
+		TSharedRef<STextBlock> Current = Text("stage_current", 16, bArt ? FLinearColor::Black : FLinearColor::White, true);
+		Current->SetText(FText::FromString(FString::Printf(TEXT("STAGE %d"), Staging.CurrentStage)));
+		StagingBox->AddSlot().AutoHeight().HAlign(HAlign_Left)
+		[
+			SNew(SOverlay)
+			+ SOverlay::Slot()[SNew(SBox).WidthOverride(74.0f).HeightOverride(30.0f)[Sprite("StageTumblerBackground")]]
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Current]
+		];
+	}
 	// stage 0 is the bottom of the stack
 	for (int32 S = Staging.Stages.Num() - 1; S >= 0; --S)
 	{

@@ -1,12 +1,12 @@
 #include "KspHudAssets.h"
 
+#include "Fonts/CompositeFont.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Texture2D.h"
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
 #include "KspUiLog.h"
 #include "KspView.h"
-#include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -19,9 +19,37 @@ namespace
 {
 	const FName StyleName(TEXT("KspHudStyle"));
 
-	/** NavBall's serialized Transform fields (NavBall.cs:11-25), in KSPCORE_MARKER_* order: the marker nodes are looked up by these names. */
-	const TCHAR* const MarkerNames[KspMarker::Count] = { TEXT("progradeVector"), TEXT("retrogradeVector"), TEXT("normalVector"),
-		TEXT("antiNormalVector"), TEXT("radialInVector"), TEXT("radialOutVector"), TEXT("progradeWaypoint"), TEXT("retrogradeWaypoint") };
+	/** The marker materials of the NavBallController, in KSPCORE_MARKER_* order (NavBall.cs:11-25 names the objects the same way). */
+	const TCHAR* const MarkerMaterials[KspMarker::Count] = { TEXT("NavBallVectorPrograde"), TEXT("NavBallVectorRetrograde"),
+		TEXT("NavBallVectorNormal"), TEXT("NavBallVectorAntiNormal"), TEXT("NavBallVectorRadialIn"), TEXT("NavBallVectorRadialOut"),
+		TEXT("NavBallVectorProgradeWaypoint"), TEXT("NavBallVectorRetrogradeWaypoint") };
+
+	/** The entry of a list of ui/flight_hud.json with this name; the one used by Root when there are several. */
+	TSharedPtr<FJsonObject> Named(const FJsonObject& Doc, const TCHAR* List, const FString& Name, const TCHAR* Root)
+	{
+		TSharedPtr<FJsonObject> Found;
+		const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+		if (Doc.TryGetArrayField(List, Values))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Values)
+			{
+				const TSharedPtr<FJsonObject> Entry = Value->AsObject();
+				FString EntryName;
+				if (!Entry || !Entry->TryGetStringField(TEXT("name"), EntryName) || EntryName != Name)
+				{
+					continue;
+				}
+				Found = Entry;
+				const TArray<TSharedPtr<FJsonValue>>* UsedBy = nullptr;
+				if (Entry->TryGetArrayField(TEXT("usedBy"), UsedBy) &&
+					UsedBy->ContainsByPredicate([Root](const TSharedPtr<FJsonValue>& U) { return U->AsString() == Root; }))
+				{
+					break;
+				}
+			}
+		}
+		return Found;
+	}
 
 	/** A DDS file as the extraction writes it (block formats with a legacy or DX10 header): mip 0 only, rows in the file's order. */
 	UTexture2D* LoadDds(const FString& File)
@@ -115,7 +143,8 @@ TSharedPtr<FJsonObject> FKspHudAssets::LoadJson(const FString& Relative) const
 FSlateFontInfo FKspHudAssets::Font(float Size, bool bBold) const
 {
 	const FString& File = bBold && !BoldFontFile.IsEmpty() ? BoldFontFile : FontFile;
-	return File.IsEmpty() ? FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", int32(Size)) : FSlateFontInfo(File, Size);
+	return File.IsEmpty() ? FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", int32(Size)) : FSlateFontInfo(
+		MakeShared<FStandaloneCompositeFont>(NAME_None, File, EFontHinting::Default, EFontLoadingPolicy::LazyLoad), Size);
 }
 
 void FKspHudAssets::LoadFonts()
@@ -123,20 +152,16 @@ void FKspHudAssets::LoadFonts()
 	TArray<FString> Files;
 	IFileManager::Get().FindFiles(Files, *FPaths::Combine(Root, TEXT("fonts"), TEXT("*.ttf")), true, false);
 	Files.Sort();
-	// fonts/<file>_<pathID>_<name>.ttf: KSP's UI font is the Calibri family
+	// fonts/<file>_<pathID>_<name>.ttf: KSP's UI font is Calibri, regular and bold (calibril is the light face)
 	for (const FString& File : Files)
 	{
-		if (!File.Contains(TEXT("calibri")))
+		if (File.EndsWith(TEXT("_calibri.ttf")))
 		{
-			continue;
+			FontFile = FPaths::Combine(Root, TEXT("fonts"), File);
 		}
-		const FString Full = FPaths::Combine(Root, TEXT("fonts"), File);
-		const bool bBold = File.Contains(TEXT("bold")) || File.EndsWith(TEXT("calibrib.ttf"));
-		const bool bItalic = File.Contains(TEXT("italic")) || File.EndsWith(TEXT("calibrii.ttf")) || File.EndsWith(TEXT("calibriz.ttf"));
-		FString& Slot = bBold ? BoldFontFile : FontFile;
-		if (!bItalic && Slot.IsEmpty())
+		else if (File.EndsWith(TEXT("_calibrib.ttf")))
 		{
-			Slot = Full;
+			BoldFontFile = FPaths::Combine(Root, TEXT("fonts"), File);
 		}
 	}
 	if (FontFile.IsEmpty())
@@ -168,24 +193,12 @@ const FSlateBrush* FKspHudAssets::Texture(const FString& Relative)
 	return Slot.Get();
 }
 
-TUniquePtr<FKspHudMesh> FKspHudAssets::LoadNode(const FJsonObject& Node, const FString& What)
+TUniquePtr<FKspHudMesh> FKspHudAssets::LoadMesh(const FString& Relative)
 {
-	const TArray<TSharedPtr<FJsonValue>>* Renderers = nullptr;
-	if (!Node.TryGetArrayField(TEXT("renderers"), Renderers) || Renderers->IsEmpty())
-	{
-		return nullptr;
-	}
-	const TSharedPtr<FJsonObject> Renderer = (*Renderers)[0]->AsObject();
-	FString MeshFile;
-	if (!Renderer->TryGetStringField(TEXT("mesh"), MeshFile))
-	{
-		return nullptr;
-	}
-	const TSharedPtr<FJsonObject> Description = LoadJson(MeshFile);
+	const TSharedPtr<FJsonObject> Description = LoadJson(Relative);
 	TArray<uint8> Blob;
-	if (!Description || !FFileHelper::LoadFileToArray(Blob, *FPaths::Combine(Root, FPaths::GetPath(MeshFile), Description->GetStringField(TEXT("binary")))))
+	if (!Description || !FFileHelper::LoadFileToArray(Blob, *FPaths::Combine(Root, FPaths::GetPath(Relative), Description->GetStringField(TEXT("binary")))))
 	{
-		Miss(FString::Printf(TEXT("%s: mesh %s"), *What, *MeshFile));
 		return nullptr;
 	}
 	TUniquePtr<FKspHudMesh> Mesh = MakeUnique<FKspHudMesh>();
@@ -201,7 +214,6 @@ TUniquePtr<FKspHudMesh> FKspHudAssets::LoadNode(const FJsonObject& Node, const F
 	const int64 UvOffset = Uv ? int64((*Uv)->GetNumberField(TEXT("offset"))) : -1;
 	if (Vertices <= 0 || PositionOffset < 0 || PositionOffset + 12ll * Vertices > Blob.Num() || IndexOffset + 4ll * IndexCount > Blob.Num())
 	{
-		Miss(FString::Printf(TEXT("%s: mesh %s is not readable"), *What, *MeshFile));
 		return nullptr;
 	}
 	Mesh->Positions.SetNumUninitialized(Vertices);
@@ -217,151 +229,90 @@ TUniquePtr<FKspHudMesh> FKspHudAssets::LoadNode(const FJsonObject& Node, const F
 	{
 		if (Index >= uint32(Vertices))
 		{
-			Miss(FString::Printf(TEXT("%s: mesh %s has an index out of range"), *What, *MeshFile));
 			return nullptr;
-		}
-	}
-	const TArray<TSharedPtr<FJsonValue>>* Scale = nullptr;
-	if (Node.TryGetArrayField(TEXT("scale"), Scale) && Scale->Num() == 3)
-	{
-		Mesh->Scale = FVector3f(float((*Scale)[0]->AsNumber()), float((*Scale)[1]->AsNumber()), float((*Scale)[2]->AsNumber()));
-	}
-	const TArray<TSharedPtr<FJsonValue>>* Materials = nullptr;
-	FString MaterialFile;
-	if (Renderer->TryGetArrayField(TEXT("materials"), Materials) && !Materials->IsEmpty() && (*Materials)[0]->TryGetString(MaterialFile))
-	{
-		const TSharedPtr<FJsonObject> Material = LoadJson(MaterialFile);
-		const TSharedPtr<FJsonObject>* Slots = nullptr;
-		if (Material && Material->TryGetObjectField(TEXT("textures"), Slots))
-		{
-			for (const TCHAR* Property : { TEXT("_MainTexture"), TEXT("_MainTex") })
-			{
-				const TSharedPtr<FJsonObject>* Slot = nullptr;
-				FString TextureFile;
-				if (!Mesh->Texture && (*Slots)->TryGetObjectField(Property, Slot) && (*Slot)->TryGetStringField(TEXT("texture"), TextureFile))
-				{
-					Mesh->Texture = Texture(TextureFile);
-					const TArray<TSharedPtr<FJsonValue>>& Tiling = (*Slot)->GetArrayField(TEXT("scale"));
-					const TArray<TSharedPtr<FJsonValue>>& Offset = (*Slot)->GetArrayField(TEXT("offset"));
-					if (Tiling.Num() == 2 && Offset.Num() == 2)
-					{
-						Mesh->UvScale = FVector2f(float(Tiling[0]->AsNumber()), float(Tiling[1]->AsNumber()));
-						Mesh->UvOffset = FVector2f(float(Offset[0]->AsNumber()), float(Offset[1]->AsNumber()));
-					}
-				}
-			}
 		}
 	}
 	return Mesh;
 }
 
+FKspHudSprite FKspHudAssets::LoadMaterial(const FString& Name)
+{
+	FKspHudSprite Out;
+	const TSharedPtr<FJsonObject> Entry = Hud ? Named(*Hud, TEXT("materials"), Name, TEXT("NavBallController")) : nullptr;
+	const TSharedPtr<FJsonObject> Material = Entry ? LoadJson(Entry->GetStringField(TEXT("file"))) : nullptr;
+	const TSharedPtr<FJsonObject>* Slots = nullptr;
+	const TSharedPtr<FJsonObject>* Slot = nullptr;
+	FString File;
+	if (Material && Material->TryGetObjectField(TEXT("textures"), Slots) && (*Slots)->TryGetObjectField(TEXT("_MainTexture"), Slot) &&
+		(*Slot)->TryGetStringField(TEXT("texture"), File))
+	{
+		Out.Texture = Texture(File);
+		const TArray<TSharedPtr<FJsonValue>>& Tiling = (*Slot)->GetArrayField(TEXT("scale"));
+		const TArray<TSharedPtr<FJsonValue>>& Offset = (*Slot)->GetArrayField(TEXT("offset"));
+		if (Out.Texture && Tiling.Num() == 2 && Offset.Num() == 2)
+		{
+			Out.Uv.Min = FVector2f(float(Offset[0]->AsNumber()), float(Offset[1]->AsNumber()));
+			Out.Uv.Max = Out.Uv.Min + FVector2f(float(Tiling[0]->AsNumber()), float(Tiling[1]->AsNumber()));
+			Out.Size = (Out.Uv.Max - Out.Uv.Min) * FVector2f(Out.Texture->ImageSize);
+		}
+	}
+	if (!Out.Texture)
+	{
+		Miss(FString::Printf(TEXT("material %s"), *Name));
+	}
+	return Out;
+}
+
 void FKspHudAssets::LoadFlightHud()
 {
-	const TSharedPtr<FJsonObject> Doc = LoadJson(TEXT("ui/flight_hud.json"));
-	if (!Doc)
+	Hud = LoadJson(TEXT("ui/flight_hud.json"));
+	if (!Hud)
 	{
 		Miss(TEXT("ui/flight_hud.json: no sprites and no navball"));
 		return;
 	}
-	const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
-	if (Doc->TryGetArrayField(TEXT("sprites"), List))
+	const TSharedPtr<FJsonObject> Sphere = Named(*Hud, TEXT("meshes"), TEXT("Sphere01"), TEXT("NavBallController"));
+	NavballMesh = Sphere ? LoadMesh(Sphere->GetStringField(TEXT("file"))) : nullptr;
+	if (NavballMesh)
 	{
-		for (const TSharedPtr<FJsonValue>& Value : *List)
-		{
-			const TSharedPtr<FJsonObject> Sprite = Value->AsObject();
-			FString Name, File;
-			const TArray<TSharedPtr<FJsonValue>>* Rect = nullptr;
-			if (Sprite && Sprite->TryGetStringField(TEXT("name"), Name) && Sprite->TryGetStringField(TEXT("texture"), File) &&
-				Sprite->TryGetArrayField(TEXT("textureRect"), Rect) && Rect->Num() == 4)
-			{
-				FKspHudSprite& Out = Sprites.Add(Name);
-				Out.Atlas = nullptr;
-				Out.Size = FVector2f(float((*Rect)[2]->AsNumber()), float((*Rect)[3]->AsNumber()));
-				Out.Uv = FBox2f(FVector2f(float((*Rect)[0]->AsNumber()), float((*Rect)[1]->AsNumber())), Out.Size);   // pixels until a role uses it
-				Out.Uv.Max += Out.Uv.Min;
-			}
-		}
+		NavballMesh->Texture = LoadMaterial(TEXT("NavBall")).Texture;
 	}
-	// the sprites of the configured roles: only their atlases are loaded
-	for (const TCHAR* Role : { TEXT("SpeedPanel"), TEXT("AltimeterPanel"), TEXT("VerticalSpeedPanel"), TEXT("ResourcePanel"), TEXT("StagingPanel"),
-		TEXT("NavballFrame") })
+	else
 	{
-		FString Name;
-		if (!GConfig->GetString(TEXT("KspHud.Sprites"), Role, Name, GGameIni) || Name.IsEmpty())
-		{
-			Miss(FString::Printf(TEXT("no sprite assigned to %s ([KspHud.Sprites] in DefaultGame.ini): untextured panel"), Role));
-			continue;
-		}
-		const FKspHudSprite* Found = Sprites.Find(Name);
-		FString File;
-		for (const TSharedPtr<FJsonValue>& Value : Doc->GetArrayField(TEXT("sprites")))
-		{
-			if (Value->AsObject()->GetStringField(TEXT("name")) == Name)
-			{
-				Value->AsObject()->TryGetStringField(TEXT("texture"), File);
-				break;
-			}
-		}
-		const FSlateBrush* Atlas = Found && !File.IsEmpty() ? Texture(File) : nullptr;
-		if (!Atlas)
-		{
-			Miss(FString::Printf(TEXT("sprite '%s' of %s"), *Name, Role));
-			continue;
-		}
-		FKspHudSprite& Out = Roles.Add(Role, *Found);
-		Out.Atlas = Atlas;
-		Out.Uv.Min /= FVector2f(Atlas->ImageSize);
-		Out.Uv.Max /= FVector2f(Atlas->ImageSize);
-	}
-
-	// The navball and its markers: the renderers of the NavBallController prefab tree. The sphere is the node whose material has the
-	// largest main texture; the markers are the nodes named after NavBall's Transform fields.
-	const TArray<TSharedPtr<FJsonValue>>* Tree = nullptr;
-	if (!Doc->TryGetArrayField(TEXT("navBallControllerTree"), Tree))
-	{
-		Miss(TEXT("navBallControllerTree: no navball"));
-		return;
-	}
-	double Largest = 0.0;
-	for (const TSharedPtr<FJsonValue>& Value : *Tree)
-	{
-		const TSharedPtr<FJsonObject> Node = Value->AsObject();
-		const FString Name = Node->GetStringField(TEXT("name"));
-		int32 Marker = 0;
-		while (Marker < KspMarker::Count && !Name.Equals(MarkerNames[Marker], ESearchCase::IgnoreCase))
-		{
-			++Marker;
-		}
-		TUniquePtr<FKspHudMesh> Mesh = LoadNode(*Node, Name);
-		if (!Mesh)
-		{
-			continue;
-		}
-		if (Marker < KspMarker::Count)
-		{
-			Markers[Marker] = MoveTemp(Mesh);
-		}
-		else if (Mesh->Texture && Mesh->Texture->ImageSize.X * Mesh->Texture->ImageSize.Y > Largest)
-		{
-			Largest = Mesh->Texture->ImageSize.X * Mesh->Texture->ImageSize.Y;
-			NavballMesh = MoveTemp(Mesh);
-			UE_LOG(LogKspUi, Display, TEXT("navball sphere: node '%s' of the NavBallController tree"), *Name);
-		}
-	}
-	if (!NavballMesh)
-	{
-		Miss(TEXT("navball sphere mesh with a texture in the NavBallController tree"));
+		Miss(TEXT("mesh Sphere01 of the NavBallController: no navball sphere"));
 	}
 	for (int32 I = 0; I < KspMarker::Count; ++I)
 	{
-		if (!Markers[I])
-		{
-			Miss(FString::Printf(TEXT("marker node %s in the NavBallController tree"), MarkerNames[I]));
-		}
+		Markers[I] = LoadMaterial(MarkerMaterials[I]);
 	}
 }
 
-const FKspHudSprite* FKspHudAssets::Sprite(const FString& Role) const
+const FKspHudSprite* FKspHudAssets::Sprite(const FString& Name)
 {
-	return Roles.Find(Role);
+	if (const TUniquePtr<FKspHudSprite>* Found = Sprites.Find(Name))
+	{
+		return Found->Get();
+	}
+	TUniquePtr<FKspHudSprite>& Slot = Sprites.Add(Name);
+	const TSharedPtr<FJsonObject> Entry = Hud ? Named(*Hud, TEXT("sprites"), Name, TEXT("Flight")) : nullptr;
+	FString File;
+	const TArray<TSharedPtr<FJsonValue>>* Rect = nullptr;
+	const FSlateBrush* Atlas = Entry && Entry->TryGetStringField(TEXT("texture"), File) && Entry->TryGetArrayField(TEXT("textureRect"), Rect) &&
+		Rect->Num() == 4 ? Texture(File) : nullptr;
+	if (!Atlas)
+	{
+		if (Hud)
+		{
+			Miss(FString::Printf(TEXT("sprite %s"), *Name));
+		}
+		return nullptr;
+	}
+	Slot = MakeUnique<FKspHudSprite>();
+	Slot->Texture = Atlas;
+	Slot->Size = FVector2f(float((*Rect)[2]->AsNumber()), float((*Rect)[3]->AsNumber()));
+	Slot->Uv.Min = FVector2f(float((*Rect)[0]->AsNumber()), float((*Rect)[1]->AsNumber()));
+	Slot->Uv.Max = Slot->Uv.Min + Slot->Size;
+	Slot->Uv.Min /= FVector2f(Atlas->ImageSize);
+	Slot->Uv.Max /= FVector2f(Atlas->ImageSize);
+	return Slot.Get();
 }

@@ -99,27 +99,13 @@ namespace
 			Equal(W, TEXT("heading"), Data.Navball.Heading);
 			Equal(W, TEXT("alt_mode"), R.AltimeterMode == 2 ? TEXT("AGL") : TEXT("ASL"));
 			Equal(W, TEXT("vs_text"), FString::Printf(TEXT("%.1f"), R.VerticalSpeed));
-			// the altimeter digit by digit: the text's last character is drum 0
-			const FString Drums = W.FindRef(FName("alt_drums"));
-			const int32 Sign = R.bNegative ? 1 : 0;
-			Count(W, TEXT("alt_drums"), 1);
-			++Values;
-			if (Drums.Len() != R.DrumDigits.Num() + Sign || (Sign && Drums[0] != TEXT('-')))
+			// the altimeter digit by digit: one text per drum, drum 0 = units
+			Count(W, TEXT("alt_digit_"), R.DrumDigits.Num());
+			for (int32 I = 0; I < R.DrumDigits.Num(); ++I)
 			{
-				++Mismatches;
-				Test.AddError(FString::Printf(TEXT("frame %d: altimeter '%s' for %d drums"), Frames, *Drums, R.DrumDigits.Num()));
+				Equal(W, FString::Printf(TEXT("alt_digit_%d"), I), FString::Printf(TEXT("%g"), R.DrumDigits[I]));
 			}
-			else
-			{
-				for (int32 I = 0; I < R.DrumDigits.Num(); ++I)
-				{
-					++Values;
-					if (double(Drums[Drums.Len() - 1 - I] - TEXT('0')) != R.DrumDigits[I] && ++Mismatches <= 20)
-					{
-						Test.AddError(FString::Printf(TEXT("frame %d: drum %d shows %c, core has %g"), Frames, I, Drums[Drums.Len() - 1 - I], R.DrumDigits[I]));
-					}
-				}
-			}
+			Equal(W, TEXT("alt_sign"), R.bNegative ? TEXT("-") : TEXT(""));
 			Count(W, TEXT("res_amount_"), Data.Resources.Num());
 			for (const FKspResourceRow& Row : Data.Resources)
 			{
@@ -192,6 +178,21 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 		}
 		AddInfo(FString::Printf(TEXT("HUD art: %d entries missing, first: %s"), Hud->GetAssets().Missing().Num(),
 			Hud->GetAssets().Missing().IsEmpty() ? TEXT("-") : *Hud->GetAssets().Missing()[0]));
+
+		// with the extraction present every font, sprite, mesh and material the HUD asks for loads
+		if (FPaths::DirectoryExists(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets"))))
+		{
+			for (const FString& Missing : Hud->GetAssets().Missing())
+			{
+				AddError(FString::Printf(TEXT("HUD art missing: %s"), *Missing));
+			}
+			TestTrue(TEXT("KSP's font"), Hud->GetAssets().HasFont());
+			TestNotNull(TEXT("the navball sphere"), Hud->GetAssets().Navball());
+			for (int32 I = 0; I < KspMarker::Count; ++I)
+			{
+				TestNotNull(*FString::Printf(TEXT("marker %d"), I), Hud->GetAssets().Marker(I));
+			}
+		}
 
 		FKspInputDevice* Device = Subsystem->GetInputDevice();
 		auto Tap = [Device](const FKey& Key)
