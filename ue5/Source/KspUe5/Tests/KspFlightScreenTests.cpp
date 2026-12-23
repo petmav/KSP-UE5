@@ -1202,6 +1202,86 @@ bool FKspPartControlsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Cycle buttons (UIPartActionCycle.cs): a pod's reaction wheel and a parachute's deploy mode show the state's name; a press is the next
+// one and after the last comes the first.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspPartCyclesTest, "KspUe5.FlightScreen.PartCycles",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspPartCyclesTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("partcycles"), false))
+		{
+			return false;
+		}
+		// ModuleParachute's row is an advanced tweakable (ModuleParachute.cs:126)
+		TestTrue(TEXT("advanced tweakables on"), FKspGame::SetSetting(TEXT("ADVANCED_TWEAKABLES"), TEXT("True")));
+		FKspPartWindowHost& Host = *F.Shell->GetPartWindow();
+		struct FCycle
+		{
+			const TCHAR* Field;
+			const TCHAR* Picture;
+			const TCHAR* States[3];
+		};
+		// the state names of the attributes (ModuleReactionWheel.cs:38, ModuleParachute.cs:125)
+		const FCycle Cycles[] = {
+			{ TEXT("actuatorModeCycle"), TEXT("part_window_pod"), { TEXT("#autoLOC_6001075"), TEXT("#autoLOC_6001307"), TEXT("#autoLOC_6001308") } },
+			{ TEXT("automateSafeDeploy"), TEXT("part_window_parachute"), { TEXT("#autoLOC_6001344"), TEXT("#autoLOC_6001345"), TEXT("#autoLOC_6001346") } },
+		};
+		TArray<FKspPartWindowItem> Items;
+		for (const FCycle& Cycle : Cycles)
+		{
+			uint32 PartId = 0;
+			FString Key;
+			for (const FKspPartState& Part : F.Sim().Parts())
+			{
+				F.Sim().ReadPartWindow(Part.Id, Items);
+				if (const FKspPartWindowItem* Item = FindControl(Items, Cycle.Field, KspPartControl::Cycle))
+				{
+					PartId = Part.Id;
+					Key = FString::Printf(TEXT("%d_%s"), Item->ModuleIndex, Cycle.Field);
+					break;
+				}
+			}
+			if (!TestTrue(FString::Printf(TEXT("a part with %s"), Cycle.Field), PartId != 0))
+			{
+				continue;
+			}
+			TestFalse(TEXT("the inventory's grid is no row"), Items.ContainsByPredicate([](const FKspPartWindowItem& I) { return I.Control == TEXT("UI_Grid"); }));
+			Host.Open(PartId, FVector2D(0.3, 0.3));
+			F.Step();
+			auto Shown = [&]()
+			{
+				TMap<FName, FString> Now;
+				Texts(*Host.GetWindow(), Now);
+				return Now.FindRef(FName(*(TEXT("pw_value_") + Key)));
+			};
+			TestEqual(FString::Printf(TEXT("%s before the first press"), Cycle.Field), Shown(), FKspSceneFlow::Localize(Cycle.States[0]));
+			for (int32 Press = 1; Press <= 3; ++Press)
+			{
+				const TSharedPtr<SWidget> Button = Host.GetWindow()->Control(FName(*(TEXT("cycle_") + Key)));
+				if (!TestTrue(TEXT("the cycle's button"), Button.IsValid()))
+				{
+					break;
+				}
+				StaticCastSharedPtr<SButton>(Button)->SimulateClick();
+				F.Step(3);
+				TestEqual(FString::Printf(TEXT("%s after %d presses"), Cycle.Field, Press), Shown(), FKspSceneFlow::Localize(Cycle.States[Press % 3]));
+				if (Press == 1)
+				{
+					Picture(F, Cycle.Picture);
+				}
+			}
+			AddInfo(FString::Printf(TEXT("cycle: %s of part %u: '%s'"), Cycle.Field, PartId, *Shown()));
+		}
+		TestTrue(TEXT("advanced tweakables off again"), FKspGame::SetSetting(TEXT("ADVANCED_TWEAKABLES"), TEXT("False")));
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
 // Screen messages: TimeWarp's line is replaced, not stacked; the newest post is last.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspWarpMessageTest, "KspUe5.FlightScreen.Messages",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)

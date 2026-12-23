@@ -1,6 +1,7 @@
 #include "ksp/modules/base_field.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <mutex>
 #include <unordered_map>
@@ -83,6 +84,22 @@ std::shared_ptr<UI_Control> UI_Control::FromAttribute(const UiMemberInfo& info) 
             c->params.emplace_back(f.name, v);
         }
     }
+    // C# UI_Cycle.cs:6 `stateNames = new string[1] { "Default" }`, replaced by the attribute's `new string[] { "a", "b" }`
+    if (info.uiType == "UI_Cycle") {
+        c->stateNames = {"Default"};
+        const size_t at = info.args.find("stateNames");
+        const size_t open = at == std::string::npos ? at : info.args.find('{', at);
+        const size_t close = open == std::string::npos ? open : info.args.find('}', open);
+        if (close != std::string::npos) {
+            c->stateNames.clear();
+            for (size_t q = info.args.find('"', open); q < close; q = info.args.find('"', q + 1)) {
+                const size_t end = info.args.find('"', q + 1);
+                if (end == std::string::npos) break;
+                c->stateNames.emplace_back(info.args.substr(q + 1, end - q - 1));
+                q = end;
+            }
+        }
+    }
     const std::string key = "UI|" + info.uiType + "|" + info.args;
     static std::unordered_map<std::string, std::vector<cs::AttributeArg>> cache;
     auto it = cache.find(key);
@@ -123,6 +140,22 @@ void UI_Control::Load(const ConfigNode& node) {
         else {
             controlEnabled = true;
             log::Error("FieldUIControl(" + (field ? field->name() : std::string()) + "): 'enabled' cannot be parsed");
+        }
+    }
+    // C# UI_Cycle.cs:8-18 (Load): the names, comma separated and trimmed
+    if (typeName == "UI_Cycle") {
+        if (auto v = node.GetValue("stateNames")) {
+            stateNames.clear();
+            const std::string_view all = *v;
+            for (size_t start = 0;;) {
+                const size_t comma = all.find(',', start);
+                std::string_view s = all.substr(start, comma == std::string_view::npos ? comma : comma - start);
+                while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.remove_prefix(1);
+                while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.remove_suffix(1);
+                stateNames.emplace_back(s);
+                if (comma == std::string_view::npos) break;
+                start = comma + 1;
+            }
         }
     }
 }

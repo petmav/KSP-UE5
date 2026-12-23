@@ -35,16 +35,19 @@ std::vector<PartWindowItem> ListPartWindow(Part& p);
 // button now.
 bool PressPartEvent(Part& p, std::string_view eventName, int moduleIndex);
 
-// a control of the window the player can change now (WP-UE-04d): a UI_Toggle (value 0 / 1, step 1) or a UI_FloatRange
+// a control of the window the player can change now (WP-UE-04d): a UI_Toggle (value 0 / 1, step 1), a UI_FloatRange, or a UI_Cycle
+// (value: the state's index, 0 to maxValue)
 struct PartFieldControl {
     double value = 0.0, minValue = 0.0, maxValue = 1.0, step = 1.0;
-    bool toggle = false;
+    bool toggle = false, cycle = false;
 };
 
 // false when the window of `p` does not offer `fieldName` of module `moduleIndex` for change now: not listed, not interactable,
-// its control disabled, another kind of control than these two, or locked (UIPartActionToggle.cs:66, UIPartActionFloatRange.cs:57)
+// its control disabled, another kind of control than these three, or locked (UIPartActionToggle.cs:66, UIPartActionFloatRange.cs:57,
+// UIPartActionCycle.cs:47)
 bool GetPartFieldControl(Part& p, int moduleIndex, std::string_view fieldName, PartFieldControl& out);
-// the player's change: `value` is where the toggle or the slider is put (the slider snaps to its step), with the symmetry
+// the player's change: `value` is where the toggle or the slider is put (the slider snaps to its step); a cycle takes one click and
+// ignores it. With the symmetry
 // counterparts and onFieldChanged (UIPartActionFieldItem.cs:58-132). False as GetPartFieldControl.
 bool SetPartField(Part& p, int moduleIndex, std::string_view fieldName, double value);
 

@@ -339,10 +339,12 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 		// the clicks are kept for the next Update: a command or a closing window must not come from inside a widget's own handler
 		SAssignNew(Window, SKspPartWindow, Assets)
 			.OnPressed_Lambda([this](int32 Module, const FString& Name) { Pressed.Emplace(Module, Name); })
-			.OnField_Lambda([this](int32 Module, const FString& Name, double Value)
+			.OnField_Lambda([this](int32 Module, const FString& Name, double Value, bool bClick)
 			{
 				// a dragged slider asks many times between two frames: the last value per field is what it asks for
-				FFieldChange* Change = Changes.FindByPredicate([&](const FFieldChange& C) { return C.ModuleIndex == Module && C.Name == Name; });
+				// a dragged slider's last value stands for all; every click of a cycle button is one
+				FFieldChange* Change = bClick ? nullptr
+					: Changes.FindByPredicate([&](const FFieldChange& C) { return C.ModuleIndex == Module && C.Name == Name; });
 				(Change ? *Change : Changes.Add_GetRef({ Module, Name, 0.0 })).Value = Value;
 			})
 			.OnFlow_Lambda([this](const FString& Name, bool bOpen) { Flows.Emplace(Name, bOpen); })

@@ -408,7 +408,8 @@ set(_flight_data_work ${CMAKE_CURRENT_BINARY_DIR}/capi_flight_data_work)
 add_test(NAME capi.flight_data
          COMMAND capi_flight_data ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_flight_data_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Jumping Flea.craft"
-                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1-5.craft")
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1-5.craft"
+                 "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Rocket-power VTOL.craft")
 set_tests_properties(capi.flight_data PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
 # against the C++ view-models bit for bit

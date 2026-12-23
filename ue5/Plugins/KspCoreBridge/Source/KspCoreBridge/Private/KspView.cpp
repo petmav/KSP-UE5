@@ -410,6 +410,12 @@ void FKspSim::ReadPartWindow(uint32 PartId, TArray<FKspPartWindowItem>& Out) con
 	for (int32 I = 0; I < Count; ++I)
 	{
 		const kspcore_part_window_item& Item = Items[I];
+		// UI_Grid is the inventory's own panel (ModuleInventoryPart.cs:14-16, UIPartActionInventory), which the shell does not have:
+		// no row rather than a number
+		if (FCStringAnsi::Strcmp(Item.control, "UI_Grid") == 0)
+		{
+			continue;
+		}
 		FKspPartWindowItem& D = Out.AddDefaulted_GetRef();
 		D.Kind = Item.kind;
 		D.ModuleIndex = Item.module_index;

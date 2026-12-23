@@ -13,8 +13,9 @@ class SVerticalBox;
 
 /** A pressed button of the part window: the item's module index and event name. */
 DECLARE_DELEGATE_TwoParams(FKspPartEventPressed, int32, const FString&);
-/** A moved slider or pressed switch: the item's module index, field name and the value it asks for (core snaps it). */
-DECLARE_DELEGATE_ThreeParams(FKspPartFieldChanged, int32, const FString&, double);
+/** A moved slider or pressed switch or cycle button: the item's module index, field name, the value it asks for (core snaps a slider's)
+ * and whether it is a cycle's click, where every press counts and core ignores the value. */
+DECLARE_DELEGATE_FourParams(FKspPartFieldChanged, int32, const FString&, double, bool);
 /** A pressed flow toggle: the resource's name and the state it asks for. */
 DECLARE_DELEGATE_TwoParams(FKspPartFlowPressed, const FString&, bool);
 

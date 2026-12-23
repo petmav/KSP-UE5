@@ -470,6 +470,8 @@ const char* kspcore_part_resource_label(const char* name);
 
 #define KSPCORE_PART_CONTROL_TOGGLE 1      /* UI_Toggle: value 0 / 1 */
 #define KSPCORE_PART_CONTROL_FLOAT_RANGE 2 /* UI_FloatRange: a slider from min_value to max_value in steps of `step` */
+#define KSPCORE_PART_CONTROL_CYCLE 3       /* UI_Cycle: a button of named states; value = the state, 0 to max_value. The state's
+                                            * name, localised, is the window item's value_text */
 
 typedef struct kspcore_part_field_control {
     uint32_t struct_size; /* in: sizeof(kspcore_part_field_control) */
@@ -479,11 +481,12 @@ typedef struct kspcore_part_field_control {
 
 /* The control of the field item (kspcore_part_window_item.module_index, .name) of the part with the snapshot id `part_id`. 1 and *out
  * filled when the player can change it now; 0 otherwise: the window does not list it, it is not interactable, its control is
- * disabled, locked, or of another class than the two above (UI_ChooseOption, UI_FloatEdit, ... are not supported). */
+ * disabled, locked, or of another class than the three above (UI_ChooseOption, UI_FloatEdit, ... are not supported). */
 int32_t kspcore_part_field(kspcore_sim* sim, uint32_t part_id, int32_t module_index, const char* name, kspcore_part_field_control* out);
 
 /* The change itself is the command KSPCORE_CMD_PART_FIELD (kspcore_commands_submit), applied in the next frame under the same rules:
- * i0 = part id, i1 = module index, text = field name, d0 = where the toggle or slider is put. A slider value snaps to the step; a
+ * i0 = part id, i1 = module index, text = field name, d0 = where the toggle or slider is put (a cycle
+ * button takes one click to its next state, after the last the first, and ignores d0). A slider value snaps to the step; a
  * move of less than one step is ignored (UIPartActionFloatRange.cs:81). The symmetry counterparts follow where KSP's control does
  * (UI_Control.affectSymCounterparts). A refused change does nothing. In the editor (WP-41a) the control is BaseField.uiControlEditor. */
 #define KSPCORE_CMD_PART_FIELD 63

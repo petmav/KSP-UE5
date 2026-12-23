@@ -39,13 +39,21 @@ namespace {
 // BaseField.GuiString's value part. A format of guiFormat that kspcore's number formatter does not have yet (Mono's other custom
 // and N / P formats) must not fail the window: the value then shows unformatted.
 std::string ValueText(const BaseField& f) {
+    const UI_Control* control = SceneControl(f);
     // C# UIPartActionToggle.cs:44 (SetButtonState): a switch's status is its control's enabled / disabled text (UI_Toggle.cs:15-17)
-    if (f.uiControlFlight && f.uiControlFlight->Is("UI_Toggle")) {
+    if (control != nullptr && control->Is("UI_Toggle")) {
         const auto value = f.GetValue();
         if (const bool* on = std::get_if<bool>(&value)) {
-            const cs::CsValue* text = f.uiControlFlight->Param(*on ? "enabledText" : "disabledText");
+            const cs::CsValue* text = control->Param(*on ? "enabledText" : "disabledText");
             if (text != nullptr) return KSP::Localization::Localizer::Format(cs::AsString(*text, std::string()));
         }
+    }
+    // C# UIPartActionCycle.cs:39-43 (SetButtonState): a cycle button shows the name of its state
+    if (control != nullptr && control->Is("UI_Cycle")) {
+        const auto value = f.GetValue();
+        const int32_t* state = std::get_if<int32_t>(&value);
+        if (state != nullptr && *state >= 0 && static_cast<size_t>(*state) < control->stateNames.size())
+            return KSP::Localization::Localizer::Format(control->stateNames[static_cast<size_t>(*state)]);
     }
     try {
         return f.GetStringValue(true).value_or("") + f.guiUnits;
@@ -170,11 +178,13 @@ BaseField* ChangeableField(Part& p, int moduleIndex, std::string_view fieldName)
         return nullptr;
     const bool toggle = c.Is("UI_Toggle") && std::holds_alternative<bool>(f->GetValue());
     const bool range = c.Is("UI_FloatRange") && std::holds_alternative<float>(f->GetValue());
-    return toggle || range ? f : nullptr;
+    const bool cycle = c.Is("UI_Cycle") && std::holds_alternative<int32_t>(f->GetValue()) && !c.stateNames.empty();
+    return toggle || range || cycle ? f : nullptr;
 }
 
-// object.Equals for the two value types these controls hold (bool, float)
+// object.Equals for the value types these controls hold (bool, int, float)
 bool SameValue(const ModuleValue& a, const ModuleValue& b) {
+    if (const int32_t* x = std::get_if<int32_t>(&a)) return std::holds_alternative<int32_t>(b) && std::get<int32_t>(b) == *x;
     if (const bool* x = std::get_if<bool>(&a)) return std::holds_alternative<bool>(b) && std::get<bool>(b) == *x;
     const float* x = std::get_if<float>(&a);
     return x != nullptr && std::holds_alternative<float>(b) && std::get<float>(b) == *x;
@@ -216,8 +226,12 @@ bool GetPartFieldControl(Part& p, int moduleIndex, std::string_view fieldName, P
     out = PartFieldControl{};
     const UI_Control& c = *SceneControl(*f);
     out.toggle = c.Is("UI_Toggle");
+    out.cycle = c.Is("UI_Cycle");
     if (out.toggle) {
         out.value = std::get<bool>(f->GetValue()) ? 1.0 : 0.0;
+    } else if (out.cycle) {
+        out.value = std::get<int32_t>(f->GetValue());
+        out.maxValue = static_cast<double>(c.stateNames.size()) - 1.0;
     } else {
         out.value = std::get<float>(f->GetValue());
         out.minValue = Param(c, "minValue");
@@ -233,6 +247,12 @@ bool SetPartField(Part& p, int moduleIndex, std::string_view fieldName, double v
     const UI_Control& c = *SceneControl(*f);
     if (c.Is("UI_Toggle")) {
         SetFieldValue(p, moduleIndex, *f, ModuleValue(value != 0.0));  // UIPartActionToggle.cs:64 OnTap
+        return true;
+    }
+    if (c.Is("UI_Cycle")) {
+        // C# UIPartActionCycle.cs:45-53 (OnTap): one click, the next state and after the last the first; `value` has no part in it
+        const int32_t count = static_cast<int32_t>(c.stateNames.size());
+        SetFieldValue(p, moduleIndex, *f, ModuleValue(static_cast<int32_t>((std::get<int32_t>(f->GetValue()) + 1) % count)));
         return true;
     }
     // C# UIPartActionFloatRange.cs:50 OnValueChanged: the slider's position, snapped to a step counted from minValue

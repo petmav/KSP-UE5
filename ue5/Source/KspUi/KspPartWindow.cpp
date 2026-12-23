@@ -167,16 +167,18 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 		}
 		SAssignNew(Values[I], STextBlock).Tag(FName(*(TEXT("pw_value_") + Id))).Font(Assets->Font(10));
 		TSharedRef<SWidget> Value = Values[I].ToSharedRef();
-		if (Item.ControlKind == KspPartControl::Toggle)
+		if (Item.ControlKind == KspPartControl::Toggle || Item.ControlKind == KspPartControl::Cycle)
 		{
-			// the button shows the state's text and asks for the other state (OnTap, UIPartActionToggle.cs:64-73)
+			// the button shows the state's text; a switch asks for the other state (OnTap, UIPartActionToggle.cs:64-73), a cycle is
+			// one click to the next one (UIPartActionCycle.cs:45-53), which core takes
+			const bool bCycle = Item.ControlKind == KspPartControl::Cycle;
 			Value = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(6.0f, 0.0f))
-				.OnClicked_Lambda([this, I]()
+				.OnClicked_Lambda([this, I, bCycle]()
 				{
-					OnField.ExecuteIfBound(Fields[I].ModuleIndex, Fields[I].Name, Fields[I].ControlValue != 0.0 ? 0.0 : 1.0);
+					OnField.ExecuteIfBound(Fields[I].ModuleIndex, Fields[I].Name, Fields[I].ControlValue != 0.0 ? 0.0 : 1.0, bCycle);
 					return FReply::Handled();
 				})[Value];
-			Controls.Add(FName(*(TEXT("toggle_") + Id)), Value);
+			Controls.Add(FName(*(FString(bCycle ? TEXT("cycle_") : TEXT("toggle_")) + Id)), Value);
 		}
 		Rows->AddSlot().AutoHeight()
 		[
@@ -195,7 +197,7 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 				.OnValueChanged_Lambda([this, I](float Fraction)
 				{
 					const FKspPartWindowItem& Field = Fields[I];
-					OnField.ExecuteIfBound(Field.ModuleIndex, Field.Name, Field.ControlMin + double(Fraction) * (Field.ControlMax - Field.ControlMin));
+					OnField.ExecuteIfBound(Field.ModuleIndex, Field.Name, Field.ControlMin + double(Fraction) * (Field.ControlMax - Field.ControlMin), false);
 				});
 			Controls.Add(FName(*(TEXT("slider_") + Id)), Sliders[I]);
 			Rows->AddSlot().AutoHeight()[Sliders[I].ToSharedRef()];
