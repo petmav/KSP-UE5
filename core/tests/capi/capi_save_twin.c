@@ -240,6 +240,30 @@ static void record(kspcore_sim* sim, int leg, int frame) {
     if (r.events != f.events) differ(leg, frame, "the events", 0);
 }
 
+/* the size and a hash of the quicksave file; 0 when there is none */
+static uint64_t quicksave_hash(const char* save) {
+    char path[1024], buffer[4096];
+    uint64_t h = FNV;
+    size_t n;
+    FILE* f;
+    snprintf(path, sizeof path, "%s/%s/quicksave.sfs", saves_dir, save);
+    f = fopen(path, "rb");
+    if (!f) return 0;
+    while ((n = fread(buffer, 1, sizeof buffer, f)) > 0) add(&h, buffer, n);
+    fclose(f);
+    return h;
+}
+
+/* QuickSaveLoad.cs:226: no quicksave while the ship moves over the ground. An older file is there: the answer is no, with KSP's reason, and it stays */
+static void refused_quicksave(kspcore_sim* sim, const char* save) {
+    const uint64_t before = quicksave_hash(save);
+    CHECK(before != 0);
+    CHECK(kspcore_game_quicksave(sim) == 0);
+    printf("a quicksave while driving: %s\n", kspcore_last_error());
+    CHECK(strstr(kspcore_last_error(), "moving over the surface") != NULL);
+    CHECK(quicksave_hash(save) == before);
+}
+
 static void command(kspcore_sim* sim, int kind, int i0) {
     kspcore_command c;
     memset(&c, 0, sizeof c);
@@ -462,7 +486,8 @@ static void runway(const char* ships) {
         if (!run_frame(sim, &keys, k)) break;
         record(sim, 1, k);
         saves(sim, "save_twin_runway", 1, k, 37);
-        if (mode == MODE_AUTOSAVE && (k == 700 || k == 1500 || k == 2000)) {
+        if (mode == MODE_AUTOSAVE && k == 450) refused_quicksave(sim, "save_twin_runway");
+        if (mode == MODE_AUTOSAVE && (k == 90 || k == 700 || k == 1500 || k == 2000)) {
             CHECK(kspcore_game_quicksave(sim) == 1);
             ++saves_by_kind[1];
             if (first_save_frame[1] < 0) first_save_frame[1] = k;
