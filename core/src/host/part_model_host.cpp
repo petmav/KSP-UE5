@@ -319,6 +319,9 @@ struct PartModelHost::Saved {
     std::function<std::vector<bool>(Part&, const std::string&)> findAnimations;
     std::function<int(Part&, const std::string&)> findModelTransformCount;
     std::function<const ProcessingVessel*(const Part&)> vesselOf;
+    std::function<bool(Part&, const std::string&)> drillTransform;
+    std::function<bool(PartModule&)> impactRaycast;
+    std::function<std::optional<Vector3f>(PartModule&)> intakeForward;
     std::function<void()> beforeFlightIntegrator;
     std::function<void(Vessel&)> beforePartsStart;
     // Part.vessel as a record, one per vessel and moment (a record copies the vessel's part list)
@@ -329,7 +332,6 @@ struct PartModelHost::Saved {
         uint64_t serial = 0;
     };
     std::map<const Vessel*, VesselRecord> records;
-    uint64_t serial = 1;  // a new one per message pass
 };
 
 PartModelHost::PartModelHost(PrototypeSource source, physics::PhysicsBubble* bubble) : source_(std::move(source)), bubble_(bubble) {}
@@ -667,12 +669,26 @@ void PartModelHost::Install() {
     if (!ResourceProcessingEnvironment::vesselOf)
         ResourceProcessingEnvironment::vesselOf = [this](const Part& p) -> const ProcessingVessel* {
             Saved::VesselRecord& r = saved_->records[p.vessel];
-            if (r.serial != saved_->serial) {
+            if (r.serial != ResourceProcessingEnvironment::messagePass || r.record.parts.size() != p.vessel->parts.size()) {
                 r.record = ResourceProcessingEnvironment::FromVessel(*p.vessel);
-                r.serial = saved_->serial;
+                r.serial = ResourceProcessingEnvironment::messagePass;
             }
             return &r.record;
         };
+
+    // ---- WP-28c: the drills' impact transform and its ray, the harvesters' intake transform
+    s.drillTransform = ResourceProcessingEnvironment::hasModelTransform;
+    ResourceProcessingEnvironment::hasModelTransform = [this](Part& p, const std::string& name) { return HostedOf(p).Find(name) >= 0; };
+    s.impactRaycast = ResourceProcessingEnvironment::impactRaycast;
+    ResourceProcessingEnvironment::impactRaycast = [this](PartModule& m) { return ImpactRay(m); };
+    s.intakeForward = ResourceProcessingEnvironment::intakeForward;
+    ResourceProcessingEnvironment::intakeForward = [this](PartModule& m) -> std::optional<Vector3f> {  // ModuleResourceHarvester.cs:262
+        Part* p = PartOf(m);
+        auto* h = dynamic_cast<ModuleResourceHarvester*>(&m);
+        if (p == nullptr || h == nullptr) return std::nullopt;
+        const int n = HostedOf(*p).Find(h->intakeTransformName);
+        return n < 0 ? std::nullopt : std::optional<Vector3f>(HostedOf(*p).WorldForward(n));
+    };
 
     // ---- the messages
     s.beforePartsStart = FlightScene::hooks.beforePartsStart;
@@ -685,6 +701,38 @@ void PartModelHost::Install() {
         if (prev) prev();
         FixedUpdate();
     };
+}
+
+// WP-28c: Physics.Raycast(impactTransform.position, impactTransform.forward, ImpactRange, ..): a harvester's hits layer 15 "Local Scenery"
+// (ModuleResourceHarvester.cs:353, mask 32768), an asteroid or comet drill's the first collider, whose part must have the ModuleAsteroid /
+// ModuleComet (ModuleAsteroidDrill.cs:161, ModuleCometDrill.cs:161). A collider the ray starts in is not reported, as in PhysX.
+bool PartModelHost::ImpactRay(PartModule& m) {
+    Part* p = PartOf(m);
+    if (p == nullptr || bubble_ == nullptr) return false;
+    Hosted& h = HostedOf(*p);
+    const int n = h.Find(Str(m, "ImpactTransform"));
+    if (n < 0) return false;
+    const Vector3d from(h.WorldPosition(n)), along(h.WorldForward(n));
+    const double range = static_cast<double>(m.Get<float>("ImpactRange"));
+    std::vector<physics::PhysicsWorld::RayHitShape> hits;
+    if (dynamic_cast<ModuleResourceHarvester*>(&m) != nullptr) {
+        bubble_->World().RayCastAll(bubble_->StaticPhysicsFromWorld(from), along, range, physics::PhysicsWorld::kLayerStatic, false, hits);
+        for (const auto& hit : hits)
+            if (hit.distance > 0.0 && bubble_->Contacts().StaticInfo(hit.userData).layer == 15) return true;
+        return false;
+    }
+    const char* object = m.IsA("ModuleCometDrill") ? "ModuleComet" : "ModuleAsteroid";
+    bubble_->World().RayCastAll(bubble_->PhysicsFromWorld(from), along, range, physics::PhysicsWorld::kLayerAll, false, hits);
+    for (const auto& hit : hits) {
+        if (!(hit.distance > 0.0)) continue;
+        for (const std::unique_ptr<physics::VesselPhysics>& b : bubble_->Host().Bindings())
+            if (b->ClusterOfBody(hit.body) >= 0) {
+                Part* other = b->PartAt(hit.subShapeUserData);
+                return other != nullptr && other->FindModuleOfClass(object) != nullptr;
+            }
+        return false;
+    }
+    return false;
 }
 
 void PartModelHost::Uninstall() {
@@ -713,6 +761,9 @@ void PartModelHost::Uninstall() {
     FXModuleEnvironment::findAnimations = s.findAnimations;
     FXModuleEnvironment::findModelTransformCount = s.findModelTransformCount;
     ResourceProcessingEnvironment::vesselOf = s.vesselOf;
+    ResourceProcessingEnvironment::hasModelTransform = s.drillTransform;
+    ResourceProcessingEnvironment::impactRaycast = s.impactRaycast;
+    ResourceProcessingEnvironment::intakeForward = s.intakeForward;
     FlightScene::hooks.beforePartsStart = s.beforePartsStart;
     FlightScene::hooks.beforeFlightIntegrator = s.beforeFlightIntegrator;
     saved_.reset();
@@ -722,7 +773,7 @@ void PartModelHost::Uninstall() {
 
 template <class F>
 void PartModelHost::ForEachPart(F&& f) {
-    if (saved_) ++saved_->serial;
+    ++ResourceProcessingEnvironment::messagePass;
     for (size_t i = 0; i < FlightGlobals::Vessels.size(); ++i) {
         Vessel* v = FlightGlobals::Vessels[i];
         if (v == nullptr || !v->loaded || v->state == Vessel::State::DEAD) continue;
@@ -734,7 +785,7 @@ void PartModelHost::ForEachPart(F&& f) {
 
 // Before the modules' OnStart: what the ports take as given of their model
 void PartModelHost::BeforePartsStart(Vessel& v) {
-    if (saved_) ++saved_->serial;
+    ++ResourceProcessingEnvironment::messagePass;
     for (Part* p : v.parts)
         if (p != nullptr && !p->fields.started) BeforePartStart(*p);
 }

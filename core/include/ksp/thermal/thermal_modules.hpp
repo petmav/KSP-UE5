@@ -8,10 +8,9 @@
 // KSPFields live in the WP-06 FieldStore (schema generated from the decompile): `Get<double>("name")`. Engine seams (named in
 // each class): HighLogic.LoadedSceneIsFlight is ThermalModuleEnvironment::loadedSceneIsFlight, TimeWarp.fixedDeltaTime is
 // ksp::TimeWarp::fixedDeltaTime(), Planetarium.GetUniversalTime() / Time.timeSinceLevelLoad / FlightGlobals.ready are the
-// ThermalModuleEnvironment members; BaseConverter (ModuleCoreHeat's converters), ModuleDeployableRadiator (WP-27) and the
-// ModuleResourceHandler of the radiator are hooks. Not ported: the debug-field GUI strings (D_*), PAW / localisation text
-// (GetInfo, GetModuleDisplayName, status text beyond the percentage), adjusters (WP-55) and GameEvents wiring of the part caches
-// (the cache is rebuilt when `partCachesDirty` is set).
+// ThermalModuleEnvironment members (a host sets them, WP-28c: src/host/processing_host.cpp). WP-28c: the radiator's window (events, actions,
+// status, the D_* lines), its resource inputs and its ModuleDeployableRadiator, the core heat's real converters, save values and D_* lines, and
+// onVesselStandardModification for the part caches. Not ported: GetInfo, adjusters (WP-55), the ablator's char colour (ModuleColorChanger).
 #pragma once
 
 #include <functional>
@@ -25,7 +24,10 @@
 
 namespace ksp {
 
+class BaseConverter;
+class ModuleDeployableRadiator;
 class Part;
+class Vessel;
 struct AttachNode;
 class PartResourceDefinition;
 
@@ -128,7 +130,7 @@ public:
     using PartModule::PartModule;
     void Start();         // :95
     void FixedUpdate();   // :166 (heat conductivity switch, ablation loss, resource request, exposed flux)
-    void UpdateColor();   // :248 (the char scalar is returned: IScalarModule.SetScalar is the shell's)
+    void Update();        // :223 (the two window lines; charModule.SetScalar(CharScalar()) has no ModuleColorChanger to go to)
     float CharScalar() const;
     bool useAblator = true;
     bool useOutput = false;
@@ -151,9 +153,8 @@ public:
 class ModuleActiveRadiator : public PartModule {
 public:
     using PartModule::PartModule;
-    // seams: ModuleDeployableRadiator.deployState == EXTENDED (null: not deployable), PartModule resource inputs (CheckResources)
-    std::function<bool()> deployableExtended;  // unset: no ModuleDeployableRadiator
-    std::function<bool()> checkResources;      // unset: resources fine
+    ~ModuleActiveRadiator() override;          // :211 OnDestroy
+    ModuleDeployableRadiator* _depRad = nullptr;  // :38
     double originalMaxEnergyTranfer = 100000.0;
     double statusValue = -1.0;
     bool partCachesDirty = true;
@@ -161,41 +162,54 @@ public:
     std::vector<Radiators::RadiatorData> coolParts;
     std::vector<Part*> hotParts;
 
+    void ToggleRadiatorAction(KSPActionParam& param);             // :84
+    void ActivateAction(KSPActionParam& param);                   // :105
+    void ShutdownAction(KSPActionParam& param);                   // :111
+    void Activate();                                              // :117 [KSPEvent]
+    void Shutdown();                                              // :124 [KSPEvent]
+    void UpdateStatus();                                          // :130
     void OnAwake() override;                                      // :206
-    void Start();                                                 // :152 (the deployable seam replaces CheckIfDeployable)
+    void Start();                                                 // :152
+    void CheckIfDeployable();                                     // :165
+    void CheckDebugFields();                                      // :178
+    bool CheckResources();                                        // :368
+    void OnVesselStandardModification(Vessel* v);                 // :476
+    std::string GetModuleDisplayName() override;                  // :509
     void FixedUpdate();                                           // :216
     void InternalCooling(Radiators::RadiatorData& rad, int radCount);  // :276
     bool IsSibling(Part& targetPart);                             // :353
     void CheckPartCaches();                                       // :485
-    // `part.isRadiator(out radiator)` of a part: the deploy state of its ModuleDeployableRadiator (seam, default: not a radiator)
-    static inline std::function<bool(Part&, bool& extended)> isRadiator;
+    // `part.isRadiator(out radiator)` (Part.cs:1313), with `radiator.deployState == EXTENDED`
+    static bool isRadiator(Part& part, bool& extended);
     Part* PartOf() const;
+
+private:
+    void Debug(const char* field, const std::string& text);  // `if (Dfld_X.guiActive) D_X = ..`
+    bool subscribed_ = false, idleShown_ = false;
 };
 
-// ModuleCoreHeat.cs. BaseConverter (the part's resource converters) is the `converters` seam.
+// ModuleCoreHeat.cs
 class ModuleCoreHeat : public PartModule {
 public:
     using PartModule::PartModule;
-    struct ConverterState {  // the BaseConverter members ModuleCoreHeat reads / writes
-        bool isActivated = false;
-        bool generatesHeat = false;
-        double lastTimeFactor = 0.0;
-        const FloatCurve* temperatureModifier = nullptr;
-        double crewHeatBonus = 0.0;  // GetCrewHeatBonus()
-        double lastHeatFlux = 0.0;   // written
-        bool autoShutdown = true;
-        std::function<void()> stopResourceConverter;
-    };
-    std::vector<ConverterState*> converters;  // part.Modules as BaseConverter (shell fills)
+    ~ModuleCoreHeat() override;                    // :426 OnDestroy
+    std::vector<BaseConverter*> converterCache;    // :137
     std::vector<Part*> vRadList, pRadList, activeRadiatorParts, coreHeatParts;
     bool partCachesDirty = true;
     double lastFlux = 0.0, lastUpdateTime = 0.0, lastCoreTemp = 0.0, energyTemp = 0.0;
 
-    void OnAwake() override;                       // :416 (PassiveEnergy default curve)
+    void OnAwake() override;                       // :416 (PassiveEnergy default curve, the subscription)
+    void OnLoad(const ConfigNode& node) override;  // :607
+    void OnSave(ConfigNode& node) override;        // :624
+    void Start();                                  // :166
+    void UpdateConverterModuleCache();             // :661
+    void CheckDebugFields();                       // :186
+    void OnVesselStandardModification(Vessel* v);  // :666
+    std::string GetModuleDisplayName() override;   // :694
     double CoreTemperature() const;                // CoreThermalEnergy / part.thermalMass
     void AddEnergyToCore(double energy) { energyTemp += energy; }  // :245
     double GetLastFlux() const { return lastFlux; }                 // :250
-    void CheckCoreShutdown();                      // :255 (screen message omitted)
+    void CheckCoreShutdown();                      // :255
     void FixedUpdate();                            // :273
     void ResolveNetEnergy();                       // :353
     void ResolveConverterEnergy(double deltaTime); // :359
@@ -208,6 +222,11 @@ public:
     double GetDeltaTime();                         // :579
     void CheckPartCaches();                        // :677
     Part* PartOf() const;
+
+private:
+    void Debug(const char* field, const std::string& text);  // `if (Dfld_X.guiActive) D_X = ..`
+    bool subscribed_ = false;
+    bool debugShown_ = true;  // the fields' `guiActive = true` before the first CheckDebugFields
 };
 
 // Registers the thermal modules with the ModuleFactory (called from RegisterBuiltinModules)

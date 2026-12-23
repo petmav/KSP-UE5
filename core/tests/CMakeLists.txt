@@ -1045,3 +1045,6 @@ add_test(NAME capi.tylo_creep_reference
          COMMAND ${_tylo_reference} --judge ${_tylo_work}/dump.tsv --leg ${KSP_GAMEDATA_ROOT}/GameData/Squad/Parts/Utility/landingLegLT-2/landingLegLT-2.cfg
                  --craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Two-Stage Lander.craft")
 set_tests_properties(capi.tylo_creep_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "tylo_cases;tylo_dump")
+
+# WP-28c: every stock PartModule with a FixedUpdate / Update of its own is called by the hosted flight, or listed with the reason why not
+add_test(NAME tools.wp28c_module_ticks COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp28c/module_ticks.py)

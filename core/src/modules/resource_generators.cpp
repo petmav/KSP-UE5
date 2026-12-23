@@ -9,14 +9,18 @@
 #include "ksp/dotnet/mono_float.hpp"
 #include "ksp/dotnet/number.hpp"
 #include "ksp/dotnet/text.hpp"
+#include "ksp/engines/engine_interfaces.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/fx/fx_modules.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_module_data.hpp"
 #include "ksp/resources/part_resource_library.hpp"
 #include "ksp/resources/resource_flow_host.hpp"
+#include "ksp/serenity/servo_modules.hpp"
 #include "ksp/unity/mathf.hpp"
+#include "ksp/vessel/vessel.hpp"
 
 namespace ksp {
 
@@ -188,9 +192,21 @@ void ModuleAlternator::OnStart(StartState) {
                 if (d != nullptr && d->name() == "ElectricCharge") Set<bool>("roboticRotorMode", false);
             }
         }
+        if (auto* r = dynamic_cast<Expansions::Serenity::ModuleRoboticServoRotor*>(rotor)) rotorNormalizedOutput = [r] { return r->normalizedOutput(); };
+    } else if (Part* p = PartOf(*this)) {
+        // engine = part.Modules.FindEngineNearby(engineName, engineIndex, preferMultiMode). The engine can be on the parent or on a child: as a
+        // destroyed Unity object it would compare equal to null, so its module is held weakly.
+        engineNormalizedOutput = nullptr;
+        IEngineStatus* engine = nullptr;
+        try {
+            engine = FindEngineNearby(*p, IsNull("engineName") ? std::string() : Get<std::string>("engineName"), Get<int32_t>("engineIndex"), Get<bool>("preferMultiMode"));
+        } catch (const NullReferenceException&) {  // no engine on the part and no parent: the C# OnStart ends here with `engine` null
+        }
+        PartModule* module = dynamic_cast<PartModule*>(engine);
+        Part* owner = module != nullptr ? PartOf(*module) : nullptr;
+        if (owner != nullptr)
+            engineNormalizedOutput = [engine, alive = owner->Modules().Weak(module)] { return alive.expired() ? 0.0f : engine->normalizedOutput(); };
     }
-    // else: engine = part.Modules.FindEngineNearby(engineName, engineIndex, preferMultiMode): the engine package binds
-    // engineNormalizedOutput
 }
 
 // ModuleAlternator.cs:110
@@ -273,8 +289,15 @@ void ModuleResourceDrain::OnAwake() {
     Actions().Bind("ToggleResourceDrainFlowAction", [this](KSPActionParam& p) { ToggleResourceDrainFlowAction(p); });
 }
 
-// ModuleResourceDrain.cs:121 (the GameEvents / OnValueModified subscriptions are the host's: onPartResourceListChange -> OnPartResourceListChanged)
+// ModuleResourceDrain.cs:165
+ModuleResourceDrain::~ModuleResourceDrain() {
+    if (subscribed_) GE::onPartResourceListChange.Remove(this, &ModuleResourceDrain::OnPartResourceListChanged);
+}
+
+// ModuleResourceDrain.cs:121 (the OnValueModified subscriptions change only effects: UpdateVFXToUse and the power of an FXGroup)
 void ModuleResourceDrain::OnStart(StartState) {
+    if (!subscribed_) GE::onPartResourceListChange.Add(this, &ModuleResourceDrain::OnPartResourceListChanged);
+    subscribed_ = true;
     Set<float>("drainRate", Mathf::Clamp(Get<float>("drainRate"), minDrainRate, maxDrainRate));
     Part* p = PartOf(*this);
     if (p != nullptr && p->parent != nullptr) {
@@ -298,7 +321,12 @@ void ModuleResourceDrain::OnStartFinished(StartState) {
 
 // ModuleResourceDrain.cs:157
 void ModuleResourceDrain::FixedUpdate() {
-    if (isDraining() && snapshot != nullptr) DrainPart();
+    if (!isDraining() || snapshot == nullptr) return;
+    // DrainPart asks `part.parent`; the PartResources of a tank that is gone are gone with it (in the C# the garbage collector keeps them)
+    Part* p = PartOf(*this);
+    if (p->parent == nullptr) throw Nre();
+    if (p->vessel != nullptr && resourcesOwner_ != p->parent && std::find(p->vessel->parts.begin(), p->vessel->parts.end(), resourcesOwner_) == p->vessel->parts.end()) throw Nre();
+    DrainPart();
 }
 
 // ModuleResourceDrain.cs:165
@@ -318,7 +346,7 @@ void ModuleResourceDrain::TogglePartFlowMode() { Set<bool>("flowMode", !Get<bool
 // ModuleResourceDrain.cs:207
 void ModuleResourceDrain::OnPartResourceListChanged(Part* hostPart) {
     Part* p = PartOf(*this);
-    if (p == nullptr || p->parent == nullptr) throw Nre();
+    if (p == nullptr || p->parent == nullptr) return;  // C#: a NullReferenceException, which ends this listener only
     if (hostPart->fields.persistentId == p->parent->fields.persistentId) LoadResources();
 }
 
@@ -357,6 +385,7 @@ void ModuleResourceDrain::LoadResources() {
 // ModuleResourceDrain.cs:277
 void ModuleResourceDrain::LoadResourcesAvailable() {
     Part* p = PartOf(*this);
+    resourcesOwner_ = p->parent;
     if (p->parent != nullptr) {
         PartResourceList& pr = p->parent->ResourceList();
         for (int i = 0; i < pr.Count(); i++)

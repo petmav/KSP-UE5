@@ -290,16 +290,23 @@ TEST_CASE("WP-22 ModuleCoreHeat: core temperature, starting temperature, delta t
     CHECK(m->GetDeltaTime() == 20.0);  // clamped to MaxCalculationWarp / 50
 
     // converters: an active converter that generates heat adds TemperatureModifier(CoreTemperature) * dt (scaled down above
-    // lastTimeFactor 1, reduced by the crew bonus above the goal temperature); the seam is ConverterState
+    // lastTimeFactor 1, reduced by the crew bonus above the goal temperature): WP-28c, the ISRU's own ModuleResourceConverters
+    struct CrewBonus : ModuleResourceConverter {
+        using ModuleResourceConverter::ModuleResourceConverter;
+        float GetCrewHeatBonus() override { return 0.25f; }
+    };
+    m->Start();
+    REQUIRE(m->converterCache.size() == 4);
+    CHECK_FALSE(m->HasEnabledConverters());
     FloatCurve curve;
     curve.Add(0.0f, 10.0f);
-    ModuleCoreHeat::ConverterState conv;
-    conv.isActivated = true;
-    conv.generatesHeat = true;
+    CrewBonus conv(m->converterCache[0]->Class());
+    conv.OnAwake();
+    conv.Set<bool>("IsActivated", true);
+    conv.Set<bool>("GeneratesHeat", true);
     conv.lastTimeFactor = 2.0;
-    conv.temperatureModifier = &curve;
-    conv.crewHeatBonus = 0.25;
-    m->converters = {&conv};
+    conv.Set<FloatCurve>("TemperatureModifier", curve);
+    m->converterCache = {&conv};
     CHECK(m->HasActiveConverters());
     CHECK(m->HasEnabledConverters());
     m->Set<double>("CoreThermalEnergy", isru->fields.thermalMass * 700.0);  // below the 1000 K goal: no crew bonus
@@ -313,10 +320,10 @@ TEST_CASE("WP-22 ModuleCoreHeat: core temperature, starting temperature, delta t
     m->energyTemp = 0.0;
     m->ResolveConverterEnergy(0.02);
     CHECK(m->energyTemp == Approx(0.1 - 0.1 * 0.25));
-    conv.isActivated = false;
+    conv.Set<bool>("IsActivated", false);
     CHECK_FALSE(m->HasActiveConverters());
     CHECK_FALSE(m->HasEnabledConverters());
-    m->converters.clear();
+    m->converterCache.clear();
 }
 
 // FlightIntegratorThermal: the conduction pass on a real two-part graph (HeatShield1 below mk1pod_v2): energy flows from the hot part to the cold one

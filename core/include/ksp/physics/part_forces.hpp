@@ -158,6 +158,7 @@ public:
     bool command = true, sas = true, gimbals = true;  // WP-20f
     bool servos = true;                               // WP-20g
     bool intakes = true;                              // WP-21b: ModuleResourceIntake.FixedUpdate
+    bool processing = true;                           // WP-28c: the modules of part_processing.hpp
 
     // WP-20f: every gimbal transform of the loaded vessels (or of one vessel) on its part's current pose at its current local rotation
     // (see above). Between two ticks only VesselSAS reads them in kspcore (ModuleGimbal.GetPotentialTorque); a host that reads them

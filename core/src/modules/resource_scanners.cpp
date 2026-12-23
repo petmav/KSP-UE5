@@ -485,7 +485,7 @@ void ModuleBiomeScanner::RunAnalysis() {
     const double lon = ResourceUtilities::Deg2Rad(ResourceUtilities::clampLon(v.longitude));
     std::optional<ResourceProcessingEnvironment::Biome> biome;
     if (ResourceProcessingEnvironment::biomeAt) biome = ResourceProcessingEnvironment::biomeAt(lat, lon, *PartOf(*this));
-    std::string situationString = v.SituationString;
+    std::string situationString = v.SituationText();
     std::string text = situationString;
     if (biome) {
         situationString = biome->name;
@@ -505,7 +505,7 @@ void ModuleBiomeScanner::FixedUpdate() {
         const double lon = ResourceUtilities::Deg2Rad(ResourceUtilities::clampLon(v->longitude));
         std::optional<ResourceProcessingEnvironment::Biome> biome;
         if (ResourceProcessingEnvironment::biomeAt) biome = ResourceProcessingEnvironment::biomeAt(lat, lon, *PartOf(*this));
-        std::string situationString = v->SituationString;
+        std::string situationString = v->SituationText();
         if (biome) situationString = biome->name;
         if (ResourceMap::Instance()->IsBiomeUnlocked(v->mainBody.flightGlobalsIndex, situationString)) flag = false;
     }

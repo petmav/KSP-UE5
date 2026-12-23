@@ -69,6 +69,7 @@ add_library(kspcore STATIC
     physics/flight_integrator.cpp
     physics/aero_soa.cpp
     physics/part_forces.cpp
+    physics/part_processing.cpp  # WP-28c
     physics/part_buoyancy.cpp
     physics/collision_enhancer.cpp
     physics/contact_host.cpp
@@ -259,6 +260,7 @@ add_library(kspcore STATIC
     modules/resource_modules.cpp
     modules/resource_converters.cpp
     modules/resource_generators.cpp
+    modules/overheat_display.cpp  # WP-28c
     modules/resource_scanners.cpp
     modules/science_modules.cpp
     science/science.cpp
@@ -469,6 +471,7 @@ add_library(kspcore STATIC
     host/editor_vehicle_host.cpp
     host/editor_library.cpp
     host/part_model_host.cpp
+    host/processing_host.cpp  # WP-28c
     host/flight_frame.cpp
     host/fx_host.cpp
     host/scatter_stream.cpp
