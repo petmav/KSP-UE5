@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "kspcore/kspcore_career.h"
 #include "kspcore/kspcore_editor.h"
 #include "kspcore/kspcore_frame.h"
 
@@ -71,6 +72,7 @@ public:
     void LateUpdateScript();
 
     void Command(const kspcore_command& c);          // the KSPCORE_CMD_EDITOR_* kinds
+    void PurchasePart(const std::string& partName);  // WP-46c
     void VehicleCommand(const kspcore_command& c);   // WP-40d: action groups, resources, variants (editor_vehicle_host.cpp)
     // ---- WP-40d (kspcore_editor.h) ----
     size_t ActionGroups(const kspcore_editor_action_group** out);
@@ -101,6 +103,8 @@ public:
     void CrewAssign(uint32_t partId, int seat, const std::string& kerbal);
     void CrewAction(int action);
     size_t Report(const kspcore_editor_concern** out);
+    // WP-46c: the entry purchase of a part (PartListTooltipController.cs:301); throws for an unknown part
+    kspcore_part_purchase PartPurchase(const std::string& partName);
     int Launch(const std::string& site);
     bool CheckGet(kspcore_editor_check& out);
     int CheckAnswer(bool proceed);

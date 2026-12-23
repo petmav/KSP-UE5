@@ -27,6 +27,7 @@
 #include "ksp/serenity/ground_modules.hpp"
 #include "ksp/serenity/serenity_env.hpp"
 #include "ksp/util/collections.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp {
 class CelestialBody;
@@ -97,7 +98,7 @@ public:
     float scienceModifierRate = 0.0f;
     float scienceDiminishingModifierRate = 0.0f;
     ScienceExperiment* Experiment = nullptr;  // :61
-    Vessel* ExperimentVessel = nullptr;       // :63
+    VesselLink ExperimentVessel;              // :63
     DeployedScienceCluster* Cluster = nullptr;  // :65
     DeployedSciencePart* sciencePart = nullptr;  // :67
     double LastScienceGeneratedUT = 0.0;      // :69
@@ -106,7 +107,7 @@ public:
     float xmitDataScalar = 1.0f;              // :77
     std::shared_ptr<ScienceSubject> subject;  // :80
     Guid vesselID{};                          // :83 Guid.Empty
-    Vessel* ControllerVessel = nullptr;       // :86
+    VesselLink ControllerVessel;              // :86
     float solarMultiplier = 0.0f;
     bool seismicEventDataSendPending = false;
     bool noCommNetMsgPosted = false;

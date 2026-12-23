@@ -42,6 +42,7 @@ Vessel* Vessel::SpawnVessel() {
 // UnityEngine.Object.DestroyImmediate(vessel)
 void Vessel::DestroyImmediate(Vessel* v) {
     if (v == nullptr) return;
+    v->SendDestroyed();
     v->parts.clear();  // the parts moved to another vessel keep their `vessel` pointer: the destructor must not null it
     v->rootPart = nullptr;
     auto& sp = SpawnedVessels();

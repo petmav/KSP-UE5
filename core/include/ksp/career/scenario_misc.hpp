@@ -134,9 +134,33 @@ namespace ksp::KSP::UI::Screens {
 // KSP.UI.Screens.MissionRecoveryDialog (data side; the widgets are recorded, not drawn)
 class MissionRecoveryDialog {
 public:
-    struct PartWidget { std::string partName; float dryCost; float fuelCost; };
-    struct ResourceWidget { std::string resourceName; float amount; float unitCost; };
-    struct CrewWidget { std::string name; };
+    // PartWidget.cs: partValue / resourcesValue of one part, the number of equal parts and their total
+    struct PartWidget {
+        std::string partName;
+        float dryCost = 0.0f, fuelCost = 0.0f;
+        std::string title;
+        int count = 1;
+        float totalValue = 0.0f;
+    };
+    // ResourceWidget.cs
+    struct ResourceWidget {
+        std::string resourceName;
+        float amount = 0.0f, unitCost = 0.0f;
+        std::string title;
+        float totalValue = 0.0f;
+    };
+    // ScienceSubjectWidget.cs
+    struct DataWidget {
+        std::string subjectID, title;
+        float dataGathered = 0.0f, scienceAmount = 0.0f;
+    };
+    // CrewWidget.cs
+    struct CrewWidget {
+        std::string name, trait;
+        bool isTourist = false, veteran = false, female = false;
+        float xpGained = 0.0f;
+        int levelsGained = 0, newLevel = 0;
+    };
     double fundsEarned = 0.0;
     float reputationEarned = 0.0f;
     float scienceEarned = 0.0f;
@@ -146,15 +170,20 @@ public:
     double totalFunds = 0.0;
     float totalReputation = 0.0f;
     float totalScience = 0.0f;
-    std::string recoveryLocation, recoveryFactor, FundsModifier, RepModifier, ScienceModifier;
+    std::string windowTitle, recoveryLocation, recoveryFactor, FundsModifier, RepModifier, ScienceModifier;
+    bool ScienceModeAvailable = false, PartsModeAvailable = false, CrewModeAvailable = false;
+    bool MissionIsDebris = false;
+    std::vector<DataWidget> scienceWidgets;
     std::vector<PartWidget> partWidgets;
     std::vector<ResourceWidget> resourceWidgets;
     std::vector<CrewWidget> crewWidgets;
-    void AddPartWidget(PartWidget w) { partWidgets.push_back(std::move(w)); }
-    void AddResourceWidget(ResourceWidget w) { resourceWidgets.push_back(std::move(w)); }
-    void AddCrewWidget(CrewWidget w) { crewWidgets.push_back(std::move(w)); }
-    // MissionRecoveryDialog.CreateFullDialog(pv)
-    static std::unique_ptr<MissionRecoveryDialog> CreateFullDialog(ProtoVessel*) { return std::make_unique<MissionRecoveryDialog>(); }
+    void AddDataWidget(DataWidget w);          // MissionRecoveryDialog.cs:313
+    void AddPartWidget(PartWidget w);          // :320
+    void AddResourceWidget(ResourceWidget w);  // :338
+    void AddCrewWidget(CrewWidget w);          // :356
+    bool MissionIsUninteresting() const { return PartsModeAvailable && !ScienceModeAvailable && !CrewModeAvailable && MissionIsDebris; }
+    // MissionRecoveryDialog.cs:154 CreateFullDialog
+    static std::unique_ptr<MissionRecoveryDialog> CreateFullDialog(ProtoVessel* pv);
 };
 
 }  // namespace ksp::KSP::UI::Screens
@@ -168,6 +197,8 @@ public:
     ~VesselRecovery() override;
     void OnAwake() override;       // :17
     void OnDestroy();              // :22
+    // WP-46c: the dialog of the last recovery, for the host to show (nullptr: none, or taken)
+    std::unique_ptr<KSP::UI::Screens::MissionRecoveryDialog> TakeDialog() { return std::move(lastDialog_); }
     // :31 the recovery value maths. `dialog` receives the data the C# puts into the MissionRecoveryDialog (nullptr for quick).
     void OnVesselRecovered(ProtoVessel* pv, bool quick);
     // The recovery factor of OnVesselRecovered (num3 of the C#: the funds / reputation multiplier passed to

@@ -125,13 +125,13 @@ void Funding::onVesselRecoveryProcessing(ProtoVessel* pv, KSP::UI::Screens::Miss
             num += fx(dryCost) + fx(fuelCost);  // (double)(dryCost + fuelCost): the sum is not rounded to float (Mono)
             if (!flag) continue;
             if (availablePart->name != "kerbalEVA")
-                mrDialog->AddPartWidget({availablePart->name, dryCost, fuelCost});
+                mrDialog->AddPartWidget({availablePart->name, dryCost, fuelCost, availablePart->title});
             for (size_t j = 0; j < snap.resources.size(); ++j) {
                 ProtoPartResourceSnapshot& res = *snap.resources[j];
                 const PartResourceDefinition* definition = PartResourceLibrary::Instance()->GetDefinition(res.resourceName.value_or(std::string()));
                 if (definition != nullptr)
                     mrDialog->AddResourceWidget({res.resourceName.value_or(std::string()), static_cast<float>(res.amount),
-                                                 f32store(fx(definition->unitCost()) * fx(recoveryScore))});
+                                                 f32store(fx(definition->unitCost()) * fx(recoveryScore)), definition->displayName()});
                 else
                     log::Error("[ShipTemplate]: No Resource definition found for " + res.resourceName.value_or(std::string()));
             }
