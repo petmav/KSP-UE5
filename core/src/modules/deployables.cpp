@@ -216,7 +216,7 @@ void ModuleDeployablePart::DoRetract() {
     }
 }
 
-// ModuleDeployablePart.cs:406 (the skill and repair-kit checks: RepairEnvironment, WP-33b)
+// ModuleDeployablePart.cs:407 (the skill and repair-kit checks: RepairEnvironment, WP-33b)
 void ModuleDeployablePart::EventRepairExternal() {
     if (RepairEnvironment::takeRepairKits && !RepairEnvironment::takeRepairKits(repairKitsNecessary, false)) return;
     if (deployState() == DeployState::BROKEN) DoRepair();

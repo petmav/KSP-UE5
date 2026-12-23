@@ -214,7 +214,7 @@ void UIPartActionControllerInventory::SetIconAsPart() {
     }
 }
 
-// UIPartActionController.cs:871 (partInventory is this controller: only the held part counts)
+// InventoryAndCargoPartExist (UIPartActionController.cs:871; partInventory is this controller: only the held part counts)
 bool UIPartActionControllerInventory::inventoryAndCargoPartExist() const {
     return currentCargoPart_ != nullptr;
 }

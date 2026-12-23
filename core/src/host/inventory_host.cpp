@@ -686,7 +686,7 @@ bool LacksEngineer() {
 }
 }  // namespace
 
-// ModuleDeployablePart.cs:406-442 and ModuleWheelDamage.cs:452-481, the checks before the repair
+// The checks of EventRepairExternal before the repair (ModuleDeployablePart.cs:407-442, ModuleWheelDamage.cs:452-481)
 bool InventoryHost::TakeRepairKits(int repairKitsNecessary, bool wheel) {
     if (LacksEngineer()) {
         InventoryEnvironment::postScreenMessage(Localizer::Format("#autoLOC_246904", std::vector<std::string>{"1"}), 5.0f);
@@ -712,7 +712,7 @@ bool InventoryHost::TakeRepairKits(int repairKitsNecessary, bool wheel) {
     return false;
 }
 
-// ModuleParachute.cs:252-256
+// The engineer check of Repack (ModuleParachute.cs:252-256)
 bool InventoryHost::RepackAllowed() {
     if (!LacksEngineer()) return true;
     InventoryEnvironment::postScreenMessage(Localizer::Format("#autoLOC_214609", std::vector<std::string>{"1"}), 5.0f);
