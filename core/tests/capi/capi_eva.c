@@ -920,7 +920,7 @@ static void climb_a_bit(void) {
     hold2(KEY_S, 0, 5, 0);
     look();
     b = reached = last = altitude_of((int32_t)kerbal);
-    for (n = 0; n < 1500; ++n) {
+    for (n = 0; n < 4000; ++n) {
         if (eva.state_time > 0.32) ++steady; /* KerbalEVA.cs:5791: the speed grows over the first 0.3 s */
         else b = reached;
         last = reached;
@@ -935,7 +935,7 @@ static void climb_a_bit(void) {
     if (steady > 5) CHECK_NEAR((b - last) / ((steady - 1) * DT), EVA_REF_LADDER_DOWN, 1e-3);
     else printf("  ladder speed not checked: the ladder is too short\n");
     CHECK(blocked || in_state("Ladder (End Reached)"));
-    for (n = 0; n < 1500; ++n) {
+    for (n = 0; n < 4000; ++n) {
         hold2(KEY_W, 0, 1, n == 0);
         look();
         if ((eva.flags & KSPCORE_EVA_AIRLOCK_IN_REACH) != 0 && altitude_of((int32_t)kerbal) >= a) break;
