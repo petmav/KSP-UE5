@@ -315,6 +315,7 @@ static void walk_check(int32_t key, const char* what, int seconds, double* from,
         until("Walk (Arcade)", key, 100);
         hold2(key, 0, 50, 0);
     }
+    if (eva.state_time < 0.6) hold2(key, 0, 30, 0); /* it had to turn first: the velocity needs a moment after the 0.3 s ramp */
     trace(what);
     /* steady: the state is older than the 0.3 s ramp of KerbalEVA.cs:4781 */
     CHECK_NEAR(eva.speed, EVA_REF_WALK_SPEED, 1e-6);
@@ -920,7 +921,7 @@ static void climb_a_bit(void) {
     look();
     b = reached = last = altitude_of((int32_t)kerbal);
     for (n = 0; n < 1500; ++n) {
-        if (eva.state_time > 0.32) ++steady; /* KerbalEVA.cs:5803: the speed grows over the first 0.3 s */
+        if (eva.state_time > 0.32) ++steady; /* KerbalEVA.cs:5791: the speed grows over the first 0.3 s */
         else b = reached;
         last = reached;
         hold2(KEY_S, 0, 1, 0);
