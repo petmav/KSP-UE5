@@ -176,6 +176,7 @@ void EditorHost::State::Compose() {
     muColliders = std::make_unique<physics::MuPartColliders>([](const std::string& path) { return LoadColliderModel(path); });
     modelColliders = std::make_unique<EditorModelColliders>();
     modelColliders->AddRepositoryLibraries(cfg.dataDir);
+    modelColliders->AddLiveModels([this](Part& p) { return models->LiveRig(p); });  // WP-FIX-19: only the colliders of the chosen variant
     modelColliders->AddMuColliders(*muColliders);
     pick = std::make_unique<EditorPick>([this](Part& p) -> const mu::PartModelRig* { return models->LiveRig(p).get(); },
                                         [this](const Part& p) { return muColliders->Shapes(p); });

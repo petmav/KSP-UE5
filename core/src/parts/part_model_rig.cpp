@@ -265,11 +265,12 @@ void PartModelRig::ResetLocal() {
     }
 }
 
-std::vector<PartColliderShape> PartModelRig::Colliders() const {
+std::vector<PartColliderShape> PartModelRig::Colliders(bool activeOnly) const {
     std::vector<PartColliderShape> out;
     if (nodes_.empty()) return out;
     std::function<void(int, const std::string&)> rec = [&](int i, const std::string& parentPath) {
         const RigNode& n = nodes_[static_cast<size_t>(i)];
+        if (activeOnly && !n.active) return;  // nor anything below it
         const std::string path = parentPath.empty() ? n.name : parentPath + "/" + n.name;
         if (n.src != nullptr) {
             const RigPose w = PartSpace(i);

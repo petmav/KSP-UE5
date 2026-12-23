@@ -23,6 +23,7 @@
 #include "ksp/core/unity_time.hpp"
 #include "ksp/eva/retractable_ladder.hpp"
 #include "ksp/fx/fx_modules.hpp"
+#include "ksp/host/model_rules.hpp"
 #include "ksp/modules/animation_modules.hpp"
 #include "ksp/modules/deployables.hpp"
 #include "ksp/modules/module_gimbal.hpp"
@@ -118,7 +119,7 @@ void LookAt(mu::PartModelRig& rig, int mover, int target, const Vector3f& up) {
 class PartModelHost::Hosted : public PartModel {
 public:
     using PartModel::PartModel;
-    enum class Kind { Gimbal, ControlSurface, Parachute, Deployable, AnimateGeneric, AnimationSetter, AnimationGroup, AnimateThrottle, AnimateRCS, Ladder, LookAt, Constrain };
+    enum class Kind { Gimbal, ControlSurface, Parachute, Deployable, AnimateGeneric, AnimationSetter, AnimationGroup, AnimateThrottle, AnimateRCS, Ladder, LookAt, Constrain, Flag, Lamp };
     struct Entry {
         PartModule* module;
         Kind kind;
@@ -128,6 +129,13 @@ public:
         std::vector<int> nodes{};
         uint64_t nodesAt = ~0ull;
         uint64_t settledAt = ~0ull;  // look-at / constrain: the rig version this module's pass left unchanged
+        std::vector<FlagMesh> flags{};       // Flag: the MESH nodes (nodes: their transforms)
+        float seen[3] = {-1.0f, -1.0f, -1.0f};  // Flag, Lamp: the field values the model stands for
+        bool Saw(float a, float b, float c) {   // true: nothing new
+            if (seen[0] == a && seen[1] == b && seen[2] == c) return true;
+            seen[0] = a, seen[1] = b, seen[2] = c;
+            return false;
+        }
     };
     std::vector<Entry> entries;
     bool scanned = false;
@@ -154,6 +162,8 @@ public:
             else if (dynamic_cast<RetractableLadder*>(m) != nullptr) entries.push_back({m, Kind::Ladder});
             else if (dynamic_cast<FXModuleLookAtConstraint*>(m) != nullptr) entries.push_back({m, Kind::LookAt});
             else if (dynamic_cast<FXModuleConstrainPosition*>(m) != nullptr) entries.push_back({m, Kind::Constrain});
+            else if (m->IsA("FlagDecalBackground")) entries.push_back({m, Kind::Flag});
+            else if (m->IsA("ModuleLight")) entries.push_back({m, Kind::Lamp});
         }
     }
 
@@ -193,6 +203,15 @@ public:
     // ---- what the ports keep as numbers
     void ApplyGimbal(Entry& e);
     void ApplyControlSurface(Entry& e);
+    void ApplyFlag(Entry& e);
+    void ApplyLamp(Entry& e);
+    // The modules whose fields say how the model stands (WP-FIX-19): on a change, whoever made it
+    void ApplyFieldModules() {
+        for (Entry& e : entries) {
+            if (e.kind == Kind::Flag) ApplyFlag(e);
+            else if (e.kind == Kind::Lamp) ApplyLamp(e);
+        }
+    }
     void ApplyForceModules() {
         for (Entry& e : entries) {
             if (e.kind == Kind::Gimbal) ApplyGimbal(e);
@@ -296,6 +315,41 @@ void PartModelHost::Hosted::ApplyControlSurface(Entry& e) {
     if (!Same(Rig().At(node).lr, q)) Rig().SetLocalRotation(node, q);
 }
 
+// FlagDecalBackground.EnableCurrentFlagMesh (FlagDecalBackground.cs:417)
+void PartModelHost::Hosted::ApplyFlag(Entry& e) {
+    if (e.nodesAt != LinkVersion() || e.flags.empty()) {
+        e.flags = FlagMeshesOf(Owner(), *e.module);
+        e.nodes.clear();
+        for (const FlagMesh& f : e.flags) e.nodes.push_back(Find(f.meshName));
+        e.nodesAt = LinkVersion();
+    }
+    if (e.flags.empty() || Owner().variants == nullptr || Owner().variants->variantList.empty()) return;
+    const bool portrait = e.module->Get<bool>("displayingPortrait") && std::any_of(e.flags.begin(), e.flags.end(), [](const FlagMesh& f) { return f.portrait; });
+    const int size = e.module->Get<int32_t>("flagSize");
+    const std::string& variant = Owner().variants->SelectedVariant()->name;
+    if (e.Saw(static_cast<float>(size), portrait ? 1.0f : 0.0f, static_cast<float>(Owner().variants->Get<int32_t>("variantIndex")))) return;
+    for (size_t i = 0; i < e.flags.size(); ++i)
+        if (e.nodes[i] >= 0) Rig().SetActive(e.nodes[i], FlagMeshShown(e.flags[i], size, portrait, variant));
+}
+
+// ModuleLight.ModifyLightVector (ModuleLight.cs:419)
+void PartModelHost::Hosted::ApplyLamp(Entry& e) {
+    if (e.nodesAt != LinkVersion()) {
+        const LampPose p = LampPoseOf(*e.module, Rig());
+        e.nodesAt = LinkVersion();
+        e.nodes.clear();
+        if (p.both >= 0 || p.rotate >= 0 || p.pitch >= 0) e.nodes = {p.both, p.rotate, p.pitch};
+    }
+    if (e.nodes.empty() || e.Saw(e.module->Get<float>("rotationAngle"), e.module->Get<float>("pitchAngle"), 0.0f)) return;  // most lamps cannot be aimed
+    const LampPose p = LampPoseOf(*e.module, Rig());
+    const auto turn = [this](int node, const Quaternionf& q) {
+        if (node >= 0 && !Same(Rig().At(node).lr, q)) Rig().SetLocalRotation(node, q);
+    };
+    turn(p.both, p.bothRotation);
+    turn(p.rotate, p.rotateRotation);
+    turn(p.pitch, p.pitchRotation);
+}
+
 // ===================================================================================== the seams
 
 struct PartModelHost::Saved {
@@ -395,6 +449,7 @@ void PartModelHost::Install() {
             if (n >= 0) h.Rig().SetActive(n, g.Status());
         }
         if (prev) prev(p, variant, index);
+        if (h.scanned) h.ApplyFieldModules();  // FlagDecalBackground.OnVariantApplied (FlagDecalBackground.cs:455)
     };
     // ModulePartVariants.cs:119-128: the generic animations the variant disables
     ModulePartVariants::hooks.applyAnimations = [prev = s.variants.applyAnimations](Part& p, const PartVariant& variant) {
@@ -742,6 +797,7 @@ void PartModelHost::BeforePartsStart(Vessel& v) {
 void PartModelHost::BeforePartStart(Part& part) {
     Hosted& h = HostedOf(part);
     h.Scan();
+    h.ApplyFieldModules();  // FlagDecalBackground.OnStart (FlagDecalBackground.cs:84), ModuleLight.OnStart (ModuleLight.cs:790)
     for (Hosted::Entry& e : h.entries) {
         if (e.kind == Hosted::Kind::Ladder) {  // RetractableLadder.cs:126-160
             auto& l = static_cast<RetractableLadder&>(*e.module);
@@ -796,6 +852,7 @@ void PartModelHost::FixedUpdate(Part& part) {
     Hosted& h = HostedOf(part);
     h.Scan();
     if (h.entries.empty()) return;
+    h.ApplyFieldModules();
     h.ApplyForceModules();  // the force modules ran before this slot (PartModuleForces)
     using K = Hosted::Kind;
     for (Hosted::Entry& e : h.entries)
@@ -928,6 +985,7 @@ void PartModelHost::Collect(Part& part) {
     Hosted& h = HostedOf(part);
     h.Scan();
     if (h.entries.empty()) return;
+    h.ApplyFieldModules();
     h.ApplyForceModules();
     for (Hosted::Entry& e : h.entries) {
         if (e.kind == Hosted::Kind::Parachute) {

@@ -118,7 +118,8 @@ public:
 
     // The collider shapes of the model in part space at the rig's CURRENT local transforms (pre-order, as BuildPartColliders: at the prefab
     // poses the two agree exactly; after SampleClip the animated colliders of a gear leg are at their sampled poses)
-    std::vector<PartColliderShape> Colliders() const;
+    // `activeOnly`: without those of inactive GameObjects, which are not in the physics scene (WP-FIX-19)
+    std::vector<PartColliderShape> Colliders(bool activeOnly = false) const;
     const std::vector<RigNode>& Nodes() const { return nodes_; }
 
 private:

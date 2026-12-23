@@ -1058,7 +1058,7 @@ void GameHost::Impl::Flight::Compose() {
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
     bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) { return ClampColliders(p, prefab); };
     bubbleOptions.vessel.mutableColliders = [this](const Part& p) { return (eva && eva->HasMovingColliders(p)) || (movers && movers->Moves(p)); };  // WP-32b, WP-FIX-17
-    bubbleOptions.vessel.keepInertia = [this](const Part& p) { return movers && movers->Moves(p); };
+    bubbleOptions.vessel.keepInertia = [this](const Part& p) { return movers && movers->Follows(p); };
     bubble = std::make_unique<PhysicsBubble>(*world, bubbleOptions);
     bubble->FlightIntegrators().kernel = AeroKernel::SoA;  // bit for bit the exact port's results (WP-20d's gates), 2.2 times as fast
     bubble->Install();
