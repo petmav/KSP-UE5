@@ -152,6 +152,18 @@ def hooks_of(headers):
 
 
 NOTHING = re.compile(r"\s*(?:nullptr|\{\s*\}|std::function\s*<[^;]*>\s*\(\s*\))\s*[;,)}]")
+DECLARED = re.compile(r"(?<![\w:])((?:\w+::)*[A-Z]\w*)\s*[&*]?\s+(\w+)\s*(?=[;={,)])")
+DEDUCED = re.compile(r"\bauto\s*[&*]?\s*(\w+)\s*=\s*\*?((?:\w+::)*[A-Z]\w*)(?:::\w+)?\s*[({;.]")
+
+
+def variables(text):
+    """variable -> the last components of the types it is declared with in this text"""
+    out = collections.defaultdict(set)
+    for type_, name in DECLARED.findall(text):
+        out[name].add(type_.split("::")[-1])
+    for name, type_ in DEDUCED.findall(text):
+        out[name].update(type_.split("::")[-2:])
+    return out
 
 
 def filled_by(hooks, sources, headers):
@@ -160,40 +172,121 @@ def filled_by(hooks, sources, headers):
     for h in hooks:
         by_name[h.name].append(h)
     names = "|".join(sorted(map(re.escape, by_name), key=len, reverse=True))
-    assign = re.compile(r"(?:(?P<path>(?:\w+::)*\w+)::|(?P<object>[\w\])]\s*(?:\.|->)\s*)|(?P<bare>(?<![\w.:>])))(?P<name>" + names + r")\s*(?P<op>=(?!=)|\(|\{)(?P<rest>[^\n]*\n?[^\n]*)")
-    includes = {n: set(re.findall(r'#include\s*[<"]([^">]+)', (CORE / n).read_text(encoding="utf-8", errors="replace"))) for n in list(sources) + list(headers)}
+    assign = re.compile(r"(?:(?P<path>(?:\w+::)*\w+)::|(?P<object>\w+)?(?P<of>[)\]]?\s*(?:\.|->)\s*)|(?P<bare>(?<![\w.:>])))(?P<name>" + names + r")\b\s*(?P<op>=(?!=)|\(|\{)(?=(?P<rest>[^\n]*\n?[^\n]*))")
+    everywhere = collections.defaultdict(set)
+    for text in headers.values():
+        for name, types in variables(text).items():
+            everywhere[name] |= types
+    includes = {n: re.findall(r'#include\s*[<"]([^">]+)', (CORE / n).read_text(encoding="utf-8", errors="replace")) for n in {**sources, **headers}}
     reach = {}
 
     def reached(n):
         if n not in reach:
-            reach[n] = set()
+            reach[n] = {n}
             for i in includes.get(n, ()):
-                for candidate in ("include/" + i, (pathlib.PurePosixPath(n).parent / i).as_posix()):
+                for candidate in ("include/" + i, "src/" + i, (pathlib.PurePosixPath(n).parent / i).as_posix()):
                     if candidate in includes:
-                        reach[n] |= {candidate} | reached(candidate)
+                        reach[n] |= reached(candidate)
         return reach[n]
 
     places = collections.defaultdict(list)
-    for file, text in list(sources.items()):
-        alias = dict(re.findall(r"\busing\s+(\w+)\s*=\s*((?:\w+::)*\w+)\s*;", text))
-        used = set(re.findall(r"\busing\s+((?:\w+::)*\w+)\s*;", text))
+    for file, text in sources.items():
+        alias = {a: t.split("::")[-1] for a, t in re.findall(r"\busing\s+(\w+)\s*=\s*((?:\w+::)*\w+)\s*;", text)}
+        here = variables(text)
         for m in assign.finditer(text):
             name, op = m.group("name"), m.group("op")
-            line = text.count("\n", 0, m.start("name")) + 1
+            candidates = by_name[name]
             if op == "=" and NOTHING.match(m.group("rest") + ";"):
                 continue
-            if op != "=" and not (m.group("bare") is not None and re.search(r"[:,]\s*$", text[max(0, m.start() - 80):m.start("name")])):
-                continue  # a call, not a constructor's initialiser
-            candidates = by_name[name]
+            before = text[max(0, m.start() - 200):m.start()].rstrip()
+            if op != "=":  # a constructor's initialiser, or a call
+                if m.group("bare") is None or before[-1:] not in (":", ",") or before.endswith("::"):
+                    continue
             if m.group("path"):
-                last = alias.get(m.group("path").split("::")[-1], m.group("path")).split("::")[-1]
+                last = m.group("path").split("::")[-1]
+                last = alias.get(last, last)
                 candidates = [h for h in candidates if h.scope.split("::")[-1] == last]
+            elif m.group("of"):
+                types = here.get(m.group("object") or "", set()) or everywhere.get(m.group("object") or "", set())
+                types = {alias.get(t, t) for t in types}
+                members = [h for h in candidates if not h.static]
+                known = [h for h in members if h.scope.split("::")[-1] in types]
+                candidates = known or [h for h in members if h.header in reached(file)]
             else:
-                candidates = [h for h in candidates if h.header in reached(file) or h.header == file]
+                if op == "=" and not re.search(r"(?:^|[;{}):])$", before):
+                    continue  # the declaration of a local variable
+                candidates = [h for h in candidates if h.header in reached(file)]  # in a method of the class or of one derived from it
             for h in candidates:
-                places[h].append(f"{file}:{line}")
-        del used
+                places[h].append(f"{file}:{text.count(chr(10), 0, m.start('name')) + 1}")
     return places
+
+
+# what a hook's absence can answer that is no answer of core's own
+LITERAL = re.compile(r"""\s*(?:[A-Z]\w*\s*(?:\(\s*\)|\{\s*\})|std::\w+(?:<[^;]*?>)?\s*(?:\(\s*\)|\{\s*\})|false|true|nullptr|-?[\d.]+f?|"[^"]*"|\{\s*\}|std::nullopt)\s*[;,)]""")
+
+
+def otherwise(text, i):
+    """the text after the `:` of the conditional whose `?` ends at i"""
+    depth = nested = 0
+    end = min(len(text), i + 600)
+    while i < end:
+        c = text[i]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif depth == 0 and c == "?":
+            nested += 1
+        elif depth == 0 and c == ":" and text[i - 1] != ":" and text[i + 1:i + 2] != ":":
+            if nested == 0:
+                return text[i + 1:end]
+            nested -= 1
+        i += 1
+    return ""
+
+
+def asked(hooks, texts):
+    """hook -> "nobody" (no code reads it), "core" (every reader has `hook ? hook(...) : <a call of core's own>`) or "hook" (without it something is missing)"""
+    names = {h.name for h in hooks}
+    where = collections.defaultdict(list)
+    for file, text in texts.items():
+        for m in re.finditer(r"\w+", text):
+            if m.group(0) in names:
+                where[m.group(0)].append((file, m.start(), m.end()))
+    declared = {(h.header, h.name): h for h in hooks}
+    starts = {f: [m.start() for m in re.finditer("\n", t)] for f, t in texts.items()}
+    out = {}
+    for h in hooks:
+        state, last = "nobody", h.scope.split("::")[-1]
+        for file, a, b in where[h.name]:
+            text = texts[file]
+            if (file, h.name) in declared and any(o.header == file and o.name == h.name and o.line == bisect.bisect(starts[file], a) + 1 for o in hooks_named(hooks, h.name)):
+                continue
+            path = re.search(r"((?:\w+::)*\w+)::$", text[max(0, a - 120):a])
+            if path and h.static and path.group(1).split("::")[-1] != last and re.search(r"\busing\s+" + re.escape(path.group(1)) + r"\s*=\s*(?:\w+::)*" + re.escape(last) + r"\s*;", text) is None:
+                continue  # another class's
+            after = text[b:b + 4]
+            if re.match(r"\s*=(?!=)", after) or re.match(r"\s*[;,]", after):
+                continue
+            m = re.match(r"\s*\?", text[b:b + 40])
+            if m:
+                state = "hook" if state == "hook" or LITERAL.match(otherwise(text, b + m.end())) else "core"
+            elif re.match(r"\s*\(", after):
+                state = "core" if state == "core" else state if state == "hook" else "called"
+            else:
+                state = "hook"
+        out[h] = "hook" if state == "called" else state
+    return out
+
+
+BY_NAME = {}
+
+
+def hooks_named(hooks, name):
+    if not BY_NAME:
+        for h in hooks:
+            BY_NAME.setdefault(h.name, []).append(h)
+    return BY_NAME[name]
 
 
 def allowed():
@@ -223,11 +316,12 @@ def main():
     sources = read(SOURCE, {".cpp", ".hpp", ".h"})
     hooks = [h for h in hooks_of(headers) if h.header.startswith("include/")]
     places = filled_by(hooks, sources, headers)
+    readers = asked(hooks, {**headers, **sources})
+    state = {h: "filled" if places[h] else "default" if h.default else {"hook": "UNSET"}.get(readers[h], readers[h]) for h in hooks}
     if args.list:
         for h in hooks:
-            print(f"{'filled ' if places[h] else 'default' if h.default else 'UNSET  '} {'static' if h.static else 'member'} {full(h)}  {h.header}:{h.line}  {' '.join(places[h][:3])}")
-    print(f"{len(hooks)} hooks, {sum(bool(places[h]) for h in hooks)} filled, {sum(not places[h] and h.default for h in hooks)} with a default only, "
-          f"{sum(not places[h] and not h.default for h in hooks)} never filled")
+            print(f"{state[h]:7} {'static' if h.static else 'member'} {full(h)}  {h.header}:{h.line}  {' '.join(places[h][:3])}")
+    print(", ".join(f"{n} {k}" for k, n in collections.Counter(state.values()).most_common()))
     return 0
 
 
