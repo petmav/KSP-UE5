@@ -12,15 +12,16 @@
 #   .\fly.ps1 -Sound                                      # with sound (off by default); a session ends after -TimeoutMin (30) minutes
 # Keys in a session without -Shot are yours: KSP's own bindings (Z / X throttle, Shift / Ctrl, T SAS, Space stage, W A S D Q E).
 param([string]$Craft = 'harness\inputs\Ships\VAB\Kerbal X.craft', [string]$Site = 'LaunchPad', [string]$Shot = '', [string]$ShotFrame = '300',
-      [string]$Keys = '', [string]$Scatter = '', [string]$Extra = '', [int]$TimeoutMin = 30, [switch]$Menu, [switch]$Sound, [ValidateSet('', 'VAB', 'SPH')][string]$Editor = '')
+      [string]$Keys = '', [string]$Scatter = '', [string]$Extra = '', [int]$TimeoutMin = 30, [switch]$Menu, [switch]$Sound, [Alias('Editor')][ValidateSet('', 'VAB', 'SPH')][string]$Building = '')
 . "$PSScriptRoot\common.ps1"
 $log = Join-Path $ProjRoot 'Saved\Logs\fly.log'
 # the engine's empty map with the plain game mode (the project's default game mode is the scale spike's)
 $a = @("`"$Uproject`"", '/Engine/Maps/Entry?game=/Script/Engine.GameModeBase', '-game', '-windowed', '-ResX=1280', '-ResY=720',
        '-nosplash', "-abslog=`"$log`"", "-KspSite=$Site")
 # the menu shell starts the craft from its sandbox entry; without -Menu the sim subsystem launches it at once
-$a += if ($Editor) {
-    @("-KspEditor=$Editor") + $(if ($PSBoundParameters.ContainsKey('Craft')) { "-KspEditorCraft=`"$Craft`"" })
+# ($Editor is common.ps1's: the engine's program)
+$a += if ($Building) {
+    @("-KspEditor=$Building") + $(if ($PSBoundParameters.ContainsKey('Craft')) { "-KspEditorCraft=`"$Craft`"" })
 } elseif ($Menu) { @('-KspMenu', "-KspCraft=`"$Craft`"") } else { "-KspLaunch=`"$Craft`"" }
 if ($Shot) {
     if (-not [IO.Path]::IsPathRooted($Shot)) { $Shot = Join-Path $ProjRoot $Shot }

@@ -1346,3 +1346,26 @@ Before it (once, by the user, with the game copy): `python -I ue5\Tools\extract_
 12. Escape (pause): the ambience stops; resume: it returns. Stage: a staging click. Quit to menu: the theme again, no ambience.
 13. In a career or at the space center (WP-UE-46's screens, when merged): day or night ambience; contracts listed with buttons.
 14. `ue5\Saved\Logs`: lines starting `audio:` name every missing file.
+
+## Everything that waited for the first start, in one branch (branch `uenext`)
+
+`wpue16e`, `wpue14d`, `wpue11e`, `wpue41`, `wpue46` and `wpue58`, one merge commit each, **compiled, not run in Unreal**. The plan of the first session is
+`FIRST-RUN.md`. All 68 automation tests of the six branches are in; no test of core was dropped.
+
+Decided while merging:
+
+| Where | Decision | Why |
+|---|---|---|
+| part window fields (core, `UI_Control.stateNames`) | one member, WP-UE-14d's reading of it; WP-40d's second reading removed | both branches had added it; the kept one also has the default and the attribute's values |
+| part materials | the files of WP-UE-10d; WP-UE-11e's changes to them made again in the newer generator, behind a switch | WP-UE-11e is older than those materials |
+| particle materials (`M_KspParticle*`) | deleted with their generator | WP-UE-16e draws smoke and flames without them |
+| the game's light (`ksp.Light`) | off by default (the branch had it on) | its test `KspUe5.Light.Surfaces` never passed; see "Scene light" |
+| the editor's hall and translucent parts | colours converted to the part materials' display values; no sun in the hall | the part materials had changed meaning since the branch was made |
+| scene director | every editor scene gets the editor screen, except the hidden one of a launch from the space center | both branches had taken over the editor scene |
+| the way out of the editor | to the space center, as in the game; two tests changed with it | with only the editor's branch it had been the main menu |
+| space center, VAB and SPH | open the editor | greyed before, there was no editor |
+| music | the open building's own music, the editor's building, no editor music during a launch from the space center | WP-UE-58 had left these calls to the screens |
+| debug window over the editor | keeps the editor's camera and clicks away | the editor asked only its own widgets |
+| `Scripts/fly.ps1 -Editor` | the option stays, the variable behind it has another name | it had the name of the engine's path in `common.ps1`: every start of `fly.ps1` would have failed |
+
+Checked without Unreal: the C++ of all six modules; the material shader code of the changed generators with `fxc` and `dxc`; core's gates (`core/STATUS.md`).

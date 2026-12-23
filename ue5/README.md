@@ -34,12 +34,15 @@ spike/                    phase-0 scale spike: RESULTS.md, data/*.csv, shots/*.p
 Engine: UE 5.8.3; the scripts look for `$env:KSP_UE_ROOT`, then `C:\Program Files\Epic Games\UE_5.8`, then a registered 5.8 source build (which `build.ps1` never recompiles without `-AllowEngineChanges`). Toolchain: VS 2022, MSVC 14.44. All commands are PowerShell,
 run from anywhere (scripts resolve paths themselves). Do not run more than one editor/game instance at a time.
 
+**Next start of Unreal:** follow [`FIRST-RUN.md`](FIRST-RUN.md) (what to regenerate, tests in small groups, a click list).
+
 ## One-liners
 
 | What | Command | Typical time on this laptop |
 |---|---|---|
 | Generate VS solution (`UnrealBuildTool -projectfiles` via Build.bat) | `.\Scripts\genproj.ps1` | 14 s |
 | Build editor (Development Editor Win64) | `.\Scripts\build.ps1` | 64 s clean, 10 s after one .cpp, 1 s no-op |
+| The project's modules only, at most 6 compilers | `.\Scripts\build.ps1 -MaxActions 6 -Module 'KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor'` | |
 | Build game (Development Win64) | `.\Scripts\build.ps1 -Target KspUe5` | 52 s first build |
 | Cook + stage + pak the game (after building it) | `.\Scripts\cook.ps1` | 323 s |
 | Rebuild only the bridge plugin module | `.\Scripts\build.ps1 -Module KspCoreBridge` | 2.5 s |
