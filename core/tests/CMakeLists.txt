@@ -803,3 +803,20 @@ set_tests_properties(capi.editor PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_RE
 add_test(NAME capi.editor_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp41/editor_reference.py check
          --mirror ${KSP_GAMEDATA_ROOT} --craft ${_editor_stock} --dump ${_editor_work}/dump.tsv --saves ${_editor_work}/ksp/saves/wp41a)
 set_tests_properties(capi.editor_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED editor_dump)
+# WP-49b: the clip map reader of ue5/Tools/extract_audio_map.py on synthetic type trees
+add_test(NAME tools.ue5_audio_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/../ue5/Tools/test_extract_audio_map.py)
+# WP-49b: the sound components against tools/wp49b/audio_reference.py (written from the C#) over one script; synthetic map
+add_executable(audio_trace audio/audio_trace.cpp)
+target_link_libraries(audio_trace PRIVATE kspcore)
+add_test(NAME audio.reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp49b/audio_reference.py
+         $<TARGET_FILE:audio_trace> ${CMAKE_CURRENT_SOURCE_DIR}/data/wp49b/audio_map.json
+         ${CMAKE_CURRENT_SOURCE_DIR}/data/wp49b/script.txt)
+# WP-49b: the same through the C ABI in the game host: a launch, the pad's ambience, staging's sound, pause, the space center
+add_executable(capi_audio capi/capi_audio.c)
+target_include_directories(capi_audio PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_audio PRIVATE kspcore)
+set(_audio_work ${CMAKE_CURRENT_BINARY_DIR}/capi_audio_work)
+add_test(NAME capi.audio
+         COMMAND capi_audio ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_audio_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wp49b/audio_map.json)
+set_tests_properties(capi.audio PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
