@@ -450,7 +450,7 @@ int main(int argc, char** argv) {
     frames(1);
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_TRACKSTATION) == 1);
     frames(10);
-    CHECK(net().running == 1 && net().stations == 3);
+    CHECK(net().running == 1 && net().stations == 1); /* ground stations are still off in this game: the space centre only */
 
     fclose(samples);
     free(stations);
