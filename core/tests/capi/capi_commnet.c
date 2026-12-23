@@ -391,10 +391,21 @@ int main(int argc, char** argv) {
     frames(5);
     fly("persistent", 0);
     frames(30);
+    printf("after fly: %u vessels, active %s\n", snap()->vessel_count, active()->name);
     for (deg = 0.0; deg < 360.0; deg += 15.0) {
         kspcore_commnet_line lines[8];
         mun_orbit(deg);
         st = net();
+        {
+            const kspcore_body_state* mun = body("Mun");
+            const int n = kspcore_commnet_get_lines(sim, 0, lines, 8);
+            int k;
+            printf("relay sweep %g: connected %d hops %d links %d\n", deg, st.connected, st.hops, n);
+            for (k = 0; k < n && k < 8; ++k)
+                printf("probe link %s (%.0f %.0f %.0f) - %s (%.0f %.0f %.0f)\n", lines[k].from_name, lines[k].from[0] - mun->position[0],
+                       lines[k].from[1] - mun->position[1], lines[k].from[2] - mun->position[2], lines[k].to_name, lines[k].to[0] - mun->position[0],
+                       lines[k].to[1] - mun->position[1], lines[k].to[2] - mun->position[2]);
+        }
         if (st.connected_home && st.hops == 2) {
             ++saw_two_hops;
             CHECK(kspcore_commnet_get_lines(sim, 1, lines, 8) == 2);

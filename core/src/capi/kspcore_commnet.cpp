@@ -5,6 +5,7 @@
 
 #include "capi_internal.hpp"
 #include "kspcore/kspcore_commnet.h"
+#include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/commnet/comm_net_vessel.hpp"
 #include "ksp/commnet/commnet_scene.hpp"
@@ -125,12 +126,15 @@ int kspcore_commnet_get_lines(kspcore_sim* sim, int path_only, kspcore_commnet_l
         else if (v != nullptr)
             lines = net.ControlPath(*v);
         const int n = static_cast<int>(lines.size());
+        // the snapshot's frame: relative to the dominant body's centre
+        const ksp::Vector3d origin = ksp::FlightGlobals::currentMainBody != nullptr ? ksp::FlightGlobals::currentMainBody->position : ksp::Vector3d();
         for (int i = 0; i < std::min(n, capacity); ++i) {
             const ksp::host::CommNetHost::Line& l = lines[static_cast<size_t>(i)];
             kspcore_commnet_line& o = out[i];
             o = {};
-            o.from[0] = l.from.x, o.from[1] = l.from.y, o.from[2] = l.from.z;
-            o.to[0] = l.to.x, o.to[1] = l.to.y, o.to[2] = l.to.z;
+            const ksp::Vector3d from = l.from - origin, to = l.to - origin;
+            o.from[0] = from.x, o.from[1] = from.y, o.from[2] = from.z;
+            o.to[0] = to.x, o.to[1] = to.y, o.to[2] = to.z;
             o.strength = l.strength;
             o.kind = l.kind;
             o.on_path = l.onPath;

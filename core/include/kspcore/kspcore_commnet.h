@@ -54,7 +54,7 @@ int kspcore_commnet_get_state(kspcore_sim* sim, kspcore_commnet_state* out);
 
 #define KSPCORE_COMMNET_NAME 128
 typedef struct kspcore_commnet_line {
-    double from[3], to[3];      /* world positions (the frame of kspcore_frame.h's vessels) */
+    double from[3], to[3];      /* relative to the dominant body's centre, as the snapshot's vessels and bodies */
     double strength;            /* 0..1 */
     int32_t kind;               /* HopType: 0 relay, 1 control point, 2 home */
     int32_t on_path;            /* part of the active vessel's control path */
