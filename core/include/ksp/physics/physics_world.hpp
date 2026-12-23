@@ -426,6 +426,8 @@ public:
         uint32_t subShapeUserData = 0;
     };
     void OverlapSphereShapes(const Vector3d& centre, double radius, uint32_t layers, std::vector<ShapeOverlap>& out) const;
+    // the same for any shape at a place (position and rotation in the world's frame); `shape.userData` is not read
+    void OverlapShapeShapes(const struct PlacedShape& shape, uint32_t layers, std::vector<ShapeOverlap>& out) const;
 
     // ---- determinism ----------------------------------------------------------------------------------------------------
     // FNV-1a 64 over the raw bits of every body's position, rotation and both velocities, in creation order.

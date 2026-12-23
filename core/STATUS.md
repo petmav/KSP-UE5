@@ -11194,3 +11194,53 @@ Gates, own runs on `5a9a395a` (main `6e6e3fac` merged), 2026-12-24, Windows, fre
 without a game install); unit binary in random order, seeds 11 and 27, 1262 of 1262 cases each; `capi.flight_slice` and its twin `2c4ae66445a41c81`, `capi.kerbalx_orbit`
 `1d5bfde53474dab6`, both unchanged; `pr_review.py` 0 failing checks; `g++ -fsyntax-only` in WSL clean on the changed files. No golden dataset or tolerance was added or
 changed. `progress.csv` is unchanged (it has no row for the fixes).
+
+## WP-33c: what WP-33b left open (core)
+
+Built on int13 (463fbf5b). No new C ABI (command numbers 250 to 279 are still unused); no Unreal code.
+
+### Done
+
+- **A held part finds a slot** (`InventoryHost::ReturnHeld`). Order: KSP's `ReturnHeldPart` (UIPartActionControllerInventory.cs:420); the slot it was
+  picked from, or a free one of that container (a stack of its kind counts); the swaps undone one at a time until that works; else any container with room,
+  those inside their limits first. `kspcore_editor_save` and `kspcore_editor_launch` now return the part first, as the quicksave and the game save did.
+- **A kerbal forgets a destroyed ladder part** (`Part::onDestroyed`, `KerbalEVA::PartDestroyed`): its ladder part, ladder and airlock triggers. Before,
+  the pointer dangled when the ladder's vessel was destroyed in flight. wpfix16 and wpfix14 do not do this (wpfix14 guards `OnDestroy` only).
+- **Overlap of a ground part's ghost** (`InventoryHost::Overlaps`, `PhysicsWorld::OverlapShapeShapes`): the ghost's collider shapes against every solid
+  collider but the carrying kerbal's, and against other parts' trigger volumes. A ghost that meets anything cannot be put down.
+- **Repair buttons, hosted** (`capi.inventory_full`): leg (wheel damage) and repack, by a pilot, an engineer without kits and the same engineer with
+  kits. Kerbal X's kerbal hangs out of reach of the chute and the legs, so the test edits its quicksave: one leg and the chute are moved beside the
+  kerbal, set damaged and cut, and `EnableKerbalExperience` is turned on (a sandbox game asks no trait of anyone).
+
+### Gates
+
+| Gate | What | Result |
+|---|---|---|
+| `capi.inventory_full` (`core/tools/wp33c/check_full.py`) | 68 records in 3 runs: slots, amounts, calls, placement, repair buttons | 0 differences; 20 of 20 repeats |
+| unit cases `*WP-33c*` | ladder forgotten, shape overlap | 2 of 2 cases; 20 of 20 repeats |
+| red before | ladder case with `Part::onDestroyed` not set | 4 of 8 assertions fail |
+
+Fresh build on main (0f96ec3a) merged in: ctest 128 of 128; unit binary 1260 of 1260 cases in random orders 11 and 27; `pr_review` 0 failing checks. State
+hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81, `capi.kerbalx_orbit` 1d5bfde53474dab6.
+
+The records are exact strings and counts; no floating-point table. The flight uses made-up box models for the lamp and the parachute (the mirror's
+`.mu` files are empty), written into the work folder by the check script; it says nothing about the real colliders. Item 1 has no red-before run.
+
+### Deviations from KSP
+
+- KSP leaves a part on the cursor after a swap with no free slot, and a save then lacks it. Here the swap is undone, or the part goes to another container.
+- A part taken from the editor's list and swapped into a slot is dropped when the swap is undone (it never was in an inventory).
+- The overlap test does not apply Unity's layer collision matrix.
+
+Kept as KSP has it, though it loses parts: putting a ground part down from a stack clears the whole slot (`ClearPartAtSlot` removes the stored
+entry), so the rest of the stack is gone. Worth a decision.
+
+### Not done
+
+- **Building with the mouse** (item 4). The ported `EVAConstructionModeEditor` only names `part:OnAttachFlight` / `part:OnDetachFlight` as effects:
+  Part.OnAttachFlight / OnDetachFlight (the part entering and leaving a flying vessel's tree) are not in the port, so a host cannot attach or detach a
+  part. That port, the physics bubble's rebinding, the hooks listed under WP-33b and the mouse-ray ABI are a package of their own.
+- No hosted test of the wheel repair on a rover wheel: the leg's `ModuleWheelDamage` is the same code. `ModuleDeployablePart`'s repair (panels) has
+  no hosted test either.
+- A held part whose container is destroyed while every other slot is taken stays on the cursor (`NO_SLOT`); KSP loses it too.
+- Nothing was run with the game copy or in Unreal (on hold).

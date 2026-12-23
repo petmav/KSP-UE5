@@ -3456,7 +3456,10 @@ int GameHost::EditorLoadCraft(const std::string& path, bool merge) {
     return EditorCall(error_, "kspcore_editor_load_craft", 0, [&] { return RunningEditor(impl_->editor).LoadCraft(path, merge), 1; });
 }
 int GameHost::EditorSave(bool overwrite) {
-    return EditorCall(error_, "kspcore_editor_save", 0, [&] { return RunningEditor(impl_->editor).Save(overwrite); });
+    return EditorCall(error_, "kspcore_editor_save", 0, [&] {
+        if (impl_->inventory) impl_->inventory->ReturnHeld();  // WP-33c: a part on the cursor is in no inventory of the craft
+        return RunningEditor(impl_->editor).Save(overwrite);
+    });
 }
 const char* GameHost::EditorSavedPath() { return impl_->editor ? impl_->editor->SavedPath().c_str() : ""; }
 int GameHost::EditorSetCamera(const double position[3], const float rotation[4], float fov, float nearClip) {
@@ -3535,7 +3538,10 @@ bool GameHost::EditorReport(const kspcore_editor_concern** out, size_t& n) {
     return EditorCall(error_, "kspcore_editor_report", false, [&] { return n = RunningEditor(impl_->editor).Report(out), true; });
 }
 int GameHost::EditorLaunch(const std::string& site) {
-    return EditorCall(error_, "kspcore_editor_launch", 0, [&] { return RunningEditor(impl_->editor).Launch(site); });
+    return EditorCall(error_, "kspcore_editor_launch", 0, [&] {
+        if (impl_->inventory) impl_->inventory->ReturnHeld();  // WP-33c: the launch saves the craft
+        return RunningEditor(impl_->editor).Launch(site);
+    });
 }
 bool GameHost::EditorCheckGet(kspcore_editor_check& out) { return impl_->editor && impl_->editor->CheckGet(out); }
 kspcore_part_purchase GameHost::EditorPartPurchase(const std::string& partName) { return RunningEditor(impl_->editor).PartPurchase(partName); }

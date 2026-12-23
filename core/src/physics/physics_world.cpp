@@ -1511,6 +1511,30 @@ void PhysicsWorld::OverlapSphereShapes(const Vector3d& centre, double radius, ui
     out.erase(std::unique(out.begin(), out.end(), [&](const ShapeOverlap& a, const ShapeOverlap& b) { return key(a) == key(b); }), out.end());
 }
 
+void PhysicsWorld::OverlapShapeShapes(const PlacedShape& shape, uint32_t layers, std::vector<ShapeOverlap>& out) const {
+    out.clear();
+    const JPH::Ref<JPH::Shape> s = MakeChildShape(shape.shape, 0);
+    JPH::CollideShapeSettings settings;
+    JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> collector;
+    const MaskLayerFilter olf(layers);
+    const JPH::RVec3 at = ToRVec3(shape.position);
+    const JPH::RMat44 t = JPH::RMat44::sRotationTranslation(ToQuat(shape.rotation).Normalized(), at).PreTranslated(s->GetCenterOfMass());
+    impl_->system.GetNarrowPhaseQueryNoLock().CollideShape(s, JPH::Vec3::sReplicate(1.0f), t, settings, at, collector, {}, olf);
+    for (const JPH::CollideShapeResult& h : collector.mHits) {
+        JPH::BodyLockRead lock(impl_->system.GetBodyLockInterfaceNoLock(), h.mBodyID2);
+        if (!lock.Succeeded()) continue;
+        const JPH::Body& b = lock.GetBody();
+        ShapeOverlap o;
+        o.body = h.mBodyID2.GetIndexAndSequenceNumber();
+        o.userData = b.GetUserData();
+        o.subShapeUserData = static_cast<uint32_t>(b.GetShape()->GetSubShapeUserData(h.mSubShapeID2));
+        out.push_back(o);
+    }
+    auto key = [](const ShapeOverlap& o) { return std::tie(o.body, o.subShapeUserData); };
+    std::sort(out.begin(), out.end(), [&](const ShapeOverlap& a, const ShapeOverlap& b) { return key(a) < key(b); });
+    out.erase(std::unique(out.begin(), out.end(), [&](const ShapeOverlap& a, const ShapeOverlap& b) { return key(a) == key(b); }), out.end());
+}
+
 bool ShapesOverlap(const PlacedShape& a, const PlacedShape& b) {
     JoltAcquire();
     bool hit = false;
