@@ -82,6 +82,7 @@ add_executable(kspcore_tests
     test_unique_ids.cpp
     test_part_model_host.cpp
     test_moving_colliders.cpp
+    test_fairing_colliders.cpp
     test_flight.cpp
     test_flight2.cpp
     test_flight3.cpp
@@ -509,6 +510,14 @@ set(_switched_work ${CMAKE_CURRENT_BINARY_DIR}/capi_switched_colliders_work)
 add_test(NAME capi.switched_colliders
          COMMAND capi_switched_colliders ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_switched_work} ${_switched_work}/ksp/saves -)
 set_tests_properties(capi.switched_colliders PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+foreach(_case contact_cases fairing)
+    add_executable(capi_${_case} capi/capi_${_case}.c)
+    target_include_directories(capi_${_case} PRIVATE ${PROJECT_SOURCE_DIR}/include)
+    target_link_libraries(capi_${_case} PRIVATE kspcore)
+    set(_case_work ${CMAKE_CURRENT_BINARY_DIR}/capi_${_case}_work)
+    add_test(NAME capi.${_case} COMMAND capi_${_case} ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_case_work} ${_case_work}/ksp/saves -)
+    set_tests_properties(capi.${_case} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
 add_executable(capi_retracted_ladder capi/capi_retracted_ladder.c)
 target_include_directories(capi_retracted_ladder PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_retracted_ladder PRIVATE kspcore)
