@@ -971,6 +971,19 @@ endforeach()
 set_tests_properties(capi.save_twin_plain PROPERTIES FIXTURES_SETUP save_twin)
 set_tests_properties(capi.save_twin_saves capi.save_twin_autosave PROPERTIES FIXTURES_REQUIRED save_twin)
 
+# WP-FIX-20: a stock jet from the runway through the C ABI: air by its intakes, five minutes of flight, closed intakes, the engine's ceiling
+add_executable(capi_jet_flight capi/capi_jet_flight.c)
+target_include_directories(capi_jet_flight PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_jet_flight PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_jet_flight PRIVATE m)
+endif()
+set(_jet_work ${CMAKE_CURRENT_BINARY_DIR}/capi_jet_flight_work)
+add_test(NAME capi.jet_flight
+         COMMAND capi_jet_flight ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_jet_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 3A.craft")
+set_tests_properties(capi.jet_flight PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
 # WP-40d: the editor's action groups, resource amounts, variants, part switches and subassemblies through kspcore_editor.h on the stock craft
 # Kerbal X; tools/wp40/vehicle_reference.py reads the craft and the .cfg files itself and checks the dump and the saved craft files.
 add_executable(capi_editor_vehicle capi/capi_editor_vehicle.c)
