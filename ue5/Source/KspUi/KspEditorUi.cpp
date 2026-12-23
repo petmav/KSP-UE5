@@ -9,6 +9,7 @@
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -287,8 +288,14 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 
 	SAssignNew(Tools, SHorizontalBox);
 
+	// the panels are laid out for a 900 pixel high screen and grow with taller ones, so that the text stays readable at 1440p and 4K
 	ChildSlot
 	[
+		SNew(SDPIScaler).Visibility(EVisibility::SelfHitTestInvisible).DPIScale_Lambda([this]()
+		{
+			return FMath::Clamp(float(GetCachedGeometry().GetLocalSize().Y) / 900.0f, 1.0f, 2.4f);
+		})
+		[
 		SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
 		+ SOverlay::Slot().VAlign(VAlign_Top)[SNew(SBox).HeightOverride(TopHeight)[Panel(TopBar, Top, 4.0f)]]
 		+ SOverlay::Slot().HAlign(HAlign_Left).Padding(0.0f, TopHeight + 4.0f, 0.0f, 0.0f)[SNew(SBox).WidthOverride(LeftWidth)[Panel(LeftPanel, Left)]]
@@ -320,6 +327,7 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 					SNew(SBox).WidthOverride(520.0f).MaxDesiredHeight(560.0f)[SAssignNew(DialogBody, SVerticalBox)]
 				]
 			]
+		]
 		]
 	];
 }

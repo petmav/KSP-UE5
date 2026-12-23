@@ -34,6 +34,7 @@ namespace KspEditorTest
 		UKspSceneDirector* Director = nullptr;
 		TUniquePtr<FKspShot> Shot;
 		bool bUp = false;
+		bool bRealGame = false;
 
 		explicit FFlow(FAutomationTestBase& InT)
 			: T(InT)
@@ -45,7 +46,16 @@ namespace KspEditorTest
 		bool Start()
 		{
 			FKspShellSession Session;
+			// the real game's parts (their meshes and icons) where there is a game copy (-KspGameRoot), else the repository's mirror
 			Session.Config = KspTestPaths::MirrorGameConfig(TEXT("editor"));
+			const FKspGameConfig Real = UKspSimSubsystem::DefaultGameConfig();
+			bRealGame = FPaths::DirectoryExists(FPaths::Combine(Real.GameRoot, TEXT("GameData"), TEXT("Squad")));
+			if (bRealGame)
+			{
+				Session.Config.GameRoot = Real.GameRoot;
+				Session.Config.ReducedModelDir.Reset();
+			}
+			T.AddInfo(bRealGame ? TEXT("parts of the game copy") : TEXT("parts of the repository's mirror: no meshes"));
 			Session.Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"), TEXT("Kerbal X.craft"));
 			Session.SaveName = TEXT("editor");
 			const FString Assets = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("ue5"), TEXT("GameAssets"));
@@ -257,8 +267,11 @@ namespace KspEditorTest
 			return Id;
 		}
 
-		/** The 3D view from the editor's camera with the widgets over it, as a PNG in ue5/Saved/Editor. */
-		void Picture(const TCHAR* Name)
+		/**
+		 * The 3D view from the editor's camera with the widgets over it, as a PNG in ue5/Saved/Editor. `Size` is the screen the widgets are laid
+		 * out for; the scene behind them is rendered at 1280x720 and stretched.
+		 */
+		void Picture(const TCHAR* Name, const FIntPoint Size = FIntPoint(1280, 720))
 		{
 			if (!FApp::CanEverRender())
 			{
@@ -276,15 +289,15 @@ namespace KspEditorTest
 			Shot->SavePng(Dir / TEXT("_scene.png"));
 			static FSlateBrush Backdrop;
 			Backdrop.SetResourceObject(Shot->Final);
-			Backdrop.ImageSize = FVector2D(ViewSize);
+			Backdrop.ImageSize = FVector2D(Size);
 			const TSharedRef<SOverlay> Screen = SNew(SOverlay)
 				+ SOverlay::Slot()[SNew(SImage).Image(&Backdrop)]
 				+ SOverlay::Slot()[Editor().Widget().ToSharedRef()];
 			FWidgetRenderer Renderer(true);
-			TStrongObjectPtr<UTextureRenderTarget2D> Target(FWidgetRenderer::CreateTargetFor(FVector2D(ViewSize), TF_Bilinear, true));
+			TStrongObjectPtr<UTextureRenderTarget2D> Target(FWidgetRenderer::CreateTargetFor(FVector2D(Size), TF_Bilinear, true));
 			for (int32 I = 0; I < 3; ++I)
 			{
-				Renderer.DrawWidget(Target.Get(), Screen, FVector2D(ViewSize), 0.02f);
+				Renderer.DrawWidget(Target.Get(), Screen, FVector2D(Size), 0.02f);
 				FlushRenderingCommands();
 			}
 			TArray<FColor> Pixels;
@@ -294,7 +307,7 @@ namespace KspEditorTest
 				Pixel.A = 255;
 			}
 			const FString File = Dir / FString(Name) + TEXT(".png");
-			T.TestTrue(FString::Printf(TEXT("picture %s"), *File), FImageUtils::SaveImageByExtension(*File, FImageView(Pixels.GetData(), ViewSize.X, ViewSize.Y)));
+			T.TestTrue(FString::Printf(TEXT("picture %s"), *File), FImageUtils::SaveImageByExtension(*File, FImageView(Pixels.GetData(), Size.X, Size.Y)));
 			Backdrop.SetResourceObject(nullptr);
 		}
 	};
@@ -375,6 +388,7 @@ bool FKspEditorBuildTest::RunTest(const FString&)
 	TestTrue(TEXT("stages listed"), F.Editor().UiData().Staging.Stages.Num() >= 2);
 	F.LookFrom(TankAt + FVector(0.0, 0.0, 60.0), 150.0, 9.0);
 	F.Picture(TEXT("03_rocket"));
+	F.Picture(TEXT("03_rocket_1440p"), FIntPoint(2560, 1440));
 
 	// ---- undo, redo ----
 	F.Press(TEXT("undo"));
@@ -466,7 +480,9 @@ bool FKspEditorStockTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"), TEXT("Jumping Flea.craft"));
+	// Kerbal X has parts the mirror has no configs for
+	const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"),
+		F.bRealGame ? TEXT("Kerbal X.craft") : TEXT("Jumping Flea.craft"));
 	if (!TestTrue(TEXT("open the editor on a craft"), F.Director->StartEditor(1, Craft)) ||
 		!F.Pump(TEXT("the editor"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().PartCount > 0; }))
 	{
@@ -484,6 +500,32 @@ bool FKspEditorStockTest::RunTest(const FString&)
 	F.Press(TEXT("mode_0"));
 	TestEqual(TEXT("place tool"), F.View().Mode, 0);
 	TestEqual(TEXT("nothing lost"), F.View().PartCount, Parts);
+
+	// the list's search and the tooltip's data, then the other building
+	F.Editor().Act("Search", 0, 0, TEXT("tank"));
+	F.Tick(5);
+	TestTrue(TEXT("the search finds tanks"), F.Editor().Widget()->ShownParts().Num() > 0);
+	F.Picture(TEXT("09_search"));
+	F.Editor().Act("Search", 0, 0, FString());
+	const FString Plane = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("SPH"), TEXT("Aeris 3A.craft"));
+	if (!F.bRealGame)
+	{
+		return true;
+	}
+	F.Press(TEXT("exit"));
+	if (F.Director->GetEditor() && F.Editor().Dialog().bOpen)
+	{
+		F.Press(TEXT("dialog_discard"));
+	}
+	if (!F.Pump(TEXT("the main menu"), [&F] { return F.Director->GetState() == EKspShellState::MainMenu; }) ||
+		!TestTrue(TEXT("open the SPH on a craft"), F.Director->StartEditor(2, Plane)) ||
+		!F.Pump(TEXT("the SPH"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().PartCount > 0; }))
+	{
+		return false;
+	}
+	F.Tick(20);
+	TestEqual(TEXT("facility"), F.View().Facility, 2);
+	F.Picture(TEXT("10_sph"));
 	return true;
 }
 
