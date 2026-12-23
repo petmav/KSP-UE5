@@ -750,7 +750,8 @@ EvaHost::~EvaHost() {
     gone_.clear();
     if (!active_) return;
     KerbalEVA::UninstallHostHooks();
-    ScienceEnvironment::scheduler = hooks_->scheduler;
+    // not when the career host has let go already: the pointer captured at Activate is then its dead scheduler
+    if (ScienceEnvironment::scheduler == &scheduler_) ScienceEnvironment::scheduler = hooks_->scheduler;
     InventoryEnvironment::uniquePersistentId = hooks_->uniquePersistentId;
     DeployablesEnvironment::hasModelTransform = hooks_->hasModelTransform;
     scene_.bubble->Contacts().recordDispatch = hooks_->recordDispatch;
