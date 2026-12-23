@@ -97,21 +97,28 @@ int main(int argc, char** argv) {
             std::string module, value;
         };
         std::vector<Use> uses;
-        if (up->partConfig)
-            for (const ConfigNode* m : up->partConfig->GetNodes("MODULE"))
-                for (const ConfigNode::Value& v : m->values()) {
-                    if (v.name == "name") continue;
-                    std::string text = v.value;  // some fields hold lists ("a, b"): each entry
-                    size_t at = 0;
-                    while (at <= text.size()) {
-                        const size_t comma = std::min(text.find(',', at), text.size());
-                        std::string one = text.substr(at, comma - at);
-                        one.erase(0, std::min(one.find_first_not_of(" \t"), one.size()));
-                        one.erase(one.find_last_not_of(" \t") + 1);
-                        if (!one.empty()) uses.push_back({m->GetValue("name").value_or("?") + "." + v.name + "=" + one, one});
-                        at = comma + 1;
-                    }
+        const auto collect = [&](const ConfigNode& n, const std::string& where, const auto& self) -> void {
+            for (const ConfigNode::Value& v : n.values()) {
+                if (v.name == "name" && n.name == "MODULE") continue;
+                if (n.name == "GAMEOBJECTS") {  // PartVariant: the GameObject's name = shown or not
+                    uses.push_back({where + "=" + v.name, v.name});
+                    continue;
                 }
+                const std::string text = v.value;  // some fields hold lists ("a, b"): each entry
+                size_t at = 0;
+                while (at <= text.size()) {
+                    const size_t comma = std::min(text.find(',', at), text.size());
+                    std::string one = text.substr(at, comma - at);
+                    one.erase(0, std::min(one.find_first_not_of(" \t"), one.size()));
+                    one.erase(one.find_last_not_of(" \t") + 1);
+                    if (!one.empty()) uses.push_back({where + "." + v.name + "=" + one, one});
+                    at = comma + 1;
+                }
+            }
+            for (const ConfigNode& c : n.nodes()) self(c, where + "." + c.name, self);
+        };
+        if (up->partConfig)
+            for (const ConfigNode* m : up->partConfig->GetNodes("MODULE")) collect(*m, m->GetValue("name").value_or("?"), collect);
         const auto row = [&](const std::string& module, const char* cause, const PartColliderShape& s, float moved, bool scaled) {
             ++rows;
             char number[32];
