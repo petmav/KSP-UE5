@@ -975,8 +975,11 @@ std::vector<ColliderProxy> GameHost::Impl::Flight::ClampColliders(const Part& pa
     Part& p = const_cast<Part&>(part);
     if (std::vector<ColliderProxy> kerbal; eva && eva->Colliders(part, kerbal)) return kerbal;  // WP-32b
     const auto* clamp = dynamic_cast<const LaunchClamp*>(p.FindModuleOfClass("LaunchClamp"));
-    if (clamp == nullptr && p.FindModuleOfClass("ModuleDockingNode") == nullptr) return prefab(part);
-    if (const std::shared_ptr<mu::PartModelRig> rig = models ? models->LiveRig(p) : nullptr; rig && rig->Valid()) {
+    // Unity's colliders ride their transforms (Vessel.getLowestPoint reads them where they are, Vessel.cs:2589-2637), so a part with animations collides
+    // at the pose its modules have set, not at the model file's: the Mk3 cargo ramp's file pose is open, and a craft saved with it closed was set on the
+    // open ramp 1.4 m above its wheels (WP-FIX-15). The body takes the pose it finds when it is built; an animation played later does not move it.
+    if (const std::shared_ptr<mu::PartModelRig> rig = models ? models->LiveRig(p) : nullptr;
+        rig && rig->Valid() && (clamp != nullptr || !rig->Animations().empty() || p.FindModuleOfClass("ModuleDockingNode") != nullptr)) {
         std::vector<ColliderProxy> posed = physics::ProxiesFromShapes(rig->Colliders());
         if (!posed.empty()) return posed;
     }
