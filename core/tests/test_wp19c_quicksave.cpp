@@ -156,11 +156,12 @@ TEST_CASE("WP-19c quicksave -> quickload -> quicksave of the physprofile save th
     CHECK_FALSE(qsl.quickSave(false, &refusal));
     CHECK_FALSE(refusal.empty());
     CHECK(posted.empty());
-    CHECK(HighLogic::CurrentGame()->startScene == GameScenes::SPACECENTER);
+    CHECK(HighLogic::CurrentGame()->startScene == GameScenes::FLIGHT);  // the exception skips QuickSaveLoad.cs:245
     CHECK(GamePersistence::SaveGame(*HighLogic::CurrentGame(), "quicksave", HighLogic::SaveFolder(), SaveMode::OVERWRITE).empty());
     fs::remove(w.folder / "quicksave.sfs");
     CHECK(qsl.quickSave(false, &refusal));
     CHECK(fs::is_regular_file(w.folder / "quicksave.sfs"));
     CHECK(posted.size() == 1);
+    CHECK(HighLogic::CurrentGame()->startScene == GameScenes::SPACECENTER);
     QuickSaveLoad::env.postScreenMessage = nullptr;
 }

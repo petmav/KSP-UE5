@@ -153,7 +153,7 @@ bool QuickSaveLoad::QuickSave(std::string* refusal) {
 
 // QuickSaveLoad.cs:194
 bool QuickSaveLoad::quickSave(bool saveAs, std::string* refusal) {
-    const auto refuse = [refusal](const std::string& message) {
+    const auto refuse = [this, refusal](const std::string& message) {
         Post(message, 2.0f);
         if (refusal != nullptr) *refusal = message;
         return false;
@@ -196,10 +196,8 @@ bool QuickSaveLoad::doSave(const std::string& filename, const std::string& scree
     GE::onGameAboutToQuicksave.Fire();
     Game& game = Current().Updated();
     game.startScene = GameScenes::FLIGHT;
-    if (GamePersistence::SaveGame(game, filename, HighLogic::SaveFolder(), SaveMode::BACKUP).empty()) {
-        game.startScene = GameScenes::SPACECENTER;
-        return false;  // the C# leaves by the exception of File.Open (ConfigNode.cs:1139): no "Quicksaved" message
-    }
+    // not written: the C# leaves here by the exception of File.Open (ConfigNode.cs:1139), without the "Quicksaved" message and with startScene still FLIGHT
+    if (GamePersistence::SaveGame(game, filename, HighLogic::SaveFolder(), SaveMode::BACKUP).empty()) return false;
     screenMessageText = Localizer::Format(screenMsg);
     screenMessageDuration = 2.0f;
     Post(screenMessageText, screenMessageDuration);

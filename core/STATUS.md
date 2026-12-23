@@ -11126,6 +11126,19 @@ The one craft left is the Viewmatic Survey Satellite (`ResourceMap`, below). 17 
 flight_followups) pass there with all fixes; before, `capi.eva`, `eva_hatch` and `eva_pod` stopped on cause 5 and `kerbalx_orbit` on cause 3 (without saves on cause 4). `capi.save_twin_*` pass there too.
 The first form of fix 4 read a destroyed symmetry twin itself (found by the same runs, fixed: `ToggleSymmetryCounterpartsTweak` checks as the C# does, CompoundPart.cs:323).
 
+### A refused quicksave (found by WP-FIX-17)
+
+`GameHost::QuickSave` answered with "is there a quicksave file", so a save that KSP's rules refused was reported as made when an older file existed. `QuickSaveLoad`'s
+`QuickSave` / `quickSave` / `doSave` (void in the C#, which only posts a screen message) now say whether the file was written; `kspcore_game_quicksave` gives 0 and
+`kspcore_last_error` holds KSP's message (QuickSaveLoad.cs:194-224). `GamePersistence::SaveGame` gives "" when the file could not be written, where the C# leaves by the
+exception of `File.Open` (ConfigNode.cs:1139): before, that too counted as a save, with the "Quicksaved" message. The key and `KSPCORE_CMD_QUICKSAVE` have no answer; there the
+message on the screen is all, as in KSP.
+
+| test | what | red without |
+|---|---|---|
+| `capi.save_twin_autosave`, runway leg | a quicksave while the rover drives, an older file there: 0, "Cannot Quicksave while moving over the surface.", the file's bytes unchanged | the old answer |
+| unit `WP-19c` quicksave round trip (extended) | the file cannot be written: false, a reason, no "Quicksaved" message; possible again: true | the check of the write |
+
 ### Decision left open: the autosave by default
 
 Nothing of ours is left that moves the flight, but KSP's own rule (cause 1) moves `1d5bfde53474dab6` to `b3eeaa4928b96a2a` when the autosave is on. The default stays
