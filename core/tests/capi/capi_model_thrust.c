@@ -46,12 +46,14 @@ static void begin_model(const char* path, const char* root) {
 }
 
 #define HALF_SQRT 0.70710678118654752
-/* where the RCS block sits on the tank, and its nozzles in its own axes: on the stack's axis */
+/* where the RCS block sits on the tank, and its nozzles in its model's axes: on the stack's axis. The model is drawn 1.25 times as large (rcsBlockRV-105.cfg gives no
+ * rescaleFactor: Part.cs:525) */
 #define BLOCK_X 0.7
+#define NOZZLE_X (-BLOCK_X / 1.25)
 
 static void nozzle(double push) { /* a nozzle pushes along its -Y (ModuleRCS.cs:321, :357): turned over to push along +Y */
     child_begin();
-    turned("RCSthruster", -BLOCK_X, 0.0, 0.0, push > 0.0 ? 1.0 : 0.0, 0.0, 0.0, push > 0.0 ? 0.0 : 1.0);
+    turned("RCSthruster", NOZZLE_X, 0.0, 0.0, push > 0.0 ? 1.0 : 0.0, 0.0, 0.0, push > 0.0 ? 0.0 : 1.0);
     child_end();
 }
 

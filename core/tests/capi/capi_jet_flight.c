@@ -183,13 +183,15 @@ int main(int argc, char** argv) {
     find_parts();
     id = active()->id;
 
-    /* ---- at rest: air by the intakes' own intakeSpeed. Air at the runway: 1.2 kg/m3 within 5 % */
+    /* ---- at rest: air by the intakes' own intakeSpeed. The air at the runway (70 m) by Kerbin's curves (harness/golden/serialized/celestial_bodies.serialized.json):
+     * 101.325 - 0.015 * 70 kPa; 288.15 - 0.0081 * 70 K, and at the equator 17 K more, by day up to another 9 K (CelestialBody.cs:914): 304.6 to 313.6 K. Density
+     * p * 0.0289644 / (8.31447 * T) (CelestialBody.cs:430): 1.114 to 1.147 kg/m3 */
     look("on the runway");
     CHECK(reads(fuselage, "ModuleResourceIntake", "#autoLOC_235936"));
     {
-        const double got = intake_value(fuselage, "airFlow"), want = FUSELAGE_SPEED * UNIT_SCALAR * FUSELAGE_AREA * 0.9 * 1.2 / AIR_UNIT_DENSITY;
-        printf("    the fuselage intake at rest: %.2f U/s, from its cfg %.2f\n", got, want);
-        CHECK(fabs(got - want) < 0.05 * want);
+        const double got = intake_value(fuselage, "airFlow"), per_density = FUSELAGE_SPEED * UNIT_SCALAR * FUSELAGE_AREA * 0.9 / AIR_UNIT_DENSITY;
+        printf("    the fuselage intake at rest: %.2f U/s, from its cfg %.2f to %.2f\n", got, 1.114 * per_density, 1.147 * per_density);
+        CHECK(got > 1.113 * per_density && got < 1.148 * per_density);
     }
 
     /* ---- the take-off */

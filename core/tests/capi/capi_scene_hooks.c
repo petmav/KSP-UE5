@@ -176,6 +176,11 @@ int main(int argc, char** argv) {
     save("lab_after");
     after = science("lab_after", &stored);
     printf("science %.4f -> %.4f, the laboratory keeps %.4f\n", before, after, stored);
+    {
+        int i;
+        for (i = 0; i < n_seen; ++i)
+            if (seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE) printf("message: %s\n", seen[i].text);
+    }
     CHECK(fabs(after - before - STORED) < 1e-3);
     CHECK(fabs(stored - (STORED - 25.0)) < 1e-4);
     CHECK(part_with_button(0, "TransmitScience", 0) == lab); /* offered again */
