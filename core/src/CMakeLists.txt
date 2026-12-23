@@ -420,6 +420,7 @@ add_library(kspcore STATIC
     ui/map_view_filter.cpp
     ui/body_target.cpp
     ui/space_center_screens.cpp
+    host/career_host.cpp
     host/space_center_host.cpp
     capi/kspcore_space_center.cpp
     capi/kspcore_c.cpp

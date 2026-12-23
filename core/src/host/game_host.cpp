@@ -21,6 +21,7 @@
 #include "engine_thrust_transforms.hpp"
 #include "host_internal.hpp"
 #include "mission_host.hpp"
+#include "career_host.hpp"
 #include "space_center_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
@@ -435,6 +436,7 @@ std::u16string Utf8ToUtf16(const char* s) {
 struct GameHost::Impl : MissionHostScene {
     // WP-54e: the mission system and what it asks of the scene (mission_host.cpp)
     std::unique_ptr<MissionHost> missions;
+    CareerHost career;  // WP-46b (career_host.hpp): the ScenarioModules of the flight, space center and editor scenes
     std::unique_ptr<SpaceCenterHost> spaceCenter;  // WP-46a (space_center_host.hpp)
     void MissionScreenMessage(const std::string& text, float duration) override;
     PQSCity* MissionKscCity() override;
@@ -795,7 +797,7 @@ GameHost::Impl::Impl() {
     tap = std::make_unique<Tap>(this);
     sceneLog = std::make_unique<SceneLog>();
     missions = std::make_unique<MissionHost>(*this);
-    spaceCenter = std::make_unique<SpaceCenterHost>();
+    spaceCenter = std::make_unique<SpaceCenterHost>(career);
 }
 
 void GameHost::Impl::AttachHeightPqs() {
@@ -1844,6 +1846,8 @@ void GameHost::Impl::StartScene(GameScenes s) {
     requestedScene = -1;
     frameCount = 0;
     fixedSteps = 0;
+    // WP-46b: before the scene's Game.Load makes the modules (the space center host does its own)
+    if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Prepare(scheduler, GameProcess::Config().gameRoot, Kerbin());
     if (s == GameScenes::FLIGHT) {
         flight = std::make_unique<Flight>(*this, GameProcess::Config());
         flight->Compose();
@@ -1857,8 +1861,9 @@ void GameHost::Impl::StartScene(GameScenes s) {
     } else {
         HighLogic::fetch->OnSceneLoaded(static_cast<int>(s), false);
         if (s == GameScenes::SPACECENTER && HighLogic::CurrentGame() != nullptr)  // WP-46a: SpaceCenterMain.cs:22
-            spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot);
+            spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot, Kerbin());
     }
+    if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Start();
     sceneRunning = true;
     PostEvent(KSPCORE_EVENT_SCENE_LOADED, static_cast<int>(s));
 }
@@ -1867,6 +1872,7 @@ void GameHost::Impl::EndScene() {
     sceneRunning = false;
     if (missions) missions->OnSceneEnd();
     if (spaceCenter) spaceCenter->End();
+    career.End();  // WP-46b: while the scene's vessels still exist
     flight.reset();
     editor.reset();
     runner.reset();
@@ -2781,6 +2787,7 @@ bool GameHost::Frame(double dtReal) {
                 im.ApplyCommands();
                 im.spaceCenter->Advance(dtReal);
             }
+            im.career.Update();  // WP-46b: ProgressTracking.Update, StrategySystem.Update
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
             ++im.frameCount;
