@@ -10058,6 +10058,13 @@ Gates (no float tables):
 Mutation checks on "paths": without the save in `EnterEditor` it fails; with `SaveBeforeLeaving` empty it fails. The editor's sync
 alone is not observable (no command changes a career value there).
 
+Full run on the tree with main `d1b91acd` (MSVC, `core/run_tests.ps1 -Ci`, `core/build` deleted before): 88 / 88 passed;
+`capi.flight_slice_twin` state hash `2c4ae66445a41c81`; unit binary 1,241 / 1,241 cases in random order, seeds 11 and 27;
+`g++ -fsyntax-only` (WSL) over the four changed `.cpp` of the core. No crash or allocation failure seen in these runs.
+
+`capi.tracking_station` changed: after flying the orbiting ship the funds and science are now compared with `>=` the values the
+tracking station left (the flight books its milestones on top; before this branch it booked nothing).
+
 Not run: Unreal is on hold (no C++ below `ue5/` changed).
 
 Still missing for a career in the game:
