@@ -151,7 +151,14 @@ int main(int argc, char** argv) {
     /* set orbit's lower limit on every body with a surface: what the refusal says */
     for (i = 0; i < sizeof bodies / sizeof bodies[0]; ++i) {
         snprintf(line, sizeof line, "/setorbit %s 1 0 0 0 0 0", bodies[i]);
-        fprintf(facts, "limit\t%s\t%s\n", bodies[i], console(KSPCORE_CONSOLE_REFUSED, line));
+        { /* the autoLOC text ends in a newline: one fact per body */
+            char flat[512];
+            char* c;
+            snprintf(flat, sizeof flat, "%s", console(KSPCORE_CONSOLE_REFUSED, line));
+            for (c = flat; *c != '\0'; ++c)
+                if (*c == '\n' || *c == '\r') *c = ' ';
+            fprintf(facts, "limit\t%s\t%s\n", bodies[i], flat);
+        }
     }
     console(KSPCORE_CONSOLE_REFUSED, "/setorbit Mun 212000 0 0 0 0 0"); /* 210,000 x 1.025 = 215,250 */
 
