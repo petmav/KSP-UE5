@@ -79,9 +79,10 @@ struct Scene {
         v.reset();
     }
     static ModuleProceduralFairing* Put(Part& p, ConfigNode& node) {
-        auto* m = dynamic_cast<ModuleProceduralFairing*>(p.AddModule(node));
+        REQUIRE(p.AddModule(node) != nullptr);
+        ModuleProceduralFairing* m = FairingColliders::Of(p);
         REQUIRE(m != nullptr);
-        m->OnStart(PartModule::StartState::Orbital);
+        m->OnStart(StartState::Orbital);
         return m;
     }
     PhysicsWorld& World() { return bubble->world; }
@@ -121,7 +122,7 @@ TEST_CASE("WP-FIX-19 the wall of a fairing is where its cross sections say, holl
     Scene s(FairingNode(kClosed, false));
     REQUIRE(s.fairing->Panels.size() == 6);  // two halves of the cylinder, the cone and the nose
     size_t pieces = 0;
-    for (const auto& p : s.fairing->Panels) pieces += PanelPieces(*s.fairing, *p, 1.0f).size();
+    for (const auto& p : s.fairing->Panels) pieces += ksp::host::PanelPieces(*s.fairing, *p, 1.0f).size();
     CHECK(pieces == 2 * (2 * 3 * 3 + 1));  // a half: three strips of three pieces per section, the nose is one
     // the wall is a polygon with 15 corners on each half (nSides / nArcs): 14 sides of 180 / 14 degrees; a piece's inner side is the chord between its two ends,
     // five, five and four sides apart

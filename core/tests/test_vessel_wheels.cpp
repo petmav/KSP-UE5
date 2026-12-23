@@ -860,3 +860,74 @@ TEST_CASE("WP-29e the brake freeze in Jolt: a kinematic member rigidly tied to t
     CHECK(weld < 0.002);
     CHECK(member < 0.002);
 }
+
+namespace {
+// WP-FIX-19: a rover with its brakes on, set down on a plane inclined by `slopeDeg` (a static box 20 m over the pad), its drive direction `headingDeg` from the
+// direction of the fall
+struct SlopeRest {
+    double speed = 0;        // m/s down the slope, over the last ten seconds
+    double early = 0;        // the same over the ten before
+    double across = 0, normalForce = 0, tangentForce = 0, weight = 0, mass = 0, g = 0;
+    double misalignment = 0; // degrees between the body's up and the plane's normal
+    int grounded = 0;
+};
+SlopeRest RestOnSlope(const std::string& craft, double slopeDeg, double headingDeg, WheelPhysicsOptions o = {}, bool print = false) {
+    Run run(craft, o, headingDeg);
+    Vessel& v = run.V();
+    wp20d::PadScene& pad = run.scene->pad;
+    run.scene->Place(run.r, headingDeg, 0.0, true);
+    const double a = slopeDeg * kRad;
+    // the plane falls towards north: turned about the east axis
+    const Vector3d n = pad.padUp * std::cos(a) + pad.padNorth * std::sin(a), down = pad.padNorth * std::cos(a) - pad.padUp * std::sin(a);
+    const QuaternionD flat = Columns(pad.padEast, pad.padUp, Vector3d::Cross(pad.padEast, pad.padUp)), tilted = Columns(pad.padEast, n, Vector3d::Cross(pad.padEast, n));
+    const QuaternionD turn = tilted * QuaternionD::Inverse(flat);
+    const Vector3d middle = pad.padWorld + pad.padUp * 20.0;
+    BodyDesc plane;
+    plane.motion = MotionType::Static;
+    plane.shape = ShapeDesc::Box(Vector3f(30.0f, 0.5f, 30.0f));
+    plane.position = pad.s.bubble.StaticPhysicsFromWorld(middle - n * 0.5);
+    plane.rotation = tilted;
+    pad.s.world.CreateBody(plane);
+    const Vector3d root = middle + turn * (Vector3d(v.vesselTransform.position) - pad.padWorld) + n * 0.05;
+    v.SetRotation((turn * QuaternionD(v.vesselTransform.rotation)).ToQuaternionf(), true);
+    v.SetPosition(root, true);
+    v.CoMD = root + QuaternionD(v.vesselTransform.rotation) * Vector3d(v.localCoM);
+    pad.s.Start(v);
+    run.Ticks(kWheelsUp);
+    SetBrakes(v, true);
+    run.Ticks(500);
+    SlopeRest r;
+    r.mass = run.Mass();
+    Vector3d c = run.Com();
+    run.Ticks(500);
+    r.early = Vector3d::Dot(run.Com() - c, down) / 10.0;
+    c = run.Com();
+    run.Ticks(500);
+    r.speed = Vector3d::Dot(run.Com() - c, down) / 10.0;
+    r.across = Vector3d::Dot(run.Com() - c, pad.padEast) / 10.0;
+    r.misalignment = std::acos(std::min(1.0, Vector3d::Dot(run.BodyUp(), n))) / kRad;
+    for (auto& w : run.Wheels().Wheels()) {
+        auto* ctl = w->Controller();
+        if (ctl == nullptr || ctl->currentState() == nullptr) continue;
+        const auto& ws = *ctl->currentState();
+        r.grounded += ws.grounded ? 1 : 0;
+        r.normalForce += w->last.suspensionForce;
+        if (print) {
+            MESSAGE("   wheel: susp " << w->last.suspensionForce << " hit.force " << ws.hit.force << " down " << ws.downforce << " Fext " << ws.externalTireForce.x << "," << ws.externalTireForce.y << " F " << ws.tireForce.x << "," << ws.tireForce.y
+                    << " V " << ws.localWheelVelocity.x << "," << ws.localWheelVelocity.y << " slip " << ws.tireSlip.x << "," << ws.tireSlip.y << " w " << ws.angularVelocity << " brake " << ws.brakeTorque << " r " << w->geometry.radius
+                    << " angle " << ws.contactAngle << " adh " << ctl->tireFriction->settings->adherent.x << "," << ctl->tireFriction->settings->adherent.y << " mult " << ctl->tireFriction->frictionMultiplier);
+        }
+    }
+    return r;
+}
+}  // namespace
+
+TEST_CASE("XFIX19 slope") {
+    for (const char* craft : {"Prospector Rover", "Bug-E Buggy"})
+        for (const double heading : {0.0, 90.0})
+            for (const double slope : {0.0, 5.0, 10.0, 15.0, 20.0, 24.5}) {
+                const SlopeRest r = RestOnSlope(craft, slope, heading, {}, slope == 0.0 || slope > 24.0);
+                MESSAGE(craft << " heading " << heading << " slope " << slope << ": " << r.early * 1e3 << " then " << r.speed * 1e3 << " mm/s, across " << r.across * 1e3 << ", normal " << r.normalForce << " kN, m " << r.mass << " m g cos "
+                              << r.mass * 9.76 * std::cos(slope * kRad) << ", misaligned " << r.misalignment << " deg, grounded " << r.grounded);
+            }
+}
