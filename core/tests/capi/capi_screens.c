@@ -183,6 +183,8 @@ int main(int argc, char** argv) {
 
     /* kerbals */
     OK("/kerbal create Testra gender=female class=engineer level=3 courage=0.25 stupidity=0.75 veteran");
+    console(KSPCORE_CONSOLE_REFUSED, "/kerbal create Delme class=pilot level=0"); /* four initial crew and Testra: the level 1 complex is full */
+    OK("/maxfacilities");
     OK("/kerbal create Delme class=pilot level=0");
     console(KSPCORE_CONSOLE_REFUSED, "/kerbal create Testra");
     console(KSPCORE_CONSOLE_BAD_ARGS, "/kerbal create Bob level=9");
