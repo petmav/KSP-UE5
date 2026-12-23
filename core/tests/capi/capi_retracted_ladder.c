@@ -21,6 +21,40 @@
 #define TRIGGER_Y (-0.583)
 #define CLIP_FRAMES 340 /* 6.63 s and some */
 
+/* the solid shape of the ladder: the reduced model is for the transforms and the trigger only, and the box of the drag cube would stand in the hatch */
+static void write_ladder(const char* path) {
+    CHECK((mu = fopen(path, "wb")) != NULL);
+    i32(76543), i32(5), str("kspcore ladder test");
+    node("ladder", 0.0, 0.0, 0.0);
+    box(0.07, 0.3, 0.2, 0.0, 0.0, 0.0);
+    fclose(mu);
+}
+
+static void copy_file(const char* from, const char* to) {
+    char bytes[4096];
+    size_t n;
+    FILE *in = fopen(from, "rb"), *out = fopen(to, "wb");
+    CHECK(in != NULL && out != NULL);
+    while ((n = fread(bytes, 1, sizeof bytes, in)) > 0) CHECK(fwrite(bytes, 1, n, out) == n);
+    fclose(in);
+    fclose(out);
+}
+
+static void write_model_folder(const char* dir, const char* pod) {
+    char path[1024];
+    FILE* f;
+    MAKE_DIR(dir);
+    snprintf(path, sizeof path, "%s/ladder.mu", dir);
+    write_ladder(path);
+    snprintf(path, sizeof path, "%s/pod.mu", dir);
+    copy_file(pod, path);
+    snprintf(path, sizeof path, "%s/mucollider_reference.json", dir);
+    CHECK((f = fopen(path, "wb")) != NULL);
+    fprintf(f, "{\"parts\": {\"mk1-3pod\": {\"mu\": {\"origin\": \"GameData/Squad/Parts/Command/Mk1-3Pod/Mk1-3.mu\"}, \"reduced\": {\"file\": \"pod.mu\"}},\n"
+               " \"telescopicLadder\": {\"mu\": {\"origin\": \"GameData/Squad/Parts/Utility/ladderTelescopic/model.mu\"}, \"reduced\": {\"file\": \"ladder.mu\"}}}}\n");
+    fclose(f);
+}
+
 static void write_craft(const char* path) {
     FILE* f = fopen(path, "wb");
     CHECK(f != NULL);
@@ -67,12 +101,14 @@ static void leave(void) {
 }
 
 int main(int argc, char** argv) {
-    char craft[1024], models[1024];
+    char craft[1024], models[1024], pod_model[1024];
     char* args[6];
     int i;
     CHECK(argc == 7);
     MAKE_DIR(argv[3]);
-    snprintf(models, sizeof models, "%s/capped", argv[6]);
+    snprintf(models, sizeof models, "%s/model", argv[3]);
+    snprintf(pod_model, sizeof pod_model, "%s/capped/pod.mu", argv[6]);
+    write_model_folder(models, pod_model);
     snprintf(craft, sizeof craft, "%s/ladder.craft", argv[3]);
     write_craft(craft);
     for (i = 0; i < 6; ++i) args[i] = argv[i];
