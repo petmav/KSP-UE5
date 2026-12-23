@@ -1021,8 +1021,10 @@ TEST_CASE("WP-38b ScenarioContractEvents: game seed, Invoke relay to the Specifi
     L38::FinePrintEnvironment::RunDeferred();  // KillContract: tracked = false, SetIncomplete, then the frame after
     CHECK_FALSE(sv->tracked);
     CHECK(L38::FinePrintEnvironment::deferred.size() == 1);
-    // remove the contract from the system before the deferred second segment may delete it
-    L38::FinePrintEnvironment::deferred.clear();
+    // the contract is gone before the second segment runs: the call goes with it (WP-FIX-12)
+    career.cs.Contracts().pop_back();
+    L38::FinePrintEnvironment::RunDeferred();
+    CHECK(L38::FinePrintEnvironment::deferred.empty());
     sce.OnDestroy();
     // registration
     CHECK_NOTHROW(FP::ScenarioContractEvents::Register());

@@ -19,6 +19,7 @@
 #include "kspcore/kspcore_space_center.h"
 #include "kspcore/kspcore_tracking.h"
 
+#define SUN 0
 #define KERBIN 1
 #define MUN 2
 #define MINMUS 3
@@ -179,7 +180,7 @@ static void make_base(const char* craft, const char* asteroid_save) {
                 break;
             case STATION: orbit(v, KERBIN, 900000.0, 0.1, 12.0, 30.0, 45.0, 0.5); break;
             case DEBRIS: orbit(v, KERBIN, 1200000.0, 0.25, 60.0, 200.0, 10.0, 2.0); break;
-            case LEAVER: orbit(v, MUN, -500000.0, 1.5, 20.0, 70.0, 33.0, anomaly(MUN_SOI - 2000.0, -500000.0, 1.5, 0)); break;
+            case LEAVER: orbit(v, MUN, -500000.0, 1.5, 20.0, 0.0, 33.0, anomaly(MUN_SOI - 2000.0, -500000.0, 1.5, 0)); break;
             case FALLER: orbit(v, MUN, 275000.0, 0.45, 5.0, 15.0, 80.0, anomaly(MUN_RADIUS + 8000.0, 275000.0, 0.45, 1)); break;
         }
         if (i != LANDER) situation(v, i == LEAVER ? "ESCAPING" : i == FALLER ? "SUB_ORBITAL" : "ORBITING", 0);
@@ -455,7 +456,14 @@ static void ways(void) {
     CHECK(tracked(copies[LEAVER].id) != NULL && tracked(copies[LEAVER].id)->body_id == MUN);
     frames(400);
     CHECK(tracked(copies[LEAVER].id)->body_id == KERBIN);
-    go(KSPCORE_SCENE_SPACECENTER);
+    /* and Kerbin's after it: the second change of one scene (OrbitDriver.cs:332 unlockFrameSwitch) */
+    command(KSPCORE_CMD_TIME_WARP_INDEX, 6, 0, 0.0, 0.0, NULL);
+    for (i = 0; i < 3000 && tracked(copies[LEAVER].id)->body_id == KERBIN; ++i) frames(1);
+    command(KSPCORE_CMD_TIME_WARP_INDEX, 0, 0, 0.0, 0.0, NULL);
+    printf("  around body %d at UT %.0f\n", tracked(copies[LEAVER].id)->body_id, snap()->ut);
+    CHECK(tracked(copies[LEAVER].id)->body_id == SUN);
+    CHECK(tracked(copies[FALLER].id) == NULL);
+    at_space_center(NULL);
     CHECK(craft_count() == COPIES + 2);
 
     puts("ways: the editor and back");
@@ -509,6 +517,33 @@ static void ways(void) {
     CHECK(craft_count() == 0);
 }
 
+/* a crew's log gets what the craft does (ModuleTripLogger.cs:96: 0.2 s after the situation changed) */
+static void crew_log(void) {
+    kspcore_confignode* root;
+    const kspcore_confignode *k, *log;
+    int i, flew = 0;
+    puts("log: the pilot of a craft that lifts off");
+    root = load_save("base");
+    CHECK(vessel_node(root, (int32_t)pad_id, &i) != NULL);
+    kspcore_confignode_release(root);
+    fly("base", i);
+    frames(60);
+    command(KSPCORE_CMD_THROTTLE, 0, 0, 1.0, 0.0, NULL);
+    tap(KEY_SPACE);
+    frames(150);
+    save("flying");
+    root = load_save("flying");
+    CHECK(strcmp(text_of(vessel_node(root, (int32_t)pad_id, NULL), "sit"), "FLYING") == 0);
+    k = kerbal(root, "Jebediah Kerman");
+    log = child(k, "FLIGHT_LOG", 0);
+    for (i = 0; i < kspcore_confignode_value_count(log); ++i) {
+        printf("  %s = %s\n", kspcore_confignode_value_name(log, i), kspcore_confignode_value_at(log, i));
+        if (strcmp(kspcore_confignode_value_at(log, i), "Flight,Kerbin") == 0) flew = 1;
+    }
+    kspcore_confignode_release(root);
+    CHECK(flew);
+}
+
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     if (argc < 8) {
@@ -537,6 +572,7 @@ int main(int argc, char** argv) {
     crew_counts();
     vessels();
     ways();
+    crew_log();
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     printf("capi.space_center_vessels: passed\n");

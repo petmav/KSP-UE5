@@ -27,6 +27,7 @@
 #include "kspcore/kspcore_game.h"
 
 namespace ksp {
+class Vessel;
 struct PartModelPrototype;
 }
 
