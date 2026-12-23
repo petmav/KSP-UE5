@@ -280,6 +280,12 @@ static void ground(char name[4][64]) {
     until("Ladder (End Reached)", KEY_S, kerbal, 3000); /* down the pod's ladder, then let go (as capi_eva does) */
     tap(32);
     until("Idle (Grounded)", 0, kerbal, 600);
+    for (i = 0; i < 400; ++i) { /* away from the rocket, which the lamp's downward ray would hit */
+        int32_t key = KEY_S;
+        frame_keys(&key, 1);
+    }
+    look(kerbal);
+    until("Idle (Grounded)", 0, kerbal, 600);
     frames(100);
     part = kerbal_container("");
     CHECK(part != 0);
