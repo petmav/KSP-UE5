@@ -26,7 +26,7 @@ constexpr int64_t kCustomAxes = 512;         // KSPAxisGroup.Custom01 (:562)
 
 Part* PartOf(const BaseAction& a) {
     if (a.listParent->part != nullptr) return a.listParent->part;
-    return a.listParent->module->part;
+    return dynamic_cast<Part*>(a.listParent->module->part);
 }
 int ModuleIndex(Part& p, const PartModule* m) {
     for (size_t i = 0; i < p.Modules().Count(); i++)
@@ -125,7 +125,7 @@ std::vector<EditorActionGroups::Item> EditorActionGroups::GroupItems(int set) co
     }
     for (BaseAxisField* f : BaseAxisField::CreateAxisList(editor_.ship->liveParts, group_, set, true, true)) {
         PartModule* m = dynamic_cast<PartModule*>(f->host());
-        Part* p = m->part;
+        Part* p = dynamic_cast<Part*>(m->part);
         if (p != part) {
             part = p;
             if (Mapped(*p))
@@ -170,7 +170,8 @@ std::vector<EditorActionGroups::Item> EditorActionGroups::SelectedItems() const 
     } else {
         for (BaseAxisField* f : BaseAxisField::CreateAxisList(sel, group_, set_, OverrideDefaultNow(), false)) {
             PartModule* m = dynamic_cast<PartModule*>(f->host());
-            row(m->part, {Item::Kind::Axis, m->part, m, nullptr, f});
+            Part* p = dynamic_cast<Part*>(m->part);
+            row(p, {Item::Kind::Axis, p, m, nullptr, f});
         }
     }
     endPart();
