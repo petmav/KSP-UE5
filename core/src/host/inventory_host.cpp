@@ -682,6 +682,12 @@ bool InventoryHost::Raycast(const Vector3f& origin, const Vector3f& direction, f
 }
 
 namespace {
+using physics::ColliderProxy;
+using physics::PlacedShape;
+using physics::ProxiesFromShapes;
+using physics::ShapeDesc;
+using physics::ShapeKind;
+using physics::ShapesOverlap;
 // a part's collider components where the part stands; `triggersOnly`: the trigger volumes, which the physics world does not hold
 std::vector<PlacedShape> PlacedColliders(std::vector<mu::PartColliderShape> shapes, const PartTransform& t, bool triggersOnly) {
     if (triggersOnly) shapes.erase(std::remove_if(shapes.begin(), shapes.end(), [](const mu::PartColliderShape& s) { return !s.trigger; }), shapes.end());
