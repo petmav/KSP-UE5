@@ -1109,3 +1109,63 @@ Run results (on the merge with `origin/main` `15d0d4f4`): the five modules build
 frames 60 and 150, and at full throttle at 1800 and 3600), with `compare_tanks.png` and `compare_engines.png` side by side. On the
 stock craft at the pad the difference is small (shading of the tank shoulders, a highlight on the engine bell). No heat glow was
 reached in a scripted flight; `ue5/Saved/Shots/wpue10d/heat_glow.png` of the formula test shows it.
+
+## Career from the shell: main menu, space center, ways back from a flight (WP-UE-46, branch `wpue46`)
+
+Compiled, not yet run in Unreal (Unreal was on hold). The core side of the sequence is proven by ctest `capi.career_shell`, which makes
+the shell's calls in the shell's order: new career, accept a contract, launch, science result, recover, research, facility upgrade,
+save and load, refused launches, "Space Center", tracking station, a science and a sandbox game. It passes with its own stand-in
+career values and with the extracted ones (`KSP_EXTRACTION_ROOT=<repo>/ue5/GameAssets`, local only).
+
+What there is:
+
+* Main menu: "New game" (sandbox, science, career, a name), "Load game" (the saves under `Saved/ksp/saves`, newest first). Science and
+  career are greyed with the reason when `ue5/GameAssets/career/career_prefab.cfg` is missing (`ue5/Tools/extract_career.py`).
+* Space center: the extracted scenery and sky with an orbiting camera (right mouse turns, wheel zooms), a bar with funds, science,
+  reputation and date, and the buildings: launch pad and runway (craft list, launch with KSP's pre-flight checks), tracking station
+  (select, fly, recover, end mission, track), Research and Development, Mission Control, Astronaut Complex, Administration, facility
+  upgrades and repairs, main menu.
+* Flight: the pause menu has "Space Center" and, on Kerbin's ground or water, "Recover vessel"; "Revert" was there already. The
+  science result dialog of the flight and the recovery summary of the space center.
+* Code: `KspCareer` (KspCoreBridge, the C ABI's career calls), `KspPanel` (KspUi, one window widget drawn from data),
+  `KspCareerPanels` (what is enabled and written, plain functions, tests `KspUe5.Career.*`), `KspCareerShell` (the screens),
+  `KspSpaceCenterView` (the picture). The director only gained the hand-over.
+
+Core changes (additions; ABI version stays 2): `kspcore_game_date` (KSPUtil.PrintDateCompact); the host now gives the ship templates
+R&D's answers, so the craft list marks craft with unresearched parts as KSP's does; `DeltaVEngineInfo` throws where the C# does for an
+editor ship without a vessel after the flight was asked for (it read through a null pointer and ended the process: any launch soon
+after opening the editor).
+
+Deviations from KSP:
+
+* A launch from the space center goes through core's editor scene, not shown: its checks are the editor's. So "facility not
+  operational" and "wrong vessel type for this site" are not checked, and an occupied site cannot be launched over (recover the vessel
+  there in the tracking station first; KSP offers that in the check's dialog).
+* The launch pad lists the VAB's craft, the runway the SPH's.
+* No editor, so the VAB and SPH buildings are greyed. No leave-without-saving on "Space Center": it is greyed while the game cannot be
+  saved. "Recover vessel" is in the pause menu (KSP: the altimeter's button).
+* The tracking station is a list without the map. No terrain around the space center (core builds none there), the sun stands fixed,
+  and the scenery shows the top facility level whatever the game's levels are.
+* The windows are plain lists in the game's font, not KSP's art. Research is a list, not a tree.
+
+Left for a later package: mission control's contract archive filters, the crew's details, R&D's archive of science, part purchase from
+the editor, the lab window, settings, the flight's altimeter recover button, the scenery at the facility's own level.
+
+Merge with `wpue41` (editor scene): both change `KspSceneDirector` and `KspSimSubsystem`. The subsystem's hunks here are `wpue41`'s
+own (`IKspSceneView`), so they merge as identical. In the director: create `wpue41`'s editor screen (and set `SceneView` to it) only
+when `!Career->IsLaunching()`; the launch's hidden editor keeps the career shell as its view. With the editor there, the VAB and SPH
+buttons of the space center can open it (`KspCareerPanels::BuildingRefusal`).
+
+Not run: Unreal is on hold. First start, in order (game: `UnrealEditor.exe ue5/KspUe5.uproject <map> -game -KspMenu`):
+
+1. Automation tests `KspUe5.Career.*`, `KspUe5.SceneFlow.*`.
+2. Main menu shows Start, New game, Load game, Resume quicksave, Quit. "New game": type a name, pick Career, Start.
+3. Space center: scenery and sky visible, bar shows funds 25000 and the date; right drag turns, wheel zooms; cursor stays visible.
+4. Mission Control: Accept the first offer; it moves to "Active".
+5. Launch Pad: "Jumping Flea" (copy it into `<save>/Ships/VAB` first) launches; a craft with unresearched parts is greyed.
+6. In flight: run a crew report (the dialog appears, Keep); Escape, "Recover vessel": back at the space center with the summary.
+7. Research and Development: show a node, research it when the science suffices; Astronaut Complex: hire; upgrade facilities: too
+   expensive ones are greyed.
+8. Tracking Station (with a vessel out: Fly, Recover, End mission), "Back to the Space Center".
+9. "Main menu", then "Load game": the save loads with the same funds and science.
+10. Escape in a flight: "Space Center" goes back; launch again: "LaunchPad not clear" is shown, only Cancel.
