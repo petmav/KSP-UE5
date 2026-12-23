@@ -52,6 +52,7 @@ static int stage_now(void) {
 static void set_throttle(double t) {
     command(KSPCORE_CMD_THROTTLE, 0, 0, t, 0.0, NULL);
     frames(2);
+    printf("set_throttle %g -> %g, level %d connected %d\n", t, throttle(), net().running ? net().control_level : -1, net().connected);
 }
 
 static void console(const char* line) {
@@ -97,6 +98,7 @@ static void mun_orbit(double deg) {
     char line[160];
     snprintf(line, sizeof line, "/setorbit Mun 260000 0 0 0 0 %.6f force", deg * 3.14159265358979323846 / 180.0);
     console(line);
+    frames(150); /* the set-position cheat holds the vessel on rails and eases it in (the throttle is held back that long) */
 }
 
 /* the sweep's angle at which the probe is (connected != 0) or is not connected */
@@ -286,10 +288,15 @@ int main(int argc, char** argv) {
     mun_orbit(behind);
     st = net();
     CHECK(st.connected == 0 && st.control_level == 1 && st.signal == 0 && st.hops == 0 && st.strength == 0.0);
+    {
+        const float held = throttle();
+        set_throttle(0.3);
+        CHECK(throttle() == held); /* refused */
+    }
+    set_throttle(1.0);
+    CHECK(throttle() == 1.0f);
     set_throttle(0.3);
-    CHECK(throttle() == 0.5f);
-    set_throttle(0.0);
-    CHECK(throttle() == 0.0f);
+    CHECK(throttle() == 1.0f);
     save("behind_partial");
 
     /* requireSignalForControl: nothing works */
@@ -298,8 +305,8 @@ int main(int argc, char** argv) {
     set_settings(s);
     st = net();
     CHECK(st.control_level == 0);
-    set_throttle(1.0);
-    CHECK(throttle() == 0.0f);
+    set_throttle(0.0); /* not even cut */
+    CHECK(throttle() == 1.0f);
     stage = stage_now();
     command(KSPCORE_CMD_STAGE, 0, 0, 0.0, 0.0, NULL);
     frames(5);
