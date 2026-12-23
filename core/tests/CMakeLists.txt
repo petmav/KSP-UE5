@@ -1034,7 +1034,7 @@ function(ksp_plane_reload name craft site)
     set(_work ${CMAKE_CURRENT_BINARY_DIR}/${name}_work)
     add_test(NAME ${name}
              COMMAND capi_pad_reload ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_work}/ksp/saves
-                     "${KSP_HARNESS_DIR}/inputs/Ships/SPH/${craft}.craft" check ${site})
+                     "${KSP_HARNESS_DIR}/inputs/Ships/SPH/${craft}.craft" whole ${site})
     set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endfunction()
 ksp_plane_reload(capi.plane_reload_albatross_runway "Albatross 3" Runway)
