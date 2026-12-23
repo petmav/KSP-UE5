@@ -158,8 +158,8 @@ KerbalEVA* FlightEVA::onGoForEVA() {
     } else {
         evaPart->partTransform.position = fromPart->partTransform.position + fromPart->partTransform.rotation * Vector3f::right() * 2.0f;
     }
-    // FlightEVA.cs:206 AddComponent<Vessel>() and :216 vessel.Initialize(): the pose above is set between the two, and Initialize reads it
-    // (the main body, checkLanded)
+    // AddComponent<Vessel>() (:206) and vessel.Initialize() (:216) are one call here: the pose above is set between the two, and Initialize
+    // reads it (the main body, checkLanded)
     Vessel* vessel = FlightEvaEnvironment::addVessel(*kerbalEVA);
     evaPart->vessel = vessel;
     if (vessel->evaController == nullptr) vessel->evaController = kerbalEVA;  // Vessel.cs:1662 evaController = GetComponent<KerbalEVA>()
