@@ -1,17 +1,17 @@
-// KSP.Localization.Localizer (Assembly-CSharp/KSP/Localization/Localizer.cs): the tag table and Format, plus the
-// managed fallback of Lingoona.Grammar.useGrammar (Assembly-CSharp-firstpass/Lingoona/Grammar.cs:53/84).
+// KSP.Localization.Localizer (Assembly-CSharp/KSP/Localization/Localizer.cs): the tag table and Format, plus
+// Lingoona.Grammar.useGrammar (Assembly-CSharp-firstpass/Lingoona/Grammar.cs:53/84).
 //
 // Ported here (WP-03 needs it for KSPUtil's time/date strings): Instance, tag table, Format(template),
 // Format(template, params), GetStringByTag, TryGetStringByTag, TranslateBranch, _Format, FormatWithLingoona,
 // ReplaceSingleTagIfFound, ReplaceTags, AddTagValuesFromNode, AddTagValuesForLanguage (fed with the Localization nodes
 // instead of GameDatabase), unescapeStringToLingoona, unescapeFormattedString, ShowKeysOnScreen, missing-key logging.
 // Not ported (WP-51 localization): Init's language-file lookup (buildID64.txt), SwitchToLanguage's GameDatabase scan and
-// CacheLocalStrings fan-out to UI classes, mission tags, the native Lingoona grammar engine (lingoona_grammar_kerbal.dll).
+// CacheLocalStrings fan-out to UI classes, mission tags, the other languages of the grammar engine.
 //
 // Grammar: KSP calls the native Lingoona engine when the DLL is present and falls back to a managed regex otherwise.
-// kspcore implements the managed fallback exactly: "<<N>>" -> parameter N with everything from the first '^' removed
-// (gender/plural markers); "<<name>>" / "<<X:name>>" with name in [a-z_]+ -> the brackets are removed; a number outside
-// 1..count removes the placeholder. For plain "<<N>>" English templates the native engine gives the same text.
+// kspcore has both branches. The default is the engine's (the shipped game has the DLL): the English forms the en-us
+// texts use, src/localization/grammar.cpp. Grammar::setAvailable(false) selects the managed fallback, which is what
+// KSP's IL does without the DLL (the reference rows of tests/data/wp03_reference.tsv).
 #pragma once
 
 #include <map>
@@ -27,10 +27,16 @@
 namespace ksp {
 
 namespace Lingoona {
-// Grammar.useGrammar managed fallback (the native library is not used by kspcore)
 struct Grammar {
     static std::string useGrammar(std::string templ, const std::vector<std::string>& parameters);  // Grammar.cs:53
     static std::string useGrammar(std::string templ);                                              // Grammar.cs:84
+    // Grammar.cs:13 `available`: whether the native engine loaded. kspcore: true unless a test says otherwise.
+    static bool isAvailable();
+    static void setAvailable(bool value);
+    // kspcore: the two branches of useGrammar
+    static std::string useEnglishGrammar(const std::string& templ, const std::vector<std::string>& parameters);
+    static std::string useManagedGrammar(std::string templ, const std::vector<std::string>& parameters);
+    static std::string useManagedGrammar(std::string templ);
 };
 }  // namespace Lingoona
 

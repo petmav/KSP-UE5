@@ -197,6 +197,11 @@ struct ksp::dotnet::EnumTraits<RefByteEnum> {
 };
 
 TEST_CASE("WP-03 vs KSP IL on .NET Framework 4.8 (tests/data/wp03_reference.tsv)") {
+    // the IL run had no native grammar library, so its Format rows are the managed fallback of Grammar.useGrammar
+    struct ManagedFallback {
+        ManagedFallback() { ksp::Lingoona::Grammar::setAvailable(false); }
+        ~ManagedFallback() { ksp::Lingoona::Grammar::setAvailable(true); }
+    } managed;
     std::ifstream in(std::string(KSPCORE_TEST_DATA_DIR) + "/wp03_reference.tsv", std::ios::binary);
     REQUIRE(in.good());
     const dotnet::Runtime savedRuntime = dotnet::GetRuntime();

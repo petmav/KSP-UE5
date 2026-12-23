@@ -99,6 +99,7 @@ add_library(kspcore STATIC
     events/game_events.cpp
     fsm/kerbal_fsm.cpp
     localization/localizer.cpp
+    localization/grammar.cpp
     util/hierarchy_util.cpp
     util/ksp_util.cpp
     util/misc_util.cpp
