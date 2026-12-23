@@ -142,6 +142,15 @@ static void scene(int kind) {
     CHECK(kspcore_scene_loaded(sim, kind) == 1);
 }
 
+static void leave_flight(void) {
+    n_seen = 0;
+    command(KSPCORE_CMD_LOAD_SCENE, KSPCORE_SCENE_SPACECENTER, 0, 0.0, 0.0, NULL);
+    frames(3);
+    CHECK(requested_scene() == KSPCORE_SCENE_SPACECENTER);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+    frames(3);
+}
+
 /* the craft goes through the editor; `variant` is chosen there with the part's selector (NULL: left as it is) */
 static void edit_and_launch(const char* craft, const char* variant) {
     const kspcore_editor_variant* list = NULL;
@@ -149,6 +158,7 @@ static void edit_and_launch(const char* craft, const char* variant) {
     uint32_t i, engine = 0;
     size_t n, k;
     int r;
+    leave_flight();
     CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_CLEAN, NULL) == 1);
     scene(KSPCORE_SCENE_EDITOR);
     frames(5);
