@@ -289,7 +289,7 @@ void ModuleResourceDrain::OnAwake() {
     Actions().Bind("ToggleResourceDrainFlowAction", [this](KSPActionParam& p) { ToggleResourceDrainFlowAction(p); });
 }
 
-// ModuleResourceDrain.cs:165
+// ModuleResourceDrain.cs:164
 ModuleResourceDrain::~ModuleResourceDrain() {
     if (subscribed_) GE::onPartResourceListChange.Remove(this, &ModuleResourceDrain::OnPartResourceListChanged);
 }
@@ -319,7 +319,7 @@ void ModuleResourceDrain::OnStartFinished(StartState) {
     if (IsDraining()) CheckDrainingForEffects();
 }
 
-// ModuleResourceDrain.cs:157
+// ModuleResourceDrain.cs:156
 void ModuleResourceDrain::FixedUpdate() {
     if (!isDraining() || snapshot == nullptr) return;
     // DrainPart asks `part.parent`; the PartResources of a tank that is gone are gone with it (in the C# the garbage collector keeps them)

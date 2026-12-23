@@ -12,7 +12,7 @@
 
 namespace ksp::physics {
 
-// ModuleEngines.cs:1302
+// EngineExhaustDamage: ModuleEngines.cs:1302
 void ExhaustDamage::Apply(Part& part, ModuleEngines& engine) {
     using E = aero::FE<aero::MonoFloat>;
     if (!raycast || !engine.Get<bool>("exhaustDamage")) return;

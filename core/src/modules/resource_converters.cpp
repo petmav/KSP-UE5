@@ -122,7 +122,7 @@ ProcessingVessel ResourceProcessingEnvironment::FromVessel(Vessel& v) {
     return r;
 }
 
-// Vessel.cs:739
+// Vessel.cs:703
 std::string ProcessingVessel::SituationText() const { return source != nullptr ? Vessel::GetSituationString(*source) : SituationString; }
 
 namespace {
@@ -400,7 +400,7 @@ void BaseConverter::SetupLabels() {
     Fields()["status"]->guiActiveEditor = true;
 }
 
-// BaseConverter.cs:420
+// BaseConverter.cs:418
 void BaseConverter::SetupModule() {
     try {
         Fields()["status"]->guiName = Localizer::Format(Get<std::string>("ConverterName"));
@@ -1226,7 +1226,7 @@ void ModuleSpaceObjectInfoBase::Update() {
     }
 }
 
-// ModuleAnalysisResource.cs:16
+// ModuleAnalysisResource.cs:17
 void ModuleAnalysisResource::OnStart(StartState) { Fields()["status"]->guiName = Localizer::Format(Get<std::string>("resourceName")); }
 
 // ModuleAnalysisResource.cs:22

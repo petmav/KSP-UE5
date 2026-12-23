@@ -23,7 +23,7 @@ void ModuleOverheatDisplay::OnStart(StartState state) {
     PartModule::OnStart(state);
 }
 
-// ModuleOverheatDisplay.cs:34
+// OnUpdate: ModuleOverheatDisplay.cs:34
 void ModuleOverheatDisplay::OnUpdate() {
     Part* p = dynamic_cast<Part*>(part);
     if (p == nullptr) throw NullReferenceException();

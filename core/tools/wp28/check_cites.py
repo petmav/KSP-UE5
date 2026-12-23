@@ -105,6 +105,8 @@ NAME_ALIAS.update({"VectorAlphaTint": "SetVectorAlphaTint", "ascNodePosition": "
 # WP-UE-04c: the percent buttons, the scaled-space helper of the target markers and the target solver's detach
 NAME_ALIAS.update({"PercentMinus": "btnPercentMinusClick", "PercentPlus": "btnPercentPlusClick",
                    "ToScaled": "LocalToScaledSpace", "DetachTarget": "DetachPatchedConicsSolver"})
+# WP-28c: C++ destructors that are the MonoBehaviour OnDestroy, the property behind ProcessingVessel's text
+NAME_ALIAS.update({"~ModuleActiveRadiator": "OnDestroy", "~ModuleCoreHeat": "OnDestroy", "~ModuleResourceDrain": "OnDestroy", "SituationText": "SituationString"})
 CITE = re.compile(r"^(\s*)// (?:([A-Za-z0-9_/]+)\.cs)?:(\d+)\b")
 FUNC = re.compile(r"(\w+)::(~?\w+)\s*\(")
 

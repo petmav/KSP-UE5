@@ -353,33 +353,33 @@ ModuleActiveRadiator::~ModuleActiveRadiator() {
     if (subscribed_) GE::onVesselStandardModification.Remove(this, &ModuleActiveRadiator::OnVesselStandardModification);
 }
 
-// ModuleActiveRadiator.cs:476
+// ModuleActiveRadiator.cs:477
 void ModuleActiveRadiator::OnVesselStandardModification(Vessel* v) {
     if (!partCachesDirty && PartOf() != nullptr && v == PartOf()->vessel) partCachesDirty = true;
 }
 
-// ModuleActiveRadiator.cs:84
+// ModuleActiveRadiator.cs:92
 void ModuleActiveRadiator::ToggleRadiatorAction(KSPActionParam&) {
     Set<bool>("IsCooling", !Get<bool>("IsCooling"));
     UpdateStatus();
 }
-// ModuleActiveRadiator.cs:105
+// ModuleActiveRadiator.cs:113
 void ModuleActiveRadiator::ActivateAction(KSPActionParam&) { Activate(); }
-// ModuleActiveRadiator.cs:111
+// ModuleActiveRadiator.cs:119
 void ModuleActiveRadiator::ShutdownAction(KSPActionParam&) { Shutdown(); }
 
-// ModuleActiveRadiator.cs:117
+// ModuleActiveRadiator.cs:125
 void ModuleActiveRadiator::Activate() {
     Set<bool>("IsCooling", true);
     UpdateStatus();
 }
-// ModuleActiveRadiator.cs:124
+// ModuleActiveRadiator.cs:132
 void ModuleActiveRadiator::Shutdown() {
     Set<bool>("IsCooling", false);
     UpdateStatus();
 }
 
-// ModuleActiveRadiator.cs:130 (MonoUtilities.RefreshPartContextWindow: the shell reads the window every frame)
+// ModuleActiveRadiator.cs:138 (MonoUtilities.RefreshPartContextWindow: the shell reads the window every frame)
 void ModuleActiveRadiator::UpdateStatus() {
     if (_depRad != nullptr) return;
     const bool cooling = Get<bool>("IsCooling");
@@ -387,7 +387,7 @@ void ModuleActiveRadiator::UpdateStatus() {
     Events()["Shutdown"]->active = cooling;
 }
 
-// :152
+// ModuleActiveRadiator.cs:152
 void ModuleActiveRadiator::Start() {
     originalMaxEnergyTranfer = Get<double>("maxEnergyTransfer");
     CheckIfDeployable();
@@ -411,7 +411,7 @@ void ModuleActiveRadiator::Debug(const char* field, const std::string& text) {
     if (Fields()[field]->guiActive) Set<std::string>(field, text);
 }
 
-// ModuleActiveRadiator.cs:368
+// ModuleActiveRadiator.cs:371
 bool ModuleActiveRadiator::CheckResources() {
     bool extended = false;
     if (isRadiator(*PartOf(), extended) && !extended) {
@@ -454,7 +454,7 @@ bool ModuleActiveRadiator::IsSibling(Part& targetPart) {
     return false;
 }
 
-// :216 (without the adjusters)
+// ModuleActiveRadiator.cs:216 (without the adjusters)
 void ModuleActiveRadiator::FixedUpdate() {
     Part& p = *PartOf();
     if (!ThermalModuleEnvironment::loadedSceneIsFlight || p.vessel == nullptr) return;
@@ -493,7 +493,7 @@ void ModuleActiveRadiator::FixedUpdate() {
     }
 }
 
-// :276
+// ModuleActiveRadiator.cs:276
 void ModuleActiveRadiator::InternalCooling(Radiators::RadiatorData& rad, int radCount) {
     Part& p = *PartOf();
     Debug("D_RadCount", std::to_string(radCount));
@@ -559,12 +559,12 @@ ModuleCoreHeat::~ModuleCoreHeat() {
     if (subscribed_) GE::onVesselStandardModification.Remove(this, &ModuleCoreHeat::OnVesselStandardModification);
 }
 
-// ModuleCoreHeat.cs:666
+// ModuleCoreHeat.cs:669
 void ModuleCoreHeat::OnVesselStandardModification(Vessel* v) {
     if (!partCachesDirty && PartOf() != nullptr && v == PartOf()->vessel) partCachesDirty = true;
 }
 
-// ModuleCoreHeat.cs:607
+// ModuleCoreHeat.cs:609
 void ModuleCoreHeat::OnLoad(const ConfigNode& node) {
     if (PartOf() == nullptr || PartOf()->vessel == nullptr) return;
     try {
@@ -575,23 +575,23 @@ void ModuleCoreHeat::OnLoad(const ConfigNode& node) {
     }
 }
 
-// ModuleCoreHeat.cs:624
+// ModuleCoreHeat.cs:626
 void ModuleCoreHeat::OnSave(ConfigNode& node) {
     PartModule::OnSave(node);
     node.AddValue("lastUpdateTime", lastUpdateTime);
 }
 
-// ModuleCoreHeat.cs:166 (the D_* fields are looked up by name at use)
+// ModuleCoreHeat.cs:161 (the D_* fields are looked up by name at use)
 void ModuleCoreHeat::Start() { UpdateConverterModuleCache(); }
 
-// ModuleCoreHeat.cs:661
+// ModuleCoreHeat.cs:664
 void ModuleCoreHeat::UpdateConverterModuleCache() {
     converterCache.clear();
     for (const auto& m : PartOf()->Modules())
         if (auto* c = dynamic_cast<BaseConverter*>(m.get())) converterCache.push_back(c);
 }
 
-// ModuleCoreHeat.cs:186
+// ModuleCoreHeat.cs:181
 void ModuleCoreHeat::CheckDebugFields() {
     const bool show = PhysicsGlobals::ThermalDataDisplay();
     if (show == debugShown_) return;  // all fifteen follow the one switch
@@ -603,7 +603,7 @@ void ModuleCoreHeat::Debug(const char* field, const std::string& text) {
     if (Fields()[field]->guiActive) Set<std::string>(field, text);
 }
 
-// ModuleCoreHeat.cs:694
+// ModuleCoreHeat.cs:701
 std::string ModuleCoreHeat::GetModuleDisplayName() { return Localizer::Format("#autoLoc_6003033"); }
 
 // :107 CoreTemperature
@@ -614,7 +614,7 @@ double ModuleCoreHeat::CoreTemperature() const {
     return Get<double>("CoreThermalEnergy") / PartOf()->fields.thermalMass;
 }
 
-// :255
+// ModuleCoreHeat.cs:255
 void ModuleCoreHeat::CheckCoreShutdown() {
     if (CoreTemperature() <= Get<double>("CoreShutdownTemp")) return;
     UpdateConverterModuleCache();  // part.FindModulesImplementing<BaseConverter>(): the same list
@@ -633,7 +633,7 @@ void ModuleCoreHeat::ResolveNetEnergy() {
     energyTemp = 0.0;
 }
 
-// :359
+// ModuleCoreHeat.cs:359
 void ModuleCoreHeat::ResolveConverterEnergy(double deltaTime) {
     const int count = static_cast<int>(converterCache.size());
     for (int i = 0; i < count; i++) {
@@ -649,14 +649,14 @@ void ModuleCoreHeat::ResolveConverterEnergy(double deltaTime) {
     }
 }
 
-// :382 (the part's modules, which is the cache's list)
+// ModuleCoreHeat.cs:382 (the part's modules, which is the cache's list)
 bool ModuleCoreHeat::HasActiveConverters() const {
     int count = static_cast<int>(converterCache.size());
     while (count-- > 0)
         if (converterCache[count]->Get<bool>("IsActivated") && !(converterCache[count]->lastTimeFactor <= 1E-09)) return true;
     return false;
 }
-// :399
+// ModuleCoreHeat.cs:399
 bool ModuleCoreHeat::HasEnabledConverters() const {
     int count = static_cast<int>(converterCache.size());
     while (count-- > 0)
