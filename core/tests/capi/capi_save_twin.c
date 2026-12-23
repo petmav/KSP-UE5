@@ -21,6 +21,7 @@
 
 #include "kerbalx_pilot.h"
 #include "kspcore/kspcore_c.h"
+#include "kspcore/kspcore_career.h"
 
 #define KEY_BRAKES 98 /* B */
 #define ROLL_FRAMES 2400
