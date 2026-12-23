@@ -141,7 +141,9 @@ static void vab(const char* craft, char* saved, size_t saved_size, char name[4][
     CHECK(kspcore_inventory_pick(sim, pod, "", 9, 0) == 0);
     fprintf(out, "call\tpick-no-slot\t0\t%d\n", kspcore_inventory_reason(sim));
     record("put-nothing", kspcore_inventory_put(sim, pod, "", 0, 0));
-    record("hold-tank", kspcore_inventory_hold_new(sim, "fuelTankSmall"));
+    record("hold-tank", kspcore_inventory_hold_new(sim, "fuelTankSmall")); /* a construction part: packedVolume -1 */
+    record("put-tank", kspcore_inventory_put(sim, pod, "", 0, 0));
+    CHECK(kspcore_inventory_discard(sim) == 1);
 
     add("lamp", "groundLight1", pod, "", 0, 0);
     add("kits", "evaRepairKit", pod, "", 1, 0);
