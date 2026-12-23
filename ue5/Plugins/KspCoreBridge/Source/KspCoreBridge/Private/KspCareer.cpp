@@ -12,13 +12,13 @@
 
 namespace
 {
-	FString Utf8(const char* Text)
+	FString CareerText(const char* Text)
 	{
 		return Text ? FString(UTF8_TO_TCHAR(Text)) : FString();
 	}
 
 	/** One frame outside the subsystem's tick: a scene load of the menu that nothing presents. */
-	bool RunFrame(FKspSim& Sim)
+	bool CareerFrame(FKspSim& Sim)
 	{
 		return Sim.Frame(0.02);
 	}
@@ -70,7 +70,7 @@ bool FKspCareer::EnsureMainMenu(FKspSim& Sim)
 			return false;
 		}
 	}
-	return RunFrame(Sim) && Sim.SceneLoaded(KSPCORE_SCENE_MAINMENU);
+	return CareerFrame(Sim) && Sim.SceneLoaded(KSPCORE_SCENE_MAINMENU);
 }
 
 FKspSaveInfo FKspCareer::ReadSaveInfo(const FString& SavesDir, const FString& Folder)
@@ -87,12 +87,12 @@ FKspSaveInfo FKspCareer::ReadSaveInfo(const FString& SavesDir, const FString& Fo
 	kspcore_confignode* Game = kspcore_confignode_get_node(Root, "GAME", 0);
 	if (Game)
 	{
-		const FString Mode = Utf8(kspcore_confignode_get_value(Game, "Mode", 0));
+		const FString Mode = CareerText(kspcore_confignode_get_value(Game, "Mode", 0));
 		Info.Mode = Mode == TEXT("CAREER") ? KspMode::Career : Mode == TEXT("SCIENCE_SANDBOX") ? KspMode::Science
 			: Mode == TEXT("SANDBOX") ? KspMode::Sandbox : -1;
 		if (kspcore_confignode* State = kspcore_confignode_get_node(Game, "FLIGHTSTATE", 0))
 		{
-			Info.Ut = FCString::Atod(*Utf8(kspcore_confignode_get_value(State, "UT", 0)));
+			Info.Ut = FCString::Atod(*CareerText(kspcore_confignode_get_value(State, "UT", 0)));
 		}
 	}
 	kspcore_confignode_release(Root);
@@ -102,7 +102,7 @@ FKspSaveInfo FKspCareer::ReadSaveInfo(const FString& SavesDir, const FString& Fo
 FString FKspCareer::Date(double Ut)
 {
 	FKspFpGuard Guard;
-	return Utf8(kspcore_game_date(Ut));
+	return CareerText(kspcore_game_date(Ut));
 }
 
 bool FKspCareer::Status(FKspSim& Sim, FKspScStatus& Out)
@@ -142,12 +142,12 @@ bool FKspCareer::Facility(FKspSim& Sim, const FString& Name, FKspFacility& Out)
 	Out.MaxLevel = F->max_level;
 	Out.UpgradeCost = F->upgrade_cost;
 	Out.RepairCost = F->repair_cost;
-	Out.Title = Utf8(F->name);
-	Out.LevelText = Utf8(F->level_text);
-	Out.NextLevelText = Utf8(F->next_level_text);
-	Out.Status = Utf8(F->status_text);
-	Out.UpgradeText = Utf8(F->upgrade_text);
-	Out.RepairText = Utf8(F->repair_text);
+	Out.Title = CareerText(F->name);
+	Out.LevelText = CareerText(F->level_text);
+	Out.NextLevelText = CareerText(F->next_level_text);
+	Out.Status = CareerText(F->status_text);
+	Out.UpgradeText = CareerText(F->upgrade_text);
+	Out.RepairText = CareerText(F->repair_text);
 	return true;
 }
 
@@ -161,8 +161,8 @@ void FKspCareer::RdNodes(FKspSim& Sim, TArray<FKspRdNode>& Out)
 	{
 		FKspRdNode& N = Out.AddDefaulted_GetRef();
 		N.State = Nodes[I].state;
-		N.Id = Utf8(Nodes[I].id);
-		N.Title = Utf8(Nodes[I].title);
+		N.Id = CareerText(Nodes[I].id);
+		N.Title = CareerText(Nodes[I].title);
 		N.Cost = Nodes[I].science_cost;
 		N.PartsTotal = Nodes[I].parts_total;
 		N.PartsNotUnlocked = Nodes[I].parts_not_unlocked;
@@ -179,11 +179,11 @@ bool FKspCareer::RdPanel(FKspSim& Sim, const FString& Tech, FKspRdPanel& Out)
 		return false;
 	}
 	Out.bShown = true;
-	Out.Id = Utf8(P->id);
-	Out.Title = Utf8(P->title);
-	Out.Description = Utf8(P->description);
-	Out.Requires = Utf8(P->requires_caption);
-	Out.ButtonText = Utf8(P->button_text);
+	Out.Id = CareerText(P->id);
+	Out.Title = CareerText(P->title);
+	Out.Description = CareerText(P->description);
+	Out.Requires = CareerText(P->requires_caption);
+	Out.ButtonText = CareerText(P->button_text);
 	Out.Button = P->button;
 	Out.bButtonEnabled = P->button_enabled != 0;
 	Out.ScienceLimit = P->science_cost_limit;
@@ -191,8 +191,8 @@ bool FKspCareer::RdPanel(FKspSim& Sim, const FString& Tech, FKspRdPanel& Out)
 	{
 		FKspRdPart& Part = Out.Parts.AddDefaulted_GetRef();
 		Part.bPurchased = P->parts[I].purchased != 0;
-		Part.Name = Utf8(P->parts[I].name);
-		Part.Title = Utf8(P->parts[I].title);
+		Part.Name = CareerText(P->parts[I].name);
+		Part.Title = CareerText(P->parts[I].title);
 		Part.EntryCost = P->parts[I].entry_cost;
 	}
 	return true;
@@ -207,16 +207,16 @@ bool FKspCareer::Crew(FKspSim& Sim, FKspCrewView& Out)
 	{
 		return false;
 	}
-	Out.ActiveText = Utf8(V->active_text);
-	Out.HireCostText = V->hire_cost_shown ? Utf8(V->hire_cost_text) : FString();
+	Out.ActiveText = CareerText(V->active_text);
+	Out.HireCostText = V->hire_cost_shown ? CareerText(V->hire_cost_text) : FString();
 	for (uint32 I = 0; I < V->count; ++I)
 	{
 		const kspcore_crew_row& R = V->rows[I];
 		FKspCrewRow& Row = Out.Rows.AddDefaulted_GetRef();
 		Row.List = R.list;
-		Row.Name = Utf8(R.name);
-		Row.Trait = Utf8(R.trait);
-		Row.Label = Utf8(R.label);
+		Row.Name = CareerText(R.name);
+		Row.Trait = CareerText(R.trait);
+		Row.Label = CareerText(R.label);
 		Row.Level = R.level;
 		Row.Courage = R.courage;
 		Row.Stupidity = R.stupidity;
@@ -238,16 +238,16 @@ bool FKspCareer::Contracts(FKspSim& Sim, int32 Display, FKspContractView& Out)
 	Out.ActiveCount = V->active_count;
 	Out.Limit = V->limit;
 	Out.bAcceptEnabled = V->accept_enabled != 0;
-	Out.Stats = Utf8(V->stats_text);
+	Out.Stats = CareerText(V->stats_text);
 	for (uint32 I = 0; I < V->count; ++I)
 	{
 		const kspcore_contract_row& R = V->rows[I];
 		FKspContractRow& Row = Out.Rows.AddDefaulted_GetRef();
-		Row.Guid = Utf8(R.guid);
-		Row.Title = Utf8(R.title);
-		Row.Agent = Utf8(R.agent);
-		Row.DateCaption = Utf8(R.date_caption);
-		Row.DateText = Utf8(R.date_text);
+		Row.Guid = CareerText(R.guid);
+		Row.Title = CareerText(R.title);
+		Row.Agent = CareerText(R.agent);
+		Row.DateCaption = CareerText(R.date_caption);
+		Row.DateText = CareerText(R.date_text);
 		Row.bCanAccept = R.can_accept != 0;
 		Row.bCanDecline = R.can_decline != 0;
 		Row.bCanCancel = R.can_cancel != 0;
@@ -264,7 +264,7 @@ bool FKspCareer::Contracts(FKspSim& Sim, int32 Display, FKspContractView& Out)
 FString FKspCareer::ContractDetails(FKspSim& Sim, const FString& Guid)
 {
 	FKspFpGuard Guard;
-	return Sim.Handle ? Utf8(kspcore_sc_contract_details(Sim.Handle, TCHAR_TO_UTF8(*Guid))) : FString();
+	return Sim.Handle ? CareerText(kspcore_sc_contract_details(Sim.Handle, TCHAR_TO_UTF8(*Guid))) : FString();
 }
 
 bool FKspCareer::Administration(FKspSim& Sim, FKspAdminView& Out)
@@ -276,19 +276,19 @@ bool FKspCareer::Administration(FKspSim& Sim, FKspAdminView& Out)
 	{
 		return false;
 	}
-	Out.ActiveText = Utf8(V->active_text);
+	Out.ActiveText = CareerText(V->active_text);
 	Out.MaxCommit = V->max_commit;
 	for (uint32 I = 0; I < V->strategy_count; ++I)
 	{
 		const kspcore_strategy_row& S = V->strategies[I];
 		FKspStrategyRow& Row = Out.Strategies.AddDefaulted_GetRef();
 		Row.bActive = S.active != 0;
-		Row.Name = Utf8(S.name);
-		Row.Title = Utf8(S.title);
-		Row.Department = Utf8(S.department);
-		Row.Description = Utf8(S.description);
-		Row.Effect = Utf8(S.effect);
-		Row.Reason = Utf8(S.reason);
+		Row.Name = CareerText(S.name);
+		Row.Title = CareerText(S.title);
+		Row.Department = CareerText(S.department);
+		Row.Description = CareerText(S.description);
+		Row.Effect = CareerText(S.effect);
+		Row.Reason = CareerText(S.reason);
 		Row.bCanActivate = S.can_activate != 0;
 		Row.bCanDeactivate = S.can_deactivate != 0;
 		Row.bHasSlider = S.has_slider != 0;
@@ -326,7 +326,7 @@ int32 FKspCareer::LastResult(FKspSim& Sim, bool& bOk, FString& Message)
 	const char* Text = nullptr;
 	const int32 Kind = Sim.Handle ? kspcore_sc_last_result(Sim.Handle, &Ok, &Text) : 0;
 	bOk = Ok != 0;
-	Message = Utf8(Text);
+	Message = CareerText(Text);
 	return Kind;
 }
 
@@ -339,10 +339,10 @@ void FKspCareer::Crafts(FKspSim& Sim, int32 Facility, TArray<FKspCraftRow>& Out)
 	for (size_t I = 0; I < Count; ++I)
 	{
 		FKspCraftRow& Row = Out.AddDefaulted_GetRef();
-		Row.Path = Utf8(Files[I].path);
-		Row.Name = Utf8(Files[I].name);
-		Row.Description = Utf8(Files[I].description);
-		Row.Error = Utf8(Files[I].error);
+		Row.Path = CareerText(Files[I].path);
+		Row.Name = CareerText(Files[I].name);
+		Row.Description = CareerText(Files[I].description);
+		Row.Error = CareerText(Files[I].error);
 		Row.Parts = Files[I].part_count;
 		Row.Stages = Files[I].stage_count;
 		Row.bStock = Files[I].stock != 0;
@@ -380,12 +380,12 @@ bool FKspCareer::LaunchCheck(FKspSim& Sim, FKspLaunchCheck& Out)
 	{
 		return false;
 	}
-	Out.Type = Utf8(Check.type);
-	Out.Title = Utf8(Check.title);
-	Out.Description = Utf8(Check.description);
+	Out.Type = CareerText(Check.type);
+	Out.Title = CareerText(Check.title);
+	Out.Description = CareerText(Check.description);
 	Out.bCanProceed = Check.proceed != nullptr;
-	Out.Proceed = Utf8(Check.proceed);
-	Out.Abort = Utf8(Check.abort);
+	Out.Proceed = CareerText(Check.proceed);
+	Out.Abort = CareerText(Check.abort);
 	return true;
 }
 
@@ -413,17 +413,17 @@ bool FKspCareer::Tracking(FKspSim& Sim, FKspTracking& Out)
 	Out.bValid = true;
 	Out.Selected = V->selected_vessel;
 	Out.ConfirmVessel = V->confirm_vessel;
-	Out.ConfirmText = Utf8(V->confirm_text);
-	Out.Message = Utf8(V->message);
+	Out.ConfirmText = CareerText(V->confirm_text);
+	Out.Message = CareerText(V->message);
 	for (uint32 I = 0; I < V->row_count; ++I)
 	{
 		const kspcore_tracking_row& R = V->rows[I];
 		FKspTrackingRow& Row = Out.Rows.AddDefaulted_GetRef();
 		Row.VesselId = R.vessel_id;
 		Row.bSelected = R.vessel_id == V->selected_vessel;
-		Row.Name = Utf8(R.name);
-		Row.Type = Utf8(R.type_text);
-		Row.Place = Utf8(R.place_text);
+		Row.Name = CareerText(R.name);
+		Row.Type = CareerText(R.type_text);
+		Row.Place = CareerText(R.place_text);
 		Row.MissionTime = R.mission_time;
 		Row.Crew = R.crew_count;
 	}
@@ -432,7 +432,7 @@ bool FKspCareer::Tracking(FKspSim& Sim, FKspTracking& Out)
 	{
 		for (int32 I = 0; I < KSPCORE_TRACKING_ACTION_COUNT; ++I)
 		{
-			Out.Refusals.Add(Utf8(Selected->refusal[I]));
+			Out.Refusals.Add(CareerText(Selected->refusal[I]));
 		}
 	}
 	return true;
@@ -454,17 +454,17 @@ bool FKspCareer::ScienceDialog(FKspSim& Sim, FKspScienceDialog& Out)
 	Out.bLabAvailable = D->lab_available != 0;
 	Out.PageIndex = D->page_index;
 	Out.PageCount = D->page_count;
-	Out.Title = Utf8(D->title);
-	Out.Result = Utf8(D->result_text);
-	Out.Data = Utf8(D->data_text);
-	Out.Recovery = Utf8(D->recovery_text);
-	Out.Transmit = Utf8(D->transmit_text);
-	Out.Warning = Utf8(D->warning);
-	Out.QuestionTitle = Utf8(D->question_title);
-	Out.QuestionText = Utf8(D->question_text);
-	Out.ProceedText = Utf8(D->proceed_text);
-	Out.CancelText = Utf8(D->cancel_text);
-	Out.OptionText = Utf8(D->option_text);
+	Out.Title = CareerText(D->title);
+	Out.Result = CareerText(D->result_text);
+	Out.Data = CareerText(D->data_text);
+	Out.Recovery = CareerText(D->recovery_text);
+	Out.Transmit = CareerText(D->transmit_text);
+	Out.Warning = CareerText(D->warning);
+	Out.QuestionTitle = CareerText(D->question_title);
+	Out.QuestionText = CareerText(D->question_text);
+	Out.ProceedText = CareerText(D->proceed_text);
+	Out.CancelText = CareerText(D->cancel_text);
+	Out.OptionText = CareerText(D->option_text);
 	return Out.bPage || Out.bQuestion;
 }
 
@@ -477,9 +477,9 @@ bool FKspCareer::RecoverySummary(FKspSim& Sim, FKspRecoverySummary& Out)
 	{
 		return false;
 	}
-	Out.Title = Utf8(D->window_title);
-	Out.Location = Utf8(D->recovery_location);
-	Out.Factor = Utf8(D->recovery_factor);
+	Out.Title = CareerText(D->window_title);
+	Out.Location = CareerText(D->recovery_location);
+	Out.Factor = CareerText(D->recovery_factor);
 	Out.FundsEarned = D->funds_earned;
 	Out.FundsTotal = D->funds_total;
 	Out.ScienceEarned = D->science_earned;
@@ -488,19 +488,19 @@ bool FKspCareer::RecoverySummary(FKspSim& Sim, FKspRecoverySummary& Out)
 	Out.ReputationTotal = D->reputation_total;
 	for (uint32 I = 0; I < D->science_count; ++I)
 	{
-		Out.Lines.Add(FString::Printf(TEXT("%s: %.1f science"), *Utf8(D->science[I].title), D->science[I].science));
+		Out.Lines.Add(FString::Printf(TEXT("%s: %.1f science"), *CareerText(D->science[I].title), D->science[I].science));
 	}
 	for (uint32 I = 0; I < D->part_count; ++I)
 	{
-		Out.Lines.Add(FString::Printf(TEXT("%d x %s: %.0f funds"), D->parts[I].count, *Utf8(D->parts[I].title), D->parts[I].total_value));
+		Out.Lines.Add(FString::Printf(TEXT("%d x %s: %.0f funds"), D->parts[I].count, *CareerText(D->parts[I].title), D->parts[I].total_value));
 	}
 	for (uint32 I = 0; I < D->resource_count; ++I)
 	{
-		Out.Lines.Add(FString::Printf(TEXT("%.1f %s: %.0f funds"), D->resources[I].amount, *Utf8(D->resources[I].title), D->resources[I].total_value));
+		Out.Lines.Add(FString::Printf(TEXT("%.1f %s: %.0f funds"), D->resources[I].amount, *CareerText(D->resources[I].title), D->resources[I].total_value));
 	}
 	for (uint32 I = 0; I < D->crew_count; ++I)
 	{
-		Out.Lines.Add(FString::Printf(TEXT("%s (%s): +%.1f experience"), *Utf8(D->crew[I].name), *Utf8(D->crew[I].trait), D->crew[I].xp_gained));
+		Out.Lines.Add(FString::Printf(TEXT("%s (%s): +%.1f experience"), *CareerText(D->crew[I].name), *CareerText(D->crew[I].trait), D->crew[I].xp_gained));
 	}
 	return true;
 }
