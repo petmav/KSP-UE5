@@ -6,6 +6,8 @@
  *
  * The expected link states are not the code's: tools/wp39c/check_links.py recomputes them from the sampled positions.
  */
+#include <time.h>
+
 #include "capi_followups_common.h"
 
 #include "kspcore/kspcore_career.h"
@@ -167,6 +169,57 @@ static void launch(const char* craft) {
     frames(20);
 }
 
+/* "bench" as the ninth argument: the cost of a frame with 30 vessels, with the network and with it off (what the game did before) */
+static double frame_ms(int n) {
+    const clock_t t0 = clock();
+    int i;
+    for (i = 0; i < n; ++i) frames(1);
+    return 1000.0 * (double)(clock() - t0) / CLOCKS_PER_SEC / n;
+}
+
+static void measure(const char* where) {
+    kspcore_commnet_settings s = settings();
+    int round;
+    for (round = 0; round < 3; ++round) {
+        double on, off;
+        s.enabled = 1;
+        set_settings(s);
+        frames(50);
+        on = frame_ms(600);
+        s.enabled = 0;
+        set_settings(s);
+        frames(50);
+        off = frame_ms(600);
+        printf("bench %s round %d: network off %.4f ms, on %.4f ms per frame\n", where, round, off, on);
+    }
+    s.enabled = 1;
+    set_settings(s);
+}
+
+static int bench(const char* probe) {
+    char line[160];
+    int i;
+    for (i = 0; i < 30; ++i) {
+        launch(probe);
+        snprintf(line, sizeof line, "/setorbit Kerbin %d 0 %d 0 0 %.4f force", 800000 + 40000 * i, (i * 7) % 90, 0.2 * i);
+        console(line);
+        CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+        frames(2);
+        CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+        frames(3);
+    }
+    CHECK(snap()->vessel_count >= 30);
+    printf("bench: %u vessels, %d links\n", snap()->vessel_count, kspcore_commnet_get_lines(sim, 0, NULL, 0));
+    measure("space center");
+    fly("persistent", 0);
+    frames(100);
+    printf("bench: in flight %u vessels, %d links\n", snap()->vessel_count, kspcore_commnet_get_lines(sim, 0, NULL, 0));
+    measure("flight");
+    kspcore_sim_destroy(sim);
+    kspcore_game_shutdown();
+    return 0;
+}
+
 int main(int argc, char** argv) {
     const char *probe, *relay;
     char* stations;
@@ -201,6 +254,7 @@ int main(int argc, char** argv) {
     save_folder = "commnet_on";
     CHECK(kspcore_game_new(sim, KSPCORE_MODE_SCIENCE_SANDBOX, save_folder) == 1);
     CHECK(settings().enabled == 1);
+    if (argc > 9 && strcmp(argv[9], "bench") == 0) return bench(probe);
     CHECK(settings().require_signal_for_control == 0 && settings().plasma_blackout == 0 && settings().ground_stations == 1);
     launch(probe);
     st = net();
