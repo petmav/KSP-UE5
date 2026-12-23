@@ -3,6 +3,8 @@
 // reach the shell on the pad, at night, in orbit, on the Mun and in the map, and pictures of each with and without (ksp.Light 0).
 // Needs a renderer and ue5/GameAssets/scene_light.json: Scripts\test.ps1 -Filter KspUe5.Light -Render
 // Pictures go to Saved/ksp/light/shots and stay on this machine.
+#include "EngineUtils.h"
+#include "Engine/PostProcessVolume.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -164,6 +166,17 @@ bool FKspLightSurfacesTest::RunTest(const FString& Parameters)
 				WorstLinear = FMath::Max(WorstLinear, FMath::Abs(255.0 * FMath::Min(Screen, 1.0) - Want));
 			}
 			AddInfo(FString::Printf(TEXT("%s, %s: screen / the game%s"), Case.Name, Where[I], *Line));
+		}
+		{   // DIAG
+			const TArray<FLinearColor> H = Shot.Take(TestWorld.World, Camera, FRotator(-90.0, 0.0, 0.0), 60.0);
+			FString L;
+			for (int32 K : { 432, 556, 683, 808 }) { const FLinearColor C = H[360 * FKspShot::Width + K]; L += FString::Printf(TEXT(" %.5f,%.5f,%.5f"), C.R, C.G, C.B); }
+			UMaterialParameterCollection* M = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Ksp/Materials/MPC_Ksp.MPC_Ksp"));
+			FLinearColor A, G, S2;
+			TestWorld.World->GetParameterCollectionInstance(M)->GetVectorParameterValue(TEXT("Ambient"), A);
+			TestWorld.World->GetParameterCollectionInstance(M)->GetVectorParameterValue(TEXT("AmbientGamma"), G);
+			TestWorld.World->GetParameterCollectionInstance(M)->GetVectorParameterValue(TEXT("SunGamma"), S2);
+			UE_LOG(LogTemp, Display, TEXT("DIAG %s hdr%s | A %s G %s S %s"), Case.Name, *L, *A.ToString(), *G.ToString(), *S2.ToString());
 		}
 		const FString Picture = FPaths::Combine(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), TEXT("ksp"), TEXT("light"),
 			TEXT("shots"), FString::Printf(TEXT("planes_%s.png"), *FString(Case.Name).Replace(TEXT(", "), TEXT("_"))));

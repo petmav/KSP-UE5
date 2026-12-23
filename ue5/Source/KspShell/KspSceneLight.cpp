@@ -112,6 +112,13 @@ void UKspSceneLight::Init(UWorld* World, const FString& AssetRoot)
 	Screen->bUnbound = true;
 	FPostProcessSettings& S = Screen->Settings;
 	// the game has no tone curve, no vignette and no screen-space occlusion: the screen shows the scene colour
+	// nor an exposure: with the engine's default bias of 1 EV the scene colour, and what M_KspGammaLight reads of it, is twice the light
+	S.bOverride_AutoExposureMethod = true;
+	S.AutoExposureMethod = AEM_Manual;
+	S.bOverride_AutoExposureBias = true;
+	S.AutoExposureBias = 0.0f;
+	S.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	S.AutoExposureApplyPhysicalCameraExposure = 0;
 	S.bOverride_ToneCurveAmount = true;
 	S.ToneCurveAmount = 0.0f;
 	S.bOverride_ExpandGamut = true;
