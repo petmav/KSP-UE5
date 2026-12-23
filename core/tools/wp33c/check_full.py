@@ -68,7 +68,6 @@ def expected(root):
     held("after-save")
     slots("reloaded", *full)
     # EVA: two lamps, and no second one where the first stands
-    # KSP clears the whole slot when it deploys from a stack (ModuleInventoryPart.cs:1313), so each lamp has a slot of its own
     call("lamp-a", 1)
     call("lamp-b", 1)
     slots("lamps", (lamp, 1), (lamp, 1))
@@ -79,6 +78,37 @@ def expected(root):
     out.append("still-placing\t1")
     out.append("vessels\tsecond\t1")
     slots("after-second", ("-", 0), (lamp, 1))
+    return out
+
+
+def expected_stack(root):
+    """Two lamps in one slot of a kerbal, two repair kits in the other: each placement takes one lamp (own behaviour, STATUS.md), each
+    retrieval puts one into the first free slot, and neither a save nor a refused press changes a count."""
+    out = []
+    kit, lamp = "evaRepairKit", "groundLight1"
+    assert stack_capacity(root, lamp) >= 2
+
+    def state(tag, vessels, first, second=(kit, 2)):
+        out.append("vessels\t%s\t%d" % (tag, vessels))
+        for i, (name, count) in enumerate((first, second)):
+            out.append("slot\t%s\t%d\t%s\t%d" % (tag, i, name, count))
+
+    out.append("call\tlamps\t1\t0")
+    out.append("call\tkits\t1\t0")
+    state("start", 0, (lamp, 2))
+    state("first-placed", 1, (lamp, 1))
+    state("first-loaded", 1, (lamp, 1))
+    out.append("still-placing\t0")
+    out.append("call\treturn\t1\t0")
+    state("emptied", 1, (lamp, 1))
+    state("second-placed", 2, ("-", 0))
+    state("second-loaded", 2, ("-", 0))
+    state("one-back", 1, (lamp, 1))
+    state("one-back-loaded", 1, (lamp, 1))
+    state("full", 1, (lamp, 1))
+    out.append("call\tkits-away\t1\t0")
+    state("both-back", 0, (lamp, 1), (lamp, 1))
+    state("both-back-loaded", 0, (lamp, 1), (lamp, 1))
     return out
 
 
@@ -157,6 +187,7 @@ def main():
     models = stand_in_models(a.models, a.work)
     bad = total = 0
     runs = [("main", expected(a.root), []),
+            ("stack", expected_stack(a.root), ["stack"]),
             ("pilot", expected_repairs(False), ["Jebediah Kerman"]),
             ("engineer", expected_repairs(True), ["Bill Kerman"])]
     for label, want, extra in runs:

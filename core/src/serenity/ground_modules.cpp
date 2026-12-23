@@ -143,6 +143,9 @@ bool ModuleGroundPart::CanBeStored() {
                 SerenityEnvironment::PostScreenMessage(Localizer::Format("#autoLOC_6006116"));
                 result = false;
             }
+            // WP-33c, own behaviour: the button is shown only with a free slot, but the last one can be taken between that and the press.
+            // KSP then retracts and removes the part although storing it failed (ModuleGroundPart.cs:74-78), so the press does nothing.
+            if (inv->firstEmptySlot && inv->firstEmptySlot() < 0) result = false;
         } else {
             result = false;
         }

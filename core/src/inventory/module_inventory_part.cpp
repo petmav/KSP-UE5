@@ -821,6 +821,14 @@ void ModuleInventoryPart::UpdatePlacement(const PlacementInput& in) {
     if (selectedPart != nullptr) {
         if (!in.escapeDown && (!v->isEVA() || !in.jetpackDeployed)) {
             if (in.jumpDown && in.isActiveVessel) {
+                // WP-33c, own behaviour: the slot can be emptied or swapped while the ghost is out; KSP then reads a missing entry
+                // (ModuleInventoryPart.cs:1310). The placement ends instead and the slot is left as it is.
+                std::shared_ptr<StoredPart> waiting;
+                if (!storedParts.TryGetValue(placementPendingIndex, waiting) || !waiting || !waiting->snapshot ||
+                    waiting->snapshot->partInfo != selectedPart->partInfo) {
+                    CancelPartPlacementMode();
+                    return;
+                }
                 const int pending = placementPendingIndex;
                 const int collisions = InventoryEnvironment::currentCollisionCount ? InventoryEnvironment::currentCollisionCount(*selectedPart) : 0;
                 if (collisions == 0 && partFullyCreated && placementInsideCap && placementonTerrain) {
@@ -832,8 +840,14 @@ void ModuleInventoryPart::UpdatePlacement(const PlacementInput& in) {
                     storedParts.TryGetValue(pending, sp);
                     DeployGroundPart(*sp, position, rotation);
                     GE::onDeployGroundPart.Fire(sp->partName);
-                    ClearPartAtSlot(pending);
-                    if (pawInventory != nullptr && pawInventoryActive) pawInventory->DestroyItem(pending);
+                    // WP-33c, own behaviour: one part leaves the stack. KSP clears the slot (ModuleInventoryPart.cs:1313) and with it
+                    // every other part of the stack.
+                    if (sp->quantity > 1) {
+                        UpdateStackAmountAtSlot(pending, sp->quantity - 1, sp->variantName);
+                    } else {
+                        ClearPartAtSlot(pending);
+                        if (pawInventory != nullptr && pawInventoryActive) pawInventory->DestroyItem(pending);
+                    }
                     placementPendingIndex = -1;
                     placementCoolDown = true;
                     placementCooldownTimer = InventoryEnvironment::UT();
