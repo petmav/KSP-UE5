@@ -20,7 +20,6 @@ static TAutoConsoleVariable<float> CVarKspSmokeDensity(TEXT("ksp.SmokeDensity"),
 static TAutoConsoleVariable<float> CVarKspSmokeLift(TEXT("ksp.SmokeLift"), 2.0f,
 	TEXT("In sunlight a smoke colour c becomes 1 - (1 - c) ^ this, as Unreal's tone curve lifts the surfaces around it. 1: as the game."));
 
-void KspDrawOld(AActor* Actor, UObject* Outer, const FKspFxDrawList* List);   // TEMP-OLD
 namespace
 {
 	/** The blend of a material by the name of its Unity shader. */
@@ -84,7 +83,6 @@ void UKspEffectsView::Submit(UWorld* World, const FKspEffectsFrame& Frame)
 	{
 		return;
 	}
-	GetHost(World);
 	List->Sort(Frame.Camera.GetLocation());
 	List->OceanCentre = Frame.OceanCentre;
 	List->OceanRadius = Frame.OceanRadius;
@@ -110,14 +108,7 @@ void UKspEffectsView::Resubmit()
 	{
 		return;
 	}
-	const int32 Mode = CVarKspEffects.GetValueOnGameThread();
-	Renderer->Submit(Mode == 1 ? List : nullptr, SmokeLook());
-	static bool bOldUsed = false;
-	if (Mode == 2 || bOldUsed)
-	{
-		bOldUsed = true;
-		KspDrawOld(GetHost(Host ? Host->GetWorld() : GWorld), this, Mode == 2 ? List.Get() : nullptr);
-	}
+	Renderer->Submit(CVarKspEffects.GetValueOnGameThread() != 0 ? List : nullptr, SmokeLook());
 }
 
 void UKspEffectsView::DrawPlume(const FKspPlume& Plume, const FKspEffectsFrame& Frame, UKspPartAssets& Assets)
