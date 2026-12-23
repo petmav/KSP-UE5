@@ -290,11 +290,11 @@ int main(int argc, char** argv) {
     CHECK(kspcore_game_load_database(NULL, NULL) == 1);
     sim = kspcore_sim_create();
     CHECK(sim != NULL);
+    save_folder = "fix12";
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_CAREER, save_folder) == 1);
     /* SYNTHETIC: a facility the save's level belongs to; the game data does not hold the prefab's values */
     CHECK(kspcore_sc_set_prefab_data(sim, "FACILITY\n{\n id = SpaceCenter/AstronautComplex\n LEVEL\n {\n  cost = 0\n }\n LEVEL\n {\n  cost = 1000\n }\n"
                                           " LEVEL\n {\n  cost = 3000\n }\n}\n") == 0);
-    save_folder = "fix12";
-    CHECK(kspcore_game_new(sim, KSPCORE_MODE_CAREER, save_folder) == 1);
     make_base(argv[5], argv[6]);
     flag_contract();
     kspcore_sim_destroy(sim);
