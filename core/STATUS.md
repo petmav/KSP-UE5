@@ -10490,8 +10490,12 @@ Changed rows in other references (their generators now use `lingoona_en.py` inst
 | `wp38b_reference.json` `contracts[].result.synopsis` | 422 | `<<n:N>>`: 0..12 as words ("support five kerbals") |
 | `wp38b_reference.json` `paramTexts[].title` | 74 | `<<n:N>>` ("for ten seconds") |
 | `wp54b_reference.json` `scenarios[].message`, `.ui.text` | 192 | `<<m:2>>`: "Kerbals" for "Kerbal" |
+| `wp38c_reference.json` `sentinel.contracts[].result.completed`, `.synopsis` | 420 + 420 | `<<g:2,1>>`: "Kerbin's orbit", "Kerbin's blind spots" |
+| `wp38c_reference.json` `sentinel` titles (`paramTexts`, `.title`, `params[].title`) | 900 + 309 + 235 | `<<n:N>>` ("Map one asteroids", as the dictionary writes it) |
+| `wp38c_reference.json` `comet` / `templates` `params[].title` | 240 + 688 | `<<a:1>>`: "Have a ..." (the fixture passes untranslated trait tags, so it reads "Have a #autoloc_500105") |
 
-`wp37`, `wp38` and `wp54` references: no value changes. Earlier notes above that say a `<<..>>` form stays literal or is a seam are
+`wp37`, `wp38`, `wp38d`, `wp54`, `wp54c` and `wp55` references: no value changes. One test changed: the WP-38b determinism check
+compared two generations' titles, and a tourist contract's title now has the pronoun of a tourist drawn unseeded. Earlier notes above that say a `<<..>>` form stays literal or is a seam are
 out of date.
 
 ### Other languages (noted only, nothing done)
