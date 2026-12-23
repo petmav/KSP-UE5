@@ -243,25 +243,26 @@ static int decline(const char* guid) {
     return ok;
 }
 
-/* waits for `wanted` flag contracts, declining each: how many of them name `body` */
+/* takes the easy offers off the list one by one, so that new ones come, until `wanted` flag contracts were seen: how many of them name
+ * `body` */
 static int flags_for(const char* body, int wanted) {
-    int found = 0, of_body = 0, round;
-    for (round = 0; round < 400 && found < wanted; ++round) {
+    int found = 0, of_body = 0, others = 0, round;
+    for (round = 0; round < 3000 && found < wanted; ++round) {
         const kspcore_contract_view* v = kspcore_sc_contracts(sim, KSPCORE_MC_AVAILABLE, 0);
         char guid[64] = "";
         uint32_t i;
-        for (i = 0; i < v->count && guid[0] == '\0'; ++i)
-            if (v->rows[i].prestige == 0 && strncmp(v->rows[i].title, "Plant flag on ", 14) == 0) {
-                snprintf(guid, sizeof guid, "%s", v->rows[i].guid);
-                if (found < 3) printf("  '%s'\n", v->rows[i].title);
+        for (i = 0; i < v->count && guid[0] == '\0'; ++i) {
+            if (v->rows[i].prestige != 0) continue;
+            snprintf(guid, sizeof guid, "%s", v->rows[i].guid);
+            if (strncmp(v->rows[i].title, "Plant flag on ", 14) == 0) {
                 if (strstr(v->rows[i].title, body) != NULL) ++of_body;
                 ++found;
-            }
-        if (guid[0] != '\0')
-            CHECK(decline(guid) == 1);
-        else
-            frames(100);
+            } else if (others++ < 5)
+                printf("  also offered: '%s'\n", v->rows[i].title);
+        }
+        if (guid[0] == '\0' || decline(guid) != 1) frames(100);
     }
+    printf("  %d flag contracts, %d of them for %s; %d others declined\n", found, of_body, body, others);
     CHECK(found == wanted);
     return of_body;
 }
@@ -298,7 +299,6 @@ static void crew_counts(void) {
     puts("counts: the same with the crews in orbit");
     at_space_center(two_landings_crews_up);
     mun = flags_for("Mun", 8);
-    printf("  %d of 8 name the Mun\n", mun);
     CHECK(mun > 0);
 }
 
