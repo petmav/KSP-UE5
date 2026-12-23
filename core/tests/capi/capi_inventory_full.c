@@ -278,11 +278,23 @@ static void press(const char* event) {
     frames(5);
 }
 
+/* these two keys carry a level number (<<1>>), so the posted text is compared up to the placeholder */
+static int has_message_start(const char* key) {
+    const char* text = kspcore_game_localize(key, NULL);
+    const char* hole;
+    int i;
+    CHECK(text != NULL && text[0] != '#' && text[0] != '\0');
+    hole = strstr(text, "<<");
+    for (i = 0; i < n_seen; ++i)
+        if (seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE && strncmp(seen[i].text, text, hole != NULL ? (size_t)(hole - text) : strlen(text) + 1) == 0) return 1;
+    return 0;
+}
+
 static void messages(const char* tag) {
     int i;
     for (i = 0; i < n_seen; ++i)
         if (seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE) printf("%s: message %s\n", tag, seen[i].text);
-    fprintf(out, "message\t%s\t%d\t%d\n", tag, has_message("#autoLOC_246904") || has_message("#autoLOC_214609"), n_seen > 0);
+    fprintf(out, "message\t%s\t%d\t%d\n", tag, has_message_start("#autoLOC_246904") || has_message_start("#autoLOC_214609"), n_seen > 0);
 }
 
 /* one repair button: is it offered, what the screen says when it is pressed, is it offered still */
