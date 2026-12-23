@@ -10050,8 +10050,8 @@ kerbals extracted from the game (never committed) the same steps pass on this PC
 
 ### The real kerbals
 
-`tools/wp32b/eva_real.py` runs `capi_eva` on any extracted kerbals and any pod, in three sections that do not depend on each other (`ship`: Kerbal X on
-the pad; `ground`: the pod alone, down to the ground, walk, turn, run, jump, report, back in, then water and crash; `orbit`). Two ctests use it: `capi.eva_pod`
+`tools/wp32b/eva_real.py` runs `capi_eva` on any extracted kerbals and any pod, in sections that do not depend on each other (`ship`: Kerbal X on
+the pad; `ground`: the pod alone, down to the ground, walk, turn, run, jump, report, back in, then water and crash; `orbit`; on stand-in pods also `ladder`: `ship` with a 24 m ladder, because the other one is too short to measure a speed on). Two ctests use it: `capi.eva_pod`
 (stand-ins; also in CI) and `capi.eva_real` (`KSP_EXTRACTION_ROOT`, default `ue5/GameAssets`; "Skipped" when `eva/kerbals.json` is not there or is of
 the older kind). What depends on the prefab (height of the sole, clip names, clip length) is computed by `reference.py` from the extraction file at run
 time and goes into the work folder only. With the game's own pod, two commands:
@@ -10095,9 +10095,9 @@ A clip whose first key is not at 0 is a note now, not a missing value: `Animatio
 | water | the same | swims 0.768 m/s (0.768) |
 | crash | the same | 90.9 m/s onto the ground, tolerance 50: vessel gone, "Missing" in the roster |
 | orbit | the same | hangs still on the turning ship (0.24 mm in 2 s); the velocity change of one second of thrust is within 0.0046 m/s (tolerance 0.01) of the sum of command x thrust / mass x dt in the kerbal's axes of each tick (it turns meanwhile), propellant = 0.025 units/s x command to 1e-6; flies 7 m away, comes back by key presses, grabs, boards; every call of the header is used once (hatch pick by a ray, a hatch that is not there refused with #autoLOC_111934, boarding by call, the clip list) |
-| `capi.eva_pod` | the same and `reference.py`'s values from the stand-in prefab | @POD@ |
-| `capi.eva_real` | the same, from the extracted prefab | @REAL@ |
-| `unit` WP-32b | hand geometry (`tests/test_eva_host.cpp`) | 5 cases, @UNIT@ assertions |
+| `capi.eva_pod` | the same and `reference.py`'s values from the stand-in prefab | ship, ground, orbit and the 24 m ladder passed: every speed within 0.0006 m/s of the expected one (ladder 0.7957 against 0.7951), propellant to 1e-6 |
+| `capi.eva_real` | the same, from the extracted prefab | in the suite: skipped, no extracted data in this worktree. Started by hand on the converted extraction (see above) with the stand-in pods: all four sections passed, walk, run and ladder within 0.0006 m/s, the thrust's velocity change within 0.0047 m/s |
+| `unit` WP-32b | hand geometry (`tests/test_eva_host.cpp`) | 5 cases, 68 assertions |
 | `tools.eva_reference`, `tools.eva_extract` | the committed header follows from the configs; the extraction logic on synthetic type trees | ok |
 | `capi.flight_slice_twin` | a flight without EVA | STATE_HASH `2c4ae66445a41c81`, unchanged |
 
@@ -10161,7 +10161,17 @@ with the expansions, which the GameData mirror does not have.
 
 ### Verification
 
-@VERIFICATION@
+Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `d1b91acd` merged; the tree of commit "capi.eva: room for a 24 m ladder in the climb"
+(after it only documents changed):
+
+- fresh suite: 90 tests, 89 passed, 0 failed, 1 skipped (`capi.eva_real`)
+- unit binary, `--order-by=rand -rs=11` and `-rs=27`: 1,246 cases, 1,774,495 assertions each, no failure
+- STATE_HASH `2c4ae66445a41c81` (`capi.flight_slice_twin`) and `1d5bfde53474dab6` (`capi.kerbalx_orbit`), both unchanged
+- WSL: `g++ -std=c++20 -fsyntax-only` over the 11 changed `.cpp` files and `gcc -std=c11 -Wall -Wextra` over `capi_eva.c`: no error
+- `pr_review.py --base origin/main`: 0 failing checks
+
+Three stops of the PC on 2026-12-23 / 24 broke off earlier builds; nothing from them is counted here. No crash and no "bad allocation" in the runs above.
+**Not run: Unreal is on hold** (nothing below `ue5/` changes); **the game's own pod** (see "The real kerbals").
 
 Done fraction: WP-32 0.85 (was 0.7) is an estimate, not measured by the citation method of "WP-44b". Open: the flag, seats, the run with the game's own pod.
 
