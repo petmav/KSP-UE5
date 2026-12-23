@@ -6,6 +6,7 @@
 
 #include "KspSceneDirector.generated.h"
 
+class FKspEditorScreen;
 class FKspHudAssets;
 class SKspMenu;
 class SWidget;
@@ -28,7 +29,9 @@ enum class EKspShellState : uint8
 	MainMenu,
 	/** The loading screen: a scene is being torn down and built. */
 	Loading,
-	Flight
+	Flight,
+	/** The VAB or the SPH (WP-UE-41). */
+	Editor
 };
 
 /** Which dialog of the pause menu is open (PauseMenu.cs). */
@@ -76,6 +79,10 @@ public:
 	static const FName ExitToMenu;
 	static const FName LeaveAnyway;
 	static const FName Abandon;
+	/** The main menu's two editor entries and the revert dialog's "Revert to VAB / SPH" (WP-UE-41). */
+	static const FName OpenVab;
+	static const FName OpenSph;
+	static const FName RevertToEditor;
 
 	/** Core frames run behind the loading screen before the scene is shown: the level-loaded events come one frame after the load. */
 	static constexpr int32 FlightReadyFrames = 3;
@@ -91,6 +98,10 @@ public:
 	/** Removes the menus and stops the sim. */
 	void Shutdown();
 
+	/** The editor on screen; null outside the VAB / SPH. */
+	FKspEditorScreen* GetEditor() const { return Editor.Get(); }
+	/** Leaves the main menu for an editor (1 VAB, 2 SPH), with a craft file or as the click on the building does. */
+	bool StartEditor(int32 Facility, const FString& CraftPath = FString());
 	EKspShellState GetState() const { return State; }
 	EKspPauseDialog GetPauseDialog() const { return PauseDialog; }
 	/** The menu or loading screen shown now; null in an unpaused flight. */
@@ -157,11 +168,16 @@ private:
 	double LastLoadSeconds = 0.0;
 	double FirstFlightReadySeconds = 0.0;
 
+	TSharedPtr<FKspEditorScreen> Editor;
+	void CloseEditor();
 	TSharedPtr<FKspHudAssets> Assets;
 	TSharedPtr<SKspMenu> Menu;
 	/** The widget in the game viewport (null in a world without one). */
 	TSharedPtr<SWidget> InViewport;
 
+	/** -KspEditor=VAB|SPH (and -KspEditorCraft=<file>): straight into the editor. */
+	int32 AutoEditor = 0;
+	FString AutoEditorCraft;
 	// -KspMenuAuto and -KspMenuShots
 	FString AutoEntry;
 	FString ShotDir;
