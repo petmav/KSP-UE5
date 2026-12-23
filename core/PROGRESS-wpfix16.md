@@ -21,3 +21,10 @@ Branch `wpfix16`, worktree `D:/Projects/wt-wpfix16`, base int12 (`66d1f2e0`).
   the module lists and events they use. The same program without its last two calls reports 12 different faults inside `exit()`. The list of vessels is
   not destroyed by `exit()` any more.
 - 06:29: rebuild with the fixes started.
+- 07:17: complete rebuild (the one of 06:47 had mixed old and new objects, its run does not count). `exit()` with the sim alive still crashed in every
+  scene: `ProcessState` with the parts database went before the module lists. It is never destroyed now.
+- 07:24-07:49: the fixed code under the sanitizers: `capi.*` clean except the kerbal's ladder part (fixed in main). The unit tests found one more real
+  fault, in deployed science: modules and clusters refer to each other and each may be freed first. They are `UnityLink`s now.
+- 07:50: main `0f96ec3a` merged (int13: inventories). Reading its new code: an inventory grid outlived a container that was unloaded or deleted in the
+  editor; the answers of three questions to the player ran on destroyed parts. Fixed with tests.
+- Next: the same tests on this branch together with int14 (WP-FIX-17's colliders), for the crash that WP-FIX-17 reported with a kerbal outside.
