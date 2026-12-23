@@ -166,10 +166,18 @@ static void expect_joined(const char* when) {
     if (!ok) ++failures;
 }
 
-static void toggle(void) {
+/* the stand is a service bay and has a "Toggle" of its own (without doors: its button must do no harm, main presses it once) */
+static void toggle(const char* model) {
+    uint32_t id, i;
+    int skip;
     CHECK(active()->id == stand);
-    CHECK(part_with_button(stand, "Toggle", 0) != 0);
-    command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(stand, "Toggle", 0), 0, 0.0, 0.0, "Toggle");
+    for (skip = 0; (id = part_with_button(stand, "Toggle", skip)) != 0; ++skip)
+        for (i = 0; i < snap()->part_count; ++i)
+            if (snap()->parts[i].id == id && strcmp(kspcore_game_model_name(snap()->parts[i].model_id), model) == 0) {
+                command(KSPCORE_CMD_PART_EVENT, (int)id, 0, 0.0, 0.0, "Toggle");
+                return;
+            }
+    CHECK(!"no such button");
 }
 
 static void launch(const char* craft) {
@@ -200,7 +208,8 @@ int main(int argc, char** argv) {
     let_go();
     frames(150);
     expect_loose("claw: the arm is in, the load lies on it", ARM_IN + PROBE_HALF);
-    toggle();
+    toggle("ServiceBay.125.v2");
+    toggle("GrapplingDevice");
     frames(150);
     expect_joined("claw: the arm came out under the load");
     save("grabbed");
@@ -223,7 +232,7 @@ int main(int argc, char** argv) {
     let_go();
     frames(150);
     expect_loose("ports: the shield is closed", SHIELD_TOP + PORT2_LENGTH + PROBE_HALF);
-    toggle();
+    toggle("dockingPort1");
     frames(200);
     expect_joined("ports: the shield opened, the ports met");
     save("docked");

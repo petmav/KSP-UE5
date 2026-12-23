@@ -144,7 +144,9 @@ void ModuleAnimateGeneric::Toggle() {
 // ModuleAnimateGeneric.cs:210
 void ModuleAnimateGeneric::UpdateAnimSwitch() {
     if (!anim) FindAnimation();
-    AnimationState& s = *GetState();
+    AnimationState* const state = GetState();
+    if (state == nullptr) throw Nre();  // a part without its clip still has the button (OnStart leaves it as the cfg says)
+    AnimationState& s = *state;
     if (Get<bool>("animSwitch")) {
         s.speed = (!Get<bool>("instantAnimInEditor") || !DeployablesEnvironment::SceneIsEditor()) ? (-1.0f) : f32store(-10.0 * fx(s.length));
         anim->Play(Str("animationName"));
@@ -432,6 +434,7 @@ void ModuleAnimateGeneric::SetUIWrite(bool state) {
 
 // ModuleAnimateGeneric.cs:606
 bool ModuleAnimateGeneric::IsMoving() {
+    if (!anim) throw Nre();
     if (anim->isPlaying()) return Mathf::Abs(GetState()->speed) != 0.0f;
     return false;
 }
