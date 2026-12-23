@@ -10423,12 +10423,12 @@ options are checked through the saved file only, not in flight.
 
 ## WP-46c: what a career still lacked in the core (branch `wp46c`, from int9 `7f00e64f`)
 
-New public header `include/kspcore/kspcore_career.h` (additions only, `KSPCORE_ABI_VERSION` stays 2), commands 112 to 120.
+New public header `include/kspcore/kspcore_career.h` (additions only, `KSPCORE_ABI_VERSION` stays 2), commands 112 to 121.
 
 1. Experiment result dialog (`ExperimentsResultDialog.cs`, `ExperimentResultDialogPage.cs`): `src/host/science_dialog.{hpp,cpp}`. Pages, data
    size, recovery and transmit value, bars, keep / discard or reset / transmit / lab, the transmit, overwrite and collect questions. The later
    UI only shows `kspcore_science_dialog_get` and sends the commands.
-2. Flight autosave (`FlightAutoSave.cs`). The C# has no save on a kerbal's EVA (`FlightEVA.cs`, `KerbalEVA.cs`), so there is none here.
+2. Flight autosave (`FlightAutoSave.cs`), off until `KSPCORE_CMD_FLIGHT_AUTOSAVE` (121) turns it on; see the deviations. The C# has no save on a kerbal's EVA (`FlightEVA.cs`, `KerbalEVA.cs`), so there is none here.
 3. Editor entry purchase of a part (`PartListTooltipController.cs`). The launch limits (part count, mass, size) already are pre-flight
    refusals since #102, and the action group limit already gates the buttons; the C# has no crew limit refusal at launch.
 4. Recovery dialog data (`MissionRecoveryDialog.cs` and its widgets): `kspcore_recovery_dialog_get`.
@@ -10456,6 +10456,10 @@ Deviations:
 - A part without its model's animation (a host without the `.mu`) reaches the animation scalar at once; the C# would throw.
 - The transmitter adapter sits on `ScienceEnvironment::commNetBestTransmitter`, which was meant for the CommNet branch.
 - The recovery dialog is not offered when it would be empty or the mission was only debris.
+- The flight autosave is off by default. The save it takes (`Game.Updated`) moves the state of the flight: with the autosave on,
+  `capi.kerbalx_orbit` (15206 frames, past the 300 s interval) ended on `b3eeaa4928b96a2a` instead of `1d5bfde53474dab6`, the same
+  in every run. Turning off single parts of the vessel snapshot did not remove it. The quicksave takes the same path (read from the
+  code, not measured). To find and fix before the autosave goes on by default.
 
 Deferred (not hosted before this package either):
 - The CommNet science curve and signal bonus (the dialog shows +0%), the biome map attribute.

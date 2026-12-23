@@ -23,6 +23,8 @@ extern "C" {
 #define KSPCORE_CMD_SCIENCE_CLOSE 118          /* Dismiss: the data of every page is kept */
 #define KSPCORE_CMD_RECOVERY_DISMISS 119       /* the mission summary's last button */
 #define KSPCORE_CMD_EDITOR_PURCHASE_PART 120   /* text: a part name (PartListTooltipController.onPurchase) */
+#define KSPCORE_CMD_FLIGHT_AUTOSAVE 121        /* i0: 1 on, 0 off (the default): FlightAutoSave. Off until the save snapshot
+                                                * no longer moves the flight's state (core/STATUS.md, WP-46c) */
 
 /* ---- the experiment result dialog ------------------------------------------------------------------------------------------------ */
 #define KSPCORE_SCIENCE_QUESTION_NONE 0

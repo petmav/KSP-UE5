@@ -525,6 +525,7 @@ struct GameHost::Impl : MissionHostScene {
     std::unique_ptr<KSP::UI::Screens::MissionRecoveryDialog> recovery;
     std::shared_ptr<Coroutine> autoSave;
     Enumerator FlightAutoSave();
+    bool autoSaveOn = false;  // KSPCORE_CMD_FLIGHT_AUTOSAVE
     void CareerCommand(const kspcore_command& c);
     void UpdateCareerDialogs();
     void EndScene();
@@ -1980,7 +1981,7 @@ Enumerator GameHost::Impl::FlightAutoSave() {
     while (HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Parameters->Flight.CanAutoSave) {
         co_yield YieldInstruction::WaitForSeconds(lastSaveSuccessful ? GameSettings::AUTOSAVE_INTERVAL : GameSettings::AUTOSAVE_SHORT_INTERVAL);
         lastSaveSuccessful = false;
-        if (FlightGlobals::ClearToSave() != ClearToSaveStatus::CLEAR || FlightGlobals::ActiveVessel == nullptr) continue;
+        if (!autoSaveOn || FlightGlobals::ClearToSave() != ClearToSaveStatus::CLEAR || FlightGlobals::ActiveVessel == nullptr) continue;
         if (FlightGlobals::ActiveVessel->state == Vessel::State::DEAD) {
             MissionScreenMessage(KSP::Localization::Localizer::Format("#autoLOC_133393"), 2.0f);
             continue;
@@ -2004,6 +2005,7 @@ void GameHost::Impl::CareerCommand(const kspcore_command& c) {
         case KSPCORE_CMD_SCIENCE_ANSWER: return d.Answer(c.i0 != 0, c.i1 != 0);
         case KSPCORE_CMD_SCIENCE_CLOSE: return d.Dismiss();
         case KSPCORE_CMD_RECOVERY_DISMISS: recovery.reset(); return;
+        case KSPCORE_CMD_FLIGHT_AUTOSAVE: autoSaveOn = c.i0 != 0; return;
         default:
             try {
                 if (editor) editor->Command(c);
@@ -2185,6 +2187,7 @@ void GameHost::Impl::ApplyCommands() {
             case KSPCORE_CMD_SCIENCE_PAGE:
             case KSPCORE_CMD_SCIENCE_ANSWER:
             case KSPCORE_CMD_SCIENCE_CLOSE:
+            case KSPCORE_CMD_FLIGHT_AUTOSAVE:
             case KSPCORE_CMD_RECOVERY_DISMISS:
             case KSPCORE_CMD_EDITOR_PURCHASE_PART:
                 CareerCommand(c);

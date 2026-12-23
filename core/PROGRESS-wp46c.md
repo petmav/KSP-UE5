@@ -6,4 +6,4 @@
 4. STATUS.md section, full suite (108/108), random orders 11 and 27 (1247/1247), pr_review: done; origin/main merged; PR.
 
 Facts: KSP has no save on EVA in the C# (FlightEVA / KerbalEVA have none). The career limits at launch (part count, mass, size) were
-already refusals from #102. kspcore_career.h commands: 112-120.
+already refusals from #102. kspcore_career.h commands: 112-121. The autosave is opt-in: the save snapshot moves the flight state.

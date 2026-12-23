@@ -180,6 +180,7 @@ static void autosave(const char* craft) {
     double at_launch;
     new_career("dlg_autosave");
     launch(craft);
+    press(KSPCORE_CMD_FLIGHT_AUTOSAVE, 1, 0);
     at_launch = file_ut("persistent");
     n_seen = 0;
     frames(14000); /* 280 s more */
