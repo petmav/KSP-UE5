@@ -10040,7 +10040,12 @@ distance less its own orbital motion: 3,499 - 543 m/s, 59.13 m per tick, which i
 | a landed craft that was saved on ground of the same detail keeps its place (`PQSMin` / `PQSMax`); the hook was never set, so every resume set it down anew | exact | Vessel.cs:1036-1037, :2403-2422 |
 | **SAS prograde / retrograde follow the speed mode of the navball.** The host never told the autopilot the mode, so it held the orbital vectors in the Surface mode too: at the Mun retrograde was off by the ground's 9 m/s, 11 deg at 42 m/s and 88 deg at 9 m/s | exact | `ConnectAutopilotSpeedMode`, VesselAutopilot.cs:992, :1252, FlightGlobals.cs:1991 |
 
-The last one was found with the powered descent below: no landing with SAS was possible.
+The last one was found with the powered descent below: a landing on the retrograde hold was not possible.
+
+What a player notices: a flight to the Mun (or any other body) that was quickloaded, resumed or switched to stays where it was, on the ground, in orbit and across the sphere of
+influence, where it was flung away or lost its orbit before. With the navball on Surface, the prograde and retrograde buttons point along the motion over the ground, so the
+retrograde hold brings a lander down upright. A landed craft no longer hops when it is loaded again. By the code, a flight launched from the pad and never resumed had the right
+frame before as well; that was not flown to the Mun here.
 
 **Gate.** `capi.moon_flight`, `capi.moon_flight_landed`, `capi.moon_flight_descent`, each with a `_reference` test. The C program writes every situation as KSP writes a new
 vessel (ProtoVessel.cs:848-901), flies it, saves, resumes and flies on. `tools/wpfix10/moon_flight_reference.py` makes the situations and judges the dump: Kepler orbits,
