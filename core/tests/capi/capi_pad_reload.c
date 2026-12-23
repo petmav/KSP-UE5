@@ -4,7 +4,7 @@
  * craft stands on a level pad, so its root may not lean (MAX_TILT). A craft still PRELAUNCH is set down anew by a load (Vessel.cs:2403), so
  * it may hop and fall again (legs saved compressed): only where it comes to rest is compared (MAX_SHIFT).
  *
- *   capi_pad_reload <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> [report]
+ *   capi_pad_reload <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> [report [launch site]]
  *
  * With `report` nothing is judged: the run prints its row (also when the save is refused because the craft still moves, or the launch fails),
  * which is how the table of all stock craft in STATUS.md (WP-FIX-13) was made.
@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
     int quicksaved;
     start_game(argc, argv, "pad");
     n_seen = 0;
-    CHECK(kspcore_game_launch_craft(sim, argv[5], "LaunchPad") == 1);
+    CHECK(kspcore_game_launch_craft(sim, argv[5], argc > 7 ? argv[7] : "LaunchPad") == 1);
     frames(1);
     if (kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT) != 1) {
         printf("launch failed: %s\n", kspcore_last_error());
