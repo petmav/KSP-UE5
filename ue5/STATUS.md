@@ -898,11 +898,11 @@ cubemap and the two `Texture2DArray`s of the ultra-quality PQS atlas (not decode
 
 `UKspEffectsView` (`KspEffectsView.cpp`, `KspEffectsAudio.cpp`) draws and plays `FKspSim::ReadFx`. It decides nothing: what runs, and with which values, is core's EFFECTS evaluation.
 
-- Plumes: one CPU particle simulation per emitter after `KSPParticleEmitter.cs`, drawn as a procedural mesh on the effect model's node (gimbals move it), local or world space. Model, texture and tint come from the effect's `.mu` in the game data. Masters `M_KspParticleAdditive` / `M_KspParticleAlpha` (run `Scripts\create_materials.ps1` once).
+- Plumes: one CPU particle simulation per emitter after `KSPParticleEmitter.cs`, drawn at the effect model's node (gimbals move it), local or world space. Model, texture and tint come from the effect's `.mu` in the game data. Drawn by `KspFxRender` since WP-UE-16e.
 - Sound: GameData `.wav` / `.ogg` read at run time into procedural waves; loops and one-shots; volume and pitch from core; Unity's logarithmic rolloff against the camera. Silent with `-NoSound`, paused with the game.
 - A missing model, texture or clip logs one warning and draws / plays nothing.
 
-Approximations: the particle shaders are stand-ins; Unity's particle integration and billboards are reimplemented; the Krakensbane frame velocity is estimated from the active vessel's motion; UE clamps the pitch multiplier to its configured range; random numbers are not Unity's.
+Approximations: Unity's particle integration and billboards are reimplemented; the Krakensbane frame velocity is estimated from the active vessel's motion; UE clamps the pitch multiplier to its configured range; random numbers are not Unity's.
 
 Not there in WP-UE-16b: `fx_*` legacy particles and `PREFAB_PARTICLE` effects; added by WP-UE-16d, see "Effects: legacy plumes".
 
@@ -978,7 +978,7 @@ Assumptions about Unity (none of it is in the decompile):
 - Shaders, in gamma space. `KSP/Particles/Additive` and `Alpha Blended` (read from the game's shaders): 2 x vertex colour x `_TintColor` x texture. `KSP/Particles/Additive (Soft)` (read from the game's shader): texture x vertex colour, times its own alpha, times the tint's rgb, with no factor two and without the tint's alpha; its blend One OneMinusSrcColor is approximated by a premultiplied composite with the colour's largest channel. `Legacy Shaders/Particles/Additive (Soft)` (CloudParticle): the same without a tint (read from Unity's built-in shader in the game's `Resources/unity_builtin_extra`: it has no `_TintColor` property). `Particles/Standard Unlit` uses `_Color` without the factor two (assumed). The first version applied 2 x tint (with its alpha) to the soft shaders too, about 4 times too bright for Smoke5.
 - A gamma value of 1 is 10/pi of scene radiance (a white surface under the sun).
 - Light: the prefab's colour and range, core's `enabled` and `intensity`; Unity's intensity 1 = the sun's 10 lux here; no inverse-square falloff, exponent 8.
-- Physics moves particles with the floating origin as `FloatingOrigin.setOffset` does (FloatingOrigin.cs:181-288). Ported as written: a system that FXPrefab registered and that also sits in a part's fx group is shifted twice per frame shift (lines 219-275), so it drifts by one extra shift against the body.
+- Particles in world space stay where they are over the ground. (This line said that a system registered by FXPrefab is shifted twice per frame shift; that was a misreading, see WP-UE-16e.)
 
 ### Test results (this worktree, merged with `origin/main` up to #93)
 
@@ -994,7 +994,7 @@ Assumptions about Unity (none of it is in the decompile):
 
 Cost on the RTX 3090 machine, mean over the Kerbal X flight: simulation 0.10 ms, mesh building 0.13 to 0.44 ms per frame (the spread is between runs, with other builds running).
 
-Material assets changed here: `M_KspParticleAdditive`, `M_KspParticleAlpha` (both gain a `Gain` parameter) and the new `M_KspParticleAdditiveSoft` (`KspCreateParticleMaterials.cpp`). After the merge of #93 the whole `Content/Ksp/Materials` set was regenerated with `create_materials.ps1` and committed. The particle materials are unlit and sample no engine fog or haze, so #93 turning the aerial perspective off on Kerbin changes nothing for them; one rendered flight after the merge (130 m and 1.2 km) still shows the flames.
+Material assets changed here: `M_KspParticleAdditive`, `M_KspParticleAlpha` (both gain a `Gain` parameter) and the new `M_KspParticleAdditiveSoft` (`KspCreateParticleMaterials.cpp`). All three are gone since WP-UE-16e. After the merge of #93 the whole `Content/Ksp/Materials` set was regenerated with `create_materials.ps1` and committed. The particle materials are unlit and sample no engine fog or haze, so #93 turning the aerial perspective off on Kerbin changes nothing for them; one rendered flight after the merge (130 m and 1.2 km) still shows the flames.
 
 ### Screenshots (kept on the machine that made them, not in the repository; read one by one)
 

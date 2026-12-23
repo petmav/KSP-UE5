@@ -12,6 +12,19 @@ if ($UeIsSourceBuild -and -not $AllowEngineChanges) { $args2 += '-NoEngineChange
 $sw = [Diagnostics.Stopwatch]::StartNew()
 & $BuildBat @args2
 $rc = $LASTEXITCODE
+# -Module leaves the editor's list of module files as it was: a project module that is new since the last full build has to be added to it,
+# or the editor asks for a rebuild when it starts
+$Manifest = Join-Path (Split-Path $Uproject) 'Binaries\Win64\UnrealEditor.modules'
+if ($rc -eq 0 -and $Module -and $Config -eq 'Development' -and (Test-Path $Manifest)) {
+    $list = Get-Content $Manifest -Raw | ConvertFrom-Json
+    foreach ($name in (Get-Content $Uproject -Raw | ConvertFrom-Json).Modules.Name) {
+        $dll = "UnrealEditor-$name.dll"
+        if (-not $list.Modules.PSObject.Properties[$name] -and (Test-Path (Join-Path (Split-Path $Manifest) $dll))) {
+            $list.Modules | Add-Member -NotePropertyName $name -NotePropertyValue $dll
+            [IO.File]::WriteAllText($Manifest, ($list | ConvertTo-Json -Depth 5))
+        }
+    }
+}
 if (-not $Label) { $Label = "build $Target $Config" + $(if ($Module) { " -Module=$Module" } else { '' }) }
 Write-Timing $Label $sw.Elapsed.TotalSeconds "rc=$rc"
 exit $rc

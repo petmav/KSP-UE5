@@ -1051,10 +1051,24 @@ void UKspSimSubsystem::UpdateEffects()
 	Frame.Origin = Anchor.Origin;
 	Frame.VesselCom = Active ? Active->Com : FVector::ZeroVector;
 	Frame.FrameChangeSerial = Sim->FrameState().FrameChangeSerial;
+	Frame.SunFactor = Sky ? Sky->SunFactor() : 1.0f;
 	if (View.bValid)
 	{
 		Frame.Camera = FTransform(View.Rotation, Anchor.ToWorld(View.Position));
 		Frame.VerticalFovDegrees = View.VerticalFov;
+	}
+	// the game's sea writes depth (Ocean Surface Quad: Queue AlphaTest, ZWrite On), so it hides the particles below it; ours is translucent
+	const FKspOceanState& Sea = Sim->Ocean();
+	if (Sea.bPresent && bOceanHasMaterial && Sea.PlanetOpacity < 1.0f)
+	{
+		for (const FKspBodyState& Body : Sim->Bodies())
+		{
+			if (Body.Id == Sea.BodyId)
+			{
+				Frame.OceanCentre = Anchor.ToWorld(Body.Position);
+				Frame.OceanRadius = Sea.Radius;
+			}
+		}
 	}
 	auto FindNode = [this](uint32 PartId, int32 Node, FTransform& OutWorld, bool& bOutShown)
 	{
