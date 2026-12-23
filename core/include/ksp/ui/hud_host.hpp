@@ -29,6 +29,7 @@ namespace ksp::ui {
 // one orbit line of the map view (an OrbitRendererBase's published values), in the dominant body frame
 struct OrbitLine {
     int32_t vesselId = 0, bodyId = -1, referenceBodyId = -1;
+    int32_t vesselType = -1;  // Vessel.vesselType of a vessel's orbit
     std::vector<double> points, sampleE;  // 3 per point; 1 per point
     int drawEnd = 0;
     Vector3d ap, pe, an, dn;

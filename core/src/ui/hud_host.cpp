@@ -28,6 +28,7 @@
 #include "ksp/staging/stage_manager.hpp"
 #include "ksp/ui/body_target.hpp"
 #include "ksp/ui/map_view_filter.hpp"
+#include "ksp/space_center/high_logic.hpp"
 #include "ksp/vessel/action_group_list.hpp"
 #include "ksp/vessel/delta_v.hpp"
 #include "ksp/vessel/discovery_info.hpp"
@@ -164,6 +165,7 @@ void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
         NodeCaptions captions;
         OrbitLine o = Line(r, v.orbit(), centre, captions);
         o.vesselId = static_cast<int32_t>(v.persistentId);
+        o.vesselType = static_cast<int32_t>(v.vesselType);
         o.captionLine1 = OrbitRendererBase::vesselCaptionLine1(v.orbit());
         o.captionLine2 = OrbitRendererBase::vesselCaptionLine2(v.orbit());
         RendererState(h, o, v.orbit(), &v, nullptr, map);
@@ -191,6 +193,9 @@ void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
         h.orbits.push_back(std::move(o));
     }
 }
+
+// the snapshot's part id: Part.flightID in flight, the editor's instance id for a part that never flew (kspcore_editor.h, WP-41a)
+uint32_t SnapshotId(const Part& p) { return HighLogic::LoadedSceneIsEditor ? p.instanceID : p.fields.flightID; }
 
 void BuildStaging(HudState& h) {
     h.staging = StagingState{};
@@ -224,10 +229,10 @@ void BuildStaging(HudState& h) {
         for (const StageIcon* i : g->Icons()) {
             if (i == nullptr || i->part == nullptr) continue;
             StagingIconState o;
-            o.partId = i->part->fields.flightID;
+            o.partId = SnapshotId(*i->part);
             o.icon = i->part->fields.stagingIcon.value_or(std::string());
             o.inverseStage = i->InverseStage();
-            o.groupLeadId = i->groupLead != nullptr && i->groupLead->part != nullptr ? i->groupLead->part->fields.flightID : 0u;
+            o.groupLeadId = i->groupLead != nullptr && i->groupLead->part != nullptr ? SnapshotId(*i->groupLead->part) : 0u;
             o.groupedCount = static_cast<uint32_t>(i->groupedIcons.size());
             o.grouped = i->grouped;
             o.expanded = i->expanded;
@@ -444,13 +449,17 @@ void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene, bool trackin
     for (uint32_t i = 0; i < s.event_count; ++i) {
         const kspcore_event& e = s.events[i];
         if (e.kind == KSPCORE_EVENT_SCREEN_MESSAGE && e.text != nullptr)
-            h.messages.PostScreenMessage(e.text, static_cast<float>(e.d[0]), e.a, now);
+            h.messages.PostScreenMessage(e.text, static_cast<float>(e.d[0]), e.a, now, e.b);
     }
     h.messages.Update(now);
     // WP-44c: our tracking station shows the orbit lines of every vessel and body, as the open map does, and nothing else of the HUD
-    if (!flightScene) h.orbits.clear();
-    if (trackingStation && s.frame.frame_count != 0) BuildOrbits(h, s);
-    if (!flightScene || s.frame.frame_count == 0) return;
+    if (!flightScene) {
+        h.orbits.clear();
+        BuildStaging(h);  // the editor's stack (WP-41a); no StageManager in the other scenes: an invalid view
+        if (trackingStation && s.frame.frame_count != 0) BuildOrbits(h, s);
+        return;
+    }
+    if (s.frame.frame_count == 0) return;
     h.flight.mapIsEnabled = s.camera.map_valid != 0;
     UpdateFlightHud(h.flight, now - h.lastRealTime);
     h.lastRealTime = now;

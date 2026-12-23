@@ -20,6 +20,7 @@
 
 #include "ksp/modules/control_types.hpp"
 #include "ksp/modules/part_module.hpp"
+#include "ksp/resources/resource_types.hpp"
 #include "ksp/unity/vector.hpp"
 #include "ksp/vessel/vessel_types.hpp"  // VesselActuatorMode
 
@@ -51,7 +52,7 @@ struct ReactionWheelEnvironment {
     }
 };
 
-class ModuleReactionWheel : public PartModule, public ITorqueProvider {
+class ModuleReactionWheel : public PartModule, public IResourceConsumer, public ITorqueProvider {  // ModuleReactionWheel.cs:8
 public:
     enum class WheelState { Active, Disabled, Broken };  // ModuleReactionWheel.cs:10
 
@@ -70,7 +71,7 @@ public:
     WheelState State() const { return wheelState; }          // ModuleReactionWheel.cs:73
     void SetState(WheelState value);                          // ModuleReactionWheel.cs:73 (setter: stateString = displayDescription)
     static const char* WheelStateName(WheelState s);          // Enum.ToString
-    const std::vector<const PartResourceDefinition*>& GetConsumedResources() const { return consumedResources; }
+    std::vector<const PartResourceDefinition*> GetConsumedResources() override { return consumedResources; }
 
     // ---- lifecycle ----
     void OnAwake() override;

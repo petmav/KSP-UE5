@@ -158,6 +158,7 @@ typedef struct kspcore_orbit_view {
     uint8_t opacity_known;  /* 0: a body without camera ratios (kspcore_view_set_body_orbit_ratios): the opacity stays 1 */
     uint8_t line_active;    /* draw the line (OrbitRenderer.GetActive); false outside the map and for a vessel with patched conics */
     uint8_t icon_visible;   /* the object's own icon */
+    int32_t vessel_type;     /* KSPCORE_VESSELTYPE_* of a vessel's orbit, -1 for a body's; appended (WP-UE-04d) */
 } kspcore_orbit_view;
 
 /* ---- screen messages (ScreenMessages.cs) -------------------------------------------------------------------------------------- */
@@ -378,6 +379,10 @@ uint32_t kspcore_view_patches(const kspcore_sim* sim, const kspcore_patch_view**
 /* WP-UE-04c */
 const kspcore_burn_view* kspcore_view_burn(const kspcore_sim* sim);
 const kspcore_target_view* kspcore_view_target(const kspcore_sim* sim);
+
+/* The number on a map filter button (MapViewFiltering.cs:194-263): the vessels of the game that count for `filter_bit`, one
+ * KSPCORE_FILTER_* bit. The launch site button's number (the map's site nodes) has no source in this library and is 0. */
+int32_t kspcore_view_map_filter_count(const kspcore_sim* sim, int32_t filter_bit);
 /* A body orbit's OrbitRendererData lowerCamVsSmaRatio / upperCamVsSmaRatio (prefab values that are not extracted). */
 void kspcore_view_set_body_orbit_ratios(int32_t body_id, float lower, float upper);
 

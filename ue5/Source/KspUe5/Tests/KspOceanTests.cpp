@@ -12,6 +12,7 @@
 #include "KspTestMaterials.h"
 #include "ProceduralMeshComponent.h"
 #include "KspTestPaths.h"
+#include "KspTestSave.h"
 #include "KspTestShot.h"
 #include "KspTestWorld.h"
 #include "Misc/AutomationTest.h"
@@ -25,59 +26,10 @@ namespace
 	/** The save with its first vessel on a circular equatorial orbit of Kerbin; the rest of the file unchanged. */
 	FString MoveToOrbit(const FString& Save, double Sma, double MeanAnomaly)
 	{
-		TArray<FString> Lines;
-		Save.ParseIntoArrayLines(Lines, false);
-		int32 Depth = 0, VesselDepth = -1, OrbitDepth = -1;
-		bool bDone = false;
-		FString Last;
-		for (FString& Line : Lines)
-		{
-			const FString Word = Line.TrimStartAndEnd();
-			FString Key, Value;
-			if (Word == TEXT("{"))
-			{
-				++Depth;
-				if (Last == TEXT("VESSEL") && !bDone)
-				{
-					VesselDepth = Depth;
-					bDone = true;
-				}
-				else if (Last == TEXT("ORBIT") && VesselDepth >= 0 && Depth == VesselDepth + 1)
-				{
-					OrbitDepth = Depth;
-				}
-			}
-			else if (Word == TEXT("}"))
-			{
-				OrbitDepth = Depth == OrbitDepth ? -1 : OrbitDepth;
-				VesselDepth = Depth == VesselDepth ? -1 : VesselDepth;
-				--Depth;
-			}
-			else if (Word.Split(TEXT("="), &Key, &Value))
-			{
-				Key.TrimEndInline();
-				TOptional<FString> New;
-				if (Depth == OrbitDepth)
-				{
-					if (Key == TEXT("SMA")) { New = FString::Printf(TEXT("%.17g"), Sma); }
-					else if (Key == TEXT("MNA")) { New = FString::Printf(TEXT("%.17g"), MeanAnomaly); }
-					else if (Key == TEXT("REF")) { New = TEXT("1"); }
-					else if (Key == TEXT("ECC") || Key == TEXT("INC") || Key == TEXT("LPE") || Key == TEXT("LAN")) { New = TEXT("0"); }
-				}
-				else if (Depth == VesselDepth)
-				{
-					if (Key == TEXT("sit")) { New = TEXT("ORBITING"); }
-					else if (Key == TEXT("landed")) { New = TEXT("False"); }
-					else if (Key == TEXT("landedAt") || Key == TEXT("displaylandedAt")) { New = FString(); }
-				}
-				if (New)
-				{
-					Line = Key + TEXT(" = ") + *New;
-				}
-			}
-			Last = Word;
-		}
-		return FString::Join(Lines, TEXT("\n"));
+		return KspTestSave::EditFirstVessel(Save,
+			{ { TEXT("sit"), TEXT("ORBITING") }, { TEXT("landed"), TEXT("False") }, { TEXT("landedAt"), FString() }, { TEXT("displaylandedAt"), FString() } },
+			{ { TEXT("SMA"), FString::Printf(TEXT("%.17g"), Sma) }, { TEXT("MNA"), FString::Printf(TEXT("%.17g"), MeanAnomaly) }, { TEXT("REF"), TEXT("1") },
+				{ TEXT("ECC"), TEXT("0") }, { TEXT("INC"), TEXT("0") }, { TEXT("LPE"), TEXT("0") }, { TEXT("LAN"), TEXT("0") } });
 	}
 
 	/** The angle around the body's axis in its own frame, growing eastwards (Unity x, z = UE Y, X). */

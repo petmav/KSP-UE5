@@ -194,6 +194,40 @@ class Part:
                     (g(r["orientation_x_hex"]), g(r["orientation_y_hex"]), g(r["orientation_z_hex"])), int(r["size"]))
 
     # ---- Transform ----
+    # The parts are one Unity hierarchy: Part.setParent (Part.cs:3237), attachPart (EditorLogic.cs:3848) and detachPart (:3884) parent the part's
+    # transform to its parent's, so writing a part's world pose takes its children along. Unity stores the local pose of a child; `_local` holds it,
+    # read from the world poses at the first move after the child was placed (WP-41a: before, the simulator left the children where they were).
+    @property
+    def pos(self):
+        return self._pose[0]
+
+    @pos.setter
+    def pos(self, v):
+        self._move((v, self._pose[1] if hasattr(self, "_pose") else QID))
+
+    @property
+    def rot(self):
+        return self._pose[1]
+
+    @rot.setter
+    def rot(self, q):
+        self._move((self._pose[0], q))
+
+    def _move(self, pose):
+        old = getattr(self, "_pose", None)
+        self._pose = pose
+        if old is None or old == pose:
+            return
+        for c in getattr(self, "children", []):
+            if c.parent is not self:
+                continue
+            key, local = getattr(c, "_local", (None, None))
+            if key != (id(self), old, c._pose):
+                before = {"pos": old[0], "rot": old[1], "scale": ONE}
+                local = (E.t_inv_point(before, c._pose[0]), qmul(conj(old[1]), c._pose[1]))
+            c._move((E.t_point(self.T(), local[0]), normalize_safe(qmul(pose[1], local[1]))))
+            c._local = ((id(self), pose, c._pose), local)
+
     def T(self):
         return {"pos": self.pos, "rot": self.rot, "scale": ONE}
 

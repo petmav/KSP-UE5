@@ -22,6 +22,7 @@ class UKspSceneryView;
 class UKspSkyView;
 class UKspSkyAssets;
 class UKspTerrainView;
+class UKspScatterView;
 class UKspSimSubsystem;
 
 /** The sim's tick: TG_PrePhysics, before cameras and rendering (ue5/DESIGN.md 1.3 "Per-frame sequence"). */
@@ -49,6 +50,7 @@ struct FKspSimTickFunction : public FTickFunction
  *   -KspLaunch=<craft file>     start a sandbox game and launch the craft (absolute, or relative to the repository root)
  *   -KspSite=<LaunchPad|Runway> launch site, default LaunchPad
  *   -KspGameRoot=<dir>          game root, default <repository>/decompiled/KSP-dev
+ *   -KspScatter=<0..1>          trees, grass and rocks with this density (cvar ksp.Scatter)
  *   -KspReducedModels=<dir>      reduced model data for a game root whose .mu files are stubs (core/tests/data for the mirror)
  *   -KspKeys=<frame>:<key>,...   press a key at a sim frame and release it five frames later, as Slate key events (Unreal key names:
  *                               "-KspKeys=100:Z,100:T,110:SpaceBar" is full throttle, SAS, stage)
@@ -124,6 +126,8 @@ public:
 	const UKspTerrainView* GetTerrain() const { return Terrain; }
 	/** The ocean surface of the dominant body (WP-UE-11c), null until a body with one is there. */
 	const UKspTerrainView* GetOcean() const { return Ocean; }
+	/** Trees, grass and rocks on the terrain (WP-UE-11d, cvar ksp.Scatter); null until a flight has them. */
+	const UKspScatterView* GetScatter() const { return Scatter; }
 	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
 	const UKspEffectsView* GetEffects() const { return Effects; }
 	/** Where a part's rig node is in the world (node INDEX_NONE: the part transform), false when the part is not presented. */
@@ -262,6 +266,12 @@ private:
 	void ApplyTerrain();
 	/** The ocean quads of the frame, with the water material of their body; nothing is drawn where it was not extracted. */
 	void ApplyOcean();
+	/** The scatter quads of the frame (WP-UE-11d). */
+	void ApplyScatter();
+	/** Puts ksp.Scatter into the game's settings, which core reads when the flight scene starts. */
+	void ApplyScatterSetting();
+	UPROPERTY(Transient)
+	TObjectPtr<UKspScatterView> Scatter;
 	int32 GroundMaterialBody = INDEX_NONE;
 	bool bGroundHasTextures = false;
 	int32 OceanMaterialBody = INDEX_NONE;

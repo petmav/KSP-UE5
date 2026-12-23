@@ -36,6 +36,7 @@
 #include "ksp/modules/base_event.hpp"
 #include "ksp/modules/part_module.hpp"
 #include "ksp/parts/part_types.hpp"
+#include "ksp/resources/resource_types.hpp"
 #include "ksp/unity/animation.hpp"
 #include "ksp/unity/quaternion.hpp"
 #include "ksp/unity/vector.hpp"
@@ -346,7 +347,7 @@ protected:
 };
 
 // ModuleWheels/ModuleWheelMotor.cs
-class ModuleWheelMotor : public ModuleWheelSubmodule {
+class ModuleWheelMotor : public ModuleWheelSubmodule, public IResourceConsumer {  // ModuleWheelMotor.cs:9
 public:
     enum class MotorState { Inoperable = -2, NotEnoughResources, Disabled, Idle, Running };
     explicit ModuleWheelMotor(const ModuleClassInfo& cls) : ModuleWheelSubmodule(cls) {}
@@ -377,7 +378,7 @@ public:
     void AddAdjuster(IWheelTorqueAdjuster* a) { adjusterCache.push_back(a); }   // :322
     void RemoveAdjuster(IWheelTorqueAdjuster* a);            // :331
     float ApplyTorqueAdjustments(float torque);              // :338
-    const std::vector<const PartResourceDefinition*>& GetConsumedResources() const { return consumedResources; }
+    std::vector<const PartResourceDefinition*> GetConsumedResources() override { return consumedResources; }
     void CopySerializedFrom(const PartModule& from) override;
 
 protected:

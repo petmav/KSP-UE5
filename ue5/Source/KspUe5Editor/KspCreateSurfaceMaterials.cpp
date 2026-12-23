@@ -83,7 +83,7 @@ namespace
 			UMaterialExpressionScalarParameter* P = Add<UMaterialExpressionScalarParameter>();
 			P->ParameterName = Name;
 			P->DefaultValue = Default;
-			In(Name + 1, P);
+			In(Name + (*Name == TEXT('_')), P);
 		}
 
 		void Vector(const TCHAR* Name, const FLinearColor& Default)
@@ -91,7 +91,7 @@ namespace
 			UMaterialExpressionVectorParameter* P = Add<UMaterialExpressionVectorParameter>();
 			P->ParameterName = Name;
 			P->DefaultValue = Default;
-			In(Name + 1, P, 5);   // all four numbers
+			In(Name + (*Name == TEXT('_')), P, 5);   // all four numbers
 		}
 
 		/** Numbers, not colours: sampled without a conversion. */
@@ -101,7 +101,7 @@ namespace
 			T->ParameterName = Name;
 			T->Texture = Default;
 			T->SamplerType = SAMPLERTYPE_LinearColor;
-			In(Name + 1, T);
+			In(Name + (*Name == TEXT('_')), T);
 		}
 
 		UMaterialExpression* Shared(const TCHAR* Name)
@@ -354,5 +354,84 @@ bool KspSurfaceMaterials::CreateGround(UMaterialParameterCollection* Collection,
 	Out->Roughness.Connect(0, Rough);
 	Out->Specular.Connect(0, Shine);
 	Out->EmissiveColor.Connect(0, Glow);
+	return G.Save();
+}
+
+bool KspSurfaceMaterials::CreateScatter(UMaterialParameterCollection* Collection, UTexture2D* White, UTexture2D* FlatNormal, bool bCutout)
+{
+	FSurfaceGraph G(bCutout ? TEXT("M_KspScatterCutout") : TEXT("M_KspScatter"), Collection);
+	G.Material->SetShadingModel(MSM_DefaultLit);
+	G.Material->BlendMode = bCutout ? BLEND_Masked : BLEND_Opaque;
+	G.Material->OpacityMaskClipValue = 0.5f;
+	G.Material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
+
+	// The colour as the game's shaders of these objects have it, then the haze of the ground they stand on, so that they go into the
+	// distance with it. "Diffuse Wrapped" lights by (N.L / 2 + 1 / 2) * _Diff: the part with N.L goes to the engine, which knows the
+	// shadows, the rest is given out here.
+	G.Code(TEXT(
+		"float4 Tex = Texture2DSample(MainTex, MainTexSampler, Uv * MainTexST.xy + MainTexST.zw);\n"
+		"float3 C = lerp(Tex.rgb * Color.rgb, lerp(Tex.rgb, Color.rgb, Color.a), Over);\n"
+		"C *= lerp(1, Texture2DSample(Detail, DetailSampler, Uv * DetailST.xy + DetailST.zw).rgb * 2, Detailed) * Dim;\n"
+		"float Haze = 1 - exp(Depth / 100.0 * HazeDensity * Thin.x);\n"
+		"float3 Far = FogRamp.SampleLevel(FogRampSampler, float2(clamp(-dot(normalize(Radial), Sun.xyz), 0.5 / 512, 1 - 0.5 / 512), 0.5), 0).rgb * HazeLight;\n"
+		"float3 Own = pow(saturate(C), 2.2), Whole = pow(saturate(lerp(C, Far, Haze)), 2.2);\n"
+		"Glow = Whole * Amb.rgb + Own * (1 - Haze) * Wrapped * Diff * 0.5 * (1 + min(dot(N, Sun.xyz), 0)) * Sun.w;\n"
+		"Specular = Shine * lerp(1, Tex.a, ShineByAlpha) * (1 - Haze);\n"
+		"Roughness = saturate(Rough - Tex.a * Gloss);\n"
+		"return lerp(Whole, lerp(Own * Diff * 0.5, Whole, Haze), Wrapped);"), CMOT_Float3);
+	G.Out(TEXT("Glow"), CMOT_Float3);
+	G.Out(TEXT("Specular"), CMOT_Float1);
+	G.Out(TEXT("Roughness"), CMOT_Float1);
+	UMaterialExpressionCustom* Main = G.Main;
+	UMaterialExpressionCustom* Radial = G.Code(TEXT("return normalize(Origin.xyz);"), CMOT_Float3);
+	G.In(TEXT("Origin"), G.QuadOrigin());   // UKspScatterView's custom primitive data: the component's place on the planet
+	G.Main = Main;
+	UMaterialExpression* Uv = G.Add<UMaterialExpressionTextureCoordinate>();
+	G.In(TEXT("Uv"), Uv);
+	G.In(TEXT("Radial"), G.Transform(Radial, 0, false));
+	G.In(TEXT("Depth"), G.Add<UMaterialExpressionPixelDepth>());
+	G.In(TEXT("N"), G.Add<UMaterialExpressionVertexNormalWS>());
+	G.In(TEXT("Sun"), G.Shared(TEXT("Sun")));
+	G.In(TEXT("Amb"), G.Shared(TEXT("Ambient")));
+	G.In(TEXT("Thin"), G.Shared(TEXT("Air")));
+	G.Texture(TEXT("MainTex"), White);
+	G.Texture(TEXT("Detail"), White);
+	G.Texture(TEXT("FogRamp"), White);
+	G.Vector(TEXT("MainTexST"), FLinearColor(1, 1, 0, 0));
+	G.Vector(TEXT("DetailST"), FLinearColor(1, 1, 0, 0));
+	G.Vector(TEXT("Color"), FLinearColor(1, 1, 1, 1));
+	const TPair<const TCHAR*, float> Numbers[] = { { TEXT("Over"), 0.0f }, { TEXT("Detailed"), 0.0f }, { TEXT("Dim"), 1.0f }, { TEXT("Wrapped"), 0.0f },
+		{ TEXT("Diff"), 1.0f }, { TEXT("Shine"), 0.0f }, { TEXT("ShineByAlpha"), 0.0f }, { TEXT("Rough"), 1.0f }, { TEXT("Gloss"), 0.0f },
+		{ TEXT("HazeDensity"), 0.0f }, { TEXT("HazeLight"), 1.0f } };
+	for (const TPair<const TCHAR*, float>& Value : Numbers)
+	{
+		G.Scalar(Value.Key, Value.Value);
+	}
+
+	// Unity's layout of a normal map: x in alpha, y in green
+	UMaterialExpressionCustom* Bent = G.Code(TEXT("float2 E = Texture2DSample(BumpMap, BumpMapSampler, Uv * BumpMapST.xy + BumpMapST.zw).ag * 2 - 1;\n"
+		"return float3(E, sqrt(1 - min(dot(E, E), 1)));"), CMOT_Float3);
+	G.In(TEXT("Uv"), Uv);
+	G.Texture(TEXT("BumpMap"), FlatNormal);
+	G.Vector(TEXT("BumpMapST"), FLinearColor(1, 1, 0, 0));
+
+	UMaterialEditorOnlyData* Out = G.Material->GetEditorOnlyData();
+	Out->BaseColor.Connect(0, Main);
+	Out->EmissiveColor.Connect(1, Main);
+	Out->Specular.Connect(2, Main);
+	Out->Roughness.Connect(3, Main);
+	Out->Normal.Connect(0, Bent);
+	if (bCutout)
+	{
+		// drawn where the texture's alpha (times the colour's, where the shader multiplies them) is not below the limit
+		UMaterialExpressionCustom* Mask = G.Code(TEXT("return Texture2DSample(MainTex, MainTexSampler, Uv * MainTexST.xy + MainTexST.zw).a * lerp(Color.a, 1, Over) - Cut + 0.5;"), CMOT_Float1);
+		G.In(TEXT("Uv"), Uv);
+		G.Texture(TEXT("MainTex"), White);
+		G.Vector(TEXT("MainTexST"), FLinearColor(1, 1, 0, 0));
+		G.Vector(TEXT("Color"), FLinearColor(1, 1, 1, 1));
+		G.Scalar(TEXT("Over"), 0.0f);
+		G.Scalar(TEXT("Cut"), 0.5f);
+		Out->OpacityMask.Connect(0, Mask);
+	}
 	return G.Save();
 }

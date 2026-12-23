@@ -128,6 +128,7 @@ public:
         std::vector<Instance> instances;
         bool destroyed = false;               // Object.Destroy (SphereInactive)
         double density = 0.0;                 // kspcore: the density AddScatterMeshController was given (tests, the reference gate)
+        uint64_t meshSerial = 0;              // kspcore: which CreateScatterMesh of the scatter filled it (the objects are pooled), 0 = none yet
         void Setup(PQ& quad, int seed, LandClassScatter* scatter, int count);   // :26
         void Destroy();                       // :79
         void OnQuadVisible(PQ& quad);         // :104
@@ -181,8 +182,10 @@ public:
         int cacheUnassignedCount = 0, cacheAssignedCount = 0, cacheTotalCount = 0;   // :212-216
         bool cacheCreated = false;            // :238
         int scatterN = 0;                     // :236
-        // every GameObject BuildCache made (owned here; the C# leaves them to the scene)
+        // every GameObject BuildCache made (owned here; the C# leaves them to the scene). Those SphereInactive destroyed go at the next
+        // BuildCache, as Unity frees a destroyed object after the frame; one that is still in cacheAssigned (sic, :277) stays.
         std::vector<std::unique_ptr<LandClassScatterQuad>> objects;
+        uint64_t meshSerials = 0;             // kspcore: CreateScatterMesh calls so far
 
     private:
         void BuildCacheMesh(const std::vector<Vector3f>& vertBase, const std::vector<Vector2f>& uvBase, const std::vector<Vector3f>& normBase,
