@@ -238,15 +238,17 @@ TEST_CASE("WP-FIX-19 jettisoned panels are bodies of their own: mass, speed, no 
         }
         for (const physicalObject* o : objects) CHECK(s.World().BodyCollisions(o->rb));
         // the part has its other colliders only, its tensor stays (Part.cs:1890)
-        double furthest = -1e9, back = 1e9;
+        double furthest = -1e9, back = 1e9, step = 0.0;
         for (int i = 0; i < 2000; ++i) {
             s.Tick();
             for (const physicalObject* o : objects) {
                 furthest = std::max(furthest, s.World().GetPosition(o->rb).x);
+                step = std::max(step, 0.02 * s.World().GetLinearVelocity(o->rb).x);
                 back = std::min(back, s.World().GetPosition(o->rb).x);
             }
         }
-        CHECK(furthest < 12.0);  // the wall's face
+        CHECK(step < 1.5);
+        CHECK(furthest < 12.0 + step);  // the wall's face; a body can be one step's way in it before it is pushed out
         CHECK(furthest > 10.0);
         CHECK(back < -12.0);     // the other half met nothing
         // the part has its other colliders only; its tensor stays (Part.cs:1890), per unit of mass

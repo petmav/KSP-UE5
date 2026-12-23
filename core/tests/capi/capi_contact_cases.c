@@ -165,16 +165,13 @@ static void expect_joined(const char* when) {
     if (!ok) ++failures;
 }
 
+/* only the active vessel's parts offer their buttons, and the probe core is the active one once it is loose */
 static void toggle(void) {
-    uint32_t i;
-    size_t k, n;
-    kspcore_part_window_item items[64];
-    for (i = 0; i < snap()->part_count; ++i) printf("  part %u of %d at %.3f %.3f %.3f\n", snap()->parts[i].id, snap()->parts[i].vessel_id, snap()->parts[i].position[0], snap()->parts[i].position[1], snap()->parts[i].position[2]);
-    for (i = 0; i < snap()->part_count; ++i) {
-        n = kspcore_part_window(sim, snap()->parts[i].id, items, 64);
-        for (k = 0; k < n && k < 64; ++k) printf("  part %u of %d: %s\n", snap()->parts[i].id, snap()->parts[i].vessel_id, items[k].name);
+    if (active()->id != stand) {
+        command(KSPCORE_CMD_SET_ACTIVE_VESSEL, stand, 0, 0.0, 0.0, NULL);
+        frames(2);
+        CHECK(active()->id == stand);
     }
-    if (active()->id != stand) command(KSPCORE_CMD_SET_ACTIVE_VESSEL, stand, 0, 0.0, 0.0, NULL);
     CHECK(part_with_button(stand, "Toggle", 0) != 0);
     command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(stand, "Toggle", 0), 0, 0.0, 0.0, "Toggle");
 }
