@@ -4,3 +4,4 @@
 - [Frame timing](project_frame_timing.md) — frame_bench.py in one session, 0.01 ms noise; clock() is wall time; digest mode for "same results"
 - [Determinism faults](project_determinism_faults.md) — two runs, two hashes: dump states per frame; shared TEMP folders, pointer-keyed maps
 - [Shared misreading](project_shared_misreading.md) — port and Python reference can be wrong together where Unity acts without code
+- [Host seams unset](project_host_seams_unset.md) — hosted flight wrong but unit gates pass: look for hooks the host never sets; write test saves like CreateVesselNode
