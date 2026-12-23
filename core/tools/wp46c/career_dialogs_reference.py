@@ -63,6 +63,9 @@ def main():
     costs, units = wp46b.part_costs(gamedata), wp46b.unit_costs(gamedata)
     rollout = wp46b.rollout(craft, costs, units)
     parts = sum(1 for n in walk(blocks(craft)) if n[0] == "PART")
+    # ProtoVessel.cs:1061 counts the crew's inventory too; ProtoCrewMember.cs:810: one pilot with the default parts of the EVA kerbal
+    suit = (pathlib.Path(gamedata) / "Squad/Parts/Prebuilt/kerbalEVA.cfg").read_text(encoding="utf-8-sig", errors="replace")
+    parts += len(re.findall(r"name\s*=", re.search(r"DEFAULTPARTS\s*\{(.*?)\}", suit, re.S).group(1)))
     expected.update({
         "goo.science_transmitted": expected["goo.transmit"],
         "recover.launch_cost": rollout,
