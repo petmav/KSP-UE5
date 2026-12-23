@@ -10445,4 +10445,4 @@ Looked at and left: resource, noise and contract-seed tick counts already come f
 
 **Gates (own runs, 2026-12-24).** ctest 108 entries: 107 passed in the full run, the one failure a wrong check of the new test (it expected different persistentIds), fixed and rerun alone with the two other `capi.unique_ids_*`; `capi.flight_slice_twin` hash `2c4ae66445a41c81` (unchanged); unit binary `--order-by=rand -rs=11` and `-rs=27`: 1247 cases, 1774526 assertions, 0 failed each; `pr_review.py` 0 failing checks. No golden or capture table is involved.
 
-**Not run:** Unreal is on hold, so no automation test or flight of the shell change; the modules were compiled only.
+**Not run:** Unreal is on hold, so no automation test or flight of the shell change. `KspCoreBridge` and `KspUe5` compile (`Build.bat -Module=... -NoEngineChanges`, `Result: Succeeded`); the whole-target build stopped at once because it would have rewritten engine files (`FailedDueToEngineChange`, `UnrealEditor-NetCore.dll` among them), which was not allowed to happen.
