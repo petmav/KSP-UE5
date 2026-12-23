@@ -224,6 +224,39 @@ TEST_CASE("WP-FIX-18 swept joints: strutted craft on their wheels or engine load
     }
 }
 
+TEST_CASE("WP-FIX-18 swept joints: a rocket whose tanks ran empty loads its joints as one that was built empty") {
+    if (!GameAvailable()) return;
+    World w;
+    Loads loads[2];
+    size_t factors = 0;
+    for (int emptyFirst = 0; emptyFirst < 2; ++emptyFirst) {
+        auto v = w.Craft("PhysProf-M2-AS");
+        const auto drain = [&] {
+            for (Part* p : v->parts)
+                for (size_t k = 0; k < p->Resources.size(); ++k) p->Resources[k].amount = 0.0;
+        };
+        if (emptyFirst == 1) drain();
+        const QuaternionD r(v->vesselTransform.rotation);
+        const Vector3d up = r * Vector3d(0.0, 1.0, 0.0), ahead = r * Vector3d(0.0, 0.0, 1.0);
+        PhysicsWorld world;
+        VesselPhysicsOptions opt;
+        opt.breakJoints = false;
+        VesselPhysics vp(world, *v, VesselPose{}, opt);
+        for (Part* p : v->parts) vp.SetAngularDrag(*p, 0.0f);
+        if (emptyFirst == 0) {
+            Reduced(vp, world, WheelForces(*v, vp, up, ahead, "liquidEngineMainsail.v2"), up);
+            factors = vp.FactorCount();
+            drain();
+            REQUIRE(vp.UpdateMassProperties() > 0);
+        }
+        loads[emptyFirst] = Reduced(vp, world, WheelForces(*v, vp, up, ahead, "liquidEngineMainsail.v2"), up);
+        if (emptyFirst == 0) CHECK(vp.FactorCount() == factors + 1);
+    }
+    const Difference d = Compare(loads[0], loads[1]);
+    MESSAGE("drained in place / built empty: largest load / limit " << loads[0].worst << " / " << loads[1].worst << ", worst difference " << d.worst);
+    CHECK(d.worst < 1e-4);
+}
+
 TEST_CASE("WP-FIX-18 swept joints: the stiffness of two bodies, and a longer step (physics warp) makes the same joint softer") {
     // two bodies of 2 t and 6 t joined at their centres of mass, spheres of 0.4 and 1.2 t m^2: 2 N m_eff / h^2 with m_eff 1.5, I_eff 0.3
     const double a[3][3] = {{2.5, 0, 0}, {0, 2.5, 0}, {0, 0, 2.5}}, b[3][3] = {{1 / 1.2, 0, 0}, {0, 1 / 1.2, 0}, {0, 0, 1 / 1.2}};

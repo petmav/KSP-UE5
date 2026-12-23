@@ -749,6 +749,8 @@ private:
     bool modelGraph_ = false;            // the model's solve (graph or tree)
     bool modelWantGraph_ = false;        // the solve the model was built for (a failed factorisation falls back to the tree)
     double modelDt_ = 0.0;               // the step the graph's stiffnesses were built for (options_.solverIterations)
+    std::vector<double> modelMass_;      // and the masses of its nodes
+    bool SweptMassesMoved() const;       // a node's mass is no longer the one its joints' stiffness was built with (tanks emptying)
     std::vector<std::array<Vector3d, 3>> anchor0_;  // per joint, per sub-joint: the anchor in the factor frame
     std::vector<int> nodeOfPart_;        // part index -> node (its RigidBodyPart's), -1 without one
     std::vector<int> partOfNode_;

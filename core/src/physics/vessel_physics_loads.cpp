@@ -216,6 +216,7 @@ void VesselPhysics::BuildLoadModel(const std::vector<int>& supports) {
         }
     }
     modelDt_ = static_cast<double>(stepDt_);
+    modelMass_ = nodeMass;
     treeOrder_ = TreeOrder(treeParentNode_);
     modelSupports_ = supports;
     structureDirty_ = false;
@@ -254,6 +255,16 @@ bool VesselPhysics::StrutLinked() {
     return strutLinked_;
 }
 
+// WP-FIX-18: the swept stiffnesses follow the masses, a factorisation costs as much as many solves: built again when a node has gained or lost
+// a tenth of the mass it was built with (a tank that empties to a ninth: about twenty times)
+bool VesselPhysics::SweptMassesMoved() const {
+    for (size_t k = 0; k < modelMass_.size(); ++k) {
+        const double m = NodeMass(static_cast<int>(k));
+        if (m > 1.1 * modelMass_[k] || m < 0.9 * modelMass_[k]) return true;
+    }
+    return false;
+}
+
 // The loads of the last step and the capacity check (PartJoint.cs:340-341: each ConfigurableJoint breaks on its own force / torque). The
 // demands are formed directly in each cluster's body frame, which is the factor frame (the body axes were the physics axes at creation).
 void VesselPhysics::ComputeLoads() {
@@ -285,7 +296,7 @@ void VesselPhysics::ComputeLoads() {
     if (structureDirty_) strutLinkedValid_ = false;
     bool graph = options_.loadSolve == LoadSolve::Graph;
     if (options_.loadSolve == LoadSolve::Auto) graph = supports.size() >= 2 || StrutLinked();
-    if (structureDirty_ || graph != modelWantGraph_ || (graph && (supports != modelSupports_ || (options_.solverIterations > 0 && dt != modelDt_)))) {
+    if (structureDirty_ || graph != modelWantGraph_ || (graph && (supports != modelSupports_ || (options_.solverIterations > 0 && (dt != modelDt_ || SweptMassesMoved()))))) {
         modelWantGraph_ = graph;
         modelGraph_ = graph;
         BuildLoadModel(supports);
