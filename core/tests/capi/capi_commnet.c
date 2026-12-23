@@ -229,7 +229,7 @@ static int bench(const char* probe) {
     return 0;
 }
 
-/* "crew" as the ninth argument and a station craft as the tenth (WP-39d): a two-seat lander can with a relay antenna as a control point,
+/* "crew" as the ninth argument and a station craft as the tenth (WP-39d): a three-seat pod (Mk1-3) with a relay antenna as a control point,
  * behind the Mun with the probe. Its ModuleProbeControlPoint needs two pilots. The probe's link and control level with one pilot, with
  * two (Bill Kerman made a pilot in the save), and after one of them has gone outside. */
 /* the vessel of the save that has a part of this name (the two craft share none of these) */
@@ -320,13 +320,13 @@ static int crew(const char* probe, const char* station) {
     if (extraction_root == NULL) {
         printf("control point, a pilot going outside: skipped, no kerbal data\n");
     } else {
-        fly_with_part("mk2LanderCabin.v2");
+        fly_with_part("mk1-3pod");
         for (i = 0; i < snap()->part_count && n == 0; ++i)
             if (snap()->parts[i].vessel_id == active()->id) {
                 pod = snap()->parts[i].id;
                 n = kspcore_eva_crew(sim, pod, members, 8);
             }
-        CHECK(n == 2);
+        CHECK(n == 3);
         for (i = 0; i < n; ++i)
             if (strcmp(members[i].name, "Jebediah Kerman") == 0) seat = (int)i;
         CHECK(seat >= 0);
