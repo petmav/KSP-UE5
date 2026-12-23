@@ -10109,3 +10109,8 @@ Run on this branch with `origin/main` (WP-49b) merged, fresh build: 90 of 90 cte
 - The nav ball reads the active vessel's maneuver solver every frame; KSP's copy is set only by `onVesselChange`.
 - Without model data the button light takes one stand-in light of its `lightName`.
 - The indicator panel's Stage lamp stays off when a host has no `StageManager`.
+
+Data files (sha256 of the LF content):
+
+- `tests/data/wp34a_interior.json`: written by `tools/wp34a/interior_reference.py` from `testdata/GameData-mirror/GameData`; `03a42398fa901de11e9d604ea5afb56b64c1da3400f627723e84926d54910b4b`
+- `tests/data/wp34a_scenario.txt`: written by `tools/wp34a/scenario.py` (synthetic inputs); `5209117ec0eb2dfabc894b24cd6067e3577a106a505f4ab9f2c4a62cf46e955b`
