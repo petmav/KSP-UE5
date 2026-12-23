@@ -169,7 +169,7 @@ struct TrackingStationHost::Impl {
         for (CelestialBody* b : deps.system->Bodies())
             if (b->isHomeWorld) home = b;
         if (home == nullptr) throw std::runtime_error("no home world");
-        // SpaceTracking.cs:146: the scene reads "persistent"
+        // SpaceTracking.cs:142: the scene reads "persistent"
         if (!deps.saveFolder.empty()) {
             if (std::unique_ptr<Game> loaded = GamePersistence::LoadGame("persistent", deps.saveFolder, true, true)) {
                 HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(loaded));
@@ -449,7 +449,7 @@ struct TrackingStationHost::Impl {
         Vessel* v = Act(c, ts::Action::Fly);
         if (v == nullptr) return;
         const uint32_t id = v->persistentId;
-        // SpaceTracking.cs:588-589: save "persistent", FlightDriver.StartAndFocusVessel
+        // SpaceTracking.cs:582 FlyVessel: the game is saved, then FlightDriver starts the flight on this vessel
         if (!Save("persistent", std::string())) return Say(false, ReasonText("reason.save_failed"));
         const auto& saveds = HighLogic::CurrentGame()->flightState->protoVessels;
         for (size_t i = 0; i < saveds.size(); ++i)

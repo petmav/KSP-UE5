@@ -272,7 +272,7 @@ std::pair<double, double> NextManeuver(const Vessel& v, double ut) {
             if (c2 != std::string::npos) {
                 const double x = dotnet::ParseDouble(s.substr(0, c1)), y = dotnet::ParseDouble(s.substr(c1 + 1, c2 - c1 - 1)),
                              z = dotnet::ParseDouble(s.substr(c2 + 1));
-                magnitude = std::sqrt(x * x + y * y + z * z);
+                magnitude = Vector3d(x, y, z).magnitude();
             }
         }
         best = {at, magnitude};
@@ -489,7 +489,7 @@ std::string Refusal(Vessel& v, Action a, const Permissions& p) {
     const bool owned = Owned(v);
     const bool tracked = !Unknown(v);
     switch (a) {
-        case Action::Fly:  // SpaceTracking.cs:586 FlyVessel: only an owned vessel; TrackingStation.CanFlyVessel
+        case Action::Fly:  // SpaceTracking.cs:582 FlyVessel: only an owned vessel; TrackingStation.CanFlyVessel
             if (!owned) return "reason.untracked";
             return p.canFly ? "" : "reason.fly_disabled";
         case Action::Rename:

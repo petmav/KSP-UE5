@@ -184,7 +184,7 @@ void CarryOver(const ConfigNode& from, ConfigNode& to) {
 }
 }  // namespace
 
-// ScenarioRunner.cs:158
+// ScenarioRunner.cs:169
 void ScenarioRunner::UpdateModules() {
     for (auto& p : protoModules_)
         if (p->moduleRef != nullptr) {
