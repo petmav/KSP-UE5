@@ -131,6 +131,7 @@ void FKspCareerShell::Tick(float DeltaTime)
 		return;
 	}
 	Refresh();
+	AttachToViewport();   // the viewport may appear after the first panel
 }
 
 // ---- panels -------------------------------------------------------------------------------------------------------------------
@@ -172,6 +173,13 @@ bool FKspCareerShell::BuildWindow(FKspPanel& Out)
 		return true;
 	case EKspCareerScreen::Tracking:
 	{
+		// a recovery's summary comes by itself, here as at the space center
+		FKspRecoverySummary Recovered;
+		if (FKspCareer::RecoverySummary(Core(), Recovered))
+		{
+			Out = Recovery(Recovered);
+			return true;
+		}
 		FKspTracking Tracking;
 		if (!FKspCareer::Tracking(Core(), Tracking))
 		{
@@ -203,7 +211,6 @@ bool FKspCareerShell::BuildWindow(FKspPanel& Out)
 		return false;
 	}
 
-	// the recovery summary comes by itself after a recovery (SpaceCenter and tracking station)
 	FKspRecoverySummary Summary;
 	if (FKspCareer::RecoverySummary(Core(), Summary))
 	{
@@ -466,7 +473,7 @@ void FKspCareerShell::OnClicked(const FString& Id)
 	{
 		Screen = EKspCareerScreen::None;
 		Refresh();
-		Host.ChangeScene([this]() { return FKspSceneFlow::LoadScene(Core(), KspScene::MainMenu); });
+		Host.ChangeScene([this]() { return FKspSceneFlow::ExitToMainMenu(Core()); });
 		return;
 	}
 	else if (Verb == TEXT("leave"))
@@ -617,6 +624,7 @@ void FKspCareerShell::CreateGame()
 	if (!bOk)
 	{
 		const FString Why = FKspSim::LastError();
+		Host.HideMainMenu();
 		OpenNewGame();
 		CreateRefusal = Why;
 		Refresh();
@@ -634,6 +642,7 @@ void FKspCareerShell::LoadSave(const FString& Folder)
 	});
 	if (!bOk)
 	{
+		Host.HideMainMenu();
 		OpenLoadList();
 	}
 }

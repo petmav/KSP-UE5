@@ -55,6 +55,8 @@ struct FKspCareerHost
 {
 	/** Back to the director's main menu (no scene load). */
 	TFunction<void()> ShowMainMenu;
+	/** The director's main menu goes: a career window takes its place. */
+	TFunction<void()> HideMainMenu;
 	/** The loading screen, then Call (null: core was asked already). False when Call failed; the director stays where it was. */
 	TFunction<bool(TFunction<bool()> Call)> ChangeScene;
 };

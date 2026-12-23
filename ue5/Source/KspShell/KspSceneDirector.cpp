@@ -88,6 +88,7 @@ bool UKspSceneDirector::Start(const FKspShellSession& InSession, FString& OutErr
 	Assets = MakeShared<FKspHudAssets>(Art);
 	FKspCareerHost Host;
 	Host.ShowMainMenu = [this]() { ShowMainMenu(); };
+	Host.HideMainMenu = [this]() { RemoveMenu(); };
 	Host.ChangeScene = [this](TFunction<bool()> Call) { return ChangeScene(MoveTemp(Call)); };
 	Career = MakeShared<FKspCareerShell>(Sim(), Assets.ToSharedRef(), Session, MoveTemp(Host));
 	LoadCount = 0;
