@@ -356,9 +356,9 @@ static int is_listed(const char* name, const char* where) {
     return where == NULL || strncmp(p, where, strlen(where)) == 0;
 }
 
-/* the values in which `now` differs from `was`, but those of `allowed` ("name" or "NODE/name", '\0' separated); prints them */
-static int differences(const kspcore_confignode* was, const kspcore_confignode* now, const char* path, const char* const* allowed) {
-    int i, k, n = 0;
+/* the number of values in which `now` differs from `was`; prints them */
+static int differences(const kspcore_confignode* was, const kspcore_confignode* now, const char* path) {
+    int i, n = 0;
     if (kspcore_confignode_value_count(was) != kspcore_confignode_value_count(now) ||
         kspcore_confignode_node_count(was) != kspcore_confignode_node_count(now)) {
         printf("  %s: %d values, %d nodes; now %d, %d\n", path, kspcore_confignode_value_count(was), kspcore_confignode_node_count(was),
@@ -367,18 +367,14 @@ static int differences(const kspcore_confignode* was, const kspcore_confignode* 
     }
     for (i = 0; i < kspcore_confignode_value_count(was); ++i) {
         const char *name = kspcore_confignode_value_name(was, i), *a = kspcore_confignode_value_at(was, i), *b = kspcore_confignode_value_at(now, i);
-        char full[400];
         if (strcmp(name, kspcore_confignode_value_name(now, i)) == 0 && strcmp(a, b) == 0) continue;
-        snprintf(full, sizeof full, "%s/%s", path, name);
-        for (k = 0; allowed[k] != NULL && strcmp(full, allowed[k]) != 0; ++k) {}
-        if (allowed[k] != NULL) continue;
-        printf("  %s: '%s', now '%s'\n", full, a, b);
+        printf("  %s/%s: '%s', now '%s'\n", path, name, a, b);
         ++n;
     }
     for (i = 0; i < kspcore_confignode_node_count(was); ++i) {
         char full[300];
         snprintf(full, sizeof full, "%s/%s", path, kspcore_confignode_name(kspcore_confignode_child_at(was, i)));
-        n += differences(kspcore_confignode_child_at(was, i), kspcore_confignode_child_at(now, i), full, allowed);
+        n += differences(kspcore_confignode_child_at(was, i), kspcore_confignode_child_at(now, i), full);
     }
     return n;
 }
@@ -393,8 +389,6 @@ static void write_orbit(FILE* f, const char* what, const kspcore_confignode* v) 
 }
 
 static void vessels(void) {
-    /* what may change in a craft nobody touches: nothing */
-    static const char* const none[] = {NULL};
     kspcore_confignode *base, *now;
     const kspcore_confignode* v;
     char path[1024];
@@ -413,7 +407,7 @@ static void vessels(void) {
     CHECK(strcmp(text_of(flight_state(base), "activeVessel"), text_of(flight_state(now), "activeVessel")) == 0);
     for (i = 0; i < COPIES + 2; ++i) {
         const kspcore_confignode* was = child(flight_state(base), "VESSEL", i);
-        bad += differences(was, child(flight_state(now), "VESSEL", i), text_of(was, "name"), none);
+        bad += differences(was, child(flight_state(now), "VESSEL", i), text_of(was, "name"));
     }
     CHECK(kspcore_confignode_get_node(flight_state(now), "VESSEL", COPIES + 2) == NULL);
     CHECK(bad == 0);
@@ -436,9 +430,9 @@ static void vessels(void) {
     CHECK(number(child(v, "ORBIT", 0), "REF") == KERBIN);
     for (i = 0; i < COPIES; ++i) {
         const kspcore_confignode* was = vessel_node(base, (int32_t)copies[i].id, NULL);
-        if (i != FALLER && i != LEAVER) bad += differences(was, vessel_node(now, (int32_t)copies[i].id, NULL), copies[i].name, none);
+        if (i != FALLER && i != LEAVER) bad += differences(was, vessel_node(now, (int32_t)copies[i].id, NULL), copies[i].name);
     }
-    bad += differences(vessel_node(base, (int32_t)rock_id, NULL), vessel_node(now, (int32_t)rock_id, NULL), "asteroid", none);
+    bad += differences(vessel_node(base, (int32_t)rock_id, NULL), vessel_node(now, (int32_t)rock_id, NULL), "asteroid");
     CHECK(bad == 0);
     snprintf(path, sizeof path, "%s/leaver.tsv", out_dir);
     CHECK((f = fopen(path, "w")) != NULL);
