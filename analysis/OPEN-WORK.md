@@ -5,7 +5,7 @@ Base: branch `int13` (`463fbf5b`), which is main plus three finished packages. N
 
 Sizes: **S** a few days of one agent or less, **M** one full package, **L** several packages. They are judgements, not measurements.
 
-Needs: **none** = only the repository; **game** = the game's data on this PC (`decompiled/KSP-dev`, which agents may not read); **capture** =
+Needs: **none** = only the repository; **game** = the game's data on this PC (agents: only through this repository's scripts, from the unmodded install, read only; never by opening files under `decompiled/KSP-dev`); **capture** =
 a recording from the running game; **Unreal** = a run in Unreal (on hold since the PC stops of 2026-12-23/24); **user** = a decision by the user.
 
 Branches with waiting Unreal work, none of it in main: `uenext` (part window switches, mission screen, plumes in their own render pass, scene
@@ -47,7 +47,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 27 | Own craft shadows on water, view from under water, KSC grass colour, clouds (not checked) | WP-UE-11 / 12 | terrain and ocean materials | M | Unreal | nothing |
 | 28 | Flight autosave is off: turning it on changes the flown state, cause not found | WP-46c | `KSPCORE_CMD_FLIGHT_AUTOSAVE` | S | none | WP-FIX-14 |
 | 29 | A new kerbal cannot be generated in a mission; missions start only on the launch pad | WP-54 | `mission_host.cpp` | S | game (name lists) | nothing |
-| 30 | Facility upgrade costs, reputation curves, new applicants' names and site names are missing unless a tool has been run on this PC and its output loaded | WP-36 / 46 | `ue5/Tools/extract_career.py` (never run against the game) | S | game | nothing |
+| 30 | Facility upgrade costs, reputation curves, new applicants' names and site names are missing unless a tool has been run on this PC and its output loaded | WP-36 / 46 | `ue5/Tools/extract_career.py` (run on this PC 2026-12-24, output in the gitignored `ue5/GameAssets/career/`; `capi.career_real` passes with it) | S | game | nothing |
 | 31 | Part upgrades in R&D | WP-06 / 35 | `PartUpgradeManager` not ported (stock use not checked) | S | none | nothing |
 | 32 | Other languages than English and their fonts | WP-51 | `FontLoader`, `Language*`; dictionaries not in the mirror | M | game | nothing |
 | 33 | Gamepad and joystick axes, typing through the game's input layer | WP-UE-08 | `KspInputDevice` | S | game (InputManager asset) | nothing |
