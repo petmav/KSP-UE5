@@ -3,14 +3,15 @@
  * Two legs: the Kerbal X from the pad to orbit by the pilot of kerbalx_pilot.h (engines on, a coast, an orbit on rails, dropped stages), and
  * the rover Bug-E Buggy driving on the runway, braking and standing there (landed, loaded; then landed on rails).
  *
- * mode plain      no save; writes the trace: per frame one hash of the world (times, bodies, sun, camera, HUD, model nodes), one of the events and
- *                 one per vessel (state, pose and every part's pose and heat).
+ * mode plain      the flight autosave off, no save; writes the trace: per frame one hash of the world (times, bodies, sun, camera, HUD, model
+ *                 nodes), one of the events and one per vessel (state, pose and every part's pose and heat).
  *                 At the end of a leg the game is written to a file; its text goes into the trace too.
  * mode saves      DECLUTTER_KSC off, a save every 97 (37 on the runway) frames, in turn kspcore_game_save, kspcore_game_quicksave, the quicksave
  *                 command inside the frame, and the flight autosave on: every value of every frame is the one of the plain run, and so is every
  *                 line of the file at the end but the game's Seed (drawn from the clock when the game is made).
- * mode autosave   the game's defaults with the flight autosave on. KSP's own save marks landed debris at the KSC and Vessel.Update removes it once it
- *                 is unloaded (FlightState.cs:57-67, Vessel.cs:3003): only such vessels may be missing, everything else is the same.
+ * mode autosave   the game's defaults, which have the flight autosave on (this mode guards that). KSP's own save marks landed debris at the
+ *                 KSC and Vessel.Update removes it once it is unloaded (FlightState.cs:57-67, Vessel.cs:3003): only such vessels may be
+ *                 missing, everything else is the same.
  *
  * argv: 1 game_root  2 data_dir  3 reduced_model_dir  4 saves_dir  5 ships dir  6 mode  7 trace file (written by plain, read by the others)
  */
@@ -428,7 +429,7 @@ static kspcore_sim* start(const char* save, const char* ships, const char* craft
     CHECK(kspcore_settings_set("DECLUTTER_KSC", mode == MODE_SAVES ? "False" : "True") == 1);
     /* else a quicksave while the ship moves over the ground or falls is refused (QuickSaveLoad.cs:229) */
     if (mode == MODE_SAVES) CHECK(kspcore_settings_set("CAN_ALWAYS_QUICKSAVE", "True") == 1);
-    if (mode != MODE_PLAIN) command(sim, KSPCORE_CMD_FLIGHT_AUTOSAVE, 1);
+    if (mode != MODE_AUTOSAVE) command(sim, KSPCORE_CMD_FLIGHT_AUTOSAVE, mode == MODE_SAVES); /* mode autosave says nothing: on is the default */
     if (failures) printf("last error: %s\n", kspcore_last_error());
     return sim;
 }

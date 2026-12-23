@@ -18,10 +18,10 @@
 #include <utility>
 #include <vector>
 
-#include "engine_thrust_transforms.hpp"
 #include "flight_frame.hpp"
 #include "rails_vessels.hpp"
 #include "host_internal.hpp"
+#include "part_transforms.hpp"
 #include "eva_host.hpp"
 #include "mission_host.hpp"
 #include "career_host.hpp"
@@ -221,66 +221,6 @@ struct FrameStagingHost final : FlightStagingHost {
 };
 
 // ---- engine models (host glue: the model reader's answer to Part.FindModelTransforms) -----------------------------------------------
-// The part-space thrust transforms of the staged stock engines (core/data/engine_thrust_transforms.json, WP-17b: extracted from the
-// game's own .mu files by tools/wp17/mu_transforms.py). The shell's model reader (WP-UE-05) replaces this with the .mu node tree later.
-struct EngineModels {
-    wp17b::EngineThrustTransforms data;
-    explicit EngineModels(const std::string& jsonPath) : data(wp17b::EngineThrustTransforms::Load(jsonPath)) {}
-    std::vector<PartTransform> Local(const Part& part, const std::string& transformName) const {
-        std::vector<PartTransform> out;
-        if (part.partInfo == nullptr) return out;
-        const auto it = data.Parts().find(part.partInfo->name);
-        if (it == data.Parts().end()) return out;
-        for (const auto& t : it->second.transforms) {
-            if (t.name != transformName) continue;
-            PartTransform l;
-            l.position = t.partSpacePosition;
-            l.rotation = wp17b::EngineThrustTransforms::ChainRotation(t);
-            out.push_back(l);
-        }
-        return out;
-    }
-    std::vector<ModelTransformChain> Chains(const Part& part, const std::string& name) const {
-        std::vector<ModelTransformChain> out;
-        if (part.partInfo == nullptr) return out;
-        const auto it = data.Parts().find(part.partInfo->name);
-        if (it == data.Parts().end()) return out;
-        for (const auto& t : it->second.transforms) {
-            ModelTransformChain c;
-            for (size_t i = 0; i < t.chainNames.size(); ++i) {
-                ModelTransformNode n;
-                n.name = t.chainNames[i];
-                n.localPosition = t.chainPositions[i];
-                n.localRotation = t.chainRotations[i];
-                n.localScale = t.chainScales[i];
-                c.push_back(n);
-                if (n.name != name) continue;
-                bool seen = false;
-                for (const ModelTransformChain& o : out) seen = seen || (o.size() == c.size() && ChainIsAncestorOrSelf(o, c));
-                if (!seen) out.push_back(c);
-            }
-        }
-        return out;
-    }
-    void Install(PartModuleForces& forces) {
-        ModuleEngines::findModelTransforms = [this](Part& p, const std::string& name) {
-            std::vector<PartTransform> w;
-            for (const PartTransform& l : Local(p, name)) w.push_back(ChildTransform(p.partTransform, l));
-            return w;
-        };
-        forces.hooks.engineThrustTransforms = [this](Part& p, const ModuleEngines& e) { return Local(p, e.Get<std::string>("thrustVectorTransformName")); };
-        const ModelTransformChains chains = [this](Part& p, const std::string& name) { return Chains(p, name); };
-        forces.hooks.modelTransformChains = chains;
-        ModuleGimbal::findModelTransforms = GimbalFindModelTransformsHook(chains);
-        ModuleGimbal::isThrustTransformInChildren = ThrustBelowGimbalHook(chains);
-    }
-    ~EngineModels() {
-        ModuleEngines::findModelTransforms = nullptr;
-        ModuleGimbal::findModelTransforms = nullptr;
-        ModuleGimbal::isThrustTransformInChildren = nullptr;
-    }
-};
-
 // The reduced .mu files of the stock engines behind MuPartColliders (WP-mucol): used for a part whose .mu in the game root is a
 // zero-byte stub (the repository's GameData mirror). A real game root reads the .mu itself. Origin: reduced_model_dir/
 // mucollider_reference.json (the sha256 of every original is in that file).
@@ -538,7 +478,7 @@ struct GameHost::Impl : MissionHostScene {
     std::unique_ptr<KSP::UI::Screens::MissionRecoveryDialog> recovery;
     std::shared_ptr<Coroutine> autoSave;
     Enumerator FlightAutoSave();
-    bool autoSaveOn = false;  // KSPCORE_CMD_FLIGHT_AUTOSAVE
+    bool autoSaveOn = true;  // KSPCORE_CMD_FLIGHT_AUTOSAVE switches it off (WP-FIX-20: on by default, as in KSP)
     void CareerCommand(const kspcore_command& c);
     void UpdateCareerDialogs();
     void EndScene();
@@ -588,7 +528,7 @@ struct GameHost::Impl::Flight {
     PhysicsBubbleOptions bubbleOptions;
     std::unique_ptr<PhysicsBubble> bubble;
     std::unique_ptr<OrbitPhysicsManager> opm;
-    std::unique_ptr<EngineModels> engines;
+    std::unique_ptr<PartTransforms> transforms;         // WP-FIX-20: thrust, gimbal, RCS and intake transforms of the parts
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
     std::unique_ptr<MovingColliders> movers;            // WP-FIX-17: the colliders that ride on them
     std::unique_ptr<FxHost> fxHost;                         // WP-UE-16b: effects (before `models` in destruction order)
@@ -954,6 +894,7 @@ GameHost::Impl::Flight::~Flight() {
     eva.reset();  // after the kerbals' parts, before the bubble
     movers.reset();
     wheels.reset();
+    transforms.reset();  // reads the models
     models.reset();
     kscHost.reset();
     if (bubble && terrainBody != nullptr) bubble->Contacts().DropTerrain(*terrainBody);
@@ -978,7 +919,6 @@ GameHost::Impl::Flight::~Flight() {
     FlightInputHandler::fetch = nullptr;
     FlightInputHandler::state = FlightCtrlState();
     HighLogic::LoadedSceneIsFlight = false;
-    engines.reset();
     bubble.reset();
     world.reset();
     TimeWarp::fetch = nullptr;
@@ -1066,13 +1006,12 @@ void GameHost::Impl::Flight::Compose() {
     // the rotating frame of the home body: a launch assembles the ship in it; a resumed flight leaves it in Awake
     SetHomeReferenceFrame(im.sys->Bodies(), kerbin, true);
     im.planetarium.UpdateCBs();
-    // the engines with their real thrust transforms (WP-17b data)
-    engines = std::make_unique<EngineModels>(cfg.dataDir + "/engine_thrust_transforms.json");
-    engines->Install(bubble->ModuleForces());
     // WP-UE-10: the parts' models. Before any part is instantiated: the modules look their transforms up from OnAwake on
     models = std::make_unique<PartModelHost>(
         [](const Part& p) { return p.partInfo != nullptr ? GameProcess::Prototype(GameProcess::ModelId(p.partInfo->name)) : nullptr; }, bubble.get());
     models->Install();
+    transforms = std::make_unique<PartTransforms>(cfg.dataDir + "/engine_thrust_transforms.json", *models);
+    transforms->Install(bubble->ModuleForces());
     // Part.FindModelTransform for the docking and grapple nodes (ModuleDockingNode.cs:311, ModuleGrappleNode.cs): the world pose of a transform of the
     // part's model, at its current local transforms; no model or no such transform: null
     DockingEnvironment::modelTransformPose = [this](Part& p, const std::string& name) -> std::optional<DockPose> {
