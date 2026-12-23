@@ -7,3 +7,4 @@
 - [Shared misreading](project_shared_misreading.md) — port and Python reference can be wrong together where Unity acts without code
 - [Host seams unset](project_host_seams_unset.md) — hosted flight wrong but unit gates pass: look for hooks the host never sets; write test saves like CreateVesselNode
 - [Delayed calls, destroyed vessels](project_delayed_calls_and_destroyed.md) — queues no host plays, stale Vessel*, traps of edited test saves (clamps, ids)
+- [What a save does to a flight](project_save_side_effects.md) — only the debris rule changes state; freed snapshots need AddressSanitizer in WSL; touch copied sources
