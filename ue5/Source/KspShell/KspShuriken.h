@@ -205,9 +205,6 @@ public:
 	void Restart();
 	void Step(const FKspShurikenStep& In);
 
-	/** Moves every world space particle (FloatingOrigin.setOffset, FloatingOrigin.cs:219-285), body-relative UE cm. */
-	void Shift(const FVector& Delta, const FVector& PartVelocity, double ShiftSeconds, bool bDrag);
-
 	/** World position of a particle, body-relative UE cm. */
 	FVector PositionOf(const FKspShurikenParticle& P, const FKspShurikenStep& In) const;
 	/** Current width and height, Unity metres with the system's scale. */

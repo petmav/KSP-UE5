@@ -682,22 +682,6 @@ void FKspShurikenSystem::Restart()
 	Accumulator = 0.0f;
 }
 
-void FKspShurikenSystem::Shift(const FVector& Delta, const FVector& PartVelocity, double ShiftSeconds, bool bDrag)
-{
-	if (!Def || !Def->bWorldSpace)
-	{
-		return;
-	}
-	for (FKspShurikenParticle& P : Particles)
-	{
-		P.Position += Delta;
-		if (bDrag)
-		{
-			P.Position -= PartVelocity * (double(Random.FRand()) * ShiftSeconds);
-		}
-	}
-}
-
 FVector FKspShurikenSystem::PositionOf(const FKspShurikenParticle& P, const FKspShurikenStep& In) const
 {
 	return Def->bWorldSpace ? P.Position : In.Location + In.Rotation.RotateVector(FKspAxis::PositionToUe(P.Position * In.Scale));

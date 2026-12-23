@@ -292,7 +292,6 @@ void UKspEffectsView::Spawn(FKspPlume& Plume, const FKspEffectsFrame& Frame)
 		P.Position = E.TransformPosition(FKspAxis::PositionToUe(Position)) + Frame.Origin;
 		P.Velocity = E.TransformVectorNoScale(FKspAxis::PositionToUe(Velocity)) + FKspAxis::PositionToUe(M.WorldVelocity);
 		P.Force = E.TransformVectorNoScale(FKspAxis::PositionToUe(Force));
-		P.Drag = R.FRand();
 	}
 	else
 	{
@@ -330,9 +329,11 @@ void UKspEffectsView::Simulate(FKspPlume& Plume, const FKspEffectsFrame& Frame, 
 		}
 		P.Velocity += P.Force * Dt;
 		P.Position += P.Velocity * Dt;
-		if (bWorld)
+		if (bWorld && !FrameVelocity.IsZero())
 		{
-			P.Position += (FrameVelocity - PartVelocity * P.Drag) * (FrameVelocity.IsZero() ? 0.0f : Dt);
+			// EffectBehaviour.cs:83-118: every shift moves these particles with the bodies, which leaves them where they are over the ground,
+			// and back by a random share of the part's motion in that tick
+			P.Position -= PartVelocity * (double(Plume.Random.FRand()) * Dt);
 		}
 		P.Rotation += Spin * Dt;
 	}

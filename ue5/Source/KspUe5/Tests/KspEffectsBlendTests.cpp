@@ -344,6 +344,65 @@ bool FKspEffectsBlendTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+	/** For every prefab that leaves a trail: how many particles live, where, how large, old and opaque they are, and what hides them. */
+	void Tell(FAutomationTestBase& Test, const UKspEffectsView& Effects, int32 Frame, const FKspFxReference::FCamera& Camera, const TArray<float>& Depth)
+	{
+		struct FSum
+		{
+			int32 Systems = 0, Emitting = 0, Rendered = 0, Count = 0, InView = 0, Hud = 0, Hidden = 0;
+			double Behind = 0, Farthest = 0, Size = 0, Age = 0, Oldest = 0, Alpha = 0, MostAlpha = 0;
+			FLinearColor Tint;
+		};
+		TMap<FString, FSum> Sums;
+		const double TanV = FMath::Tan(FMath::DegreesToRadians(Camera.VerticalFov) * 0.5);
+		for (const TPair<uint64, FKspLegacySystem>& Pair : Effects.LegacySystems())
+		{
+			const FKspLegacySystem& S = Pair.Value;
+			if (!S.Def || !S.Def->bSystem || !S.Def->bWorldSpace)
+			{
+				continue;
+			}
+			FSum& Sum = Sums.FindOrAdd(S.Def->Prefab);
+			++Sum.Systems;
+			Sum.Emitting += S.bEmitting ? 1 : 0;
+			Sum.Rendered += S.bRendererOn ? 1 : 0;
+			Sum.Tint = S.Tint;
+			const FVector Back = -S.Step.Velocity.GetSafeNormal();
+			for (const FKspShurikenParticle& P : S.Sim.Particles)
+			{
+				const FVector Offset = S.Sim.PositionOf(P, S.Step) - S.Step.Location;
+				const double Behind = (Offset | Back) / 100.0, Alpha = FMath::Min(1.0, 2.0 * S.Sim.ColorOf(P).A * S.Tint.A);
+				++Sum.Count;
+				Sum.Behind += Behind;
+				Sum.Farthest = FMath::Max(Sum.Farthest, Behind);
+				Sum.Size += S.Sim.SizeOf(P, S.Step.Scale).X;
+				Sum.Age += P.Age;
+				Sum.Oldest = FMath::Max(Sum.Oldest, double(P.Age));
+				Sum.Alpha += Alpha;
+				Sum.MostAlpha = FMath::Max(Sum.MostAlpha, Alpha);
+				const FVector View = Camera.Rotation.UnrotateVector(S.Location + Offset - Camera.Location);
+				const double X = 0.5 * Camera.Width * (1.0 + View.Y / (View.X * TanV * Camera.Width / Camera.Height)), Y = 0.5 * Camera.Height * (1.0 - View.Z / (View.X * TanV));
+				if (View.X > 10.0 && X >= 0.0 && X < Camera.Width && Y >= 0.0 && Y < Camera.Height)
+				{
+					++Sum.InView;
+					Sum.Hidden += Depth[int32(Y) * Camera.Width + int32(X)] < View.X ? 1 : 0;
+					Sum.Hud += Y > 530.0 && X > 470.0 && X < 810.0 ? 1 : 0;   // the toolbar and the navball of the flight HUD
+				}
+			}
+		}
+		for (const TPair<FString, FSum>& Pair : Sums)
+		{
+			const FSum& S = Pair.Value;
+			const double N = FMath::Max(1, S.Count);
+			Test.AddInfo(FString::Printf(TEXT("frame %d: %s: %d emitters (%d emitting, %d with the renderer on), %d particles, behind the emitter %.0f m mean / %.0f m most, ")
+				TEXT("size %.1f m, age %.2f s mean / %.2f s most, alpha before the texture %.3f mean / %.3f most, tint alpha %.2f; centres in the picture %d, of them behind something solid %d, behind the HUD %d"),
+				Frame, *Pair.Key, S.Systems, S.Emitting, S.Rendered, S.Count, S.Behind / N, S.Farthest, S.Size / N, S.Age / N, S.Oldest, S.Alpha / N, S.MostAlpha, S.Tint.A, S.InView, S.Hidden, S.Hud));
+		}
+	}
+}
+
 /**
  * The stock Kerbal X on its way up with the game's parts: at three frames the picture with its particles against the reference drawn by the
  * CPU over the picture without them. Local only.
@@ -424,7 +483,7 @@ bool FKspEffectsClimbTest::RunTest(const FString& Parameters)
 			SetLook(Shell[0], Shell[1]);
 			Drawn->Set(1, ECVF_SetByCode);
 		};
-		for (const int32 At : { 330, 900, 2300 })
+		for (const int32 At : { 330, 810, 900, 2300 })
 		{
 			while (Frame < At && Subsystem->GetSim())
 			{
@@ -499,6 +558,7 @@ bool FKspEffectsClimbTest::RunTest(const FString& Parameters)
 			};
 			AddInfo(FString::Printf(TEXT("frame %d: altitude %.0f m, %d particles in %d systems, %lld fragments"), At, Subsystem->GetSim()->ActiveVessel()->Altitude,
 				List.Quads.Num(), List.Batches.Num(), Want.Fragments));
+			Tell(*this, *Effects, At, Camera, Depth);
 			for (const FKspFxBatch& B : List.Batches)
 			{
 				AddInfo(FString::Printf(TEXT("frame %d:   queue %d, blend %d, %d particles, tint %s, %.1f m from the camera"), At, B.Queue, int32(B.Blend), B.Num,
@@ -536,6 +596,17 @@ bool FKspEffectsClimbTest::RunTest(const FString& Parameters)
 				Contrast[0] / FMath::Max(1, Trail), Trail));
 			TestTrue(FString::Printf(TEXT("frame %d: there is a trail"), At), Trail > 100);
 			TestTrue(FString::Printf(TEXT("frame %d: the trail is easier to see than the game's"), At), Contrast[1] > 1.5 * Contrast[0]);
+			// the whole trail from 500 m farther back, the view direction unchanged (the billboards face it)
+			if (At == 810 || At == 900)
+			{
+				Shot.Look(Eye - View.Rotation.GetForwardVector() * 50000.0 - View.Rotation.GetUpVector() * 12000.0, View.Rotation, View.VerticalFov);
+				Picture(0, TEXT("_far_none.png"));
+				Picture(1, TEXT("_far_shown.png"));
+				SetLook(1.0f, 1.0f);
+				Picture(1, TEXT("_far_game.png"));
+				SetLook(Shell[0], Shell[1]);
+				Shot.Look(Eye, View.Rotation, View.VerticalFov);
+			}
 			// for the record: what Unreal's translucency makes of the same list, and the two ways around it that were weighed (ue5/STATUS.md)
 			for (const TPair<FKspFxReference::EMode, const TCHAR*>& Model : TArray<TPair<FKspFxReference::EMode, const TCHAR*>>{
 				{ FKspFxReference::EMode::LinearLight, TEXT("model: blended as light before the tone curve") },

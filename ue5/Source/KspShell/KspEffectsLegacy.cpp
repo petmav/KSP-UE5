@@ -30,16 +30,6 @@ namespace
 	{
 		return !System.Def->bLooping && System.Sim.Time >= System.Def->Duration && System.Sim.Particles.IsEmpty();
 	}
-
-	int32 GroupCount(const FString& Groups)
-	{
-		int32 Commas = 0;
-		for (const TCHAR C : Groups)
-		{
-			Commas += C == TEXT(',') ? 1 : 0;
-		}
-		return Groups.IsEmpty() ? 0 : Commas + 1;
-	}
 }
 
 bool UKspEffectsView::LoadLibrary()
@@ -203,7 +193,6 @@ void UKspEffectsView::UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const F
 			}
 			System->bEmitting = bEmit;
 			System->Plays = Row.Plays;
-			System->GroupShifts = GroupCount(Row.Groups);
 			FKspShurikenStep& Step = System->Step;
 			Step.bSizes = (Row.Flags & KspFxLegacyFlag::SizesWritten) != 0;
 			Step.SizeMin = Row.StartSizeMin;
@@ -265,7 +254,6 @@ void UKspEffectsView::UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const F
 			System->Sim.Restart();
 		}
 		System->bEmitting = bEmit || (bRestart && bShown);
-		System->GroupShifts = 1;   // EffectBehaviour.OffsetParticles (EffectBehaviour.cs:42)
 		FKspShurikenStep& Step = System->Step;
 		const bool bResolved = (Row.Flags & KspFxEmitterFlag::Resolved) != 0;
 		const bool bBurst = (Row.Flags & KspFxEmitterFlag::Burst) != 0;
@@ -323,16 +311,10 @@ void UKspEffectsView::RunSystem(FKspLegacySystem& System, const FKspEffectsFrame
 	Step.Dt = Frame.bPaused ? 0.0f : Frame.Dt;
 	Step.bEmit = System.bEmitting;
 
-	// FloatingOrigin.setOffset moves the game's world (FloatingOrigin.cs:181) and with it the particles, which keeps them in place
-	// relative to the body; every list it walks then applies to them. A part's fx groups (FloatingOrigin.cs:219-241, once per group,
-	// with velocity x Random.value x deltaTime) or EffectBehaviour.OffsetParticles (:246), and the systems FXPrefab registered
-	// (FloatingOrigin.cs:251-275) once more: each shift beyond the first leaves the particle that much behind.
-	if (!Frame.bPaused && Fx.ShiftSeconds > 0.0)
-	{
-		const int32 Shifts = System.GroupShifts + (Def.bFxPrefab ? 1 : 0);
-		const FVector Delta = Shifts > 0 ? -double(Shifts - 1) * Fx.WorldShift : Fx.WorldShift;
-		System.Sim.Shift(Delta, PartVelocity, Fx.ShiftSeconds * FMath::Max(1, System.GroupShifts), System.GroupShifts > 0);
-	}
+	// Positions are relative to the body, so the game's origin shifts do not show: FloatingOrigin.setOffset moves the bodies and, for a system
+	// that FXPrefab registered (every fx_smokeTrail_*), the particles by the same amount (FloatingOrigin.cs:251-275). Its loop over the parts'
+	// fx groups (:219-241) and EffectBehaviour.OffsetParticles (EffectBehaviour.cs:46-82) change a copy of the particle, a struct, and never
+	// store it: they move nothing.
 	System.Sim.Step(Step);
 	System.LastLocation = Step.Location;
 	System.bHasLast = true;

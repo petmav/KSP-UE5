@@ -40,8 +40,6 @@ struct FKspParticle
 	/** Acceleration, same frame as Velocity. */
 	FVector Force = FVector::ZeroVector;
 	float Age = 0.0f, Life = 1.0f, Size = 0.0f, Rotation = 0.0f;
-	/** World space: the share of the part's velocity this particle falls behind by (EffectBehaviour.cs:42). */
-	float Drag = 0.0f;
 };
 
 /** One emitter of core's view and the particles the shell draws for it. */
@@ -101,8 +99,6 @@ struct FKspLegacySystem
 	/** SmokeTrailControl / FXFadeByPressure: the renderer is disabled above the atmosphere. */
 	bool bRendererOn = true;
 	uint32 Plays = 0;
-	/** How often FloatingOrigin.setOffset moves this system's particles per call: its fx groups and FXPrefab's registration. */
-	int32 GroupShifts = 0;
 	/** The step of the last frame the system ran: positions and sizes are read with it. */
 	FKspShurikenStep Step;
 	/** Light.intensity and Light.enabled as last applied. */
