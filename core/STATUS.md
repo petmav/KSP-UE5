@@ -10019,3 +10019,34 @@ The snapshot's `thermal_glow` and `highlight[4]` were "reserved: zero". They are
   segfault; all four passed when run again (the staged Kerbal X case of shard 3 also 4 of 4 alone).
 - After merging `origin/main` `15d0d4f4` (core/build deleted first): 82 of 82 ctest; `-rs=11` and `-rs=27`: 1,241 cases /
   1,774,427 assertions each, all pass; parity hash unchanged.
+
+## WP-58a: debug console and Alt+F12 cheats, core side (branch `wp58a`)
+
+`include/kspcore/kspcore_debug.h` (additions only, `KSPCORE_ABI_VERSION` stays 2): one line in, a status and a text out
+(`kspcore_console_execute`), the command list with help (`kspcore_console_commands`), the switches as bits (`kspcore_cheats`). The
+work is in `src/host/debug_host.cpp`; `game_host.cpp` has a few calls. A leading "/" is optional.
+
+- Stock commands of `ConsoleCommands.cs` with their help texts and messages: help, time, comment, info, stacktrace (the log it reads
+  is not ported: "unavailable"), vessels, switch, waypoint, ksc, funds, science, reputation, rendezvous, targetv, b4d455,
+  settingsload, settingssave.
+- Alt+F12 screens as commands of our own syntax: cheat, setorbit, setrendezvous, setposition, easeoff, hackgravity, addfunds,
+  addscience, addreputation, maxtech, maxfacilities, maxxp, maxprogress, earlyprogress, fixparts.
+- Read only: vesselmass, flightinfo, deltav, thermal, aero.
+
+**Behaviour change with every cheat off.** `Part`'s temperature, pressure and g limits (`Part.cs:4194-4265`) were not ported; they
+are now, because `IgnoreMaxTemperature` and `NoCrashDamage` switch them off. A part over its temperature limit explodes, and with the
+difficulty options "part pressure limits" / "g-force limits" on, over pressure or g too. It is its own commit, so it can be reverted.
+`Part.cs:3815` (unbreakable joints) is wired. Every other reader of `CheatOptions` that has a ported counterpart already asked.
+
+Deviations from KSP: the command syntax of the Alt+F12 functions is ours (KSP has buttons); "/" is optional.
+
+Not done:
+
+- Career cheats answer "not available" in flight: on main the career scenario modules live in the space center and tracking station
+  only (branch `wp46b` brings them into flight). `waypoint` / `ksc` answer the same where the custom waypoint scenario does not exist.
+- No code to wire, the reader is not ported: `ModuleRobotArmScanner.cs:529`, `ModuleComet.cs:499` (fragmentation),
+  `Vessel.cs:2474` (`PauseOnVesselUnpack`, an editor break). `BiomesVisible` and `MiddleMouseClickSetPosition` are the shell's.
+- Not ported: the physics screens' sliders and drag / thermal editing, the database, contract, kerbal, spawner, object thrower and
+  comet screens.
+- For the Unreal shell (not run: Unreal is on hold): a console that calls `kspcore_console_execute`, the biome overlay, the middle
+  click set position.
