@@ -32,10 +32,9 @@ def stack_capacity(root, part):
     raise SystemExit("no config of " + part)
 
 
-def expected(root):
+def expected_vab(root):
     out = []
     kit, lamp = "evaRepairKit", "groundLight1"
-    assert stack_capacity(root, kit) >= 2 and stack_capacity(root, lamp) >= 2
 
     def slots(tag, *content):
         for i, (name, count) in enumerate(content):
@@ -67,6 +66,25 @@ def expected(root):
     call("swap-save", 2)
     held("after-save")
     slots("reloaded", *full)
+    return out
+
+
+def expected(root):
+    out = []
+    kit, lamp = "evaRepairKit", "groundLight1"
+    assert stack_capacity(root, kit) >= 2 and stack_capacity(root, lamp) >= 2
+
+    def slots(tag, *content):
+        for i, (name, count) in enumerate(content):
+            out.append("slot\t%s\t%d\t%s\t%d" % (tag, i, name, count))
+
+    def call(tag, result, reason=0):
+        out.append("call\t%s\t%d\t%d" % (tag, result, reason))
+
+    def held(tag, name="-"):
+        out.append("held\t%s\t%s" % (tag, name))
+
+    out.extend(expected_vab(root))
     # EVA: two lamps, and no second one where the first stands
     call("lamp-a", 1)
     call("lamp-b", 1)
@@ -81,34 +99,39 @@ def expected(root):
     return out
 
 
+def state_records(out, tag, vessels, first, second):
+    out.append("vessels\t%s\t%d" % (tag, vessels))
+    for i, (name, count) in enumerate((first, second)):
+        out.append("slot\t%s\t%d\t%s\t%d" % (tag, i, name, count))
+
+
 def expected_stack(root):
-    """Two lamps in one slot of a kerbal, two repair kits in the other: each placement takes one lamp (own behaviour, STATUS.md), each
-    retrieval puts one into the first free slot, and neither a save nor a refused press changes a count."""
-    out = []
-    kit, lamp = "evaRepairKit", "groundLight1"
+    """Two lamps in one slot of a kerbal: each placement takes one lamp (own behaviour, STATUS.md), each retrieval puts one into the
+    first free slot, and no save changes a count."""
+    lamp, none = "groundLight1", ("-", 0)
     assert stack_capacity(root, lamp) >= 2
-
-    def state(tag, vessels, first, second=(kit, 2)):
-        out.append("vessels\t%s\t%d" % (tag, vessels))
-        for i, (name, count) in enumerate((first, second)):
-            out.append("slot\t%s\t%d\t%s\t%d" % (tag, i, name, count))
-
-    out.append("call\tlamps\t1\t0")
-    out.append("call\tkits\t1\t0")
-    state("start", 0, (lamp, 2))
-    state("first-placed", 1, (lamp, 1))
-    state("first-loaded", 1, (lamp, 1))
+    out = expected_vab(root) + ["call\tlamps\t1\t0"]
+    state_records(out, "start", 0, (lamp, 2), none)
+    state_records(out, "first-placed", 1, (lamp, 1), none)
+    state_records(out, "first-loaded", 1, (lamp, 1), none)
     out.append("still-placing\t0")
     out.append("call\treturn\t1\t0")
-    state("emptied", 1, (lamp, 1))
-    state("second-placed", 2, ("-", 0))
-    state("second-loaded", 2, ("-", 0))
-    state("one-back", 1, (lamp, 1))
-    state("one-back-loaded", 1, (lamp, 1))
-    state("full", 1, (lamp, 1))
-    out.append("call\tkits-away\t1\t0")
-    state("both-back", 0, (lamp, 1), (lamp, 1))
-    state("both-back-loaded", 0, (lamp, 1), (lamp, 1))
+    state_records(out, "emptied", 1, (lamp, 1), none)
+    state_records(out, "second-placed", 2, none, none)
+    state_records(out, "second-loaded", 2, none, none)
+    state_records(out, "one-back", 1, (lamp, 1), none)
+    state_records(out, "one-back-loaded", 1, (lamp, 1), none)
+    state_records(out, "both-back", 0, (lamp, 1), (lamp, 1))
+    state_records(out, "both-back-loaded", 0, (lamp, 1), (lamp, 1))
+    return out
+
+
+def expected_refused(root):
+    """A retrieval pressed after the last free slot was taken does nothing: the lamp stays out."""
+    kit = "evaRepairKit"
+    out = expected_vab(root) + ["call\tlamps\t1\t0", "call\tkits\t1\t0"]
+    state_records(out, "placed", 1, ("-", 0), (kit, 2))
+    state_records(out, "full", 1, (kit, 1), (kit, 1))
     return out
 
 
@@ -188,6 +211,7 @@ def main():
     bad = total = 0
     runs = [("main", expected(a.root), []),
             ("stack", expected_stack(a.root), ["stack"]),
+            ("refused", expected_refused(a.root), ["refused"]),
             ("pilot", expected_repairs(False), ["Jebediah Kerman"]),
             ("engineer", expected_repairs(True), ["Bill Kerman"])]
     for label, want, extra in runs:
