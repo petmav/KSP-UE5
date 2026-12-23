@@ -1004,7 +1004,7 @@ debris icons, the counts 1 / 1 and 0, the debris line only under the pointer. `M
 `PhysProf-S`) from briefing to the end dialog.
 
 Not from KSP (the art and prefab values are not extracted): the part window's and the mission panels' looks and places, the message areas'
-places. KSP's screen messages may also fade by a gradient of the prefab (`ScreenMessages.useLifetimeGradient`): not ported, a message
+places. The slider is Slate's plain line (KSP's fills up to the handle): the part window's slider art is not in `ue5/GameAssets`. KSP's screen messages may also fade by a gradient of the prefab (`ScreenMessages.useLifetimeGradient`): not ported, a message
 disappears at the end of its duration.
 
 Gaps in the C ABI, not guessed around:

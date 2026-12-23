@@ -1048,7 +1048,7 @@ namespace KspFlightScreen
 	}
 }
 
-// The window of a real engine: title, the thrust limiter moved by the mouse, a switch, a shortened resource name.
+// The window of a real engine: title, the thrust limiter moved by the mouse, the RCS switch, a shortened resource name.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspPartControlsTest, "KspUe5.FlightScreen.PartControls",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FKspPartControlsTest::RunTest(const FString& Parameters)
@@ -1074,7 +1074,7 @@ bool FKspPartControlsTest::RunTest(const FString& Parameters)
 				Engine = Engine ? Engine : Part.Id;
 				Module = Part.Id == Engine ? Limiter->ModuleIndex : Module;
 			}
-			if (const FKspPartWindowItem* Toggle = FindControl(Items, nullptr, KspPartControl::Toggle))
+			if (const FKspPartWindowItem* Toggle = FindControl(Items, TEXT("rcsEnabled"), KspPartControl::Toggle))
 			{
 				if (!Switched)
 				{
@@ -1147,8 +1147,14 @@ bool FKspPartControlsTest::RunTest(const FString& Parameters)
 			};
 			FString First, Text;
 			const double Was = State(First);
-			// KSP's switches show their control's texts (UIPartActionToggle.cs:44-62), not a boolean
-			TestTrue(FString::Printf(TEXT("the switch's text '%s' is not a boolean"), *First), !First.IsEmpty() && First != TEXT("True") && First != TEXT("False"));
+			// ModuleRCS.cs:50 names the two texts; UIPartActionToggle.cs:44-62 shows the one of the state
+			auto StateText = [](double On) { return FKspSceneFlow::Localize(On != 0.0 ? TEXT("#autoLOC_6001072") : TEXT("#autoLOC_6001071")); };
+			TestEqual(TEXT("the shown text before the first click"), [&]()
+			{
+				TMap<FName, FString> Now;
+				Texts(*Host.GetWindow(), Now);
+				return Now.FindRef(FName(*(TEXT("pw_value_") + SwitchKey)));
+			}(), StateText(Was));
 			for (int32 Click = 1; Click <= 2; ++Click)
 			{
 				const TSharedPtr<SWidget> Toggle = Host.GetWindow()->Control(FName(*(TEXT("toggle_") + SwitchKey)));
@@ -1162,7 +1168,9 @@ bool FKspPartControlsTest::RunTest(const FString& Parameters)
 				TestEqual(FString::Printf(TEXT("switch %s after %d clicks"), *SwitchKey, Click), Now, Click == 1 ? 1.0 - Was : Was);
 				W.Reset();
 				Texts(*Host.GetWindow(), W);
-				TestEqual(TEXT("the switch shows core's text"), W.FindRef(FName(*(TEXT("pw_value_") + SwitchKey))), Text);
+				const FString Shown = W.FindRef(FName(*(TEXT("pw_value_") + SwitchKey)));
+				TestEqual(TEXT("the switch shows core's text"), Shown, Text);
+				TestEqual(FString::Printf(TEXT("the shown text of state %g"), Now), Shown, StateText(Now));
 				TestEqual(TEXT("the text is the other one after one click"), Text == First, Click == 2);
 				if (Click == 1)
 				{
