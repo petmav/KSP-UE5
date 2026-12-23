@@ -37,6 +37,7 @@
 #include "ksp/host/editor_host.hpp"
 #include "ksp/host/fx_host.hpp"
 #include "ksp/host/part_model_host.hpp"
+#include "ksp/host/part_shading_host.hpp"
 #include "ksp/host/part_window.hpp"
 #include "ksp/host/scatter_stream.hpp"
 #include "ksp/input/flight_input_handler.hpp"
@@ -2345,6 +2346,7 @@ void GameHost::Impl::BuildSnapshot() {
                     ps.rotation[1] = p->partTransform.rotation.y;
                     ps.rotation[2] = p->partTransform.rotation.z;
                     ps.rotation[3] = p->partTransform.rotation.w;
+                    ShadePart(*p, v == FlightGlobals::ActiveVessel && !flight->MapShown(), ps);
                     parts.push_back(ps);
                     if (p->model) AddNodes(*p->model, ps.id);
                 }

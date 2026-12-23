@@ -249,6 +249,7 @@ add_library(kspcore STATIC
     parts/part_modules.cpp
     parts/part_fixed_update.cpp
     parts/part_resource_flow.cpp
+    parts/part_shading.cpp
     parts/part_variant.cpp
     parts/part_geometry_util.cpp
     parts/part_misc.cpp
@@ -434,6 +435,7 @@ add_library(kspcore STATIC
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
+    host/part_shading_host.cpp
     host/tracking_station_host.cpp
     host/part_window.cpp
     host/editor_pick.cpp

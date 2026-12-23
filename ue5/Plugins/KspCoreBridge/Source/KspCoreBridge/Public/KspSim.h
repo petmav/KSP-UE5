@@ -250,6 +250,11 @@ struct FKspPartState
 	uint32 Flags = 0;
 	FVector Position = FVector::ZeroVector;
 	FQuat Rotation = FQuat::Identity;
+	/** The colours of the part's renderers in the game's gamma space (kspcore_part_state, WP-UE-10d): _TemperatureColor, _RimColor ... */
+	FLinearColor TemperatureColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+	FLinearColor RimColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+	/** ... and _RimFalloff of the highlight (0: the material's own). */
+	float RimFalloff = 0.0f;
 };
 
 /**
