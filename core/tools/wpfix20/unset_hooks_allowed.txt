@@ -1,0 +1,249 @@
+# WP-FIX-20: the hooks of core/include that nothing in core/src fills, reviewed one by one (2026-12-24). Checked by unset_hooks.py (ctest tools.wpfix20_unset_hooks):
+# a new hook that the hosted game does not fill fails the test until it is filled or listed here, and a listed one that gets filled fails it until its line goes.
+#
+#   Scope::{names} | state | reason
+#
+#   gap      a player misses something; the reason starts with the size of the work: S (hours), M (a day or so), L (a package of its own)
+#   core     the fallback is the game's own answer: core takes it from its own classes, or stock KSP gives the same constant
+#   shell    the drawing side (Unreal) does it or has to: windows, sounds, icons, particles
+#   editor   a tool of the mission builder or of a developer that this build leaves out
+#   test     an observer or a stand-in that only tests set
+#   carrier  not a question to the surroundings: a queued call or a condition that an object carries
+#   nobody   nothing reads it in a hosted game
+#   branch   filled by a package that is open at this time (named in the reason); may be filled or not, remove the line after its merge
+
+FlightCameraEnvironment::{vesselTargetPosition, displaySpeed, displayVelocity, vesselTransform, referenceTransform, mainBody, eccentricity, PeA, radarAltitude, craftSize, partTransform, CoMOffset, partVessel, mainBodyAt, pause, uiShowing, mouseDoubleClick} | core | the camera reads the active vessel, its parts and FlightGlobals itself
+PlanetariumCameraEnvironment::{pause, inverseRotAngle, loadedSceneIsFlightOrTrackingStation} | core | core reads FlightDriver, Planetarium; the host runs the map in flight and tracking station only
+PlanetariumCameraEnvironment::{maneuverGizmoHasMouseFocus} | shell | the maneuver gizmo is drawn and picked by the shell
+CareerEnvironment::{worldFirstMessage, postMessage} | gap | S: progress and contracts: the message list (MessageSystem) is not hosted, so "world first" and strategy messages are dropped; the rewards themselves are paid
+CareerEnvironment::{upgradeEntryCost} | gap | S: the entry cost of a part upgrade is 0 (Funding.cs:156): buying one is free
+CareerEnvironment::{getHomeBody} | core | core takes the home world from FlightGlobals
+CareerEnvironment::{kerbalRefLockReason} | core | a kerbal in an inventory-less seat is asked through the crew; the text is the one of the general case
+FlightGlobals::Environment::{cameraPosition, startAndFocusVessel, checkReferenceFrame, savePersistent} | core | the active vessel, FlightDriver and GamePersistence are core's own; the frame check is OrbitPhysicsManager's
+CommNetVessel::{OnNetworkUpdate} | test | an observer (CommNetVessel.OnNetworkUpdate)
+CommNetEnvironment::{trackingStationLevel, bodyTransform, timeSinceLevelLoad, debugLog} | gap | M: the communication network is not run in the hosted flight (OPEN-WORK item 9): a probe never loses contact; set these with it
+ContractsEnvironment::{gameTime, newGuid, nowTicks, partModelPurchased} | core | Planetarium, a random guid, the clock and ResearchAndDevelopment are core's own
+ContractsEnvironment::{postMessage} | gap | S: the message list (MessageSystem) is not hosted: contract messages are dropped
+ContractsEnvironment::{biomeNameAt} | gap | L: biome maps are not read (no pixel data in the repository, no reader in core): "reach biome" contracts are never met
+ContractsEnvironment::{spawnPreBuiltShip} | gap | M: contracts that place a prepared vessel or station (PreBuiltContract) do not spawn it
+{highestPeakProvider} | gap | M: "highest peak" of a body is 0: the walk over the PQS mods is not written; the altitude band of some science contracts is lower
+SerenityContractEnvironment::{availableDeployedScienceExpParts, availableRobotArmScannerParts} | core | both lists come from the loaded parts
+TemplateEnvironment::{expungeKerbal, spawnRecoveryVessels, destroyUnownedVesselsWithPart} | gap | M: rescue and recovery contracts: accepting one spawns no stranded kerbal or vessel, so it cannot be met
+TemplateEnvironment::{partHasSeats} | core | crew capacity stands for the seats of the interior model
+WaypointManagerSeam::{addWaypoint, removeWaypoint, findWaypoint} | gap | M: contract waypoints are not shown on the map and cannot be navigated to
+YieldInstruction::{predicate} | carrier | the condition a WaitUntil carries
+EditorLogicBase::{onNodeIconPose} | shell | the shell draws the node icons from the view
+EditorLogic::PendingCallback::{fn} | carrier | a queued call
+EditorEnvironment::{hasFlagDecalBackground, revealPart, referenceTransform, isValidPartCollider, compoundColliders, heldPartIsStacked} | core | the port's own answer is the stock one (models are read by the host; the parts' own transforms)
+EditorEnvironment::{nodeIconUnderCursor, surfaceRaycast, findPartSurface, cameraPosition, screenPointToRay, worldToScreenPoint, raycast} | core | set through EditorScene (editor_types.hpp:220): the host implements that
+EditorEnvironment::{mouseOverModalArea, playOneShot, newShipDialog} | shell | the shell asks before it sends "new ship"; sounds are the shell's
+EditorEnvironment::{onEditorStartTweak, onEditorEndTweak} | gap | S: tweaking a placed strut or fuel line in the editor (moving its far end) is not hosted
+PreFlightEnvironment::{hasAirlock, hatchIsObstructedMore, editorSeatBoundsAreClear} | gap | S: the launch check never warns of an obstructed hatch or command seat (needs the editor's colliders)
+HeadlessEvaEngine::{raycast, colliderRaycast, capsuleCastAll, raycastAll} | test | the engine of tests; the game uses EvaHost's
+EvaEnvironment::{key, upAxis, universalTime} | core | the key bindings of GameSettings, FlightGlobals and Planetarium are core's own
+EvaEnvironment::{axis, spaceNavActive} | gap | S: joystick axes and a 3D mouse do not move a kerbal
+EvaEnvironment::{mouseButtonDown, mouseAxis, partActionWindowDragging} | gap | S: a kerbal does not turn with the mouse (EVA camera steering by drag)
+EvaEnvironment::{flagCreate} | core | EvaHost gives the engine object, which places the flag
+EvaEnvironment::{portraitGallery} | shell | the crew portraits are the shell's
+FlightEvaEnvironment::{kerbalBailedOut} | gap | S: the face of a kerbal that bails out (portrait state)
+KerbalEnvironment::{portraitGallery, portraitCrewDie, effect} | shell | portraits and avatar cameras are drawn by the shell
+Kerbal::{astronautComplexLevel} | nobody | read by the unhosted portrait code only: EVA rights are asked of GameVariables
+CrewHatchEnvironment::{raycast, flightDriverPause, pointerOverUI, cursorLocked, mouseLeftClick, showTooltip, spawnDialog, terminateDialog} | gap | M: clicking a hatch does nothing (crew transfer and EVA by hatch); the part window's crew list and the keys do the same
+KerbalEVA::{effectNamesStartingWith, loadingBufferMaskActive, suitColorChanged} | shell | particles, suit colours and the loading picture
+KerbalEVA::{groundSciencePartAt} | gap | M: Breaking Ground: placing and taking ground science parts by a kerbal
+RetractableLadder::{loadedSceneIsEditor, loadedSceneIsMissionBuilder} | core | the scene is asked of SaveEnvironment
+CompatibilityEnvironment::{contractsConfigNodes} | core | the game database singleton
+ContractDefs::{gameDatabaseConfigNodes} | core | the game database singleton
+SpecificVesselParameter::{refreshContractRequested} | shell | the contract list is drawn from the view each frame
+PreBuiltEnvironment::{fileExists} | core | the file system
+PreBuiltSpawnEnvironment::{putShipToGround, checkLaunchClamps, surfaceHeight, toggleVesselComponents, setVesselOrbit, resetKSCMarkers, loadedScene} | gap | M: contracts that place a prepared vessel or station do not spawn it (see ContractsEnvironment::spawnPreBuiltShip)
+CometManager::{explodeWithDebris, cometFragmentDynamicPressureModifier} | gap | M: a comet that breaks up in the atmosphere leaves no fragments
+SpaceObjectsEnvironment::{gameDatabaseConfigNodes, addVessel, bodyReached} | core | the game database, the flight state and ProgressTracking are core's own
+FinePrintEnvironment::{postScreenMessage, researchedValidContractObjectives, haveModuleTech, probeCoresUnlocked, deltaTime} | core | the text goes to the game's own message list; R&D and Vessel::env answer
+FinePrintEnvironment::{waypointManagerPresent, lateralDistanceToVessel, setupOrbitRenderer, cleanupOrbitRenderer, orbitRendererDriverOrbit} | gap | M: contract waypoints and contract orbits are not shown on the map (waypoint manager, orbit renderers)
+FinePrintEnvironment::NavWaypointSeam::{isActive, isUsing, isBlinking, setBlinking, deactivate, setup} | gap | M: no navigation waypoint on the navball (with the waypoint manager)
+FinePrintEnvironment::{cometTypeName} | gap | S: the class of a comet is missing in a contract's text
+EffectEnvironment::{findModelTransform, findModelAnimator, findEffectAnimation, prefabExists, vesselIsEVA} | core | the host answers findModelTransforms; the rest is assumed present, FX are the shell's
+FlightInputHost::{activateNextStage, feedInputFeed} | core | StageManager and Vessel::FeedInputFeed
+FlightInputHost::{actionGroupsSelectNext, actionGroupsSelectPrev} | shell | the action group panel in flight is the shell's
+KeyboardLayout::{provider} | gap | S: the default key names are those of an English keyboard on every keyboard
+Host::{savePresetList, loadPresetList, applySettings, createDefaultPresetList} | shell | picture, sound and terrain presets are applied by the shell
+SpaceNavigatorWindows::{sensorFactory} | gap | S: no 3D mouse
+UIInputExtraMouseButtons::{leftClick, rightClick, middleClick} | carrier | button callbacks of a UI object
+InternalButton::{onUp} | carrier | button callbacks of a cockpit prop
+EVAConstructionEnvironment::{onEffect, groundRaycast, cameraPlanePoint, surfaceRaycastAll, nodeIconUnderCursor, getBoundsPoints, cargoColliderPart, cargoColliderCount, addVessel, setPhysicsHoldExpiryOverride, uniqueFlightID, currentOrbit} | gap | M: EVA construction: a part taken from an inventory cannot be placed or attached in the world (cursor ray casts, node icons, the new vessel's ids)
+EVAConstructionModeController::Hooks::{flightDriverPause, actionGroupsOpen, repairSkillAtLeastZero, ui} | gap | M: with EVA construction
+EVAConstructionModeEditor::{colliderTriggers} | gap | M: with EVA construction
+EVAConstructionToolsUI::{gizmoToolsLocked, anyTextFieldHasFocus} | gap | M: with EVA construction
+UIPartActionControllerInventory::{releasePartToIcon, pawWindowOpenFor, spawnPartActionWindow} | shell | the part windows are the shell's, from the view
+InventoryPanelController::{shipManifestCrew} | core | no crew manifest while in flight; the editor's inventory panel shows the cargo parts
+InventoryEnvironment::{highlightPart, destroyPartObject, placementPartCreated, partMouseOver, checkPartPersistentId, bodyPosition, persistentLoadedParts, constructionOriginalRotation, playWeldSparks, stopWeldSparks, releasePartRigidbody, activeVesselPosition} | gap | M: with EVA construction and dropping a held part (highlight, colliders, welding sparks, physics release)
+InventoryEnvironment::{randomRotation, editorLastEventName, randomRange} | core | seeded random numbers of core; the editor events are EditorLogic's
+KerbalInventoryScenario::{findCrew} | core | the crew roster of the current game
+CrewGenerator::{loadTextAsset, languageIdFromFile, missionEditorParameters} | core | the name lists come from the prefab data; the localizer knows the language
+ModuleExperienceManagement::{commNetHasNoSignal} | gap | M: with the communication network (OPEN-WORK item 9)
+ModuleExperienceManagement::{postScreenMessage} | gap | S: the text of a failed "level up crew" is not shown
+ActionCreateEnvironment::{uniqueFlightID, launchSiteWorldPosition, spawnCraftVessel, createPlaceholderCraft, craftIsIncompatible, loadedSceneIsMissionBuilder, validateCraft, updateLauncherButtonPlayAnim} | gap | M: Making History: mission nodes that create a vessel, and the mission editor
+AwardEnvironment::{awardDefinitions} | gap | S: Making History: the awards of a mission are not given (the definitions are not loaded)
+AwardEnvironment::{vessels, vesselByPersistentId, findVessel, connectedResourceTotal, currentGameIsMission, crewRosterStatuses, getBodyByName} | core | FlightGlobals, the crew roster and the vessel are core's own
+AwardEnvironment::{launchPad} | gap | S: Making History: the launch pad award
+MissionDataEnvironment::{randomSeed, cometDefinitions, fileExists, saveConfigNode, directoryExists, getFiles} | core | the file system; seed 0 for the asteroids of the mission editor
+VesselGroundLocation::{OnGizmoIconChange} | editor | mission editor
+LaunchSiteSituation::SceneHooks::{mobileLaunchSitePrefabExists, launchSiteExists, launchSiteCityBody, removeLaunchSite, postScreenMessage, loadedSceneIsMissionBuilder, createLaunchSiteObject, createEmptyLaunchSite} | gap | M: Making History: launch sites a mission creates
+MemberInfo::{get, set, enumDescription, toString} | carrier | the accessors of a reflected field (given in brace lists the search does not read)
+IAPFieldHost::CompareMethod::{fn} | carrier | a method of the mission editor's field list
+MissionExtrasEnvironment::{dateTimeNowFileTimeUtc, dateTimeStamp, directoryExists, createDirectory, deleteDirectory, getFiles, getDirectories, fileExists, loadConfigNode, saveConfigNode, parseMissionPacksCFG, spawnPopupDialog} | core | the file system and the clock
+MissionExtrasEnvironment::{zipFilesAtRoot, zipTopLevelDirectories, zipDecompress} | gap | S: Making History: a mission pack in a .zip is not unpacked
+MissionEditorHistory::Environment::{frameCount, selectAffectedObject, destroyObject, destroyTargetObject} | editor | mission editor
+MEFlowThenBlock::{OnUpdateFlowUI} | editor | mission editor
+MEFlowOrBlock::{OnUpdateFlowUI} | editor | mission editor
+TestModuleType::{create} | carrier | the constructor in the registry's table
+TestModuleRegistry::{fallback} | core | KSP drops an unknown module too
+ActionModuleType::{create} | carrier | the constructor in the registry's table
+ActionModuleRegistry::{fallback} | core | KSP drops an unknown module too
+MENode::{OnUpdateFlowUI} | editor | mission editor
+MissionSystemEnvironment::{switchScene, loadingMask, generateLaunchSites, cameraMode, setCameraMode, trackingStationSetVessel, collisionBypass} | gap | M: Making History: launch sites a mission creates; mission camera modes; the tracking station selection
+MissionTestsEnvironment::{vesselCrashObjectName, flagSiteVessel, eventReportSender, persistentLoadedPart, persistentUnloadedPart, findUnloadedPartVessel, partIsAsteroidOrComet, grappleNodeState, kerbalEvaCrew} | gap | S: Making History: checks on a grappled asteroid, a boarding kerbal, a flag, a crash into a named object and a crew assignment never pass
+MissionTestsEnvironment::{experimentBiome} | core | ScienceUtil
+MissionTestsEnvironment::{setupOrbitRenderer} | gap | S: Making History: the target orbit of a mission is not drawn
+MissionsEnvironment::{universalTime, gameUniversalTime, startCoroutine} | core | Planetarium, the game and the scheduler are core's own
+MissionsEnvironment::{makingHistorySignedMission, buildMissionFileHash, analytics, updateValidationLed, makingHistoryVersion, rebuildCraftFileList, processMappedVesselNodeMap, craftFileExists, missionToTest, createPlaceholderCraft, editorMission} | editor | mission editor, telemetry, signed missions
+MissionsEnvironment::{addNodeLabel, removeNodeLabel, refreshMissionRequested, partVessel} | gap | S: Making History: labels of mission nodes in the world and the mission list app
+MissionCheckpointValidator::{modulesAreEqual} | editor | mission editor
+NodeLibraryEnvironment::{homeBody, bodies, randomValue, deltaTime, partRequestResource} | core | FlightGlobals, Part and the random numbers of core
+NodeLibraryEnvironment::{addMessageSystemMessage, getSpaceCenterFacility, getLaunchSite, launchSiteDisplayName} | gap | S: Making History: distances to space center buildings and launch sites; the message app
+NodeLibraryEnvironment::{craftPartIds} | editor | mission editor
+NodeLibraryEnvironment::{moduleCall, moduleQuery, moduleText, adjusterAttach, removePartModuleAdjuster, partModuleSubclasses, findUnloadedPart, partAddModuleAdjusters, partModuleNames, partModuleAdjusterIds, partRemoveModuleAdjuster, partModuleDisplayName} | gap | M: Making History: mission nodes that repair or break parts, toggle modules or check a module's state only record what they would do
+RestrictionEnvironment::{shipCost, shipSize, stageCount, shipPartNames, shipResources, firstResourceName, partTitle} | core | the ship in the editor is EditorLogic's
+RestrictionEnvironment::{crewCount, crewTraits, appCurrentVesselSituation, setVesselItemReadyIcon} | gap | S: Making History: the crew rules of a mission are not checked in the editor
+DeployablesEnvironment::{loadedSceneIsMissionBuilder, planetariumBody} | core | the scene and the bodies are core's own
+DeployablesEnvironment::{partActionUIContains} | branch | WP-28c (processing_host.cpp)
+ModuleGPSEnvironment::{itemListContains} | branch | WP-28c (processing_host.cpp)
+FlagSiteEnvironment::{playDeployAnimation, showDeployedPose, setCollidersEnabled, setVisible} | shell | the flag's animation and visibility
+FlagSiteEnvironment::{createJoint, destroyJoint, setJointBreakForce, evaAddFlag, spawnSiteRenameDialog, dismissSiteRenameDialog, spawnPlaqueDialog, terminatePlaqueDialog} | gap | S: the plaque text and the name of a planted flag cannot be entered; it is not fixed to the ground by a joint
+FireworkEnvironment::{shellPrefabExists, cannon, activeVesselInAtmosphere, configureSoundFX, krakensbaneFrameSpeed, launchShell, setPickerColor, setTertiaryColorVisible} | gap | S: firework launchers fire nothing (shell bodies, colours, sounds)
+ModuleCargoPart::{setConstructionHighlight, isExpansionInstalled} | gap | M: with EVA construction
+CommandEnvironment::{commNetEnabled, connection, flightPaused} | core | CommNetScenario and the vessel's connection are core's own
+CommandEnvironment::{partInPAW} | shell | the arrows at an open window; the rename dialog
+CommandEnvironment::{renameVessel} | gap | S: a vessel cannot be renamed in flight (the tracking station can)
+CommNetModuleEnvironment::{protoProbeAdjusters, protoTransmitterAdjusters} | gap | M: with the communication network (OPEN-WORK item 9); Making History part failures
+TransmitterEnvironment::{applyUpgrades} | gap | S: part upgrades of a transmitter on an unloaded vessel are not applied (with the communication network)
+ModuleDecouplerBase::Delayed::{fn} | carrier | a delayed call
+DockingEnvironment::{createSameVesselJoint, destroySameVesselJoint, attachJointOf, setTargetRotationLocal, limitAngularXMotion, setAngularXLimits, scaleBreakForces, rotationTransformEuler, setRotationTransformLocalRotation} | gap | M: a docked port does not turn by its rotation axis, and a second pair of ports of the same vessel makes no second joint (joints: WP-FIX-18)
+DockingEnvironment::{sceneIsMissionBuilder} | core | no mission builder
+ModuleDockingNode::Delayed::{fn} | carrier | a delayed call
+GrappleEnvironment::{raycast, createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation} | gap | M: the claw never grabs: no ray cast from its head, no joint, no pivot
+ModuleGrappleNode::Delayed::{fn} | carrier | a delayed call
+KerbNetEnvironment::{hasThisDialogOpen, setFoVBounds, refreshErrorState, openDialog} | gap | M: KerbNet: the window with the map seen from the vessel is not hosted
+LinkedMeshEnvironment::{rig} | gap | M: the tube and the far end of struts and fuel lines are not moved to where they end (they work)
+ModulePartVariants::ApplyVariantHooks::{forceDragCubeUpdate, editorRootPart} | gap | S: drag of a part whose variant has its own drag cube until the vessel is loaded again; variant changes of the root part in the editor
+ModuleProceduralFairing::Hooks::{makePanelPhysical, releasePayload, assumeClosedDragCube, assumeDeployedDragCube, findPartWithCraftID, payloadJointFor} | gap | M: fairing panels vanish instead of flying off; drag of a closed fairing; the payload is not held by it
+ReactionWheelEnvironment::{addTorque} | core | the torque goes through PartModuleForces
+ModuleCargoBay::Hooks::{findPartColliders, findNearbyParts, findEnclosedParts, vesselPosition} | gap | M: what is in a closed cargo or service bay is not shielded from the air: it has drag, lift and heating (colliders: WP-FIX-19)
+ModuleJettison::Hooks::{jettisonTransformParentIsPartRoot} | gap | S: an engine shroud on a docking port
+ModuleServiceModule::Hooks::{findZone} | gap | M: with the cargo bays (Making History service modules)
+StrutEnvironment::{destroyJoint, evaConstructionOpen} | core | the joint goes with the part; construction is not hosted
+ModuleDisplaceTweak::{findModelTransform, setLocalPosition} | nobody | no stock part has the module
+ResourceProcessingEnvironment::{universalTime, coreTemperature, animationGroupDeployed, impactRaycast, intakeForward} | branch | WP-28c (processing_host.cpp, part_model_host.cpp)
+ResourceProcessingEnvironment::{biomeAt} | gap | L: biome maps are not read
+ModuleAlternator::{engineNormalizedOutput, rotorNormalizedOutput} | branch | WP-28c (resource_generators.cpp): until then no engine makes electricity
+ScienceModuleEnvironment::{evaAction} | gap | S: golf, banana and Dzhanibekov experiments of a kerbal give their result without the animation
+ScienceModuleEnvironment::{partActionUIContains} | shell | the part window state
+ModuleScienceExperiment::{OnExperimentReset} | test | an observer
+ManeuverNode::{OnRefocusCamera, OnRemoveScaledSpaceTarget} | shell | the maneuver gizmo and map focus
+PatchedConicSolver::{PostScreenMessage, OnManeuverEditorRefresh} | shell | the maneuver editor; its text
+CompoundPart::Hooks::{partTweakerSelected} | gap | S: with tweaking a placed strut in the editor
+Part::{relinkPartInfo, nodeTransformResolver} | gap | S: attach nodes that follow a model transform (nodes given by NODE{transform})
+DragCubeList::Hooks::{realtimeSinceStartup, proceduralDragUpdateInterval, renderProceduralDragCube} | gap | M: procedural drag cubes: drag of fairings, inflated heat shields and robotic parts does not follow their shape
+PartContactEnvironment::{rocCollision} | gap | L: Breaking Ground surface features
+PartContactEnvironment::{explodeFx} | shell | explosions are drawn by the shell from the sound and effect events
+PartContactEnvironment::{explodeOverride} | test | replays
+ContactHost::{splashFx} | shell | the splash is drawn by the shell
+FlightIntegratorHost::{sunBodyFlux} | core | FlightIntegrator computes the sun's flux
+FlightIntegratorHost::{configure} | test | observer
+PartBuoyancy::Env::{waterLevelOffset, colliderBoundsSize} | core | the height setting is 0; parts have drag cubes
+PartModuleForces::Hooks::{afterSurface} | test | observer of WP-21b's measurements
+PhysicsBubble::{flightIntegrator, inputFeed} | test | replaced by tests
+PhysicsBubble::{preciseUpdateQuadPositions} | core | the terrain host moves its quads with the frame it is given
+WheelPhysicsOptions::{proxyUp, proxyForward} | core | the vehicle's own axes
+ResourceEnvironment::{bodies, universalTime, tickCount} | branch | WP-28c (processing_host.cpp)
+ResourceEnvironment::{getBiomeAtt} | gap | L: biome maps are not read
+ResourceEnvironment::{difficultyResourceAbundance} | core | the difficulty of the current game
+ResourceGameSettings::{missionSeeds} | gap | S: Making History: the ore seed of a mission
+ResourceCache::{getConfigNodes} | branch | WP-28c (processing_host.cpp)
+ResourceFlowEnvironment::{partActionUIContains} | branch | WP-28c (processing_host.cpp)
+ProtoCrewMember::{PostScreenMessage} | gap | S: the text when a kerbal gains a level or returns to duty is not shown
+GameParameters::ParameterType::{create} | carrier | the constructor in the registry's table
+GamePersistence::{DateTimeNow} | test | the clock
+QuickSaveLoad::loadDialogParameters::{onLoadCloseReturn} | carrier | a callback
+QuickSaveLoad::Environment::{cameraMode, nothingSelected, spawnSaveDialog, dismissSaveDialog, setSaveDialogActive, spawnConfirmDialog, dismissConfirmDialog, spawnLoadBrowser, destroyLoadDialog, initMission, upgradeFailDialog} | shell | the save and load dialogs are the shell's; the host has commands for both
+ShipConstruct::{onEditorShipLoaded} | shell | the editor's delta-v is computed by EditorHost
+T::{formatValue} | carrier | a value object's own functions (VesselValues, DiscoverableInfo)
+ScienceEnvironment::{experimentLevel, universalTime} | core | the level as it is (GameVariables.cs:677); core's clock
+ScienceEnvironment::{rndFacilityDamage} | gap | M: buildings cannot be damaged in the hosted game
+ScienceEnvironment::{formatScienceReward} | gap | S: the science reward is missing in the text of a transmission
+ScienceEnvironment::{commNetEnabled, commNetScienceCurve} | gap | M: the communication network: no signal bonus on a transmission (OPEN-WORK item 9)
+ScienceEnvironment::{biomeAtt} | gap | L: biome maps are not read: an experiment has no biome
+ScienceEnvironment::{partItemTransferActive} | shell | the crew transfer window
+ScienceEnvironment::{systemRandomNext} | core | the first of the result texts of an EVA experiment
+ServoEnvironment::{sceneIsMissionBuilder, flightDriverPause, editorShipParts, serenityInstalled, universalTime, resourcePartSetContains} | core | the scene, Planetarium and the vessel are core's own
+ServoEnvironment::{cycleAllAutoStrut, cycleAutoStrut, attachJointData} | gap | M: robotic parts: automatic struts are not renewed when a servo moves; a servo without a moving transform is not driven (joints: WP-FIX-18)
+BaseServo::{angleSource, positionSource} | core | the joint engine sets the transforms
+ControllerEnvironment::{partAction} | gap | S: Breaking Ground: a KAL-1000 controller cannot start a part's own actions
+RocEnvironment::{prefabState, localBodies, bodyRocControl, pqsOf, raycastHitsRoc, rocMissionSeed} | gap | L: Breaking Ground surface features are not placed
+PQSROCControl::{quadInfo} | gap | L: Breaking Ground surface features are not placed
+ROCManager::{OnStatsChanged} | test | an observer
+SerenityEnvironment::{groundContact, physicsAction, partRbVelocityMagnitude, trackingLineOfSight, hasModelTransform, panelAtOrigin} | gap | M: Breaking Ground deployed science: ground contact, sun tracking and the seismometer (crash energy) use their defaults
+SerenityMiscEnvironment::{partCollision, loadAsset} | gap | L: Breaking Ground surface features and assets
+ShipConstructionEnvironment::{steamIdFromSteamFolder, onPutToGround} | core | no Steam folder; the clamps and wheels are called directly
+ShipConstructionEnvironment::{captureThumbnail, captureStockThumbnail} | shell | craft pictures
+ShipConstruction::{destroyVesselGameObject} | core | the host destroys the vessel it recovers
+DestructibleBuilding::{timeSinceLevelLoad, playDemolitionFX, playRepairFX, saveGame} | gap | M: buildings cannot be damaged or destroyed in the hosted game: no building object, no collapse
+HighLogic::{sceneLoaderByName, timeNow} | core | the host changes scenes; its clock
+SpaceCenterFacilityLink::{hasFacilityTransform, setSpawnPointsLatLonAlt} | core | the spawn points of the prefab data
+PQSCity::{worldPositionOf} | core | the body-fixed frame of the terrain host
+PQSCity2::{worldPositionOf, orientateRayCast} | core | the body-fixed frame of the terrain host
+PQSCity2::MobileLaunchPad::{CompleteOrientation, OnScenerySettingChanged} | gap | M: Making History launch sites
+PSystemSetup::{findPQSCity, findPQSCity2, instantiateBundlePrefab, prefabHasFlattenArea, sceneHook, facilityUpgradeableObject} | gap | M: Making History launch sites (Woomerang, Dessert, island): not set up as facilities
+FlightDriver::Host::{partsLoaded, vesselCount, positionAllVessels, popup, clearToSave, setActiveVessel} | core | FlightGlobals and the part loader are core's own; the dialogs are commands
+EditorDriver::Host::{missionVesselsPending} | gap | M: Making History: vessels a mission waits for
+SpaceCenter::{setAreaTriggerActive} | shell | a trigger of the 3D scene
+SpaceCenterUI::{controlLock, popup, saveGame} | shell | dialogs of the space center are the shell's
+SpaceCenterBuilding::{findDestructibles, findUpgradeableFacility, facilityRootTags} | gap | M: buildings cannot be damaged in the hosted game
+VehicleAssemblyBuilding::{missionVesselsArePending} | gap | M: Making History: vessels a mission waits for
+AdministrationFacility::{strategySystemPresent} | core | the building asks the scenario
+MissionControlBuilding::{contractSystemPresent} | core | the building asks the scenario
+RnDBuilding::{rndPresent} | core | the building asks the scenario
+FlagPoleFacility::{spawnFlagBrowser} | shell | the flag browser
+LaunchSiteFacility::{craftFileCount} | core | the file system
+PQS::{mainCamera} | core | the host sets the target
+PQSCache::{onCacheReady} | test | an observer
+PQS_KSPBinder::{getCBForPQS} | core | FlightGlobals.Bodies
+PQSMod_VertexHeightMapStep::{heightMapSampler} | test | the port samples the map itself
+PQSMod_VertexHeightNoiseHeightMap::{heightMapSampler} | test | the port samples the map itself
+PQSMod_CelestialBodyTransform::AltitudeFade::{resetTerrainShaderOffset} | shell | a shader value
+PQSMod_CelestialBodyTransform::Host::{bodyPose} | core | the body's own frame
+SurfaceColliderOwner::{setPosition, velocity, setVelocity, hasRigidbody, isKinematic} | nobody | the hosted ground is ContactHost's
+PQS_Collider::{surfaceHeight} | core | the sphere's height function
+PQS_ColliderAdvanced::{surfaceHeight} | core | the sphere's height function
+PQS_PartCollider::{surfaceHeight} | core | the sphere's height function
+SurfaceObject::{findBody} | core | the body is given
+SpaceCenterSurfaceObject::{findBody} | core | the body is given
+PQSMod_SurfaceObjectQuads::{findBody} | core | FlightGlobals.Bodies
+FlightIntegratorThermal::{compoundTarget} | gap | S: no heat flows along a strut or fuel line
+ModuleActiveRadiator::{checkResources, isRadiator} | branch | WP-28c (thermal_modules.cpp)
+ModuleCoreHeat::ConverterState::{stopResourceConverter} | branch | WP-28c (thermal_modules.cpp)
+FlightCoMTracker::{setVesselTarget} | nobody | the map's centre of mass target is not made by the host
+FlightLogger::Host::{attemptVesselSwitch, endFlight} | shell | the end-of-flight dialog offers it
+FlightScene::Hooks::{afterPartsStart} | test | the host uses beforePartsStart
+VesselEnvironment::{precalcGoOnRails, precalcGoOffRails, cleanVessel} | core | PhysicsBubble goes on and off rails; ProtoVessel.Clean
+VesselEnvironment::{commNetControlLevel} | gap | M: the communication network (OPEN-WORK item 9)
+VesselEnvironment::{fullTemperatureAtPosition} | gap | S: the outside temperature shown for a vessel on rails
+AutopilotEnvironment::{eulerAngles} | core | DefaultEulerAngles
+VesselSwitching::Environment::{resumeVesselCtrlState, loadedSceneIsFlight} | core | FlightInputHandler; the scene is flight
+VehicleBase::{onPreDynamicsStep, onBeforeUpdateBlocks, onBeforeIntegrationStep, onPreVisualUpdate, onImpact, onRawCollision} | test | observers of the wheel library
+KSPWheelController::{getKey} | test | keyboard control of the wheel library's demo
+WheelModuleEnvironment::{trace, asStatusLight, findLightModule, suspensionColliderEnable} | gap | S: the status light of a wheel or leg; its suspension collider after a reset
+FlightGlobals::Environment::{ignoreGeeForces} | gap | S: the flight log keeps no highest g-force (FlightLogger.cs:193), so there is nothing to pause at a vessel switch
+ModuleOrbitalSurveyor::{transmit, addScience} | test | a test's own transmitter and research; the module sends through ScienceUtil.GetBestTransmitter
+VesselEnvironment::{calculateCraftSize} | shell | only the effects camera reads Vessel.vesselSize (FXCamera)

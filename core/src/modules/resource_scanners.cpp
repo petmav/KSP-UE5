@@ -455,6 +455,7 @@ void ModuleOrbitalSurveyor::sendDataToComms() {
 void ModuleOrbitalSurveyor::CompleteSurvey(uint32_t container, const std::string& subjectID, bool xmitAborted) {
     Part* p = PartOf(*this);
     if (!(container != (flightID != 0 || p == nullptr ? flightID : p->fields.flightID) || subjectID.rfind("survey@", 0) != 0 || xmitAborted)) {
+        if (ResourceMap::Instance() == nullptr) return;  // a game without the ResourceScenario: KSP would throw at UnlockPlanet; no science for a map that nothing keeps
         const ProcessingVessel& v = V(*this);
         std::string message = Localizer::Format("#autoLOC_259361", {v.mainBody.displayName});
         const float num = f32store(fx(static_cast<float>(Get<int32_t>("SciBonus"))) * fx(v.mainBody.recoveryValue));
@@ -471,7 +472,7 @@ void ModuleOrbitalSurveyor::CompleteSurvey(uint32_t container, const std::string
         Ov().generateOverlayCalls++;
         Ov().lastCheckForLock = true;
         surveysCompleted++;
-        if (p != nullptr && p->vessel != nullptr) GE::OnOrbitalSurveyCompleted.Fire(p->vessel, p->vessel->mainBody());
+        if (p != nullptr && p->vessel != nullptr && p->vessel->orbitDriver != nullptr) GE::OnOrbitalSurveyCompleted.Fire(p->vessel, p->vessel->mainBody());
     }
 }
 

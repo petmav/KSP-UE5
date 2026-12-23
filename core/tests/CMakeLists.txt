@@ -996,6 +996,8 @@ add_test(NAME capi.model_thrust
          COMMAND capi_model_thrust ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_thrust_work} ${_thrust_work}/ksp/saves -)
 set_tests_properties(capi.model_thrust PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
+# WP-FIX-20: a hook of core/include that nothing in core/src fills fails this until it is filled or in the reviewed list (unset_hooks_allowed.txt)
+add_test(NAME tools.wpfix20_unset_hooks COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix20/unset_hooks.py)
 # WP-FIX-20: control points and the laboratory's transmission, which did nothing in a hosted flight (src/host/scene_hooks.cpp)
 add_executable(capi_scene_hooks capi/capi_scene_hooks.c)
 target_include_directories(capi_scene_hooks PRIVATE ${PROJECT_SOURCE_DIR}/include)
