@@ -11085,3 +11085,217 @@ turns more than 10 degrees" is), and the repair checks (no test drives a broken 
 - Ground placement has no overlap test (`currentCollisionCount` unset); part bounds come from the colliders, not the renderers.
 - `KerbalInventoryScenario` is not registered (scenario games only).
 - Nothing was run with the game copy or in Unreal (on hold).
+
+
+## WP-28c: the part modules nobody called (branch `wp28c`, from int13 `463fbf5b`, main `0f96ec3a` merged)
+
+Generators, engine alternators, resource converters and fuel cells, drills, heat-shield ablators, active radiators, core heat, the science lab and its
+converter, the sensors, the drain valve and the scanners were ported and gated one by one, and no hosted flight ever ran them. They run now.
+
+### Which module's tick is called where
+
+`tools/wp28c/module_ticks.py` (ctest `tools.wp28c_module_ticks`, 1.3 s) reads every `PartModule` class of the decompile with a `FixedUpdate`, `OnFixedUpdate`,
+`Update`, `OnUpdate` or `LateUpdate`, keeps those that a stock part config names (directly or by inheritance), and looks for the call in `core/src`. A module
+that is neither called nor listed in the script with a reason fails the test. Result: 150 part modules, 104 on stock parts, 93 ticks: 76 called, 4 editor only, 3 gap, 10 not ported. Not called:
+
+| Tick | C# | Stock classes (parts) | State | Where / why |
+|---|---|---|---|---|
+| LaunchClamp.Update | LaunchClamp.cs:287 | LaunchClamp (1) | editor only | stretches the tower to the editor's floor |
+| ModuleCargoPart.OnUpdate | ModuleCargoPart.cs:295 | ModuleCargoPart (287) | gap | ported, not called: it only draws the outline of a part in the EVA construction mode, and nearly every part has the module |
+| ModuleColorChanger.FixedUpdate | ModuleColorChanger.cs:298 | ModuleColorChanger (27) | not ported | visual: the glow of lit windows and solar cells, the char of a heat shield |
+| ModuleColorChanger.Update | ModuleColorChanger.cs:328 | ModuleColorChanger (27) | not ported | visual, as its FixedUpdate |
+| ModuleComet.OnFixedUpdate | ModuleComet.cs:376 | ModuleComet (1) | not ported | a comet breaks up at high dynamic pressure (CheckExplosion, CometManager.SpawnCometFragments) |
+| ModuleComet.OnUpdate | ModuleComet.cs:285 | ModuleComet (1) | not ported | visual: geysers and dust near a comet |
+| ModuleControlSurface.LateUpdate | ModuleControlSurface.cs:526 | ModuleAeroSurface (1), ModuleControlSurface (15) | editor only | CtrlSurfaceEditorUpdate |
+| ModuleGroundPart.OnUpdate | ModuleGroundPart.cs:227 | ModuleGroundPart (3) | gap | ported, not called: two texts of the part window (deployed science) |
+| ModuleJettison.Update | ModuleJettison.cs:459 | ModuleJettison (28) | not ported | visual: the shroud's own heat glow |
+| ModuleLight.FixedUpdate | ModuleLight.cs:989 | ModuleLight (14) | not ported | lights neither shine nor use electric charge (resourceAmount 0.005 to 0.04 a second in the cfg files) |
+| ModuleOrbitalScanner.FixedUpdate | ModuleOrbitalScanner.cs:176 | ModuleOrbitalScanner (1) | gap | acts on the resource overlay of the map (OverlayGenerator), which is not hosted |
+| ModuleProceduralFairing.FixedUpdate | ModuleProceduralFairing.cs:803 | ModuleProceduralFairing (3) | not ported | neither flight state has an OnFixedUpdate (ModuleProceduralFairing.cs:1068) |
+| ModuleProceduralFairing.LateUpdate | ModuleProceduralFairing.cs:819 | ModuleProceduralFairing (3) | not ported | neither flight state has an OnLateUpdate (ModuleProceduralFairing.cs:1068) |
+| ModuleProceduralFairing.Update | ModuleProceduralFairing.cs:811 | ModuleProceduralFairing (3) | not ported | the state machine is state names here: st_idle's OnUpdate releases the payload strut once its two parts are on two vessels |
+| ModuleSeeThroughObject.LateUpdate | ModuleSeeThroughObject.cs:102 | ModuleSeeThroughObject (2) | editor only | fades the shroud under the mouse |
+| ModuleStructuralNode.LateUpdate | ModuleStructuralNode.cs:45 | ModuleStructuralNode (36) | editor only | CheckDisplay |
+| ModuleSurfaceFX.Update | ModuleSurfaceFX.cs:90 | ModuleSurfaceFX (38) | not ported | visual: the dust an engine raises from the ground |
+
+Called (the script prints the whole table with `--table`):
+
+| Tick | C# | Called by |
+|---|---|---|
+| BaseConverter.FixedUpdate | BaseConverter.cs:500 | physics/part_processing.cpp:69 |
+| FXModuleAnimateRCS.FixedUpdate | FXModuleAnimateRCS.cs:117 | host/part_model_host.cpp:907 |
+| FXModuleAnimateThrottle.FixedUpdate | FXModuleAnimateThrottle.cs:95 | host/part_model_host.cpp:901 |
+| FXModuleConstrainPosition.FixedUpdate | FXModuleConstrainPosition.cs:64 | host/part_model_host.cpp:922 |
+| FXModuleConstrainPosition.LateUpdate | FXModuleConstrainPosition.cs:72 | host/part_model_host.cpp:993 |
+| FXModuleConstrainPosition.Update | FXModuleConstrainPosition.cs:56 | host/part_model_host.cpp:957 |
+| FXModuleLookAtConstraint.FixedUpdate | FXModuleLookAtConstraint.cs:77 | host/part_model_host.cpp:916 |
+| FXModuleLookAtConstraint.LateUpdate | FXModuleLookAtConstraint.cs:85 | host/part_model_host.cpp:987 |
+| FXModuleLookAtConstraint.Update | FXModuleLookAtConstraint.cs:69 | host/part_model_host.cpp:951 |
+| KerbalEVA.FixedUpdate | KerbalEVA.cs:4370 | host/eva_host.cpp:1251 |
+| KerbalEVA.LateUpdate | KerbalEVA.cs:4493 | host/eva_host.cpp:1382 |
+| KerbalEVA.Update | KerbalEVA.cs:4422 | host/eva_host.cpp:1363 |
+| ModuleAblator.FixedUpdate | ModuleAblator.cs:168 | physics/part_processing.cpp:70 |
+| ModuleAblator.Update | ModuleAblator.cs:223 | physics/part_processing.cpp:84 |
+| ModuleActiveRadiator.FixedUpdate | ModuleActiveRadiator.cs:216 | physics/part_processing.cpp:65 |
+| ModuleAlternator.FixedUpdate | ModuleAlternator.cs:110 | physics/part_processing.cpp:61 |
+| ModuleAnalysisResource.Update | ModuleAnalysisResource.cs:23 | physics/part_processing.cpp:93 |
+| ModuleAnimateGeneric.FixedUpdate | ModuleAnimateGeneric.cs:381 | host/part_model_host.cpp:898 |
+| ModuleAnimateHeat.Update | ModuleAnimateHeat.cs:38 | host/part_model_host.cpp:939 |
+| ModuleAnimationGroup.LateUpdate | ModuleAnimationGroup.cs:240 | host/part_model_host.cpp:985 |
+| ModuleAnimationGroup.Update | ModuleAnimationGroup.cs:278 | host/part_model_host.cpp:941 |
+| ModuleAsteroidDrill.OnUpdate | ModuleAsteroidDrill.cs:205 | physics/part_processing.cpp:82 |
+| ModuleAsteroidInfo.Update | ModuleAsteroidInfo.cs:36 | physics/part_processing.cpp:92 |
+| ModuleBiomeScanner.FixedUpdate | ModuleBiomeScanner.cs:28 | physics/part_processing.cpp:64 |
+| ModuleCometDrill.OnUpdate | ModuleCometDrill.cs:205 | physics/part_processing.cpp:82 |
+| ModuleCometInfo.Update | ModuleCometInfo.cs:36 | physics/part_processing.cpp:92 |
+| ModuleCommand.FixedUpdate | ModuleCommand.cs:461 | physics/part_forces.cpp:278 |
+| ModuleConductionMultiplier.FixedUpdate | ModuleConductionMultiplier.cs:25 | physics/part_processing.cpp:67 |
+| ModuleControlSurface.FixedUpdate | ModuleControlSurface.cs:366 | physics/part_forces.cpp:261 |
+| ModuleCoreHeat.FixedUpdate | ModuleCoreHeat.cs:273 | physics/part_processing.cpp:66 |
+| ModuleDecouplerBase.LateUpdate | ModuleDecouplerBase.cs:111 | modules/module_decouplers.cpp:65 |
+| ModuleDeployablePart.FixedUpdate | ModuleDeployablePart.cs:810 | host/part_model_host.cpp:896 |
+| ModuleDeployablePart.LateUpdate | ModuleDeployablePart.cs:838 | host/part_model_host.cpp:984 |
+| ModuleDeployableSolarPanel.FixedUpdate | ModuleDeployableSolarPanel.cs:197 | host/part_model_host.cpp:896 |
+| ModuleDockingNode.FixedUpdate | ModuleDockingNode.cs:1277 | physics/part_forces.cpp:299 |
+| ModuleDockingNode.LateUpdate | ModuleDockingNode.cs:1301 | modules/module_docking_node.cpp:89 |
+| ModuleDockingNode.Update | ModuleDockingNode.cs:1239 | modules/module_docking_node.cpp:90 |
+| ModuleEngines.FixedUpdate | ModuleEngines.cs:1587 | physics/part_forces.cpp:233 |
+| ModuleEnviroSensor.FixedUpdate | ModuleEnviroSensor.cs:97 | physics/part_processing.cpp:62 |
+| ModuleEvaChute.FixedUpdate | ModuleEvaChute.cs:145 | host/part_model_host.cpp:881 |
+| ModuleGPS.Update | ModuleGPS.cs:85 | physics/part_processing.cpp:91 |
+| ModuleGenerator.FixedUpdate | ModuleGenerator.cs:147 | physics/part_processing.cpp:60 |
+| ModuleGimbal.FixedUpdate | ModuleGimbal.cs:161 | physics/part_forces.cpp:282 |
+| ModuleGrappleNode.FixedUpdate | ModuleGrappleNode.cs:492 | physics/part_forces.cpp:301 |
+| ModuleGrappleNode.LateUpdate | ModuleGrappleNode.cs:500 | modules/module_grapple_node.cpp:62 |
+| ModuleGrappleNode.Update | ModuleGrappleNode.cs:483 | modules/module_grapple_node.cpp:63 |
+| ModuleInventoryPart.OnUpdate | ModuleInventoryPart.cs:1223 | host/inventory_host.cpp:586 |
+| ModuleInventoryPart.Update | ModuleInventoryPart.cs:1181 | host/inventory_host.cpp:382 |
+| ModuleJettison.LateUpdate | ModuleJettison.cs:474 | physics/flight_integrator.cpp:99 |
+| ModuleLiftingSurface.FixedUpdate | ModuleLiftingSurface.cs:170 | physics/part_forces.cpp:263 |
+| ModuleOrbitalSurveyor.Update | ModuleOrbitalSurveyor.cs:128 | physics/part_processing.cpp:90 |
+| ModuleOverheatDisplay.OnUpdate | ModuleOverheatDisplay.cs:34 | physics/part_processing.cpp:95 |
+| ModuleParachute.FixedUpdate | ModuleParachute.cs:546 | host/part_model_host.cpp:881 |
+| ModuleRCS.FixedUpdate | ModuleRCS.cs:277 | physics/part_forces.cpp:235 |
+| ModuleRCS.Update | ModuleRCS.cs:211 | physics/part_forces.cpp:476 |
+| ModuleReactionWheel.FixedUpdate | ModuleReactionWheel.cs:137 | physics/part_forces.cpp:288 |
+| ModuleResourceDrain.FixedUpdate | ModuleResourceDrain.cs:156 | physics/part_processing.cpp:50 |
+| ModuleResourceIntake.FixedUpdate | ModuleResourceIntake.cs:201 | physics/part_forces.cpp:276 |
+| ModuleResourceScanner.Update | ModuleResourceScanner.cs:101 | physics/part_processing.cpp:89 |
+| ModuleSAS.FixedUpdate | ModuleSAS.cs:113 | physics/part_forces.cpp:280 |
+| ModuleScienceExperiment.Update | ModuleScienceExperiment.cs:303 | physics/part_processing.cpp:88 |
+| ModuleWheelBase.FixedUpdate | ModuleWheelBase.cs:421 | physics/vessel_wheels.cpp:1134 |
+| ModuleWheelBogey.LateUpdate | ModuleWheels/ModuleWheelBogey.cs:149 | physics/vessel_wheels.cpp:1497 |
+| ModuleWheelBrakes.FixedUpdate | ModuleWheels/ModuleWheelBrakes.cs:88 | physics/vessel_wheels.cpp:1136 |
+| ModuleWheelDamage.FixedUpdate | ModuleWheels/ModuleWheelDamage.cs:289 | physics/vessel_wheels.cpp:1139 |
+| ModuleWheelDeployment.FixedUpdate | ModuleWheels/ModuleWheelDeployment.cs:685 | physics/vessel_wheels.cpp:1140 |
+| ModuleWheelDeployment.LateUpdate | ModuleWheels/ModuleWheelDeployment.cs:701 | physics/vessel_wheels.cpp:1496 |
+| ModuleWheelDeployment.Update | ModuleWheels/ModuleWheelDeployment.cs:693 | physics/vessel_wheels.cpp:1484 |
+| ModuleWheelMotor.FixedUpdate | ModuleWheels/ModuleWheelMotor.cs:131 | physics/vessel_wheels.cpp:1135 |
+| ModuleWheelSteering.FixedUpdate | ModuleWheels/ModuleWheelSteering.cs:247 | physics/vessel_wheels.cpp:1138 |
+| ModuleWheelSuspension.FixedUpdate | ModuleWheels/ModuleWheelSuspension.cs:315 | physics/vessel_wheels.cpp:1137 |
+| ModuleWheelSuspension.LateUpdate | ModuleWheels/ModuleWheelSuspension.cs:324 | physics/vessel_wheels.cpp:1495 |
+| MultiModeEngine.OnUpdate | MultiModeEngine.cs:380 | physics/part_processing.cpp:86 |
+| RetractableLadder.FixedUpdate | RetractableLadder.cs:296 | host/part_model_host.cpp:914 |
+| RetractableLadder.Update | RetractableLadder.cs:288 | host/part_model_host.cpp:949 |
+| SentinelModule.FixedUpdate | SentinelMission/SentinelModule.cs:63 | physics/part_processing.cpp:68 |
+
+### How they are called
+
+- `physics/part_processing.{hpp,cpp}`, from the loops of `PartModuleForces` over the loaded vessels' parts, so a module runs after the modules before it on its
+  part and before those behind it. `FlightRole` is ordered so that a module of any other class costs one comparison, and a part without modules nothing.
+- Unity's `Start` comes before a module's first message. An exception ends that message and not the step, and is logged once per module.
+- On rails and in time warp the same step runs with the warp's `fixedDeltaTime`; `BaseConverter::GetDeltaTime` cuts it into steps of at most 21,600 s. A vessel
+  that is not loaded runs no module, as in the C#. A converter catches up from `lastUpdateTime` once its vessel is loaded (after the first second).
+- `host/processing_host.{hpp,cpp}` supplies what they ask of the game: the clocks, `ResourceScenario` (without it a converter does nothing,
+  BaseConverter.cs:502; saves now contain its node), the bodies and resource configs, whether the part's window is open, their screen messages.
+- Buttons and values go through the existing `kspcore_part_window` and its event call: no new function, command number or struct field. Checked in the flights:
+  start / stop of the fuel cell, ISRU, drill and lab, deploy / retract of the drill, activate of the radiators; generator efficiency and status, alternator
+  output, converter load, core temperature and thermal efficiency, ore rate, science / data / rate of the lab. KSP itself shows no ablator line besides the
+  resource bar (`loss` and `flux` need the thermal debug option, ModuleAblator.cs:87-91).
+
+### Exhaust (`physics/exhaust_damage.{hpp,cpp}`, ModuleEngines.cs:1302)
+
+Every thrusting engine casts its ray (10 m) from each thrust transform; the first part it meets that is not the engine itself gets
+`finalThrust * 165 / (distance + offset)` kW into its skin and the thrust as a force. Same stage as in the C# (:1558, between thrust and heat). Seen in the
+flight: an LV-909 firing onto a tank of its own ship accelerates it by 5e-8 g instead of 1.22 g. `onSplashDamage` is not fired: no stock part sets `exhaustDamageLogEvent`.
+
+### Gate: `capi.processing`
+
+11 flights through the C ABI, one sample a frame, 53,725 values. The reference (`tools/wp28c/processing_flight_reference.py`) takes the part configs and the C#
+formulas and computes every step anew from the sample before it; it never reads the port. What it does take from the dump are the inputs that are not the
+module's own: clocks, part temperature and thermal mass, the engine's `normalizedOutput`.
+
+| flight | what happens | before this package | now |
+|---|---|---|---|
+| rtg | charges a battery, at 1x and in time warp | 21.0 -> 12.4 EC | 21.0 -> 205 EC (full) |
+| alternator | charges while the engine burns | 15.0 -> 14.7 EC | 15.0 -> 51.0 EC |
+| fuel_cell | burns until its fill level (95 %), then idles; stop button | never runs | 3842 -> 3852 EC, 701 steps |
+| fuel_cell_warp | goes on in warp, after save + load, catches up 1,000 s | 60 -> 45 EC | 60 -> 783 -> 789 -> 2,295 EC |
+| isru | ore to fuel, core heats up | nothing, core stays 995 K | 0.331 units of fuel, core 997 -> 1,129 K |
+| isru_cooled | the same with two small radiators | nothing | core 996 -> 1,033 K |
+| drill | deployed on the pad, 10x warp | no resource scenario in the save, so no ore: the flight stops at its first line | 0.0681 units of ore, core 290 -> 956 K |
+| lab | one scientist, 500 data | no science | 0.0795 science |
+| exhaust | an engine fires onto a tank of its own ship | 1.22 g, the tank stays cold | 0 g; 8,992 kJ into the tank's skin in 20 frames (reference 9,171, without conduction and radiation); the tank explodes above its 2,000 K, 0.8 s after ignition, and the ship then feels the free engine's g |
+| shield, shield_bare | pod shield-first into Kerbin's air at 6.4 km/s excess speed (chosen so that the bare shield fails) | ablator untouched | with ablator: kept through all 2,000 frames; without: lost at frame 777 |
+
+Allowed differences are relative 1e-6 to 3e-6 of a step (float32 fields), for the converter's two curves the rounding of their four Hermite terms where
+they cross zero, and 5 % for the heat of the exhaust (the tank's skin also conducts and radiates).
+No existing tolerance or golden was changed.
+
+**State hashes: one of the two moves.**
+
+| | before | with this package |
+|---|---|---|
+| `capi.flight_slice_twin` | `2c4ae66445a41c81` | `2c4ae66445a41c81` |
+| `capi.kerbalx_orbit`, 15,206 frames | `1d5bfde53474dab6` | **`1bf3edcdaef15470`** |
+
+The test itself passes with both (no gate holds the value). The cause is the ablator of the Kerbal X's heat shield, and nothing else:
+
+- With only `ModuleAblator` held back the flight ends on `1d5bfde53474dab6` again; without the exhaust, without the alternators, or with
+  alternators, generators, converters, experiments, radiators, core heat and conduction multipliers all held back, on `1bf3edcdaef15470`.
+- On the way up the shield's skin passes 500 K (`ablationTempThresh`) at frame 4,277. It burns in 1,724 frames, 0.0688 units = 69 g of 28 parts. The positions
+  first differ at frame 4,394; the pilot script cuts its engines by what it reads, so the orbit ends at Ap 89,876 / Pe 77,689 m instead of 90,028 / 77,594 m.
+- Recomputed from `HeatShield2.cfg` and `ModuleAblator.cs:166` (`0.1 * exp(-7500 / skin) * 800 * 0.02` a frame), every burning frame agrees to 2.2e-12 units.
+- **Not proven against a capture:** none has a heat shield (`harness/captures/README.md`: "there is no heat-shield ablation data"). Whether the new value becomes the recorded
+  one is open. The captures hold no ElectricCharge over time either, so nothing of this package is compared with a running KSP.
+
+### Port faults found on the way
+
+- `ModuleCoreHeat::FixedUpdate` threw on every step (a wrong field type for `lastFlux`), so core heat could never have worked in a flight.
+- `BaseField.guiName` translates its text on assignment (BaseField.cs:43-51); eight assignments in the port did not, and the window showed `#autoLOC_6001419`
+  for "Alternator Output".
+- The situation text of the scanners read a field nobody filled.
+- Wrong in this package's own reference at first, right in the port: a converter's request for ElectricCharge is divided above 100x (ResourceBroker.cs:29,
+  `ECMinScale`); the fill level counts per part (PartSet.cs:192); Mono rounds a float to 7 digits before it formats it.
+
+### Cost
+
+`tools/perf/frame_bench.py`, 7 rounds of 1,480 frames, one session, `int13` against this branch; both end on the same hash.
+
+| craft | before | after | |
+|---|---|---|---|
+| PhysProf-L2 (457 parts, 49 engines with alternator) | 1.704 ms | 1.802 ms | +0.097 ms (+5.7 %) |
+| PhysProf-S (21 parts) | 0.237 ms | 0.242 ms | +0.005 ms (+2 %) |
+
+Of the 0.097 ms, 0.026 are the 49 alternators and the added comparisons, 0.071 the 49 exhaust rays (1.4 us each, one per thrust transform and step, as KSP casts them;
+an engine that is off casts none). A second run gave +0.092 ms. Nothing was optimised by approximation: every call is exact.
+
+### Gaps and deviations
+
+- **Found, not fixed: 29 of the 48 stock engine parts push nothing in a hosted flight.** Their thrust transforms are missing in `data/engine_thrust_transforms.json`, the
+  only source the host has (`game_host.cpp:1067`). Measured: `liquidEngine2.v2` (LV-T45) reports 215 kN and burns fuel, the ship feels 3e-8 g; `liquidEngine3.v2`
+  (in the file) gives the right 2.20 g. Missing: `Clydesdale`, `LaunchEscapeSystem`, `Mite`, `RAPIER`, `Shrimp`, `Size2LFB`, `Size2LFB.v2`, `Size3EngineCluster`, `Thoroughbred`, `engineLargeSkipper`, `engineLargeSkipper.v2`, `liquidEngine`, `liquidEngine.v2`, `liquidEngine1-2`, `liquidEngine2-2`, `liquidEngine2.v2`, `liquidEngine3`, `liquidEngineMini`, `liquidEngineMini.v2`, `microEngine`, `nuclearEngine`, `radialEngineMini`, `radialEngineMini.v2`, `smallRadialEngine`, `smallRadialEngine.v2`, `solidBooster`, `solidBooster.sm`, `solidBooster1-1`, `turboJet`. Such an engine has no exhaust ray either. The alternator flight uses the LV-T45; its charge does not depend on the push.
+- Solar panels, deployables and animations stay in the part model host's later pass, not in module order among the converters (as before this package).
+- Biomes are not set in the host, so the ore content takes the body's default (no biome bonus). The drill flight checks that number.
+- Asteroid and comet drills run, but find nothing: the asteroid's mass module is not hosted.
+- Adjusters of the missions (WP-55) are not applied to these modules. The drain valve's particles, the char of a heat shield and the glow of windows (`ModuleColorChanger`) are not shown.
+- The drill of the gate uses a synthetic model (a box, an impact point, two clips): the mirror's `.mu` is an empty file. The real one was not flown.
+- A part window counts as open while the shell reads it, and for 10 frames after.
+
+### Verification
+
+- Fresh `core/build`: 0 build errors, ctest 131 of 131 (`capi.career_real` skipped: it needs the game folder), unit tests in random order 11 and 27: 1,258 cases,
+  1,777,587 assertions, 0 failed. `pr_review.py` 0 failing checks. `g++ -fsyntax-only` in WSL clean on the changed `.cpp` files.
+- `capi.processing` three times with one build: byte-identical dumps.
+- Red before: the same program linked against the library of `463fbf5b` fails in every flight (table above).
+- Not done: nothing was looked at in Unreal, and no real save of a player was flown with these modules.
