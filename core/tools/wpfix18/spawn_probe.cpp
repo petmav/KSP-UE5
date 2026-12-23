@@ -72,6 +72,40 @@ void Wheels(Vessel& v, VesselPhysics& vp) {
 std::map<Part*, int> gGrounded;  // the step a wheel first touched the ground in
 std::map<Part*, PartPhysicsState> gPrevious;  // the states after the step before: the wheel transforms are synchronised at the start of a step
 
+// the travel-limit rows of the step on the whole cluster, solved as WheelPhysicsHost::NativeStepVessel does (4 sweeps, 0.2 of the error), then with more
+// sweeps: what each wheel's row gets
+void ClusterRows(VesselPhysics& vp, const std::vector<wpfix18::StopRow>& stops, const Vector3d& g) {
+    using namespace wpfix18;
+    double I[3][3];
+    vp.ClusterInertia(0, I);
+    const double det = I[0][0] * (I[1][1] * I[2][2] - I[1][2] * I[2][1]) - I[0][1] * (I[1][0] * I[2][2] - I[1][2] * I[2][0]) + I[0][2] * (I[1][0] * I[2][1] - I[1][1] * I[2][0]);
+    Mat3 ii;
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 3; ++c) {
+            const int a = (c + 1) % 3, b = (c + 2) % 3, d = (r + 1) % 3, e = (r + 2) % 3;
+            ii.m[r][c] = (I[a][d] * I[b][e] - I[a][e] * I[b][d]) / det;
+        }
+    const double m = vp.ClusterMass(0), h = 0.02;
+    const Vector3d up = g.normalized() * -1.0;
+    std::printf("  cluster %.2f t, inertia diagonal %.1f %.1f %.1f\n", m, I[0][0], I[1][1], I[2][2]);
+    for (int sweeps : {1, 4, 50, 10000}) {
+        Vector3d v = vp.ClusterVelocity(0) + g * h, w = vp.ClusterAngularVelocity(0);
+        std::vector<double> l(stops.size(), 0.0);
+        for (int it = 0; it < sweeps; ++it)
+            for (size_t i = 0; i < stops.size(); ++i) {
+                const Vector3d arm = stops[i].point - vp.ClusterCenterOfMass(0), rn = Vector3d::Cross(arm, stops[i].u);
+                const double me = 1.0 / (1.0 / m + Vector3d::Dot(rn, ii * rn)), vn = Vector3d::Dot(stops[i].u, v + Vector3d::Cross(w, arm));
+                const double nl = std::max(0.0, l[i] + (0.2 * stops[i].error / h - vn) * me), d = nl - l[i];
+                if (it == 0) std::printf("    row %zu: up %.4f side %.4f effective mass %.2f t speed %.3f error %.4f\n", i, Vector3d::Dot(stops[i].u, up), (stops[i].u - up * Vector3d::Dot(stops[i].u, up)).magnitude(), me, vn, stops[i].error);
+                l[i] = nl;
+                v = v + stops[i].u * (d / m), w = w + ii * rn * d;
+            }
+        std::printf("    %d sweeps:", sweeps);
+        for (double x : l) std::printf(" %.0f kN", x / h);
+        std::printf(", vy %.3f w %.3f\n", Vector3d::Dot(v, up), w.magnitude());
+    }
+}
+
 void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const float springs[4]) {
     using namespace wpfix18;
     namespace VPX = ksp::VehiclePhysics;
@@ -164,6 +198,7 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
                     b.moment = b.moment + Vector3d::Cross(fp - b.com, Vector3d(st.force));
                     if (st.limitActive) stops.push_back({w.body, Vector3d(st.limitDir).normalized() * -1.0, vp.PhysicsFromTransform(Vector3d(st.limitPoint)), st.limitError});
                 }
+                if (variant == 0 && n == 4 && k == 1) ClusterRows(vp, stops, g);
                 s.Step(0.02, stops);
                 double top = 0.0;
                 size_t at = 0;
