@@ -5,3 +5,5 @@
 - Tylo creep: 0.4419 m/s on 11.79 deg is what the leg's tyre curve gives (0.4418); right as it is.
 - `capi.pad_reload_two_stage`: a craft on the pad saved and loaded comes to rest where it was.
 - Sweep of all stock crafts: tables in STATUS.md, "WP-FIX-13".
+
+2026-12-24: gates green on 37861d8e (ctest 113/113, random orders 11 and 27, pr_review), PR opened. Open: the ladder patch (hash), Albatross 3 and FAR SkyEye.

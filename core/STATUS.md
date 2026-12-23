@@ -10577,8 +10577,19 @@ count for them. With the source as committed:
 | all other crafts | every part | every part | every part |
 
 On the runway with the patch 24 of the 27 SPH crafts launch: all keep every part except the Albatross 3, which is down to 9 of 83 within the first 10 s. There the
-spawn loads exceed the joints' limits while the vessel still ignores collisions, so wheel parts lose their joint but stay in the vessel (Part.cs:399), drift as bodies of
-their own and hit the runway at about 1,000 m/s 8 s later. The loads come with box colliders that overlap the runway; whether the real colliders do is not known.
-This is open, as is the SkyEye.
+spawn loads exceed the joints' limits while the vessel still ignores collisions, so wheel parts lose their joint but stay in the vessel (PartJoint.cs:399), drift as bodies of
+their own, and 8 s later a GearFree touches the runway with a relative velocity of about 1,040 m/s and explodes. Why a loose part gets that speed was not found.
+That the spawn loads come from box colliders overlapping the runway is a guess; neither was checked. This is open, as is the SkyEye.
 
-Own runs, 2026-12-24, Windows: see the gate table below. Not run: Unreal is on hold; nothing was compared with a running KSP. `progress.csv` is unchanged.
+Gates, own runs on `37861d8e` (main `82c7faaf` merged), 2026-12-24, Windows, fresh `core/build`:
+
+| gate | result |
+|---|---|
+| build | clean |
+| ctest | 113 of 113 pass (`capi.pad_reload_two_stage`, `capi.tylo_creep_cases`, `capi.tylo_creep`, `capi.tylo_creep_reference` are new) |
+| unit binary, random order, seeds 11 and 27 | 1251 of 1251 cases, 1,774,833 assertions, each |
+| `capi.flight_slice` hash | `2c4ae66445a41c81`, unchanged |
+| `capi.kerbalx_orbit` hash | `1d5bfde53474dab6` after 15,206 frames, unchanged |
+| `pr_review.py --base origin/main` | 0 failing checks |
+
+No golden dataset or tolerance was added or changed. Not run: Unreal is on hold; nothing was compared with a running KSP. `progress.csv` is unchanged.
