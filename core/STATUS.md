@@ -10526,3 +10526,27 @@ Data files (sha256 of the LF content):
 
 - `tests/data/wp34a_interior.json`: written by `tools/wp34a/interior_reference.py` from `testdata/GameData-mirror/GameData`; `03a42398fa901de11e9d604ea5afb56b64c1da3400f627723e84926d54910b4b`
 - `tests/data/wp34a_scenario.txt`: written by `tools/wp34a/scenario.py` (synthetic inputs); `5209117ec0eb2dfabc894b24cd6067e3577a106a505f4ab9f2c4a62cf46e955b`
+
+## WP-32c: a hatch with a part in its way, hosted (branch `wp32c`)
+
+State: two hosted gates added for code that was already there (FlightEVA's obstruction checks behind `EvaHost`). Tests and synthetic test data only: no
+change to the library, the C ABI or a shell's use of it.
+
+| gate | what it checks | result |
+|---|---|---|
+| `capi.eva_hatch` | Kerbal X on the pad, a stand-in pod with a hatch on top (under the parachute) and one on a boom: the top one asked for is refused (`#autoLOC_111978`, also on the screen, crew and vessel count unchanged); "any hatch" leaves through the boom one; on the pod alone the top one opens | passed |
+| `capi.eva_capped` | the same with only the top hatch: refused when asked for and with "any hatch" (`#autoLOC_111971`); on the pod alone "any hatch" opens it | passed |
+
+- Independent of the port: which hatch is free follows from the stand-in shapes (`tools/wp32b/make_test_data.py`) and from the part on top being there or
+  not. The message keys and the 1 m reach were read from `FlightEVA.cs`, by the same reading as the port: they are not a second opinion.
+- Can it fail: run once with the parachute taken out of a copy of the craft file, the top hatch opened and `capi.eva_hatch` stopped at the refusal check.
+  Removing only a made-up collision box for the parachute did not do that, so there is no such box; which collider the host gives a part whose `.mu` in the
+  mirror is empty was not looked into.
+- Full run on the tree with `origin/main`: ctest 111 / 111, random orders 11 and 27 1251 cases each, pr_review 0 failing checks,
+  `capi.flight_slice_twin` STATE_HASH `2c4ae66445a41c81`.
+- Data (synthetic, sha256): `tests/data/wp32b/hatch/pod.mu` d42a977ed7df2ca386272db5683a54cabeb8ab3b774884a142c15d281766abbb,
+  `hatch/mucollider_reference.json` e444e55528888f618da81223dd052b8dd94370646ee49ed0440d7692dfa15765,
+  `capped/pod.mu` b39ad039bcf3ec32eff2784b2d84da8b2b0013b9dc95ff7ea7c340e8e467d598,
+  `capped/mucollider_reference.json` 6712552e20eab47035527ac9ad746e9656d658dd958899dd1b7ab46c0a3c7e00; all written by `make_test_data.py`.
+- Not done: flag planting, surface samples, the command seat (not taken up in this package), hosted gates for clambering and the parachute. The hosted
+  state of those is as the WP-32b section says.
