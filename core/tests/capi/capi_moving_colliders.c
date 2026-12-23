@@ -134,11 +134,14 @@ static void write_craft(const char* path, int open) {
     fprintf(f, "ship = Shelf\nversion = 1.12.5\ndescription = \ntype = VAB\nsize = 4,4,4\n");
     snprintf(bay, sizeof bay, "\tMODULE\n\t{\n\t\tname = ModuleAnimateGeneric\n\t\taniState = LOCKED\n\t\tanimSwitch = %s\n\t\tanimTime = %d\n\t\tanimSpeed = 1\n\t}\n",
              open ? "False" : "True", open);
-    craft_part(f, "ServiceBay.125.v2_100", 0.0, 0.0, -1, "\tlink = Decoupler.1_101\n\tattN = top,Decoupler.1_101_0|0.3|0\n", bay);
+    craft_part(f, "ServiceBay.125.v2_100", 0.0, 0.0, -1, "\tlink = Decoupler.1_101\n\tlink = probeCoreOcto.v2_103\n\tattN = top,Decoupler.1_101_0|0.3|0\n"
+               "\tattN = bottom,probeCoreOcto.v2_103_0|-0.3|0\n", bay);
     craft_part(f, "Decoupler.1_101", PROBE_X, PROBE_Y + 3.0, 0,
                "\tlink = probeCoreOcto.v2_102\n\tattN = bottom,ServiceBay.125.v2_100_0|-0.05|0\n\tattN = top,probeCoreOcto.v2_102_0|0.05|0\n",
                "\tMODULE\n\t{\n\t\tname = ModuleDecouple\n\t\tejectionForcePercent = 0\n\t\tisDecoupled = False\n\t}\n");
     craft_part(f, "probeCoreOcto.v2_102", PROBE_X, PROBE_Y, -1, "\tattN = bottom,Decoupler.1_101_0|-0.1870818|0\n", "");
+    /* the bay's own probe core, on the tower: a bay without one cannot be opened (UIPartActionWindow.cs:800 wants a controllable vessel) */
+    craft_part(f, "probeCoreOcto.v2_103", HINGE_X - 0.3, 3.05, -1, "\tattN = top,ServiceBay.125.v2_100_0|0.1870818|0\n", "");
     fclose(f);
 }
 
@@ -185,24 +188,14 @@ static void let_go(void) {
         if (snap()->vessels[i].id != bay_vessel) probe_vessel = snap()->vessels[i].id;
 }
 
-static void toggle(void) { command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(bay_vessel, "Toggle", 0), 0, 0.0, 0.0, "Toggle"); }
+static void toggle(void) {
+    if (active()->id != bay_vessel) command(KSPCORE_CMD_SET_ACTIVE_VESSEL, bay_vessel, 0, 0.0, 0.0, NULL);
+    CHECK(active()->id == bay_vessel);
+    CHECK(part_with_button(bay_vessel, "Toggle", 0) != 0);
+    command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(bay_vessel, "Toggle", 0), 0, 0.0, 0.0, "Toggle");
+}
 
 static void warp(int index, int n) {
-    if (getenv("FIX17_TRACE") != NULL) {
-        int i;
-        printf("before %.3f\n", probe_height());
-        command(KSPCORE_CMD_TIME_WARP_INDEX, index, 0, 0.0, 0.0, NULL);
-        for (i = 0; i < n; ++i) {
-            frames(1);
-            if (i < 5 || i > n - 5) printf("warp %d rate %.1f: %.3f\n", i, snap()->frame.warp_rate, probe_height());
-        }
-        command(KSPCORE_CMD_TIME_WARP_INDEX, 0, 0, 0.0, 0.0, NULL);
-        for (i = 0; i < 100; ++i) {
-            frames(1);
-            if (i < 60) printf("after %d rate %.1f: %.3f sit %d %d\n", i, snap()->frame.warp_rate, probe_height(), vessel(probe_vessel)->situation, vessel(bay_vessel)->situation);
-        }
-        return;
-    }
     command(KSPCORE_CMD_TIME_WARP_INDEX, index, 0, 0.0, 0.0, NULL);
     frames(n);
     CHECK(snap()->frame.warp_index == index);
