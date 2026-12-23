@@ -57,6 +57,7 @@
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/inventory/inventory.hpp"
 #include "ksp/kerbals/crew_manifest.hpp"
+#include "ksp/kerbals/kerbal_misc.hpp"
 #include "ksp/modules/module_decouplers.hpp"
 #include "ksp/modules/module_docking_node.hpp"
 #include "ksp/modules/module_engines.hpp"
@@ -872,6 +873,8 @@ GameHost::Impl::Flight::~Flight() {
     switching.reset();
     ModuleDecouplerBase::forceSetActiveVessel = nullptr;
     FlightGlobals::env.postScreenMessage = nullptr;
+    ProtoCrewMember::PostScreenMessage = nullptr;
+    ModuleExperienceManagement::postScreenMessage = nullptr;
     StopCameras();
     DetachVesselComponents();
     sasUi.reset();
@@ -1491,6 +1494,12 @@ void GameHost::Impl::Flight::StartSwitching() {
         im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
     };
     FlightGlobals::env.postScreenMessage = message;
+    // WP-FIX-20: a kerbal gained a level or is back on duty (ProtoCrewMember.cs), a crew that cannot be levelled up (ModuleExperienceManagement.cs)
+    ProtoCrewMember::PostScreenMessage = [this](const std::string& text, float duration) {
+        const double d[1] = {duration};
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
+    };
+    ModuleExperienceManagement::postScreenMessage = ProtoCrewMember::PostScreenMessage;
     switching = std::make_unique<VesselSwitching>();
     switching->env.mapIsEnabled = [this] { return MapShown(); };
     switching->env.paused = [] { return FlightDriver::pause; };

@@ -170,6 +170,7 @@ int main(int argc, char** argv) {
     save("lab_before");
     before = science("lab_before", &stored);
     CHECK(fabs(stored - STORED) < 1e-4);
+    n_seen = 0;
     press(lab, "TransmitScience");
     frames(1500); /* 13 packets of 2 at 0.6 s (C16S.cfg) */
     save("lab_after");
@@ -178,6 +179,13 @@ int main(int argc, char** argv) {
     CHECK(fabs(after - before - STORED) < 1e-3);
     CHECK(fabs(stored - (STORED - 25.0)) < 1e-4);
     CHECK(part_with_button(0, "TransmitScience", 0) == lab); /* offered again */
+    {
+        char want[64];
+        int i, said = 0;
+        snprintf(want, sizeof want, "25 %s", kspcore_game_localize("#autoLOC_7001032", NULL)); /* the message names what it brought (ModuleScienceLab.cs:96) */
+        for (i = 0; i < n_seen; ++i) said += seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE && strstr(seen[i].text, want) != NULL;
+        CHECK(said == 1);
+    }
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();

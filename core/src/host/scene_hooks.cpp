@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "ksp/career/career_environment.hpp"
+#include "ksp/career/format.hpp"
 #include "ksp/career/funding.hpp"
 #include "ksp/career/progress.hpp"
 #include "ksp/celestial/celestial_body.hpp"
@@ -17,6 +18,7 @@
 #include "ksp/input/flight_input_handler.hpp"
 #include "ksp/inventory/inventory.hpp"
 #include "ksp/kerbals/kerbal_misc.hpp"
+#include "ksp/localization/localizer.hpp"
 #include "ksp/modules/module_command.hpp"
 #include "ksp/modules/module_data_transmitter.hpp"
 #include "ksp/modules/module_docking_node.hpp"
@@ -105,6 +107,12 @@ void InstallCareerHooks() {
     ModuleExperienceManagement::fundingAddFunds = [](float v) {
         if (Funding::Instance != nullptr) Funding::Instance->AddFunds(static_cast<double>(v), TransactionReasons::Vessels);
     };
+    // ResearchAndDevelopment.cs:1162, FinePrint/Utilities/StringUtilities.cs:467 (no style, not verbose, science only): how much science a transmission gave, in its message
+    ScienceEnvironment::formatScienceReward = [](float amount, TransactionReasons reason) {
+        const float sum = amount + (ScienceEnvironment::currencyEffectDelta ? ScienceEnvironment::currencyEffectDelta(reason, amount) : 0.0f);
+        const std::string text = career::FormatNumber(sum, "N0");
+        return ResearchAndDevelopment::Instance == nullptr || text == "0" ? std::string() : text + " " + KSP::Localization::Localizer::Format("#autoLOC_7001032") + " ";
+    };
 }
 
 void ClearCareerHooks() {
@@ -122,6 +130,7 @@ void ClearCareerHooks() {
     InventoryEnvironment::partModelPurchased = nullptr;
     ModuleExperienceManagement::fundingCanAfford = nullptr;
     ModuleExperienceManagement::fundingAddFunds = nullptr;
+    ScienceEnvironment::formatScienceReward = nullptr;
 }
 
 }  // namespace ksp::host

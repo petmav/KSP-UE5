@@ -16,7 +16,7 @@ FlightCameraEnvironment::{vesselTargetPosition, displaySpeed, displayVelocity, v
 PlanetariumCameraEnvironment::{pause, inverseRotAngle, loadedSceneIsFlightOrTrackingStation} | core | core reads FlightDriver, Planetarium; the host runs the map in flight and tracking station only
 PlanetariumCameraEnvironment::{maneuverGizmoHasMouseFocus} | shell | the maneuver gizmo is drawn and picked by the shell
 CareerEnvironment::{worldFirstMessage, postMessage} | gap | S: progress and contracts: the message list (MessageSystem) is not hosted, so "world first" and strategy messages are dropped; the rewards themselves are paid
-CareerEnvironment::{upgradeEntryCost} | gap | S: the entry cost of a part upgrade is 0 (Funding.cs:156): buying one is free
+CareerEnvironment::{upgradeEntryCost} | gap | S: part upgrades cannot be bought: the research screen has no button for them and nothing sends OnPartUpgradePurchased (no stock part has one)
 CareerEnvironment::{getHomeBody} | core | core takes the home world from FlightGlobals
 CareerEnvironment::{kerbalRefLockReason} | core | a kerbal in an inventory-less seat is asked through the crew; the text is the one of the general case
 FlightGlobals::Environment::{cameraPosition, startAndFocusVessel, checkReferenceFrame, savePersistent} | core | the active vessel, FlightDriver and GamePersistence are core's own; the frame check is OrbitPhysicsManager's
@@ -82,7 +82,6 @@ InventoryEnvironment::{randomRotation, editorLastEventName, randomRange} | core 
 KerbalInventoryScenario::{findCrew} | core | the crew roster of the current game
 CrewGenerator::{loadTextAsset, languageIdFromFile, missionEditorParameters} | core | the name lists come from the prefab data; the localizer knows the language
 ModuleExperienceManagement::{commNetHasNoSignal} | gap | M: with the communication network (OPEN-WORK item 9)
-ModuleExperienceManagement::{postScreenMessage} | gap | S: the text of a failed "level up crew" is not shown
 ActionCreateEnvironment::{uniqueFlightID, launchSiteWorldPosition, spawnCraftVessel, createPlaceholderCraft, craftIsIncompatible, loadedSceneIsMissionBuilder, validateCraft, updateLauncherButtonPlayAnim} | gap | M: Making History: mission nodes that create a vessel, and the mission editor
 AwardEnvironment::{awardDefinitions} | gap | S: Making History: the awards of a mission are not given (the definitions are not loaded)
 AwardEnvironment::{vessels, vesselByPersistentId, findVessel, connectedResourceTotal, currentGameIsMission, crewRosterStatuses, getBodyByName} | core | FlightGlobals, the crew roster and the vessel are core's own
@@ -172,7 +171,6 @@ ResourceEnvironment::{difficultyResourceAbundance} | core | the difficulty of th
 ResourceGameSettings::{missionSeeds} | gap | S: Making History: the ore seed of a mission
 ResourceCache::{getConfigNodes} | branch | WP-28c (processing_host.cpp)
 ResourceFlowEnvironment::{partActionUIContains} | branch | WP-28c (processing_host.cpp)
-ProtoCrewMember::{PostScreenMessage} | gap | S: the text when a kerbal gains a level or returns to duty is not shown
 GameParameters::ParameterType::{create} | carrier | the constructor in the registry's table
 GamePersistence::{DateTimeNow} | test | the clock
 QuickSaveLoad::loadDialogParameters::{onLoadCloseReturn} | carrier | a callback
@@ -181,7 +179,6 @@ ShipConstruct::{onEditorShipLoaded} | shell | the editor's delta-v is computed b
 T::{formatValue} | carrier | a value object's own functions (VesselValues, DiscoverableInfo)
 ScienceEnvironment::{experimentLevel, universalTime} | core | the level as it is (GameVariables.cs:677); core's clock
 ScienceEnvironment::{rndFacilityDamage} | gap | M: buildings cannot be damaged in the hosted game
-ScienceEnvironment::{formatScienceReward} | gap | S: the science reward is missing in the text of a transmission
 ScienceEnvironment::{commNetEnabled, commNetScienceCurve} | gap | M: the communication network: no signal bonus on a transmission (OPEN-WORK item 9)
 ScienceEnvironment::{biomeAtt} | gap | L: biome maps are not read: an experiment has no biome
 ScienceEnvironment::{partItemTransferActive} | shell | the crew transfer window
