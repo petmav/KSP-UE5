@@ -242,7 +242,6 @@ struct World {
     CelestialBody body;
     Vessel vessel;
     Part part;
-    OrbitDriver driver;
     World() {
         body.atmosphere = true;
         body.atmosphereDepth = 70000.0;
@@ -254,8 +253,8 @@ struct World {
         body.atmosphereGasMassLapseRate = 5.2561;
         body.atmosphereMolarMass = 0.0289644;
         body.position = Vector3d(0.0, -600000.0, 0.0);
-        driver.orbit->referenceBody = &body;
-        vessel.orbitDriver = &driver;
+        vessel.orbitDriver = std::make_unique<OrbitDriver>();
+        vessel.orbitDriver->orbit->referenceBody = &body;
         vessel.loaded = true;
         part.vessel = &vessel;
         vessel.parts = {&part};
@@ -276,7 +275,7 @@ void Apply(World& w, const std::vector<double>& f) {
     FlightInputHandler::state.yaw = static_cast<float>(f[7]);
     v.radarAltitude = f[8];
     v.heightFromTerrain = static_cast<float>(f[9]);
-    FlightGlobals::speedMode = static_cast<FlightGlobals::SpeedDisplayModes>(static_cast<int>(f[10]) == 0 ? 0 : static_cast<int>(f[10]) == 1 ? 1 : 2);
+    FlightGlobals::SetSpeedMode(static_cast<FlightGlobals::SpeedDisplayModes>(static_cast<int>(f[10]) == 0 ? 0 : static_cast<int>(f[10]) == 1 ? 1 : 2));
     v.obt_velocity = Vector3d(f[11], 0.0, 0.0);
     v.obt_speed = f[11];
     v.srf_velocity = Vector3d(0.0, 0.0, f[12]);
@@ -293,7 +292,7 @@ void Apply(World& w, const std::vector<double>& f) {
 void Instruments(Tables& t, interior::Library& lib, const std::vector<Frame>& frames, const std::vector<Button>& buttons) {
     for (const interior::Definition& s : lib.spaces()) {
         World w;
-        FlightGlobals::speedMode = FlightGlobals::SpeedDisplayModes::Surface;
+        FlightGlobals::SetSpeedMode(FlightGlobals::SpeedDisplayModes::Surface);
         FlightInputHandler::state.mainThrottle = 0.0f;
         auto m = Build(lib, s);
         w.part.fields.CrewCapacity = static_cast<int>(m->seats.size());
@@ -360,12 +359,12 @@ void NavBall(Tables& t, interior::Library& lib) {
             FlightGlobals::ship_orientation = q;
             FlightGlobals::ship_orientation_offset = UnityNative::Inverse(q);
             const int mode = (k + j) % 3;
-            FlightGlobals::speedMode = static_cast<FlightGlobals::SpeedDisplayModes>(mode);
+            FlightGlobals::SetSpeedMode(static_cast<FlightGlobals::SpeedDisplayModes>(mode));
             w.vessel.obt_velocity = vels[j];
             w.vessel.srf_velocity = vels[(j + 1) % 3];
             FlightGlobals::ship_tgtVelocity = vels[(j + 2) % 3];
             w.vessel.CoM = coms[j];
-            w.driver.orbit->UpdateFromStateVectors(Vector3d(700000.0, 0.0, 1000.0), Vector3d(10.0, 0.0, 2200.0), &w.body, 0.0);
+            w.vessel.orbitDriver->orbit->UpdateFromStateVectors(Vector3d(700000.0, 0.0, 1000.0), Vector3d(10.0, 0.0, 2200.0), &w.body, 0.0);
             m->OnUpdate(true);
             for (const auto& p : m->props)
                 for (const auto& mod : p->modules) {
@@ -389,7 +388,6 @@ void Camera(Tables& t, interior::InteriorSystem& sys, const std::vector<std::vec
     GameSettings::IVA_RETAIN_CONTROL_POINT = true;
     for (int female = 0; female < 2; ++female) {
         World w;
-        w.vessel.orbitDriver = &w.driver;
         CameraManager manager;
         manager.Awake();
         auto crew = std::make_shared<ProtoCrewMember>(ProtoCrewMember::KerbalType::Crew, female ? "Fem" : "Jeb");
