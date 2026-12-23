@@ -1119,15 +1119,15 @@ add_test(NAME capi.commnet_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_
          ${_commnet_work}/samples.tsv ${KSP_GAMEDATA_ROOT}/GameData/Squad/Parts/Utility/commDish88-88/commDish88-88.cfg)
 set_tests_properties(capi.commnet_reference PROPERTIES LABELS capi FIXTURES_REQUIRED commnet_samples)
 
-# WP-39d: a crewed control point beside the probe (capi_commnet "crew")
+# WP-39d: a crewed control point beside the probe (capi_commnet "crew"); the hatch and the kerbals are WP-32b's synthetic stand-ins
 set(_commnet_crew_work ${CMAKE_CURRENT_BINARY_DIR}/capi_commnet_crew_work)
 file(MAKE_DIRECTORY ${_commnet_crew_work})
 add_test(NAME capi.commnet_crew
-         COMMAND capi_commnet ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_commnet_crew_work}/ksp/saves
+         COMMAND capi_commnet ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${_commnet_crew_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Ion-Powered Space Probe.craft"
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Viewmatic Survey Satellite.craft"
                  ${CMAKE_CURRENT_SOURCE_DIR}/data/wp39c_stations.cfg ${_commnet_crew_work}/samples.tsv crew
-                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Orbiter 1A.craft" ${KSP_EXTRACTION_ROOT})
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Orbiter 1A.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b)
 set_tests_properties(capi.commnet_crew PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
 # WP-39d: the hosted network with the game's ground stations (tools/wp39c/extract_commnet_homes.py, never committed), skipped without them

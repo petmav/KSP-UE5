@@ -316,7 +316,7 @@ static int crew(const char* probe, const char* station) {
     st = beside("two pilots");
     CHECK(st.connected == 1 && st.connected_home == 0 && st.control_level == 3);
 
-    /* going outside needs the kerbals' prefab data (core/tools/wp32b/extract_eva_kerbals.py, never committed): not on CI */
+    /* going outside needs the kerbals' prefab data (argument 11: the synthetic stand-ins of tests/data/wp32b) */
     if (extraction_root == NULL) {
         printf("control point, a pilot going outside: skipped, no kerbal data\n");
     } else {
