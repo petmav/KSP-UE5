@@ -10612,4 +10612,17 @@ The save is made by the test from the harness' Kerbal 1 and the asteroid of `tes
 
 ### Verification
 
-@@VERIFY@@
+Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `0961a6e9` merged:
+
+- fresh suite: 111 tests, 110 passed, 0 failed, 1 skipped (`capi.eva_real`: no extracted data in this worktree)
+- unit binary, `--order-by=rand -rs=11` and `-rs=27`: 1,252 cases, 1,774,859 assertions each, no failure
+- STATE_HASH `2c4ae66445a41c81` (`capi.flight_slice_twin`) and `1d5bfde53474dab6` (`capi.kerbalx_orbit`), both unchanged
+- WSL: `g++ -std=c++20 -fsyntax-only` over the 16 changed `.cpp` files, `gcc -std=c11 -Wall -Wextra` over the two C tests: no error
+- `pr_review.py --base origin/main`: 0 failing checks
+
+@@LAST@@
+
+**One crash, not explained.** `capi.eva_pod`, section orbit, 2026-12-24 03:53: the program had passed every check and printed "capi.eva: ok", then
+ended with 0xC0000005; Windows logged nothing for it. It passed in the full run before and in 96 runs after (20 alone, 75 three at a time, one under
+the debug heap, which fills freed memory). The test ended the game while its simulation, with its worker threads, still existed, against
+`kspcore_game.h`; it destroys the simulation first now. That this was the cause is a guess.

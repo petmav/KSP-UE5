@@ -1226,6 +1226,7 @@ int main(int argc, char** argv) {
         find_hatch(find_pod());
         orbit();
     }
+    kspcore_sim_destroy(sim); /* before the shutdown (kspcore_game.h), and its worker threads end */
     kspcore_game_shutdown();
     printf("capi.eva: ok\n");
     return 0;
