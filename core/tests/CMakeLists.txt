@@ -919,3 +919,17 @@ set_tests_properties(capi.debug PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SET
 add_test(NAME capi.debug_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp58a/check_debug.py
          ${_debug_work} ${KSP_GAMEDATA_ROOT} ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.debug_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED debug_facts)
+
+# WP-58b: the contract / kerbal / physics / database screens and the career commands in flight; figures against tools/wp58b/check_screens.py
+add_executable(capi_screens capi/capi_screens.c)
+target_include_directories(capi_screens PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_screens PRIVATE kspcore)
+set(_screens_work ${CMAKE_CURRENT_BINARY_DIR}/capi_screens_work)
+file(MAKE_DIRECTORY ${_screens_work})
+add_test(NAME capi.screens
+         COMMAND capi_screens ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_screens_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${_screens_work})
+set_tests_properties(capi.screens PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP screens_facts ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.screens_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp58b/check_screens.py
+         ${_screens_work} ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${KSP_HARNESS_DIR})
+set_tests_properties(capi.screens_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED screens_facts)
