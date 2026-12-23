@@ -10420,3 +10420,85 @@ Effect on existing behaviour: a part's `ACTIONS` node now holds the three same-v
 Not checked: nothing against the running game (no editor capture exists); the shell (branch `wpue41`) does not call these yet; of the `UI_Cycle` buttons only the
 reaction wheel's is gated (engine plate nodes are not); control-type and incremental
 options are checked through the saved file only, not in flight.
+
+## WP-51b: KSP's texts without raw placeholders (branch `wp51b`)
+
+`Lingoona.Grammar.useGrammar` now has both branches of `Grammar.cs:53`. The default is the engine's (the game ships the DLL):
+`core/src/localization/grammar.cpp`, the English forms that the en-us texts use. `Grammar::setAvailable(false)` selects the managed fallback,
+which the KSP IL rows of `wp03_reference.tsv` were made with. No other code needed a change: every text goes through `Localizer::Format`.
+
+### How the forms are known
+
+The engine is a native library and is not in the decompile. It was not opened or loaded. **No form is proven by a text the game produced:** the
+captures, goldens, the testdata save and the KSP.log hold no formatted text with such a tag (`part_database.json` holds 76 unformatted
+templates). The sources are:
+
+- C#: the call site passes a value whose meaning is known (a flag, a count, a gender), and the dictionary's forms fit only one reading.
+- Dictionary: read from how the en-us text uses the tag.
+- Vendor list: the option list of the engine's maker, https://lingoona.com/cgi-bin/grammar#l=en&oh=1 (read 2026-12-24).
+
+| Form (`N` = parameter number) | en-us tags / entries | What it does | Source |
+|---|---|---|---|
+| `<<N>>` | 2742 / 1697 | the value up to its first `^` | C# fallback (`Grammar.cs:70-74`) |
+| `<<N[a/b]>>` | 16 / 16 | value 1 -> `a`, else `b` | C#: `ModuleGPS.cs:122` `[N/S]` with `lat >= 0`, `PartListTooltip.cs:692` `[On/Off]` with `fuelCrossFeed`; vendor list |
+| `<<N[z/o/m]>>` | 7 / 6 | 0, 1, more | C#: `PartListTooltip.cs:687`, `RDArchivesController.cs:530`; vendor list |
+| `<<n:N[..]>>` (2 and 3 forms) | 33 / 27 | the same choice | C#: `TourismContract.cs:247/261/273`; vendor list |
+| `$d`, `$s`, `%d` in a form | with the above | the value | `$d`, `$s`: vendor list; `%d`: dictionary (`autoLOC_5050039`, `7000003`) |
+| gender-only value `^m` `^f` `^p` in a choice | `7000000/1` | `^p` takes the plural form | C#: `TourismContract.cs:610-622`; vendor list (`$s` with a gender instead of a number) |
+| empty or word value in a choice | `472324..472396` | `""` takes the zero form, a word the one form | C#: `SettingsInputBinding.cs:149/153` |
+| `<<n:N>>` | 13 / 13 | 0..12 as words | vendor list |
+| `<<g:A,B>>` | 24 / 24 | "B's A" | dictionary; C#: `ModuleExperienceManagement.cs:58`, `StringUtilities.cs:136` |
+| `<<p:N>>` `<<P:N>>` `<<o:N>>` | 25 / 23 | he, him, his (she, it, they) by the value's gender | vendor list; C#: the gender comes from `nameWithGender` or `contractSubject` |
+| `<<a:N>>` | 1 / 1 | "a" / "an", none for a proper name (`^M` `^F` `^N`) | vendor list |
+| `<<m:N>>` | 6 / 3 | the plural, whatever the count | vendor list; dictionary (`8100144`) |
+| `<<C:N[..]>>` | 6 / 6 | first letter upper case | vendor list; dictionary |
+| `<<N^n>>` | 10 / 10 | gender override, prints the value | dictionary |
+| `<<X:N>>` | 2 / 1 | the value unchanged | vendor list |
+| `<<1>: <<2>>` | 1 / 1 | a typo in `#autoLOC_190902`: the first `<<1>` stays | not a tag |
+
+A tag of any other shape stays in the text (checked: a modifier outside the list, four forms, `g` with one id, `<<x>>`). The managed fallback
+would strip the brackets of the last one.
+
+Choices the sources do not settle (none of them is verified against the game):
+
+- A value ends at its first `^`, as in the C# fallback. `"The Mun^N Base greek08"` (`BaseContract.cs:191`) therefore reads "The Mun".
+- The plural and "a"/"an" rules are the plain spelling rules (no exception list). The en-us values met are regular (Kerbal, Pilot, Engineer, Scientist).
+- A pronoun of a value without a gender is "it"/"its". A pronoun is not capitalised at the start of a sentence ("... recovered! he will be debriefed").
+- `n:` also turns `$d` / `%d` into the word ("Ferry three tourists").
+- `g` puts "a" before an owner only when it is marked as a common noun (`^n` `^m` `^f`, lower case). Every owner the C# passes is a name.
+- The dictionary's own spacing is kept ("Ferry  a VIP", "Part ,  Resources Recovered").
+- `<<m:N>>` gives "needs at least 1 Kerbals": the dictionary's text asks for the plural of the word, whatever the number is.
+
+### Gate
+
+`tools/wp51b/lingoona_en.py` writes the rules down a second time in Python (no kspcore code); `grammar_reference.py` formats every en-us entry
+that has a tag other than `<<N>>` (116 entries) over 23 parameter sets. It and the port come from the same reading of the sources, so the gate
+shows that the port does what the rules say, not that the rules are KSP's.
+
+| Check | Rows | Result |
+|---|---|---|
+| `tests/data/wp51b_reference.tsv` (byte exact) | 2602 | 0 differences |
+| hand-written sentences from the C# call sites (`tests/test_wp51b.cpp`) | 20 | 0 differences |
+
+`wp51b_reference.tsv` sha256 `5292a42e357e9b6b8c6b8fa4b24dd57c5ad58103eaebcc190f0a068cde6917d4`, from `GameData-mirror/GameData/Squad/Localization/dictionary.cfg` (KSP 1.12.5 en-us) sha256 `6275af5114cdb94b531762b93e0eb8c170bd3047e54c1f2c4a21ec8424c483c7`.
+
+Changed rows in other references (their generators now use `lingoona_en.py` instead of restating the fallback; only the values listed differ):
+
+| Reference | Changed | Why |
+|---|---|---|
+| `wp38b_reference.json` `contracts[].result.params[].title` | 4176 | `<<n:1[Lastly, put your /Put your /Put your ]>>`-style choices are now expanded |
+| `wp38b_reference.json` `contracts[].result.synopsis` | 422 | `<<n:N>>`: 0..12 as words ("support five kerbals") |
+| `wp38b_reference.json` `paramTexts[].title` | 74 | `<<n:N>>` ("for ten seconds") |
+| `wp54b_reference.json` `scenarios[].message`, `.ui.text` | 192 | `<<m:2>>`: "Kerbals" for "Kerbal" |
+
+`wp37`, `wp38` and `wp54` references: no value changes. Earlier notes above that say a `<<..>>` form stays literal or is a seam are
+out of date.
+
+### Other languages (noted only, nothing done)
+
+They need: the `singular||plural` pairs and per-language plural, article and case rules; gender suffixes with more after the letter (`^N,in`);
+`{male/female}` choices; the other modifiers of the vendor list (`A`, `G`, `i`, `t`, `l`, `L`, ...); number formatting by language; and a census
+of each language's dictionary first. The repository's mirror holds the en-us block only.
+
+Not ported: `LingoonaGrammarFormatter.cs` (a Unity component that sets a label's text each frame), `Grammar.generateName` / `setVariable`
+(no en-us text uses variables). Unreal is on hold: nothing was looked at in the shell; it changes no `ue5/` code.
