@@ -321,7 +321,7 @@ struct DebugHost::Impl {
             if (v->GetDisplayName() != arg) continue;
             Log("[DebugConsole]: Vessel \"" + arg + "\" found. Switching to vessel.");
             if (FlightGlobals::ready && deps.inFlight()) deps.switchVessel(*v);
-            else if (!deps.flyVessel || !deps.flyVessel(HighLogic::SaveFolder(), static_cast<int>(i)))
+            else if (!deps.flyVessel || !deps.flyVessel(HighLogic::SaveFolder(), *v))
                 Fail(KSPCORE_CONSOLE_FAILED, "[DebugConsole]: Cannot switch to \"" + arg + "\".");
             return;
         }

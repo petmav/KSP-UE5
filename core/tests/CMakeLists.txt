@@ -383,6 +383,20 @@ add_test(NAME capi.space_center
          COMMAND capi_space_center ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_sc_work}/ksp/saves
                  ${CMAKE_CURRENT_SOURCE_DIR}/data/wp46a_expected.csv)
 set_tests_properties(capi.space_center PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-FIX-12: the game's vessels at the space center (contracts that read them, orbits running on, saves, the ways in and out)
+add_executable(capi_space_center_vessels capi/capi_space_center_vessels.c)
+target_include_directories(capi_space_center_vessels PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_space_center_vessels PRIVATE kspcore)
+set(_scv_work ${CMAKE_CURRENT_BINARY_DIR}/capi_space_center_vessels_work)
+file(MAKE_DIRECTORY ${_scv_work})
+add_test(NAME capi.space_center_vessels
+         COMMAND capi_space_center_vessels ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_scv_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${PROJECT_SOURCE_DIR}/testdata/saves/physprofile/persistent.sfs ${_scv_work})
+set_tests_properties(capi.space_center_vessels PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}"
+                     FIXTURES_SETUP space_center_vessels_files)
+add_test(NAME capi.space_center_vessels_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix12/check_vessels.py
+         ${_scv_work}/leaver.tsv ${KSP_HARNESS_DIR}/golden/body_catalog/body_catalog.json ${KSP_HARNESS_DIR}/captures/out2/terrain_height.json)
+set_tests_properties(capi.space_center_vessels_reference PROPERTIES LABELS capi FIXTURES_REQUIRED space_center_vessels_files)
 # WP-46b: the career keeps its SCENARIO nodes over a flight's saves (career, science, sandbox), with and without a space center visit
 add_executable(capi_career_flight capi/capi_career_flight.c)
 target_include_directories(capi_career_flight PRIVATE ${PROJECT_SOURCE_DIR}/include)

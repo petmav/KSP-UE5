@@ -129,6 +129,7 @@ bool Vessel::Initialize(bool fromShipAssembly, bool preCreate, bool orbiting, bo
     }
     protoVesselOwner_ = std::make_shared<ProtoVessel>(*this, preCreate);
     protoVessel = protoVesselOwner_.get();
+    RememberProtoVessel(protoVesselOwner_);
     updateResourcesOnEvent = true;
     if (!preCreate) UpdateResourceSets();
     return true;
@@ -144,6 +145,12 @@ void Vessel::StartFromBackup(ProtoVessel* pv, FlightState* /*st*/) {
     // WP-19c: the C# reference keeps the object alive (a FlightState replaced by Game.Updated must not free the protoVessel of an unloaded
     // vessel): a shared-owned ProtoVessel is shared, one owned elsewhere (a caller's object) is only referenced
     protoVesselOwner_ = pv != nullptr ? pv->weak_from_this().lock() : nullptr;
+    RememberProtoVessel(protoVesselOwner_);
+}
+
+void Vessel::RememberProtoVessel(const std::shared_ptr<ProtoVessel>& pv) {
+    protoVessels_.erase(std::remove_if(protoVessels_.begin(), protoVessels_.end(), [](const auto& p) { return p.expired(); }), protoVessels_.end());
+    if (pv != nullptr) protoVessels_.push_back(pv);
 }
 
 // ============================================================ Load / Unload / Backup
@@ -200,6 +207,7 @@ void Vessel::Unload() {
     for (auto& m : vesselModules) m->OnUnloadVessel();
     protoVesselOwner_ = std::make_shared<ProtoVessel>(*this);
     protoVessel = protoVesselOwner_.get();
+    RememberProtoVessel(protoVesselOwner_);
     if (rootPart != nullptr) rootPart->OnJustAboutToBeDestroyed();
     if (this == FlightRegistry::ActiveVessel) OnJustAboutToBeDestroyed();
     for (Part* p : parts) p->vessel = nullptr;
@@ -221,6 +229,7 @@ ProtoVessel* Vessel::BackupVessel() {
     if (loaded) {
         protoVesselOwner_ = std::make_shared<ProtoVessel>(*this);
         protoVessel = protoVesselOwner_.get();
+        RememberProtoVessel(protoVesselOwner_);
     } else {
         protoVessel->vesselName = vesselName;
         protoVessel->vesselType = vesselType;
@@ -392,6 +401,7 @@ void Vessel::Die() {
     if (FlightRegistry::ActiveVessel != this) {
         FlightRegistry::RemoveVessel(this);
         OnJustAboutToBeDestroyed();
+        if (!destroyedSent_) dying_.push_back(this);  // Object.Destroy(gameObject), :3268
     } else {
         OnJustAboutToBeDestroyed();
         if (rootPart != nullptr) rootPart->OnJustAboutToBeDestroyed();

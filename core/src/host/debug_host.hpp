@@ -24,7 +24,7 @@ struct DebugDeps {
     std::function<void(const std::string&, float)> screenMessage;      // ScreenMessages.PostScreenMessage
     std::function<VesselDeltaV*()> deltaV;                             // the active vessel's, in flight
     std::function<void(Vessel&)> switchVessel;                         // FlightGlobals.ForceSetActiveVessel
-    std::function<bool(const std::string&, int)> flyVessel;            // out of flight: save folder, vessel index of "persistent"
+    std::function<bool(const std::string&, const Vessel&)> flyVessel;  // out of flight: save folder, the vessel
     std::function<bool(bool)> settings;                               // true: save, false: load
 };
 
