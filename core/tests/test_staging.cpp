@@ -2133,3 +2133,14 @@ TEST_CASE("WP-16 StageManager life cycle: Instance, a second manager is refused,
     GameEvents::onVesselResumeStaging.Remove(&cnt, &Counter::Resume);
     FlightRegistry::ActiveVessel = nullptr;
 }
+
+TEST_CASE("WP-FIX-16 a destroyed part is no fuel lookup target any more") {
+    auto tank = std::make_unique<Part>();
+    auto other = std::make_unique<Part>();
+    auto line = std::make_unique<Part>();
+    tank->fuelLookupTargets = {other.get(), line.get(), other.get()};
+    line.reset();
+    CHECK(tank->fuelLookupTargets == std::vector<Part*>{other.get(), other.get()});
+    other.reset();
+    CHECK(tank->fuelLookupTargets.empty());
+}
