@@ -10621,9 +10621,11 @@ Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `0961a6e
 - WSL: `g++ -std=c++20 -fsyntax-only` over the 16 changed `.cpp` files, `gcc -std=c11 -Wall -Wextra` over the two C tests: no error
 - `pr_review.py --base origin/main`: 0 failing checks
 
-@@LAST@@
+The numbers are those of the last fresh build (04:14 to 04:25, commit `4b0ac93c`; later commits touch notes only). The fresh run before it (04:03)
+failed in `capi.eva` and `capi.eva_pod`: row 13. On the last build `tools/wp32b/eva_real.py` passed on the game's pod and kerbals (ship, ground, orbit).
 
 **One crash seen once, not explained.** `capi.eva_pod`, section orbit, 2026-12-24 03:53: the program had passed every check and printed
 "capi.eva: ok", then ended with 0xC0000005; Windows logged nothing for it. It passed in the full run before and in 96 runs after. The test then
 left its simulation and the worker threads alive at the exit, against `kspcore_game.h`. It destroys the simulation now, which showed the fault of
-row 13 in every run; that fault cannot be the one of 03:53, because without `kspcore_sim_destroy` the scheduler still exists. @@LOOP@@
+row 13 in every run; that fault cannot be the one of 03:53, because without `kspcore_sim_destroy` the scheduler still exists. With both changes the section
+passed 102 times (three at a time), exit included.
