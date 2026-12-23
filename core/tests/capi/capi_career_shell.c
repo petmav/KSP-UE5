@@ -223,6 +223,8 @@ int main(int argc, char** argv) {
     CHECK(sim != NULL);
     text = shell_prefab_text();
     printf("prefab: %s\n", synthetic ? "synthetic" : "extracted");
+    /* the values go to core's game host, which the first game call makes: after the main menu load (FKspCareer::StartGame) */
+    ensure_main_menu();
     CHECK(kspcore_sc_set_prefab_data(sim, text) == 0);
 
     /* ---- new career ------------------------------------------------------------------------------------------------------------- */
@@ -287,7 +289,9 @@ int main(int argc, char** argv) {
         command(KSPCORE_CMD_RECOVERY_DISMISS, 0, 0, 0.0, 0.0, NULL);
         CHECK(kspcore_recovery_dialog_get(sim) == NULL);
     }
-    CHECK(funds_now() < funds); /* the rollout cost more than the recovery refunded, or the check would say nothing was charged */
+    /* a recovery on the pad refunds at most what the rollout cost: an uncharged rollout would leave more than before the launch */
+    CHECK(funds_now() <= funds + 0.5);
+    printf("funds before the launch %.0f, after the recovery %.0f\n", funds, funds_now());
 
     /* ---- R&D ------------------------------------------------------------------------------------------------------------------- */
     puts("-- research");
@@ -343,9 +347,9 @@ int main(int argc, char** argv) {
     CHECK(strcmp(check, "CanAffordLaunchTest") == 0);
     CHECK(funds_now() == 100.0);
     give("Funding", "funds", "500000");
-    CHECK(launch_craft(big, "LaunchPad", check, sizeof check) == 0);
-    CHECK(check[0] != 0);
-    printf("big craft refused by %s\n", check);
+    /* a craft with locked parts is not compatible: the shell's list disables its "Launch" (opening it gives the editor an empty ship,
+     * whose root-part mode keeps launching locked) */
+    CHECK(craft_listed(big, &compatible) && !compatible);
     CHECK(funds_now() == 500000.0);
     CHECK(launch_craft(craft, "LaunchPad", check, sizeof check) == 1);
     /* the pause menu's "Space Center" */

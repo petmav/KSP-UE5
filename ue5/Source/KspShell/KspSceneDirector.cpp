@@ -1,4 +1,6 @@
 #include "KspSceneDirector.h"
+#include "KspCareerPanels.h"
+#include "KspCareerShell.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -29,6 +31,10 @@ const FName UKspSceneDirector::Cancel(TEXT("Cancel"));
 const FName UKspSceneDirector::ExitToMenu(TEXT("ExitToMenu"));
 const FName UKspSceneDirector::LeaveAnyway(TEXT("LeaveAnyway"));
 const FName UKspSceneDirector::Abandon(TEXT("Abandon"));
+const FName UKspSceneDirector::NewGame(TEXT("NewGame"));
+const FName UKspSceneDirector::LoadGame(TEXT("LoadGame"));
+const FName UKspSceneDirector::ToSpaceCenter(TEXT("ToSpaceCenter"));
+const FName UKspSceneDirector::RecoverVessel(TEXT("RecoverVessel"));
 
 bool UKspSceneDirector::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
@@ -80,6 +86,10 @@ bool UKspSceneDirector::Start(const FKspShellSession& InSession, FString& OutErr
 	FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
 	FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
 	Assets = MakeShared<FKspHudAssets>(Art);
+	FKspCareerHost Host;
+	Host.ShowMainMenu = [this]() { ShowMainMenu(); };
+	Host.ChangeScene = [this](TFunction<bool()> Call) { return ChangeScene(MoveTemp(Call)); };
+	Career = MakeShared<FKspCareerShell>(Sim(), Assets.ToSharedRef(), Session, MoveTemp(Host));
 	LoadCount = 0;
 	FirstFlightReadySeconds = 0.0;
 	ShowMainMenu();
@@ -89,6 +99,11 @@ bool UKspSceneDirector::Start(const FKspShellSession& InSession, FString& OutErr
 void UKspSceneDirector::Shutdown()
 {
 	RemoveMenu();
+	if (Career)
+	{
+		Sim().SceneView = nullptr;
+		Career.Reset();
+	}
 	Assets.Reset();
 	if (State != EKspShellState::Off)
 	{
@@ -105,6 +120,14 @@ void UKspSceneDirector::Deinitialize()
 {
 	// the sim subsystem stops its own sim; it may be gone already
 	RemoveMenu();
+	if (Career)
+	{
+		if (UKspSimSubsystem* Subsystem = GetWorld() ? GetWorld()->GetSubsystem<UKspSimSubsystem>() : nullptr)
+		{
+			Subsystem->SceneView = nullptr;
+		}
+		Career.Reset();
+	}
 	Assets.Reset();
 	State = EKspShellState::Off;
 	Super::Deinitialize();
@@ -142,6 +165,10 @@ void UKspSceneDirector::Tick(float DeltaTime)
 	{
 		TickFlight();
 	}
+	if (Career && State != EKspShellState::Loading && Sim().GetSim())
+	{
+		Career->Tick(DeltaTime);
+	}
 	if (!AutoEntry.IsEmpty() || !ShotDir.IsEmpty())
 	{
 		TickAutomation();
@@ -155,6 +182,10 @@ bool UKspSceneDirector::OnSceneRequested(int32 Scene)
 	if (State != EKspShellState::Loading)
 	{
 		ShowLoadingScreen();   // asked by core (F9) or by a button that has not put the screen up
+	}
+	if (Career)
+	{
+		Career->Close();   // also a load core asked for by itself (a recovery, the tracking station's "Fly")
 	}
 	TargetScene = Scene;
 	Step = ELoadStep::ShowScreen;
@@ -175,12 +206,17 @@ void UKspSceneDirector::TickLoading()
 		Step = ELoadStep::Release;
 		return;
 	case ELoadStep::Release:
+		Sim().SceneView = nullptr;
 		Sim().ReleaseSceneViews(true);
 		Step = ELoadStep::Build;
 		return;
 	case ELoadStep::Build:
 	{
 		const double T0 = FPlatformTime::Seconds();
+		// the scenes that are not a flight are the career screens' to draw
+		const bool bCareerScene = TargetScene == KspScene::SpaceCenter || TargetScene == KspScene::TrackStation
+			|| (TargetScene == KspScene::Editor && Career->IsLaunching());
+		Sim().SceneView = bCareerScene ? Career.Get() : nullptr;
 		if (!Sim().CompleteSceneLoad(TargetScene))
 		{
 			return;   // the sim has stopped; the next tick shuts the shell down
@@ -190,13 +226,32 @@ void UKspSceneDirector::TickLoading()
 		Sim().bHold = false;
 		SettleFrames = 0;
 		Step = ELoadStep::Settle;
+		// their screens come up behind the loading screen, so that the scenery's materials are compiled before it goes
+		if (TargetScene == KspScene::SpaceCenter)
+		{
+			Career->EnterSpaceCenter();
+		}
+		else if (TargetScene == KspScene::TrackStation)
+		{
+			Career->EnterTracking();
+		}
 		return;
 	}
 	case ELoadStep::Settle:
 		// level-loaded and GUI-ready come with the frames after the load, in the main menu as in flight
 		if (++SettleFrames >= FlightReadyFrames)
 		{
-			if (TargetScene != KspScene::Flight)
+			if (TargetScene == KspScene::Editor && Career->IsLaunching())
+			{
+				// a launch from the space center: nothing of the editor is shown; its pre-flight checks may ask
+				LastLoadSeconds = FPlatformTime::Seconds() - LoadStartSeconds;
+				State = EKspShellState::SpaceCenter;
+				TargetScene = -1;
+				RemoveMenu();
+				Career->LaunchFromEditor();
+				return;
+			}
+			if (TargetScene != KspScene::Flight && TargetScene != KspScene::SpaceCenter && TargetScene != KspScene::TrackStation)
 			{
 				LastLoadSeconds = FPlatformTime::Seconds() - LoadStartSeconds;
 				ShowMainMenu();
@@ -224,13 +279,24 @@ void UKspSceneDirector::EnterScene()
 	{
 		Device->ReleaseAll();   // keys pressed at the loading screen do not reach the flight
 	}
+	const int32 Scene = TargetScene;
 	TargetScene = -1;
+	if (Scene != KspScene::Flight)
+	{
+		State = EKspShellState::SpaceCenter;
+		PauseDialog = EKspPauseDialog::None;
+		bOpeningPause = false;
+		RemoveMenu();
+		LastLoadSeconds = FPlatformTime::Seconds() - LoadStartSeconds;
+		return;
+	}
 	State = EKspShellState::Flight;
 	PauseDialog = EKspPauseDialog::None;
 	bOpeningPause = false;
 	FKspPauseState Pause;
 	PauseKeySerial = FKspSceneFlow::PauseState(*Sim().MutableSim(), Pause) ? Pause.PauseKeySerial : 0;
 	RemoveMenu();
+	Career->EnterFlight();
 	const double Now = FPlatformTime::Seconds();
 	LastLoadSeconds = Now - LoadStartSeconds;
 	if (FirstFlightReadySeconds == 0.0)
@@ -290,8 +356,9 @@ void UKspSceneDirector::ShowPauseMenu()
 	{
 		return;
 	}
-	// PauseMenu.draw (PauseMenu.cs:157). The entries whose scene or dialog the slice does not have (space center, tracking station,
-	// settings) are not in the list; missions and scenarios have their own.
+	// PauseMenu.draw (PauseMenu.cs:157). The entries whose scene or dialog the shell does not have (tracking station, settings) are not in
+	// the list; missions and scenarios have their own. "Space Center" (PauseMenu.cs:261) has no leave-without-saving here: it is disabled
+	// while the game cannot be saved. "Recover vessel" is the altimeter's button in KSP (Vessel.IsRecoverable, Vessel.cs:679).
 	FKspMenuContent Content;
 	Content.Title = Text(TEXT("#autoLOC_360479"));
 	Content.SubTitle = Pause.Title;
@@ -309,6 +376,14 @@ void UKspSceneDirector::ShowPauseMenu()
 	{
 		// KSP asks for a name here; the slice saves the quicksave
 		Content.Buttons.Add({ Save, Text(Pause.bSaveEnabled ? TEXT("#autoLOC_360569") : TEXT("#autoLOC_8004249")), Pause.bSaveEnabled, 0 });
+	}
+	const bool bSafe = Pause.ClearToSave == 0;
+	Content.Buttons.Add({ ToSpaceCenter, Text(TEXT("#autoLOC_360586")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
+	const FKspSim& Running = *Sim().GetSim();
+	const FKspVesselState* Active = Running.ActiveVessel();
+	if (Active && KspCareerPanels::CanRecover(Active->Flags, Running.FrameState().DominantBodyId))
+	{
+		Content.Buttons.Add({ RecoverVessel, TEXT("Recover vessel"), true, 1 });
 	}
 	if (Pause.bMainMenuShown)
 	{
@@ -402,8 +477,14 @@ void UKspSceneDirector::ShowMainMenu()
 	FKspMenuContent Content;
 	Content.bOpaque = true;
 	Content.Buttons.Add({ StartSandbox, TEXT("Start pad-to-orbit sandbox"), true, 0 });
+	Content.Buttons.Add({ NewGame, TEXT("New game"), true, 0 });
+	Content.Buttons.Add({ LoadGame, TEXT("Load game"), true, 0 });
 	Content.Buttons.Add({ ResumeQuickSave, TEXT("Resume quicksave"), HasQuickSaveFile(), 0 });
 	Content.Buttons.Add({ Quit, TEXT("Quit"), true, 0 });
+	if (Career)
+	{
+		Career->Close();
+	}
 	State = EKspShellState::MainMenu;
 	PauseDialog = EKspPauseDialog::None;
 	TargetScene = -1;
@@ -423,6 +504,28 @@ void UKspSceneDirector::ShowLoadingScreen()
 	TargetScene = -1;   // until core asks for one
 	LoadStartSeconds = FPlatformTime::Seconds();
 	SetMenu(Content);
+}
+
+bool UKspSceneDirector::ChangeScene(TFunction<bool()> Call)
+{
+	const EKspShellState Was = State;
+	ShowLoadingScreen();
+	Sim().bHold = false;
+	if (!Call || Call())
+	{
+		return true;
+	}
+	CheckFailed(false, TEXT("changing the scene"));
+	if (Was == EKspShellState::MainMenu)
+	{
+		ShowMainMenu();
+	}
+	else
+	{
+		State = Was;
+		RemoveMenu();
+	}
+	return false;
 }
 
 void UKspSceneDirector::OnClicked(FName Id)
@@ -451,6 +554,24 @@ void UKspSceneDirector::OnClicked(FName Id)
 			CheckFailed(bOk, TEXT("starting the flight"));
 			ShowMainMenu();
 		}
+	}
+	else if (Id == NewGame || Id == LoadGame)
+	{
+		RemoveMenu();
+		if (Id == NewGame)
+		{
+			Career->OpenNewGame();
+		}
+		else
+		{
+			Career->OpenLoadList();
+		}
+	}
+	else if (Id == ToSpaceCenter || Id == RecoverVessel)
+	{
+		// the pause goes first, then the command; core asks for the space center scene
+		ClosePauseMenu();
+		Core.SubmitCommand(Id == ToSpaceCenter ? KspCareerCommand::ExitToSpaceCenter : KspCareerCommand::RecoverVessel, 0);
 	}
 	else if (Id == Resume)
 	{

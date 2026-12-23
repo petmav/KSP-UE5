@@ -182,6 +182,12 @@ public:
 	UKspPartAssets& EnsurePartAssets();
 	bool IsPresenting() const;
 
+	/**
+	 * The space center (WP-UE-46): core's snapshot has no body and no camera there, so the shell draws Kerbin's scenery and sky around
+	 * its own camera, which circles the launch area (angles in degrees, distance in metres; KspCareerShell.h).
+	 */
+	void PresentSpaceCenter(double Yaw, double Pitch, double Distance);
+
 	/** One frame of the sequence above. The tick function calls it; public for callers that own the frame loop. */
 	void RunFrame(double DtReal);
 

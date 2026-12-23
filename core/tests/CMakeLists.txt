@@ -425,7 +425,7 @@ target_link_libraries(capi_career_shell PRIVATE kspcore)
 set(_career_shell_work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_shell_work)
 add_test(NAME capi.career_shell
          COMMAND capi_career_shell ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_shell_work}/ksp/saves
-                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Jumping Flea.craft" "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
 set_tests_properties(capi.career_shell PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-46c: the command numbers of the public headers are unique
 add_test(NAME capi.command_numbers COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/ci/check_command_numbers.py ${PROJECT_SOURCE_DIR}/include/kspcore)
