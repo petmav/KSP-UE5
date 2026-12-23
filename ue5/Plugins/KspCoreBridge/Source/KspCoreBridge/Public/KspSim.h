@@ -486,7 +486,6 @@ public:
 
 private:
 	friend struct FKspSceneFlow;
-	friend struct FKspCareer;
 
 	void RefreshViews();
 
@@ -509,4 +508,6 @@ private:
 	FKspScatterState ScatterView;
 	TArray<FKspScatterQuad> ScatterAddedView;
 	TArray<FKspScatterRemoved> ScatterRemovedView;
+	/** The career calls (KspCareer.h, WP-UE-46). */
+	friend struct FKspCareer;
 };
