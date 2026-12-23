@@ -77,10 +77,10 @@ def main():
             if kind.startswith("std::function"):
                 found.append(f'    fprintf(out, "hook\\t{name}\\t%s\\n", {name} ? "set" : "empty");')
                 n["hook"] += 1
-            elif re.match(r"(?:const )?std::(?:vector|map|unordered_map|set|unordered_set|list|deque)<", kind) and "*" in kind:
+            elif re.match(r"(?:const )?std::(?:vector|map|unordered_map|set|unordered_set|list|deque)<.*>$", kind) and "*" in kind:
                 found.append(f'    fprintf(out, "container\\t{name}\\t%zu\\n", (size_t){name}.size());')
                 n["container"] += 1
-            elif kind.endswith("*") and "<" not in kind:
+            elif kind.endswith("*"):
                 found.append(f'    fprintf(out, "pointer\\t{name}\\t%s\\n", {name} ? "set" : "null");')
                 n["pointer"] += 1
         if found:
