@@ -26,3 +26,17 @@
 - [WP-54e mission host lessons](wp54e-mission-host-lessons.md) — mission text traps, registries, main-menu state, CommNet, crash tracing
 - [WP-UE-14b flight screen lessons](wpue14b-flight-screen-lessons.md) — bisect hosted flights with a small C program, dead-vessel tests, prefab object names, Slate pictures from tests
 - [WP-UE-04d flight data lessons](wpue04d-flight-data-lessons.md) — craft limiters, SRB not throttleable, debris orbits, Localizer namespace
+- [WP-54d mission system lessons](wp54d-mission-system-lessons.md) — GameSettings include clash, build dir, PQSCity2 alt, World38b HighLogic
+- [WP-40c editor leftovers lessons](wp40c-editor-leftovers-lessons.md) — scripted gate pattern, default quaternions are zero, cite lines, long commands
+- [WP-UE-04c HUD rest lessons](wpue04c-hud-rest-lessons.md) — staged vessels have no orbit in host, check_cites next-line rule, ninja wrapper
+- [WP-UE-16c legacy fx lessons](wpue16c-legacy-fx-lessons.md) — C-test implicit declaration, host start order, Kerbal X script, build times
+- [WP-UE-02e host follow-ups lessons](wpue02e-host-followups-lessons.md) — host seams not filled, inline port geometry, stale CoM after load
+- [WP-UE-18a scripted flight lessons](wpue18a-scripted-flight-lessons.md) — map-view locks, per-module UE build, Build.bat lock stalls
+- [WP-44c tracking station lessons](wp44c-tracking-station-lessons.md) — process-wide scenario registrations, empty career SCENARIO nodes, recovery funds rules
+- [WP-UE-10d part shading lessons](wpue10d-part-shading-lessons.md) — sphere mesh and shadows in pixel tests, leftover custom data, before/after pictures
+- [WP-49b audio lessons](wp49b-audio-lessons.md) — script-trace gate, pr_review std:: check, WSL syntax check before queueing
+- [WP-40d editor vehicle lessons](wp40d-editor-vehicle-lessons.md) — PartPrefab cast, trailing-slash paths, C test teardown, stock craft upgrades
+- [WP-58a debug console lessons](wp58a-debug-console-lessons.md) — HighLogic in unit tests, rotating frame, splashdown, set position, min orbit
+- [WP-46b career save lessons](wp46b-career-save-lessons.md) — n_seen before requested_scene, stale-file save test, KSP-dev read denial
+- [WP-34a interior lessons](wp34a-interior-lessons.md) — hand-built world traps, reference skips zDeprecated, cite line checks
+- [WP-51b grammar lessons](wp51b-grammar-lessons.md) — references that format texts, set-order churn, firstpass cites
