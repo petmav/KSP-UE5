@@ -177,6 +177,7 @@ void FKspEditorScene::Build(UWorld* World, int32 Facility)
 	// the camera starts looking towards +yaw ~ 70: a key light over its left shoulder, a weaker fill from the other side
 	Light(FRotator(-50.0, 35.0, 0.0), 6.0f, true);
 	Light(FRotator(-25.0, -130.0, 0.0), 2.5f, false);
+	// THE EDITOR'S AMBIENT LIGHT: the one place that sets the collection's Ambient for this scene (the flight's sky writes it again every frame)
 	if (UMaterialParameterCollection* Shared = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Ksp/Materials/MPC_Ksp.MPC_Ksp")))
 	{
 		UKismetMaterialLibrary::SetVectorParameterValue(World, Shared, TEXT("Ambient"), FLinearColor(0.22f, 0.22f, 0.24f, 1.0f));
