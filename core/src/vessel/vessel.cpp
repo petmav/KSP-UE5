@@ -168,8 +168,8 @@ void Vessel::DestroyDead() {
     while (!dying_.empty()) dying_.front()->SendDestroyed();
 }
 
-// Vessel.cs:3341 OnDestroy (event listeners; the registry entry)
 Vessel::~Vessel() {
+    // Vessel.OnDestroy (Vessel.cs:3341): event listeners; the registry entry
     dying_.erase(std::remove(dying_.begin(), dying_.end(), this), dying_.end());
     GE::onVesselPartCountChanged.Remove(this, &Vessel::OnVesselPartCountChanged);  // Vessel.cs:3343-3347
     GE::onPartResourceListChange.Remove(this, &Vessel::UpdateResourceSetsEventCheckPart);
