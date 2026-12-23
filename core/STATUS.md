@@ -10420,3 +10420,27 @@ Effect on existing behaviour: a part's `ACTIONS` node now holds the three same-v
 Not checked: nothing against the running game (no editor capture exists); the shell (branch `wpue41`) does not call these yet; of the `UI_Cycle` buttons only the
 reaction wheel's is gated (engine plate nodes are not); control-type and incremental
 options are checked through the saved file only, not in flight.
+
+## WP-FIX-11: ids of `Guid.NewGuid()` unique over play sessions (branch `wpfix11`)
+
+**The fault.** `GameHost` gave every sim the fixed sequence 4242, so the first vessel launched in every session had the same Guid and a save could hold two vessels with one id. Shown by `capi.unique_ids_first` / `_second` (two processes, one save): the pids must differ.
+
+**The choice: random by default, repeatable on request.** `kspcore_game_config.guid_seed` (appended; `GameConfig::guidSeed`). 0, or a `struct_size` that ends before the field: every draw comes from the operating system (`std::random_device`) and `UnityEngine.Random` is reseeded at each scene start (SandCastleLogic.cs:8, MainMenuEnvLogic.cs:49). Any other value: each sim draws the same sequence from that seed; 4242 is the sequence used until now. The other way round (0 = fixed) was suggested and not taken: a shell that forgets the field would then write colliding ids into a player's save with nothing showing it, while a test that forgets it fails in sight. Every test program and `tools/perf/frame_bench.c` sets 4242; `ue5` tests set it in `KspTestPaths::MirrorGameConfig`, the game leaves 0.
+
+**Users of the C#'s randomness.**
+
+| user | before | now |
+|---|---|---|
+| vessel Guid (ShipConstruction.cs:304, Part.cs:2811 / :3295, ProtoVessel.cs:672, FlightEVA.cs:62), persistentId and flight id (FlightGlobals.cs:473, ShipConstruction.cs:436) | per-sim sequence 4242 | the source above |
+| `Game.Seed`, `ROCSeed`, crew generator, PQSCity (`TickCount ^ Guid`) | clock, mixed with the fixed sequence | the source above |
+| mission, node, score and adjuster ids (Mission.cs:257, MENode.cs:415) | counter from 1 in every process | `MissionsEnvironment::newGuid` set by the host (`mission_host.cpp`); the unset library default is still the counter |
+| stored-part vessel pid (ProtoVessel.cs:859) | never set: 32 zeros | `InventoryEnvironment::newGuidN` set by the host (`unique_ids_host.cpp`), in both modes |
+| `PartModule` persistentId (PartModule.cs:1206) | counter from 1 in every process, next to the ids a save brought along | drawn from the source; the C#'s redraw on a sibling's id (2^-32) is not done: the class does not know its part |
+| `UnityEngine.Random` of the hosted game | `InitState(0)` / the last PQS seed: the same draws every session | random mode reseeds at scene start |
+| `new KSPRandom()` of the music (MusicLogic.cs:307) | tick = time since the audio host started | `Environment.TickCount` in random mode |
+
+Looked at and left: resource, noise and contract-seed tick counts already come from the clock; contract Guids (`contract_environment.cpp`, which also name asteroid pids, `discoverable_objects.cpp:62`) are fixed on `int9`, not here; alarm ids (AlarmClockScenario.cs:375), KerbNet scanner seeds and `persistentActionsId` are not ported.
+
+**A save that already holds two vessels with one id** (checked by `capi.unique_ids_second`): both load, both can be flown, the Guid stays as it is in both. A colliding persistentId is reassigned on load (FlightGlobals.cs:487). Whatever refers to the Guid (`FlightGlobals.FindVessel`, FlightGlobals.cs:366, scans from the end) finds the last of the two. No repair: KSP has none, and which vessel a contract or waypoint means cannot be told, so changing an id is not harmless.
+
+**Not run:** Unreal is on hold, so no automation test or flight of the shell change; the modules were compiled only.
