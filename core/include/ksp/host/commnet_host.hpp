@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "ksp/input/control_types.hpp"
 #include "ksp/math/vector3d.hpp"
 
 namespace ksp {
@@ -50,6 +51,8 @@ public:
     void SceneEnd();
 
     bool Running() const;
+    // false when the active vessel's control level has locked one of `t` (locks of other origin are not asked)
+    bool Allows(ControlTypes t) const;
     // the ground stations that have a node in the running network
     int ActiveStations() const;
     std::vector<Line> Links() const;

@@ -228,6 +228,7 @@ void CommNetHost::SetStations(const std::string& text) {
 bool CommNetHost::HasStations() const { return !impl_->stations.empty(); }
 const std::vector<CommNetHost::Station>& CommNetHost::Stations() const { return impl_->stations; }
 bool CommNetHost::Running() const { return impl_->scenario != nullptr; }
+bool CommNetHost::Allows(ControlTypes t) const { return (impl_->locked & t) == ControlTypes::None; }
 
 int CommNetHost::ActiveStations() const {
     int n = 0;

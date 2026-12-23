@@ -2188,10 +2188,10 @@ void GameHost::Impl::EndScene() {
     KerbalInventory::ForgetUnreferenced();
 }
 
-// WP-39c: with the network running, a command of the flight controls needs the control lock its key needs (FlightInputHandler.cs). The
-// commands are the shell's keys and buttons; with CommNet off nothing is checked here (as before).
-static bool CommNetAllows(const kspcore_command& c) {
-    const auto free = [](ControlTypes t) { return InputLockManager::IsUnlocked(t); };
+// WP-39c: a command of the flight controls is refused when the vessel's control level has locked what its key needs
+// (FlightInputHandler.cs). The commands are the shell's keys and buttons; with CommNet off nothing is locked, so nothing changes.
+static bool CommNetAllows(const CommNetHost& net, const kspcore_command& c) {
+    const auto free = [&net](ControlTypes t) { return net.Allows(t); };
     switch (c.kind) {
         case KSPCORE_CMD_STAGE: return free(ControlTypes::STAGING);
         case KSPCORE_CMD_THROTTLE: return free(c.d0 <= 0.0 || c.d0 >= 1.0 ? ControlTypes::THROTTLE_CUT_MAX : ControlTypes::THROTTLE);
@@ -2218,7 +2218,7 @@ void GameHost::Impl::ApplyCommands() {
         commands.pop_front();
         if (tracking && tracking->Command(c)) continue;  // WP-44c
         Vessel* av = FlightGlobals::ActiveVessel;
-        if (commnet.Running() && !CommNetAllows(c)) continue;  // WP-39c
+        if (!CommNetAllows(commnet, c)) continue;  // WP-39c
         switch (c.kind) {
             case KSPCORE_CMD_STAGE:
                 if (flight && flight->stageManager) StageManager::ActivateNextStage();
