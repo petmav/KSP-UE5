@@ -463,6 +463,15 @@ add_test(NAME capi.docking
                  "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 4A.craft"
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/ComSat Lx.craft")
 set_tests_properties(capi.docking PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-FIX-17: a bay's shelf that an animation moves holds a free probe, lets it fall and holds it again, over saves, loads and warps. SYNTHETIC model (written
+# by the test, which is its own reduced model folder)
+add_executable(capi_moving_colliders capi/capi_moving_colliders.c)
+target_include_directories(capi_moving_colliders PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_moving_colliders PRIVATE kspcore)
+set(_moving_work ${CMAKE_CURRENT_BINARY_DIR}/capi_moving_colliders_work)
+add_test(NAME capi.moving_colliders
+         COMMAND capi_moving_colliders ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_moving_work} ${_moving_work}/ksp/saves -)
+set_tests_properties(capi.moving_colliders PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-32b: a kerbal leaves the ship, climbs, walks, flies its jetpack and boards again. SYNTHETIC prefab data (tests/data/wp32b, made by
 # tools/wp32b/make_test_data.py); the expected numbers are tools/wp32b/reference.py's
 add_executable(capi_eva capi/capi_eva.c)
