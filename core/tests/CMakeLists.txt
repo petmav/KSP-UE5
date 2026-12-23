@@ -91,6 +91,7 @@ add_executable(kspcore_tests
     test_science.cpp
     test_commnet.cpp
     test_editor.cpp
+    test_science_dialog.cpp
     test_editor_fsm.cpp
     test_compound_editor.cpp
     test_progress.cpp
@@ -382,6 +383,20 @@ add_test(NAME capi.space_center
          COMMAND capi_space_center ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_sc_work}/ksp/saves
                  ${CMAKE_CURRENT_SOURCE_DIR}/data/wp46a_expected.csv)
 set_tests_properties(capi.space_center PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-FIX-12: the game's vessels at the space center (contracts that read them, orbits running on, saves, the ways in and out)
+add_executable(capi_space_center_vessels capi/capi_space_center_vessels.c)
+target_include_directories(capi_space_center_vessels PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_space_center_vessels PRIVATE kspcore)
+set(_scv_work ${CMAKE_CURRENT_BINARY_DIR}/capi_space_center_vessels_work)
+file(MAKE_DIRECTORY ${_scv_work})
+add_test(NAME capi.space_center_vessels
+         COMMAND capi_space_center_vessels ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_scv_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${PROJECT_SOURCE_DIR}/testdata/saves/physprofile/persistent.sfs ${_scv_work})
+set_tests_properties(capi.space_center_vessels PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}"
+                     FIXTURES_SETUP space_center_vessels_files)
+add_test(NAME capi.space_center_vessels_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix12/check_vessels.py
+         ${_scv_work}/leaver.tsv ${KSP_HARNESS_DIR}/golden/body_catalog/body_catalog.json ${KSP_HARNESS_DIR}/captures/out2/terrain_height.json)
+set_tests_properties(capi.space_center_vessels_reference PROPERTIES LABELS capi FIXTURES_REQUIRED space_center_vessels_files)
 # WP-46b: the career keeps its SCENARIO nodes over a flight's saves (career, science, sandbox), with and without a space center visit
 add_executable(capi_career_flight capi/capi_career_flight.c)
 target_include_directories(capi_career_flight PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -406,6 +421,19 @@ add_test(NAME capi.career_earn
                  $<TARGET_FILE:capi_career_earn> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_earn_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
 set_tests_properties(capi.career_earn PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46c: the experiment result dialog, the recovery summary, the flight autosave and the editor's part purchase; the numbers against an
+# independent Python reference
+add_executable(capi_career_dialogs capi/capi_career_dialogs.c)
+target_include_directories(capi_career_dialogs PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_dialogs PRIVATE kspcore)
+set(_career_dialogs_work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_dialogs_work)
+add_test(NAME capi.career_dialogs
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp46c/career_dialogs_reference.py ${KSP_GAMEDATA_ROOT}/GameData
+                 $<TARGET_FILE:capi_career_dialogs> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_dialogs_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
+set_tests_properties(capi.career_dialogs PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46c: the command numbers of the public headers are unique
+add_test(NAME capi.command_numbers COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/ci/check_command_numbers.py ${PROJECT_SOURCE_DIR}/include/kspcore)
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
 # undivided control flight, KSP's two ways of switching, the structure and sound events, the terrain of another body
 add_executable(capi_vessel_switch capi/capi_vessel_switch.c)
@@ -938,6 +966,17 @@ add_test(NAME capi.audio
          COMMAND capi_audio ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_audio_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wp49b/audio_map.json)
 set_tests_properties(capi.audio PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46c: the space center with the prefab values extracted from the user's game copy (ue5/Tools/extract_career.py, never committed),
+# skipped where they are not (CI); the numbers from that file at run time
+add_executable(capi_career_real capi/capi_career_real.c)
+target_include_directories(capi_career_real PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_real PRIVATE kspcore)
+add_test(NAME capi.career_real
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp46c/career_real.py --exe $<TARGET_FILE:capi_career_real>
+                 --work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_real_work --game ${KSP_GAMEDATA_ROOT} --data ${PROJECT_SOURCE_DIR}/data
+                 --reduced ${CMAKE_CURRENT_SOURCE_DIR}/data "--craft=${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft"
+                 --extraction-root ${KSP_EXTRACTION_ROOT})
+set_tests_properties(capi.career_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
 
 # WP-58a: the debug console and the Alt+F12 cheats (kspcore_debug.h); the figures against tools/wp58a/check_debug.py
 add_executable(capi_debug capi/capi_debug.c)
@@ -966,3 +1005,33 @@ set_tests_properties(capi.screens PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_S
 add_test(NAME capi.screens_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp58b/check_screens.py
          ${_screens_work} ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${KSP_HARNESS_DIR})
 set_tests_properties(capi.screens_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED screens_facts)
+# WP-FIX-13: a craft on the pad for 10 s, quicksaved, loaded, 10 s more: no part lost, upright, at rest
+add_executable(capi_pad_reload capi/capi_pad_reload.c)
+target_include_directories(capi_pad_reload PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_pad_reload PRIVATE kspcore)
+# ksp_pad_reload(<test name> <craft>)
+function(ksp_pad_reload name craft)
+    set(_work ${CMAKE_CURRENT_BINARY_DIR}/${name}_work)
+    add_test(NAME ${name}
+             COMMAND capi_pad_reload ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_work}/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/VAB/${craft}.craft")
+    set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endfunction()
+ksp_pad_reload(capi.pad_reload_two_stage "Two-Stage Lander")
+# WP-FIX-13: the Two-Stage Lander keeps sliding on a slope on Tylo at the speed its legs' tyre curve gives for that slope; the situation and
+# the verdict come from tools/wpfix13/tylo_creep_reference.py
+set(_tylo_work ${CMAKE_CURRENT_BINARY_DIR}/capi_tylo_creep_work)
+file(MAKE_DIRECTORY ${_tylo_work})
+set(_tylo_reference ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix13/tylo_creep_reference.py
+                    --catalog ${KSP_HARNESS_DIR}/golden/body_catalog/body_catalog.json)
+add_test(NAME capi.tylo_creep_cases COMMAND ${_tylo_reference} --cases ${_tylo_work}/cases.tsv)
+set_tests_properties(capi.tylo_creep_cases PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP tylo_cases)
+add_test(NAME capi.tylo_creep
+         COMMAND capi_moon_flight ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_tylo_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Two-Stage Lander.craft" ${_tylo_work}/cases.tsv ${_tylo_work}/dump.tsv slope_)
+set_tests_properties(capi.tylo_creep PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED tylo_cases FIXTURES_SETUP tylo_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.tylo_creep_reference
+         COMMAND ${_tylo_reference} --judge ${_tylo_work}/dump.tsv --leg ${KSP_GAMEDATA_ROOT}/GameData/Squad/Parts/Utility/landingLegLT-2/landingLegLT-2.cfg
+                 --craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Two-Stage Lander.craft")
+set_tests_properties(capi.tylo_creep_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "tylo_cases;tylo_dump")

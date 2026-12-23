@@ -222,12 +222,12 @@ void SpecificVesselParameter::TargetVesselSearch(bool cached) {
     }
     if (targetVessel == nullptr) targetVessel = L::FindVesselWithPartIDs(&partIDs);
     if (targetVessel == nullptr) {
-        L::FinePrintEnvironment::deferred.push_back([this] { KillContract(); });
+        Defer([this] { KillContract(); });
         return;
     }
     targetVesselPartCount = targetVessel->loaded ? static_cast<int>(targetVessel->parts.size()) : static_cast<int>(targetVessel->protoVessel->protoPartSnapshots.size());
     if (targetVesselPartCount <= 0) {
-        L::FinePrintEnvironment::deferred.push_back([this] { KillContract(); });
+        Defer([this] { KillContract(); });
         return;
     }
     targetVesselID = VesselGuid(targetVessel);
@@ -242,13 +242,19 @@ void SpecificVesselParameter::CleanupWaypoints() {
         submittedWaypoint = false;
     }
 }
+// ContractSystem.Instance.StartCoroutine: the coroutine holds its contract in C#; here the call is dropped when the contract is gone by then
+void SpecificVesselParameter::Defer(std::function<void()> call) {
+    L::FinePrintEnvironment::deferred.push_back([alive = std::weak_ptr<int>(alive_), call = std::move(call)] {
+        if (!alive.expired()) call();
+    });
+}
 // SpecificVesselParameter.cs:335 (the iterator: the first segment up to `yield return null` is run by the coroutine at once, the rest on the next frame)
 void SpecificVesselParameter::KillContract() {
     if (Root() == nullptr || Root()->IsFinished()) return;
     tracked = false;
     SetDisableOnStateChange(true);
     SetIncomplete();
-    L::FinePrintEnvironment::deferred.push_back([this] {
+    Defer([this] {
         switch (Root()->ContractState()) {
             case Contract::State::Active: SetFailed(); return;
             case Contract::State::Offered: Root()->Withdraw(); return;

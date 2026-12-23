@@ -16,6 +16,8 @@ class SpaceCenterBuilding;
 
 namespace ksp::host {
 
+class ScienceDialog;
+
 class CareerHost {
 public:
     CareerHost();
@@ -40,6 +42,8 @@ public:
     // Sync, then what Prepare and Start made is undone
     void End();
     bool Active() const;
+    // WP-46c: the experiment result dialog of the scene (science_dialog.hpp)
+    ScienceDialog& Science();
     // the applicant names can be generated (the prefab data's CREW_NAMES, or the game's own loader)
     bool CrewNames() const;
 

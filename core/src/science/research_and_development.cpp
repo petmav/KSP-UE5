@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <limits>
 
+#include "ksp/career/scenario_misc.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
@@ -727,7 +728,12 @@ void ResearchAndDevelopment::onVesselRecoveryProcessing(ProtoVessel* pv, KSP::UI
     }
     reverseEngineerRecoveredVessel(pv, mrDialog);
     ModuleScienceLab::RecoverScienceLabs(*pv, mrDialog);
-    // mrDialog.RnDOperational / AddDataWidget / scienceEarned: the recovery dialog is UI (the widgets are in recoveredDataWidgets)
+    // ResearchAndDevelopment.cs:400 (mrDialog.RnDOperational: the host's facility state)
+    if (flag)
+        for (const RecoveredWidget& w : recoveredDataWidgets) {
+            mrDialog->AddDataWidget({w.subject->id, w.subject->title, w.dataAmount, w.scienceAmount});
+            mrDialog->scienceEarned = f32store(fx(mrDialog->scienceEarned) + fx(w.scienceAmount));
+        }
 }
 
 // ResearchAndDevelopment.cs:413

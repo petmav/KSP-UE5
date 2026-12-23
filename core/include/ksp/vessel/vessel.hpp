@@ -642,6 +642,12 @@ public:
     // The parts the Vessel owns (after AdoptParts / Load); cleared by Unload
     size_t OwnedPartCount() const { return ownedParts_.size(); }
     ProtoVessel* OwnedProtoVessel() const { return protoVesselOwner_.get(); }
+    void RememberProtoVessel(const std::shared_ptr<ProtoVessel>& pv);  // see protoVessels_
+    // Vessel.OnDestroy's GameEvents.onVesselDestroy (Vessel.cs:3356), once per vessel. DestroyImmediate sends it at once; a vessel that died
+    // (Die: Object.Destroy, Vessel.cs:3268) sends it at the end of the frame, when the host calls DestroyDead. The object itself stays until
+    // the scene ends. The end of a scene sends none (KSP does, after the scene's modules are gone).
+    void SendDestroyed();
+    static void DestroyDead();
 
 private:
     friend class ProtoVessel;
@@ -701,6 +707,13 @@ private:
     Part* vesselNamedBy_ = nullptr;
     std::vector<std::unique_ptr<Part>> ownedParts_;
     std::shared_ptr<ProtoVessel> protoVesselOwner_;
+    // every shared ProtoVessel made of this vessel or for it: their vesselRef is null once the vessel is destroyed, as a reference to a
+    // destroyed Unity object is (ProtoVessel.vesselRef == null)
+    std::vector<std::weak_ptr<ProtoVessel>> protoVessels_;
+    friend class VesselLink;
+    std::shared_ptr<const bool> alive_ = std::make_shared<const bool>(true);
+    bool destroyedSent_ = false;
+    static std::vector<Vessel*> dying_;
     std::vector<Vector3d> accelSmoothing_;
     int accelSmoothingCursor_ = 0;
     static inline int accelSmoothingLength_ = 20;

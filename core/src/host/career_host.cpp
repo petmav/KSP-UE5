@@ -1,5 +1,6 @@
 // WP-46b: see career_host.hpp.
 #include "career_host.hpp"
+#include "science_dialog.hpp"
 
 #include <algorithm>
 #include <map>
@@ -64,9 +65,63 @@ std::vector<IScienceDataContainer*> Containers(Vessel& v) {
     return out;
 }
 
+// ScienceData.cs: the fields the transmitter's queue keeps
+CommNet::TransmissionItem Item(const ScienceData& d) {
+    CommNet::TransmissionItem item;
+    item.dataAmount = d.dataAmount;
+    item.triggered = d.triggered;
+    item.subjectID = d.subjectID;
+    item.baseTransmitValue = d.baseTransmitValue;
+    item.transmitBonus = d.transmitBonus;
+    item.scienceValueRatio = d.scienceValueRatio;
+    item.container = d.container;
+    return item;
+}
+
+// ModuleDataTransmitter as ScienceUtil sees it (IScienceDataTransmitter.cs:3): the science code and CommNet each declare the interface, and
+// the module implements CommNet's
+class ScienceTransmitter : public IScienceDataTransmitter {
+public:
+    ModuleDataTransmitter* module = nullptr;
+    float DataRate() override { return module->DataRate(); }
+    double DataResourceCost() override { return module->DataResourceCost(); }
+    bool CanTransmit() override { return module->CanTransmit(); }
+    bool IsBusy() override { return module->IsBusy(); }
+    // ModuleDataTransmitter.cs:649
+    void TransmitData(std::vector<std::shared_ptr<ScienceData>>& dataQueue) override {
+        std::vector<CommNet::TransmissionItem> items;
+        for (const std::shared_ptr<ScienceData>& d : dataQueue)
+            if (d != nullptr) items.push_back(Item(*d));
+        module->TransmitData(std::move(items));
+    }
+};
+
+// ScienceUtil.cs:354 GetBestTransmitter without CommNet: the parts and their modules from the last
+bool BestTransmitter(Vessel& v, IScienceDataTransmitter*& result) {
+    static ScienceTransmitter best, candidate;
+    result = nullptr;
+    float score = std::numeric_limits<float>::max();
+    for (size_t i = v.Parts().size(); i-- > 0;) {
+        Part* part = v.Parts()[i];
+        for (size_t j = part->Modules().Count(); j-- > 0;) {
+            auto* module = dynamic_cast<ModuleDataTransmitter*>(part->Modules()[j]);
+            if (module == nullptr || !module->CanTransmit()) continue;
+            candidate.module = module;
+            const float s = ScienceUtil::GetTransmitterScore(candidate);
+            if (s < score) {
+                score = s;
+                best.module = module;
+                result = &best;
+            }
+        }
+    }
+    return true;
+}
+
 // What the transmitter asks of the flight scene (ModuleDataTransmitter.cs): the vessel's data, the stream to R&D, the way back.
 void TransmitterSeams(CoroutineScheduler& scheduler) {
     TransmitterEnvironment::scheduler = &scheduler;
+    ScienceEnvironment::commNetBestTransmitter = BestTransmitter;
     // ModuleDataTransmitter.cs:289-327 and queueVesselData (:336-353). KSP asks before it empties experiments that are not rerunnable
     // (they are then inoperable); no dialog is hosted, so they keep their data and the rerunnable ones are sent.
     TransmitterEnvironment::collectVesselData = [](ModuleDataTransmitter& t) -> std::optional<std::vector<CommNet::TransmissionItem>> {
@@ -80,14 +135,7 @@ void TransmitterSeams(CoroutineScheduler& scheduler) {
             if (asks && !c->IsRerunnable()) continue;
             for (const std::shared_ptr<ScienceData>& d : c->GetData()) {
                 if (d == nullptr) continue;
-                CommNet::TransmissionItem item;
-                item.dataAmount = d->dataAmount;
-                item.triggered = d->triggered;
-                item.subjectID = d->subjectID;
-                item.baseTransmitValue = d->baseTransmitValue;
-                item.transmitBonus = d->transmitBonus;
-                item.scienceValueRatio = d->scienceValueRatio;
-                item.container = d->container;
+                const CommNet::TransmissionItem item = Item(*d);
                 c->DumpData(d);
                 out.push_back(item);
             }
@@ -148,6 +196,7 @@ struct CareerHost::Impl {
     bool started = false;
     std::shared_ptr<Game> game;  // HighLogic.CurrentGame of the scene (held: a quickload replaces it before the scene ends)
     bool crewNames = false;
+    ScienceDialog science;
     bool contracts = false;
     CelestialBody* home = nullptr;
     std::unique_ptr<GameVariables> variables;
@@ -338,6 +387,7 @@ void CareerHost::SetPrefabData(const std::string& text) {
 }
 
 bool CareerHost::Active() const { return impl_->active; }
+ScienceDialog& CareerHost::Science() { return impl_->science; }
 bool CareerHost::CrewNames() const { return impl_->crewNames; }
 
 void CareerHost::Prepare(CoroutineScheduler& scheduler, const std::string& gameRoot, CelestialBody& home) {
@@ -349,6 +399,7 @@ void CareerHost::Prepare(CoroutineScheduler& scheduler, const std::string& gameR
     m.active = true;
     m.home = &home;
     m.Seams(scheduler, gameRoot);
+    m.science.Install();
     if (GameVariables::Instance == nullptr) {
         m.variables = std::make_unique<GameVariables>();
         if (m.prefab) {
@@ -391,6 +442,7 @@ void CareerHost::Start() {
 
 void CareerHost::Update() {
     if (!impl_->started || ScenarioRunner::Instance() == nullptr) return;
+    ksp::Contracts::Lite::FinePrintEnvironment::RunDeferred();  // ContractSystem's coroutines of the contract parameters (SpecificVesselParameter.cs:311)
     for (const std::unique_ptr<ScenarioModule>& module : ScenarioRunner::GetLoadedModules()) {
         if (auto* p = dynamic_cast<ProgressTracking*>(module.get())) p->Update();                // ProgressTracking.cs
         if (auto* s = dynamic_cast<Strategies::StrategySystem*>(module.get())) s->Update();      // StrategySystem.cs:241
@@ -404,8 +456,7 @@ void CareerHost::RequestRecovery(const std::string& vesselGuid) {
     impl_->recoveryFrames = 0;
 }
 
-// VesselRetrieval's Start, recoverVessels and recoverVessel. This scene has no Vessel objects: the event's ProtoVessel is the flight state's own (:90), and
-// leaving its list is what destroying the vessel does to the next save.
+// VesselRetrieval's Start, recoverVessels and recoverVessel (VesselRetrieval.cs:37, :58, :88)
 bool CareerHost::RecoveryFrame() {
     Impl& m = *impl_;
     if (!m.started || m.toRecover.empty() || !m.game || !m.game->flightState) return false;
@@ -416,6 +467,7 @@ bool CareerHost::RecoveryFrame() {
         if (it == protos.end()) continue;
         const std::shared_ptr<ProtoVessel> pv = *it;  // held over the event
         GE::onVesselRecovered.Fire(pv.get(), false);
+        if (pv->vesselRef != nullptr) Vessel::DestroyImmediate(pv->vesselRef);
         const auto again = std::find(protos.begin(), protos.end(), pv);
         if (again != protos.end()) protos.erase(again);
     }
@@ -445,10 +497,12 @@ void CareerHost::End() {
     if (m.spaceCenter) m.spaceCenter->OnDestroy();
     m.spaceCenter.reset();
     m.variables.reset();
+    m.science.Uninstall();
     ScienceEnvironment::Reset();
     TransmitterEnvironment::Reset();
     CareerEnvironment::Reset();
     if (m.contracts) {
+        ksp::Contracts::Lite::FinePrintEnvironment::deferred.clear();  // the coroutines end with their ContractSystem
         Contracts::ContractRichText::provider = nullptr;
         m.agents.reset();
         Contracts::ContractDefsLite::Clear();

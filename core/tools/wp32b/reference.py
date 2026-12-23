@@ -74,6 +74,8 @@ def kerbal_values(path, part="kerbalEVA"):
         "walk_clip": states["walkFwd"]["animationName"],            # KerbalEVA.cs:2063
         "ladder_clip": states["ladderIdle"]["animationName"],       # KerbalEVA.cs:2602
         "ladder_clip_length": repr(k["clips"][states["ladderIdle"]["animationName"]]["length"]),
+        # a kerbal that lies in the water is in "Recover" for the clip's length less 0.6 s (KerbalEVA.cs:2367 face up, :2383 face down)
+        "swim_up_clip_length": repr(max(k["clips"][states[s]["animationName"]]["length"] for s in ("swimUpFaceUp", "swimUpFaceDown"))),
     }
 
 

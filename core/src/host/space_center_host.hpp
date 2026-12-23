@@ -7,11 +7,12 @@
 #include <vector>
 
 #include "ksp/ui/space_center_screens.hpp"
+#include "rails_vessels.hpp"
 
 namespace ksp {
 class CoroutineScheduler;
-class CelestialBody;
 class Game;
+class PlayerLoop;
 }
 struct kspcore_command;
 
@@ -29,13 +30,10 @@ public:
     void SetPrefabData(const std::string& text);
 
     // the SPACECENTER scene started (its scheduler and ScenarioRunner exist); `game` is HighLogic.CurrentGame
-    void Start(Game& game, CoroutineScheduler& scheduler, const std::string& gameRoot, CelestialBody& home);
+    void Start(Game& game, CoroutineScheduler& scheduler, PlayerLoop& loop, const std::string& gameRoot, const RailsVessels::World& world);
     // the scene ends: what the modules hold goes back into the game
     void End();
     bool Active() const;
-    // a frame of the scene: universal time runs
-    void Advance(double dt);
-    // game.scenarios = what the live modules would save
     // the game as it is now written to "persistent"
     void SavePersistent();
 

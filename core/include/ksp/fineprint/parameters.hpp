@@ -17,6 +17,7 @@
 
 #include "ksp/fineprint/fineprint.hpp"
 #include "ksp/fineprint/utilities.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp::Contracts::Parameters {
 
@@ -473,7 +474,7 @@ public:
     std::string partName;                                     // :14
     std::string vesselName;                                   // :16
     const AvailablePart* ap = nullptr;                        // :18
-    Vessel* vsl = nullptr;                                    // :20
+    VesselLink vsl;                                           // :20
     CelestialBody* TargetBody() const { return targetBody; }  // :22
     uint32_t VesselPersistentId() const { return vesselPersistentId; }  // :24
     const std::string& PartName() const { return partName; }  // :26
@@ -502,7 +503,7 @@ public:
     std::string partName;                                     // :16
     std::string vesselName = "";                              // :18
     const AvailablePart* ap = nullptr;                        // :20
-    Vessel* vsl = nullptr;                                    // :22
+    VesselLink vsl;                                           // :22
     CelestialBody* TargetBody() const { return targetBody; }  // :24
     uint32_t VesselPersistentId() const { return vesselPersistentId; }  // :26
     uint32_t PartPersistentId() const { return partPersistentId; }      // :28
@@ -528,7 +529,7 @@ public:
 class SpecificVesselParameter : public WaypointParameter {
 public:
     std::vector<uint32_t> partIDs;                            // :14
-    Vessel* targetVessel = nullptr;                           // :16
+    VesselLink targetVessel;                                  // :16
     Guid targetVesselID;                                      // :18
     int targetVesselPartCount = 1;                            // :20
     std::string targetVesselName = "Vessel";                  // :22
@@ -556,6 +557,8 @@ public:
     void TargetVesselSearch(bool cached);                     // :281
     void CleanupWaypoints() override;                         // :326
     void KillContract();                                      // :335
+    void Defer(std::function<void()> call);                   // ContractSystem.Instance.StartCoroutine
+    std::shared_ptr<int> alive_ = std::make_shared<int>(0);   // ends with the parameter: its deferred calls are dropped then
     // ContractsApp.Instance (UI) != null: the SpecificVesselRename refresh is a seam (unset: no ContractsApp)
     static inline std::function<void(Contract&, bool changePositions)> refreshContractRequested;
 };
@@ -622,7 +625,7 @@ public:
 // RoverWayPointParameter.cs:12
 class RoverWayPointParameter : public WaypointParameter {
 public:
-    Vessel* roverVessel = nullptr;                            // :10
+    VesselLink roverVessel;                                   // :10
     uint32_t roverVslId = 0;                                  // :12
     std::unique_ptr<Waypoint> startwp;                        // :14
     std::unique_ptr<Waypoint> endwp;                          // :16

@@ -27,6 +27,7 @@ std::shared_ptr<ProtoVessel> Shared(ProtoVessel* pv) {
     pv->Save(node);
     auto copy = std::make_shared<ProtoVessel>(node, SaveEnvironment::Current().currentGame);
     copy->vesselRef = pv->vesselRef;
+    if (copy->vesselRef != nullptr) copy->vesselRef->RememberProtoVessel(copy);
     return copy;
 }
 }  // namespace

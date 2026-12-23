@@ -21,13 +21,19 @@
 #include <vector>
 
 #include "kspcore/kspcore_camera.h"
+#include "kspcore/kspcore_career.h"
 #include "kspcore/kspcore_editor.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_fx.h"
 #include "kspcore/kspcore_game.h"
 
 namespace ksp {
+class Vessel;
 struct PartModelPrototype;
+}
+
+namespace ksp::KSP::UI::Screens {
+class MissionRecoveryDialog;
 }
 
 namespace ksp::host {
@@ -38,6 +44,7 @@ class MissionHost;
 class EvaHost;
 class InventoryHost;  // src/host/inventory_host.hpp (WP-33b)
 class SpaceCenterHost;
+class CareerHost;
 class DebugHost;  // src/host/debug_host.hpp (WP-58a)
 class InteriorHost;  // src/host/interior_host.hpp (WP-34a)
 
@@ -123,6 +130,7 @@ public:
     bool ResumeFlight(const std::string& saveName, const std::string& file);
     bool ExitToMainMenu();
     bool FlyVessel(const std::string& saveName, const std::string& file, int vesselIndex);
+    bool FlyVessel(const std::string& saveName, const Vessel& vessel);  // a vessel of the running scene, out of flight (WP-FIX-12)
     bool PauseMenuState(kspcore_pause_menu& out);
     const std::string& SceneEvents();
     // missions (WP-54e, src/host/mission_host.cpp)
@@ -132,6 +140,11 @@ public:
     EvaHost& Eva();
     InventoryHost& Inventory();  // kspcore_inventory.h; throws outside a flight or editor scene
     SpaceCenterHost& SpaceCenter();  // WP-46a
+    CareerHost& Career();            // WP-46c
+    // WP-46c: the mission summary of the last recovery, until it is dismissed or the scene ends (nullptr: none)
+    const KSP::UI::Screens::MissionRecoveryDialog* RecoveryDialog() const;
+    // WP-46c: the editor's entry purchase offer for a part; throws without an editor scene
+    kspcore_part_purchase EditorPartPurchase(const std::string& partName);
     DebugHost& Debug();              // WP-58a
 
     // ---- frame (kspcore_frame.h) ----

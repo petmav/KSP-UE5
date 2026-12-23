@@ -1,6 +1,8 @@
 // ModuleTripLogger.cs, VesselTripLog.cs (see include/ksp/vessel/module_trip_logger.hpp)
 #include "ksp/vessel/module_trip_logger.hpp"
 
+#include <algorithm>
+
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/core/unity_time.hpp"
 #include "ksp/dotnet/enum.hpp"
@@ -17,7 +19,10 @@ namespace {
 Vessel* VesselOf(PartModule& m) { return m.part != nullptr ? static_cast<Part*>(m.part)->vessel : nullptr; }
 }  // namespace
 
+std::vector<ModuleTripLogger*> ModuleTripLogger::pending_;
+
 ModuleTripLogger::~ModuleTripLogger() {
+    if (invokePending_) pending_.erase(std::remove(pending_.begin(), pending_.end(), this), pending_.end());  // CancelInvoke
     if (subscribed_) {
         GE::onVesselSituationChange.Remove(this, &ModuleTripLogger::OnVesselSituationChanged);
         GE::onVesselSOIChanged.Remove(this, &ModuleTripLogger::OnVesselSOIChanged);
@@ -73,6 +78,7 @@ void ModuleTripLogger::OnVesselSOIChanged(GE::HostedFromToAction<Vessel*, Celest
 
 // ModuleTripLogger.cs:90 (IsInvoking / CancelInvoke / Invoke)
 void ModuleTripLogger::InvokeLogVessel(float delay) {
+    if (!invokePending_) pending_.push_back(this);
     invokePending_ = true;
     invokeAt_ = Time::time + delay;
 }
@@ -80,8 +86,15 @@ void ModuleTripLogger::InvokeLogVessel(float delay) {
 void ModuleTripLogger::RunDelayedCalls() {
     if (invokePending_ && Time::time >= invokeAt_) {
         invokePending_ = false;
+        pending_.erase(std::remove(pending_.begin(), pending_.end(), this), pending_.end());
         LogVesselSituation();
     }
+}
+
+void ModuleTripLogger::TickAll() {
+    if (pending_.empty()) return;
+    for (ModuleTripLogger* m : std::vector<ModuleTripLogger*>(pending_))
+        if (std::find(pending_.begin(), pending_.end(), m) != pending_.end()) m->RunDelayedCalls();
 }
 
 // ModuleTripLogger.cs:99
