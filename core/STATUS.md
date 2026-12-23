@@ -10456,10 +10456,8 @@ Deviations:
 - A part without its model's animation (a host without the `.mu`) reaches the animation scalar at once; the C# would throw.
 - The transmitter adapter sits on `ScienceEnvironment::commNetBestTransmitter`, which was meant for the CommNet branch.
 - The recovery dialog is not offered when it would be empty or the mission was only debris.
-- The flight autosave is off by default. The save it takes (`Game.Updated`) moves the state of the flight: with the autosave on,
-  `capi.kerbalx_orbit` (15206 frames, past the 300 s interval) ended on `b3eeaa4928b96a2a` instead of `1d5bfde53474dab6`, the same
-  in every run. Turning off single parts of the vessel snapshot did not remove it. The quicksave takes the same path (read from the
-  code, not measured). To find and fix before the autosave goes on by default.
+- The flight autosave is off by default. With it on `capi.kerbalx_orbit` ends on `b3eeaa4928b96a2a` instead of `1d5bfde53474dab6`: KSP's own
+  save marks landed debris at the KSC for removal (cause found by WP-FIX-14, below). The flown ship is not moved.
 
 Deferred (not hosted before this package either):
 - The CommNet science curve and signal bonus (the dialog shows +0%), the biome map attribute.
@@ -10921,3 +10919,78 @@ Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `997c745
 left its simulation and the worker threads alive at the exit, against `kspcore_game.h`. It destroys the simulation now, which showed the fault of
 row 13 in every run; that fault cannot be the one of 03:53, because without `kspcore_sim_destroy` the scheduler still exists. With both changes the section
 passed 102 times (three at a time), exit included.
+
+## WP-FIX-14: what a save does to the flight being saved (branch `wpfix14`, built on int12)
+
+WP-46c left the flight autosave off because it moved the state hash of `capi.kerbalx_orbit` from `1d5bfde53474dab6` to `b3eeaa4928b96a2a`.
+Every frame of both runs was compared, field by field.
+
+**First difference:** frame 15001, the frame after the save; the vessel list. Three unloaded launch clamp vessels on the pad ("Kerbal X Debris",
+landed) are gone. The flown ship, every part, the bodies, the sun and the camera stay bit-identical to the end (15206 frames).
+
+### Causes
+
+| # | cause | KSP too? | done |
+|---|---|---|---|
+| 1 | `FlightState()` marks landed debris at the KSC (`flight_state_live.cpp:56`), `Vessel::Update` removes a marked vessel once it is unloaded | **yes**: FlightState.cs:57-67, Vessel.cs:3003 and :4412-4421, ProtoVessel.cs:1163; `DECLUTTER_KSC = true` (GameSettings.cs:997) | kept |
+| 2 | a save frees the vessel's old snapshot (`Vessel::BackupVessel`, `Game::Updated`) while a science transmission waits for its timeout and reads it; the stream object itself went when the transmitter started its next item | no: C# references keep both (RnDCommsStream.cs:63) | fixed: the coroutine holds both |
+| 3 | `ProtoVessel::Clean` wrote its log text from a string of the vessel it had just destroyed; only a save's mark leads there | no: a C# string outlives its owner | fixed: copied first |
+| 4 | a fuel line on a dropped booster stayed in the core stage's `fuelLookupTargets` after the booster was unloaded; the delta-v simulation read the freed part, about 80 s after the drop. No save needed, but what freed memory holds depends on what is allocated since, such as by a save | no: Part.OnDestroy (Part.cs:2025) -> CompoundPart.cs:283 -> CModuleFuelLine.cs:24 | fixed: `~CompoundPart` drops the link |
+| 5 | `KerbalEVA::OnDestroy` wrote to the ladder's part after that part was destroyed (leaving the scene); no save needed | no: a destroyed Part equals null | fixed: checked |
+
+2 to 5 never changed a value in any run here: they read freed memory, which mostly still held the old bytes. They showed as rare crashes and under
+AddressSanitizer (g++, WSL).
+
+Also written by KSP's save into the live game, and the same in this port: `BaseServo.OnSave` (BaseServo.cs:564), `ModuleAnimateGeneric.OnSave` (:669),
+`ModuleWheelDeployment.OnSave` (:166), `ModuleInventoryPart.OnSave` (:1130), `KerbalRoster.ValidateAssignments` (:403), `ResourceGameSettings.Save` (:159),
+`SpecificOrbitParameter.OnSave` (:162). None moved a value in the runs below; no servo part is in the mirror, so that one is read only.
+
+After a plain change to the space center the clock starts at the UT of the game's last flight state (FlightState.cs:172, `space_center_host.cpp`), so a save just
+before it moves that UT. KSP's too.
+
+### Runs (Windows; every frame's hash of the snapshot, and the `.sfs` text at the end)
+
+| runs with and without saves | result |
+|---|---|
+| Kerbal X to orbit, `DECLUTTER_KSC` off: 1 autosave / a save every 97 frames / a quicksave every 101 | 15206 of 15206 frames equal in each; text equal but `Seed` (clock) |
+| the same with the default setting | only the three clamp vessels differ |
+| 49 stock craft, 1600 frames with staging, action groups, warp, a save every 37 frames, after the frame or in the coroutine phase | 0 frames differ; 46 finish, 3 crash with and without saves (below) |
+| 51 craft with every button of every part pressed | 0 frames differ; 42 finish |
+| the capi suite (19 tests), saves injected every 37 frames | equal but the space center's UT above, and `capi.eva` once: a new kerbal vessel's random id, which also differs between two runs without saves |
+
+### Gates
+
+| test | what | red without |
+|---|---|---|
+| `capi.save_twin_plain` | Kerbal X from the pad to orbit (engines, coast, warp on rails), then the Bug-E Buggy on the runway: drives, brakes, stands, stands on rails. Writes a trace per frame: world, events, every vessel | |
+| `capi.save_twin_saves` | the same with 220 saves (file, quicksave, quicksave command) and the autosave, `DECLUTTER_KSC` off: 17606 frames and both save texts equal | a save that adds 1e-9 K to one part; a save that marks debris with the setting off |
+| `capi.save_twin_autosave` | the game's defaults with the autosave: only landed, unloaded debris after the save may go, exactly the 3 clamps | the mark missing |
+| unit `WP-FIX-14 RnDCommsStream*` | cause 2 | the coroutine's two references |
+| unit `WP-FIX-14 CompoundPart*` | cause 4 | the change in `~CompoundPart` |
+| unit `WP-19c ProtoVessel.Clean*` (extended) | cause 3 | the copy |
+
+Before the fixes the state was already equal with the decluttering off, so `capi.save_twin_*` guards it; what was red before are the unit tests and the
+AddressSanitizer runs.
+
+@@ASAN@@
+
+### Decision left open: the autosave by default
+
+Nothing of ours is left that moves the flight, but KSP's own rule (cause 1) moves `1d5bfde53474dab6` to `b3eeaa4928b96a2a` when the autosave is on. The default stays
+off and the expected value is unchanged. Switching it on needs that hash moved, or `DECLUTTER_KSC` off in that test.
+
+### Found on the way, not changed
+
+- No jet engine gets air in a hosted flight: nothing sets `ModuleResourceIntake::findModelTransform`, so no intake has its transform. The Aeris 3A burns the air stored in
+  its intakes (about 2 s) and stops.
+- The host never creates `ResourceMap`: a button of the orbital scanner reads null (Viewmatic Survey Satellite, `resource_scanners.cpp`). Crash with and without saves.
+- An action group or button that plays an animation whose clip is missing crashes (`ModuleAnimateGeneric::UpdateAnimSwitch`, `ModuleAnimationGroup::PlayDeployAnimation`): Dynawing,
+  Mallard. The mirror's `.mu` files are empty, so no clip exists there; KSP would log an exception.
+- A change of "allow partial" during a transmission is not passed on to the stream (ModuleDataTransmitter.cs:590).
+- Other pointers to destroyed parts exist (`symmetryCounterparts` of a part whose twin was unloaded; the target of a strut to an unloaded stage); no reader was seen under
+  AddressSanitizer other than the ones fixed.
+
+Not checked: a comparison with a running KSP (no capture of a save in flight exists; cause 1 is read from the C#), robotics, docked ships, a save during a kerbal's
+spacewalk beyond `capi.eva*`, Unreal (on hold).
+
+@@FINAL@@
