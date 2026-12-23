@@ -543,7 +543,8 @@ struct DebugHost::Impl {
                 return Fail(KSPCORE_CONSOLE_REFUSED, Localizer::Format("#autoLOC_6001901") + " sma >= " + Dbl(dotnet::Math::Ceiling(low / (1.0 - ecc))));
             if (inc > 180.0) return Fail(KSPCORE_CONSOLE_REFUSED, Localizer::Format("#autoLOC_6001903"));
             if (inc < -180.0) return Fail(KSPCORE_CONSOLE_REFUSED, Localizer::Format("#autoLOC_6001904"));
-            if (std::isinf(sma)) return Fail(KSPCORE_CONSOLE_REFUSED, Localizer::Format("#autoLOC_6001905"));
+            const double infinity = std::numeric_limits<double>::infinity();  // double.IsInfinity
+            if (sma == infinity || sma == -infinity) return Fail(KSPCORE_CONSOLE_REFUSED, Localizer::Format("#autoLOC_6001905"));
         }
         setterUsed = true;
         FlightGlobals::SetShipOrbit(body, ecc, sma, inc, lan, mna, lpe, 0.0);
