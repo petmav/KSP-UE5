@@ -9675,12 +9675,14 @@ As in KSP, a changed field is no undo step.
 | colliders of a part whose `.mu` is not readable | the box of its drag cube with the most weight (`PartDatabase.cfg`); such parts have `KSPCORE_EDITOR_PART_FIXTURE_COLLIDER`. With the game's `GameData` under the game root the real colliders are used |
 | `Renderer.bounds` for the craft's `size` | the same box. The size that KSP wrote into the stock file is met to 0.0003 m |
 
-### Differences from the game, by choice
+### Deviations from KSP
 
-- `kspcore_editor_load_craft` runs the upgrade pipeline in memory; KSP writes the upgraded craft over the player's file (`CraftBrowserDialog.cs:1387`).
-- `kspcore_editor_open` with `KSPCORE_EDITOR_START_FILE` is `EditorDriver.StartAndLoadVessel`: no pipeline there, as in the C#.
-- `kspcore_editor_parts` with group -1 is a list the game does not have (its search without a text).
-- The answer to a pre-flight check takes effect in the next frame.
+- `kspcore_editor_load_craft` runs the upgrade pipeline in memory; KSP writes the upgraded craft over the player's file (`CraftBrowserDialog.cs:1387`). Reason: opening a file should not change it.
+- `kspcore_editor_parts` with group -1 lists every part (KSP: only its search does, and needs a text). Reason: a shell can fill one list and filter it itself.
+- The answer to a pre-flight check takes effect in the next frame. Reason: calls of the ABI do not run game code in the middle of a frame.
+- The values of the table above, where the decompiled code has none.
+
+`kspcore_editor_open` with `KSPCORE_EDITOR_START_FILE` runs no upgrade pipeline; that is KSP's own behaviour (`EditorDriver.StartAndLoadVessel`).
 
 ### Not done
 
@@ -9718,6 +9720,6 @@ Limits of the gate, so that nobody reads more into it:
 - The positions of the two goo containers are not compared: they sit on the pod, whose model is not in the repository, so the box of its drag cube is hit instead of the hull.
 - Nobody has drawn this scene yet, and nothing here was compared with a running KSP editor.
 
-Own runs, 2026-12-23, Windows, tree with main `35fb955a` (#90, #94, #97, #98) merged: fresh build 910 s, full suite **80 of 80 passed** in 384 s, with
-`unit.random_order.11 / 27 / 42`; reference: 2813 checks, 0 failures, 51 states; `capi.flight_slice_twin` final hash `2c4ae66445a41c81` (unchanged). `capi.mission` also starts a
-mission while an editor is open. Linux: only `g++ -fsyntax-only` over the changed files; the build and the tests there are CI's.
+Own runs, 2026-12-23, Windows, tree with main `35fb955a` and PR #99 (`bee86490`) merged: fresh build (compiler cache warm), full suite **81 of 81 passed** in 245 s, with
+`unit.random_order.11 / 27 / 42`; reference: 2833 checks, 0 failures, 53 states; `capi.flight_slice_twin` final hash `2c4ae66445a41c81` (unchanged). `capi.mission` also starts
+a mission while an editor is open. Linux: only `g++ -fsyntax-only` over the changed files here; CI built and tested the tree before the merge of #99 there (both Linux jobs passed).
