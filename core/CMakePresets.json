@@ -87,7 +87,7 @@
     },
     {
       "name": "linux-asan",
-      "displayName": "Linux, Clang, AddressSanitizer + UndefinedBehaviorSanitizer (memory faults; README \"Memory check\")",
+      "displayName": "Linux, Clang, AddressSanitizer + UndefinedBehaviorSanitizer (memory faults; README \"Sanitizer run\")",
       "inherits": "linux-base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",

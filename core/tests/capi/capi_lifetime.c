@@ -11,6 +11,7 @@
  *     The compared values come from separate runs of the same inputs, the first in a process that has not run the case before
  *   - no process-wide pointer or list of kspcore's headers is left with an object of the sim (generated lifetime_probe.cpp, tools/wpfix16/
  *     static_probe.py; not on MSVC): it would point to freed memory
+ * With 0 rounds the program plays one case and ends without destroying anything (against kspcore_game.h, but a shell may do it).
  * The kerbals' data is SYNTHETIC (tests/data/wp32b), as in capi.eva.
  */
 #include "capi_followups_common.h"
@@ -196,6 +197,13 @@ int main(int argc, char** argv) {
     const int only = argc > 7 ? atoi(argv[7]) : -1;
     int round, c, differ = 0, left = 0;
     if (argc > 3) extraction_root = argv[3];
+    if (rounds == 0) { /* what a program does that just ends: exit() runs the destructors of the statics with the simulation alive */
+        CHECK(only >= 0 && only < CASES);
+        start_game(argc, argv, "lifetime");
+        cases[only].play(argv[5]);
+        printf("capi.lifetime: %s, the process ends\n", cases[only].name);
+        return 0;
+    }
     for (round = 0; round < rounds; ++round) {
         for (c = 0; c < CASES; ++c) {
             uint64_t h;
