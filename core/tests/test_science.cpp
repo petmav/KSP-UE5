@@ -1674,6 +1674,28 @@ TEST_CASE("WP-35 ModuleScienceLab.CleanUpExperiment: resource gathering over fra
     CHECK(lab->processResources[0]->currentAmount == 90.0);  // `currentAmount -= amount * resourceResetCost` (:322) after 100 were gathered
 }
 
+namespace {
+struct LabResources final : IResourceVessel {  // the lab's own vessel as resource host (Vessel.cs:3980)
+    Vessel* v;
+    VesselResourceSets sets;
+    explicit LabResources(Vessel* vessel) : v(vessel) {
+        sets.UpdateResourceSets(v, v->parts);
+        ResourceFlowEnvironment::vesselHost = [this](Vessel* x) -> IResourceVessel* { return x == v ? this : nullptr; };
+    }
+    ~LabResources() override {
+        ResourceFlowEnvironment::vesselHost = nullptr;
+        for (Part* p : v->parts) {
+            p->crossfeedPartSet.reset();
+            p->simulationCrossfeedPartSet.reset();
+        }
+    }
+    const std::vector<Part*>& ResourceParts() const override { return v->parts; }
+    double RequestResource(Part* part, int id, double demand, bool usePriority, bool simulate) override { return sets.RequestResource(part, id, demand, usePriority, simulate); }
+    void GetConnectedResourceTotals(int id, bool simulate, double& a, double& m, bool pulling) override { sets.GetConnectedResourceTotals(id, simulate, a, m, pulling); }
+    void GetConnectedResourceTotals(int id, bool simulate, double& a, double& m, double th, bool pulling) override { sets.GetConnectedResourceTotals(id, simulate, a, m, th, pulling); }
+};
+}  // namespace
+
 // ModuleScienceLab.cs:280: one experiment after the other, for seconds. The vessel changes meanwhile (WP-FIX-16).
 TEST_CASE("WP-FIX-16 ModuleScienceLab.CleanModulesEvent while parts of the vessel are destroyed") {
     if (!GameAvailable()) return;
@@ -1706,6 +1728,7 @@ TEST_CASE("WP-FIX-16 ModuleScienceLab.CleanModulesEvent while parts of the vesse
         if (ec == nullptr) ec = labVessel->parts[0]->Resources.Add("ElectricCharge", 0.0, 1.0, true, true, false, true, PartResourceFlowMode::Both);
         ec->maxAmount = 1000.0;
         ec->amount = 1000.0;
+        auto host = std::make_unique<LabResources>(labVessel.get());
         ScienceEnvironment::deltaTime = 1.0f;  // 10 units of the needed 100 per frame
         CoroutineScheduler& sched = ScienceEnvironment::Scheduler();
         lab->CleanModulesEvent();
@@ -1723,7 +1746,10 @@ TEST_CASE("WP-FIX-16 ModuleScienceLab.CleanModulesEvent while parts of the vesse
                 FlightRegistry::ActiveVessel = nullptr;
                 v.reset();
                 break;
-            case Gone::Lab: labVessel.reset(); break;
+            case Gone::Lab:
+                host.reset();
+                labVessel.reset();
+                break;
         }
         RunFrames(200);
         if (gone == Gone::Nothing) {
