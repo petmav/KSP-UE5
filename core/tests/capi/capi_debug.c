@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
     fact_text("time", OK("/time"));
     fact_text("comment", OK("/comment KSP is great!"));
     fact_text("vessels", OK("/vessels"));
-    console(KSPCORE_CONSOLE_UNAVAILABLE, "/waypoint");
+    CHECK(strstr(OK("/waypoint"), "Added waypoint") != NULL);
     console(KSPCORE_CONSOLE_UNAVAILABLE, "/stacktrace");
     console(KSPCORE_CONSOLE_UNAVAILABLE, "/maxtech");
     console(KSPCORE_CONSOLE_BAD_ARGS, "/cheat nosuch");
