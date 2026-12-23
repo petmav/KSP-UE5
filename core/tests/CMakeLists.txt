@@ -379,6 +379,8 @@ add_test(NAME capi.career_earn
                  $<TARGET_FILE:capi_career_earn> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_earn_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
 set_tests_properties(capi.career_earn PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46c: the command numbers of the public headers are unique
+add_test(NAME capi.command_numbers COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/ci/check_command_numbers.py ${PROJECT_SOURCE_DIR}/include/kspcore)
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
 # undivided control flight, KSP's two ways of switching, the structure and sound events, the terrain of another body
 add_executable(capi_vessel_switch capi/capi_vessel_switch.c)
