@@ -550,6 +550,9 @@ public:
     // structural solve; cleared by Flush.
     const std::vector<Vector3d>& PartExternalForces() const { return partForce_; }
     const std::vector<Vector3d>& PartExternalMoments() const { return partMoment_; }
+    // WP-FIX-18: the same of the last step, as the load solve took them (diagnostics)
+    const std::vector<Vector3d>& StepExternalForces() const { return stepForce_; }
+    const std::vector<Vector3d>& StepExternalMoments() const { return stepMoment_; }
     // WP-29c: the forces buffered for the coming Flush: per cluster (force, moment about its centre of mass), per part (WP-20c's external
     // loads) and the uniform acceleration. A host that splits one tick into several physics substeps (physics warp with wheels) takes them
     // once and adds them back before every later substep's Flush, so the tick's forces act as constant forces over the whole tick; the

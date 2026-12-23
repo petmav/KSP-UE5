@@ -294,6 +294,18 @@ void Observe(VesselPhysicsHost& host) {
                             js.breakForce, L.maxTorque, js.breakTorque);
             }
             Wheels(*v, *b);
+            std::vector<std::pair<double, size_t>> ext;
+            for (size_t i = 0; i < b->StepExternalForces().size(); ++i) ext.emplace_back(b->StepExternalForces()[i].magnitude(), i);
+            std::sort(ext.rbegin(), ext.rend());
+            const Vector3d fwd = QuaternionD(v->vesselTransform.rotation) * Vector3d(0.0, 1.0, 0.0), rt = Vector3d::Cross(up, fwd);
+            for (size_t k = 0; k < ext.size() && k < 4 && ext[k].first > 1.0; ++k) {
+                const Vector3d f = b->StepExternalForces()[ext[k].second];
+                std::printf("      external force on %-28s up %.1f forward %.1f side %.1f moment %.1f\n", Name(b->PartAt(ext[k].second)).c_str(), Vector3d::Dot(f, up),
+                            Vector3d::Dot(f, fwd), Vector3d::Dot(f, rt), b->StepExternalMoments()[ext[k].second].magnitude());
+            }
+            const Vector3d sf = b->ClusterSupportForce(0), st = b->ClusterSupportTorque(0);
+            std::printf("      not explained by the part forces: up %.1f forward %.1f side %.1f torque %.1f; solve %s, supports %zu\n", Vector3d::Dot(sf, up), Vector3d::Dot(sf, fwd),
+                        Vector3d::Dot(sf, rt), st.magnitude(), b->LastSolve() == LoadSolve::Graph ? "graph" : "tree", b->SupportParts().size());
         }
         for (const auto& br : b->Breaks()) {
             ++gBreaks;
