@@ -201,6 +201,7 @@ private:
     int facility_ = -1;
     bool muted_ = false;
     float listener_ = 1.0f;
+    float sharpness_ = 8.0f;  // VolumeNormalizer.sharpness
 
     // AlarmClockScenarioAudio fields
     bool alarmPlaying_ = false;

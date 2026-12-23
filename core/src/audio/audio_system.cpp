@@ -90,18 +90,17 @@ void AudioSystem::Update(const AudioInput& in) {
     for (size_t i = done.size(); i-- > 0;) tasks_.erase(tasks_.begin() + static_cast<std::ptrdiff_t>(done[i]));
 }
 
-// C# VolumeNormalizer.cs:20-48 (component defaults threshold 1, sharpness 8)
+// C# VolumeNormalizer.cs:20-48 (component defaults threshold 1, sharpness 8; the field keeps the last setting it was given)
 void AudioSystem::UpdateNormalizer() {
     float target = GameSettings::MASTER_VOLUME;
-    float sharpness = 8.0f;
     if (GameSettings::SOUND_NORMALIZER_ENABLED) {
         const float threshold = GameSettings::SOUND_NORMALIZER_THRESHOLD;
-        sharpness = GameSettings::SOUND_NORMALIZER_RESPONSIVENESS;
+        sharpness_ = GameSettings::SOUND_NORMALIZER_RESPONSIVENESS;
         const float level = std::fabs(in_.outputPeak);
         const float volume = level > threshold ? f32store(fx(threshold) / fx(level)) : 1.0f;
         target = f32store(fx(volume) * fx(GameSettings::MASTER_VOLUME));
     }
-    listener_ = Mathf::Clamp01(Mathf::Lerp(listener_, target, f32store(fx(sharpness) * fx(in_.deltaTime))));
+    listener_ = Mathf::Clamp01(Mathf::Lerp(listener_, target, f32store(fx(sharpness_) * fx(in_.deltaTime))));
 }
 
 // C# AlarmClockScenarioAudio.cs:145-168

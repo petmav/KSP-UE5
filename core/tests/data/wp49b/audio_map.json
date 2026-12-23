@@ -1,0 +1,279 @@
+{
+ "version": 1,
+ "synthetic": "WP-49b gate map: invented clip names, lengths and piecewise linear curves; no game data",
+ "music": {
+  "menuTheme": "synthetic_menuTheme",
+  "menuAmbience": "synthetic_menuAmbience",
+  "credits": "synthetic_credits",
+  "trackingAmbience": "synthetic_trackingAmbience",
+  "spaceCenterAmbienceDay": "synthetic_spaceCenterAmbienceDay",
+  "spaceCenterAmbienceNight": "synthetic_spaceCenterAmbienceNight",
+  "VABAmbience": "synthetic_VABAmbience",
+  "SPHAmbience": "synthetic_SPHAmbience",
+  "astroComplexAmbience": "synthetic_astroComplexAmbience",
+  "researchComplexAmbience": "synthetic_researchComplexAmbience",
+  "missionControlAmbience": "synthetic_missionControlAmbience",
+  "adminFacilityAmbience": "synthetic_adminFacilityAmbience",
+  "constructionPlaylist": [
+   "synthetic_build0",
+   "synthetic_build1",
+   "synthetic_build2"
+  ],
+  "spacePlaylist": [
+   "synthetic_space0",
+   "synthetic_space1",
+   "synthetic_space2",
+   "synthetic_space3"
+  ],
+  "missionBuilderPlayList": [
+   "synthetic_mission0",
+   "synthetic_mission1"
+  ],
+  "dayVolumeCurve": [
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.25,
+    0.0,
+    0.0,
+    8.0
+   ],
+   [
+    0.375,
+    1.0,
+    8.0,
+    0.0
+   ],
+   [
+    0.625,
+    1.0,
+    0.0,
+    -8.0
+   ],
+   [
+    0.75,
+    0.0,
+    -8.0,
+    0.0
+   ],
+   [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  ],
+  "nightVolumeCurve": [
+   [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.25,
+    1.0,
+    0.0,
+    -8.0
+   ],
+   [
+    0.375,
+    0.0,
+    -8.0,
+    0.0
+   ],
+   [
+    0.625,
+    0.0,
+    0.0,
+    8.0
+   ],
+   [
+    0.75,
+    1.0,
+    8.0,
+    0.0
+   ],
+   [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ]
+  ],
+  "flightMusicSpaceAltitude": 70000.0
+ },
+ "ambience": {
+  "sources": {
+   "editorAmbience": {
+    "clip": "synthetic_editorAmbience",
+    "volume": 0.4,
+    "pitch": 1.0
+   },
+   "flightAmbienceHigh": {
+    "clip": "synthetic_flightAmbienceHigh",
+    "volume": 0.2,
+    "pitch": 0.9
+   },
+   "flightAmbienceLow": {
+    "clip": "synthetic_flightAmbienceLow",
+    "volume": 0.2,
+    "pitch": 0.15
+   },
+   "airspeed": {
+    "clip": "synthetic_airspeed",
+    "volume": 0.2,
+    "pitch": 1.0
+   },
+   "gForceNoise": {
+    "clip": "synthetic_gForceNoise",
+    "volume": 0.2,
+    "pitch": 0.8
+   }
+  },
+  "ambienceGain": 5.0,
+  "flightLowAltitudeCurve": [
+   [
+    0.0,
+    1.0,
+    0.0,
+    -2.0
+   ],
+   [
+    0.25,
+    0.5,
+    -2.0,
+    -0.6666666666666666
+   ],
+   [
+    1.0,
+    0.0,
+    -0.6666666666666666,
+    0.0
+   ]
+  ],
+  "flightHighAltitudeCurve": [
+   [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   [
+    0.25,
+    0.25,
+    1.0,
+    -0.3333333333333333
+   ],
+   [
+    1.0,
+    0.0,
+    -0.3333333333333333,
+    0.0
+   ]
+  ]
+ },
+ "cues": {
+  "EditorLogic.attachClip": "synthetic_attachClip",
+  "EditorLogic.partGrabClip": "synthetic_partGrabClip",
+  "StageManager.nextStageClip": "synthetic_nextStageClip",
+  "UIPartActionControllerInventory.pickupPart": "synthetic_pickupPart"
+ },
+ "clips": {
+  "synthetic_menuTheme": {
+   "length": 1.0
+  },
+  "synthetic_menuAmbience": {
+   "length": 0.7
+  },
+  "synthetic_credits": {
+   "length": 0.9
+  },
+  "synthetic_trackingAmbience": {
+   "length": 1.3
+  },
+  "synthetic_spaceCenterAmbienceDay": {
+   "length": 5.0
+  },
+  "synthetic_spaceCenterAmbienceNight": {
+   "length": 7.0
+  },
+  "synthetic_VABAmbience": {
+   "length": 3.0
+  },
+  "synthetic_SPHAmbience": {
+   "length": 2.5
+  },
+  "synthetic_astroComplexAmbience": {
+   "length": 2.0
+  },
+  "synthetic_researchComplexAmbience": {
+   "length": 2.1
+  },
+  "synthetic_missionControlAmbience": {
+   "length": 2.2
+  },
+  "synthetic_adminFacilityAmbience": {
+   "length": 2.3
+  },
+  "synthetic_build0": {
+   "length": 0.4
+  },
+  "synthetic_build1": {
+   "length": 0.5
+  },
+  "synthetic_build2": {
+   "length": 0.6000000000000001
+  },
+  "synthetic_space0": {
+   "length": 0.5
+  },
+  "synthetic_space1": {
+   "length": 0.6
+  },
+  "synthetic_space2": {
+   "length": 0.7
+  },
+  "synthetic_space3": {
+   "length": 0.8
+  },
+  "synthetic_mission0": {
+   "length": 0.3
+  },
+  "synthetic_mission1": {
+   "length": 0.3
+  },
+  "synthetic_editorAmbience": {
+   "length": 2.0
+  },
+  "synthetic_flightAmbienceHigh": {
+   "length": 1.5
+  },
+  "synthetic_flightAmbienceLow": {
+   "length": 1.6
+  },
+  "synthetic_airspeed": {
+   "length": 1.7
+  },
+  "synthetic_gForceNoise": {
+   "length": 1.8
+  },
+  "synthetic_attachClip": {
+   "length": 0.2
+  },
+  "synthetic_partGrabClip": {
+   "length": 0.2
+  },
+  "synthetic_nextStageClip": {
+   "length": 0.2
+  },
+  "synthetic_pickupPart": {
+   "length": 0.2
+  }
+ },
+ "missing": []
+}
