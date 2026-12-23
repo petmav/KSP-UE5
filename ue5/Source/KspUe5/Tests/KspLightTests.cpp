@@ -4,6 +4,8 @@
 // Needs a renderer and ue5/GameAssets/scene_light.json: Scripts\test.ps1 -Filter KspUe5.Light -Render
 // Pictures go to Saved/ksp/light/shots and stay on this machine.
 #include "EngineUtils.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Engine/PostProcessVolume.h"
@@ -170,15 +172,24 @@ bool FKspLightSurfacesTest::RunTest(const FString& Parameters)
 			AddInfo(FString::Printf(TEXT("%s, %s: screen / the game%s"), Case.Name, Where[I], *Line));
 		}
 		{   // DIAG
-			const TArray<FLinearColor> H = Shot.Take(TestWorld.World, Camera, FRotator(-90.0, 0.0, 0.0), 60.0);
-			FString L;
-			for (int32 K : { 432, 556, 683, 808 }) { const FLinearColor C = H[360 * FKspShot::Width + K]; L += FString::Printf(TEXT(" %.5f,%.5f,%.5f"), C.R, C.G, C.B); }
-			UMaterialParameterCollection* M = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Ksp/Materials/MPC_Ksp.MPC_Ksp"));
-			FLinearColor A, G, S2;
-			TestWorld.World->GetParameterCollectionInstance(M)->GetVectorParameterValue(TEXT("Ambient"), A);
-			TestWorld.World->GetParameterCollectionInstance(M)->GetVectorParameterValue(TEXT("AmbientGamma"), G);
-			TestWorld.World->GetParameterCollectionInstance(M)->GetVectorParameterValue(TEXT("SunGamma"), S2);
-			UE_LOG(LogTemp, Display, TEXT("DIAG %s hdr%s | A %s G %s S %s"), Case.Name, *L, *A.ToString(), *G.ToString(), *S2.ToString());
+			UMaterial* M = Cast<UMaterial>(Gamma);
+			UMaterialExpressionCustom* Code = nullptr;
+			for (const TObjectPtr<UMaterialExpression>& E : M->GetExpressionCollection().Expressions) { if (auto* C = Cast<UMaterialExpressionCustom>(E)) { Code = C; } }
+			const FString Old = Code->Code;
+			const TCHAR* Variants[] = { TEXT("return Scene.rgb;"), TEXT("return Base.rgb;"), TEXT("return Ambient.rgb;"), TEXT("return float3(Model.r, abs(Model.r - 1) > 0.5 ? 1 : 0, Sun.r);"), TEXT("return float3(0.2, 0.01, 0.001);") };
+			for (const TCHAR* V : Variants)
+			{
+				Code->Code = V;
+				M->PostEditChange();
+				if (GShaderCompilingManager) { GShaderCompilingManager->FinishAllCompilation(); }
+				Shot.Take(TestWorld.World, Camera, FRotator(-90.0, 0.0, 0.0), 60.0);
+				const TArray<FColor> P = Shot.TakeFinal();
+				FString L;
+				for (int32 K : { 432, 556, 683, 808 }) { const FColor C = P[360 * FKspShot::Width + K]; L += FString::Printf(TEXT(" %d,%d,%d"), C.R, C.G, C.B); }
+				UE_LOG(LogTemp, Display, TEXT("DIAG %s [%s]:%s"), Case.Name, V, *L);
+			}
+			Code->Code = Old;
+			M->PostEditChange();
 		}
 		const FString Picture = FPaths::Combine(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), TEXT("ksp"), TEXT("light"),
 			TEXT("shots"), FString::Printf(TEXT("planes_%s.png"), *FString(Case.Name).Replace(TEXT(", "), TEXT("_"))));
