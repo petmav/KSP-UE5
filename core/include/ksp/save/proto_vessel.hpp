@@ -143,8 +143,13 @@ public:
     ConfigNode::NodePtr moduleValues;
     std::optional<std::string> moduleName;
     PartModule* moduleRef = nullptr;
-    // WP-33b: the module's part is about to be destroyed; save its values now and forget it. C# keeps the reference and Unity's
-    // destroyed-object null makes `moduleRef != null` false (ProtoPartModuleSnapshot.cs:72); here it would dangle.
+    // WP-33b: C# keeps the reference to a destroyed module and Unity's destroyed-object null makes `moduleRef != null` false
+    // (ProtoPartModuleSnapshot.cs:72); here it would dangle. LiveModule() is moduleRef, or null once the module is gone.
+    PartModule* LiveModule() {
+        if (moduleRef != nullptr && moduleRef == tracked_ && life_.expired()) moduleRef = nullptr;
+        return moduleRef;
+    }
+    // the module's part is about to be destroyed: in C# it lives to the end of the frame, so a save before that reads it
     void Detach() {
         EnsureModuleValuesIsInitialized();
         moduleRef = nullptr;
@@ -164,6 +169,9 @@ public:
 
 private:
     void EnsureModuleValuesIsInitialized();  // :67
+    void Track(PartModule& module);
+    const PartModule* tracked_ = nullptr;
+    std::weak_ptr<PartModule> life_;
     bool hasSaved_ = false;
 };
 

@@ -393,6 +393,11 @@ void ModuleInventoryPart::SetPositionFromTerrain() {
 void ModuleInventoryPart::DeletePartObject() {
     if (selectedPart != nullptr) {
         selectedPart->OnDelete();
+        // the object lives to the end of the frame in C#, and a part put down is saved from the same frame
+        for (const std::shared_ptr<StoredPart>& stored : storedParts.ValuesList()) {
+            if (stored && stored->snapshot && stored->snapshot->partRef == selectedPart)
+                for (const auto& m : stored->snapshot->modules) m->Detach();
+        }
         selectedPartOwner.reset();  // Object.Destroy(selectedPart.gameObject)
         selectedPart = nullptr;
     }
