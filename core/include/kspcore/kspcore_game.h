@@ -212,6 +212,9 @@ const char* kspcore_game_scene_events(kspcore_sim* sim);
 
 /* Localizer.Format(tag) or, with `arg` not NULL, Format(tag, arg) over the loaded game database. Valid until the next call. */
 const char* kspcore_game_localize(const char* tag, const char* arg);
+/* (Appended, WP-UE-46.) The date of universal time `ut` as KSP's screens print it: KSPUtil.PrintDateCompact(ut, true) (KSPUtil.cs:605,
+ * the Kerbin or Earth calendar by the KERBIN_TIME setting). Valid until the next call. */
+const char* kspcore_game_date(double ut);
 
 /* ---- settings -------------------------------------------------------------------------------------------------------- */
 

@@ -29,6 +29,14 @@ DeltaVPartInfo* DeltaVEngineInfo::partInfo() {
     return partInfo_;
 }
 
+// DeltaVEngineInfo.cs:692: engine.part.vessel.mainBody and its like. HighLogic.LoadedScene is FLIGHT as soon as the scene is asked for
+// (HighLogic.cs:258), while an editor's ship (no vessel) still runs its delta-V coroutine for the frames of the load: the C# throws there,
+// which ends that coroutine; a null pointer here would end the process.
+static Vessel* VesselOf(Part* part) {
+    if (part->vessel == nullptr) throw NullReferenceException("DeltaVEngineInfo: engine.part.vessel is null");
+    return part->vessel;
+}
+
 // DeltaVEngineInfo.cs:68
 DeltaVEngineInfo::DeltaVEngineInfo(VesselDeltaV* inVesselDeltaV, ModuleEngines* inEngine, MultiModeEngine* inMultiModeEngine) {
     vesselDeltaV = inVesselDeltaV;
@@ -308,7 +316,7 @@ void DeltaVEngineInfo::CalcThrustActual(bool engineIngitedCheck) {
             return;
         }
         const float num = f32store(enginePart->fields.staticPressureAtm);
-        if (num > 0.0f) thrustActual = engine->MaxThrustOutputAtm(false, true, num, enginePart->vessel->atmosphericTemperature, enginePart->vessel->atmDensity);
+        if (num > 0.0f) thrustActual = engine->MaxThrustOutputAtm(false, true, num, VesselOf(enginePart)->atmosphericTemperature, VesselOf(enginePart)->atmDensity);
         else thrustActual = engine->MaxThrustOutputVac();
     } else if (DeltaVGlobals::LoadedSceneIsEditor() && enginePart != nullptr && DeltaVGlobals::DeltaVAppValuesPtr() != nullptr) {
         DeltaVAppValues* v = DeltaVGlobals::DeltaVAppValuesPtr();
@@ -355,8 +363,8 @@ void DeltaVEngineInfo::CalculateISP(bool engineIngitedCheck) {
     float time3 = HomeAtmDensityASL();
     Part* enginePart = static_cast<Part*>(engine->part);
     if (DeltaVGlobals::LoadedSceneIsFlight() && enginePart != nullptr) {
-        time2 = f32store(enginePart->vessel->mainBody()->atmPressureASL);
-        time3 = f32store(enginePart->vessel->mainBody()->atmDensityASL);
+        time2 = f32store(VesselOf(enginePart)->mainBody()->atmPressureASL);
+        time3 = f32store(VesselOf(enginePart)->mainBody()->atmDensityASL);
     } else if (DeltaVGlobals::LoadedSceneIsEditor() && DeltaVGlobals::DeltaVAppValuesPtr() != nullptr && DeltaVGlobals::DeltaVAppValuesPtr()->body != nullptr) {
         time2 = f32store(DeltaVGlobals::DeltaVAppValuesPtr()->body->atmPressureASL);
         time3 = f32store(DeltaVGlobals::DeltaVAppValuesPtr()->body->atmDensityASL);
@@ -396,7 +404,7 @@ void DeltaVEngineInfo::CalculateThrustVector(bool engineIngitedCheck) {
     Part* enginePart = static_cast<Part*>(engine->part);
     thrustVac = engine->MaxThrustOutputVac();
     if (DeltaVGlobals::LoadedSceneIsFlight() && enginePart != nullptr) {
-        CelestialBody* mb = enginePart->vessel->mainBody();
+        CelestialBody* mb = VesselOf(enginePart)->mainBody();
         thrustASL = engine->MaxThrustOutputAtm(engineIngitedCheck, true, f32store(mb->atmPressureASL), mb->atmosphereTemperatureSeaLevel, mb->atmDensityASL);
     } else if (DeltaVGlobals::LoadedSceneIsEditor() && DeltaVGlobals::DeltaVAppValuesPtr() != nullptr && DeltaVGlobals::DeltaVAppValuesPtr()->body != nullptr) {
         const CelestialBody* b = DeltaVGlobals::DeltaVAppValuesPtr()->body;
