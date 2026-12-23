@@ -21,6 +21,11 @@ sys.path.insert(0, HERE)   # python -I drops the script directory from sys.path
 NAME_TABLES = ("KerbalNamesMale", "KerbalNamesFemale", "KerbalSpecialNamesMale", "KerbalSpecialNamesFemale")
 SITE_ASSET = "SiteGeneratorInfo"
 LANGUAGE = "en-us"
+# The space center itself is the object "KSC" that the scene PSystemSpawn hangs on Kerbin. The scenes VABscenery and SPHscenery hold
+# further facilities with the same ids and other costs: the buildings seen through the editors' windows, which nobody upgrades.
+KSC_ROOT = "KSC"
+FACILITIES = ("Administration", "AstronautComplex", "LaunchPad", "MissionControl", "ResearchAndDevelopment", "Runway", "SpaceplaneHangar",
+              "TrackingStation", "VehicleAssemblyBuilding")   # SpaceCenterFacility.cs
 
 
 def num(v):
@@ -100,9 +105,9 @@ def extract(game):
     facilities = {}
     for key in behaviours(game, "Upgradeables.UpgradeableFacility"):
         f = game.mb_fields(key)
-        go = game.ptr(key[0], f["m_GameObject"])
-        fid = f.get("id") or go_path(game, go, "SpaceCenter")
-        if not fid.startswith("SpaceCenter/"):
+        path = go_path(game, game.ptr(key[0], f["m_GameObject"]), "SpaceCenter")
+        fid = f.get("id") or path
+        if not fid.startswith("SpaceCenter/") or path.split("/")[0] != KSC_ROOT:
             continue
         levels = []
         for level in f["upgradeLevels"]:
@@ -111,8 +116,8 @@ def extract(game):
         if fid in facilities and facilities[fid][0] != levels:
             raise SystemExit("two different facilities with the id " + fid)
         facilities[fid] = (levels, key)
-    if not facilities:
-        raise SystemExit("no UpgradeableFacility found")
+    if sorted(facilities) != ["SpaceCenter/" + n for n in FACILITIES]:
+        raise SystemExit("facilities of the space center: " + ", ".join(sorted(facilities)))
     for fid, (levels, key) in sorted(facilities.items()):
         lines += facility_block(fid, levels)
         sources[fid] = list(key)
