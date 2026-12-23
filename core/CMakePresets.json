@@ -86,6 +86,22 @@
       "binaryDir": "${sourceDir}/build/linux-gcc-rel"
     },
     {
+      "name": "linux-asan",
+      "displayName": "Linux, Clang, AddressSanitizer + UndefinedBehaviorSanitizer (memory faults; README \"Memory check\")",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer",
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O1 -gline-tables-only -DNDEBUG",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -gline-tables-only -DNDEBUG",
+        "KSPCORE_BUILD_DEV_TOOLS": "OFF"
+      },
+      "binaryDir": "${sourceDir}/build/linux-asan"
+    },
+    {
       "name": "spike-jolt",
       "displayName": "Jolt physics spike, Release, Jolt DOUBLE_PRECISION (PHYSICS-SPIKE.md; no tests, fetches Jolt)",
       "inherits": "msvc-base",
@@ -130,6 +146,10 @@
     {
       "name": "linux-gcc-rel",
       "configurePreset": "linux-gcc-rel"
+    },
+    {
+      "name": "linux-asan",
+      "configurePreset": "linux-asan"
     },
     {
       "name": "spike-jolt",
@@ -184,6 +204,16 @@
     {
       "name": "linux-gcc-rel",
       "configurePreset": "linux-gcc-rel",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "linux-asan",
+      "configurePreset": "linux-asan",
       "output": {
         "outputOnFailure": true
       },
