@@ -10956,6 +10956,7 @@ before it moves that UT. KSP's too.
 | the same with the default setting | only the three clamp vessels differ |
 | 49 stock craft, 1600 frames with staging, action groups, warp, a save every 37 frames, after the frame or in the coroutine phase | 0 frames differ; 46 finish, 3 crash with and without saves (below) |
 | 51 craft with every button of every part pressed | 0 frames differ; 42 finish |
+| the same 51 in a career (science transmitted), 1600 frames, all clock seeds fixed; g++ in WSL with all fixes | 0 frames differ in 51; the final save text equal in the 50 that finish. Before the fixes this could not be told: craft crashed on cause 2 |
 | the capi suite (19 tests), saves injected every 37 frames | equal but the space center's UT above, and `capi.eva` once: a new kerbal vessel's random id, which also differs between two runs without saves |
 
 ### Gates
