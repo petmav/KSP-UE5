@@ -51,6 +51,7 @@
 #include "ksp/modules/module_gimbal.hpp"
 #include "ksp/modules/module_grapple_node.hpp"
 #include "ksp/modules/module_structural.hpp"
+#include "debug_host.hpp"
 #include "ksp/modules/scenario_runner.hpp"
 #include "ksp/modules/vessel_module.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
@@ -439,6 +440,8 @@ struct GameHost::Impl : MissionHostScene {
     std::unique_ptr<MissionHost> missions;
     std::unique_ptr<TrackingStationHost> tracking;  // WP-44c
     std::unique_ptr<SpaceCenterHost> spaceCenter;  // WP-46a (space_center_host.hpp)
+    std::unique_ptr<DebugHost> debug;              // WP-58a (debug_host.hpp)
+    void MakeDebugHost(GameHost* host);
     void MissionScreenMessage(const std::string& text, float duration) override;
     PQSCity* MissionKscCity() override;
     std::optional<Contracts::Lite::SpawnTransformPose> MissionSpawnPose(const std::string& spawnPointName) override;
@@ -1834,6 +1837,26 @@ bool GameHost::StartMission(const std::string& folder, int type, int flags) {
 // Impl: scenes, commands, snapshot
 // =================================================================================================================================
 
+// WP-58a: what the debug console (debug_host.cpp) asks of the host
+void GameHost::Impl::MakeDebugHost(GameHost* host) {
+    DebugDeps d;
+    d.inFlight = [this] { return flight != nullptr && sceneRunning; };
+    d.exitMapView = [this] {
+        if (flight) flight->ExitMapView();
+    };
+    d.screenMessage = [this](const std::string& message, float duration) { MissionScreenMessage(message, duration); };
+    d.deltaV = [this] { return flight ? flight->deltaV.get() : nullptr; };
+    d.switchVessel = [this](Vessel& v) {
+        if (FlightGlobals::ForceSetActiveVessel(&v) && flight) flight->ExitMapView();
+    };
+    d.flyVessel = [host](const std::string& saveName, int index) { return host->FlyVessel(saveName, "persistent", index); };
+    d.settings = [](bool save) {
+        const std::string path = (fs::path(GameProcess::Config().savesDir).parent_path() / "settings.cfg").generic_string();
+        return save ? SettingsSave(path) : SettingsLoad(path);
+    };
+    debug = std::make_unique<DebugHost>(std::move(d));
+}
+
 void GameHost::Impl::StartScene(GameScenes s) {
     EndScene();
     // what Unity does on a scene load: the old scene's objects are gone, a new scheduler (Time.time of the scene starts at 0), the scene's
@@ -1865,6 +1888,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
             spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot);
     }
     sceneRunning = true;
+    if (debug) debug->SceneStarted();  // WP-58a
     PostEvent(KSPCORE_EVENT_SCENE_LOADED, static_cast<int>(s));
 }
 
@@ -2463,7 +2487,10 @@ uint64_t SnapshotHash(const kspcore_snapshot_view& s) {
 // GameHost
 // =================================================================================================================================
 
-GameHost::GameHost() : impl_(std::make_unique<Impl>()) { impl_->BuildSnapshot(); }
+GameHost::GameHost() : impl_(std::make_unique<Impl>()) {
+    impl_->MakeDebugHost(this);
+    impl_->BuildSnapshot();
+}
 GameHost::~GameHost() = default;
 
 int GameHost::CurrentScene() const { return impl_->scene; }
@@ -2819,6 +2846,7 @@ bool GameHost::Frame(double dtReal) {
                 im.ApplyCommands();
                 im.spaceCenter->Advance(dtReal);
             }
+            im.debug->Frame();  // WP-58a
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
             ++im.frameCount;
@@ -2835,6 +2863,7 @@ bool GameHost::Frame(double dtReal) {
 
 const kspcore_snapshot_view& GameHost::Snapshot() { return impl_->snapshot; }
 TrackingStationHost* GameHost::Tracking() { return impl_->tracking.get(); }  // WP-44c
+DebugHost& GameHost::Debug() { return *impl_->debug; }                        // WP-58a
 
 const kspcore_fx_view& GameHost::Fx() {
     static const kspcore_fx_view kNone{static_cast<uint32_t>(sizeof(kspcore_fx_view)), nullptr, 0, nullptr, 0, nullptr, 0};
