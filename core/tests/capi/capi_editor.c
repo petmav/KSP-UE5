@@ -669,13 +669,40 @@ static int window_has(uint32_t part, const char* name, int kind) {
     return 0;
 }
 /* the part window in the editor: values, resources and the button that takes the decoupler out of the staging */
+/* a switch or slider of the part window: its value now, or -1 when the player cannot change it */
+static double field_value(uint32_t id, const char* name, int kind, int* module) {
+    kspcore_part_window_item it[64];
+    size_t n = kspcore_part_window(sim, id, it, 64), i;
+    for (i = 0; i < n && i < 64; ++i) {
+        kspcore_part_field_control c;
+        memset(&c, 0, sizeof c);
+        c.struct_size = sizeof c;
+        if (it[i].kind != KSPCORE_PART_ITEM_FIELD || strcmp(it[i].name, name) != 0) continue;
+        if (kspcore_part_field(sim, id, it[i].module_index, name, &c) != 1) continue;
+        CHECK(c.kind == kind);
+        if (module != NULL) *module = it[i].module_index;
+        return c.value;
+    }
+    return -1.0;
+}
+static void put_field(uint32_t id, const char* name, double value, int kind, double want) {
+    int module = -1;
+    CHECK(field_value(id, name, kind, &module) >= 0.0);
+    command(KSPCORE_CMD_PART_FIELD, (int)id, module, value, 0.0, name);
+    eframes(3);
+    CHECK(field_value(id, name, kind, NULL) == want);
+}
 static void part_window(void) {
     kspcore_part_resource res[8];
-    const uint32_t decoupler = ship_part("Decoupler.1", 0), tank = ship_part("fuelTankSmall", 0);
+    const uint32_t decoupler = ship_part("Decoupler.1", 0), tank = ship_part("fuelTankSmall", 0), engine = ship_part("liquidEngine3.v2", 0);
     CHECK(kspcore_part_resources(sim, tank, res, 8) == 2);
     CHECK(strcmp(res[0].name, "LiquidFuel") == 0 && res[0].amount == 90.0 && res[0].max_amount == 90.0);
     CHECK(strcmp(res[1].name, "Oxidizer") == 0 && res[1].amount == 110.0 && res[1].max_amount == 110.0);
-    CHECK(window_has(ship_part("liquidEngine3.v2", 0), "thrustPercentage", KSPCORE_PART_ITEM_FIELD));
+    CHECK(window_has(engine, "thrustPercentage", KSPCORE_PART_ITEM_FIELD));
+    put_field(engine, "thrustPercentage", 49.8, KSPCORE_PART_CONTROL_FLOAT_RANGE, 50.0); /* snaps to the step of 0.5 */
+    mark("limited");
+    put_field(engine, "thrustPercentage", 100.0, KSPCORE_PART_CONTROL_FLOAT_RANGE, 100.0);
+    mark("unlimited");
     CHECK(!window_has(decoupler, "ToggleStaging", KSPCORE_PART_ITEM_EVENT));
     CHECK(kspcore_settings_set("ADVANCED_TWEAKABLES", "True") == 1); /* "Advanced Tweakables" of the settings screen */
     CHECK(window_has(decoupler, "ToggleStaging", KSPCORE_PART_ITEM_EVENT));
@@ -753,6 +780,18 @@ static void snap_and_mirror(const char* file, double degrees) {
     click();
     eframes(2);
     mark("snap_mirror");
+    /* two control surfaces in symmetry on the free side: a switch of one also turns the other's (UI_Control.affectSymCounterparts, UI_Scene.Editor) */
+    camera(p, -d[0] * 7.0, -d[1] * 7.0, -d[2] * 7.0);
+    press_icon("R8winglet");
+    point_at(p);
+    look();
+    CHECK(v.held == 1 && v.attach_possible == 1 && v.attach_mode == 1 && v.attach_parent_id == booster);
+    click();
+    eframes(2);
+    CHECK(field_value(ship_part("R8winglet", 0), "ignorePitch", KSPCORE_PART_CONTROL_TOGGLE, NULL) == 0.0);
+    CHECK(field_value(ship_part("R8winglet", 1), "ignorePitch", KSPCORE_PART_CONTROL_TOGGLE, NULL) == 0.0);
+    put_field(ship_part("R8winglet", 0), "ignorePitch", 1.0, KSPCORE_PART_CONTROL_TOGGLE, 1.0);
+    CHECK(field_value(ship_part("R8winglet", 1), "ignorePitch", KSPCORE_PART_CONTROL_TOGGLE, NULL) == 1.0);
     angle_snap(0);
 }
 static void scene(int to) {

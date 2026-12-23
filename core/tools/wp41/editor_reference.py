@@ -461,9 +461,10 @@ def isp(g, name, pressure):
     return next(v[1] for v in keys if v[0] == pressure), float(e.get("maxThrust"))
 
 
-def check_delta_v(g, r, m, mass, what):
-    """one engine stage: Tsiolkovsky with the tank's propellant, thrust / weight at Kerbin's surface, burn time from the mass flow"""
+def check_delta_v(g, r, m, mass, what, limit=1.0):
+    """one engine stage: Tsiolkovsky with the tank's propellant, thrust / weight at Kerbin's surface, burn time from the mass flow; `limit`: the thrust limiter"""
     vac, thrust = isp(g, "liquidEngine3.v2", 0.0)
+    thrust *= limit
     asl, _ = isp(g, "liquidEngine3.v2", 1.0)
     burnt = g.fuel_mass("fuelTankSmall")
     stage = next((s for s in m["stages"] if s[0] == 2), None)
@@ -612,6 +613,9 @@ def check_part_window(g, r, marks):
     stage = {p["name"]: p["stage"] for p in ship(marks["staging_off"])}
     r.ok(stage["Decoupler.1"] == -1 and stage["fuelTankSmall"] == -1, "staging off: the decoupler carries its parent's number: %s" % stage)
     r.ok(tree_of(marks["staging_restored"]) == tree_of(rocket), "staging restored: the numbers of the built rocket")
+    # the thrust limiter: half the thrust and twice the burn time, the same delta-v
+    check_delta_v(g, r, marks["limited"], rocket["view"]["mass"], "thrust limiter at 50 %", 0.5)
+    check_delta_v(g, r, marks["unlimited"], rocket["view"]["mass"], "thrust limiter back at 100 %")
 
 
 def check_snap_mirror(g, r, m):

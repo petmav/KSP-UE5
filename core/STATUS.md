@@ -9638,7 +9638,7 @@ Each frame, in this order:
 | CoM / CoT / CoL markers | `com`, `cot`, `col` with `*_valid` |
 | staging stack with delta-v | `kspcore_view_staging`, as in flight; edits: `KSPCORE_CMD_EDITOR_STAGE_ADD / REMOVE / MOVE_PART` (icon dropped on a stage) |
 | part list | `kspcore_editor_categories(group)`, `kspcore_editor_parts(query)`: ask again when the category, the search text or the sorting changes, and after `state` leaves `st_podSelect` (greyed icons) |
-| part window | `kspcore_part_window`, `kspcore_part_resources`, buttons with `KSPCORE_CMD_PART_EVENT` |
+| part window | `kspcore_part_title`, `kspcore_part_window`, `kspcore_part_resources`; buttons with `KSPCORE_CMD_PART_EVENT`, switches and sliders with `kspcore_part_field` and `KSPCORE_CMD_PART_FIELD` |
 | crew tab | `kspcore_editor_crew`, `kspcore_editor_crew_available`, `kspcore_editor_crew_assign`, `kspcore_editor_crew_action` |
 | engineer's report | `kspcore_editor_report`; highlight `part_ids` while the pointer is over a row |
 | messages, sounds | `kspcore_view_screen_messages`; `KSPCORE_EVENT_SOUND_CUE` with the clip field's name (`attachClip`, `partGrabClip`, ...) |
@@ -9655,6 +9655,13 @@ Each frame, in this order:
   engineer's report and `SCCFlowGraphUCFinder` saw no engine as a consumer and called every fuel tank unreachable. No flight code asks for the interface.
 - The nine built-in parts (kerbals, flag) have the category `none` and no title, as the running game shows them (`harness/captures/out2/part_database.json`, table `parts`; the values are
   serialised in the `PartLoader` prefab, `PartLoader.cs:171`). They had the default 0 = Propulsion and would have been listed under "Fuel Tanks".
+
+### The part window in the editor, with WP-UE-04d's field setter
+
+`kspcore_part_field` / `KSPCORE_CMD_PART_FIELD` (WP-UE-04d) serve the editor too: there the control is `BaseField.uiControlEditor`, the symmetry counterparts follow where
+`affectSymCounterparts` contains `UI_Scene.Editor` (the default), and a change fires `onEditorShipModified` unless the control suppresses it (`UIPartActionFieldItem.cs:117-137`), so
+mass, delta-v and the report follow. `ModuleEngines` (`:1669`), `ModuleServiceModule` (`:180`) and `ModuleStructuralNodeToggle` (`:31`, `:32`) listen on the editor's control as in the C#.
+As in KSP, a changed field is no undo step.
 
 ### What stands in for data the decompiled code does not have (host choices; change with `kspcore_editor_set_scene_values`)
 
@@ -9677,7 +9684,8 @@ Each frame, in this order:
 
 ### Not done
 
-- **Tweakables**: values of the part window are shown but cannot be changed (resource amounts, thrust limiter, variants, autostrut). The flight ABI has no such command either.
+- **Part window**: switches and sliders can be changed (below); resource amounts (`UIPartActionResourceEditor.cs`), variants, autostrut and the controls of other classes
+  (`UI_FloatEdit`, `UI_ChooseOption`, `UI_Cycle`, ...) are shown but cannot be changed. `UI_Control.onSymmetryFieldChanged` is not called: only the variants and the flag decals use it.
 - "Filter by Module", "Filter by Tech Level", subassemblies, variant themes, custom categories; sorting by size compares `partSize`, which stays 0 (it is measured from renderers).
 - Action group editing; the cargo tab has only its lock and state; the mission builder's branches; Steam; thumbnails; `SwitchEditor` (VAB <-> SPH without leaving).
 - `HatchObstructed`'s model test and `KerbalSeatCollision`'s bounds test have no seam filled and pass always. `ModuleLight` is not a consumer (its class is not ported).
@@ -9697,7 +9705,7 @@ and the delta-v of the loaded stock file is computed with the mass that the prog
 |---|---|
 | builds a rocket: pod, parachute, tank, engine, decoupler, second stage, fins in symmetry | parents, nodes, distances from the axis (2e-6 m), symmetry angles (1e-4 deg); mass, cost, fuel, stages, delta-v (0.5 m/s), TWR and burn time from the `.cfg` values |
 | undo, redo; engine detached, dropped, deleted, put back; copy; rotation keys | the ship before and after; the parts of a held subtree move as one body |
-| offset, rotate, root tool, each undone; stage added, icon moved; staging switched off and on in the part window; angle snap (38 deg -> 45 deg), mirror symmetry in the SPH | expected poses and stage numbers |
+| offset, rotate, root tool, each undone; stage added, icon moved; staging switched off and on in the part window; the thrust limiter to 50 % and back (half the TWR, twice the burn time, the same delta-v); a switch of one of two symmetric control surfaces (the other follows); angle snap (38 deg -> 45 deg), mirror symmetry in the SPH | expected poses and stage numbers |
 | crew removed, assigned, filled; engineer's report; part list with sorting and search | masses and costs with and without the kerbal, the concerns; title, cost, mass, seats, technology, resources and category of every listed part, the search with an own tag matcher |
 | saves, asks before overwriting (nothing written), loads, merges | the `.craft` file: parts, links, nodes, symmetry, stages |
 | launches to the pad, burns, stages; reverts to the editor | part masses, propellant flow and mixture from the `.cfg`; the ship is the same after the revert |

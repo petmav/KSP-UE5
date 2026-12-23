@@ -458,7 +458,7 @@ size_t kspcore_part_resources(kspcore_sim* sim, uint32_t part_id, kspcore_part_r
 /* ---- the part action window's title and labels (appended, WP-UE-04d) ------------------------------------------------------ */
 
 /* The localised title of the part with the snapshot id `part_id` (AvailablePart.title), which heads its window. "" for an unknown or
- * unloaded part and outside a flight scene. Valid until the next call. */
+ * unloaded part and outside a flight or editor scene. Valid until the next call. */
 const char* kspcore_part_title(kspcore_sim* sim, uint32_t part_id);
 
 /* The label of a resource row when its title does not fit (UIPartActionResource.cs:26-28: titles over 14 characters other than
@@ -485,7 +485,7 @@ int32_t kspcore_part_field(kspcore_sim* sim, uint32_t part_id, int32_t module_in
 /* The change itself is the command KSPCORE_CMD_PART_FIELD (kspcore_commands_submit), applied in the next frame under the same rules:
  * i0 = part id, i1 = module index, text = field name, d0 = where the toggle or slider is put. A slider value snaps to the step; a
  * move of less than one step is ignored (UIPartActionFloatRange.cs:81). The symmetry counterparts follow where KSP's control does
- * (UI_Control.affectSymCounterparts). A refused change does nothing. */
+ * (UI_Control.affectSymCounterparts). A refused change does nothing. In the editor (WP-41a) the control is BaseField.uiControlEditor. */
 #define KSPCORE_CMD_PART_FIELD 63
 
 #ifdef __cplusplus

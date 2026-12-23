@@ -6,6 +6,8 @@
 #include <variant>
 
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/editor/editor_logic.hpp"
+#include "ksp/events/game_events.hpp"
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/modules/base_event.hpp"
 #include "ksp/modules/base_field.hpp"
@@ -21,6 +23,9 @@
 
 namespace ksp::host {
 namespace {
+
+// the control of the window's scene (UIPartActionWindow.cs:591)
+UI_Control* SceneControl(const BaseField& f) { return (HighLogic::LoadedSceneIsEditor ? f.uiControlEditor : f.uiControlFlight).get(); }
 
 // (p.transform.position - FlightGlobals.ActiveVessel.transform.position).sqrMagnitude
 float SqrDistanceFromActive(const Part& p, const Vessel& active) {
@@ -93,8 +98,8 @@ std::vector<PartWindowItem> ListPartWindow(Part& p) {
             it.groupStartCollapsed = f->group.startCollapsed;
             // UIPartActionLabel: BaseField.GuiString (BaseField.cs:705) without the name in front
             it.valueText = ValueText(*f);
-            const auto& control = HighLogic::LoadedSceneIsEditor ? f->uiControlEditor : f->uiControlFlight;
-            it.control = control ? control->typeName : "UI_Label";
+            const UI_Control* control = SceneControl(*f);
+            it.control = control != nullptr ? control->typeName : "UI_Label";
             out.push_back(std::move(it));
         }
     }
@@ -149,9 +154,9 @@ BaseField* ChangeableField(Part& p, int moduleIndex, std::string_view fieldName)
     if (moduleIndex < 0 || moduleIndex >= static_cast<int>(p.Modules().Count())) return nullptr;
     PartModule& m = *p.Modules()[moduleIndex];
     BaseField* f = m.isEnabled ? m.Fields()[fieldName] : nullptr;
-    if (f == nullptr || !CanActivateField(*f, p) || !f->guiInteractable || !f->uiControlFlight || !f->uiControlFlight->controlEnabled)
+    if (f == nullptr || !CanActivateField(*f, p) || !f->guiInteractable || SceneControl(*f) == nullptr || !SceneControl(*f)->controlEnabled)
         return nullptr;
-    const UI_Control& c = *f->uiControlFlight;
+    const UI_Control& c = *SceneControl(*f);
     if (!InputLockManager::IsUnlocked(c.requireFullControl ? ControlTypes::TWEAKABLES_FULLONLY : ControlTypes::TWEAKABLES_ANYCONTROL))
         return nullptr;
     const bool toggle = c.Is("UI_Toggle") && std::holds_alternative<bool>(f->GetValue());
@@ -168,10 +173,11 @@ bool SameValue(const ModuleValue& a, const ModuleValue& b) {
 
 // C# UIPartActionFieldItem.cs:117 SetFieldValue with :58 SetSymCounterpartValue (the module branch)
 void SetFieldValue(Part& p, int moduleIndex, BaseField& field, const ModuleValue& newValue) {
-    const UI_Control& control = *field.uiControlFlight;
+    const UI_Control& control = *SceneControl(field);
+    const UI_Scene scene = HighLogic::LoadedSceneIsEditor ? UI_Scene::Editor : UI_Scene::Flight;
     const ModuleValue old = field.GetValue();
     bool changed = !SameValue(old, newValue);
-    if ((static_cast<int>(control.affectSymCounterparts) & static_cast<int>(UI_Scene::Flight)) != 0) {
+    if ((static_cast<int>(control.affectSymCounterparts) & static_cast<int>(scene)) != 0) {
         const PartModule& own = *p.Modules()[moduleIndex];
         for (Part* other : p.symmetryCounterparts) {
             if (other == nullptr) continue;
@@ -189,6 +195,8 @@ void SetFieldValue(Part& p, int moduleIndex, BaseField& field, const ModuleValue
     if (!changed) return;
     field.SetValue(newValue);
     if (control.onFieldChanged) control.onFieldChanged(field, old);
+    if (!control.suppressEditorShipModified && HighLogic::LoadedSceneIsEditor && EditorLogic::fetch != nullptr)
+        GameEvents::onEditorShipModified.Fire(EditorLogic::fetch->ship);  // :134
 }
 
 }  // namespace
@@ -197,14 +205,15 @@ bool GetPartFieldControl(Part& p, int moduleIndex, std::string_view fieldName, P
     const BaseField* f = ChangeableField(p, moduleIndex, fieldName);
     if (f == nullptr) return false;
     out = PartFieldControl{};
-    out.toggle = f->uiControlFlight->Is("UI_Toggle");
+    const UI_Control& c = *SceneControl(*f);
+    out.toggle = c.Is("UI_Toggle");
     if (out.toggle) {
         out.value = std::get<bool>(f->GetValue()) ? 1.0 : 0.0;
     } else {
         out.value = std::get<float>(f->GetValue());
-        out.minValue = Param(*f->uiControlFlight, "minValue");
-        out.maxValue = Param(*f->uiControlFlight, "maxValue");
-        out.step = Param(*f->uiControlFlight, "stepIncrement");
+        out.minValue = Param(c, "minValue");
+        out.maxValue = Param(c, "maxValue");
+        out.step = Param(c, "stepIncrement");
     }
     return true;
 }
@@ -212,13 +221,14 @@ bool GetPartFieldControl(Part& p, int moduleIndex, std::string_view fieldName, P
 bool SetPartField(Part& p, int moduleIndex, std::string_view fieldName, double value) {
     BaseField* f = ChangeableField(p, moduleIndex, fieldName);
     if (f == nullptr || std::isnan(value)) return false;
-    if (f->uiControlFlight->Is("UI_Toggle")) {
+    const UI_Control& c = *SceneControl(*f);
+    if (c.Is("UI_Toggle")) {
         SetFieldValue(p, moduleIndex, *f, ModuleValue(value != 0.0));  // UIPartActionToggle.cs:64 OnTap
         return true;
     }
     // C# UIPartActionFloatRange.cs:50 OnValueChanged: the slider's position, snapped to a step counted from minValue
-    const float min = Param(*f->uiControlFlight, "minValue"), max = Param(*f->uiControlFlight, "maxValue");
-    const float step = Param(*f->uiControlFlight, "stepIncrement");
+    const float min = Param(c, "minValue"), max = Param(c, "maxValue");
+    const float step = Param(c, "stepIncrement");
     const float slider = Mathf::InverseLerp(min, max, static_cast<float>(value));
     const float lerped = Mathf::Lerp(0.0f, f32store(fx(max) - fx(min)), slider);
     const float modded = f32store(std::fmod(fx(lerped), fx(step)));  // std-math-ok: C# float %, exact in IEEE (no rounding)
