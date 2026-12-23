@@ -11,6 +11,7 @@
 #include <functional>
 #include <vector>
 
+#include "ksp/math/quaterniond.hpp"
 #include "ksp/math/vector3d.hpp"
 
 namespace wpfix18 {
