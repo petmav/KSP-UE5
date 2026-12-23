@@ -9902,3 +9902,5 @@ The snapshot's `thermal_glow` and `highlight[4]` were "reserved: zero". They are
   `capi.flight_slice_twin` unchanged (`2c4ae66445a41c81`). The first run, made while other work held the machine's memory, failed
   `unit.random_order.27` and `.42` with `bad allocation` in unrelated cases, and `unit.shard.3` and `capi.vessel_switch` with a
   segfault; all four passed when run again (the staged Kerbal X case of shard 3 also 4 of 4 alone).
+- After merging `origin/main` `15d0d4f4` (core/build deleted first): 82 of 82 ctest; `-rs=11` and `-rs=27`: 1,241 cases /
+  1,774,427 assertions each, all pass; parity hash unchanged.
