@@ -1,5 +1,5 @@
 {
- "about": "core/tools/wp32b/make_test_data.py: the entries of ../../mucollider_reference.json, a SYNTHETIC mk1-3pod and parachuteLarge",
+ "about": "core/tools/wp32b/make_test_data.py: the entries of ../../mucollider_reference.json, a SYNTHETIC mk1-3pod",
  "parts": {
   "JetEngine": {
    "mu": {
@@ -160,16 +160,6 @@
    "reduced": {
     "file": "pod.mu",
     "sha256": "b39ad039bcf3ec32eff2784b2d84da8b2b0013b9dc95ff7ea7c340e8e467d598",
-    "synthetic": true
-   }
-  },
-  "parachuteLarge": {
-   "mu": {
-    "origin": "GameData/Squad/Parts/Utility/parachuteMk16-XL/Mk16-XL.mu"
-   },
-   "reduced": {
-    "file": "chute.mu",
-    "sha256": "d0ac7fc92c62ecc5cad941998f287767574d41a0b5720be575f4851c8b978bd7",
     "synthetic": true
    }
   }

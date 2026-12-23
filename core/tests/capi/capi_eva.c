@@ -20,8 +20,8 @@
  *   orbit    as above
  *
  * WP-32c (capi.eva_hatch, capi.eva_capped): a hatch with another part in its way, on the pods of tests/data/wp32b/hatch and capped. The
- * hatch on top of the pod lies under Kerbal X's parachute (whose box is made up); the same hatch of the pod alone is free, so only that
- * part can be what closes it. The messages are compared by their localization key.
+ * hatch on top of the pod lies under Kerbal X's parachute; the same hatch of the pod alone is free, so only that part can be what closes
+ * it. The messages are compared by their localization key.
  *   hatch    two hatches: the one on top is refused when asked for, "any hatch" leaves through the other one; alone, the top one opens
  *   capped   only the hatch on top: refused either way; alone, "any hatch" opens it
  */
