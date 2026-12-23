@@ -241,6 +241,11 @@ void VesselPhysics::IndexParts() {
         r.owner = index_.Find(owner);
         r.colliders = options_.colliders ? options_.colliders(p) : DragCubeColliderProxy(p);
         r.inertiaPerUnit = ProxyInertiaPerUnitMass(r.colliders);
+        if (r.rb && options_.keepInertia && options_.keepInertia(p)) {  // WP-FIX-17: Part.cs:1890, :4263
+            Vector3f& kept = p.fields.inertiaTensor;
+            if (kept.x == 0.0f && kept.y == 0.0f && kept.z == 0.0f) kept = r.inertiaPerUnit;
+            r.inertiaPerUnit = kept;
+        }
         r.rbMass = PartRigidbodyMass(p);
         r.inertia = r.rb ? PartInertiaTensor(r.inertiaPerUnit, r.rbMass, options_.inertiaFloor) : Vector3f();
         r.angularDrag = options_.defaultAngularDrag;
@@ -280,6 +285,17 @@ void VesselPhysics::IndexParts() {
 }
 
 namespace {
+ShapeDesc ShapeOf(const ColliderProxy& c) {
+    ShapeDesc s;
+    switch (c.kind) {  // WP-mucol: the .mu collider kinds
+        case ShapeKind::Sphere: s = ShapeDesc::Sphere(c.radius); break;
+        case ShapeKind::Capsule: s = ShapeDesc::Capsule(c.halfHeight, c.radius); break;
+        case ShapeKind::ConvexHull: s = ShapeDesc::ConvexHull(c.hull); break;
+        default: s = ShapeDesc::Box(c.halfExtents); break;
+    }
+    s.material = c.material;  // WP-32b
+    return s;
+}
 bool IsDecouplerPart(Part& p) { return p.isDecoupler() || p.isAnchoredDecoupler(); }
 }  // namespace
 
@@ -423,13 +439,7 @@ void VesselPhysics::BuildClusters(const std::vector<PartPhysicsState>& states) {
             r.childCount = static_cast<int>(r.colliders.size());
             for (const ColliderProxy& box : r.colliders) {
                 CompoundChild ch;
-                switch (box.kind) {  // WP-mucol: the .mu collider kinds
-                    case ShapeKind::Sphere: ch.shape = ShapeDesc::Sphere(box.radius); break;
-                    case ShapeKind::Capsule: ch.shape = ShapeDesc::Capsule(box.halfHeight, box.radius); break;
-                    case ShapeKind::ConvexHull: ch.shape = ShapeDesc::ConvexHull(box.hull); break;
-                    default: ch.shape = ShapeDesc::Box(box.halfExtents); break;
-                }
-                ch.shape.material = box.material;  // WP-32b
+                ch.shape = ShapeOf(box);
                 ch.position = (r.localPos + r.rot0 * Vector3d(box.center)).ToVector3f();
                 ch.rotation = (r.rot0 * QuaternionD(box.rotation)).ToQuaternionf();
                 ch.userData = static_cast<uint32_t>(i);
@@ -1428,16 +1438,22 @@ VesselPhysics::ColliderUpdate VesselPhysics::SetPartColliderPoses(const Part& pa
     ClusterRec& c = clusters_[static_cast<size_t>(r.cluster)];
     if (c.body == kInvalidBody) return ColliderUpdate::Unchanged;
     if (colliders.size() != r.colliders.size() || static_cast<int>(colliders.size()) != r.childCount) return ColliderUpdate::Mismatch;
+    // WP-FIX-17: a new size of a collider an animation scales
+    const auto resized = [&](size_t k) {
+        const ColliderProxy &a = colliders[k], &b = r.colliders[k];
+        return a.resizes && b.resizes && a.kind == b.kind && (a.hull != b.hull || !SameShape(a, b));
+    };
     for (size_t k = 0; k < colliders.size(); ++k)
-        if (!SameShape(colliders[k], r.colliders[k])) return ColliderUpdate::Mismatch;
+        if (!SameShape(colliders[k], r.colliders[k]) && !resized(k)) return ColliderUpdate::Mismatch;
     std::vector<CompoundChildPose> poses;
     for (size_t k = 0; k < colliders.size(); ++k) {
         const ColliderProxy& a = colliders[k];
         const ColliderProxy& b = r.colliders[k];
         if (a.center.x == b.center.x && a.center.y == b.center.y && a.center.z == b.center.z && a.rotation.x == b.rotation.x && a.rotation.y == b.rotation.y &&
-            a.rotation.z == b.rotation.z && a.rotation.w == b.rotation.w)
+            a.rotation.z == b.rotation.z && a.rotation.w == b.rotation.w && !resized(k))
             continue;
         CompoundChildPose p;
+        if (resized(k)) p.shape = std::make_shared<const ShapeDesc>(ShapeOf(a));
         p.index = static_cast<uint32_t>(r.childFirst) + static_cast<uint32_t>(k);
         ChildPoseOf(a, r.localPos, r.rot0, p.position, p.rotation);
         poses.push_back(p);
@@ -1445,6 +1461,7 @@ VesselPhysics::ColliderUpdate VesselPhysics::SetPartColliderPoses(const Part& pa
     if (poses.empty()) return ColliderUpdate::Unchanged;
     if (!c.mutableShape || !world_->SetCompoundChildPoses(c.body, poses)) return ColliderUpdate::Mismatch;
     for (size_t k = 0; k < colliders.size(); ++k) {  // keep the sizes / hulls the shapes were built with, take the poses
+        if (resized(k)) r.colliders[k] = colliders[k];
         r.colliders[k].center = colliders[k].center;
         r.colliders[k].rotation = colliders[k].rotation;
     }

@@ -508,6 +508,8 @@ JPH::Ref<JPH::Shape> MakeChildShape(const ShapeDesc& s, uint32_t userData, const
         shape = MakeShape(s, mat);
     }
     shape->SetUserData(userData);
+    // the box that stands in for a flat hull sits in an offset shape, and Jolt asks the inner shape for the user data
+    if (shape->GetType() == JPH::EShapeType::Decorated) const_cast<JPH::Shape*>(static_cast<const JPH::DecoratedShape*>(shape.GetPtr())->GetInnerShape())->SetUserData(userData);
     return shape;
 }
 
@@ -1061,7 +1063,15 @@ bool PhysicsWorld::SetCompoundChildPoses(BodyId id, const std::vector<CompoundCh
     if (!lock.Succeeded()) return false;
     for (const CompoundChildPose& p : poses) {
         if (p.index >= inner->GetNumSubShapes()) return false;
-        inner->ModifyShape(p.index, JPH::Vec3(p.position.x, p.position.y, p.position.z), JPH::Quat(p.rotation.x, p.rotation.y, p.rotation.z, p.rotation.w).Normalized());
+        const JPH::Vec3 position(p.position.x, p.position.y, p.position.z);
+        const JPH::Quat rotation = JPH::Quat(p.rotation.x, p.rotation.y, p.rotation.z, p.rotation.w).Normalized();
+        if (p.shape) {
+            const uint32_t userData = static_cast<uint32_t>(inner->GetSubShape(p.index).mShape->GetUserData());
+            const JPH::Ref<JPH::Shape> shape = MakeChildShape(*p.shape, userData, m.MaterialFor(p.shape->material));
+            inner->ModifyShape(p.index, position, rotation, shape);
+        } else {
+            inner->ModifyShape(p.index, position, rotation);
+        }
     }
     // the outer shape's centre of mass is the caller's, unchanged: the previous and the new one are the same
     const JPH::Vec3 com = lock.GetBody().GetShape()->GetCenterOfMass();

@@ -466,6 +466,7 @@ add_library(kspcore STATIC
     host/editor_vehicle_host.cpp
     host/editor_library.cpp
     host/part_model_host.cpp
+    host/moving_colliders.cpp
     host/flight_frame.cpp
     host/fx_host.cpp
     host/scatter_stream.cpp
