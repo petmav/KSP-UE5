@@ -9830,3 +9830,7 @@ Limits of the gate, so that nobody reads more into it:
 Own runs, 2026-12-23, Windows, tree with main `35fb955a` and PR #99 (`bee86490`) merged: fresh build (compiler cache warm), full suite **81 of 81 passed** in 245 s, with
 `unit.random_order.11 / 27 / 42`; reference: 2833 checks, 0 failures, 53 states; `capi.flight_slice_twin` final hash `2c4ae66445a41c81` (unchanged). `capi.mission` also starts
 a mission while an editor is open. Linux: only `g++ -fsyntax-only` over the changed files here; CI built and tested the tree before the merge of #99 there (both Linux jobs passed).
+
+Done fractions: WP-41 is set to 0.07, measured with the citation method of the section "WP-44b" (57 files, 17,096 lines: the data and rules behind part list, craft list, report and
+tools are ported, the widgets and the action group editor are not). WP-40 stays at 0.93: it was not measured this way before, and the same method gives 0.60 for it, so that number
+needs a look of its own.
