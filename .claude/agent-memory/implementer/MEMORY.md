@@ -43,3 +43,4 @@
 - [WP-FIX-11 unique id lessons](wpfix11-unique-ids-lessons.md) — guid_seed in tests, load needs main menu first, compile ue5 per module
 - [WP-58b debug screens lessons](wp58b-debug-screens-lessons.md) — combo.sh bare name, no Vessels at the space center, segfault tracing
 - [WP-FIX-13 mirror box collider lessons](wpfix13-mirror-box-colliders-lessons.md) — deployed-pose boxes tip craft; probe tool; hash file not asserted
+- [WP-FIX-15 real-model probe lessons](wpfix15-real-models-probe-lessons.md) — vanilla install as game_root, contacts silent at spawn, native wheel forces
