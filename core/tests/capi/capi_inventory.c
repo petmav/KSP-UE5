@@ -246,7 +246,7 @@ static void boarding(uint32_t pod, char name[4][64]) {
     CHECK(part != 0);
     dump("eva-hatch");
     /* at the hatch the pod is within reach: the kerbal takes a repair kit and boards with it */
-    move("eva-take", pod, "", 1, part, "", 1, 0, 0);
+    move("eva-take", pod, "", 2, part, "", 1, 1, 0);
     dump("eva-took");
     CHECK(kspcore_eva_board(sim, kerbal) == 1);
     for (kerbal = 0; kerbal < 200; ++kerbal) frames(1);
@@ -439,9 +439,9 @@ int main(int argc, char** argv) {
         /* the second kerbal takes the lamp; its parachute comes back to the pod */
         move("bill-lamp", part_named(pod_name), "", 0, part_named(pod_name), name[1], 0, 0, 0);
         dump("bill-lamp");
-        /* and two repair kits for its jetpack: with a jetpack stored a kerbal cannot take a part back (ModuleInventoryPart.cs:1584) */
-        move("bill-kit", part_named(pod_name), "", 2, part_named(pod_name), name[1], 1, 1, 0);
-        dump("bill-kit");
+        /* and a parachute for its jetpack: with a jetpack stored a kerbal cannot take a part back (ModuleInventoryPart.cs:1584) */
+        move("bill-chute", part_named(pod_name), "", 1, part_named(pod_name), name[1], 1, 0, 0);
+        dump("bill-chute");
     }
     boarding(part_named(pod_name), name);
     ground(name);

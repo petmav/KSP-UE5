@@ -355,19 +355,21 @@ class Script:
         self.dump("pad-start", self.aboard())
         self.move("pad-kit", pod, 2, seat[0], 1, 1)
         self.move("pad-kit-back", seat[0], 1, pod, 2, 1)
+        self.pick(pod, 1)  # on the cursor at the quicksave, and back into its slot: now the last of the stored parts
+        self.cursor.back(self.origin)
         self.out("held", "after-quicksave", "-", 0, 0, 0)
         self.dump("pad-saved", self.aboard())
         self.dump("pad-loaded", self.aboard())
         self.move("bill-lamp", pod, 0, seat[1], 0)
         self.dump("bill-lamp", self.aboard())
-        self.move("bill-kit", pod, 2, seat[1], 1, 1)
-        self.dump("bill-kit", self.aboard())
+        self.move("bill-chute", pod, 1, seat[1], 1)
+        self.dump("bill-chute", self.aboard())
 
         # the third kerbal steps out of the hatch: the pod is within 5 m, its own inventory came with it
         outside = Inventory(self.game, pod.part, seat[2].kerbal)
         outside.slot, outside.kerbal = seat[2].slot, ""
         self.dump("eva-hatch", self.aboard(seat[:2]) + [(outside, "kerbalEVA", IN_REACH | KERBAL)])
-        self.move("eva-take", pod, 1, outside, 1)
+        self.move("eva-take", pod, 2, outside, 1, 1)
         self.dump("eva-took", self.aboard(seat[:2]) + [(outside, "kerbalEVA", IN_REACH | KERBAL)])
         seat[2].slot = outside.slot
         self.dump("boarded", self.aboard())
