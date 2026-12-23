@@ -3,3 +3,4 @@
 - [Terrain scatter (WP-UE-11d)](project_scatter_wpue11d.md) — scene history changes last digits; PQS clock; build-order rule; places with each kind; shader facts
 - [Frame timing](project_frame_timing.md) — frame_bench.py in one session, 0.01 ms noise; clock() is wall time; digest mode for "same results"
 - [Determinism faults](project_determinism_faults.md) — two runs, two hashes: dump states per frame; shared TEMP folders, pointer-keyed maps
+- [Shared misreading](project_shared_misreading.md) — port and Python reference can be wrong together where Unity acts without code

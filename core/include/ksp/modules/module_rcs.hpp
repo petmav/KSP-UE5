@@ -23,6 +23,7 @@
 #include "ksp/aero/float_eval.hpp"
 #include "ksp/modules/part_module.hpp"
 #include "ksp/parts/part_module_data.hpp"
+#include "ksp/resources/resource_types.hpp"
 #include "ksp/unity/quaternion.hpp"
 #include "ksp/unity/vector.hpp"
 
@@ -61,7 +62,7 @@ struct RCSFlightInput {
     float fixedDeltaTime = 0.02f;     // TimeWarp.fixedDeltaTime
 };
 
-class ModuleRCS : public PartModule {
+class ModuleRCS : public PartModule, public IResourceConsumer {  // ModuleRCS.cs:8
 public:
     explicit ModuleRCS(const ModuleClassInfo& cls) : PartModule(cls) {}
 
@@ -121,7 +122,7 @@ public:
     bool CanBeDetached() const { return !isOperating; }                             // :953
     bool CanBeOffset() const { return !isOperating; }                               // :958
     bool CanBeRotated() const { return !isOperating; }                              // :963
-    const std::vector<const PartResourceDefinition*>& GetConsumedResources() const { return consumedResources; }  // :372
+    std::vector<const PartResourceDefinition*> GetConsumedResources() override { return consumedResources; }  // :372
 
     // Part-side inputs of GetPotentialTorque (vessel.ActionGroups[RCS] mirrored into rcs_active by FixedUpdate)
     bool shieldedFromAirstream = false;  // part.ShieldedFromAirstream, refreshed by the host each tick

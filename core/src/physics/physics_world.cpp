@@ -466,6 +466,27 @@ HullMassProps HullMassProperties(const std::vector<Vector3f>& points) {
     return out;
 }
 
+std::vector<HullPlane> ConvexHullPlanes(const std::vector<Vector3f>& points) {
+    std::vector<HullPlane> out;
+    if (points.size() < 4) return out;
+    struct Guard {
+        Guard() { JoltAcquire(); }
+        ~Guard() { JoltRelease(); }
+    } guard;
+    JPH::Array<JPH::Vec3> pts;
+    for (const Vector3f& p : points) pts.push_back(JPH::Vec3(p.x, p.y, p.z));
+    JPH::ConvexHullShapeSettings hs(pts, 0.0f);
+    JPH::ShapeSettings::ShapeResult r = hs.Create();
+    if (!r.IsValid()) return out;
+    const JPH::ConvexHullShape* shape = static_cast<const JPH::ConvexHullShape*>(r.Get().GetPtr());
+    const JPH::Vec3 c = shape->GetCenterOfMass();  // the planes are about it
+    for (const JPH::Plane& pl : shape->GetPlanes()) {
+        const JPH::Vec3 n = pl.GetNormal();
+        out.push_back(HullPlane{Vector3f(n.GetX(), n.GetY(), n.GetZ()), n.Dot(c) - pl.GetConstant()});
+    }
+    return out;
+}
+
 namespace {
 
 // WP-20b: a child collider of a cluster compound. Boxes keep a small convex radius (at most half the thinnest half extent,
