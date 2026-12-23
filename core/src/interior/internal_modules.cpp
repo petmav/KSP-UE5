@@ -9,7 +9,6 @@
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/core/unity_time.hpp"
-#include "ksp/dotnet/convert.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/math/mathfx.hpp"

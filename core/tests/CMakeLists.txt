@@ -327,6 +327,15 @@ add_test(NAME capi.camera
          COMMAND capi_camera ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_camera_work}/ksp/saves
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.camera PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-34a: the cockpit interiors through the pure-C ABI (kspcore_interior.h) on Kerbal X
+add_executable(capi_interior capi/capi_interior.c)
+target_include_directories(capi_interior PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_interior PRIVATE kspcore)
+set(_interior_work ${CMAKE_CURRENT_BINARY_DIR}/capi_interior_work)
+add_test(NAME capi.interior
+         COMMAND capi_interior ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_interior_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+set_tests_properties(capi.interior PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-02: staging, UI hover, gauges, map key, delta-v, maneuver nodes and conic patches of the game host through the pure-C ABI
 add_executable(capi_host capi/capi_host.c)
 target_include_directories(capi_host PRIVATE ${PROJECT_SOURCE_DIR}/include)
