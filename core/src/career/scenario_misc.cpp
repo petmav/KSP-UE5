@@ -13,15 +13,73 @@
 #include "ksp/dotnet/math.hpp"
 #include "ksp/dotnet/number.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/kerbals/experience.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/scenario_runner.hpp"
 #include "ksp/save/crew.hpp"
 #include "ksp/save/proto_vessel.hpp"
 #include "ksp/save/save_environment.hpp"
+#include "ksp/save/game.hpp"
+#include "ksp/space_center/high_logic.hpp"
 #include "ksp/unity/mathf.hpp"
 #include "ksp/util/ksp_util.hpp"
 #include "ksp/vessel/module_trip_logger.hpp"
 #include "ksp/vessel/vessel.hpp"
+
+namespace ksp::KSP::UI::Screens {
+
+// MissionRecoveryDialog.cs:154 CreateFullDialog
+std::unique_ptr<MissionRecoveryDialog> MissionRecoveryDialog::CreateFullDialog(ProtoVessel* pv) {
+    auto d = std::make_unique<MissionRecoveryDialog>();
+    if (pv != nullptr) {
+        d->windowTitle = ksp::KSP::Localization::Localizer::Format("#autoLOC_419077", {pv->GetDisplayName()});
+        d->MissionIsDebris = pv->vesselType == VesselType::Debris;
+    }
+    return d;
+}
+
+// MissionRecoveryDialog.cs:313
+void MissionRecoveryDialog::AddDataWidget(DataWidget w) {
+    scienceWidgets.push_back(std::move(w));
+    ScienceModeAvailable = true;
+}
+
+// MissionRecoveryDialog.cs:320 (equal widgets: PartWidget.Equals, the same part and part value; PartWidget.AddDuplicate)
+void MissionRecoveryDialog::AddPartWidget(PartWidget w) {
+    if (w.dryCost == 0.0f) return;
+    w.totalValue = w.dryCost;
+    PartsModeAvailable = true;
+    for (PartWidget& p : partWidgets)
+        if (p.partName == w.partName && p.dryCost == w.dryCost) {
+            p.count++;
+            p.fuelCost = f32store(fx(p.fuelCost) + fx(w.fuelCost));
+            p.totalValue = f32store(fx(p.dryCost) * fx(static_cast<float>(p.count)));
+            return;
+        }
+    partWidgets.push_back(std::move(w));
+}
+
+// MissionRecoveryDialog.cs:338 (ResourceWidget.Equals / AddAmount)
+void MissionRecoveryDialog::AddResourceWidget(ResourceWidget w) {
+    if (w.unitCost == 0.0f) return;
+    w.totalValue = f32store(fx(w.unitCost) * fx(w.amount));
+    PartsModeAvailable = true;
+    for (ResourceWidget& r : resourceWidgets)
+        if (r.resourceName == w.resourceName && r.unitCost == w.unitCost) {
+            r.amount = f32store(fx(r.amount) + fx(w.amount));
+            r.totalValue = f32store(fx(r.unitCost) * fx(r.amount));
+            return;
+        }
+    resourceWidgets.push_back(std::move(w));
+}
+
+// MissionRecoveryDialog.cs:356
+void MissionRecoveryDialog::AddCrewWidget(CrewWidget w) {
+    crewWidgets.push_back(std::move(w));
+    CrewModeAvailable = true;
+}
+
+}  // namespace ksp::KSP::UI::Screens
 
 namespace ksp {
 
@@ -497,7 +555,22 @@ void VesselRecovery::recoverVesselCrew(ProtoVessel* pv, KSP::UI::Screens::Missio
         if (protoCrewMember.ChuteNode != nullptr) protoCrewMember.ChuteNode->SetValue("persistentState", "STOWED");
         if (mrDialog != nullptr) {
             log::Info("Crewmember " + protoCrewMember.name().value_or(std::string()) + " is available again");
-            mrDialog->AddCrewWidget({protoCrewMember.name().value_or(std::string())});
+            // CrewWidget.cs: CrewWidget.Create (the experience of this flight, before the log is archived)
+            KSP::UI::Screens::MissionRecoveryDialog::CrewWidget w;
+            w.name = protoCrewMember.name().value_or(std::string());
+            w.trait = protoCrewMember.experienceTrait != nullptr ? Localizer::Format(protoCrewMember.experienceTrait->TypeName()) : std::string();
+            w.isTourist = protoCrewMember.type() == ProtoCrewMember::KerbalType::Tourist;
+            w.veteran = protoCrewMember.veteran;
+            w.female = protoCrewMember.gender() == ProtoCrewMember::Gender::Female;
+            FlightLog flightLog = protoCrewMember.careerLog.CreateCopy();
+            flightLog.MergeWith(protoCrewMember.flightLog);
+            const float num = KerbalRoster::CalculateExperience({&protoCrewMember.careerLog});
+            const Game* game = HighLogic::CurrentGame();
+            const float num2 = (game == nullptr || game->Mode != Game::Modes::MISSION) ? KerbalRoster::CalculateExperience({&flightLog}) : num;
+            w.xpGained = f32store(fx(num2) - fx(num));
+            w.newLevel = KerbalRoster::CalculateExperienceLevel(num2);
+            w.levelsGained = w.newLevel - KerbalRoster::CalculateExperienceLevel(num);
+            mrDialog->AddCrewWidget(std::move(w));
         }
         protoCrewMember.ArchiveFlightLog();
     }

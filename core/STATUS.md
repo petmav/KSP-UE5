@@ -10421,6 +10421,51 @@ Not checked: nothing against the running game (no editor capture exists); the sh
 reaction wheel's is gated (engine plate nodes are not); control-type and incremental
 options are checked through the saved file only, not in flight.
 
+## WP-46c: what a career still lacked in the core (branch `wp46c`, from int9 `7f00e64f`)
+
+New public header `include/kspcore/kspcore_career.h` (additions only, `KSPCORE_ABI_VERSION` stays 2), commands 112 to 121.
+
+1. Experiment result dialog (`ExperimentsResultDialog.cs`, `ExperimentResultDialogPage.cs`): `src/host/science_dialog.{hpp,cpp}`. Pages, data
+   size, recovery and transmit value, bars, keep / discard or reset / transmit / lab, the transmit, overwrite and collect questions. The later
+   UI only shows `kspcore_science_dialog_get` and sends the commands.
+2. Flight autosave (`FlightAutoSave.cs`), off until `KSPCORE_CMD_FLIGHT_AUTOSAVE` (121) turns it on; see the deviations. The C# has no save on a kerbal's EVA (`FlightEVA.cs`, `KerbalEVA.cs`), so there is none here.
+3. Editor entry purchase of a part (`PartListTooltipController.cs`). The launch limits (part count, mass, size) already are pre-flight
+   refusals since #102, and the action group limit already gates the buttons; the C# has no crew limit refusal at launch.
+4. Recovery dialog data (`MissionRecoveryDialog.cs` and its widgets): `kspcore_recovery_dialog_get`.
+
+Found on the way and fixed:
+- The science code and CommNet declare `IScienceDataTransmitter` separately; `ModuleDataTransmitter` implements the CommNet one, so
+  `ScienceUtil.GetBestTransmitter` found nothing in a hosted game and no experiment could be transmitted. `career_host.cpp` adapts it.
+- Recovered data of the recovered vessel did not reach the mission summary's science widgets or its earned total.
+- Messages of the science code were not forwarded to the host's screen messages.
+- The mission summary listed parts of no value; the C# leaves them out (`MissionRecoveryDialog.cs:322`), so the WP-36 test of the
+  recovery no longer expects a widget for every vessel.
+
+Tests (Windows, MSVC RelWithDebInfo):
+
+| Test | Result |
+|---|---|
+| `capi.career_dialogs` + `tools/wp46c/career_dialogs_reference.py` | 28 values from configs, craft and C# constants, 0 differ (relative 1e-4; autosave interval 295..305 s) |
+| `capi.career_real` (local prefab file through `KSP_EXTRACTION_ROOT`; "Skipped" without it, as in CI) | 34 values computed from the file at run time, 0 differ |
+| `capi.command_numbers` (`tools/ci/check_command_numbers.py`) | 107 command numbers, no two equal |
+| unit `WP-46c*` (the questions of the dialog) | 1 case, 22 assertions |
+
+These are behaviour gates of the C ABI, not ULP goldens: no capture of KSP's dialogs exists.
+
+Deviations:
+- A part without its model's animation (a host without the `.mu`) reaches the animation scalar at once; the C# would throw.
+- The transmitter adapter sits on `ScienceEnvironment::commNetBestTransmitter`, which was meant for the CommNet branch.
+- The recovery dialog is not offered when it would be empty or the mission was only debris.
+- The flight autosave is off by default. The save it takes (`Game.Updated`) moves the state of the flight: with the autosave on,
+  `capi.kerbalx_orbit` (15206 frames, past the 300 s interval) ended on `b3eeaa4928b96a2a` instead of `1d5bfde53474dab6`, the same
+  in every run. Turning off single parts of the vessel snapshot did not remove it. The quicksave takes the same path (read from the
+  code, not measured). To find and fix before the autosave goes on by default.
+
+Deferred (not hosted before this package either):
+- The CommNet science curve and signal bonus (the dialog shows +0%), the biome map attribute.
+- The end-of-flight save of `FlightLogger.cs` and the save after a building's demolition; `RnDOperational` is not set.
+- No Unreal dialog: not run, Unreal is on hold.
+
 ## WP-58a: debug console and Alt+F12 cheats, core side (branch `wp58a`)
 
 `include/kspcore/kspcore_debug.h` (additions only, `KSPCORE_ABI_VERSION` stays 2): one line in, a status and a text out

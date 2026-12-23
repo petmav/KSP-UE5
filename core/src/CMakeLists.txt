@@ -426,6 +426,7 @@ add_library(kspcore STATIC
     ui/body_target.cpp
     ui/space_center_screens.cpp
     host/career_host.cpp
+    host/science_dialog.cpp
     host/space_center_host.cpp
     interior/internal_model.cpp
     interior/internal_modules.cpp
@@ -439,6 +440,7 @@ add_library(kspcore STATIC
     host/audio_host.cpp
     capi/kspcore_audio.cpp
     capi/kspcore_space_center.cpp
+    capi/kspcore_career.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp

@@ -91,6 +91,7 @@ add_executable(kspcore_tests
     test_science.cpp
     test_commnet.cpp
     test_editor.cpp
+    test_science_dialog.cpp
     test_editor_fsm.cpp
     test_compound_editor.cpp
     test_progress.cpp
@@ -406,6 +407,19 @@ add_test(NAME capi.career_earn
                  $<TARGET_FILE:capi_career_earn> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_earn_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
 set_tests_properties(capi.career_earn PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46c: the experiment result dialog, the recovery summary, the flight autosave and the editor's part purchase; the numbers against an
+# independent Python reference
+add_executable(capi_career_dialogs capi/capi_career_dialogs.c)
+target_include_directories(capi_career_dialogs PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_dialogs PRIVATE kspcore)
+set(_career_dialogs_work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_dialogs_work)
+add_test(NAME capi.career_dialogs
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp46c/career_dialogs_reference.py ${KSP_GAMEDATA_ROOT}/GameData
+                 $<TARGET_FILE:capi_career_dialogs> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_dialogs_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
+set_tests_properties(capi.career_dialogs PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46c: the command numbers of the public headers are unique
+add_test(NAME capi.command_numbers COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/ci/check_command_numbers.py ${PROJECT_SOURCE_DIR}/include/kspcore)
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
 # undivided control flight, KSP's two ways of switching, the structure and sound events, the terrain of another body
 add_executable(capi_vessel_switch capi/capi_vessel_switch.c)
@@ -928,6 +942,17 @@ add_test(NAME capi.audio
          COMMAND capi_audio ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_audio_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wp49b/audio_map.json)
 set_tests_properties(capi.audio PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46c: the space center with the prefab values extracted from the user's game copy (ue5/Tools/extract_career.py, never committed),
+# skipped where they are not (CI); the numbers from that file at run time
+add_executable(capi_career_real capi/capi_career_real.c)
+target_include_directories(capi_career_real PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_real PRIVATE kspcore)
+add_test(NAME capi.career_real
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp46c/career_real.py --exe $<TARGET_FILE:capi_career_real>
+                 --work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_real_work --game ${KSP_GAMEDATA_ROOT} --data ${PROJECT_SOURCE_DIR}/data
+                 --reduced ${CMAKE_CURRENT_SOURCE_DIR}/data "--craft=${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft"
+                 --extraction-root ${KSP_EXTRACTION_ROOT})
+set_tests_properties(capi.career_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
 
 # WP-58a: the debug console and the Alt+F12 cheats (kspcore_debug.h); the figures against tools/wp58a/check_debug.py
 add_executable(capi_debug capi/capi_debug.c)
