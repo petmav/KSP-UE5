@@ -9,6 +9,7 @@
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/space_center/pqs_city.hpp"
 #include "ksp/core/unity_time.hpp"
+#include "ksp/dotnet/math.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/host/game_host.hpp"
 #include "ksp/math/util_math.hpp"
@@ -35,12 +36,12 @@ double SpaceCenterLocalTime() {
     if (ksc == nullptr) return 0.5;
     const double ut = Planetarium::fetch->time;
     const Vector3d fromHome = orbit->getRelativePositionAtUT(ut);  // z up: the Sun lies opposite
-    const double sun = std::atan2(-fromHome.y, -fromHome.x);
-    const double longitude = std::atan2(static_cast<double>(ksc->repositionRadial[2]), static_cast<double>(ksc->repositionRadial[0]));
+    const double sun = dotnet::Math::Atan2(-fromHome.y, -fromHome.x);
+    const double longitude = dotnet::Math::Atan2(static_cast<double>(ksc->repositionRadial[2]), static_cast<double>(ksc->repositionRadial[0]));
     constexpr double kDeg = 3.141592653589793 / 180.0;
-    const double rotation = std::fmod(home.initialRotation + 360.0 * ut / home.rotationPeriod, 360.0) * kDeg;
+    const double rotation = std::fmod(home.initialRotation + 360.0 * ut / home.rotationPeriod, 360.0) * kDeg;  // std-math-ok (exact)
     const double turns = (longitude + rotation - sun) / (2.0 * 3.141592653589793) + 0.5;
-    return turns - std::floor(turns);
+    return turns - std::floor(turns);  // std-math-ok (exact)
 }
 
 // C# AmbienceControl.cs:147-159 and MusicLogic.cs:452-484: what the two read of the flight

@@ -34,7 +34,7 @@ void AudioSystem::Advance(float dt) {
         s.position += static_cast<double>(dt) * std::fabs(static_cast<double>(s.pitch));
         if (s.position < length) continue;
         if (s.loop && length > 0.0) {
-            s.position = std::fmod(s.position, length);
+            s.position = std::fmod(s.position, length);  // std-math-ok (fmod is exact)
         } else {
             s.playing = false;
             s.position = 0.0;

@@ -10037,7 +10037,7 @@ nothing missing on the vanilla copy, 2026-12-23); the map and the sounds stay lo
 Gates:
 - `audio.reference`: `tests/audio/audio_trace.cpp` runs `tests/data/wp49b/script.txt` through the port; `tools/wp49b/audio_reference.py`,
   written from the C#, runs the same script. Every source's clip, state, volume, pitch, position and play count after every frame;
-  floats to 2e-6 (@@REF@@).
+  floats to 2e-6 (4,439 rows, 45,799 values, 0 rows differ, largest float difference 3.8e-9).
   The map is synthetic (`tests/data/wp49b/audio_map.json`: invented names and lengths, piecewise linear curves), as the game's map may
   not be committed; so the gate does not check the game's own curve values or Unity's evaluation of them.
 - `capi.audio`: through the C ABI in a launched Kerbal 1: pad ambience, staging's sound, pause, space center, facility screen, alarm,
