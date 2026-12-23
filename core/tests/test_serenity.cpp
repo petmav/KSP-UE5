@@ -2903,6 +2903,7 @@ TEST_CASE("WP-FIX-16 a deployed science cluster destroyed while UpdateScience ru
     CHECK(w.sched.Pending() > idle);
     const std::weak_ptr<RT::SerenityBehaviour> kept = RT::SerenityBehaviour::Find(cl);
     REQUIRE_FALSE(kept.expired());
+    CHECK(expB->ScienceClusterData() == cl);
     ds->DeRegisterCluster(7201u);
     CHECK(ds->DeployedScienceClusters().Count() == 0);
     RT::SerenityBehaviour::FlushDestroyed();
@@ -2910,20 +2911,40 @@ TEST_CASE("WP-FIX-16 a deployed science cluster destroyed while UpdateScience ru
     CHECK_FALSE(kept.expired());  // the routine keeps the object it works on ...
     w.Frames(1);
     CHECK(kept.expired());        // ... and ends at its next step
+    CHECK(expB->scienceClusterData == nullptr);  // Unity: the module's reference to the destroyed cluster equals null
     CHECK(w.sched.Pending() <= idle);
 
     // the scenario itself goes while a routine waits: Unity ends the routines it started
     ctrl->OnStart(StartState::Landed);
     w.Frames(8);
-    if (ds->DeployedScienceClusters().Count() == 1) {
-        RT::SerenityBehaviour::RunPendingStarts();
-        w.ut += 3600.0;
-        ds->FixedUpdate();
-        const size_t busy = w.sched.Pending();
-        ds.reset();
-        CHECK(w.sched.Pending() < busy);
-    }
+    REQUIRE(ds->DeployedScienceClusters().Count() == 1);
+    CHECK(expB->ScienceClusterData() == ds->DeployedScienceClusters()[7201u]);
+    RT::SerenityBehaviour::RunPendingStarts();
+    w.ut += 3600.0;
+    ds->FixedUpdate();
+    const size_t busy = w.sched.Pending();
+    ds.reset();
+    CHECK(w.sched.Pending() < busy);
     w.Frames(3);
+}
+
+TEST_CASE("WP-FIX-16 UnityLink: null once the object is freed, a copy is an object of its own") {
+    struct Thing {
+        LifeToken lifeToken;
+        int value = 3;
+    };
+    auto a = std::make_unique<Thing>();
+    UnityLink<Thing> link = a.get(), none;
+    CHECK(none == nullptr);
+    REQUIRE(link == a.get());
+    CHECK(link->value == 3);
+    auto b = std::make_unique<Thing>(*a);
+    const UnityLink<Thing> second = b.get();
+    a.reset();
+    CHECK(link == nullptr);
+    CHECK(second == b.get());
+    *b = Thing();  // assigned to, still the same object
+    CHECK(second == b.get());
 }
 
 TEST_CASE("WP-53 DeployedScience.DeRegisterCluster retypes the other parts' vessels and re-rates the diminishing returns") {

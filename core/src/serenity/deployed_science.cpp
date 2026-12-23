@@ -58,6 +58,10 @@ template <class T>
 bool UnityNull(const T* o) {
     return o == nullptr || o->destroyed;
 }
+template <class T>
+bool UnityNull(const UnityLink<T>& link) {  // destroyed, or freed since
+    return UnityNull(static_cast<T*>(link));
+}
 CelestialBody* BodyByName(const std::string& name) {  // FlightGlobals.GetBodyByName (FlightGlobals.cs:1736; searches from the end)
     const std::vector<CelestialBody*>& bodies = FlightRegistry::Bodies();
     for (size_t i = bodies.size(); i-- > 0;)

@@ -85,7 +85,11 @@ template <class T>
 bool UnityNull(const T* o) {
     return o == nullptr || o->destroyed;
 }
-inline bool UnityNull(const Part* p) { return p == nullptr; }
+template <class T>
+bool UnityNull(const UnityLink<T>& link) {  // destroyed, or freed since
+    return UnityNull(static_cast<T*>(link));
+}
+inline bool UnityNull(const Part* p) { return !Part::IsLive(p); }
 
 }  // namespace
 
