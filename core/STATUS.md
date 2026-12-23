@@ -10022,7 +10022,7 @@ The snapshot's `thermal_glow` and `highlight[4]` were "reserved: zero". They are
 
 ## WP-40d: what the vehicle editor still lacked in the core (branch `wp40d`, from main `d1b91acd`)
 
-All through `include/kspcore/kspcore_editor.h` (additions only: commands 145..158, ten queries / calls; no struct or earlier constant changed).
+All through `include/kspcore/kspcore_editor.h` (additions only: commands 170..183, ten queries / calls; no struct or earlier constant changed).
 
 | item | state | what was added |
 |---|---|---|

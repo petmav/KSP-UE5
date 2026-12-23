@@ -413,17 +413,17 @@ int kspcore_editor_check_answer(kspcore_sim* sim, int proceed);
 
 /* ---- action groups (EditorActionGroups.cs): only on KSPCORE_EDITOR_SCREEN_ACTIONS, which needs kspcore_editor_action_panel.unlocked --- */
 
-#define KSPCORE_CMD_EDITOR_ACTION_PART 145       /* i0: part id of the ship, 0: clear the selection; i1: 1 keeps the old one (modifier key) */
-#define KSPCORE_CMD_EDITOR_ACTION_GROUP 146      /* i0: KSPCORE_ACTION_TYPE_*, i1: the group's flag (kspcore_editor_action_group.group) */
-#define KSPCORE_CMD_EDITOR_ACTION_ADD 147        /* i0: part id (selected, or a counterpart), i1: module_index, text: name */
-#define KSPCORE_CMD_EDITOR_ACTION_REMOVE 148     /* the same, of a row of the group's column */
-#define KSPCORE_CMD_EDITOR_ACTION_RESET 149      /* i0: part id, 0: every selected part: back to the defaults (of the selected type) */
-#define KSPCORE_CMD_EDITOR_ACTION_SET 150        /* i0: the action set 0..4 that the columns edit (> 0 needs `additional`) */
-#define KSPCORE_CMD_EDITOR_ACTION_SET_OVERRIDE 151 /* i0: set 1..4, i1: 1 the set's groups replace the default set's */
-#define KSPCORE_CMD_EDITOR_ACTION_SET_CONTROL 152  /* i0: set 1..4, i1: 1 the set overrides the selected control group (`control_offered`) */
-#define KSPCORE_CMD_EDITOR_ACTION_SET_NAME 153   /* i0: set 1..4, text: its name, "" the default one */
-#define KSPCORE_CMD_EDITOR_ACTION_ADDITIONAL 154 /* i0: the "additional action groups" switch */
-#define KSPCORE_CMD_EDITOR_AXIS_OPTION 155       /* i0: part id, i1: module_index, text: axis name, d0: KSPCORE_AXIS_OPTION_*, d1: value */
+#define KSPCORE_CMD_EDITOR_ACTION_PART 170       /* i0: part id of the ship, 0: clear the selection; i1: 1 keeps the old one (modifier key) */
+#define KSPCORE_CMD_EDITOR_ACTION_GROUP 171      /* i0: KSPCORE_ACTION_TYPE_*, i1: the group's flag (kspcore_editor_action_group.group) */
+#define KSPCORE_CMD_EDITOR_ACTION_ADD 172        /* i0: part id (selected, or a counterpart), i1: module_index, text: name */
+#define KSPCORE_CMD_EDITOR_ACTION_REMOVE 173     /* the same, of a row of the group's column */
+#define KSPCORE_CMD_EDITOR_ACTION_RESET 174      /* i0: part id, 0: every selected part: back to the defaults (of the selected type) */
+#define KSPCORE_CMD_EDITOR_ACTION_SET 175        /* i0: the action set 0..4 that the columns edit (> 0 needs `additional`) */
+#define KSPCORE_CMD_EDITOR_ACTION_SET_OVERRIDE 176 /* i0: set 1..4, i1: 1 the set's groups replace the default set's */
+#define KSPCORE_CMD_EDITOR_ACTION_SET_CONTROL 177  /* i0: set 1..4, i1: 1 the set overrides the selected control group (`control_offered`) */
+#define KSPCORE_CMD_EDITOR_ACTION_SET_NAME 178   /* i0: set 1..4, text: its name, "" the default one */
+#define KSPCORE_CMD_EDITOR_ACTION_ADDITIONAL 179 /* i0: the "additional action groups" switch */
+#define KSPCORE_CMD_EDITOR_AXIS_OPTION 180       /* i0: part id, i1: module_index, text: axis name, d0: KSPCORE_AXIS_OPTION_*, d1: value */
 
 #define KSPCORE_ACTION_TYPE_ACTION 0 /* EditorActionGroupType */
 #define KSPCORE_ACTION_TYPE_AXIS 1
@@ -485,9 +485,9 @@ size_t kspcore_editor_actions_of_part(kspcore_sim* sim, uint32_t part_id, const 
 
 /* i0: part id, i1: 0 the slider (d0 = its position 0..1, snaps to tenths) / 1 the number field (d0 = units), text: resource name. The rows
  * are kspcore_part_resources; the counterparts follow (also for KSPCORE_CMD_PART_RESOURCE_FLOW in the editor). No undo step. */
-#define KSPCORE_CMD_EDITOR_RESOURCE_AMOUNT 156
-#define KSPCORE_CMD_EDITOR_VARIANT 157     /* i0: part id, i1: kspcore_editor_variant.index */
-#define KSPCORE_CMD_EDITOR_PART_OPTION 158 /* i0: part id, i1: module_index, text: field name, d0: the option's index */
+#define KSPCORE_CMD_EDITOR_RESOURCE_AMOUNT 181
+#define KSPCORE_CMD_EDITOR_VARIANT 182     /* i0: part id, i1: kspcore_editor_variant.index */
+#define KSPCORE_CMD_EDITOR_PART_OPTION 183 /* i0: part id, i1: module_index, text: field name, d0: the option's index */
 
 typedef struct kspcore_editor_variant {
     uint32_t struct_size;
