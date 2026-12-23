@@ -345,6 +345,15 @@ add_test(NAME capi.scene_flow
          COMMAND capi_scene_flow ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_flow_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
 set_tests_properties(capi.scene_flow PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46a: the space center's building screens through the C ABI (kspcore_space_center.h) on a career game
+add_executable(capi_space_center capi/capi_space_center.c)
+target_include_directories(capi_space_center PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_space_center PRIVATE kspcore)
+set(_sc_work ${CMAKE_CURRENT_BINARY_DIR}/capi_space_center_work)
+add_test(NAME capi.space_center
+         COMMAND capi_space_center ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_sc_work}/ksp/saves
+                 ${CMAKE_CURRENT_SOURCE_DIR}/data/wp46a_expected.csv)
+set_tests_properties(capi.space_center PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
 # undivided control flight, KSP's two ways of switching, the structure and sound events, the terrain of another body
 add_executable(capi_vessel_switch capi/capi_vessel_switch.c)
@@ -434,6 +443,22 @@ add_test(NAME capi.flight_data
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Jumping Flea.craft"
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1-5.craft")
 set_tests_properties(capi.flight_data PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-44c: our tracking station in the game host; orbits and recovery funds against tools/wp44c/check_tracking.py
+add_executable(capi_tracking_station capi/capi_tracking_station.c)
+target_include_directories(capi_tracking_station PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_tracking_station PRIVATE kspcore)
+set(_ts_work ${CMAKE_CURRENT_BINARY_DIR}/capi_tracking_station_work)
+file(MAKE_DIRECTORY ${_ts_work})
+add_test(NAME capi.tracking_station
+         COMMAND capi_tracking_station ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_ts_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wp44c/fleet.tsv
+                 ${PROJECT_SOURCE_DIR}/testdata/saves/physprofile/persistent.sfs ${_ts_work})
+set_tests_properties(capi.tracking_station PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP tracking_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+add_test(NAME capi.tracking_station_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp44c/check_tracking.py
+         ${CMAKE_CURRENT_SOURCE_DIR}/data/wp44c/fleet.tsv ${_ts_work} ${KSP_GAMEDATA_ROOT})
+set_tests_properties(capi.tracking_station_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED tracking_dump)
 # WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
 # against the C++ view-models bit for bit
 add_executable(capi_view capi/capi_view.c capi/hud_probe.cpp)

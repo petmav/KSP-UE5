@@ -32,8 +32,11 @@ struct PartModelPrototype;
 
 namespace ksp::host {
 
+class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
+
 class MissionHost;
 class EvaHost;
+class SpaceCenterHost;
 
 struct GameConfig {
     std::string gameRoot;
@@ -123,12 +126,14 @@ public:
     MissionHost& Missions();
     // kerbals outside (WP-32b, src/host/eva_host.cpp); throws outside flight
     EvaHost& Eva();
+    SpaceCenterHost& SpaceCenter();  // WP-46a
 
     // ---- frame (kspcore_frame.h) ----
     void SetInput(const kspcore_input_frame& input);
     size_t Submit(const kspcore_command* commands, size_t count);
     bool Frame(double dtReal);
     const kspcore_snapshot_view& Snapshot();
+    TrackingStationHost* Tracking();  // WP-44c: null outside the tracking station
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
     const kspcore_ocean_view& Ocean();                    // of that snapshot (kspcore_ocean, WP-UE-11c)
     const kspcore_scatter_view& Scatter();                // of that snapshot (kspcore_scatter, WP-UE-11d)

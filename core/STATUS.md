@@ -9881,6 +9881,121 @@ Done fractions: WP-41 is set to 0.07, measured with the citation method of the s
 tools are ported, the widgets and the action group editor are not). WP-40 stays at 0.93: it was not measured this way before, and the same method gives 0.60 for it, so that number
 needs a look of its own.
 
+## WP-44c: a tracking station of our own design, core side (branch `wp44c`)
+
+Core only; the Unreal screen is not built. The layout, wording, sorting and panels are ours; `SpaceTracking.cs` and `KbApp_*` are not
+ported. What the actions do to the game is the game's (cited in `src/ui/tracking_station.cpp` and `src/host/tracking_station_host.cpp`).
+
+### Design note: what is shown where, and which call feeds it
+
+Enter: `kspcore_game_save` (if a flight is running), `kspcore_game_load_scene(KSPCORE_SCENE_TRACKSTATION)`, `kspcore_scene_loaded`.
+Per frame: input, commands, `kspcore_frame`, `kspcore_snapshot`, then the calls below.
+
+| Part of the screen | Fed by | Commands |
+|---|---|---|
+| Vessel list (left): name, type, place in words, mission time, crew, next manoeuvre / event, distance; unknown objects as such | `kspcore_tracking_get` (`rows`) | `TRACKING_SELECT` |
+| Search box, type filter, body filter, sort and direction (above the list) | `kspcore_tracking_get` (`search`, `filter_*`, `sort_*`, `total_count`) | `TRACKING_SEARCH`, `_FILTER_TYPES`, `_FILTER_BODY`, `_SORT` |
+| Planetarium (centre): bodies, vessels, orbit lines, camera | `kspcore_snapshot` (`bodies`, `vessels`, `camera.map_*`), `kspcore_view_orbits`; input frame for the mouse | `TRACKING_FOCUS`, `KSPCORE_CMD_MAP_SET_TARGET` |
+| Time bar: date, warp rate, warp to | snapshot `frame.ut / warp_*` | `KSPCORE_CMD_TIME_WARP_INDEX`, `TRACKING_WARP_TO`, the warp keys |
+| Vessel panel (right): orbit, position, mass, parts, crew, resources, object size | `kspcore_tracking_selected` | |
+| Buttons under it: fly, rename, change type, recover, end, start / stop tracking; a greyed one shows its `refusal` text | `kspcore_tracking_selected` (`refusal`, `allowed_types`) | `TRACKING_FLY`, `_RENAME`, `_SET_TYPE`, `_RECOVER`, `_END`, `_TRACK` |
+| Confirmation of "end mission" | `kspcore_tracking_get` (`confirm_vessel`, `confirm_text`) | `TRACKING_END` with `i1` 1, `_CANCEL` |
+| Message line | `kspcore_tracking_get` (`message`, `last_ok`, `message_serial`); also a `SCREEN_MESSAGE` event | |
+| Body panel (when a body is focused: `focus_body`) | `kspcore_tracking_body_info` | |
+| All labels | `kspcore_tracking_text` (keys `screen.* list.* sort.* panel.* body.* action.*`); `kspcore_tracking_set_text` to translate | |
+
+Leaving is `kspcore_game_load_scene` of another scene, `TRACKING_FLY` or exit to the main menu; each writes `persistent`. Every change is
+also saved at once. `TRACKING_FLY` raises the usual scene-load request for FLIGHT. `KSPCORE_ABI_VERSION` stays 2; command kinds
+150-163 (150-169 reserved).
+
+### Gate
+
+`ctest capi.tracking_station` (C, through the ABI) and `capi.tracking_station_reference` (`tools/wp44c/check_tracking.py`, independent of
+core). The save is made by core (new career, Kerbal 1 on the pad) plus copies on the orbits of capture C8 (`tests/data/wp44c/fleet.tsv`,
+origin and sha256 in its first line) and the asteroid of the physprofile save. The reference is a separate double-precision two-body
+solver, so the comparison is by distance, not ULP; one angle (the planetarium's rotating-frame angle) is fitted from the first sample.
+
+| Compared | Rows | Max abs | Max rel | Limit |
+|---|---|---|---|---|
+| Positions relative to the body, before the warp and after an hour of it, five vessels | 14 (one more fits the angle) | 1.52e-8 m | 3.8e-15 | rel 1e-9 |
+| Funds of a recovery on the pad (33 parts and the 2 items the kerbal carries) | 1 | 0 (+10867) | 0 | 0.01 |
+| Science of a recovery (one crew report) | 1 | 0 (+1.5) | 0 | 1e-5 |
+
+The C test also checks the order of each sort, filters and search, the panels against the fleet's elements and stock Kerbin, warp and
+warp to, each action and its refusals, the flight after "fly", and the save after leaving.
+
+### Fix found on the way: a flight's save dropped the career
+
+The flight scene of the host does not run the career ScenarioModules; the generic stand-in writes only schema fields, so any save of a
+career's flight lost `funds`, `sci`, the tech tree and the reputation. `ScenarioRunner::UpdateModules` now carries over what the generic
+module does not write (`modules/scenario_runner.cpp`). Flights still do not EARN anything in a career: hosting the modules in the flight
+scene is not done. The station registers the career modules only while it runs.
+
+### Deviations from KSP
+
+- The screen is ours: layout, texts, search by name, filter by body, the four sort orders, the panels. Reason: agreed with the user.
+- A kerbal outside, a flag and placed equipment keep their type. Reason: KSP's type list has no entry that would be true for them.
+- "End mission" asks through a command answered by a command. Reason: core owns the question, any shell can show it.
+- The station runs only the career modules listed in `tracking_station_host.cpp`; every other SCENARIO is written back as read. Reason:
+  a module core cannot host fully would lose its data.
+
+### Gaps
+
+- Contracts are not run in the station: a recovery there completes no contract (milestones of `ProgressTracking` are run).
+- No new unknown objects appear and none expire while in the station (`ScenarioDiscoverableObjects` is not hosted).
+- "Next event" knows manoeuvre nodes and apsides, not changes of sphere of influence.
+- No recovery summary (what was recovered, part by part); only the new totals in the save.
+- Manoeuvre nodes are shown (time and size), not edited; no context menu on the map.
+
+Suite (fresh build, main `15d0d4f4` merged): ctest 84/84; unit tests 1239 cases pass with `-rs=11` and `-rs=27`; the parity hash of
+`capi.flight_slice_twin` is still `2c4ae66445a41c81`.
+
+## WP-46a: the logic of the space center's building screens (branch `wp46a`, from main `35fb955a`)
+
+View-models in `ksp/ui/space_center_screens.hpp`, C ABI additions in `kspcore/kspcore_space_center.h` (commands 100-111 through the
+existing queue), host side in `src/host/space_center_host.cpp`: at the start of a SPACECENTER scene the game's career scenario modules
+are loaded into the scene's ScenarioRunner, the facilities are made, universal time runs, and the state goes back into the game when the
+scene ends or is saved. Screens: R&D (tree, node states, panel, research, part purchase, search) with the science archive, Astronaut
+Complex, Mission Control, Administration (with `Strategy.Effect` and the strategy effects' texts, new in `career/strategies.cpp`),
+KSC facility context menu (upgrade, repair, status).
+
+Fixed on the way: `ScenarioRunner` kept `moduleRef` pointers to destroyed modules after a scene load request (a later
+`GetUpdatedProtoModules` read freed memory); C#'s destroyed object compares equal to null. `~ProgressTracking` did not run
+`OnDestroy`, so its achievement nodes stayed subscribed to GameEvents after the module was destroyed (segfault in
+`capi.flight_followups` at the flight scene after a space center scene).
+
+Fresh suite on the tree with main `15d0d4f4` (MSVC, `core/run_tests.ps1 -Ci -Fresh`): 83 / 83 passed; `capi.flight_slice_twin` state hash `2c4ae66445a41c81`; unit binary 1,239 / 1,239 cases in random order, seeds 11 and 27.
+
+Gate `capi.space_center` (no float tables; exact comparisons), expected values `tests/data/wp46a_expected.csv` from
+`tools/wp46a/space_center_reference.py`:
+
+| Check | Rows | Result |
+|---|---|---|
+| R&D node state, visible parts, parts not unlocked, 5 career states x 63 nodes | 315 | 0 differ |
+| tech cost, part entry cost, purchase sum, hire cost (4 and 5 active), strategy setup cost, over-limit node | 7 | exact |
+| actions (research, purchase, hire, dismiss, accept, decline, cancel, activate, upgrade) and their refusals, save / load | in the test | pass |
+
+Synthetic in the test, not KSP's values: facility upgrade costs, flat reputation curves, kerbal name tables, two science subjects.
+Contract advance checks compare the funds change with the row's own `funds_advance` (contracts are generated at random).
+
+Not in the repo's data (the shell or a capture has to supply them through `kspcore_sc_set_prefab_data`; without them the stated thing
+is off): `UpgradeableFacility.upgradeLevels[].levelCost` / `levelText` (KSCUpgradeableLevelText assets; no facility levels),
+GameVariables' reputation curves (reputation changes are 0), CrewGenerator name TextAssets (no applicants),
+FinePrint SiteGeneratorInfo TextAsset (blank site names). Also missing: `DestructibleBuilding` prefabs (nothing to repair),
+`SpaceCenterBuilding` buildingInfoName / description, internal seat display names, RD / strategy icons, agent logos, kerbal portraits,
+commitment slider limits, the science archive's list size limit.
+
+Open points:
+- The ported Localizer leaves Lingoona `<<n:...>>` / `<<1[a/b/c]>>` forms unexpanded (visible in contract titles and two captions).
+- The space center works on the game in memory; KSP reloads `persistent.sfs` after a flight (SpaceCenterMain.cs:22). The flight scene
+  runs no career modules, so what a flight earns is not booked, and saving in flight writes no scenario modules: `Game.Updated` takes
+  them from the flight's empty `ScenarioRunner`, which also empties them in the game in memory (as before this branch; from the code).
+- Vessels are not instantiated at the space center (crew lists read the ProtoVessels).
+- Confirmation dialogs (strategies, dismissals, upgrades) are the shell's. PartUpgradeManager is not ported (no part upgrades in R&D).
+- Contract generation and applicants are random per run, as in the game.
+
+Deviations from KSP: the space center scene keeps the game in memory instead of reloading `persistent.sfs` (SpaceCenterMain.cs:22); the host has no vessels there to save.
+
 ## WP-32b: a kerbal leaves the ship in the hosted game (branch `wp32b`)
 
 State: leaving, moving and returning work in the hosted flight scene and are gated; planting a flag is not in. The WP-32 `KerbalEVA` runs
