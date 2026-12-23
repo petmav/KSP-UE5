@@ -10976,3 +10976,17 @@ Gates, own runs on `c12e4f74` (int12 with main `997c745c` merged), 2026-12-24, W
 install skip); unit binary in random order, seeds 11 and 27, 1257 of 1257 cases each; `capi.flight_slice` `2c4ae66445a41c81` and `capi.kerbalx_orbit`
 `1d5bfde53474dab6` unchanged; `pr_review.py` 0 failing checks; `g++ -fsyntax-only` in WSL clean on the three changed C++ files. No golden dataset or tolerance was
 added or changed.
+
+## WP-UE-14d: switch and cycle fields of the part window (branch `wpue14d`)
+
+`kspcore_part_window` gave a `UI_Toggle` field's `value_text` as "True" / "False"; KSP's window shows the control's enabled / disabled text
+(`UIPartActionToggle.cs:44-62`, `UI_Toggle.cs:15-17`). Fixed in `src/host/part_window.cpp` (`ValueText`); `capi.flight_data` checks
+"Enabled" / "Disabled" for the RCS switch against the mirror's `dictionary.cfg:6540-6541`.
+
+`UI_Cycle` (`UIPartActionCycle.cs`): `UI_Control::stateNames` holds the attribute's names (`ModuleDynamicNodes` sets its own,
+`ModuleDynamicNodes.cs:108-114`), `value_text` is the localised name, `kspcore_part_field` returns `KSPCORE_PART_CONTROL_CYCLE` (new value 3;
+value = state index, `max_value` = last index) and `KSPCORE_CMD_PART_FIELD` on it is one click (d0 ignored), with the same lock, scene and
+symmetry rules as the other controls. No struct or function added, ABI version 2. `capi.flight_data` checks a reaction wheel and a pair of
+radial parachutes of `harness/inputs/Ships/SPH/Rocket-power VTOL.craft`: names, next, wrap-around, counterpart. The control lock itself is
+not exercised. The rest of the package is the Unreal
+shell: `ue5/STATUS.md`, "Flight screen: the data of WP-UE-04d and the missions".

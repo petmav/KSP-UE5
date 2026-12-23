@@ -1109,3 +1109,48 @@ Run results (on the merge with `origin/main` `15d0d4f4`): the five modules build
 frames 60 and 150, and at full throttle at 1800 and 3600), with `compare_tanks.png` and `compare_engines.png` side by side. On the
 stock craft at the pad the difference is small (shading of the tank shoulders, a highlight on the engine bell). No heat glow was
 reached in a scripted flight; `ue5/Saved/Shots/wpue10d/heat_glow.png` of the formula test shows it.
+
+## Flight screen: the data of WP-UE-04d and the missions (WP-UE-14d, branch `wpue14d`)
+
+| item | what the player gets | where |
+|---|---|---|
+| Part window | headed with the part's title; a field core lets the player change is a switch (its control's on / off text), a cycle button (the state's name, a press is the next one: reaction wheel mode, parachute deploy mode with advanced tweakables) or a slider under its value, which shows what core returns; the inventory's grid field has no row; long resource names shortened with the full title as tooltip. Buttons, read-outs, groups and flow toggles as before | `KspUi/KspPartWindow.*`, `KspShell/KspPartWindowHost.*` |
+| Screen messages | replacement by the message's slot is core's; the shell now orders an area's lines by their last post (`ScreenMessages.cs:380`) | `KspUi/KspHud.cpp` |
+| Map | icons by vessel type, the vessel count under each filter button, and a dropped stage's orbit while the pointer is on its icon (KSP hides debris lines otherwise, `OrbitRenderer.cs:71`) | `KspUi/KspMapView.cpp`, `KspHudBurn.cpp` |
+| Missions | left of the screen the title, score and objectives; in the middle the mission's message dialog with its button, and the end dialog | `KspUi/KspHudMission.cpp` |
+
+Core fixes found by the pictures: a `UI_Toggle` field's `value_text` was "True" / "False" and is now the control's enabled / disabled text
+(`UIPartActionToggle.cs:44`); a `UI_Cycle` field was a plain number that could not be changed and now has its state's name and takes a click
+(`UIPartActionCycle.cs:39-53`, `KSPCORE_PART_CONTROL_CYCLE`), with the symmetry counterparts where the attribute says so. Both are checked in
+`capi.flight_data` against the mirror's `dictionary.cfg`.
+
+Facade additions (`KspCoreBridge`): `PartTitle`, `SetPartField`, `StartMission`, `SetMissionExpansionInstalled`, `CloseMissionDialog`;
+control kind / range on the window's items, resource label, vessel type, filter counts and `FKspMissionView` in the HUD data.
+
+Gates: five tests in `KspFlightScreenTests.cpp`. `PartCycles`: the pod's reaction wheel and the parachute's deploy mode, three presses each,
+the shown name after each. `PartControls`: the RV-105's limiter clicked at the middle and both ends of its slider reads
+50, 100, 0 in core and in the window; its RCS switch twice. `Messages`: the warp line is one line for two rates. `MapVesselTypes`: ship and
+debris icons, the counts 1 / 1 and 0, the debris line only under the pointer. `Mission`: a synthetic mission (the test's text, craft
+`PhysProf-S`) from briefing to the end dialog.
+
+Not from KSP (the art and prefab values are not extracted): the part window's and the mission panels' looks and places, the message areas'
+places. The slider is Slate's plain line (KSP's fills up to the handle): the part window's slider art is not in `ue5/GameAssets`. KSP's screen messages may also fade by a gradient of the prefab (`ScreenMessages.useLifetimeGradient`): not ported, a message
+disappears at the end of its duration.
+
+Gaps in the C ABI, not guessed around:
+- No vessel name: a flag's window is headed with the part's title, KSP uses the vessel's (`UIPartActionWindow.cs:316-318`).
+- A toggle's `invertButton` and `tipText` are not served; `UI_ChooseOption` (firework trail and burst types, flag decal size), `UI_FloatEdit`, `UI_MinMaxRange` and
+  resource amount sliders have no control; a `UI_ChooseOption` field shows as its number.
+- The inventory's own panel (`UI_Grid`, `ModuleInventoryPart.cs:14-16`) is not done.
+- Missions: nothing tells which icon or colour an objective or dialog has, nor the awards; dialog texts come without their layout (instructor,
+  text areas). The mission builder's map markers are not served.
+- The MapNode prefab's icon array is not extracted: sprites are chosen by name, and a deployed ground part shows the unknown icon.
+
+Deviations from KSP:
+- The mission's objective list stands on the flight screen (KSP keeps it in an app of the toolbar, which the shell does not have).
+- The end dialog has only "Close" (KSP's also offers save and quit, restart and revert, `MissionEndDialog.cs:260-284`; the pause menu has the leaving ones); the absent tabs, the score line and the `[x]` marks are our own, the icons of KSP's list are not extracted.
+
+Nothing was compared with the running game.
+
+Runs (WP-UE-14d, main `15d0d4f4` merged, fresh core build): ctest 82 / 82; Unreal suite with renderer 51 / 51 (`Slice.HeadlessParity`,
+`Input.DeviceParity` included: hash `2c4ae66445a41c81`, unchanged). Pictures: `D:/Projects/KSP-shots/wpue14d/` (not in git).

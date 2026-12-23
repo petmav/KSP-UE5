@@ -563,7 +563,8 @@ set(_flight_data_work ${CMAKE_CURRENT_BINARY_DIR}/capi_flight_data_work)
 add_test(NAME capi.flight_data
          COMMAND capi_flight_data ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_flight_data_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Jumping Flea.craft"
-                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1-5.craft")
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1-5.craft"
+                 "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Rocket-power VTOL.craft")
 set_tests_properties(capi.flight_data PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-44c: our tracking station in the game host; orbits and recovery funds against tools/wp44c/check_tracking.py
 add_executable(capi_tracking_station capi/capi_tracking_station.c)

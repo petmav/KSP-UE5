@@ -26,7 +26,9 @@ DECLARE_DELEGATE_TwoParams(FKspHudCommand, int32, int32);
  * Text widgets carry tags (the automation tests read them): alt_mode, alt_digit_<drum>, alt_sign, alt_unit, vs_text,
  * speed_title, speed_text, heading, maneuver_readout, stage_current, stage_<n>, stage_dv_<n>, stage_twr_<n>, stage_burn_<n>,
  * dv_total, icon_<part id> (the grouped count; the icon's name when there is no atlas) with the picture iconimg_<part id>,
- * throttle_text, gee_text, res_name_<id>, res_amount_<id>, res_max_<id>, res_rate_<id>, msg_<index>.
+ * throttle_text, gee_text, res_name_<id>, res_amount_<id>, res_max_<id>, res_rate_<id>, msg_<index> (messages in the order of their last
+ * post, newest last: ScreenMessages.cs:380), filter_count_<bit hex>, and of a mission (KspHudMission.cpp) mission_title, mission_score,
+ * mission_objective_<index>, mission_heading, mission_message, mission_end_message, mission_end_score.
  *
  * Not drawn, because the value is not extracted or core has none: the throttle and G needles (their ranges are prefab values; the
  * numbers are shown).
@@ -40,6 +42,8 @@ class KSPUI_API SKspHud : public SCompoundWidget
 public:
 	SLATE_BEGIN_ARGS(SKspHud) {}
 		SLATE_EVENT(FKspHudCommand, OnCommand)
+		/** The button of the mission's message dialog was pressed. */
+		SLATE_EVENT(FSimpleDelegate, OnMissionDialog)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAssets);
@@ -72,12 +76,24 @@ private:
 	TSharedRef<SWidget> BuildBurn();
 	void UpdateBurn(const FKspBurnView& Burn);
 	TSharedRef<SWidget> BuildFilter();
-	void UpdateFilter(bool bMapView, int32 Filter);
+	void UpdateFilter(bool bMapView, int32 Filter, const TMap<int32, int32>& Counts);
+	TSharedRef<SWidget> BuildMission();
+	TSharedRef<SWidget> BuildMissionDialog();
+	void UpdateMission(const FKspMissionView& Mission);
 	void RebuildResources(const TArray<FKspResourceRow>& Rows);
 	void RebuildMessages(const TArray<FKspScreenMessage>& Messages);
 
 	TSharedPtr<FKspHudAssets> Assets;
 	FKspHudCommand OnCommand;
+	FSimpleDelegate OnMissionDialog;
+	/** The mission panel's objective list and the texts of the two mission dialogs. */
+	TSharedPtr<SVerticalBox> ObjectiveBox;
+	TSharedPtr<STextBlock> MissionTitle, MissionScore, DialogHeading, DialogMessage, DialogButtonText, EndMessage, EndScore;
+	FString MissionKey;
+	/** The end dialog of this asking was closed; the one now shown. */
+	uint32 EndSerialClosed = 0, EndSerialShown = 0;
+	/** Filter bit -> the number under its button. */
+	TMap<int32, TSharedPtr<STextBlock>> FilterCountTexts;
 	TSharedPtr<SKspNavball> Navball;
 	TSharedPtr<STextBlock> AltMode, AltSign, AltUnit, VerticalSpeed, SpeedTitle, SpeedValue, Heading, Maneuver;
 	TSharedPtr<SWidget> SinkLed;
