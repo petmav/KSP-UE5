@@ -28,6 +28,7 @@
 #include "inventory_host.hpp"
 #include "space_center_host.hpp"
 #include "tracking_station_host.hpp"
+#include "ksp/eva/kerbal_eva.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/celestial/flight_globals.hpp"
