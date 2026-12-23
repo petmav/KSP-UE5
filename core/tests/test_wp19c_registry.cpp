@@ -186,7 +186,7 @@ TEST_CASE("WP-19c ProtoVessel.Clean: the recovery deltas (Mathf.Round of float32
         Logs logs;
         ProtoVessel* raw = pv.get();
         pv.reset();  // the flight state's entry is the only owner now (and the vessel's own shared reference)
-        // WP-FIX-14: Vessel.Update (Vessel.cs:617) passes the vessel's own string, which goes with the vessel before Clean writes the text. Here the
+        // WP-FIX-14: Vessel.Update (Vessel.cs:3005) passes the vessel's own string, which goes with the vessel before Clean writes the text. Here the
         // listener overwrites the caller's string: the text must still have the reason as it was at the call (a C# string does not change)
         std::string reason = sc["reason"].get<std::string>();
         l.reason = &reason;

@@ -97,7 +97,7 @@ std::string ProtoVessel::GetSituationString(const ProtoVessel& pv, const std::ve
 void ProtoVessel::Clean(const std::string& reasonRef) {
     Game* game = HighLogic::CurrentGame();
     if (game == nullptr) return;
-    // a C# string outlives its owner; Vessel.Update (Vessel.cs:617) passes the vessel's own autoCleanReason, and the vessel is destroyed below
+    // a C# string outlives its owner; Vessel.Update (Vessel.cs:3005) passes the vessel's own autoCleanReason, and the vessel is destroyed below
     const std::string reason = reasonRef;
     // the C# object lives on while referenced; the list below may hold the last shared owner of this snapshot
     const std::shared_ptr<ProtoVessel> keepAlive = weak_from_this().lock();
