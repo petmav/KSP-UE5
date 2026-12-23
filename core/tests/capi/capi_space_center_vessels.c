@@ -1,5 +1,5 @@
 /*
- * WP-FIX-12: the game's vessels at the space center, through the C ABI. KSP loads them there (SpaceCenterMain.cs:21 game.Load), so what
+ * WP-FIX-12: the game's vessels at the space center, through the C ABI. KSP loads them there (SpaceCenterMain.cs:22 game.Load), so what
  * the contracts and the progress tree ask of ProtoVessel.vesselRef and FlightGlobals.Vessels has an answer.
  *
  * The save is made by core and edited: Kerbal 1 on the pad, copies of it landed on the Mun with a crew, in orbit (a station, a piece of

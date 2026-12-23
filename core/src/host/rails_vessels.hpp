@@ -1,5 +1,5 @@
 // WP-FIX-12: the vessels of a scene that has a planetarium but no flight (the space center and the tracking station). KSP makes them there
-// too: SpaceCenterMain.cs:21 and SpaceTracking.cs:145 call Game.Load, whose FlightState.Load (FlightState.cs:164) creates a Vessel for every
+// too: SpaceCenterMain.cs:22 and SpaceTracking.cs:145 call Game.Load, whose FlightState.Load (FlightState.cs:164) creates a Vessel for every
 // ProtoVessel. They stay unloaded and on rails: contracts, the progress tracking and the map read them through FlightGlobals.Vessels and
 // ProtoVessel.vesselRef.
 //

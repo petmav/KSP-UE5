@@ -10529,7 +10529,7 @@ Data files (sha256 of the LF content):
 
 ## WP-FIX-12: the game's vessels at the space center (branch `wpfix12`, from `int10` `b4f23f07`)
 
-KSP's space center loads the game (SpaceCenterMain.cs:21), so its vessels exist there, unloaded, on rails. This host made none and set every
+KSP's space center loads the game (SpaceCenterMain.cs:22), so its vessels exist there, unloaded, on rails. This host made none and set every
 `ProtoVessel.vesselRef` to null. A Trivial "plant a flag" contract then read `vesselRef->mainBody()` of a landed crew: a crash of the
 process. Everything else that asks for the world's vessels saw an empty one: stations, bases, survey, recovery, vessel parameters.
 
@@ -10555,8 +10555,8 @@ in the scene's loop, away again after the contracts and progress nodes that poin
 | 12 | every scene | `onVesselDestroy` was sent for kerbals only | sent once for every vessel: at the end of the frame after `Die`, at once by `DestroyImmediate` |
 
 Read and in order: the map filter, HUD, audio, effects, part model, interior and mission hosts, `DeployedScience`, inventory (flight only), research
-(null-checked), the mission awards and tests, space objects, the contract parameters' comparisons. Two places throw in KSP too and are kept:
-`VesselRepairContract.OnLoad` on an unloaded vessel (VesselRepairContract.cs:435), `PlantFlag.Generate`'s null `vesselRef` only as far as row 1.
+(null-checked), the mission awards and tests, space objects, the contract parameters' comparisons. One place throws in KSP too and is kept:
+`VesselRepairContract.OnLoad` on an unloaded vessel (VesselRepairContract.cs:435).
 
 ### What a save made at the space center now holds
 
@@ -10567,15 +10567,15 @@ the setting's limit removed. `activeVessel` stays with the same vessel (deviatio
 
 ### Second part: the spacewalk on the game's own pod and kerbals
 
-The coordinator's extraction (never committed) and the Mk1-3 pod of the game copy, `tools/wp32b/eva_real.py`: **ship, ground and orbit pass**.
+The coordinator's extraction (never committed) and the Mk1-3 pod, `tools/wp32b/eva_real.py`: **ship, ground and orbit pass**.
 
 1. Water. A kerbal that lies when its feet get wet is in "Recover" for the clip's length less 0.6 s (KerbalEVA.cs:2367, :2383): `swim_stUp_front` /
    `_back` last 1.95833 s, so 1.35833 s; last seen there at 1.34 s in steps of 0.02. The test waited 1.0 s at most. Its limit follows from
    the clip's length now, and the time is checked against it.
 2. Orbit. **No collision starts the ragdoll** (the pod's contacts were at 0.00 to 0.96 m/s, limit 3.5). The event is "Landing" (KerbalEVA.cs:3872):
    the kerbal counted as landed. The test's ship is Kerbal X from the pad with its three launch clamps, put into orbit by an edited save. A ship
-   with a clamp is landed wherever it is (LaunchClamp.cs:154, Vessel.cs:1022); a kerbal in touch with it is too (Part.cs:3448); and beside a landed
-   ship the Krakensbane stays off (Krakensbane.cs:108), so it "lands" at 2,101 m/s and falls over. KSP's code does the same with that save. The
+   with a clamp is landed wherever it is (LaunchClamp.cs:154, Vessel.cs:1025); a kerbal in touch with it is too (Part.cs:3448); and beside a landed
+   ship the Krakensbane stays off (Krakensbane.cs:116), so it "lands" at 2,101 m/s and falls over. KSP's code does the same with that save. The
    stand-in pod hid it because the kerbal hangs clear of its hull. The test now takes the clamps off the ship in orbit.
 3. On the way back the helmet meets the game's hull 0.17 m from where the kerbal hung. With the game's data the test's pilot is there when it gets no
    nearer for 2 s and the ladder is in reach (within 0.3 m); with the stand-ins the limit is 0.1 m as before.

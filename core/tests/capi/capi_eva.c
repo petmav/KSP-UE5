@@ -737,8 +737,8 @@ static double pilot(uint32_t pod, const double* target, double* last) {
 }
 
 /* a copy of `from` without the launch clamps. The pad's save has them, and a ship that has one counts as landed wherever it is
- * (PermanentGroundContact, LaunchClamp.cs:154; Vessel.cs:1022). In orbit a kerbal that touches such a ship is landed too (Part.cs:3448), so
- * it "lands" when it lets go (KerbalEVA.cs:3872), and as a landed ship near by keeps the Krakensbane off (Krakensbane.cs:108) it does so at
+ * (PermanentGroundContact, LaunchClamp.cs:154; Vessel.cs:1025). In orbit a kerbal that touches such a ship is landed too (Part.cs:3448), so
+ * it "lands" when it lets go (KerbalEVA.cs:3872), and as a landed ship near by keeps the Krakensbane off (Krakensbane.cs:116) it does so at
  * 2100 m/s: it falls over. KSP would do the same; a ship in orbit has no launch clamps. */
 static int drop_clamps(const kspcore_confignode* from, kspcore_confignode* to) {
     int i, dropped = 0, part_index = 0, first = -1;
