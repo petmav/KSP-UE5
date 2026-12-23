@@ -84,8 +84,12 @@ def g17(x):
 
 
 # ---------------------------------------------------------------------------------------------------------------------------
-# Localizer (managed Lingoona fallback): <<N>> -> argument N (1-based, text from the first '^' removed), an out of range N is removed;
+# Localizer: Grammar.useGrammar's forms as tools/wp51b writes them down (no kspcore code);
 # arguments that are tags are translated first (Localizer.ReplaceTags); the result is unescaped (\n \" \t).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "wp51b"))
+import lingoona_en as lingoona  # noqa: E402
+
+
 def load_dictionary():
     tags = {}
     # WP-54c: also the keys the dictionary spells `#autoLoc_` (the C# looks tags up by exact string; "#autoLoc_6002179" is one of the dictionary's own keys)
@@ -109,15 +113,7 @@ def fmt(template, *args):
     if not args:
         out = tpl
     else:
-        params = [tag(a) for a in args]
-
-        def sub(m):
-            n = int(m.group(1))
-            if 1 <= n <= len(params):
-                return params[n - 1].split("^")[0]
-            return ""
-
-        out = re.sub(r"<<(\d+)(\^[^>]*)?>>", sub, tpl)
+        out = lingoona.use_grammar(tpl, [tag(a) for a in args])
     return out.replace("\\n", "\n").replace('\\"', '"').replace("\\t", "\t")
 
 

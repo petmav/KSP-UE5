@@ -16,6 +16,7 @@ add_executable(kspcore_tests
     test_celestial_orbit.cpp
     test_events.cpp
     test_util.cpp
+    test_wp51b.cpp
     test_wp03_reference.cpp
     test_patched_conics.cpp
     test_timewarp.cpp
