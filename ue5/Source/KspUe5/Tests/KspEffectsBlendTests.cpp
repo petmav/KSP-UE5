@@ -215,6 +215,7 @@ bool FKspEffectsBlendTest::RunTest(const FString& Parameters)
 			FLinearColor Tint;
 		};
 		TArray<FLayer> Layers;
+		FKspFxSmokeLook Look;
 	};
 	const TArray<FStack> Stacks = {
 		{ TEXT("soft additive x 10, thin"), { { EKspFxBlend::AdditiveSoft, 10, FColor(255, 255, 255, 28), FLinearColor(1, 1, 1, 1) } } },
@@ -225,6 +226,9 @@ bool FKspEffectsBlendTest::RunTest(const FString& Parameters)
 			{ EKspFxBlend::Additive, 6, FColor(255, 200, 120, 90), FLinearColor(0.54f, 0.54f, 0.54f, 0.39f) } } },
 		{ TEXT("flame behind smoke"), { { EKspFxBlend::Additive, 6, FColor(255, 200, 120, 90), FLinearColor(0.54f, 0.54f, 0.54f, 0.39f) },
 			{ EKspFxBlend::Alpha, 4, FColor(200, 200, 200, 120), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f) } } },
+		// the shell's deviation: it changes the smoke and leaves the flame
+		{ TEXT("flame behind denser, lifted smoke"), { { EKspFxBlend::Additive, 6, FColor(255, 200, 120, 90), FLinearColor(0.54f, 0.54f, 0.54f, 0.39f) },
+			{ EKspFxBlend::Alpha, 6, FColor(140, 140, 150, 40), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f) } }, { 2.0f, 1.8f } },
 	};
 	auto MakeList = [&](const FStack& Stack, double Distance)
 	{
@@ -258,9 +262,9 @@ bool FKspEffectsBlendTest::RunTest(const FString& Parameters)
 		List->Sort(FVector::ZeroVector);
 		return List;
 	};
-	auto Show = [&](TSharedPtr<const FKspFxDrawList, ESPMode::ThreadSafe> List, UTextureRenderTarget2D* Target, int32 Times = 2)
+	auto Show = [&](TSharedPtr<const FKspFxDrawList, ESPMode::ThreadSafe> List, UTextureRenderTarget2D* Target, int32 Times = 2, const FKspFxSmokeLook& Look = FKspFxSmokeLook())
 	{
-		Pass->Submit(MoveTemp(List));
+		Pass->Submit(MoveTemp(List), Look);
 		return Shot.Display(Target, Times);
 	};
 
@@ -281,14 +285,15 @@ bool FKspEffectsBlendTest::RunTest(const FString& Parameters)
 		const float Step = Target == Shot.Window ? 1.0f / 255.0f : 4.2f / 255.0f;
 		for (const FStack& Stack : Stacks)
 		{
-			const TArray<FVector3f> Picture = Show(MakeList(Stack, 1000.0), Target);
+			const TArray<FVector3f> Picture = Show(MakeList(Stack, 1000.0), Target, 2, Stack.Look);
 			for (int32 Side = 0; Side < 2; ++Side)
 			{
 				FVector3f Low = Under[Side], High = Under[Side];
 				FKspFxReference::FPixel Pixel = FKspFxReference::Begin(FKspFxReference::EMode::LinearLight, Under[Side]);
 				for (const FStack::FLayer& Layer : Stack.Layers)
 				{
-					const FVector4f Fragment = FKspFxReference::Fragment(Layer.Blend, FVector4f(Layer.Color.R, Layer.Color.G, Layer.Color.B, Layer.Color.A) / 255.0f, Layer.Tint, Stored);
+					FVector4f Fragment = FKspFxReference::Fragment(Layer.Blend, FVector4f(Layer.Color.R, Layer.Color.G, Layer.Color.B, Layer.Color.A) / 255.0f, Layer.Tint, Stored);
+					Fragment = Layer.Blend == EKspFxBlend::Alpha ? FKspFxReference::Look(Fragment, Stack.Look) : Fragment;
 					for (int32 I = 0; I < Layer.Count; ++I)
 					{
 						FKspFxReference::Blend(FKspFxReference::EMode::LinearLight, Layer.Blend, Fragment, Pixel);
@@ -407,6 +412,19 @@ bool FKspEffectsClimbTest::RunTest(const FString& Parameters)
 		};
 		FDisplayShot Shot(World.World);
 		IConsoleVariable* Drawn = IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.Effects"));
+		IConsoleVariable* Density = IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.SmokeDensity"));
+		IConsoleVariable* Lift = IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.SmokeLift"));
+		const float Shell[2] = { Density->GetFloat(), Lift->GetFloat() };
+		auto SetLook = [&](float D, float L)
+		{
+			Density->Set(D, ECVF_SetByCode);
+			Lift->Set(L, ECVF_SetByCode);
+		};
+		ON_SCOPE_EXIT
+		{
+			SetLook(Shell[0], Shell[1]);
+			Drawn->Set(1, ECVF_SetByCode);
+		};
 		for (const int32 At : { 330, 900, 2300 })
 		{
 			while (Frame < At && Subsystem->GetSim())
@@ -431,6 +449,7 @@ bool FKspEffectsClimbTest::RunTest(const FString& Parameters)
 				Effects->Resubmit();
 				return Shot.Display(Shot.Window, At == 330 && Mode == 0 ? 12 : 3, Name + Suffix);
 			};
+			SetLook(1.0f, 1.0f);   // first as the game draws it
 			const TArray<FVector3f> Bare = Picture(0, TEXT("_none.png"));
 			const TArray<float> Depth = Shot.Depth();
 			const TArray<FVector3f> Got = Picture(1, TEXT("_drawn.png"));
@@ -509,7 +528,19 @@ bool FKspEffectsClimbTest::RunTest(const FString& Parameters)
 			const double Drawing = Compare(Got, Want.Pixels, TEXT("drawn against the game"));
 			TestTrue(FString::Printf(TEXT("frame %d: particles are in the picture"), At), Want.Fragments > 1000);
 			TestTrue(FString::Printf(TEXT("frame %d: the picture is the game's"), At), Drawing <= 2.0 / 255.0);
+			// and with the smoke as the shell shows it
+			SetLook(Shell[0], Shell[1]);
+			const TArray<FVector3f> Shown = Picture(1, TEXT("_shown.png"));
+			const FKspFxReference::FResult WantShown = FKspFxReference::Render(FKspFxReference::EMode::Game, List, Camera, Bare, Depth, Effects->SmokeLook());
+			TestTrue(FString::Printf(TEXT("frame %d: the shell's smoke is drawn as set"), At), Compare(Shown, WantShown.Pixels, TEXT("the shell's smoke against its reference")) <= 2.0 / 255.0);
+			Compare(Shown, Want.Pixels, TEXT("the shell's smoke against the game"));
 			// TEMP-OLD
+			for (const FVector2f& L : { FVector2f(1, 2), FVector2f(2, 1), FVector2f(2, 1.5f), FVector2f(3, 2), FVector2f(4, 2), FVector2f(3, 3) })
+			{
+				SetLook(L.X, L.Y);
+				Picture(1, *FString::Printf(TEXT("_look_%.0f_%.1f.png"), L.X, L.Y));
+			}
+			SetLook(Shell[0], Shell[1]);
 			{
 				const TArray<FVector3f> Old = Picture(2, TEXT("_old.png"));
 				Compare(Old, Want.Pixels, TEXT("OLD meshes against the game"));
@@ -524,7 +555,6 @@ bool FKspEffectsClimbTest::RunTest(const FString& Parameters)
 			}
 			// TEMP-OLD end
 		}
-		Drawn->Set(1, ECVF_SetByCode);
 		Subsystem->StopSim();
 	}
 	return TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());

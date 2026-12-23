@@ -68,6 +68,7 @@ public:
 		SHADER_PARAMETER(FVector4f, Ocean)
 		SHADER_PARAMETER(float, InvFade)
 		SHADER_PARAMETER(float, Density)
+		SHADER_PARAMETER(float, Lift)
 	END_SHADER_PARAMETER_STRUCT()
 	static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& Parameters) { return Supported(Parameters); }
 };
@@ -128,12 +129,13 @@ FKspFxViewExtension::FKspFxViewExtension(const FAutoRegister& AutoRegister, UWor
 {
 }
 
-void FKspFxViewExtension::Submit(TSharedPtr<const FKspFxDrawList, ESPMode::ThreadSafe> List)
+void FKspFxViewExtension::Submit(TSharedPtr<const FKspFxDrawList, ESPMode::ThreadSafe> List, const FKspFxSmokeLook& Smoke)
 {
 	check(IsInGameThread());
-	ENQUEUE_RENDER_COMMAND(KspFxSubmit)([This = StaticCastSharedRef<FKspFxViewExtension>(AsShared()), List = MoveTemp(List)](FRHICommandListImmediate&) mutable
+	ENQUEUE_RENDER_COMMAND(KspFxSubmit)([This = StaticCastSharedRef<FKspFxViewExtension>(AsShared()), List = MoveTemp(List), Smoke](FRHICommandListImmediate&) mutable
 	{
 		This->Drawn = MoveTemp(List);
+		This->SmokeLook = Smoke;
 	});
 }
 
@@ -198,7 +200,7 @@ FScreenPassTexture FKspFxViewExtension::Draw(FRDGBuilder& GraphBuilder, const FS
 	Pass->RenderTargets[0] = FRenderTargetBinding(Canvas.Texture, ERenderTargetLoadAction::ELoad);
 
 	GraphBuilder.AddPass(RDG_EVENT_NAME("KspParticlesDraw"), Pass, ERDGPassFlags::Raster,
-		[Pass, Shaders, ToRelative, Rect = Canvas.ViewRect, Held = Drawn](FRDGAsyncTask, FRHICommandList& RHICmdList)
+		[Pass, Shaders, ToRelative, Rect = Canvas.ViewRect, Held = Drawn, Smoke = SmokeLook](FRDGAsyncTask, FRHICommandList& RHICmdList)
 	{
 		RHICmdList.SetViewport(float(Rect.Min.X), float(Rect.Min.Y), 0.0f, float(Rect.Max.X), float(Rect.Max.Y), 1.0f);
 		const TShaderMapRef<FKspFxVS> VertexShader(Shaders);
@@ -239,7 +241,8 @@ FScreenPassTexture FKspFxViewExtension::Draw(FRDGBuilder& GraphBuilder, const FS
 			PS.Tint = FVector4f(Batch.Tint);
 			const bool bSmoke = Batch.Blend == EKspFxBlend::Alpha;
 			PS.InvFade = bSmoke ? Batch.InvFade : 0.0f;
-			PS.Density = bSmoke ? Batch.Density : 1.0f;
+			PS.Density = bSmoke ? Smoke.Density : 1.0f;
+			PS.Lift = bSmoke ? Smoke.Lift : 1.0f;
 			SetShaderParameters(RHICmdList, PixelShader, PixelShader.GetPixelShader(), PS);
 			RHICmdList.SetStreamSource(0, nullptr, 0);
 			RHICmdList.DrawPrimitive(0, 2, Batch.Num);

@@ -286,8 +286,16 @@ struct FKspFxReference
 		int32 Unread = 0;
 	};
 
+	/** The deviation of FKspFxSmokeLook on one layer. */
+	static FVector4f Look(const FVector4f& Layer, const FKspFxSmokeLook& Smoke)
+	{
+		return FVector4f(1.0f - FMath::Pow(1.0f - Layer.X, Smoke.Lift), 1.0f - FMath::Pow(1.0f - Layer.Y, Smoke.Lift), 1.0f - FMath::Pow(1.0f - Layer.Z, Smoke.Lift),
+			1.0f - FMath::Pow(1.0f - Layer.W, Smoke.Density));
+	}
+
 	/** Scene: the picture without particles (display values). Depth: cm along the view axis. */
-	static FResult Render(EMode Mode, const FKspFxDrawList& List, const FCamera& Camera, const TArray<FVector3f>& Scene, const TArray<float>& Depth)
+	static FResult Render(EMode Mode, const FKspFxDrawList& List, const FCamera& Camera, const TArray<FVector3f>& Scene, const TArray<float>& Depth,
+		const FKspFxSmokeLook& Smoke = FKspFxSmokeLook())
 	{
 		FResult Out;
 		const int32 W = Camera.Width, H = Camera.Height;
@@ -386,7 +394,7 @@ struct FKspFxReference
 						if (Batch.Blend == EKspFxBlend::Alpha)
 						{
 							Layer.W *= Batch.InvFade > 0.0f ? float(FMath::Clamp(Gap * Batch.InvFade, 0.0, 1.0)) : 1.0f;
-							Layer.W = 1.0f - FMath::Pow(1.0f - Layer.W, Batch.Density);
+							Layer = Look(Layer, Smoke);
 						}
 						Blend(Mode, Batch.Blend, Layer, Work[Py * W + Px]);
 						++Out.Layers[Py * W + Px];

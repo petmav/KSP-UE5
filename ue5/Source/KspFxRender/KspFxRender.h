@@ -65,9 +65,16 @@ struct FKspFxBatch
 	int32 Queue = 3000;
 	/** Alpha blended only. Soft edges: the layer fades over 1 / InvFade cm in front of what is solid behind it; 0: a hard cut. */
 	float InvFade = 0.0f;
-	/** Alpha blended only. Each layer covers as much as this many of the game's. */
-	float Density = 1.0f;
 	int32 First = 0, Num = 0;
+};
+
+/** How the alpha blended particles (the smoke) differ from the game's. 1 and 1: not at all. */
+struct FKspFxSmokeLook
+{
+	/** Each layer covers as much as this many of the game's: alpha becomes 1 - (1 - alpha) ^ Density. */
+	float Density = 1.0f;
+	/** Each colour channel c becomes 1 - (1 - c) ^ Lift. */
+	float Lift = 1.0f;
 };
 
 /** Everything the pass draws in one frame. */
@@ -90,7 +97,7 @@ public:
 	KSPFXRENDER_API FKspFxViewExtension(const FAutoRegister& AutoRegister, UWorld* World);
 
 	/** Game thread: what the views drawn from now on show. Null: nothing. */
-	KSPFXRENDER_API void Submit(TSharedPtr<const FKspFxDrawList, ESPMode::ThreadSafe> List);
+	KSPFXRENDER_API void Submit(TSharedPtr<const FKspFxDrawList, ESPMode::ThreadSafe> List, const FKspFxSmokeLook& Smoke = FKspFxSmokeLook());
 
 	KSPFXRENDER_API virtual void SubscribeToPostProcessingPass(EPostProcessingPass Pass, const FSceneView& View, FPostProcessingPassDelegateArray& Callbacks, bool bIsPassEnabled) override;
 
@@ -99,4 +106,5 @@ private:
 
 	/** Render thread. */
 	TSharedPtr<const FKspFxDrawList, ESPMode::ThreadSafe> Drawn;
+	FKspFxSmokeLook SmokeLook;
 };

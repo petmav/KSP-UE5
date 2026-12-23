@@ -13,8 +13,12 @@
 
 static TAutoConsoleVariable<int32> CVarKspEffects(TEXT("ksp.Effects"), 1, TEXT("0: flames, smoke and sparks are simulated but not drawn."));
 
-static TAutoConsoleVariable<float> CVarKspSmokeDensity(TEXT("ksp.SmokeDensity"), 1.0f,
-	TEXT("Alpha blended smoke covers as if there were this many times the game's particles. 1: as the game."));
+// The game's own smoke trail is a faint grey (about .025 of cover per layer). Unreal's tone curve shows a sunlit surface of grey c at about
+// 1 - (1 - c)^2, so smoke in the game's display values looks dirty beside it.
+static TAutoConsoleVariable<float> CVarKspSmokeDensity(TEXT("ksp.SmokeDensity"), 2.0f,
+	TEXT("Smoke covers as if there were this many times the game's particles. 1: as the game."));
+static TAutoConsoleVariable<float> CVarKspSmokeLift(TEXT("ksp.SmokeLift"), 2.0f,
+	TEXT("In sunlight a smoke colour c becomes 1 - (1 - c) ^ this, as Unreal's tone curve lifts the surfaces around it. 1: as the game."));
 
 void KspDrawOld(AActor* Actor, UObject* Outer, const FKspFxDrawList* List);   // TEMP-OLD
 
@@ -63,7 +67,6 @@ void UKspEffectsView::AddBatch(int32 First, const FVector& Base, UTexture2D* Tex
 	Batch.Blend = BlendOf(Shader);
 	Batch.Queue = Queue;
 	Batch.InvFade = InvFade / float(FKspAxis::CmPerMetre);
-	Batch.Density = FMath::Max(0.0f, CVarKspSmokeDensity.GetValueOnGameThread());
 	Batch.First = First;
 	Batch.Num = List->Quads.Num() - First;
 	FBox3f Bounds(ForceInit);
@@ -85,12 +88,21 @@ void UKspEffectsView::Submit(UWorld* World, const FKspEffectsFrame& Frame)
 	List->Sort(Frame.Camera.GetLocation());
 	List->OceanCentre = Frame.OceanCentre;
 	List->OceanRadius = Frame.OceanRadius;
+	SmokeSun = Frame.SunFactor;
 	GetHost(World);   // TEMP-OLD
 	if (!Renderer && FApp::CanEverRender())
 	{
 		Renderer = FSceneViewExtensions::NewExtension<FKspFxViewExtension>(World);
 	}
 	Resubmit();
+}
+
+FKspFxSmokeLook UKspEffectsView::SmokeLook() const
+{
+	FKspFxSmokeLook Look;
+	Look.Density = FMath::Max(0.0f, CVarKspSmokeDensity.GetValueOnGameThread());
+	Look.Lift = FMath::Lerp(1.0f, FMath::Max(0.0f, CVarKspSmokeLift.GetValueOnGameThread()), SmokeSun);
+	return Look;
 }
 
 void UKspEffectsView::Resubmit()
@@ -100,7 +112,7 @@ void UKspEffectsView::Resubmit()
 		return;
 	}
 	const int32 Mode = CVarKspEffects.GetValueOnGameThread();
-	Renderer->Submit(Mode == 1 ? List : nullptr);
+	Renderer->Submit(Mode == 1 ? List : nullptr, SmokeLook());
 	// TEMP-OLD
 	static bool bOldUsed = false;
 	if (Mode == 2 || bOldUsed)

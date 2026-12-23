@@ -47,8 +47,9 @@ int2 LastDepth;
 float4 Ocean;
 /** Soft edges, per cm; 0: none. */
 float InvFade;
-/** One layer covers as much as this many. */
+/** FKspFxSmokeLook. */
 float Density;
+float Lift;
 
 void MainPS(
 	float3 Relative : TEXCOORD0,
@@ -87,6 +88,10 @@ void MainPS(
 	if (Density != 1)
 	{
 		OutColor.a = 1 - pow(1 - OutColor.a, Density);
+	}
+	if (Lift != 1)
+	{
+		OutColor.rgb = 1 - pow(1 - OutColor.rgb, Lift);
 	}
 #endif
 }

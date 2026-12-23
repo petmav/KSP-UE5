@@ -182,6 +182,8 @@ public:
 	const FKspFxDrawList* GetDrawList() const { return List.Get(); }
 	/** Gives the last frame's billboards to the renderer again: after a change of ksp.Effects with the simulation standing still. */
 	void Resubmit();
+	/** The smoke's look now: ksp.SmokeDensity, ksp.SmokeLift and the sunlight of the last frame. */
+	FKspFxSmokeLook SmokeLook() const;
 	/** The folder with fx/particles.json (ue5/GameAssets). Empty: ProjectDir/GameAssets. */
 	FString AssetDir;
 	/** Distinct assets that were asked for and are not there. */
@@ -234,6 +236,7 @@ private:
 	/** This frame's billboards; handed to the render thread when it is complete and not changed after that. */
 	TSharedPtr<FKspFxDrawList, ESPMode::ThreadSafe> List;
 	TSharedPtr<FKspFxViewExtension, ESPMode::ThreadSafe> Renderer;
+	float SmokeSun = 1.0f;
 	/** Null for a texture without data. */
 	TMap<TObjectKey<UTexture2D>, TSharedPtr<const FKspFxTexture, ESPMode::ThreadSafe>> TextureViews;
 
