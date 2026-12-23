@@ -447,6 +447,8 @@ int main(int argc, char** argv) {
     /* ---- the tracking station has the network too ------------------------------------------------------------------------------- */
     to_space_center();
     CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_TRACKSTATION) == 1);
+    frames(1);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_TRACKSTATION) == 1);
     frames(10);
     CHECK(net().running == 1 && net().stations == 3);
 
