@@ -165,6 +165,39 @@ NodeDemand RigidPartDemand(double m, const Vector3d& x, const double I[3][3], co
     return d;
 }
 
+bool InvertTensor(const double I[3][3], double out[3][3]) {
+    const double c00 = I[1][1] * I[2][2] - I[1][2] * I[2][1], c01 = I[1][2] * I[2][0] - I[1][0] * I[2][2], c02 = I[1][0] * I[2][1] - I[1][1] * I[2][0];
+    const double det = I[0][0] * c00 + I[0][1] * c01 + I[0][2] * c02;
+    if (!(det > 0.0)) return false;
+    const double d = 1.0 / det;
+    out[0][0] = c00 * d;
+    out[1][0] = c01 * d;
+    out[2][0] = c02 * d;
+    out[0][1] = (I[0][2] * I[2][1] - I[0][1] * I[2][2]) * d;
+    out[1][1] = (I[0][0] * I[2][2] - I[0][2] * I[2][0]) * d;
+    out[2][1] = (I[0][1] * I[2][0] - I[0][0] * I[2][1]) * d;
+    out[0][2] = (I[0][1] * I[1][2] - I[0][2] * I[1][1]) * d;
+    out[1][2] = (I[0][2] * I[1][0] - I[0][0] * I[1][2]) * d;
+    out[2][2] = (I[0][0] * I[1][1] - I[0][1] * I[1][0]) * d;
+    return true;
+}
+
+SweptStiffness ComputeSweptStiffness(int sweeps, double h, double massA, const double invInertiaA[3][3], const Vector3d& rA, double massB,
+                                     const double invInertiaB[3][3], const Vector3d& rB) {
+    const Vector3d axes[3] = {Vector3d(1.0, 0.0, 0.0), Vector3d(0.0, 1.0, 0.0), Vector3d(0.0, 0.0, 1.0)};
+    double lin = 0.0, ang = 0.0;
+    for (int i = 0; i < 3; ++i) {
+        const Vector3d ja = Vector3d::Cross(rA, axes[i]), jb = Vector3d::Cross(rB, axes[i]);
+        lin += 1.0 / (1.0 / massA + 1.0 / massB + Vector3d::Dot(ja, Mul3(invInertiaA, ja)) + Vector3d::Dot(jb, Mul3(invInertiaB, jb)));
+        ang += 1.0 / (invInertiaA[i][i] + invInertiaB[i][i]);
+    }
+    const double c = 2.0 * static_cast<double>(sweeps) / (h * h) / 3.0;
+    SweptStiffness k;
+    k.linear = c * lin;
+    k.angular = c * ang;
+    return k;
+}
+
 std::vector<int> TreeOrder(const std::vector<int>& parentNode) {
     const size_t n = parentNode.size();
     // depth of every node (roots 0); a cycle (not expected) is cut where it closes

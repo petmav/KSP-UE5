@@ -303,6 +303,13 @@ struct VesselPhysicsOptions {
     // elastic model well conditioned against the angular drives (PartJoint.stiffness, 2.4e4..1.4e5 kN m/rad). The spike's value.
     double kLinear = 1.0e8;
     double kSupportAngular = 1.0e8;   // kN m/rad: a ground support's rotational stiffness (kLinear x 1 m^2: a contact patch carries moments)
+    // WP-FIX-18: what PhysX makes of these joints. KSP's linear drive is rigid (PhysicsGlobals.jointForce 1e20, PhysicsGlobals.cs:374;
+    // PartJoint.cs:371-373), but its solver starts every step from zero impulses and sweeps the joints a fixed number of times, so the
+    // slowly converging load paths (struts pinned beside a joint chain) act as springs of SweptStiffness (structure_graph.hpp), not as rigid
+    // bars. The graph solve's elements are that stiffness in series with kLinear / PartJoint.stiffness. 50: KSP's position iterations, read
+    // from the running game (analysis/physics/PHYSICS-ENGINE-REVIEW.md). 0: the converged elastic model alone. The tree solve does not
+    // depend on it (statically determinate).
+    int solverIterations = 50;
     // Part.CycleAutoStrut releases the autostruts at once and SecureAutoStruts re-creates them after `yield return new WaitForFixedUpdate()`
     // (Part.cs:8043-8067): the steps a new or modified binding runs without autostruts. 0: secured at once (no GetMassivePart cache).
     int autoStrutDelaySteps = 1;
@@ -734,6 +741,7 @@ private:
     std::vector<int> modelSupports_;     // the supports the model was built for
     bool modelGraph_ = false;            // the model's solve (graph or tree)
     bool modelWantGraph_ = false;        // the solve the model was built for (a failed factorisation falls back to the tree)
+    double modelDt_ = 0.0;               // the step the graph's stiffnesses were built for (options_.solverIterations)
     std::vector<std::array<Vector3d, 3>> anchor0_;  // per joint, per sub-joint: the anchor in the factor frame
     std::vector<int> nodeOfPart_;        // part index -> node (its RigidBodyPart's), -1 without one
     std::vector<int> partOfNode_;

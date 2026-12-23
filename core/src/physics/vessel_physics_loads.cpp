@@ -198,6 +198,24 @@ void VesselPhysics::BuildLoadModel(const std::vector<int>& supports) {
             splits_[j].Setup(rel, std::vector<double>(rel.size(), kl), std::vector<double>(rel.size(), ka));
         }
     }
+    if (modelGraph_ && options_.solverIterations > 0 && stepDt_ > 0.0f) {  // WP-FIX-18: the joints as PhysX's sweeps leave them
+        std::vector<Mat3> inverse(nn);
+        std::vector<uint8_t> valid(nn, 0);
+        for (size_t k = 0; k < nn; ++k) {
+            const int sv = servoOfNode_[k];
+            const Mat3& own = sv < 0 ? parts_[static_cast<size_t>(partOfNode_[k])]->ownBody : servos_[static_cast<size_t>(sv)].ownBody;
+            valid[k] = InvertTensor(own.m, inverse[k].m) && nodeMass[k] > 0.0 ? 1 : 0;
+        }
+        for (StructElement& e : elements_) {
+            const size_t a = static_cast<size_t>(e.a), b = static_cast<size_t>(e.b);
+            if (!valid[a] || !valid[b]) continue;
+            const SweptStiffness k = ComputeSweptStiffness(options_.solverIterations, static_cast<double>(stepDt_), nodeMass[a], inverse[a].m,
+                                                           e.anchor - nodeCom0_[a], nodeMass[b], inverse[b].m, e.anchor - nodeCom0_[b]);
+            e.kLinear = 1.0 / (1.0 / e.kLinear + 1.0 / k.linear);
+            e.kAngular = 1.0 / (1.0 / e.kAngular + 1.0 / k.angular);
+        }
+    }
+    modelDt_ = static_cast<double>(stepDt_);
     treeOrder_ = TreeOrder(treeParentNode_);
     modelSupports_ = supports;
     structureDirty_ = false;
@@ -267,7 +285,7 @@ void VesselPhysics::ComputeLoads() {
     if (structureDirty_) strutLinkedValid_ = false;
     bool graph = options_.loadSolve == LoadSolve::Graph;
     if (options_.loadSolve == LoadSolve::Auto) graph = supports.size() >= 2 || StrutLinked();
-    if (structureDirty_ || graph != modelWantGraph_ || (graph && supports != modelSupports_)) {
+    if (structureDirty_ || graph != modelWantGraph_ || (graph && (supports != modelSupports_ || (options_.solverIterations > 0 && dt != modelDt_)))) {
         modelWantGraph_ = graph;
         modelGraph_ = graph;
         BuildLoadModel(supports);
