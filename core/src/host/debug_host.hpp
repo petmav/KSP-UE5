@@ -22,7 +22,7 @@ struct DebugDeps {
     std::function<VesselDeltaV*()> deltaV;                             // the active vessel's, in flight
     std::function<void(Vessel&)> switchVessel;                         // FlightGlobals.ForceSetActiveVessel
     std::function<bool(const std::string&, int)> flyVessel;            // out of flight: save folder, vessel index of "persistent"
-    std::function<bool(const std::string&)> settings;                  // true: save, false: load
+    std::function<bool(bool)> settings;                               // true: save, false: load
 };
 
 struct DebugCommandInfo {
