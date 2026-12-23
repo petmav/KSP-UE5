@@ -143,8 +143,6 @@ EvaKerbalData ParseKerbal(const Json& j) {
         x.layer = a.at("layer").get<int>();
         x.cutAnimationTime = Num(a.at("CutAnimationTime"));
         x.startExpressionTime = Num(a.at("startExpressionTime"));
-        for (const std::string& clip : {x.animationName, x.hasJpVariant ? "jp_" + x.animationName : x.animationName})
-            if (d.clips.find(clip) == d.clips.end()) throw std::runtime_error("animation " + field + ": no clip \"" + clip + "\"");
         d.animations.push_back(std::move(x));
     }
 #define KSP_KERBAL_ANIM(n) \
@@ -619,7 +617,10 @@ void EvaHost::Engine::AnimStop(const std::string& n) {
 }
 
 void EvaHost::Engine::StepAnimations(float dt) {
-    constexpr int kOnce = 1, kDefault = 0;
+    const auto ends = [this](const std::string& name) {  // WrapMode.Once
+        const auto c = k_.data->clips.find(name);
+        return c != k_.data->clips.end() && c->second.wrapMode == 1;
+    };
     for (auto& [name, s] : anims) {
         Seen& was = seen_[name];
         // time / normalizedTime and speed / normalizedSpeed are two views of one value: the one a script wrote since the last pass counts
@@ -634,8 +635,7 @@ void EvaHost::Engine::StepAnimations(float dt) {
                     fades_.erase(f);
                 }
             }
-            const int wrap = k_.data->clips.at(name).wrapMode;
-            if ((wrap == kOnce || wrap == kDefault) && s.time >= s.length) {
+            if (ends(name) && s.time >= s.length) {
                 s.enabled = false;
                 s.time = s.weight = 0.0f;
                 fades_.erase(name);
@@ -650,9 +650,7 @@ void EvaHost::Engine::StepAnimations(float dt) {
         const EvaAnimState* q = AnimState(queued_[i].name);
         bool waits = false;
         for (const auto& [name, o] : anims) {
-            const int wrap = k_.data->clips.at(name).wrapMode;
-            const bool ends = wrap == kOnce || wrap == kDefault;
-            waits = waits || (q != nullptr && o.enabled && &o != q && o.layer == q->layer && !(ends && fx(o.length) - fx(o.time) <= fx(queued_[i].fade)));
+            waits = waits || (q != nullptr && o.enabled && &o != q && o.layer == q->layer && !(ends(name) && fx(o.length) - fx(o.time) <= fx(queued_[i].fade)));
         }
         if (waits) {
             ++i;
@@ -969,6 +967,9 @@ void EvaHost::Attach(Part& part) {
 #include "ksp/eva/kerbal_animations.inc"
 #undef KSP_KERBAL_ANIM
         if (s == nullptr) continue;
+        // a state without its clip: KSP logs it (KerbalAnimationManager.cs:184) and its next use is a NullReferenceException; here an empty state
+        for (const std::string& n : {a.animationName, "jp_" + a.animationName})
+            if (n == a.animationName || a.hasJpVariant) k->engine->anims[n].name = n;
         s->animationName = a.animationName;
         s->hasJpVariant = a.hasJpVariant;
         s->scaleWithGravity = a.scaleWithGravity;
@@ -994,6 +995,8 @@ void EvaHost::Attach(Part& part) {
         return kp->part->vessel->heightFromSurface;
     };
     eva->vesselGetGroundLevelAngle = [this, kp](Vessel&) { GroundRay(*kp); };
+    // no flag vessel yet (FlagSite.CreateFlag, FlagSite.cs): the button would only use up the kerbal's flag, so it is not offered
+    if (BaseEvent* plant = eva->Events()["PlantFlag"]) plant->guiActive = EvaEnvironment::flagCreate != nullptr;
     // KerbalEVA.cs:6646 checkExperiments
     const auto containers = [](Part& p) {
         std::vector<IScienceDataContainer*> out;

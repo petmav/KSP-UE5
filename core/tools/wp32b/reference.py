@@ -82,7 +82,6 @@ def main():
     rate = value(eva, "PropellantConsumption")
 
     # --- letting go in the lean state: impulse ladderPushoffForce * massMultiplier (KerbalEVA.cs:4102, :1772)
-    push = value(eva, "ladderPushoffForce") * mult / kerbal
 
     rows = [
         ("KERBAL_MASS", kerbal, "t: kerbalCrewMass + evaChute + evaJetpack + 5 units of EVA Propellant"),
@@ -99,14 +98,10 @@ def main():
         ("TURN_RATE", value(eva, "turnRate"), "rad/s (KerbalEVA.cs:4824)"),
         ("JUMP_SPEED", jump, "m/s at take-off"),
         ("JUMP_HEIGHT", height, "m, in fixed steps"),
-        ("PUSHOFF_SPEED", push, "m/s"),
-        ("PACK_ACCELERATION", thrust / kerbal, "m/s^2 with full tanks"),
         ("PACK_THRUST", thrust, "kN"),
         ("PACK_RATE", rate, "units/s"),
-        ("SWIM_SPEED", value(eva, "swimSpeed"), "m/s"),
         ("SWIM_AFTER_DRAG", value(eva, "swimSpeed") * (1.0 - value(physics, "buoyancyWaterDragSlow") * DT), "m/s: rb.drag = buoyancyWaterDragSlow (PartBuoyancy.cs:589)"),
         ("CRASH_TOLERANCE", value(eva, "crashTolerance"), "m/s: Part.HandleCollision (Part.cs:3615)"),
-        ("STUMBLE_SPEED", value(eva, "stumbleThreshold"), "m/s"),
     ]
     lines = ["/* written by core/tools/wp32b/reference.py: the expected values of capi.eva, from the part configs and the C# formulas (cited there) */",
              "#ifndef WP32B_EVA_REFERENCE_H", "#define WP32B_EVA_REFERENCE_H", ""]

@@ -50,7 +50,7 @@ struct EvaAnimationData {
 };
 struct EvaClipData {
     float length = 0.0f;
-    int wrapMode = 0;  // UnityEngine.WrapMode of the AnimationState (KerbalAnimationState.wrapMode; the clip's where that is Default)
+    int wrapMode = 0;  // UnityEngine.WrapMode the state ends up with: Once 1, Loop 2, PingPong 4, ClampForever 8 (Default is resolved by the extraction)
 };
 struct EvaColliderData {
     std::string name;

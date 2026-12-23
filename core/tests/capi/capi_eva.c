@@ -432,6 +432,7 @@ static void pad(const char* craft) {
         for (q = 0; q < count && q < 64; ++q) printf("  %s %s '%s' %s\n", items[q].module_name, items[q].name, items[q].gui_name, items[q].value_text);
         for (q = 0; q < count && q < 64; ++q)
             if (items[q].kind == KSPCORE_PART_ITEM_EVENT && strcmp(items[q].gui_name, report) == 0) at = q;
+        for (q = 0; q < count && q < 64; ++q) CHECK(strcmp(items[q].name, "PlantFlag") != 0); /* not before there is a flag to plant */
         CHECK(at < 64);
         command(KSPCORE_CMD_PART_EVENT, (int)eva.part_id, items[at].module_index + 1, 0.0, 0.0, "DeployExperiment");
     }
@@ -440,12 +441,8 @@ static void pad(const char* craft) {
     save("report");
     printf("-- back to the ladder and up\n");
     for (n = 0; n < 4000; ++n) { /* W and S move along one line; the ladder is on it */
-        double d;
         look();
         if (eva.flags & KSPCORE_EVA_LADDER_IN_REACH) break;
-        place_of((int32_t)kerbal, here);
-        d = dist3(here, home);
-        (void)d;
         hold2(KEY_W, 0, 1, n == 0);
     }
     trace("ladder");
@@ -676,6 +673,16 @@ static void orbit(void) {
     frames(100);
     from_pod(pod, hung);
     CHECK_NEAR(dist3(home, hung), 0.0, 1e-3); /* it holds on to the turning ship */
+    /* shift leans, space then pushes off after 0.3 s; KSP keeps currentLadder there (KerbalEVA.cs:4087-4104), so "Idle (Floating)" goes
+     * straight to "Ladder (End Reached)" (:4108): only space alone lets go (:4043) */
+    hold2(KEY_LSHIFT, 0, 20, 1);
+    look();
+    CHECK(in_state("Ladder (Lean)"));
+    hold2(KEY_LSHIFT, KEY_SPACE, 2, 1);
+    look();
+    CHECK(in_state("Ladder (Pushoff)"));
+    until("Ladder (End Reached)", 0, 30);
+    frames(10);
     tap(KEY_SPACE);
     look();
     CHECK(in_state("Idle (Floating)"));
@@ -696,6 +703,7 @@ static void orbit(void) {
         look();
         l = eva.jetpack_linear;
         a = eva.jetpack_angular;
+        CHECK(fabs(l[0]) < 1e-6 && fabs(l[1]) < 1e-6 && fabs(l[2] + 1.0) < 1e-6); /* full, along -forward */
         commands += (sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) + sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])) * DT;
     }
     CHECK_NEAR(fuel - eva.propellant, EVA_REF_PACK_RATE * commands, 1e-6);

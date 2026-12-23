@@ -124,6 +124,7 @@ add_executable(kspcore_tests
     test_eva_misc.cpp
     test_eva_behaviour.cpp
     test_eva_behaviour2.cpp
+    test_eva_host.cpp
     test_input.cpp
     test_input_flight.cpp
     test_input_devices.cpp
@@ -391,6 +392,9 @@ add_test(NAME capi.eva
          COMMAND capi_eva ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${_eva_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
 set_tests_properties(capi.eva PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-32b: the expected numbers follow from the part configs, Physics.cfg and the C# formulas; the extraction tool on synthetic type trees
+add_test(NAME tools.eva_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/reference.py --check)
+add_test(NAME tools.eva_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/test_extract_eva_kerbals.py)
 # WP-UE-14c: "warp to" the maneuver node: speeds up, slows down by itself before the burn, ends on the player's keys
 add_executable(capi_warp_to capi/capi_warp_to.c)
 target_include_directories(capi_warp_to PRIVATE ${PROJECT_SOURCE_DIR}/include)
