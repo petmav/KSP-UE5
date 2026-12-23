@@ -403,7 +403,7 @@ void CareerHost::RequestRecovery(const std::string& vesselGuid) {
     impl_->recoveryFrames = 0;
 }
 
-// VesselRetrieval.cs:31 / :58 / :88. This scene has no Vessel objects: the event's ProtoVessel is the flight state's own (:90), and
+// VesselRetrieval's Start, recoverVessels and recoverVessel. This scene has no Vessel objects: the event's ProtoVessel is the flight state's own (:90), and
 // leaving its list is what destroying the vessel does to the next save.
 bool CareerHost::RecoveryFrame() {
     Impl& m = *impl_;

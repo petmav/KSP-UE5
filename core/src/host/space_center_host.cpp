@@ -126,7 +126,7 @@ bool SpaceCenterHost::Command(int kind, double d0, const std::string& text) {
     return true;
 }
 
-// GamePersistence.cs:8-22: the game Updated(), with what the modules hold
+// the game Updated() with what the modules hold, as GamePersistence writes it
 void SpaceCenterHost::SavePersistent() {
     if (!Active()) return;
     impl_->career.Sync();

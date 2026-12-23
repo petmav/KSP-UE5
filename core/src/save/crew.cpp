@@ -635,7 +635,7 @@ void ProtoCrewMember::Die() {
     ArchiveFlightLog();
     set_rosterStatus(RosterStatus::Dead);
     {
-        // ProtoCrewMember.cs:1210: Reputation takes the loss, the contracts and the flight log hear of it
+        // Die's onCrewKilled: Reputation takes the loss, the contracts and the flight log hear of it
         EventReport report(FlightEvents::CREW_KILLED, nullptr, name_.value_or(std::string()));
         events::GameEvents::onCrewKilled.Fire(&report);
     }
