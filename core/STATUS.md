@@ -10019,3 +10019,51 @@ The snapshot's `thermal_glow` and `highlight[4]` were "reserved: zero". They are
   segfault; all four passed when run again (the staged Kerbal X case of shard 3 also 4 of 4 alone).
 - After merging `origin/main` `15d0d4f4` (core/build deleted first): 82 of 82 ctest; `-rs=11` and `-rs=27`: 1,241 cases /
   1,774,427 assertions each, all pass; parity hash unchanged.
+
+## WP-40d: what the vehicle editor still lacked in the core (branch `wp40d`, from main `d1b91acd`)
+
+All through `include/kspcore/kspcore_editor.h` (additions only: commands 145..158, ten queries / calls; no struct or earlier constant changed).
+
+| item | state | what was added |
+|---|---|---|
+| action groups | done | `EditorActionGroups` (`EditorActionGroups.cs` without widgets), the Part's own three `[KSPAction]`s (`Part::Actions`, saved and loaded), `BaseAxisField` group lists, action sets 1..4, axis invert / incremental / speed |
+| resource amounts | done | slider (snaps to tenths) and number field with symmetry; the flow toggle follows symmetry in the editor |
+| subassemblies | done | list, save of the held branch, load into the hand, delete |
+| variants and switches | partly | variant selector; `UI_Cycle` buttons (reaction wheel mode, engine plate nodes, parachute safety). Not done: `UI_ChooseOption` (flag decal size, firework), subassembly categories |
+
+**Gate** (`capi.editor_vehicle` + `capi.editor_vehicle_reference`, stock craft Kerbal X; no ULP tables, exact values except ship mass 1e-4 t and cost 0.01):
+
+| table | checks | failed |
+|---|---|---|
+| ship | 147 | 0 |
+| actions | 454 | 0 |
+| axes | 28 | 0 |
+| panel | 573 | 0 |
+| columns | 12 | 0 |
+| saved craft files | 2295 | 0 |
+| reload | 452 | 0 |
+| axis group | 9 | 0 |
+| action sets | 10 | 0 |
+| resources | 177 | 0 |
+| variants | 34 | 0 |
+| options | 4 | 0 |
+| subassemblies | 9 | 0 |
+| total | 4204 | 0 |
+
+The reference (`tools/wp40/vehicle_reference.py`) reads the craft and `.cfg` files itself. One thing is not independent: for an action the 1.6 craft does not list
+(newer actions) the expected value is the default the core reports; the landing legs' `Gear` default is checked against `ModuleWheelDeployment.cs:764`.
+Excluded from the action comparisons: the craft's `liquidEngine1-2`, which `SaveUpgradePipeline/v1120_liquidEngine1_2.cs` replaces by the new Mainsail.
+Data: `harness/inputs/Ships/VAB/Kerbal X.craft` and `core/testdata/GameData-mirror` (already in the repository; no new data files).
+
+Effect on existing behaviour: a part's `ACTIONS` node now holds the three same-vessel-interaction actions, as the game writes it (it was written back as loaded).
+
+### Deviations from KSP
+
+- Opening the part window does not round the amounts through float (`UIPartActionResourceEditor.Setup` does): only a command changes them.
+- The axis rows do not write the default speed multiplier on being listed (`EditorActionPartItem` does).
+- A subassembly's temporary `ShipConstruct` gives the held parts their `ship` reference back after writing (C# leaves it on the discarded construct).
+- Custom subassembly categories are not ported.
+
+Not checked: nothing against the running game (no editor capture exists); the shell (branch `wpue41`) does not call these yet; of the `UI_Cycle` buttons only the
+reaction wheel's is gated (engine plate nodes are not); control-type and incremental
+options are checked through the saved file only, not in flight.
