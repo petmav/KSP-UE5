@@ -9651,7 +9651,11 @@ Complex, Mission Control, Administration (with `Strategy.Effect` and the strateg
 KSC facility context menu (upgrade, repair, status).
 
 Fixed on the way: `ScenarioRunner` kept `moduleRef` pointers to destroyed modules after a scene load request (a later
-`GetUpdatedProtoModules` read freed memory); C#'s destroyed object compares equal to null.
+`GetUpdatedProtoModules` read freed memory); C#'s destroyed object compares equal to null. `~ProgressTracking` did not run
+`OnDestroy`, so its achievement nodes stayed subscribed to GameEvents after the module was destroyed (segfault in
+`capi.flight_followups` at the flight scene after a space center scene).
+
+Fresh suite (MSVC, `core/run_tests.ps1 -Ci -Fresh`): 78 / 78 passed; `capi.flight_slice_twin` state hash `2c4ae66445a41c81`.
 
 Gate `capi.space_center` (no float tables; exact comparisons), expected values `tests/data/wp46a_expected.csv` from
 `tools/wp46a/space_center_reference.py`:
@@ -9675,7 +9679,10 @@ commitment slider limits, the science archive's list size limit.
 Open points:
 - The ported Localizer leaves Lingoona `<<n:...>>` / `<<1[a/b/c]>>` forms unexpanded (visible in contract titles and two captions).
 - The space center works on the game in memory; KSP reloads `persistent.sfs` after a flight (SpaceCenterMain.cs:22). The flight scene
-  runs no career modules, so what a flight earns is not booked, and saving in flight writes no scenario modules (as before this branch).
+  runs no career modules, so what a flight earns is not booked, and saving in flight writes no scenario modules: `Game.Updated` takes
+  them from the flight's empty `ScenarioRunner`, which also empties them in the game in memory (as before this branch; from the code).
 - Vessels are not instantiated at the space center (crew lists read the ProtoVessels).
 - Confirmation dialogs (strategies, dismissals, upgrades) are the shell's. PartUpgradeManager is not ported (no part upgrades in R&D).
 - Contract generation and applicants are random per run, as in the game.
+
+Deviations from KSP: the space center scene keeps the game in memory instead of reloading `persistent.sfs` (SpaceCenterMain.cs:22); the host has no vessels there to save.
