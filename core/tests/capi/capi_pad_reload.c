@@ -79,6 +79,7 @@ int main(int argc, char** argv) {
     }
     frames(1);
     launched = active()->part_count;
+    printf("spawn: parts %u\n", launched);
     a = run();
     print("before", &a, launched);
     quicksaved = kspcore_game_quicksave(sim) == 1;
@@ -91,6 +92,7 @@ int main(int argc, char** argv) {
         save("moving");
         fly("moving", -1);
     }
+    printf("loaded: parts %u\n", active()->part_count);
     b = run();
     print("after", &b, a.parts);
     printf("place of rest after the load: %.3f m from the one before the save\n", dist3(a.end, b.end));

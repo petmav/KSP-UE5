@@ -258,6 +258,12 @@ public:
     IScalarModule* GetScalarModule(std::string_view name) const;
     std::vector<IScalarModule*> GetScalarModules(std::string_view name) const;
     void Add(std::shared_ptr<PartModule> module);
+    // a reference that knows when the module is gone (Unity's destroyed-object null)
+    std::weak_ptr<PartModule> Weak(const PartModule* module) const {
+        for (const std::shared_ptr<PartModule>& m : modules_)
+            if (m.get() == module) return m;
+        return {};
+    }
     void Remove(const PartModule* module);
     int IndexOf(const PartModule* module) const;
     PartModule* GetModule(size_t index) const { return modules_[index].get(); }

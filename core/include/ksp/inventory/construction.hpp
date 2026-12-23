@@ -410,6 +410,11 @@ public:
     int currentInventoryOnlyIconStack = 0;
     std::vector<std::string> sfx;                                         // PlayPartSelectedSFX / PlayPartDroppedSFX
     std::unique_ptr<Part> heldPartOwner;                                  // the Part CreatePartFromInventory made
+    // Object.Destroy takes effect at the end of the frame: the listeners of the change still read the old held part
+    std::vector<std::unique_ptr<Part>> destroyedHeldParts;
+    void DestroyHeldOwner() {
+        if (heldPartOwner) destroyedHeldParts.push_back(std::move(heldPartOwner));
+    }
     bool currentPawAutoOpening = false;
     bool currentPawAutoOpened = false;
     std::set<std::string> controlLocks;                                   // InputLockManager locks set here ("CargoPartHeld")

@@ -170,6 +170,12 @@ bool MuPartColliders::Proxies(const Part& part, std::vector<ColliderProxy>& out)
     return true;
 }
 
+bool MuPartColliders::Posed(const Part& part, const mu::PartModelRig& rig, std::vector<ColliderProxy>& out) {
+    if (!rig.Valid() || rig.Animations().empty() || !Proxies(part, out)) return false;
+    out = ProxiesFromShapes(rig.Colliders());
+    return !out.empty();
+}
+
 std::function<std::vector<ColliderProxy>(const Part&)> MuPartColliders::Hook() {
     return [this](const Part& part) {
         std::vector<ColliderProxy> out;
