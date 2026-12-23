@@ -16,8 +16,8 @@
 // Parts without readable model data (the GameData mirror of the tests has no .mu files, a missing file, a part without a collider) get
 // the labelled FIXTURE: the drag-cube box (DragCubeColliderProxy). `stats()` says how many parts took which path.
 //
-// Not modelled (labelled): gimbal / animated colliders do not move (a collider under a gimbal transform stays at its rest pose in the
-// cluster's compound); layer / tag are kept in PartColliderShape but Jolt's two object layers do not use them (tag "NoAttach" only
+// A part with animations takes the pose its modules have set when its body is built (Posed()). Not modelled (labelled): colliders do not
+// move afterwards (a gimbal, an animation played later); layer / tag are kept in PartColliderShape but Jolt's two object layers do not use them (tag "NoAttach" only
 // matters to the editor's attach raycasts); PhysicMaterial of the part colliders is the world's default (0.6 / 0).
 #pragma once
 
@@ -29,6 +29,7 @@
 
 #include "ksp/parts/mu_model.hpp"
 #include "ksp/parts/part_colliders.hpp"
+#include "ksp/parts/part_model_rig.hpp"
 #include "ksp/physics/vessel_physics.hpp"
 
 namespace ksp::physics {
@@ -47,6 +48,10 @@ public:
 
     // The colliders of `part` from its .mu data, or an empty optional-like (returns false) when it has none.
     bool Proxies(const Part& part, std::vector<ColliderProxy>& out);
+    // Unity's colliders ride their transforms (Vessel.getLowestPoint reads them where they are, Vessel.cs:2589-2637): the colliders of `rig`, the part's
+    // live model, at its current local transforms. False, and the caller keeps Hook()'s answer, when the model has no animation or the part has no
+    // readable model of its own.
+    bool Posed(const Part& part, const mu::PartModelRig& rig, std::vector<ColliderProxy>& out);
     // For VesselPhysicsOptions::colliders: real colliders, else DragCubeColliderProxy (the fixture).
     std::function<std::vector<ColliderProxy>(const Part&)> Hook();
 

@@ -219,6 +219,8 @@ Not done (the second half; `progress.csv` 0.5): the terrain material's textures 
 the ocean sphere, terrain scatter, the descent from 100 km with frame-time limits and the screenshots at six altitudes, the planet fade
 to scaled space (WP-UE-12), shadows from terrain. Only the dominant body has a PQS in the host, and only Kerbin's is built.
 
+*(Audit 2026-12-24: terrain textures and ocean by WP-UE-11c, scatter by WP-UE-11d.)*
+
 ## Ocean and ground materials (WP-UE-11c, 2026-12-23)
 
 Kerbin has its water, and its ground carries the game's textures. Both materials follow the game's own shaders (the formulas were read from
@@ -614,6 +616,8 @@ Left out, because core has no value for it: throttle gauge, G gauge, SAS / RCS l
 staging icons (atlas cell selection, `StageIcon.cs:645-656`; the stack shows icon names as text), the vertical speed needle (angle mapping),
 altimeter unit labels. The resource panel's frame is not among the flight HUD sprites.
 
+*(Audit 2026-12-24: throttle and G, SAS modes, per-stage delta-v and burn time came with WP-UE-15 and 14b.)*
+
 Core / ABI findings (not edited here):
 
 - Fixed by WP-UE-02's second part: one staging per hosted flight, NavBall `vectorUnitScale` / `vectorUnitCutoff`, and keys that were dead
@@ -782,6 +786,7 @@ orbit at all: `pqsController` was not set.)
 - No vessel type (every icon is the ship), no object counts for the filter.
 - No short form (`abbreviation`) of a resource name: KSP shows it for names over 14 letters (UIPartActionResource.cs:29).
 - A vessel made by staging in a hosted flight has no orbit in core, so target markers and relative speed against it mean nothing.
+  *(Audit 2026-12-24: core has added the part title, field changes and vessel type (WP-UE-04d); the shell side is on branch `uenext` (WP-UE-14d), not in main. WP-UE-04d could not reproduce the missing orbit.)*
 
 ### Look and layout, not from KSP
 

@@ -7,6 +7,7 @@
 #include <set>
 #include <stdexcept>
 
+#include "ksp/modules/eva_repair.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
@@ -1059,8 +1060,11 @@ void ModuleWheelDamage::SetDamaged(bool damaged) {
     stressVariability = f32store(f32store(0.0 - fx(UnityRandom::Global().value())) * fx(Get<float>("stressTolerance")) * fx(0.02f));
 }
 
-// ModuleWheelDamage.cs:452 (the EVA skill / repair-kit inventory checks are the host's; the repair itself is SetDamaged(false))
-void ModuleWheelDamage::EventRepairExternal() { SetDamaged(false); }
+// ModuleWheelDamage.cs:452 (the skill and repair-kit checks: RepairEnvironment, WP-33b)
+void ModuleWheelDamage::EventRepairExternal() {
+    if (RepairEnvironment::takeRepairKits && !RepairEnvironment::takeRepairKits(repairKitsNecessary, true)) return;
+    SetDamaged(false);
+}
 
 // ModuleWheelDamage.cs:503: the first contact on impactDamageCollider (this part's collider or the other one) gives the normal
 void ModuleWheelDamage::HandleCollision(const ksp::UnityEngine::Collision& c) {
