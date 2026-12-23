@@ -218,9 +218,13 @@ typedef struct kspcore_part_state {
     uint32_t flags;       /* bit 0: dead */
     double position[3];   /* relative to the dominant body's centre (the part transform's position) */
     float rotation[4];
-    float highlight[4];   /* reserved: zero */
-    float thermal_glow;   /* reserved: zero */
+    /* WP-UE-10d: the colours KSP's part shaders add, in KSP's gamma space, rgba. All zero outside flight. */
+    float highlight[4];   /* _RimColor: the temperature gauge's edge highlight of an overheating part of the active vessel (else zero) */
+    float thermal_glow;   /* the alpha of temperature_color: how strong the heat glow is */
     float reserved0;
+    float temperature_color[4]; /* _TemperatureColor: PhysicsGlobals.GetBlackBodyRadiation of the skin temperature */
+    float highlight_falloff;    /* _RimFalloff of the highlight; 0: not highlighted, the material's own value */
+    float reserved2;
 } kspcore_part_state;
 
 /* The model state of the loaded parts (WP-UE-10): the transforms of a part's model whose state differs from the part type's default,

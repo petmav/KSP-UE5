@@ -467,9 +467,10 @@ UMaterialInterface* UKspSceneryView::Material(const FString& File)
 		const FLinearColor Tint = Colour(TEXT("_TintColor"), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f));
 		Color = FLinearColor(2.0f * Tint.R, 2.0f * Tint.G, 2.0f * Tint.B, 2.0f * Tint.A);
 	}
-	Out->SetVectorParameterValue(TEXT("Color"), GammaToLinear(Color));
-	Out->SetVectorParameterValue(TEXT("EmissiveColor"), GammaToLinear(Colour(TEXT("_EmissiveColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f))));
-	Out->SetScalarParameterValue(TEXT("SpecLevel"), Rule->bSpecular ? Colour(TEXT("_SpecColor"), FLinearColor::Gray).GetLuminance() : 0.0f);
+	// the masters take the game's own numbers (gamma values)
+	Out->SetVectorParameterValue(TEXT("Color"), Color);
+	Out->SetVectorParameterValue(TEXT("EmissiveColor"), Colour(TEXT("_EmissiveColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f)));
+	Out->SetVectorParameterValue(TEXT("SpecColor"), Rule->bSpecular ? Colour(TEXT("_SpecColor"), FLinearColor(0.5f, 0.5f, 0.5f, 1.0f)) : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 	Out->SetScalarParameterValue(TEXT("Shininess"), Scalar(TEXT("_Shininess"), 0.4));
 	Out->SetScalarParameterValue(TEXT("Cutoff"), Scalar(TEXT("_Cutoff"), 0.5));
 	Out->SetScalarParameterValue(TEXT("Opacity"), Scalar(TEXT("_Opacity"), 1.0));

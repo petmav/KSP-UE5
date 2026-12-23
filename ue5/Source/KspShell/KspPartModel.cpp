@@ -1,6 +1,7 @@
 #include "KspPartModel.h"
 
 #include "KspShell.h"
+#include "Components/PrimitiveComponent.h"
 
 namespace
 {
@@ -136,6 +137,26 @@ void KspPartModel::Apply(TMap<uint32, FKspPartInstance>& Parts, TConstArrayView<
 				Restore(Pair.Value, Node);
 			}
 			Pair.Value.Changed.Reset();
+		}
+	}
+}
+
+void KspPartModel::SetColours(FKspPartInstance& Instance, const FLinearColor& TemperatureColor, const FLinearColor& RimColor, float RimFalloff)
+{
+	if (Instance.TemperatureColor == TemperatureColor && Instance.RimColor == RimColor && Instance.RimFalloff == RimFalloff)
+	{
+		return;
+	}
+	Instance.TemperatureColor = TemperatureColor;
+	Instance.RimColor = RimColor;
+	Instance.RimFalloff = RimFalloff;
+	for (const TWeakObjectPtr<USceneComponent>& Node : Instance.Nodes)
+	{
+		if (UPrimitiveComponent* Mesh = Cast<UPrimitiveComponent>(Node.Get()))
+		{
+			Mesh->SetCustomPrimitiveDataVector4(0, FVector4(TemperatureColor.R, TemperatureColor.G, TemperatureColor.B, TemperatureColor.A));
+			Mesh->SetCustomPrimitiveDataVector4(4, FVector4(RimColor.R, RimColor.G, RimColor.B, RimColor.A));
+			Mesh->SetCustomPrimitiveDataFloat(8, RimFalloff);
 		}
 	}
 }
