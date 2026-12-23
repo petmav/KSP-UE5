@@ -1096,3 +1096,6 @@ Deviations from KSP:
 - The end dialog has only "Close" (KSP's also offers save and quit, restart and revert, `MissionEndDialog.cs:260-284`; the pause menu has the leaving ones); the absent tabs, the score line and the `[x]` marks are our own, the icons of KSP's list are not extracted.
 
 Nothing was compared with the running game.
+
+Runs (WP-UE-14d, main `15d0d4f4` merged, fresh core build): ctest 82 / 82; Unreal suite with renderer 51 / 51 (`Slice.HeadlessParity`,
+`Input.DeviceParity` included: hash `2c4ae66445a41c81`, unchanged). Pictures: `D:/Projects/KSP-shots/wpue14d/` (not in git).

@@ -9880,3 +9880,10 @@ a mission while an editor is open. Linux: only `g++ -fsyntax-only` over the chan
 Done fractions: WP-41 is set to 0.07, measured with the citation method of the section "WP-44b" (57 files, 17,096 lines: the data and rules behind part list, craft list, report and
 tools are ported, the widgets and the action group editor are not). WP-40 stays at 0.93: it was not measured this way before, and the same method gives 0.60 for it, so that number
 needs a look of its own.
+
+## WP-UE-14d: a switch's text in the part window (branch `wpue14d`)
+
+`kspcore_part_window` gave a `UI_Toggle` field's `value_text` as "True" / "False"; KSP's window shows the control's enabled / disabled text
+(`UIPartActionToggle.cs:44-62`, `UI_Toggle.cs:15-17`). Fixed in `src/host/part_window.cpp` (`ValueText`); `capi.flight_data` checks
+"Enabled" / "Disabled" for the RCS switch against the mirror's `dictionary.cfg:6540-6541`. No ABI change. The rest of the package is the Unreal
+shell: `ue5/STATUS.md`, "Flight screen: the data of WP-UE-04d and the missions".
