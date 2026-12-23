@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "../../tests/capi/capi_followups_common.h"
+#include "ksp/core/log.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/physics/physics_world.hpp"
 #include "ksp/physics/vessel_physics.hpp"
@@ -60,8 +61,29 @@ void Wheels(Vessel& v, VesselPhysics& vp) {
     }
 }
 
+// how the craft was set down: every part's origin in the root's axes, and its height over the static surface found from 60 m above it
+void Placement(VesselPhysicsHost& host) {
+    for (const auto& b : host.Bindings()) {
+        Vessel* v = b->VesselPtr();
+        if (v == nullptr || v->rootPart == nullptr) continue;
+        std::vector<BodyId> own;
+        for (size_t c = 0; c < b->ClusterCount(); ++c) own.push_back(b->ClusterBody(c));
+        const Vector3d up = v->upAxis, root(v->rootPart->partTransform.position);
+        const Vector3d f = QuaternionD(v->vesselTransform.rotation) * Vector3d(0.0, 1.0, 0.0), r = QuaternionD(v->vesselTransform.rotation) * Vector3d(1.0, 0.0, 0.0);
+        for (Part* p : v->parts) {
+            const Vector3d x(p->partTransform.position);
+            const Vector3d o = b->PhysicsFromTransform(x);
+            const auto hit = host.World().RayCastIgnoring(o + up * 60.0, up * -1.0, 200.0, PhysicsWorld::kLayerAll, own);
+            std::printf("place %-30s ahead %7.2f right %7.2f above-root %6.2f over-ground %6.2f of %s%s\n", Name(p).c_str(), Vector3d::Dot(x - root, f),
+                        Vector3d::Dot(x - root, r), Vector3d::Dot(x - root, up), hit.hit ? hit.distance - 60.0 : -1.0, hit.hit ? StaticName(hit.userData).c_str() : "-",
+                        p == v->rootPart ? "  ROOT" : "");
+        }
+    }
+}
+
 void Observe(VesselPhysicsHost& host) {
     ++gStep;
+    if (gStep == 1) Placement(host);
     const auto contacts = host.World().StaticContacts();
     std::set<std::string> now;
     for (const auto& b : host.Bindings()) {
@@ -124,6 +146,9 @@ int main(int argc, char** argv) {
     start_game(argc, argv, "spawn");
     gScenery = LoadSceneryColliders(std::string(argv[2]) + "/scenery/scenery_colliders.json");
     VesselPhysicsHost::stepObserver = Observe;
+    log::SetSink([](log::Level, std::string_view m) {
+        if (m.find("ground") != std::string_view::npos) std::printf("log (step %d): %.*s\n", gStep, static_cast<int>(m.size()), m.data());
+    });
     CHECK(kspcore_game_launch_craft(sim, argv[5], argv[6]) == 1);
     frames(1);
     if (kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT) != 1) {
