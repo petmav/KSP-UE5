@@ -894,6 +894,7 @@ GameHost::Impl::Flight::~Flight() {
     sphere.reset();
     im.AttachHeightPqs();  // the flight's spheres are gone: every body's pqsController is a height-only one again
     Vessel::env.pqsSurfaceHeight = nullptr;
+    Vessel::env.pqsLevels = nullptr;
     setup.reset();
     space_center::SceneGraph::Reset();
     // (FlightDriver's statics are not reset here: they hold what the NEXT flight scene starts from, set by StartWithNewLaunch /
@@ -1056,6 +1057,13 @@ void GameHost::Impl::Flight::LaunchSetup() {
     // Vessel.CheckGroundCollision and getCorrectedLandedAltitude (Vessel.cs:2504, :2717): GetSurfaceHeight(n, true)
     Vessel::env.pqsSurfaceHeight = [](CelestialBody& b, const Vector3d& n) {
         return b.pqsController != nullptr ? b.pqsController->GetSurfaceHeight(n, true) : b.Radius;
+    };
+    // Vessel.checkLanded, GoOffRails (Vessel.cs:1036-1037, :2403-2412): a landed vessel saved on ground of the same detail is left as it stood (WP-FIX-10)
+    Vessel::env.pqsLevels = [](CelestialBody& b, int& minLevel, int& maxLevel) {
+        if (b.pqsController == nullptr) return false;
+        minLevel = b.pqsController->minLevel;
+        maxLevel = b.pqsController->maxLevel;
+        return true;
     };
     bubble->Contacts().HostTerrain(kerbin, *sphere->sphere);
     terrain = sphere.get();
