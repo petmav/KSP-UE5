@@ -42,7 +42,7 @@ std::unique_ptr<Node> Node::Clone() const {
     return n;
 }
 
-// InternalProp.cs:138
+// UnityEngine.Transform child search used by InternalProp.FindModelTransform (InternalProp.cs:127)
 Node* Node::Find(const std::string& childName) {
     if (name == childName) return this;
     for (const auto& c : children)
@@ -50,7 +50,7 @@ Node* Node::Find(const std::string& childName) {
     return nullptr;
 }
 
-// InternalProp.cs:199
+// UnityEngine.Component search used by InternalProp.FindModelComponent (InternalProp.cs:187)
 Node* Node::FindComponent(const std::string& childName, unsigned component) {
     if ((childName.empty() || name == childName) && (components & component) != 0) return this;
     for (const auto& c : children)
@@ -121,14 +121,14 @@ std::string Value(const ConfigNode& node, const char* key, const char* fallback 
 
 // ---- the library -------------------------------------------------------------------------------------------------------------
 
-// PartLoader.cs:1642 CompileInternalProps / :1713 CompileInternalSpaces (the prefabs are built on first use here)
+// PartLoader.CompileInternalProps (PartLoader.cs:1642) and PartLoader.CompileInternalSpaces (PartLoader.cs:1713); built on first use here
 void Library::Compile(const GameDatabase& db) {
     db_ = &db;
     props_.clear();
     spaces_.clear();
     for (const char* type : {"PROP", "INTERNAL"}) {
         for (io::UrlConfig* c : db.GetConfigs(type)) {
-            if (!c->config().HasValue("name")) {  // :1672 / :1743
+            if (!c->config().HasValue("name")) {  // :1669 / :1743
                 log::Info(std::string(type[0] == 'P' ? "LoadInternalProp '" : "LoadInternalPart '") + c->url() + "' FAILED: Config invalid");
                 continue;
             }
@@ -166,7 +166,7 @@ const Definition* Library::Space(const std::string& name) const {
     return nullptr;
 }
 
-// PartLoader.cs:1762 CompileModel
+// PartLoader.cs:1896 CompileModel
 const CompiledModel& Library::Model(const Definition& d) const {
     if (d.model) return *d.model;
     auto out = std::make_shared<CompiledModel>();
@@ -232,7 +232,7 @@ const CompiledModel& Library::Model(const Definition& d) const {
 
 // ---- InternalModule / InternalProp -------------------------------------------------------------------------------------------
 
-// InternalModule.cs:52
+// InternalModule.cs:55
 void InternalModule::Load(const ConfigNode& node) {
     LoadFields(node);
     OnAwake();
@@ -252,7 +252,7 @@ Output& InternalModule::Out(OutputKind kind, const std::string& target) {
 
 Node& InternalProp::SearchRoot() const { return hasModel ? *node : internalModel->root; }
 
-// InternalProp.cs:129
+// InternalProp.cs:127
 Node* InternalProp::FindModelTransform(const std::string& name) const {
     Node& root = SearchRoot();
     if (Node* n = root.Find(name)) return n;
@@ -260,7 +260,7 @@ Node* InternalProp::FindModelTransform(const std::string& name) const {
     return data ? nullptr : StandIn(root, name, kCamera | kRenderer | kLight | kCollider);
 }
 
-// InternalProp.cs:182
+// InternalProp.cs:187
 Node* InternalProp::FindModelComponent(const std::string& name, unsigned component) const {
     Node& root = SearchRoot();
     if (Node* n = root.FindComponent(name, component)) return n;
@@ -268,14 +268,14 @@ Node* InternalProp::FindModelComponent(const std::string& name, unsigned compone
     return data ? nullptr : StandIn(root, name, kCamera | kRenderer | kLight | kCollider);
 }
 
-// InternalProp.cs:233: FindModelComponents<T>(childName) passes "" on
+// InternalProp.cs:234: FindModelComponents<T>(childName) passes "" on
 std::vector<Node*> InternalProp::FindModelComponents(unsigned component) const {
     std::vector<Node*> out;
     SearchRoot().CollectComponents(std::string(), component, out);
     return out;
 }
 
-// InternalProp.cs:276
+// InternalProp.cs:282
 std::vector<Node*> InternalProp::FindModelAnimators(const std::string& clip) const {
     std::vector<Node*> out;
     Node& root = SearchRoot();
@@ -285,7 +285,7 @@ std::vector<Node*> InternalProp::FindModelAnimators(const std::string& clip) con
     return out;
 }
 
-// InternalProp.cs:30 / :46
+// InternalProp.cs:37 / :46
 InternalModule* InternalProp::AddModule(const ConfigNode& config) {
     if (!config.HasValue("name")) {
         log::Error("Cannot add a Module because ConfigNode contains no module name");
@@ -305,7 +305,7 @@ InternalModule* InternalProp::AddModule(const ConfigNode& config) {
     return modules.back().get();
 }
 
-// InternalProp.cs:64
+// InternalProp.cs:57
 void InternalProp::Load(const ConfigNode& config) {
     node->position = config.HasValue("position") ? ConfigNode::ParseVector3(Value(config, "position")) : Vector3f();
     node->rotation = config.HasValue("rotation") ? ConfigNode::ParseQuaternion(Value(config, "rotation")) : Quaternionf::identity();
@@ -323,7 +323,7 @@ void InternalProp::OnUpdate() {
 
 // ---- InternalButton ----------------------------------------------------------------------------------------------------------
 
-// InternalButton.cs:71
+// InternalButton.OnMouseDown (InternalButton.cs:71)
 void InternalButton::MouseDown(double now) {
     if (onDown) onDown();
     isMouseDown = true;
@@ -336,7 +336,7 @@ void InternalButton::MouseDown(double now) {
         isTapStarted = false;
     }
 }
-// InternalButton.cs:87
+// InternalButton.OnMouseUp (InternalButton.cs:87)
 void InternalButton::MouseUp(double now) {
     isMouseDown = false;
     if (onUp) onUp();
@@ -346,7 +346,7 @@ void InternalButton::MouseUp(double now) {
         endTime = now + 0.2f;
     }
 }
-// InternalButton.cs:115
+// InternalButton.OnMouseDrag (InternalButton.cs:115)
 void InternalButton::MouseDrag(float dx, float dy) {
     if (isMouseDown && onDrag) onDrag(dx, dy);
 }
@@ -377,7 +377,7 @@ void InternalSeat::LoadFields(const ConfigNode& n) {
     vec("portraitOffset", portraitOffset);
 }
 
-// InternalSeat.cs:77
+// InternalSeat.cs:74
 void InternalSeat::OnAwake() {
     seatTransform = prop->FindModelTransform(seatTransformName);
     if (seatTransform == nullptr) log::Info("InternalSeat: Cannot find seatTransform of name '" + seatTransformName + "'");
@@ -385,15 +385,15 @@ void InternalSeat::OnAwake() {
         portraitCamera = prop->FindModelComponent(portraitCameraName, kCamera);
         if (portraitCamera == nullptr) log::Info("InternalSeat: Cannot find portraitCamera of name '" + portraitCameraName + "'");
     }
-    // :88: displayseatName is never null (the field's initializer), so this is always the formatted branch
+    // Localizer.cs:139: displayseatName is never null (the field's initializer), so this is always the formatted branch
     displayName = KSPLoc::Localizer::Format(displayseatName, std::vector<std::string>{displayseatIndex});
 }
 
-// InternalSeat.cs:47 (the Kerbal prefab itself is the shell's: the seat records that it is occupied)
+// InternalSeat.cs:51 (the Kerbal prefab itself is the shell's: the seat records that it is occupied)
 void InternalSeat::SpawnCrew() {
     if (crew != nullptr) spawned = true;
 }
-// InternalSeat.cs:62
+// InternalSeat.cs:66
 void InternalSeat::DespawnCrew() { spawned = false; }
 
 // ---- InternalModel -----------------------------------------------------------------------------------------------------------
@@ -413,7 +413,7 @@ void InternalModel::Instantiate(const Definition& space) {
     Load(*space.config);
 }
 
-// InternalModel.cs:285
+// InternalModel.cs:298
 void InternalModel::Load(const ConfigNode& node) {
     for (const auto& child : node.nodes()) {
         if (child->name == "PROP") AddProp(*child);
@@ -443,7 +443,7 @@ void InternalModel::AddSeats(InternalProp& prop) {
         if (auto* s = dynamic_cast<InternalSeat*>(m.get())) seats.push_back(s);
 }
 
-// InternalModel.cs:329
+// InternalModel.cs:282
 InternalProp* InternalModel::AddProp(const ConfigNode& config) {
     if (!config.HasValue("name")) {
         log::Error("Cannot add a Prop because ConfigNode contains no prop name");
@@ -476,7 +476,7 @@ InternalProp* InternalModel::AddProp(const ConfigNode& config) {
     return props.back().get();
 }
 
-// InternalModel.cs:357
+// InternalModel.cs:312
 InternalProp* InternalModel::AddPropModule(const ConfigNode& config) {
     auto p = std::make_unique<InternalProp>();
     p->internalModel = this;
@@ -494,7 +494,7 @@ InternalProp* InternalModel::AddPropModule(const ConfigNode& config) {
     return props.back().get();
 }
 
-// InternalModel.cs:34
+// InternalModel.cs:30
 void InternalModel::Initialize(Part& p) {
     part = &p;
     UpdatePose();
@@ -519,7 +519,7 @@ void InternalModel::Initialize(Part& p) {
     }
 }
 
-// InternalModel.cs:40-48 / :443-448: rotation * Euler(90, 180, 0)
+// InternalModel.Initialize (InternalModel.cs:30): rotation * Euler(90, 180, 0)
 void InternalModel::UpdatePose() {
     tmporgPos_ = part->fields.orgPos;
     tmporgRot_ = part->fields.orgRot;
@@ -527,7 +527,7 @@ void InternalModel::UpdatePose() {
     root.rotation = tmporgRot_ * UnityNative::Euler(Vector3f(90.0f, 180.0f, 0.0f));
 }
 
-// InternalModel.cs:107
+// InternalModel.cs:84
 void InternalModel::AssignToSeat(const std::shared_ptr<ProtoCrewMember>& crew) {
     // seats[-n] would throw in the C# (IndexOutOfRange); a negative index other than -1 cannot be saved by the game
     if (crew->seatIdx >= 0 && crew->seatIdx < static_cast<int>(seats.size())) {
@@ -538,18 +538,18 @@ void InternalModel::AssignToSeat(const std::shared_ptr<ProtoCrewMember>& crew) {
     }
 }
 
-// InternalModel.cs:180
+// InternalModel.cs:138
 InternalSeat* InternalModel::GetNextAvailableSeat() {
     for (InternalSeat* s : seats)
         if (!s->taken) return s;
     return nullptr;
 }
-// InternalModel.cs:199
+// InternalModel.cs:160
 int InternalModel::GetNextAvailableSeatIndex() {
     const auto it = std::find(seats.begin(), seats.end(), GetNextAvailableSeat());
     return it == seats.end() ? -1 : static_cast<int>(it - seats.begin());
 }
-// InternalModel.cs:204
+// InternalModel.cs:165
 bool InternalModel::SitKerbalAt(const std::shared_ptr<ProtoCrewMember>& crew, InternalSeat* seat) {
     if (seat == nullptr || seat->taken) return false;
     seat->crew = crew;
@@ -557,7 +557,7 @@ bool InternalModel::SitKerbalAt(const std::shared_ptr<ProtoCrewMember>& crew, In
     crew->seatIdx = static_cast<int>(std::find(seats.begin(), seats.end(), seat) - seats.begin());
     return true;
 }
-// InternalModel.cs:218
+// InternalModel.cs:178
 void InternalModel::UnseatKerbalAt(InternalSeat& seat) {
     if (!seat.taken) {
         log::Warning("Internal Model Error: Seat is Empty, Cannot unseat.");
@@ -568,7 +568,7 @@ void InternalModel::UnseatKerbalAt(InternalSeat& seat) {
     seat.taken = false;
     if (seat.spawned) seat.DespawnCrew();
 }
-// InternalModel.cs:240
+// InternalModel.cs:197
 void InternalModel::UnseatKerbal(ProtoCrewMember& crew) {
     for (InternalSeat* s : seats)
         if (s->crew.get() == &crew) UnseatKerbalAt(*s);
@@ -581,7 +581,7 @@ void InternalModel::DespawnCrew() {
     for (InternalSeat* s : seats) s->DespawnCrew();
 }
 
-// InternalModel.cs:438
+// InternalModel.OnUpdate (InternalModel.cs:339)
 void InternalModel::OnUpdate(bool internalCameraMode) {
     if (tmporgPos_ != part->fields.orgPos || tmporgRot_ != part->fields.orgRot) UpdatePose();
     if (!internalCameraMode) return;

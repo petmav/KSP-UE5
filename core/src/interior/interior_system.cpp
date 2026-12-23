@@ -42,7 +42,7 @@ void FireCameraChange(CameraManager::CameraMode mode) {
 
 // ---- InternalCamera ------------------------------------------------------------------------------------------------------------
 
-// InternalCamera.cs:109 (orbitFactor 20)
+// InternalCamera.cs:80 (orbitFactor 20)
 void InternalCamera::Start() {
     orbitSensitivity = f32store(fx(GameSettings::VAB_CAMERA_ORBIT_SENS) * 20.0f);
     mouseZoomSensitivity = f32store(fx(GameSettings::VAB_CAMERA_ZOOM_SENS) * 10.0f);
@@ -50,34 +50,34 @@ void InternalCamera::Start() {
     enabled = false;
 }
 
-// :247
+// InternalCamera.cs:242
 void InternalCamera::ManualReset(bool resetFov) {
     currentPitch = 0.0f;
     currentRot = 0.0f;
     if (resetFov) currentZoom = baseZoom;
 }
 
-// :256
+// InternalCamera.cs:252
 void InternalCamera::ResetCamera() {
     localRotation = Quaternionf::identity();
     ManualReset(false);
     if (FlightCamera::fetch != nullptr) FlightCamera::fetch->SetFoV(initialZoom);
 }
 
-// :236
+// InternalCamera.cs:230
 void InternalCamera::SetFOV(float fieldOfView) {
     initialZoom = fieldOfView;
     currentZoom = baseZoom;
 }
 
-// :118 (CameraFX has no effects here; TrackIR and the SpaceNavigator are not ported: viewPointOffset stays zero)
+// InternalCamera.cs:89 (CameraFX has no effects here; TrackIR and the SpaceNavigator are not ported: viewPointOffset stays zero)
 void InternalCamera::UpdateState() {
     localRotation = UnityNative::Euler(Vector3f(currentPitch, currentRot, 0.0f));
     currentFoV = Mathf::Lerp(currentFoV, f32store(f32store(fx(currentModZoom) * fx(initialZoom)) * fx(currentZoom)),
                              f32store(fx(Time::deltaTime) * 10.0f));
 }
 
-// :131
+// InternalCamera.cs:104
 void InternalCamera::Update(float realTime) {
     if (!enabled || Paused()) return;
     const IInputDevice& input = InputEnvironment::Input();
@@ -90,7 +90,7 @@ void InternalCamera::Update(float realTime) {
     const float wheel = GameSettings::AXIS_MOUSEWHEEL->GetAxis();
     const bool overUI = FlightCamera::env.pointerOverUI && FlightCamera::env.pointerOverUI();
     if (wheel != 0.0f && !overUI) currentZoom = f32store(fx(currentZoom) - fx(wheel) * fx(mouseZoomSensitivity));
-    // :151 the middle button: a second press within 0.25 s returns to baseZoom, holding it zooms by modZoom
+    // :194 the middle button: a second press within 0.25 s returns to baseZoom, holding it zooms by modZoom
     if (middleClickDouble) {
         if (realTime >= middleClickEnd) {
             middleClickDouble = false;
@@ -282,7 +282,7 @@ bool InteriorSystem::SetCameraIVA(const std::shared_ptr<ProtoCrewMember>& kerbal
         fc->gameObjectActive = true;
     }
     if (!GameSettings::IVA_RETAIN_CONTROL_POINT) v->SetReferenceTransform(part, false);
-    // :319 SetTransform(kerbal.eyeTransform, resetCamera), :256 ResetCamera
+    // CameraManager.SetCameraIVA (CameraManager.cs:272): SetTransform(kerbal.eyeTransform, resetCamera), ResetCamera
     camera.localRotation = Quaternionf::identity();
     if (resetCamera) camera.ResetCamera();
     camera.enabled = true;
@@ -350,7 +350,7 @@ void InteriorSystem::LeaveInterior() {
     SetActiveInternalSpace(nullptr);
 }
 
-// InternalCamera.cs:118 / :225: parent chain, then InternalSpace
+// InternalCamera.UpdateState (InternalCamera.cs:89): parent chain, then InternalSpace
 bool InteriorSystem::CameraPose(Pose& out) const {
     if (!camera.enabled || !Contains(Active(), activePart_)) return false;
     Vector3f position;
@@ -370,7 +370,7 @@ bool InteriorSystem::CameraPose(Pose& out) const {
             offset.y = f32store(fx(offset.y) + fx(GameSettings::FEMALE_EYE_OFFSET_Y));
             offset.z = f32store(fx(offset.z) + fx(GameSettings::FEMALE_EYE_OFFSET_Z));
         }
-        // InternalSeat.cs:52: the kerbal sits under seatTransform at kerbalOffset, scaled by kerbalScale, not rotated
+        // InternalSeat.cs:58: the kerbal sits under seatTransform at kerbalOffset, scaled by kerbalScale, not rotated
         const Vector3f inSeat = seat->kerbalOffset + Vector3f::Scale(seat->kerbalScale, eyeInitialPos + offset);
         const Node* t = seat->seatTransform;
         const InternalModel& m = seat->model();
@@ -382,7 +382,7 @@ bool InteriorSystem::CameraPose(Pose& out) const {
     return true;
 }
 
-// InternalCamera.cs:225
+// InternalCamera.Update (InternalCamera.cs:104)
 void InteriorSystem::ApplyCamera() {
     FlightCamera* fc = FlightCamera::fetch;
     Vessel* v = Active();

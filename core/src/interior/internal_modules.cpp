@@ -94,11 +94,11 @@ class AltimeterThreeHands : public InternalModule {
         Vec(n, "handAxis", handAxis);
         Flt(n, "smoothing", smoothing);
     }
-    void OnAwake() override {  // :39
+    void OnAwake() override {  // :40
         found = prop->FindModelTransform(hand100Name) != nullptr && prop->FindModelTransform(hand1000Name) != nullptr &&
                 prop->FindModelTransform(hand10000Name) != nullptr;
     }
-    void OnUpdate() override {  // :52
+    void OnUpdate() override {  // :59
         if (!found) return;
         altitude = Mathf::Lerp(altitude, static_cast<float>(vessel()->altitude), Mul(smoothing, Dt()));
         float hundreds = 0.0f, thousands = 0.0f, tenThousands = 0.0f;
@@ -185,12 +185,12 @@ class AtmosphereDepth : public InternalModule {
         Flt(n, "log", log);
         Flt(n, "smooth", smooth);
     }
-    void OnAwake() override {  // :46
+    void OnAwake() override {  // :42
         if (hand == nullptr) hand = prop->FindModelTransform(indicatorName);
         logMin = Mathf::Log(minValue, log);
         logMax = Mathf::Log(maxValue, log);
     }
-    void OnUpdate() override {  // :56
+    void OnUpdate() override {  // :52
         if (hand == nullptr) return;
         const CelestialBody* current = FlightGlobals::currentMainBody;
         if (current == nullptr) return;
@@ -424,7 +424,7 @@ class IndicatorPanel : public InternalModule {
         Node* renderer = nullptr;
     };
     std::vector<Indicator> list;
-    void LoadFields(const ConfigNode& n) override {  // :101
+    void LoadFields(const ConfigNode& n) override {  // :103
         const ConfigNode* indicators = n.GetNode("indicators");
         if (indicators == nullptr) return;
         static const char* const names[] = {"SAS", "RCS", "Gear", "KillRot", "Stage", "Warn", "Fuel", "Oxygen", "MECO", "Airlock", "Heat", "HighG"};
@@ -498,7 +498,7 @@ class ButtonLight : public InternalModule {
         o.value = intensity;
         SetColor(o, lightColor);
     }
-    void OnAwake() override {  // :39
+    void OnAwake() override {  // :38
         lightsOn = defaultValue;
         if (buttonObject == nullptr) buttonObject = prop->FindModelTransform(buttonName);
         if (!lightsFound) {
@@ -547,7 +547,7 @@ class LeverThrottle : public InternalModule {
         Vec(n, "axis", axis);
         Flt(n, "speed", speed);
     }
-    void OnAwake() override {  // :28
+    void OnAwake() override {  // :24
         if (lever == nullptr) lever = prop->FindModelTransform(leverName);
         if (lever == nullptr) return;
         InternalButton& b = model().Button(*lever, this);
@@ -602,7 +602,7 @@ class Speed : public InternalModule {
         Bool(n, "surfaceMode", surfaceMode);
         style.Load(n);
     }
-    void OnAwake() override {  // :62
+    void OnAwake() override {  // :53
         if (useToggleButton && buttonObject == nullptr) {
             buttonObject = prop->FindModelTransform(buttonName);
             useToggleButton = buttonObject != nullptr;
@@ -617,7 +617,7 @@ class Speed : public InternalModule {
         }
         style.Create(*this, textTransform, std::string());
     }
-    void OnUpdate() override {  // :104
+    void OnUpdate() override {  // :84
         if (text == nullptr) return;
         std::string arg = KSPLoc::Localizer::Format("#autoLOC_7003234");
         double num = 0.0;
@@ -687,7 +687,7 @@ class CameraSwitch : public InternalModule {
         Str(n, "colliderTransformName", colliderTransformName);
         Str(n, "cameraTransformName", cameraTransformName);
     }
-    void OnAwake() override {  // :18
+    void OnAwake() override {  // :17
         if (cameraTransform == nullptr) {
             cameraTransform = prop->FindModelTransform(cameraTransformName);
             if (cameraTransform == nullptr) log::Error("InternalCameraSwitch: cameraTransform '" + cameraTransformName + "' is null");
