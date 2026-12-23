@@ -52,7 +52,6 @@ static int stage_now(void) {
 static void set_throttle(double t) {
     command(KSPCORE_CMD_THROTTLE, 0, 0, t, 0.0, NULL);
     frames(2);
-    printf("set_throttle %g -> %g, level %d connected %d\n", t, throttle(), net().running ? net().control_level : -1, net().connected);
 }
 
 static void console(const char* line) {
@@ -325,6 +324,7 @@ int main(int argc, char** argv) {
     save("front_full");
 
     /* ---- science: a strong link, a weak link, none ------------------------------------------------------------------------------ */
+    console("/cheat infiniteelectricity on"); /* the hosted game does not run the probe's RTGs */
     mun_orbit(front);
     gain_front = transmit_experiment("sci", 0);
     s = settings();
@@ -347,6 +347,7 @@ int main(int argc, char** argv) {
     CHECK(gain_front > 0.0);
     CHECK(gain_weak > 0.0);
     CHECK(gain_behind == 0.0);
+    console("/cheat infiniteelectricity off");
 
     /* ---- save and load in every state ------------------------------------------------------------------------------------------- */
     fly("behind_partial", 0);
