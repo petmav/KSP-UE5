@@ -40,3 +40,4 @@
 - [WP-46b career save lessons](wp46b-career-save-lessons.md) — n_seen before requested_scene, stale-file save test, KSP-dev read denial
 - [WP-34a interior lessons](wp34a-interior-lessons.md) — hand-built world traps, reference skips zDeprecated, cite line checks
 - [WP-51b grammar lessons](wp51b-grammar-lessons.md) — references that format texts, set-order churn, firstpass cites
+- [WP-FIX-11 unique id lessons](wpfix11-unique-ids-lessons.md) — guid_seed in tests, load needs main menu first, compile ue5 per module
