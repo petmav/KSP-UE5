@@ -14,6 +14,7 @@
 #include "ksp/physics/physics_world.hpp"
 #include "ksp/physics/vessel_physics.hpp"
 #include "ksp/vessel/vessel.hpp"
+#include "ksp/space_center/scenery_colliders.hpp"
 #include "ksp/wheels/wheel_modules.hpp"
 
 using namespace ksp;
@@ -23,6 +24,17 @@ namespace {
 
 int gStep = 0, gFrom = 0, gTo = -1, gBreaks = 0;
 std::set<std::string> gTouching;
+SceneryColliders gScenery;
+
+// the static collider keys of the KSC are 0x5343... + object << 16 + collider (game_host.cpp, CityColliderSet::KeyOf)
+std::string StaticName(uint64_t key) {
+    if ((key >> 48) != 0x5343) return "terrain";
+    const SceneryCity* ksc = gScenery.Find("Kerbin/KSC");
+    const size_t i = static_cast<size_t>((key & 0xffffffffffffull) >> 16);
+    if (ksc == nullptr || i >= ksc->objects.size()) return "?";
+    std::string path = ksc->objects[i].path;
+    return path.size() > 60 ? "..." + path.substr(path.size() - 60) : path;
+}
 
 std::string Name(const Part* p) {
     if (p == nullptr) return "-";
@@ -58,6 +70,10 @@ void Observe(VesselPhysicsHost& host) {
         const Vector3d up = v->upAxis;
         for (const auto& c : contacts)
             if (b->ClusterOfBody(c.body) >= 0) now.insert(Name(b->PartAt(c.subShapeUserData)));
+        for (const auto& e : host.World().ContactEvents())
+            if (e.kind == PhysicsWorld::ContactEvent::Kind::Enter && gStep <= 200 && b->ClusterOfBody(e.body1) >= 0)
+                std::printf("step %d contact %s with %s depth %.3f normal.up %.2f v.n %.2f\n", gStep, Name(b->PartAt(e.sub1)).c_str(),
+                            e.otherStatic ? StaticName(e.other).c_str() : "a part", e.depth, Vector3d::Dot(e.normal, up), Vector3d::Dot(e.v1, e.normal));
         const bool verbose = gStep >= gFrom && gStep <= gTo;
         if (verbose || !b->Breaks().empty()) {
             std::printf("step %d vessel %s: ignore %d gravity %.4f clusters %zu", gStep, v->vesselName.c_str(), v->IgnoreCollisionsFrames(), v->gravityMultiplier,
@@ -106,6 +122,7 @@ int main(int argc, char** argv) {
         gTo = std::atoi(argv[9]);
     }
     start_game(argc, argv, "spawn");
+    gScenery = LoadSceneryColliders(std::string(argv[2]) + "/scenery/scenery_colliders.json");
     VesselPhysicsHost::stepObserver = Observe;
     CHECK(kspcore_game_launch_craft(sim, argv[5], argv[6]) == 1);
     frames(1);
