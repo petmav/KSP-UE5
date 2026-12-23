@@ -169,6 +169,25 @@ typedef struct kspcore_sun_state {
 #define KSPCORE_VESSEL_LANDED 8
 #define KSPCORE_VESSEL_SPLASHED 16
 
+/* VesselType (Vessel.vesselType), appended (WP-UE-04d): what the map's and the target's icon is chosen by */
+#define KSPCORE_VESSELTYPE_DEBRIS 0
+#define KSPCORE_VESSELTYPE_SPACE_OBJECT 1
+#define KSPCORE_VESSELTYPE_UNKNOWN 2
+#define KSPCORE_VESSELTYPE_PROBE 3
+#define KSPCORE_VESSELTYPE_RELAY 4
+#define KSPCORE_VESSELTYPE_ROVER 5
+#define KSPCORE_VESSELTYPE_LANDER 6
+#define KSPCORE_VESSELTYPE_SHIP 7
+#define KSPCORE_VESSELTYPE_PLANE 8
+#define KSPCORE_VESSELTYPE_STATION 9
+#define KSPCORE_VESSELTYPE_BASE 10
+#define KSPCORE_VESSELTYPE_EVA 11
+#define KSPCORE_VESSELTYPE_FLAG 12
+#define KSPCORE_VESSELTYPE_DEPLOYED_SCIENCE_CONTROLLER 13
+#define KSPCORE_VESSELTYPE_DEPLOYED_SCIENCE_PART 14
+#define KSPCORE_VESSELTYPE_DROPPED_PART 15
+#define KSPCORE_VESSELTYPE_DEPLOYED_GROUND_PART 16
+
 typedef struct kspcore_vessel_state {
     uint32_t struct_size;
     int32_t id;          /* Vessel.persistentId reinterpreted (stable across frames and quicksave / quickload) */
@@ -187,6 +206,8 @@ typedef struct kspcore_vessel_state {
     float mach;            /* FlightIntegrator atm.mach */
     float vertical_speed;  /* Vessel.verticalSpeed (m/s) */
     float reserved1;
+    int32_t vessel_type;   /* KSPCORE_VESSELTYPE_*, appended (WP-UE-04d) */
+    int32_t reserved2;
 } kspcore_vessel_state;
 
 typedef struct kspcore_part_state {
@@ -308,6 +329,8 @@ typedef struct kspcore_camera_state {
 #define KSPCORE_EVENT_FRAME_CHANGE 8         /* a = old kind, b = new kind, d[0..2] = old-to-new origin offset, d[3..6] = rotation (x y z w) */
 #define KSPCORE_EVENT_FLOATING_ORIGIN_REBASE 9 /* informational, d[0..2] = the offset core moved its world by */
 #define KSPCORE_EVENT_SCREEN_MESSAGE 10      /* text, d[0] = duration seconds, a = position (ScreenMessageStyle) */
+                                             /* b != 0 (WP-UE-04d): a message object KSP posts again and again; it replaces the
+                                              * earlier message with the same b (1 TimeWarp's rate / refusal line, 2 "warp to") */
 #define KSPCORE_EVENT_SOUND_CUE 11           /* text = cue name, id = part id (0: none), d[0] = volume. Only the sounds of the UI: the parts'
                                                 own sounds are kspcore_fx.h's. Cues: "nextStageClip", "cannotSeparateClip" (StageManager.cs) */
 #define KSPCORE_EVENT_SCENE_LOADED 12        /* a = GameScenes core finished starting */
@@ -413,7 +436,8 @@ typedef struct kspcore_part_window_item {
 /* What KSP's flight window of the part with the snapshot id `part_id` lists now (UIPartActionWindow: the modules' fields, then their
  * events, under KSP's activity, range, control and lock rules). Writes at most `capacity` items, each with struct_size set by the library,
  * and returns how many there are (capacity 0 sizes the buffer). The strings are valid until the next call of this function or the end of
- * the scene. 0 for an unknown or unloaded part and outside a flight scene. */
+ * the scene. 0 for an unknown or unloaded part and outside a flight or editor scene (in the editor, WP-41a: the ids of kspcore_editor.h and
+ * the editor's rules, UI_Scene.Editor). */
 size_t kspcore_part_window(kspcore_sim* sim, uint32_t part_id, kspcore_part_window_item* out, size_t capacity);
 
 /* ---- the part action window's resource rows (appended, WP-UE-02e) --------------------------------------------------------- */
@@ -434,6 +458,102 @@ typedef struct kspcore_part_resource {
  * vessel only, its visible resources with a non-zero maximum (UIPartActionWindow.cs:1025-1044). Same buffer protocol, string lifetime
  * and refusals as kspcore_part_window. */
 size_t kspcore_part_resources(kspcore_sim* sim, uint32_t part_id, kspcore_part_resource* out, size_t capacity);
+
+/* ---- the part action window's title and labels (appended, WP-UE-04d) ------------------------------------------------------ */
+
+/* The localised title of the part with the snapshot id `part_id` (AvailablePart.title), which heads its window. "" for an unknown or
+ * unloaded part and outside a flight or editor scene. Valid until the next call. */
+const char* kspcore_part_title(kspcore_sim* sim, uint32_t part_id);
+
+/* The label of a resource row when its title does not fit (UIPartActionResource.cs:26-28: titles over 14 characters other than
+ * "Electric Charge" show the definition's abbreviation): that abbreviation, or "" when the row shows the title. `name` is
+ * kspcore_part_resource.name. Valid until the next call. */
+const char* kspcore_part_resource_label(const char* name);
+
+/* ---- changing a field of the part window (appended, WP-UE-04d) ------------------------------------------------------------- */
+
+#define KSPCORE_PART_CONTROL_TOGGLE 1      /* UI_Toggle: value 0 / 1 */
+#define KSPCORE_PART_CONTROL_FLOAT_RANGE 2 /* UI_FloatRange: a slider from min_value to max_value in steps of `step` */
+
+typedef struct kspcore_part_field_control {
+    uint32_t struct_size; /* in: sizeof(kspcore_part_field_control) */
+    int32_t kind;         /* KSPCORE_PART_CONTROL_* */
+    double value, min_value, max_value, step;
+} kspcore_part_field_control;
+
+/* The control of the field item (kspcore_part_window_item.module_index, .name) of the part with the snapshot id `part_id`. 1 and *out
+ * filled when the player can change it now; 0 otherwise: the window does not list it, it is not interactable, its control is
+ * disabled, locked, or of another class than the two above (UI_ChooseOption, UI_FloatEdit, ... are not supported). */
+int32_t kspcore_part_field(kspcore_sim* sim, uint32_t part_id, int32_t module_index, const char* name, kspcore_part_field_control* out);
+
+/* The change itself is the command KSPCORE_CMD_PART_FIELD (kspcore_commands_submit), applied in the next frame under the same rules:
+ * i0 = part id, i1 = module index, text = field name, d0 = where the toggle or slider is put. A slider value snaps to the step; a
+ * move of less than one step is ignored (UIPartActionFloatRange.cs:81). The symmetry counterparts follow where KSP's control does
+ * (UI_Control.affectSymCounterparts). A refused change does nothing. In the editor (WP-41a) the control is BaseField.uiControlEditor. */
+#define KSPCORE_CMD_PART_FIELD 63
+
+/* ---- terrain scatter (appended, WP-UE-11d) -------------------------------------------------------------------------------- */
+
+/* The trees, grass clumps and rocks PQSLandControl puts on the ground quads of the dominant body. A scatter quad is what one ground quad
+ * carries of one kind: up to `max_scatter` copies of the kind's mesh, each with its own place, turn and size. */
+
+typedef struct kspcore_scatter_kind {
+    uint32_t struct_size;
+    int32_t kind;              /* its index in PQSLandControl.scatters of this body: what the quads below refer to */
+    const char* name;          /* LandClassScatter.scatterName: with the body's name the key of <extraction_root>/pqs/scatter.json */
+    const char* material_name; /* the asset names in the prefab */
+    const char* mesh_name;     /* "": no base mesh, KSP builds a unit quad in x / y with both faces (PQSLandControl.cs:345) */
+    int32_t cast_shadows;
+    int32_t receive_shadows;
+    int32_t max_scatter;       /* no scatter quad of the kind has more instances */
+    float vertical_offset;     /* metres along the local up: already in the instances' positions */
+    float min_scale, max_scale;
+    double max_speed;          /* m/s of the PQS target: at or above it no new scatter quad of the kind is filled */
+} kspcore_scatter_kind;
+
+typedef struct kspcore_scatter_instance {
+    float position[3]; /* relative to the scatter quad's origin (body-fixed sphere axes), as the vertices of the ground quad */
+    float rotation[4]; /* x y z w: mesh axes to sphere axes */
+    float scale;       /* uniform; applied to the mesh first */
+} kspcore_scatter_instance;
+
+typedef struct kspcore_scatter_quad {
+    uint32_t id;       /* names this placement for the life of the sim, never used for another one */
+    int32_t body_id;
+    int32_t kind;
+    int32_t quad_id;   /* the ground quad it stands on (kspcore_pqs_quad.id of the snapshot's terrain) */
+    double origin[3];  /* the same as that quad's */
+    const kspcore_scatter_instance* instances;
+    uint32_t instance_count;
+} kspcore_scatter_quad;
+
+typedef struct kspcore_scatter_removed {
+    uint32_t id;
+    int32_t body_id;
+    int32_t kind;
+} kspcore_scatter_removed;
+
+/* The scatter shown now is the sum of all added minus all removed. A placement that is hidden and shown again with its ground quad is
+ * removed and comes again under the same id with the same instances. A removed id is always one that was added before; when the flight or
+ * the dominant body ends, all of its ids are listed as removed. Take the removed ones first. kspcore_scene_loaded makes a snapshot too:
+ * read this list there as well, as the terrain's.
+ * `present` = 1 while the dominant body has scatter kinds and the game's setting was on when the flight scene started:
+ * kspcore_settings_set("PLANET_SCATTER", "True"), density "PLANET_SCATTER_FACTOR" 0..1. KSP's defaults are False and 0.5
+ * (GameSettings.cs:1203-1204) and PQS.Start reads both once (PQS.cs:615-620): a change counts from the next flight scene. */
+typedef struct kspcore_scatter_view {
+    uint32_t struct_size;
+    int32_t present;
+    int32_t body_id;
+    const kspcore_scatter_kind* kinds;
+    uint32_t kind_count;
+    const kspcore_scatter_quad* quads_added;
+    uint32_t quads_added_count;
+    const kspcore_scatter_removed* quads_removed;
+    uint32_t quads_removed_count;
+} kspcore_scatter_view;
+
+/* The scatter of the current snapshot (NULL without a sim or before it has a game). Same life time as the snapshot. */
+const kspcore_scatter_view* kspcore_scatter(kspcore_sim* sim);
 
 #ifdef __cplusplus
 }

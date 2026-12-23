@@ -40,6 +40,8 @@ struct FKspSkyMaterial
 	TMap<FString, float> Floats;
 	TMap<FString, FLinearColor> Colors;
 	TMap<FString, FString> Textures;
+	/** Tiling (x, y) and offset (z, w) of those textures. */
+	TMap<FString, FVector4f> Tilings;
 };
 
 /** A key of a Unity AnimationCurve (unweighted). */
@@ -84,6 +86,8 @@ public:
 
 	/** UE axes (Z, X, Y of Unity) in mesh units, winding flipped; texture coordinates stay Unity's. */
 	UStaticMesh* Mesh(const FString& File);
+	/** The same from arrays in Unity's layout (normals, tangents and texture coordinates may be null). Null when the engine cannot build it. */
+	UStaticMesh* BuildMesh(int32 Count, const float* P, const float* N, const float* T, const float* U, const uint32* Indices, int64 IndexCount);
 	/** DXT1 / DXT5 / BC7 blocks of an extracted DDS with its mip chain, rows as stored (bottom first). */
 	UTexture2D* Texture(const FString& File, bool bSrgb, bool bWrapV = false);
 	/** For another user of the DDS loader (the scenery): the asset root, without reading the sky's descriptions. */

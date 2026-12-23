@@ -24,6 +24,7 @@ add_executable(kspcore_tests
     test_terrain_colliders.cpp
     test_pqs_colors.cpp
     test_pqs_ocean.cpp
+    test_scatter_stream.cpp
     test_pqs_surface.cpp
     test_pqs_surface_scenes.cpp
     test_ksc_facilities.cpp
@@ -382,6 +383,15 @@ add_test(NAME capi.docking
                  "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 4A.craft"
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/ComSat Lx.craft")
 set_tests_properties(capi.docking PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-11d: the terrain scatter: the game's setting, the ground below every instance, ids over scene, setting and body changes
+add_executable(capi_scatter capi/capi_scatter.c)
+target_include_directories(capi_scatter PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_scatter PRIVATE kspcore)
+set(_scatter_work ${CMAKE_CURRENT_BINARY_DIR}/capi_scatter_work)
+add_test(NAME capi.scatter
+         COMMAND capi_scatter ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_scatter_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.scatter PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-14c: "warp to" the maneuver node: speeds up, slows down by itself before the burn, ends on the player's keys
 add_executable(capi_warp_to capi/capi_warp_to.c)
 target_include_directories(capi_warp_to PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -391,6 +401,16 @@ add_test(NAME capi.warp_to
          COMMAND capi_warp_to ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_warp_to_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
 set_tests_properties(capi.warp_to PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-04d: the flight screen data: delta-v follows a burn, part window changes, vessel types, debris orbits
+add_executable(capi_flight_data capi/capi_flight_data.c)
+target_include_directories(capi_flight_data PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_flight_data PRIVATE kspcore)
+set(_flight_data_work ${CMAKE_CURRENT_BINARY_DIR}/capi_flight_data_work)
+add_test(NAME capi.flight_data
+         COMMAND capi_flight_data ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_flight_data_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Jumping Flea.craft"
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1-5.craft")
+set_tests_properties(capi.flight_data PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
 # against the C++ view-models bit for bit
 add_executable(capi_view capi/capi_view.c capi/hud_probe.cpp)
@@ -709,3 +729,27 @@ add_test(NAME capi.kerbalx_orbit
          COMMAND capi_kerbalx_orbit ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_orbit_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_orbit_work}/final.hash)
 set_tests_properties(capi.kerbalx_orbit PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-41a: the editor scene (VAB / SPH) through the pure-C ABI of kspcore_editor.h: a rocket and the stock craft Jumping Flea built with mouse and
+# keys, edited, saved, loaded, launched, staged, reverted. tools/wp41/editor_reference.py (own .cfg parser, nothing of kspcore) writes where the mouse
+# goes (steps) and afterwards checks what the program saw and the files it saved (reference).
+add_executable(capi_editor capi/capi_editor.c)
+target_include_directories(capi_editor PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_editor PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_editor PRIVATE m)
+endif()
+set(_editor_work ${CMAKE_CURRENT_BINARY_DIR}/capi_editor_work)
+set(_editor_stock "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Jumping Flea.craft")
+file(MAKE_DIRECTORY ${_editor_work})
+add_test(NAME capi.editor_steps COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp41/editor_reference.py steps
+         --mirror ${KSP_GAMEDATA_ROOT} --craft ${_editor_stock} --out ${_editor_work}/steps.tsv)
+set_tests_properties(capi.editor_steps PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP editor_steps)
+add_test(NAME capi.editor
+         COMMAND capi_editor ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_editor_work}/ksp/saves
+                 ${_editor_work}/steps.tsv ${_editor_work}/dump.tsv ${_editor_stock})
+set_tests_properties(capi.editor PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED editor_steps FIXTURES_SETUP editor_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.editor_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp41/editor_reference.py check
+         --mirror ${KSP_GAMEDATA_ROOT} --craft ${_editor_stock} --dump ${_editor_work}/dump.tsv --saves ${_editor_work}/ksp/saves/wp41a)
+set_tests_properties(capi.editor_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED editor_dump)

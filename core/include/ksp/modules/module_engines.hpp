@@ -38,6 +38,7 @@
 #include "ksp/modules/part_module.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_module_data.hpp"
+#include "ksp/resources/resource_types.hpp"
 #include "ksp/unity/vector.hpp"
 
 namespace ksp {
@@ -73,7 +74,7 @@ struct EngineFlightInput {
     float fixedDeltaTime = 0.02f;           // TimeWarp.fixedDeltaTime
 };
 
-class ModuleEngines : public PartModule, public IEngineStatus, public IThrustProvider, public IModuleInfo {
+class ModuleEngines : public PartModule, public IEngineStatus, public IThrustProvider, public IModuleInfo, public IResourceConsumer {  // ModuleEngines.cs:9
 public:
     explicit ModuleEngines(const ModuleClassInfo& cls) : PartModule(cls) {}
 
@@ -187,7 +188,7 @@ public:
     virtual bool CanBeDetached() const { return !isThrusting; }                                            // :2186
     virtual bool CanBeOffset() const { return !isThrusting; }                                              // :2191
     virtual bool CanBeRotated() const { return !isThrusting; }                                             // :2196
-    const std::vector<const PartResourceDefinition*>& GetConsumedResources() const { return consumedResources; }  // :1604
+    std::vector<const PartResourceDefinition*> GetConsumedResources() override { return consumedResources; }  // :1604
 
     // ---- flight (:1352-1600) ----
     virtual void UpdateThrottle(const EngineFlightInput& in);  // :1352

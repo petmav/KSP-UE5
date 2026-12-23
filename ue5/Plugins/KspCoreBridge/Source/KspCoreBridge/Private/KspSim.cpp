@@ -160,6 +160,19 @@ int32 FKspGame::PartCount()
 	return kspcore_game_part_count();
 }
 
+FString FKspGame::GetSetting(const FString& Name)
+{
+	FKspFpGuard Guard;
+	const char* Value = kspcore_settings_get(TCHAR_TO_UTF8(*Name));
+	return Value ? FString(UTF8_TO_TCHAR(Value)) : FString();
+}
+
+bool FKspGame::SetSetting(const FString& Name, const FString& Value)
+{
+	FKspFpGuard Guard;
+	return kspcore_settings_set(TCHAR_TO_UTF8(*Name), TCHAR_TO_UTF8(*Value)) == 1;
+}
+
 FString FKspGame::ModelName(uint32 ModelId)
 {
 	FKspFpGuard Guard;
@@ -400,6 +413,54 @@ namespace
 	}
 }
 
+void FKspSim::RefreshScatter()
+{
+	ScatterView = FKspScatterState();
+	ScatterAddedView.Reset();
+	ScatterRemovedView.Reset();
+	const kspcore_scatter_view* In = kspcore_scatter(Handle);
+	if (!In)
+	{
+		return;
+	}
+	ScatterView.bPresent = In->present != 0;
+	ScatterView.BodyId = In->body_id;
+	ScatterView.Kinds.Reserve(In->kind_count);
+	for (uint32 I = 0; I < In->kind_count; ++I)
+	{
+		const kspcore_scatter_kind& K = In->kinds[I];
+		FKspScatterKind& Out = ScatterView.Kinds.AddDefaulted_GetRef();
+		Out.Kind = K.kind;
+		Out.Name = UTF8_TO_TCHAR(K.name);
+		Out.bCastShadows = K.cast_shadows != 0;
+		Out.bReceiveShadows = K.receive_shadows != 0;
+		Out.MaxScatter = K.max_scatter;
+		Out.VerticalOffset = double(K.vertical_offset) * FKspAxis::CmPerMetre;
+	}
+	ScatterRemovedView.Reserve(In->quads_removed_count);
+	for (uint32 I = 0; I < In->quads_removed_count; ++I)
+	{
+		ScatterRemovedView.Add({ In->quads_removed[I].id, In->quads_removed[I].body_id, In->quads_removed[I].kind });
+	}
+	ScatterAddedView.Reserve(In->quads_added_count);
+	for (uint32 I = 0; I < In->quads_added_count; ++I)
+	{
+		const kspcore_scatter_quad& Q = In->quads_added[I];
+		FKspScatterQuad& Out = ScatterAddedView.AddDefaulted_GetRef();
+		Out.Id = Q.id;
+		Out.BodyId = Q.body_id;
+		Out.Kind = Q.kind;
+		Out.QuadId = Q.quad_id;
+		Out.Origin = PositionToUe(Q.origin);
+		Out.Instances.Reserve(Q.instance_count);
+		for (uint32 N = 0; N < Q.instance_count; ++N)
+		{
+			const kspcore_scatter_instance& S = Q.instances[N];
+			Out.Instances.Emplace(RotationToUe(S.rotation).GetNormalized(), PositionToUe(S.position), FVector(double(S.scale) * FKspAxis::CmPerMetre));
+		}
+	}
+}
+
 void FKspSim::RefreshViews()
 {
 	VesselView.Reset();
@@ -411,6 +472,7 @@ void FKspSim::RefreshViews()
 	QuadRemovedView.Reset();
 	OceanAddedView.Reset();
 	OceanRemovedView.Reset();
+	RefreshScatter();
 	const kspcore_snapshot_view* Snap = kspcore_snapshot(Handle);
 	if (!Snap)
 	{

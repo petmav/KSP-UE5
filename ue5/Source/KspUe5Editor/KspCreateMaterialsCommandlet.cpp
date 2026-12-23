@@ -554,6 +554,10 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	bOk &= KspSkyMaterials::Create(Collection, White, Black, FlatNormal);   // the sky masters (WP-UE-12)
 	bOk &= KspSurfaceMaterials::CreateOcean(Collection, FlatNormal);   // water and textured ground (WP-UE-11c)
 	bOk &= KspSurfaceMaterials::CreateGround(Collection, FlatNormal);
+	UTexture2D* WhiteLinear = MakeDefaultTexture(TEXT("T_KspWhiteLinear"), FColor(255, 255, 255, 255), false);
+	bOk &= SaveAsset(WhiteLinear);
+	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, false);   // trees, grass and rocks (WP-UE-11d)
+	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, true);
 	bOk &= KspParticleMaterials::Create(White);   // plumes (WP-UE-16b)
 	return bOk ? 0 : 1;
 }

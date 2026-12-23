@@ -23,7 +23,15 @@ void SetRotation(PartTransform& t, const Quaternionf& q) {
 }  // namespace
 
 Vector3f GizmoHost::localPosition() const { return parent != nullptr ? parent->InverseTransformPoint(transform->position) : transform->position; }
-void GizmoHost::set_localPosition(const Vector3f& v) const { transform->position = parent != nullptr ? parent->TransformPoint(v) : v; }
+void GizmoHost::set_localPosition(const Vector3f& v) const { set_position(parent != nullptr ? parent->TransformPoint(v) : v); }
+void GizmoHost::set_position(const Vector3f& v) const {
+    if (part != nullptr) EditorLogic::SetPosition(*part, v);
+    else transform->position = v;
+}
+void GizmoHost::set_rotation(const Quaternionf& q) const {
+    if (part != nullptr) EditorLogic::SetRotation(*part, q);
+    else SetRotation(*transform, q);
+}
 
 // ---- GizmoOffset --------------------------------------------------------------------------------------------------------------------------
 
@@ -93,7 +101,7 @@ void GizmoOffset::SnapToGrid() {
     } else {
         const Vector3f localPosition = host.parent != nullptr ? host.transform->position - host.parent->position : host.transform->position;
         const Vector3f localPosition2(round(localPosition.x), round(localPosition.y), round(localPosition.z));
-        host.transform->position = host.parent != nullptr ? localPosition2 + host.parent->position : localPosition2;
+        host.set_position(host.parent != nullptr ? localPosition2 + host.parent->position : localPosition2);
         transform.position = host.transform->position;
     }
 }
@@ -161,7 +169,7 @@ void GizmoRotate::SnapToGrid() {
     const float snap = SnapDegrees();
     auto round = [&](float v) { return Mathf::Round(f32store(static_cast<double>(v) / static_cast<double>(snap))) * snap; };
     const Vector3f euler(round(eulerAngles.x), round(eulerAngles.y), round(eulerAngles.z));
-    SetRotation(*host.transform, UnityNative::Euler(euler));
+    host.set_rotation(UnityNative::Euler(euler));
 }
 
 }  // namespace ksp::EditorGizmos

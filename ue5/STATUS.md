@@ -244,11 +244,87 @@ down: 0.145 (50 km), 0.112 (90), 0.104 (110), 0.101 (140), 0.101 (170). `KspUe5.
 
 Open:
 
-- Trees and rocks (scatter). The placement is in core and bit-exact; the meshes, the ABI and the drawing are missing.
+- Trees and rocks: see "Terrain scatter (WP-UE-11d)" below.
 - Eve's and Laythe's water (`PQSMod_RemoveQuadMap` is not ported) and the ground materials of all bodies but Kerbin.
 - Craft shadows on the water, the view from under water (`_oceanFogDistance`), the space centre's grass still has its stand-in material.
 - The views at 2 and 10 km use the quads of a craft on the pad, so the 10 km picture shows their outer edge. A real flight at that height
   was not looked at. The descent from 100 km with frame-time limits is not done, and the frame time of the new materials was not measured.
+
+## Terrain scatter (WP-UE-11d, 2026-12-23)
+
+Trees, grass, cacti and rocks stand on the ground where core's `PQSLandControl` puts them. **They are off by default, because KSP's own
+setting is** (`PLANET_SCATTER` False). `fly.ps1 -Scatter 0.5`, `-KspScatter=0.5` or the cvar `ksp.Scatter` (0 off, up to 1 = density; -1, the
+default, follows the setting) turns them on. The value counts from the next flight scene, as in KSP.
+
+- **Facade**: `FKspSim::Scatter()`, `ScatterAdded()`, `ScatterRemoved()` (C ABI `kspcore_scatter`, see `core/STATUS.md` "WP-UE-11d").
+- **`UKspScatterView`**: one instanced static mesh component per kind, changed only when core's lists change, below one actor for the
+  body's frame, hidden together with the terrain. A component moves when a quad comes in more than 5 km away (instances are floats).
+- **`M_KspScatter`, `M_KspScatterCutout`** (leaves): the game's colour rules, the haze of the ground below, the scene's ambient light.
+- `KspSurfaceMaterials::CreateScatter` fills them from `GameAssets/pqs/scatter.json`.
+
+Set-up on each PC (game data, gitignored): `Tools/extract_scatter.py`, see `Tools/README.md`. Without its output there is no scatter.
+
+Gate `KspUe5.Scatter.Views` (needs a renderer and the extraction, otherwise it skips), five places, density 0.5:
+
+| place | scatter quads | instances | difference to core's lists | on the diagonal that is not drawn |
+|---|---|---|---|---|
+| grassland, 15 S 100 E | 65 | 12,948 grass | 0.0000 cm, 0 degrees | 1,082 of 3,238 measured |
+| pines, 40.37 N 119.59 W | 227 | 450 pines, 23,605 grass | 0.0000 cm, 0 degrees | 2,056 of 6,097 |
+| cacti, 0.37 N 139.59 W | 69 | 362 cacti | 0.0000 cm, 0 degrees | 55 of 138 |
+| wood, 39.63 S 60.41 E | 385 | 14,400 trees, 29,077 grass | 0.0000 cm, 0 degrees | 3,659 of 10,944 |
+| Mun, 5 N 30 E | 104 | 2,080 rocks | 0.0000 cm, 0 degrees | 181 of 520 |
+
+**A third of the scatter does not stand on the drawn ground, by KSP's own rule.** `CreateScatterMesh` (PQSLandControl.cs:452-459) puts an
+instance on a line between two neighbouring vertices, a third of the time across the cell, while the triangles are cut along the other
+diagonal (PQS.cs:1646-1651). Such an instance hangs above or sinks into a bent cell: 0.2 to 0.6 m on average over all instances, at worst
+26.5 m (one instance of the wood). This was derived from the C# and measured here; it was not compared with the running game. The test
+asserts that every measured instance (each fourth) is within 1 cm of a line of the rule (found: at most 0.010 cm) and that each has ground
+below it. Of the instances on the two other lines all but 0 to 78 per place are within 1 cm of the drawn triangle; the exceptions are
+probably rims stitched to a coarser neighbour, which was not checked one by one.
+
+The test also checks: instance counts per kind, shadow casting by the table's flag, materials without compile errors, that the nearest
+object changes the picture where it stands (if it is 4 pixels or larger), hidden in the map view, Kerbin's kinds again after the Mun,
+the same number of components, meshes, materials and textures after a reload, and nothing drawn with the setting off.
+
+Cost: a picture of 1280 x 720 with its pixels read back takes 13 to 22 ms. Scatter adds to that (medians of 40 pictures in turns, four
+runs): grassland 0.4 to 1.1 ms, pines 0.3 to 0.6, cacti 0.0 to 0.5, wood 0.7 to 1.5, Mun 0.0 to 0.4. Adding and removing instances takes 0.11
+to 0.16 ms per scatter quad on the game thread, up to 55 ms in the frame in which a scene starts. The frame time of a flight in `-game` was
+not measured.
+
+Memory, the wood, one process with scatter and one without (committed): from the start of the process to the loaded scene +4,555 MB in both,
+over the next 1,500 frames -2 MB in both. The scatter's own share is below what the runs differ by (about 40 MB). There is one mesh, one
+material and one component per kind; per scatter quad only the transforms are kept.
+
+A test that loads many scenes grew by 1.4 GB per scene, with and without scatter, and reached 26 GB. A test holds the engine's loop, so no
+render frame ends, and D3D12 gives freed memory back only at the end of a frame (`RHIEndFrame`, after 20 frames without use). A flight in the
+game ends frames all the time. `FKspTestWorld` now does it for every test: one render frame per `Tick`, and a garbage collection and 25
+frames when the world closes (`EndRenderFrames`). `KspUe5.Scatter.Views` also calls it before every scene and stays at 7.9 GB (7,899 and
+7,886 MB with scatter, 7,887 MB without).
+
+Highest private memory of the test process over the whole suite, sampled every 2 s: **30.3 GB before (41 tests), 17.3 GB after (47 tests;
+17.1 GB in the run before)**. Two tests reach more than 10.2 GB: `KspUe5.Shell.SceneFlow` (17.3) and `KspUe5.Ocean.Views` (15.1). Both load
+one scene after the other in the same world. After each of them the process is back at 6 to 9 GB. What they hold at the peak was not looked at.
+
+Whole suite with a renderer and the game copy, `origin/main` up to #98 and #90 merged: 47 tests, 47 pass. In the pictures the craft is drawn as
+blue outlines, because tests use the committed config mirror, which has no part models.
+
+`KspShell` is compiled without joined source files (`bUseUnity = false`). With the files of this package the module reached 32 sources, from
+which on UnrealBuildTool joins them, and helpers of the same name in several files then collide.
+
+Judged by eye only, from pictures at 2, 30 and 300 m (`Saved/ksp/scatter/shots`), not against captures of the game: the leaves are cut out,
+trunks and grass meet the ground near the camera, distant trees fade into the haze with the ground.
+
+Approximations:
+
+- Haze: all kinds use the ground's. In the game "Aerial Cutout" has a fog colour and density of its own and the other shaders have none.
+- "Diffuse Wrapped": half of the light goes to the engine with its shadows, the rest is given out by the material.
+- `recieveShadows` false is not honoured (Unreal has no such switch per component). KSP's default settings make it true for every kind.
+- The shaded side is nearly black, on the ground as well: the scene's ambient is 0.1 against 3.2 of the Sun. KSP's own ambient light is not
+  wired to it.
+
+Open:
+
+- No capture of the game covers scatter. No boulders of Kerbin were found in a 10 x 20 degree grid of its land.
 
 ## Input device (WP-UE-08, 2026-11-18)
 
@@ -899,7 +975,7 @@ Assumptions about Unity (none of it is in the decompile):
 - ClampVelocity removes the share `dampen` of the excess per 1/30 s; gravity is 9.81 m/s^2 times the modifier.
 - Rate emission is spread over the frame along the emitter's movement; InheritVelocity is applied once, at birth, for world systems.
 - All renderers are billboards with max particle size 0.5 of the view; sheet rows count from the top.
-- Shaders are stand-ins: 2 x vertex colour x `_TintColor` x texture in gamma space, added or alpha-blended; the soft additive blend (One OneMinusSrcColor) is a premultiplied composite with the colour's largest channel. `KSP/Particles/*` are guessed from their names; `Particles/Standard Unlit` uses `_Color` without the factor two.
+- Shaders, in gamma space. `KSP/Particles/Additive` and `Alpha Blended` (read from the game's shaders): 2 x vertex colour x `_TintColor` x texture. `KSP/Particles/Additive (Soft)` (read from the game's shader): texture x vertex colour, times its own alpha, times the tint's rgb, with no factor two and without the tint's alpha; its blend One OneMinusSrcColor is approximated by a premultiplied composite with the colour's largest channel. `Legacy Shaders/Particles/Additive (Soft)` (CloudParticle): the same without a tint (read from Unity's built-in shader in the game's `Resources/unity_builtin_extra`: it has no `_TintColor` property). `Particles/Standard Unlit` uses `_Color` without the factor two (assumed). The first version applied 2 x tint (with its alpha) to the soft shaders too, about 4 times too bright for Smoke5.
 - A gamma value of 1 is 10/pi of scene radiance (a white surface under the sun).
 - Light: the prefab's colour and range, core's `enabled` and `intensity`; Unity's intensity 1 = the sun's 10 lux here; no inverse-square falloff, exponent 8.
 - Physics moves particles with the floating origin as `FloatingOrigin.setOffset` does (FloatingOrigin.cs:181-288). Ported as written: a system that FXPrefab registered and that also sits in a part's fx group is shifted twice per frame shift (lines 219-275), so it drifts by one extra shift against the body.
@@ -929,6 +1005,8 @@ Taken before the merge of #93 (water, ground, haze), without a game copy, so par
 - `wpue16d_12km.png`: core engine only, orange flame down. A faint smoke trail can be made out lower left.
 - `wpue16d_poodle_vacuum.png`: 157 km, two short blue-white flames under the Poodle, no smoke.
 - `wpue16d_ariane5.png`: the core flame is there. **The two side boosters show no flame**: their flame and sparks are `MODEL_MULTI_PARTICLE` effects of `.mu` models, which need the game copy. Their smoke prefab (`fx_smokeTrail_veryLarge`) is simulated (a temporary log showed about 400 particles per booster, size 24 m, mean alpha 0.17, mean offset about 175 m below the emitter) but does not show in the picture; most likely it is behind the navball and toolbar. Not verified by eye.
+
+With the real part models (2026-12-23, after the soft additive fix; pictures kept outside git): the Ariane 5 at 14.8 km has an orange flame under the core engine and a white plume under each side booster, attached at the nozzles; most of the trails is behind the navball, and no difference from the flight before the fix can be seen there. `KspUe5.Effects -Render` 5 of 5. The soft materials are used by `fx_smokeTrail_veryLarge` and `fx_smokeTrail_aeroSpike` (Smoke5), `fx_exhaustFlame_white` and `fx_exhaustFlame_yellow_medium` (fireball_soft) and `fx_gasBurst_white` (CloudParticle); their new colour was not compared by eye or with the game. `-ShotFrame` values in the first seconds can all come out late with the real parts: a shot waits until Unreal has compiled the new materials' shaders, while the simulation goes on one frame per tick (`RunFrame`; core caps a frame at `PHYSICS_FRAME_DT_LIMIT`, so a slow load skips no flight time).
 
 Open: the smoke trails are faint to invisible in every picture (for the light trail, core's alpha times the prefab's `_TintColor` is about 0.06 per particle); not compared with the game.
 

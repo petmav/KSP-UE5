@@ -7,6 +7,8 @@
 #include "capi_internal.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/save/save_environment.hpp"
+#include "ksp/ui/map_view_filter.hpp"
 #include "ksp/ui/hud_host.hpp"
 #include "kspcore/kspcore_view.h"
 
@@ -69,6 +71,52 @@ void Copy4(float* out, const ksp::Quaternionf& q) {
     out[3] = q.w;
 }
 
+void FillStaging(Cache& c, const ksp::ui::StagingState& state) {
+    c.stagingData = state;
+    for (const ksp::ui::StagingStageState& s : c.stagingData.stages) {
+        kspcore_staging_stage o{};
+        o.struct_size = sizeof o;
+        o.inverse_stage = s.inverseStage;
+        o.first_icon = static_cast<uint32_t>(c.icons.size());
+        o.icon_count = static_cast<uint32_t>(s.icons.size());
+        o.has_delta_v = s.hasDeltaV ? 1 : 0;
+        o.dv_vac = s.dvVac;
+        o.dv_asl = s.dvAsl;
+        o.dv_actual = s.dvActual;
+        o.twr_vac = s.twrVac;
+        o.twr_asl = s.twrAsl;
+        o.twr_actual = s.twrActual;
+        o.start_mass = s.startMass;
+        o.end_mass = s.endMass;
+        o.burn_time = s.burnTime;
+        c.stages.push_back(o);
+        for (const ksp::ui::StagingIconState& i : s.icons) {
+            kspcore_staging_icon k{};
+            k.struct_size = sizeof k;
+            k.part_id = i.partId;
+            k.icon = i.icon.c_str();
+            k.inverse_stage = i.inverseStage;
+            k.group_lead_id = i.groupLeadId;
+            k.grouped_count = i.groupedCount;
+            k.grouped = i.grouped ? 1 : 0;
+            k.expanded = i.expanded ? 1 : 0;
+            k.active = i.active ? 1 : 0;
+            c.icons.push_back(k);
+        }
+    }
+    c.staging.valid = c.stagingData.valid ? 1 : 0;
+    c.staging.current_stage = c.stagingData.currentStage;
+    c.staging.stage_count = static_cast<uint32_t>(c.stages.size());
+    c.staging.stages = c.stages.empty() ? nullptr : c.stages.data();
+    c.staging.icon_count = static_cast<uint32_t>(c.icons.size());
+    c.staging.icons = c.icons.empty() ? nullptr : c.icons.data();
+    c.staging.delta_v_ready = c.stagingData.deltaVReady ? 1 : 0;
+    c.staging.total_dv_vac = c.stagingData.totalDvVac;
+    c.staging.total_dv_asl = c.stagingData.totalDvAsl;
+    c.staging.total_dv_actual = c.stagingData.totalDvActual;
+    c.staging.total_burn_time = c.stagingData.totalBurnTime;
+}
+
 void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
     c.navball = kspcore_navball_view{};
     c.navball.struct_size = sizeof c.navball;
@@ -112,7 +160,10 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
         o.text = c.messageText.back().c_str();
         c.messages.push_back(o);
     }
-    if (!h.valid) return;
+    if (!h.valid) {
+        FillStaging(c, h.staging);  // the editor's staging stack (WP-41a)
+        return;
+    }
 
     const ksp::ui::FlightHudView& f = h.flight;
     kspcore_navball_view& n = c.navball;
@@ -168,49 +219,7 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
     r.vertical_speed = f.verticalSpeed.gaugeValue;
     r.sink_rate_led = f.verticalSpeed.sinkRateLEDOn ? 1 : 0;
 
-    c.stagingData = h.staging;
-    for (const ksp::ui::StagingStageState& s : c.stagingData.stages) {
-        kspcore_staging_stage o{};
-        o.struct_size = sizeof o;
-        o.inverse_stage = s.inverseStage;
-        o.first_icon = static_cast<uint32_t>(c.icons.size());
-        o.icon_count = static_cast<uint32_t>(s.icons.size());
-        o.has_delta_v = s.hasDeltaV ? 1 : 0;
-        o.dv_vac = s.dvVac;
-        o.dv_asl = s.dvAsl;
-        o.dv_actual = s.dvActual;
-        o.twr_vac = s.twrVac;
-        o.twr_asl = s.twrAsl;
-        o.twr_actual = s.twrActual;
-        o.start_mass = s.startMass;
-        o.end_mass = s.endMass;
-        o.burn_time = s.burnTime;
-        c.stages.push_back(o);
-        for (const ksp::ui::StagingIconState& i : s.icons) {
-            kspcore_staging_icon k{};
-            k.struct_size = sizeof k;
-            k.part_id = i.partId;
-            k.icon = i.icon.c_str();
-            k.inverse_stage = i.inverseStage;
-            k.group_lead_id = i.groupLeadId;
-            k.grouped_count = i.groupedCount;
-            k.grouped = i.grouped ? 1 : 0;
-            k.expanded = i.expanded ? 1 : 0;
-            k.active = i.active ? 1 : 0;
-            c.icons.push_back(k);
-        }
-    }
-    c.staging.valid = c.stagingData.valid ? 1 : 0;
-    c.staging.current_stage = c.stagingData.currentStage;
-    c.staging.stage_count = static_cast<uint32_t>(c.stages.size());
-    c.staging.stages = c.stages.empty() ? nullptr : c.stages.data();
-    c.staging.icon_count = static_cast<uint32_t>(c.icons.size());
-    c.staging.icons = c.icons.empty() ? nullptr : c.icons.data();
-    c.staging.delta_v_ready = c.stagingData.deltaVReady ? 1 : 0;
-    c.staging.total_dv_vac = c.stagingData.totalDvVac;
-    c.staging.total_dv_asl = c.stagingData.totalDvAsl;
-    c.staging.total_dv_actual = c.stagingData.totalDvActual;
-    c.staging.total_burn_time = c.stagingData.totalBurnTime;
+    FillStaging(c, h.staging);
 
     c.flight.valid = 1;
     c.flight.throttle = h.status.throttle;
@@ -289,6 +298,7 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
         o.struct_size = sizeof o;
         o.vessel_id = l.vesselId;
         o.body_id = l.bodyId;
+        o.vessel_type = l.vesselType;
         o.reference_body_id = l.referenceBodyId;
         o.point_count = static_cast<uint32_t>(l.sampleE.size());
         o.points = l.points.data();
@@ -427,6 +437,14 @@ const kspcore_target_view* kspcore_view_target(const kspcore_sim* sim) {
     return Guard("kspcore_view_target", static_cast<const kspcore_target_view*>(nullptr), [&]() -> const kspcore_target_view* {
         const Cache* c = Read(sim, "kspcore_view_target");
         return c != nullptr ? &c->target : nullptr;
+    });
+}
+
+int32_t kspcore_view_map_filter_count(const kspcore_sim* sim, int32_t filter_bit) {
+    return Guard("kspcore_view_map_filter_count", 0, [&]() -> int32_t {
+        if (Read(sim, "kspcore_view_map_filter_count") == nullptr) return 0;
+        const bool serenity = ksp::SaveEnvironment::Current().IsExpansionInstalled("Serenity");
+        return ksp::ui::CountForFilter(filter_bit, serenity);
     });
 }
 

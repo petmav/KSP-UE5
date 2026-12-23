@@ -119,7 +119,7 @@ public:
     void OnCenterOfLiftQuery(CenterOfLiftQuery& qry, const LiftingSurfaceFrame& frame, double speedOfSound,
                              const Vector3f& colWorldFromBase);
     aero::LiftingSurfaceParams Params() const;
-    // Unset: OnCenterOfLiftQuery(qry) uses the identity frame and Kerbin-less speed of sound 0 (no query in that case)
+    // Unset: OnCenterOfLiftQuery(qry) has no speed of sound: no query in that case
     struct Hooks {
         std::function<double(double staticPressure, double density)> speedOfSound;  // FlightGlobals body GetSpeedOfSound
     };
