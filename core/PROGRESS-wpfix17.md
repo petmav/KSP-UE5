@@ -8,5 +8,6 @@ Branch `wpfix17`, worktree `D:/Projects/wt-wpfix17`, built on wpfix15 (PR #125).
 - [x] Found on the way: a landed vessel that leaves the rails before the one it stands in fell through that one's floor (`ContactHost`, the placement ray).
 - [x] A telescopic ladder that is in cannot be climbed: `capi.retracted_ladder` (red before).
 - [x] The game's own bays, by hand: `tools/wpfix17/bays_by_hand.c`; table in STATUS.md.
-- [ ] Cost: `tools/perf/frame_bench.py --rest / --toggle`.
+- [x] Cost: `tools/perf/frame_bench.py --rest / --toggle`; nothing at rest, +0.09 ms a frame while a bay moves.
+- [x] A rover on the game's own ramp: carried down and up, at most 0.50 m/s.
 - [ ] Gates, PR.
