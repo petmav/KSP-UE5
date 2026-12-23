@@ -11391,3 +11391,28 @@ Not checked: the control point part with its pilot in a hosted flight (unit-test
 file in the hosted test (the extractor ran on the vanilla install and wrote 8 stations), nothing in Unreal.
 
 Overlap: WP-FIX-14 changes `RnDStream`/`createCommsStream` in `career_host.cpp`; this branch adds hooks beside them and leaves those lines.
+
+## WP-39d: real ground stations, control points, missions (branch `wp39d`, from `wp39c` with `int15` merged)
+
+- The game's ground stations in a hosted game: `capi.commnet_real` (`tools/wp39d/commnet_real.py`) loads
+  `<KSP_EXTRACTION_ROOT>/commnet/commnet_stations.cfg` and is skipped without it (CI). The reference recomputes every station sight from
+  the sampled positions. Local run: 7 stations in the network, 36 samples, 246 sights judged (185 linked, 61 cut, 6 too close to a
+  horizon to judge), 0 wrong. The reference takes a station's height from the game's line ends and only bounds it (-100 m to +8 km of the
+  sea-level radius), and allows 1.5 km along the surface.
+- One place for the shell to load the file from: `ue5/GameAssets/commnet/commnet_stations.cfg` (installed in the main checkout; the
+  extractor's default `--out`; documented in `kspcore_commnet.h`).
+- Without station data: `kspcore_commnet_available` returns 0 (needs no game), so the difficulty screen can show the switch as
+  unavailable. The network then never runs, also in a loaded game that has it on, and science transmission is as without a network
+  (WP-39c ran a network of vessels only for such a save, which cut every probe off).
+- Control point part, hosted (`capi.commnet_crew`; Orbiter 1A behind the Mun beside a probe, WP-32b's synthetic hatch and kerbals): one
+  pilot aboard: probe not connected, level 1 (0 with signal required); two pilots (Bill Kerman made a pilot in the save): connected, not
+  home, level 3; one pilot gone outside: not connected, level 1.
+- Missions (`capi.mission`, third part): a mission with CommNet on runs the network with its stations, one with it off does not, and
+  without station data it does not either.
+
+Stations in launch-site prefabs: the extractor reads one such component (`MobileLaunchPad`), with its antenna power and node offset, but
+the prefab has no parent body or city in the files the extractor reads, so it has no place of its own. Placing it needs the launch site
+that creates the prefab and where that site puts it; the hosted game creates none. The host skips the entry.
+
+`progress.csv`, WP-39: 0.98 (was 0.95 because no hosted game ran the network). Open: the prefab station above, the control locks and
+command refusal live in the host and not on `Vessel`'s own path, and nothing has been seen in Unreal.
