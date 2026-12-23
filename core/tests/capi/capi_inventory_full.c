@@ -529,8 +529,8 @@ static void retrieve(void) {
     frames(600); /* the retraction, after which the placed vessel is gone */
 }
 
-/* `who` outside and on the ground, its own parts left in the pod, `lamps` of the pod's in its first slot and the kits of the pod in its
- * second; KSPCORE_INVENTORY_MODIFIER in `how` takes the whole stack */
+/* `who` outside and on the ground, its own parts left in the pod, `lamps` of the pod's (KSPCORE_INVENTORY_MODIFIER: the whole stack) in
+ * its first slot and, with `kits_along`, the pod's repair kits in its second. The order keeps the kerbal within its packed volume. */
 static uint32_t outfit(const char* who, uint32_t how, int kits_along) {
     uint32_t pod = part_named(pod_name), kerbal, self;
     kerbal = leave(pod, who);
@@ -538,21 +538,19 @@ static uint32_t outfit(const char* who, uint32_t how, int kits_along) {
     self = kerbal_container("");
     CHECK(self != 0);
     CHECK(kspcore_inventory_pick(sim, self, "", 0, 0) == 1);
-    CHECK(kspcore_inventory_put(sim, pod, "", 0, 0) == 1);
-    CHECK(kspcore_inventory_pick(sim, pod, "", 1, how) == 1);
-    record("lamps", kspcore_inventory_put(sim, self, "", 0, 0));
-    /* the jetpack takes the place the lamps left, or swaps with the lamp left there, which then goes to the kits' old slot */
-    CHECK(kspcore_inventory_pick(sim, self, "", 1, 0) == 1);
-    if (how != 0) {
-        CHECK(kspcore_inventory_put(sim, pod, "", 1, 0) == 1);
-    } else {
-        CHECK(kspcore_inventory_put(sim, pod, "", 1, 0) == 2);
-        CHECK(kspcore_inventory_return(sim) == 1);
-    }
+    CHECK(kspcore_inventory_put(sim, pod, "", 0, 0) == 1); /* the parachute */
     if (kits_along) {
         CHECK(kspcore_inventory_pick(sim, pod, "", 2, KSPCORE_INVENTORY_MODIFIER) == 1);
-        record("kits", kspcore_inventory_put(sim, self, "", 1, 0));
+        record("kits", kspcore_inventory_put(sim, self, "", 0, 0));
     }
+    CHECK(kspcore_inventory_pick(sim, self, "", 1, 0) == 1);
+    CHECK(kspcore_inventory_put(sim, pod, "", 2, 0) == 1); /* the jetpack */
+    if (kits_along) {
+        CHECK(kspcore_inventory_pick(sim, self, "", 0, KSPCORE_INVENTORY_MODIFIER) == 1);
+        CHECK(kspcore_inventory_put(sim, self, "", 1, 0) == 1);
+    }
+    CHECK(kspcore_inventory_pick(sim, pod, "", 1, how) == 1);
+    record("lamps", kspcore_inventory_put(sim, self, "", 0, 0));
     until("Ladder (Idle)", 0, kerbal, 100);
     until("Ladder (End Reached)", KEY_S, kerbal, 3000);
     tap(32);

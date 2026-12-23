@@ -129,7 +129,7 @@ def expected_stack(root):
 def expected_refused(root):
     """A retrieval pressed after the last free slot was taken does nothing: the lamp stays out."""
     kit = "evaRepairKit"
-    out = expected_vab(root) + ["call\tlamps\t1\t0", "call\tkits\t1\t0"]
+    out = expected_vab(root) + ["call\tkits\t1\t0", "call\tlamps\t1\t0"]
     state_records(out, "placed", 1, ("-", 0), (kit, 2))
     state_records(out, "full", 1, (kit, 1), (kit, 1))
     return out
