@@ -382,7 +382,7 @@ class NavBall : public InternalModule {
         const PatchedConicSolver* solver = active->patchedConicSolver;
         if (solver != nullptr && !solver->maneuverNodes.empty()) {
             Vector3f direction = solver->maneuverNodes[0]->GetBurnVector(active->orbitDriver->orbit.get()).ToVector3f();
-            direction.Normalize();
+            direction = direction.normalized();  // Vector3.Normalize
             if (markers[ProgradeDeltaV].node != nullptr) {
                 vec(ProgradeDeltaV, direction, true);
                 SetActive(markers[ProgradeWaypoint], false);
