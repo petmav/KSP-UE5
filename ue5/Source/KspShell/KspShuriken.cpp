@@ -500,6 +500,11 @@ namespace
 			Read(TEXT("_Color"), Color);
 			Out.Tint = Color * 0.5f;
 		}
+		// Unity's built-in soft additive shader has no tint: the _TintColor a material stores for it does nothing
+		if (Out.Shader.StartsWith(TEXT("Legacy Shaders/Particles/Additive (Soft)")))
+		{
+			Out.Tint = FLinearColor::White;
+		}
 		const FObject Main = Child(Child(Root, TEXT("textures")), TEXT("_MainTex"));
 		Out.Texture = Text(Main, TEXT("texture"));
 		const TArray<TSharedPtr<FJsonValue>>* Pair = nullptr;
