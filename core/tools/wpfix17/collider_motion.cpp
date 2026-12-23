@@ -115,7 +115,7 @@ int main(int argc, char** argv) {
                     at = comma + 1;
                 }
             }
-            for (const ConfigNode& c : n.nodes()) self(c, where + "." + c.name, self);
+            for (const auto& c : n.nodes()) self(*c, where + "." + c->name, self);
         };
         if (up->partConfig)
             for (const ConfigNode* m : up->partConfig->GetNodes("MODULE")) collect(*m, m->GetValue("name").value_or("?"), collect);
