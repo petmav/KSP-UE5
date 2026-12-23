@@ -65,6 +65,7 @@ public:
     static size_t LiveCount() { return live().size(); }
     // True while the registry still owns `b` (an object released by FlushDestroyed reads as Unity null; never dereference it then).
     static bool IsLive(const SerenityBehaviour* b);
+    static std::shared_ptr<SerenityBehaviour> Find(const SerenityBehaviour* b);  // null when it is not live
 
 private:
     static std::vector<std::shared_ptr<SerenityBehaviour>>& live();

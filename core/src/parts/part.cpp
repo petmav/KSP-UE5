@@ -176,6 +176,8 @@ Part::~Part() {
     allParts.erase(std::remove(allParts.begin(), allParts.end(), this), allParts.end());
 }
 
+bool Part::IsLive(const Part* p) { return p != nullptr && std::find(allParts.begin(), allParts.end(), p) != allParts.end(); }
+
 // Part.cs:6284
 int Part::NewRequestID() {
     if (ResourceRequestID_ < INT32_MAX) ResourceRequestID_++;

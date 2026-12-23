@@ -22,6 +22,7 @@
 #include "ksp/modules/part_module.hpp"
 #include "ksp/modules/resource_processing.hpp"
 #include "ksp/science/science.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp {
 
@@ -199,7 +200,7 @@ private:
     Enumerator resetExperiment();                  // :981
     void dumpData();                               // :770
     void reviewData();                             // :913
-    void Start_(Enumerator e);
+    std::shared_ptr<Coroutine> Start_(Enumerator e);  // StartCoroutine: every routine of the module, nested ones too, ends with it
     bool subscribed_ = false;
 };
 
@@ -281,7 +282,7 @@ public:
     bool IsStorable(const ScienceData& item);                  // :237
     Enumerator ProcessData(std::shared_ptr<ScienceData> item, std::function<void(const std::shared_ptr<ScienceData>&)> onComplete = nullptr);  // :254
     void CleanModulesEvent();                                  // :275
-    Enumerator CleanUpVesselExperiments(Vessel* v);            // :280
+    Enumerator CleanUpVesselExperiments(VesselLink v);         // :280
     Enumerator CleanUpExperiment(ModuleScienceExperiment* exp);  // :303
     bool IsOperational();                                      // :372
     std::string GetInfo() override;                            // :381
