@@ -255,10 +255,10 @@ int main(int argc, char** argv) {
     for (i = 0; i < 2; ++i) {
         double before, fixed[3];
         if (i == 1) OK("/hackgravity 0.5");
-        OK("/setposition Kerbin 0 -160 20000 asl");
+        OK("/setposition Kerbin 0 -70 20000 asl");
         frames(3);
-        body_fixed(active()->root_position, fixed);
-        fprintf(facts, "position\t%.17g\t%.17g\t%.17g\t%.17g\t%.17g\t%.17g\n", 0.0, -160.0, 20000.0, fixed[0], fixed[1], fixed[2]);
+        body_fixed(active()->com, fixed);
+        fprintf(facts, "position\t%.17g\t%.17g\t%.17g\t%.17g\t%.17g\t%.17g\n", 0.0, -70.0, 20000.0, fixed[0], fixed[1], fixed[2]);
         frames(100);
         before = active()->vertical_speed;
         frames(50);

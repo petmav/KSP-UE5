@@ -17,6 +17,8 @@ import re
 import sys
 
 MU = {"Kerbin": 3.5316e12, "Mun": 6.5138398e10}  # the bodies' gravitational parameters (m^3/s^2)
+# below the body's inverse rotation altitude the world axes turn with the body (rad/s; Kerbin's orbit here is above its 100 km, Mun's below)
+FRAME_RATE = {"Kerbin": 0.0, "Mun": 2 * math.pi / 138984.376574476}
 KERBIN_RADIUS = 600000.0
 fails = []
 
@@ -102,8 +104,9 @@ def check_orbits(rows):
         rx, ry, rz = position(MU[body], sma, ecc, inc, lan, lpe, mna, epoch, ut)
         if name not in theta:
             # the rotating frame's angle: fitted once per orbit, about the polar axis only
-            theta[name] = math.atan2(pz, px) - math.atan2(rz, rx)
-        rx, rz = turn(rx, rz, theta[name])
+            theta[name] = (math.atan2(pz, px) - math.atan2(rz, rx), ut)
+        angle, since = theta[name]
+        rx, rz = turn(rx, rz, angle - FRAME_RATE[body] * (ut - since))
         d = math.dist((px, py, pz), (rx, ry, rz)) / math.sqrt(rx * rx + ry * ry + rz * rz)
         worst, count = max(worst, d), count + 1
     print(f"orbits: {count} positions, max relative {worst:.3g}")
@@ -115,7 +118,7 @@ def check_orbits(rows):
 
 def check_mass(lines, game_root, craft):
     data = pathlib.Path(game_root) / "GameData"
-    part_mass, density = {}, {}
+    part_mass, density, stock = {}, {}, {}
     for cfg in data.rglob("*.cfg"):
         text = cfg.read_text(encoding="utf-8-sig", errors="replace")
         if "PART" not in text and "RESOURCE_DEFINITION" not in text:
@@ -123,7 +126,9 @@ def check_mass(lines, game_root, craft):
         tree = parse(cfg)
         for p in nodes(tree, "PART"):
             if value(p, "name") and value(p, "mass"):
-                part_mass[value(p, "name").replace("_", ".")] = float(value(p, "mass"))
+                name = value(p, "name").replace("_", ".")
+                part_mass[name] = float(value(p, "mass"))
+                stock[name] = [(value(r, "name"), float(value(r, "amount"))) for r in nodes(p, "RESOURCE")]
         for r in nodes(tree, "RESOURCE_DEFINITION"):
             density[value(r, "name")] = float(value(r, "density"))
     total, count = 0.0, 0
@@ -131,8 +136,9 @@ def check_mass(lines, game_root, craft):
         name = value(p, "part").rsplit("_", 1)[0]
         total += part_mass[name]
         count += 1
-        for r in nodes(p, "RESOURCE"):
-            total += float(value(r, "amount")) * density[value(r, "name")]
+        saved = [(value(r, "name"), float(value(r, "amount"))) for r in nodes(p, "RESOURCE")]
+        for resource, amount in saved or stock[name]:
+            total += amount * density[resource]
     got = float(lines[0].split()[-2])
     print(f"mass: {count} parts, {total:.4f} t from the cfgs, {got} t shown")
     check(abs(got - total) < 0.01 and len(lines) == count + 2, f"vessel mass {got} against {total}, {len(lines) - 2} rows")
@@ -181,9 +187,9 @@ def check_career(folder, game_root):
     check(float(value(scenario(badass, "ResearchAndDevelopment"), "sci")) == 1337.0, "b4d455 science")
     check(float(value(scenario(badass, "Reputation"), "rep")) == 1000.0, "b4d455 reputation")
     crew = [k for k in deep(parse(folder / "cheated.sfs"), "KERBAL") if value(k, "type") == "Crew"]
-    xp = [float(value(k, "extraXP", "0")) for k in crew]
-    check(len(crew) > 0 and all(x >= 64.0 for x in xp), f"max experience: {xp}")
-    print(f"career crew: {len(crew)}, extraXP {xp}")
+    logs = [[v for _, v in log["values"] if v.startswith("Training5,")] for k in crew for log in nodes(k, "CAREER_LOG")]
+    check(len(crew) > 0 and len(logs) == len(crew) and all(len(x) == 1 for x in logs), f"max experience: {logs}")
+    print(f"career crew: {len(crew)}, career log {logs}")
 
 
 def main():
