@@ -10921,3 +10921,58 @@ Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `997c745
 left its simulation and the worker threads alive at the exit, against `kspcore_game.h`. It destroys the simulation now, which showed the fault of
 row 13 in every run; that fault cannot be the one of 03:53, because without `kspcore_sim_destroy` the scheduler still exists. With both changes the section
 passed 102 times (three at a time), exit included.
+
+## WP-FIX-15: the parts that get lost (branch `wpfix15`, from int12)
+
+Method: `capi_pad_reload <game_root> <data> <reduced models> <saves> <craft> report <site>` for every craft of `harness/inputs/Ships`, planes (SPH) on the runway and on
+the pad, the others on the pad; once on the test mirror and once on the unmodded KSP 1.12.5 install (read only; its file list with sizes and times was the same before and
+after the first runs). Saves and logs went to a scratch folder. Every row: `tools/wpfix15/sweep_results.tsv`. Numbers: parts after the spawn / after 10 s / after the
+quickload / after 10 s more. Of 86 crafts 35 (32 VAB, 3 SPH) use parts the install does not have (mods), so both refuse them.
+
+**Found and fixed: a part with an animation collided at the pose of its model file.** The host took the colliders from the `.mu` as it stands. The Mk3 cargo ramp's file pose
+is open: a craft saved with it closed was set on the open ramp, above its wheels, and fell onto them. `MuPartColliders::Posed` now takes the colliders of the part's live
+model (the pose its modules set) for a part with animations and a readable model (Vessel.cs:2589-2637 reads them where they are). Unit test
+`WP-FIX-15 a part with an animation collides at the pose set on its live model` (synthetic model; with the posed line removed it fails, `0 == Approx(-2)`). The host's use
+of it was checked only by the sweep on the install, because the mirror has no part models. Not done: a body takes the pose it finds when it is built; an animation played
+later (a cargo bay opened in flight) does not move the collider.
+
+With the install, before the fix -> after (the mirror's rows are unchanged by the fix):
+
+| craft | site | parts | before the fix | after the fix |
+|---|---|---|---|---|
+| Stearwing A300 | runway | 56 | 56/18/18/18 | 56/56/56/56 |
+| Mallard | runway | 38 | 38/37/37/37 | 38/38/38/38 |
+| Mallard | pad | 38 | 38/33/33/33 | 38/38/38/38 |
+| Stearwing A300 | pad | 56 | 56/37/37/14 | 56/13/13/13 (not better) |
+
+**Still losing parts** (all planes; every VAB craft keeps every part and stands, Super-Heavy Lander included: 0.10 deg, rest within 2 mm, so WP-FIX-13's ladder is a fault
+of the mirror's stand-in only):
+
+| craft | site | real models | mirror |
+|---|---|---|---|
+| Albatross 3 | runway | 83/80/80/15 | 83/70/70/70 |
+| Albatross 3 | pad | 83/23/23/23 | 83/83/83/9 |
+| FAR SkyEye | pad (runway: whole) | 155/94/94/30 | 155/154/154/70 |
+| Stearwing A300 | pad | 56/13/13/13 | 56/22/22/22 (runway 56/18/18/18) |
+
+**The joints that break at the spawn** (Albatross 3, runway, install). The craft settles onto its wheels at about 1.2 m/s while the suspension is still easing in: at tick 20
+the main wheels have 0.012 m of travel and 1.5 kN/m of spring, so they reach the travel stop (the hard limit row) and joints break (5-13 MN) with
+`IgnoreCollisionsFrames` = 40. No part collider touches anything in those ticks. What KSP does there: gravity eases in (VesselPrecalculate.cs:286-301, ported); Part.cs:3397
+skips the crash check; PartJoint.cs:399 only skips the decouple, PhysX has removed the joint all the same. No further protection was found in the C#. The difference left is
+the load itself: our rigid clusters turn a one-step stop into the joint's whole force, PhysX's joints give. That is our structural model (WP-20c), not a line to fix;
+it needs a capture of the game spawning this craft (wheel compression, joint breaks). Open. The pad cases were not diagnosed.
+
+**The loose part at about 1,040 m/s** (mirror with WP-FIX-13's ladder patch, Albatross 3, runway) is not a frame shift. A GearFree (0.015 t) whose joint broke stays in the
+vessel as its own body, as in KSP. When its wheel touches, its spring is computed from the whole vessel's mass (ModuleWheelSuspension.cs:319-320, :388; the clamp is
+5000 kN/m): 765 kN on 15 kg at the travel stop, which is 1,020 m/s in one step, and it then hits the runway. The port follows the C# there. Whether PhysX's wheel does the
+same to such a body is not verified; no change.
+
+**The hop of a PRELAUNCH craft on load** (Two-Stage Lander) is KSP's: Vessel.cs:2403 does not set `skipGroundPositioning` for a PRELAUNCH vessel
+(ShipConstruction.cs:377 launched it with `false`), so Vessel.cs:2418 calls `CheckGroundCollision`, which places it anew.
+
+Not run: Unreal (on hold). Nothing was compared with a running KSP. `progress.csv` is unchanged.
+
+Gates, own runs on `c12e4f74` (int12 with main `997c745c` merged), 2026-12-24, Windows, fresh `core/build`: build clean; ctest 123 of 123 (the tests that want a game
+install skip); unit binary in random order, seeds 11 and 27, 1257 of 1257 cases each; `capi.flight_slice` `2c4ae66445a41c81` and `capi.kerbalx_orbit`
+`1d5bfde53474dab6` unchanged; `pr_review.py` 0 failing checks; `g++ -fsyntax-only` in WSL clean on the three changed C++ files. No golden dataset or tolerance was
+added or changed.
