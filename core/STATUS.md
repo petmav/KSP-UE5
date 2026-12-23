@@ -10077,7 +10077,8 @@ Faults of this package that the real prefab showed, now fixed (none could be see
 
 "Default plays once" is a conclusion, not a reading of Unity's code: `setupAnimation` (KerbalAnimationManager.cs:189) writes the prefab's mode to the state, and with Loop a
 kerbal would repeat its landing for ever. In the run above it was applied to a converted copy of the first extraction, which did not have the raw modes; the
-tool writes them now (schema `ksp-ue5-eva/2`; a file of the first kind is refused with "extract it again"). The layer matrix of that copy was the stand-in's too.
+tool writes them now (schema `ksp-ue5-eva/2`; a file of the first kind is refused with "extract it again"). In that copy the layer matrix was the stand-in's, every
+collider was set to enabled and the ragdoll node of the helmet and jetpack colliders was guessed: a new extraction can still show differences there.
 
 A clip whose first key is not at 0 is a note now, not a missing value: `AnimationClip.length` counts from 0. The tool ends with status 0 then.
 
