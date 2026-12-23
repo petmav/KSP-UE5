@@ -222,7 +222,26 @@ lists counts and SHA-256s) and `testdata/logs/*.log`. Set env `KSP_GAMEDATA_ROOT
 
 ### CI speed (Windows)
 
-The Windows CI job (`run_tests.ps1 -Fresh -Ci`) uses ccache as the MSVC compiler launcher, restored/saved through `hendrikmuhs/ccache-action` (pinned). Objects embed their debug info (`/Z7`: `CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded`, set unconditionally in `CMakeLists.txt`, CMP0141 NEW through `cmake_minimum_required 3.28`), which is what lets ccache cache MSVC objects; no floating-point, `/O` or `/arch` flag changes. `-Ci` also sets `KSPCORE_BUILD_DEV_TOOLS=OFF` so `wp12_height_oracle` and `wp12_bench` (used by no ctest test) are not built. Local builds default to precompiled headers (`KSPCORE_PCH`, MSVC only: `src/pch.hpp` for kspcore, `tests/pch.hpp` for kspcore_tests, `test_main.cpp` excluded). ccache cannot cache `/Yu` compilations, so whenever a compiler launcher is set (`CMAKE_CXX_COMPILER_LAUNCHER`, also via the env var) `KSPCORE_PCH` defaults to OFF and Jolt's own PCH is disabled too (`cmake/ksp_jolt.cmake`). Linux presets are unaffected. Measurements: `PROGRESS-ciwin.md`.
+The Windows side of `.github/workflows/ci.yml` is six jobs:
+
+| jobs | what | check in `gh pr checks` |
+|---|---|---|
+| 3 x `windows-compile` | `run_tests.ps1 -Fresh -Ci -CompilePart K/3`: compile every third object file into ccache, link and test nothing; hand the cache on as a one-day artifact | `windows compile (K/3)` |
+| 2 x `windows-test` | `run_tests.ps1 -Fresh -Ci -BuildOnly` (the whole tree, from the three caches), then `-Ci -TestPart K/2` | `windows test (K/2)` |
+| `windows` | `tools/ci/win_split.py verify`: red unless all five jobs passed and every test ctest registers ran in one of the two parts | `windows` |
+
+The compile jobs only fill the cache. The test jobs build everything again, so an object that no compile job produced (a failed or lost part) is compiled there: the split cannot drop a file or a test. The test split is computed from `ctest --show-only=json-v1`, so a new test is picked up without a change to CI; tests that share a fixture stay in one part. `tools/ci/win_split.py` holds run times per test for the balance (a stale or missing number only makes a part slower).
+
+**Compiler cache.** ccache is the MSVC compiler launcher. Objects embed their debug info (`/Z7`: `CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded`, CMP0141 NEW through `cmake_minimum_required 3.28`), which is what lets ccache cache them. ccache cannot cache `/Yu`, so with a compiler launcher `KSPCORE_PCH` and Jolt's PCH are OFF (local builds without a launcher use `src/pch.hpp` / `tests/pch.hpp`). One full build is about 0.8 GB of cache. Before 2026-12-24 the limit was 1 GB with the old entries kept, so ccache evicted entries during the run that still needed them (15 to 58 % hits). Now the limit does not bind (6 GB), and before the cache is saved every entry the run did not use is removed (`ccache --evict-older-than`), because the repository's caches share 10 GB. It is saved before the tests run, so a failing test keeps it. A change to a widely included header really does rebuild most of the tree (8 of the 25 merges before this change would have rebuilt 48 to 61 % of the objects, 67 to 81 % of the compile time): that case is what the three compile jobs are for.
+
+**Linking.** CI sets `_LINK_=/DEBUG:NONE /INCREMENTAL:NO /OPT:NOREF /OPT:NOICF`: no PDB, no incremental linking. Code generation is unchanged (compiler flags, toolset and libraries are the same, no LTCG). `-Ci` also sets `KSPCORE_BUILD_DEV_TOOLS=OFF` (executables no test uses).
+
+A new commit on a pull request cancels the older run of that pull request (`concurrency`); runs on `main` are never cancelled.
+
+| run | `windows` wall time |
+|---|---|
+| one job (PR #113, 15 % cache hits) | 58 min |
+| split, empty cache | 24 min (compile 12 to 16.5, build and link 1.5, tests 3.5 to 4.5) |
 
 `-Ci` pins the compiler to toolset 14.44 (`vcvars64.bat -vcvars_ver=14.44`), the version used on the development machine. The runner
 image `windows-2025-vs2026` moved its default from MSVC 14.51.36231 (image 20261103.298, suite green) to 14.52.37025 (image

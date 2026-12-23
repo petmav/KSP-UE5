@@ -111,6 +111,7 @@ jobs:
         with:
           name: ccache-part-${{ matrix.part }}
           path: ccache-dir
+          overwrite: true   # a re-run of the jobs of one run replaces its files
           retention-days: 1
           if-no-files-found: error
 
@@ -184,6 +185,7 @@ jobs:
         with:
           name: windows-results-${{ matrix.part }}
           path: core/build/RelWithDebInfo/ci-results
+          overwrite: true   # a re-run of the jobs of one run replaces its files
           retention-days: 7
           if-no-files-found: error
 
