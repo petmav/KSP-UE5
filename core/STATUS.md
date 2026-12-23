@@ -10056,3 +10056,27 @@ Not done:
   comet screens.
 - For the Unreal shell (not run: Unreal is on hold): a console that calls `kspcore_console_execute`, the biome overlay, the middle
   click set position.
+
+Gate (Windows MSVC, `core/build` deleted first, built without debug files):
+
+| check | result |
+|---|---|
+| `ctest` | 87 of 87 |
+| unit binary, `--order-by=rand -rs=11` and `-rs=27` | 1,243 cases / 1,774,435 assertions each, all pass |
+| parity hash of `capi.flight_slice_twin` | unchanged, `2c4ae66445a41c81` |
+| part limits against `tools/wp58a/part_limits_reference.py` (from `Part.cs`) | 600 rows, 103 explode, 0 mismatches |
+| joints under a 10 MN load, cheat off / on | 60 breaks / 0 |
+| set orbit, Kerbin and Mun, against a two-body solution | 8 positions, max relative 4.2e-9 (the Mun's world axes turn with it) |
+| `/rendezvous` 200 m, `/setrendezvous` 120 m | 200.000 m, 120.000 m |
+| `/setposition` 20,000 m over the sea | lat / lon within 2e-4 deg, height 19,999.98 m |
+| `/hackgravity 0.5` | fall over 1 s: -9.1331 and -4.5615 m/s; difference 4.572, g/2 = 4.594 |
+| `/vesselmass` against the part cfgs | 153 parts, 218.1000 t, shown 218.1 |
+| no crash damage + unbreakable joints, fall of 300 m onto land | 9 of 9 parts; both off, 600 m: none left |
+| career cheats through save, main menu, load | funds 501,000, science 2,400, reputation 150, 63 tech nodes, facility level 1, 4 crew with `Training5` |
+| `pr_review.py`, WSL `g++ -fsyntax-only` over the changed files | 0 failing checks, clean |
+
+Test data: `core/tests/data/wp58a_part_limits.csv`, written by `core/tools/wp58a/part_limits_reference.py` (sha256
+`40f3142b268299020cbaf98a83dc45da0730e11c5a88a40ac2be5f30ad72374c`). The career part of `capi.debug` uses synthetic facility
+costs, reputation curves and crew names (the game data does not hold them). `/deltav`, `/thermal`, `/aero`, `/flightinfo`,
+`/fixparts`, `/waypoint`, `/ksc`, `/maxprogress` and the other stock commands are run but their figures are not checked against a
+reference.
