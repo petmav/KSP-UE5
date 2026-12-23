@@ -1917,7 +1917,7 @@ void GameHost::Impl::MakeDebugHost(GameHost* host) {
     d.switchVessel = [this](Vessel& v) {
         if (FlightGlobals::ForceSetActiveVessel(&v) && flight) flight->ExitMapView();
     };
-    d.flyVessel = [host](const std::string& saveName, int index) { return host->FlyVessel(saveName, "persistent", index); };
+    d.flyVessel = [host](const std::string& saveName, const Vessel& v) { return host->FlyVessel(saveName, v); };
     d.settings = [](bool save) {
         const std::string path = (fs::path(GameProcess::Config().savesDir).parent_path() / "settings.cfg").generic_string();
         return save ? SettingsSave(path) : SettingsLoad(path);
@@ -2753,6 +2753,27 @@ bool GameHost::ResumeFlight(const std::string& saveName, const std::string& file
     }
 }
 
+// the place of the vessel `pid` among the vessels of the save
+static int IndexInSave(const std::string& file, const std::string& saveName, const std::string& pid) {
+    const ConfigNode::NodePtr root = GamePersistence::LoadSFSFile(file, saveName);
+    if (root && root->HasNode("GAME") && root->GetNode("GAME")->HasNode("FLIGHTSTATE")) {
+        const std::vector<ConfigNode*> vessels = root->GetNode("GAME")->GetNode("FLIGHTSTATE")->GetNodes("VESSEL");
+        const auto it = std::find_if(vessels.begin(), vessels.end(), [&pid](const ConfigNode* v) { return v->GetValue("pid").value_or("") == pid; });
+        if (it != vessels.end()) return static_cast<int>(it - vessels.begin());
+    }
+    throw std::runtime_error("the vessel is not in " + saveName + "/" + file);
+}
+
+bool GameHost::FlyVessel(const std::string& saveName, const Vessel& vessel) {
+    try {
+        impl_->SaveBeforeLeaving();  // the vessel's place now, not in the save the scene began with
+        return FlyVessel(saveName, "persistent", IndexInSave("persistent", saveName, vessel.id.ToString()));
+    } catch (const std::exception& e) {
+        error_ = std::string("fly vessel: ") + e.what();
+        return false;
+    }
+}
+
 // KSCVesselMarkers.cs:68 / SpaceTracking.cs:589: FlightDriver.StartAndFocusVessel(file, index) (FlightDriver.cs:509)
 bool GameHost::FlyVessel(const std::string& saveName, const std::string& file, int vesselIndex) {
     try {
@@ -2771,12 +2792,7 @@ bool GameHost::FlyVessel(const std::string& saveName, const std::string& file, i
             if (impl_->flight && HighLogic::CurrentGame() != nullptr && FlightGlobals::ClearToSave() == ClearToSaveStatus::CLEAR)
                 GamePersistence::SaveGame(HighLogic::CurrentGame()->Updated(), "persistent", saveName, SaveMode::OVERWRITE);
             // the index counts the vessels as they were: one may be gone since (KSCVesselMarkers.cs:71 looks it up after the save)
-            if (const ConfigNode::NodePtr now = GamePersistence::LoadSFSFile(file, saveName); now && now->HasNode("GAME") && now->GetNode("GAME")->HasNode("FLIGHTSTATE")) {
-                const std::vector<ConfigNode*> vessels = now->GetNode("GAME")->GetNode("FLIGHTSTATE")->GetNodes("VESSEL");
-                const auto it = std::find_if(vessels.begin(), vessels.end(), [&pid](const ConfigNode* v) { return v->GetValue("pid").value_or("") == pid; });
-                if (it == vessels.end()) throw std::runtime_error("the vessel is gone from " + saveName + "/" + file);
-                index = static_cast<int>(it - vessels.begin());
-            }
+            index = IndexInSave(file, saveName, pid);
         }
         HighLogic::SaveFolder(saveName);
         impl_->saveFolder = saveName;
@@ -3210,7 +3226,7 @@ void GameHost::Impl::EnterEditor(int facility, int startup, const std::string& c
         tracking->Save("persistent", saveFolder);
     } else {
         career.Sync();
-        GamePersistence::SaveGame(*g, "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
+        GamePersistence::SaveGame(spaceCenter->Active() ? g->Updated() : *g, "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
     }
     if (startup == KSPCORE_EDITOR_START_FILE) {
         std::error_code ec;

@@ -25,15 +25,15 @@
 #define MUN_RADIUS 200000.0
 #define MUN_SOI 2429559.11656475 /* harness/golden/body_catalog/body_catalog.json */
 
-enum { LANDER, STATION, DEBRIS, LEAVER, FALLER, COPIES };
+enum { LANDER, FALLER, STATION, DEBRIS, LEAVER, COPIES };
 static const struct {
     const char *name, *type, *crew;
     unsigned id;
 } copies[COPIES] = {{"Mun Base Camp", "Lander", "Bill Kerman", 700001u},
+                    {"Faller", "Ship", "Bob Kerman", 700005u},
                     {"Quiet Station", "Station", NULL, 700002u},
                     {"Quiet Station Debris", "Debris", NULL, 700003u},
-                    {"Leaver", "Probe", NULL, 700004u},
-                    {"Faller", "Ship", "Bob Kerman", 700005u}};
+                    {"Leaver", "Probe", NULL, 700004u}};
 static uint32_t pad_id, rock_id;
 static double ut0;
 static const char* out_dir;
@@ -272,6 +272,243 @@ static void flag_contract(void) {
     CHECK(flags_for("Mun", 1) == 1);
 }
 
+/* the Mun has its flag; Minmus has had its landing */
+static void two_landings(kspcore_confignode* root) {
+    progress(root, "Mun", "FlagPlant", "completed");
+    progress(root, "Minmus", "Landing", "completedManned");
+}
+
+static void two_landings_crews_up(kspcore_confignode* root) {
+    static const int crewed[] = {LANDER, FALLER};
+    int i;
+    two_landings(root);
+    for (i = 0; i < 2; ++i) {
+        kspcore_confignode* v = vessel_node(root, (int32_t)copies[crewed[i]].id, NULL);
+        orbit(v, MUN, 300000.0 + 50000.0 * i, 0.1, 5.0, 0.0, 0.0, 1.0);
+        situation(v, "ORBITING", 0);
+    }
+}
+
+static void crew_counts(void) {
+    int mun;
+    puts("counts: the Mun has a flag and a crew, Minmus only its landing");
+    at_space_center(two_landings);
+    CHECK(flags_for("Minmus", 8) == 8);
+    puts("counts: the same with the crews in orbit");
+    at_space_center(two_landings_crews_up);
+    mun = flags_for("Mun", 8);
+    printf("  %d of 8 name the Mun\n", mun);
+    CHECK(mun > 0);
+}
+
+/* ---- the vessels -------------------------------------------------------------------------------------------------------------------- */
+
+static const char* listed(void) {
+    const char* text = NULL;
+    CHECK(kspcore_console_execute(sim, "/vessels", &text) == KSPCORE_CONSOLE_OK);
+    CHECK(text != NULL);
+    return text;
+}
+
+/* the vessels of FlightGlobals: lines "(index) name: situation" */
+static int craft_count(void) {
+    const char* p = listed();
+    int n = 0;
+    for (; p != NULL; p = strchr(p, '\n')) {
+        if (*p == '\n') ++p;
+        if (*p == '(') ++n;
+    }
+    return n;
+}
+
+static int is_listed(const char* name, const char* where) {
+    char want[160];
+    const char* p;
+    snprintf(want, sizeof want, ") %s: ", name);
+    p = strstr(listed(), want);
+    if (p == NULL) return 0;
+    p += strlen(want);
+    return where == NULL || strncmp(p, where, strlen(where)) == 0;
+}
+
+/* the values in which `now` differs from `was`, but those of `allowed` ("name" or "NODE/name", '\0' separated); prints them */
+static int differences(const kspcore_confignode* was, const kspcore_confignode* now, const char* path, const char* const* allowed) {
+    int i, k, n = 0;
+    if (kspcore_confignode_value_count(was) != kspcore_confignode_value_count(now) ||
+        kspcore_confignode_node_count(was) != kspcore_confignode_node_count(now)) {
+        printf("  %s: %d values, %d nodes; now %d, %d\n", path, kspcore_confignode_value_count(was), kspcore_confignode_node_count(was),
+               kspcore_confignode_value_count(now), kspcore_confignode_node_count(now));
+        return 1;
+    }
+    for (i = 0; i < kspcore_confignode_value_count(was); ++i) {
+        const char *name = kspcore_confignode_value_name(was, i), *a = kspcore_confignode_value_at(was, i), *b = kspcore_confignode_value_at(now, i);
+        char full[400];
+        if (strcmp(name, kspcore_confignode_value_name(now, i)) == 0 && strcmp(a, b) == 0) continue;
+        snprintf(full, sizeof full, "%s/%s", path, name);
+        for (k = 0; allowed[k] != NULL && strcmp(full, allowed[k]) != 0; ++k) {}
+        if (allowed[k] != NULL) continue;
+        printf("  %s: '%s', now '%s'\n", full, a, b);
+        ++n;
+    }
+    for (i = 0; i < kspcore_confignode_node_count(was); ++i) {
+        char full[300];
+        snprintf(full, sizeof full, "%s/%s", path, kspcore_confignode_name(kspcore_confignode_child_at(was, i)));
+        n += differences(kspcore_confignode_child_at(was, i), kspcore_confignode_child_at(now, i), full, allowed);
+    }
+    return n;
+}
+
+static void write_orbit(FILE* f, const char* what, const kspcore_confignode* v) {
+    static const char* const names[] = {"SMA", "ECC", "INC", "LPE", "LAN", "MNA", "EPH", "REF"};
+    const kspcore_confignode* o = child(v, "ORBIT", 0);
+    int i;
+    fprintf(f, "%s", what);
+    for (i = 0; i < 8; ++i) fprintf(f, "\t%s", text_of(o, names[i]));
+    fprintf(f, "\n");
+}
+
+static void vessels(void) {
+    /* what may change in a craft nobody touches: nothing */
+    static const char* const none[] = {NULL};
+    kspcore_confignode *base, *now;
+    const kspcore_confignode* v;
+    char path[1024];
+    FILE* f;
+    double last_seen = 0.0;
+    int i, waited, bad = 0;
+    puts("vessels: they are there, and a save keeps them");
+    at_space_center(NULL);
+    frames(1);
+    puts(listed());
+    CHECK(craft_count() == COPIES + 2);
+    for (i = 0; i < COPIES; ++i) CHECK(is_listed(copies[i].name, NULL));
+    save("sc0");
+    base = load_save("base");
+    now = load_save("sc0");
+    CHECK(strcmp(text_of(flight_state(base), "activeVessel"), text_of(flight_state(now), "activeVessel")) == 0);
+    for (i = 0; i < COPIES + 2; ++i) {
+        const kspcore_confignode* was = child(flight_state(base), "VESSEL", i);
+        bad += differences(was, child(flight_state(now), "VESSEL", i), text_of(was, "name"), none);
+    }
+    CHECK(kspcore_confignode_get_node(flight_state(now), "VESSEL", COPIES + 2) == NULL);
+    CHECK(bad == 0);
+    kspcore_confignode_release(now);
+
+    puts("vessels: one leaves the Mun's sphere of influence, one falls onto the Mun");
+    for (waited = 0; is_listed(copies[FALLER].name, NULL) && waited < 6000; waited += 10) {
+        last_seen = kspcore_snapshot(sim)->ut;
+        frames(10);
+    }
+    printf("  the fall took %.1f s\n", waited * 0.02);
+    CHECK(waited < 6000 && craft_count() == COPIES + 1);
+    save("sc1");
+    now = load_save("sc1");
+    CHECK(vessel_node(now, (int32_t)copies[FALLER].id, NULL) == NULL);
+    CHECK(strcmp(text_of(kerbal(base, "Bob Kerman"), "state"), "Assigned") == 0);
+    CHECK(strcmp(text_of(kerbal(now, "Bob Kerman"), "state"), "Assigned") != 0);
+    CHECK(strcmp(text_of(kerbal(now, "Bill Kerman"), "state"), "Assigned") == 0);
+    v = vessel_node(now, (int32_t)copies[LEAVER].id, NULL);
+    CHECK(number(child(v, "ORBIT", 0), "REF") == KERBIN);
+    for (i = 0; i < COPIES; ++i) {
+        const kspcore_confignode* was = vessel_node(base, (int32_t)copies[i].id, NULL);
+        if (i != FALLER && i != LEAVER) bad += differences(was, vessel_node(now, (int32_t)copies[i].id, NULL), copies[i].name, none);
+    }
+    bad += differences(vessel_node(base, (int32_t)rock_id, NULL), vessel_node(now, (int32_t)rock_id, NULL), "asteroid", none);
+    CHECK(bad == 0);
+    snprintf(path, sizeof path, "%s/leaver.tsv", out_dir);
+    CHECK((f = fopen(path, "w")) != NULL);
+    fprintf(f, "gone\t%s\t%.17g\n", text_of(flight_state(now), "UT"), last_seen);
+    write_orbit(f, "before", vessel_node(base, (int32_t)copies[LEAVER].id, NULL));
+    write_orbit(f, "after", v);
+    write_orbit(f, "faller", vessel_node(base, (int32_t)copies[FALLER].id, NULL));
+    fclose(f);
+    kspcore_confignode_release(now);
+    kspcore_confignode_release(base);
+}
+
+/* ---- the ways in and out -------------------------------------------------------------------------------------------------------------- */
+
+static void go(int scene) {
+    CHECK(kspcore_game_load_scene(sim, scene) == 1);
+    frames(1);
+    CHECK(kspcore_scene_loaded(sim, scene) == 1);
+    CHECK(kspcore_game_current_scene(sim) == scene);
+    frames(1);
+}
+
+static const kspcore_tracking_row* tracked(unsigned id) {
+    const kspcore_tracking_view* v = kspcore_tracking_get(sim);
+    uint32_t i;
+    CHECK(v != NULL && v->valid == 1);
+    for (i = 0; i < v->row_count; ++i)
+        if (v->rows[i].vessel_id == id) return &v->rows[i];
+    return NULL;
+}
+
+static void ways(void) {
+    kspcore_confignode* root;
+    int index, i;
+    puts("ways: the tracking station: the sphere of influence is left there too");
+    at_space_center(NULL);
+    go(KSPCORE_SCENE_TRACKSTATION);
+    CHECK(craft_count() == COPIES + 2);
+    CHECK(tracked(copies[LEAVER].id) != NULL && tracked(copies[LEAVER].id)->body_id == MUN);
+    frames(400);
+    CHECK(tracked(copies[LEAVER].id)->body_id == KERBIN);
+    go(KSPCORE_SCENE_SPACECENTER);
+    CHECK(craft_count() == COPIES + 2);
+
+    puts("ways: the editor and back");
+    go(KSPCORE_SCENE_EDITOR);
+    CHECK(craft_count() == 0);
+    frames(5);
+    go(KSPCORE_SCENE_SPACECENTER);
+    CHECK(craft_count() == COPIES + 2);
+
+    puts("ways: to a craft whose place in the save changes on the way");
+    root = load_save("persistent");
+    CHECK(vessel_node(root, (int32_t)copies[STATION].id, &index) != NULL);
+    CHECK(vessel_node(root, (int32_t)copies[FALLER].id, &i) != NULL && i < index);
+    kspcore_confignode_release(root);
+    for (i = 0; is_listed(copies[FALLER].name, NULL) && i < 6000; i += 50) frames(50);
+    CHECK(i < 6000);
+    fly("persistent", index);
+    CHECK((uint32_t)active()->id == copies[STATION].id);
+    CHECK(craft_count() == COPIES + 1);
+    frames(30);
+    command(KSPCORE_CMD_EXIT_TO_SPACE_CENTER, 0, 0, 0.0, 0.0, NULL);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+    frames(1);
+    CHECK(craft_count() == COPIES + 1);
+
+    puts("ways: a craft is recovered");
+    root = load_save("persistent");
+    CHECK(vessel_node(root, (int32_t)pad_id, &index) != NULL);
+    kspcore_confignode_release(root);
+    fly("persistent", index);
+    frames(60);
+    command(KSPCORE_CMD_RECOVER_VESSEL, 0, 0, 0.0, 0.0, NULL);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+    frames(1);
+    CHECK(craft_count() == COPIES + 1);
+    frames(20);
+    CHECK(craft_count() == COPIES);
+    root = load_save("persistent");
+    CHECK(vessel_node(root, (int32_t)pad_id, NULL) == NULL);
+    kspcore_confignode_release(root);
+
+    puts("ways: another game is loaded at the space center");
+    CHECK(kspcore_game_load(sim, save_folder, "base") == 1);
+    CHECK(craft_count() == 0);
+    go(KSPCORE_SCENE_SPACECENTER);
+    CHECK(craft_count() == COPIES + 2);
+    frames(10);
+    CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
+    frames(1);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
+    CHECK(craft_count() == 0);
+}
+
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     if (argc < 8) {
@@ -297,6 +534,9 @@ int main(int argc, char** argv) {
                                           " LEVEL\n {\n  cost = 3000\n }\n}\n") == 0);
     make_base(argv[5], argv[6]);
     flag_contract();
+    crew_counts();
+    vessels();
+    ways();
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     printf("capi.space_center_vessels: passed\n");
