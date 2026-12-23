@@ -82,6 +82,26 @@ TEST_CASE("WP-32b PhysicsWorld::OverlapSphereShapes: the colliders within the ra
     CHECK(found.size() == 2);
 }
 
+TEST_CASE("WP-33c PhysicsWorld::OverlapShapeShapes: a turned box meets the colliders it reaches into, on the asked layers") {
+    PhysicsWorld w(PhysicsWorldConfig{});
+    const BodyId near_ = Make(w, ShapeDesc::Box(Vector3f(0.5f, 0.5f, 0.5f)), Vector3d(1.0, 0.0, 0.0), MotionType::Dynamic, 1);
+    Make(w, ShapeDesc::Box(Vector3f(0.5f, 0.5f, 0.5f)), Vector3d(0.0, 3.0, 0.0), MotionType::Static, 2);
+    PlacedShape s;
+    s.shape = ShapeDesc::Box(Vector3f(0.6f, 0.1f, 0.1f));  // long in x: it reaches the box whose face is at x = 0.5
+    std::vector<PhysicsWorld::ShapeOverlap> found;
+    w.OverlapShapeShapes(s, PhysicsWorld::kLayerAll, found);
+    REQUIRE(found.size() == 1);
+    CHECK(found[0].body == near_);
+    w.OverlapShapeShapes(s, PhysicsWorld::kLayerStatic, found);
+    CHECK(found.empty());
+    s.rotation = QuaternionD(Quaternionf(0.0f, 0.0f, 0.70710677f, 0.70710677f));  // 90 degrees about z: long in y, short in x
+    w.OverlapShapeShapes(s, PhysicsWorld::kLayerAll, found);
+    CHECK(found.empty());
+    s.position = Vector3d(0.0, 2.0, 0.0);  // now its end reaches the upper box, whose face is at y = 2.5
+    w.OverlapShapeShapes(s, PhysicsWorld::kLayerAll, found);
+    CHECK(found.size() == 1);
+}
+
 TEST_CASE("WP-32b PhysicsWorld: a body whose colliders are off falls through the floor and is still seen by queries; a posed body keeps its velocity") {
     PhysicsWorld w(PhysicsWorldConfig{});
     Make(w, ShapeDesc::Box(Vector3f(5.0f, 0.5f, 5.0f)), Vector3d(0.0, -0.5, 0.0), MotionType::Static, 0);
