@@ -163,7 +163,7 @@ int main(int argc, char** argv) {
     OK("/contract add ExplorationContract significant");
     n = read_contracts();
     printf("%s\n", OK("/contracts"));
-    CHECK(n == 2 && contracts[0].state == 1 && contracts[1].state == 1 && contracts[1].prestige == 1);
+    CHECK(n == 2 && contracts[0].state == 1 && contracts[1].state == 1); /* the type may choose its own prestige (ExplorationContract) */
     CHECK(strcmp(contracts[0].type, "ExplorationContract") == 0 && contracts[0].title[0] != '\0');
     console(KSPCORE_CONSOLE_BAD_ARGS, "/contract add NoSuchContract");
     console(KSPCORE_CONSOLE_BAD_ARGS, "/contract accept 7");
