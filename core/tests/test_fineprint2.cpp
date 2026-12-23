@@ -1132,7 +1132,12 @@ TEST_CASE("WP-38b Tourism / CometSample / Survey generation: deterministic, stru
                         continue;
                     }
                     ++generated[type];
-                    CHECK(a->Title() == b->Title());
+                    // a tourist's title has its pronoun (TourismContract.cs:247) and the tourists are drawn unseeded
+                    const auto neutral = [](std::string s) {
+                        for (size_t p = s.find(" her "); p != std::string::npos; p = s.find(" her ", p)) s.replace(p, 5, " his ");
+                        return s;
+                    };
+                    CHECK(neutral(a->Title()) == neutral(b->Title()));
                     CHECK(a->Description() == b->Description());
                     if (std::string(type) != "TourismContract") CHECK(a->Synopsys() == b->Synopsys());  // tourists are drawn from the unseeded roster generator
                     CHECK(a->ContractID() == b->ContractID());

@@ -18,6 +18,12 @@
  *   ship     Kerbal X on the pad: the hatch is looked for, a kerbal leaves, holds on, climbs and boards; a second one lets go
  *   ground   the pod alone on the pad: down, walk, turn, run, jump, report, back into the pod; then water and crash
  *   orbit    as above
+ *
+ * WP-32c (capi.eva_hatch, capi.eva_capped): a hatch with another part in its way, on the pods of tests/data/wp32b/hatch and capped. The
+ * hatch on top of the pod lies under Kerbal X's parachute; the same hatch of the pod alone is free, so only that part can be what closes
+ * it. The messages are compared by their localization key.
+ *   hatch    two hatches: the one on top is refused when asked for, "any hatch" leaves through the other one; alone, the top one opens
+ *   capped   only the hatch on top: refused either way; alone, "any hatch" opens it
  */
 #include "../data/wp32b/eva_reference.h"
 #include "capi_followups_common.h"
@@ -34,6 +40,10 @@
 #define KEY_LSHIFT 304
 #define KEY_LCTRL 306
 #define DT 0.02
+/* the stand-in hatches of tools/wp32b/make_test_data.py, in the pod's frame */
+#define TOP_HATCH_Y 1.0
+#define SIDE_HATCH_X (-4.6)
+#define SIDE_HATCH_Y 0.2
 
 #define CHECK_NEAR(value, expected, tolerance)                                                                         \
     do {                                                                                                               \
@@ -1189,6 +1199,86 @@ static void ground_section(const char* craft) {
     crash();
 }
 
+/* ---- a hatch with a part in its way (WP-32c) ----------------------------------------------------------------------------------- */
+
+/* the number of the hatch a ray along the pod's x axis meets, at this height in the pod's frame; from_x = the side it comes from */
+static int hatch_at(uint32_t pod, double from_x, double height) {
+    const kspcore_part_state* s = part_of(pod);
+    const double from[3] = {from_x, height, 0.0}, inward[3] = {from_x > 0.0 ? -1.0 : 1.0, 0.0, 0.0};
+    double o[3], w[3];
+    uint32_t hit = 0;
+    int k, hatch = -1;
+    turn(s->rotation, from, o);
+    turn(s->rotation, inward, w);
+    for (k = 0; k < 3; ++k) o[k] += s->position[k];
+    CHECK(kspcore_eva_pick_hatch(sim, o, w, &hit, &hatch) == 1);
+    CHECK(hit == pod);
+    return hatch;
+}
+
+/* refused: nobody left, nothing was made, and KSP's message of this key is the answer and on the screen */
+static void refused(uint32_t pod, int hatch, const char* key) {
+    const uint32_t vessels = snap()->vessel_count;
+    const char* text;
+    char message[200];
+    int i, shown = 0;
+    n_seen = 0;
+    CHECK(kspcore_eva_start(sim, pod, seat_of(pod, name[0]), hatch) == 0);
+    text = kspcore_game_localize(key, NULL);
+    CHECK(text != NULL && strcmp(text, key) != 0 && text[0] != '\0');
+    snprintf(message, sizeof message, "%s", text);
+    CHECK(strcmp(kspcore_eva_refusal(sim), message) == 0);
+    frames(2);
+    for (i = 0; i < n_seen; ++i)
+        if (seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE && strcmp(seen[i].text, message) == 0) ++shown;
+    CHECK(shown == 1);
+    CHECK(snap()->vessel_count == vessels);
+    CHECK(seat_of(pod, name[0]) >= 0);
+    printf("  hatch %d refused (%s)\n", hatch, key);
+}
+
+static uint32_t launched_pod(const char* craft) {
+    CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
+    enter_flight();
+    frames(60);
+    first_two(find_pod());
+    return find_pod();
+}
+
+/* capped: the pod has no hatch but the one on top */
+static void hatch_section(const char* craft, int capped) {
+    char alone[1024];
+    double at[3];
+    uint32_t pod;
+    int top;
+    pod_alone(craft, alone, sizeof alone);
+    printf("-- under the parachute\n");
+    pod = launched_pod(craft);
+    top = hatch_at(pod, 10.0, TOP_HATCH_Y);
+    refused(pod, top, "#autoLOC_111978");
+    if (capped) {
+        refused(pod, KSPCORE_EVA_ANY_HATCH, "#autoLOC_111971");
+    } else {
+        CHECK(hatch_at(pod, -10.0, SIDE_HATCH_Y) != top);
+        through = KSPCORE_EVA_ANY_HATCH;
+        leave(pod, seat_of(pod, name[0]));
+        from_pod(pod, at);
+        printf("  any hatch: out at (%.2f, %.2f, %.2f) in the pod's axes\n", at[0], at[1], at[2]);
+        CHECK_NEAR(at[0], SIDE_HATCH_X, 0.6);
+    }
+    printf("-- the pod alone\n");
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "eva_alone") == 1); /* the first ship still has the crew */
+    save_folder = "eva_alone";
+    pod = launched_pod(alone);
+    CHECK(snap()->part_count == 1);
+    through = capped ? KSPCORE_EVA_ANY_HATCH : hatch_at(pod, 10.0, TOP_HATCH_Y);
+    leave(pod, seat_of(pod, name[0]));
+    from_pod(pod, at);
+    printf("  out at (%.2f, %.2f, %.2f)\n", at[0], at[1], at[2]);
+    CHECK_NEAR(at[0], 0.0, 0.6);
+    CHECK_NEAR(at[1], TOP_HATCH_Y, 0.6);
+}
+
 static void read_expected(const char* path) {
     char key[64], value[128];
     FILE* f = fopen(path, "rb");
@@ -1208,7 +1298,7 @@ static void read_expected(const char* path) {
 int main(int argc, char** argv) {
     const char* section = argc > 8 ? argv[8] : "";
     extraction_root = argc > 6 ? argv[6] : argc > 3 ? argv[3] : NULL;
-    if (argc > 7) read_expected(argv[7]);
+    if (argc > 7 && strcmp(argv[7], "-") != 0) read_expected(argv[7]);
     start_game(argc, argv, "eva");
     if (argc <= 8) {
         pad(argv[5]);
@@ -1217,6 +1307,8 @@ int main(int argc, char** argv) {
         orbit();
     } else if (strcmp(section, "ship") == 0) {
         ship_section(argv[5]);
+    } else if (strcmp(section, "hatch") == 0 || strcmp(section, "capped") == 0) {
+        hatch_section(argv[5], section[0] == 'c');
     } else if (strcmp(section, "ground") == 0) {
         ground_section(argv[5]);
     } else {

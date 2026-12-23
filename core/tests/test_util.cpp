@@ -127,6 +127,10 @@ TEST_CASE("KSPUtil without cached strings: units are empty, PrintDateNew needs a
 
 TEST_CASE("Localizer: tags, parameters, Lingoona fallback, unescaping") {
     EnglishLocalizer loc;
+    struct ManagedFallback {  // the branch of Grammar.useGrammar without the native library (the engine: test_wp51b.cpp)
+        ManagedFallback() { Lingoona::Grammar::setAvailable(false); }
+        ~ManagedFallback() { Lingoona::Grammar::setAvailable(true); }
+    } managed;
     Localizer& l = *Localizer::Instance();
     l.SetTagValue("#t_a", "Value <<1>> and <<2>>");
     l.SetTagValue("#t_g", "Hello <<1>>, <<A:name>> <<3>>.");

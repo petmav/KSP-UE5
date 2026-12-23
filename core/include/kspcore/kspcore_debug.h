@@ -56,6 +56,52 @@ size_t kspcore_console_commands(kspcore_sim* sim, kspcore_console_command* out, 
 /* the switches that are on now */
 uint32_t kspcore_cheats(kspcore_sim* sim);
 
+/* ---- for a debug window: the same things as rows (WP-58b) ------------------------------------------------------------------------- */
+
+/* one switch or figure. group: "cheat" (the CheatOptions), "gravity" (hack gravity: "hack", "factor"), "physics" (PhysicsGlobals) */
+typedef struct kspcore_debug_value {
+    const char* group;
+    const char* name;
+    int32_t is_switch; /* value is 0 or 1 */
+    int32_t reserved;
+    double value;
+    double original;   /* what "off" / "/physics reset" goes back to */
+} kspcore_debug_value;
+
+/* Returns how many there are; writes at most `capacity`. */
+size_t kspcore_debug_values(kspcore_sim* sim, kspcore_debug_value* out, size_t capacity);
+/* sets one of them; KSPCORE_CONSOLE_* */
+int kspcore_debug_set_value(kspcore_sim* sim, const char* group, const char* name, double value);
+
+typedef struct kspcore_debug_contract {
+    const char* type;  /* the contract class */
+    const char* title;
+    int32_t index;     /* as "/contract accept <index>" takes it (finished: "/contract remove <index>") */
+    int32_t finished;
+    int32_t state;     /* Contract.State: Generated 0, Offered 1, OfferExpired 2, Declined 3, Cancelled 4, Active 5, Completed 6, DeadlineExpired 7, Failed 8, Withdrawn 9 */
+    int32_t prestige;  /* Trivial 0, Significant 1, Exceptional 2 */
+    int32_t can_decline;
+    int32_t can_cancel;
+} kspcore_debug_contract;
+
+typedef struct kspcore_debug_kerbal {
+    const char* name;
+    const char* trait; /* Pilot, Engineer, Scientist, Tourist */
+    int32_t type;      /* Crew 0, Applicant 1, Unowned 2, Tourist 3 */
+    int32_t status;    /* Available 0, Assigned 1, Dead 2, Missing 3 */
+    int32_t gender;    /* Male 0, Female 1 */
+    int32_t level;
+    int32_t badass;
+    int32_t veteran;
+    double experience;
+    double courage;
+    double stupidity;
+} kspcore_debug_kerbal;
+
+/* Return how many there are and write at most `capacity`; the strings are valid until the next call of the same function. */
+size_t kspcore_debug_contracts(kspcore_sim* sim, kspcore_debug_contract* out, size_t capacity);
+size_t kspcore_debug_kerbals(kspcore_sim* sim, kspcore_debug_kerbal* out, size_t capacity);
+
 #ifdef __cplusplus
 }
 #endif

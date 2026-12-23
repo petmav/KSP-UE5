@@ -594,6 +594,7 @@ int main(int argc, char** argv) {
     cfg.data_dir = argv[2];
     cfg.reduced_model_dir = argv[3];
     cfg.saves_dir = saves_dir = argv[4];
+    cfg.guid_seed = 4242u;  /* repeatable ids (WP-FIX-11) */
     kspcore_set_log_callback(on_log, NULL);
     CHECK(kspcore_game_init(&cfg) == 1);
     CHECK(kspcore_game_load_database(NULL, NULL) == 1);
