@@ -321,7 +321,9 @@ def main():
         for k in changed:
             was, now = dict(before_axes[k]), dict(after_axes[k])
             check(now["axisGroup"] == was["axisGroup"] | 0x200, f"axisGroup {now} {was}", "axis")
-            check(now["axisInverted"] == 0x200 and now["axisIncremental"] == 0x200, f"invert / incremental {now}", "axis")
+            # BaseAxisField.cs:63-72: an axis of incremental mode starts with every group but MainThrottle incremental
+            check(now["axisInverted"] == was["axisInverted"] | 0x200 and now["axisIncremental"] == was["axisIncremental"] | 0x200,
+                  f"invert / incremental {now} {was}", "axis")
             check(f32(float(now["axisSpeedMultiplier"])) == f32(float(SPEEDS[3])), f"speed {now['axisSpeedMultiplier']}", "axis")
     p = panel("axis_added")
     row = [r for r in p["column"] if r["kind"] == AXISITEM]
@@ -415,10 +417,21 @@ def main():
     check([int(r[8]) for r in rows] == [int(n == (was or names[0])) for n in names], "the craft's variant is selected", "variants")
     check(chosen != names.index(was or names[0]) and now[2] == names[chosen], "another one is selected", "variants")
     vc = Craft(saves / "Ships" / "VAB" / "Gate Variant.craft")
+    bases = {}
+    for f in (mirror / "GameData" / "Squad" / "Parts").rglob("*.cfg"):
+        for part_node in parse_cfg(f).sub("PART"):
+            m = next((m for m in part_node.sub("MODULE") if m.get("name") == "ModulePartVariants"), None)
+            if m is not None:
+                bases[part_node.get("name").replace("_", ".")] = m.get("baseVariant")
+
+    def base_variant(name):
+        return bases.get(name)
     for i in range(len(stock.parts)):
         for ma, mb in zip(stock.modules(i), vc.modules(i)):
             if ma.get("name") == "ModulePartVariants":
                 exp = names[chosen] if i in [tank] + stock.sym[tank] else ma.get("selectedVariant")
+                if exp == base_variant(stock.names[i]):  # ModulePartVariants.cs:465: the first of the list is not written
+                    exp = None
                 check(mb.get("selectedVariant") == exp, f"{stock.ids[i]} selectedVariant {mb.get('selectedVariant')} != {exp}", "variants")
     pod = vix[int(dump.ids("pod")[0])]
     r = dump.of("option")
