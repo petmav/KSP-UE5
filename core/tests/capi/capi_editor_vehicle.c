@@ -162,9 +162,9 @@ static void scene(int to) {
     CHECK(kspcore_scene_loaded(sim, to) == 1);
     frame_all(0);
 }
-static void open_vab(const char* craft) {
+static void open_vab(void) {
     n_seen = 0;
-    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, craft != NULL ? KSPCORE_EDITOR_START_LOAD_FILE : KSPCORE_EDITOR_START_BUILDING, craft) == 1);
+    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_BUILDING, NULL) == 1);
     scene(KSPCORE_SCENE_EDITOR);
     eframes(5);
     look();
@@ -408,7 +408,7 @@ int main(int argc, char** argv) {
     CHECK(out != NULL);
     snprintf(stock, sizeof stock, "%s", argv[6]);
 
-    open_vab(NULL);
+    open_vab();
     CHECK(kspcore_editor_load_craft(sim, stock, 0) == 1);
     eframes(5);
     dump_ship("stock");
