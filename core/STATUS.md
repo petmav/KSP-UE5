@@ -10100,5 +10100,6 @@ Not covered: other craft types than these two, docked or multi-vessel resumes at
 Own runs, 2026-12-24, Windows, on the tree with main `d1b91acd` merged: `core/build` deleted, fresh build (compiler cache warm), full suite **92 of 92 passed** in 196 s;
 `kspcore_tests.exe --order-by=rand` with `-rs=11` and `-rs=27`: 1,241 cases / 1,774,427 assertions each, 0 failed. Parity unchanged: `capi.flight_slice_twin` ends on
 `2c4ae66445a41c81`, `capi.kerbalx_orbit` on `1d5bfde53474dab6`. The three flights take 39, 41 and 17 s, three tests at a time. No limit of an older gate was touched; of the older
-tests only the saves of `capi.scatter` changed. SYNTAX
+tests only the saves of `capi.scatter` changed. `pr_review.py`: 0 failing checks. Linux here: only
+a gcc syntax check of the four changed C and C++ files in WSL, clean; the suite runs there in CI (PR #108).
 Not run: Unreal is on hold, so nobody has seen these flights in the shell. `progress.csv` is unchanged: fixes have no line of their own there.
