@@ -11080,3 +11080,8 @@ At rest nothing is measurable: one comparison of two counters per part that has 
 - The two open rows of the table (variants, fairings).
 
 Not run: Unreal (on hold). Not checked: a comparison with a running KSP; a claw that grabs with its arm out; two docking ports with a shield between them; a panel that hits something.
+
+Gates, own runs on `5a9a395a` (main `6e6e3fac` merged), 2026-12-24, Windows, fresh `core/build`: build clean; ctest 127 of 127 (`capi.eva_real` and `capi.career_real` skip
+without a game install); unit binary in random order, seeds 11 and 27, 1262 of 1262 cases each; `capi.flight_slice` and its twin `2c4ae66445a41c81`, `capi.kerbalx_orbit`
+`1d5bfde53474dab6`, both unchanged; `pr_review.py` 0 failing checks; `g++ -fsyntax-only` in WSL clean on the changed files. No golden dataset or tolerance was added or
+changed. `progress.csv` is unchanged (it has no row for the fixes).
