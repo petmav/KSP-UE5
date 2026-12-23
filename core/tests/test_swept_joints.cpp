@@ -169,7 +169,7 @@ Difference Compare(const Loads& a, const Loads& b) {
 
 }  // namespace
 
-TEST_CASE("WP-FIX-18 swept joints: the joint loads of stock planes on their wheels are a PhysX-like solver's at every sweep count, a rigid structure's are not") {
+TEST_CASE("WP-FIX-18 swept joints: strutted craft on their wheels or engine load their joints as a PhysX-like solver does, a rigid structure does not") {
     if (!GameAvailable()) return;
     World w;
     struct Case {
@@ -177,13 +177,14 @@ TEST_CASE("WP-FIX-18 swept joints: the joint loads of stock planes on their whee
         const char* standsOn;  // nullptr: its wheels
     };
     for (const Case& cs : {Case{"Albatross 3", nullptr}, Case{"Stearwing A300", nullptr}, Case{"PhysProf-M2-AS", "liquidEngineMainsail.v2"}}) {
-        const char* craft = cs.craft;
-        double rigidWorst = 0.0;
         for (const int sweeps : {10, 50, 200}) {
-            INFO(std::string(craft) << ", " << sweeps << " sweeps");
-            auto run = [&](int iterations, Loads* reference) {
+            INFO(std::string(cs.craft) << ", " << sweeps << " sweeps");
+            // the solver in both row orders: PhysX's own order is not known, and the first of two parallel joints takes more
+            Loads first, last;
+            std::vector<std::string> names;
+            auto run = [&](int iterations, bool solve) {
                 // a vessel of its own: the Heaviest walk's cache is kept on the parts by step count (Part.cs:8342), two worlds count alike
-                auto v = w.Craft(cs.standsOn != nullptr ? std::string(craft) : std::string(KSPCORE_HARNESS_DIR) + "/inputs/Ships/SPH/" + craft + ".craft");
+                auto v = w.Craft(cs.standsOn != nullptr ? std::string(cs.craft) : std::string(KSPCORE_HARNESS_DIR) + "/inputs/Ships/SPH/" + cs.craft + ".craft");
                 const QuaternionD r(v->vesselTransform.rotation);
                 const Vector3d up = r * (cs.standsOn != nullptr ? Vector3d(0.0, 1.0, 0.0) : Vector3d(0.0, 0.0, -1.0));
                 const Vector3d ahead = r * (cs.standsOn != nullptr ? Vector3d(0.0, 0.0, 1.0) : Vector3d(0.0, 1.0, 0.0));
@@ -195,30 +196,31 @@ TEST_CASE("WP-FIX-18 swept joints: the joint loads of stock planes on their whee
                 for (Part* p : v->parts) vp.SetAngularDrag(*p, 0.0f);
                 const auto push = WheelForces(*v, vp, up, ahead, cs.standsOn);
                 const Loads out = Reduced(vp, world, push, up);
-                if (reference != nullptr) *reference = SingleBodies(*v, vp, push, up, sweeps, false);
-                if (reference != nullptr) {
-                    std::vector<std::pair<double, size_t>> top;
-                    for (size_t j = 0; j < reference->ratio.size(); ++j) top.emplace_back(reference->ratio[j], j);
-                    std::sort(top.rbegin(), top.rend());
-                    for (size_t k = 0; k < 3; ++k) {
-                        const PartJointSpec& js = vp.Joints()[top[k].second];
-                        MESSAGE("  most loaded in the solver: " << js.child->partInfo->name << " -> " << js.parent->partInfo->name << " " << top[k].first << ", swept " << out.ratio[top[k].second]);
-                    }
+                if (solve) {
+                    first = SingleBodies(*v, vp, push, up, sweeps, false);
+                    last = SingleBodies(*v, vp, push, up, sweeps, true);
+                    for (const PartJointSpec& j : vp.Joints()) names.push_back(j.child->partInfo->name);
                 }
                 return out;
             };
-            Loads reference;
-            const Loads swept = run(sweeps, &reference);
-            const Loads rigid = run(0, nullptr);
-            const Difference d = Compare(swept, reference), r = Compare(rigid, reference);
-            MESSAGE(std::string(craft) << ", " << sweeps << " sweeps: largest load / limit " << reference.worst << " (solver), " << swept.worst << " (swept), " << rigid.worst
-                                       << " (rigid); difference to the solver: swept worst " << d.worst << " mean " << d.mean << ", rigid worst " << r.worst << " mean " << r.mean);
+            const Loads swept = run(sweeps, true), rigid = run(0, false);
+            Loads mean = first;
+            for (size_t j = 0; j < mean.ratio.size(); ++j) mean.ratio[j] = 0.5 * (first.ratio[j] + last.ratio[j]);
+            const auto top = [&](const Loads& l) { return static_cast<size_t>(std::max_element(l.ratio.begin(), l.ratio.end()) - l.ratio.begin()); };
+            mean.worst = mean.ratio[top(mean)];
+            const Difference orders = Compare(first, last), d = Compare(swept, mean), r = Compare(rigid, mean);
+            MESSAGE(std::string(cs.craft) << ", " << sweeps << " sweeps: most loaded joint: solver " << first.worst << " / " << last.worst << " (" << names[top(mean)] << "), swept "
+                                          << swept.worst << " (" << names[top(swept)] << "), rigid " << rigid.worst << " (" << names[top(rigid)] << "); on the solver's joint: swept "
+                                          << swept.ratio[top(mean)] << ", rigid " << rigid.ratio[top(mean)]);
+            MESSAGE("  difference to the solver's mean: swept worst " << d.worst << " mean " << d.mean << ", rigid worst " << r.worst << " mean " << r.mean
+                                                                     << "; between the solver's two orders: worst " << orders.worst << " mean " << orders.mean);
             CHECK(d.worst < 0.05);
             CHECK(d.mean < 0.01);
             CHECK(d.mean < r.mean);
-            rigidWorst = std::max(rigidWorst, r.worst);
+            CHECK(d.worst < r.worst);
+            if (cs.standsOn != nullptr) CHECK(names[top(swept)] == names[top(mean)]);
+            if (std::string(cs.craft) == "Albatross 3") CHECK(r.worst > 0.5);  // the ship that broke apart on the runway
         }
-        CHECK(rigidWorst > 0.05);  // the check can tell the two models apart
     }
 }
 
