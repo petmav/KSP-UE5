@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "kspcore/kspcore_c.h"
+#include "kspcore/kspcore_light.h"
 
 static int failures = 0;
 #define CHECK(cond)                                                    \
@@ -95,6 +96,39 @@ static kspcore_camera_info info_of(kspcore_sim* sim) {
     CHECK(kspcore_camera_get(sim, &ci) == 1);
     CHECK(ci.struct_size == sizeof ci);
     return ci;
+}
+
+/* WP-UE-11e, kspcore_light.h: the game state reaches the scene light (the numbers themselves: tests/test_scene_light.cpp) */
+static void check_scene_light(kspcore_sim* sim) {
+    kspcore_light_config cfg;
+    kspcore_scene_light l;
+    int k;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.struct_size = sizeof cfg;
+    for (k = 0; k < 3; ++k) cfg.vacuum_ambient[k] = 0.06f, cfg.sun_colour[k] = 1.0f;
+    cfg.sun_intensity = 0.9f;
+    cfg.sun_fade_end = 0.1f;
+    cfg.sun_shadow_strength = 0.75f;
+    memset(&l, 0, sizeof l);
+    l.struct_size = sizeof l;
+    CHECK(kspcore_scene_light_get(NULL, &cfg, &l) == 0);
+    CHECK(kspcore_scene_light_get(sim, NULL, &l) == 0);
+    l.struct_size = sizeof l;
+    CHECK(kspcore_scene_light_get(sim, &cfg, &l) == 1);
+    CHECK(l.struct_size == sizeof l && l.source == KSPCORE_LIGHT_SOURCE_DYNAMIC);
+    /* on the pad: nearly sea level pressure, the ambient close to Kerbin's atmosphericAmbientColor (0.243, 0.251, 0.255) */
+    CHECK(l.pressure_fraction > 0.95f && l.pressure_fraction <= 1.0f);
+    CHECK(l.ambient[0] > 0.23f && l.ambient[0] < 0.2432f && l.ambient[2] > l.ambient[0]);
+    CHECK(l.sun_intensity >= 0.0f && l.sun_intensity <= 0.9f && l.sun_scaled_intensity == 0.9f);
+    CHECK(l.sun_local_time >= -1.0f && l.sun_local_time <= 1.0f && l.sun_shadow_strength == 0.75f);
+    printf("scene light on the pad: ambient %.4f %.4f %.4f, pressure %.4f, sun %.3f at local time %.3f\n", l.ambient[0], l.ambient[1],
+           l.ambient[2], l.pressure_fraction, l.sun_intensity, l.sun_local_time);
+    command(sim, KSPCORE_CMD_MAP_VIEW, 1, 0, 0.0, 0.0, NULL);
+    step(sim, 0, 0, 0.0f, 0.0f, 0.0f);
+    CHECK(kspcore_scene_light_get(sim, &cfg, &l) == 1);
+    CHECK(l.source == KSPCORE_LIGHT_SOURCE_MAP && l.ambient[0] == 0.06f && l.ambient[2] == 0.06f);
+    command(sim, KSPCORE_CMD_MAP_VIEW, 0, 0, 0.0, 0.0, NULL);
+    step(sim, 0, 0, 0.0f, 0.0f, 0.0f);
 }
 
 static double dist3(const double* a, const double* b) {
@@ -312,6 +346,8 @@ int main(int argc, char** argv) {
     for (k = 0; k < 120; ++k) s = step(sim, 0, 0, 0.0f, 0.0f, 0.0f);
     ci = info_of(sim);
     check_flight_pose(s, &ci, 1e-3);
+
+    check_scene_light(sim);
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();

@@ -25,6 +25,7 @@ add_executable(kspcore_tests
     test_pqs_colors.cpp
     test_pqs_ocean.cpp
     test_scatter_stream.cpp
+    test_scene_light.cpp
     test_pqs_surface.cpp
     test_pqs_surface_scenes.cpp
     test_ksc_facilities.cpp

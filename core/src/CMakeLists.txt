@@ -423,6 +423,7 @@ add_library(kspcore STATIC
     capi/kspcore_frame.cpp
     capi/kspcore_fx.cpp
     capi/kspcore_camera.cpp
+    capi/kspcore_light.cpp
     capi/kspcore_view.cpp
     host/game_process.cpp
     host/game_host.cpp
@@ -430,6 +431,7 @@ add_library(kspcore STATIC
     host/part_window.cpp
     host/part_model_host.cpp
     host/fx_host.cpp
+    host/scene_light.cpp
     host/scatter_stream.cpp
     host/settings.cpp
     capi/kspcore_model.cpp
