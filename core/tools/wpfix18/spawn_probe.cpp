@@ -197,11 +197,16 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
             const Vector3d gs = v.upAxis * -9.7649;
             std::fprintf(f, "G %.17g %.17g %.17g\n", gs.x, gs.y, gs.z);
             for (size_t i = 0; i < base.bodies.size(); ++i) {
+                base.bodies[i].Prepare();
                 const Body& b = base.bodies[i];
                 const size_t pi = static_cast<size_t>(vp.PartIndex(*owner[i]));
                 const Vector3d F = vp.StepExternalForces()[pi], M = vp.StepExternalMoments()[pi];
                 std::fprintf(f, "B %zu %s %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g\n", i, Name(owner[i]).c_str(), b.mass, b.com.x, b.com.y, b.com.z, F.x, F.y, F.z, M.x,
                              M.y, M.z);
+                std::fprintf(f, "I %zu", i);
+                for (int r = 0; r < 3; ++r)
+                    for (int c = 0; c < 3; ++c) std::fprintf(f, " %.17g", b.ii.m[r][c]);
+                std::fprintf(f, "\n");
             }
             for (size_t k = 0; k < base.joints.size(); ++k) {
                 const Joint& J = base.joints[k];
@@ -219,8 +224,8 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
         const char* dampText = std::getenv("WPFIX18_DAMP");
         const double damp = dampText != nullptr ? std::atof(dampText) : 1.0;
         for (int variant = 0; variant < 2; ++variant)
-            for (int n : {50, 5000}) {
-                if (n == 5000 && variant == 1) continue;
+            for (int n : {10, 50, 200, 1000, 5000}) {
+                if (n > 200 && variant == 1) continue;
                 Solver s = base;
                 s.positionIterations = n, s.order = variant;
                 std::vector<Wheel> ws = wheels;
@@ -242,7 +247,7 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
                 for (size_t j = 0; j < f.size(); ++j) {
                     const PartJointSpec& js = vp.Joints()[j];
                     if (vp.JointCut(j) || !vp.JointLoads()[j].valid) continue;
-                    std::printf("J%d.%d %s %.4f kN %.1f / %.1f, graph %.1f; kNm %.1f / %.1f, graph %.1f; %s -> %s\n", n, variant, js.kind == JointKind::Attach ? "attach" : "strut",
+                    std::printf("J%d.%d %zu %s %.4f kN %.1f / %.1f, graph %.1f; kNm %.1f / %.1f, graph %.1f; %s -> %s\n", n, variant, j, js.kind == JointKind::Attach ? "attach" : "strut",
                                 std::max(f[j] / js.breakForce, t[j] / js.breakTorque), f[j], js.breakForce, vp.JointLoads()[j].maxForce, t[j], js.breakTorque, vp.JointLoads()[j].maxTorque,
                                 Name(js.child).c_str(), Name(js.parent).c_str());
                 }
