@@ -50,7 +50,8 @@ static void on_log(int level, const char* message, void* user) {
 /* ---- the save --------------------------------------------------------------------------------------------------------------------- */
 
 /* `crew` (may be NULL: nobody aboard) takes the place of the kerbal in the pod */
-static void copy_node(const kspcore_confignode* from, kspcore_confignode* to, int change_crew, const char* crew) {
+static void copy_node(const kspcore_confignode* from, kspcore_confignode* to, int change_crew, const char* crew,
+                      kspcore_confignode* modules) {
     int i;
     for (i = 0; i < kspcore_confignode_value_count(from); ++i) {
         const char* name = kspcore_confignode_value_name(from, i);
@@ -59,7 +60,9 @@ static void copy_node(const kspcore_confignode* from, kspcore_confignode* to, in
     }
     for (i = 0; i < kspcore_confignode_node_count(from); ++i) {
         kspcore_confignode* c = kspcore_confignode_child_at(from, i);
-        copy_node(c, kspcore_confignode_add_node(to, kspcore_confignode_name(c)), change_crew, crew);
+        /* the asteroid's save knows fewer vessel modules than this game: it gets the pad craft's node */
+        if (modules != NULL && strcmp(kspcore_confignode_name(c), "VESSELMODULES") == 0) c = modules;
+        copy_node(c, kspcore_confignode_add_node(to, kspcore_confignode_name(c)), change_crew, crew, NULL);
     }
 }
 
@@ -166,7 +169,7 @@ static void make_base(const char* craft, const char* asteroid_save) {
     ut0 = number(state, "UT");
     pad = vessel_node(root, (int32_t)pad_id, NULL);
     CHECK(pad != NULL);
-    for (i = 0; i < COPIES; ++i) copy_node(pad, kspcore_confignode_add_node(state, "VESSEL"), 1, copies[i].crew);
+    for (i = 0; i < COPIES; ++i) copy_node(pad, kspcore_confignode_add_node(state, "VESSEL"), 1, copies[i].crew, NULL);
     for (i = 0; i < COPIES; ++i) {
         kspcore_confignode* v = kspcore_confignode_get_node(state, "VESSEL", i + 1);
         kspcore_confignode* part;
@@ -205,7 +208,7 @@ static void make_base(const char* craft, const char* asteroid_save) {
     rock = child(flight_state(rocks), "VESSEL", 0);
     CHECK(strcmp(text_of(rock, "type"), "SpaceObject") == 0);
     rock_id = (uint32_t)strtoul(text_of(rock, "persistentId"), NULL, 10);
-    copy_node(rock, kspcore_confignode_add_node(state, "VESSEL"), 0, NULL);
+    copy_node(rock, kspcore_confignode_add_node(state, "VESSEL"), 0, NULL, child(pad, "VESSELMODULES", 0));
     kspcore_confignode_release(rocks);
 
     progress(root, NULL, "FirstLaunch", "completed");
