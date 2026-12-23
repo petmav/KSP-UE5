@@ -319,6 +319,21 @@ void Placement(VesselPhysicsHost& host) {
 
 void Observe(VesselPhysicsHost& host) {
     ++gStep;
+    // WPFIX18_PLACE=<m>: the landed placement leaves the vessel at the height ShipConstruction.PutShipToGround gave it, this much higher
+    static bool wrapped = false;
+    if (const char* lift = std::getenv("WPFIX18_PLACE"); lift != nullptr && !wrapped) {
+        wrapped = true;
+        const double up = std::atof(lift);
+        const auto original = Vessel::env.checkGroundCollision;
+        Vessel::env.checkGroundCollision = [original, up](Vessel& v) {
+            const Vector3d before(v.vesselTransform.position), com = v.CoMD;
+            const bool ok = original ? original(v) : true;
+            v.SetPosition(before + v.upAxis * up);
+            v.CoMD = com + v.upAxis * up;
+            std::printf("PLACED %s %.3f m above its editor height\n", v.vesselName.c_str(), up);
+            return ok;
+        };
+    }
     static bool placed = false;
     if (!placed && !host.Bindings().empty()) placed = true, Placement(host);
     const auto contacts = host.World().StaticContacts();
