@@ -56,6 +56,11 @@ typedef struct kspcore_game_config {
     int32_t pqs_height_threads;
     /* Jolt worker threads of the physics world (0 = the calling thread; DESIGN 1.4: 0 or 1). */
     int32_t physics_threads;
+    /* (Appended, WP-FIX-11.) Where the ids come from that KSP makes with Guid.NewGuid() (vessel ids, persistent and flight ids,
+     * mission ids, stored-part ids). 0, and a struct_size that ends before this field: from the operating system, so that they
+     * stay unique over play sessions; a player's shell leaves it 0. Any other value: every sim draws the same sequence from this
+     * seed, and UnityEngine.Random is not reseeded: for tests and hashes that must repeat (never for a save that is kept). */
+    uint32_t guid_seed;
 } kspcore_game_config;
 
 /* Process init. Returns 1 on success. A second call before kspcore_game_shutdown fails. */

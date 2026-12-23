@@ -444,6 +444,7 @@ add_library(kspcore STATIC
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
+    host/unique_ids_host.cpp
     host/eva_host.cpp
     host/part_shading_host.cpp
     host/tracking_station_host.cpp

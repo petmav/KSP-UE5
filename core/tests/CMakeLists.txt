@@ -76,6 +76,7 @@ add_executable(kspcore_tests
     test_crew_mass_flight.cpp
     test_vab_launch.cpp
     test_flight_slice.cpp
+    test_unique_ids.cpp
     test_part_model_host.cpp
     test_flight.cpp
     test_flight2.cpp

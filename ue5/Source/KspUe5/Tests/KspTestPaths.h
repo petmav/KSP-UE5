@@ -40,6 +40,7 @@ namespace KspTestPaths
 		Config.DataDir = FPaths::Combine(Repo, TEXT("core"), TEXT("data"));
 		Config.ReducedModelDir = FPaths::Combine(Repo, TEXT("core"), TEXT("tests"), TEXT("data"));
 		Config.SavesDir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ksp"), Name, TEXT("saves")));
+		Config.GuidSeed = 4242; // repeatable ids (WP-FIX-11)
 		return Config;
 	}
 }

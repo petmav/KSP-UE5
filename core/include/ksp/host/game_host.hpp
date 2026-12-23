@@ -47,6 +47,7 @@ struct GameConfig {
     std::string reducedModelDir;
     int pqsHeightThreads = 0;
     int physicsThreads = 0;
+    uint32_t guidSeed = 0;  // WP-FIX-11: 0 = random ids (a player), else a repeatable sequence from this seed (unique_ids_host.hpp)
 };
 
 using ProgressFn = std::function<void(float fraction, const char* stage)>;

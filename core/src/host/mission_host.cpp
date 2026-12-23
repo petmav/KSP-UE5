@@ -16,6 +16,7 @@
 #include "ksp/core/log.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/fineprint/space_objects.hpp"
+#include "ksp/host/unique_ids_host.hpp"
 #include "ksp/inventory/inventory.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/missions/mission_actions.hpp"
@@ -123,6 +124,7 @@ void MissionHost::Install() {
     // ---- MissionsEnvironment ----
     using E = M::MissionsEnvironment;
     E::makingHistoryInstalled = [this] { return expansionInstalled_; };
+    E::newGuid = &NewEnvironmentGuid;  // WP-FIX-11 (Mission.cs:257 Guid.NewGuid()): unique over sessions
     // DateTime.Now.Ticks (Mission.InitSeed): 100 ns since 0001-01-01
     E::nowTicks = [] {
         const auto t = std::chrono::system_clock::now().time_since_epoch();
