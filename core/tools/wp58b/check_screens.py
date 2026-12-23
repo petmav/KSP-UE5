@@ -63,6 +63,8 @@ def check_limits(rows, data_dir, harness):
 def count_nodes(game_root):
     counts = {"PART": 0, "PROP": 0, "INTERNAL": 0, "RESOURCE_DEFINITION": 0}
     for cfg in (game_root / "GameData").rglob("*.cfg"):
+        if {".svn", "PluginData", "zDeprecated"} & set(cfg.parts):  # UrlDir skips these directories (io/url_dir.cpp)
+            continue
         for node in parse(cfg)["nodes"]:
             if node["name"] in counts:
                 counts[node["name"]] += 1
