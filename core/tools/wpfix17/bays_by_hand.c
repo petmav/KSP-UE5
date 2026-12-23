@@ -8,8 +8,9 @@
  * second towards the doors. Printed per case: how far from the bay's origin the probe came along that axis and across it within 60 s, and its greatest speed
  * against the bay after the release. A bay that is closed holds it, an open one lets it out.
  *
- * On the LaunchPad: a Mk3 cargo ramp lies level on four trusses, 4.4 m over the ground, with a small rover (a probe core on four roverWheel2, brakes on) on the closed
- * ramp. The ramp goes down and comes up again under it. Printed: where the rover is along the bay (aft) and over its axis, and its speed.
+ * On the LaunchPad: a Mk3 cargo ramp lies level on four trusses, 4.4 m over the ground, with a small rover (a probe core on four roverWheel2, brakes on) set down
+ * on the closed ramp, whose floor is a slope of 24 degrees (collider_motion ... mk3CargoRamp). The ramp goes down (to 21 degrees the other way) and comes up again
+ * under it. Printed: where the rover is along the bay (aft) and over its axis, and its speed.
  */
 #include "../../tests/capi/capi_mu_writer.h"
 
@@ -133,8 +134,16 @@ static void into_orbit(const char* craft) {
 }
 
 #define H 10.0 /* the bay's axis over the VAB floor; the launch sets the craft on the ground */
+#define TILT 0.4188 /* atan 0.4451, the closed ramp's slope, rising aft */
+static void on_ramp(double at[3], double x, double up, double aft) {
+    at[0] = x;
+    at[1] = H - 0.714 + 0.4451 * 0.5 + up * cos(TILT) + aft * sin(TILT);
+    at[2] = 0.5 - up * sin(TILT) + aft * cos(TILT);
+}
 static void write_rover_craft(const char* path) {
-    static const double level[4] = {0.0, 0.70710678, -0.70710678, 0.0}, none[4] = {0.0, 0.0, 0.0, 1.0}, half[4] = {0.0, 1.0, 0.0, 0.0}; /* level: z down, aft (-y) to +z */
+    static const double level[4] = {0.0, 0.70710678, -0.70710678, 0.0}, none[4] = {0.0, 0.0, 0.0, 1.0}, slope[4] = {-0.207873, 0.0, 0.0, 0.978155}, /* TILT about -x */
+                        slope_down[4] = {0.0, 0.207873, 0.978155, 0.0}, slope_round[4] = {0.0, 0.978155, -0.207873, 0.0}; /* after half a turn about z; about y */
+    /* level: z down, aft (-y) to +z */
     static const double feet[4][2] = {{-2.1, -2.5}, {2.1, -2.5}, {-2.1, 3.5}, {2.1, 3.5}}, wheels[4][2] = {{-0.55, -0.45}, {0.55, -0.45}, {-0.55, 0.45}, {0.55, 0.45}};
     double at[3] = {0.0, H, 0.0};
     char id[64];
@@ -155,16 +164,17 @@ static void write_rover_craft(const char* path) {
         snprintf(id, sizeof id, "trussPiece3x_%d", 110 + k);
         part(f, id, at, none, -1, "\tsrfN = srfAttach,mk3CargoRamp_100\n", "");
     }
-    at[0] = 0.0, at[1] = H + 0.9, at[2] = 0.5;
-    part(f, "Decoupler.0_103", at, half, 0, "\tlink = probeCoreOcto.v2_104\n\tattN = bottom,mk3CargoRamp_100_0|-0.0325|0\n\tattN = top,probeCoreOcto.v2_104_0|0.0325|0\n",
+    /* the rover, parallel to the slope: `up` along its normal from the ramp's surface at 0.5 m aft */
+    on_ramp(at, 0.0, 0.75 + 0.1870818 + 0.0325, 0.0);
+    part(f, "Decoupler.0_103", at, slope_down, 0, "\tlink = probeCoreOcto.v2_104\n\tattN = bottom,mk3CargoRamp_100_0|-0.0325|0\n\tattN = top,probeCoreOcto.v2_104_0|0.0325|0\n",
          "\tMODULE\n\t{\n\t\tname = ModuleDecouple\n\t\tejectionForcePercent = 0\n\t\tisDecoupled = False\n\t}\n");
-    at[1] = H + 0.6;
-    part(f, "probeCoreOcto.v2_104", at, none, -1,
+    on_ramp(at, 0.0, 0.75, 0.0);
+    part(f, "probeCoreOcto.v2_104", at, slope, -1,
          "\tlink = roverWheel2_120\n\tlink = roverWheel2_121\n\tlink = roverWheel2_122\n\tlink = roverWheel2_123\n\tattN = top,Decoupler.0_103_0|0.1870818|0\n", "");
     for (k = 0; k < 4; ++k) {
-        at[0] = wheels[k][0], at[1] = H + 0.4, at[2] = 0.5 + wheels[k][1];
+        on_ramp(at, wheels[k][0], 0.55, wheels[k][1]);
         snprintf(id, sizeof id, "roverWheel2_%d", 120 + k);
-        part(f, id, at, k % 2 ? half : none, -1, "\tsrfN = srfAttach,probeCoreOcto.v2_104\n", "");
+        part(f, id, at, k % 2 ? slope_round : slope, -1, "\tsrfN = srfAttach,probeCoreOcto.v2_104\n", "");
     }
     fclose(f);
 }
@@ -181,6 +191,7 @@ static void phase(const char* name, int n) {
         for (k = 0; k < 3; ++k) s += (p[k] - q[k]) * (p[k] - q[k]);
         now = sqrt(s) * 50.0;
         if (now > fastest) fastest = now;
+        if (getenv("BAYS_PATH") != NULL && i % 10 == 9) printf("    %4d %7.3f %7.3f %7.3f  %6.3f m/s\n", i, p[0], -p[1], -p[2], now);
         memcpy(q, p, sizeof q);
     }
     printf("| %-40s | %6.2f %6.2f | %6.2f %6.2f | %5.2f | %5.3f |\n", name, -a[1], -a[2], -q[1], -q[2], fastest, now);
@@ -226,6 +237,7 @@ int main(int argc, char** argv) {
     if (argc == 5) { /* only the rover */
         snprintf(craft, sizeof craft, "%s/ramp.craft", argv[3]);
         rover_on_ramp(craft);
+        kspcore_game_shutdown();
         return 0;
     }
     printf("| bay | case | furthest out m | at the end m | across m | fastest m/s |\n|---|---|---|---|---|---|\n");
