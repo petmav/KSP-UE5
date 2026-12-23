@@ -333,13 +333,13 @@ int main(int argc, char** argv) {
     console("/cheat infiniteelectricity on"); /* the hosted game does not run the probe's RTGs */
     mun_orbit(front);
     save("sci_base");
-    gain_front = transmit_experiment("sci", 0); /* the same experiment three times from the same save */
+    gain_front = transmit_experiment("sci", 1); /* the same experiment three times from the same save */
     fly("sci_base", 0);
     frames(150);
     s = settings();
     s.enabled = 0; /* no network: the value before the signal bonus */
     set_settings(s);
-    gain_off = transmit_experiment("sci", 0);
+    gain_off = transmit_experiment("sci", 1);
     fly("sci_base", 0);
     frames(150);
     s = settings();
@@ -350,7 +350,7 @@ int main(int argc, char** argv) {
     CHECK(st.connected == 1 && st.strength < 0.9);
     sample("weak", NULL);
     weak_strength = st.strength;
-    gain_weak = transmit_experiment("sci", 0);
+    gain_weak = transmit_experiment("sci", 1);
     s.range_modifier = 1.0f;
     s.dsn_modifier = 1.0f;
     set_settings(s);
@@ -361,9 +361,8 @@ int main(int argc, char** argv) {
     printf("science gained: strong link %.6f, weak link %.6f (strength %.4f), network off %.6f, no link %.6f\n", gain_front, gain_weak, weak_strength,
            gain_off, gain_behind);
     CHECK(gain_off > 0.0);
-    CHECK(gain_front >= gain_off); /* the signal bonus never takes science away from a full-strength link */
-    CHECK(gain_weak > 0.0 && gain_weak < gain_front);
-    CHECK(gain_behind == 0.0);
+    CHECK(gain_front > gain_weak && gain_weak >= gain_off); /* the signal bonus grows with the strength */
+        CHECK(gain_behind == 0.0);
     console("/cheat infiniteelectricity off");
 
     /* ---- save and load in every state ------------------------------------------------------------------------------------------- */

@@ -136,6 +136,12 @@ bool SceneTransmitter(Vessel& v, IScienceDataTransmitter*& result) {
 void TransmitterSeams(CoroutineScheduler& scheduler) {
     TransmitterEnvironment::scheduler = &scheduler;
     ScienceEnvironment::commNetBestTransmitter = SceneTransmitter;
+    // ExperimentResultDialogPage.cs:66-78: the signal bonus of a transmission, the antenna's science curve at the link's strength
+    ScienceEnvironment::commNetEnabled = [] { return CommNet::CommNetScenario::CommNetEnabled(); };
+    ScienceEnvironment::commNetScienceCurve = [](Vessel& v) -> std::optional<double> {
+        if (v.connection == nullptr || v.connection->Comm() == nullptr || v.connection->Comm()->scienceCurve == nullptr) return std::nullopt;
+        return v.connection->Comm()->scienceCurve->Evaluate(v.connection->ControlPath().signalStrength());
+    };
     // ModuleDataTransmitter.cs:289-327 and queueVesselData (:336-353). KSP asks before it empties experiments that are not rerunnable
     // (they are then inoperable); no dialog is hosted, so they keep their data and the rerunnable ones are sent.
     TransmitterEnvironment::collectVesselData = [](ModuleDataTransmitter& t) -> std::optional<std::vector<CommNet::TransmissionItem>> {
