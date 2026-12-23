@@ -1045,3 +1045,21 @@ add_test(NAME capi.tylo_creep_reference
          COMMAND ${_tylo_reference} --judge ${_tylo_work}/dump.tsv --leg ${KSP_GAMEDATA_ROOT}/GameData/Squad/Parts/Utility/landingLegLT-2/landingLegLT-2.cfg
                  --craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Two-Stage Lander.craft")
 set_tests_properties(capi.tylo_creep_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "tylo_cases;tylo_dump")
+
+# WP-39c: the communication network in the hosted game (kspcore_commnet.h): a probe behind the Mun, a relay, what is refused without
+# contact, science with and without a link, save and load, the network off. The link states are checked against tools/wp39c/check_links.py.
+add_executable(capi_commnet capi/capi_commnet.c)
+target_include_directories(capi_commnet PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_commnet PRIVATE kspcore)
+set(_commnet_work ${CMAKE_CURRENT_BINARY_DIR}/capi_commnet_work)
+file(MAKE_DIRECTORY ${_commnet_work})
+add_test(NAME capi.commnet
+         COMMAND capi_commnet ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_commnet_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Ion-Powered Space Probe.craft"
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Viewmatic Survey Satellite.craft"
+                 ${CMAKE_CURRENT_SOURCE_DIR}/data/wp39c_stations.cfg ${_commnet_work}/samples.tsv)
+set_tests_properties(capi.commnet PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}"
+                     FIXTURES_SETUP commnet_samples)
+add_test(NAME capi.commnet_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp39c/check_links.py
+         ${_commnet_work}/samples.tsv ${KSP_GAMEDATA_ROOT}/GameData/Squad/Parts/Utility/commDish88-88/commDish88-88.cfg)
+set_tests_properties(capi.commnet_reference PROPERTIES LABELS capi FIXTURES_REQUIRED commnet_samples)
