@@ -152,7 +152,7 @@ static void write_rover_craft(const char* path) {
     static const double level[4] = {0.0, 0.70710678, -0.70710678, 0.0}, none[4] = {0.0, 0.0, 0.0, 1.0}, slope[4] = {-0.207873, 0.0, 0.0, 0.978155}, /* TILT about -x */
                         slope_down[4] = {0.0, 0.207873, 0.978155, 0.0}, slope_round[4] = {0.0, 0.978155, -0.207873, 0.0}; /* after half a turn about z; about y */
     /* level: z down, aft (-y) to +z */
-    static const double feet[4][2] = {{-2.1, -2.5}, {2.1, -2.5}, {-2.1, 3.5}, {2.1, 3.5}}, wheels[4][2] = {{-0.55, -0.45}, {0.55, -0.45}, {-0.55, 0.45}, {0.55, 0.45}};
+    static const double feet[4][2] = {{-2.1, -5.0}, {2.1, -5.0}, {-2.1, 3.5}, {2.1, 3.5}} /* the tank is heavy */, wheels[4][2] = {{-0.55, -0.45}, {0.55, -0.45}, {-0.55, 0.45}, {0.55, 0.45}};
     double at[3] = {0.0, H, 0.0};
     char id[64];
     int k;
@@ -227,7 +227,7 @@ static void rover_on_ramp(const char* craft) {
     toggle();
     phase("the ramp comes up", 500);
     phase("then", 250);
-    printf("  parts: bay %u, rover %u\n", vessel(bay_vessel)->part_count, vessel(probe_vessel)->part_count);
+    printf("  the bay: %.1f mm/s, parts: bay %u, rover %u\n", (double)vessel(bay_vessel)->surface_speed * 1000.0, vessel(bay_vessel)->part_count, vessel(probe_vessel)->part_count);
 }
 
 int main(int argc, char** argv) {
