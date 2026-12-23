@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "ksp/core/unity_link.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/modules/part_module.hpp"
 #include "ksp/modules/resource_processing.hpp"
@@ -102,6 +103,7 @@ public:
         void Save(ConfigNode&) {}           // :49
     };
 
+    LifeToken lifeToken;  // for UnityLink: a question to the player may be answered after the part is gone
     using ResetCallback = std::function<void()>;
     ResetCallback OnExperimentReset;                       // :99
     ScienceExperiment* experiment = nullptr;               // :170
@@ -210,6 +212,7 @@ public:
     explicit ModuleScienceContainer(const ModuleClassInfo& cls) : PartModule(cls) {}
     ~ModuleScienceContainer() override;
 
+    LifeToken lifeToken;                                       // as in ModuleScienceExperiment
     std::vector<std::shared_ptr<ScienceData>> dataStore;       // :11
     std::vector<std::shared_ptr<ScienceData>> pagesWithDialogs;  // :13
 

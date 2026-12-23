@@ -1674,6 +1674,47 @@ TEST_CASE("WP-35 ModuleScienceLab.CleanUpExperiment: resource gathering over fra
     CHECK(lab->processResources[0]->currentAmount == 90.0);  // `currentAmount -= amount * resourceResetCost` (:322) after 100 were gathered
 }
 
+// ModuleScienceExperiment.cs:614 and :849 ask the player; meanwhile the experiment or the container is destroyed (WP-FIX-16)
+TEST_CASE("WP-FIX-16 science questions answered after a part is gone") {
+    if (!GameAvailable()) return;
+    SciGuard guard;
+    Game15 g;
+    guard.Wire(g);
+    ResearchAndDevelopment rd;
+    rd.Awake();
+    const bool warn = std::exchange(ScienceEnvironment::showTransferWarning, true);
+    std::function<void(bool)> answer;
+    ScienceEnvironment::confirmDialog = [&](const std::string&, std::function<void(bool)> f) { answer = std::move(f); };
+    for (const bool experimentGone : {false, true}) {
+        CAPTURE(experimentGone);
+        auto pod = g.New("mk1pod.v2");
+        auto goo = g.New("GooExperiment");
+        TestVessel vessel;
+        vessel.Adopt({pod.get(), goo.get()});
+        auto* exp = ModuleOf<ModuleScienceExperiment>(*goo, "ModuleScienceExperiment");
+        auto* store = ModuleOf<ModuleScienceContainer>(*pod, "ModuleScienceContainer");
+        exp->experiment = ResearchAndDevelopment::GetExperiment("mysteryGoo");
+        exp->Set<bool>("rerunnable", false);
+        exp->experimentData = std::make_shared<ScienceData>(5.0f, 1.0f, 0.0f, "mysteryGoo@KerbinSrfLandedLaunchPad", "Goo", false, 0u);
+        answer = nullptr;
+        exp->TransferToContainer(store, "pod");
+        REQUIRE(answer);
+        ScienceEnvironment::screenMessages.clear();
+        vessel.Adopt({experimentGone ? pod.get() : goo.get()});
+        (experimentGone ? goo : pod).reset();
+        answer(false);
+        if (experimentGone) {
+            CHECK(ScienceEnvironment::screenMessages.empty());
+            CHECK(store->GetStoredDataCount() == 0);
+        } else {
+            REQUIRE(ScienceEnvironment::screenMessages.size() == 1);  // "the container is gone", :902
+            CHECK(exp->experimentData != nullptr);                    // nothing is lost
+        }
+    }
+    ScienceEnvironment::confirmDialog = nullptr;
+    ScienceEnvironment::showTransferWarning = warn;
+}
+
 namespace {
 struct LabResources final : IResourceVessel {  // the lab's own vessel as resource host (Vessel.cs:3980)
     Vessel* v;

@@ -567,15 +567,19 @@ Enumerator ModuleScienceExperiment::gatherData(bool showDialog) {
         const std::string title = scienceExperiment ? scienceExperiment->experimentTitle : std::string();
         overwriteDialogOpen = true;
         if (ScienceEnvironment::overwriteDialog) {
-            // OK: dumpData(); StartCoroutine(gatherData(showDialog)); cancel: updateModuleUI() (both dismiss the popup)
+            // OK: dumpData(); StartCoroutine(gatherData(showDialog)); cancel: updateModuleUI() (both dismiss the popup). The popup stays when
+            // the part is destroyed; its buttons then do nothing the player sees (WP-FIX-16)
+            const UnityLink<ModuleScienceExperiment> self = this;
             ScienceEnvironment::overwriteDialog(
                 title,
-                [this, showDialog] {
+                [this, self, showDialog] {
+                    if (self == nullptr) return;
                     overwriteDialogOpen = false;
                     dumpData();
                     Start_(gatherData(showDialog));
                 },
-                [this] {
+                [this, self] {
+                    if (self == nullptr) return;
                     overwriteDialogOpen = false;
                     updateModuleUI();
                 });
@@ -738,7 +742,11 @@ void ModuleScienceExperiment::TransferToContainer(ModuleScienceContainer* contai
     if (container != nullptr) {
         if (experimentData != nullptr) {
             if (!Get<bool>("rerunnable") && ScienceEnvironment::showTransferWarning && ScienceEnvironment::confirmDialog) {
-                ScienceEnvironment::confirmDialog(StrField(*this, "collectWarningText"), [this, container](bool) { onCollectData(container); });
+                // a container destroyed meanwhile equals null (:902 has the message for it); a destroyed experiment has nothing to give (WP-FIX-16)
+                ScienceEnvironment::confirmDialog(StrField(*this, "collectWarningText"),
+                                                  [self = UnityLink<ModuleScienceExperiment>(this), to = UnityLink<ModuleScienceContainer>(container)](bool) {
+                                                      if (self != nullptr) self->onCollectData(to);
+                                                  });
             } else {
                 onCollectData(container);
             }
