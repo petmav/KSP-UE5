@@ -105,9 +105,9 @@ static void science_dialog(const char* craft) {
     CHECK(dialog()->open == 1 && dialog()->question == KSPCORE_SCIENCE_QUESTION_NONE);
     before = saved("before_send").science;
     press(KSPCORE_CMD_SCIENCE_TRANSMIT, 0, 0);
+    n_seen = 0;
     press(KSPCORE_CMD_SCIENCE_ANSWER, 1, 0);
     CHECK(kspcore_science_dialog_get(sim) == NULL);
-    n_seen = 0;
     frames(1500);
     {
         int i;
@@ -208,6 +208,14 @@ static int tech_has(const char* file, const char* part) {
     return found;
 }
 
+/* the funds in a save; a save made from the editor holds no FLIGHTSTATE for read_career */
+static double funds_of(const char* file) {
+    kspcore_confignode* root = load_save(file);
+    const double funds = number(scenario(root, "Funding"), "funds");
+    kspcore_confignode_release(root);
+    return funds;
+}
+
 static void open_vab(void) {
     CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_CLEAN, NULL) == 1);
     frames(1);
@@ -239,11 +247,11 @@ static void purchase(void) {
     value("buy.entry_cost", p.entry_cost);
     printf("button: %s\n", p.button_text);
     CHECK(!tech_has("persistent", BOUGHT));
-    funds = saved("vab_before").funds;
+    funds = funds_of("persistent");
     command(KSPCORE_CMD_EDITOR_PURCHASE_PART, 0, 0, 0.0, 0.0, BOUGHT);
     CHECK(kspcore_editor_part_purchase(sim, BOUGHT, &p) == 0 && p.required == 0);
     CHECK(tech_has("persistent", BOUGHT));
-    value("buy.paid", funds - read_career("persistent").funds);
+    value("buy.paid", funds - funds_of("persistent"));
 }
 
 int main(int argc, char** argv) {
