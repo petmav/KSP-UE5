@@ -11,6 +11,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A new commit on a pull request cancels the older run of that pull request. Every other run (main, manual) has its own
+# group and is never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # The merge gate together with the build jobs (no separate reviewer agent): the scripted checks of
   # core/tools/ci/pr_review.py on the lines this pull request changes.
@@ -52,28 +58,153 @@ jobs:
         if: always()
         run: ccache -s
 
-  windows:
+  # Windows (core/README.md "CI speed (Windows)"). Three jobs fill the compiler cache, each compiling a third of the
+  # object files; two jobs then build the whole tree from that cache and run half of the tests each; "windows" checks that
+  # every test ctest registers ran in one of the halves. To change a number of parts, change the matrix and the "/3" or
+  # "/2" next to it (tests also: the argument of "verify").
+  #
+  # ccache is the MSVC compiler launcher (run_tests.ps1 -Ci). The objects embed their debug info (/Z7:
+  # core/CMakeLists.txt), so no .pdb blocks caching. _LINK_: link.exe writes no PDB and does not link incrementally
+  # (shorter links, less disk and memory); code generation is the compiler's (no LTCG), and NOREF / NOICF keep the
+  # linker from dropping or folding functions, as with /DEBUG.
+  windows-compile:
+    name: windows compile (${{ matrix.part }}/3)
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     env:
-      # ccache as the MSVC compiler launcher. The objects embed their debug info (/Z7: core/CMakeLists.txt sets
-      # CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded, CMP0141 is NEW via cmake_minimum_required 3.28), so no .pdb blocks
-      # caching. run_tests.ps1 -Ci picks ccache up and turns the (uncacheable) PCH off, see core/README.md "CI speed".
+      CCACHE_DIR: ${{ github.workspace }}\ccache-dir
       CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_MAXSIZE: 1G
+      CCACHE_COMPILERCHECK: content
+      CCACHE_COMPRESSLEVEL: '6'
+      CCACHE_MAXSIZE: 6G
+      _LINK_: /DEBUG:NONE /INCREMENTAL:NO /OPT:NOREF /OPT:NOICF
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2.22
+      - name: ccache present, start time
+        shell: powershell
+        run: |
+          ccache --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "JOB_START=$((Get-Date).ToString('o'))" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+      - name: ccache of earlier runs
+        uses: actions/cache/restore@v4
         with:
-          key: windows-msvc-relwithdebinfo
-          max-size: 1G
-      - name: Build and test (MSVC, RelWithDebInfo; msvcr120 DLL libm)
+          path: ccache-dir
+          key: ccache-win2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-win2-
+      - name: Compile part ${{ matrix.part }} of 3
         working-directory: core
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File run_tests.ps1 -Fresh -Ci
-      - name: ccache stats
-        if: always()
-        run: ccache -s
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File run_tests.ps1 -Fresh -Ci -CompilePart ${{ matrix.part }}/3
+      - name: Keep only the entries this part used
+        shell: powershell
+        run: |
+          ccache --evict-older-than "$([int]((Get-Date) - [datetime]$env:JOB_START).TotalSeconds)s"
+          ccache -s
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ccache-part-${{ matrix.part }}
+          path: ccache-dir
+          retention-days: 1
+          if-no-files-found: error
+
+  windows-test:
+    name: windows test (${{ matrix.part }}/2)
+    needs: windows-compile
+    # Also after a failed compile part: the missing objects are compiled here, and a compile error fails here as well.
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    env:
+      CCACHE_DIR: ${{ github.workspace }}\ccache-dir
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPILERCHECK: content
+      CCACHE_COMPRESSLEVEL: '6'
+      CCACHE_MAXSIZE: 6G
+      _LINK_: /DEBUG:NONE /INCREMENTAL:NO /OPT:NOREF /OPT:NOICF
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: ccache present, start time
+        shell: powershell
+        run: |
+          ccache --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "JOB_START=$((Get-Date).ToString('o'))" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+      - name: ccache of earlier runs
+        uses: actions/cache/restore@v4
+        with:
+          path: ccache-dir
+          key: ccache-win2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-win2-
+      - name: ccache of the compile parts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ccache-part-*
+          path: ccache-dir
+          merge-multiple: true
+      - name: Recount the merged cache
+        run: ccache -c && ccache -z
+        shell: bash
+      - name: Build (MSVC, RelWithDebInfo; msvcr120 DLL libm)
+        working-directory: core
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File run_tests.ps1 -Fresh -Ci -BuildOnly
+      # One cache per run, holding what one full build uses, saved before the tests so that a failing test keeps it. The
+      # repository's caches share 10 GB, so old entries and the other part's identical cache are not saved.
+      - name: Keep only the entries this build used
+        if: matrix.part == 1
+        shell: powershell
+        run: |
+          ccache --evict-older-than "$([int]((Get-Date) - [datetime]$env:JOB_START).TotalSeconds)s"
+          ccache -s
+      - name: Save the ccache
+        if: matrix.part == 1
+        uses: actions/cache/save@v4
+        with:
+          path: ccache-dir
+          key: ccache-win2-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Test part ${{ matrix.part }} of 2
+        working-directory: core
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File run_tests.ps1 -Ci -TestPart ${{ matrix.part }}/2
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-results-${{ matrix.part }}
+          path: core/build/RelWithDebInfo/ci-results
+          retention-days: 7
+          if-no-files-found: error
+
+  # The one result of the Windows side: red unless every compile and test job passed AND every registered test ran.
+  windows:
+    needs: [windows-compile, windows-test]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: windows-results-*
+          path: windows-results
+          merge-multiple: true
+      - name: Every Windows job passed
+        env:
+          NEEDS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$NEEDS"
+          [ "$NEEDS" = "success success" ]
+      - name: Every registered test ran
+        if: ${{ !cancelled() }}
+        run: python3 -I core/tools/ci/win_split.py verify 2 windows-results
