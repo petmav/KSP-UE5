@@ -675,7 +675,11 @@ void UKspSceneDirector::OnClicked(FName Id)
 	}
 	else if (Id == Save)
 	{
-		CheckFailed(FKspSceneFlow::QuickSave(Core), TEXT("quicksave"));
+		// a refusal by KSP's rules (falling, on a ladder, moving over the ground) is an answer, not a fault: the player reads KSP's screen message
+		if (!FKspSceneFlow::QuickSave(Core))
+		{
+			UE_LOG(LogKspShell, Display, TEXT("scene director: no quicksave: %s"), *FKspSim::LastError());
+		}
 		ClosePauseMenu();
 	}
 	else if (Id == MainMenu)

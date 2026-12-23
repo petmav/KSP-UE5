@@ -67,7 +67,7 @@ public:
     // GameScenes.LOADING (Game.Updated then keeps the start scene unless the game is a mission)
     static std::string SaveGame(const std::string& saveFileName, const std::string& saveFolder, SaveMode saveMode, GameScenes startScene);
     static std::string SaveGame(const std::string& saveFileName, const std::string& saveFolder, SaveMode saveMode);
-    // GamePersistence.cs:24 (returns the file name used, "" when skipped / aborted)
+    // GamePersistence.cs:24 (returns the file name used, "" when skipped / aborted; WP-FIX-14: or not written)
     static std::string SaveGame(Game& game, std::string saveFileName, const std::string& saveFolder, SaveMode saveMode);
     // GamePersistence.cs:132
     static std::string SaveGame(GameBackup& game, std::string saveFileName, const std::string& saveFolder,

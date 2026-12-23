@@ -16,8 +16,8 @@
 // Parts without readable model data (the GameData mirror of the tests has no .mu files, a missing file, a part without a collider) get
 // the labelled FIXTURE: the drag-cube box (DragCubeColliderProxy). `stats()` says how many parts took which path.
 //
-// A part with animations takes the pose its modules have set when its body is built (Posed()). Not modelled (labelled): colliders do not
-// move afterwards (a gimbal, an animation played later); layer / tag are kept in PartColliderShape but Jolt's two object layers do not use them (tag "NoAttach" only
+// A part with animations takes the pose its modules have set when its body is built (Posed()); the colliders its model moves follow it afterwards
+// (ksp/host/moving_colliders.hpp, WP-FIX-17). Not modelled (labelled): a gimbal's or a control surface's colliders stay; layer / tag are kept in PartColliderShape but Jolt's two object layers do not use them (tag "NoAttach" only
 // matters to the editor's attach raycasts); PhysicMaterial of the part colliders is the world's default (0.6 / 0).
 #pragma once
 

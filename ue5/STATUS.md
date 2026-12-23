@@ -1371,6 +1371,7 @@ Decided while merging:
 | space center, VAB and SPH | open the editor | greyed before, there was no editor |
 | music | the open building's own music, the editor's building, no editor music during a launch from the space center | WP-UE-58 had left these calls to the screens |
 | debug window over the editor | keeps the editor's camera and clicks away | the editor asked only its own widgets |
+| pause menu, saving | a refused quicksave is written to the log as an answer, not as an error; the player reads KSP's message on the screen | WP-FIX-14 (main) gives 0 with KSP's reason where it had been 1; an error line would fail a test |
 | module `KspUe5` | compiled file by file (`bUseUnity = false`), as `KspShell` | it now has 32 sources, from which on the build tool joins them; constants of the same names then hid each other |
 | `Scripts/fly.ps1 -Editor` | the option stays, the variable behind it has another name | it had the name of the engine's path in `common.ps1`: every start of `fly.ps1` would have failed |
 

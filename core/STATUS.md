@@ -10480,10 +10480,8 @@ Deviations:
 - A part without its model's animation (a host without the `.mu`) reaches the animation scalar at once; the C# would throw.
 - The transmitter adapter sits on `ScienceEnvironment::commNetBestTransmitter`, which was meant for the CommNet branch.
 - The recovery dialog is not offered when it would be empty or the mission was only debris.
-- The flight autosave is off by default. The save it takes (`Game.Updated`) moves the state of the flight: with the autosave on,
-  `capi.kerbalx_orbit` (15206 frames, past the 300 s interval) ended on `b3eeaa4928b96a2a` instead of `1d5bfde53474dab6`, the same
-  in every run. Turning off single parts of the vessel snapshot did not remove it. The quicksave takes the same path (read from the
-  code, not measured). To find and fix before the autosave goes on by default.
+- The flight autosave is off by default. With it on `capi.kerbalx_orbit` ends on `b3eeaa4928b96a2a` instead of `1d5bfde53474dab6`: KSP's own
+  save marks landed debris at the KSC for removal (cause found by WP-FIX-14, below). The flown ship is not moved.
 
 Deferred (not hosted before this package either):
 - The CommNet science curve and signal bonus (the dialog shows +0%), the biome map attribute.
@@ -11085,6 +11083,280 @@ turns more than 10 degrees" is), and the repair checks (no test drives a broken 
 - Ground placement has no overlap test (`currentCollisionCount` unset); part bounds come from the colliders, not the renderers.
 - `KerbalInventoryScenario` is not registered (scenario games only).
 - Nothing was run with the game copy or in Unreal (on hold).
+
+## WP-FIX-17: a part's colliders follow its model (branch `wpfix17`, on WP-FIX-15)
+
+Before: a part's shapes stood where they were when its body was built. A bay opened in flight still held its load, and a ramp could not be driven over.
+Now `host::MovingColliders` (`include/ksp/host/moving_colliders.hpp`) looks before every physics tick at the parts whose model changed and moves their shapes in the
+body's compound (`VesselPhysics::SetPartColliderPoses`). No body is built.
+
+**What moves colliders in the stock parts** (`tools/wpfix17/collider_motion.cpp` on the unmodded KSP 1.12.5 install, read only: 353 parts with a readable model; every
+clip sampled at 21 times; largest way of a collider's points). Solid colliders only.
+
+| module | parts (colliders, way) | matters to a player | moved by the core |
+|---|---|---|---|
+| ModuleAnimateGeneric: cargo bays, ramp | mk3CargoBayL/M/S (10, 3.9 m), mk3CargoRamp (6, 5.6 m), mk2CargoBayL/S (2, 2.0 m) | yes: loads, rovers | **now** |
+| ModuleAnimateGeneric: service bays | ServiceBay.125.v2 (8, 0.6 m), ServiceBay.250.v2 (8, 1.2 m) | yes | **now** |
+| ModuleAnimateGeneric: docking port shields | dockingPort1 (1, 0.07 m), dockingPortLateral (3, 1.5 m), mk2DockingPort (3, 1.6 m) | yes: a closed shield keeps the ports apart | **now** |
+| ModuleAnimateGeneric: claw | GrapplingDevice (1, 0.4 m), smallClaw (1, 0.2 m) | yes: the arm that touches | **now** |
+| ModuleAnimateGeneric: heat shield | InflatableHeatShield (6, 4.1 m, all scaled) | yes | **now**, a new hull per size |
+| ModuleAnimationGroup | OrbitalScanner (1, 1.1 m), RadialDrill (2, 1.6 m: into the ground, in KSP too) | little | **now** |
+| ModuleDeployableSolarPanel / Radiator / Antenna, Magnetometer | 7 panels (6-14, up to 6 m), 3 folding radiators (8-24, up to 9.1 m), 3 dishes (1-16), boom (38, 5.7 m, 36 scaled) | yes: they hit things, they hold a craft apart | **now**, with the turning to the sun and the breaking off |
+| ModuleWheelDeployment, wheels, legs | gear, legs | yes | since WP-29e |
+| RetractableLadder | telescopicLadder, telescopicLadderBay | the solid collider does not move; the climbing trigger is on only when the ladder is out | **now** (see below) |
+| ModuleGimbal | 12 engine bells | no: a few degrees; would move shapes every tick on every rocket | no, on purpose |
+| ModuleControlSurface, ModuleAeroSurface | 12 surfaces, airbrake1 | hardly: decimetres at the trailing edge, every tick; the airflow uses the deflection | no, on purpose |
+| ModuleLight (turning lamps) | groundLight1, groundLight2 | no | no: the host does not turn these transforms either |
+| ModuleJettison | shroud of Size3AdvancedEngine | no: the same place until it is gone | not looked at |
+| LaunchClamp | launchClamp1 | its clip moves no collider | own path |
+| ModulePartVariants GAMEOBJECTS | 13 parts (RCS blocks, engines, nose cones, mk2LanderCabin.v2) | somewhat | **open**: the colliders of ALL variants collide at once; KSP switches the other variants' objects off |
+| ModuleProceduralFairing | panels are made at run time (ProceduralFairings/ColliderChunk.cs:55) | yes | **open**: a fairing has no panel colliders at all in the core |
+| robotics (servos) | not in this install (no SquadExpansion) | yes | **open**: no servo host |
+
+**What PhysX does, and what we do.** The colliders are children of the part's Rigidbody; a changed Transform becomes the shape's new local pose before the next step
+(Physics.SyncTransforms, VesselPrecalculate.cs:402, or Unity's automatic one). The shape is teleported, the actor's velocity stays, and a contact's speed is made of the
+actors' velocities. So a closing door does not throw: what it overlaps is pushed out by the solver's position correction, which leaves no momentum. From the documented
+behaviour of PhysX, not measured in a running KSP.
+
+| item | state |
+|---|---|
+| which colliders exist, and where at the start of a tick | exact (the transforms of that tick), but a pose is handed over only when a point moved more than 0.5 mm (approximate: panels that follow the sun) |
+| mass, centre of mass, inertia tensor | exact: unchanged by the animation. Part.cs:1890 reads the tensor once, :4263 writes it back, :2942 the centre of mass; a body that is built again later keeps the first tensor too (`VesselPhysicsOptions::keepInertia`) |
+| speed at which an overlap is undone | approximate: Jolt takes 20 % of the overlap beyond 2 cm per position step, two steps a tick, without velocity. KSP sets no limit of its own except for wheeled vehicles (VehicleBase.cs:939) |
+| wheels on another vessel's ramp | the suspension ray meets the moved shape; unchanged code |
+| a collider that appears or goes (a broken panel) | the body is built again once, momentum kept |
+| sleeping bodies | none: vessel bodies never sleep, so there is nothing to wake |
+
+**Found on the way and fixed**
+
+- A vessel of one part inside another vessel's bay fell through that bay's floor when both left the rails: the landed placement (Vessel.cs:2509) looks down with a ray, and
+  the other vessel, still packed, had no body here. KSP keeps the colliders of packed parts (Part.Pack only makes the bodies kinematic, Part.cs:3755). `ContactHost` now looks at them.
+- A telescopic ladder that is in could be climbed. Its trigger is on only in the state "Extended" (RetractableLadder.cs:162-196). `EvaHost` now asks the module.
+- The contacts of a flat mesh collider were attributed to the first part of the body (`physics_world.cpp`, MakeChildShape).
+
+**Tests** (the two host tests were red with their fixes taken out: the follower, the ray that sees packed vessels, the ladder's switch)
+
+- `tests/test_moving_colliders.cpp`, 4 cases / 84 assertions: moved, resized and vanished colliders of a synthetic model, mass and tensor unchanged, a box on a plate that rises
+  at 1 m/s is lifted without being thrown.
+- `capi.moving_colliders`: the hosted game with a synthetic bay (`tests/capi/capi_mu_writer.h` writes the model) and a free probe on its shelf: held when closed, falls when it
+  opens, held when it closes again; saved and loaded closed, opening and open; a warp in between.
+- `capi.retracted_ladder`: a kerbal at a ladder that is in, going out, and out.
+
+**By hand with the game's own models** (`tools/wpfix17/bays_by_hand.c`, unmodded install, read only, nothing of it in the repository). A probe core is let go inside a bay in
+orbit at 4 % of the decoupler's force; its way through the opening after 60 s, m:
+
+| bay | doors | before | after |
+|---|---|---|---|
+| service bay 2.5 m | closed / opened before the release | 0.22 / 13.29 | 0.22 / 13.30 |
+| | closed, opened at the release | 0.22 (held by doors that are open) | 13.23 |
+| | open, closed at the release | 13.30 (through closed doors) | 0.25 |
+| Mk3 cargo ramp | closed / opened before the release | 3.53 / 8.69 | 3.53 / 8.69 |
+| | closed, opened at the release | 3.53 | 8.72 |
+| | open, closed at the release | 8.70 | 3.58 |
+| Mk3 cargo bay CRG-25 | closed / opened before the release | 0.00 / 12.29 | 0.00 / 12.35 |
+| | closed, opened at the release | 0.00 | 12.36 |
+| | open, closed at the release | 12.30 | -0.01 |
+
+A small rover (four roverWheel2, brakes on) on the closed Mk3 ramp, 24 degrees steep, on the LaunchPad. Height over the bay's axis, m:
+
+| | before | after | fastest after |
+|---|---|---|---|
+| stands on the closed ramp | -0.39 | -0.39 | |
+| the ramp goes down | -0.40 | -2.01, 21 degrees the other way | 0.43 m/s |
+| the ramp comes up again | -0.42 | -0.39 | 0.50 m/s |
+
+It is carried down and up and not thrown. On the slope it creeps at about 3 mm/s, before and after alike (not looked into).
+
+**Cost** (`tools/perf/frame_bench.py`, Windows, 5 rounds, median ms per `kspcore_frame`; the new options `--rest`, `--toggle`, `--game`). "off" is this branch with the
+follower switched off.
+
+| case | before / off | after | |
+|---|---|---|---|
+| PhysProf-L2, 457 parts, ascent, mirror | 1.800 | 1.792 | same state hash |
+| PhysProf-M2, 153 parts, ascent, mirror | 0.662 | 0.663 | same state hash |
+| L2 with a 2.5 m service bay, real models, at rest | 1.110 | 1.105 | same state hash |
+| the same, frames in which the bay moves (25-frame means, best of 3 runs each) | 1.10 | 1.18 | +0.09 ms |
+| L2 with the inflatable heat shield, while it inflates | 1.10 | 1.27 | +0.17 ms: six new hulls a tick |
+
+At rest nothing is measurable: one comparison of two counters per part that has such a collider.
+
+**Found, not changed**
+
+- `GameHost::QuickSave` answers true when KSP's rules refused the save and an older quicksave exists.
+- `kspcore_sim_destroy` followed by `kspcore_game_shutdown` with a kerbal outside crashes; so it did before this branch (WP-FIX-16's area).
+- The two open rows of the table (variants, fairings).
+
+Not run: Unreal (on hold). Not checked: a comparison with a running KSP; a claw that grabs with its arm out; two docking ports with a shield between them; a panel that hits something.
+
+Gates, own runs on `5a9a395a` (main `6e6e3fac` merged), 2026-12-24, Windows, fresh `core/build`: build clean; ctest 127 of 127 (`capi.eva_real` and `capi.career_real` skip
+without a game install); unit binary in random order, seeds 11 and 27, 1262 of 1262 cases each; `capi.flight_slice` and its twin `2c4ae66445a41c81`, `capi.kerbalx_orbit`
+`1d5bfde53474dab6`, both unchanged; `pr_review.py` 0 failing checks; `g++ -fsyntax-only` in WSL clean on the changed files. No golden dataset or tolerance was added or
+changed. `progress.csv` is unchanged (it has no row for the fixes).
+
+## WP-33c: what WP-33b left open (core)
+
+Built on int13 (463fbf5b). No new C ABI (command numbers 250 to 279 are still unused); no Unreal code.
+
+### Done
+
+- **A held part finds a slot** (`InventoryHost::ReturnHeld`). Order: KSP's `ReturnHeldPart` (UIPartActionControllerInventory.cs:420); the slot it was
+  picked from, or a free one of that container (a stack of its kind counts); the swaps undone one at a time until that works; else any container with room,
+  those inside their limits first. `kspcore_editor_save` and `kspcore_editor_launch` now return the part first, as the quicksave and the game save did.
+- **A kerbal forgets a destroyed ladder part** (`Part::onDestroyed`, `KerbalEVA::PartDestroyed`): its ladder part, ladder and airlock triggers. Before,
+  the pointer dangled when the ladder's vessel was destroyed in flight. wpfix16 and wpfix14 do not do this (wpfix14 guards `OnDestroy` only).
+- **Overlap of a ground part's ghost** (`InventoryHost::Overlaps`, `PhysicsWorld::OverlapShapeShapes`): the ghost's collider shapes against every solid
+  collider but the carrying kerbal's, and against other parts' trigger volumes. A ghost that meets anything cannot be put down.
+- **Repair buttons, hosted** (`capi.inventory_full`): leg (wheel damage) and repack, by a pilot, an engineer without kits and the same engineer with
+  kits. Kerbal X's kerbal hangs out of reach of the chute and the legs, so the test edits its quicksave: one leg and the chute are moved beside the
+  kerbal, set damaged and cut, and `EnableKerbalExperience` is turned on (a sandbox game asks no trait of anyone).
+
+### Gates
+
+| Gate | What | Result |
+|---|---|---|
+| `capi.inventory_full` (`core/tools/wp33c/check_full.py`) | 68 records in 3 runs: slots, amounts, calls, placement, repair buttons | 0 differences; 20 of 20 repeats |
+| unit cases `*WP-33c*` | ladder forgotten, shape overlap | 2 of 2 cases; 20 of 20 repeats |
+| red before | ladder case with `Part::onDestroyed` not set | 4 of 8 assertions fail |
+
+Fresh build on main (0f96ec3a) merged in: ctest 128 of 128; unit binary 1260 of 1260 cases in random orders 11 and 27; `pr_review` 0 failing checks. State
+hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81, `capi.kerbalx_orbit` 1d5bfde53474dab6.
+
+The records are exact strings and counts; no floating-point table. The flight uses made-up box models for the lamp and the parachute (the mirror's
+`.mu` files are empty), written into the work folder by the check script; it says nothing about the real colliders. Item 1 has no red-before run.
+
+### Deviations from KSP
+
+- KSP leaves a part on the cursor after a swap with no free slot, and a save then lacks it. Here the swap is undone, or the part goes to another container.
+- A part taken from the editor's list and swapped into a slot is dropped when the swap is undone (it never was in an inventory).
+- The overlap test does not apply Unity's layer collision matrix.
+
+Kept as KSP has it, though it loses parts: putting a ground part down from a stack clears the whole slot (`ClearPartAtSlot` removes the stored
+entry), so the rest of the stack is gone. Worth a decision.
+
+### Not done
+
+- **Building with the mouse** (item 4). The ported `EVAConstructionModeEditor` only names `part:OnAttachFlight` / `part:OnDetachFlight` as effects:
+  Part.OnAttachFlight / OnDetachFlight (the part entering and leaving a flying vessel's tree) are not in the port, so a host cannot attach or detach a
+  part. That port, the physics bubble's rebinding, the hooks listed under WP-33b and the mouse-ray ABI are a package of their own.
+- No hosted test of the wheel repair on a rover wheel: the leg's `ModuleWheelDamage` is the same code. `ModuleDeployablePart`'s repair (panels) has
+  no hosted test either.
+- A held part whose container is destroyed while every other slot is taken stays on the cursor (`NO_SLOT`); KSP loses it too.
+- Nothing was run with the game copy or in Unreal (on hold).
+
+## WP-FIX-14: what a save does to the flight being saved (branch `wpfix14`, built on int12)
+
+WP-46c left the flight autosave off because it moved the state hash of `capi.kerbalx_orbit` from `1d5bfde53474dab6` to `b3eeaa4928b96a2a`.
+Every frame of both runs was compared, field by field.
+
+**First difference:** frame 15001, the frame after the save; the vessel list. Three unloaded launch clamp vessels on the pad ("Kerbal X Debris",
+landed) are gone. The flown ship, every part, the bodies, the sun and the camera stay bit-identical to the end (15206 frames).
+
+### Causes
+
+| # | cause | KSP too? | done |
+|---|---|---|---|
+| 1 | `FlightState()` marks landed debris at the KSC (`flight_state_live.cpp:56`), `Vessel::Update` removes a marked vessel once it is unloaded | **yes**: FlightState.cs:57-67, Vessel.cs:3003 and :4412-4421, ProtoVessel.cs:1163; `DECLUTTER_KSC = true` (GameSettings.cs:997) | kept |
+| 2 | a save frees the vessel's old snapshot (`Vessel::BackupVessel`, `Game::Updated`) while a science transmission waits for its timeout and reads it; the stream object itself went when the transmitter started its next item | no: C# references keep both (RnDCommsStream.cs:63) | fixed: the coroutine holds both |
+| 3 | `ProtoVessel::Clean` wrote its log text from a string of the vessel it had just destroyed; only a save's mark leads there | no: a C# string outlives its owner | fixed: copied first |
+| 4 | a fuel line on a dropped booster stayed in the core stage's `fuelLookupTargets` after the booster was unloaded; the delta-v simulation read the freed part, about 80 s after the drop. No save needed, but what freed memory holds depends on what is allocated since, such as by a save | no: Part.OnDestroy (Part.cs:2025) -> CompoundPart.cs:283 -> CModuleFuelLine.cs:24 | fixed: `~CompoundPart` drops the link |
+| 5 | `KerbalEVA::OnDestroy` wrote to the ladder's part after that part was destroyed (leaving the scene); no save needed | no: a destroyed Part equals null | fixed: checked |
+
+2 to 5 never changed a value in any run here: they read freed memory, which mostly still held the old bytes. They showed as rare crashes and under
+AddressSanitizer (g++, WSL).
+
+Also written by KSP's save into the live game, and the same in this port: `BaseServo.OnSave` (BaseServo.cs:564), `ModuleAnimateGeneric.OnSave` (:669),
+`ModuleWheelDeployment.OnSave` (:166), `ModuleInventoryPart.OnSave` (:1130), `KerbalRoster.ValidateAssignments` (:403), `ResourceGameSettings.Save` (:159),
+`SpecificOrbitParameter.OnSave` (:162). None moved a value in the runs below; no servo part is in the mirror, so that one is read only.
+
+After a plain change to the space center the clock starts at the UT of the game's last flight state (FlightState.cs:172, `space_center_host.cpp`), so a save just
+before it moves that UT. KSP's too.
+
+### Runs (Windows; every frame's hash of the snapshot, and the `.sfs` text at the end)
+
+| runs with and without saves | result |
+|---|---|
+| Kerbal X to orbit, `DECLUTTER_KSC` off: 1 autosave / a save every 97 frames / a quicksave every 101 | 15206 of 15206 frames equal in each; text equal but `Seed` (clock) |
+| the same with the default setting | only the three clamp vessels differ |
+| 49 stock craft, 1600 frames with staging, action groups, warp, a save every 37 frames, after the frame or in the coroutine phase | 0 frames differ; 46 finish, 3 crash with and without saves (below) |
+| 51 craft with every button of every part pressed | 0 frames differ; 42 finish |
+| the same 51 in a career (science transmitted), 1600 frames, all clock seeds fixed; g++ in WSL with all fixes | 0 frames differ in 51; the final save text equal in the 50 that finish. Before the fixes this could not be told: craft crashed on cause 2 |
+| the capi suite (19 tests), saves injected every 37 frames | equal but the space center's UT above, and `capi.eva` once: a new kerbal vessel's random id, which also differs between two runs without saves |
+
+### Gates
+
+| test | what | red without |
+|---|---|---|
+| `capi.save_twin_plain` | Kerbal X from the pad to orbit (engines, coast, warp on rails), then the Bug-E Buggy on the runway: drives, brakes, stands, stands on rails. Writes a trace per frame: world, events, every vessel | |
+| `capi.save_twin_saves` | the same with 220 saves (file, quicksave, quicksave command) and the autosave, `DECLUTTER_KSC` off: 17606 frames and both save texts equal | a save that adds 1e-9 K to one part; a save that marks debris with the setting off |
+| `capi.save_twin_autosave` | the game's defaults with the autosave: only landed, unloaded debris after the save may go, exactly the 3 clamps, each with one `onVesselDestroy` | the mark missing |
+| unit `WP-FIX-14 RnDCommsStream*` | cause 2 | the coroutine's two references |
+| unit `WP-FIX-14 CompoundPart*` | cause 4 | the change in `~CompoundPart` |
+| unit `WP-19c ProtoVessel.Clean*` (extended) | cause 3 | the copy |
+
+Before the fixes the state was already equal with the decluttering off, so `capi.save_twin_*` guards it; what was red before are the unit tests and the
+AddressSanitizer runs.
+
+**AddressSanitizer** (g++, WSL, a copy of the tree with saves injected every 37 or 41 frames; 51 craft, every part button pressed; in the copy only, two guards let
+craft without animation clips go on):
+
+| run | without the fix of cause 2 | with all fixes |
+|---|---|---|
+| sandbox | 50 of 51 | 50 of 51 |
+| career | 40 of 51 | 50 of 51 |
+| career, staged, saves in the coroutine phase | 40 of 51 | 50 of 51 |
+| reads of freed memory | 20 | 0 |
+
+The one craft left is the Viewmatic Survey Satellite (`ResourceMap`, below). 17 of 17 capi tests (career, eva, docking, mission, kerbalx_orbit, debug, vessel_switch,
+flight_followups) pass there with all fixes; before, `capi.eva`, `eva_hatch` and `eva_pod` stopped on cause 5 and `kerbalx_orbit` on cause 3 (without saves on cause 4). `capi.save_twin_*` pass there too.
+The first form of fix 4 read a destroyed symmetry twin itself (found by the same runs, fixed: `ToggleSymmetryCounterpartsTweak` checks as the C# does, CompoundPart.cs:323).
+
+### A refused quicksave (found by WP-FIX-17)
+
+`GameHost::QuickSave` answered with "is there a quicksave file", so a save that KSP's rules refused was reported as made when an older file existed. `QuickSaveLoad`'s
+`QuickSave` / `quickSave` / `doSave` (void in the C#, which only posts a screen message) now say whether the file was written; `kspcore_game_quicksave` gives 0 and
+`kspcore_last_error` holds KSP's message (QuickSaveLoad.cs:194-224). `GamePersistence::SaveGame` gives "" when the file could not be written, where the C# leaves by the
+exception of `File.Open` (ConfigNode.cs:1139): before, that too counted as a save, with the "Quicksaved" message. The key and `KSPCORE_CMD_QUICKSAVE` have no answer; there the
+message on the screen is all, as in KSP.
+
+| test | what | red without |
+|---|---|---|
+| `capi.save_twin_autosave`, runway leg | a quicksave while the rover drives, an older file there: 0, "Cannot Quicksave while moving over the surface.", the file's bytes unchanged | the old answer |
+| unit `WP-19c` quicksave round trip (extended) | the file cannot be written: false, a reason, no "Quicksaved" message; possible again: true | the check of the write |
+
+### Decision left open: the autosave by default
+
+Nothing of ours is left that moves the flight, but KSP's own rule (cause 1) moves `1d5bfde53474dab6` to `b3eeaa4928b96a2a` when the autosave is on. The default stays
+off and the expected value is unchanged. Switching it on needs that hash moved, or `DECLUTTER_KSC` off in that test.
+
+### Found on the way, not changed
+
+- No jet engine gets air in a hosted flight: nothing sets `ModuleResourceIntake::findModelTransform`, so no intake has its transform. The Aeris 3A burns the air stored in
+  its intakes (about 2 s) and stops.
+- The host never creates `ResourceMap`: a button of the orbital scanner reads null (Viewmatic Survey Satellite, `resource_scanners.cpp`). Crash with and without saves.
+- An action group or button that plays an animation whose clip is missing crashes (`ModuleAnimateGeneric::UpdateAnimSwitch`, `ModuleAnimationGroup::PlayDeployAnimation`): Dynawing,
+  Mallard. The mirror's `.mu` files are empty, so no clip exists there; KSP would log an exception.
+- A change of "allow partial" during a transmission is not passed on to the stream (ModuleDataTransmitter.cs:590).
+- Other pointers to destroyed parts exist (`symmetryCounterparts` of a part whose twin was unloaded; the target of a strut to an unloaded stage); no reader was seen under
+  AddressSanitizer other than the ones fixed.
+
+Not checked: a comparison with a running KSP (no capture of a save in flight exists; cause 1 is read from the C#), robotics, docked ships, a save during a kerbal's
+spacewalk beyond `capi.eva*`, Unreal (on hold).
+
+### Final gate (Windows, `core/build` deleted first, `origin/main` with #130 and #132 merged, code of `d7294941`)
+
+| check | result |
+|---|---|
+| ctest | 128 passed, 0 failed, 2 skipped (`capi.eva_real`, `capi.career_real`: they need the local game files) |
+| unit binary, random orders 11 and 27 | 1260 cases, 1777582 assertions, 0 failed, in each |
+| `capi.flight_slice`, `flight_slice_twin` | `2c4ae66445a41c81`, not moved |
+| `capi.kerbalx_orbit`, autosave off | `1d5bfde53474dab6`, not moved |
+| `capi.save_twin_plain` / `_saves` | both end on `1d5bfde53474dab6` (orbit) and `3e679ae85414adbb` (runway); 17606 frames, 0 differences, 220 saves |
+| `capi.save_twin_autosave` | orbit leg ends on `b3eeaa4928b96a2a` (3 clamps gone), runway leg on `3e679ae85414adbb` |
+| `pr_review.py --base origin/main` | 0 failing checks |
+| g++ `-fsyntax-only` (WSL) over the 12 changed `.cpp` | 0 errors |
+
+No golden, tolerance, expected hash or data file was changed or added. The AddressSanitizer runs above are from before the merge of int13 and before the quicksave
+part; they were not repeated.
 
 ## WP-UE-14d: switch and cycle fields of the part window (branch `wpue14d`)
 

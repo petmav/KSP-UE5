@@ -34,6 +34,9 @@ def main():
     ap.add_argument('--probe', action='store_true')
     ap.add_argument('--noviews', action='store_true')
     ap.add_argument('--stages', action='store_true')
+    ap.add_argument('--game', help='a KSP install in place of the mirror (read only; by hand)')
+    ap.add_argument('--rest', action='store_true', help='the craft stays on the pad')
+    ap.add_argument('--toggle', type=int, default=0, help='press Toggle of every part every N frames')
     a = ap.parse_args()
     builds = [b.split('=', 1) for b in a.builds]
     craft = a.craft if a.craft.endswith('.craft') else os.path.join(core, '..', 'analysis', 'physics', 'craft', a.craft + '.craft')
@@ -45,12 +48,16 @@ def main():
             order = builds[r % len(builds):] + builds[:r % len(builds)]
             for name, exe in order:
                 out = os.path.join(tmp, 'out.bin')
-                cmd = [exe, os.path.join(core, 'testdata', 'GameData-mirror'), os.path.join(core, 'data'), os.path.join(core, 'tests', 'data'),
+                cmd = [exe, a.game or os.path.join(core, 'testdata', 'GameData-mirror'), os.path.join(core, 'data'), os.path.join(core, 'tests', 'data'),
                        os.path.join(tmp, name, 'ksp', 'saves'), craft, str(a.frames), out, 'core=%d' % a.cpu]
                 if a.map >= 0:
                     cmd.append('map=%d' % a.map)
                 if a.probe:
                     cmd.append('probe')
+                if a.rest:
+                    cmd.append('rest')
+                if a.toggle:
+                    cmd.append('toggle=%d' % a.toggle)
                 if a.noviews:
                     cmd.append('noviews')
                 p = subprocess.run(cmd, capture_output=True, text=True)
