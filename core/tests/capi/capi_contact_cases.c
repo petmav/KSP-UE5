@@ -120,10 +120,10 @@ static void write_craft(const char* path, const char* device, double bottom, int
     snprintf(links, sizeof links, "%s_104", device);
     craft_part(f, links, 0.0, SEAT, -1, "\tsrfN = srfAttach,ServiceBay.125.v2_100\n", modules);
     if (with_port) {
-        /* upside down: half a turn about x */
+        /* upside down: half a turn about x. A port without a MODULE node docks with nothing: ModuleDockingNode.OnLoad makes its list of node types */
         fprintf(f, "PART\n{\n\tpart = dockingPort2_105\n\tpartName = Part\n\tpos = 0,%.9g,0\n\tattPos = 0,0,0\n\tattPos0 = 0,%.9g,0\n\trot = 1,0,0,0\n\tattRot = 0,0,0,1\n"
                    "\tattRot0 = 1,0,0,0\n\tmir = 1,1,1\n\tsymMethod = Radial\n\tistg = -1\n\tdstg = 0\n\tsidx = 0\n\tsqor = -1\n\tsepI = 0\n\tattm = 0\n\tmodCost = 0\n"
-                   "\tmodMass = 0\n\tmodSize = 0,0,0\n\tattN = bottom,probeCoreOcto.v2_102_0|0|0\n}\n", probe_y - PROBE_HALF, -PROBE_HALF);
+                   "\tmodMass = 0\n\tmodSize = 0,0,0\n\tattN = bottom,probeCoreOcto.v2_102_0|0|0\n\tMODULE\n\t{\n\t\tname = ModuleDockingNode\n\t}\n}\n", probe_y - PROBE_HALF, -PROBE_HALF);
     }
     fclose(f);
 }

@@ -485,10 +485,33 @@ void ContactHost::DispatchPass(const PendingStep& pending, PhysicsWorld::Contact
 
 // ===================================================================================== the RB anchor
 
+// WP-FIX-19: a collider that an animation moves into an anchored vessel (a claw's arm under what lies on it). PhysX wants the overlap gone within the tick: the
+// contact pushes with m overlap / dt^2, the joint holds against it and breaks. Jolt takes an overlap out by moving the bodies, without a force, so the anchor would
+// never feel it and the arm would go through the vessel. The push is made here from the overlap beyond the one Jolt leaves to bodies at rest.
+//   approximate  m is the lighter of the two bodies (PhysX: the reduced mass, or the anchored body's when the other one stands firm)
+void ContactHost::PushAnchors(float dt) {
+    if (anchors_.empty() || !(dt > 0.0f)) return;
+    BindContacts();
+    const PhysicsWorld& world = bubble_->World();
+    const double slop = world.PenetrationSlop();
+    for (const PendingStep& step : pending_)
+        for (const PhysicsWorld::ContactEvent& e : step.events) {
+            const double overlap = static_cast<double>(e.depth) - slop;
+            if (e.kind == Kind::Exit || e.otherStatic || !(overlap > 0.0)) continue;
+            for (auto& entry : anchors_) {
+                Anchor& a = entry.second;
+                if (a.body != e.body1 && a.body != e.body2) continue;
+                const double m = std::min(world.GetMass(e.body1), world.GetMass(e.body2));
+                a.push = std::max(a.push, m * overlap / (static_cast<double>(dt) * static_cast<double>(dt)));
+            }
+        }
+}
+
 // After the step: each anchor's joint.currentForce, then PhysX's break rule (force or torque over the limit -> the joint goes,
 // OnJointBreak). An anchor whose body went (a rebind, the vessel packed) is gone: ResetRBAnchor (the vessel anchors again once still).
 void ContactHost::UpdateAnchors(float dt) {
     PhysicsWorld& world = bubble_->World();
+    PushAnchors(dt);
     std::vector<Vessel*> gone, broke;
     std::vector<float> brokeForce;
     for (auto& [vc, a] : anchors_) {
@@ -509,11 +532,11 @@ void ContactHost::UpdateAnchors(float dt) {
         // anchor's own impulse plus the contacts'): m dv / dt - F_applied (VesselPhysics::ClusterSupportForce)
         const int rc = vp->ClusterOf(*OwnerOf(v->rootPart));
         const Vector3d force = vp->ClusterSupportForce(static_cast<size_t>(rc)), torque = vp->ClusterSupportTorque(static_cast<size_t>(rc));
-        (void)dt;
         a.currentForce = force.ToVector3f();
-        if (force.magnitude() > static_cast<double>(a.breakForce) || torque.magnitude() > static_cast<double>(a.breakTorque)) {
+        const double push = std::exchange(a.push, 0.0);
+        if (force.magnitude() > static_cast<double>(a.breakForce) || push > static_cast<double>(a.breakForce) || torque.magnitude() > static_cast<double>(a.breakTorque)) {
             broke.push_back(v);
-            brokeForce.push_back(static_cast<float>(force.magnitude()));
+            brokeForce.push_back(static_cast<float>(std::max(force.magnitude(), push)));
         }
     }
     for (Vessel* v : gone) {

@@ -25,7 +25,9 @@
 //   RB anchor           Vessel.AddRBAnchor's FixedJoint (Vessel.cs:1162) as a fixed-to-world weld of the root part's cluster
 //                       (PhysicsWorld::CreateFixedToWorldConstraint); its force read after every step (joint.currentForce), broken as
 //                       PhysX broke it (force > breakForce or torque > breakTorque -> Vessel.OnJointBreak). The rocking of a vessel resting
-//                       on many contacts (WP-20b R2) ends when it anchors (1.5 s still and landed: KSP's rule).
+//                       on many contacts (WP-20b R2) ends when it anchors (1.5 s still and landed: KSP's rule). A collider that an animation
+//                       moves into an anchored vessel breaks it too (PushAnchors, WP-FIX-19). As in the C#, a vessel that lies on another one
+//                       is anchored as well and is NOT let go when that one moves out from under it (Part.cs:3498 only looks at the terrain).
 //   ground probes       Vessel::env.heightFromTerrainProbe (GetHeightFromTerrain's raycast, layer 15), groundRaycast and
 //                       colliderClosestPointsZ (CheckGroundCollision / getLowestPoint over the parts' proxy colliders), checkGroundCollision
 //                       = Vessel::CheckGroundCollision (the placement of a landed vessel at GoOffRails).
@@ -177,6 +179,7 @@ private:
         ConstraintId id = kInvalidConstraint;
         BodyId body = kInvalidBody;
         float breakForce = 0.0f, breakTorque = 0.0f;
+        double push = 0.0;  // WP-FIX-19: what a collider that was moved into the vessel would push with in PhysX (the unit of breakForce)
         Vector3f currentForce;
     };
     struct HostedTerrain {
@@ -197,6 +200,7 @@ private:
     void DispatchContacts();
     void DispatchPass(const PendingStep& pending, PhysicsWorld::ContactEvent::Kind pass, size_t step,
                       const std::map<std::tuple<BodyId, uint32_t, BodyId, uint64_t>, size_t>& lastStay);
+    void PushAnchors(float dt);
     void UpdateAnchors(float dt);
     PartBuoyancy::Env BuoyancyEnv();
     CollisionEnhancer::Env EnhancerEnv();

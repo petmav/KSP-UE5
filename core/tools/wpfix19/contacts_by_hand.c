@@ -35,7 +35,7 @@ static void write_craft(const char* path, const char* device, const char* bottom
     part(f, "Decoupler.1_101", height + 4.0, kUp, 0, links, "\tMODULE\n\t{\n\t\tname = ModuleDecouple\n\t\tejectionForcePercent = 0\n\t\tisDecoupled = False\n\t}\n");
     if (port) {
         part(f, "probeStackLarge_102", height + 0.6, kUp, -1, "\tlink = dockingPort2_103\n\tattN = top,Decoupler.1_101_0|0.1|0\n\tattN = bottom,dockingPort2_103_0|-0.1|0\n", "");
-        part(f, "dockingPort2_103", height + 0.3, kDown, -1, "\tattN = bottom,probeStackLarge_102_0|0|0\n", "");
+        part(f, "dockingPort2_103", height + 0.3, kDown, -1, "\tattN = bottom,probeStackLarge_102_0|0|0\n", "\tMODULE\n\t{\n\t\tname = ModuleDockingNode\n\t}\n");
     } else {
         part(f, "probeStackLarge_102", height + 0.15, kUp, -1, "\tattN = top,Decoupler.1_101_0|0.1|0\n", "");
     }
@@ -53,7 +53,7 @@ static void new_game(void) {
         kspcore_game_shutdown();
     }
     snprintf(name, sizeof name, "contacts%d", n);
-    snprintf(saves, sizeof saves, "%s/saves%d", game_args[3], n);
+    snprintf(saves, sizeof saves, "%s/saves", game_args[3]); /* the host keeps the first one it is given; the games have names of their own */
     args[0] = game_args[0], args[1] = game_args[1], args[2] = game_args[2], args[3] = NULL, args[4] = saves, args[5] = NULL;
     start_game(6, args, name);
 }

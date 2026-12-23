@@ -327,6 +327,7 @@ void VesselPhysicsHost::Install() {
         if (VesselPhysics* vp = BindingForPart(p)) vp->AddForceAtPosition(p, Vector3d(f), Vector3d(position));
     };
     DockingEnvironment::addTorque = [this](Part& p, const Vector3f& t) {
+        if (p.vessel != nullptr) p.vessel->ResetRBAnchor();  // Part.cs:8686: two ports that pull at each other free a vessel that is anchored (WP-FIX-19)
         if (VesselPhysics* vp = BindingForPart(p)) vp->AddTorque(p, Vector3d(t));
     };
     DockingEnvironment::partVelocity = [this](Part& p) -> Vector3f {
