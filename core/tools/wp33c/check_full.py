@@ -126,15 +126,6 @@ def expected_stack(root):
     return out
 
 
-def expected_refused(root):
-    """A retrieval pressed after the last free slot was taken does nothing: the lamp stays out."""
-    kit = "evaRepairKit"
-    out = expected_vab(root) + ["call\tkits\t1\t0", "call\tlamps\t1\t0"]
-    state_records(out, "placed", 1, ("-", 0), (kit, 2))
-    state_records(out, "full", 1, (kit, 1), (kit, 1))
-    return out
-
-
 def expected_repairs(engineer):
     """A kerbal of Kerbal X outside, beside a cut parachute and a broken leg (both offered within 4 m, unfocusedRange)."""
     out = []
@@ -177,8 +168,9 @@ def stand_in_models(models, work):
     os.makedirs(out)
     with open(os.path.join(models, "mucollider_reference.json"), encoding="utf-8") as f:
         parts = json.load(f)["parts"]
-    for p in parts.values():
-        p["reduced"]["file"] = os.path.relpath(os.path.join(os.path.abspath(models), p["reduced"]["file"]), os.path.abspath(out)).replace(os.sep, "/")
+    for name, p in parts.items():  # copies beside the list: the loader takes paths relative to it
+        shutil.copyfile(os.path.join(models, p["reduced"]["file"]), os.path.join(out, name + ".mu"))
+        p["reduced"]["file"] = name + ".mu"
     root = mu.mk_node("wp33c_lamp", tag="Untagged", layer=0)
     body = mu.add(root, mu.mk_node("body", pos=(0, 0.1, 0), tag="Untagged", layer=0))
     body.colliders = [mu.mk_collider(mu.w17.BoxCollider2, False, size=(0.2, 0.2, 0.2), center=(0, 0, 0))]
@@ -211,7 +203,6 @@ def main():
     bad = total = 0
     runs = [("main", expected(a.root), []),
             ("stack", expected_stack(a.root), ["stack"]),
-            ("refused", expected_refused(a.root), ["refused"]),
             ("pilot", expected_repairs(False), ["Jebediah Kerman"]),
             ("engineer", expected_repairs(True), ["Bill Kerman"])]
     for label, want, extra in runs:

@@ -120,6 +120,12 @@ void ModuleGroundPart::RetrievePart() {
         p.fields.mass = p.partInfo->partPrefab->fields.mass;
         p.fields.prefabMass = p.partInfo->partPrefab->fields.prefabMass;
     }
+    // WP-33c, own behaviour: a part that is still settling weighs 4 t (20 t in low gravity) for the physics (ModuleCargoPart.cs:202-238),
+    // and KSP stores it at that weight when it is picked up in that time. It is stored at its own mass here.
+    if (preSettlingPrefabMass > 0.0f) {
+        p.fields.prefabMass = preSettlingPrefabMass;
+        p.fields.mass = preSettlingPrefabMass;
+    }
     if (p.vessel == nullptr) throw NullReferenceException();
     p.vessel->vesselType = VesselType::DeployedSciencePart;
     if (kerbalInventoryModule == nullptr) OnVesselChange(FlightRegistry::ActiveVessel);

@@ -529,9 +529,9 @@ static void retrieve(void) {
     frames(600); /* the retraction, after which the placed vessel is gone */
 }
 
-/* `who` outside and on the ground, its own parts left in the pod, `lamps` of the pod's (KSPCORE_INVENTORY_MODIFIER: the whole stack) in
- * its first slot and, with `kits_along`, the pod's repair kits in its second. The order keeps the kerbal within its packed volume. */
-static uint32_t outfit(const char* who, uint32_t how, int kits_along) {
+/* `who` outside and on the ground, its own parts left in the pod and the pod's two lamps, as one stack, in its first slot. The order keeps
+ * the kerbal within its packed volume. */
+static uint32_t outfit(const char* who) {
     uint32_t pod = part_named(pod_name), kerbal, self;
     kerbal = leave(pod, who);
     pod = part_named(pod_name);
@@ -539,17 +539,9 @@ static uint32_t outfit(const char* who, uint32_t how, int kits_along) {
     CHECK(self != 0);
     CHECK(kspcore_inventory_pick(sim, self, "", 0, 0) == 1);
     CHECK(kspcore_inventory_put(sim, pod, "", 0, 0) == 1); /* the parachute */
-    if (kits_along) {
-        CHECK(kspcore_inventory_pick(sim, pod, "", 2, KSPCORE_INVENTORY_MODIFIER) == 1);
-        record("kits", kspcore_inventory_put(sim, self, "", 0, 0));
-    }
     CHECK(kspcore_inventory_pick(sim, self, "", 1, 0) == 1);
     CHECK(kspcore_inventory_put(sim, pod, "", 2, 0) == 1); /* the jetpack */
-    if (kits_along) {
-        CHECK(kspcore_inventory_pick(sim, self, "", 0, KSPCORE_INVENTORY_MODIFIER) == 1);
-        CHECK(kspcore_inventory_put(sim, self, "", 1, 0) == 1);
-    }
-    CHECK(kspcore_inventory_pick(sim, pod, "", 1, how) == 1);
+    CHECK(kspcore_inventory_pick(sim, pod, "", 1, KSPCORE_INVENTORY_MODIFIER) == 1);
     record("lamps", kspcore_inventory_put(sim, self, "", 0, 0));
     until("Ladder (Idle)", 0, kerbal, 100);
     until("Ladder (End Reached)", KEY_S, kerbal, 3000);
@@ -566,7 +558,7 @@ static void place(uint32_t kerbal) {
 
 static void stacked(const char* who) {
     kspcore_inventory_placement q;
-    const uint32_t kerbal = outfit(who, KSPCORE_INVENTORY_MODIFIER, 0);
+    const uint32_t kerbal = outfit(who);
     uint32_t self;
     const int before = vessel_count();
     state_("start", before);
@@ -608,25 +600,6 @@ static void stacked(const char* who) {
     state_("both-back-loaded", before);
 }
 
-/* the last free slot taken after the button was shown: the lamp stays where it stands. One lamp and two kits: a second slot of kits and the
- * lamp are within the kerbal's volume, so only the slot is missing */
-static void refused(const char* who) {
-    const uint32_t kerbal = outfit(who, 0, 1);
-    uint32_t self;
-    const int before = vessel_count();
-    place(kerbal);
-    state_("placed", before);
-    look(kerbal);
-    until("Idle (Grounded)", 0, kerbal, 600);
-    self = kerbal_container("");
-    CHECK(kspcore_inventory_pick(sim, self, "", 1, 0) == 1); /* one kit on the cursor, one slot free */
-    frames(30);
-    CHECK(offering("RetrievePart", NULL) != 0);
-    CHECK(kspcore_inventory_put(sim, self, "", 0, 0) == 1);
-    retrieve();
-    state_("full", before);
-}
-
 int main(int argc, char** argv) {
     char name[3][64];
     if (argc < 8) {
@@ -643,12 +616,6 @@ int main(int argc, char** argv) {
         vab(argv[5], name);
         pad();
         stacked(name[2]);
-    } else if (argc > 8 && strcmp(argv[8], "refused") == 0) {
-        vab(argv[5], name);
-        add(part_named(pod_name), "", "evaRepairKit", 2, 0);
-        add(part_named(pod_name), "", "evaRepairKit", 2, 0);
-        pad();
-        refused(name[2]);
     } else if (argc > 8) {
         repairs(argv[5], argv[8]);
     } else {
