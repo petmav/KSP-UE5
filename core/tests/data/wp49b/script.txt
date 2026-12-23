@@ -1,0 +1,163 @@
+# WP-49b gate script (tests/audio/audio_trace.cpp, tools/wp49b/audio_reference.py): scenes, pauses, facility screens, a flight.
+in udt 0.05
+in dt 0.05
+in tick 123456
+# main menu: theme, then the loop; settings and back keep it
+in scene 2
+request 2
+loaded 2
+frames 30
+request 3
+in scene 3
+loaded 3
+frames 5
+request 2
+in scene 2
+loaded 2
+frames 5
+# credits
+request 4
+in scene 4
+loaded 4
+frames 25
+request 2
+in scene 2
+loaded 2
+frames 5
+# space center: day and night by local time, warp to the last rate, pause, a facility screen
+in scene 5
+request 5
+loaded 5
+frames 4
+in localtime 0.5
+frames 3
+in localtime 0.3125
+frames 3
+in localtime 0.9
+frames 3
+in warp 1
+frames 6
+in warp 0
+frames 2
+pause
+in dt 0
+frames 3
+unpause
+in dt 0.05
+frames 3
+facility 1
+frames 15
+pause
+frames 2
+unpause
+frames 2
+facility -1
+frames 24
+facility 0
+frames 4
+facility -1
+frames 14
+facility 3
+frames 12
+facility 2
+frames 12
+facility -1
+frames 24
+# editor: ambience, the play list, switch VAB to SPH
+switch 5 6
+in facility 1
+in scene 6
+request 6
+loaded 6
+frames 40
+editorswitch 2
+frames 6
+pause
+frames 2
+unpause
+frames 6
+cue attachClip
+cue partGrabClip
+cue KspUi.click
+cue UIPartActionControllerInventory.pickupPart
+cue noSuchClip
+frames 1
+volumes 0.9 0.5 0.3 0.2 0.6 0.1
+frames 4
+# flight: ambience on the pad, ascent, space music, map, another body, no vessel
+switch 6 7
+in facility 0
+in scene 7
+request 7
+loaded 7
+in ready 1
+in atmosphere 1
+in depth 70000
+in camalt 100
+in pressure 101.325
+in vessel 1
+in home 1
+in altitude 80
+in gee 1
+frames 45
+cue nextStageClip
+in srf 200
+in gee 3.5
+in camalt 17500
+in pressure 20
+frames 3
+in srf 2000
+in gee 12
+frames 3
+in map 1
+frames 2
+in map 0
+in packed 1
+frames 2
+in packed 0
+pause
+in dt 0
+frames 3
+unpause
+in dt 0.05
+frames 3
+in atmosphere 0
+in altitude 90000
+frames 40
+in altitude 20000
+frames 3
+in home 0
+frames 30
+in vessel 0
+frames 3
+# normalizer and alarm
+in normalizer 1
+in threshold 0.5
+in response 4
+in peak 0.9
+frames 8
+in peak 0.1
+frames 4
+in normalizer 0
+frames 4
+alarm Classic 0.3 3
+frames 30
+alarm Mod/Sounds/x 0.4 1
+frames 3
+stopalarm
+frames 3
+# tracking station and the mission builder's list
+switch 7 8
+in ready 0
+in scene 8
+request 8
+loaded 8
+frames 12
+in scene 21
+request 21
+loaded 21
+frames 20
+in scene 5
+request 5
+loaded 5
+frames 6

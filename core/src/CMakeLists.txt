@@ -428,6 +428,12 @@ add_library(kspcore STATIC
     interior/interior_system.cpp
     host/interior_host.cpp
     capi/kspcore_interior.cpp
+    audio/audio_map.cpp
+    audio/audio_system.cpp
+    audio/music_logic.cpp
+    audio/ambience_control.cpp
+    host/audio_host.cpp
+    capi/kspcore_audio.cpp
     capi/kspcore_space_center.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
