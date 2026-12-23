@@ -7,6 +7,8 @@
 - [Shared misreading](project_shared_misreading.md) — port and Python reference can be wrong together where Unity acts without code
 - [Host seams unset](project_host_seams_unset.md) — hosted flight wrong but unit gates pass: look for hooks the host never sets; write test saves like CreateVesselNode
 - [Delayed calls, destroyed vessels](project_delayed_calls_and_destroyed.md) — queues no host plays, stale Vessel*, traps of edited test saves (clamps, ids)
+- [What a save does to a flight](project_save_side_effects.md) — only the debris rule changes state; who else holds a freed snapshot shows only under AddressSanitizer
 - [Sanitizer runs](project_sanitizer_runs.md) — ASan in WSL: rsync time stamps leave stale objects; ctest hides reports; costs
 - [Two-vessel scenes](project_two_vessel_scenes.md) — packed neighbours have no bodies; whose buttons work; named saves; is the carrier moving?
 - [Unreal integration](project_unreal_integration.md) — faults that merge cleanly (script variables, shared material values); prepare merges in a scratch clone
+- [Processing modules in flight (WP-28c)](project_processing_modules.md) — check for uncalled modules; what older tests assume; engines without thrust data

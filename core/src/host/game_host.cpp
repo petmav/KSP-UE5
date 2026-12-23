@@ -45,6 +45,7 @@
 #include "ksp/host/editor_host.hpp"
 #include "ksp/host/unique_ids_host.hpp"
 #include "ksp/host/fx_host.hpp"
+#include "ksp/host/moving_colliders.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/host/part_shading_host.hpp"
 #include "ksp/host/part_window.hpp"
@@ -589,6 +590,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<OrbitPhysicsManager> opm;
     std::unique_ptr<EngineModels> engines;
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
+    std::unique_ptr<MovingColliders> movers;            // WP-FIX-17: the colliders that ride on them
     std::unique_ptr<FxHost> fxHost;                         // WP-UE-16b: effects (before `models` in destruction order)
     std::unique_ptr<EvaHost> eva;                           // WP-32b: kerbals outside the ship
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
@@ -950,6 +952,7 @@ GameHost::Impl::Flight::~Flight() {
     owned.clear();
     Vessel::SpawnedVessels().clear();
     eva.reset();  // after the kerbals' parts, before the bubble
+    movers.reset();
     wheels.reset();
     models.reset();
     kscHost.reset();
@@ -992,11 +995,12 @@ GameHost::Impl::Flight::~Flight() {
 // tower down to the ground, and Vessel.CheckGroundCollision (Vessel.cs:2493) then finds the vessel's lowest point there: with the prefab's
 // short tower it would lower the whole vessel onto the clamps.
 // Docking ports likewise take their colliders from the live model: an inline or shielded port's cover opens (ModuleAnimateGeneric) and its colliders
-// move with the transforms; with the prefab's closed pose (or the drag-cube box where the .mu is a stub) two ports stop short of captureRange. The
-// pose is that of the moment the vessel's bodies are built: a cover moved later keeps its colliders until they are rebuilt.
+// move with the transforms (MovingColliders); with the prefab's closed pose (or the drag-cube box where the .mu is a stub) two ports stop short of
+// captureRange.
 std::vector<ColliderProxy> GameHost::Impl::Flight::ClampColliders(const Part& part, const std::function<std::vector<ColliderProxy>(const Part&)>& prefab) {
     Part& p = const_cast<Part&>(part);
     if (std::vector<ColliderProxy> kerbal; eva && eva->Colliders(part, kerbal)) return kerbal;  // WP-32b
+    if (std::vector<ColliderProxy> now; movers && movers->Colliders(part, now)) return now;                     // WP-FIX-17
     const auto* clamp = dynamic_cast<const LaunchClamp*>(p.FindModuleOfClass("LaunchClamp"));
     const std::shared_ptr<mu::PartModelRig> rig = models ? models->LiveRig(p) : nullptr;
     if (rig && rig->Valid() && (clamp != nullptr || p.FindModuleOfClass("ModuleDockingNode") != nullptr)) {
@@ -1053,7 +1057,8 @@ void GameHost::Impl::Flight::Compose() {
     const std::string root = cfg.gameRoot;
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
     bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) { return ClampColliders(p, prefab); };
-    bubbleOptions.vessel.mutableColliders = [this](const Part& p) { return eva && eva->HasMovingColliders(p); };  // WP-32b
+    bubbleOptions.vessel.mutableColliders = [this](const Part& p) { return (eva && eva->HasMovingColliders(p)) || (movers && movers->Moves(p)); };  // WP-32b, WP-FIX-17
+    bubbleOptions.vessel.keepInertia = [this](const Part& p) { return movers && movers->Moves(p); };
     bubble = std::make_unique<PhysicsBubble>(*world, bubbleOptions);
     bubble->FlightIntegrators().kernel = AeroKernel::SoA;  // bit for bit the exact port's results (WP-20d's gates), 2.2 times as fast
     bubble->Install();
@@ -1095,6 +1100,8 @@ void GameHost::Impl::Flight::Compose() {
     wo.startWithParts = true;
     wheels = std::make_unique<WheelPhysicsHost>(*bubble, wo);
     wheels->Install();
+    movers = std::make_unique<MovingColliders>(*models, *colliders, *bubble);
+    movers->Install();
     // the flight scene's input side as FlightDriver sets it up (tests/test_flight_input_feed.cpp InputScene)
     HighLogic::LoadedSceneIsFlight = true;
     FlightDriver::pause = false;
@@ -2835,7 +2842,8 @@ bool GameHost::SaveGame(const std::string& saveName, const std::string& file) {
         if (impl_->inventory) impl_->inventory->ReturnHeld();  // WP-33b: a part on the cursor is in no inventory
         const bool live = impl_->flight || impl_->spaceCenter->Active();
         const std::string r = GamePersistence::SaveGame(live ? g->Updated(GameScenes::LOADING) : *g, file, saveName, SaveMode::OVERWRITE);
-        return !r.empty();
+        if (r.empty()) throw std::runtime_error("the game was not saved as " + file + " (see the log)");
+        return true;
     } catch (const std::exception& e) {
         error_ = std::string("kspcore_game_save: ") + e.what();
         return false;
@@ -2866,8 +2874,9 @@ bool GameHost::HasQuickSave() {
 bool GameHost::QuickSave() {
     try {
         if (!impl_->flight || !impl_->flight->quickSave) throw std::runtime_error("quicksave needs a running flight scene");
-        QuickSaveLoad::QuickSave();  // QuickSaveLoad.cs:189
-        return HasQuickSave();
+        std::string refusal;
+        if (QuickSaveLoad::QuickSave(&refusal)) return true;  // QuickSaveLoad.cs:189
+        throw std::runtime_error(refusal);  // KSP's message; a file of an earlier quicksave is still there (WP-FIX-14)
     } catch (const std::exception& e) {
         error_ = std::string("kspcore_game_quicksave: ") + e.what();
         return false;

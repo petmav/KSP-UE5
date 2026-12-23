@@ -155,6 +155,7 @@ struct CompoundChildPose {
     uint32_t index = 0;
     Vector3f position;
     Quaternionf rotation = Quaternionf::identity();
+    std::shared_ptr<const ShapeDesc> shape;  // WP-FIX-17: replaces the child's shape (null: it keeps its own); the user data stay
 };
 
 // Jolt constraint id (index into the world's constraint table); kInvalidConstraint when absent.

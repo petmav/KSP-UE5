@@ -579,7 +579,9 @@ void KerbalEVA::OnDestroy() {
     StopCoroutine(startExpression_);
     StopCoroutine(updateAvatarCoroutine_);
     if (ScienceEnvironment::scheduler != nullptr) ScienceEnvironment::scheduler->StopAllCoroutines(CoroutineOwner());
-    if (_currentLadderPart != nullptr) _currentLadderPart->fields.hasKerbalOnLadder = false;
+    // Unity: a destroyed Part == null (the ladder's vessel may have gone first, as when the scene is left)
+    if (_currentLadderPart != nullptr && std::find(Part::allParts.begin(), Part::allParts.end(), _currentLadderPart) != Part::allParts.end())
+        _currentLadderPart->fields.hasKerbalOnLadder = false;
 }
 
 // KerbalEVA.cs:6964

@@ -18,7 +18,7 @@
 // without one they would throw in KSP too (no Animation, no canopy). Frame order as in Unity: FixedUpdate in the part-module slot, Update, the animation
 // update, LateUpdate; then `Collect` writes what the ports keep as numbers (gimbal, control surface, canopy flags ...) into the rig.
 //
-// What a transform's change means for the colliders is not done here: the bubble keeps the prefab colliders (WP-mucol), the wheel host its own.
+// What a transform's change means for the colliders is not done here: ksp/host/moving_colliders.hpp (WP-FIX-17), and the wheel host for its parts.
 #pragma once
 
 #include <functional>

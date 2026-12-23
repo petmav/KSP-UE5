@@ -47,3 +47,4 @@
 - [WP-UE-46 career shell lessons](wpue46-career-shell-lessons.md) — lazy game host, locked-craft editor lock, mirror crafts, unity-build clashes
 - [WP-UE-58 shell compile lessons](wpue58-shell-compile-lessons.md) — no FCString::Strtod, keep signatures, limiting UE build actions
 - [WP-33b inventory host lessons](wp33b-inventory-host-lessons.md) — ASan build for host crashes, Behaviour.enabled vs isEnabled, deferred destroy
+- [WP-33c held parts and repair lessons](wp33c-held-parts-repair-lessons.md) — empty mirror models, sandbox repair rules, repair reach
