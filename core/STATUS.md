@@ -10526,3 +10526,59 @@ Data files (sha256 of the LF content):
 
 - `tests/data/wp34a_interior.json`: written by `tools/wp34a/interior_reference.py` from `testdata/GameData-mirror/GameData`; `03a42398fa901de11e9d604ea5afb56b64c1da3400f627723e84926d54910b4b`
 - `tests/data/wp34a_scenario.txt`: written by `tools/wp34a/scenario.py` (synthetic inputs); `5209117ec0eb2dfabc894b24cd6067e3577a106a505f4ab9f2c4a62cf46e955b`
+
+## WP-FIX-13: faults of the flight host that WP-FIX-10 measured (branch `wpfix13`, from int10, main `82c7faaf` merged)
+
+**1. Super-Heavy Lander: cause found, fix written, NOT applied (it moves a parity hash).** On the pad the lander tips over: the lean grows from frame 20, is 26 deg at
+frame 60 and ends at 29.65 deg, on the launch as after a load (WP-FIX-10's run saw its quicksave refused at frame 60: the craft was still moving).
+Cause: the telescopic ladder bay has no readable `.mu` here (the mirror's is empty), so its collider is the box of its first drag cube in memory.
+`DragCubeList.LoadCubes` reads the values last to first (DragCubeList.cs:885), so that is cube B, the EXTENDED ladder, reaching 2.7 m below the part: 1.5 m lower than
+the engines. The craft lands on the box and rolls off it. With the retracted cube A (RetractableLadder.cs:305-308) it stands: 0.09 deg, 1.4 cm.
+The fix is `core/tools/wpfix13/ladder_stowed_box.patch` (15 lines in `vessel_physics.cpp` and the CTest line of `capi.pad_reload_super_heavy`: red without the source
+change, green with it). It changes the inertia of Kerbal X too, which carries the same ladder: `capi.kerbalx_orbit` then ends on `f066453bc7bda05a` after 15,201 frames
+instead of `1d5bfde53474dab6` after 15,206 (the test itself passes; `capi.flight_slice_twin` keeps `2c4ae66445a41c81`). The decision to move that hash is open.
+With the player's game the ladder has its model's colliders and this path is not taken, as far as the code says; that was not run (no game copy, no Unreal).
+
+**2. The slide of a lander on a slope on Tylo is right.** Two-Stage Lander at 3 S 60 E: slope 11.79 deg (from the path it slid down), steady 0.4419 m/s. The craft file
+stores `autoFriction = False`, `frictionMultiplier = 1`, so the LT-2 leg grips 0.1 of its load up to 0.01 m/s slip and 1.0 from 2 m/s, on the Smooth curve
+(TireFriction.cs:201; ModuleWheelBase.cs:361 sets the model to Lineal without rebuilding it). tan(11.79 deg) = 0.2087 is above 0.1, so it must slide, and the curve reaches
+0.2087 at 0.4418 m/s. With the Lineal curve it would be 0.2504 m/s, with the multiplier auto friction would give on Tylo (1.68) 0.205 m/s: it slides in each case.
+KSP does not fix a craft on legs to the ground (Vessel.cs:1105-1167). Unverified: which curve the game's native code really uses (capture C11b) and PhysX's sticky tyres
+(C11a). New gate `capi.tylo_creep` + `_reference` (the speed against the curve at the measured slope, 1 %); with the port's multiplier set to 1.68 it fails
+(0.2052 against 0.4419 m/s).
+
+**3. WP-FIX-10's other open points**, most visible first:
+
+| point | state |
+|---|---|
+| legged craft creep on steep ground | right as the leg's tyre law gives it (item 2) |
+| the lander's feet swing at Tylo on 2 deg after a resume (0.146 m in 60 s) | open: needs a capture of the game's legs; no own cause found |
+| Ike, 18 deg: legs downhill at their limit, 0.25-0.30 m in 60 s | open: the craft then rests on more than its tyres; no reference for it |
+| on Gilly the lander is fixed to the ground 0.25 m above it | right: the C# does the same (Vessel.cs:1105-1167) |
+| the tipping Kerbal 1 of `capi.scatter` | fixed by WP-FIX-10 |
+| resumes of other craft, docked or several vessels at other bodies, flight in Duna's air | open: not flown here |
+| comparison with a running KSP | open: not possible here |
+
+**Also right, found on the way:** a craft that is still PRELAUNCH is set down anew by a load (Vessel.cs:2403 excludes PRELAUNCH from keeping its place), so the
+Two-Stage Lander hops 0.22 m on its legs and comes to rest where it was (within 1 mm).
+
+**4. Every craft of `harness/inputs/Ships` on the pad** (10 s, quicksave, load, 10 s; `capi_pad_reload ... report`; box colliders from the drag cubes, the mirror has no
+part models). 86 crafts: 35 are refused at launch because they use parts the mirror does not have (mods, DLC). Of the 59 VAB crafts 27 launch; all keep every part
+and, but for the Super-Heavy Lander (29.65 deg, item 1), stand (Dynawing leans 8.75 deg and ComSat Lx 4.36 deg by their root parts, before and after alike). With the
+ladder patch each of the 27 comes to rest within 0.047 m (PhysProf-L) of its place before the save.
+SPH crafts are planes and rovers: they lie on their wheels (lean about 90 deg by their root's axes), and those without brakes roll on the pad (1-2 m), so only parts
+count for them. With the source as committed:
+
+| craft | on the pad before the save | after the load | with the ladder patch |
+|---|---|---|---|
+| Albatross 3 | 83 of 83 | 9 of 83, 14 explosions, 19 new vessels | 82 of 83 (one gear) |
+| Stearwing A300 | 22 of 56, 6 new vessels | 22 of 22 | 54 of 56, then 54 of 54 |
+| FAR SkyEye | 154 of 155 (a gear) | 70 of 154, 20 new vessels | the same: open |
+| all other crafts | every part | every part | every part |
+
+On the runway with the patch 24 of the 27 SPH crafts launch: all keep every part except the Albatross 3, which is down to 9 of 83 within the first 10 s. There the
+spawn loads exceed the joints' limits while the vessel still ignores collisions, so wheel parts lose their joint but stay in the vessel (Part.cs:399), drift as bodies of
+their own and hit the runway at about 1,000 m/s 8 s later. The loads come with box colliders that overlap the runway; whether the real colliders do is not known.
+This is open, as is the SkyEye.
+
+Own runs, 2026-12-24, Windows: see the gate table below. Not run: Unreal is on hold; nothing was compared with a running KSP. `progress.csv` is unchanged.
