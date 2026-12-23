@@ -9895,7 +9895,7 @@ Fixed on the way: `ScenarioRunner` kept `moduleRef` pointers to destroyed module
 `OnDestroy`, so its achievement nodes stayed subscribed to GameEvents after the module was destroyed (segfault in
 `capi.flight_followups` at the flight scene after a space center scene).
 
-Fresh suite (MSVC, `core/run_tests.ps1 -Ci -Fresh`): 78 / 78 passed; `capi.flight_slice_twin` state hash `2c4ae66445a41c81`.
+Fresh suite on the tree with main `15d0d4f4` (MSVC, `core/run_tests.ps1 -Ci -Fresh`): 83 / 83 passed; `capi.flight_slice_twin` state hash `2c4ae66445a41c81`; unit binary 1,239 / 1,239 cases in random order, seeds 11 and 27.
 
 Gate `capi.space_center` (no float tables; exact comparisons), expected values `tests/data/wp46a_expected.csv` from
 `tools/wp46a/space_center_reference.py`:
