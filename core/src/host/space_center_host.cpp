@@ -47,6 +47,12 @@ void SpaceCenterHost::Start(Game& game, CoroutineScheduler& scheduler, const std
     Impl& m = *impl_;
     m.career.Prepare(scheduler, gameRoot, home);
     m.game = &game;
+    // A game that has not flown yet has no flight state; KSP saves it here, which gives it one (SpaceCenterMain.cs:23, Game.cs:410).
+    // The contract templates read it without asking (ProgressUtilities.cs:245).
+    if (!game.flightState) {
+        game.flightState = std::make_shared<FlightState>();
+        if (Planetarium::fetch != nullptr) game.flightState->universalTime = Planetarium::fetch->time;
+    }
     // Planetarium at the space center: universal time runs on from the save's
     if (Planetarium::fetch != nullptr && game.flightState) Planetarium::fetch->time = game.flightState->universalTime;
     // the roster fills its applicant list from the name tables: without them it is left as the save has it
