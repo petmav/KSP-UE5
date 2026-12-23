@@ -764,10 +764,10 @@ static int drop_clamps(const kspcore_confignode* from, kspcore_confignode* to) {
 
 static void orbit(void) {
     kspcore_confignode *root, *flying;
-    double home[3], hung[3], v0[3], v1[3], dv[3], push[3] = {0.0, 0.0, 0.0}, last[3], far_away, mass, fuel, commands = 0.0, left = 0.0;
+    double home[3], hung[3], v0[3], v1[3], dv[3], push[3] = {0.0, 0.0, 0.0}, last[3], far_away, mass, fuel, commands = 0.0, left = 0.0, nearest = 1e9;
     uint32_t pod;
     int32_t ship;
-    int i;
+    int i, nearest_at = 0;
     printf("-- in orbit\n");
     root = load_save("orbit");
     flying = kspcore_confignode_create(kspcore_confignode_name(root));
@@ -842,14 +842,20 @@ static void orbit(void) {
     printf("  %.2f m away\n", far_away);
     CHECK(far_away > 2.0 * EVA_REF_PACK_THRUST / mass);
 
-    /* back to the hatch by hand, on the ladder, inside */
+    /* back to the hatch by hand, on the ladder, inside. On the game's pod the helmet meets the hull (its wall leans out over the hatch) 0.2 m
+     * short of where the kerbal hung: there the way ends when it gets no nearer for two seconds and the ladder is in reach */
     for (i = 0; i < 3000; ++i) {
         left = pilot(pod, home, last);
         look();
         if (i % 100 == 0) printf("  %.2f m left, %s, propellant %.4f\n", left, eva.fsm_state, eva.propellant);
-        if (left < 0.1 && (eva.flags & KSPCORE_EVA_LADDER_IN_REACH) != 0) break;
+        if (left < nearest - 0.01) {
+            nearest = left;
+            nearest_at = i;
+        }
+        if ((left < 0.1 || (!synthetic && i - nearest_at > 100)) && (eva.flags & KSPCORE_EVA_LADDER_IN_REACH) != 0) break;
     }
-    CHECK(left < 0.1);
+    printf("  %.2f m from where it hung, the ladder %s\n", left, (eva.flags & KSPCORE_EVA_LADDER_IN_REACH) != 0 ? "in reach" : "out of reach");
+    CHECK(left < (synthetic ? 0.1 : 0.3) && (eva.flags & KSPCORE_EVA_LADDER_IN_REACH) != 0);
     tap(KEY_F);
     until("Ladder (Idle)", 0, 200);
     frames(5);
