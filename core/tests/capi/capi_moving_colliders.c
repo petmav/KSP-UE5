@@ -135,7 +135,7 @@ static void write_craft(const char* path, int open) {
     snprintf(bay, sizeof bay, "\tMODULE\n\t{\n\t\tname = ModuleAnimateGeneric\n\t\taniState = LOCKED\n\t\tanimSwitch = %s\n\t\tanimTime = %d\n\t\tanimSpeed = 1\n\t}\n",
              open ? "False" : "True", open);
     craft_part(f, "ServiceBay.125.v2_100", 0.0, 0.0, -1, "\tlink = Decoupler.1_101\n\tattN = top,Decoupler.1_101_0|0.3|0\n", bay);
-    craft_part(f, "Decoupler.1_101", PROBE_X, PROBE_Y + PROBE_HALF + 0.25, 0,
+    craft_part(f, "Decoupler.1_101", PROBE_X, PROBE_Y + 3.0, 0,
                "\tlink = probeCoreOcto.v2_102\n\tattN = bottom,ServiceBay.125.v2_100_0|-0.05|0\n\tattN = top,probeCoreOcto.v2_102_0|0.05|0\n",
                "\tMODULE\n\t{\n\t\tname = ModuleDecouple\n\t\tejectionForcePercent = 0\n\t\tisDecoupled = False\n\t}\n");
     craft_part(f, "probeCoreOcto.v2_102", PROBE_X, PROBE_Y, -1, "\tattN = bottom,Decoupler.1_101_0|-0.1870818|0\n", "");

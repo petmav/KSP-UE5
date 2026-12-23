@@ -135,6 +135,7 @@ struct ColliderProxy {
 // The spike's proxy (core/spikes/jolt/src/craft_model.cpp): the box of the part's first drag cube (DragCube center / size), half
 // extents at least 0.05 m; a part without drag cubes gets a 0.5 m cube at its origin.
 std::vector<ColliderProxy> DragCubeColliderProxy(const Part& part);
+ShapeDesc ShapeOf(const ColliderProxy& c);  // the physics world's shape of a collider
 // Solid-box inertia tensor per unit mass of a set of proxies (the stand-in for PhysX's collider tensor at rb.mass 1, Part.cs:1890):
 // one box: ((hy^2 + hz^2) / 3, (hx^2 + hz^2) / 3, (hx^2 + hy^2) / 3) about its centre, principal axes = the part axes.
 // Several boxes: volume-weighted, about their common volume centre, diagonal kept (the off-diagonal part is dropped, as PhysX

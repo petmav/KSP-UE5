@@ -284,7 +284,6 @@ void VesselPhysics::IndexParts() {
     stepMoment_.assign(n, Vector3d());
 }
 
-namespace {
 ShapeDesc ShapeOf(const ColliderProxy& c) {
     ShapeDesc s;
     switch (c.kind) {  // WP-mucol: the .mu collider kinds
@@ -296,6 +295,7 @@ ShapeDesc ShapeOf(const ColliderProxy& c) {
     s.material = c.material;  // WP-32b
     return s;
 }
+namespace {
 bool IsDecouplerPart(Part& p) { return p.isDecoupler() || p.isAnchoredDecoupler(); }
 }  // namespace
 
