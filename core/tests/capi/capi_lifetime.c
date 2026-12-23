@@ -148,8 +148,11 @@ static void in_editor(const char* craft) {
     kspcore_editor_part_query q;
     kspcore_editor_view v;
     n_seen = 0;
-    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_FILE, craft) == 1);
+    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_CLEAN, NULL) == 1);
     go(KSPCORE_SCENE_EDITOR);
+    frames(3);
+    /* through the craft browser, which renames the retired parts of an old craft (KSPCORE_EDITOR_START_FILE does not, as in KSP) */
+    CHECK(kspcore_editor_load_craft(sim, craft, 0) == 1);
     frames(10);
     memset(&v, 0, sizeof v);
     v.struct_size = sizeof v;

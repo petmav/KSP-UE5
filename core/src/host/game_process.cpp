@@ -129,7 +129,9 @@ void BuildRig(const Part& prefab, GameProcess::PartRig& out, std::shared_ptr<con
 }
 
 ProcessState& State() {
-    static ProcessState s;
+    // never destroyed: a process that ends without kspcore_game_shutdown would destroy the part prefabs in exit(), after the module lists and events
+    // they unregister from
+    static ProcessState& s = *new ProcessState;
     return s;
 }
 
