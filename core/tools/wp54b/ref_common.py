@@ -19,21 +19,13 @@ import re as _re
 
 
 def fmt(template, *args):
-    """Localizer.Format with the managed Lingoona fallback: <<N>> and the gender-modified <<m:N>> insert argument N (text from the first '^' removed);
-    arguments that are tags are translated first; an out of range N is removed; the result is unescaped (backslash-n, -quote, -t)."""
+    """Localizer.Format with Grammar.useGrammar as tools/wp51b writes it down; arguments that are tags are translated first; the result is
+    unescaped (backslash-n, -quote, -t)."""
     tpl = ref_base.tag(template)
     if not args:
         out = tpl
     else:
-        params = [ref_base.tag(a) for a in args]
-
-        def sub(m):
-            n = int(m.group(1))
-            if 1 <= n <= len(params):
-                return params[n - 1].split("^")[0]
-            return ""
-
-        out = _re.sub(r"<<(?:[A-Za-z]+:)?(\d+)(\^[^>]*)?>>", sub, tpl)
+        out = ref_base.r54.lingoona.use_grammar(tpl, [ref_base.tag(a) for a in args])
     return out.replace("\\n", "\n").replace('\\"', '"').replace("\\t", "\t")
 
 

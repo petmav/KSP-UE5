@@ -102,9 +102,10 @@ TEST_CASE("WP-51b: what the engine does not know stays in the text") {
     using Lingoona::Grammar;
     CHECK(Grammar::useGrammar("<<t:1>> <<A:1>> <<x>> <<1[a/b/c/d]>> <<g:1>> <<1,2>>", {"one", "two"}) ==
           "<<t:1>> <<A:1>> <<x>> <<1[a/b/c/d]>> <<g:1>> <<1,2>>");
-    // a parameter is never read as a tag, a caret that is no gender suffix stays, a missing parameter is empty
-    CHECK(Grammar::useGrammar("<<1>>|<<2>>|<<3>>", {"<<2>>", "kg/m^2"}) == "<<2>>|kg/m^2|");
+    // a parameter is never read as a tag, it ends at its first caret, a missing parameter is empty
+    CHECK(Grammar::useGrammar("<<1>>|<<2>>|<<3>>", {"<<2>>", "kg/m^2"}) == "<<2>>|kg/m|");
     CHECK(Grammar::useGrammar("<<1^n>>'s <<o:1>>", {"Kerbin^N"}) == "Kerbin's its");
+    CHECK(Grammar::useGrammar("the <<1>> project", {"The Mun^N Base"}) == "the The Mun project");  // as the fallback
 }
 
 TEST_CASE("WP-51b: every en-us entry with a tag vs tools/wp51b/grammar_reference.py") {

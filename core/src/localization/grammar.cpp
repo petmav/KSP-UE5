@@ -18,7 +18,6 @@ namespace ksp::Lingoona {
 namespace {
 
 bool IsDigit(char c) { return c >= '0' && c <= '9'; }
-bool IsAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 bool IsGender(char c) { return std::string_view("mfnpMFNP").find(c) != std::string_view::npos; }
 char Lower(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
 char Upper(char c) { return (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c; }
@@ -26,26 +25,21 @@ bool IsVowel(char c) { return std::string_view("aeiou").find(Lower(c)) != std::s
 
 struct Value {
     std::string raw;     // as passed
-    std::string text;    // without the gender suffixes
-    char gender = 0;     // the last suffix letter: m f n p (upper case: a proper name, no article)
+    std::string text;    // before the first caret
+    char gender = 0;     // the letter after it: m f n p (upper case: a proper name, no article)
     bool given = false;  // the id is one of the parameters
     bool Proper() const { return gender >= 'A' && gender <= 'Z'; }
 };
 
-// "name^M": the suffix is a caret, one gender letter, and then no further letter or digit ("m^2" is left alone).
+// "name^M": the text ends at the first caret, as in the managed fallback (Grammar.cs:70-74: a name that was built from
+// "The Mun^N" plus more words reads "The Mun" there), and the letter after it is the gender.
 Value MakeValue(const std::string& raw) {
     Value v;
     v.raw = raw;
     v.given = true;
-    for (size_t i = 0; i < raw.size(); ++i) {
-        if (raw[i] == '^' && i + 1 < raw.size() && IsGender(raw[i + 1]) &&
-            (i + 2 == raw.size() || !(IsAlpha(raw[i + 2]) || IsDigit(raw[i + 2])))) {
-            v.gender = raw[i + 1];
-            ++i;
-            continue;
-        }
-        v.text.push_back(raw[i]);
-    }
+    const size_t caret = raw.find('^');
+    v.text = raw.substr(0, caret);
+    if (caret != std::string::npos && caret + 1 < raw.size() && IsGender(raw[caret + 1])) v.gender = raw[caret + 1];
     return v;
 }
 

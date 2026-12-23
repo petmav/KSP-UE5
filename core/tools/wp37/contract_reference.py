@@ -23,6 +23,7 @@ import json
 import math
 import os
 import re
+import sys
 
 import numpy as np
 
@@ -90,6 +91,11 @@ def val(node, key):
 
 
 # ---------------------------------------------------------------------------------------------------------------- localisation
+# Grammar.useGrammar's forms as tools/wp51b writes them down from the rules (no kspcore code)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "wp51b"))
+import lingoona_en as lingoona  # noqa: E402
+
+
 class Loc:
     def __init__(self):
         root = parse_cfg(os.path.join(SQUAD, "Localization", "dictionary.cfg"))
@@ -107,18 +113,7 @@ class Loc:
         if not template:
             return ""
         if params:
-            t = self.single(template)
-            ps = [self.single(p) for p in params]
-
-            def sub(m):
-                n = int(m.group(1))
-                if 1 <= n <= len(ps):
-                    p = ps[n - 1]
-                    k = p.find("^")
-                    return p if k < 0 else p[:k]
-                return ""
-
-            r = re.sub(r"<<(\d+)>>", sub, t)
+            r = lingoona.use_grammar(self.single(template), [self.single(p) for p in params])
         else:
             r = self.single(template)
         return r.replace("\\n", "\n").replace('\\"', '"').replace("\\t", "\t")

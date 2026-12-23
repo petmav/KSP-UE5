@@ -6,7 +6,6 @@ option list (https://lingoona.com/cgi-bin/grammar#l=en&oh=1); core/STATUS.md "WP
 import re
 
 TAG = re.compile(r"<<(?:([ngpPoamCX]+):)?(\d+)(?:,(\d+))?(?:\^([mfnpMFNP]))?(?:\[([^\[\]]*)\])?>>")
-SUFFIX = re.compile(r"\^([mfnpMFNP])(?![A-Za-z0-9])")
 NUMBER = re.compile(r"(-?)([0-9]+(?:,[0-9]+)*)(?:\.([0-9]*))?")
 WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split()
 PRONOUNS = {"p": {"m": "he", "f": "she", "n": "it", "p": "they"},
@@ -15,9 +14,9 @@ PRONOUNS = {"p": {"m": "he", "f": "she", "n": "it", "p": "they"},
 
 
 def split(raw):
-    """(text without gender suffixes, last suffix letter or '')"""
-    found = SUFFIX.findall(raw)
-    return SUFFIX.sub("", raw), found[-1] if found else ""
+    """(the text before the first '^', as the managed fallback of Grammar.useGrammar cuts it; the gender letter after it or '')"""
+    text, caret, rest = raw.partition("^")
+    return text, rest[:1] if caret and rest[:1] and rest[:1] in "mfnpMFNP" else ""
 
 
 def number(text):
