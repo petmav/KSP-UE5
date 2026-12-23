@@ -214,7 +214,7 @@ std::string Expand(const Tag& t, const std::vector<std::string>& parameters) {
 
 }  // namespace
 
-// Grammar.cs:53 (native branch): one pass, so text that comes from a parameter is never read as a tag.
+// kspcore: the native branch of useGrammar (Grammar.cs:52-55): one pass, so text that comes from a parameter is never read as a tag.
 std::string Grammar::useEnglishGrammar(const std::string& templ, const std::vector<std::string>& parameters) {
     std::string out;
     out.reserve(templ.size());

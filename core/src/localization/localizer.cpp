@@ -65,19 +65,19 @@ bool g_available = true;
 bool Grammar::isAvailable() { return g_available; }
 void Grammar::setAvailable(bool value) { g_available = value; }
 
-// Grammar.cs:53
+// Lingoona/Grammar.cs:50
 std::string Grammar::useGrammar(std::string templ, const std::vector<std::string>& parameters) {
     if (g_available) return useEnglishGrammar(templ, parameters);
     return useManagedGrammar(std::move(templ), parameters);
 }
 
-// Grammar.cs:84
+// Lingoona/Grammar.cs:84
 std::string Grammar::useGrammar(std::string templ) {
     if (g_available) return useEnglishGrammar(templ, {});
     return useManagedGrammar(std::move(templ));
 }
 
-// Grammar.cs:53 (managed branch)
+// kspcore: the managed branch of useGrammar (Grammar.cs:56-81)
 std::string Grammar::useManagedGrammar(std::string templ, const std::vector<std::string>& parameters) {
     GrammarMatch match;
     while (MatchPlaceholder(templ, match)) {
@@ -99,7 +99,7 @@ std::string Grammar::useManagedGrammar(std::string templ, const std::vector<std:
     return templ;
 }
 
-// Grammar.cs:84 (managed branch)
+// kspcore: the managed branch of useGrammar (Grammar.cs:90-96)
 std::string Grammar::useManagedGrammar(std::string templ) {
     GrammarMatch match;
     while (MatchPlaceholder(templ, match)) {
