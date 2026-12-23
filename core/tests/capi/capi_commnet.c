@@ -414,6 +414,23 @@ int main(int argc, char** argv) {
     }
     CHECK(saw_two_hops > 0);
 
+    /* ---- plasma blackout: a fall into Kerbin at 2.9 km/s, with the difficulty switch on and off --------------------------------- */
+    {
+        int pass, i, seen[2] = {0, 0};
+        for (pass = 0; pass < 2; ++pass) {
+            s = settings();
+            s.plasma_blackout = pass == 0;
+            set_settings(s);
+            console("/setorbit Kerbin 1260000 0.5 0 0 0 0 force");
+            for (i = 0; i < 60; ++i) {
+                frames(5);
+                if (net().in_plasma) seen[pass] = 1;
+            }
+            printf("plasma blackout %s: in_plasma seen %d\n", pass == 0 ? "on" : "off", seen[pass]);
+        }
+        CHECK(seen[0] == 1 && seen[1] == 0);
+    }
+
     /* ---- switched off in flight ------------------------------------------------------------------------------------------------- */
     s = settings();
     s.require_signal_for_control = 1;
@@ -426,6 +443,12 @@ int main(int argc, char** argv) {
     s.enabled = 1;
     set_settings(s);
     CHECK(net().running == 1 && net().has_vessel == 1);
+
+    /* ---- the tracking station has the network too ------------------------------------------------------------------------------- */
+    to_space_center();
+    CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_TRACKSTATION) == 1);
+    frames(10);
+    CHECK(net().running == 1 && net().stations == 3);
 
     fclose(samples);
     free(stations);
