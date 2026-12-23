@@ -193,6 +193,8 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
     };
     // WPFIX18_LONG=<steps>: a vessel at rest: every attach joint's load averaged over the last 50 steps, beside the graph solve's of this step
     if (const char* longRun = std::getenv("WPFIX18_LONG")) {
+        const char* dampText = std::getenv("WPFIX18_DAMP");
+        const double damp = dampText != nullptr ? std::atof(dampText) : 1.0;
         for (int variant = 0; variant < 2; ++variant)
             for (int n : {50, 5000}) {
                 if (n == 5000 && variant == 1) continue;
@@ -203,6 +205,9 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
                 const int steps = std::atoi(longRun);
                 for (int k = 0; k < steps; ++k) {
                     advance(s, ws, false);
+                    // WPFIX18_DAMP=<factor>: the velocities of all bodies times this factor every step (a way to the state of rest, no physics)
+                    if (damp < 1.0)
+                        for (Body& b : s.bodies) b.v = b.v * damp, b.w = b.w * damp;
                     if (k < steps - 50) continue;
                     std::vector<double> fs(f.size(), 0.0), ts(f.size(), 0.0);
                     for (const Joint& J : s.joints) fs[J.source] = std::max(fs[J.source], J.force), ts[J.source] = std::max(ts[J.source], J.torque);
