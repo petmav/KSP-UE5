@@ -27,6 +27,7 @@ static const char* console_at(int line_no, int want, const char* line) {
     const int got = kspcore_console_execute(sim, line, &text);
     if (got != want) {
         printf("FAIL line %d: \"%s\" gave %d, wanted %d:\n%s\n(last error: %s)\n", line_no, line, got, want, text ? text : "", kspcore_last_error());
+        kspcore_game_shutdown();
         exit(1);
     }
     answer = text;

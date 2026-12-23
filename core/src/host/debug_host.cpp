@@ -19,6 +19,7 @@
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/contracts/contract_environment.hpp"
+#include "ksp/contracts/fineprint_lite.hpp"
 #include "ksp/contracts/waypoints.hpp"
 #include "ksp/core/cheat_options.hpp"
 #include "ksp/core/log.hpp"
@@ -538,7 +539,8 @@ struct DebugHost::Impl {
         if (ecc == 1.0) return Fail(KSPCORE_CONSOLE_REFUSED, Localizer::Format("#autoLOC_6001900"));
         if (ecc < 0.0) return Fail(KSPCORE_CONSOLE_REFUSED, Localizer::Format("#autoLOC_6001902"));
         if (!force) {
-            const double low = FlightGlobals::Bodies()[static_cast<size_t>(body)]->minOrbitalDistance * kSafetyEnvelope;
+            // CelestialBody.minOrbitalDistance is set from this in CelestialBody.Start (CelestialBody.cs:384); the port's bodies do not hold it
+            const double low = Contracts::Lite::CelestialUtilities::GetMinimumOrbitalDistance(FlightGlobals::Bodies()[static_cast<size_t>(body)], 1.0f) * kSafetyEnvelope;
             if ((1.0 - ecc) * sma < low)
                 return Fail(KSPCORE_CONSOLE_REFUSED, Localizer::Format("#autoLOC_6001901") + " sma >= " + Dbl(dotnet::Math::Ceiling(low / (1.0 - ecc))));
             if (inc > 180.0) return Fail(KSPCORE_CONSOLE_REFUSED, Localizer::Format("#autoLOC_6001903"));
@@ -849,7 +851,7 @@ struct DebugHost::Impl {
     }
 };
 
-// ConsoleCommands.cs:15 AddStockCommands (names, order and help texts), then the Alt+F12 screens' functions
+// The command list: ConsoleCommands.cs:15 AddStockCommands (names, order and help texts), then the Alt+F12 screens' functions
 const std::vector<DebugHost::Impl::Entry>& DebugHost::Impl::Entries() {
     static const std::vector<Entry> e = {
         {"help", &Impl::Help, "Shows all commands available, and help information for each one."},
@@ -904,7 +906,7 @@ DebugHost::~DebugHost() {
     }
 }
 
-// DebugScreenConsole.cs:145 SubmitCommand, :274 ParseInputString. The "/" is optional here.
+// What DebugScreenConsole.cs:145 SubmitCommand and :274 ParseInputString do with a line. The "/" is optional here.
 int DebugHost::Execute(const std::string& line) {
     Impl& im = *impl_;
     im.out.clear();

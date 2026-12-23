@@ -58,7 +58,7 @@ void Part::FixedUpdate() {
     }
 }
 
-// Part.cs:4194-4265 (WP-58a). The draws from UnityEngine.Random happen only past a limit, as the && chains make them in the C#.
+// The three checks Part.FixedUpdate calls after HeatGaugeUpdate (WP-58a; Part.cs:4194-4265). The draws from UnityEngine.Random happen only past a limit, as the && chains make them in the C#.
 bool Part::CheckPartLimits() {
     if (FlightDriver::Pause() || state_ == PartStates::DEAD || state_ == PartStates::PLACEMENT || state_ == PartStates::CARGO ||
         HighLogic::LoadedScene() != GameScenes::FLIGHT || !fields.started)

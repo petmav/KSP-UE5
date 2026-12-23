@@ -18,14 +18,17 @@ using namespace wp20b;
 namespace {
 
 struct SceneAndCheats {
+    HighLogic highLogic;  // HighLogic.CurrentGame is null without its instance
+    Game* const saved = SaveEnvironment::Current().currentGame;
     const GameScenes scene = SaveEnvironment::Current().loadedScene;
-    Game* const current = HighLogic::CurrentGame();
     const UnityRandom::State random = UnityRandom::Global().state();
     const float fixedDelta = Time::fixedDeltaTime;
+    SceneAndCheats() { highLogic.Awake(); }
     ~SceneAndCheats() {
         CheatOptions::Reset();
         SaveEnvironment::Current().loadedScene = scene;
-        HighLogic::CurrentGame(current);
+        SaveEnvironment::Current().currentGame = saved;
+        highLogic.OnDestroy();
         UnityRandom::Global().SetState(random);
         Time::fixedDeltaTime = fixedDelta;
     }
@@ -43,6 +46,7 @@ TEST_CASE("WP-58a part limits: temperature, pressure and g against Part.cs:4196-
     Game game;
     game.Parameters = GameParameters::GetDefaultParameters(Game_Modes::SANDBOX, GameParameters::Preset::Normal);
     HighLogic::CurrentGame(&game);
+    REQUIRE(HighLogic::CurrentGame() == &game);
     SaveEnvironment::Current().loadedScene = GameScenes::FLIGHT;
     auto& advanced = game.Parameters->CustomParams<GameParameters::AdvancedParams>();
 
