@@ -10,6 +10,7 @@
 
 #include "resource_fixture.hpp"
 
+#include "ksp/modules/resource_processing.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/celestial/planetarium.hpp"

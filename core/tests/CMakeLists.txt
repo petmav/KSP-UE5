@@ -1048,3 +1048,20 @@ set_tests_properties(capi.tylo_creep_reference PROPERTIES LABELS capi TIMEOUT 60
 
 # WP-28c: every stock PartModule with a FixedUpdate / Update of its own is called by the hosted flight, or listed with the reason why not
 add_test(NAME tools.wp28c_module_ticks COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp28c/module_ticks.py)
+# WP-28c: generators, alternators, converters, drills, radiators, ablators and the science lab in the hosted flight: scripted flights of small
+# craft (written by the reference script) through the C ABI, every step recomputed by tools/wp28c/processing_flight_reference.py
+add_executable(capi_processing capi/capi_processing.c capi/processing_probe.cpp)
+target_include_directories(capi_processing PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_processing PRIVATE kspcore)
+set(_processing_work ${CMAKE_CURRENT_BINARY_DIR}/capi_processing_work)
+file(MAKE_DIRECTORY ${_processing_work})
+set(_processing_reference ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp28c/processing_flight_reference.py)
+add_test(NAME capi.processing_cases COMMAND ${_processing_reference} --cases ${_processing_work})
+set_tests_properties(capi.processing_cases PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP processing_cases)
+add_test(NAME capi.processing
+         COMMAND capi_processing ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_processing_work} ${_processing_work}/ksp/saves ${_processing_work}
+                 ${_processing_work}/cases.txt ${_processing_work}/dump.tsv)
+set_tests_properties(capi.processing PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED processing_cases FIXTURES_SETUP processing_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.processing_reference COMMAND ${_processing_reference} --judge ${_processing_work}/dump.tsv)
+set_tests_properties(capi.processing_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "processing_cases;processing_dump")
