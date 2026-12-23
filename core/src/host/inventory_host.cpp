@@ -371,6 +371,7 @@ bool InventoryHost::Pick(uint32_t partId, const std::string& kerbal, int slot, u
     InventoryEnvironment::MODIFIER_KEY_DOWN = false;
     if (cursor_->CurrentCargoPart() == nullptr) return Fail(KSPCORE_INVENTORY_ERROR);
     origin_ = Ref{partId, kerbal, slot};
+    swaps_.clear();
     return true;
 }
 
@@ -410,8 +411,10 @@ int InventoryHost::Put(uint32_t partId, const std::string& kerbal, int slot, uin
     EndHover(*e->module);
     if (cursor_->CurrentCargoPart() == nullptr) {
         origin_.reset();
+        swaps_.clear();
         return 1;
     }
+    if (cursor_->CurrentCargoPart() != held) swaps_.push_back(Ref{partId, kerbal, slot});
     if (Signature(*e->module) != before || UIPartActionControllerInventory::stackSize != stack || cursor_->CurrentCargoPart() != held) return 2;
     if (messages_ != messages) return Fail(KSPCORE_INVENTORY_HAS_CHILDREN, lastMessage_), 0;
     return Fail(limit != KSPCORE_INVENTORY_OK ? limit : KSPCORE_INVENTORY_NOT_STORABLE), 0;
@@ -446,34 +449,96 @@ bool InventoryHost::Held(kspcore_inventory_held& out) {
     return true;
 }
 
+// WP-33c. A part on the cursor is in no inventory, so a save would leave it out. KSP's ReturnHeldPart (UIPartActionControllerInventory.cs:420)
+// only clicks the slot clicked last, and after a swap there is none: the part then stays on the cursor. That is replaced here by a fixed order
+// that never drops a part while any slot can take it (core/STATUS.md WP-33c, "Deviations from KSP").
 void InventoryHost::ReturnHeld() {
-    Part* held = cursor_->CurrentCargoPart();
-    if (held == nullptr) return;
+    if (cursor_->CurrentCargoPart() == nullptr) return;
     const std::vector<Entry> list = List();
-    held = cursor_->CurrentCargoPart();
-    if (held == nullptr) return;
-    const int quantity = std::max(1, UIPartActionControllerInventory::stackSize);
-    // UIPartActionControllerInventory.ReturnHeldPart (:420): back into the slot clicked last
+    if (cursor_->CurrentCargoPart() == nullptr) return;
     if (cursor_->currentInventorySlotClicked != nullptr) cursor_->ReturnHeldPart();
+    // back to where it was picked up; if that is taken, the swaps are undone one by one until it fits
+    while (cursor_->CurrentCargoPart() != nullptr && !BackToOrigin(list))
+        if (!UndoSwap(list)) break;
+    if (cursor_->CurrentCargoPart() != nullptr) {
+        // a part from the editor's list was never in an inventory: with the swaps undone it is dropped, as at the part list
+        if (!origin_ && scene_.editor && swaps_.empty() && undone_) Discard();
+        else if (origin_) StoreAnywhere(list);
+    }
+    undone_ = false;
     if (cursor_->CurrentCargoPart() == nullptr) {
         origin_.reset();
-        return;
+        swaps_.clear();
     }
-    // after a swap KSP's cursor has no slot to go back to: the slot the first part came from, else any free one of that container
-    if (!origin_) return;
+}
+
+bool InventoryHost::StoreHeld(const Entry& e, int slot) {
+    Part* held = cursor_->CurrentCargoPart();
+    ModuleInventoryPart& m = *e.module;
+    if (held == nullptr || slot < 0 || slot >= m.InventorySlots()) return false;
+    const std::string variant = held->variants != nullptr && held->variants->SelectedVariant() != nullptr ? held->variants->SelectedVariant()->name : "";
+    const int quantity = std::max(1, UIPartActionControllerInventory::stackSize);
+    if (m.IsSlotEmpty(slot)) {
+        m.StoreCargoPartAtSlot(held, slot);
+        if (quantity > 1) m.UpdateStackAmountAtSlot(slot, quantity, variant);
+    } else {
+        if (held->partInfo == nullptr || !m.CanStackInSlot(*held->partInfo, variant, slot)) return false;
+        UIPartActionInventorySlot* s = SlotFor(e, slot);
+        if (s == nullptr || s->CurrentStackedAmount() + quantity > s->MaxStackedAmount()) return false;
+        m.UpdateStackAmountAtSlot(slot, s->CurrentStackedAmount() + quantity, variant);
+    }
+    UIPartActionControllerInventory::stackSize = 0;
+    UIPartActionControllerInventory::heldPartIsStack = false;
+    cursor_->ResetInventoryCacheValues();
+    return true;
+}
+
+// the slot picked from, else a free one of the same container
+bool InventoryHost::BackToOrigin(const std::vector<Entry>& list) {
+    if (!origin_) return false;
+    for (const Entry& e : list)
+        if (e.partId == origin_->partId && e.kerbal == origin_->kerbal)
+            return StoreHeld(e, origin_->slot) || StoreHeld(e, e.module->FirstEmptySlot());
+    return false;
+}
+
+// the click that swapped, made again: the earlier part is on the cursor again and the other one back in its slot
+bool InventoryHost::UndoSwap(const std::vector<Entry>& list) {
+    if (swaps_.empty()) return false;
+    const Ref swap = swaps_.back();
+    swaps_.pop_back();
     for (const Entry& e : list) {
-        if (e.partId != origin_->partId || e.kerbal != origin_->kerbal) continue;
-        const int slot = e.module->IsSlotEmpty(origin_->slot) ? origin_->slot : e.module->FirstEmptySlot();
-        if (slot < 0) return;
-        const std::string variant = held->variants != nullptr && held->variants->SelectedVariant() != nullptr ? held->variants->SelectedVariant()->name : "";
-        e.module->StoreCargoPartAtSlot(held, slot);
-        if (quantity > 1) e.module->UpdateStackAmountAtSlot(slot, quantity, variant);
-        UIPartActionControllerInventory::stackSize = 0;
-        UIPartActionControllerInventory::heldPartIsStack = false;
-        cursor_->ResetInventoryCacheValues();
-        origin_.reset();
-        return;
+        if (e.partId != swap.partId || e.kerbal != swap.kerbal) continue;
+        UIPartActionInventorySlot* s = SlotFor(e, swap.slot);
+        if (s == nullptr) return false;
+        Part* before = cursor_->CurrentCargoPart();
+        s->SlotClicked();
+        if (cursor_->CurrentCargoPart() == before) return false;
+        undone_ = true;
+        return true;
     }
+    return false;
+}
+
+// Last resort (the origin is gone or full and there is no swap to undo): the origin's container, the other containers of its vessel, the
+// containers in reach, then any loaded one. Those inside their limits come first; a part over a limit is better than a lost one.
+bool InventoryHost::StoreAnywhere(const std::vector<Entry>& list) {
+    Part* held = cursor_->CurrentCargoPart();
+    if (held == nullptr || !origin_) return false;
+    uint32_t vessel = 0;
+    for (const Entry& e : list)
+        if (e.partId == origin_->partId) vessel = e.vesselId;
+    std::vector<std::pair<int, const Entry*>> order;
+    for (const Entry& e : list) {
+        const bool own = e.partId == origin_->partId && e.kerbal == origin_->kerbal;
+        const int near = own ? 0 : e.vesselId == vessel ? 1 : (e.flags & KSPCORE_INVENTORY_IN_REACH) ? 2 : 3;
+        order.emplace_back((e.module->HasCapacity(*held) ? 0 : 4) + near, &e);
+    }
+    std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& [rank, e] : order)
+        for (int slot = 0; slot < e->module->InventorySlots(); ++slot)
+            if (StoreHeld(*e, slot)) return true;
+    return false;
 }
 
 bool InventoryHost::Return() {
@@ -499,6 +564,7 @@ bool InventoryHost::HoldNew(const std::string& partName) {
     UIPartActionControllerInventory::heldPartIsStack = false;
     cursor_->SetCurrentCargoPart(raw);
     origin_.reset();
+    swaps_.clear();
     return true;
 }
 
@@ -510,6 +576,7 @@ bool InventoryHost::Discard() {
     GE::onEditorPartDeleted.Fire(held);  // UIPartActionInventorySlot.OnEditorPartDeleted (:499)
     cursor_->ResetInventoryCacheValues();
     origin_.reset();
+    swaps_.clear();
     return true;
 }
 
