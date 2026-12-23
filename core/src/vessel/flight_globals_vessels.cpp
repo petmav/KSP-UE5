@@ -609,6 +609,17 @@ void FlightGlobals::SetVesselTarget(ITargetable* tgt, bool overrideInputLock) {
     if (env.postScreenMessage) env.postScreenMessage(message);
 }
 
+// changed: a target that docks into another vessel loses its Vessel component (Part.Couple). In the C# the target stays set to the dead component, with
+// its last velocity (its fields can still be read, and :845 does not match); here it is freed memory, so there is no target any more. UpdateInformation
+// then does the rest and posts "No Target" (:849), as when the active vessel is the one that is taken over (:845).
+void FlightGlobals::ForgetTarget(const ITargetable* tgt) {
+    for (Vessel* v : Vessels)
+        if (v != nullptr && v->targetObject == tgt) v->targetObject = nullptr;
+    if (_vesselTarget != tgt) return;
+    _vesselTarget = nullptr;
+    vesselTargetTransform = nullptr;
+}
+
 // FlightGlobals.cs:940 / :949 / :958
 bool FlightGlobals::SetActiveVessel(Vessel* v, bool clearDeadVessels) { return setActiveVessel(v, false, clearDeadVessels); }
 bool FlightGlobals::SetActiveVessel(Vessel* v) { return setActiveVessel(v, false, true); }

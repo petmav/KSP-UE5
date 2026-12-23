@@ -1327,6 +1327,42 @@ TEST_CASE("WP-FIX-16 the other vessel is destroyed while its docking port is hel
     }
 }
 
+TEST_CASE("WP-FIX-16 docking takes over the vessel that is the target: nobody keeps it as the target") {
+    if (!GameAvailable()) return;
+    EnvGuard env;
+    World25 w;
+    LogCapture quiet;
+    Poses poses;
+    ForceLog log;
+    DockingEnvironment::setNeutralControls = [] {};
+    auto va = w.Ship("GDLV3", 10000);
+    auto vc = w.Ship("GDLV3", 30000);
+    // the vessel that is taken over is one of Vessel::SpawnedVessels, as in a flight: Couple frees it
+    Vessel::SpawnedVessels().push_back(w.Ship("GDLV3", 20000));
+    Vessel* target = Vessel::SpawnedVessels().back().get();
+    va->vesselType = VesselType::Station;
+    target->vesselType = VesselType::Lander;
+    Part* pt = FirstDock(*target);
+    Part* pa = FirstDock(*va);
+    REQUIRE(pt != nullptr);
+    REQUIRE(pa != nullptr);
+    FlightRegistry::ActiveVessel = va.get();
+    FlightGlobals::SetVesselTarget(target, true);
+    vc->targetObject = target;
+    REQUIRE(FlightGlobals::VesselTarget() == target);
+    REQUIRE(va->targetObject == target);
+    const size_t spawned = Vessel::SpawnedVessels().size();
+    pt->Couple(pa);
+    CHECK(Vessel::SpawnedVessels().size() == spawned - 1);
+    CHECK(pt->vessel == va.get());
+    CHECK(FlightGlobals::VesselTarget() == nullptr);
+    CHECK(FlightGlobals::vesselTargetTransform == nullptr);
+    CHECK(va->targetObject == nullptr);
+    CHECK(vc->targetObject == nullptr);
+    FlightGlobals::SetVesselTarget(nullptr, true);
+    FlightRegistry::ActiveVessel = nullptr;
+}
+
 TEST_CASE("WP-FIX-16 the part a claw has let go of is destroyed before the claw is away from it") {
     if (!GameAvailable()) return;
     EnvGuard env;

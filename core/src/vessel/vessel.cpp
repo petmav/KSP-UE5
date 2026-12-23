@@ -188,6 +188,7 @@ Vessel::~Vessel() {
         if (rootPart != nullptr && live.count(rootPart) == 0) rootPart = nullptr;
     }
     FlightRegistry::RemoveVessel(this);
+    FlightGlobals::ForgetTarget(this);
     if (FlightRegistry::ActiveVessel == this) FlightRegistry::ActiveVessel = nullptr;
     for (Part* p : parts)
         if (p->vessel == this) p->vessel = nullptr;
