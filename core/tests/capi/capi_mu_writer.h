@@ -60,4 +60,19 @@ static void craft_part(FILE* f, const char* id, double x, double y, int stage, c
             id, x, y, x, y, stage, stage, links, modules);
 }
 
+/* `state` of the module in a save, for the report of a case that went wrong */
+static void print_state(const char* module) {
+    kspcore_confignode *root, *v, *p, *m;
+    const char* text;
+    int i, j, k;
+    save("state");
+    root = load_save("state");
+    for (i = 0; (v = kspcore_confignode_get_node(flight_state(root), "VESSEL", i)) != NULL; ++i)
+        for (j = 0; (p = kspcore_confignode_get_node(v, "PART", j)) != NULL; ++j)
+            for (k = 0; (m = kspcore_confignode_get_node(p, "MODULE", k)) != NULL; ++k)
+                if (strcmp(text_of(m, "name"), module) == 0)
+                    printf("    vessel %d, %s: %s is \"%s\"\n", i, text_of(p, "name"), module, (text = kspcore_confignode_get_value(m, "state", 0)) != NULL ? text : "");
+    kspcore_confignode_release(root);
+}
+
 #endif

@@ -621,6 +621,8 @@ struct PhysicsWorld::Impl {
     }
 };
 
+double PhysicsWorld::PenetrationSlop() const { return static_cast<double>(impl_->system.GetPhysicsSettings().mPenetrationSlop); }
+
 PhysicsWorld::PhysicsWorld(const PhysicsWorldConfig& cfg) {
     JoltAcquire();
     impl_ = std::make_unique<Impl>();

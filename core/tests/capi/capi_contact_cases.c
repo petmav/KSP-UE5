@@ -160,10 +160,13 @@ static void expect_loose(const char* when, double height) {
     printf("%-66s %u vessels, the load at %.3f m, expected 2 and %.3f%s\n", when, snap()->vessel_count, h, height, ok ? "" : "   WRONG");
     if (!ok) ++failures;
 }
-static void expect_joined(const char* when) {
+static void expect_joined(const char* when, const char* module) {
     const int ok = snap()->vessel_count == 1;
     printf("%-66s %u vessels, expected 1%s\n", when, snap()->vessel_count, ok ? "" : "   WRONG");
-    if (!ok) ++failures;
+    if (ok) return;
+    ++failures;
+    if (vessel(stand) != NULL && vessel(load) != NULL) printf("    the load at %.3f m\n", load_height());
+    print_state(module);
 }
 
 /* the stand is a service bay and has a "Toggle" of its own (without doors: its button must do no harm, main presses it once) */
@@ -211,14 +214,14 @@ int main(int argc, char** argv) {
     toggle("ServiceBay.125.v2");
     toggle("GrapplingDevice");
     frames(150);
-    expect_joined("claw: the arm came out under the load");
+    expect_joined("claw: the arm came out under the load", "ModuleGrappleNode");
     save("grabbed");
     fly("grabbed", -1);
     frames(150);
-    expect_joined("claw: saved and loaded");
+    expect_joined("claw: saved and loaded", "ModuleGrappleNode");
     stand = active()->id;
-    CHECK(part_with_button(stand, "Release", 0) != 0);
-    command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(stand, "Release", 0), 0, 0.0, 0.0, "Release");
+    if (part_with_button(stand, "Release", 0) == 0) printf("    no button \"Release\"\n");
+    else command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(stand, "Release", 0), 0, 0.0, 0.0, "Release");
     frames(3);
     printf("%-66s %u vessels, expected 2\n", "claw: released", snap()->vessel_count);
     if (snap()->vessel_count != 2) ++failures;
@@ -226,7 +229,7 @@ int main(int argc, char** argv) {
     launch(claw_out);
     let_go();
     frames(150);
-    expect_joined("claw: a load that comes down on the arm");
+    expect_joined("claw: a load that comes down on the arm", "ModuleGrappleNode");
 
     launch(ports);
     let_go();
@@ -234,11 +237,11 @@ int main(int argc, char** argv) {
     expect_loose("ports: the shield is closed", SHIELD_TOP + PORT2_LENGTH + PROBE_HALF);
     toggle("dockingPort1");
     frames(200);
-    expect_joined("ports: the shield opened, the ports met");
+    expect_joined("ports: the shield opened, the ports met", "ModuleDockingNode");
     save("docked");
     fly("docked", -1);
     frames(150);
-    expect_joined("ports: saved and loaded");
+    expect_joined("ports: saved and loaded", "ModuleDockingNode");
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();

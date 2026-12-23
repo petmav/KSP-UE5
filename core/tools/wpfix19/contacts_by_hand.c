@@ -104,6 +104,7 @@ static void device_case(const char* dir, const char* what, const char* device, c
     printf("%u | %.2f, %.2f | ", snap()->vessel_count, over, beside);
     if (joined >= 0) printf("after %.2f s |\n", (double)joined * 0.02);
     else printf("no |\n");
+    print_state(port ? "ModuleDockingNode" : "ModuleGrappleNode");
 }
 
 int main(int argc, char** argv) {
