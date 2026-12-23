@@ -107,6 +107,12 @@ public:
 	/** Destroys the sim and logs the session's frame statistics. */
 	void StopSim();
 
+	/**
+	 * The space center (WP-UE-46): core's snapshot has no body and no camera there, so the shell draws Kerbin's scenery and sky around
+	 * its own camera, which circles the launch area (angles in degrees, distance in metres; KspCareerShell.h).
+	 */
+	void PresentSpaceCenter(double Yaw, double Pitch, double Distance);
+
 	/** The sim while one runs, else null. */
 	const FKspSim* GetSim() const { return Sim.Get(); }
 	const FKspRenderAnchor& GetAnchor() const { return Anchor; }

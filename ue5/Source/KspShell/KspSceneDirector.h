@@ -6,6 +6,7 @@
 
 #include "KspSceneDirector.generated.h"
 
+class FKspCareerShell;
 class FKspEditorScreen;
 class FKspHudAssets;
 class SKspMenu;
@@ -31,7 +32,9 @@ enum class EKspShellState : uint8
 	Loading,
 	Flight,
 	/** The VAB or the SPH (WP-UE-41). */
-	Editor
+	Editor,
+	/** The career screens of FKspCareerShell (WP-UE-46): the space center, the tracking station, a launch's pre-flight question. */
+	SpaceCenter
 };
 
 /** Which dialog of the pause menu is open (PauseMenu.cs). */
@@ -55,6 +58,9 @@ enum class EKspPauseDialog : uint8
  * A scene load: the loading screen goes up, one engine frame later the old scene's views are released, the next frame calls
  * kspcore_scene_loaded, core then runs FlightReadyFrames frames (terrain, parts, camera are built from them) and is held while the
  * materials compile; then the loading screen goes down.
+ *
+ * WP-UE-46: the space center, the tracking station and a launch's hidden editor are FKspCareerShell's (KspCareerShell.h); the director
+ * hands them the scene and keeps the loading screen. Every other editor scene is FKspEditorScreen's (WP-UE-41).
  *
  * Command line: -KspMenu starts the shell at the main menu (-KspLaunch's -KspSite, -KspGameRoot, -KspReducedModels apply,
  * -KspCraft=<file> names the sandbox craft, default the stock Kerbal X). -KspMenuAuto=start|resume presses that entry by itself.
@@ -83,6 +89,11 @@ public:
 	static const FName OpenVab;
 	static const FName OpenSph;
 	static const FName RevertToEditor;
+	// WP-UE-46: the main menu's game entries and the pause menu's ways out of a flight
+	static const FName NewGame;
+	static const FName LoadGame;
+	static const FName ToSpaceCenter;
+	static const FName RecoverVessel;
 
 	/** Core frames run behind the loading screen before the scene is shown: the level-loaded events come one frame after the load. */
 	static constexpr int32 FlightReadyFrames = 3;
@@ -108,6 +119,8 @@ public:
 	TSharedPtr<SKspMenu> GetMenu() const { return Menu; }
 	/** Presses a button of the shown menu as a click does. */
 	bool Press(FName Id);
+	/** The career screens; null while the shell is off. */
+	FKspCareerShell* GetCareer() const { return Career.Get(); }
 	/** Scene loads answered so far. */
 	int32 GetLoadCount() const { return LoadCount; }
 	/** Seconds from the last load request to the scene shown. */
@@ -142,6 +155,8 @@ private:
 	void TickFlight();
 	void ShowMainMenu();
 	void ShowLoadingScreen();
+	/** The loading screen, then Call (null: core was asked already); back where it was when Call fails. */
+	bool ChangeScene(TFunction<bool()> Call);
 	void ShowPauseMenu();
 	void ShowRevertDialog();
 	void ShowExitConfirm();
@@ -172,6 +187,7 @@ private:
 	void CloseEditor();
 	TSharedPtr<FKspHudAssets> Assets;
 	TSharedPtr<SKspMenu> Menu;
+	TSharedPtr<FKspCareerShell> Career;
 	/** The widget in the game viewport (null in a world without one). */
 	TSharedPtr<SWidget> InViewport;
 

@@ -6,6 +6,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
+#include "KspCareerShell.h"
 #include "KspEditorScreen.h"
 #include "KspInputDevice.h"
 #include "KspSceneDirector.h"
@@ -108,6 +109,20 @@ namespace KspEditorTest
 		{
 			return Director->StartEditor(Facility) &&
 				Pump(TEXT("the editor"), [this] { return Director->GetState() == EKspShellState::Editor && Director->GetEditor() && Director->GetEditor()->View().bValid; });
+		}
+
+		/** The editor's exit leads to the space center (EditorLogic.exitEditor), its bar to the main menu. */
+		bool LeaveToMainMenu()
+		{
+			Press(TEXT("exit"));
+			if (Director->GetEditor() && Editor().Dialog().bOpen)
+			{
+				Press(TEXT("dialog_discard"));
+			}
+			return Pump(TEXT("the space center"), [this] { return Director->GetState() == EKspShellState::SpaceCenter && Director->GetCareer()->GetBarPanel(); }) &&
+				T.TestTrue(TEXT("the editor screen is gone"), Director->GetEditor() == nullptr) &&
+				T.TestTrue(TEXT("its main menu button"), Director->GetCareer()->Press(TEXT("menu"))) &&
+				Pump(TEXT("the main menu"), [this] { return Director->GetState() == EKspShellState::MainMenu; });
 		}
 
 		FKspEditorScreen& Editor() const { return *Director->GetEditor(); }
@@ -460,12 +475,7 @@ bool FKspEditorBuildTest::RunTest(const FString&)
 
 	// ---- leave ----
 	F.Sim->PointerOverride = FVector2D(640.0, 360.0);
-	F.Press(TEXT("exit"));
-	if (F.Director->GetEditor() && F.Editor().Dialog().bOpen)
-	{
-		F.Press(TEXT("dialog_discard"));
-	}
-	F.Pump(TEXT("the main menu"), [&F] { return F.Director->GetState() == EKspShellState::MainMenu; });
+	F.LeaveToMainMenu();
 	return true;
 }
 
@@ -512,12 +522,7 @@ bool FKspEditorStockTest::RunTest(const FString&)
 	{
 		return true;
 	}
-	F.Press(TEXT("exit"));
-	if (F.Director->GetEditor() && F.Editor().Dialog().bOpen)
-	{
-		F.Press(TEXT("dialog_discard"));
-	}
-	if (!F.Pump(TEXT("the main menu"), [&F] { return F.Director->GetState() == EKspShellState::MainMenu; }) ||
+	if (!F.LeaveToMainMenu() ||
 		!TestTrue(TEXT("open the SPH on a craft"), F.Director->StartEditor(2, Plane)) ||
 		!F.Pump(TEXT("the SPH"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().PartCount > 0; }))
 	{

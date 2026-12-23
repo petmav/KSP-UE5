@@ -11002,3 +11002,18 @@ Gate: `test_scene_light.cpp` against `tests/data/wpue11e/scene_light_reference.t
 `1f2afae6b2881824f2da76e615397a4c41412e6d9896a8debe7302e076dfc6a6`), written by `tools/scene_light/reference.py` from the C#, not from the port;
 its body colours are those of `harness/golden/serialized/celestial_bodies.serialized.json` (sha256 in the file's head), the scene values are
 made up. Compared bit for bit. `capi.camera` calls the C function in a flight.
+
+## WP-UE-46: the calls the career shell makes (branch `wpue46`, 2026-12-24)
+
+No dataset, golden or tolerance was added or changed. The shell's side is in `ue5/STATUS.md`.
+
+* New ctest `capi.career_shell` (pure C, `tests/capi/capi_career_shell.c`): the calls in the shell's order over the game mirror, the
+  reduced models and the harness's craft files; with its own stand-in career values, or the extracted ones under `KSP_EXTRACTION_ROOT`
+  (both pass, the latter local only).
+* `kspcore_game_date` (`kspcore_game.h`; KSPUtil.cs:605 PrintDateCompact). ABI version stays 2.
+* The host sets `ShipTemplateEnvironment::partTechAvailable` / `isExperimentalPart` at process start (ShipTemplate.cs:146-153). The
+  craft list marked every craft compatible before, whatever the career had researched.
+* `DeltaVEngineInfo` throws `NullReferenceException` where the C# does for a part without a vessel (DeltaVEngineInfo.cs:692); it
+  dereferenced a null pointer. Met when a craft was launched soon after the editor loaded: the editor ship's delta-v coroutine ran with
+  the loaded scene already FLIGHT.
+* `capi.flight_slice_twin` `2c4ae66445a41c81` and `capi.kerbalx_orbit` `1d5bfde53474dab6` unchanged.
