@@ -984,6 +984,18 @@ add_test(NAME capi.jet_flight
                  "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 3A.craft")
 set_tests_properties(capi.jet_flight PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
+# WP-FIX-20: an engine outside the host's table and an RCS block push where their models' transforms are. SYNTHETIC models (written by the test)
+add_executable(capi_model_thrust capi/capi_model_thrust.c)
+target_include_directories(capi_model_thrust PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_model_thrust PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_model_thrust PRIVATE m)
+endif()
+set(_thrust_work ${CMAKE_CURRENT_BINARY_DIR}/capi_model_thrust_work)
+add_test(NAME capi.model_thrust
+         COMMAND capi_model_thrust ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_thrust_work} ${_thrust_work}/ksp/saves -)
+set_tests_properties(capi.model_thrust PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
 # WP-40d: the editor's action groups, resource amounts, variants, part switches and subassemblies through kspcore_editor.h on the stock craft
 # Kerbal X; tools/wp40/vehicle_reference.py reads the craft and the .cfg files itself and checks the dump and the saved craft files.
 add_executable(capi_editor_vehicle capi/capi_editor_vehicle.c)
