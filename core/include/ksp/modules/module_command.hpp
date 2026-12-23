@@ -29,6 +29,7 @@
 #include "ksp/modules/control_types.hpp"
 #include "ksp/modules/part_module.hpp"
 #include "ksp/parts/part.hpp"
+#include "ksp/resources/resource_types.hpp"
 #include "ksp/util/collections.hpp"
 
 namespace ksp {
@@ -65,7 +66,7 @@ struct CommandEnvironment {
     static void Reset();
 };
 
-class ModuleCommand : public PartModule, public CommNet::ICommNetControlSource {
+class ModuleCommand : public PartModule, public CommNet::ICommNetControlSource, public IResourceConsumer {  // ModuleCommand.cs:8
 public:
     enum class ModuleControlState { NotEnoughCrew, NotEnoughResources, PartialManned, NoControlPoint, TouristCrew, PartialProbe, Nominal };  // :12
 
@@ -97,7 +98,7 @@ public:
     const std::string& ActiveControlPointName();                             // :152 (the KSPField activeControlPointName)
     ControlPoint* ActiveControlPoint() const { return activeControlPoint_.get(); }
     const std::string& ControlPointDisplayName() const { return controlPointDisplayName_; }
-    const std::vector<const PartResourceDefinition*>& GetConsumedResources() const { return consumedResources; }  // :287
+    std::vector<const PartResourceDefinition*> GetConsumedResources() override { return consumedResources; }  // :287
 
     // ---- lifecycle ----
     void OnAwake() override;

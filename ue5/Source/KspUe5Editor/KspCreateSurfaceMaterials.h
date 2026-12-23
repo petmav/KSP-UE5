@@ -10,4 +10,6 @@ namespace KspSurfaceMaterials
 	bool CreateOcean(UMaterialParameterCollection* Collection, UTexture2D* FlatNormal);
 	/** M_KspGround: the game's "Terrain/PQS/PQS Main Shader - Triplanar Zoom Rotation". */
 	bool CreateGround(UMaterialParameterCollection* Collection, UTexture2D* FlatNormal);
+	/** M_KspScatter / M_KspScatterCutout: trees, grass and rocks (WP-UE-11d). White has to be a linear texture. */
+	bool CreateScatter(UMaterialParameterCollection* Collection, UTexture2D* White, UTexture2D* FlatNormal, bool bCutout);
 }
