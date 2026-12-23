@@ -11087,7 +11087,10 @@ Gate (not a ULP gate; state comparison): `capi.commnet` writes positions, link, 
 (`tools/wp39c/check_links.py`) recomputes them from lines of sight and the stock antenna values. 49 samples judged (43 linked, 6 cut,
 6 relayed, 1 weak), 0 wrong. Science of one experiment: strong link 22.4, weak link 18.83 (strength 0.5991), network off 16, no link 0.
 
+Cost with 30 vessels (`capi_commnet ... bench`, 600 frames, three rounds, other builds running on the PC): space center 0.29 ms per
+frame off, 0.30 ms on (68 links); flight 0.35 ms off, 0.39 ms on (67 links). The rounds scatter by up to 0.1 ms.
+
 Not checked: the control point part with its pilot in a hosted flight (unit-tested by WP-39 only), the mission host path, the real station
-file in the hosted test (the extractor ran on the vanilla install: 8 objects, 7 with a path), nothing in Unreal.
+file in the hosted test (the extractor ran on the vanilla install and wrote 8 stations), nothing in Unreal.
 
 Overlap: WP-FIX-14 changes `RnDStream`/`createCommsStream` in `career_host.cpp`; this branch adds hooks beside them and leaves those lines.
