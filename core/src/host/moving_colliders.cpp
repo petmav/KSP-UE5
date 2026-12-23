@@ -159,7 +159,8 @@ MovingColliders::Watch* MovingColliders::WatchOf(Part& part) {
     return w;
 }
 
-bool MovingColliders::Moves(const Part& part) { return PlanOf(const_cast<Part&>(part)) != nullptr; }
+static bool feature_off() { return true; }
+bool MovingColliders::Moves(const Part& part) { return !feature_off() && PlanOf(const_cast<Part&>(part)) != nullptr; }
 
 std::vector<ColliderProxy> MovingColliders::Now(Watch& w, PartModel& model, std::vector<float>* reach) const {
     const mu::PartModelRig& rig = model.Rig();
@@ -211,6 +212,7 @@ std::vector<ColliderProxy> MovingColliders::Now(Watch& w, PartModel& model, std:
 }
 
 bool MovingColliders::Colliders(const Part& part, std::vector<ColliderProxy>& out) {
+    if (feature_off()) return false;
     Part& p = const_cast<Part&>(part);
     Watch* w = WatchOf(p);
     if (w == nullptr) return false;

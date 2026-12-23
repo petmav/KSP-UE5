@@ -2,11 +2,14 @@
  * WP-FIX-17: something inside a bay of the real game. NOT a test: it reads the models of an unmodded KSP 1.12.5 install (read only), which the repository does not
  * have. Nothing of the game is written, only a craft file and saves in the work directory.
  *
- *   bays_by_hand <KSP install> <core/data> <work dir>
+ *   bays_by_hand <KSP install> <core/data> <work dir> [rover: only the last part]
  *
  * In a circular orbit of 200 km, so that nothing but the bay touches the payload: a probe core inside a bay is let go by a small decoupler at a few decimetres a
  * second towards the doors. Printed per case: how far from the bay's origin the probe came along that axis and across it within 60 s, and its greatest speed
  * against the bay after the release. A bay that is closed holds it, an open one lets it out.
+ *
+ * On the LaunchPad: a Mk3 cargo ramp lies level on four trusses, 4.4 m over the ground, with a small rover (a probe core on four roverWheel2, brakes on) on the closed
+ * ramp. The ramp goes down and comes up again under it. Printed: where the rover is along the bay (aft) and over its axis, and its speed.
  */
 #include "../../tests/capi/capi_mu_writer.h"
 
@@ -129,18 +132,102 @@ static void into_orbit(const char* craft) {
     kspcore_confignode_release(root);
 }
 
+#define H 10.0 /* the bay's axis over the VAB floor; the launch sets the craft on the ground */
+static void write_rover_craft(const char* path) {
+    static const double level[4] = {0.0, 0.70710678, -0.70710678, 0.0}, none[4] = {0.0, 0.0, 0.0, 1.0}, half[4] = {0.0, 1.0, 0.0, 0.0}; /* level: z down, aft (-y) to +z */
+    static const double feet[4][2] = {{-2.1, -2.5}, {2.1, -2.5}, {-2.1, 3.5}, {2.1, 3.5}}, wheels[4][2] = {{-0.55, -0.45}, {0.55, -0.45}, {-0.55, 0.45}, {0.55, 0.45}};
+    double at[3] = {0.0, H, 0.0};
+    char id[64];
+    int k;
+    FILE* f = fopen(path, "wb");
+    CHECK(f != NULL);
+    fprintf(f, "ship = Ramp\nversion = 1.12.5\ndescription = \ntype = VAB\nsize = 4,4,4\n");
+    part(f, "mk3CargoRamp_100", at, level, -1,
+         "\tlink = mk3FuselageLF.25_101\n\tlink = probeCoreOcto.v2_102\n\tlink = trussPiece3x_110\n\tlink = trussPiece3x_111\n\tlink = trussPiece3x_112\n\tlink = trussPiece3x_113\n"
+         "\tlink = Decoupler.0_103\n\tattN = top,mk3FuselageLF.25_101_0|3|0\n",
+         "\tMODULE\n\t{\n\t\tname = ModuleAnimateGeneric\n\t\taniState = LOCKED\n\t\tanimSwitch = False\n\t\tanimTime = 1\n\t\tanimSpeed = 1\n\t}\n");
+    at[2] = -4.25;
+    part(f, "mk3FuselageLF.25_101", at, level, -1, "\tattN = bottom,mk3CargoRamp_100_0|-1.25|0\n", "");
+    at[1] = H + 2.1, at[2] = -1.0;
+    part(f, "probeCoreOcto.v2_102", at, none, -1, "\tsrfN = srfAttach,mk3CargoRamp_100\n", "");
+    for (k = 0; k < 4; ++k) {
+        at[0] = feet[k][0], at[1] = H - 2.9, at[2] = feet[k][1];
+        snprintf(id, sizeof id, "trussPiece3x_%d", 110 + k);
+        part(f, id, at, none, -1, "\tsrfN = srfAttach,mk3CargoRamp_100\n", "");
+    }
+    at[0] = 0.0, at[1] = H + 0.9, at[2] = 0.5;
+    part(f, "Decoupler.0_103", at, half, 0, "\tlink = probeCoreOcto.v2_104\n\tattN = bottom,mk3CargoRamp_100_0|-0.0325|0\n\tattN = top,probeCoreOcto.v2_104_0|0.0325|0\n",
+         "\tMODULE\n\t{\n\t\tname = ModuleDecouple\n\t\tejectionForcePercent = 0\n\t\tisDecoupled = False\n\t}\n");
+    at[1] = H + 0.6;
+    part(f, "probeCoreOcto.v2_104", at, none, -1,
+         "\tlink = roverWheel2_120\n\tlink = roverWheel2_121\n\tlink = roverWheel2_122\n\tlink = roverWheel2_123\n\tattN = top,Decoupler.0_103_0|0.1870818|0\n", "");
+    for (k = 0; k < 4; ++k) {
+        at[0] = wheels[k][0], at[1] = H + 0.4, at[2] = 0.5 + wheels[k][1];
+        snprintf(id, sizeof id, "roverWheel2_%d", 120 + k);
+        part(f, id, at, k % 2 ? half : none, -1, "\tsrfN = srfAttach,probeCoreOcto.v2_104\n", "");
+    }
+    fclose(f);
+}
+
+static void phase(const char* name, int n) {
+    double p[3], q[3], a[3], fastest = 0.0, now = 0.0;
+    int i, k;
+    place(q);
+    memcpy(a, q, sizeof a);
+    for (i = 0; i < n; ++i) {
+        double s = 0.0;
+        frames(1);
+        place(p);
+        for (k = 0; k < 3; ++k) s += (p[k] - q[k]) * (p[k] - q[k]);
+        now = sqrt(s) * 50.0;
+        if (now > fastest) fastest = now;
+        memcpy(q, p, sizeof q);
+    }
+    printf("| %-40s | %6.2f %6.2f | %6.2f %6.2f | %5.2f | %5.3f |\n", name, -a[1], -a[2], -q[1], -q[2], fastest, now);
+}
+
+static void rover_on_ramp(const char* craft) {
+    uint32_t i;
+    write_rover_craft(craft);
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, save_folder = "ramp") == 1);
+    CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
+    enter_flight();
+    frames(150);
+    bay_vessel = active()->id;
+    command(KSPCORE_CMD_ACTION_GROUP, 0x20, 0, 0.0, 0.0, NULL); /* the brakes */
+    command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(bay_vessel, "Decouple", 0), 0, 0.0, 0.0, "Decouple");
+    frames(4);
+    CHECK(snap()->vessel_count == 2);
+    for (i = 0; i < 2; ++i)
+        if (snap()->vessels[i].id != bay_vessel) probe_vessel = snap()->vessels[i].id;
+    printf("\n| rover on the ramp | from: aft, over the axis m | to | fastest m/s | at the end m/s |\n|---|---|---|---|---|\n");
+    phase("falls onto the closed ramp, stands", 200);
+    toggle();
+    phase("the ramp goes down", 500);
+    phase("then", 250);
+    toggle();
+    phase("the ramp comes up", 500);
+    phase("then", 250);
+    printf("  parts: bay %u, rover %u\n", vessel(bay_vessel)->part_count, vessel(probe_vessel)->part_count);
+}
+
 int main(int argc, char** argv) {
     char craft[1024], saves[1024];
     char* args[6];
     size_t i;
-    if (argc != 4) {
-        printf("usage: %s <KSP install> <core/data> <work dir>\n", argv[0]);
+    if (argc != 4 && argc != 5) {
+        printf("usage: %s <KSP install> <core/data> <work dir> [rover]\n", argv[0]);
         return 2;
     }
     MAKE_DIR(argv[3]);
     snprintf(saves, sizeof saves, "%s/saves", argv[3]);
     args[0] = argv[0], args[1] = argv[1], args[2] = argv[2], args[3] = NULL, args[4] = saves, args[5] = NULL;
     start_game(6, args, "bays");
+    if (argc == 5) { /* only the rover */
+        snprintf(craft, sizeof craft, "%s/ramp.craft", argv[3]);
+        rover_on_ramp(craft);
+        return 0;
+    }
     printf("| bay | case | furthest out m | at the end m | across m | fastest m/s |\n|---|---|---|---|---|---|\n");
     for (i = 0; i < sizeof bays / sizeof bays[0]; ++i) {
         snprintf(craft, sizeof craft, "%s/bay.craft", argv[3]);
@@ -152,6 +239,8 @@ int main(int argc, char** argv) {
         run(&bays[i], "closed, opened at the release", 0, 0, -1);
         run(&bays[i], "open, closed at the release", 1, -1, 0);
     }
+    snprintf(craft, sizeof craft, "%s/ramp.craft", argv[3]);
+    rover_on_ramp(craft);
     kspcore_game_shutdown();
     return 0;
 }
