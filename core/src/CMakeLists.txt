@@ -453,6 +453,7 @@ add_library(kspcore STATIC
     host/part_shading_host.cpp
     host/debug_host.cpp
     capi/kspcore_debug.cpp
+    host/rails_vessels.cpp  # WP-FIX-12
     host/tracking_station_host.cpp
     host/part_window.cpp
     host/editor_pick.cpp
