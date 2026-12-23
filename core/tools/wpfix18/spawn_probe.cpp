@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "../../tests/capi/capi_followups_common.h"
+#include "ksp/core/cheat_options.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/physics/physics_world.hpp"
@@ -160,6 +161,66 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
     for (size_t c = 0; c < vp.ClusterCount(); ++c) own.push_back(vp.ClusterBody(c));
     const Vector3d g = v.upAxis * -9.7649;  // the step-to-step change of vy in free fall in this probe's own output
     std::printf("SINGLE BODIES after step %d: %zu bodies, %zu joints, %zu wheels\n", gStep, base.bodies.size(), base.joints.size(), wheels.size());
+    // one step of the single bodies: gravity, the wheels' native law against the real ground, the solver; returns the number of active stops
+    auto advance = [&](Solver& s, std::vector<Wheel>& ws, bool rows) {
+        for (Body& b : s.bodies) b.force = g * b.mass, b.moment = Vector3d();
+        std::vector<StopRow> stops;
+        for (Wheel& w : ws) {
+            if (w.since >= 3 && springs[0] > 0.0f && w.wc.suspensionSpring.spring < 10.0f) w.wc.suspensionSpring.spring = springs[0], w.wc.suspensionSpring.damper = springs[1];
+            else if (w.since >= 4 && springs[2] > 0.0f && w.wc.suspensionSpring.spring == springs[0]) w.wc.suspensionSpring.spring = springs[2], w.wc.suspensionSpring.damper = springs[3];
+            Body& b = s.bodies[w.body];
+            VPX::NativeTransform t;
+            t.position = vp.TransformFromPhysics(b.com + b.q * w.local);
+            t.rotation = (b.q * w.rot).ToQuaternionf();
+            const auto geo = VPX::ComputeNativeWheelGeometry(w.wc, t);
+            const auto hit = host.World().RayCastIgnoring(vp.PhysicsFromTransform(Vector3d(geo.rayOrigin)), Vector3d(geo.rayDir), geo.rayLength, PhysicsWorld::kLayerAll, own);
+            static VPX::Collider ground;
+            VPX::NativeGroundQuery q;
+            if (hit.hit) q.hit = true, q.distance = static_cast<float>(hit.distance), q.point = vp.TransformFromPhysics(hit.point), q.normal = hit.normal.ToVector3f(), q.collider = &ground;
+            VPX::NativeChassis ch;
+            ch.centerOfMass = vp.TransformFromPhysics(b.com), ch.velocity = b.v.ToVector3f(), ch.angularVelocity = b.w.ToVector3f();
+            const auto st = VPX::SimulateNativeWheel(w.wc, geo, q, ch, w.wc.physx, 0.02f);
+            VPX::CommitNativeWheel(w.wc, st);
+            if (!st.grounded) continue;
+            ++w.since;
+            const Vector3d fp = vp.PhysicsFromTransform(Vector3d(st.forcePoint));
+            b.force = b.force + Vector3d(st.force);
+            b.moment = b.moment + Vector3d::Cross(fp - b.com, Vector3d(st.force));
+            if (st.limitActive) stops.push_back({w.body, Vector3d(st.limitDir).normalized() * -1.0, vp.PhysicsFromTransform(Vector3d(st.limitPoint)), st.limitError});
+        }
+        if (rows) ClusterRows(vp, stops, g);
+        s.Step(0.02, stops);
+    };
+    // WPFIX18_LONG=<steps>: a vessel at rest: every attach joint's load averaged over the last 50 steps, beside the graph solve's of this step
+    if (const char* longRun = std::getenv("WPFIX18_LONG")) {
+        for (int variant = 0; variant < 2; ++variant)
+            for (int n : {50, 5000}) {
+                if (n == 5000 && variant == 1) continue;
+                Solver s = base;
+                s.positionIterations = n, s.order = variant;
+                std::vector<Wheel> ws = wheels;
+                std::vector<double> f(vp.Joints().size(), 0.0), t(f.size(), 0.0);
+                const int steps = std::atoi(longRun);
+                for (int k = 0; k < steps; ++k) {
+                    advance(s, ws, false);
+                    if (k < steps - 50) continue;
+                    std::vector<double> fs(f.size(), 0.0), ts(f.size(), 0.0);
+                    for (const Joint& J : s.joints) fs[J.source] = std::max(fs[J.source], J.force), ts[J.source] = std::max(ts[J.source], J.torque);
+                    for (size_t j = 0; j < f.size(); ++j) f[j] += fs[j] / 50.0, t[j] += ts[j] / 50.0;
+                }
+                double drift = 0.0, speed = 0.0;
+                for (size_t i = 0; i < s.bodies.size(); ++i) drift = std::max(drift, (s.bodies[i].com - base.bodies[i].com).magnitude()), speed = std::max(speed, s.bodies[i].v.magnitude());
+                std::printf("LONG %d iterations, order %d: largest displacement %.3f m, speed %.3f m/s\n", n, variant, drift, speed);
+                for (size_t j = 0; j < f.size(); ++j) {
+                    const PartJointSpec& js = vp.Joints()[j];
+                    if (vp.JointCut(j) || !vp.JointLoads()[j].valid) continue;
+                    std::printf("J%d.%d %s %.4f kN %.1f / %.1f, graph %.1f; kNm %.1f / %.1f, graph %.1f; %s -> %s\n", n, variant, js.kind == JointKind::Attach ? "attach" : "strut",
+                                std::max(f[j] / js.breakForce, t[j] / js.breakTorque), f[j], js.breakForce, vp.JointLoads()[j].maxForce, t[j], js.breakTorque, vp.JointLoads()[j].maxTorque,
+                                Name(js.child).c_str(), Name(js.parent).c_str());
+                }
+            }
+        return;
+    }
     // variants: the two row orders with KSP's joints, then the joints' angles locked (the rigid cluster's assumption)
     for (int variant = 0; variant < 3; ++variant)
         for (int n : {4, 10, 50, 200, 1000, 5000}) {
@@ -173,33 +234,7 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
             std::string worstName;
             std::map<Part*, std::vector<std::pair<size_t, std::pair<double, double>>>> wheelLoads;
             for (int k = 1; k <= 12; ++k) {
-                for (Body& b : s.bodies) b.force = g * b.mass, b.moment = Vector3d();
-                std::vector<StopRow> stops;
-                for (Wheel& w : ws) {
-                    if (w.since >= 3 && springs[0] > 0.0f && w.wc.suspensionSpring.spring < 10.0f) w.wc.suspensionSpring.spring = springs[0], w.wc.suspensionSpring.damper = springs[1];
-                    else if (w.since >= 4 && springs[2] > 0.0f && w.wc.suspensionSpring.spring == springs[0]) w.wc.suspensionSpring.spring = springs[2], w.wc.suspensionSpring.damper = springs[3];
-                    Body& b = s.bodies[w.body];
-                    VPX::NativeTransform t;
-                    t.position = vp.TransformFromPhysics(b.com + b.q * w.local);
-                    t.rotation = (b.q * w.rot).ToQuaternionf();
-                    const auto geo = VPX::ComputeNativeWheelGeometry(w.wc, t);
-                    const auto hit = host.World().RayCastIgnoring(vp.PhysicsFromTransform(Vector3d(geo.rayOrigin)), Vector3d(geo.rayDir), geo.rayLength, PhysicsWorld::kLayerAll, own);
-                    static VPX::Collider ground;
-                    VPX::NativeGroundQuery q;
-                    if (hit.hit) q.hit = true, q.distance = static_cast<float>(hit.distance), q.point = vp.TransformFromPhysics(hit.point), q.normal = hit.normal.ToVector3f(), q.collider = &ground;
-                    VPX::NativeChassis ch;
-                    ch.centerOfMass = vp.TransformFromPhysics(b.com), ch.velocity = b.v.ToVector3f(), ch.angularVelocity = b.w.ToVector3f();
-                    const auto st = VPX::SimulateNativeWheel(w.wc, geo, q, ch, w.wc.physx, 0.02f);
-                    VPX::CommitNativeWheel(w.wc, st);
-                    if (!st.grounded) continue;
-                    ++w.since;
-                    const Vector3d fp = vp.PhysicsFromTransform(Vector3d(st.forcePoint));
-                    b.force = b.force + Vector3d(st.force);
-                    b.moment = b.moment + Vector3d::Cross(fp - b.com, Vector3d(st.force));
-                    if (st.limitActive) stops.push_back({w.body, Vector3d(st.limitDir).normalized() * -1.0, vp.PhysicsFromTransform(Vector3d(st.limitPoint)), st.limitError});
-                }
-                if (variant == 0 && n == 4 && k == 1) ClusterRows(vp, stops, g);
-                s.Step(0.02, stops);
+                advance(s, ws, variant == 0 && n == 4 && k == 1);
                 double top = 0.0;
                 size_t at = 0;
                 for (size_t j = 0; j < s.joints.size(); ++j) {
@@ -343,6 +378,7 @@ int main(int argc, char** argv) {
     start_game(argc, argv, "spawn");
     gScenery = LoadSceneryColliders(std::string(argv[2]) + "/scenery/scenery_colliders.json");
     VesselPhysicsHost::stepObserver = Observe;
+    if (std::getenv("WPFIX18_UNBREAKABLE") != nullptr) CheatOptions::UnbreakableJoints = true;
     log::SetSink([](log::Level, std::string_view m) {
         if (m.find("ground") != std::string_view::npos) std::printf("log (step %d): %.*s\n", gStep, static_cast<int>(m.size()), m.data());
     });
