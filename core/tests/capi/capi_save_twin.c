@@ -45,7 +45,7 @@ typedef struct vessel_rec {
 
 static int failures = 0, reported = 0, log_lines = 0, mode = MODE_PLAIN;
 static FILE* trace;
-static int missing[256], n_missing = 0, frames_compared = 0;
+static int missing[256], n_missing = 0, missing_ended = 0, frames_compared = 0;
 static const char* saves_dir;
 static int saves_by_kind[4], first_save_frame[2] = {-1, -1};
 
@@ -128,13 +128,24 @@ static uint64_t world_hash(kspcore_sim* sim, const kspcore_snapshot_view* s) {
     return h;
 }
 
-/* without the screen messages: a quicksave posts one, as in KSP */
+static int is_missing(int id) {
+    int i;
+    for (i = 0; i < n_missing; ++i)
+        if (missing[i] == id) return 1;
+    return 0;
+}
+
+/* without the screen messages (a quicksave posts one, as in KSP) and the end of the vessels that the decluttering removed (GameEvents.onVesselDestroy) */
 static uint64_t event_hash(const kspcore_snapshot_view* s) {
     uint64_t h = FNV;
     uint32_t i;
     for (i = 0; i < s->event_count; ++i) {
         const kspcore_event* e = &s->events[i];
         if (e->kind == KSPCORE_EVENT_SCREEN_MESSAGE) continue;
+        if (e->kind == KSPCORE_EVENT_VESSEL_DESTROYED && is_missing(e->id)) {
+            ++missing_ended;
+            continue;
+        }
         ADD(&h, e->kind);
         ADD(&h, e->a);
         ADD(&h, e->b);
@@ -173,13 +184,6 @@ static void differ(int leg, int frame, const char* what, int id) {
     if (reported++ < 10) printf("DIFFERS leg %d frame %d: %s %d\n", leg, frame, what, id);
 }
 
-static int is_missing(int id) {
-    int i;
-    for (i = 0; i < n_missing; ++i)
-        if (missing[i] == id) return 1;
-    return 0;
-}
-
 /* plain: writes the frame. The others: reads the plain run's frame and compares */
 static void record(kspcore_sim* sim, int leg, int frame) {
     const kspcore_snapshot_view* s = kspcore_snapshot(sim);
@@ -190,7 +194,6 @@ static void record(kspcore_sim* sim, int leg, int frame) {
     f.leg = leg;
     f.frame = frame;
     f.world = world_hash(sim, s);
-    f.events = event_hash(s);
     f.vessels = s->vessel_count < 512 ? s->vessel_count : 512;
     for (i = 0; i < f.vessels; ++i) {
         own[i].id = s->vessels[i].id;
@@ -200,6 +203,7 @@ static void record(kspcore_sim* sim, int leg, int frame) {
         own[i].hash = vessel_hash(s, &s->vessels[i]);
     }
     if (mode == MODE_PLAIN) {
+        f.events = event_hash(s);
         fwrite(&f, sizeof f, 1, trace);
         fwrite(own, sizeof own[0], f.vessels, trace);
         return;
@@ -211,7 +215,6 @@ static void record(kspcore_sim* sim, int leg, int frame) {
     ++frames_compared;
     if (r.leg != leg || r.frame != frame) differ(leg, frame, "the plain run is at frame", r.frame);
     if (r.world != f.world) differ(leg, frame, "the world: times, bodies, camera, HUD or model nodes", 0);
-    if (r.events != f.events) differ(leg, frame, "the events", 0);
     for (i = 0; i < f.vessels; ++i) {
         for (j = 0; j < r.vessels && ref[j].id != own[i].id; ++j) {}
         if (j == r.vessels) differ(leg, frame, "a vessel the plain run does not have:", own[i].id);
@@ -233,6 +236,8 @@ static void record(kspcore_sim* sim, int leg, int frame) {
             differ(leg, frame, "a vessel is missing:", ref[j].id);
         }
     }
+    f.events = event_hash(s); /* after the vessels: it leaves out the end of those that are missing since this frame */
+    if (r.events != f.events) differ(leg, frame, "the events", 0);
 }
 
 static void command(kspcore_sim* sim, int kind, int i0) {
@@ -515,7 +520,7 @@ int main(int argc, char** argv) {
                frames_compared, reported, saves_by_kind[0], saves_by_kind[1], saves_by_kind[2], first_save_frame[0], first_save_frame[1], n_missing);
     }
     if (mode == MODE_SAVES) CHECK(saves_by_kind[0] >= 40 && saves_by_kind[1] >= 40 && saves_by_kind[2] >= 40);
-    if (mode == MODE_AUTOSAVE) CHECK(n_missing == 3); /* the Kerbal X's launch clamps */
+    if (mode == MODE_AUTOSAVE) CHECK(n_missing == 3 && missing_ended == 3); /* the Kerbal X's launch clamps, each with one onVesselDestroy */
     fclose(trace);
     kspcore_game_shutdown();
     if (failures) {
