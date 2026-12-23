@@ -834,6 +834,8 @@ public:
     void AfterStepAll();
     // seam (WP-20e's contact host): called once per AfterStepAll whose step broke a joint, before the breaks change any vessel
     std::function<void()> beforeBreaks;
+    // WP-FIX-18: diagnostics (tools/wpfix18/spawn_probe.cpp). Called once per AfterStepAll, after the load solve and before any break is acted on
+    static inline std::function<void(VesselPhysicsHost&)> stepObserver;
     // FlushAll, PhysicsWorld::Step(dt), AfterStepAll (the tick's physics half for hosts and tests)
     void Step(float dt);
 

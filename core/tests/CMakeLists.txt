@@ -1028,6 +1028,11 @@ function(ksp_pad_reload name craft)
     set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endfunction()
 ksp_pad_reload(capi.pad_reload_two_stage "Two-Stage Lander")
+# WP-FIX-18: a craft step by step after its spawn (not a test, only built by name): joint loads and breaks, wheels, ground contacts
+add_executable(wpfix18_spawn_probe EXCLUDE_FROM_ALL ${PROJECT_SOURCE_DIR}/tools/wpfix18/spawn_probe.cpp)
+target_include_directories(wpfix18_spawn_probe PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(wpfix18_spawn_probe PRIVATE kspcore)
+ksp_set_build_flags(wpfix18_spawn_probe)
 # WP-FIX-13: the Two-Stage Lander keeps sliding on a slope on Tylo at the speed its legs' tyre curve gives for that slope; the situation and
 # the verdict come from tools/wpfix13/tylo_creep_reference.py
 set(_tylo_work ${CMAKE_CURRENT_BINARY_DIR}/capi_tylo_creep_work)
