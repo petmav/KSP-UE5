@@ -446,6 +446,7 @@ add_library(kspcore STATIC
     capi/kspcore_frame.cpp
     capi/kspcore_fx.cpp
     capi/kspcore_eva.cpp
+    capi/kspcore_inventory.cpp
     capi/kspcore_camera.cpp
     capi/kspcore_light.cpp
     capi/kspcore_view.cpp
@@ -455,6 +456,7 @@ add_library(kspcore STATIC
     host/mission_host.cpp
     host/unique_ids_host.cpp
     host/eva_host.cpp
+    host/inventory_host.cpp
     host/part_shading_host.cpp
     host/debug_host.cpp
     host/debug_screens.cpp

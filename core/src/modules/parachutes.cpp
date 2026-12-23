@@ -1,5 +1,6 @@
 // WP-27: ModuleParachute and ModuleEvaChute. See ksp/modules/parachutes.hpp.
 // Every function cites File.cs:line of decompiled/KSP-Decompiled/Assembly-CSharp (tools/wp28/check_cites.py verifies the citations).
+#include "ksp/modules/eva_repair.hpp"
 #include "ksp/modules/parachutes.hpp"
 
 #include "ksp/modules/cs_expr.hpp"
@@ -90,9 +91,10 @@ void ModuleParachute::CutParachute() {
     }
 }
 
-// ModuleParachute.cs:246 (Kerbal experience gate: the active vessel's RepairSkill is the host's `repairSkillOk`)
+// ModuleParachute.cs:246 (the engineer check: RepairEnvironment, WP-33b; a kerbal's own parachute needs none, :252)
 void ModuleParachute::Repack() {
     if (deploymentState != deploymentStates::CUT) return;
+    if (dynamic_cast<ModuleEvaChute*>(this) == nullptr && RepairEnvironment::repackAllowed && !RepairEnvironment::repackAllowed()) return;
     if (hasCap) capActive = true;
     if (!hasCanopy) throw Nre();
     canopyActive = false;
