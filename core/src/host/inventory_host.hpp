@@ -107,6 +107,8 @@ private:
     float BoundsPoints(Part& p, const Vector3f& normal, float& centerPointOffset) const;
     Bounds PartBound(Part& p) const;
     void AddVessel(const ConfigNode& node);
+    bool TakeRepairKits(int repairKitsNecessary, bool wheel);
+    bool RepackAllowed();
     void OnPartDie(Part* p);
     void OnCrewMoved(events::GameEvents::FromToAction<Part*, Part*> data);
     void OnQuicksave() { ReturnHeld(); }

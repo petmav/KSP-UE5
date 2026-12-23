@@ -6,6 +6,7 @@
 #include <cstring>
 #include <limits>
 
+#include "ksp/modules/eva_repair.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
@@ -20,6 +21,9 @@
 #include "ksp/modules/module_cargo_part.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_loader.hpp"
+#include "ksp/save/crew.hpp"
+#include "ksp/save/game_parameters.hpp"
+#include "ksp/localization/localizer.hpp"
 #include "ksp/physics/physics_bubble.hpp"
 #include "ksp/save/game.hpp"
 #include "ksp/serenity/ground_modules.hpp"
@@ -59,6 +63,8 @@ std::string Signature(ModuleInventoryPart& m) {
 
 InventoryHost::InventoryHost(InventoryHostScene scene) : scene_(std::move(scene)) {
     InventoryEnvironment::scheduler = &scheduler_;
+    RepairEnvironment::takeRepairKits = [this](int kits, bool wheel) { return TakeRepairKits(kits, wheel); };
+    RepairEnvironment::repackAllowed = [this] { return RepackAllowed(); };
     InventoryEnvironment::postScreenMessage = [this](const std::string& text, float duration) {
         lastMessage_ = text;
         ++messages_;
@@ -103,6 +109,8 @@ InventoryHost::InventoryHost(InventoryHostScene scene) : scene_(std::move(scene)
 }
 
 InventoryHost::~InventoryHost() {
+    RepairEnvironment::takeRepairKits = nullptr;
+    RepairEnvironment::repackAllowed = nullptr;
     GE::onGameAboutToQuicksave.Remove(this, &InventoryHost::OnQuicksave);
     GE::onPartDie.Remove(this, &InventoryHost::OnPartDie);
     GE::onCrewOnEva.Remove(this, &InventoryHost::OnCrewMoved);
@@ -665,6 +673,50 @@ Bounds InventoryHost::PartBound(Part& p) const {
         any = true;
     }
     return any ? Bounds(p.partTransform.position + (lo + hi) * 0.5f, hi - lo) : Bounds(p.partTransform.position, Vector3f());
+}
+
+namespace {
+// HighLogic.CurrentGame.Parameters.CustomParams<AdvancedParams>().KerbalExperienceEnabled(CurrentGame.Mode) && RepairSkill.value < 1
+bool LacksEngineer() {
+    Game* game = HighLogic::CurrentGame();
+    Vessel* active = FlightGlobals::ActiveVessel;
+    return game != nullptr && game->Parameters != nullptr && active != nullptr &&
+           game->Parameters->CustomParams<GameParameters::AdvancedParams>().KerbalExperienceEnabled(game->Mode) &&
+           active->GetVesselValues().RepairSkill.value() < 1;
+}
+}  // namespace
+
+// ModuleDeployablePart.cs:406-442 and ModuleWheelDamage.cs:452-481, the checks before the repair
+bool InventoryHost::TakeRepairKits(int repairKitsNecessary, bool wheel) {
+    if (LacksEngineer()) {
+        InventoryEnvironment::postScreenMessage(Localizer::Format("#autoLOC_246904", std::vector<std::string>{"1"}), 5.0f);
+        return false;
+    }
+    ModuleInventoryPart* inventory = ActiveKerbalModule();
+    if (inventory == nullptr) return false;
+    if (FlightGlobals::ActiveVessel->GetVesselValues().RepairSkill.value() <= 0) {  // ModuleDeployablePart.cs:438 / ModuleWheelDamage.cs:478
+        InventoryEnvironment::postScreenMessage(
+            Localizer::Format("#autoLOC_6006098", std::vector<std::string>{KerbalRoster::GetLocalizedExperienceTraitName("Engineer")}), 5.0f);
+        return false;
+    }
+    if (inventory->TotalAmountOfPartStored("evaRepairKit") >= repairKitsNecessary) {
+        inventory->RemoveNPartsFromInventory("evaRepairKit", repairKitsNecessary, true);
+        return true;
+    }
+    const std::string count = std::to_string(repairKitsNecessary);
+    // ModuleWheelDamage.cs:473 passes the number twice; ModuleDeployablePart.cs:431 the kit's title
+    const AvailablePart* kit = InfoOf("evaRepairKit");
+    if (wheel || kit != nullptr)
+        InventoryEnvironment::postScreenMessage(
+            Localizer::Format("#autoLOC_6006097", std::vector<std::string>{count, wheel ? count : kit->title}), 5.0f);
+    return false;
+}
+
+// ModuleParachute.cs:252-256
+bool InventoryHost::RepackAllowed() {
+    if (!LacksEngineer()) return true;
+    InventoryEnvironment::postScreenMessage(Localizer::Format("#autoLOC_214609", std::vector<std::string>{"1"}), 5.0f);
+    return false;
 }
 
 // HighLogic.CurrentGame.AddVessel(protoVesselNode) (Game.cs:695)
