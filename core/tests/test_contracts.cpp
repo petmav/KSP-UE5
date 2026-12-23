@@ -216,6 +216,22 @@ TEST_CASE("WP-37 reference: UnityEngine.Random Range(int) / Range(float) agree w
 }
 
 // ---- Contract.SetFunds / SetReputation / SetScience / SetDeadline* (Contract.cs) ---------------------------------------------------------
+// Guid.NewGuid(): contracts that a loaded game brings along must not share a guid with those made after the load (Reset is what a load does)
+TEST_CASE("contract guids stay unique over a reset of the environment") {
+    std::set<std::string> seen;
+    for (int load = 0; load < 3; ++load) {
+        ContractsEnvironment::Reset();
+        for (int i = 0; i < 50; ++i) {
+            const Guid g = ContractsEnvironment::Current().NewGuid();
+            CHECK((g.bytes[7] >> 4) == 4);  // version 4, as .NET makes them
+            CHECK((g.bytes[8] >> 6) == 2);
+            seen.insert(g.ToString());
+        }
+    }
+    CHECK(seen.size() == 150);
+    ContractsEnvironment::Reset();
+}
+
 TEST_CASE("WP-37 Contract reward and deadline maths vs the reference (0 ULP)") {
     World37 w;
     int rows = 0;
