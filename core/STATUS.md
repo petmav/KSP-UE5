@@ -10868,3 +10868,8 @@ same to such a body is not verified; no change.
 (ShipConstruction.cs:377 launched it with `false`), so Vessel.cs:2418 calls `CheckGroundCollision`, which places it anew.
 
 Not run: Unreal (on hold). Nothing was compared with a running KSP. `progress.csv` is unchanged.
+
+Gates, own runs on `c12e4f74` (int12 with main `997c745c` merged), 2026-12-24, Windows, fresh `core/build`: build clean; ctest 123 of 123 (the tests that want a game
+install skip); unit binary in random order, seeds 11 and 27, 1257 of 1257 cases each; `capi.flight_slice` `2c4ae66445a41c81` and `capi.kerbalx_orbit`
+`1d5bfde53474dab6` unchanged; `pr_review.py` 0 failing checks; `g++ -fsyntax-only` in WSL clean on the three changed C++ files. No golden dataset or tolerance was
+added or changed.
