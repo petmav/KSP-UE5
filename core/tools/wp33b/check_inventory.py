@@ -64,11 +64,12 @@ class Game:
         self.parts, self.density = {}, {}
         for base, _, files in os.walk(os.path.join(root, "GameData")):
             for name in files:
-                if not name.endswith(".cfg"):
+                if not name.endswith(".cfg") or "zDeprecated" in base:  # deprecated parts are not loaded
                     continue
                 cfg = parse(os.path.join(base, name))
                 for p in nodes(cfg, "PART"):
-                    self.parts[value(p, "name", "").replace("_", ".")] = p
+                    if nodes(p, "MODULE") or value(p, "mass") is not None:  # Contracts.cfg has PART nodes that only name one
+                        self.parts[value(p, "name", "").replace("_", ".")] = p
                 for r in nodes(cfg, "RESOURCE_DEFINITION"):
                     self.density[value(r, "name")] = f32(float(value(r, "density", "0")))
         physics = parse(os.path.join(root, "Physics.cfg"))
@@ -323,17 +324,23 @@ class Script:
         self.slots("kerbal-lamps", seat[2])
         self.move("chute-out", seat[1], 0, pod, 1)
         self.move("lamp-volume", pod, 0, seat[1], 0)
+        self.add("lamp-2", "groundLight1", pod, 0)
         self.dump("vab-end", self.aboard())
         self.dump("vab-reloaded", self.aboard())
 
         # the craft carries the pod's inventory; the seats' are the roster's
         self.editor = False
+        # the game keeps no kerbal inventories (Difficulty.persistKerbalInventories = False, GameParameters.cs:787): seating a kerbal
+        # at launch gives the default one again (PartCrewManifest.cs:74-77)
+        self.seats = seat = [Inventory(self.game, pod.part, s.kerbal) for s in seat]
         self.dump("pad-start", self.aboard())
         self.move("pad-kit", pod, 2, seat[0], 1)
         self.move("pad-kit-back", pod, 2, seat[0], 0)
         self.out("held", "after-quicksave", "-", 0, 0, 0)
         self.dump("pad-saved", self.aboard())
         self.dump("pad-loaded", self.aboard())
+        self.move("bill-lamp", pod, 0, seat[1], 0)
+        self.dump("bill-lamp", self.aboard())
 
         # the third kerbal steps out of the hatch: the pod is within 5 m, its own inventory came with it
         outside = Inventory(self.game, pod.part, seat[2].kerbal)

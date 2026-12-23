@@ -172,6 +172,7 @@ static void vab(const char* craft, char* saved, size_t saved_size, char name[4][
     dump_slots("kerbal-lamps", pod, name[2]);
     move("chute-out", pod, name[1], 0, pod, "", 1, 0, 0);
     move("lamp-volume", pod, "", 0, pod, name[1], 0, 0, 0);
+    add("lamp-2", "groundLight1", pod, "", 0, 0); /* for the flight: a lamp to put down */
     dump("vab-end");
 
     CHECK(kspcore_inventory_pick(sim, pod, "", 1, 0) == 1);
@@ -389,6 +390,9 @@ int main(int argc, char** argv) {
         enter_flight();
         frames(60);
         dump("pad-loaded");
+        /* the second kerbal takes the lamp; its parachute comes back to the pod */
+        move("bill-lamp", part_named(pod_name), "", 0, part_named(pod_name), name[1], 0, 0, 0);
+        dump("bill-lamp");
     }
     boarding(part_named(pod_name), name);
     ground(name);
