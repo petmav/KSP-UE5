@@ -10019,3 +10019,46 @@ The snapshot's `thermal_glow` and `highlight[4]` were "reserved: zero". They are
   segfault; all four passed when run again (the staged Kerbal X case of shard 3 also 4 of 4 alone).
 - After merging `origin/main` `15d0d4f4` (core/build deleted first): 82 of 82 ctest; `-rs=11` and `-rs=27`: 1,241 cases /
   1,774,427 assertions each, all pass; parity hash unchanged.
+
+## WP-49b: music, ambience and interface sounds, core half (branch `wpue49`)
+
+The core decides which clip plays, how loud, looped or not and from where; the shell only has to play it
+(`include/kspcore/kspcore_audio.h`, `ksp/audio/audio_system.hpp`, `ksp/host/audio_host.hpp`).
+
+Ported: `MusicLogic.cs` (menu theme and loop, credits, tracking station, space center day and night by local time, editor ambience and
+play list, flight music in space, mission builder list, pause, settings, scene changes), `PauseAudioFadeHandler.cs` (the facility
+screens' cross fade), `AmbienceControl.cs`, `AlarmClockScenarioAudio.cs` (play, repeat, stop), `VolumeNormalizer.cs`, `AudioMuter.cs`,
+`AudioFXSettings.ApplySettings`; `CreditsMusic.cs` only sets the music volume, which `MusicLogic` does too. Interface sounds: the
+`KSPCORE_EVENT_SOUND_CUE` events of the editor and the stage list are taken up; the shell asks for the rest (`kspcore_audio_cue`).
+
+Which clip belongs to which component field is read from the player's own game by `ue5/Tools/extract_audio_map.py` (47 clips, 12 cues,
+nothing missing on the vanilla copy, 2026-12-23); the map and the sounds stay local (`ue5/GameAssets/`, gitignored).
+
+Gates:
+- `audio.reference`: `tests/audio/audio_trace.cpp` runs `tests/data/wp49b/script.txt` through the port; `tools/wp49b/audio_reference.py`,
+  written from the C#, runs the same script. Every source's clip, state, volume, pitch, position and play count after every frame;
+  floats to 2e-6 (@@REF@@).
+  The map is synthetic (`tests/data/wp49b/audio_map.json`: invented names and lengths, piecewise linear curves), as the game's map may
+  not be committed; so the gate does not check the game's own curve values or Unity's evaluation of them.
+- `capi.audio`: through the C ABI in a launched Kerbal 1: pad ambience, staging's sound, pause, space center, facility screen, alarm,
+  main menu.
+- `tools.ue5_audio_extract`: the extraction script on synthetic type trees.
+
+Deviations and assumptions:
+- An AudioSource's clock is ours (position = unscaled time x pitch); Unity's audio thread is not reproduced.
+- `AudioSystem` runs `onGamePause` of `AmbienceControl` before that of `MusicLogic`; they touch different sources.
+- At the space center the local time is computed from Kerbin's orbit, rotation period and the KSC's direction (`Sun.cs:280` needs body
+  transforms that the scene does not keep here).
+- KSP's buttons make no sound; the cue `KspUi.click` (the editor's grab click) is our own for the shell's screens.
+
+Not done:
+- The Unreal side (not run: Unreal is on hold). Next slice: a component in the shell that calls `kspcore_audio_load` with
+  `ue5/GameAssets/audio/audio_map.json` and, each frame after `kspcore_frame`, `kspcore_audio_update` / `kspcore_audio_view_get`; one
+  `UAudioComponent` per source (restart when `plays` changes), a fire-and-forget sound per one-shot, `listener_volume` (0 while muted) as
+  the master gain, clips loaded from `GameAssets/sounds/<clip>.wav` as `KspFx` already does; calls to `kspcore_audio_facility`,
+  `kspcore_audio_cue` and the shell scene number for main menu, settings, credits and tracking station.
+- `MenuMusic.cs` (an older component; `MusicLogic` plays the menu), `VolumeController.cs` (random pitch of a prefab's source),
+  `DatabaseLoaderAudio.cs`, `DetonatorSound.cs`, `MissionControl`'s and the astronaut complex's own screen sounds, the alarm clock
+  itself (only its sound).
+
+@@GATES@@
