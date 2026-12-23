@@ -11060,3 +11060,112 @@ turns more than 10 degrees" is), and the repair checks (no test drives a broken 
 - Ground placement has no overlap test (`currentCollisionCount` unset); part bounds come from the colliders, not the renderers.
 - `KerbalInventoryScenario` is not registered (scenario games only).
 - Nothing was run with the game copy or in Unreal (on hold).
+
+## WP-FIX-17: a part's colliders follow its model (branch `wpfix17`, on WP-FIX-15)
+
+Before: a part's shapes stood where they were when its body was built. A bay opened in flight still held its load, and a ramp could not be driven over.
+Now `host::MovingColliders` (`include/ksp/host/moving_colliders.hpp`) looks before every physics tick at the parts whose model changed and moves their shapes in the
+body's compound (`VesselPhysics::SetPartColliderPoses`). No body is built.
+
+**What moves colliders in the stock parts** (`tools/wpfix17/collider_motion.cpp` on the unmodded KSP 1.12.5 install, read only: 353 parts with a readable model; every
+clip sampled at 21 times; largest way of a collider's points). Solid colliders only.
+
+| module | parts (colliders, way) | matters to a player | moved by the core |
+|---|---|---|---|
+| ModuleAnimateGeneric: cargo bays, ramp | mk3CargoBayL/M/S (10, 3.9 m), mk3CargoRamp (6, 5.6 m), mk2CargoBayL/S (2, 2.0 m) | yes: loads, rovers | **now** |
+| ModuleAnimateGeneric: service bays | ServiceBay.125.v2 (8, 0.6 m), ServiceBay.250.v2 (8, 1.2 m) | yes | **now** |
+| ModuleAnimateGeneric: docking port shields | dockingPort1 (1, 0.07 m), dockingPortLateral (3, 1.5 m), mk2DockingPort (3, 1.6 m) | yes: a closed shield keeps the ports apart | **now** |
+| ModuleAnimateGeneric: claw | GrapplingDevice (1, 0.4 m), smallClaw (1, 0.2 m) | yes: the arm that touches | **now** |
+| ModuleAnimateGeneric: heat shield | InflatableHeatShield (6, 4.1 m, all scaled) | yes | **now**, a new hull per size |
+| ModuleAnimationGroup | OrbitalScanner (1, 1.1 m), RadialDrill (2, 1.6 m: into the ground, in KSP too) | little | **now** |
+| ModuleDeployableSolarPanel / Radiator / Antenna, Magnetometer | 7 panels (6-14, up to 6 m), 3 folding radiators (8-24, up to 9.1 m), 3 dishes (1-16), boom (38, 5.7 m, 36 scaled) | yes: they hit things, they hold a craft apart | **now**, with the turning to the sun and the breaking off |
+| ModuleWheelDeployment, wheels, legs | gear, legs | yes | since WP-29e |
+| RetractableLadder | telescopicLadder, telescopicLadderBay | the solid collider does not move; the climbing trigger is on only when the ladder is out | **now** (see below) |
+| ModuleGimbal | 12 engine bells | no: a few degrees; would move shapes every tick on every rocket | no, on purpose |
+| ModuleControlSurface, ModuleAeroSurface | 12 surfaces, airbrake1 | hardly: decimetres at the trailing edge, every tick; the airflow uses the deflection | no, on purpose |
+| ModuleLight (turning lamps) | groundLight1, groundLight2 | no | no: the host does not turn these transforms either |
+| ModuleJettison | shroud of Size3AdvancedEngine | no: the same place until it is gone | not looked at |
+| LaunchClamp | launchClamp1 | its clip moves no collider | own path |
+| ModulePartVariants GAMEOBJECTS | 13 parts (RCS blocks, engines, nose cones, mk2LanderCabin.v2) | somewhat | **open**: the colliders of ALL variants collide at once; KSP switches the other variants' objects off |
+| ModuleProceduralFairing | panels are made at run time (ProceduralFairings/ColliderChunk.cs:55) | yes | **open**: a fairing has no panel colliders at all in the core |
+| robotics (servos) | not in this install (no SquadExpansion) | yes | **open**: no servo host |
+
+**What PhysX does, and what we do.** The colliders are children of the part's Rigidbody; a changed Transform becomes the shape's new local pose before the next step
+(Physics.SyncTransforms, VesselPrecalculate.cs:402, or Unity's automatic one). The shape is teleported, the actor's velocity stays, and a contact's speed is made of the
+actors' velocities. So a closing door does not throw: what it overlaps is pushed out by the solver's position correction, which leaves no momentum. From the documented
+behaviour of PhysX, not measured in a running KSP.
+
+| item | state |
+|---|---|
+| which colliders exist, and where at the start of a tick | exact (the transforms of that tick), but a pose is handed over only when a point moved more than 0.5 mm (approximate: panels that follow the sun) |
+| mass, centre of mass, inertia tensor | exact: unchanged by the animation. Part.cs:1890 reads the tensor once, :4263 writes it back, :2942 the centre of mass; a body that is built again later keeps the first tensor too (`VesselPhysicsOptions::keepInertia`) |
+| speed at which an overlap is undone | approximate: Jolt takes 20 % of the overlap beyond 2 cm per position step, two steps a tick, without velocity. KSP sets no limit of its own except for wheeled vehicles (VehicleBase.cs:939) |
+| wheels on another vessel's ramp | the suspension ray meets the moved shape; unchanged code |
+| a collider that appears or goes (a broken panel) | the body is built again once, momentum kept |
+| sleeping bodies | none: vessel bodies never sleep, so there is nothing to wake |
+
+**Found on the way and fixed**
+
+- A vessel of one part inside another vessel's bay fell through that bay's floor when both left the rails: the landed placement (Vessel.cs:2509) looks down with a ray, and
+  the other vessel, still packed, had no body here. KSP keeps the colliders of packed parts (Part.Pack only makes the bodies kinematic, Part.cs:3755). `ContactHost` now looks at them.
+- A telescopic ladder that is in could be climbed. Its trigger is on only in the state "Extended" (RetractableLadder.cs:162-196). `EvaHost` now asks the module.
+- The contacts of a flat mesh collider were attributed to the first part of the body (`physics_world.cpp`, MakeChildShape).
+
+**Tests** (the two host tests were red with their fixes taken out: the follower, the ray that sees packed vessels, the ladder's switch)
+
+- `tests/test_moving_colliders.cpp`, 4 cases / 84 assertions: moved, resized and vanished colliders of a synthetic model, mass and tensor unchanged, a box on a plate that rises
+  at 1 m/s is lifted without being thrown.
+- `capi.moving_colliders`: the hosted game with a synthetic bay (`tests/capi/capi_mu_writer.h` writes the model) and a free probe on its shelf: held when closed, falls when it
+  opens, held when it closes again; saved and loaded closed, opening and open; a warp in between.
+- `capi.retracted_ladder`: a kerbal at a ladder that is in, going out, and out.
+
+**By hand with the game's own models** (`tools/wpfix17/bays_by_hand.c`, unmodded install, read only, nothing of it in the repository). A probe core is let go inside a bay in
+orbit at 4 % of the decoupler's force; its way through the opening after 60 s, m:
+
+| bay | doors | before | after |
+|---|---|---|---|
+| service bay 2.5 m | closed / opened before the release | 0.22 / 13.29 | 0.22 / 13.30 |
+| | closed, opened at the release | 0.22 (held by doors that are open) | 13.23 |
+| | open, closed at the release | 13.30 (through closed doors) | 0.25 |
+| Mk3 cargo ramp | closed / opened before the release | 3.53 / 8.69 | 3.53 / 8.69 |
+| | closed, opened at the release | 3.53 | 8.72 |
+| | open, closed at the release | 8.70 | 3.58 |
+| Mk3 cargo bay CRG-25 | closed / opened before the release | 0.00 / 12.29 | 0.00 / 12.35 |
+| | closed, opened at the release | 0.00 | 12.36 |
+| | open, closed at the release | 12.30 | -0.01 |
+
+A small rover (four roverWheel2, brakes on) on the closed Mk3 ramp, 24 degrees steep, on the LaunchPad. Height over the bay's axis, m:
+
+| | before | after | fastest after |
+|---|---|---|---|
+| stands on the closed ramp | -0.39 | -0.39 | |
+| the ramp goes down | -0.40 | -2.01, 21 degrees the other way | 0.43 m/s |
+| the ramp comes up again | -0.42 | -0.39 | 0.50 m/s |
+
+It is carried down and up and not thrown. On the slope it creeps at about 3 mm/s, before and after alike (not looked into).
+
+**Cost** (`tools/perf/frame_bench.py`, Windows, 5 rounds, median ms per `kspcore_frame`; the new options `--rest`, `--toggle`, `--game`). "off" is this branch with the
+follower switched off.
+
+| case | before / off | after | |
+|---|---|---|---|
+| PhysProf-L2, 457 parts, ascent, mirror | 1.800 | 1.792 | same state hash |
+| PhysProf-M2, 153 parts, ascent, mirror | 0.662 | 0.663 | same state hash |
+| L2 with a 2.5 m service bay, real models, at rest | 1.110 | 1.105 | same state hash |
+| the same, frames in which the bay moves (25-frame means, best of 3 runs each) | 1.10 | 1.18 | +0.09 ms |
+| L2 with the inflatable heat shield, while it inflates | 1.10 | 1.27 | +0.17 ms: six new hulls a tick |
+
+At rest nothing is measurable: one comparison of two counters per part that has such a collider.
+
+**Found, not changed**
+
+- `GameHost::QuickSave` answers true when KSP's rules refused the save and an older quicksave exists.
+- `kspcore_sim_destroy` followed by `kspcore_game_shutdown` with a kerbal outside crashes; so it did before this branch (WP-FIX-16's area).
+- The two open rows of the table (variants, fairings).
+
+Not run: Unreal (on hold). Not checked: a comparison with a running KSP; a claw that grabs with its arm out; two docking ports with a shield between them; a panel that hits something.
+
+Gates, own runs on `5a9a395a` (main `6e6e3fac` merged), 2026-12-24, Windows, fresh `core/build`: build clean; ctest 127 of 127 (`capi.eva_real` and `capi.career_real` skip
+without a game install); unit binary in random order, seeds 11 and 27, 1262 of 1262 cases each; `capi.flight_slice` and its twin `2c4ae66445a41c81`, `capi.kerbalx_orbit`
+`1d5bfde53474dab6`, both unchanged; `pr_review.py` 0 failing checks; `g++ -fsyntax-only` in WSL clean on the changed files. No golden dataset or tolerance was added or
+changed. `progress.csv` is unchanged (it has no row for the fixes).

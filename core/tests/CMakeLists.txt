@@ -81,6 +81,7 @@ add_executable(kspcore_tests
     test_flight_slice.cpp
     test_unique_ids.cpp
     test_part_model_host.cpp
+    test_moving_colliders.cpp
     test_flight.cpp
     test_flight2.cpp
     test_flight3.cpp
@@ -184,6 +185,15 @@ add_executable(frame_bench ${PROJECT_SOURCE_DIR}/tools/perf/frame_bench.c capi/h
 target_include_directories(frame_bench PRIVATE ${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/capi)
 target_link_libraries(frame_bench PRIVATE kspcore)
 target_compile_definitions(frame_bench PRIVATE KSP_BENCH_HUD_PROBE)
+# WP-FIX-17: which colliders of an install's parts move, and by which module (local listing, not a test)
+add_executable(collider_motion ${PROJECT_SOURCE_DIR}/tools/wpfix17/collider_motion.cpp)
+target_link_libraries(collider_motion PRIVATE kspcore)
+ksp_set_build_flags(collider_motion)
+target_include_directories(collider_motion PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
+# WP-FIX-17: something inside the bays of the real game, before and after they open (by hand, not a test)
+add_executable(bays_by_hand ${PROJECT_SOURCE_DIR}/tools/wpfix17/bays_by_hand.c)
+target_include_directories(bays_by_hand PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(bays_by_hand PRIVATE kspcore)
 # WP-12a: the height oracle tools/wp12/pqs_reference.py calls to regenerate tests/data/wp12_reference.json (not a test)
 add_executable(wp12_height_oracle ${PROJECT_SOURCE_DIR}/tools/wp12/height_oracle.cpp)
 target_link_libraries(wp12_height_oracle PRIVATE kspcore)
@@ -482,6 +492,22 @@ add_test(NAME capi.docking
                  "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 4A.craft"
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/ComSat Lx.craft")
 set_tests_properties(capi.docking PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-FIX-17: a bay's shelf that an animation moves holds a free probe, lets it fall and holds it again, over saves, loads and warps. SYNTHETIC model (written
+# by the test, which is its own reduced model folder)
+add_executable(capi_moving_colliders capi/capi_moving_colliders.c)
+target_include_directories(capi_moving_colliders PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_moving_colliders PRIVATE kspcore)
+set(_moving_work ${CMAKE_CURRENT_BINARY_DIR}/capi_moving_colliders_work)
+add_test(NAME capi.moving_colliders
+         COMMAND capi_moving_colliders ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_moving_work} ${_moving_work}/ksp/saves -)
+set_tests_properties(capi.moving_colliders PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_executable(capi_retracted_ladder capi/capi_retracted_ladder.c)
+target_include_directories(capi_retracted_ladder PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_retracted_ladder PRIVATE kspcore)
+set(_ladder_work ${CMAKE_CURRENT_BINARY_DIR}/capi_retracted_ladder_work)
+add_test(NAME capi.retracted_ladder
+         COMMAND capi_retracted_ladder ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_ladder_work} ${_ladder_work}/ksp/saves - ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b)
+set_tests_properties(capi.retracted_ladder PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-32b: a kerbal leaves the ship, climbs, walks, flies its jetpack and boards again. SYNTHETIC prefab data (tests/data/wp32b, made by
 # tools/wp32b/make_test_data.py); the expected numbers are tools/wp32b/reference.py's
 add_executable(capi_eva capi/capi_eva.c)
