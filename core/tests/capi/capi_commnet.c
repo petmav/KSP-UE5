@@ -213,6 +213,7 @@ static int bench(const char* probe) {
         launch(probe);
         snprintf(line, sizeof line, "/setorbit Kerbin %d 0 %d 0 0 %.4f force", 800000 + 40000 * i, (i * 7) % 90, 0.2 * i);
         console(line);
+        frames(150); /* the orbit is set before the vessel is saved */
         to_space_center();
     }
     printf("bench: space center snapshot %u vessels\n", snap()->vessel_count);
