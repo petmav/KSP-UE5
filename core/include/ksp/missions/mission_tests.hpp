@@ -16,6 +16,7 @@
 #include "ksp/missions/mission_node.hpp"
 #include "ksp/missions/node_library.hpp"
 #include "ksp/vessel/vessel.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp::Expansions::Missions::Tests {
 
@@ -59,7 +60,7 @@ protected:
     // of the (mapped) id, or null (the C# logs "[<class>] Unable to find VesselID" and returns null)
     Vessel* ScoreModifierVessel(const char* className);
     bool useActiveVessel = false;                                                // :15
-    Vessel* vessel = nullptr;                                                    // :17
+    VesselLink vessel;                                                           // :17
 
 private:
     std::vector<uint32_t> missingVessels;                                        // :19

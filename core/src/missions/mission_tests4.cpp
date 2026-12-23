@@ -236,7 +236,7 @@ bool TestDistance::GetVesselLocation(uint32_t vesselID, Vector3d& location, Cele
 }
 
 // TestDistance.cs:569
-bool TestDistance::GetKerbalLocation(MissionKerbal& missionKerbal, Vessel*& currentVessel, Vector3d& location, CelestialBody*& celestialBody) {
+bool TestDistance::GetKerbalLocation(MissionKerbal& missionKerbal, VesselLink& currentVessel, Vector3d& location, CelestialBody*& celestialBody) {
     if (!CheckCrew(currentVessel, missionKerbal) || (missionKerbal.Kerbal() == nullptr && currentVessel != AwardEnvironment::ActiveVessel())) currentVessel = nullptr;
     if (currentVessel == nullptr) {
         if (missionKerbal.Kerbal() == nullptr) {
