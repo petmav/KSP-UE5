@@ -422,6 +422,7 @@ add_library(kspcore STATIC
     ui/map_view_filter.cpp
     ui/body_target.cpp
     ui/space_center_screens.cpp
+    host/career_host.cpp
     host/space_center_host.cpp
     audio/audio_map.cpp
     audio/audio_system.cpp

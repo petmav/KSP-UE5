@@ -22,6 +22,7 @@
 #include "flight_frame.hpp"
 #include "host_internal.hpp"
 #include "mission_host.hpp"
+#include "career_host.hpp"
 #include "space_center_host.hpp"
 #include "tracking_station_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
@@ -438,6 +439,7 @@ std::u16string Utf8ToUtf16(const char* s) {
 struct GameHost::Impl : MissionHostScene {
     // WP-54e: the mission system and what it asks of the scene (mission_host.cpp)
     std::unique_ptr<MissionHost> missions;
+    CareerHost career;  // WP-46b (career_host.hpp): the ScenarioModules of the flight, space center and editor scenes
     std::unique_ptr<TrackingStationHost> tracking;  // WP-44c
     std::unique_ptr<SpaceCenterHost> spaceCenter;  // WP-46a (space_center_host.hpp)
     void MissionScreenMessage(const std::string& text, float duration) override;
@@ -513,6 +515,8 @@ struct GameHost::Impl : MissionHostScene {
     void PostEvent(int kind, int a = 0, int b = 0, int id = 0, const char* text = nullptr, const double* d = nullptr, int nd = 0);
     CelestialBody& Kerbin() { return *sys->GetBodyByName("Kerbin"); }
     void StartScene(GameScenes scene);
+    void LeaveForSpaceCenter(bool recover);  // WP-46b
+    void SaveBeforeLeaving();                // WP-46b
     void StartTrackingStation();
     void EndScene();
     void BuildSnapshot();
@@ -800,7 +804,7 @@ GameHost::Impl::Impl() {
     tap = std::make_unique<Tap>(this);
     sceneLog = std::make_unique<SceneLog>();
     missions = std::make_unique<MissionHost>(*this);
-    spaceCenter = std::make_unique<SpaceCenterHost>();
+    spaceCenter = std::make_unique<SpaceCenterHost>(career);
 }
 
 void GameHost::Impl::AttachHeightPqs() {
@@ -1866,6 +1870,8 @@ void GameHost::Impl::StartScene(GameScenes s) {
     requestedScene = -1;
     frameCount = 0;
     fixedSteps = 0;
+    // WP-46b: before the scene's Game.Load makes the modules (the space center host does its own)
+    if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Prepare(scheduler, GameProcess::Config().gameRoot, Kerbin());
     if (s == GameScenes::FLIGHT) {
         flight = std::make_unique<Flight>(*this, GameProcess::Config());
         flight->Compose();
@@ -1880,8 +1886,9 @@ void GameHost::Impl::StartScene(GameScenes s) {
         HighLogic::fetch->OnSceneLoaded(static_cast<int>(s), false);
         if (s == GameScenes::TRACKSTATION) StartTrackingStation();  // WP-44c
         if (s == GameScenes::SPACECENTER && HighLogic::CurrentGame() != nullptr)  // WP-46a: SpaceCenterMain.cs:22
-            spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot);
+            spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot, Kerbin());
     }
+    if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Start();
     sceneRunning = true;
     PostEvent(KSPCORE_EVENT_SCENE_LOADED, static_cast<int>(s));
 }
@@ -1901,10 +1908,34 @@ void GameHost::Impl::StartTrackingStation() {
     tracking = std::make_unique<TrackingStationHost>(std::move(d));
 }
 
+// PauseMenu "Space Center" (PauseMenu.cs:265-268, :717) and, with `recover`, the altimeter's recovery button
+// (AltimeterSliderButtons.cs:188-190, VesselRetrieval.cs:51-55): both save the flight before they leave it
+void GameHost::Impl::LeaveForSpaceCenter(bool recover) {
+    Game* g = HighLogic::CurrentGame();
+    Vessel* v = FlightGlobals::ActiveVessel;
+    if (g == nullptr || v == nullptr || !g->Parameters->Flight.CanLeaveToSpaceCenter) return;
+    if (recover && !v->IsRecoverable()) return;  // Vessel.cs:679
+    if (FlightGlobals::ClearToSave() != ClearToSaveStatus::CLEAR) return;
+    if (recover) career.RequestRecovery(v->id.ToString());
+    SaveEnvironment::Current().persistentIds.ClearpersistentIdDictionaries();  // PauseMenu.cs:720
+    GamePersistence::SaveGame(g->Updated(), "persistent", saveFolder, SaveMode::OVERWRITE);
+    HighLogic::LoadScene(GameScenes::SPACECENTER);
+}
+
+// KSP saves "persistent" on every way from the space center or the tracking station to another scene that reads it
+// (TrackingStationBuilding.cs:17, KSCVesselMarkers.cs:70, SpaceTracking.cs:588): without it the next scene loads an older career
+void GameHost::Impl::SaveBeforeLeaving() {
+    if (tracking)
+        tracking->Save("persistent", saveFolder);
+    else
+        spaceCenter->SavePersistent();
+}
+
 void GameHost::Impl::EndScene() {
     sceneRunning = false;
     if (missions) missions->OnSceneEnd();
     if (spaceCenter) spaceCenter->End();
+    career.End();  // WP-46b: while the scene's vessels still exist
     flight.reset();
     tracking.reset();  // before the runner: the scene's modules are the runner's
     editor.reset();
@@ -1957,7 +1988,12 @@ void GameHost::Impl::ApplyCommands() {
             case KSPCORE_CMD_REVERT_TO_LAUNCH:
                 if (flight) FlightDriver::RevertToLaunch();
                 break;
+            case KSPCORE_CMD_RECOVER_VESSEL:
+            case KSPCORE_CMD_EXIT_TO_SPACE_CENTER:
+                if (flight) LeaveForSpaceCenter(c.kind == KSPCORE_CMD_RECOVER_VESSEL);
+                break;
             case KSPCORE_CMD_LOAD_SCENE:
+                if (static_cast<GameScenes>(c.i0) != GameScenes::MAINMENU) SaveBeforeLeaving();
                 HighLogic::LoadScene(static_cast<GameScenes>(c.i0));
                 break;
             case KSPCORE_CMD_MAP_VIEW:
@@ -2555,7 +2591,7 @@ bool GameHost::SaveGame(const std::string& saveName, const std::string& file) {
         Game* g = HighLogic::CurrentGame();
         if (g == nullptr) throw std::runtime_error("no current game");
         if (impl_->tracking) return impl_->tracking->Save(file, saveName);  // WP-44c
-        impl_->spaceCenter->Sync();  // WP-46a: what the space center's modules hold
+        impl_->career.Sync();  // WP-46a/b: what the space center's or the editor's modules hold
         const std::string r = GamePersistence::SaveGame(impl_->flight ? g->Updated(GameScenes::LOADING) : *g, file, saveName, SaveMode::OVERWRITE);
         return !r.empty();
     } catch (const std::exception& e) {
@@ -2646,6 +2682,13 @@ bool GameHost::FlyVessel(const std::string& saveName, const std::string& file, i
         const int count = static_cast<int>(state->GetNodes("VESSEL").size());
         const int index = vesselIndex < 0 ? std::stoi(state->GetValue("activeVessel").value_or("0")) : vesselIndex;
         if (index < 0 || index >= count) throw std::runtime_error("no vessel " + std::to_string(index) + " in " + saveName + "/" + file);
+        // KSCVesselMarkers.cs:70: the file about to be loaded is first written from the running scene
+        if (file == "persistent" && saveName == impl_->saveFolder) {
+            impl_->SaveBeforeLeaving();
+            // out of a flight that may be saved (AlarmClockUIFrame.cs:219)
+            if (impl_->flight && HighLogic::CurrentGame() != nullptr && FlightGlobals::ClearToSave() == ClearToSaveStatus::CLEAR)
+                GamePersistence::SaveGame(HighLogic::CurrentGame()->Updated(), "persistent", saveName, SaveMode::OVERWRITE);
+        }
         HighLogic::SaveFolder(saveName);
         impl_->saveFolder = saveName;
         if (!impl_->flight) {
@@ -2672,7 +2715,7 @@ bool GameHost::ExitToMainMenu() {
         if (impl_->tracking)
             impl_->tracking->Save();  // WP-44c
         else {
-            impl_->spaceCenter->Sync();  // KSCPauseMenu.cs:325: Updated() before the save
+            impl_->career.Sync();  // KSCPauseMenu.cs:325: Updated() before the save
             GamePersistence::SaveGame(impl_->flight ? g->Updated() : *g, "persistent", impl_->saveFolder, SaveMode::OVERWRITE);
         }
         HighLogic::LoadScene(GameScenes::MAINMENU);
@@ -2773,6 +2816,8 @@ bool GameHost::RevertToLaunch() {
 
 bool GameHost::LoadScene(int scene) {
     try {
+        // not to the main menu: leaving without a save is what a plain load of it is for (the pause menu's saving exit is ExitToMainMenu)
+        if (static_cast<GameScenes>(scene) != GameScenes::MAINMENU) impl_->SaveBeforeLeaving();
         HighLogic::LoadScene(static_cast<GameScenes>(scene));  // HighLogic.cs:211
         return true;
     } catch (const std::exception& e) {
@@ -2837,6 +2882,7 @@ bool GameHost::Frame(double dtReal) {
                 im.ApplyCommands();
                 im.spaceCenter->Advance(dtReal);
             }
+            im.career.Update();  // WP-46b: ProgressTracking.Update, StrategySystem.Update
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
             ++im.frameCount;
@@ -3066,8 +3112,13 @@ void GameHost::Impl::EnterEditor(int facility, int startup, const std::string& c
     const EditorFacility f = static_cast<EditorFacility>(facility);
     if (startup == KSPCORE_EDITOR_START_BUILDING)
         startup = ShipConstruction::ShipConfig != nullptr && ShipConstruction::ShipType == f ? KSPCORE_EDITOR_START_RESTORE : KSPCORE_EDITOR_START_CLEAN;
-    spaceCenter->Sync();  // the save of the game as it is now (GamePersistence.cs SaveGame(string, ...): Updated())
-    GamePersistence::SaveGame(*g, "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
+    // the save of the game as it is now (GamePersistence.cs SaveGame(string, ...): Updated())
+    if (tracking) {
+        tracking->Save("persistent", saveFolder);
+    } else {
+        career.Sync();
+        GamePersistence::SaveGame(*g, "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
+    }
     if (startup == KSPCORE_EDITOR_START_FILE) {
         std::error_code ec;
         if (!fs::exists(fs::path(craftPath), ec)) throw std::runtime_error("no such craft file: " + craftPath);

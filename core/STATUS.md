@@ -10153,3 +10153,59 @@ Run (Windows MSVC, `core/build` deleted first, 2026-12-24, on `origin/main` `d1b
 1,241 cases / 1,774,427 assertions each, all pass; parity hash of `capi.flight_slice_twin` unchanged (`2c4ae66445a41c81`);
 `pr_review.py` 0 failing checks; `g++ -fsyntax-only` (WSL) over the new sources clean. No crash in these runs. The audio numbers
 are float comparisons against a script, not against the game: no ULP table.
+
+## WP-46b: the career in flight and over saves (branch `wp46b`)
+
+The bug: the flight scene ran no ScenarioModules, so a flight booked nothing and its saves wrote none of them (a career lost its
+funds, science, reputation, contracts and milestones; reproduced by `capi.career_flight_*`, which fails on the WP-46a tree).
+
+`src/host/career_host.{hpp,cpp}`: one career host for the flight, space center and editor scenes (module implementations, the
+Career / Science / Contracts seams, facilities, the modules' Start / Update, write-back into `HighLogic.CurrentGame`). New commands:
+16 recover the active vessel (AltimeterSliderButtons.cs:190, VesselRetrieval.cs), 17 exit to the space center (PauseMenu.cs:717).
+Science transmits in a hosted flight; a crew death reaches its listeners (`ProtoCrewMember.Die`, ProtoCrewMember.cs:1210).
+
+Every way the host saves a game, and what keeps it from writing or reading an older career:
+
+| Way | Before the write / read |
+|---|---|
+| space center action (research, hire, dismiss, contract, strategy, upgrade, repair) | saves "persistent" when it succeeds (deviation: KSP saves on leaving the screen, the host has none) |
+| into VAB / SPH, VAB to SPH (`kspcore_editor_open`) | the scene's modules write themselves into the game; from the tracking station its own save |
+| `kspcore_game_save`, pause menu exit | the same sync (space center and editor); flight and tracking station as before (`Game.Updated`) |
+| space center or tracking station to any scene but the main menu (`load_scene`) | "persistent" is written first (TrackingStationBuilding.cs:17) |
+| `kspcore_game_fly_vessel` of "persistent" | written first (KSCVesselMarkers.cs:70, AlarmClockUIFrame.cs:219) |
+| launch, post-init, quicksave, vessel switch, recovery, exit to the space center | `Game.Updated` with the live modules (unchanged ways) |
+| quickload, revert to launch / editor, resume flight | go back to the older game on purpose, as KSP does |
+| `load_scene(MAINMENU)` | writes nothing (the "leave anyway" of the shell) |
+
+`ue5/Tools/extract_career.py` writes the prefab values (facility levels, reputation curves, crew name tables, site generator) as the
+text `kspcore_sc_set_prefab_data` takes, into `ue5/GameAssets/career/` (gitignored). **Not run against the game copy**: reading
+`decompiled/KSP-dev/KSP_x64_Data` was refused in the session that wrote it; only its text formatting was run, on made-up values.
+
+Gates (no float tables):
+
+| Gate | What | Result |
+|---|---|---|
+| `capi.career_flight_setup` / `_cold` | SCENARIO values of career, science and sandbox over launch, quicksave, quickload, exit; a second process that never saw the space center | pass |
+| `capi.career_earn` | 11 values (rollout cost, recovery funds / science / reputation, transmitted science, FirstLaunch milestone with an accepted contract, hire cost) against `tools/wp46b/career_flight_reference.py` (craft and cfg files, KSP's formulas; no kspcore code), relative 1e-4 | 11 / 11 |
+| the same, "paths" | the ways above, each over a "persistent" put back to its contents from before a hire | pass |
+
+Mutation checks on "paths": without the save in `EnterEditor` it fails; with `SaveBeforeLeaving` empty it fails. The editor's sync
+alone is not observable (no command changes a career value there).
+
+Full run on the tree with main `d1b91acd` (MSVC, `core/run_tests.ps1 -Ci`, `core/build` deleted before): 88 / 88 passed;
+`capi.flight_slice_twin` state hash `2c4ae66445a41c81`; unit binary 1,241 / 1,241 cases in random order, seeds 11 and 27;
+`g++ -fsyntax-only` (WSL) over the four changed `.cpp` of the core. No crash or allocation failure seen in these runs.
+
+`capi.tracking_station` changed: after flying the orbiting ship the funds and science are now compared with `>=` the values the
+tracking station left (the flight books its milestones on top; before this branch it booked nothing).
+
+Not run: Unreal is on hold (no C++ below `ue5/` changed).
+
+Still missing for a career in the game:
+- The UE shell starts sandbox games only and has no space center, recovery or exit controls: a career is playable through the C ABI only.
+- The prefab values have to be supplied (`extract_career.py`, then `kspcore_sc_set_prefab_data`); without them there are no facility
+  levels, reputation changes are 0 and there are no applicants. The shell does not load them yet.
+- No science result dialog: experiments keep or send their data by the part's events; transmitting with a non-rerunnable experiment
+  aboard leaves that one unsent (KSP asks).
+- `load_scene` from a flight does not save (documented on the command): use command 16 or 17.
+- Not hosted: KSP's flight autosave, the save on a kerbal EVA, part purchase in the editor.

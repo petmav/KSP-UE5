@@ -523,8 +523,9 @@ int main(int argc, char** argv) {
     save("persistent");
     printf("  funds in the save the flight wrote: %.2f, science %.2f\n", scenario_number("persistent", "Funding", "funds"),
            scenario_number("persistent", "ResearchAndDevelopment", "sci"));
-    CHECK(scenario_number("persistent", "Funding", "funds") == funds_after);
-    CHECK(scenario_number("persistent", "ResearchAndDevelopment", "sci") == science_after);
+    /* WP-46b: the flight runs the career modules, so what was recovered is kept and the orbiting ship may earn milestones on top */
+    CHECK(scenario_number("persistent", "Funding", "funds") >= funds_after);
+    CHECK(scenario_number("persistent", "ResearchAndDevelopment", "sci") >= science_after);
     enter_tracking();
     CHECK(view()->total_count == 5 && row(fleet[LANDER].id) == NULL && row(pad_id) == NULL);
     CHECK(strcmp(row(fleet[PROBE].id)->name, "Pathfinder") == 0 && row(fleet[PROBE].id)->type == 4);
@@ -543,8 +544,8 @@ int main(int argc, char** argv) {
         CHECK(vessel_node(root, (int32_t)rock_id, NULL) != NULL);
         kspcore_confignode_release(root);
     }
-    CHECK(scenario_number("persistent", "Funding", "funds") == funds_after);
-    CHECK(scenario_number("persistent", "ResearchAndDevelopment", "sci") == science_after);
+    CHECK(scenario_number("persistent", "Funding", "funds") >= funds_after);
+    CHECK(scenario_number("persistent", "ResearchAndDevelopment", "sci") >= science_after);
     CHECK(kspcore_tracking_text_count() > 80 && kspcore_tracking_set_text("screen.title", "Suivi") == 1);
     CHECK(strcmp(kspcore_tracking_text("screen.title"), "Suivi") == 0 && kspcore_tracking_set_text("no.such.key", "x") == 0);
 

@@ -354,6 +354,30 @@ add_test(NAME capi.space_center
          COMMAND capi_space_center ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_sc_work}/ksp/saves
                  ${CMAKE_CURRENT_SOURCE_DIR}/data/wp46a_expected.csv)
 set_tests_properties(capi.space_center PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46b: the career keeps its SCENARIO nodes over a flight's saves (career, science, sandbox), with and without a space center visit
+add_executable(capi_career_flight capi/capi_career_flight.c)
+target_include_directories(capi_career_flight PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_flight PRIVATE kspcore)
+set(_career_flight_work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_flight_work)
+foreach(_phase setup cold)
+    add_test(NAME capi.career_flight_${_phase}
+             COMMAND capi_career_flight ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data
+                     ${_career_flight_work}/ksp/saves "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${_phase})
+    set_tests_properties(capi.career_flight_${_phase} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
+set_tests_properties(capi.career_flight_setup PROPERTIES FIXTURES_SETUP career_flight_saves)
+set_tests_properties(capi.career_flight_cold PROPERTIES FIXTURES_REQUIRED career_flight_saves)
+# WP-46b: what a flight earns (rollout, recovery, science, milestones, exit and VAB); the numbers against an independent Python reference
+add_executable(capi_career_earn capi/capi_career_earn.c)
+target_include_directories(capi_career_earn PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_earn PRIVATE kspcore)
+set(_career_earn_work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_earn_work)
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+add_test(NAME capi.career_earn
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp46b/career_flight_reference.py ${KSP_GAMEDATA_ROOT}/GameData
+                 $<TARGET_FILE:capi_career_earn> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_earn_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
+set_tests_properties(capi.career_earn PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
 # undivided control flight, KSP's two ways of switching, the structure and sound events, the terrain of another body
 add_executable(capi_vessel_switch capi/capi_vessel_switch.c)

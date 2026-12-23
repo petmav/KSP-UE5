@@ -97,6 +97,12 @@ int kspcore_input_set_frame(kspcore_sim* sim, const kspcore_input_frame* input);
 #define KSPCORE_CMD_PART_EVENT 14         /* i0: part id, text: event name (Part Action Window buttons, kspcore_part_window), i1: the item's
                                              module_index + 1, or 0 for the first module that shows the event */
 
+#define KSPCORE_CMD_RECOVER_VESSEL 16     /* "Recover" on the altimeter (AltimeterSliderButtons.cs:190, VesselRetrieval.cs:51): the active
+                                             vessel, landed or splashed on the home world and clear to save. Saves "persistent" and
+                                             requests the space center scene, which recovers it a few frames after it has loaded. */
+#define KSPCORE_CMD_EXIT_TO_SPACE_CENTER 17 /* PauseMenu "Space Center" (PauseMenu.cs:268, :717): saves "persistent" and requests the
+                                             space center; nothing while the game is not clear to save. A plain LOAD_SCENE does not save. */
+
 typedef struct kspcore_command {
     uint32_t struct_size;
     int32_t kind; /* KSPCORE_CMD_* */
