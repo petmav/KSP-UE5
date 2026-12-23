@@ -9385,6 +9385,61 @@ KSP's own quirk, kept: for 20 physics steps after a warp in orbit the g-force re
 (Vessel.cs:2466-2473) assigns `acceleration` where it means to refill `accelSmoothing`, so the average still holds the gravity of the place
 where the warp began.
 
+## WP-UE-04d: flight screen data (branch `wpue04d`, from `wpue14c`)
+
+Gates: ctest `capi.flight_data` (new, `tests/capi/capi_flight_data.c`, pure C) and `capi.warp_to` (extended). References are computed in the
+test from the mirror's cfg files, the craft files and the C#, not from the values under test. Tolerances were set before the first run.
+
+**1. Delta-v did not follow a burn: a port fault, fixed.** `VesselDeltaV::SimulateLastStage` lacked the call that simulates the active stage
+again (`VesselDeltaV.cs:998`, `SimulateDeltaV(..., thisStageActive: true)`), so only the full recalculations (events) changed it.
+Jumping Flea on the pad, 0.2 s update interval:
+
+| quantity | tolerance | measured |
+|---|---|---|
+| stage mass at a frame where it changed, against cfg masses + tank amounts | 1 physics step of burn + 1e-5 t | largest lag 0.00000 t (26 updates) |
+| stage mass between updates | 0.2 s + 2 steps of burn (0.0285 t) | largest lag 0.02373 t (285 frames) |
+| `dv_vac` against Isp g0 ln(m0 / m1) | the same window, 1e-5 relative | inside, every frame |
+
+Stage mass is the sum of `Part.mass` (`DeltaVPartInfo.cs:204`): a crewed pod counts the cfg mass (kerbal 0.045 t), not the kerbal's chute,
+jetpack and propellant (0.049 t, in other fields). That is KSP's behaviour and is kept.
+
+**2. TimeWarp's screen messages** are posted as `KSPCORE_EVENT_SCREEN_MESSAGE` (d[0] duration, a style) and cleared. `b` != 0 marks a
+message object KSP posts again and again: 1 the rate / refusal line (3 s, upper centre), 2 "warp to" (5 s, lower centre). A new event with the
+same `b` replaces the earlier one (`ui::ScreenMessages` does). At most one event per object and frame; the auto-warp line, rewritten every
+step, is repeated only when its text changed or half its duration passed. `KSPCORE_CMD_TIME_WARP_INDEX` passed `postScreenMessage = false`;
+KSP's button posts (`TimeWarp.cs:225`), so it does now.
+
+**3. C ABI additions** (ABI version 2; `kspcore_vessel_state` and `kspcore_orbit_view` grew by `vessel_type` at the end, so the shell must be
+rebuilt against the new headers):
+
+| gap | call | note |
+|---|---|---|
+| a. part title | `kspcore_part_title` | `AvailablePart.title`, localised. KSP heads a kerbal's or flag's window with the vessel name (`UIPartActionWindow.cs:316-322`); not done |
+| b. change a field | `kspcore_part_field`, `KSPCORE_CMD_PART_FIELD` | `UI_Toggle` and `UI_FloatRange` only: step snapping, the one-step rule, locks, symmetry per `affectSymCounterparts`, `onFieldChanged` |
+| c. vessel type | `vessel_type` | snapshot vessels and orbit lines (-1 for bodies) |
+| d. filter button numbers | `kspcore_view_map_filter_count` | `MapViewFiltering.cs:194-263`; the launch site button is 0 (no site nodes) |
+| e. resource abbreviation | `kspcore_part_resource_label` | titles over 14 characters except "Electric Charge" |
+
+Field change gate, Kerbal 1-5 (the craft saves 60 % on the LV-T45 and 40 % on the boosters): stage 6 `dv_vac` 1401.16 m/s at 60 % and
+1659.81 m/s at 80 %, each equal to the two-phase Tsiolkovsky reference to the printed 0.01 (tolerance 1e-4 relative); after ignition at full
+throttle 0.10962 t of liquid propellant in 2 s (reference 0.10962). Refused: a solid booster's limiter (`throttleLocked`), a read-out, unknown
+names. An RCS block's limiter moves all four counterparts, its on / off toggle only its own.
+
+**4. Vessels made by staging have orbits already** (`StartNewVessels`, WP-UE-02d): the "no orbit" note of WP-UE-04c / 14b does not
+reproduce; no code changed. The orbit of a spent stage is listed by `kspcore_view_orbits` only in the map view, as for every vessel but the
+active one. Gate after booster separation: sma of the debris' map line against vis-viva of its snapshot position and velocity (in orbit,
+806879.3 / 806880.1 m) or against the ship's (ascent, below 100 km), 200 m; navball target speed against the finite-difference relative speed
+(0.8 / 0.82 m/s). Not tested: debris that is unloaded, landed, or from a Kerbal X stage.
+
+Not done: `UI_ChooseOption`, `UI_Cycle`, `UI_FloatEdit`, `UI_MinMaxRange` controls; resource amount sliders; `onFieldChanged` subscribers of
+editor controls and of `ModulePartVariants` (`:370`); `onSymmetryFieldChanged`. Nothing was compared with the running game.
+
+For the shell (`ue5/`, not edited): rebuild; replace a screen message on equal non-zero `b`; draw the part window's title and controls with
+`kspcore_part_title` / `kspcore_part_field` and send `KSPCORE_CMD_PART_FIELD`; pick map icons by `vessel_type`.
+
+Runs after merging `origin/main` (#94, #97), fresh build: ctest 78 / 78; unit binary 1232 / 1232 cases with seeds 11 and 27. After also merging #96 and #98 (effects host, link limit): ctest 78 / 78 again, random-order runs not repeated. Parity hash
+`2c4ae66445a41c81` unchanged. g++ 13 `-fsyntax-only` over the changed sources: clean.
+
 ## WP-PERF-1: where the frame time of the flight host went since #70, and what of it was waste (branch `wpperf1`, from main `7679b187`; main up to `7036ebc7` merged)
 
 Result: the 153-part flight costs **0.645 ms** per frame, before 1.334 ms; 457 parts 1.65 ms, before 3.43 ms; with the map open 0.806 ms, before

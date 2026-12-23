@@ -154,16 +154,22 @@ float TimeWarp::fixedDeltaTime() {
 void TimeWarp::PostScreenMessage(const std::string& text) {
     if (!Env().LoadedSceneIsMainMenu()) {
         screenText_ = text;
-        Env().screenMessages.push_back(screenText_);
+        Post(screenText_, 3.0f, 0, 1);  // TimeWarp.cs:198: 3 s, UPPER_CENTER
     }
 }
 
 void TimeWarp::PostScreenMessage() {
-    if (!Env().LoadedSceneIsMainMenu()) Env().screenMessages.push_back(screenText_);
+    if (!Env().LoadedSceneIsMainMenu()) Post(screenText_, 3.0f, 0, 1);
 }
 
-// ScreenMessages.PostScreenMessage(<own message>) used by WarpTo / autoWarpTo / CancelAutoWarp
-void TimeWarp::PostWarpMessage(const std::string& text) { Env().screenMessages.push_back(text); }
+// ScreenMessages.PostScreenMessage(<text>, warpMessage) of CancelAutoWarp and autoWarpTo (TimeWarp.cs:726, :757-808); warpMessage is made
+// with 5 s, LOWER_CENTER (:751)
+void TimeWarp::PostWarpMessage(const std::string& text) { Post(text, 5.0f, 3, 2); }
+
+void TimeWarp::Post(const std::string& text, float duration, int style, int slot) {
+    Env().screenMessages.push_back(text);
+    Env().screenPosts.push_back({text, duration, style, slot});
+}
 
 // ---- Start / buttons -----------------------------------------------------------------------------------------------
 
@@ -557,7 +563,7 @@ bool TimeWarp::setMode(Modes mode) {
 // TimeWarp.cs:709
 void TimeWarp::WarpTo(double UT, double maxTimeWarping, double minTimeWarping) {
     if (autoWarpEngaged) {
-        PostWarpMessage(Loc("#autoLOC_6001931"));  // ScreenMessages.PostScreenMessage(..., 5f, UPPER_CENTER)
+        Post(Loc("#autoLOC_6001931"), 5.0f, 0, 0);  // ScreenMessages.PostScreenMessage(..., 5f, UPPER_CENTER)
         return;
     }
     setAutoWarp = true;
