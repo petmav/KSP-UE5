@@ -1,108 +1,102 @@
-/* probe (scratch): craft on the pad, 10 s, quicksave, quickload, 10 s; prints what changes */
+/*
+ * WP-FIX-13: a stock craft on the launch pad, through the C ABI: launched, 10 s, quicksaved, loaded again, 10 s. The craft must not lose a
+ * part or a vessel, must end as upright as it was launched and, once loaded, must not move over the ground. The limits are not derived from
+ * the run: a craft stands on a level pad, so its root may not lean (MAX_TILT), and a loaded craft that was at rest stays at rest (MAX_MOVE).
+ *
+ *   capi_pad_reload <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> [report]
+ *
+ * With `report` nothing is judged: the run prints its row (also when the save is refused because the craft still moves, or the launch fails),
+ * which is how the table of all stock craft in STATUS.md (WP-FIX-13) was made.
+ */
 #include "capi_followups_common.h"
 
-typedef struct rel { uint32_t id; double p[3]; } rel;
+#define FRAMES 500   /* 10 s at 50 Hz */
+#define MAX_TILT 2.0 /* degrees from the local vertical; the pad is level */
+#define MAX_MOVE 0.05 /* m over the ground after the load */
 
-static void to_body(const double* world, double* out) { body_fixed(world, out); }
+typedef struct run_stats {
+    uint32_t parts;
+    double tilt, move, speed;
+    int exploded, died, created;
+} run_stats;
 
-static void qrot_inv(const float* q, const double* v, double* out) {
-    const double x = -q[0], y = -q[1], z = -q[2], w = q[3];
-    const double t[3] = {2.0 * (y * v[2] - z * v[1]), 2.0 * (z * v[0] - x * v[2]), 2.0 * (x * v[1] - y * v[0])};
-    out[0] = v[0] + w * t[0] + y * t[2] - z * t[1];
-    out[1] = v[1] + w * t[1] + z * t[0] - x * t[2];
-    out[2] = v[2] + w * t[2] + x * t[1] - y * t[0];
+/* the angle between the root part's up axis and the local vertical, degrees */
+static double tilt_of(const kspcore_vessel_state* v) {
+    const double x = v->root_rotation[0], y = v->root_rotation[1], z = v->root_rotation[2], w = v->root_rotation[3];
+    const double up[3] = {2.0 * (x * y - w * z), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z + w * x)};
+    const double* p = v->root_position;
+    const double r = sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+    double c = (up[0] * p[0] + up[1] * p[1] + up[2] * p[2]) / r;
+    if (c > 1.0) c = 1.0;
+    return acos(c) * 57.29577951308232;
 }
 
-static int capture(rel* r, int cap, const kspcore_vessel_state* v) {
-    const kspcore_snapshot_view* s = snap();
-    uint32_t i;
-    int n = 0, k;
-    for (i = 0; i < s->part_count && n < cap; ++i) {
-        const kspcore_part_state* p = &s->parts[i];
-        double d[3];
-        if (p->vessel_id != v->id) continue;
-        for (k = 0; k < 3; ++k) d[k] = p->position[k] - v->root_position[k];
-        qrot_inv(v->root_rotation, d, r[n].p);
-        r[n].id = p->id;
-        ++n;
+static run_stats run(void) {
+    run_stats s;
+    double start[3], now[3], before[3];
+    int i, k;
+    memset(&s, 0, sizeof s);
+    body_fixed(active()->root_position, start);
+    memcpy(before, start, sizeof before);
+    for (i = 1; i <= FRAMES; ++i) {
+        n_seen = 0;
+        frames(1);
+        for (k = 0; k < n_seen; ++k) {
+            if (seen[k].kind == KSPCORE_EVENT_PART_EXPLODED) ++s.exploded;
+            if (seen[k].kind == KSPCORE_EVENT_PART_DIED) ++s.died;
+            if (seen[k].kind == KSPCORE_EVENT_VESSEL_CREATED) ++s.created;
+        }
+        body_fixed(active()->root_position, now);
+        if (dist3(start, now) > s.move) s.move = dist3(start, now);
+        if (i == FRAMES) s.speed = dist3(before, now) / 0.02;
+        memcpy(before, now, sizeof before);
     }
-    return n;
+    s.parts = active()->part_count;
+    s.tilt = tilt_of(active());
+    return s;
 }
 
-static rel base_rel[1024];
-static int n_base;
-static double base_root[3];
-static int32_t main_id;
-static int exploded, died, created, every;
-
-static void phase(const char* name, int nframes) {
-    int i, k, j;
-    double maxmove = 0.0, maxdef = 0.0;
-    for (i = 0; i <= nframes; ++i) {
-        if (i) {
-            n_seen = 0;
-            frames(1);
-            for (k = 0; k < n_seen; ++k) {
-                if (seen[k].kind == KSPCORE_EVENT_PART_EXPLODED) ++exploded;
-                if (seen[k].kind == KSPCORE_EVENT_PART_DIED) ++died;
-                if (seen[k].kind == KSPCORE_EVENT_VESSEL_CREATED) ++created;
-            }
-        }
-        const kspcore_vessel_state* v = vessel(main_id);
-        if (v == NULL) v = active();
-        {
-            static rel now[1024];
-            const int n = capture(now, 1024, v);
-            double pos[3], move, def = 0.0;
-            uint32_t worst = 0;
-            to_body(v->root_position, pos);
-            move = dist3(pos, base_root);
-            for (k = 0; k < n; ++k)
-                for (j = 0; j < n_base; ++j)
-                    if (base_rel[j].id == now[k].id) {
-                        const double d = dist3(base_rel[j].p, now[k].p);
-                        if (d > def) { def = d; worst = now[k].id; }
-                        break;
-                    }
-            if (move > maxmove) maxmove = move;
-            if (def > maxdef) maxdef = def;
-            if (every && i % every == 0)
-                printf("  %s f%4d parts %4u vessels %u sit %d flags %u alt %.3f vs %.3f vv %.3f move %.4f deform %.4f (part %u) expl %d died %d\n", name, i,
-                       v->part_count, snap()->vessel_count, v->situation, v->flags, v->altitude, v->surface_speed, v->vertical_speed, move, def, worst,
-                       exploded, died);
-        }
-    }
-    printf("RESULT %s parts %u vessels %u expl %d died %d created %d maxmove %.4f maxdeform %.4f\n", name, active()->part_count, snap()->vessel_count,
-           exploded, died, created, maxmove, maxdef);
+static void print(const char* phase, const run_stats* s, uint32_t parts_at_start) {
+    printf("%s: parts %u of %u, exploded %d, died %d, new vessels %d, tilt %.2f deg, largest move %.3f m, speed at the end %.3f m/s\n", phase, s->parts,
+           parts_at_start, s->exploded, s->died, s->created, s->tilt, s->move, s->speed);
 }
 
 int main(int argc, char** argv) {
-    /* root data reduced saves craft [every] [nframes] [reload-count] */
-    const int nframes = argc > 7 ? atoi(argv[7]) : 500;
-    const int reloads = argc > 8 ? atoi(argv[8]) : 1;
-    int r;
-    every = argc > 6 ? atoi(argv[6]) : 0;
-    start_game(argc, argv, "probe");
+    const int report = argc > 6 && strcmp(argv[6], "report") == 0;
+    run_stats a, b;
+    uint32_t launched;
+    int quicksaved;
+    start_game(argc, argv, "pad");
     n_seen = 0;
     CHECK(kspcore_game_launch_craft(sim, argv[5], "LaunchPad") == 1);
-    enter_flight();
     frames(1);
-    main_id = snap()->frame.active_vessel_id;
-    n_base = capture(base_rel, 1024, active());
-    to_body(active()->root_position, base_root);
-    printf("LAUNCH parts %u\n", active()->part_count);
-    phase("before", nframes);
-    for (r = 0; r < reloads; ++r) {
-        CHECK(kspcore_game_quicksave(sim) == 1);
+    if (kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT) != 1) {
+        printf("launch failed: %s\n", kspcore_last_error());
+        kspcore_game_shutdown();
+        return report ? 0 : 1;
+    }
+    frames(1);
+    launched = active()->part_count;
+    a = run();
+    print("before", &a, launched);
+    quicksaved = kspcore_game_quicksave(sim) == 1;
+    printf("quicksave: %s\n", quicksaved ? "taken" : "refused");
+    if (quicksaved) {
         frames(1);
         CHECK(kspcore_game_quickload(sim) == 1);
         enter_flight();
-        main_id = snap()->frame.active_vessel_id;
-        exploded = died = created = 0;
-        n_base = capture(base_rel, 1024, active());
-        to_body(active()->root_position, base_root);
-        printf("LOADED parts %u\n", active()->part_count);
-        phase("after", nframes);
+    } else {
+        save("moving");
+        fly("moving", -1);
+    }
+    b = run();
+    print("after", &b, a.parts);
+    if (!report) {
+        CHECK(quicksaved); /* a craft that stands on the pad may be quicksaved (QuickSaveLoad.cs:189: not while moving) */
+        CHECK(a.parts == launched && b.parts == launched);
+        CHECK(a.exploded + a.died + a.created + b.exploded + b.died + b.created == 0);
+        CHECK(a.tilt < MAX_TILT && b.tilt < MAX_TILT);
+        CHECK(b.move < MAX_MOVE);
     }
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();

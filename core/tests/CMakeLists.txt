@@ -919,7 +919,16 @@ set_tests_properties(capi.debug PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SET
 add_test(NAME capi.debug_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp58a/check_debug.py
          ${_debug_work} ${KSP_GAMEDATA_ROOT} ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.debug_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED debug_facts)
-# WP-FIX-13: stock craft on the pad, quicksave, loaded again
+# WP-FIX-13: a craft on the pad for 10 s, quicksaved, loaded, 10 s more: no part lost, upright, at rest
 add_executable(capi_pad_reload capi/capi_pad_reload.c)
 target_include_directories(capi_pad_reload PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_pad_reload PRIVATE kspcore)
+# ksp_pad_reload(<test name> <craft>)
+function(ksp_pad_reload name craft)
+    set(_work ${CMAKE_CURRENT_BINARY_DIR}/${name}_work)
+    add_test(NAME ${name}
+             COMMAND capi_pad_reload ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_work}/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/VAB/${craft}.craft")
+    set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endfunction()
+ksp_pad_reload(capi.pad_reload_two_stage "Two-Stage Lander")
