@@ -30,6 +30,7 @@
 #include "ksp/core/unity_time.hpp"
 #include "ksp/eva/flight_eva.hpp"
 #include "ksp/eva/kerbal_eva.hpp"
+#include "ksp/eva/retractable_ladder.hpp"
 #include "ksp/fsm/kerbal_fsm.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 #include "ksp/inventory/inventory.hpp"
@@ -1063,6 +1064,16 @@ bool EvaHost::Colliders(const Part& part, std::vector<ColliderProxy>& out) const
 }
 bool EvaHost::HasMovingColliders(const Part& part) const { return Of(&part) != nullptr; }
 
+// WP-FIX-17: Collider.enabled of a trigger of the part: a telescopic ladder's own collider is on only while the ladder is out (RetractableLadder.cs:162-196)
+bool TriggerEnabled(Part& part, const std::string& path) {
+    for (size_t i = 0; i < part.Modules().Count(); ++i) {
+        const auto* l = dynamic_cast<const RetractableLadder*>(part.Modules().GetModule(i));
+        if (l == nullptr || !(l->rig.rootTransformFound && l->rig.animationFound && l->rig.clipFound && l->rig.colliderFound)) continue;  // OnStart gave up: as in the prefab
+        if (path.substr(path.rfind('/') + 1) == l->ladderColliderName()) return l->rig.colliderEnabled;
+    }
+    return true;
+}
+
 // The trigger colliders of a part with their present pose. `tag` null: all of them.
 std::vector<EvaHost::Trigger*> EvaHost::PartTriggers(Part& part, const char* tag) {
     std::vector<Trigger*> out;
@@ -1089,7 +1100,8 @@ std::vector<EvaHost::Trigger*> EvaHost::PartTriggers(Part& part, const char* tag
         c.tag = s.tag;
         c.layer = s.layer;
         c.isTrigger = true;
-        c.enabled = c.activeInHierarchy = true;
+        c.enabled = TriggerEnabled(part, s.path);
+        c.activeInHierarchy = true;
         c.part = &part;
         c.partIsAttached = part.isAttached();
         c.pose.position = part.partTransform.position + part.partTransform.rotation * s.nodePosition;
@@ -1304,6 +1316,7 @@ void EvaHost::Triggers(Kerbal& k) {
         if (v == nullptr || v == k.part->vessel || v->state == Vessel::State::DEAD) continue;
         for (Part* p : v->parts)
             for (Trigger* t : PartTriggers(*p, nullptr)) {
+                if (!t->collider.enabled) continue;  // Unity sends no OnTriggerExit for a collider that was switched off: KerbalEVA.CheckLadderTriggers / On_LadderEnd look
                 if ((t->placed.position - at).magnitude() > reach + t->radius) continue;
                 for (const auto& [i, shape] : own)
                     if (data_->Meet(k.data->colliders[static_cast<size_t>(i)].layer, t->collider.layer) && ShapesOverlap(shape, t->placed)) now.emplace_back(i, t);
@@ -1319,7 +1332,7 @@ void EvaHost::Triggers(Kerbal& k) {
         for (const auto& pair : was)
             if (!in(now, pair)) {
                 // a destroyed or unloaded part sends no message; its collider is gone for CheckLadderTriggers
-                if (pair.second->collider.part == nullptr || LoadedPart(pair.second->collider.part->fields.flightID) == nullptr) continue;
+                if (!pair.second->collider.enabled || pair.second->collider.part == nullptr || LoadedPart(pair.second->collider.part->fields.flightID) == nullptr) continue;
                 ladderEnd(pair.first, pair.second, true);
                 k.eva->OnTriggerExit(&pair.second->collider);
             }
@@ -1334,7 +1347,7 @@ void EvaHost::AfterFixedUpdate() {
     if (!active_) return;
     // the colliders of parts that are gone
     for (auto& [key, t] : triggers_)
-        if (t->collider.enabled && LoadedPart(key.first) == nullptr) {
+        if (t->collider.part != nullptr && LoadedPart(key.first) == nullptr) {
             t->collider.enabled = t->collider.activeInHierarchy = false;
             t->collider.part = nullptr;
         }
@@ -1451,7 +1464,7 @@ bool EvaHost::PickHatch(const Vector3d& origin, const Vector3d& direction, uint3
         if (v == nullptr || v->state == Vessel::State::DEAD) continue;
         for (Part* p : v->parts)
             for (const Trigger* t : PartTriggers(*p, nullptr)) {
-                if (t->collider.layer != kPartTriggersLayer) continue;
+                if (t->collider.layer != kPartTriggersLayer || !t->collider.enabled) continue;
                 double at = 0.0;
                 Vector3d normal;
                 if (ShapeRayCast(t->placed, origin, direction, 300.0, at, normal) && at < nearest) {

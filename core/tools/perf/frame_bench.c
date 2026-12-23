@@ -7,11 +7,12 @@
  * does the same work in every run: the script takes, per frame, the minimum over the runs, which removes preemption and most of the
  * load of other processes.
  *
- * argv: game_root data_dir reduced_model_dir saves_dir craft frames out.bin [core=N] [map=FRAME] [noviews] [probe] [digest]
+ * argv: game_root data_dir reduced_model_dir saves_dir craft frames out.bin [core=N] [map=FRAME] [noviews] [probe] [digest] [rest] [toggle=N]
  * out.bin: float64 nanoseconds, COLUMNS per frame: kspcore_frame, the view getters, kspcore_fx, the HUD probe,
  * then the stages of a KSPCORE_FRAME_PROFILE build (zero otherwise).
  * digest: also hashes everything the C ABI publishes, over a flight with three more stagings and the map on and off (frame_digest.h);
  * equal digests of two builds = the same values in every frame.
+ * rest: no throttle, SAS or staging, the craft stays on the pad. toggle=N: presses "Toggle" (cargo and service bays) of every part every N frames (WP-FIX-17).
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -120,10 +121,10 @@ int main(int argc, char** argv) {
     const kspcore_snapshot_view* snap = NULL;
     double *out, sum = 0.0;
     FILE* f;
-    int frames, k, i, core = 8, map_frame = -1, views = 1, probe = 0, digest = 0;
+    int frames, k, i, core = 8, map_frame = -1, views = 1, probe = 0, digest = 0, rest = 0, toggle = 0;
     uint64_t cpu = 0;
     if (argc < 8) {
-        printf("usage: frame_bench game_root data_dir reduced_model_dir saves_dir craft frames out.bin [core=N] [map=FRAME] [noviews] [probe] [digest]\n");
+        printf("usage: frame_bench game_root data_dir reduced_model_dir saves_dir craft frames out.bin [core=N] [map=FRAME] [noviews] [probe] [digest] [rest] [toggle=N]\n");
         return 2;
     }
     frames = atoi(argv[6]);
@@ -133,6 +134,8 @@ int main(int argc, char** argv) {
         if (strcmp(argv[i], "noviews") == 0) views = 0;
         if (strcmp(argv[i], "probe") == 0) probe = 1;
         if (strcmp(argv[i], "digest") == 0) digest = 1;
+        if (strcmp(argv[i], "rest") == 0) rest = 1;
+        if (strncmp(argv[i], "toggle=", 7) == 0) toggle = atoi(argv[i] + 7);
     }
     clock_init(core);
     memset(&cfg, 0, sizeof cfg);
@@ -165,13 +168,26 @@ int main(int argc, char** argv) {
         in.screen_height = 720;
         in.has_focus = 1;
         in.real_time_since_startup = (float)k * 0.02f;
-        if (k == 100) {
+        if (k == 100 && !rest) {
             down[0] = 122, down[1] = 116, down[2] = 32; /* Z full throttle, T SAS, Space stage */
             in.keys_down = down;
             in.keys_down_count = 3;
             held[0] = 122;
             in.keys_held = held;
             in.keys_held_count = 1;
+        }
+        if (toggle > 0 && k >= 50 && k % toggle == 0) {
+            const kspcore_snapshot_view* s = kspcore_snapshot(sim);
+            uint32_t p;
+            for (p = 0; p < s->part_count; ++p) {
+                kspcore_command c;
+                memset(&c, 0, sizeof c);
+                c.struct_size = sizeof c;
+                c.kind = KSPCORE_CMD_PART_EVENT;
+                c.i0 = (int32_t)s->parts[p].id;
+                c.text = "Toggle";
+                kspcore_commands_submit(sim, &c, 1);
+            }
         }
         if (k == map_frame) {
             kspcore_command c;

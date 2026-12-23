@@ -21,6 +21,8 @@ namespace {
 using GE = GameEvents;
 bool SceneEditor() { return SaveEnvironment::Current().loadedScene == GameScenes::EDITOR; }
 bool SceneFlight() { return SaveEnvironment::Current().loadedScene == GameScenes::FLIGHT; }
+// Unity's `part != null`: false for a destroyed object, whose memory is gone here
+bool Exists(const Part* p) { return std::find(Part::allParts.begin(), Part::allParts.end(), p) != Part::allParts.end(); }
 std::vector<CompoundPartModule*> CmpModules(Part& p) {  // GetComponents<CompoundPartModule>()
     std::vector<CompoundPartModule*> r;
     for (size_t i = 0; i < p.Modules().Count(); i++)
@@ -33,7 +35,9 @@ CompoundPart::CompoundPart() { className = "CompoundPart"; }
 
 CompoundPart::~CompoundPart() {
     if (subscribed_) GE::onEditorPartEvent.Remove(this, &CompoundPart::OnEditorEvent);
-    // the target may already be gone (test teardown frees parts in any order): the delegates are removed by DumpTarget / OnPartDestroy
+    // Part.OnDestroy (Part.cs:2025) runs onPartDestroy (CompoundPart.cs:283): a part destroyed with its link still set (a fuel line on a dropped
+    // booster) leaves its target's fuelLookupTargets. The target itself may already be gone (Unity: target == null)
+    if (target != nullptr && Exists(target)) DumpTarget();
 }
 
 // CompoundPart.cs:128
@@ -359,8 +363,11 @@ void CompoundPart::onEditorEndTweak() {
 
 // CompoundPart.cs:319
 void CompoundPart::ToggleSymmetryCounterpartsTweak(bool toggleValue) {
-    for (Part* sc : symmetryCounterparts)
-        if (auto* compoundPart = dynamic_cast<CompoundPart*>(sc)) compoundPart->set_isTweakingTarget(toggleValue);
+    for (Part* sc : symmetryCounterparts) {
+        // `symmetryCounterparts[i] != null`: a counterpart on another stage that was unloaded is destroyed
+        auto* compoundPart = Exists(sc) ? dynamic_cast<CompoundPart*>(sc) : nullptr;
+        if (compoundPart != nullptr) compoundPart->set_isTweakingTarget(toggleValue);
+    }
 }
 
 // CompoundPart.cs:334

@@ -508,6 +508,8 @@ JPH::Ref<JPH::Shape> MakeChildShape(const ShapeDesc& s, uint32_t userData, const
         shape = MakeShape(s, mat);
     }
     shape->SetUserData(userData);
+    // the box that stands in for a flat hull sits in an offset shape, and Jolt asks the inner shape for the user data
+    if (shape->GetType() == JPH::EShapeType::Decorated) const_cast<JPH::Shape*>(static_cast<const JPH::DecoratedShape*>(shape.GetPtr())->GetInnerShape())->SetUserData(userData);
     return shape;
 }
 
@@ -1061,7 +1063,15 @@ bool PhysicsWorld::SetCompoundChildPoses(BodyId id, const std::vector<CompoundCh
     if (!lock.Succeeded()) return false;
     for (const CompoundChildPose& p : poses) {
         if (p.index >= inner->GetNumSubShapes()) return false;
-        inner->ModifyShape(p.index, JPH::Vec3(p.position.x, p.position.y, p.position.z), JPH::Quat(p.rotation.x, p.rotation.y, p.rotation.z, p.rotation.w).Normalized());
+        const JPH::Vec3 position(p.position.x, p.position.y, p.position.z);
+        const JPH::Quat rotation = JPH::Quat(p.rotation.x, p.rotation.y, p.rotation.z, p.rotation.w).Normalized();
+        if (p.shape) {
+            const uint32_t userData = static_cast<uint32_t>(inner->GetSubShape(p.index).mShape->GetUserData());
+            const JPH::Ref<JPH::Shape> shape = MakeChildShape(*p.shape, userData, m.MaterialFor(p.shape->material));
+            inner->ModifyShape(p.index, position, rotation, shape);
+        } else {
+            inner->ModifyShape(p.index, position, rotation);
+        }
     }
     // the outer shape's centre of mass is the caller's, unchanged: the previous and the new one are the same
     const JPH::Vec3 com = lock.GetBody().GetShape()->GetCenterOfMass();
@@ -1486,6 +1496,30 @@ void PhysicsWorld::OverlapSphereShapes(const Vector3d& centre, double radius, ui
     const MaskLayerFilter olf(layers);
     const JPH::RVec3 c = ToRVec3(centre);
     impl_->system.GetNarrowPhaseQueryNoLock().CollideShape(sphere, JPH::Vec3::sReplicate(1.0f), JPH::RMat44::sTranslation(c), settings, c, collector, {}, olf);
+    for (const JPH::CollideShapeResult& h : collector.mHits) {
+        JPH::BodyLockRead lock(impl_->system.GetBodyLockInterfaceNoLock(), h.mBodyID2);
+        if (!lock.Succeeded()) continue;
+        const JPH::Body& b = lock.GetBody();
+        ShapeOverlap o;
+        o.body = h.mBodyID2.GetIndexAndSequenceNumber();
+        o.userData = b.GetUserData();
+        o.subShapeUserData = static_cast<uint32_t>(b.GetShape()->GetSubShapeUserData(h.mSubShapeID2));
+        out.push_back(o);
+    }
+    auto key = [](const ShapeOverlap& o) { return std::tie(o.body, o.subShapeUserData); };
+    std::sort(out.begin(), out.end(), [&](const ShapeOverlap& a, const ShapeOverlap& b) { return key(a) < key(b); });
+    out.erase(std::unique(out.begin(), out.end(), [&](const ShapeOverlap& a, const ShapeOverlap& b) { return key(a) == key(b); }), out.end());
+}
+
+void PhysicsWorld::OverlapShapeShapes(const PlacedShape& shape, uint32_t layers, std::vector<ShapeOverlap>& out) const {
+    out.clear();
+    const JPH::Ref<JPH::Shape> s = MakeChildShape(shape.shape, 0);
+    JPH::CollideShapeSettings settings;
+    JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> collector;
+    const MaskLayerFilter olf(layers);
+    const JPH::RVec3 at = ToRVec3(shape.position);
+    const JPH::RMat44 t = JPH::RMat44::sRotationTranslation(ToQuat(shape.rotation).Normalized(), at).PreTranslated(s->GetCenterOfMass());
+    impl_->system.GetNarrowPhaseQueryNoLock().CollideShape(s, JPH::Vec3::sReplicate(1.0f), t, settings, at, collector, {}, olf);
     for (const JPH::CollideShapeResult& h : collector.mHits) {
         JPH::BodyLockRead lock(impl_->system.GetBodyLockInterfaceNoLock(), h.mBodyID2);
         if (!lock.Succeeded()) continue;
