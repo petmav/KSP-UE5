@@ -942,6 +942,15 @@ add_test(NAME capi.audio
          COMMAND capi_audio ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_audio_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wp49b/audio_map.json)
 set_tests_properties(capi.audio PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-58: the console and the sounds in the Unreal shell's call order (a sim without a game, then flight and space center)
+add_executable(capi_ue_shell capi/capi_ue_shell.c)
+target_include_directories(capi_ue_shell PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_ue_shell PRIVATE kspcore)
+set(_ue_shell_work ${CMAKE_CURRENT_BINARY_DIR}/capi_ue_shell_work)
+add_test(NAME capi.ue_shell
+         COMMAND capi_ue_shell ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_ue_shell_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wp49b/audio_map.json)
+set_tests_properties(capi.ue_shell PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-46c: the space center with the prefab values extracted from the user's game copy (ue5/Tools/extract_career.py, never committed),
 # skipped where they are not (CI); the numbers from that file at run time
 add_executable(capi_career_real capi/capi_career_real.c)

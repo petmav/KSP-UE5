@@ -200,7 +200,7 @@ bool FKspDebugWindowTest::RunTest(const FString&)
 	TestTrue(TEXT("the switch is there"), Window->Press("cheat_infinitepropellant"));
 	TestTrue(TEXT("infinite propellant on"), (FKspDebug::Cheats(*Sim->MutableSim()) & (1u << 3)) != 0);
 	TestTrue(TEXT("pressing again"), Window->Press("cheat_infinitepropellant"));
-	TestEqual(TEXT("off"), FKspDebug::Cheats(*Sim->MutableSim()), 0u);
+	TestTrue(TEXT("off"), FKspDebug::Cheats(*Sim->MutableSim()) == 0u);
 
 	Window->ShowPage(EKspDebugPage::Kerbals);
 	TestTrue(TEXT("kerbal rows with a button"), FKspDebug::Kerbals(*Sim->MutableSim()).Num() > 0 && Window->Press("tab_kerbals"));
