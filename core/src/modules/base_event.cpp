@@ -390,6 +390,12 @@ void BaseActionList::ReflectActions(const ModuleClassInfo& cls) {
         actions_.push_back(std::make_shared<BaseAction>(this, a->method, MakeKSPActionAttribute(*a)));
 }
 
+// BaseActionList.cs:110
+BaseAction* BaseActionList::Add(std::string name, const KSPActionAttribute& attr) {
+    actions_.push_back(std::make_shared<BaseAction>(this, std::move(name), attr));
+    return actions_.back().get();
+}
+
 BaseAction* BaseActionList::operator[](std::string_view name) const {
     for (const auto& a : actions_)
         if (a->name == name) return a.get();

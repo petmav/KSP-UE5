@@ -11,6 +11,8 @@
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/modules/base_event.hpp"
 #include "ksp/modules/base_field.hpp"
+#include "ksp/modules/module_part_variants.hpp"
+#include "ksp/modules/module_structural.hpp"
 #include "ksp/modules/part_module.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/parts/part.hpp"
@@ -164,9 +166,11 @@ BaseField* ChangeableField(Part& p, int moduleIndex, std::string_view fieldName)
     return toggle || range ? f : nullptr;
 }
 
-// object.Equals for the two value types these controls hold (bool, float)
+// object.Equals for the value types these controls hold (bool, float, int, string)
 bool SameValue(const ModuleValue& a, const ModuleValue& b) {
     if (const bool* x = std::get_if<bool>(&a)) return std::holds_alternative<bool>(b) && std::get<bool>(b) == *x;
+    if (const int32_t* x = std::get_if<int32_t>(&a)) return std::holds_alternative<int32_t>(b) && std::get<int32_t>(b) == *x;
+    if (const std::string* x = std::get_if<std::string>(&a)) return std::holds_alternative<std::string>(b) && std::get<std::string>(b) == *x;
     const float* x = std::get_if<float>(&a);
     return x != nullptr && std::holds_alternative<float>(b) && std::get<float>(b) == *x;
 }
@@ -190,6 +194,9 @@ void SetFieldValue(Part& p, int moduleIndex, BaseField& field, const ModuleValue
             if (f == nullptr) continue;
             changed = changed || !SameValue(f->GetValue(), newValue);
             f->SetValue(newValue);
+            // :90 FireSymmetryEvents
+            if (f->uiControlEditor && f->uiControlEditor->onSymmetryFieldChanged) f->uiControlEditor->onSymmetryFieldChanged(field, newValue);
+            if (f->uiControlFlight && f->uiControlFlight->onSymmetryFieldChanged) f->uiControlFlight->onSymmetryFieldChanged(field, newValue);
         }
     }
     if (!changed) return;
@@ -265,7 +272,104 @@ std::vector<PartResourceRow> ListPartResources(Part& p) {
     return out;
 }
 
-// C# UIPartActionResource.cs:96-108 (FlowBtnToggled -> SetButtonState: resource.flowState, this part only)
+namespace {
+PartResource* ResourceOf(Part& p, std::string_view name) {
+    for (int i = 0; i < static_cast<int>(p.Resources.Count()); ++i)
+        if (p.Resources.At(i).resourceName == name) return &p.Resources.At(i);
+    return nullptr;
+}
+}  // namespace
+
+// C# UIPartActionResourceEditor.cs:123 OnSliderChanged / :129 onSliderChangeProcess, :184 OnFieldInput with :90 UpdateItem
+bool SetPartResourceAmount(Part& p, std::string_view resourceName, double value, bool typed) {
+    if (!HighLogic::LoadedSceneIsEditor || !std::isfinite(value)) return false;
+    if (!InputLockManager::IsUnlocked(ControlTypes::TWEAKABLES_ANYCONTROL)) return false;
+    bool shown = false;
+    for (const PartResourceRow& row : ListPartResources(p)) shown = shown || row.name == resourceName;
+    PartResource* r = ResourceOf(p, resourceName);
+    if (!shown || r == nullptr) return false;
+    const double max = r->maxAmount;
+    const auto position = [](float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; };  // Slider.value clamps to 0..1
+    bool moved = true;
+    if (typed) {
+        float result = static_cast<float>(value);
+        const float top = static_cast<float>(max);
+        result = result < 0.0f ? 0.0f : result > top ? top : result;  // Mathf.Clamp
+        const float before = position(static_cast<float>(r->amount / max));
+        r->amount = result;
+        // UpdateItem puts the slider there; only a slider that moved runs its handler (no rounding after a typed number)
+        const float now = position(static_cast<float>(r->amount / max));
+        moved = now != before;
+        if (moved) r->amount = static_cast<double>(now) * max;
+    } else {
+        const float at = position(static_cast<float>(value));
+        // Mathf.Round(slider.value * 10f) / 10f (Math.Round is to even; the product is stored into Round's float argument)
+        const float tenths = f32store(dotnet::Math::Round(static_cast<double>(f32store(fx(at) * 10.0))));
+        const float num = f32store(fx(tenths) / 10.0);
+        r->amount = static_cast<double>(num) * max;
+    }
+    if (moved) {
+        for (Part* other : p.symmetryCounterparts)  // UIPartActionResourceItem.cs SetSymCounterpartsAmount
+            if (PartResource* o = ResourceOf(*other, resourceName)) o->amount = r->amount;
+        if (EditorLogic::fetch != nullptr) GameEvents::onEditorShipModified.Fire(EditorLogic::fetch->ship);  // :126
+    }
+    return true;
+}
+
+bool SetPartVariant(Part& p, int variantIndex) {
+    for (int m = 0; m < static_cast<int>(p.Modules().Count()); ++m) {
+        auto* v = dynamic_cast<ModulePartVariants*>(p.Modules()[m]);
+        if (v == nullptr || !v->isEnabled) continue;
+        BaseField* f = v->Fields()["variantIndex"];
+        if (f == nullptr || !CanActivateField(*f, p) || !f->guiInteractable || SceneControl(*f) == nullptr || !SceneControl(*f)->controlEnabled)
+            return false;
+        if (!InputLockManager::IsUnlocked(ControlTypes::TWEAKABLES_ANYCONTROL)) return false;
+        if (variantIndex < 0 || variantIndex >= static_cast<int>(v->variantList.size())) return false;
+        SetFieldValue(p, m, *f, ModuleValue(static_cast<int32_t>(variantIndex)));
+        return true;
+    }
+    return false;
+}
+
+std::vector<PartOptionRow> ListPartOptions(Part& p) {
+    std::vector<PartOptionRow> out;
+    for (int m = 0; m < static_cast<int>(p.Modules().Count()); ++m) {
+        PartModule& pm = *p.Modules()[m];
+        if (!pm.isEnabled) continue;
+        for (size_t j = 0; j < pm.Fields().Count(); ++j) {
+            BaseField* f = pm.Fields()[j];
+            if (!CanActivateField(*f, p) || !f->guiInteractable || SceneControl(*f) == nullptr) continue;
+            const UI_Control& c = *SceneControl(*f);
+            if (!c.controlEnabled || !c.Is("UI_Cycle") || !std::holds_alternative<int32_t>(f->GetValue())) continue;
+            if (!InputLockManager::IsUnlocked(c.requireFullControl ? ControlTypes::TWEAKABLES_FULLONLY : ControlTypes::TWEAKABLES_ANYCONTROL))
+                continue;
+            PartOptionRow row;
+            row.moduleIndex = m;
+            row.name = f->name();
+            row.guiName = f->guiName;
+            row.index = std::get<int32_t>(f->GetValue());
+            if (auto* nodes = dynamic_cast<ModuleDynamicNodes*>(&pm); nodes != nullptr && row.name == "setIndex") {
+                row.options = nodes->stateNames;  // ModuleDynamicNodes.cs sets the control's stateNames from its node sets
+            } else {
+                for (const std::string& tag : c.stateNames) row.options.push_back(KSP::Localization::Localizer::Format(tag));
+            }
+            if (!row.options.empty()) out.push_back(std::move(row));
+        }
+    }
+    return out;
+}
+
+bool SetPartOption(Part& p, int moduleIndex, std::string_view fieldName, int index) {
+    for (const PartOptionRow& row : ListPartOptions(p)) {
+        if (row.moduleIndex != moduleIndex || row.name != fieldName) continue;
+        if (index < 0 || index >= static_cast<int>(row.options.size())) return false;
+        SetFieldValue(p, moduleIndex, *p.Modules()[moduleIndex]->Fields()[fieldName], ModuleValue(static_cast<int32_t>(index)));
+        return true;
+    }
+    return false;
+}
+
+// C# UIPartActionResource.cs:96-108 (flight: this part only); UIPartActionResourceEditor.cs:178 (editor: the counterparts too)
 bool SetPartResourceFlow(Part& p, std::string_view resourceName, bool open) {
     if (!InputLockManager::IsUnlocked(ControlTypes::TWEAKABLES_ANYCONTROL)) return false;
     bool shown = false;
@@ -275,6 +379,12 @@ bool SetPartResourceFlow(Part& p, std::string_view resourceName, bool open) {
     for (int i = 0; i < count; ++i) {
         PartResource& r = p.Resources.At(i);
         if (r.resourceName == resourceName) {
+            if (r.flowState != open && HighLogic::LoadedSceneIsEditor) {
+                r.SetFlowState(open);
+                for (Part* other : p.symmetryCounterparts)  // UIPartActionResourceItem.cs SetSymCounterpartsFlowState
+                    if (PartResource* o = ResourceOf(*other, resourceName)) o->SetFlowState(open);
+                return true;
+            }
             r.SetFlowState(open);
             return true;
         }

@@ -30,6 +30,7 @@ namespace ksp {
 
 class BaseField;
 class BaseFieldList;
+class Part;
 
 // BasePAWGroup.cs
 struct BasePAWGroup {
@@ -55,9 +56,12 @@ public:
     bool suppressEditorShipModified = false;
     std::vector<std::pair<std::string, cs::CsValue>> params;
     BaseField* field = nullptr;  // UI_Control.Setup
+    std::vector<std::string> stateNames;  // UI_Cycle.stateNames as the attribute gives them (localisation tags)
     // UI_Control.onFieldChanged: called by the part window after it changed the field, with the old value. Set by the module that
     // subscribes (ModuleEngines.thrustPercentage, ModuleServiceModule.openCutaway).
     std::function<void(BaseField&, const ModuleValue&)> onFieldChanged;
+    // UI_Control.onSymmetryFieldChanged: called for a symmetry counterpart's control, with the clicked part's field and the new value
+    std::function<void(BaseField&, const ModuleValue&)> onSymmetryFieldChanged;
 
     bool Is(std::string_view name) const;
     const cs::CsValue* Param(std::string_view name) const;
@@ -211,6 +215,12 @@ public:
     void OnLoad(const ConfigNode& node);                                                   // :169
     void OnSave(ConfigNode& node) const;                                                   // :187
     void SetAxis(float axisValue);                                                         // :213
+    // WP-40d: the statics over parts the action group panel uses (the robotic-controller overloads are not ported)
+    static int AxisGroupsLength();                                                         // BaseAxisField.cs:43
+    static std::vector<BaseAxisField*> CreateAxisList(const std::vector<Part*>& parts, int64_t group, int overrideGroup, bool overrideDefault, bool include);  // :240
+    static std::vector<BaseAxisField*> CreateAxisList(Part& p, int64_t group, int overrideGroup, bool overrideDefault, bool include);  // :259
+    static std::vector<bool> CreateGroupList(const std::vector<Part*>& parts, int groupOverride = 0);  // :301
+    static bool ContainsNonDefaultAxes(Part& p);                                           // :343
 };
 
 // BaseFieldList.cs (BaseFieldList<BaseField, KSPField> and the BaseFieldList subclass)

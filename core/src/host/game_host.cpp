@@ -19,8 +19,11 @@
 #include <vector>
 
 #include "engine_thrust_transforms.hpp"
+#include "flight_frame.hpp"
 #include "host_internal.hpp"
+#include "eva_host.hpp"
 #include "mission_host.hpp"
+#include "career_host.hpp"
 #include "space_center_host.hpp"
 #include "tracking_station_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
@@ -437,6 +440,7 @@ std::u16string Utf8ToUtf16(const char* s) {
 struct GameHost::Impl : MissionHostScene {
     // WP-54e: the mission system and what it asks of the scene (mission_host.cpp)
     std::unique_ptr<MissionHost> missions;
+    CareerHost career;  // WP-46b (career_host.hpp): the ScenarioModules of the flight, space center and editor scenes
     std::unique_ptr<TrackingStationHost> tracking;  // WP-44c
     std::unique_ptr<SpaceCenterHost> spaceCenter;  // WP-46a (space_center_host.hpp)
     void MissionScreenMessage(const std::string& text, float duration) override;
@@ -512,6 +516,8 @@ struct GameHost::Impl : MissionHostScene {
     void PostEvent(int kind, int a = 0, int b = 0, int id = 0, const char* text = nullptr, const double* d = nullptr, int nd = 0);
     CelestialBody& Kerbin() { return *sys->GetBodyByName("Kerbin"); }
     void StartScene(GameScenes scene);
+    void LeaveForSpaceCenter(bool recover);  // WP-46b
+    void SaveBeforeLeaving();                // WP-46b
     void StartTrackingStation();
     void EndScene();
     void BuildSnapshot();
@@ -554,6 +560,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<EngineModels> engines;
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
     std::unique_ptr<FxHost> fxHost;                         // WP-UE-16b: effects (before `models` in destruction order)
+    std::unique_ptr<EvaHost> eva;                           // WP-32b: kerbals outside the ship
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
     FlightInputHandler fih;
     FrameStagingHost stagingHost;
@@ -799,7 +806,7 @@ GameHost::Impl::Impl() {
     tap = std::make_unique<Tap>(this);
     sceneLog = std::make_unique<SceneLog>();
     missions = std::make_unique<MissionHost>(*this);
-    spaceCenter = std::make_unique<SpaceCenterHost>();
+    spaceCenter = std::make_unique<SpaceCenterHost>(career);
 }
 
 void GameHost::Impl::AttachHeightPqs() {
@@ -890,6 +897,7 @@ GameHost::Impl::Flight::~Flight() {
     FlightGlobals::ResetSpeedModesForTests();
     owned.clear();
     Vessel::SpawnedVessels().clear();
+    eva.reset();  // after the kerbals' parts, before the bubble
     wheels.reset();
     models.reset();
     kscHost.reset();
@@ -900,6 +908,8 @@ GameHost::Impl::Flight::~Flight() {
     sphere.reset();
     im.AttachHeightPqs();  // the flight's spheres are gone: every body's pqsController is a height-only one again
     Vessel::env.pqsSurfaceHeight = nullptr;
+    Vessel::env.pqsLevels = nullptr;
+    DisconnectAutopilotSpeedMode();
     setup.reset();
     space_center::SceneGraph::Reset();
     // (FlightDriver's statics are not reset here: they hold what the NEXT flight scene starts from, set by StartWithNewLaunch /
@@ -921,7 +931,7 @@ GameHost::Impl::Flight::~Flight() {
     OrbitPhysicsManager::env = OrbitPhysicsManager::Environment{};
     FlightScene::hooks = FlightScene::Hooks{};
     DockingEnvironment::modelTransformPose = nullptr;
-    im.Kerbin().inverseRotation = false;
+    SetHomeReferenceFrame(im.sys->Bodies(), im.Kerbin(), false);
     GameSettings::PHYSICS_EASE = true;
     Vessel::SpawnedVessels().clear();
 }
@@ -934,6 +944,7 @@ GameHost::Impl::Flight::~Flight() {
 // pose is that of the moment the vessel's bodies are built: a cover moved later keeps its colliders until they are rebuilt.
 std::vector<ColliderProxy> GameHost::Impl::Flight::ClampColliders(const Part& part, const std::function<std::vector<ColliderProxy>(const Part&)>& prefab) {
     Part& p = const_cast<Part&>(part);
+    if (std::vector<ColliderProxy> kerbal; eva && eva->Colliders(part, kerbal)) return kerbal;  // WP-32b
     const auto* clamp = dynamic_cast<const LaunchClamp*>(p.FindModuleOfClass("LaunchClamp"));
     if (clamp == nullptr && p.FindModuleOfClass("ModuleDockingNode") == nullptr) return prefab(part);
     if (const std::shared_ptr<mu::PartModelRig> rig = models ? models->LiveRig(p) : nullptr; rig && rig->Valid()) {
@@ -964,7 +975,7 @@ void GameHost::Impl::Flight::Compose() {
     // PhysicsGlobals.Start (PhysicsGlobals.cs:2752): bodyLiftCurve = GetLiftingSurfaceCurve("BodyLift")
     PhysicsGlobals::Instance()->bodyLiftCurve = PhysicsGlobals::GetLiftingSurfaceCurve("BodyLift");
     PhysicsGlobals::Instance()->CalculateValues(im.sys->Bodies(), im.planetarium.Sun);
-    for (CelestialBody* b : im.sys->Bodies()) b->inverseRotation = false;
+    ClearReferenceFrame(im.sys->Bodies());
     // TimeWarp, the Planetarium clock (tests/physics_bubble_fixture.hpp BubbleScene)
     twEnv.LoadedSceneValue = GameScenes::FLIGHT;
     TimeWarp::environment = &twEnv;
@@ -987,12 +998,13 @@ void GameHost::Impl::Flight::Compose() {
     const std::string root = cfg.gameRoot;
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
     bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) { return ClampColliders(p, prefab); };
+    bubbleOptions.vessel.mutableColliders = [this](const Part& p) { return eva && eva->HasMovingColliders(p); };  // WP-32b
     bubble = std::make_unique<PhysicsBubble>(*world, bubbleOptions);
     bubble->FlightIntegrators().kernel = AeroKernel::SoA;  // bit for bit the exact port's results (WP-20d's gates), 2.2 times as fast
     bubble->Install();
     bubble->SetFrameOriginWorld(kerbin.position);  // the physics origin at the dominant body's centre (WP-20b's choice)
-    // the rotating frame (OrbitPhysicsManager.checkReferenceFrame below the threshold)
-    kerbin.inverseRotation = true;
+    // the rotating frame of the home body: a launch assembles the ship in it; a resumed flight leaves it in Awake
+    SetHomeReferenceFrame(im.sys->Bodies(), kerbin, true);
     im.planetarium.UpdateCBs();
     // the engines with their real thrust transforms (WP-17b data)
     engines = std::make_unique<EngineModels>(cfg.dataDir + "/engine_thrust_transforms.json");
@@ -1039,6 +1051,22 @@ void GameHost::Impl::Flight::Compose() {
     fih.Awake();
     fih.Start();
     bubble->SetFlightInputHandler(&fih);
+    // WP-32b: kerbals outside; nothing runs before the first one
+    EvaHostScene es;
+    es.bubble = bubble.get();
+    es.partShapes = [this](Part& p) {
+        const std::shared_ptr<mu::PartModelRig> rig = models->LiveRig(p);
+        return rig && rig->Valid() ? rig->Colliders() : colliders->Shapes(p);
+    };
+    es.screenMessage = [this](const std::string& text, float duration) { im.MissionScreenMessage(text, duration); };
+    es.camera = [this] { return camera.get(); };
+    es.mapShown = [this] { return MapShown(); };
+    es.beginEffects = [this](Vessel& v) {
+        fxHost->BeginParts(v);
+        fxHost->InitializeParts(v);
+    };
+    es.extractionRoot = cfg.extractionRoot;
+    eva = std::make_unique<EvaHost>(std::move(es));
 }
 
 // PQS sphere of Kerbin around the KSC, the KSC colliders at the sandbox facility levels, PSystemSetup's launch sites
@@ -1063,6 +1091,14 @@ void GameHost::Impl::Flight::LaunchSetup() {
     Vessel::env.pqsSurfaceHeight = [](CelestialBody& b, const Vector3d& n) {
         return b.pqsController != nullptr ? b.pqsController->GetSurfaceHeight(n, true) : b.Radius;
     };
+    // Vessel.checkLanded, GoOffRails (Vessel.cs:1036-1037, :2403-2412): a landed vessel saved on ground of the same detail is left as it stood (WP-FIX-10)
+    Vessel::env.pqsLevels = [](CelestialBody& b, int& minLevel, int& maxLevel) {
+        if (b.pqsController == nullptr) return false;
+        minLevel = b.pqsController->minLevel;
+        maxLevel = b.pqsController->maxLevel;
+        return true;
+    };
+    ConnectAutopilotSpeedMode();
     bubble->Contacts().HostTerrain(kerbin, *sphere->sphere);
     terrain = sphere.get();
     terrainBody = &kerbin;
@@ -1213,6 +1249,12 @@ void GameHost::Impl::Flight::Awake() {
     };
     ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();
     levelFrame0 = Time::frameCount;
+    // OrbitPhysicsManager.Awake runs before FlightDriver.Start (both are the scene's MonoBehaviours): a resumed vessel's SetActiveVessel asks it
+    // for the vessel's own body as the dominant one (FlightGlobals.cs:1040-1041), from a world no body holds (WP-FIX-10)
+    opm = std::make_unique<OrbitPhysicsManager>();
+    if (FlightDriver::StartupBehaviour == FlightDriver::StartupBehaviours::RESUME_SAVED_FILE ||
+        FlightDriver::StartupBehaviour == FlightDriver::StartupBehaviours::RESUME_SAVED_CACHE)
+        StartResumedFrame(im.planetarium, im.sys->Bodies());
     driver->Awake();
     driver->Start();
     ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();  // after Game.Load: the live game, not the freed one
@@ -1248,13 +1290,14 @@ void GameHost::Impl::Flight::Awake() {
     if (active == nullptr && !FlightGlobals::Vessels.empty()) active = FlightGlobals::Vessels.front();
     if (active == nullptr) throw std::runtime_error("the flight scene has no vessel");
     // FlightDriver.cs:223 (BubbleScene::Start): the world origin moves to the active vessel, FlightGlobals.ready, OrbitPhysicsManager.Start
+    if (owned.empty()) PlaceResumedVessels();
     FloatingOrigin::SetOffset(Vector3d(active->vesselTransform.position));
     FlightGlobals::ActiveVessel = active;
     FlightGlobals::currentMainBody = active->mainBody();
     FlightGlobals::ready = true;
     Vessel::env.frameCount += 1000;  // every vessel made so far is past its physics hold (Vessel.PhysicsHoldExpired)
-    opm = std::make_unique<OrbitPhysicsManager>();
     opm->Start();
+    if (owned.empty()) CentrePhysicsOrigin(*bubble, *active->mainBody());
     // Vessel.MakeActive runs once, as under FlightDriver.Start (a loaded flight: FlightGlobals.SetActiveVessel, FlightDriver.cs:224; a new
     // launch: ShipConstruction.cs:420). The loaded flight's ran above, before this scene had a StageManager, so its ResumeStaging (the
     // staging stack at the vessel's current stage: Vessel.cs:2140, StageManager.cs:286) is what is left to run.
@@ -1619,6 +1662,7 @@ void GameHost::Impl::Flight::FixedUpdateScript() {
     tw.FixedUpdate();  // TimeWarp.FixedUpdate (:405), trace seq 19
     KSP_FRAME_LAP("fixed: planetarium, warp");
     bubble->FixedUpdate();
+    eva->AfterFixedUpdate();  // WP-32b: OnCollision* / OnTrigger* of the kerbals outside
     KSP_FRAME_LAP("fixed: physics bubble");
     if (deltaV) deltaV->FlightFixedUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:234
     KSP_FRAME_LAP("fixed: delta-v");
@@ -1709,6 +1753,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     }
     KSP_FRAME_LAP("update: input, commands, warp");
     bubble->Update();
+    eva->Update(im.unscaledDeltaTime);  // WP-32b: KerbalEVA.Update
     im.missions->Update();  // MissionSystem.Update (MissionSystem.cs:133): nothing without a mission
     SyncVesselComponents();
     KSP_FRAME_LAP("update: physics bubble");
@@ -1728,6 +1773,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     Mouse::ResumeCoroutines();  // Unity's coroutine pass after every Update: the TapRoutines of Mouse.Left / Right / Middle
     // the same pass: StageManager's SortIconsSequence and cooldownSeparation (StageManager.cs:1150, :1308)
     if (stageManager) stageManager->Tick(static_cast<double>(Time::deltaTime));
+    eva->ResumeAfterUpdate();  // the same pass: the kerbals' coroutines (WP-32b)
     tw.ResumeAfterUpdate();  // the same pass: autoWarpTo's `yield return null` (TimeWarp.cs:812), CancelAutoWarp's DelayedCallback (:729)
     KSP_FRAME_LAP("update: staging, mouse coroutines");
     models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
@@ -1736,6 +1782,7 @@ void GameHost::Impl::Flight::UpdateScript() {
 void GameHost::Impl::Flight::LateUpdateScript() {
     KSP_FRAME_LAP("loop: animations, coroutines");
     bubble->LateUpdate();
+    eva->LateUpdate();  // WP-32b
     ModuleDockingNode::UpdateAll(true);  // ModuleDockingNode.cs:1301, ModuleGrappleNode.cs:500
     ModuleGrappleNode::UpdateAll(true);
     KSP_FRAME_LAP("late: physics bubble");
@@ -1818,6 +1865,11 @@ void GameHost::Impl::MissionInLaunchWorld(const std::function<void()>& fn) {
 MissionHost& GameHost::Missions() { return *impl_->missions; }
 SpaceCenterHost& GameHost::SpaceCenter() { return *impl_->spaceCenter; }
 
+EvaHost& GameHost::Eva() {
+    if (!impl_->flight || !impl_->flight->eva) throw std::logic_error("no flight is running");
+    return *impl_->flight->eva;
+}
+
 bool GameHost::StartMission(const std::string& folder, int type, int flags) {
     try {
         std::string error;
@@ -1848,6 +1900,8 @@ void GameHost::Impl::StartScene(GameScenes s) {
     requestedScene = -1;
     frameCount = 0;
     fixedSteps = 0;
+    // WP-46b: before the scene's Game.Load makes the modules (the space center host does its own)
+    if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Prepare(scheduler, GameProcess::Config().gameRoot, Kerbin());
     if (s == GameScenes::FLIGHT) {
         flight = std::make_unique<Flight>(*this, GameProcess::Config());
         flight->Compose();
@@ -1862,8 +1916,9 @@ void GameHost::Impl::StartScene(GameScenes s) {
         HighLogic::fetch->OnSceneLoaded(static_cast<int>(s), false);
         if (s == GameScenes::TRACKSTATION) StartTrackingStation();  // WP-44c
         if (s == GameScenes::SPACECENTER && HighLogic::CurrentGame() != nullptr)  // WP-46a: SpaceCenterMain.cs:22
-            spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot);
+            spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot, Kerbin());
     }
+    if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Start();
     sceneRunning = true;
     PostEvent(KSPCORE_EVENT_SCENE_LOADED, static_cast<int>(s));
 }
@@ -1883,10 +1938,34 @@ void GameHost::Impl::StartTrackingStation() {
     tracking = std::make_unique<TrackingStationHost>(std::move(d));
 }
 
+// PauseMenu "Space Center" (PauseMenu.cs:265-268, :717) and, with `recover`, the altimeter's recovery button
+// (AltimeterSliderButtons.cs:188-190, VesselRetrieval.cs:51-55): both save the flight before they leave it
+void GameHost::Impl::LeaveForSpaceCenter(bool recover) {
+    Game* g = HighLogic::CurrentGame();
+    Vessel* v = FlightGlobals::ActiveVessel;
+    if (g == nullptr || v == nullptr || !g->Parameters->Flight.CanLeaveToSpaceCenter) return;
+    if (recover && !v->IsRecoverable()) return;  // Vessel.cs:679
+    if (FlightGlobals::ClearToSave() != ClearToSaveStatus::CLEAR) return;
+    if (recover) career.RequestRecovery(v->id.ToString());
+    SaveEnvironment::Current().persistentIds.ClearpersistentIdDictionaries();  // PauseMenu.cs:720
+    GamePersistence::SaveGame(g->Updated(), "persistent", saveFolder, SaveMode::OVERWRITE);
+    HighLogic::LoadScene(GameScenes::SPACECENTER);
+}
+
+// KSP saves "persistent" on every way from the space center or the tracking station to another scene that reads it
+// (TrackingStationBuilding.cs:17, KSCVesselMarkers.cs:70, SpaceTracking.cs:588): without it the next scene loads an older career
+void GameHost::Impl::SaveBeforeLeaving() {
+    if (tracking)
+        tracking->Save("persistent", saveFolder);
+    else
+        spaceCenter->SavePersistent();
+}
+
 void GameHost::Impl::EndScene() {
     sceneRunning = false;
     if (missions) missions->OnSceneEnd();
     if (spaceCenter) spaceCenter->End();
+    career.End();  // WP-46b: while the scene's vessels still exist
     flight.reset();
     tracking.reset();  // before the runner: the scene's modules are the runner's
     editor.reset();
@@ -1939,7 +2018,12 @@ void GameHost::Impl::ApplyCommands() {
             case KSPCORE_CMD_REVERT_TO_LAUNCH:
                 if (flight) FlightDriver::RevertToLaunch();
                 break;
+            case KSPCORE_CMD_RECOVER_VESSEL:
+            case KSPCORE_CMD_EXIT_TO_SPACE_CENTER:
+                if (flight) LeaveForSpaceCenter(c.kind == KSPCORE_CMD_RECOVER_VESSEL);
+                break;
             case KSPCORE_CMD_LOAD_SCENE:
+                if (static_cast<GameScenes>(c.i0) != GameScenes::MAINMENU) SaveBeforeLeaving();
                 HighLogic::LoadScene(static_cast<GameScenes>(c.i0));
                 break;
             case KSPCORE_CMD_MAP_VIEW:
@@ -2537,7 +2621,7 @@ bool GameHost::SaveGame(const std::string& saveName, const std::string& file) {
         Game* g = HighLogic::CurrentGame();
         if (g == nullptr) throw std::runtime_error("no current game");
         if (impl_->tracking) return impl_->tracking->Save(file, saveName);  // WP-44c
-        impl_->spaceCenter->Sync();  // WP-46a: what the space center's modules hold
+        impl_->career.Sync();  // WP-46a/b: what the space center's or the editor's modules hold
         const std::string r = GamePersistence::SaveGame(impl_->flight ? g->Updated(GameScenes::LOADING) : *g, file, saveName, SaveMode::OVERWRITE);
         return !r.empty();
     } catch (const std::exception& e) {
@@ -2628,6 +2712,13 @@ bool GameHost::FlyVessel(const std::string& saveName, const std::string& file, i
         const int count = static_cast<int>(state->GetNodes("VESSEL").size());
         const int index = vesselIndex < 0 ? std::stoi(state->GetValue("activeVessel").value_or("0")) : vesselIndex;
         if (index < 0 || index >= count) throw std::runtime_error("no vessel " + std::to_string(index) + " in " + saveName + "/" + file);
+        // KSCVesselMarkers.cs:70: the file about to be loaded is first written from the running scene
+        if (file == "persistent" && saveName == impl_->saveFolder) {
+            impl_->SaveBeforeLeaving();
+            // out of a flight that may be saved (AlarmClockUIFrame.cs:219)
+            if (impl_->flight && HighLogic::CurrentGame() != nullptr && FlightGlobals::ClearToSave() == ClearToSaveStatus::CLEAR)
+                GamePersistence::SaveGame(HighLogic::CurrentGame()->Updated(), "persistent", saveName, SaveMode::OVERWRITE);
+        }
         HighLogic::SaveFolder(saveName);
         impl_->saveFolder = saveName;
         if (!impl_->flight) {
@@ -2654,7 +2745,7 @@ bool GameHost::ExitToMainMenu() {
         if (impl_->tracking)
             impl_->tracking->Save();  // WP-44c
         else {
-            impl_->spaceCenter->Sync();  // KSCPauseMenu.cs:325: Updated() before the save
+            impl_->career.Sync();  // KSCPauseMenu.cs:325: Updated() before the save
             GamePersistence::SaveGame(impl_->flight ? g->Updated() : *g, "persistent", impl_->saveFolder, SaveMode::OVERWRITE);
         }
         HighLogic::LoadScene(GameScenes::MAINMENU);
@@ -2755,6 +2846,8 @@ bool GameHost::RevertToLaunch() {
 
 bool GameHost::LoadScene(int scene) {
     try {
+        // not to the main menu: leaving without a save is what a plain load of it is for (the pause menu's saving exit is ExitToMainMenu)
+        if (static_cast<GameScenes>(scene) != GameScenes::MAINMENU) impl_->SaveBeforeLeaving();
         HighLogic::LoadScene(static_cast<GameScenes>(scene));  // HighLogic.cs:211
         return true;
     } catch (const std::exception& e) {
@@ -2819,6 +2912,7 @@ bool GameHost::Frame(double dtReal) {
                 im.ApplyCommands();
                 im.spaceCenter->Advance(dtReal);
             }
+            im.career.Update();  // WP-46b: ProgressTracking.Update, StrategySystem.Update
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
             ++im.frameCount;
@@ -3048,8 +3142,13 @@ void GameHost::Impl::EnterEditor(int facility, int startup, const std::string& c
     const EditorFacility f = static_cast<EditorFacility>(facility);
     if (startup == KSPCORE_EDITOR_START_BUILDING)
         startup = ShipConstruction::ShipConfig != nullptr && ShipConstruction::ShipType == f ? KSPCORE_EDITOR_START_RESTORE : KSPCORE_EDITOR_START_CLEAN;
-    spaceCenter->Sync();  // the save of the game as it is now (GamePersistence.cs SaveGame(string, ...): Updated())
-    GamePersistence::SaveGame(*g, "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
+    // the save of the game as it is now (GamePersistence.cs SaveGame(string, ...): Updated())
+    if (tracking) {
+        tracking->Save("persistent", saveFolder);
+    } else {
+        career.Sync();
+        GamePersistence::SaveGame(*g, "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
+    }
     if (startup == KSPCORE_EDITOR_START_FILE) {
         std::error_code ec;
         if (!fs::exists(fs::path(craftPath), ec)) throw std::runtime_error("no such craft file: " + craftPath);
@@ -3126,6 +3225,39 @@ EditorLibrary& Library(std::unique_ptr<EditorLibrary>& l) {
     return *l;
 }
 }  // namespace
+bool GameHost::EditorActionGroups(const kspcore_editor_action_group** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_action_groups", false, [&] { return n = RunningEditor(impl_->editor).ActionGroups(out), true; });
+}
+bool GameHost::EditorGroupActions(int set, const kspcore_editor_action_item** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_group_actions", false, [&] { return n = RunningEditor(impl_->editor).GroupActions(set, out), true; });
+}
+bool GameHost::EditorPartActions(const kspcore_editor_action_item** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_part_actions", false, [&] { return n = RunningEditor(impl_->editor).PartActions(out), true; });
+}
+bool GameHost::EditorActionsOfPart(uint32_t partId, const kspcore_editor_action_item** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_actions_of_part", false, [&] { return n = RunningEditor(impl_->editor).ActionsOfPart(partId, out), true; });
+}
+bool GameHost::EditorPartVariants(uint32_t partId, const kspcore_editor_variant** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_part_variants", false, [&] { return n = RunningEditor(impl_->editor).PartVariants(partId, out), true; });
+}
+bool GameHost::EditorPartOptions(uint32_t partId, const kspcore_editor_part_option** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_part_options", false, [&] { return n = RunningEditor(impl_->editor).PartOptions(partId, out), true; });
+}
+bool GameHost::EditorActionPanel(kspcore_editor_action_panel& out) {
+    return EditorCall(error_, "kspcore_editor_action_panel_get", false, [&] { return RunningEditor(impl_->editor).ActionPanel(out); });
+}
+bool GameHost::EditorSubassemblies(const kspcore_craft_file** out, size_t& n) {
+    return EditorCall(error_, "kspcore_editor_subassemblies", false, [&] { return n = Library(impl_->library).Subassemblies(out), true; });
+}
+int GameHost::EditorSubassemblySave(const std::string& name, const std::string& description, bool overwrite) {
+    return EditorCall(error_, "kspcore_editor_subassembly_save", 0, [&] { return RunningEditor(impl_->editor).SubassemblySave(name, description, overwrite); });
+}
+int GameHost::EditorSubassemblyLoad(const std::string& path) {
+    return EditorCall(error_, "kspcore_editor_subassembly_load", 0, [&] { return RunningEditor(impl_->editor).SubassemblyLoad(path); });
+}
+int GameHost::EditorSubassemblyDelete(const std::string& path) {
+    return EditorCall(error_, "kspcore_editor_subassembly_delete", 0, [&] { return Library(impl_->library).SubassemblyDelete(path), 1; });
+}
 bool GameHost::EditorCrafts(int facility, const kspcore_craft_file** out, size_t& n) {
     return EditorCall(error_, "kspcore_editor_crafts", false, [&] { return n = Library(impl_->library).Crafts(GameProcess::Config().gameRoot, facility, out), true; });
 }

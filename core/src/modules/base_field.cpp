@@ -91,6 +91,16 @@ std::shared_ptr<UI_Control> UI_Control::FromAttribute(const UiMemberInfo& info) 
         cs::ParseAttributeArguments(info.args, args);
         it = cache.emplace(key, std::move(args)).first;
     }
+    // `stateNames = new string[] { "a", "b" }` (CsValue holds no arrays): the quoted strings of that argument
+    if (const size_t at = info.args.find("stateNames"); at != std::string::npos) {
+        const size_t open = info.args.find('{', at), close = info.args.find('}', at);
+        for (size_t q = info.args.find('"', open); open != std::string::npos && q < close; q = info.args.find('"', q + 1)) {
+            const size_t end = info.args.find('"', q + 1);
+            if (end == std::string::npos) break;
+            c->stateNames.push_back(info.args.substr(q + 1, end - q - 1));
+            q = end;
+        }
+    }
     for (const cs::AttributeArg& a : it->second) {
         if (a.name == "scene") c->scene = static_cast<UI_Scene>(EnumArg(a.value, &UiSceneEnum(), 255));
         else if (a.name == "controlEnabled") c->controlEnabled = cs::AsBool(a.value, true);

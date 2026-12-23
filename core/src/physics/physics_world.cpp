@@ -18,6 +18,7 @@
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/CollisionDispatch.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/GroupFilter.h>
 #include <Jolt/Physics/Collision/RayCast.h>
@@ -101,7 +102,10 @@ public:
 // (Part.sameVesselCollision on both; Assembly-CSharp/CollisionManager.cs:126-168).
 class SameVesselGroupFilter final : public JPH::GroupFilter {
 public:
+    // WP-32b: PhysicsWorld::SetBodyCollisions(false) puts a body into sub-group kNoCollision (+ its same-vessel flag): no pair
+    static constexpr JPH::CollisionGroup::SubGroupID kNoCollision = 2;
     bool CanCollide(const JPH::CollisionGroup& a, const JPH::CollisionGroup& b) const override {
+        if ((a.GetSubGroupID() | 1u) == kNoCollision + 1u || (b.GetSubGroupID() | 1u) == kNoCollision + 1u) return false;  // WP-32b
         if (a.GetGroupID() != b.GetGroupID()) return true;
         return a.GetSubGroupID() == 1 && b.GetSubGroupID() == 1;
     }
@@ -353,6 +357,9 @@ void JoltRelease() {
 }
 
 JPH::Vec3 ToVec3(const Vector3d& v) { return JPH::Vec3(static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)); }
+JPH::Quat ToQuat(const QuaternionD& q) {
+    return JPH::Quat(static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z), static_cast<float>(q.w));
+}
 JPH::RVec3 ToRVec3(const Vector3d& v) {
     return JPH::RVec3(static_cast<JPH::Real>(v.x), static_cast<JPH::Real>(v.y), static_cast<JPH::Real>(v.z));
 }
@@ -1412,6 +1419,126 @@ PhysicsWorld::RayHitShape PhysicsWorld::RayCastIgnoring(const Vector3d& origin, 
         out.normal = Vector3d(n.GetX(), n.GetY(), n.GetZ());
     }
     return out;
+}
+
+// ---- WP-32b ----------------------------------------------------------------------------------------------------------------------------
+
+void PhysicsWorld::SetPositionAndRotation(BodyId id, const Vector3d& position, const QuaternionD& rotation) {
+    impl_->Bi().SetPositionAndRotation(JPH::BodyID(id), ToRVec3(position), ToQuat(rotation).Normalized(), JPH::EActivation::DontActivate);
+}
+
+void PhysicsWorld::SetBodyCollisions(BodyId id, bool enabled) {
+    JPH::BodyLockWrite lock(impl_->system.GetBodyLockInterfaceNoLock(), JPH::BodyID(id));
+    if (!lock.Succeeded()) return;
+    JPH::CollisionGroup& g = lock.GetBody().GetCollisionGroup();
+    if (g.GetGroupFilter() == nullptr) return;
+    g.SetSubGroupID((enabled ? 0u : SameVesselGroupFilter::kNoCollision) | (g.GetSubGroupID() & 1u));
+}
+
+bool PhysicsWorld::BodyCollisions(BodyId id) const {
+    JPH::BodyLockRead lock(impl_->system.GetBodyLockInterfaceNoLock(), JPH::BodyID(id));
+    if (!lock.Succeeded()) return false;
+    const JPH::CollisionGroup& g = lock.GetBody().GetCollisionGroup();
+    return g.GetGroupFilter() == nullptr || (g.GetSubGroupID() & ~1u) != SameVesselGroupFilter::kNoCollision;
+}
+
+void PhysicsWorld::RayCastAll(const Vector3d& origin, const Vector3d& direction, double maxDistance, uint32_t layers, bool backFaces,
+                              std::vector<RayHitShape>& out) const {
+    out.clear();
+    const double len = direction.magnitude();
+    if (!(len > 0.0) || !(maxDistance > 0.0)) return;
+    const Vector3d dir = direction * (1.0 / len);
+    const JPH::RRayCast ray(ToRVec3(origin), ToVec3(dir * maxDistance));
+    JPH::RayCastSettings settings;
+    settings.mBackFaceModeTriangles = backFaces ? JPH::EBackFaceMode::CollideWithBackFaces : JPH::EBackFaceMode::IgnoreBackFaces;
+    settings.mBackFaceModeConvex = JPH::EBackFaceMode::IgnoreBackFaces;
+    settings.mTreatConvexAsSolid = true;
+    JPH::AllHitCollisionCollector<JPH::CastRayCollector> collector;
+    const MaskLayerFilter olf(layers);
+    impl_->system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, collector, {}, olf);
+    for (const JPH::RayCastResult& h : collector.mHits) {
+        RayHitShape r;
+        r.hit = true;
+        r.body = h.mBodyID.GetIndexAndSequenceNumber();
+        r.distance = static_cast<double>(h.mFraction) * maxDistance;
+        r.point = origin + dir * r.distance;
+        JPH::BodyLockRead lock(impl_->system.GetBodyLockInterfaceNoLock(), h.mBodyID);
+        if (!lock.Succeeded()) continue;
+        const JPH::Body& b = lock.GetBody();
+        r.userData = b.GetUserData();
+        r.subShapeUserData = static_cast<uint32_t>(b.GetShape()->GetSubShapeUserData(h.mSubShapeID2));
+        JPH::Vec3 n = b.GetWorldSpaceSurfaceNormal(h.mSubShapeID2, ray.GetPointOnRay(h.mFraction));
+        if (n.Dot(ToVec3(dir)) > 0.0f) n = -n;
+        r.normal = FromVec3(n);
+        out.push_back(r);
+    }
+    std::sort(out.begin(), out.end(), [](const RayHitShape& a, const RayHitShape& b) {
+        return std::tie(a.distance, a.body, a.subShapeUserData, a.normal.x, a.normal.y, a.normal.z) <
+               std::tie(b.distance, b.body, b.subShapeUserData, b.normal.x, b.normal.y, b.normal.z);
+    });
+}
+
+void PhysicsWorld::OverlapSphereShapes(const Vector3d& centre, double radius, uint32_t layers, std::vector<ShapeOverlap>& out) const {
+    out.clear();
+    JPH::Ref<JPH::Shape> sphere = new JPH::SphereShape(static_cast<float>(radius));
+    JPH::CollideShapeSettings settings;
+    JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> collector;
+    const MaskLayerFilter olf(layers);
+    const JPH::RVec3 c = ToRVec3(centre);
+    impl_->system.GetNarrowPhaseQueryNoLock().CollideShape(sphere, JPH::Vec3::sReplicate(1.0f), JPH::RMat44::sTranslation(c), settings, c, collector, {}, olf);
+    for (const JPH::CollideShapeResult& h : collector.mHits) {
+        JPH::BodyLockRead lock(impl_->system.GetBodyLockInterfaceNoLock(), h.mBodyID2);
+        if (!lock.Succeeded()) continue;
+        const JPH::Body& b = lock.GetBody();
+        ShapeOverlap o;
+        o.body = h.mBodyID2.GetIndexAndSequenceNumber();
+        o.userData = b.GetUserData();
+        o.subShapeUserData = static_cast<uint32_t>(b.GetShape()->GetSubShapeUserData(h.mSubShapeID2));
+        out.push_back(o);
+    }
+    auto key = [](const ShapeOverlap& o) { return std::tie(o.body, o.subShapeUserData); };
+    std::sort(out.begin(), out.end(), [&](const ShapeOverlap& a, const ShapeOverlap& b) { return key(a) < key(b); });
+    out.erase(std::unique(out.begin(), out.end(), [&](const ShapeOverlap& a, const ShapeOverlap& b) { return key(a) == key(b); }), out.end());
+}
+
+bool ShapesOverlap(const PlacedShape& a, const PlacedShape& b) {
+    JoltAcquire();
+    bool hit = false;
+    {
+        const JPH::Ref<JPH::Shape> sa = MakeChildShape(a.shape, 0), sb = MakeChildShape(b.shape, 0);
+        // b's shape in a frame at a's position (the two are near each other: float is enough for the difference)
+        const Vector3d d = b.position - a.position;
+        const JPH::Mat44 ta = JPH::Mat44::sRotationTranslation(ToQuat(a.rotation).Normalized(), JPH::Vec3::sZero()).PreTranslated(sa->GetCenterOfMass());
+        const JPH::Mat44 tb = JPH::Mat44::sRotationTranslation(ToQuat(b.rotation).Normalized(), ToVec3(d)).PreTranslated(sb->GetCenterOfMass());
+        JPH::CollideShapeSettings settings;
+        JPH::AnyHitCollisionCollector<JPH::CollideShapeCollector> collector;
+        JPH::CollisionDispatch::sCollideShapeVsShape(sa, sb, JPH::Vec3::sReplicate(1.0f), JPH::Vec3::sReplicate(1.0f), ta, tb, JPH::SubShapeIDCreator(),
+                                                     JPH::SubShapeIDCreator(), settings, collector);
+        hit = collector.HadHit();
+    }
+    JoltRelease();
+    return hit;
+}
+
+bool ShapeRayCast(const PlacedShape& s, const Vector3d& origin, const Vector3d& direction, double maxDistance, double& distance, Vector3d& normal) {
+    const double len = direction.magnitude();
+    if (!(len > 0.0) || !(maxDistance > 0.0)) return false;
+    JoltAcquire();
+    bool hit = false;
+    {
+        const JPH::Ref<JPH::Shape> shape = MakeChildShape(s.shape, 0);
+        const JPH::Quat q = ToQuat(s.rotation).Normalized();
+        const JPH::Vec3 o = q.Conjugated() * ToVec3(origin - s.position) - shape->GetCenterOfMass();  // the ray in the shape's centre-of-mass frame
+        const JPH::Vec3 dir = q.Conjugated() * ToVec3(direction * (maxDistance / len));
+        JPH::RayCastResult r;
+        if (shape->CastRay(JPH::RayCast(o, dir), JPH::SubShapeIDCreator(), r) && r.mFraction > 0.0f) {
+            hit = true;
+            distance = static_cast<double>(r.mFraction) * maxDistance;
+            normal = FromVec3(q * shape->GetSurfaceNormal(r.mSubShapeID2, o + r.mFraction * dir));
+        }
+    }
+    JoltRelease();
+    return hit;
 }
 
 uint64_t PhysicsWorld::StateHash() const {

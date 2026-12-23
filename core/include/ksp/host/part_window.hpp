@@ -2,7 +2,7 @@
 // fields and events KSP's flight window shows for a part, and pressing one. No layout. Part's own [KSPField] / [KSPEvent] members
 // (Part.cs:7713 AimCamera, :7926 ToggleAutoStrut, :8620 ToggleRigidAttachment, :8848 RemoveFromSymmetry, ...) are not modelled by
 // kspcore's Part. The resource rows and their flow toggle are ListPartResources / SetPartResourceFlow (WP-UE-02e); the
-// amount sliders are not.
+// editor's amount sliders are SetPartResourceAmount (WP-40d).
 #pragma once
 
 #include <string>
@@ -48,6 +48,20 @@ bool GetPartFieldControl(Part& p, int moduleIndex, std::string_view fieldName, P
 // counterparts and onFieldChanged (UIPartActionFieldItem.cs:58-132). False as GetPartFieldControl.
 bool SetPartField(Part& p, int moduleIndex, std::string_view fieldName, double value);
 
+// WP-40d: a UI_Cycle control (UIPartActionCycle.cs): the button that steps through named states
+struct PartOptionRow {
+    int moduleIndex = 0;
+    int index = 0;
+    std::string name, guiName;
+    std::vector<std::string> options;  // localised
+};
+std::vector<PartOptionRow> ListPartOptions(Part& p);
+// UIPartActionCycle.cs:42 (the value is put; the symmetry counterparts follow as for the other controls). False when not offered.
+bool SetPartOption(Part& p, int moduleIndex, std::string_view fieldName, int index);
+
+// WP-40d: ModulePartVariants' selector (UIPartActionVariantSelector.cs:185 SelectVariant). False when the window has no selector now.
+bool SetPartVariant(Part& p, int variantIndex);
+
 struct PartResourceRow {
     int resourceId = 0;
     double amount = 0.0, maxAmount = 0.0;
@@ -59,6 +73,9 @@ struct PartResourceRow {
 std::vector<PartResourceRow> ListPartResources(Part& p);
 // the flow toggle (UIPartActionResource.cs:96-108); false when the window has no such toggle or its lock is set
 bool SetPartResourceFlow(Part& p, std::string_view resourceName, bool open);
+// WP-40d, editor only (UIPartActionResourceEditor.cs): the amount slider (`typed` false: `value` is its position 0..1, which snaps to
+// tenths) or the number field (`value` in units). The symmetry counterparts follow. False when the window has no such row now.
+bool SetPartResourceAmount(Part& p, std::string_view resourceName, double value, bool typed);
 
 }  // namespace host
 }  // namespace ksp

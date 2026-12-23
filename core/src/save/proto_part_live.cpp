@@ -139,9 +139,10 @@ ProtoPartSnapshot::ProtoPartSnapshot(Part& PartRef, ProtoVessel* protoVessel, bo
     rotation = PartRef.fields.orgRot;
     for (size_t k = 0; k < PartRef.Resources.size(); k++) resources.push_back(std::make_unique<ProtoPartResourceSnapshot>(PartRef.Resources[k]));
     if (PartRef.fields.partRendererBoundsIgnore) partRendererBoundsIgnore = *PartRef.fields.partRendererBoundsIgnore;
-    // partRef.Events.OnSave / Actions.OnSave: the part's own lists are kept as the nodes they were loaded from
+    // ProtoPartSnapshot.cs:228 partRef.Actions.OnSave; partRef.Events is kept as the node it was loaded from
     partEvents = PartRef.partEventsNode ? PartRef.partEventsNode->CreateCopy() : std::make_shared<ConfigNode>("EVENTS");
-    partActions = PartRef.partActionsNode ? PartRef.partActionsNode->CreateCopy() : std::make_shared<ConfigNode>("ACTIONS");
+    partActions = std::make_shared<ConfigNode>("ACTIONS");
+    PartRef.Actions().OnSave(*partActions);
     partData = std::make_shared<ConfigNode>("PARTDATA");
     PartRef.OnSave(*partData);
     flagURL = PartRef.fields.flagURL.value_or(std::string());
@@ -249,7 +250,7 @@ void ProtoPartSnapshot::ConfigurePart(Vessel* vesselRef, Part& partToConfigure, 
     for (const auto& crew : partToConfigure.protoModuleCrew) crew->RegisterExperienceTraits(partToConfigure);  // ProtoPartSnapshot.cs:758
     partToConfigure.SetMirror(mirror);
     partToConfigure.fields.symMethod = static_cast<int32_t>(symMethod);
-    if (partActions) partToConfigure.partActionsNode = partActions->CreateCopy();
+    if (partActions) partToConfigure.Actions().OnLoad(*partActions);  // ProtoPartSnapshot.cs:728
     if (partEvents) partToConfigure.partEventsNode = partEvents->CreateCopy();
     if (partEffects) partToConfigure.LoadEffects(*partEffects);
     if (partData) partToConfigure.OnLoad(*partData);
