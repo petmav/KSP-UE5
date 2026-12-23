@@ -120,7 +120,7 @@ int main(int argc, char** argv) {
         if (seats[i].crew[0] != 0) {
             ++crewed;
             CHECK(seats[i].spawned == 1);
-            CHECK(seats[i].display_name[0] != 0);
+            CHECK(seats[i].display_name != NULL && seats[i].transform[0] != 0); /* Mk1-3 names no seat */
         }
     CHECK(crewed >= 1);
     for (i = 0; i < n_meshes; ++i) CHECK(meshes[i].url[0] != 0);

@@ -463,7 +463,8 @@ class IndicatorPanel : public InternalModule {
                 case Value::Gear: Set(i, const_cast<Vessel*>(v)->ActionGroups()[KSPActionGroup::Gear]); break;
                 case Value::SAS:
                 case Value::KillRot: Set(i, const_cast<Vessel*>(v)->ActionGroups()[KSPActionGroup::SAS]); break;
-                case Value::Stage: Set(i, StageManager::CanSeparate()); break;
+                // the flight scene always has a StageManager; without one (a host that has none) the lamp stays off
+                case Value::Stage: Set(i, StageManager::Instance != nullptr && StageManager::CanSeparate()); break;
                 default: break;
             }
         }
