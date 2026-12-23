@@ -75,6 +75,14 @@ static void place(double* out) {
     out[2] = d[2] + w * t[2] + x * t[1] - y * t[0];
 }
 
+/* degrees from the bay's plane to the rover's: 24 when it is parallel to the closed ramp, -21 to the open one */
+static double pitch(void) {
+    const float *b = vessel(bay_vessel)->root_rotation, *p = vessel(probe_vessel)->root_rotation;
+    const double up[3] = {2.0 * (p[0] * p[1] - p[3] * p[2]), 1.0 - 2.0 * (p[0] * p[0] + p[2] * p[2]), 2.0 * (p[1] * p[2] + p[3] * p[0])}; /* the core's y axis */
+    const double fore[3] = {2.0 * (b[0] * b[1] - b[3] * b[2]), 1.0 - 2.0 * (b[0] * b[0] + b[2] * b[2]), 2.0 * (b[1] * b[2] + b[3] * b[0])}; /* the bay's y axis */
+    return asin(up[0] * fore[0] + up[1] * fore[1] + up[2] * fore[2]) * 57.29577951308232;
+}
+
 static void toggle(void) {
     if (active()->id != bay_vessel) command(KSPCORE_CMD_SET_ACTIVE_VESSEL, bay_vessel, 0, 0.0, 0.0, NULL);
     CHECK(part_with_button(bay_vessel, "Toggle", 0) != 0);
@@ -191,7 +199,7 @@ static void phase(const char* name, int n) {
         for (k = 0; k < 3; ++k) s += (p[k] - q[k]) * (p[k] - q[k]);
         now = sqrt(s) * 50.0;
         if (now > fastest) fastest = now;
-        if (getenv("BAYS_PATH") != NULL && i % 10 == 9) printf("    %4d %7.3f %7.3f %7.3f  %6.3f m/s\n", i, p[0], -p[1], -p[2], now);
+        if (getenv("BAYS_PATH") != NULL && (i % 10 == 9 || i < 20)) printf("    %4d %7.3f %7.3f %7.3f  %6.3f m/s %6.1f deg\n", i, p[0], -p[1], -p[2], now, pitch());
         memcpy(q, p, sizeof q);
     }
     printf("| %-40s | %6.2f %6.2f | %6.2f %6.2f | %5.2f | %5.3f |\n", name, -a[1], -a[2], -q[1], -q[2], fastest, now);
