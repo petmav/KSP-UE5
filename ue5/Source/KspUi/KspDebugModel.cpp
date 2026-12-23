@@ -161,14 +161,33 @@ namespace KspDebugModel
 
 	bool ParseNumber(const FString& Text, double& Out)
 	{
+		// sign, digits with at most one point, exponent: Atod alone would take "2x" as 2
 		const FString Trimmed = Text.TrimStartAndEnd();
-		if (Trimmed.IsEmpty())
+		const TCHAR* At = *Trimmed;
+		auto Sign = [&At] { if (*At == '+' || *At == '-') { ++At; } };
+		auto Digits = [&At] { int32 Count = 0; for (; FChar::IsDigit(*At); ++At) { ++Count; } return Count; };
+		Sign();
+		int32 Mantissa = Digits();
+		if (*At == '.')
+		{
+			++At;
+			Mantissa += Digits();
+		}
+		if (Mantissa == 0)
 		{
 			return false;
 		}
-		TCHAR* End = nullptr;
-		const double Value = FCString::Strtod(*Trimmed, &End);
-		if (!End || *End != 0 || !FMath::IsFinite(Value))
+		if (*At == 'e' || *At == 'E')
+		{
+			++At;
+			Sign();
+			if (Digits() == 0)
+			{
+				return false;
+			}
+		}
+		const double Value = FCString::Atod(*Trimmed);
+		if (*At != 0 || !FMath::IsFinite(Value))
 		{
 			return false;
 		}

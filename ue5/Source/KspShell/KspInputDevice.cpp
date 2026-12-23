@@ -143,7 +143,7 @@ namespace
 	bool IsKeyboardCode(int32 Code) { return Code < 323; }
 }
 
-bool FKspInputDevice::KeyDown(const FKey& Key)
+bool FKspInputDevice::Press(const FKey& Key)
 {
 	if (Key == EKeys::LeftAlt)
 	{
@@ -283,7 +283,7 @@ bool FKspInputDevice::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKey
 {
 	if (!InKeyEvent.IsRepeat())
 	{
-		return KeyDown(InKeyEvent.GetKey());
+		return Press(InKeyEvent.GetKey());
 	}
 	return false;
 }

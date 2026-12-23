@@ -59,8 +59,9 @@ public:
 	int32 TakeDebugEscapes() { const int32 Out = DebugEscapes; DebugEscapes = 0; return Out; }
 
 	// ---- raw events (the Slate handlers below call these; tests inject through them) ----
-	/** True when the press was the debug window's (Alt+F12, or Escape in a text field) and Slate should not pass it on. */
-	bool KeyDown(const FKey& Key);
+	void KeyDown(const FKey& Key) { Press(Key); }
+	/** KeyDown, answering true when the press was the debug window's (Alt+F12, or Escape in a text field) and Slate should not pass it on. */
+	bool Press(const FKey& Key);
 	void KeyUp(const FKey& Key);
 	/** Cursor movement in pixels, Unreal's sense (y down). */
 	void MouseMoved(const FVector2D& Delta);

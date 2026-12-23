@@ -1152,6 +1152,8 @@ ctest `capi.ue_shell`.
 - `output_peak` is not measured, so the volume normalizer sees silence. The alarm source plays the file core is given, and no alarm clock calls it yet.
 - Biome overlay and middle click set position: the two switches say so in the window.
 - A source's place in its clip is core's clock at each start; it is not re-synchronised while it plays.
+- The play lists draw from `UnityRandom` as MusicLogic.cs does, so with a map loaded the editor and space music move that sequence; the headless runs have no map on this PC.
+- Compile (no Unreal start): `KspCoreBridge`, `KspUi`, `KspShell`, `KspUe5`, `KspUe5Editor` with `-Module`, 6 actions, succeeded, 0 warnings.
 
 ### First start of Unreal: click list
 

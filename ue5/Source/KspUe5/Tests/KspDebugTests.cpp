@@ -29,13 +29,13 @@ bool FKspDebugKeysTest::RunTest(const FString&)
 	FKspInputFrame Frame;
 
 	// F12 alone is a key like any other, Alt+F12 is the window's
-	TestFalse(TEXT("F12 passes"), Device.KeyDown(EKeys::F12));
+	TestFalse(TEXT("F12 passes"), Device.Press(EKeys::F12));
 	Device.KeyUp(EKeys::F12);
 	TestEqual(TEXT("no toggle"), Device.TakeDebugToggles(), 0);
 	Take(Frame);
 	TestTrue(TEXT("F12 reaches core"), Frame.KeysDown.Contains(293));
 	Device.KeyDown(EKeys::LeftAlt);
-	TestTrue(TEXT("Alt+F12 is taken"), Device.KeyDown(EKeys::F12));
+	TestTrue(TEXT("Alt+F12 is taken"), Device.Press(EKeys::F12));
 	Device.KeyUp(EKeys::F12);
 	Device.KeyUp(EKeys::LeftAlt);
 	TestEqual(TEXT("one toggle"), Device.TakeDebugToggles(), 1);
@@ -52,7 +52,7 @@ bool FKspDebugKeysTest::RunTest(const FString&)
 	TestTrue(TEXT("W released"), Frame.KeysUp.Contains(119) && !Frame.KeysHeld.Contains(119));
 	for (const FKey& Key : { EKeys::S, EKeys::SpaceBar, EKeys::Z, EKeys::Up, EKeys::Enter, EKeys::F9, EKeys::LeftShift })
 	{
-		TestFalse(TEXT("Slate keeps the key"), Device.KeyDown(Key));
+		TestFalse(TEXT("Slate keeps the key"), Device.Press(Key));
 		Take(Frame);
 		TestTrue(*(Key.ToString() + TEXT(" does not reach core")), Frame.KeysDown.IsEmpty() && Frame.KeysHeld.IsEmpty());
 		Device.KeyUp(Key);
@@ -61,15 +61,15 @@ bool FKspDebugKeysTest::RunTest(const FString&)
 	Take(Frame);
 	TestTrue(TEXT("the mouse is not the keyboard"), Frame.KeysDown.Contains(323));
 	Device.KeyUp(EKeys::LeftMouseButton);
-	TestTrue(TEXT("Escape is taken"), Device.KeyDown(EKeys::Escape));
+	TestTrue(TEXT("Escape is taken"), Device.Press(EKeys::Escape));
 	TestEqual(TEXT("one escape"), Device.TakeDebugEscapes(), 1);
 	Device.KeyDown(EKeys::RightAlt);
-	TestTrue(TEXT("Alt+F12 while typing"), Device.KeyDown(EKeys::F12));
+	TestTrue(TEXT("Alt+F12 while typing"), Device.Press(EKeys::F12));
 	TestEqual(TEXT("toggle while typing"), Device.TakeDebugToggles(), 1);
 	Device.KeyUp(EKeys::RightAlt);
 
 	bTyping = false;
-	TestFalse(TEXT("Escape passes without the field"), Device.KeyDown(EKeys::Escape));
+	TestFalse(TEXT("Escape passes without the field"), Device.Press(EKeys::Escape));
 	Take(Frame);
 	TestTrue(TEXT("and reaches core"), Frame.KeysDown.Contains(27));
 	return true;
