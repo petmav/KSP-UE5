@@ -1,6 +1,5 @@
 #include "KspCreateMaterialsCommandlet.h"
 #include "KspCreateSurfaceMaterials.h"
-#include "KspCreateParticleMaterials.h"
 #include "KspCreateSkyMaterials.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -411,6 +410,5 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	bOk &= SaveAsset(WhiteLinear);
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, false);   // trees, grass and rocks (WP-UE-11d)
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, true);
-	bOk &= KspParticleMaterials::Create(White);   // plumes (WP-UE-16b)
 	return bOk ? 0 : 1;
 }

@@ -16,7 +16,7 @@ struct FKspFxReference
 	{
 		/** The game: every blend on display values, the 8 bit target rounds and clamps after each. */
 		Game,
-		/** Unreal's translucency (the masters of WP-UE-16b/d): every blend on linear light, white = Gain, the engine's tone curve at the end. */
+		/** Unreal's translucency (the shell before WP-UE-16e): every blend on linear light, white = Gain, the engine's tone curve at the end. */
 		LinearLight,
 		/** The same with an emissive linearised around the scene behind the particle, so that one thin layer adds the game's display value. */
 		PerParticle,
@@ -121,7 +121,7 @@ struct FKspFxReference
 				V = To8Bit(Over(Kind, V, C, F.W));
 				break;
 			case EMode::LinearLight:
-				// soft: a premultiplied composite with the largest channel, as M_KspParticleAdditiveSoft
+				// soft: a premultiplied composite with the largest channel, as the shell did before WP-UE-16e
 				V = Kind == EKspFxBlend::AdditiveSoft ? Gain * FMath::Pow(C, Gamma) + V * (1.0f - Largest) : Over(Kind, V, Gain * FMath::Pow(C, Gamma), F.W);
 				break;
 			case EMode::PerParticle:

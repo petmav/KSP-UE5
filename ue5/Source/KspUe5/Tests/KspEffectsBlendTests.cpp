@@ -18,7 +18,6 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
-#include "UObject/UObjectIterator.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -505,24 +504,6 @@ bool FKspEffectsClimbTest::RunTest(const FString& Parameters)
 				AddInfo(FString::Printf(TEXT("frame %d:   queue %d, blend %d, %d particles, tint %s, %.1f m from the camera"), At, B.Queue, int32(B.Blend), B.Num,
 					*B.Tint.ToString(), FVector::Dist(Eye, B.Middle) / 100.0));
 			}
-			// TEMP-OLD: where the main engine's flame starts
-			for (const TPair<uint64, FKspLegacySystem>& Pair : Effects->LegacySystems())
-			{
-				const FKspLegacySystem& S = Pair.Value;
-				if (!S.Def->Prefab.Contains(TEXT("yellow_medium")) && !S.Def->Prefab.Contains(TEXT("yellow_mini"))) { continue; }
-				const FVector Down = S.Rotation.RotateVector(FVector(0, 0, -1));
-				double Lowest = -1e9; FString Which;
-				for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
-				{
-					if (It->GetWorld() != World.World || !It->IsVisible() || !It->GetStaticMesh() || FVector::Dist(It->Bounds.Origin, S.Location) > 400.0) { continue; }
-					const FBox Box = It->GetStaticMesh()->GetBoundingBox();
-					FVector Corner[8]; Box.GetVertices(Corner);
-					double Far = -1e9; for (const FVector& C : Corner) { Far = FMath::Max(Far, (It->GetComponentTransform().TransformPosition(C) - S.Location) | Down); }
-					AddInfo(FString::Printf(TEXT("frame %d: NOZZLE %s: mesh %s of %s reaches %.0f cm along -Z of the emitter, %.0f along +Z"), At, *S.Def->Prefab, *It->GetName(), *It->GetOwner()->GetName(), Far,
-						[&] { double N = -1e9; for (const FVector& C : Corner) { N = FMath::Max(N, -((It->GetComponentTransform().TransformPosition(C) - S.Location) | Down)); } return N; }()));
-				}
-			}
-			// TEMP-OLD end
 			Compare(Bare, Again, TEXT("two pictures without particles"));
 			Compare(Bare, Want.Pixels, TEXT("no particles at all against the game"));
 			const double Drawing = Compare(Got, Want.Pixels, TEXT("drawn against the game"));
@@ -534,26 +515,35 @@ bool FKspEffectsClimbTest::RunTest(const FString& Parameters)
 			const FKspFxReference::FResult WantShown = FKspFxReference::Render(FKspFxReference::EMode::Game, List, Camera, Bare, Depth, Effects->SmokeLook());
 			TestTrue(FString::Printf(TEXT("frame %d: the shell's smoke is drawn as set"), At), Compare(Shown, WantShown.Pixels, TEXT("the shell's smoke against its reference")) <= 2.0 / 255.0);
 			Compare(Shown, Want.Pixels, TEXT("the shell's smoke against the game"));
-			// TEMP-OLD
-			for (const FVector2f& L : { FVector2f(1, 2), FVector2f(2, 1), FVector2f(2, 1.5f), FVector2f(3, 2), FVector2f(4, 2), FVector2f(3, 3) })
+			// the trail below the flames (row 560 and down, where the game's changes the picture at all): how much it stands out from what is behind it
+			double Contrast[2] = { 0.0, 0.0 };
+			int32 Trail = 0;
+			for (int32 I = 560 * Camera.Width; I < Bare.Num(); ++I)
 			{
-				SetLook(L.X, L.Y);
-				Picture(1, *FString::Printf(TEXT("_look_%.0f_%.1f.png"), L.X, L.Y));
-			}
-			SetLook(Shell[0], Shell[1]);
-			{
-				const TArray<FVector3f> Old = Picture(2, TEXT("_old.png"));
-				Compare(Old, Want.Pixels, TEXT("OLD meshes against the game"));
-				for (const FKspFxReference::EMode Mode : { FKspFxReference::EMode::LinearLight, FKspFxReference::EMode::PerParticle, FKspFxReference::EMode::Gathered })
+				auto Change = [&Bare, I](const TArray<FVector3f>& A)
 				{
-					const FKspFxReference::FResult R = FKspFxReference::Render(Mode, List, Camera, Bare, Depth);
-					FDisplayShot::Save(R.Pixels, Name + FString::Printf(TEXT("_model%d.png"), int32(Mode)));
-					Compare(R.Pixels, Want.Pixels, Mode == FKspFxReference::EMode::LinearLight ? TEXT("MODEL linear light") : Mode == FKspFxReference::EMode::PerParticle ? TEXT("MODEL per particle (b)") : TEXT("MODEL gathered (a)"));
-					if (Mode == FKspFxReference::EMode::LinearLight) { Compare(Old, R.Pixels, TEXT("OLD meshes against the linear model")); }
+					const FVector3f D = A[I] - Bare[I];
+					return (FMath::Abs(D.X) + FMath::Abs(D.Y) + FMath::Abs(D.Z)) / 3.0;
+				};
+				if (Change(Want.Pixels) > 0.01)
+				{
+					Contrast[0] += Change(Want.Pixels);
+					Contrast[1] += Change(Shown);
+					++Trail;
 				}
-				Picture(1, TEXT("_drawn2.png"));
 			}
-			// TEMP-OLD end
+			AddInfo(FString::Printf(TEXT("frame %d: the trail stands out by %.3f, the game's by %.3f, over %d pixels"), At, Contrast[1] / FMath::Max(1, Trail),
+				Contrast[0] / FMath::Max(1, Trail), Trail));
+			TestTrue(FString::Printf(TEXT("frame %d: there is a trail"), At), Trail > 100);
+			TestTrue(FString::Printf(TEXT("frame %d: the trail is easier to see than the game's"), At), Contrast[1] > 1.5 * Contrast[0]);
+			// for the record: what Unreal's translucency makes of the same list, and the two ways around it that were weighed (ue5/STATUS.md)
+			for (const TPair<FKspFxReference::EMode, const TCHAR*>& Model : TArray<TPair<FKspFxReference::EMode, const TCHAR*>>{
+				{ FKspFxReference::EMode::LinearLight, TEXT("model: blended as light before the tone curve") },
+				{ FKspFxReference::EMode::PerParticle, TEXT("model: each particle corrected for the scene behind it") },
+				{ FKspFxReference::EMode::Gathered, TEXT("model: gathered off screen, then composited once") } })
+			{
+				Compare(FKspFxReference::Render(Model.Key, List, Camera, Bare, Depth).Pixels, Want.Pixels, Model.Value);
+			}
 		}
 		Subsystem->StopSim();
 	}
