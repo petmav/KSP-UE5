@@ -98,6 +98,9 @@ jobs:
           path: ccache-dir
           key: ccache-win2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-win2-
+      - name: Count this run's hits only
+        run: ccache -z
+        shell: bash
       - name: Compile part ${{ matrix.part }} of 3
         working-directory: core
         shell: powershell

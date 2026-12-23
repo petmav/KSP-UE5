@@ -14,16 +14,18 @@ import pathlib
 import sys
 import xml.etree.ElementTree as ET
 
-# Seconds per test, Windows runner, run 51358952252 (PR #113). Only used to balance the parts: a wrong or missing number
-# changes the duration of a part, never which tests run.
+# Seconds per test of 10 s or more, Windows test jobs of run 51383261678. Only used to balance the parts: a wrong or
+# missing number changes the duration of a part, never which tests run.
 WEIGHTS = {
-    "unit.shard.7": 332, "unit.shard.3": 239, "unit.random_order.11": 182, "unit.random_order.27": 173,
-    "unit.random_order.42": 147, "unit.shard.1": 106, "unit.shard.0": 98, "unit.shard.2": 91, "unit.shard.5": 89,
-    "unit.shard.6": 84, "capi.moon_flight_landed": 76, "capi.moon_flight": 68, "capi.scatter": 56, "unit.shard.4": 48,
-    "capi.eva_pod": 44, "wheels.native": 39, "capi.flight_slice": 34, "capi.fx_legacy": 32, "capi.career_flight_setup": 32,
-    "capi.fx": 28, "wheels.geometry": 28, "capi.flight_followups": 26, "capi.flight_slice_twin": 26,
-    "capi.moon_flight_descent": 25, "robotics": 24, "capi.eva": 24, "capi.kerbalx_orbit": 22, "capi.career_earn": 21,
-    "capi.scene_flow": 19, "wheels.damage": 19, "capi.fx_legacy_reference": 18, "wheels.leftovers": 17,
+    "unit.shard.7": 295, "unit.shard.3": 168, "unit.random_order.11": 163, "unit.random_order.27": 151,
+    "unit.random_order.42": 145, "unit.shard.0": 92, "unit.shard.5": 80, "unit.shard.1": 77, "unit.shard.2": 66,
+    "unit.shard.6": 63, "capi.moon_flight_landed": 62, "capi.moon_flight": 58, "capi.eva_pod": 46, "capi.scatter": 39,
+    "unit.shard.4": 34, "capi.career_flight_setup": 33, "capi.flight_slice": 33, "capi.fx_legacy": 32, "capi.eva": 27,
+    "capi.tracking_station": 27, "wheels.native": 27, "wheels.geometry": 26, "capi.moon_flight_descent": 25,
+    "capi.flight_slice_twin": 21, "capi.flight_followups": 20, "capi.fx_legacy_reference": 19, "capi.kerbalx_orbit": 19,
+    "capi.scene_flow": 18, "robotics": 17, "capi.flight_data": 16, "capi.fx": 16, "capi.career_earn": 15,
+    "capi.mission": 15, "capture.libm_mono": 15, "wheels.leftovers": 15, "capi.docking": 14, "aircraft": 13,
+    "wheels.damage": 13, "capi.vessel_switch": 12, "capi.warp_to": 12, "capi.debug": 11, "wheels.modules": 10,
 }
 DEFAULT_WEIGHT = 5
 
