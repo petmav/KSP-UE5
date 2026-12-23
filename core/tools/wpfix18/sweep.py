@@ -10,6 +10,7 @@ import concurrent.futures
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
@@ -18,15 +19,20 @@ SHIPS = CORE.parent / "harness" / "inputs" / "Ships"
 
 
 def run(exe, root, work, craft, site, label):
-    saves = work / f"{label}_{craft.parent.name}_{site}_{craft.stem}".replace(" ", "_")
-    saves.mkdir(parents=True, exist_ok=True)
+    # the game's root is the parent of its saves folder: each run needs a root of its own, or runs at one time load each other's quicksave
+    home = work / f"{label}_{craft.parent.name}_{site}_{craft.stem}".replace(" ", "_")
+    shutil.rmtree(home, ignore_errors=True)
+    saves = home / "ksp" / "saves"
+    saves.mkdir(parents=True)
+    (home / "temp").mkdir()
     cmd = [str(exe), str(root), str(CORE / "data"), str(CORE / "tests" / "data"), str(saves), str(craft), "report", site]
     try:
-        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900, env=dict(os.environ, KSP_GAMEDATA_ROOT=str(root)))
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900, 
+                           env=dict(os.environ, KSP_GAMEDATA_ROOT=str(root), TEMP=str(home / "temp"), TMP=str(home / "temp")))
     except subprocess.TimeoutExpired:
         return "timeout"
     text = p.stdout.decode("utf-8", "replace")
-    (saves / "run.log").write_text(text, encoding="utf-8")
+    (home / "run.log").write_text(text, encoding="utf-8")
     counts = [re.search(e, text, re.M) for e in (r"^spawn: parts (\d+)", r"^before: parts (\d+)", r"^loaded: parts (\d+)", r"^after: parts (\d+)")]
     if all(counts) and p.returncode == 0:
         return "/".join(c.group(1) for c in counts)
