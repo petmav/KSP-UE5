@@ -85,6 +85,7 @@
 #include "ksp/space_center/scenery_colliders.hpp"
 #include "ksp/staging/stage_manager.hpp"
 #include "ksp/terrain/pq.hpp"
+#include "ksp/contracts/fineprint_lite.hpp"
 #include "ksp/terrain/pqs_cache.hpp"
 #include "ksp/terrain/pqs_ksp_binder.hpp"
 #include "ksp/terrain/pqs_mods_quad.hpp"
@@ -814,7 +815,22 @@ GameHost::Impl::Impl() {
     spaceCenter = std::make_unique<SpaceCenterHost>(career);
 }
 
+// WP-58b: CelestialUtilities.GetHighestPeak (FinePrint/Utilities/CelestialUtilities.cs:111) sums, over the body's PQS mods (the sphere's and
+// its child spheres', enabled or not), the public fields "deformity", "heightMapDeformity" and "heightMapOffset" that are doubles
+static double HighestPeakOfMods(const PQS& sphere) {
+    double num = 0.0;
+    const auto add = [&num](const std::string& path, const SerializedValue& value) {
+        if (value.kind == SerializedValue::Kind::Double && (path == "deformity" || path == "heightMapDeformity" || path == "heightMapOffset"))
+            num += value.number;
+    };
+    for (size_t i = sphere.childMods.size(); i-- > 0;) sphere.childMods[i]->VisitSerialized(add);
+    for (const PQS* child : sphere.childSpheres)
+        for (size_t i = child->childMods.size(); i-- > 0;) child->childMods[i]->VisitSerialized(add);
+    return num;
+}
+
 void GameHost::Impl::AttachHeightPqs() {
+    Contracts::Lite::CelestialUtilities::highestPeakProvider = [](CelestialBody* b) { return HighestPeakOfMods(*b->pqsController); };
     for (CelestialBody* b : sys->Bodies()) {
         if (terrain::FindStockPQS(b->bodyName) == nullptr) continue;
         std::unique_ptr<PQS>& p = heightPqs[b->bodyName];

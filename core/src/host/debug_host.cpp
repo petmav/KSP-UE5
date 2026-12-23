@@ -34,6 +34,7 @@
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/physics/collision.hpp"
+#include "ksp/physics/physics_globals.hpp"
 #include "ksp/resources/resource_flow_host.hpp"
 #include "ksp/save/crew.hpp"
 #include "ksp/save/game.hpp"
@@ -154,6 +155,20 @@ struct DebugHost::Impl {
     double gravityFactor = 1.0;
     bool hacked = false;
     std::map<CelestialBody*, double> originalGeeForces;
+    // WP-58b (debug_screens.cpp)
+    DebugPhysics physics;
+    std::vector<DebugContractRow> contractRows;
+    std::vector<DebugKerbalRow> kerbalRows;
+
+    DebugOut Sink() {
+        return {[this](const std::string& line) { Log(line); }, [this](int code, const std::string& line) { Fail(code, line); }};
+    }
+    void CmdContracts(const std::string& arg) { ContractsList(Sink(), arg); }
+    void CmdContract(const std::string& arg) { ContractCommand(Sink(), arg); }
+    void CmdKerbals(const std::string& arg) { KerbalsList(Sink(), arg); }
+    void CmdKerbal(const std::string& arg) { KerbalCommand(Sink(), arg); }
+    void CmdPhysics(const std::string& arg) { PhysicsCommand(Sink(), physics, arg); }
+    void CmdDatabase(const std::string& arg) { DatabaseOverview(Sink(), arg); }
 
     struct Entry {
         const char* name;
@@ -891,6 +906,12 @@ const std::vector<DebugHost::Impl::Entry>& DebugHost::Impl::Entries() {
         {"deltav", &Impl::DeltaV, "Delta-v, masses, thrust and burn time by stage."},
         {"thermal", &Impl::Thermal, "Temperatures and heat fluxes of the parts."},
         {"aero", &Impl::Aero, "Drag and lift figures of the parts."},
+        {"contracts", &Impl::CmdContracts, "The current and finished contracts, with their indices."},
+        {"contract", &Impl::CmdContract, "The contract screens. Usage: \"/contract types\", \"/contract add ExplorationContract trivial\", \"/contract accept 0\" (complete, decline, cancel, remove), \"/contract regenerate\" (resetweights, clearcurrent, clearfinished)."},
+        {"kerbals", &Impl::CmdKerbals, "The roster: name, trait, type, level, experience, status."},
+        {"kerbal", &Impl::CmdKerbal, "Creates, edits, respawns or removes a kerbal. Usage: \"/kerbal create Bob class=pilot level=3\", \"/kerbal edit Bob courage=1\", \"/kerbal respawn Bob\""},
+        {"physics", &Impl::CmdPhysics, "The physics globals of the drag, aero and thermal screens. Usage: \"/physics\", \"/physics set DragMultiplier 4\", \"/physics reset\""},
+        {"database", &Impl::CmdDatabase, "Counts of the game database."},
     };
     return e;
 }
@@ -900,6 +921,7 @@ DebugHost::DebugHost(DebugDeps deps) : impl_(std::make_unique<Impl>()) { impl_->
 // the switches are the process's: they end with the host that set them
 DebugHost::~DebugHost() {
     if (impl_->hacked) impl_->SetGravityFactor(1.0);
+    impl_->physics.Reset();
     if (impl_->switched) {
         CheatOptions::Reset();
         impl_->Apply();
@@ -935,6 +957,31 @@ int DebugHost::Execute(const std::string& line) {
 }
 
 const std::string& DebugHost::Output() const { return impl_->out; }
+
+std::vector<DebugValue> DebugHost::Values() const {
+    std::vector<DebugValue> out;
+    for (const Switch& s : kSwitches) out.push_back({"cheat", s.name, true, *s.value ? 1.0 : 0.0, 0.0});
+    out.push_back({"gravity", "hack", true, impl_->hacked ? 1.0 : 0.0, 0.0});
+    out.push_back({"gravity", "factor", false, impl_->gravityFactor, 1.0});
+    if (PhysicsGlobals::Instance() != nullptr)
+        for (const DebugPhysicsGlobal& g : DebugPhysicsGlobals())
+            out.push_back({"physics", g.name, g.isSwitch, g.get(), impl_->physics.Original(g)});
+    return out;
+}
+
+int DebugHost::SetValue(const std::string& group, const std::string& name, double value) {
+    if (group == "cheat") return Execute("cheat " + name + (value != 0.0 ? " on" : " off"));
+    if (group == "gravity" && name == "hack") return Execute(value != 0.0 ? "hackgravity on" : "hackgravity off");
+    if (group == "gravity" && name == "factor") return Execute("hackgravity " + dotnet::FormatDoubleR(value));
+    Impl& im = *impl_;
+    im.out.clear();
+    im.status = KSPCORE_CONSOLE_OK;
+    if (group != "physics" || !im.physics.Set(name, value)) im.Fail(KSPCORE_CONSOLE_BAD_ARGS, "no such value: " + group + " " + name);
+    return im.status;
+}
+
+const std::vector<DebugContractRow>& DebugHost::Contracts() { return impl_->contractRows = DebugContracts(); }
+const std::vector<DebugKerbalRow>& DebugHost::Kerbals() { return impl_->kerbalRows = DebugKerbals(); }
 
 size_t DebugHost::CommandCount() { return Impl::Entries().size(); }
 
