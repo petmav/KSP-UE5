@@ -91,6 +91,14 @@ TEST_CASE("WP-29b derived: ModuleWheelBase quirks (SOIChange never applies, ActA
     CHECK(b->LandedDetectionNeedsUpdate(&c1, &c1, other, true));              // the vessel it rests on is no longer landed
     other->Landed = true;
     CHECK_FALSE(b->LandedDetectionNeedsUpdate(&c1, &c1, other, true));
+    // WP-FIX-16: the vessel it rests on is taken over by another one (docking): `vContact != null` is false for the destroyed component
+    Vessel* ship = Vessel::SpawnVessel();
+    ship->Landed = true;
+    b->vSrfContact = ship;
+    CHECK_FALSE(b->LandedDetectionNeedsUpdate(&c1, &c1, b->vSrfContact, true));
+    Vessel::DestroyImmediate(ship);
+    CHECK(static_cast<Vessel*>(b->vSrfContact) == nullptr);
+    CHECK_FALSE(b->LandedDetectionNeedsUpdate(&c1, &c1, b->vSrfContact, true));
     part->vessel = nullptr;
 }
 
