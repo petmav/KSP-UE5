@@ -23,9 +23,15 @@
 #ifdef KSP_LIFETIME_PROBE
 void lifetime_probe(FILE* out);
 
+/* pointers that may stay set: what they point to is no object of a simulation and lives as long as the process */
+static const char* const of_the_process[] = {
+    "ksp::SpaceNavigator::instance_", /* the 3D mouse, or the stand-in for none: unique_ptr in space_navigator.cpp, SpaceNavigatorNoDevice.cs:13 */
+};
+
 /* the pointers and lists that still hold something. Hooks (std::function) are printed with KSP_LIFETIME_HOOKS set */
 static int left_behind(void) {
     char line[256], *kind, *name, *value;
+    size_t i;
     int n = 0;
     FILE* f = tmpfile();
     CHECK(f != NULL);
@@ -41,6 +47,8 @@ static int left_behind(void) {
             if (getenv("KSP_LIFETIME_HOOKS") != NULL) printf("    hook left: %s\n", name);
             continue;
         }
+        for (i = 0; i < sizeof of_the_process / sizeof of_the_process[0] && strcmp(name, of_the_process[i]) != 0; ++i) {}
+        if (i < sizeof of_the_process / sizeof of_the_process[0]) continue;
         printf("    LEFT BEHIND: %s %s = %s\n", kind, name, value);
         ++n;
     }
@@ -146,6 +154,7 @@ static void in_editor(const char* craft) {
     memset(&v, 0, sizeof v);
     v.struct_size = sizeof v;
     CHECK(kspcore_editor_get(sim, &v) == 1);
+    printf("    %u parts, \"%s\", state %s\n", (unsigned)v.part_count, v.ship_name, v.state);
     CHECK(v.part_count > 10);
     /* a new part at the cursor */
     memset(&q, 0, sizeof q);
