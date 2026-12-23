@@ -397,6 +397,8 @@ static kspcore_sim* start(const char* save, const char* ships, const char* craft
     CHECK(kspcore_frame(sim, KX_DT) == 1);
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT) == 1);
     CHECK(kspcore_settings_set("DECLUTTER_KSC", mode == MODE_SAVES ? "False" : "True") == 1);
+    /* else a quicksave while the ship moves over the ground or falls is refused (QuickSaveLoad.cs:229) */
+    if (mode == MODE_SAVES) CHECK(kspcore_settings_set("CAN_ALWAYS_QUICKSAVE", "True") == 1);
     if (mode != MODE_PLAIN) command(sim, KSPCORE_CMD_FLIGHT_AUTOSAVE, 1);
     if (failures) printf("last error: %s\n", kspcore_last_error());
     return sim;
