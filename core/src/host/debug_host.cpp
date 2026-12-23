@@ -26,6 +26,7 @@
 #include "ksp/dotnet/math.hpp"
 #include "ksp/dotnet/number.hpp"
 #include "ksp/editor/editor_types.hpp"
+#include "ksp/input/game_settings.hpp"
 #include "ksp/inventory/inventory.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/deployables.hpp"
@@ -447,7 +448,7 @@ struct DebugHost::Impl {
         }
         if (Reputation::Instance != nullptr) Reputation::Instance->SetReputation(Reputation::RepRange, TransactionReasons::Cheating);
         if (ScenarioUpgradeableFacilities::Instance != nullptr) ScenarioUpgradeableFacilities::Instance->CheatFacilities();
-        if (ProgressTracking::Instance != nullptr) ProgressTracking::Instance->CheatEarlyProgression();
+        if (ProgressTracking::Instance() != nullptr) ProgressTracking::Instance()->CheatEarlyProgression();
         Game* g = HighLogic::CurrentGame();
         if (g != nullptr && g->CrewRoster != nullptr) KerbalRoster::CheatExperience();
         if (g != nullptr && g->Parameters != nullptr) g->Parameters->Difficulty.AllowStockVessels = true;
@@ -722,14 +723,14 @@ struct DebugHost::Impl {
     }
     // MaxProgression.cs:8 (left click)
     void MaxProgress(const std::string&) {
-        if (ProgressTracking::Instance == nullptr) return Fail(KSPCORE_CONSOLE_UNAVAILABLE, "N/A: no progress tracking in this scene");
-        ProgressTracking::Instance->CheatProgression();
+        if (ProgressTracking::Instance() == nullptr) return Fail(KSPCORE_CONSOLE_UNAVAILABLE, "N/A: no progress tracking in this scene");
+        ProgressTracking::Instance()->CheatProgression();
         Message(Localizer::Format("#autoLOC_6001915"));
     }
     // MaxProgression.cs:8 (right click)
     void EarlyProgress(const std::string&) {
-        if (ProgressTracking::Instance == nullptr) return Fail(KSPCORE_CONSOLE_UNAVAILABLE, "N/A: no progress tracking in this scene");
-        ProgressTracking::Instance->CheatEarlyProgression();
+        if (ProgressTracking::Instance() == nullptr) return Fail(KSPCORE_CONSOLE_UNAVAILABLE, "N/A: no progress tracking in this scene");
+        ProgressTracking::Instance()->CheatEarlyProgression();
         Message(Localizer::Format("#autoLOC_6001914", {FlightGlobals::GetHomeBody()->displayName()}));
     }
     // CheatsCareer.cs:428 FixRepairableParts, :480 IsVesselWithinRange
@@ -737,7 +738,7 @@ struct DebugHost::Impl {
         Vessel* av = FlightVessel();
         if (av == nullptr) return Fail(KSPCORE_CONSOLE_UNAVAILABLE, Localizer::Format("#autoLOC_6001899"));
         int fixed = 0;
-        for (Vessel* v : FlightGlobals::VesselsLoaded()) {
+        for (Vessel* v : FlightGlobals::VesselsLoaded) {
             if (!(GameSettings::EVA_CONSTRUCTION_RANGE > static_cast<float>(Vector3d::Distance(av->GetWorldPos3D(), v->GetWorldPos3D())))) continue;
             for (Part* p : v->parts)
                 for (size_t i = 0; i < p->Modules().Count(); ++i) {
