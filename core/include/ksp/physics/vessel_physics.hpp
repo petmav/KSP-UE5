@@ -291,7 +291,7 @@ struct VesselPhysicsOptions {
     // suspension, VPWheelCollider.UpdateVisualWheel): the cluster holding such a part gets a mutable compound, and SetPartColliderPoses moves
     // them. Unset: no part (the cluster compound is static, as before).
     std::function<bool(const Part&)> mutableColliders;
-    // WP-FIX-17: parts that keep the inertia tensor their first body got (PartFields::inertiaTensor) however their colliders stand when a body is made again:
+    // WP-FIX-17: parts that keep the inertia tensor their first body got (Part::inertiaTensor) however their colliders stand when a body is made again:
     // Part.Start reads rb.inertiaTensor once (Part.cs:1890) and ValidateInertiaTensor (:4263) writes it back ever after. Unset: from the colliders each time.
     std::function<bool(const Part&)> keepInertia;
     JointGlobals jointGlobals;

@@ -242,7 +242,7 @@ void VesselPhysics::IndexParts() {
         r.colliders = options_.colliders ? options_.colliders(p) : DragCubeColliderProxy(p);
         r.inertiaPerUnit = ProxyInertiaPerUnitMass(r.colliders);
         if (r.rb && options_.keepInertia && options_.keepInertia(p)) {  // WP-FIX-17: Part.cs:1890, :4263
-            Vector3f& kept = p.fields.inertiaTensor;
+            Vector3f& kept = p.inertiaTensor;
             if (kept.x == 0.0f && kept.y == 0.0f && kept.z == 0.0f) kept = r.inertiaPerUnit;
             r.inertiaPerUnit = kept;
         }
