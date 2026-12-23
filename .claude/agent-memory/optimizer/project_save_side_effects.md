@@ -1,6 +1,6 @@
 ---
 name: save-side-effects
-description: A save changes a flight only through KSP's own debris rule; our own faults there were reads of freed memory, which only AddressSanitizer in WSL shows; traps of that build
+description: A save changes a flight only through KSP's own debris rule; our own faults there were reads of freed memory, which only AddressSanitizer in WSL shows
 metadata:
   type: project
 ---
@@ -11,6 +11,6 @@ A save (`Game::Updated`) replaces and frees every loaded vessel's `ProtoVessel`.
 
 **How to apply:**
 - Lifetime question: build a copy of the tree in the WSL file system with `-fsanitize=address` and fly stock craft with every part button pressed. A larger `quarantine_size_mb` names who freed an object that was freed long ago ("wild pointer" without it).
-- After copying changed sources there, `touch` them: `rsync -a` keeps the Windows time, which is older than the objects, and ninja then builds nothing. Two runs here tested old code that way.
+- Stale objects made two runs here worthless as well: [[sanitizer-runs]].
 - A Unity `part != null` on a list that can outlive a stage needs a look into `Part::allParts`. A new call in a destructor can reach such a list: rerun the sanitizer after the fix, not only before.
 - `capi.save_twin_*` guards the bit side. See [[determinism-faults]], [[delayed-calls-and-destroyed]].
