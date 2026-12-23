@@ -16,8 +16,7 @@
 namespace ksp::audio {
 
 struct ClipInfo {
-    float length = 0.0f;  // AudioClip.length, seconds
-    std::string file;     // "" = a clip of the game's Resources (the shell's GameAssets/sounds/<name>.wav)
+    float length = 0.0f;  // AudioClip.length, seconds (the shell plays GameAssets/sounds/<name>.wav)
 };
 
 struct SourceScene {  // the serialized AudioSource of an AmbienceControl field

@@ -71,7 +71,7 @@ AudioMap AudioMap::Parse(const std::string& text) {
             m.ambience[static_cast<size_t>(i)] = {Name(s, "clip"), s.at("volume").get<float>(), s.at("pitch").get<float>()};
         }
         if (doc.contains("cues")) m.cues = doc.at("cues").get<std::map<std::string, std::string>>();
-        for (const auto& [name, c] : doc.at("clips").items()) m.clips[name] = {c.at("length").get<float>(), std::string()};
+        for (const auto& [name, c] : doc.at("clips").items()) m.clips[name] = {c.at("length").get<float>()};
         if (doc.contains("missing")) {
             for (const nlohmann::json& miss : doc.at("missing"))
                 m.missing.push_back(miss.at("what").get<std::string>() + ": " + miss.at("why").get<std::string>());

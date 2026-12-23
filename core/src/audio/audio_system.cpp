@@ -137,15 +137,20 @@ void AudioSystem::UpdateAlarm() {
     alarmPlaying_ = false;
 }
 
-// The sources that play them: EditorLogic.cs:550 and UIPartActionControllerInventory.cs:493 set UI_VOLUME, the stage list's
+// `name` is a KSPCORE_EVENT_SOUND_CUE text: the clip field, with or without its component ("nextStageClip",
+// "EditorLogic.attachClip"). The sources that play them: EditorLogic.cs:550 and UIPartActionControllerInventory.cs:493 set UI_VOLUME, the stage list's
 // (StageManager.cs:1263-1273) keeps the scene's 1. KSP's buttons are silent: "KspUi.click" is ours.
 bool AudioSystem::Cue(const std::string& name) {
-    std::string key = name.find('.') == std::string::npos ? "EditorLogic." + name : name;
-    float volume = GameSettings::UI_VOLUME;
-    if (key.rfind("StageManager.", 0) == 0) volume = 1.0f;
-    const auto it = map_.cues.find(key == "KspUi.click" ? std::string("EditorLogic.partGrabClip") : key);
+    const std::string wanted = name == "KspUi.click" ? std::string("EditorLogic.partGrabClip") : name;
+    auto it = map_.cues.find(wanted);
+    if (it == map_.cues.end() && wanted.find('.') == std::string::npos) {
+        for (it = map_.cues.begin(); it != map_.cues.end(); ++it)
+            if (it->first.substr(it->first.find('.') + 1) == wanted) break;
+    }
     if (it == map_.cues.end()) return false;
-    oneShots_.push_back({key, it->second, Mathf::Clamp01(volume), 1.0f});
+    const bool stage = it->first.rfind("StageManager.", 0) == 0;
+    oneShots_.push_back({name == "KspUi.click" ? name : it->first, it->second,
+                         Mathf::Clamp01(stage ? 1.0f : GameSettings::UI_VOLUME), 1.0f});
     return true;
 }
 
