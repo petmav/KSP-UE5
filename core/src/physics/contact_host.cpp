@@ -100,7 +100,7 @@ void ContactHost::Install() {
             VesselRayHit out;
             const PhysicsWorld::RayHit h = bubble_->World().RayCast(bubble_->StaticPhysicsFromWorld(Vector3d(origin)), Vector3d(direction),
                                                                     static_cast<double>(maxDistance), PhysicsWorld::kLayerAll);
-            // WP-FIX-17: a packed vessel keeps its colliders in KSP (Part.Pack only makes the bodies kinematic, Part.cs:3747); here it has no bodies. Without this a
+            // WP-FIX-17: a packed vessel keeps its colliders in KSP (Part.Pack only makes the bodies kinematic, Part.cs:3755); here it has no bodies. Without this a
             // vessel that leaves the rails before the one it stands in went through that one's floor to the ground.
             if (PackedPartHit(bubble_->Options().vessel.colliders, self, origin, direction, h.hit ? h.distance : static_cast<double>(maxDistance), out)) return out;
             if (!h.hit) return out;

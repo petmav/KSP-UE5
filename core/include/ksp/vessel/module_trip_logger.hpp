@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "ksp/events/game_events.hpp"
 #include "ksp/modules/part_module.hpp"
@@ -31,6 +32,7 @@ public:
 
     // Unity Invoke / IsInvoking / CancelInvoke for the one delayed call this module schedules
     void RunDelayedCalls();
+    static void TickAll();  // RunDelayedCalls of every module that has a call pending (the host, once per frame)
     bool IsInvoking() const { return invokePending_; }
 
     // ModuleTripLogger.cs:139 ForceVesselLog (+ the two ForceLogEntry overloads, :155 and :179)
@@ -46,6 +48,7 @@ private:
     void LogSituation(FlightLog::EntryType type, const std::string& target);                                // :127
     static void ForceLogEntry(Vessel* v, FlightLog::EntryType type, CelestialBody* body);
     static void ForceLogEntry(ProtoVessel* pv, FlightLog::EntryType type, CelestialBody* body);
+    static std::vector<ModuleTripLogger*> pending_;
     bool subscribed_ = false;
     bool invokePending_ = false;
     float invokeAt_ = 0.0f;

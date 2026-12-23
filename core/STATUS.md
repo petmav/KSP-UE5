@@ -10819,6 +10819,109 @@ Gates, own runs on `37861d8e` (main `82c7faaf` merged), 2026-12-24, Windows, fre
 
 No golden dataset or tolerance was added or changed. Not run: Unreal is on hold; nothing was compared with a running KSP. `progress.csv` is unchanged.
 
+## WP-FIX-12: the game's vessels at the space center (branch `wpfix12`, from `int10` `b4f23f07`)
+
+KSP's space center loads the game (SpaceCenterMain.cs:22), so its vessels exist there, unloaded, on rails. This host made none and set every
+`ProtoVessel.vesselRef` to null. A Trivial "plant a flag" contract then read `vesselRef->mainBody()` of a landed crew: a crash of the
+process. Everything else that asks for the world's vessels saw an empty one: stations, bases, survey, recovery, vessel parameters.
+
+`RailsVessels` (`src/host/rails_vessels.hpp`) is the part of the tracking station host that did this already, taken out and used by both
+scenes. The space center: read the flight state back from its text, `FlightState.Load`, `Vessel.Start`, orbits and `CheckKill` each fixed step
+in the scene's loop, away again after the contracts and progress nodes that point at vessels.
+
+### Faults found (the search: every reader of `vesselRef`, `FlightGlobals` or the active vessel outside flight, and calls nobody made)
+
+| # | place | fault | now |
+|---|---|---|---|
+| 1 | `ProgressUtilities::CelestialCrewCounts` (space center) | null `vesselRef` read: crash | vessels exist; one that could not be made (missing parts) counts at the body its save names |
+| 2 | every scene | `vesselRef` of a destroyed vessel pointed at freed memory | a vessel clears the references to itself, as Unity's destroyed objects compare equal to null |
+| 3 | contract parameters (4 fields), deployed science (2) | the same for a kept `Vessel*` | `VesselLink` (`ksp/vessel/vessel_link.hpp`), null once the vessel is destroyed |
+| 4 | tracking station | `OrbitDriver.Start` and `Vessel.Start` never ran: no vessel ever left a sphere of influence there; `currenciesAvailable` unset | done by `RailsVessels` |
+| 5 | flight, tracking station | `OrbitDriver`'s delayed `unlockFrameSwitch` (OrbitDriver.cs:332) never ran: a vessel on rails left one sphere of influence per scene, never a second | run each frame |
+| 6 | flight | `ModuleTripLogger`'s delayed call (ModuleTripLogger.cs:96) never ran: a crew's flight log stayed empty in hosted flights | run each frame |
+| 7 | every scene with a planetarium | `KerbalRoster.PCMUpdate` (Planetarium.cs:216) was never called: missing and inactive kerbals never came back by themselves | called each frame |
+| 8 | contracts on one vessel | the coroutine that fails them when the vessel is lost (SpecificVesselParameter.cs:311) was queued and never played; it held a bare pointer to the contract | played each frame, dropped with its contract and with the scene |
+| 9 | `kspcore_game_fly_vessel`, console `/switch` | the index was counted before the save was written anew: another craft was flown when one had gone meanwhile | looked up by the vessel's id after the save |
+| 10 | space center to editor | the save on the way was not updated first: what happened there was lost | updated |
+| 11 | `kspcore_game_load` from a running scene | failed ("ScenarioRunner.Instance is null") after the scene was gone | the scene ends in the main menu, then the game is loaded |
+| 12 | every scene | `onVesselDestroy` was sent for kerbals only | sent once for every vessel: at the end of the frame after `Die`, at once by `DestroyImmediate` |
+| 13 | after a flight with a kerbal outside | `kspcore_sim_destroy`, then `kspcore_game_shutdown`: a crash each time. The EVA host put the career's scheduler back after the career host had reset it; the kerbals' prefabs used it when it was freed | not put back; `capi.eva*` end that way now |
+
+Read and in order: the map filter, HUD, audio, effects, part model, interior and mission hosts, `DeployedScience`, inventory (flight only), research
+(null-checked), the mission awards and tests, space objects, the contract parameters' comparisons. One place throws in KSP too and is kept:
+`VesselRepairContract.OnLoad` on an unloaded vessel (VesselRepairContract.cs:435).
+
+### What a save made at the space center now holds
+
+It is `new FlightState()` as in KSP (Game.cs:387) and no longer the copy that was loaded. Of a craft that nothing happens to every value and
+node is the same (checked for a landed, two orbiting, a debris, an asteroid and a pad vessel). It differs where something happened: a new orbit after
+a change of the sphere of influence, a crashed vessel gone and its crew no longer "Assigned", vessels with unknown parts left out, debris over
+the setting's limit removed. `activeVessel` stays with the same vessel (deviation below).
+
+### Second part: the spacewalk on the game's own pod and kerbals
+
+The coordinator's extraction (never committed) and the Mk1-3 pod, `tools/wp32b/eva_real.py`: **ship, ground and orbit pass**.
+
+1. Water. A kerbal that lies when its feet get wet is in "Recover" for the clip's length less 0.6 s (KerbalEVA.cs:2367, :2383): `swim_stUp_front` /
+   `_back` last 1.95833 s, so 1.35833 s; last seen there at 1.34 s in steps of 0.02. The test waited 1.0 s at most. Its limit follows from
+   the clip's length now, and the time is checked against it.
+2. Orbit. **No collision starts the ragdoll** (the pod's contacts were at 0.00 to 0.96 m/s, limit 3.5). The event is "Landing" (KerbalEVA.cs:3872):
+   the kerbal counted as landed. The test's ship is Kerbal X from the pad with its three launch clamps, put into orbit by an edited save. A ship
+   with a clamp is landed wherever it is (LaunchClamp.cs:154, Vessel.cs:1025); a kerbal in touch with it is too (Part.cs:3448); and beside a landed
+   ship the Krakensbane stays off (Krakensbane.cs:116), so it "lands" at 2,101 m/s and falls over. KSP's code does the same with that save. The
+   stand-in pod hid it because the kerbal hangs clear of its hull. The test now takes the clamps off the ship in orbit.
+3. On the way back the helmet meets the game's hull 0.17 m from where the kerbal hung. With the game's data the test's pilot is there when it gets no
+   nearer for 2 s and the ladder is in reach (within 0.3 m); with the stand-ins the limit is 0.1 m as before.
+
+Seen on the way, not changed: `OnCollisionStay` of a pair that does not move against each other gets the contact point of the last step in which Jolt
+computed it. Where the pair moves through the physics frame (no Krakensbane, below 750 m/s) that point lies behind. No code reads the point of a kept contact.
+
+### Gates
+
+| gate | against | result |
+|---|---|---|
+| `capi.space_center_vessels`, flag | a crew landed on the Mun, the landing done, contracts generated: before the fix a segmentation fault | the contract comes ("Mun") |
+| counts | C# rule: a body with a flag and a crew on it gets no new flag contract | 8 of 8 name Minmus; with the crews in orbit both bodies come |
+| vessels | the save before: every value and node | 0 differences; the faller and its pilot gone |
+| ways | tracking station, editor, flight, recovery, another game | vessels there, gone and there again; no coroutine threw |
+| log | ModuleTripLogger.cs | `Flight,Kerbin` in the pilot's log |
+| `capi.space_center_vessels_reference` | `tools/wpfix12/check_vessels.py` (no kspcore): two-body solution from the save's elements and KSP's body catalog | the Mun's sphere is left within 1e-6 s of the computed time (limit one step, 0.02 s), 6.4e-9 m and 5.7e-7 m/s off (limits 0.01 m, 1e-3 m/s) |
+| the same, crash | KSP's terrain heights around the place, in-game capture `captures/out2/terrain_height.json` | last seen at 2,759 m, gone at 2,711 m; ground there 1,657 to 2,877 m (16 samples): only bracketed |
+| `unit` | `tests/test_vessel.cpp`, `test_fineprint2.cpp` | references of a destroyed vessel null, one `onVesselDestroy`, the delayed log, the dropped call |
+
+The save is made by the test from the harness' Kerbal 1 and the asteroid of `testdata/saves/physprofile`; crew names and facility costs are synthetic. No new data file.
+
+### Deviations from KSP
+
+- `activeVessel` of a save made at the space center stays with the vessel that had it; KSP writes 0 (FlightState.cs:96). "Fly the last vessel" reads it.
+- A landed vessel's orbit driver is not started there: KSP then saves an orbit about the world's origin for it (OrbitDriver.cs:226); the save's stays.
+- The end of a scene sends no `onVesselDestroy` (KSP does, after the listeners' scene is gone).
+- A vessel without a `vesselRef` is counted by row 1; KSP's contract coroutine ends there with an exception until the next scene.
+
+### Not done
+
+- No time warp at the space center (KSP has it): the scene runs at 1x. New asteroids (`ScenarioDiscoverableObjects`) are not spawned there.
+- **Not run: Unreal is on hold.** The shell now gets `VESSEL_DESTROYED` for every vessel; no code below `ue5/` acts on it (read, not run).
+
+### Verification
+
+Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `997c745c` (int11) merged:
+
+- fresh suite: 118 tests, 117 passed, 0 failed, 1 skipped (`capi.eva_real`: no extracted data in this worktree)
+- unit binary, `--order-by=rand -rs=11` and `-rs=27`: 1,256 cases, 1,777,522 assertions each, no failure
+- STATE_HASH `2c4ae66445a41c81` (`capi.flight_slice_twin`) and `1d5bfde53474dab6` (`capi.kerbalx_orbit`), both unchanged
+- WSL: `g++ -std=c++20 -fsyntax-only` over the 16 changed `.cpp` files, `gcc -std=c11 -Wall -Wextra` over the two C tests: no error
+- `pr_review.py --base origin/main`: 0 failing checks
+
+`tools/wp32b/eva_real.py` passed on the game's pod and kerbals with the same build (ship, ground, orbit). An earlier fresh run (04:03) failed in
+`capi.eva` and `capi.eva_pod`: row 13, found that way.
+
+**One crash seen once, not explained.** `capi.eva_pod`, section orbit, 2026-12-24 03:53: the program had passed every check and printed
+"capi.eva: ok", then ended with 0xC0000005; Windows logged nothing for it. It passed in the full run before and in 96 runs after. The test then
+left its simulation and the worker threads alive at the exit, against `kspcore_game.h`. It destroys the simulation now, which showed the fault of
+row 13 in every run; that fault cannot be the one of 03:53, because without `kspcore_sim_destroy` the scheduler still exists. With both changes the section
+passed 102 times (three at a time), exit included.
+
 ## WP-FIX-15: the parts that get lost (branch `wpfix15`, from int12)
 
 Method: `capi_pad_reload <game_root> <data> <reduced models> <saves> <craft> report <site>` for every craft of `harness/inputs/Ships`, planes (SPH) on the runway and on
@@ -10920,7 +11023,7 @@ behaviour of PhysX, not measured in a running KSP.
 **Found on the way and fixed**
 
 - A vessel of one part inside another vessel's bay fell through that bay's floor when both left the rails: the landed placement (Vessel.cs:2509) looks down with a ray, and
-  the other vessel, still packed, had no body here. KSP keeps the colliders of packed parts (Part.cs:3747 only makes the bodies kinematic). `ContactHost` now looks at them.
+  the other vessel, still packed, had no body here. KSP keeps the colliders of packed parts (Part.Pack only makes the bodies kinematic, Part.cs:3755). `ContactHost` now looks at them.
 - A telescopic ladder that is in could be climbed. Its trigger is on only in the state "Extended" (RetractableLadder.cs:162-196). `EvaHost` now asks the module.
 - The contacts of a flat mesh collider were attributed to the first part of the body (`physics_world.cpp`, MakeChildShape).
 

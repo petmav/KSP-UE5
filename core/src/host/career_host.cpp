@@ -442,6 +442,7 @@ void CareerHost::Start() {
 
 void CareerHost::Update() {
     if (!impl_->started || ScenarioRunner::Instance() == nullptr) return;
+    ksp::Contracts::Lite::FinePrintEnvironment::RunDeferred();  // ContractSystem's coroutines of the contract parameters (SpecificVesselParameter.cs:311)
     for (const std::unique_ptr<ScenarioModule>& module : ScenarioRunner::GetLoadedModules()) {
         if (auto* p = dynamic_cast<ProgressTracking*>(module.get())) p->Update();                // ProgressTracking.cs
         if (auto* s = dynamic_cast<Strategies::StrategySystem*>(module.get())) s->Update();      // StrategySystem.cs:241
@@ -455,8 +456,7 @@ void CareerHost::RequestRecovery(const std::string& vesselGuid) {
     impl_->recoveryFrames = 0;
 }
 
-// VesselRetrieval's Start, recoverVessels and recoverVessel. This scene has no Vessel objects: the event's ProtoVessel is the flight state's own (:90), and
-// leaving its list is what destroying the vessel does to the next save.
+// VesselRetrieval's Start, recoverVessels and recoverVessel (VesselRetrieval.cs:37, :58, :88)
 bool CareerHost::RecoveryFrame() {
     Impl& m = *impl_;
     if (!m.started || m.toRecover.empty() || !m.game || !m.game->flightState) return false;
@@ -467,6 +467,7 @@ bool CareerHost::RecoveryFrame() {
         if (it == protos.end()) continue;
         const std::shared_ptr<ProtoVessel> pv = *it;  // held over the event
         GE::onVesselRecovered.Fire(pv.get(), false);
+        if (pv->vesselRef != nullptr) Vessel::DestroyImmediate(pv->vesselRef);
         const auto again = std::find(protos.begin(), protos.end(), pv);
         if (again != protos.end()) protos.erase(again);
     }
@@ -501,6 +502,7 @@ void CareerHost::End() {
     TransmitterEnvironment::Reset();
     CareerEnvironment::Reset();
     if (m.contracts) {
+        ksp::Contracts::Lite::FinePrintEnvironment::deferred.clear();  // the coroutines end with their ContractSystem
         Contracts::ContractRichText::provider = nullptr;
         m.agents.reset();
         Contracts::ContractDefsLite::Clear();

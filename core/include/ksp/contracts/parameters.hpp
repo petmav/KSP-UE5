@@ -16,6 +16,7 @@
 #include "ksp/dotnet/enum.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "ksp/vessel/vessel_types.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp {
 struct AvailablePart;
@@ -276,7 +277,7 @@ public:
 
 protected:
     std::string title;
-    Vessel* tgtVessel = nullptr;
+    VesselLink tgtVessel;
     bool trackerActive = false;
 };
 

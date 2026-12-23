@@ -751,7 +751,9 @@ EvaHost::~EvaHost() {
     gone_.clear();
     if (!active_) return;
     KerbalEVA::UninstallHostHooks();
-    ScienceEnvironment::scheduler = hooks_->scheduler;
+    // The career host has reset the environment by now (EndScene); its scheduler goes with the sim and must not come back. The kerbals'
+    // prefabs are destroyed after the sim and stop their coroutines there.
+    if (ScienceEnvironment::scheduler == &scheduler_) ScienceEnvironment::scheduler = hooks_->scheduler;
     InventoryEnvironment::uniquePersistentId = hooks_->uniquePersistentId;
     DeployablesEnvironment::hasModelTransform = hooks_->hasModelTransform;
     scene_.bubble->Contacts().recordDispatch = hooks_->recordDispatch;
@@ -1239,8 +1241,7 @@ void EvaHost::Reap() {
             scheduler_.StopAllCoroutines(k.eva->CoroutineOwner());
             k.eva->OnDestroy();
             k.eva->engine = nullptr;
-            // Vessel.OnDestroy (Vessel.cs:3356). The core keeps dead Vessel objects until the scene ends, so nobody else sends this
-            if (Vessel* v = k.part->vessel; v != nullptr && v->state == Vessel::State::DEAD) events::GameEvents::onVesselDestroy.Fire(v);
+            if (Vessel* v = k.part->vessel; v != nullptr && v->state == Vessel::State::DEAD) v->SendDestroyed();  // Vessel.OnDestroy (Vessel.cs:3356)
         }
         k.engine.reset();
         gone_.push_back(std::move(kerbals_[i]));
