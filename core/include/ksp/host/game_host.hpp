@@ -159,6 +159,18 @@ public:
     int EditorSave(bool overwrite);
     const char* EditorSavedPath();
     bool EditorCrafts(int facility, const kspcore_craft_file** out, size_t& count);
+    // WP-40d (kspcore_editor.h)
+    bool EditorActionGroups(const kspcore_editor_action_group** out, size_t& count);
+    bool EditorActionPanel(kspcore_editor_action_panel& out);
+    bool EditorGroupActions(int set, const kspcore_editor_action_item** out, size_t& count);
+    bool EditorPartActions(const kspcore_editor_action_item** out, size_t& count);
+    bool EditorActionsOfPart(uint32_t partId, const kspcore_editor_action_item** out, size_t& count);
+    bool EditorPartVariants(uint32_t partId, const kspcore_editor_variant** out, size_t& count);
+    bool EditorPartOptions(uint32_t partId, const kspcore_editor_part_option** out, size_t& count);
+    bool EditorSubassemblies(const kspcore_craft_file** out, size_t& count);
+    int EditorSubassemblySave(const std::string& name, const std::string& description, bool overwrite);
+    int EditorSubassemblyLoad(const std::string& path);
+    int EditorSubassemblyDelete(const std::string& path);
     int EditorSetCamera(const double position[3], const float rotation[4], float verticalFov, float nearClip);
     int EditorSetSceneValues(const kspcore_editor_scene_values& values);
     const kspcore_editor_view* EditorView();

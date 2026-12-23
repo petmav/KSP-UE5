@@ -71,6 +71,17 @@ public:
     void LateUpdateScript();
 
     void Command(const kspcore_command& c);          // the KSPCORE_CMD_EDITOR_* kinds
+    void VehicleCommand(const kspcore_command& c);   // WP-40d: action groups, resources, variants (editor_vehicle_host.cpp)
+    // ---- WP-40d (kspcore_editor.h) ----
+    size_t ActionGroups(const kspcore_editor_action_group** out);
+    bool ActionPanel(kspcore_editor_action_panel& out);
+    size_t GroupActions(int set, const kspcore_editor_action_item** out);
+    size_t PartActions(const kspcore_editor_action_item** out);
+    size_t ActionsOfPart(uint32_t partId, const kspcore_editor_action_item** out);
+    size_t PartVariants(uint32_t partId, const kspcore_editor_variant** out);
+    size_t PartOptions(uint32_t partId, const kspcore_editor_part_option** out);
+    int SubassemblySave(const std::string& name, const std::string& description, bool overwrite);
+    int SubassemblyLoad(const std::string& path);
     Part* FindPart(uint32_t id) const;               // Part::instanceID
     bool SelectingRoot() const;                      // st_podSelect: the part list offers root parts only
     // the snapshot's parts (alive ones, in creation order) and the poses their modules keep as numbers
@@ -107,6 +118,9 @@ public:
     size_t Categories(int group, const kspcore_editor_category** out);
     size_t Parts(const kspcore_editor_part_query& query, bool podSelect, const kspcore_editor_part_info** out, const kspcore_editor_part_resource_info** resources);
     size_t Crafts(const std::string& gameRoot, int facility, const kspcore_craft_file** out);
+    // WP-40d (EditorPartList.cs:415 RefreshSubassemblies, EditorSubassemblyItem.cs OnDeleteConfirm)
+    size_t Subassemblies(const kspcore_craft_file** out);
+    void SubassemblyDelete(const std::string& path);
 
 private:
     struct State;

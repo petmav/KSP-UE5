@@ -394,6 +394,18 @@ void EditorLogic::ShipToLoadSelected(const ConfigNode::NodePtr& node, CraftBrows
     shipNameField = Localizer::Format(ship->shipName);
 }
 
+// EditorLogic.cs:2985 SpawnTemplate over ShipConstruction.cs:1113 CreateConstructFromTemplate / :1132 (the parts take their instance ids as
+// craftIDs); `node` is the template's config after the upgrade pipeline
+void EditorLogic::SpawnTemplate(const ConfigNode& node) {
+    auto construct = std::make_unique<ShipConstruct>();
+    std::string error;
+    if (!construct->LoadShipWithParts(node, 0, true, error)) throw std::runtime_error("the subassembly cannot be loaded: " + error);
+    for (Part* p : construct->liveParts) p->fields.craftID = static_cast<uint32_t>(p->instanceID);
+    ShipConstruct* raw = construct.get();
+    mergedConstructs_.push_back(std::move(construct));
+    SpawnConstruct(raw);
+}
+
 // EditorLogic.cs:2834
 void EditorLogic::OnPartListIconTap(const AvailablePart& p) {
     if (fsm.CurrentState() == &st_place) OnPartListBackgroundTap();

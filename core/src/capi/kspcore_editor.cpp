@@ -161,4 +161,54 @@ int kspcore_editor_check_answer(kspcore_sim* sim, int proceed) {
     return Call(sim, "kspcore_editor_check_answer", [&](ksp::host::GameHost& h) { return h.EditorCheckAnswer(proceed != 0); });
 }
 
+// ---- WP-40d
+size_t kspcore_editor_action_groups(kspcore_sim* sim, const kspcore_editor_action_group** out) {
+    return List(sim, "kspcore_editor_action_groups", [&](ksp::host::GameHost& h, size_t& n) { return h.EditorActionGroups(out, n); });
+}
+size_t kspcore_editor_group_actions(kspcore_sim* sim, int set, const kspcore_editor_action_item** out) {
+    return List(sim, "kspcore_editor_group_actions", [&](ksp::host::GameHost& h, size_t& n) { return h.EditorGroupActions(set, out, n); });
+}
+size_t kspcore_editor_part_actions(kspcore_sim* sim, const kspcore_editor_action_item** out) {
+    return List(sim, "kspcore_editor_part_actions", [&](ksp::host::GameHost& h, size_t& n) { return h.EditorPartActions(out, n); });
+}
+size_t kspcore_editor_actions_of_part(kspcore_sim* sim, uint32_t part_id, const kspcore_editor_action_item** out) {
+    return List(sim, "kspcore_editor_actions_of_part", [&](ksp::host::GameHost& h, size_t& n) { return h.EditorActionsOfPart(part_id, out, n); });
+}
+size_t kspcore_editor_part_variants(kspcore_sim* sim, uint32_t part_id, const kspcore_editor_variant** out) {
+    return List(sim, "kspcore_editor_part_variants", [&](ksp::host::GameHost& h, size_t& n) { return h.EditorPartVariants(part_id, out, n); });
+}
+size_t kspcore_editor_part_options(kspcore_sim* sim, uint32_t part_id, const kspcore_editor_part_option** out) {
+    return List(sim, "kspcore_editor_part_options", [&](ksp::host::GameHost& h, size_t& n) { return h.EditorPartOptions(part_id, out, n); });
+}
+size_t kspcore_editor_subassemblies(kspcore_sim* sim, const kspcore_craft_file** out) {
+    return List(sim, "kspcore_editor_subassemblies", [&](ksp::host::GameHost& h, size_t& n) { return h.EditorSubassemblies(out, n); });
+}
+int kspcore_editor_action_panel_get(kspcore_sim* sim, kspcore_editor_action_panel* out) {
+    return Call(sim, "kspcore_editor_action_panel_get", [&](ksp::host::GameHost& h) {
+        if (out == nullptr) throw std::invalid_argument("out is NULL");
+        kspcore_editor_action_panel panel{};
+        if (!h.EditorActionPanel(panel)) return false;
+        CopyOut(panel, out);
+        return true;
+    });
+}
+int kspcore_editor_subassembly_save(kspcore_sim* sim, const char* name, const char* description, int overwrite) {
+    return Call(sim, "kspcore_editor_subassembly_save", [&](ksp::host::GameHost& h) {
+        if (name == nullptr) throw std::invalid_argument("name is NULL");
+        return h.EditorSubassemblySave(name, description != nullptr ? description : "", overwrite != 0);
+    });
+}
+int kspcore_editor_subassembly_load(kspcore_sim* sim, const char* path) {
+    return Call(sim, "kspcore_editor_subassembly_load", [&](ksp::host::GameHost& h) {
+        if (path == nullptr) throw std::invalid_argument("path is NULL");
+        return h.EditorSubassemblyLoad(path);
+    });
+}
+int kspcore_editor_subassembly_delete(kspcore_sim* sim, const char* path) {
+    return Call(sim, "kspcore_editor_subassembly_delete", [&](ksp::host::GameHost& h) {
+        if (path == nullptr) throw std::invalid_argument("path is NULL");
+        return h.EditorSubassemblyDelete(path);
+    });
+}
+
 }  // extern "C"

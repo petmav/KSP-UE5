@@ -200,9 +200,11 @@ public:
     // part's own transform is named like the GameObject
     const std::string& GetReferenceTransformName() const { return referenceTransformName_.empty() ? gameObjectName : referenceTransformName_; }
     void SetReferenceTransformName(const std::string& name) { referenceTransformName_ = name; }
-    // The part's own EVENTS / ACTIONS / EFFECTS nodes as ConfigurePart loaded them (Part.Events / Actions are not modelled as
-    // BaseEventLists: their node is kept and written back as loaded)
-    ConfigNode::NodePtr partEventsNode, partActionsNode;
+    // The part's own EVENTS / EFFECTS nodes as ConfigurePart loaded them (Part.Events is not modelled as a BaseEventList: its node
+    // is kept and written back as loaded)
+    ConfigNode::NodePtr partEventsNode;
+    // Part.Actions (Part.cs:5519 `new BaseActionList(this, null)`): the three [KSPAction]s of Part itself (part_actions.cpp)
+    BaseActionList& Actions();
 
     // ---- symmetry and type queries (:1227-1522) ---------------------------------------------------------------------------
     Part* getSymmetryCounterPart(int index);       // :1227
@@ -551,6 +553,7 @@ private:
     double requestResource(Part* origin, int resourceID, ResourceFlowMode flowMode, double demand, bool simulate = false);  // :6475 / :6480
     static inline int ResourceRequestID_ = 0;      // :678
     PartModuleList modules_;                       // :640 (PartModuleList)
+    std::shared_ptr<BaseActionList> actions_;      // :649 (built on first use)
     PartResourceList simulationResources_;  // _simulationResources
     bool awoken_ = false;
     bool partIsShielded_ = false;                  // :682 private
