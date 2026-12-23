@@ -2,7 +2,8 @@
 """WP-32b: the EVA gate on any kerbals and any pod: the game's own, or the stand-ins of make_test_data.py.
 
 The kerbals' prefab data is what extract_eva_kerbals.py wrote (never committed; <extraction root>/eva/kerbals.json). The pod's model is the
-game's when --game is a real game folder. The repository's GameData mirror has empty .mu files: then it is the stand-in short/pod.mu.
+game's when --game is a real game folder. The repository's GameData mirror has empty .mu files: then the run is on a copy of the mirror (in
+--work) that has the stand-in tests/data/wp32b/short_pod.mu in the place of the pod's model, so the core reads it the way it reads the real one.
 
   python -I core/tools/wp32b/extract_eva_kerbals.py --game <KSP folder> --out ue5/GameAssets
   python -I core/tools/wp32b/eva_real.py --exe core/build/RelWithDebInfo/tests/capi_eva.exe --game <KSP folder> --extraction-root ue5/GameAssets
@@ -12,6 +13,7 @@ Exit status: 0 all sections passed, 1 a section failed (the others run all the s
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -46,8 +48,11 @@ def main():
         return SKIPPED
     pod = os.path.join(a.game, POD)
     real_pod = os.path.exists(pod) and os.path.getsize(pod) > 0
-    models = os.path.join(CORE, "tests", "data") if real_pod else os.path.join(CORE, "tests", "data", "wp32b", "short")
-    work = os.path.abspath(a.work or os.path.join(os.path.dirname(os.path.abspath(a.exe)), "eva_real_work"))
+    work = os.path.abspath(a.work or os.path.join(os.path.dirname(a.exe), "eva_real_work"))
+    if not real_pod:
+        shutil.copytree(a.game, os.path.join(work, "game"), dirs_exist_ok=True)
+        a.game = os.path.join(work, "game")
+        shutil.copyfile(os.path.join(CORE, "tests", "data", "wp32b", "short_pod.mu"), os.path.join(a.game, POD))
     expected = reference.kerbal_values(kerbals)
     print("kerbals: %s, pod: %s" % ("stand-ins" if expected["synthetic"] == "1" else "the game's", "the game's" if real_pod else "a stand-in"))
     failed = []
@@ -59,7 +64,7 @@ def main():
             f.writelines("%s %s\n" % kv for kv in expected.items())
         print("== %s" % section, flush=True)
         env = dict(os.environ, KSP_GAMEDATA_ROOT=a.game)
-        r = subprocess.run([a.exe, a.game, os.path.join(CORE, "data"), models, saves, os.path.normpath(a.craft), a.extraction_root, values, section], env=env)
+        r = subprocess.run([a.exe, a.game, os.path.join(CORE, "data"), os.path.join(CORE, "tests", "data"), saves, os.path.normpath(a.craft), a.extraction_root, values, section], env=env)
         print("== %s: %s" % (section, "passed" if r.returncode == 0 else "FAILED (%d)" % r.returncode), flush=True)
         if r.returncode != 0:
             failed.append(section)

@@ -11,7 +11,7 @@ Physics.cfg and the C# formulas (reference.py next to this file), never from the
   pod.mu                       a stand-in for Squad/Parts/Command/Mk1-3Pod/Mk1-3.mu: a box for the body, a hatch on a boom LADDER_X from
                                the axis and a ladder below it that ends just above the pad (Kerbal X: LADDER_LENGTH)
   mucollider_reference.json    the model list of core/tests/data plus that pod (kspcore_game_config.reduced_model_dir)
-  short/                       the same two files with a pod whose hatch is at its side and whose ladder is only there, as on a real pod
+  short_pod.mu                 another stand-in: the hatch at its side, the ladder only there, as on a real pod (eva_real.py)
 """
 import hashlib
 import json
@@ -100,17 +100,17 @@ def main():
         json.dump(doc, f, indent=1)
         f.write("\n")
     ref = json.load(open(os.path.join(CORE, "tests", "data", "mucollider_reference.json"), encoding="utf-8"))
-    for sub, up, data in (("", "../", pod(LADDER_X, LADDER_LENGTH)), ("short", "../../", pod(SHORT_X, SHORT_LENGTH))):
-        os.makedirs(os.path.join(OUT, sub), exist_ok=True)
-        with open(os.path.join(OUT, sub, "pod.mu"), "wb") as f:
-            f.write(data)
-        parts = {n: {"mu": {"origin": p["mu"]["origin"]}, "reduced": {"file": up + p["reduced"]["file"]}} for n, p in ref["parts"].items()}
-        parts["mk1-3pod"] = {"mu": {"origin": "GameData/Squad/Parts/Command/Mk1-3Pod/Mk1-3.mu"},
-                             "reduced": {"file": "pod.mu", "sha256": hashlib.sha256(data).hexdigest(), "synthetic": True}}
-        with open(os.path.join(OUT, sub, "mucollider_reference.json"), "w", encoding="utf-8", newline="\n") as f:
-            json.dump({"about": "core/tools/wp32b/make_test_data.py: the entries of %smucollider_reference.json and a SYNTHETIC mk1-3pod" % up, "parts": parts}, f, indent=1)
-            f.write("\n")
-    for p in ("eva/kerbals.json", "pod.mu", "mucollider_reference.json", "short/pod.mu", "short/mucollider_reference.json"):
+    data = pod(LADDER_X, LADDER_LENGTH)
+    for name, content in (("pod.mu", data), ("short_pod.mu", pod(SHORT_X, SHORT_LENGTH))):
+        with open(os.path.join(OUT, name), "wb") as f:
+            f.write(content)
+    parts = {n: {"mu": {"origin": p["mu"]["origin"]}, "reduced": {"file": "../" + p["reduced"]["file"]}} for n, p in ref["parts"].items()}
+    parts["mk1-3pod"] = {"mu": {"origin": "GameData/Squad/Parts/Command/Mk1-3Pod/Mk1-3.mu"},
+                         "reduced": {"file": "pod.mu", "sha256": hashlib.sha256(data).hexdigest(), "synthetic": True}}
+    with open(os.path.join(OUT, "mucollider_reference.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"about": "core/tools/wp32b/make_test_data.py: the entries of ../mucollider_reference.json and a SYNTHETIC mk1-3pod", "parts": parts}, f, indent=1)
+        f.write("\n")
+    for p in ("eva/kerbals.json", "pod.mu", "mucollider_reference.json", "short_pod.mu"):
         print(hashlib.sha256(open(os.path.join(OUT, p), "rb").read()).hexdigest(), p)
 
 
