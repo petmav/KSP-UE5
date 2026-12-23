@@ -24,6 +24,7 @@ add_executable(kspcore_tests
     test_terrain_colliders.cpp
     test_pqs_colors.cpp
     test_pqs_ocean.cpp
+    test_scatter_stream.cpp
     test_pqs_surface.cpp
     test_pqs_surface_scenes.cpp
     test_ksc_facilities.cpp
@@ -381,6 +382,15 @@ add_test(NAME capi.docking
                  "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 4A.craft"
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/ComSat Lx.craft")
 set_tests_properties(capi.docking PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-11d: the terrain scatter: the game's setting, the ground below every instance, ids over scene, setting and body changes
+add_executable(capi_scatter capi/capi_scatter.c)
+target_include_directories(capi_scatter PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_scatter PRIVATE kspcore)
+set(_scatter_work ${CMAKE_CURRENT_BINARY_DIR}/capi_scatter_work)
+add_test(NAME capi.scatter
+         COMMAND capi_scatter ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_scatter_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.scatter PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-14c: "warp to" the maneuver node: speeds up, slows down by itself before the burn, ends on the player's keys
 add_executable(capi_warp_to capi/capi_warp_to.c)
 target_include_directories(capi_warp_to PRIVATE ${PROJECT_SOURCE_DIR}/include)

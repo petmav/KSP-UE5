@@ -34,6 +34,7 @@
 #include "ksp/host/fx_host.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/host/part_window.hpp"
+#include "ksp/host/scatter_stream.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
@@ -76,6 +77,7 @@
 #include "ksp/staging/stage_manager.hpp"
 #include "ksp/terrain/pq.hpp"
 #include "ksp/terrain/pqs_cache.hpp"
+#include "ksp/terrain/pqs_ksp_binder.hpp"
 #include "ksp/terrain/pqs_mods_quad.hpp"
 #include "ksp/terrain/pqs_ocean.hpp"
 #include "ksp/terrain/pqs_parallel.hpp"
@@ -119,7 +121,15 @@ struct StaticStateGuard {
     std::array<int, 256> simplexP = Simplex::StaticPermutation();
     std::array<int, 256> simplexNoiseP = SimplexNoise::StaticPermutation();
     UnityRandom::State random = UnityRandom::Global().state();
+    // what PQS.Start took from the game's settings, and the bindings (PQS_KSPBinder leaves a handler behind: sic, PQS_KSPBinder.cs:90)
+    PQS_GameBindings pqsBindings = PQS::GameBindings();
+    bool allowScatter = PQS::Global_AllowScatter, forceShaderModel = PQS::Global_ForceShaderModel;
+    double scatterFactor = PQS::Global_ScatterFactor;
     ~StaticStateGuard() {
+        PQS::GameBindings() = pqsBindings;
+        PQS::Global_AllowScatter = allowScatter;
+        PQS::Global_ForceShaderModel = forceShaderModel;
+        PQS::Global_ScatterFactor = scatterFactor;
         Simplex::StaticPermutation() = simplexP;
         SimplexNoise::StaticPermutation() = simplexNoiseP;
         UnityRandom::Global().SetState(random);
@@ -346,6 +356,10 @@ struct TerrainSphere {
                     if (std::find(f.secondaryRendererNames.begin(), f.secondaryRendererNames.end(), ocean->sphere->name) != f.secondaryRendererNames.end())
                         ocean->fade = &f;
         }
+        // Time.realtimeSinceStartup, for PQS.targetSpeed (PQS.cs:1296): without a clock the speed is not a number and no scatter quad but
+        // those of the sphere's start is ever filled (PQSMod_LandClassScatterQuad.cs:135). The shell's time stands still during a frame,
+        // so the frame budget of the subdivision (PQ.cs, maxFrameEnd) never runs out here.
+        sphere->realtimeSinceStartup = [] { return InputEnvironment::realtimeSinceStartup; };
         PQSCache::CreateDefaultPresetList();
         sphere->SetTarget(&target);
     }
@@ -496,6 +510,11 @@ struct GameHost::Impl : MissionHostScene {
     std::vector<kspcore_terrain_removed> oceanRemoved, droppedOceanQuads;
     kspcore_ocean_view ocean{};
     void BuildOcean();
+    // WP-UE-11d: the scatter stream (kspcore_scatter) and the game's settings for it
+    PQS_KSPBinder pqsBinder;
+    ScatterStream scatter;
+    void BindTerrainSettings();
+    void BuildScatter();
     std::vector<kspcore_terrain_removed> droppedQuads;  // the quads of a terrain sphere the flight left (another dominant body)
     std::string partTitle;  // kspcore_part_title
     // kspcore_part_window: the items of the last call and the strings they point to
@@ -541,6 +560,8 @@ struct GameHost::Impl::Flight {
     TerrainSphere* terrain = nullptr;                                    // the sphere of the dominant body; null where it has no PQS
     CelestialBody* terrainBody = nullptr;
     void SelectTerrain(CelestialBody& body);
+    const bool scatterOn = GameSettings::PLANET_SCATTER;  // as the scene started: BindTerrainSettings
+    const float scatterFactor = GameSettings::PLANET_SCATTER_FACTOR;
     std::unique_ptr<VesselSwitching> switching;  // VesselSwitching.cs: the [ and ] keys
     std::set<uint32_t> startedOrbits;            // persistentIds whose OrbitDriver.Start has run
     void StartSwitching();
@@ -750,6 +771,7 @@ GameHost::Impl::Impl() {
     GameSettings::Awake(so);  // GameSettings.cs:1506
     hl.Awake();               // HighLogic.cs:112
     HighLogic::scheduler = &scheduler;
+    BindTerrainSettings();
     HighLogic::sceneLoader = [this](int buildIndex, bool buffered) {
         // host glue: SceneManager.LoadScene(buildIndex): the shell builds the scene's actors and answers kspcore_scene_loaded. A buffered
         // load first goes to the LOADINGBUFFER scene (HighLogic.cs:266), which the shell does not see as a scene of its own.
@@ -852,6 +874,7 @@ GameHost::Impl::Flight::~Flight() {
     models.reset();
     kscHost.reset();
     if (bubble && terrainBody != nullptr) bubble->Contacts().DropTerrain(*terrainBody);
+    im.scatter.Drop();
     terrain = nullptr;
     otherSpheres.clear();
     sphere.reset();
@@ -2064,6 +2087,22 @@ void GameHost::Impl::BuildOcean() {
     ocean.quads_removed_count = static_cast<uint32_t>(oceanRemoved.size());
 }
 
+// The PQS_KSPBinder component of the PQSController object (PQS_KSPBinder.cs): PQS.Start takes the scatter switch and its density from
+// GameSettings. In KSP every body's PQS.Start runs once, when the game starts; here a flight makes its spheres when a body first dominates,
+// so all spheres of a flight get what the settings were when its scene started (a sphere set up without scatter has no list to fill).
+void GameHost::Impl::BindTerrainSettings() {
+    pqsBinder.Awake();
+    PQS_GameBindings& b = PQS::GameBindings();
+    b.GetUsePlanetScatter += Delegate<bool()>::Lambda(this, [this] { return flight ? flight->scatterOn : GameSettings::PLANET_SCATTER; });
+    b.GetPlanetScatterFactor += Delegate<float()>::Lambda(this, [this] { return flight ? flight->scatterFactor : GameSettings::PLANET_SCATTER_FACTOR; });
+}
+
+// WP-UE-11d: the scatter quads that appeared and went since the last frame (kspcore_scatter)
+void GameHost::Impl::BuildScatter() {
+    const bool on = flight && flight->terrain != nullptr;
+    scatter.Update(on ? flight->terrain->sphere.get() : nullptr, on ? flight->terrainBody->flightGlobalsIndex : -1);
+}
+
 void GameHost::Impl::BuildSnapshot() {
     snapText.clear();
     bodies.clear();
@@ -2254,6 +2293,8 @@ void GameHost::Impl::BuildSnapshot() {
     KSP_FRAME_LAP("snapshot: terrain");
     BuildOcean();
     KSP_FRAME_LAP("snapshot: ocean");
+    BuildScatter();
+    KSP_FRAME_LAP("snapshot: scatter");
     s.bodies = bodies.data();
     s.body_count = static_cast<uint32_t>(bodies.size());
     s.vessels = vessels.data();
@@ -2698,6 +2739,8 @@ const kspcore_fx_view& GameHost::Fx() {
 }
 
 const kspcore_ocean_view& GameHost::Ocean() { return impl_->ocean; }
+
+const kspcore_scatter_view& GameHost::Scatter() { return impl_->scatter.View(); }
 
 size_t GameHost::NodeDetails(const kspcore_node_detail** out) {
     if (out != nullptr) *out = impl_->nodeDetails.empty() ? nullptr : impl_->nodeDetails.data();

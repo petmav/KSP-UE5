@@ -430,6 +430,7 @@ add_library(kspcore STATIC
     host/part_window.cpp
     host/part_model_host.cpp
     host/fx_host.cpp
+    host/scatter_stream.cpp
     host/settings.cpp
     capi/kspcore_model.cpp
     capi/kspcore_test.cpp  # test C ABI (include/kspcore/kspcore_test.h): Jolt scenario hash, MXCSR probe
