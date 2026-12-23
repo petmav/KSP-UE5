@@ -357,6 +357,7 @@ static void save_paths(const char* craft) {
     command(KSPCORE_CMD_EXIT_TO_SPACE_CENTER, 0, 0, 0.0, 0.0, NULL);
     arrive();
 
+    printf("path vab\n");
     /* space center -> VAB, VAB -> SPH, a named save and the pause menu's exit from the editor */
     keep_stale();
     funds = hire();
@@ -372,6 +373,7 @@ static void save_paths(const char* craft) {
     CHECK(kspcore_game_load(sim, save_folder, "persistent") == 1);
     go(SCENE_SPACECENTER);
 
+    printf("path tracking\n");
     /* space center -> tracking station (which reads "persistent") and back */
     keep_stale();
     funds = hire();
@@ -382,6 +384,7 @@ static void save_paths(const char* craft) {
     go(SCENE_SPACECENTER);
     CHECK(kspcore_sc_get_status(sim)->funds == funds);
 
+    printf("path fly\n");
     /* space center -> a vessel on the map (the file is read back) */
     keep_stale();
     funds = hire();
@@ -395,6 +398,7 @@ static void save_paths(const char* craft) {
     arrive();
     CHECK(kspcore_sc_get_status(sim)->funds == funds);
 
+    printf("path launch\n");
     /* space center -> launch: the rollout is paid out of what the space center held */
     cost = 500000.0 - funds_in("on_pad_first");
     keep_stale();
