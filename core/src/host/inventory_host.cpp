@@ -13,6 +13,8 @@
 #include "ksp/input/game_settings.hpp"
 #include "ksp/kerbals/crew_manifest.hpp"
 #include "ksp/core/log.hpp"
+#include "ksp/modules/module_part_variants.hpp"
+#include "ksp/space_center/high_logic.hpp"
 #include "ksp/core/unity_time.hpp"
 #include "ksp/dotnet/mono_float.hpp"
 #include "ksp/modules/module_cargo_part.hpp"
@@ -91,7 +93,7 @@ InventoryHost::InventoryHost(InventoryHostScene scene) : scene_(std::move(scene)
         return ShipConstruction::GetUniqueFlightID(game != nullptr ? game->flightState.get() : nullptr);
     };
     InventoryEnvironment::bodyRotation = [] {
-        return FlightGlobals::currentMainBody != nullptr ? Quaternionf(FlightGlobals::currentMainBody->rotation) : Quaternionf::identity();
+        return FlightGlobals::currentMainBody != nullptr ? FlightGlobals::currentMainBody->rotation.ToQuaternionf() : Quaternionf::identity();
     };
     InventoryEnvironment::raycast = [this](const Vector3f& o, const Vector3f& d, float distance, PlacementRayHit& hit) {
         return Raycast(o, d, distance, hit);
