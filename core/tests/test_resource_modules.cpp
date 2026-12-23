@@ -579,6 +579,9 @@ TEST_CASE("WP-FIX-14 CompoundPart: a fuel line destroyed with its link still set
         REQUIRE(dynamic_cast<CompoundPart&>(*line).SetTarget(tank.get(), ""));
         REQUIRE(tank->fuelLookupTargets == std::vector<Part*>{line.get()});
         Part* const raw = line.get();
+        auto counterpart = g.New("fuelLine");  // on the other booster, which was unloaded first
+        line->symmetryCounterparts = {counterpart.get()};
+        counterpart.reset();
         GameEvents::onPartFuelLookupStateChange.Add(&probe, &Probe::On);
         line.reset();  // Part.OnDestroy (Part.cs:2025) -> CompoundPart.onPartDestroy (:283) -> DumpTarget -> CloseFuelLine
         GameEvents::onPartFuelLookupStateChange.Remove(&probe, &Probe::On);
