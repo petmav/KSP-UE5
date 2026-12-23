@@ -1063,3 +1063,14 @@ set_tests_properties(capi.commnet PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMEN
 add_test(NAME capi.commnet_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp39c/check_links.py
          ${_commnet_work}/samples.tsv ${KSP_GAMEDATA_ROOT}/GameData/Squad/Parts/Utility/commDish88-88/commDish88-88.cfg)
 set_tests_properties(capi.commnet_reference PROPERTIES LABELS capi FIXTURES_REQUIRED commnet_samples)
+
+# WP-39d: the hosted network with the game's ground stations (tools/wp39c/extract_commnet_homes.py, never committed), skipped without them
+add_executable(capi_commnet_real capi/capi_commnet_real.c)
+target_include_directories(capi_commnet_real PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_commnet_real PRIVATE kspcore)
+add_test(NAME capi.commnet_real
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp39d/commnet_real.py --exe $<TARGET_FILE:capi_commnet_real>
+                 --work ${CMAKE_CURRENT_BINARY_DIR}/capi_commnet_real_work --game ${KSP_GAMEDATA_ROOT} --data ${PROJECT_SOURCE_DIR}/data
+                 --reduced ${CMAKE_CURRENT_SOURCE_DIR}/data "--craft=${KSP_HARNESS_DIR}/inputs/Ships/VAB/Ion-Powered Space Probe.craft"
+                 --extraction-root ${KSP_EXTRACTION_ROOT})
+set_tests_properties(capi.commnet_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)

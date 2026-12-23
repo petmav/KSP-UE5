@@ -122,7 +122,8 @@ bool BestTransmitter(Vessel& v, IScienceDataTransmitter*& result) {
 
 // ScienceUtil.cs:354 GetBestTransmitter: with CommNet the vessel's connection chooses it (nullptr without a link)
 bool SceneTransmitter(Vessel& v, IScienceDataTransmitter*& result) {
-    if (!CommNet::CommNetScenario::CommNetEnabled() || v.connection == nullptr) return BestTransmitter(v, result);
+    if (!CommNet::CommNetNetwork::Initialized() || !CommNet::CommNetScenario::CommNetEnabled() || v.connection == nullptr)
+        return BestTransmitter(v, result);
     static ScienceTransmitter chosen;
     result = nullptr;
     if (auto* module = dynamic_cast<ModuleDataTransmitter*>(v.connection->GetBestTransmitter())) {
@@ -137,7 +138,7 @@ void TransmitterSeams(CoroutineScheduler& scheduler) {
     TransmitterEnvironment::scheduler = &scheduler;
     ScienceEnvironment::commNetBestTransmitter = SceneTransmitter;
     // ExperimentResultDialogPage.cs:69-78: the signal bonus of a transmission, the antenna's science curve at the link's strength
-    ScienceEnvironment::commNetEnabled = [] { return CommNet::CommNetScenario::CommNetEnabled(); };
+    ScienceEnvironment::commNetEnabled = [] { return CommNet::CommNetNetwork::Initialized() && CommNet::CommNetScenario::CommNetEnabled(); };
     ScienceEnvironment::commNetScienceCurve = [](Vessel& v) -> std::optional<double> {
         if (v.connection == nullptr || v.connection->Comm() == nullptr || v.connection->Comm()->scienceCurve == nullptr) return std::nullopt;
         return v.connection->Comm()->scienceCurve->Evaluate(v.connection->ControlPath().signalStrength());

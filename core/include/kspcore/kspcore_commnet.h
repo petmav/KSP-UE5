@@ -3,7 +3,7 @@
  *
  * The network runs in the flight, tracking station and space center scenes while the current game has CommNet enabled. The ground stations
  * are game data: core/tools/wp39c/extract_commnet_homes.py writes them from the game copy and the shell hands the text over once. Without
- * them a new game (and a mission) has CommNet off; a loaded game that has it on runs a network of vessels only. */
+ * them a new game (and a mission) has CommNet off, and a loaded game that has it on runs no network either (kspcore_commnet_available). */
 #ifndef KSPCORE_COMMNET_H
 #define KSPCORE_COMMNET_H
 
@@ -13,8 +13,17 @@
 extern "C" {
 #endif
 
-/* The STATION blocks of the extraction tool. 0 = ok, -1 = see kspcore_last_error. */
+/* The STATION blocks of the extraction tool. 0 = ok, -1 = see kspcore_last_error.
+ *
+ * Where the shell loads them from: <data root>/commnet/commnet_stations.cfg, the data root being the directory the other extracted game
+ * data is in (in a checkout ue5/GameAssets, gitignored). Write it there with
+ *     python core/tools/wp39c/extract_commnet_homes.py --game <game copy> --lib <harness/lib>
+ * whose --out defaults to that directory. Read the file once after the sim is created and pass its text here. */
 int kspcore_commnet_set_stations(kspcore_sim* sim, const char* config_text);
+
+/* 1: ground station data was given, the CommNet switch of the difficulty settings has its effect. 0: none, so the network never runs
+ * ("no ground station data"): the shell should show the switch as unavailable. -1 = no sim. Needs no game. */
+int kspcore_commnet_available(kspcore_sim* sim);
 
 /* GameParameters.Difficulty.EnableCommNet and CommNetParams. */
 typedef struct kspcore_commnet_settings {
