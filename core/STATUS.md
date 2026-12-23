@@ -10553,6 +10553,7 @@ in the scene's loop, away again after the contracts and progress nodes that poin
 | 10 | space center to editor | the save on the way was not updated first: what happened there was lost | updated |
 | 11 | `kspcore_game_load` from a running scene | failed ("ScenarioRunner.Instance is null") after the scene was gone | the scene ends in the main menu, then the game is loaded |
 | 12 | every scene | `onVesselDestroy` was sent for kerbals only | sent once for every vessel: at the end of the frame after `Die`, at once by `DestroyImmediate` |
+| 13 | after a flight with a kerbal outside | `kspcore_sim_destroy`, then `kspcore_game_shutdown`: a crash each time. The EVA host put the career's scheduler back after the career host had reset it; the kerbals' prefabs used it when it was freed | not put back; `capi.eva*` end that way now |
 
 Read and in order: the map filter, HUD, audio, effects, part model, interior and mission hosts, `DeployedScience`, inventory (flight only), research
 (null-checked), the mission awards and tests, space objects, the contract parameters' comparisons. One place throws in KSP too and is kept:
@@ -10622,7 +10623,7 @@ Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `0961a6e
 
 @@LAST@@
 
-**One crash, not explained.** `capi.eva_pod`, section orbit, 2026-12-24 03:53: the program had passed every check and printed "capi.eva: ok", then
-ended with 0xC0000005; Windows logged nothing for it. It passed in the full run before and in 96 runs after (20 alone, 75 three at a time, one under
-the debug heap, which fills freed memory). The test ended the game while its simulation, with its worker threads, still existed, against
-`kspcore_game.h`; it destroys the simulation first now. That this was the cause is a guess.
+**One crash seen once, not explained.** `capi.eva_pod`, section orbit, 2026-12-24 03:53: the program had passed every check and printed
+"capi.eva: ok", then ended with 0xC0000005; Windows logged nothing for it. It passed in the full run before and in 96 runs after. The test then
+left its simulation and the worker threads alive at the exit, against `kspcore_game.h`. It destroys the simulation now, which showed the fault of
+row 13 in every run; that fault cannot be the one of 03:53, because without `kspcore_sim_destroy` the scheduler still exists. @@LOOP@@

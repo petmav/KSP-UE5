@@ -750,7 +750,9 @@ EvaHost::~EvaHost() {
     gone_.clear();
     if (!active_) return;
     KerbalEVA::UninstallHostHooks();
-    ScienceEnvironment::scheduler = hooks_->scheduler;
+    // The career host has reset the environment by now (EndScene); its scheduler goes with the sim and must not come back. The kerbals'
+    // prefabs are destroyed after the sim and stop their coroutines there.
+    if (ScienceEnvironment::scheduler == &scheduler_) ScienceEnvironment::scheduler = hooks_->scheduler;
     InventoryEnvironment::uniquePersistentId = hooks_->uniquePersistentId;
     DeployablesEnvironment::hasModelTransform = hooks_->hasModelTransform;
     scene_.bubble->Contacts().recordDispatch = hooks_->recordDispatch;
