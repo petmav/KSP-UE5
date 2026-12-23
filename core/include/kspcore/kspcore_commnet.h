@@ -14,7 +14,7 @@ extern "C" {
 #endif
 
 /* The STATION blocks of the extraction tool. 0 = ok, -1 = see kspcore_last_error. */
-KSPCORE_API int kspcore_commnet_set_stations(kspcore_sim* sim, const char* config_text);
+int kspcore_commnet_set_stations(kspcore_sim* sim, const char* config_text);
 
 /* GameParameters.Difficulty.EnableCommNet and CommNetParams. */
 typedef struct kspcore_commnet_settings {
@@ -30,9 +30,9 @@ typedef struct kspcore_commnet_settings {
 } kspcore_commnet_settings;
 
 /* The current game's values. struct_size is set by the caller. 0 = ok, -1 = no game. */
-KSPCORE_API int kspcore_commnet_get_settings(kspcore_sim* sim, kspcore_commnet_settings* out);
+int kspcore_commnet_get_settings(kspcore_sim* sim, kspcore_commnet_settings* out);
 /* Writes them into the current game (they are saved with it); a running network is rebuilt at the next frame. */
-KSPCORE_API int kspcore_commnet_set_settings(kspcore_sim* sim, const kspcore_commnet_settings* in);
+int kspcore_commnet_set_settings(kspcore_sim* sim, const kspcore_commnet_settings* in);
 
 typedef struct kspcore_commnet_state {
     uint32_t struct_size;
@@ -50,7 +50,7 @@ typedef struct kspcore_commnet_state {
 } kspcore_commnet_state;
 
 /* The active vessel. struct_size is set by the caller. 0 = ok, -1 = see kspcore_last_error. */
-KSPCORE_API int kspcore_commnet_get_state(kspcore_sim* sim, kspcore_commnet_state* out);
+int kspcore_commnet_get_state(kspcore_sim* sim, kspcore_commnet_state* out);
 
 #define KSPCORE_COMMNET_NAME 128
 typedef struct kspcore_commnet_line {
@@ -63,7 +63,7 @@ typedef struct kspcore_commnet_line {
 
 /* path_only 0: every link of the network (the map's lines). 1: the active vessel's control path from the vessel to its end.
  * Writes at most `capacity` entries (out may be null with capacity 0) and returns how many there are, -1 on error. */
-KSPCORE_API int kspcore_commnet_get_lines(kspcore_sim* sim, int path_only, kspcore_commnet_line* out, int capacity);
+int kspcore_commnet_get_lines(kspcore_sim* sim, int path_only, kspcore_commnet_line* out, int capacity);
 
 #ifdef __cplusplus
 }

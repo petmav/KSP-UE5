@@ -11,6 +11,7 @@
 #include "ksp/host/commnet_host.hpp"
 #include "ksp/save/game.hpp"
 #include "ksp/save/game_parameters.hpp"
+#include "ksp/space_center/high_logic.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 using kspcore_capi::Guard;
