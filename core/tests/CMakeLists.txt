@@ -522,6 +522,16 @@ add_test(NAME capi.inventory
                  --root ${KSP_GAMEDATA_ROOT} --data ${PROJECT_SOURCE_DIR}/data --models ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b
                  --craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" --work ${_inventory_work})
 set_tests_properties(capi.inventory PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-33c: the held part with no free slot, the repair buttons, the overlap of a ground part; against tools/wp33c/check_full.py
+add_executable(capi_inventory_full capi/capi_inventory_full.c)
+target_include_directories(capi_inventory_full PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_inventory_full PRIVATE kspcore)
+set(_inventory_full_work ${CMAKE_CURRENT_BINARY_DIR}/capi_inventory_full_work)
+add_test(NAME capi.inventory_full
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp33c/check_full.py --exe $<TARGET_FILE:capi_inventory_full>
+                 --root ${KSP_GAMEDATA_ROOT} --data ${PROJECT_SOURCE_DIR}/data --models ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b
+                 --craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" --work ${_inventory_full_work})
+set_tests_properties(capi.inventory_full PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-11d: the terrain scatter: the game's setting, the ground below every instance, ids over scene, setting and body changes
 add_executable(capi_scatter capi/capi_scatter.c)
 target_include_directories(capi_scatter PRIVATE ${PROJECT_SOURCE_DIR}/include)
