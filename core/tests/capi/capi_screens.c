@@ -136,6 +136,29 @@ int main(int argc, char** argv) {
     enter_flight();
     frames(150);
 
+    /* physics globals: the values, a change that reaches the flight, reset */
+    CHECK(value_of("physics", "DragMultiplier")->value == value_of("physics", "DragMultiplier")->original);
+    fprintf(facts, "drag\t%.9g\n", value_of("physics", "DragMultiplier")->value);
+    fprintf(facts, "lift\t%.9g\n", value_of("physics", "LiftMultiplier")->value);
+    /* the falls move the vessel into the air, where the flight cannot be left or saved: quickload puts it back */
+    CHECK(kspcore_game_quicksave(sim) == 1);
+    drag_on = fall_speed();
+    OK("/physics set ApplyDrag off");
+    CHECK(value_of("physics", "ApplyDrag")->value == 0.0 && value_of("physics", "ApplyDrag")->original == 1.0);
+    drag_off = fall_speed();
+    fprintf(facts, "fall\t%.17g\t%.17g\n", drag_on, drag_off);
+    CHECK(kspcore_debug_set_value(sim, "physics", "DragMultiplier", 4.0) == KSPCORE_CONSOLE_OK);
+    CHECK(value_of("physics", "DragMultiplier")->value == 4.0);
+    CHECK(kspcore_debug_set_value(sim, "physics", "NoSuchThing", 1.0) == KSPCORE_CONSOLE_BAD_ARGS);
+    console(KSPCORE_CONSOLE_BAD_ARGS, "/physics set ApplyDrag 3");
+    fact_text("physics", OK("/physics"));
+    OK("/physics reset");
+    CHECK(value_of("physics", "ApplyDrag")->value == 1.0 && value_of("physics", "DragMultiplier")->value == value_of("physics", "DragMultiplier")->original);
+
+    CHECK(kspcore_game_quickload(sim) == 1);
+    enter_flight();
+    frames(150);
+
     /* the career commands in flight */
     fact_text("flight_funds", OK("/funds 640000"));
     fact_text("flight_addfunds", OK("/addfunds 1234"));
@@ -205,23 +228,6 @@ int main(int argc, char** argv) {
     CHECK(kerbal("Delme Kerman") == NULL);
     OK("/kerbal create"); /* drawn as the screen draws it */
     fact_text("kerbals", OK("/kerbals"));
-
-    /* physics globals: the values, a change that reaches the flight, reset */
-    CHECK(value_of("physics", "DragMultiplier")->value == value_of("physics", "DragMultiplier")->original);
-    fprintf(facts, "drag\t%.9g\n", value_of("physics", "DragMultiplier")->value);
-    fprintf(facts, "lift\t%.9g\n", value_of("physics", "LiftMultiplier")->value);
-    drag_on = fall_speed();
-    OK("/physics set ApplyDrag off");
-    CHECK(value_of("physics", "ApplyDrag")->value == 0.0 && value_of("physics", "ApplyDrag")->original == 1.0);
-    drag_off = fall_speed();
-    fprintf(facts, "fall\t%.17g\t%.17g\n", drag_on, drag_off);
-    CHECK(kspcore_debug_set_value(sim, "physics", "DragMultiplier", 4.0) == KSPCORE_CONSOLE_OK);
-    CHECK(value_of("physics", "DragMultiplier")->value == 4.0);
-    CHECK(kspcore_debug_set_value(sim, "physics", "NoSuchThing", 1.0) == KSPCORE_CONSOLE_BAD_ARGS);
-    console(KSPCORE_CONSOLE_BAD_ARGS, "/physics set ApplyDrag 3");
-    fact_text("physics", OK("/physics"));
-    OK("/physics reset");
-    CHECK(value_of("physics", "ApplyDrag")->value == 1.0 && value_of("physics", "DragMultiplier")->value == value_of("physics", "DragMultiplier")->original);
 
     /* the switches as rows */
     CHECK(value_of("cheat", "infinitepropellant")->value == 0.0);
