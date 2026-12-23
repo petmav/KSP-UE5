@@ -8,6 +8,7 @@ EVAConstructionModeController.cs:521 and UIPartActionWindow.cs:580 (reach). Floa
     python -I check_inventory.py --exe capi_inventory --root <GameData mirror> --data <data> --models <stand-in models> --craft <Kerbal X> --work <dir>
 """
 import argparse
+import math
 import os
 import shutil
 import struct
@@ -76,8 +77,9 @@ class Game:
         flat = dict(physics[0])
         for _, n in physics[1]:
             flat.update(dict(n[0]))
-        # PhysicsGlobals.cs:413: the default, GravitationalAcceleration * 60, unless Physics.cfg sets it
-        self.weight_limit = float(flat.get("ConstructionWeightLimit", 9.80665 * 60.0))
+        # PhysicsGlobals.cs:413: the default, GravitationalAcceleration * 60, unless Physics.cfg sets it (:3330, float.Parse)
+        limit = flat.get("constructionWeightLimit")
+        self.weight_limit = 9.80665 * 60.0 if limit is None else f32(float(limit))
 
     def module(self, part, name):
         for m in nodes(self.parts[part], "MODULE"):
@@ -358,6 +360,8 @@ class Script:
         self.dump("pad-loaded", self.aboard())
         self.move("bill-lamp", pod, 0, seat[1], 0)
         self.dump("bill-lamp", self.aboard())
+        self.move("bill-kit", pod, 2, seat[1], 1, 1)
+        self.dump("bill-kit", self.aboard())
 
         # the third kerbal steps out of the hatch: the pod is within 5 m, its own inventory came with it
         outside = Inventory(self.game, pod.part, seat[2].kerbal)
@@ -384,6 +388,9 @@ class Script:
         self.out("vessels", "placed", 1)
         self.slots("after-place", walker)
         self.out("retrieve-button", 1)
+        # ModuleInventoryPart.HasCapacity (:1576-1588) weighs the kerbal's own part (KerbalEVA.cs:142-145, :5355: initialMass * massMultiplier)
+        # with what it carries against the mass limit, not the part taken back
+        assert walker.occupied()[1] + f32(f32(1.5) * f32(0.03)) <= walker.mass_limit
         walker.slot[walker.slot.index(None)] = lamp
         self.out("vessels", "retrieved", 0)
         self.slots("retrieved", walker)
@@ -445,7 +452,9 @@ def main():
     # one engineer's weight limit on Kerbin's surface: PhysicsGlobals.ConstructionWeightLimit, no assisting kerbal
     _, open_, mode, assisting, limit, gravity, mass = construction[0].split("\t")
     for what, ok in (("open", open_ == "1"), ("mode", mode == "0"), ("assisting", assisting == "0"), ("weight limit", float(limit) == game.weight_limit),
-                     ("gravity", abs(float(gravity) - 9.81) < 0.01), ("mass limit", abs(float(mass) - game.weight_limit / 9.81) < 0.1)):
+                     # landed at the pad: Kerbin's GM / r^2 less the turning, r about 600 070 m (GetConstructionGee, EVAConstructionUtil.cs:9)
+                     ("gravity", abs(float(gravity) - (3.5316e12 / 600070.0 ** 2 - (2.0 * math.pi / 21549.425) ** 2 * 600070.0)) < 0.002),
+                     ("mass limit", abs(float(mass) / (float(limit) / float(gravity)) - 1.0) < 1e-12)):
         if not ok:
             bad += 1
             print("construction: %s is wrong: %s" % (what, construction[0]))

@@ -439,6 +439,9 @@ int main(int argc, char** argv) {
         /* the second kerbal takes the lamp; its parachute comes back to the pod */
         move("bill-lamp", part_named(pod_name), "", 0, part_named(pod_name), name[1], 0, 0, 0);
         dump("bill-lamp");
+        /* and two repair kits for its jetpack: with a jetpack stored a kerbal cannot take a part back (ModuleInventoryPart.cs:1584) */
+        move("bill-kit", part_named(pod_name), "", 2, part_named(pod_name), name[1], 1, 1, 0);
+        dump("bill-kit");
     }
     boarding(part_named(pod_name), name);
     ground(name);
