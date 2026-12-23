@@ -506,6 +506,18 @@ add_test(NAME tools.eva_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURC
 add_executable(capi_lifetime capi/capi_lifetime.c)
 target_include_directories(capi_lifetime PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_lifetime PRIVATE kspcore)
+# what the process-wide statics of the headers still hold once the sim is gone. Not on MSVC: its symbol names carry the access, so the
+# generated file, which opens the private members, would look at other variables there
+if(NOT MSVC)
+    set(_probe ${CMAKE_CURRENT_BINARY_DIR}/lifetime_probe.cpp)
+    file(GLOB_RECURSE _probe_headers CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/include/ksp/*.hpp)
+    add_custom_command(OUTPUT ${_probe} COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix16/static_probe.py ${PROJECT_SOURCE_DIR}/include ${_probe}
+                       DEPENDS ${PROJECT_SOURCE_DIR}/tools/wpfix16/static_probe.py ${_probe_headers} VERBATIM)
+    target_sources(capi_lifetime PRIVATE ${_probe})
+    target_include_directories(capi_lifetime PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
+    target_compile_definitions(capi_lifetime PRIVATE KSP_LIFETIME_PROBE)
+    set_source_files_properties(${_probe} PROPERTIES COMPILE_OPTIONS "-w")
+endif()
 add_test(NAME capi.lifetime
          COMMAND capi_lifetime ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${CMAKE_CURRENT_BINARY_DIR}/capi_lifetime_work/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")

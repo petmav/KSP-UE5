@@ -9,6 +9,8 @@
  *   - no crash; under AddressSanitizer (preset linux-asan) no use of freed memory
  *   - a restarted game is a new game: every round of a case reaches the state of its first round, bit for bit (kspcore_snapshot_hash).
  *     The compared values come from separate runs of the same inputs, the first in a process that has not run the case before
+ *   - no process-wide pointer or list of kspcore's headers is left with an object of the sim (generated lifetime_probe.cpp, tools/wpfix16/
+ *     static_probe.py; not on MSVC): it would point to freed memory
  * The kerbals' data is SYNTHETIC (tests/data/wp32b), as in capi.eva.
  */
 #include "capi_followups_common.h"
@@ -16,6 +18,37 @@
 #include "kspcore/kspcore_eva.h"
 
 #define KEY_Z 122
+
+#ifdef KSP_LIFETIME_PROBE
+void lifetime_probe(FILE* out);
+
+/* the pointers and lists that still hold something. Hooks (std::function) are printed with KSP_LIFETIME_HOOKS set */
+static int left_behind(void) {
+    char line[256], *kind, *name, *value;
+    int n = 0;
+    FILE* f = tmpfile();
+    CHECK(f != NULL);
+    lifetime_probe(f);
+    rewind(f);
+    while (fgets(line, sizeof line, f) != NULL) {
+        kind = strtok(line, "\t");
+        name = strtok(NULL, "\t");
+        value = strtok(NULL, "\n");
+        CHECK(kind != NULL && name != NULL && value != NULL);
+        if (strcmp(value, "null") == 0 || strcmp(value, "0") == 0 || strcmp(value, "empty") == 0) continue;
+        if (strcmp(kind, "hook") == 0) {
+            if (getenv("KSP_LIFETIME_HOOKS") != NULL) printf("    hook left: %s\n", name);
+            continue;
+        }
+        printf("    LEFT BEHIND: %s %s = %s\n", kind, name, value);
+        ++n;
+    }
+    fclose(f);
+    return n;
+}
+#else
+static int left_behind(void) { return 0; }
+#endif
 
 static void go(int scene) {
     frames(1);
@@ -161,7 +194,7 @@ int main(int argc, char** argv) {
     uint64_t first[CASES];
     const int rounds = argc > 6 ? atoi(argv[6]) : 3;
     const int only = argc > 7 ? atoi(argv[7]) : -1;
-    int round, c, differ = 0;
+    int round, c, differ = 0, left = 0;
     if (argc > 3) extraction_root = argv[3];
     for (round = 0; round < rounds; ++round) {
         for (c = 0; c < CASES; ++c) {
@@ -176,6 +209,7 @@ int main(int argc, char** argv) {
             kspcore_sim_destroy(sim);
             sim = NULL;
             kspcore_game_shutdown();
+            left += left_behind();
             printf("    state %016llx\n", (unsigned long long)h);
             if (round == 0) first[c] = h;
             else if (h != first[c]) {
@@ -186,6 +220,10 @@ int main(int argc, char** argv) {
     }
     if (differ != 0) {
         printf("FAIL: %d restarted games did not reach the state of the first\n", differ);
+        return 1;
+    }
+    if (left != 0) {
+        printf("FAIL: %d pointers or lists still held something after kspcore_sim_destroy\n", left);
         return 1;
     }
     printf("capi.lifetime: ok\n");
