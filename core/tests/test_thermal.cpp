@@ -302,7 +302,7 @@ TEST_CASE("WP-22 ModuleCoreHeat: core temperature, starting temperature, delta t
     FloatCurve curve;
     curve.Add(0.0f, 10.0f);
     CrewBonus conv(m->converterCache[0]->Class());
-    conv.OnAwake();
+    conv.Awake();
     conv.Set<bool>("IsActivated", true);
     conv.Set<bool>("GeneratesHeat", true);
     conv.lastTimeFactor = 2.0;

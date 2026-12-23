@@ -322,7 +322,7 @@ def flights():
     # an engine that fires onto a tank of its own ship: the exhaust heats the tank and pushes it back as hard as the engine pushes forward
     engine = EXHAUST_ENGINE
     case("exhaust", ["craft", "exhaust.craft"], orbit, ["write", "exhaust"], ["fly", "exhaust"], *watch(engine, "ModuleEngines[0].finalThrust", "vessel geeForce", "vessel mass"),
-         *watch("fuelTank", "skinTemperature", "skinThermalMass", index=1), ["frames", 60], ["throttle", 1.0], ["stage"], ["frames", 20])
+         *watch("fuelTank", "skinTemperature", "skinThermalMass", index=1), *watch("fuelTank", "skinMaxTemp", index=1), ["frames", 60], ["throttle", 1.0], ["stage"], ["frames", 100])
     # a heat shield in reentry, with its ablator and without
     shield = "HeatShield1"
     for name, amount in (("shield", 200), ("shield_bare", 0)):
@@ -752,9 +752,20 @@ def judge_exhaust(j, fl):
     distance = struct.unpack(">f", bytes.fromhex(nozzle[0]["partSpacePosition"][1]))[0] - stack_y(EXHAUST_ENGINE, "bottom")
     share = EXHAUST_MULTIPLIER / (distance + float(val(m, "exhaustDamageDistanceOffset")))
     heat = got = free = felt = 0.0
+    burned, lost = 0, None
     for i in range(1, len(fl.rows)):
         dt, thrust = fl.num(i, "dt"), fl.num(i, engine + "ModuleEngines[0].finalThrust")
         if thrust <= 0.0:
+            continue
+        burned += 1
+        if fl.text(i, tank + "skinTemperature") == "-":  # Part.cs:4215: over skinMaxTemp it explodes, with a chance that grows with the excess
+            if lost is None:
+                lost = i
+                last_skin, most = fl.num(i - 1, tank + "skinTemperature"), fl.num(i - 1, tank + "skinMaxTemp")
+            elif i > lost + 2:
+                j.step("exhaust %d g without the tank" % i, 0.0, thrust / fl.num(i, engine + "vessel mass") / 9.80665, fl.num(i, engine + "vessel geeForce"), 2e-3)
+            continue
+        if burned > 20:  # later the skin gives off more than a few percent of what it gets
             continue
         heat += thrust * share * dt
         got += (fl.num(i, tank + "skinTemperature") - fl.num(i - 1, tank + "skinTemperature")) * fl.num(i, tank + "skinThermalMass")
@@ -762,7 +773,8 @@ def judge_exhaust(j, fl):
     j.true(free > 0.5, "exhaust: the engine burned (%.3g g)" % free)
     j.true(felt < 0.02 * free, "exhaust: %.4g g felt, the free engine gives %.4g" % (felt, free))
     j.true(heat > 0.0 and abs(got / heat - 1.0) < 0.05, "exhaust: %.4g kJ in the tank's skin, reference %.4g" % (got, heat))
-    return "%.4g kJ into the skin (reference %.4g), %.3g g felt (free engine %.3g)" % (got, heat, felt, free)
+    j.true(lost is not None and last_skin > most, "exhaust: the tank is lost once its skin is too hot")
+    return "%.4g kJ into the skin (reference %.4g), %.3g g felt (free engine %.3g), tank lost in tick %s" % (got, heat, felt, free, lost)
 
 
 def judge_windows(j, only):

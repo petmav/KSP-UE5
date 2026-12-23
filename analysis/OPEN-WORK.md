@@ -21,7 +21,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 1 | Building your own rocket or plane: the game in Unreal has no VAB or SPH screen. Written on `wpue41`; its test pictures are not judged and it is behind main | WP-UE-41 / WP-41 | `KspUi/KspEditorUi` | L | Unreal | editor core (WP-41a, 40d: done) |
 | 2 | A career: space center, research, contracts, astronauts, recovering a ship. In main the shell starts sandbox flights only. Written and compiled on `wpue46` | WP-UE-46 / WP-46 | `KspCareerShell`, `KspPanel` | L | Unreal; game (career values via `extract_career.py`) | WP-46a/b/c (done) |
 | 3 | Any sound besides engines and stage clicks: no music, ambience or menu sounds. Written on `wpue58` | WP-UE-58 / WP-49 | `KspUi`, `kspcore_audio.h` | M | Unreal; game (audio extraction) | WP-49b (done) |
-| 4 | Fuel cells, RTGs, engine alternators, drills, the ore converter, the science lab, radiators and heat-shield ablation do nothing in flight. The code is ported and unit-gated, but the hosted game never calls it (`part_forces.cpp:220-299` lists what runs each tick) | WP-28, 22, 35 | `src/physics/part_forces.cpp`, `src/modules/flight_role.cpp` | M | none | nothing |
+| 4 | 29 of the 48 stock engine parts burn fuel and show their thrust but push nothing, the LV-T45 and LV-T30 among them: their thrust transforms are missing in the one file the host reads (found by WP-28c, which replaces the former row 4, the dormant part modules: done) | WP-17b, 23 | `core/data/engine_thrust_transforms.json`, `game_host.cpp:1067` (`EngineModels`) | S | game (to read the `.mu` files), or reading the part's own model at load | nothing |
 | 5 | Ships that fall apart or behave wrongly at the start, and saves that lose things | WP-FIX-14, 17, 18 | host | M | none | being done now |
 | 6 | Walking kerbals: nothing draws them in Unreal. Core can leave a ship, walk, climb, fly the jetpack and board | WP-32 | no `kspcore_eva_*` call in `ue5/Source` | M | Unreal; game (`eva/kerbals.json`) | WP-32b (done) |
 | 7 | Tracking station screen (our own design; core done). On `wpue46` it is a list without the map | WP-44 | `kspcore_tracking.h` | M | Unreal | row 2 |
@@ -41,7 +41,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 21 | Other worlds look unfinished: water only on Kerbin (Eve and Laythe not ported), detailed ground only on Kerbin, only the KSC has buildings drawn (other launch sites are bare) | WP-UE-11 / 13 | `PQSMod_RemoveQuadMap`, `extract_game_assets.py` | M | game; Unreal | nothing |
 | 22 | No new asteroids or comets appear, none are drawn, and contracts do not complete in the tracking station | WP-38 / 44 | `ScenarioDiscoverableObjects` not hosted; `CometManager` visuals | M | none for spawning; Unreal | nothing |
 | 23 | Docking: the port cannot be set as target (the hook is never filled), and a ship cannot dock to itself | WP-25 | `module_docking_node.hpp:84-85` | S | none | nothing |
-| 24 | Engine flames do not heat or damage what they hit | WP-23 | `module_engines.cpp:741` sets a flag only | S | none | row 4 (same tick slot) |
+| 24 | done in WP-28c: engine flames heat and push what they hit | WP-23 | `src/physics/exhaust_damage.cpp` | | | |
 | 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them | WP-47 | `CameraFXModules/*`, `VABCamera`, `SPHCamera`, `SpaceCenterCamera` | M | none; Unreal to see it | nothing |
 | 26 | Thrown-off shrouds and broken panels vanish in the shell instead of falling; variant textures (no handling found in `KspShell`), animated glows | WP-UE-10 | `KspPartModel.cpp` | M | Unreal | nothing |
 | 27 | Own craft shadows on water, view from under water, KSC grass colour, clouds (not checked) | WP-UE-11 / 12 | terrain and ocean materials | M | Unreal | nothing |
@@ -65,10 +65,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 
 ## Ten next packages (no Unreal, no decision needed)
 
-1. **Run the dormant part modules in flight** (M). Call generators, alternators, converters, drills, the lab, radiators, core heat and ablators
-   from the module tick in the C# order, and on load after time away as the C# does. Tests: a C ABI flight where RTG and alternator charge,
-   fuel-cell consumption and ablator loss match a Python reference from the cfg files and the C#; parity hash of `capi.flight_slice_twin`
-   unchanged, or the reason shown (the Kerbal X engines carry alternators).
+1. **Run the dormant part modules in flight**: done in WP-28c (`core/STATUS.md`), with the exhaust half of item 5.
 2. **Communication network in the hosted game** (M). Build the network with the KSC and ground stations, run it each frame and let probe
    control and science transmission follow it, with missions and saves obeying the difficulty setting. Tests: a probe behind Kerbin loses
    control and regains it; link strength against a Python reference; a career save round trip.

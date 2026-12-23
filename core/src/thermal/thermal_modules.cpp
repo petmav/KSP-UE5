@@ -785,7 +785,7 @@ void ModuleCoreHeat::MoveCoreEnergyToRadiators(double excess, double deltaTime) 
     Debug("D_CoolAmt", Text(num8));
 }
 
-// :273
+// ModuleCoreHeat.cs:273
 void ModuleCoreHeat::FixedUpdate() {
     const double deltaTime = GetDeltaTime();
     CheckDebugFields();

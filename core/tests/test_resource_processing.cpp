@@ -994,6 +994,7 @@ TEST_CASE("WP-28 ModuleAsteroidDrill / ModuleCometDrill: PrepareRecipe branches,
         const float PowerConsumption = drill->Get<float>("PowerConsumption");
         d.info->set_currentMassVal(10.0);
         d.info->set_massThresholdVal(8.0);
+        d.rig.host->fields.thermalMass = 1.0;  // no FlightIntegrator here; ModuleCoreHeat.CoreTemperature divides by it: an empty core is at 0 K
         d.res[0]->Set<float>("abundance", 0.3f);
         d.res[1]->Set<float>("abundance", 0.2f);
         // :45 PrepareRecipe. No potato part on the vessel: the first status
@@ -1254,7 +1255,7 @@ TEST_CASE("WP-28 ModuleAlternator: engine / rotor output, single tick threshold,
     CHECK_FALSE(alt->resHandler.moduleResourceBasedPrimaryIsInput);
     // OnLoad / OnStart (:37, :44): the output field takes the module's name, units (localised) and format
     alt->OnLoad(ConfigNode("MODULE"));
-    CHECK(alt->Fields()["outputRate"]->guiName == alt->Get<std::string>("outputName"));
+    CHECK(alt->Fields()["outputRate"]->guiName == Loc(alt->Get<std::string>("outputName").c_str()));  // BaseField.cs:51
     CHECK(alt->Fields()["outputRate"]->guiUnits == Localizer::Format(alt->Get<std::string>("outputUnits")));
     CHECK(alt->Fields()["outputRate"]->guiFormat == alt->Get<std::string>("outputFormat"));
     alt->OnStart(StartState::Flying);
