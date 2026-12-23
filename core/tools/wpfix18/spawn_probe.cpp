@@ -362,9 +362,10 @@ void Observe(VesselPhysicsHost& host) {
         if (v == nullptr) continue;
         const Vector3d up = v->upAxis;
         for (Part* p : v->parts)
-            if (ModuleWheelBase* w = WheelOf(*p); w != nullptr && w->Wheel() != nullptr && w->Wheel()->wheelCollider != nullptr)
+            if (ModuleWheelBase* w = WheelOf(*p); w != nullptr && w->Wheel() != nullptr && w->Wheel()->wheelCollider != nullptr) {
                 if (w->Wheel()->wheelCollider->wheelColliderData.isGrounded) gGrounded.emplace(p, gStep);
                 else gGrounded.erase(p);
+            }
         static const char* single = std::getenv("WPFIX18_SINGLE");
         if (single != nullptr && gStep == std::atoi(single)) {
             float sp[4] = {0.0f, 0.0f, 0.0f, 0.0f};
