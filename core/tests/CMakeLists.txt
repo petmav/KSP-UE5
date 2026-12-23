@@ -391,17 +391,6 @@ add_test(NAME capi.career_dialogs
                  $<TARGET_FILE:capi_career_dialogs> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_dialogs_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
 set_tests_properties(capi.career_dialogs PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
-# WP-46c: the space center with the prefab values extracted from the user's game copy (ue5/Tools/extract_career.py, never committed),
-# skipped where they are not (CI); the numbers from that file at run time
-add_executable(capi_career_real capi/capi_career_real.c)
-target_include_directories(capi_career_real PRIVATE ${PROJECT_SOURCE_DIR}/include)
-target_link_libraries(capi_career_real PRIVATE kspcore)
-add_test(NAME capi.career_real
-         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp46c/career_real.py --exe $<TARGET_FILE:capi_career_real>
-                 --work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_real_work --game ${KSP_GAMEDATA_ROOT} --data ${PROJECT_SOURCE_DIR}/data
-                 --reduced ${CMAKE_CURRENT_SOURCE_DIR}/data "--craft=${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft"
-                 --extraction-root ${KSP_EXTRACTION_ROOT})
-set_tests_properties(capi.career_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
 # WP-46c: the command numbers of the public headers are unique
 add_test(NAME capi.command_numbers COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/ci/check_command_numbers.py ${PROJECT_SOURCE_DIR}/include/kspcore)
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
@@ -913,3 +902,14 @@ add_test(NAME capi.audio
          COMMAND capi_audio ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_audio_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wp49b/audio_map.json)
 set_tests_properties(capi.audio PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46c: the space center with the prefab values extracted from the user's game copy (ue5/Tools/extract_career.py, never committed),
+# skipped where they are not (CI); the numbers from that file at run time
+add_executable(capi_career_real capi/capi_career_real.c)
+target_include_directories(capi_career_real PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_real PRIVATE kspcore)
+add_test(NAME capi.career_real
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp46c/career_real.py --exe $<TARGET_FILE:capi_career_real>
+                 --work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_real_work --game ${KSP_GAMEDATA_ROOT} --data ${PROJECT_SOURCE_DIR}/data
+                 --reduced ${CMAKE_CURRENT_SOURCE_DIR}/data "--craft=${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft"
+                 --extraction-root ${KSP_EXTRACTION_ROOT})
+set_tests_properties(capi.career_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
