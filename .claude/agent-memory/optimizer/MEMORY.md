@@ -10,3 +10,4 @@
 - [Sanitizer runs](project_sanitizer_runs.md) — ASan in WSL: rsync time stamps leave stale objects; ctest hides reports; costs
 - [Two-vessel scenes](project_two_vessel_scenes.md) — packed neighbours have no bodies; whose buttons work; named saves; is the carrier moving?
 - [Unreal integration](project_unreal_integration.md) — faults that merge cleanly (script variables, shared material values); prepare merges in a scratch clone
+- [Processing modules in flight (WP-28c)](project_processing_modules.md) — check for uncalled modules; what older tests assume; engines without thrust data
