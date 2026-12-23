@@ -11060,3 +11060,34 @@ turns more than 10 degrees" is), and the repair checks (no test drives a broken 
 - Ground placement has no overlap test (`currentCollisionCount` unset); part bounds come from the colliders, not the renderers.
 - `KerbalInventoryScenario` is not registered (scenario games only).
 - Nothing was run with the game copy or in Unreal (on hold).
+
+## WP-39c: the communication network in the hosted game (branch `wp39c`, from `int13` 463fbf5b)
+
+WP-39 ported the network; this package runs it in the hosted game (`ksp/host/commnet_host.hpp`, `host/commnet_host.cpp`) and adds it to the
+C ABI (`kspcore/kspcore_commnet.h`; additions only, ABI 2, no new command numbers).
+
+- Scenes: flight, tracking station and space center of a game with CommNet on; torn down with the scene. Every vessel has its node, loaded
+  or not. The host drives the VesselModule `OnStart`/`Update` and `CommNetNetwork::Update` once per frame.
+- Ground stations come from the game's `CommNet.CommNetHome` objects, read by `tools/wp39c/extract_commnet_homes.py` from a game copy and
+  handed to the core once with `kspcore_commnet_set_stations`. The output is game data and is not committed; the tests use three synthetic
+  stations (`tests/data/wp39c_stations.cfg`). The difficulty switch for ground stations leaves the space center only.
+- Effects: control locks of probes by control state (none, partial, full), commands refused by those locks (stage, throttle, SAS, action
+  groups), plasma blackout behind its difficulty switch, transmission over the best link with its strength and the science bonus, no
+  transmission without a link.
+- ABI: `get_settings`/`set_settings` (the difficulty values), `get_state` (signal display), `get_lines` (map lines, positions relative to the
+  dominant body's centre; `path_only` gives the active vessel's path).
+
+Deviations from KSP:
+- Without station data the hosted game keeps CommNet off (new games and missions), which is the behaviour before this package.
+- The control locks and the refusal of commands live in the host, not in `Vessel.cs:1405`'s own call path.
+- Launch site stations that are part of a prefab (`MobileLaunchPad`) are not placed.
+- The hosted game does not run RTGs, so a probe behind a body runs out of charge in a long test (the tests use the infinite charge cheat).
+
+Gate (not a ULP gate; state comparison): `capi.commnet` writes positions, link, hops and strength; `capi.commnet_reference`
+(`tools/wp39c/check_links.py`) recomputes them from lines of sight and the stock antenna values. 49 samples judged (43 linked, 6 cut,
+6 relayed, 1 weak), 0 wrong. Science of one experiment: strong link 22.4, weak link 18.83 (strength 0.5991), network off 16, no link 0.
+
+Not checked: the control point part with its pilot in a hosted flight (unit-tested by WP-39 only), the mission host path, the real station
+file in the hosted test (the extractor ran on the vanilla install: 8 objects, 7 with a path), nothing in Unreal.
+
+Overlap: WP-FIX-14 changes `RnDStream`/`createCommsStream` in `career_host.cpp`; this branch adds hooks beside them and leaves those lines.
