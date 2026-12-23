@@ -233,7 +233,8 @@ TEST_CASE("WP-33 UIPartActionControllerInventory: held-part cache, construction 
         REQUIRE(made != nullptr);
         CHECK(made->State() == PartStates::CARGO);
         CHECK(made->fields.ResumeState == static_cast<int32_t>(PartStates::CARGO));
-        for (size_t i = 0; i < made->Modules().Count(); i++) CHECK_FALSE(made->Modules()[i]->isEnabled);
+        // C# clears Unity's Behaviour.enabled here (UIPartActionControllerInventory.cs:693, :719), not the persistent KSPField
+        for (size_t i = 0; i < made->Modules().Count(); i++) CHECK(made->Modules()[i]->isEnabled);
     }
     {
         std::unique_ptr<Part> made = c.CreatePartFromInventory(*w.a.inv->storedParts[0]->snapshot);  // editor scene: no CARGO state
