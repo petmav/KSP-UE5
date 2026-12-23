@@ -1505,6 +1505,7 @@ void VesselPhysics::Rebuild() {
     }
     DestroyBodies();
     Init(states, group_);
+    uniformAccel_ = Vector3d();  // Init leaves it
     AddBufferedForces(held);
 }
 

@@ -34,11 +34,11 @@ struct Run {
     LoadedRover r;
     std::unique_ptr<RoverScene> scene;
     double mass = 0.0;
-    explicit Run(const std::string& craft, WheelPhysicsOptions o = {}, double heading = 0.0) {
+    explicit Run(const std::string& craft, WheelPhysicsOptions o = {}, double heading = 0.0, bool start = true) {  // !start: in the air, not started
         r = LoadRover(w, craft);
         scene = std::make_unique<RoverScene>(w, RoverOptions(r, o));
-        scene->Place(r, heading);
-        scene->pad.s.Start(*r.vessel);
+        scene->Place(r, heading, 0.0, !start);
+        if (start) scene->pad.s.Start(*r.vessel);
     }
     ~Run() {
         r.vessel.reset();  // the vessel before the scene (fixture order)
@@ -872,10 +872,9 @@ struct SlopeRest {
     int grounded = 0;
 };
 SlopeRest RestOnSlope(const std::string& craft, double slopeDeg, double headingDeg, WheelPhysicsOptions o = {}, bool print = false) {
-    Run run(craft, o, headingDeg);
+    Run run(craft, o, headingDeg, false);
     Vessel& v = run.V();
     wp20d::PadScene& pad = run.scene->pad;
-    run.scene->Place(run.r, headingDeg, 0.0, true);
     const double a = slopeDeg * kRad;
     // the plane falls towards north: turned about the east axis
     const Vector3d n = pad.padUp * std::cos(a) + pad.padNorth * std::sin(a), down = pad.padNorth * std::cos(a) - pad.padUp * std::sin(a);

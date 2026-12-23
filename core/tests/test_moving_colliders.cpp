@@ -312,9 +312,9 @@ TEST_CASE("WP-FIX-19 a collider that goes in the middle of a tick does not cost 
         CHECK(s.movers->stats().rebuilds == (goes ? 1u : 0u));
         const Vector3d dv = s.World().GetLinearVelocity(s.Body()) - v0;
         CHECK(dv.y == doctest::Approx(-9.81 * 0.02 * ticks).epsilon(2e-3));
+        CHECK(dv.z == doctest::Approx(3.0 * 0.02 * ticks / s.World().GetMass(s.Body())).epsilon(2e-3));
         pushed[goes ? 1 : 0] = dv.z;
     }
-    CHECK(pushed[0] > 0.1);
     CHECK(pushed[1] == doctest::Approx(pushed[0]).epsilon(1e-3));
 }
 
@@ -367,7 +367,8 @@ TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster th
     for (const Case c : {Case{true, 1.5, false}, Case{true, 3.0, true}, Case{false, 3.0, false}, Case{false, 6.0, true}}) {
         CAPTURE(c.out);
         CAPTURE(c.speed);
-        Scene s({Node("panel", Vector3f(40.0f, 0.0f, 0.0f), {Box(Vector3f(4, 0.2f, 1), Vector3f())})}, {}, [](Part& p) {
+        Scene s({Node("panel", Vector3f(40.0f, 0.0f, 0.0f), {Box(Vector3f(4, 0.2f, 1), Vector3f())})},
+                {Line("panel", "m_LocalPosition.x", 40.0f, 40.0f), Line("panel", "m_LocalPosition.y", 0.0f, 10.0f), Line("panel", "m_LocalPosition.z", 0.0f, 0.0f)}, [](Part& p) {
             ConfigNode::NodePtr n = ConfigNode::Parse("name = ModuleDeployableSolarPanel\nisTracking = True\nisBreakable = True\nimpactResistance = 2\nimpactResistanceRetracted = 5\n");
             REQUIRE(n != nullptr);
             REQUIRE(p.AddModule(*n) != nullptr);
@@ -377,6 +378,9 @@ TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster th
         panel->hasPivot = true;
         const auto before = c.out ? ModuleDeployablePart::DeployState::EXTENDED : ModuleDeployablePart::DeployState::RETRACTED;
         panel->set_deployState(before);
+        s.Sample(0.0f);
+        s.Tick();
+        CHECK(s.Ray(Vector3d(50.0, 0.0, 0.0), Vector3d(-1, 0, 0)) == doctest::Approx(8.0).epsilon(1e-4));
         BodyDesc wall;
         wall.motion = MotionType::Static;
         wall.shape = ShapeDesc::Box(Vector3f(0.5f, 60.0f, 60.0f));

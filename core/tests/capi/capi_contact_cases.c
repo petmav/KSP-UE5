@@ -16,8 +16,9 @@
 #include "capi_mu_writer.h"
 
 #define SEAT 0.2 /* the top of the stand's plate, where the claw and the port stand */
-#define ARM_IN (SEAT + 1.0)
-#define ARM_OUT (SEAT + 2.0)
+#define SCALE 1.25 /* the claw's cfg has no rescaleFactor: KSP's default */
+#define ARM_IN (SEAT + SCALE * 1.0)
+#define ARM_OUT (SEAT + SCALE * 2.0)
 #define PORT_TOP (SEAT + 0.5)
 #define SHIELD_TOP (SEAT + 0.8)
 #define PORT2_LENGTH 0.28
@@ -165,6 +166,13 @@ static void expect_joined(const char* when) {
 }
 
 static void toggle(void) {
+    uint32_t i;
+    size_t k, n;
+    kspcore_part_window_item items[64];
+    for (i = 0; i < snap()->part_count; ++i) {
+        n = kspcore_part_window(sim, snap()->parts[i].id, items, 64);
+        for (k = 0; k < n && k < 64; ++k) printf("  part %u of %d: %s\n", snap()->parts[i].id, snap()->parts[i].vessel_id, items[k].name);
+    }
     if (active()->id != stand) command(KSPCORE_CMD_SET_ACTIVE_VESSEL, stand, 0, 0.0, 0.0, NULL);
     CHECK(part_with_button(stand, "Toggle", 0) != 0);
     command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(stand, "Toggle", 0), 0, 0.0, 0.0, "Toggle");

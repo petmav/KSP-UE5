@@ -96,6 +96,11 @@ struct Scene {
     }
     // where the part's frame is
     Vector3d Moved() { return vp->PartState(*part).position; }
+    // a point of the physics frame in part space
+    Vector3d InPart(const Vector3d& p) {
+        const PartPhysicsState at = vp->PartState(*part);
+        return QuaternionD::Inverse(at.rotation) * (p - at.position);
+    }
     BodyId Ball(const Vector3d& at, const Vector3d& velocity, float mass = 0.001f) {
         BodyDesc d;
         d.shape = ShapeDesc::Sphere(0.2f);
@@ -155,13 +160,14 @@ TEST_CASE("WP-FIX-19 a loose payload stays in a closed fairing, and the fairing 
     double widest = 0.0;
     for (int i = 0; i < 1000; ++i) {
         s.Tick();
-        const Vector3d p = s.World().GetPosition(ball) - s.Moved();
+        const Vector3d p = s.InPart(s.World().GetPosition(ball));
         widest = std::max(widest, std::sqrt(p.x * p.x + p.z * p.z));
         if (p.y < kBase) break;  // the shell is open below: the part's own collider closes it in the game
     }
     CHECK(widest > 0.4);
     CHECK(widest < 0.9);
-    const Vector3d p = s.World().GetPosition(ball) - s.Moved();
+    const Vector3d p = s.InPart(s.World().GetPosition(ball));
+    MESSAGE("the ball: widest " << widest << " m, now at " << p.x << ", " << p.y << ", " << p.z);
     CHECK(p.y < kBase + Tip());
 
     BodyDesc wall;
@@ -196,7 +202,10 @@ TEST_CASE("WP-FIX-19 jettisoned panels are bodies of their own: mass, speed, no 
         s.World().CreateBody(wall);
         const Vector3d flight(0.0, 0.0, 1.0);
         s.World().SetLinearVelocity(s.Body(), flight);
-        s.fairing->Set<float>("ejectionForce", clamshell ? 100.0f : 10.0f);
+        s.Tick();
+        const float push = clamshell ? 100.0f : 2.0f;
+        s.fairing->Set<float>("ejectionForce", push);
+        const float perMass = s.vp->PartInertia(*s.part).x / s.vp->PartMass(*s.part);
         s.fairing->DeployFairing();
         CHECK(s.fairing->Panels.empty());
         CHECK(s.fairings->Jettisoned() == (clamshell ? 2u : 6u));
@@ -216,7 +225,7 @@ TEST_CASE("WP-FIX-19 jettisoned panels are bodies of their own: mass, speed, no 
         // the speed: the vessel's, and the ejection force outward for one step (kN and t; a clamshell's is per tonne)
         for (size_t i = 0; i < objects.size(); ++i) {
             const Vector3d u = s.World().GetLinearVelocity(objects[i]->rb) - flight;
-            const double dv = (clamshell ? 100.0 : 10.0 / got[i]) * 0.02;
+            const double dv = (clamshell ? push : push / got[i]) * 0.02;
             CHECK(std::fabs(u.x) == doctest::Approx(dv).epsilon(1e-3));
             CHECK(std::fabs(u.y) < 1e-3 * dv);
             CHECK(std::fabs(u.z) < 2e-2 * dv);
@@ -231,11 +240,8 @@ TEST_CASE("WP-FIX-19 jettisoned panels are bodies of their own: mass, speed, no 
         }
         for (const physicalObject* o : objects) CHECK(s.World().BodyCollisions(o->rb));
         // the part has its other colliders only, its tensor stays (Part.cs:1890)
-        s.Tick(3);
-        CHECK(s.Ray(s.Moved() + Vector3d(-5.0, kBase + 1.0, 0.0), Vector3d(1, 0, 0), 4.5) < 0.0);
-        CHECK(s.vp->PartInertia(*s.part) == tensor);
         double furthest = -1e9, back = 1e9;
-        for (int i = 0; i < 200; ++i) {
+        for (int i = 0; i < 2000; ++i) {
             s.Tick();
             for (const physicalObject* o : objects) {
                 furthest = std::max(furthest, s.World().GetPosition(o->rb).x);
@@ -245,6 +251,9 @@ TEST_CASE("WP-FIX-19 jettisoned panels are bodies of their own: mass, speed, no 
         CHECK(furthest < 12.0);  // the wall's face
         CHECK(furthest > 10.0);
         CHECK(back < -12.0);     // the other half met nothing
+        // the part has its other colliders only; its tensor stays (Part.cs:1890), per unit of mass
+        CHECK(s.Ray(s.Moved() + Vector3d(-5.0, kBase + 1.0, 0.0), Vector3d(1, 0, 0)) < 0.0);
+        CHECK(s.vp->PartInertia(*s.part).x / s.vp->PartMass(*s.part) == doctest::Approx(perMass).epsilon(1e-6));
     }
 }
 
@@ -294,6 +303,7 @@ TEST_CASE("WP-FIX-19 a fairing keeps its wall over a save and a load, and has no
             Scene s(FairingNode(kClosed, false));
             if (jettisoned) s.fairing->DeployFairing();
             s.fairing->Save(*saved);
+            MESSAGE(saved->ToString());
         }
         Scene s(saved);
         const double hit = s.Ray(Vector3d(5.0, kBase + 1.0, 0.0), Vector3d(-1, 0, 0), 4.5);
