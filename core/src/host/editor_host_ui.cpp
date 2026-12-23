@@ -455,7 +455,7 @@ void EditorHost::Command(const kspcore_command& c) {
             if (screen == EditorScreen::Actions || screen == EditorScreen::Crew) {
                 if (holding || e.ship == nullptr || e.ship->liveParts.empty()) return;
                 if (screen == EditorScreen::Actions && GameVariables::Instance != nullptr) {  // :645 the button is hidden until unlocked
-                    const SpaceCenterFacility f = ToFacility(EditorDriver::editorFacility);
+                    const SpaceCenterFacility f = EditorEnumExtensions::ToFacility(EditorDriver::editorFacility);
                     if (!GameVariables::Instance->UnlockedActionGroupsStock(ScenarioUpgradeableFacilities::GetFacilityLevel(f),
                                                                             f == SpaceCenterFacility::VehicleAssemblyBuilding))
                         return;

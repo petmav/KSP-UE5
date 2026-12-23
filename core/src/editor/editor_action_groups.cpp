@@ -37,7 +37,7 @@ BaseAxisField* FieldOf(Part& p, int moduleIndex, std::string_view name) {
     if (moduleIndex < 0 || moduleIndex >= static_cast<int>(p.Modules().Count())) return nullptr;
     return dynamic_cast<BaseAxisField*>(p.Modules()[static_cast<size_t>(moduleIndex)]->Fields()[name]);
 }
-SpaceCenterFacility Facility() { return ToFacility(EditorDriver::editorFacility); }
+SpaceCenterFacility Facility() { return EditorEnumExtensions::ToFacility(EditorDriver::editorFacility); }
 
 }  // namespace
 

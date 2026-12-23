@@ -62,7 +62,7 @@ constexpr GroupName kAxisGroups[] = {
 
 // EditorLogic.cs:645: without the stock action groups the panel's tab button is hidden
 bool PanelUnlocked() {
-    const SpaceCenterFacility f = ToFacility(EditorDriver::editorFacility);
+    const SpaceCenterFacility f = EditorEnumExtensions::ToFacility(EditorDriver::editorFacility);
     return GameVariables::Instance != nullptr &&
            GameVariables::Instance->UnlockedActionGroupsStock(ScenarioUpgradeableFacilities::GetFacilityLevel(f),
                                                               f == SpaceCenterFacility::VehicleAssemblyBuilding);
