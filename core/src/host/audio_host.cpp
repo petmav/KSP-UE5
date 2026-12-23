@@ -15,6 +15,7 @@
 #include "ksp/math/util_math.hpp"
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/orbit/time_warp.hpp"
+#include "ksp/save/save_environment.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "kspcore/kspcore_frame.h"
 
@@ -97,7 +98,11 @@ void AudioHost::Update(GameHost* game, const kspcore_audio_frame& frame) {
     in.unscaledDeltaTime = frame.unscaled_delta_time;
     in.deltaTime = frame.unscaled_delta_time * Time::timeScale;
     milliseconds_ += 1000.0 * static_cast<double>(frame.unscaled_delta_time);
-    in.tickCount = static_cast<int32_t>(milliseconds_);
+    // WP-FIX-11: the tick count runs from the host's start only for a repeatable run (GameConfig.guidSeed), else every session would seek
+    // the music to the same places. In the game it is the time since the system started:
+    const bool repeatable = GameProcess::Config().guidSeed != 0;
+    // C#: KSPRandom() is this(Environment.TickCount), line 21 of KSPRandom.cs
+    in.tickCount = repeatable ? static_cast<int32_t>(milliseconds_) : SaveEnvironment::Current().TickCount();
     in.outputPeak = frame.output_peak;
     in.editorFacility = frame.editor_facility;
     in.loadedScene = scene >= 0 ? scene : scene_;

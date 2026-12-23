@@ -92,6 +92,8 @@ struct FKspGameConfig
 	FString ReducedModelDir;
 	int32 PqsHeightThreads = 0;
 	int32 PhysicsThreads = 0;
+	/** kspcore_game_config.guid_seed: 0 (the game) = ids unique over play sessions; tests set a seed to repeat a run. */
+	uint32 GuidSeed = 0;
 
 	bool operator==(const FKspGameConfig& Other) const = default;
 };

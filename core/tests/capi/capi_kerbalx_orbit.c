@@ -118,6 +118,7 @@ int main(int argc, char** argv) {
     }
     memset(&cfg, 0, sizeof cfg);
     cfg.struct_size = sizeof cfg;
+    cfg.guid_seed = 4242u;  /* repeatable ids (WP-FIX-11) */
     cfg.game_root = argv[1];
     cfg.data_dir = argv[2];
     cfg.reduced_model_dir = argv[3];
