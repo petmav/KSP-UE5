@@ -24,6 +24,7 @@
 #include "ksp/save/crew.hpp"
 #include "ksp/save/game_parameters.hpp"
 #include "ksp/localization/localizer.hpp"
+#include "ksp/physics/mu_part_colliders.hpp"
 #include "ksp/physics/physics_bubble.hpp"
 #include "ksp/save/game.hpp"
 #include "ksp/serenity/ground_modules.hpp"
@@ -106,6 +107,7 @@ InventoryHost::InventoryHost(InventoryHostScene scene) : scene_(std::move(scene)
     };
     InventoryEnvironment::getBoundsPoints = [this](Part& p, const Vector3f& n, float& centre) { return BoundsPoints(p, n, centre); };
     InventoryEnvironment::getPartRendererBound = [this](Part& p) { return PartBound(p); };
+    InventoryEnvironment::currentCollisionCount = [this](Part& p) { return Overlaps(p); };
 }
 
 InventoryHost::~InventoryHost() {
@@ -140,6 +142,7 @@ InventoryHost::~InventoryHost() {
         InventoryEnvironment::raycast = nullptr;
         InventoryEnvironment::getBoundsPoints = nullptr;
         InventoryEnvironment::getPartRendererBound = nullptr;
+        InventoryEnvironment::currentCollisionCount = nullptr;
         SerenityEnvironment::activeKerbalInventory.reset();
     }
     InventoryEnvironment::postScreenMessage = nullptr;
@@ -676,6 +679,59 @@ bool InventoryHost::Raycast(const Vector3f& origin, const Vector3f& direction, f
         return true;
     }
     return false;
+}
+
+namespace {
+// a part's collider components where the part stands; `triggersOnly`: the trigger volumes, which the physics world does not hold
+std::vector<PlacedShape> PlacedColliders(std::vector<mu::PartColliderShape> shapes, const PartTransform& t, bool triggersOnly) {
+    if (triggersOnly) shapes.erase(std::remove_if(shapes.begin(), shapes.end(), [](const mu::PartColliderShape& s) { return !s.trigger; }), shapes.end());
+    for (mu::PartColliderShape& s : shapes) s.trigger = false;
+    std::vector<PlacedShape> out;
+    for (const ColliderProxy& c : ProxiesFromShapes(shapes)) {
+        PlacedShape p;
+        switch (c.kind) {
+            case ShapeKind::Sphere: p.shape = ShapeDesc::Sphere(c.radius); break;
+            case ShapeKind::Capsule: p.shape = ShapeDesc::Capsule(c.halfHeight, c.radius); break;
+            case ShapeKind::ConvexHull: p.shape = ShapeDesc::ConvexHull(c.hull); break;
+            default: p.shape = ShapeDesc::Box(c.halfExtents); break;
+        }
+        p.position = Vector3d(t.position + t.rotation * c.center);
+        p.rotation = QuaternionD(t.rotation * c.rotation);
+        out.push_back(p);
+    }
+    return out;
+}
+}  // namespace
+
+// part.currentCollisions.Count of a placement's ghost, which ModuleInventoryPart (ModuleInventoryPart.cs:1367) wants to be zero. KSP's ghost
+// has trigger colliders only and Part.OnTriggerEnter (Part.cs:3871) collects whatever they meet; here the same is asked of the physics world
+// (every solid collider but the carrying kerbal's) and of the other parts' trigger volumes. Unity's layer matrix is not applied.
+int InventoryHost::Overlaps(Part& ghost) const {
+    physics::PhysicsBubble& bubble = *scene_.bubble;
+    const Vessel* own = placing_ != nullptr ? placing_->VesselOf() : nullptr;
+    const std::vector<PlacedShape> shapes = PlacedColliders(scene_.partShapes(ghost), ghost.partTransform, false);
+    std::set<std::pair<uint32_t, uint32_t>> met;
+    std::vector<physics::PhysicsWorld::ShapeOverlap> found;
+    for (PlacedShape s : shapes) {
+        s.position = bubble.PhysicsFromWorld(s.position);
+        bubble.World().OverlapShapeShapes(s, physics::PhysicsWorld::kLayerAll, found);
+        for (const physics::PhysicsWorld::ShapeOverlap& o : found) {
+            const Part* part = nullptr;
+            for (const auto& b : bubble.Host().Bindings())
+                if (b->ClusterOfBody(o.body) >= 0) part = b->PartAt(o.subShapeUserData);
+            if (part == nullptr || part->vessel != own) met.emplace(o.body, o.subShapeUserData);
+        }
+    }
+    int count = static_cast<int>(met.size());
+    for (Vessel* v : FlightGlobals::VesselsLoaded) {
+        if (v == nullptr || v == own) continue;
+        for (Part* p : v->parts) {
+            if (p == nullptr) continue;
+            for (const PlacedShape& t : PlacedColliders(scene_.partShapes(*p), p->partTransform, true))
+                if (std::any_of(shapes.begin(), shapes.end(), [&](const PlacedShape& s) { return ShapesOverlap(s, t); })) ++count;
+        }
+    }
+    return count;
 }
 
 namespace {

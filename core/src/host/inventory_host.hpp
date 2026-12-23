@@ -109,6 +109,7 @@ private:
     ModuleInventoryPart* ActiveKerbalModule() const;
     bool Raycast(const Vector3f& origin, const Vector3f& direction, float distance, PlacementRayHit& hit) const;
     float BoundsPoints(Part& p, const Vector3f& normal, float& centerPointOffset) const;
+    int Overlaps(Part& ghost) const;  // the colliders the ghost of a placement touches
     Bounds PartBound(Part& p) const;
     void AddVessel(const ConfigNode& node);
     bool TakeRepairKits(int repairKitsNecessary, bool wheel);
