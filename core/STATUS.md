@@ -10964,7 +10964,7 @@ before it moves that UT. KSP's too.
 |---|---|---|
 | `capi.save_twin_plain` | Kerbal X from the pad to orbit (engines, coast, warp on rails), then the Bug-E Buggy on the runway: drives, brakes, stands, stands on rails. Writes a trace per frame: world, events, every vessel | |
 | `capi.save_twin_saves` | the same with 220 saves (file, quicksave, quicksave command) and the autosave, `DECLUTTER_KSC` off: 17606 frames and both save texts equal | a save that adds 1e-9 K to one part; a save that marks debris with the setting off |
-| `capi.save_twin_autosave` | the game's defaults with the autosave: only landed, unloaded debris after the save may go, exactly the 3 clamps | the mark missing |
+| `capi.save_twin_autosave` | the game's defaults with the autosave: only landed, unloaded debris after the save may go, exactly the 3 clamps, each with one `onVesselDestroy` | the mark missing |
 | unit `WP-FIX-14 RnDCommsStream*` | cause 2 | the coroutine's two references |
 | unit `WP-FIX-14 CompoundPart*` | cause 4 | the change in `~CompoundPart` |
 | unit `WP-19c ProtoVessel.Clean*` (extended) | cause 3 | the copy |
@@ -10972,7 +10972,19 @@ before it moves that UT. KSP's too.
 Before the fixes the state was already equal with the decluttering off, so `capi.save_twin_*` guards it; what was red before are the unit tests and the
 AddressSanitizer runs.
 
-@@ASAN@@
+**AddressSanitizer** (g++, WSL, a copy of the tree with saves injected every 37 or 41 frames; 51 craft, every part button pressed; in the copy only, two guards let
+craft without animation clips go on):
+
+| run | without the fix of cause 2 | with all fixes |
+|---|---|---|
+| sandbox | 50 of 51 | 50 of 51 |
+| career | 40 of 51 | 50 of 51 |
+| career, staged, saves in the coroutine phase | 40 of 51 | 50 of 51 |
+| reads of freed memory | 20 | 0 |
+
+The one craft left is the Viewmatic Survey Satellite (`ResourceMap`, below). 17 of 17 capi tests (career, eva, docking, mission, kerbalx_orbit, debug, vessel_switch,
+flight_followups) pass there with all fixes; before, `capi.eva`, `eva_hatch` and `eva_pod` stopped on cause 5 and `kerbalx_orbit` on cause 3 (without saves on cause 4). `capi.save_twin_*` pass there too.
+The first form of fix 4 read a destroyed symmetry twin itself (found by the same runs, fixed: `ToggleSymmetryCounterpartsTweak` checks as the C# does, CompoundPart.cs:323).
 
 ### Decision left open: the autosave by default
 

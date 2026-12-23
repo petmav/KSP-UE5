@@ -19,3 +19,13 @@ Branch `wpfix14`, worktree `D:/Projects/wt-wpfix14`, base int12 (`9920ba6a`).
 - Decluttering on: the `loaded` column (loaded vessels and every part pose) is the same for all 49; what differs is the marked landed debris (`cln = True`, `clnRsn`) and its removal once unloaded.
 - `capi_audio` and `capi_flight_followups` differ only after a plain scene change to the space center: the new scene starts at the UT of the game's last `Updated()` state, so a save before it moves that UT.
 - Separate finding, no save involved: Dynawing, Mallard and Viewmatic Survey Satellite crash (access violation) when an action group or button plays an animation whose clip is missing (`src/modules/animation_modules.cpp` `UpdateAnimSwitch` :149, `PlayDeployAnimation` :883). The GameData mirror has 0-byte `.mu` placeholders, so no clip exists; KSP would log a NullReferenceException (`ModuleAnimateGeneric.cs:218`). Not fixed here.
+
+## Later on 2026-12-24
+
+- AddressSanitizer in WSL with saves injected: four classes of reads of freed memory (science stream and snapshot, `ProtoVessel::Clean`'s reason, dropped fuel lines,
+  the kerbal's ladder part). Only the first two need a save. None moved a value. All fixed; details in `core/STATUS.md`, WP-FIX-14.
+- Two of my own runs tested old code: `rsync -a` keeps the Windows file time, so ninja saw nothing to do. Sources are touched after the copy now.
+- Gate `capi.save_twin_plain / _saves / _autosave`. The Aeris 3A was the first choice for the ground leg: its jet runs out of air after 2 s, because no host code
+  sets `ModuleResourceIntake::findModelTransform`. The Bug-E Buggy drives instead.
+- int12 merged (WP-FIX-12, WP-FIX-13, main). `onVesselDestroy` is sent for the removed clamps since then; the gate expects one each.
+- Autosave default left off: KSP's own debris rule moves `1d5bfde53474dab6`. For the main session to decide.
