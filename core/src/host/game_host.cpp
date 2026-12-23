@@ -29,6 +29,7 @@
 #include "tracking_station_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
+#include "ksp/career/scenario_misc.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/core/coroutine.hpp"
