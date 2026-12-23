@@ -354,6 +354,7 @@ static void save_paths(const char* craft) {
     new_career("earn_paths");
     launch(craft);
     CHECK(kspcore_game_save(sim, save_folder, "on_pad_first") == 1);
+    n_seen = 0;
     command(KSPCORE_CMD_EXIT_TO_SPACE_CENTER, 0, 0, 0.0, 0.0, NULL);
     arrive();
 
@@ -394,6 +395,7 @@ static void save_paths(const char* craft) {
     enter_flight();
     frames(100);
     CHECK(saved("in_flight").funds == funds);
+    n_seen = 0;
     command(KSPCORE_CMD_EXIT_TO_SPACE_CENTER, 0, 0, 0.0, 0.0, NULL);
     arrive();
     CHECK(kspcore_sc_get_status(sim)->funds == funds);
