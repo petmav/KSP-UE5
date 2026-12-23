@@ -12,6 +12,8 @@ Physics.cfg and the C# formulas (reference.py next to this file), never from the
                                the axis and a ladder below it that ends just above the pad (Kerbal X: LADDER_LENGTH)
   mucollider_reference.json    the model list of core/tests/data plus that pod (kspcore_game_config.reduced_model_dir)
   short_pod.mu                 another stand-in: the hatch at its side, the ladder only there, as on a real pod (eva_real.py)
+  hatch/, capped/              WP-32c (capi.eva_hatch): pods with a hatch on top, under Kerbal X's parachute, and a made-up box for that
+                               parachute. hatch/ has the boom hatch too (the second one), capped/ only the one on top
 """
 import hashlib
 import json
@@ -46,6 +48,50 @@ def pod(x, y, z, facing, ladder_length):
     ladder = mu.add(root, mu.mk_node("Ladder", pos=(x, LADDER_TOP - ladder_length / 2, z), rot=facing, tag="Ladder", layer=21))
     ladder.colliders = [mu.mk_collider(mu.w17.BoxCollider2, True, size=(0.4, ladder_length, 0.4), center=(0, 0, 0))]
     return mu.write_mu(5, root)
+
+
+# WP-32c: a hatch whose way out another part stands in. TOP_HATCH_Y is below the pod's top attach node (node_stack_top, 1.19319 in
+# mk1-3.cfg); the made-up parachute box lies above that node, within the 1 m + 0.5 m the obstruction ray reaches (Part.cs:
+# hatchObstructionCheckOutwardDistance 1.0, FlightEVA.cs:89-92) from 0.5 m under the hatch
+TOP_HATCH_Y = 1.0
+CHUTE_BOX_CENTER, CHUTE_BOX_SIZE = (0.0, 0.3, 0.0), (1.2, 0.5, 1.2)  # in the parachute's frame
+
+
+def blocked_pod(side_hatch):
+    root = mu.mk_node("wp32c_pod", tag="Untagged", layer=0)
+    body = mu.add(root, mu.mk_node("body", pos=(0, 0.35, 0), tag="Untagged", layer=0))
+    body.colliders = [mu.mk_collider(mu.w17.BoxCollider2, False, size=(1.8, 1.6, 1.8), center=(0, 0, 0))]
+    hatches = [(0.0, TOP_HATCH_Y, 0.0, FACE_BACK)] + ([(LADDER_X, HATCH_Y, 0.0, FACE_SHIP)] if side_hatch else [])
+    for x, y, z, facing in hatches:  # the first one is "the part's own airlock"
+        hatch = mu.add(root, mu.mk_node("Airlock", pos=(x, y, z), rot=facing, tag="Airlock", layer=21))
+        hatch.colliders = [mu.mk_collider(mu.w17.BoxCollider2, True, size=(0.6, 0.8, 0.6), center=(0, 0, 0))]
+    if side_hatch:
+        ladder = mu.add(root, mu.mk_node("Ladder", pos=(LADDER_X, LADDER_TOP - LADDER_LENGTH / 2, 0), rot=FACE_SHIP, tag="Ladder", layer=21))
+        ladder.colliders = [mu.mk_collider(mu.w17.BoxCollider2, True, size=(0.4, LADDER_LENGTH, 0.4), center=(0, 0, 0))]
+    return mu.write_mu(5, root)
+
+
+def parachute_box():
+    root = mu.mk_node("wp32c_chute", tag="Untagged", layer=0)
+    body = mu.add(root, mu.mk_node("body", pos=CHUTE_BOX_CENTER, tag="Untagged", layer=0))
+    body.colliders = [mu.mk_collider(mu.w17.BoxCollider2, False, size=CHUTE_BOX_SIZE, center=(0, 0, 0))]
+    return mu.write_mu(5, root)
+
+
+def write_blocked(ref, folder, side_hatch):
+    os.makedirs(os.path.join(OUT, folder), exist_ok=True)
+    files = {"pod.mu": blocked_pod(side_hatch), "chute.mu": parachute_box()}
+    parts = {n: {"mu": {"origin": p["mu"]["origin"]}, "reduced": {"file": "../../" + p["reduced"]["file"]}} for n, p in ref["parts"].items()}
+    for part, origin, name in (("mk1-3pod", "GameData/Squad/Parts/Command/Mk1-3Pod/Mk1-3.mu", "pod.mu"),
+                               ("parachuteLarge", "GameData/Squad/Parts/Utility/parachuteMk16-XL/Mk16-XL.mu", "chute.mu")):
+        parts[part] = {"mu": {"origin": origin}, "reduced": {"file": name, "sha256": hashlib.sha256(files[name]).hexdigest(), "synthetic": True}}
+    for name, content in files.items():
+        with open(os.path.join(OUT, folder, name), "wb") as f:
+            f.write(content)
+    with open(os.path.join(OUT, folder, "mucollider_reference.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"about": "core/tools/wp32b/make_test_data.py: the entries of ../../mucollider_reference.json, a SYNTHETIC mk1-3pod and parachuteLarge", "parts": parts}, f, indent=1)
+        f.write("\n")
+    return [folder + "/" + n for n in ("pod.mu", "chute.mu", "mucollider_reference.json")]
 
 
 def collider(name, kind, roles, trigger=False, enabled=True, node=-1, under=-1, layer=17, pos=(0, 0, 0), **shape):
@@ -112,7 +158,8 @@ def main():
     with open(os.path.join(OUT, "mucollider_reference.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"about": "core/tools/wp32b/make_test_data.py: the entries of ../mucollider_reference.json and a SYNTHETIC mk1-3pod", "parts": parts}, f, indent=1)
         f.write("\n")
-    for p in ("eva/kerbals.json", "pod.mu", "mucollider_reference.json", "short_pod.mu"):
+    blocked = write_blocked(ref, "hatch", True) + write_blocked(ref, "capped", False)
+    for p in ["eva/kerbals.json", "pod.mu", "mucollider_reference.json", "short_pod.mu"] + blocked:
         print(hashlib.sha256(open(os.path.join(OUT, p), "rb").read()).hexdigest(), p)
 
 
