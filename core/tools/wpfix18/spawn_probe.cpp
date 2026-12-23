@@ -440,6 +440,14 @@ int main(int argc, char** argv) {
     frames(1);
     const uint32_t launched = snap()->vessels[0].part_count;
     frames(n);
+    if (std::getenv("WPFIX18_RELOAD") != nullptr) {  // saved, loaded, as many frames again; the steps count on
+        std::printf("RELOAD after step %d: %u parts, save %s\n", gStep, snap()->vessels[0].part_count, kspcore_game_quicksave(sim) == 1 ? "taken" : "refused");
+        frames(1);
+        CHECK(kspcore_game_quickload(sim) == 1);
+        gGrounded.clear(), gPrevious.clear(), gTouching.clear();
+        enter_flight();
+        frames(n);
+    }
     std::printf("RESULT %s %s: steps %d, breaks %d, parts %u of %u, vessels %u\n", argv[5], argv[6], gStep, gBreaks, snap()->vessels[0].part_count, launched,
                 snap()->vessel_count);
     VesselPhysicsHost::stepObserver = nullptr;
