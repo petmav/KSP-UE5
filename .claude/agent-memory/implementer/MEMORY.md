@@ -46,3 +46,4 @@
 - [WP-FIX-15 real-model probe lessons](wpfix15-real-models-probe-lessons.md) — vanilla install as game_root, contacts silent at spawn, native wheel forces
 - [WP-UE-46 career shell lessons](wpue46-career-shell-lessons.md) — lazy game host, locked-craft editor lock, mirror crafts, unity-build clashes
 - [WP-UE-58 shell compile lessons](wpue58-shell-compile-lessons.md) — no FCString::Strtod, keep signatures, limiting UE build actions
+- [WP-33b inventory host lessons](wp33b-inventory-host-lessons.md) — ASan build for host crashes, Behaviour.enabled vs isEnabled, deferred destroy
