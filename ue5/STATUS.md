@@ -1109,3 +1109,66 @@ Run results (on the merge with `origin/main` `15d0d4f4`): the five modules build
 frames 60 and 150, and at full throttle at 1800 and 3600), with `compare_tanks.png` and `compare_engines.png` side by side. On the
 stock craft at the pad the difference is small (shading of the tank shoulders, a highlight on the engine bell). No heat glow was
 reached in a scripted flight; `ue5/Saved/Shots/wpue10d/heat_glow.png` of the formula test shows it.
+
+## Debug window, music and interface sounds (WP-UE-58, branch `wpue58`): compiled, not yet run in Unreal
+
+**Nothing below was run in Unreal (Unreal is on hold).** The C++ compiles; its automation tests exist and have not run. No picture was seen and nothing was heard.
+
+### Debug window (Alt+F12)
+
+`KspShell/KspDebugSubsystem` (a world subsystem beside the sim and the director) owns `KspUi/KspDebugWindow`; the calls into `kspcore_debug.h` are in
+`KspCoreBridge/KspDebug`, the decisions (history, output list, row buttons) in `KspUi/KspDebugModel`. Pages: console (`/help`, arrow up / down), cheats
+(every `CheatOptions` switch of core, hack gravity and its factor), physics (the `PhysicsGlobals` rows with "was" values, reset all), contracts and kerbals
+(rows with their buttons). A page with no rows shows core's own "unavailable" text. It opens in any scene a sim runs; before a game it says there is none.
+
+Keys: `FKspInputDevice` takes Alt+F12 itself (DebugScreenSpawner.cs:47). While a text field of the window has the keyboard no keyboard key reaches core,
+keys held at that moment are released, and Escape closes the window instead of opening the pause menu. With the window open and no field focused, keys fly
+the ship, as in KSP. The pointer over the window is core's UI hover lock.
+
+### Music, ambience and interface sounds
+
+`KspShell/KspAudioSubsystem`: once per sim frame `kspcore_audio_update`, `FKspAudioMixer` (`KspAudioPlan`) turns the view into start / stop / set, and
+one `UAudioComponent` per source (2D, procedural wave, keeps running at volume 0) plays it. Clips: `GameAssets/sounds/<clip>.wav` or `.ogg`; names:
+`GameAssets/audio/audio_map.json`. Core's listener volume (master, mute during a scene load) is the audio device's transient volume, so it now also covers
+the part sounds and plumes of WP-UE-16b. Volumes are core's settings (`settings.cfg`); there is no settings screen. A missing map or clip: one warning
+(`audio: ...`), silence. `Config/DefaultEngine.ini`: `GlobalMinPitchScale=0.01`, else the airspeed loop's pitch 0.3 is clamped to 0.4.
+
+For the space center screens (WP-UE-46): `UKspAudioSubsystem::SetFacility(KSPCORE_AUDIO_FACILITY_*)` when a building screen opens and `-1` when it closes;
+`Cue("KspUi.click")` for a button. Neither is called by their code yet.
+
+### Automation tests (compiled, not run)
+
+`KspUe5.Debug.Keys`, `KspUe5.Debug.Model`, `KspUe5.Debug.Window`, `KspUe5.Audio.Plan`, `KspUe5.Audio.Flight`. The same core call order runs and passes now as
+ctest `capi.ue_shell`.
+
+### Deviations from KSP
+
+- The debug window's look and layout are ours; the Alt+F12 functions that are not switches are console commands (WP-58a).
+- The contract and kerbal pages have accept / complete / decline / cancel / remove and respawn / remove buttons; adding one is a console command.
+- The window's buttons play the cue `KspUi.click` (KSP's buttons are silent).
+
+### Not done
+
+- `output_peak` is not measured, so the volume normalizer sees silence. The alarm source plays the file core is given, and no alarm clock calls it yet.
+- Biome overlay and middle click set position: the two switches say so in the window.
+- A source's place in its clip is core's clock at each start; it is not re-synchronised while it plays.
+
+### First start of Unreal: click list
+
+Before it (once, by the user, with the game copy): `python -I ue5\Tools\extract_fx_sounds.py` (see "Effects: plumes and sound") and
+`harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_audio_map.py --game <game copy> --out ue5\GameAssets\audio`.
+
+1. `ue5\Scripts\test.ps1 -Filter KspUe5.Debug`, then `-Filter KspUe5.Audio`, then `-Filter KspUe5.Input`: all pass.
+2. `ue5\Scripts\fly.ps1 -Menu -Sound`. Main menu: the menu theme plays.
+3. Press Alt+F12: the window opens at the left. Type `/help`, Enter: the command list. It says there is no game yet. Alt+F12 closes it.
+4. Start the sandbox entry: silent on the loading screen; on the pad a low ambience, no music.
+5. Alt+F12, click the input line, type `/help`, Enter. Press arrow up: `/help` comes back; arrow down: empty again.
+6. With the caret in the line press Z, T, Space, W: only letters appear; no throttle, SAS, staging or movement.
+7. Press Escape: the window closes, no pause menu. Press Z: full throttle (keys reach the ship again); X.
+8. Alt+F12, tab "cheats": click `infinitepropellant`, `nocrashdamage`; close, Z, Space: fuel gauges stay full. Switch off again.
+9. Tab "physics": change a value (type, Enter), its name turns yellow; "reset all" restores it. Drag the mouse over the window: the camera does not move.
+10. Tab "kerbals": rows with names and "remove". Tab "contracts": the yellow "unavailable here" text (sandbox).
+11. Zoom and fly up (hack gravity or `/setorbit`): the ambience fades with altitude; space music starts above the music altitude.
+12. Escape (pause): the ambience stops; resume: it returns. Stage: a staging click. Quit to menu: the theme again, no ambience.
+13. In a career or at the space center (WP-UE-46's screens, when merged): day or night ambience; contracts listed with buttons.
+14. `ue5\Saved\Logs`: lines starting `audio:` name every missing file.

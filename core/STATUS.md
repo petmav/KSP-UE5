@@ -10818,3 +10818,9 @@ Gates, own runs on `37861d8e` (main `82c7faaf` merged), 2026-12-24, Windows, fre
 | `pr_review.py --base origin/main` | 0 failing checks |
 
 No golden dataset or tolerance was added or changed. Not run: Unreal is on hold; nothing was compared with a running KSP. `progress.csv` is unchanged.
+
+## WP-UE-58: the debug console and the sounds in the Unreal shell (branch `wpue58`)
+
+The shell side is in `ue5/STATUS.md` ("Debug window, music and interface sounds"). Core is unchanged (no new ABI, `KSPCORE_ABI_VERSION` 2). One test added:
+`capi.ue_shell` calls `kspcore_debug.h` and `kspcore_audio.h` in the shell's order: on a sim with no game (console unavailable, menu theme for a named scene,
+a cue heard once), then a launch and the space center in the same sim.
