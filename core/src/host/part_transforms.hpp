@@ -23,6 +23,7 @@
 #include "engine_thrust_transforms.hpp"
 #include "ksp/modules/module_rcs.hpp"
 #include "ksp/parts/part.hpp"
+#include "ksp/parts/part_model.hpp"
 #include "ksp/parts/part_model_rig.hpp"
 #include "ksp/physics/part_forces.hpp"
 
