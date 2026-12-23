@@ -18,6 +18,7 @@ struct ScreenMessage {  // ScreenMessage.cs
     float duration = 3.0f;
     float startTime = 0.0f;
     int style = 0;  // ScreenMessageStyle.cs: UPPER_CENTER, UPPER_LEFT, UPPER_RIGHT, LOWER_CENTER, KERBAL_EVA
+    int slot = 0;   // != 0: the caller's persistent ScreenMessage object (WP-UE-04d)
 };
 
 class ScreenMessages {
@@ -25,7 +26,7 @@ public:
     std::vector<ScreenMessage> activeMessages;
 
     // `now` = Time.realtimeSinceStartup
-    void PostScreenMessage(const std::string& message, float duration, int style, float now);  // ScreenMessages.cs:232, :327
+    void PostScreenMessage(const std::string& message, float duration, int style, float now, int slot = 0);  // ScreenMessages.cs:232, :327
     void Update(float now);                                                                  // ScreenMessages.cs:108
     void DestroyMessages();                                                                  // ScreenMessages.cs:410
 };

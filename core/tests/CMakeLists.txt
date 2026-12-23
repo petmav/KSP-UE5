@@ -399,6 +399,16 @@ add_test(NAME capi.warp_to
          COMMAND capi_warp_to ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_warp_to_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
 set_tests_properties(capi.warp_to PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-04d: the flight screen data: delta-v follows a burn, part window changes, vessel types, debris orbits
+add_executable(capi_flight_data capi/capi_flight_data.c)
+target_include_directories(capi_flight_data PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_flight_data PRIVATE kspcore)
+set(_flight_data_work ${CMAKE_CURRENT_BINARY_DIR}/capi_flight_data_work)
+add_test(NAME capi.flight_data
+         COMMAND capi_flight_data ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_flight_data_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Jumping Flea.craft"
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1-5.craft")
+set_tests_properties(capi.flight_data PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04: the view domain (kspcore_view.h) through the pure-C ABI; hud_probe.cpp is its oracle: every value of every view, every frame,
 # against the C++ view-models bit for bit
 add_executable(capi_view capi/capi_view.c capi/hud_probe.cpp)

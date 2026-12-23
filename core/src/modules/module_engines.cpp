@@ -360,8 +360,10 @@ void ModuleEngines::OnStart(StartState state) {
     BaseField* propellantReqMetField = Fields()["propellantReqMet"];
     shutdownEvent->active = false;
     activateEvent->active = false;
-    // thrustPercentage.uiControl*.onFieldChanged += thrustPercentChanged, independentThrottle.OnValueModified += throttleModeChanged,
-    // independentThrottlePercentField visibility, UpdateIncludeDVUI(): UI
+    // ModuleEngines.cs:1667: thrustPercentage's flight control tells the delta-v calculation (the editor control has no host)
+    if (BaseField* limiter = Fields()["thrustPercentage"]; limiter != nullptr && limiter->uiControlFlight)
+        limiter->uiControlFlight->onFieldChanged = [this](BaseField&, const ModuleValue&) { thrustPercentChanged(); };
+    // independentThrottle.OnValueModified += throttleModeChanged, independentThrottlePercentField visibility, UpdateIncludeDVUI(): UI
     if (state != StartState::PreLaunch) {
         if (EngineIgnited()) {
             shutdownEvent->active = Get<bool>("allowShutdown");
