@@ -1,8 +1,15 @@
 # KSP-UE5: state and next steps
 
-Updated 2026-12-22 (session 8; see "Session 8" below for the current state; the older sections are history).
+Updated 2026-12-24 (audit). What is open is in `analysis/OPEN-WORK.md`; every section below is history.
 
-## Session 8 (2026-12-22, Opus 5.6 orchestrating, at most 4 agents) - CURRENT STATE
+## State on 2026-12-24
+
+- The list of open items, the ten next packages and the progress numbers are in `analysis/OPEN-WORK.md`.
+- Unreal is on hold (the PC stops while it loads); finished Unreal work waits on `uenext`, `wpue41`, `wpue46` and `wpue58`.
+- Largest gap found in the core: fuel cells, generators, drills, ablators, radiators and the lab are ported but not run in a hosted flight.
+- Running at the time of the audit: WP-FIX-14, 16, 17, 18 and WP-33c.
+
+## Session 8 (2026-12-22, Opus 5.6 orchestrating, at most 4 agents) - state of that day
 
 The user asked to merge everything on the remote, then to go on with delegated packages, and in the evening to finish the running batch
 and stop. No agent is running and nothing below "Next" has been started. The first playable version (WP-UE-01 to 18, mean of
@@ -45,9 +52,12 @@ From the repository root on `main`, after `core\run_tests.ps1 -BuildOnly` and `u
 1. **Plumes of the older engines.** 25 of the 39 stock engines have no `MODEL_*` particle effect, and all engines of the Kerbal X are among
    them (Mainsail, LV-T45, Poodle): they use the legacy `fx_*` particles in Unity's Resources or prefabs in `squadcorefx.ksp`. Needed: an extraction tool
    for those particle systems, their way through the ABI (core evaluates their state already), drawing. Until then the slice's own rocket shows no flame.
+   *(Audit 2026-12-24: done by WP-UE-16c (core, extraction) and WP-UE-16d (shell, #98).)*
 2. **WP-UE-18, integration and playtest:** the scripted flight to orbit (`KspUe5.Slice.KerbalXToOrbit`), frame times on the pad and in the ascent with
    the real parts, the user's playtest of `ue5/DESIGN.md` 6.1.
+   *(Audit 2026-12-24: the headless scripted flight is done (WP-UE-18a, #92); frame times with rendering and the playtest are still open.)*
 3. WP-UE-11 rest (terrain textures, ocean, scatter), WP-UE-12 rest (Kerbin is much darker from about 110 km up, probably the missing ocean surface).
+   *(Audit 2026-12-24: water and ground textures by WP-UE-11c, scatter by WP-UE-11d; the dark planet in the map was corrected by WP-UE-11c.)*
 4. Idea, agreed with nobody yet: one showcase scene (Kerbal X at sunrise with full lighting, shadows and clouds) after the playtest, to judge what
    Unreal adds. It needs a stronger graphics card than the laptop's.
 
@@ -55,7 +65,9 @@ From the repository root on `main`, after `core\run_tests.ps1 -BuildOnly` and `u
 - Pale angular patches on Kerbin in the map: the rim haze of the scaled planet's material, which follows the mesh's vertex normals. Not fixed.
 - The space center's grass is yellower than the terrain around it; not compared with the game.
 - `Vessel::MakeActive` in core does not call `ResumeStaging` as the C# does (only the flight start does); vessel switching was not tried.
+  *(Audit 2026-12-24: fixed by WP-UE-02d, which also added vessel switching.)*
 - Core costs 0.26 ms per frame more than before #70 (view-models suspected); not examined.
+  *(Audit 2026-12-24: examined and the frame time halved by WP-PERF-1 (#90).)*
 - Still missing from the extraction: altimeter unit labels, needle ranges of the throttle, G and vertical speed gauges, orbit colours (category `map`
   of `extract_game_assets.py` exists, was never run, and the shell does not read its output yet), KSP's menu scene, loading pictures and dialog skin.
 - Captures that would settle open questions: the Kerbal X with its crew, staged at 0 % and 50 % throttle, per tick for 10 s (columns in

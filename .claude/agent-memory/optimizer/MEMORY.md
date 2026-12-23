@@ -10,3 +10,4 @@
 - [What a save does to a flight](project_save_side_effects.md) — only the debris rule changes state; who else holds a freed snapshot shows only under AddressSanitizer
 - [Sanitizer runs](project_sanitizer_runs.md) — ASan in WSL: rsync time stamps leave stale objects; ctest hides reports; costs
 - [Two-vessel scenes](project_two_vessel_scenes.md) — packed neighbours have no bodies; whose buttons work; named saves; is the carrier moving?
+- [Unreal integration](project_unreal_integration.md) — faults that merge cleanly (script variables, shared material values); prepare merges in a scratch clone
