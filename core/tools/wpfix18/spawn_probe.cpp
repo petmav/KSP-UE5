@@ -83,7 +83,8 @@ void Placement(VesselPhysicsHost& host) {
 
 void Observe(VesselPhysicsHost& host) {
     ++gStep;
-    if (gStep == 1) Placement(host);
+    static bool placed = false;
+    if (!placed && !host.Bindings().empty()) placed = true, Placement(host);
     const auto contacts = host.World().StaticContacts();
     std::set<std::string> now;
     for (const auto& b : host.Bindings()) {
