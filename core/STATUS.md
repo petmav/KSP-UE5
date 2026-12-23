@@ -10506,3 +10506,7 @@ of each language's dictionary first. The repository's mirror holds the en-us blo
 
 Not ported: `LingoonaGrammarFormatter.cs` (a Unity component that sets a label's text each frame), `Grammar.generateName` / `setVariable`
 (no en-us text uses variables). Unreal is on hold: nothing was looked at in the shell; it changes no `ue5/` code.
+
+Full run on this branch with `origin/int9` (35b0b400) merged, Windows: `ctest -j 3` 105 of 105, `--order-by=rand -rs=11` and `-rs=27`
+1250 of 1250 cases and 1,777,428 assertions each, `pr_review.py` 0 failing checks, parity hash `2c4ae66445a41c81`. The WSL `g++ -fsyntax-only`
+pass covered this package's five changed `.cpp` files.
