@@ -10351,10 +10351,10 @@ with the expansions, which the GameData mirror does not have.
 
 ### Verification
 
-Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `d1b91acd` merged; the tree of commit "capi.eva: room for a 24 m ladder in the climb"
+Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `6128e5c8` merged; the tree of the merge commit `e946580c`
 (after it only documents changed):
 
-- fresh suite: 90 tests, 89 passed, 0 failed, 1 skipped (`capi.eva_real`)
+- fresh suite: 93 tests, 92 passed, 0 failed, 1 skipped (`capi.eva_real`)
 - unit binary, `--order-by=rand -rs=11` and `-rs=27`: 1,246 cases, 1,774,495 assertions each, no failure
 - STATE_HASH `2c4ae66445a41c81` (`capi.flight_slice_twin`) and `1d5bfde53474dab6` (`capi.kerbalx_orbit`), both unchanged
 - WSL: `g++ -std=c++20 -fsyntax-only` over the 11 changed `.cpp` files and `gcc -std=c11 -Wall -Wextra` over `capi_eva.c`: no error
