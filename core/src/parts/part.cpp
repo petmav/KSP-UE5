@@ -409,7 +409,7 @@ bool Part::AddCrewmember(const std::shared_ptr<ProtoCrewMember>& crew) {
         crew->set_rosterStatus(ProtoCrewMember::RosterStatus::Assigned);
         protoModuleCrew.push_back(crew);
         crew->RegisterExperienceTraits(*this);  // Part.cs:2287
-        crew->seatIdx = -1;
+        if (!internalModel || !internalModel->SitKerbalAtNextSeat(*crew)) crew->seatIdx = -1;  // Part.cs:2288-2296
         if (vessel != nullptr && vesselHooks.crewListSetDirty) vesselHooks.crewListSetDirty(*vessel);
         return true;
     }
@@ -425,6 +425,19 @@ bool Part::AddCrewmemberAt(const std::shared_ptr<ProtoCrewMember>& crew, int sea
             return false;
         }
     if (static_cast<int>(protoModuleCrew.size()) < fields.CrewCapacity) {
+        if (internalModel) {  // Part.cs:2316-2331
+            if (seatIndex < 0 || seatIndex >= internalModel->SeatCount()) {
+                log::Error("Cannot add crewmember " + crew->name().value_or(std::string()) + " to " + gameObjectName + ". Seat index " +
+                           std::to_string(seatIndex) + " is out of range");
+                return false;
+            }
+            crew->set_rosterStatus(ProtoCrewMember::RosterStatus::Assigned);
+            protoModuleCrew.push_back(crew);
+            crew->RegisterExperienceTraits(*this);
+            internalModel->SitKerbalAtIndex(*crew, seatIndex);
+            if (vessel != nullptr && vesselHooks.crewListSetDirty) vesselHooks.crewListSetDirty(*vessel);
+            return true;
+        }
         crew->set_rosterStatus(ProtoCrewMember::RosterStatus::Assigned);
         protoModuleCrew.push_back(crew);
         crew->RegisterExperienceTraits(*this);  // Part.cs:2335
@@ -444,6 +457,7 @@ void Part::RemoveCrewmember(const std::shared_ptr<ProtoCrewMember>& crew) {
         crew->set_rosterStatus(ProtoCrewMember::RosterStatus::Available);
         protoModuleCrew.erase(it);
         if (vessel != nullptr && vesselHooks.removeCrew) vesselHooks.removeCrew(*vessel, crew);
+        if (internalModel) internalModel->UnseatKerbal(*crew);  // Part.cs:2268
     } else {
         log::Warning("Cannot remove crewmember " + crew->name().value_or(std::string()) + " from " + gameObjectName + ". Crewmember is not in this part.");
     }

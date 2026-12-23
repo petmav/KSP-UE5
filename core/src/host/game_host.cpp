@@ -21,6 +21,7 @@
 #include "engine_thrust_transforms.hpp"
 #include "host_internal.hpp"
 #include "mission_host.hpp"
+#include "interior_host.hpp"
 #include "space_center_host.hpp"
 #include "tracking_station_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
@@ -595,6 +596,7 @@ struct GameHost::Impl::Flight {
     // bodies and vessels in scaled space)
     std::unique_ptr<FlightCamera> camera;
     CameraManager cameraManager;
+    std::unique_ptr<InteriorHost> interior;  // WP-34a: the cockpit interiors (interior_host.hpp)
     std::unique_ptr<PlanetariumCamera> mapCamera;
     std::vector<std::unique_ptr<MapObject>> mapObjects;
     std::vector<std::string> mapNames;  // kspcore_camera_map_targets
@@ -1347,6 +1349,11 @@ void GameHost::Impl::Flight::StartCameras() {
     };
     cameraManager.Awake();
     cameraManager.Start();
+    CameraManager::env.canIVA = [] {  // CameraManager.cs:90
+        Game* game = HighLogic::CurrentGame();
+        return game == nullptr || game->Parameters->Flight.CanIVA;
+    };
+    interior = std::make_unique<InteriorHost>(ProcessGameData().database);
     // the map: one MapObject per body (CelestialBody.MapObject) and per vessel (Vessel.mapObject), PlanetariumCamera's target list
     PlanetariumCameraEnvironment pe;
     pe.universalTime = [] { return Planetarium::GetUniversalTime(); };
@@ -1529,6 +1536,7 @@ void GameHost::Impl::Flight::StopCameras() {
     InputLockManager::RemoveControlLock("MapView");  // MapView.cs:443 (OnDestroy)
     if (mapCamera) mapCamera.reset();
     mapObjects.clear();
+    interior.reset();  // WP-34a
     cameraManager.OnDestroy();
     camera.reset();
     CameraMouseLook::SetMouseLook(false);  // CameraMouseLook.OnLevelLoaded
@@ -1721,6 +1729,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     KSP_FRAME_LAP("update: delta-v");
     models->Update();
     KSP_FRAME_LAP("update: part models");
+    if (interior) interior->Update(im.unscaledDeltaTime);  // WP-34a: Part.InternalOnUpdate, InternalCamera.Update
     fxHost->Update(Time::deltaTime, im.unscaledDeltaTime);  // WP-UE-16b: the effect components' Update
     KSP_FRAME_LAP("update: effects");
     UpdateTerrain();
@@ -2028,6 +2037,7 @@ void GameHost::Impl::ApplyCommands() {
                 break;
             default:
                 if (spaceCenter->Command(c.kind, c.d0, c.text != nullptr ? c.text : "")) break;  // kspcore_space_center.h
+                if (flight && flight->interior && flight->interior->Command(c)) break;          // kspcore_interior.h
                 if (c.kind >= KSPCORE_CMD_EDITOR_PART_ICON) {  // kspcore_editor.h (WP-41a); a refused command is only logged
                     try {
                         if (editor) editor->Command(c);
@@ -3136,6 +3146,8 @@ bool GameHost::EditorParts(const kspcore_editor_part_query& q, const kspcore_edi
     return EditorCall(error_, "kspcore_editor_parts", false,
                       [&] { return n = Library(impl_->library).Parts(q, impl_->editor && impl_->editor->SelectingRoot(), out, resources), true; });
 }
+InteriorHost* GameHost::Interior() { return impl_->flight ? impl_->flight->interior.get() : nullptr; }
+
 bool GameHost::EditorCrew(const kspcore_editor_seat** out, size_t& n) {
     return EditorCall(error_, "kspcore_editor_crew", false, [&] { return n = RunningEditor(impl_->editor).Crew(out), true; });
 }

@@ -36,6 +36,7 @@ class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
 
 class MissionHost;
 class SpaceCenterHost;
+class InteriorHost;  // src/host/interior_host.hpp (WP-34a)
 
 struct GameConfig {
     std::string gameRoot;
@@ -164,6 +165,7 @@ public:
     bool EditorCrew(const kspcore_editor_seat** out, size_t& count);
     bool EditorCrewAvailable(const kspcore_editor_kerbal** out, size_t& count);
     int EditorCrewAssign(uint32_t partId, int seat, const std::string& kerbal);
+    InteriorHost* Interior();  // the flight scene's interiors (kspcore_interior.h), nullptr outside a flight scene
     int EditorCrewAction(int action);
     bool EditorReport(const kspcore_editor_concern** out, size_t& count);
     int EditorLaunch(const std::string& site);

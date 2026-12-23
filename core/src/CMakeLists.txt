@@ -423,6 +423,11 @@ add_library(kspcore STATIC
     ui/body_target.cpp
     ui/space_center_screens.cpp
     host/space_center_host.cpp
+    interior/internal_model.cpp
+    interior/internal_modules.cpp
+    interior/interior_system.cpp
+    host/interior_host.cpp
+    capi/kspcore_interior.cpp
     capi/kspcore_space_center.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
