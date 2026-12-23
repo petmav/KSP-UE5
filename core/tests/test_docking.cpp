@@ -15,6 +15,7 @@
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
+#include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/modules/animation_modules.hpp"
 #include "ksp/modules/module_decouplers.hpp"
@@ -1357,7 +1358,7 @@ TEST_CASE("WP-FIX-16 the part a claw has let go of is destroyed before the claw 
     vt->parts.back()->partTransform.position = poses.byPart[claw].position;
     m->fsm->StartFSM("Disengage");
     for (int i = 0; i < 4; i++) {  // on_nodeDistance needs more than 2 frames in the state
-        Time::frameCount++;
+        ksp::Time::frameCount++;
         m->LateUpdate();
     }
     CHECK(m->fsm->currentStateName == "Disengage");
