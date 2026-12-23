@@ -337,7 +337,8 @@ std::unique_ptr<Part> UIPartActionControllerInventory::CreatePartFromInventory(P
     if (IsFlight()) {
         EVAConstructionEnvironment::Effect("part:OnInventoryModeDisable", part.get());
         for (size_t i = 0; i < part->Modules().Count(); i++) {
-            part->Modules()[i]->isEnabled = false;
+            // UIPartActionControllerInventory.cs:674/:693 sets Unity's Behaviour.enabled (no more Update calls; no module of a
+            // held part is updated here). It is not the persistent KSPField isEnabled, which the stored part keeps
             if (currentInventory != nullptr) part->Modules()[i]->OnPartCreatedFomInventory(*currentInventory);
         }
     }
@@ -353,8 +354,7 @@ void UIPartActionControllerInventory::ConfigureInventoryPart(Part& invPart) {
     if (IsFlight() || !invPart.fields.attachRules.value_or(AttachRules{}).StackOrSurfaceAttachable())
         EVAConstructionEnvironment::Effect("highlight:AlwaysOn", &invPart);
     for (size_t i = 0; i < invPart.Modules().Count(); i++) {
-        invPart.Modules()[i]->OnInventoryModeDisable();
-        invPart.Modules()[i]->isEnabled = false;
+        invPart.Modules()[i]->OnInventoryModeDisable();  // :719 Behaviour.enabled = false: not the KSPField isEnabled
     }
     if (InventoryEnvironment::checkPartPersistentId) invPart.fields.persistentId = InventoryEnvironment::checkPartPersistentId(invPart);
 }
