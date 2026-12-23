@@ -137,3 +137,22 @@ TEST_CASE("WP-32 KerbalAnimationManager: GetAllAnimations count and jp_ variant 
     REQUIRE_FALSE(b.hasJpVariant);
     CHECK(b.GetAnimationString() == "clip1");
 }
+
+TEST_CASE("WP-33c KerbalEVA: a ladder's part destroyed in flight is forgotten, as KSP's destroyed object reads as null") {
+    EvaWorld w;
+    EvaKerbal k(w);
+    std::unique_ptr<Part> ladderPart = w.g.New("kerbalEVA");
+    EvaCollider rung;
+    rung.tag = "Ladder";
+    rung.part = ladderPart.get();
+    k.eva->currentLadderTriggers.push_back(&rung);
+    k.eva->currentLadder = &rung;
+    k.eva->set_currentLadderPart(ladderPart.get());
+    ladderPart.reset();
+    CHECK(k.eva->currentLadderPart() == nullptr);
+    CHECK(rung.part == nullptr);
+    CHECK_FALSE(rung.enabled);
+    CHECK_FALSE(rung.activeInHierarchy);
+    k.eva->currentLadder = nullptr;
+    k.eva->currentLadderTriggers.clear();
+}

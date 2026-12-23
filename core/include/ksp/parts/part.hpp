@@ -96,6 +96,7 @@ public:
 
     // ---- statics (Part.cs:67-100) ---------------------------------------------------------------------------------------
     static inline std::vector<Part*> allParts;    // :105 Part.allParts
+    static inline void (*onDestroyed)(Part&) = nullptr;  // called by ~Part: what Unity's destroyed-object null gives to holders of a Part
     static inline uint32_t fuelRequestID = 0;     // Part.fuelRequestID
     static inline bool AlwaysRecheckShielding = true;
     static int NewRequestID();                    // :6284

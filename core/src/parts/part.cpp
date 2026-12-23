@@ -173,6 +173,7 @@ Part::Part() {
 }
 
 Part::~Part() {
+    if (onDestroyed != nullptr) onDestroyed(*this);
     allParts.erase(std::remove(allParts.begin(), allParts.end(), this), allParts.end());
     // a fuel line leaves its target's list when it is destroyed (CompoundPart.cs:283); a docked port that exploded stays there in the C#, with
     // attached == false (Part.cs:4448), and the flow graph and the part sets skip it (StackFlowGraph.cs:39, PartSet.cs:829)

@@ -93,6 +93,10 @@ private:
     void ForgetSlots(const UIPartActionInventory& grid);  // the cursor points to none of them any more
     bool Fail(int reason, const std::string& message = {});
     UIPartActionInventorySlot* SlotFor(const Entry& e, int slot);
+    bool StoreHeld(const Entry& e, int slot);  // the cursor's part into an empty slot, or onto a stack of its kind
+    bool BackToOrigin(const std::vector<Entry>& list);
+    bool UndoSwap(const std::vector<Entry>& list);
+    bool StoreAnywhere(const std::vector<Entry>& list);
     int Hover(const Entry& e, UIPartActionInventorySlot& slot, uint32_t flags);  // the limits the slot would give
     void EndHover(ModuleInventoryPart& m);
     const char* Keep(const std::string& s) {
@@ -106,6 +110,7 @@ private:
     ModuleInventoryPart* ActiveKerbalModule() const;
     bool Raycast(const Vector3f& origin, const Vector3f& direction, float distance, PlacementRayHit& hit) const;
     float BoundsPoints(Part& p, const Vector3f& normal, float& centerPointOffset) const;
+    int Overlaps(Part& ghost) const;  // the colliders the ghost of a placement touches
     Bounds PartBound(Part& p) const;
     void AddVessel(const ConfigNode& node);
     bool TakeRepairKits(int repairKitsNecessary, bool wheel);
@@ -123,6 +128,8 @@ private:
     std::map<ModuleInventoryPart*, std::unique_ptr<UIPartActionInventory>> grids_;
     std::set<std::shared_ptr<ProtoCrewMember>> staleCrew_;  // crew whose cached inventory module is re-read at the next call
     std::optional<Ref> origin_;                             // where the held part came from
+    std::vector<Ref> swaps_;                                // the slots the cursor's part was swapped out of since the pick
+    bool undone_ = false;                                   // a swap was undone by the running ReturnHeld
     ModuleInventoryPart* placing_ = nullptr;
     uint32_t placingPart_ = 0;
     bool confirm_ = false, cancel_ = false;

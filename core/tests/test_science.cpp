@@ -1463,6 +1463,51 @@ TEST_CASE("WP-35 RnDCommsStream: complete file, timeout with and without xmitInc
     CHECK(subj3->science == 0.0f);
 }
 
+// WP-FIX-14: the transmitter drops its stream when it starts the next item, and a save (Vessel.BackupVessel) replaces and frees Vessel.protoVessel,
+// both while the stream's timeout coroutine waits. The coroutine keeps them alive, as the references of the C# iterator do, and submits with them.
+TEST_CASE("WP-FIX-14 RnDCommsStream: a waiting timeout keeps its stream and the vessel snapshot it was given") {
+    if (!GameAvailable()) return;
+    SciGuard guard;
+    Game15 g;
+    guard.Wire(g);
+    ResearchAndDevelopment rd;
+    rd.Awake();
+    ScienceExperiment* goo = ResearchAndDevelopment::GetExperiment("mysteryGoo");
+    REQUIRE(goo != nullptr);
+    auto subj = ResearchAndDevelopment::GetExperimentSubject(*goo, ExperimentSituations::SrfLanded, BodyOf("Mun"), "", "");
+    const float want = ResearchAndDevelopment::GetScienceValue(4.0f, 1.0f, *subj, 0.5f);
+    struct L {
+        std::string from;
+        int n = 0;
+        L() { GE::OnScienceRecieved.Add(this, &L::On); }
+        ~L() { GE::OnScienceRecieved.Remove(this, &L::On); }
+        void On(float, ScienceSubject*, ProtoVessel* pv, bool) {
+            ++n;
+            from = pv != nullptr ? pv->vesselName : "";
+        }
+    } listener;
+    auto stream = std::make_shared<RnDCommsStream>(subj, 10.0f, 5.0f, 0.5f, true, &rd);
+    ConfigNode node("VESSEL");
+    auto snapshot = std::make_shared<ProtoVessel>(node, nullptr);
+    snapshot->vesselName = "the vessel that sent it";
+    Time::time = 20.0f;
+    stream->StreamData(4.0f, snapshot.get());
+    const std::weak_ptr<RnDCommsStream> streamLeft = stream;
+    const std::weak_ptr<ProtoVessel> snapshotLeft = snapshot;
+    stream.reset();
+    snapshot.reset();
+    REQUIRE(!streamLeft.expired());
+    REQUIRE(!snapshotLeft.expired());
+    Time::time = 26.0f;
+    ScienceEnvironment::Scheduler().AdvanceFrame(2.0f);
+    ScienceEnvironment::Scheduler().RunDelayedDynamicFrameRate();
+    CHECK(listener.n == 1);
+    CHECK(listener.from == "the vessel that sent it");
+    CHECK(Bits(subj->science) == Bits(want));
+    CHECK(streamLeft.expired());  // the routine has ended
+    CHECK(snapshotLeft.expired());
+}
+
 // ResearchAndDevelopment.onVesselRecoveryProcessing (:331) over a vessel of the game's own save, plus ModuleScienceLab.RecoverScienceLabs (:426)
 TEST_CASE("WP-35 recovery: the ScienceData of a recovered vessel is submitted, stored lab science is added, the trip log earns recovery subjects") {
     if (!GameAvailable()) return;
