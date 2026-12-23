@@ -439,6 +439,13 @@ add_test(NAME capi.eva
          COMMAND capi_eva ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${_eva_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
 set_tests_properties(capi.eva PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-32c: a hatch with another part in its way (the pods of data/wp32b/hatch and capped)
+foreach(_h hatch capped)
+    add_test(NAME capi.eva_${_h}
+             COMMAND capi_eva ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b/${_h} ${CMAKE_CURRENT_BINARY_DIR}/capi_eva_${_h}_work/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b - ${_h})
+    set_tests_properties(capi.eva_${_h} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
 # WP-32b: the expected numbers follow from the part configs, Physics.cfg and the C# formulas; the extraction tool on synthetic type trees
 # the same on any kerbals and any pod (tools/wp32b/eva_real.py): stand-ins whose ladder is only at the hatch; and the kerbals extracted from the
 # user's game copy (tools/wp32b/extract_eva_kerbals.py), skipped where they are not (CI). KSP_GAMEDATA_ROOT = a real game: with its own pod
