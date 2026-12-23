@@ -919,3 +919,7 @@ set_tests_properties(capi.debug PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SET
 add_test(NAME capi.debug_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp58a/check_debug.py
          ${_debug_work} ${KSP_GAMEDATA_ROOT} ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.debug_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED debug_facts)
+# WP-FIX-13: stock craft on the pad, quicksave, loaded again
+add_executable(capi_pad_reload capi/capi_pad_reload.c)
+target_include_directories(capi_pad_reload PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_pad_reload PRIVATE kspcore)
