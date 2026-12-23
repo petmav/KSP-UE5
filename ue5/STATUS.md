@@ -994,7 +994,7 @@ Assumptions about Unity (none of it is in the decompile):
 
 Cost on the RTX 3090 machine, mean over the Kerbal X flight: simulation 0.10 ms, mesh building 0.13 to 0.44 ms per frame (the spread is between runs, with other builds running).
 
-Material assets changed here: `M_KspParticleAdditive`, `M_KspParticleAlpha` (both gain a `Gain` parameter) and the new `M_KspParticleAdditiveSoft` (`KspCreateParticleMaterials.cpp`). After the merge of #93 the whole `Content/Ksp/Materials` set was regenerated with `create_materials.ps1` and committed. The particle materials are unlit and sample no engine fog or haze, so #93 turning the aerial perspective off on Kerbin changes nothing for them; one rendered flight after the merge (130 m and 1.2 km) still shows the flames.
+Material assets changed here: `M_KspParticleAdditive`, `M_KspParticleAlpha` (both gain a `Gain` parameter) and the new `M_KspParticleAdditiveSoft` (`KspCreateParticleMaterials.cpp`). All three are gone since WP-UE-16e. After the merge of #93 the whole `Content/Ksp/Materials` set was regenerated with `create_materials.ps1` and committed. The particle materials are unlit and sample no engine fog or haze, so #93 turning the aerial perspective off on Kerbin changes nothing for them; one rendered flight after the merge (130 m and 1.2 km) still shows the flames.
 
 ### Screenshots (kept on the machine that made them, not in the repository; read one by one)
 
