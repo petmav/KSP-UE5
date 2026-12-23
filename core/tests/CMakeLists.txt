@@ -883,7 +883,7 @@ add_test(NAME capi.kerbalx_orbit
 set_tests_properties(capi.kerbalx_orbit PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
 # WP-FIX-14: a flight with saves in it against the same flight without one, every frame: the Kerbal X to orbit (engines on, coast, rails) and
-# the Aeris 3A on the runway (landed). `plain` writes the trace the other two compare themselves with; see capi/capi_save_twin.c.
+# the rover Bug-E Buggy on the runway (landed). `plain` writes the trace the other two compare themselves with; see capi/capi_save_twin.c.
 add_executable(capi_save_twin capi/capi_save_twin.c)
 target_include_directories(capi_save_twin PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_save_twin PRIVATE kspcore)

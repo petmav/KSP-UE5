@@ -1,7 +1,7 @@
 /*
  * WP-FIX-14 ctest capi.save_twin_*: a flight with saves in it against the same flight without one, frame by frame, through the C ABI.
  * Two legs: the Kerbal X from the pad to orbit by the pilot of kerbalx_pilot.h (engines on, a coast, an orbit on rails, dropped stages), and
- * the Aeris 3A rolling on the runway, braking and standing there (landed, loaded; then landed on rails).
+ * the rover Bug-E Buggy driving on the runway, braking and standing there (landed, loaded; then landed on rails).
  *
  * mode plain      no save; writes the trace: per frame one hash of the world (times, bodies, sun, camera, HUD, model nodes), one of the events and
  *                 one per vessel (state, pose and every part's pose and heat).
@@ -23,7 +23,8 @@
 #include "kspcore/kspcore_c.h"
 #include "kspcore/kspcore_career.h"
 
-#define KEY_BRAKES 98 /* B */
+#define KEY_BRAKES 98   /* B */
+#define KEY_FORWARD 119 /* W: the wheels' throttle (GameSettings.WHEEL_THROTTLE_UP) */
 #define ROLL_FRAMES 2400
 #define MAX_FRAMES 120000
 
@@ -431,9 +432,9 @@ static void ascent(const char* ships) {
     kspcore_sim_destroy(sim);
 }
 
-/* leg 1: the Aeris 3A on the runway: rolls, brakes, stands, stands on rails */
+/* leg 1: the rover Bug-E Buggy on the runway: drives, brakes, stands, stands on rails */
 static void runway(const char* ships) {
-    kspcore_sim* sim = start("save_twin_runway", ships, "SPH/Aeris 3A.craft", "Runway");
+    kspcore_sim* sim = start("save_twin_runway", ships, "SPH/Bug-E Buggy.craft", "Runway");
     int k, landed = 0, standing = 0, rails = 0;
     double top = 0.0;
     if (!sim) return;
@@ -441,12 +442,9 @@ static void runway(const char* ships) {
         const kspcore_vessel_state* v;
         kx_keys keys;
         memset(&keys, 0, sizeof keys);
-        if (k == 100) keys.down[keys.down_count++] = keys.held[keys.held_count++] = KX_KEY_Z;
-        if (k == 101) keys.up[keys.up_count++] = KX_KEY_Z;
-        if (k == 110) keys.down[keys.down_count++] = keys.held[keys.held_count++] = KX_KEY_SPACE;
-        if (k == 111) keys.up[keys.up_count++] = KX_KEY_SPACE;
-        if (k == 500) keys.down[keys.down_count++] = keys.held[keys.held_count++] = KX_KEY_X;
-        if (k == 501) keys.up[keys.up_count++] = KX_KEY_X;
+        if (k == 100) keys.down[keys.down_count++] = KEY_FORWARD;
+        if (k >= 100 && k < 500) keys.held[keys.held_count++] = KEY_FORWARD;
+        if (k == 500) keys.up[keys.up_count++] = KEY_FORWARD;
         if (k == 510) keys.down[keys.down_count++] = KEY_BRAKES;
         if (k >= 510 && k < 1700) keys.held[keys.held_count++] = KEY_BRAKES;
         if (k == 1700) keys.up[keys.up_count++] = KEY_BRAKES;
@@ -474,16 +472,13 @@ static void runway(const char* ships) {
             if (v->surface_speed < 0.1f) ++standing;
             if (v->flags & KSPCORE_VESSEL_PACKED) ++rails;
         }
-        if (getenv("SAVE_TWIN_VERBOSE") && k % 100 == 0)
-            printf("runway %4d: situation %d, speed %.3f, altitude %.2f, flags %u, warp %d, parts %u\n", k, v->situation, v->surface_speed, v->altitude, v->flags,
-                   kspcore_snapshot(sim)->frame.warp_index, v->part_count);
     }
     printf("leg 1: %d frames, state %016llx; landed %d, standing %d, landed on rails %d, top speed %.1f m/s\n", k,
            (unsigned long long)kspcore_snapshot_hash(kspcore_snapshot(sim)), landed, standing, rails, top);
     CHECK(top > 5.0);
-    CHECK(landed > 1000);
-    CHECK(standing > 300);
-    CHECK(rails > 200);
+    CHECK(landed > 2000);
+    CHECK(standing > 1000);
+    CHECK(rails > 400);
     end_of_leg(sim, "save_twin_runway", 1);
     kspcore_sim_destroy(sim);
 }
