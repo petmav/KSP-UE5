@@ -911,6 +911,10 @@ GameHost::Impl::Flight::~Flight() {
     // the navball speed modes (FlightGlobals.cs:128-130) follow the active vessel's altitude in every FlightGlobals.Update: a flight that
     // reached orbit leaves Orbit; the next scene starts at the Surface default (what the Unity scene's new FlightGlobals object has)
     FlightGlobals::ResetSpeedModesForTests();
+    for (const auto* list : {&owned, &Vessel::SpawnedVessels()})
+        for (const std::unique_ptr<Vessel>& v : *list)
+            for (Part* p : v->parts)
+                if (auto* k = p != nullptr ? dynamic_cast<KerbalEVA*>(p->FindModuleOfClass("KerbalEVA")) : nullptr) k->ForgetLadderPart();
     owned.clear();
     Vessel::SpawnedVessels().clear();
     eva.reset();  // after the kerbals' parts, before the bubble

@@ -446,6 +446,7 @@ int main(int argc, char** argv) {
     boarding(part_named(pod_name), name);
     ground(name);
     fclose(out);
+    kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     printf("capi_inventory: done\n");
     return 0;

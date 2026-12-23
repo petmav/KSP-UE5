@@ -386,6 +386,9 @@ public:
     Part* currentLadderPart() const { return _currentLadderPart; } // :1183 getter
     void set_currentLadderPart(Part* value);                       // :1183 setter (onPartLadderExit / Enter)
     Part* CurrentLadderPart() const { return _currentLadderPart; } // :1203
+    // scene teardown: the ladder's vessel may go before the kerbal's. Unity's destroyed-object null skips the write in
+    // OnDestroy (KerbalEVA.cs:6960); here the pointer would dangle
+    void ForgetLadderPart() { _currentLadderPart = nullptr; }
     bool OnALadder_() const;                                       // :1205
     Part* LadderPart() override { return currentLadderPart(); }    // :1217 (IEvaController)
     bool OnALadder() override { return OnALadder_(); }             // :1205 (IEvaController)
