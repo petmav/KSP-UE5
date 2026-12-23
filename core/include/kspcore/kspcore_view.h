@@ -358,7 +358,7 @@ const kspcore_navball_view* kspcore_view_navball(const kspcore_sim* sim);
 const kspcore_readouts_view* kspcore_view_readouts(const kspcore_sim* sim);
 
 /* The orbit lines: the active vessel's first, always; while the map is shown also every other vessel's and every orbiting body's.
- * Returns the count (0 outside flight) and sets *out (NULL when the count is 0). */
+ * Returns the count (0 outside flight and the tracking station, WP-44c) and sets *out (NULL when the count is 0). */
 uint32_t kspcore_view_orbits(const kspcore_sim* sim, const kspcore_orbit_view** out);
 
 /* The active screen messages, oldest post first. Returns the count and sets *out (NULL when the count is 0). */

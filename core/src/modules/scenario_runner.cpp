@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
+#include <typeinfo>
 
 #include "ksp/core/log.hpp"
 #include "ksp/events/game_events.hpp"
@@ -21,6 +23,17 @@ std::map<std::string, ScenarioModuleFactory::Creator, std::less<>>& Creators() {
 }  // namespace
 
 void ScenarioModuleFactory::Register(const std::string& className, Creator creator) { Creators()[className] = std::move(creator); }
+
+ScenarioModuleFactory::Creator ScenarioModuleFactory::Swap(const std::string& className, Creator creator) {
+    Creator before;
+    auto it = Creators().find(className);
+    if (it != Creators().end()) {
+        before = std::move(it->second);
+        Creators().erase(it);
+    }
+    if (creator) Creators()[className] = std::move(creator);
+    return before;
+}
 
 std::unique_ptr<ScenarioModule> ScenarioModuleFactory::Create(std::string_view className) {
     auto it = Creators().find(className);
@@ -158,10 +171,30 @@ void ScenarioRunner::ClearModules() {
     modules_.clear();
 }
 
+namespace {
+// the values and child nodes of `from` whose names `to` does not have
+void CarryOver(const ConfigNode& from, ConfigNode& to) {
+    std::set<std::string> values, nodes;
+    for (const ConfigNode::Value& v : to.values()) values.insert(v.name);
+    for (const ConfigNode* n : to.GetNodes()) nodes.insert(n->name);
+    for (const ConfigNode::Value& v : from.values())
+        if (values.count(v.name) == 0) to.AddValue(v.name, v.value);
+    for (const ConfigNode* n : from.GetNodes())
+        if (nodes.count(n->name) == 0) n->CopyTo(*to.AddNode(n->name));
+}
+}  // namespace
+
 // ScenarioRunner.cs:158
 void ScenarioRunner::UpdateModules() {
     for (auto& p : protoModules_)
-        if (p->moduleRef != nullptr) p = std::make_shared<ProtoScenarioModule>(*p->moduleRef);
+        if (p->moduleRef != nullptr) {
+            auto now = std::make_shared<ProtoScenarioModule>(*p->moduleRef);
+            // WP-44c: a class this process does not implement is the generic module, which writes only the name, the scenes and the
+            // schema's [KSPField]s. KSP's own class writes the rest, so what the save held is carried over: without it a flight's save
+            // loses the funds, the science and the tech of a career.
+            if (typeid(*p->moduleRef) == typeid(ScenarioModule)) CarryOver(p->GetData(), now->GetData());
+            p = std::move(now);
+        }
 }
 
 std::vector<std::unique_ptr<ScenarioModule>>& ScenarioRunner::GetLoadedModules() { return instance_->modules_; }

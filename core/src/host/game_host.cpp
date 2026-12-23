@@ -21,6 +21,7 @@
 #include "engine_thrust_transforms.hpp"
 #include "host_internal.hpp"
 #include "mission_host.hpp"
+#include "tracking_station_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -419,6 +420,7 @@ std::u16string Utf8ToUtf16(const char* s) {
 struct GameHost::Impl : MissionHostScene {
     // WP-54e: the mission system and what it asks of the scene (mission_host.cpp)
     std::unique_ptr<MissionHost> missions;
+    std::unique_ptr<TrackingStationHost> tracking;  // WP-44c
     void MissionScreenMessage(const std::string& text, float duration) override;
     PQSCity* MissionKscCity() override;
     std::optional<Contracts::Lite::SpawnTransformPose> MissionSpawnPose(const std::string& spawnPointName) override;
@@ -486,6 +488,7 @@ struct GameHost::Impl : MissionHostScene {
     void PostEvent(int kind, int a = 0, int b = 0, int id = 0, const char* text = nullptr, const double* d = nullptr, int nd = 0);
     CelestialBody& Kerbin() { return *sys->GetBodyByName("Kerbin"); }
     void StartScene(GameScenes scene);
+    void StartTrackingStation();
     void EndScene();
     void BuildSnapshot();
     void AddNodes(PartModel& model, uint32_t partId);
@@ -1776,15 +1779,32 @@ void GameHost::Impl::StartScene(GameScenes s) {
                         Delegate<void()>::Bind(f, &Flight::FixedUpdateScript), Delegate<void()>::Bind(f, &Flight::LateUpdateScript));
     } else {
         HighLogic::fetch->OnSceneLoaded(static_cast<int>(s), false);
+        if (s == GameScenes::TRACKSTATION) StartTrackingStation();  // WP-44c
     }
     sceneRunning = true;
     PostEvent(KSPCORE_EVENT_SCENE_LOADED, static_cast<int>(s));
+}
+
+// WP-44c: what the tracking station (tracking_station_host.cpp) gets of the host
+void GameHost::Impl::StartTrackingStation() {
+    TrackingStationDeps d;
+    d.system = sys.get();
+    d.planetarium = &planetarium;
+    d.loop = loop.get();
+    d.scheduler = &scheduler;
+    d.saveFolder = saveFolder;
+    d.attachHeightPqs = [this] { AttachHeightPqs(); };
+    d.applyCommands = [this] { ApplyCommands(); };
+    d.screenMessage = [this](const std::string& message, float duration) { MissionScreenMessage(message, duration); };
+    d.pointerOverUI = [this] { return uiHover; };
+    tracking = std::make_unique<TrackingStationHost>(std::move(d));
 }
 
 void GameHost::Impl::EndScene() {
     sceneRunning = false;
     if (missions) missions->OnSceneEnd();
     flight.reset();
+    tracking.reset();  // before the runner: the scene's modules are the runner's
     runner.reset();
     vesselParts.clear();
     droppedQuads.clear();
@@ -1801,6 +1821,7 @@ void GameHost::Impl::ApplyCommands() {
     while (!commands.empty()) {
         const kspcore_command c = commands.front();
         commands.pop_front();
+        if (tracking && tracking->Command(c)) continue;  // WP-44c
         Vessel* av = FlightGlobals::ActiveVessel;
         switch (c.kind) {
             case KSPCORE_CMD_STAGE:
@@ -2080,6 +2101,10 @@ void GameHost::Impl::BuildSnapshot() {
             f.frame_change_serial = frameChangeSerial;
         }
         f.active_vessel_id = FlightGlobals::ActiveVessel != nullptr ? static_cast<int32_t>(FlightGlobals::ActiveVessel->persistentId) : 0;
+    } else if (tracking) {  // WP-44c: everything is seen from the home world
+        dominant = tracking->Home();
+        f.dominant_body_id = dominant->flightGlobalsIndex;
+        tracking->FillFrame(f);
     } else {
         f.warp_rate = 1.0f;
     }
@@ -2223,6 +2248,7 @@ void GameHost::Impl::BuildSnapshot() {
     KSP_FRAME_LAP("snapshot: terrain");
     BuildOcean();
     KSP_FRAME_LAP("snapshot: ocean");
+    if (tracking) tracking->FillVessels(vessels, snapText, centre);  // WP-44c
     s.bodies = bodies.data();
     s.body_count = static_cast<uint32_t>(bodies.size());
     s.vessels = vessels.data();
@@ -2263,9 +2289,13 @@ void GameHost::Impl::BuildSnapshot() {
             s.camera.map_rotation[3] = mr.w;
         }
     }
+    if (tracking) {  // WP-44c
+        tracking->FillCamera(s.camera, centre);
+        tracking->Refresh();
+    }
     snapshot = s;
     KSP_FRAME_LAP("snapshot: camera");
-    ksp::ui::HostSnapshot(snapshot, flight != nullptr);  // the view-models of kspcore_view.h (WP-UE-04)
+    ksp::ui::HostSnapshot(snapshot, flight != nullptr, tracking != nullptr);  // the view-models of kspcore_view.h (WP-UE-04)
 }
 
 uint64_t SnapshotHash(const kspcore_snapshot_view& s) {
@@ -2336,7 +2366,7 @@ bool GameHost::NewGame(int mode, const std::string& saveName) {
             saveName, m, params, "Squad/Flags/default", GameScenes::SPACECENTER,
             EditorFacility::None, KSPScenarioType::GetAllScenarioTypesInAssemblies(), folder);
         // a new game is started from the main menu: a scene still running ends (its vessels leave with it)
-        if (impl_->flight) impl_->EndScene();
+        if (impl_->flight || impl_->tracking) impl_->EndScene();
         HighLogic::SaveFolder(folder);
         impl_->saveFolder = folder;
         HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
@@ -2354,7 +2384,7 @@ bool GameHost::LoadGame(const std::string& saveName, const std::string& file) {
         std::unique_ptr<Game> game = GamePersistence::LoadGame(file, saveName, true, true);
         if (!game) throw std::runtime_error("no such save or incompatible: " + saveName + "/" + file);
         impl_->saveFolder = saveName;
-        if (impl_->flight) impl_->EndScene();  // loading a game is the main menu's: as in NewGame
+        if (impl_->flight || impl_->tracking) impl_->EndScene();  // loading a game is the main menu's: as in NewGame
         HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
         // HighLogic.CurrentGame = the loaded game (MainMenu.cs:598): without it the pointer stays on the game just freed
         HighLogic::CurrentGame(HighLogic::currentGameOwner.get());
@@ -2373,6 +2403,7 @@ bool GameHost::SaveGame(const std::string& saveName, const std::string& file) {
     try {
         Game* g = HighLogic::CurrentGame();
         if (g == nullptr) throw std::runtime_error("no current game");
+        if (impl_->tracking) return impl_->tracking->Save(file, saveName);  // WP-44c
         const std::string r = GamePersistence::SaveGame(impl_->flight ? g->Updated(GameScenes::LOADING) : *g, file, saveName, SaveMode::OVERWRITE);
         return !r.empty();
     } catch (const std::exception& e) {
@@ -2486,7 +2517,10 @@ bool GameHost::ExitToMainMenu() {
         if (g == nullptr) throw std::runtime_error("no current game");
         events::GameEvents::onSceneConfirmExit.Fire(g->startScene);
         SaveEnvironment::Current().persistentIds.ClearpersistentIdDictionaries();
-        GamePersistence::SaveGame(impl_->flight ? g->Updated() : *g, "persistent", impl_->saveFolder, SaveMode::OVERWRITE);
+        if (impl_->tracking)
+            impl_->tracking->Save();  // WP-44c
+        else
+            GamePersistence::SaveGame(impl_->flight ? g->Updated() : *g, "persistent", impl_->saveFolder, SaveMode::OVERWRITE);
         HighLogic::LoadScene(GameScenes::MAINMENU);
         return true;
     } catch (const std::exception& e) {
@@ -2660,6 +2694,7 @@ bool GameHost::Frame(double dtReal) {
 }
 
 const kspcore_snapshot_view& GameHost::Snapshot() { return impl_->snapshot; }
+TrackingStationHost* GameHost::Tracking() { return impl_->tracking.get(); }  // WP-44c
 
 const kspcore_fx_view& GameHost::Fx() {
     static const kspcore_fx_view kNone{static_cast<uint32_t>(sizeof(kspcore_fx_view)), nullptr, 0, nullptr, 0, nullptr, 0};

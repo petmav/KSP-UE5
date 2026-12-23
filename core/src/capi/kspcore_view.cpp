@@ -112,6 +112,37 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
         o.text = c.messageText.back().c_str();
         c.messages.push_back(o);
     }
+    // WP-44c: the orbit lines are filled before the flight test, the tracking station has them too (empty in every other scene)
+    c.orbitData = h.orbits;
+    for (const ksp::ui::OrbitLine& l : c.orbitData) {
+        kspcore_orbit_view o{};
+        o.struct_size = sizeof o;
+        o.vessel_id = l.vesselId;
+        o.body_id = l.bodyId;
+        o.reference_body_id = l.referenceBodyId;
+        o.point_count = static_cast<uint32_t>(l.sampleE.size());
+        o.points = l.points.data();
+        o.sample_e = l.sampleE.data();
+        o.draw_end = l.drawEnd;
+        Copy3(o.ap, l.ap);
+        Copy3(o.pe, l.pe);
+        Copy3(o.an, l.an);
+        Copy3(o.dn, l.dn);
+        o.ap_visible = l.apVisible ? 1 : 0;
+        o.pe_visible = l.peVisible ? 1 : 0;
+        Copy(o.ap_caption, l.apCaption);
+        Copy(o.pe_caption, l.peCaption);
+        Copy(o.an_caption, l.anCaption);
+        Copy(o.dn_caption, l.dnCaption);
+        Copy(o.caption_line1, l.captionLine1);
+        Copy(o.caption_line2, l.captionLine2);
+        o.line_opacity = l.lineOpacity;
+        o.opacity_known = l.opacityKnown ? 1 : 0;
+        o.line_active = l.lineActive ? 1 : 0;
+        o.icon_visible = l.iconVisible ? 1 : 0;
+        c.orbits.push_back(o);
+    }
+
     if (!h.valid) return;
 
     const ksp::ui::FlightHudView& f = h.flight;
@@ -281,36 +312,6 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
         o.max_text = i.maxText.c_str();
         o.rate_text = i.deltaText.c_str();
         c.resources.push_back(o);
-    }
-
-    c.orbitData = h.orbits;
-    for (const ksp::ui::OrbitLine& l : c.orbitData) {
-        kspcore_orbit_view o{};
-        o.struct_size = sizeof o;
-        o.vessel_id = l.vesselId;
-        o.body_id = l.bodyId;
-        o.reference_body_id = l.referenceBodyId;
-        o.point_count = static_cast<uint32_t>(l.sampleE.size());
-        o.points = l.points.data();
-        o.sample_e = l.sampleE.data();
-        o.draw_end = l.drawEnd;
-        Copy3(o.ap, l.ap);
-        Copy3(o.pe, l.pe);
-        Copy3(o.an, l.an);
-        Copy3(o.dn, l.dn);
-        o.ap_visible = l.apVisible ? 1 : 0;
-        o.pe_visible = l.peVisible ? 1 : 0;
-        Copy(o.ap_caption, l.apCaption);
-        Copy(o.pe_caption, l.peCaption);
-        Copy(o.an_caption, l.anCaption);
-        Copy(o.dn_caption, l.dnCaption);
-        Copy(o.caption_line1, l.captionLine1);
-        Copy(o.caption_line2, l.captionLine2);
-        o.line_opacity = l.lineOpacity;
-        o.opacity_known = l.opacityKnown ? 1 : 0;
-        o.line_active = l.lineActive ? 1 : 0;
-        o.icon_visible = l.iconVisible ? 1 : 0;
-        c.orbits.push_back(o);
     }
 
     const ksp::ui::BurnReadouts& b = h.burn;
