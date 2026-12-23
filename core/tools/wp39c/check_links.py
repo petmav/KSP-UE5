@@ -105,7 +105,7 @@ def main():
     print("check_links: %d samples judged, %s, %d wrong" % (judged, seen, len(bad)))
     for b in bad[:10]:
         print("  ", b)
-    if bad or not seen["linked"] or not seen["cut"] or not seen["weak"]:
+    if bad or not seen["linked"] or not seen["cut"] or not seen["weak"] or not seen["relayed"]:
         sys.exit(1)
 
 

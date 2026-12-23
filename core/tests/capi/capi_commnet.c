@@ -232,7 +232,7 @@ int main(int argc, char** argv) {
     char* stations;
     kspcore_commnet_settings s;
     kspcore_commnet_state st;
-    double behind, front, gain_front, gain_weak, gain_behind, relay_from_mun[3], deg;
+    double behind, front, gain_front, gain_weak, gain_behind, gain_off, relay_from_mun[3], deg, weak_strength = 0.0;
     int stage, i, saw_two_hops = 0;
 
     if (argc < 9) {
@@ -332,16 +332,25 @@ int main(int argc, char** argv) {
     /* ---- science: a strong link, a weak link, none ------------------------------------------------------------------------------ */
     console("/cheat infiniteelectricity on"); /* the hosted game does not run the probe's RTGs */
     mun_orbit(front);
-    gain_front = transmit_experiment("sci", 0);
+    save("sci_base");
+    gain_front = transmit_experiment("sci", 0); /* the same experiment three times from the same save */
+    fly("sci_base", 0);
+    frames(150);
+    s = settings();
+    s.enabled = 0; /* no network: the value before the signal bonus */
+    set_settings(s);
+    gain_off = transmit_experiment("sci", 0);
+    fly("sci_base", 0);
+    frames(150);
     s = settings();
     s.range_modifier = 1.0e-4f; /* range about the Mun's distance: a weak signal */
     s.dsn_modifier = 3.0e-4f;
     set_settings(s);
-    mun_orbit(front);
     st = net();
     CHECK(st.connected == 1 && st.strength < 0.9);
     sample("weak", NULL);
-    gain_weak = transmit_experiment("sci", 1);
+    weak_strength = st.strength;
+    gain_weak = transmit_experiment("sci", 0);
     s.range_modifier = 1.0f;
     s.dsn_modifier = 1.0f;
     set_settings(s);
@@ -349,9 +358,11 @@ int main(int argc, char** argv) {
     CHECK(net().connected == 0);
     n_seen = 0;
     gain_behind = transmit_experiment("sci", 0);
-    printf("science gained: strong %.6f weak %.6f none %.6f\n", gain_front, gain_weak, gain_behind);
-    CHECK(gain_front > 0.0);
-    CHECK(gain_weak > 0.0);
+    printf("science gained: strong link %.6f, weak link %.6f (strength %.4f), network off %.6f, no link %.6f\n", gain_front, gain_weak, weak_strength,
+           gain_off, gain_behind);
+    CHECK(gain_off > 0.0);
+    CHECK(gain_front >= gain_off); /* the signal bonus never takes science away from a full-strength link */
+    CHECK(gain_weak > 0.0 && gain_weak < gain_front);
     CHECK(gain_behind == 0.0);
     console("/cheat infiniteelectricity off");
 
@@ -393,6 +404,7 @@ int main(int argc, char** argv) {
     for (deg = 0.0; deg < 360.0; deg += 15.0) {
         kspcore_commnet_line lines[8];
         mun_orbit(deg);
+        sample("relay", relay_from_mun);
         st = net();
         if (st.connected_home && st.hops == 2) {
             ++saw_two_hops;
