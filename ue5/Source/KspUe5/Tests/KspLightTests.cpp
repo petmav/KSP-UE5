@@ -4,6 +4,7 @@
 // Needs a renderer and ue5/GameAssets/scene_light.json: Scripts\test.ps1 -Filter KspUe5.Light -Render
 // Pictures go to Saved/ksp/light/shots and stay on this machine.
 #include "EngineUtils.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Engine/PostProcessVolume.h"
 #include "Components/DirectionalLightComponent.h"
