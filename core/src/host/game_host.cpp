@@ -497,6 +497,7 @@ struct GameHost::Impl : MissionHostScene {
     kspcore_ocean_view ocean{};
     void BuildOcean();
     std::vector<kspcore_terrain_removed> droppedQuads;  // the quads of a terrain sphere the flight left (another dominant body)
+    std::string partTitle;  // kspcore_part_title
     // kspcore_part_window: the items of the last call and the strings they point to
     std::vector<PartWindowItem> windowItems;
     std::vector<PartResourceRow> resourceRows;
@@ -585,6 +586,9 @@ struct GameHost::Impl::Flight {
     void LaunchSetup();
     // PlayerLoop scripts
     void ReadWarpInput();
+    void PostWarpMessages();
+    std::string warpSlotText;  // the last warpMessage text posted as an event, and when (real seconds)
+    float warpSlotTime = 0.0f;
     void FixedUpdateScript();
     void UpdateScript();
     void LateUpdateScript();
@@ -1530,6 +1534,28 @@ void GameHost::Impl::Flight::ReadWarpInput() {
     twEnv.timewarpInputLocked = InputLockManager::IsLocked(ControlTypes::TIMEWARP);  // TimeWarp.cs:266
 }
 
+// TimeWarp's messages as events (b = the ScreenMessage object's slot). A persistent object gives at most one event per frame (its last
+// text); autoWarpTo rewrites warpMessage every step, so that one is repeated only when the text changed or half its duration passed.
+void GameHost::Impl::Flight::PostWarpMessages() {
+    std::vector<TimeWarpEnvironment::ScreenPost>& posts = twEnv.screenPosts;
+    const float now = InputEnvironment::realtimeSinceStartup;
+    for (size_t i = 0; i < posts.size(); ++i) {
+        const TimeWarpEnvironment::ScreenPost& p = posts[i];
+        bool superseded = false;
+        for (size_t j = i + 1; j < posts.size() && p.slot != 0; ++j) superseded = superseded || posts[j].slot == p.slot;
+        if (superseded) continue;
+        if (p.slot == 2) {
+            if (p.text == warpSlotText && now - warpSlotTime < 0.5f * p.duration) continue;
+            warpSlotText = p.text;
+            warpSlotTime = now;
+        }
+        const double d[1] = {static_cast<double>(p.duration)};
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, p.style, p.slot, 0, p.text.c_str(), d, 1);
+    }
+    posts.clear();
+    twEnv.screenMessages.clear();
+}
+
 // FixedUpdate: Planetarium.FixedUpdate (seq 6) then the bubble's FixedUpdate (seq 7-291); the physics step is inside it
 // (tests/physics_bubble_fixture.hpp BubbleScene::Tick)
 void GameHost::Impl::Flight::FixedUpdateScript() {
@@ -1669,6 +1695,7 @@ void GameHost::Impl::Flight::LateUpdateScript() {
         SyncMapObjects();
         mapCamera->LateUpdate();
     }
+    PostWarpMessages();
     KSP_FRAME_LAP("late: SAS panel, cameras");
 }
 
@@ -1818,7 +1845,7 @@ void GameHost::Impl::ApplyCommands() {
             case KSPCORE_CMD_TIME_WARP_INDEX:
                 if (TimeWarp::fetch != nullptr) {
                     TimeWarp::fetch->Mode = c.i1 != 0 ? TimeWarp::Modes::LOW : TimeWarp::Modes::HIGH;
-                    TimeWarp::SetRate(c.i0, false, false);
+                    TimeWarp::SetRate(c.i0, false, true);  // the warp button (TimeWarp.cs:225 btnSetHighRate): setRate posts its line
                 }
                 break;
             case KSPCORE_CMD_PAUSE:
@@ -1892,6 +1919,9 @@ void GameHost::Impl::ApplyCommands() {
                 break;
             case KSPCORE_CMD_PART_EVENT:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) PressPartEvent(*p, c.text, c.i1 - 1);
+                break;
+            case KSPCORE_CMD_PART_FIELD:
+                if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) SetPartField(*p, c.i1, c.text, c.d0);
                 break;
             case KSPCORE_CMD_PART_RESOURCE_FLOW:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) SetPartResourceFlow(*p, c.text, c.i1 != 0);
@@ -2153,6 +2183,7 @@ void GameHost::Impl::BuildSnapshot() {
             vs.first_part = static_cast<uint32_t>(parts.size());
             vs.altitude = (Vector3d(v->vesselTransform.position) - centre).magnitude() - dominant->Radius;  // the root part's altitude (tests: PadScene::RootAltitude)
             vs.vertical_speed = static_cast<float>(v->verticalSpeed);
+            vs.vessel_type = static_cast<int32_t>(v->vesselType);
             if (const FlightIntegrator* fi = flight->bubble->FlightIntegrators().Find(*v)) {
                 vs.surface_speed = static_cast<float>(fi->atm.spd);
                 vs.mach = static_cast<float>(fi->atm.mach);
@@ -2694,6 +2725,26 @@ size_t GameHost::PartWindow(uint32_t partId, kspcore_part_window_item* out, size
         out[i] = o;
     }
     return impl_->windowItems.size();
+}
+
+bool GameHost::PartField(uint32_t partId, int moduleIndex, const char* name, kspcore_part_field_control& out) {
+    Part* p = impl_->LoadedPart(partId);
+    PartFieldControl c;
+    if (p == nullptr || !GetPartFieldControl(*p, moduleIndex, name, c)) return false;
+    out.kind = c.toggle ? KSPCORE_PART_CONTROL_TOGGLE : KSPCORE_PART_CONTROL_FLOAT_RANGE;
+    out.value = c.value;
+    out.min_value = c.minValue;
+    out.max_value = c.maxValue;
+    out.step = c.step;
+    return true;
+}
+
+// AvailablePart.title, the header of the part window (UIPartActionWindow.cs:322)
+const char* GameHost::PartTitle(uint32_t partId) {
+    impl_->partTitle.clear();
+    if (Part* p = impl_->LoadedPart(partId); p != nullptr && p->partInfo != nullptr)
+        impl_->partTitle = KSP::Localization::Localizer::Format(p->partInfo->title);
+    return impl_->partTitle.c_str();
 }
 
 size_t GameHost::PartResources(uint32_t partId, kspcore_part_resource* out, size_t capacity) {

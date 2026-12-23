@@ -164,6 +164,7 @@ void BuildOrbits(HudState& h, const kspcore_snapshot_view& s) {
         NodeCaptions captions;
         OrbitLine o = Line(r, v.orbit(), centre, captions);
         o.vesselId = static_cast<int32_t>(v.persistentId);
+        o.vesselType = static_cast<int32_t>(v.vesselType);
         o.captionLine1 = OrbitRendererBase::vesselCaptionLine1(v.orbit());
         o.captionLine2 = OrbitRendererBase::vesselCaptionLine2(v.orbit());
         RendererState(h, o, v.orbit(), &v, nullptr, map);
@@ -444,7 +445,7 @@ void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
     for (uint32_t i = 0; i < s.event_count; ++i) {
         const kspcore_event& e = s.events[i];
         if (e.kind == KSPCORE_EVENT_SCREEN_MESSAGE && e.text != nullptr)
-            h.messages.PostScreenMessage(e.text, static_cast<float>(e.d[0]), e.a, now);
+            h.messages.PostScreenMessage(e.text, static_cast<float>(e.d[0]), e.a, now, e.b);
     }
     h.messages.Update(now);
     if (!flightScene || s.frame.frame_count == 0) return;
