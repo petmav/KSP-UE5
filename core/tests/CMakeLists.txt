@@ -778,6 +778,8 @@ set_tests_properties(capi.editor PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_RE
 add_test(NAME capi.editor_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp41/editor_reference.py check
          --mirror ${KSP_GAMEDATA_ROOT} --craft ${_editor_stock} --dump ${_editor_work}/dump.tsv --saves ${_editor_work}/ksp/saves/wp41a)
 set_tests_properties(capi.editor_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED editor_dump)
+# WP-49b: the clip map reader of ue5/Tools/extract_audio_map.py on synthetic type trees
+add_test(NAME tools.ue5_audio_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/../ue5/Tools/test_extract_audio_map.py)
 # WP-49b: the sound components against tools/wp49b/audio_reference.py (written from the C#) over one script; synthetic map
 add_executable(audio_trace audio/audio_trace.cpp)
 target_link_libraries(audio_trace PRIVATE kspcore)
