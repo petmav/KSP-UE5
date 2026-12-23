@@ -342,7 +342,10 @@ public:
     static Quaternionf LocalRotation(const Part& p);        // transform.localRotation: Inverse(parent.rotation) * rotation (native)
     static void SetLocalPosition(Part& p, const Vector3f& v);
     static void SetLocalRotation(Part& p, const Quaternionf& q);
-    static void SetRotation(Part& p, const Quaternionf& q);   // transform.rotation = q (Unity normalises on set)
+    static void SetPosition(Part& p, const Vector3f& v);      // transform.position = v; the parts below it follow (one Unity hierarchy)
+    static void SetRotation(Part& p, const Quaternionf& q);   // transform.rotation = q (Unity normalises on set); the parts below it follow
+    static void SetReferencePosition(Part& p, PartTransform& reference, const Vector3f& v);      // GetReferenceTransform().position = v
+    static void SetReferenceRotation(Part& p, PartTransform& reference, const Quaternionf& q);   // GetReferenceTransform().rotation = q
     static PartTransform& ReferenceTransform(Part& p);      // Part.GetReferenceTransform()
     static Vector3f ReferenceLocalPosition(Part& p, const PartTransform& reference);   // referenceTransform.localPosition
 

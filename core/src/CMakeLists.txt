@@ -323,6 +323,7 @@ add_library(kspcore STATIC
     editor/preflight_tests.cpp
     editor/editor_markers.cpp
     editor/editor_gizmos.cpp
+    editor/part_catalog.cpp
     save/game_persistence.cpp
     save/game_live.cpp
     save/quick_save_load.cpp
@@ -430,10 +431,16 @@ add_library(kspcore STATIC
     host/mission_host.cpp
     host/eva_host.cpp
     host/part_window.cpp
+    host/editor_pick.cpp
+    host/editor_host.cpp
+    host/editor_host_ui.cpp
+    host/editor_library.cpp
     host/part_model_host.cpp
     host/fx_host.cpp
+    host/scatter_stream.cpp
     host/settings.cpp
     capi/kspcore_model.cpp
+    capi/kspcore_editor.cpp
     capi/kspcore_test.cpp  # test C ABI (include/kspcore/kspcore_test.h): Jolt scenario hash, MXCSR probe
 )
 add_library(ksp::core ALIAS kspcore)

@@ -81,6 +81,14 @@ struct HullMassProps {
 };
 HullMassProps HullMassProperties(const std::vector<Vector3f>& points);
 
+// WP-41a: the faces of the same hull as planes (outward unit normal n, offset d: a point p is inside where n.p <= d for all of them), for ray tests
+// without a world (the editor's picking). Empty: no hull (fewer than 4 non-coplanar points, or more points than Jolt's hull holds).
+struct HullPlane {
+    Vector3f normal;
+    float distance = 0.0f;
+};
+std::vector<HullPlane> ConvexHullPlanes(const std::vector<Vector3f>& points);
+
 struct BodyDesc {
     ShapeDesc shape;
     MotionType motion = MotionType::Dynamic;       // Static bodies go to the Static layer, the others to Moving

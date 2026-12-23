@@ -698,7 +698,10 @@ ModuleServiceModule::~ModuleServiceModule() { GE::onVesselSwitching.Remove(this,
 
 // ModuleServiceModule.cs:72
 void ModuleServiceModule::OnStart(StartState state) {
-    // ModuleServiceModule.cs:181
+    // ModuleServiceModule.cs:180
+    if (BaseField* mesh = Fields()["showMesh"]; mesh != nullptr && mesh->uiControlEditor)
+        mesh->uiControlEditor->onFieldChanged = [this](BaseField&, const ModuleValue&) { OnFieldUpdated("showMesh"); };
+    // :181
     if (BaseField* cutaway = Fields()["openCutaway"]; cutaway != nullptr && cutaway->uiControlFlight)
         cutaway->uiControlFlight->onFieldChanged = [this](BaseField&, const ModuleValue&) { OnFieldUpdated("openCutaway"); };
     PartModule::OnStart(state);
@@ -1066,6 +1069,9 @@ void ModuleStructuralNodeToggle::Start() {
     if (!Get<std::string>("NodeMenuName").empty()) {
         if (BaseField* f = Fields()["showNodes"]) f->guiName = Get<std::string>("NodeMenuName");
     }
+    for (const char* name : {"showMesh", "showNodes"})  // :31, :32
+        if (BaseField* f = Fields()[name]; f != nullptr && f->uiControlEditor)
+            f->uiControlEditor->onFieldChanged = [this, name](BaseField&, const ModuleValue&) { OnFieldUpdated(name); };
     UpdateNodes();
 }
 

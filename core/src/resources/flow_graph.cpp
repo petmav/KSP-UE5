@@ -3,6 +3,7 @@
 #include "ksp/resources/flow_graph.hpp"
 
 #include <algorithm>
+#include <stdexcept>
 
 #include "ksp/modules/part_module.hpp"
 #include "ksp/parts/part.hpp"
@@ -319,6 +320,7 @@ bool SCCFlowGraphUCFinder::IsEntryPointRequest(Part* part, const std::function<v
         std::vector<const PartResourceDefinition*> consumedResources = dynamic_cast<IResourceConsumer*>(modules[i])->GetConsumedResources();
         for (size_t j = 0; j < consumedResources.size(); j++) {
             const PartResourceDefinition* d = consumedResources[j];
+            if (d == nullptr) throw std::runtime_error("NullReferenceException: a consumer names an unknown resource");  // as C#
             if (IsStackMode(AsFlowMode(d->resourceFlowMode()))) {
                 if (!requestCallback) return true;
                 requestCallback(d->id());

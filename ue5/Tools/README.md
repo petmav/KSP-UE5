@@ -35,6 +35,14 @@ ocean spheres, which core reads at run time; the file is not in the manifest. Wi
 harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_ocean_pqs.py --game <repo>\decompiled\KSP-dev --out ue5\GameAssets
 ```
 
+`extract_scatter.py` is run separately too (WP-UE-11d). It adds the meshes, materials and textures of the trees, grass, cacti and rocks of all
+13 bodies that have them, and `pqs/scatter.json` (body -> scatter name -> mesh and material file; sha256 and origin of each file). Not in the
+manifest. 56 files, 20 MB, 8 s. Files that are already there and equal are left alone. Without it no scatter is drawn.
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_scatter.py --game <repo>\decompiled\KSP-dev --out ue5\GameAssets
+```
+
 ## Output layout (what the shell reads)
 
 ```

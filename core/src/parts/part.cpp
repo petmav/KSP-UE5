@@ -2,6 +2,7 @@
 // Modules, copy semantics and events are in part_modules.cpp. Every function cites Part.cs:line (Assembly-CSharp) or the
 // file named in its comment. Float32 paths follow the Mono rule (ksp/dotnet/mono_float.hpp).
 #include "ksp/parts/part.hpp"
+#include "ksp/staging/stage_manager.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/fx/effects.hpp"
 #include "ksp/fx/fx_group.hpp"
@@ -500,14 +501,13 @@ bool Part::hasIndirectParent(const Part* tgtPart) const {
     return false;
 }
 
-// Part.cs:2521 (RefreshHighlighter, CycleAutoStrut, SetRemoveSymmetryVisibililty and StageManager.GenerateStagingSequence
-// are the UI / joint / staging packages')
+// Part.cs:2521 (RefreshHighlighter, CycleAutoStrut and SetRemoveSymmetryVisibililty are the UI / joint packages')
 void Part::onAttach(Part* parent_, bool first) {
-    (void)first;
     onPartAttach(parent_);
     OnEditorAttach();
     connected_ = true;
     for (size_t i = 0; i < children.size(); i++) children[i]->onAttach(this, false);
+    if (first) StageManager::GenerateStagingSequence(localRoot());
 }
 
 // Part.cs:2639 (ReleaseAutoStruts: the joint package's)
