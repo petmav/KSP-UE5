@@ -169,7 +169,13 @@ static void make_base(const char* craft, const char* asteroid_save) {
     for (i = 0; i < COPIES; ++i) copy_node(pad, kspcore_confignode_add_node(state, "VESSEL"), 1, copies[i].crew);
     for (i = 0; i < COPIES; ++i) {
         kspcore_confignode* v = kspcore_confignode_get_node(state, "VESSEL", i + 1);
+        kspcore_confignode* part;
         char text[64];
+        int k;
+        for (k = 0; (part = kspcore_confignode_get_node(v, "PART", k)) != NULL; ++k) {
+            put_number(part, "persistentId", 710000000.0 + 1000.0 * i + k);
+            put_number(part, "uid", 720000000.0 + 1000.0 * i + k);
+        }
         snprintf(text, sizeof text, "%u", copies[i].id);
         put(v, "persistentId", text);
         snprintf(text, sizeof text, "1200000000000000000000000%07u", copies[i].id);

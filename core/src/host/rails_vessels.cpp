@@ -14,6 +14,7 @@
 #include "ksp/core/unity_time.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
 #include "ksp/save/game.hpp"
+#include "ksp/save/save_environment.hpp"
 #include "ksp/science/science.hpp"
 #include "ksp/space_center/high_logic.hpp"
 #include "ksp/terrain/pqs.hpp"
@@ -114,6 +115,8 @@ void RailsVessels::Reread(Game& game) {
     if (!game.flightState) return;
     ConfigNode node("FLIGHTSTATE");
     game.flightState->Save(node);
+    // GamePersistence.LoadGame (GamePersistence.cs:228): without it every vessel would meet its own old id and get a new one
+    SaveEnvironment::Current().persistentIds.ClearpersistentIdDictionaries();
     game.flightState = std::make_shared<FlightState>(node, &game);
 }
 
