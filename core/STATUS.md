@@ -9311,7 +9311,8 @@ Gates (own runs; no capture of the game covers scatter):
 - Windows, fresh build (`run_tests.ps1 -Ci -Fresh`): 75/75. `kspcore_tests.exe --order-by=rand` with `-rs=11` and `-rs=27`: 1,236 cases, 0 failed.
 - After the merge of `origin/main` (#92), fresh build again: 76/76, the same parity hash, and `capi.kerbalx_orbit` ends on the hash recorded on
   `main`: `1d5bfde53474dab6` after 15,206 frames. With scatter off this branch changes no flight.
-- After the merges of #94 to #98 and then of #90, each a fresh build: 78/78 both times, with both random orders in it and the same two hashes.
+- After the merges of #94 to #98 and then of #90, each a fresh build: 78/78 both times and the same two hashes. With #99 as well, fresh build:
+  79/79, the same two hashes. (`unit.random_order.*` in ctest shuffles only the first 190 cases; the runs with `-rs` above are complete ones.)
 - Linux: only a syntax check in WSL here, the suite runs in CI.
 
 Cost of `kspcore_frame` in `capi.scatter`, scatter off / on, over several runs: plain 0.60-0.88 / 0.67-0.97 ms, wood 1.0-1.9 / 1.0-1.9 ms
