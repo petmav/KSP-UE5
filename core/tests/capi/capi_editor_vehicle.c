@@ -205,7 +205,10 @@ static void action_groups(void) {
     cmd(KSPCORE_CMD_EDITOR_ACTION_PART, (int)dish, 1, 0, 0, NULL);
     fprintf(out, "ids\tleg\t%u\tdish\t%u\n", leg, dish);
     dump_panel("two_selected", 0);
-    CHECK(first_of(leg, KSPCORE_ACTION_ITEM_ACTION, &module, action, sizeof action, 0));
+    for (i = 0;; ++i) { /* the leg's own extend / retract action (in Gear by default) */
+        CHECK(first_of(leg, KSPCORE_ACTION_ITEM_ACTION, &module, action, sizeof action, (int)i));
+        if (strcmp(action, "ActionToggle") == 0) break;
+    }
     fprintf(out, "added\tleg\t%d\t%s\n", module, action);
     cmd(KSPCORE_CMD_EDITOR_ACTION_ADD, (int)leg, module, 0, 0, action);
     CHECK(first_of(dish, KSPCORE_ACTION_ITEM_ACTION, &module2, action2, sizeof action2, 0));

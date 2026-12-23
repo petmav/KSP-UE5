@@ -139,11 +139,15 @@ def main():
     # ---- the ship: the view's parts are the craft's, in its order
     head, parts = dump.ship("stock")
     check(len(parts) == len(stock.parts), f"{len(parts)} parts, craft has {len(stock.parts)}", "ship")
+    # SaveUpgradePipeline/v1120_liquidEngine1_2.cs:20: the craft's old Mainsail comes in as the new part, whose modules are its own
+    upgraded = {i for i, n in enumerate(stock.names) if n == "liquidEngine1-2"}
+    for i in upgraded:
+        stock.names[i] = "liquidEngineMainsail.v2"
     for i, p in enumerate(parts):
         check(p["name"] == stock.names[i], f"part {i} is {p['name']}, craft {stock.names[i]}", "ship")
         check(p["sym"] == len(stock.sym[i]), f"part {i} symmetry", "ship")
     index = {p["id"]: i for i, p in enumerate(parts)}
-    saved = stock.actions()
+    saved = {k: v for k, v in stock.actions().items() if k[0] not in upgraded}
 
     def current(label_parts):
         return {p["id"]: i for i, p in enumerate(label_parts)}
@@ -162,12 +166,12 @@ def main():
                 check(r["groups"] == r["default"], f"{stock.ids[i]} {r['name']} not in the craft but not at its default", "actions")
         else:
             check(r["groups"] == r["default"], f"axis {r['name']} of {stock.ids[i]} (no AXISGROUPS in the craft)", "axes")
-    check(matched > 200, f"only {matched} actions of the craft found", "actions")
+    check(matched == len([k for k in saved if k in listed]) and matched > 100, f"only {matched} actions of the craft found", "actions")
     legs = [i for i, n in enumerate(stock.names) if n == "landingLeg1-2"]
     for i in legs:  # ModuleWheelDeployment.cs:764 [KSPAction(..., KSPActionGroup.Gear)]
         key = next(k for k in listed if k[0] == i and k[2] == "ActionToggle")
         check(listed[key]["default"] == 2, "the landing leg's default group is Gear", "actions")
-    truth = {k: v for k, v in saved.items() if k in listed}
+    truth = {k: saved.get(k, (r["default"], (0, 0, 0, 0))) for k, r in listed.items()}  # what the panel's columns work on
 
     # ---- the panel
     def panel(label):
@@ -210,7 +214,7 @@ def main():
 
     def used_of(selected, actions):
         u = 0
-        for (i, _, _), (g, _) in actions.items():
+        for (i, _, _), (g, _) in list(saved.items()) + list(actions.items()):
             if i in selected:
                 u |= g
         return u
@@ -221,7 +225,8 @@ def main():
         for i in selected:
             want.append((TITLE, i, -1, ""))
             want += [(ACT, i, m, n) for (j, m, n), (g, _) in actions.items() if j == i and not g & flag]
-            if any(actions[k][0] != listed[k]["default"] for k in actions if k[0] == i):
+            unlisted = any(v[0] for k, v in saved.items() if k[0] == i and k not in listed)  # ContainsNonDefaultActions sees those too
+            if unlisted or any(actions[k][0] != listed[k]["default"] for k in actions if k[0] == i):
                 want.append((RESET, i, -1, ""))
                 resets += 1
         if resets > 1:
@@ -240,7 +245,8 @@ def main():
 
     # ---- add to Custom01: the legs take it together, the dish alone
     added = {r[0]: (int(r[1]), r[2]) for r in dump.of("added")}
-    want = dict(saved)
+    want = {k: v for k, v in truth.items() if k[0] not in upgraded}
+    want.update(saved)
     for i in family:
         k = (i,) + added["leg"]
         want[k] = (want[k][0] | 0x80, want[k][1])
@@ -254,13 +260,13 @@ def main():
         got = c.actions()
         for k, v in want_actions.items():
             check(got.get(k) == v, f"{file}: {c.ids[k[0]]} {k[1]} {k[2]}: {got.get(k)} != {v}", "saved")
-        check(all(v == (listed[k]["default"], (0, 0, 0, 0)) for k, v in got.items() if k not in want_actions and k in listed),
+        check(all(v == (listed[k]["default"], (0, 0, 0, 0)) for k, v in got.items() if k not in want_actions and k in listed and k[0] not in upgraded),
               f"{file}: actions the old craft lacked are at their defaults", "saved")
         return c
 
     craft_is("added", "Gate Added", want)
     p = panel("added")
-    cur = {k: v for k, v in want.items() if k in listed}
+    cur = {k: want.get(k, truth[k]) for k in listed}
     column_matches("added", p, 0x80, 0, cur, index)
     check(any(r["kind"] == ACT for r in p["column"]), "the group shows what was added", "columns")
     selected_rows("added", p, [leg, dish], 0x80, cur, index)
