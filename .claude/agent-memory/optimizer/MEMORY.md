@@ -8,3 +8,5 @@
 - [Host seams unset](project_host_seams_unset.md) — hosted flight wrong but unit gates pass: look for hooks the host never sets; write test saves like CreateVesselNode
 - [Delayed calls, destroyed vessels](project_delayed_calls_and_destroyed.md) — queues no host plays, stale Vessel*, traps of edited test saves (clamps, ids)
 - [Effects blending](project_effects_display_blend.md) — particles drawn after the tone curve; game smoke is faint; pad cloud is ModuleSurfaceFX
+- [Sanitizer runs](project_sanitizer_runs.md) — ASan in WSL: rsync time stamps leave stale objects; ctest hides reports; costs
+- [Two-vessel scenes](project_two_vessel_scenes.md) — packed neighbours have no bodies; whose buttons work; named saves; is the carrier moving?
