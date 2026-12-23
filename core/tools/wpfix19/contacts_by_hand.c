@@ -58,10 +58,26 @@ static void new_game(void) {
     start_game(6, args, name);
 }
 
+/* where the load's root is over the device's: along the device's up axis, and beside it */
+static void place(int32_t device, int32_t load, double* over, double* beside) {
+    const kspcore_vessel_state *b = vessel(device), *p = vessel(load);
+    double up[3], d[3], x, y, z, w, all = 0.0;
+    int i;
+    *over = *beside = -99.0;
+    if (b == NULL || p == NULL) return;
+    x = b->root_rotation[0], y = b->root_rotation[1], z = b->root_rotation[2], w = b->root_rotation[3];
+    up[0] = 2.0 * (x * y - w * z), up[1] = 1.0 - 2.0 * (x * x + z * z), up[2] = 2.0 * (y * z + w * x);
+    for (*over = 0.0, i = 0; i < 3; ++i) d[i] = p->root_position[i] - b->root_position[i], *over += d[i] * up[i];
+    for (i = 0; i < 3; ++i) d[i] -= *over * up[i], all += d[i] * d[i];
+    *beside = sqrt(all);
+}
+
 static void device_case(const char* dir, const char* what, const char* device, const char* node_name, int port, int out, double height) {
     char craft[1024];
     int i, joined = -1;
     uint32_t before;
+    int32_t other = 0, load;
+    double over, beside;
     uint32_t button;
     snprintf(craft, sizeof craft, "%s/contacts.craft", dir);
     write_craft(craft, device, node_name, port, out, height);
@@ -75,11 +91,17 @@ static void device_case(const char* dir, const char* what, const char* device, c
     command(KSPCORE_CMD_PART_EVENT, (int)button, 0, 0.0, 0.0, "Decouple");
     frames(1);
     printf("| %-20s | %-24s | %u, %u | ", device, what, before, snap()->vessel_count);
+    for (i = 0; i < (int)snap()->vessel_count; ++i)
+        if (snap()->vessels[i].id != active()->id) other = snap()->vessels[i].id;
+    load = active()->id;
+    place(other, load, &over, &beside);
+    printf("%.2f, %.2f | ", over, beside);
     for (i = 0; i < 300 && joined < 0; ++i) {
         frames(1);
         if (snap()->vessel_count == before) joined = i;
     }
-    printf("%u | ", snap()->vessel_count);
+    place(other, load, &over, &beside);
+    printf("%u | %.2f, %.2f | ", snap()->vessel_count, over, beside);
     if (joined >= 0) printf("after %.2f s |\n", (double)joined * 0.02);
     else printf("no |\n");
 }
@@ -92,7 +114,7 @@ int main(int argc, char** argv) {
     }
     MAKE_DIR(argv[3]);
     game_args = argv;
-    printf("| device | state | vessels before, released | after 6 s | joined |\n|---|---|---|---|---|\n");
+    printf("| device | state | vessels before, released | load over, beside the device, m | vessels after 6 s | load over, beside | joined |\n|---|---|---|---|---|---|---|\n");
     device_case(argv[3], "arm in", "GrapplingDevice", "top", 0, 0, 2.0);
     device_case(argv[3], "arm out", "GrapplingDevice", "top", 0, 1, 2.0);
     device_case(argv[3], "arm in", "smallClaw", "top", 0, 0, 1.2);
