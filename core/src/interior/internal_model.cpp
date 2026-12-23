@@ -12,6 +12,8 @@
 #include "ksp/unity/quaternion_native.hpp"
 #include "ksp/core/log.hpp"
 
+namespace KSPLoc = ksp::KSP::Localization;
+
 namespace ksp::interior {
 
 // ---- the transform tree ------------------------------------------------------------------------------------------------------

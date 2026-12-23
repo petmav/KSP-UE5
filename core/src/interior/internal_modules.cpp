@@ -25,6 +25,8 @@
 #include "ksp/vessel/action_group_list.hpp"
 #include "ksp/vessel/vessel.hpp"
 
+namespace KSPLoc = ksp::KSP::Localization;
+
 namespace ksp::interior {
 
 namespace {
@@ -501,8 +503,10 @@ class ButtonLight : public InternalModule {
         if (buttonObject == nullptr) buttonObject = prop->FindModelTransform(buttonName);
         if (!lightsFound) {
             lightsFound = true;
-            lights = prop->FindModelComponents(kLight);
-            if (lights.empty() && !prop->hasModelData && !model().hasModelData) lights = {prop->FindModelComponent(lightName, kLight)};
+            // Without the .mu the model's lights are unknown; a stand-in of the configured name takes their place (the other
+            // stand-ins of this prop are not lights)
+            const bool data = prop->hasModel ? prop->hasModelData : model().hasModelData;
+            lights = data ? prop->FindModelComponents(kLight) : std::vector<Node*>{prop->FindModelComponent(lightName, kLight)};
             for (const Node* n : lights) Light(*n, lightsOn, -1.0f);
         }
         if (buttonObject != nullptr) {

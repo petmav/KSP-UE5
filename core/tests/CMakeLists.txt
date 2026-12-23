@@ -727,6 +727,12 @@ ksp_golden_gate(capture.thermal_step thermal_step GOLDEN ${KSP_CAPTURES2_DIR}/th
 #                           (ispVac, ispASL, ispActual, thrustVac, thrustASL, thrustActual, requiresAir, propellants, part, part_index,
 #                           key columns) are ModuleEngines outputs. No row is filtered.
 ksp_golden_gate(golden.engine_thrust engine_thrust)
+
+# WP-34a: the cockpit interiors (loading, seats, instruments, nav ball, interior camera) against tools/wp34a/interior_reference.py, the
+# cfg files and the decompiled C# computed in Python (tests/data/wp34a_interior.json). Managed float columns 0 ULP; the q* columns
+# (Unity's native quaternion functions, computed in double on the Python side) and the camera position: tests/data/wp34a_tolerances.json
+ksp_golden_gate(golden.wp34a_interior wp34a_interior GOLDEN ${CMAKE_CURRENT_SOURCE_DIR}/data/wp34a_interior.json
+                TOL ${CMAKE_CURRENT_SOURCE_DIR}/data/wp34a_tolerances.json)
 ksp_golden_gate(capture.engine_deltav engine_deltav GOLDEN ${KSP_CAPTURES2_DIR}/deltav_readout.json DROP_HEX
                 TOL ${KSP_CAPTURE_TOL} TABLES engines DROP_COLUMNS "engines:startBurnStage")
 # WP-17 delta-v calculation (VesselDeltaV / DeltaVStageInfo / DeltaVEngineInfo / DeltaVPartInfo; see ds_deltav_stages.cpp).
