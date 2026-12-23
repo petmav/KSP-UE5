@@ -7,7 +7,8 @@
 
 /**
  * The input device (WP-UE-08, ue5/DESIGN.md 5.1, decision D12): the shell reports raw device state, KSP's own bindings in core decide
- * what a key does. It collects Unreal's key and mouse events (as a Slate input pre-processor: before any widget, never consuming) and
+ * what a key does. It collects Unreal's key and mouse events (as a Slate input pre-processor: before any widget, consuming only
+ * the debug window's own two presses) and
  * hands core one frame of UnityEngine.Input-shaped state: keys that went down, keys that went up, keys held, mouse position, delta,
  * buttons and wheel.
  *
@@ -41,8 +42,25 @@ public:
 	/** Every KeyCode value some Unreal key maps to. */
 	static TSet<int32> MappedKeyCodes();
 
+	// ---- the debug window (WP-UE-58) ----
+	/**
+	 * Whether a text field of the shell has the keyboard. While it answers true no key of the keyboard reaches core: presses are not taken and
+	 * what was held is released. Mouse and gamepad are not affected. Asked at every key press, so there is no frame of delay.
+	 */
+	TFunction<bool()> KeyboardCaptured;
+	/** True while the pointer is over a widget this object does not know of (added to the frame's UI hover lock). */
+	TFunction<bool()> ExtraUiHover;
+	/**
+	 * Alt+F12 presses since the previous call (DebugScreenSpawner.cs:47: F12 with the modifier key held). The F12 itself does not reach core,
+	 * and the toggle also works while a text field has the keyboard.
+	 */
+	int32 TakeDebugToggles() { const int32 Out = DebugToggles; DebugToggles = 0; return Out; }
+	/** Escape presses while a text field had the keyboard since the previous call. */
+	int32 TakeDebugEscapes() { const int32 Out = DebugEscapes; DebugEscapes = 0; return Out; }
+
 	// ---- raw events (the Slate handlers below call these; tests inject through them) ----
-	void KeyDown(const FKey& Key);
+	/** True when the press was the debug window's (Alt+F12, or Escape in a text field) and Slate should not pass it on. */
+	bool KeyDown(const FKey& Key);
 	void KeyUp(const FKey& Key);
 	/** Cursor movement in pixels, Unreal's sense (y down). */
 	void MouseMoved(const FVector2D& Delta);
@@ -69,6 +87,14 @@ public:
 	virtual const TCHAR* GetDebugName() const override { return TEXT("KspInputDevice"); }
 
 private:
+	bool IsCaptured() const { return KeyboardCaptured && KeyboardCaptured(); }
+	/** Releases the held keyboard keys (not mouse buttons or gamepad). */
+	void ReleaseKeyboard();
+
+	int32 DebugToggles = 0;
+	int32 DebugEscapes = 0;
+	/** Alt as Slate reported it, tracked whether or not the press reaches core. */
+	bool bLeftAlt = false, bRightAlt = false;
 	/** In event order; a key is in Held from its down event to its up event. */
 	TArray<int32> Down;
 	TArray<int32> Up;
