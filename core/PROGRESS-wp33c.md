@@ -4,5 +4,6 @@
 - [x] 2. Ladder pointer of a kerbal when the part is destroyed in flight (`Part::onDestroyed`, `KerbalEVA::PartDestroyed`). Not fixed on wpfix16 or wpfix14.
 - [x] 3. Overlap count of a ground part's ghost (`InventoryHost::Overlaps`, `PhysicsWorld::OverlapShapeShapes`).
 - [ ] 4. Building with the mouse: not done. See STATUS "WP-33c".
-- [ ] 5. Hosted repair test: written (`capi.inventory_full`), not yet run.
-- [ ] Build, tests, red-before run of the ladder test, 20 runs of the new flights, combo.sh, STATUS, PR.
+- [x] 5. Hosted repair test: `capi.inventory_full`, 68 records, 0 differences.
+- [x] Ladder case red without the fix; new flights and unit cases 20 of 20.
+- [ ] combo.sh, hashes, push, PR.

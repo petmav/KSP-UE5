@@ -11085,3 +11085,51 @@ turns more than 10 degrees" is), and the repair checks (no test drives a broken 
 - Ground placement has no overlap test (`currentCollisionCount` unset); part bounds come from the colliders, not the renderers.
 - `KerbalInventoryScenario` is not registered (scenario games only).
 - Nothing was run with the game copy or in Unreal (on hold).
+
+
+## WP-33c: what WP-33b left open (core)
+
+Built on int13 (463fbf5b). No new C ABI (command numbers 250 to 279 are still unused); no Unreal code.
+
+### Done
+
+- **A held part finds a slot** (`InventoryHost::ReturnHeld`). Order: KSP's `ReturnHeldPart` (UIPartActionControllerInventory.cs:420); the slot it was
+  picked from, or a free one of that container (a stack of its kind counts); the swaps undone one at a time until that works; else any container with room,
+  those inside their limits first. `kspcore_editor_save` and `kspcore_editor_launch` now return the part first, as the quicksave and the game save did.
+- **A kerbal forgets a destroyed ladder part** (`Part::onDestroyed`, `KerbalEVA::PartDestroyed`): its ladder part, ladder and airlock triggers. Before,
+  the pointer dangled when the ladder's vessel was destroyed in flight. wpfix16 and wpfix14 do not do this (wpfix14 guards `OnDestroy` only).
+- **Overlap of a ground part's ghost** (`InventoryHost::Overlaps`, `PhysicsWorld::OverlapShapeShapes`): the ghost's collider shapes against every solid
+  collider but the carrying kerbal's, and against other parts' trigger volumes. A ghost that meets anything cannot be put down.
+- **Repair buttons, hosted** (`capi.inventory_full`): leg (wheel damage) and repack, by a pilot, an engineer without kits and the same engineer with
+  kits. Kerbal X's kerbal hangs out of reach of the chute and the legs, so the test edits its quicksave: one leg and the chute are moved beside the
+  kerbal, set damaged and cut, and `EnableKerbalExperience` is turned on (a sandbox game asks no trait of anyone).
+
+### Gates
+
+| Gate | What | Result |
+|---|---|---|
+| `capi.inventory_full` (`core/tools/wp33c/check_full.py`) | 68 records in 3 runs: slots, amounts, calls, placement, repair buttons | 0 differences; 20 of 20 repeats |
+| unit cases `*WP-33c*` | ladder forgotten, shape overlap | 2 of 2 cases; 20 of 20 repeats |
+| red before | ladder case with `Part::onDestroyed` not set | 4 of 8 assertions fail |
+
+The records are exact strings and counts; no floating-point table. The flight uses made-up box models for the lamp and the parachute (the mirror's
+`.mu` files are empty), written into the work folder by the check script; it says nothing about the real colliders. Item 1 has no red-before run.
+
+### Deviations from KSP
+
+- KSP leaves a part on the cursor after a swap with no free slot, and a save then lacks it. Here the swap is undone, or the part goes to another container.
+- A part taken from the editor's list and swapped into a slot is dropped when the swap is undone (it never was in an inventory).
+- The overlap test does not apply Unity's layer collision matrix.
+
+Kept as KSP has it, though it loses parts: putting a ground part down from a stack clears the whole slot (`ClearPartAtSlot` removes the stored
+entry), so the rest of the stack is gone. Worth a decision.
+
+### Not done
+
+- **Building with the mouse** (item 4). The ported `EVAConstructionModeEditor` only names `part:OnAttachFlight` / `part:OnDetachFlight` as effects:
+  Part.OnAttachFlight / OnDetachFlight (the part entering and leaving a flying vessel's tree) are not in the port, so a host cannot attach or detach a
+  part. That port, the physics bubble's rebinding, the hooks listed under WP-33b and the mouse-ray ABI are a package of their own.
+- No hosted test of the wheel repair on a rover wheel: the leg's `ModuleWheelDamage` is the same code. `ModuleDeployablePart`'s repair (panels) has
+  no hosted test either.
+- A held part whose container is destroyed while every other slot is taken stays on the cursor (`NO_SLOT`); KSP loses it too.
+- Nothing was run with the game copy or in Unreal (on hold).
