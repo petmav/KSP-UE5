@@ -438,7 +438,7 @@ FlightSources& Sources() {
     return sources;
 }
 
-void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
+void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene, bool trackingStation) {
     HudState& h = State();
     const float now = InputEnvironment::realtimeSinceStartup;
     bool loaded = false;
@@ -452,8 +452,11 @@ void HostSnapshot(const kspcore_snapshot_view& s, bool flightScene) {
             h.messages.PostScreenMessage(e.text, static_cast<float>(e.d[0]), e.a, now, e.b);
     }
     h.messages.Update(now);
+    // WP-44c: our tracking station shows the orbit lines of every vessel and body, as the open map does, and nothing else of the HUD
     if (!flightScene) {
+        h.orbits.clear();
         BuildStaging(h);  // the editor's stack (WP-41a); no StageManager in the other scenes: an invalid view
+        if (trackingStation && s.frame.frame_count != 0) BuildOrbits(h, s);
         return;
     }
     if (s.frame.frame_count == 0) return;

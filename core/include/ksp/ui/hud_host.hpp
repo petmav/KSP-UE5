@@ -111,7 +111,7 @@ struct HudState {
 };
 
 const HudState& Hud();
-void HostSnapshot(const kspcore_snapshot_view& snapshot, bool flightScene);
+void HostSnapshot(const kspcore_snapshot_view& snapshot, bool flightScene, bool trackingStation = false);
 void HostCommand(int kind, int i0);
 // the flight scene's objects are going away (the target vessel's conic solver)
 void ReleaseFlightUi();
