@@ -473,6 +473,13 @@ set(_moving_work ${CMAKE_CURRENT_BINARY_DIR}/capi_moving_colliders_work)
 add_test(NAME capi.moving_colliders
          COMMAND capi_moving_colliders ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_moving_work} ${_moving_work}/ksp/saves -)
 set_tests_properties(capi.moving_colliders PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_executable(capi_retracted_ladder capi/capi_retracted_ladder.c)
+target_include_directories(capi_retracted_ladder PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_retracted_ladder PRIVATE kspcore)
+set(_ladder_work ${CMAKE_CURRENT_BINARY_DIR}/capi_retracted_ladder_work)
+add_test(NAME capi.retracted_ladder
+         COMMAND capi_retracted_ladder ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_ladder_work} ${_ladder_work}/ksp/saves - ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b)
+set_tests_properties(capi.retracted_ladder PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-32b: a kerbal leaves the ship, climbs, walks, flies its jetpack and boards again. SYNTHETIC prefab data (tests/data/wp32b, made by
 # tools/wp32b/make_test_data.py); the expected numbers are tools/wp32b/reference.py's
 add_executable(capi_eva capi/capi_eva.c)

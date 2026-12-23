@@ -15,14 +15,7 @@
  *   capi_moving_colliders <game_root> <data_dir> <work dir> <saves_dir> <unused>
  */
 #include "capi_followups_common.h"
-
-#ifdef _WIN32
-#include <direct.h>
-#define MAKE_DIR(p) _mkdir(p)
-#else
-#include <sys/stat.h>
-#define MAKE_DIR(p) mkdir(p, 0777)
-#endif
+#include "capi_mu_writer.h"
 
 /* ---- the model, part space, metres ------------------------------------------------------------------------------------------------ */
 
@@ -34,57 +27,20 @@
 #define OPEN_ANGLE 1.0471975511965976 /* 60 degrees */
 #define CLIP_SECONDS 2.0
 
-static FILE* mu;
-static void i32(int v) { CHECK(fwrite(&v, 4, 1, mu) == 1); }
-static void f32(double v) {
-    const float f = (float)v;
-    CHECK(fwrite(&f, 4, 1, mu) == 1);
-}
-static void flag(int v) {
-    const unsigned char b = v != 0;
-    CHECK(fwrite(&b, 1, 1, mu) == 1);
-}
-static void str(const char* s) { /* .NET BinaryWriter: the length below 128 is one byte */
-    const unsigned char n = (unsigned char)strlen(s);
-    CHECK(strlen(s) < 128 && fwrite(&n, 1, 1, mu) == 1 && (n == 0 || fwrite(s, 1, n, mu) == n));
-}
-static void vec(double x, double y, double z) { f32(x), f32(y), f32(z); }
-static void node(const char* name, double x, double y, double z) { /* PartReader.cs:205: name, local position, rotation, scale */
-    str(name);
-    vec(x, y, z);
-    f32(0.0), f32(0.0), f32(0.0), f32(1.0);
-    vec(1.0, 1.0, 1.0);
-}
-/* the entry numbers are PartToolsLib.EntryType's (ksp/parts/mu_model.hpp) */
-static void box(double sx, double sy, double sz, double x, double y, double z) {
-    i32(28), flag(0), vec(sx, sy, sz), vec(x, y, z);
-}
-static void curve(const char* property, double at0, double at1) { /* PartReader.cs:830: a straight line */
-    const double slope = (at1 - at0) / CLIP_SECONDS;
-    str("hinge"), str(property);
-    i32(0), i32(8), i32(8), i32(2);
-    f32(0.0), f32(at0), f32(slope), f32(slope), i32(0);
-    f32(CLIP_SECONDS), f32(at1), f32(slope), f32(slope), i32(0);
-}
-
 static void write_model(const char* path) {
     int i, k;
     CHECK((mu = fopen(path, "wb")) != NULL);
     i32(76543), i32(5), str("kspcore moving collider test");
     node("bay", 0.0, 0.0, 0.0);
-    i32(2); /* Animation: one clip */
-    i32(1), str("ServiceBayDoors");
-    for (i = 0; i < 6; ++i) f32(0.0);
-    i32(0);
-    i32(4);
-    curve("m_LocalRotation.x", 0.0, 0.0);
-    curve("m_LocalRotation.y", 0.0, 0.0);
-    curve("m_LocalRotation.z", 0.0, -sin(0.5 * OPEN_ANGLE));
-    curve("m_LocalRotation.w", 1.0, cos(0.5 * OPEN_ANGLE));
-    str(""), flag(0);
+    clip("ServiceBayDoors", 4);
+    curve("hinge", "m_LocalRotation.x", CLIP_SECONDS, 0.0, 0.0);
+    curve("hinge", "m_LocalRotation.y", CLIP_SECONDS, 0.0, 0.0);
+    curve("hinge", "m_LocalRotation.z", CLIP_SECONDS, 0.0, -sin(0.5 * OPEN_ANGLE));
+    curve("hinge", "m_LocalRotation.w", CLIP_SECONDS, 1.0, cos(0.5 * OPEN_ANGLE));
+    clip_end();
     box(4.0, 0.2, 4.0, 0.0, 0.1, 0.0);      /* the base: 0 .. 0.2 */
     box(0.4, 2.6, 1.0, HINGE_X - 0.3, 1.5, 0.0); /* the tower */
-    i32(0); /* ChildTransformStart */
+    child();
     node("hinge", HINGE_X, HINGE_Y, 0.0);
     i32(25), flag(0), flag(1); /* MeshCollider2: a box of eight corners */
     i32(13), i32(8), i32(0);
@@ -96,7 +52,7 @@ static void write_model(const char* path) {
         for (k = 0; k < 36; ++k) i32(faces[k]);
     }
     i32(22); /* MeshEnd */
-    i32(1);  /* ChildTransformEnd */
+    child_end();
     fclose(mu);
 }
 
@@ -119,13 +75,6 @@ static void write_model_folder(const char* dir) {
 #define PROBE_X 0.2
 #define PROBE_HALF 0.19 /* the probe core's drag cube box: about 0.37 m high */
 #define PROBE_Y (SHELF_TOP + PROBE_HALF + 0.05)
-
-static void craft_part(FILE* f, const char* id, double x, double y, int stage, const char* links, const char* modules) {
-    fprintf(f, "PART\n{\n\tpart = %s\n\tpartName = Part\n\tpos = %.9g,%.9g,0\n\tattPos = 0,0,0\n\tattPos0 = %.9g,%.9g,0\n\trot = 0,0,0,1\n\tattRot = 0,0,0,1\n"
-               "\tattRot0 = 0,0,0,1\n\tmir = 1,1,1\n\tsymMethod = Radial\n\tistg = %d\n\tdstg = 0\n\tsidx = 0\n\tsqor = %d\n\tsepI = 0\n\tattm = 0\n\tmodCost = 0\n"
-               "\tmodMass = 0\n\tmodSize = 0,0,0\n%s%s}\n",
-            id, x, y, x, y, stage, stage, links, modules);
-}
 
 static void write_craft(const char* path, int open) {
     char bay[256];
