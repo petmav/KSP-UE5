@@ -9946,3 +9946,6 @@ scene is not done. The station registers the career modules only while it runs.
 - "Next event" knows manoeuvre nodes and apsides, not changes of sphere of influence.
 - No recovery summary (what was recovered, part by part); only the new totals in the save.
 - Manoeuvre nodes are shown (time and size), not edited; no context menu on the map.
+
+Suite (fresh build, main `15d0d4f4` merged): ctest 84/84; unit tests 1239 cases pass with `-rs=11` and `-rs=27`; the parity hash of
+`capi.flight_slice_twin` is still `2c4ae66445a41c81`.

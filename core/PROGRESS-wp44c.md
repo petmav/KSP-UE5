@@ -7,4 +7,4 @@
 - [x] ctest capi.tracking_station + capi.tracking_station_reference (tools/wp44c/)
 - [x] fix found on the way: a flight's save dropped career SCENARIO data (modules/scenario_runner.cpp CarryOver)
 - [x] STATUS.md, README, progress.csv
-- [ ] full checklist; PR
+- [x] merged main 15d0d4f4; full checklist passed; PR
