@@ -327,6 +327,11 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 bool SKspEditorUi::Press(FName Name)
 {
 	const TSharedPtr<SWidget> Widget = Controls.FindRef(Name);
+	if (Widget && Name == "symmetry")
+	{
+		StaticCastSharedPtr<SKspTripleButton>(Widget)->OnButton(0);
+		return true;
+	}
 	if (!Widget || !Widget->IsEnabled() || Widget->GetType() != FName("SButton"))
 	{
 		return false;
