@@ -10351,10 +10351,10 @@ with the expansions, which the GameData mirror does not have.
 
 ### Verification
 
-Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `d1b91acd` merged; the tree of commit "capi.eva: room for a 24 m ladder in the climb"
+Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `6128e5c8` merged; the tree of the merge commit `e946580c`
 (after it only documents changed):
 
-- fresh suite: 90 tests, 89 passed, 0 failed, 1 skipped (`capi.eva_real`)
+- fresh suite: 93 tests, 92 passed, 0 failed, 1 skipped (`capi.eva_real`)
 - unit binary, `--order-by=rand -rs=11` and `-rs=27`: 1,246 cases, 1,774,495 assertions each, no failure
 - STATE_HASH `2c4ae66445a41c81` (`capi.flight_slice_twin`) and `1d5bfde53474dab6` (`capi.kerbalx_orbit`), both unchanged
 - WSL: `g++ -std=c++20 -fsyntax-only` over the 11 changed `.cpp` files and `gcc -std=c11 -Wall -Wextra` over `capi_eva.c`: no error
@@ -10465,3 +10465,109 @@ Deferred (not hosted before this package either):
 - The CommNet science curve and signal bonus (the dialog shows +0%), the biome map attribute.
 - The end-of-flight save of `FlightLogger.cs` and the save after a building's demolition; `RnDOperational` is not set.
 - No Unreal dialog: not run, Unreal is on hold.
+
+## WP-58a: debug console and Alt+F12 cheats, core side (branch `wp58a`)
+
+`include/kspcore/kspcore_debug.h` (additions only, `KSPCORE_ABI_VERSION` stays 2): one line in, a status and a text out
+(`kspcore_console_execute`), the command list with help (`kspcore_console_commands`), the switches as bits (`kspcore_cheats`). The
+work is in `src/host/debug_host.cpp`; `game_host.cpp` has a few calls. A leading "/" is optional.
+
+- Stock commands of `ConsoleCommands.cs` with their help texts and messages: help, time, comment, info, stacktrace (the log it reads
+  is not ported: "unavailable"), vessels, switch, waypoint, ksc, funds, science, reputation, rendezvous, targetv, b4d455,
+  settingsload, settingssave.
+- Alt+F12 screens as commands of our own syntax: cheat, setorbit, setrendezvous, setposition, easeoff, hackgravity, addfunds,
+  addscience, addreputation, maxtech, maxfacilities, maxxp, maxprogress, earlyprogress, fixparts.
+- Read only: vesselmass, flightinfo, deltav, thermal, aero.
+
+**Behaviour change with every cheat off.** `Part`'s temperature, pressure and g limits (`Part.cs:4194-4265`) were not ported; they
+are now, because `IgnoreMaxTemperature` and `NoCrashDamage` switch them off. A part over its temperature limit explodes, and with the
+difficulty options "part pressure limits" / "g-force limits" on, over pressure or g too. It is its own commit, so it can be reverted.
+`Part.cs:3815` (unbreakable joints) is wired. Every other reader of `CheatOptions` that has a ported counterpart already asked.
+
+As in KSP, "no crash damage" does not cover a splashdown (`PartBuoyancy.cs:480` does not ask it).
+
+`/setorbit` refuses an orbit below 1.025 x `CelestialUtilities.GetMinimumOrbitalDistance` (what `CelestialBody.Start` stores). The
+host does not install its highest-peak figure, so on airless bodies with high terrain the limit is a little lower than KSP's
+(Mun: 205 km for 210 km).
+
+Deviations from KSP: the command syntax of the Alt+F12 functions is ours (KSP has buttons); "/" is optional.
+
+Not done:
+
+- Career cheats answer "not available" in flight: on main the career scenario modules live in the space center and tracking station
+  only (branch `wp46b` brings them into flight). `waypoint` / `ksc` answer the same where the custom waypoint scenario does not exist.
+- No code to wire, the reader is not ported: `ModuleRobotArmScanner.cs:529`, `ModuleComet.cs:499` (fragmentation),
+  `Vessel.cs:2474` (`PauseOnVesselUnpack`, an editor break). `BiomesVisible` and `MiddleMouseClickSetPosition` are the shell's.
+- Not ported: the physics screens' sliders and drag / thermal editing, the database, contract, kerbal, spawner, object thrower and
+  comet screens.
+- For the Unreal shell (not run: Unreal is on hold): a console that calls `kspcore_console_execute`, the biome overlay, the middle
+  click set position.
+
+Gate (Windows MSVC, `core/build` deleted first, built without debug files):
+
+| check | result |
+|---|---|
+| `ctest` | 87 of 87 |
+| unit binary, `--order-by=rand -rs=11` and `-rs=27` | 1,243 cases / 1,774,435 assertions each, all pass |
+| parity hash of `capi.flight_slice_twin` | unchanged, `2c4ae66445a41c81` |
+| part limits against `tools/wp58a/part_limits_reference.py` (from `Part.cs`) | 600 rows, 103 explode, 0 mismatches |
+| joints under a 10 MN load, cheat off / on | 60 breaks / 0 |
+| set orbit, Kerbin and Mun, against a two-body solution | 8 positions, max relative 4.2e-9 (the Mun's world axes turn with it) |
+| `/rendezvous` 200 m, `/setrendezvous` 120 m | 200.000 m, 120.000 m |
+| `/setposition` 20,000 m over the sea | lat / lon within 2e-4 deg, height 19,999.98 m |
+| `/hackgravity 0.5` | fall over 1 s: -9.1331 and -4.5615 m/s; difference 4.572, g/2 = 4.594 |
+| `/vesselmass` against the part cfgs | 153 parts, 218.1000 t, shown 218.1 |
+| no crash damage + unbreakable joints, fall of 300 m onto land | 9 of 9 parts; both off, 600 m: none left |
+| career cheats through save, main menu, load | funds 501,000, science 2,400, reputation 150, 63 tech nodes, facility level 1, 4 crew with `Training5` |
+| `pr_review.py`, WSL `g++ -fsyntax-only` over the changed files | 0 failing checks, clean |
+
+Test data: `core/tests/data/wp58a_part_limits.csv`, written by `core/tools/wp58a/part_limits_reference.py` (sha256
+`40f3142b268299020cbaf98a83dc45da0730e11c5a88a40ac2be5f30ad72374c`). The career part of `capi.debug` uses synthetic facility
+costs, reputation curves and crew names (the game data does not hold them). `/deltav`, `/thermal`, `/aero`, `/flightinfo`,
+`/fixparts`, `/waypoint`, `/ksc`, `/maxprogress` and the other stock commands are run but their figures are not checked against a
+reference.
+
+## WP-34a: cockpit interiors (IVA), core half (branch `wp34a`)
+
+Ported: the PROP / INTERNAL prefabs and a part's `INTERNAL` node (`InternalModel.cs`, `InternalProp.cs`, `InternalModule.cs`, the loader's half of `PartLoader.cs`), seating (`InternalSeat.cs`, `Part.cs` crew add / remove / at-seat, `Vessel.SpawnCrew` / `DespawnCrew`), every `Internal*` instrument a stock config names, `InternalButton.cs`, `InternalCamera.cs` and the IVA half of `CameraManager.cs`. C ABI: `include/kspcore/kspcore_interior.h` (commands 230-237). Nothing is built and nothing runs until the shell or the camera key asks.
+
+### Gate golden.wp34a_interior
+
+Reference: `tools/wp34a/interior_reference.py`, written from the cfg files and the C#; inputs `tests/data/wp34a_scenario.txt` (from `tools/wp34a/scenario.py`, no game data). Golden `tests/data/wp34a_interior.json`. Premise on both sides: the mirror's `.mu` files are empty, so every transform a module names exists under its prop at the identity pose.
+
+| table | rows | result |
+|---|---|---|
+| counts, parts | 2, 16 | exact |
+| spaces, meshes, props | 21, 573, 684 | float32 0 ULP; mesh q* max abs 4.4e-8 (tolerance 2e-6) |
+| seats, colliders | 72, 129 | exact |
+| assign (seating cases), state (throttle, speed mode) | 19, 336 | exact |
+| outputs (positions, lamps, lights, text) | 6315 | exact |
+| hands (dial and lever rotations) | 2000 | angle 0 ULP; q* max abs 2.2e-5 (tolerance 4e-5) |
+| nav (nav ball markers) | 189 | q* max abs 2.2e-6 (tolerance 4e-6) |
+| camin, camera | 2, 16 | pitch / rot / zoom / FoV 0 ULP; position and q* max abs 5.6e-8 (tolerance 2e-6) |
+
+Tolerances (`tests/data/wp34a_tolerances.json`; nothing under `harness/compare/` changed): the q* columns are Unity native quaternion functions, float32 in core and double in the reference. Hands: the altimeter turns up to 36000 degrees and the native half angle is float32 (spacing 3e-5 at 314 rad). Nav: the test orbit velocity lies almost along the radius, so `ProjectOnPlane` cancels in float32. The reference's degenerate `LookRotation` (empty target direction) returns identity, an assumption about Unity shared with core's `quaternion_native.cpp`.
+
+Also: `tests/capi/capi_interior.c` (`capi.interior`: Kerbal X on the pad through the C ABI), `tests/test_interior.cpp` (tap and double-tap windows, kerbal / camera-point / flight switching, removal of a kerbal).
+
+Run on this branch with `origin/main` (WP-49b) merged, fresh build: 90 of 90 ctests; unit binary in random order (`-rs=11`, `-rs=27`) 1243 of 1243 cases; `capi.flight_slice_twin` parity hash unchanged, `2c4ae66445a41c81`.
+
+### Named gaps
+
+- No `.mu` in the repository (54 prop and space models are empty placeholders): transform names, poses of seats / cameras / hands inside a model, which renderers and lights exist, animation clips. With a real GameData root core reads the files (`ksp::mu`); that path is compiled but has run on no real model: **not run, needs the game copy**.
+- The InternalSpace camera's serialized field of view and `InternalCamera` limits are not extracted (C# initializers and Unity's 60 degrees are used). The IVA kerbal prefab's `eyeInitialPos` and scale are not extracted (zero and one; `KSPCORE_CMD_IVA_EYE` sets the eye).
+- Not ported: `KerbalSeat.cs` (the external command seat, no interior), `IVACamera.cs` (no caller found), `InternalSpaceOverlay.cs`, the nav ball's `NavWaypoint` marker (stays hidden), TrackIR / SpaceNavigator / CameraFX in the interior camera, `PropTools.cs` (editor tooling), portraits, expressions, suits, astronaut complex.
+- No stock interior module switches action groups; only the indicator panel reads them. There is no G meter module (the nav ball prop's gauge is texture only).
+
+### Deviations from KSP
+
+- Interiors are built on the first request, not when a vessel goes off rails (a vessel nobody looks into costs nothing).
+- The interior root's pose is computed in the vessel frame directly (the `InternalSpace` round trip is left out).
+- The nav ball reads the active vessel's maneuver solver every frame; KSP's copy is set only by `onVesselChange`.
+- Without model data the button light takes one stand-in light of its `lightName`.
+- The indicator panel's Stage lamp stays off when a host has no `StageManager`.
+
+Data files (sha256 of the LF content):
+
+- `tests/data/wp34a_interior.json`: written by `tools/wp34a/interior_reference.py` from `testdata/GameData-mirror/GameData`; `03a42398fa901de11e9d604ea5afb56b64c1da3400f627723e84926d54910b4b`
+- `tests/data/wp34a_scenario.txt`: written by `tools/wp34a/scenario.py` (synthetic inputs); `5209117ec0eb2dfabc894b24cd6067e3577a106a505f4ab9f2c4a62cf46e955b`

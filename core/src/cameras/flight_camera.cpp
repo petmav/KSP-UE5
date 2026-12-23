@@ -833,11 +833,15 @@ void CameraManager::Update() {
 void CameraManager::NextCameraMode() {
     switch (currentCameraMode) {
         case CameraMode::Flight:
-            // HighLogic.CurrentGame.Parameters.Flight.CanIVA: SetCameraIVA() is WP-34's (no IVA kerbal: it returns false), so SetCameraFlight()
-            SetCameraFlight();
+            // :89 SetCameraIVA() returns false without an IVA kerbal, so SetCameraFlight()
+            if (env.canIVA && !env.canIVA()) break;
+            if (!env.setCameraIVA || !env.setCameraIVA()) SetCameraFlight();
             break;
         case CameraMode::IVA:
             SetCameraFlight();
+            break;
+        case CameraMode::Internal:  // :103
+            if (env.setCameraIVA) env.setCameraIVA();
             break;
         default:
             break;
@@ -847,19 +851,25 @@ void CameraManager::NextCameraMode() {
 // CameraManager.cs:124
 void CameraManager::NextCamera() {
     if (currentCameraMode == CameraMode::Flight && FlightCamera::fetch != nullptr) FlightCamera::fetch->SetNextMode();
+    if (currentCameraMode == CameraMode::IVA && env.nextCameraIVA) env.nextCameraIVA();
 }
 
 // CameraManager.cs:141
 void CameraManager::SetCameraMode(CameraMode m) {
     switch (m) {
         case CameraMode::Flight: SetCameraFlight(); break;
-        default: break;  // IVA / Internal: WP-34
+        case CameraMode::IVA:
+        case CameraMode::Internal:
+            if (env.setCameraIVA) env.setCameraIVA();
+            break;
+        default: break;
     }
 }
 
 // CameraManager.cs:160
 void CameraManager::SetCameraFlight() {
-    // MissionSystem.AllowCameraSwitch(Flight): true; ICameras_DeactivateAll(): no IKSPCamera navigator is active
+    // MissionSystem.AllowCameraSwitch(Flight): true; ICameras_DeactivateAll() and IVADisable are the interior's
+    if (env.leaveInterior) env.leaveInterior();
     Vessel* av = FlightCamera::env.activeVessel ? FlightCamera::env.activeVessel() : FlightGlobals::ActiveVessel;
     if (av != nullptr && !FlightCamera::env.activeVessel) av->RecallReferenceTransform();
     FlightCamera* fc = FlightCamera::fetch;
@@ -884,6 +894,7 @@ void CameraManager::SetCameraMap() {
         if (env.postScreenMessage) env.postScreenMessage(KSPLoc::Localizer::Format("#autoLOC_7003264"), 5.0f);
         return;
     }
+    if (env.leaveInterior) env.leaveInterior();
     Vessel* av = FlightCamera::env.activeVessel ? FlightCamera::env.activeVessel() : FlightGlobals::ActiveVessel;
     if (av != nullptr && !FlightCamera::env.activeVessel) av->RecallReferenceTransform();
     // ScaledCamera.Instance.SetFoV(60f): the scaled-space camera is gone in the shell (DESIGN D10)

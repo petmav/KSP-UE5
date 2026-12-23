@@ -43,6 +43,8 @@ class MissionHost;
 class EvaHost;
 class SpaceCenterHost;
 class CareerHost;
+class DebugHost;  // src/host/debug_host.hpp (WP-58a)
+class InteriorHost;  // src/host/interior_host.hpp (WP-34a)
 
 struct GameConfig {
     std::string gameRoot;
@@ -138,6 +140,7 @@ public:
     const KSP::UI::Screens::MissionRecoveryDialog* RecoveryDialog() const;
     // WP-46c: the editor's entry purchase offer for a part; throws without an editor scene
     kspcore_part_purchase EditorPartPurchase(const std::string& partName);
+    DebugHost& Debug();              // WP-58a
 
     // ---- frame (kspcore_frame.h) ----
     void SetInput(const kspcore_input_frame& input);
@@ -190,6 +193,7 @@ public:
     bool EditorCrew(const kspcore_editor_seat** out, size_t& count);
     bool EditorCrewAvailable(const kspcore_editor_kerbal** out, size_t& count);
     int EditorCrewAssign(uint32_t partId, int seat, const std::string& kerbal);
+    InteriorHost* Interior();  // the flight scene's interiors (kspcore_interior.h), nullptr outside a flight scene
     int EditorCrewAction(int action);
     bool EditorReport(const kspcore_editor_concern** out, size_t& count);
     int EditorLaunch(const std::string& site);

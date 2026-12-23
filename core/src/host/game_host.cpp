@@ -25,6 +25,7 @@
 #include "mission_host.hpp"
 #include "career_host.hpp"
 #include "science_dialog.hpp"
+#include "interior_host.hpp"
 #include "space_center_host.hpp"
 #include "tracking_station_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
@@ -56,6 +57,7 @@
 #include "ksp/modules/module_gimbal.hpp"
 #include "ksp/modules/module_grapple_node.hpp"
 #include "ksp/modules/module_structural.hpp"
+#include "debug_host.hpp"
 #include "ksp/modules/scenario_runner.hpp"
 #include "ksp/modules/vessel_module.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
@@ -445,6 +447,8 @@ struct GameHost::Impl : MissionHostScene {
     CareerHost career;  // WP-46b (career_host.hpp): the ScenarioModules of the flight, space center and editor scenes
     std::unique_ptr<TrackingStationHost> tracking;  // WP-44c
     std::unique_ptr<SpaceCenterHost> spaceCenter;  // WP-46a (space_center_host.hpp)
+    std::unique_ptr<DebugHost> debug;              // WP-58a (debug_host.hpp)
+    void MakeDebugHost(GameHost* host);
     void MissionScreenMessage(const std::string& text, float duration) override;
     PQSCity* MissionKscCity() override;
     std::optional<Contracts::Lite::SpawnTransformPose> MissionSpawnPose(const std::string& spawnPointName) override;
@@ -611,6 +615,7 @@ struct GameHost::Impl::Flight {
     // bodies and vessels in scaled space)
     std::unique_ptr<FlightCamera> camera;
     CameraManager cameraManager;
+    std::unique_ptr<InteriorHost> interior;  // WP-34a: the cockpit interiors (interior_host.hpp)
     std::unique_ptr<PlanetariumCamera> mapCamera;
     std::vector<std::unique_ptr<MapObject>> mapObjects;
     std::vector<std::string> mapNames;  // kspcore_camera_map_targets
@@ -1399,6 +1404,11 @@ void GameHost::Impl::Flight::StartCameras() {
     };
     cameraManager.Awake();
     cameraManager.Start();
+    CameraManager::env.canIVA = [] {  // CameraManager.cs:90
+        Game* game = HighLogic::CurrentGame();
+        return game == nullptr || game->Parameters->Flight.CanIVA;
+    };
+    interior = std::make_unique<InteriorHost>(ProcessGameData().database);
     // the map: one MapObject per body (CelestialBody.MapObject) and per vessel (Vessel.mapObject), PlanetariumCamera's target list
     PlanetariumCameraEnvironment pe;
     pe.universalTime = [] { return Planetarium::GetUniversalTime(); };
@@ -1581,6 +1591,7 @@ void GameHost::Impl::Flight::StopCameras() {
     InputLockManager::RemoveControlLock("MapView");  // MapView.cs:443 (OnDestroy)
     if (mapCamera) mapCamera.reset();
     mapObjects.clear();
+    interior.reset();  // WP-34a
     cameraManager.OnDestroy();
     camera.reset();
     CameraMouseLook::SetMouseLook(false);  // CameraMouseLook.OnLevelLoaded
@@ -1775,6 +1786,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     KSP_FRAME_LAP("update: delta-v");
     models->Update();
     KSP_FRAME_LAP("update: part models");
+    if (interior) interior->Update(im.unscaledDeltaTime);  // WP-34a: Part.InternalOnUpdate, InternalCamera.Update
     fxHost->Update(Time::deltaTime, im.unscaledDeltaTime);  // WP-UE-16b: the effect components' Update
     KSP_FRAME_LAP("update: effects");
     UpdateTerrain();
@@ -1897,6 +1909,26 @@ bool GameHost::StartMission(const std::string& folder, int type, int flags) {
 // Impl: scenes, commands, snapshot
 // =================================================================================================================================
 
+// WP-58a: what the debug console (debug_host.cpp) asks of the host
+void GameHost::Impl::MakeDebugHost(GameHost* host) {
+    DebugDeps d;
+    d.inFlight = [this] { return flight != nullptr && sceneRunning; };
+    d.exitMapView = [this] {
+        if (flight) flight->ExitMapView();
+    };
+    d.screenMessage = [this](const std::string& message, float duration) { MissionScreenMessage(message, duration); };
+    d.deltaV = [this] { return flight ? flight->deltaV.get() : nullptr; };
+    d.switchVessel = [this](Vessel& v) {
+        if (FlightGlobals::ForceSetActiveVessel(&v) && flight) flight->ExitMapView();
+    };
+    d.flyVessel = [host](const std::string& saveName, int index) { return host->FlyVessel(saveName, "persistent", index); };
+    d.settings = [](bool save) {
+        const std::string path = (fs::path(GameProcess::Config().savesDir).parent_path() / "settings.cfg").generic_string();
+        return save ? SettingsSave(path) : SettingsLoad(path);
+    };
+    debug = std::make_unique<DebugHost>(std::move(d));
+}
+
 void GameHost::Impl::StartScene(GameScenes s) {
     EndScene();
     // what Unity does on a scene load: the old scene's objects are gone, a new scheduler (Time.time of the scene starts at 0), the scene's
@@ -1934,6 +1966,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
     if (s == GameScenes::FLIGHT && HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Parameters->Flight.CanAutoSave)
         autoSave = scheduler.StartCoroutine(FlightAutoSave());
     sceneRunning = true;
+    if (debug) debug->SceneStarted();  // WP-58a
     PostEvent(KSPCORE_EVENT_SCENE_LOADED, static_cast<int>(s));
 }
 
@@ -2194,6 +2227,7 @@ void GameHost::Impl::ApplyCommands() {
                 break;
             default:
                 if (spaceCenter->Command(c.kind, c.d0, c.text != nullptr ? c.text : "")) break;  // kspcore_space_center.h
+                if (flight && flight->interior && flight->interior->Command(c)) break;          // kspcore_interior.h
                 if (c.kind >= KSPCORE_CMD_EDITOR_PART_ICON) {  // kspcore_editor.h (WP-41a); a refused command is only logged
                     try {
                         if (editor) editor->Command(c);
@@ -2629,7 +2663,10 @@ uint64_t SnapshotHash(const kspcore_snapshot_view& s) {
 // GameHost
 // =================================================================================================================================
 
-GameHost::GameHost() : impl_(std::make_unique<Impl>()) { impl_->BuildSnapshot(); }
+GameHost::GameHost() : impl_(std::make_unique<Impl>()) {
+    impl_->MakeDebugHost(this);
+    impl_->BuildSnapshot();
+}
 GameHost::~GameHost() = default;
 
 int GameHost::CurrentScene() const { return impl_->scene; }
@@ -2995,6 +3032,7 @@ bool GameHost::Frame(double dtReal) {
                 im.spaceCenter->Advance(dtReal);
             }
             im.career.Update();  // WP-46b: ProgressTracking.Update, StrategySystem.Update
+            im.debug->Frame();  // WP-58a
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
             im.UpdateCareerDialogs();
@@ -3012,6 +3050,7 @@ bool GameHost::Frame(double dtReal) {
 
 const kspcore_snapshot_view& GameHost::Snapshot() { return impl_->snapshot; }
 TrackingStationHost* GameHost::Tracking() { return impl_->tracking.get(); }  // WP-44c
+DebugHost& GameHost::Debug() { return *impl_->debug; }                        // WP-58a
 
 const kspcore_fx_view& GameHost::Fx() {
     static const kspcore_fx_view kNone{static_cast<uint32_t>(sizeof(kspcore_fx_view)), nullptr, 0, nullptr, 0, nullptr, 0};
@@ -3351,6 +3390,8 @@ bool GameHost::EditorParts(const kspcore_editor_part_query& q, const kspcore_edi
     return EditorCall(error_, "kspcore_editor_parts", false,
                       [&] { return n = Library(impl_->library).Parts(q, impl_->editor && impl_->editor->SelectingRoot(), out, resources), true; });
 }
+InteriorHost* GameHost::Interior() { return impl_->flight ? impl_->flight->interior.get() : nullptr; }
+
 bool GameHost::EditorCrew(const kspcore_editor_seat** out, size_t& n) {
     return EditorCall(error_, "kspcore_editor_crew", false, [&] { return n = RunningEditor(impl_->editor).Crew(out), true; });
 }
