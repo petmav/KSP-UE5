@@ -1227,8 +1227,7 @@ void EvaHost::Reap() {
             scheduler_.StopAllCoroutines(k.eva->CoroutineOwner());
             k.eva->OnDestroy();
             k.eva->engine = nullptr;
-            // Vessel.OnDestroy (Vessel.cs:3356). The core keeps dead Vessel objects until the scene ends, so nobody else sends this
-            if (Vessel* v = k.part->vessel; v != nullptr && v->state == Vessel::State::DEAD) events::GameEvents::onVesselDestroy.Fire(v);
+            if (Vessel* v = k.part->vessel; v != nullptr && v->state == Vessel::State::DEAD) v->SendDestroyed();  // Vessel.OnDestroy (Vessel.cs:3356)
         }
         k.engine.reset();
         gone_.push_back(std::move(kerbals_[i]));

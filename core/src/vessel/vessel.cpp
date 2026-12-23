@@ -20,6 +20,7 @@
 #include "ksp/util/enum_extensions.hpp"
 #include "ksp/util/ksp_util.hpp"
 #include "ksp/vessel/module_trip_logger.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 #include <limits>
 
 namespace ksp {
@@ -150,8 +151,26 @@ Vessel::Vessel() {
     flightView_ = std::make_unique<VesselFlightView>(*this);
 }
 
+std::vector<Vessel*> Vessel::dying_;
+
+VesselLink::VesselLink(Vessel* vessel) : vessel_(vessel) {
+    if (vessel != nullptr) alive_ = vessel->alive_;
+}
+
+void Vessel::SendDestroyed() {
+    dying_.erase(std::remove(dying_.begin(), dying_.end(), this), dying_.end());
+    if (destroyedSent_) return;
+    destroyedSent_ = true;
+    GE::onVesselDestroy.Fire(this);
+}
+
+void Vessel::DestroyDead() {
+    while (!dying_.empty()) dying_.front()->SendDestroyed();
+}
+
 // Vessel.cs:3341 OnDestroy (event listeners; the registry entry)
 Vessel::~Vessel() {
+    dying_.erase(std::remove(dying_.begin(), dying_.end(), this), dying_.end());
     GE::onVesselPartCountChanged.Remove(this, &Vessel::OnVesselPartCountChanged);  // Vessel.cs:3343-3347
     GE::onPartResourceListChange.Remove(this, &Vessel::UpdateResourceSetsEventCheckPart);
     GE::onPartCrossfeedStateChange.Remove(this, &Vessel::UpdateResourceSetsEventCheckPart);
@@ -172,6 +191,8 @@ Vessel::~Vessel() {
     if (FlightRegistry::ActiveVessel == this) FlightRegistry::ActiveVessel = nullptr;
     for (Part* p : parts)
         if (p->vessel == this) p->vessel = nullptr;
+    for (const std::weak_ptr<ProtoVessel>& weak : protoVessels_)
+        if (const std::shared_ptr<ProtoVessel> pv = weak.lock(); pv != nullptr && pv->vesselRef == this) pv->vesselRef = nullptr;
 }
 
 // Vessel.cs:1583

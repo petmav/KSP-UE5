@@ -8,6 +8,7 @@
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/config/config_node.hpp"
 #include "ksp/core/coroutine.hpp"
+#include "ksp/core/timing_manager.hpp"
 #include "ksp/modules/scenario_runner.hpp"
 #include "ksp/save/crew.hpp"
 #include "ksp/save/game.hpp"
@@ -32,7 +33,31 @@ struct SpaceCenterHost::Impl {
     Game* game = nullptr;
     sc::ActionResult last;
     int lastCommand = 0;
+    RailsVessels rails;  // WP-FIX-12: the game's vessels, unloaded, on rails
+    PlayerLoop* loop = nullptr;
+    uint32_t activeVessel = 0;  // persistentId of the save's active vessel, 0: none
     explicit Impl(CareerHost& c) : career(c) {}
+
+    // Planetarium.FixedUpdate and the vessels; FlightState.universalTime is the time a save of the game as it is has
+    void FixedUpdate() {
+        rails.FixedUpdate();
+        if (game->flightState) game->flightState->universalTime = Planetarium::fetch->time;
+    }
+    void Update() {
+        rails.Update();
+        // VesselRetrieval.cs:67: the recovered vessels are gone from the save
+        if (career.RecoveryFrame()) GamePersistence::SaveGame(game->Updated(), "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
+    }
+    void LateUpdate() { rails.LateUpdate(); }
+
+    // Game.cs:387 `flightState = new FlightState()`: the vessels as they are now. Its active vessel is 0 where nothing is flown
+    // (FlightState.cs:96); the save's stays here, because this host's "fly the last vessel" reads it (GameHost::FlyVessel).
+    std::shared_ptr<FlightState> Capture() const {
+        auto now = std::make_shared<FlightState>();
+        for (size_t i = 0; activeVessel != 0 && i < now->protoVessels.size(); ++i)
+            if (now->protoVessels[i]->persistentId == activeVessel) now->activeVesselIdx = static_cast<int>(i);
+        return now;
+    }
 };
 
 SpaceCenterHost::SpaceCenterHost(CareerHost& career) : impl_(std::make_unique<Impl>(career)) {}
@@ -42,43 +67,31 @@ void SpaceCenterHost::SetPrefabData(const std::string& text) { impl_->career.Set
 
 bool SpaceCenterHost::Active() const { return impl_->game != nullptr; }
 
-void SpaceCenterHost::Start(Game& game, CoroutineScheduler& scheduler, const std::string& gameRoot, CelestialBody& home) {
+void SpaceCenterHost::Start(Game& game, CoroutineScheduler& scheduler, PlayerLoop& loop, const std::string& gameRoot, const RailsVessels::World& world) {
     End();
     Impl& m = *impl_;
-    m.career.Prepare(scheduler, gameRoot, home);
+    m.career.Prepare(scheduler, gameRoot, *world.home);
     m.game = &game;
-    // A game that has not flown yet has no flight state; KSP saves it here, which gives it one (SpaceCenterMain.cs:23, Game.cs:410).
-    // The contract templates read it without asking (ProgressUtilities.cs:245).
-    if (!game.flightState) {
-        game.flightState = std::make_shared<FlightState>();
-        if (Planetarium::fetch != nullptr) game.flightState->universalTime = Planetarium::fetch->time;
-    }
-    // Planetarium at the space center: universal time runs on from the save's
-    if (Planetarium::fetch != nullptr && game.flightState) Planetarium::fetch->time = game.flightState->universalTime;
-    // the roster fills its applicant list from the name tables: without them it is left as the save has it
-    if (game.CrewRoster && m.career.CrewNames()) game.CrewRoster->Init(game);
-    // What Game.Load does for the modules (Game.cs:560): the scene's ScenarioRunner takes the game's scenario modules (the flight
-    // state's vessels are not made: the screens read the ProtoVessels)
+    m.loop = &loop;
+    // SpaceCenterMain.cs:17: the scene loads the save. A game that has not flown yet has no flight state; KSP saves it here, which gives it
+    // one (SpaceCenterMain.cs:23, Game.cs:410). The contract templates read it without asking (ProgressUtilities.cs:245).
+    if (game.flightState) RailsVessels::Reread(game);
+    m.rails.Begin(world, game.flightState ? game.flightState->universalTime : Planetarium::fetch->time);
+    if (!game.flightState) game.flightState = std::make_shared<FlightState>();
+    const std::vector<std::shared_ptr<ProtoVessel>>& saved = game.flightState->protoVessels;
+    const int active = game.flightState->activeVesselIdx;
+    m.activeVessel = active >= 0 && active < static_cast<int>(saved.size()) ? saved[static_cast<size_t>(active)]->persistentId : 0;
+    // Game.Load (Game.cs:539). The roster fills its applicant list from the name tables: without them it is left as the save has it
     ScenarioRunner::SetProtoModules(game.scenarios);
-    // the flight scene's Vessel objects are gone: its ProtoVessels must not point at them
-    if (game.flightState)
-        for (const std::shared_ptr<ProtoVessel>& pv : game.flightState->protoVessels) pv->vesselRef = nullptr;
-    // the flight state of a save made here is the one the game holds (KSP has its vessels in FlightGlobals, this scene does not:
-    // Game.Updated would write an empty one, Game.cs:424)
-    SaveEnvironment::Current().captureFlightState = [&game] { return game.flightState; };
+    if (game.CrewRoster && m.career.CrewNames()) game.CrewRoster->Init(game);
+    game.flightState->Load();
+    m.rails.Started();
+    SaveEnvironment::Current().captureFlightState = [&m] { return m.Capture(); };
     m.career.Start();
     ksp::ui::sc::AdministrationOpen();
     if (m.career.CrewNames()) ksp::ui::sc::AstronautOpen();
-}
-
-// Planetarium.cs FixedUpdate: time += fixedDeltaTime (the space center runs at warp 1); FlightState.universalTime is what is saved
-void SpaceCenterHost::Advance(double dt) {
-    if (!Active() || Planetarium::fetch == nullptr) return;
-    Planetarium::fetch->time += dt;
-    if (impl_->game->flightState) impl_->game->flightState->universalTime = Planetarium::fetch->time;
-    // VesselRetrieval.cs:67: the recovered vessels are gone from the save
-    if (impl_->career.RecoveryFrame())
-        GamePersistence::SaveGame(impl_->game->Updated(), "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
+    loop.AddScript("KspHost.SpaceCenter", PlayerLoop::TimingOrderKey(TimingManager::TimingStage::Normal), Delegate<void()>::Bind(&m, &Impl::Update),
+                   Delegate<void()>::Bind(&m, &Impl::FixedUpdate), Delegate<void()>::Bind(&m, &Impl::LateUpdate));
 }
 
 void SpaceCenterHost::End() {
@@ -86,8 +99,11 @@ void SpaceCenterHost::End() {
     if (!Active()) return;
     ksp::ui::sc::AdministrationClose();
     SaveEnvironment::Current().captureFlightState = nullptr;
+    m.loop->RemoveScript("KspHost.SpaceCenter");
+    m.loop = nullptr;
     m.game = nullptr;
     m.career.End();
+    m.rails.End();  // after the contracts and the progress nodes, which point at vessels
 }
 
 SpaceCenterBuilding* SpaceCenterHost::Building(const std::string& facilityName) { return impl_->career.Building(facilityName); }
