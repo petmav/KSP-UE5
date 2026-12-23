@@ -268,9 +268,9 @@ std::string ProgressTree::GetTreeSummary(const std::string& baseID) {
 // ---- ProgressTracking -------------------------------------------------------------------------------------------------------
 
 ProgressTracking::ProgressTracking() : ScenarioModule("ProgressTracking") {}
+// Unity's destroy of the component runs OnDestroy (ProgressTracking.cs:331): the achievement nodes must not stay subscribed
 ProgressTracking::~ProgressTracking() {
-    GE::OnProgressComplete.Remove(this, &ProgressTracking::OnAchievementComplete);
-    if (instance_ == this) instance_ = nullptr;
+    if (achievementTree) OnDestroy();
 }
 
 // ProgressTracking.cs:150
