@@ -5,6 +5,8 @@
 
 #include "capi_internal.hpp"
 #include "ksp/host/game_host.hpp"
+#include "ksp/localization/localizer.hpp"
+#include "ksp/resources/part_resource_library.hpp"
 #include "kspcore/kspcore_frame.h"
 
 namespace {
@@ -112,6 +114,39 @@ size_t kspcore_part_window(kspcore_sim* sim, uint32_t part_id, kspcore_part_wind
         if (h == nullptr) return 0;
         if (out == nullptr && capacity != 0) throw std::invalid_argument("out is NULL");
         return h->PartWindow(part_id, out, capacity);
+    });
+}
+
+int32_t kspcore_part_field(kspcore_sim* sim, uint32_t part_id, int32_t module_index, const char* name, kspcore_part_field_control* out) {
+    return Guard("kspcore_part_field", 0, [&]() -> int32_t {
+        ksp::host::GameHost* h = Host(sim, "kspcore_part_field");
+        if (h == nullptr) return 0;
+        if (name == nullptr || out == nullptr || out->struct_size != sizeof *out) throw std::invalid_argument("bad name or out");
+        return h->PartField(part_id, module_index, name, *out) ? 1 : 0;
+    });
+}
+
+const char* kspcore_part_title(kspcore_sim* sim, uint32_t part_id) {
+    return Guard("kspcore_part_title", "", [&]() -> const char* {
+        ksp::host::GameHost* h = Host(sim, "kspcore_part_title");
+        return h != nullptr ? h->PartTitle(part_id) : "";
+    });
+}
+
+const char* kspcore_part_resource_label(const char* name) {
+    return Guard("kspcore_part_resource_label", "", [&]() -> const char* {
+        static std::string label;
+        label.clear();
+        if (name == nullptr) throw std::invalid_argument("name is NULL");
+        ksp::PartResourceLibrary* lib = ksp::PartResourceLibrary::Instance();
+        const ksp::PartResourceDefinition* d = lib != nullptr ? lib->GetDefinition(name) : nullptr;
+        if (d == nullptr) return "";
+        // the limit is on String.Length of the display name, that is UTF-16 units (UIPartActionResource.cs:26)
+        const std::string title = ksp::KSP::Localization::Localizer::Format(d->displayName());
+        size_t units = 0;
+        for (const unsigned char c : title) units += (c & 0xC0) == 0x80 ? 0 : (c >= 0xF0 ? 2 : 1);
+        if (units > 14 && title != "Electric Charge") label = ksp::KSP::Localization::Localizer::Format(d->abbreviation());
+        return label.c_str();
     });
 }
 

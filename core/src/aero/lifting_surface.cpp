@@ -239,6 +239,12 @@ void ModuleLiftingSurface::OnCenterOfLiftQuery(CenterOfLiftQuery& qry) {
     if (!hooks.speedOfSound) return;
     LiftingSurfaceFrame frame;
     const Part* p = PartOf(*this);
+    if (p != nullptr) {  // baseTransform = the part transform (ModuleLiftingSurface.cs:128-149, without a transformName)
+        frame.baseRotation = p->partTransform.rotation;
+        frame.baseForward = p->partTransform.forward();
+        frame.baseUp = p->partTransform.up();
+        frame.baseRight = p->partTransform.rotation * Vector3f::right();
+    }
     const Vector3f col = p ? p->partTransform.TransformPoint(p->fields.CoLOffset) : Vector3f::zero();
     OnCenterOfLiftQuery(qry, frame, hooks.speedOfSound(qry.refStaticPressure, qry.refAirDensity), col);
 }

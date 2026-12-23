@@ -51,6 +51,11 @@ void PlayClip(EditorClip c) {
     if (e.playOneShot) e.playOneShot(c);
 }
 
+// ScreenMessages.PostScreenMessage(Localizer.Format(key), modeMsg): EditorLogic's one lower-centre message
+void ModeMessage(const char* key) {
+    if (Env().postScreenMessage) Env().postScreenMessage(Localizer::Format(key));
+}
+
 bool ModifierKeyHeld() { return GameSettings::MODIFIER_KEY && GameSettings::MODIFIER_KEY->GetKey(); }
 
 bool KeyDownOf(const std::shared_ptr<KeyBinding>& b) { return b && b->GetKeyDown(); }
@@ -209,6 +214,7 @@ std::vector<Part*> EditorLogic::SceneParts() const {
         for (const auto& p : s->ownedParts) out.push_back(p.get());
     };
     for (const auto& s : oldShips_) addShip(s.get());
+    for (const auto& s : mergedConstructs_) addShip(s.get());
     addShip(shipOwned_.get());
     std::sort(out.begin(), out.end(), [](const Part* a, const Part* b) { return a->instanceID < b->instanceID; });
     out.erase(std::unique(out.begin(), out.end()), out.end());
@@ -260,7 +266,7 @@ void EditorLogic::StartEditor(bool isRestart) {
                 editorScreen = EditorScreen::Parts;
                 SetBackup();
                 vesselNameAtLastSave = ship->shipName;
-                // the cached crew manifest checks (ResetCrewAssignment / CrewAssignmentDialog): the shell's
+                if (env.crewAssignment) env.crewAssignment(EditorCrewStep::Cached);
                 loaded = true;
                 break;
             }
@@ -282,6 +288,7 @@ void EditorLogic::StartEditor(bool isRestart) {
                 editorScreen = EditorScreen::Parts;
                 SetBackup();
                 vesselNameAtLastSave = ship->shipName;
+                if (env.crewAssignment) env.crewAssignment(EditorCrewStep::Reset);
                 loaded = true;
                 break;
             }
@@ -506,8 +513,8 @@ void EditorLogic::symInputUpdate() {
     RestoreSymmetryState();
     if (symmetryMethod == SymmetryMethod::Radial) {
         switch (symmetryCoordSpace) {
-        case UnityEngine::Space::Self: symmetryCoordSpace = UnityEngine::Space::World; break;
-        case UnityEngine::Space::World: symmetryCoordSpace = UnityEngine::Space::Self; break;
+        case UnityEngine::Space::Self: symmetryCoordSpace = UnityEngine::Space::World; ModeMessage("#autoLOC_6001225"); break;   // EditorLogic.cs:1177
+        case UnityEngine::Space::World: symmetryCoordSpace = UnityEngine::Space::Self; ModeMessage("#autoLOC_6001226"); break;   // EditorLogic.cs:1182
         }
         GameEvents::onEditorSymmetryCoordsChange.Fire(symmetryCoordSpace);
     }
@@ -644,6 +651,7 @@ EditorGizmos::GizmoHost HostOf(Part& p) {
     PartTransform& ref = EditorLogic::ReferenceTransform(p);
     EditorGizmos::GizmoHost h;
     h.transform = &ref;
+    h.part = &ref == &p.partTransform ? &p : nullptr;
     h.parent = (&ref == &p.partTransform) ? (p.parent != nullptr ? &p.parent->partTransform : nullptr) : &p.partTransform;
     return h;
 }
@@ -709,7 +717,7 @@ void EditorLogic::SetupFSM() {
     st_podSelect.OnLeave = KFSMStateChange::Lambda(this, [this](KFSMState* to) {
         if (to == &st_idle) {
             if (fsm.LastEvent() == &on_podSelect && !IsDestroyed(rootPart) && !ship->Contains(rootPart)) {
-                rootPart->partTransform.position = initialPodPosition();
+                SetPosition(*rootPart, initialPodPosition());
                 rootPart->fields.attPos0 = initialPodPosition();
                 SetRotation(*rootPart, vesselRotation);
                 rootPart->fields.attRotation0 = vesselRotation;
@@ -721,7 +729,7 @@ void EditorLogic::SetupFSM() {
                 // ship.vesselDeltaV = VesselDeltaV.Create(ship): the delta-v tool is the shell's
                 GameEvents::onEditorPodPicked.Fire(rootPart);
                 ReleaseInventoryHeld();   // EditorLogic.cs:1284
-                (void)num8;   // ResetCrewAssignment (first pod) / the manifest merge (later): the crew dialog is the shell's
+                if (Env().crewAssignment) Env().crewAssignment(num8 ? EditorCrewStep::ResetAutoHire : EditorCrewStep::NewPod);
                 PlayClip(EditorClip::Attach);
             }
             InputLockManager::RemoveControlLock("EditorLogic_rootPartMode");
@@ -759,7 +767,7 @@ void EditorLogic::SetupFSM() {
         if (!IsDestroyed(selectedPart)) {
             Vector3f position = Vector3f::zero();
             if (dragOverPlane(position))
-                selectedPart->partTransform.position = Vector3f::Lerp(selectedPart->partTransform.position, position, dragSharpness * Time::deltaTime);
+                SetPosition(*selectedPart, Vector3f::Lerp(selectedPart->partTransform.position, position, dragSharpness * Time::deltaTime));
             SetRotation(*selectedPart, vesselRotation * selectedPart->fields.initRotation * selectedPart->fields.attRotation);
             if (!skipPartAttach) {
                 attachment = checkAttach(selectedPart);
@@ -775,7 +783,7 @@ void EditorLogic::SetupFSM() {
             selectedPart->fields.attRotation0 = attachment.rotation;
             selectedPart->fields.attPos0 = attachment.position;
             if (attachment.possible) SetRotation(*selectedPart, attachment.rotation * selectedPart->fields.attRotation);
-            selectedPart->partTransform.position = attachment.position;
+            SetPosition(*selectedPart, attachment.position);
             const AttachRules rules = selectedPart->fields.attachRules.value_or(AttachRules{});
             if (selectedPart->isCargoPart() && !rules.StackOrSurfaceAttachable()) {
                 bool flag3 = false;
@@ -852,8 +860,8 @@ void EditorLogic::SetupFSM() {
     st_offset_tweak.OnUpdate += KFSMCallback::Lambda(this, [this] {
         if (KeyUpOf(GameSettings::Editor_coordSystem) && !gizmoOffsetObj_->IsDragging()) {
             switch (gizmoOffsetObj_->CoordSpace()) {
-            case UnityEngine::Space::Self: gizmoOffsetObj_->SetCoordSystem(UnityEngine::Space::World); break;
-            case UnityEngine::Space::World: gizmoOffsetObj_->SetCoordSystem(UnityEngine::Space::Self); break;
+            case UnityEngine::Space::Self: gizmoOffsetObj_->SetCoordSystem(UnityEngine::Space::World); ModeMessage("#autoLOC_6001221"); break;   // EditorLogic.cs:1524
+            case UnityEngine::Space::World: gizmoOffsetObj_->SetCoordSystem(UnityEngine::Space::Self); ModeMessage("#autoLOC_6001222"); break;   // EditorLogic.cs:1529
             }
             GizmoStateFromObject(false);
         }
@@ -904,8 +912,8 @@ void EditorLogic::SetupFSM() {
     st_rotate_tweak.OnUpdate += KFSMCallback::Lambda(this, [this] {
         if (KeyUpOf(GameSettings::Editor_coordSystem) && !gizmoRotateObj_->IsDragging()) {
             switch (gizmoRotateObj_->CoordSpace()) {
-            case UnityEngine::Space::Self: gizmoRotateObj_->SetCoordSystem(UnityEngine::Space::World); break;
-            case UnityEngine::Space::World: gizmoRotateObj_->SetCoordSystem(UnityEngine::Space::Self); break;
+            case UnityEngine::Space::Self: gizmoRotateObj_->SetCoordSystem(UnityEngine::Space::World); ModeMessage("#autoLOC_6001223"); break;   // EditorLogic.cs:1611
+            case UnityEngine::Space::World: gizmoRotateObj_->SetCoordSystem(UnityEngine::Space::Self); ModeMessage("#autoLOC_6001224"); break;   // EditorLogic.cs:1616
             }
             GizmoStateFromObject(true);
         }
@@ -933,7 +941,7 @@ void EditorLogic::SetupFSM() {
 
     // ---- st_root_unselected ----
     st_root_unselected.OnEnter = KFSMStateChange::Lambda(this, [](KFSMState*) {
-        // ScreenMessages.PostScreenMessage(Localizer.Format("#autoLOC_125058"), modeMsg): the shell
+        ModeMessage("#autoLOC_125058");   // EditorLogic.cs:1650
     });
     st_root_unselected.OnUpdate += KFSMCallback::Bind(this, &EditorLogic::UndoRedoInputUpdate);
     st_root_unselected.OnUpdate += KFSMCallback::Bind(this, &EditorLogic::snapInputUpdate);
@@ -944,6 +952,7 @@ void EditorLogic::SetupFSM() {
 
     // ---- st_root_select ----
     st_root_select.OnEnter = KFSMStateChange::Lambda(this, [this](KFSMState*) {
+        ModeMessage("#autoLOC_125079");   // EditorLogic.cs:1668
         rootCandidates.clear();   // rootCandidates = new List<PartSelector>()
         // part.SetHighlight(false) / SetHighlightType(Disabled) over FindPartsInChildren(selectedPart): the shell
         SyncReRootContext();
@@ -1117,7 +1126,7 @@ void EditorLogic::SetupFSM() {
             if (symmetryModeBeforeNodeAttachment >= 0) RestoreSymmetryModeBeforeNodeAttachment();
         }
         SetBackup();
-        // RefreshCrewAssignment: the crew dialog is the shell's
+        if (selectedPart->fields.CrewCapacity > 0 && Env().crewAssignment) Env().crewAssignment(EditorCrewStep::Refresh);   // :1971
         {   // :1975-1984
             auto* moduleCargoPart = dynamic_cast<ModuleCargoPart*>(selectedPart->FindModuleOfClass("ModuleCargoPart"));
             if (Inv() != nullptr) {
@@ -1174,6 +1183,7 @@ void EditorLogic::SetupFSM() {
     on_goToModeOffset.updateMode = KFSMUpdateMode::MANUAL_TRIGGER;
     on_goToModeOffset.OnEvent = KFSMCallback::Lambda(this, [this] {
         if (IsDestroyed(selectedPart)) {
+            ModeMessage("#autoLOC_125488");   // EditorLogic.cs:2068
             on_goToModeOffset.GoToStateOnEvent = &st_offset_select;
         } else if (!ship->Contains(selectedPart)) {
             on_goToModeOffset.GoToStateOnEvent = &st_place;
@@ -1232,6 +1242,7 @@ void EditorLogic::SetupFSM() {
     on_goToModeRotate.updateMode = KFSMUpdateMode::MANUAL_TRIGGER;
     on_goToModeRotate.OnEvent = KFSMCallback::Lambda(this, [this] {
         if (IsDestroyed(selectedPart)) {
+            ModeMessage("#autoLOC_125583");   // EditorLogic.cs:2140
             on_goToModeRotate.GoToStateOnEvent = &st_rotate_select;
         } else if (!ship->Contains(selectedPart)) {
             on_goToModeRotate.GoToStateOnEvent = &st_place;
@@ -1349,6 +1360,7 @@ void EditorLogic::SetupFSM() {
 
     on_goToModePlace.updateMode = KFSMUpdateMode::MANUAL_TRIGGER;
     on_goToModePlace.OnEvent = KFSMCallback::Lambda(this, [this] {
+        ModeMessage("#autoLOC_125798");   // EditorLogic.cs:2292
         if (!IsDestroyed(selectedPart) && !ship->Contains(selectedPart)) {
             unfreeze(selectedPart);
             on_goToModePlace.GoToStateOnEvent = &st_place;
@@ -1385,7 +1397,8 @@ void EditorLogic::SetupFSM() {
         for (Part* p : array)
             if (!ship->Contains(p)) Destroy(p);
         selectedPart = nullptr;
-        // rootPart.gameObject.SetLayerRecursive, ResetCrewAssignment: the shell
+        // rootPart.gameObject.SetLayerRecursive: the shell
+        if (Env().crewAssignment) Env().crewAssignment(EditorCrewStep::Reset);
     });
     fsm.AddEventExcluding(&on_shipLoaded, std::vector<KFSMState*>{});
 }
