@@ -10024,8 +10024,8 @@ The snapshot's `thermal_glow` and `highlight[4]` were "reserved: zero". They are
 
 State: leaving, moving and returning work in the hosted flight scene and are gated; planting a flag is not in. The WP-32 `KerbalEVA` runs
 behind `EvaHost` (`src/host/eva_host.cpp`), which is its Unity: colliders, rays, triggers, Rigidbody, animation clock, input, camera, crew,
-vessels. **It has not run on the real kerbal prefab**: the repository has none, the gates use SYNTHETIC shapes and clip lengths
-(`tests/data/wp32b`), and `tools/wp32b/extract_eva_kerbals.py`, which reads the real ones, was tested on synthetic type trees only.
+vessels. The repository has no kerbal prefab: the gates that CI runs use SYNTHETIC shapes and clip lengths (`tests/data/wp32b`). With the
+kerbals extracted from the game (never committed) the same steps pass on this PC, with a stand-in pod: see "The real kerbals". **Not run: the game's own pod.**
 
 | slice | state |
 |---|---|
@@ -10048,6 +10048,38 @@ vessels. **It has not run on the real kerbal prefab**: the repository has none, 
    `jetpack_linear` / `jetpack_angular` for the nozzles, `prompts` for the text at the lower centre. In "Ragdoll" the body tumbles as one piece.
 5. Boarding by a button: `kspcore_eva_board`; answer 0 with `KSPCORE_EVA_BOARD_QUESTION` = ask, a second call boards.
 
+### The real kerbals
+
+`tools/wp32b/eva_real.py` runs `capi_eva` on any extracted kerbals and any pod, in three sections that do not depend on each other (`ship`: Kerbal X on
+the pad; `ground`: the pod alone, down to the ground, walk, turn, run, jump, report, back in, then water and crash; `orbit`). Two ctests use it: `capi.eva_pod`
+(stand-ins; also in CI) and `capi.eva_real` (`KSP_EXTRACTION_ROOT`, default `ue5/GameAssets`; "Skipped" when `eva/kerbals.json` is not there or is of
+the older kind). What depends on the prefab (height of the sole, clip names, clip length) is computed by `reference.py` from the extraction file at run
+time and goes into the work folder only. With the game's own pod, two commands:
+
+    python -I core/tools/wp32b/extract_eva_kerbals.py --game <KSP folder> --out ue5/GameAssets
+    python -I core/tools/wp32b/eva_real.py --exe core/build/RelWithDebInfo/tests/capi_eva.exe --game <KSP folder> --extraction-root ue5/GameAssets
+
+The first run on extracted data (by the main session, before these changes) stopped at the hatch pick, twice. Cause: the set-up and the aim, not the pick.
+Run (a) gave the extraction folder as `reduced_model_dir` too; it has no model list, the mirror's `.mu` files are empty, so the pod had no
+collider at all. Run (b) had the real pod, but the test aims at the stand-in's hatch, 4.6 m beside the pod's axis. `eva_real.py` keeps the two folders
+apart, sends rays at the pod from all around, and prints the pod's nodes with the tags Airlock / Ladder or layer 21. The aimed check stays in
+`capi.eva`. The path a real `.mu` takes (model rig, tags, layers, trigger flags) is covered with a stand-in `.mu` in a copy of the mirror.
+
+Faults of this package that the real prefab showed, now fixed (none could be seen with the first stand-ins):
+
+| fault | effect | now |
+|---|---|---|
+| the tool took "active" from the prefab as it lies in the file, where the root and the ragdoll nodes are off | every collider counted as off: no ladder ends, the kerbal never reached the end of a ladder | the root is active, a ragdoll node is switched by `SetRagdoll` (KerbalEVA.cs:5376); colliders below a node follow it (`underNode`) |
+| the ladder collider is no trigger, and the host had no layer rule | it would have pushed against parts and the ground | the project's layer collision matrix is extracted; a collider is solid only if its layer meets layer 0 or 15, a trigger pair counts only if the layers meet |
+| wrap mode Default was read as the component's Loop | one-shot clips (landing, standing up, clambering) never ended and hid the walk | the state's own mode is kept; Default plays once |
+| the walk was checked for one frame against a kerbal whose centre of mass is above its sole | the real one's is not: it tips a little, the ground carries less, the friction is less | the mean over the walk is checked against the momentum balance, walk - mu (g dt + v), with v the measured vertical speed; the one-frame check stays for the stand-in |
+
+"Default plays once" is a conclusion, not a reading of Unity's code: `setupAnimation` (KerbalAnimationManager.cs:189) writes the prefab's mode to the state, and with Loop a
+kerbal would repeat its landing for ever. In the run above it was applied to a converted copy of the first extraction, which did not have the raw modes; the
+tool writes them now (schema `ksp-ue5-eva/2`; a file of the first kind is refused with "extract it again"). The layer matrix of that copy was the stand-in's too.
+
+A clip whose first key is not at 0 is a note now, not a missing value: `AnimationClip.length` counts from 0. The tool ends with status 0 then.
+
 ### C ABI (`kspcore_eva.h`; additions, `KSPCORE_ABI_VERSION` stays 2)
 
 `kspcore_eva_crew`, `kspcore_eva_start`, `kspcore_eva_refusal`, `kspcore_eva_pick_hatch`, `kspcore_eva_board`, `kspcore_eva_get_state`,
@@ -10061,7 +10093,9 @@ vessels. **It has not run on the real kerbal prefab**: the repository has none, 
 | water | the same | swims 0.768 m/s (0.768) |
 | crash | the same | 90.9 m/s onto the ground, tolerance 50: vessel gone, "Missing" in the roster |
 | orbit | the same | hangs still on the turning ship (0.24 mm in 2 s); one second of thrust gives 2.752 m/s (2.757, tolerance 0.01), propellant = 0.025 units/s x command to 1e-6; flies 7 m away, comes back by key presses, grabs, boards; every call of the header is used once (hatch pick by a ray, a hatch that is not there refused with #autoLOC_111934, boarding by call, the clip list) |
-| `unit` WP-32b | hand geometry (`tests/test_eva_host.cpp`) | 5 cases, 59 assertions |
+| `capi.eva_pod` | the same and `reference.py`'s values from the stand-in prefab | @POD@ |
+| `capi.eva_real` | the same, from the extracted prefab | @REAL@ |
+| `unit` WP-32b | hand geometry (`tests/test_eva_host.cpp`) | 5 cases, @UNIT@ assertions |
 | `tools.eva_reference`, `tools.eva_extract` | the committed header follows from the configs; the extraction logic on synthetic type trees | ok |
 | `capi.flight_slice_twin` | a flight without EVA | STATE_HASH `2c4ae66445a41c81`, unchanged |
 
@@ -10078,6 +10112,7 @@ kerbal each tick, so it lies between the speed after friction and the commanded 
 | ragdoll | approximate | one body with the ragdoll nodes' colliders in the rest pose instead of a Rigidbody per node with CharacterJoints: it tumbles, slides and recovers, limbs do not fold |
 | animation clock | approximate | CrossFade / Blend as linear weights; no layer synchronisation. The state machine reads only times and lengths |
 | colliders on bones | approximate | the prefab's rest pose; they do not follow the animated bones |
+| a collider whose layer meets only parts or only the ground | approximate | solid for both: the kerbal is one body with one layer |
 | triggers (ladder, airlock) | exact in effect | tested after each step per collider pair, exits before stays |
 | a state whose clip is missing | changed | an empty state; KSP logs it (KerbalAnimationManager.cs:184) and later throws a NullReferenceException |
 | a flight without EVA | exact | no process-wide seam is set before the first kerbal, but for one wrapper on `beforePartsStart` that hands through |
@@ -10106,31 +10141,31 @@ kerbal each tick, so it lies between the speed after friction and the commanded 
   (`go`, `rb`, `collider`), `Animations` (`KerbalAnimationManager`: every `KerbalAnimationState`, `syncLayers`);
 - `Part.CrewCapacity`; every Collider of the tree with its Transform chain; `Animation.m_Animations` with each AnimationClip's curves (length) and wrap mode.
 
-Not read yet, and not needed by the core so far: the prefab's joints (CharacterJoint limits), root motion, the PhysicsManager's layer collision
-matrix (the host lets the kerbal collide with every solid collider). The Vintage and Future prefabs are in PartLoader, their PART configs come
+and `PhysicsManager.m_LayerCollisionMatrix` (`globalgamemanagers`).
+
+Not read yet, and not needed by the core so far: the prefab's joints (CharacterJoint limits), root motion, blend modes and mixing transforms of the
+clip states (the shell needs those two to draw layered clips). The Vintage and Future prefabs are in PartLoader, their PART configs come
 with the expansions, which the GameData mirror does not have.
 
 ### Data files (SYNTHETIC, `tools/wp32b/make_test_data.py`)
 
 | file below `tests/data/wp32b` | origin | sha256 |
 |---|---|---|
-| `eva/kerbals.json` | made up, no game data | `806999e14f46ecfacc3ce58363cbf3540b35ca04c5691887596d27c40780fa33` |
+| `eva/kerbals.json` | made up, no game data | `1c8f2908f714c214449a6acccd4508a7e5110c8911d65020f917c908be4ce41f` |
 | `pod.mu` | made up: a box, a hatch and a 24 m ladder in place of Mk1-3.mu | `3448a0686ba06af367f1a9f40b16fc539da328332ef8ff49605406c277ba9383` |
+| `short_pod.mu` | made up: the hatch at the pod's side and a 1 m ladder there | `9288aba1f633f6ab2d0f187f195d7b3c82d37b03a3fdf85b12f56aee58bf640c` |
 | `mucollider_reference.json` | `tests/data/mucollider_reference.json` and that pod | `b567877b9ef5c4fcc0b0c40988e438b31d93e06c604fd68b556c55bed50ba417` |
-| `eva_reference.h` | `reference.py` from `testdata/GameData-mirror` (kerbalEVA.cfg, Parachute.cfg, Jetpack.cfg, ResourcesGeneric.cfg, Physics.cfg) | `cecfd19d3a721b092a28dc6c95a41a0ebb193ae51fd749446f01cca19e4d07aa` |
+| `eva_reference.h` | `reference.py` from `testdata/GameData-mirror` (kerbalEVA.cfg, Parachute.cfg, Jetpack.cfg, ResourcesGeneric.cfg, Physics.cfg) | `1ee8a27cbb15887f41ed9579f1be92612b1ae2da68fe583f4f89547afa79b2f0` |
 
 ### Verification
 
-Own runs, 2026-12-23, Windows (MSVC RelWithDebInfo), tree with main `15d0d4f4` merged and `core/build` deleted before: full suite 85 of 85 passed; unit binary
-with `--order-by=rand -rs=11` and `-rs=27`: 1244 cases / 1,773,831 assertions each, no failure; `capi.flight_slice` STATE_HASH `2c4ae66445a41c81`
-and `capi.kerbalx_orbit` `1d5bfde53474dab6`, both as on main; `pr_review.py` 0 failing checks. Linux: `g++ -fsyntax-only` over the changed `.cpp`
-files only. Not run: the extraction tool on the game, anything in Unreal, a comparison with a running KSP.
+@VERIFICATION@
 
-Done fraction: WP-32 0.85 (was 0.7) is an estimate, not measured by the citation method of "WP-44b". Open: the flag, seats, the run on the real prefabs.
+Done fraction: WP-32 0.85 (was 0.7) is an estimate, not measured by the citation method of "WP-44b". Open: the flag, seats, the run with the game's own pod.
 
 ### Rest list
 
-1. Run `extract_eva_kerbals.py` on the game copy, look at its "missing" list, then fly with the result.
+1. Run the two commands of "The real kerbals" on the game copy: the first extraction is of the older kind. Then look at the raw wrap modes and the layer matrix.
 2. Flag: `FlagSite.cs` (a vessel from PartLoader.parts[2]), then show the button again (`EvaHost::Attach`).
 3. External command seats (`KerbalSeat.cs`) behind `IEvaSeat`; the grapple.
 4. Hosted gates for clambering, the parachute, welding / construction, surface samples, a blocked hatch and the "no room for the data" question.
