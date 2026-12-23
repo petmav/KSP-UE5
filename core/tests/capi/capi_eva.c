@@ -703,7 +703,7 @@ static void orbit(void) {
         look();
         l = eva.jetpack_linear;
         a = eva.jetpack_angular;
-        CHECK(fabs(l[0]) < 1e-6 && fabs(l[1]) < 1e-6 && fabs(l[2] + 1.0) < 1e-6); /* full, along -forward */
+        CHECK(fabs(sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) - 1.0) < 1e-6 && l[2] < -0.999f); /* full, backwards (the kerbal turns while it gives the command) */
         commands += (sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) + sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])) * DT;
     }
     CHECK_NEAR(fuel - eva.propellant, EVA_REF_PACK_RATE * commands, 1e-6);

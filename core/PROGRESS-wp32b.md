@@ -6,6 +6,6 @@
       keeps STATE_HASH 2c4ae66445a41c81; EVA unit tests 109 / 109
 - [x] gate `capi.eva`: pad (ladder, walk, turn, run, jump, EVA report, board, 23 m fall), water, crash, orbit (jetpack out and back)
 - [x] expected values: `tools/wp32b/reference.py`
-- [ ] unit tests of the new physics calls and the data loader
-- [ ] extraction tool for the prefab values, with its test
+- [x] unit tests of the new physics calls and the data loader (`tests/test_eva_host.cpp`)
+- [x] extraction tool for the prefab values, with its test (not run on the game)
 - [ ] STATUS / README / progress.csv, checklist, PR
