@@ -182,6 +182,7 @@ public:
     size_t gimbalUpdates = 0, gimbaledThrustTransforms = 0;
     // WP-20g: servo FixedUpdates of the last FixedUpdate, servo Updates of the last Update
     size_t servoFixedUpdates = 0, servoUpdates = 0;
+    std::vector<Part*> exploding;  // WP-58a: parts past a temperature / pressure / g limit, exploded after the pass
 
 private:
     void EngineFixedUpdate(Part& part, ModuleEngines& e, Vessel& v, VesselPhysics* vp);
