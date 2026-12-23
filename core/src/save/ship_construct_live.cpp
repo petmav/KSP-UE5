@@ -281,7 +281,7 @@ ConfigNode::NodePtr ShipConstruct::SaveShipFromParts() {
         }
         // part.Events.OnSave / Actions.OnSave: the part's lists are the nodes they were loaded from (Part's PAW lists are not modelled)
         (part->partEventsNode ? part->partEventsNode->CopyTo(*n2.AddNode("EVENTS")) : (void)n2.AddNode("EVENTS"));
-        (part->partActionsNode ? part->partActionsNode->CopyTo(*n2.AddNode("ACTIONS")) : (void)n2.AddNode("ACTIONS"));
+        part->Actions().OnSave(*n2.AddNode("ACTIONS"));  // ShipConstruct.cs:274
         part->OnSave(*n2.AddNode("PARTDATA"));
         for (size_t m = 0; m < part->Modules().Count(); m++) part->Modules().GetModule(m)->Save(*n2.AddNode("MODULE"));
         for (int r = 0; r < part->Resources.Count(); r++) part->Resources[static_cast<size_t>(r)].Save(*n2.AddNode("RESOURCE"));

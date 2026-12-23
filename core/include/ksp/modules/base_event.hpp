@@ -206,7 +206,10 @@ public:
     static constexpr int64_t ControlAction = 1 | 8 | 16;  // Stage | RCS | SAS
     BaseActionList(PartModule* module, const ModuleClassInfo& cls);
     explicit BaseActionList(const ModuleClassInfo& cls);
+    BaseActionList() = default;  // filled with Add (the Part's own list)
+    BaseAction* Add(std::string name, const KSPActionAttribute& attr);  // BaseActionList.cs:120
     PartModule* module = nullptr;
+    Part* part = nullptr;  // BaseActionList.cs:45: the Part's own list (module lists: module->part)
     size_t Count() const { return actions_.size(); }
     BaseAction* operator[](std::string_view name) const;  // first with the name
     BaseAction* operator[](size_t i) const { return actions_[i].get(); }

@@ -41,9 +41,10 @@ std::vector<BaseAction*> BaseAction::CreateActionList(const std::vector<Part*>& 
     return list;
 }
 
-// BaseAction.cs:236 (the Part's own p.Actions list is not modelled: its three [KSPAction]s only appear once a craft assigns them)
+// BaseAction.cs:236
 std::vector<BaseAction*> BaseAction::CreateActionList(Part& p, int64_t group, int overrideGroup, bool overrideDefault, bool include) {
     std::vector<BaseAction*> list;
+    for (size_t i = 0; i < p.Actions().Count(); i++) AddAction(list, group, overrideGroup, overrideDefault, include, p.Actions()[i]);
     const size_t count2 = p.Modules().Count();
     for (size_t j = 0; j < count2; j++) {
         PartModule* partModule = p.Modules()[j];
@@ -55,10 +56,12 @@ std::vector<BaseAction*> BaseAction::CreateActionList(Part& p, int64_t group, in
     return list;
 }
 
-// BaseAction.cs:267 (sic: only Part.Actions is searched, not the modules'; Part.Actions is not modelled, so every flag is false)
-std::vector<bool> BaseAction::CreateGroupList(Part& /*p*/, int /*overrideGroup*/) {
+// BaseAction.cs:267 (sic: only Part.Actions is searched, not the modules')
+std::vector<bool> BaseAction::CreateGroupList(Part& p, int overrideGroup) {
     const int num = ActionGroupsLength();
-    return std::vector<bool>(static_cast<size_t>(num), false);
+    std::vector<bool> list;
+    for (int i = 0; i < num; i++) list.push_back(p.Actions().Contains(int64_t{1} << i, overrideGroup));
+    return list;
 }
 
 // BaseAction.cs:308
@@ -72,7 +75,10 @@ std::vector<bool> BaseAction::CreateGroupList(const std::vector<Part*>& parts, i
         const size_t count = parts.size();
         for (size_t j = 0; j < count; j++) {
             Part* part = parts[j];
-            // part.Actions.Contains(group, groupOverride) is false (not modelled), then the modules
+            if (part->Actions().Contains(group, groupOverride)) {
+                flag = true;
+                break;
+            }
             const size_t count2 = part->Modules().Count();
             for (size_t k = 0; k < count2; k++) {
                 if (part->Modules()[k]->Actions().Contains(group, groupOverride)) {
@@ -89,6 +95,8 @@ std::vector<bool> BaseAction::CreateGroupList(const std::vector<Part*>& parts, i
 
 // BaseAction.cs:346
 bool BaseAction::ContainsNonDefaultActions(Part& p) {
+    for (size_t i = 0; i < p.Actions().Count(); i++)
+        if (p.Actions()[i]->ContainsNonDefaultActions()) return true;
     const size_t count2 = p.Modules().Count();
     for (size_t i = 0; i < count2; i++) {
         PartModule* partModule = p.Modules()[i];

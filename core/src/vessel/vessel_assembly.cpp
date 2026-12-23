@@ -66,8 +66,8 @@ CraftParts BuildCraftParts(const ShipConstruct& ship, const std::function<const 
         for (const auto& m : d.modules) part->LoadModule(*m, moduleIndex);
         for (const auto& r : d.resources) part->SetResource(*r);
         if (d.partData) part->OnLoad(*d.partData);
-        // ShipConstruct.cs:600-620: ACTIONS / EVENTS (Part.Events / Actions are kept as nodes, WP-13), EFFECTS, VESSELNAMING
-        if (d.actions) part->partActionsNode = d.actions->CreateCopy();
+        // ShipConstruct.cs:589-620: ACTIONS / EVENTS (Part.Events is kept as a node, WP-13), EFFECTS, VESSELNAMING
+        if (d.actions) part->Actions().OnLoad(*d.actions);  // ShipConstruct.cs:592
         if (d.events) part->partEventsNode = d.events->CreateCopy();
         if (d.effects) part->LoadEffects(*d.effects);
         if (d.vesselNaming) part->vesselNaming = std::make_shared<VesselNaming>(*d.vesselNaming);

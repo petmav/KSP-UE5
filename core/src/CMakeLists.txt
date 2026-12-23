@@ -408,6 +408,7 @@ add_library(kspcore STATIC
     parts/part_contact.cpp
     parts/part_shield.cpp
     parts/part_pack.cpp
+    parts/part_actions.cpp
     parts/compound_part.cpp
     vessel/vessel_staging.cpp
     vessel/delta_v_part_info.cpp
