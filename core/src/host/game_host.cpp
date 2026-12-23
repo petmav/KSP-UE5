@@ -2652,7 +2652,9 @@ bool GameHost::LoadGame(const std::string& saveName, const std::string& file) {
         std::unique_ptr<Game> game = GamePersistence::LoadGame(file, saveName, true, true);
         if (!game) throw std::runtime_error("no such save or incompatible: " + saveName + "/" + file);
         impl_->saveFolder = saveName;
-        if (impl_->flight || impl_->tracking || impl_->editor || impl_->spaceCenter->Active()) impl_->EndScene();  // loading a game is the main menu's: as in NewGame
+        // a game is loaded in the main menu (MainMenu.cs:598): a scene still running ends there. Game.Load needs a ScenarioRunner, and with the
+        // flags of a scene that has a planetarium it would make the vessels in a scene that is gone (WP-FIX-12)
+        if (!impl_->runner || impl_->flight || impl_->tracking || impl_->editor || impl_->spaceCenter->Active()) impl_->StartScene(GameScenes::MAINMENU);
         HighLogic::currentGameOwner = std::shared_ptr<Game>(std::move(game));
         // HighLogic.CurrentGame = the loaded game (MainMenu.cs:598): without it the pointer stays on the game just freed
         HighLogic::CurrentGame(HighLogic::currentGameOwner.get());
