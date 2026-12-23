@@ -28,6 +28,7 @@
 #include "kspcore/kspcore_game.h"
 
 namespace ksp {
+class Vessel;
 struct PartModelPrototype;
 }
 
@@ -128,6 +129,7 @@ public:
     bool ResumeFlight(const std::string& saveName, const std::string& file);
     bool ExitToMainMenu();
     bool FlyVessel(const std::string& saveName, const std::string& file, int vesselIndex);
+    bool FlyVessel(const std::string& saveName, const Vessel& vessel);  // a vessel of the running scene, out of flight (WP-FIX-12)
     bool PauseMenuState(kspcore_pause_menu& out);
     const std::string& SceneEvents();
     // missions (WP-54e, src/host/mission_host.cpp)

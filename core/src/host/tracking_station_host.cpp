@@ -10,6 +10,7 @@
 #include <stdexcept>
 
 #include "host_internal.hpp"
+#include "rails_vessels.hpp"
 #include "ksp/cameras/planetarium_camera.hpp"
 #include "ksp/career/career.hpp"
 #include "ksp/celestial/celestial_body.hpp"
@@ -43,7 +44,6 @@
 #include "ksp/space_center/space_center.hpp"
 #include "ksp/terrain/pqs.hpp"
 #include "ksp/vessel/discovery_info.hpp"
-#include "ksp/vessel/flight_scene.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_tracking.h"
@@ -63,8 +63,6 @@ bool Hosted(const std::string& name) {
     return std::any_of(std::begin(kModules), std::end(kModules), [&name](const char* m) { return name == m; });
 }
 
-constexpr int kFrameCountBase = 1000000;
-
 }  // namespace
 
 struct TrackingStationHost::Impl {
@@ -79,7 +77,7 @@ struct TrackingStationHost::Impl {
     std::vector<std::unique_ptr<MapObject>> mapObjects;
     TrackingState state;
     bool listening = false;
-    int levelFrame0 = 0;
+    RailsVessels rails;  // the planetarium and the vessels (WP-FIX-12: shared with the space center)
     // the factory's registrations before the scene: the other scenes of this host do not run the career modules, so they are put back
     std::vector<std::pair<std::string, ScenarioModuleFactory::Creator>> registered;
     bool canTrack = true;
@@ -93,12 +91,8 @@ struct TrackingStationHost::Impl {
         PlanetariumCamera::env = PlanetariumCameraEnvironment{};
         camera.reset();
         mapObjects.clear();
-        FlightGlobals::Clear();
-        Vessel::SpawnedVessels().clear();
+        rails.End();
         if (TimeWarp::environment == &twEnv) TimeWarp::environment = nullptr;
-        if (deps.planetarium != nullptr) deps.planetarium->timeScale = 1.0;
-        Time::timeScale = 1.0f;
-        Time::fixedDeltaTime = 0.02f;
         InputLockManager::RemoveControlLock("TimeWarpLock");
         InputLockManager::RemoveControlLock("TimeWarpTo");
         CareerEnvironment::Reset();
@@ -107,7 +101,6 @@ struct TrackingStationHost::Impl {
         registered.clear();
         spaceCenter.reset();
         variables.reset();
-        Vessel::env = VesselEnvironment{};
     }
 
     // ---- the career's seams (what Funding / R&D / Reputation / VesselRecovery ask of the scene) -----------------------------------
@@ -179,23 +172,12 @@ struct TrackingStationHost::Impl {
         Game* game = HighLogic::CurrentGame();
         if (game == nullptr || !game->flightState) throw std::runtime_error("the tracking station needs a game");
         Register();
-        Vessel::env = VesselEnvironment{};
-        Vessel::env.LoadedSceneIsFlight = false;
-        Vessel::env.frameCount = kFrameCountBase;
-        Vessel::env.pqsSurfaceHeight = [](CelestialBody& b, const Vector3d& n) {
-            return b.pqsController != nullptr ? b.pqsController->GetSurfaceHeight(n, true) : b.Radius;
-        };
-        for (CelestialBody* b : deps.system->Bodies()) b->inverseRotation = false;
-        deps.attachHeightPqs();
-        FlightGlobals::ready = false;  // no active vessel: nothing loads or unpacks (Vessel.cs:3010)
-        FlightGlobals::ActiveVessel = nullptr;
-        FlightGlobals::currentMainBody = home;
-        deps.planetarium->fixedDeltaTime = 0.02;
-        deps.planetarium->timeScale = 1.0;
-        Time::fixedDeltaTime = 0.02f;
-        Time::timeScale = 1.0f;
-        Planetarium::SetUniversalTime(game->flightState->universalTime);
-        deps.planetarium->UpdateCBs();
+        RailsVessels::World world;
+        world.system = deps.system;
+        world.planetarium = deps.planetarium;
+        world.home = home;
+        world.attachHeightPqs = deps.attachHeightPqs;
+        rails.Begin(world, game->flightState->universalTime);
         twEnv.LoadedSceneValue = GameScenes::TRACKSTATION;
         TimeWarp::environment = &twEnv;
         tw.LoadStockPrefab();
@@ -211,6 +193,7 @@ struct TrackingStationHost::Impl {
         game->scenarios = hosted;
         game->Load();
         game->scenarios = scenarios;
+        rails.Started();
         if (ScenarioRunner::Instance() != nullptr) {
             // the MonoBehaviour Start of the modules, which Unity calls before the first frame
             for (const std::unique_ptr<ScenarioModule>& m : ScenarioRunner::GetLoadedModules()) {
@@ -225,7 +208,6 @@ struct TrackingStationHost::Impl {
         // added after the ScenarioRunner's own listener, so it runs before the modules are destroyed
         GE::onGameSceneLoadRequested.Add(this, &Impl::OnSceneLoadRequested);
         listening = true;
-        levelFrame0 = Time::frameCount;
         deps.loop->AddScript("KspHost.Tracking", PlayerLoop::TimingOrderKey(TimingManager::TimingStage::Normal),
                              Delegate<void()>::Bind(this, &Impl::Update), Delegate<void()>::Bind(this, &Impl::FixedUpdate),
                              Delegate<void()>::Bind(this, &Impl::LateUpdate));
@@ -316,9 +298,7 @@ struct TrackingStationHost::Impl {
 
     // the order of the flight scene without physics: Planetarium, the vessels on rails, TimeWarp
     void FixedUpdate() {
-        Vessel::env.frameCount = kFrameCountBase + 1000 + (Time::frameCount - levelFrame0);
-        deps.planetarium->FixedUpdate();
-        FlightScene::FixedUpdate();
+        rails.FixedUpdate();
         tw.FixedUpdate();
         ReadWarpInput();
         tw.ResumeAfterFixedUpdate();
@@ -326,18 +306,16 @@ struct TrackingStationHost::Impl {
 
     void Update() {
         Mouse::Update();
-        Vessel::env.timeSinceLevelLoad += Time::deltaTime;
-        Vessel::env.deltaTime = Time::deltaTime;
         deps.applyCommands();
         ReadWarpInput();
         tw.Update();
-        FlightScene::Update();
+        rails.Update();
         Mouse::ResumeCoroutines();
         tw.ResumeAfterUpdate();
     }
 
     void LateUpdate() {
-        FlightScene::LateUpdate();
+        rails.LateUpdate();
         SyncMapObjects();
         camera->LateUpdate();
     }
