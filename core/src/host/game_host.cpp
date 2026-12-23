@@ -27,8 +27,10 @@
 #include "career_host.hpp"
 #include "science_dialog.hpp"
 #include "interior_host.hpp"
+#include "inventory_host.hpp"
 #include "space_center_host.hpp"
 #include "tracking_station_host.hpp"
+#include "ksp/eva/kerbal_eva.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/career/scenario_misc.hpp"
@@ -560,6 +562,15 @@ struct GameHost::Impl : MissionHostScene {
     std::vector<PartResourceRow> resourceRows;
     Part* LoadedPart(uint32_t flightId) const;
     void ApplyCommands();
+    // WP-33b: made by the first call of kspcore_inventory.h, or by a kerbal outside
+    std::unique_ptr<InventoryHost> inventory;
+    InventoryHost& Inventory();
+    void InventoryFrame();
+    void AddInventoryScript() {
+        loop->AddScript("KspHost.Inventory", PlayerLoop::TimingOrderKey(TimingManager::TimingStage::Normal), Delegate<void()>::Bind(this, &Impl::InventoryFrame),
+                        Delegate<void()>::Bind(this, &Impl::InventoryNothing), Delegate<void()>::Bind(this, &Impl::InventoryNothing));
+    }
+    void InventoryNothing() {}
 };
 
 // The flight scene as the Unity scene objects made it, in WP-20g's host-contract order
@@ -610,6 +621,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<PQSCity> city;
     std::unique_ptr<SceneryCityHost> kscHost;
     std::unique_ptr<PSystemSetup> setup;
+    std::vector<std::shared_ptr<ProtoVessel>> protos;  // WP-33b: of the vessels made from a node in this flight
     std::vector<std::unique_ptr<Vessel>> owned;  // vessels the launch path made (the host owns the Vessel objects)
     int spawnIndex = -1;
     std::string spawnTitle = "Launch Pad";  // displaylandedAt of the launch
@@ -931,6 +943,10 @@ GameHost::Impl::Flight::~Flight() {
     // the navball speed modes (FlightGlobals.cs:128-130) follow the active vessel's altitude in every FlightGlobals.Update: a flight that
     // reached orbit leaves Orbit; the next scene starts at the Surface default (what the Unity scene's new FlightGlobals object has)
     FlightGlobals::ResetSpeedModesForTests();
+    for (const auto* list : {&owned, &Vessel::SpawnedVessels()})
+        for (const std::unique_ptr<Vessel>& v : *list)
+            for (Part* p : v->parts)
+                if (auto* k = p != nullptr ? dynamic_cast<KerbalEVA*>(p->FindModuleOfClass("KerbalEVA")) : nullptr) k->ForgetLadderPart();
     owned.clear();
     Vessel::SpawnedVessels().clear();
     eva.reset();  // after the kerbals' parts, before the bubble
@@ -1918,6 +1934,39 @@ SpaceCenterHost& GameHost::SpaceCenter() { return *impl_->spaceCenter; }
 CareerHost& GameHost::Career() { return impl_->career; }
 const KSP::UI::Screens::MissionRecoveryDialog* GameHost::RecoveryDialog() const { return impl_->recovery.get(); }
 
+InventoryHost& GameHost::Inventory() { return impl_->Inventory(); }
+
+InventoryHost& GameHost::Impl::Inventory() {
+    if (inventory) return *inventory;
+    InventoryHostScene s;
+    s.screenMessage = [this](const std::string& text, float duration) { MissionScreenMessage(text, duration); };
+    if (editor) {
+        s.editor = true;
+        s.editorParts = [this] { return editor->ShipParts(); };
+    } else if (flight && flight->bubble) {
+        Flight* f = flight.get();
+        s.bubble = f->bubble.get();
+        s.partShapes = [f](Part& p) {
+            const std::shared_ptr<mu::PartModelRig> rig = f->models->LiveRig(p);
+            return rig && rig->Valid() ? rig->Colliders() : f->colliders->Shapes(p);
+        };
+        s.mapShown = [f] { return f->MapShown(); };
+        s.adoptVessel = [f](std::unique_ptr<Vessel> v, std::shared_ptr<ProtoVessel> p) {
+            f->protos.push_back(std::move(p));
+            f->owned.push_back(std::move(v));
+        };
+    } else {
+        throw std::logic_error("no flight or editor scene is running");
+    }
+    inventory = std::make_unique<InventoryHost>(std::move(s));
+    return *inventory;
+}
+
+void GameHost::Impl::InventoryFrame() {
+    if (!inventory && flight && flight->eva && flight->eva->Active()) Inventory();
+    if (inventory) inventory->Update(Time::deltaTime);
+}
+
 EvaHost& GameHost::Eva() {
     if (!impl_->flight || !impl_->flight->eva) throw std::logic_error("no flight is running");
     return *impl_->flight->eva;
@@ -1983,6 +2032,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
         Flight* f = flight.get();
         loop->AddScript("KspHost.Flight", PlayerLoop::TimingOrderKey(TimingManager::TimingStage::Normal), Delegate<void()>::Bind(f, &Flight::UpdateScript),
                         Delegate<void()>::Bind(f, &Flight::FixedUpdateScript), Delegate<void()>::Bind(f, &Flight::LateUpdateScript));
+        AddInventoryScript();  // WP-33b
     } else if (s == GameScenes::EDITOR) {
         StartEditorScene();
     } else {
@@ -2107,6 +2157,8 @@ void GameHost::Impl::EndScene() {
     if (missions) missions->OnSceneEnd();
     if (spaceCenter) spaceCenter->End();
     career.End();  // WP-46b: while the scene's vessels still exist
+    loop->RemoveScript("KspHost.Inventory");  // WP-33b
+    inventory.reset();
     flight.reset();
     tracking.reset();  // before the runner: the scene's modules are the runner's
     editor.reset();
@@ -2780,6 +2832,7 @@ bool GameHost::SaveGame(const std::string& saveName, const std::string& file) {
         if (g == nullptr) throw std::runtime_error("no current game");
         if (impl_->tracking) return impl_->tracking->Save(file, saveName);  // WP-44c
         impl_->career.Sync();  // WP-46a/b: what the space center's or the editor's modules hold
+        if (impl_->inventory) impl_->inventory->ReturnHeld();  // WP-33b: a part on the cursor is in no inventory
         const bool live = impl_->flight || impl_->spaceCenter->Active();
         const std::string r = GamePersistence::SaveGame(live ? g->Updated(GameScenes::LOADING) : *g, file, saveName, SaveMode::OVERWRITE);
         return !r.empty();
@@ -3316,6 +3369,7 @@ void GameHost::Impl::StartEditorScene() {
     EditorHost* e = editor.get();
     loop->AddScript("KspHost.Editor", PlayerLoop::TimingOrderKey(TimingManager::TimingStage::Normal), Delegate<void()>::Bind(e, &EditorHost::UpdateScript),
                     Delegate<void()>::Bind(e, &EditorHost::FixedUpdateScript), Delegate<void()>::Bind(e, &EditorHost::LateUpdateScript));
+    AddInventoryScript();  // WP-33b
 }
 
 // VehicleAssemblyBuilding.OnClicked / SpacePlaneHangarBuilding.OnClicked (VehicleAssemblyBuilding.cs:37)

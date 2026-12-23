@@ -58,6 +58,7 @@ ProtoPartModuleSnapshot::ProtoPartModuleSnapshot(PartModule& module) {
         hasSaved_ = true;
     }
     module.snapshot = this;
+    Track(module);
     if (hasSaved_) GE::onProtoPartModuleSnapshotSave.Fire(GE::FromToAction<ProtoPartModuleSnapshot*, ConfigNode*>(this, nullptr));
 }
 
@@ -71,12 +72,19 @@ PartModule* ProtoPartModuleSnapshot::Load(Part& hostPart, int& moduleIndex) {
     }
     partModule->snapshot = this;
     moduleRef = partModule;
+    Track(*partModule);
     return partModule;
+}
+
+void ProtoPartModuleSnapshot::Track(PartModule& module) {
+    Part* part = dynamic_cast<Part*>(module.part);
+    life_ = part != nullptr ? part->Modules().Weak(&module) : std::weak_ptr<PartModule>();
+    tracked_ = life_.expired() ? nullptr : &module;  // a module outside a part's list is not tracked
 }
 
 // ProtoPartModuleSnapshot.cs:72
 void ProtoPartModuleSnapshot::EnsureModuleValuesIsInitialized() {
-    if (!hasSaved_ && moduleRef != nullptr) {
+    if (!hasSaved_ && LiveModule() != nullptr) {
         moduleRef->Save(*moduleValues);
         hasSaved_ = true;
     }
@@ -266,7 +274,7 @@ std::unique_ptr<Part> ProtoPartSnapshot::CreatePart() {
     PartVariant* partVariant = nullptr;
     size_t count = modules.size();
     while (count-- > 0) {
-        if (modules[count]->moduleName == "ModulePartVariants" && modules[count]->moduleRef != nullptr)
+        if (modules[count]->moduleName == "ModulePartVariants" && modules[count]->LiveModule() != nullptr)
             partVariant = static_cast<ModulePartVariants*>(modules[count]->moduleRef)->SelectedVariant();
     }
     if (partInfo == nullptr) return nullptr;

@@ -10976,3 +10976,87 @@ Gates, own runs on `c12e4f74` (int12 with main `997c745c` merged), 2026-12-24, W
 install skip); unit binary in random order, seeds 11 and 27, 1257 of 1257 cases each; `capi.flight_slice` `2c4ae66445a41c81` and `capi.kerbalx_orbit`
 `1d5bfde53474dab6` unchanged; `pr_review.py` 0 failing checks; `g++ -fsyntax-only` in WSL clean on the three changed C++ files. No golden dataset or tolerance was
 added or changed.
+
+## WP-33b: inventories and ground parts in the hosted game (core half)
+
+`include/kspcore/kspcore_inventory.h`, `src/host/inventory_host.{hpp,cpp}`, `src/capi/kspcore_inventory.cpp`. Direct functions only: command numbers
+250 to 279, reserved for this package, are unused.
+
+### What a shell has to call and show
+
+One inventory window per entry of `kspcore_inventory_containers` (every container part and seated or walking kerbal of the loaded vessels, or of the
+editor's ship): title, slots, free slots, volume and mass with their limits (`KSPCORE_INVENTORY_VOLUME_LIMIT` / `_MASS_LIMIT` say which exist), and
+`KSPCORE_INVENTORY_IN_REACH` (grey the window otherwise). `kspcore_inventory_slots` gives the grid: part, quantity, stack size, mass, packed volume,
+`deployable` (show the "place" button). The containers are keyed by `(part_id, kerbal)`.
+
+The mouse is click-carry-click, as in KSP. `kspcore_inventory_pick` (with `KSPCORE_INVENTORY_MODIFIER`: the whole stack) puts a part on the cursor;
+draw the icon from `kspcore_inventory_get_held`. While over a slot, `kspcore_inventory_get_preview` gives the volume and mass the drop would make and
+whether they are over (red bars). `kspcore_inventory_put`: 1 stored, 2 still holding (a swap or a part of a stack), 0 refused, -1 error;
+`kspcore_inventory_reason` and `kspcore_inventory_refusal` say why. KSP itself shows a text only for a part with children (#autoLOC_6005091); over the
+volume or mass limit its click does nothing, and so does this one. `kspcore_inventory_return` puts the cursor's part back. In the editor,
+`kspcore_inventory_hold_new` takes a part from the list and `_discard` drops it.
+
+Ground parts: `kspcore_inventory_place` (kerbal out, landed, the active vessel), then every frame `kspcore_inventory_get_placement` (position, rotation,
+`ok`) to draw the ghost; the usual translation keys turn it, `_place_confirm` / `_place_cancel` or the jump and pause keys end it. The part is its own
+vessel; its "RetrievePart" button is in `kspcore_part_window`. Construction: `kspcore_construction_open` and `kspcore_construction_get_state`
+(open, mode, assisting kerbals, weight limit, gravity, mass limit). The repair buttons of the part window now check engineer and kits.
+
+### Gate (`capi.inventory`)
+
+`tests/capi/capi_inventory.c` drives a hosted VAB and flight and writes what the library answers; `tools/wp33b/check_inventory.py` computes the same
+records from the part configs and the C# rules, without the port, and compares them as text (floats at `%.9g`, so equal float32 values). Six values of
+the construction panel are compared separately (weight limit exactly, gravity and mass limit within 0.01 and 0.1: the reference takes g = 9.81 at the pad).
+
+| records | count | compared how | differences |
+|---|---|---|---|
+| container (slots, free, volume, mass, limits, kerbal / in reach) | 52 | text, floats `%.9g` | 0 |
+| slot (part, quantity, stack size, mass, packed volume, deployable) | 128 | text | 0 |
+| call result and reason, held, preview | 41 | text | 0 |
+| placement, turned, retrieve button, vessel counts | 5 | text | 0 |
+| construction panel (open, mode, assisting, weight limit, gravity, mass limit) | 6 | weight limit exact; gravity within 0.002; mass = limit / gravity to 1e-12 | 0 |
+
+Fresh build of the branch with origin/main merged: ctest 126 of 126; unit binary in random order with seeds 11 and 27: 1257 cases,
+1777544 assertions, 0 failed; parity hash of `capi_flight_slice` unchanged (2c4ae66445a41c81); an AddressSanitizer build of `capi_inventory` reports
+nothing; `pr_review.py --base origin/main` 0 failing checks (21 older cite warnings).
+
+The reference had to follow three things KSP does that are easy to miss (all from the C#, none fitted to the output): the game's difficulty keeps
+no kerbal inventories, so seating a kerbal at launch gives the default one again (GameParameters.cs:787, PartCrewManifest.cs:74-77);
+`storedParts` adds up in insertion order, in float32; `HasCapacity` weighs the kerbal's own part with its load against the 65 kg limit
+(ModuleInventoryPart.cs:1584), so a kerbal wearing a jetpack cannot take a ground part back.
+
+Not compared: positions and rotation of the placed lamp (the pod's colliders and the kerbals are the SYNTHETIC ones of `tests/data/wp32b`; only "it
+turns more than 10 degrees" is), and the repair checks (no test drives a broken part).
+
+### Port faults found and fixed
+
+- `UIPartActionControllerInventory::inventoryAndCargoPartExist` asked for a current inventory as well as a held part; KSP asks for the part only
+  (UIPartActionController.cs:871). Without the fix a part from the editor's list went into no slot.
+- The repair buttons (ModuleDeployablePart.cs:406, ModuleWheelDamage.cs:452) repaired without an engineer or kits, and `Repack` had no engineer check
+  (ModuleParachute.cs:252). `RepairEnvironment` (`ksp/modules/eva_repair.hpp`); unset (module tests) the checks pass as before.
+- `UIPartActionControllerInventory` cleared the persistent `isEnabled` of a held part's modules where KSP clears Unity's `Behaviour.enabled`
+  (UIPartActionControllerInventory.cs:674, :719): the value went into the stored part, and a lamp put on the ground came out disabled, with no
+  "Retrieve" button.
+- Four uses of freed memory, found with AddressSanitizer on `capi_inventory` (the gate crashed about one run in three). A stored part's module snapshot
+  kept a pointer to a module of a destroyed part (`ProtoPartModuleSnapshot::LiveModule` / `Detach`); the held part replaced by a slot swap was
+  destroyed before its listeners ran (now at the end of the frame); a scene teardown destroyed a ladder's vessel before the kerbal that had been on
+  it (`KerbalEVA::ForgetLadderPart`); the EVA host restored the pointer to the career host's scheduler after that host had gone, and the database's
+  kerbal prefabs read it at shutdown. The last two were in the tree before this package.
+
+### Deviations
+
+- The cursor's part goes back into an inventory before a quicksave, a save and the end of a scene. After a swap with every slot of the reachable
+  container taken it has nowhere to go: `kspcore_inventory_return` fails with `NO_SLOT` and the part is not in a save made then.
+- A kerbal's cached inventory module is dropped when it leaves or boards, so that it is read again from the roster.
+- A mouse click on a slot is a call; there is no hover state between calls.
+
+### Not done
+
+- A ladder's vessel destroyed **during** a flight while a kerbal still refers to it has the same dangling pointer
+  (`KerbalEVA::_currentLadderPart`); only the teardown is covered. It dates from WP-32b.
+- **Construction with the mouse** (goal 3 beyond open / close / limits): picking a part off a vessel or an inventory into the 3D view, moving, rotating and
+  offsetting it, attaching and dropping it. `EVAConstructionModeEditor` is ported (WP-33) but its hooks (`groundRaycast`, `surfaceRaycastAll`,
+  `hoveredPart`, `cameraPlanePoint`, `nodeIconUnderCursor`, `cargoColliderCount` / `Part`, `weld`, `engineerCount` beyond the kerbal's own,
+  `UpdateInput`) are not filled by the host, and there is no ABI for the mouse ray. It needs part colliders, which the mirror does not have.
+- Ground placement has no overlap test (`currentCollisionCount` unset); part bounds come from the colliders, not the renderers.
+- `KerbalInventoryScenario` is not registered (scenario games only).
+- Nothing was run with the game copy or in Unreal (on hold).
