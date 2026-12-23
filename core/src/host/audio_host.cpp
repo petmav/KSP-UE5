@@ -101,7 +101,7 @@ void AudioHost::Update(GameHost* game, const kspcore_audio_frame& frame) {
     // WP-FIX-11: the tick count runs from the host's start only for a repeatable run (GameConfig.guidSeed), else every session would seek
     // the music to the same places. In the game it is the time since the system started:
     const bool repeatable = GameProcess::Config().guidSeed != 0;
-    // KSPRandom.cs:21 (Environment.TickCount)
+    // C#: KSPRandom() is this(Environment.TickCount), line 21 of KSPRandom.cs
     in.tickCount = repeatable ? static_cast<int32_t>(milliseconds_) : SaveEnvironment::Current().TickCount();
     in.outputPeak = frame.output_peak;
     in.editorFacility = frame.editor_facility;
