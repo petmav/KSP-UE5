@@ -10040,6 +10040,10 @@ difficulty options "part pressure limits" / "g-force limits" on, over pressure o
 
 As in KSP, "no crash damage" does not cover a splashdown (`PartBuoyancy.cs:480` does not ask it).
 
+`/setorbit` refuses an orbit below 1.025 x `CelestialUtilities.GetMinimumOrbitalDistance` (what `CelestialBody.Start` stores). The
+host does not install its highest-peak figure, so on airless bodies with high terrain the limit is a little lower than KSP's
+(Mun: 205 km for 210 km).
+
 Deviations from KSP: the command syntax of the Alt+F12 functions is ours (KSP has buttons); "/" is optional.
 
 Not done:
