@@ -38,6 +38,14 @@ static const struct {
 static uint32_t pad_id, rock_id;
 static double ut0;
 static const char* out_dir;
+static int coroutines_threw; /* a coroutine that throws ends: without this check the contracts would only stop coming */
+
+static void on_log(int level, const char* message, void* user) {
+    (void)user;
+    if (strstr(message, "Coroutine threw") != NULL) ++coroutines_threw;
+    if (level == 2 && getenv("KSP_TEST_LOG") != NULL) printf("  log: %s\n", message);
+    if (strstr(message, "Coroutine threw") != NULL) printf("  %s\n", message);
+}
 
 /* ---- the save --------------------------------------------------------------------------------------------------------------------- */
 
@@ -550,6 +558,23 @@ static void crew_log(void) {
     CHECK(flew);
 }
 
+/* SYNTHETIC, not KSP's values (the game data does not hold them): a facility the save's level belongs to; names for the kerbals of the
+ * rescue and tourist contracts, without which the contract system stops at the first of them */
+static void prefab_data(void) {
+    static const char* const tables[4] = {"KerbalNamesMale", "KerbalNamesFemale", "KerbalSpecialNamesMale", "KerbalSpecialNamesFemale"};
+    static char text[8192];
+    size_t n = (size_t)snprintf(text, sizeof text, "FACILITY\n{\n id = SpaceCenter/AstronautComplex\n LEVEL\n {\n  cost = 0\n }\n LEVEL\n {\n"
+                                                   "  cost = 1000\n }\n LEVEL\n {\n  cost = 3000\n }\n}\nCREW_NAMES\n{\n lastName = Testman\n");
+    int i, k;
+    for (i = 0; i < 4; ++i) {
+        n += (size_t)snprintf(text + n, sizeof text - n, " %s\n {\n", tables[i]);
+        for (k = 0; k < 40; ++k) n += (size_t)snprintf(text + n, sizeof text - n, "  Element = Test%c%c%c\n", 'a' + i, 'a' + k / 20, 'a' + k % 20);
+        n += (size_t)snprintf(text + n, sizeof text - n, " }\n");
+    }
+    snprintf(text + n, sizeof text - n, "}\n");
+    CHECK(kspcore_sc_set_prefab_data(sim, text) == 0);
+}
+
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     if (argc < 8) {
@@ -564,21 +589,21 @@ int main(int argc, char** argv) {
     cfg.data_dir = argv[2];
     cfg.reduced_model_dir = argv[3];
     cfg.saves_dir = saves_dir = argv[4];
+    kspcore_set_log_callback(on_log, NULL);
     CHECK(kspcore_game_init(&cfg) == 1);
     CHECK(kspcore_game_load_database(NULL, NULL) == 1);
     sim = kspcore_sim_create();
     CHECK(sim != NULL);
     save_folder = "fix12";
     CHECK(kspcore_game_new(sim, KSPCORE_MODE_CAREER, save_folder) == 1);
-    /* SYNTHETIC: a facility the save's level belongs to; the game data does not hold the prefab's values */
-    CHECK(kspcore_sc_set_prefab_data(sim, "FACILITY\n{\n id = SpaceCenter/AstronautComplex\n LEVEL\n {\n  cost = 0\n }\n LEVEL\n {\n  cost = 1000\n }\n"
-                                          " LEVEL\n {\n  cost = 3000\n }\n}\n") == 0);
+    prefab_data();
     make_base(argv[5], argv[6]);
     flag_contract();
     crew_counts();
     vessels();
     ways();
     crew_log();
+    CHECK(coroutines_threw == 0);
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     printf("capi.space_center_vessels: passed\n");
