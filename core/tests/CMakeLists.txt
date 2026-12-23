@@ -81,6 +81,7 @@ add_executable(kspcore_tests
     test_flight_slice.cpp
     test_unique_ids.cpp
     test_part_model_host.cpp
+    test_moving_colliders.cpp
     test_flight.cpp
     test_flight2.cpp
     test_flight3.cpp

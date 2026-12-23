@@ -1,0 +1,285 @@
+// WP-FIX-17: the colliders of a part follow its model (ksp/host/moving_colliders.hpp, VesselPhysics::SetPartColliderPoses). SYNTHETIC models only (written here); the
+// part they are put on is a part of the mirror. Expected poses come from the test's own arithmetic on the synthetic model, in float64. The same through the flight
+// host, with saves, loads and warps: tests/capi/capi_moving_colliders.c.
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "doctest/doctest.h"
+#include "physics_bubble_fixture.hpp"
+
+#include "ksp/host/moving_colliders.hpp"
+#include "ksp/host/part_model_host.hpp"
+#include "ksp/parts/mu_model.hpp"
+#include "ksp/parts/part_model.hpp"
+#include "ksp/physics/mu_part_colliders.hpp"
+
+using namespace ksp;
+using namespace ksp::physics;
+using ksp::host::MovingColliders;
+using ksp::host::PartModelHost;
+
+namespace {
+
+constexpr double kDeg = 0.017453292519943295;
+
+mu::AnimCurve Line(const std::string& path, const std::string& property, float from, float to) {
+    mu::AnimCurve c;
+    c.path = path;
+    c.property = property;
+    const float slope = to - from;
+    c.keys = {{0.0f, from, slope, slope, 0}, {1.0f, to, slope, slope, 0}};
+    return c;
+}
+mu::ColliderChunk Chunk(mu::ColliderKind kind, mu::EntryType entry) {
+    mu::ColliderChunk c;
+    c.kind = kind;
+    c.entry = entry;
+    return c;
+}
+mu::ColliderChunk Box(const Vector3f& size, const Vector3f& center) {
+    mu::ColliderChunk c = Chunk(mu::ColliderKind::Box, mu::EntryType::BoxCollider);
+    c.size = size;
+    c.center = center;
+    return c;
+}
+mu::ColliderChunk Mesh(const Vector3f& lo, const Vector3f& hi) {
+    mu::ColliderChunk c = Chunk(mu::ColliderKind::Mesh, mu::EntryType::MeshCollider);
+    for (int i = 0; i < 8; ++i) c.mesh.vertices.emplace_back((i & 1) ? hi.x : lo.x, (i & 2) ? hi.y : lo.y, (i & 4) ? hi.z : lo.z);
+    return c;
+}
+
+// A vessel of three stock parts at rest at the origin of the physics frame, the synthetic model on its root part; no gravity
+struct Scene {
+    wp20b::World w;
+    std::shared_ptr<mu::Model> model = std::make_shared<mu::Model>();
+    std::shared_ptr<PartModelPrototype> prototype = std::make_shared<PartModelPrototype>();
+    std::unique_ptr<MuPartColliders> shapes;
+    std::unique_ptr<MovingColliders> movers;
+    std::unique_ptr<PartModelHost> models;
+    std::unique_ptr<wp19b::BubbleScene> bubble;
+    std::unique_ptr<Vessel> v;
+    Part* part = nullptr;
+    VesselPhysics* vp = nullptr;
+
+    // `moves`: the nodes below the model's root; `curves`: the clip "move", one second long
+    Scene(std::vector<mu::Node> nodes, std::vector<mu::AnimCurve> curves) {
+        model->root.name = "model";
+        model->root.children = std::move(nodes);
+        mu::AnimClip clip;
+        clip.name = "move";
+        clip.curves = std::move(curves);
+        mu::AnimationChunk animation;
+        animation.clips.push_back(clip);
+        model->root.animations.push_back(animation);
+        mu::ModelInstance mi;
+        mi.model = model.get();
+        prototype->models.push_back(model);
+        prototype->rig = mu::PartModelRig::Build(1.0f, {mi});
+        shapes = std::make_unique<MuPartColliders>([this](const std::string&) { return std::static_pointer_cast<const mu::Model>(model); });
+        PhysicsBubbleOptions o;
+        o.vessel.colliders = [this](const Part& p) {
+            std::vector<ColliderProxy> now;
+            return movers->Colliders(p, now) ? now : DragCubeColliderProxy(p);
+        };
+        o.vessel.mutableColliders = o.vessel.keepInertia = [this](const Part& p) { return movers->Moves(p); };
+        bubble = std::make_unique<wp19b::BubbleScene>(w, o);
+        models = std::make_unique<PartModelHost>([this](const Part& p) { return &p == part ? prototype : nullptr; }, &bubble->bubble);
+        movers = std::make_unique<MovingColliders>(*models, *shapes, bubble->bubble);
+        movers->Install();
+        v = w.CraftHead("PhysProf-S", 3);
+        part = v->rootPart;
+        v->packed = false;
+        vp = &bubble->bubble.Host().Create(*v, VesselPose{});
+    }
+    ~Scene() {
+        bubble->bubble.Host().DestroyAll();
+        movers.reset();
+        v.reset();
+    }
+    PhysicsWorld& World() { return bubble->world; }
+    mu::PartModelRig& Rig() { return *models->LiveRig(*part); }
+    void Sample(float t) { Rig().SampleClip(0, 0, t); }
+    void Tick(int n = 1) {
+        for (int i = 0; i < n; ++i) bubble->bubble.physicsStep(0.02f);
+    }
+    // the part's body
+    BodyId Body() { return vp->ClusterBody(static_cast<size_t>(vp->ClusterOf(*part))); }
+    // where the ray from `from` along `dir` (part space, the part stands at the physics frame's origin or moved with its body) meets the vessel; -1: nowhere
+    double Ray(const Vector3d& from, const Vector3d& dir, double length = 50.0) {
+        const PartPhysicsState s = vp->PartState(*part);
+        const auto hit = World().RayCastIgnoring(s.position + s.rotation * from, s.rotation * dir, length, PhysicsWorld::kLayerAll, {});
+        return hit.hit ? hit.distance : -1.0;
+    }
+};
+
+mu::Node Node(const std::string& name, const Vector3f& position, std::vector<mu::ColliderChunk> colliders) {
+    mu::Node n;
+    n.name = name;
+    n.position = position;
+    n.colliders = std::move(colliders);
+    return n;
+}
+
+}  // namespace
+
+TEST_CASE("WP-FIX-17 every kind of collider is where its transform is, in the body too, and a model at rest costs no work") {
+    if (!wp20b::GameAvailable()) return;
+    // the four kinds on one arm, 40 m to the side of the craft, the arm on a turned and scaled parent
+    mu::Node arm = Node("arm", Vector3f(0.0f, 1.0f, 0.0f), {Box(Vector3f(2, 1, 1), Vector3f(3, 0, 0)), Mesh(Vector3f(5, -1, -1), Vector3f(6, 1, 1))});
+    mu::ColliderChunk ball = Chunk(mu::ColliderKind::Sphere, mu::EntryType::SphereCollider);
+    ball.radius = 0.5f;
+    ball.center = Vector3f(8, 0, 0);
+    mu::ColliderChunk pill = Chunk(mu::ColliderKind::Capsule, mu::EntryType::CapsuleCollider2);
+    pill.radius = 0.5f;
+    pill.height = 3.0f;
+    pill.center = Vector3f(10, 0, 0);
+    arm.colliders.push_back(ball);
+    arm.colliders.push_back(pill);
+    mu::Node mount = Node("mount", Vector3f(40.0f, 0.0f, 0.0f), {Box(Vector3f(1, 1, 1), Vector3f())});
+    const double tilt = 30.0 * kDeg;
+    mount.rotation = Quaternionf(0.0f, 0.0f, static_cast<float>(std::sin(0.5 * tilt)), static_cast<float>(std::cos(0.5 * tilt)));
+    mount.scale = Vector3f(2.0f, 2.0f, 2.0f);
+    mount.children.push_back(arm);
+    // the arm turns by 90 degrees about z in one second
+    const float h = static_cast<float>(std::sqrt(0.5));
+    Scene s({mount}, {Line("mount/arm", "m_LocalRotation.x", 0, 0), Line("mount/arm", "m_LocalRotation.y", 0, 0), Line("mount/arm", "m_LocalRotation.z", 0, h),
+                      Line("mount/arm", "m_LocalRotation.w", 1, h)});
+    REQUIRE(s.movers->Moves(*s.part));
+    CHECK(!s.movers->Moves(*s.v->parts[1]));
+    const float mass = s.vp->PartMass(*s.part);
+    const Vector3f inertia = s.vp->PartInertia(*s.part);
+    for (const float t : {0.0f, 0.25f, 0.5f, 1.0f}) {
+        s.Sample(t);
+        s.Tick();
+        std::vector<ColliderProxy> now;
+        REQUIRE(s.movers->Colliders(*s.part, now));
+        REQUIRE(now.size() == 5);
+        // the angle of the arm: two quaternion components on straight lines, normalised
+        const double z = t * h, w = 1.0 + t * (h - 1.0), a = tilt + 2.0 * std::atan2(z, w);
+        const auto at = [&](double x) {  // the point x on the arm's axis, in part space
+            return Vector3d(40.0 + 2.0 * (-std::sin(tilt) + x * std::cos(a)), 2.0 * (std::cos(tilt) + x * std::sin(a)), 0.0);
+        };
+        const double middle[5] = {0.0, 3.0, 5.5, 8.0, 10.0};
+        const float reach[5] = {1.0f, 2.0f, 1.0f, 1.0f, 3.0f};
+        for (size_t k = 0; k < 5; ++k) {
+            CAPTURE(t);
+            CAPTURE(k);
+            Vector3d c(now[k].center);
+            if (now[k].kind == ShapeKind::ConvexHull) c += QuaternionD(now[k].rotation) * Vector3d(11.0, 0.0, 0.0);  // its frame is the arm's
+            const Vector3d want = k == 0 ? Vector3d(40.0, 0.0, 0.0) : at(middle[k]);
+            CHECK((c - want).magnitude() < 2e-5);
+            // the body: from the outside along the arm's axis at the collider's middle, straight across the arm: the surface is half a width before the axis
+            const double b = k == 0 ? tilt : a;
+            const Vector3d side(-std::sin(b), std::cos(b), 0.0);
+            const double hit = s.Ray(want + side * 10.0, side * -1.0);
+            CHECK(hit == doctest::Approx(10.0 - (k == 4 ? 3.0 : (k == 2 ? 2.0 : 1.0))).epsilon(1e-4));
+            (void)reach;
+        }
+    }
+    CHECK(s.movers->stats().moved == 3);
+    CHECK(s.movers->stats().rebuilds == 0);
+    CHECK(s.vp->PartMass(*s.part) == mass);
+    CHECK(s.vp->PartInertia(*s.part) == inertia);
+    // at rest: nothing is looked at; a movement below the slack is not handed over, and adds up
+    const uint64_t looked = s.movers->stats().looked, moved = s.movers->stats().moved;
+    s.Tick(20);
+    CHECK(s.movers->stats().looked == looked);
+    int handed = 0;
+    for (int i = 1; i <= 40; ++i) {
+        s.Sample(1.0f - 2.0e-6f * static_cast<float>(i));
+        s.Tick();
+        handed = static_cast<int>(s.movers->stats().moved - moved);
+    }
+    CHECK(handed >= 1);
+    CHECK(handed < 20);
+}
+
+TEST_CASE("WP-FIX-17 a shape that moves pushes a free body without giving it speed, and holds it while it stays") {
+    if (!wp20b::GameAvailable()) return;
+    // a plate 40 m to the side that rises 1 m in 1 s, a free box standing on it; no gravity
+    Scene s({Node("plate", Vector3f(40.0f, 0.0f, 0.0f), {Box(Vector3f(4.0f, 0.2f, 4.0f), Vector3f())})}, {Line("plate", "m_LocalPosition.y", 0.0f, 1.0f), Line("plate", "m_LocalPosition.x", 40.0f, 40.0f),
+                                                                                                          Line("plate", "m_LocalPosition.z", 0.0f, 0.0f)});
+    s.Sample(0.0f);
+    s.Tick();
+    BodyDesc d;
+    d.shape = ShapeDesc::Box(Vector3f(0.5f, 0.5f, 0.5f));
+    d.position = Vector3d(40.0, 0.6, 0.0);
+    d.mass = 0.1f;
+    const BodyId box = s.World().CreateBody(d);
+    double fastest = 0.0, deepest = 0.0;
+    for (int i = 1; i <= 50; ++i) {
+        const float t = static_cast<float>(i) / 50.0f;
+        s.Sample(t);
+        s.Tick();
+        fastest = std::max(fastest, s.World().GetLinearVelocity(box).magnitude());
+        deepest = std::max(deepest, static_cast<double>(t) + 0.6 - s.World().GetPosition(box).y);
+    }
+    INFO("fastest ", fastest, " m/s, deepest ", deepest, " m");
+    CHECK(fastest < 0.01);  // the plate went at 1 m/s; the body gets none of it (PhysX: a moved child shape has no velocity)
+    CHECK(deepest < 0.1);
+    s.Tick(100);
+    const double y = s.World().GetPosition(box).y;
+    CHECK(y > 1.6 - 0.03);  // pushed out to Jolt's penetration slop (0.02 m)
+    CHECK(y < 1.6 + 0.01);
+    CHECK(s.World().GetLinearVelocity(box).magnitude() < 0.01);
+}
+
+TEST_CASE("WP-FIX-17 an inactive or lost transform takes its collider away; mass, tensor and speed of the part stay") {
+    if (!wp20b::GameAvailable()) return;
+    Scene s({Node("door", Vector3f(40.0f, 0.0f, 0.0f), {Mesh(Vector3f(-1, -1, -1), Vector3f(1, 1, 1))}), Node("wall", Vector3f(0.0f, 0.0f, 0.0f), {Box(Vector3f(1, 1, 1), Vector3f())})},
+            {Line("door", "m_LocalPosition.y", 0.0f, 10.0f), Line("door", "m_LocalPosition.x", 40.0f, 40.0f), Line("door", "m_LocalPosition.z", 0.0f, 0.0f)});
+    s.Sample(0.0f);
+    s.Tick();
+    const Vector3f inertia = s.vp->PartInertia(*s.part);
+    const Vector3d up(0, 1, 0);
+    CHECK(s.Ray(Vector3d(40.0, 20.0, 0.0), up * -1.0) == doctest::Approx(19.0).epsilon(1e-4));
+    s.Sample(1.0f);
+    s.Tick();
+    CHECK(s.Ray(Vector3d(40.0, 20.0, 0.0), up * -1.0) == doctest::Approx(9.0).epsilon(1e-4));
+    // the vessel turns and flies; the door goes: one new body, with the momentum
+    const int c = s.vp->ClusterOf(*s.part);
+    s.World().SetLinearVelocity(s.Body(), Vector3d(3.0, -1.0, 0.5));
+    s.World().SetAngularVelocity(s.Body(), Vector3d(0.0, 0.2, 0.1));
+    s.Tick();
+    const Vector3d v0 = s.vp->ClusterVelocity(static_cast<size_t>(c)), w0 = s.vp->ClusterAngularVelocity(static_cast<size_t>(c));
+    const int door = s.Rig().Find("door");
+    s.Rig().SetActive(door, false);
+    s.Tick();
+    CHECK(s.movers->stats().rebuilds == 1);
+    CHECK(s.Ray(Vector3d(40.0, 20.0, 0.0), up * -1.0) < 0.0);
+    CHECK((s.vp->ClusterVelocity(static_cast<size_t>(s.vp->ClusterOf(*s.part))) - v0).magnitude() < 1e-5);
+    CHECK((s.vp->ClusterAngularVelocity(static_cast<size_t>(s.vp->ClusterOf(*s.part))) - w0).magnitude() < 1e-3);
+    CHECK(s.vp->PartInertia(*s.part) == inertia);  // Part.cs:1890: read once
+    s.Rig().SetActive(door, true);
+    s.Tick();
+    CHECK(s.movers->stats().rebuilds == 2);
+    CHECK(s.Ray(Vector3d(40.0, 20.0, 0.0), up * -1.0) == doctest::Approx(9.0).epsilon(1e-4));
+    s.part->model->Detach(door);  // debris of its own (ModuleDeployablePart.cs:983)
+    s.Tick();
+    CHECK(s.movers->stats().rebuilds == 3);
+    CHECK(s.Ray(Vector3d(40.0, 20.0, 0.0), up * -1.0) < 0.0);
+    CHECK(s.vp->PartInertia(*s.part) == inertia);
+}
+
+TEST_CASE("WP-FIX-17 a collider an animation scales gets its new size without a new body") {
+    if (!wp20b::GameAvailable()) return;
+    std::vector<mu::AnimCurve> curves;
+    for (const char* axis : {"x", "y", "z"}) curves.push_back(Line("shield", std::string("m_LocalScale.") + axis, 0.001f, axis[0] == 'y' ? 1.0f : 5.0f));
+    Scene s({Node("shield", Vector3f(40.0f, 0.0f, 0.0f), {Mesh(Vector3f(-1, -1, -1), Vector3f(1, 1, 1)), Box(Vector3f(1, 1, 1), Vector3f(0, 4, 0))})}, curves);
+    s.Sample(0.0f);
+    s.vp->Rebuild();
+    const BodyId body = s.Body();
+    for (const float t : {0.2f, 0.5f, 1.0f, 0.3f}) {
+        s.Sample(t);
+        s.Tick();
+        CAPTURE(t);
+        const double sx = 0.001 + t * 4.999, sy = 0.001 + t * 0.999;
+        CHECK(s.Ray(Vector3d(20.0, 0.0, 0.0), Vector3d(1, 0, 0)) == doctest::Approx(20.0 - sx).epsilon(1e-3));       // the mesh, |x| <= 1
+        CHECK(s.Ray(Vector3d(20.0, 4.0 * sy, 0.0), Vector3d(1, 0, 0)) == doctest::Approx(20.0 - 0.5 * sx).epsilon(1e-3));  // the box, |x| <= 0.5
+    }
+    CHECK(s.movers->stats().rebuilds == 0);
+    CHECK(s.Body() == body);
+}
