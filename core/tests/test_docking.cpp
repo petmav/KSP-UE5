@@ -1282,3 +1282,88 @@ TEST_CASE("WP-25 ModuleGrappleNode: grab a second vessel (Ready -> Grappled, Cou
     CHECK(m->otherPart == targetPart);
     CHECK_FALSE(m->GrappleNode()->attachedPart);
 }
+
+TEST_CASE("WP-FIX-16 the other vessel is destroyed while its docking port is held: Acquire, Acquire (dockee)") {
+    if (!GameAvailable()) return;
+    for (const bool keepDocker : {true, false}) {
+        CAPTURE(keepDocker);
+        EnvGuard env;
+        World25 w;
+        LogCapture quiet;
+        Poses poses;
+        ForceLog log;
+        DockingEnvironment::setNeutralControls = [] {};
+        auto va = w.Ship("GDLV3", 10000);
+        auto vb = w.Ship("GDLV3", 20000);
+        ModuleDockingNode* a = DockOf(FirstDock(*va));
+        ModuleDockingNode* b = DockOf(FirstDock(*vb));
+        REQUIRE(a != nullptr);
+        REQUIRE(b != nullptr);
+        poses.byPart[a->PartOf()] = Facing1();
+        poses.byPart[b->PartOf()] = Facing2(0.4f);
+        va->UpdateCaches();
+        vb->UpdateCaches();
+        for (Vessel* v : {va.get(), vb.get()})
+            for (Part* p : v->parts) p->ModulesOnStart(StartState::Flying);
+        ModuleDockingNode::TickAll();
+        a->FixedUpdate();
+        b->FixedUpdate();
+        a->Update();
+        b->Update();
+        const bool aIsDocker = a->state == "Acquire";
+        std::unique_ptr<Vessel>& gone = aIsDocker == keepDocker ? vb : va;
+        ModuleDockingNode* kept = aIsDocker == keepDocker ? a : b;
+        CHECK(kept->state == (keepDocker ? "Acquire" : "Acquire (dockee)"));
+        REQUIRE(kept->otherNode != nullptr);
+        gone.reset();
+        CHECK(kept->otherNode == nullptr);  // ModuleDockingNode.cs:1736 `otherNode == null`
+        log.forcesAt.clear();
+        kept->FixedUpdate();
+        kept->Update();
+        CHECK(log.forcesAt.empty());
+        CHECK(kept->state == "Ready");
+        CHECK_FALSE(kept->vesselInfo.has_value());
+    }
+}
+
+TEST_CASE("WP-FIX-16 the part a claw has let go of is destroyed before the claw is away from it") {
+    if (!GameAvailable()) return;
+    EnvGuard env;
+    World25 w;
+    LogCapture quiet;
+    Poses poses;
+    ForceLog log;
+    DockingEnvironment::setNeutralControls = [] {};
+    auto vc = w.Stack({"fuelTank", "GrapplingDevice"}, 40000);
+    auto vt = w.Stack({"fuelTank", "fuelTank"}, 50000);
+    Part* claw = nullptr;
+    for (Part* p : vc->parts)
+        if (p->FindModuleOfClass("ModuleGrappleNode") != nullptr) claw = p;
+    REQUIRE(claw != nullptr);
+    auto* m = dynamic_cast<ModuleGrappleNode*>(claw->FindModuleOfClass("ModuleGrappleNode"));
+    REQUIRE(m != nullptr);
+    ConfigNode empty("MODULE");
+    m->OnLoad(empty);
+    poses.byPart[claw] = Facing1();
+    for (Part* p : vc->parts) p->ModulesOnStart(StartState::Flying);
+    ModuleGrappleNode::TickAll();
+    REQUIRE(m->deployAnimator != nullptr);
+    m->Update();
+    m->deployAnimator->Set<float>("animTime", 1.0f);
+    m->Update();
+    REQUIRE(m->state == "Ready");
+    m->otherPart = vt->parts.back();  // what Release leaves: the part is known until minDistanceToReEngage
+    m->rGrabPoint = Vector3f(0.0f, 0.0f, 0.0f);
+    vt->parts.back()->partTransform.position = poses.byPart[claw].position;
+    m->fsm->StartFSM("Disengage");
+    for (int i = 0; i < 4; i++) {  // on_nodeDistance needs more than 2 frames in the state
+        Time::frameCount++;
+        m->LateUpdate();
+    }
+    CHECK(m->fsm->currentStateName == "Disengage");
+    vt.reset();
+    m->LateUpdate();
+    m->Update();
+    CHECK(m->otherPart == nullptr);  // ModuleGrappleNode.cs:769 `otherPart == null`
+    CHECK(m->state == "Ready");
+}
