@@ -10526,3 +10526,15 @@ Data files (sha256 of the LF content):
 
 - `tests/data/wp34a_interior.json`: written by `tools/wp34a/interior_reference.py` from `testdata/GameData-mirror/GameData`; `03a42398fa901de11e9d604ea5afb56b64c1da3400f627723e84926d54910b4b`
 - `tests/data/wp34a_scenario.txt`: written by `tools/wp34a/scenario.py` (synthetic inputs); `5209117ec0eb2dfabc894b24cd6067e3577a106a505f4ab9f2c4a62cf46e955b`
+
+## WP-40e: editor leftovers, check of the open items (branch `wp40e`); nothing ported
+
+Found by searching the code, not by building or running it.
+
+- Part list: the resource, manufacturer and cross-section groups and the tag search exist (`src/editor/part_catalog.cpp`).
+- Part list, still open: the module and tech level filters, variant themes, custom categories, subassembly categories. This
+  rests on the header comment of `include/ksp/editor/part_catalog.hpp`.
+- Sorting by size: `PartGeometryUtil::PartSize` exists (`src/parts/part_geometry_util.cpp`) and has no caller, so
+  `AvailablePart::partSize` stays 0.
+- Part window: `kspcore_part_field` changes toggles and float sliders only (`src/host/part_window.cpp`). Fairing fields use
+  those two control types. Option choosers (flag size, firework types) and two-ended sliders cannot be changed.
