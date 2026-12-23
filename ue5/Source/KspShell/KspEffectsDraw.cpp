@@ -15,11 +15,12 @@ static TAutoConsoleVariable<int32> CVarKspEffects(TEXT("ksp.Effects"), 1, TEXT("
 
 // The game's own smoke trail is a faint grey (about .025 of cover per layer). Unreal's tone curve shows a sunlit surface of grey c at about
 // 1 - (1 - c)^2, so smoke in the game's display values looks dirty beside it.
-static TAutoConsoleVariable<float> CVarKspSmokeDensity(TEXT("ksp.SmokeDensity"), 4.0f,
-	TEXT("Smoke covers as if there were this many times the game's particles. 1: as the game. 4: chosen by eye, a trail that can be seen."));
+static TAutoConsoleVariable<float> CVarKspSmokeDensity(TEXT("ksp.SmokeDensity"), 6.0f,
+	TEXT("Smoke covers as if there were this many times the game's particles. 1: as the game. 6: chosen by eye, a trail that can be seen."));
 static TAutoConsoleVariable<float> CVarKspSmokeLift(TEXT("ksp.SmokeLift"), 2.0f,
 	TEXT("In sunlight a smoke colour c becomes 1 - (1 - c) ^ this, as Unreal's tone curve lifts the surfaces around it. 1: as the game."));
 
+void KspDrawOld(AActor* Actor, UObject* Outer, const FKspFxDrawList* List);   // TEMP-OLD
 namespace
 {
 	/** The blend of a material by the name of its Unity shader. */
@@ -83,6 +84,7 @@ void UKspEffectsView::Submit(UWorld* World, const FKspEffectsFrame& Frame)
 	{
 		return;
 	}
+	GetHost(World);
 	List->Sort(Frame.Camera.GetLocation());
 	List->OceanCentre = Frame.OceanCentre;
 	List->OceanRadius = Frame.OceanRadius;
@@ -108,7 +110,14 @@ void UKspEffectsView::Resubmit()
 	{
 		return;
 	}
-	Renderer->Submit(CVarKspEffects.GetValueOnGameThread() != 0 ? List : nullptr, SmokeLook());
+	const int32 Mode = CVarKspEffects.GetValueOnGameThread();
+	Renderer->Submit(Mode == 1 ? List : nullptr, SmokeLook());
+	static bool bOldUsed = false;
+	if (Mode == 2 || bOldUsed)
+	{
+		bOldUsed = true;
+		KspDrawOld(GetHost(Host ? Host->GetWorld() : GWorld), this, Mode == 2 ? List.Get() : nullptr);
+	}
 }
 
 void UKspEffectsView::DrawPlume(const FKspPlume& Plume, const FKspEffectsFrame& Frame, UKspPartAssets& Assets)
