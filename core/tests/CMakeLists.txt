@@ -522,6 +522,13 @@ add_test(NAME capi.lifetime
          COMMAND capi_lifetime ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${CMAKE_CURRENT_BINARY_DIR}/capi_lifetime_work/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
 set_tests_properties(capi.lifetime PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# the process ends with the sim alive, in flight with a kerbal outside and in the editor: exit() must not destroy what the statics still own
+foreach(_c 4 6)
+    add_test(NAME capi.lifetime_exit_${_c}
+             COMMAND capi_lifetime ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${CMAKE_CURRENT_BINARY_DIR}/capi_lifetime_exit_${_c}_work/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" 0 ${_c})
+    set_tests_properties(capi.lifetime_exit_${_c} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
 # WP-UE-11d: the terrain scatter: the game's setting, the ground below every instance, ids over scene, setting and body changes
 add_executable(capi_scatter capi/capi_scatter.c)
 target_include_directories(capi_scatter PRIVATE ${PROJECT_SOURCE_DIR}/include)
