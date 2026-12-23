@@ -6,6 +6,7 @@ ModuleParachute.cs:246-256, ModuleWheelDamage.cs:452-481, Part.cs:3871 for the o
     python -I check_full.py --exe capi_inventory_full --root <GameData mirror> --data <data> --models <stand-in models> --craft <Kerbal X> --work <dir>
 """
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -113,12 +114,37 @@ def expected_repairs(engineer):
     return out
 
 
+# The mirror's lamp model is a zero-byte stub, so a lamp would have no collider and no two lamps could overlap. This adds a SYNTHETIC one, a
+# made-up box of 0.2 m standing on the part's origin, to a copy of the stand-in model list in the work folder.
+def stand_in_models(models, work):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mucollider"))
+    import mu_colliders_reference as mu  # the repository's own .mu writer
+
+    out = os.path.join(work, "models")
+    os.makedirs(out)
+    with open(os.path.join(models, "mucollider_reference.json"), encoding="utf-8") as f:
+        parts = json.load(f)["parts"]
+    for p in parts.values():
+        p["reduced"]["file"] = os.path.relpath(os.path.join(os.path.abspath(models), p["reduced"]["file"]), os.path.abspath(out)).replace(os.sep, "/")
+    root = mu.mk_node("wp33c_lamp", tag="Untagged", layer=0)
+    body = mu.add(root, mu.mk_node("body", pos=(0, 0.1, 0), tag="Untagged", layer=0))
+    body.colliders = [mu.mk_collider(mu.w17.BoxCollider2, False, size=(0.2, 0.2, 0.2), center=(0, 0, 0))]
+    with open(os.path.join(out, "lamp.mu"), "wb") as f:
+        f.write(mu.write_mu(5, root))
+    parts["groundLight1"] = {"mu": {"origin": "GameData/Squad/Parts/Utility/Lights/Assets/light_12.mu"},
+                             "reduced": {"file": "lamp.mu", "synthetic": True}}
+    with open(os.path.join(out, "mucollider_reference.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"parts": parts}, f, indent=1)
+    return out
+
+
 def main():
     a = argparse.ArgumentParser()
     for name in ("exe", "root", "data", "models", "craft", "work"):
         a.add_argument("--" + name, required=True)
     a = a.parse_args()
     shutil.rmtree(a.work, ignore_errors=True)
+    models = stand_in_models(a.models, a.work)
     bad = total = 0
     runs = [("main", expected(a.root), []),
             ("pilot", expected_repairs(False), ["Jebediah Kerman"]),
@@ -127,7 +153,7 @@ def main():
         saves = os.path.join(a.work, label, "ksp", "saves")
         os.makedirs(saves)
         result = os.path.join(a.work, label, "records.txt")
-        run = subprocess.run([a.exe, a.root, a.data, a.models, saves, a.craft, a.models, result] + extra)
+        run = subprocess.run([a.exe, a.root, a.data, models, saves, a.craft, a.models, result] + extra)
         with open(result, encoding="utf-8") as f:
             got = f.read().splitlines()
         for i in range(max(len(want), len(got))):

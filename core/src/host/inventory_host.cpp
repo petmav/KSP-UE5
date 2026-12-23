@@ -710,8 +710,9 @@ std::vector<PlacedShape> PlacedColliders(std::vector<mu::PartColliderShape> shap
 }  // namespace
 
 // part.currentCollisions.Count of a placement's ghost, which ModuleInventoryPart (ModuleInventoryPart.cs:1367) wants to be zero. KSP's ghost
-// has trigger colliders only and Part.OnTriggerEnter (Part.cs:3871) collects whatever they meet; here the same is asked of the physics world
-// (every solid collider but the carrying kerbal's) and of the other parts' trigger volumes. Unity's layer matrix is not applied.
+// has trigger colliders only (ModuleInventoryPart.cs:545-549) and no rigidbody (Part.cs:1721-1726), so Part.OnTriggerEnter (Part.cs:3871)
+// fires against parts' bodies and not against static ground or buildings; here the same is asked of the physics world (every solid collider
+// of a part but the carrying kerbal's) and of the other parts' trigger volumes. Unity's layer matrix is not applied.
 int InventoryHost::Overlaps(Part& ghost) const {
     physics::PhysicsBubble& bubble = *scene_.bubble;
     const Vessel* own = placing_ != nullptr ? placing_->VesselOf() : nullptr;
@@ -725,7 +726,7 @@ int InventoryHost::Overlaps(Part& ghost) const {
             const Part* part = nullptr;
             for (const auto& b : bubble.Host().Bindings())
                 if (b->ClusterOfBody(o.body) >= 0) part = b->PartAt(o.subShapeUserData);
-            if (part == nullptr || part->vessel != own) met.emplace(o.body, o.subShapeUserData);
+            if (part != nullptr && part->vessel != own) met.emplace(o.body, o.subShapeUserData);
         }
     }
     int count = static_cast<int>(met.size());

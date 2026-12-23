@@ -345,7 +345,7 @@ static void move_part(const char* path, const char* module, const double* at) {
 }
 
 /* Kerbal X with `who` outside. No crewed pod of the test data has both a leg and a parachute within the buttons' 4 m of its stand-in
- * hatch, so the save puts them there: half way from the pod to where the kerbal hangs. */
+ * hatch, so the save puts them there: 2.5 m below and above where the kerbal hangs. */
 static void repairs(const char* craft, const char* who) {
     char path[1200];
     double local[3];
@@ -377,9 +377,10 @@ static void repairs(const char* craft, const char* who) {
         in_pod_frame(pod, at, local);
     }
     printf("the kerbal hangs at %.2f %.2f %.2f of the pod\n", local[0], local[1], local[2]);
-    for (i = 0; i < 3; ++i) local[i] *= 0.5;
     break_save(path);
+    local[1] -= 2.5; /* below and above the kerbal, clear of the hatch (+y is the rocket's axis) */
     move_part(path, "name = ModuleWheelDamage", local);
+    local[1] += 5.0;
     move_part(path, "name = ModuleParachute", local);
     CHECK(kspcore_game_quickload(sim) == 1);
     frames(2);
