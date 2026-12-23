@@ -73,6 +73,7 @@ add_executable(kspcore_tests
     test_contact_reference.cpp
     test_flight_input_feed.cpp
     test_host_wiring.cpp
+    test_debug_cheats.cpp
     test_crew_mass_flight.cpp
     test_vab_launch.cpp
     test_flight_slice.cpp
@@ -778,3 +779,17 @@ set_tests_properties(capi.editor PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_RE
 add_test(NAME capi.editor_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp41/editor_reference.py check
          --mirror ${KSP_GAMEDATA_ROOT} --craft ${_editor_stock} --dump ${_editor_work}/dump.tsv --saves ${_editor_work}/ksp/saves/wp41a)
 set_tests_properties(capi.editor_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED editor_dump)
+
+# WP-58a: the debug console and the Alt+F12 cheats (kspcore_debug.h); the figures against tools/wp58a/check_debug.py
+add_executable(capi_debug capi/capi_debug.c)
+target_include_directories(capi_debug PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_debug PRIVATE kspcore)
+set(_debug_work ${CMAKE_CURRENT_BINARY_DIR}/capi_debug_work)
+file(MAKE_DIRECTORY ${_debug_work})
+add_test(NAME capi.debug
+         COMMAND capi_debug ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_debug_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft ${_debug_work})
+set_tests_properties(capi.debug PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP debug_facts ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.debug_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp58a/check_debug.py
+         ${_debug_work} ${KSP_GAMEDATA_ROOT} ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
+set_tests_properties(capi.debug_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED debug_facts)
