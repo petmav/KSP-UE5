@@ -340,12 +340,12 @@ void KerbalCommand(const DebugOut& out, const std::string& arg) {
     const bool experience = game->Parameters->CustomParams<GameParameters::AdvancedParams>().KerbalExperienceEnabled(game->Mode);
 
     if (a[0] == "create") {
-        // ScreenKerbalCreate.cs:90 InitializeLocals: what is not given is drawn as the screen draws it
+        // as the screen draws it (ScreenKerbalCreate.cs:90, its KSPRandom; here seeded from UnityEngine.Random)
         UnityRandom& random = UnityRandom::Global();
         KSPRandom generator(random.Range(std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
         const auto gender = static_cast<ProtoCrewMember::Gender>(o.gender >= 0 ? o.gender : (generator.Next(2) > 0 ? 1 : 0));
         std::string name = o.name.empty() ? CrewGenerator::GetRandomName(gender, &generator) : o.name;
-        // :246 OnNameEdit: the field holds the first name, CrewGenerator.GetFullName appends the last
+        // the screen's name field holds a first name only, the last one is appended
         if (!o.name.empty() && name.find(' ') == std::string::npos) name += " " + KerbalRoster::CrewGenerator_GetLastName().value_or("Kerman");
         const int role = generator.Next(3);
         const std::string trait = !o.trait.empty() ? o.trait : role == 1 ? KerbalRoster::engineerTrait : role == 0 ? KerbalRoster::scientistTrait : KerbalRoster::pilotTrait;
