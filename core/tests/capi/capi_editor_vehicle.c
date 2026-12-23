@@ -300,12 +300,14 @@ static void variants_and_switches(void) {
     const kspcore_editor_part_option* opts = NULL;
     uint32_t tank = ship_part("fuelTank", 0), pod = ship_part("mk1-3pod", 0), chute = ship_part("parachuteLarge", 0);
     size_t n, i;
+    int k;
     n = kspcore_editor_part_variants(sim, tank, &list);
-    CHECK(n > 1);
+    CHECK(n > 2);
+    k = list[1].selected ? 2 : 1;
     for (i = 0; i < n; ++i)
         fprintf(out, "variant\tbefore\t%u\t%d\t%s\t%s\t%s\t%s\t%.9g\t%.9g\t%u\n", tank, list[i].index, list[i].name, list[i].title, list[i].primary_color,
                 list[i].secondary_color, list[i].mass, list[i].cost, list[i].selected);
-    cmd(KSPCORE_CMD_EDITOR_VARIANT, (int)tank, 1, 0, 0, NULL);
+    cmd(KSPCORE_CMD_EDITOR_VARIANT, (int)tank, k, 0, 0, NULL);
     CHECK(kspcore_editor_part_variants(sim, tank, &list) == n);
     for (i = 0; i < n; ++i)
         if (list[i].selected) fprintf(out, "selected_variant\t%u\t%d\t%s\n", tank, list[i].index, list[i].name);

@@ -755,6 +755,26 @@ add_test(NAME capi.kerbalx_orbit
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_orbit_work}/final.hash)
 set_tests_properties(capi.kerbalx_orbit PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
+# WP-40d: the editor's action groups, resource amounts, variants, part switches and subassemblies through kspcore_editor.h on the stock craft
+# Kerbal X; tools/wp40/vehicle_reference.py reads the craft and the .cfg files itself and checks the dump and the saved craft files.
+add_executable(capi_editor_vehicle capi/capi_editor_vehicle.c)
+target_include_directories(capi_editor_vehicle PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_editor_vehicle PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_editor_vehicle PRIVATE m)
+endif()
+set(_vehicle_work ${CMAKE_CURRENT_BINARY_DIR}/capi_editor_vehicle_work)
+set(_vehicle_stock "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+file(MAKE_DIRECTORY ${_vehicle_work})
+add_test(NAME capi.editor_vehicle
+         COMMAND capi_editor_vehicle ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_vehicle_work}/ksp/saves
+                 ${_vehicle_work}/dump.tsv ${_vehicle_stock})
+set_tests_properties(capi.editor_vehicle PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP vehicle_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.editor_vehicle_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp40/vehicle_reference.py
+         --mirror ${KSP_GAMEDATA_ROOT} --craft ${_vehicle_stock} --dump ${_vehicle_work}/dump.tsv --saves ${_vehicle_work}/ksp/saves/wp40d)
+set_tests_properties(capi.editor_vehicle_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED vehicle_dump)
+
 # WP-41a: the editor scene (VAB / SPH) through the pure-C ABI of kspcore_editor.h: a rocket and the stock craft Jumping Flea built with mouse and
 # keys, edited, saved, loaded, launched, staged, reverted. tools/wp41/editor_reference.py (own .cfg parser, nothing of kspcore) writes where the mouse
 # goes (steps) and afterwards checks what the program saw and the files it saved (reference).
