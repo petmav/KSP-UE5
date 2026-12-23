@@ -33,7 +33,9 @@ CompoundPart::CompoundPart() { className = "CompoundPart"; }
 
 CompoundPart::~CompoundPart() {
     if (subscribed_) GE::onEditorPartEvent.Remove(this, &CompoundPart::OnEditorEvent);
-    // the target may already be gone (test teardown frees parts in any order): the delegates are removed by DumpTarget / OnPartDestroy
+    // Part.OnDestroy (Part.cs:2025) runs onPartDestroy (CompoundPart.cs:283): a part destroyed with its link still set (a fuel line on a dropped
+    // booster) leaves its target's fuelLookupTargets. The target itself may already be gone (Unity: target == null)
+    if (target != nullptr && std::find(Part::allParts.begin(), Part::allParts.end(), target) != Part::allParts.end()) DumpTarget();
 }
 
 // CompoundPart.cs:128

@@ -129,7 +129,7 @@ TEST_CASE("WP-19c ProtoVessel.Clean: the recovery deltas (Mathf.Round of float32
     World w;  // the game's dictionary (Funds / Science / Reputation, the list connectors)
     CelestialBody* kerbin = w.Body("Kerbin");
     CelestialBody* mun = w.Body("Mun");
-    int fired = 0, refunds = 0;
+    int fired = 0, refunds = 0, scenes = 0, ownReasons = 0;
     for (const json& sc : Ref19c().at("clean")) {
         FlightGlobals::Clear();
         w.vessels.clear();
@@ -184,7 +184,12 @@ TEST_CASE("WP-19c ProtoVessel.Clean: the recovery deltas (Mathf.Round of float32
         Logs logs;
         ProtoVessel* raw = pv.get();
         pv.reset();  // the flight state's entry is the only owner now (and the vessel's own shared reference)
-        raw->Clean(sc["reason"].get<std::string>());
+        const std::string reason = sc["reason"].get<std::string>();
+        // WP-FIX-14: Vessel.Update (Vessel.cs:617) passes the vessel's own string, and Clean destroys the vessel before it writes the text
+        if (v->AutoCleanReason().empty()) v->SetAutoClean(reason);
+        const bool own = v->AutoCleanReason() == reason && scenes++ % 2 == 0;
+        ownReasons += own && !reason.empty() ? 1 : 0;
+        raw->Clean(own ? v->AutoCleanReason() : reason);
         GE::onVesselRecovered.Remove(&l, &L::On);
         INFO("scene " << sc.dump());
         CHECK(l.n == (sc["fired"].get<bool>() ? 1 : 0));
@@ -206,6 +211,7 @@ TEST_CASE("WP-19c ProtoVessel.Clean: the recovery deltas (Mathf.Round of float32
     }
     MESSAGE(fired << " recoveries fired, " << refunds << " refund texts");
     CHECK(refunds > 100);
+    CHECK(ownReasons > 50);
 }
 
 TEST_CASE("WP-19c ProtoVessel.GetSituationString vs registry_reference.py (300 scenes, the game's en-us texts)") {

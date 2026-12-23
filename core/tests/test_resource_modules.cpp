@@ -565,6 +565,37 @@ TEST_CASE("WP-15 CModuleFuelLine: target set / lost, lookup events, GetInfo") {
     CHECK(fl->GetModuleDisplayName() == Localizer::Format("#autoLOC_216757"));
 }
 
+TEST_CASE("WP-FIX-14 CompoundPart: a fuel line destroyed with its link still set leaves its target's fuelLookupTargets") {
+    if (!GameAvailable()) return;
+    Game15 g;
+    struct Probe {
+        std::vector<std::pair<Part*, Part*>> seen;
+        void On(GameEvents::HostedFromToAction<bool, Part*> d) { seen.emplace_back(d.from, d.to); }
+    } probe;
+    auto tank = g.New("fuelTank");
+    {
+        auto line = g.New("fuelLine");
+        REQUIRE(line->SetTarget(tank.get(), ""));
+        REQUIRE(tank->fuelLookupTargets == std::vector<Part*>{line.get()});
+        Part* const raw = line.get();
+        GameEvents::onPartFuelLookupStateChange.Add(&probe, &Probe::On);
+        line.reset();  // Part.OnDestroy (Part.cs:2025) -> CompoundPart.onPartDestroy (:283) -> DumpTarget -> CloseFuelLine
+        GameEvents::onPartFuelLookupStateChange.Remove(&probe, &Probe::On);
+        CHECK(tank->fuelLookupTargets.empty());
+        REQUIRE(probe.seen.size() == 1);
+        CHECK(probe.seen[0].first == tank.get());
+        CHECK(probe.seen[0].second == raw);
+    }
+    // the target goes first (Unity: target == null): the line's own end does not touch it and fires nothing
+    auto line = g.New("fuelLine");
+    REQUIRE(line->SetTarget(tank.get(), ""));
+    tank.reset();
+    GameEvents::onPartFuelLookupStateChange.Add(&probe, &Probe::On);
+    line.reset();
+    GameEvents::onPartFuelLookupStateChange.Remove(&probe, &Probe::On);
+    CHECK(probe.seen.size() == 1);
+}
+
 TEST_CASE("WP-15 EVAResourceContainer: UI state, transfer steps") {
     if (!GameAvailable()) return;
     Game15 g;
