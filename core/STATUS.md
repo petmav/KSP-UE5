@@ -10438,6 +10438,8 @@ Found on the way and fixed:
   `ScienceUtil.GetBestTransmitter` found nothing in a hosted game and no experiment could be transmitted. `career_host.cpp` adapts it.
 - Recovered data of the recovered vessel did not reach the mission summary's science widgets or its earned total.
 - Messages of the science code were not forwarded to the host's screen messages.
+- The mission summary listed parts of no value; the C# leaves them out (`MissionRecoveryDialog.cs:322`), so the WP-36 test of the
+  recovery no longer expects a widget for every vessel.
 
 Tests (Windows, MSVC RelWithDebInfo):
 
