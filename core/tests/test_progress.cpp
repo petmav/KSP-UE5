@@ -988,6 +988,7 @@ TEST_CASE("WP-36 recovery funds and reputation for the vessels of the physprofil
         const std::vector<ProtoPartSnapshot*> parts = pv.GetAllProtoPartsIncludingCargo();
         if (parts.empty()) continue;
         double expected = 0.0;
+        bool listed = false;  // MissionRecoveryDialog.cs:322: a part of no value gets no widget, nor does the EVA kerbal (Funding.cs)
         const float score = 0.75f;
         KSP::UI::Screens::MissionRecoveryDialog dlg;
         for (ProtoPartSnapshot* p : parts) {
@@ -998,12 +999,13 @@ TEST_CASE("WP-36 recovery funds and reputation for the vessels of the physprofil
             dry = static_cast<float>(fx(dry) * fx(score));
             fuel = static_cast<float>(fx(fuel) * fx(score));
             expected += fx(dry) + fx(fuel);
+            if (ap->name != "kerbalEVA" && dry != 0.0f) listed = true;
         }
         funds.SetFunds(1000.0, TransactionReasons::Cheating);
         funds.onVesselRecoveryProcessing(&pv, &dlg, score);
         CHECK(dlg.fundsEarned == expected);
         CHECK(funds.Funds() == 1000.0 + expected);
-        CHECK(!dlg.partWidgets.empty());
+        CHECK(dlg.partWidgets.empty() == !listed);
         // Reputation: one AddReputation(reputationKerbalRecovery * RepGainMultiplier) per crew member
         rep.SetReputation(0.0f, TransactionReasons::Cheating);
         const int crew = static_cast<int>(pv.GetVesselCrew().size());
