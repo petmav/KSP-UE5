@@ -725,7 +725,7 @@ static double pilot(uint32_t pod, const double* target, double* last) {
 
 static void orbit(void) {
     kspcore_confignode* root;
-    double home[3], hung[3], v0[3], v1[3], dv[3], last[3], far_away, mass, fuel, commands = 0.0, left = 0.0;
+    double home[3], hung[3], v0[3], v1[3], dv[3], push[3] = {0.0, 0.0, 0.0}, last[3], far_away, mass, fuel, commands = 0.0, left = 0.0;
     uint32_t pod;
     int32_t ship;
     int i;
@@ -772,6 +772,13 @@ static void orbit(void) {
         look();
         l = eva.jetpack_linear;
         a = eva.jetpack_angular;
+        {
+            const double command[3] = {l[0], l[1], l[2]};
+            double w[3];
+            int k;
+            turn(active()->root_rotation, command, w); /* the force of the next fixed step: KerbalEVA keeps the command in world axes (:5053) */
+            for (k = 0; k < 3; ++k) push[k] += w[k] * EVA_REF_PACK_THRUST / mass * DT;
+        }
         CHECK(fabs(sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) - 1.0) < 1e-6 && l[2] < -0.999f); /* full, backwards (the kerbal turns while it gives the command) */
         commands += (sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) + sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])) * DT;
     }
@@ -780,7 +787,10 @@ static void orbit(void) {
     velocity_from(ship, v1);
     trace("thrust");
     for (i = 0; i < 3; ++i) dv[i] = v1[i] - v0[i];
-    CHECK_NEAR(size3(dv), EVA_REF_PACK_THRUST / mass, 0.01);
+    printf("  thrust * time / mass %.5f m/s, less what it turned meanwhile %.5f\n", EVA_REF_PACK_THRUST / mass, size3(push));
+    CHECK_NEAR(size3(dv), size3(push), 0.01);
+    CHECK_NEAR(dist3(dv, push), 0.0, 0.01); /* the direction too */
+    CHECK(size3(push) > 0.8 * EVA_REF_PACK_THRUST / mass);
     frames(100);
     from_pod(pod, last);
     far_away = dist3(last, home);
@@ -903,12 +913,15 @@ static void find_hatch(uint32_t pod) {
 /* it hangs at the hatch: as far down as the ladder goes, and up again until the airlock is in reach */
 static void climb_a_bit(void) {
     double a, b, reached, last;
-    int n, blocked = 0;
+    int n, steady = 0, blocked = 0;
     a = altitude_of((int32_t)kerbal);
     until("Ladder (Descend)", KEY_S, 5);
     hold2(KEY_S, 0, 5, 0);
-    b = reached = altitude_of((int32_t)kerbal);
+    look();
+    b = reached = last = altitude_of((int32_t)kerbal);
     for (n = 0; n < 1500; ++n) {
+        if (eva.state_time > 0.32) ++steady; /* KerbalEVA.cs:5803: the speed grows over the first 0.3 s */
+        else b = reached;
         last = reached;
         hold2(KEY_S, 0, 1, 0);
         look();
@@ -918,7 +931,7 @@ static void climb_a_bit(void) {
     }
     trace(blocked ? "stands" : "down"); /* blocked: its feet are on something */
     printf("  %.3f m down\n", a - reached);
-    if (n >= 10) CHECK_NEAR((b - last) / (n * DT), EVA_REF_LADDER_DOWN, 1e-3);
+    if (steady > 5) CHECK_NEAR((b - last) / ((steady - 1) * DT), EVA_REF_LADDER_DOWN, 1e-3);
     CHECK(blocked || in_state("Ladder (End Reached)"));
     for (n = 0; n < 1500; ++n) {
         hold2(KEY_W, 0, 1, n == 0);
