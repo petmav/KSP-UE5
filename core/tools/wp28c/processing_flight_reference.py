@@ -15,6 +15,7 @@
   python -I core/tools/wp28c/processing_flight_reference.py --judge DUMP [--only rtg alternator ...]
 """
 import argparse
+import decimal
 import importlib.util
 import json
 import math
@@ -671,6 +672,11 @@ def judge_heated(j, fl, part, module, capacity, recipe=None, crew_eff=1.0, crew_
     return made
 
 
+def float_text(x):
+    """a float in the format 0.000: Mono takes its 7 significant digits and rounds those again, halves up (499.99945 -> 499.9995 -> 500.000)"""
+    return str(decimal.Decimal("%.6e" % x).quantize(decimal.Decimal("0.001"), decimal.ROUND_HALF_UP))
+
+
 def judge_lab(j, fl, capacity):
     """ModuleScienceConverter.cs PrepareRecipe / PostProcess with one scientist aboard. A sandbox game has no kerbal experience: everybody is
     at the highest level, 5 (ProtoCrewMember.cs:1293, KerbalRoster.cs:1121)"""
@@ -692,7 +698,7 @@ def judge_lab(j, fl, capacity):
         if step >= 1e-9 and active:
             num = tanks.convert(step, c.recipe, 1.0, 1.0) / step
             num2 = step * num * multiplier * scientists * data / math.pow(10.0, time)
-            shown = ("%.3f/%s" % (stored, val(node, "scienceCap")), "%.3f/%s" % (data, val(module_cfg("Large.Crewed.Lab", "ModuleScienceLab"), "dataStorage")))
+            shown = ("%s/%s" % (float_text(stored), val(node, "scienceCap")), "%s/%s" % (float_text(data), val(module_cfg("Large.Crewed.Lab", "ModuleScienceLab"), "dataStorage")))
             j.true((fl.text(i, m + "sciString"), fl.text(i, m + "datString")) == shown, "lab %d window %r" % (i, shown))  # PreProcessing: before the step
             data, stored = f32(data - f32(num2)), f32(stored + f32(worth * num2))
         j.true(fl.num(i, lab + "ModuleScienceLab[0].dataStored") == data, "lab %d data %r, reference %r" % (i, fl.num(i, lab + "ModuleScienceLab[0].dataStored"), data))
