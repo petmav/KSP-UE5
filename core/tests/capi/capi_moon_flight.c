@@ -1,0 +1,163 @@
+/*
+ * WP-FIX-10: flights that start away from Kerbin, through the C ABI. Every situation is a quicksave whose vessel node is written the way
+ * KSP's own code writes a new vessel (ProtoVessel.CreateVesselNode, ProtoVessel.cs:848-901: hgt -1, nrm up, PQSMin / PQSMax 0,
+ * skipGroundPositioning False, vesselSpawning True), with the position, attitude and orbit of tools/wpfix10/moon_flight_reference.py --cases.
+ * The flight is dumped, saved in the middle and flown again from that save; the reference script judges the dump against its own two-body
+ * and rotation calculation.
+ *
+ *   capi_moon_flight <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> <cases.tsv> <dump.tsv> [<case name prefix>]
+ */
+#include <time.h>
+
+#include "capi_followups_common.h"
+
+typedef struct flight_case {
+    char name[64], kind[16];
+    double ut;
+    int ref, frames, every, warp;
+    double lat, lon, alt, rot[4];
+    double sma, ecc, inc, lpe, lan, mna, eph;
+} flight_case;
+
+static FILE* dump;
+
+static double now_ms(void) {
+    struct timespec t;
+    timespec_get(&t, TIME_UTC);
+    return (double)t.tv_sec * 1000.0 + (double)t.tv_nsec / 1e6;
+}
+
+static int read_case(FILE* f, flight_case* c) {
+    char line[2048];
+    while (fgets(line, sizeof line, f) != NULL) {
+        if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') continue;
+        CHECK(sscanf(line, "%63s %15s %lf %d %d %d %d %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf", c->name, c->kind, &c->ut, &c->ref,
+                     &c->frames, &c->every, &c->warp, &c->lat, &c->lon, &c->alt, &c->rot[0], &c->rot[1], &c->rot[2], &c->rot[3], &c->sma, &c->ecc,
+                     &c->inc, &c->lpe, &c->lan, &c->mna, &c->eph) == 21);
+        return 1;
+    }
+    return 0;
+}
+
+/* the vessel of `file` in the situation `c`, as `out` */
+static void write_case_save(const char* file, int32_t id, const flight_case* c, const char* out) {
+    kspcore_confignode* root = load_save(file);
+    kspcore_confignode* v = vessel_node(root, id, NULL);
+    kspcore_confignode* o;
+    const int landed = strcmp(c->kind, "landed") == 0;
+    char text[256];
+    CHECK(v != NULL);
+    set_number(flight_state(root), "UT", c->ut);
+    set_value(v, "sit", landed ? "LANDED" : "ORBITING");
+    set_value(v, "landed", landed ? "True" : "False");
+    set_value(v, "splashed", "False");
+    set_value(v, "landedAt", "");
+    set_value(v, "displaylandedAt", "");
+    set_value(v, "skipGroundPositioning", "False");
+    set_value(v, "vesselSpawning", "True");
+    set_number(v, "lct", c->ut);
+    set_number(v, "lastUT", c->ut);
+    set_number(v, "lat", c->lat);
+    set_number(v, "lon", c->lon);
+    set_number(v, "alt", c->alt);
+    set_value(v, "hgt", "-1");
+    set_value(v, "nrm", "0,1,0");
+    snprintf(text, sizeof text, "%.9g,%.9g,%.9g,%.9g", c->rot[0], c->rot[1], c->rot[2], c->rot[3]);
+    set_value(v, "rot", text);
+    set_value(v, "PQSMin", "0");
+    set_value(v, "PQSMax", "0");
+    o = child(v, "ORBIT", 0);
+    set_number(o, "SMA", c->sma);
+    set_number(o, "ECC", c->ecc);
+    set_number(o, "INC", c->inc);
+    set_number(o, "LPE", c->lpe);
+    set_number(o, "LAN", c->lan);
+    set_number(o, "MNA", c->mna);
+    set_number(o, "EPH", c->eph);
+    set_number(o, "REF", c->ref);
+    store_save(root, out);
+    kspcore_confignode_release(root);
+}
+
+static void put(const double* v, int n) {
+    int i;
+    for (i = 0; i < n; ++i) fprintf(dump, "\t%.17g", v[i]);
+}
+
+static void sample(const char* name, int phase, int frame) {
+    const kspcore_snapshot_view* s = snap();
+    const kspcore_vessel_state* v = active();
+    double rot[4];
+    uint32_t i;
+    int k;
+    for (k = 0; k < 4; ++k) rot[k] = v->root_rotation[k];
+    fprintf(dump, "S\t%s\t%d\t%d\t%.17g\t%d\t%d\t%u\t%d\t%u", name, phase, frame, s->frame.ut, s->frame.dominant_body_id, s->frame.frame_kind, v->flags,
+            v->situation, v->part_count);
+    put(v->com, 3);
+    put(v->root_position, 3);
+    put(rot, 4);
+    put(s->sun.planetarium_rotation, 4);
+    fprintf(dump, "\n");
+    for (i = 0; i < s->body_count; ++i) {
+        fprintf(dump, "B\t%s\t%d\t%d\t%.17g\t%d", name, phase, frame, s->frame.ut, s->bodies[i].id);
+        put(s->bodies[i].position, 3);
+        put(s->bodies[i].rotation, 4);
+        fprintf(dump, "\n");
+    }
+}
+
+static void run(const flight_case* c, int phase, const char* file) {
+    double t = now_ms(), start[3], now[3];
+    int i;
+    fly(file, -1);
+    sample(c->name, phase, 0);
+    body_fixed(active()->root_position, start);
+    if (c->warp > 0) {
+        frames(5);
+        for (i = 0; i < c->warp; ++i) tap(46);
+    }
+    for (i = 1; i <= c->frames; ++i) {
+        frames(1);
+        if (i % c->every == 0) sample(c->name, phase, i);
+    }
+    body_fixed(active()->root_position, now);
+    printf("%-16s %d: %d frames, %.1f s: body %d frame %d situation %d flags %u parts %u altitude %.2f, moved over the ground %.4f m, warp %.0f\n", c->name,
+           phase, c->frames, (now_ms() - t) / 1000.0, snap()->frame.dominant_body_id, snap()->frame.frame_kind, active()->situation, active()->flags,
+           active()->part_count, active()->altitude, dist3(start, now), (double)snap()->frame.warp_rate);
+}
+
+int main(int argc, char** argv) {
+    flight_case c;
+    FILE* f;
+    int32_t id;
+    int n = 0;
+    if (argc < 8) {
+        printf("usage: %s game_root data_dir reduced_model_dir saves_dir craft cases dump [prefix]\n", argv[0]);
+        return 2;
+    }
+    start_game(argc, argv, "moon");
+    f = fopen(argv[6], "r");
+    CHECK(f != NULL);
+    dump = fopen(argv[7], "w");
+    CHECK(dump != NULL);
+    CHECK(kspcore_game_launch_craft(sim, argv[5], "LaunchPad") == 1);
+    enter_flight();
+    frames(60);
+    CHECK(kspcore_game_quicksave(sim) == 1);
+    id = active()->id;
+    while (read_case(f, &c)) {
+        if (argc > 8 && strncmp(c.name, argv[8], strlen(argv[8])) != 0) continue;
+        write_case_save("quicksave", id, &c, "case");
+        run(&c, 1, "case");
+        save("again");
+        run(&c, 2, "again");
+        ++n;
+    }
+    fclose(f);
+    fclose(dump);
+    CHECK(n > 0);
+    kspcore_sim_destroy(sim);
+    kspcore_game_shutdown();
+    printf("capi_moon_flight: %d situations flown\n", n);
+    return 0;
+}

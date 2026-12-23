@@ -391,6 +391,12 @@ add_test(NAME capi.scatter
          COMMAND capi_scatter ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_scatter_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
 set_tests_properties(capi.scatter PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-FIX-10: flights that start away from Kerbin (landed, in orbit, across the Mun's sphere of influence), each saved in the middle and flown
+# again; the situations come from and the dump is judged by tools/wpfix10/moon_flight_reference.py: an independent two-body and rotation
+# calculation on KSP's own body data
+add_executable(capi_moon_flight capi/capi_moon_flight.c)
+target_include_directories(capi_moon_flight PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_moon_flight PRIVATE kspcore)
 # WP-UE-14c: "warp to" the maneuver node: speeds up, slows down by itself before the burn, ends on the player's keys
 add_executable(capi_warp_to capi/capi_warp_to.c)
 target_include_directories(capi_warp_to PRIVATE ${PROJECT_SOURCE_DIR}/include)

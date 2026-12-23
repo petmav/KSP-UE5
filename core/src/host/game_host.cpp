@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "engine_thrust_transforms.hpp"
+#include "flight_frame.hpp"
 #include "host_internal.hpp"
 #include "mission_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
@@ -914,7 +915,7 @@ GameHost::Impl::Flight::~Flight() {
     OrbitPhysicsManager::env = OrbitPhysicsManager::Environment{};
     FlightScene::hooks = FlightScene::Hooks{};
     DockingEnvironment::modelTransformPose = nullptr;
-    im.Kerbin().inverseRotation = false;
+    SetHomeReferenceFrame(im.sys->Bodies(), im.Kerbin(), false);
     GameSettings::PHYSICS_EASE = true;
     Vessel::SpawnedVessels().clear();
 }
@@ -957,7 +958,7 @@ void GameHost::Impl::Flight::Compose() {
     // PhysicsGlobals.Start (PhysicsGlobals.cs:2752): bodyLiftCurve = GetLiftingSurfaceCurve("BodyLift")
     PhysicsGlobals::Instance()->bodyLiftCurve = PhysicsGlobals::GetLiftingSurfaceCurve("BodyLift");
     PhysicsGlobals::Instance()->CalculateValues(im.sys->Bodies(), im.planetarium.Sun);
-    for (CelestialBody* b : im.sys->Bodies()) b->inverseRotation = false;
+    ClearReferenceFrame(im.sys->Bodies());
     // TimeWarp, the Planetarium clock (tests/physics_bubble_fixture.hpp BubbleScene)
     twEnv.LoadedSceneValue = GameScenes::FLIGHT;
     TimeWarp::environment = &twEnv;
@@ -984,8 +985,8 @@ void GameHost::Impl::Flight::Compose() {
     bubble->FlightIntegrators().kernel = AeroKernel::SoA;  // bit for bit the exact port's results (WP-20d's gates), 2.2 times as fast
     bubble->Install();
     bubble->SetFrameOriginWorld(kerbin.position);  // the physics origin at the dominant body's centre (WP-20b's choice)
-    // the rotating frame (OrbitPhysicsManager.checkReferenceFrame below the threshold)
-    kerbin.inverseRotation = true;
+    // the rotating frame of the home body: a launch assembles the ship in it; a resumed flight leaves it in Awake
+    SetHomeReferenceFrame(im.sys->Bodies(), kerbin, true);
     im.planetarium.UpdateCBs();
     // the engines with their real thrust transforms (WP-17b data)
     engines = std::make_unique<EngineModels>(cfg.dataDir + "/engine_thrust_transforms.json");
@@ -1206,6 +1207,12 @@ void GameHost::Impl::Flight::Awake() {
     };
     ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();
     levelFrame0 = Time::frameCount;
+    // OrbitPhysicsManager.Awake runs before FlightDriver.Start (both are the scene's MonoBehaviours): a resumed vessel's SetActiveVessel asks it
+    // for the vessel's own body as the dominant one (FlightGlobals.cs:1040-1041), from a world no body holds (WP-FIX-10)
+    opm = std::make_unique<OrbitPhysicsManager>();
+    if (FlightDriver::StartupBehaviour == FlightDriver::StartupBehaviours::RESUME_SAVED_FILE ||
+        FlightDriver::StartupBehaviour == FlightDriver::StartupBehaviours::RESUME_SAVED_CACHE)
+        ClearReferenceFrame(im.sys->Bodies());
     driver->Awake();
     driver->Start();
     ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();  // after Game.Load: the live game, not the freed one
@@ -1246,8 +1253,11 @@ void GameHost::Impl::Flight::Awake() {
     FlightGlobals::currentMainBody = active->mainBody();
     FlightGlobals::ready = true;
     Vessel::env.frameCount += 1000;  // every vessel made so far is past its physics hold (Vessel.PhysicsHoldExpired)
-    opm = std::make_unique<OrbitPhysicsManager>();
     opm->Start();
+    if (owned.empty()) {
+        CentrePhysicsOrigin(*bubble, *active->mainBody());
+        RefreshPackedVessels();
+    }
     // Vessel.MakeActive runs once, as under FlightDriver.Start (a loaded flight: FlightGlobals.SetActiveVessel, FlightDriver.cs:224; a new
     // launch: ShipConstruction.cs:420). The loaded flight's ran above, before this scene had a StageManager, so its ResumeStaging (the
     // staging stack at the vessel's current stage: Vessel.cs:2140, StageManager.cs:286) is what is left to run.

@@ -1,0 +1,37 @@
+// WP-FIX-10: see flight_frame.hpp. C# paths are relative to decompiled/KSP-Decompiled/Assembly-CSharp/.
+#include "flight_frame.hpp"
+
+#include "ksp/celestial/celestial_body.hpp"
+#include "ksp/celestial/flight_globals.hpp"
+#include "ksp/orbit/orbit_driver.hpp"
+#include "ksp/physics/physics_bubble.hpp"
+#include "ksp/vessel/vessel.hpp"
+
+namespace ksp::host {
+
+// PSystemSetup.cs:917 OnSceneChange (the reference frame half)
+void ClearReferenceFrame(const std::vector<CelestialBody*>& bodies) {
+    for (CelestialBody* body : bodies) {
+        body->inverseRotation = false;
+        if (body->orbitDriver) body->orbitDriver->reverse = false;
+    }
+}
+
+// PSystemSetup.cs:978-993 SetSpaceCentre (the reference frame part)
+void SetHomeReferenceFrame(const std::vector<CelestialBody*>& bodies, CelestialBody& home, bool rotating) {
+    ClearReferenceFrame(bodies);
+    home.inverseRotation = rotating;
+    if (home.orbitDriver) home.orbitDriver->reverse = true;
+}
+
+void CentrePhysicsOrigin(physics::PhysicsBubble& bubble, const CelestialBody& dominant) {
+    const Vector3d centre = bubble.PhysicsFromWorld(dominant.position);
+    if (!centre.IsZero()) bubble.RebasePhysicsOrigin(centre);
+}
+
+void RefreshPackedVessels() {
+    for (Vessel* v : FlightGlobals::Vessels)
+        if (v != nullptr && v->state != Vessel::State::DEAD && v->packed) v->precalc.CalculatePhysicsStats();
+}
+
+}  // namespace ksp::host
