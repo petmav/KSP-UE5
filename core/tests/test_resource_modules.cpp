@@ -575,7 +575,7 @@ TEST_CASE("WP-FIX-14 CompoundPart: a fuel line destroyed with its link still set
     auto tank = g.New("fuelTank");
     {
         auto line = g.New("fuelLine");
-        REQUIRE(line->SetTarget(tank.get(), ""));
+        REQUIRE(dynamic_cast<CompoundPart&>(*line).SetTarget(tank.get(), ""));
         REQUIRE(tank->fuelLookupTargets == std::vector<Part*>{line.get()});
         Part* const raw = line.get();
         GameEvents::onPartFuelLookupStateChange.Add(&probe, &Probe::On);
@@ -588,7 +588,7 @@ TEST_CASE("WP-FIX-14 CompoundPart: a fuel line destroyed with its link still set
     }
     // the target goes first (Unity: target == null): the line's own end does not touch it and fires nothing
     auto line = g.New("fuelLine");
-    REQUIRE(line->SetTarget(tank.get(), ""));
+    REQUIRE(dynamic_cast<CompoundPart&>(*line).SetTarget(tank.get(), ""));
     tank.reset();
     GameEvents::onPartFuelLookupStateChange.Add(&probe, &Probe::On);
     line.reset();
