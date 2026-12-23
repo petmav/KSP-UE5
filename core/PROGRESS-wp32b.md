@@ -8,4 +8,5 @@
 - [x] expected values: `tools/wp32b/reference.py`
 - [x] unit tests of the new physics calls and the data loader (`tests/test_eva_host.cpp`)
 - [x] extraction tool for the prefab values, with its test (not run on the game)
-- [ ] STATUS / README / progress.csv, checklist, PR
+- [x] STATUS / README / progress.csv, checklist (85 / 85, both random orders, parity hash), PR
+- [ ] rest: STATUS "WP-32b", "Rest list"
