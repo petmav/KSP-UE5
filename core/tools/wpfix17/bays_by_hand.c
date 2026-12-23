@@ -1,0 +1,135 @@
+/*
+ * WP-FIX-17: something inside a bay of the real game. NOT a test: it reads the models of an unmodded KSP 1.12.5 install (read only), which the repository does not
+ * have. Nothing of the game is written, only a craft file and saves in the work directory.
+ *
+ *   bays_by_hand <KSP install> <core/data> <work dir>
+ *
+ * In a circular orbit of 200 km, so that nothing but the bay touches the payload: a probe core inside a bay is let go by a small decoupler at a few decimetres a
+ * second towards the doors. Printed per case: how far from the bay's origin the probe came along that axis and across it within 90 s, and its greatest speed
+ * against the bay after the release. A bay that is closed holds it, an open one lets it out.
+ */
+#include "../../tests/capi/capi_mu_writer.h"
+
+typedef struct bay_case {
+    const char *part, *what;
+    double release[3], direction[3], rotation[4]; /* the decoupler: its place in the bay, the way out and the rotation that takes +y there */
+    const char* inner_node;
+    double inner_y;
+} bay_case;
+
+static const bay_case bays[] = {
+    {"ServiceBay.250.v2", "service bay 2.5 m, through the front doors", {0.0, 0.0, -0.2}, {0.0, 0.0, 1.0}, {0.70710678, 0.0, 0.0, 0.70710678}, "top2", 0.55},
+    {"mk3CargoRamp", "Mk3 cargo ramp, aft", {0.0, 1.0, 0.0}, {0.0, -1.0, 0.0}, {1.0, 0.0, 0.0, 0.0}, "top2", 3.0},
+    {"mk3CargoBayS", "Mk3 cargo bay CRG-25, through the roof", {0.0, 0.0, 0.5}, {0.0, 0.0, -1.0}, {-0.70710678, 0.0, 0.0, 0.70710678}, "top2", 1.25},
+};
+
+static int32_t bay_vessel, probe_vessel;
+
+static void part(FILE* f, const char* id, const double* at, const double* q, int stage, const char* links, const char* modules) {
+    fprintf(f, "PART\n{\n\tpart = %s\n\tpartName = Part\n\tpos = %.9g,%.9g,%.9g\n\tattPos = 0,0,0\n\tattPos0 = %.9g,%.9g,%.9g\n\trot = %.9g,%.9g,%.9g,%.9g\n"
+               "\tattRot = 0,0,0,1\n\tattRot0 = %.9g,%.9g,%.9g,%.9g\n\tmir = 1,1,1\n\tsymMethod = Radial\n\tistg = %d\n\tdstg = 0\n\tsidx = 0\n\tsqor = %d\n\tsepI = 0\n"
+               "\tattm = 0\n\tmodCost = 0\n\tmodMass = 0\n\tmodSize = 0,0,0\n%s%s}\n",
+            id, at[0], at[1], at[2], at[0], at[1], at[2], q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3], stage, stage, links, modules);
+}
+
+static void write_craft(const char* path, const bay_case* b, double percent) {
+    static const double none[4] = {0.0, 0.0, 0.0, 1.0}, origin[3] = {0.0, 0.0, 0.0};
+    double at[3];
+    char links[512], modules[512];
+    int k;
+    FILE* f = fopen(path, "wb");
+    CHECK(f != NULL);
+    fprintf(f, "ship = Bay\nversion = 1.12.5\ndescription = \ntype = VAB\nsize = 4,4,4\n");
+    snprintf(links, sizeof links, "\tlink = Decoupler.0_101\n\tlink = probeCoreOcto.v2_103\n\tattN = %s,Decoupler.0_101_0|%g|0\n\tattN = top,probeCoreOcto.v2_103_0|%g|0\n", b->inner_node, b->inner_y,
+             b->inner_y);
+    snprintf(modules, sizeof modules, "%s_100", b->part);
+    part(f, modules, origin, none, -1, links, "");
+    snprintf(links, sizeof links, "\tlink = probeCoreOcto.v2_102\n\tattN = bottom,%s_100_0|-0.0325|0\n\tattN = top,probeCoreOcto.v2_102_0|0.0325|0\n", b->part);
+    snprintf(modules, sizeof modules, "\tMODULE\n\t{\n\t\tname = ModuleDecouple\n\t\tejectionForcePercent = %g\n\t\tisDecoupled = False\n\t}\n", percent);
+    part(f, "Decoupler.0_101", b->release, b->rotation, 0, links, modules);
+    for (k = 0; k < 3; ++k) at[k] = b->release[k] + 0.25 * b->direction[k];
+    part(f, "probeCoreOcto.v2_102", at, b->rotation, -1, "\tattN = bottom,Decoupler.0_101_0|-0.1870818|0\n", "");
+    at[0] = 0.0, at[1] = b->inner_y + 0.3, at[2] = 0.0;
+    snprintf(links, sizeof links, "\tattN = bottom,%s_100_0|-0.1870818|0\n", b->part);
+    part(f, "probeCoreOcto.v2_103", at, none, -1, links, "");
+    fclose(f);
+}
+
+/* the probe in the bay's own axes */
+static void place(double* out) {
+    const kspcore_vessel_state *b = vessel(bay_vessel), *p = vessel(probe_vessel);
+    double d[3], t[3];
+    const double x = -b->root_rotation[0], y = -b->root_rotation[1], z = -b->root_rotation[2], w = b->root_rotation[3];
+    int k;
+    for (k = 0; k < 3; ++k) d[k] = p->root_position[k] - b->root_position[k];
+    t[0] = 2.0 * (y * d[2] - z * d[1]), t[1] = 2.0 * (z * d[0] - x * d[2]), t[2] = 2.0 * (x * d[1] - y * d[0]);
+    out[0] = d[0] + w * t[0] + y * t[2] - z * t[1];
+    out[1] = d[1] + w * t[1] + z * t[0] - x * t[2];
+    out[2] = d[2] + w * t[2] + x * t[1] - y * t[0];
+}
+
+static void toggle(void) {
+    if (active()->id != bay_vessel) command(KSPCORE_CMD_SET_ACTIVE_VESSEL, bay_vessel, 0, 0.0, 0.0, NULL);
+    CHECK(part_with_button(bay_vessel, "Toggle", 0) != 0);
+    command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(bay_vessel, "Toggle", 0), 0, 0.0, 0.0, "Toggle");
+}
+
+/* open_at / close_at: the frame (50 a second) after the release at which the doors are asked to move; -1: never; open_first: opened before the release */
+static void run(const bay_case* b, const char* name, int open_first, int open_at, int close_at) {
+    double p[3], q[3], along = -1e9, across = 0.0, fastest = 0.0, last = 0.0;
+    uint32_t i;
+    int n, k;
+    fly("orbit", -1);
+    frames(50);
+    bay_vessel = active()->id;
+    if (open_first) {
+        toggle();
+        frames(500);
+    }
+    command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(bay_vessel, "Decouple", 0), 0, 0.0, 0.0, "Decouple");
+    frames(4);
+    CHECK(snap()->vessel_count == 2);
+    for (i = 0; i < 2; ++i)
+        if (snap()->vessels[i].id != bay_vessel) probe_vessel = snap()->vessels[i].id;
+    place(q);
+    for (n = 0; n < 4500; ++n) {
+        double a = 0.0, r = 0.0, s = 0.0;
+        if (n == open_at || n == close_at) toggle();
+        frames(1);
+        place(p);
+        for (k = 0; k < 3; ++k) a += p[k] * b->direction[k];
+        for (k = 0; k < 3; ++k) r += (p[k] - a * b->direction[k]) * (p[k] - a * b->direction[k]), s += (p[k] - q[k]) * (p[k] - q[k]);
+        if (a > along) along = a;
+        if (sqrt(r) > across) across = sqrt(r);
+        if (sqrt(s) * 50.0 > fastest) fastest = sqrt(s) * 50.0;
+        last = a;
+        memcpy(q, p, sizeof q);
+    }
+    printf("| %-42s | %-46s | %7.2f | %7.2f | %6.2f | %5.2f |\n", b->what, name, along, last, across, fastest);
+}
+
+int main(int argc, char** argv) {
+    char craft[1024], saves[1024];
+    char* args[6];
+    size_t i;
+    if (argc != 4) {
+        printf("usage: %s <KSP install> <core/data> <work dir>\n", argv[0]);
+        return 2;
+    }
+    MAKE_DIR(argv[3]);
+    snprintf(saves, sizeof saves, "%s/saves", argv[3]);
+    args[0] = argv[0], args[1] = argv[1], args[2] = argv[2], args[3] = NULL, args[4] = saves, args[5] = NULL;
+    start_game(6, args, "bays");
+    printf("| bay | case | furthest out m | at the end m | across m | fastest m/s |\n|---|---|---|---|---|---|\n");
+    for (i = 0; i < sizeof bays / sizeof bays[0]; ++i) {
+        snprintf(craft, sizeof craft, "%s/bay.craft", argv[3]);
+        write_craft(craft, &bays[i], 4.0);
+        make_orbit_save(craft);
+        run(&bays[i], "closed", 0, -1, -1);
+        run(&bays[i], "opened before the release", 1, -1, -1);
+        run(&bays[i], "closed, opened 20 s after the release", 0, 1000, -1);
+        run(&bays[i], "open, closed at the release", 1, -1, 0);
+    }
+    kspcore_game_shutdown();
+    return 0;
+}
