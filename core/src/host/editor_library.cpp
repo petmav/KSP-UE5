@@ -215,8 +215,8 @@ size_t EditorLibrary::Crafts(const std::string& gameRoot, int facility, const ks
 }
 
 namespace {
-fs::path SubassemblyFolder() {  // ShipConstruction.cs:952: saves/<save>/Subassemblies beside saves/<save>/Ships
-    return fs::path(ShipConstruction::GetShipsPathFor(HighLogic::SaveFolder(), EditorFacility::VAB)).parent_path().parent_path() / "Subassemblies";
+fs::path SubassemblyFolder() {  // ShipConstruction.cs:952: saves/<save>/Subassemblies
+    return fs::path(ShipConstruction::GetShipsPathFor(HighLogic::SaveFolder()) + "Subassemblies");
 }
 }  // namespace
 
