@@ -239,7 +239,8 @@ int CommNetHost::ActiveStations() const {
 void CommNetHost::Frame(const std::vector<CelestialBody*>& bodies, bool sceneHasNetwork, double deltaTime) {
     Impl& m = *impl_;
     m.time += deltaTime;
-    const bool wanted = sceneHasNetwork && CommNet::CommNetScenario::CommNetEnabled();
+    // without ground station data the hosted game has no network, whatever the save says (kspcore_commnet_available tells the shell)
+    const bool wanted = sceneHasNetwork && !m.stations.empty() && CommNet::CommNetScenario::CommNetEnabled();
     if (!wanted) {
         if (Running()) m.StopNetwork();
         return;

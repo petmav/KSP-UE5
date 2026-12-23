@@ -71,7 +71,8 @@ def extract(game):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--game", required=True, help="the game copy")
-    ap.add_argument("--out", required=True, help="output directory (gitignored)")
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "ue5", "GameAssets", "commnet"),
+                    help="output directory, gitignored (the default is where the shell loads the file from)")
     ap.add_argument("--lib", help="harness/lib")
     args = ap.parse_args()
     from ksp_unity import Game, sha256_bytes   # UnityPy: only the tools venv has it

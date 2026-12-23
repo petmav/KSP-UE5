@@ -13,6 +13,7 @@
 #include "kspcore/kspcore_career.h"
 #include "kspcore/kspcore_commnet.h"
 #include "kspcore/kspcore_debug.h"
+#include "kspcore/kspcore_eva.h"
 
 static FILE* samples;
 
@@ -228,6 +229,121 @@ static int bench(const char* probe) {
     return 0;
 }
 
+/* "crew" as the ninth argument and a station craft as the tenth (WP-39d): a three-seat pod (Mk1-3) with a relay antenna as a control point,
+ * behind the Mun with the probe. Its ModuleProbeControlPoint needs two pilots. The probe's link and control level with one pilot, with
+ * two (Bill Kerman made a pilot in the save), and after one of them has gone outside. */
+/* the vessel of the save that has a part of this name (the two craft share none of these) */
+static int vessel_with_part(const kspcore_confignode* root, const char* part) {
+    const kspcore_confignode* fs = flight_state(root);
+    const kspcore_confignode *v, *p;
+    int i, k;
+    for (i = 0; (v = kspcore_confignode_get_node(fs, "VESSEL", i)) != NULL; ++i)
+        for (k = 0; (p = kspcore_confignode_get_node(v, "PART", k)) != NULL; ++k)
+            if (strcmp(text_of(p, "name"), part) == 0) return i;
+    CHECK(0);
+    return -1;
+}
+
+static void fly_with_part(const char* part) {
+    kspcore_confignode* root;
+    int index;
+    save("crew");
+    root = load_save("crew");
+    index = vessel_with_part(root, part);
+    kspcore_confignode_release(root);
+    fly("crew", index);
+    frames(60);
+}
+
+static void make_pilot(const char* file, const char* kerbal) {
+    kspcore_confignode* root = load_save(file);
+    const kspcore_confignode* roster = child(child(root, "GAME", 0), "ROSTER", 0);
+    kspcore_confignode* k;
+    int i, found = 0;
+    for (i = 0; (k = kspcore_confignode_get_node(roster, "KERBAL", i)) != NULL; ++i)
+        if (strcmp(text_of(k, "name"), kerbal) == 0) {
+            set_value(k, "trait", "Pilot");
+            found = 1;
+        }
+    CHECK(found);
+    store_save(root, file);
+    kspcore_confignode_release(root);
+}
+
+/* the probe's state at its place beside the station, both behind the Mun */
+static kspcore_commnet_state beside(const char* what) {
+    kspcore_commnet_state st = net();
+    printf("control point, %s: connected %d home %d level %d state %d\n", what, st.connected, st.connected_home, st.control_level,
+           st.control_state);
+    return st;
+}
+
+static int crew(const char* probe, const char* station) {
+    kspcore_commnet_settings s;
+    kspcore_commnet_state st;
+    kspcore_eva_crew_member members[8];
+    double behind;
+    uint32_t pod = 0, i;
+    size_t n = 0;
+    int seat = -1;
+
+    launch(probe);
+    behind = find_angle(0);
+    mun_orbit(behind);
+    CHECK(net().connected == 0);
+    to_space_center();
+    launch(station);
+    mun_orbit(behind + 10.0);
+    CHECK(net().connected_home == 0); /* the station itself has no way home */
+    fly_with_part("probeCoreOcto.v2");
+    mun_orbit(behind);
+    st = beside("one pilot aboard the station");
+    CHECK(st.connected == 0 && st.control_level == 1);
+    s = settings();
+    s.require_signal_for_control = 1;
+    set_settings(s);
+    st = beside("one pilot, signal required");
+    CHECK(st.control_level == 0);
+    s = settings();
+    s.require_signal_for_control = 0;
+    set_settings(s);
+
+    save("crew");
+    make_pilot("crew", "Bill Kerman");
+    CHECK(kspcore_game_load(sim, save_folder, "crew") == 1);
+    fly_with_part("probeCoreOcto.v2");
+    mun_orbit(behind);
+    st = beside("two pilots");
+    CHECK(st.connected == 1 && st.connected_home == 0 && st.control_level == 3);
+
+    /* going outside needs the kerbals' prefab data (argument 11: the synthetic stand-ins of tests/data/wp32b) */
+    if (extraction_root == NULL) {
+        printf("control point, a pilot going outside: skipped, no kerbal data\n");
+    } else {
+        fly_with_part("mk1-3pod");
+        for (i = 0; i < snap()->part_count && n == 0; ++i)
+            if (snap()->parts[i].vessel_id == active()->id) {
+                pod = snap()->parts[i].id;
+                n = kspcore_eva_crew(sim, pod, members, 8);
+            }
+        CHECK(n == 3);
+        for (i = 0; i < n; ++i)
+            if (strcmp(members[i].name, "Jebediah Kerman") == 0) seat = (int)i;
+        CHECK(seat >= 0);
+        CHECK(kspcore_eva_start(sim, pod, seat, KSPCORE_EVA_ANY_HATCH) != 0);
+        frames(60);
+        fly_with_part("probeCoreOcto.v2");
+        mun_orbit(behind);
+        st = beside("one pilot gone outside");
+        CHECK(st.connected == 0 && st.control_level == 1);
+    }
+
+    kspcore_sim_destroy(sim);
+    kspcore_game_shutdown();
+    printf("capi_commnet: crew ok\n");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     const char *probe, *relay;
     char* stations;
@@ -245,6 +361,16 @@ int main(int argc, char** argv) {
     stations = read_file(argv[7]);
     samples = fopen(argv[8], "w");
     CHECK(samples != NULL);
+    if (argc > 11 && strcmp(argv[9], "crew") == 0) { /* argument 11: the extraction root, used when the kerbals are in it */
+        static char path[1024];
+        FILE* f;
+        snprintf(path, sizeof path, "%s/eva/kerbals.json", argv[11]);
+        f = fopen(path, "rb");
+        if (f != NULL) {
+            fclose(f);
+            extraction_root = argv[11];
+        }
+    }
     start_game(argc, argv, "commnet_off"); /* before any station: a new game has CommNet off */
 
     /* ---- off: what the game did before ---------------------------------------------------------------------------------------- */
@@ -255,14 +381,17 @@ int main(int argc, char** argv) {
     set_throttle(0.5);
     CHECK(throttle() == 0.5f);
 
+    CHECK(kspcore_commnet_available(sim) == 0);
     CHECK(kspcore_commnet_set_stations(sim, "nonsense") == -1);
     CHECK(kspcore_commnet_set_stations(sim, stations) == 0);
+    CHECK(kspcore_commnet_available(sim) == 1);
 
     /* ---- on: a science game (experiments and R&D) ------------------------------------------------------------------------------ */
     save_folder = "commnet_on";
     CHECK(kspcore_game_new(sim, KSPCORE_MODE_SCIENCE_SANDBOX, save_folder) == 1);
     CHECK(settings().enabled == 1);
     if (argc > 9 && strcmp(argv[9], "bench") == 0) return bench(probe);
+    if (argc > 10 && strcmp(argv[9], "crew") == 0) return crew(probe, argv[10]);
     CHECK(settings().require_signal_for_control == 0 && settings().plasma_blackout == 0 && settings().ground_stations == 1);
     launch(probe);
     st = net();

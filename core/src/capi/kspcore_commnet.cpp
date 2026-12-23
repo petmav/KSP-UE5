@@ -49,6 +49,13 @@ int kspcore_commnet_set_stations(kspcore_sim* sim, const char* config_text) {
     });
 }
 
+int kspcore_commnet_available(kspcore_sim* sim) {
+    return Guard("kspcore_commnet_available", -1, [&] {
+        if (sim == nullptr || !sim->host) return -1;
+        return sim->host->CommNet().HasStations() ? 1 : 0;
+    });
+}
+
 int kspcore_commnet_get_settings(kspcore_sim* sim, kspcore_commnet_settings* out) {
     return Guard("kspcore_commnet_get_settings", -1, [&] {
         ksp::Game* game = CurrentGameOf(sim, "kspcore_commnet_get_settings");
