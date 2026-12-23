@@ -10069,10 +10069,10 @@ Faults of this package that the real prefab showed, now fixed (none could be see
 
 | fault | effect | now |
 |---|---|---|
-| the tool took "active" from the prefab as it lies in the file, where the root and the ragdoll nodes are off | every collider counted as off: no ladder ends, the kerbal never reached the end of a ladder | the root is active, a ragdoll node is switched by `SetRagdoll` (KerbalEVA.cs:5376); colliders below a node follow it (`underNode`) |
-| the ladder collider is no trigger, and the host had no layer rule | it would have pushed against parts and the ground | the project's layer collision matrix is extracted; a collider is solid only if its layer meets layer 0 or 15, a trigger pair counts only if the layers meet |
-| wrap mode Default was read as the component's Loop | one-shot clips (landing, standing up, clambering) never ended and hid the walk | the state's own mode is kept; Default plays once |
-| the walk was checked for one frame against a kerbal whose centre of mass is above its sole | the real one's is not: it tips a little, the ground carries less, the friction is less | the mean over the walk is checked against the momentum balance, walk - mu (g dt + v), with v the measured vertical speed; the one-frame check stays for the stand-in |
+| the tool took "active" from the prefab as it lies in the file, where the root and the ragdoll nodes are off | every collider counted as off; without its two end colliders a kerbal would not notice the end of a ladder (read from the data, not run) | the root is active, a ragdoll node is switched by `SetRagdoll` (KerbalEVA.cs:5376); colliders below a node follow it (`underNode`) |
+| the ladder collider is no trigger, and the host had no layer rule | it would have pushed against parts and the ground (read from the data, not run) | the project's layer collision matrix is extracted; a collider is solid only if its layer meets layer 0 or 15, a trigger pair counts only if the layers meet |
+| wrap mode Default was read as the component's Loop | one-shot clips never ended: after a landing the walk was hidden (seen in the run) | the state's own mode is kept; Default plays once |
+| the walk was checked for one frame against a kerbal whose centre of mass is above its sole | the real one's is not: it tips a little, the ground carries less, the friction is less (seen in the run) | the mean over the walk is checked against the momentum balance, walk - mu (g dt + v), with v the measured vertical speed; the one-frame check stays for the stand-in |
 
 "Default plays once" is a conclusion, not a reading of Unity's code: `setupAnimation` (KerbalAnimationManager.cs:189) writes the prefab's mode to the state, and with Loop a
 kerbal would repeat its landing for ever. In the run above it was applied to a converted copy of the first extraction, which did not have the raw modes; the

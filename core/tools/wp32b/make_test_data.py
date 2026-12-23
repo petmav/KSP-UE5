@@ -32,16 +32,18 @@ LADDER_X = -4.6         # m from the pod's axis: outside the boosters and the la
 HATCH_Y = 0.2           # m above the pod's origin
 LADDER_TOP = 0.75
 LADDER_LENGTH = 24.05   # to 0.2 m above the pad under the stock Kerbal X
-SHORT_X, SHORT_LENGTH = -1.2, 1.0  # the pod alone stands on the pad with its origin 0.45 m up: the ladder ends 0.2 m above it
+# the other pod: the hatch on another side and at another height, so that nothing in a test can lean on where it is
+SHORT_Z, SHORT_HATCH_Y, SHORT_LENGTH = 1.2, 0.35, 1.0  # it stands on the pad with its origin 0.45 m up: the ladder ends 0.2 m above it
+FACE_BACK = (0.0, 1.0, 0.0, 0.0)  # 180 degrees about y: forward = the part's -z
 
 
-def pod(ladder_x, ladder_length):
+def pod(x, y, z, facing, ladder_length):
     root = mu.mk_node("wp32b_pod", tag="Untagged", layer=0)
     body = mu.add(root, mu.mk_node("body", pos=(0, 0.35, 0), tag="Untagged", layer=0))
     body.colliders = [mu.mk_collider(mu.w17.BoxCollider2, False, size=(1.8, 1.6, 1.8), center=(0, 0, 0))]
-    hatch = mu.add(root, mu.mk_node("Airlock", pos=(ladder_x, HATCH_Y, 0), rot=FACE_SHIP, tag="Airlock", layer=21))
+    hatch = mu.add(root, mu.mk_node("Airlock", pos=(x, y, z), rot=facing, tag="Airlock", layer=21))
     hatch.colliders = [mu.mk_collider(mu.w17.BoxCollider2, True, size=(0.6, 0.8, 0.6), center=(0, 0, 0))]
-    ladder = mu.add(root, mu.mk_node("Ladder", pos=(ladder_x, LADDER_TOP - ladder_length / 2, 0), rot=FACE_SHIP, tag="Ladder", layer=21))
+    ladder = mu.add(root, mu.mk_node("Ladder", pos=(x, LADDER_TOP - ladder_length / 2, z), rot=facing, tag="Ladder", layer=21))
     ladder.colliders = [mu.mk_collider(mu.w17.BoxCollider2, True, size=(0.4, ladder_length, 0.4), center=(0, 0, 0))]
     return mu.write_mu(5, root)
 
@@ -100,8 +102,8 @@ def main():
         json.dump(doc, f, indent=1)
         f.write("\n")
     ref = json.load(open(os.path.join(CORE, "tests", "data", "mucollider_reference.json"), encoding="utf-8"))
-    data = pod(LADDER_X, LADDER_LENGTH)
-    for name, content in (("pod.mu", data), ("short_pod.mu", pod(SHORT_X, SHORT_LENGTH))):
+    data = pod(LADDER_X, HATCH_Y, 0, FACE_SHIP, LADDER_LENGTH)
+    for name, content in (("pod.mu", data), ("short_pod.mu", pod(0, SHORT_HATCH_Y, SHORT_Z, FACE_BACK, SHORT_LENGTH))):
         with open(os.path.join(OUT, name), "wb") as f:
             f.write(content)
     parts = {n: {"mu": {"origin": p["mu"]["origin"]}, "reduced": {"file": "../" + p["reduced"]["file"]}} for n, p in ref["parts"].items()}
