@@ -376,6 +376,7 @@ TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster th
         auto* panel = dynamic_cast<ModuleDeployablePart*>(s.part->FindModuleOfClass("ModuleDeployableSolarPanel"));
         REQUIRE(panel != nullptr);
         panel->hasPivot = true;
+        s.part->fields.packed = false;  // a part on rails cannot break (ModuleDeployablePart.cs:965)
         const auto before = c.out ? ModuleDeployablePart::DeployState::EXTENDED : ModuleDeployablePart::DeployState::RETRACTED;
         panel->set_deployState(before);
         s.Sample(0.0f);
@@ -387,14 +388,12 @@ TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster th
         wall.position = Vector3d(43.0, 0.0, 0.0);
         s.World().CreateBody(wall);
         s.World().SetLinearVelocity(s.Body(), Vector3d(c.speed, 0.0, 0.0));
-        for (double way = 0.0; way < 0.9; way += 0.02 * c.speed) {
-            s.bubble->bubble.PhysicsStep();
-            VesselPhysics* now = s.bubble->bubble.Host().Find(*s.v);
-            MESSAGE("way " << way << " same vp " << (now == s.vp) << " has vp " << (now != nullptr) << " part " << (now != nullptr ? now->PartState(*s.part).position.x : -99.0) << " v " << (now != nullptr ? now->PartState(*s.part).velocity.x : -99.0) << " state "
-                           << static_cast<int>(s.part->State()) << " parts " << s.v->parts.size() << " contacts " << s.bubble->bubble.Contacts().EnterCount() << " deploy " << static_cast<int>(panel->deployState()));
-        }
-        CHECK(s.vp->PartState(*s.part).position.x > 0.4);  // it got there
-        CHECK(s.vp->PartState(*s.part).position.x < 0.6);
+        for (double way = 0.0; way < 0.9; way += 0.02 * c.speed) s.bubble->bubble.PhysicsStep();
+        // it got there. The arm is long, the joints to the other two parts may break: the part has another body then
+        VesselPhysics* now = s.bubble->bubble.Host().Find(*s.part->vessel);
+        REQUIRE(now != nullptr);
+        CHECK(now->PartState(*s.part).position.x > 0.4);
+        CHECK(now->PartState(*s.part).position.x < 0.6);
         CHECK(panel->deployState() == (c.breaks ? ModuleDeployablePart::DeployState::BROKEN : before));
         CHECK(s.part->State() != PartStates::DEAD);
     }

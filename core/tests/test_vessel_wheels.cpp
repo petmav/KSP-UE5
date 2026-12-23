@@ -26,7 +26,6 @@ using namespace wp29c;
 namespace {
 
 constexpr double kRad = 3.14159265358979323846 / 180.0;
-constexpr double kSmallX = 0.55, kSmallY = -0.2, kSmallZ = 0.45;
 ConfigNode::NodePtr SmallRover();
 constexpr int kWheelsUp = 3;  // ticks until the wheels are set up (unpack in LateUpdate, wheelSetup in the next Update's coroutine pass)
 
@@ -865,21 +864,33 @@ TEST_CASE("WP-29e the brake freeze in Jolt: a kinematic member rigidly tied to t
 }
 
 namespace {
-// WP-FIX-19: a rover with its brakes on, set down on a plane inclined by `slopeDeg` (a static box 20 m over the pad), its drive direction `headingDeg` from the
-// direction of the fall
+// WP-FIX-19: a rover with its brakes on, set down on a plane that falls towards north by `slopeDeg` (a static box 20 m over the pad), its drive direction
+// `headingDeg` from the direction of the fall. What it does is KSP's wheel law, see tools/wpfix19/slope_creep_reference.py
 struct SlopeRest {
-    double speed = 0;        // m/s down the slope, over the last ten seconds
-    double early = 0;        // the same over the ten before
-    double across = 0, normalForce = 0, tangentForce = 0, weight = 0, mass = 0, g = 0;
-    double misalignment = 0; // degrees between the body's up and the plane's normal
+    double speed = 0;    // m/s down the slope, over the last ten seconds of thirty
+    double fastest = 0;  // the largest speed of a tick in that time
     int grounded = 0;
 };
-SlopeRest RestOnSlope(const std::string& craft, double slopeDeg, double headingDeg, WheelPhysicsOptions o = {}, bool print = false, bool smoothing = true) {
-    Run run(craft, o, headingDeg, false);
+// a probe core on four roverWheel2, as in tools/wpfix17/bays_by_hand.c
+ConfigNode::NodePtr SmallRover() {
+    std::string s = "ship = Small\nversion = 1.12.5\ndescription = \ntype = SPH\nsize = 2,2,2\n";
+    const auto part = [&s](const std::string& id, double x, double y, double z, const char* rot, const std::string& more) {
+        std::ostringstream o;
+        o << "PART\n{\n\tpart = " << id << "\n\tpartName = Part\n\tpos = " << x << "," << y << "," << z << "\n\tattPos = 0,0,0\n\tattPos0 = " << x << "," << y << "," << z << "\n\trot = " << rot
+          << "\n\tattRot = 0,0,0,1\n\tattRot0 = " << rot << "\n\tmir = 1,1,1\n\tsymMethod = Radial\n\tistg = -1\n\tdstg = 0\n\tsidx = 0\n\tsqor = -1\n\tsepI = 0\n\tattm = 1\n\tmodCost = 0\n\tmodMass = 0\n\tmodSize = 0,0,0\n" << more << "}\n";
+        s += o.str();
+    };
+    part("probeCoreOcto.v2_104", 0, 0, 0, "0,0,0,1", "\tlink = roverWheel2_120\n\tlink = roverWheel2_121\n\tlink = roverWheel2_122\n\tlink = roverWheel2_123\n");
+    for (int k = 0; k < 4; ++k)
+        part("roverWheel2_" + std::to_string(120 + k), k % 2 ? 0.55 : -0.55, -0.2, k / 2 ? -0.45 : 0.45, k % 2 ? "0,1,0,0" : "0,0,0,1", "\tsrfN = srfAttach,probeCoreOcto.v2_104\n");
+    return ConfigNode::Parse(s);
+}
+SlopeRest RestOnSlope(double slopeDeg, double headingDeg, int substeps) {
+    Run run("small", {}, headingDeg, false);
+    GameSettings::WHEEL_SUBSTEPS_ACTIVE = substeps;  // read when the wheels start; the fixture puts it back
     Vessel& v = run.V();
     wp20d::PadScene& pad = run.scene->pad;
     const double a = slopeDeg * kRad;
-    // the plane falls towards north: turned about the east axis
     const Vector3d n = pad.padUp * std::cos(a) + pad.padNorth * std::sin(a), down = pad.padNorth * std::cos(a) - pad.padUp * std::sin(a);
     const QuaternionD flat = Columns(pad.padEast, pad.padUp, Vector3d::Cross(pad.padEast, pad.padUp)), tilted = Columns(pad.padEast, n, Vector3d::Cross(pad.padEast, n));
     const QuaternionD turn = tilted * QuaternionD::Inverse(flat);
@@ -897,64 +908,33 @@ SlopeRest RestOnSlope(const std::string& craft, double slopeDeg, double headingD
     pad.s.Start(v);
     run.Ticks(kWheelsUp);
     SetBrakes(v, true);
-    for (auto& w : run.Wheels().Wheels())
-        if (w->Controller() != nullptr) w->Controller()->tireForceSmoothing = w->Controller()->tireForceSmoothing && smoothing;
-    run.Ticks(500);
+    run.Ticks(1000);
     SlopeRest r;
-    r.mass = run.Mass();
-    Vector3d c = run.Com();
-    run.Ticks(500);
-    r.early = Vector3d::Dot(run.Com() - c, down) / 10.0;
-    c = run.Com();
-    run.Ticks(500);
-    r.speed = Vector3d::Dot(run.Com() - c, down) / 10.0;
-    r.across = Vector3d::Dot(run.Com() - c, pad.padEast) / 10.0;
-    r.misalignment = std::acos(std::min(1.0, Vector3d::Dot(run.BodyUp(), n))) / kRad;
-    if (print)
-        for (int k = 0; k < 8; ++k) {
-            run.Tick();
-            auto& ws = *run.Wheels().Wheels()[0]->Controller()->currentState();
-            const Vector3d w = run.Vp()->ClusterAngularVelocity(0);
-            MESSAGE("   tick " << k << ": V " << ws.localWheelVelocity.x << "," << ws.localWheelVelocity.y << " F " << ws.tireForce.x << "," << ws.tireForce.y << " susp " << ws.hit.force << " body v " << run.Vel().magnitude() << " w " << w.magnitude());
-        }
-    for (auto& w : run.Wheels().Wheels()) {
-        auto* ctl = w->Controller();
-        if (ctl == nullptr || ctl->currentState() == nullptr) continue;
-        const auto& ws = *ctl->currentState();
-        r.grounded += ws.grounded ? 1 : 0;
-        r.normalForce += w->last.suspensionForce;
-        if (print) {
-            MESSAGE("   wheel: susp " << w->last.suspensionForce << " hit.force " << ws.hit.force << " down " << ws.downforce << " Fext " << ws.externalTireForce.x << "," << ws.externalTireForce.y << " F " << ws.tireForce.x << "," << ws.tireForce.y
-                    << " V " << ws.localWheelVelocity.x << "," << ws.localWheelVelocity.y << " slip " << ws.tireSlip.x << "," << ws.tireSlip.y << " w " << ws.angularVelocity << " brake " << ws.brakeTorque << " r " << ctl->WheelRadius()
-                    << " angle " << ws.contactAngle << " adh " << ctl->tireFriction->settings->adherent.x << "," << ctl->tireFriction->settings->adherent.y << " mult " << ctl->tireFriction->frictionMultiplier);
-        }
+    const Vector3d from = run.Com();
+    for (int i = 0; i < 500; ++i) {
+        run.Tick();
+        r.fastest = std::max(r.fastest, run.Vel().magnitude());
     }
+    r.speed = Vector3d::Dot(run.Com() - from, down) / 10.0;
+    for (auto& w : run.Wheels().Wheels())
+        if (w->Controller() != nullptr && w->Controller()->currentState() != nullptr) r.grounded += w->Controller()->currentState()->grounded ? 1 : 0;
     return r;
-}
-
-
-// a probe core on four roverWheel2, as in tools/wpfix17/bays_by_hand.c
-ConfigNode::NodePtr SmallRover() {
-    std::string s = "ship = Small\nversion = 1.12.5\ndescription = \ntype = SPH\nsize = 2,2,2\n";
-    const auto part = [&s](const std::string& id, double x, double y, double z, const char* rot, const std::string& more) {
-        std::ostringstream o;
-        o << "PART\n{\n\tpart = " << id << "\n\tpartName = Part\n\tpos = " << x << "," << y << "," << z << "\n\tattPos = 0,0,0\n\tattPos0 = " << x << "," << y << "," << z << "\n\trot = " << rot
-          << "\n\tattRot = 0,0,0,1\n\tattRot0 = " << rot << "\n\tmir = 1,1,1\n\tsymMethod = Radial\n\tistg = -1\n\tdstg = 0\n\tsidx = 0\n\tsqor = -1\n\tsepI = 0\n\tattm = 1\n\tmodCost = 0\n\tmodMass = 0\n\tmodSize = 0,0,0\n" << more << "}\n";
-        s += o.str();
-    };
-    part("probeCoreOcto.v2_104", 0, 0, 0, "0,0,0,1", "\tlink = roverWheel2_120\n\tlink = roverWheel2_121\n\tlink = roverWheel2_122\n\tlink = roverWheel2_123\n");
-    for (int k = 0; k < 4; ++k)
-        part("roverWheel2_" + std::to_string(120 + k), k % 2 ? kSmallX : -kSmallX, kSmallY, k / 2 ? -kSmallZ : kSmallZ, k % 2 ? "0,1,0,0" : "0,0,0,1", "\tsrfN = srfAttach,probeCoreOcto.v2_104\n");
-    return ConfigNode::Parse(s);
 }
 }  // namespace
 
-TEST_CASE("XFIX19 slope") {
-    for (const bool smoothing : {true, false})
-        for (const double heading : {0.0, 90.0, 180.0})
-            for (const double slope : {0.0, 5.0, 15.0, 24.5}) {
-                const SlopeRest r = RestOnSlope("small", slope, heading, {}, slope == 0.0 || slope > 24.0, smoothing);
-                MESSAGE("small rover, smoothing " << smoothing << " heading " << heading << " slope " << slope << ": " << r.early * 1e3 << " then " << r.speed * 1e3 << " mm/s, across " << r.across * 1e3 << ", normal " << r.normalForce << " kN, m " << r.mass
-                              << " m g cos " << r.mass * 9.76 * std::cos(slope * kRad) << ", misaligned " << r.misalignment << " deg, grounded " << r.grounded);
-            }
+TEST_CASE("WP-FIX-19 a light rover with its brakes on creeps down a slope as KSP's wheel law says, and stands still with one wheel substep") {
+    if (!wp20b::GameAvailable()) return;
+    // tools/wpfix19/slope_creep_reference.py --rover 0.3 4 0.157 0.04 <slope> 90 (from the C# only), m/s
+    for (const auto& [slope, creep] : {std::pair{5.0, 0.0728873}, std::pair{15.0, 0.22323}, std::pair{24.5, 0.3796681}}) {
+        CAPTURE(slope);
+        const SlopeRest across = RestOnSlope(slope, 90.0, 8), along = RestOnSlope(slope, 0.0, 8);
+        CHECK(across.grounded == 4);
+        CHECK(across.speed == doctest::Approx(creep).epsilon(0.01));
+        CHECK(along.grounded == 4);
+        CHECK(along.speed < 0.02);  // the cycle in the rolling direction depends on how it starts; the reference: up to 17 mm/s, up to 66 mm/s in a tick
+        CHECK(along.fastest < 0.07);
+        const SlopeRest one = RestOnSlope(slope, 90.0, 1);
+        CHECK(std::fabs(one.speed) < 1e-4);
+        CHECK(std::fabs(RestOnSlope(slope, 0.0, 1).speed) < 1e-4);
+    }
 }

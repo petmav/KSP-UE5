@@ -9,13 +9,21 @@ A wheel resists a rolling speed v with at least v / r * I / dt_substep / r (Whee
 I / r^2 * substeps. When all wheels together "weigh" more than the rover this overshoots in every tick, the force along the rolling direction
 flips between the limits, and what it takes of the friction circle (Wheel.cs:225-232) is missing against the slope.
 
+The friction points are the part's, times gee * 1.6 + 0.4 (ModuleWheelBase.cs:382, :406-408, automatic friction control). The curve is the smooth
+one: ModuleWheelBase.cs:361 sets another model, but only the constructor makes the curve (TireFriction.cs:401-405); below the adherent slip
+both are the same. The rover starts with 1 cm/s along the rolling direction, as it has after it settled on its wheels: from a dead rest on
+a perfect balance nothing starts the cycle.
+
   python -I slope_creep_reference.py            the table: creep over slope and heading, with KSP's values and with each candidate cause taken away
   python -I slope_creep_reference.py --rover <mass t> <wheels> <radius m> <wheel mass t> <slope deg> <heading deg>
 """
 import argparse
 import math
 
-DT, G = 0.02, 9.76
+DT = 0.02
+G = 3.5316e12 / 600000.0 ** 2  # Kerbin at sea level: only the ratio of the forces to it counts
+FRICTION_CONTROL = G / 9.80665 * 1.6 + 0.4
+PUSH = 0.01
 
 
 def sign(x):
@@ -107,14 +115,14 @@ class Wheel:
 
 
 def creep(mass, n, radius, wheel_mass, slope, heading, curve_points, substeps=8, sharpness=10.0, inertia_floor=0.01, brake=1000.0, seconds=20.0):
-    """mean speed down the slope over the second half (m/s), largest flip of the rolling force from tick to tick (kN per wheel)"""
+    """mean speed down the slope over the second half (m/s), largest speed of a tick (m/s)"""
     s, h = math.radians(slope), math.radians(heading)
     wheels = [Wheel(curve_points, radius, wheel_mass, inertia_floor) for _ in range(n)]
     load = mass * G * math.cos(s) / n
     down = (math.sin(h), math.cos(h))  # downhill in the wheels' axes (sideways, forward)
-    v = [0.0, 0.0]
+    v = [0.0, PUSH]
     ticks = int(seconds / DT)
-    way, flip, last = 0.0, 0.0, 0.0
+    way, fastest = 0.0, 0.0
     for i in range(ticks):
         fade = inverse_lerp(1.0, 0.25, v[0] * v[0] + v[1] * v[1])
         fext = tuple(-0.5 * load / G * v[k] / DT - load * math.tan(s) * down[k] * fade for k in (0, 1))
@@ -127,30 +135,29 @@ def creep(mass, n, radius, wheel_mass, slope, heading, curve_points, substeps=8,
             v[k] += (total[k] / mass + G * math.sin(s) * down[k]) * DT
         if i >= ticks // 2:
             way += (v[0] * down[0] + v[1] * down[1]) * DT
-            flip = max(flip, abs(wheels[0].force[1] - last))
-        last = wheels[0].force[1]
-    return way / (seconds - ticks // 2 * DT), flip
+            fastest = max(fastest, math.hypot(*v))
+    return way / (seconds - ticks // 2 * DT), fastest
 
 
-# GameData/Squad/Parts/Wheel/roverWheelS2/roverWheelS2.cfg: the friction points, radius and mass; the tail of ModuleWheelBase.cs:98 for the sharpness
+# GameData/Squad/Parts/Wheel/roverWheelS2/roverWheelS2.cfg (roverWheel2): radius and mass, and the friction points below; the sharpness is ModuleWheelBase.cs:98's
 S2 = dict(radius=0.157, wheel_mass=0.04)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rover", nargs=6, type=float)
-    ap.add_argument("--points", nargs=6, type=float, default=[0.5, 0.6, 3.0, 1.5, 6.0, 1.3], help="adherent, peak and limit: slip, friction")
+    ap.add_argument("--points", nargs=6, type=float, default=[0.5, 0.3, 3.0, 1.5, 6.0, 1.3], help="adherent, peak and limit of the part's cfg: slip, friction")
     ap.add_argument("--sharpness", type=float, default=10.0)
     a = ap.parse_args()
-    p = tuple(zip(a.points[0::2], a.points[1::2]))
+    p = tuple((x, y * FRICTION_CONTROL) for x, y in zip(a.points[0::2], a.points[1::2]))
     if a.rover:
         m, n, r, wm, slope, heading = a.rover
-        print("%.4f mm/s, flips %.4f kN" % tuple(1e3 * x if i == 0 else x for i, x in enumerate(creep(m, int(n), r, wm, slope, heading, p, sharpness=a.sharpness))))
+        print("%.4f mm/s down the slope, up to %.2f mm/s in a tick" % tuple(1e3 * x for x in creep(m, int(n), r, wm, slope, heading, p, sharpness=a.sharpness)))
         return
     print("| slope, heading | KSP's law | no inertia floor | one substep | no low-pass |  (mm/s down the slope)\n|---|---|---|---|---|")
     for heading in (0.0, 90.0):
-        for slope in (5.0, 10.0, 15.0, 24.5):
-            row = [creep(1.287, 8, slope=slope, heading=heading, curve_points=p, sharpness=s, substeps=n, inertia_floor=i, **S2)[0] * 1e3
+        for slope in (0.0, 5.0, 15.0, 24.5):
+            row = [creep(0.3, 4, slope=slope, heading=heading, curve_points=p, sharpness=s, substeps=n, inertia_floor=i, **S2)[0] * 1e3
                    for s, n, i in ((a.sharpness, 8, 0.01), (a.sharpness, 8, 0.0), (a.sharpness, 1, 0.01), (None, 8, 0.01))]
             print("| %.1f, %.0f | %s |" % (slope, heading, " | ".join("%.3f" % x for x in row)))
 
