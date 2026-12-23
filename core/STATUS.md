@@ -10960,8 +10960,8 @@ the construction panel are compared separately (weight limit exactly, gravity an
 | placement, turned, retrieve button, vessel counts | 5 | text | 0 |
 | construction panel (open, mode, assisting, weight limit, gravity, mass limit) | 6 | weight limit exact; gravity within 0.002; mass = limit / gravity to 1e-12 | 0 |
 
-Fresh build of the branch with origin/main merged: ctest 117 of 117; unit binary in random order with seeds 11 and 27: 1255 cases,
-1777496 assertions, 0 failed; parity hash of `capi_flight_slice` unchanged (2c4ae66445a41c81); an AddressSanitizer build of `capi_inventory` reports
+Fresh build of the branch with origin/main merged: ctest 126 of 126; unit binary in random order with seeds 11 and 27: 1257 cases,
+1777544 assertions, 0 failed; parity hash of `capi_flight_slice` unchanged (2c4ae66445a41c81); an AddressSanitizer build of `capi_inventory` reports
 nothing; `pr_review.py --base origin/main` 0 failing checks (21 older cite warnings).
 
 The reference had to follow three things KSP does that are easy to miss (all from the C#, none fitted to the output): the game's difficulty keeps
