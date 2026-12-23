@@ -838,7 +838,7 @@ bit-exactness is out of reach, and every such relaxation must be listed in STATU
 
 ## Sanitizer run (ASan + UBSan + LSan)
 
-The preset `linux-asan` (clang, `-O1`, AddressSanitizer + UndefinedBehaviorSanitizer; off unless asked for, no other preset changes). Last run and its findings: STATUS.md "WP-FIX-16". Use a Linux filesystem (not `/mnt`); the build folder takes 10 GB.
+The preset `linux-asan` (clang, `-O1`, AddressSanitizer + UndefinedBehaviorSanitizer; off unless asked for, no other preset changes). Last run and its findings: STATUS.md "WP-FIX-16". Use a Linux filesystem (not `/mnt`); the build folder takes 12 GB.
 
 ```bash
 cd core && cmake --preset linux-asan && ninja -C build/linux-asan -j3
@@ -850,7 +850,7 @@ ctest --test-dir build/linux-asan -j3 -LE capi    # the unit binary in shards, a
 ls build/san.*                                    # no file: no finding
 ```
 
-**A test that passes can still have reports**: the build goes on after a fault (`-fsanitize-recover=address`), so that one run lists all of them, and ctest does not see them. Read the `san.*` files. `detect_leaks=1` adds the leak check at the end of each process. Without `halt_on_error=0` the first fault ends the test, as a gate would want it. `log_path` needs an absolute path. All tests fit their normal time limits at `-j3` (slowest: `unit.shard.7`, 840 s of 1,200 s); give a slower machine fewer jobs.
+**A test that passes can still have reports**: the build goes on after a fault (`-fsanitize-recover=address`), so that one run lists all of them, and ctest does not see them. Read the `san.*` files. `detect_leaks=1` adds the leak check at the end of each process. Without `halt_on_error=0` the first fault ends the test, as a gate would want it. `log_path` needs an absolute path. All tests fit their normal time limits at `-j3` (slowest: `unit.shard.7`, 900 s of 1,200 s); give a slower machine fewer jobs.
 
 `tests/capi/capi_lifetime.c` (ctest `capi.lifetime`) is the test for lifetimes: nine scenes, the sim destroyed in each, the game shut down and started again, three rounds in one process, each start with the same states. It runs in the normal build too. On Linux it also lists the statics of the headers that still hold something at the end (`tools/wpfix16/static_probe.py`).
 
