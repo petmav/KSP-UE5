@@ -9,3 +9,4 @@
 - [Delayed calls, destroyed vessels](project_delayed_calls_and_destroyed.md) — queues no host plays, stale Vessel*, traps of edited test saves (clamps, ids)
 - [Sanitizer runs](project_sanitizer_runs.md) — ASan in WSL: rsync time stamps leave stale objects; ctest hides reports; costs
 - [Two-vessel scenes](project_two_vessel_scenes.md) — packed neighbours have no bodies; whose buttons work; named saves; is the carrier moving?
+- [Unreal integration](project_unreal_integration.md) — faults that merge cleanly (script variables, shared material values); prepare merges in a scratch clone
