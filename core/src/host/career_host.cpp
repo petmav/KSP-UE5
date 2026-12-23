@@ -53,9 +53,9 @@ using GE = events::GameEvents;
 
 // RnDCommsStream as the transmitter sees it
 struct RnDStream : CommNet::ICommsStream {
-    RnDCommsStream stream;
-    explicit RnDStream(RnDCommsStream s) : stream(std::move(s)) {}
-    void StreamData(float dataAmount, ProtoVessel* protoVessel) override { stream.StreamData(dataAmount, protoVessel); }
+    std::shared_ptr<RnDCommsStream> stream;  // shared: its timeout coroutine outlives the transmitter's reference (WP-FIX-14)
+    explicit RnDStream(std::shared_ptr<RnDCommsStream> s) : stream(std::move(s)) {}
+    void StreamData(float dataAmount, ProtoVessel* protoVessel) override { stream->StreamData(dataAmount, protoVessel); }
 };
 
 std::vector<IScienceDataContainer*> Containers(Vessel& v) {
@@ -146,9 +146,9 @@ void TransmitterSeams(CoroutineScheduler& scheduler) {
     TransmitterEnvironment::createCommsStream = [](const CommNet::TransmissionItem& data, float totalData, float interval,
                                                    bool xmitIncomplete) -> std::unique_ptr<CommNet::ICommsStream> {
         if (ResearchAndDevelopment::Instance == nullptr) return nullptr;
-        return std::make_unique<RnDStream>(RnDCommsStream(ResearchAndDevelopment::GetSubjectByID(data.subjectID), totalData, interval,
-                                                          f32store(fx(data.baseTransmitValue) * fx(data.transmitBonus)), data.scienceValueRatio,
-                                                          xmitIncomplete, ResearchAndDevelopment::Instance));
+        return std::make_unique<RnDStream>(std::make_shared<RnDCommsStream>(ResearchAndDevelopment::GetSubjectByID(data.subjectID), totalData, interval,
+                                                                            f32store(fx(data.baseTransmitValue) * fx(data.transmitBonus)),
+                                                                            data.scienceValueRatio, xmitIncomplete, ResearchAndDevelopment::Instance));
     };
     // ModuleDataTransmitter.cs:609-640 ReturnDataToContainer
     TransmitterEnvironment::returnData = [](ModuleDataTransmitter& t, const CommNet::TransmissionItem& data) {

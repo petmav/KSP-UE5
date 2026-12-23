@@ -2842,7 +2842,8 @@ bool GameHost::SaveGame(const std::string& saveName, const std::string& file) {
         if (impl_->inventory) impl_->inventory->ReturnHeld();  // WP-33b: a part on the cursor is in no inventory
         const bool live = impl_->flight || impl_->spaceCenter->Active();
         const std::string r = GamePersistence::SaveGame(live ? g->Updated(GameScenes::LOADING) : *g, file, saveName, SaveMode::OVERWRITE);
-        return !r.empty();
+        if (r.empty()) throw std::runtime_error("the game was not saved as " + file + " (see the log)");
+        return true;
     } catch (const std::exception& e) {
         error_ = std::string("kspcore_game_save: ") + e.what();
         return false;
@@ -2873,8 +2874,9 @@ bool GameHost::HasQuickSave() {
 bool GameHost::QuickSave() {
     try {
         if (!impl_->flight || !impl_->flight->quickSave) throw std::runtime_error("quicksave needs a running flight scene");
-        QuickSaveLoad::QuickSave();  // QuickSaveLoad.cs:189
-        return HasQuickSave();
+        std::string refusal;
+        if (QuickSaveLoad::QuickSave(&refusal)) return true;  // QuickSaveLoad.cs:189
+        throw std::runtime_error(refusal);  // KSP's message; a file of an earlier quicksave is still there (WP-FIX-14)
     } catch (const std::exception& e) {
         error_ = std::string("kspcore_game_quicksave: ") + e.what();
         return false;

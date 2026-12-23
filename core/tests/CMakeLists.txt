@@ -952,6 +952,25 @@ add_test(NAME capi.kerbalx_orbit
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_orbit_work}/final.hash)
 set_tests_properties(capi.kerbalx_orbit PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
+# WP-FIX-14: a flight with saves in it against the same flight without one, every frame: the Kerbal X to orbit (engines on, coast, rails) and
+# the rover Bug-E Buggy on the runway (landed). `plain` writes the trace the other two compare themselves with; see capi/capi_save_twin.c.
+add_executable(capi_save_twin capi/capi_save_twin.c)
+target_include_directories(capi_save_twin PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_save_twin PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_save_twin PRIVATE m)
+endif()
+set(_twin_work ${CMAKE_CURRENT_BINARY_DIR}/capi_save_twin_work)
+foreach(mode plain saves autosave)
+  file(MAKE_DIRECTORY ${_twin_work}/${mode})
+  add_test(NAME capi.save_twin_${mode}
+           COMMAND capi_save_twin ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_twin_work}/${mode}/ksp/saves
+                   "${KSP_HARNESS_DIR}/inputs/Ships" ${mode} ${_twin_work}/plain.trace)
+  set_tests_properties(capi.save_twin_${mode} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
+set_tests_properties(capi.save_twin_plain PROPERTIES FIXTURES_SETUP save_twin)
+set_tests_properties(capi.save_twin_saves capi.save_twin_autosave PROPERTIES FIXTURES_REQUIRED save_twin)
+
 # WP-40d: the editor's action groups, resource amounts, variants, part switches and subassemblies through kspcore_editor.h on the stock craft
 # Kerbal X; tools/wp40/vehicle_reference.py reads the craft and the .cfg files itself and checks the dump and the saved craft files.
 add_executable(capi_editor_vehicle capi/capi_editor_vehicle.c)
