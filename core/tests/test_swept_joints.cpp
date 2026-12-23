@@ -1,6 +1,7 @@
 // WP-FIX-18: the loads of joints that lie in loops (struts, autostruts) are the ones KSP's PhysX can produce, not those of a perfectly rigid
 // structure. The reference is a solver of its own (tools/wpfix18/single_body_solver.hpp: one body per part, PhysX 4.1's projected Gauss-Seidel
 // scheme with a fixed number of sweeps from zero impulses), which shares no code with the load model. No capture holds joint forces.
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <map>
@@ -27,8 +28,16 @@ struct Loads {
 };
 
 // Forces along `up` at the parts named *Gear* / *Wheel* that push the vessel without turning it (least squares: minimum norm)
-std::map<Part*, double> WheelForces(const Vessel& v, const VesselPhysics& vp, const Vector3d& up, const Vector3d& ahead) {
+// A craft that names one part is pushed there (a rocket standing on its engine, the force through its axis).
+std::map<Part*, double> WheelForces(const Vessel& v, const VesselPhysics& vp, const Vector3d& up, const Vector3d& ahead, const char* standsOn) {
     std::vector<Part*> wheels;
+    if (standsOn != nullptr) {
+        double all = 0.0;
+        for (size_t c = 0; c < vp.ClusterCount(); ++c) all += vp.ClusterMass(c);
+        for (Part* p : v.parts)
+            if (p->partInfo != nullptr && p->partInfo->name == standsOn) return {{p, all * kPush}};
+        FAIL("the craft has no such part");
+    }
     for (Part* p : v.parts)
         if (p->partInfo != nullptr && (p->partInfo->name.find("Gear") != std::string::npos || p->partInfo->name.find("Wheel") != std::string::npos)) wheels.push_back(p);
     const Vector3d side = Vector3d::Cross(up, ahead);
@@ -163,24 +172,39 @@ Difference Compare(const Loads& a, const Loads& b) {
 TEST_CASE("WP-FIX-18 swept joints: the joint loads of stock planes on their wheels are a PhysX-like solver's at every sweep count, a rigid structure's are not") {
     if (!GameAvailable()) return;
     World w;
-    for (const char* craft : {"Albatross 3", "Stearwing A300"}) {
+    struct Case {
+        const char* craft;
+        const char* standsOn;  // nullptr: its wheels
+    };
+    for (const Case& cs : {Case{"Albatross 3", nullptr}, Case{"Stearwing A300", nullptr}, Case{"PhysProf-M2-AS", "liquidEngineMainsail.v2"}}) {
+        const char* craft = cs.craft;
         double rigidWorst = 0.0;
         for (const int sweeps : {10, 50, 200}) {
             INFO(std::string(craft) << ", " << sweeps << " sweeps");
             auto run = [&](int iterations, Loads* reference) {
                 // a vessel of its own: the Heaviest walk's cache is kept on the parts by step count (Part.cs:8342), two worlds count alike
-                auto v = w.Craft(std::string(KSPCORE_HARNESS_DIR) + "/inputs/Ships/SPH/" + craft + ".craft");
+                auto v = w.Craft(cs.standsOn != nullptr ? std::string(craft) : std::string(KSPCORE_HARNESS_DIR) + "/inputs/Ships/SPH/" + craft + ".craft");
                 const QuaternionD r(v->vesselTransform.rotation);
-                const Vector3d up = r * Vector3d(0.0, 0.0, -1.0), ahead = r * Vector3d(0.0, 1.0, 0.0);
+                const Vector3d up = r * (cs.standsOn != nullptr ? Vector3d(0.0, 1.0, 0.0) : Vector3d(0.0, 0.0, -1.0));
+                const Vector3d ahead = r * (cs.standsOn != nullptr ? Vector3d(0.0, 0.0, 1.0) : Vector3d(0.0, 1.0, 0.0));
                 PhysicsWorld world;
                 VesselPhysicsOptions opt;
                 opt.solverIterations = iterations;
                 opt.breakJoints = false;
                 VesselPhysics vp(world, *v, VesselPose{}, opt);
                 for (Part* p : v->parts) vp.SetAngularDrag(*p, 0.0f);
-                const auto push = WheelForces(*v, vp, up, ahead);
+                const auto push = WheelForces(*v, vp, up, ahead, cs.standsOn);
                 const Loads out = Reduced(vp, world, push, up);
                 if (reference != nullptr) *reference = SingleBodies(*v, vp, push, up, sweeps, false);
+                if (reference != nullptr) {
+                    std::vector<std::pair<double, size_t>> top;
+                    for (size_t j = 0; j < reference->ratio.size(); ++j) top.emplace_back(reference->ratio[j], j);
+                    std::sort(top.rbegin(), top.rend());
+                    for (size_t k = 0; k < 3; ++k) {
+                        const PartJointSpec& js = vp.Joints()[top[k].second];
+                        MESSAGE("  most loaded in the solver: " << js.child->partInfo->name << " -> " << js.parent->partInfo->name << " " << top[k].first << ", swept " << out.ratio[top[k].second]);
+                    }
+                }
                 return out;
             };
             Loads reference;
