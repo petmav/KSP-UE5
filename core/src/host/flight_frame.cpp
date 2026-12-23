@@ -7,6 +7,7 @@
 #include "ksp/orbit/orbit_driver.hpp"
 #include "ksp/physics/physics_bubble.hpp"
 #include "ksp/vessel/vessel.hpp"
+#include "ksp/vessel/vessel_autopilot.hpp"
 
 namespace ksp::host {
 
@@ -45,6 +46,23 @@ void PlaceResumedVessels() {
         else v->orbitDriver->updateFromParameters(true);
         v->precalc.CalculatePhysicsStats();
     }
+}
+
+// FlightGlobals.cs:242 speedDisplayMode, :1991 GetDisplayVelocity
+void ConnectAutopilotSpeedMode() {
+    AutopilotEnvironment::speedDisplayMode = [] {
+        switch (FlightGlobals::speedDisplayMode()) {
+            default: return AutopilotSpeedMode::Orbit;
+            case FlightGlobals_SpeedDisplayModes::Surface: return AutopilotSpeedMode::Surface;
+            case FlightGlobals_SpeedDisplayModes::Target: return AutopilotSpeedMode::Target;
+        }
+    };
+    AutopilotEnvironment::displayVelocitySqrMagnitude = [](Vessel&) { return FlightGlobals::GetDisplayVelocity().sqrMagnitude(); };
+}
+
+void DisconnectAutopilotSpeedMode() {
+    AutopilotEnvironment::speedDisplayMode = nullptr;
+    AutopilotEnvironment::displayVelocitySqrMagnitude = nullptr;
 }
 
 }  // namespace ksp::host

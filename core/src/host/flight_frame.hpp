@@ -38,4 +38,9 @@ void CentrePhysicsOrigin(physics::PhysicsBubble& bubble, const CelestialBody& do
 // first snapshot comes earlier.
 void PlaceResumedVessels();
 
+// VesselAutopilot asks FlightGlobals which speed the HUD shows (VesselAutopilot.cs:992, :1037, :1252): prograde and retrograde hold the
+// surface velocity in the Surface mode, the orbital one in the Orbit mode.
+void ConnectAutopilotSpeedMode();
+void DisconnectAutopilotSpeedMode();
+
 }  // namespace ksp::host

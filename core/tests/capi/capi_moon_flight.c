@@ -130,7 +130,6 @@ static void run(const flight_case* c, int phase, const char* file) {
 
 #define SAS_STABILITY 0  /* VesselAutopilot.AutopilotMode */
 #define SAS_RETROGRADE 2
-#define SAS_RADIAL_OUT 6
 #define GROUP_GEAR 2     /* KSPActionGroup.Gear */
 
 static double radar(void) {
@@ -151,7 +150,7 @@ static double ground_speed(const double* before, const double* now, double* down
  * goal is that of a constant 1.5 m/s^2 (the Mun: 1.63) down to 1 m/s at the legs. Phases 1 and 2: the fall before and after the save. */
 static void descend(const flight_case* c) {
     const kspcore_flight_view* fv;
-    double before[3], now[3], h = 0.0, down = 0.0, speed = 0.0, throttle, hardest = 0.0;
+    double before[3], now[3], vel[3], h = 0.0, down = 0.0, speed = 0.0, throttle, hardest = 0.0;
     uint32_t parts;
     int i, mode = -1, burning = 0;
     fly("case", -1);
@@ -181,12 +180,14 @@ static void descend(const flight_case* c) {
         frames(1);
         body_fixed(active()->com, now);
         speed = ground_speed(before, now, &down);
+        for (int k = 0; k < 3; ++k) vel[k] = (now[k] - before[k]) / 0.02;
         memcpy(before, now, sizeof before);
         h = radar();
+        CHECK(active()->part_count == parts);
         if (active()->situation == 1) break;
         {
             const double goal = sqrt(2.0 * 1.5 * fmax(h - 12.0, 0.0)) + 1.0;
-            const int want = h > 60.0 && speed > 5.0 ? SAS_RETROGRADE : SAS_RADIAL_OUT;
+            const int want = h > 8.0 ? SAS_RETROGRADE : SAS_STABILITY;
             fv = kspcore_view_flight(sim);
             if (want != mode && fv != NULL && (fv->sas_usable & (1u << want)) != 0) {
                 command(KSPCORE_CMD_SAS_MODE, want, 0, 0.0, 0.0, NULL);
@@ -196,12 +197,21 @@ static void descend(const flight_case* c) {
             }
             if (speed > goal) burning = 1;
             throttle = burning ? 0.25 * (speed - goal) + 0.1 : 0.0;
-            if (h < 60.0 && down < 0.5) throttle = 0.0;
+            if (down < 0.5) throttle = 0.0;
             throttle = fmax(0.0, fmin(1.0, throttle));
         }
         command(KSPCORE_CMD_THROTTLE, 0, 0, throttle, 0.0, NULL);
         body_fixed(active()->com, before);
-        if (i % 100 == 0) printf("  %5d radar %.1f speed %.2f down %.2f throttle %.2f sas %d stage %d\n", i, h, speed, down, throttle, mode, kspcore_view_staging(sim)->current_stage);
+        if (i % 50 == 0) {
+            const float* q = active()->root_rotation;
+            const double nose[3] = {2.0 * (q[0] * q[1] - q[3] * q[2]), 1.0 - 2.0 * (q[0] * q[0] + q[2] * q[2]), 2.0 * (q[1] * q[2] + q[3] * q[0])};
+            double nb[3], up = 0.0, along = 0.0, r = 0.0;
+            int k;
+            body_fixed(nose, nb);
+            for (k = 0; k < 3; ++k) { up += nb[k] * now[k]; r += now[k] * now[k]; along -= nb[k] * vel[k]; }
+            printf("  %5d radar %.1f speed %.2f down %.2f throttle %.2f sas %d/%d: nose off the vertical %.2f deg, off retrograde %.2f deg; speed mode %d\n", i, h, speed, down, throttle, mode, fv->sas_mode,
+                   acos(up / sqrt(r)) * 57.29578, acos(along / speed) * 57.29578, kspcore_view_readouts(sim)->speed_mode);
+        }
         hardest = down;
     }
     printf("%-16s touched down after %d frames at %.2f m/s (%.2f m/s down before it), radar %.2f\n", c->name, i, speed, hardest, h);

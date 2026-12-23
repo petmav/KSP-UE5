@@ -208,6 +208,16 @@ def flying_case(bodies, name, body, r, v, frames, warp=0, every=50):
                 rot=upright(lat, lon), **elements_of(r, v, b.gm, UT0))
 
 
+def descent_case(bodies, name, body, lat, lon, alt, down, east, frames=250):
+    """over (lat, lon) at `alt` above the datum, falling at `down` and drifting at `east` m/s over the turning ground"""
+    b = bodies[body]
+    up = surface_direction(lat, lon + body_angle(b, UT0))
+    r = tuple(c * (b.radius + alt) for c in up)
+    to_east = cross((0.0, 0.0, 1.0), up)
+    v = add(add(cross((0.0, 0.0, TAU / b.period), r), up, -down), to_east, east / norm(to_east))
+    return dict(flying_case(bodies, name, body, r, v, frames), kind="descent")
+
+
 def orbit_case(bodies, name, body, pe, ap, inc, nu, frames=3000):
     b = bodies[body]
     rp, ra = b.radius + pe, b.radius + ap
@@ -240,6 +250,8 @@ def make_cases(bodies):
         r = tuple(-c * (mun.soi - away) for c in side)
         v = add(tuple(-c * 300.0 for c in side), along, 200.0)
         cases.append(flying_case(bodies, name, "Mun", r, v, frames, warp, 10))
+    # the ground there is 2,333 m above the datum
+    cases.append(descent_case(bodies, "descent_mun", "Mun", -2.0, 50.0, 3300.0, 20.0, 15.0))
     return cases
 
 

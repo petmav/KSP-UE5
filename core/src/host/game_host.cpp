@@ -895,6 +895,7 @@ GameHost::Impl::Flight::~Flight() {
     im.AttachHeightPqs();  // the flight's spheres are gone: every body's pqsController is a height-only one again
     Vessel::env.pqsSurfaceHeight = nullptr;
     Vessel::env.pqsLevels = nullptr;
+    DisconnectAutopilotSpeedMode();
     setup.reset();
     space_center::SceneGraph::Reset();
     // (FlightDriver's statics are not reset here: they hold what the NEXT flight scene starts from, set by StartWithNewLaunch /
@@ -1065,6 +1066,7 @@ void GameHost::Impl::Flight::LaunchSetup() {
         maxLevel = b.pqsController->maxLevel;
         return true;
     };
+    ConnectAutopilotSpeedMode();
     bubble->Contacts().HostTerrain(kerbin, *sphere->sphere);
     terrain = sphere.get();
     terrainBody = &kerbin;
