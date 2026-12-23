@@ -339,18 +339,19 @@ add_test(NAME capi.host
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue02_kerbal_x_stages.csv)
 set_tests_properties(capi.host PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-17: the scene flow of the shell (menu, flight, quicksave / quickload, pause, revert, main menu, resume) through the C ABI
-# WP-FIX-11: ids unique over play sessions, two processes on one save
+# WP-FIX-11: ids unique over play sessions, three processes on one save
 add_executable(capi_unique_ids capi/capi_unique_ids.c)
 target_include_directories(capi_unique_ids PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_unique_ids PRIVATE kspcore)
 set(_ids_work ${CMAKE_CURRENT_BINARY_DIR}/capi_unique_ids_work)
-foreach(_phase first second)
+foreach(_phase new first second)
   add_test(NAME capi.unique_ids_${_phase}
            COMMAND capi_unique_ids ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_ids_work}/ksp/saves
                    ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft ${_phase})
   set_tests_properties(capi.unique_ids_${_phase} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endforeach()
-set_tests_properties(capi.unique_ids_first PROPERTIES FIXTURES_SETUP unique_ids)
+set_tests_properties(capi.unique_ids_new PROPERTIES FIXTURES_SETUP unique_ids_new)
+set_tests_properties(capi.unique_ids_first PROPERTIES FIXTURES_REQUIRED unique_ids_new FIXTURES_SETUP unique_ids)
 set_tests_properties(capi.unique_ids_second PROPERTIES FIXTURES_REQUIRED unique_ids)
 add_executable(capi_scene_flow capi/capi_scene_flow.c)
 target_include_directories(capi_scene_flow PRIVATE ${PROJECT_SOURCE_DIR}/include)

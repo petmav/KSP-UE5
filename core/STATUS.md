@@ -10423,7 +10423,7 @@ options are checked through the saved file only, not in flight.
 
 ## WP-FIX-11: ids of `Guid.NewGuid()` unique over play sessions (branch `wpfix11`)
 
-**The fault.** `GameHost` gave every sim the fixed sequence 4242, so the first vessel launched in every session had the same Guid and a save could hold two vessels with one id. Shown by `capi.unique_ids_first` / `_second` (two processes, one save): the pids must differ.
+**The fault.** `GameHost` gave every sim the fixed sequence 4242, so the first vessel launched in every session had the same Guid and a save could hold two vessels with one id. Shown by `capi.unique_ids_new` / `_first` / `_second` (three processes, one save): the two launches must get different pids.
 
 **The choice: random by default, repeatable on request.** `kspcore_game_config.guid_seed` (appended; `GameConfig::guidSeed`). 0, or a `struct_size` that ends before the field: every draw comes from the operating system (`std::random_device`) and `UnityEngine.Random` is reseeded at each scene start (SandCastleLogic.cs:8, MainMenuEnvLogic.cs:49). Any other value: each sim draws the same sequence from that seed; 4242 is the sequence used until now. The other way round (0 = fixed) was suggested and not taken: a shell that forgets the field would then write colliding ids into a player's save with nothing showing it, while a test that forgets it fails in sight. Every test program and `tools/perf/frame_bench.c` sets 4242; `ue5` tests set it in `KspTestPaths::MirrorGameConfig`, the game leaves 0.
 

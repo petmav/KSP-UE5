@@ -1,8 +1,8 @@
 /*
- * WP-FIX-11: what KSP makes with Guid.NewGuid() is unique over play sessions. Two processes on one save: "first" starts a game and
- * launches a craft from the pad, "second" (another process) loads that save, launches the craft on the runway and saves; the two
- * VESSEL pids must differ. "second" then makes a save that holds two vessels with one id (what earlier builds could write) and
- * checks what a load does with it. kspcore_game_config as every caller up to now fills it (zeroed), so the ids are random.
+ * WP-FIX-11: what KSP makes with Guid.NewGuid() is unique over play sessions. Three processes on one save: "new" starts a game
+ * and saves it as "base"; "first" loads that, launches a craft and saves "a"; "second", another session, does the same as "first"
+ * and must not get the same ids. "second" then adds a launch to "a" (two vessels in one save), makes a save in which both have one
+ * id (what earlier builds could write) and checks what a load does with it. kspcore_game_config as every caller up to now fills it (zeroed), so the ids are random.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,6 +84,14 @@ static void frames(int n) {
     for (i = 0; i < n; ++i) CHECK(kspcore_frame(sim, 0.02) == 1);
 }
 
+/* a fresh sim has no scene yet: the main menu, from which a save is loaded */
+static void load_from_main_menu(const char* file) {
+    CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_MAINMENU) == 1);
+    frames(1);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
+    CHECK(kspcore_game_load(sim, "ids", file) == 1);
+}
+
 static void enter_flight(void) {
     frames(1);
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT) == 1);
@@ -93,14 +101,12 @@ static void enter_flight(void) {
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     saved_vessels v;
-    int first;
 
     if (argc < 7) {
-        printf("usage: capi_unique_ids game_root data_dir reduced_model_dir saves_dir craft first|second\n");
+        printf("usage: capi_unique_ids game_root data_dir reduced_model_dir saves_dir craft new|first|second\n");
         return 2;
     }
     setvbuf(stdout, NULL, _IONBF, 0);
-    first = strcmp(argv[6], "first") == 0;
     memset(&cfg, 0, sizeof cfg);
     cfg.struct_size = sizeof cfg;
     cfg.game_root = argv[1];
@@ -112,23 +118,37 @@ int main(int argc, char** argv) {
     sim = kspcore_sim_create();
     CHECK(sim != NULL);
 
-    if (first) {
+    if (strcmp(argv[6], "new") == 0) {
         CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "ids") == 1);
+        CHECK(kspcore_game_save(sim, "ids", "base") == 1);
+    } else if (strcmp(argv[6], "first") == 0) {
+        load_from_main_menu("base");
         CHECK(kspcore_game_launch_craft(sim, argv[5], "LaunchPad") == 1);
         enter_flight();
-        CHECK(kspcore_game_save(sim, "ids", "persistent") == 1);
-        v = read_vessels("persistent", NULL);
+        CHECK(kspcore_game_save(sim, "ids", "a") == 1);
+        v = read_vessels("a", NULL);
         printf("first session: %d vessel(s), pid %s persistentId %s\n", v.count, v.pid[0], v.persistent_id[0]);
         CHECK(v.count == 1);
     } else {
         char path[1024];
-        saved_vessels after;
-        CHECK(kspcore_game_load(sim, "ids", "persistent") == 1);
+        saved_vessels after, a;
+        a = read_vessels("a", NULL);
+        load_from_main_menu("base");
+        CHECK(kspcore_game_launch_craft(sim, argv[5], "LaunchPad") == 1);
+        enter_flight();
+        CHECK(kspcore_game_save(sim, "ids", "b") == 1);
+        v = read_vessels("b", NULL);
+        printf("second session: pid %s persistentId %s\n", v.pid[0], v.persistent_id[0]);
+        CHECK(v.count == 1);
+        CHECK(strcmp(v.pid[0], a.pid[0]) != 0);
+        CHECK(strcmp(v.persistent_id[0], a.persistent_id[0]) != 0);
+
+        load_from_main_menu("a");
         CHECK(kspcore_game_launch_craft(sim, argv[5], "Runway") == 1);
         enter_flight();
         CHECK(kspcore_game_save(sim, "ids", "both") == 1);
         v = read_vessels("both", NULL);
-        printf("second session: %d vessels, pids %s %s persistentIds %s %s\n", v.count, v.pid[0], v.pid[1], v.persistent_id[0],
+        printf("one save, two launches: %d vessels, pids %s %s persistentIds %s %s\n", v.count, v.pid[0], v.pid[1], v.persistent_id[0],
                v.persistent_id[1]);
         CHECK(v.count == 2);
         CHECK(strcmp(v.pid[0], v.pid[1]) != 0);
