@@ -371,8 +371,10 @@ add_executable(capi_career_earn capi/capi_career_earn.c)
 target_include_directories(capi_career_earn PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_career_earn PRIVATE kspcore)
 set(_career_earn_work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_earn_work)
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 add_test(NAME capi.career_earn
-         COMMAND capi_career_earn ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_earn_work}/ksp/saves
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp46b/career_flight_reference.py ${KSP_GAMEDATA_ROOT}/GameData
+                 $<TARGET_FILE:capi_career_earn> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_earn_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
 set_tests_properties(capi.career_earn PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
