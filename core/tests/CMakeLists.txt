@@ -501,6 +501,14 @@ set(_moving_work ${CMAKE_CURRENT_BINARY_DIR}/capi_moving_colliders_work)
 add_test(NAME capi.moving_colliders
          COMMAND capi_moving_colliders ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_moving_work} ${_moving_work}/ksp/saves -)
 set_tests_properties(capi.moving_colliders PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-FIX-19: of an engine's variants and a flag's sizes only the chosen one collides: chosen in the editor, launched, saved, loaded. SYNTHETIC models
+add_executable(capi_switched_colliders capi/capi_switched_colliders.c)
+target_include_directories(capi_switched_colliders PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_switched_colliders PRIVATE kspcore)
+set(_switched_work ${CMAKE_CURRENT_BINARY_DIR}/capi_switched_colliders_work)
+add_test(NAME capi.switched_colliders
+         COMMAND capi_switched_colliders ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_switched_work} ${_switched_work}/ksp/saves -)
+set_tests_properties(capi.switched_colliders PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 add_executable(capi_retracted_ladder capi/capi_retracted_ladder.c)
 target_include_directories(capi_retracted_ladder PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_retracted_ladder PRIVATE kspcore)
