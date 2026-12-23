@@ -707,7 +707,7 @@ ModuleReplace, NodeUtil, CreateStockUpgradeScripts}`, `KSPUpgradePipeline::Proce
   VesselCrewManifest / DefaultCrewForVessel (editor), CrewGenerator random names (GetNewKerbal / AddApplicant /
   roster Update), ExperienceTrait objects / effects (only the trait configs), PartResourceLibrary definitions,
   GameParameters preset colours (XKCDColors), the popup dialogs (logged).
-  *(Audit 2026-12-24: flight autosave is ported and hosted by WP-46c (off by default), the `.loadmeta` cache by wpfix9, crew names, roster and experience traits by WP-31.)*
+  *(Audit 2026-12-24: flight autosave is ported and hosted by WP-46c (on by default since WP-FIX-20), the `.loadmeta` cache by wpfix9, crew names, roster and experience traits by WP-31.)*
 - `SaveEnvironment` stands in for WP-05 (GameDatabase / ExpansionsLoader / PartLoader), WP-19 (FlightGlobals),
   WP-42 (HighLogic), WP-50 (GameSettings): integrations should point it at the real systems, not duplicate them.
 
@@ -10452,7 +10452,7 @@ New public header `include/kspcore/kspcore_career.h` (additions only, `KSPCORE_A
 1. Experiment result dialog (`ExperimentsResultDialog.cs`, `ExperimentResultDialogPage.cs`): `src/host/science_dialog.{hpp,cpp}`. Pages, data
    size, recovery and transmit value, bars, keep / discard or reset / transmit / lab, the transmit, overwrite and collect questions. The later
    UI only shows `kspcore_science_dialog_get` and sends the commands.
-2. Flight autosave (`FlightAutoSave.cs`), off until `KSPCORE_CMD_FLIGHT_AUTOSAVE` (121) turns it on; see the deviations. The C# has no save on a kerbal's EVA (`FlightEVA.cs`, `KerbalEVA.cs`), so there is none here.
+2. Flight autosave (`FlightAutoSave.cs`), switched by `KSPCORE_CMD_FLIGHT_AUTOSAVE` (121), on by default since WP-FIX-20; see the deviations. The C# has no save on a kerbal's EVA (`FlightEVA.cs`, `KerbalEVA.cs`), so there is none here.
 3. Editor entry purchase of a part (`PartListTooltipController.cs`). The launch limits (part count, mass, size) already are pre-flight
    refusals since #102, and the action group limit already gates the buttons; the C# has no crew limit refusal at launch.
 4. Recovery dialog data (`MissionRecoveryDialog.cs` and its widgets): `kspcore_recovery_dialog_get`.
@@ -10480,7 +10480,7 @@ Deviations:
 - A part without its model's animation (a host without the `.mu`) reaches the animation scalar at once; the C# would throw.
 - The transmitter adapter sits on `ScienceEnvironment::commNetBestTransmitter`, which was meant for the CommNet branch.
 - The recovery dialog is not offered when it would be empty or the mission was only debris.
-- The flight autosave is off by default. With it on `capi.kerbalx_orbit` ends on `b3eeaa4928b96a2a` instead of `1d5bfde53474dab6`: KSP's own
+- The flight autosave was off by default (on since WP-FIX-20). With it on `capi.kerbalx_orbit` ends on `b3eeaa4928b96a2a` instead of `1d5bfde53474dab6`: KSP's own
   save marks landed debris at the KSC for removal (cause found by WP-FIX-14, below). The flown ship is not moved.
 
 Deferred (not hosted before this package either):
@@ -11323,7 +11323,7 @@ message on the screen is all, as in KSP.
 | `capi.save_twin_autosave`, runway leg | a quicksave while the rover drives, an older file there: 0, "Cannot Quicksave while moving over the surface.", the file's bytes unchanged | the old answer |
 | unit `WP-19c` quicksave round trip (extended) | the file cannot be written: false, a reason, no "Quicksaved" message; possible again: true | the check of the write |
 
-### Decision left open: the autosave by default
+### Decision left open: the autosave by default (decided with WP-FIX-20: on)
 
 Nothing of ours is left that moves the flight, but KSP's own rule (cause 1) moves `1d5bfde53474dab6` to `b3eeaa4928b96a2a` when the autosave is on. The default stays
 off and the expected value is unchanged. Switching it on needs that hash moved, or `DECLUTTER_KSC` off in that test.
