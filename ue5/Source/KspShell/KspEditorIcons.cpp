@@ -1,0 +1,167 @@
+#include "KspEditorIcons.h"
+
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "KspPartAssets.h"
+#include "KspPartModel.h"
+#include "Misc/App.h"
+#include "ShaderCompiler.h"
+
+void FKspEditorIcons::AddReferencedObjects(FReferenceCollector& Collector)
+{
+	for (TPair<uint32, FIcon>& Pair : Icons)
+	{
+		Collector.AddReferencedObject(Pair.Value.Target);
+	}
+}
+
+void FKspEditorIcons::Destroy()
+{
+	if (ASceneCapture2D* Actor = Capture.Get())
+	{
+		Actor->Destroy();
+	}
+	Capture.Reset();
+	Icons.Reset();
+	Queue.Reset();
+	Rendered = 0;
+}
+
+const FSlateBrush* FKspEditorIcons::Icon(uint32 ModelId)
+{
+	if (const FIcon* Found = Icons.Find(ModelId))
+	{
+		return Found->bDone && Found->Brush ? Found->Brush.Get() : nullptr;
+	}
+	Icons.Add(ModelId);
+	Queue.Add(ModelId);
+	return nullptr;
+}
+
+UTextureRenderTarget2D* FKspEditorIcons::Target(uint32 ModelId) const
+{
+	const FIcon* Found = Icons.Find(ModelId);
+	return Found ? Found->Target.Get() : nullptr;
+}
+
+void FKspEditorIcons::Tick(UWorld* World, UKspPartAssets& Assets, int32 Budget)
+{
+	if (!FApp::CanEverRender())
+	{
+		return;
+	}
+	// a material draws as the engine's grey default until its shaders exist
+	if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+	{
+		return;
+	}
+	while (Budget-- > 0 && !Queue.IsEmpty())
+	{
+		const uint32 ModelId = Queue[0];
+		Queue.RemoveAt(0);
+		Render(World, Assets, ModelId);
+	}
+}
+
+void FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 ModelId)
+{
+	FIcon& Icon = Icons.FindChecked(ModelId);
+	Icon.bDone = true;
+	const FKspPartTemplate& Template = Assets.GetTemplate(ModelId);
+
+	// a copy of the part far above the hall, shown to this capture alone
+	FActorSpawnParameters Params;
+	Params.ObjectFlags = RF_Transient;
+	AActor* Actor = World->SpawnActor<AActor>(Params);
+	USceneComponent* Root = NewObject<USceneComponent>(Actor, TEXT("Icon"));
+	Root->SetMobility(EComponentMobility::Movable);
+	Actor->SetRootComponent(Root);
+	Root->RegisterComponent();
+	const FVector Stage(0.0, 0.0, 100000.0);
+	Actor->SetActorLocation(Stage);
+
+	TArray<USceneComponent*> Components;
+	Components.SetNumZeroed(Template.Nodes.Num());
+	FBox Bounds(ForceInit);
+	TArray<UStaticMeshComponent*> Meshes;
+	for (int32 N = 0; N < Template.Nodes.Num(); ++N)
+	{
+		const FKspPartNodeTemplate& Node = Template.Nodes[N];
+		if (!Node.bKeep)
+		{
+			continue;
+		}
+		USceneComponent* Component = nullptr;
+		if (Node.Mesh)
+		{
+			UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Actor);
+			Mesh->SetStaticMesh(Node.Mesh);
+			for (int32 M = 0; M < Node.Materials.Num(); ++M)
+			{
+				Mesh->SetMaterial(M, Node.Materials[M]);
+			}
+			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Mesh->SetCastShadow(false);
+			Meshes.Add(Mesh);
+			Component = Mesh;
+		}
+		else
+		{
+			Component = NewObject<USceneComponent>(Actor);
+		}
+		Component->SetMobility(EComponentMobility::Movable);
+		Component->SetupAttachment(Components.IsValidIndex(Node.Parent) && Components[Node.Parent] ? Components[Node.Parent] : Root);
+		KspPartModel::SetLocal(*Component, Node.Local);
+		Component->RegisterComponent();
+		Components[N] = Component;
+	}
+	for (const UStaticMeshComponent* Mesh : Meshes)
+	{
+		Bounds += Mesh->Bounds.GetBox();
+	}
+	if (!Bounds.IsValid)
+	{
+		Actor->Destroy();
+		return;
+	}
+
+	if (!Capture.IsValid())
+	{
+		ASceneCapture2D* Made = World->SpawnActor<ASceneCapture2D>(Params);
+		USceneCaptureComponent2D* Component = Made->GetCaptureComponent2D();
+		Component->bCaptureEveryFrame = false;
+		Component->bCaptureOnMovement = false;
+		Component->CaptureSource = SCS_FinalColorLDR;
+		Component->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+		Component->FOVAngle = 20.0f;
+		Capture = Made;
+	}
+	Icon.Target = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+	Icon.Target->RenderTargetFormat = RTF_RGBA8_SRGB;
+	Icon.Target->ClearColor = FLinearColor(0.015f, 0.018f, 0.022f, 1.0f);
+	Icon.Target->InitAutoFormat(Size, Size);
+
+	USceneCaptureComponent2D* Component = Capture->GetCaptureComponent2D();
+	Component->TextureTarget = Icon.Target;
+	Component->ShowOnlyActors.Reset();
+	Component->ShowOnlyActors.Add(Actor);
+	// seen from the front, a little from the side and above, the whole bounding sphere in the picture
+	const FRotator View(-18.0, 35.0, 0.0);
+	const double Radius = FMath::Max(Bounds.GetExtent().Size(), 10.0);
+	const double Distance = Radius / FMath::Sin(FMath::DegreesToRadians(10.0));
+	Capture->SetActorLocationAndRotation(Bounds.GetCenter() - View.Vector() * Distance, View);
+	World->SendAllEndOfFrameUpdates();
+	Component->CaptureScene();
+	Component->ShowOnlyActors.Reset();
+	Actor->Destroy();
+
+	Icon.Brush = MakeShared<FSlateBrush>();
+	Icon.Brush->SetResourceObject(Icon.Target);
+	Icon.Brush->ImageSize = FVector2D(Size, Size);
+	Icon.Brush->DrawAs = ESlateBrushDrawType::Image;
+	++Rendered;
+}

@@ -499,6 +499,7 @@ public:
 private:
 	friend struct FKspSceneFlow;
 	friend struct FKspLightBridge;
+	friend struct FKspEditor;
 
 	void RefreshViews();
 

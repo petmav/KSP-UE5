@@ -1190,3 +1190,28 @@ with the light off. For `ksp.Light 1` run `Scripts\create_materials.ps1` first.
 
 Open: the failing test; the ocean with the light on; `ksp.Light.SkyGround` (more light from the sky than from the ground, a deviation,
 off at 0) and `Tools/ground_colour_check.py` (ground points of `KspUe5.Light.Flight` against the game's ground shader) have no recorded result.
+
+## The editor on screen: VAB and SPH (WP-UE-41, branch `wpue41`)
+
+`KspEditor` (KspCoreBridge) is the facade of `kspcore_editor.h`; `KspEditorScreen`, `KspEditorScene`, `KspEditorCamera` and `KspEditorIcons` (KspShell)
+are the scene, the camera and the part icons, `KspEditorUi` (KspUi) the widgets. The sim subsystem has a hook for a scene it does not place itself
+(`IKspSceneView`). What the player can do: pick, attach, move, rotate and re-root parts, symmetry, angle snap, undo and redo, stages, crew, engineer's
+report, part search and sorting, craft files (save, load, merge), launch with the pre-flight questions, "Revert to VAB / SPH" from a flight.
+`Scripts\fly.ps1 -Editor VAB` (or `SPH`) starts there.
+
+**State: compiled; not run since its last fixes.** The branch's one run of its tests (2026-12-23, without a renderer) had both of them red:
+`KspUe5.Editor.BuildAndLaunch` compared the part list in another order than it had sorted it, `KspUe5.Editor.StockCraft` opened the Kerbal X, for which
+the repository's mirror lacks parts. Both were changed, neither was run again. No picture of the editor exists yet.
+
+**What the merge with WP-UE-10d and WP-UE-14d changed** (branch `uenext`, compiled only):
+
+- The part masters' `Color` is a display value now and the hall and the translucent parts give and take it as one; before, the hall would have been much
+  too dark.
+- The hall says that there is no sun (`MPC_Ksp.Sun.w` = 0), so the parts are ordinary surfaces under the hall's two lights; without it the flight's sun
+  direction would have been solved into them. Leaving the editor puts the ambient light back.
+- The part window's switches, sliders and cycle buttons (WP-UE-14d) change the part in the editor too. By the ABI's description; no test presses them there.
+
+Not from KSP: the hall (a plain floor with a 5 m grid and four walls; the buildings' interiors are not extracted), its lights, the arrangement of the widgets.
+
+**Not on screen yet although core has it since WP-40d** (`kspcore_editor.h`, "appended, WP-40d"): action groups (commands 170 to 180), resource amounts
+before launch (181), part variants (182), the switches of the editor-only options (183), subassemblies. The branch had no stand-in for any of them.

@@ -49,6 +49,7 @@ run from anywhere (scripts resolve paths themselves). Do not run more than one e
 | Run every rendered scene test in one process (textures, scenery, sky) | `.\Scripts\test.ps1 -Filter KspUe5.Textures+KspUe5.Scenery+KspUe5.Sky -Render` | about 2 min |
 | (Re)generate the master materials (after changing `KspCreateMaterialsCommandlet.cpp`) | `.\Scripts\create_materials.ps1` | 27 s |
 | Fly: sandbox flight in `-game` mode with KSP's keys (Z / X, Shift / Ctrl, T, Space, W A S D Q E); own meshes and textures, terrain, KSP's cameras (right drag, wheel, V, M map) | `.\Scripts\fly.ps1` (`-Craft`, `-Site`, `-Keys '<frame>:<key>,...'`, `-Shot <png> -ShotFrame <n>`, `-Menu`, `-Scatter 0.5`, `-Sound`) | 13 to 22 s for a 330-frame screenshot run |
+| Build: the VAB or SPH on screen (part list, symmetry, tools, staging, crew, craft files, launch, revert); also from the main menu of `-Menu` | `.\Scripts\fly.ps1 -Editor VAB` or `SPH` (`-Craft <file>` opens it); tests `KspUe5.Editor` | |
 | Run the full scale spike | `.\Scripts\spike.ps1 -Tag full2` | 3.5 min |
 | Quick spike smoke run | `.\Scripts\spike.ps1 -Tag smoke -Quick -Variants None,UE10k -Stress 0` | 46 s |
 | Spike CSVs to Markdown tables | `python -I spike\analyze.py full2` | 1 s |

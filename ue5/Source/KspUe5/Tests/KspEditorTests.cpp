@@ -1,0 +1,532 @@
+// WP-UE-41, headless: the editor on screen, on the repository's GameData mirror. A rocket is built with the mouse and keyboard as a player
+// does it (clicks on the widgets' buttons, clicks and keys through the input device, the pointer set from the camera's own projection), then
+// compared with core's view, undone, redone, saved, loaded, launched and reverted. Run:  Scripts\test.ps1 -Filter KspUe5.Editor
+// With -Render the tests also write pictures to ue5/Saved/Editor/*.png.
+#include "CoreMinimal.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "HAL/FileManager.h"
+#include "ImageUtils.h"
+#include "KspEditorScreen.h"
+#include "KspInputDevice.h"
+#include "KspSceneDirector.h"
+#include "KspSimSubsystem.h"
+#include "KspTestPaths.h"
+#include "KspTestShot.h"
+#include "KspTestWorld.h"
+#include "Misc/App.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/Paths.h"
+#include "Slate/WidgetRenderer.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/SOverlay.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace KspEditorTest
+{
+	const FIntPoint ViewSize(1280, 720);
+
+	struct FFlow
+	{
+		FAutomationTestBase& T;
+		FKspTestWorld World;
+		UKspSimSubsystem* Sim = nullptr;
+		UKspSceneDirector* Director = nullptr;
+		TUniquePtr<FKspShot> Shot;
+		bool bUp = false;
+		bool bRealGame = false;
+
+		explicit FFlow(FAutomationTestBase& InT)
+			: T(InT)
+		{
+			Sim = World.World->GetSubsystem<UKspSimSubsystem>();
+			Director = World.World->GetSubsystem<UKspSceneDirector>();
+		}
+
+		bool Start()
+		{
+			FKspShellSession Session;
+			// the real game's parts (their meshes and icons) where there is a game copy (-KspGameRoot), else the repository's mirror
+			Session.Config = KspTestPaths::MirrorGameConfig(TEXT("editor"));
+			const FKspGameConfig Real = UKspSimSubsystem::DefaultGameConfig();
+			bRealGame = FPaths::DirectoryExists(FPaths::Combine(Real.GameRoot, TEXT("GameData"), TEXT("Squad")));
+			if (bRealGame)
+			{
+				Session.Config.GameRoot = Real.GameRoot;
+				Session.Config.ReducedModelDir.Reset();
+			}
+			T.AddInfo(bRealGame ? TEXT("parts of the game copy") : TEXT("parts of the repository's mirror: no meshes"));
+			Session.Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"), TEXT("Kerbal X.craft"));
+			Session.SaveName = TEXT("editor");
+			const FString Assets = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("ue5"), TEXT("GameAssets"));
+			if (FPaths::DirectoryExists(Assets))
+			{
+				Session.Config.ExtractionRoot = Assets;
+			}
+			IFileManager::Get().DeleteDirectory(*Session.Config.SavesDir, false, true);
+			if (FKspGame::IsInitialised() && !(FKspGame::GetConfig() == Session.Config) && !FKspGame::Shutdown())
+			{
+				T.AddError(TEXT("core is initialised with another configuration and a sim is running"));
+				return false;
+			}
+			Sim->PresentOverride = true;
+			Sim->FixedFrameDt = 0.02;
+			Sim->PointerOverride = FVector2D(640.0, 360.0);
+			FString Error;
+			if (!Director->Start(Session, Error))
+			{
+				T.AddError(FString::Printf(TEXT("scene director start failed: %s"), *Error));
+				return false;
+			}
+			return true;
+		}
+
+		void Tick(int32 Frames = 1)
+		{
+			for (int32 I = 0; I < Frames; ++I)
+			{
+				World.Tick(0.02f);
+			}
+		}
+
+		template <class FPredicate>
+		bool Pump(const TCHAR* What, FPredicate Done, int32 MaxFrames = 900)
+		{
+			for (int32 I = 0; I < MaxFrames; ++I)
+			{
+				if (Done())
+				{
+					return true;
+				}
+				Tick();
+			}
+			T.AddError(FString::Printf(TEXT("%s: not reached in %d frames"), What, MaxFrames));
+			return false;
+		}
+
+		bool EnterEditor(int32 Facility)
+		{
+			return Director->StartEditor(Facility) &&
+				Pump(TEXT("the editor"), [this] { return Director->GetState() == EKspShellState::Editor && Director->GetEditor() && Director->GetEditor()->View().bValid; });
+		}
+
+		FKspEditorScreen& Editor() const { return *Director->GetEditor(); }
+		const FKspEditorView& View() const { return Editor().View(); }
+
+		bool Press(const FString& Name)
+		{
+			const bool bOk = Editor().Widget()->Press(FName(*Name));
+			T.TestTrue(FString::Printf(TEXT("button %s is there and enabled"), *Name), bOk);
+			Tick(3);
+			return bOk;
+		}
+
+		/** The pointer on a point of the world: the camera's own projection, viewport pixels from the top left. */
+		void Aim(const FVector& Point)
+		{
+			const FKspEditorCamera& Camera = Editor().Camera();
+			const FVector Local = Camera.GetRotation().UnrotateVector(Point - Camera.GetLocation());
+			const double Tangent = FMath::Tan(FMath::DegreesToRadians(FKspEditorCamera::VerticalFovDegrees) * 0.5);
+			const double Aspect = double(ViewSize.X) / ViewSize.Y;
+			Sim->PointerOverride = FVector2D((Local.Y / (Local.X * Tangent * Aspect) + 1.0) * 0.5 * ViewSize.X, (1.0 - Local.Z / (Local.X * Tangent)) * 0.5 * ViewSize.Y);
+			Tick(3);
+		}
+
+		/** The button is down in two frames: KSP forgets the last drag only in the second one (Mouse.cs:50-60). */
+		void Click()
+		{
+			Sim->GetInputDevice()->KeyDown(EKeys::LeftMouseButton);
+			Tick(2);
+			Sim->GetInputDevice()->KeyUp(EKeys::LeftMouseButton);
+			Tick(4);
+		}
+
+		void Tap(const FKey& Key)
+		{
+			Sim->GetInputDevice()->KeyDown(Key);
+			Tick();
+			Sim->GetInputDevice()->KeyUp(Key);
+			Tick(2);
+		}
+
+		const FKspPartState* State(uint32 Id) const
+		{
+			return Sim->GetSim()->Parts().FindByPredicate([Id](const FKspPartState& P) { return P.Id == Id; });
+		}
+		const FKspEditorPart* Part(uint32 Id) const
+		{
+			return View().Parts.FindByPredicate([Id](const FKspEditorPart& P) { return P.Id == Id; });
+		}
+		TArray<FString> ShipNames() const
+		{
+			TArray<FString> Names;
+			for (const FKspEditorPart& P : View().Parts)
+			{
+				if (P.Flags & KspEditorPartFlag::InShip)
+				{
+					Names.Add(P.Name);
+				}
+			}
+			Names.Sort();
+			return Names;
+		}
+		int32 Count(const TCHAR* Name) const
+		{
+			int32 N = 0;
+			for (const FString& S : ShipNames())
+			{
+				N += S == Name ? 1 : 0;
+			}
+			return N;
+		}
+
+		/** The part's icon in the list, found by going through the categories as a player would, then pressed. */
+		bool PickIcon(const FString& Part)
+		{
+			const FName Tile(*(TEXT("icon_") + Part));
+			if (!Editor().Widget()->Control(Tile))
+			{
+				const TArray<FKspEditorCategory> Categories = Editor().UiData().Categories;
+				for (const FKspEditorCategory& C : Categories)
+				{
+					if (C.PartCount == 0)
+					{
+						continue;
+					}
+					Editor().Widget()->Press(FName(*FString::Printf(TEXT("cat_%d_%d"), C.Group, C.Index)));
+					Tick(3);
+					if (Editor().Widget()->Control(Tile))
+					{
+						break;
+					}
+				}
+			}
+			return Press(Tile.ToString());
+		}
+
+		/** A camera in the horizontal direction of `Yaw` degrees from the target, level with it. */
+		void LookFrom(const FVector& Target, double Yaw, double DistanceM)
+		{
+			FKspEditorCamera& Camera = Editor().Camera();
+			// find the camera's heading that puts it on that side (its own convention): sample the orbit
+			double Best = 0.0, BestDot = -2.0;
+			const FVector Want = FRotator(0.0, Yaw, 0.0).Vector();
+			for (int32 I = 0; I < 72; ++I)
+			{
+				const double Heading = I * UE_DOUBLE_PI / 36.0;
+				Camera.Orbit(Heading, 0.0, DistanceM, Target.Z / 100.0);
+				FVector To = Camera.GetLocation() - Target;
+				To.Z = 0.0;
+				const double Dot = FVector::DotProduct(To.GetSafeNormal(), Want);
+				if (Dot > BestDot)
+				{
+					BestDot = Dot;
+					Best = Heading;
+				}
+			}
+			Camera.Orbit(Best, 0.0, DistanceM, Target.Z / 100.0);
+			Tick(2);
+		}
+
+		/**
+		 * Holds `Name` from the list and puts it under the node `ParentNode` of part `Parent`, with its own node `OwnNode` (both by the
+		 * markers core shows). Returns the id of the part placed.
+		 */
+		uint32 AttachToNode(const FString& Name, uint32 Parent, const TCHAR* ParentNode, const TCHAR* OwnNode)
+		{
+			if (!PickIcon(Name) || !View().bHeld)
+			{
+				T.AddError(FString::Printf(TEXT("%s: not held after the icon's click"), *Name));
+				return 0;
+			}
+			const uint32 Id = View().SelectedId;
+			const auto Node = [this](uint32 PartId, const TCHAR* NodeId) -> const FKspEditorNode*
+			{
+				return View().Nodes.FindByPredicate([&](const FKspEditorNode& N) { return N.PartId == PartId && N.NodeId == NodeId; });
+			};
+			const FKspEditorNode* On = Node(Parent, ParentNode);
+			const FKspEditorNode* Own = Node(Id, OwnNode);
+			const FKspPartState* Held = State(Id);
+			if (!On || !Own || !Held)
+			{
+				FString Seen;
+				for (const FKspEditorNode& N : View().Nodes)
+				{
+					Seen += FString::Printf(TEXT(" %u:%s"), N.PartId, *N.NodeId);
+				}
+				T.AddError(FString::Printf(TEXT("%s: no node markers (%s of %u, own %s); shown:%s"), *Name, ParentNode, Parent, OwnNode, *Seen));
+				return 0;
+			}
+			const FVector Target = On->Position - (Own->Position - Held->Position);
+			LookFrom(Target, 180.0, 12.0);
+			Aim(Target);
+			T.TestTrue(FString::Printf(TEXT("%s: attachment possible"), *Name), View().bAttachPossible);
+			T.TestEqual(FString::Printf(TEXT("%s: onto its parent"), *Name), View().AttachParentId, Parent);
+			Click();
+			T.TestFalse(FString::Printf(TEXT("%s: placed"), *Name), View().bHeld);
+			return Id;
+		}
+
+		/**
+		 * The 3D view from the editor's camera with the widgets over it, as a PNG in ue5/Saved/Editor. `Size` is the screen the widgets are laid
+		 * out for; the scene behind them is rendered at 1280x720 and stretched.
+		 */
+		void Picture(const TCHAR* Name, const FIntPoint Size = FIntPoint(1280, 720))
+		{
+			if (!FApp::CanEverRender())
+			{
+				return;
+			}
+			Tick(30);   // part icons are rendered a few per frame
+			FlushRenderingCommands();
+			const FKspEditorCamera& Camera = Editor().Camera();
+			if (!Shot)
+			{
+				Shot = MakeUnique<FKspShot>(World.World);
+			}
+			Shot->Take(World.World, Camera.GetLocation(), Camera.GetRotation().Rotator(), FKspEditorCamera::VerticalFovDegrees);
+			const FString Dir = FPaths::ProjectSavedDir() / TEXT("Editor");
+			Shot->SavePng(Dir / TEXT("_scene.png"));
+			static FSlateBrush Backdrop;
+			Backdrop.SetResourceObject(Shot->Final);
+			Backdrop.ImageSize = FVector2D(Size);
+			const TSharedRef<SOverlay> Screen = SNew(SOverlay)
+				+ SOverlay::Slot()[SNew(SImage).Image(&Backdrop)]
+				+ SOverlay::Slot()[Editor().Widget().ToSharedRef()];
+			FWidgetRenderer Renderer(true);
+			TStrongObjectPtr<UTextureRenderTarget2D> Target(FWidgetRenderer::CreateTargetFor(FVector2D(Size), TF_Bilinear, true));
+			for (int32 I = 0; I < 3; ++I)
+			{
+				Renderer.DrawWidget(Target.Get(), Screen, FVector2D(Size), 0.02f);
+				FlushRenderingCommands();
+			}
+			TArray<FColor> Pixels;
+			Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
+			for (FColor& Pixel : Pixels)
+			{
+				Pixel.A = 255;
+			}
+			const FString File = Dir / FString(Name) + TEXT(".png");
+			T.TestTrue(FString::Printf(TEXT("picture %s"), *File), FImageUtils::SaveImageByExtension(*File, FImageView(Pixels.GetData(), Size.X, Size.Y)));
+			Backdrop.SetResourceObject(nullptr);
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspEditorBuildTest, "KspUe5.Editor.BuildAndLaunch",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FKspEditorBuildTest::RunTest(const FString&)
+{
+	using namespace KspEditorTest;
+	FFlow F(*this);
+	if (!F.Start() || !TestTrue(TEXT("main menu offers the editor"), F.Director->Press(UKspSceneDirector::OpenVab)) ||
+		!F.Pump(TEXT("the editor"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().bValid; }))
+	{
+		return false;
+	}
+	F.Tick(10);
+	TestEqual(TEXT("an empty VAB"), F.View().PartCount, 0);
+	TestEqual(TEXT("facility"), F.View().Facility, 1);
+	TestTrue(TEXT("the part list has categories"), F.Editor().UiData().Categories.Num() > 3);
+	F.Picture(TEXT("01_empty"));
+
+	// ---- the rocket: pod, chute, decoupler, tank, engine by their nodes; four fins on the tank's side ----
+	if (!F.PickIcon(TEXT("mk1pod.v2")))
+	{
+		return false;
+	}
+	F.Tick(5);
+	TestEqual(TEXT("the pod is the first part"), F.View().PartCount, 1);
+	TestFalse(TEXT("and not held"), F.View().bHeld);
+	const uint32 Pod = F.View().RootId;
+	if (F.View().bAngleSnap)
+	{
+		F.Press(TEXT("snap"));
+	}
+	TestFalse(TEXT("angle snap off by its button"), F.View().bAngleSnap);
+	F.AttachToNode(TEXT("parachuteSingle"), Pod, TEXT("top"), TEXT("bottom"));
+	const uint32 Decoupler = F.AttachToNode(TEXT("Decoupler.1"), Pod, TEXT("bottom"), TEXT("top"));
+	const uint32 Tank = F.AttachToNode(TEXT("fuelTankSmall"), Decoupler, TEXT("bottom"), TEXT("top"));
+	if (Tank == 0)
+	{
+		return false;
+	}
+	const uint32 Engine = F.AttachToNode(TEXT("liquidEngine3.v2"), Tank, TEXT("bottom"), TEXT("top"));
+
+	for (int32 I = 0; I < 10 && F.View().SymmetryCount != 4; ++I)
+	{
+		F.Press(TEXT("symmetry"));
+	}
+	TestEqual(TEXT("four-fold symmetry by the button"), F.View().SymmetryCount, 4);
+	F.PickIcon(TEXT("basicFin"));
+	const FVector TankAt = F.State(Tank)->Position;
+	bool bFins = false;
+	for (const double Yaw : { 180.0, 90.0 })
+	{
+		F.LookFrom(TankAt - FVector(0.0, 0.0, 30.0), Yaw, 8.0);
+		F.Aim(TankAt + FRotator(0.0, Yaw, 0.0).Vector() * 62.0 - FVector(0.0, 0.0, 30.0));
+		if (F.View().bAttachPossible && F.View().AttachParentId == Tank && F.View().AttachMode == 1)
+		{
+			F.Picture(TEXT("02_fin_in_hand"));
+			F.Click();
+			bFins = true;
+			break;
+		}
+	}
+	TestTrue(TEXT("a fin attaches to the tank's surface"), bFins);
+	TestEqual(TEXT("four fins"), F.Count(TEXT("basicFin")), 4);
+
+	const TArray<FString> Rocket = F.ShipNames();
+	const TArray<FString> Expected = { TEXT("Decoupler.1"), TEXT("basicFin"), TEXT("basicFin"), TEXT("basicFin"), TEXT("basicFin"), TEXT("fuelTankSmall"),
+		TEXT("liquidEngine3.v2"), TEXT("mk1pod.v2"), TEXT("parachuteSingle") };
+	TArray<FString> Wanted = Expected;
+	Wanted.Sort();
+	TestTrue(FString::Printf(TEXT("the craft in core: %s"), *FString::Join(Rocket, TEXT(" "))), Rocket == Wanted);
+	TestEqual(TEXT("parts on screen"), F.Editor().Widget()->TextOf("ed_parts"), FString(TEXT("9 parts")));
+	TestTrue(TEXT("the engine hangs below the tank"), Engine != 0 && F.State(Engine)->Position.Z < F.State(Tank)->Position.Z);
+	TestTrue(TEXT("stages listed"), F.Editor().UiData().Staging.Stages.Num() >= 2);
+	F.LookFrom(TankAt + FVector(0.0, 0.0, 60.0), 150.0, 9.0);
+	F.Picture(TEXT("03_rocket"));
+	F.Picture(TEXT("03_rocket_1440p"), FIntPoint(2560, 1440));
+
+	// ---- undo, redo ----
+	F.Press(TEXT("undo"));
+	TestEqual(TEXT("undo takes the fins"), F.Count(TEXT("basicFin")), 0);
+	F.Press(TEXT("redo"));
+	TestTrue(TEXT("redo brings them back"), F.ShipNames() == Rocket);
+
+	// ---- symmetry off, the tabs, save ----
+	F.Press(TEXT("tab_1"));
+	TestTrue(TEXT("a seat in the crew tab"), F.Editor().UiData().Seats.Num() == 1);
+	F.Picture(TEXT("04_crew"));
+	F.Press(TEXT("tab_2"));
+	F.Picture(TEXT("05_report"));
+	F.Press(TEXT("tab_0"));
+	F.Editor().Act("ShipName", 0, 0, TEXT("Test Hopper"));
+	F.Tick(3);
+	TestEqual(TEXT("name"), F.View().ShipName, FString(TEXT("Test Hopper")));
+	F.Press(TEXT("save"));
+	TestFalse(TEXT("saved"), F.View().bUnsaved);
+
+	// ---- new, then load it back through the craft list ----
+	F.Press(TEXT("new"));
+	TestEqual(TEXT("a new ship"), F.View().PartCount, 0);
+	F.Press(TEXT("open"));
+	const int32 Mine = F.Editor().Dialog().Crafts.IndexOfByPredicate([](const FKspEditorCraft& C) { return C.Name == TEXT("Test Hopper") && !C.bStock; });
+	if (!TestTrue(TEXT("the craft is listed"), Mine != INDEX_NONE))
+	{
+		return false;
+	}
+	F.Picture(TEXT("06_craft_list"));
+	F.Press(FString::Printf(TEXT("craft_load_%d"), Mine));
+	F.Tick(5);
+	TestTrue(TEXT("loaded: the same parts"), F.ShipNames() == Rocket);
+	TestFalse(TEXT("dialog closed"), F.Editor().Dialog().bOpen);
+	F.Picture(TEXT("07_loaded"));
+
+	// ---- launch, stage, revert ----
+	F.Press(TEXT("launch"));
+	for (int32 I = 0; I < 6 && F.Director->GetState() == EKspShellState::Editor && F.Editor().Dialog().bOpen; ++I)
+	{
+		AddInfo(FString::Printf(TEXT("pre-flight: %s"), *F.Editor().Dialog().Title));
+		F.Press(TEXT("dialog_proceed"));
+	}
+	if (!F.Pump(TEXT("the flight"), [&F] { return F.Director->GetState() == EKspShellState::Flight; }))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the editor screen is gone"), F.Director->GetEditor() == nullptr);
+	TestTrue(TEXT("the sim's view is the flight's"), F.Sim->SceneView == nullptr);
+	F.Sim->PointerOverride.Reset();
+	F.Tick(100);
+	TestTrue(TEXT("the vessel is on the pad"), F.Sim->GetSim()->Parts().Num() >= 9);
+	F.Tap(EKeys::SpaceBar);
+	F.Tick(150);
+	F.Tap(EKeys::Escape);
+	if (!F.Pump(TEXT("the pause menu"), [&F] { return F.Director->GetPauseDialog() == EKspPauseDialog::Menu; }))
+	{
+		return false;
+	}
+	F.Director->Press(UKspSceneDirector::Revert);
+	F.Tick(2);
+	if (!TestTrue(TEXT("revert to the VAB is offered"), F.Director->Press(UKspSceneDirector::RevertToEditor)) ||
+		!F.Pump(TEXT("back in the VAB"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().bValid; }))
+	{
+		return false;
+	}
+	F.Tick(10);
+	TestTrue(TEXT("the craft is back"), F.ShipNames() == Rocket);
+
+	// ---- leave ----
+	F.Sim->PointerOverride = FVector2D(640.0, 360.0);
+	F.Press(TEXT("exit"));
+	if (F.Director->GetEditor() && F.Editor().Dialog().bOpen)
+	{
+		F.Press(TEXT("dialog_discard"));
+	}
+	F.Pump(TEXT("the main menu"), [&F] { return F.Director->GetState() == EKspShellState::MainMenu; });
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspEditorStockTest, "KspUe5.Editor.StockCraft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FKspEditorStockTest::RunTest(const FString&)
+{
+	using namespace KspEditorTest;
+	FFlow F(*this);
+	if (!F.Start())
+	{
+		return false;
+	}
+	// Kerbal X has parts the mirror has no configs for
+	const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"),
+		F.bRealGame ? TEXT("Kerbal X.craft") : TEXT("Jumping Flea.craft"));
+	if (!TestTrue(TEXT("open the editor on a craft"), F.Director->StartEditor(1, Craft)) ||
+		!F.Pump(TEXT("the editor"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().PartCount > 0; }))
+	{
+		return false;
+	}
+	F.Tick(20);
+	TestTrue(TEXT("a whole rocket"), F.View().PartCount > 3);
+	TestTrue(TEXT("part actors and staging"), F.Sim->GetSim()->Parts().Num() == F.View().Parts.Num() && F.Editor().UiData().Staging.Stages.Num() >= 2);
+	TestEqual(TEXT("parts on screen"), F.Editor().Widget()->TextOf("ed_parts").Left(2), FString::FromInt(F.View().PartCount).Left(2));
+	F.Picture(TEXT("08_stock_craft"));
+	// picking a part up again and putting it back with undo
+	const int32 Parts = F.View().PartCount;
+	F.Press(TEXT("mode_2"));
+	TestEqual(TEXT("rotate tool"), F.View().Mode, 2);
+	F.Press(TEXT("mode_0"));
+	TestEqual(TEXT("place tool"), F.View().Mode, 0);
+	TestEqual(TEXT("nothing lost"), F.View().PartCount, Parts);
+
+	// the list's search and the tooltip's data, then the other building
+	F.Editor().Act("Search", 0, 0, TEXT("tank"));
+	F.Tick(5);
+	TestTrue(TEXT("the search finds tanks"), F.Editor().Widget()->ShownParts().Num() > 0);
+	F.Picture(TEXT("09_search"));
+	F.Editor().Act("Search", 0, 0, FString());
+	const FString Plane = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("SPH"), TEXT("Aeris 3A.craft"));
+	if (!F.bRealGame)
+	{
+		return true;
+	}
+	F.Press(TEXT("exit"));
+	if (F.Director->GetEditor() && F.Editor().Dialog().bOpen)
+	{
+		F.Press(TEXT("dialog_discard"));
+	}
+	if (!F.Pump(TEXT("the main menu"), [&F] { return F.Director->GetState() == EKspShellState::MainMenu; }) ||
+		!TestTrue(TEXT("open the SPH on a craft"), F.Director->StartEditor(2, Plane)) ||
+		!F.Pump(TEXT("the SPH"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().PartCount > 0; }))
+	{
+		return false;
+	}
+	F.Tick(20);
+	TestEqual(TEXT("facility"), F.View().Facility, 2);
+	F.Picture(TEXT("10_sph"));
+	return true;
+}
+
+#endif

@@ -36,6 +36,18 @@ struct FKspSimTickFunction : public FTickFunction
 	virtual FName DiagnosticContext(bool bDetailed) override { return FName(TEXT("KspSim")); }
 };
 
+/** A scene the sim subsystem does not place itself (the editor, KspEditorScreen): it takes the frame's input and draws after core. */
+struct IKspSceneView
+{
+	virtual ~IKspSceneView() = default;
+	/** Before core's frame, after its input was set. */
+	virtual void BeforeFrame(const FKspInputFrame& Input, double Dt) = 0;
+	/** After core's frame, instead of the flight's placement. */
+	virtual void Place() = 0;
+	/** The pointer is over one of the view's widgets: core's input gets the UI hover lock. */
+	virtual bool IsPointerOverUi() const = 0;
+};
+
 /**
  * Owns the simulation (one per process) and runs core's frame once per rendered frame (WP-UE-07):
  *
@@ -163,6 +175,16 @@ public:
 	TFunction<bool(FKspInputFrame&)> InputSource;
 	/** The input device of the running sim (keys and mouse as Slate delivers them); null without a sim. */
 	FKspInputDevice* GetInputDevice() const { return InputDevice.Get(); }
+
+	// the editor's part (WP-UE-41)
+	/** The view of a scene that is not the flight; null otherwise. The owner clears it before it dies. */
+	IKspSceneView* SceneView = nullptr;
+	/** Tests: the pointer in viewport pixels, origin top left (a world without a viewport has no cursor). */
+	TOptional<FVector2D> PointerOverride;
+	/** Parts from the snapshot at Unity world positions (no body, no render anchor): the editor's placement. */
+	void PlaceEditorParts();
+	UKspPartAssets& EnsurePartAssets();
+	bool IsPresenting() const;
 
 	/** One frame of the sequence above. The tick function calls it; public for callers that own the frame loop. */
 	void RunFrame(double DtReal);
