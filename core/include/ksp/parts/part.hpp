@@ -30,6 +30,7 @@
 #include <string_view>
 #include <vector>
 
+#include "ksp/interior/part_interior.hpp"
 #include "ksp/config/config_node.hpp"
 #include "ksp/modules/base_event.hpp"
 #include "ksp/modules/part_module.hpp"
@@ -132,6 +133,7 @@ public:
     std::vector<Part*> children;                   // :158
     PartTransform partTransform;                   // :160 (and Component.transform)
     std::vector<std::shared_ptr<ProtoCrewMember>> protoModuleCrew;  // :231
+    std::shared_ptr<interior::IPartInterior> internalModel;  // :233 (WP-34a: made on request, ksp/interior/interior_system.hpp)
     std::vector<PartModule*> dockingPorts;         // :259
     std::shared_ptr<VesselNaming> vesselNaming;    // :845
     std::vector<Part_ForceHolder> forces;          // :839 (force / torque are PartFields)

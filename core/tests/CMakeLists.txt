@@ -54,6 +54,7 @@ add_executable(kspcore_tests
     test_effects.cpp
     test_fx_legacy.cpp
     test_cameras.cpp
+    test_interior.cpp
     test_hud_view.cpp
     test_part_shading.cpp
     test_hud_panels.cpp
@@ -329,6 +330,15 @@ add_test(NAME capi.camera
          COMMAND capi_camera ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_camera_work}/ksp/saves
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.camera PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-34a: the cockpit interiors through the pure-C ABI (kspcore_interior.h) on Kerbal X
+add_executable(capi_interior capi/capi_interior.c)
+target_include_directories(capi_interior PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_interior PRIVATE kspcore)
+set(_interior_work ${CMAKE_CURRENT_BINARY_DIR}/capi_interior_work)
+add_test(NAME capi.interior
+         COMMAND capi_interior ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_interior_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+set_tests_properties(capi.interior PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-02: staging, UI hover, gauges, map key, delta-v, maneuver nodes and conic patches of the game host through the pure-C ABI
 add_executable(capi_host capi/capi_host.c)
 target_include_directories(capi_host PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -801,6 +811,12 @@ ksp_golden_gate(capture.thermal_step thermal_step GOLDEN ${KSP_CAPTURES2_DIR}/th
 #                           (ispVac, ispASL, ispActual, thrustVac, thrustASL, thrustActual, requiresAir, propellants, part, part_index,
 #                           key columns) are ModuleEngines outputs. No row is filtered.
 ksp_golden_gate(golden.engine_thrust engine_thrust)
+
+# WP-34a: the cockpit interiors (loading, seats, instruments, nav ball, interior camera) against tools/wp34a/interior_reference.py, the
+# cfg files and the decompiled C# computed in Python (tests/data/wp34a_interior.json). Managed float columns 0 ULP; the q* columns
+# (Unity's native quaternion functions, computed in double on the Python side) and the camera position: tests/data/wp34a_tolerances.json
+ksp_golden_gate(golden.wp34a_interior wp34a_interior GOLDEN ${CMAKE_CURRENT_SOURCE_DIR}/data/wp34a_interior.json
+                TOL ${CMAKE_CURRENT_SOURCE_DIR}/data/wp34a_tolerances.json)
 ksp_golden_gate(capture.engine_deltav engine_deltav GOLDEN ${KSP_CAPTURES2_DIR}/deltav_readout.json DROP_HEX
                 TOL ${KSP_CAPTURE_TOL} TABLES engines DROP_COLUMNS "engines:startBurnStage")
 # WP-17 delta-v calculation (VesselDeltaV / DeltaVStageInfo / DeltaVEngineInfo / DeltaVPartInfo; see ds_deltav_stages.cpp).

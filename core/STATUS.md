@@ -10481,3 +10481,48 @@ Test data: `core/tests/data/wp58a_part_limits.csv`, written by `core/tools/wp58a
 costs, reputation curves and crew names (the game data does not hold them). `/deltav`, `/thermal`, `/aero`, `/flightinfo`,
 `/fixparts`, `/waypoint`, `/ksc`, `/maxprogress` and the other stock commands are run but their figures are not checked against a
 reference.
+
+## WP-34a: cockpit interiors (IVA), core half (branch `wp34a`)
+
+Ported: the PROP / INTERNAL prefabs and a part's `INTERNAL` node (`InternalModel.cs`, `InternalProp.cs`, `InternalModule.cs`, the loader's half of `PartLoader.cs`), seating (`InternalSeat.cs`, `Part.cs` crew add / remove / at-seat, `Vessel.SpawnCrew` / `DespawnCrew`), every `Internal*` instrument a stock config names, `InternalButton.cs`, `InternalCamera.cs` and the IVA half of `CameraManager.cs`. C ABI: `include/kspcore/kspcore_interior.h` (commands 230-237). Nothing is built and nothing runs until the shell or the camera key asks.
+
+### Gate golden.wp34a_interior
+
+Reference: `tools/wp34a/interior_reference.py`, written from the cfg files and the C#; inputs `tests/data/wp34a_scenario.txt` (from `tools/wp34a/scenario.py`, no game data). Golden `tests/data/wp34a_interior.json`. Premise on both sides: the mirror's `.mu` files are empty, so every transform a module names exists under its prop at the identity pose.
+
+| table | rows | result |
+|---|---|---|
+| counts, parts | 2, 16 | exact |
+| spaces, meshes, props | 21, 573, 684 | float32 0 ULP; mesh q* max abs 4.4e-8 (tolerance 2e-6) |
+| seats, colliders | 72, 129 | exact |
+| assign (seating cases), state (throttle, speed mode) | 19, 336 | exact |
+| outputs (positions, lamps, lights, text) | 6315 | exact |
+| hands (dial and lever rotations) | 2000 | angle 0 ULP; q* max abs 2.2e-5 (tolerance 4e-5) |
+| nav (nav ball markers) | 189 | q* max abs 2.2e-6 (tolerance 4e-6) |
+| camin, camera | 2, 16 | pitch / rot / zoom / FoV 0 ULP; position and q* max abs 5.6e-8 (tolerance 2e-6) |
+
+Tolerances (`tests/data/wp34a_tolerances.json`; nothing under `harness/compare/` changed): the q* columns are Unity native quaternion functions, float32 in core and double in the reference. Hands: the altimeter turns up to 36000 degrees and the native half angle is float32 (spacing 3e-5 at 314 rad). Nav: the test orbit velocity lies almost along the radius, so `ProjectOnPlane` cancels in float32. The reference's degenerate `LookRotation` (empty target direction) returns identity, an assumption about Unity shared with core's `quaternion_native.cpp`.
+
+Also: `tests/capi/capi_interior.c` (`capi.interior`: Kerbal X on the pad through the C ABI), `tests/test_interior.cpp` (tap and double-tap windows, kerbal / camera-point / flight switching, removal of a kerbal).
+
+Run on this branch with `origin/main` (WP-49b) merged, fresh build: 90 of 90 ctests; unit binary in random order (`-rs=11`, `-rs=27`) 1243 of 1243 cases; `capi.flight_slice_twin` parity hash unchanged, `2c4ae66445a41c81`.
+
+### Named gaps
+
+- No `.mu` in the repository (54 prop and space models are empty placeholders): transform names, poses of seats / cameras / hands inside a model, which renderers and lights exist, animation clips. With a real GameData root core reads the files (`ksp::mu`); that path is compiled but has run on no real model: **not run, needs the game copy**.
+- The InternalSpace camera's serialized field of view and `InternalCamera` limits are not extracted (C# initializers and Unity's 60 degrees are used). The IVA kerbal prefab's `eyeInitialPos` and scale are not extracted (zero and one; `KSPCORE_CMD_IVA_EYE` sets the eye).
+- Not ported: `KerbalSeat.cs` (the external command seat, no interior), `IVACamera.cs` (no caller found), `InternalSpaceOverlay.cs`, the nav ball's `NavWaypoint` marker (stays hidden), TrackIR / SpaceNavigator / CameraFX in the interior camera, `PropTools.cs` (editor tooling), portraits, expressions, suits, astronaut complex.
+- No stock interior module switches action groups; only the indicator panel reads them. There is no G meter module (the nav ball prop's gauge is texture only).
+
+### Deviations from KSP
+
+- Interiors are built on the first request, not when a vessel goes off rails (a vessel nobody looks into costs nothing).
+- The interior root's pose is computed in the vessel frame directly (the `InternalSpace` round trip is left out).
+- The nav ball reads the active vessel's maneuver solver every frame; KSP's copy is set only by `onVesselChange`.
+- Without model data the button light takes one stand-in light of its `lightName`.
+- The indicator panel's Stage lamp stays off when a host has no `StageManager`.
+
+Data files (sha256 of the LF content):
+
+- `tests/data/wp34a_interior.json`: written by `tools/wp34a/interior_reference.py` from `testdata/GameData-mirror/GameData`; `03a42398fa901de11e9d604ea5afb56b64c1da3400f627723e84926d54910b4b`
+- `tests/data/wp34a_scenario.txt`: written by `tools/wp34a/scenario.py` (synthetic inputs); `5209117ec0eb2dfabc894b24cd6067e3577a106a505f4ab9f2c4a62cf46e955b`

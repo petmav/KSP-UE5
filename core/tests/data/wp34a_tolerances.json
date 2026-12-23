@@ -1,0 +1,10 @@
+{
+  "comment": "golden.wp34a_interior (WP-34a). Managed float and integer columns are exact. The q* columns are Unity native quaternion functions: core computes them in float32, the Python reference in double, so they agree only to float32 rounding (quaternion products of up to seven factors). Camera position (metres, camera table) likewise passes through native quaternion rotations.",
+  "rules": [
+    {"match": "wp34a_interior/camera/p?", "abs": 2e-6, "rel": 0.0, "ulp": 0, "why": "float32 quaternion rotation of positions up to 2 m"},
+    {"match": "wp34a_interior/hands/q?", "abs": 4e-5, "rel": 0.0, "ulp": 0, "why": "altimeter hands turn up to 36000 degrees; Unity's native AngleAxis takes the half angle in float32, whose spacing at 314 rad is 3e-5"},
+    {"match": "wp34a_interior/nav/q?", "abs": 4e-6, "rel": 0.0, "ulp": 0, "why": "the radial vectors: the test orbit velocity lies almost along the radius, so ProjectOnPlane in float32 cancels to about 1e-5 of the radius"},
+    {"match": "wp34a_interior/*/q?", "abs": 2e-6, "rel": 0.0, "ulp": 0, "why": "float32 native quaternion functions vs double"},
+    {"match": "*", "abs": 0.0, "rel": 0.0, "ulp": 0}
+  ]
+}
