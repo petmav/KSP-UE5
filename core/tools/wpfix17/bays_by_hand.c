@@ -5,7 +5,7 @@
  *   bays_by_hand <KSP install> <core/data> <work dir>
  *
  * In a circular orbit of 200 km, so that nothing but the bay touches the payload: a probe core inside a bay is let go by a small decoupler at a few decimetres a
- * second towards the doors. Printed per case: how far from the bay's origin the probe came along that axis and across it within 90 s, and its greatest speed
+ * second towards the doors. Printed per case: how far from the bay's origin the probe came along that axis and across it within 60 s, and its greatest speed
  * against the bay after the release. A bay that is closed holds it, an open one lets it out.
  */
 #include "../../tests/capi/capi_mu_writer.h"
@@ -15,12 +15,13 @@ typedef struct bay_case {
     double release[3], direction[3], rotation[4]; /* the decoupler: its place in the bay, the way out and the rotation that takes +y there */
     const char* inner_node;
     double inner_y;
+    int closed_at; /* ModuleCargoBay.closedPosition: the clip's end at which it is closed */
 } bay_case;
 
 static const bay_case bays[] = {
-    {"ServiceBay.250.v2", "service bay 2.5 m, through the front doors", {0.0, 0.0, -0.2}, {0.0, 0.0, 1.0}, {0.70710678, 0.0, 0.0, 0.70710678}, "top2", 0.55},
-    {"mk3CargoRamp", "Mk3 cargo ramp, aft", {0.0, 1.0, 0.0}, {0.0, -1.0, 0.0}, {1.0, 0.0, 0.0, 0.0}, "top2", 3.0},
-    {"mk3CargoBayS", "Mk3 cargo bay CRG-25, through the roof", {0.0, 0.0, 0.5}, {0.0, 0.0, -1.0}, {-0.70710678, 0.0, 0.0, 0.70710678}, "top2", 1.25},
+    {"ServiceBay.250.v2", "service bay 2.5 m, through the doors", {-0.2, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 0.0, -0.70710678, 0.70710678}, "top2", 0.55, 0},
+    {"mk3CargoRamp", "Mk3 cargo ramp, aft", {0.0, 1.0, 0.0}, {0.0, -1.0, 0.0}, {1.0, 0.0, 0.0, 0.0}, "top2", 3.0, 1},
+    {"mk3CargoBayS", "Mk3 cargo bay CRG-25, through the roof", {0.0, 0.0, 0.5}, {0.0, 0.0, -1.0}, {-0.70710678, 0.0, 0.0, 0.70710678}, "top2", 1.25, 1},
 };
 
 static int32_t bay_vessel, probe_vessel;
@@ -35,7 +36,7 @@ static void part(FILE* f, const char* id, const double* at, const double* q, int
 static void write_craft(const char* path, const bay_case* b, double percent) {
     static const double none[4] = {0.0, 0.0, 0.0, 1.0}, origin[3] = {0.0, 0.0, 0.0};
     double at[3];
-    char links[512], modules[512];
+    char links[512], modules[512], state[512];
     int k;
     FILE* f = fopen(path, "wb");
     CHECK(f != NULL);
@@ -43,7 +44,9 @@ static void write_craft(const char* path, const bay_case* b, double percent) {
     snprintf(links, sizeof links, "\tlink = Decoupler.0_101\n\tlink = probeCoreOcto.v2_103\n\tattN = %s,Decoupler.0_101_0|%g|0\n\tattN = top,probeCoreOcto.v2_103_0|%g|0\n", b->inner_node, b->inner_y,
              b->inner_y);
     snprintf(modules, sizeof modules, "%s_100", b->part);
-    part(f, modules, origin, none, -1, links, "");
+    snprintf(state, sizeof state, "\tMODULE\n\t{\n\t\tname = ModuleAnimateGeneric\n\t\taniState = LOCKED\n\t\tanimSwitch = %s\n\t\tanimTime = %d\n\t\tanimSpeed = 1\n\t}\n", b->closed_at ? "False" : "True",
+             b->closed_at);
+    part(f, modules, origin, none, -1, links, state);
     snprintf(links, sizeof links, "\tlink = probeCoreOcto.v2_102\n\tattN = bottom,%s_100_0|-0.0325|0\n\tattN = top,probeCoreOcto.v2_102_0|0.0325|0\n", b->part);
     snprintf(modules, sizeof modules, "\tMODULE\n\t{\n\t\tname = ModuleDecouple\n\t\tejectionForcePercent = %g\n\t\tisDecoupled = False\n\t}\n", percent);
     part(f, "Decoupler.0_101", b->release, b->rotation, 0, links, modules);
@@ -92,9 +95,12 @@ static void run(const bay_case* b, const char* name, int open_first, int open_at
     for (i = 0; i < 2; ++i)
         if (snap()->vessels[i].id != bay_vessel) probe_vessel = snap()->vessels[i].id;
     place(q);
-    for (n = 0; n < 4500; ++n) {
+    for (n = 0; n < 3000; ++n) {
         double a = 0.0, r = 0.0, s = 0.0;
-        if (n == open_at || n == close_at) toggle();
+        if (n == open_at || n == close_at) {
+            toggle();
+            place(q);
+        }
         frames(1);
         place(p);
         for (k = 0; k < 3; ++k) a += p[k] * b->direction[k];
@@ -106,6 +112,21 @@ static void run(const bay_case* b, const char* name, int open_first, int open_at
         memcpy(q, p, sizeof q);
     }
     printf("| %-42s | %-46s | %7.2f | %7.2f | %6.2f | %5.2f |\n", b->what, name, along, last, across, fastest);
+}
+
+/* make_orbit_save of the shared header with a named save: a quicksave is refused while the bay rocks on the pad, and an old one would be taken */
+static void into_orbit(const char* craft) {
+    kspcore_confignode* root;
+    int32_t id;
+    CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
+    enter_flight();
+    frames(60);
+    save("pad");
+    id = active()->id;
+    root = load_save("pad");
+    put_into_orbit(vessel_node(root, id, NULL), 1, 800000.0, 0.0);
+    store_save(root, "orbit");
+    kspcore_confignode_release(root);
 }
 
 int main(int argc, char** argv) {
@@ -124,10 +145,11 @@ int main(int argc, char** argv) {
     for (i = 0; i < sizeof bays / sizeof bays[0]; ++i) {
         snprintf(craft, sizeof craft, "%s/bay.craft", argv[3]);
         write_craft(craft, &bays[i], 4.0);
-        make_orbit_save(craft);
+        if (i > 0) CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, save_folder = i == 1 ? "bays1" : "bays2") == 1);
+        into_orbit(craft);
         run(&bays[i], "closed", 0, -1, -1);
         run(&bays[i], "opened before the release", 1, -1, -1);
-        run(&bays[i], "closed, opened 20 s after the release", 0, 1000, -1);
+        run(&bays[i], "closed, opened at the release", 0, 0, -1);
         run(&bays[i], "open, closed at the release", 1, -1, 0);
     }
     kspcore_game_shutdown();
