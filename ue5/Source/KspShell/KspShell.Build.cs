@@ -6,7 +6,8 @@ public class KspShell : ModuleRules
 	public KspShell(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "KspCoreBridge", "KspUi" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "KspCoreBridge", "KspUi",
+			"KspFxRender" });   // the effects' drawing pass, part of KspEffectsView.h
 		// part meshes and textures are built at run time from the game's own files (KspPartAssets)
 		PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "StaticMeshDescription", "ImageCore", "ImageWrapper", "RenderCore", "RHI",
 			"ProceduralMeshComponent",

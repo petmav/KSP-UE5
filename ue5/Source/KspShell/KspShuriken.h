@@ -67,6 +67,10 @@ struct FKspParticleMaterial
 	/** File below fx/, "" when the material has no _MainTex. */
 	FString Texture;
 	FVector2D Scale = FVector2D(1.0, 1.0), Offset = FVector2D::ZeroVector;
+	/** Material.renderQueue; the particle shaders' own is Transparent, 3000. */
+	int32 Queue = 3000;
+	/** _InvFade: a soft particle fades over 1 / InvFade metres in front of something solid. 0: the material has none. */
+	float InvFade = 0.0f;
 };
 
 /** One object of a prefab: its ParticleSystem, renderer, scripts and / or Light. */

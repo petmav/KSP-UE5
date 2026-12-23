@@ -1,0 +1,107 @@
+// The effects' particles on the tone mapped picture (WP-UE-16e, KspFxRender.cpp). Colours are display values throughout, as in the game.
+// The formulas were read from the game's particle shaders and written anew.
+#include "/Engine/Private/Common.ush"
+#include "/Engine/Private/SceneTexturesCommon.ush"
+#include "/Engine/Private/GammaCorrectionCommon.ush"
+
+struct FKspFxQuad
+{
+	float3 Centre;
+	float3 Right;
+	float3 Top;
+	float2 Uv;
+	float2 UvSize;
+	uint Color;
+};
+
+StructuredBuffer<FKspFxQuad> Quads;
+uint FirstQuad;
+/** The batch's base relative to the camera. */
+float3 Base;
+float4x4 RelativeToClip;
+
+void MainVS(
+	uint Vertex : SV_VertexID,
+	uint Instance : SV_InstanceID,
+	out float3 OutRelative : TEXCOORD0,
+	out float2 OutUv : TEXCOORD1,
+	out nointerpolation float4 OutColor : COLOR0,
+	out float4 OutPosition : SV_POSITION)
+{
+	const FKspFxQuad Quad = Quads[FirstQuad + Instance];
+	static const float2 Corners[6] = { float2(0, 0), float2(1, 0), float2(1, 1), float2(0, 0), float2(1, 1), float2(0, 1) };
+	const float2 Corner = Corners[Vertex];
+	OutRelative = Base + Quad.Centre + (2 * Corner.x - 1) * Quad.Right + (2 * Corner.y - 1) * Quad.Top;
+	OutUv = Quad.Uv + Corner * Quad.UvSize;
+	OutColor = float4((Quad.Color >> 16) & 0xff, (Quad.Color >> 8) & 0xff, Quad.Color & 0xff, Quad.Color >> 24) / 255.0;
+	OutPosition = mul(float4(OutRelative, 1), RelativeToClip);
+}
+
+Texture2D MainTex;
+SamplerState MainTexSampler;
+float4 Tint;
+/** Picture pixel to depth pixel: scale and offset; the depth view's last pixel. */
+float4 ToDepth;
+int2 LastDepth;
+/** The sea's centre relative to the camera, and the camera's distance to it squared less the radius squared (0: no sea). */
+float4 Ocean;
+/** Soft edges, per cm; 0: none. */
+float InvFade;
+/** One layer covers as much as this many. */
+float Density;
+
+void MainPS(
+	float3 Relative : TEXCOORD0,
+	float2 Uv : TEXCOORD1,
+	nointerpolation float4 Color : COLOR0,
+	float4 Position : SV_POSITION,
+	out float4 OutColor : SV_Target0)
+{
+	const int2 At = min(int2(Position.xy * ToDepth.xy + ToDepth.zw), LastDepth);
+	// ZTest LEqual, with Unreal's reversed depth
+	const float Scene = SceneTexturesStruct.SceneDepthTexture.Load(int3(At, 0)).r;
+	clip(Position.z - Scene);
+	// how far behind the layer the scene is, along the view axis: depth is near / distance
+	float Gap = Position.w * (Position.z / max(Scene, 1e-12) - 1);
+	if (Ocean.w > 0)
+	{
+		// where the ray enters the sphere, in the form that keeps its digits when the camera is close above the sea
+		const float Distance = length(Relative);
+		const float Along = dot(Relative / Distance, Ocean.xyz);
+		const float Square = Along * Along - Ocean.w;
+		const float Behind = Along > 0 && Square > 0 ? Ocean.w / (Along + sqrt(Square)) - Distance : 1e9;
+		clip(Behind);
+		Gap = min(Gap, Behind);
+	}
+#if KSP_SOFT
+	// Additive (Soft)
+	const float4 Texel = MainTex.Sample(MainTexSampler, Uv) * Color;
+	OutColor = saturate(float4(Texel.rgb * Texel.a * Tint.rgb, 1));
+#else
+	// Additive, Alpha Blended
+	OutColor = saturate(2 * Color * Tint * MainTex.Sample(MainTexSampler, Uv));
+	if (InvFade > 0)
+	{
+		OutColor.a *= saturate(Gap * InvFade);
+	}
+	if (Density != 1)
+	{
+		OutColor.a = 1 - pow(1 - OutColor.a, Density);
+	}
+#endif
+}
+
+// ---- a target that does not hold display values (a linear or sRGB typed render target) is drawn on by way of one that does
+
+Texture2D Picture;
+int2 PictureOffset;
+
+void ConvertPS(float4 Position : SV_POSITION, out float4 OutColor : SV_Target0)
+{
+	const float4 In = Picture.Load(int3(int2(Position.xy) + PictureOffset, 0));
+#if KSP_TO_DISPLAY
+	OutColor = float4(LinearToSrgb(saturate(In.rgb)), In.a);
+#else
+	OutColor = float4(sRGBToLinear(In.rgb), In.a);
+#endif
+}

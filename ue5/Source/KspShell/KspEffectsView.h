@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "KspFx.h"
+#include "KspFxRender.h"
 #include "KspShuriken.h"
 #include "Math/RandomStream.h"
 #include "UObject/Object.h"
@@ -11,10 +12,7 @@
 class UAudioComponent;
 class UKspPartAssets;
 class UPointLightComponent;
-class UMaterialInstanceDynamic;
-class UMaterialInterface;
 class UTexture2D;
-class UProceduralMeshComponent;
 class USceneComponent;
 class USoundAttenuation;
 class USoundWaveProcedural;
@@ -66,9 +64,6 @@ struct FKspPlume
 	int32 Frames = 0;
 	TArray<FKspParticle> Particles;
 	FRandomStream Random;
-	/** Quads of the mesh section as it was last created. */
-	int32 MeshQuads = 0;
-	TWeakObjectPtr<UProceduralMeshComponent> Mesh;
 };
 
 /** One audio source of core's view and its component. */
@@ -113,9 +108,8 @@ struct FKspLegacySystem
 	/** Light.intensity and Light.enabled as last applied. */
 	float LightIntensity = 0.0f;
 	bool bLightOn = false;
-	int32 MeshQuads = 0;
-	TWeakObjectPtr<UProceduralMeshComponent> Mesh;
-	TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+	/** The material's _TintColor: the prefab's, or what SmokeTrailControl writes. */
+	FLinearColor Tint = FLinearColor(0.5f, 0.5f, 0.5f, 0.5f);
 	TWeakObjectPtr<UPointLightComponent> Light;
 };
 
@@ -133,9 +127,14 @@ struct FKspEffectsFrame
 	/** The active vessel's centre of mass, body relative, and its frame-change serial. */
 	FVector VesselCom = FVector::ZeroVector;
 	uint32 FrameChangeSerial = 0;
+	/** The sea of the body below, world, UE cm. Radius 0: none is drawn. */
+	FVector OceanCentre = FVector::ZeroVector;
+	double OceanRadius = 0.0;
+	/** 1: the craft is in the sun, 0: in the planet's shadow (UKspSkyView::SunFactor). */
+	float SunFactor = 1.0f;
 };
 
-/** Milliseconds of the last frame and in total: the older effects' simulation and mesh building (WP-UE-16d). */
+/** Milliseconds of the last frame and in total: the older effects' simulation, building their billboards (WP-UE-16d), and the plumes of WP-UE-16b. */
 struct FKspEffectsCost
 {
 	double SimulateMs = 0.0, DrawMs = 0.0, PlumeMs = 0.0;
@@ -179,6 +178,10 @@ public:
 	const TMap<uint64, FKspLegacySystem>& PrefabSystems() const { return PrefabMap; }
 	const FKspParticleLibrary* GetLibrary() const { return Library.Get(); }
 	const FKspEffectsCost& GetCost() const { return Cost; }
+	/** What KspFxRender draws of the last frame. */
+	const FKspFxDrawList* GetDrawList() const { return List.Get(); }
+	/** Gives the last frame's billboards to the renderer again: after a change of ksp.Effects with the simulation standing still. */
+	void Resubmit();
 	/** The folder with fx/particles.json (ue5/GameAssets). Empty: ProjectDir/GameAssets. */
 	FString AssetDir;
 	/** Distinct assets that were asked for and are not there. */
@@ -194,13 +197,17 @@ private:
 	AActor* GetHost(UWorld* World);
 	void Spawn(FKspPlume& Plume, const FKspEffectsFrame& Frame);
 	void Simulate(FKspPlume& Plume, const FKspEffectsFrame& Frame, const FVector& FrameVelocity, const FVector& PartVelocity);
-	void Build(UWorld* World, FKspPlume& Plume, const FKspEffectsFrame& Frame, UKspPartAssets& Assets);
+	/** The billboards of a plume (KspEffectsDraw.cpp). */
+	void DrawPlume(const FKspPlume& Plume, const FKspEffectsFrame& Frame, UKspPartAssets& Assets);
 	void UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame, FKspNodeFinder FindNode);
 	bool LoadLibrary();
 	void RunSystem(FKspLegacySystem& System, const FKspEffectsFrame& Frame, const FKspFxFrame& Fx, const FVector& PartVelocity);
-	void DrawSystem(UWorld* World, FKspLegacySystem& System, const FKspEffectsFrame& Frame);
-	void DrawLight(UWorld* World, FKspLegacySystem& System);
+	void DrawSystem(const FKspLegacySystem& System, const FKspEffectsFrame& Frame);
+	void DrawLight(UWorld* World, FKspLegacySystem& System, float SunFactor);
 	void Destroy(FKspLegacySystem& System);
+	/** Closes the batch of the quads added since First: its bounds, texture and blend. */
+	void AddBatch(int32 First, const FVector& Base, UTexture2D* Texture, const FString& Shader, const FLinearColor& Tint, int32 Queue, float InvFade);
+	void Submit(UWorld* World, const FKspEffectsFrame& Frame);
 	UAudioComponent* MakeAudio(UWorld* World, USoundWaveProcedural*& OutWave, const FKspClip& Clip, bool bLoop, float SpatialBlend);
 
 	TMap<uint64, FKspPlume> PlumeMap;
@@ -224,12 +231,14 @@ private:
 	FVector LastCom = FVector::ZeroVector;
 	uint32 LastSerial = 0;
 	bool bHasLastCom = false;
+	/** This frame's billboards; handed to the render thread when it is complete and not changed after that. */
+	TSharedPtr<FKspFxDrawList, ESPMode::ThreadSafe> List;
+	TSharedPtr<FKspFxViewExtension, ESPMode::ThreadSafe> Renderer;
+	/** Null for a texture without data. */
+	TMap<TObjectKey<UTexture2D>, TSharedPtr<const FKspFxTexture, ESPMode::ThreadSafe>> TextureViews;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> Host;
-
-	UPROPERTY(Transient)
-	TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Materials;
 
 	/** The particle textures of the extraction, by file. */
 	UPROPERTY(Transient)

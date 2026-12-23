@@ -482,6 +482,17 @@ namespace
 			return false;
 		}
 		Out.Shader = Text(Root, TEXT("shader"));
+		int32 Queue = -1;   // -1: the shader's
+		if (Root->TryGetNumberField(TEXT("customRenderQueue"), Queue) && Queue >= 0)
+		{
+			Out.Queue = Queue;
+		}
+		double Fade = 0.0;
+		const FObject Floats = Child(Root, TEXT("floats"));
+		if (Floats && Floats->TryGetNumberField(TEXT("_InvFade"), Fade))
+		{
+			Out.InvFade = float(Fade);
+		}
 		const FObject Colors = Child(Root, TEXT("colors"));
 		auto Read = [&Colors](const TCHAR* Name, FLinearColor& Value)
 		{
