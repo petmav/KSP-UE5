@@ -138,8 +138,7 @@ int main(int argc, char** argv) {
     look("two seconds later");
     CHECK((eva.flags & (KSPCORE_EVA_ON_LADDER | KSPCORE_EVA_LADDER_IN_REACH)) == 0);
 
-    kspcore_sim_destroy(sim);
-    kspcore_game_shutdown();
+    kspcore_game_shutdown(); /* as capi_eva.c: the sim lives to the end (destroying it with a kerbal outside is WP-FIX-16's capi.lifetime) */
     printf("OK\n");
     return 0;
 }
