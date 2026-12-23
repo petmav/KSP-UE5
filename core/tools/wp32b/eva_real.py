@@ -3,7 +3,8 @@
 
 The kerbals' prefab data is what extract_eva_kerbals.py wrote (never committed; <extraction root>/eva/kerbals.json). The pod's model is the
 game's when --game is a real game folder. The repository's GameData mirror has empty .mu files: then the run is on a copy of the mirror (in
---work) that has the stand-in tests/data/wp32b/short_pod.mu in the place of the pod's model, so the core reads it the way it reads the real one.
+--work) that has a stand-in of tests/data/wp32b in the place of the pod's model, so the core reads it the way it reads the real one: short_pod.mu,
+whose ladder is too short to measure a speed on, and pod.mu with a 24 m ladder for the section "ladder" (the section "ship" on that pod).
 
   python -I core/tools/wp32b/extract_eva_kerbals.py --game <KSP folder> --out ue5/GameAssets
   python -I core/tools/wp32b/eva_real.py --exe core/build/RelWithDebInfo/tests/capi_eva.exe --game <KSP folder> --extraction-root ue5/GameAssets
@@ -34,7 +35,7 @@ def main():
     ap.add_argument("--extraction-root", required=True, help="has eva/kerbals.json")
     ap.add_argument("--craft", default=os.path.join(CORE, "..", "harness", "inputs", "Ships", "VAB", "Kerbal X.craft"))
     ap.add_argument("--work", default=None, help="for the save files (default: next to the exe)")
-    ap.add_argument("--sections", default="ship,ground,orbit")
+    ap.add_argument("--sections", default=None, help="of ship, ground, orbit and, on a stand-in pod only, ladder (default: all)")
     a = ap.parse_args()
     a.exe, a.game, a.extraction_root = os.path.abspath(a.exe), os.path.abspath(a.game), os.path.abspath(a.extraction_root)
     kerbals = os.path.join(a.extraction_root, "eva", "kerbals.json")
@@ -52,11 +53,15 @@ def main():
     if not real_pod:
         shutil.copytree(a.game, os.path.join(work, "game"), dirs_exist_ok=True)
         a.game = os.path.join(work, "game")
-        shutil.copyfile(os.path.join(CORE, "tests", "data", "wp32b", "short_pod.mu"), os.path.join(a.game, POD))
     expected = reference.kerbal_values(kerbals)
     print("kerbals: %s, pod: %s" % ("stand-ins" if expected["synthetic"] == "1" else "the game's", "the game's" if real_pod else "a stand-in"))
     failed = []
-    for section in a.sections.split(","):
+    for section in (a.sections or ("ship,ground,orbit" if real_pod else "ship,ground,orbit,ladder")).split(","):
+        if section == "ladder" and real_pod:
+            ap.error("the section ladder needs a stand-in pod")
+        if not real_pod:
+            stand_in = "pod.mu" if section == "ladder" else "short_pod.mu"
+            shutil.copyfile(os.path.join(CORE, "tests", "data", "wp32b", stand_in), os.path.join(a.game, POD))
         saves = os.path.join(work, section, "ksp", "saves")
         os.makedirs(saves, exist_ok=True)
         values = os.path.join(work, section, "expected.txt")
@@ -64,7 +69,7 @@ def main():
             f.writelines("%s %s\n" % kv for kv in expected.items())
         print("== %s" % section, flush=True)
         env = dict(os.environ, KSP_GAMEDATA_ROOT=a.game)
-        r = subprocess.run([a.exe, a.game, os.path.join(CORE, "data"), os.path.join(CORE, "tests", "data"), saves, os.path.normpath(a.craft), a.extraction_root, values, section], env=env)
+        r = subprocess.run([a.exe, a.game, os.path.join(CORE, "data"), os.path.join(CORE, "tests", "data"), saves, os.path.normpath(a.craft), a.extraction_root, values, "ship" if section == "ladder" else section], env=env)
         print("== %s: %s" % (section, "passed" if r.returncode == 0 else "FAILED (%d)" % r.returncode), flush=True)
         if r.returncode != 0:
             failed.append(section)

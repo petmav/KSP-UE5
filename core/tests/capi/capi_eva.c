@@ -933,6 +933,7 @@ static void climb_a_bit(void) {
     trace(blocked ? "stands" : "down"); /* blocked: its feet are on something */
     printf("  %.3f m down\n", a - reached);
     if (steady > 5) CHECK_NEAR((b - last) / ((steady - 1) * DT), EVA_REF_LADDER_DOWN, 1e-3);
+    else printf("  ladder speed not checked: the ladder is too short\n");
     CHECK(blocked || in_state("Ladder (End Reached)"));
     for (n = 0; n < 1500; ++n) {
         hold2(KEY_W, 0, 1, n == 0);
