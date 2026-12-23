@@ -16,6 +16,7 @@
 #include "ksp/parts/available_part.hpp"
 #include "ksp/util/ksp_util.hpp"
 #include "ksp/resources/part_resource_library.hpp"
+#include "ksp/save/save_environment.hpp"
 
 namespace ksp {
 
@@ -171,10 +172,10 @@ std::string PartModule::GetStagingDisableText() {
     return Localizer::Format("#autoLOC_232342");
 }
 
-// PartModule.cs:1206 (the C# id is a random Guid hash; a counter keeps kspcore deterministic and still unique)
+// PartModule.cs:1206 Guid.NewGuid().GetHashCode() (WP-FIX-11: from the save environment's source; a counter repeated in every process,
+// next to the ids a save brought along). The C# also redraws on a sibling module's id (2^-32): this class does not know its part.
 uint32_t PartModule::GetPersistentId() {
-    static uint32_t counter = 0;
-    while (persistentId_ == 0) persistentId_ = 0x9E3779B1u * (++counter);
+    while (persistentId_ == 0) persistentId_ = static_cast<uint32_t>(SaveEnvironment::Current().NewGuidHashCode());
     return persistentId_;
 }
 uint32_t PartModule::NewPersistentId() {

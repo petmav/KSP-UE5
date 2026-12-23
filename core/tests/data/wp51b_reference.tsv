@@ -1,0 +1,2602 @@
+#autoLOC_190902	00	An error occured trying to delete the save directory <<1>: 0
+#autoLOC_190902	11	An error occured trying to delete the save directory <<1>: 1
+#autoLOC_190902	22	An error occured trying to delete the save directory <<1>: 2
+#autoLOC_190902	1212	An error occured trying to delete the save directory <<1>: 12
+#autoLOC_190902	1313	An error occured trying to delete the save directory <<1>: 13
+#autoLOC_190902	1,2341,234	An error occured trying to delete the save directory <<1>: 1,234
+#autoLOC_190902	0.0000.000	An error occured trying to delete the save directory <<1>: 0.000
+#autoLOC_190902		An error occured trying to delete the save directory <<1>: 
+#autoLOC_190902	Jebediah^MJebediah^M	An error occured trying to delete the save directory <<1>: Jebediah
+#autoLOC_190902	Valentina^FValentina^F	An error occured trying to delete the save directory <<1>: Valentina
+#autoLOC_190902	The Mun^NThe Mun^N	An error occured trying to delete the save directory <<1>: The Mun
+#autoLOC_190902	^m^m	An error occured trying to delete the save directory <<1>: 
+#autoLOC_190902	^f^f	An error occured trying to delete the save directory <<1>: 
+#autoLOC_190902	^p^p	An error occured trying to delete the save directory <<1>: 
+#autoLOC_190902	pilotpilot	An error occured trying to delete the save directory <<1>: pilot
+#autoLOC_190902	engineerengineer	An error occured trying to delete the save directory <<1>: engineer
+#autoLOC_190902	OrbitOrbit	An error occured trying to delete the save directory <<1>: Orbit
+#autoLOC_190902	sword^nsword^n	An error occured trying to delete the save directory <<1>: sword
+#autoLOC_190902	Jebediah^M2	An error occured trying to delete the save directory <<1>: 2
+#autoLOC_190902	1^f	An error occured trying to delete the save directory <<1>: 
+#autoLOC_190902	3^p	An error occured trying to delete the save directory <<1>: 
+#autoLOC_190902	Bob^Mexperience	An error occured trying to delete the save directory <<1>: experience
+#autoLOC_190902	4Kerbin^N	An error occured trying to delete the save directory <<1>: Kerbin
+#autoLOC_270248	00	0's 0, Launch Site
+#autoLOC_270248	11	1's 1, Launch Site
+#autoLOC_270248	22	2's 2, Launch Site
+#autoLOC_270248	1212	12's 12, Launch Site
+#autoLOC_270248	1313	13's 13, Launch Site
+#autoLOC_270248	1,2341,234	1,234's 1,234, Launch Site
+#autoLOC_270248	0.0000.000	0.000's 0.000, Launch Site
+#autoLOC_270248		's , Launch Site
+#autoLOC_270248	Jebediah^MJebediah^M	Jebediah's Jebediah, Launch Site
+#autoLOC_270248	Valentina^FValentina^F	Valentina's Valentina, Launch Site
+#autoLOC_270248	The Mun^NThe Mun^N	The Mun's The Mun, Launch Site
+#autoLOC_270248	^m^m	's , Launch Site
+#autoLOC_270248	^f^f	's , Launch Site
+#autoLOC_270248	^p^p	's , Launch Site
+#autoLOC_270248	pilotpilot	pilot's pilot, Launch Site
+#autoLOC_270248	engineerengineer	engineer's engineer, Launch Site
+#autoLOC_270248	OrbitOrbit	Orbit's Orbit, Launch Site
+#autoLOC_270248	sword^nsword^n	sword's sword, Launch Site
+#autoLOC_270248	Jebediah^M2	Jebediah's 2, Launch Site
+#autoLOC_270248	1^f	1's , Launch Site
+#autoLOC_270248	3^p	3's , Launch Site
+#autoLOC_270248	Bob^Mexperience	Bob's experience, Launch Site
+#autoLOC_270248	4Kerbin^N	4's Kerbin, Launch Site
+#autoLOC_270249	00	0's 0, Flying
+#autoLOC_270249	11	1's 1, Flying
+#autoLOC_270249	22	2's 2, Flying
+#autoLOC_270249	1212	12's 12, Flying
+#autoLOC_270249	1313	13's 13, Flying
+#autoLOC_270249	1,2341,234	1,234's 1,234, Flying
+#autoLOC_270249	0.0000.000	0.000's 0.000, Flying
+#autoLOC_270249		's , Flying
+#autoLOC_270249	Jebediah^MJebediah^M	Jebediah's Jebediah, Flying
+#autoLOC_270249	Valentina^FValentina^F	Valentina's Valentina, Flying
+#autoLOC_270249	The Mun^NThe Mun^N	The Mun's The Mun, Flying
+#autoLOC_270249	^m^m	's , Flying
+#autoLOC_270249	^f^f	's , Flying
+#autoLOC_270249	^p^p	's , Flying
+#autoLOC_270249	pilotpilot	pilot's pilot, Flying
+#autoLOC_270249	engineerengineer	engineer's engineer, Flying
+#autoLOC_270249	OrbitOrbit	Orbit's Orbit, Flying
+#autoLOC_270249	sword^nsword^n	sword's sword, Flying
+#autoLOC_270249	Jebediah^M2	Jebediah's 2, Flying
+#autoLOC_270249	1^f	1's , Flying
+#autoLOC_270249	3^p	3's , Flying
+#autoLOC_270249	Bob^Mexperience	Bob's experience, Flying
+#autoLOC_270249	4Kerbin^N	4's Kerbin, Flying
+#autoLOC_270250	00	0's 0, Landed
+#autoLOC_270250	11	1's 1, Landed
+#autoLOC_270250	22	2's 2, Landed
+#autoLOC_270250	1212	12's 12, Landed
+#autoLOC_270250	1313	13's 13, Landed
+#autoLOC_270250	1,2341,234	1,234's 1,234, Landed
+#autoLOC_270250	0.0000.000	0.000's 0.000, Landed
+#autoLOC_270250		's , Landed
+#autoLOC_270250	Jebediah^MJebediah^M	Jebediah's Jebediah, Landed
+#autoLOC_270250	Valentina^FValentina^F	Valentina's Valentina, Landed
+#autoLOC_270250	The Mun^NThe Mun^N	The Mun's The Mun, Landed
+#autoLOC_270250	^m^m	's , Landed
+#autoLOC_270250	^f^f	's , Landed
+#autoLOC_270250	^p^p	's , Landed
+#autoLOC_270250	pilotpilot	pilot's pilot, Landed
+#autoLOC_270250	engineerengineer	engineer's engineer, Landed
+#autoLOC_270250	OrbitOrbit	Orbit's Orbit, Landed
+#autoLOC_270250	sword^nsword^n	sword's sword, Landed
+#autoLOC_270250	Jebediah^M2	Jebediah's 2, Landed
+#autoLOC_270250	1^f	1's , Landed
+#autoLOC_270250	3^p	3's , Landed
+#autoLOC_270250	Bob^Mexperience	Bob's experience, Landed
+#autoLOC_270250	4Kerbin^N	4's Kerbin, Landed
+#autoLOC_270251	00	0's 0, Orbit
+#autoLOC_270251	11	1's 1, Orbit
+#autoLOC_270251	22	2's 2, Orbit
+#autoLOC_270251	1212	12's 12, Orbit
+#autoLOC_270251	1313	13's 13, Orbit
+#autoLOC_270251	1,2341,234	1,234's 1,234, Orbit
+#autoLOC_270251	0.0000.000	0.000's 0.000, Orbit
+#autoLOC_270251		's , Orbit
+#autoLOC_270251	Jebediah^MJebediah^M	Jebediah's Jebediah, Orbit
+#autoLOC_270251	Valentina^FValentina^F	Valentina's Valentina, Orbit
+#autoLOC_270251	The Mun^NThe Mun^N	The Mun's The Mun, Orbit
+#autoLOC_270251	^m^m	's , Orbit
+#autoLOC_270251	^f^f	's , Orbit
+#autoLOC_270251	^p^p	's , Orbit
+#autoLOC_270251	pilotpilot	pilot's pilot, Orbit
+#autoLOC_270251	engineerengineer	engineer's engineer, Orbit
+#autoLOC_270251	OrbitOrbit	Orbit's Orbit, Orbit
+#autoLOC_270251	sword^nsword^n	sword's sword, Orbit
+#autoLOC_270251	Jebediah^M2	Jebediah's 2, Orbit
+#autoLOC_270251	1^f	1's , Orbit
+#autoLOC_270251	3^p	3's , Orbit
+#autoLOC_270251	Bob^Mexperience	Bob's experience, Orbit
+#autoLOC_270251	4Kerbin^N	4's Kerbin, Orbit
+#autoLOC_270252	00	0's 0, Splashed down
+#autoLOC_270252	11	1's 1, Splashed down
+#autoLOC_270252	22	2's 2, Splashed down
+#autoLOC_270252	1212	12's 12, Splashed down
+#autoLOC_270252	1313	13's 13, Splashed down
+#autoLOC_270252	1,2341,234	1,234's 1,234, Splashed down
+#autoLOC_270252	0.0000.000	0.000's 0.000, Splashed down
+#autoLOC_270252		's , Splashed down
+#autoLOC_270252	Jebediah^MJebediah^M	Jebediah's Jebediah, Splashed down
+#autoLOC_270252	Valentina^FValentina^F	Valentina's Valentina, Splashed down
+#autoLOC_270252	The Mun^NThe Mun^N	The Mun's The Mun, Splashed down
+#autoLOC_270252	^m^m	's , Splashed down
+#autoLOC_270252	^f^f	's , Splashed down
+#autoLOC_270252	^p^p	's , Splashed down
+#autoLOC_270252	pilotpilot	pilot's pilot, Splashed down
+#autoLOC_270252	engineerengineer	engineer's engineer, Splashed down
+#autoLOC_270252	OrbitOrbit	Orbit's Orbit, Splashed down
+#autoLOC_270252	sword^nsword^n	sword's sword, Splashed down
+#autoLOC_270252	Jebediah^M2	Jebediah's 2, Splashed down
+#autoLOC_270252	1^f	1's , Splashed down
+#autoLOC_270252	3^p	3's , Splashed down
+#autoLOC_270252	Bob^Mexperience	Bob's experience, Splashed down
+#autoLOC_270252	4Kerbin^N	4's Kerbin, Splashed down
+#autoLOC_270253	00	0's 0, Sub-orbital trajectory
+#autoLOC_270253	11	1's 1, Sub-orbital trajectory
+#autoLOC_270253	22	2's 2, Sub-orbital trajectory
+#autoLOC_270253	1212	12's 12, Sub-orbital trajectory
+#autoLOC_270253	1313	13's 13, Sub-orbital trajectory
+#autoLOC_270253	1,2341,234	1,234's 1,234, Sub-orbital trajectory
+#autoLOC_270253	0.0000.000	0.000's 0.000, Sub-orbital trajectory
+#autoLOC_270253		's , Sub-orbital trajectory
+#autoLOC_270253	Jebediah^MJebediah^M	Jebediah's Jebediah, Sub-orbital trajectory
+#autoLOC_270253	Valentina^FValentina^F	Valentina's Valentina, Sub-orbital trajectory
+#autoLOC_270253	The Mun^NThe Mun^N	The Mun's The Mun, Sub-orbital trajectory
+#autoLOC_270253	^m^m	's , Sub-orbital trajectory
+#autoLOC_270253	^f^f	's , Sub-orbital trajectory
+#autoLOC_270253	^p^p	's , Sub-orbital trajectory
+#autoLOC_270253	pilotpilot	pilot's pilot, Sub-orbital trajectory
+#autoLOC_270253	engineerengineer	engineer's engineer, Sub-orbital trajectory
+#autoLOC_270253	OrbitOrbit	Orbit's Orbit, Sub-orbital trajectory
+#autoLOC_270253	sword^nsword^n	sword's sword, Sub-orbital trajectory
+#autoLOC_270253	Jebediah^M2	Jebediah's 2, Sub-orbital trajectory
+#autoLOC_270253	1^f	1's , Sub-orbital trajectory
+#autoLOC_270253	3^p	3's , Sub-orbital trajectory
+#autoLOC_270253	Bob^Mexperience	Bob's experience, Sub-orbital trajectory
+#autoLOC_270253	4Kerbin^N	4's Kerbin, Sub-orbital trajectory
+#autoLOC_270254	00	0's 0, Escape trajectory
+#autoLOC_270254	11	1's 1, Escape trajectory
+#autoLOC_270254	22	2's 2, Escape trajectory
+#autoLOC_270254	1212	12's 12, Escape trajectory
+#autoLOC_270254	1313	13's 13, Escape trajectory
+#autoLOC_270254	1,2341,234	1,234's 1,234, Escape trajectory
+#autoLOC_270254	0.0000.000	0.000's 0.000, Escape trajectory
+#autoLOC_270254		's , Escape trajectory
+#autoLOC_270254	Jebediah^MJebediah^M	Jebediah's Jebediah, Escape trajectory
+#autoLOC_270254	Valentina^FValentina^F	Valentina's Valentina, Escape trajectory
+#autoLOC_270254	The Mun^NThe Mun^N	The Mun's The Mun, Escape trajectory
+#autoLOC_270254	^m^m	's , Escape trajectory
+#autoLOC_270254	^f^f	's , Escape trajectory
+#autoLOC_270254	^p^p	's , Escape trajectory
+#autoLOC_270254	pilotpilot	pilot's pilot, Escape trajectory
+#autoLOC_270254	engineerengineer	engineer's engineer, Escape trajectory
+#autoLOC_270254	OrbitOrbit	Orbit's Orbit, Escape trajectory
+#autoLOC_270254	sword^nsword^n	sword's sword, Escape trajectory
+#autoLOC_270254	Jebediah^M2	Jebediah's 2, Escape trajectory
+#autoLOC_270254	1^f	1's , Escape trajectory
+#autoLOC_270254	3^p	3's , Escape trajectory
+#autoLOC_270254	Bob^Mexperience	Bob's experience, Escape trajectory
+#autoLOC_270254	4Kerbin^N	4's Kerbin, Escape trajectory
+#autoLOC_272741	0	You have successfully visited zero celestial bodies with a single vessel!
+#autoLOC_272741	1	You have successfully visited one celestial bodies with a single vessel!
+#autoLOC_272741	2	You have successfully visited two celestial bodies with a single vessel!
+#autoLOC_272741	12	You have successfully visited twelve celestial bodies with a single vessel!
+#autoLOC_272741	13	You have successfully visited 13 celestial bodies with a single vessel!
+#autoLOC_272741	1,234	You have successfully visited 1,234 celestial bodies with a single vessel!
+#autoLOC_272741	0.000	You have successfully visited zero celestial bodies with a single vessel!
+#autoLOC_272741		You have successfully visited  celestial bodies with a single vessel!
+#autoLOC_272741	Jebediah^M	You have successfully visited Jebediah celestial bodies with a single vessel!
+#autoLOC_272741	Valentina^F	You have successfully visited Valentina celestial bodies with a single vessel!
+#autoLOC_272741	The Mun^N	You have successfully visited The Mun celestial bodies with a single vessel!
+#autoLOC_272741	^m	You have successfully visited  celestial bodies with a single vessel!
+#autoLOC_272741	^f	You have successfully visited  celestial bodies with a single vessel!
+#autoLOC_272741	^p	You have successfully visited  celestial bodies with a single vessel!
+#autoLOC_272741	pilot	You have successfully visited pilot celestial bodies with a single vessel!
+#autoLOC_272741	engineer	You have successfully visited engineer celestial bodies with a single vessel!
+#autoLOC_272741	Orbit	You have successfully visited Orbit celestial bodies with a single vessel!
+#autoLOC_272741	sword^n	You have successfully visited sword celestial bodies with a single vessel!
+#autoLOC_272741	3	You have successfully visited three celestial bodies with a single vessel!
+#autoLOC_272741	Bob^M	You have successfully visited Bob celestial bodies with a single vessel!
+#autoLOC_272741	4	You have successfully visited four celestial bodies with a single vessel!
+#autoLOC_278438	00	Build a new outpost for this agency that can support zero kerbals on the surface of 0.
+#autoLOC_278438	11	Build a new outpost for this agency that can support one kerbals on the surface of 1.
+#autoLOC_278438	22	Build a new outpost for this agency that can support two kerbals on the surface of 2.
+#autoLOC_278438	1212	Build a new outpost for this agency that can support twelve kerbals on the surface of 12.
+#autoLOC_278438	1313	Build a new outpost for this agency that can support 13 kerbals on the surface of 13.
+#autoLOC_278438	1,2341,234	Build a new outpost for this agency that can support 1,234 kerbals on the surface of 1,234.
+#autoLOC_278438	0.0000.000	Build a new outpost for this agency that can support zero kerbals on the surface of 0.000.
+#autoLOC_278438		Build a new outpost for this agency that can support  kerbals on the surface of .
+#autoLOC_278438	Jebediah^MJebediah^M	Build a new outpost for this agency that can support Jebediah kerbals on the surface of Jebediah.
+#autoLOC_278438	Valentina^FValentina^F	Build a new outpost for this agency that can support Valentina kerbals on the surface of Valentina.
+#autoLOC_278438	The Mun^NThe Mun^N	Build a new outpost for this agency that can support The Mun kerbals on the surface of The Mun.
+#autoLOC_278438	^m^m	Build a new outpost for this agency that can support  kerbals on the surface of .
+#autoLOC_278438	^f^f	Build a new outpost for this agency that can support  kerbals on the surface of .
+#autoLOC_278438	^p^p	Build a new outpost for this agency that can support  kerbals on the surface of .
+#autoLOC_278438	pilotpilot	Build a new outpost for this agency that can support pilot kerbals on the surface of pilot.
+#autoLOC_278438	engineerengineer	Build a new outpost for this agency that can support engineer kerbals on the surface of engineer.
+#autoLOC_278438	OrbitOrbit	Build a new outpost for this agency that can support Orbit kerbals on the surface of Orbit.
+#autoLOC_278438	sword^nsword^n	Build a new outpost for this agency that can support sword kerbals on the surface of sword.
+#autoLOC_278438	Jebediah^M2	Build a new outpost for this agency that can support Jebediah kerbals on the surface of 2.
+#autoLOC_278438	1^f	Build a new outpost for this agency that can support one kerbals on the surface of .
+#autoLOC_278438	3^p	Build a new outpost for this agency that can support three kerbals on the surface of .
+#autoLOC_278438	Bob^Mexperience	Build a new outpost for this agency that can support Bob kerbals on the surface of experience.
+#autoLOC_278438	4Kerbin^N	Build a new outpost for this agency that can support four kerbals on the surface of Kerbin.
+#autoLOC_282809	0	This asteroid has not been disturbed, and fits 0's requirements.
+#autoLOC_282809	1	This asteroid has not been disturbed, and fits 1's requirements.
+#autoLOC_282809	2	This asteroid has not been disturbed, and fits 2's requirements.
+#autoLOC_282809	12	This asteroid has not been disturbed, and fits 12's requirements.
+#autoLOC_282809	13	This asteroid has not been disturbed, and fits 13's requirements.
+#autoLOC_282809	1,234	This asteroid has not been disturbed, and fits 1,234's requirements.
+#autoLOC_282809	0.000	This asteroid has not been disturbed, and fits 0.000's requirements.
+#autoLOC_282809		This asteroid has not been disturbed, and fits 's requirements.
+#autoLOC_282809	Jebediah^M	This asteroid has not been disturbed, and fits Jebediah's requirements.
+#autoLOC_282809	Valentina^F	This asteroid has not been disturbed, and fits Valentina's requirements.
+#autoLOC_282809	The Mun^N	This asteroid has not been disturbed, and fits The Mun's requirements.
+#autoLOC_282809	^m	This asteroid has not been disturbed, and fits 's requirements.
+#autoLOC_282809	^f	This asteroid has not been disturbed, and fits 's requirements.
+#autoLOC_282809	^p	This asteroid has not been disturbed, and fits 's requirements.
+#autoLOC_282809	pilot	This asteroid has not been disturbed, and fits pilot's requirements.
+#autoLOC_282809	engineer	This asteroid has not been disturbed, and fits engineer's requirements.
+#autoLOC_282809	Orbit	This asteroid has not been disturbed, and fits Orbit's requirements.
+#autoLOC_282809	sword^n	This asteroid has not been disturbed, and fits sword's requirements.
+#autoLOC_282809	3	This asteroid has not been disturbed, and fits 3's requirements.
+#autoLOC_282809	Bob^M	This asteroid has not been disturbed, and fits Bob's requirements.
+#autoLOC_282809	4	This asteroid has not been disturbed, and fits 4's requirements.
+#autoLOC_282827	0	This asteroid has not been disturbed, and fits 0's requirements.
+#autoLOC_282827	1	This asteroid has not been disturbed, and fits 1's requirements.
+#autoLOC_282827	2	This asteroid has not been disturbed, and fits 2's requirements.
+#autoLOC_282827	12	This asteroid has not been disturbed, and fits 12's requirements.
+#autoLOC_282827	13	This asteroid has not been disturbed, and fits 13's requirements.
+#autoLOC_282827	1,234	This asteroid has not been disturbed, and fits 1,234's requirements.
+#autoLOC_282827	0.000	This asteroid has not been disturbed, and fits 0.000's requirements.
+#autoLOC_282827		This asteroid has not been disturbed, and fits 's requirements.
+#autoLOC_282827	Jebediah^M	This asteroid has not been disturbed, and fits Jebediah's requirements.
+#autoLOC_282827	Valentina^F	This asteroid has not been disturbed, and fits Valentina's requirements.
+#autoLOC_282827	The Mun^N	This asteroid has not been disturbed, and fits The Mun's requirements.
+#autoLOC_282827	^m	This asteroid has not been disturbed, and fits 's requirements.
+#autoLOC_282827	^f	This asteroid has not been disturbed, and fits 's requirements.
+#autoLOC_282827	^p	This asteroid has not been disturbed, and fits 's requirements.
+#autoLOC_282827	pilot	This asteroid has not been disturbed, and fits pilot's requirements.
+#autoLOC_282827	engineer	This asteroid has not been disturbed, and fits engineer's requirements.
+#autoLOC_282827	Orbit	This asteroid has not been disturbed, and fits Orbit's requirements.
+#autoLOC_282827	sword^n	This asteroid has not been disturbed, and fits sword's requirements.
+#autoLOC_282827	3	This asteroid has not been disturbed, and fits 3's requirements.
+#autoLOC_282827	Bob^M	This asteroid has not been disturbed, and fits Bob's requirements.
+#autoLOC_282827	4	This asteroid has not been disturbed, and fits 4's requirements.
+#autoLOC_282944	0	Have a facility supporting at least zero kerbals
+#autoLOC_282944	1	Have a facility supporting at least one kerbals
+#autoLOC_282944	2	Have a facility supporting at least two kerbals
+#autoLOC_282944	12	Have a facility supporting at least twelve kerbals
+#autoLOC_282944	13	Have a facility supporting at least 13 kerbals
+#autoLOC_282944	1,234	Have a facility supporting at least 1,234 kerbals
+#autoLOC_282944	0.000	Have a facility supporting at least zero kerbals
+#autoLOC_282944		Have a facility supporting at least  kerbals
+#autoLOC_282944	Jebediah^M	Have a facility supporting at least Jebediah kerbals
+#autoLOC_282944	Valentina^F	Have a facility supporting at least Valentina kerbals
+#autoLOC_282944	The Mun^N	Have a facility supporting at least The Mun kerbals
+#autoLOC_282944	^m	Have a facility supporting at least  kerbals
+#autoLOC_282944	^f	Have a facility supporting at least  kerbals
+#autoLOC_282944	^p	Have a facility supporting at least  kerbals
+#autoLOC_282944	pilot	Have a facility supporting at least pilot kerbals
+#autoLOC_282944	engineer	Have a facility supporting at least engineer kerbals
+#autoLOC_282944	Orbit	Have a facility supporting at least Orbit kerbals
+#autoLOC_282944	sword^n	Have a facility supporting at least sword kerbals
+#autoLOC_282944	3	Have a facility supporting at least three kerbals
+#autoLOC_282944	Bob^M	Have a facility supporting at least Bob kerbals
+#autoLOC_282944	4	Have a facility supporting at least four kerbals
+#autoLOC_282960	00	0 currently supports zero kerbals.
+#autoLOC_282960	11	1 currently supports one kerbals.
+#autoLOC_282960	22	2 currently supports two kerbals.
+#autoLOC_282960	1212	12 currently supports twelve kerbals.
+#autoLOC_282960	1313	13 currently supports 13 kerbals.
+#autoLOC_282960	1,2341,234	1,234 currently supports 1,234 kerbals.
+#autoLOC_282960	0.0000.000	0.000 currently supports zero kerbals.
+#autoLOC_282960		 currently supports  kerbals.
+#autoLOC_282960	Jebediah^MJebediah^M	Jebediah currently supports Jebediah kerbals.
+#autoLOC_282960	Valentina^FValentina^F	Valentina currently supports Valentina kerbals.
+#autoLOC_282960	The Mun^NThe Mun^N	The Mun currently supports The Mun kerbals.
+#autoLOC_282960	^m^m	 currently supports  kerbals.
+#autoLOC_282960	^f^f	 currently supports  kerbals.
+#autoLOC_282960	^p^p	 currently supports  kerbals.
+#autoLOC_282960	pilotpilot	pilot currently supports pilot kerbals.
+#autoLOC_282960	engineerengineer	engineer currently supports engineer kerbals.
+#autoLOC_282960	OrbitOrbit	Orbit currently supports Orbit kerbals.
+#autoLOC_282960	sword^nsword^n	sword currently supports sword kerbals.
+#autoLOC_282960	Jebediah^M2	Jebediah currently supports two kerbals.
+#autoLOC_282960	1^f	1 currently supports  kerbals.
+#autoLOC_282960	3^p	3 currently supports  kerbals.
+#autoLOC_282960	Bob^Mexperience	Bob currently supports experience kerbals.
+#autoLOC_282960	4Kerbin^N	4 currently supports Kerbin kerbals.
+#autoLOC_283108	000	Have zero 0s on the 0
+#autoLOC_283108	111	Have one 1s on the 1
+#autoLOC_283108	222	Have two 2s on the 2
+#autoLOC_283108	121212	Have twelve 12s on the 12
+#autoLOC_283108	131313	Have 13 13s on the 13
+#autoLOC_283108	1,2341,2341,234	Have 1,234 1,234s on the 1,234
+#autoLOC_283108	0.0000.0000.000	Have zero 0.000s on the 0.000
+#autoLOC_283108		Have  s on the 
+#autoLOC_283108	Jebediah^MJebediah^MJebediah^M	Have Jebediah Jebediahs on the Jebediah
+#autoLOC_283108	Valentina^FValentina^FValentina^F	Have Valentina Valentinas on the Valentina
+#autoLOC_283108	The Mun^NThe Mun^NThe Mun^N	Have The Mun The Muns on the The Mun
+#autoLOC_283108	^m^m^m	Have  s on the 
+#autoLOC_283108	^f^f^f	Have  s on the 
+#autoLOC_283108	^p^p^p	Have  s on the 
+#autoLOC_283108	pilotpilotpilot	Have pilot pilots on the pilot
+#autoLOC_283108	engineerengineerengineer	Have engineer engineers on the engineer
+#autoLOC_283108	OrbitOrbitOrbit	Have Orbit Orbits on the Orbit
+#autoLOC_283108	sword^nsword^nsword^n	Have sword swords on the sword
+#autoLOC_283108	Jebediah^M2^m	Have Jebediah 2s on the 
+#autoLOC_283108	1^f0	Have one s on the 0
+#autoLOC_283108	3^p1	Have three s on the 1
+#autoLOC_283108	Bob^Mexperience	Have Bob experiences on the 
+#autoLOC_283108	4Kerbin^Norbit	Have four Kerbins on the orbit
+#autoLOC_283124	000	0 currently has zero 0s.
+#autoLOC_283124	111	1 currently has one 1s.
+#autoLOC_283124	222	2 currently has two 2s.
+#autoLOC_283124	121212	12 currently has twelve 12s.
+#autoLOC_283124	131313	13 currently has 13 13s.
+#autoLOC_283124	1,2341,2341,234	1,234 currently has 1,234 1,234s.
+#autoLOC_283124	0.0000.0000.000	0.000 currently has zero 0.000s.
+#autoLOC_283124		 currently has  s.
+#autoLOC_283124	Jebediah^MJebediah^MJebediah^M	Jebediah currently has Jebediah Jebediahs.
+#autoLOC_283124	Valentina^FValentina^FValentina^F	Valentina currently has Valentina Valentinas.
+#autoLOC_283124	The Mun^NThe Mun^NThe Mun^N	The Mun currently has The Mun The Muns.
+#autoLOC_283124	^m^m^m	 currently has  s.
+#autoLOC_283124	^f^f^f	 currently has  s.
+#autoLOC_283124	^p^p^p	 currently has  s.
+#autoLOC_283124	pilotpilotpilot	pilot currently has pilot pilots.
+#autoLOC_283124	engineerengineerengineer	engineer currently has engineer engineers.
+#autoLOC_283124	OrbitOrbitOrbit	Orbit currently has Orbit Orbits.
+#autoLOC_283124	sword^nsword^nsword^n	sword currently has sword swords.
+#autoLOC_283124	Jebediah^M2^m	Jebediah currently has two s.
+#autoLOC_283124	1^f0	1 currently has  0s.
+#autoLOC_283124	3^p1	3 currently has  1s.
+#autoLOC_283124	Bob^Mexperience	Bob currently has experience s.
+#autoLOC_283124	4Kerbin^Norbit	4 currently has Kerbin orbits.
+#autoLOC_283467	0	0's Travel Itinerary
+#autoLOC_283467	1	1's Travel Itinerary
+#autoLOC_283467	2	2's Travel Itinerary
+#autoLOC_283467	12	12's Travel Itinerary
+#autoLOC_283467	13	13's Travel Itinerary
+#autoLOC_283467	1,234	1,234's Travel Itinerary
+#autoLOC_283467	0.000	0.000's Travel Itinerary
+#autoLOC_283467		's Travel Itinerary
+#autoLOC_283467	Jebediah^M	Jebediah's Travel Itinerary
+#autoLOC_283467	Valentina^F	Valentina's Travel Itinerary
+#autoLOC_283467	The Mun^N	The Mun's Travel Itinerary
+#autoLOC_283467	^m	's Travel Itinerary
+#autoLOC_283467	^f	's Travel Itinerary
+#autoLOC_283467	^p	's Travel Itinerary
+#autoLOC_283467	pilot	pilot's Travel Itinerary
+#autoLOC_283467	engineer	engineer's Travel Itinerary
+#autoLOC_283467	Orbit	Orbit's Travel Itinerary
+#autoLOC_283467	sword^n	sword's Travel Itinerary
+#autoLOC_283467	3	3's Travel Itinerary
+#autoLOC_283467	Bob^M	Bob's Travel Itinerary
+#autoLOC_283467	4	4's Travel Itinerary
+#autoLOC_285413	0	Maintain stability for zero seconds
+#autoLOC_285413	1	Maintain stability for one seconds
+#autoLOC_285413	2	Maintain stability for two seconds
+#autoLOC_285413	12	Maintain stability for twelve seconds
+#autoLOC_285413	13	Maintain stability for 13 seconds
+#autoLOC_285413	1,234	Maintain stability for 1,234 seconds
+#autoLOC_285413	0.000	Maintain stability for zero seconds
+#autoLOC_285413		Maintain stability for  seconds
+#autoLOC_285413	Jebediah^M	Maintain stability for Jebediah seconds
+#autoLOC_285413	Valentina^F	Maintain stability for Valentina seconds
+#autoLOC_285413	The Mun^N	Maintain stability for The Mun seconds
+#autoLOC_285413	^m	Maintain stability for  seconds
+#autoLOC_285413	^f	Maintain stability for  seconds
+#autoLOC_285413	^p	Maintain stability for  seconds
+#autoLOC_285413	pilot	Maintain stability for pilot seconds
+#autoLOC_285413	engineer	Maintain stability for engineer seconds
+#autoLOC_285413	Orbit	Maintain stability for Orbit seconds
+#autoLOC_285413	sword^n	Maintain stability for sword seconds
+#autoLOC_285413	3	Maintain stability for three seconds
+#autoLOC_285413	Bob^M	Maintain stability for Bob seconds
+#autoLOC_285413	4	Maintain stability for four seconds
+#autoLOC_445665	00	Lost [0]
+#autoLOC_445665	11	Lost [1 Missing]
+#autoLOC_445665	22	Lost [2]
+#autoLOC_445665	1212	Lost [12]
+#autoLOC_445665	1313	Lost [13]
+#autoLOC_445665	1,2341,234	Lost [1,234]
+#autoLOC_445665	0.0000.000	Lost [0.000]
+#autoLOC_445665		Lost []
+#autoLOC_445665	Jebediah^MJebediah^M	Lost [Jebediah Missing]
+#autoLOC_445665	Valentina^FValentina^F	Lost [Valentina Missing]
+#autoLOC_445665	The Mun^NThe Mun^N	Lost [The Mun Missing]
+#autoLOC_445665	^m^m	Lost [ Missing]
+#autoLOC_445665	^f^f	Lost [ Missing]
+#autoLOC_445665	^p^p	Lost []
+#autoLOC_445665	pilotpilot	Lost [pilot Missing]
+#autoLOC_445665	engineerengineer	Lost [engineer Missing]
+#autoLOC_445665	OrbitOrbit	Lost [Orbit Missing]
+#autoLOC_445665	sword^nsword^n	Lost [sword Missing]
+#autoLOC_445665	Jebediah^M2	Lost [Jebediah]
+#autoLOC_445665	1^f	Lost [1 Missing]
+#autoLOC_445665	3^p	Lost [3]
+#autoLOC_445665	Bob^Mexperience	Lost [Bob Missing]
+#autoLOC_445665	4Kerbin^N	Lost [4 Missing]
+#autoLOC_452442	00	0 part in 0 stage.
+#autoLOC_452442	11	1 part in 1 stage.
+#autoLOC_452442	22	2 parts in 2 stages.
+#autoLOC_452442	1212	12 parts in 12 stages.
+#autoLOC_452442	1313	13 parts in 13 stages.
+#autoLOC_452442	1,2341,234	1,234 parts in 1,234 stages.
+#autoLOC_452442	0.0000.000	0.000 part in 0.000 stage.
+#autoLOC_452442		 part in  stage.
+#autoLOC_452442	Jebediah^MJebediah^M	Jebediah part in Jebediah stage.
+#autoLOC_452442	Valentina^FValentina^F	Valentina part in Valentina stage.
+#autoLOC_452442	The Mun^NThe Mun^N	The Mun part in The Mun stage.
+#autoLOC_452442	^m^m	 part in  stage.
+#autoLOC_452442	^f^f	 part in  stage.
+#autoLOC_452442	^p^p	 parts in  stages.
+#autoLOC_452442	pilotpilot	pilot part in pilot stage.
+#autoLOC_452442	engineerengineer	engineer part in engineer stage.
+#autoLOC_452442	OrbitOrbit	Orbit part in Orbit stage.
+#autoLOC_452442	sword^nsword^n	sword part in sword stage.
+#autoLOC_452442	Jebediah^M2	Jebediah part in 2 stages.
+#autoLOC_452442	1^f	1 part in  stage.
+#autoLOC_452442	3^p	3 parts in  stages.
+#autoLOC_452442	Bob^Mexperience	Bob part in experience stage.
+#autoLOC_452442	4Kerbin^N	4 parts in Kerbin stage.
+#autoLOC_456374	0	\n<color=orange>Crossfeed toggles in Editor and Flight.
+#autoLOC_456374	1	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	2	\n<color=orange>Crossfeed toggles in Flight.
+#autoLOC_456374	12	\n<color=orange>Crossfeed toggles in Flight.
+#autoLOC_456374	13	\n<color=orange>Crossfeed toggles in Flight.
+#autoLOC_456374	1,234	\n<color=orange>Crossfeed toggles in Flight.
+#autoLOC_456374	0.000	\n<color=orange>Crossfeed toggles in Editor and Flight.
+#autoLOC_456374		\n<color=orange>Crossfeed toggles in Editor and Flight.
+#autoLOC_456374	Jebediah^M	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	Valentina^F	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	The Mun^N	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	^m	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	^f	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	^p	\n<color=orange>Crossfeed toggles in Flight.
+#autoLOC_456374	pilot	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	engineer	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	Orbit	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	sword^n	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	3	\n<color=orange>Crossfeed toggles in Flight.
+#autoLOC_456374	Bob^M	\n<color=orange>Crossfeed toggles in Editor.
+#autoLOC_456374	4	\n<color=orange>Crossfeed toggles in Flight.
+#autoLOC_456384	0	Default Off.</color>
+#autoLOC_456384	1	Default On.</color>
+#autoLOC_456384	2	Default Off.</color>
+#autoLOC_456384	12	Default Off.</color>
+#autoLOC_456384	13	Default Off.</color>
+#autoLOC_456384	1,234	Default Off.</color>
+#autoLOC_456384	0.000	Default Off.</color>
+#autoLOC_456384		Default Off.</color>
+#autoLOC_456384	Jebediah^M	Default On.</color>
+#autoLOC_456384	Valentina^F	Default On.</color>
+#autoLOC_456384	The Mun^N	Default On.</color>
+#autoLOC_456384	^m	Default On.</color>
+#autoLOC_456384	^f	Default On.</color>
+#autoLOC_456384	^p	Default Off.</color>
+#autoLOC_456384	pilot	Default On.</color>
+#autoLOC_456384	engineer	Default On.</color>
+#autoLOC_456384	Orbit	Default On.</color>
+#autoLOC_456384	sword^n	Default On.</color>
+#autoLOC_456384	3	Default Off.</color>
+#autoLOC_456384	Bob^M	Default On.</color>
+#autoLOC_456384	4	Default Off.</color>
+#autoLOC_468662	00	0 science reports found. Out of a total of 0.
+#autoLOC_468662	11	1 science report found. Out of a total of 1.
+#autoLOC_468662	22	2 science reports found. Out of a total of 2.
+#autoLOC_468662	1212	12 science reports found. Out of a total of 12.
+#autoLOC_468662	1313	13 science reports found. Out of a total of 13.
+#autoLOC_468662	1,2341,234	1,234 science reports found. Out of a total of 1,234.
+#autoLOC_468662	0.0000.000	0.000 science reports found. Out of a total of 0.000.
+#autoLOC_468662		 science reports found. Out of a total of .
+#autoLOC_468662	Jebediah^MJebediah^M	Jebediah science report found. Out of a total of Jebediah.
+#autoLOC_468662	Valentina^FValentina^F	Valentina science report found. Out of a total of Valentina.
+#autoLOC_468662	The Mun^NThe Mun^N	The Mun science report found. Out of a total of The Mun.
+#autoLOC_468662	^m^m	 science report found. Out of a total of .
+#autoLOC_468662	^f^f	 science report found. Out of a total of .
+#autoLOC_468662	^p^p	 science reports found. Out of a total of .
+#autoLOC_468662	pilotpilot	pilot science report found. Out of a total of pilot.
+#autoLOC_468662	engineerengineer	engineer science report found. Out of a total of engineer.
+#autoLOC_468662	OrbitOrbit	Orbit science report found. Out of a total of Orbit.
+#autoLOC_468662	sword^nsword^n	sword science report found. Out of a total of sword.
+#autoLOC_468662	Jebediah^M2	Jebediah science report found. Out of a total of 2.
+#autoLOC_468662	1^f	1 science report found. Out of a total of .
+#autoLOC_468662	3^p	3 science reports found. Out of a total of .
+#autoLOC_468662	Bob^Mexperience	Bob science report found. Out of a total of experience.
+#autoLOC_468662	4Kerbin^N	4 science reports found. Out of a total of Kerbin.
+#autoLOC_472324	0	Current Assignment: <b>None</b>
+#autoLOC_472324	1	Current Assignment: <b>1</b>
+#autoLOC_472324	2	Current Assignment: <b>2</b>
+#autoLOC_472324	12	Current Assignment: <b>12</b>
+#autoLOC_472324	13	Current Assignment: <b>13</b>
+#autoLOC_472324	1,234	Current Assignment: <b>1,234</b>
+#autoLOC_472324	0.000	Current Assignment: <b>None</b>
+#autoLOC_472324		Current Assignment: <b>None</b>
+#autoLOC_472324	Jebediah^M	Current Assignment: <b>Jebediah</b>
+#autoLOC_472324	Valentina^F	Current Assignment: <b>Valentina</b>
+#autoLOC_472324	The Mun^N	Current Assignment: <b>The Mun</b>
+#autoLOC_472324	^m	Current Assignment: <b></b>
+#autoLOC_472324	^f	Current Assignment: <b></b>
+#autoLOC_472324	^p	Current Assignment: <b></b>
+#autoLOC_472324	pilot	Current Assignment: <b>Pilot</b>
+#autoLOC_472324	engineer	Current Assignment: <b>Engineer</b>
+#autoLOC_472324	Orbit	Current Assignment: <b>Orbit</b>
+#autoLOC_472324	sword^n	Current Assignment: <b>Sword</b>
+#autoLOC_472324	3	Current Assignment: <b>3</b>
+#autoLOC_472324	Bob^M	Current Assignment: <b>Bob</b>
+#autoLOC_472324	4	Current Assignment: <b>4</b>
+#autoLOC_472329	0	Current Assignment: <b>None</b>
+#autoLOC_472329	1	Current Assignment: <b>1</b>
+#autoLOC_472329	2	Current Assignment: <b>2</b>
+#autoLOC_472329	12	Current Assignment: <b>12</b>
+#autoLOC_472329	13	Current Assignment: <b>13</b>
+#autoLOC_472329	1,234	Current Assignment: <b>1,234</b>
+#autoLOC_472329	0.000	Current Assignment: <b>None</b>
+#autoLOC_472329		Current Assignment: <b>None</b>
+#autoLOC_472329	Jebediah^M	Current Assignment: <b>Jebediah</b>
+#autoLOC_472329	Valentina^F	Current Assignment: <b>Valentina</b>
+#autoLOC_472329	The Mun^N	Current Assignment: <b>The Mun</b>
+#autoLOC_472329	^m	Current Assignment: <b></b>
+#autoLOC_472329	^f	Current Assignment: <b></b>
+#autoLOC_472329	^p	Current Assignment: <b></b>
+#autoLOC_472329	pilot	Current Assignment: <b>Pilot</b>
+#autoLOC_472329	engineer	Current Assignment: <b>Engineer</b>
+#autoLOC_472329	Orbit	Current Assignment: <b>Orbit</b>
+#autoLOC_472329	sword^n	Current Assignment: <b>Sword</b>
+#autoLOC_472329	3	Current Assignment: <b>3</b>
+#autoLOC_472329	Bob^M	Current Assignment: <b>Bob</b>
+#autoLOC_472329	4	Current Assignment: <b>4</b>
+#autoLOC_472341	0	Current Assignment: <b>None</b>
+#autoLOC_472341	1	Current Assignment: <b>1</b>
+#autoLOC_472341	2	Current Assignment: <b>2</b>
+#autoLOC_472341	12	Current Assignment: <b>12</b>
+#autoLOC_472341	13	Current Assignment: <b>13</b>
+#autoLOC_472341	1,234	Current Assignment: <b>1,234</b>
+#autoLOC_472341	0.000	Current Assignment: <b>None</b>
+#autoLOC_472341		Current Assignment: <b>None</b>
+#autoLOC_472341	Jebediah^M	Current Assignment: <b>Jebediah</b>
+#autoLOC_472341	Valentina^F	Current Assignment: <b>Valentina</b>
+#autoLOC_472341	The Mun^N	Current Assignment: <b>The Mun</b>
+#autoLOC_472341	^m	Current Assignment: <b></b>
+#autoLOC_472341	^f	Current Assignment: <b></b>
+#autoLOC_472341	^p	Current Assignment: <b></b>
+#autoLOC_472341	pilot	Current Assignment: <b>Pilot</b>
+#autoLOC_472341	engineer	Current Assignment: <b>Engineer</b>
+#autoLOC_472341	Orbit	Current Assignment: <b>Orbit</b>
+#autoLOC_472341	sword^n	Current Assignment: <b>Sword</b>
+#autoLOC_472341	3	Current Assignment: <b>3</b>
+#autoLOC_472341	Bob^M	Current Assignment: <b>Bob</b>
+#autoLOC_472341	4	Current Assignment: <b>4</b>
+#autoLOC_472347	0	Current Assignment: <b>None</b>
+#autoLOC_472347	1	Current Assignment: <b>1</b>
+#autoLOC_472347	2	Current Assignment: <b>2</b>
+#autoLOC_472347	12	Current Assignment: <b>12</b>
+#autoLOC_472347	13	Current Assignment: <b>13</b>
+#autoLOC_472347	1,234	Current Assignment: <b>1,234</b>
+#autoLOC_472347	0.000	Current Assignment: <b>None</b>
+#autoLOC_472347		Current Assignment: <b>None</b>
+#autoLOC_472347	Jebediah^M	Current Assignment: <b>Jebediah</b>
+#autoLOC_472347	Valentina^F	Current Assignment: <b>Valentina</b>
+#autoLOC_472347	The Mun^N	Current Assignment: <b>The Mun</b>
+#autoLOC_472347	^m	Current Assignment: <b></b>
+#autoLOC_472347	^f	Current Assignment: <b></b>
+#autoLOC_472347	^p	Current Assignment: <b></b>
+#autoLOC_472347	pilot	Current Assignment: <b>Pilot</b>
+#autoLOC_472347	engineer	Current Assignment: <b>Engineer</b>
+#autoLOC_472347	Orbit	Current Assignment: <b>Orbit</b>
+#autoLOC_472347	sword^n	Current Assignment: <b>Sword</b>
+#autoLOC_472347	3	Current Assignment: <b>3</b>
+#autoLOC_472347	Bob^M	Current Assignment: <b>Bob</b>
+#autoLOC_472347	4	Current Assignment: <b>4</b>
+#autoLOC_472391	0	Current Assignment: <b>None</b>
+#autoLOC_472391	1	Current Assignment: <b>1</b>
+#autoLOC_472391	2	Current Assignment: <b>2</b>
+#autoLOC_472391	12	Current Assignment: <b>12</b>
+#autoLOC_472391	13	Current Assignment: <b>13</b>
+#autoLOC_472391	1,234	Current Assignment: <b>1,234</b>
+#autoLOC_472391	0.000	Current Assignment: <b>None</b>
+#autoLOC_472391		Current Assignment: <b>None</b>
+#autoLOC_472391	Jebediah^M	Current Assignment: <b>Jebediah</b>
+#autoLOC_472391	Valentina^F	Current Assignment: <b>Valentina</b>
+#autoLOC_472391	The Mun^N	Current Assignment: <b>The Mun</b>
+#autoLOC_472391	^m	Current Assignment: <b></b>
+#autoLOC_472391	^f	Current Assignment: <b></b>
+#autoLOC_472391	^p	Current Assignment: <b></b>
+#autoLOC_472391	pilot	Current Assignment: <b>Pilot</b>
+#autoLOC_472391	engineer	Current Assignment: <b>Engineer</b>
+#autoLOC_472391	Orbit	Current Assignment: <b>Orbit</b>
+#autoLOC_472391	sword^n	Current Assignment: <b>Sword</b>
+#autoLOC_472391	3	Current Assignment: <b>3</b>
+#autoLOC_472391	Bob^M	Current Assignment: <b>Bob</b>
+#autoLOC_472391	4	Current Assignment: <b>4</b>
+#autoLOC_472396	0	Current Assignment: <b>None</b>
+#autoLOC_472396	1	Current Assignment: <b>1</b>
+#autoLOC_472396	2	Current Assignment: <b>2</b>
+#autoLOC_472396	12	Current Assignment: <b>12</b>
+#autoLOC_472396	13	Current Assignment: <b>13</b>
+#autoLOC_472396	1,234	Current Assignment: <b>1,234</b>
+#autoLOC_472396	0.000	Current Assignment: <b>None</b>
+#autoLOC_472396		Current Assignment: <b>None</b>
+#autoLOC_472396	Jebediah^M	Current Assignment: <b>Jebediah</b>
+#autoLOC_472396	Valentina^F	Current Assignment: <b>Valentina</b>
+#autoLOC_472396	The Mun^N	Current Assignment: <b>The Mun</b>
+#autoLOC_472396	^m	Current Assignment: <b></b>
+#autoLOC_472396	^f	Current Assignment: <b></b>
+#autoLOC_472396	^p	Current Assignment: <b></b>
+#autoLOC_472396	pilot	Current Assignment: <b>Pilot</b>
+#autoLOC_472396	engineer	Current Assignment: <b>Engineer</b>
+#autoLOC_472396	Orbit	Current Assignment: <b>Orbit</b>
+#autoLOC_472396	sword^n	Current Assignment: <b>Sword</b>
+#autoLOC_472396	3	Current Assignment: <b>3</b>
+#autoLOC_472396	Bob^M	Current Assignment: <b>Bob</b>
+#autoLOC_472396	4	Current Assignment: <b>4</b>
+#autoLOC_482977	000	<color=0>0 parts in 0  stages.</color>
+#autoLOC_482977	111	<color=1>1 part in 1  stage.</color>
+#autoLOC_482977	222	<color=2>2 parts in 2  stages.</color>
+#autoLOC_482977	121212	<color=12>12 parts in 12  stages.</color>
+#autoLOC_482977	131313	<color=13>13 parts in 13  stages.</color>
+#autoLOC_482977	1,2341,2341,234	<color=1,234>1,234 parts in 1,234  stages.</color>
+#autoLOC_482977	0.0000.0000.000	<color=0.000>0.000 parts in 0.000  stages.</color>
+#autoLOC_482977		<color=> parts in   stages.</color>
+#autoLOC_482977	Jebediah^MJebediah^MJebediah^M	<color=Jebediah>Jebediah part in Jebediah  stage.</color>
+#autoLOC_482977	Valentina^FValentina^FValentina^F	<color=Valentina>Valentina part in Valentina  stage.</color>
+#autoLOC_482977	The Mun^NThe Mun^NThe Mun^N	<color=The Mun>The Mun part in The Mun  stage.</color>
+#autoLOC_482977	^m^m^m	<color=> part in   stage.</color>
+#autoLOC_482977	^f^f^f	<color=> part in   stage.</color>
+#autoLOC_482977	^p^p^p	<color=> parts in   stages.</color>
+#autoLOC_482977	pilotpilotpilot	<color=pilot>pilot part in pilot  stage.</color>
+#autoLOC_482977	engineerengineerengineer	<color=engineer>engineer part in engineer  stage.</color>
+#autoLOC_482977	OrbitOrbitOrbit	<color=Orbit>Orbit part in Orbit  stage.</color>
+#autoLOC_482977	sword^nsword^nsword^n	<color=sword>sword part in sword  stage.</color>
+#autoLOC_482977	Jebediah^M2^m	<color=Jebediah>2 parts in   stage.</color>
+#autoLOC_482977	1^f0	<color=1> part in 0  stages.</color>
+#autoLOC_482977	3^p1	<color=3> parts in 1  stage.</color>
+#autoLOC_482977	Bob^Mexperience	<color=Bob>experience part in   stages.</color>
+#autoLOC_482977	4Kerbin^Norbit	<color=4>Kerbin part in orbit  stage.</color>
+#autoLOC_5050039	0	No flights in progress
+#autoLOC_5050039	1	one flight in progress
+#autoLOC_5050039	2	two flights in progress
+#autoLOC_5050039	12	twelve flights in progress
+#autoLOC_5050039	13	13 flights in progress
+#autoLOC_5050039	1,234	1,234 flights in progress
+#autoLOC_5050039	0.000	No flights in progress
+#autoLOC_5050039		No flights in progress
+#autoLOC_5050039	Jebediah^M	Jebediah flight in progress
+#autoLOC_5050039	Valentina^F	Valentina flight in progress
+#autoLOC_5050039	The Mun^N	The Mun flight in progress
+#autoLOC_5050039	^m	 flight in progress
+#autoLOC_5050039	^f	 flight in progress
+#autoLOC_5050039	^p	 flights in progress
+#autoLOC_5050039	pilot	pilot flight in progress
+#autoLOC_5050039	engineer	engineer flight in progress
+#autoLOC_5050039	Orbit	Orbit flight in progress
+#autoLOC_5050039	sword^n	sword flight in progress
+#autoLOC_5050039	3	three flights in progress
+#autoLOC_5050039	Bob^M	Bob flight in progress
+#autoLOC_5050039	4	four flights in progress
+#autoLOC_5700000	000	   Recovered
+#autoLOC_5700000	111	Part ,  Resource Recovered
+#autoLOC_5700000	222	Parts  Resources Recovered
+#autoLOC_5700000	121212	Parts  Resources Recovered
+#autoLOC_5700000	131313	Parts  Resources Recovered
+#autoLOC_5700000	1,2341,2341,234	Parts  Resources Recovered
+#autoLOC_5700000	0.0000.0000.000	   Recovered
+#autoLOC_5700000		   Recovered
+#autoLOC_5700000	Jebediah^MJebediah^MJebediah^M	Part ,  Resource Recovered
+#autoLOC_5700000	Valentina^FValentina^FValentina^F	Part ,  Resource Recovered
+#autoLOC_5700000	The Mun^NThe Mun^NThe Mun^N	Part ,  Resource Recovered
+#autoLOC_5700000	^m^m^m	Part ,  Resource Recovered
+#autoLOC_5700000	^f^f^f	Part ,  Resource Recovered
+#autoLOC_5700000	^p^p^p	Parts  Resources Recovered
+#autoLOC_5700000	pilotpilotpilot	Part ,  Resource Recovered
+#autoLOC_5700000	engineerengineerengineer	Part ,  Resource Recovered
+#autoLOC_5700000	OrbitOrbitOrbit	Part ,  Resource Recovered
+#autoLOC_5700000	sword^nsword^nsword^n	Part ,  Resource Recovered
+#autoLOC_5700000	Jebediah^M2^m	Part  Resource Recovered
+#autoLOC_5700000	1^f0	Part ,   Recovered
+#autoLOC_5700000	3^p1	Parts  Resource Recovered
+#autoLOC_5700000	Bob^Mexperience	Part ,   Recovered
+#autoLOC_5700000	4Kerbin^Norbit	Parts ,  Resource Recovered
+#autoLOC_5700002	0	0 Experiments Recovered
+#autoLOC_5700002	1	1 Experiment Recovered
+#autoLOC_5700002	2	2 Experiments Recovered
+#autoLOC_5700002	12	12 Experiments Recovered
+#autoLOC_5700002	13	13 Experiments Recovered
+#autoLOC_5700002	1,234	1,234 Experiments Recovered
+#autoLOC_5700002	0.000	0.000 Experiments Recovered
+#autoLOC_5700002		 Experiments Recovered
+#autoLOC_5700002	Jebediah^M	Jebediah Experiment Recovered
+#autoLOC_5700002	Valentina^F	Valentina Experiment Recovered
+#autoLOC_5700002	The Mun^N	The Mun Experiment Recovered
+#autoLOC_5700002	^m	 Experiment Recovered
+#autoLOC_5700002	^f	 Experiment Recovered
+#autoLOC_5700002	^p	 Experiments Recovered
+#autoLOC_5700002	pilot	pilot Experiment Recovered
+#autoLOC_5700002	engineer	engineer Experiment Recovered
+#autoLOC_5700002	Orbit	Orbit Experiment Recovered
+#autoLOC_5700002	sword^n	sword Experiment Recovered
+#autoLOC_5700002	3	3 Experiments Recovered
+#autoLOC_5700002	Bob^M	Bob Experiment Recovered
+#autoLOC_5700002	4	4 Experiments Recovered
+#autoLOC_5700003	0	0 Crewmembers Recovered
+#autoLOC_5700003	1	1 Crewmember Recovered
+#autoLOC_5700003	2	2 Crewmembers Recovered
+#autoLOC_5700003	12	12 Crewmembers Recovered
+#autoLOC_5700003	13	13 Crewmembers Recovered
+#autoLOC_5700003	1,234	1,234 Crewmembers Recovered
+#autoLOC_5700003	0.000	0.000 Crewmembers Recovered
+#autoLOC_5700003		 Crewmembers Recovered
+#autoLOC_5700003	Jebediah^M	Jebediah Crewmember Recovered
+#autoLOC_5700003	Valentina^F	Valentina Crewmember Recovered
+#autoLOC_5700003	The Mun^N	The Mun Crewmember Recovered
+#autoLOC_5700003	^m	 Crewmember Recovered
+#autoLOC_5700003	^f	 Crewmember Recovered
+#autoLOC_5700003	^p	 Crewmembers Recovered
+#autoLOC_5700003	pilot	pilot Crewmember Recovered
+#autoLOC_5700003	engineer	engineer Crewmember Recovered
+#autoLOC_5700003	Orbit	Orbit Crewmember Recovered
+#autoLOC_5700003	sword^n	sword Crewmember Recovered
+#autoLOC_5700003	3	3 Crewmembers Recovered
+#autoLOC_5700003	Bob^M	Bob Crewmember Recovered
+#autoLOC_5700003	4	4 Crewmembers Recovered
+#autoLOC_5700004	0	Fuel Request Overlay
+#autoLOC_5700004	1	Fuel Delivery Overlay
+#autoLOC_5700004	2	Fuel  Overlay
+#autoLOC_5700004	12	Fuel  Overlay
+#autoLOC_5700004	13	Fuel  Overlay
+#autoLOC_5700004	1,234	Fuel  Overlay
+#autoLOC_5700004	0.000	Fuel Request Overlay
+#autoLOC_5700004		Fuel Request Overlay
+#autoLOC_5700004	Jebediah^M	Fuel Delivery Overlay
+#autoLOC_5700004	Valentina^F	Fuel Delivery Overlay
+#autoLOC_5700004	The Mun^N	Fuel Delivery Overlay
+#autoLOC_5700004	^m	Fuel Delivery Overlay
+#autoLOC_5700004	^f	Fuel Delivery Overlay
+#autoLOC_5700004	^p	Fuel  Overlay
+#autoLOC_5700004	pilot	Fuel Delivery Overlay
+#autoLOC_5700004	engineer	Fuel Delivery Overlay
+#autoLOC_5700004	Orbit	Fuel Delivery Overlay
+#autoLOC_5700004	sword^n	Fuel Delivery Overlay
+#autoLOC_5700004	3	Fuel  Overlay
+#autoLOC_5700004	Bob^M	Fuel Delivery Overlay
+#autoLOC_5700004	4	Fuel  Overlay
+#autoLOC_5700005	0	flights in progress
+#autoLOC_5700005	1	flight in progress
+#autoLOC_5700005	2	flights in progress
+#autoLOC_5700005	12	flights in progress
+#autoLOC_5700005	13	flights in progress
+#autoLOC_5700005	1,234	flights in progress
+#autoLOC_5700005	0.000	flights in progress
+#autoLOC_5700005		flights in progress
+#autoLOC_5700005	Jebediah^M	flight in progress
+#autoLOC_5700005	Valentina^F	flight in progress
+#autoLOC_5700005	The Mun^N	flight in progress
+#autoLOC_5700005	^m	flight in progress
+#autoLOC_5700005	^f	flight in progress
+#autoLOC_5700005	^p	flights in progress
+#autoLOC_5700005	pilot	flight in progress
+#autoLOC_5700005	engineer	flight in progress
+#autoLOC_5700005	Orbit	flight in progress
+#autoLOC_5700005	sword^n	flight in progress
+#autoLOC_5700005	3	flights in progress
+#autoLOC_5700005	Bob^M	flight in progress
+#autoLOC_5700005	4	flights in progress
+#autoLOC_6001015	000	Recorded 0's 0 0
+#autoLOC_6001015	111	Recorded 1's 1 1
+#autoLOC_6001015	222	Recorded 2's 2 2
+#autoLOC_6001015	121212	Recorded 12's 12 12
+#autoLOC_6001015	131313	Recorded 13's 13 13
+#autoLOC_6001015	1,2341,2341,234	Recorded 1,234's 1,234 1,234
+#autoLOC_6001015	0.0000.0000.000	Recorded 0.000's 0.000 0.000
+#autoLOC_6001015		Recorded 's  
+#autoLOC_6001015	Jebediah^MJebediah^MJebediah^M	Recorded Jebediah's Jebediah Jebediah
+#autoLOC_6001015	Valentina^FValentina^FValentina^F	Recorded Valentina's Valentina Valentina
+#autoLOC_6001015	The Mun^NThe Mun^NThe Mun^N	Recorded The Mun's The Mun The Mun
+#autoLOC_6001015	^m^m^m	Recorded 's  
+#autoLOC_6001015	^f^f^f	Recorded 's  
+#autoLOC_6001015	^p^p^p	Recorded 's  
+#autoLOC_6001015	pilotpilotpilot	Recorded pilot's pilot pilot
+#autoLOC_6001015	engineerengineerengineer	Recorded engineer's engineer engineer
+#autoLOC_6001015	OrbitOrbitOrbit	Recorded Orbit's Orbit Orbit
+#autoLOC_6001015	sword^nsword^nsword^n	Recorded a sword's sword sword
+#autoLOC_6001015	Jebediah^M2^m	Recorded Jebediah's 2 
+#autoLOC_6001015	1^f0	Recorded 1's  0
+#autoLOC_6001015	3^p1	Recorded 3's  1
+#autoLOC_6001015	Bob^Mexperience	Recorded Bob's experience 
+#autoLOC_6001015	4Kerbin^Norbit	Recorded 4's Kerbin orbit
+#autoLOC_6001016	000	and upgraded it to a level 0 0
+#autoLOC_6001016	111	and upgraded it to a level 1 1
+#autoLOC_6001016	222	and upgraded it to a level 2 2
+#autoLOC_6001016	121212	and upgraded it to a level 12 12
+#autoLOC_6001016	131313	and upgraded it to a level 13 13
+#autoLOC_6001016	1,2341,2341,234	and upgraded it to a level 1,234 1,234
+#autoLOC_6001016	0.0000.0000.000	and upgraded it to a level 0.000 0.000
+#autoLOC_6001016		and upgraded it to a level  
+#autoLOC_6001016	Jebediah^MJebediah^MJebediah^M	and upgraded him to a level Jebediah Jebediah
+#autoLOC_6001016	Valentina^FValentina^FValentina^F	and upgraded her to a level Valentina Valentina
+#autoLOC_6001016	The Mun^NThe Mun^NThe Mun^N	and upgraded it to a level The Mun The Mun
+#autoLOC_6001016	^m^m^m	and upgraded him to a level  
+#autoLOC_6001016	^f^f^f	and upgraded her to a level  
+#autoLOC_6001016	^p^p^p	and upgraded them to a level  
+#autoLOC_6001016	pilotpilotpilot	and upgraded it to a level pilot pilot
+#autoLOC_6001016	engineerengineerengineer	and upgraded it to a level engineer engineer
+#autoLOC_6001016	OrbitOrbitOrbit	and upgraded it to a level Orbit Orbit
+#autoLOC_6001016	sword^nsword^nsword^n	and upgraded it to a level sword sword
+#autoLOC_6001016	Jebediah^M2^m	and upgraded him to a level 2 
+#autoLOC_6001016	1^f0	and upgraded it to a level  0
+#autoLOC_6001016	3^p1	and upgraded it to a level  1
+#autoLOC_6001016	Bob^Mexperience	and upgraded him to a level experience 
+#autoLOC_6001016	4Kerbin^Norbit	and upgraded it to a level Kerbin orbit
+#autoLOC_6001044	00	Unused 0 resources.
+#autoLOC_6001044	11	Unused 1 resource.
+#autoLOC_6001044	22	Unused 2 resources.
+#autoLOC_6001044	1212	Unused 12 resources.
+#autoLOC_6001044	1313	Unused 13 resources.
+#autoLOC_6001044	1,2341,234	Unused 1,234 resources.
+#autoLOC_6001044	0.0000.000	Unused 0.000 resources.
+#autoLOC_6001044		Unused  resources.
+#autoLOC_6001044	Jebediah^MJebediah^M	Unused Jebediah resource.
+#autoLOC_6001044	Valentina^FValentina^F	Unused Valentina resource.
+#autoLOC_6001044	The Mun^NThe Mun^N	Unused The Mun resource.
+#autoLOC_6001044	^m^m	Unused  resource.
+#autoLOC_6001044	^f^f	Unused  resource.
+#autoLOC_6001044	^p^p	Unused  resources.
+#autoLOC_6001044	pilotpilot	Unused pilot resource.
+#autoLOC_6001044	engineerengineer	Unused engineer resource.
+#autoLOC_6001044	OrbitOrbit	Unused Orbit resource.
+#autoLOC_6001044	sword^nsword^n	Unused sword resource.
+#autoLOC_6001044	Jebediah^M2	Unused Jebediah resources.
+#autoLOC_6001044	1^f	Unused 1 resource.
+#autoLOC_6001044	3^p	Unused 3 resources.
+#autoLOC_6001044	Bob^Mexperience	Unused Bob resource.
+#autoLOC_6001044	4Kerbin^N	Unused 4 resource.
+#autoLOC_6001052	000	0 S : [0N]
+#autoLOC_6001052	111	1 N : [1N]
+#autoLOC_6001052	222	2 S : [2N]
+#autoLOC_6001052	121212	12 S : [12N]
+#autoLOC_6001052	131313	13 S : [13N]
+#autoLOC_6001052	1,2341,2341,234	1,234 S : [1,234N]
+#autoLOC_6001052	0.0000.0000.000	0.000 S : [0.000N]
+#autoLOC_6001052		 S : [N]
+#autoLOC_6001052	Jebediah^MJebediah^MJebediah^M	Jebediah N : [JebediahN]
+#autoLOC_6001052	Valentina^FValentina^FValentina^F	Valentina N : [ValentinaN]
+#autoLOC_6001052	The Mun^NThe Mun^NThe Mun^N	The Mun N : [The MunN]
+#autoLOC_6001052	^m^m^m	 N : [N]
+#autoLOC_6001052	^f^f^f	 N : [N]
+#autoLOC_6001052	^p^p^p	 S : [N]
+#autoLOC_6001052	pilotpilotpilot	pilot N : [pilotN]
+#autoLOC_6001052	engineerengineerengineer	engineer N : [engineerN]
+#autoLOC_6001052	OrbitOrbitOrbit	Orbit N : [OrbitN]
+#autoLOC_6001052	sword^nsword^nsword^n	sword N : [swordN]
+#autoLOC_6001052	Jebediah^M2^m	Jebediah S : [N]
+#autoLOC_6001052	1^f0	1 N : [0N]
+#autoLOC_6001052	3^p1	3 S : [1N]
+#autoLOC_6001052	Bob^Mexperience	Bob N : [N]
+#autoLOC_6001052	4Kerbin^Norbit	4 N : [orbitN]
+#autoLOC_6001053	000	0 W : [0E]
+#autoLOC_6001053	111	1 E : [1E]
+#autoLOC_6001053	222	2 W : [2E]
+#autoLOC_6001053	121212	12 W : [12E]
+#autoLOC_6001053	131313	13 W : [13E]
+#autoLOC_6001053	1,2341,2341,234	1,234 W : [1,234E]
+#autoLOC_6001053	0.0000.0000.000	0.000 W : [0.000E]
+#autoLOC_6001053		 W : [E]
+#autoLOC_6001053	Jebediah^MJebediah^MJebediah^M	Jebediah E : [JebediahE]
+#autoLOC_6001053	Valentina^FValentina^FValentina^F	Valentina E : [ValentinaE]
+#autoLOC_6001053	The Mun^NThe Mun^NThe Mun^N	The Mun E : [The MunE]
+#autoLOC_6001053	^m^m^m	 E : [E]
+#autoLOC_6001053	^f^f^f	 E : [E]
+#autoLOC_6001053	^p^p^p	 W : [E]
+#autoLOC_6001053	pilotpilotpilot	pilot E : [pilotE]
+#autoLOC_6001053	engineerengineerengineer	engineer E : [engineerE]
+#autoLOC_6001053	OrbitOrbitOrbit	Orbit E : [OrbitE]
+#autoLOC_6001053	sword^nsword^nsword^n	sword E : [swordE]
+#autoLOC_6001053	Jebediah^M2^m	Jebediah W : [E]
+#autoLOC_6001053	1^f0	1 E : [0E]
+#autoLOC_6001053	3^p1	3 W : [1E]
+#autoLOC_6001053	Bob^Mexperience	Bob E : [E]
+#autoLOC_6001053	4Kerbin^Norbit	4 E : [orbitE]
+#autoLOC_6001082	0	Surface
+#autoLOC_6001082	1	Surf
+#autoLOC_6001082	2	Surface
+#autoLOC_6001082	12	Surface
+#autoLOC_6001082	13	Surface
+#autoLOC_6001082	1,234	Surface
+#autoLOC_6001082	0.000	Surface
+#autoLOC_6001082		Surface
+#autoLOC_6001082	Jebediah^M	Surf
+#autoLOC_6001082	Valentina^F	Surf
+#autoLOC_6001082	The Mun^N	Surf
+#autoLOC_6001082	^m	Surf
+#autoLOC_6001082	^f	Surf
+#autoLOC_6001082	^p	Surface
+#autoLOC_6001082	pilot	Surf
+#autoLOC_6001082	engineer	Surf
+#autoLOC_6001082	Orbit	Surf
+#autoLOC_6001082	sword^n	Surf
+#autoLOC_6001082	3	Surface
+#autoLOC_6001082	Bob^M	Surf
+#autoLOC_6001082	4	Surface
+#autoLOC_6001083	0	Atmosphere
+#autoLOC_6001083	1	Atmo
+#autoLOC_6001083	2	Atmosphere
+#autoLOC_6001083	12	Atmosphere
+#autoLOC_6001083	13	Atmosphere
+#autoLOC_6001083	1,234	Atmosphere
+#autoLOC_6001083	0.000	Atmosphere
+#autoLOC_6001083		Atmosphere
+#autoLOC_6001083	Jebediah^M	Atmo
+#autoLOC_6001083	Valentina^F	Atmo
+#autoLOC_6001083	The Mun^N	Atmo
+#autoLOC_6001083	^m	Atmo
+#autoLOC_6001083	^f	Atmo
+#autoLOC_6001083	^p	Atmosphere
+#autoLOC_6001083	pilot	Atmo
+#autoLOC_6001083	engineer	Atmo
+#autoLOC_6001083	Orbit	Atmo
+#autoLOC_6001083	sword^n	Atmo
+#autoLOC_6001083	3	Atmosphere
+#autoLOC_6001083	Bob^M	Atmo
+#autoLOC_6001083	4	Atmosphere
+#autoLOC_6001084	0	Exospheric
+#autoLOC_6001084	1	Exo
+#autoLOC_6001084	2	Exospheric
+#autoLOC_6001084	12	Exospheric
+#autoLOC_6001084	13	Exospheric
+#autoLOC_6001084	1,234	Exospheric
+#autoLOC_6001084	0.000	Exospheric
+#autoLOC_6001084		Exospheric
+#autoLOC_6001084	Jebediah^M	Exo
+#autoLOC_6001084	Valentina^F	Exo
+#autoLOC_6001084	The Mun^N	Exo
+#autoLOC_6001084	^m	Exo
+#autoLOC_6001084	^f	Exo
+#autoLOC_6001084	^p	Exospheric
+#autoLOC_6001084	pilot	Exo
+#autoLOC_6001084	engineer	Exo
+#autoLOC_6001084	Orbit	Exo
+#autoLOC_6001084	sword^n	Exo
+#autoLOC_6001084	3	Exospheric
+#autoLOC_6001084	Bob^M	Exo
+#autoLOC_6001084	4	Exospheric
+#autoLOC_6001086	0000	0 in spaceflight below 0 meters near 0
+#autoLOC_6001086	1111	1 in flight below 1 meters near 1
+#autoLOC_6001086	2222	2 in spaceflight below 2 meters near 2
+#autoLOC_6001086	12121212	12 in spaceflight below 12 meters near 12
+#autoLOC_6001086	13131313	13 in spaceflight below 13 meters near 13
+#autoLOC_6001086	1,2341,2341,2341,234	1,234 in spaceflight below 1,234 meters near 1,234
+#autoLOC_6001086	0.0000.0000.0000.000	0.000 in spaceflight below 0.000 meters near 0.000
+#autoLOC_6001086		 in spaceflight below  meters near 
+#autoLOC_6001086	Jebediah^MJebediah^MJebediah^MJebediah^M	Jebediah in flight below Jebediah meters near Jebediah
+#autoLOC_6001086	Valentina^FValentina^FValentina^FValentina^F	Valentina in flight below Valentina meters near Valentina
+#autoLOC_6001086	The Mun^NThe Mun^NThe Mun^NThe Mun^N	The Mun in flight below The Mun meters near The Mun
+#autoLOC_6001086	^m^m^m^m	 in flight below  meters near 
+#autoLOC_6001086	^f^f^f^f	 in flight below  meters near 
+#autoLOC_6001086	^p^p^p^p	 in spaceflight below  meters near 
+#autoLOC_6001086	pilotpilotpilotpilot	pilot in flight below pilot meters near pilot
+#autoLOC_6001086	engineerengineerengineerengineer	engineer in flight below engineer meters near engineer
+#autoLOC_6001086	OrbitOrbitOrbitOrbit	Orbit in flight below Orbit meters near Orbit
+#autoLOC_6001086	sword^nsword^nsword^nsword^n	sword in flight below sword meters near sword
+#autoLOC_6001086	Jebediah^M2^mKerbin^N	Jebediah in spaceflight below  meters near Kerbin
+#autoLOC_6001086	1^f01	1 in flight below 0 meters near 1
+#autoLOC_6001086	3^p10	3 in spaceflight below 1 meters near 0
+#autoLOC_6001086	Bob^MexperienceBob^M	Bob in flight below  meters near Bob
+#autoLOC_6001086	4Kerbin^NorbitSentinel	4 in flight below orbit meters near Sentinel
+#autoLOC_6001087	0000	0 in spaceflight above 0 meters near 0
+#autoLOC_6001087	1111	1 in flight above 1 meters near 1
+#autoLOC_6001087	2222	2 in spaceflight above 2 meters near 2
+#autoLOC_6001087	12121212	12 in spaceflight above 12 meters near 12
+#autoLOC_6001087	13131313	13 in spaceflight above 13 meters near 13
+#autoLOC_6001087	1,2341,2341,2341,234	1,234 in spaceflight above 1,234 meters near 1,234
+#autoLOC_6001087	0.0000.0000.0000.000	0.000 in spaceflight above 0.000 meters near 0.000
+#autoLOC_6001087		 in spaceflight above  meters near 
+#autoLOC_6001087	Jebediah^MJebediah^MJebediah^MJebediah^M	Jebediah in flight above Jebediah meters near Jebediah
+#autoLOC_6001087	Valentina^FValentina^FValentina^FValentina^F	Valentina in flight above Valentina meters near Valentina
+#autoLOC_6001087	The Mun^NThe Mun^NThe Mun^NThe Mun^N	The Mun in flight above The Mun meters near The Mun
+#autoLOC_6001087	^m^m^m^m	 in flight above  meters near 
+#autoLOC_6001087	^f^f^f^f	 in flight above  meters near 
+#autoLOC_6001087	^p^p^p^p	 in spaceflight above  meters near 
+#autoLOC_6001087	pilotpilotpilotpilot	pilot in flight above pilot meters near pilot
+#autoLOC_6001087	engineerengineerengineerengineer	engineer in flight above engineer meters near engineer
+#autoLOC_6001087	OrbitOrbitOrbitOrbit	Orbit in flight above Orbit meters near Orbit
+#autoLOC_6001087	sword^nsword^nsword^nsword^n	sword in flight above sword meters near sword
+#autoLOC_6001087	Jebediah^M2^mKerbin^N	Jebediah in spaceflight above  meters near Kerbin
+#autoLOC_6001087	1^f01	1 in flight above 0 meters near 1
+#autoLOC_6001087	3^p10	3 in spaceflight above 1 meters near 0
+#autoLOC_6001087	Bob^MexperienceBob^M	Bob in flight above  meters near Bob
+#autoLOC_6001087	4Kerbin^NorbitSentinel	4 in flight above orbit meters near Sentinel
+#autoLOC_6001091	0	Well done! 0 has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	1	Well done! 1 has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	2	Well done! 2 has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	12	Well done! 12 has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	13	Well done! 13 has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	1,234	Well done! 1,234 has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	0.000	Well done! 0.000 has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091		Well done!  has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	Jebediah^M	Well done! Jebediah has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of his quarantine cell.\n\n
+#autoLOC_6001091	Valentina^F	Well done! Valentina has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of her quarantine cell.\n\n
+#autoLOC_6001091	The Mun^N	Well done! The Mun has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	^m	Well done!  has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of his quarantine cell.\n\n
+#autoLOC_6001091	^f	Well done!  has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of her quarantine cell.\n\n
+#autoLOC_6001091	^p	Well done!  has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of their quarantine cell.\n\n
+#autoLOC_6001091	pilot	Well done! pilot has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	engineer	Well done! engineer has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	Orbit	Well done! Orbit has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	sword^n	Well done! sword has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	3	Well done! 3 has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001091	Bob^M	Well done! Bob has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of his quarantine cell.\n\n
+#autoLOC_6001091	4	Well done! 4 has been recovered in one piece and is now enjoying a thorough debriefing from the comfort of its quarantine cell.\n\n
+#autoLOC_6001092	00	Great Work! 0 and 0's 0 have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	11	Great Work! 1 and 1's 1 have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	22	Great Work! 2 and 2's 2 have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	1212	Great Work! 12 and 12's 12 have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	1313	Great Work! 13 and 13's 13 have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	1,2341,234	Great Work! 1,234 and 1,234's 1,234 have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	0.0000.000	Great Work! 0.000 and 0.000's 0.000 have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092		Great Work!  and 's  have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	Jebediah^MJebediah^M	Great Work! Jebediah and Jebediah's Jebediah have been recovered! he will be debriefed while we analyze what's left of his vessel.\n\n
+#autoLOC_6001092	Valentina^FValentina^F	Great Work! Valentina and Valentina's Valentina have been recovered! she will be debriefed while we analyze what's left of her vessel.\n\n
+#autoLOC_6001092	The Mun^NThe Mun^N	Great Work! The Mun and The Mun's The Mun have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	^m^m	Great Work!  and 's  have been recovered! he will be debriefed while we analyze what's left of his vessel.\n\n
+#autoLOC_6001092	^f^f	Great Work!  and 's  have been recovered! she will be debriefed while we analyze what's left of her vessel.\n\n
+#autoLOC_6001092	^p^p	Great Work!  and 's  have been recovered! they will be debriefed while we analyze what's left of their vessel.\n\n
+#autoLOC_6001092	pilotpilot	Great Work! pilot and pilot's pilot have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	engineerengineer	Great Work! engineer and engineer's engineer have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	OrbitOrbit	Great Work! Orbit and Orbit's Orbit have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	sword^nsword^n	Great Work! sword and a sword's sword have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	Jebediah^M2	Great Work! Jebediah and Jebediah's 2 have been recovered! he will be debriefed while we analyze what's left of his vessel.\n\n
+#autoLOC_6001092	1^f	Great Work! 1 and 1's  have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	3^p	Great Work! 3 and 3's  have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001092	Bob^Mexperience	Great Work! Bob and Bob's experience have been recovered! he will be debriefed while we analyze what's left of his vessel.\n\n
+#autoLOC_6001092	4Kerbin^N	Great Work! 4 and 4's Kerbin have been recovered! it will be debriefed while we analyze what's left of its vessel.\n\n
+#autoLOC_6001093	00	The contract to recover 0 and 0's 0 has been cancelled.
+#autoLOC_6001093	11	The contract to recover 1 and 1's 1 has been cancelled.
+#autoLOC_6001093	22	The contract to recover 2 and 2's 2 has been cancelled.
+#autoLOC_6001093	1212	The contract to recover 12 and 12's 12 has been cancelled.
+#autoLOC_6001093	1313	The contract to recover 13 and 13's 13 has been cancelled.
+#autoLOC_6001093	1,2341,234	The contract to recover 1,234 and 1,234's 1,234 has been cancelled.
+#autoLOC_6001093	0.0000.000	The contract to recover 0.000 and 0.000's 0.000 has been cancelled.
+#autoLOC_6001093		The contract to recover  and 's  has been cancelled.
+#autoLOC_6001093	Jebediah^MJebediah^M	The contract to recover Jebediah and Jebediah's Jebediah has been cancelled.
+#autoLOC_6001093	Valentina^FValentina^F	The contract to recover Valentina and Valentina's Valentina has been cancelled.
+#autoLOC_6001093	The Mun^NThe Mun^N	The contract to recover The Mun and The Mun's The Mun has been cancelled.
+#autoLOC_6001093	^m^m	The contract to recover  and 's  has been cancelled.
+#autoLOC_6001093	^f^f	The contract to recover  and 's  has been cancelled.
+#autoLOC_6001093	^p^p	The contract to recover  and 's  has been cancelled.
+#autoLOC_6001093	pilotpilot	The contract to recover pilot and pilot's pilot has been cancelled.
+#autoLOC_6001093	engineerengineer	The contract to recover engineer and engineer's engineer has been cancelled.
+#autoLOC_6001093	OrbitOrbit	The contract to recover Orbit and Orbit's Orbit has been cancelled.
+#autoLOC_6001093	sword^nsword^n	The contract to recover sword and a sword's sword has been cancelled.
+#autoLOC_6001093	Jebediah^M2	The contract to recover Jebediah and Jebediah's 2 has been cancelled.
+#autoLOC_6001093	1^f	The contract to recover 1 and 1's  has been cancelled.
+#autoLOC_6001093	3^p	The contract to recover 3 and 3's  has been cancelled.
+#autoLOC_6001093	Bob^Mexperience	The contract to recover Bob and Bob's experience has been cancelled.
+#autoLOC_6001093	4Kerbin^N	The contract to recover 4 and 4's Kerbin has been cancelled.
+#autoLOC_6001094	00	The deadline on the contract to recover 0 and 0's 0 has expired.
+#autoLOC_6001094	11	The deadline on the contract to recover 1 and 1's 1 has expired.
+#autoLOC_6001094	22	The deadline on the contract to recover 2 and 2's 2 has expired.
+#autoLOC_6001094	1212	The deadline on the contract to recover 12 and 12's 12 has expired.
+#autoLOC_6001094	1313	The deadline on the contract to recover 13 and 13's 13 has expired.
+#autoLOC_6001094	1,2341,234	The deadline on the contract to recover 1,234 and 1,234's 1,234 has expired.
+#autoLOC_6001094	0.0000.000	The deadline on the contract to recover 0.000 and 0.000's 0.000 has expired.
+#autoLOC_6001094		The deadline on the contract to recover  and 's  has expired.
+#autoLOC_6001094	Jebediah^MJebediah^M	The deadline on the contract to recover Jebediah and Jebediah's Jebediah has expired.
+#autoLOC_6001094	Valentina^FValentina^F	The deadline on the contract to recover Valentina and Valentina's Valentina has expired.
+#autoLOC_6001094	The Mun^NThe Mun^N	The deadline on the contract to recover The Mun and The Mun's The Mun has expired.
+#autoLOC_6001094	^m^m	The deadline on the contract to recover  and 's  has expired.
+#autoLOC_6001094	^f^f	The deadline on the contract to recover  and 's  has expired.
+#autoLOC_6001094	^p^p	The deadline on the contract to recover  and 's  has expired.
+#autoLOC_6001094	pilotpilot	The deadline on the contract to recover pilot and pilot's pilot has expired.
+#autoLOC_6001094	engineerengineer	The deadline on the contract to recover engineer and engineer's engineer has expired.
+#autoLOC_6001094	OrbitOrbit	The deadline on the contract to recover Orbit and Orbit's Orbit has expired.
+#autoLOC_6001094	sword^nsword^n	The deadline on the contract to recover sword and a sword's sword has expired.
+#autoLOC_6001094	Jebediah^M2	The deadline on the contract to recover Jebediah and Jebediah's 2 has expired.
+#autoLOC_6001094	1^f	The deadline on the contract to recover 1 and 1's  has expired.
+#autoLOC_6001094	3^p	The deadline on the contract to recover 3 and 3's  has expired.
+#autoLOC_6001094	Bob^Mexperience	The deadline on the contract to recover Bob and Bob's experience has expired.
+#autoLOC_6001094	4Kerbin^N	The deadline on the contract to recover 4 and 4's Kerbin has expired.
+#autoLOC_6001095	00	Have a 0 on the 0
+#autoLOC_6001095	11	Have a 1 on the 1
+#autoLOC_6001095	22	Have a 2 on the 2
+#autoLOC_6001095	1212	Have a 12 on the 12
+#autoLOC_6001095	1313	Have a 13 on the 13
+#autoLOC_6001095	1,2341,234	Have a 1,234 on the 1,234
+#autoLOC_6001095	0.0000.000	Have a 0.000 on the 0.000
+#autoLOC_6001095		Have  on the 
+#autoLOC_6001095	Jebediah^MJebediah^M	Have Jebediah on the Jebediah
+#autoLOC_6001095	Valentina^FValentina^F	Have Valentina on the Valentina
+#autoLOC_6001095	The Mun^NThe Mun^N	Have The Mun on the The Mun
+#autoLOC_6001095	^m^m	Have  on the 
+#autoLOC_6001095	^f^f	Have  on the 
+#autoLOC_6001095	^p^p	Have  on the 
+#autoLOC_6001095	pilotpilot	Have a pilot on the pilot
+#autoLOC_6001095	engineerengineer	Have an engineer on the engineer
+#autoLOC_6001095	OrbitOrbit	Have an Orbit on the Orbit
+#autoLOC_6001095	sword^nsword^n	Have a sword on the sword
+#autoLOC_6001095	Jebediah^M2	Have Jebediah on the 2
+#autoLOC_6001095	1^f	Have a 1 on the 
+#autoLOC_6001095	3^p	Have a 3 on the 
+#autoLOC_6001095	Bob^Mexperience	Have Bob on the experience
+#autoLOC_6001095	4Kerbin^N	Have a 4 on the Kerbin
+#autoLOC_6001492	00	Process in the Lab\n0
+#autoLOC_6001492	11	Process in a Lab\n1
+#autoLOC_6001492	22	Process in the Lab\n2
+#autoLOC_6001492	1212	Process in the Lab\n12
+#autoLOC_6001492	1313	Process in the Lab\n13
+#autoLOC_6001492	1,2341,234	Process in the Lab\n1,234
+#autoLOC_6001492	0.0000.000	Process in the Lab\n0.000
+#autoLOC_6001492		Process in the Lab\n
+#autoLOC_6001492	Jebediah^MJebediah^M	Process in a Lab\nJebediah
+#autoLOC_6001492	Valentina^FValentina^F	Process in a Lab\nValentina
+#autoLOC_6001492	The Mun^NThe Mun^N	Process in a Lab\nThe Mun
+#autoLOC_6001492	^m^m	Process in a Lab\n
+#autoLOC_6001492	^f^f	Process in a Lab\n
+#autoLOC_6001492	^p^p	Process in the Lab\n
+#autoLOC_6001492	pilotpilot	Process in a Lab\npilot
+#autoLOC_6001492	engineerengineer	Process in a Lab\nengineer
+#autoLOC_6001492	OrbitOrbit	Process in a Lab\nOrbit
+#autoLOC_6001492	sword^nsword^n	Process in a Lab\nsword
+#autoLOC_6001492	Jebediah^M2	Process in a Lab\n2
+#autoLOC_6001492	1^f	Process in a Lab\n
+#autoLOC_6001492	3^p	Process in the Lab\n
+#autoLOC_6001492	Bob^Mexperience	Process in a Lab\nexperience
+#autoLOC_6001492	4Kerbin^N	Process in the Lab\nKerbin
+#autoLOC_6001922	0	0 reports
+#autoLOC_6001922	1	1 report
+#autoLOC_6001922	2	2 reports
+#autoLOC_6001922	12	12 reports
+#autoLOC_6001922	13	13 reports
+#autoLOC_6001922	1,234	1,234 reports
+#autoLOC_6001922	0.000	0.000 reports
+#autoLOC_6001922		 reports
+#autoLOC_6001922	Jebediah^M	Jebediah report
+#autoLOC_6001922	Valentina^F	Valentina report
+#autoLOC_6001922	The Mun^N	The Mun report
+#autoLOC_6001922	^m	 report
+#autoLOC_6001922	^f	 report
+#autoLOC_6001922	^p	 reports
+#autoLOC_6001922	pilot	pilot report
+#autoLOC_6001922	engineer	engineer report
+#autoLOC_6001922	Orbit	Orbit report
+#autoLOC_6001922	sword^n	sword report
+#autoLOC_6001922	3	3 reports
+#autoLOC_6001922	Bob^M	Bob report
+#autoLOC_6001922	4	4 reports
+#autoLOC_6002297	000	Map zero asteroids endangering 0 with a 0.
+#autoLOC_6002297	111	Map one asteroids endangering 1 with a 1.
+#autoLOC_6002297	222	Map two asteroids endangering 2 with a 2.
+#autoLOC_6002297	121212	Map twelve asteroids endangering 12 with a 12.
+#autoLOC_6002297	131313	Map 13 asteroids endangering 13 with a 13.
+#autoLOC_6002297	1,2341,2341,234	Map 1,234 asteroids endangering 1,234 with a 1,234.
+#autoLOC_6002297	0.0000.0000.000	Map zero asteroids endangering 0.000 with a 0.000.
+#autoLOC_6002297		Map  asteroids endangering  with a .
+#autoLOC_6002297	Jebediah^MJebediah^MJebediah^M	Map Jebediah asteroids endangering Jebediah with a Jebediah.
+#autoLOC_6002297	Valentina^FValentina^FValentina^F	Map Valentina asteroids endangering Valentina with a Valentina.
+#autoLOC_6002297	The Mun^NThe Mun^NThe Mun^N	Map The Mun asteroids endangering The Mun with a The Mun.
+#autoLOC_6002297	^m^m^m	Map  asteroids endangering  with a .
+#autoLOC_6002297	^f^f^f	Map  asteroids endangering  with a .
+#autoLOC_6002297	^p^p^p	Map  asteroids endangering  with a .
+#autoLOC_6002297	pilotpilotpilot	Map pilot asteroids endangering pilot with a pilot.
+#autoLOC_6002297	engineerengineerengineer	Map engineer asteroids endangering engineer with a engineer.
+#autoLOC_6002297	OrbitOrbitOrbit	Map Orbit asteroids endangering Orbit with a Orbit.
+#autoLOC_6002297	sword^nsword^nsword^n	Map sword asteroids endangering sword with a sword.
+#autoLOC_6002297	Jebediah^M2^m	Map Jebediah asteroids endangering 2 with a .
+#autoLOC_6002297	1^f0	Map one asteroids endangering  with a 0.
+#autoLOC_6002297	3^p1	Map three asteroids endangering  with a 1.
+#autoLOC_6002297	Bob^Mexperience	Map Bob asteroids endangering experience with a .
+#autoLOC_6002297	4Kerbin^Norbit	Map four asteroids endangering Kerbin with a orbit.
+#autoLOC_6002298	0000	Map zero asteroids passing near 0's 0 with a 0.
+#autoLOC_6002298	1111	Map one asteroids passing near 1's 1 with a 1.
+#autoLOC_6002298	2222	Map two asteroids passing near 2's 2 with a 2.
+#autoLOC_6002298	12121212	Map twelve asteroids passing near 12's 12 with a 12.
+#autoLOC_6002298	13131313	Map 13 asteroids passing near 13's 13 with a 13.
+#autoLOC_6002298	1,2341,2341,2341,234	Map 1,234 asteroids passing near 1,234's 1,234 with a 1,234.
+#autoLOC_6002298	0.0000.0000.0000.000	Map zero asteroids passing near 0.000's 0.000 with a 0.000.
+#autoLOC_6002298		Map  asteroids passing near 's  with a .
+#autoLOC_6002298	Jebediah^MJebediah^MJebediah^MJebediah^M	Map Jebediah asteroids passing near Jebediah's Jebediah with a Jebediah.
+#autoLOC_6002298	Valentina^FValentina^FValentina^FValentina^F	Map Valentina asteroids passing near Valentina's Valentina with a Valentina.
+#autoLOC_6002298	The Mun^NThe Mun^NThe Mun^NThe Mun^N	Map The Mun asteroids passing near The Mun's The Mun with a The Mun.
+#autoLOC_6002298	^m^m^m^m	Map  asteroids passing near 's  with a .
+#autoLOC_6002298	^f^f^f^f	Map  asteroids passing near 's  with a .
+#autoLOC_6002298	^p^p^p^p	Map  asteroids passing near 's  with a .
+#autoLOC_6002298	pilotpilotpilotpilot	Map pilot asteroids passing near pilot's pilot with a pilot.
+#autoLOC_6002298	engineerengineerengineerengineer	Map engineer asteroids passing near engineer's engineer with a engineer.
+#autoLOC_6002298	OrbitOrbitOrbitOrbit	Map Orbit asteroids passing near Orbit's Orbit with a Orbit.
+#autoLOC_6002298	sword^nsword^nsword^nsword^n	Map sword asteroids passing near a sword's sword with a sword.
+#autoLOC_6002298	Jebediah^M2^mKerbin^N	Map Jebediah asteroids passing near 2's  with a Kerbin.
+#autoLOC_6002298	1^f01	Map one asteroids passing near 's 0 with a 1.
+#autoLOC_6002298	3^p10	Map three asteroids passing near 's 1 with a 0.
+#autoLOC_6002298	Bob^MexperienceBob^M	Map Bob asteroids passing near experience's  with a Bob.
+#autoLOC_6002298	4Kerbin^NorbitSentinel	Map four asteroids passing near Kerbin's orbit with a Sentinel.
+#autoLOC_6002300	0000	It would be much easier to track asteroids in 0's 0 from afar with a 0 deployed in solar orbit near 0.
+#autoLOC_6002300	1111	It would be much easier to track asteroids in 1's 1 from afar with a 1 deployed in solar orbit near 1.
+#autoLOC_6002300	2222	It would be much easier to track asteroids in 2's 2 from afar with a 2 deployed in solar orbit near 2.
+#autoLOC_6002300	12121212	It would be much easier to track asteroids in 12's 12 from afar with a 12 deployed in solar orbit near 12.
+#autoLOC_6002300	13131313	It would be much easier to track asteroids in 13's 13 from afar with a 13 deployed in solar orbit near 13.
+#autoLOC_6002300	1,2341,2341,2341,234	It would be much easier to track asteroids in 1,234's 1,234 from afar with a 1,234 deployed in solar orbit near 1,234.
+#autoLOC_6002300	0.0000.0000.0000.000	It would be much easier to track asteroids in 0.000's 0.000 from afar with a 0.000 deployed in solar orbit near 0.000.
+#autoLOC_6002300		It would be much easier to track asteroids in 's  from afar with a  deployed in solar orbit near .
+#autoLOC_6002300	Jebediah^MJebediah^MJebediah^MJebediah^M	It would be much easier to track asteroids in Jebediah's Jebediah from afar with a Jebediah deployed in solar orbit near Jebediah.
+#autoLOC_6002300	Valentina^FValentina^FValentina^FValentina^F	It would be much easier to track asteroids in Valentina's Valentina from afar with a Valentina deployed in solar orbit near Valentina.
+#autoLOC_6002300	The Mun^NThe Mun^NThe Mun^NThe Mun^N	It would be much easier to track asteroids in The Mun's The Mun from afar with a The Mun deployed in solar orbit near The Mun.
+#autoLOC_6002300	^m^m^m^m	It would be much easier to track asteroids in 's  from afar with a  deployed in solar orbit near .
+#autoLOC_6002300	^f^f^f^f	It would be much easier to track asteroids in 's  from afar with a  deployed in solar orbit near .
+#autoLOC_6002300	^p^p^p^p	It would be much easier to track asteroids in 's  from afar with a  deployed in solar orbit near .
+#autoLOC_6002300	pilotpilotpilotpilot	It would be much easier to track asteroids in pilot's pilot from afar with a pilot deployed in solar orbit near pilot.
+#autoLOC_6002300	engineerengineerengineerengineer	It would be much easier to track asteroids in engineer's engineer from afar with a engineer deployed in solar orbit near engineer.
+#autoLOC_6002300	OrbitOrbitOrbitOrbit	It would be much easier to track asteroids in Orbit's Orbit from afar with a Orbit deployed in solar orbit near Orbit.
+#autoLOC_6002300	sword^nsword^nsword^nsword^n	It would be much easier to track asteroids in a sword's sword from afar with a sword deployed in solar orbit near sword.
+#autoLOC_6002300	Jebediah^M2^mKerbin^N	It would be much easier to track asteroids in Jebediah's 2 from afar with a  deployed in solar orbit near Kerbin.
+#autoLOC_6002300	1^f01	It would be much easier to track asteroids in 1's  from afar with a 0 deployed in solar orbit near 1.
+#autoLOC_6002300	3^p10	It would be much easier to track asteroids in 3's  from afar with a 1 deployed in solar orbit near 0.
+#autoLOC_6002300	Bob^MexperienceBob^M	It would be much easier to track asteroids in Bob's experience from afar with a  deployed in solar orbit near Bob.
+#autoLOC_6002300	4Kerbin^NorbitSentinel	It would be much easier to track asteroids in 4's Kerbin from afar with a orbit deployed in solar orbit near Sentinel.
+#autoLOC_6002301	0000	The 0 has worked so well mapping 0's 0, that we would like you to use one to map asteroids around 0.
+#autoLOC_6002301	1111	The 1 has worked so well mapping 1's 1, that we would like you to use one to map asteroids around 1.
+#autoLOC_6002301	2222	The 2 has worked so well mapping 2's 2, that we would like you to use one to map asteroids around 2.
+#autoLOC_6002301	12121212	The 12 has worked so well mapping 12's 12, that we would like you to use one to map asteroids around 12.
+#autoLOC_6002301	13131313	The 13 has worked so well mapping 13's 13, that we would like you to use one to map asteroids around 13.
+#autoLOC_6002301	1,2341,2341,2341,234	The 1,234 has worked so well mapping 1,234's 1,234, that we would like you to use one to map asteroids around 1,234.
+#autoLOC_6002301	0.0000.0000.0000.000	The 0.000 has worked so well mapping 0.000's 0.000, that we would like you to use one to map asteroids around 0.000.
+#autoLOC_6002301		The  has worked so well mapping 's , that we would like you to use one to map asteroids around .
+#autoLOC_6002301	Jebediah^MJebediah^MJebediah^MJebediah^M	The Jebediah has worked so well mapping Jebediah's Jebediah, that we would like you to use one to map asteroids around Jebediah.
+#autoLOC_6002301	Valentina^FValentina^FValentina^FValentina^F	The Valentina has worked so well mapping Valentina's Valentina, that we would like you to use one to map asteroids around Valentina.
+#autoLOC_6002301	The Mun^NThe Mun^NThe Mun^NThe Mun^N	The The Mun has worked so well mapping The Mun's The Mun, that we would like you to use one to map asteroids around The Mun.
+#autoLOC_6002301	^m^m^m^m	The  has worked so well mapping 's , that we would like you to use one to map asteroids around .
+#autoLOC_6002301	^f^f^f^f	The  has worked so well mapping 's , that we would like you to use one to map asteroids around .
+#autoLOC_6002301	^p^p^p^p	The  has worked so well mapping 's , that we would like you to use one to map asteroids around .
+#autoLOC_6002301	pilotpilotpilotpilot	The pilot has worked so well mapping pilot's pilot, that we would like you to use one to map asteroids around pilot.
+#autoLOC_6002301	engineerengineerengineerengineer	The engineer has worked so well mapping engineer's engineer, that we would like you to use one to map asteroids around engineer.
+#autoLOC_6002301	OrbitOrbitOrbitOrbit	The Orbit has worked so well mapping Orbit's Orbit, that we would like you to use one to map asteroids around Orbit.
+#autoLOC_6002301	sword^nsword^nsword^nsword^n	The sword has worked so well mapping a sword's sword, that we would like you to use one to map asteroids around sword.
+#autoLOC_6002301	Jebediah^M2^mKerbin^N	The Jebediah has worked so well mapping 2's , that we would like you to use one to map asteroids around Kerbin.
+#autoLOC_6002301	1^f01	The 1 has worked so well mapping 's 0, that we would like you to use one to map asteroids around 1.
+#autoLOC_6002301	3^p10	The 3 has worked so well mapping 's 1, that we would like you to use one to map asteroids around 0.
+#autoLOC_6002301	Bob^MexperienceBob^M	The Bob has worked so well mapping experience's , that we would like you to use one to map asteroids around Bob.
+#autoLOC_6002301	4Kerbin^NorbitSentinel	The 4 has worked so well mapping Kerbin's orbit, that we would like you to use one to map asteroids around Sentinel.
+#autoLOC_6002302	00	You have successfully mapped a portion of the asteroids that pass near 0's 0.
+#autoLOC_6002302	11	You have successfully mapped a portion of the asteroids that pass near 1's 1.
+#autoLOC_6002302	22	You have successfully mapped a portion of the asteroids that pass near 2's 2.
+#autoLOC_6002302	1212	You have successfully mapped a portion of the asteroids that pass near 12's 12.
+#autoLOC_6002302	1313	You have successfully mapped a portion of the asteroids that pass near 13's 13.
+#autoLOC_6002302	1,2341,234	You have successfully mapped a portion of the asteroids that pass near 1,234's 1,234.
+#autoLOC_6002302	0.0000.000	You have successfully mapped a portion of the asteroids that pass near 0.000's 0.000.
+#autoLOC_6002302		You have successfully mapped a portion of the asteroids that pass near 's .
+#autoLOC_6002302	Jebediah^MJebediah^M	You have successfully mapped a portion of the asteroids that pass near Jebediah's Jebediah.
+#autoLOC_6002302	Valentina^FValentina^F	You have successfully mapped a portion of the asteroids that pass near Valentina's Valentina.
+#autoLOC_6002302	The Mun^NThe Mun^N	You have successfully mapped a portion of the asteroids that pass near The Mun's The Mun.
+#autoLOC_6002302	^m^m	You have successfully mapped a portion of the asteroids that pass near 's .
+#autoLOC_6002302	^f^f	You have successfully mapped a portion of the asteroids that pass near 's .
+#autoLOC_6002302	^p^p	You have successfully mapped a portion of the asteroids that pass near 's .
+#autoLOC_6002302	pilotpilot	You have successfully mapped a portion of the asteroids that pass near pilot's pilot.
+#autoLOC_6002302	engineerengineer	You have successfully mapped a portion of the asteroids that pass near engineer's engineer.
+#autoLOC_6002302	OrbitOrbit	You have successfully mapped a portion of the asteroids that pass near Orbit's Orbit.
+#autoLOC_6002302	sword^nsword^n	You have successfully mapped a portion of the asteroids that pass near a sword's sword.
+#autoLOC_6002302	Jebediah^M2	You have successfully mapped a portion of the asteroids that pass near Jebediah's 2.
+#autoLOC_6002302	1^f	You have successfully mapped a portion of the asteroids that pass near 1's .
+#autoLOC_6002302	3^p	You have successfully mapped a portion of the asteroids that pass near 3's .
+#autoLOC_6002302	Bob^Mexperience	You have successfully mapped a portion of the asteroids that pass near Bob's experience.
+#autoLOC_6002302	4Kerbin^N	You have successfully mapped a portion of the asteroids that pass near 4's Kerbin.
+#autoLOC_6002305	0000	Map zero class 0 asteroids 0 0
+#autoLOC_6002305	1111	Map one class 1 asteroids 1 1
+#autoLOC_6002305	2222	Map two class 2 asteroids 2 2
+#autoLOC_6002305	12121212	Map twelve class 12 asteroids 12 12
+#autoLOC_6002305	13131313	Map 13 class 13 asteroids 13 13
+#autoLOC_6002305	1,2341,2341,2341,234	Map 1,234 class 1,234 asteroids 1,234 1,234
+#autoLOC_6002305	0.0000.0000.0000.000	Map zero class 0.000 asteroids 0.000 0.000
+#autoLOC_6002305		Map  class  asteroids  
+#autoLOC_6002305	Jebediah^MJebediah^MJebediah^MJebediah^M	Map Jebediah class Jebediah asteroids Jebediah Jebediah
+#autoLOC_6002305	Valentina^FValentina^FValentina^FValentina^F	Map Valentina class Valentina asteroids Valentina Valentina
+#autoLOC_6002305	The Mun^NThe Mun^NThe Mun^NThe Mun^N	Map The Mun class The Mun asteroids The Mun The Mun
+#autoLOC_6002305	^m^m^m^m	Map  class  asteroids  
+#autoLOC_6002305	^f^f^f^f	Map  class  asteroids  
+#autoLOC_6002305	^p^p^p^p	Map  class  asteroids  
+#autoLOC_6002305	pilotpilotpilotpilot	Map pilot class pilot asteroids pilot pilot
+#autoLOC_6002305	engineerengineerengineerengineer	Map engineer class engineer asteroids engineer engineer
+#autoLOC_6002305	OrbitOrbitOrbitOrbit	Map Orbit class Orbit asteroids Orbit Orbit
+#autoLOC_6002305	sword^nsword^nsword^nsword^n	Map sword class sword asteroids sword sword
+#autoLOC_6002305	Jebediah^M2^mKerbin^N	Map Jebediah class 2 asteroids  Kerbin
+#autoLOC_6002305	1^f01	Map one class  asteroids 0 1
+#autoLOC_6002305	3^p10	Map three class  asteroids 1 0
+#autoLOC_6002305	Bob^MexperienceBob^M	Map Bob class experience asteroids  Bob
+#autoLOC_6002305	4Kerbin^NorbitSentinel	Map four class Kerbin asteroids orbit Sentinel
+#autoLOC_6002306	0000	Map zero asteroids 0 0 with an eccentricity greater than 0
+#autoLOC_6002306	1111	Map one asteroids 1 1 with an eccentricity greater than 1
+#autoLOC_6002306	2222	Map two asteroids 2 2 with an eccentricity greater than 2
+#autoLOC_6002306	12121212	Map twelve asteroids 12 12 with an eccentricity greater than 12
+#autoLOC_6002306	13131313	Map 13 asteroids 13 13 with an eccentricity greater than 13
+#autoLOC_6002306	1,2341,2341,2341,234	Map 1,234 asteroids 1,234 1,234 with an eccentricity greater than 1,234
+#autoLOC_6002306	0.0000.0000.0000.000	Map zero asteroids 0.000 0.000 with an eccentricity greater than 0.000
+#autoLOC_6002306		Map  asteroids   with an eccentricity greater than 
+#autoLOC_6002306	Jebediah^MJebediah^MJebediah^MJebediah^M	Map Jebediah asteroids Jebediah Jebediah with an eccentricity greater than Jebediah
+#autoLOC_6002306	Valentina^FValentina^FValentina^FValentina^F	Map Valentina asteroids Valentina Valentina with an eccentricity greater than Valentina
+#autoLOC_6002306	The Mun^NThe Mun^NThe Mun^NThe Mun^N	Map The Mun asteroids The Mun The Mun with an eccentricity greater than The Mun
+#autoLOC_6002306	^m^m^m^m	Map  asteroids   with an eccentricity greater than 
+#autoLOC_6002306	^f^f^f^f	Map  asteroids   with an eccentricity greater than 
+#autoLOC_6002306	^p^p^p^p	Map  asteroids   with an eccentricity greater than 
+#autoLOC_6002306	pilotpilotpilotpilot	Map pilot asteroids pilot pilot with an eccentricity greater than pilot
+#autoLOC_6002306	engineerengineerengineerengineer	Map engineer asteroids engineer engineer with an eccentricity greater than engineer
+#autoLOC_6002306	OrbitOrbitOrbitOrbit	Map Orbit asteroids Orbit Orbit with an eccentricity greater than Orbit
+#autoLOC_6002306	sword^nsword^nsword^nsword^n	Map sword asteroids sword sword with an eccentricity greater than sword
+#autoLOC_6002306	Jebediah^M2^mKerbin^N	Map Jebediah asteroids 2  with an eccentricity greater than Kerbin
+#autoLOC_6002306	1^f01	Map one asteroids  0 with an eccentricity greater than 1
+#autoLOC_6002306	3^p10	Map three asteroids  1 with an eccentricity greater than 0
+#autoLOC_6002306	Bob^MexperienceBob^M	Map Bob asteroids experience  with an eccentricity greater than Bob
+#autoLOC_6002306	4Kerbin^NorbitSentinel	Map four asteroids Kerbin orbit with an eccentricity greater than Sentinel
+#autoLOC_6002307	0000	Map zero asteroids 0 0 with an inclination greater than 0
+#autoLOC_6002307	1111	Map one asteroids 1 1 with an inclination greater than 1
+#autoLOC_6002307	2222	Map two asteroids 2 2 with an inclination greater than 2
+#autoLOC_6002307	12121212	Map twelve asteroids 12 12 with an inclination greater than 12
+#autoLOC_6002307	13131313	Map 13 asteroids 13 13 with an inclination greater than 13
+#autoLOC_6002307	1,2341,2341,2341,234	Map 1,234 asteroids 1,234 1,234 with an inclination greater than 1,234
+#autoLOC_6002307	0.0000.0000.0000.000	Map zero asteroids 0.000 0.000 with an inclination greater than 0.000
+#autoLOC_6002307		Map  asteroids   with an inclination greater than 
+#autoLOC_6002307	Jebediah^MJebediah^MJebediah^MJebediah^M	Map Jebediah asteroids Jebediah Jebediah with an inclination greater than Jebediah
+#autoLOC_6002307	Valentina^FValentina^FValentina^FValentina^F	Map Valentina asteroids Valentina Valentina with an inclination greater than Valentina
+#autoLOC_6002307	The Mun^NThe Mun^NThe Mun^NThe Mun^N	Map The Mun asteroids The Mun The Mun with an inclination greater than The Mun
+#autoLOC_6002307	^m^m^m^m	Map  asteroids   with an inclination greater than 
+#autoLOC_6002307	^f^f^f^f	Map  asteroids   with an inclination greater than 
+#autoLOC_6002307	^p^p^p^p	Map  asteroids   with an inclination greater than 
+#autoLOC_6002307	pilotpilotpilotpilot	Map pilot asteroids pilot pilot with an inclination greater than pilot
+#autoLOC_6002307	engineerengineerengineerengineer	Map engineer asteroids engineer engineer with an inclination greater than engineer
+#autoLOC_6002307	OrbitOrbitOrbitOrbit	Map Orbit asteroids Orbit Orbit with an inclination greater than Orbit
+#autoLOC_6002307	sword^nsword^nsword^nsword^n	Map sword asteroids sword sword with an inclination greater than sword
+#autoLOC_6002307	Jebediah^M2^mKerbin^N	Map Jebediah asteroids 2  with an inclination greater than Kerbin
+#autoLOC_6002307	1^f01	Map one asteroids  0 with an inclination greater than 1
+#autoLOC_6002307	3^p10	Map three asteroids  1 with an inclination greater than 0
+#autoLOC_6002307	Bob^MexperienceBob^M	Map Bob asteroids experience  with an inclination greater than Bob
+#autoLOC_6002307	4Kerbin^NorbitSentinel	Map four asteroids Kerbin orbit with an inclination greater than Sentinel
+#autoLOC_6002308	000	Map zero asteroids 0 0
+#autoLOC_6002308	111	Map one asteroids 1 1
+#autoLOC_6002308	222	Map two asteroids 2 2
+#autoLOC_6002308	121212	Map twelve asteroids 12 12
+#autoLOC_6002308	131313	Map 13 asteroids 13 13
+#autoLOC_6002308	1,2341,2341,234	Map 1,234 asteroids 1,234 1,234
+#autoLOC_6002308	0.0000.0000.000	Map zero asteroids 0.000 0.000
+#autoLOC_6002308		Map  asteroids  
+#autoLOC_6002308	Jebediah^MJebediah^MJebediah^M	Map Jebediah asteroids Jebediah Jebediah
+#autoLOC_6002308	Valentina^FValentina^FValentina^F	Map Valentina asteroids Valentina Valentina
+#autoLOC_6002308	The Mun^NThe Mun^NThe Mun^N	Map The Mun asteroids The Mun The Mun
+#autoLOC_6002308	^m^m^m	Map  asteroids  
+#autoLOC_6002308	^f^f^f	Map  asteroids  
+#autoLOC_6002308	^p^p^p	Map  asteroids  
+#autoLOC_6002308	pilotpilotpilot	Map pilot asteroids pilot pilot
+#autoLOC_6002308	engineerengineerengineer	Map engineer asteroids engineer engineer
+#autoLOC_6002308	OrbitOrbitOrbit	Map Orbit asteroids Orbit Orbit
+#autoLOC_6002308	sword^nsword^nsword^n	Map sword asteroids sword sword
+#autoLOC_6002308	Jebediah^M2^m	Map Jebediah asteroids 2 
+#autoLOC_6002308	1^f0	Map one asteroids  0
+#autoLOC_6002308	3^p1	Map three asteroids  1
+#autoLOC_6002308	Bob^Mexperience	Map Bob asteroids experience 
+#autoLOC_6002308	4Kerbin^Norbit	Map four asteroids Kerbin orbit
+#autoLOC_6002674	0	Steering Adjust: Override
+#autoLOC_6002674	1	Steering Adjust: Auto
+#autoLOC_6002674	2	Steering Adjust: Override
+#autoLOC_6002674	12	Steering Adjust: Override
+#autoLOC_6002674	13	Steering Adjust: Override
+#autoLOC_6002674	1,234	Steering Adjust: Override
+#autoLOC_6002674	0.000	Steering Adjust: Override
+#autoLOC_6002674		Steering Adjust: Override
+#autoLOC_6002674	Jebediah^M	Steering Adjust: Auto
+#autoLOC_6002674	Valentina^F	Steering Adjust: Auto
+#autoLOC_6002674	The Mun^N	Steering Adjust: Auto
+#autoLOC_6002674	^m	Steering Adjust: Auto
+#autoLOC_6002674	^f	Steering Adjust: Auto
+#autoLOC_6002674	^p	Steering Adjust: Override
+#autoLOC_6002674	pilot	Steering Adjust: Auto
+#autoLOC_6002674	engineer	Steering Adjust: Auto
+#autoLOC_6002674	Orbit	Steering Adjust: Auto
+#autoLOC_6002674	sword^n	Steering Adjust: Auto
+#autoLOC_6002674	3	Steering Adjust: Override
+#autoLOC_6002674	Bob^M	Steering Adjust: Auto
+#autoLOC_6002674	4	Steering Adjust: Override
+#autoLOC_6005092	0	Repair: no kit required
+#autoLOC_6005092	1	Repair: 1 kit required
+#autoLOC_6005092	2	Repair: 2 kits required
+#autoLOC_6005092	12	Repair: 12 kits required
+#autoLOC_6005092	13	Repair: 13 kits required
+#autoLOC_6005092	1,234	Repair: 1,234 kits required
+#autoLOC_6005092	0.000	Repair: no kit required
+#autoLOC_6005092		Repair: no kit required
+#autoLOC_6005092	Jebediah^M	Repair: 1 kit required
+#autoLOC_6005092	Valentina^F	Repair: 1 kit required
+#autoLOC_6005092	The Mun^N	Repair: 1 kit required
+#autoLOC_6005092	^m	Repair: 1 kit required
+#autoLOC_6005092	^f	Repair: 1 kit required
+#autoLOC_6005092	^p	Repair:  kits required
+#autoLOC_6005092	pilot	Repair: 1 kit required
+#autoLOC_6005092	engineer	Repair: 1 kit required
+#autoLOC_6005092	Orbit	Repair: 1 kit required
+#autoLOC_6005092	sword^n	Repair: 1 kit required
+#autoLOC_6005092	3	Repair: 3 kits required
+#autoLOC_6005092	Bob^M	Repair: 1 kit required
+#autoLOC_6005092	4	Repair: 4 kits required
+#autoLOC_6100024	00	in flight over 0's 0
+#autoLOC_6100024	11	in flight over 1's 1
+#autoLOC_6100024	22	in flight over 2's 2
+#autoLOC_6100024	1212	in flight over 12's 12
+#autoLOC_6100024	1313	in flight over 13's 13
+#autoLOC_6100024	1,2341,234	in flight over 1,234's 1,234
+#autoLOC_6100024	0.0000.000	in flight over 0.000's 0.000
+#autoLOC_6100024		in flight over 's 
+#autoLOC_6100024	Jebediah^MJebediah^M	in flight over Jebediah's Jebediah
+#autoLOC_6100024	Valentina^FValentina^F	in flight over Valentina's Valentina
+#autoLOC_6100024	The Mun^NThe Mun^N	in flight over The Mun's The Mun
+#autoLOC_6100024	^m^m	in flight over 's 
+#autoLOC_6100024	^f^f	in flight over 's 
+#autoLOC_6100024	^p^p	in flight over 's 
+#autoLOC_6100024	pilotpilot	in flight over pilot's pilot
+#autoLOC_6100024	engineerengineer	in flight over engineer's engineer
+#autoLOC_6100024	OrbitOrbit	in flight over Orbit's Orbit
+#autoLOC_6100024	sword^nsword^n	in flight over a sword's sword
+#autoLOC_6100024	Jebediah^M2	in flight over Jebediah's 2
+#autoLOC_6100024	1^f	in flight over 1's 
+#autoLOC_6100024	3^p	in flight over 3's 
+#autoLOC_6100024	Bob^Mexperience	in flight over Bob's experience
+#autoLOC_6100024	4Kerbin^N	in flight over 4's Kerbin
+#autoLOC_6100025	00	to solid ground in 0's 0
+#autoLOC_6100025	11	to solid ground in 1's 1
+#autoLOC_6100025	22	to solid ground in 2's 2
+#autoLOC_6100025	1212	to solid ground in 12's 12
+#autoLOC_6100025	1313	to solid ground in 13's 13
+#autoLOC_6100025	1,2341,234	to solid ground in 1,234's 1,234
+#autoLOC_6100025	0.0000.000	to solid ground in 0.000's 0.000
+#autoLOC_6100025		to solid ground in 's 
+#autoLOC_6100025	Jebediah^MJebediah^M	to solid ground in Jebediah's Jebediah
+#autoLOC_6100025	Valentina^FValentina^F	to solid ground in Valentina's Valentina
+#autoLOC_6100025	The Mun^NThe Mun^N	to solid ground in The Mun's The Mun
+#autoLOC_6100025	^m^m	to solid ground in 's 
+#autoLOC_6100025	^f^f	to solid ground in 's 
+#autoLOC_6100025	^p^p	to solid ground in 's 
+#autoLOC_6100025	pilotpilot	to solid ground in pilot's pilot
+#autoLOC_6100025	engineerengineer	to solid ground in engineer's engineer
+#autoLOC_6100025	OrbitOrbit	to solid ground in Orbit's Orbit
+#autoLOC_6100025	sword^nsword^n	to solid ground in a sword's sword
+#autoLOC_6100025	Jebediah^M2	to solid ground in Jebediah's 2
+#autoLOC_6100025	1^f	to solid ground in 1's 
+#autoLOC_6100025	3^p	to solid ground in 3's 
+#autoLOC_6100025	Bob^Mexperience	to solid ground in Bob's experience
+#autoLOC_6100025	4Kerbin^N	to solid ground in 4's Kerbin
+#autoLOC_6100026	00	to the surface in 0's 0
+#autoLOC_6100026	11	to the surface in 1's 1
+#autoLOC_6100026	22	to the surface in 2's 2
+#autoLOC_6100026	1212	to the surface in 12's 12
+#autoLOC_6100026	1313	to the surface in 13's 13
+#autoLOC_6100026	1,2341,234	to the surface in 1,234's 1,234
+#autoLOC_6100026	0.0000.000	to the surface in 0.000's 0.000
+#autoLOC_6100026		to the surface in 's 
+#autoLOC_6100026	Jebediah^MJebediah^M	to the surface in Jebediah's Jebediah
+#autoLOC_6100026	Valentina^FValentina^F	to the surface in Valentina's Valentina
+#autoLOC_6100026	The Mun^NThe Mun^N	to the surface in The Mun's The Mun
+#autoLOC_6100026	^m^m	to the surface in 's 
+#autoLOC_6100026	^f^f	to the surface in 's 
+#autoLOC_6100026	^p^p	to the surface in 's 
+#autoLOC_6100026	pilotpilot	to the surface in pilot's pilot
+#autoLOC_6100026	engineerengineer	to the surface in engineer's engineer
+#autoLOC_6100026	OrbitOrbit	to the surface in Orbit's Orbit
+#autoLOC_6100026	sword^nsword^n	to the surface in a sword's sword
+#autoLOC_6100026	Jebediah^M2	to the surface in Jebediah's 2
+#autoLOC_6100026	1^f	to the surface in 1's 
+#autoLOC_6100026	3^p	to the surface in 3's 
+#autoLOC_6100026	Bob^Mexperience	to the surface in Bob's experience
+#autoLOC_6100026	4Kerbin^N	to the surface in 4's Kerbin
+#autoLOC_6100027	00	landed 0's 0
+#autoLOC_6100027	11	landed 1's 1
+#autoLOC_6100027	22	landed 2's 2
+#autoLOC_6100027	1212	landed 12's 12
+#autoLOC_6100027	1313	landed 13's 13
+#autoLOC_6100027	1,2341,234	landed 1,234's 1,234
+#autoLOC_6100027	0.0000.000	landed 0.000's 0.000
+#autoLOC_6100027		landed 's 
+#autoLOC_6100027	Jebediah^MJebediah^M	landed Jebediah's Jebediah
+#autoLOC_6100027	Valentina^FValentina^F	landed Valentina's Valentina
+#autoLOC_6100027	The Mun^NThe Mun^N	landed The Mun's The Mun
+#autoLOC_6100027	^m^m	landed 's 
+#autoLOC_6100027	^f^f	landed 's 
+#autoLOC_6100027	^p^p	landed 's 
+#autoLOC_6100027	pilotpilot	landed pilot's pilot
+#autoLOC_6100027	engineerengineer	landed engineer's engineer
+#autoLOC_6100027	OrbitOrbit	landed Orbit's Orbit
+#autoLOC_6100027	sword^nsword^n	landed a sword's sword
+#autoLOC_6100027	Jebediah^M2	landed Jebediah's 2
+#autoLOC_6100027	1^f	landed 1's 
+#autoLOC_6100027	3^p	landed 3's 
+#autoLOC_6100027	Bob^Mexperience	landed Bob's experience
+#autoLOC_6100027	4Kerbin^N	landed 4's Kerbin
+#autoLOC_6100028	00	into orbit over 0's 0
+#autoLOC_6100028	11	into orbit over 1's 1
+#autoLOC_6100028	22	into orbit over 2's 2
+#autoLOC_6100028	1212	into orbit over 12's 12
+#autoLOC_6100028	1313	into orbit over 13's 13
+#autoLOC_6100028	1,2341,234	into orbit over 1,234's 1,234
+#autoLOC_6100028	0.0000.000	into orbit over 0.000's 0.000
+#autoLOC_6100028		into orbit over 's 
+#autoLOC_6100028	Jebediah^MJebediah^M	into orbit over Jebediah's Jebediah
+#autoLOC_6100028	Valentina^FValentina^F	into orbit over Valentina's Valentina
+#autoLOC_6100028	The Mun^NThe Mun^N	into orbit over The Mun's The Mun
+#autoLOC_6100028	^m^m	into orbit over 's 
+#autoLOC_6100028	^f^f	into orbit over 's 
+#autoLOC_6100028	^p^p	into orbit over 's 
+#autoLOC_6100028	pilotpilot	into orbit over pilot's pilot
+#autoLOC_6100028	engineerengineer	into orbit over engineer's engineer
+#autoLOC_6100028	OrbitOrbit	into orbit over Orbit's Orbit
+#autoLOC_6100028	sword^nsword^n	into orbit over a sword's sword
+#autoLOC_6100028	Jebediah^M2	into orbit over Jebediah's 2
+#autoLOC_6100028	1^f	into orbit over 1's 
+#autoLOC_6100028	3^p	into orbit over 3's 
+#autoLOC_6100028	Bob^Mexperience	into orbit over Bob's experience
+#autoLOC_6100028	4Kerbin^N	into orbit over 4's Kerbin
+#autoLOC_6100029	00	orbiting over 0's 0
+#autoLOC_6100029	11	orbiting over 1's 1
+#autoLOC_6100029	22	orbiting over 2's 2
+#autoLOC_6100029	1212	orbiting over 12's 12
+#autoLOC_6100029	1313	orbiting over 13's 13
+#autoLOC_6100029	1,2341,234	orbiting over 1,234's 1,234
+#autoLOC_6100029	0.0000.000	orbiting over 0.000's 0.000
+#autoLOC_6100029		orbiting over 's 
+#autoLOC_6100029	Jebediah^MJebediah^M	orbiting over Jebediah's Jebediah
+#autoLOC_6100029	Valentina^FValentina^F	orbiting over Valentina's Valentina
+#autoLOC_6100029	The Mun^NThe Mun^N	orbiting over The Mun's The Mun
+#autoLOC_6100029	^m^m	orbiting over 's 
+#autoLOC_6100029	^f^f	orbiting over 's 
+#autoLOC_6100029	^p^p	orbiting over 's 
+#autoLOC_6100029	pilotpilot	orbiting over pilot's pilot
+#autoLOC_6100029	engineerengineer	orbiting over engineer's engineer
+#autoLOC_6100029	OrbitOrbit	orbiting over Orbit's Orbit
+#autoLOC_6100029	sword^nsword^n	orbiting over a sword's sword
+#autoLOC_6100029	Jebediah^M2	orbiting over Jebediah's 2
+#autoLOC_6100029	1^f	orbiting over 1's 
+#autoLOC_6100029	3^p	orbiting over 3's 
+#autoLOC_6100029	Bob^Mexperience	orbiting over Bob's experience
+#autoLOC_6100029	4Kerbin^N	orbiting over 4's Kerbin
+#autoLOC_6100030	00	into the ocean in 0's 0
+#autoLOC_6100030	11	into the ocean in 1's 1
+#autoLOC_6100030	22	into the ocean in 2's 2
+#autoLOC_6100030	1212	into the ocean in 12's 12
+#autoLOC_6100030	1313	into the ocean in 13's 13
+#autoLOC_6100030	1,2341,234	into the ocean in 1,234's 1,234
+#autoLOC_6100030	0.0000.000	into the ocean in 0.000's 0.000
+#autoLOC_6100030		into the ocean in 's 
+#autoLOC_6100030	Jebediah^MJebediah^M	into the ocean in Jebediah's Jebediah
+#autoLOC_6100030	Valentina^FValentina^F	into the ocean in Valentina's Valentina
+#autoLOC_6100030	The Mun^NThe Mun^N	into the ocean in The Mun's The Mun
+#autoLOC_6100030	^m^m	into the ocean in 's 
+#autoLOC_6100030	^f^f	into the ocean in 's 
+#autoLOC_6100030	^p^p	into the ocean in 's 
+#autoLOC_6100030	pilotpilot	into the ocean in pilot's pilot
+#autoLOC_6100030	engineerengineer	into the ocean in engineer's engineer
+#autoLOC_6100030	OrbitOrbit	into the ocean in Orbit's Orbit
+#autoLOC_6100030	sword^nsword^n	into the ocean in a sword's sword
+#autoLOC_6100030	Jebediah^M2	into the ocean in Jebediah's 2
+#autoLOC_6100030	1^f	into the ocean in 1's 
+#autoLOC_6100030	3^p	into the ocean in 3's 
+#autoLOC_6100030	Bob^Mexperience	into the ocean in Bob's experience
+#autoLOC_6100030	4Kerbin^N	into the ocean in 4's Kerbin
+#autoLOC_6100031	00	splashed down on 0's 0
+#autoLOC_6100031	11	splashed down on 1's 1
+#autoLOC_6100031	22	splashed down on 2's 2
+#autoLOC_6100031	1212	splashed down on 12's 12
+#autoLOC_6100031	1313	splashed down on 13's 13
+#autoLOC_6100031	1,2341,234	splashed down on 1,234's 1,234
+#autoLOC_6100031	0.0000.000	splashed down on 0.000's 0.000
+#autoLOC_6100031		splashed down on 's 
+#autoLOC_6100031	Jebediah^MJebediah^M	splashed down on Jebediah's Jebediah
+#autoLOC_6100031	Valentina^FValentina^F	splashed down on Valentina's Valentina
+#autoLOC_6100031	The Mun^NThe Mun^N	splashed down on The Mun's The Mun
+#autoLOC_6100031	^m^m	splashed down on 's 
+#autoLOC_6100031	^f^f	splashed down on 's 
+#autoLOC_6100031	^p^p	splashed down on 's 
+#autoLOC_6100031	pilotpilot	splashed down on pilot's pilot
+#autoLOC_6100031	engineerengineer	splashed down on engineer's engineer
+#autoLOC_6100031	OrbitOrbit	splashed down on Orbit's Orbit
+#autoLOC_6100031	sword^nsword^n	splashed down on a sword's sword
+#autoLOC_6100031	Jebediah^M2	splashed down on Jebediah's 2
+#autoLOC_6100031	1^f	splashed down on 1's 
+#autoLOC_6100031	3^p	splashed down on 3's 
+#autoLOC_6100031	Bob^Mexperience	splashed down on Bob's experience
+#autoLOC_6100031	4Kerbin^N	splashed down on 4's Kerbin
+#autoLOC_6100032	00	into a sub-orbital trajectory over 0's 0
+#autoLOC_6100032	11	into a sub-orbital trajectory over 1's 1
+#autoLOC_6100032	22	into a sub-orbital trajectory over 2's 2
+#autoLOC_6100032	1212	into a sub-orbital trajectory over 12's 12
+#autoLOC_6100032	1313	into a sub-orbital trajectory over 13's 13
+#autoLOC_6100032	1,2341,234	into a sub-orbital trajectory over 1,234's 1,234
+#autoLOC_6100032	0.0000.000	into a sub-orbital trajectory over 0.000's 0.000
+#autoLOC_6100032		into a sub-orbital trajectory over 's 
+#autoLOC_6100032	Jebediah^MJebediah^M	into a sub-orbital trajectory over Jebediah's Jebediah
+#autoLOC_6100032	Valentina^FValentina^F	into a sub-orbital trajectory over Valentina's Valentina
+#autoLOC_6100032	The Mun^NThe Mun^N	into a sub-orbital trajectory over The Mun's The Mun
+#autoLOC_6100032	^m^m	into a sub-orbital trajectory over 's 
+#autoLOC_6100032	^f^f	into a sub-orbital trajectory over 's 
+#autoLOC_6100032	^p^p	into a sub-orbital trajectory over 's 
+#autoLOC_6100032	pilotpilot	into a sub-orbital trajectory over pilot's pilot
+#autoLOC_6100032	engineerengineer	into a sub-orbital trajectory over engineer's engineer
+#autoLOC_6100032	OrbitOrbit	into a sub-orbital trajectory over Orbit's Orbit
+#autoLOC_6100032	sword^nsword^n	into a sub-orbital trajectory over a sword's sword
+#autoLOC_6100032	Jebediah^M2	into a sub-orbital trajectory over Jebediah's 2
+#autoLOC_6100032	1^f	into a sub-orbital trajectory over 1's 
+#autoLOC_6100032	3^p	into a sub-orbital trajectory over 3's 
+#autoLOC_6100032	Bob^Mexperience	into a sub-orbital trajectory over Bob's experience
+#autoLOC_6100032	4Kerbin^N	into a sub-orbital trajectory over 4's Kerbin
+#autoLOC_6100033	00	on a sub-orbital trajectory over 0's 0
+#autoLOC_6100033	11	on a sub-orbital trajectory over 1's 1
+#autoLOC_6100033	22	on a sub-orbital trajectory over 2's 2
+#autoLOC_6100033	1212	on a sub-orbital trajectory over 12's 12
+#autoLOC_6100033	1313	on a sub-orbital trajectory over 13's 13
+#autoLOC_6100033	1,2341,234	on a sub-orbital trajectory over 1,234's 1,234
+#autoLOC_6100033	0.0000.000	on a sub-orbital trajectory over 0.000's 0.000
+#autoLOC_6100033		on a sub-orbital trajectory over 's 
+#autoLOC_6100033	Jebediah^MJebediah^M	on a sub-orbital trajectory over Jebediah's Jebediah
+#autoLOC_6100033	Valentina^FValentina^F	on a sub-orbital trajectory over Valentina's Valentina
+#autoLOC_6100033	The Mun^NThe Mun^N	on a sub-orbital trajectory over The Mun's The Mun
+#autoLOC_6100033	^m^m	on a sub-orbital trajectory over 's 
+#autoLOC_6100033	^f^f	on a sub-orbital trajectory over 's 
+#autoLOC_6100033	^p^p	on a sub-orbital trajectory over 's 
+#autoLOC_6100033	pilotpilot	on a sub-orbital trajectory over pilot's pilot
+#autoLOC_6100033	engineerengineer	on a sub-orbital trajectory over engineer's engineer
+#autoLOC_6100033	OrbitOrbit	on a sub-orbital trajectory over Orbit's Orbit
+#autoLOC_6100033	sword^nsword^n	on a sub-orbital trajectory over a sword's sword
+#autoLOC_6100033	Jebediah^M2	on a sub-orbital trajectory over Jebediah's 2
+#autoLOC_6100033	1^f	on a sub-orbital trajectory over 1's 
+#autoLOC_6100033	3^p	on a sub-orbital trajectory over 3's 
+#autoLOC_6100033	Bob^Mexperience	on a sub-orbital trajectory over Bob's experience
+#autoLOC_6100033	4Kerbin^N	on a sub-orbital trajectory over 4's Kerbin
+#autoLOC_6100034	00	into an escape trajectory over 0's 0
+#autoLOC_6100034	11	into an escape trajectory over 1's 1
+#autoLOC_6100034	22	into an escape trajectory over 2's 2
+#autoLOC_6100034	1212	into an escape trajectory over 12's 12
+#autoLOC_6100034	1313	into an escape trajectory over 13's 13
+#autoLOC_6100034	1,2341,234	into an escape trajectory over 1,234's 1,234
+#autoLOC_6100034	0.0000.000	into an escape trajectory over 0.000's 0.000
+#autoLOC_6100034		into an escape trajectory over 's 
+#autoLOC_6100034	Jebediah^MJebediah^M	into an escape trajectory over Jebediah's Jebediah
+#autoLOC_6100034	Valentina^FValentina^F	into an escape trajectory over Valentina's Valentina
+#autoLOC_6100034	The Mun^NThe Mun^N	into an escape trajectory over The Mun's The Mun
+#autoLOC_6100034	^m^m	into an escape trajectory over 's 
+#autoLOC_6100034	^f^f	into an escape trajectory over 's 
+#autoLOC_6100034	^p^p	into an escape trajectory over 's 
+#autoLOC_6100034	pilotpilot	into an escape trajectory over pilot's pilot
+#autoLOC_6100034	engineerengineer	into an escape trajectory over engineer's engineer
+#autoLOC_6100034	OrbitOrbit	into an escape trajectory over Orbit's Orbit
+#autoLOC_6100034	sword^nsword^n	into an escape trajectory over a sword's sword
+#autoLOC_6100034	Jebediah^M2	into an escape trajectory over Jebediah's 2
+#autoLOC_6100034	1^f	into an escape trajectory over 1's 
+#autoLOC_6100034	3^p	into an escape trajectory over 3's 
+#autoLOC_6100034	Bob^Mexperience	into an escape trajectory over Bob's experience
+#autoLOC_6100034	4Kerbin^N	into an escape trajectory over 4's Kerbin
+#autoLOC_6100035	00	on an escape trajectory over 0's 0
+#autoLOC_6100035	11	on an escape trajectory over 1's 1
+#autoLOC_6100035	22	on an escape trajectory over 2's 2
+#autoLOC_6100035	1212	on an escape trajectory over 12's 12
+#autoLOC_6100035	1313	on an escape trajectory over 13's 13
+#autoLOC_6100035	1,2341,234	on an escape trajectory over 1,234's 1,234
+#autoLOC_6100035	0.0000.000	on an escape trajectory over 0.000's 0.000
+#autoLOC_6100035		on an escape trajectory over 's 
+#autoLOC_6100035	Jebediah^MJebediah^M	on an escape trajectory over Jebediah's Jebediah
+#autoLOC_6100035	Valentina^FValentina^F	on an escape trajectory over Valentina's Valentina
+#autoLOC_6100035	The Mun^NThe Mun^N	on an escape trajectory over The Mun's The Mun
+#autoLOC_6100035	^m^m	on an escape trajectory over 's 
+#autoLOC_6100035	^f^f	on an escape trajectory over 's 
+#autoLOC_6100035	^p^p	on an escape trajectory over 's 
+#autoLOC_6100035	pilotpilot	on an escape trajectory over pilot's pilot
+#autoLOC_6100035	engineerengineer	on an escape trajectory over engineer's engineer
+#autoLOC_6100035	OrbitOrbit	on an escape trajectory over Orbit's Orbit
+#autoLOC_6100035	sword^nsword^n	on an escape trajectory over a sword's sword
+#autoLOC_6100035	Jebediah^M2	on an escape trajectory over Jebediah's 2
+#autoLOC_6100035	1^f	on an escape trajectory over 1's 
+#autoLOC_6100035	3^p	on an escape trajectory over 3's 
+#autoLOC_6100035	Bob^Mexperience	on an escape trajectory over Bob's experience
+#autoLOC_6100035	4Kerbin^N	on an escape trajectory over 4's Kerbin
+#autoLOC_6100052	00	0's 0
+#autoLOC_6100052	11	1's 1
+#autoLOC_6100052	22	2's 2
+#autoLOC_6100052	1212	12's 12
+#autoLOC_6100052	1313	13's 13
+#autoLOC_6100052	1,2341,234	1,234's 1,234
+#autoLOC_6100052	0.0000.000	0.000's 0.000
+#autoLOC_6100052		's 
+#autoLOC_6100052	Jebediah^MJebediah^M	Jebediah's Jebediah
+#autoLOC_6100052	Valentina^FValentina^F	Valentina's Valentina
+#autoLOC_6100052	The Mun^NThe Mun^N	The Mun's The Mun
+#autoLOC_6100052	^m^m	's 
+#autoLOC_6100052	^f^f	's 
+#autoLOC_6100052	^p^p	's 
+#autoLOC_6100052	pilotpilot	pilot's pilot
+#autoLOC_6100052	engineerengineer	engineer's engineer
+#autoLOC_6100052	OrbitOrbit	Orbit's Orbit
+#autoLOC_6100052	sword^nsword^n	a sword's sword
+#autoLOC_6100052	Jebediah^M2	Jebediah's 2
+#autoLOC_6100052	1^f	1's 
+#autoLOC_6100052	3^p	3's 
+#autoLOC_6100052	Bob^Mexperience	Bob's experience
+#autoLOC_6100052	4Kerbin^N	4's Kerbin
+#autoLOC_6100058	000	Recover 0 and 0's 0 from the surface of 0.
+#autoLOC_6100058	111	Recover 1 and 1's 1 from the surface of 1.
+#autoLOC_6100058	222	Recover 2 and 2's 2 from the surface of 2.
+#autoLOC_6100058	121212	Recover 12 and 12's 12 from the surface of 12.
+#autoLOC_6100058	131313	Recover 13 and 13's 13 from the surface of 13.
+#autoLOC_6100058	1,2341,2341,234	Recover 1,234 and 1,234's 1,234 from the surface of 1,234.
+#autoLOC_6100058	0.0000.0000.000	Recover 0.000 and 0.000's 0.000 from the surface of 0.000.
+#autoLOC_6100058		Recover  and 's  from the surface of .
+#autoLOC_6100058	Jebediah^MJebediah^MJebediah^M	Recover Jebediah and Jebediah's Jebediah from the surface of Jebediah.
+#autoLOC_6100058	Valentina^FValentina^FValentina^F	Recover Valentina and Valentina's Valentina from the surface of Valentina.
+#autoLOC_6100058	The Mun^NThe Mun^NThe Mun^N	Recover The Mun and The Mun's The Mun from the surface of The Mun.
+#autoLOC_6100058	^m^m^m	Recover  and 's  from the surface of .
+#autoLOC_6100058	^f^f^f	Recover  and 's  from the surface of .
+#autoLOC_6100058	^p^p^p	Recover  and 's  from the surface of .
+#autoLOC_6100058	pilotpilotpilot	Recover pilot and pilot's pilot from the surface of pilot.
+#autoLOC_6100058	engineerengineerengineer	Recover engineer and engineer's engineer from the surface of engineer.
+#autoLOC_6100058	OrbitOrbitOrbit	Recover Orbit and Orbit's Orbit from the surface of Orbit.
+#autoLOC_6100058	sword^nsword^nsword^n	Recover sword and a sword's sword from the surface of sword.
+#autoLOC_6100058	Jebediah^M2^m	Recover Jebediah and Jebediah's 2 from the surface of .
+#autoLOC_6100058	1^f0	Recover 1 and 1's  from the surface of 0.
+#autoLOC_6100058	3^p1	Recover 3 and 3's  from the surface of 1.
+#autoLOC_6100058	Bob^Mexperience	Recover Bob and Bob's experience from the surface of .
+#autoLOC_6100058	4Kerbin^Norbit	Recover 4 and 4's Kerbin from the surface of orbit.
+#autoLOC_6100059	000	Recover 0 and 0's 0 from orbit of 0.
+#autoLOC_6100059	111	Recover 1 and 1's 1 from orbit of 1.
+#autoLOC_6100059	222	Recover 2 and 2's 2 from orbit of 2.
+#autoLOC_6100059	121212	Recover 12 and 12's 12 from orbit of 12.
+#autoLOC_6100059	131313	Recover 13 and 13's 13 from orbit of 13.
+#autoLOC_6100059	1,2341,2341,234	Recover 1,234 and 1,234's 1,234 from orbit of 1,234.
+#autoLOC_6100059	0.0000.0000.000	Recover 0.000 and 0.000's 0.000 from orbit of 0.000.
+#autoLOC_6100059		Recover  and 's  from orbit of .
+#autoLOC_6100059	Jebediah^MJebediah^MJebediah^M	Recover Jebediah and Jebediah's Jebediah from orbit of Jebediah.
+#autoLOC_6100059	Valentina^FValentina^FValentina^F	Recover Valentina and Valentina's Valentina from orbit of Valentina.
+#autoLOC_6100059	The Mun^NThe Mun^NThe Mun^N	Recover The Mun and The Mun's The Mun from orbit of The Mun.
+#autoLOC_6100059	^m^m^m	Recover  and 's  from orbit of .
+#autoLOC_6100059	^f^f^f	Recover  and 's  from orbit of .
+#autoLOC_6100059	^p^p^p	Recover  and 's  from orbit of .
+#autoLOC_6100059	pilotpilotpilot	Recover pilot and pilot's pilot from orbit of pilot.
+#autoLOC_6100059	engineerengineerengineer	Recover engineer and engineer's engineer from orbit of engineer.
+#autoLOC_6100059	OrbitOrbitOrbit	Recover Orbit and Orbit's Orbit from orbit of Orbit.
+#autoLOC_6100059	sword^nsword^nsword^n	Recover sword and a sword's sword from orbit of sword.
+#autoLOC_6100059	Jebediah^M2^m	Recover Jebediah and Jebediah's 2 from orbit of .
+#autoLOC_6100059	1^f0	Recover 1 and 1's  from orbit of 0.
+#autoLOC_6100059	3^p1	Recover 3 and 3's  from orbit of 1.
+#autoLOC_6100059	Bob^Mexperience	Recover Bob and Bob's experience from orbit of .
+#autoLOC_6100059	4Kerbin^Norbit	Recover 4 and 4's Kerbin from orbit of orbit.
+#autoLOC_6100060	000	Rescue 0, who is stranded in low 0 orbit. Return it safely to 0.
+#autoLOC_6100060	111	Rescue 1, who is stranded in low 1 orbit. Return it safely to 1.
+#autoLOC_6100060	222	Rescue 2, who is stranded in low 2 orbit. Return it safely to 2.
+#autoLOC_6100060	121212	Rescue 12, who is stranded in low 12 orbit. Return it safely to 12.
+#autoLOC_6100060	131313	Rescue 13, who is stranded in low 13 orbit. Return it safely to 13.
+#autoLOC_6100060	1,2341,2341,234	Rescue 1,234, who is stranded in low 1,234 orbit. Return it safely to 1,234.
+#autoLOC_6100060	0.0000.0000.000	Rescue 0.000, who is stranded in low 0.000 orbit. Return it safely to 0.000.
+#autoLOC_6100060		Rescue , who is stranded in low  orbit. Return it safely to .
+#autoLOC_6100060	Jebediah^MJebediah^MJebediah^M	Rescue Jebediah, who is stranded in low Jebediah orbit. Return him safely to Jebediah.
+#autoLOC_6100060	Valentina^FValentina^FValentina^F	Rescue Valentina, who is stranded in low Valentina orbit. Return her safely to Valentina.
+#autoLOC_6100060	The Mun^NThe Mun^NThe Mun^N	Rescue The Mun, who is stranded in low The Mun orbit. Return it safely to The Mun.
+#autoLOC_6100060	^m^m^m	Rescue , who is stranded in low  orbit. Return him safely to .
+#autoLOC_6100060	^f^f^f	Rescue , who is stranded in low  orbit. Return her safely to .
+#autoLOC_6100060	^p^p^p	Rescue , who is stranded in low  orbit. Return them safely to .
+#autoLOC_6100060	pilotpilotpilot	Rescue pilot, who is stranded in low pilot orbit. Return it safely to pilot.
+#autoLOC_6100060	engineerengineerengineer	Rescue engineer, who is stranded in low engineer orbit. Return it safely to engineer.
+#autoLOC_6100060	OrbitOrbitOrbit	Rescue Orbit, who is stranded in low Orbit orbit. Return it safely to Orbit.
+#autoLOC_6100060	sword^nsword^nsword^n	Rescue sword, who is stranded in low sword orbit. Return it safely to sword.
+#autoLOC_6100060	Jebediah^M2^m	Rescue Jebediah, who is stranded in low 2 orbit. Return him safely to .
+#autoLOC_6100060	1^f0	Rescue 1, who is stranded in low  orbit. Return it safely to 0.
+#autoLOC_6100060	3^p1	Rescue 3, who is stranded in low  orbit. Return it safely to 1.
+#autoLOC_6100060	Bob^Mexperience	Rescue Bob, who is stranded in low experience orbit. Return him safely to .
+#autoLOC_6100060	4Kerbin^Norbit	Rescue 4, who is stranded in low Kerbin orbit. Return it safely to orbit.
+#autoLOC_6100061	000	Rescue 0, who is stranded on the surface of 0. Return it safely to 0.
+#autoLOC_6100061	111	Rescue 1, who is stranded on the surface of 1. Return it safely to 1.
+#autoLOC_6100061	222	Rescue 2, who is stranded on the surface of 2. Return it safely to 2.
+#autoLOC_6100061	121212	Rescue 12, who is stranded on the surface of 12. Return it safely to 12.
+#autoLOC_6100061	131313	Rescue 13, who is stranded on the surface of 13. Return it safely to 13.
+#autoLOC_6100061	1,2341,2341,234	Rescue 1,234, who is stranded on the surface of 1,234. Return it safely to 1,234.
+#autoLOC_6100061	0.0000.0000.000	Rescue 0.000, who is stranded on the surface of 0.000. Return it safely to 0.000.
+#autoLOC_6100061		Rescue , who is stranded on the surface of . Return it safely to .
+#autoLOC_6100061	Jebediah^MJebediah^MJebediah^M	Rescue Jebediah, who is stranded on the surface of Jebediah. Return him safely to Jebediah.
+#autoLOC_6100061	Valentina^FValentina^FValentina^F	Rescue Valentina, who is stranded on the surface of Valentina. Return her safely to Valentina.
+#autoLOC_6100061	The Mun^NThe Mun^NThe Mun^N	Rescue The Mun, who is stranded on the surface of The Mun. Return it safely to The Mun.
+#autoLOC_6100061	^m^m^m	Rescue , who is stranded on the surface of . Return him safely to .
+#autoLOC_6100061	^f^f^f	Rescue , who is stranded on the surface of . Return her safely to .
+#autoLOC_6100061	^p^p^p	Rescue , who is stranded on the surface of . Return them safely to .
+#autoLOC_6100061	pilotpilotpilot	Rescue pilot, who is stranded on the surface of pilot. Return it safely to pilot.
+#autoLOC_6100061	engineerengineerengineer	Rescue engineer, who is stranded on the surface of engineer. Return it safely to engineer.
+#autoLOC_6100061	OrbitOrbitOrbit	Rescue Orbit, who is stranded on the surface of Orbit. Return it safely to Orbit.
+#autoLOC_6100061	sword^nsword^nsword^n	Rescue sword, who is stranded on the surface of sword. Return it safely to sword.
+#autoLOC_6100061	Jebediah^M2^m	Rescue Jebediah, who is stranded on the surface of 2. Return him safely to .
+#autoLOC_6100061	1^f0	Rescue 1, who is stranded on the surface of . Return it safely to 0.
+#autoLOC_6100061	3^p1	Rescue 3, who is stranded on the surface of . Return it safely to 1.
+#autoLOC_6100061	Bob^Mexperience	Rescue Bob, who is stranded on the surface of experience. Return him safely to .
+#autoLOC_6100061	4Kerbin^Norbit	Rescue 4, who is stranded on the surface of Kerbin. Return it safely to orbit.
+#autoLOC_6100062	000	Rescue 0, who is stranded in orbit around 0. Return it safely to 0.
+#autoLOC_6100062	111	Rescue 1, who is stranded in orbit around 1. Return it safely to 1.
+#autoLOC_6100062	222	Rescue 2, who is stranded in orbit around 2. Return it safely to 2.
+#autoLOC_6100062	121212	Rescue 12, who is stranded in orbit around 12. Return it safely to 12.
+#autoLOC_6100062	131313	Rescue 13, who is stranded in orbit around 13. Return it safely to 13.
+#autoLOC_6100062	1,2341,2341,234	Rescue 1,234, who is stranded in orbit around 1,234. Return it safely to 1,234.
+#autoLOC_6100062	0.0000.0000.000	Rescue 0.000, who is stranded in orbit around 0.000. Return it safely to 0.000.
+#autoLOC_6100062		Rescue , who is stranded in orbit around . Return it safely to .
+#autoLOC_6100062	Jebediah^MJebediah^MJebediah^M	Rescue Jebediah, who is stranded in orbit around Jebediah. Return him safely to Jebediah.
+#autoLOC_6100062	Valentina^FValentina^FValentina^F	Rescue Valentina, who is stranded in orbit around Valentina. Return her safely to Valentina.
+#autoLOC_6100062	The Mun^NThe Mun^NThe Mun^N	Rescue The Mun, who is stranded in orbit around The Mun. Return it safely to The Mun.
+#autoLOC_6100062	^m^m^m	Rescue , who is stranded in orbit around . Return him safely to .
+#autoLOC_6100062	^f^f^f	Rescue , who is stranded in orbit around . Return her safely to .
+#autoLOC_6100062	^p^p^p	Rescue , who is stranded in orbit around . Return them safely to .
+#autoLOC_6100062	pilotpilotpilot	Rescue pilot, who is stranded in orbit around pilot. Return it safely to pilot.
+#autoLOC_6100062	engineerengineerengineer	Rescue engineer, who is stranded in orbit around engineer. Return it safely to engineer.
+#autoLOC_6100062	OrbitOrbitOrbit	Rescue Orbit, who is stranded in orbit around Orbit. Return it safely to Orbit.
+#autoLOC_6100062	sword^nsword^nsword^n	Rescue sword, who is stranded in orbit around sword. Return it safely to sword.
+#autoLOC_6100062	Jebediah^M2^m	Rescue Jebediah, who is stranded in orbit around 2. Return him safely to .
+#autoLOC_6100062	1^f0	Rescue 1, who is stranded in orbit around . Return it safely to 0.
+#autoLOC_6100062	3^p1	Rescue 3, who is stranded in orbit around . Return it safely to 1.
+#autoLOC_6100062	Bob^Mexperience	Rescue Bob, who is stranded in orbit around experience. Return him safely to .
+#autoLOC_6100062	4Kerbin^Norbit	Rescue 4, who is stranded in orbit around Kerbin. Return it safely to orbit.
+#autoLOC_6100066	000	Rescue 0, who is stranded in low 0 orbit with valuable data. Return it and what is left of its vessel to 0.
+#autoLOC_6100066	111	Rescue 1, who is stranded in low 1 orbit with valuable data. Return it and what is left of its vessel to 1.
+#autoLOC_6100066	222	Rescue 2, who is stranded in low 2 orbit with valuable data. Return it and what is left of its vessel to 2.
+#autoLOC_6100066	121212	Rescue 12, who is stranded in low 12 orbit with valuable data. Return it and what is left of its vessel to 12.
+#autoLOC_6100066	131313	Rescue 13, who is stranded in low 13 orbit with valuable data. Return it and what is left of its vessel to 13.
+#autoLOC_6100066	1,2341,2341,234	Rescue 1,234, who is stranded in low 1,234 orbit with valuable data. Return it and what is left of its vessel to 1,234.
+#autoLOC_6100066	0.0000.0000.000	Rescue 0.000, who is stranded in low 0.000 orbit with valuable data. Return it and what is left of its vessel to 0.000.
+#autoLOC_6100066		Rescue , who is stranded in low  orbit with valuable data. Return it and what is left of its vessel to .
+#autoLOC_6100066	Jebediah^MJebediah^MJebediah^M	Rescue Jebediah, who is stranded in low Jebediah orbit with valuable data. Return him and what is left of his vessel to Jebediah.
+#autoLOC_6100066	Valentina^FValentina^FValentina^F	Rescue Valentina, who is stranded in low Valentina orbit with valuable data. Return her and what is left of her vessel to Valentina.
+#autoLOC_6100066	The Mun^NThe Mun^NThe Mun^N	Rescue The Mun, who is stranded in low The Mun orbit with valuable data. Return it and what is left of its vessel to The Mun.
+#autoLOC_6100066	^m^m^m	Rescue , who is stranded in low  orbit with valuable data. Return him and what is left of his vessel to .
+#autoLOC_6100066	^f^f^f	Rescue , who is stranded in low  orbit with valuable data. Return her and what is left of her vessel to .
+#autoLOC_6100066	^p^p^p	Rescue , who is stranded in low  orbit with valuable data. Return them and what is left of their vessel to .
+#autoLOC_6100066	pilotpilotpilot	Rescue pilot, who is stranded in low pilot orbit with valuable data. Return it and what is left of its vessel to pilot.
+#autoLOC_6100066	engineerengineerengineer	Rescue engineer, who is stranded in low engineer orbit with valuable data. Return it and what is left of its vessel to engineer.
+#autoLOC_6100066	OrbitOrbitOrbit	Rescue Orbit, who is stranded in low Orbit orbit with valuable data. Return it and what is left of its vessel to Orbit.
+#autoLOC_6100066	sword^nsword^nsword^n	Rescue sword, who is stranded in low sword orbit with valuable data. Return it and what is left of its vessel to sword.
+#autoLOC_6100066	Jebediah^M2^m	Rescue Jebediah, who is stranded in low 2 orbit with valuable data. Return him and what is left of his vessel to .
+#autoLOC_6100066	1^f0	Rescue 1, who is stranded in low  orbit with valuable data. Return it and what is left of its vessel to 0.
+#autoLOC_6100066	3^p1	Rescue 3, who is stranded in low  orbit with valuable data. Return it and what is left of its vessel to 1.
+#autoLOC_6100066	Bob^Mexperience	Rescue Bob, who is stranded in low experience orbit with valuable data. Return him and what is left of his vessel to .
+#autoLOC_6100066	4Kerbin^Norbit	Rescue 4, who is stranded in low Kerbin orbit with valuable data. Return it and what is left of its vessel to orbit.
+#autoLOC_6100067	000	Rescue 0, who is stranded on the surface of 0 with valuable data. Return it and what is left of its vessel to 0.
+#autoLOC_6100067	111	Rescue 1, who is stranded on the surface of 1 with valuable data. Return it and what is left of its vessel to 1.
+#autoLOC_6100067	222	Rescue 2, who is stranded on the surface of 2 with valuable data. Return it and what is left of its vessel to 2.
+#autoLOC_6100067	121212	Rescue 12, who is stranded on the surface of 12 with valuable data. Return it and what is left of its vessel to 12.
+#autoLOC_6100067	131313	Rescue 13, who is stranded on the surface of 13 with valuable data. Return it and what is left of its vessel to 13.
+#autoLOC_6100067	1,2341,2341,234	Rescue 1,234, who is stranded on the surface of 1,234 with valuable data. Return it and what is left of its vessel to 1,234.
+#autoLOC_6100067	0.0000.0000.000	Rescue 0.000, who is stranded on the surface of 0.000 with valuable data. Return it and what is left of its vessel to 0.000.
+#autoLOC_6100067		Rescue , who is stranded on the surface of  with valuable data. Return it and what is left of its vessel to .
+#autoLOC_6100067	Jebediah^MJebediah^MJebediah^M	Rescue Jebediah, who is stranded on the surface of Jebediah with valuable data. Return him and what is left of his vessel to Jebediah.
+#autoLOC_6100067	Valentina^FValentina^FValentina^F	Rescue Valentina, who is stranded on the surface of Valentina with valuable data. Return her and what is left of her vessel to Valentina.
+#autoLOC_6100067	The Mun^NThe Mun^NThe Mun^N	Rescue The Mun, who is stranded on the surface of The Mun with valuable data. Return it and what is left of its vessel to The Mun.
+#autoLOC_6100067	^m^m^m	Rescue , who is stranded on the surface of  with valuable data. Return him and what is left of his vessel to .
+#autoLOC_6100067	^f^f^f	Rescue , who is stranded on the surface of  with valuable data. Return her and what is left of her vessel to .
+#autoLOC_6100067	^p^p^p	Rescue , who is stranded on the surface of  with valuable data. Return them and what is left of their vessel to .
+#autoLOC_6100067	pilotpilotpilot	Rescue pilot, who is stranded on the surface of pilot with valuable data. Return it and what is left of its vessel to pilot.
+#autoLOC_6100067	engineerengineerengineer	Rescue engineer, who is stranded on the surface of engineer with valuable data. Return it and what is left of its vessel to engineer.
+#autoLOC_6100067	OrbitOrbitOrbit	Rescue Orbit, who is stranded on the surface of Orbit with valuable data. Return it and what is left of its vessel to Orbit.
+#autoLOC_6100067	sword^nsword^nsword^n	Rescue sword, who is stranded on the surface of sword with valuable data. Return it and what is left of its vessel to sword.
+#autoLOC_6100067	Jebediah^M2^m	Rescue Jebediah, who is stranded on the surface of 2 with valuable data. Return him and what is left of his vessel to .
+#autoLOC_6100067	1^f0	Rescue 1, who is stranded on the surface of  with valuable data. Return it and what is left of its vessel to 0.
+#autoLOC_6100067	3^p1	Rescue 3, who is stranded on the surface of  with valuable data. Return it and what is left of its vessel to 1.
+#autoLOC_6100067	Bob^Mexperience	Rescue Bob, who is stranded on the surface of experience with valuable data. Return him and what is left of his vessel to .
+#autoLOC_6100067	4Kerbin^Norbit	Rescue 4, who is stranded on the surface of Kerbin with valuable data. Return it and what is left of its vessel to orbit.
+#autoLOC_6100068	000	Rescue 0, who is stranded in orbit around 0 with valuable data. Return it and what is left of its vessel to 0.
+#autoLOC_6100068	111	Rescue 1, who is stranded in orbit around 1 with valuable data. Return it and what is left of its vessel to 1.
+#autoLOC_6100068	222	Rescue 2, who is stranded in orbit around 2 with valuable data. Return it and what is left of its vessel to 2.
+#autoLOC_6100068	121212	Rescue 12, who is stranded in orbit around 12 with valuable data. Return it and what is left of its vessel to 12.
+#autoLOC_6100068	131313	Rescue 13, who is stranded in orbit around 13 with valuable data. Return it and what is left of its vessel to 13.
+#autoLOC_6100068	1,2341,2341,234	Rescue 1,234, who is stranded in orbit around 1,234 with valuable data. Return it and what is left of its vessel to 1,234.
+#autoLOC_6100068	0.0000.0000.000	Rescue 0.000, who is stranded in orbit around 0.000 with valuable data. Return it and what is left of its vessel to 0.000.
+#autoLOC_6100068		Rescue , who is stranded in orbit around  with valuable data. Return it and what is left of its vessel to .
+#autoLOC_6100068	Jebediah^MJebediah^MJebediah^M	Rescue Jebediah, who is stranded in orbit around Jebediah with valuable data. Return him and what is left of his vessel to Jebediah.
+#autoLOC_6100068	Valentina^FValentina^FValentina^F	Rescue Valentina, who is stranded in orbit around Valentina with valuable data. Return her and what is left of her vessel to Valentina.
+#autoLOC_6100068	The Mun^NThe Mun^NThe Mun^N	Rescue The Mun, who is stranded in orbit around The Mun with valuable data. Return it and what is left of its vessel to The Mun.
+#autoLOC_6100068	^m^m^m	Rescue , who is stranded in orbit around  with valuable data. Return him and what is left of his vessel to .
+#autoLOC_6100068	^f^f^f	Rescue , who is stranded in orbit around  with valuable data. Return her and what is left of her vessel to .
+#autoLOC_6100068	^p^p^p	Rescue , who is stranded in orbit around  with valuable data. Return them and what is left of their vessel to .
+#autoLOC_6100068	pilotpilotpilot	Rescue pilot, who is stranded in orbit around pilot with valuable data. Return it and what is left of its vessel to pilot.
+#autoLOC_6100068	engineerengineerengineer	Rescue engineer, who is stranded in orbit around engineer with valuable data. Return it and what is left of its vessel to engineer.
+#autoLOC_6100068	OrbitOrbitOrbit	Rescue Orbit, who is stranded in orbit around Orbit with valuable data. Return it and what is left of its vessel to Orbit.
+#autoLOC_6100068	sword^nsword^nsword^n	Rescue sword, who is stranded in orbit around sword with valuable data. Return it and what is left of its vessel to sword.
+#autoLOC_6100068	Jebediah^M2^m	Rescue Jebediah, who is stranded in orbit around 2 with valuable data. Return him and what is left of his vessel to .
+#autoLOC_6100068	1^f0	Rescue 1, who is stranded in orbit around  with valuable data. Return it and what is left of its vessel to 0.
+#autoLOC_6100068	3^p1	Rescue 3, who is stranded in orbit around  with valuable data. Return it and what is left of its vessel to 1.
+#autoLOC_6100068	Bob^Mexperience	Rescue Bob, who is stranded in orbit around experience with valuable data. Return him and what is left of his vessel to .
+#autoLOC_6100068	4Kerbin^Norbit	Rescue 4, who is stranded in orbit around Kerbin with valuable data. Return it and what is left of its vessel to orbit.
+#autoLOC_7000000	000	0 has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	111	1 has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	222	2 have chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	121212	12 have chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	131313	13 have chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	1,2341,2341,234	1,234 have chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	0.0000.0000.000	0.000 has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000		 has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	Jebediah^MJebediah^MJebediah^M	Jebediah has chartered a tour on a high performance craft. Keep him alive, and show him the limits of Kerbal endurance.
+#autoLOC_7000000	Valentina^FValentina^FValentina^F	Valentina has chartered a tour on a high performance craft. Keep her alive, and show her the limits of Kerbal endurance.
+#autoLOC_7000000	The Mun^NThe Mun^NThe Mun^N	The Mun has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	^m^m^m	 has chartered a tour on a high performance craft. Keep him alive, and show him the limits of Kerbal endurance.
+#autoLOC_7000000	^f^f^f	 has chartered a tour on a high performance craft. Keep her alive, and show her the limits of Kerbal endurance.
+#autoLOC_7000000	^p^p^p	 have chartered a tour on a high performance craft. Keep them alive, and show them the limits of Kerbal endurance.
+#autoLOC_7000000	pilotpilotpilot	pilot has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	engineerengineerengineer	engineer has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	OrbitOrbitOrbit	Orbit has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	sword^nsword^nsword^n	sword has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	Jebediah^M2^m	Jebediah have chartered a tour on a high performance craft. Keep him alive, and show him the limits of Kerbal endurance.
+#autoLOC_7000000	1^f0	1 has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	3^p1	3 have chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	Bob^Mexperience	Bob has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000000	4Kerbin^Norbit	4 has chartered a tour on a high performance craft. Keep it alive, and show it the limits of Kerbal endurance.
+#autoLOC_7000001	0000	0 has chartered a tour to see the sights 0. Keep it alive, and show it a good time.
+#autoLOC_7000001	1111	1 has chartered a tour to see the sights 1. Keep it alive, and show it a good time.
+#autoLOC_7000001	2222	2 have chartered a tour to see the sights 2. Keep it alive, and show it a good time.
+#autoLOC_7000001	12121212	12 have chartered a tour to see the sights 12. Keep it alive, and show it a good time.
+#autoLOC_7000001	13131313	13 have chartered a tour to see the sights 13. Keep it alive, and show it a good time.
+#autoLOC_7000001	1,2341,2341,2341,234	1,234 have chartered a tour to see the sights 1,234. Keep it alive, and show it a good time.
+#autoLOC_7000001	0.0000.0000.0000.000	0.000 has chartered a tour to see the sights 0.000. Keep it alive, and show it a good time.
+#autoLOC_7000001		 has chartered a tour to see the sights . Keep it alive, and show it a good time.
+#autoLOC_7000001	Jebediah^MJebediah^MJebediah^MJebediah^M	Jebediah has chartered a tour to see the sights Jebediah. Keep him alive, and show him a good time.
+#autoLOC_7000001	Valentina^FValentina^FValentina^FValentina^F	Valentina has chartered a tour to see the sights Valentina. Keep her alive, and show her a good time.
+#autoLOC_7000001	The Mun^NThe Mun^NThe Mun^NThe Mun^N	The Mun has chartered a tour to see the sights The Mun. Keep it alive, and show it a good time.
+#autoLOC_7000001	^m^m^m^m	 has chartered a tour to see the sights . Keep him alive, and show him a good time.
+#autoLOC_7000001	^f^f^f^f	 has chartered a tour to see the sights . Keep her alive, and show her a good time.
+#autoLOC_7000001	^p^p^p^p	 have chartered a tour to see the sights . Keep them alive, and show them a good time.
+#autoLOC_7000001	pilotpilotpilotpilot	pilot has chartered a tour to see the sights pilot. Keep it alive, and show it a good time.
+#autoLOC_7000001	engineerengineerengineerengineer	engineer has chartered a tour to see the sights engineer. Keep it alive, and show it a good time.
+#autoLOC_7000001	OrbitOrbitOrbitOrbit	Orbit has chartered a tour to see the sights Orbit. Keep it alive, and show it a good time.
+#autoLOC_7000001	sword^nsword^nsword^nsword^n	sword has chartered a tour to see the sights sword. Keep it alive, and show it a good time.
+#autoLOC_7000001	Jebediah^M2^mKerbin^N	Jebediah have chartered a tour to see the sights . Keep it alive, and show it a good time.
+#autoLOC_7000001	1^f01	1 has chartered a tour to see the sights 0. Keep it alive, and show it a good time.
+#autoLOC_7000001	3^p10	3 have chartered a tour to see the sights 1. Keep it alive, and show it a good time.
+#autoLOC_7000001	Bob^MexperienceBob^M	Bob has chartered a tour to see the sights . Keep him alive, and show him a good time.
+#autoLOC_7000001	4Kerbin^NorbitSentinel	4 has chartered a tour to see the sights orbit. Keep it alive, and show it a good time.
+#autoLOC_7000002	0	Bring zero tourists on a high-gee adventure.
+#autoLOC_7000002	1	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	2	Bring two tourists on a high-gee adventure.
+#autoLOC_7000002	12	Bring twelve tourists on a high-gee adventure.
+#autoLOC_7000002	13	Bring 13 tourists on a high-gee adventure.
+#autoLOC_7000002	1,234	Bring 1,234 tourists on a high-gee adventure.
+#autoLOC_7000002	0.000	Bring zero tourists on a high-gee adventure.
+#autoLOC_7000002		Bring  tourists on a high-gee adventure.
+#autoLOC_7000002	Jebediah^M	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	Valentina^F	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	The Mun^N	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	^m	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	^f	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	^p	Bring  tourists on a high-gee adventure.
+#autoLOC_7000002	pilot	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	engineer	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	Orbit	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	sword^n	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	3	Bring three tourists on a high-gee adventure.
+#autoLOC_7000002	Bob^M	Bring  a VIP on a high-gee adventure.
+#autoLOC_7000002	4	Bring four tourists on a high-gee adventure.
+#autoLOC_7000003	0000	Ferry zero tourists safely to its destination.
+#autoLOC_7000003	1111	Ferry  a VIP safely to its destinations and back.
+#autoLOC_7000003	2222	Ferry two tourists safely to its destinations and back.
+#autoLOC_7000003	12121212	Ferry twelve tourists safely to its destinations and back.
+#autoLOC_7000003	13131313	Ferry 13 tourists safely to its destinations and back.
+#autoLOC_7000003	1,2341,2341,2341,234	Ferry 1,234 tourists safely to its destinations and back.
+#autoLOC_7000003	0.0000.0000.0000.000	Ferry zero tourists safely to its destination.
+#autoLOC_7000003		Ferry  tourists safely to its destination.
+#autoLOC_7000003	Jebediah^MJebediah^MJebediah^MJebediah^M	Ferry  a VIP safely to his destinations and back.
+#autoLOC_7000003	Valentina^FValentina^FValentina^FValentina^F	Ferry  a VIP safely to her destinations and back.
+#autoLOC_7000003	The Mun^NThe Mun^NThe Mun^NThe Mun^N	Ferry  a VIP safely to its destinations and back.
+#autoLOC_7000003	^m^m^m^m	Ferry  a VIP safely to his destinations and back.
+#autoLOC_7000003	^f^f^f^f	Ferry  a VIP safely to her destinations and back.
+#autoLOC_7000003	^p^p^p^p	Ferry  tourists safely to their destinations and back.
+#autoLOC_7000003	pilotpilotpilotpilot	Ferry  a VIP safely to its destinations and back.
+#autoLOC_7000003	engineerengineerengineerengineer	Ferry  a VIP safely to its destinations and back.
+#autoLOC_7000003	OrbitOrbitOrbitOrbit	Ferry  a VIP safely to its destinations and back.
+#autoLOC_7000003	sword^nsword^nsword^nsword^n	Ferry  a VIP safely to its destinations and back.
+#autoLOC_7000003	Jebediah^M2^mKerbin^N	Ferry  a VIP safely to its destinations and back.
+#autoLOC_7000003	1^f01	Ferry  a VIP safely to her destination and back.
+#autoLOC_7000003	3^p10	Ferry three tourists safely to their destinations.
+#autoLOC_7000003	Bob^MexperienceBob^M	Ferry  a VIP safely to its destination and back.
+#autoLOC_7000003	4Kerbin^NorbitSentinel	Ferry four tourists safely to its destinations and back.
+#autoLOC_7000004	000	Complete the VIP's travel itinerary, then return it safely to 0 on schedule to collect its fare!
+#autoLOC_7000004	111	Complete the VIP's travel itinerary, then return it safely to 1 on schedule to collect its fare!
+#autoLOC_7000004	222	Complete each tourist's travel itinerary, then return it safely to 2 on schedule to collect its fares!
+#autoLOC_7000004	121212	Complete each tourist's travel itinerary, then return it safely to 12 on schedule to collect its fares!
+#autoLOC_7000004	131313	Complete each tourist's travel itinerary, then return it safely to 13 on schedule to collect its fares!
+#autoLOC_7000004	1,2341,2341,234	Complete each tourist's travel itinerary, then return it safely to 1,234 on schedule to collect its fares!
+#autoLOC_7000004	0.0000.0000.000	Complete the VIP's travel itinerary, then return it safely to 0.000 on schedule to collect its fare!
+#autoLOC_7000004		Complete the VIP's travel itinerary, then return it safely to  on schedule to collect its fare!
+#autoLOC_7000004	Jebediah^MJebediah^MJebediah^M	Complete the VIP's travel itinerary, then return him safely to Jebediah on schedule to collect his fare!
+#autoLOC_7000004	Valentina^FValentina^FValentina^F	Complete the VIP's travel itinerary, then return her safely to Valentina on schedule to collect her fare!
+#autoLOC_7000004	The Mun^NThe Mun^NThe Mun^N	Complete the VIP's travel itinerary, then return it safely to The Mun on schedule to collect its fare!
+#autoLOC_7000004	^m^m^m	Complete the VIP's travel itinerary, then return him safely to  on schedule to collect his fare!
+#autoLOC_7000004	^f^f^f	Complete the VIP's travel itinerary, then return her safely to  on schedule to collect her fare!
+#autoLOC_7000004	^p^p^p	Complete each tourist's travel itinerary, then return them safely to  on schedule to collect their fares!
+#autoLOC_7000004	pilotpilotpilot	Complete the VIP's travel itinerary, then return it safely to pilot on schedule to collect its fare!
+#autoLOC_7000004	engineerengineerengineer	Complete the VIP's travel itinerary, then return it safely to engineer on schedule to collect its fare!
+#autoLOC_7000004	OrbitOrbitOrbit	Complete the VIP's travel itinerary, then return it safely to Orbit on schedule to collect its fare!
+#autoLOC_7000004	sword^nsword^nsword^n	Complete the VIP's travel itinerary, then return it safely to sword on schedule to collect its fare!
+#autoLOC_7000004	Jebediah^M2^m	Complete the VIP's travel itinerary, then return it safely to  on schedule to collect its fare!
+#autoLOC_7000004	1^f0	Complete the VIP's travel itinerary, then return her safely to 0 on schedule to collect her fare!
+#autoLOC_7000004	3^p1	Complete each tourist's travel itinerary, then return them safely to 1 on schedule to collect their fares!
+#autoLOC_7000004	Bob^Mexperience	Complete the VIP's travel itinerary, then return it safely to  on schedule to collect its fare!
+#autoLOC_7000004	4Kerbin^Norbit	Complete each tourist's travel itinerary, then return it safely to orbit on schedule to collect its fares!
+#autoLOC_7000005	00	The tour was a success! 0 had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	11	The tour was a success! 1 had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	22	The tour was a success! 2 had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	1212	The tour was a success! 12 had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	1313	The tour was a success! 13 had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	1,2341,234	The tour was a success! 1,234 had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	0.0000.000	The tour was a success! 0.000 had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005		The tour was a success!  had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	Jebediah^MJebediah^M	The tour was a success! Jebediah had nothing but great things to say about the trip (or at least the portions he remember.
+#autoLOC_7000005	Valentina^FValentina^F	The tour was a success! Valentina had nothing but great things to say about the trip (or at least the portions she remember.
+#autoLOC_7000005	The Mun^NThe Mun^N	The tour was a success! The Mun had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	^m^m	The tour was a success!  had nothing but great things to say about the trip (or at least the portions he remember.
+#autoLOC_7000005	^f^f	The tour was a success!  had nothing but great things to say about the trip (or at least the portions she remember.
+#autoLOC_7000005	^p^p	The tour was a success!  had nothing but great things to say about the trip (or at least the portions they remember.
+#autoLOC_7000005	pilotpilot	The tour was a success! pilot had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	engineerengineer	The tour was a success! engineer had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	OrbitOrbit	The tour was a success! Orbit had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	sword^nsword^n	The tour was a success! sword had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	Jebediah^M2	The tour was a success! Jebediah had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	1^f	The tour was a success! 1 had nothing but great things to say about the trip (or at least the portions she remember.
+#autoLOC_7000005	3^p	The tour was a success! 3 had nothing but great things to say about the trip (or at least the portions they remember.
+#autoLOC_7000005	Bob^Mexperience	The tour was a success! Bob had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000005	4Kerbin^N	The tour was a success! 4 had nothing but great things to say about the trip (or at least the portions it remember.
+#autoLOC_7000007	0	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	1	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	2	A tourist has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	12	A tourist has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	13	A tourist has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	1,234	A tourist has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	0.000	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007		The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	Jebediah^M	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	Valentina^F	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	The Mun^N	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	^m	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	^f	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	^p	A tourist has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	pilot	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	engineer	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	Orbit	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	sword^n	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	3	A tourist has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	Bob^M	The VIP has been lost! We're pulling the plug on this tour.
+#autoLOC_7000007	4	A tourist has been lost! We're pulling the plug on this tour.
+#autoLOC_7000008	00	The tour that 0 chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	11	The tour that 1 chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	22	The tour that 2 chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	1212	The tour that 12 chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	1313	The tour that 13 chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	1,2341,234	The tour that 1,234 chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	0.0000.000	The tour that 0.000 chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008		The tour that  chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	Jebediah^MJebediah^M	The tour that Jebediah chartered has expired. Get him home. he will not be paying for this trip.
+#autoLOC_7000008	Valentina^FValentina^F	The tour that Valentina chartered has expired. Get her home. she will not be paying for this trip.
+#autoLOC_7000008	The Mun^NThe Mun^N	The tour that The Mun chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	^m^m	The tour that  chartered has expired. Get him home. he will not be paying for this trip.
+#autoLOC_7000008	^f^f	The tour that  chartered has expired. Get her home. she will not be paying for this trip.
+#autoLOC_7000008	^p^p	The tour that  chartered has expired. Get them home. they will not be paying for this trip.
+#autoLOC_7000008	pilotpilot	The tour that pilot chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	engineerengineer	The tour that engineer chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	OrbitOrbit	The tour that Orbit chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	sword^nsword^n	The tour that sword chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	Jebediah^M2	The tour that Jebediah chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	1^f	The tour that 1 chartered has expired. Get her home. she will not be paying for this trip.
+#autoLOC_7000008	3^p	The tour that 3 chartered has expired. Get them home. they will not be paying for this trip.
+#autoLOC_7000008	Bob^Mexperience	The tour that Bob chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000008	4Kerbin^N	The tour that 4 chartered has expired. Get it home. it will not be paying for this trip.
+#autoLOC_7000010	000	Lastly, dock your  0 near 0
+#autoLOC_7000010	111	Dock your  1 near 1
+#autoLOC_7000010	222	Dock your  2 near 2
+#autoLOC_7000010	121212	Dock your  12 near 12
+#autoLOC_7000010	131313	Dock your  13 near 13
+#autoLOC_7000010	1,2341,2341,234	Dock your  1,234 near 1,234
+#autoLOC_7000010	0.0000.0000.000	Lastly, dock your  0.000 near 0.000
+#autoLOC_7000010		Lastly, dock your   near 
+#autoLOC_7000010	Jebediah^MJebediah^MJebediah^M	Dock your  Jebediah near Jebediah
+#autoLOC_7000010	Valentina^FValentina^FValentina^F	Dock your  Valentina near Valentina
+#autoLOC_7000010	The Mun^NThe Mun^NThe Mun^N	Dock your  The Mun near The Mun
+#autoLOC_7000010	^m^m^m	Dock your   near 
+#autoLOC_7000010	^f^f^f	Dock your   near 
+#autoLOC_7000010	^p^p^p	Dock your   near 
+#autoLOC_7000010	pilotpilotpilot	Dock your  pilot near pilot
+#autoLOC_7000010	engineerengineerengineer	Dock your  engineer near engineer
+#autoLOC_7000010	OrbitOrbitOrbit	Dock your  Orbit near Orbit
+#autoLOC_7000010	sword^nsword^nsword^n	Dock your  sword near sword
+#autoLOC_7000010	Jebediah^M2^m	Dock your  2 near 
+#autoLOC_7000010	1^f0	Dock your   near 0
+#autoLOC_7000010	3^p1	Dock your   near 1
+#autoLOC_7000010	Bob^Mexperience	Dock your  experience near 
+#autoLOC_7000010	4Kerbin^Norbit	Dock your  Kerbin near orbit
+#autoLOC_7000011	000	Lastly, get your 0 into an escape trajectory out of 0
+#autoLOC_7000011	111	Get your 1 into an escape trajectory out of 1
+#autoLOC_7000011	222	Get your 2 into an escape trajectory out of 2
+#autoLOC_7000011	121212	Get your 12 into an escape trajectory out of 12
+#autoLOC_7000011	131313	Get your 13 into an escape trajectory out of 13
+#autoLOC_7000011	1,2341,2341,234	Get your 1,234 into an escape trajectory out of 1,234
+#autoLOC_7000011	0.0000.0000.000	Lastly, get your 0.000 into an escape trajectory out of 0.000
+#autoLOC_7000011		Lastly, get your  into an escape trajectory out of 
+#autoLOC_7000011	Jebediah^MJebediah^MJebediah^M	Get your Jebediah into an escape trajectory out of Jebediah
+#autoLOC_7000011	Valentina^FValentina^FValentina^F	Get your Valentina into an escape trajectory out of Valentina
+#autoLOC_7000011	The Mun^NThe Mun^NThe Mun^N	Get your The Mun into an escape trajectory out of The Mun
+#autoLOC_7000011	^m^m^m	Get your  into an escape trajectory out of 
+#autoLOC_7000011	^f^f^f	Get your  into an escape trajectory out of 
+#autoLOC_7000011	^p^p^p	Get your  into an escape trajectory out of 
+#autoLOC_7000011	pilotpilotpilot	Get your pilot into an escape trajectory out of pilot
+#autoLOC_7000011	engineerengineerengineer	Get your engineer into an escape trajectory out of engineer
+#autoLOC_7000011	OrbitOrbitOrbit	Get your Orbit into an escape trajectory out of Orbit
+#autoLOC_7000011	sword^nsword^nsword^n	Get your sword into an escape trajectory out of sword
+#autoLOC_7000011	Jebediah^M2^m	Get your 2 into an escape trajectory out of 
+#autoLOC_7000011	1^f0	Get your  into an escape trajectory out of 0
+#autoLOC_7000011	3^p1	Get your  into an escape trajectory out of 1
+#autoLOC_7000011	Bob^Mexperience	Get your experience into an escape trajectory out of 
+#autoLOC_7000011	4Kerbin^Norbit	Get your Kerbin into an escape trajectory out of orbit
+#autoLOC_7000012	000	Lastly, fly your  0 on 0
+#autoLOC_7000012	111	Fly your  1 on 1
+#autoLOC_7000012	222	Fly your  2 on 2
+#autoLOC_7000012	121212	Fly your  12 on 12
+#autoLOC_7000012	131313	Fly your  13 on 13
+#autoLOC_7000012	1,2341,2341,234	Fly your  1,234 on 1,234
+#autoLOC_7000012	0.0000.0000.000	Lastly, fly your  0.000 on 0.000
+#autoLOC_7000012		Lastly, fly your   on 
+#autoLOC_7000012	Jebediah^MJebediah^MJebediah^M	Fly your  Jebediah on Jebediah
+#autoLOC_7000012	Valentina^FValentina^FValentina^F	Fly your  Valentina on Valentina
+#autoLOC_7000012	The Mun^NThe Mun^NThe Mun^N	Fly your  The Mun on The Mun
+#autoLOC_7000012	^m^m^m	Fly your   on 
+#autoLOC_7000012	^f^f^f	Fly your   on 
+#autoLOC_7000012	^p^p^p	Fly your   on 
+#autoLOC_7000012	pilotpilotpilot	Fly your  pilot on pilot
+#autoLOC_7000012	engineerengineerengineer	Fly your  engineer on engineer
+#autoLOC_7000012	OrbitOrbitOrbit	Fly your  Orbit on Orbit
+#autoLOC_7000012	sword^nsword^nsword^n	Fly your  sword on sword
+#autoLOC_7000012	Jebediah^M2^m	Fly your  2 on 
+#autoLOC_7000012	1^f0	Fly your   on 0
+#autoLOC_7000012	3^p1	Fly your   on 1
+#autoLOC_7000012	Bob^Mexperience	Fly your  experience on 
+#autoLOC_7000012	4Kerbin^Norbit	Fly your  Kerbin on orbit
+#autoLOC_7000013	000	Lastly, land your  0 on 0
+#autoLOC_7000013	111	Land your  1 on 1
+#autoLOC_7000013	222	Land your  2 on 2
+#autoLOC_7000013	121212	Land your  12 on 12
+#autoLOC_7000013	131313	Land your  13 on 13
+#autoLOC_7000013	1,2341,2341,234	Land your  1,234 on 1,234
+#autoLOC_7000013	0.0000.0000.000	Lastly, land your  0.000 on 0.000
+#autoLOC_7000013		Lastly, land your   on 
+#autoLOC_7000013	Jebediah^MJebediah^MJebediah^M	Land your  Jebediah on Jebediah
+#autoLOC_7000013	Valentina^FValentina^FValentina^F	Land your  Valentina on Valentina
+#autoLOC_7000013	The Mun^NThe Mun^NThe Mun^N	Land your  The Mun on The Mun
+#autoLOC_7000013	^m^m^m	Land your   on 
+#autoLOC_7000013	^f^f^f	Land your   on 
+#autoLOC_7000013	^p^p^p	Land your   on 
+#autoLOC_7000013	pilotpilotpilot	Land your  pilot on pilot
+#autoLOC_7000013	engineerengineerengineer	Land your  engineer on engineer
+#autoLOC_7000013	OrbitOrbitOrbit	Land your  Orbit on Orbit
+#autoLOC_7000013	sword^nsword^nsword^n	Land your  sword on sword
+#autoLOC_7000013	Jebediah^M2^m	Land your  2 on 
+#autoLOC_7000013	1^f0	Land your   on 0
+#autoLOC_7000013	3^p1	Land your   on 1
+#autoLOC_7000013	Bob^Mexperience	Land your  experience on 
+#autoLOC_7000013	4Kerbin^Norbit	Land your  Kerbin on orbit
+#autoLOC_7000014	000	Lastly, put your  0 in orbit of 0
+#autoLOC_7000014	111	Put your  1 in orbit of 1
+#autoLOC_7000014	222	Put your  2 in orbit of 2
+#autoLOC_7000014	121212	Put your  12 in orbit of 12
+#autoLOC_7000014	131313	Put your  13 in orbit of 13
+#autoLOC_7000014	1,2341,2341,234	Put your  1,234 in orbit of 1,234
+#autoLOC_7000014	0.0000.0000.000	Lastly, put your  0.000 in orbit of 0.000
+#autoLOC_7000014		Lastly, put your   in orbit of 
+#autoLOC_7000014	Jebediah^MJebediah^MJebediah^M	Put your  Jebediah in orbit of Jebediah
+#autoLOC_7000014	Valentina^FValentina^FValentina^F	Put your  Valentina in orbit of Valentina
+#autoLOC_7000014	The Mun^NThe Mun^NThe Mun^N	Put your  The Mun in orbit of The Mun
+#autoLOC_7000014	^m^m^m	Put your   in orbit of 
+#autoLOC_7000014	^f^f^f	Put your   in orbit of 
+#autoLOC_7000014	^p^p^p	Put your   in orbit of 
+#autoLOC_7000014	pilotpilotpilot	Put your  pilot in orbit of pilot
+#autoLOC_7000014	engineerengineerengineer	Put your  engineer in orbit of engineer
+#autoLOC_7000014	OrbitOrbitOrbit	Put your  Orbit in orbit of Orbit
+#autoLOC_7000014	sword^nsword^nsword^n	Put your  sword in orbit of sword
+#autoLOC_7000014	Jebediah^M2^m	Put your  2 in orbit of 
+#autoLOC_7000014	1^f0	Put your   in orbit of 0
+#autoLOC_7000014	3^p1	Put your   in orbit of 1
+#autoLOC_7000014	Bob^Mexperience	Put your  experience in orbit of 
+#autoLOC_7000014	4Kerbin^Norbit	Put your  Kerbin in orbit of orbit
+#autoLOC_7000015	000	Lastly, be ready to launch your  0 from 0
+#autoLOC_7000015	111	Be ready to launch your  1 from 1
+#autoLOC_7000015	222	Be ready to launch your  2 from 2
+#autoLOC_7000015	121212	Be ready to launch your  12 from 12
+#autoLOC_7000015	131313	Be ready to launch your  13 from 13
+#autoLOC_7000015	1,2341,2341,234	Be ready to launch your  1,234 from 1,234
+#autoLOC_7000015	0.0000.0000.000	Lastly, be ready to launch your  0.000 from 0.000
+#autoLOC_7000015		Lastly, be ready to launch your   from 
+#autoLOC_7000015	Jebediah^MJebediah^MJebediah^M	Be ready to launch your  Jebediah from Jebediah
+#autoLOC_7000015	Valentina^FValentina^FValentina^F	Be ready to launch your  Valentina from Valentina
+#autoLOC_7000015	The Mun^NThe Mun^NThe Mun^N	Be ready to launch your  The Mun from The Mun
+#autoLOC_7000015	^m^m^m	Be ready to launch your   from 
+#autoLOC_7000015	^f^f^f	Be ready to launch your   from 
+#autoLOC_7000015	^p^p^p	Be ready to launch your   from 
+#autoLOC_7000015	pilotpilotpilot	Be ready to launch your  pilot from pilot
+#autoLOC_7000015	engineerengineerengineer	Be ready to launch your  engineer from engineer
+#autoLOC_7000015	OrbitOrbitOrbit	Be ready to launch your  Orbit from Orbit
+#autoLOC_7000015	sword^nsword^nsword^n	Be ready to launch your  sword from sword
+#autoLOC_7000015	Jebediah^M2^m	Be ready to launch your  2 from 
+#autoLOC_7000015	1^f0	Be ready to launch your   from 0
+#autoLOC_7000015	3^p1	Be ready to launch your   from 1
+#autoLOC_7000015	Bob^Mexperience	Be ready to launch your  experience from 
+#autoLOC_7000015	4Kerbin^Norbit	Be ready to launch your  Kerbin from orbit
+#autoLOC_7000016	000	Lastly, splash your  0 down on 0
+#autoLOC_7000016	111	Splash your  1 down on 1
+#autoLOC_7000016	222	Splash your  2 down on 2
+#autoLOC_7000016	121212	Splash your  12 down on 12
+#autoLOC_7000016	131313	Splash your  13 down on 13
+#autoLOC_7000016	1,2341,2341,234	Splash your  1,234 down on 1,234
+#autoLOC_7000016	0.0000.0000.000	Lastly, splash your  0.000 down on 0.000
+#autoLOC_7000016		Lastly, splash your   down on 
+#autoLOC_7000016	Jebediah^MJebediah^MJebediah^M	Splash your  Jebediah down on Jebediah
+#autoLOC_7000016	Valentina^FValentina^FValentina^F	Splash your  Valentina down on Valentina
+#autoLOC_7000016	The Mun^NThe Mun^NThe Mun^N	Splash your  The Mun down on The Mun
+#autoLOC_7000016	^m^m^m	Splash your   down on 
+#autoLOC_7000016	^f^f^f	Splash your   down on 
+#autoLOC_7000016	^p^p^p	Splash your   down on 
+#autoLOC_7000016	pilotpilotpilot	Splash your  pilot down on pilot
+#autoLOC_7000016	engineerengineerengineer	Splash your  engineer down on engineer
+#autoLOC_7000016	OrbitOrbitOrbit	Splash your  Orbit down on Orbit
+#autoLOC_7000016	sword^nsword^nsword^n	Splash your  sword down on sword
+#autoLOC_7000016	Jebediah^M2^m	Splash your  2 down on 
+#autoLOC_7000016	1^f0	Splash your   down on 0
+#autoLOC_7000016	3^p1	Splash your   down on 1
+#autoLOC_7000016	Bob^Mexperience	Splash your  experience down on 
+#autoLOC_7000016	4Kerbin^Norbit	Splash your  Kerbin down on orbit
+#autoLOC_7000017	000	Lastly, set your 0 on a crash course for 0
+#autoLOC_7000017	111	Set your 1 on a crash course for 1
+#autoLOC_7000017	222	Set your 2 on a crash course for 2
+#autoLOC_7000017	121212	Set your 12 on a crash course for 12
+#autoLOC_7000017	131313	Set your 13 on a crash course for 13
+#autoLOC_7000017	1,2341,2341,234	Set your 1,234 on a crash course for 1,234
+#autoLOC_7000017	0.0000.0000.000	Lastly, set your 0.000 on a crash course for 0.000
+#autoLOC_7000017		Lastly, set your  on a crash course for 
+#autoLOC_7000017	Jebediah^MJebediah^MJebediah^M	Set your Jebediah on a crash course for Jebediah
+#autoLOC_7000017	Valentina^FValentina^FValentina^F	Set your Valentina on a crash course for Valentina
+#autoLOC_7000017	The Mun^NThe Mun^NThe Mun^N	Set your The Mun on a crash course for The Mun
+#autoLOC_7000017	^m^m^m	Set your  on a crash course for 
+#autoLOC_7000017	^f^f^f	Set your  on a crash course for 
+#autoLOC_7000017	^p^p^p	Set your  on a crash course for 
+#autoLOC_7000017	pilotpilotpilot	Set your pilot on a crash course for pilot
+#autoLOC_7000017	engineerengineerengineer	Set your engineer on a crash course for engineer
+#autoLOC_7000017	OrbitOrbitOrbit	Set your Orbit on a crash course for Orbit
+#autoLOC_7000017	sword^nsword^nsword^n	Set your sword on a crash course for sword
+#autoLOC_7000017	Jebediah^M2^m	Set your 2 on a crash course for 
+#autoLOC_7000017	1^f0	Set your  on a crash course for 0
+#autoLOC_7000017	3^p1	Set your  on a crash course for 1
+#autoLOC_7000017	Bob^Mexperience	Set your experience on a crash course for 
+#autoLOC_7000017	4Kerbin^Norbit	Set your Kerbin on a crash course for orbit
+#autoLOC_7000018	000	Lastly, have your  0 near 0
+#autoLOC_7000018	111	Have your  1 near 1
+#autoLOC_7000018	222	Have your  2 near 2
+#autoLOC_7000018	121212	Have your  12 near 12
+#autoLOC_7000018	131313	Have your  13 near 13
+#autoLOC_7000018	1,2341,2341,234	Have your  1,234 near 1,234
+#autoLOC_7000018	0.0000.0000.000	Lastly, have your  0.000 near 0.000
+#autoLOC_7000018		Lastly, have your   near 
+#autoLOC_7000018	Jebediah^MJebediah^MJebediah^M	Have your  Jebediah near Jebediah
+#autoLOC_7000018	Valentina^FValentina^FValentina^F	Have your  Valentina near Valentina
+#autoLOC_7000018	The Mun^NThe Mun^NThe Mun^N	Have your  The Mun near The Mun
+#autoLOC_7000018	^m^m^m	Have your   near 
+#autoLOC_7000018	^f^f^f	Have your   near 
+#autoLOC_7000018	^p^p^p	Have your   near 
+#autoLOC_7000018	pilotpilotpilot	Have your  pilot near pilot
+#autoLOC_7000018	engineerengineerengineer	Have your  engineer near engineer
+#autoLOC_7000018	OrbitOrbitOrbit	Have your  Orbit near Orbit
+#autoLOC_7000018	sword^nsword^nsword^n	Have your  sword near sword
+#autoLOC_7000018	Jebediah^M2^m	Have your  2 near 
+#autoLOC_7000018	1^f0	Have your   near 0
+#autoLOC_7000018	3^p1	Have your   near 1
+#autoLOC_7000018	Bob^Mexperience	Have your  experience near 
+#autoLOC_7000018	4Kerbin^Norbit	Have your  Kerbin near orbit
+#autoLOC_7000031	00	around  0
+#autoLOC_7000031	11	right here on  1
+#autoLOC_7000031	22	 2
+#autoLOC_7000031	1212	 12
+#autoLOC_7000031	1313	 13
+#autoLOC_7000031	1,2341,234	 1,234
+#autoLOC_7000031	0.0000.000	around  0.000
+#autoLOC_7000031		around  
+#autoLOC_7000031	Jebediah^MJebediah^M	right here on  Jebediah
+#autoLOC_7000031	Valentina^FValentina^F	right here on  Valentina
+#autoLOC_7000031	The Mun^NThe Mun^N	right here on  The Mun
+#autoLOC_7000031	^m^m	right here on  
+#autoLOC_7000031	^f^f	right here on  
+#autoLOC_7000031	^p^p	 
+#autoLOC_7000031	pilotpilot	right here on  pilot
+#autoLOC_7000031	engineerengineer	right here on  engineer
+#autoLOC_7000031	OrbitOrbit	right here on  Orbit
+#autoLOC_7000031	sword^nsword^n	right here on  sword
+#autoLOC_7000031	Jebediah^M2	right here on  2
+#autoLOC_7000031	1^f	right here on  
+#autoLOC_7000031	3^p	 
+#autoLOC_7000031	Bob^Mexperience	right here on  experience
+#autoLOC_7000031	4Kerbin^N	 Kerbin
+#autoLOC_7000038	00	right here on  0
+#autoLOC_7000038	11	around  1
+#autoLOC_7000038	22	around  2
+#autoLOC_7000038	1212	around  12
+#autoLOC_7000038	1313	around  13
+#autoLOC_7000038	1,2341,234	around  1,234
+#autoLOC_7000038	0.0000.000	right here on  0.000
+#autoLOC_7000038		right here on  
+#autoLOC_7000038	Jebediah^MJebediah^M	around  Jebediah
+#autoLOC_7000038	Valentina^FValentina^F	around  Valentina
+#autoLOC_7000038	The Mun^NThe Mun^N	around  The Mun
+#autoLOC_7000038	^m^m	around  
+#autoLOC_7000038	^f^f	around  
+#autoLOC_7000038	^p^p	around  
+#autoLOC_7000038	pilotpilot	around  pilot
+#autoLOC_7000038	engineerengineer	around  engineer
+#autoLOC_7000038	OrbitOrbit	around  Orbit
+#autoLOC_7000038	sword^nsword^n	around  sword
+#autoLOC_7000038	Jebediah^M2	around  2
+#autoLOC_7000038	1^f	around  
+#autoLOC_7000038	3^p	around  
+#autoLOC_7000038	Bob^Mexperience	around  experience
+#autoLOC_7000038	4Kerbin^N	around  Kerbin
+#autoLOC_7001003	0	Friction Control: Override
+#autoLOC_7001003	1	Friction Control: Auto
+#autoLOC_7001003	2	Friction Control: Override
+#autoLOC_7001003	12	Friction Control: Override
+#autoLOC_7001003	13	Friction Control: Override
+#autoLOC_7001003	1,234	Friction Control: Override
+#autoLOC_7001003	0.000	Friction Control: Override
+#autoLOC_7001003		Friction Control: Override
+#autoLOC_7001003	Jebediah^M	Friction Control: Auto
+#autoLOC_7001003	Valentina^F	Friction Control: Auto
+#autoLOC_7001003	The Mun^N	Friction Control: Auto
+#autoLOC_7001003	^m	Friction Control: Auto
+#autoLOC_7001003	^f	Friction Control: Auto
+#autoLOC_7001003	^p	Friction Control: Override
+#autoLOC_7001003	pilot	Friction Control: Auto
+#autoLOC_7001003	engineer	Friction Control: Auto
+#autoLOC_7001003	Orbit	Friction Control: Auto
+#autoLOC_7001003	sword^n	Friction Control: Auto
+#autoLOC_7001003	3	Friction Control: Override
+#autoLOC_7001003	Bob^M	Friction Control: Auto
+#autoLOC_7001003	4	Friction Control: Override
+#autoLOC_7001004	0	Traction Control: Override
+#autoLOC_7001004	1	Traction Control: Auto
+#autoLOC_7001004	2	Traction Control: Override
+#autoLOC_7001004	12	Traction Control: Override
+#autoLOC_7001004	13	Traction Control: Override
+#autoLOC_7001004	1,234	Traction Control: Override
+#autoLOC_7001004	0.000	Traction Control: Override
+#autoLOC_7001004		Traction Control: Override
+#autoLOC_7001004	Jebediah^M	Traction Control: Auto
+#autoLOC_7001004	Valentina^F	Traction Control: Auto
+#autoLOC_7001004	The Mun^N	Traction Control: Auto
+#autoLOC_7001004	^m	Traction Control: Auto
+#autoLOC_7001004	^f	Traction Control: Auto
+#autoLOC_7001004	^p	Traction Control: Override
+#autoLOC_7001004	pilot	Traction Control: Auto
+#autoLOC_7001004	engineer	Traction Control: Auto
+#autoLOC_7001004	Orbit	Traction Control: Auto
+#autoLOC_7001004	sword^n	Traction Control: Auto
+#autoLOC_7001004	3	Traction Control: Override
+#autoLOC_7001004	Bob^M	Traction Control: Auto
+#autoLOC_7001004	4	Traction Control: Override
+#autoLOC_7001008	0	Training
+#autoLOC_7001008	1	Scenarios
+#autoLOC_7001008	2	Training
+#autoLOC_7001008	12	Training
+#autoLOC_7001008	13	Training
+#autoLOC_7001008	1,234	Training
+#autoLOC_7001008	0.000	Training
+#autoLOC_7001008		Training
+#autoLOC_7001008	Jebediah^M	Scenarios
+#autoLOC_7001008	Valentina^F	Scenarios
+#autoLOC_7001008	The Mun^N	Scenarios
+#autoLOC_7001008	^m	Scenarios
+#autoLOC_7001008	^f	Scenarios
+#autoLOC_7001008	^p	Training
+#autoLOC_7001008	pilot	Scenarios
+#autoLOC_7001008	engineer	Scenarios
+#autoLOC_7001008	Orbit	Scenarios
+#autoLOC_7001008	sword^n	Scenarios
+#autoLOC_7001008	3	Training
+#autoLOC_7001008	Bob^M	Scenarios
+#autoLOC_7001008	4	Training
+#autoLOC_7001300	00	0's 0
+#autoLOC_7001300	11	1's 1
+#autoLOC_7001300	22	2's 2
+#autoLOC_7001300	1212	12's 12
+#autoLOC_7001300	1313	13's 13
+#autoLOC_7001300	1,2341,234	1,234's 1,234
+#autoLOC_7001300	0.0000.000	0.000's 0.000
+#autoLOC_7001300		's 
+#autoLOC_7001300	Jebediah^MJebediah^M	Jebediah's Jebediah
+#autoLOC_7001300	Valentina^FValentina^F	Valentina's Valentina
+#autoLOC_7001300	The Mun^NThe Mun^N	The Mun's The Mun
+#autoLOC_7001300	^m^m	's 
+#autoLOC_7001300	^f^f	's 
+#autoLOC_7001300	^p^p	's 
+#autoLOC_7001300	pilotpilot	pilot's pilot
+#autoLOC_7001300	engineerengineer	engineer's engineer
+#autoLOC_7001300	OrbitOrbit	Orbit's Orbit
+#autoLOC_7001300	sword^nsword^n	a sword's sword
+#autoLOC_7001300	Jebediah^M2	Jebediah's 2
+#autoLOC_7001300	1^f	1's 
+#autoLOC_7001300	3^p	3's 
+#autoLOC_7001300	Bob^Mexperience	Bob's experience
+#autoLOC_7001300	4Kerbin^N	4's Kerbin
+#autoLOC_7003283	00	Purchase 0  [0]
+#autoLOC_7003283	11	Purchase 1 Part [1]
+#autoLOC_7003283	22	Purchase 2 Parts [2]
+#autoLOC_7003283	1212	Purchase 12 Parts [12]
+#autoLOC_7003283	1313	Purchase 13 Parts [13]
+#autoLOC_7003283	1,2341,234	Purchase 1,234 Parts [1,234]
+#autoLOC_7003283	0.0000.000	Purchase 0.000  [0.000]
+#autoLOC_7003283		Purchase   []
+#autoLOC_7003283	Jebediah^MJebediah^M	Purchase Jebediah Part [Jebediah]
+#autoLOC_7003283	Valentina^FValentina^F	Purchase Valentina Part [Valentina]
+#autoLOC_7003283	The Mun^NThe Mun^N	Purchase The Mun Part [The Mun]
+#autoLOC_7003283	^m^m	Purchase  Part []
+#autoLOC_7003283	^f^f	Purchase  Part []
+#autoLOC_7003283	^p^p	Purchase  Parts []
+#autoLOC_7003283	pilotpilot	Purchase pilot Part [pilot]
+#autoLOC_7003283	engineerengineer	Purchase engineer Part [engineer]
+#autoLOC_7003283	OrbitOrbit	Purchase Orbit Part [Orbit]
+#autoLOC_7003283	sword^nsword^n	Purchase sword Part [sword]
+#autoLOC_7003283	Jebediah^M2	Purchase Jebediah Part [2]
+#autoLOC_7003283	1^f	Purchase 1 Part []
+#autoLOC_7003283	3^p	Purchase 3 Parts []
+#autoLOC_7003283	Bob^Mexperience	Purchase Bob Part [experience]
+#autoLOC_7003283	4Kerbin^N	Purchase 4 Parts [Kerbin]
+#autoLOC_7003400	00	The tour that 0 chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	11	The tour that 1 chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	22	The tour that 2 chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	1212	The tour that 12 chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	1313	The tour that 13 chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	1,2341,234	The tour that 1,234 chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	0.0000.000	The tour that 0.000 chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400		The tour that  chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	Jebediah^MJebediah^M	The tour that Jebediah chartered has been cancelled. Get him home. he will not be paying for this trip.
+#autoLOC_7003400	Valentina^FValentina^F	The tour that Valentina chartered has been cancelled. Get her home. she will not be paying for this trip.
+#autoLOC_7003400	The Mun^NThe Mun^N	The tour that The Mun chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	^m^m	The tour that  chartered has been cancelled. Get him home. he will not be paying for this trip.
+#autoLOC_7003400	^f^f	The tour that  chartered has been cancelled. Get her home. she will not be paying for this trip.
+#autoLOC_7003400	^p^p	The tour that  chartered has been cancelled. Get them home. they will not be paying for this trip.
+#autoLOC_7003400	pilotpilot	The tour that pilot chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	engineerengineer	The tour that engineer chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	OrbitOrbit	The tour that Orbit chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	sword^nsword^n	The tour that sword chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	Jebediah^M2	The tour that Jebediah chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	1^f	The tour that 1 chartered has been cancelled. Get her home. she will not be paying for this trip.
+#autoLOC_7003400	3^p	The tour that 3 chartered has been cancelled. Get them home. they will not be paying for this trip.
+#autoLOC_7003400	Bob^Mexperience	The tour that Bob chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_7003400	4Kerbin^N	The tour that 4 chartered has been cancelled. Get it home. it will not be paying for this trip.
+#autoLOC_8002214	0	Spring/Damper: Override
+#autoLOC_8002214	1	Spring/Damper: Auto
+#autoLOC_8002214	2	Spring/Damper: Override
+#autoLOC_8002214	12	Spring/Damper: Override
+#autoLOC_8002214	13	Spring/Damper: Override
+#autoLOC_8002214	1,234	Spring/Damper: Override
+#autoLOC_8002214	0.000	Spring/Damper: Override
+#autoLOC_8002214		Spring/Damper: Override
+#autoLOC_8002214	Jebediah^M	Spring/Damper: Auto
+#autoLOC_8002214	Valentina^F	Spring/Damper: Auto
+#autoLOC_8002214	The Mun^N	Spring/Damper: Auto
+#autoLOC_8002214	^m	Spring/Damper: Auto
+#autoLOC_8002214	^f	Spring/Damper: Auto
+#autoLOC_8002214	^p	Spring/Damper: Override
+#autoLOC_8002214	pilot	Spring/Damper: Auto
+#autoLOC_8002214	engineer	Spring/Damper: Auto
+#autoLOC_8002214	Orbit	Spring/Damper: Auto
+#autoLOC_8002214	sword^n	Spring/Damper: Auto
+#autoLOC_8002214	3	Spring/Damper: Override
+#autoLOC_8002214	Bob^M	Spring/Damper: Auto
+#autoLOC_8002214	4	Spring/Damper: Override
+#autoLOC_8002216	0	Included in Dv Calcs: No
+#autoLOC_8002216	1	Included in Dv Calcs: Yes
+#autoLOC_8002216	2	Included in Dv Calcs: No
+#autoLOC_8002216	12	Included in Dv Calcs: No
+#autoLOC_8002216	13	Included in Dv Calcs: No
+#autoLOC_8002216	1,234	Included in Dv Calcs: No
+#autoLOC_8002216	0.000	Included in Dv Calcs: No
+#autoLOC_8002216		Included in Dv Calcs: No
+#autoLOC_8002216	Jebediah^M	Included in Dv Calcs: Yes
+#autoLOC_8002216	Valentina^F	Included in Dv Calcs: Yes
+#autoLOC_8002216	The Mun^N	Included in Dv Calcs: Yes
+#autoLOC_8002216	^m	Included in Dv Calcs: Yes
+#autoLOC_8002216	^f	Included in Dv Calcs: Yes
+#autoLOC_8002216	^p	Included in Dv Calcs: No
+#autoLOC_8002216	pilot	Included in Dv Calcs: Yes
+#autoLOC_8002216	engineer	Included in Dv Calcs: Yes
+#autoLOC_8002216	Orbit	Included in Dv Calcs: Yes
+#autoLOC_8002216	sword^n	Included in Dv Calcs: Yes
+#autoLOC_8002216	3	Included in Dv Calcs: No
+#autoLOC_8002216	Bob^M	Included in Dv Calcs: Yes
+#autoLOC_8002216	4	Included in Dv Calcs: No
+#autoLOC_8003407	00	0 0
+#autoLOC_8003407	11	1 1
+#autoLOC_8003407	22	2 2
+#autoLOC_8003407	1212	12 12
+#autoLOC_8003407	1313	13 13
+#autoLOC_8003407	1,2341,234	1,234 1,234
+#autoLOC_8003407	0.0000.000	0.000 0.000
+#autoLOC_8003407		 
+#autoLOC_8003407	Jebediah^MJebediah^M	Jebediah^M Jebediah^M
+#autoLOC_8003407	Valentina^FValentina^F	Valentina^F Valentina^F
+#autoLOC_8003407	The Mun^NThe Mun^N	The Mun^N The Mun^N
+#autoLOC_8003407	^m^m	^m ^m
+#autoLOC_8003407	^f^f	^f ^f
+#autoLOC_8003407	^p^p	^p ^p
+#autoLOC_8003407	pilotpilot	pilot pilot
+#autoLOC_8003407	engineerengineer	engineer engineer
+#autoLOC_8003407	OrbitOrbit	Orbit Orbit
+#autoLOC_8003407	sword^nsword^n	sword^n sword^n
+#autoLOC_8003407	Jebediah^M2	Jebediah^M 2
+#autoLOC_8003407	1^f	1 ^f
+#autoLOC_8003407	3^p	3 ^p
+#autoLOC_8003407	Bob^Mexperience	Bob^M experience
+#autoLOC_8003407	4Kerbin^N	4 Kerbin^N
+#autoLOC_8100144	000	The vessel requires exactly 0 0s .\nCurrent 0s : 0
+#autoLOC_8100144	111	The vessel requires exactly 1 1s .\nCurrent 1s : 1
+#autoLOC_8100144	222	The vessel requires exactly 2 2s .\nCurrent 2s : 2
+#autoLOC_8100144	121212	The vessel requires exactly 12 12s .\nCurrent 12s : 12
+#autoLOC_8100144	131313	The vessel requires exactly 13 13s .\nCurrent 13s : 13
+#autoLOC_8100144	1,2341,2341,234	The vessel requires exactly 1,234 1,234s .\nCurrent 1,234s : 1,234
+#autoLOC_8100144	0.0000.0000.000	The vessel requires exactly 0.000 0.000s .\nCurrent 0.000s : 0.000
+#autoLOC_8100144		The vessel requires exactly   .\nCurrent  : 
+#autoLOC_8100144	Jebediah^MJebediah^MJebediah^M	The vessel requires exactly Jebediah Jebediahs .\nCurrent Jebediahs : Jebediah
+#autoLOC_8100144	Valentina^FValentina^FValentina^F	The vessel requires exactly Valentina Valentinas .\nCurrent Valentinas : Valentina
+#autoLOC_8100144	The Mun^NThe Mun^NThe Mun^N	The vessel requires exactly The Mun The Muns .\nCurrent The Muns : The Mun
+#autoLOC_8100144	^m^m^m	The vessel requires exactly   .\nCurrent  : 
+#autoLOC_8100144	^f^f^f	The vessel requires exactly   .\nCurrent  : 
+#autoLOC_8100144	^p^p^p	The vessel requires exactly   .\nCurrent  : 
+#autoLOC_8100144	pilotpilotpilot	The vessel requires exactly pilot pilots .\nCurrent pilots : pilot
+#autoLOC_8100144	engineerengineerengineer	The vessel requires exactly engineer engineers .\nCurrent engineers : engineer
+#autoLOC_8100144	OrbitOrbitOrbit	The vessel requires exactly Orbit Orbits .\nCurrent Orbits : Orbit
+#autoLOC_8100144	sword^nsword^nsword^n	The vessel requires exactly sword swords .\nCurrent swords : sword
+#autoLOC_8100144	Jebediah^M2^m	The vessel requires exactly Jebediah 2s .\nCurrent 2s : 
+#autoLOC_8100144	1^f0	The vessel requires exactly 1  .\nCurrent  : 0
+#autoLOC_8100144	3^p1	The vessel requires exactly 3  .\nCurrent  : 1
+#autoLOC_8100144	Bob^Mexperience	The vessel requires exactly Bob experiences .\nCurrent experiences : 
+#autoLOC_8100144	4Kerbin^Norbit	The vessel requires exactly 4 Kerbins .\nCurrent Kerbins : orbit
+#autoLOC_8100145	000	The vessel can't exceed 0 0s .\nCurrent 0s : 0
+#autoLOC_8100145	111	The vessel can't exceed 1 1s .\nCurrent 1s : 1
+#autoLOC_8100145	222	The vessel can't exceed 2 2s .\nCurrent 2s : 2
+#autoLOC_8100145	121212	The vessel can't exceed 12 12s .\nCurrent 12s : 12
+#autoLOC_8100145	131313	The vessel can't exceed 13 13s .\nCurrent 13s : 13
+#autoLOC_8100145	1,2341,2341,234	The vessel can't exceed 1,234 1,234s .\nCurrent 1,234s : 1,234
+#autoLOC_8100145	0.0000.0000.000	The vessel can't exceed 0.000 0.000s .\nCurrent 0.000s : 0.000
+#autoLOC_8100145		The vessel can't exceed   .\nCurrent  : 
+#autoLOC_8100145	Jebediah^MJebediah^MJebediah^M	The vessel can't exceed Jebediah Jebediahs .\nCurrent Jebediahs : Jebediah
+#autoLOC_8100145	Valentina^FValentina^FValentina^F	The vessel can't exceed Valentina Valentinas .\nCurrent Valentinas : Valentina
+#autoLOC_8100145	The Mun^NThe Mun^NThe Mun^N	The vessel can't exceed The Mun The Muns .\nCurrent The Muns : The Mun
+#autoLOC_8100145	^m^m^m	The vessel can't exceed   .\nCurrent  : 
+#autoLOC_8100145	^f^f^f	The vessel can't exceed   .\nCurrent  : 
+#autoLOC_8100145	^p^p^p	The vessel can't exceed   .\nCurrent  : 
+#autoLOC_8100145	pilotpilotpilot	The vessel can't exceed pilot pilots .\nCurrent pilots : pilot
+#autoLOC_8100145	engineerengineerengineer	The vessel can't exceed engineer engineers .\nCurrent engineers : engineer
+#autoLOC_8100145	OrbitOrbitOrbit	The vessel can't exceed Orbit Orbits .\nCurrent Orbits : Orbit
+#autoLOC_8100145	sword^nsword^nsword^n	The vessel can't exceed sword swords .\nCurrent swords : sword
+#autoLOC_8100145	Jebediah^M2^m	The vessel can't exceed Jebediah 2s .\nCurrent 2s : 
+#autoLOC_8100145	1^f0	The vessel can't exceed 1  .\nCurrent  : 0
+#autoLOC_8100145	3^p1	The vessel can't exceed 3  .\nCurrent  : 1
+#autoLOC_8100145	Bob^Mexperience	The vessel can't exceed Bob experiences .\nCurrent experiences : 
+#autoLOC_8100145	4Kerbin^Norbit	The vessel can't exceed 4 Kerbins .\nCurrent Kerbins : orbit
+#autoLOC_8100146	000	The vessel needs at least 0 0s .\nCurrent 0s : 0
+#autoLOC_8100146	111	The vessel needs at least 1 1s .\nCurrent 1s : 1
+#autoLOC_8100146	222	The vessel needs at least 2 2s .\nCurrent 2s : 2
+#autoLOC_8100146	121212	The vessel needs at least 12 12s .\nCurrent 12s : 12
+#autoLOC_8100146	131313	The vessel needs at least 13 13s .\nCurrent 13s : 13
+#autoLOC_8100146	1,2341,2341,234	The vessel needs at least 1,234 1,234s .\nCurrent 1,234s : 1,234
+#autoLOC_8100146	0.0000.0000.000	The vessel needs at least 0.000 0.000s .\nCurrent 0.000s : 0.000
+#autoLOC_8100146		The vessel needs at least   .\nCurrent  : 
+#autoLOC_8100146	Jebediah^MJebediah^MJebediah^M	The vessel needs at least Jebediah Jebediahs .\nCurrent Jebediahs : Jebediah
+#autoLOC_8100146	Valentina^FValentina^FValentina^F	The vessel needs at least Valentina Valentinas .\nCurrent Valentinas : Valentina
+#autoLOC_8100146	The Mun^NThe Mun^NThe Mun^N	The vessel needs at least The Mun The Muns .\nCurrent The Muns : The Mun
+#autoLOC_8100146	^m^m^m	The vessel needs at least   .\nCurrent  : 
+#autoLOC_8100146	^f^f^f	The vessel needs at least   .\nCurrent  : 
+#autoLOC_8100146	^p^p^p	The vessel needs at least   .\nCurrent  : 
+#autoLOC_8100146	pilotpilotpilot	The vessel needs at least pilot pilots .\nCurrent pilots : pilot
+#autoLOC_8100146	engineerengineerengineer	The vessel needs at least engineer engineers .\nCurrent engineers : engineer
+#autoLOC_8100146	OrbitOrbitOrbit	The vessel needs at least Orbit Orbits .\nCurrent Orbits : Orbit
+#autoLOC_8100146	sword^nsword^nsword^n	The vessel needs at least sword swords .\nCurrent swords : sword
+#autoLOC_8100146	Jebediah^M2^m	The vessel needs at least Jebediah 2s .\nCurrent 2s : 
+#autoLOC_8100146	1^f0	The vessel needs at least 1  .\nCurrent  : 0
+#autoLOC_8100146	3^p1	The vessel needs at least 3  .\nCurrent  : 1
+#autoLOC_8100146	Bob^Mexperience	The vessel needs at least Bob experiences .\nCurrent experiences : 
+#autoLOC_8100146	4Kerbin^Norbit	The vessel needs at least 4 Kerbins .\nCurrent Kerbins : orbit

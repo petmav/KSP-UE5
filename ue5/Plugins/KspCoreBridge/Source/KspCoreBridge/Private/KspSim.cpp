@@ -104,6 +104,7 @@ bool FKspGame::Init(const FKspGameConfig& Config, FString& OutError)
 	Cfg.reduced_model_dir = Config.ReducedModelDir.IsEmpty() ? nullptr : ReducedModelDir.Get();
 	Cfg.pqs_height_threads = Config.PqsHeightThreads;
 	Cfg.physics_threads = Config.PhysicsThreads;
+	Cfg.guid_seed = Config.GuidSeed;
 
 	FKspFpGuard Guard;
 	const double T0 = FPlatformTime::Seconds();

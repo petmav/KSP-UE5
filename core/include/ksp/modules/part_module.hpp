@@ -139,7 +139,7 @@ public:
     BaseActionList& Actions() { return *actions_; }
     bool IsA(std::string_view className) const { return Class().Is(className); }
     uint32_t PersistentId() const { return persistentId_; }
-    uint32_t GetPersistentId();       // PartModule.cs:1206 (Guid hash; the id is random, only uniqueness is modelled)
+    uint32_t GetPersistentId();       // PartModule.cs:1206 (Guid hash)
     uint32_t NewPersistentId();
     void ClearPersistentId() { persistentId_ = 0; }
     bool HasUpgrades() const { return !upgrades.empty(); }  // PartModule.cs:361

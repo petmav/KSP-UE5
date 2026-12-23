@@ -215,11 +215,12 @@ bool SaveEnvironment::IsExpansionKerbalSuitInstalled(ProtoCrewMember_KerbalSuit 
     return false;
 }
 
-// Guid.NewGuid().GetHashCode() / Environment.TickCount (hooks; default: a process-wide random generator / the clock)
+// Guid.NewGuid().GetHashCode() / Environment.TickCount (hooks; default: the operating system's random source / the clock)
 int32_t SaveEnvironment::NewGuidHashCode() const {
     if (newGuidHashCode) return newGuidHashCode();
-    static std::mt19937 gen{std::random_device{}()};
-    return static_cast<int32_t>(gen());
+    // WP-FIX-11: every draw from the operating system (a generator seeded once has 2^32 sessions, too few for ids)
+    static std::random_device device;
+    return static_cast<int32_t>(device());
 }
 
 int32_t SaveEnvironment::TickCount() const {
