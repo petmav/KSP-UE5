@@ -384,6 +384,7 @@ void NavBall(Tables& t, interior::Library& lib) {
 
 void Camera(Tables& t, interior::InteriorSystem& sys, const std::vector<std::vector<double>>& script) {
     Device device;
+    GameSettings::SetDefaultValues();
     InputEnvironment::device = &device;
     GameSettings::IVA_RETAIN_CONTROL_POINT = true;
     for (int female = 0; female < 2; ++female) {
