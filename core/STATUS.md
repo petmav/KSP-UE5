@@ -353,6 +353,7 @@ Mod_OnQuadBuilt(PQ)` for quad state. Custom/modded stacks: fill `PQS::childMods`
 
 - Quads, meshes, normals, UVs, colliders, the vertex build delegates and PQ (WP-12). The `PQ` struct here is a stub
   with the two fields the height mods read in OnQuadPreBuild.
+  *(Audit 2026-12-24: quads and colliders since WP-12a / 12b / 12d, `PQSCity` since WP-42, colour mods since WP-UE-10 / 11 / 11b, scatter since WP-12d / UE-11d.)*
 - Colour output: every mod's OnVertexBuild, MapSO.GetPixelColor*/Color32 sampling, Gradient ramps, the texture atlas,
   biome colour and CBAttributeMapSO lookup; scatter (LandClassScatter, PQSLandControl scatter setup and quads).
 - `PQSMod_VertexHeightMapStep` and `PQSMod_VertexHeightNoiseHeightMap` (no stock body uses them) read a Texture2D
@@ -490,6 +491,7 @@ excluded with reason).
   FX prefabs (`Resources.Load("Effects/...")`) and sounds are recorded as definitions only.
 - Not compiled: PROP and INTERNAL spaces, VARIANTTHEME, part upgrades (C9 did not capture them), ExpansionsLoader; their
   configs stay queryable through GameDatabase.
+  *(Audit 2026-12-24: PROP and INTERNAL prefabs are built since WP-34a.)*
 - Texture loads other than DDS headers are assumed to succeed (KSP.log of the capture run shows no load errors).
 - Resource ids use Mono's String.GetHashCode (h * 31 + c); not verified against a capture (ids are never saved).
 
@@ -705,6 +707,7 @@ ModuleReplace, NodeUtil, CreateStockUpgradeScripts}`, `KSPUpgradePipeline::Proce
   VesselCrewManifest / DefaultCrewForVessel (editor), CrewGenerator random names (GetNewKerbal / AddApplicant /
   roster Update), ExperienceTrait objects / effects (only the trait configs), PartResourceLibrary definitions,
   GameParameters preset colours (XKCDColors), the popup dialogs (logged).
+  *(Audit 2026-12-24: flight autosave is ported and hosted by WP-46c (off by default), the `.loadmeta` cache by wpfix9, crew names, roster and experience traits by WP-31.)*
 - `SaveEnvironment` stands in for WP-05 (GameDatabase / ExpansionsLoader / PartLoader), WP-19 (FlightGlobals),
   WP-42 (HighLogic), WP-50 (GameSettings): integrations should point it at the real systems, not duplicate them.
 
@@ -779,6 +782,7 @@ textures are in the JSON index only (terrain package). Nothing is decoded yet an
 - `CelestialBody.GetAtmoThermalStats` (latitude/sun temperature offset, body flux): needs native `Quaternion.AngleAxis`
   (not in kspcore; the C3 capture has it), scaled-space positions and the run-time Orbit; reference capture is
   CAPTURE-SPEC C4. Callers pass `atmosphereTemperatureOffset` in (as the harness did).
+  *(Audit 2026-12-24: ported by WP-22.)*
 - `SetupConstants`' last statement `minOrbitalDistance = CelestialUtilities.GetMinimumOrbitalDistance(this, 1f)`
   (FinePrint, contracts only) needs the PQS highest peak and TimeWarp limits; the serialized value is kept (the harness
   skipped it as well).
@@ -1251,6 +1255,7 @@ Trajectory sampling (closed FINAL, non-final with faded ends, hyperbola) and the
   altitude limits or SOI-rate caps; FlightGlobals has only getMainBody/overrideOrbit/bodies; settings.cfg is not read.
 - **Scene setup** (PSystemSetup / OrbitPhysicsManager rotating-frame switches, Kerbin.directRotAngle history) is set by
   the C8 runner only; the library still spawns with the prefab's Mun/Minmus inverseRotation flags.
+  *(Audit 2026-12-24: scene setup is ported by WP-42; `settings.cfg` is read since WP-50 / WP-20g.)*
 - **UI and rendering**: PatchedConicRenderer (except nodeRotation), PatchRendering, ManeuverGizmo input handling,
   ScreenCast picking, MapObject/MapNode, ScreenMessages / maneuver-editor refresh (static hooks on PatchedConicSolver and
   ManeuverNode), orbit.DrawOrbit.
@@ -4520,6 +4525,7 @@ Scope found on reading STATUS: items 1, 2 and 4 of the task brief (the other Fin
 
 - Scene side of the comet package (WP-09 / WP-48): the VFX and collider setters of `CometManager` (`SetCollider`, `SetGeyser`, `SetDust`, `SetComa`, `SetIonTail`, `SetDustTail`, `ReprimeParticles`: they call into the `CometVessel` components), `CometVessel` (475 lines), `ModuleComet` (815 lines) and `CometVesselExtension`, `FXMonger.ExplodeWithDebris`; the `[ContextMenu]` `DebugSpawnProbability`; the editor-only fields (`Transform` effect references, tooltips).
 - `ConstructShip`: the PRELAUNCH branches (launch site / facility spawn points, `PQSCity.Orientate`, `MissionsUtils.GetFacilityLimit`, ContractSystem.cs:1213-1330): reachable only from a mission `VesselSituation`, never from the three contract templates; the terrain raycast of `putShiptoGround` (physics bubble, WP-12b / WP-20e); `Mission.MissionCheckLaunchClamps` (the clamp removal); `ToggleVesselComponents` and `setVesselOrbitPosition` bodies (scene).
+  *(Audit 2026-12-24: the PRELAUNCH branches were ported by WP-54d.)*
 - `CraftProfileInfo`: `GetSFSMD5` (needs `Versioning.FileMD5String`) and `GenerateExcludedParts` / `PrepareCraftMetaFileLoad` (the Making History mission part filter). (`LoadFromMetaFile` / `SaveToMetaFile` / `GetLastWriteTime` / `GetSaveData`, the `.loadmeta` cache of CraftProfileInfo.cs:248-373: closed by wpfix9.)
 - (`SerenityContractDefs` no longer holds its own copy of the Serenity defaults: closed by wpfix9, it reads the typed `ContractDefs` statics.)
 
@@ -5557,6 +5563,7 @@ Registry: `RegisterNodeLibrary()` registers TestDistance and the three part acti
 Findings (C# behaviour kept, details in `PROGRESS-wp54c.md`): ActionPartResourceDrain continues after a failed Setup and throws NullReference at `resourcedef.id`; `SetNode(name, node, true)` with `node` already the target empties it (adding a 2nd adjuster wipes ADJUSTERS; ProtoPartModuleRepair wipes ADJUSTERSTOREMOVE); `RemovePartModuleAdjuster(Guid)` stores under ADJUSTERS; ActionPartRepair.Save calls Load after Save; TestDistance.Load tests configNode2, its vessel text passes distanceFromVesselID, `distanceFromKerbal == null` is never true; Mission.OnDestroy leaks the docking / undocking handlers (the C++ destructor removes all seven); GetVesselSituationByVesselID returns the first ActionCreateVessel of the node; PrintObjectives of an empty mission returns the untranslated tag `#autoLOC_8100310`; ScoreInfo.Load does not unescape; BaseFieldList.GetValue/SetValue by name bypass onValueChange and validation; the dictionary contains `#autoLoc_` keys (tools/wp54/mission_reference.py now accepts them, wp54 / 54b / 55 references regenerate byte-identically).
 
 Not ported (left for a later slice): PositionMobileLaunchPad (Transform / Collider / Physics.Raycast hierarchy), MissionSystem (only the static `missions` list exists in `mission_system.hpp`; SetupMissionGame / SetupFlight / ConstructShip / briefing and camera plumbing are scene-bound), the scene branch of ActionCreateVessel.Fire and craft validation (the `spawnCraftVessel` / `validateCraft` hooks exist and are unchanged), UI plumbing (drop-down controls are seams).
+  *(Audit 2026-12-24: MissionSystem is ported by WP-54d and hosted by WP-54e; `PositionMobileLaunchPad` is still open.)*
 
 Unverified / needs data: Mono `Double` / `Single` GetHashCode of -0.0, Unity Object / reference hash codes (seam `objectHashCode`), Directory.GetFiles ordering (sorted), List.Sort tie order (scenarios keep (score, time) unique), aliasing of `awardedAwards` and `mappedVesselKeys` (copies; not observable).
 ## WP-29a: VPP wheel core and KSPWheelController (branch `wp29a`, from main `b9119103`)
@@ -5687,6 +5694,7 @@ The collider cook is about 8-10 % of the cost of building the quad it belongs to
 
 1. PhysicMaterial "Ground" values (above, FIXTURE).
 2. KSC / airfield / launch-site scenery colliders (the `KSC.prefab` children, `LODRange` / `LodObject` objects with their BoxCollider / MeshCollider components and the .mu / Unity meshes of the buildings): level-scene and asset-bundle data, not extracted; `CityCollider` takes them as data, tests use labelled box fixtures. `PQSCity2.OrientateRayCast` (mobile launch pad) can now be given `TerrainColliders::RayDown`-style queries; wiring it is WP-42 / WP-47.
+  *(Audit 2026-12-24: items 1 and 2 were done by WP-12c.)*
 3. Wiring: who owns the `TerrainColliders` per body and sets `origin` / the target (WP-19b / WP-20d: the dominant body's sphere, `FlightGlobals.ActiveVessel` as `PQSTarget`; above `inverseRotThresholdAltitude` the physics frame is inertial and terrain colliders must not be used there: PHYSICS-SPIKE 5.5).
 4. The general `RayCast` / `LineCast` users (Vessel ground height `Vessel.cs:2493-2712`, `CollisionEnhancer`, engine exhaust damage, wheel suspension) are WP-20d / WP-29: they call `PhysicsWorld::RayCast`; `TerrainColliders::HeightAboveTerrain` is the terrain-only variant.
 5. The C ABI does not expose colliders (the UE shell renders; Chaos / Jolt choice for UE-side collision is the shell's).
@@ -6505,6 +6513,7 @@ Windows MSVC RelWithDebInfo, from-scratch build (`core/build` deleted, `CMAKE_BU
 ### What is NOT done / findings a later implementer must know
 
 1. **No stock aircraft loads** (`v180 upgrade: no prefab ModuleControlSurface for part elevon2`; the same for every part with a control surface: `ModuleControlSurface` is not a registered module), so the runway roll is the rover on the runway fixture, not an aircraft with LY-01 gear. The only craft with gear bays that loads is `Rocket-power VTOL` (no control surfaces), and it **spawns with an unexplained attitude jump** (its wheel colliders rotate ~25 degrees in the first 4 ticks while the cluster's angular speed stays under 0.01 rad/s; identical with the WP-29c proxy geometry): suspected a reference-transform switch of the vessel (vesselTransform), not investigated. The gear bays are therefore tested airborne (retract / deploy, stand-in) and not on the ground.
+  *(Audit 2026-12-24: resolved by WP-21b: the stock aircraft load and the Aeris 3A takes off.)*
 2. The stand-in sphere is in the compound but its ground contact is untested for the same reason; legs (LT-1, LT-2, LT-5) have `useStandInCollider` false.
 3. Colliders under the suspension / wheel / caliper transforms do not follow the suspension (see Findings); they are left out of the static compound.
 4. `WheelCollider.bounds` as the collider centre in getLowestPoint's wheel branch (UNVERIFIED); the `Part.onPartUnpack` call in getLowestPoint (it enables the wheel colliders) has no effect in the model.
@@ -6777,9 +6786,11 @@ contact_host, vessel_physics, physics_bubble, floating_origin, terrain_colliders
   (`FlightInputHandler`'s `feedInputFeed` hook), and ModuleGimbal actuation in WP-20d's module slot with the gimbal transform chains from the model
   reader (today the thrust transforms stay at the neutral pose). Reaction-wheel torque already flows. That is what lets the WP-20d ascent gate go past
   Mach 1 / 5 km.
+  *(Audit 2026-12-24: wired by WP-20f.)*
 - KSC / launch-site colliders and their tags (LaunchPad, Runway ...): WP-mucol's scenery collider loader builds their static bodies, but the data is
   not extracted yet (WP-mucol "Blocker" 2); a host registers each body's key with its GameObject's tag / name through
   `ContactHost::RegisterStatic` (unregistered statics read as untagged terrain).
+  *(Audit 2026-12-24: extracted and hosted by WP-12c, with the game's ground materials.)*
 - PhysicMaterial "Ground" friction / bounce: FIXTURE (WP-12b).
 - Part colliders: WP-mucol's real .mu colliders reach the contact host through `VesselPhysicsOptions::colliders` (one contact pair per sub-shape,
   getLowestPoint over every shape kind); the stock-part sweep is WP-mucol's open item. Still seams: CheckCollision's asteroid / fairing branches
@@ -7949,6 +7960,7 @@ The pad is the real KSC LaunchPad (colliders and spawn transform), not WP-20f's 
 ### Not done
 
 - Camera pose (WP-UE-03) and view-models (WP-UE-04): reserved slots only. Gimbal / animation node poses, FX parameters, thermal glow, sun colour: reserved.
+  *(Audit 2026-12-24: camera and view-models came with WP-UE-03 / 04; SAS mode, set active vessel, map view, part events, structure and sound events and the PQS of other bodies with WP-UE-02b / 02d. The hosted flight still runs no CommNet network.)*
 - Commands SAS_MODE, SET_ACTIVE_VESSEL, MAP_VIEW, PART_EVENT; events STRUCTURE_CHANGED, SOUND_CUE.
 - CommNet network (KSC ground station): off.
 - The save dialog's UI side (QuickSaveLoad's dialogs) beyond `kspcore_game_save`, `kspcore_game_list_saves` and quicksave / quickload.
@@ -8075,6 +8087,8 @@ Gates for the colours:
 - **Not independently gated: the colour maths itself** (the Lerp, the noise blend, the products with the deltas). It is the C++ on both sides of the comparison. There is no in-game capture of quad colours (the capture list already asks for a quad mesh at the pad). Evidence so far: the Unreal test `KspUe5.Terrain.PadQuads` (mean colour 42 / 59 / 69 of 255 over the pad's 480 quads, range up to 255, none black) and the screenshot `ue5/slice/shots/wpue11_terrain_pad.png` (green hills, grey-brown mountains, pale KSC flats).
 
 **Still not ported: the other four colour mods** (`PQSMod_VertexColorMap`, `PQSMod_VertexColorMapBlend`, `PQSMod_HeightColorMap`, `PQSMod_VertexSimplexNoiseColor`; they exist only as prefab data rows). Per `data/terrain/pqs_prefab.json` Kerbin, Minmus, Laythe and Eeloo colour their terrain through `PQSLandControl` alone, so their colours are complete; the Mun, Moho, Eve, Duna, Ike, Vall, Bop, Tylo, Gilly, Pol and Dres have one or two of the four enabled and will be coloured incompletely until those are ported (the host builds only Kerbin's sphere today). The reference's `LandControlColors` check "no mod before changed r, g, b" holds for the Mun only because neither side runs `PQSMod_VertexColorMap` (order 10).
+
+*(Audit 2026-12-24: ported by WP-UE-11b.)*
 
 ## WP-UE-03: camera controllers in core (branch `wpue03`, from main `54fab965`)
 
@@ -8393,6 +8407,8 @@ C#: no in-game quad-colour capture exists, and `Gradient.Evaluate` (Mun's crater
 
 Still deferred: terrain textures, ocean, scatter, descent measurements. `analysis/tiering/progress.csv` WP-UE-11 = 0.75.
 
+*(Audit 2026-12-24: textures and ocean by WP-UE-11c, scatter by WP-UE-11d; descent measurements are still open.)*
+
 Verification (Windows, MSVC, my own runs): `core/build` deleted, `run_tests.ps1 -Fresh` (4 threads, `ctest -j 4`) 63 / 63 pass; unit
 binary `--order-by=rand -rs=11` and `-rs=27`: 1,184 cases / 1,736,065 assertions each, all pass; WSL `g++ -fsyntax-only` over the two
 changed `.cpp` files clean; `pr_review.py --base origin/main` 0 failing checks. Linux build and tests: CI only.
@@ -8528,6 +8544,7 @@ around the pole (or Unity's native code) would.
 - Per-stage delta-v (`DeltaVStageInfo` in the staging view) and NavBallBurnVector's burn time (`NavBallBurnVector.cs:487`): core creates no
   `VesselDeltaV` for a flight vessel (that is `Vessel.Start`'s job, in host / vessel code another package owns), and the flight-mode
   update (`VesselDeltaV.cs:234-300`, `:936-1000`) has no golden.
+  *(Audit 2026-12-24: per-stage delta-v and the patched conic solver by WP-UE-02b, OrbitTargeter and the burn gauge by WP-UE-04c.)*
 - SOI exit / encounter markers and the later patches (`PatchRendering.cs`): the flight host attaches no `PatchedConicSolver` to a vessel,
   so there are no patches or maneuver nodes to draw. `kspcore_navball_view`'s maneuver fields stay inactive in a hosted flight.
 - OrbitTargeter, line opacity, the throttle / G gauges, the navball's and tumbler's prefab values (first part's list).
@@ -8660,6 +8677,7 @@ Load matters more than the change: that one timer build gave 4.171, 1.157 and 1.
 - Colliders do not follow the model, except the wheel host's own: a hidden shroud keeps its collider, a bay door collides where the prefab has it.
 - Thrown-off shrouds and broken panels disappear; KSP makes debris of them. A shroud that rides on another part goes when its engine is destroyed.
 - `ModuleControlSurface`'s rotating-blade form (`:701`). `KSPCORE_CMD_PART_EVENT` is still not handled, so the shell cannot press part buttons.
+  *(Audit 2026-12-24: handled since WP-UE-02d.)*
 - Parachutes, solar panels, antennas, decouplers, launch clamps and heat shields are wired but have no gate: the repository has no models of them. Extracting
   their transforms and animations from the game copy (as WP-29d did) would give one.
 - The sun-blocked test of tracking panels is an approximation of KSP's ray cast.
@@ -8970,6 +8988,7 @@ Open:
   0.16 m above). It is in the physics bubble's handling of a new vessel (WP-20c), not changed here.
 - `kspcore_game_save` in flight writes the Game as loaded, not `Game.Updated()` as GamePersistence.cs:17-22 does. Changing it breaks
   the `save_differences` check of `capi.scene_flow` (which compares the loaded game), so it is left for that package; F5 is right.
+  *(Audit 2026-12-24: the flight save and `CelestialBody.pqsController` were fixed by WP-UE-02e, which also added the resource rows of the part window.)*
 - `CelestialBody.pqsController` is never attached in the host (vessel `terrainAltitude` is 0). Camera angles saved in a resumed flight
   are not restored at flight start. Part's own events / fields and resources are not in the part window; the symmetry send of a module
   button does nothing; SpawnCrew / ResumeNavigation are not ported. Not covered by a test: switching to an unloaded vessel, docking.
@@ -9189,6 +9208,7 @@ Deferred / not done:
   orbit (semi-major axis 0, `obt_velocity` 0, also while loaded and unpacked), and a vessel dropped in an earlier game is still in
   the snapshot after `kspcore_game_new`. With such a target the relative speed and the markers are meaningless (90.0 degrees,
   NaN separation).
+  *(Audit 2026-12-24: WP-UE-04d could not reproduce the missing orbit, and WP-UE-02e ends a running flight on a new game.)*
 
 For the UE shell (`ue5/`, not built here): draw the burn gauge and texts from `kspcore_view_burn`, the markers from
 `kspcore_view_target` (positions in the dominant body frame, metres; `separation` km, texts ready), send commands 54-62, pass the body orbit ratios,
@@ -9842,6 +9862,7 @@ As in KSP, a changed field is no undo step.
 
 - **Part window**: switches and sliders can be changed (below); resource amounts (`UIPartActionResourceEditor.cs`), variants, autostrut and the controls of other classes
   (`UI_FloatEdit`, `UI_ChooseOption`, `UI_Cycle`, ...) are shown but cannot be changed. `UI_Control.onSymmetryFieldChanged` is not called: only the variants and the flag decals use it.
+  *(Audit 2026-12-24: resource amounts, variants, cycle buttons, action groups and subassemblies came with WP-40d.)*
 - "Filter by Module", "Filter by Tech Level", subassemblies, variant themes, custom categories; sorting by size compares `partSize`, which stays 0 (it is measured from renderers).
 - Action group editing; the cargo tab has only its lock and state; the mission builder's branches; Steam; thumbnails; `SwitchEditor` (VAB <-> SPH without leaving).
 - `HatchObstructed`'s model test and `KerbalSeatCollision`'s bounds test have no seam filled and pass always. `ModuleLight` is not a consumer (its class is not ported).
@@ -9943,6 +9964,7 @@ scene is not done. The station registers the career modules only while it runs.
 ### Gaps
 
 - Contracts are not run in the station: a recovery there completes no contract (milestones of `ProgressTracking` are run).
+  *(Audit 2026-12-24: the flight scene runs the career modules since WP-46b; the gap in the station itself is still open.)*
 - No new unknown objects appear and none expire while in the station (`ScenarioDiscoverableObjects` is not hosted).
 - "Next event" knows manoeuvre nodes and apsides, not changes of sphere of influence.
 - No recovery summary (what was recovered, part by part); only the new totals in the save.
@@ -9988,6 +10010,7 @@ commitment slider limits, the science archive's list size limit.
 
 Open points:
 - The ported Localizer leaves Lingoona `<<n:...>>` / `<<1[a/b/c]>>` forms unexpanded (visible in contract titles and two captions).
+  *(Audit 2026-12-24: expanded since WP-51b; the flight scene runs the career modules since WP-46b and the space center has the game's vessels since WP-FIX-12.)*
 - The space center works on the game in memory; KSP reloads `persistent.sfs` after a flight (SpaceCenterMain.cs:22). The flight scene
   runs no career modules, so what a flight earns is not booked, and saving in flight writes no scenario modules: `Game.Updated` takes
   them from the flight's empty `ScenarioRunner`, which also empties them in the game in memory (as before this branch; from the code).
@@ -10207,6 +10230,7 @@ Still missing for a career in the game:
   levels, reputation changes are 0 and there are no applicants. The shell does not load them yet.
 - No science result dialog: experiments keep or send their data by the part's events; transmitting with a non-rerunnable experiment
   aboard leaves that one unsent (KSP asks).
+  *(Audit 2026-12-24: the result dialog data, the flight autosave (opt-in) and the editor part purchase came with WP-46c.)*
 - `load_scene` from a flight does not save (documented on the command): use command 16 or 17.
 - Not hosted: KSP's flight autosave, the save on a kerbal EVA, part purchase in the editor.
 
@@ -10496,6 +10520,7 @@ Not done:
 
 - Career cheats answer "not available" in flight: on main the career scenario modules live in the space center and tracking station
   only (branch `wp46b` brings them into flight). `waypoint` / `ksc` answer the same where the custom waypoint scenario does not exist.
+  *(Audit 2026-12-24: career cheats work in flight since WP-46b / 58b, and WP-58b added the database, contract and kerbal screens.)*
 - No code to wire, the reader is not ported: `ModuleRobotArmScanner.cs:529`, `ModuleComet.cs:499` (fragmentation),
   `Vessel.cs:2474` (`PauseOnVesselUnpack`, an editor break). `BiomesVisible` and `MiddleMouseClickSetPosition` are the shell's.
 - Not ported: the physics screens' sliders and drag / thermal editing, the database, contract, kerbal, spawner, object thrower and
