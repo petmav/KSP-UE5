@@ -10097,4 +10097,8 @@ the rocket stood on its nose, fell over and broke. With the attitude KSP writes 
 
 Not covered: other craft types than these two, docked or multi-vessel resumes at other bodies, atmosphere flight at Duna, and any comparison with a running KSP.
 
-GATENUMBERS
+Own runs, 2026-12-24, Windows, on the tree with main `d1b91acd` merged: `core/build` deleted, fresh build (compiler cache warm), full suite **92 of 92 passed** in 196 s;
+`kspcore_tests.exe --order-by=rand` with `-rs=11` and `-rs=27`: 1,241 cases / 1,774,427 assertions each, 0 failed. Parity unchanged: `capi.flight_slice_twin` ends on
+`2c4ae66445a41c81`, `capi.kerbalx_orbit` on `1d5bfde53474dab6`. The three flights take 39, 41 and 17 s, three tests at a time. No limit of an older gate was touched; of the older
+tests only the saves of `capi.scatter` changed. SYNTAX
+Not run: Unreal is on hold, so nobody has seen these flights in the shell. `progress.csv` is unchanged: fixes have no line of their own there.
