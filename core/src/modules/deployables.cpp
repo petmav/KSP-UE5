@@ -1,5 +1,6 @@
 // WP-27: ModuleDeployablePart, ModuleDeployableAntenna, ModuleDeployableRadiator, ModuleDeployableSolarPanel. See ksp/modules/deployables.hpp.
 // Every function cites File.cs:line of decompiled/KSP-Decompiled/Assembly-CSharp (tools/wp28/check_cites.py verifies the citations).
+#include "ksp/modules/eva_repair.hpp"
 #include "ksp/modules/deployables.hpp"
 
 #include <algorithm>
@@ -216,9 +217,9 @@ void ModuleDeployablePart::DoRetract() {
     }
 }
 
-// ModuleDeployablePart.cs:406 (KerbalExperience / FlightGlobals.ActiveVessel / the EVA inventory are the host's: a successful repair kit
-// removal is assumed, the DoRepair state change is ported)
+// ModuleDeployablePart.cs:407 (the skill and repair-kit checks: RepairEnvironment, WP-33b)
 void ModuleDeployablePart::EventRepairExternal() {
+    if (RepairEnvironment::takeRepairKits && !RepairEnvironment::takeRepairKits(repairKitsNecessary, false)) return;
     if (deployState() == DeployState::BROKEN) DoRepair();
 }
 

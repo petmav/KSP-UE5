@@ -88,6 +88,7 @@ public:
     bool SelectingRoot() const;                      // st_podSelect: the part list offers root parts only
     // the snapshot's parts (alive ones, in creation order) and the poses their modules keep as numbers
     const std::vector<Part*>& CollectParts();
+    std::vector<Part*> ShipParts();  // of those, the ones in the ship (WP-33b)
 
     // ---- kspcore_editor.h; failures throw ----
     void SetCamera(const double position[3], const float rotation[4], float verticalFov, float nearClip);

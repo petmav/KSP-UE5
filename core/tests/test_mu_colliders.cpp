@@ -597,6 +597,52 @@ TEST_CASE("WP-mucol MuPartColliders on a PartLoader part: the Mainsail's .mu col
     CHECK(viaHook[0].kind == ShapeKind::ConvexHull);
 }
 
+// A SYNTHETIC model (a box on a transform an animation moves; no game data), on a part of the mirror whose own .mu is not readable.
+TEST_CASE("WP-FIX-15 a part with an animation collides at the pose set on its live model") {
+    if (!wp20b::GameAvailable()) return;
+    using namespace physics;
+    wp20b::World w;
+    auto v = w.CraftHead("PhysProf-S", 3);
+    REQUIRE(!v->parts.empty());
+    const Part& part = *v->parts[0];
+    auto model = std::make_shared<mu::Model>();
+    mu::Node door;
+    door.name = "door";
+    mu::ColliderChunk box;
+    box.entry = mu::EntryType::BoxCollider;
+    box.kind = mu::ColliderKind::Box;
+    door.colliders.push_back(box);
+    model->root.children.push_back(door);
+    mu::ModelInstance mi;
+    mi.model = model.get();
+    const mu::PartModelRig still = mu::PartModelRig::Build(1.0f, {mi});
+    mu::AnimCurve curve;
+    curve.path = "door";
+    curve.property = "m_LocalPosition.y";
+    curve.keys = {{0.0f, 0.0f, 0.0f, 0.0f, 0}, {1.0f, -2.0f, 0.0f, 0.0f, 0}};
+    mu::AnimClip clip;
+    clip.name = "open";
+    clip.curves.push_back(curve);
+    mu::AnimationChunk animation;
+    animation.clips.push_back(clip);
+    model->root.animations.push_back(animation);
+    mu::PartModelRig rig = mu::PartModelRig::Build(1.0f, {mi});
+    REQUIRE(rig.Animations().size() == 1);
+
+    MuPartColliders lib([&](const std::string&) { return std::static_pointer_cast<const mu::Model>(model); });
+    std::vector<ColliderProxy> out;
+    rig.SampleClip(0, 0, 0.0f);
+    REQUIRE(lib.Posed(part, rig, out));
+    REQUIRE(out.size() == 1);
+    CHECK(out[0].center.y == doctest::Approx(0.0f));
+    rig.SampleClip(0, 0, 1.0f);
+    REQUIRE(lib.Posed(part, rig, out));
+    CHECK(out[0].center.y == doctest::Approx(-2.0f));  // the curve's last key
+    CHECK(!lib.Posed(part, still, out));               // no animation: the caller's colliders stand
+    MuPartColliders unreadable;                        // the mirror's 0-byte .mu: the fixture stands
+    CHECK(!unreadable.Posed(part, rig, out));
+}
+
 TEST_CASE("WP-mucol Jolt convex hull of the real engine colliders: ray casts against the hull equal the mesh surface") {
     using namespace physics;
     // the collider mesh of a KSP convex MeshCollider is closed and convex, so Jolt's hull of its vertices has the mesh's surface:

@@ -9,6 +9,7 @@
 #include "ksp/host/game_host.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/localization/localizer.hpp"
+#include "ksp/util/ksp_util.hpp"
 #include "kspcore/kspcore_game.h"
 
 namespace {
@@ -293,6 +294,15 @@ const char* kspcore_game_localize(const char* tag, const char* arg) {
         if (tag == nullptr) throw std::invalid_argument("tag is NULL");
         using ksp::KSP::Localization::Localizer;
         text = arg != nullptr ? Localizer::Format(tag, {std::string(arg)}) : Localizer::Format(tag);
+        return text.c_str();
+    });
+}
+
+// KSPUtil.cs:605 (PrintDateCompact)
+const char* kspcore_game_date(double ut) {
+    return Guard("kspcore_game_date", "", [&]() -> const char* {
+        static std::string text;
+        text = ksp::KSPUtil::PrintDateCompact(ut, true);
         return text.c_str();
     });
 }

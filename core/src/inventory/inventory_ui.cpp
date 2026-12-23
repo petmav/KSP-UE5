@@ -144,7 +144,7 @@ void UIPartActionControllerInventory::ResetInventoryCacheValues(bool destroyCurr
 }
 
 void UIPartActionControllerInventory::DestroyHeldObject(Part* p) {
-    if (heldPartOwner.get() == p) heldPartOwner.reset();
+    if (heldPartOwner.get() == p) DestroyHeldOwner();
     else if (InventoryEnvironment::destroyPartObject) InventoryEnvironment::destroyPartObject(*p);
 }
 
@@ -214,9 +214,9 @@ void UIPartActionControllerInventory::SetIconAsPart() {
     }
 }
 
-// UIPartActionController.InventoryAndCargoPartExist (UIPartActionController.cs): a held cargo part and its inventory
+// InventoryAndCargoPartExist (UIPartActionController.cs:871; partInventory is this controller: only the held part counts)
 bool UIPartActionControllerInventory::inventoryAndCargoPartExist() const {
-    return currentInventory != nullptr && currentCargoPart_ != nullptr;
+    return currentCargoPart_ != nullptr;
 }
 
 // UIPartActionControllerInventory.cs:592 (state only: whether the held part / icon objects are active)
@@ -337,7 +337,8 @@ std::unique_ptr<Part> UIPartActionControllerInventory::CreatePartFromInventory(P
     if (IsFlight()) {
         EVAConstructionEnvironment::Effect("part:OnInventoryModeDisable", part.get());
         for (size_t i = 0; i < part->Modules().Count(); i++) {
-            part->Modules()[i]->isEnabled = false;
+            // UIPartActionControllerInventory.cs:674/:693 sets Unity's Behaviour.enabled (no more Update calls; no module of a
+            // held part is updated here). It is not the persistent KSPField isEnabled, which the stored part keeps
             if (currentInventory != nullptr) part->Modules()[i]->OnPartCreatedFomInventory(*currentInventory);
         }
     }
@@ -353,8 +354,7 @@ void UIPartActionControllerInventory::ConfigureInventoryPart(Part& invPart) {
     if (IsFlight() || !invPart.fields.attachRules.value_or(AttachRules{}).StackOrSurfaceAttachable())
         EVAConstructionEnvironment::Effect("highlight:AlwaysOn", &invPart);
     for (size_t i = 0; i < invPart.Modules().Count(); i++) {
-        invPart.Modules()[i]->OnInventoryModeDisable();
-        invPart.Modules()[i]->isEnabled = false;
+        invPart.Modules()[i]->OnInventoryModeDisable();  // :719 Behaviour.enabled = false: not the KSPField isEnabled
     }
     if (InventoryEnvironment::checkPartPersistentId) invPart.fields.persistentId = InventoryEnvironment::checkPartPersistentId(invPart);
 }
@@ -451,6 +451,7 @@ void UIPartActionInventorySlot::ProcessClickWithHeldPart() {
     Part* newHeld = part.get();
     // the previously held part object goes away with the cursor's icon; the slot's part becomes the held one
     Part* oldHeld = inv->CurrentCargoPart();
+    inv->DestroyHeldOwner();
     inv->heldPartOwner = std::move(part);
     inv->SetCurrentCargoPart(newHeld);
     (void)oldHeld;
@@ -495,6 +496,7 @@ void UIPartActionInventorySlot::ProcessClickNoHeldPart() {
         inventoryPartActionUI->inventoryPartModule->ClearPartAtSlot(slotIndex);
     }
     Part* raw = currentCargoPart.get();
+    inv->DestroyHeldOwner();
     inv->heldPartOwner = std::move(currentCargoPart);
     inv->SetCurrentCargoPart(raw);
     if (icon) inv->currentInventoryOnlyIconStack = UIPartActionControllerInventory::stackSize;

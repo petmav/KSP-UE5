@@ -432,6 +432,16 @@ add_test(NAME capi.career_dialogs
                  $<TARGET_FILE:capi_career_dialogs> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_dialogs_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
 set_tests_properties(capi.career_dialogs PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-46: the calls of the Unreal shell's career flow (main menu, space center, launch, recovery, tracking station), in its order
+add_executable(capi_career_shell capi/capi_career_shell.c)
+target_include_directories(capi_career_shell PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_shell PRIVATE kspcore)
+set(_career_shell_work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_shell_work)
+add_test(NAME capi.career_shell
+         COMMAND capi_career_shell ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_shell_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Jumping Flea.craft" "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft"
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Orbiter One.craft")
+set_tests_properties(capi.career_shell PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-46c: the command numbers of the public headers are unique
 add_test(NAME capi.command_numbers COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/ci/check_command_numbers.py ${PROJECT_SOURCE_DIR}/include/kspcore)
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
@@ -529,6 +539,16 @@ foreach(_c 4 6)
                      "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" 0 ${_c})
     set_tests_properties(capi.lifetime_exit_${_c} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endforeach()
+# WP-33b: inventories, ground parts and the construction panel in the hosted game; the answers against tools/wp33b/check_inventory.py
+add_executable(capi_inventory capi/capi_inventory.c)
+target_include_directories(capi_inventory PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_inventory PRIVATE kspcore)
+set(_inventory_work ${CMAKE_CURRENT_BINARY_DIR}/capi_inventory_work)
+add_test(NAME capi.inventory
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp33b/check_inventory.py --exe $<TARGET_FILE:capi_inventory>
+                 --root ${KSP_GAMEDATA_ROOT} --data ${PROJECT_SOURCE_DIR}/data --models ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b
+                 --craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" --work ${_inventory_work})
+set_tests_properties(capi.inventory PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-11d: the terrain scatter: the game's setting, the ground below every instance, ids over scene, setting and body changes
 add_executable(capi_scatter capi/capi_scatter.c)
 target_include_directories(capi_scatter PRIVATE ${PROJECT_SOURCE_DIR}/include)
