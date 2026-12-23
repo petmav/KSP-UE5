@@ -5,9 +5,12 @@ Run:  python -I core/tools/wp32b/reference.py        (writes core/tests/data/wp3
 
 Inputs: the stock part configs and Physics.cfg of the repository's GameData mirror, Kerbin's GeeASL / Radius / sidereal day
 (the body prefab's serialized values, core/src/celestial/kerbol_system_data.cpp), and the C# formulas
-cited at each value. No number here was read from a run of the port, and none depends on the SYNTHETIC shapes of make_test_data.py except
-where the comment says so.
+cited at each value. No number here was read from a run of the port, and none depends on the SYNTHETIC shapes of make_test_data.py.
+
+What does depend on the kerbal's prefab comes from kerbal_values(): it reads an extraction file (extract_eva_kerbals.py) at run time, for
+eva_real.py; those values are never written into the repository.
 """
+import json
 import math
 import os
 import re
@@ -29,6 +32,49 @@ def value(cfg, key):
     if not m:
         raise SystemExit("no " + key)
     return float(m.group(1))
+
+
+def rotate(q, v):
+    x, y, z, w = q
+    t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])]
+    return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]]
+
+
+def lowest(c):
+    """The lowest y of a collider of the extraction file in the part's axes (Unity's rules for the scale of spheres and capsules)."""
+    s = [abs(x) for x in c["scale"]]
+
+    def at(p):
+        return c["position"][1] + rotate(c["rotation"], [p[i] * c["scale"][i] for i in range(3)])[1]
+    m = c["center"]
+    if c["kind"] == "Sphere":
+        return at(m) - c["radius"] * max(s)
+    if c["kind"] == "Capsule":
+        d = c["direction"]
+        r = c["radius"] * max(s[i] for i in range(3) if i != d)
+        half = max(c["height"] * s[d] / 2 - r, 0.0)
+        axis = [half if i == d else 0.0 for i in range(3)]
+        up = rotate(c["rotation"], axis)[1]
+        return at(m) - abs(up) - r
+    if c["kind"] == "Box":
+        h = [x / 2 for x in c["size"]]
+        return min(at([m[0] + a * h[0], m[1] + b * h[1], m[2] + d * h[2]]) for a in (-1, 1) for b in (-1, 1) for d in (-1, 1))
+    raise SystemExit("%s: kind %s" % (c["name"], c["kind"]))
+
+
+def kerbal_values(path, part="kerbalEVA"):
+    """What capi.eva expects of the kerbal in `path`: {name: text}."""
+    doc = json.load(open(path, encoding="utf-8"))
+    k = doc["parts"][part]
+    states = k["animations"]
+    return {
+        "synthetic": str(int(doc["synthetic"])),
+        # an upright kerbal rests on the lowest of the colliders that are on outside the ragdoll (KerbalEVA.SetRagdoll, KerbalEVA.cs:5394)
+        "stand_height": repr(-min(lowest(c) for c in k["colliders"] if "character" in c["roles"])),
+        "walk_clip": states["walkFwd"]["animationName"],            # KerbalEVA.cs:2063
+        "ladder_clip": states["ladderIdle"]["animationName"],       # KerbalEVA.cs:2602
+        "ladder_clip_length": repr(k["clips"][states["ladderIdle"]["animationName"]]["length"]),
+    }
 
 
 def main():
@@ -93,6 +139,7 @@ def main():
         ("LADDER_DOWN", climb + g * DT, "m/s"),
         ("WALK_SPEED", walk, "m/s: what KerbalEVA commands"),
         ("WALK_AFTER_FRICTION", walk - slip, "m/s: what a fixed step leaves of it"),
+        ("GROUND_FRICTION", mu, "the kerbal's sole on the pad"),
         ("RUN_SPEED", run, "m/s"),
         ("RUN_AFTER_FRICTION", run - slip, "m/s"),
         ("TURN_RATE", value(eva, "turnRate"), "rad/s (KerbalEVA.cs:4824)"),

@@ -50,12 +50,13 @@ struct EvaAnimationData {
 };
 struct EvaClipData {
     float length = 0.0f;
-    int wrapMode = 0;  // UnityEngine.WrapMode the state ends up with: Once 1, Loop 2, PingPong 4, ClampForever 8 (Default is resolved by the extraction)
+    int wrapMode = 0;  // UnityEngine.WrapMode of the state: Default 0 (plays once), Once 1, Loop 2, PingPong 4, ClampForever 8
 };
 struct EvaColliderData {
     std::string name;
     std::vector<std::string> roles;  // the KerbalEVA fields that hold it: character, body, ladder, helmet, otherRagdoll, otherPhysic, ladderTop, ladderBottom
     int ragdollNode = -1;            // ragdollNodes[i].collider
+    int underNode = -1;              // the ragdoll node whose object it is on or below: KerbalEVA.SetRagdoll switches that on and off
     int layer = 0;
     bool trigger = false, enabled = true;
     mu::Node node;                   // the collider component on its transform (name, tag, layer), pose and scale below
@@ -74,6 +75,7 @@ struct EvaKerbalData {
     std::vector<EvaRagdollNodeData> nodes;
     Vector3f footPivot, ladderPivot;
     float halfHeight = 0.0f;
+    int layer = 0;                        // of its character colliders (what a ray's mask is asked for)
     int crewCapacity = 0;                 // Part.CrewCapacity (Part.cs:223)
     std::vector<std::string> transforms;  // the names of the prefab's transforms (Part.FindModelTransform: the parachute's canopy and cap)
     float helmetOnRadius = 0.0f, helmetOffRadius = 0.0f;
@@ -84,6 +86,8 @@ struct EvaKerbalData {
 };
 struct EvaPrefabData {
     bool synthetic = false;
+    std::array<uint32_t, 32> layers{};           // the project's layer collision matrix: bit j of layers[i] = layers i and j collide
+    bool Meet(int a, int b) const { return (layers[static_cast<size_t>(a)] >> b & 1u) != 0; }
     std::map<std::string, EvaKerbalData> parts;  // by part name (kerbalEVA, kerbalEVAfemale, ...)
 };
 // Throws std::runtime_error on a file that lacks something KerbalEVA reads.

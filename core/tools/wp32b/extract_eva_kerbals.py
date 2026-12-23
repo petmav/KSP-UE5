@@ -5,8 +5,9 @@
 
 The prefabs are PartLoader.parts[i].partPrefab (PartLoader.cs:31, :171); which index belongs to which PART config is PartLoader.cs:481-510.
 Read from each: KerbalEVA's serialized fields (KerbalEVA.cs:153-171, :236-244, :698, :888-896), the colliders of its object tree,
-Part.CrewCapacity (Part.cs:223), the Animation component's clips and their lengths. Poses are those of the prefab, relative to the part's own
-transform: the rig's rest pose. Nothing is invented: what is not found or has an unexpected shape is listed in "missing", printed, and makes the
+Part.CrewCapacity (Part.cs:223), the Animation component's clips and their lengths; from the project: the layer collision matrix. Poses are those
+of the prefab, relative to the part's own transform: the rig's rest pose. Whether an object is active is told as it is in the game once the
+kerbal stands there: the prefab's root is active then, a ragdoll node only in the ragdoll ("underNode"). Nothing is invented: what is not found or has an unexpected shape is listed in "missing", printed, and makes the
 exit status 1. The output is game content: it stays in a gitignored folder. UnityPy 1.25 (the harness venv).
 
 The logic works on a small source interface (ue5/Tools/ksp_unity.py's Game has it), so test_extract_eva_kerbals.py runs it on synthetic
@@ -20,7 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.normpath(os.path.join(HERE, "..", ".."))
 
-SCHEMA = "ksp-ue5-eva/1"
+SCHEMA = "ksp-ue5-eva/2"
 # PartLoader.cs:481-510 (2 is the flag)
 PART_INDEX = {"kerbalEVA": 0, "kerbalEVAfemale": 1, "kerbalEVAVintage": 3, "kerbalEVAfemaleVintage": 4, "kerbalEVAFuture": 5,
               "kerbalEVAfemaleFuture": 6, "kerbalEVASlimSuit": 7, "kerbalEVASlimSuitFemale": 8}
@@ -57,8 +58,9 @@ def rotate(q, v):
 class Tree:
     """The prefab's objects with their pose in the root's frame (the root's own scale counts, its position and rotation do not)."""
 
-    def __init__(self, g, root):
-        self.g, self.nodes, self.order, self.warnings = g, {}, [], []
+    def __init__(self, g, root, switched):
+        """`switched`: ragdoll node GameObject -> its index (KerbalEVA.SetRagdoll sets them active and inactive)."""
+        self.g, self.nodes, self.order, self.warnings, self.switched = g, {}, [], [], switched
         self._walk(root, None)
 
     def _walk(self, go, parent):
@@ -78,8 +80,9 @@ class Tree:
                     "scale": [a * b for a, b in zip(p["scale"], scale)]}
             if max(p["scale"]) - min(p["scale"]) > 1e-4 * max(map(abs, p["scale"])) and abs(q[3]) < 0.99999:
                 self.warnings.append("%s: turned below a non-uniform scale (Unity's lossyScale is approximate there too)" % tree["m_Name"])
-        node.update(name=tree["m_Name"], layer=int(tree["m_Layer"]), tag=g.tag_name(int(tree["m_Tag"])), active=bool(tree["m_IsActive"]) and
-                    (parent is None or self.nodes[parent]["active"]))  # activeInHierarchy once the root is active
+        above = self.nodes[parent] if parent is not None else {"active": True, "underNode": -1}
+        node.update(name=tree["m_Name"], layer=int(tree["m_Layer"]), tag=g.tag_name(int(tree["m_Tag"])), underNode=self.switched.get(go, above["underNode"]),
+                    active=above["active"] and (bool(tree["m_IsActive"]) or parent is None or go in self.switched))
         self.nodes[go] = node
         self.nodes[tkey] = node
         self.order.append(go)
@@ -152,6 +155,7 @@ def colliders(g, tree, eva, eva_key, missing):
                 continue
             t = g.tt(k)
             c = {"name": node["name"], "roles": roles.get(k, []) + ([ends[go]] if go in ends else []), "ragdollNode": nodes.get(k, -1),
+                 "underNode": node["underNode"],
                  "tag": node["tag"], "layer": node["layer"], "isTrigger": bool(need(t, "m_IsTrigger")),
                  "enabled": bool(need(t, "m_Enabled")) and node["active"], "position": node["position"], "rotation": node["rotation"],
                  "scale": node["scale"], "kind": KINDS[kind], "center": vec(need(t, "m_Center")), "origin": {"file": k[0], "pathID": k[1]}}
@@ -172,13 +176,13 @@ def colliders(g, tree, eva, eva_key, missing):
     return out
 
 
-def animations(g, go, eva, fields, missing):
+def animations(g, go, eva, fields, missing, notes):
     """KerbalAnimationManager's states and the Animation component's clips (their names are the state names)."""
     manager = need(eva, "Animations")
     comp = [k for n, k in g.components(go) if n == "Animation"]
     if len(comp) != 1:
         raise Missing("%d Animation components on the KerbalEVA object" % len(comp))
-    clips, wraps = {}, {}
+    clips, played = {}, set()
     for p in need(g.tt(comp[0]), "m_Animations"):
         k = g.ptr(comp[0][0], p)
         if k is None:
@@ -190,10 +194,9 @@ def animations(g, go, eva, fields, missing):
         except Missing as e:
             missing.append("clip %s: %s" % (name, e))
             continue
-        if first != 0.0:
-            missing.append("clip %s: its first key is at %g s; the length is taken as the last key's time" % (name, first))
-        clips[name] = {"length": last, "wrapMode": WRAP_DEFAULT, "origin": {"file": k[0], "pathID": k[1]}}
-        wraps[name] = int(clip.get("m_WrapMode", WRAP_DEFAULT))
+        if first != 0.0:  # AnimationClip.length counts from 0
+            notes.append("clip %s: its first key is at %g s; its length is the last key's time all the same" % (name, first))
+        clips[name] = {"length": last, "wrapMode": int(clip.get("m_WrapMode", WRAP_DEFAULT)), "origin": {"file": k[0], "pathID": k[1]}}
     states = {}
     for field in fields:
         if field not in manager:
@@ -205,15 +208,18 @@ def animations(g, go, eva, fields, missing):
                          "CutAnimationTime": a["CutAnimationTime"], "startExpressionTime": a["startExpressionTime"]}
         for name in [a["animationName"]] + (["jp_" + a["animationName"]] if a["hasJpVariant"] else []):
             if name in clips:
-                clips[name]["wrapMode"] = int(a["wrapMode"])  # setupAnimation (KerbalAnimationManager.cs:189), in declaration order
+                # setupAnimation (KerbalAnimationManager.cs:189), in declaration order. Default is written to the state as it is: such a state
+                # plays once (the kerbal's one-shots, stand up / plant the flag / clamber, are like that)
+                clips[name]["wrapMode"] = int(a["wrapMode"])
+                played.add(name)
             else:
                 missing.append("Animations.%s: no clip \"%s\" (KerbalAnimationManager.cs:184 logs it and goes on)" % (field, name))
-    for name, c in clips.items():  # Default: the clip's own, then the component's, which :154 sets to Loop
-        c["wrapMode"] = c["wrapMode"] or wraps[name] or WRAP_LOOP
+    for name in set(clips) - played:  # a state nothing sets up: Default is the component's mode, which :154 sets to Loop
+        clips[name]["wrapMode"] = clips[name]["wrapMode"] or WRAP_LOOP
     return clips, states, [int(x) for x in need(manager, "syncLayers")]
 
 
-def kerbal(g, part_key, fields, missing):
+def kerbal(g, part_key, fields, missing, notes):
     part = g.mb_fields(part_key, "Part")
     go = g.ptr(part_key[0], part["m_GameObject"])
     evas = [k for n, k in g.components(go) if n == "MonoBehaviour" and g.mb_class(k) == "KerbalEVA"]
@@ -221,8 +227,8 @@ def kerbal(g, part_key, fields, missing):
         raise Missing("%d KerbalEVA components on the prefab" % len(evas))
     key = evas[0]
     eva = g.mb_fields(key, "KerbalEVA")
-    tree = Tree(g, go)
-    missing += tree.warnings
+    tree = Tree(g, go, {g.ptr(key[0], n["go"]): i for i, n in enumerate(need(eva, "ragdollNodes"))})
+    notes += tree.warnings
 
     def place(field):
         k = g.ptr(key[0], need(eva, field))
@@ -240,7 +246,7 @@ def kerbal(g, part_key, fields, missing):
             continue
         ragdoll.append({"name": tree.nodes[k]["name"], "position": tree.nodes[k]["position"], "root": g.ptr(key[0], n["rb"]) in body})
     helmet = need(eva, "helmetColliderSetup")
-    clips, states, sync = animations(g, go, eva, fields, missing)
+    clips, states, sync = animations(g, go, eva, fields, missing, notes)
     return {
         "origin": {"file": key[0], "KerbalEVA": key[1], "Part": part_key[1], "GameObject": go[1], "name": g.tt(go)["m_Name"]},
         "footPivot": place("footPivot"), "ladderPivot": place("ladderPivot"), "halfHeight": float(need(eva, "halfHeight")),
@@ -256,35 +262,52 @@ def animation_fields():
         return re.findall(r"^KSP_KERBAL_ANIM\((\w+)\)", f.read(), re.M)
 
 
+def layer_matrix(g):
+    """PhysicsManager.m_LayerCollisionMatrix: 32 masks (Physics.GetIgnoreLayerCollision; the game's code never changes it)."""
+    keys = g.all("PhysicsManager")
+    if len(keys) != 1:
+        raise Missing("%d PhysicsManager objects" % len(keys))
+    m = [int(x) for x in need(g.tt(keys[0]), "m_LayerCollisionMatrix")]
+    if len(m) == 128:  # the same 32 masks as single bytes
+        m = [int.from_bytes(bytes(m[i:i + 4]), "little") for i in range(0, 128, 4)]
+    if len(m) != 32 or any((m[i] >> j & 1) != (m[j] >> i & 1) for i in range(32) for j in range(i)):
+        raise Missing("m_LayerCollisionMatrix is no symmetric 32 x 32 matrix")
+    return m
+
+
 def extract(g, loader_key, fields):
-    """-> (parts, missing). `loader_key`: the PartLoader component."""
-    parts, missing = {}, []
+    """-> (parts, missing, notes). `loader_key`: the PartLoader component."""
+    parts, missing, notes = {}, [], []
     listed = need(g.mb_fields(loader_key, "PartLoader"), "parts")
     for name, i in PART_INDEX.items():
-        gone = []
+        gone, said = [], []
         key = g.ptr(loader_key[0], listed[i]["partPrefab"]) if i < len(listed) else None
         if key is None:
             gone.append("PartLoader.parts[%d].partPrefab is not set" % i)
         else:
             try:
-                parts[name] = kerbal(g, key, fields, gone)
+                parts[name] = kerbal(g, key, fields, gone, said)
             except Missing as e:
                 gone.append(str(e))
         missing += ["%s: %s" % (name, m) for m in gone]
-    return parts, missing
+        notes += ["%s: %s" % (name, m) for m in said]
+    return parts, missing, notes
 
 
-def write(path, parts, missing, files):
+def write(path, parts, matrix, missing, notes, files):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    doc = {"schema": SCHEMA, "synthetic": False, "about": "core/tools/wp32b/extract_eva_kerbals.py", "files": files, "missing": missing, "parts": parts}
+    doc = {"schema": SCHEMA, "synthetic": False, "about": "core/tools/wp32b/extract_eva_kerbals.py", "files": files, "missing": missing, "notes": notes,
+           "layerCollisionMatrix": matrix, "parts": parts}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=1)
         f.write("\n")
 
 
-def report(parts, missing):
+def report(parts, missing, notes):
     for n, p in parts.items():
         print("%-24s %d colliders, %d ragdoll nodes, %d clips" % (n, len(p["colliders"]), len(p["ragdollNodes"]), len(p["clips"])))
+    for m in notes:
+        print("note: " + m)
     for m in missing:
         print("MISSING " + m)
     return 1 if missing else 0
@@ -302,14 +325,19 @@ def main():
     loaders = [k for k in g.all("MonoBehaviour") if g.mb_class(k) == "PartLoader"]
     if len(loaders) != 1:
         raise SystemExit("%d PartLoader components" % len(loaders))
-    parts, missing = extract(g, loaders[0], animation_fields())
-    used = {loaders[0][0]} | {o["file"] for p in parts.values() for o in [p["origin"]] + [c["origin"] for c in p["colliders"]] +
+    parts, missing, notes = extract(g, loaders[0], animation_fields())
+    try:
+        matrix = layer_matrix(g)
+    except Missing as e:
+        matrix = []
+        missing.append(str(e))
+    used = {loaders[0][0]} | {k[0] for k in g.all("PhysicsManager")} | {o["file"] for p in parts.values() for o in [p["origin"]] + [c["origin"] for c in p["colliders"]] +
                               [c["origin"] for c in p["clips"].values()]}
     files = {f: ksp_unity.sha256_file(os.path.join(g.data_dir, f)) for f in sorted(used)}
     path = os.path.join(a.out, "eva", "kerbals.json")
-    write(path, parts, missing, files)
+    write(path, parts, matrix, missing, notes, files)
     print("%s  sha256 %s" % (path, ksp_unity.sha256_file(path)))
-    return report(parts, missing)
+    return report(parts, missing, notes)
 
 
 if __name__ == "__main__":

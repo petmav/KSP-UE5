@@ -149,6 +149,11 @@ TEST_CASE("WP-32b eva/kerbals.json: the loader takes the synthetic file and name
     const host::EvaKerbalData& k = data->parts.at("kerbalEVA");
     CHECK(k.crewCapacity == 1);
     CHECK(k.nodes.size() == 3);
+    CHECK(k.layer == 17);
+    CHECK(data->Meet(17, 0));
+    CHECK(data->Meet(17, 21));
+    CHECK_FALSE(data->Meet(21, 0));  // the ladder collider is no obstacle
+    CHECK_FALSE(data->Meet(15, 21));
     CHECK(k.clips.at("syn_walkFwd").length == 1.0f);
 
     const std::string text = ReadAll(Data("kerbals.json"));
@@ -172,9 +177,11 @@ TEST_CASE("WP-32b eva/kerbals.json: the loader takes the synthetic file and name
     };
     CHECK(load(text) == "");
     CHECK(without("\"syn_walkFwd\": {", "\"x\": {") == "");  // a clip the Animation component lacks: KSP goes on without it
-    CHECK(without("ksp-ue5-eva/1", "ksp-ue5-eva/0").find("schema") != std::string::npos);
+    CHECK(without("ksp-ue5-eva/2", "ksp-ue5-eva/1").find("schema") != std::string::npos);
     CHECK(without("\"ladderPivot\"", "\"x\"").find("ladderPivot") != std::string::npos);
     CHECK(without("\"crewCapacity\"", "\"x\"").find("crewCapacity") != std::string::npos);
+    CHECK(without("\"underNode\"", "\"x\"").find("underNode") != std::string::npos);
+    CHECK(without("\"layerCollisionMatrix\"", "\"x\"").find("layerCollisionMatrix") != std::string::npos);
     CHECK(without("\"walkFwd\": {", "\"x\": {").find("walkFwd") != std::string::npos);
     CHECK(without("\"body\"", "\"x\"").find("kerbalEVA: no characterColliders / bodyColliders") != std::string::npos);
     CHECK(load("{").find("kerbals.json") != std::string::npos);

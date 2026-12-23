@@ -11,6 +11,7 @@
 #define EVA_REF_LADDER_DOWN 0.7951323757249384 /* m/s */
 #define EVA_REF_WALK_SPEED 0.8 /* m/s: what KerbalEVA commands */
 #define EVA_REF_WALK_AFTER_FRICTION 0.5853543867025677 /* m/s: what a fixed step leaves of it */
+#define EVA_REF_GROUND_FRICTION 1.1 /* the kerbal's sole on the pad */
 #define EVA_REF_RUN_SPEED 2.2 /* m/s */
 #define EVA_REF_RUN_AFTER_FRICTION 1.9853543867025678 /* m/s */
 #define EVA_REF_TURN_RATE 4.0 /* rad/s (KerbalEVA.cs:4824) */

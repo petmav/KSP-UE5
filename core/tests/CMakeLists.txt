@@ -394,6 +394,16 @@ add_test(NAME capi.eva
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
 set_tests_properties(capi.eva PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-32b: the expected numbers follow from the part configs, Physics.cfg and the C# formulas; the extraction tool on synthetic type trees
+# the same on any kerbals and any pod (tools/wp32b/eva_real.py): stand-ins whose ladder is only at the hatch; and the kerbals extracted from the
+# user's game copy (tools/wp32b/extract_eva_kerbals.py), skipped where they are not (CI). KSP_GAMEDATA_ROOT = a real game: with its own pod
+set(KSP_EXTRACTION_ROOT "${PROJECT_SOURCE_DIR}/../ue5/GameAssets" CACHE PATH "data extracted from the game copy, never committed: eva/kerbals.json")
+add_test(NAME capi.eva_pod
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/eva_real.py --exe $<TARGET_FILE:capi_eva> --work ${CMAKE_CURRENT_BINARY_DIR}/capi_eva_pod_work
+                 --extraction-root ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b)
+add_test(NAME capi.eva_real
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/eva_real.py --exe $<TARGET_FILE:capi_eva> --work ${CMAKE_CURRENT_BINARY_DIR}/capi_eva_real_work
+                 --game ${KSP_GAMEDATA_ROOT} --extraction-root ${KSP_EXTRACTION_ROOT})
+set_tests_properties(capi.eva_pod capi.eva_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
 add_test(NAME tools.eva_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/reference.py --check)
 add_test(NAME tools.eva_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/test_extract_eva_kerbals.py)
 # WP-UE-11d: the terrain scatter: the game's setting, the ground below every instance, ids over scene, setting and body changes

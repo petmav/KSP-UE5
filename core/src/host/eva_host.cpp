@@ -74,7 +74,8 @@ EvaColliderData ParseCollider(const Json& j) {
     EvaColliderData c;
     c.name = j.at("name").get<std::string>();
     for (const Json& r : j.at("roles")) c.roles.push_back(r.get<std::string>());
-    c.ragdollNode = j.value("ragdollNode", -1);
+    c.ragdollNode = j.at("ragdollNode").get<int>();
+    c.underNode = j.at("underNode").get<int>();
     c.layer = j.at("layer").get<int>();
     c.trigger = j.at("isTrigger").get<bool>();
     c.enabled = j.at("enabled").get<bool>();
@@ -116,6 +117,7 @@ EvaKerbalData ParseKerbal(const Json& j) {
     for (const Json& c : j.at("colliders")) d.colliders.push_back(ParseCollider(c));
     const auto has = [&](const char* role) { return std::any_of(d.colliders.begin(), d.colliders.end(), [&](const EvaColliderData& c) { return c.Has(role); }); };
     if (!has("character") || !has("body")) throw std::runtime_error("no characterColliders / bodyColliders");
+    d.layer = std::find_if(d.colliders.begin(), d.colliders.end(), [](const EvaColliderData& c) { return c.Has("character"); })->layer;
     for (const Json& n : j.at("ragdollNodes")) d.nodes.push_back({n.at("name").get<std::string>(), Vec(n.at("position")), n.at("root").get<bool>()});
     d.footPivot = Vec(j.at("footPivot"));
     d.ladderPivot = Vec(j.at("ladderPivot"));
@@ -256,9 +258,12 @@ std::shared_ptr<const EvaPrefabData> LoadEvaPrefabData(const std::string& path) 
     if (!f) throw std::runtime_error("cannot read " + path);
     try {
         const Json doc = Json::parse(f);
-        if (doc.at("schema").get<std::string>() != "ksp-ue5-eva/1") throw std::runtime_error("schema is not ksp-ue5-eva/1");
+        if (doc.at("schema").get<std::string>() != "ksp-ue5-eva/2") throw std::runtime_error("schema is not ksp-ue5-eva/2: extract it again");
         auto out = std::make_shared<EvaPrefabData>();
         out->synthetic = doc.at("synthetic").get<bool>();
+        const Json& layers = doc.at("layerCollisionMatrix");
+        if (layers.size() != out->layers.size()) throw std::runtime_error("layerCollisionMatrix has not 32 rows");
+        for (size_t i = 0; i < out->layers.size(); ++i) out->layers[i] = layers[i].get<uint32_t>();
         for (const auto& [name, k] : doc.at("parts").items()) {
             try {
                 out->parts[name] = ParseKerbal(k);
@@ -342,6 +347,7 @@ public:
 
     // ---- the host's half
     bool Enabled(size_t collider) const;
+    bool Solid(size_t collider) const;           // it pushes against parts and the ground
     ColliderProxy Shape(size_t collider) const;  // part space, with what the controller changed at run time
     std::vector<ColliderProxy> Solids() const;
     void BodyMade();       // the vessel's body exists now
@@ -477,6 +483,7 @@ void EvaHost::Engine::SetFixedJointAnchor(bool a) {
 bool EvaHost::Engine::Enabled(size_t i) const {
     const EvaColliderData& c = k_.data->colliders[i];
     if (c.Has("helmet") && !k_.eva->helmetColliderPresent) return false;
+    if (c.underNode >= 0 && static_cast<size_t>(c.underNode) < nodes.size() && !nodes[static_cast<size_t>(c.underNode)].active) return false;
     bool named = false, on = false;
     const auto by = [&](bool belongs, bool enabled) {
         named = named || belongs;
@@ -484,9 +491,15 @@ bool EvaHost::Engine::Enabled(size_t i) const {
     };
     by(c.Has("character"), characterCollidersEnabled);
     by(c.Has("otherRagdoll"), otherRagdollCollidersEnabled);
-    by(c.ragdollNode >= 0, c.ragdollNode >= 0 && static_cast<size_t>(c.ragdollNode) < nodes.size() && nodes[static_cast<size_t>(c.ragdollNode)].active);
     by(c.Has("ladder"), ladderColliderEnabled);
     return named ? on : c.enabled;
+}
+
+// Parts are on layer 0, the ground on 15. The ladder collider is solid but on the part triggers' layer, which neither may meet. A collider that
+// meets only one of the two counts as solid for both: the kerbal is one body here.
+bool EvaHost::Engine::Solid(size_t i) const {
+    const EvaColliderData& c = k_.data->colliders[i];
+    return !c.trigger && (host_.data_->Meet(c.layer, 0) || host_.data_->Meet(c.layer, 15));
 }
 
 ColliderProxy EvaHost::Engine::Shape(size_t i) const {
@@ -517,7 +530,7 @@ std::vector<ColliderProxy> EvaHost::Engine::Solids() const {
     std::vector<ColliderProxy> out;
     const auto collect = [&](auto&& wanted) {
         for (size_t i = 0; i < k_.data->colliders.size(); ++i)
-            if (!k_.data->colliders[i].trigger && wanted(i)) {
+            if (Solid(i) && wanted(i)) {
                 out.push_back(Shape(i));
                 out.back().material = material;
             }
@@ -532,7 +545,7 @@ void EvaHost::Engine::ApplyCollisions() {
     const int c = vp != nullptr ? vp->ClusterOf(*k_.part) : -1;
     if (c < 0) return;
     bool any = false;
-    for (size_t i = 0; i < k_.data->colliders.size(); ++i) any = any || (!k_.data->colliders[i].trigger && Enabled(i));
+    for (size_t i = 0; i < k_.data->colliders.size(); ++i) any = any || (Solid(i) && Enabled(i));
     // isTrigger on every character collider: no contacts (the ragdoll colliders are off then)
     host_.scene_.bubble->World().SetBodyCollisions(vp->ClusterBody(static_cast<size_t>(c)), any && !characterCollidersTrigger);
 }
@@ -616,9 +629,9 @@ void EvaHost::Engine::AnimStop(const std::string& n) {
 }
 
 void EvaHost::Engine::StepAnimations(float dt) {
-    const auto ends = [this](const std::string& name) {  // WrapMode.Once
+    const auto ends = [this](const std::string& name) {  // WrapMode.Once, and Default: a legacy clip that nothing tells to loop plays once
         const auto c = k_.data->clips.find(name);
-        return c != k_.data->clips.end() && c->second.wrapMode == 1;
+        return c != k_.data->clips.end() && (c->second.wrapMode == 1 || c->second.wrapMode == 0);
     };
     for (auto& [name, s] : anims) {
         Seen& was = seen_[name];
@@ -1111,7 +1124,7 @@ bool EvaHost::Ray(const Kerbal* self, const Vector3f& origin, const Vector3f& di
             }
         const Kerbal* kerbal = part != nullptr ? Of(part) : nullptr;
         if (ignoreSelf && kerbal != nullptr && kerbal == self) continue;
-        const int layer = part == nullptr ? bubble.Contacts().StaticInfo(h.userData).layer : kerbal != nullptr ? kerbal->data->colliders.front().layer : 0;
+        const int layer = part == nullptr ? bubble.Contacts().StaticInfo(h.userData).layer : kerbal != nullptr ? kerbal->data->layer : 0;
         if ((static_cast<uint32_t>(mask) & (1u << layer)) == 0) continue;
         std::unique_ptr<EvaCollider>& c = part != nullptr ? solids_[part->fields.flightID] : statics_[h.userData];
         if (!c) c = std::make_unique<EvaCollider>();
@@ -1292,7 +1305,7 @@ void EvaHost::Triggers(Kerbal& k) {
             for (Trigger* t : PartTriggers(*p, nullptr)) {
                 if ((t->placed.position - at).magnitude() > reach + t->radius) continue;
                 for (const auto& [i, shape] : own)
-                    if (ShapesOverlap(shape, t->placed)) now.emplace_back(i, t);
+                    if (data_->Meet(k.data->colliders[static_cast<size_t>(i)].layer, t->collider.layer) && ShapesOverlap(shape, t->placed)) now.emplace_back(i, t);
             }
     }
     const auto ladderEnd = [&](int i, Trigger* t, bool reached) {
