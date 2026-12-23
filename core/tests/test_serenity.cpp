@@ -2868,6 +2868,64 @@ TEST_CASE("WP-53 DeployedScience game-state load prunes clusters and parts that 
     (void)deregistered;
 }
 
+// DeployedScience.cs:136 starts DeployedScienceCluster.UpdateScience on the scenario: one frame per experiment. When the player picks the control
+// unit up in between, the C# routine goes on with the managed object of the dead cluster; the port's must not touch freed memory.
+TEST_CASE("WP-FIX-16 a deployed science cluster destroyed while UpdateScience runs") {
+    Clean53 clean;
+    WorldSer w;
+    ResearchAndDevelopment rd;
+    rd.Awake();
+    ConfigNode rdEmpty("ResearchAndDevelopment");
+    rd.OnLoad(rdEmpty);
+    auto ds = std::make_unique<RT::DeployedScience>();
+    ds->Awake();
+    ConfigNode empty("SCENARIO");
+    ds->OnLoad(empty);
+    Vessel* A = w.Mk("mk1pod.v2", 7201, {{"ModuleGroundExpControl", {{"deployedOnGround", "True"}, {"powerUnitsProduced", "6"}, {"powerUnitsRequired", "1"}}}});
+    Vessel* B = w.Mk("mk1pod.v2", 7202,
+                     {{"ModuleGroundExperiment", {{"experimentId", "temperatureScan"}, {"deployedOnGround", "True"}, {"powerUnitsRequired", "2"}, {"ScienceModifierRate", "100"}}}},
+                     Vector3f(5.0f, 0.0f, 0.0f));
+    auto* ctrl = WorldSer::Mod<ModuleGroundExpControl>(*A->parts[0], "ModuleGroundExpControl");
+    auto* expB = WorldSer::Mod<ModuleGroundExperiment>(*B->parts[0], "ModuleGroundExperiment");
+    ctrl->Start();
+    expB->Start();
+    expB->OnStart(StartState::Landed);
+    ctrl->OnStart(StartState::Landed);
+    w.Frames(8);
+    REQUIRE(ds->DeployedScienceClusters().Count() == 1);
+    RT::DeployedScienceCluster* cl = ds->DeployedScienceClusters()[7201u];
+    RT::SerenityBehaviour::RunPendingStarts();
+    const size_t idle = w.sched.Pending();
+
+    w.ut = 100.0 + 3600.0;
+    ds->FixedUpdate();
+    REQUIRE(cl->UpdatingScience());  // waits after the first experiment
+    CHECK(w.sched.Pending() > idle);
+    const std::weak_ptr<RT::SerenityBehaviour> kept = RT::SerenityBehaviour::Find(cl);
+    REQUIRE_FALSE(kept.expired());
+    ds->DeRegisterCluster(7201u);
+    CHECK(ds->DeployedScienceClusters().Count() == 0);
+    RT::SerenityBehaviour::FlushDestroyed();
+    CHECK_FALSE(RT::SerenityBehaviour::IsLive(cl));
+    CHECK_FALSE(kept.expired());  // the routine keeps the object it works on ...
+    w.Frames(1);
+    CHECK(kept.expired());        // ... and ends at its next step
+    CHECK(w.sched.Pending() <= idle);
+
+    // the scenario itself goes while a routine waits: Unity ends the routines it started
+    ctrl->OnStart(StartState::Landed);
+    w.Frames(8);
+    if (ds->DeployedScienceClusters().Count() == 1) {
+        RT::SerenityBehaviour::RunPendingStarts();
+        w.ut += 3600.0;
+        ds->FixedUpdate();
+        const size_t busy = w.sched.Pending();
+        ds.reset();
+        CHECK(w.sched.Pending() < busy);
+    }
+    w.Frames(3);
+}
+
 TEST_CASE("WP-53 DeployedScience.DeRegisterCluster retypes the other parts' vessels and re-rates the diminishing returns") {
     Clean53 clean;
     WorldSer w;

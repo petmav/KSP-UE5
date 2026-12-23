@@ -1703,6 +1703,52 @@ TEST_CASE("WP-16 Part.decouple: breakForce, omni decoupler, decoupler facing awa
     FlightRegistry::ActiveVessel = nullptr;
 }
 
+// ModuleAnchoredDecoupler.cs:71 and ModuleDecouple.cs:143 apply the ejection forces two frames later and ask `part != null` for each: a part that
+// was destroyed in between gets none.
+TEST_CASE("WP-FIX-16 ejection forces: nothing is pushed that was destroyed within the two frames") {
+    if (!GameAvailable()) return;
+    World16 w;
+    LogCapture quiet;
+    ResourceSetsHook rs;
+    auto v = w.PhysProf("PhysProf-S");  // the tree of the test above: the radial decouplers are parts 3 and 12 on the tank, part 1
+    REQUIRE(v->parts.size() == 21);
+    Part* const dec3 = v->parts[3];
+    Part* const dec12 = v->parts[12];
+    FlightRegistry::ActiveVessel = v.get();
+    FlightStagingHost host;
+    StageManager sm(&host);
+    REQUIRE(sm.Awake());
+    for (Part* p : v->parts) p->ModulesOnStart(StartState::Flying);
+    auto module = [](Part* p) { return dynamic_cast<ModuleAnchoredDecoupler*>(p->FindModuleOfClass("ModuleAnchoredDecoupler")); };
+    REQUIRE(module(dec3) != nullptr);
+    REQUIRE(module(dec12) != nullptr);
+    std::vector<const Part*> pushed;
+    ModuleDecouplerBase::addForce = [&](Part& p, const Vector3f&) { pushed.push_back(&p); };
+    ModuleDecouplerBase::addForceAtPosition = [&](Part& p, const Vector3f&, const Vector3f&) { pushed.push_back(&p); };
+    struct End {
+        ~End() {
+            ModuleDecouplerBase::addForce = nullptr;
+            ModuleDecouplerBase::addForceAtPosition = nullptr;
+        }
+    } end;
+    Part* const tank = v->parts[1];
+    module(dec3)->Decouple();
+    ModuleDecouplerBase::TickAll();
+    CHECK(pushed.empty());
+    ModuleDecouplerBase::TickAll();
+    CHECK(pushed == std::vector<const Part*>{dec3, tank});
+    // the other booster: the rocket is gone one frame after the decoupler fired
+    pushed.clear();
+    module(dec12)->Decouple();
+    ModuleDecouplerBase::TickAll();
+    FlightRegistry::ActiveVessel = nullptr;
+    v.reset();
+    CHECK_FALSE(Part::IsLive(tank));
+    REQUIRE(Part::IsLive(dec12));
+    ModuleDecouplerBase::TickAll();
+    CHECK(pushed == std::vector<const Part*>{dec12});
+}
+
 TEST_CASE("WP-16 Kerbal X flown stage by stage: every ModuleDecouple / ModuleAnchoredDecoupler splits the vessel, parts and ownership are conserved") {
     if (!GameAvailable()) return;
     World16 w;

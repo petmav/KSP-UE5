@@ -1673,3 +1673,65 @@ TEST_CASE("WP-35 ModuleScienceLab.CleanUpExperiment: resource gathering over fra
     CHECK(ec->amount == 400.0);  // 10 requests of 10 charge
     CHECK(lab->processResources[0]->currentAmount == 90.0);  // `currentAmount -= amount * resourceResetCost` (:322) after 100 were gathered
 }
+
+// ModuleScienceLab.cs:280: one experiment after the other, for seconds. The vessel changes meanwhile (WP-FIX-16).
+TEST_CASE("WP-FIX-16 ModuleScienceLab.CleanModulesEvent while parts of the vessel are destroyed") {
+    if (!GameAvailable()) return;
+    SciGuard guard;
+    World35V w;
+    ScienceEnvironment::getConfigNodes = [&w](std::string_view t) { return w.data.database.GetConfigNodes(t); };
+    ScienceEnvironment::loadedParts = [&w] {
+        std::vector<const AvailablePart*> v;
+        for (const auto& p : w.data.parts.loadedParts) v.push_back(p.get());
+        return v;
+    };
+    ResearchAndDevelopment rd;
+    rd.Awake();
+    enum class Gone { Nothing, Experiment, TwoParts, Vessel, Lab };
+    for (const Gone gone : {Gone::Nothing, Gone::Experiment, Gone::TwoParts, Gone::Vessel, Gone::Lab}) {
+        CAPTURE(static_cast<int>(gone));
+        // the lab is on its own vessel: canResetNearbyModules cleans the active one
+        auto labVessel = w.Stack({"Large.Crewed.Lab"}, 5000);
+        auto v = w.Stack({"mk1pod.v2", "GooExperiment", "GooExperiment"}, 1000);
+        FlightRegistry::ActiveVessel = v.get();
+        auto* lab = ModuleOf<ModuleScienceLab>(*labVessel->parts[0], "ModuleScienceLab");
+        ModuleScienceExperiment* exps[2];
+        for (size_t i = 0; i < 2; ++i) {
+            exps[i] = ModuleOf<ModuleScienceExperiment>(*v->parts[1 + i], "ModuleScienceExperiment");
+            exps[i]->experiment = ResearchAndDevelopment::GetExperiment("mysteryGoo");
+            exps[i]->Set<bool>("Inoperable", true);
+            exps[i]->Set<bool>("Deployed", true);
+        }
+        PartResource* ec = labVessel->parts[0]->GetResource("ElectricCharge");
+        if (ec == nullptr) ec = labVessel->parts[0]->Resources.Add("ElectricCharge", 0.0, 1.0, true, true, false, true, PartResourceFlowMode::Both);
+        ec->maxAmount = 1000.0;
+        ec->amount = 1000.0;
+        ScienceEnvironment::deltaTime = 1.0f;  // 10 units of the needed 100 per frame
+        CoroutineScheduler& sched = ScienceEnvironment::Scheduler();
+        lab->CleanModulesEvent();
+        RunFrames(3);
+        REQUIRE(ec->amount < 1000.0);
+        REQUIRE(ec->amount > 900.0);
+        switch (gone) {
+            case Gone::Nothing: break;
+            case Gone::Experiment: v->parts[2]->Die(); break;  // the one being cleaned (last part first)
+            case Gone::TwoParts:
+                v->parts[2]->Die();
+                v->parts[1]->Die();
+                break;
+            case Gone::Vessel:
+                FlightRegistry::ActiveVessel = nullptr;
+                v.reset();
+                break;
+            case Gone::Lab: labVessel.reset(); break;
+        }
+        RunFrames(200);
+        if (gone == Gone::Nothing) {
+            CHECK_FALSE(exps[0]->Get<bool>("Inoperable"));
+            CHECK_FALSE(exps[1]->Get<bool>("Inoperable"));
+            CHECK(ec->amount == 800.0);
+        }
+        CHECK(sched.Pending() == 0);
+        if (v != nullptr) FlightRegistry::ActiveVessel = nullptr;
+    }
+}
