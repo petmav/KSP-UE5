@@ -446,6 +446,8 @@ bool ModuleInventoryPart::StoreCargoPartAtSlot(Part* sPart, int slotIndex) {
             sPart->gameObjectName);
         return false;
     }
+    // the stored part is a copy of the part's values; every caller destroys the part afterwards
+    for (const auto& m : protoPartSnapshot->modules) m->Detach();
     return StoreCargoPartAtSlot(protoPartSnapshot, slotIndex);
 }
 

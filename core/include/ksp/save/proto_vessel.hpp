@@ -143,6 +143,12 @@ public:
     ConfigNode::NodePtr moduleValues;
     std::optional<std::string> moduleName;
     PartModule* moduleRef = nullptr;
+    // WP-33b: the module's part is about to be destroyed; save its values now and forget it. C# keeps the reference and Unity's
+    // destroyed-object null makes `moduleRef != null` false (ProtoPartModuleSnapshot.cs:72); here it would dangle.
+    void Detach() {
+        EnsureModuleValuesIsInitialized();
+        moduleRef = nullptr;
+    }
 
     explicit ProtoPartModuleSnapshot(const ConfigNode& node);  // ProtoPartModuleSnapshot.cs:34
     explicit ProtoPartModuleSnapshot(PartModule& module);      // :14 (WP-13: from a live module)
