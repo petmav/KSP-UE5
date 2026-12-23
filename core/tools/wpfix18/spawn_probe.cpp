@@ -70,6 +70,7 @@ void Wheels(Vessel& v, VesselPhysics& vp) {
 }
 
 std::map<Part*, int> gGrounded;  // the step a wheel first touched the ground in
+std::map<Part*, PartPhysicsState> gPrevious;  // the states after the step before: the wheel transforms are synchronised at the start of a step
 
 void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const float springs[4]) {
     using namespace wpfix18;
@@ -116,23 +117,27 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
         if (w == nullptr || !w->IsWheelSetUp() || w->Wheel() == nullptr || w->Wheel()->wheelCollider == nullptr || index.count(p) == 0) continue;
         auto* c = w->Wheel()->wheelCollider;
         Wheel x{p, c->wheelColliderData, index[p], gGrounded.count(p) ? gStep - gGrounded[p] + 1 : 0, {}, {}};
-        const Body& b = base.bodies[x.body];
-        x.local = QuaternionD::Inverse(b.q) * (vp.PhysicsFromTransform(Vector3d(c->cachedTransform->position)) - b.com);
-        x.rot = QuaternionD::Inverse(b.q) * QuaternionD(c->cachedTransform->rotation);
+        const PartPhysicsState& old = gPrevious.at(p);
+        x.local = QuaternionD::Inverse(old.rotation) * (vp.PhysicsFromTransform(Vector3d(c->cachedTransform->position)) - old.centerOfMass);
+        x.rot = QuaternionD::Inverse(old.rotation) * QuaternionD(c->cachedTransform->rotation);
         wheels.push_back(x);
     }
     std::vector<BodyId> own;
     for (size_t c = 0; c < vp.ClusterCount(); ++c) own.push_back(vp.ClusterBody(c));
     const Vector3d g = v.upAxis * -9.7649;  // the step-to-step change of vy in free fall in this probe's own output
     std::printf("SINGLE BODIES after step %d: %zu bodies, %zu joints, %zu wheels\n", gStep, base.bodies.size(), base.joints.size(), wheels.size());
-    for (int order = 0; order < 2; ++order)
+    // variants: the two row orders with KSP's joints, then the joints' angles locked (the rigid cluster's assumption)
+    for (int variant = 0; variant < 3; ++variant)
         for (int n : {4, 10, 50, 200, 1000, 5000}) {
             Solver s = base;
-            s.positionIterations = n, s.order = order;
+            s.positionIterations = n, s.order = variant == 1 ? 1 : 0;
+            if (variant == 2)
+                for (Joint& J : s.joints) J.stiffness = 0.0;
             std::vector<Wheel> ws = wheels;
-            std::printf("  order %d, %d iterations:", order, n);
+            std::printf("  %s, %d iterations:", variant == 0 ? "KSP joints" : variant == 1 ? "KSP joints, rows reversed" : "angles locked", n);
             double worst = 0.0;
             std::string worstName;
+            std::map<Part*, std::vector<std::pair<size_t, std::pair<double, double>>>> wheelLoads;
             for (int k = 1; k <= 12; ++k) {
                 for (Body& b : s.bodies) b.force = g * b.mass, b.moment = Vector3d();
                 std::vector<StopRow> stops;
@@ -165,6 +170,7 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
                 for (size_t j = 0; j < s.joints.size(); ++j) {
                     const PartJointSpec& js = vp.Joints()[s.joints[j].source];
                     if (js.kind != JointKind::Attach) continue;
+                    wheelLoads[js.child].push_back({j, {s.joints[j].force, s.joints[j].torque}});
                     const double r = std::max(s.joints[j].force / js.breakForce, s.joints[j].torque / js.breakTorque);
                     if (r > top) top = r, at = j;
                 }
@@ -180,6 +186,11 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
                 }
             }
             std::printf("\n      most loaded: %.3f %s\n", worst, worstName.c_str());
+            for (const Wheel& w : ws) {
+                double f = 0.0, t = 0.0;
+                for (const auto& [j, load] : wheelLoads[w.part]) f = std::max(f, load.first), t = std::max(t, load.second), (void)j;
+                std::printf("      %s: largest attach joint force %.1f torque %.1f\n", Name(w.part).c_str(), f, t);
+            }
         }
 }
 
@@ -257,6 +268,11 @@ void Observe(VesselPhysicsHost& host) {
                         v->IgnoreCollisionsFrames());
         }
     }
+    gPrevious.clear();
+    for (const auto& b : host.Bindings())
+        if (Vessel* v = b->VesselPtr())
+            for (Part* p : v->parts)
+                if (b->PartIndex(*p) >= 0) gPrevious[p] = b->PartState(*p);
     if (now != gTouching) {
         std::printf("step %d touching static:", gStep);
         for (const std::string& s : now) std::printf(" %s", s.c_str());
