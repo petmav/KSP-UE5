@@ -11017,3 +11017,9 @@ No dataset, golden or tolerance was added or changed. The shell's side is in `ue
   dereferenced a null pointer. Met when a craft was launched soon after the editor loaded: the editor ship's delta-v coroutine ran with
   the loaded scene already FLIGHT.
 * `capi.flight_slice_twin` `2c4ae66445a41c81` and `capi.kerbalx_orbit` `1d5bfde53474dab6` unchanged.
+
+## WP-UE-58: the debug console and the sounds in the Unreal shell (branch `wpue58`)
+
+The shell side is in `ue5/STATUS.md` ("Debug window, music and interface sounds"). Core is unchanged (no new ABI, `KSPCORE_ABI_VERSION` 2). One test added:
+`capi.ue_shell` calls `kspcore_debug.h` and `kspcore_audio.h` in the shell's order: on a sim with no game (console unavailable, menu theme for a named scene,
+a cue heard once), then a launch and the space center in the same sim.

@@ -93,6 +93,11 @@ public:
 	 * screen (at the merge with the editor scene of WP-UE-41, the director makes its editor only when this is false).
 	 */
 	bool IsLaunching() const { return bLaunching; }
+	/**
+	 * The building whose own music plays (kspcore_audio.h KSPCORE_AUDIO_FACILITY_*: 0 Astronaut Complex, 1 Research and Development,
+	 * 2 Mission Control, 3 Administration); -1: no building screen is open.
+	 */
+	int32 GetAudioFacility() const { return AudioFacility; }
 	EKspCareerWindow GetWindow() const { return Window; }
 	/** The window's (or the menu window's) and the bar's panels as drawn; null when not shown. */
 	const FKspPanel* GetWindowPanel() const;
@@ -110,6 +115,8 @@ public:
 private:
 	void OnClicked(const FString& Id);
 	void Refresh();
+	/** Tells UKspAudioSubsystem which building's screen is open, when that has changed. */
+	void UpdateMusic();
 	bool BuildWindow(FKspPanel& Out);
 	void Show(TSharedPtr<SKspPanel>& Widget, const FKspPanel* Panel, EKspPanelPlace Place);
 	void AttachToViewport();
@@ -135,6 +142,7 @@ private:
 
 	EKspCareerScreen Screen = EKspCareerScreen::None;
 	EKspCareerWindow Window = EKspCareerWindow::None;
+	int32 AudioFacility = -1;
 
 	// new game, load
 	FString Name;

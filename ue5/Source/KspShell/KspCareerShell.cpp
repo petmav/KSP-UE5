@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
+#include "KspAudioSubsystem.h"
 #include "KspEditor.h"
 #include "KspHudAssets.h"
 #include "KspSceneDirector.h"
@@ -116,6 +117,7 @@ void FKspCareerShell::Close()
 	Root.Reset();
 	WindowWidget.Reset();
 	BarWidget.Reset();
+	UpdateMusic();
 }
 
 void FKspCareerShell::Tick(float DeltaTime)
@@ -279,16 +281,39 @@ bool FKspCareerShell::BuildWindow(FKspPanel& Out)
 	}
 }
 
+void FKspCareerShell::UpdateMusic()
+{
+	int32 Now = -1;
+	if (Screen == EKspCareerScreen::SpaceCenter)
+	{
+		// kspcore_audio.h, KSPCORE_AUDIO_FACILITY_*
+		Now = Window == EKspCareerWindow::Crew ? 0 : Window == EKspCareerWindow::Research ? 1 : Window == EKspCareerWindow::Contracts ? 2
+			: Window == EKspCareerWindow::Administration ? 3 : -1;
+	}
+	if (Now == AudioFacility)
+	{
+		return;
+	}
+	AudioFacility = Now;
+	UWorld* World = Sim.GetWorld();
+	if (UKspAudioSubsystem* Audio = World ? World->GetSubsystem<UKspAudioSubsystem>() : nullptr)
+	{
+		Audio->SetFacility(Now);
+	}
+}
+
 void FKspCareerShell::Refresh()
 {
 	if (Screen == EKspCareerScreen::None)
 	{
+		UpdateMusic();
 		Show(WindowWidget, nullptr, EKspPanelPlace::Window);
 		Show(BarWidget, nullptr, EKspPanelPlace::Bar);
 		return;
 	}
 	FKspPanel Panel;
 	const bool bWindow = BuildWindow(Panel);
+	UpdateMusic();   // after it: a recovery's summary may have taken the window's place
 	Show(WindowWidget, bWindow ? &Panel : nullptr, EKspPanelPlace::Window);
 
 	if (Screen != EKspCareerScreen::SpaceCenter)

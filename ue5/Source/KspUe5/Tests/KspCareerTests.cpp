@@ -206,6 +206,11 @@ bool FKspCareerShellTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the pad's list"), Career->Press(FString::Printf(TEXT("open:%d"), int32(EBuilding::LaunchPad))));
 	TestTrue(TEXT("a craft window"), Career->GetWindow() == EKspCareerWindow::Crafts && Career->GetWindowPanel());
 	TestTrue(TEXT("closed"), Career->Press(TEXT("close")) && !Career->GetWindowPanel());
+	TestEqual(TEXT("the pad has no music of its own"), Career->GetAudioFacility(), -1);
+	TestTrue(TEXT("the Astronaut Complex"), Career->Press(FString::Printf(TEXT("open:%d"), int32(EBuilding::AstronautComplex))));
+	TestEqual(TEXT("its music"), Career->GetAudioFacility(), 0);
+	TestTrue(TEXT("closed"), Career->Press(TEXT("close")) && !Career->GetWindowPanel());
+	TestEqual(TEXT("the space center's music"), Career->GetAudioFacility(), -1);
 
 	// the VAB and back (WP-UE-41's screen)
 	TestTrue(TEXT("the VAB"), Career->Press(FString::Printf(TEXT("open:%d"), int32(EBuilding::VehicleAssemblyBuilding))));

@@ -500,6 +500,8 @@ private:
 	friend struct FKspSceneFlow;
 	friend struct FKspLightBridge;
 	friend struct FKspEditor;
+	friend struct FKspDebug;
+	friend struct FKspAudio;
 
 	void RefreshViews();
 

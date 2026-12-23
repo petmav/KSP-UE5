@@ -94,7 +94,7 @@ void FKspEditorScreen::BeforeFrame(const FKspInputFrame& Input, double Dt)
 	}
 	if (!Shown.bOpen && !bFocus)
 	{
-		Orbit.Update(Input, Dt, IsPointerOverUi());
+		Orbit.Update(Input, Dt, Input.bUiHoverLock || IsPointerOverUi());   // the lock: also over the debug window
 	}
 	FKspEditor::SetCamera(*Core, Orbit.GetLocation(), Orbit.GetRotation(), FKspEditorCamera::VerticalFovDegrees, FKspEditorCamera::NearClipCm);
 	if (!Shown.bOpen)
@@ -106,7 +106,7 @@ void FKspEditorScreen::BeforeFrame(const FKspInputFrame& Input, double Dt)
 void FKspEditorScreen::HandlePartWindow(const FKspInputFrame& Input)
 {
 	// UIPartActionController.cs:390-430: a short right click on a part opens its window, a click beside every part closes it
-	const bool bOverUi = IsPointerOverUi();
+	const bool bOverUi = Input.bUiHoverLock || IsPointerOverUi();
 	if (Input.KeysDown.Contains(KeyMouseRight) && !bOverUi)
 	{
 		RightDown = FPlatformTime::Seconds();
