@@ -11403,9 +11403,9 @@ Called (the script prints the whole table with `--table`):
 | FXModuleLookAtConstraint.FixedUpdate | FXModuleLookAtConstraint.cs:77 | host/part_model_host.cpp:916 |
 | FXModuleLookAtConstraint.LateUpdate | FXModuleLookAtConstraint.cs:85 | host/part_model_host.cpp:987 |
 | FXModuleLookAtConstraint.Update | FXModuleLookAtConstraint.cs:69 | host/part_model_host.cpp:951 |
-| KerbalEVA.FixedUpdate | KerbalEVA.cs:4370 | host/eva_host.cpp:1251 |
-| KerbalEVA.LateUpdate | KerbalEVA.cs:4493 | host/eva_host.cpp:1382 |
-| KerbalEVA.Update | KerbalEVA.cs:4422 | host/eva_host.cpp:1363 |
+| KerbalEVA.FixedUpdate | KerbalEVA.cs:4370 | host/eva_host.cpp:1263 |
+| KerbalEVA.LateUpdate | KerbalEVA.cs:4493 | host/eva_host.cpp:1395 |
+| KerbalEVA.Update | KerbalEVA.cs:4422 | host/eva_host.cpp:1376 |
 | ModuleAblator.FixedUpdate | ModuleAblator.cs:168 | physics/part_processing.cpp:70 |
 | ModuleAblator.Update | ModuleAblator.cs:223 | physics/part_processing.cpp:84 |
 | ModuleActiveRadiator.FixedUpdate | ModuleActiveRadiator.cs:216 | physics/part_processing.cpp:65 |
@@ -11440,8 +11440,8 @@ Called (the script prints the whole table with `--table`):
 | ModuleGrappleNode.FixedUpdate | ModuleGrappleNode.cs:492 | physics/part_forces.cpp:301 |
 | ModuleGrappleNode.LateUpdate | ModuleGrappleNode.cs:500 | modules/module_grapple_node.cpp:62 |
 | ModuleGrappleNode.Update | ModuleGrappleNode.cs:483 | modules/module_grapple_node.cpp:63 |
-| ModuleInventoryPart.OnUpdate | ModuleInventoryPart.cs:1223 | host/inventory_host.cpp:586 |
-| ModuleInventoryPart.Update | ModuleInventoryPart.cs:1181 | host/inventory_host.cpp:382 |
+| ModuleInventoryPart.OnUpdate | ModuleInventoryPart.cs:1223 | host/inventory_host.cpp:656 |
+| ModuleInventoryPart.Update | ModuleInventoryPart.cs:1181 | host/inventory_host.cpp:386 |
 | ModuleJettison.LateUpdate | ModuleJettison.cs:474 | physics/flight_integrator.cpp:99 |
 | ModuleLiftingSurface.FixedUpdate | ModuleLiftingSurface.cs:170 | physics/part_forces.cpp:263 |
 | ModuleOrbitalSurveyor.Update | ModuleOrbitalSurveyor.cs:128 | physics/part_processing.cpp:90 |
