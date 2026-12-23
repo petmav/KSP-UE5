@@ -19,10 +19,20 @@ struct FKspPartInstance
 	TArray<TWeakObjectPtr<USceneComponent>> Nodes;
 	/** The nodes of the last frame's list, ascending: the ones to put back when they leave it. */
 	TArray<int32> Changed;
+	/** What the meshes' custom primitive data holds (FKspPartState; all zero is the data of a new component). */
+	FLinearColor TemperatureColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+	FLinearColor RimColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+	float RimFalloff = 0.0f;
 };
 
 namespace KspPartModel
 {
+	/**
+	 * Gives the part's meshes the heat glow and the highlight as custom primitive data (0-3 temperature colour, 4-7 rim colour, 8 rim
+	 * falloff: the part masters' layout). Writes only when something changed.
+	 */
+	KSPSHELL_API void SetColours(FKspPartInstance& Instance, const FLinearColor& TemperatureColor, const FLinearColor& RimColor, float RimFalloff);
+
 	/**
 	 * Sets a component's relative transform exactly. SetRelativeTransform drops moves below 1e-4 cm / degree and keeps a rotator, which
 	 * loses the quaternion near the poles; a model node must be where core says.
