@@ -32,6 +32,8 @@ struct PartModelPrototype;
 
 namespace ksp::host {
 
+class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
+
 class MissionHost;
 class SpaceCenterHost;
 
@@ -128,6 +130,7 @@ public:
     size_t Submit(const kspcore_command* commands, size_t count);
     bool Frame(double dtReal);
     const kspcore_snapshot_view& Snapshot();
+    TrackingStationHost* Tracking();  // WP-44c: null outside the tracking station
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
     const kspcore_ocean_view& Ocean();                    // of that snapshot (kspcore_ocean, WP-UE-11c)
     const kspcore_scatter_view& Scatter();                // of that snapshot (kspcore_scatter, WP-UE-11d)
