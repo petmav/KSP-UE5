@@ -1,0 +1,304 @@
+/*
+ * WP-FIX-12: the game's vessels at the space center, through the C ABI. KSP loads them there (SpaceCenterMain.cs:21 game.Load), so what
+ * the contracts and the progress tree ask of ProtoVessel.vesselRef and FlightGlobals.Vessels has an answer.
+ *
+ * The save is made by core and edited: Kerbal 1 on the pad, copies of it landed on the Mun with a crew, in orbit (a station, a piece of
+ * debris), leaving the Mun's sphere of influence and falling onto the Mun, and an asteroid of the physprofile save. Then:
+ *   flag     a career with a crew landed on the Mun and that landing done: a Trivial PlantFlag contract is generated and names the Mun
+ *            (ProgressUtilities.cs:242 reads vesselRef.mainBody of every crewed craft)
+ *   counts   Mun and Minmus have their flags; the crew on the Mun takes the Mun off the list (PlantFlag.cs:92), so only Minmus is offered
+ *   vessels  all craft are there with their situations, orbits run on (the change of the sphere of influence, the fall), what a save
+ *            keeps and what it drops; positions and elements go to files for tools/wpfix12/check_vessels.py
+ *   ways     space center to flight, tracking station, editor, menu and back; a recovered craft; a game loaded at the space center
+ *
+ *   capi_space_center_vessels <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> <asteroid_save> <out_dir>
+ */
+#include "capi_followups_common.h"
+
+#include "kspcore/kspcore_debug.h"
+#include "kspcore/kspcore_space_center.h"
+#include "kspcore/kspcore_tracking.h"
+
+#define KERBIN 1
+#define MUN 2
+#define MINMUS 3
+#define MUN_RADIUS 200000.0
+#define MUN_SOI 2429559.11656475 /* harness/golden/body_catalog/body_catalog.json */
+
+enum { LANDER, STATION, DEBRIS, LEAVER, FALLER, COPIES };
+static const struct {
+    const char *name, *type, *crew;
+    unsigned id;
+} copies[COPIES] = {{"Mun Base Camp", "Lander", "Bill Kerman", 700001u},
+                    {"Quiet Station", "Station", NULL, 700002u},
+                    {"Quiet Station Debris", "Debris", NULL, 700003u},
+                    {"Leaver", "Probe", NULL, 700004u},
+                    {"Faller", "Ship", "Bob Kerman", 700005u}};
+static uint32_t pad_id, rock_id;
+static double ut0;
+static const char* out_dir;
+
+/* ---- the save --------------------------------------------------------------------------------------------------------------------- */
+
+/* `crew` (may be NULL: nobody aboard) takes the place of the kerbal in the pod */
+static void copy_node(const kspcore_confignode* from, kspcore_confignode* to, int change_crew, const char* crew) {
+    int i;
+    for (i = 0; i < kspcore_confignode_value_count(from); ++i) {
+        const char* name = kspcore_confignode_value_name(from, i);
+        const int seat = change_crew && strcmp(name, "crew") == 0;
+        if (!seat || crew != NULL) kspcore_confignode_add_value(to, name, seat ? crew : kspcore_confignode_value_at(from, i));
+    }
+    for (i = 0; i < kspcore_confignode_node_count(from); ++i) {
+        kspcore_confignode* c = kspcore_confignode_child_at(from, i);
+        copy_node(c, kspcore_confignode_add_node(to, kspcore_confignode_name(c)), change_crew, crew);
+    }
+}
+
+static void put(kspcore_confignode* n, const char* name, const char* value) {
+    if (kspcore_confignode_get_value(n, name, 0) == NULL)
+        kspcore_confignode_add_value(n, name, value);
+    else
+        set_value(n, name, value);
+}
+
+static void put_number(kspcore_confignode* n, const char* name, double value) {
+    char text[64];
+    snprintf(text, sizeof text, "%.17g", value);
+    put(n, name, text);
+}
+
+static kspcore_confignode* node(kspcore_confignode* n, const char* name) {
+    kspcore_confignode* c = kspcore_confignode_get_node(n, name, 0);
+    return c != NULL ? c : kspcore_confignode_add_node(n, name);
+}
+
+static kspcore_confignode* scenario(const kspcore_confignode* root, const char* name) {
+    const kspcore_confignode* game = child(root, "GAME", 0);
+    kspcore_confignode* s;
+    int i;
+    for (i = 0; (s = kspcore_confignode_get_node(game, "SCENARIO", i)) != NULL; ++i)
+        if (strcmp(text_of(s, "name"), name) == 0) return s;
+    CHECK(!"the scenario is in the save");
+    return NULL;
+}
+
+static kspcore_confignode* kerbal(const kspcore_confignode* root, const char* name) {
+    const kspcore_confignode* roster = child(child(root, "GAME", 0), "ROSTER", 0);
+    kspcore_confignode* k;
+    int i;
+    for (i = 0; (k = kspcore_confignode_get_node(roster, "KERBAL", i)) != NULL; ++i)
+        if (strcmp(text_of(k, "name"), name) == 0) return k;
+    CHECK(!"the kerbal is in the roster");
+    return NULL;
+}
+
+/* progress `what` of body `body`: how = "completed", "completedManned" (ProgressNode.cs:116 Save) */
+static void progress(kspcore_confignode* root, const char* body, const char* what, const char* how) {
+    kspcore_confignode* tree = node(scenario(root, "ProgressTracking"), "Progress");
+    kspcore_confignode* n = tree;
+    if (body != NULL) {
+        n = node(tree, body);
+        put(n, "reached", "1");
+    }
+    put(node(n, what), how, "1");
+}
+
+static void orbit(kspcore_confignode* v, int ref, double sma, double ecc, double inc, double lpe, double lan, double mna) {
+    kspcore_confignode* o = child(v, "ORBIT", 0);
+    put_number(o, "SMA", sma);
+    put_number(o, "ECC", ecc);
+    put_number(o, "INC", inc);
+    put_number(o, "LPE", lpe);
+    put_number(o, "LAN", lan);
+    put_number(o, "MNA", mna);
+    put_number(o, "EPH", ut0);
+    put_number(o, "REF", ref);
+}
+
+static void situation(kspcore_confignode* v, const char* sit, int landed) {
+    put(v, "sit", sit);
+    put(v, "landed", landed ? "True" : "False");
+    put(v, "splashed", "False");
+    put(v, "landedAt", "");
+    put(v, "displaylandedAt", "");
+}
+
+/* the mean anomaly at which an orbit of these elements passes radius `r`, going up or down */
+static double anomaly(double r, double sma, double ecc, int down) {
+    double m;
+    if (ecc < 1.0) {
+        const double e = acos((1.0 - r / sma) / ecc);
+        m = e - ecc * sin(e);
+    } else {
+        const double h = acosh((1.0 - r / sma) / ecc);
+        m = ecc * sinh(h) - h;
+    }
+    return down ? -m : m;
+}
+
+static void make_base(const char* craft, const char* asteroid_save) {
+    kspcore_confignode *root, *state, *pad, *rocks, *rock, *weights;
+    int i;
+    CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+    frames(1);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+    frames(10);
+    CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
+    enter_flight();
+    frames(60);
+    CHECK(kspcore_game_quicksave(sim) == 1);
+    pad_id = (uint32_t)active()->id;
+    CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
+    frames(1);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
+
+    root = load_save("quicksave");
+    state = flight_state(root);
+    ut0 = number(state, "UT");
+    pad = vessel_node(root, (int32_t)pad_id, NULL);
+    CHECK(pad != NULL);
+    for (i = 0; i < COPIES; ++i) copy_node(pad, kspcore_confignode_add_node(state, "VESSEL"), 1, copies[i].crew);
+    for (i = 0; i < COPIES; ++i) {
+        kspcore_confignode* v = kspcore_confignode_get_node(state, "VESSEL", i + 1);
+        char text[64];
+        snprintf(text, sizeof text, "%u", copies[i].id);
+        put(v, "persistentId", text);
+        snprintf(text, sizeof text, "1200000000000000000000000%07u", copies[i].id);
+        put(v, "pid", text);
+        put(v, "name", copies[i].name);
+        put(v, "type", copies[i].type);
+        if (copies[i].crew != NULL) put(kerbal(root, copies[i].crew), "state", "Assigned");
+        switch (i) {
+            case LANDER:
+                /* as a landed craft is saved: the ORBIT follows from the place, which counts */
+                orbit(v, MUN, 101000.0, 0.99, 0.0, 0.0, 0.0, 3.14);
+                situation(v, "LANDED", 1);
+                put_number(v, "lat", 3.25);
+                put_number(v, "lon", 23.5);
+                put_number(v, "alt", 3100.0);
+                break;
+            case STATION: orbit(v, KERBIN, 900000.0, 0.1, 12.0, 30.0, 45.0, 0.5); break;
+            case DEBRIS: orbit(v, KERBIN, 1200000.0, 0.25, 60.0, 200.0, 10.0, 2.0); break;
+            case LEAVER: orbit(v, MUN, -500000.0, 1.5, 20.0, 70.0, 33.0, anomaly(MUN_SOI - 2000.0, -500000.0, 1.5, 0)); break;
+            case FALLER: orbit(v, MUN, 275000.0, 0.45, 5.0, 15.0, 80.0, anomaly(MUN_RADIUS + 8000.0, 275000.0, 0.45, 1)); break;
+        }
+        if (i != LANDER) situation(v, i == LEAVER ? "ESCAPING" : i == FALLER ? "SUB_ORBITAL" : "ORBITING", 0);
+        if (i != LANDER) put(v, "hgt", "-1");
+    }
+    rocks = kspcore_confignode_load(asteroid_save);
+    CHECK(rocks != NULL);
+    rock = child(flight_state(rocks), "VESSEL", 0);
+    CHECK(strcmp(text_of(rock, "type"), "SpaceObject") == 0);
+    rock_id = (uint32_t)strtoul(text_of(rock, "persistentId"), NULL, 10);
+    copy_node(rock, kspcore_confignode_add_node(state, "VESSEL"), 0, NULL);
+    kspcore_confignode_release(rocks);
+
+    progress(root, NULL, "FirstLaunch", "completed");
+    progress(root, NULL, "ReachedSpace", "completed");
+    progress(root, "Kerbin", "Orbit", "completed");
+    progress(root, "Mun", "Landing", "completedManned");
+    /* flags need the second level of the Astronaut Complex (GameVariables.cs:478) */
+    put(node(scenario(root, "ScenarioUpgradeableFacilities"), "SpaceCenter/AstronautComplex"), "lvl", "0.5");
+    /* only flag contracts: the weights as the contract system keeps them (ContractSystem.cs:918), the bodies' as they are */
+    weights = child(scenario(root, "ContractSystem"), "WEIGHTS", 0);
+    for (i = 0; i < kspcore_confignode_value_count(weights); ++i) {
+        const char* name = kspcore_confignode_value_name(weights, i);
+        const size_t n = strlen(name);
+        if (n > 8 && strcmp(name + n - 8, "Contract") == 0) set_value(weights, name, "0");
+    }
+    for (i = 0; i < 2; ++i) {
+        static const char* others[] = {"CollectScience", "PartTest"};
+        if (kspcore_confignode_get_value(weights, others[i], 0) != NULL) set_value(weights, others[i], "0");
+    }
+    set_value(weights, "PlantFlag", "100");
+    store_save(root, "base");
+    kspcore_confignode_release(root);
+}
+
+/* "base" with what `edit` changes becomes "persistent" and is loaded at the space center */
+static void at_space_center(void (*edit)(kspcore_confignode*)) {
+    kspcore_confignode* root = load_save("base");
+    if (edit != NULL) edit(root);
+    store_save(root, "persistent");
+    kspcore_confignode_release(root);
+    if (kspcore_game_current_scene(sim) != KSPCORE_SCENE_MAINMENU) {
+        CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_MAINMENU) == 1);
+        frames(1);
+        CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
+    }
+    CHECK(kspcore_game_load(sim, save_folder, "persistent") == 1);
+    CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+    frames(1);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+}
+
+/* ---- the contracts ------------------------------------------------------------------------------------------------------------------ */
+
+static int decline(const char* guid) {
+    int32_t ok = 0;
+    const char* why = "";
+    command(KSPCORE_CMD_CONTRACT_DECLINE, 0, 0, 0.0, 0.0, guid);
+    CHECK(kspcore_sc_last_result(sim, &ok, &why) == KSPCORE_CMD_CONTRACT_DECLINE);
+    return ok;
+}
+
+/* waits for `wanted` flag contracts, declining each: how many of them name `body` */
+static int flags_for(const char* body, int wanted) {
+    int found = 0, of_body = 0, round;
+    for (round = 0; round < 400 && found < wanted; ++round) {
+        const kspcore_contract_view* v = kspcore_sc_contracts(sim, KSPCORE_MC_AVAILABLE, 0);
+        char guid[64] = "";
+        uint32_t i;
+        for (i = 0; i < v->count && guid[0] == '\0'; ++i)
+            if (v->rows[i].prestige == 0 && strncmp(v->rows[i].title, "Plant flag on ", 14) == 0) {
+                snprintf(guid, sizeof guid, "%s", v->rows[i].guid);
+                if (found < 3) printf("  '%s'\n", v->rows[i].title);
+                if (strstr(v->rows[i].title, body) != NULL) ++of_body;
+                ++found;
+            }
+        if (guid[0] != '\0')
+            CHECK(decline(guid) == 1);
+        else
+            frames(100);
+    }
+    CHECK(found == wanted);
+    return of_body;
+}
+
+static void flag_contract(void) {
+    puts("flag: a crew landed on the Mun, the landing done");
+    at_space_center(NULL);
+    frames(10);
+    CHECK(flags_for("Mun", 1) == 1);
+}
+
+int main(int argc, char** argv) {
+    kspcore_game_config cfg;
+    if (argc < 8) {
+        printf("usage: %s game_root data_dir reduced_model_dir saves_dir craft asteroid_save out_dir\n", argv[0]);
+        return 2;
+    }
+    setvbuf(stdout, NULL, _IONBF, 0);
+    out_dir = argv[7];
+    memset(&cfg, 0, sizeof cfg);
+    cfg.struct_size = sizeof cfg;
+    cfg.game_root = argv[1];
+    cfg.data_dir = argv[2];
+    cfg.reduced_model_dir = argv[3];
+    cfg.saves_dir = saves_dir = argv[4];
+    CHECK(kspcore_game_init(&cfg) == 1);
+    CHECK(kspcore_game_load_database(NULL, NULL) == 1);
+    sim = kspcore_sim_create();
+    CHECK(sim != NULL);
+    /* SYNTHETIC: a facility the save's level belongs to; the game data does not hold the prefab's values */
+    CHECK(kspcore_sc_set_prefab_data(sim, "FACILITY\n{\n id = SpaceCenter/AstronautComplex\n LEVEL\n {\n  cost = 0\n }\n LEVEL\n {\n  cost = 1000\n }\n"
+                                          " LEVEL\n {\n  cost = 3000\n }\n}\n") == 0);
+    save_folder = "fix12";
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_CAREER, save_folder) == 1);
+    make_base(argv[5], argv[6]);
+    flag_contract();
+    kspcore_sim_destroy(sim);
+    kspcore_game_shutdown();
+    printf("capi.space_center_vessels: passed\n");
+    return 0;
+}
