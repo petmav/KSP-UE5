@@ -914,7 +914,7 @@ SlopeRest RestOnSlope(const std::string& craft, double slopeDeg, double headingD
         r.normalForce += w->last.suspensionForce;
         if (print) {
             MESSAGE("   wheel: susp " << w->last.suspensionForce << " hit.force " << ws.hit.force << " down " << ws.downforce << " Fext " << ws.externalTireForce.x << "," << ws.externalTireForce.y << " F " << ws.tireForce.x << "," << ws.tireForce.y
-                    << " V " << ws.localWheelVelocity.x << "," << ws.localWheelVelocity.y << " slip " << ws.tireSlip.x << "," << ws.tireSlip.y << " w " << ws.angularVelocity << " brake " << ws.brakeTorque << " r " << w->geometry.radius
+                    << " V " << ws.localWheelVelocity.x << "," << ws.localWheelVelocity.y << " slip " << ws.tireSlip.x << "," << ws.tireSlip.y << " w " << ws.angularVelocity << " brake " << ws.brakeTorque << " r " << ctl->WheelRadius()
                     << " angle " << ws.contactAngle << " adh " << ctl->tireFriction->settings->adherent.x << "," << ctl->tireFriction->settings->adherent.y << " mult " << ctl->tireFriction->frictionMultiplier);
         }
     }
