@@ -11112,6 +11112,9 @@ Built on int13 (463fbf5b). No new C ABI (command numbers 250 to 279 are still un
 | unit cases `*WP-33c*` | ladder forgotten, shape overlap | 2 of 2 cases; 20 of 20 repeats |
 | red before | ladder case with `Part::onDestroyed` not set | 4 of 8 assertions fail |
 
+Fresh build on main (0f96ec3a) merged in: ctest 128 of 128; unit binary 1260 of 1260 cases in random orders 11 and 27; `pr_review` 0 failing checks. State
+hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81, `capi.kerbalx_orbit` 1d5bfde53474dab6.
+
 The records are exact strings and counts; no floating-point table. The flight uses made-up box models for the lamp and the parachute (the mirror's
 `.mu` files are empty), written into the work folder by the check script; it says nothing about the real colliders. Item 1 has no red-before run.
 

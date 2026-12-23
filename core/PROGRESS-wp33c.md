@@ -6,4 +6,4 @@
 - [ ] 4. Building with the mouse: not done. See STATUS "WP-33c".
 - [x] 5. Hosted repair test: `capi.inventory_full`, 68 records, 0 differences.
 - [x] Ladder case red without the fix; new flights and unit cases 20 of 20.
-- [ ] combo.sh, hashes, push, PR.
+- [x] combo.sh (ctest 128/128, rs 11 and 27, pr_review), hashes unmoved. Push and PR.
