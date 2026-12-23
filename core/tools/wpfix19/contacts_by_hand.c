@@ -1,0 +1,108 @@
+/*
+ * WP-FIX-19: claws, docking ports and fairings of the real game. NOT a test: it reads the models of an unmodded KSP 1.12.5 install (read only), which the
+ * repository does not have. Nothing of the game is written, only craft files and saves in the work directory.
+ *
+ *   contacts_by_hand <KSP install> <core/data> <work dir> [<stock craft with a fairing> ...]
+ *
+ *   claws     a claw stands on the LaunchPad, a probe core (probeStackLarge, 0.5 t) falls on it from 0.3 m over the arm: with the arm in (it may lie there or roll
+ *             off, it must not be grabbed) and with the arm out (it is grabbed: one vessel)
+ *   ports     dockingPort2 upside down under a probe core falls on a dockingPort1 with its shield closed (no docking) and open (docked)
+ *   fairings  each stock craft stands on the LaunchPad for 5 s and deploys its fairings: how many parts it has before and after, and how fast it moves
+ */
+#include "../../tests/capi/capi_mu_writer.h"
+
+static const double kUp[4] = {0.0, 0.0, 0.0, 1.0}, kDown[4] = {1.0, 0.0, 0.0, 0.0};
+
+static void part(FILE* f, const char* id, double y, const double* q, int stage, const char* links, const char* modules) {
+    fprintf(f, "PART\n{\n\tpart = %s\n\tpartName = Part\n\tpos = 0,%.9g,0\n\tattPos = 0,0,0\n\tattPos0 = 0,%.9g,0\n\trot = %.9g,0,0,%.9g\n"
+               "\tattRot = 0,0,0,1\n\tattRot0 = %.9g,0,0,%.9g\n\tmir = 1,1,1\n\tsymMethod = Radial\n\tistg = %d\n\tdstg = 0\n\tsidx = 0\n\tsqor = %d\n\tsepI = 0\n"
+               "\tattm = 0\n\tmodCost = 0\n\tmodMass = 0\n\tmodSize = 0,0,0\n%s%s}\n",
+            id, y, y, q[0], q[3], q[0], q[3], stage, stage, links, modules);
+}
+
+/* `device` on the ground, its ModuleAnimateGeneric at its end if `out`; `load` (with a port under it for a port) over it at `height` */
+static void write_craft(const char* path, const char* device, const char* bottom_node, int port, int out, double height) {
+    char links[512], modules[512], id[128];
+    FILE* f = fopen(path, "wb");
+    CHECK(f != NULL);
+    fprintf(f, "ship = Contacts\nversion = 1.12.5\ndescription = \ntype = VAB\nsize = 4,4,4\n");
+    snprintf(id, sizeof id, "%s_100", device);
+    snprintf(links, sizeof links, "\tlink = Decoupler.1_101\n\tattN = %s,Decoupler.1_101_0|-0.1|0\n", bottom_node);
+    snprintf(modules, sizeof modules, "\tMODULE\n\t{\n\t\tname = %s\n\t}\n\tMODULE\n\t{\n\t\tname = ModuleAnimateGeneric\n\t\taniState = LOCKED\n\t\tanimSwitch = %s\n\t\tanimTime = %d\n\t\tanimSpeed = 1\n\t}\n",
+             port ? "ModuleDockingNode" : "ModuleGrappleNode", out ? "False" : "True", out);
+    part(f, id, 0.0, kUp, -1, links, modules);
+    snprintf(links, sizeof links, "\tlink = probeStackLarge_102\n\tattN = bottom,%s_100_0|-0.05|0\n\tattN = top,probeStackLarge_102_0|0.05|0\n", device);
+    part(f, "Decoupler.1_101", height + 4.0, kUp, 0, links, "\tMODULE\n\t{\n\t\tname = ModuleDecouple\n\t\tejectionForcePercent = 0\n\t\tisDecoupled = False\n\t}\n");
+    if (port) {
+        part(f, "probeStackLarge_102", height + 0.6, kUp, -1, "\tlink = dockingPort2_103\n\tattN = top,Decoupler.1_101_0|0.1|0\n\tattN = bottom,dockingPort2_103_0|-0.1|0\n", "");
+        part(f, "dockingPort2_103", height + 0.3, kDown, -1, "\tattN = bottom,probeStackLarge_102_0|0|0\n", "");
+    } else {
+        part(f, "probeStackLarge_102", height + 0.15, kUp, -1, "\tattN = top,Decoupler.1_101_0|0.1|0\n", "");
+    }
+    fclose(f);
+}
+
+static void device_case(const char* dir, const char* what, const char* device, const char* node_name, int port, int out, double height) {
+    char craft[1024];
+    int i, joined = -1;
+    uint32_t button;
+    snprintf(craft, sizeof craft, "%s/contacts.craft", dir);
+    write_craft(craft, device, node_name, port, out, height);
+    CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
+    enter_flight();
+    frames(150);
+    button = part_with_button(0, "Decouple", 0);
+    CHECK(button != 0);
+    command(KSPCORE_CMD_PART_EVENT, (int)button, 0, 0.0, 0.0, "Decouple");
+    frames(2);
+    CHECK(snap()->vessel_count == 2);
+    for (i = 0; i < 300 && joined < 0; ++i) {
+        frames(1);
+        if (snap()->vessel_count == 1) joined = i;
+    }
+    printf("| %-20s | %-24s | %u | ", device, what, snap()->vessel_count);
+    if (joined >= 0) printf("after %.2f s |\n", (double)joined * 0.02);
+    else printf("no |\n");
+}
+
+int main(int argc, char** argv) {
+    char saves[1024];
+    char* args[6];
+    int i;
+    if (argc < 4) {
+        printf("usage: %s <KSP install> <core/data> <work dir> [<stock craft> ...]\n", argv[0]);
+        return 2;
+    }
+    MAKE_DIR(argv[3]);
+    snprintf(saves, sizeof saves, "%s/saves", argv[3]);
+    args[0] = argv[0], args[1] = argv[1], args[2] = argv[2], args[3] = NULL, args[4] = saves, args[5] = NULL;
+    start_game(6, args, "contacts");
+    printf("| device | state | vessels after | joined |\n|---|---|---|---|\n");
+    device_case(argv[3], "arm in", "GrapplingDevice", "top", 0, 0, 2.0);
+    device_case(argv[3], "arm out", "GrapplingDevice", "top", 0, 1, 2.0);
+    device_case(argv[3], "arm in", "smallClaw", "top", 0, 0, 1.2);
+    device_case(argv[3], "arm out", "smallClaw", "top", 0, 1, 1.2);
+    device_case(argv[3], "shield closed", "dockingPort1", "bottom", 1, 0, 0.6);
+    device_case(argv[3], "shield open", "dockingPort1", "bottom", 1, 1, 0.6);
+    if (argc > 4) printf("\n| craft | parts, vessels before | after its fairings went | speed before, after m/s |\n|---|---|---|---|\n");
+    for (i = 4; i < argc; ++i) {
+        uint32_t parts, vessels, button;
+        double speed;
+        int n = 0;
+        const char* name = strrchr(argv[i], '/');
+        CHECK(kspcore_game_launch_craft(sim, argv[i], "LaunchPad") == 1);
+        enter_flight();
+        frames(250);
+        parts = snap()->part_count, vessels = snap()->vessel_count, speed = (double)active()->surface_speed;
+        while ((button = part_with_button(0, "DeployFairing", 0)) != 0 && n < 8) {
+            command(KSPCORE_CMD_PART_EVENT, (int)button, 0, 0.0, 0.0, "DeployFairing");
+            frames(25);
+            ++n;
+        }
+        frames(250);
+        printf("| %s, %d fairings | %u, %u | %u, %u | %.3f, %.3f |\n", name != NULL ? name + 1 : argv[i], n, parts, vessels, snap()->part_count, snap()->vessel_count, speed, (double)active()->surface_speed);
+    }
+    kspcore_sim_destroy(sim);
+    kspcore_game_shutdown();
+    return 0;
+}

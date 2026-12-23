@@ -387,7 +387,10 @@ TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster th
         wall.position = Vector3d(43.0, 0.0, 0.0);
         s.World().CreateBody(wall);
         s.World().SetLinearVelocity(s.Body(), Vector3d(c.speed, 0.0, 0.0));
-        for (int i = 0; i < 60; ++i) s.bubble->bubble.PhysicsStep();
+        for (double way = 0.0; way < 0.9; way += 0.02 * c.speed) {
+            s.bubble->bubble.PhysicsStep();
+            if (way < 0.2) MESSAGE("body " << s.World().GetPosition(s.Body()).x << " v " << s.World().GetLinearVelocity(s.Body()).x << " part " << s.vp->PartState(*s.part).position.x << " vps " << (s.bubble->bubble.Host().Find(*s.v) == s.vp) << " contacts " << s.bubble->bubble.Contacts().EnterCount());
+        }
         CHECK(s.vp->PartState(*s.part).position.x > 0.4);  // it got there
         CHECK(s.vp->PartState(*s.part).position.x < 0.6);
         CHECK(panel->deployState() == (c.breaks ? ModuleDeployablePart::DeployState::BROKEN : before));

@@ -26,6 +26,8 @@ using namespace wp29c;
 namespace {
 
 constexpr double kRad = 3.14159265358979323846 / 180.0;
+constexpr double kSmallX = 0.55, kSmallY = -0.2, kSmallZ = 0.45;
+ConfigNode::NodePtr SmallRover();
 constexpr int kWheelsUp = 3;  // ticks until the wheels are set up (unpack in LateUpdate, wheelSetup in the next Update's coroutine pass)
 
 // one rover in the scene
@@ -35,7 +37,8 @@ struct Run {
     std::unique_ptr<RoverScene> scene;
     double mass = 0.0;
     explicit Run(const std::string& craft, WheelPhysicsOptions o = {}, double heading = 0.0, bool start = true) {  // !start: in the air, not started
-        r = LoadRover(w, craft);
+        if (craft == "small") r.vessel = w.Assemble(*SmallRover(), craft);
+        else r = LoadRover(w, craft);
         scene = std::make_unique<RoverScene>(w, RoverOptions(r, o));
         scene->Place(r, heading, 0.0, !start);
         if (start) scene->pad.s.Start(*r.vessel);
@@ -871,7 +874,7 @@ struct SlopeRest {
     double misalignment = 0; // degrees between the body's up and the plane's normal
     int grounded = 0;
 };
-SlopeRest RestOnSlope(const std::string& craft, double slopeDeg, double headingDeg, WheelPhysicsOptions o = {}, bool print = false) {
+SlopeRest RestOnSlope(const std::string& craft, double slopeDeg, double headingDeg, WheelPhysicsOptions o = {}, bool print = false, bool smoothing = true) {
     Run run(craft, o, headingDeg, false);
     Vessel& v = run.V();
     wp20d::PadScene& pad = run.scene->pad;
@@ -894,6 +897,8 @@ SlopeRest RestOnSlope(const std::string& craft, double slopeDeg, double headingD
     pad.s.Start(v);
     run.Ticks(kWheelsUp);
     SetBrakes(v, true);
+    for (auto& w : run.Wheels().Wheels())
+        if (w->Controller() != nullptr) w->Controller()->tireForceSmoothing = w->Controller()->tireForceSmoothing && smoothing;
     run.Ticks(500);
     SlopeRest r;
     r.mass = run.Mass();
@@ -905,6 +910,13 @@ SlopeRest RestOnSlope(const std::string& craft, double slopeDeg, double headingD
     r.speed = Vector3d::Dot(run.Com() - c, down) / 10.0;
     r.across = Vector3d::Dot(run.Com() - c, pad.padEast) / 10.0;
     r.misalignment = std::acos(std::min(1.0, Vector3d::Dot(run.BodyUp(), n))) / kRad;
+    if (print)
+        for (int k = 0; k < 8; ++k) {
+            run.Tick();
+            auto& ws = *run.Wheels().Wheels()[0]->Controller()->currentState();
+            const Vector3d w = run.Vp()->ClusterAngularVelocity(0);
+            MESSAGE("   tick " << k << ": V " << ws.localWheelVelocity.x << "," << ws.localWheelVelocity.y << " F " << ws.tireForce.x << "," << ws.tireForce.y << " susp " << ws.hit.force << " body v " << run.Vel().magnitude() << " w " << w.magnitude());
+        }
     for (auto& w : run.Wheels().Wheels()) {
         auto* ctl = w->Controller();
         if (ctl == nullptr || ctl->currentState() == nullptr) continue;
@@ -919,14 +931,30 @@ SlopeRest RestOnSlope(const std::string& craft, double slopeDeg, double headingD
     }
     return r;
 }
+
+
+// a probe core on four roverWheel2, as in tools/wpfix17/bays_by_hand.c
+ConfigNode::NodePtr SmallRover() {
+    std::string s = "ship = Small\nversion = 1.12.5\ndescription = \ntype = SPH\nsize = 2,2,2\n";
+    const auto part = [&s](const std::string& id, double x, double y, double z, const char* rot, const std::string& more) {
+        std::ostringstream o;
+        o << "PART\n{\n\tpart = " << id << "\n\tpartName = Part\n\tpos = " << x << "," << y << "," << z << "\n\tattPos = 0,0,0\n\tattPos0 = " << x << "," << y << "," << z << "\n\trot = " << rot
+          << "\n\tattRot = 0,0,0,1\n\tattRot0 = " << rot << "\n\tmir = 1,1,1\n\tsymMethod = Radial\n\tistg = -1\n\tdstg = 0\n\tsidx = 0\n\tsqor = -1\n\tsepI = 0\n\tattm = 1\n\tmodCost = 0\n\tmodMass = 0\n\tmodSize = 0,0,0\n" << more << "}\n";
+        s += o.str();
+    };
+    part("probeCoreOcto.v2_104", 0, 0, 0, "0,0,0,1", "\tlink = roverWheel2_120\n\tlink = roverWheel2_121\n\tlink = roverWheel2_122\n\tlink = roverWheel2_123\n");
+    for (int k = 0; k < 4; ++k)
+        part("roverWheel2_" + std::to_string(120 + k), k % 2 ? kSmallX : -kSmallX, kSmallY, k / 2 ? -kSmallZ : kSmallZ, k % 2 ? "0,1,0,0" : "0,0,0,1", "\tsrfN = srfAttach,probeCoreOcto.v2_104\n");
+    return ConfigNode::Parse(s);
+}
 }  // namespace
 
 TEST_CASE("XFIX19 slope") {
-    for (const char* craft : {"Prospector Rover", "Bug-E Buggy"})
-        for (const double heading : {0.0, 90.0})
-            for (const double slope : {0.0, 5.0, 10.0, 15.0, 20.0, 24.5}) {
-                const SlopeRest r = RestOnSlope(craft, slope, heading, {}, slope == 0.0 || slope > 24.0);
-                MESSAGE(craft << " heading " << heading << " slope " << slope << ": " << r.early * 1e3 << " then " << r.speed * 1e3 << " mm/s, across " << r.across * 1e3 << ", normal " << r.normalForce << " kN, m " << r.mass << " m g cos "
-                              << r.mass * 9.76 * std::cos(slope * kRad) << ", misaligned " << r.misalignment << " deg, grounded " << r.grounded);
+    for (const bool smoothing : {true, false})
+        for (const double heading : {0.0, 90.0, 180.0})
+            for (const double slope : {0.0, 5.0, 15.0, 24.5}) {
+                const SlopeRest r = RestOnSlope("small", slope, heading, {}, slope == 0.0 || slope > 24.0, smoothing);
+                MESSAGE("small rover, smoothing " << smoothing << " heading " << heading << " slope " << slope << ": " << r.early * 1e3 << " then " << r.speed * 1e3 << " mm/s, across " << r.across * 1e3 << ", normal " << r.normalForce << " kN, m " << r.mass
+                              << " m g cos " << r.mass * 9.76 * std::cos(slope * kRad) << ", misaligned " << r.misalignment << " deg, grounded " << r.grounded);
             }
 }

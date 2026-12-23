@@ -54,9 +54,9 @@ struct Scene {
     std::unique_ptr<Vessel> v;
     Part* part = nullptr;
     ModuleProceduralFairing* fairing = nullptr;
-    VesselPhysics* vp = nullptr;
 
-    explicit Scene(const ConfigNode::NodePtr& node) {
+    // `saved`: loaded into the module after its cfg `node`
+    explicit Scene(const ConfigNode::NodePtr& node, const ConfigNode* saved = nullptr) {
         PhysicsBubbleOptions o;
         o.vessel.colliders = [this](const Part& p) {
             std::vector<ColliderProxy> c = DragCubeColliderProxy(p);
@@ -70,35 +70,33 @@ struct Scene {
         v = w.CraftHead("PhysProf-S", 1);
         part = v->rootPart;
         v->packed = false;
-        fairing = Put(*part, *node);
-        vp = &bubble->bubble.Host().Create(*v, VesselPose{});
+        REQUIRE(part->AddModule(*node) != nullptr);
+        fairing = FairingColliders::Of(*part);
+        REQUIRE(fairing != nullptr);
+        if (saved != nullptr) fairing->Load(*saved);
+        fairing->OnStart(StartState::Orbital);
+        bubble->bubble.Host().Create(*v, VesselPose{});
     }
     ~Scene() {
         bubble->bubble.Host().DestroyAll();
         fairings.reset();
         v.reset();
     }
-    static ModuleProceduralFairing* Put(Part& p, ConfigNode& node) {
-        REQUIRE(p.AddModule(node) != nullptr);
-        ModuleProceduralFairing* m = FairingColliders::Of(p);
-        REQUIRE(m != nullptr);
-        m->OnStart(StartState::Orbital);
-        return m;
-    }
+    VesselPhysics& Vp() { return *bubble->bubble.Host().Find(*v); }  // a jettison makes a new one
     PhysicsWorld& World() { return bubble->world; }
     void Tick(int n = 1) {
         for (int i = 0; i < n; ++i) bubble->bubble.PhysicsStep();
     }
-    BodyId Body() { return vp->ClusterBody(static_cast<size_t>(vp->ClusterOf(*part))); }
+    BodyId Body() { return Vp().ClusterBody(static_cast<size_t>(Vp().ClusterOf(*part))); }
     double Ray(const Vector3d& from, const Vector3d& dir, double length = 8.0) {
         const auto hit = World().RayCastIgnoring(from, dir, length, PhysicsWorld::kLayerAll, {});
         return hit.hit ? hit.distance : -1.0;
     }
     // where the part's frame is
-    Vector3d Moved() { return vp->PartState(*part).position; }
+    Vector3d Moved() { return Vp().PartState(*part).position; }
     // a point of the physics frame in part space
     Vector3d InPart(const Vector3d& p) {
-        const PartPhysicsState at = vp->PartState(*part);
+        const PartPhysicsState at = Vp().PartState(*part);
         return QuaternionD::Inverse(at.rotation) * (p - at.position);
     }
     BodyId Ball(const Vector3d& at, const Vector3d& velocity, float mass = 0.001f) {
@@ -180,7 +178,7 @@ TEST_CASE("WP-FIX-19 a loose payload stays in a closed fairing, and the fairing 
     double shell = -1e9;
     for (int i = 0; i < 400; ++i) {
         s.Tick();
-        const PartPhysicsState at = s.vp->PartState(*s.part);
+        const PartPhysicsState at = s.Vp().PartState(*s.part);
         shell = std::max(shell, (at.position + at.rotation * Vector3d(1.0, kBase + 1.0, 0.0)).x);
     }
     CHECK(shell > face - 0.05);
@@ -192,20 +190,20 @@ TEST_CASE("WP-FIX-19 jettisoned panels are bodies of their own: mass, speed, no 
     for (const bool clamshell : {false, true}) {
         CAPTURE(clamshell);
         Scene s(FairingNode(kClosed, clamshell));
-        const Vector3f tensor = s.vp->PartInertia(*s.part);
+        const Vector3f tensor = s.Vp().PartInertia(*s.part);
         CHECK(tensor.x > 0.0f);
         // a wall across the way of the panels that go to +x
         BodyDesc wall;
         wall.motion = MotionType::Static;
-        wall.shape = ShapeDesc::Box(Vector3f(0.5f, 40.0f, 40.0f));
-        wall.position = Vector3d(12.5, 0.0, 0.0);
+        wall.shape = ShapeDesc::Box(Vector3f(5.0f, 80.0f, 80.0f));  // thick: the nose does a metre per step
+        wall.position = Vector3d(17.0, 0.0, 0.0);
         s.World().CreateBody(wall);
         const Vector3d flight(0.0, 0.0, 1.0);
         s.World().SetLinearVelocity(s.Body(), flight);
         s.Tick();
         const float push = clamshell ? 100.0f : 2.0f;
         s.fairing->Set<float>("ejectionForce", push);
-        const float perMass = s.vp->PartInertia(*s.part).x / s.vp->PartMass(*s.part);
+        const float perMass = s.Vp().PartInertia(*s.part).x / s.Vp().PartMass(*s.part);
         s.fairing->DeployFairing();
         CHECK(s.fairing->Panels.empty());
         CHECK(s.fairings->Jettisoned() == (clamshell ? 2u : 6u));
@@ -253,7 +251,7 @@ TEST_CASE("WP-FIX-19 jettisoned panels are bodies of their own: mass, speed, no 
         CHECK(back < -12.0);     // the other half met nothing
         // the part has its other colliders only; its tensor stays (Part.cs:1890), per unit of mass
         CHECK(s.Ray(s.Moved() + Vector3d(-5.0, kBase + 1.0, 0.0), Vector3d(1, 0, 0)) < 0.0);
-        CHECK(s.vp->PartInertia(*s.part).x / s.vp->PartMass(*s.part) == doctest::Approx(perMass).epsilon(1e-6));
+        CHECK(s.Vp().PartInertia(*s.part).x / s.Vp().PartMass(*s.part) == doctest::Approx(perMass).epsilon(1e-6));
     }
 }
 
@@ -298,14 +296,13 @@ TEST_CASE("WP-FIX-19 a fairing keeps its wall over a save and a load, and has no
     if (!wp20b::GameAvailable()) return;
     for (const bool jettisoned : {false, true}) {
         CAPTURE(jettisoned);
-        ConfigNode::NodePtr saved = ConfigNode::Parse(kConfig);
+        ConfigNode::NodePtr saved = ConfigNode::Parse(std::string());
         {
             Scene s(FairingNode(kClosed, false));
             if (jettisoned) s.fairing->DeployFairing();
             s.fairing->Save(*saved);
-            MESSAGE(saved->ToString());
         }
-        Scene s(saved);
+        Scene s(ConfigNode::Parse(kConfig), saved.get());
         const double hit = s.Ray(Vector3d(5.0, kBase + 1.0, 0.0), Vector3d(-1, 0, 0), 4.5);
         if (jettisoned) CHECK(hit < 0.0);
         else CHECK(hit == doctest::Approx(4.0).epsilon(0.01));
