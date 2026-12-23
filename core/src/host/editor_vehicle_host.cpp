@@ -112,7 +112,7 @@ kspcore_editor_action_item Item(std::deque<std::string>& pool, const EditorActio
             o.kind = KSPCORE_ACTION_ITEM_ACTION;
             o.module_index = ModuleIndexOf(*in.part, in.module);
             o.name = keep(a.name);
-            o.label = keep(Localizer::Format(a.guiName));
+            o.label = keep(Localizer::Format(a.guiName()));
             o.groups = static_cast<int32_t>(set > 0 ? a.overrideGroups[static_cast<size_t>(set - 1)] : a.actionGroup);
             o.default_groups = static_cast<int32_t>(a.defaultActionGroup);
             break;
@@ -304,8 +304,8 @@ size_t EditorHost::PartVariants(uint32_t partId, const kspcore_editor_variant** 
             o.index = static_cast<int32_t>(i);
             o.name = keep(pvr.name);
             o.title = keep(Localizer::Format(pvr.displayName));
-            o.primary_color = keep(pvr.primaryColor);
-            o.secondary_color = keep(pvr.secondaryColor);
+            o.primary_color = keep(pvr.primaryColor.value_or(""));
+            o.secondary_color = keep(pvr.secondaryColor.value_or(""));
             o.mass = pvr.mass;
             o.cost = pvr.cost;
             o.selected = o.index == selected ? 1u : 0u;
@@ -377,8 +377,8 @@ int EditorHost::SubassemblySave(const std::string& name, const std::string& desc
     }
     {
         ShipConstruct construct(clean, Sanitise(description), root);
-        const int inverseStage = e.RootPart()->inverseStage;
-        for (Part* p : construct.liveParts) p->inverseStage -= inverseStage;  // sic: the held parts keep the shifted stages
+        const int inverseStage = e.RootPart()->fields.inverseStage;
+        for (Part* p : construct.liveParts) p->fields.inverseStage -= inverseStage;  // sic: the held parts keep the shifted stages
         ShipConstruction::SaveSubassembly(construct, clean);
     }
     for (auto& [p, ship] : owners) p->ship = ship;
