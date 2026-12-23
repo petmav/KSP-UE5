@@ -133,6 +133,16 @@ def stand_in_models(models, work):
         f.write(mu.write_mu(5, root))
     parts["groundLight1"] = {"mu": {"origin": "GameData/Squad/Parts/Utility/Lights/Assets/light_12.mu"},
                              "reduced": {"file": "lamp.mu", "synthetic": True}}
+    # likewise the parachute on Kerbal X: without the two transforms its config names (canopyName, capName) Repack cannot run
+    root = mu.mk_node("wp33c_chute", tag="Untagged", layer=0)
+    for name in ("canopy", "cap"):
+        mu.add(root, mu.mk_node(name, pos=(0, 0.1, 0), tag="Untagged", layer=0))
+    body = mu.add(root, mu.mk_node("body", pos=(0, 0.1, 0), tag="Untagged", layer=0))
+    body.colliders = [mu.mk_collider(mu.w17.BoxCollider2, False, size=(0.2, 0.2, 0.2), center=(0, 0, 0))]
+    with open(os.path.join(out, "chute.mu"), "wb") as f:
+        f.write(mu.write_mu(5, root))
+    parts["parachuteLarge"] = {"mu": {"origin": "GameData/Squad/Parts/Utility/parachuteMk16-XL/model.mu"},
+                               "reduced": {"file": "chute.mu", "synthetic": True}}
     with open(os.path.join(out, "mucollider_reference.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"parts": parts}, f, indent=1)
     return out
