@@ -243,6 +243,8 @@ void CommNetHost::Frame(const std::vector<CelestialBody*>& bodies, bool sceneHas
         if (Running()) m.StopNetwork();
         return;
     }
+    // the scene's scenario runner destroyed or replaced the module whose network runs
+    if (Running() && CommNet::CommNetScenario::Instance() != m.scenario) m.StopNetwork();
     if (!Running())
         m.StartNetwork(bodies);
     else if (m.stationsChanged) {
