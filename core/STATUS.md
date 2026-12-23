@@ -10666,3 +10666,43 @@ Looked at and left: resource, noise and contract-seed tick counts already come f
 **Gates (own runs, 2026-12-24, from a deleted `core/build`).** ctest 108 of 108 passed; `capi.flight_slice_twin` hash `2c4ae66445a41c81` (unchanged); unit binary `--order-by=rand -rs=11` and `-rs=27`: 1247 cases, 1774526 assertions, 0 failed each; `pr_review.py --base origin/main` 0 failing checks. No golden or capture table is involved. No crash or "bad allocation" in any run. Again after merging `origin/main` with PR #113: ctest 108 of 108, the same hash, 1248 cases and 1774827 assertions with 0 failed in both orders, review check 0 failing.
 
 **Not run:** Unreal is on hold, so no automation test or flight of the shell change. `KspCoreBridge` and `KspUe5` compile (`Build.bat -Module=... -NoEngineChanges`, `Result: Succeeded`); the whole-target build stopped at once because it would have rewritten engine files (`FailedDueToEngineChange`, `UnrealEditor-NetCore.dll` among them), which was not allowed to happen.
+
+## WP-58b: career commands in flight, contract / kerbal / physics / database screens, debug rows (branch `wp58b`)
+
+Additions only to `kspcore_debug.h` (`KSPCORE_ABI_VERSION` stays 2; no new command numbers). The screens are in
+`src/host/debug_screens.cpp`.
+
+- `/funds`, `/science`, `/reputation`, `/add...`, `/waypoint`, `/ksc` in flight use the career WP-46b hosts there; the values are in the
+  quicksave, the persistent save of the exit and the space center's save. The hosted `SpaceCenter` is now `SpaceCenter.Instance`
+  (`/ksc` answered "unavailable"; survey contracts and `PQSCity` read it too).
+- `/setorbit`: the highest PQS peak (`CelestialUtilities.cs:111`) is installed, so the lower limit is KSP's (Mun 215,250 m; the
+  WP-58a note above is obsolete).
+- `/contracts`, `/contract types|add|accept|complete|decline|cancel|remove|resetweights|regenerate|clearcurrent|clearfinished`.
+- `/kerbals`, `/kerbal create|edit|respawn|remove`. KSP's screen only creates and lists: edit, respawn and remove are ours.
+- `/physics [list]|set name value|reset` (29 `PhysicsGlobals`; reset also when the game ends), `/database`.
+- Rows for a debug window: `kspcore_debug_values` / `_set_value` (group, name, switch or number, value, original),
+  `kspcore_debug_contracts`, `kspcore_debug_kerbals`.
+- Crash fixed: at the hosted space center `ProtoVessel.vesselRef` is null, and a flag contract's crew count read it
+  (`ProgressUtilities.cs`); the body now comes from the orbit snapshot. `capi.debug` segfaulted with the fix removed. int10's
+  flight-state fix is a second, separate null pointer on the same path.
+
+Not ported: object thrower (needs rigid bodies from prefabs), a vessel spawner (the toolbar has no such screen), comets, the thermal
+and drag editors, `KerbalEVAMaterial`, `Difficulty`, the physics database save / load, the database sub-lists and string tools, the
+Unity tools. Not run: the Unreal shell (Unreal is on hold).
+
+Gate (Windows MSVC, `core/build` deleted first, built without debug files):
+
+| check | result |
+|---|---|
+| `ctest` (merged with int10 at `b4f23f07`) | 111 of 111 |
+| unit binary, `--order-by=rand -rs=11` and `-rs=27` | 1,251 cases / 1,774,833 assertions each, all pass |
+| parity hash of `capi.flight_slice_twin` | unchanged, `2c4ae66445a41c81` |
+| set-orbit lower limit against the C# rule over the PQS mod data | 16 bodies, exact (Mun 215,250, Kerbin 686,750) |
+| `dragMultiplier` / `liftMultiplier` against `Physics.cfg` | 8 and 0.036 (float32) |
+| 6 s fall from 1 km, `ApplyDrag` on / off | -53.43 / -58.29 m/s |
+| database overview against the mirror's cfgs | 358 parts, 56 props, 21 internals |
+| career over quicksave, exit and space center save | funds 646,674, science 826, reputation 151, 3 waypoints, 17 kerbals in all three |
+| `pr_review.py` (base `origin/main`) | 0 failing checks |
+
+`capi.screens` checks the other contract and kerbal commands by their effects in the ABI rows; their figures have no separate
+reference. The career part uses the synthetic prefab data of `capi.debug`. No new data files.

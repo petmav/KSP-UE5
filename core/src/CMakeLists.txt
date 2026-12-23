@@ -454,6 +454,7 @@ add_library(kspcore STATIC
     host/eva_host.cpp
     host/part_shading_host.cpp
     host/debug_host.cpp
+    host/debug_screens.cpp
     capi/kspcore_debug.cpp
     host/tracking_station_host.cpp
     host/part_window.cpp

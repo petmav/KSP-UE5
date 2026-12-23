@@ -286,6 +286,7 @@ struct CareerHost::Impl {
                 const Vector3d radial(p.repositionRadial[0], p.repositionRadial[1], p.repositionRadial[2]);
                 spaceCenter->transformPosition = [radial] { return radial; };
             }
+        spaceCenter->Awake();  // SpaceCenter.Instance (/ksc, survey contracts, PQSCity)
         spaceCenter->Start();
 
         CareerEnvironment& c = CareerEnvironment::Current();
