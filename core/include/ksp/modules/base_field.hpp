@@ -55,6 +55,9 @@ public:
     bool suppressEditorShipModified = false;
     std::vector<std::pair<std::string, cs::CsValue>> params;
     BaseField* field = nullptr;  // UI_Control.Setup
+    // UI_Control.onFieldChanged: called by the part window after it changed the field, with the old value. Set by the module that
+    // subscribes (ModuleEngines.thrustPercentage, ModuleServiceModule.openCutaway).
+    std::function<void(BaseField&, const ModuleValue&)> onFieldChanged;
 
     bool Is(std::string_view name) const;
     const cs::CsValue* Param(std::string_view name) const;

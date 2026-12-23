@@ -7,15 +7,21 @@ namespace ksp::ui {
 
 // ScreenMessages.cs:232 PostScreenMessage -> PostMessage (:327, current == null): a message with the same text is reused and keeps
 // its duration; its start time and style are those of the new post
-void ScreenMessages::PostScreenMessage(const std::string& message, float duration, int style, float now) {
+void ScreenMessages::PostScreenMessage(const std::string& message, float duration, int style, float now, int slot) {
     for (ScreenMessage& m : activeMessages) {
-        if (m.message == message) {
+        // a re-posted object rewrites its own message (PostMessage with current != null, :327)
+        if (slot != 0 && m.slot == slot) {
+            m.message = message;
+            m.startTime = now;
+            return;
+        }
+        if (slot == 0 && m.message == message) {
             m.startTime = now;
             m.style = style;
             return;
         }
     }
-    activeMessages.push_back(ScreenMessage{message, duration, now, style});
+    activeMessages.push_back(ScreenMessage{message, duration, now, style, slot});
 }
 
 // ScreenMessages.cs:108 Update, the expiry pass

@@ -7,6 +7,8 @@
 #include "capi_internal.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/save/save_environment.hpp"
+#include "ksp/ui/map_view_filter.hpp"
 #include "ksp/ui/hud_host.hpp"
 #include "kspcore/kspcore_view.h"
 
@@ -296,6 +298,7 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
         o.struct_size = sizeof o;
         o.vessel_id = l.vesselId;
         o.body_id = l.bodyId;
+        o.vessel_type = l.vesselType;
         o.reference_body_id = l.referenceBodyId;
         o.point_count = static_cast<uint32_t>(l.sampleE.size());
         o.points = l.points.data();
@@ -434,6 +437,14 @@ const kspcore_target_view* kspcore_view_target(const kspcore_sim* sim) {
     return Guard("kspcore_view_target", static_cast<const kspcore_target_view*>(nullptr), [&]() -> const kspcore_target_view* {
         const Cache* c = Read(sim, "kspcore_view_target");
         return c != nullptr ? &c->target : nullptr;
+    });
+}
+
+int32_t kspcore_view_map_filter_count(const kspcore_sim* sim, int32_t filter_bit) {
+    return Guard("kspcore_view_map_filter_count", 0, [&]() -> int32_t {
+        if (Read(sim, "kspcore_view_map_filter_count") == nullptr) return 0;
+        const bool serenity = ksp::SaveEnvironment::Current().IsExpansionInstalled("Serenity");
+        return ksp::ui::CountForFilter(filter_bit, serenity);
     });
 }
 

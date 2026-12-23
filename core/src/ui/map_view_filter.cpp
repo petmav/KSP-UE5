@@ -66,6 +66,39 @@ bool CheckAgainstFilter(int filter, int vesselType, bool knowsAppearance, bool i
     }
 }
 
+// C# MapViewFiltering.cs:194
+int CountForFilter(int filterBit, bool serenity) {
+    int count = 0;
+    for (Vessel* v : FlightGlobals::Vessels) {
+        if (v == nullptr) continue;
+        VesselTypeFilter f = VesselTypeFilter::Unknown;
+        if (v->GetDiscoveryInfo().HaveKnowledgeAbout(DiscoveryLevels::Appearance)) {
+            switch (v->vesselType) {
+                case VesselType::Debris: f = VesselTypeFilter::Debris; break;
+                case VesselType::SpaceObject: f = VesselTypeFilter::SpaceObjects; break;
+                case VesselType::Probe: f = VesselTypeFilter::Probes; break;
+                case VesselType::Relay: f = VesselTypeFilter::Relay; break;
+                case VesselType::Rover: f = VesselTypeFilter::Rovers; break;
+                case VesselType::Lander: f = VesselTypeFilter::Landers; break;
+                case VesselType::Ship: f = VesselTypeFilter::Ships; break;
+                case VesselType::Plane: f = VesselTypeFilter::Plane; break;
+                case VesselType::Station: f = VesselTypeFilter::Stations; break;
+                case VesselType::Base: f = VesselTypeFilter::Bases; break;
+                case VesselType::EVA: f = VesselTypeFilter::EVAs; break;
+                case VesselType::Flag: f = VesselTypeFilter::Flags; break;
+                case VesselType::DeployedScienceController:
+                    if (!serenity) continue;
+                    f = VesselTypeFilter::DeployedScienceController;
+                    break;
+                case VesselType::DeployedSciencePart: continue;
+                default: break;
+            }
+        }
+        if (Bit(f) == filterBit) ++count;
+    }
+    return count;
+}
+
 bool CheckVesselAgainstFilter(const Vessel& v) {
     const Vessel* active = FlightGlobals::ActiveVessel;
     ITargetable* target = FlightGlobals::VesselTarget();
