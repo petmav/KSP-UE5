@@ -56,7 +56,7 @@ struct Joint {
     double force = 0.0, torque = 0.0;  // of the last step
 };
 
-struct StopRow {              // a wheel's travel limit against the static world
+struct StopRow {              // a wheel's travel limit or a contact against the static world; error < 0: still that far from it
     int body = -1;
     Vector3d u, point;
     double error = 0.0;
@@ -98,6 +98,7 @@ struct Solver {
             r.lo = 0.0;
             r.meff = 1.0 / Response(bodies, r);
             r.bias = s.error / h;
+            r.keepBias = s.error < 0.0;  // a contact not yet closed keeps its allowance in the velocity iteration
             stopRows.push_back(r);
         }
         const Vector3d axes[3] = {Vector3d(1, 0, 0), Vector3d(0, 1, 0), Vector3d(0, 0, 1)};

@@ -159,6 +159,20 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
     }
     std::vector<BodyId> own;
     for (size_t c = 0; c < vp.ClusterCount(); ++c) own.push_back(vp.ClusterBody(c));
+    // what touches static geometry after this step: a plane at the contact, against the part's own body, without friction
+    struct Wall {
+        int body;
+        Vector3d local, surface, normal;
+    };
+    std::vector<Wall> walls;
+    for (const auto& e : host.World().ContactEvents()) {
+        if (e.kind == PhysicsWorld::ContactEvent::Kind::Exit || !e.otherStatic || vp.ClusterOfBody(e.body1) < 0) continue;
+        Part* p = vp.PartAt(e.sub1);
+        if (index.count(p) == 0) continue;
+        const Body& b = base.bodies[static_cast<size_t>(index[p])];
+        walls.push_back({index[p], QuaternionD::Inverse(b.q) * (e.point - b.com), e.point + e.normal * static_cast<double>(e.depth), e.normal});
+        std::printf("  contact of %s: depth %.4f normal.up %.2f v.n %.2f\n", Name(p).c_str(), e.depth, Vector3d::Dot(e.normal, v.upAxis), Vector3d::Dot(e.v1, e.normal));
+    }
     const Vector3d g = v.upAxis * -9.7649;  // the step-to-step change of vy in free fall in this probe's own output
     std::printf("SINGLE BODIES after step %d: %zu bodies, %zu joints, %zu wheels\n", gStep, base.bodies.size(), base.joints.size(), wheels.size());
     // one step of the single bodies: gravity, the wheels' native law against the real ground, the solver; returns the number of active stops
@@ -187,6 +201,11 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
             b.force = b.force + Vector3d(st.force);
             b.moment = b.moment + Vector3d::Cross(fp - b.com, Vector3d(st.force));
             if (st.limitActive) stops.push_back({w.body, Vector3d(st.limitDir).normalized() * -1.0, vp.PhysicsFromTransform(Vector3d(st.limitPoint)), st.limitError});
+        }
+        for (const Wall& w : walls) {
+            const Body& b = s.bodies[static_cast<size_t>(w.body)];
+            const Vector3d x = b.com + b.q * w.local;
+            stops.push_back({w.body, w.normal, x, Vector3d::Dot(w.surface - x, w.normal)});
         }
         if (rows) ClusterRows(vp, stops, g);
         s.Step(0.02, stops);
