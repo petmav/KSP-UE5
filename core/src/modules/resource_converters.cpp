@@ -63,6 +63,8 @@ void ResourceProcessingEnvironment::Reset() {
     overlay = OverlayGeneratorState{};
 }
 
+bool ResourceProcessingEnvironment::HasVessel(const Part* p) { return p != nullptr && p->vessel != nullptr && vesselOf; }
+
 const ProcessingVessel* ResourceProcessingEnvironment::VesselOf(const Part* p) {
     if (p == nullptr || p->vessel == nullptr || !vesselOf) return nullptr;
     return vesselOf(*p);

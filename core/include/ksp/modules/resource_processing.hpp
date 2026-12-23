@@ -130,7 +130,7 @@ struct ResourceProcessingEnvironment {
     static void Reset();
     static const ProcessingVessel* VesselOf(const Part* p);
     // `base.vessel != null`. No record is made: a vessel that is still loading has not all its values yet
-    static bool HasVessel(const Part* p) { return p != nullptr && p->vessel != nullptr && vesselOf; }
+    static bool HasVessel(const Part* p);
     // Each pass over the vessels' modules (a physics step, a frame) counts it up: a record is made once per vessel and pass
     static inline uint64_t messagePass = 1;
     // the record of a real Vessel (the host installs `vesselOf` with it)
