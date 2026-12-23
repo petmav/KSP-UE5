@@ -10065,4 +10065,7 @@ Test data (written for this gate, no game origin), sha256 with LF line ends:
 - `core/tests/data/wp49b/audio_map.json` `d5ad4d137ad67c9354848992f366951969c00ce95153fb514170ff2a8205a875`
 - `core/tests/data/wp49b/script.txt` `91e10fd03c309b7eac2f220eddaf6c7589fa21ef05cb76813e0d09983292074a`
 
-@@RUN@@
+Run (Windows MSVC, `core/build` deleted first, 2026-12-24, on `origin/main` `d1b91acd`): 88 of 88 ctest; `-rs=11` and `-rs=27`:
+1,241 cases / 1,774,427 assertions each, all pass; parity hash of `capi.flight_slice_twin` unchanged (`2c4ae66445a41c81`);
+`pr_review.py` 0 failing checks; `g++ -fsyntax-only` (WSL) over the new sources clean. No crash in these runs. The audio numbers
+are float comparisons against a script, not against the game: no ULP table.
