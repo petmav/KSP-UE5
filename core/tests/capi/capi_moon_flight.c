@@ -126,6 +126,104 @@ static void run(const flight_case* c, int phase, const char* file) {
            active()->part_count, active()->altitude, dist3(start, now), (double)snap()->frame.warp_rate);
 }
 
+/* ---- a powered descent ------------------------------------------------------------------------------------------------------- */
+
+#define SAS_STABILITY 0  /* VesselAutopilot.AutopilotMode */
+#define SAS_RETROGRADE 2
+#define SAS_RADIAL_OUT 6
+#define GROUP_GEAR 2     /* KSPActionGroup.Gear */
+
+static double radar(void) {
+    const kspcore_readouts_view* r = kspcore_view_readouts(sim);
+    CHECK(r != NULL && r->valid && r->altimeter_mode == 2);
+    return r->altitude_value;
+}
+
+/* the speed over the ground from two body-fixed positions a frame apart; `down` its part towards the centre */
+static double ground_speed(const double* before, const double* now, double* down) {
+    const double r0 = sqrt(before[0] * before[0] + before[1] * before[1] + before[2] * before[2]);
+    const double r1 = sqrt(now[0] * now[0] + now[1] * now[1] + now[2] * now[2]);
+    *down = (r0 - r1) / 0.02;
+    return dist3(before, now) / 0.02;
+}
+
+/* Flies the case down to the ground: free fall, a save and a resume on the way, then a burn against the motion over the ground whose speed
+ * goal is that of a constant 1.5 m/s^2 (the Mun: 1.63) down to 1 m/s at the legs. Phases 1 and 2: the fall before and after the save. */
+static void descend(const flight_case* c) {
+    const kspcore_flight_view* fv;
+    double before[3], now[3], h = 0.0, down = 0.0, speed = 0.0, throttle, hardest = 0.0;
+    uint32_t parts;
+    int i, mode = -1, burning = 0;
+    fly("case", -1);
+    parts = active()->part_count;
+    sample(c->name, 1, 0);
+    for (i = 1; i <= c->frames; ++i) {
+        frames(1);
+        if (i % c->every == 0) sample(c->name, 1, i);
+    }
+    save("falling");
+    fly("falling", -1);
+    sample(c->name, 2, 0);
+    for (i = 1; i <= c->frames; ++i) {
+        frames(1);
+        if (i % c->every == 0) sample(c->name, 2, i);
+    }
+    command(KSPCORE_CMD_ALTIMETER_MODE, 0, 0, 0.0, 0.0, NULL);
+    frames(1);
+    if (kspcore_view_readouts(sim)->altimeter_mode != 2) command(KSPCORE_CMD_ALTIMETER_MODE, 0, 0, 0.0, 0.0, NULL);
+    if (kspcore_view_readouts(sim)->speed_mode != KSPCORE_SPEED_SURFACE) command(KSPCORE_CMD_CYCLE_SPEED_MODE, 0, 0, 0.0, 0.0, NULL);
+    CHECK(kspcore_view_readouts(sim)->speed_mode == KSPCORE_SPEED_SURFACE);
+    command(KSPCORE_CMD_SAS_ENABLE, 1, 0, 0.0, 0.0, NULL);
+    command(KSPCORE_CMD_ACTION_GROUP, GROUP_GEAR, 0, 0.0, 0.0, NULL);
+    tap(KEY_SPACE);
+    body_fixed(active()->com, before);
+    for (i = 0; i < 20000; ++i) {
+        frames(1);
+        body_fixed(active()->com, now);
+        speed = ground_speed(before, now, &down);
+        memcpy(before, now, sizeof before);
+        h = radar();
+        if (active()->situation == 1) break;
+        {
+            const double goal = sqrt(2.0 * 1.5 * fmax(h - 12.0, 0.0)) + 1.0;
+            const int want = h > 60.0 && speed > 5.0 ? SAS_RETROGRADE : SAS_RADIAL_OUT;
+            fv = kspcore_view_flight(sim);
+            if (want != mode && fv != NULL && (fv->sas_usable & (1u << want)) != 0) {
+                command(KSPCORE_CMD_SAS_MODE, want, 0, 0.0, 0.0, NULL);
+                body_fixed(active()->com, before);
+                mode = want;
+                continue;
+            }
+            if (speed > goal) burning = 1;
+            throttle = burning ? 0.25 * (speed - goal) + 0.1 : 0.0;
+            if (h < 60.0 && down < 0.5) throttle = 0.0;
+            throttle = fmax(0.0, fmin(1.0, throttle));
+        }
+        command(KSPCORE_CMD_THROTTLE, 0, 0, throttle, 0.0, NULL);
+        body_fixed(active()->com, before);
+        if (i % 100 == 0) printf("  %5d radar %.1f speed %.2f down %.2f throttle %.2f sas %d stage %d\n", i, h, speed, down, throttle, mode, kspcore_view_staging(sim)->current_stage);
+        hardest = down;
+    }
+    printf("%-16s touched down after %d frames at %.2f m/s (%.2f m/s down before it), radar %.2f\n", c->name, i, speed, hardest, h);
+    CHECK(active()->situation == 1);
+    command(KSPCORE_CMD_THROTTLE, 0, 0, 0.0, 0.0, NULL);
+    frames(500);
+    CHECK(active()->part_count == parts && active()->situation == 1);
+    sample(c->name, 3, 0);
+    for (i = 1; i <= 3000; ++i) {
+        frames(1);
+        if (i % 50 == 0) sample(c->name, 3, i);
+    }
+    save("landed");
+    fly("landed", -1);
+    sample(c->name, 4, 0);
+    for (i = 1; i <= 3250; ++i) {
+        frames(1);
+        if (i % 50 == 0) sample(c->name, 4, i);
+    }
+    printf("%-16s stands: situation %d parts %u of %u altitude %.3f\n", c->name, active()->situation, active()->part_count, parts, active()->altitude);
+}
+
 int main(int argc, char** argv) {
     flight_case c;
     FILE* f;
@@ -148,9 +246,13 @@ int main(int argc, char** argv) {
     while (read_case(f, &c)) {
         if (argc > 8 && strncmp(c.name, argv[8], strlen(argv[8])) != 0) continue;
         write_case_save("quicksave", id, &c, "case");
-        run(&c, 1, "case");
-        save("again");
-        run(&c, 2, "again");
+        if (strcmp(c.kind, "descent") == 0) {
+            descend(&c);
+        } else {
+            run(&c, 1, "case");
+            save("again");
+            run(&c, 2, "again");
+        }
         ++n;
     }
     fclose(f);
