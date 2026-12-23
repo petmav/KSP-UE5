@@ -1154,3 +1154,39 @@ Nothing was compared with the running game.
 
 Runs (WP-UE-14d, main `15d0d4f4` merged, fresh core build): ctest 82 / 82; Unreal suite with renderer 51 / 51 (`Slice.HeadlessParity`,
 `Input.DeviceParity` included: hash `2c4ae66445a41c81`, unchanged). Pictures: `D:/Projects/KSP-shots/wpue14d/` (not in git).
+
+## Scene light: the game's ambient and sunlight (WP-UE-11e, branch `wpue11e`): NOT finished, off by default
+
+Core computes the scene's ambient light and the sun's fade as the game does (`core/include/kspcore/kspcore_light.h`, `core/STATUS.md`
+"WP-UE-11e"); the values the game keeps in its scene files come from `Tools/extract_scene_light.py` into `GameAssets/scene_light.json`.
+`UKspSceneLight` puts them on the materials (`MPC_Ksp`: `AmbientGamma`, `SunGamma`, `ScaledSunGamma`, `Up`), switches the engine's tone
+curve off and lets the post-process material `M_KspGammaLight` redo the game's sum, albedo * (ambient + light * N.L) as display values,
+for every lit surface.
+
+**State.** `ksp.Light 1` switches it on, the default is 0: the light the shell had before (white sun of 10 lux, ambient 0.1, the engine's
+tone curve). Without `scene_light.json` it is off too. Reasons for the default: `KspUe5.Light.Surfaces` failed in every run the branch
+made (cause not found; its last build was never run), and the branch is older than the part masters of WP-UE-10d.
+
+| run on the branch, 2026-12-23 | result |
+|---|---|
+| `KspUe5.Light.Flight` (values on the pad, at night, in orbit, on the map, on the Mun) | passed |
+| `KspUe5.Light.Surfaces` (grey planes against the game's sum, 2.5 of 255) | failed; the test prints what the light material sees (lines `DIAG`) |
+
+**What the merge with WP-UE-10d changed** (branch `uenext`; compiled, the shader code checked with the Windows shader compilers `fxc` and
+`dxc`, never drawn). `AmbientGamma.w` is the switch all materials read: 0 (light off) gives the formulas of the materials as they were,
+1 the game's sum.
+
+- Part masters: they make the game's sum themselves. With the light on they take the game's ambient and sunlight instead of 0.1 and white,
+  and work in the light's units (display value 1 = scene colour 1).
+- They mark themselves with an ambient occlusion of 254 / 255, and `M_KspGammaLight` leaves marked pixels alone, else the sum would be
+  made twice. Limit: where the sun's shadow keeps a part of the light, a part takes that part in linear light.
+- Ocean, scaled planets and scatter hold both formulas. The ocean stays in the early translucency pass (WP-UE-11e had moved it behind
+  `M_KspGammaLight`), so with the light on the water is corrected by the sea floor's colour: open.
+- Smoke is not lifted (`ksp.SmokeLift`) when the light is on: there is no tone curve to make up for.
+- Leaving the flight puts the collection's defaults back, so that the space center and the editor keep their own light.
+
+**Files.** `MPC_Ksp` and `M_KspGammaLight` are WP-UE-11e's; every other material is main's file, made before this merge. They look right
+with the light off. For `ksp.Light 1` run `Scripts\create_materials.ps1` first.
+
+Open: the failing test; the ocean with the light on; `ksp.Light.SkyGround` (more light from the sky than from the ground, a deviation,
+off at 0) and `Tools/ground_colour_check.py` (ground points of `KspUe5.Light.Flight` against the game's ground shader) have no recorded result.

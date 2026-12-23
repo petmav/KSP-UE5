@@ -21,6 +21,7 @@
 #include "KspPartWindowHost.h"
 #include "KspScatterView.h"
 #include "KspShell.h"
+#include "KspSceneLight.h"
 #include "KspSkyView.h"
 #include "KspSkyAssets.h"
 #include "KspSurfaceMaterials.h"
@@ -250,6 +251,11 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 		Sky->Clear();
 		Sky = nullptr;
 	}
+	if (SceneLight)
+	{
+		SceneLight->Clear();
+		SceneLight = nullptr;
+	}
 	if (Effects)
 	{
 		Effects->Reset();   // plumes and sounds of the old scene
@@ -328,6 +334,11 @@ void UKspSimSubsystem::StopSim()
 	{
 		Sky->Clear();
 		Sky = nullptr;
+	}
+	if (SceneLight)
+	{
+		SceneLight->Clear();
+		SceneLight = nullptr;
 	}
 	if (Effects)
 	{
@@ -1060,6 +1071,7 @@ void UKspSimSubsystem::UpdateEffects()
 	Frame.VesselCom = Active ? Active->Com : FVector::ZeroVector;
 	Frame.FrameChangeSerial = Sim->FrameState().FrameChangeSerial;
 	Frame.SunFactor = Sky ? Sky->SunFactor() : 1.0f;
+	Frame.bGameLight = SceneLight && SceneLight->Last().IsSet();
 	if (View.bValid)
 	{
 		Frame.Camera = FTransform(View.Rotation, Anchor.ToWorld(View.Position));
@@ -1110,6 +1122,13 @@ void UKspSimSubsystem::UpdateSky()
 	Frame.CameraPosition = Frame.bMap ? View.MapPosition : (View.bValid ? Anchor.ToWorld(View.Position) : FVector::ZeroVector);
 	Frame.VerticalFov = Frame.bMap ? double(AKspCamera::MapVerticalFov) : double(View.VerticalFov);
 	const FKspBodyState* Dominant = Frame.Bodies.FindByPredicate([](const FKspBodyState& B) { return (B.Flags & KspBodyFlag::Dominant) != 0; });
+	if (!SceneLight)
+	{
+		SceneLight = NewObject<UKspSceneLight>(this);
+		SceneLight->Init(GetWorld(), FKspGame::GetConfig().ExtractionRoot);
+	}
+	const FVector Up = Dominant ? (Frame.CameraPosition - Anchor.ToWorld(Dominant->Position)).GetSafeNormal() : FVector::UpVector;
+	Frame.Light = SceneLight->Update(*Sim, Frame.bMap ? FVector::UpVector : Up);
 	Sky->SetSurfaceHaze(bGroundHasTextures && Dominant && Dominant->Id == GroundMaterialBody);
 	Sky->Update(Frame);
 }

@@ -86,7 +86,7 @@ void UKspEffectsView::Submit(UWorld* World, const FKspEffectsFrame& Frame)
 	List->Sort(Frame.Camera.GetLocation());
 	List->OceanCentre = Frame.OceanCentre;
 	List->OceanRadius = Frame.OceanRadius;
-	SmokeSun = Frame.SunFactor;
+	SmokeSun = Frame.bGameLight ? 0.0f : Frame.SunFactor;
 	if (!Renderer && FApp::CanEverRender())
 	{
 		Renderer = FSceneViewExtensions::NewExtension<FKspFxViewExtension>(World);

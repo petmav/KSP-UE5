@@ -128,6 +128,8 @@ struct FKspEffectsFrame
 	double OceanRadius = 0.0;
 	/** 1: the craft is in the sun, 0: in the planet's shadow (UKspSkyView::SunFactor). */
 	float SunFactor = 1.0f;
+	/** The scene shows the game's own light without a tone curve (UKspSceneLight, ksp.Light 1): the smoke needs no lift. */
+	bool bGameLight = false;
 };
 
 /** Milliseconds of the last frame and in total: the older effects' simulation, building their billboards (WP-UE-16d), and the plumes of WP-UE-16b. */
