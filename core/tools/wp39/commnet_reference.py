@@ -1107,6 +1107,8 @@ def section_transmit(ants):
 
 
 def main():
+    if np is None:
+        sys.exit("commnet_reference.py: generating the reference needs numpy")
     ants = antennas_from_cfgs()
     out = {
         "provenance": {"cfgs": "core/testdata/GameData-mirror/GameData (ModuleDataTransmitter / ModuleKerbNetAccess)",
