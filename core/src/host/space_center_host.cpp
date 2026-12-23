@@ -11,6 +11,9 @@
 #include "ksp/modules/scenario_runner.hpp"
 #include "ksp/save/crew.hpp"
 #include "ksp/save/game.hpp"
+#include "ksp/save/game_persistence.hpp"
+#include "ksp/save/proto_vessel.hpp"
+#include "ksp/space_center/high_logic.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/science/science.hpp"
 #include "ksp/space_center/space_center_building.hpp"
@@ -51,6 +54,9 @@ void SpaceCenterHost::Start(Game& game, CoroutineScheduler& scheduler, const std
     // What Game.Load does for the modules (Game.cs:560): the scene's ScenarioRunner takes the game's scenario modules (the flight
     // state's vessels are not made: the screens read the ProtoVessels)
     ScenarioRunner::SetProtoModules(game.scenarios);
+    // the flight scene's Vessel objects are gone: its ProtoVessels must not point at them
+    if (game.flightState)
+        for (const std::shared_ptr<ProtoVessel>& pv : game.flightState->protoVessels) pv->vesselRef = nullptr;
     // the flight state of a save made here is the one the game holds (KSP has its vessels in FlightGlobals, this scene does not:
     // Game.Updated would write an empty one, Game.cs:424)
     SaveEnvironment::Current().captureFlightState = [&game] { return game.flightState; };
@@ -64,6 +70,9 @@ void SpaceCenterHost::Advance(double dt) {
     if (!Active() || Planetarium::fetch == nullptr) return;
     Planetarium::fetch->time += dt;
     if (impl_->game->flightState) impl_->game->flightState->universalTime = Planetarium::fetch->time;
+    // VesselRetrieval.cs:67: the recovered vessels are gone from the save
+    if (impl_->career.RecoveryFrame())
+        GamePersistence::SaveGame(impl_->game->Updated(), "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
 }
 
 void SpaceCenterHost::Sync() {

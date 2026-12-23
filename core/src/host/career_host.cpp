@@ -1,6 +1,7 @@
 // WP-46b: see career_host.hpp.
 #include "career_host.hpp"
 
+#include <algorithm>
 #include <map>
 #include <stdexcept>
 
@@ -9,6 +10,7 @@
 #include "ksp/space_center/high_logic.hpp"
 #include "ksp/space_center/space_center.hpp"
 #include "ksp/space_center/pqs_city.hpp"
+#include "ksp/save/proto_vessel.hpp"
 #include "ksp/ui/space_center_screens.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/career/career.hpp"
@@ -67,6 +69,8 @@ struct Facility {
 
 struct CareerHost::Impl {
     ConfigNode::NodePtr prefab, sites;
+    std::vector<std::string> toRecover;  // VesselRetrieval.cs:11 IDsOfVesselsToRecover
+    int recoveryFrames = 0;
     bool active = false;
     bool started = false;
     std::shared_ptr<Game> game;  // HighLogic.CurrentGame of the scene (held: a quickload replaces it before the scene ends)
@@ -319,6 +323,31 @@ void CareerHost::Update() {
 }
 
 void CareerHost::Sync() { impl_->Sync(); }
+
+void CareerHost::RequestRecovery(const std::string& vesselGuid) {
+    impl_->toRecover.push_back(vesselGuid);
+    impl_->recoveryFrames = 0;
+}
+
+// VesselRetrieval.cs:31 / :58 / :88. This scene has no Vessel objects: the event's ProtoVessel is the flight state's own (:90), and
+// leaving its list is what destroying the vessel does to the next save.
+bool CareerHost::RecoveryFrame() {
+    Impl& m = *impl_;
+    if (!m.started || m.toRecover.empty() || !m.game || !m.game->flightState) return false;
+    if (++m.recoveryFrames <= 8) return false;  // VesselRetrieval.cs:9 KSCFrameDelay
+    std::vector<std::shared_ptr<ProtoVessel>>& protos = m.game->flightState->protoVessels;
+    for (const std::string& id : m.toRecover) {
+        const auto it = std::find_if(protos.begin(), protos.end(), [&id](const auto& pv) { return pv->vesselID.ToString() == id; });
+        if (it == protos.end()) continue;
+        const std::shared_ptr<ProtoVessel> pv = *it;  // held over the event
+        GE::onVesselRecovered.Fire(pv.get(), false);
+        const auto again = std::find(protos.begin(), protos.end(), pv);
+        if (again != protos.end()) protos.erase(again);
+    }
+    m.toRecover.clear();
+    m.Sync();
+    return true;
+}
 
 void CareerHost::End() {
     Impl& m = *impl_;

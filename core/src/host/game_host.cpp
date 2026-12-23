@@ -513,6 +513,7 @@ struct GameHost::Impl : MissionHostScene {
     void PostEvent(int kind, int a = 0, int b = 0, int id = 0, const char* text = nullptr, const double* d = nullptr, int nd = 0);
     CelestialBody& Kerbin() { return *sys->GetBodyByName("Kerbin"); }
     void StartScene(GameScenes scene);
+    void LeaveForSpaceCenter(bool recover);  // WP-46b
     void StartTrackingStation();
     void EndScene();
     void BuildSnapshot();
@@ -1887,6 +1888,20 @@ void GameHost::Impl::StartTrackingStation() {
     tracking = std::make_unique<TrackingStationHost>(std::move(d));
 }
 
+// PauseMenu "Space Center" (PauseMenu.cs:265-268, :717) and, with `recover`, the altimeter's recovery button
+// (AltimeterSliderButtons.cs:188-190, VesselRetrieval.cs:51-55): both save the flight before they leave it
+void GameHost::Impl::LeaveForSpaceCenter(bool recover) {
+    Game* g = HighLogic::CurrentGame();
+    Vessel* v = FlightGlobals::ActiveVessel;
+    if (g == nullptr || v == nullptr || !g->Parameters->Flight.CanLeaveToSpaceCenter) return;
+    if (recover && !v->IsRecoverable()) return;  // Vessel.cs:679
+    if (FlightGlobals::ClearToSave() != ClearToSaveStatus::CLEAR) return;
+    if (recover) career.RequestRecovery(v->id.ToString());
+    SaveEnvironment::Current().persistentIds.ClearpersistentIdDictionaries();  // PauseMenu.cs:720
+    GamePersistence::SaveGame(g->Updated(), "persistent", saveFolder, SaveMode::OVERWRITE);
+    HighLogic::LoadScene(GameScenes::SPACECENTER);
+}
+
 void GameHost::Impl::EndScene() {
     sceneRunning = false;
     if (missions) missions->OnSceneEnd();
@@ -1943,6 +1958,10 @@ void GameHost::Impl::ApplyCommands() {
                 break;
             case KSPCORE_CMD_REVERT_TO_LAUNCH:
                 if (flight) FlightDriver::RevertToLaunch();
+                break;
+            case KSPCORE_CMD_RECOVER_VESSEL:
+            case KSPCORE_CMD_EXIT_TO_SPACE_CENTER:
+                if (flight) LeaveForSpaceCenter(c.kind == KSPCORE_CMD_RECOVER_VESSEL);
                 break;
             case KSPCORE_CMD_LOAD_SCENE:
                 HighLogic::LoadScene(static_cast<GameScenes>(c.i0));

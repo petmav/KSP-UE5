@@ -18,6 +18,7 @@
 #include "ksp/save/proto_vessel.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/util/misc_util.hpp"
+#include "ksp/vessel/vessel_types.hpp"
 #include "save_util.hpp"
 
 namespace ksp {
@@ -628,12 +629,16 @@ std::string ProtoCrewMember::GetKerbalEVAPartName() {
     }
 }
 
-// ProtoCrewMember.cs:1205 (GameEvents.onCrewKilled needs an EventReport and KerbalRef.die() the flight scene: not
-// fired / not called here)
+// ProtoCrewMember.cs:1205 (KerbalRef.die(), :1213, is the flight scene's IVA kerbal: not ported)
 void ProtoCrewMember::Die() {
     flightLog.AddEntryUnique(FlightLog::EntryType::Die);
     ArchiveFlightLog();
     set_rosterStatus(RosterStatus::Dead);
+    {
+        // ProtoCrewMember.cs:1210: Reputation takes the loss, the contracts and the flight log hear of it
+        EventReport report(FlightEvents::CREW_KILLED, nullptr, name_.value_or(std::string()));
+        events::GameEvents::onCrewKilled.Fire(&report);
+    }
     if (type() == KerbalType::Tourist) {
         Game* g = SaveEnvironment::Current().currentGame;
         if (g == nullptr || !g->CrewRoster) throw NullReferenceException("ProtoCrewMember.Die: no current game roster");

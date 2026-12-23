@@ -33,6 +33,10 @@ public:
     void Update();
     // the game's scenarios = what the live modules would save
     void Sync();
+    // VesselRetrieval (VesselRetrieval.cs): a vessel to recover once the space center is loaded; kept over the scene change
+    void RequestRecovery(const std::string& vesselGuid);
+    // frames of the space center scene: after KSCFrameDelay of them the requested vessels are recovered. True on the frame that did.
+    bool RecoveryFrame();
     // Sync, then what Prepare and Start made is undone
     void End();
     bool Active() const;
