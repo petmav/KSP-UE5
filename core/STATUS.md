@@ -10061,9 +10061,10 @@ time and goes into the work folder only. With the game's own pod, two commands:
 
 The first run on extracted data (by the main session, before these changes) stopped at the hatch pick, twice. Cause: the set-up and the aim, not the pick.
 Run (a) gave the extraction folder as `reduced_model_dir` too; it has no model list, the mirror's `.mu` files are empty, so the pod had no
-collider at all. Run (b) had the real pod, but the test aims at the stand-in's hatch, 4.6 m beside the pod's axis. `eva_real.py` keeps the two folders
-apart, sends rays at the pod from all around, and prints the pod's nodes with the tags Airlock / Ladder or layer 21. The aimed check stays in
-`capi.eva`. The path a real `.mu` takes (model rig, tags, layers, trigger flags) is covered with a stand-in `.mu` in a copy of the mirror.
+collider at all (reproduced here: same line, same failure). Run (b) had the real pod, but the test aims at the stand-in's hatch, 4.6 m beside the pod's axis. `eva_real.py` keeps the two folders
+apart, sends rays at the pod from all around (the stand-in with its hatch on another side fails the aimed check in the same way and is found by the scan), and prints the pod's nodes with the tags Airlock / Ladder or layer 21. The aimed check stays in
+`capi.eva`. The path a real `.mu` takes (model rig, tags, layers, trigger flags) is covered with a stand-in `.mu` in a copy of the mirror. **What this does not show**: that the hatch of the game's own pod is found; if a tag or layer were
+read wrong there, the printed node list would say so.
 
 Faults of this package that the real prefab showed, now fixed (none could be seen with the first stand-ins):
 
@@ -10092,7 +10093,7 @@ A clip whose first key is not at 0 is a note now, not a missing value: `Animatio
 | `capi.eva`, pad (Kerbal X) | `tools/wp32b/reference.py` (part config, Physics.cfg, C# formulas; no kspcore) and the saves the test writes | the ship loses 0.0940001 t (0.094); ladder 0.4049 / 0.7951 m/s up / down (0.4049 / 0.7951); commanded walk 0.8, run 2.2 m/s exact; after friction 0.5853 (0.5854) and 1.9850 (1.9854); turn 4.000 rad/s (4); take-off 2.9964 m/s (2.9964), height 0.4900 m (0.4905); the EVA report lands in the pod's ModuleScienceContainer; crew, mass and jetpack back in the pod; a 23 m fall ends in "Ragdoll", then the kerbal stands up |
 | water | the same | swims 0.768 m/s (0.768) |
 | crash | the same | 90.9 m/s onto the ground, tolerance 50: vessel gone, "Missing" in the roster |
-| orbit | the same | hangs still on the turning ship (0.24 mm in 2 s); one second of thrust gives 2.752 m/s (2.757, tolerance 0.01), propellant = 0.025 units/s x command to 1e-6; flies 7 m away, comes back by key presses, grabs, boards; every call of the header is used once (hatch pick by a ray, a hatch that is not there refused with #autoLOC_111934, boarding by call, the clip list) |
+| orbit | the same | hangs still on the turning ship (0.24 mm in 2 s); the velocity change of one second of thrust is within 0.0046 m/s (tolerance 0.01) of the sum of command x thrust / mass x dt in the kerbal's axes of each tick (it turns meanwhile), propellant = 0.025 units/s x command to 1e-6; flies 7 m away, comes back by key presses, grabs, boards; every call of the header is used once (hatch pick by a ray, a hatch that is not there refused with #autoLOC_111934, boarding by call, the clip list) |
 | `capi.eva_pod` | the same and `reference.py`'s values from the stand-in prefab | @POD@ |
 | `capi.eva_real` | the same, from the extracted prefab | @REAL@ |
 | `unit` WP-32b | hand geometry (`tests/test_eva_host.cpp`) | 5 cases, @UNIT@ assertions |
@@ -10153,7 +10154,7 @@ with the expansions, which the GameData mirror does not have.
 |---|---|---|
 | `eva/kerbals.json` | made up, no game data | `1c8f2908f714c214449a6acccd4508a7e5110c8911d65020f917c908be4ce41f` |
 | `pod.mu` | made up: a box, a hatch and a 24 m ladder in place of Mk1-3.mu | `3448a0686ba06af367f1a9f40b16fc539da328332ef8ff49605406c277ba9383` |
-| `short_pod.mu` | made up: the hatch at the pod's side and a 1 m ladder there | `9288aba1f633f6ab2d0f187f195d7b3c82d37b03a3fdf85b12f56aee58bf640c` |
+| `short_pod.mu` | made up: the hatch on another side (local +z) and at another height, a 1 m ladder there | `a2090b49547b621f83065562d1ef24770919b56154a239ec6f6a8189b2d098ca` |
 | `mucollider_reference.json` | `tests/data/mucollider_reference.json` and that pod | `b567877b9ef5c4fcc0b0c40988e438b31d93e06c604fd68b556c55bed50ba417` |
 | `eva_reference.h` | `reference.py` from `testdata/GameData-mirror` (kerbalEVA.cfg, Parachute.cfg, Jetpack.cfg, ResourcesGeneric.cfg, Physics.cfg) | `1ee8a27cbb15887f41ed9579f1be92612b1ae2da68fe583f4f89547afa79b2f0` |
 
