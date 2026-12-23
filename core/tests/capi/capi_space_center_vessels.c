@@ -389,7 +389,7 @@ static void write_orbit(FILE* f, const char* what, const kspcore_confignode* v) 
     int i;
     fprintf(f, "%s", what);
     for (i = 0; i < 8; ++i) fprintf(f, "\t%s", text_of(o, names[i]));
-    fprintf(f, "\n");
+    fprintf(f, "\t%s\t%s\n", text_of(v, "lat"), text_of(v, "lon"));
 }
 
 static void vessels(void) {
@@ -446,6 +446,7 @@ static void vessels(void) {
     write_orbit(f, "before", vessel_node(base, (int32_t)copies[LEAVER].id, NULL));
     write_orbit(f, "after", v);
     write_orbit(f, "faller", vessel_node(base, (int32_t)copies[FALLER].id, NULL));
+    write_orbit(f, "pad", vessel_node(base, (int32_t)pad_id, NULL));
     fclose(f);
     kspcore_confignode_release(now);
     kspcore_confignode_release(base);
