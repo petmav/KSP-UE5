@@ -232,9 +232,9 @@ static void break_save(const char* path) {
         const char* module;
         const char* from;
         const char* to;
-    } edits[2] = {{"name = ModuleWheelDamage", "isDamaged = False", "isDamaged = True"}, {"name = ModuleParachute", "persistentState = STOWED", "persistentState = CUT"}};
+    } edits[3] = {{"AdvancedParams", "EnableKerbalExperience = False", "EnableKerbalExperience = True"}, {"name = ModuleWheelDamage", "isDamaged = False", "isDamaged = True"}, {"name = ModuleParachute", "persistentState = STOWED", "persistentState = CUT"}};
     int e;
-    for (e = 0; e < 2; ++e) {
+    for (e = 0; e < 3; ++e) {
         size_t size;
         char* text = slurp(path, &size);
         char* at = strstr(text, edits[e].module);

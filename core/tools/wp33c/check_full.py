@@ -106,8 +106,8 @@ def expected_repairs(engineer):
     slots("kits-taken", ("evaChute", 1), ("evaRepairKit", 2))
     if engineer:
         attempt("leg-with-kits", 0, 0, 0)
-        # ModuleWheelDamage: mass / PART_REPAIR_MASS_PER_KIT (0.05) kits, at least 1: one for a landing leg of 0.05 t
-        slots("kits-used", ("evaChute", 1), ("evaRepairKit", 1))
+        # ModuleWheelDamage.cs:139: mass / PART_REPAIR_MASS_PER_KIT (0.05) kits, at least 1: two for Kerbal X's leg of 0.1 t, both of them
+        slots("kits-used", ("evaChute", 1), ("-", 0))
     else:
         attempt("leg-with-kits", 1, 1, 1)
         slots("kits-used", ("evaChute", 1), ("evaRepairKit", 2))
