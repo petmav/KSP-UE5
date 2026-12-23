@@ -191,6 +191,29 @@ void SingleBodies(VesselPhysicsHost& host, VesselPhysics& vp, Vessel& v, const f
         if (rows) ClusterRows(vp, stops, g);
         s.Step(0.02, stops);
     };
+    // WPFIX18_DUMP=<file>: bodies, forces of the last step, joints and the loads kspcore gave them (for loads_statics.py; keep it out of the repository)
+    if (const char* dump = std::getenv("WPFIX18_DUMP")) {
+        if (std::FILE* f = std::fopen(dump, "w")) {
+            const Vector3d gs = v.upAxis * -9.7649;
+            std::fprintf(f, "G %.17g %.17g %.17g\n", gs.x, gs.y, gs.z);
+            for (size_t i = 0; i < base.bodies.size(); ++i) {
+                const Body& b = base.bodies[i];
+                const size_t pi = static_cast<size_t>(vp.PartIndex(*owner[i]));
+                const Vector3d F = vp.StepExternalForces()[pi], M = vp.StepExternalMoments()[pi];
+                std::fprintf(f, "B %zu %s %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g\n", i, Name(owner[i]).c_str(), b.mass, b.com.x, b.com.y, b.com.z, F.x, F.y, F.z, M.x,
+                             M.y, M.z);
+            }
+            for (size_t k = 0; k < base.joints.size(); ++k) {
+                const Joint& J = base.joints[k];
+                const PartJointSpec& js = vp.Joints()[J.source];
+                const Vector3d x = base.bodies[J.a].com + base.bodies[J.a].q * J.la;
+                const auto& L = vp.JointLoads()[J.source];
+                std::fprintf(f, "J %zu %s %d %d %.17g %.17g %.17g %.17g %.9g %.9g %.9g %.9g\n", J.source, js.kind == JointKind::Attach ? "attach" : "strut", J.a, J.b, x.x, x.y, x.z,
+                             J.stiffness, js.breakForce, js.breakTorque, L.maxForce, L.maxTorque);
+            }
+            std::fclose(f);
+        }
+    }
     // WPFIX18_LONG=<steps>: a vessel at rest: every attach joint's load averaged over the last 50 steps, beside the graph solve's of this step
     if (const char* longRun = std::getenv("WPFIX18_LONG")) {
         const char* dampText = std::getenv("WPFIX18_DAMP");
