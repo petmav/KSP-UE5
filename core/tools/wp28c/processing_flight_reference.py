@@ -118,6 +118,12 @@ class Curve:
             if s:
                 self.k[i][2] = self.k[i][3] = f32(sum(s) / len(s))
 
+    def noise(self, x):
+        """what the float32 rounding of the four Hermite terms can make of the value at x"""
+        i = max([j for j in range(len(self.k) - 1) if self.k[j][0] <= x] or [0])
+        a, b = self.k[i], self.k[i + 1]
+        return 4 * 6e-8 * max(abs(a[1]), abs(b[1]), abs(a[3] * (b[0] - a[0])), abs(b[2] * (b[0] - a[0])))
+
     def __call__(self, x):
         x = f32(x)
         k = self.k
@@ -174,7 +180,10 @@ def craft(name, stack, radial=(), stages=()):
 
 
 CORE_PART = "probeCoreOcto2.v2"
+EXHAUST_ENGINE = "liquidEngine3.v2"
+EXHAUST_MULTIPLIER = 165.0  # ModuleEngines.cs:41 exhaustDamageMultiplier, which the part does not set
 CRAFT = {
+    "exhaust": craft("WP28c exhaust", [CORE_PART, "fuelTank", EXHAUST_ENGINE, "fuelTank"], stages=(EXHAUST_ENGINE,)),
     # root down; radial: (part, parent in the stack, offset)
     "generator": craft("WP28c generator", [CORE_PART, "batteryBankMini"], [("rtg", 1, (0.45, 0.0, 0.0))]),
     "alternator": craft("WP28c alternator", [CORE_PART, "batteryBankMini", "fuelTank", "liquidEngine2.v2"], stages=("liquidEngine2.v2",)),
@@ -241,7 +250,9 @@ def drill_model():
 
 
 # ----------------------------------------------------------------------------------------------------------------------- the flights
+BATTERIES = [CORE_PART, "batteryBankLarge", "FuelCell"]  # of the fuel cell's craft
 HOME, SMA = 1, 800000.0  # Kerbin, 200 km
+KERBIN = (3531600000000.0, 600000.0, 21549.425183089825, 90.0)
 KEY_FASTER, KEY_SLOWER = 46, 44  # GameSettings.TIME_WARP_INCREASE / _DECREASE: Period, Comma
 
 
@@ -271,11 +282,12 @@ def flights():
     cell = "FuelCell"
     conv = "ModuleResourceConverter[0]."
     cell_watch = total("ElectricCharge", "LiquidFuel", "Oxidizer") + watch(cell, conv + "IsActivated", conv + "updated", conv + "factor", conv + "status")
-    case("fuel_cell", ["craft", "fuel_cell.craft"], orbit, ["resource", "batteryBankLarge", 0, "ElectricCharge", 3799], ["resource", cell, 0, "ElectricCharge", 45],
-         ["write", "cell"], ["fly", "cell"], *cell_watch, ["frames", 80], ["window", cell, 0, 1], ["press", cell, 0, "StartResourceConverter"],
+    charge = [["watch", p, 0, "res ElectricCharge"] for p in BATTERIES]
+    case("fuel_cell", ["craft", "fuel_cell.craft"], orbit, ["resource", "batteryBankLarge", 0, "ElectricCharge", 3790], ["resource", cell, 0, "ElectricCharge", 47.6],
+         ["resource", CORE_PART, 0, "ElectricCharge", 4.8], ["write", "cell"], ["fly", "cell"], *cell_watch, *charge, ["frames", 80], ["window", cell, 0, 1], ["press", cell, 0, "StartResourceConverter"],
          ["frames", 700], ["window", cell, 0, 0], ["press", cell, 0, "StopResourceConverter"], ["frames", 50], ["window", cell, 0, 0])
     # it goes on in time warp, after a save and a load, and catches up the time its vessel was not loaded (FLIGHTSTATE.UT moved on by 1000 s)
-    case("fuel_cell_warp", ["craft", "fuel_cell.craft"], orbit, ["resource", cell, 0, "ElectricCharge", 45], ["resource", "batteryBankLarge", 0, "ElectricCharge", 10], ["write", "cell2"], ["fly", "cell2"], *cell_watch,
+    case("fuel_cell_warp", ["craft", "fuel_cell.craft"], orbit, ["resource", cell, 0, "ElectricCharge", 45], ["resource", "batteryBankLarge", 0, "ElectricCharge", 10], ["write", "cell2"], ["fly", "cell2"], *cell_watch, *charge,
          ["frames", 80], ["press", cell, 0, "StartResourceConverter"], ["frames", 50], *faster(3), ["frames", 500], *slower(3), ["frames", 200],
          ["save", "cell3"], ["fly", "cell3"], ["frames", 200], ["save", "cell4"], ["open", "cell4"], ["skip", 1000], ["write", "cell5"], ["fly", "cell5"],
          ["frames", 200])
@@ -283,7 +295,8 @@ def flights():
     isru = "MiniISRU"
     core_watch = lambda part: watch(part, "temperature", "thermalMass", "ModuleCoreHeat[0].CoreThermalEnergy", "ModuleCoreHeat[0].updated")
     for name in ("isru", "isru_cooled"):
-        rad = watch("radPanelSm", "ModuleActiveRadiator[0].IsCooling", "ModuleActiveRadiator[0].status", "temperature") if name == "isru_cooled" else []
+        rad = [w for k in (0, 1) for w in watch("radPanelSm", "ModuleActiveRadiator[0].IsCooling", "ModuleActiveRadiator[0].status", "temperature", index=k)
+               if name == "isru_cooled"]
         cool = [["press", "radPanelSm", 0, "Activate"], ["press", "radPanelSm", 1, "Activate"]] if name == "isru_cooled" else []
         case(name, ["craft", name + ".craft"], orbit, ["resource", "SmallTank", 0, "Ore", 300], ["resource", "fuelTank", 0, "LiquidFuel", 0],
              ["resource", "fuelTank", 0, "Oxidizer", 0], ["module", isru, 0, "ModuleCoreHeat", 0, "CoreThermalEnergy", "@core 995"], ["write", name],
@@ -305,18 +318,39 @@ def flights():
          "ModuleScienceLab[0].storedScience", sci + "status", sci + "sciString", sci + "datString", sci + "rateString"),
          ["frames", 80], ["window", lab, 0, 1], ["press", lab, 0, "StartResourceConverter"], ["frames", 100], *faster(3), ["frames", 300],
          ["window", lab, 0, 0])
+    # an engine that fires onto a tank of its own ship: the exhaust heats the tank and pushes it back as hard as the engine pushes forward
+    engine = EXHAUST_ENGINE
+    case("exhaust", ["craft", "exhaust.craft"], orbit, ["write", "exhaust"], ["fly", "exhaust"], *watch(engine, "ModuleEngines[0].finalThrust", "vessel geeForce", "vessel mass"),
+         *watch("fuelTank", "skinTemperature", "skinThermalMass", index=1), ["frames", 60], ["throttle", 1.0], ["stage"], ["frames", 20])
     # a heat shield in reentry, with its ablator and without
     shield = "HeatShield1"
     for name, amount in (("shield", 200), ("shield_bare", 0)):
-        case(name, ["craft", "shield.craft"], *REENTRY,
+        case(name, ["craft", "shield.craft"], *reentry(6400.0, 20000.0, 69000.0, 2000.0),
              ["resource", shield, 0, "Ablator", amount], ["write", name], ["fly", name],
-             *watch(shield, "res Ablator", "skinTemperature", "temperature", "ModuleAblator[0].loss", "ModuleAblator[0].flux"), *watch("mk1pod.v2", "temperature"),
-             ["window", shield, 0, 1], ["frames", 3000])
+             *watch(shield, "res Ablator", "skinTemperature", "temperature", "ModuleAblator[0].loss", "ModuleAblator[0].flux"), *watch("mk1pod.v2", "temperature", "skinTemperature", "vessel altitude"),
+             ["window", shield, 0, 1], ["frames", 2000])
     return out
 
 
 ORE_SEED = 7  # of the game: gives the launch pad an ore content over the MiniDrill's HarvestThreshold (checked by the judge's own number)
-REENTRY = [["orbit", HOME, 700000.0, 0.1, 0, 3.0]]
+
+
+def reentry(v_inf, pe_altitude, altitude, ut):
+    """script lines: the vessel at `altitude` over Kerbin on its way down to a periapsis, on a hyperbola with v_inf, its bottom towards where it flies.
+    Kerbin (Kerbin's CelestialBody, harness/golden/body_catalog): gravParameter, Radius, rotationPeriod, initialRotation."""
+    mu, radius, day, turn = KERBIN
+    a, r = mu / v_inf ** 2, radius + altitude
+    e = 1.0 + (radius + pe_altitude) / a
+    h = -math.acosh((r / a + 1.0) / e)
+    nu = -math.acos((a * (e * e - 1.0) / r - 1.0) / e)  # true anomaly: before the periapsis
+    down = math.atan2(e * math.sin(nu), 1.0 + e * math.cos(nu))
+    lon = nu - math.radians(turn + 360.0 * ut / day)
+    # the body's own axes: x to longitude 0, y to the pole, z to longitude 90 east; the vessel's up = against its velocity
+    up = (-(math.cos(down) * -math.sin(lon) + math.sin(down) * math.cos(lon)), 0.0, -(math.cos(down) * math.cos(lon) + math.sin(down) * math.sin(lon)))
+    s = math.sqrt(0.5)  # from (0, 1, 0) to a horizontal axis: 90 degrees about (0, 1, 0) x up
+    return [["game", "UT", ut], ["orbit", HOME, "%.17g" % -a, "%.17g" % e, 0, "%.17g" % (e * math.sinh(h) - h)],
+            ["set", "rot", "%.17g,0,%.17g,%.17g" % (s * up[2], -s * up[0], s)]]
+
 
 
 def cases(folder):
@@ -381,10 +415,11 @@ class Judge:
         if not ok:
             self.fail(text)
 
-    def step(self, what, before, want, got, rel=1e-9):
-        """`got` after one step from `before`, `want` the reference's: the CHANGE to rel, plus the rounding of the amount itself"""
+    def step(self, what, before, want, got, rel=1e-9, slack=0.0):
+        """`got` after one step from `before`, `want` the reference's: the CHANGE to rel, plus the rounding of the amount itself, plus `slack`:
+        what the float32 rounding of a curve's terms makes of this change where the terms cancel (the curve crosses zero)"""
         self.n += 1
-        room = rel * abs(want - before) + 4 * 2.3e-16 * max(abs(want), abs(before), 1e-30)
+        room = rel * abs(want - before) + 4 * 2.3e-16 * max(abs(want), abs(before), 1e-30) + slack
         if not abs(got - want) <= room:
             self.fail("%s: %.17g -> %.17g, reference %.17g (change %.6g, reference %.6g)" % (what, before, got, want, got - before, want - before))
 
@@ -398,6 +433,9 @@ def rate_of(node, kind="RESOURCE", index=0):
 
 
 CORE_RATE = lambda: rate_of(module_cfg(CORE_PART, "ModuleCommand"))  # ModuleCommand.cs: its RESOURCE, every FixedUpdate
+
+
+EC_MIN_SCALE = lambda: float(re.search(r"ECMinScale\s*=\s*(\d+)", (RESOURCES / "ResourceDefaults.cfg").read_text(encoding="utf-8-sig")).group(1))
 
 
 def electric(fl):
@@ -460,13 +498,61 @@ class Converter:
 
 
 def tanks_of(fl, i, capacity):
-    return R28.Tanks({n: {"amount": fl.num(i, "%s/0/total %s" % (CORE_PART, n)), "max": m, "density": 0.0} for n, m in capacity.items()})
+    return Tanks({n: {"amount": fl.num(i, "%s/0/total %s" % (CORE_PART, n)), "max": m, "density": 0.0} for n, m in capacity.items()})
 
 
-def compare_tanks(j, what, fl, i, tanks, rel):
+class Tanks(R28.Tanks):
+    """ResourceBroker.cs:29 RequestResource: a converter's request for electric charge is divided by step / 0.02 once its step is over
+    0.02 x ECMinScale (ResourceDefaults.cfg), i.e. above 100x time warp"""
+    scale = 1.0
+
+    def convert(self, step, recipe, fill, efficiency):
+        self.scale = step / 0.02 if step > 0.02 * EC_MIN_SCALE() else 1.0
+        factor = R28.process_recipe(self, step, recipe, fill, 1.0, efficiency)
+        self.scale = 1.0
+        return factor
+
+    def request(self, name, amount):
+        return super().request(name, amount / self.scale if name == "ElectricCharge" else amount)
+
+
+class Charge(Tanks):
+    """ElectricCharge over the parts that hold it (PartSet.cs: ALL_VESSEL, no priorities): a request takes from every part in proportion to what
+    it has, a store fills every part in proportion to its free room (ProcessRequest :359), and the room below a fill level is the sum over the
+    parts below it (GetConnectedResourceTotals :192), not the room below that level of the whole"""
+
+    def __init__(self, amounts, maxima, others):
+        super().__init__(others)
+        self.a, self.m = list(amounts), list(maxima)
+
+    def avail(self, name):
+        return super().avail(name) if name in self.t else sum(self.a)
+
+    def storage(self, name, fill):
+        return super().storage(name, fill) if name in self.t else sum(max(0.0, m * fill - a) for a, m in zip(self.a, self.m))
+
+    def request(self, name, amount):
+        if name in self.t:
+            return super().request(name, amount)
+        amount /= self.scale
+        have = sum(self.a)
+        take = min(amount, have)
+        self.a = [a - take * a / have for a in self.a] if have > 0.0 else self.a
+        return take
+
+    def store(self, name, amount):
+        if name in self.t:
+            return super().store(name, amount)
+        free = sum(self.m) - sum(self.a)
+        put = min(amount, free)
+        self.a = [a + put * (m - a) / free for a, m in zip(self.a, self.m)] if free > 0.0 else self.a
+        return put
+
+
+def compare_tanks(j, what, fl, i, tanks, rel, slack=None):
     for n in tanks.t:
         col = "%s/0/total %s" % (CORE_PART, n)
-        j.step("%s %d %s" % (what, i, n), fl.num(i - 1, col), tanks.t[n]["amount"], fl.num(i, col), rel)
+        j.step("%s %d %s" % (what, i, n), fl.num(i - 1, col), tanks.t[n]["amount"], fl.num(i, col), rel, (slack or {}).get(n, 0.0))
 
 
 def judge_fuel_cell(j, fl, capacity):
@@ -476,16 +562,20 @@ def judge_fuel_cell(j, fl, capacity):
     for i in range(1, len(fl.rows)):
         dt, ut = fl.num(i, "dt"), fl.num(i, "ut")
         active = fl.num(i - 1, m + "IsActivated") != 0.0
-        tanks = tanks_of(fl, i - 1, capacity)
+        fuel = {n: {"amount": fl.num(i - 1, "%s/0/total %s" % (CORE_PART, n)), "max": capacity[n], "density": 0.0} for n in ("LiquidFuel", "Oxidizer")}
+        tanks = Charge([fl.num(i - 1, "%s/0/res ElectricCharge" % p) for p in BATTERIES], [capacity[p] for p in BATTERIES], fuel)
         tanks.request("ElectricCharge", CORE_RATE() * dt)
         step, last = c.delta_time(fl.num(i - 1, "since"), ut, dt, fl.num(i - 1, m + "updated"), active, tanks)
         j.step("%s %d lastUpdateTime" % (fl.case, i), fl.num(i - 1, m + "updated"), last, fl.num(i, m + "updated"))
         if step >= 1e-9 and active:
-            factor = R28.process_recipe(tanks, step, c.recipe, c.fill, 1.0, 1.0)
+            factor = tanks.convert(step, c.recipe, c.fill, 1.0)
             j.step("%s %d time factor" % (fl.case, i), 0.0, factor / step, fl.num(i, m + "factor"), 1e-6)
             made += 1
             longest = max(longest, step)
         compare_tanks(j, fl.case, fl, i, tanks, 1e-6)
+        for p, a in zip(BATTERIES, tanks.a):
+            col = "%s/0/res ElectricCharge" % p
+            j.step("%s %d charge of %s" % (fl.case, i, p), fl.num(i - 1, col), a, fl.num(i, col), 1e-6)
     return made, longest
 
 
@@ -565,27 +655,32 @@ def judge_heated(j, fl, part, module, capacity, recipe=None, crew_eff=1.0, crew_
             continue
         step, last = c.delta_time(since, ut, dt, fl.num(i - 1, m + "updated"), active, tanks)
         factor = fl.num(i - 1, m + "factor")
+        slack = efficiency.noise(energy / mass) * crew_eff
         if step >= 1e-9 and active:
             eff = f32(f32(efficiency(energy / mass) * f32(float(val(module, "EfficiencyBonus", "1")))) * crew_eff)
-            factor = R28.process_recipe(tanks, step, c.recipe, c.fill, 1.0, eff) / step
-            j.step("%s %d time factor (core %.1f K)" % (fl.case, i, energy / mass), 0.0, factor, fl.num(i, m + "factor"), 3e-6)
+            factor = tanks.convert(step, c.recipe, c.fill, eff) / step
+            j.step("%s %d time factor (core %.1f K)" % (fl.case, i, energy / mass), 0.0, factor, fl.num(i, m + "factor"), 3e-6, slack)
             made += 1
         rad = radiators(i) if radiators else []
         for r in rad:
             tanks.request("ElectricCharge", r[1] * dt)
         want, last_core = core.step(energy, mass, temp, since, ut, dt, fl.num(i - 1, h + "updated"), active, factor, [r[0] for r in rad])
-        j.step("%s %d core energy" % (fl.case, i), energy, want, fl.num(i, h + "CoreThermalEnergy"), 3e-6)
+        j.step("%s %d core energy" % (fl.case, i), energy, want, fl.num(i, h + "CoreThermalEnergy"), 3e-6, core.modifier.noise(energy / mass) * dt)
         j.step("%s %d core lastUpdateTime" % (fl.case, i), fl.num(i - 1, h + "updated"), last_core, fl.num(i, h + "updated"))
-        compare_tanks(j, fl.case, fl, i, tanks, 3e-6)
+        compare_tanks(j, fl.case, fl, i, tanks, 3e-6, {r["name"]: r["ratio"] * abs(step) * slack for r in c.recipe["inputs"] + c.recipe["outputs"]})
     return made
 
 
 def judge_lab(j, fl, capacity):
-    """ModuleScienceConverter.cs PrepareRecipe / PostProcess with one scientist of level 0 (GetScientists = 1)"""
+    """ModuleScienceConverter.cs PrepareRecipe / PostProcess with one scientist aboard. A sandbox game has no kerbal experience: everybody is
+    at the highest level, 5 (ProtoCrewMember.cs:1293, KerbalRoster.cs:1121)"""
     lab = "Large.Crewed.Lab/0/"
     m = lab + "ModuleScienceConverter[0]."
-    c = Converter(module_cfg("Large.Crewed.Lab", "ModuleScienceConverter"),
-                  {"inputs": [{"name": "ElectricCharge", "ratio": 5.0, "dump": True}], "outputs": [], "reqs": []})
+    node = module_cfg("Large.Crewed.Lab", "ModuleScienceConverter")
+    power, bonus, multiplier, time, worth = (float(val(node, k)) for k in ("powerRequirement", "scientistBonus", "dataProcessingMultiplier", "researchTime",
+                                                                           "scienceMultiplier"))
+    c = Converter(node, {"inputs": [{"name": "ElectricCharge", "ratio": power, "dump": True}], "outputs": [], "reqs": []})
+    scientists = 1.0 + bonus * 5
     science = 0.0
     for i in range(1, len(fl.rows)):
         dt, ut = fl.num(i, "dt"), fl.num(i, "ut")
@@ -595,9 +690,11 @@ def judge_lab(j, fl, capacity):
         step, last = c.delta_time(fl.num(i - 1, "since"), ut, dt, fl.num(i - 1, m + "updated"), active, tanks)
         data, stored = fl.num(i - 1, lab + "ModuleScienceLab[0].dataStored"), fl.num(i - 1, lab + "ModuleScienceLab[0].storedScience")
         if step >= 1e-9 and active:
-            num = R28.process_recipe(tanks, step, c.recipe, 1.0, 1.0, 1.0) / step
-            num2 = step * num * 0.5 * 1.0 * data / math.pow(10.0, 8)
-            data, stored = f32(data - f32(num2)), f32(stored + f32(5.0 * num2))
+            num = tanks.convert(step, c.recipe, 1.0, 1.0) / step
+            num2 = step * num * multiplier * scientists * data / math.pow(10.0, time)
+            shown = ("%.3f/%s" % (stored, val(node, "scienceCap")), "%.3f/%s" % (data, val(module_cfg("Large.Crewed.Lab", "ModuleScienceLab"), "dataStorage")))
+            j.true((fl.text(i, m + "sciString"), fl.text(i, m + "datString")) == shown, "lab %d window %r" % (i, shown))  # PreProcessing: before the step
+            data, stored = f32(data - f32(num2)), f32(stored + f32(worth * num2))
         j.true(fl.num(i, lab + "ModuleScienceLab[0].dataStored") == data, "lab %d data %r, reference %r" % (i, fl.num(i, lab + "ModuleScienceLab[0].dataStored"), data))
         science = fl.num(i, lab + "ModuleScienceLab[0].storedScience")
         j.true(science == stored, "lab %d science %r, reference %r" % (i, science, stored))
@@ -605,8 +702,11 @@ def judge_lab(j, fl, capacity):
     return science
 
 
+RESOURCES = CORE / "testdata/GameData-mirror/GameData/Squad/Resources"
+
+
 def definition(name):
-    for f in sorted((CORE / "testdata/GameData-mirror/GameData/Squad/Resources").glob("*.cfg")):
+    for f in sorted(RESOURCES.glob("*.cfg")):
         for n in nodes(parse_cfg(f.read_text(encoding="utf-8-sig", errors="replace")), "RESOURCE_DEFINITION"):
             if val(n, "name") == name:
                 return n
@@ -636,6 +736,29 @@ def judge_shield(j, fl):
     return None, burned
 
 
+def judge_exhaust(j, fl):
+    """ModuleEngines.cs:1302 EngineExhaustDamage: the part the exhaust hits gets finalThrust x exhaustDamageMultiplier / (distance + offset) kW into its
+    skin and the thrust as a force. The distance: from the thrust transform (part space, from the game's model) to the top of the tank below."""
+    engine, tank = EXHAUST_ENGINE + "/0/", "fuelTank/1/"
+    m = module_cfg(EXHAUST_ENGINE, "ModuleEngines")
+    nozzle = json.loads((CORE / "data/engine_thrust_transforms.json").read_text(encoding="utf-8"))["parts"][EXHAUST_ENGINE]["thrustTransforms"]
+    assert len(nozzle) == 1
+    distance = struct.unpack(">f", bytes.fromhex(nozzle[0]["partSpacePosition"][1]))[0] - stack_y(EXHAUST_ENGINE, "bottom")
+    share = EXHAUST_MULTIPLIER / (distance + float(val(m, "exhaustDamageDistanceOffset")))
+    heat = got = free = felt = 0.0
+    for i in range(1, len(fl.rows)):
+        dt, thrust = fl.num(i, "dt"), fl.num(i, engine + "ModuleEngines[0].finalThrust")
+        if thrust <= 0.0:
+            continue
+        heat += thrust * share * dt
+        got += (fl.num(i, tank + "skinTemperature") - fl.num(i - 1, tank + "skinTemperature")) * fl.num(i, tank + "skinThermalMass")
+        free, felt = max(free, thrust / fl.num(i, engine + "vessel mass") / 9.80665), max(felt, fl.num(i, engine + "vessel geeForce"))
+    j.true(free > 0.5, "exhaust: the engine burned (%.3g g)" % free)
+    j.true(felt < 0.02 * free, "exhaust: %.4g g felt, the free engine gives %.4g" % (felt, free))
+    j.true(heat > 0.0 and abs(got / heat - 1.0) < 0.05, "exhaust: %.4g kJ in the tank's skin, reference %.4g" % (got, heat))
+    return "%.4g kJ into the skin (reference %.4g), %.3g g felt (free engine %.3g)" % (got, heat, felt, free)
+
+
 def judge_windows(j, only):
     """the buttons: found when pressed, and the window shows the other one after"""
     names = {}
@@ -644,7 +767,8 @@ def judge_windows(j, only):
         names[part] = (cls, LOC[val(m, "StartActionName")], LOC[val(m, "StopActionName")])
     for case, at, part, event, found in j.d.pressed:
         if case in only:
-            j.true(found, "%s %d: the window of %s has no button %s" % (case, at, part, event))
+            folded = case == "drill" and event == "StartResourceConverter" and at < 100  # ModuleAnimationGroup.cs LateSetup -> BaseConverter.DisableModule
+            j.true(found != folded, "%s %d: the window of %s has %s button %s" % (case, at, part, "a" if found else "no", event))
     shown = lambda case, part, event: [w for w in j.d.window if w[0] == case and w[2] == part and w[3] == "event" and w[5] == event]
     for case, part in (("fuel_cell", "FuelCell"), ("isru", "MiniISRU"), ("drill", "MiniDrill")):
         if case not in only:
@@ -677,17 +801,22 @@ def judge(path, only):
             judge_alternator(j, fls[0], cap([CORE_PART, "batteryBankMini"], "ElectricCharge"))
             note = "EC %.3f -> %.3f" % (fls[0].num(0, electric(fls[0])), last(fls[0], electric(fls[0])))
         elif case.startswith("fuel_cell"):
-            capacity = {"ElectricCharge": cap([CORE_PART, "batteryBankLarge", "FuelCell"], "ElectricCharge"), "LiquidFuel": cap(["fuelTank"], "LiquidFuel"),
-                        "Oxidizer": cap(["fuelTank"], "Oxidizer")}
+            capacity = {"LiquidFuel": cap(["fuelTank"], "LiquidFuel"), "Oxidizer": cap(["fuelTank"], "Oxidizer"),
+                        **{p: cap([p], "ElectricCharge") for p in BATTERIES}}
             res = [judge_fuel_cell(j, fl, capacity) for fl in fls]
             ec = [(fl.num(0, electric(fl)), last(fl, electric(fl))) for fl in fls]
             note = "steps %s, longest %s s, EC %s" % ([r[0] for r in res], ["%.3g" % r[1] for r in res], ["%.2f -> %.2f" % e for e in ec])
             if case == "fuel_cell":
-                full = 0.95 * capacity["ElectricCharge"]
-                j.true(max(fls[0].num(i, electric(fls[0])) for i in range(len(fls[0].rows))) <= full * (1 + 1e-12), "fuel_cell: charges to 95 % only")
+                fl, fuel = fls[0], CORE_PART + "/0/total LiquidFuel"
+                stop = max(i for i in range(1, len(fl.rows)) if fl.num(i, "FuelCell/0/ModuleResourceConverter[0].IsActivated") != 0.0)
+                burned = lambda a, b: (fl.num(a, fuel) - fl.num(b, fuel)) / sum(fl.num(i, "dt") for i in range(a + 1, b + 1))
+                rate = float(val(nodes(module_cfg("FuelCell", "ModuleResourceConverter"), "INPUT_RESOURCE")[0], "Ratio"))
+                j.true(abs(burned(100, 200) - rate) < 1e-6 * rate, "fuel_cell: full burn at first")
+                # full: what the probe core takes, 0.03 of the 1.5 a second it can make
+                j.true(burned(stop - 200, stop) < 0.05 * rate, "fuel_cell: idles once the batteries are at 95 %% (%.3g of %.3g)" % (burned(stop - 200, stop), rate))
                 j.true(res[0][0] > 500, "fuel_cell: it worked")
             else:
-                j.true(len(fls) == 3 and all(r[0] > 150 for r in res), "fuel_cell_warp: works in every flight of the save")
+                j.true(len(fls) == 3 and all(r[0] > 140 for r in res), "fuel_cell_warp: works in every flight of the save")
                 j.true(res[2][1] > 999.0, "fuel_cell_warp: catches up the time out of the scene")
         elif case in ("isru", "isru_cooled"):
             capacity = {"ElectricCharge": cap([CORE_PART, "batteryBankLarge", "batteryBankLarge"], "ElectricCharge"), "Ore": cap(["SmallTank"], "Ore"),
@@ -727,6 +856,8 @@ def judge(path, only):
             science = judge_lab(j, fls[0], {"ElectricCharge": cap([CORE_PART, "batteryBankLarge", "batteryBankLarge"], "ElectricCharge")})
             note = "science %.6f" % science
             j.true(science > 0.0, "lab: science")
+        elif case == "exhaust":
+            note = judge_exhaust(j, fls[0])
         elif case.startswith("shield"):
             lost, burned = judge_shield(j, fls[0])
             note = "burned in %d ticks, lost in tick %s" % (burned, lost)

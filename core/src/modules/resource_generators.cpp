@@ -85,7 +85,7 @@ void ModuleGenerator::OnStart(StartState state) {
     Actions()["ShutdownAction"]->active = moduleIsEnabled && !isAlwaysActive;
     Fields()["efficiency"]->guiActive = moduleIsEnabled;
     Fields()["displayStatus"]->guiActive = moduleIsEnabled;
-    Fields()["efficiency"]->guiName = Get<std::string>("efficiencyGUIName");
+    Fields()["efficiency"]->guiName = Localizer::Format(Get<std::string>("efficiencyGUIName"));
     Fields()["displayStatus"]->guiName = Localizer::Format(Get<std::string>("statusGUIName"));
     const std::string shutdownGUIName = Get<std::string>("shutdownGUIName");
     Actions()["ShutdownAction"]->SetGuiName(shutdownGUIName);
@@ -165,7 +165,7 @@ void ModuleAlternator::OnAwake() { resHandler.moduleResourceBasedPrimaryIsInput 
 // ModuleAlternator.cs:50 (does not call base.OnLoad)
 void ModuleAlternator::OnLoad(const ConfigNode&) {
     BaseField* fld = Fields()["outputRate"];
-    fld->guiName = Get<std::string>("outputName");
+    fld->guiName = Localizer::Format(Get<std::string>("outputName"));
     fld->guiUnits = Localizer::Format(Get<std::string>("outputUnits"));
     fld->guiFormat = Get<std::string>("outputFormat");
 }
@@ -173,7 +173,7 @@ void ModuleAlternator::OnLoad(const ConfigNode&) {
 // ModuleAlternator.cs:57
 void ModuleAlternator::OnStart(StartState) {
     BaseField* fld = Fields()["outputRate"];
-    fld->guiName = Get<std::string>("outputName");
+    fld->guiName = Localizer::Format(Get<std::string>("outputName"));
     fld->guiUnits = Localizer::Format(Get<std::string>("outputUnits"));
     fld->guiFormat = Get<std::string>("outputFormat");
     fld->guiActive = Get<bool>("moduleIsEnabled");

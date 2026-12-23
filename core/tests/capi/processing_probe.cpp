@@ -67,6 +67,8 @@ const char* probe_value(uint32_t part_id, const char* what) {
         if (w == "vessel latitude") return Number(v->latitude);
         if (w == "vessel longitude") return Number(v->longitude);
         if (w == "vessel altitude") return Number(v->altitude);
+        if (w == "vessel geeForce") return Number(v->geeForce_immediate);
+        if (w == "vessel mass") return Number(v->totalMass);
         return "?";
     }
     ksp::Part* p = Find(part_id);
@@ -74,6 +76,7 @@ const char* probe_value(uint32_t part_id, const char* what) {
     if (w == "temperature") return Number(p->fields.temperature);
     if (w == "skinTemperature") return Number(p->fields.skinTemperature);
     if (w == "thermalMass") return Number(p->fields.thermalMass);
+    if (w == "skinThermalMass") return Number(p->fields.skinThermalMass);
     if (w == "maxTemp") return Number(p->fields.maxTemp);
     if (w == "skinMaxTemp") return Number(p->fields.skinMaxTemp);
     if (w.rfind("res ", 0) == 0 || w.rfind("max ", 0) == 0) {

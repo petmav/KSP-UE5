@@ -396,14 +396,14 @@ void BaseConverter::SetupLabels() {
     const std::string resourceOutputName = Get<std::string>("resourceOutputName");
     if (!resourceOutputName.empty())
         Actions()["ToggleResourceConverterAction"]->SetGuiName(Actions()["ToggleResourceConverterAction"]->guiName() + " (" + resourceOutputName + ")");
-    Fields()["status"]->guiName = Get<std::string>("ConverterName");
+    Fields()["status"]->guiName = Localizer::Format(Get<std::string>("ConverterName"));
     Fields()["status"]->guiActiveEditor = true;
 }
 
 // BaseConverter.cs:420
 void BaseConverter::SetupModule() {
     try {
-        Fields()["status"]->guiName = Get<std::string>("ConverterName");
+        Fields()["status"]->guiName = Localizer::Format(Get<std::string>("ConverterName"));
         Part* p = GetPart();
         if (p == nullptr) throw Nre();
         if (!p->Modules().Contains("ModuleAnimationGroup")) EnableModule();
@@ -1227,7 +1227,7 @@ void ModuleSpaceObjectInfoBase::Update() {
 }
 
 // ModuleAnalysisResource.cs:16
-void ModuleAnalysisResource::OnStart(StartState) { Fields()["status"]->guiName = Get<std::string>("resourceName"); }
+void ModuleAnalysisResource::OnStart(StartState) { Fields()["status"]->guiName = Localizer::Format(Get<std::string>("resourceName")); }
 
 // ModuleAnalysisResource.cs:22
 void ModuleAnalysisResource::Update() {
