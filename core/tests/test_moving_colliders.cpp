@@ -163,7 +163,6 @@ TEST_CASE("WP-FIX-17 every kind of collider is where its transform is, in the bo
             return Vector3d(40.0 + 2.0 * (-std::sin(tilt) + x * std::cos(a)), 2.0 * (std::cos(tilt) + x * std::sin(a)), 0.0);
         };
         const double middle[5] = {0.0, 3.0, 5.5, 8.0, 10.0};
-        const float reach[5] = {1.0f, 2.0f, 1.0f, 1.0f, 3.0f};
         for (size_t k = 0; k < 5; ++k) {
             CAPTURE(t);
             CAPTURE(k);
@@ -171,12 +170,12 @@ TEST_CASE("WP-FIX-17 every kind of collider is where its transform is, in the bo
             if (now[k].kind == ShapeKind::ConvexHull) c += QuaternionD(now[k].rotation) * Vector3d(11.0, 0.0, 0.0);  // its frame is the arm's
             const Vector3d want = k == 0 ? Vector3d(40.0, 0.0, 0.0) : at(middle[k]);
             CHECK((c - want).magnitude() < 2e-5);
-            // the body: from the outside along the arm's axis at the collider's middle, straight across the arm: the surface is half a width before the axis
-            const double b = k == 0 ? tilt : a;
+            // the body: a ray straight across the arm at the collider's middle meets the surface half a width before the axis (the mount's box from below: the
+            // arm swings over it)
+            const double b = k == 0 ? tilt + 180.0 * kDeg : a;
             const Vector3d side(-std::sin(b), std::cos(b), 0.0);
             const double hit = s.Ray(want + side * 10.0, side * -1.0);
             CHECK(hit == doctest::Approx(10.0 - (k == 4 ? 3.0 : (k == 2 ? 2.0 : 1.0))).epsilon(1e-4));
-            (void)reach;
         }
     }
     CHECK(s.movers->stats().moved == 3);
@@ -199,29 +198,30 @@ TEST_CASE("WP-FIX-17 every kind of collider is where its transform is, in the bo
 
 TEST_CASE("WP-FIX-17 a shape that moves pushes a free body without giving it speed, and holds it while it stays") {
     if (!wp20b::GameAvailable()) return;
-    // a plate 40 m to the side that rises 1 m in 1 s, a free box standing on it; no gravity
-    Scene s({Node("plate", Vector3f(40.0f, 0.0f, 0.0f), {Box(Vector3f(4.0f, 0.2f, 4.0f), Vector3f())})}, {Line("plate", "m_LocalPosition.y", 0.0f, 1.0f), Line("plate", "m_LocalPosition.x", 40.0f, 40.0f),
+    // a plate 20 m over the craft that rises 1 m in 1 s, a light free box standing on it; no gravity
+    Scene s({Node("plate", Vector3f(0.0f, 20.0f, 0.0f), {Box(Vector3f(4.0f, 0.2f, 4.0f), Vector3f())})}, {Line("plate", "m_LocalPosition.y", 20.0f, 21.0f), Line("plate", "m_LocalPosition.x", 0.0f, 0.0f),
                                                                                                           Line("plate", "m_LocalPosition.z", 0.0f, 0.0f)});
     s.Sample(0.0f);
     s.Tick();
     BodyDesc d;
     d.shape = ShapeDesc::Box(Vector3f(0.5f, 0.5f, 0.5f));
-    d.position = Vector3d(40.0, 0.6, 0.0);
-    d.mass = 0.1f;
+    d.position = Vector3d(0.0, 20.6, 0.0);
+    d.mass = 0.001f;
     const BodyId box = s.World().CreateBody(d);
+    const auto height = [&] { return s.World().GetPosition(box).y - s.vp->PartState(*s.part).position.y - 20.0; };  // over the plate's first place
     double fastest = 0.0, deepest = 0.0;
     for (int i = 1; i <= 50; ++i) {
         const float t = static_cast<float>(i) / 50.0f;
         s.Sample(t);
         s.Tick();
         fastest = std::max(fastest, s.World().GetLinearVelocity(box).magnitude());
-        deepest = std::max(deepest, static_cast<double>(t) + 0.6 - s.World().GetPosition(box).y);
+        deepest = std::max(deepest, static_cast<double>(t) + 0.6 - height());
     }
     INFO("fastest ", fastest, " m/s, deepest ", deepest, " m");
     CHECK(fastest < 0.01);  // the plate went at 1 m/s; the body gets none of it (PhysX: a moved child shape has no velocity)
     CHECK(deepest < 0.1);
     s.Tick(100);
-    const double y = s.World().GetPosition(box).y;
+    const double y = height();
     CHECK(y > 1.6 - 0.03);  // pushed out to Jolt's penetration slop (0.02 m)
     CHECK(y < 1.6 + 0.01);
     CHECK(s.World().GetLinearVelocity(box).magnitude() < 0.01);

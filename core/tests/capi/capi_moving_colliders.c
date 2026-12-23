@@ -188,6 +188,21 @@ static void let_go(void) {
 static void toggle(void) { command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(bay_vessel, "Toggle", 0), 0, 0.0, 0.0, "Toggle"); }
 
 static void warp(int index, int n) {
+    if (getenv("FIX17_TRACE") != NULL) {
+        int i;
+        printf("before %.3f\n", probe_height());
+        command(KSPCORE_CMD_TIME_WARP_INDEX, index, 0, 0.0, 0.0, NULL);
+        for (i = 0; i < n; ++i) {
+            frames(1);
+            if (i < 5 || i > n - 5) printf("warp %d rate %.1f: %.3f\n", i, snap()->frame.warp_rate, probe_height());
+        }
+        command(KSPCORE_CMD_TIME_WARP_INDEX, 0, 0, 0.0, 0.0, NULL);
+        for (i = 0; i < 100; ++i) {
+            frames(1);
+            if (i < 60) printf("after %d rate %.1f: %.3f sit %d %d\n", i, snap()->frame.warp_rate, probe_height(), vessel(probe_vessel)->situation, vessel(bay_vessel)->situation);
+        }
+        return;
+    }
     command(KSPCORE_CMD_TIME_WARP_INDEX, index, 0, 0.0, 0.0, NULL);
     frames(n);
     CHECK(snap()->frame.warp_index == index);
