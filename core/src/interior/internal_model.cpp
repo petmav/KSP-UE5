@@ -588,7 +588,7 @@ void InternalModel::OnUpdate(bool internalCameraMode) {
     for (const auto& p : props) p->OnUpdate();
 }
 
-// InternalButton.cs:26
+// InternalButton.Create (InternalButton.cs:26)
 InternalButton& InternalModel::Button(Node& node, InternalModule* owner) {
     for (const auto& b : buttons)
         if (b->node == &node) return *b;
