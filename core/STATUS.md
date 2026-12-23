@@ -10061,7 +10061,7 @@ time and goes into the work folder only. With the game's own pod, two commands:
 
 The first run on extracted data (by the main session, before these changes) stopped at the hatch pick, twice. Cause: the set-up and the aim, not the pick.
 Run (a) gave the extraction folder as `reduced_model_dir` too; it has no model list, the mirror's `.mu` files are empty, so the pod had no
-collider at all (reproduced here: same line, same failure). Run (b) had the real pod, but the test aims at the stand-in's hatch, 4.6 m beside the pod's axis. `eva_real.py` keeps the two folders
+collider at all (reproduced here: the same check fails). Run (b) had the real pod, but the test aims at the stand-in's hatch, 4.6 m beside the pod's axis. `eva_real.py` keeps the two folders
 apart, sends rays at the pod from all around (the stand-in with its hatch on another side fails the aimed check in the same way and is found by the scan), and prints the pod's nodes with the tags Airlock / Ladder or layer 21. The aimed check stays in
 `capi.eva`. The path a real `.mu` takes (model rig, tags, layers, trigger flags) is covered with a stand-in `.mu` in a copy of the mirror. **What this does not show**: that the hatch of the game's own pod is found; if a tag or layer were
 read wrong there, the printed node list would say so.
