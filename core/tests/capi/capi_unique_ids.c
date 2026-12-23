@@ -141,7 +141,9 @@ int main(int argc, char** argv) {
         printf("second session: pid %s persistentId %s\n", v.pid[0], v.persistent_id[0]);
         CHECK(v.count == 1);
         CHECK(strcmp(v.pid[0], a.pid[0]) != 0);
-        CHECK(strcmp(v.persistent_id[0], a.persistent_id[0]) != 0);
+        /* the persistentId is the craft file's (ShipConstruction.cs:306), the same in both sessions as in KSP; only in one save is a
+         * collision reassigned (below) */
+        CHECK(strcmp(v.persistent_id[0], a.persistent_id[0]) == 0);
 
         load_from_main_menu("a");
         CHECK(kspcore_game_launch_craft(sim, argv[5], "Runway") == 1);
