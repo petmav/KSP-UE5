@@ -11183,4 +11183,18 @@ off and the expected value is unchanged. Switching it on needs that hash moved, 
 Not checked: a comparison with a running KSP (no capture of a save in flight exists; cause 1 is read from the C#), robotics, docked ships, a save during a kerbal's
 spacewalk beyond `capi.eva*`, Unreal (on hold).
 
-@@FINAL@@
+### Final gate (Windows, `core/build` deleted first, `origin/main` with #130 and #132 merged, code of `d7294941`)
+
+| check | result |
+|---|---|
+| ctest | 128 passed, 0 failed, 2 skipped (`capi.eva_real`, `capi.career_real`: they need the local game files) |
+| unit binary, random orders 11 and 27 | 1260 cases, 1777582 assertions, 0 failed, in each |
+| `capi.flight_slice`, `flight_slice_twin` | `2c4ae66445a41c81`, not moved |
+| `capi.kerbalx_orbit`, autosave off | `1d5bfde53474dab6`, not moved |
+| `capi.save_twin_plain` / `_saves` | both end on `1d5bfde53474dab6` (orbit) and `3e679ae85414adbb` (runway); 17606 frames, 0 differences, 220 saves |
+| `capi.save_twin_autosave` | orbit leg ends on `b3eeaa4928b96a2a` (3 clamps gone), runway leg on `3e679ae85414adbb` |
+| `pr_review.py --base origin/main` | 0 failing checks |
+| g++ `-fsyntax-only` (WSL) over the 12 changed `.cpp` | 0 errors |
+
+No golden, tolerance, expected hash or data file was changed or added. The AddressSanitizer runs above are from before the merge of int13 and before the quicksave
+part; they were not repeated.

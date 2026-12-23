@@ -31,4 +31,6 @@ Branch `wpfix14`, worktree `D:/Projects/wt-wpfix14`, base int12 (`9920ba6a`).
 - Autosave default left off: KSP's own debris rule moves `1d5bfde53474dab6`. For the main session to decide.
 - First full gate, before the quicksave part and int13 (code of `e51a0814`): ctest 126 passed, 0 failed, 2 skipped (`capi.eva_real`, `capi.career_real`), orders 11 and 27 1259 cases, pr_review 0 failing, `2c4ae66445a41c81`.
 - From WP-FIX-17: `kspcore_game_quicksave` said yes for a refused save when an older quicksave existed. It answers from the save itself now; a file that cannot be
-  written is no save either. int13 (`463fbf5b`) merged.
+  written is no save either. int13 (`463fbf5b`) merged, then main (#132, #130).
+- Final gate on `d7294941`, fresh build: ctest 128 passed, 0 failed, 2 skipped; orders 11 and 27 1260 cases each; pr_review 0 failing; hashes `2c4ae66445a41c81` and
+  `1d5bfde53474dab6` not moved. Table in `core/STATUS.md`.
