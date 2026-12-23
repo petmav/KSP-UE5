@@ -55,7 +55,7 @@ static kspcore_eva_state eva;
 static int synthetic = 1; /* the kerbals' data is make_test_data.py's, not the game's */
 static double stand_height; /* m from the kerbal's origin to its sole; 0: not known */
 static char walk_clip[64] = "syn_walkFwd", ladder_clip[64] = "syn_ladderIdle";
-static double ladder_clip_length = 1.0;
+static double ladder_clip_length = 1.0, swim_up_clip_length = 1.0;
 
 static int state_of(uint32_t vessel_id) {
     memset(&eva, 0, sizeof eva);
@@ -591,7 +591,19 @@ static void water(void) {
     printf("-- in the water\n");
     fly("water", index);
     CHECK(state_of(0) == 1 && eva.vessel_id == kerbal);
-    until("Swim (Idle)", 0, 50);
+    { /* it may lie when its feet get wet: then it gets up first (KerbalEVA.cs:2356), for the clip's length less 0.6 s */
+        const double up = swim_up_clip_length - 0.6;
+        double lay = 0.0;
+        int i;
+        for (i = 0; i < 50 + (int)(up / DT) + 1; ++i) {
+            look();
+            if (in_state("Swim (Idle)")) break;
+            if (in_state("Recover")) lay = eva.state_time;
+            frames(1);
+        }
+        if (lay > 0.0) CHECK_NEAR(lay, up, 2.0 * DT); /* the last frame it was seen lying */
+        CHECK(in_state("Swim (Idle)"));
+    }
     frames(300);
     trace("floats");
     CHECK(active()->situation == 2);
@@ -724,13 +736,45 @@ static double pilot(uint32_t pod, const double* target, double* last) {
     return size3(left);
 }
 
+/* a copy of `from` without the launch clamps. The pad's save has them, and a ship that has one counts as landed wherever it is
+ * (PermanentGroundContact, LaunchClamp.cs:154; Vessel.cs:1022). In orbit a kerbal that touches such a ship is landed too (Part.cs:3448), so
+ * it "lands" when it lets go (KerbalEVA.cs:3872), and as a landed ship near by keeps the Krakensbane off (Krakensbane.cs:108) it does so at
+ * 2100 m/s: it falls over. KSP would do the same; a ship in orbit has no launch clamps. */
+static int drop_clamps(const kspcore_confignode* from, kspcore_confignode* to) {
+    int i, dropped = 0, part_index = 0, first = -1;
+    for (i = 0; i < kspcore_confignode_value_count(from); ++i)
+        kspcore_confignode_add_value(to, kspcore_confignode_value_name(from, i), kspcore_confignode_value_at(from, i));
+    for (i = 0; i < kspcore_confignode_node_count(from); ++i) {
+        const kspcore_confignode* c = kspcore_confignode_child_at(from, i);
+        if (strcmp(kspcore_confignode_name(c), "PART") == 0) {
+            if (strcmp(kspcore_confignode_get_value(c, "name", 0), "launchClamp1") == 0) {
+                if (first < 0) first = part_index;
+                ++part_index;
+                ++dropped;
+                continue;
+            }
+            ++part_index;
+            /* parts name each other by their place in the list: one behind the clamps may hang on nothing behind them, and have no twin */
+            if (first >= 0) CHECK(number(c, "parent") < first && kspcore_confignode_get_value(c, "sym", 0) == NULL);
+        }
+        dropped += drop_clamps(c, kspcore_confignode_add_node(to, kspcore_confignode_name(c)));
+    }
+    return dropped;
+}
+
 static void orbit(void) {
-    kspcore_confignode* root;
+    kspcore_confignode *root, *flying;
     double home[3], hung[3], v0[3], v1[3], dv[3], push[3] = {0.0, 0.0, 0.0}, last[3], far_away, mass, fuel, commands = 0.0, left = 0.0;
     uint32_t pod;
     int32_t ship;
     int i;
     printf("-- in orbit\n");
+    root = load_save("orbit");
+    flying = kspcore_confignode_create(kspcore_confignode_name(root));
+    CHECK(drop_clamps(root, flying) == 3);
+    store_save(flying, "orbit");
+    kspcore_confignode_release(flying);
+    kspcore_confignode_release(root);
     fly("orbit", 0);
     frames(50);
     ship = active()->id;
@@ -1149,6 +1193,7 @@ static void read_expected(const char* path) {
         if (strcmp(key, "walk_clip") == 0) snprintf(walk_clip, sizeof walk_clip, "%.63s", value);
         if (strcmp(key, "ladder_clip") == 0) snprintf(ladder_clip, sizeof ladder_clip, "%.63s", value);
         if (strcmp(key, "ladder_clip_length") == 0) ladder_clip_length = atof(value);
+        if (strcmp(key, "swim_up_clip_length") == 0) swim_up_clip_length = atof(value);
     }
     fclose(f);
     CHECK(stand_height > 0.0);
