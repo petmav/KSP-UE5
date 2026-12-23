@@ -184,7 +184,8 @@ TEST_CASE("WP-19c ProtoVessel.Clean: the recovery deltas (Mathf.Round of float32
         Logs logs;
         ProtoVessel* raw = pv.get();
         pv.reset();  // the flight state's entry is the only owner now (and the vessel's own shared reference)
-        raw->Clean(sc["reason"].get<std::string>());
+        v->SetAutoClean(sc["reason"].get<std::string>());
+        raw->Clean(v->AutoCleanReason());  // as Vessel.Update does (Vessel.cs:3005): the text is the destroyed vessel's own (WP-FIX-16)
         GE::onVesselRecovered.Remove(&l, &L::On);
         INFO("scene " << sc.dump());
         CHECK(l.n == (sc["fired"].get<bool>() ? 1 : 0));

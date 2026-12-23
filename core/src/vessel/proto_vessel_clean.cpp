@@ -94,7 +94,8 @@ std::string ProtoVessel::GetSituationString(const ProtoVessel& pv, const std::ve
 }
 
 // ProtoVessel.cs:1163
-void ProtoVessel::Clean(const std::string& reason) {
+void ProtoVessel::Clean(const std::string& reasonOfCaller) {
+    const std::string reason = reasonOfCaller;  // Vessel.Update passes its own field, and the vessel is destroyed below (WP-FIX-16)
     Game* game = HighLogic::CurrentGame();
     if (game == nullptr) return;
     // the C# object lives on while referenced; the list below may hold the last shared owner of this snapshot
