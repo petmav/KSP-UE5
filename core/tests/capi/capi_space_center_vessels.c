@@ -397,7 +397,7 @@ static void vessels(void) {
 
     puts("vessels: one leaves the Mun's sphere of influence, one falls onto the Mun");
     for (waited = 0; is_listed(copies[FALLER].name, NULL) && waited < 6000; waited += 10) {
-        last_seen = kspcore_snapshot(sim)->ut;
+        last_seen = snap()->frame.ut;
         frames(10);
     }
     printf("  the fall took %.1f s\n", waited * 0.02);
@@ -460,7 +460,7 @@ static void ways(void) {
     command(KSPCORE_CMD_TIME_WARP_INDEX, 6, 0, 0.0, 0.0, NULL);
     for (i = 0; i < 3000 && tracked(copies[LEAVER].id)->body_id == KERBIN; ++i) frames(1);
     command(KSPCORE_CMD_TIME_WARP_INDEX, 0, 0, 0.0, 0.0, NULL);
-    printf("  around body %d at UT %.0f\n", tracked(copies[LEAVER].id)->body_id, snap()->ut);
+    printf("  around body %d at UT %.0f\n", tracked(copies[LEAVER].id)->body_id, snap()->frame.ut);
     CHECK(tracked(copies[LEAVER].id)->body_id == SUN);
     CHECK(tracked(copies[FALLER].id) == NULL);
     at_space_center(NULL);
