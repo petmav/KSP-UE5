@@ -140,7 +140,7 @@ namespace
 TSharedRef<SWidget> SKspEditorUi::Button(FName Name, const FString& Label, TFunction<void()> Click, float Size, bool bSelected, bool bEnabled)
 {
 	// not focusable: a focused button would take Space and Enter, which are the game's keys
-	const TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(7.0f, 2.0f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
+	const TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(Size <= 10.0f ? 2.0f : 7.0f, 2.0f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
 		.IsEnabled(bEnabled).ButtonColorAndOpacity(bSelected ? FSlateColor(FLinearColor(0.35f, 0.75f, 0.3f)) : FSlateColor(FLinearColor::White))
 		.OnClicked_Lambda([Click = MoveTemp(Click)]()
 		{
@@ -274,7 +274,7 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 	const TCHAR* TabNames[3] = { TEXT("Parts"), TEXT("Crew"), TEXT("Engineer") };
 	for (int32 I = 0; I < 3; ++I)
 	{
-		TabRow->AddSlot().FillWidth(1.0f).Padding(1.0f, 0.0f)[Button(FName(*FString::Printf(TEXT("tab_%d"), I)), TabNames[I], [this, I]() { Send("Tab", I); }, 11.0f)];
+		TabRow->AddSlot().FillWidth(1.0f).Padding(1.0f, 0.0f)[Button(FName(*FString::Printf(TEXT("tab_%d"), I)), TabNames[I], [this, I]() { Send("Tab", I); }, 10.0f)];
 	}
 
 	// ---- the staging stack on the right ----
@@ -493,7 +493,7 @@ void SKspEditorUi::Update(const FKspEditorUiData& Data, const FKspEditorUiState&
 		RebuildReport(Data);
 	}
 	StaticCastSharedPtr<SButton>(Controls["tab_2"])->SetContent(SNew(STextBlock).Font(Assets->Font(11))
-		.Text(FText::FromString(Data.Concerns.IsEmpty() ? FString(TEXT("Engineer")) : FString::Printf(TEXT("Engineer (%d)"), Data.Concerns.Num()))));
+		.Text(FText::FromString(Data.Concerns.IsEmpty() ? FString(TEXT("Engineer")) : FString::Printf(TEXT("Engineer %d"), Data.Concerns.Num()))));
 	Key = FString::Printf(TEXT("%d %d %d %d %d %d %d %d %d %d %d"), V.Mode, V.SymmetryCount, V.SymmetryMethod, V.SymmetrySpace, int32(V.bAngleSnap),
 		int32(V.bCanUndo), int32(V.bCanRedo), int32(State.bCom), int32(State.bCot), int32(State.bCol), int32(V.PartCount > 0));
 	if (Changed("tools", Key))
