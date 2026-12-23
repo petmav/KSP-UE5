@@ -1796,7 +1796,9 @@ TEST_CASE("WP-FIX-16 ModuleScienceLab.CleanModulesEvent while parts of the vesse
         if (gone == Gone::Nothing) {
             CHECK_FALSE(exps[0]->Get<bool>("Inoperable"));
             CHECK_FALSE(exps[1]->Get<bool>("Inoperable"));
-            CHECK(ec->amount == 800.0);
+            // 10 units per point of the 10 points' base value for the first one. Of these 100 gathered units ModuleScienceLab.cs:322 takes off only
+            // 10 (amount * resourceResetCost, without the base value), so the second one needs 10 more.
+            CHECK(ec->amount == 1000.0 - 100.0 - 10.0);
         }
         CHECK(sched.Pending() == 0);
         if (v != nullptr) FlightRegistry::ActiveVessel = nullptr;
