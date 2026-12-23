@@ -495,12 +495,14 @@ TEST_CASE("WP-28 BaseConverter: OnLoad lists and lastUpdateTime, OnSave, start /
     conv->StopResourceConverterAction(p);
     // StartResourceConverter with an undeployed animation group posts the message and leaves the converter off (:173)
     conv->hasAnimationGroup = true;
-    conv->partAnimationModule = conv;
+    conv->partAnimationModule = AddModuleTo(*rig.host, "ModuleAnimationGroup");
     ResourceProcessingEnvironment::animationGroupDeployed = [](PartModule&) { return false; };
     conv->StartResourceConverter();
     CHECK_FALSE(conv->Get<bool>("IsActivated"));
     REQUIRE(ResourceProcessingEnvironment::screenMessages.size() == 1);
-    CHECK(ResourceProcessingEnvironment::screenMessages[0] == "#autoLOC_6010007");
+    // :212-213: the message names the group's action, both texts at their defaults (ModuleAnimationGroup.cs:41, :50)
+    CHECK(ResourceProcessingEnvironment::screenMessages[0] ==
+          Localizer::Format("#autoLOC_6010007", {Localizer::Format("#autoLOC_6001333", {std::string("#autoLOC_6002383")})}));
     ResourceProcessingEnvironment::animationGroupDeployed = [](PartModule&) { return true; };
     conv->StartResourceConverter();
     CHECK(conv->Get<bool>("IsActivated"));
