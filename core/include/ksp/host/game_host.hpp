@@ -35,6 +35,7 @@ namespace ksp::host {
 class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
 
 class MissionHost;
+class SpaceCenterHost;
 
 struct GameConfig {
     std::string gameRoot;
@@ -122,6 +123,7 @@ public:
     // missions (WP-54e, src/host/mission_host.cpp)
     bool StartMission(const std::string& folder, int type, int flags);
     MissionHost& Missions();
+    SpaceCenterHost& SpaceCenter();  // WP-46a
 
     // ---- frame (kspcore_frame.h) ----
     void SetInput(const kspcore_input_frame& input);

@@ -344,6 +344,15 @@ add_test(NAME capi.scene_flow
          COMMAND capi_scene_flow ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_flow_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
 set_tests_properties(capi.scene_flow PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46a: the space center's building screens through the C ABI (kspcore_space_center.h) on a career game
+add_executable(capi_space_center capi/capi_space_center.c)
+target_include_directories(capi_space_center PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_space_center PRIVATE kspcore)
+set(_sc_work ${CMAKE_CURRENT_BINARY_DIR}/capi_space_center_work)
+add_test(NAME capi.space_center
+         COMMAND capi_space_center ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_sc_work}/ksp/saves
+                 ${CMAKE_CURRENT_SOURCE_DIR}/data/wp46a_expected.csv)
+set_tests_properties(capi.space_center PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
 # undivided control flight, KSP's two ways of switching, the structure and sound events, the terrain of another body
 add_executable(capi_vessel_switch capi/capi_vessel_switch.c)

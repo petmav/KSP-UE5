@@ -9949,3 +9949,49 @@ scene is not done. The station registers the career modules only while it runs.
 
 Suite (fresh build, main `15d0d4f4` merged): ctest 84/84; unit tests 1239 cases pass with `-rs=11` and `-rs=27`; the parity hash of
 `capi.flight_slice_twin` is still `2c4ae66445a41c81`.
+
+## WP-46a: the logic of the space center's building screens (branch `wp46a`, from main `35fb955a`)
+
+View-models in `ksp/ui/space_center_screens.hpp`, C ABI additions in `kspcore/kspcore_space_center.h` (commands 100-111 through the
+existing queue), host side in `src/host/space_center_host.cpp`: at the start of a SPACECENTER scene the game's career scenario modules
+are loaded into the scene's ScenarioRunner, the facilities are made, universal time runs, and the state goes back into the game when the
+scene ends or is saved. Screens: R&D (tree, node states, panel, research, part purchase, search) with the science archive, Astronaut
+Complex, Mission Control, Administration (with `Strategy.Effect` and the strategy effects' texts, new in `career/strategies.cpp`),
+KSC facility context menu (upgrade, repair, status).
+
+Fixed on the way: `ScenarioRunner` kept `moduleRef` pointers to destroyed modules after a scene load request (a later
+`GetUpdatedProtoModules` read freed memory); C#'s destroyed object compares equal to null. `~ProgressTracking` did not run
+`OnDestroy`, so its achievement nodes stayed subscribed to GameEvents after the module was destroyed (segfault in
+`capi.flight_followups` at the flight scene after a space center scene).
+
+Fresh suite on the tree with main `15d0d4f4` (MSVC, `core/run_tests.ps1 -Ci -Fresh`): 83 / 83 passed; `capi.flight_slice_twin` state hash `2c4ae66445a41c81`; unit binary 1,239 / 1,239 cases in random order, seeds 11 and 27.
+
+Gate `capi.space_center` (no float tables; exact comparisons), expected values `tests/data/wp46a_expected.csv` from
+`tools/wp46a/space_center_reference.py`:
+
+| Check | Rows | Result |
+|---|---|---|
+| R&D node state, visible parts, parts not unlocked, 5 career states x 63 nodes | 315 | 0 differ |
+| tech cost, part entry cost, purchase sum, hire cost (4 and 5 active), strategy setup cost, over-limit node | 7 | exact |
+| actions (research, purchase, hire, dismiss, accept, decline, cancel, activate, upgrade) and their refusals, save / load | in the test | pass |
+
+Synthetic in the test, not KSP's values: facility upgrade costs, flat reputation curves, kerbal name tables, two science subjects.
+Contract advance checks compare the funds change with the row's own `funds_advance` (contracts are generated at random).
+
+Not in the repo's data (the shell or a capture has to supply them through `kspcore_sc_set_prefab_data`; without them the stated thing
+is off): `UpgradeableFacility.upgradeLevels[].levelCost` / `levelText` (KSCUpgradeableLevelText assets; no facility levels),
+GameVariables' reputation curves (reputation changes are 0), CrewGenerator name TextAssets (no applicants),
+FinePrint SiteGeneratorInfo TextAsset (blank site names). Also missing: `DestructibleBuilding` prefabs (nothing to repair),
+`SpaceCenterBuilding` buildingInfoName / description, internal seat display names, RD / strategy icons, agent logos, kerbal portraits,
+commitment slider limits, the science archive's list size limit.
+
+Open points:
+- The ported Localizer leaves Lingoona `<<n:...>>` / `<<1[a/b/c]>>` forms unexpanded (visible in contract titles and two captions).
+- The space center works on the game in memory; KSP reloads `persistent.sfs` after a flight (SpaceCenterMain.cs:22). The flight scene
+  runs no career modules, so what a flight earns is not booked, and saving in flight writes no scenario modules: `Game.Updated` takes
+  them from the flight's empty `ScenarioRunner`, which also empties them in the game in memory (as before this branch; from the code).
+- Vessels are not instantiated at the space center (crew lists read the ProtoVessels).
+- Confirmation dialogs (strategies, dismissals, upgrades) are the shell's. PartUpgradeManager is not ported (no part upgrades in R&D).
+- Contract generation and applicants are random per run, as in the game.
+
+Deviations from KSP: the space center scene keeps the game in memory instead of reloading `persistent.sfs` (SpaceCenterMain.cs:22); the host has no vessels there to save.

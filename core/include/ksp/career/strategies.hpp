@@ -134,6 +134,7 @@ public:
     void Update() { OnUpdate(); }                         // :44
     virtual bool CanActivate(std::string& reason) { (void)reason; return true; }  // :78
     float ParentLerp(float minValue, float maxValue) const;  // :89
+    std::string Description() { return GetDescription(); }  // :11 (WP-46a: the Administration screen's text)
 
 protected:
     virtual void OnRegister() {}                          // :54
@@ -142,6 +143,7 @@ protected:
     virtual void OnSave(ConfigNode&) {}                   // :66
     virtual void OnLoadFromConfig(const ConfigNode&) {}   // :70
     virtual void OnUpdate() {}                            // :74
+    virtual std::string GetDescription() { return ""; }   // :49
 
 private:
     Strategy* parent_;
@@ -159,6 +161,7 @@ public:
     const std::string& Title() const;                                 // :94
     const std::string& Description() const;                           // :96
     const std::vector<std::string>& GroupTags() const;                // :98
+    std::string Effect();                                             // :100 (GetEffectText, :459; WP-46a)
     float Factor() const { return factor_; }                          // :104
     void SetFactor(float f) { factor_ = f; }
     double DateActivated() const { return dateActivated_; }           // :116
@@ -239,6 +242,7 @@ public:
     const char* TypeName() const override { return "ValueModifier"; }
     void OnValueModifierQuery(ValueModifierQuery* q);   // :68
 protected:
+    std::string GetDescription() override;
     void OnLoadFromConfig(const ConfigNode& node) override;  // :36
     void OnRegister() override;    // :58
     void OnUnregister() override;  // :63
@@ -263,7 +267,8 @@ protected:
     void OnRegister() override;    // :94
     void OnUnregister() override;  // :99
 private:
-    float minValue_ = 0, maxValue_ = 0;
+ 
+    std::string GetDescription() override;   float minValue_ = 0, maxValue_ = 0;
     Currency currency_ = Currency::Funds;
     TransactionReasons AffectReasons_ = TransactionReasons::None;
     std::string effectDescription_;
@@ -282,6 +287,7 @@ public:
     void OnEffectQuery(CurrencyModifierQuery* qry);        // :111
     bool CanActivate(std::string& reason) override;        // :122
 protected:
+    std::string GetDescription() override;
     void OnLoadFromConfig(const ConfigNode& node) override;  // :47
     void OnRegister() override;    // :101
     void OnUnregister() override;  // :106
@@ -301,6 +307,7 @@ public:
     const char* TypeName() const override { return "CurrencyExchanger"; }
     bool CanActivate(std::string& reason) override;  // :144
 protected:
+    std::string GetDescription() override;
     void OnLoadFromConfig(const ConfigNode& node) override;  // :44
     void OnRegister() override;    // :105
     void OnUnregister() override;  // :140

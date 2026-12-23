@@ -420,6 +420,9 @@ add_library(kspcore STATIC
     ui/orbit_targeter_host.cpp
     ui/map_view_filter.cpp
     ui/body_target.cpp
+    ui/space_center_screens.cpp
+    host/space_center_host.cpp
+    capi/kspcore_space_center.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp
