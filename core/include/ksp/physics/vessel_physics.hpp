@@ -129,10 +129,13 @@ struct ColliderProxy {
     bool impactDamage = false;
     // WP-32b: the collider's PhysicMaterial (KerbalEVA.ResetPhysicMaterial, KerbalEVA.cs:7272); null = the world's default material, as before
     std::shared_ptr<const PhysicMaterialDesc> material;
+    // WP-FIX-17: an animation scales this collider: SetPartColliderPoses replaces its shape in place when the size (a hull: the `hull` pointer) is another one
+    bool resizes = false;
 };
 // The spike's proxy (core/spikes/jolt/src/craft_model.cpp): the box of the part's first drag cube (DragCube center / size), half
 // extents at least 0.05 m; a part without drag cubes gets a 0.5 m cube at its origin.
 std::vector<ColliderProxy> DragCubeColliderProxy(const Part& part);
+ShapeDesc ShapeOf(const ColliderProxy& c);  // the physics world's shape of a collider
 // Solid-box inertia tensor per unit mass of a set of proxies (the stand-in for PhysX's collider tensor at rb.mass 1, Part.cs:1890):
 // one box: ((hy^2 + hz^2) / 3, (hx^2 + hz^2) / 3, (hx^2 + hy^2) / 3) about its centre, principal axes = the part axes.
 // Several boxes: volume-weighted, about their common volume centre, diagonal kept (the off-diagonal part is dropped, as PhysX
@@ -289,6 +292,9 @@ struct VesselPhysicsOptions {
     // suspension, VPWheelCollider.UpdateVisualWheel): the cluster holding such a part gets a mutable compound, and SetPartColliderPoses moves
     // them. Unset: no part (the cluster compound is static, as before).
     std::function<bool(const Part&)> mutableColliders;
+    // WP-FIX-17: parts that keep the inertia tensor their first body got (Part::inertiaTensor) however their colliders stand when a body is made again:
+    // Part.Start reads rb.inertiaTensor once (Part.cs:1890) and ValidateInertiaTensor (:4263) writes it back ever after. Unset: from the colliders each time.
+    std::function<bool(const Part&)> keepInertia;
     JointGlobals jointGlobals;
     bool inertiaFloor = true;     // Part.ValidateInertiaTensor's Max(1, rb.mass)
     float friction = 0.6f;        // Unity's default PhysicMaterial (dynamic / static friction 0.6, bounciness 0)
@@ -478,6 +484,7 @@ public:
     //   Moved      the poses differ and were applied in place (the part's cluster has a mutable compound, VesselPhysicsOptions::mutableColliders)
     //   Mismatch   the count or a shape's kind / size differs, or the poses differ in a static compound: nothing was changed, the caller rebuilds
     //              (VesselPhysics::Rebuild). A convex hull is compared by its point count and kept.
+    // A collider with `resizes` (both lists) whose size differs gets its new shape in place: Moved.
     enum class ColliderUpdate : uint8_t { Unchanged, Moved, Mismatch };
     ColliderUpdate SetPartColliderPoses(const Part& part, const std::vector<ColliderProxy>& colliders);
     // The body-space pose of collider `k` of `part` in its cluster's compound as Jolt holds it (tests); false when not a mutable compound

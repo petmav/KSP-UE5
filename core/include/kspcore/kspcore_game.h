@@ -146,8 +146,9 @@ int kspcore_game_save(kspcore_sim* sim, const char* save_name, const char* file)
  * kspcore_confignode_save_to_buffer: the save dialog's list. */
 size_t kspcore_game_list_saves(kspcore_sim* sim, const char* save_name, char* buffer, size_t capacity);
 
-/* QuickSaveLoad.QuickSave / quickLoad (QuickSaveLoad.cs:189 / :252) of the current game: file "quicksave". 1 on success; a
- * quickload queues the FLIGHT scene load like the game (event KSPCORE_EVENT_SCENE_LOAD_REQUESTED). F5 / F9 also reach
+/* QuickSaveLoad.QuickSave / quickLoad (QuickSaveLoad.cs:189 / :252) of the current game: file "quicksave". 1 on success. A quicksave that
+ * KSP's rules refuse (falling, on a ladder, moving over the ground; :226) gives 0, KSP's message in kspcore_last_error, and leaves an older file
+ * as it is. A quickload queues the FLIGHT scene load like the game (event KSPCORE_EVENT_SCENE_LOAD_REQUESTED). F5 / F9 also reach
  * QuickSaveLoad through the input device. */
 int kspcore_game_quicksave(kspcore_sim* sim);
 int kspcore_game_quickload(kspcore_sim* sim);

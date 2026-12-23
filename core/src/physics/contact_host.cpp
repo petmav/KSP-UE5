@@ -40,6 +40,30 @@ Part* OwnerOf(Part* p) {
     Part* o = RigidBodyPart(p);
     return o != nullptr ? o : p;
 }
+// The nearest collider of a part of the packed loaded vessels (but `self`) on a ray, before `maxDistance`; the ray and the parts in world coordinates
+bool PackedPartHit(const std::function<std::vector<ColliderProxy>(const Part&)>& colliders, const Vessel& self, const Vector3f& origin, const Vector3f& direction,
+                   double maxDistance, VesselRayHit& out) {
+    double nearest = maxDistance;
+    const Vector3d from(origin), along = Vector3d(direction).normalized();
+    for (const Vessel* v : FlightGlobals::Vessels) {
+        if (v == nullptr || v == &self || !v->loaded || !v->packed) continue;
+        for (const Part* p : v->parts) {
+            const Vector3d at(p->partTransform.position);
+            const QuaternionD turn(p->partTransform.rotation);
+            for (const ColliderProxy& c : colliders ? colliders(*p) : DragCubeColliderProxy(*p)) {
+                double distance = 0.0;
+                Vector3d normal;
+                if (!ShapeRayCast({ShapeOf(c), at + turn * Vector3d(c.center), turn * QuaternionD(c.rotation)}, from, along, nearest, distance, normal) || distance >= nearest) continue;
+                nearest = distance;
+                out.hit = out.isPart = true;
+                out.distance = static_cast<float>(distance);
+                out.point = (from + along * distance).ToVector3f();
+                out.normal = normal.ToVector3f();
+            }
+        }
+    }
+    return out.hit;
+}
 }  // namespace
 
 ContactHost::ContactHost(PhysicsBubble& bubble, const ContactHostOptions& opts) : options(opts), bubble_(&bubble) {}
@@ -72,10 +96,13 @@ void ContactHost::Install() {
             return static_cast<float>(h.distance);
         };
         // Vessel.cs:2509: Physics.Raycast(.., 0x8000 | LayerUtil.DefaultEquivalent): terrain and parts
-        env.groundRaycast = [this](Vessel&, const Vector3f& origin, const Vector3f& direction, float maxDistance) {
+        env.groundRaycast = [this](Vessel& self, const Vector3f& origin, const Vector3f& direction, float maxDistance) {
             VesselRayHit out;
             const PhysicsWorld::RayHit h = bubble_->World().RayCast(bubble_->StaticPhysicsFromWorld(Vector3d(origin)), Vector3d(direction),
                                                                     static_cast<double>(maxDistance), PhysicsWorld::kLayerAll);
+            // WP-FIX-17: a packed vessel keeps its colliders in KSP (Part.Pack only makes the bodies kinematic, Part.cs:3755); here it has no bodies. Without this a
+            // vessel that leaves the rails before the one it stands in went through that one's floor to the ground.
+            if (PackedPartHit(bubble_->Options().vessel.colliders, self, origin, direction, h.hit ? h.distance : static_cast<double>(maxDistance), out)) return out;
             if (!h.hit) return out;
             out.hit = true;
             out.distance = static_cast<float>(h.distance);
