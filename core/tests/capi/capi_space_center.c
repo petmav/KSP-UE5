@@ -598,6 +598,28 @@ static void persistence(void) {
     CHECK(command(KSPCORE_CMD_CONTRACT_CANCEL, accepted[0], 0) == 0);
 }
 
+/* leaving by the main menu writes what the space center's modules hold (KSCPauseMenu.cs:325: Updated() before the save) */
+static void exit_saves(void) {
+    const double cost = kspcore_sc_astronauts(sim)->hire_cost;
+    const kspcore_crew_view* c = kspcore_sc_astronauts(sim);
+    kspcore_sc_status before = status();
+    uint32_t i;
+    hired[0] = 0;
+    for (i = 0; i < c->count && hired[0] == 0; ++i)
+        if (c->rows[i].list == KSPCORE_CREW_APPLICANTS) snprintf(hired, sizeof hired, "%s", c->rows[i].name);
+    CHECK(hired[0] != 0 && cost > 0 && command(KSPCORE_CMD_CREW_HIRE, hired, 0) == 1);
+    CHECK(status().funds == before.funds - cost);
+    before = status();
+    CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
+    frames(1);
+    CHECK(kspcore_scene_loaded(sim, SCENE_MAINMENU) == 1);
+    CHECK(kspcore_game_load(sim, SAVE, "persistent") == 1);
+    go(SCENE_SPACECENTER);
+    printf("left by the main menu with funds %.3f; loaded %.3f\n", before.funds, status().funds);
+    CHECK(status().funds == before.funds && status().science == before.science);
+    CHECK(crew(hired) != NULL && crew(hired)->list == KSPCORE_CREW_AVAILABLE);
+}
+
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -631,6 +653,7 @@ int main(int argc, char** argv) {
     administration();
     facilities();
     persistence();
+    exit_saves();
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();

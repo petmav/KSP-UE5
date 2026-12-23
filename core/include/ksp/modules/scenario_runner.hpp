@@ -24,6 +24,9 @@ public:
     // Register the C++ implementation of a ScenarioModule type (exact Type.Name). Types without one are instantiated as the
     // generic ScenarioModule (host-schema [KSPField]s, no behaviour).
     static void Register(const std::string& className, Creator creator);
+    // WP-44c: Register that hands back what was registered before (empty: nothing), so a scene can put it back; an empty creator
+    // removes the registration
+    static Creator Swap(const std::string& className, Creator creator);
     // null when no ScenarioModule type of that name exists (the schema or a registration)
     static std::unique_ptr<ScenarioModule> Create(std::string_view className);
 };

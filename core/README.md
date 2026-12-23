@@ -531,6 +531,8 @@ contract into FMA.
 | `include/kspcore/kspcore_view.h` | C ABI v2 view domain (WP-UE-04): navball, readouts, orbit lines, screen messages, staging stack, resource panel; commands from 48. Core-owned, valid until the next frame |
 | `include/kspcore/kspcore_editor.h` | C ABI v2 editor domain (WP-41a): the VAB / SPH scene, part list, craft files, crew, engineer's report, launch; commands from 128. Guide for a shell: STATUS.md "WP-41a" |
 | `include/ksp/ui/hud_host.hpp` | the state behind `kspcore_view.h`: `HostSnapshot` (called once by the game host per snapshot) and `HostCommand` |
+| `include/kspcore/kspcore_tracking.h` | C ABI v2 tracking domain (WP-44c): the list, vessel and body panels, refusals, texts and commands 150-163 of our own tracking station (`src/capi/kspcore_tracking.cpp`, `src/host/tracking_station_host.cpp`) |
+| `include/ksp/ui/tracking_station.hpp` | its view-model: rows, sort / filter / search, panels, what may be done with a vessel, the text table |
 | `include/ksp/ui/flight_panels.hpp` | WP-UE-02: the SAS mode buttons (`VesselAutopilotUI`) and the map view's conic patches and maneuver nodes (`PatchedConicRenderer` / `PatchRendering`, sample points from `ksp/orbit/trajectory.hpp`) |
 | `include/ksp/ui/space_center_screens.hpp`, `include/kspcore/kspcore_space_center.h` | WP-46a: the space center building screens (R&D and science archive, Astronaut Complex, Mission Control, Administration, facility context menu) as view-models and C ABI; the host side is `src/host/space_center_host.cpp` |
 | `include/ksp/ui/resource_display.hpp`, `screen_messages.hpp` | the flight resource panel (ResourceDisplay / ResourceItem) and the ScreenMessages queue |

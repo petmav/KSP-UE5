@@ -40,6 +40,7 @@ add_library(kspcore STATIC
     ui/orbit_renderer_view.cpp
     ui/hud_gather.cpp
     ui/hud_host.cpp
+    ui/tracking_station.cpp
     ui/resource_display.cpp
     ui/screen_messages.cpp
     curves/double_curve.cpp
@@ -428,9 +429,11 @@ add_library(kspcore STATIC
     capi/kspcore_fx.cpp
     capi/kspcore_camera.cpp
     capi/kspcore_view.cpp
+    capi/kspcore_tracking.cpp
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
+    host/tracking_station_host.cpp
     host/part_window.cpp
     host/editor_pick.cpp
     host/editor_host.cpp
