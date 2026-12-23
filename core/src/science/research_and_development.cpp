@@ -478,12 +478,13 @@ void RnDCommsStream::StreamData(float dataAmount, ProtoVessel* source) {
     if (dataIn_ == fileSize) {
         submitStreamData(source);
     } else if (timedOut_) {
-        ScienceEnvironment::Scheduler().StartCoroutine(timeoutCoroutine(source));
+        ScienceEnvironment::Scheduler().StartCoroutine(
+            timeoutCoroutine(source, weak_from_this().lock(), source != nullptr ? source->weak_from_this().lock() : nullptr));
     }
 }
 
 // RnDCommsStream.cs:63
-Enumerator RnDCommsStream::timeoutCoroutine(ProtoVessel* source) {
+Enumerator RnDCommsStream::timeoutCoroutine(ProtoVessel* source, std::shared_ptr<RnDCommsStream> /*self*/, std::shared_ptr<ProtoVessel> /*sourceRef*/) {
     timedOut_ = false;
     while (!timedOut_ && !(dataIn_ >= fileSize)) {
         co_yield YieldInstruction::WaitForSeconds(1.0f);

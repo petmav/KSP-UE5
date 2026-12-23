@@ -146,4 +146,22 @@ TEST_CASE("WP-19c quicksave -> quickload -> quicksave of the physprofile save th
     int backups = 0;
     for (const auto& e : fs::directory_iterator(w.folder / "Backup")) backups += e.path().filename().string().rfind("quicksave (", 0) == 0 ? 1 : 0;
     CHECK(backups == 1);
+
+    // WP-FIX-14: a file that cannot be written (here a folder has its name) is no save: ConfigNode.cs:1139 throws there, before the "Quicksaved" message
+    fs::remove(w.folder / "quicksave.sfs");
+    fs::create_directory(w.folder / "quicksave.sfs");
+    std::vector<std::string> posted;
+    QuickSaveLoad::env.postScreenMessage = [&](const std::string& m, float) { posted.push_back(m); };
+    std::string refusal;
+    CHECK_FALSE(qsl.quickSave(false, &refusal));
+    CHECK_FALSE(refusal.empty());
+    CHECK(posted.empty());
+    CHECK(HighLogic::CurrentGame()->startScene == GameScenes::FLIGHT);  // the exception skips QuickSaveLoad.cs:245
+    CHECK(GamePersistence::SaveGame(*HighLogic::CurrentGame(), "quicksave", HighLogic::SaveFolder(), SaveMode::OVERWRITE).empty());
+    fs::remove(w.folder / "quicksave.sfs");
+    CHECK(qsl.quickSave(false, &refusal));
+    CHECK(fs::is_regular_file(w.folder / "quicksave.sfs"));
+    CHECK(posted.size() == 1);
+    CHECK(HighLogic::CurrentGame()->startScene == GameScenes::SPACECENTER);
+    QuickSaveLoad::env.postScreenMessage = nullptr;
 }
