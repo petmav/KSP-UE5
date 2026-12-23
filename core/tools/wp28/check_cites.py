@@ -91,7 +91,7 @@ NAME_ALIAS.update({"~TimeWarp": "OnDestroy"})
 # WP-40c: CompoundPart's camelCase handlers, and the accessor that returns the field onPartAwake assigns
 NAME_ALIAS.update({"OnPartDestroy": "onPartDestroy", "OnTargetReattach": "onTargetReattach", "tweakTargetModule": "onPartAwake", "Colliders": "GetPartColliders", "WireCompoundParts": "onPartAwake"})
 NAME_ALIAS.update({"ApplyFxLine": "ParsePart"})  # WP-UE-16c: the fx_* block of PartLoader.ParsePart
-NAME_ALIAS.update({"SetFixedJointAnchor": "AddRBAnchor", "GroundRay": "GetHeightFromSurface"})  # WP-32b
+NAME_ALIAS.update({"SetFixedJointAnchor": "AddRBAnchor", "GroundRay": "GetHeightFromSurface", "HeightRay": "GetHitFromSurface"})  # WP-32b
 # WP-UE-04: the HUD / map view-models name their ports after what they return (the C# MapNode callbacks, the Awake / Start bodies of
 # the constructors, SetVectorAlphaTint's opacity, AltitudeTumbler.LateUpdate's tumbler value)
 NAME_ALIAS.update({"VectorAlphaTint": "SetVectorAlphaTint", "ascNodePosition": "ascNode_OnUpdatePosition",

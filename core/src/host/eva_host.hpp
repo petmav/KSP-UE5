@@ -155,7 +155,8 @@ private:
     std::vector<Trigger*> PartTriggers(Part& part, const char* tag);
     bool Ray(const Kerbal* self, const Vector3f& origin, const Vector3f& direction, float distance, int mask, bool ignoreSelf, EvaRaycastHit& hit,
              Part** hitPart = nullptr);
-    void GroundRay(Kerbal& k);                     // Vessel.GetHeightFromSurface / GetHitFromSurface
+    bool HeightRay(const Kerbal& k, EvaRaycastHit& hit, Part** below);  // Vessel.GetHitFromSurface
+    void GroundRay(Kerbal& k);                     // Vessel.GetHeightFromSurface
 
     EvaHostScene scene_;
     bool active_ = false, dataTried_ = false;

@@ -16,7 +16,6 @@
 #include <fstream>
 #include <limits>
 #include <optional>
-#include <set>
 #include <stdexcept>
 
 #include "host_internal.hpp"
@@ -384,7 +383,7 @@ struct EvaHost::Kerbal {
     PartTransform before;  // the part transform when the running script call began
     std::vector<std::unique_ptr<EvaCollider>> colliders;  // per data collider
     std::unique_ptr<Engine> engine;
-    std::set<std::pair<int, Trigger*>> touching;          // (collider, trigger): OnTriggerExit's memory
+    std::vector<std::pair<int, Trigger*>> touching;       // (collider, trigger): OnTriggerExit's memory, in the order they were found
     PartTransform hatch;                                  // the airlock it left through, kept on the ship (StartNonCollidePeriod)
     uint32_t hatchPart = 0;
     int hatchIndex = -1;
@@ -1139,18 +1138,24 @@ bool EvaHost::Ray(const Kerbal* self, const Vector3f& origin, const Vector3f& di
     return false;
 }
 
-// Vessel.cs:2675 GetHeightFromSurface with :2694 GetHitFromSurface, into the vessel's and the controller's fields
+// Vessel.cs:2694
+bool EvaHost::HeightRay(const Kerbal& k, EvaRaycastHit& hit, Part** below) {
+    const Vessel& v = *k.part->vessel;
+    if (!v.loaded || v.packed) return false;
+    const float length = static_cast<float>(std::max(v.altitude, 0.0) + 1000.0);
+    return Ray(&k, v.vesselTransform.position, -v.upAxis.ToVector3f(), length, KerbalEVA::kDefaultEquivalent | 0x8000 | 0x80000, false, hit, below);
+}
+
+// Vessel.cs:2675 GetHeightFromSurface, into the vessel's and the controller's fields
 void EvaHost::GroundRay(Kerbal& k) {
     Vessel& v = *k.part->vessel;
     v.heightFromSurface = -1.0f;
     k.eva->heightFromSurfaceHitDistance = 0.0f;
     k.eva->heightFromSurfaceHitNormal = Vector3f::zero();
     k.eva->vesselSurfaceAnchored = true;
-    if (!v.loaded || v.packed) return;
-    const float length = static_cast<float>(std::max(v.altitude, 0.0) + 1000.0);
     EvaRaycastHit hit;
     Part* below = nullptr;
-    if (!Ray(&k, v.vesselTransform.position, -v.upAxis.ToVector3f(), length, KerbalEVA::kDefaultEquivalent | 0x8000 | 0x80000, false, hit, &below)) return;
+    if (!HeightRay(k, hit, &below)) return;
     v.heightFromSurface = hit.distance;
     k.eva->heightFromSurfaceHitDistance = hit.distance;
     k.eva->heightFromSurfaceHitNormal = hit.normal;
@@ -1278,15 +1283,16 @@ void EvaHost::Triggers(Kerbal& k) {
         own.emplace_back(static_cast<int>(i), Place(k.engine->Shape(i), k.part->partTransform));
         reach = std::max(reach, (own.back().second.position - at).magnitude() + RadiusOf(own.back().second.shape));
     }
-    std::set<std::pair<int, Trigger*>> now;
-    std::vector<std::pair<int, Trigger*>> order;
+    using Pairs = std::vector<std::pair<int, Trigger*>>;
+    const auto in = [](const Pairs& list, const std::pair<int, Trigger*>& p) { return std::find(list.begin(), list.end(), p) != list.end(); };
+    Pairs now;
     for (Vessel* v : FlightGlobals::VesselsLoaded) {
         if (v == nullptr || v == k.part->vessel || v->state == Vessel::State::DEAD) continue;
         for (Part* p : v->parts)
             for (Trigger* t : PartTriggers(*p, nullptr)) {
                 if ((t->placed.position - at).magnitude() > reach + t->radius) continue;
                 for (const auto& [i, shape] : own)
-                    if (ShapesOverlap(shape, t->placed) && now.insert({i, t}).second) order.emplace_back(i, t);
+                    if (ShapesOverlap(shape, t->placed)) now.emplace_back(i, t);
             }
     }
     const auto ladderEnd = [&](int i, Trigger* t, bool reached) {
@@ -1294,17 +1300,17 @@ void EvaHost::Triggers(Kerbal& k) {
         if (k.data->colliders[static_cast<size_t>(i)].Has("ladderTop")) k.eva->topLadderEndReached = reached;
         if (k.data->colliders[static_cast<size_t>(i)].Has("ladderBottom")) k.eva->bottomLadderEndReached = reached;
     };
-    const std::set<std::pair<int, Trigger*>> was = std::exchange(k.touching, now);
+    const Pairs was = std::exchange(k.touching, now);
     Call(k, [&] {
         for (const auto& pair : was)
-            if (now.find(pair) == now.end()) {
+            if (!in(now, pair)) {
                 // a destroyed or unloaded part sends no message; its collider is gone for CheckLadderTriggers
                 if (pair.second->collider.part == nullptr || LoadedPart(pair.second->collider.part->fields.flightID) == nullptr) continue;
                 ladderEnd(pair.first, pair.second, true);
                 k.eva->OnTriggerExit(&pair.second->collider);
             }
-        for (const auto& [i, t] : order) {
-            if (was.find({i, t}) == was.end() || k.eva->OnALadder()) ladderEnd(i, t, false);
+        for (const auto& [i, t] : now) {
+            if (!in(was, {i, t}) || k.eva->OnALadder()) ladderEnd(i, t, false);
             k.eva->OnTriggerStay(&t->collider);
         }
     });
@@ -1513,8 +1519,8 @@ bool EvaHost::State(uint32_t vesselId, kspcore_eva_state& out) {
         out.propellant_max = e.FuelCapacity();
     }
     out.speed = e.currentSpd;
-    GroundRay(*k);
-    out.height_from_ground = k->part->vessel->heightFromSurface;
+    EvaRaycastHit below;  // asked here and not written into the vessel: a state query must not change the flight
+    out.height_from_ground = HeightRay(*k, below, nullptr) ? below.distance : -1.0f;
     out.visor_offset = e.visorTextureOffsetY;
     const Vector3f linear = k->part->partTransform.InverseTransformDirection(e.packLinear), angular = e.cmdRot;
     for (int i = 0; i < 3; ++i) {

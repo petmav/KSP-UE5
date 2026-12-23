@@ -34,6 +34,7 @@
     } while (0)
 
 static uint32_t kerbal; /* the vessel */
+static int through = KSPCORE_EVA_ANY_HATCH; /* the hatch leave() uses */
 static char name[2][64]; /* the first two of the crew */
 static kspcore_eva_state eva;
 
@@ -194,6 +195,15 @@ static double seat_propellant(const kspcore_confignode* root, const char* name) 
     return total;
 }
 
+static const kspcore_part_state* part_of(uint32_t id) {
+    const kspcore_snapshot_view* s = snap();
+    uint32_t i;
+    for (i = 0; i < s->part_count; ++i)
+        if (s->parts[i].id == id) return &s->parts[i];
+    CHECK(0 && "the part is gone");
+    return NULL;
+}
+
 static uint32_t find_pod(void) {
     const kspcore_snapshot_view* s = snap();
     uint32_t i;
@@ -222,7 +232,7 @@ static void leave(uint32_t pod, int seat) {
     const int32_t ship = active()->id;
     int i;
     n_seen = 0;
-    kerbal = kspcore_eva_start(sim, pod, seat, KSPCORE_EVA_ANY_HATCH);
+    kerbal = kspcore_eva_start(sim, pod, seat, through);
     CHECK(kerbal != 0);
     look();
     CHECK(eva.vessel_id == kerbal && (eva.flags & KSPCORE_EVA_READY) == 0);
@@ -323,6 +333,24 @@ static void pad(const char* craft) {
     for (i = 0; i < snap()->part_count && other == 0; ++i)
         if (snap()->parts[i].id != pod) other = snap()->parts[i].id;
     CHECK(kspcore_eva_start(sim, other, 0, KSPCORE_EVA_ANY_HATCH) == 0); /* nobody in it */
+
+    /* the mouse on the hatch: 4.6 m to the pod's left, 0.2 m up (tools/wp32b/make_test_data.py) */
+    {
+        const kspcore_part_state* s = part_of(pod);
+        const double from[3] = {-8.0, 0.2, 0.0}, over[3] = {-8.0, 1.5, 0.0}, inward[3] = {1.0, 0.0, 0.0};
+        double o[3], u[3], w[3];
+        uint32_t hit = 0;
+        turn(s->rotation, from, o);
+        turn(s->rotation, over, u);
+        turn(s->rotation, inward, w);
+        for (k = 0; k < 3; ++k) { o[k] += s->position[k]; u[k] += s->position[k]; }
+        CHECK(kspcore_eva_pick_hatch(sim, u, w, &hit, &through) == 0);
+        CHECK(kspcore_eva_pick_hatch(sim, o, w, &hit, &through) == 1);
+        CHECK(hit == pod && through >= 0);
+        CHECK(kspcore_eva_start(sim, pod, 0, through + 100) == 0); /* no such hatch */
+        printf("  hatch %d; hatch %d refused: %s\n", through, through + 100, kspcore_eva_refusal(sim));
+        CHECK(strcmp(kspcore_eva_refusal(sim), kspcore_game_localize("#autoLOC_111934", NULL)) == 0);
+    }
     CHECK(snap()->vessel_count == 1);
 
     printf("-- %s leaves\n", name[0]);
@@ -586,15 +614,6 @@ static void crash(void) {
 
 /* ---- in orbit ------------------------------------------------------------------------------------------------------------------- */
 
-static const kspcore_part_state* part_of(uint32_t id) {
-    const kspcore_snapshot_view* s = snap();
-    uint32_t i;
-    for (i = 0; i < s->part_count; ++i)
-        if (s->parts[i].id == id) return &s->parts[i];
-    CHECK(0 && "the part is gone");
-    return NULL;
-}
-
 /* the kerbal's place from the pod in the pod's own axes */
 static void from_pod(uint32_t pod, double* place) {
     const kspcore_part_state* p = part_of(pod);
@@ -738,6 +757,21 @@ static void orbit(void) {
     /* a ship fills the jetpack for nothing: evaJetpack has reinitResourcesOnStoreInVessel (ModuleInventoryPart.cs:832) */
     CHECK_NEAR(seat_propellant(root, name[0]), EVA_REF_PROPELLANT, 0.0);
     kspcore_confignode_release(root);
+
+    /* boarding without the key; what the shell draws */
+    leave(pod, seat_of(pod, name[0]));
+    until("Ladder (Idle)", 0, 100);
+    frames(60);
+    look();
+    {
+        kspcore_eva_animation play[8];
+        const size_t count = kspcore_eva_animations(sim, 0, play, 8);
+        CHECK(count == 1 && strcmp(play[0].name, "syn_ladderIdle") == 0 && play[0].weight == 1.0f && play[0].length == 1.0f);
+        CHECK(strcmp(eva.animation, play[0].name) == 0 && strcmp(eva.crew_name, name[0]) == 0 && strncmp(eva.part_name, "kerbalEVA", 9) == 0);
+    }
+    CHECK(kspcore_eva_board(sim, kerbal) == 1);
+    frames(2);
+    CHECK(vessel((int32_t)kerbal) == NULL && active()->id == ship && seat_of(pod, name[0]) >= 0);
 
     /* the game ends with a kerbal outside */
     leave(pod, seat_of(pod, name[0]));
