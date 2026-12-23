@@ -7,6 +7,7 @@
 
 namespace ksp {
 class CelestialBody;
+class Planetarium;
 }  // namespace ksp
 namespace ksp::physics {
 class PhysicsBubble;
@@ -14,9 +15,14 @@ class PhysicsBubble;
 
 namespace ksp::host {
 
-// PSystemSetup.OnSceneChange (PSystemSetup.cs:917-928): no body holds the world. A resumed flight starts here; FlightDriver.Start's
-// SetActiveVessel then makes the vessel's body the dominant one (FlightGlobals.cs:1040 -> OrbitPhysicsManager.cs:322-343).
+// PSystemSetup.OnSceneChange (PSystemSetup.cs:917-928): no body holds the world.
 void ClearReferenceFrame(const std::vector<CelestialBody*>& bodies);
+
+// A resumed flight starts with no body holding the world; FlightDriver.Start's SetActiveVessel then makes the vessel's body the dominant one
+// (FlightGlobals.cs:1040 -> OrbitPhysicsManager.cs:322-343). KSP's Planetarium lives as long as the game, so there the world's axes and the
+// Sun's place in it are whatever the last scene left. Here they are those of a fresh Planetarium (Planetarium.cs:182-191, angle 0) with the
+// Sun at the origin: one save gives one flight, bit for bit, whatever was flown before.
+void StartResumedFrame(Planetarium& planetarium, const std::vector<CelestialBody*>& bodies);
 
 // PSystemSetup.SetSpaceCentre (PSystemSetup.cs:978-993): the home body holds the world, its attitude too when `rotating`. A launch starts
 // here (the ship is assembled on the pad before there is an active vessel), and so do the scenes without a flight.
@@ -26,9 +32,10 @@ void SetHomeReferenceFrame(const std::vector<CelestialBody*>& bodies, CelestialB
 // would otherwise lie up to 7e10 m from Jolt's origin, where the single-precision broad phase cannot tell two quads apart.
 void CentrePhysicsOrigin(physics::PhysicsBubble& bubble, const CelestialBody& dominant);
 
-// VesselPrecalculate.CalculatePhysicsStats (VesselPrecalculate.cs:388) for the vessels of the loaded game, as FloatingOrigin.setOffset does for
-// a packed vessel after a long shift (FloatingOrigin.cs:194-197). KSP shows nothing before the first FixedUpdate has done this; the host's
-// first snapshot comes earlier, and the centre of mass was still where single-precision coordinates far from the origin had put it.
-void RefreshPackedVessels();
+// The vessels of the loaded game at their places again, once the world's origin is near them. FlightDriver.Start (FlightDriver.cs:209-220) puts
+// them there while the origin is at the Sun, and Transform positions are single precision: up to 512 m off at Kerbin. KSP repairs that in the
+// first FixedUpdate (OrbitDriver.UpdateOrbit, VesselPrecalculate.SetLandedPosRot, .CalculatePhysicsStats), before it shows anything; the host's
+// first snapshot comes earlier.
+void PlaceResumedVessels();
 
 }  // namespace ksp::host

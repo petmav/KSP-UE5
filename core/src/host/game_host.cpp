@@ -1212,7 +1212,7 @@ void GameHost::Impl::Flight::Awake() {
     opm = std::make_unique<OrbitPhysicsManager>();
     if (FlightDriver::StartupBehaviour == FlightDriver::StartupBehaviours::RESUME_SAVED_FILE ||
         FlightDriver::StartupBehaviour == FlightDriver::StartupBehaviours::RESUME_SAVED_CACHE)
-        ClearReferenceFrame(im.sys->Bodies());
+        StartResumedFrame(im.planetarium, im.sys->Bodies());
     driver->Awake();
     driver->Start();
     ShipConstruction::env.CurrentGame = HighLogic::CurrentGame();  // after Game.Load: the live game, not the freed one
@@ -1248,16 +1248,14 @@ void GameHost::Impl::Flight::Awake() {
     if (active == nullptr && !FlightGlobals::Vessels.empty()) active = FlightGlobals::Vessels.front();
     if (active == nullptr) throw std::runtime_error("the flight scene has no vessel");
     // FlightDriver.cs:223 (BubbleScene::Start): the world origin moves to the active vessel, FlightGlobals.ready, OrbitPhysicsManager.Start
+    if (owned.empty()) PlaceResumedVessels();
     FloatingOrigin::SetOffset(Vector3d(active->vesselTransform.position));
     FlightGlobals::ActiveVessel = active;
     FlightGlobals::currentMainBody = active->mainBody();
     FlightGlobals::ready = true;
     Vessel::env.frameCount += 1000;  // every vessel made so far is past its physics hold (Vessel.PhysicsHoldExpired)
     opm->Start();
-    if (owned.empty()) {
-        CentrePhysicsOrigin(*bubble, *active->mainBody());
-        RefreshPackedVessels();
-    }
+    if (owned.empty()) CentrePhysicsOrigin(*bubble, *active->mainBody());
     // Vessel.MakeActive runs once, as under FlightDriver.Start (a loaded flight: FlightGlobals.SetActiveVessel, FlightDriver.cs:224; a new
     // launch: ShipConstruction.cs:420). The loaded flight's ran above, before this scene had a StageManager, so its ResumeStaging (the
     // staging stack at the vessel's current stage: Vessel.cs:2140, StageManager.cs:286) is what is left to run.

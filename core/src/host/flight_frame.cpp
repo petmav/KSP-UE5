@@ -3,6 +3,7 @@
 
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/celestial/planetarium.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
 #include "ksp/physics/physics_bubble.hpp"
 #include "ksp/vessel/vessel.hpp"
@@ -17,6 +18,14 @@ void ClearReferenceFrame(const std::vector<CelestialBody*>& bodies) {
     }
 }
 
+void StartResumedFrame(Planetarium& planetarium, const std::vector<CelestialBody*>& bodies) {
+    ClearReferenceFrame(bodies);
+    planetarium.inverseRotAngle = 0.0;
+    Planetarium::Zup = Planetarium::AwakeZup(0.0);
+    planetarium.rotation = Planetarium::AwakeRotation(0.0);
+    if (planetarium.Sun != nullptr) planetarium.Sun->position = Vector3d();
+}
+
 // PSystemSetup.cs:978-993 SetSpaceCentre (the reference frame part)
 void SetHomeReferenceFrame(const std::vector<CelestialBody*>& bodies, CelestialBody& home, bool rotating) {
     ClearReferenceFrame(bodies);
@@ -29,9 +38,13 @@ void CentrePhysicsOrigin(physics::PhysicsBubble& bubble, const CelestialBody& do
     if (!centre.IsZero()) bubble.RebasePhysicsOrigin(centre);
 }
 
-void RefreshPackedVessels() {
-    for (Vessel* v : FlightGlobals::Vessels)
-        if (v != nullptr && v->state != Vessel::State::DEAD && v->packed) v->precalc.CalculatePhysicsStats();
+void PlaceResumedVessels() {
+    for (Vessel* v : FlightGlobals::Vessels) {
+        if (v == nullptr || v->state == Vessel::State::DEAD || !v->packed) continue;
+        if (v->LandedOrSplashed()) v->precalc.SetLandedPosRot();
+        else v->orbitDriver->updateFromParameters(true);
+        v->precalc.CalculatePhysicsStats();
+    }
 }
 
 }  // namespace ksp::host
