@@ -418,6 +418,15 @@ add_test(NAME capi.career_dialogs
                  $<TARGET_FILE:capi_career_dialogs> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_dialogs_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
 set_tests_properties(capi.career_dialogs PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-46: the calls of the Unreal shell's career flow (main menu, space center, launch, recovery, tracking station), in its order
+add_executable(capi_career_shell capi/capi_career_shell.c)
+target_include_directories(capi_career_shell PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_shell PRIVATE kspcore)
+set(_career_shell_work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_shell_work)
+add_test(NAME capi.career_shell
+         COMMAND capi_career_shell ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_shell_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+set_tests_properties(capi.career_shell PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-46c: the command numbers of the public headers are unique
 add_test(NAME capi.command_numbers COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/ci/check_command_numbers.py ${PROJECT_SOURCE_DIR}/include/kspcore)
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an

@@ -90,25 +90,7 @@ void UKspSimSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		CVarKspScatter->Set(Density, ECVF_SetByCommandline);
 	}
-	FString Craft;
-	if (!FParse::Value(FCommandLine::Get(), TEXT("KspLaunch="), Craft))
-	{
-		return;
-	}
-	FKspGameConfig Config = DefaultGameConfig();
-	FParse::Value(FCommandLine::Get(), TEXT("KspReducedModels="), Config.ReducedModelDir);
-	if (FPaths::IsRelative(Craft))
-	{
-		Craft = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT(".."), Craft));
-	}
-	FString Site = TEXT("LaunchPad");
-	FParse::Value(FCommandLine::Get(), TEXT("KspSite="), Site);
-	FString Error;
-	if (!StartSandboxFlight(Config, TEXT("slice"), Craft, Site, Error))
-	{
-		UE_LOG(LogKspShell, Error, TEXT("-KspLaunch failed: %s"), *Error);
-		return;
-	}
+	// the shot and key switches apply to every session (the editor's too, KspSceneDirector)
 	FParse::Value(FCommandLine::Get(), TEXT("KspShot="), ShotFile);
 	FString Keys;
 	if (FParse::Value(FCommandLine::Get(), TEXT("KspKeys="), Keys, false))
@@ -143,6 +125,25 @@ void UKspSimSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		{
 			ShotFrames.Add(300);
 		}
+	}
+	FString Craft;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("KspLaunch="), Craft))
+	{
+		return;
+	}
+	FKspGameConfig Config = DefaultGameConfig();
+	FParse::Value(FCommandLine::Get(), TEXT("KspReducedModels="), Config.ReducedModelDir);
+	if (FPaths::IsRelative(Craft))
+	{
+		Craft = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT(".."), Craft));
+	}
+	FString Site = TEXT("LaunchPad");
+	FParse::Value(FCommandLine::Get(), TEXT("KspSite="), Site);
+	FString Error;
+	if (!StartSandboxFlight(Config, TEXT("slice"), Craft, Site, Error))
+	{
+		UE_LOG(LogKspShell, Error, TEXT("-KspLaunch failed: %s"), *Error);
+		return;
 	}
 }
 
@@ -360,10 +361,15 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 			bFocus = FSlateApplication::Get().IsActive();
 		}
 	}
+	if (PointerOverride.IsSet())
+	{
+		Mouse = PointerOverride.GetValue();
+		bFocus = true;
+	}
 	// the pointer is over shell UI: core locks the ship controls while it is (the HUD, and the map's maneuver gizmo and menu). A scripted session
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
 	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()) ||
-		(PartWindow && PartWindow->IsPointerOver()));
+		(PartWindow && PartWindow->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
 	if (bHadFocus && !bFocus)
 	{
 		InputDevice->ReleaseAll();   // no key-up reaches a window without focus
@@ -408,8 +414,15 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	if (InputSource ? InputSource(Input) : DefaultInput(Input))
 	{
 		Sim->SetInput(Input);
-		CycleMapFocus(Input);
-		PartWindow->HandleInput(Input, *Sim);
+		if (SceneView)
+		{
+			SceneView->BeforeFrame(Input, DtReal);
+		}
+		else
+		{
+			CycleMapFocus(Input);
+			PartWindow->HandleInput(Input, *Sim);
+		}
 	}
 	if (!Sim->Frame(DtReal))
 	{
@@ -544,9 +557,35 @@ void UKspSimSubsystem::ApplyScatter()
 	}
 }
 
+bool UKspSimSubsystem::IsPresenting() const
+{
+	return PresentOverride.Get(FApp::CanEverRender());
+}
+
+UKspPartAssets& UKspSimSubsystem::EnsurePartAssets()
+{
+	if (!PartAssets)
+	{
+		PartAssets = NewObject<UKspPartAssets>(this);
+	}
+	return *PartAssets;
+}
+
+void UKspSimSubsystem::PlaceEditorParts()
+{
+	Anchor.Reset();   // Unity world positions of the building: the origin is the floor
+	UpdatePartActors();
+	DrawColliderProxies();
+}
+
 void UKspSimSubsystem::Place()
 {
-	const bool bPresent = PresentOverride.Get(FApp::CanEverRender());
+	if (SceneView)
+	{
+		SceneView->Place();
+		return;
+	}
+	const bool bPresent = IsPresenting();
 	if (bPresent)
 	{
 		// the terrain stream is delivered once: taken every frame, whether or not there is a vessel to look at

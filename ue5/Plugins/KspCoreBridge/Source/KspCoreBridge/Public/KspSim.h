@@ -486,6 +486,7 @@ public:
 
 private:
 	friend struct FKspSceneFlow;
+	friend struct FKspCareer;
 
 	void RefreshViews();
 
