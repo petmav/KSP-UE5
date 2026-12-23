@@ -71,6 +71,15 @@ InventoryHost::InventoryHost(InventoryHostScene scene) : scene_(std::move(scene)
         if (scene_.screenMessage) scene_.screenMessage(text, duration);
     };
     InventoryEnvironment::universalTime = [] { return Planetarium::GetUniversalTime(); };
+    InventoryEnvironment::inventoryDestroyed = [this](ModuleInventoryPart& m) {  // unloaded with its ship, deleted in the editor (OnPartDie does not see these)
+        if (placing_ == &m) placing_ = nullptr;
+        DropGrids({&m});
+        if (cursor_->currentInventory == &m) cursor_->currentInventory = nullptr;
+        if (!construction_) return;
+        for (const auto& u : construction_->uiInventories)
+            if (u->inventoryPartModule == &m) ForgetSlots(*u);
+        construction_->Forget(m);
+    };
     cursor_ = std::make_unique<UIPartActionControllerInventory>();
     UIPartActionControllerInventory::Instance = cursor_.get();
     cursor_->Start();
@@ -124,6 +133,7 @@ InventoryHost::~InventoryHost() {
     std::set<ModuleInventoryPart*> all;
     for (const auto& g : grids_) all.insert(g.first);
     DropGrids(all);
+    InventoryEnvironment::inventoryDestroyed = nullptr;
     cursor_->ResetInventoryCacheValues();
     cursor_->OnDestroy();
     UIPartActionControllerInventory::Instance = nullptr;
@@ -171,15 +181,19 @@ void InventoryHost::OnCrewMoved(events::GameEvents::FromToAction<Part*, Part*> d
                 if (c) staleCrew_.insert(c);
 }
 
+void InventoryHost::ForgetSlots(const UIPartActionInventory& grid) {
+    for (const auto& s : grid.slotButton) {
+        if (cursor_->currentInventorySlotClicked == s.get()) cursor_->currentInventorySlotClicked = nullptr;
+        if (cursor_->currentInventorySlotHovered == s.get()) cursor_->currentInventorySlotHovered = nullptr;
+        if (cursor_->currentInventorySlotEmptied == s.get()) cursor_->currentInventorySlotEmptied = nullptr;
+    }
+}
+
 void InventoryHost::DropGrids(const std::set<ModuleInventoryPart*>& dead) {
     for (ModuleInventoryPart* m : dead) {
         const auto it = grids_.find(m);
         if (it == grids_.end()) continue;
-        for (const auto& s : it->second->slotButton) {
-            if (cursor_->currentInventorySlotClicked == s.get()) cursor_->currentInventorySlotClicked = nullptr;
-            if (cursor_->currentInventorySlotHovered == s.get()) cursor_->currentInventorySlotHovered = nullptr;
-            if (cursor_->currentInventorySlotEmptied == s.get()) cursor_->currentInventorySlotEmptied = nullptr;
-        }
+        ForgetSlots(*it->second);
         if (cursor_->currentInventory == m) cursor_->currentInventory = nullptr;
         if (m->pawInventory == it->second.get()) {
             m->pawInventory = nullptr;
