@@ -178,10 +178,23 @@ static void vab(const char* craft, char* saved, size_t saved_size, char name[4][
     CHECK(kspcore_inventory_return(sim) == 1);
     CHECK(kspcore_editor_save(sim, 1) == 1);
     snprintf(saved, saved_size, "%s", kspcore_editor_saved_path(sim));
+    CHECK(kspcore_editor_load_craft(sim, saved, 0) == 1); /* the craft file holds what the pod holds */
+    frames(10);
+    dump("vab-reloaded");
 }
 
-static void pad(const char* craft) {
-    CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
+/* the editor's launch button, as KSP's: it saves the game first; the craft in the editor is the one launched */
+static void pad(void) {
+    int i;
+    n_seen = 0;
+    CHECK(kspcore_editor_launch(sim, "LaunchPad") != 0);
+    for (i = 0; i < 20 && requested_scene() < 0; ++i) {
+        kspcore_editor_check c;
+        memset(&c, 0, sizeof c);
+        c.struct_size = sizeof c;
+        if (kspcore_editor_check_get(sim, &c) == 1) CHECK(kspcore_editor_check_answer(sim, 1) == 1);
+        frames(1);
+    }
     enter_flight();
     frames(60);
     dump("pad-start");
@@ -361,7 +374,7 @@ int main(int argc, char** argv) {
     snprintf(pod_name, sizeof pod_name, "mk1-3pod");
     start_game(argc, argv, "wp33b");
     vab(argv[5], saved, sizeof saved, name);
-    pad(saved);
+    pad();
     {
         const uint32_t pod = part_named(pod_name);
         CHECK(pod != 0);

@@ -75,7 +75,8 @@ class Game:
         flat = dict(physics[0])
         for _, n in physics[1]:
             flat.update(dict(n[0]))
-        self.weight_limit = f32(float(flat["ConstructionWeightLimit"]))
+        # PhysicsGlobals.cs:413: the default, GravitationalAcceleration * 60, unless Physics.cfg sets it
+        self.weight_limit = float(flat.get("ConstructionWeightLimit", 9.80665 * 60.0))
 
     def module(self, part, name):
         for m in nodes(self.parts[part], "MODULE"):
@@ -297,7 +298,9 @@ class Script:
         self.out("call", "pick-no-slot", 0, NO_SLOT)
         self.out("call", "put-nothing", 0, NOTHING)
         self.out("call", "hold-tank", 1, 0)
-        self.out("call", "put-tank", 0, NOT_STORABLE)
+        # the tank's packed volume (its ModuleCargoPart) is more than the pod holds
+        assert self.game.cargo("fuelTankSmall")[1] > pod.volume_limit
+        self.out("call", "put-tank", 0, VOLUME)
         self.add("lamp", "groundLight1", pod, 0)
         self.add("kits", "evaRepairKit", pod, 1)
         self.add("kit-2", "evaRepairKit", pod, 1)
@@ -321,6 +324,7 @@ class Script:
         self.move("chute-out", seat[1], 0, pod, 1)
         self.move("lamp-volume", pod, 0, seat[1], 0)
         self.dump("vab-end", self.aboard())
+        self.dump("vab-reloaded", self.aboard())
 
         # the craft carries the pod's inventory; the seats' are the roster's
         self.editor = False
