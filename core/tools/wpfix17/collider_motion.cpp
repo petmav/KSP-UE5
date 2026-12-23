@@ -1,6 +1,9 @@
 // WP-FIX-17, local listing (not a test): which colliders of the parts of a game install can move or be switched off, and by which module.
 //
-//   collider_motion <game_root> <data_dir> <scratch dir> <out.tsv>
+//   collider_motion <game_root> <data_dir> <scratch dir> <out.tsv> [part]
+//
+// With `part`: only that part's solid colliders at both ends of its first clip, as the first surface met by rays along -z and +z of the part (x = 0, a ray every
+// 0.25 m of y): the floor and the roof of a bay, to place something in it.
 //
 // For every part with a readable model, one row per collider and cause:
 //   part, category, module.field = value (every MODULE value of the part's cfg that names a clip or a transform of the model), cause (clip / transform),
@@ -23,6 +26,8 @@
 #include "ksp/parts/available_part.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_model.hpp"
+#include "ksp/physics/mu_part_colliders.hpp"
+#include "ksp/physics/vessel_physics.hpp"
 
 namespace {
 
@@ -80,6 +85,33 @@ int main(int argc, char** argv) {
     if (!host::GameProcess::Init(cfg, error) || !host::GameProcess::LoadDatabase(nullptr, error)) {
         std::fprintf(stderr, "%s\n", error.c_str());
         return 1;
+    }
+    if (argc > 5) {
+        for (const auto& up : host::ProcessGameData().parts.loadedParts) {
+            if (!up || up->name != argv[5]) continue;
+            const auto proto = host::GameProcess::Prototype(host::GameProcess::ModelId(up->name));
+            if (!proto || !proto->Valid() || proto->rig.Animations().empty()) continue;
+            for (int end = 0; end < 2; ++end) {
+                mu::PartModelRig rig = proto->rig;
+                rig.SampleClip(0, 0, end == 0 ? 0.0f : rig.Animations()[0].chunk->clips[0].Length());
+                const std::vector<physics::ColliderProxy> solid = physics::ProxiesFromShapes(rig.Colliders());
+                std::printf("%s, clip at %d: y, first surface along -z, along +z (from the axis)\n", up->name.c_str(), end);
+                for (double y = -7.0; y <= 7.0; y += 0.25) {
+                    double at[2] = {99.0, 99.0};
+                    for (int way = 0; way < 2; ++way)
+                        for (const physics::ColliderProxy& c : solid) {
+                            double d = 0.0;
+                            Vector3d n;
+                            if (physics::ShapeRayCast({physics::ShapeOf(c), Vector3d(c.center), QuaternionD(c.rotation)}, Vector3d(0.0, y, 0.0),
+                                                      Vector3d(0.0, 0.0, way == 0 ? -1.0 : 1.0), at[way], d, n))
+                                at[way] = std::min(at[way], d);
+                        }
+                    if (at[0] < 99.0 || at[1] < 99.0) std::printf("%6.2f %7.3f %7.3f\n", y, at[0], at[1]);
+                }
+            }
+        }
+        host::GameProcess::Shutdown();
+        return 0;
     }
     std::ofstream out(argv[4], std::ios::binary);
     out << "part\tcategory\tmodule\tcause\tcollider\tkind\ttrigger\ttag\tlayer\tmoved_m\tscaled\n";
