@@ -493,7 +493,7 @@ struct DebugHost::Impl {
         PartContactEnvironment::noCrashDamage = CheatOptions::NoCrashDamage;
         DeployablesEnvironment::noCrashDamage = CheatOptions::NoCrashDamage;
         WheelModuleEnvironment::noCrashDamage = CheatOptions::NoCrashDamage;
-        ContractsEnvironment::Current().ignoreAgencyMindsetOnContracts = CheatOptions::IgnoreAgencyMindsetOnContracts;
+        Contracts::ContractsEnvironment::Current().ignoreAgencyMindsetOnContracts = CheatOptions::IgnoreAgencyMindsetOnContracts;
         EditorEnvironment::Current().allowPartClipping = CheatOptions::AllowPartClipping;
         EditorEnvironment::Current().nonStrictAttachmentOrientation = CheatOptions::NonStrictAttachmentOrientation;
         InventoryEnvironment::IgnoreEVAConstructionMassLimit = CheatOptions::IgnoreEVAConstructionMassLimit;
@@ -595,12 +595,12 @@ struct DebugHost::Impl {
             if (!dotnet::TryParseDouble(a[i], n[i - 1])) return Fail(KSPCORE_CONSOLE_BAD_ARGS, usage);
         const double latitude = n[0], longitude = n[1];
         // FormatValues (:352): altitude, pitch and heading to two decimals
-        const double altitude = dotnet::Math::Round(n[2], 2), pitch = dotnet::Math::Round(n[3], 2), heading = dotnet::Math::Round(n[4], 2);
+        const double altitude = dotnet::Math::Round(n[2], 2, dotnet::MidpointRounding::ToEven), pitch = dotnet::Math::Round(n[3], 2, dotnet::MidpointRounding::ToEven), heading = dotnet::Math::Round(n[4], 2, dotnet::MidpointRounding::ToEven);
         if (!force) {
             // GetSugestedAltitude (:333); vessel.vesselSize is ShipConstruction.CalculateCraftSize of its parts
             const Vector3f size = ShipConstruction::CalculateCraftSize(av->parts, av->rootPart);
             const float largest = size.x > size.y ? (size.x > size.z ? size.x : size.z) : (size.y > size.z ? size.y : size.z);
-            const double suggested = dotnet::Math::Round(static_cast<double>(largest), 2) * 0.5 + 5.0;
+            const double suggested = dotnet::Math::Round(static_cast<double>(largest), 2, dotnet::MidpointRounding::ToEven) * 0.5 + 5.0;
             if (altitude < suggested)
                 return Fail(KSPCORE_CONSOLE_REFUSED,
                             Localizer::Format("#autoLOC_6006032", {F(size.x, 2), F(size.y, 2), F(size.z, 2), F(suggested, 2)}) + " alt >= " +
