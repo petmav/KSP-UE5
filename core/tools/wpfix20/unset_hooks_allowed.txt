@@ -48,7 +48,7 @@ EvaEnvironment::{portraitGallery} | shell | the crew portraits are the shell's
 FlightEvaEnvironment::{kerbalBailedOut} | gap | S: the face of a kerbal that bails out (portrait state)
 KerbalEnvironment::{portraitGallery, portraitCrewDie, effect} | shell | portraits and avatar cameras are drawn by the shell
 Kerbal::{astronautComplexLevel} | nobody | read by the unhosted portrait code only: EVA rights are asked of GameVariables
-CrewHatchEnvironment::{raycast, flightDriverPause, pointerOverUI, cursorLocked, mouseLeftClick, showTooltip, spawnDialog, terminateDialog} | gap | M: clicking a hatch does nothing (crew transfer and EVA by hatch); the part window's crew list and the keys do the same
+CrewHatchEnvironment::{raycast, flightDriverPause, pointerOverUI, cursorLocked, mouseLeftClick, showTooltip, spawnDialog, terminateDialog, messages} | gap | M: clicking a hatch does nothing (crew transfer and EVA by hatch); the part window's crew list and the keys do the same
 KerbalEVA::{effectNamesStartingWith, loadingBufferMaskActive, suitColorChanged} | shell | particles, suit colours and the loading picture
 KerbalEVA::{groundSciencePartAt} | gap | M: Breaking Ground: placing and taking ground science parts by a kerbal
 RetractableLadder::{loadedSceneIsEditor, loadedSceneIsMissionBuilder} | core | the scene is asked of SaveEnvironment
@@ -59,7 +59,7 @@ PreBuiltEnvironment::{fileExists} | core | the file system
 PreBuiltSpawnEnvironment::{putShipToGround, checkLaunchClamps, surfaceHeight, toggleVesselComponents, setVesselOrbit, resetKSCMarkers, loadedScene} | gap | M: contracts that place a prepared vessel or station do not spawn it (see ContractsEnvironment::spawnPreBuiltShip)
 CometManager::{explodeWithDebris, cometFragmentDynamicPressureModifier} | gap | M: a comet that breaks up in the atmosphere leaves no fragments
 SpaceObjectsEnvironment::{gameDatabaseConfigNodes, addVessel, bodyReached} | core | the game database, the flight state and ProgressTracking are core's own
-FinePrintEnvironment::{postScreenMessage, researchedValidContractObjectives, haveModuleTech, probeCoresUnlocked, deltaTime} | core | the text goes to the game's own message list; R&D and Vessel::env answer
+FinePrintEnvironment::{researchedValidContractObjectives, haveModuleTech, probeCoresUnlocked, deltaTime} | core | R&D and Vessel::env answer
 FinePrintEnvironment::{waypointManagerPresent, lateralDistanceToVessel, setupOrbitRenderer, cleanupOrbitRenderer, orbitRendererDriverOrbit} | gap | M: contract waypoints and contract orbits are not shown on the map (waypoint manager, orbit renderers)
 FinePrintEnvironment::NavWaypointSeam::{isActive, isUsing, isBlinking, setBlinking, deactivate, setup} | gap | M: no navigation waypoint on the navball (with the waypoint manager)
 FinePrintEnvironment::{cometTypeName} | gap | S: the class of a comet is missing in a contract's text
@@ -110,7 +110,7 @@ MissionsEnvironment::{makingHistorySignedMission, buildMissionFileHash, analytic
 MissionsEnvironment::{addNodeLabel, removeNodeLabel, refreshMissionRequested, partVessel} | gap | S: Making History: labels of mission nodes in the world and the mission list app
 MissionCheckpointValidator::{modulesAreEqual} | editor | mission editor
 NodeLibraryEnvironment::{homeBody, bodies, randomValue, deltaTime, partRequestResource} | core | FlightGlobals, Part and the random numbers of core
-NodeLibraryEnvironment::{addMessageSystemMessage, getSpaceCenterFacility, getLaunchSite, launchSiteDisplayName} | gap | S: Making History: distances to space center buildings and launch sites; the message app
+NodeLibraryEnvironment::{addMessageSystemMessage, systemMessages, getSpaceCenterFacility, getLaunchSite, launchSiteDisplayName} | gap | S: Making History: distances to space center buildings and launch sites; the message app
 NodeLibraryEnvironment::{craftPartIds} | editor | mission editor
 NodeLibraryEnvironment::{moduleCall, moduleQuery, moduleText, adjusterAttach, removePartModuleAdjuster, partModuleSubclasses, findUnloadedPart, partAddModuleAdjusters, partModuleNames, partModuleAdjusterIds, partRemoveModuleAdjuster, partModuleDisplayName} | gap | M: Making History: mission nodes that repair or break parts, toggle modules or check a module's state only record what they would do
 RestrictionEnvironment::{shipCost, shipSize, stageCount, shipPartNames, shipResources, firstResourceName, partTitle} | core | the ship in the editor is EditorLogic's
@@ -133,7 +133,7 @@ DockingEnvironment::{sceneIsMissionBuilder} | core | no mission builder
 ModuleDockingNode::Delayed::{fn} | carrier | a delayed call
 GrappleEnvironment::{raycast, createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation} | gap | M: the claw never grabs: no ray cast from its head, no joint, no pivot
 ModuleGrappleNode::Delayed::{fn} | carrier | a delayed call
-KerbNetEnvironment::{hasThisDialogOpen, setFoVBounds, refreshErrorState, openDialog} | gap | M: KerbNet: the window with the map seen from the vessel is not hosted
+KerbNetEnvironment::{hasThisDialogOpen, setFoVBounds, refreshErrorState, openDialog, screenMessages} | gap | M: KerbNet: the window with the map seen from the vessel is not hosted
 LinkedMeshEnvironment::{rig} | gap | M: the tube and the far end of struts and fuel lines are not moved to where they end (they work)
 ModulePartVariants::ApplyVariantHooks::{forceDragCubeUpdate, editorRootPart} | gap | S: drag of a part whose variant has its own drag cube until the vessel is loaded again; variant changes of the root part in the editor
 ModuleProceduralFairing::Hooks::{makePanelPhysical, releasePayload, assumeClosedDragCube, assumeDeployedDragCube, findPartWithCraftID, payloadJointFor} | gap | M: fairing panels vanish instead of flying off; drag of a closed fairing; the payload is not held by it
@@ -150,7 +150,7 @@ ScienceModuleEnvironment::{evaAction} | gap | S: golf, banana and Dzhanibekov ex
 ScienceModuleEnvironment::{partActionUIContains} | shell | the part window state
 ModuleScienceExperiment::{OnExperimentReset} | test | an observer
 ManeuverNode::{OnRefocusCamera, OnRemoveScaledSpaceTarget} | shell | the maneuver gizmo and map focus
-PatchedConicSolver::{PostScreenMessage, OnManeuverEditorRefresh} | shell | the maneuver editor; its text
+PatchedConicSolver::{OnManeuverEditorRefresh} | shell | the maneuver editor
 CompoundPart::Hooks::{partTweakerSelected} | gap | S: with tweaking a placed strut in the editor
 Part::{relinkPartInfo, nodeTransformResolver} | gap | S: attach nodes that follow a model transform (nodes given by NODE{transform})
 DragCubeList::Hooks::{realtimeSinceStartup, proceduralDragUpdateInterval, renderProceduralDragCube} | gap | M: procedural drag cubes: drag of fairings, inflated heat shields and robotic parts does not follow their shape
@@ -244,3 +244,14 @@ WheelModuleEnvironment::{trace, asStatusLight, findLightModule, suspensionCollid
 FlightGlobals::Environment::{ignoreGeeForces} | gap | S: the flight log keeps no highest g-force (FlightLogger.cs:193), so there is nothing to pause at a vessel switch
 ModuleOrbitalSurveyor::{transmit, addScience} | test | a test's own transmitter and research; the module sends through ScienceUtil.GetBestTransmitter
 VesselEnvironment::{calculateCraftSize} | shell | only the effects camera reads Vessel.vesselSize (FXCamera)
+
+# lists of messages (see the second half of unset_hooks.py's text)
+EvaEnvironment::{postedMessages} | test | a record beside postScreenMessage, which the host fills
+FlightEvaEnvironment::{messages} | test | a record beside postScreenMessage, which the host fills
+FinePrintEnvironment::{screenMessages} | test | a record beside postScreenMessage, which the host fills
+InventoryEnvironment::{screenMessages} | test | a record beside postScreenMessage, which the host fills
+MissionsEnvironment::{screenMessages} | test | written only while postScreenMessage is not set; the host fills it
+NodeLibraryEnvironment::{screenMessages, dialogMessages} | test | written only while postScreenMessage and spawnMessageDialog are not set; the host fills both
+TransmitterEnvironment::{screenMessages} | test | written only while postScreenMessage is not set; the host fills it
+SerenityMiscEnvironment::{collisionMessages} | test | a record beside partCollision
+ResourceProcessingEnvironment::{screenMessages} | branch | WP-28c shows what drills, converters and scanners say (processing_host.cpp)

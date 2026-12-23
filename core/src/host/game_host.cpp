@@ -483,6 +483,10 @@ struct GameHost::Impl : MissionHostScene {
     bool autoSaveOn = true;  // KSPCORE_CMD_FLIGHT_AUTOSAVE switches it off (WP-FIX-20: on by default, as in KSP)
     void CareerCommand(const kspcore_command& c);
     void UpdateCareerDialogs();
+    void ScreenLine(const std::string& text, float seconds, int style, int slot) {  // WP-FIX-20 (scene_hooks.hpp)
+        const double d[1] = {static_cast<double>(seconds)};
+        PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, style, slot, 0, text.c_str(), d, 1);
+    }
     void EndScene();
     void BuildSnapshot();
     void AddNodes(PartModel& model, uint32_t partId);
@@ -1021,7 +1025,7 @@ void GameHost::Impl::Flight::Compose() {
     models->Install();
     transforms = std::make_unique<PartTransforms>(cfg.dataDir + "/engine_thrust_transforms.json", *models);
     transforms->Install(bubble->ModuleForces());
-    InstallFlightHooks();  // WP-FIX-20
+    InstallFlightHooks([this](const std::string& text, float seconds, int style, int slot) { im.ScreenLine(text, seconds, style, slot); });  // WP-FIX-20
     // Part.FindModelTransform for the docking and grapple nodes (ModuleDockingNode.cs:311, ModuleGrappleNode.cs): the world pose of a transform of the
     // part's model, at its current local transforms; no model or no such transform: null
     DockingEnvironment::modelTransformPose = [this](Part& p, const std::string& name) -> std::optional<DockPose> {
@@ -2101,6 +2105,7 @@ void GameHost::Impl::CareerCommand(const kspcore_command& c) {
 // after a frame: the science messages reach the screen, and a recovery's mission summary is taken from VesselRecovery
 void GameHost::Impl::UpdateCareerDialogs() {
     career.Science().Update([this](const std::string& text, float duration) { MissionScreenMessage(text, duration); });
+    if (flight) ShowModuleMessages([this](const std::string& text, float seconds, int style, int slot) { ScreenLine(text, seconds, style, slot); });
     if (ScenarioRunner::Instance() == nullptr) return;
     for (const std::unique_ptr<ScenarioModule>& module : ScenarioRunner::GetLoadedModules())
         if (auto* v = dynamic_cast<VesselRecovery*>(module.get()))

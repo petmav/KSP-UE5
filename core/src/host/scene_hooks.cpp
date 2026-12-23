@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "ksp/career/career_environment.hpp"
@@ -19,20 +20,72 @@
 #include "ksp/inventory/inventory.hpp"
 #include "ksp/kerbals/kerbal_misc.hpp"
 #include "ksp/localization/localizer.hpp"
+#include "ksp/modules/animation_modules.hpp"
+#include "ksp/modules/deployables.hpp"
 #include "ksp/modules/module_command.hpp"
 #include "ksp/modules/module_data_transmitter.hpp"
 #include "ksp/modules/module_docking_node.hpp"
+#include "ksp/modules/parachutes.hpp"
 #include "ksp/modules/resource_modules.hpp"
 #include "ksp/modules/science_modules.hpp"
+#include "ksp/orbit/patched_conic_solver.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/science/science.hpp"
+#include "ksp/serenity/base_servo.hpp"
 #include "ksp/space_center/pqs_city.hpp"
 #include "ksp/vessel/vessel.hpp"
+#include "ksp/vessel/vessel_autopilot.hpp"
 
 namespace ksp::host {
 
-void InstallFlightHooks() {
+namespace {
+
+constexpr int kUpperCenter = 0, kUpperLeft = 1;  // ScreenMessageStyle.cs
+constexpr int kAntennaSlots = 3;                 // the first of three; 1 and 2 are the time warp's (kspcore_frame.h)
+
+struct Said {
+    std::vector<std::string>* texts;
+    float seconds;
+    int style;
+};
+const std::string kAlarm = "<color=orange>";  // parts that broke or burned up: 6 s, UPPER_CENTER, in every module that says it so
+
+std::vector<Said> ModuleMessages() {
+    return {
+        {&ParachuteEnvironment::screenMessages, 6.0f, kUpperLeft},                    // ModuleParachute.cs: a chute that burned up, or that cannot open in a closed bay
+        {&DeployablesEnvironment::screenMessages, 5.0f, kUpperLeft},                  // ModuleDeployablePart.cs:355, :1011: a panel, radiator or antenna that broke
+        {&AnimationModulesEnvironment::screenMessages, 5.0f, kUpperLeft},             // ModuleAnimateGeneric.cs:556: closed in
+        {&DockingEnvironment::screenMessages, 5.0f, kUpperCenter},                    // ModuleDockingNode.cs: a port that cannot be locked while it moves
+        {&AutopilotEnvironment::screenMessages, 5.0f, kUpperCenter},                  // VesselAutopilot.cs: why SAS went off
+        {&Expansions::Serenity::ServoEnvironment::screenMessages, 5.0f, kUpperCenter},  // BaseServo.cs:285
+    };
+}
+
+}  // namespace
+
+void ShowModuleMessages(const ScreenLine& show) {
+    for (const Said& s : ModuleMessages()) {
+        if (s.texts->empty()) continue;
+        std::vector<std::string> now;
+        now.swap(*s.texts);
+        for (const std::string& text : now) {
+            const bool alarm = text.compare(0, kAlarm.size(), kAlarm) == 0;
+            show(text, alarm ? 6.0f : s.seconds, alarm ? kUpperCenter : s.style, 0);
+        }
+    }
+}
+
+void InstallFlightHooks(ScreenLine show) {
+    for (const Said& s : ModuleMessages()) s.texts->clear();  // of an earlier flight
+    // ModuleDataTransmitter.cs:187-189: how far a transmission is, that it is done, why it cannot start
+    TransmitterEnvironment::postScreenMessage = [show](const std::string& text, int object) { show(text, 4.0f, kUpperLeft, kAntennaSlots + object); };
+    // PatchedConicSolver.cs:195: a maneuver node that cannot be kept
+    PatchedConicSolver::PostScreenMessage = [show](const std::string& text, float seconds) { show(text, seconds, kUpperCenter, 0); };
+    // FinePrint: a contract's vessel enters or leaves a survey site, holds an orbit, is in use by another contract
+    Contracts::Lite::FinePrintEnvironment::postScreenMessage = [show = std::move(show)](const std::string& text, float seconds, Contracts::Lite::ScreenMessageStyle style) {
+        show(text, seconds, static_cast<int>(style), 0);
+    };
     // ModuleDockingNode.cs:1252-1271, :1862, :1868: "Set as Target" on a port did nothing, and its menu never offered "Unset Target"
     DockingEnvironment::vesselTarget = [] { return FlightGlobals::VesselTarget(); };
     DockingEnvironment::setVesselTarget = [](ITargetable* t) { FlightGlobals::SetVesselTarget(t); };
@@ -57,6 +110,9 @@ void InstallFlightHooks() {
 }
 
 void ClearFlightHooks() {
+    TransmitterEnvironment::postScreenMessage = nullptr;
+    PatchedConicSolver::PostScreenMessage = nullptr;
+    Contracts::Lite::FinePrintEnvironment::postScreenMessage = nullptr;
     DockingEnvironment::vesselTarget = nullptr;
     DockingEnvironment::setVesselTarget = nullptr;
     DockingEnvironment::setNeutralControls = nullptr;

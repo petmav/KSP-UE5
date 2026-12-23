@@ -6,6 +6,7 @@
  *                   the control point as KSP's does (PART rTrf), and a loaded save keeps it
  *   laboratory      the science it holds (written into the save: 25.7) is sent: research has it, the laboratory keeps the fraction (ModuleScienceLab.cs:86-104),
  *                   and it can send again
+ *   messages        the antenna's progress and a probe core that has no SAS: what the modules say reaches the screen (ShowModuleMessages)
  * Expected values are the cfg's and the save's own numbers.
  *
  *   capi_scene_hooks <game_root> <data_dir> <reduced_model_dir> <saves_dir> <unused>
@@ -176,11 +177,6 @@ int main(int argc, char** argv) {
     save("lab_after");
     after = science("lab_after", &stored);
     printf("science %.4f -> %.4f, the laboratory keeps %.4f\n", before, after, stored);
-    {
-        int i;
-        for (i = 0; i < n_seen; ++i)
-            if (seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE) printf("message: %s\n", seen[i].text);
-    }
     CHECK(fabs(after - before - STORED) < 1e-3);
     CHECK(fabs(stored - (STORED - 25.0)) < 1e-4);
     CHECK(part_with_button(0, "TransmitScience", 0) == lab); /* offered again */
@@ -189,6 +185,44 @@ int main(int argc, char** argv) {
         int i, said = 0;
         snprintf(want, sizeof want, "25 %s", kspcore_game_localize("#autoLOC_7001032", NULL)); /* the message names what it brought (ModuleScienceLab.cs:96) */
         for (i = 0; i < n_seen; ++i) said += seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE && strstr(seen[i].text, want) != NULL;
+        CHECK(said == 1);
+    }
+    /* the antenna says how far it is, in one line that is written over (ModuleDataTransmitter.cs:187-189, :404-407), and that it is done (:451) */
+    {
+        char title[100], done[200], last[200] = "";
+        int i, progress = 0, finished = 0;
+        snprintf(title, sizeof title, "%s", kspcore_game_localize("#autoLOC_500841", NULL)); /* Communotron 16-S (C16S.cfg) */
+        snprintf(done, sizeof done, "%s", kspcore_game_localize("#autoLOC_236594", title));
+        for (i = 0; i < n_seen; ++i) {
+            if (seen[i].kind != KSPCORE_EVENT_SCREEN_MESSAGE) continue;
+            if (seen[i].b == 4) ++progress, snprintf(last, sizeof last, "%s", seen[i].text);
+            finished += seen[i].b == 3 && strcmp(seen[i].text, done) == 0;
+        }
+        printf("the antenna: %d lines on its progress, the last \"%s\", and %d \"%s\"\n", progress, last, finished, done);
+        CHECK(progress == 13 && strstr(last, "100") != NULL && finished == 1);
+    }
+
+    /* ---- what a module says: a craft without SAS (VesselAutopilot.cs:588) */
+    snprintf(craft, sizeof craft, "%s/ball.craft", argv[4]);
+    {
+        FILE* f = fopen(craft, "wb");
+        CHECK(f != NULL);
+        fprintf(f, "ship = Ball\nversion = 1.12.5\ndescription = \ntype = VAB\nsize = 1,1,1\n");
+        craft_part(f, "probeCoreSphere.v2_100", 0.0, 6.0, -1, "", "");
+        fclose(f);
+    }
+    make_orbit_save(craft);
+    fly("orbit", -1);
+    frames(10);
+    CHECK(active()->part_count == 1);
+    n_seen = 0;
+    tap(116); /* T */
+    {
+        char want[300];
+        int i, said = 0;
+        snprintf(want, sizeof want, "<color=orange><b>%s</b></color>", kspcore_game_localize("#autoLOC_6003109", "Ball"));
+        for (i = 0; i < n_seen; ++i) said += seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE && strncmp(seen[i].text, want, sizeof seen[i].text - 1) == 0;
+        printf("SAS without SAS: %d time(s) \"%s\"\n", said, want);
         CHECK(said == 1);
     }
 

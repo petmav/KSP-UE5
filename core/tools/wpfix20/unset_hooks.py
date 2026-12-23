@@ -9,6 +9,9 @@ themselves, pass, and the hosted game silently lacks something (an intake withou
   - compares the rest with the reviewed list, unset_hooks_allowed.txt,
 and fails on a hook that nothing fills and that the list does not have, and on an entry of the list that is filled or gone.
 
+The same for the other direction: some classes put what KSP posts on the screen into a list (`static inline std::vector<..> screenMessages`). A list whose name ends in
+"messages" that core/src writes and no file of core/src/host reads is a message that the player never sees; it counts as a hook that nothing fills.
+
   python -I core/tools/wpfix20/unset_hooks.py           check (exit code 1 on a finding); ctest tools.wpfix20_unset_hooks
   python -I core/tools/wpfix20/unset_hooks.py --list    every hook with its state
   python -I core/tools/wpfix20/unset_hooks.py --table   what a player misses, as Markdown, the big ones first
@@ -62,11 +65,14 @@ def balanced(text, i, opening, closing):
 SCOPE = re.compile(r"(?:\b(namespace|class|struct|union|enum(?:\s+class|\s+struct)?)\b\s*(?:alignas\([^)]*\)\s*)?([\w:]*)[^;{}()=]*)$")
 
 
-def declarations(text, aliases):
-    """(scope, name, static, has a default, offset) of every variable whose type is a std::function"""
-    types = re.compile(r"\bstd::function\s*<" + ("|(?<![\\w:])(?:\\w+::)*(?:" + "|".join(sorted(aliases)) + r")\b(?=\s+\w)" if aliases else ""))
+def function_types(aliases):
+    return re.compile(r"\bstd::function\s*<" + ("|(?<![\\w:])(?:\\w+::)*(?:" + "|".join(sorted(aliases)) + r")\b(?=\s+\w)" if aliases else ""))
+
+
+def declarations(text, types):
+    """(scope, name, static, has a default, offset) of every variable whose type matches `types`, which ends after a template's `<`"""
     stack, found, i, start, parens = [], [], 0, 0, 0
-    interesting = re.compile(r"[{};()]|(?<![\w:<])(?:std::function\b|(?=[A-Z]))")
+    interesting = re.compile(r"[{};()]|(?<![\w:<])(?:std::(?:function|vector)\b|(?=[A-Z]))")
     while True:
         at = interesting.search(text, i)
         if at is None:
@@ -92,7 +98,7 @@ def declarations(text, aliases):
             if m:
                 before = text[start:i].strip()
                 before = re.sub(r"^(?:(?:public|private|protected)\s*:\s*)+", "", before)
-                j = balanced(text, m.end() - 1, "<", ">") if m.group(0).startswith("std::function") else m.end()
+                j = balanced(text, m.end() - 1, "<", ">") if m.group(0).endswith("<") else m.end()
                 if re.fullmatch(r"(?:(?:static|inline|mutable|thread_local|extern)\s*)*", before):
                     k = j
                     while True:
@@ -138,9 +144,24 @@ def hooks_of(headers):
     out = []
     for name, text in headers.items():
         lines = [m.start() for m in re.finditer("\n", text)]
-        for scope, hook, static, default, at in declarations(text, aliases):
+        for scope, hook, static, default, at in declarations(text, function_types(aliases)):
             out.append(Hook(scope, hook, static, default, name, bisect.bisect(lines, at) + 1))
     return out
+
+
+def message_lists(headers, sources):
+    """list of messages -> its state and the places in core/src/host that read it"""
+    state, places = {}, {}
+    for name, text in headers.items():
+        lines = [m.start() for m in re.finditer("\n", text)]
+        for scope, what, static, _, at in declarations(text, re.compile(r"\bstd::vector\s*<")):
+            if not static or not name.startswith("include/") or not re.search("messages$", what, re.I):
+                continue
+            h = Hook(scope, what, True, False, name, bisect.bisect(lines, at) + 1)
+            use = re.compile(r"\b" + re.escape(scope.split("::")[-1]) + r"\s*::\s*" + what + r"\b(?!\s*\.\s*(?:clear|push_back|emplace_back)\b)")
+            places[h] = [f"{f}:{t.count(chr(10), 0, m.start()) + 1}" for f, t in sources.items() if f.startswith("src/host/") for m in use.finditer(t)]
+            state[h] = "filled" if places[h] else "UNSET"
+    return state, places
 
 
 NOTHING = re.compile(r"\s*(?:nullptr|\{\s*\}|std::function\s*<[^;]*>\s*\(\s*\))\s*[;,)}]")
@@ -316,7 +337,7 @@ def check(state, places):
     for h, s in state.items():
         seen.setdefault(full(h), []).append(h)
         if s == "UNSET" and full(h) not in known:
-            findings.append(f"{h.header}:{h.line}: nothing in core/src fills {full(h)}: the hosted game runs with its fallback. Fill it (a host file), or add to {ALLOWED.name}: "
+            findings.append(f"{h.header}:{h.line}: nothing in core/src {'shows' if re.search('messages$', h.name, re.I) else 'fills'} {full(h)}: the hosted game runs without. Fill it (a host file), or add to {ALLOWED.name}: "
                             f"`{full(h)} | gap | S: <what a player misses>`")
     for name, (n, st, _) in known.items():
         hs = seen.get(name, [])
@@ -367,10 +388,13 @@ def main():
     places = filled_by(hooks, sources, headers)
     readers = asked(hooks, {**headers, **sources})
     state = {h: "filled" if places[h] else "default" if h.default else {"hook": "UNSET"}.get(readers[h], readers[h]) for h in hooks}
+    messages, shown = message_lists(headers, sources)
+    state.update(messages)
+    places.update(shown)
     if args.list:
-        for h in hooks:
+        for h in state:
             print(f"{state[h]:7} {'static' if h.static else 'member'} {full(h)}  {h.header}:{h.line}  {' '.join(places[h][:3])}")
-    print(f"{len(hooks)} hooks: " + ", ".join(f"{n} {k}" for k, n in collections.Counter(state.values()).most_common()))
+    print(f"{len(hooks)} hooks, {len(messages)} lists of messages: " + ", ".join(f"{n} {k}" for k, n in collections.Counter(state.values()).most_common()))
     if args.list:
         return 0
     findings = check(state, places)

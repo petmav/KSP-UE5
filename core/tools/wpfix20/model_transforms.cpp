@@ -64,6 +64,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: model_transforms <game_root> <data_dir> <scratch dir>\n");
         return 2;
     }
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     host::GameConfig cfg;
     cfg.gameRoot = argv[1];
     cfg.dataDir = argv[2];
@@ -124,5 +125,6 @@ int main(int argc, char** argv) {
         for (const std::string& n : k.without) std::printf("  without: %s\n", n.c_str());
     }
     std::printf("table: %d engines, %d transforms compared, at most %.3g m and %.3g degrees apart\n", tableParts, compared, worstPlace, worstAngle);
+    host::GameProcess::Shutdown();
     return 0;
 }

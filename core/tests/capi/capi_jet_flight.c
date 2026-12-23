@@ -6,13 +6,16 @@
  *   air speed ModuleResourceIntake.cs:211: intakeSpeed + the speed along the intake's forward; the air flow of the two intakes in the ratio of their areas and curves
  *   5 minutes the engine still runs and the aircraft holds its height
  *   closed    the "Close Intake" button of both: the engine is deprived of air (ModuleEngines.cs:561); a save keeps them closed; opened again, it runs again
- *   ceiling   the same flight put to 25 km by an edited save: "Air combustion failed" (ModuleEngines.cs:1488, the flow under flameoutBar); at 12 km it runs
+ *   ceiling   the same flight put to 25 km by an edited save: "Flame-Out!", "Air combustion failed" (ModuleEngines.cs:1488, the flow under flameoutBar); at 12 km it runs
  *
  * Expected numbers are from the parts' cfgs and from the snapshot's speed and attitude, never from an intake's or engine's own fields.
  *
- *   capi_jet_flight <game_root> <data_dir> <reduced_model_dir> <saves_dir> <Aeris 3A.craft>
+ * On the mirror, whose .mu files are empty, the parts are solid by their reduced models (data/aero_models, origins and sha256 in its MANIFEST.json), which the host
+ * otherwise reads for transforms only: the drag cubes' boxes, its stand-in for a part without a model, reach below the wheels of an aircraft.
+ *
+ *   capi_jet_flight <game_root> <data_dir> <work dir> <saves_dir> <Aeris 3A.craft>
  */
-#include "capi_followups_common.h"
+#include "capi_mu_writer.h"
 
 #define KEY_S 115 /* pitch up */
 #define KEY_T 116 /* SAS */
@@ -21,6 +24,50 @@
 #define DEG (3.14159265358979323846 / 180.0)
 
 static uint32_t engine, fuselage, nacelle; /* part ids */
+
+/* the craft's ten kinds of parts: the game's file, the reduced one */
+static const char* const models[][2] = {
+    {"Command/mk1Cockpits/CockpitStandard.mu", "Mark1Cockpit__CockpitStandard.mu"},
+    {"Aero/wingletAV-R8/model.mu", "R8winglet__model.mu"},
+    {"Utility/ladderTelescopic/model.mu", "telescopicLadder__model.mu"},
+    {"Wheel/LandingGear/GearSmall.mu", "SmallGearBay__GearSmall.mu"},
+    {"Structural/mk1Parts/Nacelle2.mu", "radialEngineBody__Nacelle2.mu"},
+    {"Structural/mk1Parts/IntakeFuselage.mu", "MK1IntakeFuselage__IntakeFuselage.mu"},
+    {"Aero/wings/delta.mu", "deltaWing__delta.mu"},
+    {"Aero/wings/elevon2.mu", "elevon2__elevon2.mu"},
+    {"Aero/wings/elevon3.mu", "elevon3__elevon3.mu"},
+    {"Engine/jetEngines/turboFanSize1.mu", "JetEngine__turboFanSize1.mu"},
+};
+
+static void copy(const char* from, const char* to) {
+    char buffer[4096];
+    size_t n;
+    FILE *in = fopen(from, "rb"), *out = fopen(to, "wb");
+    CHECK(in != NULL && out != NULL);
+    while ((n = fread(buffer, 1, sizeof buffer, in)) > 0) CHECK(fwrite(buffer, 1, n, out) == n);
+    fclose(in);
+    fclose(out);
+}
+
+/* `dir` as the reduced_model_dir of kspcore_game_config: the colliders' models and the file that names them */
+static void write_model_folder(const char* dir, const char* data_dir) {
+    char from[1024], to[1024];
+    size_t i;
+    FILE* f;
+    MAKE_DIR(dir);
+    snprintf(to, sizeof to, "%s/mucollider_reference.json", dir);
+    CHECK((f = fopen(to, "wb")) != NULL);
+    fprintf(f, "{\"parts\": {");
+    for (i = 0; i < sizeof models / sizeof models[0]; ++i)
+        fprintf(f, "%s\n\"%u\": {\"mu\": {\"origin\": \"GameData/Squad/Parts/%s\"}, \"reduced\": {\"file\": \"%s\"}}", i != 0 ? "," : "", (unsigned)i, models[i][0], models[i][1]);
+    fprintf(f, "}}\n");
+    fclose(f);
+    for (i = 0; i < sizeof models / sizeof models[0]; ++i) {
+        snprintf(from, sizeof from, "%s/aero_models/%s", data_dir, models[i][1]);
+        snprintf(to, sizeof to, "%s/%s", dir, models[i][1]);
+        copy(from, to);
+    }
+}
 
 /* the text of a field in a part's window, "" when it is not shown */
 static const char* field(uint32_t part, const char* module, const char* name) {
@@ -129,22 +176,22 @@ static void look(const char* when) {
 
 /* ---- the intakes' numbers ------------------------------------------------------------------------------------------------------------ */
 
-/* mk1FuselageIntake.cfg:40-52 and engineNacelle.cfg:37-50: area, intakeSpeed, and the mach curves below mach 1 (0.9 .. 1 and 1) */
+/* mk1FuselageIntake.cfg:40-52 and engineBodyRadial.cfg:37-52: area, intakeSpeed, and the mach curves' first keys, (0, 0.9) and (0, 0.85) to (1, 1) */
 #define FUSELAGE_AREA 0.0061
 #define FUSELAGE_SPEED 12.0
 #define NACELLE_AREA 0.005
-#define NACELLE_SPEED 40.0
+#define NACELLE_SPEED 30.0
 #define UNIT_SCALAR 0.4        /* ModuleResourceIntake.cs:45 */
 #define AIR_UNIT_DENSITY 0.005 /* ResourcesGeneric.cfg IntakeAir */
 
-/* the fuselage's machCurve between its keys (0, 0.9) and (1, 1), both with flat tangents: Unity's cubic */
-static double fuselage_curve(double mach) { return 0.9 + 0.1 * (3.0 * mach * mach - 2.0 * mach * mach * mach); }
+/* a machCurve between its keys (0, at rest) and (1, 1), both with flat tangents: Unity's cubic; the next key is over what this aircraft reaches */
+static double mach_curve(double rest, double mach) { return mach < 1.0 ? rest + (1.0 - rest) * (3.0 * mach * mach - 2.0 * mach * mach * mach) : 1.0; }
 
 static void check_intakes(void) {
     const kspcore_vessel_state* v = active();
     const double along = (double)v->surface_speed * cos(attack()), mach = (double)v->mach;
     const double want_f = FUSELAGE_SPEED + along, want_n = NACELLE_SPEED + along;
-    const double ratio = want_f * FUSELAGE_AREA * fuselage_curve(mach) / (want_n * NACELLE_AREA);
+    const double ratio = want_f * FUSELAGE_AREA * mach_curve(0.9, mach) / (want_n * NACELLE_AREA * mach_curve(0.85, mach));
     const double got_f = intake_value(fuselage, "airSpeedGui"), got_n = intake_value(nacelle, "airSpeedGui");
     const double flow_f = intake_value(fuselage, "airFlow"), flow_n = intake_value(nacelle, "airFlow");
     printf("    air speeds %.2f and %.2f, from the cfgs %.2f and %.2f; the flows' ratio %.4f, from the cfgs %.4f\n", got_f, got_n, want_f, want_n, flow_f / flow_n, ratio);
@@ -176,6 +223,8 @@ int main(int argc, char** argv) {
     int i;
     double speed, height, lift_off_speed = 0.0, lift_off_time = 0.0, thrust;
     int32_t id;
+    CHECK(argc == 6);
+    write_model_folder(argv[3], argv[2]);
     start_game(argc, argv, "jet");
     CHECK(kspcore_game_launch_craft(sim, argv[5], "Runway") == 1);
     enter_flight();
@@ -240,7 +289,7 @@ int main(int argc, char** argv) {
     cruise(400, 2500.0);
     look("both closed");
     CHECK(engine_value("finalThrust") == 0.0);
-    CHECK(!reads(engine, "ModuleEnginesFX", "#autoLOC_219034"));
+    CHECK(reads(engine, "ModuleEnginesFX", "#autoLOC_219016")); /* "Flame-Out!" (ModuleEngines.cs:512) */
     save("closed");
     fly("closed", -1);
     cruise(100, 2500.0);
@@ -263,7 +312,8 @@ int main(int argc, char** argv) {
     frames(100);
     look("at 25 km");
     CHECK(active()->altitude > 24000.0);
-    CHECK(reads(engine, "ModuleEnginesFX", "#autoLOC_220370"));
+    CHECK(reads(engine, "ModuleEnginesFX", "#autoLOC_219016"));
+    CHECK(strcmp(field(engine, "ModuleEnginesFX", "statusL2"), kspcore_game_localize("#autoLOC_220370", NULL)) == 0);
     CHECK(engine_value("finalThrust") == 0.0);
     put_to_height("cruise", "lower", id, 12000.0, speed);
     fly("lower", -1);
