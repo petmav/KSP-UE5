@@ -320,6 +320,7 @@ add_library(kspcore STATIC
     # WP-40 editor core: EditorLogic data side, geometry / re-root / enum helpers, pre-flight tests, markers, gizmos
     editor/editor_logic.cpp
     editor/editor_fsm.cpp
+    editor/editor_action_groups.cpp
     editor/editor_colliders.cpp
     editor/editor_geometry.cpp
     editor/preflight_tests.cpp
