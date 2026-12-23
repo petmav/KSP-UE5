@@ -38,8 +38,8 @@
 //   they write (ConfigurableJointData) is WP-52b's backend (UseServoBackend).
 //   WP-UE-02: Part.FixedUpdate (Part.cs:4091, Part::FixedUpdate) of every part before its modules: the module mass and the crew's mass.
 // Not run here: the rest of Part.FixedUpdate (temperature / g / pressure limits, see part_fixed_update.cpp) and every
-// module without a force record or control role (they belong to their packages: ModuleAlternator, FX modules ...); exhaust damage
-// raycasts; gimbal transforms that are not on the chain of a model transform the host reports (no actuation without a chain).
+// module that neither makes a force, nor steers, nor processes (part_processing.hpp, WP-28c): core/tools/wp28c/module_ticks.py lists them
+// all with the place that calls each; gimbal transforms that are not on the chain of a model transform the host reports (no actuation without a chain).
 #pragma once
 
 #include <cstddef>
