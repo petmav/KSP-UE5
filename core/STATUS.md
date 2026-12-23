@@ -10038,6 +10038,8 @@ are now, because `IgnoreMaxTemperature` and `NoCrashDamage` switch them off. A p
 difficulty options "part pressure limits" / "g-force limits" on, over pressure or g too. It is its own commit, so it can be reverted.
 `Part.cs:3815` (unbreakable joints) is wired. Every other reader of `CheatOptions` that has a ported counterpart already asked.
 
+As in KSP, "no crash damage" does not cover a splashdown (`PartBuoyancy.cs:480` does not ask it).
+
 Deviations from KSP: the command syntax of the Alt+F12 functions is ours (KSP has buttons); "/" is optional.
 
 Not done:

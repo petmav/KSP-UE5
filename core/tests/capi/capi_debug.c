@@ -270,18 +270,26 @@ int main(int argc, char** argv) {
     fact_text("hackgravity", OK("/hackgravity"));
     OK("/hackgravity off");
 
-    /* ---- no crash damage: a fall into the sea with the switch on, then off -------------------------------------------------- */
+    /* ---- no crash damage (with unbreakable joints): a fall onto the land west of the KSC with the switches on, then off ------ */
+    /* not over the sea: PartBuoyancy.cs:480 does not ask the switch */
     OK("/cheat nocrashdamage on");
+    OK("/cheat unbreakablejoints on");
     parts_before = active()->part_count;
-    OK("/setposition Kerbin 0 -160 300 asl");
+    OK("/setposition Kerbin -0.1 -74.9 300");
+    frames(1);
+    v0 = active()->altitude;
     frames(900);
+    printf("cheats on: parts %u of %u, altitude %.1f from %.1f, vertical speed %.2f\n", active()->part_count, parts_before, active()->altitude, v0,
+           active()->vertical_speed);
     CHECK(active()->part_count == parts_before);
-    CHECK(active()->altitude < 50.0);
+    CHECK(active()->altitude < v0 - 200.0); /* it reached the ground */
     OK("/cheat nocrashdamage off");
-    OK("/setposition Kerbin 0 -161 600 asl");
+    OK("/cheat unbreakablejoints off");
+    OK("/setposition Kerbin -0.1 -75.0 600");
     frames(900);
     {
         const kspcore_vessel_state* v = vessel(snap()->frame.active_vessel_id);
+        printf("cheats off: parts %u of %u\n", v != NULL ? v->part_count : 0u, parts_before);
         CHECK(v == NULL || v->part_count < parts_before);
     }
     kspcore_sim_destroy(sim);
