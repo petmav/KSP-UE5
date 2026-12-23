@@ -8,9 +8,14 @@
 #include "kspcore/kspcore_c.h"
 #include "ksp/host/game_host.hpp"
 
+namespace ksp::host {
+class AudioHost;
+}
+
 // the simulation context: owns the game host (kspcore_game.h / kspcore_frame.h); created empty by kspcore_sim_create
 struct kspcore_sim {
     std::unique_ptr<ksp::host::GameHost> host;
+    std::shared_ptr<ksp::host::AudioHost> audio;  // WP-49b (shared_ptr: an incomplete type here); destroyed before the host
 };
 
 namespace kspcore_capi {
