@@ -11,6 +11,11 @@
 #include "ksp/space_center/space_center.hpp"
 #include "ksp/space_center/pqs_city.hpp"
 #include "ksp/save/proto_vessel.hpp"
+#include "ksp/commnet/science_transmitter.hpp"
+#include "ksp/dotnet/mono_float.hpp"
+#include "ksp/modules/module_data_transmitter.hpp"
+#include "ksp/parts/part.hpp"
+#include "ksp/vessel/vessel.hpp"
 #include "ksp/ui/space_center_screens.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/career/career.hpp"
@@ -44,6 +49,74 @@ namespace ksp::host {
 namespace {
 
 using GE = events::GameEvents;
+
+// RnDCommsStream as the transmitter sees it
+struct RnDStream : CommNet::ICommsStream {
+    RnDCommsStream stream;
+    explicit RnDStream(RnDCommsStream s) : stream(std::move(s)) {}
+    void StreamData(float dataAmount, ProtoVessel* protoVessel) override { stream.StreamData(dataAmount, protoVessel); }
+};
+
+std::vector<IScienceDataContainer*> Containers(Vessel& v) {
+    std::vector<IScienceDataContainer*> out;
+    for (PartModule* m : v.FindPartModulesImplementing([](PartModule& pm) { return dynamic_cast<IScienceDataContainer*>(&pm) != nullptr; }))
+        out.push_back(dynamic_cast<IScienceDataContainer*>(m));
+    return out;
+}
+
+// What the transmitter asks of the flight scene (ModuleDataTransmitter.cs): the vessel's data, the stream to R&D, the way back.
+void TransmitterSeams(CoroutineScheduler& scheduler) {
+    TransmitterEnvironment::scheduler = &scheduler;
+    // ModuleDataTransmitter.cs:289-327 and queueVesselData (:336-353). KSP asks before it empties experiments that are not rerunnable
+    // (they are then inoperable); no dialog is hosted, so they keep their data and the rerunnable ones are sent.
+    TransmitterEnvironment::collectVesselData = [](ModuleDataTransmitter& t) -> std::optional<std::vector<CommNet::TransmissionItem>> {
+        std::vector<CommNet::TransmissionItem> out;
+        const Part* p = dynamic_cast<const Part*>(t.part);
+        Vessel* v = p != nullptr ? p->vessel : nullptr;
+        if (v == nullptr) return std::nullopt;
+        const std::vector<IScienceDataContainer*> list = Containers(*v);
+        const bool asks = std::any_of(list.begin(), list.end(), [](IScienceDataContainer* c) { return !c->IsRerunnable() && c->GetScienceCount() > 0; });
+        for (IScienceDataContainer* c : list) {
+            if (asks && !c->IsRerunnable()) continue;
+            for (const std::shared_ptr<ScienceData>& d : c->GetData()) {
+                if (d == nullptr) continue;
+                CommNet::TransmissionItem item;
+                item.dataAmount = d->dataAmount;
+                item.triggered = d->triggered;
+                item.subjectID = d->subjectID;
+                item.baseTransmitValue = d->baseTransmitValue;
+                item.transmitBonus = d->transmitBonus;
+                item.scienceValueRatio = d->scienceValueRatio;
+                item.container = d->container;
+                c->DumpData(d);
+                out.push_back(item);
+            }
+        }
+        return out;
+    };
+    // ModuleDataTransmitter.cs:384-388
+    TransmitterEnvironment::createCommsStream = [](const CommNet::TransmissionItem& data, float totalData, float interval,
+                                                   bool xmitIncomplete) -> std::unique_ptr<CommNet::ICommsStream> {
+        if (ResearchAndDevelopment::Instance == nullptr) return nullptr;
+        return std::make_unique<RnDStream>(RnDCommsStream(ResearchAndDevelopment::GetSubjectByID(data.subjectID), totalData, interval,
+                                                          f32store(fx(data.baseTransmitValue) * fx(data.transmitBonus)), data.scienceValueRatio,
+                                                          xmitIncomplete, ResearchAndDevelopment::Instance));
+    };
+    // ModuleDataTransmitter.cs:609-640 ReturnDataToContainer
+    TransmitterEnvironment::returnData = [](ModuleDataTransmitter& t, const CommNet::TransmissionItem& data) {
+        const Part* p = dynamic_cast<const Part*>(t.part);
+        Vessel* v = p != nullptr ? p->vessel : nullptr;
+        if (v == nullptr) return;
+        for (PartModule* m : v->FindPartModulesImplementing([](PartModule& pm) { return dynamic_cast<IScienceDataContainer*>(&pm) != nullptr; }))
+            if (const Part* held = dynamic_cast<const Part*>(m->part); held != nullptr && held->fields.flightID == data.container) {
+                const std::shared_ptr<ScienceSubject> subject = ResearchAndDevelopment::GetSubjectByID(data.subjectID);
+                dynamic_cast<IScienceDataContainer*>(m)->ReturnData(std::make_shared<ScienceData>(
+                    data.dataAmount, data.scienceValueRatio, data.baseTransmitValue, data.transmitBonus, data.subjectID,
+                    subject ? subject->title : std::string(), data.triggered, data.container));
+                return;
+            }
+    };
+}
 
 // the facilities of the space center, by SpaceCenterBuilding.facilityName
 const char* const kFacilities[] = {"Administration",  "AstronautComplex",       "LaunchPad",        "MissionControl",
@@ -202,6 +275,7 @@ struct CareerHost::Impl {
             return q.GetEffectDelta(Currency::Science);
         };
         ScienceEnvironment::scheduler = &scheduler;
+        TransmitterSeams(scheduler);
 
         // SpaceCenter.cs:51: latitude / longitude from the KSC's place on the home world (the recovery factor's distance)
         spaceCenter = std::make_unique<SpaceCenter>();
@@ -371,6 +445,7 @@ void CareerHost::End() {
     m.spaceCenter.reset();
     m.variables.reset();
     ScienceEnvironment::Reset();
+    TransmitterEnvironment::Reset();
     CareerEnvironment::Reset();
     if (m.contracts) {
         Contracts::ContractRichText::provider = nullptr;
