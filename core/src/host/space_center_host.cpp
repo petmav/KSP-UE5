@@ -45,7 +45,7 @@ struct SpaceCenterHost::Impl {
     }
     void Update() {
         rails.Update();
-        // VesselRetrieval.cs:67: the recovered vessels are gone from the save
+        // VesselRetrieval.cs:68: the recovered vessels are gone from the save
         if (career.RecoveryFrame()) GamePersistence::SaveGame(game->Updated(), "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
     }
     void LateUpdate() { rails.LateUpdate(); }
@@ -73,7 +73,7 @@ void SpaceCenterHost::Start(Game& game, CoroutineScheduler& scheduler, PlayerLoo
     m.career.Prepare(scheduler, gameRoot, *world.home);
     m.game = &game;
     m.loop = &loop;
-    // SpaceCenterMain.cs:17: the scene loads the save. A game that has not flown yet has no flight state; KSP saves it here, which gives it
+    // The scene loads the save (SpaceCenterMain.cs:17). A game that has not flown yet has no flight state; KSP saves it here, which gives it
     // one (SpaceCenterMain.cs:23, Game.cs:410). The contract templates read it without asking (ProgressUtilities.cs:245).
     if (game.flightState) RailsVessels::Reread(game);
     m.rails.Begin(world, game.flightState ? game.flightState->universalTime : Planetarium::fetch->time);

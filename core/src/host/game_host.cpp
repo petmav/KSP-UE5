@@ -2988,7 +2988,7 @@ bool GameHost::Frame(double dtReal) {
         if (im.sceneRunning) {
             if (im.spaceCenter->Active()) im.ApplyCommands();  // WP-46a: no flight scene applies them
             im.career.Update();  // WP-46b: ProgressTracking.Update, StrategySystem.Update
-            // Planetarium.cs:214 Update
+            // Planetarium.Update (Planetarium.cs:216)
             if (Game* g = HighLogic::CurrentGame(); g != nullptr && g->CrewRoster && HighLogic::LoadedSceneHasPlanetarium() && !im.planetarium.pause)
                 g->CrewRoster->PCMUpdate(im.planetarium.time);
             im.debug->Frame();  // WP-58a

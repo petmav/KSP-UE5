@@ -10547,7 +10547,7 @@ in the scene's loop, away again after the contracts and progress nodes that poin
 | 4 | tracking station | `OrbitDriver.Start` and `Vessel.Start` never ran: no vessel ever left a sphere of influence there; `currenciesAvailable` unset | done by `RailsVessels` |
 | 5 | flight, tracking station | `OrbitDriver`'s delayed `unlockFrameSwitch` (OrbitDriver.cs:332) never ran: a vessel on rails left one sphere of influence per scene, never a second | run each frame |
 | 6 | flight | `ModuleTripLogger`'s delayed call (ModuleTripLogger.cs:96) never ran: a crew's flight log stayed empty in hosted flights | run each frame |
-| 7 | every scene with a planetarium | `KerbalRoster.PCMUpdate` (Planetarium.cs:214) was never called: missing and inactive kerbals never came back by themselves | called each frame |
+| 7 | every scene with a planetarium | `KerbalRoster.PCMUpdate` (Planetarium.cs:216) was never called: missing and inactive kerbals never came back by themselves | called each frame |
 | 8 | contracts on one vessel | the coroutine that fails them when the vessel is lost (SpecificVesselParameter.cs:311) was queued and never played; it held a bare pointer to the contract | played each frame, dropped with its contract and with the scene |
 | 9 | `kspcore_game_fly_vessel`, console `/switch` | the index was counted before the save was written anew: another craft was flown when one had gone meanwhile | looked up by the vessel's id after the save |
 | 10 | space center to editor | the save on the way was not updated first: what happened there was lost | updated |
