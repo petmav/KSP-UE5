@@ -35,6 +35,7 @@ namespace ksp::host {
 class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
 
 class MissionHost;
+class EvaHost;
 class SpaceCenterHost;
 
 struct GameConfig {
@@ -123,6 +124,8 @@ public:
     // missions (WP-54e, src/host/mission_host.cpp)
     bool StartMission(const std::string& folder, int type, int flags);
     MissionHost& Missions();
+    // kerbals outside (WP-32b, src/host/eva_host.cpp); throws outside flight
+    EvaHost& Eva();
     SpaceCenterHost& SpaceCenter();  // WP-46a
 
     // ---- frame (kspcore_frame.h) ----

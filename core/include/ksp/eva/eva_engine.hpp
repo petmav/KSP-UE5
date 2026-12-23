@@ -315,6 +315,10 @@ struct EvaEnvironment {
     // ScreenMessages.PostScreenMessage(text, duration, style): the log is kept in postedMessages as well
     static inline std::function<void(const std::string&, float, int /*ScreenMessageStyle*/)> postScreenMessage;
     static inline std::vector<std::string> postedMessages;
+    static void Post(const std::string& text, float duration) {  // style UPPER_CENTER
+        postedMessages.push_back(text);
+        if (postScreenMessage) postScreenMessage(text, duration, 1);
+    }
     // InputLockManager.SetControlLock / RemoveControlLock go to the real InputLockManager; this is the log of them ("set:<id>" / "remove:<id>")
     static inline std::vector<std::string> controlLockLog;
     // FlightGlobals.getUpAxis() (the active vessel's up); unset: FlightGlobals::getUpAxis()
