@@ -18,4 +18,7 @@ use `VesselLink`. In tests:
 - An edited pad save put into orbit keeps its launch clamps: the ship counts as landed, the Krakensbane stays off, a kerbal that touches it
   "lands" and falls over. Take the clamps off (`drop_clamps` in `capi_eva.c`).
 - Copies of a vessel in a save need their own part ids and `persistentId`, or the load gives new ones and every comparison differs.
+- End a C ABI test with `kspcore_sim_destroy`, then `kspcore_game_shutdown`. `capi_eva.c` left the first out, which hid a crash at the end of every
+  flight with a kerbal outside: a sub-host saved a global pointer and wrote it back after its owner had reset it. Put a saved hook back only when
+  the current value is still your own.
 See [[host-seams-unset]], [[shared-misreading]].
