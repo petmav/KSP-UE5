@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <limits>
 
+#include "ksp/career/scenario_misc.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
