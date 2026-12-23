@@ -83,10 +83,12 @@ public:
     void RunDelayedCalls(float time);  // the pending Invoke("onHoldComplete") whose time has come
     bool IsInvokingHoldComplete() const { return invokePending_; }
 
-    static void QuickSave();                  // :189
-    void quickSave(bool saveAs);              // :194
+    // Void in the C#, which tells the player by a screen message only. WP-FIX-14: true when "quicksave" was written (false for `saveAs`, which only
+    // opens the dialog); `refusal` gets the message of a refused save
+    static bool QuickSave(std::string* refusal = nullptr);           // :189
+    bool quickSave(bool saveAs, std::string* refusal = nullptr);     // :194
     static bool QuickSaveClearToSave();       // :226
-    void doSave(const std::string& filename, const std::string& screenMsg = "#autoLOC_174669");  // :236
+    bool doSave(const std::string& filename, const std::string& screenMsg = "#autoLOC_174669");  // :236 (false: the file could not be written)
     void quickLoad(const std::string& filename, const std::string& folder);                      // :252
     void onQuickloadPipelineFailed(KSPUpgradePipeline::UpgradeFailOption opt, const ConfigNode::NodePtr& n, const std::string& folder,
                                    const dotnet::Version& originalVersion);                                               // :292

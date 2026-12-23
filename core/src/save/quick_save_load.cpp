@@ -146,30 +146,39 @@ void QuickSaveLoad::RunDelayedCalls(float time) {
 void QuickSaveLoad::onHoldComplete() { quickLoad("quicksave", HighLogic::SaveFolder()); }
 
 // QuickSaveLoad.cs:189
-void QuickSaveLoad::QuickSave() {
+bool QuickSaveLoad::QuickSave(std::string* refusal) {
     if (fetch == nullptr) throw NullReferenceException("QuickSaveLoad.fetch is null");
-    fetch->quickSave(false);
+    return fetch->quickSave(false, refusal);
 }
 
 // QuickSaveLoad.cs:194
-void QuickSaveLoad::quickSave(bool saveAs) {
+bool QuickSaveLoad::quickSave(bool saveAs, std::string* refusal) {
+    const auto refuse = [this, refusal](const std::string& message) {
+        Post(message, 2.0f);
+        if (refusal != nullptr) *refusal = message;
+        return false;
+    };
     if (!Params(Current()).Flight.CanQuickSave) {
         screenMessageText = Localizer::Format("#autoLOC_174631");
         screenMessageDuration = 2.0f;
-        Post(screenMessageText, screenMessageDuration);
-        return;
+        return refuse(screenMessageText);
     }
     if (FlightGlobals::ActiveVessel == nullptr) throw NullReferenceException("FlightGlobals.ActiveVessel is null");
     if (FlightGlobals::ActiveVessel->state != Vessel::State::DEAD) {
         if (QuickSaveClearToSave()) {
-            if (saveAs) SpawnSaveAsDialog();
-            else doSave("quicksave");
+            if (!saveAs) {
+                if (doSave("quicksave")) return true;
+                if (refusal != nullptr) *refusal = "the file could not be written";
+                return false;
+            }
+            SpawnSaveAsDialog();
         } else {
-            Post(FlightGlobals::GetNotClearToSaveStatusReason(FlightGlobals::ClearToSave(), Localizer::Format("#autoLOC_174654")), 2.0f);
+            return refuse(FlightGlobals::GetNotClearToSaveStatusReason(FlightGlobals::ClearToSave(), Localizer::Format("#autoLOC_174654")));
         }
     } else {
-        Post(Localizer::Format("#autoLOC_174659"), 2.0f);
+        return refuse(Localizer::Format("#autoLOC_174659"));
     }
+    return false;
 }
 
 // QuickSaveLoad.cs:226
@@ -183,17 +192,19 @@ bool QuickSaveLoad::QuickSaveClearToSave() {
 }
 
 // QuickSaveLoad.cs:236
-void QuickSaveLoad::doSave(const std::string& filename, const std::string& screenMsg) {
+bool QuickSaveLoad::doSave(const std::string& filename, const std::string& screenMsg) {
     GE::onGameAboutToQuicksave.Fire();
     Game& game = Current().Updated();
     game.startScene = GameScenes::FLIGHT;
-    GamePersistence::SaveGame(game, filename, HighLogic::SaveFolder(), SaveMode::BACKUP);
+    // not written: the C# leaves here by the exception of File.Open (ConfigNode.cs:1139), without the "Quicksaved" message and with startScene still FLIGHT
+    if (GamePersistence::SaveGame(game, filename, HighLogic::SaveFolder(), SaveMode::BACKUP).empty()) return false;
     screenMessageText = Localizer::Format(screenMsg);
     screenMessageDuration = 2.0f;
     Post(screenMessageText, screenMessageDuration);
     game.startScene = GameScenes::SPACECENTER;
     if (FlightGlobals::ClearToSave() == ClearToSaveStatus::CLEAR && AutoSaveOnQuickSave)
         GamePersistence::SaveGame(game, "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
+    return true;
 }
 
 // QuickSaveLoad.cs:252

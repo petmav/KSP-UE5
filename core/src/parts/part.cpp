@@ -173,6 +173,7 @@ Part::Part() {
 }
 
 Part::~Part() {
+    if (onDestroyed != nullptr) onDestroyed(*this);
     allParts.erase(std::remove(allParts.begin(), allParts.end(), this), allParts.end());
 }
 
