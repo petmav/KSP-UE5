@@ -16,45 +16,60 @@
 
 namespace
 {
-	/** What a KSP shader becomes: a master material (null name: the material draws nothing) and whether it has a specular term. */
+	/** What the shader does besides Lambert: the material's parameters of those names (UKspCreateMaterialsCommandlet). */
+	enum EShade : uint32
+	{
+		Specular = 1,     // Blinn-Phong highlight from _SpecColor and the alpha of _MainTex
+		Vertex = 2,       // the vertex colour multiplies
+		Heat = 4,         // _TemperatureColor
+		RimLight = 8,     // _RimColor
+		Wrap = 16,        // Lightwrapped: diffuse wraps round, the highlight's strength follows the gloss
+		Mapped = 32,      // Bumped Specular (Mapped): _SpecMap, roughness 1 - _Shininess
+		SpecAlpha = 64,   // the transparent family: the highlight adds to the opacity
+	};
+
+	/** What a KSP shader becomes: a master material (null name: the material draws nothing) and its shading (EShade). */
 	struct FKspShaderRule
 	{
 		const TCHAR* Shader;
 		const TCHAR* Master;
-		bool bSpecular;
+		uint32 Shade;
+		float Shininess = 0.4f;   // the shader's default when the model does not set one
 	};
+
+	constexpr uint32 KspLit = Vertex | Heat | RimLight;
 
 	// Every shader name the 551 stock .mu files use (core/STATUS.md WP-UE-05 "shader names (28 distinct, by use)").
 	const FKspShaderRule ShaderRules[] = {
-		{ TEXT("KSP/Diffuse"), TEXT("Opaque"), false },
-		{ TEXT("KSP/Specular"), TEXT("Opaque"), true },
-		{ TEXT("KSP/Bumped"), TEXT("Opaque"), false },
-		{ TEXT("KSP/Bumped Specular"), TEXT("Opaque"), true },
-		{ TEXT("KSP/Bumped Specular (Mapped)"), TEXT("Opaque"), true },
-		{ TEXT("KSP/Emissive/Diffuse"), TEXT("Opaque"), false },
-		{ TEXT("KSP/Emissive/Specular"), TEXT("Opaque"), true },
-		{ TEXT("KSP/Emissive/Bumped Specular"), TEXT("Opaque"), true },
-		{ TEXT("KSP/Emissive/Bumped Specular (Mapped)"), TEXT("Opaque"), true },
-		{ TEXT("KSP/Lightwrapped/Specular"), TEXT("Opaque"), true },
-		{ TEXT("KSP/InternalSpace"), TEXT("Opaque"), false },
-		{ TEXT("Standard"), TEXT("Opaque"), true },
-		{ TEXT("Legacy Shaders/Diffuse"), TEXT("Opaque"), false },
-		{ TEXT("KSP/Alpha/Cutoff"), TEXT("Masked"), false },
-		{ TEXT("KSP/Alpha/Cutoff Bumped"), TEXT("Masked"), false },
-		{ TEXT("KSP/Alpha/CutoffBackground"), TEXT("Masked"), false },
-		{ TEXT("KSP/Alpha/Translucent"), TEXT("Translucent"), false },
-		{ TEXT("KSP/Alpha/Translucent Specular"), TEXT("Translucent"), true },
-		{ TEXT("KSP/Specular (Transparent)"), TEXT("Translucent"), true },
-		{ TEXT("KSP/Bumped Specular (Transparent)"), TEXT("Translucent"), true },
-		{ TEXT("KSP/Alpha/Translucent Additive"), TEXT("Additive"), false },
-		{ TEXT("KSP/Particles/Additive"), TEXT("Additive"), false },
-		{ TEXT("KSP/Unlit"), TEXT("Unlit"), false },
-		{ TEXT("KSP/UnlitColor"), TEXT("Unlit"), false },
-		{ TEXT("KSP/Alpha/Unlit Transparent"), TEXT("UnlitTranslucent"), false },
-		{ TEXT("KSP/Particles/Alpha Blended"), TEXT("UnlitTranslucent"), false },
-		{ TEXT("Unlit/Transparent"), TEXT("UnlitTranslucent"), false },
+		{ TEXT("KSP/Diffuse"), TEXT("Opaque"), KspLit },
+		{ TEXT("KSP/Specular"), TEXT("Opaque"), KspLit | Specular, 0.078f },
+		{ TEXT("KSP/Bumped"), TEXT("Opaque"), KspLit },
+		{ TEXT("KSP/Bumped Specular"), TEXT("Opaque"), KspLit | Specular },
+		{ TEXT("KSP/Bumped Specular (Mapped)"), TEXT("Opaque"), KspLit | Mapped },
+		{ TEXT("KSP/Emissive/Diffuse"), TEXT("Opaque"), KspLit },
+		{ TEXT("KSP/Emissive/Specular"), TEXT("Opaque"), KspLit | Specular },
+		{ TEXT("KSP/Emissive/Bumped Specular"), TEXT("Opaque"), KspLit | Specular },
+		{ TEXT("KSP/Emissive/Bumped Specular (Mapped)"), TEXT("Opaque"), KspLit | Mapped },
+		{ TEXT("KSP/Lightwrapped/Specular"), TEXT("Opaque"), Wrap | Specular | RimLight },
+		{ TEXT("KSP/InternalSpace"), TEXT("Opaque"), 0 },
+		{ TEXT("Standard"), TEXT("Opaque"), Specular },
+		{ TEXT("Legacy Shaders/Diffuse"), TEXT("Opaque"), 0 },
+		{ TEXT("KSP/Alpha/Cutoff"), TEXT("Masked"), Heat | RimLight },
+		{ TEXT("KSP/Alpha/Cutoff Bumped"), TEXT("Masked"), Heat | RimLight },
+		{ TEXT("KSP/Alpha/CutoffBackground"), TEXT("Masked"), Heat | RimLight },
+		{ TEXT("KSP/Alpha/Translucent"), TEXT("Translucent"), Heat | RimLight },
+		{ TEXT("KSP/Alpha/Translucent Specular"), TEXT("Translucent"), Heat | RimLight | Specular | SpecAlpha },
+		{ TEXT("KSP/Specular (Transparent)"), TEXT("Translucent"), Heat | RimLight | Specular | SpecAlpha },
+		{ TEXT("KSP/Bumped Specular (Transparent)"), TEXT("Translucent"), Heat | RimLight | Specular | SpecAlpha },
+		{ TEXT("KSP/Alpha/Translucent Additive"), TEXT("Additive"), 0 },
+		{ TEXT("KSP/Particles/Additive"), TEXT("Additive"), 0 },
+		{ TEXT("KSP/Unlit"), TEXT("Unlit"), 0 },
+		{ TEXT("KSP/UnlitColor"), TEXT("Unlit"), 0 },
+		{ TEXT("KSP/Alpha/Unlit Transparent"), TEXT("UnlitTranslucent"), 0 },
+		{ TEXT("KSP/Particles/Alpha Blended"), TEXT("UnlitTranslucent"), 0 },
+		{ TEXT("Unlit/Transparent"), TEXT("UnlitTranslucent"), 0 },
 		// writes depth only (hides what is behind it): nothing to draw
-		{ TEXT("DepthMask"), nullptr, false },
+		{ TEXT("DepthMask"), nullptr, 0 },
 	};
 
 	const FKspShaderRule* FindShaderRule(const FString& Shader)
@@ -67,12 +82,6 @@ namespace
 			}
 		}
 		return nullptr;
-	}
-
-	/** KSP renders in gamma space: a material colour multiplies the stored texture values. Unreal multiplies linear values. */
-	FLinearColor GammaToLinear(const FLinearColor& C)
-	{
-		return FLinearColor(FMath::Pow(FMath::Max(C.R, 0.0f), 2.2f), FMath::Pow(FMath::Max(C.G, 0.0f), 2.2f), FMath::Pow(FMath::Max(C.B, 0.0f), 2.2f), C.A);
 	}
 
 	/** GameDatabase.BitmapToUnityNormalMap (GameDatabase.cs:616): (r, g, b, a) = (g, g, g, r). Pixels are BGRA8. */
@@ -444,10 +453,28 @@ UMaterialInterface* UKspPartAssets::GetMaterial(const FKspRigFile& File, const F
 	{
 		Material->SetTextureParameterValue(TEXT("Emissive"), Emissive);
 	}
-	Material->SetVectorParameterValue(TEXT("Color"), GammaToLinear(Colour(TEXT("_Color"), FLinearColor::White)));
-	Material->SetVectorParameterValue(TEXT("EmissiveColor"), GammaToLinear(Colour(TEXT("_EmissiveColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f))));
-	Material->SetScalarParameterValue(TEXT("SpecLevel"), Rule->bSpecular ? Colour(TEXT("_SpecColor"), FLinearColor::Gray).GetLuminance() : 0.0f);
-	Material->SetScalarParameterValue(TEXT("Shininess"), Scalar(TEXT("_Shininess"), 0.4f));
+	// the game's own numbers (gamma values): the master does the shader's arithmetic
+	const uint32 Shade = Rule->Shade;
+	Material->SetVectorParameterValue(TEXT("Color"), Colour(TEXT("_Color"), FLinearColor::White));
+	Material->SetVectorParameterValue(TEXT("EmissiveColor"), Colour(TEXT("_EmissiveColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f)));
+	Material->SetVectorParameterValue(TEXT("SpecColor"), (Shade & Specular) ? Colour(TEXT("_SpecColor"), FLinearColor(0.5f, 0.5f, 0.5f, 1.0f)) : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
+	Material->SetScalarParameterValue(TEXT("Shininess"), Scalar(TEXT("_Shininess"), Rule->Shininess));
+	Material->SetScalarParameterValue(TEXT("Fresnel"), Scalar(TEXT("_Fresnel"), 0.0f));
+	Material->SetScalarParameterValue(TEXT("RimFalloff"), Scalar(TEXT("_RimFalloff"), 0.1f));
+	Material->SetScalarParameterValue(TEXT("VertexTint"), (Shade & Vertex) ? 1.0f : 0.0f);
+	Material->SetScalarParameterValue(TEXT("HeatGlow"), (Shade & Heat) ? 1.0f : 0.0f);
+	Material->SetScalarParameterValue(TEXT("RimGlow"), (Shade & RimLight) ? 1.0f : 0.0f);
+	Material->SetScalarParameterValue(TEXT("Wrap"), (Shade & Wrap) ? 1.0f : 0.0f);
+	Material->SetScalarParameterValue(TEXT("SpecAlpha"), (Shade & SpecAlpha) ? 1.0f : 0.0f);
+	Material->SetScalarParameterValue(TEXT("Mapped"), (Shade & Mapped) ? 1.0f : 0.0f);
+	Material->SetScalarParameterValue(TEXT("SpecTint"), Scalar(TEXT("_SpecTint"), 0.05f));
+	if (Shade & Mapped)
+	{
+		if (UTexture2D* Map = Texture(TEXT("_SpecMap"), false))
+		{
+			Material->SetTextureParameterValue(TEXT("SpecMap"), Map);
+		}
+	}
 	Material->SetScalarParameterValue(TEXT("Cutoff"), Scalar(TEXT("_Cutoff"), 0.5f));
 	Material->SetScalarParameterValue(TEXT("Opacity"), Scalar(TEXT("_Opacity"), 1.0f));
 	return Material;
