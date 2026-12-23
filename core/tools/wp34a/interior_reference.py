@@ -150,7 +150,10 @@ def from_to(a, b):
 
 def look(forward, up):
     z = norm(forward)
-    x = norm(cross(up, z))
+    c = cross(up, z)
+    if math.sqrt(dot(c, c)) < 1e-5:  # forward along up (an empty target direction): Unity's LookRotation gives identity
+        return IDENT
+    x = norm(c)
     y = cross(z, x)
     m = [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]]
     t = m[0][0] + m[1][1] + m[2][2]
