@@ -56,6 +56,8 @@ struct FlightEvaEnvironment {
     // FlightInputHandler.SetNeutralControls
     static inline std::function<void()> setNeutralControls;
     static inline std::vector<std::string> messages;  // ScreenMessages posted
+    // ScreenMessages.PostScreenMessage(text, 5f, UPPER_CENTER) (WP-32b: the host shows it; `messages` keeps it either way)
+    static inline std::function<void(const std::string&)> postScreenMessage;
     static void Reset();
 };
 
@@ -83,8 +85,9 @@ private:
     void onEVAAborted();                                    // :290
     std::shared_ptr<ProtoCrewMember> pCrew_;
     Part* fromPart_ = nullptr;
+    // the airlock's Transform, not a copy: StartNonCollidePeriod follows it for a second while the ship moves (KerbalEVA.cs:5989). The caller
+    // keeps the object alive and on the ship (WP-32b: core/src/host/eva_host.cpp).
     const PartTransform* fromAirlock_ = nullptr;
-    PartTransform airlockCopy_;
 };
 
 }  // namespace ksp

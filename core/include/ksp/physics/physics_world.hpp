@@ -406,6 +406,26 @@ public:
     RayHitShape RayCastIgnoring(const Vector3d& origin, const Vector3d& direction, double maxDistance, uint32_t layers,
                                 const std::vector<BodyId>& ignore) const;
 
+    // ---- WP-32b: a body posed by its Transform, and collider-level queries (the EVA kerbal, core/src/host/eva_host.cpp) --------
+    // Unity's Transform write on a Rigidbody's GameObject: the body origin at `position` with `rotation`, velocities kept, no activation.
+    void SetPositionAndRotation(BodyId id, const Vector3d& position, const QuaternionD& rotation);
+    // A body created with a vesselGroup collides with nothing while this is off (Collider.enabled = false / isTrigger = true on every collider
+    // of the Rigidbody; its same-vessel flag is kept). Queries still see it.
+    void SetBodyCollisions(BodyId id, bool enabled);
+    bool BodyCollisions(BodyId id) const;
+    // Every collider (sub-shape) the segment enters, nearest first (Physics.RaycastAll). A convex collider the origin lies in is reported with
+    // distance 0: PhysX does not report it, so a caller with Unity's rule skips those. Triangle meshes: only the side the triangles face
+    // (Physics.queriesHitBackfaces false) unless `backFaces`. Ties are broken by body id and sub-shape user data (deterministic).
+    void RayCastAll(const Vector3d& origin, const Vector3d& direction, double maxDistance, uint32_t layers, bool backFaces,
+                    std::vector<RayHitShape>& out) const;
+    // Every collider that overlaps the sphere (Physics.OverlapSphere per collider), sorted by (body, sub-shape user data), each pair once.
+    struct ShapeOverlap {
+        BodyId body = kInvalidBody;
+        uint64_t userData = 0;
+        uint32_t subShapeUserData = 0;
+    };
+    void OverlapSphereShapes(const Vector3d& centre, double radius, uint32_t layers, std::vector<ShapeOverlap>& out) const;
+
     // ---- determinism ----------------------------------------------------------------------------------------------------
     // FNV-1a 64 over the raw bits of every body's position, rotation and both velocities, in creation order.
     uint64_t StateHash() const;
@@ -415,5 +435,15 @@ private:
     std::unique_ptr<Impl> impl_;
     std::shared_ptr<void> loopHook_;  // the Delegate registered by Attach (type-erased: this header and physics_world.cpp are RTTI-free)
 };
+
+// WP-32b: collider against collider and ray against collider without a world (trigger volumes: no body of the world stands for them)
+struct PlacedShape {
+    ShapeDesc shape;
+    Vector3d position;   // the shape's own frame (box / sphere / capsule centre, hull frame origin)
+    QuaternionD rotation = QuaternionD::identity();
+};
+bool ShapesOverlap(const PlacedShape& a, const PlacedShape& b);  // touching or penetrating
+// Collider.Raycast: the entry point; false when the origin is inside the (convex) shape, as PhysX
+bool ShapeRayCast(const PlacedShape& s, const Vector3d& origin, const Vector3d& direction, double maxDistance, double& distance, Vector3d& normal);
 
 }  // namespace ksp::physics

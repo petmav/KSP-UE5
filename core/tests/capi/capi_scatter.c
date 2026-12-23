@@ -234,7 +234,23 @@ static void put_over_plain(kspcore_confignode* v, double east, double up) {
     set_value(v, "sit", "FLYING");
 }
 
+/* on the ground at (lat, lon), upright, as KSP writes a vessel there for the first time (ProtoVessel.CreateVesselNode,
+ * ProtoVessel.cs:848-901): the attitude is the body's own, so the pad's would stand a craft on its nose half a world away, and the saved
+ * terrain levels would keep it at the saved height (Vessel.cs:2403-2422) */
 static void put_on_ground(kspcore_confignode* v, int ref, double lat, double lon) {
+    const double deg = 3.14159265358979 / 180.0;
+    const double up[3] = {cos(lat * deg) * cos(lon * deg), sin(lat * deg), cos(lat * deg) * sin(lon * deg)};
+    const double n = sqrt(up[2] * up[2] + up[0] * up[0] + (1.0 + up[1]) * (1.0 + up[1]));
+    char rot[128];
+    snprintf(rot, sizeof rot, "%.9g,0,%.9g,%.9g", up[2] / n, -up[0] / n, (1.0 + up[1]) / n); /* turns +y to `up` */
+    set_value(v, "rot", rot);
+    set_value(v, "hgt", "-1");
+    set_value(v, "nrm", "0,1,0");
+    set_value(v, "PQSMin", "0");
+    set_value(v, "PQSMax", "0");
+    set_value(v, "skipGroundPositioning", "False");
+    set_value(v, "vesselSpawning", "True");
+    set_number(v, "alt", 0.0);
     set_number(child(v, "ORBIT", 0), "REF", ref);
     set_value(v, "sit", "LANDED");
     set_value(v, "landed", "True");

@@ -454,6 +454,12 @@ void EditorHost::Command(const kspcore_command& c) {
             const bool holding = e.SelectedPart() != nullptr && e.EditorConstructionMode() == ConstructionMode::Place;
             if (screen == EditorScreen::Actions || screen == EditorScreen::Crew) {
                 if (holding || e.ship == nullptr || e.ship->liveParts.empty()) return;
+                if (screen == EditorScreen::Actions && GameVariables::Instance != nullptr) {  // :645 the button is hidden until unlocked
+                    const SpaceCenterFacility f = EditorEnumExtensions::ToFacility(EditorDriver::editorFacility);
+                    if (!GameVariables::Instance->UnlockedActionGroupsStock(ScenarioUpgradeableFacilities::GetFacilityLevel(f),
+                                                                            f == SpaceCenterFacility::VehicleAssemblyBuilding))
+                        return;
+                }
                 e.toolsSetMode(ConstructionMode::Place);
                 InputLockManager::SetControlLock(kPanelLock, "Editor_outOfPartMode");
             } else if (screen == EditorScreen::Cargo) {
@@ -463,6 +469,7 @@ void EditorHost::Command(const kspcore_command& c) {
                 InputLockManager::RemoveControlLock("Editor_outOfPartMode");
             }
             e.editorScreen = screen;
+            s.vehicle.reset();  // WP-40d: entering or leaving the action group panel starts with nothing selected
             GameEvents::onEditorScreenChange.Fire(screen);
             return;
         }
@@ -511,7 +518,7 @@ void EditorHost::Command(const kspcore_command& c) {
             GameEvents::StageManager::OnGUIStageSequenceModified.Fire();
             return;
         }
-        default: throw std::invalid_argument("unknown editor command " + std::to_string(c.kind));
+        default: return VehicleCommand(c);  // WP-40d
     }
 }
 

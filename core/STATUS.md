@@ -9320,6 +9320,7 @@ per frame. The runs differ from each other by more than off and on do, so the co
 
 Found on the way, not changed:
 
+- (Both points below: settled by WP-FIX-10, see its section.)
 - A vessel resumed at the Mun is thrown away from it: a Kerbal 1 set down at 5 N 30 E is at 2.9 km after 80 frames, and in a low orbit the
   distance falls by 59 m per frame, while its speeds read normally. Kerbin orbits at 80 and 200 km are fine. The Mun part of
   `capi.scatter` therefore only runs for 80 frames.
@@ -10020,6 +10021,89 @@ The snapshot's `thermal_glow` and `highlight[4]` were "reserved: zero". They are
 - After merging `origin/main` `15d0d4f4` (core/build deleted first): 82 of 82 ctest; `-rs=11` and `-rs=27`: 1,241 cases /
   1,774,427 assertions each, all pass; parity hash unchanged.
 
+## WP-FIX-10: flights away from Kerbin (branch `wpfix10`, from main `15d0d4f4`; main `d1b91acd` merged)
+
+The fault WP-UE-11d had found: a vessel resumed at the Mun was thrown away from it. Every flight that was resumed at another body had it.
+
+**Cause.** `game_host.cpp` made the `OrbitPhysicsManager` only after `FlightDriver.Start`. The `SetActiveVessel` in there asks it to make the vessel's body the
+dominant one (FlightGlobals.cs:1040-1041, OrbitPhysicsManager.cs:322-343), found none, and Kerbin stayed the body that holds the world still (`OrbitDriver.reverse`).
+On top of that the host set `Kerbin.inverseRotation` for every flight and nothing took it back. So the Mun moved through the physics' world with Kerbin's rotation at its
+distance less its own orbital motion: 3,499 - 543 m/s, 59.13 m per tick, which is what was measured. In the game `OrbitPhysicsManager.Awake` runs before
+`FlightDriver.Start`, and the scene change has cleared both flags on every body (PSystemSetup.cs:917-928).
+
+| change | class | where |
+|---|---|---|
+| `OrbitPhysicsManager` exists before `FlightDriver.Start`; the flags are cleared at the scene change and set for the home body as `SetSpaceCentre` does | exact | `src/host/flight_frame.cpp`, PSystemSetup.cs:917-928, :978-993 |
+| a resumed flight starts with the world axes of a fresh `Planetarium` and the Sun at the origin; in KSP they are what the last scene left | changed (one valid state of KSP's; makes a save fly the same, bit for bit, whatever was flown before) | `StartResumedFrame` |
+| the resumed vessels are placed once more when the world's origin is near them, before the first snapshot; KSP does it in the first FixedUpdate | changed (the first snapshot only: single-precision transforms are off by up to 512 m at 1.4e10 m) | `PlaceResumedVessels` |
+| Jolt's origin starts at the centre of the vessel's body | reduced model, as at Kerbin | `CentrePhysicsOrigin` |
+| a landed craft that was saved on ground of the same detail keeps its place (`PQSMin` / `PQSMax`); the hook was never set, so every resume set it down anew | exact | Vessel.cs:1036-1037, :2403-2422 |
+| **SAS prograde / retrograde follow the speed mode of the navball.** The host never told the autopilot the mode, so it held the orbital vectors in the Surface mode too: at the Mun retrograde was off by the ground's 9 m/s, 11 deg at 42 m/s and 88 deg at 9 m/s | exact | `ConnectAutopilotSpeedMode`, VesselAutopilot.cs:992, :1252, FlightGlobals.cs:1991 |
+
+The last one was found with the powered descent below: a landing on the retrograde hold was not possible.
+
+What a player notices: a flight to the Mun (or any other body) that was quickloaded, resumed or switched to stays where it was, on the ground, in orbit and across the sphere of
+influence, where it was flung away or lost its orbit before. With the navball on Surface, the prograde and retrograde buttons point along the motion over the ground, so the
+retrograde hold brings a lander down upright. A landed craft no longer hops when it is loaded again. By the code, a flight launched from the pad and never resumed had the right
+frame before as well; that was not flown to the Mun here.
+
+**Gate.** `capi.moon_flight`, `capi.moon_flight_landed`, `capi.moon_flight_descent`, each with a `_reference` test. The C program writes every situation as KSP writes a new
+vessel (ProtoVessel.cs:848-901), flies it, saves, resumes and flies on. `tools/wpfix10/moon_flight_reference.py` makes the situations and judges the dump: Kepler orbits,
+patched at the sphere of influence, and uniform rotation, in float64 from the textbook formulas; from KSP it takes only the body data of
+`harness/golden/body_catalog/body_catalog.json` (captured from the game).
+
+Limits, and why:
+- on the ground 1 cm in 60 s, 5 s after a resume; no part lost; less than 5 m from the place in the save;
+- in flight `4 g dt^2` per resume plus `2 ulp32(speed) * time` since each resume. A craft that leaves the rails flies six ticks of semi-implicit Euler before KSP's integration
+  correction acts, `g dt^2 / 2` each: measured 2.90 `g dt^2`, 1.5 mm at the Mun, and nothing afterwards. The speed goes to the physics in single precision;
+- the change of the dominant body in the physics moves a craft once by the Mun's velocity times dt, 10.85 m: KSP's own (WP-19b). The rest must fit the limit above.
+- bodies among themselves 1e-5 m, their rotation 1e-9 deg (measured: at most 6.5e-6 m, 1.4e-13 deg).
+
+| situation (Kerbal 1; before the save / after the resume) | main `15d0d4f4` | now |
+|---|---|---|
+| landed on the Mun, 60 s | 173,142 m | 0.00000 / 0.00000 m |
+| landed on Minmus | 800,634 m | 0.00000 / 0.00000 m |
+| landed on Duna | 2.18e10 m, ends at the Sun | 0.00000 / 0.00000 m |
+| landed on Ike | 42,741 m | 0.00000 / 0.00000 m |
+| landed on Gilly | 469,576 m | 0.00000 / 0.00000 m |
+| landed on Tylo | 630,216 m | 0.00000 / 0.00000 m |
+| landed on Kerbin, 15 S 100 E | not flown with this save | 0.00000 / 0.00000 m |
+| Mun orbit 20 x 25 km, 60 s, off the two-body path | 3,461,223 m, ends at Kerbin | 0.0016 / 0.0031 m |
+| Mun orbit 150 x 160 km | 182,877 m | 0.0006 / 0.0012 m |
+| Minmus orbit 15 x 20 km | 801,441 m | 0.0003 / 0.0007 m |
+| Ike orbit 20 x 25 km | 1,338,276 m | 0.0009 / 0.0018 m |
+| Kerbin to Mun, in the physics, 30 s | 126,747 m | 0.0005 / 0.0009 m besides KSP's 10.85 m |
+| Kerbin to Mun, on rails, 653 s and 1,176 s | 65.10 m | 0.0413 / 0.0935 m |
+| Mun to Kerbin, in the physics | 2,496,803 m | 0.0002 / 0.0006 m besides KSP's 10.85 m |
+| Mun to Kerbin, on rails | 2,848,789 m | 0.0122 / 0.0401 m |
+| powered descent at the Mun, Two-Stage Lander: fall / after a resume | not possible | 0.0019 / 0.0038 m |
+| the same, standing 60 s after the landing / after a resume | not possible | 0.00000 / 0.00000 m, 45 of 45 parts |
+
+The judge fails the dump of the unfixed host (28 flights, 1,456 faults).
+
+That a Kerbal 1 does not move at all is KSP's rule: a landed craft slower than 0.22 m/s is fixed to the ground after 1.5 s (Vessel.cs:1105-1167). Craft on legs or wheels are
+excepted from it (`VesselAnchorExceptions`), so they show what the contact does:
+
+- **On slopes a craft on legs slides, and that is KSP's tyre law.** The LT-2 leg holds 0.1 of its load up to 0.01 m/s and more only when it slips faster (`frictionAdherent`,
+  `adherentStart`, `frictionPeak`, `peakStart` in its .cfg). `ModuleWheelBase.cs:361` sets the model to Lineal, but nothing rebuilds the curve, so the Smooth one stays
+  (TireFriction.cs:201). From it a slope of 11.79 deg (Tylo, 3 S 60 E) gives 0.44191 m/s; the lander slides at 0.4419 m/s.
+- Gentler sites, 60 s, before / after a resume: Mun 10 deg 0.004 / 0.001 m; Minmus 0.004 / 0.001; Duna 5 deg 0.002 / 0.002; Tylo 2 deg 0.004 / **0.146**; Ike 18 deg **0.303 / 0.247**.
+  At Ike the legs downhill are at their limit. At Tylo the feet swing around it; whether KSP's softer joints do the same is not known. Whether PhysX holds a tyre that stands
+  still (its "sticky" constraints, see WP-29c) is not known either; capture C11a would tell.
+- On Gilly the lander is fixed while still 0.25 m above the ground: it falls so slowly that the 1.5 s are over before a leg touches, and the save says it is landed. The C# reads the same way.
+
+**The save of `capi.scatter`** was wrong as well: it changed the place but kept the pad's attitude, which is relative to the body. At 15 S 100 E that is 164 deg off the vertical,
+the rocket stood on its nose, fell over and broke. With the attitude KSP writes for a new place it stands there, leaning 1.0 deg, and nothing breaks. The test writes its saves that way now.
+
+Not covered: other craft types than these two, docked or multi-vessel resumes at other bodies, atmosphere flight at Duna, and any comparison with a running KSP.
+
+Own runs, 2026-12-24, Windows, on the tree with main `d1b91acd` merged: `core/build` deleted, fresh build (compiler cache warm), full suite **92 of 92 passed** in 196 s;
+`kspcore_tests.exe --order-by=rand` with `-rs=11` and `-rs=27`: 1,241 cases / 1,774,427 assertions each, 0 failed. Parity unchanged: `capi.flight_slice_twin` ends on
+`2c4ae66445a41c81`, `capi.kerbalx_orbit` on `1d5bfde53474dab6`. The three flights take 39, 41 and 17 s, three tests at a time. No limit of an older gate was touched; of the older
+tests only the saves of `capi.scatter` changed. `pr_review.py`: 0 failing checks. Linux here: only
+a gcc syntax check of the four changed C and C++ files in WSL, clean; the suite runs there in CI (PR #108).
+Not run: Unreal is on hold, so nobody has seen these flights in the shell. `progress.csv` is unchanged: fixes have no line of their own there.
+
 ## WP-49b: music, ambience and interface sounds, core half (branch `wpue49`)
 
 The core decides which clip plays, how loud, looped or not and from where; the shell only has to play it
@@ -10069,3 +10153,270 @@ Run (Windows MSVC, `core/build` deleted first, 2026-12-24, on `origin/main` `d1b
 1,241 cases / 1,774,427 assertions each, all pass; parity hash of `capi.flight_slice_twin` unchanged (`2c4ae66445a41c81`);
 `pr_review.py` 0 failing checks; `g++ -fsyntax-only` (WSL) over the new sources clean. No crash in these runs. The audio numbers
 are float comparisons against a script, not against the game: no ULP table.
+
+## WP-46b: the career in flight and over saves (branch `wp46b`)
+
+The bug: the flight scene ran no ScenarioModules, so a flight booked nothing and its saves wrote none of them (a career lost its
+funds, science, reputation, contracts and milestones; reproduced by `capi.career_flight_*`, which fails on the WP-46a tree).
+
+`src/host/career_host.{hpp,cpp}`: one career host for the flight, space center and editor scenes (module implementations, the
+Career / Science / Contracts seams, facilities, the modules' Start / Update, write-back into `HighLogic.CurrentGame`). New commands:
+16 recover the active vessel (AltimeterSliderButtons.cs:190, VesselRetrieval.cs), 17 exit to the space center (PauseMenu.cs:717).
+Science transmits in a hosted flight; a crew death reaches its listeners (`ProtoCrewMember.Die`, ProtoCrewMember.cs:1210).
+
+Every way the host saves a game, and what keeps it from writing or reading an older career:
+
+| Way | Before the write / read |
+|---|---|
+| space center action (research, hire, dismiss, contract, strategy, upgrade, repair) | saves "persistent" when it succeeds (deviation: KSP saves on leaving the screen, the host has none) |
+| into VAB / SPH, VAB to SPH (`kspcore_editor_open`) | the scene's modules write themselves into the game; from the tracking station its own save |
+| `kspcore_game_save`, pause menu exit | the same sync (space center and editor); flight and tracking station as before (`Game.Updated`) |
+| space center or tracking station to any scene but the main menu (`load_scene`) | "persistent" is written first (TrackingStationBuilding.cs:17) |
+| `kspcore_game_fly_vessel` of "persistent" | written first (KSCVesselMarkers.cs:70, AlarmClockUIFrame.cs:219) |
+| launch, post-init, quicksave, vessel switch, recovery, exit to the space center | `Game.Updated` with the live modules (unchanged ways) |
+| quickload, revert to launch / editor, resume flight | go back to the older game on purpose, as KSP does |
+| `load_scene(MAINMENU)` | writes nothing (the "leave anyway" of the shell) |
+
+`ue5/Tools/extract_career.py` writes the prefab values (facility levels, reputation curves, crew name tables, site generator) as the
+text `kspcore_sc_set_prefab_data` takes, into `ue5/GameAssets/career/` (gitignored). **Not run against the game copy**: reading
+`decompiled/KSP-dev/KSP_x64_Data` was refused in the session that wrote it; only its text formatting was run, on made-up values.
+
+Gates (no float tables):
+
+| Gate | What | Result |
+|---|---|---|
+| `capi.career_flight_setup` / `_cold` | SCENARIO values of career, science and sandbox over launch, quicksave, quickload, exit; a second process that never saw the space center | pass |
+| `capi.career_earn` | 11 values (rollout cost, recovery funds / science / reputation, transmitted science, FirstLaunch milestone with an accepted contract, hire cost) against `tools/wp46b/career_flight_reference.py` (craft and cfg files, KSP's formulas; no kspcore code), relative 1e-4 | 11 / 11 |
+| the same, "paths" | the ways above, each over a "persistent" put back to its contents from before a hire | pass |
+
+Mutation checks on "paths": without the save in `EnterEditor` it fails; with `SaveBeforeLeaving` empty it fails. The editor's sync
+alone is not observable (no command changes a career value there).
+
+Full run on the tree with main `d1b91acd` (MSVC, `core/run_tests.ps1 -Ci`, `core/build` deleted before): 88 / 88 passed;
+`capi.flight_slice_twin` state hash `2c4ae66445a41c81`; unit binary 1,241 / 1,241 cases in random order, seeds 11 and 27;
+`g++ -fsyntax-only` (WSL) over the four changed `.cpp` of the core. No crash or allocation failure seen in these runs.
+
+`capi.tracking_station` changed: after flying the orbiting ship the funds and science are now compared with `>=` the values the
+tracking station left (the flight books its milestones on top; before this branch it booked nothing).
+
+Not run: Unreal is on hold (no C++ below `ue5/` changed).
+
+Still missing for a career in the game:
+- The UE shell starts sandbox games only and has no space center, recovery or exit controls: a career is playable through the C ABI only.
+- The prefab values have to be supplied (`extract_career.py`, then `kspcore_sc_set_prefab_data`); without them there are no facility
+  levels, reputation changes are 0 and there are no applicants. The shell does not load them yet.
+- No science result dialog: experiments keep or send their data by the part's events; transmitting with a non-rerunnable experiment
+  aboard leaves that one unsent (KSP asks).
+- `load_scene` from a flight does not save (documented on the command): use command 16 or 17.
+- Not hosted: KSP's flight autosave, the save on a kerbal EVA, part purchase in the editor.
+
+## WP-32b: a kerbal leaves the ship in the hosted game (branch `wp32b`)
+
+State: leaving, moving and returning work in the hosted flight scene and are gated; planting a flag is not in. The WP-32 `KerbalEVA` runs
+behind `EvaHost` (`src/host/eva_host.cpp`), which is its Unity: colliders, rays, triggers, Rigidbody, animation clock, input, camera, crew,
+vessels. The repository has no kerbal prefab: the gates that CI runs use SYNTHETIC shapes and clip lengths (`tests/data/wp32b`). With the
+kerbals extracted from the game (never committed) the same steps pass on this PC, with a stand-in pod: see "The real kerbals". **Not run: the game's own pod.**
+
+| slice | state |
+|---|---|
+| leaving (FlightEVA, CrewHatchController's hatch pick, kerbal part from its PART config, vessel, focus, crew, events, mass) | done; refusals: by unit tests of FlightEVA (wpfix9), not on a hosted ship with a blocked hatch |
+| on foot, ladder, ragdoll, swimming, jetpack, KSP's own EVA bindings | done; clambering, the parachute and the construction / welding states run in the host but no hosted gate covers them |
+| boarding with science and inventory, death above the crash tolerance | done |
+| EVA science | the EVA report (ModuleScienceExperiment of the kerbal's config) is made, stored and handed over; surface samples not tried |
+| flag | not done: `FlagSite.CreateFlag` / `ScanSurroundingTerrain` make a vessel from PartLoader.parts[2]. "Plant Flag" is hidden, because the ported state would use up the flag and leave nothing |
+| external command seats, grapple | not hosted (`IEvaSeat` has no implementation) |
+
+### What the shell has to do
+
+1. Give `kspcore_game_config.extraction_root` (as for the effects) and run the extraction tool once. Without `eva/kerbals.json` everything else
+   works, `kspcore_eva_start` fails with a message that names the tool, and a kerbal of a loaded save cannot be moved.
+2. Hatch: `kspcore_eva_pick_hatch` with the mouse ray, or the portrait's EVA button with `KSPCORE_EVA_ANY_HATCH`; names from `kspcore_eva_crew`;
+   then `kspcore_eva_start`. The focus changes by itself a few frames later (event `VESSEL_CHANGED`), as in KSP.
+3. Moving: nothing. The keys go through `kspcore_input_set_frame` as always.
+4. Drawing: `kspcore_eva_get_state` per kerbal vessel: `part_name` = the prefab to draw at the part's snapshot pose, `kspcore_eva_animations` = the clips
+   with weight and time (mixing transforms and `jp_` variants are in the prefab), helmet / neck ring / jetpack / lamp / visor flags,
+   `jetpack_linear` / `jetpack_angular` for the nozzles, `prompts` for the text at the lower centre. In "Ragdoll" the body tumbles as one piece.
+5. Boarding by a button: `kspcore_eva_board`; answer 0 with `KSPCORE_EVA_BOARD_QUESTION` = ask, a second call boards.
+
+### The real kerbals
+
+`tools/wp32b/eva_real.py` runs `capi_eva` on any extracted kerbals and any pod, in sections that do not depend on each other (`ship`: Kerbal X on
+the pad; `ground`: the pod alone, down to the ground, walk, turn, run, jump, report, back in, then water and crash; `orbit`; on stand-in pods also `ladder`: `ship` with a 24 m ladder, because the other one is too short to measure a speed on). Two ctests use it: `capi.eva_pod`
+(stand-ins; also in CI) and `capi.eva_real` (`KSP_EXTRACTION_ROOT`, default `ue5/GameAssets`; "Skipped" when `eva/kerbals.json` is not there or is of
+the older kind). What depends on the prefab (height of the sole, clip names, clip length) is computed by `reference.py` from the extraction file at run
+time and goes into the work folder only. With the game's own pod, two commands:
+
+    python -I core/tools/wp32b/extract_eva_kerbals.py --game <KSP folder> --out ue5/GameAssets
+    python -I core/tools/wp32b/eva_real.py --exe core/build/RelWithDebInfo/tests/capi_eva.exe --game <KSP folder> --extraction-root ue5/GameAssets
+
+The first run on extracted data (by the main session, before these changes) stopped at the hatch pick, twice. Cause: the set-up and the aim, not the pick.
+Run (a) gave the extraction folder as `reduced_model_dir` too; it has no model list, the mirror's `.mu` files are empty, so the pod had no
+collider at all (reproduced here: the same check fails). Run (b) had the real pod, but the test aims at the stand-in's hatch, 4.6 m beside the pod's axis. `eva_real.py` keeps the two folders
+apart, sends rays at the pod from all around (the stand-in with its hatch on another side fails the aimed check in the same way and is found by the scan), and prints the pod's nodes with the tags Airlock / Ladder or layer 21. The aimed check stays in
+`capi.eva`. The path a real `.mu` takes (model rig, tags, layers, trigger flags) is covered with a stand-in `.mu` in a copy of the mirror. **What this does not show**: that the hatch of the game's own pod is found; if a tag or layer were
+read wrong there, the printed node list would say so.
+
+Faults of this package that the real prefab showed, now fixed (none could be seen with the first stand-ins):
+
+| fault | effect | now |
+|---|---|---|
+| the tool took "active" from the prefab as it lies in the file, where the root and the ragdoll nodes are off | every collider counted as off; without its two end colliders a kerbal would not notice the end of a ladder (read from the data, not run) | the root is active, a ragdoll node is switched by `SetRagdoll` (KerbalEVA.cs:5376); colliders below a node follow it (`underNode`) |
+| the ladder collider is no trigger, and the host had no layer rule | it would have pushed against parts and the ground (read from the data, not run) | the project's layer collision matrix is extracted; a collider is solid only if its layer meets layer 0 or 15, a trigger pair counts only if the layers meet |
+| wrap mode Default was read as the component's Loop | one-shot clips never ended: after a landing the walk was hidden (seen in the run) | the state's own mode is kept; Default plays once |
+| the walk was checked for one frame against a kerbal whose centre of mass is above its sole | the real one's is not: it tips a little, the ground carries less, the friction is less (seen in the run) | the mean over the walk is checked against the momentum balance, walk - mu (g dt + v), with v the measured vertical speed; the one-frame check stays for the stand-in |
+
+"Default plays once" is a conclusion, not a reading of Unity's code: `setupAnimation` (KerbalAnimationManager.cs:189) writes the prefab's mode to the state, and with Loop a
+kerbal would repeat its landing for ever. In the run above it was applied to a converted copy of the first extraction, which did not have the raw modes; the
+tool writes them now (schema `ksp-ue5-eva/2`; a file of the first kind is refused with "extract it again"). In that copy the layer matrix was the stand-in's, every
+collider was set to enabled and the ragdoll node of the helmet and jetpack colliders was guessed: a new extraction can still show differences there.
+
+A clip whose first key is not at 0 is a note now, not a missing value: `AnimationClip.length` counts from 0. The tool ends with status 0 then.
+
+### C ABI (`kspcore_eva.h`; additions, `KSPCORE_ABI_VERSION` stays 2)
+
+`kspcore_eva_crew`, `kspcore_eva_start`, `kspcore_eva_refusal`, `kspcore_eva_pick_hatch`, `kspcore_eva_board`, `kspcore_eva_get_state`,
+`kspcore_eva_animations`; structs `kspcore_eva_crew_member`, `kspcore_eva_state`, `kspcore_eva_animation`; flags `KSPCORE_EVA_*`.
+
+### Gates
+
+| gate | against | result |
+|---|---|---|
+| `capi.eva`, pad (Kerbal X) | `tools/wp32b/reference.py` (part config, Physics.cfg, C# formulas; no kspcore) and the saves the test writes | the ship loses 0.0940001 t (0.094); ladder 0.4049 / 0.7951 m/s up / down (0.4049 / 0.7951); commanded walk 0.8, run 2.2 m/s exact; after friction 0.5853 (0.5854) and 1.9850 (1.9854); turn 4.000 rad/s (4); take-off 2.9964 m/s (2.9964), height 0.4900 m (0.4905); the EVA report lands in the pod's ModuleScienceContainer; crew, mass and jetpack back in the pod; a 23 m fall ends in "Ragdoll", then the kerbal stands up |
+| water | the same | swims 0.768 m/s (0.768) |
+| crash | the same | 90.9 m/s onto the ground, tolerance 50: vessel gone, "Missing" in the roster |
+| orbit | the same | hangs still on the turning ship (0.24 mm in 2 s); the velocity change of one second of thrust is within 0.0046 m/s (tolerance 0.01) of the sum of command x thrust / mass x dt in the kerbal's axes of each tick (it turns meanwhile), propellant = 0.025 units/s x command to 1e-6; flies 7 m away, comes back by key presses, grabs, boards; every call of the header is used once (hatch pick by a ray, a hatch that is not there refused with #autoLOC_111934, boarding by call, the clip list) |
+| `capi.eva_pod` | the same and `reference.py`'s values from the stand-in prefab | ship, ground, orbit and the 24 m ladder passed: every speed within 0.0006 m/s of the expected one (ladder 0.7957 against 0.7951), propellant to 1e-6 |
+| `capi.eva_real` | the same, from the extracted prefab | in the suite: skipped, no extracted data in this worktree. Started by hand on the converted extraction (see above) with the stand-in pods: all four sections passed, walk, run and ladder within 0.0006 m/s, the thrust's velocity change within 0.0047 m/s |
+| `unit` WP-32b | hand geometry (`tests/test_eva_host.cpp`) | 5 cases, 68 assertions |
+| `tools.eva_reference`, `tools.eva_extract` | the committed header follows from the configs; the extraction logic on synthetic type trees | ok |
+| `capi.flight_slice_twin` | a flight without EVA | STATE_HASH `2c4ae66445a41c81`, unchanged |
+
+Two runs of `capi.eva` print the same text. The reference and the port were read from the same C# by the same author: what Unity does without code (order of
+messages, a Transform write reaching the Rigidbody) is checked by neither. The way walked (0.728 m/s) is only bracketed: `correctGroundedRotation` (KerbalEVA.cs:4881) shifts the
+kerbal each tick, so it lies between the speed after friction and the commanded 0.8.
+
+### Exact / approximate / changed
+
+| choice | class | notes |
+|---|---|---|
+| KerbalEVA, FlightEVA, CrewHatchController statements and order | exact | ported in WP-32; here `FlightEVA` keeps the live airlock transform and sets the pose before the vessel exists (FlightEVA.cs:206-:216), `Kerbal.OnEVABtn` asks for the real facility level |
+| the kerbal's body | reduced model | one part, one Jolt body, as every vessel; the kerbal's own PhysicMaterial against the ground's (1.1 on the pad) |
+| ragdoll | approximate | one body with the ragdoll nodes' colliders in the rest pose instead of a Rigidbody per node with CharacterJoints: it tumbles, slides and recovers, limbs do not fold |
+| animation clock | approximate | CrossFade / Blend as linear weights; no layer synchronisation. The state machine reads only times and lengths |
+| colliders on bones | approximate | the prefab's rest pose; they do not follow the animated bones |
+| a collider whose layer meets only parts or only the ground | approximate | solid for both: the kerbal is one body with one layer |
+| triggers (ladder, airlock) | exact in effect | tested after each step per collider pair, exits before stays |
+| a state whose clip is missing | changed | an empty state; KSP logs it (KerbalAnimationManager.cs:184) and later throws a NullReferenceException |
+| a flight without EVA | exact | no process-wide seam is set before the first kerbal, but for one wrapper on `beforePartsStart` that hands through |
+
+### Deviations from KSP
+
+- Ragdoll as one body: the reduced rigid-body model (PHYSICS-ENGINE-REVIEW.md) has no per-limb bodies; recovery and damage read the root only.
+- "Plant Flag" is not offered until there is a flag vessel.
+
+### Findings
+
+- **A ladder push-off (shift, then space) does not get away in KSP's code**: `On_LadderPushoff_complete` keeps `currentLadder` (KerbalEVA.cs:4087-4104),
+  so "Idle (Floating)" goes to "Ladder (End Reached)" at once (:4108, `EVA_LADDER_CHECK_END` defaults to true). Space alone lets go. Ported
+  as it is, and `capi.eva` checks it.
+- Boarding fills the jetpack for nothing: `reinitResourcesOnStoreInVessel` of `evaJetpack` (ModuleInventoryPart.cs:832).
+- Crew indices change when somebody boards (they go to the end of `protoModuleCrew`): look them up again with `kspcore_eva_crew`.
+- `GameEvents.onVesselDestroy` (Vessel.cs:3356) was never fired by the core. The EVA host fires it for kerbals; **for every other vessel it is still
+  missing** (contracts and ScenarioDiscoverableObjects listen to it): a gap from before this package.
+- HatchIsObstructed's mask (FlightEVA.cs:84) has no EVA layer: a kerbal in front of the hatch does not block it.
+
+### Missing data: what the extraction tool reads, by object and field
+
+`PartLoader.parts[i].partPrefab` (i = 0 kerbalEVA, 1 female, 3 / 4 Vintage, 5 / 6 Future, 7 / 8 SlimSuit; PartLoader.cs:481-510). On its GameObject:
+- `KerbalEVA`: `footPivot`, `ladderPivot`, `halfHeight`, `characterColliders[]`, `bodyColliders[]`, `otherRagdollColliders[]`,
+  `otherPhysicColliders[]`, `ladderCollider`, `helmetCollider`, `helmetColliderSetup`, `topLadderEnd`, `bottomLadderEnd`, `ragdollNodes[]`
+  (`go`, `rb`, `collider`), `Animations` (`KerbalAnimationManager`: every `KerbalAnimationState`, `syncLayers`);
+- `Part.CrewCapacity`; every Collider of the tree with its Transform chain; `Animation.m_Animations` with each AnimationClip's curves (length) and wrap mode.
+
+and `PhysicsManager.m_LayerCollisionMatrix` (`globalgamemanagers`).
+
+Not read yet, and not needed by the core so far: the prefab's joints (CharacterJoint limits), root motion, blend modes and mixing transforms of the
+clip states (the shell needs those two to draw layered clips). The Vintage and Future prefabs are in PartLoader, their PART configs come
+with the expansions, which the GameData mirror does not have.
+
+### Data files (SYNTHETIC, `tools/wp32b/make_test_data.py`)
+
+| file below `tests/data/wp32b` | origin | sha256 |
+|---|---|---|
+| `eva/kerbals.json` | made up, no game data | `1c8f2908f714c214449a6acccd4508a7e5110c8911d65020f917c908be4ce41f` |
+| `pod.mu` | made up: a box, a hatch and a 24 m ladder in place of Mk1-3.mu | `3448a0686ba06af367f1a9f40b16fc539da328332ef8ff49605406c277ba9383` |
+| `short_pod.mu` | made up: the hatch on another side (local +z) and at another height, a 1 m ladder there | `a2090b49547b621f83065562d1ef24770919b56154a239ec6f6a8189b2d098ca` |
+| `mucollider_reference.json` | `tests/data/mucollider_reference.json` and that pod | `b567877b9ef5c4fcc0b0c40988e438b31d93e06c604fd68b556c55bed50ba417` |
+| `eva_reference.h` | `reference.py` from `testdata/GameData-mirror` (kerbalEVA.cfg, Parachute.cfg, Jetpack.cfg, ResourcesGeneric.cfg, Physics.cfg) | `1ee8a27cbb15887f41ed9579f1be92612b1ae2da68fe583f4f89547afa79b2f0` |
+
+### Verification
+
+Own runs, 2026-12-24, Windows (MSVC), `core/build` deleted before, main `d1b91acd` merged; the tree of commit "capi.eva: room for a 24 m ladder in the climb"
+(after it only documents changed):
+
+- fresh suite: 90 tests, 89 passed, 0 failed, 1 skipped (`capi.eva_real`)
+- unit binary, `--order-by=rand -rs=11` and `-rs=27`: 1,246 cases, 1,774,495 assertions each, no failure
+- STATE_HASH `2c4ae66445a41c81` (`capi.flight_slice_twin`) and `1d5bfde53474dab6` (`capi.kerbalx_orbit`), both unchanged
+- WSL: `g++ -std=c++20 -fsyntax-only` over the 11 changed `.cpp` files and `gcc -std=c11 -Wall -Wextra` over `capi_eva.c`: no error
+- `pr_review.py --base origin/main`: 0 failing checks
+
+Three stops of the PC on 2026-12-23 / 24 broke off earlier builds; nothing from them is counted here. No crash and no "bad allocation" in the runs above.
+**Not run: Unreal is on hold** (nothing below `ue5/` changes); **the game's own pod** (see "The real kerbals").
+
+Done fraction: WP-32 0.85 (was 0.7) is an estimate, not measured by the citation method of "WP-44b". Open: the flag, seats, the run with the game's own pod.
+
+### Rest list
+
+1. Run the two commands of "The real kerbals" on the game copy: the first extraction is of the older kind. Then look at the raw wrap modes and the layer matrix.
+2. Flag: `FlagSite.cs` (a vessel from PartLoader.parts[2]), then show the button again (`EvaHost::Attach`).
+3. External command seats (`KerbalSeat.cs`) behind `IEvaSeat`; the grapple.
+4. Hosted gates for clambering, the parachute, welding / construction, surface samples, a blocked hatch and the "no room for the data" question.
+5. `onVesselDestroy` for vessels that are no kerbals.
+
+## WP-40d: what the vehicle editor still lacked in the core (branch `wp40d`, from main `d1b91acd`)
+
+All through `include/kspcore/kspcore_editor.h` (additions only: commands 170..183, ten queries / calls; no struct or earlier constant changed).
+
+| item | state | what was added |
+|---|---|---|
+| action groups | done | `EditorActionGroups` (`EditorActionGroups.cs` without widgets), the Part's own three `[KSPAction]`s (`Part::Actions`, saved and loaded), `BaseAxisField` group lists, action sets 1..4, axis invert / incremental / speed |
+| resource amounts | done | slider (snaps to tenths) and number field with symmetry; the flow toggle follows symmetry in the editor |
+| subassemblies | done | list, save of the held branch, load into the hand, delete |
+| variants and switches | partly | variant selector; `UI_Cycle` buttons (reaction wheel mode, engine plate nodes, parachute safety). Not done: `UI_ChooseOption` (flag decal size, firework), subassembly categories |
+
+**Gate** (`capi.editor_vehicle` + `capi.editor_vehicle_reference`, stock craft Kerbal X; no ULP tables, exact values except ship mass 1e-4 t and cost 0.01):
+
+| table | checks | failed |
+|---|---|---|
+| ship | 147 | 0 |
+| actions | 454 | 0 |
+| axes | 28 | 0 |
+| panel | 573 | 0 |
+| columns | 12 | 0 |
+| saved craft files | 2295 | 0 |
+| reload | 452 | 0 |
+| axis group | 9 | 0 |
+| action sets | 10 | 0 |
+| resources | 177 | 0 |
+| variants | 34 | 0 |
+| options | 4 | 0 |
+| subassemblies | 9 | 0 |
+| total | 4204 | 0 |
+
+The reference (`tools/wp40/vehicle_reference.py`) reads the craft and `.cfg` files itself. One thing is not independent: for an action the 1.6 craft does not list
+(newer actions) the expected value is the default the core reports; the landing legs' `Gear` default is checked against `ModuleWheelDeployment.cs:764`.
+Excluded from the action comparisons: the craft's `liquidEngine1-2`, which `SaveUpgradePipeline/v1120_liquidEngine1_2.cs` replaces by the new Mainsail.
+Data: `harness/inputs/Ships/VAB/Kerbal X.craft` and `core/testdata/GameData-mirror` (already in the repository; no new data files).
+
+Effect on existing behaviour: a part's `ACTIONS` node now holds the three same-vessel-interaction actions, as the game writes it (it was written back as loaded).
+
+### Deviations from KSP
+
+- Opening the part window does not round the amounts through float (`UIPartActionResourceEditor.Setup` does): only a command changes them.
+- The axis rows do not write the default speed multiplier on being listed (`EditorActionPartItem` does).
+- A subassembly's temporary `ShipConstruct` gives the held parts their `ship` reference back after writing (C# leaves it on the discarded construct).
+- Custom subassembly categories are not ported.
+
+Not checked: nothing against the running game (no editor capture exists); the shell (branch `wpue41`) does not call these yet; of the `UI_Cycle` buttons only the
+reaction wheel's is gated (engine plate nodes are not); control-type and incremental
+options are checked through the saved file only, not in flight.

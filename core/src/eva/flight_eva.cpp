@@ -27,13 +27,16 @@ namespace {
 NullReferenceException Nre() { return NullReferenceException("Object reference not set to an instance of an object"); }
 constexpr int kHatchMask = 8519681 | 0x8000 | 0x80000 | 0x4000000;  // LayerUtil.DefaultEquivalent | 0x8000 | 0x80000 | 0x4000000
 constexpr int kOverlapMask = 67665921;
-void Post(const std::string& text) { FlightEvaEnvironment::messages.push_back(text); }
+void Post(const std::string& text) {
+    FlightEvaEnvironment::messages.push_back(text);
+    if (FlightEvaEnvironment::postScreenMessage) FlightEvaEnvironment::postScreenMessage(text);
+}
 }  // namespace
 
 void FlightEvaEnvironment::Reset() {
     raycast = nullptr; overlapSphere = nullptr; airlockTransforms = nullptr; partAirlock = nullptr; fairingCappedNoInterstage = nullptr;
     instantiateKerbalEVA = nullptr; addVessel = nullptr; newGuid = nullptr; pointVelocity = nullptr; partAngularVelocity = nullptr; uniqueFlightID = nullptr;
-    kerbalBailedOut = nullptr; collisionEnhancerBypass = false; mainBodyAt = nullptr; setNeutralControls = nullptr; messages.clear();
+    kerbalBailedOut = nullptr; collisionEnhancerBypass = false; mainBodyAt = nullptr; setNeutralControls = nullptr; messages.clear(); postScreenMessage = nullptr;
 }
 
 // FlightEVA.cs:10 Awake / :35 OnDestroy
@@ -134,8 +137,7 @@ KerbalEVA* FlightEVA::spawnEVA(std::shared_ptr<ProtoCrewMember> pCrew, Part* fro
     if (overrideEVA) return nullptr;
     pCrew_ = pCrew;
     fromPart_ = fromPart;
-    airlockCopy_ = *data;
-    fromAirlock_ = &airlockCopy_;
+    fromAirlock_ = data;
     return onGoForEVA();
 }
 
@@ -149,15 +151,17 @@ KerbalEVA* FlightEVA::onGoForEVA() {
     if (kerbalEVA == nullptr) throw Nre();
     FlightEvaEnvironment::collisionEnhancerBypass = true;
     if (!FlightEvaEnvironment::addVessel) throw Nre();
-    Vessel* vessel = FlightEvaEnvironment::addVessel(*kerbalEVA);
     Part* evaPart = kerbalEVA->PartPtr();
-    evaPart->vessel = vessel;
     if (fromAirlock_ != nullptr) {
         evaPart->partTransform.rotation = fromAirlock_->rotation;
         evaPart->partTransform.position = fromAirlock_->position + fromAirlock_->rotation * (Vector3f::back() * airlockStandoff);
     } else {
         evaPart->partTransform.position = fromPart->partTransform.position + fromPart->partTransform.rotation * Vector3f::right() * 2.0f;
     }
+    // AddComponent<Vessel>() (:206) and vessel.Initialize() (:216) are one call here: the pose above is set between the two, and Initialize
+    // reads it (the main body, checkLanded)
+    Vessel* vessel = FlightEvaEnvironment::addVessel(*kerbalEVA);
+    evaPart->vessel = vessel;
     if (vessel->evaController == nullptr) vessel->evaController = kerbalEVA;  // Vessel.cs:1662 evaController = GetComponent<KerbalEVA>()
     vessel->id = FlightEvaEnvironment::newGuid ? FlightEvaEnvironment::newGuid() : Guid::Empty();
     if (fromAirlock_ != nullptr) {

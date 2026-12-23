@@ -320,6 +320,7 @@ add_library(kspcore STATIC
     # WP-40 editor core: EditorLogic data side, geometry / re-root / enum helpers, pre-flight tests, markers, gizmos
     editor/editor_logic.cpp
     editor/editor_fsm.cpp
+    editor/editor_action_groups.cpp
     editor/editor_colliders.cpp
     editor/editor_geometry.cpp
     editor/preflight_tests.cpp
@@ -408,6 +409,7 @@ add_library(kspcore STATIC
     parts/part_contact.cpp
     parts/part_shield.cpp
     parts/part_pack.cpp
+    parts/part_actions.cpp
     parts/compound_part.cpp
     vessel/vessel_staging.cpp
     vessel/delta_v_part_info.cpp
@@ -422,6 +424,7 @@ add_library(kspcore STATIC
     ui/map_view_filter.cpp
     ui/body_target.cpp
     ui/space_center_screens.cpp
+    host/career_host.cpp
     host/space_center_host.cpp
     audio/audio_map.cpp
     audio/audio_system.cpp
@@ -434,20 +437,24 @@ add_library(kspcore STATIC
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp
     capi/kspcore_fx.cpp
+    capi/kspcore_eva.cpp
     capi/kspcore_camera.cpp
     capi/kspcore_view.cpp
     capi/kspcore_tracking.cpp
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
+    host/eva_host.cpp
     host/part_shading_host.cpp
     host/tracking_station_host.cpp
     host/part_window.cpp
     host/editor_pick.cpp
     host/editor_host.cpp
     host/editor_host_ui.cpp
+    host/editor_vehicle_host.cpp
     host/editor_library.cpp
     host/part_model_host.cpp
+    host/flight_frame.cpp
     host/fx_host.cpp
     host/scatter_stream.cpp
     host/settings.cpp

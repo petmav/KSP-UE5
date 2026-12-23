@@ -179,6 +179,7 @@ public:
     void SetGuiName(const std::string& v);
     Handler onEvent;
     static int ActionGroupsLength();                 // :37 Enum.GetNames(KSPActionGroup).Length - 2
+    static int GetActionGroupsLength(float facilityLevel, bool isVAB = true);  // :278
     // ---- WP-16 (BaseAction.cs statics over a part list; Part.Actions (the Part's own [KSPAction]s) is not modelled by WP-13, so
     // only the modules' actions are listed; GameSettings.ADVANCED_TWEAKABLES is vessel.hpp's GameSettings namespace) ----
     static int GetGroupIndex(int64_t group);         // :394 (0 when `group` is not a single flag below ActionGroupsLength)
@@ -206,7 +207,10 @@ public:
     static constexpr int64_t ControlAction = 1 | 8 | 16;  // Stage | RCS | SAS
     BaseActionList(PartModule* module, const ModuleClassInfo& cls);
     explicit BaseActionList(const ModuleClassInfo& cls);
+    BaseActionList() = default;  // filled with Add (the Part's own list)
+    BaseAction* Add(std::string name, const KSPActionAttribute& attr);  // BaseActionList.cs:120
     PartModule* module = nullptr;
+    Part* part = nullptr;  // BaseActionList.cs:45: the Part's own list (module lists: module->part)
     size_t Count() const { return actions_.size(); }
     BaseAction* operator[](std::string_view name) const;  // first with the name
     BaseAction* operator[](size_t i) const { return actions_[i].get(); }

@@ -406,6 +406,125 @@ int kspcore_editor_check_get(kspcore_sim* sim, kspcore_editor_check* out);
 /* The dialog's answer; return values as kspcore_editor_launch (an abort returns 1). */
 int kspcore_editor_check_answer(kspcore_sim* sim, int proceed);
 
+/* ======== appended, WP-40d ================================================================================================================
+ * Commands are applied in the next kspcore_frame; a refused one does nothing and is logged. Every list is valid until the next call of the
+ * same function, the next kspcore_frame or scene load.
+ */
+
+/* ---- action groups (EditorActionGroups.cs): only on KSPCORE_EDITOR_SCREEN_ACTIONS, which needs kspcore_editor_action_panel.unlocked --- */
+
+#define KSPCORE_CMD_EDITOR_ACTION_PART 170       /* i0: part id of the ship, 0: clear the selection; i1: 1 keeps the old one (modifier key) */
+#define KSPCORE_CMD_EDITOR_ACTION_GROUP 171      /* i0: KSPCORE_ACTION_TYPE_*, i1: the group's flag (kspcore_editor_action_group.group) */
+#define KSPCORE_CMD_EDITOR_ACTION_ADD 172        /* i0: part id (selected, or a counterpart), i1: module_index, text: name */
+#define KSPCORE_CMD_EDITOR_ACTION_REMOVE 173     /* the same, of a row of the group's column */
+#define KSPCORE_CMD_EDITOR_ACTION_RESET 174      /* i0: part id, 0: every selected part: back to the defaults (of the selected type) */
+#define KSPCORE_CMD_EDITOR_ACTION_SET 175        /* i0: the action set 0..4 that the columns edit (> 0 needs `additional`) */
+#define KSPCORE_CMD_EDITOR_ACTION_SET_OVERRIDE 176 /* i0: set 1..4, i1: 1 the set's groups replace the default set's */
+#define KSPCORE_CMD_EDITOR_ACTION_SET_CONTROL 177  /* i0: set 1..4, i1: 1 the set overrides the selected control group (`control_offered`) */
+#define KSPCORE_CMD_EDITOR_ACTION_SET_NAME 178   /* i0: set 1..4, text: its name, "" the default one */
+#define KSPCORE_CMD_EDITOR_ACTION_ADDITIONAL 179 /* i0: the "additional action groups" switch */
+#define KSPCORE_CMD_EDITOR_AXIS_OPTION 180       /* i0: part id, i1: module_index, text: axis name, d0: KSPCORE_AXIS_OPTION_*, d1: value */
+
+#define KSPCORE_ACTION_TYPE_ACTION 0 /* EditorActionGroupType */
+#define KSPCORE_ACTION_TYPE_AXIS 1
+
+#define KSPCORE_AXIS_OPTION_INVERT 0      /* d1: 0 / 1 */
+#define KSPCORE_AXIS_OPTION_INCREMENTAL 1 /* d1: 0 / 1 (not for the main throttle) */
+#define KSPCORE_AXIS_OPTION_SPEED 2       /* d1: index into GameSettings.AXIS_INCREMENTAL_SPEED_MULTIPLIER_VALUES */
+
+typedef struct kspcore_editor_action_group {
+    uint32_t struct_size;
+    int32_t type;          /* KSPCORE_ACTION_TYPE_* */
+    int32_t group;         /* the KSPActionGroup / KSPAxisGroup flag */
+    const char* name;      /* "Stage", "Custom01", "Pitch", ... */
+    const char* title;     /* localised */
+    uint8_t used;          /* something of the selected parts is in it (in the current set) */
+    uint8_t selected;
+} kspcore_editor_action_group;
+/* The group list: the action groups, then the axis groups. */
+size_t kspcore_editor_action_groups(kspcore_sim* sim, const kspcore_editor_action_group** out);
+
+typedef struct kspcore_editor_action_panel {
+    uint32_t struct_size;
+    uint8_t unlocked;          /* the building's level allows action groups: the tab button exists */
+    uint8_t additional;        /* GameSettings.ADDITIONAL_ACTION_GROUPS */
+    uint8_t control_offered;   /* the selected group has the "override control" toggle in sets 1..4 */
+    int32_t type, group, set;
+    uint8_t override_default[4];   /* per set 1..4 */
+    int32_t override_control[4];   /* per set: the control groups it overrides, of the selected type */
+    const char* set_names[4];      /* the set's name, or the localised default one */
+    uint32_t selected_count;
+    const uint32_t* selected_ids;  /* the selected parts, without their counterparts */
+} kspcore_editor_action_panel;
+int kspcore_editor_action_panel_get(kspcore_sim* sim, kspcore_editor_action_panel* out);
+
+#define KSPCORE_ACTION_ITEM_TITLE 0  /* a part's heading */
+#define KSPCORE_ACTION_ITEM_ACTION 1
+#define KSPCORE_ACTION_ITEM_AXIS 2
+#define KSPCORE_ACTION_ITEM_RESET 3  /* "reset part" (part_id) / "reset all" (part_id 0) */
+typedef struct kspcore_editor_action_item {
+    uint32_t struct_size;
+    int32_t kind;          /* KSPCORE_ACTION_ITEM_* */
+    uint32_t part_id;
+    int32_t module_index;  /* -1: the part itself */
+    const char* name;      /* what the commands take */
+    const char* label;     /* the part's title / the action's name, localised */
+    int32_t groups;        /* the groups it is in, in the asked set */
+    int32_t default_groups;
+    uint8_t inverted, incremental; /* axes: for the selected group */
+    float speed;                   /* axes: incrementalSpeedMultiplier (0: the setting's default) */
+} kspcore_editor_action_item;
+/* The middle column: the content of the selected group, in set `set` (0..4; 0 while `additional` is off). */
+size_t kspcore_editor_group_actions(kspcore_sim* sim, int set, const kspcore_editor_action_item** out);
+/* The right column: what of the selected parts is not in the selected group, with the reset rows. */
+size_t kspcore_editor_part_actions(kspcore_sim* sim, const kspcore_editor_action_item** out);
+/* Every action and axis of one part, whatever is selected (`groups` of the current set; no title, no reset rows). */
+size_t kspcore_editor_actions_of_part(kspcore_sim* sim, uint32_t part_id, const kspcore_editor_action_item** out);
+
+/* ---- resource amounts, variants and switches of the part window ----------------------------------------------------------------------- */
+
+/* i0: part id, i1: 0 the slider (d0 = its position 0..1, snaps to tenths) / 1 the number field (d0 = units), text: resource name. The rows
+ * are kspcore_part_resources; the counterparts follow (also for KSPCORE_CMD_PART_RESOURCE_FLOW in the editor). No undo step. */
+#define KSPCORE_CMD_EDITOR_RESOURCE_AMOUNT 181
+#define KSPCORE_CMD_EDITOR_VARIANT 182     /* i0: part id, i1: kspcore_editor_variant.index */
+#define KSPCORE_CMD_EDITOR_PART_OPTION 183 /* i0: part id, i1: module_index, text: field name, d0: the option's index */
+
+typedef struct kspcore_editor_variant {
+    uint32_t struct_size;
+    int32_t index;
+    const char* name;
+    const char* title;           /* localised */
+    const char* primary_color;   /* "#rrggbb" of the selector's button */
+    const char* secondary_color;
+    float mass, cost;            /* what the variant adds */
+    uint8_t selected;
+} kspcore_editor_variant;
+/* The selector of a part with ModulePartVariants; 0 when it has none or the window does not offer it. */
+size_t kspcore_editor_part_variants(kspcore_sim* sim, uint32_t part_id, const kspcore_editor_variant** out);
+
+typedef struct kspcore_editor_part_option {
+    uint32_t struct_size;
+    int32_t module_index;
+    const char* name;
+    const char* label;      /* localised */
+    int32_t index;
+    uint32_t count;
+    const char* options;    /* `count` localised names, one per line */
+} kspcore_editor_part_option;
+/* The buttons that step through named states (UI_Cycle): reaction wheel mode, parachute safety, engine plate nodes. */
+size_t kspcore_editor_part_options(kspcore_sim* sim, uint32_t part_id, const kspcore_editor_part_option** out);
+
+/* ---- subassemblies (SubassemblyDropZone.cs, EditorSubassemblyItem.cs, EditorPartList.cs:415) ------------------------------------------ */
+
+/* The save's subassemblies with parts that are all known and unlocked, sorted by name then cost. Works in every scene with a game. */
+size_t kspcore_editor_subassemblies(kspcore_sim* sim, const kspcore_craft_file** out);
+/* Saves the branch of the selected (held) part under <saves>/<save>/Subassemblies. 2: the name exists (ask, then `overwrite` 1). */
+int kspcore_editor_subassembly_save(kspcore_sim* sim, const char* name, const char* description, int overwrite);
+/* A click on a list entry: it comes into the hand (the first part of an empty ship becomes its root). 2: a part is selected, and KSP
+ * then offers to overwrite this entry with it (kspcore_editor_subassembly_save with its name and description, overwrite 1). */
+int kspcore_editor_subassembly_load(kspcore_sim* sim, const char* path);
+int kspcore_editor_subassembly_delete(kspcore_sim* sim, const char* path);
+
 #ifdef __cplusplus
 }
 #endif

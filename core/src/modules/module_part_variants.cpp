@@ -1,6 +1,9 @@
 // WP-13: ModulePartVariants (ModulePartVariants.cs). See module_part_variants.hpp for what is hooked and what is skipped.
 #include "ksp/modules/module_part_variants.hpp"
 
+#include "ksp/editor/editor_logic.hpp"
+#include "ksp/modules/base_field.hpp"
+
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/mono_float.hpp"
 #include "ksp/dotnet/text.hpp"
@@ -220,8 +223,18 @@ void ModulePartVariants::OnAwake() {
                                                    p->attachNodes, p->srfAttachNode);
 }
 
-// ModulePartVariants.cs:364 (the UI_VariantSelector setup of the editor is UI)
-void ModulePartVariants::OnStart(StartState /*state*/) {
+// ModulePartVariants.cs:364
+void ModulePartVariants::OnStart(StartState state) {
+    if (state == StartState::Editor) {  // :366-372 the selector's callbacks
+        BaseField* f = Fields()["variantIndex"];
+        if (f != nullptr && f->uiControlEditor) {
+            f->uiControlEditor->onFieldChanged = [this](BaseField&, const ModuleValue&) {  // :32 onVariantChanged
+                RefreshVariant();
+                if (EditorLogic::fetch != nullptr) EditorLogic::fetch->SetBackup();
+            };
+            f->uiControlEditor->onSymmetryFieldChanged = [this](BaseField&, const ModuleValue&) { RefreshVariant(); };  // :38
+        }
+    }
     if (part != nullptr) moduleJettison = [&]() -> PartModule* {
         for (size_t i = 0; i < PartOf(*this)->Modules().Count(); i++)
             if (PartOf(*this)->Modules().GetModule(i)->IsA("ModuleJettison")) return PartOf(*this)->Modules().GetModule(i);

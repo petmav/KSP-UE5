@@ -126,6 +126,7 @@ add_executable(kspcore_tests
     test_eva_misc.cpp
     test_eva_behaviour.cpp
     test_eva_behaviour2.cpp
+    test_eva_host.cpp
     test_input.cpp
     test_input_flight.cpp
     test_input_devices.cpp
@@ -354,6 +355,30 @@ add_test(NAME capi.space_center
          COMMAND capi_space_center ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_sc_work}/ksp/saves
                  ${CMAKE_CURRENT_SOURCE_DIR}/data/wp46a_expected.csv)
 set_tests_properties(capi.space_center PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-46b: the career keeps its SCENARIO nodes over a flight's saves (career, science, sandbox), with and without a space center visit
+add_executable(capi_career_flight capi/capi_career_flight.c)
+target_include_directories(capi_career_flight PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_flight PRIVATE kspcore)
+set(_career_flight_work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_flight_work)
+foreach(_phase setup cold)
+    add_test(NAME capi.career_flight_${_phase}
+             COMMAND capi_career_flight ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data
+                     ${_career_flight_work}/ksp/saves "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${_phase})
+    set_tests_properties(capi.career_flight_${_phase} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
+set_tests_properties(capi.career_flight_setup PROPERTIES FIXTURES_SETUP career_flight_saves)
+set_tests_properties(capi.career_flight_cold PROPERTIES FIXTURES_REQUIRED career_flight_saves)
+# WP-46b: what a flight earns (rollout, recovery, science, milestones, exit and VAB); the numbers against an independent Python reference
+add_executable(capi_career_earn capi/capi_career_earn.c)
+target_include_directories(capi_career_earn PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_career_earn PRIVATE kspcore)
+set(_career_earn_work ${CMAKE_CURRENT_BINARY_DIR}/capi_career_earn_work)
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+add_test(NAME capi.career_earn
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp46b/career_flight_reference.py ${KSP_GAMEDATA_ROOT}/GameData
+                 $<TARGET_FILE:capi_career_earn> ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_career_earn_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
+set_tests_properties(capi.career_earn PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-02d: a second loaded vessel through the C ABI: decouple by the part action window, momentum and mass over the split against an
 # undivided control flight, KSP's two ways of switching, the structure and sound events, the terrain of another body
 add_executable(capi_vessel_switch capi/capi_vessel_switch.c)
@@ -392,6 +417,29 @@ add_test(NAME capi.docking
                  "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 4A.craft"
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/ComSat Lx.craft")
 set_tests_properties(capi.docking PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-32b: a kerbal leaves the ship, climbs, walks, flies its jetpack and boards again. SYNTHETIC prefab data (tests/data/wp32b, made by
+# tools/wp32b/make_test_data.py); the expected numbers are tools/wp32b/reference.py's
+add_executable(capi_eva capi/capi_eva.c)
+target_include_directories(capi_eva PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_eva PRIVATE kspcore)
+set(_eva_work ${CMAKE_CURRENT_BINARY_DIR}/capi_eva_work)
+add_test(NAME capi.eva
+         COMMAND capi_eva ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${_eva_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+set_tests_properties(capi.eva PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-32b: the expected numbers follow from the part configs, Physics.cfg and the C# formulas; the extraction tool on synthetic type trees
+# the same on any kerbals and any pod (tools/wp32b/eva_real.py): stand-ins whose ladder is only at the hatch; and the kerbals extracted from the
+# user's game copy (tools/wp32b/extract_eva_kerbals.py), skipped where they are not (CI). KSP_GAMEDATA_ROOT = a real game: with its own pod
+set(KSP_EXTRACTION_ROOT "${PROJECT_SOURCE_DIR}/../ue5/GameAssets" CACHE PATH "data extracted from the game copy, never committed: eva/kerbals.json")
+add_test(NAME capi.eva_pod
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/eva_real.py --exe $<TARGET_FILE:capi_eva> --work ${CMAKE_CURRENT_BINARY_DIR}/capi_eva_pod_work
+                 --extraction-root ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b)
+add_test(NAME capi.eva_real
+         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/eva_real.py --exe $<TARGET_FILE:capi_eva> --work ${CMAKE_CURRENT_BINARY_DIR}/capi_eva_real_work
+                 --game ${KSP_GAMEDATA_ROOT} --extraction-root ${KSP_EXTRACTION_ROOT})
+set_tests_properties(capi.eva_pod capi.eva_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
+add_test(NAME tools.eva_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/reference.py --check)
+add_test(NAME tools.eva_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/test_extract_eva_kerbals.py)
 # WP-UE-11d: the terrain scatter: the game's setting, the ground below every instance, ids over scene, setting and body changes
 add_executable(capi_scatter capi/capi_scatter.c)
 target_include_directories(capi_scatter PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -401,6 +449,31 @@ add_test(NAME capi.scatter
          COMMAND capi_scatter ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_scatter_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
 set_tests_properties(capi.scatter PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-FIX-10: flights that start away from Kerbin (landed, in orbit, across the Mun's sphere of influence), each saved in the middle and flown
+# again; the situations come from and the dump is judged by tools/wpfix10/moon_flight_reference.py: an independent two-body and rotation
+# calculation on KSP's own body data
+add_executable(capi_moon_flight capi/capi_moon_flight.c)
+target_include_directories(capi_moon_flight PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_moon_flight PRIVATE kspcore)
+set(_moon_work ${CMAKE_CURRENT_BINARY_DIR}/capi_moon_flight_work)
+file(MAKE_DIRECTORY ${_moon_work})
+set(_moon_reference ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix10/moon_flight_reference.py
+                    --catalog ${KSP_HARNESS_DIR}/golden/body_catalog/body_catalog.json)
+add_test(NAME capi.moon_flight_cases COMMAND ${_moon_reference} --cases ${_moon_work}/cases.tsv)
+set_tests_properties(capi.moon_flight_cases PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP moon_cases)
+# ksp_moon_flight(<test name> <craft> <case name prefix> ...): the flights, then <test name>_reference
+function(ksp_moon_flight name craft)
+    add_test(NAME ${name}
+             COMMAND capi_moon_flight ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_moon_work}/${name}/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/VAB/${craft}.craft" ${_moon_work}/cases.tsv ${_moon_work}/${name}.tsv ${ARGN})
+    set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED moon_cases FIXTURES_SETUP ${name}_dump
+                         ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+    add_test(NAME ${name}_reference COMMAND ${_moon_reference} --judge ${_moon_work}/cases.tsv --dump ${_moon_work}/${name}.tsv --only ${ARGN})
+    set_tests_properties(${name}_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "moon_cases;${name}_dump")
+endfunction()
+ksp_moon_flight(capi.moon_flight "Kerbal 1" orbit_ soi_)
+ksp_moon_flight(capi.moon_flight_landed "Kerbal 1" land_)
+ksp_moon_flight(capi.moon_flight_descent "Two-Stage Lander" descent_)
 # WP-UE-14c: "warp to" the maneuver node: speeds up, slows down by itself before the burn, ends on the player's keys
 add_executable(capi_warp_to capi/capi_warp_to.c)
 target_include_directories(capi_warp_to PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -754,6 +827,26 @@ add_test(NAME capi.kerbalx_orbit
          COMMAND capi_kerbalx_orbit ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_orbit_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_orbit_work}/final.hash)
 set_tests_properties(capi.kerbalx_orbit PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-40d: the editor's action groups, resource amounts, variants, part switches and subassemblies through kspcore_editor.h on the stock craft
+# Kerbal X; tools/wp40/vehicle_reference.py reads the craft and the .cfg files itself and checks the dump and the saved craft files.
+add_executable(capi_editor_vehicle capi/capi_editor_vehicle.c)
+target_include_directories(capi_editor_vehicle PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_editor_vehicle PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_editor_vehicle PRIVATE m)
+endif()
+set(_vehicle_work ${CMAKE_CURRENT_BINARY_DIR}/capi_editor_vehicle_work)
+set(_vehicle_stock "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+file(MAKE_DIRECTORY ${_vehicle_work})
+add_test(NAME capi.editor_vehicle
+         COMMAND capi_editor_vehicle ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_vehicle_work}/ksp/saves
+                 ${_vehicle_work}/dump.tsv ${_vehicle_stock})
+set_tests_properties(capi.editor_vehicle PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP vehicle_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.editor_vehicle_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp40/vehicle_reference.py
+         --mirror ${KSP_GAMEDATA_ROOT} --craft ${_vehicle_stock} --dump ${_vehicle_work}/dump.tsv --saves ${_vehicle_work}/ksp/saves/wp40d)
+set_tests_properties(capi.editor_vehicle_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED vehicle_dump)
 
 # WP-41a: the editor scene (VAB / SPH) through the pure-C ABI of kspcore_editor.h: a rocket and the stock craft Jumping Flea built with mouse and
 # keys, edited, saved, loaded, launched, staged, reverted. tools/wp41/editor_reference.py (own .cfg parser, nothing of kspcore) writes where the mouse

@@ -989,7 +989,7 @@ Part* EditorLogic::InstantiateCopy(Part* p) {
         c->gameObjectName = o->gameObjectName;
         c->partTransform = o->partTransform;
         c->fields.craftID = static_cast<uint32_t>(c->instanceID);  // Part.Awake of the clone (Part.cs:1619)
-        c->partActionsNode = o->partActionsNode;
+        for (size_t i = 0; i < o->Actions().Count(); i++) c->Actions()[i]->CopyAction(*o->Actions()[i]);  // Object.Instantiate copies the list
         map[o] = c.get();
         if (IsFrozen(o)) frozenParts_.insert(c.get());   // Part.frozen is a public field: Object.Instantiate copies it
         clones.push_back(c.get());

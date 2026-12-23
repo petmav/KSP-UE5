@@ -1,0 +1,167 @@
+{
+ "about": "core/tools/wp32b/make_test_data.py: the entries of ../mucollider_reference.json and a SYNTHETIC mk1-3pod",
+ "parts": {
+  "JetEngine": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/jetEngines/turboFanSize1.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/JetEngine.mu"
+   }
+  },
+  "MassiveBooster": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/MassiveSRB/MassiveSRB.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/MassiveBooster.mu"
+   }
+  },
+  "SSME": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineSSME/SSME.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/SSME.mu"
+   }
+  },
+  "Size3AdvancedEngine": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/Size3AdvancedEngine/Size3AdvancedEngine.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/Size3AdvancedEngine.mu"
+   }
+  },
+  "ionEngine": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/ionEngine/model.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/ionEngine.mu"
+   }
+  },
+  "liquidEngine2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-T45/model.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/liquidEngine2.mu"
+   }
+  },
+  "liquidEngine2-2.v2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/liquidEnginePoodle_v2/LqdEnginePoodle_v2.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/liquidEngine2-2.v2.mu"
+   }
+  },
+  "liquidEngine3.v2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-909_v2/TerrierV2.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/liquidEngine3.v2.mu"
+   }
+  },
+  "liquidEngineMainsail.v2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineMainsail_v2/liquidEngineMainsail_v2.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/liquidEngineMainsail.v2.mu"
+   }
+  },
+  "microEngine.v2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-1_v2/Assets/Ant.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/microEngine.v2.mu"
+   }
+  },
+  "miniJetEngine": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/miniJet/SmallJet.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/miniJetEngine.mu"
+   }
+  },
+  "omsEngine": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/OMSEngine/Puff_v2.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/omsEngine.mu"
+   }
+  },
+  "radialLiquidEngine1-2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineMk55/Thud.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/radialLiquidEngine1-2.mu"
+   }
+  },
+  "sepMotor1": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/solidBoosterSep/model.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/sepMotor1.mu"
+   }
+  },
+  "solidBooster.sm.v2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/Size1_SRBs/SRB5.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/solidBooster.sm.v2.mu"
+   }
+  },
+  "solidBooster.v2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/Size1_SRBs/SRB10.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/solidBooster.v2.mu"
+   }
+  },
+  "toroidalAerospike": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineAerospike/AeroSpike.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/toroidalAerospike.mu"
+   }
+  },
+  "turboFanEngine": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/jetEngines/turboRamJet.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/turboFanEngine.mu"
+   }
+  },
+  "turboFanSize2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/jetEngines/turboFanSize2.mu"
+   },
+   "reduced": {
+    "file": "../mucollider/turboFanSize2.mu"
+   }
+  },
+  "mk1-3pod": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Command/Mk1-3Pod/Mk1-3.mu"
+   },
+   "reduced": {
+    "file": "pod.mu",
+    "sha256": "3448a0686ba06af367f1a9f40b16fc539da328332ef8ff49605406c277ba9383",
+    "synthetic": true
+   }
+  }
+ }
+}

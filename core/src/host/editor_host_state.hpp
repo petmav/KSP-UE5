@@ -130,6 +130,12 @@ struct EditorHost::State final : IEditorScene {
     std::deque<std::vector<uint32_t>> concernParts;
     std::string checkText[5];
 
+    // ---- editor_vehicle_host.cpp (WP-40d)
+    struct Vehicle;
+    std::shared_ptr<Vehicle> vehicle;
+    Vehicle& Vehicles();
+    Part* PartById(uint32_t id);
+
     // ---- editor_host.cpp
     void Compose();
     void Start();

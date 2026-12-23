@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "ksp/career/game_variables.hpp"
+#include "ksp/career/upgradeables.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/core/coroutine_host.hpp"
 #include "ksp/core/exceptions.hpp"
@@ -307,11 +308,11 @@ void CrewHatchController::SpawnCrewDialog(Part& part, bool showEVA, bool showTra
     if (CrewHatchEnvironment::spawnDialog) CrewHatchEnvironment::spawnDialog(part, showEVA, showTransfer);
 }
 
-// CrewHatchController.cs:162
+// CrewHatchController.cs:162 (:164: the Astronaut Complex's level)
 void CrewHatchController::OnEVABtn(std::shared_ptr<ProtoCrewMember> crew) {
     GameVariables* gv = GameVariables::Instance;
     if (gv == nullptr) throw NullReferenceException("Object reference not set to an instance of an object");
-    const float level = 0.0f;
+    const float level = ScenarioUpgradeableFacilities::GetFacilityLevel(SpaceCenterFacility::AstronautComplex);
     bool evaUnlocked = gv->UnlockedEVA(level);
     if ((evaUnlocked = gv->EVAIsPossible(evaUnlocked, FlightRegistry::ActiveVessel)) && crew->type() != ProtoCrewMember::KerbalType::Tourist && !crew->inactive()) {
         const PartTransform* transform = nullptr;
