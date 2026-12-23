@@ -996,6 +996,18 @@ add_test(NAME capi.model_thrust
          COMMAND capi_model_thrust ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_thrust_work} ${_thrust_work}/ksp/saves -)
 set_tests_properties(capi.model_thrust PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
+# WP-FIX-20: control points and the laboratory's transmission, which did nothing in a hosted flight (src/host/scene_hooks.cpp)
+add_executable(capi_scene_hooks capi/capi_scene_hooks.c)
+target_include_directories(capi_scene_hooks PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_scene_hooks PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_scene_hooks PRIVATE m)
+endif()
+set(_hooks_work ${CMAKE_CURRENT_BINARY_DIR}/capi_scene_hooks_work)
+add_test(NAME capi.scene_hooks
+         COMMAND capi_scene_hooks ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_hooks_work}/ksp/saves -)
+set_tests_properties(capi.scene_hooks PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
 # WP-40d: the editor's action groups, resource amounts, variants, part switches and subassemblies through kspcore_editor.h on the stock craft
 # Kerbal X; tools/wp40/vehicle_reference.py reads the craft and the .cfg files itself and checks the dump and the saved craft files.
 add_executable(capi_editor_vehicle capi/capi_editor_vehicle.c)

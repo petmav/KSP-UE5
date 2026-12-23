@@ -1,0 +1,127 @@
+// WP-FIX-20. See scene_hooks.hpp.
+#include "scene_hooks.hpp"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "ksp/career/career_environment.hpp"
+#include "ksp/career/funding.hpp"
+#include "ksp/career/progress.hpp"
+#include "ksp/celestial/celestial_body.hpp"
+#include "ksp/celestial/flight_globals.hpp"
+#include "ksp/contracts/contract_environment.hpp"
+#include "ksp/events/game_events.hpp"
+#include "ksp/fineprint/utilities.hpp"
+#include "ksp/input/flight_input_handler.hpp"
+#include "ksp/inventory/inventory.hpp"
+#include "ksp/kerbals/kerbal_misc.hpp"
+#include "ksp/modules/module_command.hpp"
+#include "ksp/modules/module_data_transmitter.hpp"
+#include "ksp/modules/module_docking_node.hpp"
+#include "ksp/modules/resource_modules.hpp"
+#include "ksp/modules/science_modules.hpp"
+#include "ksp/orbit/time_warp.hpp"
+#include "ksp/parts/part.hpp"
+#include "ksp/science/science.hpp"
+#include "ksp/space_center/pqs_city.hpp"
+#include "ksp/vessel/vessel.hpp"
+
+namespace ksp::host {
+
+void InstallFlightHooks() {
+    // ModuleDockingNode.cs:1252-1271, :1862, :1868: "Set as Target" on a port did nothing, and its menu never offered "Unset Target"
+    DockingEnvironment::vesselTarget = [] { return FlightGlobals::VesselTarget(); };
+    DockingEnvironment::setVesselTarget = [](ITargetable* t) { FlightGlobals::SetVesselTarget(t); };
+    // ModuleDockingNode.cs:1450, :1455, :1531: the controls stayed deflected as the vessels docked
+    DockingEnvironment::setNeutralControls = [] { FlightInputHandler::SetNeutralControls(); };
+    // ModuleCommand.cs:295: "Control: Forward / Reversed / Up" of a cockpit or probe core changed its label only
+    CommandEnvironment::setPartReferenceTransform = [](ModuleCommand& m, ControlPoint& point) {
+        Part* p = dynamic_cast<Part*>(m.part);
+        if (p == nullptr) return;
+        PartTransform local;
+        local.rotation = point.localRotation;
+        p->SetReferenceTransform(point.name, local);
+    };
+    // Vessel.cs:1219-1229: the names a landed vessel is shown with
+    Vessel::env.biomeDisplayName = [](CelestialBody& body, const std::string& biome) { return ScienceUtil::GetBiomedisplayName(&body, biome, false); };
+    Vessel::env.miniBiomeDisplayNameByUnityTag = [](const std::string& tag) { return ResearchAndDevelopment::GetMiniBiomedisplayNameByUnityTag(tag, false); };
+    // ModuleScienceExperiment.cs:397, :593: an experiment that a kerbal does with something from the inventory was never offered
+    ScienceModuleEnvironment::inventoryContainsPart = [](PartModule& inventory, const std::string& part) {
+        auto* i = dynamic_cast<ModuleInventoryPart*>(&inventory);
+        return i != nullptr && i->ContainsPart(part);
+    };
+}
+
+void ClearFlightHooks() {
+    DockingEnvironment::vesselTarget = nullptr;
+    DockingEnvironment::setVesselTarget = nullptr;
+    DockingEnvironment::setNeutralControls = nullptr;
+    CommandEnvironment::setPartReferenceTransform = nullptr;
+    Vessel::env.biomeDisplayName = nullptr;
+    Vessel::env.miniBiomeDisplayNameByUnityTag = nullptr;
+    ScienceModuleEnvironment::inventoryContainsPart = nullptr;
+}
+
+void InstallCareerHooks() {
+    // ModuleDataTransmitter.cs:435-438: what a laboratory sends (the science was gone, and the laboratory never sent again), an orbital survey, and the
+    // progress nodes and contracts that wait for a transmission
+    TransmitterEnvironment::onTriggeredDataTransmission = [](const CommNet::TransmissionItem& d, Vessel* v, bool aborted) {
+        const std::shared_ptr<ScienceSubject> subject = ResearchAndDevelopment::GetSubjectByID(d.subjectID);
+        ScienceData data(d.dataAmount, d.scienceValueRatio, d.baseTransmitValue, d.transmitBonus, d.subjectID, subject ? subject->title : std::string(), d.triggered,
+                         d.container);
+        events::GameEvents::OnTriggeredDataTransmission.Fire(&data, v, aborted);
+    };
+    // CelestialBodyScience.cs:32, :62: the "science from <body>" milestones and their rewards
+    CelestialBodyScience::subjectIsFromBody = [](ScienceSubject* s, CelestialBody* b) { return s != nullptr && b != nullptr && s->IsFromBody(*b); };
+    CelestialBodyScience::dataAmount = [](ScienceData* d) { return d->dataAmount; };
+    // PointOfInterest.cs:120, ProgressNode.cs:263: finding an anomaly gives a technology
+    PointOfInterest::pqsCitySeed = [](const std::string& name, const std::string& body) { return PQSCity::GetPQSCitySeed(name, body); };
+    CareerEnvironment& c = CareerEnvironment::Current();
+    c.rndNextUnavailableNodeCount = [] { return static_cast<int>(RDTechTree::GetNextUnavailableNodes().size()); };
+    c.rndUnlockNextUnavailableNode = [](int index) {
+        const std::shared_ptr<ProtoTechNode> node = RDTechTree::GetNextUnavailableNodes().at(static_cast<size_t>(index));
+        ResearchAndDevelopment::Instance->UnlockProtoTechNode(*node);
+        return ResearchAndDevelopment::GetTechnologyTitle(node->techID);
+    };
+    // KSCFacilityLevelText.cs:189: the line on surface samples in a facility's level list
+    c.rndSurfaceSampleExperiment = [](float& level) {
+        const ScienceExperiment* e = ResearchAndDevelopment::GetExperiment("surfaceSample");
+        if (e == nullptr) return false;
+        level = e->requiredExperimentLevel;
+        return true;
+    };
+    // ScenarioAchievements.cs:223: a vessel with seats counted as a satellite
+    c.actualCrewCapacity = [] { return ksp::Contracts::Lite::ActualCrewCapacity(); };
+    // ContractSystem.cs:579: contracts are not renewed one by one while time runs fast
+    Contracts::ContractsEnvironment::Current().timeWarpRate = [] { return TimeWarp::CurrentRate(); };
+    // ModuleToggleCrossfeed.cs:196: the crossfeed switch was there before its technology was researched
+    ModuleToggleCrossfeed::technologyAvailable = [](const std::string& tech) { return ResearchAndDevelopment::GetTechnologyState(tech) == RDTech_State::Available; };
+    // PartLoader.cs:2139: the cargo parts of the inventory panel, before they are researched
+    InventoryEnvironment::partModelPurchased = [](const AvailablePart& p) { return ResearchAndDevelopment::PartModelPurchased(&p); };
+    // ModuleExperienceManagement.cs:41, :48: levelling up the crew cost nothing
+    ModuleExperienceManagement::fundingCanAfford = [](float v) { return Funding::CanAfford(v); };
+    ModuleExperienceManagement::fundingAddFunds = [](float v) {
+        if (Funding::Instance != nullptr) Funding::Instance->AddFunds(static_cast<double>(v), TransactionReasons::Vessels);
+    };
+}
+
+void ClearCareerHooks() {
+    TransmitterEnvironment::onTriggeredDataTransmission = nullptr;
+    CelestialBodyScience::subjectIsFromBody = nullptr;
+    CelestialBodyScience::dataAmount = nullptr;
+    PointOfInterest::pqsCitySeed = nullptr;
+    CareerEnvironment& c = CareerEnvironment::Current();
+    c.rndNextUnavailableNodeCount = nullptr;
+    c.rndUnlockNextUnavailableNode = nullptr;
+    c.rndSurfaceSampleExperiment = nullptr;
+    c.actualCrewCapacity = nullptr;
+    Contracts::ContractsEnvironment::Current().timeWarpRate = nullptr;
+    ModuleToggleCrossfeed::technologyAvailable = nullptr;
+    InventoryEnvironment::partModelPurchased = nullptr;
+    ModuleExperienceManagement::fundingCanAfford = nullptr;
+    ModuleExperienceManagement::fundingAddFunds = nullptr;
+}
+
+}  // namespace ksp::host

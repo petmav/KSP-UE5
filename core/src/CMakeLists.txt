@@ -470,6 +470,7 @@ add_library(kspcore STATIC
     host/editor_library.cpp
     host/part_model_host.cpp
     host/part_transforms.cpp
+    host/scene_hooks.cpp
     host/moving_colliders.cpp
     host/flight_frame.cpp
     host/fx_host.cpp

@@ -15,6 +15,8 @@
 #include "ksp/resources/part_resource_library.hpp"
 #include "ksp/resources/planetary_resources.hpp"
 #include "ksp/resources/resource_flow_host.hpp"
+#include "ksp/science/science.hpp"
+#include "ksp/vessel/vessel.hpp"
 
 namespace ksp {
 
@@ -380,7 +382,7 @@ void ModuleOrbitalSurveyor::OnAwake() {
     Events().Bind("PerformSurvey", BaseEvent::Handler([this] { PerformSurvey(); }));
 }
 
-ModuleOrbitalSurveyor::~ModuleOrbitalSurveyor() = default;
+ModuleOrbitalSurveyor::~ModuleOrbitalSurveyor() { OnDestroy(); }
 
 // ModuleOrbitalSurveyor.cs:25 (minThreshold / maxThreshold are fields)
 void ModuleOrbitalSurveyor::PerformSurvey() {
@@ -395,11 +397,16 @@ void ModuleOrbitalSurveyor::PerformSurvey() {
     Post(Localizer::Format("#autoLOC_6001056", {Fmt(num / 1000.0, 0), Fmt(num2 / 1000.0, 0)}));
 }
 
-// ModuleOrbitalSurveyor.cs:41 (GameEvents.OnTriggeredDataTransmission.Add(CompleteSurvey): the host forwards the event to CompleteSurvey)
+// ModuleOrbitalSurveyor.cs:41
 void ModuleOrbitalSurveyor::OnStart(StartState) {
     perfSurv = Events()["PerformSurvey"];
     if (ResourceFlowEnvironment::LoadedSceneIsFlight() && V(*this).mainBody.Radius < Get<double>("minThreshold") && Get<bool>("useCustomThresholds")) rescaleThresholds();
+    if (!subscribed_) GE::OnTriggeredDataTransmission.Add(this, &ModuleOrbitalSurveyor::OnTriggeredData);
     subscribed_ = true;
+}
+
+void ModuleOrbitalSurveyor::OnTriggeredData(ScienceData* data, Vessel*, bool xmitAborted) {
+    if (data != nullptr) CompleteSurvey(data->container, data->subjectID, xmitAborted);
 }
 
 // ModuleOrbitalSurveyor.cs:44
@@ -422,26 +429,40 @@ void ModuleOrbitalSurveyor::rescaleThresholds() {
 }
 
 // ModuleOrbitalSurveyor.cs:72
-void ModuleOrbitalSurveyor::OnDestroy() { subscribed_ = false; }
+void ModuleOrbitalSurveyor::OnDestroy() {
+    if (subscribed_) GE::OnTriggeredDataTransmission.Remove(this, &ModuleOrbitalSurveyor::OnTriggeredData);
+    subscribed_ = false;
+}
 
-// ModuleOrbitalSurveyor.cs:77 (`(float)Radius * 0.001f / (float)ScanTime`; the transmitter is the science package's)
+// ModuleOrbitalSurveyor.cs:77
 void ModuleOrbitalSurveyor::sendDataToComms() {
     const ProcessingVessel& v = V(*this);
+    const float dataAmount = f32store(fx(static_cast<float>(v.mainBody.Radius)) * fx(0.001f) / fx(static_cast<float>(Get<int32_t>("ScanTime"))));
+    const std::string subjectID = "survey@" + v.mainBody.bodyName;
+    Part* p = PartOf(*this);
     if (transmit) {
-        const float dataAmount = f32store(fx(static_cast<float>(v.mainBody.Radius)) * fx(0.001f) / fx(static_cast<float>(Get<int32_t>("ScanTime"))));
-        if (transmit(dataAmount, "survey@" + v.mainBody.bodyName)) return;
+        if (transmit(dataAmount, subjectID)) return;
+    } else if (IScienceDataTransmitter* best = p != nullptr && p->vessel != nullptr ? ScienceUtil::GetBestTransmitter(*p->vessel) : nullptr) {
+        std::vector<std::shared_ptr<ScienceData>> list{
+            std::make_shared<ScienceData>(dataAmount, 1.0f, 0.0f, subjectID, Localizer::Format("#autoLOC_259338"), true, p->fields.flightID)};
+        best->TransmitData(list);
+        return;
     }
     Post(Localizer::Format("#autoLOC_259348"));
 }
 
 // ModuleOrbitalSurveyor.cs:94
 void ModuleOrbitalSurveyor::CompleteSurvey(uint32_t container, const std::string& subjectID, bool xmitAborted) {
-    if (!(container != flightID || subjectID.rfind("survey@", 0) != 0 || xmitAborted)) {
+    Part* p = PartOf(*this);
+    if (!(container != (flightID != 0 || p == nullptr ? flightID : p->fields.flightID) || subjectID.rfind("survey@", 0) != 0 || xmitAborted)) {
         const ProcessingVessel& v = V(*this);
         std::string message = Localizer::Format("#autoLOC_259361", {v.mainBody.displayName});
+        const float num = f32store(fx(static_cast<float>(Get<int32_t>("SciBonus"))) * fx(v.mainBody.recoveryValue));
         if (addScience) {
-            const float num = f32store(fx(static_cast<float>(Get<int32_t>("SciBonus"))) * fx(v.mainBody.recoveryValue));
             addScience(num);
+        } else if (ResearchAndDevelopment::Instance != nullptr) {
+            message += ResearchAndDevelopment::ScienceTransmissionRewardString(num);
+            ResearchAndDevelopment::Instance->AddScience(num, science_reason::ScienceTransmission());
         }
         Post(message);
         ResourceMap::Instance()->UnlockPlanet(v.mainBody.flightGlobalsIndex);
@@ -449,7 +470,8 @@ void ModuleOrbitalSurveyor::CompleteSurvey(uint32_t container, const std::string
         Ov().DisplayBody = v.mainBody.flightGlobalsIndex;
         Ov().generateOverlayCalls++;
         Ov().lastCheckForLock = true;
-        surveysCompleted++;  // GameEvents.OnOrbitalSurveyCompleted.Fire(vessel, mainBody)
+        surveysCompleted++;
+        if (p != nullptr && p->vessel != nullptr) GE::OnOrbitalSurveyCompleted.Fire(p->vessel, p->vessel->mainBody());
     }
 }
 

@@ -22,6 +22,7 @@
 #include "rails_vessels.hpp"
 #include "host_internal.hpp"
 #include "part_transforms.hpp"
+#include "scene_hooks.hpp"
 #include "eva_host.hpp"
 #include "mission_host.hpp"
 #include "career_host.hpp"
@@ -735,6 +736,10 @@ GameHost::Impl::Impl() {
     SaveEnvironment& env = SaveEnvironment::Current();
     env.getPartInfoByName = [&data](std::string_view n) { return data.parts.getPartInfoByName(n); };
     env.partExists = [&data](std::string_view n) { return data.parts.getPartInfoByName(n) != nullptr; };
+    env.partCrewCapacity = [&data](std::string_view n) {  // ProtoVessel.cs:484 (WP-FIX-20): the empty seats of a vessel in the save
+        const AvailablePart* ap = data.parts.getPartInfoByName(n);
+        return ap != nullptr && ap->partPrefab ? ap->partPrefab->fields.CrewCapacity : 0;
+    };
     // ShipTemplate.cs:146-153: the craft list marks a craft with parts the game has not researched (no R&D, a sandbox game: all are there)
     ShipTemplateEnvironment::isExperimentalPart = [](const AvailablePart& p) { return ResearchAndDevelopment::IsExperimentalPart(&p); };
     ShipTemplateEnvironment::partTechAvailable = [](const AvailablePart& p) { return ResearchAndDevelopment::PartTechAvailable(&p); };
@@ -894,6 +899,7 @@ GameHost::Impl::Flight::~Flight() {
     eva.reset();  // after the kerbals' parts, before the bubble
     movers.reset();
     wheels.reset();
+    ClearFlightHooks();
     transforms.reset();  // reads the models
     models.reset();
     kscHost.reset();
@@ -1012,6 +1018,7 @@ void GameHost::Impl::Flight::Compose() {
     models->Install();
     transforms = std::make_unique<PartTransforms>(cfg.dataDir + "/engine_thrust_transforms.json", *models);
     transforms->Install(bubble->ModuleForces());
+    InstallFlightHooks();  // WP-FIX-20
     // Part.FindModelTransform for the docking and grapple nodes (ModuleDockingNode.cs:311, ModuleGrappleNode.cs): the world pose of a transform of the
     // part's model, at its current local transforms; no model or no such transform: null
     DockingEnvironment::modelTransformPose = [this](Part& p, const std::string& name) -> std::optional<DockPose> {

@@ -249,10 +249,10 @@ Part* Vessel::byIndex(int index) {
     return nullptr;
 }
 
-// Vessel.cs:572 (Part.GetReferenceTransform is the part's transform; the model reference transform is the model reader's)
+// Vessel.cs:572
 PartTransform& Vessel::ReferenceTransform() {
     if (referenceTransformPart_ == nullptr) return vesselTransform;
-    return referenceTransformPart_->partTransform;
+    return referenceTransformPart_->ReferenceTransform();
 }
 
 // Vessel.cs:604

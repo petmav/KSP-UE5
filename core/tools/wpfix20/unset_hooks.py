@@ -32,31 +32,18 @@ ALLOWED = pathlib.Path(__file__).with_name("unset_hooks_allowed.txt")
 Hook = collections.namedtuple("Hook", "scope name static default header line")
 
 
+BLANK = re.compile(r'R"(?P<d>[^\s()\\]{0,16})\(.*?\)(?P=d)"|//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|(?<![0-9A-Za-z_])\'(?:\\.|[^\'\\\n])+\'', re.S)
+
+
 def blank_comments(text):
     """comments and the inside of string literals as blanks, line numbers kept"""
-    out, i, n = [], 0, len(text)
-    while i < n:
-        two = text[i:i + 2]
-        if two == "//":
-            j = text.find("\n", i)
-            j = n if j < 0 else j
-            out.append(" " * (j - i))
-        elif two == "/*":
-            j = text.find("*/", i + 2)
-            j = n if j < 0 else j + 2
-            out.append(re.sub(r"[^\n]", " ", text[i:j]))
-        elif text[i] == '"' or (text[i] == "'" and not (i > 0 and text[i - 1].isalnum())):
-            j = i + 1
-            while j < n and text[j] != text[i]:
-                j += 2 if text[j] == "\\" else 1
-            j = min(j + 1, n)
-            out.append(text[i] + " " * (j - i - 2) + text[i] if j - i >= 2 else text[i:j])
-        else:
-            out.append(text[i])
-            i += 1
-            continue
-        i = j
-    return "".join(out)
+
+    def blank(m):
+        t = m.group(0)
+        inside = re.sub(r"[^\n]", " ", t)
+        return inside if t[0] == "/" else '"' + inside[2:] + '"' if t[0] != "'" else "'" + inside[2:] + "'"
+
+    return BLANK.sub(blank, text)
 
 
 def balanced(text, i, opening, closing):
@@ -79,7 +66,12 @@ def declarations(text, aliases):
     """(scope, name, static, has a default, offset) of every variable whose type is a std::function"""
     types = re.compile(r"\bstd::function\s*<" + ("|(?<![\\w:])(?:\\w+::)*(?:" + "|".join(sorted(aliases)) + r")\b(?=\s+\w)" if aliases else ""))
     stack, found, i, start, parens = [], [], 0, 0, 0
-    while i < len(text):
+    interesting = re.compile(r"[{};()]|(?<![\w:<])(?:std::function\b|(?=[A-Z]))")
+    while True:
+        at = interesting.search(text, i)
+        if at is None:
+            break
+        i = at.start()
         c = text[i]
         if c == "{":
             m = SCOPE.search(text[start:i])
@@ -95,7 +87,7 @@ def declarations(text, aliases):
             parens += 1
         elif c == ")":
             parens = max(0, parens - 1)
-        elif parens == 0 and (c == "s" or c.isupper()) and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] in "_:<")) and all(k != "body" and not k.startswith("enum") for k, _ in stack):
+        elif parens == 0 and all(k != "body" and not k.startswith("enum") for k, _ in stack):
             m = types.match(text, i)
             if m:
                 before = text[start:i].strip()
@@ -171,8 +163,8 @@ def filled_by(hooks, sources, headers):
     by_name = collections.defaultdict(list)
     for h in hooks:
         by_name[h.name].append(h)
-    names = "|".join(sorted(map(re.escape, by_name), key=len, reverse=True))
-    assign = re.compile(r"(?:(?P<path>(?:\w+::)*\w+)::|(?P<object>\w+)?(?P<of>[)\]]?\s*(?:\.|->)\s*)|(?P<bare>(?<![\w.:>])))(?P<name>" + names + r")\b\s*(?P<op>=(?!=)|\(|\{)(?=(?P<rest>[^\n]*\n?[^\n]*))")
+    assign = re.compile(r"\b(\w+)\s*(=(?!=)|\(|\{)")
+    owner = re.compile(r"(?:(?P<path>(?:\w+::)*\w+)::|(?P<object>\w*)[)\]]?\s*(?P<of>\.|->)\s*|(?<![\w.:>])(?P<bare>))$")
     everywhere = collections.defaultdict(set)
     for text in headers.values():
         for name, types in variables(text).items():
@@ -194,20 +186,24 @@ def filled_by(hooks, sources, headers):
         alias = {a: t.split("::")[-1] for a, t in re.findall(r"\busing\s+(\w+)\s*=\s*((?:\w+::)*\w+)\s*;", text)}
         here = variables(text)
         for m in assign.finditer(text):
-            name, op = m.group("name"), m.group("op")
-            candidates = by_name[name]
-            if op == "=" and NOTHING.match(m.group("rest") + ";"):
+            name, op = m.groups()
+            if name not in by_name or op == "=" and NOTHING.match(text, m.end()):
                 continue
-            before = text[max(0, m.start() - 200):m.start()].rstrip()
+            candidates = by_name[name]
+            before = text[max(0, m.start() - 200):m.start()]
+            by = owner.search(before)
+            if by is None:
+                continue
+            before = before.rstrip()
             if op != "=":  # a constructor's initialiser, or a call
-                if m.group("bare") is None or before[-1:] not in (":", ",") or before.endswith("::"):
+                if by.group("bare") is None or before[-1:] not in (":", ",") or before.endswith("::"):
                     continue
-            if m.group("path"):
-                last = m.group("path").split("::")[-1]
+            if by.group("path"):
+                last = by.group("path").split("::")[-1]
                 last = alias.get(last, last)
                 candidates = [h for h in candidates if h.scope.split("::")[-1] == last]
-            elif m.group("of"):
-                types = here.get(m.group("object") or "", set()) or everywhere.get(m.group("object") or "", set())
+            elif by.group("of"):
+                types = here.get(by.group("object"), set()) or everywhere.get(by.group("object"), set())
                 types = {alias.get(t, t) for t in types}
                 members = [h for h in candidates if not h.static]
                 known = [h for h in members if h.scope.split("::")[-1] in types]
@@ -217,7 +213,7 @@ def filled_by(hooks, sources, headers):
                     continue  # the declaration of a local variable
                 candidates = [h for h in candidates if h.header in reached(file)]  # in a method of the class or of one derived from it
             for h in candidates:
-                places[h].append(f"{file}:{text.count(chr(10), 0, m.start('name')) + 1}")
+                places[h].append(f"{file}:{text.count(chr(10), 0, m.start()) + 1}")
     return places
 
 
@@ -249,8 +245,9 @@ def asked(hooks, texts):
     """hook -> "nobody" (no code reads it), "core" (every reader has `hook ? hook(...) : <a call of core's own>`) or "hook" (without it something is missing)"""
     names = {h.name for h in hooks}
     where = collections.defaultdict(list)
+    word = re.compile(r"\b[A-Za-z_]\w+")
     for file, text in texts.items():
-        for m in re.finditer(r"\w+", text):
+        for m in word.finditer(text):
             if m.group(0) in names:
                 where[m.group(0)].append((file, m.start(), m.end()))
     declared = {(h.header, h.name): h for h in hooks}
@@ -269,7 +266,10 @@ def asked(hooks, texts):
             if re.match(r"\s*=(?!=)", after) or re.match(r"\s*[;,]", after):
                 continue
             m = re.match(r"\s*\?", text[b:b + 40])
-            if m:
+            guard = re.match(r"\)\s*(?:\{\s*)?return\b[^;]*;\s*(?:\}\s*)?(?:else\s+)?return\b", text[b:b + 400]) if re.search(r"\bif\s*\((?:\w+::)*$", text[max(0, a - 120):a]) else None
+            if guard:
+                state = "hook" if state == "hook" or LITERAL.match(text[b + guard.end():b + 600]) else "core"
+            elif m:
                 state = "hook" if state == "hook" or LITERAL.match(otherwise(text, b + m.end())) else "core"
             elif re.match(r"\s*\(", after):
                 state = "core" if state == "core" else state if state == "hook" else "called"

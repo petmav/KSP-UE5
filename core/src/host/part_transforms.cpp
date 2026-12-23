@@ -25,6 +25,7 @@ PartTransforms::~PartTransforms() {
     ModuleGimbal::isThrustTransformInChildren = nullptr;
     ModuleRCS::findModelTransforms = nullptr;
     ModuleResourceIntake::findModelTransform = nullptr;
+    Part::findReferenceTransform = nullptr;
 }
 
 std::shared_ptr<const PartModelPrototype> PartTransforms::Prototype(const Part& part) const {
@@ -162,6 +163,10 @@ void PartTransforms::Install() {
         const bool found = Find(p, name, local, readable);
         if (!readable) Unreadable(p, "air intake");
         return found;
+    };
+    Part::findReferenceTransform = [this](Part& p, const std::string& name, PartTransform& local) {  // Part.cs:1567: "Control from Here" on a docking port
+        bool readable = false;
+        return Find(p, name, local, readable);
     };
 }
 

@@ -609,6 +609,14 @@ void FlightGlobals::SetVesselTarget(ITargetable* tgt, bool overrideInputLock) {
     if (env.postScreenMessage) env.postScreenMessage(message);
 }
 
+// A destroyed target's transform compares equal to null, so UpdateInformation drops the target (FlightGlobals.cs:840-843) and nothing asks it again. Here the
+// object is gone: it must be dropped now.
+void FlightGlobals::TargetDestroyed(ITargetable* tgt) {
+    for (Vessel* v : Vessels)
+        if (v != nullptr && v->targetObject == tgt) v->targetObject = nullptr;
+    if (_vesselTarget == tgt) SetVesselTarget(nullptr, true);
+}
+
 // FlightGlobals.cs:940 / :949 / :958
 bool FlightGlobals::SetActiveVessel(Vessel* v, bool clearDeadVessels) { return setActiveVessel(v, false, clearDeadVessels); }
 bool FlightGlobals::SetActiveVessel(Vessel* v) { return setActiveVessel(v, false, true); }
