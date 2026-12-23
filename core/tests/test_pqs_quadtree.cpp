@@ -912,9 +912,9 @@ TEST_CASE("WP-12a terrain presets: default list, ConfigNode round trip, GetPrese
 
 TEST_CASE("WP-12a QuadMeshColliders seam, CelestialBodyTransform fades, render handoff of the built quads") {
     GlobalStateGuard guard;
+    int enabled = 0, disabled = 0;  // before the scene: its destructor destroys the quads, which counts here
     Scene sc;
     const json& s = ScenarioNamed("synth_a");
-    int enabled = 0, disabled = 0;
     BuildScene(sc, s, guard);
     sc.sphere->onQuadColliderEnabled = [&](PQ& q) {
         enabled++;
