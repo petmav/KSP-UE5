@@ -68,6 +68,7 @@ add_executable(kspcore_tests
     test_scenery_scenarios.cpp
     test_structure.cpp
     test_structure_events.cpp
+    test_swept_joints.cpp
     test_physics_bubble.cpp
     test_physics_bubble_ref.cpp
     test_flight_integrator.cpp
