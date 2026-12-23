@@ -4,6 +4,7 @@
  *   send    Science Jr: crew report, "Transmit Data": science without recovery
  *   launch  Kerbal 1 leaves the pad: the FirstLaunch milestone, an accepted contract
  *   exit    the space center button saves, the VAB reads the same funds
+ *   paths   every way a game is saved, each time over a "persistent" put back to what it held before the action
  * Every value that changes is printed as "value <name> <number>"; core/tools/wp46b/career_flight_reference.py computes the same numbers
  * from the craft and config files and compares them (ctest capi.career_earn_reference).
  *
@@ -305,6 +306,107 @@ static void exit_and_vab(const char* craft) {
     go(SCENE_MAINMENU);
 }
 
+/* ---- every way a game is saved -------------------------------------------------------------------------------------------------- */
+
+static kspcore_confignode* stale;
+
+/* "persistent" as it is now is kept, and put back after an action: the next way out of the scene has to write it again */
+static void keep_stale(void) { stale = load_save("persistent"); }
+static void put_stale(void) {
+    store_save(stale, "persistent");
+    kspcore_confignode_release(stale);
+}
+
+static double funds_in(const char* file) { return read_career(file).funds; }
+
+/* hires the first applicant in the space center; "persistent" holds it at once (the screen's save). Returns the funds after. */
+static double hire(void) {
+    const kspcore_crew_view* v = kspcore_sc_astronauts(sim);
+    const double before = kspcore_sc_get_status(sim)->funds;
+    kspcore_command c;
+    uint32_t i;
+    char name[64] = "";
+    double funds;
+    for (i = 0; i < v->count && name[0] == 0; ++i)
+        if (v->rows[i].list == KSPCORE_CREW_APPLICANTS) snprintf(name, sizeof name, "%s", v->rows[i].name);
+    CHECK(name[0] != 0);
+    memset(&c, 0, sizeof c);
+    c.struct_size = sizeof c;
+    c.kind = KSPCORE_CMD_CREW_HIRE;
+    c.text = name;
+    CHECK(kspcore_commands_submit(sim, &c, 1) == 1);
+    frames(2);
+    funds = kspcore_sc_get_status(sim)->funds;
+    CHECK(funds < before && funds_in("persistent") == funds);
+    return funds;
+}
+
+static void open_editor(int facility, double funds) {
+    put_stale();
+    CHECK(kspcore_editor_open(sim, facility, KSPCORE_EDITOR_START_CLEAN, NULL) == 1);
+    CHECK(funds_in("persistent") == funds);
+    frames(1);
+    scene(SCENE_EDITOR);
+}
+
+static void save_paths(const char* craft) {
+    double funds, cost;
+    new_career("earn_paths");
+    launch(craft);
+    CHECK(kspcore_game_save(sim, save_folder, "on_pad_first") == 1);
+    command(KSPCORE_CMD_EXIT_TO_SPACE_CENTER, 0, 0, 0.0, 0.0, NULL);
+    arrive();
+
+    /* space center -> VAB, VAB -> SPH, a named save and the pause menu's exit from the editor */
+    keep_stale();
+    funds = hire();
+    open_editor(KSPCORE_FACILITY_VAB, funds);
+    keep_stale();
+    open_editor(KSPCORE_FACILITY_SPH, funds);
+    CHECK(saved("manual").funds == funds);
+    keep_stale();
+    put_stale();
+    CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
+    scene(SCENE_MAINMENU);
+    CHECK(funds_in("persistent") == funds);
+    CHECK(kspcore_game_load(sim, save_folder, "persistent") == 1);
+    go(SCENE_SPACECENTER);
+
+    /* space center -> tracking station (which reads "persistent") and back */
+    keep_stale();
+    funds = hire();
+    put_stale();
+    go(KSPCORE_SCENE_TRACKSTATION);
+    CHECK(funds_in("persistent") == funds);
+    CHECK(saved("in_tracking").funds == funds);
+    go(SCENE_SPACECENTER);
+    CHECK(kspcore_sc_get_status(sim)->funds == funds);
+
+    /* space center -> a vessel on the map (the file is read back) */
+    keep_stale();
+    funds = hire();
+    put_stale();
+    CHECK(kspcore_game_fly_vessel(sim, save_folder, "persistent", 0) == 1);
+    CHECK(funds_in("persistent") == funds);
+    enter_flight();
+    frames(100);
+    CHECK(saved("in_flight").funds == funds);
+    command(KSPCORE_CMD_EXIT_TO_SPACE_CENTER, 0, 0, 0.0, 0.0, NULL);
+    arrive();
+    CHECK(kspcore_sc_get_status(sim)->funds == funds);
+
+    /* space center -> launch: the rollout is paid out of what the space center held */
+    cost = 500000.0 - funds_in("on_pad_first");
+    keep_stale();
+    funds = hire();
+    put_stale();
+    launch(craft);
+    CHECK(saved("on_pad").funds == funds - cost);
+    CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
+    scene(SCENE_MAINMENU);
+    CHECK(funds_in("persistent") == funds - cost);
+}
+
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -326,6 +428,7 @@ int main(int argc, char** argv) {
     send(argv[6]);
     leave_the_pad(argv[5]);
     exit_and_vab(argv[5]);
+    save_paths(argv[5]);
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     printf("capi.career_earn: ok\n");

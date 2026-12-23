@@ -75,10 +75,6 @@ void SpaceCenterHost::Advance(double dt) {
         GamePersistence::SaveGame(impl_->game->Updated(), "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
 }
 
-void SpaceCenterHost::Sync() {
-    if (Active()) impl_->career.Sync();
-}
-
 void SpaceCenterHost::End() {
     Impl& m = *impl_;
     if (!Active()) return;
@@ -123,7 +119,18 @@ bool SpaceCenterHost::Command(int kind, double d0, const std::string& text) {
             break;
         default: break;
     }
+    // KSP saves "persistent" when the player leaves the screen an action was made on (RDSceneSpawner.cs:40, ACSceneSpawner.cs:29,
+    // AdministrationSceneSpawner.cs:29, MCSceneSpawner.cs:28) and on an upgrade or repair (SpaceCenterBuilding.cs:846, :867). The
+    // host has no screen to leave: every action that succeeds saves.
+    if (m.last.ok) SavePersistent();
     return true;
+}
+
+// GamePersistence.cs:8-22: the game Updated(), with what the modules hold
+void SpaceCenterHost::SavePersistent() {
+    if (!Active()) return;
+    impl_->career.Sync();
+    GamePersistence::SaveGame(impl_->game->Updated(), "persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
 }
 
 }  // namespace ksp::host

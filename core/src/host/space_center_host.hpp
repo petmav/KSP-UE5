@@ -36,7 +36,8 @@ public:
     // a frame of the scene: universal time runs
     void Advance(double dt);
     // game.scenarios = what the live modules would save
-    void Sync();
+    // the game as it is now written to "persistent"
+    void SavePersistent();
 
     // false: not a command of this domain. `text` is kspcore_command.text ("" when NULL).
     bool Command(int kind, double d0, const std::string& text);
