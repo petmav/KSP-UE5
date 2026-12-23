@@ -7,7 +7,7 @@
 
 namespace ksp {
 
-// Part.cs:5519 `actions = new BaseActionList(this, null)`: the methods of Part that carry [KSPAction], declaration order
+// Part.cs:1097 Actions; `actions = new BaseActionList(this, null)`: the methods of Part that carry [KSPAction], declaration order
 BaseActionList& Part::Actions() {
     if (actions_) return *actions_;
     actions_ = std::make_shared<BaseActionList>();

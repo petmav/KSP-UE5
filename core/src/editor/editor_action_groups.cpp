@@ -66,7 +66,7 @@ bool EditorActionGroups::SelectionContains(const Part* p) const {
     return false;
 }
 
-// EditorActionPartSelector.cs:83 (a click without GameSettings.MODIFIER_KEY drops the old selection; a kerbal cannot be selected)
+// EditorActionPartSelector.cs:94 Select (a click without GameSettings.MODIFIER_KEY drops the old selection; a kerbal cannot be selected)
 void EditorActionGroups::Select(Part& p, bool keepSelection) {
     InShip(p);
     if (!keepSelection) ClearSelection();
@@ -78,7 +78,7 @@ std::vector<bool> EditorActionGroups::ActionGroupFlags() const {
     const SpaceCenterFacility f = Facility();
     const int length = BaseAction::GetActionGroupsLength(ScenarioUpgradeableFacilities::GetFacilityLevel(f), f == SpaceCenterFacility::VehicleAssemblyBuilding);
     const std::vector<Part*> sel = SelectedParts();
-    // :613 (sic: with a selection the list has every group, whatever the building allows)
+    // EditorActionGroups.cs CreateGroups_Action, sic: with a selection the list has every group, whatever the building allows
     if (!sel.empty()) return BaseAction::CreateGroupList(sel, set_);
     return std::vector<bool>(static_cast<size_t>(length), false);
 }
@@ -206,7 +206,7 @@ void EditorActionGroups::ChangeAxis(BaseAxisField& f, bool add) const {  // :128
     mask = add ? mask | group_ : mask & ~static_cast<int64_t>(group_);
 }
 
-// :1246 / :1358 (actions), :1294 / :1406 (axes): the item's own, then its symmetry counterparts'
+// EditorActionGroups.cs AddToGroup / RemoveFromGroup (lines 1246, 1358; axes 1294, 1406): the item's own, then its symmetry counterparts'
 void EditorActionGroups::Change(Part& p, int moduleIndex, std::string_view name, bool add) {
     InShip(p);
     if (add && !SelectionContains(&p)) throw std::invalid_argument("the part is not selected");
@@ -232,7 +232,7 @@ void EditorActionGroups::Change(Part& p, int moduleIndex, std::string_view name,
 void EditorActionGroups::Add(Part& p, int moduleIndex, std::string_view name) { Change(p, moduleIndex, name, true); }
 void EditorActionGroups::Remove(Part& p, int moduleIndex, std::string_view name) { Change(p, moduleIndex, name, false); }
 
-// :401
+// EditorActionGroups.cs ResetPart (line 401)
 void EditorActionGroups::ResetOne(Part& p, bool resetSym) const {
     if (type_ == EditorActionGroupType::Action) {
         for (size_t i = p.Actions().Count(); i-- > 0;) p.Actions()[i]->actionGroup = p.Actions()[i]->defaultActionGroup;  // sic: not the sets

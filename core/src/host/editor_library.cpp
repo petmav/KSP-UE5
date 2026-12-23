@@ -238,7 +238,7 @@ size_t EditorLibrary::Subassemblies(const kspcore_craft_file** out) {
         e->tmpl = ShipConstruction::LoadTemplate(e->path);
         if (e->tmpl && e->tmpl->partCount != 0 && e->tmpl->shipPartsUnlocked) list.push_back(std::move(e));
     }
-    // EditorPartList.cs:66 the default sorting: name, then total cost
+    // EditorPartList.cs currentSubassemblySorting (line 66), the default sorting: name, then total cost
     std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) {
         const int byName = dotnet::CompareCulture(a->tmpl->shipName, b->tmpl->shipName);
         return byName != 0 ? byName < 0 : a->tmpl->totalCost < b->tmpl->totalCost;

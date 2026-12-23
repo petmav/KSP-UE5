@@ -385,7 +385,7 @@ int EditorHost::SubassemblySave(const std::string& name, const std::string& desc
     return kRunning;
 }
 
-// EditorSubassemblyItem.cs:41 MouseInput_Spawn -> EditorLogic.cs:2855 OnPartListIconTap(ShipTemplate)
+// EditorSubassemblyItem.cs MouseInput_Spawn (line 41) -> EditorLogic.cs:2855 OnPartListIconTap(ShipTemplate)
 int EditorHost::SubassemblyLoad(const std::string& path) {
     State& s = *s_;
     EditorLogic& e = s.editor;
