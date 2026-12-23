@@ -1,0 +1,38 @@
+diff --git a/core/src/physics/vessel_physics.cpp b/core/src/physics/vessel_physics.cpp
+index 88b285ce..12913076 100644
+--- a/core/src/physics/vessel_physics.cpp
++++ b/core/src/physics/vessel_physics.cpp
+@@ -13,6 +13,7 @@
+ #include "ksp/celestial/celestial_body.hpp"
+ #include "ksp/celestial/flight_globals.hpp"
+ #include "ksp/dotnet/mono_float.hpp"
++#include "ksp/eva/retractable_ladder.hpp"
+ #include "ksp/modules/module_structural.hpp"
+ #include "ksp/orbit/orbit.hpp"
+ #include "ksp/orbit/time_warp.hpp"
+@@ -43,7 +44,15 @@ uint32_t NextGroupId() {
+ std::vector<ColliderProxy> DragCubeColliderProxy(const Part& part) {
+     ColliderProxy c;
+     if (!part.DragCubes.None() && !part.DragCubes.Cubes().empty()) {
+-        const DragCube& cube = part.DragCubes.Cubes().front();
++        // The first cube in memory is the last of the config (DragCubeList.cs:885 reads them last to first). For a retractable ladder that is
++        // B, the extended pose: its box reaches 2.7 m below the part, and a craft that carries one low down tips over on the pad (WP-FIX-13,
++        // Super-Heavy Lander). A retracted ladder is cube A (RetractableLadder.cs:305-308).
++        const DragCube* stowed = nullptr;
++        const auto* ladder = dynamic_cast<const RetractableLadder*>(const_cast<Part&>(part).FindModuleOfClass("RetractableLadder"));
++        if (ladder != nullptr && ladder->StateName() == "Retracted")
++            for (const DragCube& d : part.DragCubes.Cubes())
++                if (d.Name() == "A") stowed = &d;
++        const DragCube& cube = stowed != nullptr ? *stowed : part.DragCubes.Cubes().front();
+         c.center = cube.Center();
+         const Vector3f size = cube.Size();
+         c.halfExtents = Vector3f(std::max(size.x * 0.5f, 0.05f), std::max(size.y * 0.5f, 0.05f), std::max(size.z * 0.5f, 0.05f));
+diff --git a/core/tests/CMakeLists.txt b/core/tests/CMakeLists.txt
+index 0fd7da90..9f4d3b2f 100644
+--- a/core/tests/CMakeLists.txt
++++ b/core/tests/CMakeLists.txt
+@@ -932,3 +932,4 @@ function(ksp_pad_reload name craft)
+     set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+ endfunction()
+ ksp_pad_reload(capi.pad_reload_two_stage "Two-Stage Lander")
++ksp_pad_reload(capi.pad_reload_super_heavy "Super-Heavy Lander")

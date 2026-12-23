@@ -364,6 +364,12 @@ void ModuleAnimateGeneric::AnimationHandler() {
 
 // ModuleAnimateGeneric.cs:537
 void ModuleAnimateGeneric::SetScalar(float t) {
+    // WP-46c: a part without its model's animation (a host without the .mu; C# would throw): the scalar is there at once, so that the
+    // experiment that waits for it goes on
+    if (GetState() == nullptr) {
+        Set<float>("animTime", t);
+        return;
+    }
     if (Get<bool>("isOneShot") && aniState() == animationStates::FIXED) {
         Set<float>("animTime", t);
         return;

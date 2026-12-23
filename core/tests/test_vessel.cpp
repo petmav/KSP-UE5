@@ -46,6 +46,7 @@
 #include "ksp/vessel/module_trip_logger.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "ksp/vessel/vessel_assembly.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 #include "nlohmann/json.hpp"
 
 namespace fs = std::filesystem;
@@ -1704,6 +1705,67 @@ TEST_CASE("WP-14 FlightRegistry and ProtoTargetInfo: registration, lookup by id,
     FlightRegistry::Clear();
 }
 
+TEST_CASE("WP-FIX-12 a destroyed vessel: references to it become null, onVesselDestroy is sent once and at the end of the frame") {
+    if (!GameAvailable14()) return;
+    World14 w;
+    struct Listener {
+        std::vector<Vessel*> gone;
+        Listener() { GE::onVesselDestroy.Add(this, &Listener::On); }
+        ~Listener() { GE::onVesselDestroy.Remove(this, &Listener::On); }
+        void On(Vessel* v) { gone.push_back(v); }
+    } listener;
+    auto a = Stack14(w, {"mk1pod.v2"});
+    auto b = Stack14(w, {"mk1pod.v2"});
+    FlightRegistry::Vessels = {a.get(), b.get()};
+    FlightRegistry::ActiveVessel = b.get();
+
+    // ProtoVessel.vesselRef of every shared ProtoVessel, a kept field (Unity: a destroyed object == null)
+    a->BackupVessel();
+    const std::shared_ptr<ProtoVessel> first = a->OwnedProtoVessel()->shared_from_this();
+    a->BackupVessel();
+    const std::shared_ptr<ProtoVessel> second = a->OwnedProtoVessel()->shared_from_this();
+    CHECK(first != second);
+    VesselLink link = a.get(), empty;
+    CHECK(link == a.get());
+    CHECK(empty == nullptr);
+    CHECK(first->vesselRef == a.get());
+    CHECK(second->vesselRef == a.get());
+
+    // Vessel.Die (Vessel.cs:3240): out of FlightGlobals at once, the object goes at the end of the frame
+    a->Die();
+    CHECK(FlightRegistry::Vessels == std::vector<Vessel*>{b.get()});
+    CHECK(listener.gone.empty());
+    CHECK(link == a.get());
+    Vessel::DestroyDead();
+    CHECK(listener.gone == std::vector<Vessel*>{a.get()});
+    Vessel::DestroyDead();
+    CHECK(listener.gone.size() == 1);
+    a.reset();
+    CHECK(listener.gone.size() == 1);
+    CHECK(link == nullptr);
+    CHECK(first->vesselRef == nullptr);
+    CHECK(second->vesselRef == nullptr);
+
+    // the active vessel stays (Vessel.cs:3270); a scene that ends sends nothing
+    b->Die();
+    Vessel::DestroyDead();
+    CHECK(listener.gone.size() == 1);
+    b.reset();
+    CHECK(listener.gone.size() == 1);
+
+    // DestroyImmediate (the source vessel of a docking, a recovered one): at once
+    Vessel* c = Vessel::SpawnVessel();
+    Vessel::DestroyImmediate(c);
+    CHECK(listener.gone.size() == 2);
+    // died and ended with its scene before the frame did
+    auto d = Stack14(w, {"mk1pod.v2"});
+    d->Die();
+    d.reset();
+    Vessel::DestroyDead();
+    CHECK(listener.gone.size() == 2);
+    FlightRegistry::Clear();
+}
+
 // ======================================================== ModuleTripLogger, VesselTripLog, FlightLogger, FlightCoMTracker, AxisGroupsModule
 
 TEST_CASE("WP-14 ModuleTripLogger: Log round trip of the physprofile modules, deprecated nodes, delayed situation logging, forced logs") {
@@ -1783,7 +1845,7 @@ TEST_CASE("WP-14 ModuleTripLogger: Log round trip of the physprofile modules, de
     v->situation = Vessel::Situations::SPLASHED;
     GE::onVesselSOIChanged.Fire(GE::HostedFromToAction<Vessel*, CelestialBody*>(v.get(), nullptr, &w.Kerbin()));
     Time::time = 101.0f;
-    tl->RunDelayedCalls();
+    ModuleTripLogger::TickAll();  // the host's call for every module
     CHECK(tl->Log.HasEntry(FlightLog::EntryType::Land, "Kerbin"));
     v->situation = Vessel::Situations::ORBITING;
     GE::onVesselSOIChanged.Fire(GE::HostedFromToAction<Vessel*, CelestialBody*>(v.get(), nullptr, &w.Kerbin()));

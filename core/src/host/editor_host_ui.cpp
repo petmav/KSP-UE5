@@ -397,6 +397,55 @@ size_t EditorHost::Report(const kspcore_editor_concern** out) {
 // commands
 // =================================================================================================================================
 
+namespace {
+
+// PartListTooltipController.cs:345 onPurchaseProceed's editor branch with :301-:333: the part and the identical parts of its tech node are
+// bought, Funding pays on OnPartPurchased, and the game is saved
+void PurchaseProceed(const AvailablePart& partInfo) {
+    std::shared_ptr<ProtoTechNode> techState = ResearchAndDevelopment::Instance->GetTechState(partInfo.TechRequired);
+    techState->partsPurchased.push_back(&partInfo);
+    GameEvents::OnPartPurchased.Fire(const_cast<AvailablePart*>(&partInfo));
+    std::vector<std::string> array;
+    std::string item;
+    for (char c : partInfo.identicalParts + ",") {
+        if (c != ',') {
+            item += c;
+            continue;
+        }
+        array.push_back(item);
+        item.clear();
+    }
+    for (size_t num = array.size(); num-- > 0;) {
+        std::string name = array[num];
+        std::replace(name.begin(), name.end(), '_', '.');
+        const size_t first = name.find_first_not_of(" \t\r\n"), last = name.find_last_not_of(" \t\r\n");
+        name = first == std::string::npos ? std::string() : name.substr(first, last - first + 1);
+        AvailablePart* other = const_cast<AvailablePart*>(ProcessGameData().parts.getPartInfoByName(name));
+        if (other != nullptr && other->TechRequired == partInfo.TechRequired) {
+            other->costsFunds = false;
+            techState->partsPurchased.push_back(other);
+            GameEvents::OnPartPurchased.Fire(other);
+            other->costsFunds = true;
+        }
+    }
+}
+
+}  // namespace
+
+void EditorHost::PurchasePart(const std::string& partName) {
+    State& s = *s_;
+    const AvailablePart* info = ProcessGameData().parts.getPartInfoByName(partName);
+    if (info == nullptr) throw std::invalid_argument("no such part: " + partName);
+    const kspcore_part_purchase offer = PartPurchase(partName);
+    if (!offer.required || ResearchAndDevelopment::Instance == nullptr) return;
+    if (!offer.affordable) return s.Notify(Localizer::Format("#autoLOC_7003246"), 3.0f);  // PartListTooltip.cs:795
+    s.PreparePreFlight();
+    PreFlightTests::FacilityOperational rnd("RnD", "Research & Development");  // PartListTooltipController.cs:345
+    if (!rnd.Test()) return s.Notify(rnd.GetWarningDescription(), 5.0f);
+    PurchaseProceed(*info);
+    GamePersistence::SaveGame("persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
+}
+
 void EditorHost::Command(const kspcore_command& c) {
     State& s = *s_;
     EditorLogic& e = s.editor;
@@ -518,6 +567,7 @@ void EditorHost::Command(const kspcore_command& c) {
             GameEvents::StageManager::OnGUIStageSequenceModified.Fire();
             return;
         }
+        case KSPCORE_CMD_EDITOR_PURCHASE_PART: return PurchasePart(text);  // WP-46c
         default: return VehicleCommand(c);  // WP-40d
     }
 }
@@ -525,6 +575,22 @@ void EditorHost::Command(const kspcore_command& c) {
 // =================================================================================================================================
 // files, leaving, launch
 // =================================================================================================================================
+
+kspcore_part_purchase EditorHost::PartPurchase(const std::string& partName) {  // PartListTooltip.cs:234
+    const AvailablePart* info = ProcessGameData().parts.getPartInfoByName(partName);
+    if (info == nullptr) throw std::invalid_argument("no such part: " + partName);
+    kspcore_part_purchase o{};
+    o.entry_cost = static_cast<float>(info->entryCost);
+    o.button_text = "";
+    o.required = !ResearchAndDevelopment::PartModelPurchased(info) && ResearchAndDevelopment::PartTechAvailable(info) ? 1 : 0;
+    if (!o.required) return o;
+    CurrencyModifierQuery query = CurrencyModifierQuery::RunQuery(TransactionReasons::RnDPartPurchase, static_cast<float>(-info->entryCost), 0.0f, 0.0f);
+    static thread_local std::string text;
+    text = Localizer::Format("#autoLOC_7003265", {query.GetCostLine()});
+    o.button_text = text.c_str();
+    o.affordable = query.CanAfford() ? 1 : 0;
+    return o;
+}
 
 int EditorHost::Exit(bool discard) {  // EditorLogic.exitEditor (EditorLogic.cs:4546)
     State& s = *s_;

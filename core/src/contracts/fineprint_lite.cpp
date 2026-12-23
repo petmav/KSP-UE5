@@ -273,10 +273,11 @@ std::map<CelestialBody*, int> CelestialCrewCounts(const std::vector<Vessel::Situ
         int count3 = static_cast<int>(situations.size());
         while (count3-- > 0) {
             if (protoVessel.situation == situations[static_cast<size_t>(count3)]) {
-                // no Vessel objects at the hosted space center (space_center_host.cpp): the body an unloaded Vessel would
-                // have is the one of its orbit snapshot (ProtoVessel.cs, OrbitSnapshot.ReferenceBodyIndex)
-                CelestialBody* main = protoVessel.vesselRef != nullptr ? protoVessel.vesselRef->mainBody()
-                                      : FlightRegistry::Bodies().at(static_cast<size_t>(protoVessel.orbitSnapShot->ReferenceBodyIndex));
+                // a vessel that was not made (missing parts) or is destroyed: KSP's reference is null there and the contract system stops
+                // for the scene (NullReferenceException in its coroutine); the save says which body it was at
+                CelestialBody* main = protoVessel.vesselRef != nullptr
+                                          ? protoVessel.vesselRef->mainBody()
+                                          : FlightRegistry::Bodies().at(static_cast<size_t>(protoVessel.orbitSnapShot->ReferenceBodyIndex));
                 auto it = dictionary.find(main);
                 if (it != dictionary.end())
                     it->second += count2;
