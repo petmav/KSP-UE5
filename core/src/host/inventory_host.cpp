@@ -493,6 +493,7 @@ bool InventoryHost::HoldNew(const std::string& partName) {
     part->gameObjectName = ap->name;
     cursor_->ConfigureInventoryPart(*part);
     Part* raw = part.get();
+    cursor_->DestroyHeldOwner();
     cursor_->heldPartOwner = std::move(part);
     UIPartActionControllerInventory::stackSize = 1;
     UIPartActionControllerInventory::heldPartIsStack = false;
@@ -763,6 +764,7 @@ void InventoryHost::GroundParts() {
 }
 
 void InventoryHost::Update(float deltaTime) {
+    if (cursor_) cursor_->destroyedHeldParts.clear();  // the end of the last frame: the parts destroyed during it go
     scheduler_.AdvanceFrame(deltaTime);
     scheduler_.RunDelayedDynamicFrameRate();  // CreatePartObject, UpdateEngineerReport
     if (scene_.editor) return;

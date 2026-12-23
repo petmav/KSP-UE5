@@ -144,7 +144,7 @@ void UIPartActionControllerInventory::ResetInventoryCacheValues(bool destroyCurr
 }
 
 void UIPartActionControllerInventory::DestroyHeldObject(Part* p) {
-    if (heldPartOwner.get() == p) heldPartOwner.reset();
+    if (heldPartOwner.get() == p) DestroyHeldOwner();
     else if (InventoryEnvironment::destroyPartObject) InventoryEnvironment::destroyPartObject(*p);
 }
 
@@ -451,6 +451,7 @@ void UIPartActionInventorySlot::ProcessClickWithHeldPart() {
     Part* newHeld = part.get();
     // the previously held part object goes away with the cursor's icon; the slot's part becomes the held one
     Part* oldHeld = inv->CurrentCargoPart();
+    inv->DestroyHeldOwner();
     inv->heldPartOwner = std::move(part);
     inv->SetCurrentCargoPart(newHeld);
     (void)oldHeld;
@@ -495,6 +496,7 @@ void UIPartActionInventorySlot::ProcessClickNoHeldPart() {
         inventoryPartActionUI->inventoryPartModule->ClearPartAtSlot(slotIndex);
     }
     Part* raw = currentCargoPart.get();
+    inv->DestroyHeldOwner();
     inv->heldPartOwner = std::move(currentCargoPart);
     inv->SetCurrentCargoPart(raw);
     if (icon) inv->currentInventoryOnlyIconStack = UIPartActionControllerInventory::stackSize;
