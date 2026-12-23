@@ -70,6 +70,7 @@ add_library(kspcore STATIC
     physics/aero_soa.cpp
     physics/part_forces.cpp
     physics/part_processing.cpp  # WP-28c
+    physics/exhaust_damage.cpp  # WP-28c
     physics/part_buoyancy.cpp
     physics/collision_enhancer.cpp
     physics/contact_host.cpp

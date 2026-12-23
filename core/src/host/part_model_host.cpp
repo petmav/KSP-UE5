@@ -33,6 +33,7 @@
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/available_part.hpp"
 #include "ksp/parts/part.hpp"
+#include "ksp/physics/exhaust_damage.hpp"
 #include "ksp/physics/krakensbane.hpp"
 #include "ksp/physics/physics_bubble.hpp"
 #include "ksp/space_center/destructible_building.hpp"
@@ -321,6 +322,7 @@ struct PartModelHost::Saved {
     std::function<const ProcessingVessel*(const Part&)> vesselOf;
     std::function<bool(Part&, const std::string&)> drillTransform;
     std::function<bool(PartModule&)> impactRaycast;
+    decltype(physics::ExhaustDamage::raycast) exhaustRaycast;
     std::function<std::optional<Vector3f>(PartModule&)> intakeForward;
     std::function<void()> beforeFlightIntegrator;
     std::function<void(Vessel&)> beforePartsStart;
@@ -690,6 +692,28 @@ void PartModelHost::Install() {
         return n < 0 ? std::nullopt : std::optional<Vector3f>(HostedOf(*p).WorldForward(n));
     };
 
+    // ModuleEngines.cs:1314: the first part (a kerbal is one too) on the exhaust's ray; the layer mask leaves out the ground and the buildings
+    s.exhaustRaycast = physics::ExhaustDamage::raycast;
+    physics::ExhaustDamage::raycast = [this, hits = std::vector<physics::PhysicsWorld::RayHitShape>()](const Vector3f& position, const Vector3f& forward,
+                                                                                                    float range, physics::ExhaustDamage::Hit& out) mutable {
+        if (bubble_ == nullptr) return false;
+        bubble_->World().RayCastAll(bubble_->PhysicsFromWorld(Vector3d(position)), Vector3d(forward), static_cast<double>(range),
+                                    physics::PhysicsWorld::kLayerMoving, false, hits);
+        for (const auto& hit : hits) {
+            if (!(hit.distance > 0.0)) continue;
+            out.distance = hit.distance;
+            out.point = bubble_->WorldFromPhysics(hit.point);
+            out.part = nullptr;
+            for (const std::unique_ptr<physics::VesselPhysics>& b : bubble_->Host().Bindings())
+                if (b->ClusterOfBody(hit.body) >= 0) {
+                    out.part = b->PartAt(hit.subShapeUserData);
+                    break;
+                }
+            return true;
+        }
+        return false;
+    };
+
     // ---- the messages
     s.beforePartsStart = FlightScene::hooks.beforePartsStart;
     FlightScene::hooks.beforePartsStart = [this, prev = s.beforePartsStart](Vessel& v) {
@@ -764,6 +788,7 @@ void PartModelHost::Uninstall() {
     ResourceProcessingEnvironment::hasModelTransform = s.drillTransform;
     ResourceProcessingEnvironment::impactRaycast = s.impactRaycast;
     ResourceProcessingEnvironment::intakeForward = s.intakeForward;
+    physics::ExhaustDamage::raycast = s.exhaustRaycast;
     FlightScene::hooks.beforePartsStart = s.beforePartsStart;
     FlightScene::hooks.beforeFlightIntegrator = s.beforeFlightIntegrator;
     saved_.reset();

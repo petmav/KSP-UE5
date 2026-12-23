@@ -22,6 +22,7 @@
 #include "ksp/modules/resource_processing.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part.hpp"
+#include "ksp/physics/exhaust_damage.hpp"
 #include "ksp/physics/krakensbane.hpp"
 #include "ksp/physics/part_processing.hpp"
 #include "ksp/resources/resource_flow_host.hpp"
@@ -421,6 +422,7 @@ void PartModuleForces::EngineFixedUpdate(Part& part, ModuleEngines& e, Vessel& v
         PartAddForceAtPosition(part, Vector3d(f.force), Vector3d(f.position));
         ++engineForces;
     }
+    if (e.lastThrust.exhaustDamage) ExhaustDamage::Apply(part, e);  // :1558
     if (e.lastThrust.hasThermalFlux) part.AddThermalFlux(e.lastThrust.thermalFluxKilowatts);
 }
 
