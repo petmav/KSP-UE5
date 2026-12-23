@@ -462,6 +462,7 @@ TEST_CASE("WP-UE-04 live HUD: the game host flies PhysProf-M2 and UpdateFlightHu
     const std::string craft = std::string(KSPCORE_PROJECT_ROOT) + "/analysis/physics/craft/PhysProf-M2.craft";
     kspcore_game_config cfg{};
     cfg.struct_size = sizeof cfg;
+    cfg.guid_seed = 4242u;  // repeatable ids (WP-FIX-11)
     cfg.game_root = gameRoot.c_str();
     cfg.data_dir = dataDir.c_str();
     cfg.reduced_model_dir = reduced.c_str();

@@ -7,6 +7,9 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
+
+#include "debug_screens.hpp"
 
 namespace ksp {
 class VesselDeltaV;
@@ -30,6 +33,14 @@ struct DebugCommandInfo {
     const char* help;
 };
 
+// a switch or figure a debug window shows (kspcore_debug_values)
+struct DebugValue {
+    const char* group;  // "cheat", "gravity", "physics"
+    const char* name;
+    bool isSwitch;
+    double value, original;
+};
+
 class DebugHost {
 public:
     explicit DebugHost(DebugDeps deps);
@@ -44,6 +55,12 @@ public:
     static uint32_t Cheats();
 
     void SceneStarted();
+    std::vector<DebugValue> Values() const;
+    // KSPCORE_CONSOLE_*; a switch takes 0 / not 0
+    int SetValue(const std::string& group, const std::string& name, double value);
+    // the last queries' rows: their strings live until the next call
+    const std::vector<DebugContractRow>& Contracts();
+    const std::vector<DebugKerbalRow>& Kerbals();
     // once per frame (and at a scene start): the switches reach their modules, the pending calls of the setters run
     void Frame();
 

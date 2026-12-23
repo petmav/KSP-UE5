@@ -16,6 +16,7 @@ add_executable(kspcore_tests
     test_celestial_orbit.cpp
     test_events.cpp
     test_util.cpp
+    test_wp51b.cpp
     test_wp03_reference.cpp
     test_patched_conics.cpp
     test_timewarp.cpp
@@ -78,6 +79,7 @@ add_executable(kspcore_tests
     test_crew_mass_flight.cpp
     test_vab_launch.cpp
     test_flight_slice.cpp
+    test_unique_ids.cpp
     test_part_model_host.cpp
     test_flight.cpp
     test_flight2.cpp
@@ -349,6 +351,20 @@ add_test(NAME capi.host
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue02_kerbal_x_stages.csv)
 set_tests_properties(capi.host PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-17: the scene flow of the shell (menu, flight, quicksave / quickload, pause, revert, main menu, resume) through the C ABI
+# WP-FIX-11: ids unique over play sessions, three processes on one save
+add_executable(capi_unique_ids capi/capi_unique_ids.c)
+target_include_directories(capi_unique_ids PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_unique_ids PRIVATE kspcore)
+set(_ids_work ${CMAKE_CURRENT_BINARY_DIR}/capi_unique_ids_work)
+foreach(_phase new first second)
+  add_test(NAME capi.unique_ids_${_phase}
+           COMMAND capi_unique_ids ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_ids_work}/ksp/saves
+                   ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft ${_phase})
+  set_tests_properties(capi.unique_ids_${_phase} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
+set_tests_properties(capi.unique_ids_new PROPERTIES FIXTURES_SETUP unique_ids_new)
+set_tests_properties(capi.unique_ids_first PROPERTIES FIXTURES_REQUIRED unique_ids_new FIXTURES_SETUP unique_ids)
+set_tests_properties(capi.unique_ids_second PROPERTIES FIXTURES_REQUIRED unique_ids)
 add_executable(capi_scene_flow capi/capi_scene_flow.c)
 target_include_directories(capi_scene_flow PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_scene_flow PRIVATE kspcore)
@@ -438,6 +454,13 @@ add_test(NAME capi.eva
          COMMAND capi_eva ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${_eva_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
 set_tests_properties(capi.eva PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-32c: a hatch with another part in its way (the pods of data/wp32b/hatch and capped)
+foreach(_h hatch capped)
+    add_test(NAME capi.eva_${_h}
+             COMMAND capi_eva ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b/${_h} ${CMAKE_CURRENT_BINARY_DIR}/capi_eva_${_h}_work/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b - ${_h})
+    set_tests_properties(capi.eva_${_h} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
 # WP-32b: the expected numbers follow from the part configs, Physics.cfg and the C# formulas; the extraction tool on synthetic type trees
 # the same on any kerbals and any pod (tools/wp32b/eva_real.py): stand-ins whose ladder is only at the hatch; and the kerbals extracted from the
 # user's game copy (tools/wp32b/extract_eva_kerbals.py), skipped where they are not (CI). KSP_GAMEDATA_ROOT = a real game: with its own pod
@@ -919,3 +942,17 @@ set_tests_properties(capi.debug PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SET
 add_test(NAME capi.debug_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp58a/check_debug.py
          ${_debug_work} ${KSP_GAMEDATA_ROOT} ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.debug_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED debug_facts)
+
+# WP-58b: the contract / kerbal / physics / database screens and the career commands in flight; figures against tools/wp58b/check_screens.py
+add_executable(capi_screens capi/capi_screens.c)
+target_include_directories(capi_screens PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_screens PRIVATE kspcore)
+set(_screens_work ${CMAKE_CURRENT_BINARY_DIR}/capi_screens_work)
+file(MAKE_DIRECTORY ${_screens_work})
+add_test(NAME capi.screens
+         COMMAND capi_screens ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_screens_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${_screens_work})
+set_tests_properties(capi.screens PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP screens_facts ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.screens_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp58b/check_screens.py
+         ${_screens_work} ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${KSP_HARNESS_DIR})
+set_tests_properties(capi.screens_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED screens_facts)

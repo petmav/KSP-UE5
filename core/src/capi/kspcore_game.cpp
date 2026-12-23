@@ -1,4 +1,5 @@
 // C ABI v2, "game" domain (include/kspcore/kspcore_game.h). Every entry point catches all C++ exceptions.
+#include <cstddef>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -77,6 +78,7 @@ int kspcore_game_init(const kspcore_game_config* config) {
         // fields after struct_size are read only when the caller's struct has them (forward compatibility)
         c.pqsHeightThreads = config->pqs_height_threads;
         c.physicsThreads = config->physics_threads;
+        if (config->struct_size >= offsetof(kspcore_game_config, guid_seed) + sizeof(config->guid_seed)) c.guidSeed = config->guid_seed;
         std::string err;
         if (!ksp::host::GameProcess::Init(c, err)) {
             SetError("kspcore_game_init", err.c_str());

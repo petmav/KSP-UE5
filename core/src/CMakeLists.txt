@@ -99,6 +99,7 @@ add_library(kspcore STATIC
     events/game_events.cpp
     fsm/kerbal_fsm.cpp
     localization/localizer.cpp
+    localization/grammar.cpp
     util/hierarchy_util.cpp
     util/ksp_util.cpp
     util/misc_util.cpp
@@ -449,9 +450,11 @@ add_library(kspcore STATIC
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
+    host/unique_ids_host.cpp
     host/eva_host.cpp
     host/part_shading_host.cpp
     host/debug_host.cpp
+    host/debug_screens.cpp
     capi/kspcore_debug.cpp
     host/tracking_station_host.cpp
     host/part_window.cpp

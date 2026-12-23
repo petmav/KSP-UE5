@@ -38,6 +38,7 @@
 #include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/host/editor_host.hpp"
+#include "ksp/host/unique_ids_host.hpp"
 #include "ksp/host/fx_host.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/host/part_shading_host.hpp"
@@ -85,6 +86,7 @@
 #include "ksp/space_center/scenery_colliders.hpp"
 #include "ksp/staging/stage_manager.hpp"
 #include "ksp/terrain/pq.hpp"
+#include "ksp/contracts/fineprint_lite.hpp"
 #include "ksp/terrain/pqs_cache.hpp"
 #include "ksp/terrain/pqs_ksp_binder.hpp"
 #include "ksp/terrain/pqs_mods_quad.hpp"
@@ -473,7 +475,7 @@ struct GameHost::Impl : MissionHostScene {
     std::deque<kspcore_command> commands;
     std::deque<std::string> commandText;
     std::string saveFolder;
-    uint32_t guidSeed = 4242u;    // Guid.NewGuid()'s hash source: per sim, so a second sim in the process repeats the first
+    uint32_t guidState = 0;       // WP-FIX-11: the Guid.NewGuid() sequence of GameConfig.guidSeed (unique_ids_host.hpp)
     int scene = -1;               // the scene core is in (HighLogic.LoadedScene), -1 while a load is pending
     int requestedScene = -1;      // HighLogic.LoadScene recorded this: the old scene goes at the next frame
     bool sceneRunning = false;
@@ -781,11 +783,7 @@ GameHost::Impl::Impl() {
         }
         return std::nullopt;
     };
-    // host glue: Guid.NewGuid()'s hash source (deterministic, seeded as the fixtures do)
-    env.newGuidHashCode = [this] {
-        guidSeed = guidSeed * 1664525u + 1013904223u;
-        return static_cast<int32_t>(guidSeed);
-    };
+    InstallUniqueIds(guidState);  // WP-FIX-11: Guid.NewGuid()
     if (data.physics) PhysicsGlobals::SetInstance(data.physics.get());
     planetarium.Awake();
     sys = CelestialSystem::Spawn(KerbolSystemPrefab(), planetarium);
@@ -814,7 +812,24 @@ GameHost::Impl::Impl() {
     spaceCenter = std::make_unique<SpaceCenterHost>(career);
 }
 
+// WP-58b: CelestialUtilities.GetHighestPeak (FinePrint/Utilities/CelestialUtilities.cs:111) sums, over the body's PQS mods (the sphere's and
+// its child spheres', enabled or not), the public fields "deformity", "heightMapDeformity" and "heightMapOffset" that are doubles
+static double HighestPeakOfMods(const PQS& sphere) {
+    double num = 0.0;
+    const auto add = [&num](const std::string& path, const SerializedValue& value) {
+        if (value.kind == SerializedValue::Kind::Double && (path == "deformity" || path == "heightMapDeformity" || path == "heightMapOffset"))
+            num += value.number;
+    };
+    for (size_t i = sphere.childMods.size(); i-- > 0;) sphere.childMods[i]->VisitSerialized(add);
+    for (const PQS* child : sphere.childSpheres)
+        for (size_t i = child->childMods.size(); i-- > 0;) child->childMods[i]->VisitSerialized(add);
+    return num;
+}
+
 void GameHost::Impl::AttachHeightPqs() {
+    Contracts::Lite::CelestialUtilities::highestPeakProvider = [](CelestialBody* b) {
+        return b != nullptr && b->pqsController != nullptr ? HighestPeakOfMods(*b->pqsController) : 0.0;  // CelestialUtilities.cs:119
+    };
     for (CelestialBody* b : sys->Bodies()) {
         if (terrain::FindStockPQS(b->bodyName) == nullptr) continue;
         std::unique_ptr<PQS>& p = heightPqs[b->bodyName];
@@ -1951,6 +1966,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
             spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot, Kerbin());
     }
     if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Start();
+    ReseedUnityRandom();  // WP-FIX-11: after the scene's PQS seeded it, as KSP's scene scripts do
     sceneRunning = true;
     if (debug) debug->SceneStarted();  // WP-58a
     PostEvent(KSPCORE_EVENT_SCENE_LOADED, static_cast<int>(s));

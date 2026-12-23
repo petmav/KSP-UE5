@@ -1,5 +1,5 @@
-// Port of Assembly-CSharp/KSP/Localization/Localizer.cs (tag table + Format) and the managed fallback of
-// Assembly-CSharp-firstpass/Lingoona/Grammar.cs useGrammar.
+// Port of Assembly-CSharp/KSP/Localization/Localizer.cs (tag table + Format) and of
+// Assembly-CSharp-firstpass/Lingoona/Grammar.cs useGrammar (managed fallback here, the engine in grammar.cpp).
 #include "ksp/localization/localizer.hpp"
 
 #include <algorithm>
@@ -58,8 +58,27 @@ bool MatchPlaceholder(const std::string& s, GrammarMatch& m) {
 
 }  // namespace
 
-// Grammar.cs:53 (managed branch)
+namespace {
+bool g_available = true;
+}
+
+bool Grammar::isAvailable() { return g_available; }
+void Grammar::setAvailable(bool value) { g_available = value; }
+
+// Lingoona/Grammar.cs:50
 std::string Grammar::useGrammar(std::string templ, const std::vector<std::string>& parameters) {
+    if (g_available) return useEnglishGrammar(templ, parameters);
+    return useManagedGrammar(std::move(templ), parameters);
+}
+
+// Lingoona/Grammar.cs:84
+std::string Grammar::useGrammar(std::string templ) {
+    if (g_available) return useEnglishGrammar(templ, {});
+    return useManagedGrammar(std::move(templ));
+}
+
+// kspcore: the managed branch of useGrammar (Grammar.cs:56-81)
+std::string Grammar::useManagedGrammar(std::string templ, const std::vector<std::string>& parameters) {
     GrammarMatch match;
     while (MatchPlaceholder(templ, match)) {
         const char c = match.group1[0];
@@ -80,8 +99,8 @@ std::string Grammar::useGrammar(std::string templ, const std::vector<std::string
     return templ;
 }
 
-// Grammar.cs:84 (managed branch)
-std::string Grammar::useGrammar(std::string templ) {
+// kspcore: the managed branch of useGrammar (Grammar.cs:90-96)
+std::string Grammar::useManagedGrammar(std::string templ) {
     GrammarMatch match;
     while (MatchPlaceholder(templ, match)) {
         const char c = match.group1[0];

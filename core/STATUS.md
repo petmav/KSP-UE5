@@ -10526,3 +10526,183 @@ Data files (sha256 of the LF content):
 
 - `tests/data/wp34a_interior.json`: written by `tools/wp34a/interior_reference.py` from `testdata/GameData-mirror/GameData`; `03a42398fa901de11e9d604ea5afb56b64c1da3400f627723e84926d54910b4b`
 - `tests/data/wp34a_scenario.txt`: written by `tools/wp34a/scenario.py` (synthetic inputs); `5209117ec0eb2dfabc894b24cd6067e3577a106a505f4ab9f2c4a62cf46e955b`
+
+## WP-51b: KSP's texts without raw placeholders (branch `wp51b`)
+
+`Lingoona.Grammar.useGrammar` now has both branches of `Grammar.cs:53`. The default is the engine's (the game ships the DLL):
+`core/src/localization/grammar.cpp`, the English forms that the en-us texts use. `Grammar::setAvailable(false)` selects the managed fallback,
+which the KSP IL rows of `wp03_reference.tsv` were made with. No other code needed a change: every text goes through `Localizer::Format`.
+
+### How the forms are known
+
+The engine is a native library and is not in the decompile. It was not opened or loaded. **No form is proven by a text the game produced:** the
+captures, goldens, the testdata save and the KSP.log hold no formatted text with such a tag (`part_database.json` holds 76 unformatted
+templates). The sources are:
+
+- C#: the call site passes a value whose meaning is known (a flag, a count, a gender), and the dictionary's forms fit only one reading.
+- Dictionary: read from how the en-us text uses the tag.
+- Vendor list: the option list of the engine's maker, https://lingoona.com/cgi-bin/grammar#l=en&oh=1 (read 2026-12-24).
+
+| Form (`N` = parameter number) | en-us tags / entries | What it does | Source |
+|---|---|---|---|
+| `<<N>>` | 2742 / 1697 | the value up to its first `^` | C# fallback (`Grammar.cs:70-74`) |
+| `<<N[a/b]>>` | 16 / 16 | value 1 -> `a`, else `b` | C#: `ModuleGPS.cs:122` `[N/S]` with `lat >= 0`, `PartListTooltip.cs:692` `[On/Off]` with `fuelCrossFeed`; vendor list |
+| `<<N[z/o/m]>>` | 7 / 6 | 0, 1, more | C#: `PartListTooltip.cs:687`, `RDArchivesController.cs:530`; vendor list |
+| `<<n:N[..]>>` (2 and 3 forms) | 33 / 27 | the same choice | C#: `TourismContract.cs:247/261/273`; vendor list |
+| `$d`, `$s`, `%d` in a form | with the above | the value | `$d`, `$s`: vendor list; `%d`: dictionary (`autoLOC_5050039`, `7000003`) |
+| gender-only value `^m` `^f` `^p` in a choice | `7000000/1` | `^p` takes the plural form | C#: `TourismContract.cs:610-622`; vendor list (`$s` with a gender instead of a number) |
+| empty or word value in a choice | `472324..472396` | `""` takes the zero form, a word the one form | C#: `SettingsInputBinding.cs:149/153` |
+| `<<n:N>>` | 13 / 13 | 0..12 as words | vendor list |
+| `<<g:A,B>>` | 24 / 24 | "B's A" | dictionary; C#: `ModuleExperienceManagement.cs:58`, `StringUtilities.cs:136` |
+| `<<p:N>>` `<<P:N>>` `<<o:N>>` | 25 / 23 | he, him, his (she, it, they) by the value's gender | vendor list; C#: the gender comes from `nameWithGender` or `contractSubject` |
+| `<<a:N>>` | 1 / 1 | "a" / "an", none for a proper name (`^M` `^F` `^N`) | vendor list |
+| `<<m:N>>` | 6 / 3 | the plural, whatever the count | vendor list; dictionary (`8100144`) |
+| `<<C:N[..]>>` | 6 / 6 | first letter upper case | vendor list; dictionary |
+| `<<N^n>>` | 10 / 10 | gender override, prints the value | dictionary |
+| `<<X:N>>` | 2 / 1 | the value unchanged | vendor list |
+| `<<1>: <<2>>` | 1 / 1 | a typo in `#autoLOC_190902`: the first `<<1>` stays | not a tag |
+
+A tag of any other shape stays in the text (checked: a modifier outside the list, four forms, `g` with one id, `<<x>>`). The managed fallback
+would strip the brackets of the last one.
+
+Choices the sources do not settle (none of them is verified against the game):
+
+- A value ends at its first `^`, as in the C# fallback. `"The Mun^N Base greek08"` (`BaseContract.cs:191`) therefore reads "The Mun".
+- The plural and "a"/"an" rules are the plain spelling rules (no exception list). The en-us values met are regular (Kerbal, Pilot, Engineer, Scientist).
+- A pronoun of a value without a gender is "it"/"its". A pronoun is not capitalised at the start of a sentence ("... recovered! he will be debriefed").
+- `n:` also turns `$d` / `%d` into the word ("Ferry three tourists").
+- `g` puts "a" before an owner only when it is marked as a common noun (`^n` `^m` `^f`, lower case). Every owner the C# passes is a name.
+- The dictionary's own spacing is kept ("Ferry  a VIP", "Part ,  Resources Recovered").
+- `<<m:N>>` gives "needs at least 1 Kerbals": the dictionary's text asks for the plural of the word, whatever the number is.
+
+### Gate
+
+`tools/wp51b/lingoona_en.py` writes the rules down a second time in Python (no kspcore code); `grammar_reference.py` formats every en-us entry
+that has a tag other than `<<N>>` (116 entries) over 23 parameter sets. It and the port come from the same reading of the sources, so the gate
+shows that the port does what the rules say, not that the rules are KSP's.
+
+| Check | Rows | Result |
+|---|---|---|
+| `tests/data/wp51b_reference.tsv` (byte exact) | 2602 | 0 differences |
+| hand-written sentences from the C# call sites (`tests/test_wp51b.cpp`) | 20 | 0 differences |
+
+`wp51b_reference.tsv` sha256 `5292a42e357e9b6b8c6b8fa4b24dd57c5ad58103eaebcc190f0a068cde6917d4`, from `GameData-mirror/GameData/Squad/Localization/dictionary.cfg` (KSP 1.12.5 en-us) sha256 `6275af5114cdb94b531762b93e0eb8c170bd3047e54c1f2c4a21ec8424c483c7`.
+
+Changed rows in other references (their generators now use `lingoona_en.py` instead of restating the fallback; only the values listed differ):
+
+| Reference | Changed | Why |
+|---|---|---|
+| `wp38b_reference.json` `contracts[].result.params[].title` | 4176 | `<<n:1[Lastly, put your /Put your /Put your ]>>`-style choices are now expanded |
+| `wp38b_reference.json` `contracts[].result.synopsis` | 422 | `<<n:N>>`: 0..12 as words ("support five kerbals") |
+| `wp38b_reference.json` `paramTexts[].title` | 74 | `<<n:N>>` ("for ten seconds") |
+| `wp54b_reference.json` `scenarios[].message`, `.ui.text` | 192 | `<<m:2>>`: "Kerbals" for "Kerbal" |
+| `wp38c_reference.json` `sentinel.contracts[].result.completed`, `.synopsis` | 420 + 420 | `<<g:2,1>>`: "Kerbin's orbit", "Kerbin's blind spots" |
+| `wp38c_reference.json` `sentinel` titles (`paramTexts`, `.title`, `params[].title`) | 900 + 309 + 235 | `<<n:N>>` ("Map one asteroids", as the dictionary writes it) |
+| `wp38c_reference.json` `comet` / `templates` `params[].title` | 240 + 688 | `<<a:1>>`: "Have a ..." (the fixture passes untranslated trait tags, so it reads "Have a #autoloc_500105") |
+
+`wp37`, `wp38`, `wp38d`, `wp54`, `wp54c` and `wp55` references: no value changes. One test changed: the WP-38b determinism check
+compared two generations' titles, and a tourist contract's title now has the pronoun of a tourist drawn unseeded. Earlier notes above that say a `<<..>>` form stays literal or is a seam are
+out of date.
+
+### Other languages (noted only, nothing done)
+
+They need: the `singular||plural` pairs and per-language plural, article and case rules; gender suffixes with more after the letter (`^N,in`);
+`{male/female}` choices; the other modifiers of the vendor list (`A`, `G`, `i`, `t`, `l`, `L`, ...); number formatting by language; and a census
+of each language's dictionary first. The repository's mirror holds the en-us block only.
+
+Not ported: `LingoonaGrammarFormatter.cs` (a Unity component that sets a label's text each frame), `Grammar.generateName` / `setVariable`
+(no en-us text uses variables). Unreal is on hold: nothing was looked at in the shell; it changes no `ue5/` code.
+
+Full run on this branch with `origin/int9` (35b0b400) merged, Windows: `ctest -j 3` 105 of 105, `--order-by=rand -rs=11` and `-rs=27`
+1250 of 1250 cases and 1,777,428 assertions each, `pr_review.py` 0 failing checks, parity hash `2c4ae66445a41c81`. The WSL `g++ -fsyntax-only`
+pass covered this package's five changed `.cpp` files.
+
+## WP-32c: a hatch with a part in its way, hosted (branch `wp32c`)
+
+State: two hosted gates added for code that was already there (FlightEVA's obstruction checks behind `EvaHost`). Tests and synthetic test data only: no
+change to the library, the C ABI or a shell's use of it.
+
+| gate | what it checks | result |
+|---|---|---|
+| `capi.eva_hatch` | Kerbal X on the pad, a stand-in pod with a hatch on top (under the parachute) and one on a boom: the top one asked for is refused (`#autoLOC_111978`, also on the screen, crew and vessel count unchanged); "any hatch" leaves through the boom one; on the pod alone the top one opens | passed |
+| `capi.eva_capped` | the same with only the top hatch: refused when asked for and with "any hatch" (`#autoLOC_111971`); on the pod alone "any hatch" opens it | passed |
+
+- Independent of the port: which hatch is free follows from the stand-in shapes (`tools/wp32b/make_test_data.py`) and from the part on top being there or
+  not. The message keys and the 1 m reach were read from `FlightEVA.cs`, by the same reading as the port: they are not a second opinion.
+- Can it fail: run once with the parachute taken out of a copy of the craft file, the top hatch opened and `capi.eva_hatch` stopped at the refusal check.
+  Removing only a made-up collision box for the parachute did not do that, so there is no such box; which collider the host gives a part whose `.mu` in the
+  mirror is empty was not looked into.
+- Full run on the tree with `origin/main`: ctest 111 / 111, random orders 11 and 27 1251 cases each, pr_review 0 failing checks,
+  `capi.flight_slice_twin` STATE_HASH `2c4ae66445a41c81`.
+- Data (synthetic, sha256): `tests/data/wp32b/hatch/pod.mu` d42a977ed7df2ca386272db5683a54cabeb8ab3b774884a142c15d281766abbb,
+  `hatch/mucollider_reference.json` e444e55528888f618da81223dd052b8dd94370646ee49ed0440d7692dfa15765,
+  `capped/pod.mu` b39ad039bcf3ec32eff2784b2d84da8b2b0013b9dc95ff7ea7c340e8e467d598,
+  `capped/mucollider_reference.json` 6712552e20eab47035527ac9ad746e9656d658dd958899dd1b7ab46c0a3c7e00; all written by `make_test_data.py`.
+- Not done: flag planting, surface samples, the command seat (not taken up in this package), hosted gates for clambering and the parachute. The hosted
+  state of those is as the WP-32b section says.
+
+## WP-FIX-11: ids of `Guid.NewGuid()` unique over play sessions (branch `wpfix11`)
+
+**The fault.** `GameHost` gave every sim the fixed sequence 4242, so the first vessel launched in every session had the same Guid and a save could hold two vessels with one id. Shown by `capi.unique_ids_new` / `_first` / `_second` (three processes, one save): the two launches must get different pids. Run against the untouched library (7f00e64f), both sessions that load one base save and launch wrote pid `93b59e9ef565474880a7c6f3df74c21f`. A second launch into a save that already holds the first vessel drew another pid there: the redraws on taken part ids shift the sequence, so two equal pids in one save need the draw histories to line up. The persistentId of a launched vessel is the craft file's (ShipConstruction.cs:306) in both games, so sessions share it, and a collision within one save is reassigned.
+
+**The choice: random by default, repeatable on request.** `kspcore_game_config.guid_seed` (appended; `GameConfig::guidSeed`). 0, or a `struct_size` that ends before the field: every draw comes from the operating system (`std::random_device`) and `UnityEngine.Random` is reseeded at each scene start (SandCastleLogic.cs:8, MainMenuEnvLogic.cs:49). Any other value: each sim draws the same sequence from that seed; 4242 is the sequence used until now. The other way round (0 = fixed) was suggested and not taken: a shell that forgets the field would then write colliding ids into a player's save with nothing showing it, while a test that forgets it fails in sight. Every test program and `tools/perf/frame_bench.c` sets 4242; `ue5` tests set it in `KspTestPaths::MirrorGameConfig`, the game leaves 0.
+
+**Users of the C#'s randomness.**
+
+| user | before | now |
+|---|---|---|
+| vessel Guid (ShipConstruction.cs:304, Part.cs:2811 / :3295, ProtoVessel.cs:672, FlightEVA.cs:62), persistentId and flight id (FlightGlobals.cs:473, ShipConstruction.cs:436) | per-sim sequence 4242 | the source above |
+| `Game.Seed`, `ROCSeed`, crew generator, PQSCity (`TickCount ^ Guid`) | clock, mixed with the fixed sequence | the source above |
+| mission, node, score and adjuster ids (Mission.cs:257, MENode.cs:415) | counter from 1 in every process | `MissionsEnvironment::newGuid` set by the host (`mission_host.cpp`); the unset library default is still the counter |
+| stored-part vessel pid (ProtoVessel.cs:859) | never set: 32 zeros | `InventoryEnvironment::newGuidN` set by the host (`unique_ids_host.cpp`), in both modes |
+| `PartModule` persistentId (PartModule.cs:1206) | counter from 1 in every process, next to the ids a save brought along | drawn from the source; the C#'s redraw on a sibling's id (2^-32) is not done: the class does not know its part |
+| `UnityEngine.Random` of the hosted game | `InitState(0)` / the last PQS seed: the same draws every session | random mode reseeds at scene start |
+| `new KSPRandom()` of the music (MusicLogic.cs:307) | tick = time since the audio host started | `Environment.TickCount` in random mode |
+
+Looked at and left: resource, noise and contract-seed tick counts already come from the clock; contract Guids (`contract_environment.cpp`, which also name asteroid pids, `discoverable_objects.cpp:62`) were made random on `int9` (merged, PR #113), not here: they are random even with a seed set, so those two are the ids a seeded run does not repeat; alarm ids (AlarmClockScenario.cs:375), KerbNet scanner seeds and `persistentActionsId` are not ported.
+
+**A save that already holds two vessels with one id** (checked by `capi.unique_ids_second`): both load, both can be flown, the Guid stays as it is in both. A colliding persistentId is reassigned on load (FlightGlobals.cs:487). Whatever refers to the Guid (`FlightGlobals.FindVessel`, FlightGlobals.cs:366, scans from the end) finds the last of the two. No repair: KSP has none, and which vessel a contract or waypoint means cannot be told, so changing an id is not harmless.
+
+**Gates (own runs, 2026-12-24, from a deleted `core/build`).** ctest 108 of 108 passed; `capi.flight_slice_twin` hash `2c4ae66445a41c81` (unchanged); unit binary `--order-by=rand -rs=11` and `-rs=27`: 1247 cases, 1774526 assertions, 0 failed each; `pr_review.py --base origin/main` 0 failing checks. No golden or capture table is involved. No crash or "bad allocation" in any run. Again after merging `origin/main` with PR #113: ctest 108 of 108, the same hash, 1248 cases and 1774827 assertions with 0 failed in both orders, review check 0 failing.
+
+**Not run:** Unreal is on hold, so no automation test or flight of the shell change. `KspCoreBridge` and `KspUe5` compile (`Build.bat -Module=... -NoEngineChanges`, `Result: Succeeded`); the whole-target build stopped at once because it would have rewritten engine files (`FailedDueToEngineChange`, `UnrealEditor-NetCore.dll` among them), which was not allowed to happen.
+
+## WP-58b: career commands in flight, contract / kerbal / physics / database screens, debug rows (branch `wp58b`)
+
+Additions only to `kspcore_debug.h` (`KSPCORE_ABI_VERSION` stays 2; no new command numbers). The screens are in
+`src/host/debug_screens.cpp`.
+
+- `/funds`, `/science`, `/reputation`, `/add...`, `/waypoint`, `/ksc` in flight use the career WP-46b hosts there; the values are in the
+  quicksave, the persistent save of the exit and the space center's save. The hosted `SpaceCenter` is now `SpaceCenter.Instance`
+  (`/ksc` answered "unavailable"; survey contracts and `PQSCity` read it too).
+- `/setorbit`: the highest PQS peak (`CelestialUtilities.cs:111`) is installed, so the lower limit is KSP's (Mun 215,250 m; the
+  WP-58a note above is obsolete).
+- `/contracts`, `/contract types|add|accept|complete|decline|cancel|remove|resetweights|regenerate|clearcurrent|clearfinished`.
+- `/kerbals`, `/kerbal create|edit|respawn|remove`. KSP's screen only creates and lists: edit, respawn and remove are ours.
+- `/physics [list]|set name value|reset` (29 `PhysicsGlobals`; reset also when the game ends), `/database`.
+- Rows for a debug window: `kspcore_debug_values` / `_set_value` (group, name, switch or number, value, original),
+  `kspcore_debug_contracts`, `kspcore_debug_kerbals`.
+- Crash fixed: at the hosted space center `ProtoVessel.vesselRef` is null, and a flag contract's crew count read it
+  (`ProgressUtilities.cs`); the body now comes from the orbit snapshot. `capi.debug` segfaulted with the fix removed. int10's
+  flight-state fix is a second, separate null pointer on the same path.
+
+Not ported: object thrower (needs rigid bodies from prefabs), a vessel spawner (the toolbar has no such screen), comets, the thermal
+and drag editors, `KerbalEVAMaterial`, `Difficulty`, the physics database save / load, the database sub-lists and string tools, the
+Unity tools. Not run: the Unreal shell (Unreal is on hold).
+
+Gate (Windows MSVC, `core/build` deleted first, built without debug files):
+
+| check | result |
+|---|---|
+| `ctest` (merged with int10 at `b4f23f07`) | 111 of 111 |
+| unit binary, `--order-by=rand -rs=11` and `-rs=27` | 1,251 cases / 1,774,833 assertions each, all pass |
+| parity hash of `capi.flight_slice_twin` | unchanged, `2c4ae66445a41c81` |
+| set-orbit lower limit against the C# rule over the PQS mod data | 16 bodies, exact (Mun 215,250, Kerbin 686,750) |
+| `dragMultiplier` / `liftMultiplier` against `Physics.cfg` | 8 and 0.036 (float32) |
+| 6 s fall from 1 km, `ApplyDrag` on / off | -53.43 / -58.29 m/s |
+| database overview against the mirror's cfgs | 358 parts, 56 props, 21 internals |
+| career over quicksave, exit and space center save | funds 646,674, science 826, reputation 151, 3 waypoints, 17 kerbals in all three |
+| `pr_review.py` (base `origin/main`) | 0 failing checks |
+
+`capi.screens` checks the other contract and kerbal commands by their effects in the ABI rows; their figures have no separate
+reference. The career part uses the synthetic prefab data of `capi.debug`. No new data files.

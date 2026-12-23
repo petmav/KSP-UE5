@@ -73,6 +73,7 @@ struct ProcessScope {
         fs::create_directories(saves);
         kspcore_game_config cfg{};
         cfg.struct_size = sizeof cfg;
+        cfg.guid_seed = 4242u;  // repeatable ids (WP-FIX-11)
         cfg.game_root = root.c_str();
         cfg.data_dir = data.c_str();
         cfg.reduced_model_dir = reduced.c_str();

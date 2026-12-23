@@ -40,36 +40,13 @@ F = w37.F
 
 
 class Loc2(w37.Loc):
-    r"""Localizer.Format with the managed Lingoona fallback of Grammar.useGrammar (Assembly-CSharp-firstpass/Lingoona/Grammar.cs:53):
-    regex <<(?:[^>]+:)?([a-z_]+|\d+)>> restarted from the beginning after every substitution"""
-
-    RX = re.compile(r"<<(?:[^>]+:)?([a-z_]+|\d+)>>")
+    """Localizer.Format with Grammar.useGrammar as tools/wp51b writes it down"""
 
     def fmt(self, template, *params):
         if not template:
             return ""
         if params:
-            t = self.single(template)
-            ps = [self.single(p) for p in params]
-            while True:
-                m = self.RX.search(t)
-                if not m:
-                    break
-                g = m.group(1)
-                if g[0].isdigit():
-                    n = int(g)
-                    t = t[:m.start()] + t[m.end():]
-                    if 0 < n <= len(ps):
-                        x = ps[n - 1]
-                        k = x.find("^")
-                        if k != -1:
-                            x = x[:k]
-                        t = t[:m.start()] + x + t[m.start():]
-                else:
-                    ln = m.end() - m.start()
-                    t = t[:m.start()] + t[m.start() + 2:]
-                    t = t[:m.start() + ln - 4] + t[m.start() + ln - 2:]
-            r = t
+            r = w37.lingoona.use_grammar(self.single(template), [self.single(p) for p in params])
         else:
             r = self.single(template)
         return r.replace("\\n", "\n").replace('\\"', '"').replace("\\t", "\t")
