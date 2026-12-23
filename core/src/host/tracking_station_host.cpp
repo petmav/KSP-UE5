@@ -445,11 +445,11 @@ struct TrackingStationHost::Impl {
         if (state.focusVessel != 0 && Find(state.focusVessel) == nullptr) Focus(ObjectOf(home));
     }
 
+    // SpaceTracking.cs:582 FlyVessel: the game is saved, then FlightDriver starts the flight on this vessel
     void Fly(const kspcore_command& c) {
         Vessel* v = Act(c, ts::Action::Fly);
         if (v == nullptr) return;
         const uint32_t id = v->persistentId;
-        // SpaceTracking.cs:582 FlyVessel: the game is saved, then FlightDriver starts the flight on this vessel
         if (!Save("persistent", std::string())) return Say(false, ReasonText("reason.save_failed"));
         const auto& saveds = HighLogic::CurrentGame()->flightState->protoVessels;
         for (size_t i = 0; i < saveds.size(); ++i)
