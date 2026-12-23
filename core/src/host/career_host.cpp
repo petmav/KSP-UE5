@@ -1,5 +1,6 @@
 // WP-46b: see career_host.hpp.
 #include "career_host.hpp"
+#include "science_dialog.hpp"
 
 #include <algorithm>
 #include <map>
@@ -148,6 +149,7 @@ struct CareerHost::Impl {
     bool started = false;
     std::shared_ptr<Game> game;  // HighLogic.CurrentGame of the scene (held: a quickload replaces it before the scene ends)
     bool crewNames = false;
+    ScienceDialog science;
     bool contracts = false;
     CelestialBody* home = nullptr;
     std::unique_ptr<GameVariables> variables;
@@ -337,6 +339,7 @@ void CareerHost::SetPrefabData(const std::string& text) {
 }
 
 bool CareerHost::Active() const { return impl_->active; }
+ScienceDialog& CareerHost::Science() { return impl_->science; }
 bool CareerHost::CrewNames() const { return impl_->crewNames; }
 
 void CareerHost::Prepare(CoroutineScheduler& scheduler, const std::string& gameRoot, CelestialBody& home) {
@@ -348,6 +351,7 @@ void CareerHost::Prepare(CoroutineScheduler& scheduler, const std::string& gameR
     m.active = true;
     m.home = &home;
     m.Seams(scheduler, gameRoot);
+    m.science.Install();
     if (GameVariables::Instance == nullptr) {
         m.variables = std::make_unique<GameVariables>();
         if (m.prefab) {
@@ -444,6 +448,7 @@ void CareerHost::End() {
     if (m.spaceCenter) m.spaceCenter->OnDestroy();
     m.spaceCenter.reset();
     m.variables.reset();
+    m.science.Uninstall();
     ScienceEnvironment::Reset();
     TransmitterEnvironment::Reset();
     CareerEnvironment::Reset();

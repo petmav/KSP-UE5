@@ -24,6 +24,7 @@
 #include "eva_host.hpp"
 #include "mission_host.hpp"
 #include "career_host.hpp"
+#include "science_dialog.hpp"
 #include "space_center_host.hpp"
 #include "tracking_station_host.hpp"
 #include "ksp/celestial/celestial_body.hpp"
@@ -519,6 +520,12 @@ struct GameHost::Impl : MissionHostScene {
     void LeaveForSpaceCenter(bool recover);  // WP-46b
     void SaveBeforeLeaving();                // WP-46b
     void StartTrackingStation();
+    // WP-46c: kspcore_career.h
+    std::unique_ptr<KSP::UI::Screens::MissionRecoveryDialog> recovery;
+    std::shared_ptr<Coroutine> autoSave;
+    Enumerator FlightAutoSave();
+    void CareerCommand(const kspcore_command& c);
+    void UpdateCareerDialogs();
     void EndScene();
     void BuildSnapshot();
     void AddNodes(PartModel& model, uint32_t partId);
@@ -1864,6 +1871,8 @@ void GameHost::Impl::MissionInLaunchWorld(const std::function<void()>& fn) {
 
 MissionHost& GameHost::Missions() { return *impl_->missions; }
 SpaceCenterHost& GameHost::SpaceCenter() { return *impl_->spaceCenter; }
+CareerHost& GameHost::Career() { return impl_->career; }
+const KSP::UI::Screens::MissionRecoveryDialog* GameHost::RecoveryDialog() const { return impl_->recovery.get(); }
 
 EvaHost& GameHost::Eva() {
     if (!impl_->flight || !impl_->flight->eva) throw std::logic_error("no flight is running");
@@ -1919,6 +1928,9 @@ void GameHost::Impl::StartScene(GameScenes s) {
             spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot, Kerbin());
     }
     if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Start();
+    // FlightAutoSave.cs:35 Start
+    if (s == GameScenes::FLIGHT && HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Parameters->Flight.CanAutoSave)
+        autoSave = scheduler.StartCoroutine(FlightAutoSave());
     sceneRunning = true;
     PostEvent(KSPCORE_EVENT_SCENE_LOADED, static_cast<int>(s));
 }
@@ -1961,8 +1973,63 @@ void GameHost::Impl::SaveBeforeLeaving() {
         spaceCenter->SavePersistent();
 }
 
+// FlightAutoSave.cs:44 PersistentSave
+Enumerator GameHost::Impl::FlightAutoSave() {
+    bool lastSaveSuccessful = true;
+    while (HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Parameters->Flight.CanAutoSave) {
+        co_yield YieldInstruction::WaitForSeconds(lastSaveSuccessful ? GameSettings::AUTOSAVE_INTERVAL : GameSettings::AUTOSAVE_SHORT_INTERVAL);
+        lastSaveSuccessful = false;
+        if (FlightGlobals::ClearToSave() != ClearToSaveStatus::CLEAR || FlightGlobals::ActiveVessel == nullptr) continue;
+        if (FlightGlobals::ActiveVessel->state == Vessel::State::DEAD) {
+            MissionScreenMessage(KSP::Localization::Localizer::Format("#autoLOC_133393"), 2.0f);
+            continue;
+        }
+        MissionScreenMessage(KSP::Localization::Localizer::Format("#autoLOC_133397"), 2.0f);
+        career.Sync();
+        GamePersistence::SaveGame(HighLogic::CurrentGame()->Updated(), "persistent", saveFolder, SaveMode::BACKUP);
+        lastSaveSuccessful = true;
+        log::Info(GameSettings::SAVE_BACKUPS > 0 ? "[AutoSave]: Game Backed Up and Saved" : "[AutoSave]: Game Saved");
+    }
+}
+
+void GameHost::Impl::CareerCommand(const kspcore_command& c) {
+    ScienceDialog& d = career.Science();
+    switch (c.kind) {
+        case KSPCORE_CMD_SCIENCE_KEEP: return d.Keep();
+        case KSPCORE_CMD_SCIENCE_DISCARD: return d.Discard();
+        case KSPCORE_CMD_SCIENCE_TRANSMIT: return d.Transmit();
+        case KSPCORE_CMD_SCIENCE_LAB: return d.SendToLab();
+        case KSPCORE_CMD_SCIENCE_PAGE: return d.Turn(c.i0);
+        case KSPCORE_CMD_SCIENCE_ANSWER: return d.Answer(c.i0 != 0, c.i1 != 0);
+        case KSPCORE_CMD_SCIENCE_CLOSE: return d.Dismiss();
+        case KSPCORE_CMD_RECOVERY_DISMISS: recovery.reset(); return;
+        default:
+            try {
+                if (editor) editor->Command(c);
+            } catch (const std::exception& e) {
+                log::Warning(std::string("[KspHost.Editor] command: ") + e.what());
+            }
+    }
+}
+
+// after a frame: the science messages reach the screen, and a recovery's mission summary is taken from VesselRecovery
+void GameHost::Impl::UpdateCareerDialogs() {
+    career.Science().Update([this](const std::string& text, float duration) { MissionScreenMessage(text, duration); });
+    if (ScenarioRunner::Instance() == nullptr) return;
+    for (const std::unique_ptr<ScenarioModule>& module : ScenarioRunner::GetLoadedModules())
+        if (auto* v = dynamic_cast<VesselRecovery*>(module.get()))
+            if (std::unique_ptr<KSP::UI::Screens::MissionRecoveryDialog> d = v->TakeDialog()) {
+                // MissionRecoveryDialog.cs:203 Start: nothing to show, or only debris
+                const bool any = d->ScienceModeAvailable || d->PartsModeAvailable || d->CrewModeAvailable;
+                if (any && !d->MissionIsUninteresting()) recovery = std::move(d);
+            }
+}
+
 void GameHost::Impl::EndScene() {
     sceneRunning = false;
+    if (autoSave) scheduler.StopCoroutine(autoSave);
+    autoSave.reset();
+    recovery.reset();
     if (missions) missions->OnSceneEnd();
     if (spaceCenter) spaceCenter->End();
     career.End();  // WP-46b: while the scene's vessels still exist
@@ -2109,6 +2176,17 @@ void GameHost::Impl::ApplyCommands() {
                     const std::shared_ptr<ManeuverNode> node = flight->solver->maneuverNodes[static_cast<size_t>(c.i0)];
                     node->RemoveSelf();
                 }
+                break;
+            case KSPCORE_CMD_SCIENCE_KEEP:
+            case KSPCORE_CMD_SCIENCE_DISCARD:
+            case KSPCORE_CMD_SCIENCE_TRANSMIT:
+            case KSPCORE_CMD_SCIENCE_LAB:
+            case KSPCORE_CMD_SCIENCE_PAGE:
+            case KSPCORE_CMD_SCIENCE_ANSWER:
+            case KSPCORE_CMD_SCIENCE_CLOSE:
+            case KSPCORE_CMD_RECOVERY_DISMISS:
+            case KSPCORE_CMD_EDITOR_PURCHASE_PART:
+                CareerCommand(c);
                 break;
             default:
                 if (spaceCenter->Command(c.kind, c.d0, c.text != nullptr ? c.text : "")) break;  // kspcore_space_center.h
@@ -2915,6 +2993,7 @@ bool GameHost::Frame(double dtReal) {
             im.career.Update();  // WP-46b: ProgressTracking.Update, StrategySystem.Update
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
+            im.UpdateCareerDialogs();
             ++im.frameCount;
         }
         im.device.EndFrame();
@@ -3287,6 +3366,7 @@ int GameHost::EditorLaunch(const std::string& site) {
     return EditorCall(error_, "kspcore_editor_launch", 0, [&] { return RunningEditor(impl_->editor).Launch(site); });
 }
 bool GameHost::EditorCheckGet(kspcore_editor_check& out) { return impl_->editor && impl_->editor->CheckGet(out); }
+kspcore_part_purchase GameHost::EditorPartPurchase(const std::string& partName) { return RunningEditor(impl_->editor).PartPurchase(partName); }
 int GameHost::EditorCheckAnswer(bool proceed) {
     return EditorCall(error_, "kspcore_editor_check_answer", 0, [&] { return RunningEditor(impl_->editor).CheckAnswer(proceed); });
 }
