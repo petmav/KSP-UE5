@@ -9320,6 +9320,7 @@ per frame. The runs differ from each other by more than off and on do, so the co
 
 Found on the way, not changed:
 
+- (Both points below: settled by WP-FIX-10, see its section.)
 - A vessel resumed at the Mun is thrown away from it: a Kerbal 1 set down at 5 N 30 E is at 2.9 km after 80 frames, and in a low orbit the
   distance falls by 59 m per frame, while its speeds read normally. Kerbin orbits at 80 and 200 km are fine. The Mun part of
   `capi.scatter` therefore only runs for 80 frames.
@@ -9995,3 +9996,76 @@ Open points:
 - Contract generation and applicants are random per run, as in the game.
 
 Deviations from KSP: the space center scene keeps the game in memory instead of reloading `persistent.sfs` (SpaceCenterMain.cs:22); the host has no vessels there to save.
+
+## WP-FIX-10: flights away from Kerbin (branch `wpfix10`, from main `15d0d4f4`; main `70efcb09` merged)
+
+The fault WP-UE-11d had found: a vessel resumed at the Mun was thrown away from it. Every flight that was resumed at another body had it.
+
+**Cause.** `game_host.cpp` made the `OrbitPhysicsManager` only after `FlightDriver.Start`. The `SetActiveVessel` in there asks it to make the vessel's body the
+dominant one (FlightGlobals.cs:1040-1041, OrbitPhysicsManager.cs:322-343), found none, and Kerbin stayed the body that holds the world still (`OrbitDriver.reverse`).
+On top of that the host set `Kerbin.inverseRotation` for every flight and nothing took it back. So the Mun moved through the physics' world with Kerbin's rotation at its
+distance less its own orbital motion: 3,499 - 543 m/s, 59.13 m per tick, which is what was measured. In the game `OrbitPhysicsManager.Awake` runs before
+`FlightDriver.Start`, and the scene change has cleared both flags on every body (PSystemSetup.cs:917-928).
+
+| change | class | where |
+|---|---|---|
+| `OrbitPhysicsManager` exists before `FlightDriver.Start`; the flags are cleared at the scene change and set for the home body as `SetSpaceCentre` does | exact | `src/host/flight_frame.cpp`, PSystemSetup.cs:917-928, :978-993 |
+| a resumed flight starts with the world axes of a fresh `Planetarium` and the Sun at the origin; in KSP they are what the last scene left | changed (one valid state of KSP's; makes a save fly the same, bit for bit, whatever was flown before) | `StartResumedFrame` |
+| the resumed vessels are placed once more when the world's origin is near them, before the first snapshot; KSP does it in the first FixedUpdate | changed (the first snapshot only: single-precision transforms are off by up to 512 m at 1.4e10 m) | `PlaceResumedVessels` |
+| Jolt's origin starts at the centre of the vessel's body | reduced model, as at Kerbin | `CentrePhysicsOrigin` |
+| a landed craft that was saved on ground of the same detail keeps its place (`PQSMin` / `PQSMax`); the hook was never set, so every resume set it down anew | exact | Vessel.cs:1036-1037, :2403-2422 |
+| **SAS prograde / retrograde follow the speed mode of the navball.** The host never told the autopilot the mode, so it held the orbital vectors in the Surface mode too: at the Mun retrograde was off by the ground's 9 m/s, 11 deg at 42 m/s and 88 deg at 9 m/s | exact | `ConnectAutopilotSpeedMode`, VesselAutopilot.cs:992, :1252, FlightGlobals.cs:1991 |
+
+The last one was found with the powered descent below: no landing with SAS was possible.
+
+**Gate.** `capi.moon_flight`, `capi.moon_flight_landed`, `capi.moon_flight_descent`, each with a `_reference` test. The C program writes every situation as KSP writes a new
+vessel (ProtoVessel.cs:848-901), flies it, saves, resumes and flies on. `tools/wpfix10/moon_flight_reference.py` makes the situations and judges the dump: Kepler orbits,
+patched at the sphere of influence, and uniform rotation, in float64 from the textbook formulas; from KSP it takes only the body data of
+`harness/golden/body_catalog/body_catalog.json` (captured from the game).
+
+Limits, and why:
+- on the ground 1 cm in 60 s, 5 s after a resume; no part lost; less than 5 m from the place in the save;
+- in flight `4 g dt^2` per resume plus `2 ulp32(speed) * time` since each resume. A craft that leaves the rails flies six ticks of semi-implicit Euler before KSP's integration
+  correction acts, `g dt^2 / 2` each: measured 2.90 `g dt^2`, 1.5 mm at the Mun, and nothing afterwards. The speed goes to the physics in single precision;
+- the change of the dominant body in the physics moves a craft once by the Mun's velocity times dt, 10.85 m: KSP's own (WP-19b). The rest must fit the limit above.
+- bodies among themselves 1e-5 m, their rotation 1e-9 deg (measured: at most 6.5e-6 m, 1.4e-13 deg).
+
+| situation (Kerbal 1; before the save / after the resume) | main `15d0d4f4` | now |
+|---|---|---|
+| landed on the Mun, 60 s | 173,142 m | 0.00000 / 0.00000 m |
+| landed on Minmus | 800,634 m | 0.00000 / 0.00000 m |
+| landed on Duna | 2.18e10 m, ends at the Sun | 0.00000 / 0.00000 m |
+| landed on Ike | 42,741 m | 0.00000 / 0.00000 m |
+| landed on Gilly | 469,576 m | 0.00000 / 0.00000 m |
+| landed on Tylo | 630,216 m | 0.00000 / 0.00000 m |
+| landed on Kerbin, 15 S 100 E | not flown with this save | 0.00000 / 0.00000 m |
+| Mun orbit 20 x 25 km, 60 s, off the two-body path | 3,461,223 m, ends at Kerbin | 0.0016 / 0.0031 m |
+| Mun orbit 150 x 160 km | 182,877 m | 0.0006 / 0.0012 m |
+| Minmus orbit 15 x 20 km | 801,441 m | 0.0003 / 0.0007 m |
+| Ike orbit 20 x 25 km | 1,338,276 m | 0.0009 / 0.0018 m |
+| Kerbin to Mun, in the physics, 30 s | 126,747 m | 0.0005 / 0.0009 m besides KSP's 10.85 m |
+| Kerbin to Mun, on rails, 653 s and 1,176 s | 65.10 m | 0.0413 / 0.0935 m |
+| Mun to Kerbin, in the physics | 2,496,803 m | 0.0002 / 0.0006 m besides KSP's 10.85 m |
+| Mun to Kerbin, on rails | 2,848,789 m | 0.0122 / 0.0401 m |
+| powered descent at the Mun, Two-Stage Lander: fall / after a resume | not possible | 0.0019 / 0.0038 m |
+| the same, standing 60 s after the landing / after a resume | not possible | 0.00000 / 0.00000 m, 45 of 45 parts |
+
+The judge fails the dump of the unfixed host (28 flights, 1,456 faults).
+
+That a Kerbal 1 does not move at all is KSP's rule: a landed craft slower than 0.22 m/s is fixed to the ground after 1.5 s (Vessel.cs:1105-1167). Craft on legs or wheels are
+excepted from it (`VesselAnchorExceptions`), so they show what the contact does:
+
+- **On slopes a craft on legs slides, and that is KSP's tyre law.** The LT-2 leg holds 0.1 of its load up to 0.01 m/s and more only when it slips faster (`frictionAdherent`,
+  `adherentStart`, `frictionPeak`, `peakStart` in its .cfg). `ModuleWheelBase.cs:361` sets the model to Lineal, but nothing rebuilds the curve, so the Smooth one stays
+  (TireFriction.cs:201). From it a slope of 11.79 deg (Tylo, 3 S 60 E) gives 0.44191 m/s; the lander slides at 0.4419 m/s.
+- Gentler sites, 60 s, before / after a resume: Mun 10 deg 0.004 / 0.001 m; Minmus 0.004 / 0.001; Duna 5 deg 0.002 / 0.002; Tylo 2 deg 0.004 / **0.146**; Ike 18 deg **0.303 / 0.247**.
+  At Ike the legs downhill are at their limit. At Tylo the feet swing around it; whether KSP's softer joints do the same is not known. Whether PhysX holds a tyre that stands
+  still (its "sticky" constraints, see WP-29c) is not known either; capture C11a would tell.
+- On Gilly the lander is fixed while still 0.25 m above the ground: it falls so slowly that the 1.5 s are over before a leg touches, and the save says it is landed. The C# reads the same way.
+
+**The save of `capi.scatter`** was wrong as well: it changed the place but kept the pad's attitude, which is relative to the body. At 15 S 100 E that is 164 deg off the vertical,
+the rocket stood on its nose, fell over and broke. With the attitude KSP writes for a new place it stands there, leaning 1.0 deg, and nothing breaks. The test writes its saves that way now.
+
+Not covered: other craft types than these two, docked or multi-vessel resumes at other bodies, atmosphere flight at Duna, and any comparison with a running KSP.
+
+GATENUMBERS
