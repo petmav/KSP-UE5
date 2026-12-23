@@ -424,6 +424,8 @@ int main(int argc, char** argv) {
     subassemblies(stock);
 
     fclose(out);
+    kspcore_sim_destroy(sim);
+    kspcore_game_shutdown();
     printf("PASS\n");
     return 0;
 }
