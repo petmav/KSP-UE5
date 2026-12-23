@@ -32,7 +32,7 @@ namespace ksp::KSP::UI::Screens {
 std::unique_ptr<MissionRecoveryDialog> MissionRecoveryDialog::CreateFullDialog(ProtoVessel* pv) {
     auto d = std::make_unique<MissionRecoveryDialog>();
     if (pv != nullptr) {
-        d->windowTitle = ::KSP::Localization::Localizer::Format("#autoLOC_419077", {pv->GetDisplayName()});
+        d->windowTitle = ksp::KSP::Localization::Localizer::Format("#autoLOC_419077", {pv->GetDisplayName()});
         d->MissionIsDebris = pv->vesselType == VesselType::Debris;
     }
     return d;

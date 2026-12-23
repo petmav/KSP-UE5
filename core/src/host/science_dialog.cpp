@@ -263,7 +263,7 @@ void ScienceDialog::Update(const std::function<void(const std::string&, float)>&
 bool ScienceDialog::Visible() const { return impl_->current != nullptr || impl_->question != Question::None; }
 ScienceDialog::View ScienceDialog::Current() { return impl_->Make(); }
 
-// ExperimentsResultDialog.cs:252 onBtnKeep
+// onBtnKeep (ExperimentsResultDialog.cs:252)
 void ScienceDialog::Keep() {
     Impl& m = *impl_;
     if (!m.current || m.question != Question::None) return;
@@ -272,7 +272,7 @@ void ScienceDialog::Keep() {
     m.Choose(&ExperimentResultDialogPage::OnKeepData);
 }
 
-// ExperimentsResultDialog.cs:241 onBtnDiscard, :246 onBtnReset
+// onBtnDiscard, onBtnReset (ExperimentsResultDialog.cs:241)
 void ScienceDialog::Discard() {
     Impl& m = *impl_;
     if (!m.current || m.question != Question::None) return;
@@ -280,7 +280,7 @@ void ScienceDialog::Discard() {
     m.Choose(&ExperimentResultDialogPage::OnDiscardData);
 }
 
-// ExperimentsResultDialog.cs:259 onBtnTransmit
+// onBtnTransmit (ExperimentsResultDialog.cs:259)
 void ScienceDialog::Transmit() {
     Impl& m = *impl_;
     if (!m.current || m.question != Question::None) return;
@@ -303,7 +303,7 @@ void ScienceDialog::Transmit() {
     m.cancel = nullptr;
 }
 
-// ExperimentsResultDialog.cs:276 onBtnLab (the button is disabled without a lab for the data)
+// onBtnLab (ExperimentsResultDialog.cs:276; the button is disabled without a lab for the data)
 void ScienceDialog::SendToLab() {
     Impl& m = *impl_;
     if (!m.current || !m.current->labSearch || !m.current->labSearch->NextLabForDataFound()) return;
@@ -327,7 +327,7 @@ void ScienceDialog::Answer(bool proceed, bool dontShowAgain) {
     }
 }
 
-// ExperimentsResultDialog.cs:149 (Return closes the dialog)
+// Update: Return closes the dialog (ExperimentsResultDialog.cs:149)
 void ScienceDialog::Dismiss() {
     if (impl_->question == Question::None) impl_->Dismiss();
 }

@@ -1928,7 +1928,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
             spaceCenter->Start(*HighLogic::CurrentGame(), scheduler, GameProcess::Config().gameRoot, Kerbin());
     }
     if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Start();
-    // FlightAutoSave.cs:35 Start
+    // FlightAutoSave.cs:36 (Start: CurrentGame.Parameters.Flight.CanAutoSave)
     if (s == GameScenes::FLIGHT && HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Parameters->Flight.CanAutoSave)
         autoSave = scheduler.StartCoroutine(FlightAutoSave());
     sceneRunning = true;
@@ -1973,7 +1973,7 @@ void GameHost::Impl::SaveBeforeLeaving() {
         spaceCenter->SavePersistent();
 }
 
-// FlightAutoSave.cs:44 PersistentSave
+// PersistentSave (FlightAutoSave.cs:42)
 Enumerator GameHost::Impl::FlightAutoSave() {
     bool lastSaveSuccessful = true;
     while (HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Parameters->Flight.CanAutoSave) {
