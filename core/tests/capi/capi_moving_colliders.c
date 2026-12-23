@@ -40,7 +40,7 @@ static void write_model(const char* path) {
     clip_end();
     box(4.0, 0.2, 4.0, 0.0, 0.1, 0.0);      /* the base: 0 .. 0.2 */
     box(0.4, 2.6, 1.0, HINGE_X - 0.3, 1.5, 0.0); /* the tower */
-    child();
+    child_begin();
     node("hinge", HINGE_X, HINGE_Y, 0.0);
     i32(25), flag(0), flag(1); /* MeshCollider2: a box of eight corners */
     i32(13), i32(8), i32(0);

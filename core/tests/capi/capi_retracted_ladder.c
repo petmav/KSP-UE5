@@ -22,17 +22,17 @@ static void write_ladder(const char* path) {
     CHECK((mu = fopen(path, "wb")) != NULL);
     i32(76543), i32(5), str("kspcore ladder test");
     node("ladderTelescopic", 0.0, 0.0, 0.0);
-    child();
+    child_begin();
     node("TelusBay", 0.0, 0.0, 0.0);
     clip("Retract", 1);
     curve("step", "m_LocalPosition.y", CLIP_SECONDS, -1.0, 0.0);
     clip_end();
     box(0.1, 0.1, 0.1, 0.0, 0.0, 0.0);
-    child();
+    child_begin();
     node("step", 0.0, 0.0, 0.0);
     child_end();
     child_end();
-    child();
+    child_begin();
     node("ladderCollider", 0.0, HATCH_TOP + 1.0, 0.0);
     i32(24), str("Ladder"), i32(21); /* TagAndLayer */
     i32(28), flag(1), vec(3.0, 4.0, 3.0), vec(0.0, 0.0, 0.0);

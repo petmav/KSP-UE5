@@ -34,7 +34,7 @@ static void node(const char* name, double x, double y, double z) { /* PartReader
     f32(0.0), f32(0.0), f32(0.0), f32(1.0);
     vec(1.0, 1.0, 1.0);
 }
-static void child(void) { i32(0); }     /* ChildTransformStart, then a node */
+static void child_begin(void) { i32(0); }     /* ChildTransformStart, then a node */
 static void child_end(void) { i32(1); } /* ChildTransformEnd */
 static void box(double sx, double sy, double sz, double x, double y, double z) { i32(28), flag(0), vec(sx, sy, sz), vec(x, y, z); }
 /* an Animation component with one clip: clip, its curves, clip_end */
