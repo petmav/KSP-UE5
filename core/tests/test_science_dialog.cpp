@@ -5,6 +5,7 @@
 #include "../src/host/science_dialog.hpp"
 #include "doctest/doctest.h"
 #include "ksp/input/game_settings.hpp"
+#include "ksp/localization/localizer.hpp"
 #include "ksp/science/science.hpp"
 #include "test_hygiene.hpp"
 
@@ -12,6 +13,9 @@ using ksp::ScienceEnvironment;
 using ksp::host::ScienceDialog;
 
 TEST_CASE("WP-46c science dialog: the overwrite and transfer questions") {
+    // the popup texts are formatted with arguments, which needs an instance; other test files assume none is left
+    const bool ownLocalizer = ksp::KSP::Localization::Localizer::Instance() == nullptr;
+    if (ownLocalizer) ksp::KSP::Localization::Localizer::Init();
     const bool warned = ksp::GameSettings::SCIENCE_EXPERIMENT_SHOW_TRANSFER_WARNING;
     ksp::GameSettings::SCIENCE_EXPERIMENT_SHOW_TRANSFER_WARNING = true;
     {
@@ -59,4 +63,5 @@ TEST_CASE("WP-46c science dialog: the overwrite and transfer questions") {
     }
     ksp::GameSettings::SCIENCE_EXPERIMENT_SHOW_TRANSFER_WARNING = warned;
     ScienceEnvironment::showTransferWarning = false;
+    if (ownLocalizer) ksp::KSP::Localization::Localizer::Shutdown();
 }

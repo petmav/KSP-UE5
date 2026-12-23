@@ -7,6 +7,7 @@ repo). Exit code 77 (ctest "Skipped") when <extraction root>/career/career_prefa
 import argparse
 import importlib.util
 import math
+import os
 import pathlib
 import re
 import shutil
@@ -56,7 +57,7 @@ def main():
     for name in ("exe", "work", "game", "data", "reduced", "craft", "extraction-root"):
         parser.add_argument("--" + name, required=True)
     args = parser.parse_args()
-    prefab = pathlib.Path(args.extraction_root) / "career" / "career_prefab.cfg"
+    prefab = pathlib.Path(os.environ.get("KSP_EXTRACTION_ROOT") or args.extraction_root) / "career" / "career_prefab.cfg"
     if not prefab.is_file():
         print("Skipped: no %s (ue5/Tools/extract_career.py makes it from a game copy)" % prefab)
         sys.exit(77)
