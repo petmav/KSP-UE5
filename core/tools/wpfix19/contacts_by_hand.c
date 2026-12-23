@@ -42,6 +42,22 @@ static void write_craft(const char* path, const char* device, const char* bottom
     fclose(f);
 }
 
+/* every case in a game of its own: what lies on the pad stays there otherwise */
+static char** game_args;
+static void new_game(void) {
+    static int n = 0;
+    static char name[32], saves[1024];
+    static char* args[6];
+    if (n++ > 0) {
+        kspcore_sim_destroy(sim);
+        kspcore_game_shutdown();
+    }
+    snprintf(name, sizeof name, "contacts%d", n);
+    snprintf(saves, sizeof saves, "%s/saves%d", game_args[3], n);
+    args[0] = game_args[0], args[1] = game_args[1], args[2] = game_args[2], args[3] = NULL, args[4] = saves, args[5] = NULL;
+    start_game(6, args, name);
+}
+
 static void device_case(const char* dir, const char* what, const char* device, const char* node_name, int port, int out, double height) {
     char craft[1024];
     int i, joined = -1;
@@ -49,6 +65,7 @@ static void device_case(const char* dir, const char* what, const char* device, c
     uint32_t button;
     snprintf(craft, sizeof craft, "%s/contacts.craft", dir);
     write_craft(craft, device, node_name, port, out, height);
+    new_game();
     CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
     enter_flight();
     frames(150);
@@ -68,17 +85,13 @@ static void device_case(const char* dir, const char* what, const char* device, c
 }
 
 int main(int argc, char** argv) {
-    char saves[1024];
-    char* args[6];
     int i;
     if (argc < 4) {
         printf("usage: %s <KSP install> <core/data> <work dir> [<stock craft> ...]\n", argv[0]);
         return 2;
     }
     MAKE_DIR(argv[3]);
-    snprintf(saves, sizeof saves, "%s/saves", argv[3]);
-    args[0] = argv[0], args[1] = argv[1], args[2] = argv[2], args[3] = NULL, args[4] = saves, args[5] = NULL;
-    start_game(6, args, "contacts");
+    game_args = argv;
     printf("| device | state | vessels before, released | after 6 s | joined |\n|---|---|---|---|---|\n");
     device_case(argv[3], "arm in", "GrapplingDevice", "top", 0, 0, 2.0);
     device_case(argv[3], "arm out", "GrapplingDevice", "top", 0, 1, 2.0);
@@ -92,6 +105,7 @@ int main(int argc, char** argv) {
         double speed;
         int n = 0;
         const char* name = strrchr(argv[i], '/');
+        new_game();
         CHECK(kspcore_game_launch_craft(sim, argv[i], "LaunchPad") == 1);
         enter_flight();
         frames(250);
