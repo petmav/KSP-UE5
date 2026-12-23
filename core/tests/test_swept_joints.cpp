@@ -167,9 +167,11 @@ TEST_CASE("WP-FIX-18 swept joints: the joint loads of stock planes on their whee
         double rigidWorst = 0.0;
         for (const int sweeps : {10, 50, 200}) {
             INFO(std::string(craft) << ", " << sweeps << " sweeps");
-            auto v = w.Craft(std::string(KSPCORE_HARNESS_DIR) + "/inputs/Ships/SPH/" + craft + ".craft");
-            const Vector3d up = QuaternionD(v->vesselTransform.rotation) * Vector3d(0.0, 0.0, -1.0), ahead = QuaternionD(v->vesselTransform.rotation) * Vector3d(0.0, 1.0, 0.0);
             auto run = [&](int iterations, Loads* reference) {
+                // a vessel of its own: the Heaviest walk's cache is kept on the parts by step count (Part.cs:8342), two worlds count alike
+                auto v = w.Craft(std::string(KSPCORE_HARNESS_DIR) + "/inputs/Ships/SPH/" + craft + ".craft");
+                const QuaternionD r(v->vesselTransform.rotation);
+                const Vector3d up = r * Vector3d(0.0, 0.0, -1.0), ahead = r * Vector3d(0.0, 1.0, 0.0);
                 PhysicsWorld world;
                 VesselPhysicsOptions opt;
                 opt.solverIterations = iterations;
