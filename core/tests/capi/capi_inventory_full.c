@@ -7,8 +7,8 @@
  *
  *   VAB     a held part goes back with every slot of the pod taken (after one swap, after two, when its kerbal has left the seat),
  *           and an editor save made with a part on the cursor keeps it
- *   pad     the repair buttons of a broken leg and a cut parachute: a pilot is refused, an engineer without kits repairs the parachute
- *           only, with kits the leg too
+ *   repairs (a run of its own per kerbal) the repair buttons of a broken leg and a cut parachute: a pilot is refused, an engineer
+ *           without kits repairs the parachute only, with kits the leg too
  *   EVA     a ground part cannot be put where another one stands
  */
 #include "capi_followups_common.h"
@@ -32,10 +32,7 @@ static void held_(const char* tag) {
     kspcore_inventory_held h;
     memset(&h, 0, sizeof h);
     h.struct_size = sizeof h;
-    if (kspcore_inventory_get_held(sim, &h) == 1)
-        fprintf(out, "held\t%s\t%s\t%d\t%.9g\t%.9g\n", tag, h.part_name, h.quantity, h.part_mass, h.packed_volume);
-    else
-        fprintf(out, "held\t%s\t-\t0\t0\t0\n", tag);
+    fprintf(out, "held\t%s\t%s\n", tag, kspcore_inventory_get_held(sim, &h) == 1 ? h.part_name : "-");
 }
 
 /* the result of a call, and why it refused */
@@ -164,7 +161,7 @@ static void vab(const char* craft, char name[3][64]) {
     add(pod, "", "evaRepairKit", 0, 0); /* two kits in one slot */
     add(pod, "", "groundLight1", 1, 0);
 
-    /* the third kerbal leaves its seat while its jetpack is on the cursor */
+    /* the third kerbal leaves its seat while its parachute is on the cursor */
     CHECK(kspcore_inventory_pick(sim, pod, name[2], 0, 0) == 1);
     n_seats = kspcore_editor_crew(sim, &seats);
     for (s = 0; s < n_seats; ++s)
@@ -271,10 +268,6 @@ static uint32_t offering(const char* event, int32_t* module_index) {
     return 0;
 }
 
-static void buttons(const char* tag) {
-    fprintf(out, "buttons\t%s\t%d\t%d\n", tag, offering("EventRepairExternal", NULL) != 0, offering("Repack", NULL) != 0);
-}
-
 static void press(const char* event) {
     int32_t module_index = 0;
     const uint32_t id = offering(event, &module_index);
@@ -291,15 +284,39 @@ static void messages(const char* tag) {
     fprintf(out, "message\t%s\t%d\t%d\n", tag, has_message("#autoLOC_246904") || has_message("#autoLOC_214609"), n_seen > 0);
 }
 
-static void board(uint32_t kerbal) {
-    int i;
-    CHECK(kspcore_eva_board(sim, kerbal) == 1);
-    for (i = 0; i < 200; ++i) frames(1);
+/* one repair button: is it offered, what the screen says when it is pressed, is it offered still */
+static void attempt(const char* tag, const char* event) {
+    frames(30);
+    fprintf(out, "offered\t%s\t%d\n", tag, offering(event, NULL) != 0);
+    if (offering(event, NULL) != 0) {
+        press(event);
+        messages(tag);
+        fprintf(out, "still-offered\t%s\t%d\n", tag, offering(event, NULL) != 0);
+    }
 }
 
-static void repairs(char name[3][64]) {
+/* a craft with a single-seat pod, the parachute and the landing legs within 4 m of its hatch; `who` sits in the pod */
+static void repairs(const char* craft, const char* who) {
+    const kspcore_editor_seat* seats;
     char path[1200];
-    uint32_t pod, kerbal, self;
+    uint32_t pod, kerbal, self, i;
+    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_BUILDING, NULL) == 1);
+    for (i = 0; i < 5 && requested_scene() < 0; ++i) frames(1);
+    CHECK(requested_scene() == KSPCORE_SCENE_EDITOR);
+    n_seen = 0;
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_EDITOR) == 1);
+    frames(5);
+    CHECK(kspcore_editor_load_craft(sim, craft, 0) == 1);
+    frames(10);
+    CHECK(kspcore_editor_crew(sim, &seats) >= 1);
+    CHECK(kspcore_editor_crew_assign(sim, seats[0].part_id, seats[0].seat, who) == 1);
+    frames(2);
+    pod = part_named(pod_name);
+    CHECK(pod != 0);
+    add(pod, "", "evaRepairKit", 0, 0);
+    add(pod, "", "evaRepairKit", 0, 0);
+    pad();
+
     CHECK(kspcore_game_quicksave(sim) == 1);
     snprintf(path, sizeof path, "%s/%s/quicksave.sfs", saves_dir, save_folder);
     break_save(path);
@@ -309,40 +326,20 @@ static void repairs(char name[3][64]) {
     frames(60);
 
     pod = part_named(pod_name);
-    kerbal = leave(pod, name[0]); /* a pilot */
-    buttons("pilot");
-    press("Repack");
-    messages("pilot-repack");
-    press("EventRepairExternal");
-    messages("pilot-leg");
-    buttons("pilot-after");
-    board(kerbal);
-
-    pod = part_named(pod_name);
-    kerbal = leave(pod, name[1]); /* an engineer, no kits */
-    press("Repack");
-    messages("engineer-repack");
-    press("EventRepairExternal");
-    messages("engineer-no-kits");
-    buttons("engineer-no-kits");
-    board(kerbal);
-
-    pod = part_named(pod_name);
-    kerbal = leave(pod, name[1]);
+    kerbal = leave(pod, who);
+    attempt("repack", "Repack");
+    attempt("leg", "EventRepairExternal");
+    /* the jetpack's slot for the two kits of the pod, then the jetpack where they were */
     pod = part_named(pod_name);
     self = kerbal_container("");
     CHECK(self != 0);
-    /* the parachute out of its slot, into the pod's free one; the two kits in its place */
-    CHECK(kspcore_inventory_pick(sim, self, "", 1, 0) == 1);
-    CHECK(kspcore_inventory_put(sim, pod, "", 2, 0) == 1);
     CHECK(kspcore_inventory_pick(sim, pod, "", 0, KSPCORE_INVENTORY_MODIFIER) == 1);
-    CHECK(kspcore_inventory_put(sim, self, "", 1, 0) == 1);
+    record("kits-swap", kspcore_inventory_put(sim, self, "", 1, 0));
+    record("jetpack-away", kspcore_inventory_put(sim, pod, "", 0, 0));
     slots_of("kits-taken", self, "");
-    press("EventRepairExternal");
-    messages("engineer-kits");
-    buttons("engineer-kits");
+    attempt("leg-with-kits", "EventRepairExternal");
     slots_of("kits-used", self, "");
-    board(kerbal);
+    (void)kerbal;
 }
 
 /* ---- the overlap of a placement ------------------------------------------------------------------------------------------------ */
@@ -370,11 +367,12 @@ static void placing(char name[3][64]) {
     pod = part_named(pod_name);
     self = kerbal_container("");
     CHECK(self != 0);
-    /* both of its parts into the pod, the two lamps instead */
+    /* the parachute into the pod's free slot; the two lamps swapped for the jetpack, which goes where they were */
     CHECK(kspcore_inventory_pick(sim, self, "", 0, 0) == 1);
-    CHECK(kspcore_inventory_put(sim, pod, "", 0, 0) == 1);
+    CHECK(kspcore_inventory_put(sim, pod, "", 2, 0) == 1);
     CHECK(kspcore_inventory_pick(sim, pod, "", 1, KSPCORE_INVENTORY_MODIFIER) == 1);
-    record("lamps-taken", kspcore_inventory_put(sim, self, "", 0, 0));
+    record("lamps-swap", kspcore_inventory_put(sim, self, "", 1, 0));
+    record("jetpack-away", kspcore_inventory_put(sim, pod, "", 1, 0));
     slots_of("lamps", self, "");
     until("Ladder (Idle)", 0, kerbal, 100);
     until("Ladder (End Reached)", KEY_S, kerbal, 3000);
@@ -389,21 +387,21 @@ static void placing(char name[3][64]) {
         until("Idle (Grounded)", 0, kerbal, 600);
         frames(50);
         self = kerbal_container("");
-        ok = ghost(self, 0, &q);
+        ok = ghost(self, 1, &q);
         CHECK(kspcore_inventory_place_cancel(sim) == 1);
         frames(100);
     }
     CHECK(ok);
     self = kerbal_container("");
     before = vessel_count();
-    fprintf(out, "ghost\tfirst\t%d\n", ghost(self, 0, &q));
+    fprintf(out, "ghost\tfirst\t%d\n", ghost(self, 1, &q));
     CHECK(kspcore_inventory_place_confirm(sim) == 1);
     frames(300);
     fprintf(out, "vessels\tfirst\t%d\n", vessel_count() - before);
     slots_of("after-first", self, "");
 
     /* the second lamp at the same place */
-    fprintf(out, "ghost\tsecond\t%d\n", ghost(self, 0, &q));
+    fprintf(out, "ghost\tsecond\t%d\n", ghost(self, 1, &q));
     CHECK(kspcore_inventory_place_confirm(sim) == 1);
     frames(10);
     fprintf(out, "still-placing\t%d\n", kspcore_inventory_get_placement(sim, &q) == 1);
@@ -416,19 +414,23 @@ static void placing(char name[3][64]) {
 int main(int argc, char** argv) {
     char name[3][64];
     if (argc < 8) {
-        printf("usage: %s game_root data_dir reduced_model_dir saves_dir craft extraction_root out_file\n", argv[0]);
+        printf("usage: %s game_root data_dir reduced_model_dir saves_dir craft extraction_root out_file [repair_craft kerbal]\n", argv[0]);
         return 2;
     }
     extraction_root = argv[6];
     out = fopen(argv[7], "w");
     CHECK(out != NULL);
     setvbuf(out, NULL, _IONBF, 0);
-    snprintf(pod_name, sizeof pod_name, "mk1-3pod");
     start_game(argc, argv, "wp33c");
-    vab(argv[5], name);
-    pad();
-    repairs(name);
-    placing(name);
+    if (argc > 9) {
+        snprintf(pod_name, sizeof pod_name, "mk1pod.v2");
+        repairs(argv[8], argv[9]);
+    } else {
+        snprintf(pod_name, sizeof pod_name, "mk1-3pod");
+        vab(argv[5], name);
+        pad();
+        placing(name);
+    }
     fclose(out);
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();

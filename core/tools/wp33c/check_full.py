@@ -46,8 +46,9 @@ def expected(root):
     def held(tag, name="-"):
         out.append("held\t%s\t%s" % (tag, name))
 
-    # the VAB: the pod's three slots hold two kits, a lamp and, once its kerbal has left the seat with it on the cursor, that jetpack
-    full = ((kit, 2), (lamp, 1), ("evaJetpack", 1))
+    # a kerbal's DEFAULTPARTS (kerbalEVA.cfg): the parachute in slot 0, the jetpack in slot 1
+    # the VAB: the pod's three slots hold two kits, a lamp and, once its kerbal has left the seat with it on the cursor, that parachute
+    full = ((kit, 2), (lamp, 1), ("evaChute", 1))
     call("return-gone", 1)
     held("return-gone")
     slots("return-gone", *full)
@@ -58,64 +59,89 @@ def expected(root):
     slots("return-1", *full)
     call("swap-a", 2)
     call("swap-b", 2)
-    held("swap-b", "evaJetpack")
+    held("swap-b", "evaChute")
     call("return-2", 1)
     held("return-2")
     slots("return-2", *full)
     call("swap-save", 2)
     held("after-save")
     slots("reloaded", *full)
-    # the pad: a broken leg and a cut parachute. Buttons: (leg repair, repack)
-    out.append("buttons\tpilot\t1\t1")
-    # no engineer: both say so (#autoLOC_214609 / #autoLOC_246904) and nothing changes
-    out.append("message\tpilot-repack\t1\t1")
-    out.append("message\tpilot-leg\t1\t1")
-    out.append("buttons\tpilot-after\t1\t1")
-    # an engineer: the parachute is repacked without kits; the leg asks for kits (#autoLOC_6006097, another text)
-    out.append("message\tengineer-repack\t0\t0")
-    out.append("message\tengineer-no-kits\t0\t1")
-    out.append("buttons\tengineer-no-kits\t1\t0")
-    slots("kits-taken", ("evaJetpack", 1), (kit, 2))
-    out.append("message\tengineer-kits\t0\t0")
-    out.append("buttons\tengineer-kits\t0\t0")
-    # ModuleWheelDamage: mass / PART_REPAIR_MASS_PER_KIT (0.05) kits, at least 1: one for a landing leg of 0.05 t
-    slots("kits-used", ("evaJetpack", 1), (kit, 1))
     # EVA: two lamps, and no second one where the first stands
-    call("lamps-taken", 1)
-    slots("lamps", (lamp, 2), ("-", 0))
+    call("lamps-swap", 2)
+    call("jetpack-away", 1)
+    slots("lamps", ("-", 0), (lamp, 2))
     out.append("ghost\tfirst\t1")
     out.append("vessels\tfirst\t1")
-    slots("after-first", (lamp, 1), ("-", 0))
+    slots("after-first", ("-", 0), (lamp, 1))
     out.append("ghost\tsecond\t0")
     out.append("still-placing\t1")
     out.append("vessels\tsecond\t1")
-    slots("after-second", (lamp, 1), ("-", 0))
+    slots("after-second", ("-", 0), (lamp, 1))
+    return out
+
+
+def expected_repairs(engineer):
+    """A Mk1 pod's kerbal outside, beside a cut parachute and a broken leg (both offered within 4 m, unfocusedRange)."""
+    out = []
+
+    def attempt(tag, no_engineer, spoke, still):
+        out.append("offered\t%s\t1" % tag)
+        out.append("message\t%s\t%d\t%d" % (tag, no_engineer, spoke))
+        out.append("still-offered\t%s\t%d" % (tag, still))
+
+    def slots(tag, *content):
+        for i, (name, count) in enumerate(content):
+            out.append("slot\t%s\t%d\t%s\t%d" % (tag, i, name, count))
+
+    if engineer:
+        attempt("repack", 0, 0, 0)     # no kits needed for a parachute
+        attempt("leg", 0, 1, 1)        # "needs kits" (#autoLOC_6006097)
+    else:
+        attempt("repack", 1, 1, 1)     # "needs an engineer" (#autoLOC_214609)
+        attempt("leg", 1, 1, 1)        # (#autoLOC_246904)
+    out.append("call\tkits-swap\t2\t0")
+    out.append("call\tjetpack-away\t1\t0")
+    slots("kits-taken", ("evaChute", 1), ("evaRepairKit", 2))
+    if engineer:
+        attempt("leg-with-kits", 0, 0, 0)
+        # ModuleWheelDamage: mass / PART_REPAIR_MASS_PER_KIT (0.05) kits, at least 1: one for a landing leg of 0.05 t
+        slots("kits-used", ("evaChute", 1), ("evaRepairKit", 1))
+    else:
+        attempt("leg-with-kits", 1, 1, 1)
+        slots("kits-used", ("evaChute", 1), ("evaRepairKit", 2))
     return out
 
 
 def main():
     a = argparse.ArgumentParser()
-    for name in ("exe", "root", "data", "models", "craft", "work"):
+    for name in ("exe", "root", "data", "models", "craft", "repair-craft", "work"):
         a.add_argument("--" + name, required=True)
     a = a.parse_args()
     shutil.rmtree(a.work, ignore_errors=True)
-    saves = os.path.join(a.work, "ksp", "saves")
-    os.makedirs(saves)
-    result = os.path.join(a.work, "records.txt")
-    run = subprocess.run([a.exe, a.root, a.data, a.models, saves, a.craft, a.models, result])
-    with open(result, encoding="utf-8") as f:
-        got = f.read().splitlines()
-    want = expected(a.root)
-    bad = 0
-    for i in range(max(len(want), len(got))):
-        w = want[i] if i < len(want) else "(none)"
-        h = got[i] if i < len(got) else "(none)"
-        if w != h:
+    bad = total = 0
+    runs = [("main", expected(a.root), []),
+            ("pilot", expected_repairs(False), [a.repair_craft, "Jebediah Kerman"]),
+            ("engineer", expected_repairs(True), [a.repair_craft, "Bill Kerman"])]
+    for label, want, extra in runs:
+        saves = os.path.join(a.work, label, "ksp", "saves")
+        os.makedirs(saves)
+        result = os.path.join(a.work, label, "records.txt")
+        run = subprocess.run([a.exe, a.root, a.data, a.models, saves, a.craft, a.models, result] + extra)
+        with open(result, encoding="utf-8") as f:
+            got = f.read().splitlines()
+        for i in range(max(len(want), len(got))):
+            w = want[i] if i < len(want) else "(none)"
+            h = got[i] if i < len(got) else "(none)"
+            if w != h:
+                bad += 1
+                if bad <= 30:
+                    print("%s record %d\n  expected %r\n  got      %r" % (label, i, w, h))
+        total += len(want)
+        if run.returncode != 0:
             bad += 1
-            if bad <= 30:
-                print("record %d\n  expected %r\n  got      %r" % (i, w, h))
-    print("%d records expected, %d differences, exit code %d" % (len(want), bad, run.returncode))
-    return 1 if bad or run.returncode != 0 else 0
+            print("%s: exit code %d" % (label, run.returncode))
+    print("%d records expected in %d runs, %d differences" % (total, len(runs), bad))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
