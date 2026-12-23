@@ -29,12 +29,24 @@ import os
 import struct
 import sys
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # the .mu writer (mk_node, add, mk_collider, write_mu) works without it; meshes and mass properties do not
+    class _NoNumpy:
+        def __getattr__(self, name):
+            raise ImportError("mu_colliders_reference: meshes and mass properties need numpy, which is not installed")
+
+    np = _NoNumpy()
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "wp17"))
 import mu_transforms as w17  # noqa: E402  (skipper grammar only; see the module docstring)
 
-F = np.float32
+if isinstance(np, type(sys)):
+    F = np.float32
+else:
+    def F(x):
+        """x rounded to binary32, as np.float32 without numpy."""
+        return struct.unpack("<f", struct.pack("<f", float(x)))[0]
 f2b, b2f, qrot = w17.f_to_bits, w17.bits_to_f, w17.qrot
 
 

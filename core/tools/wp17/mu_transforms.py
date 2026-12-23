@@ -24,9 +24,16 @@ import os
 import struct
 import sys
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # the file is read and written without it: F then rounds to binary32 through struct
+    np = None
 
-F = np.float32
+if np is not None:
+    F = np.float32
+else:
+    def F(x):
+        return struct.unpack("<f", struct.pack("<f", float(x)))[0]
 FILE_TYPE_MODEL_BINARY = 76543  # PartToolsLib/FileType.cs
 
 # PartToolsLib/EntryType.cs (declaration order = value)

@@ -138,7 +138,28 @@ void KerbalRagdollNode::updateVelocity(const Vector3f& rootPos, const Vector3d& 
 
 // ============================================================================================ construction / access
 
-KerbalEVA::KerbalEVA(const ModuleClassInfo& cls) : PartModule(cls) { live_.push_back(this); }
+KerbalEVA::KerbalEVA(const ModuleClassInfo& cls) : PartModule(cls) {
+    live_.push_back(this);
+    Part::onDestroyed = &KerbalEVA::PartDestroyed;
+}
+
+// In KSP a destroyed Part and its colliders compare equal to null, so a kerbal's references to them (KerbalEVA.cs:904, :898, :900) read as
+// null from then on. Here they are cleared when the part's memory goes: in flight (a vessel destroyed or unloaded) and at a scene's end.
+void KerbalEVA::PartDestroyed(Part& p) {
+    const auto gone = [&](EvaCollider* c) {
+        if (c == nullptr || c->part != &p) return;
+        c->part = nullptr;
+        c->enabled = c->activeInHierarchy = false;
+    };
+    for (KerbalEVA* k : live_) {
+        if (k->_currentLadderPart == &p) k->_currentLadderPart = nullptr;
+        for (EvaCollider* c : k->currentLadderTriggers) gone(c);
+        gone(k->currentLadder);
+        gone(k->secondaryLadder);
+        if (k->currentAirlockPart == &p) k->currentAirlockPart = nullptr;
+        gone(k->currentAirlockTrigger);
+    }
+}
 
 KerbalEVA::~KerbalEVA() {
     OnDestroy();
@@ -558,7 +579,9 @@ void KerbalEVA::OnDestroy() {
     StopCoroutine(startExpression_);
     StopCoroutine(updateAvatarCoroutine_);
     if (ScienceEnvironment::scheduler != nullptr) ScienceEnvironment::scheduler->StopAllCoroutines(CoroutineOwner());
-    if (_currentLadderPart != nullptr) _currentLadderPart->fields.hasKerbalOnLadder = false;
+    // Unity: a destroyed Part == null (the ladder's vessel may have gone first, as when the scene is left)
+    if (_currentLadderPart != nullptr && std::find(Part::allParts.begin(), Part::allParts.end(), _currentLadderPart) != Part::allParts.end())
+        _currentLadderPart->fields.hasKerbalOnLadder = false;
 }
 
 // KerbalEVA.cs:6964

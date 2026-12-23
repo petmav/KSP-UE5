@@ -499,7 +499,9 @@ public:
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // RnDCommsStream.cs:7
-class RnDCommsStream {
+// WP-FIX-14: enable_shared_from_this, because the timeout coroutine must keep the stream (and the ProtoVessel it was given) alive as the C#
+// references do. The transmitter drops the stream when it starts the next one, and a save replaces and frees Vessel.protoVessel.
+class RnDCommsStream : public std::enable_shared_from_this<RnDCommsStream> {
 public:
     std::shared_ptr<ScienceSubject> subject;
     float fileSize = 0.0f;
@@ -519,7 +521,8 @@ public:
     bool timedOut() const { return timedOut_; }
 
 private:
-    Enumerator timeoutCoroutine(ProtoVessel* source);  // :63
+    // :63. `self` and `sourceRef` are null for an object that nobody shares (a test's local); then the caller keeps it alive
+    Enumerator timeoutCoroutine(ProtoVessel* source, std::shared_ptr<RnDCommsStream> self, std::shared_ptr<ProtoVessel> sourceRef);
     void submitStreamData(ProtoVessel* source);        // :83
     float dataIn_ = 0.0f, dataOut_ = 0.0f, UTofLastTransmit_ = 0.0f;
     bool timedOut_ = true;
