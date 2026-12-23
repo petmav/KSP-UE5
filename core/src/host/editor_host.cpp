@@ -134,6 +134,13 @@ Part* EditorHost::FindPart(uint32_t id) const {
 
 bool EditorHost::SelectingRoot() const { return s_->started && s_->editor.fsm.CurrentState() == &s_->editor.st_podSelect; }
 
+std::vector<Part*> EditorHost::ShipParts() {
+    std::vector<Part*> out;
+    for (Part* p : CollectParts())
+        if (s_->InShip(p)) out.push_back(p);
+    return out;
+}
+
 const std::vector<Part*>& EditorHost::CollectParts() {
     s_->RefreshAlive();
     for (Part* p : s_->alive) s_->models->Collect(*p);

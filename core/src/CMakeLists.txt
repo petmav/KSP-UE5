@@ -443,6 +443,7 @@ add_library(kspcore STATIC
     capi/kspcore_frame.cpp
     capi/kspcore_fx.cpp
     capi/kspcore_eva.cpp
+    capi/kspcore_inventory.cpp
     capi/kspcore_camera.cpp
     capi/kspcore_view.cpp
     capi/kspcore_tracking.cpp
@@ -450,6 +451,7 @@ add_library(kspcore STATIC
     host/game_host.cpp
     host/mission_host.cpp
     host/eva_host.cpp
+    host/inventory_host.cpp
     host/part_shading_host.cpp
     host/debug_host.cpp
     capi/kspcore_debug.cpp

@@ -36,6 +36,7 @@ class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
 
 class MissionHost;
 class EvaHost;
+class InventoryHost;  // src/host/inventory_host.hpp (WP-33b)
 class SpaceCenterHost;
 class DebugHost;  // src/host/debug_host.hpp (WP-58a)
 class InteriorHost;  // src/host/interior_host.hpp (WP-34a)
@@ -128,6 +129,7 @@ public:
     MissionHost& Missions();
     // kerbals outside (WP-32b, src/host/eva_host.cpp); throws outside flight
     EvaHost& Eva();
+    InventoryHost& Inventory();  // kspcore_inventory.h; throws outside a flight or editor scene
     SpaceCenterHost& SpaceCenter();  // WP-46a
     DebugHost& Debug();              // WP-58a
 
