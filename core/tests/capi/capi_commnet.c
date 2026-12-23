@@ -164,6 +164,15 @@ static char* read_file(const char* path) {
     return text;
 }
 
+/* kspcore_game_load_scene does not save: the flight is written to the persistent file first, as the pause menu's exit does */
+static void to_space_center(void) {
+    save("persistent");
+    CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+    frames(2);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+    frames(5);
+}
+
 static void launch(const char* craft) {
     CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
     enter_flight();
@@ -204,10 +213,7 @@ static int bench(const char* probe) {
         launch(probe);
         snprintf(line, sizeof line, "/setorbit Kerbin %d 0 %d 0 0 %.4f force", 800000 + 40000 * i, (i * 7) % 90, 0.2 * i);
         console(line);
-        CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_SPACECENTER) == 1);
-        frames(2);
-        CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
-        frames(3);
+        to_space_center();
     }
     CHECK(snap()->vessel_count >= 30);
     printf("bench: %u vessels, %d links\n", snap()->vessel_count, kspcore_commnet_get_lines(sim, 0, NULL, 0));
@@ -369,11 +375,7 @@ int main(int argc, char** argv) {
     /* ---- a relay: two vessels ----------------------------------------------------------------------------------------------------- */
     mun_orbit(behind);
     CHECK(net().connected == 0);
-    save("probe_behind");
-    CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_SPACECENTER) == 1);
-    frames(2);
-    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
-    frames(5);
+    to_space_center();
     st = net();
     CHECK(st.running == 1 && st.stations == 1 && st.has_vessel == 0);
     launch(relay);
@@ -385,27 +387,13 @@ int main(int argc, char** argv) {
         const kspcore_vessel_state* v = active();
         for (i = 0; i < 3; ++i) relay_from_mun[i] = v->com[i] - mun->position[i];
     }
-    CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_SPACECENTER) == 1);
-    frames(2);
-    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
-    frames(5);
+    to_space_center();
     fly("persistent", 0);
     frames(30);
-    printf("after fly: %u vessels, active %s\n", snap()->vessel_count, active()->name);
     for (deg = 0.0; deg < 360.0; deg += 15.0) {
         kspcore_commnet_line lines[8];
         mun_orbit(deg);
         st = net();
-        {
-            const kspcore_body_state* mun = body("Mun");
-            const int n = kspcore_commnet_get_lines(sim, 0, lines, 8);
-            int k;
-            printf("relay sweep %g: connected %d hops %d links %d\n", deg, st.connected, st.hops, n);
-            for (k = 0; k < n && k < 8; ++k)
-                printf("probe link %s (%.0f %.0f %.0f) - %s (%.0f %.0f %.0f)\n", lines[k].from_name, lines[k].from[0] - mun->position[0],
-                       lines[k].from[1] - mun->position[1], lines[k].from[2] - mun->position[2], lines[k].to_name, lines[k].to[0] - mun->position[0],
-                       lines[k].to[1] - mun->position[1], lines[k].to[2] - mun->position[2]);
-        }
         if (st.connected_home && st.hops == 2) {
             ++saw_two_hops;
             CHECK(kspcore_commnet_get_lines(sim, 1, lines, 8) == 2);
