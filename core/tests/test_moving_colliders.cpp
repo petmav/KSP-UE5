@@ -3,6 +3,7 @@
 // host, with saves, loads and warps: tests/capi/capi_moving_colliders.c. WP-FIX-19: lamps, a rebuild within a tick; variants and flags: tests/capi/capi_switched_colliders.c.
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <functional>
 #include <memory>
 #include <string>
@@ -388,7 +389,11 @@ TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster th
         wall.position = Vector3d(43.0, 0.0, 0.0);
         s.World().CreateBody(wall);
         s.World().SetLinearVelocity(s.Body(), Vector3d(c.speed, 0.0, 0.0));
-        for (double way = 0.0; way < 0.9; way += 0.02 * c.speed) s.bubble->bubble.PhysicsStep();
+        for (double way = 0.0; way < 0.9; way += 0.02 * c.speed) {
+            std::fprintf(stderr, "TRACE out %d speed %g way %g\n", c.out, c.speed, way);
+            s.bubble->bubble.PhysicsStep();
+        }
+        std::fprintf(stderr, "TRACE stepped, vessel %p of %p, deploy %d\n", static_cast<void*>(s.part->vessel), static_cast<void*>(s.v.get()), static_cast<int>(panel->deployState()));
         // it got there. The arm is long, the joints to the other two parts may break: the part has another body then
         VesselPhysics* now = s.bubble->bubble.Host().Find(*s.part->vessel);
         REQUIRE(now != nullptr);

@@ -45,22 +45,24 @@ static void write_craft(const char* path, const char* device, const char* bottom
 static void device_case(const char* dir, const char* what, const char* device, const char* node_name, int port, int out, double height) {
     char craft[1024];
     int i, joined = -1;
+    uint32_t before;
     uint32_t button;
     snprintf(craft, sizeof craft, "%s/contacts.craft", dir);
     write_craft(craft, device, node_name, port, out, height);
     CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
     enter_flight();
     frames(150);
+    before = snap()->vessel_count;
     button = part_with_button(0, "Decouple", 0);
     CHECK(button != 0);
     command(KSPCORE_CMD_PART_EVENT, (int)button, 0, 0.0, 0.0, "Decouple");
-    frames(2);
-    CHECK(snap()->vessel_count == 2);
+    frames(1);
+    printf("| %-20s | %-24s | %u, %u | ", device, what, before, snap()->vessel_count);
     for (i = 0; i < 300 && joined < 0; ++i) {
         frames(1);
-        if (snap()->vessel_count == 1) joined = i;
+        if (snap()->vessel_count == before) joined = i;
     }
-    printf("| %-20s | %-24s | %u | ", device, what, snap()->vessel_count);
+    printf("%u | ", snap()->vessel_count);
     if (joined >= 0) printf("after %.2f s |\n", (double)joined * 0.02);
     else printf("no |\n");
 }
@@ -77,7 +79,7 @@ int main(int argc, char** argv) {
     snprintf(saves, sizeof saves, "%s/saves", argv[3]);
     args[0] = argv[0], args[1] = argv[1], args[2] = argv[2], args[3] = NULL, args[4] = saves, args[5] = NULL;
     start_game(6, args, "contacts");
-    printf("| device | state | vessels after | joined |\n|---|---|---|---|\n");
+    printf("| device | state | vessels before, released | after 6 s | joined |\n|---|---|---|---|---|\n");
     device_case(argv[3], "arm in", "GrapplingDevice", "top", 0, 0, 2.0);
     device_case(argv[3], "arm out", "GrapplingDevice", "top", 0, 1, 2.0);
     device_case(argv[3], "arm in", "smallClaw", "top", 0, 0, 1.2);

@@ -104,10 +104,10 @@ static void write_craft(const char* path, const char* device, double bottom, int
     FILE* f = fopen(path, "wb");
     CHECK(f != NULL);
     fprintf(f, "ship = Contacts\nversion = 1.12.5\ndescription = \ntype = VAB\nsize = 4,4,4\n");
-    snprintf(links, sizeof links, "\tlink = Decoupler.1_101\n\tlink = probeCoreOcto.v2_103\n\tlink = %s_104\n\tattN = top,Decoupler.1_101_0|0.3|0\n"
+    snprintf(links, sizeof links, "\tlink = probeCoreOcto.v2_103\n\tlink = Decoupler.1_101\n\tlink = %s_104\n\tattN = top,Decoupler.1_101_0|0.3|0\n"
              "\tattN = bottom,probeCoreOcto.v2_103_0|-0.3|0\n", device);
     craft_part(f, "ServiceBay.125.v2_100", 0.0, 0.0, -1, links, "");
-    /* the stand's own core, on the tower: the first core of the file has the controls, and the vessel with them is the active one after the split (ModuleDecouple.cs:139) */
+    /* the stand's own core, on the tower: the first core below the root has the controls, and the vessel with them is the active one after the split (ModuleDecouple.cs:139) */
     craft_part(f, "probeCoreOcto.v2_103", -1.7, 3.4, -1, "\tattN = top,ServiceBay.125.v2_100_0|0.1870818|0\n", "");
     craft_part(f, "Decoupler.1_101", 0.0, probe_y + 3.0, 0,
                "\tlink = probeCoreOcto.v2_102\n\tattN = bottom,ServiceBay.125.v2_100_0|-0.05|0\n\tattN = top,probeCoreOcto.v2_102_0|0.05|0\n",
