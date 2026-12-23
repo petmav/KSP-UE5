@@ -235,15 +235,16 @@ static void make_base(const char* craft, const char* asteroid_save) {
 
 /* "base" with what `edit` changes becomes "persistent" and is loaded at the space center */
 static void at_space_center(void (*edit)(kspcore_confignode*)) {
-    kspcore_confignode* root = load_save("base");
-    if (edit != NULL) edit(root);
-    store_save(root, "persistent");
-    kspcore_confignode_release(root);
-    if (kspcore_game_current_scene(sim) != KSPCORE_SCENE_MAINMENU) {
+    kspcore_confignode* root;
+    if (kspcore_game_current_scene(sim) != KSPCORE_SCENE_MAINMENU) { /* the tracking station saves on the way out */
         CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_MAINMENU) == 1);
         frames(1);
         CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
     }
+    root = load_save("base");
+    if (edit != NULL) edit(root);
+    store_save(root, "persistent");
+    kspcore_confignode_release(root);
     CHECK(kspcore_game_load(sim, save_folder, "persistent") == 1);
     CHECK(kspcore_game_load_scene(sim, KSPCORE_SCENE_SPACECENTER) == 1);
     frames(1);
