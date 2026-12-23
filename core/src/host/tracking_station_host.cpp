@@ -79,7 +79,6 @@ struct TrackingStationHost::Impl {
     std::vector<std::unique_ptr<MapObject>> mapObjects;
     TrackingState state;
     bool listening = false;
-    bool saved = false;  // the save of the leave is written
     int levelFrame0 = 0;
     // the factory's registrations before the scene: the other scenes of this host do not run the career modules, so they are put back
     std::vector<std::pair<std::string, ScenarioModuleFactory::Creator>> registered;
@@ -377,8 +376,7 @@ struct TrackingStationHost::Impl {
     }
 
     void OnSceneLoadRequested(GameScenes) {
-        if (!saved) Save("persistent", std::string());
-        saved = true;
+        Save("persistent", std::string());
     }
 
     // ---- commands ------------------------------------------------------------------------------------------------------------------

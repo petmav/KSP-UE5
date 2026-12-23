@@ -4,7 +4,7 @@
 Orbits: every position the test read (relative to the body orbited) against a two-body solution from the elements of
 tests/data/wp44c/fleet.tsv. World axes are (x, z, y) of the orbit's z-up frame, turned about the polar axis by the planetarium's
 rotating-frame angle; that one angle is fitted from the first sample and holds for every other one.
-Recovery: the funds gained against the sum of the parts' costs from the game's cfgs (a launch pad recovery pays 100 %), the
+Recovery: the funds gained against the sum of the parts' costs from the game's cfgs (a launch pad recovery pays 100 % of the parts and of what the crew carry, without module costs), the
 science against data / data scale x subject value of the one report.
 
 usage: check_tracking.py <fleet.tsv> <work_dir> <game_root>
