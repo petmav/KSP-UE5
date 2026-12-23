@@ -66,7 +66,7 @@ def parse(text):
 
 def configs(gamedata):
     for base, dirs, files in os.walk(gamedata):
-        dirs.sort(key=str.lower)
+        dirs[:] = sorted((d for d in dirs if d not in (".svn", "PluginData", "zDeprecated")), key=str.lower)  # UrlDir.cs:627
         for name in sorted(files, key=str.lower):
             if name.lower().endswith(".cfg"):
                 with open(os.path.join(base, name), encoding="utf-8", errors="replace") as fh:
@@ -195,12 +195,14 @@ class Library:
     def __init__(self, gamedata):
         self.gamedata = gamedata
         self.props, self.spaces, self.parts = {}, {}, []
+        self.prop_count = 0
         for base, files, root in configs(gamedata):
             url = os.path.relpath(base, gamedata).replace("\\", "/")
             mus = sorted((f for f in files if f.lower().endswith(".mu")), key=str.lower)
             default = url + "/" + mus[0][:-3] if mus else None
             for n in root.nodes:
                 if n.name == "PROP" and n.get("name"):
+                    self.prop_count += 1
                     self.props.setdefault(n.get("name"), (n, default))
                 elif n.name == "INTERNAL" and n.get("name"):
                     self.spaces[n.get("name")] = (n, default)
@@ -691,6 +693,7 @@ def run_camera(lib, t):
             if look_on:
                 rot = f32(rot + mx * orbit_sens)
                 pitch = f32(pitch - my * orbit_sens)
+            wheel = clamp(wheel, -1.0, 1.0)  # AxisBinding_Single.GetAxis (AxisBinding_Single.cs:233)
             if wheel != 0.0:
                 zoom = f32(zoom - wheel * zoom_sens)
             mod = 0.5 if middle else 1.0
@@ -723,7 +726,7 @@ TYPES = {"s": "str", "i": "i64", "f": "f32", "d": "f64"}
 def main(gamedata, out):
     lib = Library(gamedata)
     t = {name: [] for name, _, _ in TABLES}
-    t["counts"] = [["spaces", len(lib.spaces)], ["props", len(lib.props)]]
+    t["counts"] = [["spaces", len(lib.spaces)], ["props", lib.prop_count]]
     for part, internal, crew in lib.parts:
         t["parts"].append([part, internal, crew, len(Model(lib, internal).seats) if internal in lib.spaces else -1])
     for name in lib.spaces:

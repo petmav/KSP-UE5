@@ -257,6 +257,7 @@ struct World {
         vessel.orbitDriver->orbit->referenceBody = &body;
         vessel.loaded = true;
         part.vessel = &vessel;
+        part.fields.orgRot = Quaternionf::identity();
         vessel.parts = {&part};
         FlightGlobals::currentMainBody = &body;
         FlightGlobals::ActiveVessel = &vessel;
@@ -404,6 +405,7 @@ void Camera(Tables& t, interior::InteriorSystem& sys, const std::vector<std::vec
         w.vessel.CrewListSetDirty();
         sys.Request();
         sys.eyeInitialPos = Vector3f(0.01f, 0.25f, 0.05f);
+        sys.camera = interior::InternalCamera();  // a flight scene of its own
         sys.camera.Start();
         const bool ok = sys.SetCameraIVA();
         Row ci{female, ok ? 1 : 0};

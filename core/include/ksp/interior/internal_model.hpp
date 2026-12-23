@@ -120,9 +120,9 @@ struct Output {
     OutputKind kind = OutputKind::Active;
     std::string target;
     std::string base;  // RotateFromInitial: whose initial rotation (InternalAltimeterThreeHands.cs:39 quirk)
-    float v[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    float v[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     float value = 0.0f;
-    bool active = true;
+    bool active = false;  // kinds Active, Emissive and Light only
     std::string text, font, align;
     bool wrapping = false;
 };
