@@ -18,7 +18,13 @@ param(
     [switch] $BuildOnly,
     # CI mode: skip the developer-only executables (wp12_height_oracle, wp12_bench: no ctest test uses them) and, when ccache
     # is on PATH, use it as the compiler launcher (the PCH switches itself off then, see KSPCORE_PCH) and print its stats.
-    [switch] $Ci
+    [switch] $Ci,
+    # CI split over several runners (tools/ci/win_split.py, README "CI speed (Windows)"). "K/N":
+    # -CompilePart compiles every N-th object file, to fill the compiler cache, and stops (nothing is linked or tested).
+    [string] $CompilePart = '',
+    # -TestPart builds everything and runs the K-th of N parts of the ctest list; writes ctest-K.json (all registered
+    # tests) and junit-K.xml (the results) to build\<preset dir>\ci-results for the completeness check.
+    [string] $TestPart = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -79,6 +85,25 @@ try {
     & $cmake @cfgArgs
     if ($LASTEXITCODE -ne 0) { throw "configure failed ($LASTEXITCODE)" }
     $tCfg = $sw.Elapsed.TotalSeconds
+    $buildDir = Join-Path $root ('build\' + @{ relwithdebinfo = 'RelWithDebInfo'; debug = 'Debug' }[$Preset])
+
+    if ($CompilePart) {
+        $k, $n = $CompilePart.Split('/')
+        $targets = Join-Path $buildDir 'ci-targets.txt'
+        & ninja -C $buildDir -t targets all | Set-Content -Encoding ascii $targets
+        if ($LASTEXITCODE -ne 0) { throw "ninja -t targets failed ($LASTEXITCODE)" }
+        $objects = @(& python -I (Join-Path $root 'tools\ci\win_split.py') objects $k $n $targets)
+        if ($LASTEXITCODE -ne 0) { throw "splitting the object list failed ($LASTEXITCODE)" }
+        # in groups: the Windows command line takes 32k characters
+        for ($i = 0; $i -lt $objects.Count; $i += 120) {
+            $group = $objects[$i..([Math]::Min($i + 119, $objects.Count - 1))]
+            & ninja -C $buildDir @group
+            if ($LASTEXITCODE -ne 0) { throw "compile failed ($LASTEXITCODE)" }
+        }
+        if ($ccache) { & ccache -s }
+        Write-Host ("configure {0:N1}s, compile {1:N1}s ({2} objects)" -f $tCfg, ($sw.Elapsed.TotalSeconds - $tCfg), $objects.Count)
+        return
+    }
 
     & $cmake --build --preset $Preset
     if ($LASTEXITCODE -ne 0) { throw "build failed ($LASTEXITCODE)" }
@@ -88,6 +113,18 @@ try {
 
     $testArgs = @('--preset', $Preset)
     if ($TestFilter) { $testArgs += @('-R', $TestFilter) }
+    if ($TestPart) {
+        $k, $n = $TestPart.Split('/')
+        $results = Join-Path $buildDir 'ci-results'
+        New-Item -ItemType Directory -Force $results | Out-Null
+        $listing = Join-Path $results "ctest-$k.json"
+        $names = Join-Path $buildDir 'ci-test-names.txt'
+        & $ctest --preset $Preset --show-only=json-v1 | Set-Content -Encoding utf8 $listing
+        if ($LASTEXITCODE -ne 0) { throw "ctest --show-only failed ($LASTEXITCODE)" }
+        & python -I (Join-Path $root 'tools\ci\win_split.py') tests $k $n $listing $names
+        if ($LASTEXITCODE -ne 0) { throw "splitting the test list failed ($LASTEXITCODE)" }
+        $testArgs += @('--tests-from-file', $names, '--output-junit', (Join-Path $results "junit-$k.xml"))
+    }
     $testArgs += @('-j', [string]([Math]::Max(2, [int]$env:NUMBER_OF_PROCESSORS)))
     & $ctest @testArgs
     $rc = $LASTEXITCODE
