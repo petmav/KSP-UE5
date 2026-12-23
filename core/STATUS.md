@@ -9633,3 +9633,110 @@ again on the way back. That is reasoned from the code; no test flies to another 
   the last run of seed 11 the PC's free commit memory fell to 0.7 GB; the test process itself needs 2 GB. One such run of seed 11 ended in a SIGSEGV
   (`test_vessel_physics.cpp:455`) while seed 27 beside it got `bad allocation`; the case passes 30 of 30 times alone, and the whole seed on the final tree.
 - Not run: the Linux build and tests (CI does), Unreal, the game.
+
+## WP-44b: audit of WP-43, 44, 47, 49 and 51 (branch `wp44b`)
+
+Audit only. No tracking station, info panel or other code was written in this package.
+
+Method: for every C# file of the five packages (`analysis/tiering/work_packages.csv`), the C++ in `core/src`, `core/include`, `ue5/Source` and `ue5/Plugins` was
+searched for `File.cs:line` citations. A C# method counts as ported when a citation falls inside it. A file share is the lines of such methods over the lines of
+all its methods, and a package share is the file shares weighted by the `lines` column. "ported" is a share of 0.85 or more. This is an estimate from citations,
+not a behaviour check: one citation credits the whole method, and a port without a citation is missed. Rows marked `*` were set to 1.0 by hand after a grep
+(ported without line citations). Proof names at most the two C++ files that cite the file most.
+
+| package | files | lines | ported | partly | not | share |
+|---|---|---|---|---|---|---|
+| WP-43 | 177 | 29718 | 12 | 14 | 151 | 0.13 |
+| WP-44 | 53 | 14344 | 0 | 12 | 41 | 0.14 |
+| WP-47 | 50 | 6302 | 1 | 5 | 44 | 0.28 |
+| WP-49 | 17 | 2496 | 2 | 3 | 12 | 0.30 |
+| WP-51 | 18 | 2047 | 0 | 3 | 15 | 0.13 |
+
+### WP-43, ported or partly
+
+| C# file | lines | share | C++ proof |
+|---|---|---|---|
+| AltimeterDisplayState.cs | 6 | 1.00* | `core/src/save/proto_vessel.cpp` |
+| FlightUIMode.cs | 8 | 1.00* | `core/src/input/input_binding.cpp` |
+| KSP/UI/Screens/Flight/AltitudeTumbler.cs | 188 | 0.55 | `core/src/ui/flight_readouts.cpp` |
+| KSP/UI/Screens/Flight/GeeGauge.cs | 22 | 1.00* | `core/src/ui/hud_host.cpp` |
+| KSP/UI/Screens/Flight/NavBall.cs | 248 | 0.86 | `core/include/ksp/ui/flight_hud.hpp`, `core/src/ui/navball.cpp` |
+| KSP/UI/Screens/Flight/NavBallBurnVector.cs | 645 | 0.91 | `core/src/ui/burn_vector.cpp`, `core/src/ui/hud_host.cpp` |
+| KSP/UI/Screens/Flight/SpeedDisplay.cs | 81 | 0.66 | `core/src/ui/navball.cpp`, `core/include/ksp/ui/flight_hud.hpp` |
+| KSP/UI/Screens/Flight/ThrottleGauge.cs | 30 | 1.00* | `core/src/ui/hud_host.cpp` |
+| KSP/UI/Screens/Flight/VerticalSpeedGauge.cs | 46 | 0.68 | `core/src/ui/flight_readouts.cpp` |
+| KSP/UI/Screens/ProtoStageIcon.cs | 242 | 0.31 | `core/src/parts/part.cpp`, `core/include/ksp/parts/part.hpp` |
+| KSP/UI/Screens/ResourceDisplay.cs | 478 | 0.31 | `core/src/ui/hud_host.cpp`, `core/include/ksp/ui/hud_host.hpp` |
+| KSP/UI/Screens/ResourceItem.cs | 201 | 0.71 | `core/src/ui/resource_display.cpp`, `core/include/ksp/ui/resource_display.hpp` |
+| KSP/UI/Screens/StageGroup.cs | 998 | 0.41 | `core/src/staging/stage_manager.cpp` |
+| KSP/UI/Screens/StageIcon.cs | 1411 | 0.45 | `core/src/staging/stage_manager.cpp`, `ue5/Source/KspUi/KspHudAssets.cpp` |
+| KSP/UI/Screens/Tumbler.cs | 169 | 0.86 | `core/src/ui/flight_readouts.cpp` |
+| KSP/UI/Screens/uGUITumblerObject.cs | 68 | 0.89 | `core/src/ui/flight_readouts.cpp`, `core/include/ksp/ui/flight_hud.hpp` |
+| ModuleAnimateHeat.cs | 80 | 0.17 | `core/src/modules/module_behaviours.cpp` |
+| ScreenMessage.cs | 30 | 1.00* | `core/include/ksp/ui/screen_messages.hpp` |
+| ScreenMessageStyle.cs | 15 | 1.00* | `core/src/fineprint/parameters_space.cpp` |
+| ScreenMessages.cs | 451 | 0.50 | `core/include/ksp/ui/screen_messages.hpp`, `core/src/ui/screen_messages.cpp` |
+| StackIconGrouping.cs | 8 | 1.00* | `core/src/staging/stage_manager.cpp` |
+| UIPartActionButton.cs | 70 | 0.69 | `core/src/host/part_window.cpp` |
+| UIPartActionController.cs | 879 | 0.05 | `ue5/Source/KspShell/KspPartWindowHost.h`, `ue5/Source/KspShell/KspPartWindowHost.cpp` |
+| UIPartActionResource.cs | 110 | 1.00 | `core/src/host/part_window.cpp`, `core/include/ksp/host/part_window.hpp` |
+| UIPartActionWindow.cs | 2006 | 0.19 | `core/src/host/part_window.cpp`, `core/include/ksp/host/part_window.hpp` |
+| VesselAutopilotUI.cs | 246 | 0.74 | `core/src/ui/flight_panels.cpp`, `core/src/host/game_host.cpp` |
+
+WP-43, not ported: ActionGroupsFlightController.cs, AlarmClockMessageDialog.cs, AlarmClockSettingsUI.cs, AlarmClockUIAlarmRow.cs, AlarmClockUINextAlarm.cs, ArrowPointer.cs, ArrowPointerSystem.cs, BaseLabel.cs, Capability.cs, CommNet/CommNetUI.cs, CommNet/CommNetUIModeButton.cs, CommNet/SignalStrengthColor.cs, CommNet/TooltipController_SignalStrength.cs, CommNet/Tooltip_SignalStrength.cs, CommNet/Tooltip_SignalStrengthItem.cs, DeltaVApp.cs, DeltaVAppSituation.cs, DeltaVAppStageInfo.cs, DeltaVAppStageInfoToggle.cs, DeltaVAppValues.cs, DishController.cs, FlightUIElements.cs, FlightUIModeController.cs, FlightUIModeControllerUtil/FlightUIModeControllerUtil.cs, FlightUIModeControllerUtil/TabAction.cs, FlightUIModeControllerUtil/UIModeCheckCallback.cs, FlightUIModeControllerUtil/UIModePanelState.cs, FlightUIModeControllerUtil/UIModeSwitchCallback.cs, FlightVesselOverlays.cs, Gauge.cs, GaugeLEDRange.cs, HelixGauge.cs, KSP/UI/AlarmClockUIAddPane.cs, KSP/UI/AlarmClockUIFrame.cs, KSP/UI/AlarmUIDisplayMode.cs, KSP/UI/Dialogs/KerbNetDialog.cs, KSP/UI/MessageSystemAppFrame.cs, KSP/UI/Screens/ActionGroupsApp.cs, KSP/UI/Screens/ActionGroupsPanel.cs, KSP/UI/Screens/AlarmClockApp.cs, KSP/UI/Screens/AltimeterSliderButtons.cs, KSP/UI/Screens/CargoApp.cs, KSP/UI/Screens/ConstructionApp.cs, KSP/UI/Screens/Flight/ActionGroupToggleButton.cs, KSP/UI/Screens/Flight/Dialogs/FlagPlaqueDialog.cs, KSP/UI/Screens/Flight/KerbalPortraitGallery.cs, KSP/UI/Screens/Flight/LEDLin.cs, KSP/UI/Screens/Flight/LEDRot.cs, KSP/UI/Screens/Flight/LightDisplay.cs, KSP/UI/Screens/Flight/LinearAtmosphereGauge.cs, KSP/UI/Screens/Flight/LinearControlGauges.cs, KSP/UI/Screens/Flight/METDisplay.cs, KSP/UI/Screens/Flight/MapViewPanelTransition.cs, KSP/UI/Screens/Flight/NavBallToggle.cs, KSP/UI/Screens/Flight/RCSDisplay.cs, KSP/UI/Screens/Flight/SASDisplay.cs, KSP/UI/Screens/Flight/StageTumbler.cs, KSP/UI/Screens/Flight/StagingLED.cs, KSP/UI/Screens/Flight/TelemetryUpdate.cs, KSP/UI/Screens/Flight/TemperatureGauge.cs, KSP/UI/Screens/Flight/TemperatureGaugeSystem.cs, KSP/UI/Screens/HelixGauge.cs, KSP/UI/Screens/KSPediaApp.cs, KSP/UI/Screens/KbApp.cs, KSP/UI/Screens/KbAppFrame.cs, KSP/UI/Screens/KbAppUnowned.cs, KSP/UI/Screens/KbAppVessel.cs, KSP/UI/Screens/KbApp_Null.cs, KSP/UI/Screens/KbApp_PlanetInfo.cs, KSP/UI/Screens/KbApp_PlanetParameters.cs, KSP/UI/Screens/KbApp_PlanetResources.cs, KSP/UI/Screens/KbApp_UnownedInfo.cs, KSP/UI/Screens/KbApp_VesselCrew.cs, KSP/UI/Screens/KbApp_VesselInfo.cs, KSP/UI/Screens/KbItem.cs, KSP/UI/Screens/KbItem_flagImage.cs, KSP/UI/Screens/KbItem_kerbalInfo.cs, KSP/UI/Screens/KbItem_resourceFooter.cs, KSP/UI/Screens/KbItem_resourceHeader.cs, KSP/UI/Screens/KbItem_resourceItem.cs, KSP/UI/Screens/KbItem_unownedInfo.cs, KSP/UI/Screens/KbItem_vesselInfo.cs, KSP/UI/Screens/KnowledgeBase.cs, KSP/UI/Screens/LED.cs, KSP/UI/Screens/LinearGauge.cs, KSP/UI/Screens/MessageSystemButton.cs, KSP/UI/Screens/MessageSystemPopup.cs, KSP/UI/Screens/ProtoStageIconInfo.cs, KSP/UI/Screens/ResourceDisplayOptions.cs, KSP/UI/Screens/RotationalGauge.cs, KSP/UI/Screens/RotationalGaugeOffsetMarker.cs, KSP/UI/Screens/SpriteTumblerObject.cs, KSP/UI/Screens/StageIconInfoBox.cs, KSP/UI/StageManagerParentResizer.cs, KSP/UI/UIPlanetariumDateTime.cs, KSP/UI/UITimeWarpController.cs, KSP/UI/UITimeWarpHoverController.cs, KSP/UI/UITimeWarpScrubber.cs, KSP/UI/UIWarpToNextMorning.cs, KSPCapability.cs, KSPCapabilityValue.cs, KerbNet/KerbNetMode.cs, KerbNet/KerbNetModeBiome.cs, KerbNet/KerbNetModeResource.cs, KerbNet/KerbNetModeTerrain.cs, LED.cs, LinearGauge.cs, ModuleFlightDisplay.cs, ModuleHeatEffects.cs, ModuleOverheatDisplay.cs, NavBallVector.cs, NavWaypoint.cs, ScreenMessagesText.cs, StageGroupInfoItem.cs, TransferDataBase.cs, TransferDataSimple.cs, TransferDataSimpleTopData.cs, TransferDataTopDataBase.cs, TransferTypeSimple.cs, UIMarquee_ActionField.cs, UIMarquee_PAW.cs, UIPartActionAeroDisplay.cs, UIPartActionChooseOption.cs, UIPartActionColorPicker.cs, UIPartActionControllerSpawner.cs, UIPartActionCycle.cs, UIPartActionEventItem.cs, UIPartActionFieldFloatRange.cs, UIPartActionFieldItem.cs, UIPartActionFloatEdit.cs, UIPartActionFloatRange.cs, UIPartActionFuelFlowOverlay.cs, UIPartActionGroup.cs, UIPartActionItem.cs, UIPartActionLabel.cs, UIPartActionMinMaxRange.cs, UIPartActionProgressBar.cs, UIPartActionResourceDrain.cs, UIPartActionResourceEditor.cs, UIPartActionResourceItem.cs, UIPartActionResourcePriority.cs, UIPartActionResourceToggle.cs, UIPartActionResourceTransfer.cs, UIPartActionRoboticJointDisplay.cs, UIPartActionScaleEdit.cs, UIPartActionThermalDisplay.cs, UIPartActionToggle.cs, UIPartActionVariantButton.cs, UIPartActionVariantSelector.cs, UIPartActionVector2.cs, VesselSpawnSearch.cs.
+
+### WP-44, ported or partly
+
+| C# file | lines | share | C++ proof |
+|---|---|---|---|
+| KSP/UI/Screens/Mapview/MapContextMenuOptions/FocusObject.cs | 108 | 0.33 | `ue5/Source/KspUe5/Tests/KspFlightScreenTests.cpp`, `core/include/kspcore/kspcore_frame.h` |
+| KSP/UI/Screens/Mapview/MapNode.cs | 958 | 0.14 | `ue5/Source/KspUi/KspMapView.cpp` |
+| KSP/UI/Screens/SpaceTracking.cs | 1109 | 0.02 | `core/include/kspcore/kspcore_game.h`, `core/src/host/game_host.cpp` |
+| ManeuverGizmo.cs | 368 | 0.06 | `core/include/ksp/orbit/maneuver_node.hpp`, `core/src/orbit/maneuver_node.cpp` |
+| MapView.cs | 672 | 0.51 | `core/src/host/game_host.cpp`, `ue5/Source/KspUe5/Tests/KspSkyTests.cpp` |
+| MapViewFiltering.cs | 478 | 0.36 | `core/src/ui/map_view_filter.cpp`, `core/include/ksp/ui/map_view_filter.hpp` |
+| OrbitRenderer.cs | 123 | 0.42 | `core/src/ui/hud_host.cpp`, `ue5/Source/KspUi/KspMapView.cpp` |
+| OrbitRendererBase.cs | 994 | 0.42 | `core/src/ui/orbit_renderer_view.cpp`, `core/src/ui/map_view_filter.cpp` |
+| OrbitTargeter.cs | 1081 | 0.40 | `core/src/ui/orbit_targeter.cpp`, `core/src/ui/orbit_targeter_host.cpp` |
+| PatchRendering.cs | 682 | 0.31 | `core/include/ksp/ui/flight_panels.hpp`, `core/src/ui/flight_panels.cpp` |
+| PatchedConicRenderer.cs | 410 | 0.46 | `core/src/ui/hud_host.cpp`, `core/src/ui/flight_panels.cpp` |
+| ScaledMovement.cs | 88 | 0.38 | `ue5/Source/KspShell/KspSkyView.cpp` |
+
+WP-44, not ported: AlarmMapNodeButton.cs, AngleRenderEject.cs, ContractOrbitRenderer.cs, KSP/UI/Dialogs/WaypointTarget.cs, KSP/UI/ManeuverToolUIFrame.cs, KSP/UI/Screens/Mapview/MapContextMenu.cs, KSP/UI/Screens/Mapview/MapContextMenuOptions/AddManeuver.cs, KSP/UI/Screens/Mapview/MapContextMenuOptions/AutoWarpToUT.cs, KSP/UI/Screens/Mapview/MapContextMenuOptions/DeleteCustomWaypoint.cs, KSP/UI/Screens/Mapview/MapContextMenuOptions/MapContextMenuOption.cs, KSP/UI/Screens/Mapview/MapContextMenuOptions/SetAsTarget.cs, KSP/UI/Screens/Mapview/MapContextMenuOptions/WaypointNavigation.cs, KSP/UI/Screens/Mapview/MapViewCanvasUtil.cs, KSP/UI/Screens/TrackingStationObjectButton.cs, KSP/UI/Screens/TrackingStationWidget.cs, ManeuverGizmoBase.cs, ManeuverGizmoHandle.cs, ManeuverNodeEditorManager.cs, ManeuverNodeEditorSlider.cs, ManeuverNodeEditorTab.cs, ManeuverNodeEditorTabButton.cs, ManeuverNodeEditorTabIntercept.cs, ManeuverNodeEditorTabOrbitAdv.cs, ManeuverNodeEditorTabOrbitBasic.cs, ManeuverNodeEditorTabPosition.cs, ManeuverNodeEditorTabVectorHandles.cs, ManeuverNodeEditorTabVectorInput.cs, ManeuverNodeEditorVectorHandle.cs, ManeuverTool.cs, ManeuverToolCBContainer.cs, ManeuverToolVisualTextBox.cs, MapDisplayTypes.cs, MapObject.cs, OrbitRendererData.cs, OrbitTargetRenderer.cs, OverlayGenerator.cs, OverlaySetup.cs, SiteNode.cs, TransferTypeBase.cs, VesselLabel.cs, VesselLabels.cs.
+
+### WP-47, ported or partly
+
+| C# file | lines | share | C++ proof |
+|---|---|---|---|
+| CameraManager.cs | 451 | 0.43 | `core/src/cameras/flight_camera.cpp`, `core/src/host/game_host.cpp` |
+| CameraMouseLook.cs | 73 | 0.61 | `core/src/cameras/flight_camera.cpp` |
+| FlightCamera.cs | 1182 | 0.88 | `core/src/cameras/flight_camera.cpp`, `ue5/Source/KspUe5/Tests/KspCameraTests.cpp` |
+| PlanetariumCamera.cs | 585 | 0.71 | `core/src/cameras/planetarium_camera.cpp`, `ue5/Source/KspShell/KspSimSubsystem.cpp` |
+| SpaceCenterCamera2.cs | 440 | 0.10 | `core/include/ksp/terrain/surface_object.hpp` |
+| TrackIR.cs | 353 | 0.11 | `core/src/input/game_settings.cpp` |
+
+WP-47, not ported: CameraFX.cs, CameraFXModules/CameraFXCollection.cs, CameraFXModules/CameraFXModule.cs, CameraFXModules/FXModuleParams.cs, CameraFXModules/Fade.cs, CameraFXModules/FadeWobbleFXParams.cs, CameraFXModules/FlightCameraFX.cs, CameraFXModules/Views.cs, CameraFXModules/Wobble.cs, CameraFXModules/WobbleFXParams.cs, CameraFXModules/WobbleModes.cs, CameraFade.cs, CameraKeyFrameEvents/CameraKeyFrameEvent.cs, CameraKeyFrameEvents/Fade.cs, CameraKeyFrameEvents/SceneTransition.cs, CameraKeyFrameEvents/TextHeaderFlip.cs, CameraOffCenter.cs, CameraOrbitHold.cs, CutsceneCamera.cs, EVACamera.cs, EditorCamera.cs, EditorCameraOffset.cs, FXCamera.cs, FXDepthCamera.cs, FollowRot.cs, IGameCamera.cs, IKSPCamera.cs, KSP/UI/UICameraBase.cs, KSP/UI/UIDialogCamera.cs, KSP/UI/UIMainCamera.cs, KSP/UI/UIVectorCamera.cs, KSPCameraUtil.cs, KeepRot.cs, LookAtObject.cs, SPHCamera.cs, ScaledCamera.cs, SpaceCenterCamera.cs, SpaceNavigatorCamera.cs, SpaceNavigatorFreeCamera.cs, SpaceNavigatorLocalCamera.cs, VABCamera.cs, fp:Controller.cs, fp:FlyAround.cs, fp:SmoothFollow2.cs.
+
+### WP-49, ported or partly
+
+| C# file | lines | share | C++ proof |
+|---|---|---|---|
+| AudioFX.cs | 248 | 0.86 | `core/src/fx/effect_audio.cpp`, `core/src/host/fx_host.cpp` |
+| AudioLoopFX.cs | 131 | 0.73 | `core/src/fx/effect_audio.cpp` |
+| AudioMultiFX.cs | 170 | 0.88 | `core/src/fx/effect_audio.cpp` |
+| AudioMultiPooledFX.cs | 290 | 0.63 | `core/src/fx/effect_audio.cpp` |
+| AudioSingleFX.cs | 176 | 0.65 | `core/src/fx/effect_audio.cpp` |
+
+WP-49, not ported: AlarmClockScenarioAudio.cs, AmbienceControl.cs, AudioFXSettings.cs, AudioMuter.cs, CreditsMusic.cs, DatabaseLoaderAudio.cs, DetonatorSound.cs, MenuMusic.cs, MusicLogic.cs, PauseAudioFadeHandler.cs, VolumeController.cs, VolumeNormalizer.cs.
+
+### WP-51, ported or partly
+
+| C# file | lines | share | C++ proof |
+|---|---|---|---|
+| KSP/Localization/Localizer.cs | 494 | 0.32 | `core/src/localization/localizer.cpp`, `core/include/ksp/localization/localizer.hpp` |
+| LingoonaGrammarExtensions.cs | 112 | 0.49 | `core/src/fineprint/utilities.cpp`, `core/include/ksp/save/crew.hpp` |
+| fp:Lingoona/Grammar.cs | 133 | 0.43 | `core/src/localization/localizer.cpp`, `core/include/ksp/localization/localizer.hpp` |
+
+WP-51, not ported: FontLoader.cs, KSP/Localization/FontLangSettings.cs, KSP/Localization/FontSettings.cs, KSP/UI/Language/DictionarySerializerHelper.cs, KSP/UI/Language/ILanguageKey.cs, KSP/UI/Language/Language.cs, KSP/UI/Language/LanguageDefinition.cs, KSP/UI/Language/LanguageText.cs, KSP/UI/Language/StringExtensions.cs, KSPFontAsset.cs, KSPFontAssetList.cs, KSPFontTypeConverter.cs, KSPKerningPairList.cs, fp:Lingoona/NativeMethods.cs, fp:LingoonaGrammarFormatter.cs.
+
+Paths are below `decompiled/KSP-Decompiled/Assembly-CSharp/`; `fp:` means `Assembly-CSharp-firstpass/`.
