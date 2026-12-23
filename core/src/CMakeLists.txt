@@ -446,6 +446,8 @@ add_library(kspcore STATIC
     host/mission_host.cpp
     host/eva_host.cpp
     host/part_shading_host.cpp
+    host/debug_host.cpp
+    capi/kspcore_debug.cpp
     host/tracking_station_host.cpp
     host/part_window.cpp
     host/editor_pick.cpp

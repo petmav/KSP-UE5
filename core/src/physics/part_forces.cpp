@@ -209,6 +209,8 @@ void PartModuleForces::FixedUpdate(VesselPhysicsHost& host) {
         if (!v->loaded || v->state == Vessel::State::DEAD) continue;
         FixedUpdateVessel(*v, host.Find(*v));
     }
+    for (Part* p : std::exchange(exploding, {}))
+        if (p->State() != PartStates::DEAD) p->explode();
 }
 
 void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
@@ -216,6 +218,10 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
     for (Part* part : parts) {
         if (part == nullptr) continue;
         part->FixedUpdate();  // WP-UE-02: the Part component's own FixedUpdate comes before its modules' (seq 22, 26, 31 ...)
+        if (part->CheckPartLimits()) {  // WP-58a: explode() leaves the part's object inactive, so its modules do not run
+            exploding.push_back(part);
+            continue;
+        }
         for (size_t i = 0; i < part->Modules().Count(); ++i) {
             PartModule* m = part->Modules().GetModule(i);
             const FlightRole role = m->Role();  // a class added to this chain needs a role of its own (FlightRole, ClassifyFlightRole)

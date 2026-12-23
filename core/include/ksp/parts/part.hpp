@@ -442,6 +442,10 @@ public:
     // ---- mass, cost, size (:4026, 7518-7561) --------------------------------------------------------------------------------
     void UpdateMass();                             // :4026
     void FixedUpdate();                            // :4091 the flight branch: the mass of the modules, then of the crew (part_fixed_update.cpp)
+    // WP-58a: CheckPartTemp / CheckPartPressure / CheckPartG (:4213-4265), the end of FixedUpdate. True: the C# calls explode() here; the
+    // caller does it once it is out of its loop over the vessel's parts.
+    bool CheckPartLimits();
+    bool explodeOverheat = false;                  // :376
     float GetModuleCosts(float defaultCost, ModifierStagingSituation sit = ModifierStagingSituation::CURRENT);  // :7518
     float GetModuleMass(float defaultMass, ModifierStagingSituation sit = ModifierStagingSituation::CURRENT);   // :7532
     Vector3f GetModuleSize(const Vector3f& defaultSize, ModifierStagingSituation sit = ModifierStagingSituation::CURRENT);  // :7546

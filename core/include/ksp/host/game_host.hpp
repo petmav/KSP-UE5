@@ -37,6 +37,7 @@ class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
 class MissionHost;
 class EvaHost;
 class SpaceCenterHost;
+class DebugHost;  // src/host/debug_host.hpp (WP-58a)
 
 struct GameConfig {
     std::string gameRoot;
@@ -127,6 +128,7 @@ public:
     // kerbals outside (WP-32b, src/host/eva_host.cpp); throws outside flight
     EvaHost& Eva();
     SpaceCenterHost& SpaceCenter();  // WP-46a
+    DebugHost& Debug();              // WP-58a
 
     // ---- frame (kspcore_frame.h) ----
     void SetInput(const kspcore_input_frame& input);
