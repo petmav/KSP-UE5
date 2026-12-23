@@ -842,7 +842,7 @@ static void orbit(void) {
     printf("  %.2f m away\n", far_away);
     CHECK(far_away > 2.0 * EVA_REF_PACK_THRUST / mass);
 
-    /* back to the hatch by hand, on the ladder, inside. On the game's pod the helmet meets the hull (its wall leans out over the hatch) 0.2 m
+    /* back to the hatch by hand, on the ladder, inside. On the game's pod the helmet meets the hull above it 0.2 m
      * short of where the kerbal hung: there the way ends when it gets no nearer for two seconds and the ladder is in reach */
     for (i = 0; i < 3000; ++i) {
         left = pilot(pod, home, last);
