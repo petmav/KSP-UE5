@@ -9550,3 +9550,8 @@ The snapshot's `thermal_glow` and `highlight[4]` were "reserved: zero". They are
 - Not done: the mouse-over highlight (the host has no pointer state), `ModuleJettison`'s clearing of the colour on a jettisoned
   shroud, and the outline post effect of `HighlightingSystem`. The new fields are not part of the snapshot hash. The gradient is
   evaluated by the existing port of Unity's native `Gradient.Evaluate` (`pqs_mods_color.hpp`).
+- Gate numbers (Windows MSVC, core/build deleted first, built without debug files): 77 of 77 ctest on the second run; the unit
+  binary with `--order-by=rand -rs=11` and `-rs=27`: 1,237 cases / 1,765,118 assertions each, all pass; parity hash of
+  `capi.flight_slice_twin` unchanged (`2c4ae66445a41c81`). The first run, made while other work held the machine's memory, failed
+  `unit.random_order.27` and `.42` with `bad allocation` in unrelated cases, and `unit.shard.3` and `capi.vessel_switch` with a
+  segfault; all four passed when run again (the staged Kerbal X case of shard 3 also 4 of 4 alone).
