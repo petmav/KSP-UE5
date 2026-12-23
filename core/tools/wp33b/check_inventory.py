@@ -334,8 +334,8 @@ class Script:
         # at launch gives the default one again (PartCrewManifest.cs:74-77)
         self.seats = seat = [Inventory(self.game, pod.part, s.kerbal) for s in seat]
         self.dump("pad-start", self.aboard())
-        self.move("pad-kit", pod, 2, seat[0], 1)
-        self.move("pad-kit-back", pod, 2, seat[0], 0)
+        self.move("pad-kit", pod, 2, seat[0], 1, 1)
+        self.move("pad-kit-back", seat[0], 1, pod, 2, 1)
         self.out("held", "after-quicksave", "-", 0, 0, 0)
         self.dump("pad-saved", self.aboard())
         self.dump("pad-loaded", self.aboard())

@@ -379,8 +379,8 @@ int main(int argc, char** argv) {
     {
         const uint32_t pod = part_named(pod_name);
         CHECK(pod != 0);
-        move("pad-kit", pod, "", 2, pod, name[0], 1, 0, 0);
-        move("pad-kit-back", pod, "", 2, pod, name[0], 0, 0, 0);
+        move("pad-kit", pod, "", 2, pod, name[0], 1, 1, 0); /* the whole stack: the swapped jetpack goes back */
+        move("pad-kit-back", pod, name[0], 1, pod, "", 2, 1, 0);
         CHECK(kspcore_inventory_pick(sim, pod, "", 1, 0) == 1);
         CHECK(kspcore_game_quicksave(sim) == 1); /* the part on the cursor goes back first */
         held_("after-quicksave");
