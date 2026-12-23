@@ -14,6 +14,7 @@
 #include "ksp/config/config_node.hpp"
 #include "ksp/host/moving_colliders.hpp"
 #include "ksp/host/part_model_host.hpp"
+#include "ksp/modules/deployables.hpp"
 #include "ksp/parts/mu_model.hpp"
 #include "ksp/parts/part_model.hpp"
 #include "ksp/physics/mu_part_colliders.hpp"
@@ -353,4 +354,39 @@ TEST_CASE("WP-FIX-19 a lamp that can be aimed: the transforms and their collider
         CHECK(s.Ray(want + dir * 10.0, dir * -1.0) == doctest::Approx(9.8).epsilon(1e-4));
     }
     CHECK(s.movers->stats().rebuilds == 0);
+}
+
+TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster than its impactResistance, a folded one takes more") {
+    if (!wp20b::GameAvailable()) return;
+    // ModuleDeployablePart.cs:854; red before: nothing told the module of a contact
+    struct Case {
+        bool out;
+        double speed;
+        bool breaks;
+    };
+    for (const Case c : {Case{true, 1.5, false}, Case{true, 3.0, true}, Case{false, 3.0, false}, Case{false, 6.0, true}}) {
+        CAPTURE(c.out);
+        CAPTURE(c.speed);
+        Scene s({Node("panel", Vector3f(40.0f, 0.0f, 0.0f), {Box(Vector3f(4, 0.2f, 1), Vector3f())})}, {}, [](Part& p) {
+            ConfigNode::NodePtr n = ConfigNode::Parse("name = ModuleDeployableSolarPanel\nisTracking = True\nisBreakable = True\nimpactResistance = 2\nimpactResistanceRetracted = 5\n");
+            REQUIRE(n != nullptr);
+            REQUIRE(p.AddModule(*n) != nullptr);
+        });
+        auto* panel = dynamic_cast<ModuleDeployablePart*>(s.part->FindModuleOfClass("ModuleDeployableSolarPanel"));
+        REQUIRE(panel != nullptr);
+        panel->hasPivot = true;
+        const auto before = c.out ? ModuleDeployablePart::DeployState::EXTENDED : ModuleDeployablePart::DeployState::RETRACTED;
+        panel->set_deployState(before);
+        BodyDesc wall;
+        wall.motion = MotionType::Static;
+        wall.shape = ShapeDesc::Box(Vector3f(0.5f, 60.0f, 60.0f));
+        wall.position = Vector3d(43.0, 0.0, 0.0);
+        s.World().CreateBody(wall);
+        s.World().SetLinearVelocity(s.Body(), Vector3d(c.speed, 0.0, 0.0));
+        for (int i = 0; i < 60; ++i) s.bubble->bubble.PhysicsStep();
+        CHECK(s.vp->PartState(*s.part).position.x > 0.4);  // it got there
+        CHECK(s.vp->PartState(*s.part).position.x < 0.6);
+        CHECK(panel->deployState() == (c.breaks ? ModuleDeployablePart::DeployState::BROKEN : before));
+        CHECK(s.part->State() != PartStates::DEAD);
+    }
 }
