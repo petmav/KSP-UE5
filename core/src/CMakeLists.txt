@@ -441,6 +441,7 @@ add_library(kspcore STATIC
     host/editor_pick.cpp
     host/editor_host.cpp
     host/editor_host_ui.cpp
+    host/editor_vehicle_host.cpp
     host/editor_library.cpp
     host/part_model_host.cpp
     host/fx_host.cpp

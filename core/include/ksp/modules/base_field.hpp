@@ -56,9 +56,12 @@ public:
     bool suppressEditorShipModified = false;
     std::vector<std::pair<std::string, cs::CsValue>> params;
     BaseField* field = nullptr;  // UI_Control.Setup
+    std::vector<std::string> stateNames;  // UI_Cycle.stateNames as the attribute gives them (localisation tags)
     // UI_Control.onFieldChanged: called by the part window after it changed the field, with the old value. Set by the module that
     // subscribes (ModuleEngines.thrustPercentage, ModuleServiceModule.openCutaway).
     std::function<void(BaseField&, const ModuleValue&)> onFieldChanged;
+    // UI_Control.onSymmetryFieldChanged: called for a symmetry counterpart's control, with the clicked part's field and the new value
+    std::function<void(BaseField&, const ModuleValue&)> onSymmetryFieldChanged;
 
     bool Is(std::string_view name) const;
     const cs::CsValue* Param(std::string_view name) const;

@@ -46,7 +46,8 @@ struct EditorLibrary::State {
     std::vector<kspcore_editor_category> categoryView;
     std::vector<kspcore_editor_part_info> partView;
     std::vector<kspcore_editor_part_resource_info> resourceView;
-    std::vector<kspcore_craft_file> craftView;
+    std::vector<kspcore_craft_file> craftView, subView;
+    std::deque<std::string> subText;
 
     EditorPartCatalog& Catalog() {
         if (catalog) return *catalog;
@@ -211,6 +212,60 @@ size_t EditorLibrary::Crafts(const std::string& gameRoot, int facility, const ks
         collect(fs::path(gameRoot) / "Ships" / ShipConstruction::GetShipsSubfolderFor(f), true);
     if (out != nullptr) *out = s.craftView.data();
     return s.craftView.size();
+}
+
+namespace {
+fs::path SubassemblyFolder() {  // ShipConstruction.cs:952: saves/<save>/Subassemblies beside saves/<save>/Ships
+    return fs::path(ShipConstruction::GetShipsPathFor(HighLogic::SaveFolder(), EditorFacility::VAB)).parent_path().parent_path() / "Subassemblies";
+}
+}  // namespace
+
+size_t EditorLibrary::Subassemblies(const kspcore_craft_file** out) {
+    State& s = *s_;
+    if (HighLogic::CurrentGame() == nullptr) throw std::runtime_error("no current game");
+    s.subText.clear();
+    s.subView.clear();
+    struct Entry {
+        std::string path;
+        std::unique_ptr<ShipTemplate> tmpl;
+    };
+    std::vector<std::shared_ptr<Entry>> list;
+    std::error_code ec;
+    for (fs::directory_iterator it(SubassemblyFolder(), ec), end; !ec && it != end; it.increment(ec)) {
+        if (!it->is_regular_file(ec) || !IsCraft(it->path().extension().string())) continue;
+        auto e = std::make_shared<Entry>();
+        e->path = it->path().generic_string();
+        e->tmpl = ShipConstruction::LoadTemplate(e->path);
+        if (e->tmpl && e->tmpl->partCount != 0 && e->tmpl->shipPartsUnlocked) list.push_back(std::move(e));
+    }
+    // EditorPartList.cs:66 the default sorting: name, then total cost
+    std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) {
+        const int byName = dotnet::CompareCulture(a->tmpl->shipName, b->tmpl->shipName);
+        return byName != 0 ? byName < 0 : a->tmpl->totalCost < b->tmpl->totalCost;
+    });
+    for (const auto& e : list) {
+        const ShipTemplate& t = *e->tmpl;
+        kspcore_craft_file o{};
+        o.struct_size = sizeof(o);
+        o.path = State::Keep(s.subText, e->path);
+        o.name = State::Keep(s.subText, t.shipName);
+        o.description = State::Keep(s.subText, t.shipDescription);
+        o.part_count = t.partCount;
+        o.stage_count = t.stageCount;
+        o.facility = t.shipType == 1 ? KSPCORE_FACILITY_SPH : KSPCORE_FACILITY_VAB;
+        o.compatible = 1u;
+        o.error = "";
+        s.subView.push_back(o);
+    }
+    if (out != nullptr) *out = s.subView.data();
+    return s.subView.size();
+}
+
+void EditorLibrary::SubassemblyDelete(const std::string& path) {
+    std::error_code ec;
+    const fs::path file(path);
+    if (!IsCraft(file.extension().string()) || !fs::equivalent(file.parent_path(), SubassemblyFolder(), ec) || !fs::remove(file, ec))
+        throw std::invalid_argument("no such subassembly: " + path);
 }
 
 }  // namespace ksp::host

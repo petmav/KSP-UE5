@@ -51,7 +51,7 @@ Part& EditorActionGroups::InShip(Part& p) const {
 std::vector<Part*> EditorActionGroups::SelectedParts() const {
     std::vector<Part*> list;
     for (Part* p : selected_)
-        if (!editor_.IsDestroyed(p)) list.push_back(p);
+        if (editor_.ship != nullptr && editor_.ship->Contains(p)) list.push_back(p);
     return list;
 }
 

@@ -196,6 +196,7 @@ public:
     Part* SpawnPart(const AvailablePart& partInfo);
     void SetIconAsPart(Part* part);                         // :2946
     void SpawnConstruct(ShipConstruct* construct);          // :2996 (ArgumentNullException for null)
+    void SpawnTemplate(const ConfigNode& node);             // :2985 (a subassembly; the construct is kept like a merged craft's)
     Part* DuplicatePart(Part* p);                           // :3028
     static void DeletePart(Part* part);                     // :3049
     void deletePart(Part* part, bool symmetry = false, bool printConfirmation = false);   // :3064
