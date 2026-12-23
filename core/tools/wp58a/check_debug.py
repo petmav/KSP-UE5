@@ -18,7 +18,7 @@ import sys
 
 MU = {"Kerbin": 3.5316e12, "Mun": 6.5138398e10}  # the bodies' gravitational parameters (m^3/s^2)
 # below the body's inverse rotation altitude the world axes turn with the body (rad/s; Kerbin's orbit here is above its 100 km, Mun's below)
-FRAME_RATE = {"Kerbin": 0.0, "Mun": 2 * math.pi / 138984.376574476}
+FRAME_RATE = {"Kerbin": 0.0, "Mun": math.sqrt(MU["Kerbin"] / 12.0e6**3)}  # the Mun is tidally locked: its orbit (12,000 km) gives the rate
 KERBIN_RADIUS = 600000.0
 fails = []
 
