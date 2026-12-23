@@ -11230,8 +11230,7 @@ The records are exact strings and counts; no floating-point table. The flight us
 - A part taken from the editor's list and swapped into a slot is dropped when the swap is undone (it never was in an inventory).
 - The overlap test does not apply Unity's layer collision matrix.
 
-Kept as KSP has it, though it loses parts: putting a ground part down from a stack clears the whole slot (`ClearPartAtSlot` removes the stored
-entry), so the rest of the stack is gone. Worth a decision.
+Putting a ground part down from a stack, which KSP answers by clearing the slot, was changed afterwards: see "WP-33c: the rest of a stack stays".
 
 ### Not done
 
@@ -11357,3 +11356,34 @@ spacewalk beyond `capi.eva*`, Unreal (on hold).
 
 No golden, tolerance, expected hash or data file was changed or added. The AddressSanitizer runs above are from before the merge of int13 and before the quicksave
 part; they were not repeated.
+
+## WP-33c: the rest of a stack stays (core)
+
+The user allows behaviour of our own where KSP's makes no sense for a player. No new C ABI.
+
+### Deviations from KSP
+
+- **Placing from a stack** takes one part. KSP clears the slot (`ModuleInventoryPart.cs:1313`) and the rest of the stack is lost. The last one clears it as before.
+- **The slot emptied or swapped while the ghost is out**: the placement ends and nothing is put down. KSP reads a missing entry (`ModuleInventoryPart.cs:1310`).
+- **"Retrieve" with no free slot** does nothing. KSP hides the button then, but if the last slot is taken between that and the press it retracts and removes
+  the part although storing it failed (`ModuleGroundPart.cs:74-78`).
+- **Picked up while settling**: a part weighs 4 t (20 t in low gravity) until it has settled (`ModuleCargoPart.cs:202-238`), a few seconds after it is put down and
+  again after a load. Picked up in that time KSP stores it at that weight, and the kerbal cannot carry another. It is stored at its own mass.
+
+Looked at and left: `RemoveNPartsFromInventory` over several stacks, `STOREDPART` quantities in saves and in a kerbal's inventory, and vessel recovery lose nothing.
+`HasCapacity` adds the kerbal's own mass to the load and not the new part's (`ModuleInventoryPart.cs:1584`), and "Retrieve" never fills a stack already begun;
+neither loses a part.
+
+### Gates
+
+| Gate | What | Result |
+|---|---|---|
+| `capi.inventory_full`, run `stack` | two lamps in one slot: placed one after the other, both retrieved, quicksave and quickload after each step; exact slots, amounts and vessel counts | 126 records in 4 runs, 0 differences |
+| red before | the two source files without these changes | the stack run differs from the first placement on (the slot is empty) |
+| unit case "WP-53 ModuleGroundPart ... retrieve into the EVA kerbal's inventory" | retrieval with the last slot taken | passes; without the change 3 of 44 assertions fail |
+
+Fresh build with `origin/main` (630088bd) merged in: ctest 133 of 133; unit binary 1266 of 1266 cases in random orders 11 and 27; `pr_review` 0 failing checks. State
+hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81, `capi.kerbalx_orbit` 1d5bfde53474dab6.
+
+The retrieval guard is shown by the unit case only: with a kerbal's two slots and its mass limit, the hosted flight cannot fill the last slot with the lamp still within
+the limit. `core/tools/mucollider/mu_colliders_reference.py` and `core/tools/wp17/mu_transforms.py` load without numpy (GitHub's Windows machines have none).

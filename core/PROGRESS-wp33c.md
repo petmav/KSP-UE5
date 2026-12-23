@@ -7,3 +7,4 @@
 - [x] 5. Hosted repair test: `capi.inventory_full`, 68 records, 0 differences.
 - [x] Ladder case red without the fix; new flights and unit cases 20 of 20.
 - [x] combo.sh (ctest 128/128, rs 11 and 27, pr_review), hashes unmoved. Push and PR.
+- [x] Follow-up: one part leaves a stack, retrieval guard, settling mass; red before, final gate, new PR.
