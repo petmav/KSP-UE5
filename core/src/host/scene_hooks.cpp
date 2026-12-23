@@ -74,10 +74,10 @@ void InstallCareerHooks() {
         events::GameEvents::OnTriggeredDataTransmission.Fire(&data, v, aborted);
     };
     // CelestialBodyScience.cs:32, :62: the "science from <body>" milestones and their rewards
-    CelestialBodyScience::subjectIsFromBody = [](ScienceSubject* s, CelestialBody* b) { return s != nullptr && b != nullptr && s->IsFromBody(*b); };
-    CelestialBodyScience::dataAmount = [](ScienceData* d) { return d->dataAmount; };
+    KSPAchievements::CelestialBodyScience::subjectIsFromBody = [](ScienceSubject* s, CelestialBody* b) { return s != nullptr && b != nullptr && s->IsFromBody(*b); };
+    KSPAchievements::CelestialBodyScience::dataAmount = [](ScienceData* d) { return d->dataAmount; };
     // PointOfInterest.cs:120, ProgressNode.cs:263: finding an anomaly gives a technology
-    PointOfInterest::pqsCitySeed = [](const std::string& name, const std::string& body) { return PQSCity::GetPQSCitySeed(name, body); };
+    KSPAchievements::PointOfInterest::pqsCitySeed = [](const std::string& name, const std::string& body) { return PQSCity::GetPQSCitySeed(name, body); };
     CareerEnvironment& c = CareerEnvironment::Current();
     c.rndNextUnavailableNodeCount = [] { return static_cast<int>(RDTechTree::GetNextUnavailableNodes().size()); };
     c.rndUnlockNextUnavailableNode = [](int index) {
@@ -109,9 +109,9 @@ void InstallCareerHooks() {
 
 void ClearCareerHooks() {
     TransmitterEnvironment::onTriggeredDataTransmission = nullptr;
-    CelestialBodyScience::subjectIsFromBody = nullptr;
-    CelestialBodyScience::dataAmount = nullptr;
-    PointOfInterest::pqsCitySeed = nullptr;
+    KSPAchievements::CelestialBodyScience::subjectIsFromBody = nullptr;
+    KSPAchievements::CelestialBodyScience::dataAmount = nullptr;
+    KSPAchievements::PointOfInterest::pqsCitySeed = nullptr;
     CareerEnvironment& c = CareerEnvironment::Current();
     c.rndNextUnavailableNodeCount = nullptr;
     c.rndUnlockNextUnavailableNode = nullptr;
