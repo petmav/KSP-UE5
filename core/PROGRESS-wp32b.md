@@ -8,7 +8,7 @@
 - [x] expected values: `tools/wp32b/reference.py`
 - [x] unit tests of the new physics calls and the data loader (`tests/test_eva_host.cpp`)
 - [x] extraction tool for the prefab values, with its test (run on the game once, by the main session, before schema 2)
-- [x] STATUS / README / progress.csv, checklist (90 tests: 89 passed, `capi.eva_real` skipped; both random orders; parity hash), PR
+- [x] STATUS / README / progress.csv, checklist (93 tests: 92 passed, `capi.eva_real` skipped; both random orders; parity hash), PR
 - [x] the hatch pick on real data: set-up (one folder for two purposes) and aim of the test; `tools/wp32b/eva_real.py` looks for the hatch
 - [x] the extracted kerbals (local only) leave, climb, walk, run, jump, swim, fly and board, with a stand-in pod: `capi.eva_real`, skipped without them
 - [x] a clip that starts late is a note; schema 2 of the extraction (raw wrap modes, layer matrix, ragdoll switching)
