@@ -9995,3 +9995,27 @@ Open points:
 - Contract generation and applicants are random per run, as in the game.
 
 Deviations from KSP: the space center scene keeps the game in memory instead of reloading `persistent.sfs` (SpaceCenterMain.cs:22); the host has no vessels there to save.
+
+## WP-UE-10d: heat glow and temperature highlight per part (branch `wpue10d`)
+
+The snapshot's `thermal_glow` and `highlight[4]` were "reserved: zero". They are now filled per part, with two appended fields
+(`temperature_color[4]`, `highlight_falloff`; `KSPCORE_ABI_VERSION` stays 2). The drawing side is in `ue5/STATUS.md`.
+
+- `ksp/parts/part_shading.hpp`: `PhysicsGlobals.GetBlackBodyRadiation` (the gradient of the game's prefab), the edge highlight of
+  `TemperatureGauge.GaugeUpdate`, and the highlighter's brightness limit of `Part.cs`. `ksp/host/part_shading_host.hpp` puts them
+  in the snapshot; `game_host.cpp` has one include and one call.
+- Gate: `core/testdata/wpue10d/part_colors.csv`, 57 heat rows and 28 edge rows written by `core/tools/wpue10d/ref_part_colors.py`
+  from the C# and `harness/golden/serialized/physicsglobals.serialized.json` (not from the port). Compared bit for bit: 0 ULP.
+  A second case heats one part of a craft on the pad and reads the colours back from the snapshot (it needs `GameData/Squad` and
+  returns early without it).
+- `_BurnColor` is never set anywhere in the decompiled C#, so nothing is served for it: it stays the material's value.
+- Not done: the mouse-over highlight (the host has no pointer state), `ModuleJettison`'s clearing of the colour on a jettisoned
+  shroud, and the outline post effect of `HighlightingSystem`. The new fields are not part of the snapshot hash. The gradient is
+  evaluated by the existing port of Unity's native `Gradient.Evaluate` (`pqs_mods_color.hpp`).
+- Gate numbers (Windows MSVC, core/build deleted first, built without debug files): 77 of 77 ctest on the second run; the unit
+  binary with `--order-by=rand -rs=11` and `-rs=27`: 1,237 cases / 1,765,118 assertions each, all pass; parity hash of
+  `capi.flight_slice_twin` unchanged (`2c4ae66445a41c81`). The first run, made while other work held the machine's memory, failed
+  `unit.random_order.27` and `.42` with `bad allocation` in unrelated cases, and `unit.shard.3` and `capi.vessel_switch` with a
+  segfault; all four passed when run again (the staged Kerbal X case of shard 3 also 4 of 4 alone).
+- After merging `origin/main` `15d0d4f4` (core/build deleted first): 82 of 82 ctest; `-rs=11` and `-rs=27`: 1,241 cases /
+  1,774,427 assertions each, all pass; parity hash unchanged.

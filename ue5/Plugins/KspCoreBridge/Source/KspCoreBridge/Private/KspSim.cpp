@@ -550,6 +550,9 @@ void FKspSim::RefreshViews()
 		Out.Flags = P.flags;
 		Out.Position = PositionToUe(P.position);
 		Out.Rotation = RotationToUe(P.rotation);
+		Out.TemperatureColor = FLinearColor(P.temperature_color[0], P.temperature_color[1], P.temperature_color[2], P.temperature_color[3]);
+		Out.RimColor = FLinearColor(P.highlight[0], P.highlight[1], P.highlight[2], P.highlight[3]);
+		Out.RimFalloff = P.highlight_falloff;
 	}
 	const kspcore_node_detail* Details = nullptr;
 	const size_t DetailCount = kspcore_node_details(Handle, &Details);
