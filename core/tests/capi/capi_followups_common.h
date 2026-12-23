@@ -38,6 +38,8 @@ static const char* save_folder;
 static struct seen_event {
     int32_t kind, a;
     char text[200];
+    int32_t b;
+    double duration; /* d[0] */
 } seen[MAX_EVENTS];
 static int n_seen;
 
@@ -49,6 +51,8 @@ static void collect(void) {
         if (e->kind == KSPCORE_EVENT_FLOATING_ORIGIN_REBASE) continue;
         seen[n_seen].kind = e->kind;
         seen[n_seen].a = e->a;
+        seen[n_seen].b = e->b;
+        seen[n_seen].duration = e->d[0];
         snprintf(seen[n_seen].text, sizeof seen[n_seen].text, "%s", e->text != NULL ? e->text : "");
         ++n_seen;
     }

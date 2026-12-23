@@ -617,6 +617,8 @@ void VesselDeltaV::SimulateLastStage(bool recalcVesselTotals) {
         ProcessActiveUpdateEngines(workingStage);
         ResetSimulationResources();
         for (size_t i = 0; i < _partInfo.size(); i++) _partInfo[i]->CalculateMassValues();
+        // the active stage alone is simulated again, from the parts' current resources (VesselDeltaV.cs:998, thisStageActive)
+        workingStage->SimulateDeltaV(ActiveMode() == Mode::Vessel, false, DeltaVGameSettings::DELTAV_ACTIVE_VESSEL_TIMESTEP, false, true);
         if (recalcVesselTotals) ReCalculateVesselTotals();
         ResetSimulationResources();
         currentStageActivated = true;

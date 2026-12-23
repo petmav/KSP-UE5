@@ -17,6 +17,9 @@ namespace ksp::EditorGizmos {
 struct GizmoHost {
     PartTransform* transform = nullptr;   // host
     PartTransform* parent = nullptr;      // host.parent (null: the transform is a root)
+    Part* part = nullptr;                 // set when `transform` is this part's own transform: the parts below it follow its moves
+    void set_position(const Vector3f& v) const;        // Transform.position = v
+    void set_rotation(const Quaternionf& q) const;     // Transform.rotation = q
     Vector3f localPosition() const;                    // Transform.localPosition
     void set_localPosition(const Vector3f& v) const;   // Transform.localPosition = v
 };

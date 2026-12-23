@@ -844,6 +844,10 @@ void PartLoader::CompileAll(const GameDatabase& db, const Options& options) {
         ap->name = n;
         ap->codeBuilt = true;
         ap->prefabCompiled = false;
+        // PartLoader.cs:171 copies them from the prefab's serialized `parts`; the values are those of the running game
+        // (harness/captures/out2/part_database.json, table parts: category "none", title ""), so no part list shows them
+        ap->category = static_cast<int32_t>(kEnum_PartCategories.Parse("none"));
+        ap->title = "";
         ap->partPrefab = std::make_unique<Part>();
         ap->partPrefab->gameObjectName = n;
         loadedParts.push_back(std::move(ap));

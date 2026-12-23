@@ -18,6 +18,7 @@ Source/KspShell/          the shell (DESIGN 1.2): UKspSimSubsystem (owns the sim
 |                           UKspSkyView / UKspSkyAssets (scaled bodies, skybox, Sun and atmosphere from GameAssets; cvar ksp.Sky)
 |                           UKspSceneryView (the space center from GameAssets/ksc; cvar ksp.Scenery)
 |                           UKspEffectsView (flames, smoke, sound: KspShuriken simulates, KspEffectsDraw builds the billboards; cvar ksp.Effects)
+|                           UKspScatterView (trees, grass and rocks as core places them, instanced; cvar ksp.Scatter, off as in KSP)
 |                           KspTexture::Create (every texture with mip levels that is made at run time goes through it)
 |                           UKspSceneDirector (main menu, loading screen, pause menu; answers core's scene loads; `fly.ps1 -Menu`)
 Source/KspFxRender/       the particles' render pass, with Shaders/KspFx.usf: display values, the game's blend functions (WP-UE-16e)
@@ -47,7 +48,7 @@ run from anywhere (scripts resolve paths themselves). Do not run more than one e
 | Run the rendered sky tests | `.\Scripts\test.ps1 -Filter KspUe5.Sky -Render` | about 1 min |
 | Run every rendered scene test in one process (textures, scenery, sky) | `.\Scripts\test.ps1 -Filter KspUe5.Textures+KspUe5.Scenery+KspUe5.Sky -Render` | about 2 min |
 | (Re)generate the master materials (after changing `KspCreateMaterialsCommandlet.cpp`) | `.\Scripts\create_materials.ps1` | 27 s |
-| Fly: sandbox flight in `-game` mode with KSP's keys (Z / X, Shift / Ctrl, T, Space, W A S D Q E); own meshes and textures, terrain, KSP's cameras (right drag, wheel, V, M map) | `.\Scripts\fly.ps1` (`-Craft`, `-Site`, `-Keys '<frame>:<key>,...'`, `-Shot <png> -ShotFrame <n>`, `-Menu`, `-Sound`) | 13 to 22 s for a 330-frame screenshot run |
+| Fly: sandbox flight in `-game` mode with KSP's keys (Z / X, Shift / Ctrl, T, Space, W A S D Q E); own meshes and textures, terrain, KSP's cameras (right drag, wheel, V, M map) | `.\Scripts\fly.ps1` (`-Craft`, `-Site`, `-Keys '<frame>:<key>,...'`, `-Shot <png> -ShotFrame <n>`, `-Menu`, `-Scatter 0.5`, `-Sound`) | 13 to 22 s for a 330-frame screenshot run |
 | Run the full scale spike | `.\Scripts\spike.ps1 -Tag full2` | 3.5 min |
 | Quick spike smoke run | `.\Scripts\spike.ps1 -Tag smoke -Quick -Variants None,UE10k -Stress 0` | 46 s |
 | Spike CSVs to Markdown tables | `python -I spike\analyze.py full2` | 1 s |

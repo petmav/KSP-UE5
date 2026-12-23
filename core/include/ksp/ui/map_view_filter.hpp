@@ -27,6 +27,8 @@ int SetFilter(int filter, bool serenity);
 int SoloFilter(int current, int button, bool serenity);
 // :388 checkAgainstFilter. `vesselType` is VesselType; `knowsAppearance` = DiscoveryInfo.HaveKnowledgeAbout(Appearance)
 bool CheckAgainstFilter(int filter, int vesselType, bool knowsAppearance, bool isActiveVessel, bool isTargetVessel);
+// :194-263 UpdateFilterButtons' count of one button over FlightGlobals.Vessels (the Site button counts MapView's site nodes: none here)
+int CountForFilter(int filterBit, bool serenity);
 // the live vessel against the game's filter
 bool CheckVesselAgainstFilter(const Vessel& v);
 

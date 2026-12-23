@@ -21,7 +21,7 @@
 
 namespace
 {
-	TSharedPtr<FJsonObject> ReadSceneryJson(const FString& File)
+	TSharedPtr<FJsonObject> ReadJson(const FString& File)
 	{
 		FString Text;
 		TSharedPtr<FJsonObject> Out;
@@ -32,7 +32,7 @@ namespace
 		return Out;
 	}
 
-	TArray<double> SceneryNumbers(const FJsonObject& Object, const TCHAR* Field)
+	TArray<double> Numbers(const FJsonObject& Object, const TCHAR* Field)
 	{
 		TArray<double> Out;
 		for (const TSharedPtr<FJsonValue>& Value : Object.GetArrayField(Field))
@@ -48,7 +48,7 @@ namespace
 	}
 
 	/** KSP renders in gamma space: a material colour multiplies the stored texture values. */
-	FLinearColor SceneryLinear(const FLinearColor& C)
+	FLinearColor GammaToLinear(const FLinearColor& C)
 	{
 		return FLinearColor(FMath::Pow(FMath::Max(C.R, 0.0f), 2.2f), FMath::Pow(FMath::Max(C.G, 0.0f), 2.2f), FMath::Pow(FMath::Max(C.B, 0.0f), 2.2f), C.A);
 	}
@@ -105,9 +105,9 @@ bool UKspSceneryView::Init(UWorld* InWorld, const FString& AssetRoot, const FStr
 		UE_LOG(LogKspShell, Warning, TEXT("scenery: no extracted assets (ue5/GameAssets): the space center is not drawn"));
 		return false;
 	}
-	const TSharedPtr<FJsonObject> Render = ReadSceneryJson(FPaths::Combine(AssetRoot, TEXT("ksc"), TEXT("Kerbin_KSC.json")));
-	const TSharedPtr<FJsonObject> Colliders = ReadSceneryJson(FPaths::Combine(RepoRoot, TEXT("core"), TEXT("data"), TEXT("scenery"), TEXT("scenery_colliders.json")));
-	const TSharedPtr<FJsonObject> Prefab = ReadSceneryJson(FPaths::Combine(RepoRoot, TEXT("core"), TEXT("data"), TEXT("terrain"), TEXT("pqs_prefab.json")));
+	const TSharedPtr<FJsonObject> Render = ReadJson(FPaths::Combine(AssetRoot, TEXT("ksc"), TEXT("Kerbin_KSC.json")));
+	const TSharedPtr<FJsonObject> Colliders = ReadJson(FPaths::Combine(RepoRoot, TEXT("core"), TEXT("data"), TEXT("scenery"), TEXT("scenery_colliders.json")));
+	const TSharedPtr<FJsonObject> Prefab = ReadJson(FPaths::Combine(RepoRoot, TEXT("core"), TEXT("data"), TEXT("terrain"), TEXT("pqs_prefab.json")));
 	if (!Render || !Colliders || !Prefab)
 	{
 		UE_LOG(LogKspShell, Warning, TEXT("scenery: %s is missing or unreadable: the space center is not drawn"),
@@ -171,7 +171,7 @@ bool UKspSceneryView::Init(UWorld* InWorld, const FString& AssetRoot, const FStr
 
 	const TArray<TSharedPtr<FJsonValue>>& Tree = CityDoc->GetArrayField(TEXT("objects"));
 	TSet<int32> Switched, Replacements;
-	for (double Child : SceneryNumbers(*CityDoc, TEXT("children")))
+	for (double Child : Numbers(*CityDoc, TEXT("children")))
 	{
 		Switched.Add(int32(Child));
 	}
@@ -211,7 +211,7 @@ bool UKspSceneryView::Init(UWorld* InWorld, const FString& AssetRoot, const FStr
 		Object.bActive = bActive && !Replacements.Contains(I) && (Object.Parent < 0 || Objects[Object.Parent].bActive);
 		if (I > 0)   // object 0 is the city frame itself
 		{
-			const TArray<double> P = SceneryNumbers(Drawn_, TEXT("position")), R = SceneryNumbers(Drawn_, TEXT("rotation")), S = SceneryNumbers(Drawn_, TEXT("scale"));
+			const TArray<double> P = Numbers(Drawn_, TEXT("position")), R = Numbers(Drawn_, TEXT("rotation")), S = Numbers(Drawn_, TEXT("scale"));
 			Object.Local = FTransform(FKspAxis::RotationToUe(FQuat(R[0], R[1], R[2], R[3])), FKspAxis::PositionToUe(FVector(P[0], P[1], P[2])),
 				FVector(S[2], S[0], S[1]));
 		}
@@ -255,7 +255,7 @@ UStaticMesh* UKspSceneryView::Mesh(const FString& File)
 		return nullptr;
 	};
 	const FString Path = FPaths::Combine(Root, File);
-	const TSharedPtr<FJsonObject> Info = ReadSceneryJson(Path);
+	const TSharedPtr<FJsonObject> Info = ReadJson(Path);
 	TArray<uint8> Data;
 	if (!Info || !FFileHelper::LoadFileToArray(Data, *FPaths::Combine(FPaths::GetPath(Path), Info->GetStringField(TEXT("binary")))))
 	{
@@ -368,7 +368,7 @@ UMaterialInterface* UKspSceneryView::Material(const FString& File)
 		return *Found;
 	}
 	TObjectPtr<UMaterialInterface>& Slot = Materials.Add(File, nullptr);
-	const TSharedPtr<FJsonObject> Info = File.IsEmpty() ? nullptr : ReadSceneryJson(FPaths::Combine(Root, File));
+	const TSharedPtr<FJsonObject> Info = File.IsEmpty() ? nullptr : ReadJson(FPaths::Combine(Root, File));
 	if (!Info)
 	{
 		UE_LOG(LogKspShell, Warning, TEXT("scenery: material '%s' is missing"), *File);
@@ -427,7 +427,7 @@ UMaterialInterface* UKspSceneryView::Material(const FString& File)
 		{
 			return St;
 		}
-		const TArray<double> Scale = SceneryNumbers(**Entry, TEXT("scale")), Offset = SceneryNumbers(**Entry, TEXT("offset"));
+		const TArray<double> Scale = Numbers(**Entry, TEXT("scale")), Offset = Numbers(**Entry, TEXT("offset"));
 		St = FLinearColor(float(Scale[0]), float(Scale[1]), float(Offset[0]), float(Offset[1]));
 		FString TextureFile;
 		if ((*Entry)->TryGetStringField(TEXT("texture"), TextureFile))   // null: no texture in the game either
@@ -450,8 +450,8 @@ UMaterialInterface* UKspSceneryView::Material(const FString& File)
 		Texture(TEXT("_FarGrassTexture"), TEXT("FarGrass"), true);
 		Texture(TEXT("_BlendMaskTexture"), TEXT("BlendMask"), false);
 		Out->SetVectorParameterValue(TEXT("TarmacST"), Texture(TEXT("_TarmacTexture"), TEXT("Tarmac"), true));
-		Out->SetVectorParameterValue(TEXT("GrassColor"), SceneryLinear(Colour(TEXT("_GrassColor"), FLinearColor::White)));
-		Out->SetVectorParameterValue(TEXT("TarmacColor"), SceneryLinear(Colour(TEXT("_TarmacColor"), FLinearColor::White)));
+		Out->SetVectorParameterValue(TEXT("GrassColor"), GammaToLinear(Colour(TEXT("_GrassColor"), FLinearColor::White)));
+		Out->SetVectorParameterValue(TEXT("TarmacColor"), GammaToLinear(Colour(TEXT("_TarmacColor"), FLinearColor::White)));
 		Out->SetScalarParameterValue(TEXT("NearTiling"), Scalar(TEXT("_NearGrassTiling"), 0.3));
 		Out->SetScalarParameterValue(TEXT("FarTiling"), Scalar(TEXT("_FarGrassTiling"), 0.01));
 		Out->SetScalarParameterValue(TEXT("FarDistance"), Scalar(TEXT("_FarGrassBlendDistance"), 100.0) * float(FKspAxis::CmPerMetre));
@@ -467,8 +467,8 @@ UMaterialInterface* UKspSceneryView::Material(const FString& File)
 		const FLinearColor Tint = Colour(TEXT("_TintColor"), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f));
 		Color = FLinearColor(2.0f * Tint.R, 2.0f * Tint.G, 2.0f * Tint.B, 2.0f * Tint.A);
 	}
-	Out->SetVectorParameterValue(TEXT("Color"), SceneryLinear(Color));
-	Out->SetVectorParameterValue(TEXT("EmissiveColor"), SceneryLinear(Colour(TEXT("_EmissiveColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f))));
+	Out->SetVectorParameterValue(TEXT("Color"), GammaToLinear(Color));
+	Out->SetVectorParameterValue(TEXT("EmissiveColor"), GammaToLinear(Colour(TEXT("_EmissiveColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f))));
 	Out->SetScalarParameterValue(TEXT("SpecLevel"), Rule->bSpecular ? Colour(TEXT("_SpecColor"), FLinearColor::Gray).GetLuminance() : 0.0f);
 	Out->SetScalarParameterValue(TEXT("Shininess"), Scalar(TEXT("_Shininess"), 0.4));
 	Out->SetScalarParameterValue(TEXT("Cutoff"), Scalar(TEXT("_Cutoff"), 0.5));
