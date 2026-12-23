@@ -1072,7 +1072,7 @@ add_test(NAME capi.commnet_crew
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Ion-Powered Space Probe.craft"
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Viewmatic Survey Satellite.craft"
                  ${CMAKE_CURRENT_SOURCE_DIR}/data/wp39c_stations.cfg ${_commnet_crew_work}/samples.tsv crew
-                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Space Station Core.craft")
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Space Station Core.craft" ${KSP_EXTRACTION_ROOT})
 set_tests_properties(capi.commnet_crew PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
 # WP-39d: the hosted network with the game's ground stations (tools/wp39c/extract_commnet_homes.py, never committed), skipped without them

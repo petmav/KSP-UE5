@@ -316,22 +316,27 @@ static int crew(const char* probe, const char* station) {
     st = beside("two pilots");
     CHECK(st.connected == 1 && st.connected_home == 0 && st.control_level == 3);
 
-    fly_with_part("mk2LanderCabin.v2");
-    for (i = 0; i < snap()->part_count && n == 0; ++i)
-        if (snap()->parts[i].vessel_id == active()->id) {
-            pod = snap()->parts[i].id;
-            n = kspcore_eva_crew(sim, pod, members, 8);
-        }
-    CHECK(n == 2);
-    for (i = 0; i < n; ++i)
-        if (strcmp(members[i].name, "Jebediah Kerman") == 0) seat = (int)i;
-    CHECK(seat >= 0);
-    CHECK(kspcore_eva_start(sim, pod, seat, KSPCORE_EVA_ANY_HATCH) != 0);
-    frames(60);
-    fly_with_part("probeCoreOcto.v2");
-    mun_orbit(behind);
-    st = beside("one pilot gone outside");
-    CHECK(st.connected == 0 && st.control_level == 1);
+    /* going outside needs the kerbals' prefab data (core/tools/wp32b/extract_eva_kerbals.py, never committed): not on CI */
+    if (extraction_root == NULL) {
+        printf("control point, a pilot going outside: skipped, no kerbal data\n");
+    } else {
+        fly_with_part("mk2LanderCabin.v2");
+        for (i = 0; i < snap()->part_count && n == 0; ++i)
+            if (snap()->parts[i].vessel_id == active()->id) {
+                pod = snap()->parts[i].id;
+                n = kspcore_eva_crew(sim, pod, members, 8);
+            }
+        CHECK(n == 2);
+        for (i = 0; i < n; ++i)
+            if (strcmp(members[i].name, "Jebediah Kerman") == 0) seat = (int)i;
+        CHECK(seat >= 0);
+        CHECK(kspcore_eva_start(sim, pod, seat, KSPCORE_EVA_ANY_HATCH) != 0);
+        frames(60);
+        fly_with_part("probeCoreOcto.v2");
+        mun_orbit(behind);
+        st = beside("one pilot gone outside");
+        CHECK(st.connected == 0 && st.control_level == 1);
+    }
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
@@ -356,6 +361,16 @@ int main(int argc, char** argv) {
     stations = read_file(argv[7]);
     samples = fopen(argv[8], "w");
     CHECK(samples != NULL);
+    if (argc > 11 && strcmp(argv[9], "crew") == 0) { /* argument 11: the extraction root, used when the kerbals are in it */
+        static char path[1024];
+        FILE* f;
+        snprintf(path, sizeof path, "%s/eva/kerbals.json", argv[11]);
+        f = fopen(path, "rb");
+        if (f != NULL) {
+            fclose(f);
+            extraction_root = argv[11];
+        }
+    }
     start_game(argc, argv, "commnet_off"); /* before any station: a new game has CommNet off */
 
     /* ---- off: what the game did before ---------------------------------------------------------------------------------------- */
