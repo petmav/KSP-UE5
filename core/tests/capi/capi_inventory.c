@@ -264,6 +264,15 @@ static void until(const char* state, int key, uint32_t kerbal, int limit) {
     CHECK(strcmp(eva.fsm_state, state) == 0);
 }
 
+static float pod_distance(void) {
+    kspcore_inventory_container c[16];
+    const uint32_t n = containers(c, 16);
+    uint32_t i;
+    for (i = 0; i < n; ++i)
+        if (strcmp(c[i].part_name, pod_name) == 0 && c[i].kerbal[0] == '\0') return c[i].distance;
+    return -1.0f;
+}
+
 static int vessel_count(void) { return (int)snap()->vessel_count; }
 
 static void ground(char name[4][64]) {
@@ -280,13 +289,44 @@ static void ground(char name[4][64]) {
     until("Ladder (End Reached)", KEY_S, kerbal, 3000); /* down the pod's ladder, then let go (as capi_eva does) */
     tap(32);
     until("Idle (Grounded)", 0, kerbal, 600);
-    for (i = 0; i < 400; ++i) { /* away from the rocket, which the lamp's downward ray would hit */
-        int32_t key = KEY_S;
-        frame_keys(&key, 1);
+    printf("down: %.3f m from the pod, %s\n", pod_distance(), eva.fsm_state);
+    /* away from the rocket, which the lamp's downward ray would hit: walk on until the ghost has ground under it */
+    {
+        static const int32_t ways[8] = {119, 119, 119, 119, 119, 119, 119, 119}; /* W: farther each try */
+        int w, f, ok = 0;
+        for (w = 0; w < 8 && !ok; ++w) {
+            kspcore_inventory_slot ks[4];
+            kspcore_inventory_placement q;
+            int lamp_slot = -1;
+            size_t n, k;
+            uint32_t self;
+            for (f = 0; f < 300; ++f) {
+                int32_t key = ways[w];
+                frame_keys(&key, 1);
+            }
+            look(kerbal);
+            until("Idle (Grounded)", 0, kerbal, 600);
+            frames(50);
+            self = kerbal_container("");
+            n = kspcore_inventory_slots(sim, self, "", ks, 4);
+            for (k = 0; k < n && k < 4; ++k)
+                if (ks[k].deployable == 1) lamp_slot = (int)k;
+            CHECK(lamp_slot >= 0);
+            CHECK(kspcore_inventory_place(sim, self, lamp_slot) == 1);
+            memset(&q, 0, sizeof q);
+            q.struct_size = sizeof q;
+            for (f = 0; f < 100; ++f) {
+                frames(1);
+                if (kspcore_inventory_get_placement(sim, &q) == 1 && q.ready) break;
+            }
+            ok = q.ready && q.ok;
+            printf("way %d: %.3f m from the pod, ground %u, within the cap %u\n", w, pod_distance(), q.on_terrain, q.inside_cap);
+            CHECK(kspcore_inventory_place_cancel(sim) == 1);
+            frames(100);
+        }
+        CHECK(ok);
     }
     look(kerbal);
-    until("Idle (Grounded)", 0, kerbal, 600);
-    frames(100);
     part = kerbal_container("");
     CHECK(part != 0);
     dump("grounded");

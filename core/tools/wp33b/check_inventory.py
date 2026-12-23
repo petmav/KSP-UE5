@@ -108,6 +108,22 @@ NOT_PLACEABLE = 13
 KERBAL, IN_REACH = 1, 2
 
 
+class Slots(list):
+    """The slots, remembering the order the parts went in: ModuleInventoryPart.storedParts is a DictionaryValueList, and
+    UpdateCapacityValues adds up in its order, in float32."""
+
+    def __init__(self, n):
+        super().__init__([None] * n)
+        self.order = []
+
+    def __setitem__(self, i, value):
+        super().__setitem__(i, value)
+        if i in self.order:
+            self.order.remove(i)
+        if value is not None:
+            self.order.append(i)
+
+
 class Inventory:
     def __init__(self, game, part, kerbal):
         self.game, self.part, self.kerbal = game, part, kerbal
@@ -115,7 +131,7 @@ class Inventory:
         self.n = int(value(m, "InventorySlots"))
         self.volume_limit = f32(float(value(m, "packedVolumeLimit", "0")))
         self.mass_limit = f32(float(value(m, "massLimit", "0")))
-        self.slot = [None] * self.n  # [name, quantity]
+        self.slot = Slots(self.n)  # [name, quantity]
         defaults = nodes(m, "DEFAULTPARTS")
         if kerbal and defaults:
             for i, (_, name) in enumerate(v for v in defaults[0][0] if v[0] == "name"):
@@ -123,7 +139,8 @@ class Inventory:
 
     def occupied(self):
         volume = mass = 0.0
-        for s in self.slot:
+        for i in self.slot.order:
+            s = self.slot[i]
             if s:
                 m, v = self.game.cargo(s[0])[:2]
                 volume = f32(volume + v * s[1])
