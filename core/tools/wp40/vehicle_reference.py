@@ -414,13 +414,16 @@ def main():
             if ma.get("name") == "ModulePartVariants":
                 exp = names[chosen] if i in [tank] + stock.sym[tank] else ma.get("selectedVariant")
                 check(mb.get("selectedVariant") == exp, f"{stock.ids[i]} selectedVariant {mb.get('selectedVariant')} != {exp}", "variants")
-    opts = {r[0]: r for r in dump.of("option")}
-    pod, chute = vix[int(dump.ids("pod")[0])], vix[int(dump.ids("chute")[0])]
-    for tag, i, mod, field in (("pod", pod, "ModuleReactionWheel", "actuatorModeCycle"), ("chute", chute, "ModuleParachute", "automateSafeDeploy")):
-        r = opts[tag]
-        check(r[3] == field and r[4] == "0" and r[5] == "3", f"{tag}: {r}", "options")
-        a = next(m for m in vc.modules(i) if m.get("name") == mod)
-        check(a.get(field) == "1", f"saved {tag} {field} = {a.get(field)}", "options")
+    pod = vix[int(dump.ids("pod")[0])]
+    r = dump.of("option")
+    # ModuleReactionWheel.cs:37 [UI_Cycle(stateNames = 3 tags)]: the states' names come from the mirror's dictionary
+    loc = parse_cfg(mirror / "GameData" / "Squad" / "Localization" / "dictionary.cfg")
+    words = dict(loc.sub("Localization")[0].sub("en-us")[0].values)
+    check(len(r) == 1 and r[0][3] == "actuatorModeCycle" and r[0][4] == "0" and r[0][5] == "3", f"pod: {r}", "options")
+    check(r[0][6] == words["#autoLOC_6001075"], f"first state {r[0][6]!r}", "options")
+    wheel = next(m for m in vc.modules(pod) if m.get("name") == "ModuleReactionWheel")
+    check(wheel.get("actuatorModeCycle") == "1", f"saved actuatorModeCycle = {wheel.get('actuatorModeCycle')}", "options")
+    check(dump.of("options", "chute")[0][0] == "0", "ModuleParachute.cs:125 advancedTweakable: hidden by default", "options")
 
     # ---- subassemblies (SubassemblyDropZone.cs)
     check(dump.of("subassemblies", "none")[0][0] == "0", "none at first", "subassemblies")

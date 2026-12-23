@@ -315,15 +315,16 @@ static void variants_and_switches(void) {
     dump_ship("variant");
     CHECK(kspcore_editor_part_variants(sim, pod, &list) == 0);
 
-    for (i = 0; i < 2; ++i) {
-        const uint32_t id = i == 0 ? pod : chute;
-        size_t k, m = kspcore_editor_part_options(sim, id, &opts);
+    {
+        size_t k, m = kspcore_editor_part_options(sim, pod, &opts);
         for (k = 0; k < m; ++k)
-            fprintf(out, "option\t%s\t%u\t%d\t%s\t%d\t%u\t%s\n", i == 0 ? "pod" : "chute", id, opts[k].module_index, opts[k].name, opts[k].index, opts[k].count,
-                    opts[k].label);
-        CHECK(m >= 1);
-        cmd(KSPCORE_CMD_EDITOR_PART_OPTION, (int)id, opts[0].module_index, 1, 0, opts[0].name);
-        CHECK(kspcore_editor_part_options(sim, id, &opts) == m && opts[0].index == 1);
+            fprintf(out, "option\tpod\t%u\t%d\t%s\t%d\t%u\t%.*s\n", pod, opts[k].module_index, opts[k].name, opts[k].index, opts[k].count,
+                    (int)strcspn(opts[k].options, "\n"), opts[k].options);
+        CHECK(m == 1);
+        cmd(KSPCORE_CMD_EDITOR_PART_OPTION, (int)pod, opts[0].module_index, 1, 0, opts[0].name);
+        CHECK(kspcore_editor_part_options(sim, pod, &opts) == m && opts[0].index == 1);
+        /* ModuleParachute.automateSafeDeploy is an advanced tweakable: not offered without that setting */
+        fprintf(out, "options\tchute\t%u\n", (unsigned)kspcore_editor_part_options(sim, chute, &opts));
     }
     save_as("Gate Variant");
 }
