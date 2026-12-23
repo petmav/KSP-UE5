@@ -233,4 +233,14 @@ TEST_CASE("WP-29b derived: torque adjusters chain in order (Motor, Brakes); Modu
     CHECK_FALSE(da->AsConstruction()->CanBeDetached());
     da->Set<bool>("isDamaged", false);
     CHECK(da->AsConstruction()->CanBeRotated());
+    // WP-FIX-16: ModuleWheelDamage.cs:139 with a mass per kit of 0 (a player's settings.cfg): (int)infinity is int.MinValue in C#, so one kit
+    const float perKit = GameSettings::PART_REPAIR_MASS_PER_KIT;
+    const int maxKits = GameSettings::PART_REPAIR_MAX_KIT_AMOUNT;
+    GameSettings::PART_REPAIR_MASS_PER_KIT = 0.0f;
+    GameSettings::PART_REPAIR_MAX_KIT_AMOUNT = 4;
+    da->repairKitsNecessary = 0;
+    da->OnStart(StartState::None);
+    CHECK(da->repairKitsNecessary == 1);
+    GameSettings::PART_REPAIR_MASS_PER_KIT = perKit;
+    GameSettings::PART_REPAIR_MAX_KIT_AMOUNT = maxKits;
 }
