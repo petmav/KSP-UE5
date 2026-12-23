@@ -32,7 +32,7 @@ Branch `wpfix16`, worktree `D:/Projects/wt-wpfix16`, base int12 (`66d1f2e0`).
 ## 09:45 (2026-12-24)
 
 - Merged tree with int14 (main, WP-33b, #131, #133) built again, 24 min. `capi.lifetime` with three rounds: 0 reports. Unit binary and the other tests (65):
-  63 of 64 finished tests pass; one report (a kerbal test frees its colliders before the kerbal, seen only with #131: the fixture forgets them now); one failure: my
+  64 of 65 pass (1,358 s); one report (a kerbal test frees its colliders before the kerbal, seen only with #131: the fixture forgets them now); one failure: my
   new lab test had a wrong expectation (it had never run), ModuleScienceLab.cs:322 leaves 90 of 100 units for the next cleaning.
 - With both corrected: 18 `capi.*` tests pass, one skipped (`career_real`), 0 reports. Leak pass over 7 tests: only `capi_eva.c` itself does not free its config node
   handles (12.7 MB); the core leaks nothing.
