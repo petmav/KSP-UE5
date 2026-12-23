@@ -57,8 +57,8 @@ public:
 struct ContractsEnvironment {
     // Planetarium.fetch.time (Contract.GameTime). Unset: Planetarium::fetch ? time : 0.
     std::function<double()> gameTime;
-    // Guid.NewGuid() (Contract.Generate, ContractSystem; Contract guid is part of SuperSeed). Unset: a process-wide counter based guid
-    // (deterministic, unique per call); tests install their own.
+    // Guid.NewGuid() (Contract.Generate, ContractSystem; Contract guid is part of SuperSeed). Unset: a random version 4
+    // guid; tests that need fixed ones install their own.
     std::function<Guid()> newGuid;
     // KSPUtil.SystemDateTime.DateTimeNow().Ticks (SetupSeed(-1), RefreshContracts). Unset: steady clock based.
     std::function<int64_t()> nowTicks;
@@ -98,9 +98,6 @@ struct ContractsEnvironment {
     Guid NewGuid();
     int64_t NowTicks() const;
     int32_t NewRandomSeed() const;
-
-private:
-    uint64_t guidCounter_ = 0;
 };
 
 }  // namespace Contracts

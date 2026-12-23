@@ -2,6 +2,7 @@
 #include "ksp/contracts/contract_environment.hpp"
 
 #include <chrono>
+#include <random>
 
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/core/exceptions.hpp"
@@ -118,10 +119,15 @@ double ContractsEnvironment::GameTime() const {
 
 Guid ContractsEnvironment::NewGuid() {
     if (newGuid) return newGuid();
+    // Guid.NewGuid(), version 4. Contracts are saved: a counter would give the ones made after a load the guids of saved ones.
+    static std::random_device random;
     Guid g;
-    uint64_t v = ++guidCounter_;
-    for (int i = 0; i < 8; ++i) g.bytes[i] = static_cast<uint8_t>(v >> (8 * i));
-    g.bytes[15] = 0x4B;
+    for (int i = 0; i < 4; ++i) {
+        const uint32_t r = random();
+        for (int k = 0; k < 4; ++k) g.bytes[i * 4 + k] = static_cast<uint8_t>(r >> (8 * k));
+    }
+    g.bytes[7] = static_cast<uint8_t>((g.bytes[7] & 0x0F) | 0x40);
+    g.bytes[8] = static_cast<uint8_t>((g.bytes[8] & 0x3F) | 0x80);
     return g;
 }
 
