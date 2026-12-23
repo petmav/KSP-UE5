@@ -41,6 +41,10 @@ namespace
 		/** Emitter key -> seconds since it last emitted. */
 		TMap<uint64, double> Quiet;
 		TSet<uint32> PartsLast;
+		/** Emitter -> flight frame -> where it was over the ground, UE cm. */
+		TMap<uint64, TMap<int32, FVector>> Paths;
+		int64 StayChecks = 0;
+		double FarthestFlown = 0.0;
 
 		explicit FEffectFlight(FAutomationTestBase& InT) : T(InT) {}
 
@@ -75,6 +79,7 @@ namespace
 					Model->MinEmission = 100;
 					Model->MaxEmission = 120;
 					Model->LocalVelocity = FVector(0.0, 0.0, 10.0);
+					Model->bUseWorldSpace = true;
 					View.StandInModel = Model;
 					const TSharedRef<FKspClip> Clip = MakeShared<FKspClip>();   // synthetic: 0.25 s of silence
 					Clip->SampleRate = 22050;
@@ -122,6 +127,32 @@ namespace
 			if (++Errors <= 10)
 			{
 				T.AddError(FString::Printf(TEXT("frame %d: %s"), Frame, *What));
+			}
+		}
+
+		/**
+		 * A world space particle does not fly on with the craft. It keeps its place over the ground, less a lag that the game adds at random and
+		 * that is at most the craft's own motion (EffectBehaviour.cs:113): one to two times the flown distance behind the emitter.
+		 */
+		void CheckStays(const FKspPlume& Plume, TMap<int32, FVector>& Path)
+		{
+			const FVector Here = Plume.Emitter.GetLocation() + Plume.Origin;
+			Path.Add(Frame, Here);
+			for (const FKspParticle& P : Plume.Particles)
+			{
+				const FVector* Birth = Path.Find(Frame - FMath::RoundToInt32(P.Age / 0.02f));
+				const double Flown = Birth ? FVector::Dist(Here, *Birth) : 0.0;
+				if (Flown < 100.0)
+				{
+					continue;
+				}
+				++StayChecks;
+				FarthestFlown = FMath::Max(FarthestFlown, Flown / FKspAxis::CmPerMetre);
+				const double Behind = FVector::DotProduct(Here - P.Position, Here - *Birth) / Flown, Own = P.Velocity.Size() * P.Age + 1.0;
+				if (Behind < Flown - Own || Behind > 2.0 * Flown + Own)
+				{
+					Fail(FString::Printf(TEXT("part %u: a particle of age %.2f s is %.1f m behind its emitter, which has flown %.1f m"), Plume.State.PartId, P.Age, Behind / 100.0, Flown / 100.0));
+				}
 			}
 		}
 
@@ -173,6 +204,10 @@ namespace
 					Fail(FString::Printf(TEXT("plume %u of part %u differs from core"), E.Id, E.PartId));
 				}
 				MostParticles = FMath::Max(MostParticles, Plume->Particles.Num());
+				if (Plume->Model && Plume->Model->bUseWorldSpace)
+				{
+					CheckStays(*Plume, Paths.FindOrAdd(Key));
+				}
 				if (Plume->bEmitting)
 				{
 					++Emitting;
@@ -284,6 +319,8 @@ bool FKspEffectsFlightTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("%lld emitter and %lld voice comparisons (%lld emitting, %lld playing, %lld with a component), most particles %d, %d plumes ended, %d parts left, %lld play events, %lld mismatches"),
 		Flight.Emitters, Flight.Voices, Flight.Emitting, Flight.Playing, Flight.Components, Flight.MostParticles, Flight.EndedAfterEmitting, Flight.PartsGone,
 		Flight.OneShotEvents, Flight.Errors));
+	AddInfo(FString::Printf(TEXT("%lld particles checked against their birthplace, the emitter up to %.0f m on"), Flight.StayChecks, Flight.FarthestFlown));
+	TestTrue(TEXT("trails were left behind"), Flight.StayChecks > 10000 && Flight.FarthestFlown > 20.0);
 	TestEqual(TEXT("mismatches between components and core"), Flight.Errors, int64(0));
 	TestTrue(TEXT("plumes emitted particles"), Flight.Emitting > 0 && Flight.MostParticles > 0);
 	TestTrue(TEXT("sounds played through components"), Flight.Playing > 0 && Flight.Components > 0);
