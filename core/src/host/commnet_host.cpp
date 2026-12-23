@@ -136,7 +136,7 @@ struct CommNetHost::Impl {
     // the engine's transforms: where the stations' nodes are in the world now
     void Place() {
         for (const std::unique_ptr<Home>& h : homes)
-            h->transform.position = Vector3f(h->body->position + h->body->rotation * h->local);
+            h->transform.position = (h->body->position + h->body->rotation * h->local).ToVector3f();
     }
 
     void StartNetwork(const std::vector<CelestialBody*>& list) {
