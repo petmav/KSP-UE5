@@ -81,6 +81,8 @@
 #include "ksp/save/save_environment.hpp"
 #include "ksp/save/upgrade_pipeline.hpp"
 #include "ksp/ship/ship_construction.hpp"
+#include "ksp/science/science.hpp"
+#include "ksp/ship/ship_template.hpp"
 #include "ksp/space_center/high_logic.hpp"
 #include "ksp/space_center/pqs_city.hpp"
 #include "ksp/space_center/psystem_setup.hpp"
@@ -777,6 +779,9 @@ GameHost::Impl::Impl() {
     SaveEnvironment& env = SaveEnvironment::Current();
     env.getPartInfoByName = [&data](std::string_view n) { return data.parts.getPartInfoByName(n); };
     env.partExists = [&data](std::string_view n) { return data.parts.getPartInfoByName(n) != nullptr; };
+    // ShipTemplate.cs:146-153: the craft list marks a craft with parts the game has not researched (no R&D, a sandbox game: all are there)
+    ShipTemplateEnvironment::isExperimentalPart = [](const AvailablePart& p) { return ResearchAndDevelopment::IsExperimentalPart(&p); };
+    ShipTemplateEnvironment::partTechAvailable = [](const AvailablePart& p) { return ResearchAndDevelopment::PartTechAvailable(&p); };
     // the v1.8.0 upgrade scripts read the prefab's ctrlSurfaceRange (v180_ModuleControlSurface.cs:52 GetBaseModule): PartLoader's prefab,
     // the LAST module of the class in partPrefab.Modules
     env.prefabModuleFloat = [&data](std::string_view part, std::string_view moduleClass, std::string_view field) -> std::optional<float> {

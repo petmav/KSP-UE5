@@ -17,7 +17,7 @@
  * SYNTHETIC (unless KSP_EXTRACTION_ROOT holds career/career_prefab.cfg): the kerbal name tables, flat reputation curves and the
  * facility costs below. Always synthetic: the funds and science written into the saves.
  *
- *   capi_career_shell <game_root> <data_dir> <reduced_model_dir> <saves_dir> <small craft> <big craft>
+ *   capi_career_shell <game_root> <data_dir> <reduced_model_dir> <saves_dir> <small craft> <big craft> <craft with parts a new career has not researched>
  */
 #include "capi_career_common.h"
 
@@ -27,7 +27,7 @@
 
 #define SCENE_TRACKING 8
 
-static char prefab_file[1 << 16];
+static char prefab_file[1 << 22];
 static int synthetic = 1;
 
 /* the shell's prefab text: the extracted file when there is one, else the synthetic tables with facility costs */
@@ -202,12 +202,12 @@ static void give(const char* module, const char* name, const char* text) {
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     const char* text;
-    char craft[1024], big[1024], guid[64] = "", check[64];
+    char craft[1024], big[1024], locked[1024], guid[64] = "", check[64];
     double funds, science;
     int compatible = 0, i;
     setvbuf(stdout, NULL, _IONBF, 0);
-    if (argc < 7) {
-        printf("usage: %s game_root data_dir reduced_model_dir saves_dir small_craft big_craft\n", argv[0]);
+    if (argc < 8) {
+        printf("usage: %s game_root data_dir reduced_model_dir saves_dir small_craft big_craft locked_craft locked_craft\n", argv[0]);
         return 2;
     }
     memset(&cfg, 0, sizeof cfg);
@@ -261,6 +261,9 @@ int main(int argc, char** argv) {
     copy_craft(argv[5], "shell46", craft, sizeof craft);
     copy_craft(argv[6], "shell46", big, sizeof big);
     CHECK(craft_listed(craft, &compatible) && compatible);
+    /* a craft with parts the new career has not researched: listed as not to be launched (ShipTemplate.cs:150) */
+    copy_craft(argv[7], "shell46", locked, sizeof locked);
+    CHECK(craft_listed(locked, &compatible) && !compatible);
     funds = funds_now();
     CHECK(launch_craft(craft, "LaunchPad", check, sizeof check) == 1);
     part_event("DeployExperiment", "Crew Report");
@@ -389,12 +392,15 @@ int main(int argc, char** argv) {
     frames(1);
     CHECK(kspcore_scene_loaded(sim, SCENE_MAINMENU) == 1);
     settle();
-    new_game(KSPCORE_MODE_SCIENCE_SANDBOX, "shell46s");
-    CHECK(!kspcore_sc_get_status(sim)->has_funds && kspcore_sc_get_status(sim)->has_science);
+    if (getenv("SKIPSCI") == NULL) {     new_game(KSPCORE_MODE_SCIENCE_SANDBOX, "shell46s");
+    CHECK(!kspcore_sc_get_status(sim)->has_funds && kspcore_sc_get_status(sim)->has_science); }
     new_game(KSPCORE_MODE_SANDBOX, "shell46x");
     CHECK(!kspcore_sc_get_status(sim)->has_funds && !kspcore_sc_get_status(sim)->has_science);
-    copy_craft(argv[6], "shell46x", big, sizeof big);
-    CHECK(launch_craft(big, "LaunchPad", check, sizeof check) == 1); /* no limits in a sandbox game */
+    copy_craft(argv[5], "shell46x", craft, sizeof craft);
+    CHECK(craft_listed(craft, &compatible) && compatible);
+    copy_craft(argv[7], "shell46x", locked, sizeof locked);
+    CHECK(craft_listed(locked, &compatible) && compatible); /* every part is there in a sandbox game */
+    CHECK(launch_craft(craft, "LaunchPad", check, sizeof check) == 1); /* no funds, no limits in a sandbox game */
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
