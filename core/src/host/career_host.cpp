@@ -327,11 +327,13 @@ void CareerHost::End() {
     if (m.started) GE::onGameSceneLoadRequested.Remove(&m, &Impl::OnSceneLoadRequested);
     m.started = false;
     m.active = false;
-    for (auto& [name, f] : m.facilities)
+    for (auto& [name, f] : m.facilities) {
+        f->building.OnGameSceneChange(GameScenes::LOADINGBUFFER);  // SpaceCenterBuilding.cs:130: the destructibles' listeners go
         if (f->object) {
             f->object->UnregisterInstance();
             f->object->OnDestroy();
         }
+    }
     m.facilities.clear();
     ScenarioRunner* runner = ScenarioRunner::Instance();
     if (runner != nullptr) ScenarioRunner::SetProtoModules(std::vector<std::shared_ptr<ProtoScenarioModule>>());
