@@ -6,6 +6,7 @@
 #include <cmath>
 #include <unordered_map>
 
+#include "ksp/core/cheat_options.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/modules/module_structural.hpp"
 #include "ksp/physics/vessel_physics.hpp"
@@ -422,7 +423,7 @@ void VesselPhysics::ComputeLoads() {
         const PartJointSpec& js = joints_[j];
         L.valid = true;
         const ClusterRec& hc = clusters_[static_cast<size_t>(jointHostCluster_[j])];
-        const bool breakable = options_.breakJoints && !options_.unbreakableJoints && js.kind == JointKind::Attach;
+        const bool breakable = options_.breakJoints && !options_.unbreakableJoints && !CheatOptions::UnbreakableJoints && js.kind == JointKind::Attach;
         JointBreak br;
         br.joint = j;
         Vector3d F, M;

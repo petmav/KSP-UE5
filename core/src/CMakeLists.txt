@@ -426,6 +426,11 @@ add_library(kspcore STATIC
     ui/space_center_screens.cpp
     host/career_host.cpp
     host/space_center_host.cpp
+    interior/internal_model.cpp
+    interior/internal_modules.cpp
+    interior/interior_system.cpp
+    host/interior_host.cpp
+    capi/kspcore_interior.cpp
     audio/audio_map.cpp
     audio/audio_system.cpp
     audio/music_logic.cpp
@@ -446,6 +451,8 @@ add_library(kspcore STATIC
     host/mission_host.cpp
     host/eva_host.cpp
     host/part_shading_host.cpp
+    host/debug_host.cpp
+    capi/kspcore_debug.cpp
     host/tracking_station_host.cpp
     host/part_window.cpp
     host/editor_pick.cpp

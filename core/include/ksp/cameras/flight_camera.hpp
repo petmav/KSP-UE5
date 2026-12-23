@@ -279,8 +279,8 @@ private:
     static inline bool mouseLocked = false;
 };
 
-// CameraManager.cs (flight scene): the camera mode switch between the flight camera and the map camera. IVA / internal cameras are
-// WP-34's: NextCameraMode keeps the flight camera; MissionSystem.EnforceCameraModeAndLocks / AllowCameraSwitch allow everything.
+// CameraManager.cs (flight scene): the camera mode switch between the flight camera and the map camera. The IVA / internal cameras
+// (WP-34a) are reached through Environment; MissionSystem.EnforceCameraModeAndLocks / AllowCameraSwitch allow everything.
 class CameraManager {
 public:
     enum class CameraMode { Flight, Map, External, IVA, Internal };  // :9
@@ -291,6 +291,11 @@ public:
     struct Environment {
         std::function<bool()> canUseMap;                                  // HighLogic.CurrentGame.Parameters.Flight.CanUseMap; unset = true
         std::function<void(const std::string&, float)> postScreenMessage;  // unset = dropped
+        // WP-34a (ksp/interior/interior_system.hpp): the IVA cameras. Unset: NextCameraMode keeps the flight camera.
+        std::function<bool()> canIVA;          // HighLogic.CurrentGame.Parameters.Flight.CanIVA; unset = true
+        std::function<bool()> setCameraIVA;    // CameraManager.SetCameraIVA() (:235)
+        std::function<void()> nextCameraIVA;   // NextCameraIVA (:335)
+        std::function<void()> leaveInterior;   // SetCameraFlight / SetCameraMap: ICameras_DeactivateAll, IVADisable
     };
     static inline Environment env;
 

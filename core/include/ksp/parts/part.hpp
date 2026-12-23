@@ -30,6 +30,7 @@
 #include <string_view>
 #include <vector>
 
+#include "ksp/interior/part_interior.hpp"
 #include "ksp/config/config_node.hpp"
 #include "ksp/modules/base_event.hpp"
 #include "ksp/modules/part_module.hpp"
@@ -132,6 +133,7 @@ public:
     std::vector<Part*> children;                   // :158
     PartTransform partTransform;                   // :160 (and Component.transform)
     std::vector<std::shared_ptr<ProtoCrewMember>> protoModuleCrew;  // :231
+    std::shared_ptr<interior::IPartInterior> internalModel;  // :233 (WP-34a: made on request, ksp/interior/interior_system.hpp)
     std::vector<PartModule*> dockingPorts;         // :259
     std::shared_ptr<VesselNaming> vesselNaming;    // :845
     std::vector<Part_ForceHolder> forces;          // :839 (force / torque are PartFields)
@@ -442,6 +444,10 @@ public:
     // ---- mass, cost, size (:4026, 7518-7561) --------------------------------------------------------------------------------
     void UpdateMass();                             // :4026
     void FixedUpdate();                            // :4091 the flight branch: the mass of the modules, then of the crew (part_fixed_update.cpp)
+    // WP-58a: CheckPartTemp / CheckPartPressure / CheckPartG (:4213-4265), the end of FixedUpdate. True: the C# calls explode() here; the
+    // caller does it once it is out of its loop over the vessel's parts.
+    bool CheckPartLimits();
+    bool explodeOverheat = false;                  // :376
     float GetModuleCosts(float defaultCost, ModifierStagingSituation sit = ModifierStagingSituation::CURRENT);  // :7518
     float GetModuleMass(float defaultMass, ModifierStagingSituation sit = ModifierStagingSituation::CURRENT);   // :7532
     Vector3f GetModuleSize(const Vector3f& defaultSize, ModifierStagingSituation sit = ModifierStagingSituation::CURRENT);  // :7546
