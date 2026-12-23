@@ -9996,9 +9996,16 @@ Open points:
 
 Deviations from KSP: the space center scene keeps the game in memory instead of reloading `persistent.sfs` (SpaceCenterMain.cs:22); the host has no vessels there to save.
 
-## WP-UE-14d: a switch's text in the part window (branch `wpue14d`)
+## WP-UE-14d: switch and cycle fields of the part window (branch `wpue14d`)
 
 `kspcore_part_window` gave a `UI_Toggle` field's `value_text` as "True" / "False"; KSP's window shows the control's enabled / disabled text
 (`UIPartActionToggle.cs:44-62`, `UI_Toggle.cs:15-17`). Fixed in `src/host/part_window.cpp` (`ValueText`); `capi.flight_data` checks
-"Enabled" / "Disabled" for the RCS switch against the mirror's `dictionary.cfg:6540-6541`. No ABI change. The rest of the package is the Unreal
+"Enabled" / "Disabled" for the RCS switch against the mirror's `dictionary.cfg:6540-6541`.
+
+`UI_Cycle` (`UIPartActionCycle.cs`): `UI_Control::stateNames` holds the attribute's names (`ModuleDynamicNodes` sets its own,
+`ModuleDynamicNodes.cs:108-114`), `value_text` is the localised name, `kspcore_part_field` returns `KSPCORE_PART_CONTROL_CYCLE` (new value 3;
+value = state index, `max_value` = last index) and `KSPCORE_CMD_PART_FIELD` on it is one click (d0 ignored), with the same lock, scene and
+symmetry rules as the other controls. No struct or function added, ABI version 2. `capi.flight_data` checks a reaction wheel and a pair of
+radial parachutes of `harness/inputs/Ships/SPH/Rocket-power VTOL.craft`: names, next, wrap-around, counterpart. The control lock itself is
+not exercised. The rest of the package is the Unreal
 shell: `ue5/STATUS.md`, "Flight screen: the data of WP-UE-04d and the missions".

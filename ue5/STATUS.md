@@ -1063,18 +1063,21 @@ folder was changed. With other builds on the machine `KspShell` took 27 minutes 
 
 | item | what the player gets | where |
 |---|---|---|
-| Part window | headed with the part's title; a field core lets the player change is a switch (its control's on / off text) or a slider under its value, which shows what core returns; long resource names shortened with the full title as tooltip. Buttons, read-outs, groups and flow toggles as before | `KspUi/KspPartWindow.*`, `KspShell/KspPartWindowHost.*` |
+| Part window | headed with the part's title; a field core lets the player change is a switch (its control's on / off text), a cycle button (the state's name, a press is the next one: reaction wheel mode, parachute deploy mode with advanced tweakables) or a slider under its value, which shows what core returns; the inventory's grid field has no row; long resource names shortened with the full title as tooltip. Buttons, read-outs, groups and flow toggles as before | `KspUi/KspPartWindow.*`, `KspShell/KspPartWindowHost.*` |
 | Screen messages | replacement by the message's slot is core's; the shell now orders an area's lines by their last post (`ScreenMessages.cs:380`) | `KspUi/KspHud.cpp` |
 | Map | icons by vessel type, the vessel count under each filter button, and a dropped stage's orbit while the pointer is on its icon (KSP hides debris lines otherwise, `OrbitRenderer.cs:71`) | `KspUi/KspMapView.cpp`, `KspHudBurn.cpp` |
 | Missions | left of the screen the title, score and objectives; in the middle the mission's message dialog with its button, and the end dialog | `KspUi/KspHudMission.cpp` |
 
-Core fix found by the pictures: a `UI_Toggle` field's `value_text` was "True" / "False"; it is now the control's enabled / disabled text
-(`UIPartActionToggle.cs:44`), checked in `capi.flight_data` against the mirror's `dictionary.cfg`.
+Core fixes found by the pictures: a `UI_Toggle` field's `value_text` was "True" / "False" and is now the control's enabled / disabled text
+(`UIPartActionToggle.cs:44`); a `UI_Cycle` field was a plain number that could not be changed and now has its state's name and takes a click
+(`UIPartActionCycle.cs:39-53`, `KSPCORE_PART_CONTROL_CYCLE`), with the symmetry counterparts where the attribute says so. Both are checked in
+`capi.flight_data` against the mirror's `dictionary.cfg`.
 
 Facade additions (`KspCoreBridge`): `PartTitle`, `SetPartField`, `StartMission`, `SetMissionExpansionInstalled`, `CloseMissionDialog`;
 control kind / range on the window's items, resource label, vessel type, filter counts and `FKspMissionView` in the HUD data.
 
-Gates: four tests in `KspFlightScreenTests.cpp`. `PartControls`: the RV-105's limiter clicked at the middle and both ends of its slider reads
+Gates: five tests in `KspFlightScreenTests.cpp`. `PartCycles`: the pod's reaction wheel and the parachute's deploy mode, three presses each,
+the shown name after each. `PartControls`: the RV-105's limiter clicked at the middle and both ends of its slider reads
 50, 100, 0 in core and in the window; its RCS switch twice. `Messages`: the warp line is one line for two rates. `MapVesselTypes`: ship and
 debris icons, the counts 1 / 1 and 0, the debris line only under the pointer. `Mission`: a synthetic mission (the test's text, craft
 `PhysProf-S`) from briefing to the end dialog.
@@ -1085,8 +1088,9 @@ disappears at the end of its duration.
 
 Gaps in the C ABI, not guessed around:
 - No vessel name: a flag's window is headed with the part's title, KSP uses the vessel's (`UIPartActionWindow.cs:316-318`).
-- A toggle's `invertButton` and `tipText` are not served; `UI_ChooseOption`, `UI_Cycle`, `UI_FloatEdit`, `UI_MinMaxRange` and resource amount
-  sliders have no control.
+- A toggle's `invertButton` and `tipText` are not served; `UI_ChooseOption` (firework trail and burst types, flag decal size), `UI_FloatEdit`, `UI_MinMaxRange` and
+  resource amount sliders have no control; a `UI_ChooseOption` field shows as its number.
+- The inventory's own panel (`UI_Grid`, `ModuleInventoryPart.cs:14-16`) is not done.
 - Missions: nothing tells which icon or colour an objective or dialog has, nor the awards; dialog texts come without their layout (instructor,
   text areas). The mission builder's map markers are not served.
 - The MapNode prefab's icon array is not extracted: sprites are chosen by name, and a deployed ground part shows the unknown icon.
