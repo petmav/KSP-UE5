@@ -186,6 +186,9 @@ void LCS::BuildCacheQuad() {
 // PQSLandControl.cs:385 (the GameObjects, MeshFilter / MeshRenderer and the scatterParent transform are the engine's)
 void LCS::BuildCache(int countToAdd) {
     scatterParentCreated = true;   // scatterParent "Scatter " + scatterName under sphere.transform
+    std::erase_if(objects, [this](const std::unique_ptr<LandClassScatterQuad>& o) {
+        return o->destroyed && std::find(cacheAssigned.begin(), cacheAssigned.end(), o.get()) == cacheAssigned.end();
+    });
     for (int i = 0; i < countToAdd; i++) {
         auto q = std::make_unique<LandClassScatterQuad>();
         q->layer = 15;
@@ -267,6 +270,7 @@ void LCS::CreateScatterMesh(LandClassScatterQuad& q) {
     q.mesh.RecalculateBounds();
     q.objActive = true;
     q.isBuilt = true;
+    q.meshSerial = ++meshSerials;
 }
 
 // PQSLandControl.cs:499
@@ -361,7 +365,8 @@ void PQSLandControl::OnVertexBuild(PQSVertexBuildData& data) {
     }
 }
 
-// PQSLandControl.cs:850
+// PQSLandControl.cs:850 (sic: only a positive sum is cleared. Land classes with a negative density (beach, desert, snow, sea floor) leave a deficit that the
+// quads built next have to make up first, so where trees stand depends on the order the ground was built in)
 void PQSLandControl::OnQuadBuilt(PQ& quad) {
     if (!scatterActive || scatterInstCount <= 0) return;
     for (int itr = 0; itr < scatterCount; itr++) {

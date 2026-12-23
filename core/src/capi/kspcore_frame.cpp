@@ -92,6 +92,13 @@ const kspcore_ocean_view* kspcore_ocean(kspcore_sim* sim) {
     });
 }
 
+const kspcore_scatter_view* kspcore_scatter(kspcore_sim* sim) {
+    return Guard("kspcore_scatter", static_cast<const kspcore_scatter_view*>(nullptr), [&]() -> const kspcore_scatter_view* {
+        ksp::host::GameHost* h = Host(sim, "kspcore_scatter");
+        return h == nullptr ? nullptr : &h->Scatter();
+    });
+}
+
 size_t kspcore_part_collider_proxies(kspcore_sim* sim, uint32_t part_id, kspcore_collider_proxy* out, size_t capacity) {
     return Guard("kspcore_part_collider_proxies", static_cast<size_t>(0), [&]() -> size_t {
         ksp::host::GameHost* h = Host(sim, "kspcore_part_collider_proxies");

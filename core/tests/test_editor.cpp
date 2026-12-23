@@ -193,6 +193,11 @@ TEST_CASE("WP-40 attachPart / detachPart: detaching and re-attaching every part 
         editor.SetRootPart(RootOf(ship));
         const std::string before = Bytes(ship);
         const std::vector<Part*> fileOrder = ship.liveParts;
+        struct StageNumbers {
+            int inverse, standard, separation;
+        };
+        std::map<const Part*, StageNumbers> stagesBefore;
+        for (const Part* q : fileOrder) stagesBefore[q] = {q->fields.inverseStage, q->fields.defaultInverseStage, q->fields.separationIndex};
         std::set<Part*> done;
         // group = the part and its symmetry counterparts (a symmetry set is detached and re-attached together)
         for (Part* p : fileOrder) {
@@ -260,6 +265,14 @@ TEST_CASE("WP-40 attachPart / detachPart: detaching and re-attaching every part 
         std::sort(sortedFile.begin(), sortedFile.end());
         REQUIRE(sortedNow == sortedFile);
         ship.liveParts = fileOrder;
+        // attachPart numbers the stages of the ship anew (Part.onAttach -> StageManager.GenerateStagingSequence, Part.cs:2538); a file holds the
+        // player's order, and these parts never started, so they have no icons. The numbers are compared in capi.editor (WP-41a), not here.
+        for (Part* q : ship.liveParts) {
+            const StageNumbers& n = stagesBefore.at(q);
+            q->fields.inverseStage = n.inverse;
+            q->fields.defaultInverseStage = n.standard;
+            q->fields.separationIndex = n.separation;
+        }
         const std::string after = Bytes(ship);
         {
             // every line must match except the two local-pose lines Unity derives from the world pose when the part is re-parented
@@ -463,7 +476,7 @@ TEST_CASE("WP-40 reference: UpdateSymmetry (radial, mirror) over the symmetry se
     LogCapture quiet;
     EditorScope scope;
     std::vector<LoadedCraft> crafts = LoadAllCrafts();
-    size_t cases = 0, placed = 0, radial = 0, mirror = 0;
+    size_t cases = 0, placed = 0, radial = 0, mirror = 0, carried = 0;
     for (LoadedCraft& lc : crafts) {
         const json* ref = RefFor(lc);
         if (ref == nullptr) continue;
@@ -497,18 +510,33 @@ TEST_CASE("WP-40 reference: UpdateSymmetry (radial, mirror) over the symmetry se
                 CHECK_MESSAGE(SameBits(t.rotation, r.at("rot")), c.at("method") << " " << c.at("space") << " part " << idx << " -> " << pi << " rot" << Fmt(t.rotation, r.at("rot")));
                 placed++;
             }
-            // nothing else moved
-            for (size_t i = 0; i < fileOrder.size(); i++)
-                if (expected.count(i) == 0) {
-                    CHECK(fileOrder[i]->partTransform.position.Equals(original[i].position));
-                    CHECK(fileOrder[i]->partTransform.rotation.Equals(original[i].rotation));
+            // the parts below a placed one kept their pose relative to it (their transform's parent, Part.cs:3237); nothing else moved
+            std::map<const Part*, size_t> indexOf;
+            for (size_t i = 0; i < fileOrder.size(); i++) indexOf[fileOrder[i]] = i;
+            for (size_t i = 0; i < fileOrder.size(); i++) {
+                if (expected.count(i) != 0) continue;
+                const Part* above = fileOrder[i]->parent;
+                while (above != nullptr && expected.count(indexOf.at(above)) == 0) above = above->parent;
+                const PartTransform& now = fileOrder[i]->partTransform;
+                if (above == nullptr) {
+                    CHECK(now.position.Equals(original[i].position));
+                    CHECK(now.rotation.Equals(original[i].rotation));
+                    continue;
                 }
+                const PartTransform& was = original[indexOf.at(above)];
+                const Vector3f p0 = was.InverseTransformPoint(original[i].position), p1 = above->partTransform.InverseTransformPoint(now.position);
+                CHECK((p1 - p0).magnitude() < 2e-5f);
+                const Quaternionf q0 = QuaternionExtensions::Inverse(was.rotation) * original[i].rotation;
+                const Quaternionf q1 = QuaternionExtensions::Inverse(above->partTransform.rotation) * now.rotation;
+                CHECK(std::fabs(q0.x * q1.x + q0.y * q1.y + q0.z * q1.z + q0.w * q1.w) > 0.999999f);
+                carried++;
+            }
             for (size_t i = 0; i < fileOrder.size(); i++) fileOrder[i]->partTransform = original[i];
             cases++;
             (c.at("method") == "Mirror" ? mirror : radial)++;
         }
     }
-    MESSAGE(cases << " cases (" << radial << " radial, " << mirror << " mirror), " << placed << " counterpart poses compared");
+    MESSAGE(cases << " cases (" << radial << " radial, " << mirror << " mirror), " << placed << " counterpart poses compared, " << carried << " parts carried along");
     CHECK(radial > 20);
     CHECK(mirror > 5);
 }
