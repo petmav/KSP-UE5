@@ -98,9 +98,11 @@ void AudioHost::Update(GameHost* game, const kspcore_audio_frame& frame) {
     in.unscaledDeltaTime = frame.unscaled_delta_time;
     in.deltaTime = frame.unscaled_delta_time * Time::timeScale;
     milliseconds_ += 1000.0 * static_cast<double>(frame.unscaled_delta_time);
-    // KSPRandom.cs:21 `new KSPRandom()` is seeded with Environment.TickCount (ms since the system started). WP-FIX-11: counted from the
-    // host's start only for a repeatable run (GameConfig.guidSeed), else every session would seek the music to the same places.
-    in.tickCount = GameProcess::Config().guidSeed != 0 ? static_cast<int32_t>(milliseconds_) : SaveEnvironment::Current().TickCount();
+    // WP-FIX-11: the tick count runs from the host's start only for a repeatable run (GameConfig.guidSeed), else every session would seek
+    // the music to the same places. In the game it is the time since the system started:
+    const bool repeatable = GameProcess::Config().guidSeed != 0;
+    // KSPRandom.cs:21 (Environment.TickCount)
+    in.tickCount = repeatable ? static_cast<int32_t>(milliseconds_) : SaveEnvironment::Current().TickCount();
     in.outputPeak = frame.output_peak;
     in.editorFacility = frame.editor_facility;
     in.loadedScene = scene >= 0 ? scene : scene_;
