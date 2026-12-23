@@ -154,7 +154,7 @@ private:
     void PlayEditorAmbience(int facility);
     void FlightSpaceMusic();
     void ResetConstValues();
-    void Start(std::unique_ptr<Task> t);
+    void Start(std::shared_ptr<Task> t);
     bool Step(Task& t);  // false = finished
     bool StepLevelLoaded(Task& t);
     bool StepPlaySpaceCenter(Task& t);
