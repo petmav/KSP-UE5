@@ -1,7 +1,8 @@
 /*
  * WP-FIX-13: a stock craft on the launch pad, through the C ABI: launched, 10 s, quicksaved, loaded again, 10 s. The craft must not lose a
- * part or a vessel, must end as upright as it was launched and, once loaded, must not move over the ground. The limits are not derived from
- * the run: a craft stands on a level pad, so its root may not lean (MAX_TILT), and a loaded craft that was at rest stays at rest (MAX_MOVE).
+ * part or a vessel, must stand upright and must come to rest where it rested before the save. The limits are not derived from the run: a
+ * craft stands on a level pad, so its root may not lean (MAX_TILT). A craft still PRELAUNCH is set down anew by a load (Vessel.cs:2403), so
+ * it may hop and fall again (legs saved compressed): only where it comes to rest is compared (MAX_SHIFT).
  *
  *   capi_pad_reload <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> [report]
  *
@@ -12,11 +13,11 @@
 
 #define FRAMES 500   /* 10 s at 50 Hz */
 #define MAX_TILT 2.0 /* degrees from the local vertical; the pad is level */
-#define MAX_MOVE 0.05 /* m over the ground after the load */
+#define MAX_SHIFT 0.05 /* m between the places of rest before the save and after the load */
 
 typedef struct run_stats {
     uint32_t parts;
-    double tilt, move, speed;
+    double tilt, move, speed, end[3]; /* end: body-fixed, after the last frame */
     int exploded, died, created;
 } run_stats;
 
@@ -51,6 +52,7 @@ static run_stats run(void) {
         if (i == FRAMES) s.speed = dist3(before, now) / 0.02;
         memcpy(before, now, sizeof before);
     }
+    memcpy(s.end, now, sizeof s.end);
     s.parts = active()->part_count;
     s.tilt = tilt_of(active());
     return s;
@@ -91,12 +93,13 @@ int main(int argc, char** argv) {
     }
     b = run();
     print("after", &b, a.parts);
+    printf("place of rest after the load: %.3f m from the one before the save\n", dist3(a.end, b.end));
     if (!report) {
         CHECK(quicksaved); /* a craft that stands on the pad may be quicksaved (QuickSaveLoad.cs:189: not while moving) */
         CHECK(a.parts == launched && b.parts == launched);
         CHECK(a.exploded + a.died + a.created + b.exploded + b.died + b.created == 0);
         CHECK(a.tilt < MAX_TILT && b.tilt < MAX_TILT);
-        CHECK(b.move < MAX_MOVE);
+        CHECK(dist3(a.end, b.end) < MAX_SHIFT);
     }
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
