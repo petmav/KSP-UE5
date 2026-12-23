@@ -10061,4 +10061,8 @@ Not done:
   `DatabaseLoaderAudio.cs`, `DetonatorSound.cs`, `MissionControl`'s and the astronaut complex's own screen sounds, the alarm clock
   itself (only its sound).
 
-@@GATES@@
+Test data (written for this gate, no game origin), sha256 with LF line ends:
+- `core/tests/data/wp49b/audio_map.json` `d5ad4d137ad67c9354848992f366951969c00ce95153fb514170ff2a8205a875`
+- `core/tests/data/wp49b/script.txt` `91e10fd03c309b7eac2f220eddaf6c7589fa21ef05cb76813e0d09983292074a`
+
+@@RUN@@
