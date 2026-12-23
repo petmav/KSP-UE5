@@ -7,7 +7,7 @@
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
-#include "ksp/celestial/pqs_city_data.hpp"
+#include "ksp/space_center/pqs_city.hpp"
 #include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/host/game_host.hpp"
@@ -36,7 +36,7 @@ double SpaceCenterLocalTime() {
     const double ut = Planetarium::fetch->time;
     const Vector3d fromHome = orbit->getRelativePositionAtUT(ut);  // z up: the Sun lies opposite
     const double sun = std::atan2(-fromHome.y, -fromHome.x);
-    const double longitude = std::atan2(static_cast<double>(ksc->repositionRadial.z), static_cast<double>(ksc->repositionRadial.x));
+    const double longitude = std::atan2(static_cast<double>(ksc->repositionRadial[2]), static_cast<double>(ksc->repositionRadial[0]));
     constexpr double kDeg = 3.141592653589793 / 180.0;
     const double rotation = std::fmod(home.initialRotation + 360.0 * ut / home.rotationPeriod, 360.0) * kDeg;
     const double turns = (longitude + rotation - sun) / (2.0 * 3.141592653589793) + 0.5;
