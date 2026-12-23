@@ -179,6 +179,7 @@ public:
     void SetGuiName(const std::string& v);
     Handler onEvent;
     static int ActionGroupsLength();                 // :37 Enum.GetNames(KSPActionGroup).Length - 2
+    static int GetActionGroupsLength(float facilityLevel, bool isVAB = true);  // :278
     // ---- WP-16 (BaseAction.cs statics over a part list; Part.Actions (the Part's own [KSPAction]s) is not modelled by WP-13, so
     // only the modules' actions are listed; GameSettings.ADVANCED_TWEAKABLES is vessel.hpp's GameSettings namespace) ----
     static int GetGroupIndex(int64_t group);         // :394 (0 when `group` is not a single flag below ActionGroupsLength)

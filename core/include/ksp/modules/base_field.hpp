@@ -30,6 +30,7 @@ namespace ksp {
 
 class BaseField;
 class BaseFieldList;
+class Part;
 
 // BasePAWGroup.cs
 struct BasePAWGroup {
@@ -211,6 +212,12 @@ public:
     void OnLoad(const ConfigNode& node);                                                   // :169
     void OnSave(ConfigNode& node) const;                                                   // :187
     void SetAxis(float axisValue);                                                         // :213
+    // WP-40d: the statics over parts the action group panel uses (the robotic-controller overloads are not ported)
+    static int AxisGroupsLength();                                                         // BaseAxisField.cs:43
+    static std::vector<BaseAxisField*> CreateAxisList(const std::vector<Part*>& parts, int64_t group, int overrideGroup, bool overrideDefault, bool include);  // :240
+    static std::vector<BaseAxisField*> CreateAxisList(Part& p, int64_t group, int overrideGroup, bool overrideDefault, bool include);  // :259
+    static std::vector<bool> CreateGroupList(const std::vector<Part*>& parts, int groupOverride = 0);  // :301
+    static bool ContainsNonDefaultAxes(Part& p);                                           // :343
 };
 
 // BaseFieldList.cs (BaseFieldList<BaseField, KSPField> and the BaseFieldList subclass)
