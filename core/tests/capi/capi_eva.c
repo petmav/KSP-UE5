@@ -1217,6 +1217,8 @@ static void hatch_section(const char* craft, int capped) {
         CHECK_NEAR(at[0], SIDE_HATCH_X, 0.6);
     }
     printf("-- the pod alone\n");
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "eva_alone") == 1); /* the first ship still has the crew */
+    save_folder = "eva_alone";
     pod = launched_pod(alone);
     CHECK(snap()->part_count == 1);
     through = capped ? KSPCORE_EVA_ANY_HATCH : hatch_at(pod, 10.0, TOP_HATCH_Y);
