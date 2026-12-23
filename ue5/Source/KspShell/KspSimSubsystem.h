@@ -19,6 +19,7 @@ class UKspEffectsView;
 class SKspMapView;
 class UKspPartAssets;
 class UKspSceneryView;
+class UKspSceneLight;
 class UKspSkyView;
 class UKspSkyAssets;
 class UKspTerrainView;
@@ -136,6 +137,7 @@ public:
 	const UKspSceneryView* GetScenery() const { return Scenery; }
 	/** The sky; null before the first presented frame. */
 	const UKspSkyView* GetSky() const { return Sky; }
+	const UKspSceneLight* GetSceneLight() const { return SceneLight; }
 
 	/**
 	 * Whether the scene is presented (part actors, terrain, light). Unset: when the process can render. Tests of the presentation set
@@ -250,6 +252,9 @@ private:
 	/** Scaled bodies, skybox, sunlight and atmosphere (WP-UE-12). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspSkyView> Sky;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UKspSceneLight> SceneLight;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspTerrainView> Terrain;

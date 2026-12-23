@@ -1,4 +1,5 @@
 #include "KspCreateMaterialsCommandlet.h"
+#include "KspCreateLightMaterials.h"
 #include "KspCreateSurfaceMaterials.h"
 #include "KspCreateParticleMaterials.h"
 #include "KspCreateSkyMaterials.h"
@@ -384,6 +385,18 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	Air.Id = FGuid(0x4B535031, 0x41697200, 0x00000000, 0x00000003);
 	Air.DefaultValue = FLinearColor(1.0f, 0.0f, 0.0f, 0.0f);
 	Collection->VectorParameters.Add(Air);
+	// UKspSceneLight (WP-UE-11e): the game's own gamma-space ambient, sunlight and unfaded sunlight, and the up vector (w: ksp.Light.SkyGround)
+	const TPair<const TCHAR*, FLinearColor> Light[] = { { TEXT("AmbientGamma"), FLinearColor(0.35f, 0.35f, 0.35f, 1.0f) },
+		{ TEXT("SunGamma"), FLinearColor(0.9f, 0.9f, 0.9f, 1.0f) }, { TEXT("ScaledSunGamma"), FLinearColor(0.9f, 0.9f, 0.9f, 1.0f) },
+		{ TEXT("Up"), FLinearColor(0.0f, 0.0f, 1.0f, 0.0f) } };
+	for (int32 I = 0; I < UE_ARRAY_COUNT(Light); ++I)
+	{
+		FCollectionVectorParameter P;
+		P.ParameterName = Light[I].Key;
+		P.Id = FGuid(0x4B535031, 0x4C697400, 0x00000000, 0x00000010 + I);
+		P.DefaultValue = Light[I].Value;
+		Collection->VectorParameters.Add(P);
+	}
 	Collection->PostEditChange();
 	bOk &= SaveAsset(Collection);
 
@@ -411,6 +424,7 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	bOk &= SaveAsset(WhiteLinear);
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, false);   // trees, grass and rocks (WP-UE-11d)
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, true);
+	bOk &= KspLightMaterials::Create(Collection);   // the scene's light (WP-UE-11e)
 	bOk &= KspParticleMaterials::Create(White);   // plumes (WP-UE-16b)
 	return bOk ? 0 : 1;
 }
