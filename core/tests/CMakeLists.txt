@@ -502,6 +502,14 @@ add_test(NAME capi.eva_real
 set_tests_properties(capi.eva_pod capi.eva_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
 add_test(NAME tools.eva_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/reference.py --check)
 add_test(NAME tools.eva_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/test_extract_eva_kerbals.py)
+# WP-FIX-16: the sim destroyed in every scene, the game shut down and started again in one process, twice; each start reaches the same states
+add_executable(capi_lifetime capi/capi_lifetime.c)
+target_include_directories(capi_lifetime PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_lifetime PRIVATE kspcore)
+add_test(NAME capi.lifetime
+         COMMAND capi_lifetime ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${CMAKE_CURRENT_BINARY_DIR}/capi_lifetime_work/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+set_tests_properties(capi.lifetime PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-11d: the terrain scatter: the game's setting, the ground below every instance, ids over scene, setting and body changes
 add_executable(capi_scatter capi/capi_scatter.c)
 target_include_directories(capi_scatter PRIVATE ${PROJECT_SOURCE_DIR}/include)
