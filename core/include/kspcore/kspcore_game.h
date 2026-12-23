@@ -59,7 +59,8 @@ typedef struct kspcore_game_config {
     /* (Appended, WP-FIX-11.) Where the ids come from that KSP makes with Guid.NewGuid() (vessel ids, persistent and flight ids,
      * mission ids, stored-part ids). 0, and a struct_size that ends before this field: from the operating system, so that they
      * stay unique over play sessions; a player's shell leaves it 0. Any other value: every sim draws the same sequence from this
-     * seed, and UnityEngine.Random is not reseeded: for tests and hashes that must repeat (never for a save that is kept). */
+     * seed, and UnityEngine.Random is not reseeded: for tests and hashes that must repeat (never for a save that is kept). Contract
+     * guids, and the asteroid pids made from the same call, are random in both cases. */
     uint32_t guid_seed;
 } kspcore_game_config;
 

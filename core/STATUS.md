@@ -10439,7 +10439,7 @@ options are checked through the saved file only, not in flight.
 | `UnityEngine.Random` of the hosted game | `InitState(0)` / the last PQS seed: the same draws every session | random mode reseeds at scene start |
 | `new KSPRandom()` of the music (MusicLogic.cs:307) | tick = time since the audio host started | `Environment.TickCount` in random mode |
 
-Looked at and left: resource, noise and contract-seed tick counts already come from the clock; contract Guids (`contract_environment.cpp`, which also name asteroid pids, `discoverable_objects.cpp:62`) are fixed on `int9`, not here; alarm ids (AlarmClockScenario.cs:375), KerbNet scanner seeds and `persistentActionsId` are not ported.
+Looked at and left: resource, noise and contract-seed tick counts already come from the clock; contract Guids (`contract_environment.cpp`, which also name asteroid pids, `discoverable_objects.cpp:62`) were made random on `int9` (merged, PR #113), not here: they are random even with a seed set, so those two are the ids a seeded run does not repeat; alarm ids (AlarmClockScenario.cs:375), KerbNet scanner seeds and `persistentActionsId` are not ported.
 
 **A save that already holds two vessels with one id** (checked by `capi.unique_ids_second`): both load, both can be flown, the Guid stays as it is in both. A colliding persistentId is reassigned on load (FlightGlobals.cs:487). Whatever refers to the Guid (`FlightGlobals.FindVessel`, FlightGlobals.cs:366, scans from the end) finds the last of the two. No repair: KSP has none, and which vessel a contract or waypoint means cannot be told, so changing an id is not harmless.
 
