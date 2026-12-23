@@ -22,14 +22,14 @@ static_assert(KspEditorPartFlag::InShip == KSPCORE_EDITOR_PART_IN_SHIP && KspEdi
 
 namespace
 {
-	FString Utf8(const char* Text) { return Text ? FString(UTF8_TO_TCHAR(Text)) : FString(); }
-	FVector PositionUe(const float* P) { return FKspAxis::PositionToUe(FVector(P[0], P[1], P[2])); }
-	FVector DirectionUe(const float* P) { return FKspAxis::DirectionToUe(FVector(P[0], P[1], P[2])); }
-	FLinearColor Colour(const float* C) { return FLinearColor(C[0], C[1], C[2], C[3]); }
+	FString EdUtf8(const char* Text) { return Text ? FString(UTF8_TO_TCHAR(Text)) : FString(); }
+	FVector EdPositionUe(const float* P) { return FKspAxis::PositionToUe(FVector(P[0], P[1], P[2])); }
+	FVector EdDirectionUe(const float* P) { return FKspAxis::DirectionToUe(FVector(P[0], P[1], P[2])); }
+	FLinearColor EdColour(const float* C) { return FLinearColor(C[0], C[1], C[2], C[3]); }
 
 	// struct_size rule: the elements of an array are as large as the producer's version of them
 	template <typename T>
-	const T& Element(const T* Array, size_t Index)
+	const T& EdElement(const T* Array, size_t Index)
 	{
 		return *reinterpret_cast<const T*>(reinterpret_cast<const uint8*>(Array) + Index * Array->struct_size);
 	}
@@ -91,7 +91,7 @@ int32 FKspEditor::Save(FKspSim& Sim, bool bOverwrite)
 FString FKspEditor::SavedPath(FKspSim& Sim)
 {
 	KSP_EDITOR_GUARD(FString());
-	return Utf8(kspcore_editor_saved_path(Sim.Handle));
+	return EdUtf8(kspcore_editor_saved_path(Sim.Handle));
 }
 
 void FKspEditor::Crafts(FKspSim& Sim, int32 Facility, TArray<FKspEditorCraft>& Out)
@@ -106,12 +106,12 @@ void FKspEditor::Crafts(FKspSim& Sim, int32 Facility, TArray<FKspEditorCraft>& O
 	const size_t Count = kspcore_editor_crafts(Sim.Handle, Facility, &Files);
 	for (size_t I = 0; I < Count; ++I)
 	{
-		const kspcore_craft_file& F = Element(Files, I);
+		const kspcore_craft_file& F = EdElement(Files, I);
 		FKspEditorCraft& D = Out.AddDefaulted_GetRef();
-		D.Path = Utf8(F.path);
-		D.Name = Utf8(F.name);
-		D.Description = Utf8(F.description);
-		D.Error = Utf8(F.error);
+		D.Path = EdUtf8(F.path);
+		D.Name = EdUtf8(F.name);
+		D.Description = EdUtf8(F.description);
+		D.Error = EdUtf8(F.error);
 		D.PartCount = F.part_count;
 		D.StageCount = F.stage_count;
 		D.bStock = F.stock != 0;
@@ -158,9 +158,9 @@ bool FKspEditor::Get(FKspSim& Sim, FKspEditorView& Out)
 	Out.Facility = V.facility;
 	Out.Screen = V.screen;
 	Out.Mode = V.mode;
-	Out.State = Utf8(V.state);
-	Out.ShipName = Utf8(V.ship_name);
-	Out.Description = Utf8(V.ship_description);
+	Out.State = EdUtf8(V.state);
+	Out.ShipName = EdUtf8(V.ship_name);
+	Out.Description = EdUtf8(V.ship_description);
 	Out.PartCount = int32(V.part_count);
 	Out.RootId = V.root_id;
 	Out.SelectedId = V.selected_id;
@@ -197,13 +197,13 @@ bool FKspEditor::Get(FKspSim& Sim, FKspEditorView& Out)
 	Out.Parts.Reserve(V.editor_part_count);
 	for (uint32 I = 0; I < V.editor_part_count; ++I)
 	{
-		const kspcore_editor_part& P = Element(V.parts, I);
+		const kspcore_editor_part& P = EdElement(V.parts, I);
 		FKspEditorPart& D = Out.Parts.AddDefaulted_GetRef();
 		D.Id = P.id;
 		D.ParentId = P.parent_id;
 		D.Flags = P.flags;
-		D.Name = Utf8(P.name);
-		D.Highlight = Colour(P.highlight);
+		D.Name = EdUtf8(P.name);
+		D.Highlight = EdColour(P.highlight);
 		D.Opacity = P.opacity;
 		D.Stage = P.stage;
 		D.Mass = P.mass;
@@ -213,47 +213,47 @@ bool FKspEditor::Get(FKspSim& Sim, FKspEditorView& Out)
 	Out.Nodes.Reserve(V.node_count);
 	for (uint32 I = 0; I < V.node_count; ++I)
 	{
-		const kspcore_editor_node& N = Element(V.nodes, I);
+		const kspcore_editor_node& N = EdElement(V.nodes, I);
 		FKspEditorNode& D = Out.Nodes.AddDefaulted_GetRef();
 		D.PartId = N.part_id;
-		D.NodeId = Utf8(N.node_id);
+		D.NodeId = EdUtf8(N.node_id);
 		D.Kind = N.kind;
-		D.Position = PositionUe(N.position);
-		D.Direction = DirectionUe(N.direction);
+		D.Position = EdPositionUe(N.position);
+		D.Direction = EdDirectionUe(N.direction);
 		D.Scale = N.scale;
-		D.Color = Colour(N.color);
+		D.Color = EdColour(N.color);
 	}
 	Out.Gizmo = V.gizmo;
 	Out.GizmoSpace = V.gizmo_space;
-	Out.GizmoPosition = PositionUe(V.gizmo_position);
+	Out.GizmoPosition = EdPositionUe(V.gizmo_position);
 	Out.GizmoRotation = FKspAxis::RotationToUe(FQuat(V.gizmo_rotation[0], V.gizmo_rotation[1], V.gizmo_rotation[2], V.gizmo_rotation[3]));
 	for (uint32 I = 0; I < V.gizmo_handle_count; ++I)
 	{
-		const kspcore_editor_gizmo_handle& H = Element(V.gizmo_handles, I);
+		const kspcore_editor_gizmo_handle& H = EdElement(V.gizmo_handles, I);
 		FKspEditorHandle& D = Out.Handles.AddDefaulted_GetRef();
 		D.Axis = H.axis;
-		D.Direction = DirectionUe(H.direction);
-		D.Position = PositionUe(H.position);
+		D.Direction = EdDirectionUe(H.direction);
+		D.Position = EdPositionUe(H.position);
 		D.Radius = double(H.radius) * FKspAxis::CmPerMetre;
 		D.bVisible = H.visible != 0;
 		D.bHovered = H.hovered != 0;
 		D.bDragged = H.dragged != 0;
 	}
-	Out.LaunchSite = Utf8(V.launch_site);
+	Out.LaunchSite = EdUtf8(V.launch_site);
 	for (uint32 I = 0; I < V.launch_site_count; ++I)
 	{
-		const kspcore_editor_launch_site& S = Element(V.launch_sites, I);
-		Out.LaunchSites.Add({ Utf8(S.name), Utf8(S.title) });
+		const kspcore_editor_launch_site& S = EdElement(V.launch_sites, I);
+		Out.LaunchSites.Add({ EdUtf8(S.name), EdUtf8(S.title) });
 	}
 	Out.bCom = V.com_valid != 0;
 	Out.bCot = V.cot_valid != 0;
 	Out.bCol = V.col_valid != 0;
-	Out.Com = PositionUe(V.com);
-	Out.Cot = PositionUe(V.cot);
-	Out.CotDirection = DirectionUe(V.cot_direction);
-	Out.Col = PositionUe(V.col);
-	Out.ColDirection = DirectionUe(V.col_direction);
-	Out.SpawnPoint = PositionUe(V.spawn_point);
+	Out.Com = EdPositionUe(V.com);
+	Out.Cot = EdPositionUe(V.cot);
+	Out.CotDirection = EdDirectionUe(V.cot_direction);
+	Out.Col = EdPositionUe(V.col);
+	Out.ColDirection = EdDirectionUe(V.col_direction);
+	Out.SpawnPoint = EdPositionUe(V.spawn_point);
 	return true;
 }
 
@@ -279,7 +279,7 @@ void FKspEditor::Staging(FKspSim& Sim, FKspStagingView& Out)
 	Out.TotalBurnTime = S->total_burn_time;
 	for (uint32 I = 0; I < S->stage_count; ++I)
 	{
-		const kspcore_staging_stage& Stage = Element(S->stages, I);
+		const kspcore_staging_stage& Stage = EdElement(S->stages, I);
 		FKspStagingStage& Dst = Out.Stages.AddDefaulted_GetRef();
 		Dst.InverseStage = Stage.inverse_stage;
 		Dst.bHasDeltaV = Stage.has_delta_v != 0;
@@ -294,10 +294,10 @@ void FKspEditor::Staging(FKspSim& Sim, FKspStagingView& Out)
 		Dst.BurnTime = Stage.burn_time;
 		for (uint32 K = 0; K < Stage.icon_count; ++K)
 		{
-			const kspcore_staging_icon& Icon = Element(S->icons, Stage.first_icon + K);
+			const kspcore_staging_icon& Icon = EdElement(S->icons, Stage.first_icon + K);
 			FKspStagingIcon& D = Dst.Icons.AddDefaulted_GetRef();
 			D.PartId = Icon.part_id;
-			D.Icon = Utf8(Icon.icon);
+			D.Icon = EdUtf8(Icon.icon);
 			D.InverseStage = Icon.inverse_stage;
 			D.GroupedCount = Icon.grouped_count;
 			D.bGrouped = Icon.grouped != 0;
@@ -317,7 +317,7 @@ void FKspEditor::Messages(FKspSim& Sim, TArray<FString>& Out)
 	const uint32 Count = kspcore_view_screen_messages(Sim.Handle, &Messages);
 	for (uint32 I = 0; I < Count; ++I)
 	{
-		Out.Add(Utf8(Element(Messages, I).text));
+		Out.Add(EdUtf8(EdElement(Messages, I).text));
 	}
 }
 
@@ -333,8 +333,8 @@ void FKspEditor::Categories(FKspSim& Sim, int32 Group, TArray<FKspEditorCategory
 	const size_t Count = kspcore_editor_categories(Sim.Handle, Group, &List);
 	for (size_t I = 0; I < Count; ++I)
 	{
-		const kspcore_editor_category& C = Element(List, I);
-		Out.Add({ C.group, C.index, Utf8(C.name), Utf8(C.title), Utf8(C.icon), C.part_count });
+		const kspcore_editor_category& C = EdElement(List, I);
+		Out.Add({ C.group, C.index, EdUtf8(C.name), EdUtf8(C.title), EdUtf8(C.icon), C.part_count });
 	}
 }
 
@@ -361,17 +361,17 @@ void FKspEditor::Parts(FKspSim& Sim, const FKspEditorPartQuery& Query, TArray<FK
 	Out.Reserve(int32(Count));
 	for (size_t I = 0; I < Count; ++I)
 	{
-		const kspcore_editor_part_info& P = Element(List, I);
+		const kspcore_editor_part_info& P = EdElement(List, I);
 		FKspEditorPartInfo& D = Out.AddDefaulted_GetRef();
 		D.ModelId = P.model_id;
-		D.Name = Utf8(P.name);
-		D.Title = Utf8(P.title);
-		D.Manufacturer = Utf8(P.manufacturer);
-		D.Description = Utf8(P.description);
-		D.ModuleInfo = Utf8(P.module_info);
-		D.Tags = Utf8(P.tags);
-		D.TechRequired = Utf8(P.tech_required);
-		D.BulkheadProfiles = Utf8(P.bulkhead_profiles);
+		D.Name = EdUtf8(P.name);
+		D.Title = EdUtf8(P.title);
+		D.Manufacturer = EdUtf8(P.manufacturer);
+		D.Description = EdUtf8(P.description);
+		D.ModuleInfo = EdUtf8(P.module_info);
+		D.Tags = EdUtf8(P.tags);
+		D.TechRequired = EdUtf8(P.tech_required);
+		D.BulkheadProfiles = EdUtf8(P.bulkhead_profiles);
 		D.Category = P.category;
 		D.Cost = P.cost;
 		D.Mass = P.mass;
@@ -380,11 +380,11 @@ void FKspEditor::Parts(FKspSim& Sim, const FKspEditorPartQuery& Query, TArray<FK
 		D.MaxTemperature = P.max_temperature;
 		D.CrashTolerance = P.crash_tolerance;
 		D.bGreyed = P.greyed != 0;
-		D.GreyedReason = Utf8(P.greyed_reason);
+		D.GreyedReason = EdUtf8(P.greyed_reason);
 		for (uint32 R = 0; R < P.resource_count && Resources; ++R)
 		{
-			const kspcore_editor_part_resource_info& Res = Element(Resources, P.first_resource + R);
-			D.Resources.Add({ Utf8(Res.name), Utf8(Res.title), Res.amount, Res.max_amount });
+			const kspcore_editor_part_resource_info& Res = EdElement(Resources, P.first_resource + R);
+			D.Resources.Add({ EdUtf8(Res.name), EdUtf8(Res.title), Res.amount, Res.max_amount });
 		}
 	}
 }
@@ -401,8 +401,8 @@ void FKspEditor::Crew(FKspSim& Sim, TArray<FKspEditorSeat>& Out)
 	const size_t Count = kspcore_editor_crew(Sim.Handle, &List);
 	for (size_t I = 0; I < Count; ++I)
 	{
-		const kspcore_editor_seat& S = Element(List, I);
-		Out.Add({ S.part_id, Utf8(S.part_title), S.seat, Utf8(S.kerbal), Utf8(S.trait), S.attached != 0 });
+		const kspcore_editor_seat& S = EdElement(List, I);
+		Out.Add({ S.part_id, EdUtf8(S.part_title), S.seat, EdUtf8(S.kerbal), EdUtf8(S.trait), S.attached != 0 });
 	}
 }
 
@@ -418,8 +418,8 @@ void FKspEditor::CrewAvailable(FKspSim& Sim, TArray<FKspEditorKerbal>& Out)
 	const size_t Count = kspcore_editor_crew_available(Sim.Handle, &List);
 	for (size_t I = 0; I < Count; ++I)
 	{
-		const kspcore_editor_kerbal& K = Element(List, I);
-		Out.Add({ Utf8(K.name), Utf8(K.trait), K.experience_level, K.veteran != 0 });
+		const kspcore_editor_kerbal& K = EdElement(List, I);
+		Out.Add({ EdUtf8(K.name), EdUtf8(K.trait), K.experience_level, K.veteran != 0 });
 	}
 }
 
@@ -447,12 +447,12 @@ void FKspEditor::Report(FKspSim& Sim, TArray<FKspEditorConcern>& Out)
 	const size_t Count = kspcore_editor_report(Sim.Handle, &List);
 	for (size_t I = 0; I < Count; ++I)
 	{
-		const kspcore_editor_concern& C = Element(List, I);
+		const kspcore_editor_concern& C = EdElement(List, I);
 		FKspEditorConcern& D = Out.AddDefaulted_GetRef();
-		D.Type = Utf8(C.type);
+		D.Type = EdUtf8(C.type);
 		D.Severity = C.severity;
-		D.Title = Utf8(C.title);
-		D.Description = Utf8(C.description);
+		D.Title = EdUtf8(C.title);
+		D.Description = EdUtf8(C.description);
 		D.PartIds.Append(C.part_ids, int32(C.part_count));
 	}
 }
@@ -475,11 +475,11 @@ bool FKspEditor::Check(FKspSim& Sim, FKspEditorCheck& Out)
 	{
 		return false;
 	}
-	Out.Type = Utf8(C.type);
-	Out.Title = Utf8(C.title);
-	Out.Description = Utf8(C.description);
-	Out.Proceed = Utf8(C.proceed);
-	Out.Abort = Utf8(C.abort);
+	Out.Type = EdUtf8(C.type);
+	Out.Title = EdUtf8(C.title);
+	Out.Description = EdUtf8(C.description);
+	Out.Proceed = EdUtf8(C.proceed);
+	Out.Abort = EdUtf8(C.abort);
 	return true;
 }
 
