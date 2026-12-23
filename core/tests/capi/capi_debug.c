@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
     fact_text("time", OK("/time"));
     fact_text("comment", OK("/comment KSP is great!"));
     fact_text("vessels", OK("/vessels"));
-    CHECK(strstr(OK("/waypoint"), "Added waypoint") != NULL);
+    CHECK(strstr(OK("/waypoint"), "Added waypoint") != NULL); /* tags the current position; the scenario runs in flight since WP-46b */
     console(KSPCORE_CONSOLE_UNAVAILABLE, "/stacktrace");
     console(KSPCORE_CONSOLE_UNAVAILABLE, "/maxtech");
     console(KSPCORE_CONSOLE_BAD_ARGS, "/cheat nosuch");
