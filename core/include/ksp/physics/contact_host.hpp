@@ -155,6 +155,7 @@ private:
     // One side of a contact, taken from the binding of the step that reported it
     struct ContactSide {
         Part* part = nullptr;        // the collider's part; null: a static collider or a physical object
+        BodyId object = kInvalidBody;  // a physical object's body
         bool bound = false;          // the body is a vessel's
         Vector3d arm;                // from the body's centre of mass to the one of the part's rigidbody
         bool hasRigidbody = false;
@@ -168,6 +169,7 @@ private:
     struct PairMemory {
         Part* colliderPart1 = nullptr;
         Part* colliderPart2 = nullptr;   // null for a static collider
+        BodyId object1 = kInvalidBody, object2 = kInvalidBody;  // physical objects
         uint64_t otherKey = 0;
         bool otherStatic = false;
     };
@@ -187,6 +189,7 @@ private:
     VesselPhysics* BindingOfBody(BodyId body, int& cluster) const;
     Vector3d PartRbVelocity(VesselPhysics& vp, Part& part) const;  // physics-frame velocity of the part's rb (centre of mass)
     ContactSide SideOf(VesselPhysics* vp, Part* part, const Vector3d& eventCom) const;
+    ContactSide ObjectSide(BodyId body) const;
     UnityEngine::Collision MakeCollision(const PhysicsWorld::ContactEvent& e, bool mirrored, const ContactSide& self, const ContactSide& other) const;
     // Takes the world's undispatched events and finds their parts. Before the messages, and before a step's joint breaks: these rebind the
     // vessels, and the bodies the events name are gone then (VesselPhysicsHost::beforeBreaks).

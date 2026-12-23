@@ -16,6 +16,21 @@ physicalObject::~physicalObject() {
     if (world != nullptr && world->IsValid(rb)) world->RemoveBody(rb);
 }
 
+// physicalObject.cs:22
+void physicalObject::DelayColliders() {
+    waiting_ = true;
+    waited_ = 0.0f;
+    world->SetBodyCollisions(rb, false);
+}
+
+void physicalObject::AfterPhysics(float fixedDeltaTime) {
+    if (!waiting_) return;
+    waited_ += fixedDeltaTime;
+    if (waited_ < colliderDelay) return;
+    waiting_ = false;
+    world->SetBodyCollisions(rb, true);
+}
+
 // physicalObject.cs:48
 bool physicalObject::UpdateWantsDestroy(const Vector3f& position, bool hasActiveVessel, const Vector3f& activeVesselPosition) const {
     if (TimeWarp::CurrentRate() > 1.0f && TimeWarp::WarpMode() == TimeWarp::Modes::HIGH) return true;

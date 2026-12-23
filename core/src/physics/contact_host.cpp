@@ -11,6 +11,7 @@
 
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/modules/deployables.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/physics/krakensbane.hpp"
 #include "ksp/physics/part_forces.hpp"
@@ -321,6 +322,15 @@ ContactHost::ContactSide ContactHost::SideOf(VesselPhysics* vp, Part* part, cons
     return s;
 }
 
+// WP-FIX-19: a body that is no vessel's (a fairing panel): its mass is what Part.HandleCollision (Part.cs:3617) weighs the speed with
+ContactHost::ContactSide ContactHost::ObjectSide(BodyId body) const {
+    ContactSide s;
+    s.object = body;
+    s.hasRigidbody = true;
+    s.rigidbodyMass = bubble_->World().IsValid(body) ? bubble_->World().GetMass(body) : 0.0f;
+    return s;
+}
+
 // A Collision for the part `self.part` (its collider touched) against the other side of `e` (mirrored: the event seen from body2)
 Collision ContactHost::MakeCollision(const PhysicsWorld::ContactEvent& e, bool mirrored, const ContactSide& self, const ContactSide& other) const {
     Part *const thisPart = self.part, *const otherPart = other.part;
@@ -335,6 +345,12 @@ Collision ContactHost::MakeCollision(const PhysicsWorld::ContactEvent& e, bool m
         c.isPQ = info.isPQ;
         c.pqBody = info.pqBody;
         c.crashObjectName = info.crashObjectName;
+    } else if (other.object != kInvalidBody) {
+        c.layer = 19;  // PhysicalObjects
+        c.collider = ColliderRef{(1ull << 62) | other.object, c.layer};
+        c.name = "physicalObject";
+        c.otherHasRigidbody = other.hasRigidbody;
+        c.otherRigidbodyMass = other.rigidbodyMass;
     } else {
         c.collider = ColliderRef{PartColliderId(otherPart), 0};
         c.layer = 0;
@@ -375,8 +391,10 @@ void ContactHost::BindContacts() {
             if (e.kind == Kind::Exit) continue;
             int cl = -1;
             if (VesselPhysics* vp = BindingOfBody(e.body1, cl)) p.sides[i].first = SideOf(vp, vp->PartAt(e.sub1), e.com1);
+            else p.sides[i].first = ObjectSide(e.body1);
             if (e.otherStatic) continue;
             if (VesselPhysics* vp = BindingOfBody(e.body2, cl)) p.sides[i].second = SideOf(vp, vp->PartAt(static_cast<size_t>(e.other)), e.com2);
+            else p.sides[i].second = ObjectSide(e.body2);
         }
         p.events = std::move(events);
         pending_.push_back(std::move(p));
@@ -422,6 +440,8 @@ void ContactHost::DispatchPass(const PendingStep& pending, PhysicsWorld::Contact
             PairMemory& m = pairs_[key];
             m.colliderPart1 = c1;
             m.colliderPart2 = c2;
+            m.object1 = side1.object;
+            m.object2 = side2.object;
             m.otherKey = e.other;
             m.otherStatic = e.otherStatic;
         } else {
@@ -429,20 +449,30 @@ void ContactHost::DispatchPass(const PendingStep& pending, PhysicsWorld::Contact
             if (it == pairs_.end()) continue;
             c1 = it->second.colliderPart1;
             c2 = it->second.colliderPart2;
+            const BodyId object = it->second.object1 != kInvalidBody ? it->second.object1 : it->second.object2;
+            const bool first = it->second.object1 != kInvalidBody;
             pairs_.erase(it);
             // Unity sends no OnCollisionExit for a collider that was destroyed or disabled: a dead part / a removed static collider
             if (c1 != nullptr && !Alive(c1)) c1 = nullptr;
             if (c2 != nullptr && !Alive(c2)) c2 = nullptr;
             if (e.otherStatic && bubble_->World().StaticBody(e.other) == kInvalidBody) continue;
-            if (!e.otherStatic && (c1 == nullptr || c2 == nullptr)) continue;
+            if (object != kInvalidBody ? !bubble_->World().IsValid(object) || (first ? c2 : c1) == nullptr : !e.otherStatic && (c1 == nullptr || c2 == nullptr)) continue;
             side1 = SideOf(c1 != nullptr && c1->vessel != nullptr ? BindingOf(*c1->vessel) : nullptr, c1, e.com1);
             side2 = SideOf(c2 != nullptr && c2->vessel != nullptr ? BindingOf(*c2->vessel) : nullptr, c2, e.com2);
+            if (object != kInvalidBody) (first ? side1 : side2) = ObjectSide(object);
         }
         auto send = [&](Part* receiver, const Collision& col, Part* colliderPart) {
             if (receiver == nullptr || receiver->vessel == nullptr) return;
             if (recordDispatch) lastDispatch_.push_back(DispatchRecord{pass, receiver, colliderPart, col});
             switch (pass) {
-                case Kind::Enter: ++enters_; receiver->OnCollisionEnter(col); break;
+                case Kind::Enter:
+                    ++enters_;
+                    receiver->OnCollisionEnter(col);
+                    // Unity sends it to every behaviour of the GameObject: a solar panel, a radiator or an antenna breaks (ModuleDeployablePart.cs:854; WP-FIX-19)
+                    if (Alive(receiver) && receiver->State() != PartStates::DEAD)
+                        for (size_t k = 0; k < receiver->Modules().Count(); ++k)
+                            if (auto* d = dynamic_cast<ModuleDeployablePart*>(receiver->Modules().GetModule(k))) d->OnCollisionEnter(col.relativeVelocity.magnitude());
+                    break;
                 case Kind::Stay: ++stays_; receiver->OnCollisionStay(col); break;
                 case Kind::Exit: ++exits_; receiver->OnCollisionExit(col); break;
             }
