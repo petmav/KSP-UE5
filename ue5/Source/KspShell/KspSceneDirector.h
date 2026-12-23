@@ -153,8 +153,15 @@ private:
 	void TickLoading();
 	void EnterScene();
 	void TickFlight();
-	void ShowMainMenu();
+	/** Why: what went wrong on the way there, shown above the entries. */
+	void ShowMainMenu(const FString& Why = FString());
 	void ShowLoadingScreen();
+	/** The loading screen's text; how many shaders are left at a first start, which can take minutes. */
+	void SetLoadingText(const FString& Message);
+	/** The shell is off because of an error (core did not start, or stopped): the reason, "Main menu" to start again, and "Quit". */
+	void ShowProblem(const FString& Why);
+	/** A pause menu command core refused: the reason, and the way back to the pause menu. */
+	void ShowRefusal();
 	/** The loading screen, then Call (null: core was asked already); back where it was when Call fails. */
 	bool ChangeScene(TFunction<bool()> Call);
 	void ShowPauseMenu();
@@ -164,6 +171,8 @@ private:
 	void ClosePauseMenu();
 	void OnClicked(FName Id);
 	void SetMenu(const FKspMenuContent& Content);
+	/** The menu into the game viewport, once there is one. */
+	void AttachMenu();
 	void RemoveMenu();
 	bool HasQuickSaveFile() const;
 	FString Text(const TCHAR* Tag, const FString* Arg = nullptr) const;
@@ -180,6 +189,12 @@ private:
 	int32 LoadCount = 0;
 	uint32 PauseKeySerial = 0;
 	double LoadStartSeconds = 0.0;
+	/** The sim's frame count when the loading screen went up: core has to ask for a scene within the next ones (CheckLoadAnswer). */
+	int64 LoadStartFrame = 0;
+	bool CheckLoadAnswer();
+	/** Shaders left at the last text of the loading screen, and when it was written. */
+	int32 ShadersShown = 0;
+	double ShadersShownSeconds = 0.0;
 	double LastLoadSeconds = 0.0;
 	double FirstFlightReadySeconds = 0.0;
 

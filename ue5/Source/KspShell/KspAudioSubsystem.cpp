@@ -129,16 +129,17 @@ void UKspAudioSubsystem::Tick(float DeltaTime)
 			return;
 		}
 	}
-	// without a new sim frame the frame's sound events are still in core's snapshot: updating again would play them twice
-	if (Subsystem->GetFrameCount() == HeardFrame)
-	{
-		return;
-	}
-	HeardFrame = Subsystem->GetFrameCount();
 	// before the first game core has no scene of its own; a launch from the space center goes through an editor scene that is not shown
 	const FKspCareerShell* Career = Director ? Director->GetCareer() : nullptr;
 	const int32 Scene = Shell == EKspShellState::MainMenu ? KspScene::MainMenu
 		: Career && Career->GetScreen() == EKspCareerScreen::Launch ? KspScene::SpaceCenter : -1;
+	// without a new sim frame the frame's sound events are still in core's snapshot: updating again would play them twice. Core reads them only in
+	// its own scene (audio_host.cpp, AudioHost::Update). In the main menu no sim frames run, and its music needs several updates to start
+	if (Scene < 0 && Subsystem->GetFrameCount() == HeardFrame)
+	{
+		return;
+	}
+	HeardFrame = Subsystem->GetFrameCount();
 	const FKspEditorScreen* Editor = Director ? Director->GetEditor() : nullptr;
 	if (FKspAudio::Update(*Core, DeltaTime, Scene, Editor ? Editor->View().Facility : 0, Frame))
 	{

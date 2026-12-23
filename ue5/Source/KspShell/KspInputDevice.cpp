@@ -1,5 +1,9 @@
 #include "KspInputDevice.h"
 
+#include "Engine/Console.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Input/Events.h"
 
 namespace
@@ -168,7 +172,7 @@ bool FKspInputDevice::Press(const FKey& Key)
 	KeyCodesOf(Key, Codes);
 	for (int32 Code : Codes)
 	{
-		if (!Held.Contains(Code) && !(bCaptured && IsKeyboardCode(Code)))   // a repeat of a held key is not a new press
+		if (!Held.Contains(Code) && !((bCaptured || bTyping) && IsKeyboardCode(Code)))   // a repeat of a held key is not a new press
 		{
 			Held.Add(Code);
 			Down.Add(Code);
@@ -213,6 +217,15 @@ void FKspInputDevice::ReleaseAll()
 	Up.Append(Held);
 	Held.Reset();
 	bLeftAlt = bRightAlt = false;
+}
+
+void FKspInputDevice::Forget()
+{
+	Down.Reset();
+	Up.Reset();
+	Held.Reset();
+	MouseDelta = FVector2D::ZeroVector;
+	Wheel = 0.0f;
 }
 
 void FKspInputDevice::ReleaseKeyboard()
@@ -279,13 +292,34 @@ void FKspInputDevice::TakeFrame(FKspInputFrame& Out, const FIntPoint& ScreenSize
 
 // The handlers do not consume, except for the debug window's toggle and close presses: an event goes on to Slate and the viewport as if the device were not there.
 
+namespace
+{
+	/**
+	 * Unreal's console is open, or a text field of the shell has the keyboard (the new game's name, the editor's fields). This device sees every
+	 * key before they do, so it has to ask: what is typed there must not stage a rocket.
+	 */
+	bool IsTextFieldFocused(FSlateApplication& SlateApp)
+	{
+		const UGameViewportClient* Viewport = GEngine ? GEngine->GameViewport.Get() : nullptr;
+		if (Viewport && Viewport->ViewportConsole && Viewport->ViewportConsole->ConsoleActive())
+		{
+			return true;
+		}
+		const TSharedPtr<SWidget> Focused = SlateApp.GetKeyboardFocusedWidget();
+		return Focused && (Focused->GetType() == FName("SEditableText") || Focused->GetType() == FName("SMultiLineEditableText"));
+	}
+}
+
 bool FKspInputDevice::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)
 {
-	if (!InKeyEvent.IsRepeat())
+	if (InKeyEvent.IsRepeat())
 	{
-		return Press(InKeyEvent.GetKey());
+		return false;
 	}
-	return false;
+	bTyping = IsTextFieldFocused(SlateApp);
+	const bool bConsumed = Press(InKeyEvent.GetKey());
+	bTyping = false;
+	return bConsumed;
 }
 
 bool FKspInputDevice::HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)

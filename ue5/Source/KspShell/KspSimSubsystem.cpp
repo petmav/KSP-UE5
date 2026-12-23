@@ -19,7 +19,9 @@
 #include "KspMapView.h"
 #include "KspPartAssets.h"
 #include "KspPartWindowHost.h"
+#include "KspCareerShell.h"
 #include "KspScatterView.h"
+#include "KspSceneDirector.h"
 #include "KspShell.h"
 #include "KspSceneLight.h"
 #include "KspSkyView.h"
@@ -381,6 +383,12 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
 	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()) ||
 		(PartWindow && PartWindow->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
+	if (ScriptedKeys.IsEmpty() && !SceneView)
+	{
+		// a flight has no scene view, but the director's full-screen pause menu and the career shell's science dialog lie over it
+		const UKspSceneDirector* Director = GetWorld()->GetSubsystem<UKspSceneDirector>();
+		bUiHover |= Director && (Director->GetMenu().IsValid() || (Director->GetCareer() && Director->GetCareer()->IsPointerOverUi()));
+	}
 	if (bHadFocus && !bFocus)
 	{
 		InputDevice->ReleaseAll();   // no key-up reaches a window without focus

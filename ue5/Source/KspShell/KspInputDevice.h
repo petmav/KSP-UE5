@@ -69,6 +69,12 @@ public:
 	void MouseWheel(float Delta);
 	/** Forgets every held key and button (focus lost: no key-up will come). */
 	void ReleaseAll();
+	/**
+	 * Forgets everything that has not been reported yet, and what is held: it belongs to a screen that is gone. While core's frames are held
+	 * (main menu, loading screen) nobody takes frames, and without this the first frame of the new scene would get all of it at once: a name
+	 * typed for a new game as key commands, the mouse's way over the menu as one jump of the camera.
+	 */
+	void Forget();
 
 	/**
 	 * The frame since the previous call. MousePosition is in viewport pixels with Unreal's origin (top left); it is reported to core
@@ -89,6 +95,8 @@ public:
 
 private:
 	bool IsCaptured() const { return KeyboardCaptured && KeyboardCaptured(); }
+	/** Set while a key press of Slate is handled: another text field than the debug window's has the keyboard. Its keys are not core's. */
+	bool bTyping = false;
 	/** Releases the held keyboard keys (not mouse buttons or gamepad). */
 	void ReleaseKeyboard();
 
