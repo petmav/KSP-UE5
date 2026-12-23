@@ -84,7 +84,7 @@ static void science_dialog(const char* craft) {
     press(KSPCORE_CMD_SCIENCE_PAGE, -1, 0);
     CHECK(dialog()->page_index == 1);
     page_values("thermometer");
-    CHECK(dialog()->show_reset == 0 && dialog()->warning[0] == 0);
+    CHECK(dialog()->show_reset == 1 && dialog()->warning[0] == 0); /* an experiment's page offers Reset; no warning: rerunnable */
     /* discard the thermometer's: its page goes, the next one is the first (NextPage from a removed page) */
     press(KSPCORE_CMD_SCIENCE_DISCARD, 0, 0);
     CHECK(dialog()->page_count == 2 && dialog()->page_index == 0);
