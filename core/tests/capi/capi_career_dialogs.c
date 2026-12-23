@@ -4,12 +4,12 @@
  *             discard / reset, the transmit warning and a transmission
  *   recover   "Recover": the mission summary's science, parts, resources and crew against the save
  *   autosave  FlightAutoSave after AUTOSAVE_INTERVAL (300 s of game time): the message, persistent and its backup
- *   purchase  the editor's entry purchase of a part, with BypassEntryPurchaseAfterResearch off
+ *   purchase  the editor's entry purchase of a part researched with BypassEntryPurchaseAfterResearch off
  * Numbers are printed as "value <name> <number>"; core/tools/wp46c/career_dialogs_reference.py computes the same numbers from the craft
  * and config files and compares them.
  *
- * SYNTHETIC: the funds written into the new game's save, the kerbal name tables, the flat reputation curves, the difficulty setting of
- * "purchase" and the part it takes out of the start node's purchased list.
+ * SYNTHETIC: the funds written into the new game's save, the kerbal name tables, the flat reputation curves, and in "purchase" the
+ * difficulty setting and the science written into the save.
  *
  *   capi_career_dialogs <game_root> <data_dir> <reduced_model_dir> <saves_dir> <send craft>
  */
@@ -107,7 +107,13 @@ static void science_dialog(const char* craft) {
     press(KSPCORE_CMD_SCIENCE_TRANSMIT, 0, 0);
     press(KSPCORE_CMD_SCIENCE_ANSWER, 1, 0);
     CHECK(kspcore_science_dialog_get(sim) == NULL);
+    n_seen = 0;
     frames(1500);
+    {
+        int i;
+        for (i = 0; i < n_seen; ++i)
+            if (seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE) printf("message: %s\n", seen[i].text);
+    }
     value("goo.science_transmitted", saved("sent").science - before);
 }
 
@@ -187,6 +193,8 @@ static void autosave(const char* craft) {
     scene(SCENE_MAINMENU);
 }
 
+#define BOUGHT "liquidEngine2.v2" /* a part of the basicRocketry node with an entry cost */
+
 static int tech_has(const char* file, const char* part) {
     kspcore_confignode* root = load_save(file);
     const kspcore_confignode* rnd = scenario(root, "ResearchAndDevelopment");
@@ -216,22 +224,25 @@ static void purchase(void) {
     go(SCENE_MAINMENU);
     root = load_save("persistent");
     set_value(child(child(child(root, "GAME", 0), "PARAMETERS", 0), "DIFFICULTY", 0), "BypassEntryPurchaseAfterResearch", "False");
+    set_value(scenario(root, "ResearchAndDevelopment"), "sci", "1000");
     store_save(root, "persistent");
     kspcore_confignode_release(root);
     CHECK(kspcore_game_load(sim, "dlg_buy", "persistent") == 1);
     go(SCENE_SPACECENTER);
-    CHECK(kspcore_editor_part_purchase(sim, "mk1pod.v2", &p) == -1); /* no editor here */
+    CHECK(kspcore_editor_part_purchase(sim, BOUGHT, &p) == -1); /* no editor here */
+    command(KSPCORE_CMD_RD_RESEARCH, 0, 0, 0.0, 0.0, "basicRocketry"); /* researched, its parts not yet bought */
+    frames(2);
     open_vab();
     CHECK(kspcore_editor_part_purchase(sim, "no.such.part", &p) == -1);
-    CHECK(kspcore_editor_part_purchase(sim, "mk1pod.v2", &p) == 0);
+    CHECK(kspcore_editor_part_purchase(sim, BOUGHT, &p) == 0);
     CHECK(p.required == 1 && p.affordable == 1 && p.button_text[0] != 0);
     value("buy.entry_cost", p.entry_cost);
     printf("button: %s\n", p.button_text);
-    CHECK(!tech_has("persistent", "mk1pod.v2"));
+    CHECK(!tech_has("persistent", BOUGHT));
     funds = saved("vab_before").funds;
-    command(KSPCORE_CMD_EDITOR_PURCHASE_PART, 0, 0, 0.0, 0.0, "mk1pod.v2");
-    CHECK(kspcore_editor_part_purchase(sim, "mk1pod.v2", &p) == 0 && p.required == 0);
-    CHECK(tech_has("persistent", "mk1pod.v2"));
+    command(KSPCORE_CMD_EDITOR_PURCHASE_PART, 0, 0, 0.0, 0.0, BOUGHT);
+    CHECK(kspcore_editor_part_purchase(sim, BOUGHT, &p) == 0 && p.required == 0);
+    CHECK(tech_has("persistent", BOUGHT));
     value("buy.paid", funds - read_career("persistent").funds);
 }
 

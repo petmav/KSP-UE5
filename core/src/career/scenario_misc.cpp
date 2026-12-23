@@ -558,7 +558,7 @@ void VesselRecovery::recoverVesselCrew(ProtoVessel* pv, KSP::UI::Screens::Missio
             // CrewWidget.cs: CrewWidget.Create (the experience of this flight, before the log is archived)
             KSP::UI::Screens::MissionRecoveryDialog::CrewWidget w;
             w.name = protoCrewMember.name().value_or(std::string());
-            w.trait = protoCrewMember.experienceTrait != nullptr ? protoCrewMember.experienceTrait->TypeName() : std::string();
+            w.trait = protoCrewMember.experienceTrait != nullptr ? Localizer::Format(protoCrewMember.experienceTrait->TypeName()) : std::string();
             w.isTourist = protoCrewMember.type() == ProtoCrewMember::KerbalType::Tourist;
             w.veteran = protoCrewMember.veteran;
             w.female = protoCrewMember.gender() == ProtoCrewMember::Gender::Female;

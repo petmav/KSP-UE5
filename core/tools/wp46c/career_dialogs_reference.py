@@ -24,7 +24,7 @@ def main():
     craft = rest[4]
     run = subprocess.run([exe] + rest, capture_output=True, text=True, errors="replace")
     sys.stdout.write("".join(l + "\n" for l in run.stdout.splitlines()
-                             if l.startswith(("value", "--", "goo", "barometer:", "thermometer:", "question", "summary", "part:",
+                             if l.startswith(("value", "--", "message", "goo", "barometer:", "thermometer:", "question", "summary", "part:",
                                               "resource:", "science:", "crew:", "button", "capi", "FAIL"))))
     if run.returncode != 0:
         sys.stdout.write(run.stdout[-3000:])
@@ -74,8 +74,8 @@ def main():
         "recover.science_earned": expected["thermometer.recovery"],
         "recover.science_saved": expected["thermometer.recovery"],
         "recover.reputation": 25.0,  # Reputation.cs:164, one crew member, flat curve
-        "buy.entry_cost": entry["mk1pod.v2"],
-        "buy.paid": entry["mk1pod.v2"],
+        "buy.entry_cost": entry["liquidEngine2.v2"],
+        "buy.paid": entry["liquidEngine2.v2"],
     })
     bad = 0
     for name, want in expected.items():
