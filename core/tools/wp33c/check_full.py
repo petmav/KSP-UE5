@@ -67,9 +67,10 @@ def expected(root):
     held("after-save")
     slots("reloaded", *full)
     # EVA: two lamps, and no second one where the first stands
-    call("lamps-swap", 2)
-    call("jetpack-away", 1)
-    slots("lamps", ("-", 0), (lamp, 2))
+    # KSP clears the whole slot when it deploys from a stack (ModuleInventoryPart.cs:1313), so each lamp has a slot of its own
+    call("lamp-a", 1)
+    call("lamp-b", 1)
+    slots("lamps", (lamp, 1), (lamp, 1))
     out.append("ghost\tfirst\t1")
     out.append("vessels\tfirst\t1")
     slots("after-first", ("-", 0), (lamp, 1))
@@ -81,7 +82,7 @@ def expected(root):
 
 
 def expected_repairs(engineer):
-    """A Mk1 pod's kerbal outside, beside a cut parachute and a broken leg (both offered within 4 m, unfocusedRange)."""
+    """A kerbal of Kerbal X outside, beside a cut parachute and a broken leg (both offered within 4 m, unfocusedRange)."""
     out = []
 
     def attempt(tag, no_engineer, spoke, still):
@@ -114,14 +115,14 @@ def expected_repairs(engineer):
 
 def main():
     a = argparse.ArgumentParser()
-    for name in ("exe", "root", "data", "models", "craft", "repair-craft", "work"):
+    for name in ("exe", "root", "data", "models", "craft", "work"):
         a.add_argument("--" + name, required=True)
     a = a.parse_args()
     shutil.rmtree(a.work, ignore_errors=True)
     bad = total = 0
     runs = [("main", expected(a.root), []),
-            ("pilot", expected_repairs(False), [a.repair_craft, "Jebediah Kerman"]),
-            ("engineer", expected_repairs(True), [a.repair_craft, "Bill Kerman"])]
+            ("pilot", expected_repairs(False), ["Jebediah Kerman"]),
+            ("engineer", expected_repairs(True), ["Bill Kerman"])]
     for label, want, extra in runs:
         saves = os.path.join(a.work, label, "ksp", "saves")
         os.makedirs(saves)

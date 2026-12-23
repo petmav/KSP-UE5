@@ -7,7 +7,7 @@
  *
  *   VAB     a held part goes back with every slot of the pod taken (after one swap, after two, when its kerbal has left the seat),
  *           and an editor save made with a part on the cursor keeps it
- *   repairs (a run of its own per kerbal) the repair buttons of a broken leg and a cut parachute: a pilot is refused, an engineer
+ *   repairs (a run of its own per kerbal, `repairing_kerbal`) the repair buttons of a broken leg and a cut parachute: a pilot is refused, an engineer
  *           without kits repairs the parachute only, with kits the leg too
  *   EVA     a ground part cannot be put where another one stands
  */
@@ -203,7 +203,8 @@ static void vab(const char* craft, char name[3][64]) {
     pod = part_named(pod_name);
     slots_of("reloaded", pod, "");
 
-    drop_from(pod, "", 2); /* the launched craft keeps a free slot */
+    drop_from(pod, "", 0); /* the launched craft keeps two free slots */
+    drop_from(pod, "", 2);
     add(pod, "", "groundLight1", 1, 0); /* two lamps */
 }
 
@@ -295,10 +296,59 @@ static void attempt(const char* tag, const char* event) {
     }
 }
 
-/* a craft with a single-seat pod, the parachute and the landing legs within 4 m of its hatch; `who` sits in the pod */
+/* the point (body-fixed, as the snapshot's) in the pod's own frame, which is the vessel's: the pod is Kerbal X's root part */
+static void in_pod_frame(uint32_t pod, const double* at, double* local) {
+    const kspcore_snapshot_view* v = snap();
+    uint32_t i;
+    for (i = 0; i < v->part_count; ++i)
+        if (v->parts[i].id == pod) {
+            const float* q = v->parts[i].rotation;
+            const double x = -q[0], y = -q[1], z = -q[2], w = q[3];
+            double d[3], t[3];
+            int k;
+            for (k = 0; k < 3; ++k) d[k] = at[k] - v->parts[i].position[k];
+            t[0] = 2.0 * (y * d[2] - z * d[1]);
+            t[1] = 2.0 * (z * d[0] - x * d[2]);
+            t[2] = 2.0 * (x * d[1] - y * d[0]);
+            local[0] = d[0] + w * t[0] + y * t[2] - z * t[1];
+            local[1] = d[1] + w * t[1] + z * t[0] - x * t[2];
+            local[2] = d[2] + w * t[2] + x * t[1] - y * t[0];
+            return;
+        }
+    CHECK(0);
+}
+
+/* moves the part that holds `module` (the first one in the save) to `at` in the vessel's frame */
+static void move_part(const char* path, const char* module, const double* at) {
+    size_t size;
+    char* text = slurp(path, &size);
+    char* found = strstr(text, module);
+    char* part = NULL;
+    char* from;
+    char* to;
+    char* p;
+    FILE* f;
+    CHECK(found != NULL);
+    for (p = strstr(text, "PART\r\n"); p != NULL && p < found; p = strstr(p + 1, "PART\r\n")) part = p;
+    for (p = strstr(text, "PART\n"); p != NULL && p < found; p = strstr(p + 1, "PART\n")) part = p;
+    CHECK(part != NULL);
+    from = strstr(part, "\tposition = ");
+    CHECK(from != NULL && from < found);
+    to = strpbrk(from, "\r\n");
+    f = fopen(path, "wb");
+    CHECK(f != NULL);
+    fwrite(text, 1, (size_t)(from - text), f);
+    fprintf(f, "\tposition = %.9g,%.9g,%.9g", at[0], at[1], at[2]);
+    fputs(to, f);
+    fclose(f);
+    free(text);
+}
+
+/* Kerbal X with `who` outside. No crewed pod of the test data has both a leg and a parachute within the buttons' 4 m of its stand-in
+ * hatch, so the save puts them there: half way from the pod to where the kerbal hangs. */
 static void repairs(const char* craft, const char* who) {
-    const kspcore_editor_seat* seats;
     char path[1200];
+    double local[3];
     uint32_t pod, kerbal, self, i;
     CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_BUILDING, NULL) == 1);
     for (i = 0; i < 5 && requested_scene() < 0; ++i) frames(1);
@@ -308,9 +358,6 @@ static void repairs(const char* craft, const char* who) {
     frames(5);
     CHECK(kspcore_editor_load_craft(sim, craft, 0) == 1);
     frames(10);
-    CHECK(kspcore_editor_crew(sim, &seats) >= 1);
-    CHECK(kspcore_editor_crew_assign(sim, seats[0].part_id, seats[0].seat, who) == 1);
-    frames(2);
     pod = part_named(pod_name);
     CHECK(pod != 0);
     add(pod, "", "evaRepairKit", 0, 0);
@@ -319,7 +366,21 @@ static void repairs(const char* craft, const char* who) {
 
     CHECK(kspcore_game_quicksave(sim) == 1);
     snprintf(path, sizeof path, "%s/%s/quicksave.sfs", saves_dir, save_folder);
+    pod = part_named(pod_name);
+    kerbal = leave(pod, who);
+    {
+        const kspcore_snapshot_view* v = snap();
+        const double* at = NULL;
+        for (i = 0; i < v->part_count; ++i)
+            if (v->parts[i].vessel_id == (int32_t)kerbal) at = v->parts[i].position;
+        CHECK(at != NULL);
+        in_pod_frame(pod, at, local);
+    }
+    printf("the kerbal hangs at %.2f %.2f %.2f of the pod\n", local[0], local[1], local[2]);
+    for (i = 0; i < 3; ++i) local[i] *= 0.5;
     break_save(path);
+    move_part(path, "name = ModuleWheelDamage", local);
+    move_part(path, "name = ModuleParachute", local);
     CHECK(kspcore_game_quickload(sim) == 1);
     frames(2);
     enter_flight();
@@ -339,7 +400,6 @@ static void repairs(const char* craft, const char* who) {
     slots_of("kits-taken", self, "");
     attempt("leg-with-kits", "EventRepairExternal");
     slots_of("kits-used", self, "");
-    (void)kerbal;
 }
 
 /* ---- the overlap of a placement ------------------------------------------------------------------------------------------------ */
@@ -367,12 +427,15 @@ static void placing(char name[3][64]) {
     pod = part_named(pod_name);
     self = kerbal_container("");
     CHECK(self != 0);
-    /* the parachute into the pod's free slot; the two lamps swapped for the jetpack, which goes where they were */
+    /* both of its parts into the pod's free slots, a lamp into each of its own */
     CHECK(kspcore_inventory_pick(sim, self, "", 0, 0) == 1);
+    CHECK(kspcore_inventory_put(sim, pod, "", 0, 0) == 1);
+    CHECK(kspcore_inventory_pick(sim, self, "", 1, 0) == 1);
     CHECK(kspcore_inventory_put(sim, pod, "", 2, 0) == 1);
-    CHECK(kspcore_inventory_pick(sim, pod, "", 1, KSPCORE_INVENTORY_MODIFIER) == 1);
-    record("lamps-swap", kspcore_inventory_put(sim, self, "", 1, 0));
-    record("jetpack-away", kspcore_inventory_put(sim, pod, "", 1, 0));
+    CHECK(kspcore_inventory_pick(sim, pod, "", 1, 0) == 1);
+    record("lamp-a", kspcore_inventory_put(sim, self, "", 0, 0));
+    CHECK(kspcore_inventory_pick(sim, pod, "", 1, 0) == 1);
+    record("lamp-b", kspcore_inventory_put(sim, self, "", 1, 0));
     slots_of("lamps", self, "");
     until("Ladder (Idle)", 0, kerbal, 100);
     until("Ladder (End Reached)", KEY_S, kerbal, 3000);
@@ -387,14 +450,14 @@ static void placing(char name[3][64]) {
         until("Idle (Grounded)", 0, kerbal, 600);
         frames(50);
         self = kerbal_container("");
-        ok = ghost(self, 1, &q);
+        ok = ghost(self, 0, &q);
         CHECK(kspcore_inventory_place_cancel(sim) == 1);
         frames(100);
     }
     CHECK(ok);
     self = kerbal_container("");
     before = vessel_count();
-    fprintf(out, "ghost\tfirst\t%d\n", ghost(self, 1, &q));
+    fprintf(out, "ghost\tfirst\t%d\n", ghost(self, 0, &q));
     CHECK(kspcore_inventory_place_confirm(sim) == 1);
     frames(300);
     fprintf(out, "vessels\tfirst\t%d\n", vessel_count() - before);
@@ -414,7 +477,7 @@ static void placing(char name[3][64]) {
 int main(int argc, char** argv) {
     char name[3][64];
     if (argc < 8) {
-        printf("usage: %s game_root data_dir reduced_model_dir saves_dir craft extraction_root out_file [repair_craft kerbal]\n", argv[0]);
+        printf("usage: %s game_root data_dir reduced_model_dir saves_dir craft extraction_root out_file [repairing_kerbal]\n", argv[0]);
         return 2;
     }
     extraction_root = argv[6];
@@ -422,11 +485,10 @@ int main(int argc, char** argv) {
     CHECK(out != NULL);
     setvbuf(out, NULL, _IONBF, 0);
     start_game(argc, argv, "wp33c");
-    if (argc > 9) {
-        snprintf(pod_name, sizeof pod_name, "mk1pod.v2");
-        repairs(argv[8], argv[9]);
+    snprintf(pod_name, sizeof pod_name, "mk1-3pod");
+    if (argc > 8) {
+        repairs(argv[5], argv[8]);
     } else {
-        snprintf(pod_name, sizeof pod_name, "mk1-3pod");
         vab(argv[5], name);
         pad();
         placing(name);

@@ -530,8 +530,7 @@ set(_inventory_full_work ${CMAKE_CURRENT_BINARY_DIR}/capi_inventory_full_work)
 add_test(NAME capi.inventory_full
          COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp33c/check_full.py --exe $<TARGET_FILE:capi_inventory_full>
                  --root ${KSP_GAMEDATA_ROOT} --data ${PROJECT_SOURCE_DIR}/data --models ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b
-                 --craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft"
-                 --repair-craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/PT Series Munsplorer.craft" --work ${_inventory_full_work})
+                 --craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" --work ${_inventory_full_work})
 set_tests_properties(capi.inventory_full PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-11d: the terrain scatter: the game's setting, the ground below every instance, ids over scene, setting and body changes
 add_executable(capi_scatter capi/capi_scatter.c)
