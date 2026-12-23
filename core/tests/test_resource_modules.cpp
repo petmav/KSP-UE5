@@ -10,6 +10,7 @@
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/core/unity_time.hpp"
+#include "ksp/parts/compound_part.hpp"
 #include "nlohmann/json.hpp"
 #include "resource_fixture.hpp"
 
