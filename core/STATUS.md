@@ -10526,3 +10526,43 @@ Data files (sha256 of the LF content):
 
 - `tests/data/wp34a_interior.json`: written by `tools/wp34a/interior_reference.py` from `testdata/GameData-mirror/GameData`; `03a42398fa901de11e9d604ea5afb56b64c1da3400f627723e84926d54910b4b`
 - `tests/data/wp34a_scenario.txt`: written by `tools/wp34a/scenario.py` (synthetic inputs); `5209117ec0eb2dfabc894b24cd6067e3577a106a505f4ab9f2c4a62cf46e955b`
+
+## WP-58b: career commands in flight, contract / kerbal / physics / database screens, debug rows (branch `wp58b`)
+
+Additions only to `kspcore_debug.h` (`KSPCORE_ABI_VERSION` stays 2; no new command numbers). The screens are in
+`src/host/debug_screens.cpp`.
+
+- `/funds`, `/science`, `/reputation`, `/add...`, `/waypoint`, `/ksc` in flight use the career WP-46b hosts there; the values are in the
+  quicksave, the persistent save of the exit and the space center's save. The hosted `SpaceCenter` is now `SpaceCenter.Instance`
+  (`/ksc` answered "unavailable"; survey contracts and `PQSCity` read it too).
+- `/setorbit`: the highest PQS peak (`CelestialUtilities.cs:111`) is installed, so the lower limit is KSP's (Mun 215,250 m; the
+  WP-58a note above is obsolete).
+- `/contracts`, `/contract types|add|accept|complete|decline|cancel|remove|resetweights|regenerate|clearcurrent|clearfinished`.
+- `/kerbals`, `/kerbal create|edit|respawn|remove`. KSP's screen only creates and lists: edit, respawn and remove are ours.
+- `/physics [list]|set name value|reset` (29 `PhysicsGlobals`; reset also when the game ends), `/database`.
+- Rows for a debug window: `kspcore_debug_values` / `_set_value` (group, name, switch or number, value, original),
+  `kspcore_debug_contracts`, `kspcore_debug_kerbals`.
+- Crash fixed: at the hosted space center `ProtoVessel.vesselRef` is null, and a flag contract's crew count read it
+  (`ProgressUtilities.cs`); the body now comes from the orbit snapshot. `capi.debug` segfaulted with the fix removed. int10's
+  flight-state fix is a second, separate null pointer on the same path.
+
+Not ported: object thrower (needs rigid bodies from prefabs), a vessel spawner (the toolbar has no such screen), comets, the thermal
+and drag editors, `KerbalEVAMaterial`, `Difficulty`, the physics database save / load, the database sub-lists and string tools, the
+Unity tools. Not run: the Unreal shell (Unreal is on hold).
+
+Gate (Windows MSVC, `core/build` deleted first, built without debug files):
+
+| check | result |
+|---|---|
+| `ctest` (merged with int10 at `b4f23f07`) | 111 of 111 |
+| unit binary, `--order-by=rand -rs=11` and `-rs=27` | 1,251 cases / 1,774,833 assertions each, all pass |
+| parity hash of `capi.flight_slice_twin` | unchanged, `2c4ae66445a41c81` |
+| set-orbit lower limit against the C# rule over the PQS mod data | 16 bodies, exact (Mun 215,250, Kerbin 686,750) |
+| `dragMultiplier` / `liftMultiplier` against `Physics.cfg` | 8 and 0.036 (float32) |
+| 6 s fall from 1 km, `ApplyDrag` on / off | -53.43 / -58.29 m/s |
+| database overview against the mirror's cfgs | 358 parts, 56 props, 21 internals |
+| career over quicksave, exit and space center save | funds 646,674, science 826, reputation 151, 3 waypoints, 17 kerbals in all three |
+| `pr_review.py` (base `origin/main`) | 0 failing checks |
+
+`capi.screens` checks the other contract and kerbal commands by their effects in the ABI rows; their figures have no separate
+reference. The career part uses the synthetic prefab data of `capi.debug`. No new data files.
