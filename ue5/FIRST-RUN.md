@@ -10,8 +10,8 @@ screens, the debug window with music and sounds. This is the plan for the first 
 1. Stop everything heavy: builds, tests, other agents, picture and language models. Nothing else may use the graphics card.
 2. Commit and push all open work, in every folder. Files written shortly before a stop can come back empty.
 3. The hold file `D:\Projects\.ue-hold` is there on purpose. Only the person who decides that Unreal may start again removes it.
-4. Work in a folder that has the extracted game files, `ue5\GameAssets`. The main folder `D:\Projects\KSP-UE5` has all of them but one:
-   `scene_light.json`. It is needed for step 1c and test group 16 only. Copy it from `D:\Projects\wt-wpue11e\ue5\GameAssets\`, or make it with
+4. Work in a folder that has this branch (`uenext`, or `main` after its merge) and the extracted game files, `ue5\GameAssets`. The main
+   folder `D:\Projects\KSP-UE5` has all of these files but one: `scene_light.json`. It is needed for step 1c and test group 16 only. Copy it from `D:\Projects\wt-wpue11e\ue5\GameAssets\`, or make it with
    `harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_scene_light.py --game <game copy> --out ue5\GameAssets`.
 5. Build, in this order (no Unreal start; about 20 minutes each on a busy PC):
 
@@ -39,7 +39,7 @@ written ones. Repeat only the step that was open.
 To keep the risks apart: do steps 2 to 4 first **with the committed files**, then run the script, look at one flight again (nothing may look different),
 and commit the new files. If something looks different, `git checkout ue5/Content/Ksp/Materials` brings the old ones back.
 
-1c. The game's own light is not finished and off. To see it after the script: open the console in a flight (key `^` or `~`), type `ksp.Light 1`, and
+1c. The game's own light is not finished and off. To see it after the script: open the console in a flight (the key left of `1`), type `ksp.Light 1`, and
 compare ground, water, trees and the craft with `ksp.Light 0`.
 
 ## 2. One plain start, alone
