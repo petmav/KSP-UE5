@@ -5,7 +5,9 @@
  * The flight is dumped, saved in the middle and flown again from that save; the reference script judges the dump against its own two-body
  * and rotation calculation.
  *
- *   capi_moon_flight <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> <cases.tsv> <dump.tsv> [<case name prefix>]
+ * The descent is flown down to the ground by a scripted pilot (the navball's retrograde hold and the throttle).
+ *
+ *   capi_moon_flight <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> <cases.tsv> <dump.tsv> [<case name prefix> ...]
  */
 #include <time.h>
 
@@ -240,7 +242,7 @@ int main(int argc, char** argv) {
     int32_t id;
     int n = 0;
     if (argc < 8) {
-        printf("usage: %s game_root data_dir reduced_model_dir saves_dir craft cases dump [prefix]\n", argv[0]);
+        printf("usage: %s game_root data_dir reduced_model_dir saves_dir craft cases dump [prefix ...]\n", argv[0]);
         return 2;
     }
     start_game(argc, argv, "moon");
@@ -254,7 +256,9 @@ int main(int argc, char** argv) {
     CHECK(kspcore_game_quicksave(sim) == 1);
     id = active()->id;
     while (read_case(f, &c)) {
-        if (argc > 8 && strncmp(c.name, argv[8], strlen(argv[8])) != 0) continue;
+        int k, wanted = argc <= 8;
+        for (k = 8; k < argc; ++k) wanted = wanted || strncmp(c.name, argv[k], strlen(argv[k])) == 0;
+        if (!wanted) continue;
         write_case_save("quicksave", id, &c, "case");
         if (strcmp(c.kind, "descent") == 0) {
             descend(&c);

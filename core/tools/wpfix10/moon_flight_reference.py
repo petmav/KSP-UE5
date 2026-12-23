@@ -2,7 +2,7 @@
 """WP-FIX-10: independent reference for flights away from Kerbin (capi.moon_flight).
 
     moon_flight_reference.py --catalog <body_catalog.json> --cases <out.tsv>
-    moon_flight_reference.py --catalog <body_catalog.json> --judge <cases.tsv> --dump <dump.tsv>
+    moon_flight_reference.py --catalog <body_catalog.json> --judge <cases.tsv> --dump <dump.tsv> [--only <prefix> ...]
 
 Two-body motion and uniform rotation in float64, written from the textbook formulas; nothing is taken from kspcore. The constants (radius,
 gravitational parameter, rotation, sphere of influence, orbit elements) are KSP's own, harness/golden/body_catalog/body_catalog.json
@@ -230,7 +230,7 @@ def orbit_case(bodies, name, body, pe, ap, inc, nu, frames=3000):
 
 def make_cases(bodies):
     cases = []
-    for name, body, lat, lon in (("land_mun", "Mun", 5.0, 30.0), ("land_minmus", "Minmus", 0.0, 0.0), ("land_duna", "Duna", 5.0, 30.0),
+    for name, body, lat, lon in (("land_kerbin", "Kerbin", -15.0, 100.0), ("land_mun", "Mun", 5.0, 30.0), ("land_minmus", "Minmus", 0.0, 0.0), ("land_duna", "Duna", 5.0, 30.0),
                                  ("land_ike", "Ike", 5.0, 30.0), ("land_gilly", "Gilly", 5.0, 30.0), ("land_tylo", "Tylo", 5.0, 30.0)):
         cases.append(landed_case(bodies, name, body, lat, lon))
     cases.append(orbit_case(bodies, "orbit_mun_low", "Mun", 20000.0, 25000.0, 12.0, 60.0))
@@ -324,19 +324,67 @@ def predicted(bodies, case, ut):
     return (here.name,) + kepler_state(e, here.gm, ut)
 
 
-def judge(bodies, cases, dump_path):
+DT = 0.02  # Time.fixedDeltaTime
+
+# Limits. A craft on the ground may move 1 cm in 60 s (the task's). In flight the port may only be off by what KSP's own scheme costs:
+#  - a craft that leaves the rails flies six ticks of semi-implicit Euler before the integration correction acts, g dt^2 / 2 each, 3 g dt^2
+#    in all (measured 2.90 g dt^2, and nothing afterwards); one such hand-over per resume;
+#  - its velocity is handed to the physics in single precision there: up to an ulp of the speed it has then, which it keeps, times the time
+#    since (doubled: the path's own divergence, and the few ticks' rounding);
+#  - the change of the dominant body in the physics displaces it once by the Mun's velocity times dt (OrbitPhysicsManager.cs:264-343 after
+#    the tick's motion; core/STATUS.md WP-19b).
+LANDED_LIMIT = 0.01
+BODY_LIMIT = 1e-5      # metres, bodies relative to each other: the reference and the port are both float64 at 1e7 m (ulp 2e-9) and 5e7 m
+TURN_LIMIT = 1e-9      # degrees
+
+
+def ulp32(x):
+    return 2.0 ** (math.floor(math.log2(abs(x))) - 23)
+
+
+def flight_limit(bodies, case, name, r, ut, starts):
+    """starts: the times of the resumes so far"""
+    limit = 4.0 * bodies[name].gm / dot(r, r) * DT * DT * len(starts)
+    for t in starts:
+        limit += 2.0 * ulp32(norm(predicted(bodies, case, t)[2])) * (ut - t)
+    return limit
+
+
+def tilt_of(s):
+    """the angle between the craft's axis (+y of its root part) and the local vertical"""
+    x, y, z, w = s["rot"]
+    nose = (2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x))
+    return math.degrees(math.acos(max(-1.0, min(1.0, dot(nose, s["root"]) / norm(s["root"]) / norm(nose)))))
+
+
+def judge(bodies, cases, dump_path, only):
     samples, others = read_dump(dump_path)
     by_index = {b.index: b for b in bodies.values()}
-    bad = 0
+    faults = []
+
+    def check(ok, text):
+        if not ok:
+            faults.append(text)
+
+    mun_step = norm(kepler_state(bodies["Mun"].elements, bodies["Kerbin"].gm, UT0)[1]) * DT
+    done = 0
     for c in cases:
-        for phase in (1, 2):
+        if only and not c["name"].startswith(tuple(only)):
+            continue
+        starts = []
+        for phase in (1, 2, 3, 4):
             keys = sorted(k for k in samples if k[0] == c["name"] and k[1] == phase)
             if not keys:
+                check(phase > (4 if c["kind"] == "descent" else 2), "%s %d: not flown" % (c["name"], phase))
                 continue
-            worst_body = worst_turn = worst_orbit = drift = 0.0
+            done += 1
+            starts.append(samples[keys[0]]["ut"])
+            what = "%s %d" % (c["name"], phase)
+            on_ground = c["kind"] == "landed" or phase > 2
+            worst_body = worst_turn = worst_orbit = worst_share = drift = 0.0
             start = None
             wrong_body = 0
-            series = []
+            parts = samples[(c["name"], 1, 0)]["parts"]
             for k in keys:
                 s = samples[k]
                 dom = by_index[s["dom"]]
@@ -345,38 +393,56 @@ def judge(bodies, cases, dump_path):
                 stars = xzy(conj_turn(s["sky"], s["root"]))
                 turn = math.degrees(math.atan2(stars[1], stars[0]) - math.atan2(fixed[2], fixed[0])) - body_angle(dom, s["ut"])
                 worst_turn = max(worst_turn, abs(math.remainder(turn, 360.0)))
-                # the bodies around it
-                for name in ("Kerbin", "Mun", "Minmus"):
-                    a, d = name, dom.name
-                    if d not in ("Kerbin", "Mun", "Minmus"):
+                # every body of the same planet: where it is from the dominant one
+                planet = dom.name if dom.parent in ("Sun", "") else dom.parent
+                for b in bodies.values():
+                    if b.name != planet and b.parent != planet:
                         continue
-                    expected = add(body_state_from(bodies, a, "Kerbin", s["ut"])[0], body_state_from(bodies, d, "Kerbin", s["ut"])[0], -1.0)
-                    got = xzy(conj_turn(s["sky"], others[k][bodies[a].index][0]))
-                    worst_body = max(worst_body, dist(expected, got))
-                if c["kind"] == "landed":
-                    if start is None and k[2] >= 250:
-                        start = fixed
-                    if start is not None:
+                    expected = add(body_state_from(bodies, b.name, planet, s["ut"])[0], body_state_from(bodies, dom.name, planet, s["ut"])[0], -1.0)
+                    worst_body = max(worst_body, dist(expected, xzy(conj_turn(s["sky"], others[k][b.index][0]))))
+                check(s["parts"] == parts, "%s: %d parts of %d at frame %d" % (what, s["parts"], parts, k[2]))
+                if on_ground:
+                    check(dom.index == c["ref"], "%s: at %s" % (what, dom.name))
+                    if k[2] >= (250 if phase != 3 else 0):  # 5 s to settle after a resume; phase 3 starts long after the touchdown
+                        start = start or fixed
                         drift = max(drift, dist(fixed, start))
-                        series.append(dist(fixed, start))
+                    if c["kind"] == "landed":
+                        site = xzy(surface_direction(c["lat"], c["lon"]))
+                        off = add(fixed, site, -dot(fixed, site))
+                        check(norm(off) < 5.0, "%s: stands %.1f m from its place" % (what, norm(off)))  # the root part, metres above the feet
                 else:
                     name, r, v = predicted(bodies, c, s["ut"])
                     got = xzy(conj_turn(s["sky"], s["com"]))
                     if name != dom.name:
                         wrong_body += 1
-                        shift = body_state_from(bodies, dom.name, name, s["ut"])[0] if name == "Kerbin" else tuple(-x for x in body_state_from(bodies, name, dom.name, s["ut"])[0])
-                        got = add(got, shift)
+                        got = add(got, body_state_from(bodies, dom.name, "Sun", s["ut"])[0])
+                        got = add(got, body_state_from(bodies, name, "Sun", s["ut"])[0], -1.0)
                     miss = dist(got, r)
+                    limit = flight_limit(bodies, c, name, r, s["ut"], starts)
+                    if c["name"].endswith("_physics") and name != by_index[c["ref"]].name:
+                        miss = abs(miss - mun_step) if name == dom.name else 0.0
                     worst_orbit = max(worst_orbit, miss)
-                    series.append(miss)
+                    worst_share = max(worst_share, miss / limit)
             last = samples[keys[-1]]
-            print("%-16s %d: end body %-7s kind %d sit %3d parts %2d  UT %.2f..%.2f | bodies %.4g m, turn %.3g deg | %s" % (
-                c["name"], phase, by_index[last["dom"]].name, last["kind"], last["sit"], last["parts"], samples[keys[0]]["ut"], last["ut"], worst_body, worst_turn,
-                "drift %.5f m" % drift if c["kind"] == "landed" else "off the two-body path %.4f m, other body in %d of %d" % (worst_orbit, wrong_body, len(keys))))
-            if len(series) > 1:
-                step = max(1, len(series) // 8)
-                print("      " + " ".join("%.4f" % x for x in series[::step]))
-    return bad
+            check(worst_body < BODY_LIMIT, "%s: a body is %.3g m off its orbit" % (what, worst_body))
+            check(worst_turn < TURN_LIMIT, "%s: the body is turned %.3g deg off" % (what, worst_turn))
+            if on_ground:
+                check(start is not None and drift < LANDED_LIMIT, "%s: drifted %.4f m" % (what, drift))
+                check(tilt_of(last) < 30.0, "%s: leans %.1f deg" % (what, tilt_of(last)))
+                check(last["sit"] == 1, "%s: situation %d" % (what, last["sit"]))
+                text = "drift %.5f m, tilt %.2f deg" % (drift, tilt_of(last))
+            else:
+                check(worst_share < 1.0, "%s: %.4f m off the two-body path, %.1f of the limit" % (what, worst_orbit, worst_share))
+                check(wrong_body <= 1, "%s: the other dominant body in %d samples" % (what, wrong_body))
+                check(last["dom"] == bodies[predicted(bodies, c, last["ut"])[0]].index, "%s: ends at %s" % (what, by_index[last["dom"]].name))
+                text = "off the two-body path %.4f m, %.2f of the limit" % (worst_orbit, worst_share)
+            print("%-17s %d: %-7s sit %3d parts %2d UT %.2f..%.2f | bodies %.2g m, turn %.2g deg | %s" % (
+                c["name"], phase, by_index[last["dom"]].name, last["sit"], last["parts"], samples[keys[0]]["ut"], last["ut"], worst_body, worst_turn, text))
+    check(done > 0, "nothing to judge")
+    for f in faults:
+        print("FAIL " + f)
+    print("%d flights judged, %d faults" % (done, len(faults)))
+    return len(faults)
 
 
 def main():
@@ -385,12 +451,13 @@ def main():
     ap.add_argument("--cases")
     ap.add_argument("--judge")
     ap.add_argument("--dump")
+    ap.add_argument("--only", nargs="*", default=[])
     a = ap.parse_args()
     bodies = load_bodies(a.catalog)
     if a.cases:
         write_cases(make_cases(bodies), a.cases)
         return 0
-    return 1 if judge(bodies, read_cases(a.judge), a.dump) else 0
+    return 1 if judge(bodies, read_cases(a.judge), a.dump, a.only) else 0
 
 
 if __name__ == "__main__":

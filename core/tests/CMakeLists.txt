@@ -397,6 +397,25 @@ set_tests_properties(capi.scatter PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMEN
 add_executable(capi_moon_flight capi/capi_moon_flight.c)
 target_include_directories(capi_moon_flight PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_moon_flight PRIVATE kspcore)
+set(_moon_work ${CMAKE_CURRENT_BINARY_DIR}/capi_moon_flight_work)
+file(MAKE_DIRECTORY ${_moon_work})
+set(_moon_reference ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix10/moon_flight_reference.py
+                    --catalog ${KSP_HARNESS_DIR}/golden/body_catalog/body_catalog.json)
+add_test(NAME capi.moon_flight_cases COMMAND ${_moon_reference} --cases ${_moon_work}/cases.tsv)
+set_tests_properties(capi.moon_flight_cases PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP moon_cases)
+# ksp_moon_flight(<test name> <craft> <case name prefix> ...): the flights, then <test name>_reference
+function(ksp_moon_flight name craft)
+    add_test(NAME ${name}
+             COMMAND capi_moon_flight ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_moon_work}/${name}/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/VAB/${craft}.craft" ${_moon_work}/cases.tsv ${_moon_work}/${name}.tsv ${ARGN})
+    set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED moon_cases FIXTURES_SETUP ${name}_dump
+                         ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+    add_test(NAME ${name}_reference COMMAND ${_moon_reference} --judge ${_moon_work}/cases.tsv --dump ${_moon_work}/${name}.tsv --only ${ARGN})
+    set_tests_properties(${name}_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "moon_cases;${name}_dump")
+endfunction()
+ksp_moon_flight(capi.moon_flight "Kerbal 1" orbit_ soi_)
+ksp_moon_flight(capi.moon_flight_landed "Kerbal 1" land_)
+ksp_moon_flight(capi.moon_flight_descent "Two-Stage Lander" descent_)
 # WP-UE-14c: "warp to" the maneuver node: speeds up, slows down by itself before the burn, ends on the player's keys
 add_executable(capi_warp_to capi/capi_warp_to.c)
 target_include_directories(capi_warp_to PRIVATE ${PROJECT_SOURCE_DIR}/include)
