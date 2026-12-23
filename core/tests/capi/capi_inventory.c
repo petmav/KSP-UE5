@@ -239,6 +239,17 @@ static void boarding(uint32_t pod, char name[4][64]) {
     dump("boarded");
 }
 
+static void until(const char* state, int key, uint32_t kerbal, int limit) {
+    int i;
+    for (i = 0; i < limit && strcmp(eva.fsm_state, state) != 0; ++i) {
+        int32_t k = key;
+        frame_keys(key != 0 ? &k : NULL, key != 0 ? 1 : 0);
+        look(kerbal);
+    }
+    if (strcmp(eva.fsm_state, state) != 0) printf("kerbal in %s, wanted %s\n", eva.fsm_state, state);
+    CHECK(strcmp(eva.fsm_state, state) == 0);
+}
+
 static int vessel_count(void) { return (int)snap()->vessel_count; }
 
 static void ground(char name[4][64]) {
@@ -251,12 +262,10 @@ static void ground(char name[4][64]) {
 
     /* the lamp goes to the first kerbal's seat (moved in the VAB to the second's) */
     kerbal = leave(pod, name[1]);
-    for (i = 0; i < 6000 && strcmp(eva.fsm_state, "Idle (Grounded)") != 0; ++i) {
-        int32_t key = KEY_S;
-        frame_keys(&key, 1);
-        look(kerbal);
-    }
-    CHECK(strcmp(eva.fsm_state, "Idle (Grounded)") == 0);
+    until("Ladder (Idle)", 0, kerbal, 100);
+    until("Ladder (End Reached)", KEY_S, kerbal, 3000); /* down the pod's ladder, then let go (as capi_eva does) */
+    tap(32);
+    until("Idle (Grounded)", 0, kerbal, 600);
     frames(100);
     part = kerbal_container("");
     CHECK(part != 0);
