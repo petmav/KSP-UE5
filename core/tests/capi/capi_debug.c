@@ -24,7 +24,7 @@ static const char* answer;
 /* runs a console line and demands the status */
 static const char* console_at(int line_no, int want, const char* line) {
     const char* text = NULL;
-    const int got = (printf("> %s\n", line), kspcore_console_execute(sim, line, &text));
+    const int got = kspcore_console_execute(sim, line, &text);
     if (got != want) {
         printf("FAIL line %d: \"%s\" gave %d, wanted %d:\n%s\n(last error: %s)\n", line_no, line, got, want, text ? text : "", kspcore_last_error());
         kspcore_game_shutdown();
@@ -314,33 +314,19 @@ int main(int argc, char** argv) {
     OK("/earlyprogress");
     fact_text("waypoint", console(KSPCORE_CONSOLE_UNAVAILABLE, "/waypoint Kerbin 1 2 x"));
     console(KSPCORE_CONSOLE_UNAVAILABLE, "/setorbit Mun 250000 0 0 0 0 0");
-    printf("step save\n");
     CHECK(kspcore_game_save(sim, save_folder, "cheated") == 1);
-    printf("step %d\n", __LINE__);
     go(2 /* MAINMENU */);
-    printf("step %d\n", __LINE__);
     CHECK(kspcore_game_load(sim, save_folder, "cheated") == 1);
-    printf("step %d\n", __LINE__);
     prefab();
-    printf("step %d\n", __LINE__);
     go(KSPCORE_SCENE_SPACECENTER);
-    printf("step %d\n", __LINE__);
     CHECK(kspcore_game_save(sim, save_folder, "reloaded") == 1);
-    printf("step %d\n", __LINE__);
     fact_text("after_load", OK("/addfunds 0"));
-    printf("step %d\n", __LINE__);
     fact_text("after_load", OK("/addscience 0"));
-    printf("step %d\n", __LINE__);
     fact_text("after_load", OK("/addreputation 0"));
-    printf("step %d\n", __LINE__);
     OK("/maxprogress");
-    printf("step %d\n", __LINE__);
     CHECK(kspcore_game_save(sim, save_folder, "maxed") == 1);
-    printf("step %d\n", __LINE__);
     OK("/b4d455");
-    printf("step %d\n", __LINE__);
     CHECK(kspcore_game_save(sim, save_folder, "badass") == 1);
-    printf("step %d\n", __LINE__);
     snprintf(line, sizeof line, "%s/%s", saves_dir, save_folder);
     fact("career_dir", line);
 

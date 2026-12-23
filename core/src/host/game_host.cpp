@@ -830,7 +830,9 @@ static double HighestPeakOfMods(const PQS& sphere) {
 }
 
 void GameHost::Impl::AttachHeightPqs() {
-    Contracts::Lite::CelestialUtilities::highestPeakProvider = [](CelestialBody* b) { return HighestPeakOfMods(*b->pqsController); };
+    Contracts::Lite::CelestialUtilities::highestPeakProvider = [](CelestialBody* b) {
+        return b != nullptr && b->pqsController != nullptr ? HighestPeakOfMods(*b->pqsController) : 0.0;  // CelestialUtilities.cs:119
+    };
     for (CelestialBody* b : sys->Bodies()) {
         if (terrain::FindStockPQS(b->bodyName) == nullptr) continue;
         std::unique_ptr<PQS>& p = heightPqs[b->bodyName];

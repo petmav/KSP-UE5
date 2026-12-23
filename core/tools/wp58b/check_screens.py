@@ -39,7 +39,7 @@ def check_limits(rows, data_dir, harness):
     peaks = {}
     for b in terrain:
         total = 0.0
-        for mod in b["mods"]:
+        for mod in b.get("mods", []):
             f = mod["fields"]
             for key in ("deformity", "heightMapDeformity", "heightMapOffset"):
                 if key in f and not (key == "deformity" and mod["class"] in FLOAT_DEFORMITY):
