@@ -1102,3 +1102,10 @@ What differs from the game:
   facing the sun.
 - With shadows on, this engine's shadow map softens the sphere's own terminator; with a 600 cm shadow distance in the test the
   grazing region read 4.7 darker on average (mean error 6.2).
+
+Run results (on the merge with `origin/main` `15d0d4f4`): the five modules build, and the whole Unreal suite with a renderer passes,
+48 of 48; `Parts.StockSweep` has 0 materials with an unknown shader. Pictures, outside the repository, in
+`D:/Projects/KSP-shots/wpue10d/`: `before_*` (the masters of `origin/main`) and `after_*`, same cameras (Kerbal X on the pad at
+frames 60 and 150, and at full throttle at 1800 and 3600), with `compare_tanks.png` and `compare_engines.png` side by side. On the
+stock craft at the pad the difference is small (shading of the tank shoulders, a highlight on the engine bell). No heat glow was
+reached in a scripted flight; `ue5/Saved/Shots/wpue10d/heat_glow.png` of the formula test shows it.
