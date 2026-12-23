@@ -9,6 +9,7 @@
 // without this file).
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -116,6 +117,7 @@ public:
     bool PickHatch(const Vector3d& worldOrigin, const Vector3d& direction, uint32_t& partFlightId, int& hatch);
     // the crew of the airlock the kerbal touches: the "Board" key's event (KerbalEVA.cs On_boardPart -> BoardPart)
     bool Board(uint32_t vesselId, std::string& reason);
+    size_t Crew(uint32_t partFlightId, kspcore_eva_crew_member* out, size_t capacity);
     bool State(uint32_t vesselId, kspcore_eva_state& out);
     size_t AnimationStates(uint32_t vesselId, kspcore_eva_animation* out, size_t capacity);
 
@@ -171,6 +173,7 @@ private:
     std::map<std::string, bool> hasTriggers_;      // by part name
     float realtime_ = 0.0f;
     std::string stateText_[4];
+    std::vector<std::array<std::string, 3>> crewText_;
     std::string prompts_;  // the key prompts of this frame (ScreenMessageStyle.KERBAL_EVA)
 };
 

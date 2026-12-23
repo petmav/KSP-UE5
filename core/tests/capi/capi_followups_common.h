@@ -37,7 +37,7 @@ static const char* save_folder;
 static const char* extraction_root; /* kspcore_game_config.extraction_root of start_game: set before it, or none */
 
 static struct seen_event {
-    int32_t kind, a;
+    int32_t kind, a, id;
     char text[200];
 } seen[MAX_EVENTS];
 static int n_seen;
@@ -50,6 +50,7 @@ static void collect(void) {
         if (e->kind == KSPCORE_EVENT_FLOATING_ORIGIN_REBASE) continue;
         seen[n_seen].kind = e->kind;
         seen[n_seen].a = e->a;
+        seen[n_seen].id = (int32_t)e->id;
         snprintf(seen[n_seen].text, sizeof seen[n_seen].text, "%s", e->text != NULL ? e->text : "");
         ++n_seen;
     }

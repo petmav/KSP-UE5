@@ -25,7 +25,19 @@ extern "C" {
 /* hatch of kspcore_eva_start: the part's own airlock, and another free one of the part when that is obstructed (the portrait's EVA button) */
 #define KSPCORE_EVA_ANY_HATCH (-1)
 
-/* The crew member `crew_index` (the part's seat list order, as kspcore_part_state lists it) leaves the part through a hatch. `hatch` is the
+typedef struct kspcore_eva_crew_member {
+    const char* name;      /* valid until the next kspcore_eva_* call */
+    const char* part_name; /* the part it becomes outside (kerbalEVA, kerbalEVAfemale, kerbalEVASlimSuit ...) */
+    const char* trait;     /* Pilot, Engineer, Scientist, Tourist */
+    int32_t level;         /* experience, 0..5 */
+    int32_t seat;          /* the internal seat, -1: none */
+} kspcore_eva_crew_member;
+
+/* The crew of a loaded part, in the order of Part.protoModuleCrew (it changes when somebody leaves or boards): crew_index of
+ * kspcore_eva_start. Returns their number; at most `capacity` are written. */
+size_t kspcore_eva_crew(kspcore_sim* sim, uint32_t part_id, kspcore_eva_crew_member* out, size_t capacity);
+
+/* The crew member `crew_index` (kspcore_eva_crew) leaves the part through a hatch. `hatch` is the
  * number kspcore_eva_pick_hatch gave, or KSPCORE_EVA_ANY_HATCH. Returns the persistentId of the kerbal's vessel, 0 when refused: then
  * kspcore_eva_refusal() is KSP's message (also posted as a KSPCORE_EVENT_SCREEN_MESSAGE where KSP shows one). */
 uint32_t kspcore_eva_start(kspcore_sim* sim, uint32_t part_id, int crew_index, int hatch);

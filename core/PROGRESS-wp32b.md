@@ -4,8 +4,8 @@
       `OverlapSphereShapes`, `ShapesOverlap`, `ShapeRayCast`; `VesselPhysics::SetPartPose`)
 - [x] exploratory run on the pad: leave, climb down, let go, ragdoll and recover, walk, grab, climb up; `capi.flight_slice_twin`
       keeps STATE_HASH 2c4ae66445a41c81; EVA unit tests 109 / 109
-- [ ] gate `capi.eva` on the pad (`tools/wp32b/reference.py`)
-- [ ] gate in orbit (jetpack), water, crew death
+- [x] gate `capi.eva`: pad (ladder, walk, turn, run, jump, EVA report, board, 23 m fall), water, crash, orbit (jetpack out and back)
+- [x] expected values: `tools/wp32b/reference.py`
 - [ ] unit tests of the new physics calls and the data loader
 - [ ] extraction tool for the prefab values, with its test
 - [ ] STATUS / README / progress.csv, checklist, PR

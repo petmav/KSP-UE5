@@ -1206,6 +1206,8 @@ void EvaHost::Reap() {
             scheduler_.StopAllCoroutines(k.eva->CoroutineOwner());
             k.eva->OnDestroy();
             k.eva->engine = nullptr;
+            // Vessel.OnDestroy (Vessel.cs:3356). The core keeps dead Vessel objects until the scene ends, so nobody else sends this
+            if (Vessel* v = k.part->vessel; v != nullptr && v->state == Vessel::State::DEAD) events::GameEvents::onVesselDestroy.Fire(v);
         }
         k.engine.reset();
         gone_.push_back(std::move(kerbals_[i]));
@@ -1357,6 +1359,7 @@ void EvaHost::LateUpdate() {
             if (k.eva->Ready) k.eva->LateUpdate();
         });
     }
+    Reap();
 }
 
 // =================================================================================================================================
@@ -1516,6 +1519,16 @@ bool EvaHost::State(uint32_t vesselId, kspcore_eva_state& out) {
         out.jetpack_angular[i] = (&angular.x)[i];
     }
     return true;
+}
+
+size_t EvaHost::Crew(uint32_t partFlightId, kspcore_eva_crew_member* out, size_t capacity) {
+    Part* part = LoadedPart(partFlightId);
+    if (part == nullptr) return 0;
+    crewText_.clear();
+    for (const std::shared_ptr<ProtoCrewMember>& c : part->protoModuleCrew) crewText_.push_back({c->name().value_or(""), c->GetKerbalEVAPartName(), c->trait.value_or("")});
+    for (size_t i = 0; i < crewText_.size() && i < capacity; ++i)
+        out[i] = {crewText_[i][0].c_str(), crewText_[i][1].c_str(), crewText_[i][2].c_str(), part->protoModuleCrew[i]->experienceLevel, part->protoModuleCrew[i]->seatIdx};
+    return crewText_.size();
 }
 
 size_t EvaHost::AnimationStates(uint32_t vesselId, kspcore_eva_animation* out, size_t capacity) {

@@ -1,10 +1,67 @@
+/*
+ * WP-32b: a kerbal outside the ship, through the C ABI alone (kspcore_eva.h, the input layer, the snapshot and the save files).
+ *
+ * The expected numbers are in tests/data/wp32b/eva_reference.h: tools/wp32b/reference.py computes them from the part configs, Physics.cfg
+ * and the C# formulas, without the port. The kerbal's colliders, clips and pivots and the hatch and ladder of the pod are SYNTHETIC
+ * (tools/wp32b/make_test_data.py: the repository has no kerbal prefab and no pod model); no expected value depends on them.
+ *
+ *   pad      Kerbal X on the pad: refusals, a kerbal leaves, climbs down the ladder, walks out, turns, walks back, runs, jumps, takes an EVA
+ *            report, climbs up and boards. A second one lets go at the hatch, falls 23 m, tumbles and stands up again.
+ *   orbit    the same ship in a 200 km orbit: push off, jetpack away, stop, fly back, board; the used propellant goes into the seat
+ *   water    a kerbal in the ocean swims
+ *   crash    a kerbal hits the ground above its crash tolerance
+ */
+#include "../data/wp32b/eva_reference.h"
 #include "capi_followups_common.h"
 #include "kspcore/kspcore_eva.h"
 
-static void hold(const int32_t* keys, int32_t n, int count) {
+#define KEY_W 119
+#define KEY_S 115
+#define KEY_A 97
+#define KEY_D 100
+#define KEY_F 102
+#define KEY_B 98
+#define KEY_R 114
+#define KEY_LSHIFT 304
+#define KEY_LCTRL 306
+#define DT 0.02
+
+#define CHECK_NEAR(value, expected, tolerance)                                                                         \
+    do {                                                                                                               \
+        const double v_ = (value), e_ = (expected);                                                                    \
+        printf("  %-44s %.6g (expected %.6g, tolerance %.3g)\n", #value, v_, e_, (double)(tolerance));                 \
+        CHECK(fabs(v_ - e_) <= (tolerance));                                                                           \
+    } while (0)
+
+static uint32_t kerbal; /* the vessel */
+static char name[2][64]; /* the first two of the crew */
+static kspcore_eva_state eva;
+
+static int state_of(uint32_t vessel_id) {
+    memset(&eva, 0, sizeof eva);
+    eva.struct_size = sizeof eva;
+    return kspcore_eva_get_state(sim, vessel_id, &eva);
+}
+
+static void look(void) { CHECK(state_of(kerbal) == 1); }
+
+static int in_state(const char* name) { return strcmp(eva.fsm_state, name) == 0; }
+
+static void trace(const char* what) {
+    const kspcore_vessel_state* v = vessel((int32_t)kerbal);
+    look();
+    printf("%-9s %-22s %6.2f s  flags %04x  alt %.3f  vs %.3f  surface %.3f  height %.3f  propellant %.4f  %s %.2f\n", what, eva.fsm_state, eva.state_time, eva.flags,
+           v != NULL ? v->altitude : 0.0, v != NULL ? v->vertical_speed : 0.0, v != NULL ? v->surface_speed : 0.0, eva.height_from_ground, eva.propellant, eva.animation, eva.animation_time);
+}
+
+/* `count` frames with the keys held; `pressed`: the first frame has them as newly pressed */
+static void hold2(int32_t a, int32_t b, int count, int pressed) {
     int i;
     for (i = 0; i < count; ++i) {
         kspcore_input_frame in;
+        int32_t keys[2];
+        keys[0] = a;
+        keys[1] = b;
         memset(&in, 0, sizeof in);
         in.struct_size = sizeof in;
         in.screen_width = 1280;
@@ -13,72 +70,680 @@ static void hold(const int32_t* keys, int32_t n, int count) {
         real_time += 0.02f;
         in.real_time_since_startup = real_time;
         in.keys_down = keys;
-        in.keys_down_count = i == 0 ? n : 0;
+        in.keys_down_count = i == 0 && pressed ? (b != 0 ? 2 : 1) : 0;
         in.keys_held = keys;
-        in.keys_held_count = n;
+        in.keys_held_count = b != 0 ? 2 : 1;
         CHECK(kspcore_input_set_frame(sim, &in) == 1);
-        CHECK(kspcore_frame(sim, 0.02) == 1);
+        CHECK(kspcore_frame(sim, DT) == 1);
         collect();
     }
 }
 
-static uint32_t kerbal;
-static kspcore_eva_state st;
-static void show(const char* what) {
-    int i;
-    double b[3] = {0, 0, 0};
-    memset(&st, 0, sizeof st);
-    st.struct_size = sizeof st;
-    if (kspcore_eva_get_state(sim, kerbal, &st) != 1) { printf("%-10s no kerbal (%s)\n", what, kspcore_last_error()); return; }
-    {
-        const kspcore_vessel_state* v = vessel((int32_t)kerbal);
-        if (v) body_fixed(v->root_position, b);
-        printf("%-10s flags %5x state '%s' %.2f anim %s %.2f spd %.3f h %.3f fuel %.3f/%.1f alt %.3f vs %.3f ss %.3f sit %d act %d pos %.3f %.3f %.3f\n", what, st.flags, st.fsm_state, st.state_time, st.animation,
-               st.animation_time, st.speed, st.height_from_ground, st.propellant, st.propellant_max, v ? v->altitude : -1, v ? v->vertical_speed : 0, v ? v->surface_speed : 0, v ? v->situation : 0,
-               v != NULL && snap()->frame.active_vessel_id == v->id, b[0], b[1], b[2]);
-    }
-    for (i = 0; i < n_seen; ++i) if (seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE) printf("    msg: %s\n", seen[i].text);
-    n_seen = 0;
+/* a key goes down, stays for a frame and comes up: KSP boards on the way up (KerbalEVA.cs:4165 GetKeyUp) */
+static void press(int32_t key) {
+    kspcore_input_frame in;
+    hold2(key, 0, 2, 1);
+    memset(&in, 0, sizeof in);
+    in.struct_size = sizeof in;
+    in.screen_width = 1280;
+    in.screen_height = 720;
+    in.has_focus = 1;
+    real_time += 0.02f;
+    in.real_time_since_startup = real_time;
+    in.keys_up = &key;
+    in.keys_up_count = 1;
+    CHECK(kspcore_input_set_frame(sim, &in) == 1);
+    CHECK(kspcore_frame(sim, DT) == 1);
+    collect();
 }
 
-static void on_log(int level, const char* message, void* user) { (void)user; if (level > 0) printf("LOG%d %s\n", level, message); }
-
-int main(int argc, char** argv) {
+/* frames until the state is `name`, with one key held (0: none); the number of frames, fails after `limit` */
+static int until(const char* name, int32_t key, int limit) {
     int i;
-    uint32_t pod = 0;
-    const kspcore_snapshot_view* s;
-    extraction_root = argc > 3 ? argv[3] : NULL;
-    start_game(argc, argv, "eva");
-    CHECK(kspcore_game_launch_craft(sim, argv[5], "LaunchPad") == 1);
+    for (i = 0; i < limit; ++i) {
+        look();
+        if (in_state(name)) return i;
+        if (key != 0) hold2(key, 0, 1, i == 0);
+        else frames(1);
+    }
+    trace("waiting");
+    printf("  waited for \"%s\"\n", name);
+    CHECK(0 && "the state was not reached");
+    return -1;
+}
+
+static int events_of(int kind, uint32_t id) {
+    int i, n = 0;
+    for (i = 0; i < n_seen; ++i)
+        if (seen[i].kind == kind && (id == 0 || seen[i].id == (int32_t)id)) ++n;
+    return n;
+}
+
+static void messages(void) {
+    int i;
+    for (i = 0; i < n_seen; ++i)
+        if (seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE) printf("  message: %s\n", seen[i].text);
+}
+
+static double altitude_of(int32_t id) {
+    const kspcore_vessel_state* v = vessel(id);
+    CHECK(v != NULL);
+    return v->altitude;
+}
+
+static void place_of(int32_t id, double* out) {
+    const kspcore_vessel_state* v = vessel(id);
+    CHECK(v != NULL);
+    body_fixed(v->root_position, out);
+}
+
+static void turn(const float* q, const double* v, double* out) {
+    const double x = q[0], y = q[1], z = q[2], w = q[3];
+    const double t[3] = {2.0 * (y * v[2] - z * v[1]), 2.0 * (z * v[0] - x * v[2]), 2.0 * (x * v[1] - y * v[0])};
+    out[0] = v[0] + w * t[0] + y * t[2] - z * t[1];
+    out[1] = v[1] + w * t[1] + z * t[0] - x * t[2];
+    out[2] = v[2] + w * t[2] + x * t[1] - y * t[0];
+}
+
+static double dot3(const double* a, const double* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+/* ---- the save's view of the crew ------------------------------------------------------------------------------------------------ */
+
+static const kspcore_confignode* part_node(const kspcore_confignode* v, uint32_t part_id) {
+    const kspcore_confignode* p;
+    int i;
+    for (i = 0; (p = kspcore_confignode_get_node(v, "PART", i)) != NULL; ++i)
+        if ((uint32_t)strtoul(text_of(p, "uid"), NULL, 10) == part_id) return p;
+    CHECK(0 && "no such PART");
+    return NULL;
+}
+
+static int crew_of(const kspcore_confignode* part) {
+    int n = 0;
+    while (kspcore_confignode_get_value(part, "crew", n) != NULL) ++n;
+    return n;
+}
+
+static int has_crew(const kspcore_confignode* part, const char* name) {
+    const char* c;
+    int i;
+    for (i = 0; (c = kspcore_confignode_get_value(part, "crew", i)) != NULL; ++i)
+        if (strcmp(c, name) == 0) return 1;
+    return 0;
+}
+
+static const kspcore_confignode* roster_node(const kspcore_confignode* root, const char* name) {
+    const kspcore_confignode *roster = child(child(root, "GAME", 0), "ROSTER", 0), *k;
+    int i;
+    for (i = 0; (k = kspcore_confignode_get_node(roster, "KERBAL", i)) != NULL; ++i)
+        if (strcmp(text_of(k, "name"), name) == 0) return k;
+    CHECK(0 && "not in the roster");
+    return NULL;
+}
+
+/* the EVA Propellant in the kerbal's inventory as the roster saves it */
+static double seat_propellant(const kspcore_confignode* root, const char* name) {
+    const kspcore_confignode *inventory = kspcore_confignode_get_node(roster_node(root, name), "INVENTORY", 0), *stored, *p, *r;
+    double total = 0.0;
+    int i, j;
+    CHECK(inventory != NULL);
+    stored = child(inventory, "STOREDPARTS", 0);
+    for (i = 0; (p = kspcore_confignode_get_node(stored, "STOREDPART", i)) != NULL; ++i)
+        for (j = 0; (r = kspcore_confignode_get_node(child(p, "PART", 0), "RESOURCE", j)) != NULL; ++j)
+            if (strcmp(text_of(r, "name"), "EVA Propellant") == 0) total += number(r, "amount");
+    return total;
+}
+
+static uint32_t find_pod(void) {
+    const kspcore_snapshot_view* s = snap();
+    uint32_t i;
+    for (i = 0; i < s->part_count; ++i)
+        if (strcmp(kspcore_game_model_name(s->parts[i].model_id), "mk1-3pod") == 0) return s->parts[i].id;
+    CHECK(0 && "no pod");
+    return 0;
+}
+
+/* the crew_index of a kerbal in a part, -1: not in it */
+static int seat_of(uint32_t part_id, const char* name) {
+    kspcore_eva_crew_member crew[8];
+    const size_t n = kspcore_eva_crew(sim, part_id, crew, 8);
+    size_t i;
+    for (i = 0; i < n && i < 8; ++i)
+        if (strcmp(crew[i].name, name) == 0) {
+            CHECK(strcmp(crew[i].part_name, "kerbalEVA") == 0);
+            return (int)i;
+        }
+    return -1;
+}
+
+/* a crew member leaves; the kerbal is the active vessel afterwards */
+static void leave(uint32_t pod, int seat) {
+    const uint32_t vessels = snap()->vessel_count;
+    const int32_t ship = active()->id;
+    int i;
+    n_seen = 0;
+    kerbal = kspcore_eva_start(sim, pod, seat, KSPCORE_EVA_ANY_HATCH);
+    CHECK(kerbal != 0);
+    look();
+    CHECK(eva.vessel_id == kerbal && (eva.flags & KSPCORE_EVA_READY) == 0);
+    /* FlightEVA.cs:285 SwitchToEVAVesselWhenReady: the focus follows when the state machine runs */
+    for (i = 0; i < 5 && snap()->frame.active_vessel_id != (int32_t)kerbal; ++i) frames(1);
+    CHECK(snap()->frame.active_vessel_id == (int32_t)kerbal);
+    look();
+    CHECK((eva.flags & KSPCORE_EVA_READY) != 0);
+    CHECK((eva.flags & KSPCORE_EVA_SYNTHETIC_DATA) != 0);
+    CHECK((eva.flags & KSPCORE_EVA_HAS_JETPACK) != 0 && (eva.flags & KSPCORE_EVA_HAS_PARACHUTE) != 0 && (eva.flags & KSPCORE_EVA_HELMET) != 0);
+    CHECK(snap()->vessel_count == vessels + 1);
+    CHECK(vessel((int32_t)kerbal)->part_count == 1);
+    CHECK(events_of(KSPCORE_EVENT_VESSEL_CREATED, kerbal) == 1);
+    CHECK(events_of(KSPCORE_EVENT_VESSEL_SWITCHED, kerbal) == 1);
+    CHECK(vessel(ship) != NULL);
+}
+
+/* the kerbal hangs on a ladder with the airlock in reach: B */
+static void board(uint32_t pod, int32_t ship) {
+    const uint32_t vessels = snap()->vessel_count;
+    const uint32_t gone = kerbal;
+    char prompt[128];
+    const char* key = kspcore_game_localize("#autoLOC_114297", NULL); /* "[<<1>>]: Board" */
+    look();
+    CHECK(eva.airlock_part_id == pod);
+    CHECK(key != NULL);
+    snprintf(prompt, sizeof prompt, "%s", eva.prompts);
+    printf("  prompts at the hatch: %s\n", prompt);
+    CHECK(strstr(prompt, "[B]") != NULL);
+    n_seen = 0;
+    press(KEY_B);
+    frames(1);
+    messages();
+    CHECK(state_of(gone) == 0);
+    CHECK(vessel((int32_t)gone) == NULL);
+    CHECK(snap()->vessel_count == vessels - 1);
+    CHECK(snap()->frame.active_vessel_id == ship);
+    CHECK(events_of(KSPCORE_EVENT_VESSEL_DESTROYED, gone) == 1);
+    CHECK(events_of(KSPCORE_EVENT_VESSEL_SWITCHED, (uint32_t)ship) == 1);
+}
+
+/* ---- on the pad ----------------------------------------------------------------------------------------------------------------- */
+
+static void walk_check(int32_t key, const char* what, int seconds, double* from, double* to) {
+    double d;
+    hold2(key, 0, 50, 1);
+    look();
+    if (!in_state("Walk (Arcade)")) {
+        until("Walk (Arcade)", key, 100);
+        hold2(key, 0, 50, 0);
+    }
+    trace(what);
+    /* steady: the state is older than the 0.3 s ramp of KerbalEVA.cs:4781 */
+    CHECK_NEAR(eva.speed, EVA_REF_WALK_SPEED, 1e-6);
+    CHECK_NEAR(active()->surface_speed, EVA_REF_WALK_AFTER_FRICTION, 2e-3);
+    place_of((int32_t)kerbal, from);
+    hold2(key, 0, 50 * seconds, 0);
+    place_of((int32_t)kerbal, to);
+    d = dist3(from, to) / seconds;
+    /* the body leans with the friction at its feet and correctGroundedRotation (KerbalEVA.cs:4885) moves the kerbal on by that lean: the way
+     * made good is between what the friction leaves and what KerbalEVA commands */
+    printf("  way made good: %.4f m/s, commanded %.4f, after friction %.4f\n", d, EVA_REF_WALK_SPEED, EVA_REF_WALK_AFTER_FRICTION);
+    CHECK(d >= EVA_REF_WALK_AFTER_FRICTION - 2e-3 && d <= EVA_REF_WALK_SPEED + 2e-3);
+}
+
+static void pad(const char* craft) {
+    const char* crew = NULL;
+    double a, b, before, after, out[3], back[3], home[3], here[3], top, feet;
+    uint32_t pod, other = 0, i;
+    int32_t ship;
+    int n, k;
+    kspcore_confignode* root;
+    const kspcore_confignode* p;
+
+    CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
     enter_flight();
     frames(60);
-    s = snap();
-    for (i = 0; i < (int)s->part_count; ++i)
-        if (strcmp(kspcore_game_model_name(s->parts[i].model_id), "mk1-3pod") == 0) {
-            pod = s->parts[i].id;
-            printf("pod %u alt %.4f\n", pod, sqrt(s->parts[i].position[0] * s->parts[i].position[0] + s->parts[i].position[1] * s->parts[i].position[1] + s->parts[i].position[2] * s->parts[i].position[2]) - 600000.0);
-        }
-    kspcore_set_log_callback(on_log, NULL);
-    for (i = 0; i < 3; ++i) { kerbal = kspcore_eva_start(sim, pod, i, KSPCORE_EVA_ANY_HATCH); if (kerbal) break; printf("start: %s | %s\n", kspcore_last_error(), kspcore_eva_refusal(sim)); }
-    CHECK(kerbal != 0);
-    show("start");
-    for (i = 0; i < 10; ++i) { frames(1); show("f"); }
-    for (i = 0; i < 10; ++i) { frames(20); show("20f"); }
-    { const int32_t s_key = 115; for (i = 0; i < 40 && !(st.flags & 8 ); ++i) { hold(&s_key, 1, 50); show("S"); if (strstr(st.fsm_state, "End")) break; } }
-    printf("prompts: %s\n", st.prompts);
+    ship = active()->id;
+    pod = find_pod();
+    CHECK(kspcore_game_quicksave(sim) == 1);
+    root = load_save("quicksave");
+    p = part_node(vessel_node(root, ship, NULL), pod);
+    before = number(p, "mass");
+    CHECK(crew_of(p) == 3);
+    for (k = 0; k < 2; ++k) {
+        crew = kspcore_confignode_get_value(p, "crew", k);
+        snprintf(name[k], sizeof name[k], "%s", crew);
+        CHECK_NEAR(seat_propellant(root, name[k]), EVA_REF_PROPELLANT, 0.0);
+    }
+    put_into_orbit(vessel_node(root, ship, NULL), 1, 800000.0, 0.0);
+    store_save(root, "orbit");
+    kspcore_confignode_release(root);
+
+    /* refusals */
+    CHECK(state_of(0) == 0); /* the active vessel is no kerbal */
+    CHECK(kspcore_eva_board(sim, (uint32_t)ship) == -1);
+    CHECK(kspcore_eva_start(sim, pod, 7, KSPCORE_EVA_ANY_HATCH) == 0);
+    for (i = 0; i < snap()->part_count && other == 0; ++i)
+        if (snap()->parts[i].id != pod) other = snap()->parts[i].id;
+    CHECK(kspcore_eva_start(sim, other, 0, KSPCORE_EVA_ANY_HATCH) == 0); /* nobody in it */
+    CHECK(snap()->vessel_count == 1);
+
+    printf("-- %s leaves\n", name[0]);
+    CHECK(seat_of(pod, name[0]) == 0);
+    leave(pod, 0);
+    CHECK(strcmp(eva.crew_name, name[0]) == 0);
+    CHECK(strcmp(eva.part_name, "kerbalEVA") == 0);
+    CHECK_NEAR(eva.propellant, EVA_REF_PROPELLANT, 0.0);
+    CHECK_NEAR(eva.propellant_max, EVA_REF_PROPELLANT, 0.0);
+    trace("out");
+    save("outside");
+    root = load_save("outside");
+    p = part_node(vessel_node(root, ship, NULL), pod);
+    after = number(p, "mass");
+    CHECK(crew_of(p) == 2 && !has_crew(p, name[0]) && has_crew(p, name[1]));
+    CHECK_NEAR(before - after, EVA_REF_KERBAL_MASS, 1e-6);
+    p = child(vessel_node(root, (int32_t)kerbal, NULL), "PART", 0);
+    CHECK(crew_of(p) == 1 && has_crew(p, name[0]));
+    CHECK_NEAR(number(p, "mass"), EVA_REF_KERBAL_MASS, 1e-6);
+    CHECK(strcmp(text_of(vessel_node(root, (int32_t)kerbal, NULL), "type"), "EVA") == 0);
+    CHECK(strcmp(text_of(vessel_node(root, (int32_t)kerbal, NULL), "name"), name[0]) == 0);
+    CHECK(strcmp(text_of(roster_node(root, name[0]), "state"), "Assigned") == 0);
+    kspcore_confignode_release(root);
+
+    /* the hatch starts next to a ladder: KerbalEVA.autoGrabLadderOnStart */
+    CHECK((eva.flags & KSPCORE_EVA_ON_LADDER) != 0 && eva.ladder_part_id == pod);
+    until("Ladder (Idle)", 0, 100);
+    frames(5);
+    a = altitude_of((int32_t)kerbal);
+    frames(100);
+    CHECK_NEAR(altitude_of((int32_t)kerbal) - a, 0.0, 1e-3); /* it holds on */
+
+    printf("-- down\n");
+    until("Ladder (Descend)", KEY_S, 5);
+    hold2(KEY_S, 0, 50, 0);
+    a = altitude_of((int32_t)kerbal);
+    hold2(KEY_S, 0, 500, 0);
+    b = altitude_of((int32_t)kerbal);
+    trace("down");
+    CHECK_NEAR(eva.speed, -EVA_REF_LADDER_UP_COMMAND, 1e-6);
+    CHECK_NEAR((a - b) / 10.0, EVA_REF_LADDER_DOWN, 1e-3);
+    until("Ladder (End Reached)", KEY_S, 1500);
+    trace("end");
     tap(KEY_SPACE);
-    for (i = 0; i < 12; ++i) { frames(20); show("jumped"); }
-    { const int32_t s_key = 119; for (i = 0; i < 4; ++i) { hold(&s_key, 1, 50); show("W"); } }
-    frames(50); show("stop");
-    { const int32_t s_key = 115; for (i = 0; i < 20; ++i) { hold(&s_key, 1, 10); show("S"); if (strstr(st.prompts, "rab")) break; } }
-    printf("prompts: %s\n", st.prompts);
-    frames(20); show("stop"); printf("prompts: %s\n", st.prompts);
-    tap(102);
-    for (i = 0; i < 6; ++i) { frames(20); show("grab"); }
-    { const int32_t s_key = 119; for (i = 0; i < 80; ++i) { hold(&s_key, 1, 50); show("up"); if (strstr(st.fsm_state, "End") || strstr(st.prompts, "oard")) break; } }
-    printf("prompts: %s\n", st.prompts);
-    tap(98); frames(3); show("board");
-    { const kspcore_vessel_state* v = vessel(snap()->frame.active_vessel_id); printf("active %d crew %d\n", snap()->frame.active_vessel_id, v ? (int)v->situation : -1); }
+    until("Idle (Grounded)", 0, 200);
+    frames(20);
+    trace("ground");
+    CHECK((eva.flags & KSPCORE_EVA_RAGDOLL) == 0);
+    CHECK(active()->situation == 1);
+    place_of((int32_t)kerbal, home);
+
+    printf("-- walks out and back\n");
+    walk_check(KEY_W, "walk", 6, out, here);
+    CHECK(dist3(home, here) > 6.0 * EVA_REF_WALK_AFTER_FRICTION);
+    /* about turn: rb.angularVelocity = turnRate about the up axis until 2 turnRate degrees are left */
+    {
+        const double forward[3] = {0.0, 0.0, 1.0};
+        double f0[3], f1[3];
+        float q[4];
+        hold2(KEY_S, 0, 5, 1);
+        look();
+        CHECK(in_state("Turn to Heading"));
+        memcpy(q, active()->root_rotation, sizeof q);
+        turn(q, forward, f0);
+        hold2(KEY_S, 0, 20, 0);
+        look();
+        CHECK(in_state("Turn to Heading"));
+        memcpy(q, active()->root_rotation, sizeof q);
+        turn(q, forward, f1);
+        CHECK_NEAR(acos(dot3(f0, f1)) / (20.0 * DT), EVA_REF_TURN_RATE, 0.02);
+    }
+    until("Walk (Arcade)", KEY_S, 60);
+    walk_check(KEY_S, "back", 3, here, back);
+
+    printf("-- runs and jumps\n");
+    hold2(KEY_S, KEY_LSHIFT, 60, 1);
+    trace("run");
+    CHECK(in_state("Run (Arcade)"));
+    CHECK_NEAR(eva.speed, EVA_REF_RUN_SPEED, 1e-6);
+    CHECK_NEAR(active()->surface_speed, EVA_REF_RUN_AFTER_FRICTION, 5e-3);
+    until("Idle (Grounded)", 0, 100);
+    frames(50);
+    feet = altitude_of((int32_t)kerbal);
+    tap(KEY_SPACE);
+    look();
+    CHECK(in_state("Jump (Still)") || in_state("Jumping") || (printf("%s\n", eva.fsm_state), 0));
+    until("Idle (Floating)", 0, 30);
+    for (n = 0, top = feet, a = 0.0; n < 60; ++n) {
+        const double h = altitude_of((int32_t)kerbal);
+        if (active()->vertical_speed > a) a = active()->vertical_speed;
+        if (h > top) top = h;
+        frames(1);
+    }
+    trace("jumped");
+    CHECK_NEAR(a, EVA_REF_JUMP_SPEED - EVA_REF_GRAVITY_PAD * DT, 1e-3);
+    CHECK_NEAR(top - feet, EVA_REF_JUMP_HEIGHT, 5e-3);
+    until("Idle (Grounded)", 0, 300);
+
+    printf("-- EVA report\n");
+    n_seen = 0;
+    {
+        kspcore_part_window_item items[64];
+        const char* report = kspcore_game_localize("#autoLOC_502020", NULL);
+        size_t count, q, at = 64;
+        look();
+        count = kspcore_part_window(sim, eva.part_id, items, 64);
+        for (q = 0; q < count && q < 64; ++q) printf("  %s %s '%s' %s\n", items[q].module_name, items[q].name, items[q].gui_name, items[q].value_text);
+        for (q = 0; q < count && q < 64; ++q)
+            if (items[q].kind == KSPCORE_PART_ITEM_EVENT && strcmp(items[q].gui_name, report) == 0) at = q;
+        CHECK(at < 64);
+        command(KSPCORE_CMD_PART_EVENT, (int)eva.part_id, items[at].module_index + 1, 0.0, 0.0, "DeployExperiment");
+    }
+    frames(30);
+    messages();
+    save("report");
+    printf("-- back to the ladder and up\n");
+    for (n = 0; n < 4000; ++n) { /* W and S move along one line; the ladder is on it */
+        double d;
+        look();
+        if (eva.flags & KSPCORE_EVA_LADDER_IN_REACH) break;
+        place_of((int32_t)kerbal, here);
+        d = dist3(here, home);
+        (void)d;
+        hold2(KEY_W, 0, 1, n == 0);
+    }
+    trace("ladder");
+    CHECK((eva.flags & KSPCORE_EVA_LADDER_IN_REACH) != 0);
+    frames(5);
+    tap(KEY_F);
+    look();
+    CHECK((eva.flags & KSPCORE_EVA_ON_LADDER) != 0);
+    for (n = 0; n < 200 && !in_state("Ladder (Idle)") && !in_state("Ladder (End Reached)"); ++n) { frames(1); look(); }
+    until("Ladder (Climb)", KEY_W, 5);
+    hold2(KEY_W, 0, 50, 0);
+    a = altitude_of((int32_t)kerbal);
+    hold2(KEY_W, 0, 500, 0);
+    b = altitude_of((int32_t)kerbal);
+    trace("up");
+    CHECK_NEAR((b - a) / 10.0, EVA_REF_LADDER_UP, 1e-3);
+    for (n = 0; n < 4000 && (eva.flags & KSPCORE_EVA_AIRLOCK_IN_REACH) == 0; ++n) { hold2(KEY_W, 0, 1, 0); look(); }
+    until("Ladder (Idle)", 0, 50);
+    frames(2);
+    trace("hatch");
+    board(pod, ship);
+    CHECK(kspcore_game_quicksave(sim) == 1);
+    root = load_save("quicksave");
+    p = part_node(vessel_node(root, ship, NULL), pod);
+    CHECK(crew_of(p) == 3 && has_crew(p, name[0]));
+    CHECK_NEAR(number(p, "mass"), before, 1e-6);
+    CHECK_NEAR(seat_propellant(root, name[0]), EVA_REF_PROPELLANT, 0.0);
+    kspcore_confignode_release(root);
+
+    printf("-- %s lets go at the hatch\n", name[1]);
+    leave(pod, seat_of(pod, name[1]));
+    CHECK(strcmp(eva.crew_name, name[1]) == 0);
+    until("Ladder (Idle)", 0, 100);
+    tap(KEY_SPACE);
+    until("Ragdoll", 0, 300);
+    trace("impact");
+    CHECK((eva.flags & KSPCORE_EVA_RAGDOLL) != 0);
+    frames(150);
+    trace("lies");
+    CHECK(in_state("Ragdoll")); /* KerbalEVA.cs:5664: it stands up when it is told to move */
+    until("Recover", KEY_W, 5);
+    until("Idle (Grounded)", 0, 200);
+    trace("stands");
+    CHECK(events_of(KSPCORE_EVENT_PART_EXPLODED, 0) == 0); /* 21 m/s is below the crash tolerance */
+    save("fallen");
+}
+
+/* ---- a kerbal in a save, elsewhere ------------------------------------------------------------------------------------------------ */
+
+/* in water: 60 km east of the pad, floating at sea level */
+static void water(void) {
+    kspcore_confignode *root = load_save("fallen"), *v;
+    double from[3], to[3];
+    int index = 0;
+    v = vessel_node(root, (int32_t)kerbal, &index);
+    CHECK(v != NULL);
+    set_value(v, "sit", "SPLASHED");
+    set_value(v, "landed", "False");
+    set_value(v, "splashed", "True");
+    set_value(v, "landedAt", "");
+    set_value(v, "displaylandedAt", "");
+    set_number(v, "lat", 0.0);
+    set_number(v, "lon", -68.8);
+    set_number(v, "alt", 0.1);
+    set_number(v, "hgt", 0.1);
+    store_save(root, "water");
+    kspcore_confignode_release(root);
+    printf("-- in the water\n");
+    fly("water", index);
+    CHECK(state_of(0) == 1 && eva.vessel_id == kerbal);
+    until("Swim (Idle)", 0, 50);
+    frames(300);
+    trace("floats");
+    CHECK(active()->situation == 2);
+    CHECK(fabs(active()->vertical_speed) < 0.01 && active()->altitude < 0.0 && active()->altitude > -0.5); /* it floats, low in the water */
+    hold2(KEY_W, 0, 200, 1);
+    trace("swims");
+    CHECK(in_state("Swim (fwd)"));
+    CHECK_NEAR(active()->surface_speed, EVA_REF_SWIM_AFTER_DRAG, 1e-3);
+    place_of((int32_t)kerbal, from);
+    hold2(KEY_W, 0, 500, 0);
+    place_of((int32_t)kerbal, to);
+    CHECK_NEAR(dist3(from, to) / 10.0, EVA_REF_SWIM_AFTER_DRAG, 2e-3);
+}
+
+/* a kerbal falls from 1.5 km: the same orbit about Kerbin's centre as the standing one's (its apoapsis is the pad: it moves with the
+ * ground), with the apoapsis 1.5 km higher and 15 s after it, turned back by what it moved on since */
+static void crash(void) {
+    kspcore_confignode *root = load_save("fallen"), *v, *o;
+    const double pi = 3.14159265358979323846, mu = 1.0003416049313476 * 9.80665 * 600000.0 * 600000.0;
+    double sma, ecc, r, v2, mean, e, nu, speed = 0.0, last = 0.0;
+    int index = 0, i, n;
+    v = vessel_node(root, (int32_t)kerbal, &index);
+    CHECK(v != NULL);
+    o = child(v, "ORBIT", 0);
+    sma = number(o, "SMA");
+    ecc = number(o, "ECC");
+    v2 = mu / sma * (1.0 - ecc) / (1.0 + ecc);
+    r = sma * (1.0 + ecc) + 1500.0;
+    sma = 1.0 / (2.0 / r - v2 / mu);
+    ecc = r / sma - 1.0;
+    mean = pi + 15.0 * sqrt(mu / (sma * sma * sma));
+    for (e = mean, i = 0; i < 200; ++i) e = e - (e - ecc * sin(e) - mean) / (1.0 - ecc * cos(e));
+    nu = 2.0 * atan2(sqrt(1.0 + ecc) * sin(e / 2.0), sqrt(1.0 - ecc) * cos(e / 2.0));
+    if (nu < 0.0) nu += 2.0 * pi;
+    set_number(o, "SMA", sma);
+    set_number(o, "ECC", ecc);
+    set_number(o, "MNA", mean);
+    set_number(o, "LPE", number(o, "LPE") - (nu - pi) * 180.0 / pi + 0.03);
+    set_value(v, "sit", "FLYING");
+    set_value(v, "landed", "False");
+    set_value(v, "landedAt", "");
+    set_value(v, "displaylandedAt", "");
+    store_save(root, "falling");
+    kspcore_confignode_release(root);
+    printf("-- falls to the ground\n");
+    fly("falling", index);
+    n_seen = 0;
+    trace("falls");
+    for (n = 0; n < 1000 && state_of(kerbal) == 1; ++n) {
+        const kspcore_vessel_state* k = vessel((int32_t)kerbal);
+        if (n % 25 == 0) trace("falls");
+        if (k != NULL) { last = speed; speed = k->surface_speed; }
+        frames(1);
+    }
+    printf("  last speed %.2f m/s (%.2f a frame before), crash tolerance %.0f\n", speed, last, EVA_REF_CRASH_TOLERANCE);
+    CHECK(last > EVA_REF_CRASH_TOLERANCE);
+    CHECK(state_of(kerbal) == 0);
+    frames(5);
+    CHECK(events_of(KSPCORE_EVENT_PART_EXPLODED, 0) == 1);
+    CHECK(events_of(KSPCORE_EVENT_VESSEL_DESTROYED, kerbal) == 1);
+    messages();
+    save("dead");
+    root = load_save("dead");
+    CHECK(vessel_node(root, (int32_t)kerbal, NULL) == NULL);
+    printf("  %s: %s\n", name[1], text_of(roster_node(root, name[1]), "state"));
+    /* ProtoCrewMember.Die, then StartRespawnPeriod: missing crews respawn in a new sandbox game */
+    CHECK(strcmp(text_of(roster_node(root, name[1]), "state"), "Missing") == 0);
+    kspcore_confignode_release(root);
+}
+
+/* ---- in orbit ------------------------------------------------------------------------------------------------------------------- */
+
+static const kspcore_part_state* part_of(uint32_t id) {
+    const kspcore_snapshot_view* s = snap();
+    uint32_t i;
+    for (i = 0; i < s->part_count; ++i)
+        if (s->parts[i].id == id) return &s->parts[i];
+    CHECK(0 && "the part is gone");
+    return NULL;
+}
+
+/* the kerbal's place from the pod in the pod's own axes */
+static void from_pod(uint32_t pod, double* place) {
+    const kspcore_part_state* p = part_of(pod);
+    const kspcore_vessel_state* k = active();
+    const double d[3] = {k->root_position[0] - p->position[0], k->root_position[1] - p->position[1], k->root_position[2] - p->position[2]};
+    const float q[4] = {-p->rotation[0], -p->rotation[1], -p->rotation[2], p->rotation[3]};
+    turn(q, d, place);
+}
+
+/* the velocity of the kerbal's centre of mass from the ship's over the next frame (no keys), in the snapshot's axes (inertial up here) */
+static void velocity_from(int32_t ship, double* v) {
+    double a[3], b[3];
+    int i;
+    for (i = 0; i < 3; ++i) a[i] = active()->com[i] - vessel(ship)->com[i];
+    frames(1);
+    for (i = 0; i < 3; ++i) b[i] = active()->com[i] - vessel(ship)->com[i];
+    for (i = 0; i < 3; ++i) v[i] = (b[i] - a[i]) / DT;
+}
+
+static double size3(const double* v) { return sqrt(dot3(v, v)); }
+
+/* one frame with up to three thrust keys: a pilot who wants the kerbal at `target` (pod axes) at 0.5 m/s and less */
+static double pilot(uint32_t pod, const double* target, double* last) {
+    static const int32_t plus[3] = {KEY_D, KEY_LSHIFT, KEY_W}, minus[3] = {KEY_A, KEY_LCTRL, KEY_S}; /* right, up, forward */
+    const kspcore_part_state* p = part_of(pod);
+    const float* k = active()->root_rotation;
+    const float back[4] = {-k[0], -k[1], -k[2], k[3]};
+    double at[3], want[3], world[3], own[3], left[3];
+    int32_t keys[3];
+    kspcore_input_frame in;
+    int i, n = 0;
+    from_pod(pod, at);
+    for (i = 0; i < 3; ++i) left[i] = target[i] - at[i];
+    for (i = 0; i < 3; ++i) {
+        const double speed = (at[i] - last[i]) / DT;
+        double aim = 0.4 * left[i];
+        if (aim > 0.5) aim = 0.5;
+        if (aim < -0.5) aim = -0.5;
+        want[i] = aim - speed;
+        last[i] = at[i];
+    }
+    turn(p->rotation, want, world);
+    turn(back, world, own);
+    for (i = 0; i < 3; ++i)
+        if (fabs(own[i]) > 0.04) keys[n++] = own[i] > 0.0 ? plus[i] : minus[i];
+    memset(&in, 0, sizeof in);
+    in.struct_size = sizeof in;
+    in.screen_width = 1280;
+    in.screen_height = 720;
+    in.has_focus = 1;
+    real_time += 0.02f;
+    in.real_time_since_startup = real_time;
+    in.keys_held = keys;
+    in.keys_held_count = (uint32_t)n;
+    CHECK(kspcore_input_set_frame(sim, &in) == 1);
+    CHECK(kspcore_frame(sim, DT) == 1);
+    collect();
+    return size3(left);
+}
+
+static void orbit(void) {
+    kspcore_confignode* root;
+    double home[3], hung[3], v0[3], v1[3], dv[3], last[3], far_away, mass, fuel, commands = 0.0, left = 0.0;
+    uint32_t pod;
+    int32_t ship;
+    int i;
+    printf("-- in orbit\n");
+    fly("orbit", 0);
+    frames(50);
+    ship = active()->id;
+    pod = find_pod();
+    leave(pod, seat_of(pod, name[0]));
+    until("Ladder (Idle)", 0, 100);
+    frames(10);
+    from_pod(pod, home);
+    frames(100);
+    from_pod(pod, hung);
+    CHECK_NEAR(dist3(home, hung), 0.0, 1e-3); /* it holds on to the turning ship */
+    tap(KEY_SPACE);
+    look();
+    CHECK(in_state("Idle (Floating)"));
+    CHECK((eva.flags & KSPCORE_EVA_JETPACK_DEPLOYED) == 0);
+    tap(KEY_R);
+    look();
+    CHECK((eva.flags & KSPCORE_EVA_JETPACK_DEPLOYED) != 0);
+    frames(50);
+
+    /* one second of full thrust, backwards: the kerbal faces the hatch */
+    velocity_from(ship, v0);
+    look();
+    fuel = eva.propellant;
+    mass = EVA_REF_KERBAL_MASS - (EVA_REF_PROPELLANT - fuel) * EVA_REF_PROPELLANT_DENSITY;
+    for (i = 0; i < 50; ++i) {
+        const float *l, *a;
+        hold2(KEY_S, 0, 1, i == 0);
+        look();
+        l = eva.jetpack_linear;
+        a = eva.jetpack_angular;
+        commands += (sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) + sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])) * DT;
+    }
+    CHECK_NEAR(fuel - eva.propellant, EVA_REF_PACK_RATE * commands, 1e-6);
+    CHECK((eva.flags & KSPCORE_EVA_JETPACK_THRUSTING) != 0);
+    velocity_from(ship, v1);
+    trace("thrust");
+    for (i = 0; i < 3; ++i) dv[i] = v1[i] - v0[i];
+    CHECK_NEAR(size3(dv), EVA_REF_PACK_THRUST / mass, 0.01);
+    frames(100);
+    from_pod(pod, last);
+    far_away = dist3(last, home);
+    printf("  %.2f m away\n", far_away);
+    CHECK(far_away > 2.0 * EVA_REF_PACK_THRUST / mass);
+
+    /* back to the hatch by hand, on the ladder, inside */
+    for (i = 0; i < 3000; ++i) {
+        left = pilot(pod, home, last);
+        look();
+        if (i % 100 == 0) printf("  %.2f m left, %s, propellant %.4f\n", left, eva.fsm_state, eva.propellant);
+        if (left < 0.1 && (eva.flags & KSPCORE_EVA_LADDER_IN_REACH) != 0) break;
+    }
+    CHECK(left < 0.1);
+    tap(KEY_F);
+    until("Ladder (Idle)", 0, 200);
+    frames(5);
+    trace("back");
+    fuel = eva.propellant;
+    CHECK(fuel < EVA_REF_PROPELLANT - 1.5 * EVA_REF_PACK_RATE);
+    board(pod, ship);
+    save("aboard");
+    root = load_save("aboard");
+    /* a ship fills the jetpack for nothing: evaJetpack has reinitResourcesOnStoreInVessel (ModuleInventoryPart.cs:832) */
+    CHECK_NEAR(seat_propellant(root, name[0]), EVA_REF_PROPELLANT, 0.0);
+    kspcore_confignode_release(root);
+
+    /* the game ends with a kerbal outside */
+    leave(pod, seat_of(pod, name[0]));
+    until("Ladder (Idle)", 0, 100);
+}
+
+int main(int argc, char** argv) {
+    extraction_root = argc > 3 ? argv[3] : NULL;
+    start_game(argc, argv, "eva");
+    pad(argv[5]);
+    water();
+    crash();
+    orbit();
     kspcore_game_shutdown();
+    printf("capi.eva: ok\n");
     return 0;
 }

@@ -66,6 +66,10 @@ int kspcore_eva_get_state(kspcore_sim* sim, uint32_t vessel_id, kspcore_eva_stat
     });
 }
 
+size_t kspcore_eva_crew(kspcore_sim* sim, uint32_t part_id, kspcore_eva_crew_member* out, size_t capacity) {
+    return Guard("kspcore_eva_crew", static_cast<size_t>(0), [&]() -> size_t { return Eva(sim).Crew(part_id, out, out != nullptr ? capacity : 0); });
+}
+
 size_t kspcore_eva_animations(kspcore_sim* sim, uint32_t vessel_id, kspcore_eva_animation* out, size_t capacity) {
     return Guard("kspcore_eva_animations", static_cast<size_t>(0),
                  [&]() -> size_t { return Eva(sim).AnimationStates(vessel_id, out, out != nullptr ? capacity : 0); });
