@@ -1338,3 +1338,14 @@ if(DEFINED ENV{KSP_VANILLA_ROOT})
                    ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
   set_tests_properties(capi.construction PROPERTIES LABELS capi TIMEOUT 1800)
 endif()
+
+# WP-FIX-24: the firework launcher's choices in the hosted editor
+add_executable(capi_firework capi/capi_firework.c)
+target_include_directories(capi_firework PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_firework PRIVATE kspcore)
+set(_firework_work ${CMAKE_CURRENT_BINARY_DIR}/capi_firework_work)
+file(MAKE_DIRECTORY ${_firework_work})
+add_test(NAME capi.firework
+         COMMAND capi_firework ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_firework_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
+set_tests_properties(capi.firework PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
