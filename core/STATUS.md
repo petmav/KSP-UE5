@@ -11538,6 +11538,7 @@ equals null once the object is destroyed, and a destroyed object's routines stop
 | 23 | `UpgradeableFacility`'s `waitForLevelSpawn` and `LoadOnSceneStart` (`unit.random_order.42` crashed with it on GitHub, see below) | the routine of a destroyed facility ran on in the process-wide scheduler | no: the hosted game makes a new scheduler for every scene | they end with the facility (`UnityLink`); `test_progress.cpp`; `test_hygiene.cpp` empties the process-wide schedulers after every test case |
 | 24 | `VesselPhysicsHost::ProcessStructuralChanges` between two events of `Part.decouple` (no memory fault; found by the test of row 22) | the change was processed with the old vessel alone, and the separated parts lost their rigid bodies for good | no listener of the host reads a state there | every vessel the parts are in by then is rebound; `test_structure_events.cpp` |
 | 25 | `GamePersistence::LoadGame` with a file cut off before its ROSTER | a game without roster and parameters (Game.cs:297 returns there; C# throws at the first use): null pointer reads in the host | yes: the PC stops while the game saves | refused like an incompatible save; `capi.damaged_save` |
+| 26 | `ShipConstruction::ShipManifest` after a mission has built its ship (`MissionSystem::ConstructShip`; standalone random order 27 crashed with it, see below) | a static raw pointer; the manifest belonged to the `MissionSystem`, which ends with `kspcore_mission_start` (mission_host.cpp:289). The next editor copies its crew from the freed manifest (editor_host_ui.cpp:128) | yes, with Making History: start a mission, go back to the main menu, open another game, place a part or load a craft in the VAB. By reading also: a launch whose ship cannot be loaded, then the VAB (`GameHost::LaunchCraft`) | an owner beside the pointer keeps it until the next one is set, as C#'s static does (MissionSystem.cs:889); `test_mission_spawn.cpp`, `capi.mission` |
 
 Read and in order: event listeners (224 classes; milestones, contracts and parameters unregister through `ProgressTracking::OnDestroy` and
 `ContractSystem::OnDestroy`), `FlightCamera`, contact host, flight logger, `EvaHost` triggers, delta-v callbacks, transmitters, currency exchange,
@@ -11560,7 +11561,9 @@ rounds, and WP-FIX-17's own `capi_retracted_ladder.c` with the sim destroyed bef
 the ladder: no crash, no report. The same sequence on int12 gives fault 1 above, the write into the freed ladder part, and that is what WP-33b
 removed; int14 was not run without this branch. The lasting test for it is `capi.lifetime`.
 
-### Three crashes on GitHub (2026-12-24), each seen once
+### Four crashes seen now and then (2026-12-24)
+
+The first three on GitHub, the fourth on this PC; each run repeated without it.
 
 **`capi.processing`, flight `exhaust` (`linux-rel` and `linux-gcc-rel`, PR #142): row 21.** The flight heats a tank in the exhaust until it explodes, in a 100 km orbit.
 The explosion comes after the part modules and before the flight integrators; the integrator's drift correction then has the change processed and goes on with
@@ -11582,6 +11585,11 @@ the start times in GitHub's log; it is NOT reproduced yet.
 Now: the test has a folder of its own; `kspcore_game_init` refuses a `saves_dir` that is not called "saves"; a save cut off before its roster counts as
 unreadable (row 25); `capi.damaged_save` launches, loads, flies and resumes with 15 kinds of damaged `persistent.sfs` and then the whole one again. Ruled out before: cause 4 of
 WP-FIX-14 (no booster is freed before the end of the flight), and the sanitizers are silent in both `capi.fx*` flights with and without WP-FIX-14's fixes.
+
+**Random order 27, "WP-FIX-16 the inventory host drops the grid of a container that is destroyed" (this PC, 19:14; the same order passed in ctest beside it): row 26.**
+The inventory host reads `ShipConstruction.ShipManifest` in the editor. "WP-54d MissionSystem.SetupFlight", 13 cases earlier, had left it on the manifest of a
+`MissionSystem` that was gone. Narrowed down: each of the three cases that build a mission ship, together with the inventory case alone, crashes (8 of 9
+runs); with a mission case that builds none, 0 of 3. The fault is the game's, not the test's.
 
 ### Deviations from KSP
 
