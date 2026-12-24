@@ -179,6 +179,13 @@ if(KSPCORE_PCH)
     target_precompile_headers(kspcore_tests PRIVATE pch.hpp)
     set_source_files_properties(test_main.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif()
+# WP-FIX-20 / WP-FIX-21: the thrust, gimbal, RCS and intake transforms of the parts' models against the tables of core/data, bit for bit; here with the models of the
+# repository, by hand with an install's
+add_executable(model_transforms ${PROJECT_SOURCE_DIR}/tools/wpfix20/model_transforms.cpp)
+target_link_libraries(model_transforms PRIVATE kspcore)
+ksp_set_build_flags(model_transforms)
+target_include_directories(model_transforms PRIVATE ${PROJECT_SOURCE_DIR}/third_party ${PROJECT_SOURCE_DIR}/tools/support)
+add_test(NAME tools.wpfix21_model_and_table COMMAND model_transforms ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_BINARY_DIR}/model_transforms_work ${CMAKE_CURRENT_SOURCE_DIR}/data)
 if(KSPCORE_BUILD_DEV_TOOLS)
 # WP-PERF-1: per-frame timing of the flight host (tools/perf/frame_bench.py runs it; not a test)
 add_executable(frame_bench ${PROJECT_SOURCE_DIR}/tools/perf/frame_bench.c capi/hud_probe.cpp)
@@ -190,13 +197,6 @@ add_executable(collider_motion ${PROJECT_SOURCE_DIR}/tools/wpfix17/collider_moti
 target_link_libraries(collider_motion PRIVATE kspcore)
 ksp_set_build_flags(collider_motion)
 target_include_directories(collider_motion PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
-# WP-FIX-20 / WP-FIX-21: the thrust, gimbal, RCS and intake transforms of the parts' models against the tables of core/data, bit for bit; here with the models of the
-# repository, by hand with an install's
-add_executable(model_transforms ${PROJECT_SOURCE_DIR}/tools/wpfix20/model_transforms.cpp)
-target_link_libraries(model_transforms PRIVATE kspcore)
-ksp_set_build_flags(model_transforms)
-target_include_directories(model_transforms PRIVATE ${PROJECT_SOURCE_DIR}/third_party ${PROJECT_SOURCE_DIR}/tools/support)
-add_test(NAME tools.wpfix21_model_and_table COMMAND model_transforms ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_BINARY_DIR}/model_transforms_work ${CMAKE_CURRENT_SOURCE_DIR}/data)
 # WP-FIX-17: something inside the bays of the real game, before and after they open (by hand, not a test)
 add_executable(bays_by_hand ${PROJECT_SOURCE_DIR}/tools/wpfix17/bays_by_hand.c)
 target_include_directories(bays_by_hand PRIVATE ${PROJECT_SOURCE_DIR}/include)

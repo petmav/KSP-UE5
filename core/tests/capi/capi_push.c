@@ -16,6 +16,11 @@
 #define FULL_TICKS 14
 #define HALF_TICKS 6
 
+static void on_log(int level, const char* message, void* user) {
+    (void)user;
+    if (level >= KSPCORE_LOG_ERROR || strstr(message, "[PartTransforms]") != NULL || strstr(message, "Exception") != NULL) printf("[log %d] %s\n", level, message);
+}
+
 static void held(int32_t key, int n) {
     int i;
     for (i = 0; i < n; ++i) {
@@ -143,6 +148,7 @@ int main(int argc, char** argv) {
         return 2;
     }
     start_game(argc, argv, "push");
+    kspcore_set_log_callback(on_log, NULL);
     autosave_off(sim);
     if (strcmp(argv[5], "lift") == 0) {
         i = lift(argc, argv);
