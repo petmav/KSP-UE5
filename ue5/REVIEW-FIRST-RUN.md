@@ -2,7 +2,7 @@
 
 2026-12-24, branch `uereview` on `uenext`. Read: the difference to `main` under `ue5/` (editor, career screens, debug window, sounds, effects, light, flight
 display, tests, scripts), what it calls in core, and the engine's source where its behaviour decides. **Nothing was started: Unreal is on hold.** "Certain"
-means that the code cannot do anything else, not that somebody saw it. Files without a folder are in `Source/KspShell`; line numbers are those of this branch.
+means that the code cannot do anything else, not that somebody saw it. The fixes compile and link (all six modules, 105 build steps, 2026-12-24 17:19). Files without a folder are in `Source/KspShell`; line numbers are those of this branch.
 
 ## Would have stopped or spoiled the first session (fixed)
 
@@ -30,6 +30,8 @@ means that the code cannot do anything else, not that somebody saw it. Files wit
 | 20 | `KspDebugSubsystem.cpp` 90 | Alt+F12 while the camera turns: after closing the window the mouse pointer stays hidden | likely | the pointer stays on |
 | 21 | `KspUi/KspEditorUi.cpp` 71 | a drag that began in the hall and ends on the symmetry button changes the symmetry | certain | only a press on the button counts |
 | 22 | `KspUi/KspEditorUi.cpp` 500 | a crew seat stays chosen after its part was deleted; the next click on a kerbal does nothing | certain | the choice goes with the part |
+
+The automation tests that cover part of this are in `KspUe5.Input` (function keys, forgotten input). The others need a person: `FIRST-RUN.md`, click list.
 
 ## Looks like a fault, is none
 

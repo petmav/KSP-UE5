@@ -1356,6 +1356,8 @@ Before it (once, by the user, with the game copy): `python -I ue5\Tools\extract_
 
 `wpue16e`, `wpue14d`, `wpue11e`, `wpue41`, `wpue46` and `wpue58`, one merge commit each, **compiled, not run in Unreal**. The plan of the first session is
 `FIRST-RUN.md`. All 68 automation tests of the six branches are in; no test of core was dropped.
+The code was then read for what would fail at the first start (branch `uereview`): 22 faults fixed, compiled, not run; `REVIEW-FIRST-RUN.md` lists them
+and what stays open.
 
 Decided while merging:
 
