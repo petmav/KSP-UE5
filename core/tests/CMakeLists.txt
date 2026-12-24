@@ -322,8 +322,9 @@ add_test(NAME capi.fx_reference COMMAND ${Python3_EXECUTABLE} -I
 set_tests_properties(capi.fx_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED fx_dump)
 # WP-UE-16c: the legacy fx_* objects, on the stock Kerbal X with the SYNTHETIC prefab data of tests/data/wpue16c (written by
 # ue5/Tools/test_extract_fx_particles.py); the reference is tools/wpue16c/legacy_fx.py
+# (its own game folder: the two flights run at the same time, and both write saves/fx/persistent.sfs under the parent of the saves folder)
 add_test(NAME capi.fx_legacy
-         COMMAND capi_fx ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_fx_work}/ksp/saves_legacy
+         COMMAND capi_fx ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_fx_work}/legacy/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_fx_work}/fx_legacy_dump.tsv ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue16c)
 set_tests_properties(capi.fx_legacy PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP fx_legacy_dump ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 add_test(NAME capi.fx_legacy_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpue16b/fx_reference.py
@@ -565,6 +566,14 @@ foreach(_c 4 6)
                      "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" 0 ${_c})
     set_tests_properties(capi.lifetime_exit_${_c} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endforeach()
+# WP-FIX-16: a launch and a load with a persistent.sfs that is empty, cut off or full of zeros
+add_executable(capi_damaged_save capi/capi_damaged_save.c)
+target_include_directories(capi_damaged_save PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_damaged_save PRIVATE kspcore)
+add_test(NAME capi.damaged_save
+         COMMAND capi_damaged_save ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${CMAKE_CURRENT_BINARY_DIR}/capi_damaged_save_work/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.damaged_save PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-33b: inventories, ground parts and the construction panel in the hosted game; the answers against tools/wp33b/check_inventory.py
 add_executable(capi_inventory capi/capi_inventory.c)
 target_include_directories(capi_inventory PRIVATE ${PROJECT_SOURCE_DIR}/include)
