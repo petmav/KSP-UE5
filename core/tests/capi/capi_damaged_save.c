@@ -95,7 +95,11 @@ int main(int argc, char** argv) {
             frames(10);
         }
         write_damaged(cut[i], zeros[i]);
-        printf("; load %s\n", kspcore_game_load(sim, FOLDER, "persistent") ? "accepted" : "refused");
+        printf("; load %s", kspcore_game_load(sim, FOLDER, "persistent") ? "accepted" : "refused");
+        /* the ways that read the file with no flight running: each answers, whatever the file holds */
+        printf("; fly %s", kspcore_game_fly_vessel(sim, FOLDER, "persistent", -1) ? "accepted" : "refused");
+        write_damaged(cut[i], zeros[i]);
+        printf("; resume %s\n", kspcore_game_resume_flight(sim, FOLDER, "persistent") ? "accepted" : "refused");
     }
     CHECK(refused > 0);
     CHECK(launch(argv[5], 0, 0, 0) == 1);
