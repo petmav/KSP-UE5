@@ -347,6 +347,10 @@ void FKspCareer::Crafts(FKspSim& Sim, int32 Facility, TArray<FKspCraftRow>& Out)
 		Row.Stages = Files[I].stage_count;
 		Row.bStock = Files[I].stock != 0;
 		Row.bCompatible = Files[I].compatible != 0;
+		Row.bCanLaunch = Files[I].can_launch != 0;
+		Row.LaunchWarning = CareerText(Files[I].launch_warning);
+		Row.TotalCost = Files[I].total_cost;
+		Row.TotalMass = Files[I].total_mass;
 	}
 }
 

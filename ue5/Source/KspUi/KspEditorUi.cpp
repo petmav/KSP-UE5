@@ -286,9 +286,23 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 			+ SOverlay::Slot()[SAssignNew(PartTab, SBox)[PartsPanel]]
 			+ SOverlay::Slot()[SAssignNew(CrewTab, SScrollBox) + SScrollBox::Slot()[SAssignNew(CrewBody, SVerticalBox)]]
 			+ SOverlay::Slot()[SAssignNew(ReportTab, SScrollBox) + SScrollBox::Slot()[SAssignNew(ReportBody, SVerticalBox)]]
+			+ SOverlay::Slot()
+			[
+				SAssignNew(SubTab, SBox)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SAssignNew(SubName, SEditableTextBox).HintText(FText::FromString(TEXT("name for the held branch"))).Font(Assets->Font(11))
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
+						[Button("sub_save", TEXT("Save the held branch"), [this]() { Send("SubSave", 0, 0, SubName->GetText().ToString()); })]
+					+ SVerticalBox::Slot().FillHeight(1.0f)[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(SubBody, SVerticalBox)]]
+				]
+			]
 		];
-	const TCHAR* TabNames[3] = { TEXT("Parts"), TEXT("Crew"), TEXT("Engineer") };
-	for (int32 I = 0; I < 3; ++I)
+	const TCHAR* TabNames[4] = { TEXT("Parts"), TEXT("Crew"), TEXT("Engineer"), TEXT("Sub") };
+	for (int32 I = 0; I < 4; ++I)
 	{
 		TabRow->AddSlot().FillWidth(1.0f).Padding(1.0f, 0.0f)[Button(FName(*FString::Printf(TEXT("tab_%d"), I)), TabNames[I], [this, I]() { Send("Tab", I); }, 10.0f)];
 	}
@@ -328,6 +342,23 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 				[
 					SAssignNew(DescriptionText, SEditableTextBox).HintText(FText::FromString(TEXT("description"))).Font(Assets->Font(11))
 					.OnTextCommitted_Lambda([this](const FText& Value, ETextCommit::Type) { Send("Description", 0, 0, Value.ToString()); })
+				]
+			]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(LeftWidth + 6.0f, TopHeight + 4.0f, 0.0f, 0.0f)
+		[
+			SAssignNew(ActionPanel, SBorder).BorderImage(White()).BorderBackgroundColor(FSlateColor(PanelColour)).Padding(6.0f)
+			.Visibility(EVisibility::Collapsed)
+			[
+				SNew(SBox).WidthOverride(600.0f).HeightOverride(520.0f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, 4.0f, 0.0f)
+					[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(ActionGroups, SVerticalBox)]]
+					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(4.0f, 0.0f)
+					[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(ActionsIn, SVerticalBox)]]
+					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(4.0f, 0.0f, 0.0f, 0.0f)
+					[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(ActionsOf, SVerticalBox)]]
 				]
 			]
 		]
@@ -434,13 +465,17 @@ bool SKspEditorUi::IsPointerOverUi() const
 			return true;
 		}
 	}
+	if (ActionPanel->GetVisibility() != EVisibility::Collapsed && ActionPanel->IsHovered())
+	{
+		return true;
+	}
 	return DescriptionBox->GetVisibility() != EVisibility::Collapsed && DescriptionBox->IsHovered();
 }
 
 bool SKspEditorUi::HasTextFocus() const
 {
 	return NameBox->HasKeyboardFocus() || NameBox->HasFocusedDescendants() || SearchBox->HasKeyboardFocus() || SearchBox->HasFocusedDescendants() ||
-		DescriptionText->HasKeyboardFocus() || DescriptionText->HasFocusedDescendants();
+		DescriptionText->HasKeyboardFocus() || DescriptionText->HasFocusedDescendants() || SubName->HasKeyboardFocus() || SubName->HasFocusedDescendants();
 }
 
 void SKspEditorUi::Update(const FKspEditorUiData& Data, const FKspEditorUiState& State, const FKspEditorDialog& Dialog)
@@ -496,7 +531,7 @@ void SKspEditorUi::Update(const FKspEditorUiData& Data, const FKspEditorUiState&
 	Controls["site"]->SetVisibility(V.LaunchSites.Num() > 1 ? EVisibility::Visible : EVisibility::Collapsed);
 	MessageText->SetText(FText::FromString(FString::Join(Data.Messages, TEXT("\n"))));
 
-	for (int32 I = 0; I < 3; ++I)
+	for (int32 I = 0; I < 4; ++I)
 	{
 		const FName Id(*FString::Printf(TEXT("tab_%d"), I));
 		StaticCastSharedPtr<SButton>(Controls[Id])->SetBorderBackgroundColor(State.Tab == I ? FSlateColor(Green) : FSlateColor(FLinearColor::White));
@@ -504,6 +539,9 @@ void SKspEditorUi::Update(const FKspEditorUiData& Data, const FKspEditorUiState&
 	PartTab->SetVisibility(State.Tab == 0 ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed);
 	CrewTab->SetVisibility(State.Tab == 1 ? EVisibility::Visible : EVisibility::Collapsed);
 	ReportTab->SetVisibility(State.Tab == 2 ? EVisibility::Visible : EVisibility::Collapsed);
+	SubTab->SetVisibility(State.Tab == 3 ? EVisibility::Visible : EVisibility::Collapsed);
+	Controls["sub_save"]->SetEnabled(V.bHeld);
+	ActionPanel->SetVisibility(State.bActions ? EVisibility::Visible : EVisibility::Collapsed);
 
 	FString Key = FString::Printf(TEXT("%d.%d|"), State.Group, State.Category);
 	for (const FKspEditorCategory& C : Data.Categories)
@@ -565,13 +603,40 @@ void SKspEditorUi::Update(const FKspEditorUiData& Data, const FKspEditorUiState&
 		StaticCastSharedPtr<SButton>(Controls["tab_2"])->SetContent(SNew(STextBlock).Font(Assets->Font(11))
 			.Text(FText::FromString(Data.Concerns.IsEmpty() ? FString(TEXT("Engineer")) : FString::Printf(TEXT("Engineer %d"), Data.Concerns.Num()))));
 	}
-	Key = FString::Printf(TEXT("%d %d %d %d %d %d %d %d %d %d %d"), V.Mode, V.SymmetryCount, V.SymmetryMethod, V.SymmetrySpace, int32(V.bAngleSnap),
+	FString Key2;
+	for (const FKspEditorCraft& C : Data.Subassemblies)
+	{
+		Key2 += FString::Printf(TEXT("%s.%s.%d;"), *C.Path, *C.Name, C.PartCount);
+	}
+	if (Changed("subs", Key2))
+	{
+		RebuildSubassemblies(Data);
+	}
+	Key2.Reset();
+	for (const FKspEditorActionGroup& G : Data.Actions.Groups)
+	{
+		Key2 += FString::Printf(TEXT("%d%d"), int32(G.bUsed), int32(G.bSelected));
+	}
+	for (const TArray<FKspEditorActionItem>* Column : { &Data.Actions.InGroup, &Data.Actions.OfParts })
+	{
+		Key2 += TEXT("|");
+		for (const FKspEditorActionItem& Item : *Column)
+		{
+			Key2 += FString::Printf(TEXT("%d.%u.%d.%s;"), Item.Kind, Item.PartId, Item.ModuleIndex, *Item.Name);
+		}
+	}
+	if (Changed("actions", Key2))
+	{
+		RebuildActions(Data);
+	}
+	Key = FString::Printf(TEXT("%d%d "), int32(Data.Actions.bUnlocked), int32(State.bActions));
+	Key += FString::Printf(TEXT("%d %d %d %d %d %d %d %d %d %d %d"), V.Mode, V.SymmetryCount, V.SymmetryMethod, V.SymmetrySpace, int32(V.bAngleSnap),
 		int32(V.bCanUndo), int32(V.bCanRedo), int32(State.bCom), int32(State.bCot), int32(State.bCol), int32(V.PartCount > 0));
 	if (Changed("tools", Key))
 	{
 		RebuildToolbar(Data, State);
 	}
-	Key = FString::Printf(TEXT("%d %d %s %s %d "), int32(Dialog.bOpen), int32(Dialog.bBrowser), *Dialog.Title, *Dialog.Message, Dialog.Crafts.Num());
+	Key = FString::Printf(TEXT("%d %d %s %s %d %d "), int32(Dialog.bOpen), int32(Dialog.bBrowser), *Dialog.Title, *Dialog.Message, Dialog.Crafts.Num(), SelectedCraft);
 	for (const TPair<FName, FString>& B : Dialog.Buttons)
 	{
 		Key += B.Value;
@@ -789,6 +854,75 @@ void SKspEditorUi::RebuildReport(const FKspEditorUiData& Data)
 	}
 }
 
+void SKspEditorUi::RebuildActions(const FKspEditorUiData& Data)
+{
+	ActionGroups->ClearChildren();
+	ActionsIn->ClearChildren();
+	ActionsOf->ClearChildren();
+	const auto Head = [this](TSharedPtr<SVerticalBox>& Box, const FString& Text)
+	{
+		Box->AddSlot().AutoHeight().Padding(0.0f, 3.0f)[SNew(STextBlock).Font(Assets->Font(10, true)).ColorAndOpacity(Grey).AutoWrapText(true)
+			.Text(FText::FromString(Text))];
+	};
+	Head(ActionGroups, TEXT("Groups (* used)"));
+	for (const FKspEditorActionGroup& G : Data.Actions.Groups)
+	{
+		ActionGroups->AddSlot().AutoHeight().Padding(0.0f, 1.0f)[Button(FName(*FString::Printf(TEXT("ag_%d_%d"), G.Type, G.Group)),
+			KspPlainText(G.Title) + (G.bUsed ? TEXT(" *") : TEXT("")), [this, Type = G.Type, Flag = G.Group]() { Send("ActionGroup", Type, Flag); }, 10.0f, G.bSelected)];
+	}
+	const auto Column = [&](TSharedPtr<SVerticalBox>& Box, const TArray<FKspEditorActionItem>& Items, const TCHAR* Prefix, FName What)
+	{
+		for (const FKspEditorActionItem& Item : Items)
+		{
+			if (Item.Kind == 0)
+			{
+				Head(Box, KspPlainText(Item.Label));
+				continue;
+			}
+			if (Item.Kind == 3)
+			{
+				Box->AddSlot().AutoHeight().Padding(0.0f, 3.0f)[Button(FName(*FString::Printf(TEXT("agreset_%u"), Item.PartId)),
+					Item.PartId == 0 ? TEXT("Reset all to defaults") : TEXT("Reset part"), [this, Part = Item.PartId]() { Send("ActionReset", int32(Part)); })];
+				continue;
+			}
+			Box->AddSlot().AutoHeight().Padding(0.0f, 1.0f)[Button(FName(*FString::Printf(TEXT("%s_%u_%d_%s"), Prefix, Item.PartId, Item.ModuleIndex, *Item.Name)),
+				KspPlainText(Item.Label), [this, What, Item]() { Send(What, int32(Item.PartId), Item.ModuleIndex, Item.Name); })];
+		}
+	};
+	Head(ActionsIn, TEXT("In the group (click: remove)"));
+	Column(ActionsIn, Data.Actions.InGroup, TEXT("agr"), "ActionRemove");
+	Head(ActionsOf, Data.Actions.Selected.IsEmpty() ? TEXT("Click a part of the ship") : TEXT("Of the parts (click: add)"));
+	Column(ActionsOf, Data.Actions.OfParts, TEXT("aga"), "ActionAdd");
+}
+
+void SKspEditorUi::RebuildSubassemblies(const FKspEditorUiData& Data)
+{
+	SubBody->ClearChildren();
+	if (Data.Subassemblies.IsEmpty())
+	{
+		SubBody->AddSlot().AutoHeight()[SNew(STextBlock).Font(Assets->Font(10)).ColorAndOpacity(Grey).AutoWrapText(true)
+			.Text(FText::FromString(TEXT("None saved. Pick a branch of the ship up, name it and save it.")))];
+	}
+	for (int32 I = 0; I < Data.Subassemblies.Num(); ++I)
+	{
+		const FKspEditorCraft& C = Data.Subassemblies[I];
+		SubBody->AddSlot().AutoHeight().Padding(0.0f, 2.0f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(Assets->Font(11, true)).AutoWrapText(true).Text(FText::FromString(C.Name))]
+				+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(Assets->Font(9)).ColorAndOpacity(Grey).AutoWrapText(true)
+					.Text(FText::FromString(FString::Printf(TEXT("%d parts, %s"), C.PartCount, *Mass(C.TotalMass))))]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(3.0f, 0.0f)[Button(FName(*FString::Printf(TEXT("sub_load_%d"), I)), TEXT("Take"),
+				[this, I]() { Send("SubLoad", I); })]
+			+ SHorizontalBox::Slot().AutoWidth()[Button(FName(*FString::Printf(TEXT("sub_delete_%d"), I)), TEXT("x"), [this, I]() { Send("SubDelete", I); })]
+		];
+	}
+}
+
 void SKspEditorUi::RebuildToolbar(const FKspEditorUiData& Data, const FKspEditorUiState& State)
 {
 	const FKspEditorView& V = Data.View;
@@ -797,6 +931,7 @@ void SKspEditorUi::RebuildToolbar(const FKspEditorUiData& Data, const FKspEditor
 	{
 		Tools->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(Gap, 0.0f, 0.0f, 0.0f)[Widget];
 	};
+	Add(Button("actions", TEXT("Groups"), [this]() { Send("Actions"); }, 11.0f, State.bActions, Data.Actions.bUnlocked), 0.0f);
 	const TCHAR* Modes[4] = { TEXT("Place [1]"), TEXT("Offset [2]"), TEXT("Rotate [3]"), TEXT("Root [4]") };
 	for (int32 I = 0; I < 4; ++I)
 	{
@@ -851,6 +986,10 @@ void SKspEditorUi::RebuildDialog(const FKspEditorDialog& Dialog)
 {
 	DialogLayer->SetVisibility(Dialog.bOpen ? EVisibility::Visible : EVisibility::Collapsed);
 	DialogBody->ClearChildren();
+	if (!Dialog.bOpen || !Dialog.bBrowser || !Dialog.Crafts.IsValidIndex(SelectedCraft))
+	{
+		SelectedCraft = -1;
+	}
 	if (!Dialog.bOpen)
 	{
 		return;
@@ -873,17 +1012,27 @@ void SKspEditorUi::RebuildDialog(const FKspEditorDialog& Dialog)
 				+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(Assets->Font(12, true)).Text(FText::FromString(C.Name + (C.bStock ? TEXT("  (stock)") : TEXT(""))))]
-					+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(Assets->Font(9)).ColorAndOpacity(C.bCompatible ? Grey : Red)
-						.Text(FText::FromString(C.bCompatible ? FString::Printf(TEXT("%d parts, %d stages"), C.PartCount, C.StageCount) : C.Error))]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
+						[Button(FName(*FString::Printf(TEXT("craft_row_%d"), I)), C.Name + (C.bStock ? TEXT("  (stock)") : TEXT("")),
+							[this, I]() { SelectedCraft = I; }, 12.0f, SelectedCraft == I)]
+					+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(Assets->Font(9)).ColorAndOpacity(Grey)
+						.Text(FText::FromString(FString::Printf(TEXT("%d parts, %d stages, cost %s, %s"), C.PartCount, C.StageCount, *Money(C.TotalCost), *Mass(C.TotalMass))))]
+					+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(Assets->Font(9)).ColorAndOpacity(Red).AutoWrapText(true)
+						.Visibility(C.Warning.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
+						.Text(FText::FromString(KspPlainText(C.Warning)))]
 				]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(3.0f, 0.0f)[Button(FName(*FString::Printf(TEXT("craft_load_%d"), I)), TEXT("Load"),
-					[this, I]() { Send("CraftLoad", I, 0); }, 11.0f, false, C.bCompatible)]
+					[this, I]() { Send("CraftLoad", I, 0); }, 11.0f, false, C.bCanLoad)]
 				+ SHorizontalBox::Slot().AutoWidth()[Button(FName(*FString::Printf(TEXT("craft_merge_%d"), I)), TEXT("Merge"),
-					[this, I]() { Send("CraftLoad", I, 1); }, 11.0f, false, C.bCompatible)]
+					[this, I]() { Send("CraftLoad", I, 1); }, 11.0f, false, C.bCanLoad)]
 			];
 		}
 		DialogBody->AddSlot().FillHeight(1.0f).Padding(0.0f, 6.0f)[List];
+		if (Dialog.Crafts.IsValidIndex(SelectedCraft) && !Dialog.Crafts[SelectedCraft].Details.IsEmpty())
+		{
+			DialogBody->AddSlot().AutoHeight()[SNew(STextBlock).Tag("ed_craft_details").Font(Assets->Font(10)).ColorAndOpacity(Yellow).AutoWrapText(true)
+				.Text(FText::FromString(KspPlainText(Dialog.Crafts[SelectedCraft].Details)))];
+		}
 	}
 	const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
 	for (const TPair<FName, FString>& B : Dialog.Buttons)

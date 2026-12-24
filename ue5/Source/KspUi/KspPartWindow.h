@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KspEditor.h"
 #include "KspView.h"
 #include "Widgets/SCompoundWidget.h"
 
@@ -18,6 +19,10 @@ DECLARE_DELEGATE_TwoParams(FKspPartEventPressed, int32, const FString&);
 DECLARE_DELEGATE_FourParams(FKspPartFieldChanged, int32, const FString&, double, bool);
 /** A pressed flow toggle: the resource's name and the state it asks for. */
 DECLARE_DELEGATE_TwoParams(FKspPartFlowPressed, const FString&, bool);
+/** A moved amount slider of the editor's window: the resource's name and the slider's position 0..1 (core snaps to tenths). */
+DECLARE_DELEGATE_TwoParams(FKspPartAmountChanged, const FString&, double);
+/** A pressed variant of the editor's window: its index. */
+DECLARE_DELEGATE_OneParam(FKspPartVariantPressed, int32);
 
 /**
  * The window of a part (WP-UE-14b, -14d): its title (AvailablePart.title, UIPartActionWindow.cs:316-322), the fields and buttons core
@@ -39,12 +44,20 @@ public:
 		SLATE_EVENT(FKspPartFieldChanged, OnField)
 		SLATE_EVENT(FKspPartFlowPressed, OnFlow)
 		SLATE_EVENT(FSimpleDelegate, OnClosed)
+		/** Bound in the editor only: the resource rows then have a slider. */
+		SLATE_EVENT(FKspPartAmountChanged, OnAmount)
+		SLATE_EVENT(FKspPartVariantPressed, OnVariant)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& Args, const FKspHudAssets* InAssets);
 	/** Where the window's corner goes, as a fraction of the viewport. */
 	void SetPosition(const FVector2D& Fraction) { Position = Fraction; }
 	void Update(const FString& Title, const TArray<FKspPartWindowItem>& Items, const TArray<FKspPartResourceRow>& Resources);
+
+	/** The variant selector of the next Update; empty: none. */
+	void SetVariants(const TArray<FKspEditorVariant>& InVariants) { Variants = InVariants; }
+	/** A move of a resource's amount slider, as the mouse would do it; false when the row has no slider. */
+	bool SetAmount(const FString& Resource, double Fraction);
 
 	TSharedPtr<SWidget> Control(FName Name) const { return Controls.FindRef(Name); }
 	bool IsPointerOver() const;
@@ -61,6 +74,9 @@ private:
 	FKspPartFieldChanged OnField;
 	FKspPartFlowPressed OnFlow;
 	FSimpleDelegate OnClosed;
+	FKspPartAmountChanged OnAmount;
+	FKspPartVariantPressed OnVariant;
+	TArray<FKspEditorVariant> Variants;
 	FVector2D Position = FVector2D::ZeroVector;
 	TSharedPtr<SBorder> Frame;
 	TSharedPtr<STextBlock> TitleText;
@@ -75,6 +91,7 @@ private:
 	{
 		TSharedPtr<STextBlock> Amount, Flow;
 		TSharedPtr<SProgressBar> Bar;
+		TSharedPtr<SSlider> Slider;
 		bool bFlow = false;
 	};
 	/** In the order of the resource rows. */

@@ -94,6 +94,27 @@ FString FKspEditor::SavedPath(FKspSim& Sim)
 	return EdUtf8(kspcore_editor_saved_path(Sim.Handle));
 }
 
+namespace
+{
+	void CopyCraft(const kspcore_craft_file& F, FKspEditorCraft& D)
+	{
+		D.Path = EdUtf8(F.path);
+		D.Name = EdUtf8(F.name);
+		D.Description = EdUtf8(F.description);
+		D.Error = EdUtf8(F.error);
+		D.PartCount = F.part_count;
+		D.StageCount = F.stage_count;
+		D.bStock = F.stock != 0;
+		D.bCompatible = F.compatible != 0;
+		D.TotalCost = F.total_cost;
+		D.TotalMass = F.total_mass;
+		D.bCanLoad = F.can_load != 0;
+		D.bCanLaunch = F.can_launch != 0;
+		D.Warning = EdUtf8(F.warning);
+		D.Details = EdUtf8(F.details);
+	}
+}
+
 void FKspEditor::Crafts(FKspSim& Sim, int32 Facility, TArray<FKspEditorCraft>& Out)
 {
 	Out.Reset();
@@ -106,16 +127,120 @@ void FKspEditor::Crafts(FKspSim& Sim, int32 Facility, TArray<FKspEditorCraft>& O
 	const size_t Count = kspcore_editor_crafts(Sim.Handle, Facility, &Files);
 	for (size_t I = 0; I < Count; ++I)
 	{
-		const kspcore_craft_file& F = EdElement(Files, I);
-		FKspEditorCraft& D = Out.AddDefaulted_GetRef();
-		D.Path = EdUtf8(F.path);
+		CopyCraft(EdElement(Files, I), Out.AddDefaulted_GetRef());
+	}
+}
+
+void FKspEditor::Subassemblies(FKspSim& Sim, TArray<FKspEditorCraft>& Out)
+{
+	Out.Reset();
+	if (!Sim.Handle)
+	{
+		return;
+	}
+	FKspFpGuard Guard;
+	const kspcore_craft_file* Files = nullptr;
+	const size_t Count = kspcore_editor_subassemblies(Sim.Handle, &Files);
+	for (size_t I = 0; I < Count; ++I)
+	{
+		CopyCraft(EdElement(Files, I), Out.AddDefaulted_GetRef());
+	}
+}
+
+int32 FKspEditor::SaveSubassembly(FKspSim& Sim, const FString& Name, const FString& Description, bool bOverwrite)
+{
+	KSP_EDITOR_GUARD(0);
+	return kspcore_editor_subassembly_save(Sim.Handle, TCHAR_TO_UTF8(*Name), TCHAR_TO_UTF8(*Description), bOverwrite ? 1 : 0);
+}
+
+int32 FKspEditor::LoadSubassembly(FKspSim& Sim, const FString& Path)
+{
+	KSP_EDITOR_GUARD(0);
+	return kspcore_editor_subassembly_load(Sim.Handle, TCHAR_TO_UTF8(*Path));
+}
+
+bool FKspEditor::DeleteSubassembly(FKspSim& Sim, const FString& Path)
+{
+	KSP_EDITOR_GUARD(false);
+	return kspcore_editor_subassembly_delete(Sim.Handle, TCHAR_TO_UTF8(*Path)) == 1;
+}
+
+void FKspEditor::Actions(FKspSim& Sim, bool bOpen, FKspEditorActions& Out)
+{
+	Out = FKspEditorActions();
+	if (!Sim.Handle)
+	{
+		return;
+	}
+	FKspFpGuard Guard;
+	kspcore_editor_action_panel Panel;
+	FMemory::Memzero(Panel);
+	Panel.struct_size = sizeof(Panel);
+	if (kspcore_editor_action_panel_get(Sim.Handle, &Panel) != 1)
+	{
+		return;
+	}
+	Out.bUnlocked = Panel.unlocked != 0;
+	if (!bOpen)
+	{
+		return;
+	}
+	for (uint32 I = 0; I < Panel.selected_count; ++I)
+	{
+		Out.Selected.Add(Panel.selected_ids[I]);
+	}
+	const kspcore_editor_action_group* Groups = nullptr;
+	const size_t GroupCount = kspcore_editor_action_groups(Sim.Handle, &Groups);
+	for (size_t I = 0; I < GroupCount; ++I)
+	{
+		const kspcore_editor_action_group& G = EdElement(Groups, I);
+		FKspEditorActionGroup& D = Out.Groups.AddDefaulted_GetRef();
+		D.Type = G.type;
+		D.Group = G.group;
+		D.Name = EdUtf8(G.name);
+		D.Title = EdUtf8(G.title);
+		D.bUsed = G.used != 0;
+		D.bSelected = G.selected != 0;
+	}
+	const auto Copy = [](const kspcore_editor_action_item* Items, size_t Count, TArray<FKspEditorActionItem>& To)
+	{
+		for (size_t I = 0; I < Count; ++I)
+		{
+			const kspcore_editor_action_item& F = EdElement(Items, I);
+			FKspEditorActionItem& D = To.AddDefaulted_GetRef();
+			D.Kind = F.kind;
+			D.PartId = F.part_id;
+			D.ModuleIndex = F.module_index;
+			D.Name = EdUtf8(F.name);
+			D.Label = EdUtf8(F.label);
+		}
+	};
+	const kspcore_editor_action_item* Items = nullptr;
+	size_t Count = kspcore_editor_group_actions(Sim.Handle, 0, &Items);
+	Copy(Items, Count, Out.InGroup);
+	Count = kspcore_editor_part_actions(Sim.Handle, &Items);
+	Copy(Items, Count, Out.OfParts);
+}
+
+void FKspEditor::Variants(FKspSim& Sim, uint32 PartId, TArray<FKspEditorVariant>& Out)
+{
+	Out.Reset();
+	if (!Sim.Handle)
+	{
+		return;
+	}
+	FKspFpGuard Guard;
+	const kspcore_editor_variant* Variants = nullptr;
+	const size_t Count = kspcore_editor_part_variants(Sim.Handle, PartId, &Variants);
+	for (size_t I = 0; I < Count; ++I)
+	{
+		const kspcore_editor_variant& F = EdElement(Variants, I);
+		FKspEditorVariant& D = Out.AddDefaulted_GetRef();
+		D.Index = F.index;
 		D.Name = EdUtf8(F.name);
-		D.Description = EdUtf8(F.description);
-		D.Error = EdUtf8(F.error);
-		D.PartCount = F.part_count;
-		D.StageCount = F.stage_count;
-		D.bStock = F.stock != 0;
-		D.bCompatible = F.compatible != 0;
+		D.Title = EdUtf8(F.title);
+		D.Color = FLinearColor(FColor::FromHex(EdUtf8(F.primary_color)));
+		D.bSelected = F.selected != 0;
 	}
 }
 
@@ -129,7 +254,7 @@ bool FKspEditor::SetCamera(FKspSim& Sim, const FVector& Location, const FQuat& R
 	return kspcore_editor_set_camera(Sim.Handle, Position, Turn, float(VerticalFov), float(NearClipCm / FKspAxis::CmPerMetre)) == 1;
 }
 
-bool FKspEditor::Command(FKspSim& Sim, int32 Kind, int32 I0, int32 I1, const FString& Text)
+bool FKspEditor::Command(FKspSim& Sim, int32 Kind, int32 I0, int32 I1, const FString& Text, double D0)
 {
 	KSP_EDITOR_GUARD(false);
 	const FTCHARToUTF8 Utf(*Text);
@@ -139,6 +264,7 @@ bool FKspEditor::Command(FKspSim& Sim, int32 Kind, int32 I0, int32 I1, const FSt
 	C.kind = Kind;
 	C.i0 = I0;
 	C.i1 = I1;
+	C.d0 = D0;
 	C.text = Text.IsEmpty() ? "" : Utf.Get();
 	return kspcore_commands_submit(Sim.Handle, &C, 1) == 1;
 }

@@ -33,6 +33,8 @@ void SKspPartWindow::Construct(const FArguments& Args, const FKspHudAssets* InAs
 	OnField = Args._OnField;
 	OnFlow = Args._OnFlow;
 	OnClosed = Args._OnClosed;
+	OnAmount = Args._OnAmount;
+	OnVariant = Args._OnVariant;
 	SAssignNew(TitleText, STextBlock).Tag("pw_title").Font(Assets->Font(12, true)).ColorAndOpacity(FSlateColor(FLinearColor::White));
 	const TSharedRef<SWidget> Close = TextButton("close", TEXT("X"), [this]() { OnClosed.ExecuteIfBound(); });
 	SetVisibility(EVisibility::SelfHitTestInvisible);
@@ -83,6 +85,16 @@ TSharedRef<SWidget> SKspPartWindow::TextButton(FName Name, const FString& Label,
 	return Widget;
 }
 
+bool SKspPartWindow::SetAmount(const FString& Resource, double Fraction)
+{
+	if (!Controls.Contains(FName(*(TEXT("amount_") + Resource))) || !OnAmount.IsBound())
+	{
+		return false;
+	}
+	OnAmount.Execute(Resource, Fraction);
+	return true;
+}
+
 bool SKspPartWindow::IsPointerOver() const
 {
 	return Frame->IsHovered();
@@ -105,6 +117,10 @@ void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowIte
 	{
 		NewKey += FString::Printf(TEXT("%s.%s.%s.%d|"), *Row.Name, *Row.Title, *Row.Label, int32(Row.bFlowButton));
 	}
+	for (const FKspEditorVariant& Variant : Variants)
+	{
+		NewKey += FString::Printf(TEXT("%d.%s.%d|"), Variant.Index, *Variant.Name, int32(Variant.bSelected));
+	}
 	Fields = Items;
 	if (NewKey != Key)
 	{
@@ -119,6 +135,10 @@ void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowIte
 		Widgets.Amount->SetText(FText::FromString(AmountText(Row.Amount) + TEXT(" / ") + AmountText(Row.MaxAmount)));
 		Widgets.Bar->SetPercent(float(Row.Amount / Row.MaxAmount));
 		Widgets.bFlow = Row.bFlow;
+		if (Widgets.Slider)
+		{
+			Widgets.Slider->SetValue(float(FMath::Clamp(Row.Amount / Row.MaxAmount, 0.0, 1.0)));
+		}
 		if (Widgets.Flow)
 		{
 			Widgets.Flow->SetText(FText::FromString(Row.bFlow ? TEXT("open") : TEXT("closed")));
@@ -269,6 +289,25 @@ void SKspPartWindow::RebuildResources(const TArray<FKspPartResourceRow>& Resourc
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[Line]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(5.0f)[SAssignNew(Widgets.Bar, SProgressBar)]]
+		];
+		if (OnAmount.IsBound())
+		{
+			SAssignNew(Widgets.Slider, SSlider).IsFocusable(false).MouseUsesStep(false)
+				.OnValueChanged_Lambda([this, Name](float Fraction) { OnAmount.ExecuteIfBound(Name, double(Fraction)); });
+			Controls.Add(FName(*(TEXT("amount_") + Name)), Widgets.Slider);
+			Rows->AddSlot().AutoHeight()[Widgets.Slider.ToSharedRef()];
+		}
+	}
+	for (const FKspEditorVariant& Variant : Variants)
+	{
+		const TSharedRef<SWidget> Choice = TextButton(FName(*FString::Printf(TEXT("variant_%d"), Variant.Index)),
+			(Variant.bSelected ? TEXT("> ") : TEXT("")) + KspPlainText(Variant.Title), [this, Index = Variant.Index]() { OnVariant.ExecuteIfBound(Index); });
+		Rows->AddSlot().AutoHeight().Padding(0.0f, Variant.Index == Variants[0].Index ? 5.0f : 1.0f, 0.0f, 0.0f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 4.0f, 0.0f)
+			[SNew(SBox).WidthOverride(10.0f)[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FSlateColor(Variant.Color))]]
+			+ SHorizontalBox::Slot().FillWidth(1.0f)[Choice]
 		];
 	}
 }
