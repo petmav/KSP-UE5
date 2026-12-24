@@ -20,8 +20,8 @@ struct FKspEditorOverlays
 };
 
 /**
- * What the editor scene shows besides the parts (WP-UE-41): a plain neutral hall (the VAB's and the SPH's interiors are Unity scenes
- * that are not in the extraction), its light, the attach node spheres, the offset / rotate handles where core picks them, the CoM /
+ * What the editor scene shows besides the parts (WP-UE-41): where the game's interiors are not extracted (FKspEditorHall, WP-UE-47)
+ * a plain neutral hall and its light; always the attach node spheres, the offset / rotate handles where core picks them, the CoM /
  * CoT / CoL markers, and the look of the parts (highlight rim, translucent held and loose parts).
  */
 class KSPSHELL_API FKspEditorScene : public FGCObject
@@ -29,10 +29,11 @@ class KSPSHELL_API FKspEditorScene : public FGCObject
 public:
 	~FKspEditorScene() { Destroy(); }
 
-	void Build(UWorld* World, int32 Facility);
+	/** `bGreyHall`: the plain hall with its lights; false where FKspEditorHall draws the game's. */
+	void Build(UWorld* World, int32 Facility, bool bGreyHall);
 	void Update(const FKspEditorView& View, const FKspEditorOverlays& Overlays);
 	/** The parts' highlight and opacity; after the sim placed them. */
-	void UpdateParts(const FKspEditorView& View, const UKspSimSubsystem& Sim);
+	void UpdateParts(const FKspEditorView& View, UKspSimSubsystem& Sim);
 	void Destroy();
 
 	// for tests
@@ -40,6 +41,8 @@ public:
 	int32 ShownHandles() const { return HandlesShown; }
 	int32 HighlightedComponents() const { return Highlighted; }
 	int32 GhostComponents() const { return Ghosted; }
+	/** Components of highlighted parts that carry the overlay (translucent parts only). */
+	int32 OverlaidComponents() const { return Overlaid; }
 	const AActor* GetHall() const { return Hall.Get(); }
 
 	virtual void AddReferencedObjects(FReferenceCollector& Collector) override;
@@ -63,5 +66,5 @@ private:
 	TObjectPtr<UMaterialInterface> MarkerMaster, GizmoMaster, HighlightMaster, GhostMaster, OpaqueMaster;
 	TObjectPtr<UMaterialParameterCollection> Shared;
 	TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Instances;
-	int32 NodesShown = 0, HandlesShown = 0, Highlighted = 0, Ghosted = 0;
+	int32 NodesShown = 0, HandlesShown = 0, Highlighted = 0, Ghosted = 0, Overlaid = 0;
 };

@@ -18,7 +18,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 
 | # | What a player is missing | Package | Where | Size | Needs | Depends on |
 |---|---|---|---|---|---|---|
-| 1 | Building your own rocket or plane: the VAB and SPH screens are written and compile (#135), but are not yet tried. Missing on them: action groups, resource amounts, variants, subassemblies | WP-UE-41 / WP-41 | `KspUi/KspEditorUi` | L | Unreal | editor core (WP-41a, 40d: done) |
+| 1 | Building your own rocket or plane: the VAB and SPH screens are written and compile (#135), but are not yet tried. Missing on them: action groups, resource amounts, variants, subassemblies. The halls are the game's (WP-UE-47, not yet seen): no crew, trucks, cranes or ship shadow | WP-UE-41 / WP-41 | `KspUi/KspEditorUi` | L | Unreal | editor core (WP-41a, 40d: done) |
 | 2 | A career: space center, research, contracts, astronauts, recovering a ship. The screens are written and compile (#135), but are not yet tried | WP-UE-46 / WP-46 | `KspCareerShell`, `KspPanel` | L | Unreal; game (career values via `extract_career.py`) | WP-46a/b/c (done) |
 | 3 | Any sound besides engines and stage clicks: music, ambience and menu sounds are written and compile (#135), but are not yet heard | WP-UE-58 / WP-49 | `KspUi`, `kspcore_audio.h` | M | Unreal; game (audio extraction) | WP-49b (done) |
 | 4 | Fuel cells, RTGs, engine alternators, drills, the ore converter, the science lab, radiators and heat-shield ablation do nothing in flight. The code is ported and unit-gated, but the hosted game never calls it (`part_forces.cpp:220-299` lists what runs each tick) | WP-28, 22, 35 | `src/physics/part_forces.cpp`, `src/modules/flight_role.cpp` | M | none | nothing |
