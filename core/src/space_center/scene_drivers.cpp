@@ -356,6 +356,7 @@ void EditorDriver::ResetStatics() {
     fetch = nullptr;
     StartupBehaviour = StartupBehaviours::LOAD_FROM_CACHE;
     filePathToLoad = "";
+    upgradedToLoad = nullptr;
     editorFacility = EditorFacility::None;
     DefaultCraftSavePath = "";
     validLaunchSites_.clear();
@@ -400,7 +401,8 @@ uint64_t EditorDriver::SetInputLockFromGameParameters() {
 }
 
 // EditorDriver.cs:265
-void EditorDriver::StartAndLoadVessel(const std::string& fullFilePath, EditorFacility facility) {
+void EditorDriver::StartAndLoadVessel(const std::string& fullFilePath, EditorFacility facility, std::shared_ptr<ConfigNode> upgraded) {
+    upgradedToLoad = std::move(upgraded);
     StartupBehaviour = StartupBehaviours::LOAD_FROM_FILE;
     filePathToLoad = fullFilePath;
     editorFacility = facility;

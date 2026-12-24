@@ -49,6 +49,7 @@ public:
     float totalMass = 0.0f;            // :39
     int stageCount = 0;                // :41
     Vector3f shipSize{};               // :43
+    std::vector<std::string> missingParts;  // not in KSP: the part names no AvailablePart was found for, each once
 
     Vector3f GetShipSize() const;                                     // :45 (ShipConstruction.CalculateCraftSize(ShipTemplate))
     void LoadShip(const std::string& filename, const ConfigNode::NodePtr& root);  // :50
