@@ -2,7 +2,7 @@
 // finished or the one it was writing, byte for byte.
 //   safe_save_kill <save.sfs> <work dir> [kills] [--in-place]     the test; --in-place saves as KSP does, over the file (shows that the test can fail)
 //   safe_save_kill --child <file> <log> [--in-place]              the program that is ended: saves `file` with a counter, appends each finished one
-//   safe_save_kill --bench <save.sfs> <work dir> [times]          milliseconds of one save: serialisation, a write over the file, the safe write
+//   safe_save_kill --bench <save.sfs> <work dir> [times] [pause]  milliseconds of one save: serialisation, a write over the file, the safe write
 // The parent ends only the process it has just started, by its handle (Windows) or process id.
 #include <algorithm>
 #include <chrono>
@@ -166,7 +166,7 @@ int Test(const std::string& self, const std::string& save, const fs::path& work,
     return broken == 0 && left == 0 ? 0 : 1;
 }
 
-int Bench(const std::string& save, const fs::path& work, int times) {
+int Bench(const std::string& save, const fs::path& work, int times, int pauseMs) {
     fs::create_directories(work);
     const std::string file = (work / "bench.sfs").generic_string();
     const ConfigNode::NodePtr node = ConfigNode::Load(save);
@@ -175,6 +175,7 @@ int Bench(const std::string& save, const fs::path& work, int times) {
     const std::string backup = (work / "bench.copy.sfs").generic_string();
     std::string bytes;
     for (int i = 0; i < times; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(pauseMs));  // a game saves minutes apart, not back to back
         const auto a = Clock::now();
         bytes = node->SaveToString(std::nullopt);
         const auto b = Clock::now();
@@ -200,7 +201,7 @@ int Bench(const std::string& save, const fs::path& work, int times) {
         std::sort(v.begin(), v.end());
         std::printf("  %-16s median %7.2f ms, 95 %% %7.2f ms, worst %7.2f ms\n", name, v[v.size() / 2], v[v.size() * 95 / 100], v.back());
     };
-    std::printf("%s: %zu bytes, %d times\n", save.c_str(), bytes.size(), times);
+    std::printf("%s: %zu bytes, %d times, %d ms apart\n", save.c_str(), bytes.size(), times, pauseMs);
     print("serialise", serialise);
     print("write in place", plain);
     print("safe write", safe);
@@ -216,7 +217,7 @@ int Bench(const std::string& save, const fs::path& work, int times) {
 
 int main(int argc, char** argv) {
     if (argc >= 4 && std::strcmp(argv[1], "--child") == 0) return Child(argv[2], argv[3], argc > 4 && std::strcmp(argv[4], "--in-place") == 0);
-    if (argc >= 4 && std::strcmp(argv[1], "--bench") == 0) return Bench(argv[2], fs::path(argv[3]), argc > 4 ? std::atoi(argv[4]) : 50);
+    if (argc >= 4 && std::strcmp(argv[1], "--bench") == 0) return Bench(argv[2], fs::path(argv[3]), argc > 4 ? std::atoi(argv[4]) : 50, argc > 5 ? std::atoi(argv[5]) : 0);
     if (argc < 3) {
         std::printf("usage: safe_save_kill save.sfs work_dir [kills] [--in-place]\n");
         return 2;

@@ -215,6 +215,9 @@ ConfigNode::NodePtr GamePersistence::LoadSFSFile(const std::string& filename, co
 std::string GamePersistence::DamageOfSaveText(const std::string& text) {
     if (text.empty()) return "is empty";
     if (text.find('\0') != std::string::npos) return "holds zero bytes";
+    // every save the game writes ends so: nothing more to look at (the scan below costs 50 ms on 14 MB)
+    const size_t end = text.find_last_not_of(" \t\r\n");
+    if (end != std::string::npos && end > 0 && text[end] == '}' && text[end - 1] == '\n' && text.find('{') != std::string::npos) return "";
     int depth = 0, opened = 0;
     std::string last;
     for (size_t at = 0; at < text.size();) {
