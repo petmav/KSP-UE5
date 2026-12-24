@@ -450,6 +450,7 @@ add_library(kspcore STATIC
     capi/kspcore_eva.cpp
     capi/kspcore_inventory.cpp
     capi/kspcore_camera.cpp
+    capi/kspcore_light.cpp
     capi/kspcore_view.cpp
     capi/kspcore_tracking.cpp
     host/game_process.cpp
@@ -477,6 +478,7 @@ add_library(kspcore STATIC
     host/claw_ray.cpp
     host/flight_frame.cpp
     host/fx_host.cpp
+    host/scene_light.cpp
     host/scatter_stream.cpp
     host/settings.cpp
     capi/kspcore_model.cpp

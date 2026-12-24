@@ -65,6 +65,9 @@ public:
 	/** The city's local pose on the body (Unity axes, metres), as PQSCity::Orientate computes it. */
 	static void CityPose(const FVector& RepositionRadial, double RadiusOffset, double FinalAngle, const FVector& InitialUp, double BodyRadius, FVector& OutPosition, FQuat& OutRotation);
 
+	/** The city's place on the home world, without a scene to read it from: the body's radius (metres) and CityPose's result. */
+	bool HomeCity(double& OutBodyRadius, FVector& OutPosition, FQuat& OutRotation) const;
+
 	TConstArrayView<FKspSceneryPiece> Pieces() const { return Drawn; }
 	const FKspSceneryMesh* MeshData(const FString& File) const { const TUniquePtr<FKspSceneryMesh>* M = Meshes.Find(File); return M ? M->Get() : nullptr; }
 	/** World transform of a piece's mesh. */
@@ -118,6 +121,8 @@ private:
 	double RadiusOffset = 0.0;
 	double FinalAngle = 0.0;
 	double Range = 0.0;
+	/** pqs_prefab.json: Kerbin's celestialBody.Radius. */
+	double HomeRadius = 0.0;
 	bool bReady = false;
 	TArray<FKspSceneryPiece> Drawn;
 	TMap<FString, TUniquePtr<FKspSceneryMesh>> Meshes;

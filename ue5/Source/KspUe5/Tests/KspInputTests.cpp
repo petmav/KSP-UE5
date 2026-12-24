@@ -1,6 +1,8 @@
 // Headless automation tests of the input device (WP-UE-08). KspUe5.Input.DeviceParity is in KspSimTests.cpp (it shares the parity run). Run:
 //   Scripts\test.ps1 -Filter KspUe5.Input
 #include "CoreMinimal.h"
+#include "GameFramework/InputSettings.h"
+#include "GameFramework/PlayerInput.h"
 #include "KspInputDevice.h"
 #include "KspTestPaths.h"
 #include "Misc/AutomationTest.h"
@@ -104,6 +106,11 @@ bool FKspInputKeyCodeTableTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("keypad 5"), Named(Code(EKeys::NumPadFive)), FString(TEXT("Keypad5")));
 	TestEqual(TEXT("left mouse button"), Named(Code(EKeys::LeftMouseButton)), FString(TEXT("Mouse0")));
 	TestEqual(TEXT("a key without a KeyCode"), Code(EKeys::Gamepad_LeftTrigger), 0);
+
+	// Config/DefaultInput.ini: the function keys are KSP's alone (Unreal's F5 is the shader complexity view, its F11 full screen)
+	const UClass* InputClass = UInputSettings::GetDefaultPlayerInputClass();
+	TestEqual(TEXT("Unreal's debug keys"), InputClass ? InputClass->GetDefaultObject<UPlayerInput>()->DebugExecBindings.Num() : -1, 0);
+	TestFalse(TEXT("F11 is not full screen"), GetDefault<UInputSettings>()->bF11TogglesFullscreen);
 	return true;
 }
 
@@ -186,6 +193,17 @@ bool FKspInputDeviceFramesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("release all: up"), Frame.KeysUp, TArray<int32>({ KeyA, Mouse0 }));
 	TestEqual(TEXT("release all: held"), Frame.KeysHeld.Num(), 0);
 	TestEqual(TEXT("release all: buttons"), Frame.MouseButtonsHeld, 0u);
+
+	// a screen without frames: nothing of it arrives in the first frame after it, no key-up either
+	Device.KeyDown(EKeys::W);
+	Device.KeyDown(EKeys::LeftMouseButton);
+	Device.MouseMoved(FVector2D(300.0, 200.0));
+	Device.MouseWheel(2.0f);
+	Device.Forget();
+	Device.KeyUp(EKeys::W);
+	Take();
+	TestTrue(TEXT("forgotten: no keys"), Frame.KeysDown.IsEmpty() && Frame.KeysHeld.IsEmpty() && Frame.KeysUp.IsEmpty());
+	TestTrue(TEXT("forgotten: no mouse"), Frame.MouseButtonsDown == 0u && Frame.MouseDelta.IsZero() && Frame.MouseWheel == 0.0f);
 
 	// a gamepad button is two KeyCodes: JoystickButton0 and Joystick1Button0
 	Device.KeyDown(EKeys::Gamepad_FaceButton_Bottom);

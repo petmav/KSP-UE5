@@ -67,6 +67,10 @@ struct FKspParticleMaterial
 	/** File below fx/, "" when the material has no _MainTex. */
 	FString Texture;
 	FVector2D Scale = FVector2D(1.0, 1.0), Offset = FVector2D::ZeroVector;
+	/** Material.renderQueue; the particle shaders' own is Transparent, 3000. */
+	int32 Queue = 3000;
+	/** _InvFade: a soft particle fades over 1 / InvFade metres in front of something solid. 0: the material has none. */
+	float InvFade = 0.0f;
 };
 
 /** One object of a prefab: its ParticleSystem, renderer, scripts and / or Light. */
@@ -200,9 +204,6 @@ public:
 	/** ParticleSystem.Play on a stopped system, and KSP's restart: the system time starts again; live particles stay. */
 	void Restart();
 	void Step(const FKspShurikenStep& In);
-
-	/** Moves every world space particle (FloatingOrigin.setOffset, FloatingOrigin.cs:219-285), body-relative UE cm. */
-	void Shift(const FVector& Delta, const FVector& PartVelocity, double ShiftSeconds, bool bDrag);
 
 	/** World position of a particle, body-relative UE cm. */
 	FVector PositionOf(const FKspShurikenParticle& P, const FKspShurikenStep& In) const;

@@ -50,6 +50,15 @@ struct FKspShot
 	/** The view of the last Take as a PNG. */
 	bool SavePng(const FString& File)
 	{
+		TArray<FColor> Pixels = TakeFinal();
+		TArray64<uint8> Png;
+		FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Png);
+		return FFileHelper::SaveArrayToFile(Png, *File);
+	}
+
+	/** The view of the last Take as the screen shows it, alpha 255. */
+	TArray<FColor> TakeFinal()
+	{
 		USceneCaptureComponent2D* Capture = Actor->GetCaptureComponent2D();
 		Capture->TextureTarget = Final;
 		Capture->CaptureSource = SCS_FinalColorLDR;
@@ -70,9 +79,7 @@ struct FKspShot
 		{
 			P.A = 255;
 		}
-		TArray64<uint8> Png;
-		FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Png);
-		return FFileHelper::SaveArrayToFile(Png, *File);
+		return Pixels;
 	}
 
 	TArray<FLinearColor> Take(UWorld* World, const FVector& Location, const FRotator& Rotation, double VerticalFov)

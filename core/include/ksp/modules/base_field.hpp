@@ -55,8 +55,9 @@ public:
     UI_Scene affectSymCounterparts = UI_Scene::Editor;
     bool suppressEditorShipModified = false;
     std::vector<std::pair<std::string, cs::CsValue>> params;
+    // UI_Cycle.stateNames (UI_Cycle.cs:6), a string[] (localisation tags): not one of `params`, whose values are scalars
+    std::vector<std::string> stateNames;
     BaseField* field = nullptr;  // UI_Control.Setup
-    std::vector<std::string> stateNames;  // UI_Cycle.stateNames as the attribute gives them (localisation tags)
     // UI_Control.onFieldChanged: called by the part window after it changed the field, with the old value. Set by the module that
     // subscribes (ModuleEngines.thrustPercentage, ModuleServiceModule.openCutaway).
     std::function<void(BaseField&, const ModuleValue&)> onFieldChanged;

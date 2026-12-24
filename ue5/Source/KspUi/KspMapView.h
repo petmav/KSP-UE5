@@ -7,6 +7,13 @@
 
 class FKspHudAssets;
 
+/**
+ * The icon of a vessel's map node: the sprite of KSP's orbit icon atlas for MapNode.GetIconIndex's vessel cases
+ * (KSP/UI/Screens/Mapview/MapNode.cs:786-842). The prefab's index-to-sprite array is not extracted, so the sprite is chosen by its
+ * name; the deployed ground part's (index 29) has none among them and shows the unknown icon, as KSP's default does.
+ */
+KSPUI_API const TCHAR* KspMapVesselSprite(int32 VesselType);
+
 /** A click that becomes one of core's commands: kind, i0, i1, d0. */
 DECLARE_DELEGATE_FourParams(FKspMapCommand, int32, int32, int32, double);
 
