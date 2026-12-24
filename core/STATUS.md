@@ -11656,8 +11656,8 @@ an engine that is off casts none). A second run gave +0.092 ms. Nothing was opti
 
 ### Verification
 
-- Fresh `core/build` with int14 merged: 0 build errors, ctest 137 of 137 (`capi.career_real` and `capi.eva_real` skipped: they need the game folder), with a Python
-  without numpy as on GitHub's machines; unit tests in random order 11 and 27: 1,266 cases, 1,777,713 assertions, 0 failed. `pr_review.py` 0 failing checks. `g++ -fsyntax-only` in WSL clean on the changed `.cpp` files.
+- Fresh `core/build` with int15 merged: 0 build errors, ctest 141 of 141 (`capi.career_real`, `capi.eva_real` and `capi.commnet_real` skipped: they need the game folder),
+  with a Python without numpy as on GitHub's machines; unit tests in random order 11 and 27: 1,266 cases, 1,777,716 assertions, 0 failed. The hashes above are from this run too. `pr_review.py` 0 failing checks. `g++ -fsyntax-only` in WSL clean on the changed `.cpp` files.
 - `capi.processing` three times with one build: byte-identical dumps.
 - Red before: the same program linked against the library of `463fbf5b` fails in every flight (table above).
 - Not done: nothing was looked at in Unreal, and no real save of a player was flown with these modules.
