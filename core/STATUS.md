@@ -12161,7 +12161,7 @@ rocket's largest load is 0.0062 of the limit instead of 0.0120, its case fails (
 No golden, tolerance, expected hash or data file was changed; the only new data file is `tools/wpfix18/sweep_results.tsv`, which no test reads. `tools/wpfix18/loads_statics.py` needs numpy;
 no test runs or imports it.
 
-## WP-FIX-21: every engine pushes (branch `wpfix21`, from wp28c `869a9844` = #142; `wpfix20` `a18e8f0b` = #146 and main `77e910e4` merged)
+## WP-FIX-21: every engine pushes (branch `wpfix21`, from wp28c `869a9844` = #142; `wpfix20` `a18e8f0b` = #146, `wpfix16` `1b7a8cad` = #140 and main `77e910e4` merged)
 
 An engine that burned its fuel and showed its thrust could push nothing: the hosted game knew the thrust transforms of 19 engines, from one file, and stayed silent about the
 others. LV-T45 and LV-T30 were among them. The part's own model answers now, for every engine, gimbal and RCS block, also those of mods.
