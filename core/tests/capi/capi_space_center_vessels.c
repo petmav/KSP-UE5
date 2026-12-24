@@ -435,6 +435,7 @@ static void vessels(void) {
     now = load_save("sc1");
     CHECK(vessel_node(now, (int32_t)copies[FALLER].id, NULL) == NULL);
     CHECK(strcmp(text_of(kerbal(base, "Bob Kerman"), "state"), "Assigned") == 0);
+    printf("DBG bob base %s now %s\n", text_of(kerbal(base, "Bob Kerman"), "state"), text_of(kerbal(now, "Bob Kerman"), "state")); puts(listed());
     CHECK(strcmp(text_of(kerbal(now, "Bob Kerman"), "state"), "Assigned") != 0);
     CHECK(strcmp(text_of(kerbal(now, "Bill Kerman"), "state"), "Assigned") == 0);
     v = vessel_node(now, (int32_t)copies[LEAVER].id, NULL);

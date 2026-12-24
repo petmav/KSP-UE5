@@ -318,6 +318,7 @@ static void check_list(void) {
     const uint32_t probe = fleet[PROBE].id, station = fleet[STATION].id, ship = fleet[SHIP].id, relay = fleet[RELAY].id,
                    lander = fleet[LANDER].id;
     const kspcore_tracking_view* v = view();
+    printf("DBG total %u rows %u fleet %u %u craft %u vessels %u rock %u\n", v->total_count, v->row_count, fleet_total(), fleet_rows(), craft_in(snap()), snap()->vessel_count, rock_id);
     CHECK(fleet_total() == 7 && fleet_rows() == 7 && craft_in(snap()) == 6);
     CHECK(fabs(v->ut - ut0) < 1.0 && v->focus_body == 1);
     {

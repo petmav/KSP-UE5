@@ -368,7 +368,7 @@ typedef struct save_mass {
 static int vessel_masses(const char* name, save_mass* out, int capacity) {
     char path[1024], line[4096], last[64] = "", resource[64] = "";
     FILE* f;
-    int depth = 0, vessel_depth = -1, part_depth = -1, resource_depth = -1, n = 0;
+    int object = 0, depth = 0, vessel_depth = -1, part_depth = -1, resource_depth = -1, n = 0;
     save_path(path, sizeof path, name);
     f = fopen(path, "r");
     CHECK(f != NULL);
@@ -388,8 +388,13 @@ static int vessel_masses(const char* name, save_mass* out, int capacity) {
         } else if (words == 1 && strcmp(word, "}") == 0) {
             if (depth == resource_depth) resource_depth = -1;
             if (depth == part_depth) part_depth = -1;
-            if (depth == vessel_depth) vessel_depth = -1;
+            if (depth == vessel_depth) {
+                vessel_depth = -1;
+                if (object) --n, object = 0; /* craft only: not the asteroids and comets the spawner adds (capi_craft.h) */
+            }
             --depth;
+        } else if (depth == vessel_depth && (v = value_of(line, "type")) != NULL && strncmp(v, "SpaceObject", 11) == 0) {
+            object = 1;
         } else if (depth == vessel_depth && (v = value_of(line, "persistentId")) != NULL) {
             out[n - 1].id = (int32_t)strtoul(v, NULL, 10);
         } else if (depth == part_depth && (v = value_of(line, "mass")) != NULL) {

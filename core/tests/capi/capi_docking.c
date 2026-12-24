@@ -45,7 +45,8 @@ static totals totals_of(const char* file) {
     const kspcore_confignode* v;
     int i;
     memset(&t, 0, sizeof t);
-    for (i = 0; (v = kspcore_confignode_get_node(state, "VESSEL", i)) != NULL; ++i) add_vessel(&t, v);
+    for (i = 0; (v = kspcore_confignode_get_node(state, "VESSEL", i)) != NULL; ++i)
+        if (strcmp(text_of(v, "type"), "SpaceObject") != 0) add_vessel(&t, v); /* craft only (capi_craft.h) */
     kspcore_confignode_release(root);
     printf("%s: %d vessels, %d parts, part mass %.6f t, LF %.3f Ox %.3f EC %.3f MP %.3f\n", file, t.vessels, t.parts, t.part_mass, t.liquid,
            t.oxidizer, t.electric, t.mono);
