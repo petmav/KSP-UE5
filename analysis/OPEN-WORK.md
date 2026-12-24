@@ -102,6 +102,12 @@ row are not counted.
 | engine shell (`WP-NN` rows) | 12.01 % | 12.31 % |
 | mean of the 18 `WP-UE-*` rows (not on the page) | 90.06 % | unchanged |
 
+**Rescored 2026-12-24** (`analysis/tiering/RESCORE-2026-12-24.md`, with the evidence per group of files): the screen and drawing packages now count
+what a player can use in Unreal, after #135 was merged; before, `WP-UE-*` work counted nowhere. 13 packages were judged again by groups, and 12 flight
+packages that stood close to 1.0 were lowered for gaps a player would notice (for example WP-07 without `TransferMath.cs`, WP-08 without the alarm
+clock). Overall 59.52 % to 66.20 %. These are judgements, not measurements. WP-20, 22, 23, 26 and 28 go up again with the open packages WP-28c and
+WP-FIX-18 to 21, WP-18 with WP-FIX-22, WP-04 with WP-FIX-20: the pull request that closes a gap also sets the new value.
+
 ## Changes to `progress.csv`
 
 The shares "by citation" use the method of `core/STATUS.md` "WP-44b" (lines of the C# methods that a `File.cs:line` comment falls in), re-run for
