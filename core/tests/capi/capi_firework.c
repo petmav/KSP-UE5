@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
     CHECK(trails > 0 && bursts > 1);
 
     n_seen = 0;
-    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_BUILDING, NULL) == 1);
+    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_FILE, argv[5]) == 1);
     frames(1);
     CHECK(requested_scene() == KSPCORE_SCENE_EDITOR);
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_EDITOR) == 1);
