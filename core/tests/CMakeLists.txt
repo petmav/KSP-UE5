@@ -1312,3 +1312,14 @@ set_tests_properties(capi.craft_list_plan PROPERTIES LABELS capi TIMEOUT 600 FIX
 set_tests_properties(capi.craft_list capi.craft_list_locked PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED craft_plan FIXTURES_SETUP craft_dump
                      ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 set_tests_properties(capi.craft_list_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED craft_dump)
+
+# WP-FIX-24: the docking mode of the flight screen
+add_executable(capi_flight_mode capi/capi_flight_mode.c)
+target_include_directories(capi_flight_mode PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_flight_mode PRIVATE kspcore)
+set(_mode_work ${CMAKE_CURRENT_BINARY_DIR}/capi_flight_mode_work)
+file(MAKE_DIRECTORY ${_mode_work})
+add_test(NAME capi.flight_mode
+         COMMAND capi_flight_mode ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_mode_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
+set_tests_properties(capi.flight_mode PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")

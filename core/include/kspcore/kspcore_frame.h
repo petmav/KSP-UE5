@@ -502,6 +502,32 @@ int32_t kspcore_part_field(kspcore_sim* sim, uint32_t part_id, int32_t module_in
  * (UI_Control.affectSymCounterparts). A refused change does nothing. In the editor (WP-41a) the control is BaseField.uiControlEditor. */
 #define KSPCORE_CMD_PART_FIELD 63
 
+/* ---- the mode of the flight screen (appended, WP-FIX-24) ------------------------------------------------------------------- */
+
+#define KSPCORE_FLIGHT_UI_STAGING 0
+#define KSPCORE_FLIGHT_UI_DOCKING 1
+#define KSPCORE_FLIGHT_UI_MAP 2
+#define KSPCORE_FLIGHT_UI_MANEUVER_EDIT 3
+#define KSPCORE_FLIGHT_UI_MANEUVER_INFO 4
+
+/* A mode button (FlightUIModeController.cs:307-386). i0: KSPCORE_FLIGHT_UI_STAGING, _DOCKING or _MANEUVER_INFO; the map is
+ * KSPCORE_CMD_MAP_VIEW. Unlike the buttons it does not toggle: i0 is the mode wanted. Nothing while FLIGHTUIMODE is locked.
+ * The keys Insert (staging; again: hide or show the stage stack) and Delete (docking on / off) are read by core. */
+#define KSPCORE_CMD_FLIGHT_UI_MODE 405
+/* i0: 0 translation, 1 rotation: what the keys W A S D steer in the docking mode (InputBinding.linRotState). The Space key is read by core. */
+#define KSPCORE_CMD_DOCKING_ROTATION 406
+
+typedef struct kspcore_flight_ui_state {
+    uint32_t struct_size;  /* in: sizeof(kspcore_flight_ui_state) */
+    int32_t mode;          /* KSPCORE_FLIGHT_UI_* (FlightUIModeController.Mode) */
+    int32_t rotation;      /* 1: the docking mode's keys rotate (the RCS "Rot" lamp, LEDRot.cs:18), 0: they translate */
+    int32_t hold_switch;   /* 1: Space rotates only while held (a double tap changes this, FlightInputHandler.cs:226) */
+    int32_t stage_stack;   /* 1: the stage stack is shown (StageManager.Visible); hidden, staging is locked */
+} kspcore_flight_ui_state;
+
+/* 1 and *out filled in a flight scene, 0 otherwise. */
+int32_t kspcore_flight_ui(kspcore_sim* sim, kspcore_flight_ui_state* out);
+
 /* ---- terrain scatter (appended, WP-UE-11d) -------------------------------------------------------------------------------- */
 
 /* The trees, grass clumps and rocks PQSLandControl puts on the ground quads of the dominant body. A scatter quad is what one ground quad

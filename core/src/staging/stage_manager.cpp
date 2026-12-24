@@ -8,6 +8,7 @@
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/collections.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/input/input_lock_manager.hpp"
 #include "ksp/modules/part_module.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/physics/physics_globals.hpp"
@@ -701,6 +702,15 @@ std::vector<StageIcon*>& StageManager::Selection() {
 bool StageManager::CanSeparate() {
     if (Instance == nullptr) throw Nre();
     return Instance->canSeparate_;
+}
+
+// KSP/UI/Screens/StageManager.cs:1357 ToggleStageStack, :1362 ShowHideStageStack
+void StageManager::ToggleStageStack() {
+    Visible = !Visible;
+    if (!Visible)
+        InputLockManager::SetControlLock(ControlTypes::STAGING, "lockStage");
+    else
+        InputLockManager::RemoveControlLock("lockStage");
 }
 
 // ---- GameEvents handlers

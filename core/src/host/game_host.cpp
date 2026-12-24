@@ -53,6 +53,7 @@
 #include "ksp/host/part_shading_host.hpp"
 #include "ksp/host/part_window.hpp"
 #include "ksp/host/scatter_stream.hpp"
+#include "ksp/input/flight_ui_mode_controller.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
@@ -547,6 +548,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<EvaHost> eva;                           // WP-32b: kerbals outside the ship
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
     FlightInputHandler fih;
+    std::unique_ptr<FlightUIModeController> uiMode;  // WP-FIX-24
     FrameStagingHost stagingHost;
     std::unique_ptr<StageManager> stageManager;
     std::unique_ptr<QuickSaveLoad> quickSave;
@@ -940,7 +942,9 @@ GameHost::Impl::Flight::~Flight() {
     fih.OnDestroy();
     FlightInputHandler::fetch = nullptr;
     FlightInputHandler::state = FlightCtrlState();
-    FlightUIModeControllerSeam::present = false;  // FlightUIModeController.cs:258 OnDestroy
+    uiMode.reset();  // FlightUIModeController.cs:258 OnDestroy
+    InputLockManager::RemoveControlLock("lockStage");  // host glue: the next flight's stage stack is shown again
+    InputLockManager::RemoveControlLock("stageDockInMap");
     HighLogic::LoadedSceneIsFlight = false;
     bubble.reset();
     world.reset();
@@ -1074,9 +1078,10 @@ void GameHost::Impl::Flight::Compose() {
         im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
     };
     // FlightUIModeController.cs:157 Awake, :194 Start: the scene starts in the staging mode. Without it every binding counts in every mode, and with RCS on
-    // W A S D and the throttle keys translate the ship too (InputBinding.cs:31). No other mode can be chosen yet (docking mode: OPEN-WORK).
-    FlightUIModeControllerSeam::present = true;
-    FlightUIModeControllerSeam::mode = FlightUIMode::STAGING;
+    // W A S D and the throttle keys translate the ship too (InputBinding.cs:31).
+    uiMode = std::make_unique<FlightUIModeController>();
+    uiMode->mapIsEnabled = [this] { return MapShown(); };
+    uiMode->Start();
     fih.Awake();
     fih.Start();
     bubble->SetFlightInputHandler(&fih);
@@ -1784,6 +1789,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     tw.Update();  // TimeWarp.Update (:255)
     // FlightInputHandler.Update (:145: the key toggles); the bubble runs FixedUpdate itself
     fih.Update();
+    if (uiMode) uiMode->Update();  // FlightUIModeController.Update (:424): the Insert and Delete keys
     if (switching) switching->Update();  // VesselSwitching.Update (VesselSwitching.cs:35)
     UpdateMapView();         // MapView.Update (MapView.cs:352): MAP_VIEW_TOGGLE
     cameraManager.Update();  // CameraManager.Update (CameraManager.cs:62): CAMERA_MODE / CAMERA_NEXT
@@ -2297,6 +2303,14 @@ void GameHost::Impl::ApplyCommands() {
                 break;
             case KSPCORE_CMD_PART_EVENT:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) PressPartEvent(*p, c.text, c.i1 - 1);
+                break;
+            case KSPCORE_CMD_FLIGHT_UI_MODE:  // WP-FIX-24
+                if (flight && flight->uiMode && InputLockManager::IsUnlocked(ControlTypes::FLIGHTUIMODE) &&
+                    (c.i0 == KSPCORE_FLIGHT_UI_STAGING || c.i0 == KSPCORE_FLIGHT_UI_DOCKING || c.i0 == KSPCORE_FLIGHT_UI_MANEUVER_INFO))
+                    flight->uiMode->SetMode(static_cast<FlightUIMode>(c.i0));
+                break;
+            case KSPCORE_CMD_DOCKING_ROTATION:
+                if (flight) InputBinding::linRotState = c.i0 != 0;
                 break;
             case KSPCORE_CMD_PART_FIELD:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) SetPartField(*p, c.i1, c.text, c.d0);
@@ -3250,6 +3264,16 @@ bool GameHost::PartField(uint32_t partId, int moduleIndex, const char* name, ksp
     out.min_value = c.minValue;
     out.max_value = c.maxValue;
     out.step = c.step;
+    return true;
+}
+
+bool GameHost::FlightUiState(kspcore_flight_ui_state& out) {
+    const auto& flight = impl_->flight;
+    if (!flight || !flight->uiMode) return false;
+    out.mode = static_cast<int32_t>(flight->uiMode->Mode());
+    out.rotation = InputBinding::linRotState ? 1 : 0;
+    out.hold_switch = flight->fih.linRotSwitchHold ? 1 : 0;
+    out.stage_stack = flight->stageManager && flight->stageManager->Visible ? 1 : 0;
     return true;
 }
 

@@ -167,6 +167,7 @@ public:
     // Awake (:184): becomes the Instance (a second manager is refused: `usurper`) and subscribes to the GameEvents
     bool Awake();
     bool Visible = true;                                 // :176
+    void ToggleStageStack();                             // :1357: hidden, the stack blocks staging
     IStagingHost& Host() { return *host_; }
 
     std::vector<StageGroup*> Stages();                   // :144
