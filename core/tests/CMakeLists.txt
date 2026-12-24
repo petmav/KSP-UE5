@@ -84,6 +84,7 @@ add_executable(kspcore_tests
     test_unique_ids.cpp
     test_part_model_host.cpp
     test_moving_colliders.cpp
+    test_fairing_colliders.cpp
     test_flight.cpp
     test_flight2.cpp
     test_flight3.cpp
@@ -203,6 +204,10 @@ target_include_directories(collider_motion PRIVATE ${PROJECT_SOURCE_DIR}/third_p
 add_executable(bays_by_hand ${PROJECT_SOURCE_DIR}/tools/wpfix17/bays_by_hand.c)
 target_include_directories(bays_by_hand PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(bays_by_hand PRIVATE kspcore)
+# WP-FIX-19: claws, ports and fairings of the real game (by hand, not a test)
+add_executable(contacts_by_hand ${PROJECT_SOURCE_DIR}/tools/wpfix19/contacts_by_hand.c)
+target_include_directories(contacts_by_hand PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(contacts_by_hand PRIVATE kspcore)
 # WP-12a: the height oracle tools/wp12/pqs_reference.py calls to regenerate tests/data/wp12_reference.json (not a test)
 add_executable(wp12_height_oracle ${PROJECT_SOURCE_DIR}/tools/wp12/height_oracle.cpp)
 target_link_libraries(wp12_height_oracle PRIVATE kspcore)
@@ -511,6 +516,22 @@ set(_moving_work ${CMAKE_CURRENT_BINARY_DIR}/capi_moving_colliders_work)
 add_test(NAME capi.moving_colliders
          COMMAND capi_moving_colliders ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_moving_work} ${_moving_work}/ksp/saves -)
 set_tests_properties(capi.moving_colliders PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-FIX-19: of an engine's variants and a flag's sizes only the chosen one collides: chosen in the editor, launched, saved, loaded. SYNTHETIC models
+add_executable(capi_switched_colliders capi/capi_switched_colliders.c)
+target_include_directories(capi_switched_colliders PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_switched_colliders PRIVATE kspcore)
+set(_switched_work ${CMAKE_CURRENT_BINARY_DIR}/capi_switched_colliders_work)
+add_test(NAME capi.switched_colliders
+         COMMAND capi_switched_colliders ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_switched_work} ${_switched_work}/ksp/saves -)
+set_tests_properties(capi.switched_colliders PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+foreach(_case contact_cases fairing)
+    add_executable(capi_${_case} capi/capi_${_case}.c)
+    target_include_directories(capi_${_case} PRIVATE ${PROJECT_SOURCE_DIR}/include)
+    target_link_libraries(capi_${_case} PRIVATE kspcore)
+    set(_case_work ${CMAKE_CURRENT_BINARY_DIR}/capi_${_case}_work)
+    add_test(NAME capi.${_case} COMMAND capi_${_case} ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_case_work} ${_case_work}/ksp/saves -)
+    set_tests_properties(capi.${_case} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
 add_executable(capi_retracted_ladder capi/capi_retracted_ladder.c)
 target_include_directories(capi_retracted_ladder PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_retracted_ladder PRIVATE kspcore)

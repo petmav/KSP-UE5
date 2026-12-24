@@ -11,6 +11,7 @@
 
 #include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/host/part_window.hpp"
 #include "ksp/modules/animation_modules.hpp"
 #include "ksp/modules/deployables.hpp"
 #include "ksp/modules/module_structural.hpp"
@@ -19,6 +20,7 @@
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part_module_data.hpp"
 #include "ksp/physics/physics_globals.hpp"
+#include "ksp/space_center/high_logic.hpp"
 #include "nlohmann/json.hpp"
 #include "resource_fixture.hpp"
 
@@ -1249,6 +1251,33 @@ TEST_CASE("WP-FIX-16 toggling an animation whose clip the model does not have") 
         g->Update();
         CHECK(log.Has(log::Level::Error, deploy ? "ModuleAnimationGroup.cs:574" : "ModuleAnimationGroup.cs:604"));
     }
+}
+
+// Unity's EventSystem catches what a click handler throws, logs it, and the frame goes on; here the rest of the frame's commands ran after it in the same loop
+TEST_CASE("WP-FIX-19 the exception of a part's button is logged and does not leave the button's call") {
+    if (!GameAvailable()) return;
+    World27 w;
+    Rig27 rig(w.game, "ServiceBay.125.v2");
+    auto* m = rig.Mod<ModuleAnimateGeneric>("ModuleAnimateGeneric");
+    BaseEvent* e = m->Events()["Toggle"];
+    REQUIRE(e != nullptr);
+    struct EditorScene {
+        bool was = HighLogic::LoadedSceneIsEditor;
+        EditorScene() { HighLogic::LoadedSceneIsEditor = true; }
+        ~EditorScene() { HighLogic::LoadedSceneIsEditor = was; }
+    } editor;
+    e->active = e->guiActiveEditor = true;
+    int pressed = 0;
+    e->onEvent = [&pressed] {
+        ++pressed;
+        throw NullReferenceException("Object reference not set to an instance of an object");
+    };
+    LogCapture log;
+    bool found = false;
+    CHECK_NOTHROW(found = host::PressPartEvent(*rig.host, "Toggle", -1));
+    CHECK(found);
+    CHECK(pressed == 1);
+    CHECK(log.Has(log::Level::Error, "ModuleAnimateGeneric.Toggle threw: Object reference not set"));
 }
 
 TEST_CASE("WP-27 ModuleAnimationGroup: deploy / retract states, the IAnimatedModule fan-out to converters, drag cubes, events") {

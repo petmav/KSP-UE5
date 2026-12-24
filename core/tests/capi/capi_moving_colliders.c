@@ -8,7 +8,7 @@
  *   closed   the shelf holds the probe; after a save and load, and after a warp, it still does
  *   opened   the shelf goes down under the probe: it slides off and lies more than a metre lower; also when the bay opened during a warp, and after loading a save
  *            made while the shelf had just begun to move
- *   closed again  a bay that was launched open, saved open, loaded and then closed holds the probe
+ *   closed again  a bay that was launched open, saved open, loaded and then closed holds the probe; also when it was saved while it was closing (WP-FIX-19)
  *
  * The expected heights are the synthetic model's own numbers (SHELF_TOP, the base plate), never what the core reports about its colliders.
  *
@@ -213,6 +213,18 @@ int main(int argc, char** argv) {
     let_go();
     frames(200);
     expect_held("a shelf that was open and came up");
+
+    /* WP-FIX-19: saved halfway up; the probe is let go when the shelf has had the time to close */
+    fly("open", -1);
+    frames(50);
+    toggle();
+    frames(50);
+    save("closing");
+    fly("closing", -1);
+    frames(150);
+    let_go();
+    frames(200);
+    expect_held("a save made as the shelf was coming up");
     save("closed_again");
     fly("closed_again", -1);
     frames(200);

@@ -6,6 +6,7 @@
 #include <variant>
 
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/core/log.hpp"
 #include "ksp/editor/editor_logic.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/input/input_lock_manager.hpp"
@@ -153,7 +154,11 @@ bool PressPartEvent(Part& p, std::string_view eventName, int moduleIndex) {
         if (!m.isEnabled) continue;
         for (const auto& e : m.Events()) {
             if (e->name() != eventName || !CanActivateEvent(*e, p)) continue;
-            e->Invoke();  // :47
+            try {
+                e->Invoke();  // :47
+            } catch (const std::exception& ex) {  // Unity's EventSystem logs it; the frame goes on
+                log::Error(m.ClassName() + "." + e->name() + " threw: " + ex.what());
+            }
             return true;
         }
     }

@@ -173,6 +173,9 @@ public:
     // ---- physical objects (FlightGlobals.physicalObjects) ---------------------------------------------------------------------
     // physicalObject.ConvertToPhysicalObject's rigid body: a Moving body of this world at a WORLD position, with a TRUE velocity
     physicalObject& CreatePhysicalObject(BodyDesc desc, const Vector3d& worldPosition, const Vector3d& trueVelocity);
+    // WP-FIX-19: of several colliders, at a pose and with velocities of the physics frame, without collisions for its first 0.05 s (physicalObject.cs:22);
+    // null: the world made no body of it
+    physicalObject* CreatePhysicalObject(const CompoundBodyDesc& desc);
     void DestroyPhysicalObject(physicalObject* o);
     size_t PhysicalObjectCount() const { return objects_.size(); }
     Vector3d PhysicalObjectPosition(const physicalObject& o) const;  // transform.position (world)

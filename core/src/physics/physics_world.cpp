@@ -621,6 +621,8 @@ struct PhysicsWorld::Impl {
     }
 };
 
+double PhysicsWorld::PenetrationSlop() const { return static_cast<double>(impl_->system.GetPhysicsSettings().mPenetrationSlop); }
+
 PhysicsWorld::PhysicsWorld(const PhysicsWorldConfig& cfg) {
     JoltAcquire();
     impl_ = std::make_unique<Impl>();
@@ -1441,7 +1443,13 @@ void PhysicsWorld::SetBodyCollisions(BodyId id, bool enabled) {
     JPH::BodyLockWrite lock(impl_->system.GetBodyLockInterfaceNoLock(), JPH::BodyID(id));
     if (!lock.Succeeded()) return;
     JPH::CollisionGroup& g = lock.GetBody().GetCollisionGroup();
-    if (g.GetGroupFilter() == nullptr) return;
+    if (g.GetGroupFilter() == nullptr) {  // WP-FIX-19: a body of no vessel has the filter only while it does not collide
+        if (enabled) return;
+        g = JPH::CollisionGroup(impl_->filter, JPH::CollisionGroup::cInvalidGroup, 0);
+    } else if (enabled && g.GetGroupID() == JPH::CollisionGroup::cInvalidGroup) {
+        g = JPH::CollisionGroup();
+        return;
+    }
     g.SetSubGroupID((enabled ? 0u : SameVesselGroupFilter::kNoCollision) | (g.GetSubGroupID() & 1u));
 }
 

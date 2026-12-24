@@ -12369,3 +12369,125 @@ unchanged. One gate changed: `capi.inventory` (above).
 - Three construction contract types throw when they are made (`ContractDefs::PreBuiltCraftDefs` and `constructionParts` are never loaded in the hosted game), and the firework launcher
   has no presets (`FireworkEnvironment`). Found by reading, with a search for plain variables of the headers that no source file sets; `tools/wpfix20/unset_hooks.py` looks at
   `std::function` hooks only.
+
+## WP-FIX-19: the collider gaps WP-FIX-17 left open (branch `wpfix19`, on int14)
+
+| item | before | now |
+|---|---|---|
+| part variants (ModulePartVariants GAMEOBJECTS, 13 parts), flag parts (FlagDecalBackground MESH) | the colliders of all variants collided at once | only those of the chosen one, in flight and in the editor, also after a change and after a save and load |
+| other objects a module switches off or throws away (ModuleJettison, ModuleAnchoredDecoupler, ModuleStructuralNode, ModuleServiceModule, ModuleParachute) | their colliders stayed | gone with the object |
+| the shroud of an engine while it is on, `isFairing = False` | collided as part of the engine | does not: KSP disables its colliders until it is thrown off (ModuleJettison.cs:392-420). No stock part gains by it: `tools/wpfix19/shroud_colliders.py` finds solid colliders in three shrouds (Size3AdvancedEngine, liquidEngineMini, engineLargeSkipper), all `isFairing = True`, and those left the engine before too (they hang under the part below) |
+| fairings | no colliders but the base's; the panels vanished at the deploy | the panels are walls; deployed they are bodies that fly off and hit things |
+| lamps that can be aimed (groundLight1, groundLight2) | did not turn at all | turn with their two sliders (ModuleLight.cs:419), colliders and drawn model |
+| a panel, radiator or antenna that hits something | nothing told it | breaks above `impactResistance` (ModuleDeployablePart.cs:854) |
+| a claw | its ray was never answered: no claw could grab in the hosted game | grabs (ModuleGrappleNode.cs:512), also what already lies on it when its arm comes out |
+| a vessel that lies on another one (anchored after 1.5 s, Vessel.cs:1105) | an arm that came up went through it; two ports that pull at each other could not free it | the push breaks the anchor, the pull lets it go (Part.cs:8686) |
+
+Code: `host/model_rules.*` (which objects a module switches, the lamps' angles), `host/moving_colliders.*` (watches those parts too), `host/fairing_colliders.*`, `host/claw_ray.*`,
+`editor/editor_colliders.*` (the live model instead of the prefab for such parts), `physics/contact_host.*` and `physics/physical_object.*` (contacts with a body of no vessel).
+
+**Exact, approximate, changed**
+
+| what | state |
+|---|---|
+| which variant's objects are active | exact: the state the model host already drew |
+| inertia tensor of a part with variants or a shroud | exact in what it counts: the colliders that are on once the part has started. In KSP the variant is applied before the Rigidbody is made (Part.cs:1727, :1874), the shroud's colliders go in the first LateUpdate, and the tensor is read a frame later (:1889-1890). This moves a state hash, see below |
+| lamp angles and their limits | exact (ModuleLight.cs:419) |
+| shape of a fairing's wall | exact points (FairingPanel.cs:711, ColliderChunk.cs:23): `nCollidersPerArc` convex pieces per panel and section, one hull per panel at the nose. The inner side of a piece is a chord, so the free room inside is less than the drawn one (0.847 of the inner radius at the middle of a piece with 5 of 14 sides); that is KSP's geometry too |
+| panels after the deploy | exact: mass (area times UnitAreaMass), velocity, ejection force, no contact for 0.05 s (physicalObject.cs:22), thrown away at high warp or beyond 1 km. Approximate: the tensor of a clamshell half (of its pieces) |
+| a closed fairing | **changed**: hollow. KSP puts solid frustums there (`ClosedColliders`, ModuleProceduralFairing.cs:1389-1396), which only the parts of its own vessel ignore; a payload that comes loose inside overlaps them and would be pushed out through the wall (from the code, not seen in KSP). Here the solids only give the tensor, and the payload lies in the shell |
+| a hit on the wall of an open or interstage fairing | **changed**: it counts for the part; KSP counts only the part's own and the closed colliders (Part.cs:3539-3590) |
+| the claw's ray | approximate: it starts 4 cm behind the node. Jolt leaves bodies that rest on each other up to 2 cm inside each other, PhysX does not, and the stock claw's node is itself 12 mm below the surface of its cap; a ray that starts in the load does not see it. What is hit behind the node counts as at the node; the claw's own vessel does not count there |
+| the push of a moved collider against an anchored vessel | approximate: `m overlap / dt^2` over the anchor's break force, with the overlap beyond Jolt's 2 cm and the lighter of the two masses (`ContactHost::PushAnchors`). Jolt takes an overlap out without a force, so the anchor never felt it |
+| a contact with a body of no vessel (panel, shroud) | exact now: it has the body's mass and an exit; before the mass was 0 and the exit never came |
+
+Not taken over: the `drag` and `angularDrag` of the part's Rigidbody, which KSP gives the panel (:1774, :1818); flags stuck on a panel stay behind; the joint KSP makes between payload and
+closed fairing, and the drag cubes, are as before.
+
+**Found on the way and fixed**
+
+- **A body that is built again in the middle of a tick lost that tick's forces** (gravity, drag, thrust): `VesselPhysics::Rebuild` inside the physics step threw the buffered
+  forces away. It happens when a collider appears or goes (a broken panel, a jettisoned shroud, a fairing). They are carried over now, once.
+- What a part's button throws is logged and the other commands of the frame still run, as in Unity (`host/part_window.cpp`). Found with the button of a part whose model lacks its
+  clip ("Toggle" of ModuleAnimateGeneric); that case itself is WP-FIX-16's `HasClip`.
+
+**As in the C#, although it looks like a fault**: a vessel that has lain on another one for 1.5 s stays in the air when that one's door or shield goes out from under it. The anchor
+is a joint to the world with a break force of 1.05 times the weight, and `Part.OnCollisionExit` (Part.cs:3498) takes it away only for a part that touched the terrain. It ends with a
+push, with a docking port in range, with throttle or wheels, on rails, and after a load. From the code; to be looked at in a running KSP.
+
+**The rover that creeps on the ramp with its brakes on: KSP's own wheel law, not the slide on Tylo, and not changed**
+
+- Tylo (WP-FIX-13): the slope is steeper than the tyres hold below their adherent slip, so the craft slides at the speed where the friction curve meets the slope.
+- The ramp: 24 degrees are inside what the tyres can hold. The cause is `VehiclePhysics/Wheel.cs:78-82`: a wheel's inertia is at least 0.01. A locked wheel answers a rolling
+  speed v with at least `v / r * I / dt_substep / r` (:172, :189-221). With r = 0.157 m and 8 substeps (`WHEEL_SUBSTEPS_ACTIVE`) that is the push of 3.2 t per wheel, on a rover of
+  0.3 t: it overshoots in every tick. The rolling force swings between its limits (measured: 27 to 39 mm/s to and fro, a cycle of 6 ticks), and the average is not quite zero.
+  Across the slope it is worse: the swing uses up the friction circle (:225-232), and the rover drifts at `0.5 tan(slope) / mu`.
+- `tools/wpfix19/slope_creep_reference.py` is that law alone, written from the C#. A rover of 0.3 t on four roverWheel2, brakes on, mm/s down the slope:
+
+| slope | across: C# law | across: core | along: C# law | along: core | one substep, or no floor on the inertia |
+|---|---|---|---|---|---|
+| 5 | 72.89 | 72.88 | 1.2 | 1.55 | 0 |
+| 15 | 223.2 | 223.1 | 17 | 4.2 to 5.6 | 0 |
+| 24.5 | 379.7 | 379.7 | 0.0 to 8.4 | 0.1 to 8.0 | 0 |
+
+  Along the slope the number depends on how the cycle starts. The low-pass of the tyre force (VehicleBase.cs:840) is not the cause: without it the cycle stays. A heavy rover
+  or a large wheel (the Prospector: 1.25 t, r = 0.47 m) stands still. Not compared with a running KSP; from the code KSP must do the same.
+
+**Tests.** With every rule of this package off, 6 of 50 unit cases (209 assertions), `capi.contact_cases`, `capi.fairing` and `capi.switched_colliders` fail; `capi.moving_colliders`
+passes, so its new save while a bay closes only records what was right before. One rule off at a time: without the ray's look-back or without
+the push `capi.contact_cases` fails at the arm that comes out under a load (the load is lifted and not grabbed, or stays where it was), without the catch at the button's exception
+or without the release by a torque their unit cases.
+
+- `tests/test_fairing_colliders.cpp` (5 cases), `tests/test_moving_colliders.cpp` (3 new cases), `tests/test_vessel_wheels.cpp` (1: the table above),
+  `tests/test_contact_scenarios.cpp` (1: the docking torque and the anchor), `tests/test_deployables.cpp` (1: a button that throws).
+- `capi.switched_colliders`: a synthetic part with two variants and a flag part, a probe falls on the one that is chosen; change in the editor, save, load. An engine with its
+  shrouds on: the probe falls through them (without the rule it lies on the upper one, at 3.24 m instead of 0.39 m).
+- `capi.fairing`: a craft stands on its closed fairing, saved and loaded, deployed.
+- `capi.contact_cases`: a claw with its arm in and out, two ports with a shield between them, saved and loaded in both states.
+- `capi.moving_colliders`: also a save while the bay is closing.
+
+By hand, with the models of the unmodded install (`tools/wpfix19/contacts_by_hand.c`, read only, nothing of it is committed): a load falls 0.7 to 1.3 m onto the device.
+
+| device | arm in / shield closed | arm out / shield open |
+|---|---|---|
+| GrapplingDevice | lies on it, 2 vessels | grabbed after 0.42 s |
+| smallClaw | lies on it, 2 vessels | grabbed after 0.40 s |
+| dockingPort1 | lies on the shield, "Disabled", 2 vessels | docked after 0.30 s |
+
+The six stock crafts with a fairing (FAR SkyEye and Stratolauncher on the runway; Ariane 5, ComSat Lx, GDLV3 and Z-MAP Satellite Launch Kit on the pad) keep all their parts in
+one vessel for 5 s and after the deploy, the same with the walls switched off. (FAR SkyEye put on the launch pad breaks up, with and without the walls: WP-FIX-18 says why.)
+
+**A state hash moves: part variants.** The only cause is the rule of the variants: with it alone taken back (`variant->infoGameObjects` in `host/model_rules.cpp`), every value of
+`main` returns, frame count included (measured on 67cfcbd1 plus the include of the next commit, `main` 3a16d647; #150 left `main`'s values as they were).
+
+| flight | `main` | this branch (088f0640) |
+|---|---|---|
+| `capi.kerbalx_orbit`; orbit leg of `capi.save_twin_plain` and `_saves` | `1bf3edcdaef15470`, 15,206 frames, orbit 89,876 by 77,689 m | **`8d39c920fe2b9008`**, 15,203 frames, orbit 89,989 by 77,635 m |
+| the same flight with the autosave on (`capi.save_twin_autosave`) | `88070a57bd988b81` | **`69b1c80b01ab389b`** |
+| the rover on the runway (second leg of the three) | `3e679ae85414adbb` | `3e679ae85414adbb` |
+| `capi.flight_slice`, `_twin` | `2c4ae66445a41c81` | `2c4ae66445a41c81` |
+
+The Kerbal X has one part that it reaches: the Poodle of the core stage (`liquidEngine2-2.v2`), whose model has three colliders for its two bells, two of them of the bell that is not
+chosen. All three counted in its inertia tensor. In KSP only the one of the chosen bell does: the variant is applied in `ModulesOnStart` (Part.cs:1727), the Rigidbody comes after it
+(:1874) and its tensor is read last (:1890). No capture holds a tensor of this part, so this is from the code. `ctest` does not notice the move: these tests print the hash and compare
+only the legs with each other.
+
+**Gates**, own runs on 088f0640 (`main` 048b257e merged, fresh build, Windows): ctest 165 of 165, three of them skipped because they need the installed game (`capi.eva_real`,
+`capi.career_real`, `capi.commnet_real`); 1,297 unit cases with 1,791,964 assertions, also in the random orders 11 and 27; `pr_review` 0 failing checks. clang with the address and the
+undefined-behaviour sanitizers (Linux, before the merges of #145, #148 and #150): `capi.contact_cases`, `capi.fairing`, `capi.switched_colliders`, `capi.moving_colliders` without a
+report. Not run: Unreal; the cost of the moved colliders per frame was not measured.
+
+**Open**
+
+- The pieces of a panel that broke and thrown-off shrouds of an engine vanish; KSP lets them fall (`breakPanels`, ModuleDeployablePart.cs:982; `analysis/OPEN-WORK.md`, row 26).
+- The shell does not draw fairing panels, attached or flying, and the core has no interface for it (WP-UE).
+- A claw that grabbed holds as a rigid joint: the pivot ("Free Pivot"), a grab inside the same vessel and the turning of the attach node are seams nobody sets.
+- Struts and fuel lines: the far end's anchor (a few centimetres on the other part's surface) stays at its prefab place (`CModuleLinkedMesh`; the shell does not draw it either).
+- Physical objects (panels, shrouds) in physics warp: their gravity is applied once per tick, not per substep.
+- `PartAddTorque` (`physics/part_forces.cpp`, the reaction wheels) leaves out `vessel.ResetRBAnchor()` (Part.cs:8686): a landed craft that turns with its reaction wheels stays
+  anchored until 1.05 times its weight or 100 kN m are reached, KSP lets go at the first torque. Not changed here (that file is WP-28c's).
+- A launched craft unpacks at once here, in KSP after half a second (`OrbitPhysicsManager.Start` waits in steps of 0.5 s for `FlightGlobals.ready`, which is false until the first
+  FixedUpdate: FlightGlobals.cs:796). Seen with two docking ports of ONE craft that are within 0.5 m of each other at the launch, one with its shield closed: here they meet in the
+  first frame ("Docked (dockee)", through the shield), in KSP the closed one is disabled by then. Not changed: the later unpacking would move every launch and both state hashes.
+  A port that comes from outside is stopped by the shield, and that is tested.
+- The mass and the price of a flag part's size, and its promotion to a part with a body of its own, are not ported.

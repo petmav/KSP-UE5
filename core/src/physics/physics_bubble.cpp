@@ -446,6 +446,14 @@ physicalObject& PhysicsBubble::CreatePhysicalObject(BodyDesc desc, const Vector3
     return *objects_.back();
 }
 
+physicalObject* PhysicsBubble::CreatePhysicalObject(const CompoundBodyDesc& desc) {
+    const BodyId id = world_->CreateCompoundBody(desc);
+    if (id == kInvalidBody) return nullptr;
+    objects_.push_back(std::make_unique<physicalObject>(*world_, id));
+    objects_.back()->DelayColliders();
+    return objects_.back().get();
+}
+
 void PhysicsBubble::DestroyPhysicalObject(physicalObject* o) {
     for (auto it = objects_.begin(); it != objects_.end(); ++it)
         if (it->get() == o) {
@@ -499,6 +507,7 @@ void PhysicsBubble::FrameUpdate() {
 void PhysicsBubble::PhysicsStep() {
     if (physicsStep) physicsStep(Time::fixedDeltaTime);  // WP-29c: the wheels' native step and physics-warp substeps
     else host_.Step(Time::fixedDeltaTime);
+    for (const std::unique_ptr<physicalObject>& o : objects_) o->AfterPhysics(Time::fixedDeltaTime);
     // WP-20e: PhysX's callbacks after simulate (the RB anchor's force and break, OnCollisionEnter / Stay / Exit), then the structural
     // changes they caused (an explosion's Part.Die). With WP-29c's substeps the world stepped several times: the contact host dispatches
     // the events of every one of them (PhysicsWorld::TakeContactEventLog)

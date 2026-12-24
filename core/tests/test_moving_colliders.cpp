@@ -1,8 +1,9 @@
 // WP-FIX-17: the colliders of a part follow its model (ksp/host/moving_colliders.hpp, VesselPhysics::SetPartColliderPoses). SYNTHETIC models only (written here); the
 // part they are put on is a part of the mirror. Expected poses come from the test's own arithmetic on the synthetic model, in float64. The same through the flight
-// host, with saves, loads and warps: tests/capi/capi_moving_colliders.c.
+// host, with saves, loads and warps: tests/capi/capi_moving_colliders.c. WP-FIX-19: lamps, a rebuild within a tick; variants and flags: tests/capi/capi_switched_colliders.c.
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -10,8 +11,10 @@
 #include "doctest/doctest.h"
 #include "physics_bubble_fixture.hpp"
 
+#include "ksp/config/config_node.hpp"
 #include "ksp/host/moving_colliders.hpp"
 #include "ksp/host/part_model_host.hpp"
+#include "ksp/modules/deployables.hpp"
 #include "ksp/parts/mu_model.hpp"
 #include "ksp/parts/part_model.hpp"
 #include "ksp/physics/mu_part_colliders.hpp"
@@ -65,15 +68,18 @@ struct Scene {
     VesselPhysics* vp = nullptr;
 
     // `moves`: the nodes below the model's root; `curves`: the clip "move", one second long
-    Scene(std::vector<mu::Node> nodes, std::vector<mu::AnimCurve> curves) {
+    // `dress`: what is done to the part before its body is made
+    Scene(std::vector<mu::Node> nodes, std::vector<mu::AnimCurve> curves, const std::function<void(Part&)>& dress = {}) {
         model->root.name = "model";
         model->root.children = std::move(nodes);
         mu::AnimClip clip;
         clip.name = "move";
         clip.curves = std::move(curves);
-        mu::AnimationChunk animation;
-        animation.clips.push_back(clip);
-        model->root.animations.push_back(animation);
+        if (!clip.curves.empty()) {
+            mu::AnimationChunk animation;
+            animation.clips.push_back(clip);
+            model->root.animations.push_back(animation);
+        }
         mu::ModelInstance mi;
         mi.model = model.get();
         prototype->models.push_back(model);
@@ -92,6 +98,7 @@ struct Scene {
         v = w.CraftHead("PhysProf-S", 3);
         part = v->rootPart;
         v->packed = false;
+        if (dress) dress(*part);
         vp = &bubble->bubble.Host().Create(*v, VesselPose{});
     }
     ~Scene() {
@@ -282,4 +289,113 @@ TEST_CASE("WP-FIX-17 a collider an animation scales gets its new size without a 
     }
     CHECK(s.movers->stats().rebuilds == 0);
     CHECK(s.Body() == body);
+}
+
+TEST_CASE("WP-FIX-19 a collider that goes in the middle of a tick does not cost the vessel the forces of that tick") {
+    if (!wp20b::GameAvailable()) return;
+    // red before: the body was made again after the forces of the tick were handed to it and before the step: one tick without gravity, drag and thrust
+    double pushed[2] = {};
+    for (const bool goes : {false, true}) {
+        Scene s({Node("door", Vector3f(40.0f, 0.0f, 0.0f), {Mesh(Vector3f(-1, -1, -1), Vector3f(1, 1, 1))}), Node("wall", Vector3f(0.0f, 0.0f, 0.0f), {Box(Vector3f(1, 1, 1), Vector3f())})},
+                {Line("door", "m_LocalPosition.y", 0.0f, 10.0f), Line("door", "m_LocalPosition.x", 40.0f, 40.0f), Line("door", "m_LocalPosition.z", 0.0f, 0.0f)});
+        s.Sample(0.0f);
+        s.Tick();
+        const Vector3d v0 = s.World().GetLinearVelocity(s.Body());
+        const int ticks = 10;
+        for (int i = 0; i < ticks; ++i) {
+            if (goes && i == 4) s.Rig().SetActive(s.Rig().Find("door"), false);
+            s.vp->AddForce(*s.part, Vector3d(0.0, 0.0, 3.0));
+            s.vp->IntegratePartBuffers(Vector3d(0.0, -9.81, 0.0));
+            s.Tick();
+        }
+        CAPTURE(goes);
+        CHECK(s.movers->stats().rebuilds == (goes ? 1u : 0u));
+        const Vector3d dv = s.World().GetLinearVelocity(s.Body()) - v0;
+        CHECK(dv.y == doctest::Approx(-9.81 * 0.02 * ticks).epsilon(2e-3));
+        CHECK(dv.z == doctest::Approx(3.0 * 0.02 * ticks / s.World().GetMass(s.Body())).epsilon(2e-3));
+        pushed[goes ? 1 : 0] = dv.z;
+    }
+    CHECK(pushed[1] == doctest::Approx(pushed[0]).epsilon(1e-3));
+}
+
+TEST_CASE("WP-FIX-19 a lamp that can be aimed: the transforms and their colliders turn with the two sliders, inside their limits") {
+    if (!wp20b::GameAvailable()) return;
+    // ModuleLight.cs:419: the foot turns about y, the lamp on it about x; the lamp's box is 2 m along its z axis
+    mu::Node lamp = Node("Lamp", Vector3f(0.0f, 1.0f, 0.0f), {Box(Vector3f(0.4f, 0.4f, 0.4f), Vector3f(0, 0, 2))});
+    mu::Node foot = Node("foot", Vector3f(40.0f, 0.0f, 0.0f), {});
+    foot.children.push_back(lamp);
+    Scene s({foot}, {}, [](Part& p) {
+        ConfigNode::NodePtr n = ConfigNode::Parse("name = ModuleLight\nmovementRotateTransformName = foot\ncanRotate = true\nrotateAxisName = Y\nmovementPitchTransformName = Lamp\n"
+                                                  "canPitch = true\npitchAxisName = X-\nrotateMin = 0\nrotateMax = 360\npitchMin = -20\npitchMax = 30\n");
+        REQUIRE(n != nullptr);
+        REQUIRE(p.AddModule(*n) != nullptr);
+    });
+    PartModule* light = s.part->FindModuleOfClass("ModuleLight");
+    REQUIRE(light != nullptr);
+    CHECK(s.movers->Moves(*s.part));
+    struct Case {
+        float turn, tilt, tilted;  // the slider values, the tilt after its limits
+    };
+    for (const Case c : {Case{0, 0, 0}, Case{90, 0, 0}, Case{90, 30, 30}, Case{215, -20, -20}, Case{10, 80, 30}}) {
+        light->Set<float>("rotationAngle", c.turn);
+        light->Set<float>("pitchAngle", c.tilt);
+        s.models->Collect(*s.part);
+        s.Tick();
+        std::vector<ColliderProxy> now;
+        REQUIRE(s.movers->Colliders(*s.part, now));
+        REQUIRE(now.size() == 1);
+        // left-handed axes, the pitch axis is "X-": a positive angle lifts the lamp's z axis
+        const double a = c.turn * kDeg, b = c.tilted * kDeg;
+        const Vector3d dir(std::sin(a) * std::cos(b), std::sin(b), std::cos(a) * std::cos(b));
+        const Vector3d want = Vector3d(40.0, 1.0, 0.0) + dir * 2.0;
+        CAPTURE(c.turn);
+        CAPTURE(c.tilt);
+        CHECK((Vector3d(now[0].center) - want).magnitude() < 2e-5);
+        CHECK(s.Ray(want + dir * 10.0, dir * -1.0) == doctest::Approx(9.8).epsilon(1e-4));
+    }
+    CHECK(s.movers->stats().rebuilds == 0);
+}
+
+TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster than its impactResistance, a folded one takes more") {
+    if (!wp20b::GameAvailable()) return;
+    // ModuleDeployablePart.cs:854; red before: nothing told the module of a contact
+    struct Case {
+        bool out;
+        double speed;
+        bool breaks;
+    };
+    for (const Case c : {Case{true, 1.5, false}, Case{true, 3.0, true}, Case{false, 3.0, false}, Case{false, 6.0, true}}) {
+        CAPTURE(c.out);
+        CAPTURE(c.speed);
+        Scene s({Node("panel", Vector3f(40.0f, 0.0f, 0.0f), {Box(Vector3f(4, 0.2f, 1), Vector3f())})},
+                {Line("panel", "m_LocalPosition.x", 40.0f, 40.0f), Line("panel", "m_LocalPosition.y", 0.0f, 10.0f), Line("panel", "m_LocalPosition.z", 0.0f, 0.0f)}, [](Part& p) {
+            ConfigNode::NodePtr n = ConfigNode::Parse("name = ModuleDeployableSolarPanel\nisTracking = True\nisBreakable = True\nimpactResistance = 2\nimpactResistanceRetracted = 5\n");
+            REQUIRE(n != nullptr);
+            REQUIRE(p.AddModule(*n) != nullptr);
+        });
+        auto* panel = dynamic_cast<ModuleDeployablePart*>(s.part->FindModuleOfClass("ModuleDeployableSolarPanel"));
+        REQUIRE(panel != nullptr);
+        panel->hasPivot = true;
+        panel->Set<bool>("useAnimation", false);  // it has no clip: OnStart finds that out (ModuleDeployablePart.cs, FindAnimations), this one is not started
+        s.part->fields.packed = false;  // a part on rails cannot break (ModuleDeployablePart.cs:965)
+        const auto before = c.out ? ModuleDeployablePart::DeployState::EXTENDED : ModuleDeployablePart::DeployState::RETRACTED;
+        panel->set_deployState(before);
+        s.Sample(0.0f);
+        s.Tick();
+        CHECK(s.Ray(Vector3d(50.0, 0.0, 0.0), Vector3d(-1, 0, 0)) == doctest::Approx(8.0).epsilon(1e-4));
+        BodyDesc wall;
+        wall.motion = MotionType::Static;
+        wall.shape = ShapeDesc::Box(Vector3f(0.5f, 60.0f, 60.0f));
+        wall.position = Vector3d(43.0, 0.0, 0.0);
+        s.World().CreateBody(wall);
+        s.World().SetLinearVelocity(s.Body(), Vector3d(c.speed, 0.0, 0.0));
+        for (double way = 0.0; way < 0.9; way += 0.02 * c.speed) s.bubble->bubble.PhysicsStep();
+        // it got there. The arm is long, the joints to the other two parts may break: the part has another body then
+        VesselPhysics* now = s.bubble->bubble.Host().Find(*s.part->vessel);
+        REQUIRE(now != nullptr);
+        CHECK(now->PartState(*s.part).position.x > 0.4);
+        CHECK(now->PartState(*s.part).position.x < 0.6);
+        CHECK(panel->deployState() == (c.breaks ? ModuleDeployablePart::DeployState::BROKEN : before));
+        CHECK(s.part->State() != PartStates::DEAD);
+    }
 }

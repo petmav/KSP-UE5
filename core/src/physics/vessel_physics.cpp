@@ -1478,6 +1478,7 @@ bool VesselPhysics::PartColliderPose(const Part& part, size_t k, Vector3f& posit
 }
 
 void VesselPhysics::Rebuild() {
+    const BufferedForces held = PeekBufferedForces();  // WP-FIX-19: a rebuild between Integrate and the step (a collider that went) keeps the tick's forces
     std::unordered_map<const Part*, PartPhysicsState> byPart;
     for (size_t i = 0; i < parts_.size(); ++i) byPart[parts_[i]->part] = StateAt(static_cast<int>(i));
     // a part new to the binding: its vessel-frame pose relative to the root's current pose, at rest
@@ -1504,6 +1505,8 @@ void VesselPhysics::Rebuild() {
     }
     DestroyBodies();
     Init(states, group_);
+    uniformAccel_ = Vector3d();  // Init leaves it
+    AddBufferedForces(held);
 }
 
 std::unique_ptr<VesselPhysics> VesselPhysics::SplitOff(Vessel& other) {
