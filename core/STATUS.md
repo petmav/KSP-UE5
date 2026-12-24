@@ -11691,7 +11691,8 @@ an engine that is off casts none). A second run gave +0.092 ms. Nothing was opti
 
 ### Gaps and deviations
 
-- **Found, not fixed: 29 of the 48 stock engine parts push nothing in a hosted flight.** Their thrust transforms are missing in `data/engine_thrust_transforms.json`, the
+- **Found, not fixed here: 29 of the 48 stock engine parts push nothing in a hosted flight.** (Fixed by WP-FIX-21, below. Its count is 20 of 39: nine of the 48 are old versions in
+  `zDeprecated` folders, which KSP does not load.) Their thrust transforms are missing in `data/engine_thrust_transforms.json`, the
   only source the host has (`game_host.cpp:1067`). Measured: `liquidEngine2.v2` (LV-T45) reports 215 kN and burns fuel, the ship feels 3e-8 g; `liquidEngine3.v2`
   (in the file) gives the right 2.20 g. Missing: `Clydesdale`, `LaunchEscapeSystem`, `Mite`, `RAPIER`, `Shrimp`, `Size2LFB`, `Size2LFB.v2`, `Size3EngineCluster`, `Thoroughbred`, `engineLargeSkipper`, `engineLargeSkipper.v2`, `liquidEngine`, `liquidEngine.v2`, `liquidEngine1-2`, `liquidEngine2-2`, `liquidEngine2.v2`, `liquidEngine3`, `liquidEngineMini`, `liquidEngineMini.v2`, `microEngine`, `nuclearEngine`, `radialEngineMini`, `radialEngineMini.v2`, `smallRadialEngine`, `smallRadialEngine.v2`, `solidBooster`, `solidBooster.sm`, `solidBooster1-1`, `turboJet`. Such an engine has no exhaust ray either. The alternator flight uses the LV-T45; its charge does not depend on the push.
 - Solar panels, deployables and animations stay in the part model host's later pass, not in module order among the converters (as before this package).
