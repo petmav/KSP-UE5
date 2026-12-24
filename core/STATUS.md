@@ -11494,7 +11494,7 @@ hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81, `capi.kerbalx_orbit` 
 The retrieval guard is shown by the unit case only: with a kerbal's two slots and its mass limit, the hosted flight cannot fill the last slot with the lamp still within
 the limit. `core/tools/mucollider/mu_colliders_reference.py` and `core/tools/wp17/mu_transforms.py` load without numpy (GitHub's Windows machines have none).
 
-## WP-FIX-16: memory faults, searched with AddressSanitizer (branch `wpfix16`, from int12 `66d1f2e0`, main `386b590f` merged)
+## WP-FIX-16: memory faults, searched with AddressSanitizer (branch `wpfix16`, from int12 `66d1f2e0`, main `c35ee408` merged)
 
 The core built with clang's AddressSanitizer and UndefinedBehaviorSanitizer (preset `linux-asan`, README "Sanitizer run"), first the untouched code, then
 the same with the fixes. Beside it a reading of every place that keeps a `Vessel*`, `Part*` or module over a frame: in the C# such a reference
@@ -11538,7 +11538,7 @@ equals null once the object is destroyed, and a destroyed object's routines stop
 | 23 | `UpgradeableFacility`'s `waitForLevelSpawn` and `LoadOnSceneStart` (`unit.random_order.42` crashed with it on GitHub, see below) | the routine of a destroyed facility ran on in the process-wide scheduler | no: the hosted game makes a new scheduler for every scene | they end with the facility (`UnityLink`); `test_progress.cpp`; `test_hygiene.cpp` empties the process-wide schedulers after every test case |
 | 24 | `VesselPhysicsHost::ProcessStructuralChanges` between two events of `Part.decouple` (no memory fault; found by the test of row 22) | the change was processed with the old vessel alone, and the separated parts lost their rigid bodies for good | no listener of the host reads a state there | every vessel the parts are in by then is rebound; `test_structure_events.cpp` |
 | 25 | `GamePersistence::LoadGame` with a file cut off before its ROSTER | a game without roster and parameters (Game.cs:297 returns there; C# throws at the first use): null pointer reads in the host | yes: the PC stops while the game saves | refused like an incompatible save; `capi.damaged_save` |
-| 26 | `ShipConstruction::ShipManifest` after a mission has built its ship (`MissionSystem::ConstructShip`; standalone random order 27 crashed with it, see below) | a static raw pointer; the manifest belonged to the `MissionSystem`, which ends with `kspcore_mission_start` (mission_host.cpp:289). The next editor copies its crew from the freed manifest (editor_host_ui.cpp:128) | yes (by reading), with Making History: start a mission, go back to the main menu, open another game, place a part or load a craft in the VAB. By reading also: a launch whose ship cannot be loaded, then the VAB (`GameHost::LaunchCraft`) | an owner beside the pointer keeps it until the next one is set, as C#'s static does (MissionSystem.cs:889); `test_mission_spawn.cpp`, `capi.mission` |
+| 26 | `ShipConstruction::ShipManifest` after a mission has built its ship (`MissionSystem::ConstructShip`; standalone random order 27 crashed with it, see below) | a static raw pointer; the manifest belonged to the `MissionSystem`, which ends with `kspcore_mission_start` (mission_host.cpp:289). The next editor copies its crew from the freed manifest (editor_host_ui.cpp:128) | yes, with Making History: start a mission, go back to the main menu, open another game, place a part or load a craft in the VAB. By reading also: a launch whose ship cannot be loaded, then the VAB (`GameHost::LaunchCraft`) | an owner beside the pointer keeps it until the next one is set, as C#'s static does (MissionSystem.cs:889); `test_mission_spawn.cpp`, `capi.mission` |
 
 Read and in order: event listeners (224 classes; milestones, contracts and parameters unregister through `ProgressTracking::OnDestroy` and
 `ContractSystem::OnDestroy`), `FlightCamera`, contact host, flight logger, `EvaHost` triggers, delta-v callbacks, transmitters, currency exchange,
@@ -11563,33 +11563,37 @@ removed; int14 was not run without this branch. The lasting test for it is `capi
 
 ### Four crashes seen now and then (2026-12-24)
 
-The first three on GitHub, the fourth on this PC; each run repeated without it.
+The first three on GitHub (`capi.processing` on both Linux jobs), the fourth on this PC. Three are explained and fixed; `capi.fx_legacy` is not explained.
 
 **`capi.processing`, flight `exhaust` (`linux-rel` and `linux-gcc-rel`, PR #142): row 21.** The flight heats a tank in the exhaust until it explodes, in a 100 km orbit.
 The explosion comes after the part modules and before the flight integrators; the integrator's drift correction then has the change processed and goes on with
 the freed rigid-body record. glibc spoils the first bytes of freed memory with a value that is random per process, so it crashed now and then on Linux
 and never here. Confirmed on the unfixed
 `wp28c` (869a9844) under AddressSanitizer, `exhaust` alone: freed in `FlightIntegrator::FixedUpdate` by `OffsetVelocity` (flight_integrator.cpp:443, through
-`ProcessStructuralChanges`), read one line later in `Integrate` (:444), then the crash.
+`ProcessStructuralChanges`), read one line later in `Integrate` (:444), then the crash. With the fix (`int16`): `exhaust` alone and all 11 flights, no report.
 
 **`unit.random_order.42` (`windows test (1/2)`, PR #140): row 23.** `test_wp19c_flows.cpp` "VesselRetrieval" only advanced the frames. Seven cases earlier in that order,
 "WP-54d PRELAUNCH at the KSC launch pad and runway" had left the routine `waitForLevelSpawn` of a facility on its own stack in the process-wide scheduler, and
 nobody had advanced a frame since. Reproduced: Microsoft's `rand` preloaded under Linux gives the order of Windows; the sanitizers report exactly that read
 and nothing else in the first 190 cases of the order.
 
-**`capi.fx_legacy` (`linux-rel`, `uenext` `c1524938`): two tests in one folder.** The host uses only the PARENT of `saves_dir`: the saves are under
-`<parent>/saves`. `capi.fx` was given `.../ksp/saves`, `capi.fx_legacy` `.../ksp/saves_legacy`, both games are called "fx", and ctest started them 0.2 s
-apart: both wrote and read the same `saves/fx/persistent.sfs`. The flight that reads it while the other one is writing it finds an empty or half file, the scene
-does not start, the test returns 1 with its sim alive, and `exit()` crashes (row 3, not fixed in `c1524938`). This is from reading the code and
-the start times in GitHub's log; it is NOT reproduced yet.
+**`capi.fx_legacy` (`linux-rel`, `uenext` `c1524938`): a fault found and fixed, the crash itself NOT explained.** The host uses only the PARENT of
+`saves_dir`: the saves are under `<parent>/saves`. `capi.fx` was given `.../ksp/saves`, `capi.fx_legacy` `.../ksp/saves_legacy`, both games are called "fx", and ctest
+started them 0.2 s apart: both wrote and read the same `saves/fx/persistent.sfs`. Measured with `c1524938` built by clang (release): in 33 of 40 such pairs one of the
+two flights gave another dump than alone (`fx` 13 times, `fx_legacy` 20 times), so the test did not test what it says.
+What does not hold: the first idea, that a half written save ends in a segmentation fault. No pair crashed. With the save emptied (4 runs) or kept cut at 33 lengths
+from 100 to 32,768 bytes the program either refuses the scene and ends with return code 1, or flies normally; it never crashes. Nor did 60 flights alone under gdb.
+AddressSanitizer reports nothing in `capi.fx*`, with and without WP-FIX-14's fixes; cause 4 of WP-FIX-14 is ruled out (no booster is freed before the end of the
+flight). The crash was seen once and gave no output; if it comes back, its log and a core dump are needed.
 Now: the test has a folder of its own; `kspcore_game_init` refuses a `saves_dir` that is not called "saves"; a save cut off before its roster counts as
-unreadable (row 25); `capi.damaged_save` launches, loads, flies and resumes with 15 kinds of damaged `persistent.sfs` and then the whole one again. Ruled out before: cause 4 of
-WP-FIX-14 (no booster is freed before the end of the flight), and the sanitizers are silent in both `capi.fx*` flights with and without WP-FIX-14's fixes.
+unreadable (row 25); `capi.damaged_save` launches, loads, flies and resumes with 15 kinds of damaged `persistent.sfs` and then the whole one again.
 
 **Random order 27, "WP-FIX-16 the inventory host drops the grid of a container that is destroyed" (this PC, 19:14; the same order passed in ctest beside it): row 26.**
 The inventory host reads `ShipConstruction.ShipManifest` in the editor. "WP-54d MissionSystem.SetupFlight", 13 cases earlier, had left it on the manifest of a
 `MissionSystem` that was gone. Narrowed down: each of the three cases that build a mission ship, together with the inventory case alone, crashes (8 of 9
-runs); with a mission case that builds none, 0 of 3. The fault is the game's, not the test's.
+runs); with a mission case that builds none, 0 of 3. The fault is the game's, not the test's: with only this fix taken out of `int16`, `capi.mission` (missions, main
+menu, a new game, a craft loaded in the VAB) makes AddressSanitizer report the read in `VesselCrewManifest::CloneOf`, from `EditorHost::State::OnCrewStep`; with the fix
+it reports nothing.
 
 ### Deviations from KSP
 
@@ -11617,6 +11621,9 @@ Sanitizers (clang 18, Ubuntu 24.04 in WSL, `-j3`; "report" = a line in the table
 | this branch + int14 | the other 65 | 64 pass, 1,358 s; row 4a, and a wrong expectation in the new lab test (row 12), which had never run. Both corrected; not run again under the sanitizer (the PC stopped at 10:14 and its build trees had to go), they pass in the normal build |
 | this branch + int14, with those corrections | 19 `capi.*` that load a career, a kerbal or an inventory | pass (`career_real` skipped), 127 s; no report |
 | the same, with the leak check | lifetime, `_exit_4`, flight_slice, editor, career, eva, inventory | only `capi_eva.c` itself does not free its config node handles (12.7 MB); the core leaks nothing |
+| `wp28c` 869a9844, unfixed | `capi_processing`: `exhaust` alone; the whole list | crash in both, 10 s and 54 s; row 21 |
+| `int16` 42721a8c (this branch at 736dfdba, WP-28c, WP-FIX-18, WP-FIX-20) | `capi_processing` (alone and the whole list), `capi_damaged_save`, `capi_mission` | pass, 14, 153, 64 and 36 s; no report |
+| the same without the fix of row 26 | `capi_mission` | passes, 47 s, with the report of row 26 |
 
 
 Normal build, Windows, fresh each time (2026-12-24):
@@ -11640,10 +11647,7 @@ sanitizers, and no report came and went; but each tree ran only once or twice. A
 
 ### Not done, not run
 
-- Prepared, waiting for a free turn: `capi.processing`, `capi.mission` and `capi.damaged_save` of `int16` under AddressSanitizer, and the reproduction of the
-  `capi.fx_legacy` crash. Until then row 21's fix is proven by `test_flight_integrator.cpp` only, and row 26's way through the hosted game is from reading:
-  `capi.mission` walks it and passed without the fix too.
+- The segmentation fault of `capi.fx_legacy` on GitHub is not explained (above). ThreadSanitizer and valgrind's memcheck were not run on it.
 - `capi.eva_real` and `capi.career_real` skip without extracted game data.
 - What exists only on Windows (the 3D mouse, `SpaceNavigator`) was not under a sanitizer; `capi.lifetime` runs there without one.
-- ThreadSanitizer was not part of this package.
 - Unreal is on hold: the shell's own end (`KspSim.cpp`) was only read.
