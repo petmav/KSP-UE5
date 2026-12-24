@@ -232,11 +232,7 @@ class Halls:
         doc = {"schema": "ksp-ue5-editor-scene/1", "scene": name, "file": file, "objects": nodes, "lightmaps": [], "warnings": sc.warnings}
         for key in sorted(k for k in g.objs if k[0] == file):
             type_name = g.objs[key].type.name
-            if type_name == "RenderSettings":
-                t = g.tt(key)
-                doc["ambient"] = {"mode": int(t["m_AmbientMode"]), "intensity": t["m_AmbientIntensity"], "sky": col(t["m_AmbientSkyColor"]),
-                                  "equator": col(t["m_AmbientEquatorColor"]), "ground": col(t["m_AmbientGroundColor"])}
-            elif type_name == "LightmapSettings":
+            if type_name == "LightmapSettings":
                 t = g.tt(key)
                 for i, lm in enumerate(t["m_Lightmaps"]):
                     tk = g.ptr(file, lm["m_Lightmap"])
@@ -295,9 +291,24 @@ def main():
             cls = g.mb_class(key)
             fields = {k: v for k, v in g.mb_fields(key, cls).items() if isinstance(v, (int, float)) and not k.startswith("m_")}
             cameras[cls[:3]] = dict(fields, origin={"file": key[0], "pathID": key[1]})
+    # RenderSettings of the editor scene itself: Unity keeps the active scene's ambient and fog when scenes are loaded additively
+    settings = None
+    if cameras:
+        editor_file = next(iter(cameras.values()))["origin"]["file"]
+        for key in sorted(g.objs):
+            if key[0] == editor_file and g.objs[key].type.name == "RenderSettings":
+                t = g.tt(key)
+                settings = {"ambient": {"mode": int(t["m_AmbientMode"]), "intensity": t["m_AmbientIntensity"],
+                                        "sky": col(t["m_AmbientSkyColor"]), "equator": col(t["m_AmbientEquatorColor"]),
+                                        "ground": col(t["m_AmbientGroundColor"])},
+                            "fog": {"on": bool(t["m_Fog"]), "mode": int(t["m_FogMode"]), "color": col(t["m_FogColor"]),
+                                    "density": t["m_FogDensity"], "start": t["m_LinearFogStart"], "end": t["m_LinearFogEnd"]},
+                            "origin": {"file": key[0], "pathID": key[1]}}
+    if settings is None:
+        ex.miss("RenderSettings of the editor scene", None, "not found")
     if set(cameras) != set(SCENES):
         ex.miss("editor cameras", None, "found %s" % sorted(cameras))
-    ex.emit_json("halls.json", {"schema": "ksp-ue5-editor-halls/1", "halls": halls, "cameras": cameras}, "editor_halls", g.first("BuildSettings"))
+    ex.emit_json("halls.json", {"schema": "ksp-ue5-editor-halls/1", "halls": halls, "cameras": cameras, "renderSettings": settings}, "editor_halls", g.first("BuildSettings"))
 
     sources = {}
     for f in sorted(ex.used_sources):
