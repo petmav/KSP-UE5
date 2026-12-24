@@ -21,9 +21,16 @@ Usage: python tools/wp28/processing_reference.py > tests/data/wp28_processing_re
 import json
 import math
 import random
+import struct
 import sys
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # all of this works without it: float32 through struct (WP-28c)
+    class np:
+        @staticmethod
+        def float32(x):
+            return struct.unpack("<f", struct.pack("<f", float(x)))[0]
 
 INT_MAX = 2147483647
 

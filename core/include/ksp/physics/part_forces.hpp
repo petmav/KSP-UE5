@@ -38,8 +38,8 @@
 //   they write (ConfigurableJointData) is WP-52b's backend (UseServoBackend).
 //   WP-UE-02: Part.FixedUpdate (Part.cs:4091, Part::FixedUpdate) of every part before its modules: the module mass and the crew's mass.
 // Not run here: the rest of Part.FixedUpdate (temperature / g / pressure limits, see part_fixed_update.cpp) and every
-// module without a force record or control role (they belong to their packages: ModuleAlternator, FX modules ...); exhaust damage
-// raycasts; gimbal transforms that are not on the chain of a model transform the host reports (no actuation without a chain).
+// module that neither makes a force, nor steers, nor processes (part_processing.hpp, WP-28c): core/tools/wp28c/module_ticks.py lists them
+// all with the place that calls each; gimbal transforms that are not on the chain of a model transform the host reports (no actuation without a chain).
 #pragma once
 
 #include <cstddef>
@@ -158,6 +158,7 @@ public:
     bool command = true, sas = true, gimbals = true;  // WP-20f
     bool servos = true;                               // WP-20g
     bool intakes = true;                              // WP-21b: ModuleResourceIntake.FixedUpdate
+    bool processing = true;                           // WP-28c: the modules of part_processing.hpp
 
     // WP-20f: every gimbal transform of the loaded vessels (or of one vessel) on its part's current pose at its current local rotation
     // (see above). Between two ticks only VesselSAS reads them in kspcore (ModuleGimbal.GetPotentialTorque); a host that reads them

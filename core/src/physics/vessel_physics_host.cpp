@@ -130,6 +130,7 @@ void VesselPhysicsHost::FlushAll(float dt) {
 
 void VesselPhysicsHost::AfterStepAll() {
     for (auto& vp : vessels_) vp->AfterStep();
+    if (stepObserver) stepObserver(*this);
     // the joint breaks of the step, binding by binding (creation order), joint by joint
     lastBreaks_.clear();
     std::vector<VesselPhysics*> bound;

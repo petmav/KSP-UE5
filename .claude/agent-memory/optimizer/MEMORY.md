@@ -2,10 +2,10 @@
 - [Flight fixture lifecycle](project_flight_fixture_lifecycle.md) — PadScene lacks the module lifecycle; wp20d::StartModules gives KSP's cube weights and SAS
 - [Terrain scatter (WP-UE-11d)](project_scatter_wpue11d.md) — scene history changes last digits; PQS clock; build-order rule; places with each kind; shader facts
 - [Frame timing](project_frame_timing.md) — frame_bench.py in one session, 0.01 ms noise; clock() is wall time; digest mode for "same results"
-- [Determinism faults](project_determinism_faults.md) — two runs, two hashes: dump states per frame; shared TEMP folders, pointer-keyed maps
+- [Determinism faults](project_determinism_faults.md) — two runs, two hashes: dump states per frame; look for "threw:"; statics that outlive a game; TEMP folders
 - [EVA host](project_eva_host.md) — KSP oddities that look like bugs; gates use synthetic kerbal shapes
 - [Shared misreading](project_shared_misreading.md) — port and Python reference can be wrong together where Unity acts without code
-- [Host seams unset](project_host_seams_unset.md) — hosted flight wrong but unit gates pass: look for hooks the host never sets; write test saves like CreateVesselNode
+- [Host seams unset](project_host_seams_unset.md) — hosted flight wrong but unit gates pass: run unset_hooks.py; write test saves like CreateVesselNode
 - [Delayed calls, destroyed vessels](project_delayed_calls_and_destroyed.md) — queues no host plays, stale Vessel*, traps of edited test saves (clamps, ids)
 - [What a save does to a flight](project_save_side_effects.md) — only the debris rule changes state; who else holds a freed snapshot shows only under AddressSanitizer
 - [Effects blending](project_effects_display_blend.md) — particles drawn after the tone curve; game smoke is faint; pad cloud is ModuleSurfaceFX
@@ -15,3 +15,4 @@
 - [Processing modules in flight (WP-28c)](project_processing_modules.md) — check for uncalled modules; what older tests assume; engines without thrust data
 - [Unrun shell review](project_unrun_shell_review.md) — five questions per screen when Unreal code cannot be run; Unreal debug keys lie on KSP keys
 - [Joint loads of the reduced model](project_load_model_joints.md) — ships that break with sane contacts: vary the joint stiffness, two independent solvers; sweep traps
+- [Every part of a kind (WP-FIX-21)](project_every_part_tests.md) — one ship per stock part with a cfg judge; count parts as KSP does; test ship traps

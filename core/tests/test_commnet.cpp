@@ -1090,7 +1090,7 @@ TEST_CASE("WP-39 every stock ModuleDataTransmitter is the real class with its cf
             auto inst = g.New(ap->name.c_str());
             ModuleDataTransmitter* it = Find<ModuleDataTransmitter>(*inst, idx - 1);
             REQUIRE(it != nullptr);
-            CHECK(it->DeployFxModuleIndices == tx->DeployFxModuleIndices);
+            CHECK(it->DeployFxModuleIndices == tx->DeployFxModuleIndices.value_or(std::vector<int>()));  // Unity: a null array of the prefab is an empty one in its copy
             CHECK(it->CommPower() == tx->antennaPower());
             CHECK(!it->Get<std::string>("powerText").empty());
         }

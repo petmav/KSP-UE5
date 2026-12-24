@@ -201,10 +201,17 @@ public:
     void AddShield(IAirstreamShield* shd);         // :7627
     void RemoveShield(IAirstreamShield* shd);      // :7634
     void OnShieldModified(IAirstreamShield* shd);  // :7641
-    // GetReferenceTransform().name / SetReferenceTransform (:1547, :1567): the model transform is the model reader's; the
-    // part's own transform is named like the GameObject
+    // GetReferenceTransform().name / SetReferenceTransform (:1547, :1567) with a transform of the model given by its name: findReferenceTransform
+    // places it (WP-FIX-20). The part's own transform is named like the GameObject
     const std::string& GetReferenceTransformName() const { return referenceTransformName_.empty() ? gameObjectName : referenceTransformName_; }
-    void SetReferenceTransformName(const std::string& name) { referenceTransformName_ = name; }
+    void SetReferenceTransformName(const std::string& name);
+    // SetReferenceTransform with a transform the part made itself (a control point, ModuleCommand.cs:418-427): `local` is its place in the part
+    void SetReferenceTransform(const std::string& name, const PartTransform& local);
+    // GetReferenceTransform (:1547) as it is now: the part's own transform, or an object of its own for each other transform that is set, as in Unity
+    // (the autopilot tells a change by comparing the objects, VesselAutopilot.cs)
+    PartTransform& ReferenceTransform();
+    // FindModelTransform(name) in part space; false: the model has no such transform or cannot be read. Unset: no model
+    static inline std::function<bool(Part&, const std::string& name, PartTransform& local)> findReferenceTransform;
     // The part's own EVENTS / EFFECTS nodes as ConfigurePart loaded them (Part.Events is not modelled as a BaseEventList: its node
     // is kept and written back as loaded)
     ConfigNode::NodePtr partEventsNode;
@@ -567,6 +574,11 @@ private:
     bool awoken_ = false;
     bool partIsShielded_ = false;                  // :682 private
     std::string referenceTransformName_;
+    struct Reference {
+        PartTransform local, world;
+        bool own = false;  // stands for partTransform itself
+    };
+    std::unique_ptr<Reference> reference_;  // null: not looked up yet
     bool stageIconCreated_ = false;  // stackIcon.StageIcon != null when no stagingHooks.hasIcon is installed (the icon itself is UI)
     void Decoupling(float breakForce);  // :2840 private
     void CreateEventListRecursive(int eventID, int requestID, std::vector<BaseEvent*>& eventList, int depth, int maxDepth);  // :6234

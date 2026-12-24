@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "ksp/celestial/flight_globals.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/math.hpp"
@@ -69,6 +70,7 @@ bool DockingEnvironment::SceneIsEditor() { return ResourceFlowEnvironment::Loade
 ModuleDockingNode::ModuleDockingNode(const ModuleClassInfo& cls) : PartModule(cls) { live_.push_back(this); }
 
 ModuleDockingNode::~ModuleDockingNode() {
+    FlightGlobals::ForgetTarget(this);
     live_.erase(std::remove(live_.begin(), live_.end(), this), live_.end());
     // Unity: a reference to a destroyed node equals null (ModuleDockingNode.cs:1033, :1174, :1736 test for it)
     for (ModuleDockingNode* m : live_) {

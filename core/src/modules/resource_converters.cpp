@@ -23,6 +23,7 @@
 #include "ksp/resources/part_resource_library.hpp"
 #include "ksp/resources/planetary_resources.hpp"
 #include "ksp/resources/resource_flow_host.hpp"
+#include "ksp/thermal/thermal_modules.hpp"
 #include "ksp/unity/mathf.hpp"
 #include "ksp/vessel/vessel.hpp"
 
@@ -55,11 +56,14 @@ void ResourceProcessingEnvironment::Reset() {
     coreTemperature = nullptr;
     animationGroupDeployed = nullptr;
     impactRaycast = nullptr;
+    hasModelTransform = nullptr;
     intakeForward = nullptr;
     biomeAt = nullptr;
     screenMessages.clear();
     overlay = OverlayGeneratorState{};
 }
+
+bool ResourceProcessingEnvironment::HasVessel(const Part* p) { return p != nullptr && p->vessel != nullptr && vesselOf; }
 
 const ProcessingVessel* ResourceProcessingEnvironment::VesselOf(const Part* p) {
     if (p == nullptr || p->vessel == nullptr || !vesselOf) return nullptr;
@@ -93,9 +97,16 @@ ProcessingVessel ResourceProcessingEnvironment::FromVessel(Vessel& v) {
     r.holdPhysics = v.HoldPhysics();
     r.situation = v.situation;
     r.isActiveVessel = v.isActiveVessel();
+    r.isControllable = v.IsControllable();
     r.controlLevel = v.CurrentControlLevel();
     r.mainThrottle = v.ctrlState.mainThrottle;
     r.parts = v.parts;
+    r.source = &v;
+    if (v.orbitDriver && v.orbitDriver->orbit) {
+        r.PeA = v.orbitDriver->orbit->PeA();
+        r.ApA = v.orbitDriver->orbit->ApA();
+        r.inclination = v.orbitDriver->orbit->inclination;
+    }
     CelestialBody* b = (v.orbitDriver && v.orbitDriver->orbit) ? v.mainBody() : nullptr;  // Vessel.mainBody = orbit.referenceBody
     if (b != nullptr) {
         r.mainBody.flightGlobalsIndex = b->flightGlobalsIndex;
@@ -105,9 +116,22 @@ ProcessingVessel ResourceProcessingEnvironment::FromVessel(Vessel& v) {
         r.mainBody.bodyName = b->bodyName;
         r.mainBody.displayName = b->displayName();
         r.mainBody.oceanDensity = b->oceanDensity;
+        r.mainBody.hasBiomeMap = b->BiomeMap.has_value();
+        r.mainBody.recoveryValue = b->scienceValues.RecoveryValue;
     }
     return r;
 }
+
+// Vessel.cs:703
+std::string ProcessingVessel::SituationText() const { return source != nullptr ? Vessel::GetSituationString(*source) : SituationString; }
+
+namespace {
+// ModuleCoreHeat.CoreTemperature (ModuleCoreHeat.cs:154)
+double CoreTemperatureOf(PartModule& core) {
+    if (ResourceProcessingEnvironment::coreTemperature) return ResourceProcessingEnvironment::coreTemperature(core);
+    return static_cast<ModuleCoreHeat&>(core).CoreTemperature();
+}
+}  // namespace
 
 // ============================================== ResourceRatio.Load / Save (ResourceRatio.cs; declared by WP-15) ===============
 
@@ -231,10 +255,11 @@ bool BaseConverter::IsAnimationGroupDeployed() {
     return true;
 }
 
-// BaseConverter.cs:208 (the screen message names the animation group's deploy action: not modelled, the message id is recorded)
+// BaseConverter.cs:208 (partAnimationModule is a ModuleAnimationGroup: its deployActionName and moduleType)
 void BaseConverter::StartResourceConverter() {
     if (hasAnimationGroup && !IsAnimationGroupDeployed()) {
-        Post("#autoLOC_6010007");
+        const std::string text = Localizer::Format(partAnimationModule->Get<std::string>("deployActionName"), {partAnimationModule->Get<std::string>("moduleType")});
+        Post(Localizer::Format("#autoLOC_6010007", {text}));
     } else {
         Set<bool>("IsActivated", true);
     }
@@ -347,7 +372,7 @@ void BaseConverter::OnLoad(const ConfigNode& node) {
         else if (nm == "OUTPUT_RESOURCE") outputList.push_back(item);
         else if (nm == "INPUT_RESOURCE") inputList.push_back(item);
     }
-    if (Vessel() == nullptr) return;
+    if (!ResourceProcessingEnvironment::HasVessel(GetPart())) return;
     try {
         PartModule::OnLoad(node);
         lastUpdateTime = ResourceUtilities::GetValue(node, "lastUpdateTime", lastUpdateTime);
@@ -371,14 +396,14 @@ void BaseConverter::SetupLabels() {
     const std::string resourceOutputName = Get<std::string>("resourceOutputName");
     if (!resourceOutputName.empty())
         Actions()["ToggleResourceConverterAction"]->SetGuiName(Actions()["ToggleResourceConverterAction"]->guiName() + " (" + resourceOutputName + ")");
-    Fields()["status"]->guiName = Get<std::string>("ConverterName");
+    Fields()["status"]->guiName = Localizer::Format(Get<std::string>("ConverterName"));
     Fields()["status"]->guiActiveEditor = true;
 }
 
-// BaseConverter.cs:420
+// BaseConverter.cs:418
 void BaseConverter::SetupModule() {
     try {
-        Fields()["status"]->guiName = Get<std::string>("ConverterName");
+        Fields()["status"]->guiName = Localizer::Format(Get<std::string>("ConverterName"));
         Part* p = GetPart();
         if (p == nullptr) throw Nre();
         if (!p->Modules().Contains("ModuleAnimationGroup")) EnableModule();
@@ -396,7 +421,7 @@ void BaseConverter::OnStart(StartState state) {
     efficiencyModifiersCreated = true;
     TallyEfficiencyModifiers();
     Set<bool>("DirtyFlag", !Get<bool>("IsActivated"));
-    if (Vessel() == nullptr) return;
+    if (!ResourceProcessingEnvironment::HasVessel(GetPart())) return;
     try {
         PartModule::OnStart(state);
         SetupModule();
@@ -477,7 +502,7 @@ double BaseConverter::GetEfficiencyMultiplier() {
 
 // BaseConverter.cs:500
 void BaseConverter::FixedUpdate() {
-    if (ResourceScenario::Instance() != nullptr && Vessel() != nullptr) {
+    if (ResourceScenario::Instance() != nullptr && ResourceProcessingEnvironment::HasVessel(GetPart())) {
         PreProcessing();
         const double deltaTime = GetDeltaTime();
         if (deltaTime < 1E-09 && !ResourceFlowEnvironment::LoadedSceneIsEditor()) return;
@@ -558,11 +583,8 @@ float BaseConverter::GetHeatThrottle() {
     if (!Get<bool>("IsActivated")) return 1.0f;
     Part* p = GetPart();
     if (p == nullptr) throw Nre();
-    FloatCurve ThermalEfficiency = Get<FloatCurve>("ThermalEfficiency");
-    if (PartModule* core = p->FindModuleOfClass("ModuleCoreHeat")) {
-        const double ct = ResourceProcessingEnvironment::coreTemperature ? ResourceProcessingEnvironment::coreTemperature(*core) : 0.0;
-        return ThermalEfficiency.Evaluate(static_cast<float>(ct));
-    }
+    const FloatCurve& ThermalEfficiency = Ref<FloatCurve>("ThermalEfficiency");
+    if (PartModule* core = p->FindModuleOfClass("ModuleCoreHeat")) return ThermalEfficiency.Evaluate(static_cast<float>(CoreTemperatureOf(*core)));
     return ThermalEfficiency.Evaluate(static_cast<float>(p->fields.temperature));
 }
 
@@ -583,6 +605,16 @@ int BaseConverter::HasSpecialist(const std::string& effect) {
     int num = -1;
     const ProcessingVessel* v = Vessel();
     if (v == nullptr) throw Nre();
+    if (v->source != nullptr) {  // the real crew: `vesselCrew[count].HasEffect(effect) && vesselCrew[count].experienceLevel > num`
+        const auto& real = v->source->GetVesselCrew();
+        int count = static_cast<int>(real.size());
+        while (count-- > 0) {
+            ProtoCrewMember& m = *real[static_cast<size_t>(count)];
+            if (m.HasEffect(effect) && m.experienceLevel > num) num = m.experienceLevel;
+            if (num == 5) break;
+        }
+        return num;
+    }
     const auto& vesselCrew = v->crew;
     if (!vesselCrew.empty()) {
         int count = static_cast<int>(vesselCrew.size());
@@ -598,10 +630,7 @@ int BaseConverter::HasSpecialist(const std::string& effect) {
 // BaseConverter.cs:671
 bool BaseConverter::IsOverheating() {
     Part* p = GetPart();
-    if (PartModule* core = p->FindModuleOfClass("ModuleCoreHeat")) {
-        const double ct = ResourceProcessingEnvironment::coreTemperature ? ResourceProcessingEnvironment::coreTemperature(*core) : 0.0;
-        return ct > p->fields.temperature;
-    }
+    if (PartModule* core = p->FindModuleOfClass("ModuleCoreHeat")) return CoreTemperatureOf(*core) > p->fields.temperature;
     return false;
 }
 
@@ -643,7 +672,7 @@ double BaseConverter::GetCoreTemperature() {
     Part* p = GetPart();
     PartModule* core = p->FindModuleOfClass("ModuleCoreHeat");
     if (core == nullptr) return p->fields.temperature;
-    return ResourceProcessingEnvironment::coreTemperature ? ResourceProcessingEnvironment::coreTemperature(*core) : 0.0;
+    return CoreTemperatureOf(*core);
 }
 
 // BaseConverter.cs:747 (CoreTempGoal + CoreTempGoalAdjustment)
@@ -706,7 +735,9 @@ void ModuleResourceHarvester::OnStart(StartState state) {
         const PartResourceDefinition* definition = DefByHash(Get<std::string>("ResourceName"));
         if (definition == nullptr) throw Nre();
         Fields()["ResourceStatus"]->guiName = Localizer::Format("#autoLOC_6001918", {definition->displayName()});
-        // impactTransformCache / intakeTransform = part.FindModelTransform(..): the model's transforms (host: hasImpactTransform)
+        // intakeTransform = part.FindModelTransform(intakeTransformName): asked at use (ResourceProcessingEnvironment::intakeForward)
+        const std::string impact = Get<std::string>("ImpactTransform");
+        if (!impact.empty() && ResourceProcessingEnvironment::hasModelTransform) hasImpactTransform = ResourceProcessingEnvironment::hasModelTransform(*GetPart(), impact);
     }
 }
 
@@ -1056,6 +1087,8 @@ void ModuleSpaceObjectDrillBase::OnStart(StartState state) {
         _isValidSituation = IsSituationValid();
         isEnabled = _isValidSituation;
         _preCalculateEfficiency = true;
+        const std::string impact = Get<std::string>("ImpactTransform");
+        if (!impact.empty() && ResourceProcessingEnvironment::hasModelTransform) hasImpactTransform = ResourceProcessingEnvironment::hasModelTransform(*GetPart(), impact);
     }
 }
 
@@ -1193,8 +1226,8 @@ void ModuleSpaceObjectInfoBase::Update() {
     }
 }
 
-// ModuleAnalysisResource.cs:16
-void ModuleAnalysisResource::OnStart(StartState) { Fields()["status"]->guiName = Get<std::string>("resourceName"); }
+// ModuleAnalysisResource.cs:17
+void ModuleAnalysisResource::OnStart(StartState) { Fields()["status"]->guiName = Localizer::Format(Get<std::string>("resourceName")); }
 
 // ModuleAnalysisResource.cs:22
 void ModuleAnalysisResource::Update() {
