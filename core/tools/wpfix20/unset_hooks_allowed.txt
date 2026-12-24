@@ -21,7 +21,8 @@ CareerEnvironment::{getHomeBody} | core | core takes the home world from FlightG
 CareerEnvironment::{kerbalRefLockReason} | core | a kerbal in an inventory-less seat is asked through the crew; the text is the one of the general case
 FlightGlobals::Environment::{cameraPosition, startAndFocusVessel, checkReferenceFrame, savePersistent} | core | the active vessel, FlightDriver and GamePersistence are core's own; the frame check is OrbitPhysicsManager's
 CommNetVessel::{OnNetworkUpdate} | test | an observer (CommNetVessel.OnNetworkUpdate)
-CommNetEnvironment::{trackingStationLevel, bodyTransform, timeSinceLevelLoad, debugLog} | gap | M: the communication network is not run in the hosted flight (OPEN-WORK item 9): a probe never loses contact; set these with it
+CommNetEnvironment::{trackingStationLevel, timeSinceLevelLoad} | branch | WP-39c runs the communication network in the hosted flight (commnet_host.cpp)
+CommNetEnvironment::{bodyTransform, debugLog} | core | the network's body has a transform of its own (commnet_scene.cpp); the other is a developer's log
 ContractsEnvironment::{gameTime, newGuid, nowTicks, partModelPurchased} | core | Planetarium, a random guid, the clock and ResearchAndDevelopment are core's own
 ContractsEnvironment::{postMessage} | gap | S: the message list (MessageSystem) is not hosted: contract messages are dropped
 ContractsEnvironment::{biomeNameAt} | gap | L: biome maps are not read (no pixel data in the repository, no reader in core): "reach biome" contracts are never met
@@ -81,7 +82,6 @@ InventoryEnvironment::{highlightPart, destroyPartObject, placementPartCreated, p
 InventoryEnvironment::{randomRotation, editorLastEventName, randomRange} | core | seeded random numbers of core; the editor events are EditorLogic's
 KerbalInventoryScenario::{findCrew} | core | the crew roster of the current game
 CrewGenerator::{loadTextAsset, languageIdFromFile, missionEditorParameters} | core | the name lists come from the prefab data; the localizer knows the language
-ModuleExperienceManagement::{commNetHasNoSignal} | gap | M: with the communication network (OPEN-WORK item 9)
 ActionCreateEnvironment::{uniqueFlightID, launchSiteWorldPosition, spawnCraftVessel, createPlaceholderCraft, craftIsIncompatible, loadedSceneIsMissionBuilder, validateCraft, updateLauncherButtonPlayAnim} | gap | M: Making History: mission nodes that create a vessel, and the mission editor
 AwardEnvironment::{awardDefinitions} | gap | S: Making History: the awards of a mission are not given (the definitions are not loaded)
 AwardEnvironment::{vessels, vesselByPersistentId, findVessel, connectedResourceTotal, currentGameIsMission, crewRosterStatuses, getBodyByName} | core | FlightGlobals, the crew roster and the vessel are core's own
@@ -125,13 +125,14 @@ ModuleCargoPart::{setConstructionHighlight, isExpansionInstalled} | gap | M: wit
 CommandEnvironment::{commNetEnabled, connection, flightPaused} | core | CommNetScenario and the vessel's connection are core's own
 CommandEnvironment::{partInPAW} | shell | the arrows at an open window; the rename dialog
 CommandEnvironment::{renameVessel} | gap | S: a vessel cannot be renamed in flight (the tracking station can)
-CommNetModuleEnvironment::{protoProbeAdjusters, protoTransmitterAdjusters} | gap | M: with the communication network (OPEN-WORK item 9); Making History part failures
+CommNetModuleEnvironment::{protoProbeAdjusters, protoTransmitterAdjusters} | gap | S: Making History: a failure of a probe core or antenna that a mission causes does not count for a vessel that is not loaded
 TransmitterEnvironment::{applyUpgrades} | gap | S: part upgrades of a transmitter on an unloaded vessel are not applied (with the communication network)
 ModuleDecouplerBase::Delayed::{fn} | carrier | a delayed call
 DockingEnvironment::{createSameVesselJoint, destroySameVesselJoint, attachJointOf, setTargetRotationLocal, limitAngularXMotion, setAngularXLimits, scaleBreakForces, rotationTransformEuler, setRotationTransformLocalRotation} | gap | M: a docked port does not turn by its rotation axis, and a second pair of ports of the same vessel makes no second joint (joints: WP-FIX-18)
 DockingEnvironment::{sceneIsMissionBuilder} | core | no mission builder
 ModuleDockingNode::Delayed::{fn} | carrier | a delayed call
-GrappleEnvironment::{raycast, createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation} | gap | M: the claw never grabs: no ray cast from its head, no joint, no pivot
+GrappleEnvironment::{raycast} | branch | WP-FIX-19 (claw_ray.cpp)
+GrappleEnvironment::{createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation} | gap | M: the claw never grabs: no joint and no pivot (joints: WP-FIX-18)
 ModuleGrappleNode::Delayed::{fn} | carrier | a delayed call
 KerbNetEnvironment::{hasThisDialogOpen, setFoVBounds, refreshErrorState, openDialog, screenMessages} | gap | M: KerbNet: the window with the map seen from the vessel is not hosted
 LinkedMeshEnvironment::{rig} | gap | M: the tube and the far end of struts and fuel lines are not moved to where they end (they work)
@@ -179,7 +180,7 @@ ShipConstruct::{onEditorShipLoaded} | shell | the editor's delta-v is computed b
 T::{formatValue} | carrier | a value object's own functions (VesselValues, DiscoverableInfo)
 ScienceEnvironment::{experimentLevel, universalTime} | core | the level as it is (GameVariables.cs:677); core's clock
 ScienceEnvironment::{rndFacilityDamage} | gap | M: buildings cannot be damaged in the hosted game
-ScienceEnvironment::{commNetEnabled, commNetScienceCurve} | gap | M: the communication network: no signal bonus on a transmission (OPEN-WORK item 9)
+ScienceEnvironment::{commNetEnabled, commNetScienceCurve} | branch | WP-39c: the signal bonus of a transmission (career_host.cpp)
 ScienceEnvironment::{biomeAtt} | gap | L: biome maps are not read: an experiment has no biome
 ScienceEnvironment::{partItemTransferActive} | shell | the crew transfer window
 ScienceEnvironment::{systemRandomNext} | core | the first of the result texts of an EVA experiment
@@ -234,7 +235,7 @@ FlightCoMTracker::{setVesselTarget} | nobody | the map's centre of mass target i
 FlightLogger::Host::{attemptVesselSwitch, endFlight} | shell | the end-of-flight dialog offers it
 FlightScene::Hooks::{afterPartsStart} | test | the host uses beforePartsStart
 VesselEnvironment::{precalcGoOnRails, precalcGoOffRails, cleanVessel} | core | PhysicsBubble goes on and off rails; ProtoVessel.Clean
-VesselEnvironment::{commNetControlLevel} | gap | M: the communication network (OPEN-WORK item 9)
+VesselEnvironment::{commNetControlLevel} | test | Vessel::GetControlLevel asks the vessel's connection itself (Vessel.cs:1388)
 VesselEnvironment::{fullTemperatureAtPosition} | gap | S: the outside temperature shown for a vessel on rails
 AutopilotEnvironment::{eulerAngles} | core | DefaultEulerAngles
 VesselSwitching::Environment::{resumeVesselCtrlState, loadedSceneIsFlight} | core | FlightInputHandler; the scene is flight
@@ -255,3 +256,4 @@ NodeLibraryEnvironment::{screenMessages, dialogMessages} | test | written only w
 TransmitterEnvironment::{screenMessages} | test | written only while postScreenMessage is not set; the host fills it
 SerenityMiscEnvironment::{collisionMessages} | test | a record beside partCollision
 ResourceProcessingEnvironment::{screenMessages} | branch | WP-28c shows what drills, converters and scanners say (processing_host.cpp)
+VesselPhysicsHost::{stepObserver} | branch | WP-FIX-18: an observer of its test

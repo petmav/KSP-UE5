@@ -13,6 +13,8 @@
 #include "ksp/career/progress.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/commnet/comm_net_vessel.hpp"
+#include "ksp/commnet/commnet_scene.hpp"
 #include "ksp/contracts/contract_environment.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/fineprint/utilities.hpp"
@@ -158,6 +160,11 @@ void InstallCareerHooks() {
     ModuleToggleCrossfeed::technologyAvailable = [](const std::string& tech) { return ResearchAndDevelopment::GetTechnologyState(tech) == RDTech_State::Available; };
     // PartLoader.cs:2139: the cargo parts of the inventory panel, before they are researched
     InventoryEnvironment::partModelPurchased = [](const AvailablePart& p) { return ResearchAndDevelopment::PartModelPurchased(&p); };
+    // ModuleExperienceManagement.cs:28: no levelling up without a signal, once the scene runs the network
+    ModuleExperienceManagement::commNetHasNoSignal = [](Vessel& v) {
+        return CommNet::CommNetNetwork::Initialized() && CommNet::CommNetScenario::CommNetEnabled() &&
+               (v.connection == nullptr || v.connection->Signal() == CommNet::SignalStrength::None);
+    };
     // ModuleExperienceManagement.cs:41, :48: levelling up the crew cost nothing
     ModuleExperienceManagement::fundingCanAfford = [](float v) { return Funding::CanAfford(v); };
     ModuleExperienceManagement::fundingAddFunds = [](float v) {
@@ -184,6 +191,7 @@ void ClearCareerHooks() {
     Contracts::ContractsEnvironment::Current().timeWarpRate = nullptr;
     ModuleToggleCrossfeed::technologyAvailable = nullptr;
     InventoryEnvironment::partModelPurchased = nullptr;
+    ModuleExperienceManagement::commNetHasNoSignal = nullptr;
     ModuleExperienceManagement::fundingCanAfford = nullptr;
     ModuleExperienceManagement::fundingAddFunds = nullptr;
     ScienceEnvironment::formatScienceReward = nullptr;
