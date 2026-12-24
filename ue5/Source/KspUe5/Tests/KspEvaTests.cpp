@@ -36,6 +36,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Slate/WidgetRenderer.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Styling/CoreStyle.h"
 #include "Components/SpotLightComponent.h"
 #include "Widgets/Images/SImage.h"

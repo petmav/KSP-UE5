@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Poses of the kerbals (WP-UE-32), computed from the game's own type trees without the code or the files they are to check: the reference of
-ctest ue5.eva_pose (core/tests/ue5/eva_pose_check.cpp) and of the Unreal test Ksp.Eva.Pose for ue5/Source/KspShell/KspEvaPose.cpp.
+ctest ue5.eva_pose (core/tests/ue5/eva_pose_check.cpp) and of the Unreal test KspUe5.Eva.Pose for ue5/Source/KspShell/KspEvaPose.cpp.
 
     python -I ue5/Tools/eva_pose_reference.py --game "<vanilla game>" --lib <repo>/harness/lib --out <repo>/ue5/GameAssets
     python -I ue5/Tools/eva_pose_reference.py --synthetic <dir>      made-up kerbals: <dir>/eva with the files of extract_eva_models.py as well
