@@ -1390,3 +1390,38 @@ Checked without Unreal, on 2026-12-24 with `main` 630088bd merged:
 | GitHub, Windows and both Linux builds | passed |
 
 Open: `capi.fx_legacy` crashed once on GitHub (clang, commit c1524938) and passed in the repeat and in every later run. The cause is not known; WP-FIX-16 looks for it.
+
+## The game's VAB and SPH interiors; icons, highlight and labels (WP-UE-47, branch `wpue47`): compiled, not yet run in Unreal
+
+`Tools/extract_editor_halls.py` reads the eight hall scenes of the unmodded game (`level10` to `level17`) and writes `GameAssets/editor_halls`
+(gitignored; record `Tools/editor_halls_summary.json`: 1107 files, 384 MB, 353 meshes, 198 textures, 194 materials, 0 missing, 1 renderer of the
+game without a mesh). `FKspEditorHall` (KspShell) draws the scenery and the interior of the building's level: the career's level
+(`FKspCareer::Facility`), the highest in sandbox. Without the extraction the grey hall stays, with one warning. `-KspHallAssets=<GameAssets>`
+points elsewhere. The master materials `M_KspHall`, `Masked`, `Translucent`, `Multiply` come from `Scripts\create_materials.ps1`; without them
+the grey hall stays too.
+
+From the game: meshes, textures, materials, object places, Unity's baked lightmaps, the lights Unity computes at run time, ambient light and fog of
+the editor scene, the camera's prefab values and the interiors' `EditorBounds` (camera distance, height and pivot limits).
+
+Deviations from KSP:
+
+- No crew (VABCrew, SPHCrew: skinned, animated), no animators, no particle systems, no trucks that drive.
+- The hall's surfaces are unlit materials that compute Unity's light themselves, at most 32 lights per renderer; bump and specular maps of the hall
+  are not used; the trilight ambient is a blend on the normal; the ground shader is the space center's (inferred, as there).
+- The ship casts no shadow on the hall's floor, and the hall casts none on the ship.
+- The ship is lit by two directional lights made of the two strongest scene lights at the spawn point plus the ambient, not by Unity's per-object lights.
+- Baked-only lights exist only in the lightmaps, as in Unity; the interiors have no light probes, so there is nothing else to take.
+- The swaps of `MaterialBasedOnGraphicsSetting` are not applied.
+- Part icons are still pictures shaded here (KSP renders the icon prefab live with its own light and turns it under the pointer).
+- Held and loose (translucent) parts show their highlight as the editor's overlay, not as the rim.
+
+Also in this package, from the pictures of the first round:
+
+- Icons: transparent around the part (the button shows through, as in KSP), shaded from base colour, normals and depth captured without lighting.
+- Highlight: the part materials' rim (`Part.cs:7108-7131`, `_RimFalloff` 2 at `Part.cs:7146-7157`) instead of the overlay that filled dark areas.
+- Labels: the buttons' padding cut "Function" and "Resource"; long one-word captions now break between letters.
+- The washed-out look and the noisy dark areas of `Saved/Editor/0*.png` were the test's composite: a render target drawn by Slate was gamma encoded
+  twice (`_scene.png` of the same run shows neither). The composite uses a plain texture now.
+
+Tests: `KspUe5.Editor.HallBuild` (every level of both halls, counts, nothing missing), `KspUe5.Editor.HallScreen` (both on screen with a craft;
+pictures `Saved/Editor/20_*`, `21_*` with `-Render`), and in `BuildAndLaunch` checks of the icons, the labels and the highlight.
