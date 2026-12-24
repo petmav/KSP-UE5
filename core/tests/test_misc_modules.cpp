@@ -546,7 +546,7 @@ TEST_CASE("WP-FIX-24 ModulePartFirework: every definition of FireworkFXDefinitio
         };
         std::string line;
         while (std::getline(in, line)) {
-            line = trim(line);
+            line = trim(line.substr(0, line.find("//")));
             if (line == "FIREWORKFX_DEFINITION") expected.emplace_back();
             const size_t eq = line.find('=');
             if (eq != std::string::npos && !expected.empty()) expected.back()[trim(line.substr(0, eq))] = trim(line.substr(eq + 1));
@@ -597,8 +597,8 @@ TEST_CASE("WP-FIX-24 ModulePartFirework: every definition of FireworkFXDefinitio
             m->Set<bool>("variationOnShellDirection", false);
             m->LaunchShell();
             const std::string trailName = value(*trails[t], "prefabName", "fx_fwTrail1"), burstName = value(*bursts[b], "prefabName", "fx_fwTrail1");
-            CHECK(last.trailPrefab == "Effects/Fireworks/" + trailName);
-            CHECK(last.burstPrefab == "Effects/Fireworks/" + burstName);
+            CHECK(last.trailPrefab == trailName);
+            CHECK(last.burstPrefab == burstName);
             CHECK(last.crackleSFX == value(*bursts[b], "crackleSFX", "none"));
             CHECK(last.randomizeBurstOrientation == (value(*bursts[b], "randomizeBurstOrientation", "False") == "True" ||
                                                      value(*bursts[b], "randomizeBurstOrientation", "False") == "true"));

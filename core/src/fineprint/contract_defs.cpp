@@ -3,11 +3,14 @@
 #include "ksp/fineprint/contract_defs.hpp"
 
 #include <algorithm>
+#include <filesystem>
+#include <system_error>
 
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/database/game_database.hpp"
+#include "ksp/dotnet/text.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/module_cargo_part.hpp"
 #include "ksp/parts/available_part.hpp"
@@ -58,6 +61,42 @@ std::vector<ConfigNode*> DatabaseNodes(const std::string& type) {
     if (ContractDefs::gameDatabaseConfigNodes) return ContractDefs::gameDatabaseConfigNodes(type);
     if (GameDatabase::Instance() != nullptr) return GameDatabase::Instance()->GetConfigNodes(type);
     return {};
+}
+
+// The craft URLs of the definitions spell "PreBuiltCraft", the folder is "PrebuiltCraft": KSP's file system does not care, a Linux one
+// does. The path with each part below `root` spelled as it is on the disk; `root` + `url` when a part is missing.
+std::string PathAsOnDisk(const std::string& root, const std::string& url) {
+    namespace fs = std::filesystem;
+    const auto lower = [](std::string s) {
+        for (char& ch : s)
+            if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+        return s;
+    };
+    std::error_code ec;
+    fs::path at = dotnet::PathFromUtf8(root.empty() ? std::string(".") : root);
+    std::string found = root;
+    size_t begin = 0;
+    while (begin <= url.size()) {
+        const size_t end = url.find('/', begin);
+        const std::string part = url.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+        std::string name;
+        for (fs::directory_iterator it(at, ec), last; !ec && it != last; it.increment(ec)) {
+            const std::u8string u8 = it->path().filename().u8string();
+            const std::string candidate(u8.begin(), u8.end());
+            if (candidate == part) {
+                name = candidate;
+                break;
+            }
+            if (lower(candidate) == lower(part)) name = candidate;
+        }
+        if (name.empty()) return root + url;
+        at /= dotnet::PathFromUtf8(name);
+        found += name;
+        if (end == std::string::npos) break;
+        found += '/';
+        begin = end + 1;
+    }
+    return found;
 }
 }  // namespace
 
@@ -135,7 +174,7 @@ std::shared_ptr<Contracts::Lite::PreBuiltCraft> ContractDefs::GetPreBuiltCraft(c
         std::string value;
         bool value2 = false;
         if (!nodes[i]->TryGetValue("url", value)) continue;
-        value = applicationRootPath + value;
+        value = PathAsOnDisk(applicationRootPath, value);
         nodes[i]->TryGetValue("brokenParts", value2);
         std::shared_ptr<Contracts::Lite::PreBuiltCraftDefinition> preBuiltCraftDefinition = Contracts::Lite::SystemUtilities::ValidateLoadCraftNode(value, className, value2, true);
         if (preBuiltCraftDefinition != nullptr) {
