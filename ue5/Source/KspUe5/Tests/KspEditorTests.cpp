@@ -767,13 +767,24 @@ bool FKspEditorFeaturesTest::RunTest(const FString&)
 	F.Press(TEXT("tab_0"));
 	F.Press(TEXT("open"));
 	const TArray<FKspEditorCraft>& Crafts = F.Editor().Dialog().Crafts;
+	int32 Whole = 0;
 	for (const FKspEditorCraft& C : Crafts)
 	{
-		if (F.bRealGame && C.bStock)
+		if (!F.bRealGame || !C.bStock)
 		{
+			continue;
+		}
+		if (C.bCanLaunch)
+		{
+			++Whole;
 			TestTrue(FString::Printf(TEXT("%s: cost %.0f, mass %.2f t, can be loaded"), *C.Name, C.TotalCost, C.TotalMass), C.TotalCost > 0.0 && C.TotalMass > 0.0 && C.bCanLoad);
 		}
+		else   // parts of a mod: core counts neither their cost nor their mass; the row has to say what is missing
+		{
+			TestTrue(FString::Printf(TEXT("%s: says why it cannot be launched"), *C.Name), !C.Warning.IsEmpty() && !C.Details.IsEmpty());
+		}
 	}
+	TestTrue(FString::Printf(TEXT("%d stock craft of this building can be launched"), Whole), !F.bRealGame || Whole >= 20);
 	if (!Crafts.IsEmpty())
 	{
 		F.Press(TEXT("craft_row_0"));
