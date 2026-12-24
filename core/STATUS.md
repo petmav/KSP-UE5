@@ -12491,3 +12491,176 @@ report. Not run: Unreal; the cost of the moved colliders per frame was not measu
   first frame ("Docked (dockee)", through the shield), in KSP the closed one is disabled by then. Not changed: the later unpacking would move every launch and both state hashes.
   A port that comes from outside is stopped by the shield, and that is tested.
 - The mass and the price of a flag part's size, and its promotion to a part with a body of its own, are not ported.
+
+## WP-07b: the numbers behind the maneuver tool (branch `wp07b`, from main c35ee408)
+
+**Ported** (spec `TransferMath.cs`, `TransferTypeSimple.cs`, `TransferTypeBase.cs`, `TransferDataSimple.cs`, `ManeuverTool.cs`, the deciding parts of `KSP/UI/ManeuverToolUIFrame.cs`):
+`ksp/orbit/transfer_math` (the maths), `ksp/orbit/transfer_search` (the worker: porkchop 292 x 292, ejection-angle scan, intercept search, correction burn), `ksp/ui/maneuver_tool` (targets, refusals and their texts, top panel, Create and its two questions, the node), `host/transfer_host` + `kspcore_transfer.h` (commands 340-347, `kspcore_transfer_get`).
+
+**Dead in KSP, not ported:** `TransferMath.Bisect` (:865); `CalculateStartEndXferTimes` with string names (:677); the overload without a start time (:656, only `AlarmTypeTransferWindow`); `transferCircularize` is never set by the window, so its second ellipse and arrival delta-v never appear and `circularizedV` is always 0; `LambertSolver`'s multi-revolution branch (always called with 0); `ejectionHeading` (written, never read).
+**Left out:** the alarm the window can make (`AlarmTypeManeuver`; the alarm clock is on hold), planet thumbnails (`ManeuverToolCBContainer`) and drawing.
+
+**Deviations from KSP:**
+- The search runs on the game thread in slices of `kUnitsPerTick` work units per frame, not on a worker thread; the order of the calculation is the C#'s.
+- The 10 s limit (`MANEUVER_TOOL_CALC_TIMEOUT`) is counted in work units (4 million to a second), so it does not depend on the frame rate.
+- Another target chosen during a search stops it and starts over (KSP's worker reads the new target in mid-scan).
+- The window computes only while open. `KSPCORE_CMD_TRANSFER_WARP` (warp to the departure) is ours: KSP's window has no such button.
+
+**What KSP itself cannot do (kept):** no transfer from a hyperbolic orbit, from an orbit with e > 0.2, from a landed or flying vessel, or from an orbit inclined more than 5 degrees to the target (unless it is within 5 degrees of 180); no moon of another planet and no planet from a moon (from Mun only Kerbin and Minmus); from a solar orbit every planet is listed twice (the Sun is its own parent, `TransferTypeSimple.cs:1116`); the "time from now" display prints the absolute departure time (:816-848); "leave the following maneuvers" forgets a confirmed deletion of earlier ones (`ManeuverTool.cs:455`); the launch windows of a planet-to-moon row use the source body's solar orbit (`AlignmentTime`).
+
+**Gate:** the independent reference `tools/wp07b/transfer_reference.py` (ctest `transfer.reference`, fed by the dump the `transfer` test writes); not a golden_runner dataset, because no .NET golden of these routines exists. Stock bodies from `harness/golden/serialized/celestial_bodies.serialized.json`, several dates.
+
+| table | values | max abs | max rel | excluded |
+|---|---|---|---|---|
+| Lambert solutions | 9216 | 1.87e-08 | 2.8e-12 | none |
+| ejection / finalize | 3840 | 5.89e-09 | 5.74e-11 | none |
+| launch windows | 654 | 1.22e-06 | 2.73e-10 | Kerbin->Mun and ->Minmus at ut 0: the home world sits on the world origin then, so the longitude is rounding residue |
+| search results | 29 | 1.82e-12 | 2.12e-15 | the porkchop grid is redone for Kerbin->Duna and ->Eve; Laythe->Tylo checks the steps of the intercept stage |
+| moon returns, flown by the reference | 6 | 4.1e-08 | 2.12e-08 | none |
+| misses explained | 3 | 0 | 0 | none |
+
+The reference compares doubles at double tolerance, not ULP: it is a second implementation in another language, not KSP's binary.
+
+**Planned in core and flown as an ideal impulse** (ctest `transfer`): encounters for Kerbin->Mun (periapsis 386627 m from the centre), ->Duna (6595404 m), ->Eve (68355961 m), ->Moho (2542512 m), ->Jool (2.42e9 m, a graze after a Mun flyby on the way out) and Mun->Kerbin (592936 m).
+
+**Where KSP's own method misses (kept, from reading the C#; not tried in the game):**
+- Mun->Kerbin aims a periapsis *radius* of 773500 m (`transferPe` is an altitude used as a radius, `TransferMath.cs:437,:609`) and the burn reaches 592936 m, inside Kerbin's 600000 m surface. The reference flies the same burn with two conics of its own and gets the same radius.
+- Kerbin->Minmus, ->Dres, ->Eeloo from an equatorial parking orbit: no encounter. At the Hohmann arrival the target is 3.14e6 / 1.19e8 / 1.07e9 m from the parking plane, its sphere of influence 2.25e6 / 3.28e7 / 1.19e8 m.
+- The correction burn (`TransferMath.cs:214`) does not come to pass for Dres and Eeloo: `InterceptBody` (:760) walks ten patches, a shorter flight plan ends on an empty one, its closest-approach time is the burn time, and the correction has no flight time. The window then shows a transfer time of 0. No case tried made a second node.
+
+**Cost** (ctest run on this PC, other builds running): Kerbin->Duna 214 frames, 700 ms in all, mean 3.27 ms a frame, worst 10.6 ms, 2137948 work units; KSP's limit is 10 s of wall time on its worker thread.
+
+**Findings in other packages (not changed):** `CelestialBody::transformRight` / `transformUp` are never set in core (the tool derives them from `rotation`; `flight_globals_vessels` / `vessel_motion` read the zero vector); `CelestialBody::minOrbitalDistance` in `kerbol_system_data.cpp` is a placeholder 100000 (the tool computes it with `CelestialUtilities`).
+
+**What the Unreal window has to call:** `KSPCORE_CMD_TRANSFER_OPEN(1)` when it opens and `(0)` when it closes; each frame `kspcore_transfer_get` after `kspcore_frame`; show `error_text` if `error_state`, else the `targets` table with its three headers, the `positions` dropdown, `state_text` while `running`, the five labelled result texts, `low/high_circularization_text`, `help_text`; buttons send `TARGET(body_id)`, `POSITION(i)`, `CANCEL`, `CREATE`; when `question != 0` show the `question_*` dialog and send `ANSWER(0|1|2)`. The button exists only if `available`.
+
+## WP-48a: lights, colour changers and status lamps, core half (branch `wp48a`, from `wpfix20` a18e8f0b, main 94e49fa4 merged)
+
+`ModuleLight`, `ModuleColorChanger` and `ModuleStatusLight` are ported (`src/modules/lighting_modules.cpp`), run in the hosted flight and in the
+editor, and are published through `kspcore_lamps.h`. Nothing draws them yet. Not run in Unreal.
+
+### What runs
+- The switch, the Light action group (key U), the part window's buttons and sliders, symmetry, blinking, rotation and pitch, electric charge,
+  the colour picker (command 360), save / load / visit to the space center.
+- The tick: two new `FlightRole`s (`Light`: FixedUpdate; `ColorChanger`: Start, FixedUpdate, Update) in `physics/part_processing.cpp`; the editor
+  calls `LightingEditorTick` for its parts.
+- Wired on the way: the ablator now finds its `ModuleColorChanger` "shieldChar" and chars the heat shield (`ModuleAblator.cs:236`); landing gear
+  flare and brake status lamp find the light and status modules without a hook.
+
+### Stock data
+The mirror has 43 `MODULE` nodes: `ModuleLight` 14, `ModuleColorChanger` 25, `ModuleStatusLight` 4 (the unmodded game adds two `zDeprecated`
+colour changers). The package description's 52 / 47 / 36 part files are not stock counts.
+
+### Gates
+| Gate | Compared | Result |
+|---|---|---|
+| unit "WP-48a stock lighting modules" vs `tools/wp48a/tables_reference.py` | every field of the 43 nodes; four colour curves at 26 points each (2600 values); 42 tweakable ranges | 0 ULP |
+| `tools.wp48a_tables` | the committed table is what the cfgs give | pass |
+| `capi.lights`, `capi.lights_reference` (`tools/wp48a/lights_reference.py`, 677 checks) | fade of intensity and emissive colour step by step (exact); 0.04 units/s per lamp; out of charge; blinking period in steps; picker and symmetry; save, load, space center; editor; gear; docking port and pod windows; char colour (exact); decoupled and crashed parts; 100 lamps | 0 failed |
+
+The flights use SYNTHETIC part models (the mirror's `.mu` files are empty stubs): nodes named as the cfg names them, with made-up lamp range and
+angle; the gear uses the reduced rig of `data/wheel_models` with a lamp and renderers added in a copy. One run by hand on the unmodded game's
+models showed colours written to the real renderers of the docking port, the Mk1 pod and the heat shield, and real gear and spotlight lamps
+(range, angle from the prefab) switching; it is not a test.
+
+Cost on this PC, 100 spotlights: 0.34 ms per frame off, 0.44 ms on; reading both lists 0.05 ms.
+
+Whole suite on `f5798f283` (main 94e49fa4 merged, fresh build first, then an incremental one after the older tests were updated), 2026-12-24: ctest 157/157,
+`--order-by=rand -rs=11` and `-rs=27` 1287/1287 cases, `pr_review.py` 0 failing. State hashes: flight slice `2c4ae66445a41c81`, rover
+`3e679ae85414adbb`, `capi.kerbalx_orbit` `1bf3edcdaef15470` (without #152), autosave `88070a57bd988b81`. Main's int17 (WP-FIX-21, WP-FIX-22) was
+merged afterwards; on that head (`128daf08d`) only the tests this package touches ran: `capi.lights*`, `capi.processing*`,
+`tools.wp48a_tables`, `tools.wp28c_module_ticks`, `tools.wpfix20_unset_hooks` (9/9) and the unit files `test_modules.cpp`, `test_resource_modules.cpp`,
+`test_fineprint*`, `test_lighting.cpp` (83/83). The case "WP-PERF-1 FieldStore::IndexOf" fails when run without the fineprint tests, which register
+`SentinelModule`.
+
+`progress.csv` is unchanged (WP-48 0.46): the rescore of 2026-12-24 counts this drawing package by what a player can see in Unreal, and nothing is
+drawn yet. Origin of the new data file `testdata/wp48a/lighting_tables.json`: the `PART` cfgs of `testdata/GameData-mirror` through
+`tools/wp48a/tables_reference.py`, sha256 `2998a3d52d37f465a8dab294907da335f2c6ef3a4d486a972fe97851f6f702ab`.
+
+Older tests changed because the classes exist now: `test_modules.cpp` (the unregistered example is `ModuleSurfaceFX`; the two new roles),
+`test_resource_modules.cpp` (the light's own input resource, `ModuleLight.cs:922`), `tools/wpfix20/unset_hooks_allowed.txt` (two hooks have a
+default now), `tools/wp28c/module_ticks.py` (three ticks are called).
+
+### Behaviour of KSP that may surprise (ported as is)
+- A light that runs out of charge switches itself off (`ModuleLight.cs:1043`) and stays off when charge returns. With the Light group still set,
+  one press of U sends "off", the next "on".
+- Docking port lamps are colour changers on the Light group; `ModuleDockingNode` never touches them, so they do not follow the docking state.
+- A dark lamp is `enabled` with intensity 0 when `useAnimationDim` is set; a shell must use both `flags` and `intensity`.
+- The spotlights' cfg key `blinkhMin` (typo) is ignored. There are no difficulty or science-mode conditions in these classes.
+
+### Differences from KSP, not done
+- No part model, no lamps or colours (a `.mu` that is missing gives empty lists).
+- `AdjusterLightBase` (mission part failures): `ModuleLight::intensityAdjusters` exists, no host fills it, and `FailureLight*`'s `ModuleCall` is
+  not hosted.
+- The editor's `part.frozen` (a part held by the cursor) is not modelled.
+- Kerbal EVA suit colour changer: no stock kerbal part has the module; the `suitColorChanger` seam stays unwired.
+
+### For the drawing side (`ue5/`, a later package)
+1. Each frame (or when changed by the shell's own compare) read `kspcore_lamps` and `kspcore_material_colors`; both are complete lists, what is
+   not listed is as the model file has it. Clear what a part had when its entry disappears (part destroyed, scene change).
+2. Lamps: one Unreal spot light per entry at the pose of `node` (rig pose plus `kspcore_snapshot_view.nodes` overrides; rotation and pitch move
+   these nodes), direction Unity's +Z of the node. Visible when `KSPCORE_LAMP_ENABLED` and intensity > 0. Map `intensity`, `range`, `spot_angle`
+   (full cone; Unreal wants the half angle) and the gamma `color` with the same calibration as the other Unity lights of the shell. Stock ranges
+   reach 1200 m; budget shadows.
+3. Colours: a dynamic material instance per part renderer; set `_EmissiveColor` (added times the emissive map), `_TintColor` (the gear flare,
+   an additive quad) and `_BurnColor` (heat shield char: how the KSP shader mixes it needs to be read from the shader). An entry with
+   `KSPCORE_MATERIAL_COLOR_BLOCK` wins over one without for the same node and property.
+4. The part window needs a colour picker where the item `colorChanger` is listed, sending `KSPCORE_CMD_PART_COLOR`.
+
+## WP-FIX-23: a save survives a power cut (branch `wpfix23`, on main `94e49fa4`, main `048b257e` merged)
+
+`ConfigNode::Save` wrote straight over the old file, as KSP does (ConfigNode.cs:1139, `File.Open(FileMode.Create)`). A stop in the middle lost the old and the new save.
+
+### What is written, and how
+
+- Every file of the user goes through `ConfigNode::Save` (persistent, quicksave, named saves, autosave, crafts, the auto-saved ship, subassemblies, upgraded stock crafts and their
+  `.original`, `settings.cfg`, craft `.loadmeta`, mission files) or through a copy (the backups of `Backup/`, the `.missionsfs` copies and craft copies of missions). Both now write
+  `~kspsave-<pid>-<n>.tmp` in the target's folder, flush it (`FlushFileBuffers` / `fsync`) and rename it over the target (`MoveFileExW` with replace and write-through; `rename` and a
+  flush of the folder). `KSPUtil::MoveFile` with overwrite is one replacing rename instead of delete and move. The bytes are those of before. KSP writes no flight log file.
+- A failure leaves the old file as it was, is logged, and is returned as a failed save. Access or sharing errors are tried again 5 times (315 ms in all). Craft and subassembly saves
+  ignored the result until now; the editor now reports the failure and does not launch an older `Auto-Saved Ship`. A failed autosave is tried again after `AUTOSAVE_SHORT_INTERVAL`.
+- A temporary file of a dead process is removed by the next write or save load in its folder. No list shows one (`.tmp`).
+- Backups: the port already made them as GamePersistence.cs:63-100 does (quicksave, autosave, missions; `Backup/<name> (yyyy_MM_dd_HH_mm_ss).sfs`). `SAVE_BACKUPS` of `settings.cfg`
+  did not reach the save model (it always kept 5): fixed. A backup that cannot be copied stops the save, as the exception of `File.Copy` does.
+- A save that is empty, holds zero bytes or is cut off is not loaded. `kspcore_game_load`, `_quickload`, `_resume_flight` and `_fly_vessel` fail with the reason and the name of the newest
+  intact backup (`Backup/<name> (...)`, else `quicksave`), which the same calls load. No C ABI addition, no new command.
+
+### Deviations from KSP
+
+- Temporary file and rename instead of writing in place (the reason above). A save that is a symbolic link keeps its link on Linux; a hard link to a save is not followed. The new file takes
+  the folder's access rights and a new creation time.
+- A damaged save is refused with a message; KSP parses what is there. A damaged file is not copied into `Backup/`, so it cannot push out an intact backup.
+
+### Cost (this PC, drive D:, `safe_save_kill --bench`, 40 saves 1 s apart, medians; other builds running)
+
+| Save | Bytes | Serialise (unchanged) | Write in place | Safe write (95 %, worst) | Backup copy, before / now |
+|---|---:|---:|---:|---:|---:|
+| Kerbal X in orbit | 134,947 | 0.52 ms | 0.49 ms | 4.85 ms (5.54, 5.84) | 0.72 / 5.07 ms |
+| physprofile | 1,270,353 | 3.96 ms | 1.04 ms | 6.15 ms (9.49, 17.41) | 1.59 / 6.65 ms |
+| Kerbal X x151 | 14,482,297 | 51.03 ms | 6.09 ms | 20.82 ms (28.18, 28.53) | 6.94 / 20.54 ms |
+
+- An autosave (backup and save) is about 9 ms longer for the Kerbal X, 10 ms for 1.3 MB and 28 ms for 14 MB, once in 5 minutes. The flush and the rename stay on the game thread: the
+  caller gets the result, and no thread has to be waited for before a read, the next save or the end of the process.
+- With 200 saves of 14 MB back to back (the disk's write queue full) the safe write took 22.6 ms in the median, 445 ms at 95 % and 1.1 s at worst. A game does not save like that, but
+  a disk that is busy with something else can stall one autosave. A worker thread for the autosave alone is the next step if that is seen.
+
+### Tests
+
+- `safe_save.kill`: a program saving 1.27 MB again and again, ended 250 times at random moments. 0 broken, 132 of the 250 ends fell into a write (a temporary file left). The same program
+  writing in place (`--in-place`, run by hand): 17 broken of 250. The POSIX writer, built alone in WSL, was ended 250 times: 0 broken.
+- `safe save: ...` (7 cases): each step made to fail once for a write and for a copy, retries, a read-only and a held file, non-ASCII names and a path over 300 characters, two saves and a
+  load at once, leftovers, every cut of a real save refused, the backup offered. `capi.host` damages the quicksave of a flight and loads it three ways.
+- A killed process is not a power cut: the operating system keeps what was written. That the flush and the rename reach the disk in this order is the documented behaviour of
+  NTFS and of `fsync`, and was not tested by cutting the power.
+
+### Gate (this branch on main `048b257e`, without #152)
+
+- Fresh `core/build` on Windows: 0 build errors. ctest 163 tests: 162 passed or skipped (3 skipped, they need the game folder), and `tools.wpfix20_unset_hooks` failed on the new
+  test seam `SafeWriteFault`; it is now listed in `unset_hooks_allowed.txt` as `test`, and the check was run again by itself. Unit tests in random order 11 and 27: 1,293 cases,
+  1,791,657 assertions, 0 failed. `pr_review.py` 0 failing checks.
+- State hashes unchanged: `capi.flight_slice_twin` `2c4ae66445a41c81`, `capi.kerbalx_orbit` `1bf3edcdaef15470`. No tolerance and no golden was changed.
+
+### Not done, not verified
+
+- Nothing under `ue5/` changed; the shell writes no save itself. Not run in Unreal (on hold).
+- A damaged craft, `settings.cfg` or `.loadmeta` is read as before; only saves are checked.

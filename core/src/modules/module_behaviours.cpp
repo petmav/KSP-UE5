@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <limits>
 
+#include "ksp/modules/lighting_modules.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/mono_float.hpp"
@@ -94,7 +95,7 @@ public:
 // ---- BaseConverter / drills / converters / harvesters / generators / scanners: WP-28 (modules/resource_processing.hpp) ----
 
 // ---- `if (curve == null) curve = new FloatCurve();` OnAwake bodies --------------------------------------------------------
-// ModuleColorChanger.cs:162 (four colour curves), ModuleEngines.cs:1609 / ModuleRCS.cs:378 (atmosphereCurve; the FX
+// ModuleEngines.cs:1609 / ModuleRCS.cs:378 (atmosphereCurve; the FX
 // subclasses call base.OnAwake), ModuleWheelSteering.cs:146, ModuleWheelMotor.cs:89. The curves are filled by the MODULE
 // node (BaseFieldList.Load skips null IConfigNode fields, so the empty instance must exist first).
 class EmptyCurvesModule : public PartModule {
@@ -244,7 +245,7 @@ void RegisterBuiltinModules() {
     Reg<ModuleAsteroid>({"ModuleAsteroid"});
     detail::RegisterMiscModules();  // WP-30: ModuleGPS, FlagSite, ModulePartFirework (misc_modules.cpp)
     Reg<PartStatsUpgradeModule>({"PartStatsUpgradeModule"});
-    RegCurves({"ModuleColorChanger"}, {"redCurve", "greenCurve", "blueCurve", "alphaCurve"});
+    detail::RegisterLightingModules();  // WP-48a: ModuleLight, ModuleColorChanger, ModuleStatusLight (lighting_modules.cpp)
     detail::RegisterWheelModules();  // WP-29b: ModuleWheelBase + ModuleWheels.* (their OnAwake creates the empty curves RegCurves did for WP-06)
 }
 }  // namespace detail

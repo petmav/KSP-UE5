@@ -2,6 +2,8 @@
 #include "ksp/dotnet/text.hpp"
 #include "ksp/util/ksp_util.hpp"
 
+#include "ksp/dotnet/safe_file.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -785,8 +787,10 @@ bool MoveFile(const std::string& filePath, const std::string& destinationPath, b
     const fs::path src = dotnet::PathFromUtf8(filePath), dst = dotnet::PathFromUtf8(destinationPath);
     std::error_code ec;
     std::string message;
-    if (overwrite && fs::is_regular_file(dst, ec)) fs::remove(dst, ec);
+    // WP-FIX-23: the C# deletes the destination, then moves; here one step replaces it, so there is no moment without either
+    const bool replace = overwrite && fs::is_regular_file(dst, ec);
     if (!fs::exists(src, ec)) message = "Could not find file '" + filePath + "'.";
+    else if (replace) dotnet::ReplaceFileSafe(filePath, destinationPath, &message);
     else if (fs::exists(dst, ec)) message = "Cannot create a file when that file already exists.";  // File.Move
     else {
         fs::rename(src, dst, ec);

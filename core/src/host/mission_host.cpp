@@ -1,5 +1,6 @@
 // WP-54e: the ported mission system (ksp/missions) in the hosted game, and the parts of the KSP scene objects it reaches.
 // What is wired and what stays a named gap: STATUS.md WP-54e.
+#include "ksp/dotnet/safe_file.hpp"
 #include "mission_host.hpp"
 
 #include <algorithm>
@@ -150,11 +151,12 @@ void MissionHost::Install() {
         const std::string saved = GamePersistence::SaveGame("persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE, HighLogic::LoadedScene());
         const std::string dir = KSPUtil::ApplicationRootPath() + "saves/" + HighLogic::SaveFolder() + "/";
         std::error_code ec;
-        fs::remove(dir + "lastcreatevesselspawn.missionsfs", ec);
-        if (!saved.empty())
-            fs::copy_file(dir + "persistent.sfs", dir + "lastcreatevesselspawn.missionsfs", fs::copy_options::overwrite_existing, ec);
-        else
+        if (!saved.empty()) {
+            dotnet::CopyFileSafe(dir + "persistent.sfs", dir + "lastcreatevesselspawn.missionsfs");  // one step: no delete first
+        } else {
+            fs::remove(dir + "lastcreatevesselspawn.missionsfs", ec);
             log::Info("[Mission]: Unable to save revert to vessel spawn for mission as autosave is not available.");
+        }
     };
     // FlightGlobals.PersistentVesselIds (Mission.CurrentVesselID, Mission.cs:2258). partVessel stays unset: a live part of this port
     // carries no persistentId, so PersistentLoadedPartIds has no answer.

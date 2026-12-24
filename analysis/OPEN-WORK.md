@@ -33,9 +33,9 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 13 | Cockpit view from inside (core half done) | WP-34 | `kspcore_interior.h`, no call in `ue5/` | M | Unreal; game (prop models) | WP-34a |
 | 14 | Science result window, recovery summary and building screens in Unreal (core done; partly in #135) | WP-46 | `kspcore_career.h` | M | Unreal | row 2 |
 | 15 | Ship, planet and crew information panels, crew portraits, temperature gauges, action group panel in flight, warp and date readouts | WP-43 | `KbApp*`, `KerbalPortraitGallery`, `TemperatureGaugeSystem`, `ActionGroupsApp`, `UITimeWarpController` | L | none for the data; Unreal | nothing |
-| 16 | Planning a transfer to another planet with the maneuver tool | WP-43 / 44 | `TransferTypeSimple`, `ManeuverTool` | M | none | nothing |
+| 16 | Planning a transfer to another planet with the maneuver tool | WP-43 / 44 | `TransferTypeSimple`, `ManeuverTool` | M | the numbers, the search and the maneuver node are in core behind `kspcore_transfer.h` (WP-07b) | the window in Unreal; the alarm of the window (alarm clock on hold) |
 | 17 | Map extras: right-click menus beyond focus and target, launch site and vessel labels, contract orbits, the resource overlay | WP-44 | `MapContextMenuOptions/*`, `SiteNode`, `VesselLabels`, `ContractOrbitRenderer`, `OverlayGenerator` | L | none for the data; Unreal | nothing |
-| 18 | Lights that switch on, windows and heat shields that change colour, docking status lights | WP-48 | `ModuleLight`, `ModuleColorChanger`, `ModuleStatusLight` (no C++ class) | M | none for the state; Unreal | nothing |
+| 18 | Lights that switch on, windows and heat shields that change colour, docking status lights | WP-48 | Core done by WP-48a (`kspcore_lamps.h`). Open: drawing the lamps and colours in `ue5/` | M | Unreal | nothing |
 | 19 | Reentry flames and vapour trails; ground dust under engines. No drawing code found for them | WP-48 | aero effects, `ModuleSurfaceFX` | M | Unreal; game | nothing |
 | 20 | Right light of day and night (the game's ambient and sunlight): unfinished, off by default, its test fails | WP-UE-11e | `KspSceneLight` (#135) | M | Unreal | nothing |
 | 21 | Other worlds look unfinished: water only on Kerbin (Eve and Laythe not ported), detailed ground only on Kerbin, only the KSC has buildings drawn (other launch sites are bare) | WP-UE-11 / 13 | `PQSMod_RemoveQuadMap`, `extract_game_assets.py` | M | game; Unreal | nothing |
@@ -81,11 +81,11 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
    Tests: byte round trip of `settings.cfg`; a rebound key drives the flight through `capi`; defaults against a reference from the C#.
 5. **Docking targets and exhaust damage** (S). Fill the docking node's target hooks, host the same-vessel joint, and port the engines'
    exhaust ray damage. Tests: target and relative values against geometry; a part held in a plume heats and explodes at the C# rate.
-6. **Lights and colour changers, core half** (M). Port `ModuleLight`, `ModuleColorChanger` and `ModuleStatusLight`, their actions and
+6. **Lights and colour changers, core half** (M). DONE by WP-48a (STATUS "WP-48a"). Port `ModuleLight`, `ModuleColorChanger` and `ModuleStatusLight`, their actions and
    electricity use, and publish state per part. Tests: a Python reference over every stock MODULE node, 0 ULP on curve values.
 7. **Flight information panels, core half** (M). View models for the vessel, planet and crew information, temperature gauges, action group
    panel and warp / date readouts. Tests: each number against an independent computation from snapshot data over a scripted flight.
-8. **Transfer planner** (M). The numbers of `TransferTypeSimple` and the maneuver tool: departure time, angle and burn for a chosen body.
+8. **Transfer planner** (M). The numbers of `TransferTypeSimple` and the maneuver tool: departure time, angle and burn for a chosen body. Core done (WP-07b, `kspcore_transfer.h`); the Unreal window is open.
    Tests: against a Python reference from the C#; a warp to the window followed by the burn produces an encounter in core.
 9. **Asteroids, comets and contracts outside flight** (M). Host `ScenarioDiscoverableObjects` in flight, space center and tracking station and
    run contracts in the tracking station. Tests: seeded spawn and expiry against a reference; a recovery there completes its contract.

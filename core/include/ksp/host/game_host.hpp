@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "kspcore/kspcore_lamps.h"
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_career.h"
 #include "kspcore/kspcore_editor.h"
@@ -39,6 +40,7 @@ class MissionRecoveryDialog;
 namespace ksp::host {
 
 class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
+class TransferHost;         // src/host/transfer_host.hpp (WP-07b)
 
 class MissionHost;
 class EvaHost;
@@ -156,7 +158,10 @@ public:
     bool Frame(double dtReal);
     const kspcore_snapshot_view& Snapshot();
     TrackingStationHost* Tracking();  // WP-44c: null outside the tracking station
+    TransferHost* Transfer();         // WP-07b: null outside a flight
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
+    size_t Lamps(const kspcore_lamp** out);                          // WP-48a (kspcore_lamps.h)
+    size_t MaterialColors(const kspcore_material_color** out);
     const kspcore_ocean_view& Ocean();                    // of that snapshot (kspcore_ocean, WP-UE-11c)
     const kspcore_scatter_view& Scatter();                // of that snapshot (kspcore_scatter, WP-UE-11d)
     const kspcore_fx_view& Fx();                          // of that snapshot (kspcore_fx.h, WP-UE-16b)

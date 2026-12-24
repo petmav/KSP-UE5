@@ -674,7 +674,9 @@ int EditorHost::Save(bool overwrite) {
     e.undoIndexAtLastSave = e.UndoLevel();
     e.vesselNameAtLastSave = ship.shipName;
     // SaveShipToPath returns the directory (ShipConstruction.cs:139); the shell gets the file
-    s.savedPath = ShipConstruction::SaveShipToPath(e.shipNameField, EditorDriver::DefaultCraftSavePath) + "/" + KSPUtil::SanitizeString(e.shipNameField, '_', true) + ".craft";
+    const std::string folder = ShipConstruction::SaveShipToPath(e.shipNameField, EditorDriver::DefaultCraftSavePath);
+    if (folder.empty()) throw std::runtime_error("the craft was not saved (see the log)");
+    s.savedPath = folder + "/" + KSPUtil::SanitizeString(e.shipNameField, '_', true) + ".craft";
     return kRunning;
 }
 
@@ -703,6 +705,7 @@ int EditorHost::Launch(const std::string& site) {  // EditorLogic.launchVessel (
                                      "EditorLogic_launchSequence");
     try {
         s.savedCraftPath = ShipConstruction::SaveShip(*e.ship, KSPUtil::SanitizeString(Localizer::Format("#autoLOC_123938"), '_', true));  // autoShipName
+        if (s.savedCraftPath.empty()) throw std::runtime_error("the craft was not saved (see the log)");  // no launch of an older file
         if (ShipConstruction::ShipManifest != nullptr) {
             s.SetManifest(ShipConstruction::ShipManifest->UpdateCrewForVessel(*ShipConstruction::ShipConfig,
                                                                              [&s](PartCrewManifest& m) { return s.PartAttached(m.PartID()); }));

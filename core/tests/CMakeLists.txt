@@ -19,6 +19,7 @@ add_executable(kspcore_tests
     test_wp51b.cpp
     test_wp03_reference.cpp
     test_patched_conics.cpp
+    test_transfer.cpp
     test_timewarp.cpp
     test_terrain.cpp
     test_pqs_quadtree.cpp
@@ -45,6 +46,7 @@ add_executable(kspcore_tests
     test_staging.cpp
     test_docking.cpp
     test_thermal.cpp
+    test_lighting.cpp
     test_structural_modules.cpp
     test_misc_modules.cpp
     test_deltav.cpp
@@ -148,6 +150,7 @@ add_executable(kspcore_tests
     test_wheel_damage.cpp
     ${PROJECT_SOURCE_DIR}/tools/golden_runner/sha256.cpp
     test_save.cpp
+    test_safe_save.cpp
     test_hygiene.cpp
 )
 target_link_libraries(kspcore_tests PRIVATE kspcore)
@@ -667,6 +670,15 @@ add_test(NAME capi.warp_to
          COMMAND capi_warp_to ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_warp_to_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
 set_tests_properties(capi.warp_to PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-07b: the maneuver tool through the C ABI: target list, sliced search, cancel, Create, warp to the departure
+add_executable(capi_transfer capi/capi_transfer.c)
+target_include_directories(capi_transfer PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_transfer PRIVATE kspcore)
+set(_transfer_work ${CMAKE_CURRENT_BINARY_DIR}/capi_transfer_work)
+add_test(NAME capi.transfer
+         COMMAND capi_transfer ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_transfer_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.transfer PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04d: the flight screen data: delta-v follows a burn, part window changes, vessel types, debris orbits
 add_executable(capi_flight_data capi/capi_flight_data.c)
 target_include_directories(capi_flight_data PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -741,6 +753,14 @@ set_tests_properties(aircraft PROPERTIES LABELS unit TIMEOUT 1800 FIXTURES_SETUP
 add_test(NAME aircraft.reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp21b/lift_reference.py
          --states ${CMAKE_CURRENT_BINARY_DIR}/aircraft_states.json)
 set_tests_properties(aircraft.reference PROPERTIES LABELS unit TIMEOUT 300 FIXTURES_REQUIRED aircraft_states)
+# WP-07b: the maneuver tool's numbers against an independent reference written from the C# (tools/wp07b/transfer_reference.py)
+add_test(NAME transfer COMMAND kspcore_tests "-tc=WP-07b*")
+set_tests_properties(transfer PROPERTIES LABELS unit TIMEOUT 900 FIXTURES_SETUP transfer_dump
+                     ENVIRONMENT "KSPCORE_TRANSFER_DUMP=${CMAKE_CURRENT_BINARY_DIR}/transfer_dump.json")
+add_test(NAME transfer.reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp07b/transfer_reference.py
+         --bodies ${KSP_HARNESS_DIR}/golden/serialized/celestial_bodies.serialized.json
+         --dump ${CMAKE_CURRENT_BINARY_DIR}/transfer_dump.json)
+set_tests_properties(transfer.reference PROPERTIES LABELS unit TIMEOUT 900 FIXTURES_REQUIRED transfer_dump)
 # wpfix9: harness/compare/compare.py fails on candidate rows the golden lacks unless the table is in its ALLOWED_EXTRA_ROWS allow-list
 # with exactly that count (synthetic files: a bogus extra row must fail, the listed counts must pass).
 add_test(NAME compare.extra_rows COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/ci/test_compare_extra_rows.py)
@@ -1234,6 +1254,25 @@ set_tests_properties(capi.tylo_creep_reference PROPERTIES LABELS capi TIMEOUT 60
 
 # WP-28c: every stock PartModule with a FixedUpdate / Update of its own is called by the hosted flight, or listed with the reason why not
 add_test(NAME tools.wp28c_module_ticks COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp28c/module_ticks.py)
+# WP-48a: the committed table of the stock lighting modules (test_lighting.cpp) is what the cfgs give
+add_test(NAME tools.wp48a_tables COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp48a/tables_reference.py --check)
+# WP-48a: lights, colour changers and status lamps in the hosted game: scripted flights (written by the reference script, with synthetic part
+# models) through the C ABI and kspcore_lamps.h, judged by tools/wp48a/lights_reference.py
+add_executable(capi_lights capi/capi_lights.c capi/processing_probe.cpp)
+target_include_directories(capi_lights PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_lights PRIVATE kspcore)
+set(_lights_work ${CMAKE_CURRENT_BINARY_DIR}/capi_lights_work)
+file(MAKE_DIRECTORY ${_lights_work})
+set(_lights_reference ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp48a/lights_reference.py)
+add_test(NAME capi.lights_cases COMMAND ${_lights_reference} --cases ${_lights_work})
+set_tests_properties(capi.lights_cases PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP lights_cases)
+add_test(NAME capi.lights
+         COMMAND capi_lights ${KSP_GAMEDATA_ROOT} ${_lights_work}/data ${_lights_work} ${_lights_work}/ksp/saves ${_lights_work}
+                 ${_lights_work}/cases.txt ${_lights_work}/dump.tsv)
+set_tests_properties(capi.lights PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED lights_cases FIXTURES_SETUP lights_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.lights_reference COMMAND ${_lights_reference} --judge ${_lights_work}/dump.tsv)
+set_tests_properties(capi.lights_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "lights_cases;lights_dump")
 # WP-28c: generators, alternators, converters, drills, radiators, ablators and the science lab in the hosted flight: scripted flights of small
 # craft (written by the reference script) through the C ABI, every step recomputed by tools/wp28c/processing_flight_reference.py
 add_executable(capi_processing capi/capi_processing.c capi/processing_probe.cpp)
@@ -1311,6 +1350,14 @@ add_test(NAME capi.commnet_real
                  --reduced ${CMAKE_CURRENT_SOURCE_DIR}/data "--craft=${KSP_HARNESS_DIR}/inputs/Ships/VAB/Ion-Powered Space Probe.craft"
                  --extraction-root ${KSP_EXTRACTION_ROOT})
 set_tests_properties(capi.commnet_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
+
+# WP-FIX-23: a program that saves again and again is ended at random moments, 250 times: the save is always whole. See safe_save_kill.cpp.
+add_executable(safe_save_kill safe_save_kill.cpp)
+target_link_libraries(safe_save_kill PRIVATE kspcore)
+ksp_set_build_flags(safe_save_kill)
+add_test(NAME safe_save.kill
+         COMMAND safe_save_kill ${PROJECT_SOURCE_DIR}/testdata/saves/physprofile/persistent.sfs ${CMAKE_CURRENT_BINARY_DIR}/safe_save_kill_work 250)
+set_tests_properties(safe_save.kill PROPERTIES TIMEOUT 600)
 
 # WP-FIX-22: the craft lists and every preset ship of KSP through the C ABI; tools/wpfix22/craft_list_reference.py (own .cfg parser, nothing of
 # kspcore) names the ships and checks what the program saw. Data: harness/inputs/Ships and the GameData mirror.

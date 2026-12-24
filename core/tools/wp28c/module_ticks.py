@@ -56,6 +56,9 @@ ENTRIES = {
     "ModuleAblator.FixedUpdate": (CALLED, PROCESSING, r"static_cast<ModuleAblator&>\(m\)\.FixedUpdate\(\)"),
     "ModuleAblator.Update": (CALLED, PROCESSING, r"static_cast<ModuleAblator&>\(m\)\.Update\(\)"),
     "ModuleActiveRadiator.FixedUpdate": (CALLED, PROCESSING, r"static_cast<ModuleActiveRadiator&>\(m\)\.FixedUpdate\(\)"),
+    "ModuleLight.FixedUpdate": (CALLED, PROCESSING, r"static_cast<ModuleLight&>\(m\)\.FixedUpdate\(\)"),  # WP-48a
+    "ModuleColorChanger.FixedUpdate": (CALLED, PROCESSING, r"static_cast<ModuleColorChanger&>\(m\)\.FixedUpdate\(\)"),
+    "ModuleColorChanger.Update": (CALLED, PROCESSING, r"static_cast<ModuleColorChanger&>\(m\)\.Update\(\)"),
     "ModuleCoreHeat.FixedUpdate": (CALLED, PROCESSING, r"static_cast<ModuleCoreHeat&>\(m\)\.FixedUpdate\(\)"),
     "ModuleConductionMultiplier.FixedUpdate": (CALLED, PROCESSING, r"static_cast<ModuleConductionMultiplier&>\(m\)\.FixedUpdate\(\)"),
     "ModuleEnviroSensor.FixedUpdate": (CALLED, PROCESSING, r"static_cast<ModuleEnviroSensor&>\(m\)\.FixedUpdate\(\)"),
@@ -125,9 +128,6 @@ ENTRIES = {
     "ModuleStructuralNode.LateUpdate": (EDITOR, "CheckDisplay"),
     "ModuleSeeThroughObject.LateUpdate": (EDITOR, "fades the shroud under the mouse"),
     # ---- gaps: what a player misses
-    "ModuleLight.FixedUpdate": (UNPORTED, "lights neither shine nor use electric charge (resourceAmount 0.005 to 0.04 a second in the cfg files)"),
-    "ModuleColorChanger.FixedUpdate": (UNPORTED, "visual: the glow of lit windows and solar cells, the char of a heat shield"),
-    "ModuleColorChanger.Update": (UNPORTED, "visual, as its FixedUpdate"),
     "ModuleSurfaceFX.Update": (UNPORTED, "visual: the dust an engine raises from the ground"),
     "ModuleJettison.Update": (UNPORTED, "visual: the shroud's own heat glow"),
     "ModuleCargoPart.OnUpdate": (GAP, "ported, not called: it only draws the outline of a part in the EVA construction mode, and nearly every part has the module"),
