@@ -25,6 +25,7 @@
 #include "eva_host.hpp"
 #include "mission_host.hpp"
 #include "career_host.hpp"
+#include "ksp/host/commnet_host.hpp"  // WP-39c
 #include "science_dialog.hpp"
 #include "interior_host.hpp"
 #include "inventory_host.hpp"
@@ -455,6 +456,8 @@ std::u16string Utf8ToUtf16(const char* s) {
 struct GameHost::Impl : MissionHostScene {
     // WP-54e: the mission system and what it asks of the scene (mission_host.cpp)
     std::unique_ptr<MissionHost> missions;
+    CommNetHost commnet;  // WP-39c (ksp/host/commnet_host.hpp): the communication network of the scene
+    void CommNetFrame(double dt);
     CareerHost career;  // WP-46b (career_host.hpp): the ScenarioModules of the flight, space center and editor scenes
     std::unique_ptr<TrackingStationHost> tracking;  // WP-44c
     std::unique_ptr<SpaceCenterHost> spaceCenter;  // WP-46a (space_center_host.hpp)
@@ -465,6 +468,7 @@ struct GameHost::Impl : MissionHostScene {
     std::optional<Contracts::Lite::SpawnTransformPose> MissionSpawnPose(const std::string& spawnPointName) override;
     void MissionColliderBounds(Part& part) override;
     void MissionSetActiveVessel(Vessel& vessel) override;
+    bool MissionCommNetAvailable() override { return commnet.HasStations(); }
     void MissionLeaveScene() override;
     void MissionInLaunchWorld(const std::function<void()>& fn) override;
 
@@ -1949,6 +1953,7 @@ void GameHost::Impl::MissionInLaunchWorld(const std::function<void()>& fn) {
 
 MissionHost& GameHost::Missions() { return *impl_->missions; }
 SpaceCenterHost& GameHost::SpaceCenter() { return *impl_->spaceCenter; }
+CommNetHost& GameHost::CommNet() { return impl_->commnet; }
 CareerHost& GameHost::Career() { return impl_->career; }
 const KSP::UI::Screens::MissionRecoveryDialog* GameHost::RecoveryDialog() const { return impl_->recovery.get(); }
 
@@ -2167,12 +2172,21 @@ void GameHost::Impl::UpdateCareerDialogs() {
             }
 }
 
+// WP-39c: CommNetScenario's scenes (flight, tracking station, space center)
+void GameHost::Impl::CommNetFrame(double dt) {
+    const GameScenes s = static_cast<GameScenes>(scene);
+    const bool has = HighLogic::CurrentGame() != nullptr &&
+                     (s == GameScenes::FLIGHT || s == GameScenes::TRACKSTATION || s == GameScenes::SPACECENTER);
+    commnet.Frame(sys->Bodies(), has, dt);
+}
+
 void GameHost::Impl::EndScene() {
     sceneRunning = false;
     if (autoSave) scheduler.StopCoroutine(autoSave);
     autoSave.reset();
     recovery.reset();
     if (missions) missions->OnSceneEnd();
+    commnet.SceneEnd();  // WP-39c: while the scene's vessels and scenario modules exist
     if (spaceCenter) spaceCenter->End();
     career.End();  // WP-46b: while the scene's vessels still exist
     loop->RemoveScript("KspHost.Inventory");  // WP-33b
@@ -2192,12 +2206,37 @@ void GameHost::Impl::EndScene() {
     KerbalInventory::ForgetUnreferenced();
 }
 
+// WP-39c: a command of the flight controls is refused when the vessel's control level has locked what its key needs
+// (FlightInputHandler.cs). The commands are the shell's keys and buttons; with CommNet off nothing is locked, so nothing changes.
+static bool CommNetAllows(const CommNetHost& net, const kspcore_command& c) {
+    const auto free = [&net](ControlTypes t) { return net.Allows(t); };
+    switch (c.kind) {
+        case KSPCORE_CMD_STAGE: return free(ControlTypes::STAGING);
+        case KSPCORE_CMD_THROTTLE: return free(c.d0 <= 0.0 || c.d0 >= 1.0 ? ControlTypes::THROTTLE_CUT_MAX : ControlTypes::THROTTLE);
+        case KSPCORE_CMD_SAS_ENABLE:
+        case KSPCORE_CMD_SAS_MODE: return free(ControlTypes::SAS);
+        case KSPCORE_CMD_ACTION_GROUP:
+            switch (static_cast<KSPActionGroup>(c.i0)) {
+                case KSPActionGroup::Stage: return free(ControlTypes::STAGING);
+                case KSPActionGroup::Gear: return free(ControlTypes::GROUP_GEARS);
+                case KSPActionGroup::Light: return free(ControlTypes::GROUP_LIGHTS);
+                case KSPActionGroup::RCS: return free(ControlTypes::RCS);
+                case KSPActionGroup::SAS: return free(ControlTypes::SAS);
+                case KSPActionGroup::Brakes: return free(ControlTypes::GROUP_BRAKES);
+                case KSPActionGroup::Abort: return free(ControlTypes::GROUP_ABORT);
+                default: return free(ControlTypes::CUSTOM_ACTION_GROUPS);
+            }
+        default: return true;
+    }
+}
+
 void GameHost::Impl::ApplyCommands() {
     while (!commands.empty()) {
         const kspcore_command c = commands.front();
         commands.pop_front();
         if (tracking && tracking->Command(c)) continue;  // WP-44c
         Vessel* av = FlightGlobals::ActiveVessel;
+        if (!CommNetAllows(commnet, c)) continue;  // WP-39c
         switch (c.kind) {
             case KSPCORE_CMD_STAGE:
                 if (flight && flight->stageManager) StageManager::ActivateNextStage();
@@ -2801,10 +2840,9 @@ bool GameHost::NewGame(int mode, const std::string& saveName) {
         std::string folder;
         // GamePersistence.CreateNewGame (GamePersistence.cs:304): saves/<name>/{Ships/VAB,Ships/SPH}, persistent.sfs
         std::shared_ptr<GameParameters> params = GameParameters::GetDefaultParameters(m, GameParameters::Preset::Normal);
-        // host choice (not KSP's default): CommNet off. A probe core's control level comes from its CommNet connection when CommNet is on
-        // (Vessel.GetControlLevel, Vessel.cs:1384), and the network (KSC ground station, link graph) is not part of this package's host:
-        // the slice flies with the probe's own control. STATUS.md WP-UE-02 "Not done".
-        params->Difficulty.EnableCommNet = false;
+        // WP-39c: the preset's CommNet setting (on) needs the ground stations, which are game data the shell loads
+        // (kspcore_commnet_set_stations). Without them a new game has CommNet off: a probe could reach nothing.
+        if (!impl_->commnet.HasStations()) params->Difficulty.EnableCommNet = false;
         const SceneOfCall mainMenu(GameScenes::MAINMENU);  // MainMenu.cs:461
         std::unique_ptr<Game> game = GamePersistence::CreateNewGame(
             saveName, m, params, "Squad/Flags/default", GameScenes::SPACECENTER,
@@ -3171,6 +3209,7 @@ bool GameHost::Frame(double dtReal) {
             if (Game* g = HighLogic::CurrentGame(); g != nullptr && g->CrewRoster && HighLogic::LoadedSceneHasPlanetarium() && !im.planetarium.pause)
                 g->CrewRoster->PCMUpdate(im.planetarium.time);
             im.debug->Frame();  // WP-58a
+            im.CommNetFrame(Time::timeScale == 0.0f ? 0.0 : dtReal * static_cast<double>(Time::timeScale));  // WP-39c
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
             im.UpdateCareerDialogs();
