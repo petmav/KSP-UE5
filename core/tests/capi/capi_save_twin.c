@@ -74,6 +74,8 @@ static void add(uint64_t* h, const void* p, size_t n) {
 #define ADD(h, field) add(h, &(field), sizeof(field))
 #define FNV 14695981039346656037ull
 
+static FILE* twin_dump;
+#define PIECE(name) do { if (twin_dump) fprintf(twin_dump, " %s %016llx", name, (unsigned long long)h); h = FNV; } while (0)
 static uint64_t world_hash(kspcore_sim* sim, const kspcore_snapshot_view* s) {
     const kspcore_flight_view* fl = kspcore_view_flight(sim);
     const kspcore_staging_view* st = kspcore_view_staging(sim);
@@ -89,28 +91,34 @@ static uint64_t world_hash(kspcore_sim* sim, const kspcore_snapshot_view* s) {
     ADD(&h, s->frame.active_vessel_id);
     ADD(&h, s->sun.direction);
     ADD(&h, s->sun.planetarium_rotation);
+    PIECE("frame");
     ADD(&h, s->camera.mode);
     ADD(&h, s->camera.position);
     ADD(&h, s->camera.rotation);
     ADD(&h, s->camera.map_position);
     ADD(&h, s->camera.map_rotation);
+    PIECE("camera");
     for (i = 0; i < s->body_count; ++i) {
         ADD(&h, s->bodies[i].id);
         ADD(&h, s->bodies[i].position);
         ADD(&h, s->bodies[i].rotation);
     }
+    PIECE("bodies");
     for (i = 0; i < s->node_count; ++i) {
         ADD(&h, s->nodes[i].part_id);
         ADD(&h, s->nodes[i].node);
         ADD(&h, s->nodes[i].local_position);
         ADD(&h, s->nodes[i].local_rotation);
     }
+    PIECE("nodes");
+    if (twin_dump && fl) fprintf(twin_dump, " thr %a g %a sas %d %d", (double)fl->throttle, (double)fl->g_force, (int)fl->sas_enabled, (int)fl->sas_mode);
     if (fl && fl->valid) {
         ADD(&h, fl->throttle);
         ADD(&h, fl->g_force);
         ADD(&h, fl->sas_enabled);
         ADD(&h, fl->sas_mode);
     }
+    PIECE("flight");
     if (st && st->valid) {
         ADD(&h, st->current_stage);
         ADD(&h, st->total_dv_actual);
@@ -120,8 +128,10 @@ static uint64_t world_hash(kspcore_sim* sim, const kspcore_snapshot_view* s) {
             ADD(&h, st->stages[i].end_mass);
         }
     }
+    PIECE("staging");
     n = kspcore_view_resources(sim, &rows);
     for (i = 0; i < n; ++i) {
+        if (twin_dump) fprintf(twin_dump, " r%d %a %a", (int)rows[i].resource_id, (double)rows[i].amount, (double)rows[i].rate);
         ADD(&h, rows[i].resource_id);
         ADD(&h, rows[i].amount);
         ADD(&h, rows[i].rate);
@@ -187,6 +197,8 @@ static void differ(int leg, int frame, const char* what, int id) {
 
 /* plain: writes the frame. The others: reads the plain run's frame and compares */
 static void record(kspcore_sim* sim, int leg, int frame) {
+    if (leg == 1 && getenv("TWIN_DUMP") && !twin_dump) twin_dump = fopen(getenv("TWIN_DUMP"), "wb");
+    if (twin_dump) fprintf(twin_dump, "\n%d", frame);
     const kspcore_snapshot_view* s = kspcore_snapshot(sim);
     static vessel_rec own[512], ref[512];
     frame_rec f, r;
@@ -201,7 +213,7 @@ static void record(kspcore_sim* sim, int leg, int frame) {
         own[i].flags = s->vessels[i].flags;
         own[i].situation = s->vessels[i].situation;
         own[i].type = s->vessels[i].vessel_type;
-        own[i].hash = vessel_hash(s, &s->vessels[i]);
+        own[i].hash = vessel_hash(s, &s->vessels[i]); if (twin_dump) fprintf(twin_dump, " v%d %016llx", (int)own[i].id, (unsigned long long)own[i].hash);
     }
     if (mode == MODE_PLAIN) {
         f.events = event_hash(s);
@@ -537,7 +549,7 @@ int main(int argc, char** argv) {
     CHECK(kspcore_game_init(&cfg) == 1);
     CHECK(kspcore_game_load_database(NULL, NULL) == 1);
     kspcore_set_log_callback(on_log, NULL);
-    ascent(argv[5]);
+    if (!getenv("TWIN_LEG1")) ascent(argv[5]);
     runway(argv[5]);
     if (mode != MODE_PLAIN) {
         CHECK(reported == 0);
