@@ -477,6 +477,31 @@ int main(int argc, char** argv) {
     CHECK(kspcore_view_maneuvers(sim, &nodes) == 0);
     CHECK(kspcore_view_navball(sim)->maneuver_active == 0);
 
+    /* WP-FIX-23: a save of zero bytes, as a power cut leaves it, is refused by name and the flight stays */
+    {
+        char path[1024];
+        static const char zeros[4096];
+        FILE* f;
+        CHECK(kspcore_game_save(sim, "host_gate", "cut") == 1);
+        CHECK(kspcore_game_quicksave(sim) == 0 || kspcore_game_has_quicksave(sim) == 1);
+        snprintf(path, sizeof path, "%s/host_gate/quicksave.sfs", cfg.saves_dir);
+        f = fopen(path, "wb");
+        CHECK(f != NULL);
+        if (f != NULL) {
+            fwrite(zeros, 1, sizeof zeros, f);
+            fclose(f);
+        }
+        CHECK(kspcore_game_quickload(sim) == 0);
+        printf("quickload of zeros: %s\n", kspcore_last_error());
+        CHECK(strstr(kspcore_last_error(), "host_gate/quicksave.sfs holds zero bytes") != NULL);
+        CHECK(kspcore_game_load(sim, "host_gate", "quicksave") == 0);
+        CHECK(strstr(kspcore_last_error(), "holds zero bytes") != NULL);
+        CHECK(kspcore_game_resume_flight(sim, "host_gate", "quicksave") == 0);
+        CHECK(strstr(kspcore_last_error(), "holds zero bytes") != NULL);
+        frames(sim, 2);
+        CHECK(kspcore_view_flight(sim) != NULL);
+    }
+
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     printf("capi.host: %d failures\n", failures);
