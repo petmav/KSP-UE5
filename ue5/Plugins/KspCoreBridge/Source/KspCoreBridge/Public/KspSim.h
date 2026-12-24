@@ -502,6 +502,7 @@ private:
 	friend struct FKspEditor;
 	friend struct FKspDebug;
 	friend struct FKspAudio;
+	friend struct FKspEva;
 
 	void RefreshViews();
 

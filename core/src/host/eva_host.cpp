@@ -37,6 +37,7 @@
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/deployables.hpp"
 #include "ksp/modules/module_procedural_fairing.hpp"
+#include "ksp/modules/parachutes.hpp"
 #include "ksp/modules/science_modules.hpp"
 #include "ksp/parts/available_part.hpp"
 #include "ksp/physics/collision_enhancer.hpp"
@@ -1503,6 +1504,12 @@ bool EvaHost::Board(uint32_t vesselId, std::string& reason) {
     return inside;
 }
 
+bool EvaHost::DeclineBoard(uint32_t vesselId) {
+    Kerbal* k = OfVessel(vesselId);
+    if (k == nullptr) throw std::invalid_argument("vessel " + std::to_string(vesselId) + " is no kerbal outside");
+    return static_cast<bool>(std::exchange(k->proceed, nullptr));
+}
+
 bool EvaHost::State(uint32_t vesselId, kspcore_eva_state& out) {
     Kerbal* k = OfVessel(vesselId);
     if (k == nullptr) return false;
@@ -1555,6 +1562,53 @@ bool EvaHost::State(uint32_t vesselId, kspcore_eva_state& out) {
         out.jetpack_angular[i] = (&angular.x)[i];
     }
     return true;
+}
+
+// What of it is Unity's in KSP: the active objects of KerbalEVA.UpdatePackModels, the materials of SetNewTextures / SetDefaultTextures
+// (KerbalEVA.cs:1672, :1702), the parachute's Animation (ModuleParachute.cs:767)
+bool EvaHost::Look(uint32_t vesselId, kspcore_eva_look& out) {
+    Kerbal* k = OfVessel(vesselId);
+    if (k == nullptr) return false;
+    const KerbalEVA& e = *k->eva;
+    static constexpr std::pair<const char*, uint32_t> kPacks[] = {
+        {"Jetpack", KSPCORE_EVA_PACK_JETPACK},         {"Backpack", KSPCORE_EVA_PACK_BACKPACK},          {"BackpackSt", KSPCORE_EVA_PACK_BACKPACK_ALONE},
+        {"Storage", KSPCORE_EVA_PACK_STORAGE},         {"StorageSlim", KSPCORE_EVA_PACK_STORAGE_SLIM},   {"ChuteJetpack", KSPCORE_EVA_PACK_CHUTE_JETPACK},
+        {"ChuteSt", KSPCORE_EVA_PACK_CHUTE_ALONE},     {"ChuteContainer", KSPCORE_EVA_PACK_CHUTE_CONTAINER}};
+    for (const auto& [name, bit] : kPacks) {
+        const auto it = e.packModelActive.find(name);
+        if (it != e.packModelActive.end() && it->second) out.packs |= bit;
+    }
+    for (std::string& s : lookText_) s.clear();
+    if (!k->part->protoModuleCrew.empty()) {
+        const ProtoCrewMember& crew = *k->part->protoModuleCrew[0];
+        lookText_[0] = crew.ComboId.value_or("");
+        lookText_[1] = crew.SuitTexturePath.value_or("");
+        lookText_[2] = crew.NormalTexturePath.value_or("");
+    }
+    lookText_[3] = k->part->fields.flagURL.value_or(std::string());
+    out.suit_combo = lookText_[0].c_str();
+    out.suit_texture = lookText_[1].c_str();
+    out.normal_texture = lookText_[2].c_str();
+    out.flag_url = lookText_[3].c_str();
+    out.chute_state = -1;
+    if (ModuleEvaChute* chute = e.evaChute) {
+        out.chute_state = static_cast<int32_t>(chute->deploymentState);
+        out.chute_semi_speed = chute->Get<float>("semiDeploymentSpeed");
+        out.chute_full_speed = chute->Get<float>("deploymentSpeed");
+        out.chute_semi_pitch = chute->Get<float>("semiDeployedChuteForwardPitch");
+    }
+    return true;
+}
+
+size_t EvaHost::JetGroups(uint32_t vesselId, kspcore_eva_jets* out, size_t capacity) {
+    Kerbal* k = OfVessel(vesselId);
+    if (k == nullptr) return 0;
+    size_t n = 0;
+    for (const auto& [name, group] : k->engine->fxGroups) {
+        if (n < capacity) out[n] = {name.c_str(), group.first ? 1 : 0, group.second};  // the names live as long as the kerbal
+        ++n;
+    }
+    return n;
 }
 
 size_t EvaHost::Crew(uint32_t partFlightId, kspcore_eva_crew_member* out, size_t capacity) {

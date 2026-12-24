@@ -1142,6 +1142,16 @@ add_test(NAME capi.editor_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_S
 set_tests_properties(capi.editor_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED editor_dump)
 # WP-49b: the clip map reader of ue5/Tools/extract_audio_map.py on synthetic type trees
 add_test(NAME tools.ue5_audio_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/../ue5/Tools/test_extract_audio_map.py)
+# WP-UE-32: the kerbals' extraction on synthetic type trees; Unreal's animation code, which is plain C++, against poses computed from the same
+# made-up kerbals by ue5/Tools/eva_pose_reference.py. With the game's kerbals: eva_pose_check ue5/GameAssets/eva
+add_test(NAME tools.ue5_eva_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/../ue5/Tools/test_extract_eva_models.py)
+add_executable(eva_pose_check ue5/eva_pose_check.cpp ${PROJECT_SOURCE_DIR}/../ue5/Source/KspShell/KspEvaPose.cpp)
+target_include_directories(eva_pose_check PRIVATE ${PROJECT_SOURCE_DIR}/../ue5/Source/KspShell)
+target_include_directories(eva_pose_check SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
+add_test(NAME ue5.eva_pose_data COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/../ue5/Tools/eva_pose_reference.py --synthetic ${CMAKE_CURRENT_BINARY_DIR}/ue5_eva_pose)
+set_tests_properties(ue5.eva_pose_data PROPERTIES FIXTURES_SETUP ue5_eva_pose)
+add_test(NAME ue5.eva_pose COMMAND eva_pose_check ${CMAKE_CURRENT_BINARY_DIR}/ue5_eva_pose/eva)
+set_tests_properties(ue5.eva_pose PROPERTIES FIXTURES_REQUIRED ue5_eva_pose)
 # WP-49b: the sound components against tools/wp49b/audio_reference.py (written from the C#) over one script; synthetic map
 add_executable(audio_trace audio/audio_trace.cpp)
 target_link_libraries(audio_trace PRIVATE kspcore)

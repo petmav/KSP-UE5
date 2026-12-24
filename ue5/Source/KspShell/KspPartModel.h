@@ -5,6 +5,8 @@
 #include "KspPartAssets.h"
 #include "KspSim.h"
 
+class UPrimitiveComponent;
+
 /**
  * The component tree of one presented part and the model state applied to it (WP-UE-10, second half). The shell computes no model state
  * of its own: what is visible and where a node sits comes from core's node list (FKspSim::Nodes), everything else is the template.
@@ -32,6 +34,8 @@ namespace KspPartModel
 	 * falloff: the part masters' layout). Writes only when something changed.
 	 */
 	KSPSHELL_API void SetColours(FKspPartInstance& Instance, const FLinearColor& TemperatureColor, const FLinearColor& RimColor, float RimFalloff);
+	/** The same for one mesh, always written. */
+	KSPSHELL_API void SetColours(UPrimitiveComponent& Mesh, const FLinearColor& TemperatureColor, const FLinearColor& RimColor, float RimFalloff);
 
 	/**
 	 * Sets a component's relative transform exactly. SetRelativeTransform drops moves below 1e-4 cm / degree and keeps a rotator, which

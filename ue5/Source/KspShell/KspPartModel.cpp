@@ -154,11 +154,16 @@ void KspPartModel::SetColours(FKspPartInstance& Instance, const FLinearColor& Te
 	{
 		if (UPrimitiveComponent* Mesh = Cast<UPrimitiveComponent>(Node.Get()))
 		{
-			Mesh->SetCustomPrimitiveDataVector4(0, FVector4(TemperatureColor.R, TemperatureColor.G, TemperatureColor.B, TemperatureColor.A));
-			Mesh->SetCustomPrimitiveDataVector4(4, FVector4(RimColor.R, RimColor.G, RimColor.B, RimColor.A));
-			Mesh->SetCustomPrimitiveDataFloat(8, RimFalloff);
+			SetColours(*Mesh, TemperatureColor, RimColor, RimFalloff);
 		}
 	}
+}
+
+void KspPartModel::SetColours(UPrimitiveComponent& Mesh, const FLinearColor& TemperatureColor, const FLinearColor& RimColor, float RimFalloff)
+{
+	Mesh.SetCustomPrimitiveDataVector4(0, FVector4(TemperatureColor.R, TemperatureColor.G, TemperatureColor.B, TemperatureColor.A));
+	Mesh.SetCustomPrimitiveDataVector4(4, FVector4(RimColor.R, RimColor.G, RimColor.B, RimColor.A));
+	Mesh.SetCustomPrimitiveDataFloat(8, RimFalloff);
 }
 
 void KspPartModel::Release(FKspPartInstance& Part)

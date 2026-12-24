@@ -50,6 +50,8 @@ float InvFade;
 /** FKspFxSmokeLook. */
 float Density;
 float Lift;
+/** 1: Alpha Blended Premultiply. */
+uint Premultiplied;
 
 void MainPS(
 	float3 Relative : TEXCOORD0,
@@ -80,7 +82,8 @@ void MainPS(
 	OutColor = saturate(float4(Texel.rgb * Texel.a * Tint.rgb, 1));
 #else
 	// Additive, Alpha Blended
-	OutColor = saturate(2 * Color * Tint * MainTex.Sample(MainTexSampler, Uv));
+	const float4 Plain = MainTex.Sample(MainTexSampler, Uv);
+	OutColor = saturate(Premultiplied ? Color * Plain * Color.a : 2 * Color * Tint * Plain);
 	if (InvFade > 0)
 	{
 		OutColor.a *= saturate(Gap * InvFade);

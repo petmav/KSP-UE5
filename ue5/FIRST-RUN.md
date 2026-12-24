@@ -19,6 +19,21 @@ once after the build (four new materials `M_KspHall*`; commit them). Look at, in
 * part icons stand on the button's background, not on black; the part under the pointer has a green rim, not a green fill;
 * the labels "Function", "Profile", "Resource", "Maker" are whole.
 
+## Added later: kerbals outside (WP-UE-32)
+
+Before the start: `ue5\GameAssets\eva` must hold `models.json` (`ue5\Tools\README.md`). Use a low ship, for example the Jumping Flea
+(step 40): the pod's own ladder ends at the pod, so from the 25 m high Kerbal X there is no way down but a fall. On the launch pad:
+
+* at the lower right is a list of the crew. Point at the pod's hatch: it turns green and a hint appears. Click it: a small window with the crew and "EVA";
+* press "EVA": the kerbal hangs on the ladder beside the hatch, right way round, with helmet, backpack and face, no holes, nothing grey;
+* `W` / `S` climb, `Space` lets go. On the ground the soles touch it. `W A S D` walk, `Left Shift` runs, `Space` jumps;
+* the arms and legs move smoothly, the change from standing to walking has no jump, no bone stretches;
+* `U`: the lamp lights the ground ahead, best seen at night. `O`: helmet off (on the pad only). `P`: the parachute, while falling from a height;
+* walk back to the ladder: "[F]: Grab" is shown; `F`, climb up; at the hatch "[B]: Board", then `B`. The crew list has the name again;
+* in orbit: `R` switches the jetpack on, `W A S D` with `Shift` / `Ctrl` fly; white puffs come from the pack's nozzles on the side away from the movement;
+* the right mouse button on the kerbal opens its part window;
+* kerbals of other suits (a save with vintage, future or slim suits), men and women: the right suit, the right head.
+
 ## Before anything starts
 
 1. Stop everything heavy: builds, tests, other agents, picture and language models. Nothing else may use the graphics card.
