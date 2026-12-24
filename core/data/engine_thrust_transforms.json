@@ -1,6 +1,128 @@
 {
  "about": "WP-17b: thrust transforms of the stock engine models. Floats are IEEE binary32 bit patterns (8 hex digits, '*F' arrays are the same values as decimal doubles for reading). Chain = transforms from the part's 'model' child down to the thrust transform as PartLoader.CompileModel builds them. Produced by core/tools/wp17/mu_transforms.py.",
  "parts": {
+  "Clydesdale": {
+   "cfg": {
+    "file": "solidBoosterS2-33.cfg",
+    "origin": "GameData/Squad/Parts/Engine/solidBoosterS2-33/solidBoosterS2-33.cfg",
+    "sha256": "f28260dbb946cbc28289754c4bf13a6e5dd32a1200c119b1eea7b9061b5dead1"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "solidBoosterS2-33.mu",
+    "origin": "GameData/Squad/Parts/Engine/solidBoosterS2-33/solidBoosterS2-33.mu",
+    "sha256": "cb70612d87ffa2d1dad9e8b4d4fbe0d92bf44005450f43a2b229fe11e528a13e"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Engine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "gimbal",
+       "position": [
+        "80000000",
+        "00000000",
+        "c122126f"
+       ],
+       "rotation": [
+        "3f800000",
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "00000000",
+        "3f9d70a4"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "c135c085",
+      "358e645a"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
   "JetEngine": {
    "cfg": {
     "file": "jetEngineBasic.cfg",
@@ -263,6 +385,536 @@
     "thrustTransform"
    ]
   },
+  "LaunchEscapeSystem": {
+   "cfg": {
+    "file": "part.cfg",
+    "origin": "GameData/Squad/Parts/Utility/launchEscapeSystem/part.cfg",
+    "sha256": "32221ff0dec203332f11d1762d62bc1758abb1a4fdff43e2aad122ecc81bbb65"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "LaunchEscapeSystem.mu",
+    "origin": "GameData/Squad/Parts/Utility/launchEscapeSystem/LaunchEscapeSystem.mu",
+    "sha256": "edfdc15939e1312c2b4c7f8b1e0a005e2e4348b3f5939f1c4f4b4a181530db7c"
+   },
+   "muVersion": 3,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "LaunchEscapeSystem",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "LaunchEscapeSystem",
+       "position": [
+        "00000000",
+        "bfab15a0",
+        "00000000"
+       ],
+       "rotation": [
+        "bf000000",
+        "bf000000",
+        "bf000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f9b7cac",
+        "3f9b7cac",
+        "3f9b7cac"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "be15ddc1",
+        "4026c6e1"
+       ],
+       "rotation": [
+        "3f7f6349",
+        "b1b98e59",
+        "3364ff64",
+        "3d8d8c07"
+       ],
+       "scale": [
+        "3f52be89",
+        "3f52be89",
+        "3f52be8b"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "be0d355c",
+      "bf7d8de3",
+      "34400000"
+     ],
+     "partSpaceForwardF": [
+      -0.13789886236190796,
+      -0.9904462695121765,
+      1.7881393432617188e-07
+     ],
+     "partSpacePosition": [
+      "be360c80",
+      "3fea18ea",
+      "00000000"
+     ],
+     "partSpaceRotation": [
+      "3eedb1c7",
+      "bf088a64",
+      "3eedb1c9",
+      "3f088a65"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "LaunchEscapeSystem",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "LaunchEscapeSystem",
+       "position": [
+        "00000000",
+        "bfab15a0",
+        "00000000"
+       ],
+       "rotation": [
+        "bf000000",
+        "bf000000",
+        "bf000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f9b7cac",
+        "3f9b7cac",
+        "3f9b7cac"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "80000000",
+        "3e49d800",
+        "3f894afc"
+       ],
+       "rotation": [
+        "3f7746ea",
+        "a6d41744",
+        "25e35185",
+        "be8483f2"
+       ],
+       "scale": [
+        "3f153c40",
+        "3f153c40",
+        "3f153c40"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "3f000004",
+      "bf5db3d7",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.5000002384185791,
+      -0.8660253882408142,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "3e753028",
+      "bd09e340",
+      "00000000"
+     ],
+     "partSpaceRotation": [
+      "3f1cc472",
+      "beb504f1",
+      "3f1cc472",
+      "3eb504f1"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "LaunchEscapeSystem",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "LaunchEscapeSystem",
+       "position": [
+        "00000000",
+        "bfab15a0",
+        "00000000"
+       ],
+       "rotation": [
+        "bf000000",
+        "bf000000",
+        "bf000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f9b7cac",
+        "3f9b7cac",
+        "3f9b7cac"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "3e49d900",
+        "00000000",
+        "3f894afc"
+       ],
+       "rotation": [
+        "3f2ed9ec",
+        "bf2ed9eb",
+        "3e3b67b0",
+        "be3b67af"
+       ],
+       "scale": [
+        "3f153c40",
+        "3f153c40",
+        "3f153c40"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "32191b88",
+      "bf5db3d8",
+      "3f000000"
+     ],
+     "partSpaceForwardF": [
+      8.91203200126256e-09,
+      -0.866025447845459,
+      0.5
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "bd09e340",
+      "3e75315f"
+     ],
+     "partSpaceRotation": [
+      "32c00000",
+      "bf000000",
+      "3f5db3d8",
+      "33000000"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "LaunchEscapeSystem",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "LaunchEscapeSystem",
+       "position": [
+        "00000000",
+        "bfab15a0",
+        "00000000"
+       ],
+       "rotation": [
+        "bf000000",
+        "bf000000",
+        "bf000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f9b7cac",
+        "3f9b7cac",
+        "3f9b7cac"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "80000000",
+        "be49d900",
+        "3f894afc"
+       ],
+       "rotation": [
+        "3428f957",
+        "3f7746ea",
+        "be8483f2",
+        "b3351b1a"
+       ],
+       "scale": [
+        "3f153c40",
+        "3f153c40",
+        "3f153c40"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "bf000004",
+      "bf5db3d6",
+      "b4800000"
+     ],
+     "partSpaceForwardF": [
+      -0.5000002384185791,
+      -0.8660253286361694,
+      -2.384185791015625e-07
+     ],
+     "partSpacePosition": [
+      "be75315f",
+      "bd09e340",
+      "00000000"
+     ],
+     "partSpaceRotation": [
+      "3f1cc473",
+      "3eb504ef",
+      "bf1cc470",
+      "3eb504f3"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "LaunchEscapeSystem",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "LaunchEscapeSystem",
+       "position": [
+        "00000000",
+        "bfab15a0",
+        "00000000"
+       ],
+       "rotation": [
+        "bf000000",
+        "bf000000",
+        "bf000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f9b7cac",
+        "3f9b7cac",
+        "3f9b7cac"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "be49d880",
+        "00000000",
+        "3f894afc"
+       ],
+       "rotation": [
+        "3f2ed9ec",
+        "3f2ed9ec",
+        "be3b67af",
+        "be3b67af"
+       ],
+       "scale": [
+        "3f153c40",
+        "3f153c40",
+        "3f153c40"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "b2000000",
+      "bf5db3d8",
+      "bf000002"
+     ],
+     "partSpaceForwardF": [
+      -7.450580596923828e-09,
+      -0.866025447845459,
+      -0.5000001192092896
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "bd09e340",
+      "be7530c4"
+     ],
+     "partSpaceRotation": [
+      "3f5db3d8",
+      "b2000000",
+      "00000000",
+      "3f000000"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
   "MassiveBooster": {
    "cfg": {
     "file": "part.cfg",
@@ -385,6 +1037,633 @@
     "thrustTransform"
    ]
   },
+  "Mite": {
+   "cfg": {
+    "file": "SolidBoosterFM1.cfg",
+    "origin": "GameData/Squad/Parts/Engine/SolidBoostersF/SolidBoosterFM1.cfg",
+    "sha256": "338e39b9149c70acf0f061774c4de80d8408fa80e2195b1a623bd08cf5631a1c"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "SolidBoosterFM1.mu",
+    "origin": "GameData/Squad/Parts/Engine/SolidBoostersF/Assets/SolidBoosterFM1.mu",
+    "sha256": "dae1644ec4e484c42c0e4bd81529f2c77e6e2d066a7dc037c65210ba85f2e752"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "FM1",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Engine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "80000000",
+        "bf1d2f1b"
+       ],
+       "rotation": [
+        "3f800000",
+        "80000000",
+        "80000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "bf1d2f1c",
+      "339d2f1b"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "RAPIER": {
+   "cfg": {
+    "file": "rapierEngine.cfg",
+    "origin": "GameData/Squad/Parts/Engine/rapierEngine/rapierEngine.cfg",
+    "sha256": "ca0871f83aa472bec2d0104419e9cb64d3d829bb3f46aaed74e97e59e8127913"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "rapier.mu",
+    "origin": "GameData/Squad/Parts/Engine/rapierEngine/rapier.mu",
+    "sha256": "18862840921419be3c1ceb066fa36eaa3e2f63a3476d3d11dfd48fe0897f08b7"
+   },
+   "muVersion": 4,
+   "rescaleFactor": "3fa00000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "rapierEngine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RapierEngine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "3e3668c2",
+        "bd0e7820",
+        "3e326bde"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "3f800000",
+        "333bbd2e",
+        "333bbd2e",
+        "2709aded"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "33bbbd2f",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      8.742278367890322e-08,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "3e6402f2",
+      "bd321628",
+      "3e5f06d6"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "3384c063",
+      "00000000",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "rapierEngine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RapierEngine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "be3668c2",
+        "bd0e7820",
+        "3e326bde"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "3f800000",
+        "333bbd2e",
+        "333bbd2e",
+        "2709aded"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "33bbbd2f",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      8.742278367890322e-08,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "be6402f2",
+      "bd321628",
+      "3e5f06d6"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "3384c063",
+      "00000000",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "rapierEngine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RapierEngine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "be3668d7",
+        "bd0e78a0",
+        "be326bde"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "3f800000",
+        "333bbd2e",
+        "333bbd2e",
+        "2709aded"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "33bbbd2f",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      8.742278367890322e-08,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "be64030d",
+      "bd3216c8",
+      "be5f06d6"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "3384c063",
+      "00000000",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "rapierEngine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RapierEngine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "3e3668d7",
+        "bd0e78a1",
+        "be326bde"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "3f800000",
+        "333bbd2e",
+        "333bbd2e",
+        "2709aded"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "33bbbd2f",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      8.742278367890322e-08,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "3e64030d",
+      "bd3216c9",
+      "be5f06d6"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "3384c063",
+      "00000000",
+      "3f3504f4"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform",
+    "thrustTransform"
+   ]
+  },
   "SSME": {
    "cfg": {
     "file": "SSME.cfg",
@@ -500,6 +1779,1123 @@
       "00000000",
       "00000000",
       "3f3504f7"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "Shrimp": {
+   "cfg": {
+    "file": "SolidBoosterF3S0.cfg",
+    "origin": "GameData/Squad/Parts/Engine/SolidBoostersF/SolidBoosterF3S0.cfg",
+    "sha256": "71533f6a0131cf5bdf34e80ec7203b9c16faa538c73552bca301f18794eea6e8"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "SolidBoosterF3S0.mu",
+    "origin": "GameData/Squad/Parts/Engine/SolidBoostersF/Assets/SolidBoosterF3S0.mu",
+    "sha256": "692ccb3485fc52e2ac12b0ac85cd4227ed50086f8ec43c918b5f95523c48f12b"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "F3S0",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Engine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "80000000",
+        "bfd8d4fe"
+       ],
+       "rotation": [
+        "3f800000",
+        "80000000",
+        "80000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "bfd8d500",
+      "3458d4fe"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "Size2LFB": {
+   "cfg": {
+    "file": "part.cfg",
+    "origin": "GameData/Squad/Parts/Engine/Size2LFB/part.cfg",
+    "sha256": "832d8c662e4897068d65d307b67d88733b85abbc564bdd6a3c5227d3ab47631d"
+   },
+   "gimbalTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "00000000",
+        "3f96cbe5",
+        "c0576339"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "3f800000",
+        "b33bbd2e"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "obj_gimbal"
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "00000000",
+        "bf96cbe2",
+        "c0576339"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "bf800000",
+        "b33bbd2e"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "obj_gimbal"
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "00000000",
+        "00000000",
+        "c064d7a0"
+       ],
+       "rotation": [
+        "00000000",
+        "bf800000",
+        "00000000",
+        "b3000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "obj_gimbal"
+    }
+   ],
+   "modelNodes": 0,
+   "mu": {
+    "file": "Size2LFB.mu",
+    "origin": "GameData/Squad/Parts/Engine/Size2LFB/Size2LFB.mu",
+    "sha256": "e52c76d003cb6eabc2603b4059fd8482f73d2f184b6c2b77ce1affd7ba60e273"
+   },
+   "muVersion": 3,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "00000000",
+        "3f96cbe5",
+        "c0576339"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "3f800000",
+        "b33bbd2e"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Nozzle2",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "340b3cc8",
+        "b580fc01",
+        "bfc46eb8"
+       ],
+       "rotation": [
+        "00000000",
+        "bf800000",
+        "00000000",
+        "b33bbd2e"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "b3bbbd2f",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      -8.742278367890322e-08,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "b40b3cd0",
+      "c09ccd4c",
+      "bf96cbea"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "b384c063",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "00000000",
+        "bf96cbe2",
+        "c0576339"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "bf800000",
+        "b33bbd2e"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Nozzle1",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "3f800000",
+        "b33bbd2e"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "b40b3dde",
+        "b6a38980",
+        "bfc46ebf"
+       ],
+       "rotation": [
+        "00000000",
+        "3f800000",
+        "00000000",
+        "b33bbd2e"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "b3bbbd2f",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      -8.742278367890322e-08,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "b40b3dde",
+      "c09ccd4d",
+      "3f96cc10"
+     ],
+     "partSpaceRotation": [
+      "3304c063",
+      "3f3504f4",
+      "bf3504f4",
+      "b304c063"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "Size2LFB.v2": {
+   "cfg": {
+    "file": "part.cfg",
+    "origin": "GameData/Squad/Parts/Engine/Size2LFB_v2/part.cfg",
+    "sha256": "0020818098f76913515a35294c69155bf5d65709b12876259688ee9f7126db1c"
+   },
+   "gimbalTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "80000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "3b03126f",
+        "c0575c2b",
+        "bf97ef9a"
+       ],
+       "rotation": [
+        "3304c063",
+        "3f3504f4",
+        "3f3504f4",
+        "b304c063"
+       ],
+       "scale": [
+        "3f77cf09",
+        "3f77cef1",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "obj_gimbal"
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "80000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "00000000",
+        "c0575c2a",
+        "3f970a42"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f77ced9",
+        "3f77cee1",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "obj_gimbal"
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "80000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "3d14ab80",
+        "c064d7a4",
+        "bba67000"
+       ],
+       "rotation": [
+        "32b504f4",
+        "bf3504f4",
+        "3f3504f4",
+        "b2b504f4"
+       ],
+       "scale": [
+        "3f77cee9",
+        "3f77cee1",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "obj_gimbal"
+    }
+   ],
+   "modelNodes": 0,
+   "mu": {
+    "file": "Size2LFB_v2.mu",
+    "origin": "GameData/Squad/Parts/Engine/Size2LFB_v2/Size2LFB_v2.mu",
+    "sha256": "eaa77212363312bbe59402c45e10af832e64cb5dd195475f1a8a1e6034059269"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "80000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "3b03126f",
+        "c0575c2b",
+        "bf97ef9a"
+       ],
+       "rotation": [
+        "3304c063",
+        "3f3504f4",
+        "3f3504f4",
+        "b304c063"
+       ],
+       "scale": [
+        "3f77cf09",
+        "3f77cef1",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Nozzle2",
+       "position": [
+        "3b074685",
+        "39c1d3e5",
+        "bc137201"
+       ],
+       "rotation": [
+        "984f168b",
+        "0ca40001",
+        "b33bbd2e",
+        "3f800000"
+       ],
+       "scale": [
+        "3f843b2c",
+        "3f843b35",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "00000000",
+        "bfc66666"
+       ],
+       "rotation": [
+        "333bbd2e",
+        "bf800000",
+        "80000000",
+        "b33bbd2e"
+       ],
+       "scale": [
+        "3c1985cb",
+        "3c1985bc",
+        "3c23d70e"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "b3bbbd2f",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      -8.742278367890322e-08,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "35ffe000",
+      "c09d9168",
+      "bf97e3de"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "b384c063",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size2LFB",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "80000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "00000000",
+        "c0575c2a",
+        "3f970a42"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f77ced9",
+        "3f77cee1",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Nozzle1",
+       "position": [
+        "00000000",
+        "bbecf30f",
+        "bc181102"
+       ],
+       "rotation": [
+        "b3800000",
+        "b33bbd30",
+        "333bbd2e",
+        "3f800000"
+       ],
+       "scale": [
+        "42ce9c90",
+        "42ce9c8a",
+        "42c80002"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "00000000",
+        "bc7be11c"
+       ],
+       "rotation": [
+        "33bbbd2e",
+        "3f800000",
+        "34200000",
+        "b40ccde2"
+       ],
+       "scale": [
+        "3c1e98e8",
+        "3c1e98ec",
+        "3c23d70e"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "b43bbd2e",
+      "bf800001",
+      "b4c00000"
+     ],
+     "partSpaceForwardF": [
+      -1.7484555314695172e-07,
+      -1.0000001192092896,
+      -3.5762786865234375e-07
+     ],
+     "partSpacePosition": [
+      "34104f6f",
+      "c09d2c16",
+      "3f97efa5"
+     ],
+     "partSpaceRotation": [
+      "33c72094",
+      "3f3504f5",
+      "bf3504f3",
+      "b304c063"
      ]
     }
    ],
@@ -629,6 +3025,602 @@
     "thrustTransform"
    ]
   },
+  "Size3EngineCluster": {
+   "cfg": {
+    "file": "part.cfg",
+    "origin": "GameData/Squad/Parts/Engine/Size3EngineCluster/part.cfg",
+    "sha256": "a37d027c4d4e70ece889402fee8522eb53e1bb68a3e8b011c69f499219ed60e2"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "Size3EngineCluster.mu",
+    "origin": "GameData/Squad/Parts/Engine/Size3EngineCluster/Size3EngineCluster.mu",
+    "sha256": "81a5d9df51fac477e1b2a7d65c883ec598bea5f7bb264e01af8de2c82866d4d6"
+   },
+   "muVersion": 4,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size3EngineCluster",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "3f000000",
+        "3f000000",
+        "bf000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "bfb0a3d7",
+        "bf428f5c",
+        "3f91eb85"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "bf3504f5",
+        "3f3504f3"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "obj_gimbal",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "bf428f5c",
+      "bf91eb85",
+      "3fb0a3d7"
+     ],
+     "partSpaceRotation": [
+      "b3800000",
+      "3f3504f4",
+      "bf3504f4",
+      "b3800000"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size3EngineCluster",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "3f000000",
+        "3f000000",
+        "bf000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "bfb0a3d7",
+        "3f428f5c",
+        "3f91eb85"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "bf3504f5",
+        "3f3504f3"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "obj_gimbal",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "3f428f5c",
+      "bf91eb85",
+      "3fb0a3d7"
+     ],
+     "partSpaceRotation": [
+      "b3800000",
+      "3f3504f4",
+      "bf3504f4",
+      "b3800000"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size3EngineCluster",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "3f000000",
+        "3f000000",
+        "bf000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "3fb0a3d7",
+        "3f428f5c",
+        "3f91eb85"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "bf3504f5",
+        "3f3504f3"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "obj_gimbal",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "3f428f5c",
+      "bf91eb85",
+      "bfb0a3d7"
+     ],
+     "partSpaceRotation": [
+      "b3800000",
+      "3f3504f4",
+      "bf3504f4",
+      "b3800000"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Size3EngineCluster",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "3f000000",
+        "3f000000",
+        "bf000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "obj_gimbal",
+       "position": [
+        "3fb0a3d7",
+        "bf428f5c",
+        "3f91eb85"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "bf3504f5",
+        "3f3504f3"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "obj_gimbal",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "bf428f5c",
+      "bf91eb85",
+      "bfb0a3d7"
+     ],
+     "partSpaceRotation": [
+      "b3800000",
+      "3f3504f4",
+      "bf3504f4",
+      "b3800000"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "obj_gimbal"
+   ]
+  },
+  "Thoroughbred": {
+   "cfg": {
+    "file": "solidBoosterS2-17.cfg",
+    "origin": "GameData/Squad/Parts/Engine/solidBoosterS2-17/solidBoosterS2-17.cfg",
+    "sha256": "9a6c8baaa0f33e9017641f96aa5127c410302955d8edfb57c4df5ad086685969"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "solidBoosterS2-17.mu",
+    "origin": "GameData/Squad/Parts/Engine/solidBoosterS2-17/solidBoosterS2-17.mu",
+    "sha256": "f108d76dce9a22a9944df2928b9b1487c11e9118f791091c7ef80c6bc30fdaf6"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Engine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "gimbal",
+       "position": [
+        "00000000",
+        "00000000",
+        "c097aa35"
+       ],
+       "rotation": [
+        "bf800000",
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "00000000",
+        "3fcb851f"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "c0ca8b7e",
+      "34c991da"
+     ],
+     "partSpaceRotation": [
+      "bf3504f4",
+      "00000000",
+      "00000000",
+      "bf3504f4"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "engineLargeSkipper.v2": {
+   "cfg": {
+    "file": "skipperLiquidEngine_v2.cfg",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineSkipper_v2/skipperLiquidEngine_v2.cfg",
+    "sha256": "c0ac0247c1d4b1bbeb7f2ef12c4cf91ca1b78b1fa6edd9874fe34d1915a64fb0"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "skipper_v2.mu",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineSkipper_v2/skipper_v2.mu",
+    "sha256": "5b5e30c19b6ee8716945c79293c8145a8e19399dadfcd60de88ea010778baa02"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "SkipperVariants",
+       "position": [
+        "00000000",
+        "3f81b3d0",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Engine",
+       "position": [
+        "34b80000",
+        "bedc28f6",
+        "00000000"
+       ],
+       "rotation": [
+        "33aeef4c",
+        "a5000004",
+        "25000002",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "b4b80000",
+        "bf1552f3",
+        "32db03d4"
+       ],
+       "rotation": [
+        "3f3504fa",
+        "9aea9237",
+        "a53504f4",
+        "3f3504ed"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "1a624645",
+      "bf800000",
+      "b5b00000"
+     ],
+     "partSpaceForwardF": [
+      4.6792467884542147e-23,
+      -1.0,
+      -1.3113021850585938e-06
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "36480000",
+      "b39552f7"
+     ],
+     "partSpaceRotation": [
+      "3f3504fb",
+      "99c00000",
+      "1a800000",
+      "3f3504ec"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
   "ionEngine": {
    "cfg": {
     "file": "ionEngine.cfg",
@@ -719,6 +3711,212 @@
       "00000000",
       "be03b7d0",
       "00000000"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "liquidEngine": {
+   "cfg": {
+    "file": "liquidEngineLV-T30.cfg",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-T30/liquidEngineLV-T30.cfg",
+    "sha256": "fcdbea5e5a9b96cfacd0841a40f8177682b5e04cb223ed86092942a1000cb8f3"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "model.mu",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-T30/model.mu",
+    "sha256": "5e408867446c02c683bb4b83913789b0288629a6f7b69cc2fa97437ab9383257"
+   },
+   "muVersion": 1,
+   "rescaleFactor": "3fa00000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "liquidEngine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "3f800000",
+        "00000000",
+        "b42eef4c"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "bce9a180",
+        "80000000"
+       ],
+       "rotation": [
+        "3f3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "bd1204f0",
+      "00000000"
+     ],
+     "partSpaceRotation": [
+      "b3f76526",
+      "3f3504f4",
+      "bf3504f4",
+      "b3f76526"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "liquidEngine.v2": {
+   "cfg": {
+    "file": "liquidEngineLV-T30_v2.cfg",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-T30_v2/liquidEngineLV-T30_v2.cfg",
+    "sha256": "b80f6bc2a33ae0168f54fc87e9f5b8a85f9318d210e663deac7aa2404130cf99"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "Reliant_v2.mu",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-T30_v2/Reliant_v2.mu",
+    "sha256": "8ff003c29db68d2ce19d34f49fe1fe86fe2f95927cfb2cd0a92df9d90919cffa"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Engine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "bf860419",
+        "00000000"
+       ],
+       "rotation": [
+        "3f3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "bf860419",
+      "b344900f"
      ],
      "partSpaceRotation": [
       "3f3504f4",
@@ -1294,6 +4492,147 @@
     "thrustTransform"
    ]
   },
+  "liquidEngine2.v2": {
+   "cfg": {
+    "file": "liquidEngineLV-T45_v2.cfg",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-T45_v2/liquidEngineLV-T45_v2.cfg",
+    "sha256": "f69f32b65bd3d4bb9335aa034e3af7324da3272d8065f8923fff1cad4d4cd8f1"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "Swivel_v2.mu",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-T45_v2/Swivel_v2.mu",
+    "sha256": "e24f7562cc7f716cfe4d238f0f1c8d3875d4a349c3befdd68845e1fc1acb3d01"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "swivel_v2",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f2"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Gimbal",
+       "position": [
+        "323aaaab",
+        "32200000",
+        "bf6a7795"
+       ],
+       "rotation": [
+        "00000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Bell",
+       "position": [
+        "b23aaaab",
+        "b2200000",
+        "bf33fe17"
+       ],
+       "rotation": [
+        "00000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "00000000",
+        "3eec0831"
+       ],
+       "rotation": [
+        "3f800000",
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf7fffff",
+      "34400000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -0.9999999403953552,
+      1.7881393432617188e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "bf9438c9",
+      "341438ca"
+     ],
+     "partSpaceRotation": [
+      "3f3504f2",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
   "liquidEngine3.v2": {
    "cfg": {
     "file": "liquidEngineLV-909_v2.cfg",
@@ -1576,6 +4915,185 @@
     "thrustTransform"
    ]
   },
+  "liquidEngineMini.v2": {
+   "cfg": {
+    "file": "liquidEngine48-7S_v2.cfg",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngine48-7S_v2/liquidEngine48-7S_v2.cfg",
+    "sha256": "e2070a3a2764260ce2ba2e2ddedd6a93fb20e2955b4236204952bad3e54d01b7"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "SparkV2.mu",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngine48-7S_v2/SparkV2.mu",
+    "sha256": "7996b2a98fee7dc299d8a306546e9d3f28725c6fbfd4aec68d9e5930681fb067"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Spark",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Spark",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Engine",
+       "position": [
+        "80000000",
+        "00000000",
+        "b28fa293"
+       ],
+       "rotation": [
+        "00000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "gimbal",
+       "position": [
+        "80000000",
+        "bdc10798",
+        "328fa293"
+       ],
+       "rotation": [
+        "3f3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Bell",
+       "position": [
+        "80000000",
+        "343e0bae",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "00000000",
+        "3e90e560"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "bec12747",
+      "3419d257"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
   "microEngine.v2": {
    "cfg": {
     "file": "liquidEngineLV-1_v2.cfg",
@@ -1839,6 +5357,109 @@
     "thrustTransform"
    ]
   },
+  "nuclearEngine": {
+   "cfg": {
+    "file": "liquidEngineLV-N.cfg",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-N/liquidEngineLV-N.cfg",
+    "sha256": "dc41773ab44dc22ef832a77401281d08da1b794e182b16d14b733425cea15dca"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "model.mu",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-N/model.mu",
+    "sha256": "8acbd7bd0867fa8e22b4f2bb8eece4c8ee3dfb18b792cadc61b881aca2421661"
+   },
+   "muVersion": 1,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "NTR",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "bf6c87d9",
+        "00000000"
+       ],
+       "rotation": [
+        "3304c063",
+        "bf3504f4",
+        "3f3504f4",
+        "b304c063"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "33bbbd2f",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      8.742278367890322e-08,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "bf6c87d9",
+      "00000000"
+     ],
+     "partSpaceRotation": [
+      "3304c063",
+      "bf3504f4",
+      "3f3504f4",
+      "b304c063"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
   "omsEngine": {
    "cfg": {
     "file": "omsEngine.cfg",
@@ -1964,7 +5585,7 @@
       0.173647940158844
      ],
      "partSpacePosition": [
-      "b28c3b30",
+      "b28c3b2d",
       "bf3ba03b",
       "3e81b098"
      ],
@@ -1973,6 +5594,128 @@
       "bf248dbc",
       "3f441b7e",
       "b3f6c846"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "radialEngineMini.v2": {
+   "cfg": {
+    "file": "liquidEngineLV-1R _v2.cfg",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-1_v2/liquidEngineLV-1R _v2.cfg",
+    "sha256": "d1c31d61631cc45ca62c15e28efc0f0c0bfceb4d7ca0b53381ad217c51606f29"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "Spider.mu",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-1_v2/Assets/Spider.mu",
+    "sha256": "39efa9685d0cfe72d62bd933b46a16bb491231d4a2241e546d50e5ed601ca5e5"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Spider3",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Gimbal",
+       "position": [
+        "3a1dfbe1",
+        "3ca92d74",
+        "bd9b2e0e"
+       ],
+       "rotation": [
+        "80000000",
+        "3f3504f4",
+        "3f3504f4",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "3a1dfbdf",
+        "3a2431cd",
+        "be965982"
+       ],
+       "rotation": [
+        "00000000",
+        "3f800000",
+        "00000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800001",
+        "3f800002",
+        "3f800002"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "be8bc6ac",
+      "bd99e5a6"
+     ],
+     "partSpaceRotation": [
+      "bf3504f4",
+      "00000000",
+      "00000000",
+      "bf3504f4"
      ]
     }
    ],
@@ -2224,6 +5967,288 @@
     "thrustTransform"
    ]
   },
+  "smallRadialEngine": {
+   "cfg": {
+    "file": "liquidEngine24-77.cfg",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngine24-77/liquidEngine24-77.cfg",
+    "sha256": "a640b4006ac6c1492492aacc11f9fc0365bf3f4bab6711b43f1e21fafdba536c"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "model.mu",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngine24-77/model.mu",
+    "sha256": "87531624d0e8cd210ec7dfbc7c79e45fecd20aa460ba92fa611cbab19fa069dd"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "engine",
+       "position": [
+        "00000000",
+        "be0db011",
+        "bdf670d3"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f968283",
+        "3f968283",
+        "3f968283"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "be0b923a",
+        "3df80347"
+       ],
+       "rotation": [
+        "3f2cdcdb",
+        "32700000",
+        "80000000",
+        "3f3cd2ef"
+       ],
+       "scale": [
+        "3f59b6a4",
+        "3f59b6a9",
+        "3f59b6aa"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "32b105c0",
+      "bf7f013f",
+      "3db467b0"
+     ],
+     "partSpaceForwardF": [
+      2.060812676063506e-08,
+      -0.9961127638816833,
+      0.08808839321136475
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "be98e6de",
+      "3cb4bf94"
+     ],
+     "partSpaceRotation": [
+      "3f2cdcdb",
+      "32700000",
+      "00000000",
+      "3f3cd2ef"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "smallRadialEngine.v2": {
+   "cfg": {
+    "file": "liquidEngine24-77_v2.cfg",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngine24-77_v2/liquidEngine24-77_v2.cfg",
+    "sha256": "7bd8a8727cb69d795194e72eab7d57d71e1e5ec4447e598ea3b8cc69dd601d57"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "Twitch_v2.mu",
+    "origin": "GameData/Squad/Parts/Engine/liquidEngine24-77_v2/Twitch_v2.mu",
+    "sha256": "6435568302e855bd44792d963e14c835068382875ff6ae7e4dc0fbb9c066ab34"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "smallRadialEngine.v2",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Twitch",
+       "position": [
+        "80000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Fixed",
+       "position": [
+        "80000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Gimbal",
+       "position": [
+        "338ee966",
+        "bb215a20",
+        "be4ccccd"
+       ],
+       "rotation": [
+        "00000000",
+        "bf3504f4",
+        "3f3504f3",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Float",
+       "position": [
+        "80000000",
+        "3096991a",
+        "ae975bd8"
+       ],
+       "rotation": [
+        "bf34fcdd",
+        "00000000",
+        "00000000",
+        "3f350d0a"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "bf020c4a",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "3f3504f4",
+        "bf3504f3",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800000",
+      "39b6f800"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0,
+      0.0003489851951599121
+     ],
+     "partSpacePosition": [
+      "338ee966",
+      "bf02ada3",
+      "be4c9e54"
+     ],
+     "partSpaceRotation": [
+      "3f34fcdd",
+      "00000000",
+      "00000000",
+      "3f350d0a"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
   "solidBooster.sm.v2": {
    "cfg": {
     "file": "solidBoosterRT-5_v2.cfg",
@@ -2455,6 +6480,90 @@
       "00000000",
       "bfa66666",
       "00000000"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "solidBooster1-1": {
+   "cfg": {
+    "file": "solidBoosterBACC.cfg",
+    "origin": "GameData/Squad/Parts/Engine/solidBoosterBACC/solidBoosterBACC.cfg",
+    "sha256": "405f79ea6eca5a2e214fa466570f64362e6b65d3daf970d6ffddb0de567e5418"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "model.mu",
+    "origin": "GameData/Squad/Parts/Engine/solidBoosterBACC/model.mu",
+    "sha256": "2832d425c1ab3d4ad4b5b90077d834f40ef15c255651e9b1863f0b75023fa775"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "80000000",
+        "c06c29c0",
+        "a623d70a"
+       ],
+       "rotation": [
+        "3f3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "c06c29c0",
+      "a623d70a"
      ],
      "partSpaceRotation": [
       "3f3504f4",
@@ -2933,6 +7042,148 @@
     }
    ],
    "thrustVectorTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "turboJet": {
+   "cfg": {
+    "file": "jetEngineAfterburning.cfg",
+    "origin": "GameData/Squad/Parts/Engine/jetEngines/jetEngineAfterburning.cfg",
+    "sha256": "e0ca7220d264f2e27c38941549cfcaa5001ef1386979114b4c563626934d9a37"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "turboJet.mu",
+    "origin": "GameData/Squad/Parts/Engine/jetEngines/turboJet.mu",
+    "sha256": "de80535089ae21ee91517c7af230b6e621c98a04f82274dbb1b0ec8379b8f6e7"
+   },
+   "muVersion": 4,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "TurboJet",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "TurboJet",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "3f3504f1",
+        "00000000",
+        "00000000",
+        "3f3504f6"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Gimbal",
+       "position": [
+        "80000000",
+        "27640000",
+        "3f400000"
+       ],
+       "rotation": [
+        "26c00000",
+        "00000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "00000000",
+        "80000000",
+        "3f200000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800000",
+      "34c00000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0,
+      3.5762786865234375e-07
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "bfb00000",
+      "35040000"
+     ],
+     "partSpaceRotation": [
+      "3f3504f1",
+      "00000000",
+      "00000000",
+      "3f3504f6"
+     ]
+    }
+   ],
+   "thrustVectorTransformName": [
+    "thrustTransform",
     "thrustTransform"
    ]
   }

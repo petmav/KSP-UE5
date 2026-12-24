@@ -21,7 +21,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 1 | Building your own rocket or plane: the VAB and SPH screens are written and compile (#135), but are not yet tried. Missing on them: action groups, resource amounts, variants, subassemblies. The halls are the game's (WP-UE-47, not yet seen): no crew, trucks, cranes or ship shadow | WP-UE-41 / WP-41 | `KspUi/KspEditorUi` | L | Unreal | editor core (WP-41a, 40d: done) |
 | 2 | A career: space center, research, contracts, astronauts, recovering a ship. The screens are written and compile (#135), but are not yet tried | WP-UE-46 / WP-46 | `KspCareerShell`, `KspPanel` | L | Unreal; game (career values via `extract_career.py`) | WP-46a/b/c (done) |
 | 3 | Any sound besides engines and stage clicks: music, ambience and menu sounds are written and compile (#135), but are not yet heard | WP-UE-58 / WP-49 | `KspUi`, `kspcore_audio.h` | M | Unreal; game (audio extraction) | WP-49b (done) |
-| 4 | 29 of the 48 stock engine parts burned fuel and pushed nothing, and no RCS block pushed and no intake took in air, because the host did not ask the parts' models for their transforms: done by WP-FIX-20 where the game's models are there. Left: the same for a host without them (tests, the config mirror) | WP-FIX-21 | `core/data/engine_thrust_transforms.json`, `src/host/part_transforms.cpp` | S | none | WP-FIX-20 |
+| 4 | done in WP-FIX-21: every engine and every RCS block pushes, from the part's own model, in tests from the tables; 20 of the 39 stock engine types were silent. Left: the docking mode of the flight screen (its key and button), where W A S D translate | WP-FIX-21 / WP-50 | `src/host/part_transforms.cpp`; `FlightUIModeController` | S | none for the key; Unreal | nothing |
 | 5 | Ships that fall apart or behave wrongly at the start, and saves that lose things | WP-FIX-14, 17, 18 | host | M | none | being done now |
 | 6 | Walking kerbals: nothing draws them in Unreal. Core can leave a ship, walk, climb, fly the jetpack and board | WP-32 | no `kspcore_eva_*` call in `ue5/Source` | M | Unreal; game (`eva/kerbals.json`) | WP-32b (done) |
 | 7 | Tracking station screen (our own design; core done). With #135 it is a list without the map | WP-44 | `kspcore_tracking.h` | M | Unreal | row 2 |
@@ -62,6 +62,12 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 42 | Alarm clock | WP-43a | branch `wp43a` | M | **user: not planned further** | |
 | 43 | Editor leftovers | WP-40e | branch `wp40e` | S | **user: not planned further** | |
 | 44 | Planting a flag, taking surface samples, sitting in the command seat | rest of WP-32c | `FlagSite`, `KerbalSeat` | M | **user: not planned further** | |
+| 45 | Fairing panels are not drawn, neither closed nor flying off (they collide since WP-FIX-19) | WP-UE-10 | `host/fairing_colliders.hpp`; no C ABI for the panels yet | M | Unreal | nothing |
+| 46 | A claw holds like a weld: no "Free Pivot", no grab inside the same ship | WP-25 | hooks of `ModuleGrappleNode` that nobody sets | S | none | nothing |
+| 47 | A landed craft that turns with its reaction wheels sticks to the ground longer than in KSP | WP-20 | `PartAddTorque` in `physics/part_forces.cpp` lacks `ResetRBAnchor` (Part.cs:8686) | S | none | nothing |
+| 48 | A launched craft is under physics at once, in KSP after half a second (seen only with two ports of one craft within 0.5 m) | WP-20 | `OrbitPhysicsManager.Start`, FlightGlobals.cs:796 | S | none; moves every state hash | nothing |
+| 49 | Flag parts: mass and price of the chosen size, a large one as a part with a body of its own | WP-27 | `FlagDecalBackground` | S | none | nothing |
+| 50 | To look at in a running KSP (from the code only): a load stays in the air when the door under it goes away; a loose payload in a closed fairing is pushed out; a light rover creeps on a steep ramp with its brakes on | WP-FIX-19 | `core/STATUS.md` WP-FIX-19 | S | capture | profiling build |
 
 ## Ten next packages (no Unreal, no decision needed)
 

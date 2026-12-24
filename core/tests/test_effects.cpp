@@ -348,7 +348,8 @@ TEST_CASE("WP-UE-16a effects of every stock part and the fixture EFFECTS node ma
             for (int i = 0; i < partNode->nodes().Count(); i++)
                 if (partNode->nodes()[i]->name == "EFFECTS") nodes.push_back(partNode->nodes().Shared(i));
             // the loader keeps the same EFFECTS nodes on the prefab (Part.effects) for every part it loads
-            if (const AvailablePart* ap = g.data.parts.getPartInfoByName(entry.at("name").get<std::string>())) {
+            const std::string partName = entry.at("name").get<std::string>();  // by its own name: getPartInfoByName answers an old one with its replacement
+            if (const AvailablePart* ap = g.data.parts.DoesPartExist(partName) ? g.data.parts.getPartInfoByName(partName) : nullptr) {
                 REQUIRE(ap->partPrefab != nullptr);
                 CHECK(ap->partPrefab->effects.size() == nodes.size());
                 loaderChecked++;
@@ -445,7 +446,7 @@ TEST_CASE("WP-UE-16a legacy FXGroups of every stock part with fx_* / sound_* lin
         g_part = entry.at("part").get<std::string>();
         if (std::getenv("WPUE16_TRACE")) std::fprintf(stderr, "groups %s\n", g_part.c_str());
         InstallFixtures(false);
-        if (g.data.parts.getPartInfoByName(entry.at("name").get<std::string>()) == nullptr) {  // zDeprecated parts are not loaded
+        if (!g.data.parts.DoesPartExist(entry.at("name").get<std::string>())) {  // zDeprecated parts are not loaded
             CHECK(g_part.find("zDeprecated") != std::string::npos);
             skipped++;
             continue;
@@ -527,7 +528,7 @@ TEST_CASE("WP-UE-16a ModuleEnginesFX and ModuleRCSFX drive the part's effects: t
             SaveEnvironment::Current().loadedScene = GameScenes::EDITOR;
             AudioMultiPooledFX::ResetPool();
             EffectEnvironment::nextSourceId = 1;
-            if (g.data.parts.getPartInfoByName(entry.at("name").get<std::string>()) == nullptr) {  // zDeprecated parts are not loaded
+            if (!g.data.parts.DoesPartExist(entry.at("name").get<std::string>())) {  // zDeprecated parts are not loaded
                 CHECK(rel.find("zDeprecated") != std::string::npos);
                 skippedModules++;
                 continue;
@@ -612,7 +613,7 @@ TEST_CASE("WP-UE-16a FXModuleAnimateThrottle / AnimateRCS / LookAtConstraint / C
         const std::string kind = e.at("kind").get<std::string>();
         const std::string variant = e.at("variant").get<std::string>();
         g_part = rel;
-        if (g.data.parts.getPartInfoByName(e.at("name").get<std::string>()) == nullptr) {  // zDeprecated parts are not loaded
+        if (!g.data.parts.DoesPartExist(e.at("name").get<std::string>())) {  // zDeprecated parts are not loaded
             CHECK(rel.find("zDeprecated") != std::string::npos);
             done["skipped"]++;
             continue;

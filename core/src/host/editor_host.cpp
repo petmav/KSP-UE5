@@ -180,7 +180,7 @@ void EditorHost::State::Compose() {
     modelColliders->AddMuColliders(*muColliders);
     pick = std::make_unique<EditorPick>([this](Part& p) -> const mu::PartModelRig* { return models->LiveRig(p).get(); },
                                         [this](const Part& p) { return muColliders->Shapes(p); });
-    transforms = std::make_unique<PartTransforms>(cfg.dataDir + "/engine_thrust_transforms.json", *models);  // WP-FIX-20
+    transforms = std::make_unique<PartTransforms>(cfg.dataDir, *models);  // WP-FIX-20
     transforms->Install();
 
     // ModuleLiftingSurface.OnCenterOfLiftQuery (ModuleLiftingSurface.cs:373): the home body's speed of sound outside a flight

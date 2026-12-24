@@ -56,3 +56,11 @@ Branch `wpfix16`, worktree `D:/Projects/wt-wpfix16`, base int12 (`66d1f2e0`).
   found: the static crew manifest of a mission outlives its owner. Tests written, fix prepared; heavy work is on hold for an Unreal run since about 19:30.
 - WP-FIX-18 (be72c924) fixed the test side of the facility routine too. This branch has the fix in the game's code as well and cleans all three schedulers between cases:
   this one should stay.
+
+## 21:40 (2026-12-24)
+
+- `int16` (main session: this branch, WP-28c, WP-FIX-18, WP-FIX-20; PR #148) passed its gate at 20:33: ctest 153 (3 skipped), orders 11 and 27 with 1,286 cases.
+- AddressSanitizer on `int16`: `capi_processing` (all 11 flights), `capi_damaged_save` and `capi_mission` without a report. With the crew manifest's fix taken out,
+  `capi_mission` reports the read of freed memory in the editor: a player can get there.
+- `capi.fx_legacy`: the shared folder is proven (33 of 40 pairs disturb each other), the crash is NOT. My explanation of 19:35 is wrong in its last step: a damaged save
+  ends in return code 1, never in a crash (37 runs).

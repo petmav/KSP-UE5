@@ -99,7 +99,8 @@ public:
     static std::unique_ptr<ShipConstruct> RestoreBackup(int index);  // :51
     static void DebugBackup();                                 // :64
 
-    static std::unique_ptr<ShipConstruct> LoadShip(const std::string& filePath);  // :73 (nullptr = the C# null)
+    // :73 (nullptr = the C# null). `node`: load this in place of what the file holds (the upgrade pipeline's result, not written to the file)
+    static std::unique_ptr<ShipConstruct> LoadShip(const std::string& filePath, const std::shared_ptr<ConfigNode>& node = nullptr);
     static std::unique_ptr<ShipConstruct> LoadShip();          // :96 (from ShipConfig)
     static std::string SaveShip(ShipConstruct& ship, const std::string& shipFilename);  // :112
     static std::string SaveShip(const std::string& shipFilename);                         // :120

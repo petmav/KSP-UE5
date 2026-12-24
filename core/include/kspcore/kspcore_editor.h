@@ -109,6 +109,16 @@ typedef struct kspcore_craft_file {
     uint8_t stock;             /* from <game root>/Ships, else the save's own */
     uint8_t compatible;        /* every part is known and unlocked */
     const char* error;         /* why not */
+    /* WP-FIX-22 (CraftProfileInfo.cs:76, read from the file without loading a part; old part names count as their replacements) */
+    float total_cost;          /* with resources and modules; unknown parts add nothing */
+    float total_mass;          /* t */
+    float size[3];             /* the file's `size =` (x, y height, z); 0 when it has none */
+    uint8_t experimental;      /* has experimental parts */
+    uint8_t can_load;          /* the editor's Load and Merge can be pressed (KSP: always; unknown parts then give "Loading Failed") */
+    uint8_t can_launch;        /* the launch dialog's Launch can be pressed (VesselSpawnDialog.cs:1320): every part known and researched */
+    const char* warning;       /* the craft browser row's message (CraftEntry.cs:336-360), "" without one, no rich text tags */
+    const char* launch_warning;/* the launch dialog row's (VesselSpawnDialog.cs:1180-1203) */
+    const char* details;       /* CraftProfileInfo.GetErrorMessage (:375): one line per missing part or module, "" without one */
 } kspcore_craft_file;
 /* The craft browser's list for a facility: the save's crafts, then the stock ones when the game allows them. Works in every scene with a game.
  * Valid until the next call. */
