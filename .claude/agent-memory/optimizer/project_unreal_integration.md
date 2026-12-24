@@ -15,6 +15,10 @@ Six Unreal branches were combined without starting Unreal. What only reading fou
 - `MPC_Ksp` has fixed parameter ids in its generator, so materials of one branch work with the collection of another; the engine renews the state id when an
   uncooked material loads (`UMaterial::UpdateCachedExpressionData`).
 
+- From 32 sources on (generated ones count) UBT joins a game module into one file: equal names in anonymous namespaces then clash. `bUseUnity = false` in the module.
+- A merge done in the same second as the end of the last compile kept UBT's old file list (new sources not compiled, linker errors). Delete `Makefile.bin` under
+  `ue5/Intermediate/Build/Win64/x64/KspUe5Editor/Development` before each compile of another commit.
+
 **Why:** text conflicts were a tenth of the work; these would have been found only in the first Unreal session, which may stop the PC.
 **How to apply:** after each merge, list what both sides assume about shared values and scripts. Prepare later merges in a `git clone --shared` with a sparse
 checkout in the scratchpad while a build holds the worktree, then `git merge --ff-only`. Do not cut the output of `git merge` with `tail`: it hid a conflict;
