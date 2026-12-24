@@ -747,6 +747,7 @@ GameHost::Impl::Impl() {
     SaveEnvironment::Reset();
     FlightGlobals::Clear();
     GameData& data = ProcessGameData();
+    KSPUpgradePipeline::Init();  // MainMenu.cs:312: the part renames of the upgrade scripts are known before any craft file is read
     SaveEnvironment& env = SaveEnvironment::Current();
     env.getPartInfoByName = [&data](std::string_view n) { return data.parts.getPartInfoByName(n); };
     env.partExists = [&data](std::string_view n) { return data.parts.getPartInfoByName(n) != nullptr; };
@@ -942,6 +943,7 @@ GameHost::Impl::Flight::~Flight() {
     fih.OnDestroy();
     FlightInputHandler::fetch = nullptr;
     FlightInputHandler::state = FlightCtrlState();
+    FlightUIModeControllerSeam::present = false;  // FlightUIModeController.cs:258 OnDestroy
     HighLogic::LoadedSceneIsFlight = false;
     bubble.reset();
     world.reset();
@@ -1034,7 +1036,7 @@ void GameHost::Impl::Flight::Compose() {
     models = std::make_unique<PartModelHost>(
         [](const Part& p) { return p.partInfo != nullptr ? GameProcess::Prototype(GameProcess::ModelId(p.partInfo->name)) : nullptr; }, bubble.get());
     models->Install();
-    transforms = std::make_unique<PartTransforms>(cfg.dataDir + "/engine_thrust_transforms.json", *models);
+    transforms = std::make_unique<PartTransforms>(cfg.dataDir, *models);
     transforms->Install(bubble->ModuleForces());
     InstallFlightHooks([this](const std::string& text, float seconds, int style, int slot) { im.ScreenLine(text, seconds, style, slot); });  // WP-FIX-20
     // Part.FindModelTransform for the docking and grapple nodes (ModuleDockingNode.cs:311, ModuleGrappleNode.cs): the world pose of a transform of the
@@ -1074,6 +1076,10 @@ void GameHost::Impl::Flight::Compose() {
         const double d[1] = {static_cast<double>(duration)};
         im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
     };
+    // FlightUIModeController.cs:157 Awake, :194 Start: the scene starts in the staging mode. Without it every binding counts in every mode, and with RCS on
+    // W A S D and the throttle keys translate the ship too (InputBinding.cs:31). No other mode can be chosen yet (docking mode: OPEN-WORK).
+    FlightUIModeControllerSeam::present = true;
+    FlightUIModeControllerSeam::mode = FlightUIMode::STAGING;
     fih.Awake();
     fih.Start();
     bubble->SetFlightInputHandler(&fih);
@@ -3074,6 +3080,12 @@ bool GameHost::LaunchCraft(const std::string& craftPath, const std::string& laun
             KSPUpgradePipeline::Process(craft, fs::path(craftPath).stem().string(), SaveUpgradePipeline::LoadContext::Craft,
                                         [&](const ConfigNode::NodePtr& n) { upgraded = n; }, [&](KSPUpgradePipeline::UpgradeFailOption, const ConfigNode::NodePtr&) {});
             if (!upgraded) throw std::runtime_error("the craft failed the upgrade pipeline: " + craftPath);
+            // no half ship may reach the pad. Parts not researched only disable the dialog's button (VesselSpawnDialog.cs:1320, `can_launch`);
+            // ConfirmLaunch (:1398-1401) itself warns and goes on, and so does this call
+            if (const std::string why = UnusablePartsMessage(*upgraded); !why.empty()) {
+                log::Error(Localizer::Format("#autoLOC_6002426") + ": " + why);
+                throw std::runtime_error(why);
+            }
             const fs::path vab = fs::path(SaveDir(impl_->saveFolder)) / "Ships" / "VAB";
             fs::create_directories(vab, ec);
             const fs::path out = vab / (fs::path(craftPath).stem().string() + ".craft");
@@ -3450,7 +3462,18 @@ void GameHost::Impl::EnterEditor(int facility, int startup, const std::string& c
     if (startup == KSPCORE_EDITOR_START_FILE) {
         std::error_code ec;
         if (!fs::exists(fs::path(craftPath), ec)) throw std::runtime_error("no such craft file: " + craftPath);
-        EditorDriver::StartAndLoadVessel(craftPath, f);  // EditorDriver.cs:265
+        // In KSP every way to a craft file in the editor runs the upgrade pipeline first and rewrites the file (VesselSpawnDialog.cs:1460 for the
+        // launch dialog's Edit, CraftBrowserDialog.cs:1389); the host hands the scene the upgraded node and leaves the file as it is
+        ConfigNode::NodePtr craft = ConfigNode::Load(craftPath), upgraded;
+        if (!craft) throw std::runtime_error("cannot read the craft file: " + craftPath);
+        KSPUpgradePipeline::Process(craft, fs::path(craftPath).stem().string(), SaveUpgradePipeline::LoadContext::Craft,
+                                    [&](const ConfigNode::NodePtr& n) { upgraded = n; }, [](KSPUpgradePipeline::UpgradeFailOption, const ConfigNode::NodePtr&) {});
+        if (!upgraded) throw std::runtime_error("the craft failed the upgrade pipeline: " + craftPath);
+        if (const std::string missing = UnusablePartsMessage(*upgraded); !missing.empty()) {
+            log::Error(Localizer::Format("#autoLOC_6002426") + ": " + missing);
+            throw std::runtime_error(missing);
+        }
+        EditorDriver::StartAndLoadVessel(craftPath, f, upgraded);  // EditorDriver.cs:265
         return;
     }
     if (startup != KSPCORE_EDITOR_START_CLEAN && startup != KSPCORE_EDITOR_START_RESTORE) throw std::invalid_argument("unknown start-up behaviour");

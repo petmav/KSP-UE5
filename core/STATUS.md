@@ -9856,7 +9856,7 @@ As in KSP, a changed field is no undo step.
 - The answer to a pre-flight check takes effect in the next frame. Reason: calls of the ABI do not run game code in the middle of a frame.
 - The values of the table above, where the decompiled code has none.
 
-`kspcore_editor_open` with `KSPCORE_EDITOR_START_FILE` runs no upgrade pipeline; that is KSP's own behaviour (`EditorDriver.StartAndLoadVessel`).
+`kspcore_editor_open` with `KSPCORE_EDITOR_START_FILE` ran no upgrade pipeline until WP-FIX-22 (see the end of this file): every caller of `EditorDriver.StartAndLoadVessel` in KSP has piped the craft first.
 
 ### Not done
 
@@ -11810,7 +11810,8 @@ an engine that is off casts none). A second run gave +0.092 ms. Nothing was opti
 
 ### Gaps and deviations
 
-- **Found, not fixed: 29 of the 48 stock engine parts push nothing in a hosted flight.** Their thrust transforms are missing in `data/engine_thrust_transforms.json`, the
+- **Found, not fixed here: 29 of the 48 stock engine parts push nothing in a hosted flight.** (Fixed by WP-FIX-21, below. Its count is 20 of 39: nine of the 48 are old versions in
+  `zDeprecated` folders, which KSP does not load.) Their thrust transforms are missing in `data/engine_thrust_transforms.json`, the
   only source the host has (`game_host.cpp:1067`). Measured: `liquidEngine2.v2` (LV-T45) reports 215 kN and burns fuel, the ship feels 3e-8 g; `liquidEngine3.v2`
   (in the file) gives the right 2.20 g. Missing: `Clydesdale`, `LaunchEscapeSystem`, `Mite`, `RAPIER`, `Shrimp`, `Size2LFB`, `Size2LFB.v2`, `Size3EngineCluster`, `Thoroughbred`, `engineLargeSkipper`, `engineLargeSkipper.v2`, `liquidEngine`, `liquidEngine.v2`, `liquidEngine1-2`, `liquidEngine2-2`, `liquidEngine2.v2`, `liquidEngine3`, `liquidEngineMini`, `liquidEngineMini.v2`, `microEngine`, `nuclearEngine`, `radialEngineMini`, `radialEngineMini.v2`, `smallRadialEngine`, `smallRadialEngine.v2`, `solidBooster`, `solidBooster.sm`, `solidBooster1-1`, `turboJet`. Such an engine has no exhaust ray either. The alternator flight uses the LV-T45; its charge does not depend on the push.
 - Solar panels, deployables and animations stay in the part model host's later pass, not in module order among the converters (as before this package).
@@ -12197,6 +12198,177 @@ sanitizers, and no report came and went; but each tree ran only once or twice. A
 - `capi.eva_real` and `capi.career_real` skip without extracted game data.
 - What exists only on Windows (the 3D mouse, `SpaceNavigator`) was not under a sanitizer; `capi.lifetime` runs there without one.
 - Unreal is on hold: the shell's own end (`KspSim.cpp`) was only read.
+
+## WP-FIX-22: the craft list, the launch dialog and KSP's preset ships (branch `wpfix22`)
+
+Cause of the first-Unreal-run finding (18 preset ships broken in the VAB list; `KspUe5.Editor.StockCraft` could not open the Kerbal X): KSP's
+`PartLoader.getPartInfoByName` (PartLoader.cs:384) answers an old part name with the replacement a `PartReplace` upgrade script registered
+(SaveUpgradePipeline/PartReplace.cs:31, set up at the main menu, MainMenu.cs:312). The port registered the names in `SaveEnvironment::partReplacements`
+and never read them there. So the craft list, `ShipConstruct.LoadShip` and the editor's start craft saw unknown parts.
+
+What the player sees, as in KSP (`core/src/host/editor_library.cpp`, `kspcore_craft_file`):
+
+| craft | list row | name, parts, stages, cost, mass, size | warning (VAB / launch dialog) | Load | Launch |
+|---|---|---|---|---|---|
+| old part names | normal | those of the replaced parts | none | yes | yes |
+| unknown part (mod) | listed | unknown parts add no cost or mass | "Contains locked or invalid parts" / `#autoLOC_482988` | pressable, then "Loading Failed: ... is missing part X", ship unchanged | no |
+| part not researched | listed | full | the same | pressable, loads (CraftBrowserDialog.cs:1071) | button off (`can_launch` 0) |
+| unknown part module only (mod) | listed | parts whole | "Unknown Part Modules" (CraftEntry.cs:345) | yes | yes |
+
+- `CraftProfileInfo` (ported with WP-38, `fineprint/prebuilt.cpp`) is what the list reads now; new fields at the end of `kspcore_craft_file`:
+  `total_cost`, `total_mass`, `size`, `experimental`, `can_load`, `can_launch`, `warning`, `launch_warning`, `details` (which parts are missing).
+- A craft file is read once until it changes (CraftProfileInfo.cs:330 `GetSaveData`), for the lists and the subassemblies; researched parts are
+  checked again at every opening. A craft with unknown parts writes one log line naming each part once.
+- Every way into the editor: browser load and merge (pipeline, then a check for missing parts), start craft (`KSPCORE_EDITOR_START_FILE`, now
+  piped as every KSP caller of `StartAndLoadVessel` does), subassembly (was piped already). `kspcore_game_launch_craft` refuses unknown parts;
+  for unresearched parts it goes on, as `ConfirmLaunch` does (VesselSpawnDialog.cs:1398-1401): the dialog's button is what `can_launch` is for.
+
+### Gate: `capi.craft_list_plan`, `capi.craft_list`, `capi.craft_list_locked`, `capi.craft_list_reference`
+
+The reference (`tools/wpfix22/craft_list_reference.py`) reads the craft files and the mirror's `.cfg` files itself; the mirror has all 358 parts of
+the unmodded game, so nothing was added. Ships: `harness/inputs/Ships` (86 files).
+- 51 ships with no mod part: all listed with the reference's part count, stages, size, cost and mass (relative 3e-6), all loaded in the editor with
+  the same parts, and with its cost and mass after the crew is cleared. 5 of them carry modules of mods (FAR, Kethane, old landing gear) and are
+  flagged "Unknown Part Modules". FAR SkyEye's loaded mass is not compared (a fairing with a modded `modMass`).
+- 7 of them launched for 4 s, together covering the 11 old names the preset ships use; no part lost.
+- 35 ships with mod parts: listed, `can_launch` 0, every unknown part named.
+- A synthetic unknown part: refused by load, merge, start craft and launch; the ship in the editor keeps its 8 parts.
+- A career game: Kerbal X is flagged locked, `can_launch` 0.
+- The staging view's stage count differs from the craft file's for FAR Shuttle 'Montauk', FAR SkyEye, Space Station Core and Crater Crawler
+  (`ShipTemplate` counts `istg`); not examined.
+
+### Deviations from KSP (WP-FIX-22)
+- No file is written when a craft is listed or opened: KSP writes `.loadmeta` files beside crafts (CraftProfileInfo.cs:345) and rewrites an
+  upgraded craft with a `.original` copy (CraftBrowserDialog.cs:1397-1402), in the game folder for stock ships.
+- "Loading Failed" leaves the ship in the editor; KSP empties it.
+- One log line per craft with unknown parts, not one per part and reading.
+
+### Not done / not verified
+- Unreal: nothing under `ue5/` changed or run. The shell still disables Load and Merge for `compatible == 0`, where KSP keeps them pressable and
+  shows `details` in a dialog; it can use `can_load`, `can_launch` and `details`.
+- `VesselSpawnDialog`'s mass, size and part-count limit colours and messages (`#autoLOC_483009` and others) are not ported.
+- Older tests that held the port's old behaviour: `WP-13 craft trees` now builds 51 crafts (3020 parts; was 33 / 1967, the others "failed to
+  load") and states three facts of old craft files (two with `srfN` ids that are not the link parent, one whose root is not the first PART); the
+  effects tests look a deprecated part up by `DoesPartExist`.
+
+Gate with `origin/main` (#145) merged in: build rc 0; ctest 145 of 145; unit binary 1270 of 1270 cases (1790373 assertions) in random orders 11
+and 27; `pr_review.py` 0 failing; hashes `capi.flight_slice_twin` 2c4ae66445a41c81 and `capi.kerbalx_orbit` 1d5bfde53474dab6, as on `main`. WSL
+`g++ -fsyntax-only` over the changed `core/src` files and `gcc` over `capi_craft_list.c` are clean. One earlier run failed in `unit.shard.5`: the
+`WP-13 craft trees` case needed another case to have registered the part renames first; it now registers them itself.
+
+## WP-FIX-21: every engine pushes (branch `wpfix21`, from wp28c `869a9844` = #142; `int16` `7ec37195` = #148 merged: main `77e910e4`, #142, #146, #140)
+
+An engine that burned its fuel and showed its thrust could push nothing: the hosted game knew the thrust transforms of 19 engines, from one file, and stayed silent about the
+others. LV-T45 and LV-T30 were among them. The part's own model answers now, for every engine, gimbal and RCS block, also those of mods.
+
+### Where a transform comes from
+
+`src/host/part_transforms.cpp` (from WP-FIX-20, one class for flight and editor), in this order:
+
+1. the part's model (`Part.FindModelTransforms`): every transform with the name in the cfg (`thrustVectorTransformName`, `gimbalTransformName`, `thrusterTransformName`), in the order
+   of the hierarchy; RCS nozzles at their present place in the live model, with the ones a variant hides switched off;
+2. where no model can be read (the repository's mirror has empty `.mu` files): `data/engine_thrust_transforms.json` (39 engines, was 19) and `data/rcs_thruster_transforms.json`
+   (6 parts, new); the variant's hidden nozzles from the cfg;
+3. neither: the module runs and pushes nothing, as in KSP (ModuleEngines.cs:1552 goes over an empty list; ModuleRCS.cs:491), and one warning names the part, once in a run.
+   KSP itself writes no line for an engine: the warning is an addition.
+
+Exact: `PartTransforms::Place` composes a chain as Unity does, every product rounded to float32 (`Transform.position` and `rotation` are native). Of the 19 old entries one value
+changed: the x of omsEngine's nozzle, `b28c3b30` -> `b28c3b2d` (2e-14 m), because `mu_transforms.py` multiplied quaternions in another order than the one that the delta-v capture
+confirms (`w = (lw*rw - lx*rx) - (ly*ry + lz*rz)`). The other 18 keep their bits.
+
+`tools/wp17/stage_engine_models.py --game-root <install> --kind engines|rcs` and `mu_transforms.py --kind ...` wrote the tables from the unmodded install (a Python without numpy is enough);
+every entry has the origin and the sha256 of its `.cfg` and `.mu`. The model of a part is found by KSP's rule: the first MODEL node (PartLoader.cs:1765), else the first
+model of the cfg's folder (GameDatabase.cs:739), not the value of `mesh`.
+
+**39 engine types, 20 of them silent before.** WP-28c wrote "29 of the 48": it had counted 9 old versions in folders called `zDeprecated`, which the game database does not enter
+(UrlDir.cs:627). The part database captured in the running game (`harness/captures/out2/part_database.json`) has the same 39 engine and 6 RCS parts with the same 47 modules,
+transform names and throttle flags / thrusts; `capi.push_cases` compares them. The 20: `Clydesdale`, `LaunchEscapeSystem`, `Mite`, `RAPIER`, `Shrimp`, `Size2LFB`, `Size2LFB.v2`,
+`Size3EngineCluster`, `Thoroughbred`, `engineLargeSkipper.v2`, `liquidEngine`, `liquidEngine.v2` (LV-T30), `liquidEngine2.v2` (LV-T45), `liquidEngineMini.v2`, `nuclearEngine`,
+`radialEngineMini.v2`, `smallRadialEngine`, `smallRadialEngine.v2`, `solidBooster1-1`, `turboJet`. A craft from before 1.12 that names an old version gets the new one from KSP's own
+upgrade (`SaveUpgradePipeline/v1120_*.cs`), so the Kerbal X with its `liquidEngine1-2` always flew with the listed `liquidEngineMainsail.v2`.
+
+### Three more faults that the new test showed
+
+- **An engine without a body of its own.** `omsEngine` (`PhysicsSignificance = 1`) burned and pushed nothing although it was in the table: `ModuleEngines::ThrustUpdate` asked whether
+  the part has a Rigidbody; KSP's `Part.Rigidbody` (Part.cs:1049) then answers with the parent's. The only stock engine of this kind; the Dynawing carries it.
+- **W A S D and the throttle keys with RCS on.** The bindings of KSP have a second key for the docking mode (`TRANSLATE_DOWN` = I, or W while docking; `TRANSLATE_FWD` = H, or left Shift
+  while docking, GameSettings.cs:1265-1270). The host never said that a flight has a mode (`FlightUIModeControllerSeam`), and without it every binding counts always
+  (InputBinding.cs:41): W pitched and translated, Shift opened the throttle and fired the RCS. The flight scene now starts in the staging mode, as in FlightUIModeController.cs:241.
+  Not ported: the docking mode itself (its button and its Delete key). `capi.inventory` had encoded the fault: it turned a ground part with A. KSP turns it with `TRANSLATE_LEFT`
+  (ModuleInventoryPart.cs:1346), J, as its own hint on the screen says (KerbalEVA.cs:6995); the test presses J now and checks that A does nothing.
+- **An intake made from its prefab** asked for resource 0 when the craft file has no MODULE nodes: `resourceId`, `resourceUnits` and `densityRecip` are public members, which Unity's
+  Instantiate copies (`ModuleResourceIntake::CopySerializedFrom`).
+
+### The other modules that name a transform
+
+None of them reads a list: all look in the part's live model (`part_model_host.cpp`, `game_host.cpp`), so a new part or a mod works. Checked by hand against every model of the
+unmodded install: of the 18 kinds of transform names that these modules carry on stock parts (103 uses) none is missing in its model. The EVA kerbals' parachutes have no `.mu` to look in, and
+the magnetometer has no pivot in KSP either (`isTracking = false`, ModuleDeployablePart.cs:547).
+
+| Module | What it takes from the model | What happens without a readable model |
+|---|---|---|
+| ModuleDecouple | nothing: the push goes along the cfg's attach node | the same |
+| ModuleAnchoredDecoupler | the anchor, which leaves with the other part (visual); the push is the cfg's `explosiveDir` | pushes; the anchor is not moved |
+| LaunchClamp | tower, anchor and arm: how far the tower reaches down | holds, with the prefab's tower |
+| ModuleParachute | canopy and cap (visual); the drag is that of the drag cubes | its start ends with the NullReferenceException that KSP has there (ModuleParachute.cs:343) |
+| ModuleDeployableSolarPanel, Radiator, Antenna | pivot, the ray's origin, the pieces that break off | has no pivot and does not turn to the sun |
+| ModuleResourceHarvester, Asteroid / Comet drill | the impact point and its direction | finds no ground, digs nothing |
+| ModuleDockingNode, ModuleGrappleNode | the port's place and direction, the control point | does not dock; KSP's own warning in the log (ModuleDockingNode.cs:569) |
+| ModuleControlSurface, ModuleAeroSurface | the surface's place and axis | taken as present, at the part's origin |
+| ModuleResourceIntake (WP-FIX-20) | the direction of the intake | no air, one warning |
+
+Not covered by this (known, in `tools/wpfix20/unset_hooks_allowed.txt`): the claw never grabs (`GrappleEnvironment`), shrouds on a docking port (`ModuleJettison`), attach nodes that
+follow a transform (`Part::nodeTransformResolver`; no stock part has a `NODE` node).
+
+### Gates
+
+| Gate | What it compares | Result |
+|---|---|---|
+| `capi.push_cases` | the parts that push here against the part database captured in the running game | 47 modules of 45 parts (39 engine types, 6 with RCS), the same |
+| `capi.push`, `capi.push_reference` | a small ship for each of the 39 engines and each of the 15 variants of the 6 RCS parts takes off or stands on the pad in a hosted flight, by key and command as a player gives them; every force that a part hands to the physics, at full and at 50 % thrust limit, both modes of `RAPIER` and `turboJet`, and RCS under each of the 12 keys | 55 engine nozzles, 48 RCS nozzles, 0 missing; 1,319 forces; largest differences 2.5e-6 of the size (limit 2e-5), 5.1e-7 in direction (2e-6), 1.5e-6 m in the point (1e-4) |
+| `capi.lift_off` | ComSat Lx with the LV-T45 that the editor offers, PT Series Munsplorer with its LV-T30 | 586.8 m and 300.2 m above the pad after 10 s; with the old table -1.5 m and -0.8 m |
+| `tools.wpfix21_model_and_table` | model against table, C++ against Python, bit for bit | on GitHub the parts of the mirror; by hand all stock parts, see below |
+| `capi.model_thrust` | new case: a model without the transform burns, does not move and is named in one warning | passes |
+
+The judge (`tools/wpfix21/push_reference.py`) shares no code with the port: throttle with its spool-up and spool-down (ModuleEngines.cs:1355), mass flow and curves (:1454, :2055), one
+share per nozzle (:692), `carryOverThrottle` (MultiModeEngine.cs:243), RCS commands (ModuleRCS.cs:211). Its one common input with the port is the table of nozzles; therefore it also asks, from
+the cfg alone, that a stack engine pushes along its axis towards its top node, and the table itself is compared with the real models:
+
+**Red before:** the same program with the old table of 19 engines and no RCS table: 33 of the 35 cases that were silent (20 engines, 15 RCS variants) give no force. The two others, `turboJet`
+and `linearRcs`, get theirs from the real models that `data/aero_models` has had since the aerodynamics packages, which the host reads now.
+
+**With the game's real models** (unmodded install, read only, nothing of it in the repository): the 41 engine, 22 gimbal and 6 RCS modules find their 122 transforms, all with the same bits as the
+tables; the same 54 ships give 1,319 forces, 0 missing, largest differences 2.5e-6 / 5.3e-7 / 1.5e-6 m.
+
+### State hashes
+
+| | before (`wp28c`) | with this package |
+|---|---|---|
+| `capi.flight_slice_twin` | `2c4ae66445a41c81` | `2c4ae66445a41c81` |
+| `capi.kerbalx_orbit`; orbit leg of `capi.save_twin_plain` and `_saves` | `1bf3edcdaef15470` | `1bf3edcdaef15470` |
+| orbit leg of `capi.save_twin_autosave` | `88070a57bd988b81` | `88070a57bd988b81` |
+| the rover on the runway (second leg of the three) | `3e679ae85414adbb` | `3e679ae85414adbb` |
+
+The Kerbal X carries none of the 20 engines and no omsEngine. The RCS of its mk1-3pod pushes now, but the pilot script never switches RCS on, so the flight stays the same.
+No other gate records a state hash. Crafts of the repository that fly differently now, because parts of theirs push that did not: E42, Osprey, Ravenspear Mk1, Rocket-power VTOL, Satellite Launcher, GDLV3, Mun Base, Orbital Scanner, PT Series Munsplorer, Science Jr
+(engines); Aeris 4A, Crater Crawler, Dynawing, Kerbal 1, 1-5, 2, Learstar A1, MEV_Daring, Orbiter 1A (RCS; Dynawing and Learstar A1 also omsEngine). All gates that fly them pass
+unchanged. One gate changed: `capi.inventory` (above).
+
+### Verification
+
+- Fresh `core/build` on Windows at `75c56fe0` (with `int16`): 0 build errors, ctest 158 tests, 0 failed, 3 of them skipped (`capi.career_real`, `capi.eva_real` and `capi.commnet_real`
+  need the game folder). The hashes above are from this run.
+- Unit tests in random order 11 and 27: 1,286 cases, 1,779,146 assertions, 0 failed. `pr_review.py` 0 failing checks. The flights and the comparison with the real models were repeated on
+  this build.
+- No tolerance and no golden was changed.
+- Not done: nothing of this was looked at in Unreal; no force was compared with a recording of the running game.
+
+### Seen, not fixed here
+
+- The docking mode of the flight screen (`FlightUIModeController`, keys Insert and Delete): not ported.
+- Three construction contract types throw when they are made (`ContractDefs::PreBuiltCraftDefs` and `constructionParts` are never loaded in the hosted game), and the firework launcher
+  has no presets (`FireworkEnvironment`). Found by reading, with a search for plain variables of the headers that no source file sets; `tools/wpfix20/unset_hooks.py` looks at
+  `std::function` hooks only.
 
 ## WP-48a: lights, colour changers and status lamps, core half (branch `wp48a`, from `wpfix20` a18e8f0b, main 94e49fa4 merged)
 

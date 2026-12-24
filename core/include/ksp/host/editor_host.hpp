@@ -119,6 +119,10 @@ private:
 };
 
 // The part list and the craft browser's list (EditorPartCatalog, ShipTemplate); no editor scene needed
+// WP-FIX-22: why this craft cannot be loaded: one line that names each part without an AvailablePart once, "" when all are there
+// (ShipConstruct.cs:390-405).
+std::string UnusablePartsMessage(const ConfigNode& craft);
+
 class EditorLibrary {
 public:
     EditorLibrary();

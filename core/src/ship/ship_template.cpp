@@ -38,6 +38,7 @@ void ShipTemplate::LoadShip(const std::string& filename_, const ConfigNode::Node
 void ShipTemplate::LoadShip(const ConfigNode::NodePtr& rootPtr) {
     ConfigNode& root = *rootPtr;
     config = rootPtr;
+    missingParts.clear();
     partCount = root.CountNodes();
     {
         const std::string* sn = root.GetValuePtr("ship");
@@ -80,7 +81,7 @@ void ShipTemplate::LoadShip(const ConfigNode::NodePtr& rootPtr) {
             const std::string value = PartNameOf(*partValue);
             const AvailablePart* partInfoByName = SaveEnvironment::Current().getPartInfoByName ? SaveEnvironment::Current().getPartInfoByName(value) : nullptr;
             if (partInfoByName == nullptr) {
-                log::Error("[ShipConstruct]: Trying to load " + shipName + " - No AvailablePart found for " + value);
+                if (std::find(missingParts.begin(), missingParts.end(), value) == missingParts.end()) missingParts.push_back(value);
                 shipPartsUnlocked = false;
                 continue;
             }
@@ -126,7 +127,13 @@ void ShipTemplate::LoadShip(const ConfigNode::NodePtr& rootPtr) {
             }
         }
         count = static_cast<int>(dictionary.size());
-        if (count != 1) {
+        // KSP logs one error per PART where the part is missed; the port writes one line for the craft, naming each part once
+        if (!missingParts.empty()) {
+            std::string names;
+            for (const std::string& m : missingParts) names += (names.empty() ? "" : ", ") + m;
+            log::Error("[ShipConstruct]: Trying to load " + shipName + " - No AvailablePart found for " + names);
+        }
+        if (count != 1 && missingParts.empty()) {  // with missing parts their links stay, and the line above says why
             log::Error("[ShipTemplate]: Could not locate root part in " + shipName + " as " + std::to_string(count) +
                        " entries remain after eliminating all parts listed as children. This is probably wrong.");
         } else {
