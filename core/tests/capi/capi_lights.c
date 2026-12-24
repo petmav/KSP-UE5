@@ -9,12 +9,13 @@
  *   case NAME | craft FILE (launch it on the pad, 30 frames) | quick (quicksave, open it for editing) | write SAVE | fly SAVE | save SAVE
  *   resource PART INDEX RESOURCE AMOUNT | flow PART INDEX RESOURCE 0/1 | module PART INDEX CLASS KEY VALUE | part PART INDEX KEY VALUE   (of the opened save)
  *   watch PART INDEX WHAT | frames N | key CODE | field PART INDEX CLASS FIELD VALUE | press PART INDEX EVENT | color PART INDEX CLASS R,G,B
- *   spacecenter (leave to the space center, then fly the persistent save) | editor FILE (open the craft in the VAB) | time NAME FRAMES
- * WHAT: "lamp NODE", "mc NODE PROPERTY", "rot NODE" or a word of processing_probe.h
+ *   spacecenter (leave to the space center, then fly the persistent save) | editor FILE (open the craft in the VAB) | time NAME FRAMES | console LINE
+ * WHAT: "lamp NODE", "mc NODE PROPERTY", "rot NODE", "count", "colors" or a word of processing_probe.h
  */
 #include <time.h>
 
 #include "capi_followups_common.h"
+#include "kspcore/kspcore_debug.h"
 #include "kspcore/kspcore_editor.h"
 #include "kspcore/kspcore_lamps.h"
 #include "processing_probe.h"
@@ -27,7 +28,7 @@ static char case_name[64];
 static struct {
     char part[64], what[128];
     int index;
-    uint32_t editor_id;
+    uint32_t id; /* found once: a part that leaves the active vessel keeps its id */
 } watches[MAX_WATCH];
 static int n_watches, sample_index, new_flight, in_editor;
 static kspcore_confignode *save_root, *save_vessel;
@@ -63,10 +64,22 @@ static uint32_t part_id(const char* part, int index) {
 
 static void watched(int w) {
     const char* what = watches[w].what;
-    const uint32_t id = part_id(watches[w].part, watches[w].index);
+    const uint32_t found = part_id(watches[w].part, watches[w].index);
+    const uint32_t id = found != 0 ? found : watches[w].id;
     char node[64], property[64];
     size_t n, i;
-    if (strncmp(what, "lamp ", 5) == 0) {
+    watches[w].id = id;
+    if (strcmp(what, "count") == 0) { /* entries of the two lists, all parts */
+        fprintf(dump, "\t%zu;%zu", kspcore_lamps(sim, NULL), kspcore_material_colors(sim, NULL));
+        return;
+    } else if (strcmp(what, "colors") == 0) { /* which renderers of the part have a written colour */
+        const kspcore_material_color* c = NULL;
+        n = kspcore_material_colors(sim, &c);
+        fprintf(dump, "\t");
+        for (i = 0; i < n; ++i)
+            if (c[i].part_id == id) fprintf(dump, "%s:%s ", c[i].transform_name, c[i].property);
+        return;
+    } else if (strncmp(what, "lamp ", 5) == 0) {
         const kspcore_lamp* l = NULL;
         n = kspcore_lamps(sim, &l);
         for (i = 0; i < n; ++i)
@@ -218,6 +231,7 @@ static void step(char** a) {
         CHECK(n_watches < MAX_WATCH);
         snprintf(watches[n_watches].part, sizeof watches[0].part, "%s", a[1]);
         watches[n_watches].index = atoi(a[2]);
+        watches[n_watches].id = 0;
         snprintf(watches[n_watches].what, sizeof watches[0].what, "%s", a[3]);
         ++n_watches;
         new_flight = 1;
@@ -245,6 +259,10 @@ static void step(char** a) {
         const int module = item_of(id, a[3], "colorChanger");
         fprintf(dump, "F\t%s\t%d\t%s\tcolorChanger\t%d\n", case_name, sample_index, a[1], module >= 0);
         send(KSPCORE_CMD_PART_COLOR, (int)id, module >= 0 ? module : 0, 0.0, a[4]);
+    } else if (strcmp(w, "console") == 0) { /* a line of the debug console (kspcore_debug.h) */
+        const char* text = NULL;
+        const int status = kspcore_console_execute(sim, a[1], &text);
+        fprintf(dump, "K\t%s\t%d\t%d\t%s\n", case_name, sample_index, status, a[1]);
     } else if (strcmp(w, "spacecenter") == 0) {
         n_seen = 0;
         send(KSPCORE_CMD_EXIT_TO_SPACE_CENTER, 0, 0, 0.0, NULL);

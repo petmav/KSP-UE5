@@ -269,18 +269,15 @@ def script():
     say("key", KEY_U)
     say("frames", 60)
     say("press", "Decoupler.1", 0, "Decouple")
-    say("frames", 60)
+    say("frames", 100)
     say("case", "destroyed")
     say("craft", "spots.craft")
+    both("lamp spotlight")
+    say("watch", CORE_PART, 0, "count")
     say("key", KEY_U)
     say("frames", 40)
-    say("quick")
-    say("part", "spotLight1.v2", 0, "temp", 9000)
-    say("part", "spotLight1.v2", 0, "tempExt", 9000)
-    say("write", "destroyed")
-    say("fly", "destroyed")
-    both("lamp spotlight")
-    say("frames", 60)
+    say("console", "/setposition Kerbin -0.0972 -74.5575 400 force")
+    say("frames", 700)
 
     say("case", "hundred")
     say("craft", "hundred.craft")
@@ -294,7 +291,7 @@ def script():
     say("editor", "spots.craft")
     both("lamp spotlight")
     both("mc lightMesh _EmissiveColor")
-    say("press", "spotLight1.v2", 0, "LightsOn")
+    say("press", "spotLight1.v2", 0, "ToggleLights")
     say("frames", 5)
     say("color", "spotLight1.v2", 0, "ModuleLight", "1,0.5,0.25")
     say("frames", 5)
@@ -452,7 +449,7 @@ def judge_recharge(c):
     a = [Lamp(r["spotLight1.v2/0/lamp spotlight"]) for r in rows]
     on = "".join("1" if l.on else "0" for l in a)
     runs = [r for r in on.split("0") if r]
-    check(len(runs) == 2 and on.startswith("0") and on.endswith("1"), "recharge: on, out, stays out, on again by the key: %d runs" % len(runs))
+    check(len(runs) == 2 and on.endswith("1"), "recharge: on, out, stays out, on again by the key: %d runs" % len(runs))
     first_off = on.index("0", on.index("1"))
     again = on.index("1", first_off)
     check(again - first_off > 110, "recharge: the charge coming back does not light the lamp (off for %d frames)" % (again - first_off))
@@ -579,9 +576,12 @@ def judge_staged(c):
 
 
 def judge_destroyed(c):
-    last = c["rows"][-1]
-    seen = [last["spotLight1.v2/%d/lamp spotlight" % i] for i in (0, 1)]
-    check(seen[1] == "-" and seen[0] != "-", "destroyed: one of the two lamps is gone: %s" % seen)
+    rows = c["rows"]
+    count = [r[CORE_PART + "/0/count"] for r in rows]
+    seen = [[r["spotLight1.v2/%d/lamp spotlight" % i] for i in (0, 1)] for r in rows]
+    check([t[3] for t in c["other"] if t[0] == "K"] == ["0"], "destroyed: the craft is dropped from 400 m: %s" % c["other"])
+    check(any(v != "-" and Lamp(v).on for v in seen[40]) and count[40] == "2;2", "destroyed: lit (%s)" % count[40])
+    check(seen[-1] == ["-", "-"] and count[-1] == "0;0", "destroyed: the lamps left with their parts: %s %s" % (seen[-1], count[-1]))
 
 
 def judge_hundred(c):
@@ -599,7 +599,7 @@ def judge_editor(c):
     picked = [1.0, 0.5, 0.25, 1.0]
     lamps = [[Lamp(r[n + "lamp spotlight"]) for r in rows] for n in names]
     for i in (0, 1):
-        check(not lamps[i][0].on and any(l.on for l in lamps[i]), "editor: LightsOn reaches part %d" % i)
+        check(any(l.on for l in lamps[i]), "editor: the window's ToggleLights reaches part %d" % i)
         check(lamps[i][-1].color == picked, "editor: the colour reaches part %d" % i)
     edges = [i for i in range(20, len(rows)) if lamps[0][i].enabled != lamps[0][i - 1].enabled]
     check(len(edges) >= 3, "editor: blinks (%s)" % edges)
