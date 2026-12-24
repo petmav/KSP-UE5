@@ -131,8 +131,9 @@ public:
     void Setup();                          // :235
     void OnLoadVessel();                   // :381
     void OnUnloadVessel() { setupRun = false; }  // :390
-    // :544. `binding`: the vessel's rigid bodies (null while the vessel is packed or has none)
-    void FixedUpdate(VesselPhysics* binding);
+    // :544. `binding`: the vessel's rigid bodies (null while the vessel is packed or has none); `host`: where the binding is looked up again
+    // after a call that may have replaced it
+    void FixedUpdate(VesselPhysics* binding, const VesselPhysicsHost* host = nullptr);
     void Update();                         // :672
     void ThermoPrecalculate();             // :695 (CalculateSunBodyFlux with the sun input of the seam)
     using FlightIntegratorThermal::ThermoPrecalculate;

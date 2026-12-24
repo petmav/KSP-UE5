@@ -796,6 +796,8 @@ private:
 //   ModuleDecouplerBase::addForce / addForceAtPosition, DockingEnvironment::addTorque / partVelocity: Part.AddForce* / rb.velocity
 // Rebinds are DEFERRED: the events only collect the bindings and vessels concerned; ProcessStructuralChanges() rebinds them all at once
 // from the part states (every tick method and every env hook runs it first, so staging N decouplers in one frame costs one rebind).
+// So a hook (Vessel.OffsetVelocity, Part.AddForce, CalculatePhysicsStats ..) may free the binding of any vessel: who keeps a VesselPhysics*
+// over a call that reaches a hook or fires an event asks Find() again afterwards (WP-FIX-16).
 // A joint break (VesselPhysics::Breaks) is PartJoint.OnJointBreak (PartJoint.cs:397): the broken ConfigurableJoints are gone; unless the
 // host vessel ignores collisions (IgnoreCollisionsFrames > 0) GameEvents.onPartJointBreak fires and the child part's
 // OnPartJointBreak (Part.cs:3159) decouples it - the decouple event then rebinds.
@@ -880,7 +882,8 @@ private:
     VesselPhysics* BindingForPart(Part& p);  // ProcessStructuralChanges, then the binding of p.vessel
     void MarkRebind(VesselPhysics* source, Vessel* target);
     void Forget(const VesselPhysics* vp);  // a binding goes: no longer a pending source
-    void HandleBreak(VesselPhysics& vp, const VesselPhysics::JointBreak& b);
+    // `vp`: the binding the break was seen in, null when an earlier break of the step replaced it; `spec`: its joint b.joint
+    void HandleBreak(VesselPhysics* vp, const VesselPhysics::JointBreak& b, const PartJointSpec& spec);
     // GameEvents listeners
     void OnDecoupleNewVessel(Vessel* original, Vessel* created);
     void OnVesselsUndocking(Vessel* original, Vessel* created);

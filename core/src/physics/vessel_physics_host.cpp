@@ -134,9 +134,24 @@ void VesselPhysicsHost::AfterStepAll() {
     std::vector<VesselPhysics*> bound;
     for (auto& vp : vessels_) bound.push_back(vp.get());
     if (beforeBreaks && std::any_of(bound.begin(), bound.end(), [](const VesselPhysics* vp) { return !vp->Breaks().empty(); })) beforeBreaks();
-    for (VesselPhysics* vp : bound) {
-        const std::vector<VesselPhysics::JointBreak> breaks = vp->Breaks();
-        for (const VesselPhysics::JointBreak& b : breaks) HandleBreak(*vp, b);
+    // a break decouples a part; a listener of its events that reads a vessel's state has the changes so far processed, which frees the bindings
+    // of the later breaks (WP-FIX-16): their joints are noted before the first event
+    struct Broken {
+        VesselPhysics* vp;
+        VesselPhysics::JointBreak b;
+        PartJointSpec spec;
+    };
+    std::vector<Broken> broken;
+    for (VesselPhysics* vp : bound)
+        for (const VesselPhysics::JointBreak& b : vp->Breaks())
+            if (b.joint < vp->Joints().size()) broken.push_back({vp, b, vp->Joints()[b.joint]});
+    for (const Broken& k : broken) {
+        // the address alone does not tell: a new binding may have been given the freed one's memory
+        const bool same = std::any_of(vessels_.begin(), vessels_.end(), [&](const std::unique_ptr<VesselPhysics>& vp) {
+            return vp.get() == k.vp && k.b.joint < vp->Joints().size() && vp->Joints()[k.b.joint].child == k.spec.child &&
+                   vp->Joints()[k.b.joint].parent == k.spec.parent;
+        });
+        HandleBreak(same ? k.vp : nullptr, k.b, k.spec);
     }
     ProcessStructuralChanges();
 }
@@ -154,9 +169,7 @@ void VesselPhysicsHost::Step(float dt) {
 // vessel); otherwise GameEvents.onPartJointBreak and child.OnPartJointBreak (Part.cs:3159 -> Part.decouple, whose event rebinds), and the
 // PartJoint is destroyed with all its sub-joints. Unity passes OnJointBreak the joint's break force: here the broken sub-joint's
 // breakForce (PartJoint.cs:340), so OnPartJointBreak takes its `breakForce > 0` branch (the onJointBreak report).
-void VesselPhysicsHost::HandleBreak(VesselPhysics& vp, const VesselPhysics::JointBreak& b) {
-    if (b.joint >= vp.Joints().size()) return;
-    const PartJointSpec spec = vp.Joints()[b.joint];
+void VesselPhysicsHost::HandleBreak(VesselPhysics* vp, const VesselPhysics::JointBreak& b, const PartJointSpec& spec) {
     BreakRecord rec;
     rec.child = spec.child;
     rec.parent = spec.parent;
@@ -167,7 +180,7 @@ void VesselPhysicsHost::HandleBreak(VesselPhysics& vp, const VesselPhysics::Join
     rec.torque = b.torque;
     Vessel* hostVessel = spec.host != nullptr ? spec.host->vessel : nullptr;
     if (hostVessel != nullptr && hostVessel->IgnoreCollisionsFrames() > 0) {  // :399
-        vp.DestroySubJoints(b.joint, b.mask);
+        if (vp != nullptr) vp->DestroySubJoints(b.joint, b.mask);
         lastBreaks_.push_back(rec);
         return;
     }
