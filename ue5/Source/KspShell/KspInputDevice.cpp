@@ -1,5 +1,9 @@
 #include "KspInputDevice.h"
 
+#include "Engine/Console.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Input/Events.h"
 
 namespace
@@ -137,22 +141,56 @@ TSet<int32> FKspInputDevice::MappedKeyCodes()
 	return Out;
 }
 
-void FKspInputDevice::KeyDown(const FKey& Key)
+namespace
 {
+	/** UnityEngine.KeyCode: the keyboard's codes are below the mouse's (323 up) and the gamepad's (330 up). */
+	bool IsKeyboardCode(int32 Code) { return Code < 323; }
+}
+
+bool FKspInputDevice::Press(const FKey& Key)
+{
+	if (Key == EKeys::LeftAlt)
+	{
+		bLeftAlt = true;
+	}
+	else if (Key == EKeys::RightAlt)
+	{
+		bRightAlt = true;
+	}
+	if (Key == EKeys::F12 && (bLeftAlt || bRightAlt))
+	{
+		++DebugToggles;
+		return true;
+	}
+	const bool bCaptured = IsCaptured();
+	if (bCaptured && Key == EKeys::Escape)
+	{
+		++DebugEscapes;
+		return true;
+	}
 	TArray<int32, TInlineAllocator<2>> Codes;
 	KeyCodesOf(Key, Codes);
 	for (int32 Code : Codes)
 	{
-		if (!Held.Contains(Code))   // a repeat of a held key is not a new press
+		if (!Held.Contains(Code) && !((bCaptured || bTyping) && IsKeyboardCode(Code)))   // a repeat of a held key is not a new press
 		{
 			Held.Add(Code);
 			Down.Add(Code);
 		}
 	}
+	return false;
 }
 
 void FKspInputDevice::KeyUp(const FKey& Key)
 {
+	if (Key == EKeys::LeftAlt)
+	{
+		bLeftAlt = false;
+	}
+	else if (Key == EKeys::RightAlt)
+	{
+		bRightAlt = false;
+	}
 	TArray<int32, TInlineAllocator<2>> Codes;
 	KeyCodesOf(Key, Codes);
 	for (int32 Code : Codes)
@@ -178,11 +216,43 @@ void FKspInputDevice::ReleaseAll()
 {
 	Up.Append(Held);
 	Held.Reset();
+	bLeftAlt = bRightAlt = false;
+}
+
+void FKspInputDevice::Forget()
+{
+	Down.Reset();
+	Up.Reset();
+	Held.Reset();
+	MouseDelta = FVector2D::ZeroVector;
+	Wheel = 0.0f;
+}
+
+void FKspInputDevice::ReleaseKeyboard()
+{
+	for (int32 I = 0; I < Held.Num();)
+	{
+		if (IsKeyboardCode(Held[I]))
+		{
+			Up.Add(Held[I]);
+			Held.RemoveAt(I);
+		}
+		else
+		{
+			++I;
+		}
+	}
 }
 
 void FKspInputDevice::TakeFrame(FKspInputFrame& Out, const FIntPoint& ScreenSize, const FVector2D& MousePosition, bool bHasFocus, bool bUiHoverLock,
 	float RealTimeSinceStartup)
 {
+	if (IsCaptured())
+	{
+		// a key held when the text field took the keyboard stops acting on the ship
+		ReleaseKeyboard();
+		Down.RemoveAll(IsKeyboardCode);
+	}
 	Out.KeysDown = Down;
 	Out.KeysUp = Up;
 	Out.KeysHeld = Held;
@@ -212,7 +282,7 @@ void FKspInputDevice::TakeFrame(FKspInputFrame& Out, const FIntPoint& ScreenSize
 	Out.ScreenWidth = ScreenSize.X;
 	Out.ScreenHeight = ScreenSize.Y;
 	Out.bHasFocus = bHasFocus;
-	Out.bUiHoverLock = bUiHoverLock;
+	Out.bUiHoverLock = bUiHoverLock || (ExtraUiHover && ExtraUiHover());
 	Out.RealTimeSinceStartup = RealTimeSinceStartup;
 	Down.Reset();
 	Up.Reset();
@@ -220,15 +290,36 @@ void FKspInputDevice::TakeFrame(FKspInputFrame& Out, const FIntPoint& ScreenSize
 	Wheel = 0.0f;
 }
 
-// The handlers never consume: the event goes on to Slate and the viewport as if the device were not there.
+// The handlers do not consume, except for the debug window's toggle and close presses: an event goes on to Slate and the viewport as if the device were not there.
+
+namespace
+{
+	/**
+	 * Unreal's console is open, or a text field of the shell has the keyboard (the new game's name, the editor's fields). This device sees every
+	 * key before they do, so it has to ask: what is typed there must not stage a rocket.
+	 */
+	bool IsTextFieldFocused(FSlateApplication& SlateApp)
+	{
+		const UGameViewportClient* Viewport = GEngine ? GEngine->GameViewport.Get() : nullptr;
+		if (Viewport && Viewport->ViewportConsole && Viewport->ViewportConsole->ConsoleActive())
+		{
+			return true;
+		}
+		const TSharedPtr<SWidget> Focused = SlateApp.GetKeyboardFocusedWidget();
+		return Focused && (Focused->GetType() == FName("SEditableText") || Focused->GetType() == FName("SMultiLineEditableText"));
+	}
+}
 
 bool FKspInputDevice::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)
 {
-	if (!InKeyEvent.IsRepeat())
+	if (InKeyEvent.IsRepeat())
 	{
-		KeyDown(InKeyEvent.GetKey());
+		return false;
 	}
-	return false;
+	bTyping = IsTextFieldFocused(SlateApp);
+	const bool bConsumed = Press(InKeyEvent.GetKey());
+	bTyping = false;
+	return bConsumed;
 }
 
 bool FKspInputDevice::HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)

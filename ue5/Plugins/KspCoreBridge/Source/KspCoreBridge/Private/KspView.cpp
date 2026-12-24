@@ -5,6 +5,7 @@
 
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_frame.h"
+#include "kspcore/kspcore_game.h"
 #include "kspcore/kspcore_view.h"
 
 static_assert(KspMarker::Count == KSPCORE_MARKER_COUNT && KspMarker::Prograde == KSPCORE_MARKER_PROGRADE &&
@@ -60,6 +61,53 @@ namespace
 	const T& Element(const T* Array, uint32 Index)
 	{
 		return *reinterpret_cast<const T*>(reinterpret_cast<const uint8*>(Array) + size_t(Index) * Array->struct_size);
+	}
+}
+
+static_assert(KspVesselType::Debris == KSPCORE_VESSELTYPE_DEBRIS && KspVesselType::Ship == KSPCORE_VESSELTYPE_SHIP &&
+	KspVesselType::DeployedGroundPart == KSPCORE_VESSELTYPE_DEPLOYED_GROUND_PART);
+static_assert(KspPartControl::Toggle == KSPCORE_PART_CONTROL_TOGGLE && KspPartControl::FloatRange == KSPCORE_PART_CONTROL_FLOAT_RANGE);
+
+namespace
+{
+	void ReadMission(kspcore_sim* Handle, FKspMissionView& Out)
+	{
+		Out = FKspMissionView();
+		kspcore_mission_state State;
+		FMemory::Memzero(State);
+		State.struct_size = sizeof(State);
+		if (kspcore_mission_get_state(Handle, &State) != 1)
+		{
+			return;
+		}
+		Out.bValid = true;
+		Out.State = State.state;
+		Out.Title = Utf8(State.title);
+		Out.bScoreEnabled = State.score_enabled != 0;
+		Out.Score = State.score;
+		Out.MaxScore = State.max_score;
+		Out.EndMessage = Utf8(State.end_message);
+		Out.EndScoreText = Utf8(State.end_score_text);
+		Out.EndSerial = State.end_serial;
+		Out.DialogCount = State.dialog_count;
+		Out.DialogHeading = Utf8(State.dialog_heading);
+		Out.DialogMessage = Utf8(State.dialog_message);
+		Out.DialogButton = Utf8(State.dialog_button);
+		for (int32 I = 0; I < State.objective_count; ++I)
+		{
+			kspcore_mission_objective Objective;
+			FMemory::Memzero(Objective);
+			Objective.struct_size = sizeof(Objective);
+			if (kspcore_mission_get_objective(Handle, I, &Objective) == 1)
+			{
+				FKspMissionObjective& D = Out.Objectives.AddDefaulted_GetRef();
+				D.Title = Utf8(Objective.title);
+				D.Description = Utf8(Objective.description);
+				D.bReached = Objective.reached != 0;
+				D.bActive = Objective.active != 0;
+				D.bNext = Objective.next != 0;
+			}
+		}
 	}
 }
 
@@ -229,6 +277,14 @@ void FKspSim::ReadHud(FKspHudData& Out) const
 		D.StartTime = M.start_time;
 		D.Text = Utf8(M.text);
 	}
+	if (Out.bMapView)
+	{
+		for (int32 Bit = 1; Bit <= KspMapFilter::DeployedScience; Bit <<= 1)
+		{
+			Out.FilterCounts.Add(Bit, kspcore_view_map_filter_count(Handle, Bit));
+		}
+	}
+	ReadMission(Handle, Out.Mission);
 }
 
 void FKspSim::ReadMap(FKspMapData& Out) const
@@ -262,6 +318,7 @@ void FKspSim::ReadMap(FKspMapData& Out) const
 		D.LineOpacity = O.line_opacity;
 		D.bOpacityKnown = O.opacity_known != 0;
 		D.bIconVisible = O.icon_visible != 0;
+		D.VesselType = O.vessel_type;
 	}
 	const kspcore_patch_view* Patches = nullptr;
 	const uint32 PatchCount = kspcore_view_patches(Handle, &Patches);
@@ -353,6 +410,12 @@ void FKspSim::ReadPartWindow(uint32 PartId, TArray<FKspPartWindowItem>& Out) con
 	for (int32 I = 0; I < Count; ++I)
 	{
 		const kspcore_part_window_item& Item = Items[I];
+		// UI_Grid is the inventory's own panel (ModuleInventoryPart.cs:14-16, UIPartActionInventory), which the shell does not have:
+		// no row rather than a number
+		if (FCStringAnsi::Strcmp(Item.control, "UI_Grid") == 0)
+		{
+			continue;
+		}
 		FKspPartWindowItem& D = Out.AddDefaulted_GetRef();
 		D.Kind = Item.kind;
 		D.ModuleIndex = Item.module_index;
@@ -364,6 +427,26 @@ void FKspSim::ReadPartWindow(uint32 PartId, TArray<FKspPartWindowItem>& Out) con
 		D.bGroupCollapsed = (Item.flags & KSPCORE_PART_ITEM_GROUP_COLLAPSED) != 0;
 		D.ValueText = Utf8(Item.value_text);
 		D.Control = Utf8(Item.control);
+	}
+	// after the list: kspcore_part_field may rewrite the strings the list's items point to
+	for (FKspPartWindowItem& D : Out)
+	{
+		if (D.Kind != KspPartItem::Field)
+		{
+			continue;
+		}
+		kspcore_part_field_control Control;
+		FMemory::Memzero(Control);
+		Control.struct_size = sizeof(Control);
+		const FTCHARToUTF8 Name(*D.Name);
+		if (kspcore_part_field(Handle, PartId, D.ModuleIndex, Name.Get(), &Control) == 1)
+		{
+			D.ControlKind = Control.kind;
+			D.ControlValue = Control.value;
+			D.ControlMin = Control.min_value;
+			D.ControlMax = Control.max_value;
+			D.ControlStep = Control.step;
+		}
 	}
 }
 
@@ -401,6 +484,7 @@ void FKspSim::ReadPartResources(uint32 PartId, TArray<FKspPartResourceRow>& Out)
 		FKspPartResourceRow& D = Out.AddDefaulted_GetRef();
 		D.Name = Utf8(Rows[I].name);
 		D.Title = Utf8(Rows[I].title);
+		D.Label = Utf8(kspcore_part_resource_label(Rows[I].name));
 		D.Amount = Rows[I].amount;
 		D.MaxAmount = Rows[I].max_amount;
 		D.bFlow = (Rows[I].flags & KSPCORE_PART_RESOURCE_FLOW_ON) != 0;
@@ -424,6 +508,64 @@ void FKspSim::SetPartResourceFlow(uint32 PartId, const FString& ResourceName, bo
 	Command.text = Name.Get();
 	FKspFpGuard Guard;
 	kspcore_commands_submit(Handle, &Command, 1);
+}
+
+FString FKspSim::PartTitle(uint32 PartId) const
+{
+	if (!Handle)
+	{
+		return FString();
+	}
+	FKspFpGuard Guard;
+	return Utf8(kspcore_part_title(Handle, PartId));
+}
+
+void FKspSim::SetPartField(uint32 PartId, int32 ModuleIndex, const FString& Name, double Value)
+{
+	if (!Handle)
+	{
+		return;
+	}
+	const FTCHARToUTF8 Utf8Name(*Name);
+	kspcore_command Command;
+	FMemory::Memzero(Command);
+	Command.struct_size = sizeof(Command);
+	Command.kind = KSPCORE_CMD_PART_FIELD;
+	Command.i0 = int32(PartId);
+	Command.i1 = ModuleIndex;
+	Command.d0 = Value;
+	Command.text = Utf8Name.Get();
+	FKspFpGuard Guard;
+	kspcore_commands_submit(Handle, &Command, 1);
+}
+
+bool FKspSim::StartMission(const FString& Folder, int32 Type, int32 Flags)
+{
+	if (!Handle)
+	{
+		return false;
+	}
+	const FTCHARToUTF8 Name(*Folder);
+	FKspFpGuard Guard;
+	return kspcore_mission_start(Handle, Name.Get(), Type, Flags) == 1;
+}
+
+void FKspSim::SetMissionExpansionInstalled(bool bInstalled)
+{
+	if (Handle)
+	{
+		kspcore_mission_set_expansion_installed(Handle, bInstalled ? 1 : 0);
+	}
+}
+
+bool FKspSim::CloseMissionDialog()
+{
+	if (!Handle)
+	{
+		return false;
+	}
+	FKspFpGuard Guard;
+	return kspcore_mission_close_dialog(Handle) == 1;
 }
 
 bool FKspSim::SetBodyOrbitRatios(const FString& BodyName, float Lower, float Upper)

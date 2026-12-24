@@ -7,28 +7,36 @@
 class FKspHudAssets;
 class SBorder;
 class SProgressBar;
+class SSlider;
 class STextBlock;
 class SVerticalBox;
 
 /** A pressed button of the part window: the item's module index and event name. */
 DECLARE_DELEGATE_TwoParams(FKspPartEventPressed, int32, const FString&);
+/** A moved slider or pressed switch or cycle button: the item's module index, field name, the value it asks for (core snaps a slider's)
+ * and whether it is a cycle's click, where every press counts and core ignores the value. */
+DECLARE_DELEGATE_FourParams(FKspPartFieldChanged, int32, const FString&, double, bool);
 /** A pressed flow toggle: the resource's name and the state it asks for. */
 DECLARE_DELEGATE_TwoParams(FKspPartFlowPressed, const FString&, bool);
 
 /**
- * The window of a part (WP-UE-14b): its title, the fields and buttons core lists for it this frame (kspcore_part_window, which applies
- * KSP's activity rules) and a close button. Items of a group sit under the group's title, which opens and closes them. Core has no call
- * that changes a field, so toggles and sliders are shown as their values. Below them the part's resources, amounts written as
- * UIPartActionResource.cs:69-90 does, with the flow toggle where core gives one. KSP's window art is not extracted: plain Slate.
+ * The window of a part (WP-UE-14b, -14d): its title (AvailablePart.title, UIPartActionWindow.cs:316-322), the fields and buttons core
+ * lists for it this frame (kspcore_part_window, which applies KSP's activity rules) and a close button. Items of a group sit under the
+ * group's title, which opens and closes them. A field the player can change (kspcore_part_field) is a switch showing its on / off text
+ * (UIPartActionToggle.cs:64-86) or a slider under its value (UIPartActionFloatRange.cs:50-130); the slider shows what core returns.
+ * Below them the part's resources, amounts written as UIPartActionResource.cs:69-90 does, long names shortened as :26-31 does, with
+ * the flow toggle where core gives one. KSP's window art is not extracted: plain Slate.
  *
  * Text widgets carry tags for the tests: pw_title, pw_name_<module>_<name>, pw_value_<module>_<name>, pr_name_<resource>,
- * pr_amount_<resource>, pr_flow_<resource>. Controls by name: close, event_<module>_<name>, group_<group name>, flow_<resource>.
+ * pr_amount_<resource>, pr_flow_<resource>. Controls by name: close, event_<module>_<name>, group_<group name>, flow_<resource>,
+ * toggle_<module>_<name>, slider_<module>_<name>.
  */
 class KSPUI_API SKspPartWindow : public SCompoundWidget
 {
 public:
 	SLATE_BEGIN_ARGS(SKspPartWindow) {}
 		SLATE_EVENT(FKspPartEventPressed, OnPressed)
+		SLATE_EVENT(FKspPartFieldChanged, OnField)
 		SLATE_EVENT(FKspPartFlowPressed, OnFlow)
 		SLATE_EVENT(FSimpleDelegate, OnClosed)
 	SLATE_END_ARGS()
@@ -50,6 +58,7 @@ private:
 
 	const FKspHudAssets* Assets = nullptr;
 	FKspPartEventPressed OnPressed;
+	FKspPartFieldChanged OnField;
 	FKspPartFlowPressed OnFlow;
 	FSimpleDelegate OnClosed;
 	FVector2D Position = FVector2D::ZeroVector;
@@ -59,6 +68,9 @@ private:
 	TMap<FName, TSharedPtr<SWidget>> Controls;
 	/** The value texts, in the order of the items; null for a button or a hidden item. */
 	TArray<TSharedPtr<STextBlock>> Values;
+	/** In the order of the items: the slider of a field with a range, and every changeable field's control state of the last Update. */
+	TArray<TSharedPtr<SSlider>> Sliders;
+	TArray<FKspPartWindowItem> Fields;
 	struct FResourceWidgets
 	{
 		TSharedPtr<STextBlock> Amount, Flow;

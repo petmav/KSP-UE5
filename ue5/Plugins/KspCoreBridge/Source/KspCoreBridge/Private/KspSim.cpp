@@ -539,6 +539,7 @@ void FKspSim::RefreshViews()
 		Out.SurfaceSpeed = V.surface_speed;
 		Out.Mach = V.mach;
 		Out.VerticalSpeed = V.vertical_speed;
+		Out.VesselType = V.vessel_type;
 	}
 	PartView.Reserve(Snap->part_count);
 	for (uint32 I = 0; I < Snap->part_count; ++I)

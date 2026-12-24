@@ -19,6 +19,7 @@ class UKspEffectsView;
 class SKspMapView;
 class UKspPartAssets;
 class UKspSceneryView;
+class UKspSceneLight;
 class UKspSkyView;
 class UKspSkyAssets;
 class UKspTerrainView;
@@ -33,6 +34,18 @@ struct FKspSimTickFunction : public FTickFunction
 	virtual void ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread, const FGraphEventRef& MyCompletionGraphEvent) override;
 	virtual FString DiagnosticMessage() override { return TEXT("FKspSimTickFunction"); }
 	virtual FName DiagnosticContext(bool bDetailed) override { return FName(TEXT("KspSim")); }
+};
+
+/** A scene the sim subsystem does not place itself (the editor, KspEditorScreen): it takes the frame's input and draws after core. */
+struct IKspSceneView
+{
+	virtual ~IKspSceneView() = default;
+	/** Before core's frame, after its input was set. */
+	virtual void BeforeFrame(const FKspInputFrame& Input, double Dt) = 0;
+	/** After core's frame, instead of the flight's placement. */
+	virtual void Place() = 0;
+	/** The pointer is over one of the view's widgets: core's input gets the UI hover lock. */
+	virtual bool IsPointerOverUi() const = 0;
 };
 
 /**
@@ -94,6 +107,12 @@ public:
 	/** Destroys the sim and logs the session's frame statistics. */
 	void StopSim();
 
+	/**
+	 * The space center (WP-UE-46): core's snapshot has no body and no camera there, so the shell draws Kerbin's scenery and sky around
+	 * its own camera, which circles the launch area (angles in degrees, distance in metres; KspCareerShell.h).
+	 */
+	void PresentSpaceCenter(double Yaw, double Pitch, double Distance);
+
 	/** The sim while one runs, else null. */
 	const FKspSim* GetSim() const { return Sim.Get(); }
 	const FKspRenderAnchor& GetAnchor() const { return Anchor; }
@@ -107,6 +126,8 @@ public:
 	const AKspCamera* GetCamera() const { return Camera; }
 	/** The flight HUD; null before the first presented frame of a sim. */
 	TSharedPtr<SKspHud> GetHud() const { return Hud; }
+	/** The art the HUD was built with; a test builds a widget of its own with it. Only while there is a HUD. */
+	TSharedRef<FKspHudAssets> GetHudAssetsShared() const { return HudAssets.ToSharedRef(); }
 	/** The map view's lines, nodes and gizmo (WP-UE-15); null until the map was shown once. */
 	TSharedPtr<SKspMapView> GetMapView() const { return Map; }
 	/** The part action window (WP-UE-14b); null without a sim. */
@@ -136,6 +157,7 @@ public:
 	const UKspSceneryView* GetScenery() const { return Scenery; }
 	/** The sky; null before the first presented frame. */
 	const UKspSkyView* GetSky() const { return Sky; }
+	const UKspSceneLight* GetSceneLight() const { return SceneLight; }
 
 	/**
 	 * Whether the scene is presented (part actors, terrain, light). Unset: when the process can render. Tests of the presentation set
@@ -159,6 +181,16 @@ public:
 	TFunction<bool(FKspInputFrame&)> InputSource;
 	/** The input device of the running sim (keys and mouse as Slate delivers them); null without a sim. */
 	FKspInputDevice* GetInputDevice() const { return InputDevice.Get(); }
+
+	// the editor's part (WP-UE-41)
+	/** The view of a scene that is not the flight; null otherwise. The owner clears it before it dies. */
+	IKspSceneView* SceneView = nullptr;
+	/** Tests: the pointer in viewport pixels, origin top left (a world without a viewport has no cursor). */
+	TOptional<FVector2D> PointerOverride;
+	/** Parts from the snapshot at Unity world positions (no body, no render anchor): the editor's placement. */
+	void PlaceEditorParts();
+	UKspPartAssets& EnsurePartAssets();
+	bool IsPresenting() const;
 
 	/** One frame of the sequence above. The tick function calls it; public for callers that own the frame loop. */
 	void RunFrame(double DtReal);
@@ -188,6 +220,9 @@ private:
 	TSharedPtr<FKspInputDevice> InputDevice;
 	bool bHadFocus = true;
 	TSharedPtr<SKspHud> Hud;
+	/** The mission dialog's button was pressed. */
+	bool bCloseMissionDialog = false;
+	TSharedPtr<FKspHudAssets> HudAssets;
 	/** The HUD is in the game viewport, with the cursor shown for its buttons. */
 	bool bHudInViewport = false;
 	TSharedPtr<FKspPartWindowHost> PartWindow;
@@ -250,6 +285,9 @@ private:
 	/** Scaled bodies, skybox, sunlight and atmosphere (WP-UE-12). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspSkyView> Sky;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UKspSceneLight> SceneLight;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspTerrainView> Terrain;

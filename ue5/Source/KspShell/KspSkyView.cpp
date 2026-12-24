@@ -1,4 +1,5 @@
 #include "KspSkyView.h"
+#include "KspSceneLight.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -450,7 +451,21 @@ void UKspSkyView::UpdateLight(const FKspSkyFrame& Frame, const FKspBodyState* Do
 	// light travels from the sun towards the dominant body
 	SunLight->SetActorRotation((-Frame.SunDirection).Rotation());
 	SkySun->SetActorRotation((-Frame.SunDirection).Rotation());
-	SunLight->GetLightComponent()->SetIntensity(SunLux * LightFactor);
+	// MPC_Ksp.Sun.w: what a white surface facing the sun gets on top of the ambient, linear
+	float White = SunLux * LightFactor / UE_PI;
+	if (Frame.Light)
+	{
+		// Sun.cs's fade is core's
+		LightFactor = Frame.Light->SunFade;
+		White = UKspSceneLight::SetSun(*CastChecked<UDirectionalLightComponent>(SunLight->GetLightComponent()), *Frame.Light);
+	}
+	else
+	{
+		UDirectionalLightComponent* Surface = CastChecked<UDirectionalLightComponent>(SunLight->GetLightComponent());
+		Surface->SetLightColor(FLinearColor::White);
+		Surface->SetShadowAmount(1.0f);
+		Surface->SetIntensity(SunLux * LightFactor);
+	}
 	if (!Shared)
 	{
 		Shared = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Ksp/Materials/MPC_Ksp.MPC_Ksp"));
@@ -458,7 +473,7 @@ void UKspSkyView::UpdateLight(const FKspSkyFrame& Frame, const FKspBodyState* Do
 	if (UMaterialParameterCollectionInstance* Values = Shared ? OwnWorld->GetParameterCollectionInstance(Shared) : nullptr)
 	{
 		const FVector& Sun = Frame.SunDirection;
-		Values->SetVectorParameterValue(TEXT("Sun"), FLinearColor(Sun.X, Sun.Y, Sun.Z, SunLux * LightFactor / UE_PI));
+		Values->SetVectorParameterValue(TEXT("Sun"), FLinearColor(Sun.X, Sun.Y, Sun.Z, White));
 		// PQSMod_AerialPerspectiveMaterial.cs:49-53; heightFalloff 6.75 and atmosphereDepth 150 km on all seven bodies that have it
 		const double Height = Dominant ? FVector::Dist(Frame.CameraPosition, Frame.Anchor.ToWorld(Dominant->Position)) / FKspAxis::CmPerMetre - Dominant->Radius : 0.0;
 		Values->SetVectorParameterValue(TEXT("Air"), FLinearColor(float(FMath::Exp(-6.75 * Height / 150000.0)), 0.0f, 0.0f, 0.0f));
