@@ -210,7 +210,7 @@ Task<bool> CalculateCorrection(Budget& budget, Data& d, double startUT) {
                 d.transferTime = d.arrivalTime - burnUT;
                 if (flag) co_return true;
                 const bool sameSOIXfer = SameSOITransfer(d);
-                const Found found = co_await FindIntercept(orbit, *d.targetBody, d.transferdV, d.startBurnTime, sameSOIXfer,
+                const Found found = co_await FindIntercept(budget, orbit, *d.targetBody, d.transferdV, d.startBurnTime, sameSOIXfer,
                                                            closestApproach);
                 flag = found.found;
                 const Vector3d adjustedDV = found.dV;
@@ -287,7 +287,7 @@ struct Worker {
                 d.transferdV = vector3d;
             }
             if (!flag2 && !orbit->referenceBody->isStar) {
-                const Found found = co_await FindIntercept(orbit, target, vector3d, d.startBurnTime, flag, closestApproach);
+                const Found found = co_await FindIntercept(budget, orbit, target, vector3d, d.startBurnTime, flag, closestApproach);
                 flag2 = found.found;
                 if (flag2) d.transferdV = found.dV;
             }
