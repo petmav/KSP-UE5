@@ -1268,3 +1268,25 @@ add_test(NAME capi.commnet_real
                  --reduced ${CMAKE_CURRENT_SOURCE_DIR}/data "--craft=${KSP_HARNESS_DIR}/inputs/Ships/VAB/Ion-Powered Space Probe.craft"
                  --extraction-root ${KSP_EXTRACTION_ROOT})
 set_tests_properties(capi.commnet_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
+
+# WP-FIX-22: the craft lists and every preset ship of KSP through the C ABI; tools/wpfix22/craft_list_reference.py (own .cfg parser, nothing of
+# kspcore) names the ships and checks what the program saw. Data: harness/inputs/Ships and the GameData mirror.
+add_executable(capi_craft_list capi/capi_craft_list.c)
+target_include_directories(capi_craft_list PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_craft_list PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_craft_list PRIVATE m)
+endif()
+set(_craft_work ${CMAKE_CURRENT_BINARY_DIR}/capi_craft_list_work)
+set(_craft_args ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_craft_work}/ksp/saves ${_craft_work}/plan.tsv)
+file(MAKE_DIRECTORY ${_craft_work})
+add_test(NAME capi.craft_list_plan COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix22/craft_list_reference.py plan
+         --mirror ${KSP_GAMEDATA_ROOT} --ships ${KSP_HARNESS_DIR}/inputs/Ships --out ${_craft_work})
+add_test(NAME capi.craft_list COMMAND capi_craft_list ${_craft_args} ${_craft_work}/dump.tsv)
+add_test(NAME capi.craft_list_locked COMMAND capi_craft_list ${_craft_args} ${_craft_work}/locked.tsv locked)
+add_test(NAME capi.craft_list_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix22/craft_list_reference.py check
+         --mirror ${KSP_GAMEDATA_ROOT} --ships ${KSP_HARNESS_DIR}/inputs/Ships --dump ${_craft_work}/dump.tsv --locked ${_craft_work}/locked.tsv)
+set_tests_properties(capi.craft_list_plan PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP craft_plan)
+set_tests_properties(capi.craft_list capi.craft_list_locked PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED craft_plan FIXTURES_SETUP craft_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+set_tests_properties(capi.craft_list_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED craft_dump)

@@ -9856,7 +9856,7 @@ As in KSP, a changed field is no undo step.
 - The answer to a pre-flight check takes effect in the next frame. Reason: calls of the ABI do not run game code in the middle of a frame.
 - The values of the table above, where the decompiled code has none.
 
-`kspcore_editor_open` with `KSPCORE_EDITOR_START_FILE` runs no upgrade pipeline; that is KSP's own behaviour (`EditorDriver.StartAndLoadVessel`).
+`kspcore_editor_open` with `KSPCORE_EDITOR_START_FILE` ran no upgrade pipeline until WP-FIX-22 (see the end of this file): every caller of `EditorDriver.StartAndLoadVessel` in KSP has piped the craft first.
 
 ### Not done
 
@@ -12183,3 +12183,60 @@ sanitizers, and no report came and went; but each tree ran only once or twice. A
 - What exists only on Windows (the 3D mouse, `SpaceNavigator`) was not under a sanitizer; `capi.lifetime` runs there without one.
 - ThreadSanitizer was not part of this package.
 - Unreal is on hold: the shell's own end (`KspSim.cpp`) was only read.
+
+## WP-FIX-22: the craft list, the launch dialog and KSP's preset ships (branch `wpfix22`)
+
+Cause of the first-Unreal-run finding (18 preset ships broken in the VAB list; `KspUe5.Editor.StockCraft` could not open the Kerbal X): KSP's
+`PartLoader.getPartInfoByName` (PartLoader.cs:384) answers an old part name with the replacement a `PartReplace` upgrade script registered
+(SaveUpgradePipeline/PartReplace.cs:31, set up at the main menu, MainMenu.cs:312). The port registered the names in `SaveEnvironment::partReplacements`
+and never read them there. So the craft list, `ShipConstruct.LoadShip` and the editor's start craft saw unknown parts.
+
+What the player sees, as in KSP (`core/src/host/editor_library.cpp`, `kspcore_craft_file`):
+
+| craft | list row | name, parts, stages, cost, mass, size | warning (VAB / launch dialog) | Load | Launch |
+|---|---|---|---|---|---|
+| old part names | normal | those of the replaced parts | none | yes | yes |
+| unknown part (mod) | listed | unknown parts add no cost or mass | "Contains locked or invalid parts" / `#autoLOC_482988` | pressable, then "Loading Failed: ... is missing part X", ship unchanged | no |
+| part not researched | listed | full | the same | pressable, loads (CraftBrowserDialog.cs:1071) | button off (`can_launch` 0) |
+| unknown part module only (mod) | listed | parts whole | "Unknown Part Modules" (CraftEntry.cs:345) | yes | yes |
+
+- `CraftProfileInfo` (ported with WP-38, `fineprint/prebuilt.cpp`) is what the list reads now; new fields at the end of `kspcore_craft_file`:
+  `total_cost`, `total_mass`, `size`, `experimental`, `can_load`, `can_launch`, `warning`, `launch_warning`, `details` (which parts are missing).
+- A craft file is read once until it changes (CraftProfileInfo.cs:330 `GetSaveData`), for the lists and the subassemblies; researched parts are
+  checked again at every opening. A craft with unknown parts writes one log line naming each part once.
+- Every way into the editor: browser load and merge (pipeline, then a check for missing parts), start craft (`KSPCORE_EDITOR_START_FILE`, now
+  piped as every KSP caller of `StartAndLoadVessel` does), subassembly (was piped already). `kspcore_game_launch_craft` refuses unknown parts;
+  for unresearched parts it goes on, as `ConfirmLaunch` does (VesselSpawnDialog.cs:1398-1401): the dialog's button is what `can_launch` is for.
+
+### Gate: `capi.craft_list_plan`, `capi.craft_list`, `capi.craft_list_locked`, `capi.craft_list_reference`
+
+The reference (`tools/wpfix22/craft_list_reference.py`) reads the craft files and the mirror's `.cfg` files itself; the mirror has all 358 parts of
+the unmodded game, so nothing was added. Ships: `harness/inputs/Ships` (86 files).
+- 51 ships with no mod part: all listed with the reference's part count, stages, size, cost and mass (relative 3e-6), all loaded in the editor with
+  the same parts, and with its cost and mass after the crew is cleared. 5 of them carry modules of mods (FAR, Kethane, old landing gear) and are
+  flagged "Unknown Part Modules". FAR SkyEye's loaded mass is not compared (a fairing with a modded `modMass`).
+- 7 of them launched for 4 s, together covering the 11 old names the preset ships use; no part lost.
+- 35 ships with mod parts: listed, `can_launch` 0, every unknown part named.
+- A synthetic unknown part: refused by load, merge, start craft and launch; the ship in the editor keeps its 8 parts.
+- A career game: Kerbal X is flagged locked, `can_launch` 0.
+- The staging view's stage count differs from the craft file's for FAR Shuttle 'Montauk', FAR SkyEye, Space Station Core and Crater Crawler
+  (`ShipTemplate` counts `istg`); not examined.
+
+### Deviations from KSP (WP-FIX-22)
+- No file is written when a craft is listed or opened: KSP writes `.loadmeta` files beside crafts (CraftProfileInfo.cs:345) and rewrites an
+  upgraded craft with a `.original` copy (CraftBrowserDialog.cs:1397-1402), in the game folder for stock ships.
+- "Loading Failed" leaves the ship in the editor; KSP empties it.
+- One log line per craft with unknown parts, not one per part and reading.
+
+### Not done / not verified
+- Unreal: nothing under `ue5/` changed or run. The shell still disables Load and Merge for `compatible == 0`, where KSP keeps them pressable and
+  shows `details` in a dialog; it can use `can_load`, `can_launch` and `details`.
+- `VesselSpawnDialog`'s mass, size and part-count limit colours and messages (`#autoLOC_483009` and others) are not ported.
+- Older tests that held the port's old behaviour: `WP-13 craft trees` now builds 51 crafts (3020 parts; was 33 / 1967, the others "failed to
+  load") and states three facts of old craft files (two with `srfN` ids that are not the link parent, one whose root is not the first PART); the
+  effects tests look a deprecated part up by `DoesPartExist`.
+
+Gate with `origin/main` (#145) merged in: build rc 0; ctest 145 of 145; unit binary 1270 of 1270 cases (1790373 assertions) in random orders 11
+and 27; `pr_review.py` 0 failing; hashes `capi.flight_slice_twin` 2c4ae66445a41c81 and `capi.kerbalx_orbit` 1d5bfde53474dab6, as on `main`. WSL
+`g++ -fsyntax-only` over the changed `core/src` files and `gcc` over `capi_craft_list.c` are clean. One earlier run failed in `unit.shard.5`: the
+`WP-13 craft trees` case needed another case to have registered the part renames first; it now registers them itself.
