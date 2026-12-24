@@ -31,8 +31,9 @@ struct EngineThrustTransform {
 };
 
 struct EngineThrustPart {
-    std::vector<std::string> thrustVectorTransformName;
+    std::vector<std::string> thrustVectorTransformName;  // of each ModuleEngines (WP-FIX-21, rcs_thruster_transforms.json: thrusterTransformName of each ModuleRCS)
     std::vector<EngineThrustTransform> transforms;  // FindModelTransforms order (pre-order of the model hierarchy)
+    std::vector<EngineThrustTransform> gimbals;     // WP-FIX-21: all gimbal transforms, for a part that has some which are above no thrust transform
     std::string muOrigin, muSha256, cfgOrigin, cfgSha256;
 };
 
@@ -79,15 +80,15 @@ struct EditorHierarchy {
 
 class EngineThrustTransforms {
 public:
-    // path = <project root>/core/data/engine_thrust_transforms.json
-    static EngineThrustTransforms Load(const std::filesystem::path& path) {
+    // path = <project root>/core/data/engine_thrust_transforms.json, or rcs_thruster_transforms.json with the nameKey "thrusterTransformName" (WP-FIX-21)
+    static EngineThrustTransforms Load(const std::filesystem::path& path, const char* nameKey = "thrustVectorTransformName") {
         std::ifstream f(path, std::ios::binary);
         if (!f) throw std::runtime_error("engine thrust transforms: cannot open " + path.string());
         nlohmann::json j = nlohmann::json::parse(f);
         EngineThrustTransforms out;
         for (auto& [name, p] : j.at("parts").items()) {
             EngineThrustPart ep;
-            for (auto& n : p.at("thrustVectorTransformName")) ep.thrustVectorTransformName.push_back(n.get<std::string>());
+            for (auto& n : p.at(nameKey)) ep.thrustVectorTransformName.push_back(n.get<std::string>());
             ep.muOrigin = p.at("mu").at("origin").get<std::string>();
             ep.muSha256 = p.at("mu").at("sha256").get<std::string>();
             ep.cfgOrigin = p.at("cfg").at("origin").get<std::string>();
@@ -95,15 +96,7 @@ public:
             for (auto& t : p.at("thrustTransforms")) {
                 EngineThrustTransform et;
                 et.name = t.at("name").get<std::string>();
-                for (auto& c : t.at("chain")) {
-                    const auto cr = Bits(c.at("rotation"), 4);
-                    et.chainRotations.push_back(ksp::Quaternionf(cr[0], cr[1], cr[2], cr[3]));
-                    et.chainNames.push_back(c.at("name").get<std::string>());
-                    const auto cp = Bits(c.at("position"), 3);
-                    et.chainPositions.push_back(ksp::Vector3f(cp[0], cp[1], cp[2]));
-                    const auto cs = Bits(c.at("scale"), 3);
-                    et.chainScales.push_back(ksp::Vector3f(cs[0], cs[1], cs[2]));
-                }
+                ReadChain(t.at("chain"), et);
                 const auto q = Bits(t.at("partSpaceRotation"), 4);
                 et.partSpaceRotation = ksp::Quaternionf(q[0], q[1], q[2], q[3]);
                 const auto pos = Bits(t.at("partSpacePosition"), 3);
@@ -112,6 +105,13 @@ public:
                 et.partSpaceForward = ksp::Vector3f(fwd[0], fwd[1], fwd[2]);
                 ep.transforms.push_back(et);
             }
+            if (p.contains("gimbalTransforms"))
+                for (auto& t : p.at("gimbalTransforms")) {
+                    EngineThrustTransform et;
+                    et.name = t.at("name").get<std::string>();
+                    ReadChain(t.at("chain"), et);
+                    ep.gimbals.push_back(et);
+                }
             out.parts_[name] = std::move(ep);
         }
         return out;
@@ -169,6 +169,17 @@ public:
     }
 
 private:
+    static void ReadChain(const nlohmann::json& chain, EngineThrustTransform& et) {
+        for (auto& c : chain) {
+            const auto cr = Bits(c.at("rotation"), 4);
+            et.chainRotations.push_back(ksp::Quaternionf(cr[0], cr[1], cr[2], cr[3]));
+            et.chainNames.push_back(c.at("name").get<std::string>());
+            const auto cp = Bits(c.at("position"), 3);
+            et.chainPositions.push_back(ksp::Vector3f(cp[0], cp[1], cp[2]));
+            const auto cs = Bits(c.at("scale"), 3);
+            et.chainScales.push_back(ksp::Vector3f(cs[0], cs[1], cs[2]));
+        }
+    }
     static std::vector<float> Bits(const nlohmann::json& a, size_t n) {
         std::vector<float> v;
         if (a.size() != n) throw std::runtime_error("engine thrust transforms: bad vector length");

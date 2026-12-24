@@ -128,8 +128,8 @@ void ShipConstruction::DebugBackup() {
 // ---- load / save (ShipConstruction.cs:73-165) ---------------------------------------------------------------------------------------------
 
 // ShipConstruction.cs:73 (AutoGenerateThumbnail is a UI coroutine)
-std::unique_ptr<ShipConstruct> ShipConstruction::LoadShip(const std::string& filePath) {
-    ConfigNode::NodePtr configNode = ConfigNode::Load(filePath);
+std::unique_ptr<ShipConstruct> ShipConstruction::LoadShip(const std::string& filePath, const ConfigNode::NodePtr& node) {
+    ConfigNode::NodePtr configNode = node ? node : ConfigNode::Load(filePath);
     if (!configNode) {
         log::Error("File '" + filePath + "' not found!");
         return nullptr;

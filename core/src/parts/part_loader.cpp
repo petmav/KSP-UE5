@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <map>
 
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
@@ -260,10 +261,39 @@ PartLoader::~PartLoader() {
 }
 PartLoader* PartLoader::Instance() { return g_loader; }
 
-const AvailablePart* PartLoader::getPartInfoByName(std::string_view name) const {
-    for (const auto& ap : loadedParts)
+namespace {
+std::map<std::string, std::string, std::less<>>& PartReplacements() {  // PartLoader.cs:53
+    static std::map<std::string, std::string, std::less<>> table;
+    return table;
+}
+const AvailablePart* FindPart(const std::vector<std::unique_ptr<AvailablePart>>& parts, std::string_view name) {
+    for (const auto& ap : parts)
         if (ap->name == name) return ap.get();  // APFinderByName keeps the first of a name
     return nullptr;
+}
+}  // namespace
+
+// PartLoader.cs:366 (the first registration of a name stays)
+void PartLoader::AddPartReplacement(const std::string& oldName, const std::string& newName) { PartReplacements().emplace(oldName, newName); }
+
+// PartLoader.cs:374
+std::string PartLoader::GetPartReplacementName(std::string_view oldName) {
+    const auto it = PartReplacements().find(oldName);
+    return it != PartReplacements().end() ? it->second : std::string();
+}
+
+// PartLoader.cs:403
+bool PartLoader::DoesPartHaveReplacement(std::string_view name) { return PartReplacements().find(name) != PartReplacements().end(); }
+
+// PartLoader.cs:398
+bool PartLoader::DoesPartExist(std::string_view name) const { return FindPart(loadedParts, name) != nullptr; }
+
+// PartLoader.cs:384
+const AvailablePart* PartLoader::getPartInfoByName(std::string_view name) const {
+    const AvailablePart* found = FindPart(loadedParts, name);
+    if (found != nullptr) return found;
+    const auto it = PartReplacements().find(name);
+    return it != PartReplacements().end() ? FindPart(loadedParts, it->second) : nullptr;
 }
 
 // PartLoader.cs:985
