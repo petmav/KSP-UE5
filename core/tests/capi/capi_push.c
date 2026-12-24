@@ -47,12 +47,13 @@ static void launch(const char* craft) {
     enter_flight();
 }
 
-/* the physics of the pad holds a new ship for some frames */
+/* a new ship settles on the pad, and staging opens only some frames after the scene started (career and flight data tests wait as long) */
+#define SETTLE 100
 static void ready(const char* part) {
     int i;
     for (i = 0; i < 600 && !push_arm(part); ++i) frames(1);
     CHECK(push_arm(part));
-    frames(10);
+    frames(SETTLE);
 }
 
 static void press_mode(const char* part) {
@@ -118,7 +119,7 @@ static int lift(int argc, char** argv) {
         double start, climbed;
         launch(argv[i]);
         for (t = 0; t < 600 && !push_arm("-"); ++t) frames(1);
-        frames(10);
+        frames(SETTLE);
         start = active()->altitude;
         command(KSPCORE_CMD_SAS_ENABLE, 1, 0, 0.0, 0.0, NULL);
         command(KSPCORE_CMD_THROTTLE, 0, 0, 1.0, 0.0, NULL);
