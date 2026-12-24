@@ -478,6 +478,7 @@ add_library(kspcore STATIC
     host/part_transforms.cpp
     host/scene_hooks.cpp
     host/processing_host.cpp  # WP-28c
+    host/space_objects_host.cpp  # WP-38e
     host/moving_colliders.cpp
     host/flight_frame.cpp
     host/fx_host.cpp

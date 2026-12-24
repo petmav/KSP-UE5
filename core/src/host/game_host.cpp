@@ -1545,7 +1545,11 @@ void GameHost::Impl::Flight::CommandSetActiveVessel(uint32_t id) {
 // What Unity does a frame after a vessel was made in flight (Part.decouple / Undock): its OrbitDriver.Start (OrbitDriver.cs:98)
 void GameHost::Impl::Flight::StartNewVessels() {
     for (Vessel* v : FlightGlobals::Vessels)
-        if (v != nullptr && v->orbitDriver != nullptr && startedOrbits.insert(v->persistentId).second) v->orbitDriver->Start();
+        if (v != nullptr && v->orbitDriver != nullptr && startedOrbits.insert(v->persistentId).second) {
+            // Vessel.Start (Vessel.cs:1597) of a space object the scenario just made (WP-38e): unloaded, on rails
+            if (!v->loaded && v->lastBody == nullptr && v->vesselType == VesselType::SpaceObject) v->Start();
+            v->orbitDriver->Start();
+        }
 }
 
 bool GameHost::Impl::Flight::CanUseMap() const {
@@ -2046,6 +2050,7 @@ void GameHost::Impl::StartTrackingStation() {
     d.loop = loop.get();
     d.scheduler = &scheduler;
     d.saveFolder = saveFolder;
+    d.career = &career;
     d.attachHeightPqs = [this] { AttachHeightPqs(); };
     d.applyCommands = [this] { ApplyCommands(); };
     d.screenMessage = [this](const std::string& message, float duration) { MissionScreenMessage(message, duration); };

@@ -114,6 +114,7 @@ void SpaceObjectsEnvironment::Reset() {
     addVessel = nullptr;
     spawned.clear();
     addedNodes.clear();
+    recordAddedNodes = true;
     bodyReached = nullptr;
     discoveryUnlocked = nullptr;
     persistentVesselIdKnown = nullptr;
@@ -123,7 +124,7 @@ void SpaceObjectsEnvironment::Reset() {
 namespace {
 // HighLogic.CurrentGame.AddVessel(protoVesselNode) (Game.cs:695)
 AddedVessel AddVessel(const ConfigNode& protoVesselNode) {
-    SpaceObjectsEnvironment::addedNodes.push_back(protoVesselNode.CreateCopy());
+    if (SpaceObjectsEnvironment::recordAddedNodes) SpaceObjectsEnvironment::addedNodes.push_back(protoVesselNode.CreateCopy());
     if (SpaceObjectsEnvironment::addVessel) return SpaceObjectsEnvironment::addVessel(protoVesselNode);
     Game* game = SaveEnvironment::Current().currentGame;
     SpaceObjectsEnvironment::Spawned s;
