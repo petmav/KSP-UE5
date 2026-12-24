@@ -11538,7 +11538,7 @@ equals null once the object is destroyed, and a destroyed object's routines stop
 | 23 | `UpgradeableFacility`'s `waitForLevelSpawn` and `LoadOnSceneStart` (`unit.random_order.42` crashed with it on GitHub, see below) | the routine of a destroyed facility ran on in the process-wide scheduler | no: the hosted game makes a new scheduler for every scene | they end with the facility (`UnityLink`); `test_progress.cpp`; `test_hygiene.cpp` empties the process-wide schedulers after every test case |
 | 24 | `VesselPhysicsHost::ProcessStructuralChanges` between two events of `Part.decouple` (no memory fault; found by the test of row 22) | the change was processed with the old vessel alone, and the separated parts lost their rigid bodies for good | no listener of the host reads a state there | every vessel the parts are in by then is rebound; `test_structure_events.cpp` |
 | 25 | `GamePersistence::LoadGame` with a file cut off before its ROSTER | a game without roster and parameters (Game.cs:297 returns there; C# throws at the first use): null pointer reads in the host | yes: the PC stops while the game saves | refused like an incompatible save; `capi.damaged_save` |
-| 26 | `ShipConstruction::ShipManifest` after a mission has built its ship (`MissionSystem::ConstructShip`; standalone random order 27 crashed with it, see below) | a static raw pointer; the manifest belonged to the `MissionSystem`, which ends with `kspcore_mission_start` (mission_host.cpp:289). The next editor copies its crew from the freed manifest (editor_host_ui.cpp:128) | yes, with Making History: start a mission, go back to the main menu, open another game, place a part or load a craft in the VAB. By reading also: a launch whose ship cannot be loaded, then the VAB (`GameHost::LaunchCraft`) | an owner beside the pointer keeps it until the next one is set, as C#'s static does (MissionSystem.cs:889); `test_mission_spawn.cpp`, `capi.mission` |
+| 26 | `ShipConstruction::ShipManifest` after a mission has built its ship (`MissionSystem::ConstructShip`; standalone random order 27 crashed with it, see below) | a static raw pointer; the manifest belonged to the `MissionSystem`, which ends with `kspcore_mission_start` (mission_host.cpp:289). The next editor copies its crew from the freed manifest (editor_host_ui.cpp:128) | yes (by reading), with Making History: start a mission, go back to the main menu, open another game, place a part or load a craft in the VAB. By reading also: a launch whose ship cannot be loaded, then the VAB (`GameHost::LaunchCraft`) | an owner beside the pointer keeps it until the next one is set, as C#'s static does (MissionSystem.cs:889); `test_mission_spawn.cpp`, `capi.mission` |
 
 Read and in order: event listeners (224 classes; milestones, contracts and parameters unregister through `ProgressTracking::OnDestroy` and
 `ContractSystem::OnDestroy`), `FlightCamera`, contact host, flight logger, `EvaHost` triggers, delta-v callbacks, transmitters, currency exchange,
@@ -11619,9 +11619,16 @@ Sanitizers (clang 18, Ubuntu 24.04 in WSL, `-j3`; "report" = a line in the table
 | the same, with the leak check | lifetime, `_exit_4`, flight_slice, editor, career, eva, inventory | only `capi_eva.c` itself does not free its config node handles (12.7 MB); the core leaks nothing |
 
 
-Normal build (Windows, fresh, main `630088bd` merged, 2026-12-24 16:43 to 17:01): ctest 134 of 136 pass, 2 skipped; `capi.lifetime` 53 s; unit binary 1278 of 1278 cases,
-1,777,946 assertions, in the random orders 11 and 27; `pr_review` 0 failing checks. State hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81,
-`capi.kerbalx_orbit` 1d5bfde53474dab6. gcc's syntax check over the 39 changed `.cpp` files: no message.
+Normal build, Windows, fresh each time (2026-12-24):
+
+| tree | ctest | random orders 11 and 27 | hash of `capi.flight_slice_twin` |
+|---|---|---|---|
+| this branch with main `630088bd`, 16:43 | 134 of 136 pass, 2 skipped | 1,278 of 1,278 cases, 1,777,946 assertions, both | 2c4ae66445a41c81 |
+| this branch with main `c35ee408` (f2f183f6, before row 26 was fixed), 18:56 | 139 of 142 pass, 3 skipped | 11: 1,282 of 1,282 cases, 1,778,147 assertions; 27: CRASH after 940 cases (row 26) | 2c4ae66445a41c81 |
+| `int16` (this branch at 736dfdba, WP-28c, WP-FIX-18, WP-FIX-20), 20:12, gate of the main session | 150 of 153 pass, 3 skipped | 1,286 of 1,286 cases, 1,778,638 assertions, both | 2c4ae66445a41c81 |
+
+A green order 27 proves nothing about row 26: `test_hygiene.cpp` clears the pointer between cases now. The case in `test_mission_spawn.cpp` does; it failed 3 of 3 before
+the fix. `pr_review` on f2f183f6: 0 failing checks. The branch as it is now had no gate of its own; `int16` contains it.
 
 ### Proposal, not added: a GitHub job
 
@@ -11633,6 +11640,9 @@ sanitizers, and no report came and went; but each tree ran only once or twice. A
 
 ### Not done, not run
 
+- Prepared, waiting for a free turn: `capi.processing`, `capi.mission` and `capi.damaged_save` of `int16` under AddressSanitizer, and the reproduction of the
+  `capi.fx_legacy` crash. Until then row 21's fix is proven by `test_flight_integrator.cpp` only, and row 26's way through the hosted game is from reading:
+  `capi.mission` walks it and passed without the fix too.
 - `capi.eva_real` and `capi.career_real` skip without extracted game data.
 - What exists only on Windows (the 3D mouse, `SpaceNavigator`) was not under a sanitizer; `capi.lifetime` runs there without one.
 - ThreadSanitizer was not part of this package.
