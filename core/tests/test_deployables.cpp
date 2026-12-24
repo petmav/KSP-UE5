@@ -20,6 +20,7 @@
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part_module_data.hpp"
 #include "ksp/physics/physics_globals.hpp"
+#include "ksp/space_center/high_logic.hpp"
 #include "nlohmann/json.hpp"
 #include "resource_fixture.hpp"
 
