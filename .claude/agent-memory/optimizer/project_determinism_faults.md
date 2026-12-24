@@ -20,3 +20,7 @@ because a doubled resource rate looked like "0 steps, then 2".
 day before the final gate showed it. **How to apply:** after every physics change run
 `sed -n '/Testing: capi.kerbalx_orbit$/,/end of output/p' LastTest.log | grep STATE_HASH` and compare with the value in the newest STATUS section; write the value down, not "unmoved".
 When it moved: take the rules of the branch back one at a time (one patch per rule on a clean, committed tree, only the target `capi_kerbalx_orbit`), a run takes 10 s.
+
+**Outcome (WP-FIX-19):** the cause was one part, the Poodle of the Kerbal X: the colliders of BOTH bell variants counted in its tensor. A part's tensor comes from its colliders, so any
+change of which colliders count moves the orbit flights. Check a claim about stock parts against the real models before it goes into STATUS (a reduced model or a cfg does not tell which
+object has a collider).

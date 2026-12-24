@@ -50,3 +50,4 @@
 - [WP-33c held parts and repair lessons](wp33c-held-parts-repair-lessons.md) — empty mirror models, sandbox repair rules, repair reach
 - [WP-UE-47 editor halls lessons](wpue47-editor-halls-lessons.md) — editor scene level6, test composite double gamma, icon capture, signature slips
 - [WP-FIX-22 craft list lessons](wpfix22-craft-list-lessons.md) — part renames need KSPUpgradePipeline::Init in tests; crew mass in references
+- [WP-07b transfer planner lessons](wp07b-transfer-lessons.md) — CBUpdate in tests, Zup in references, KSP's own misses, debug builds are costly
