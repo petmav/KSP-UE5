@@ -198,6 +198,20 @@ def not_as_in_the_game(parts):
     return sorted(set(only))
 
 
+def comsat(parts):
+    """the stock ComSat Lx (its LV-T45 is the hidden old part liquidEngine2, for which KSP has no upgrade) with the LV-T45 that the editor offers; its origin
+    is at its top node, the old part's below it"""
+    old, new = parts["liquidEngine2"], parts["liquidEngine2.v2"]
+    up = node_y(old, "top") - node_y(new, "top")
+    text = (CORE.parent / "harness/inputs/Ships/VAB/ComSat Lx.craft").read_text(encoding="latin-1")  # not UTF-8: every byte is kept
+    lines = text.replace("liquidEngine2_", "liquidEngine2.v2_").splitlines()
+    at = next(i for i, s in enumerate(lines) if s.strip().startswith("part = liquidEngine2.v2_"))
+    pos = next(i for i in range(at, len(lines)) if lines[i].strip().startswith("pos = "))
+    x, y, z = (float(v) for v in lines[pos].split("=")[1].split(","))
+    lines[pos] = "\tpos = %.9g,%.9g,%.9g" % (x, y + up, z)
+    return "\n".join(lines) + "\n"
+
+
 def cases(folder):
     parts = all_parts()
     folder.mkdir(parents=True, exist_ok=True)
@@ -213,6 +227,7 @@ def cases(folder):
                 f = "rcs_%s.craft" % case
                 (folder / f).write_text(rcs_ship(name, p, parts, v), encoding="utf-8", newline="\n")
                 script.append("\t".join(["rcs", case, f, name, "0"]))
+    (folder / "ComSat Lx LV-T45.craft").write_text(comsat(parts), encoding="latin-1", newline="\n")
     (folder / "cases.txt").write_text("\n".join(script) + "\n", encoding="utf-8", newline="\n")
     print("%d ships: %d engines, %d RCS parts in all their variants" % (len(script), sum(s.startswith("engine") for s in script), sum(1 for p in parts.values() if modules(p, "ModuleRCS"))))
     wrong = not_as_in_the_game(parts)

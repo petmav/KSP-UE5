@@ -1212,8 +1212,8 @@ set(_lift_work ${CMAKE_CURRENT_BINARY_DIR}/capi_lift_work)
 file(MAKE_DIRECTORY ${_lift_work})
 add_test(NAME capi.lift_off
          COMMAND capi_push ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_lift_work}/ksp/saves lift
-                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/ComSat Lx.craft" 10 100 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/PT Series Munsplorer.craft" 10 100)
-set_tests_properties(capi.lift_off PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+                 "${_push_work}/ComSat Lx LV-T45.craft" 10 100 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/PT Series Munsplorer.craft" 10 100)
+set_tests_properties(capi.lift_off PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED push_cases ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
 # WP-39c: the communication network in the hosted game (kspcore_commnet.h): a probe behind the Mun, a relay, what is refused without
 # contact, science with and without a link, save and load, the network off. The link states are checked against tools/wp39c/check_links.py.
