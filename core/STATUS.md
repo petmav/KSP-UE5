@@ -12197,3 +12197,73 @@ sanitizers, and no report came and went; but each tree ran only once or twice. A
 - `capi.eva_real` and `capi.career_real` skip without extracted game data.
 - What exists only on Windows (the 3D mouse, `SpaceNavigator`) was not under a sanitizer; `capi.lifetime` runs there without one.
 - Unreal is on hold: the shell's own end (`KspSim.cpp`) was only read.
+
+## WP-38e: asteroids, comets and contracts in the hosted game (branch `wp38e`, from int16 `42721a8c`, `origin/main` `94e49fa4` merged)
+
+The classes were ported (WP-38b, 38c, 38d) and no host ran them. Now flight, space center and tracking station do.
+
+### What runs
+
+| what | spec (`decompiled/KSP-Decompiled/Assembly-CSharp/`) | where |
+|---|---|---|
+| `ScenarioDiscoverableObjects`: `Start` (seed, discovery level of the tracking station, spawn daemon), spawn, expiry, `untrackedIDs` / `discoveredIDs` / `lastSeed` / `sizeCurve` in the save | ScenarioDiscoverableObjects.cs:114, :159, :182, :194, :219 | `src/host/space_objects_host.cpp`, started by `CareerHost::Start` |
+| comets: `CometManager`, `CometVessel.OnStart`, `Update`, `UpdateVFXDimensions`, naming on discovery | CometManager.cs:296, :313; CometVessel.cs:126, :294, :307, :325 | `space_objects_host.cpp`, `src/modules/comet_vessel.cpp` |
+| contracts in the tracking station (the same `CareerHost` as the space center, with `ContractSystem`, `ScenarioContractEvents`, the space object scenario) | Contracts/ContractSystem.cs:13; FinePrint/ScenarioContractEvents.cs:10 | `src/host/tracking_station_host.cpp` |
+| `ScenarioContractEvents`' invoke and the tourists' departure, which no host advanced | FinePrint/ScenarioContractEvents.cs:126, :142 | `CareerHost::Update` |
+| the career's messages (they were dropped: no host set `postMessage`), newest 100 | | `CareerHost::Messages`, `kspcore_space.h` |
+| `ModuleAsteroid.OnStart` / `ModuleComet.OnStart`: seed, primary or secondary state, radius, procedural volume, mass | ModuleAsteroid.cs:68; ModuleComet.cs:183; ProceduralAsteroid.cs:34; ProceduralSpaceObject.cs:93 | `src/modules/space_object_prefabs.cpp` |
+| comet state for the shell (coma, tails: size and direction) and the messages | CometVFXController.cs:308 | `include/kspcore/kspcore_space.h`, `src/capi/kspcore_space.cpp`; additions only, no commands |
+
+Game modes are KSP's: objects appear only when `UnlockedSpaceObjectDiscovery` of the tracking station's level says so (sandbox always;
+a new career not until the tracking station is upgraded). Only owned vessels can be flown from the tracking station (SpaceTracking.cs:586):
+one reaches an object with a craft, and it loads when the craft is near.
+
+### The procedural prefab data
+
+The prefab values ("Procedural/PA_A" to "PC_I": radius, noise mods, sphere vertices) are game data and are not committed.
+`tools/wp38e/extract_space_object_prefabs.py <game> <harness lib> <extraction root>` writes `space_objects/prefabs.cfg` from the player's
+`KSP_x64_Data/resources.assets` (run here from the unmodded copy into the scratchpad: 18 prefabs, 3 spheres). **Without that file an asteroid
+or comet that comes to life keeps the 150 t of its part config**, with a warning. No gate compares a mass against the real game's: the
+saves of the repository hold no asteroid that was ever loaded.
+
+### Checks (measured on this branch)
+
+| check | rows | result |
+|---|---|---|
+| the asteroid KSP spawned into `testdata/saves/physprofile/persistent.sfs`, replayed from its `lastSeed`: name, size, part seed, lifetime, `refTime`, `EPH` | 1 asteroid | equal (lifetime 1e-15, `EPH` 1e-12 relative) |
+| its orbit: position and velocity offsets from the home world | 1 | after ONE rotation about the pole (2.13839e-05 rad, the flight's `Planetarium.InverseRotAngle`; fitted on the position): position 3.4e-05 m of 2.2176e+07 m, velocity 1.2e-11 m/s of 262.7 m/s |
+| `tools/wp38e/reference.py` (from the C#, synthetic prefabs): procedural volume | 20 (2 prefabs x 10 seeds) | 0 ULP |
+| tracking station: spawn, track, forget, space center, save, load twice (the same names after the same warp), 40 days (the untracked of the start are gone, the tracked one not), fly refused, a craft written next to it, mass of a sphere of the drawn radius | 1 flight | pass (mass 1e-5 relative) |
+| 50 years at 100,000 x in the tracking station (230,041 frames, 145 s on this PC under load) | | at most 10 objects and 10 held vessels at once, at least 4,171 spawns |
+| career, tracking station: a recovery completes its contract and pays, a deadline passes, an offer expires, two messages | 3 contracts | pass |
+
+The spawn, orbit, expiry and seed draws themselves are WP-38d's gate (`tools/wp38d/space_objects_reference.py`, unchanged).
+
+### Deviations from KSP
+
+- `ContractSystem`, the scenario and the comets run in flight, space center and tracking station. KSP also has a `TimeWarp` at the space
+  center; the port's space center has none, so the scenario waits 15 s between checks there.
+- The space objects host keeps a list of added vessel nodes only for tests (`recordAddedNodes` off), and destroys dead space object vessels
+  at the next frame (C# destroys the GameObject at the end of the frame).
+- The tracking station saves through its own `Save`; `CareerHost` does not write back when the scene is left there.
+- Messages are kept as a list of 100 for the shell; `MessageSystem` (read state, saved messages) is not ported.
+
+### Not done
+
+- **No procedural mesh or collider.** An asteroid or comet that comes to life has its mass, but nothing to touch: it cannot be landed on,
+  grabbed by the claw, or hit. **So a drill still finds nothing on a free object** (`ModuleAsteroidDrill.cs:161` casts a ray at it);
+  WP-28c's note "the asteroid's mass module is not hosted" is done, this is what is left. Needed: the mesh from the same sphere and noise
+  (`SphereBaseSO.CreateMesh`), a convex collider of it in the physics, and the claw on it.
+- The drag cube of the size class (`ModuleAsteroid.UpdateDragCube`), the part title rename, the sample experiment's EVA event.
+- Comet fragments from dynamic pressure (`ModuleComet.OnFixedUpdate`), geysers and dust: not hosted.
+- `SentinelScenario` is loaded and saved, its `Start` is not run (it spawns only with a deployed sentinel telescope).
+- `CometVessel`'s other event handlers (persistent id changes, decoupling).
+- Nothing was drawn in Unreal. The shell needs: coma and tails from `kspcore_space_comets`, the messages, and the unknown-object rows the
+  tracking list already has.
+
+### Data files
+
+| file | origin | sha256 |
+|---|---|---|
+| `tests/data/wp38e/space_objects/prefabs.cfg` | `tools/wp38e/reference.py --write` (synthetic, no game data) | `edc3c65897fa28e5192f84a561cb46a13aa263fa732c2350b7751f6fb75c7ff8` |
+| `tests/data/wp38e/volumes.tsv` | the same | `ee3fc0fe51aa86def1d6152de2cc0868f0d3ee8dc610349db1fd56a045372f89` |

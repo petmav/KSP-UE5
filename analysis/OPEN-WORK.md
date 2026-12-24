@@ -39,7 +39,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 19 | Reentry flames and vapour trails; ground dust under engines. No drawing code found for them | WP-48 | aero effects, `ModuleSurfaceFX` | M | Unreal; game | nothing |
 | 20 | Right light of day and night (the game's ambient and sunlight): unfinished, off by default, its test fails | WP-UE-11e | `KspSceneLight` (#135) | M | Unreal | nothing |
 | 21 | Other worlds look unfinished: water only on Kerbin (Eve and Laythe not ported), detailed ground only on Kerbin, only the KSC has buildings drawn (other launch sites are bare) | WP-UE-11 / 13 | `PQSMod_RemoveQuadMap`, `extract_game_assets.py` | M | game; Unreal | nothing |
-| 22 | No new asteroids or comets appear, none are drawn, and contracts do not complete in the tracking station | WP-38 / 44 | `ScenarioDiscoverableObjects` not hosted; `CometManager` visuals | M | none for spawning; Unreal | nothing |
+| 22 | Asteroids and comets appear, are tracked and expire, and contracts go on outside flight (WP-38e), but: none are drawn, and an object that comes to life has no mesh and no collider (it cannot be grabbed or landed on, a drill finds nothing) | WP-09 / 38 | `ProceduralAsteroid` mesh and convex collider; drawing from `kspcore_space.h` | M | the player's game (prefab extraction); Unreal | nothing |
 | 23 | Docking: a ship cannot dock to itself (a port as the target: done by WP-FIX-20) | WP-25 | `DockingEnvironment::createSameVesselJoint` | S | none | nothing |
 | 24 | done in WP-28c: engine flames heat and push what they hit | WP-23 | `src/physics/exhaust_damage.cpp` | | | |
 | 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them | WP-47 | `CameraFXModules/*`, `VABCamera`, `SPHCamera`, `SpaceCenterCamera` | M | none; Unreal to see it | nothing |
@@ -81,8 +81,8 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
    panel and warp / date readouts. Tests: each number against an independent computation from snapshot data over a scripted flight.
 8. **Transfer planner** (M). The numbers of `TransferTypeSimple` and the maneuver tool: departure time, angle and burn for a chosen body.
    Tests: against a Python reference from the C#; a warp to the window followed by the burn produces an encounter in core.
-9. **Asteroids, comets and contracts outside flight** (M). Host `ScenarioDiscoverableObjects` in flight, space center and tracking station and
-   run contracts in the tracking station. Tests: seeded spawn and expiry against a reference; a recovery there completes its contract.
+9. **Asteroid and comet bodies** (M; hosting and contracts outside flight done by WP-38e). The procedural mesh of an object and its convex
+   collider, so that the claw, landing and drills work. Tests: vertices against a Python reference; a claw grabs one and a drill finds ore.
 10. **Cameras, rest** (M). The editor and space center camera controllers and the engine / explosion shake. Tests: scripted input sequences
     against a Python reference at 0 ULP, as `WP-UE-03` did for the flight camera.
 
