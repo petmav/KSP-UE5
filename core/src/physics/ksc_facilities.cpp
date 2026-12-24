@@ -35,7 +35,9 @@ void UpgradeableSlave::OnAwake() {
 // UpgradeableSlave.cs:38
 void UpgradeableSlave::OnStart() {
     CareerEnvironment::Current().Scheduler().StartCoroutine(
-        CallbackUtil::DelayedCallback(3, Callback<>::Lambda(this, [this] { UpdateLevel(); })));
+        CallbackUtil::DelayedCallback(3, Callback<>::Lambda(this, [self = UnityLink<UpgradeableSlave>(this)] {
+            if (self != nullptr) self->UpdateLevel();
+        })));
 }
 
 // UpgradeableSlave.cs:46

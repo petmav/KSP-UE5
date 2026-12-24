@@ -228,9 +228,13 @@ void FlightEVA::onEVAAborted() {
     fromPart_ = nullptr;
 }
 
-// FlightEVA.cs:285
+// FlightEVA.cs:285. A kerbal destroyed before it is ready never becomes ready: the C# waits to the end of the scene, here the routine ends (WP-FIX-16)
 Enumerator FlightEVA::SwitchToEVAVesselWhenReady(KerbalEVA* eva) {
-    while (!eva->Ready) co_yield YieldInstruction::Null();
+    while (!eva->Ready) {
+        co_yield YieldInstruction::Null();
+        const std::vector<KerbalEVA*>& live = KerbalEVA::Live();
+        if (std::find(live.begin(), live.end(), eva) == live.end()) co_return;
+    }
     if (FlightGlobals::ForceSetActiveVessel(eva->VesselPtr())) {
         if (FlightEvaEnvironment::setNeutralControls) FlightEvaEnvironment::setNeutralControls();
     }

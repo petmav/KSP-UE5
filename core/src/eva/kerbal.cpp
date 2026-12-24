@@ -35,6 +35,7 @@ Kerbal::Kerbal() {
 Kerbal::~Kerbal() {
     if (KerbalEnvironment::portraitGallery && portraitRegistered) KerbalEnvironment::portraitGallery(*this, false);
     GE::onVesselSituationChange.Remove(this, &Kerbal::onVesselSitChange);
+    if (stateTimer && ScienceEnvironment::scheduler != nullptr) ScienceEnvironment::scheduler->StopCoroutine(stateTimer);  // Unity does (WP-FIX-16)
     headRendererEnabled.clear();
 }
 

@@ -211,13 +211,13 @@ void PartModuleForces::FixedUpdate(VesselPhysicsHost& host) {
         // (a vessel destroyed by an earlier one's modules in this pass gets no further callbacks, as in FlightScene)
         if (v == nullptr || std::find(FlightGlobals::Vessels.begin(), FlightGlobals::Vessels.end(), v) == FlightGlobals::Vessels.end()) continue;
         if (!v->loaded || v->state == Vessel::State::DEAD) continue;
-        FixedUpdateVessel(*v, host.Find(*v));
+        FixedUpdateVessel(*v, host.Find(*v), &host);
     }
     for (Part* p : std::exchange(exploding, {}))
         if (p->State() != PartStates::DEAD) p->explode();
 }
 
-void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
+void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp, const VesselPhysicsHost* host) {
     const std::vector<Part*> parts = v.parts;
     for (Part* part : parts) {
         if (part == nullptr) continue;
@@ -229,6 +229,7 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
         for (size_t i = 0; i < part->Modules().Count(); ++i) {
             PartModule* m = part->Modules().GetModule(i);
             const FlightRole role = m->Role();  // a class added to this chain needs a role of its own (FlightRole, ClassifyFlightRole)
+            if (host != nullptr) vp = host->Find(v);  // a module before this one may have had the vessel rebound (WP-FIX-16)
             if (role == FlightRole::Engines) {
                 if (engines) EngineFixedUpdate(*part, static_cast<ModuleEngines&>(*m), v, vp);
             } else if (role == FlightRole::RCS) {
