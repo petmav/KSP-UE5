@@ -382,16 +382,19 @@ int main(int argc, char** argv) {
     load_screen(SCENE_TRACKING);
     {
         const kspcore_tracking_view* v = kspcore_tracking_get(sim);
-        uint32_t id;
+        uint32_t id = 0, i, craft = 0;
         CHECK(v != NULL && v->valid && v->row_count >= 1);
-        id = v->rows[0].vessel_id;
+        for (i = 0; i < v->row_count; ++i) /* the list holds asteroids and comets too (capi_craft.h) */
+            if (v->rows[i].type != KSPCORE_VESSELTYPE_SPACE_OBJECT && craft++ == 0) id = v->rows[i].vessel_id;
+        CHECK(craft == 1);
         command(KSPCORE_CMD_TRACKING_SELECT, (int)id, 0, 0.0, 0.0, NULL);
         v = kspcore_tracking_get(sim);
         CHECK(v->selected_vessel == id);
         CHECK(kspcore_tracking_selected(sim)->valid && kspcore_tracking_selected(sim)->refusal[KSPCORE_TRACKING_ACTION_RECOVER][0] == 0);
         command(KSPCORE_CMD_TRACKING_RECOVER, (int)id, 0, 0.0, 0.0, NULL);
         v = kspcore_tracking_get(sim);
-        CHECK(v->last_ok == 1 && v->row_count == 0);
+        CHECK(v->last_ok == 1);
+        for (i = 0; i < v->row_count; ++i) CHECK(v->rows[i].type == KSPCORE_VESSELTYPE_SPACE_OBJECT);
     }
     load_screen(SCENE_SPACECENTER);
     CHECK(funds_now() > funds);

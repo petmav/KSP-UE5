@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "kspcore/kspcore_frame.h"
+#include "capi_craft.h"
 #include "kspcore/kspcore_game.h"
 #include "kspcore/kspcore_view.h"
 
@@ -367,7 +368,7 @@ typedef struct save_mass {
 static int vessel_masses(const char* name, save_mass* out, int capacity) {
     char path[1024], line[4096], last[64] = "", resource[64] = "";
     FILE* f;
-    int depth = 0, vessel_depth = -1, part_depth = -1, resource_depth = -1, n = 0;
+    int object = 0, depth = 0, vessel_depth = -1, part_depth = -1, resource_depth = -1, n = 0;
     save_path(path, sizeof path, name);
     f = fopen(path, "r");
     CHECK(f != NULL);
@@ -387,8 +388,13 @@ static int vessel_masses(const char* name, save_mass* out, int capacity) {
         } else if (words == 1 && strcmp(word, "}") == 0) {
             if (depth == resource_depth) resource_depth = -1;
             if (depth == part_depth) part_depth = -1;
-            if (depth == vessel_depth) vessel_depth = -1;
+            if (depth == vessel_depth) {
+                vessel_depth = -1;
+                if (object) --n, object = 0; /* craft only: not the asteroids and comets the spawner adds (capi_craft.h) */
+            }
             --depth;
+        } else if (depth == vessel_depth && (v = value_of(line, "type")) != NULL && strncmp(v, "SpaceObject", 11) == 0) {
+            object = 1;
         } else if (depth == vessel_depth && (v = value_of(line, "persistentId")) != NULL) {
             out[n - 1].id = (int32_t)strtoul(v, NULL, 10);
         } else if (depth == part_depth && (v = value_of(line, "mass")) != NULL) {
@@ -530,7 +536,7 @@ int main(int argc, char** argv) {
     /* ---- the control flight: the undivided craft ---- */
     resume("orbit");
     frames(150);
-    CHECK(kspcore_snapshot(sim)->vessel_count == 1);
+    CHECK(craft_in(kspcore_snapshot(sim)) == 1);
     CHECK(kspcore_snapshot(sim)->frame.frame_kind == KSPCORE_FRAME_INERTIAL);
     pod = active_id();
     CHECK(vessel(pod)->situation == 32); /* Vessel.Situations.ORBITING */
@@ -565,10 +571,10 @@ int main(int argc, char** argv) {
     n_seen = 0;
     command(KSPCORE_CMD_PART_EVENT, (int)decoupler, 0, 0.0, "Decouple");
     frames(2);
-    CHECK(kspcore_snapshot(sim)->vessel_count == 2);
+    CHECK(craft_in(kspcore_snapshot(sim)) == 2);
     CHECK(count_events(KSPCORE_EVENT_VESSEL_CREATED) == 1);
     CHECK(count_events(KSPCORE_EVENT_STRUCTURE_CHANGED) == 1);
-    stage = kspcore_snapshot(sim)->vessels[0].id == pod ? kspcore_snapshot(sim)->vessels[1].id : kspcore_snapshot(sim)->vessels[0].id;
+    stage = craft_at(kspcore_snapshot(sim), 0)->id == pod ? craft_at(kspcore_snapshot(sim), 1)->id : craft_at(kspcore_snapshot(sim), 0)->id;
     for (i = 0; i < n_seen; ++i)
         if (seen[i].kind == KSPCORE_EVENT_STRUCTURE_CHANGED) CHECK(seen[i].id == pod);
     CHECK(active_id() == pod);

@@ -451,6 +451,7 @@ add_library(kspcore STATIC
     capi/kspcore_space_center.cpp
     capi/kspcore_career.cpp
     capi/kspcore_commnet.cpp
+    capi/kspcore_space.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp
@@ -485,6 +486,8 @@ add_library(kspcore STATIC
     host/part_transforms.cpp
     host/scene_hooks.cpp
     host/processing_host.cpp  # WP-28c
+    host/space_objects_host.cpp  # WP-38e
+    modules/space_object_prefabs.cpp  # WP-38e
     host/moving_colliders.cpp
     host/model_rules.cpp
     host/fairing_colliders.cpp

@@ -13,6 +13,7 @@
  */
 #include "capi_followups_common.h"
 #include "kspcore/kspcore_editor.h"
+#include "capi_craft.h"
 #include "kspcore/kspcore_eva.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_inventory.h"
@@ -114,7 +115,7 @@ static void until(const char* state, int key, uint32_t kerbal, int limit) {
     CHECK(strcmp(eva.fsm_state, state) == 0);
 }
 
-static int vessel_count(void) { return (int)snap()->vessel_count; }
+static int vessel_count(void) { return (int)craft_in(snap()); }
 
 static void slots_of(const char* tag, uint32_t part, const char* kerbal) {
     kspcore_inventory_slot s[8];

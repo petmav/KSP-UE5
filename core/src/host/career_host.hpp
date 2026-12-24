@@ -4,6 +4,8 @@
 // is Prepare, the scene's Load, Start; Update once per frame; End when the scene is left.
 #pragma once
 
+#include <cstdint>
+#include <deque>
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,6 +20,12 @@ namespace ksp::host {
 
 class ScienceDialog;
 
+// MessageSystem.AddMessage (MessageSystem.cs): what the career tells the player (a contract completed, failed or expired, ...)
+struct CareerMessage {
+    uint32_t serial = 0;  // counts up over the life of the host
+    std::string title, text;
+};
+
 class CareerHost {
 public:
     CareerHost();
@@ -29,8 +37,9 @@ public:
 
     // before the scene loads the game's ScenarioModules. `home` is the home world (the space center stands on it).
     void Prepare(CoroutineScheduler& scheduler, const std::string& gameRoot, CelestialBody& home);
-    // the modules are loaded: their Start, the facilities, and from here on the write-back into HighLogic.CurrentGame
-    void Start();
+    // the modules are loaded: their Start, the facilities, and (writeBack) from here on the write-back into HighLogic.CurrentGame when the
+    // scene is left; a scene that saves itself (the tracking station) takes writeBack false
+    void Start(bool writeBack = true);
     // MonoBehaviour.Update of the modules that have one
     void Update();
     // the game's scenarios = what the live modules would save
@@ -46,6 +55,10 @@ public:
     ScienceDialog& Science();
     // the applicant names can be generated (the prefab data's CREW_NAMES, or the game's own loader)
     bool CrewNames() const;
+
+    // the newest messages (kMessagesKept), oldest first; kept over the scenes
+    const std::deque<CareerMessage>& Messages() const;
+    static constexpr size_t kMessagesKept = 100;
 
     SpaceCenterBuilding* Building(const std::string& facilityName);
     const std::vector<std::string>& FacilityNames() const;

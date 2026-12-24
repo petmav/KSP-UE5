@@ -97,7 +97,7 @@ bool FKspCareerPanelsTest::RunTest(const FString& Parameters)
 	TArray<FKspCraftRow> List;
 	List.AddDefaulted();
 	List[0].Path = TEXT("p/a.craft");
-	List[0].bCompatible = true;
+	List[0].bCanLaunch = true;
 	List.AddDefaulted();
 	List[1].Path = TEXT("p/b.craft");
 	List[1].Error = TEXT("Contains locked or invalid parts");

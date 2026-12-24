@@ -15,7 +15,7 @@
 FlightCameraEnvironment::{vesselTargetPosition, displaySpeed, displayVelocity, vesselTransform, referenceTransform, mainBody, eccentricity, PeA, radarAltitude, craftSize, partTransform, CoMOffset, partVessel, mainBodyAt, pause, uiShowing, mouseDoubleClick} | core | the camera reads the active vessel, its parts and FlightGlobals itself
 PlanetariumCameraEnvironment::{pause, inverseRotAngle, loadedSceneIsFlightOrTrackingStation} | core | core reads FlightDriver, Planetarium; the host runs the map in flight and tracking station only
 PlanetariumCameraEnvironment::{maneuverGizmoHasMouseFocus} | shell | the maneuver gizmo is drawn and picked by the shell
-CareerEnvironment::{worldFirstMessage, postMessage} | gap | S: progress and contracts: the message list (MessageSystem) is not hosted, so "world first" and strategy messages are dropped; the rewards themselves are paid
+CareerEnvironment::{worldFirstMessage} | gap | S: the "world first" notice is not posted; the rewards themselves are paid
 CareerEnvironment::{upgradeEntryCost} | gap | S: part upgrades cannot be bought: the research screen has no button for them and nothing sends OnPartUpgradePurchased (no stock part has one)
 CareerEnvironment::{getHomeBody} | core | core takes the home world from FlightGlobals
 CareerEnvironment::{kerbalRefLockReason} | core | a kerbal in an inventory-less seat is asked through the crew; the text is the one of the general case
@@ -23,7 +23,6 @@ FlightGlobals::Environment::{cameraPosition, startAndFocusVessel, checkReference
 CommNetVessel::{OnNetworkUpdate} | test | an observer (CommNetVessel.OnNetworkUpdate)
 CommNetEnvironment::{bodyTransform, debugLog} | core | the network's body has a transform of its own (commnet_scene.cpp); the other is a developer's log
 ContractsEnvironment::{gameTime, newGuid, nowTicks, partModelPurchased} | core | Planetarium, a random guid, the clock and ResearchAndDevelopment are core's own
-ContractsEnvironment::{postMessage} | gap | S: the message list (MessageSystem) is not hosted: contract messages are dropped
 ContractsEnvironment::{biomeNameAt} | gap | L: biome maps are not read (no pixel data in the repository, no reader in core): "reach biome" contracts are never met
 ContractsEnvironment::{spawnPreBuiltShip} | gap | M: contracts that place a prepared vessel or station (PreBuiltContract) do not spawn it
 {highestPeakProvider} | gap | M: "highest peak" of a body is 0: the walk over the PQS mods is not written; the altitude band of some science contracts is lower
@@ -58,7 +57,7 @@ SpecificVesselParameter::{refreshContractRequested} | shell | the contract list 
 PreBuiltEnvironment::{fileExists} | core | the file system
 PreBuiltSpawnEnvironment::{putShipToGround, checkLaunchClamps, surfaceHeight, toggleVesselComponents, setVesselOrbit, resetKSCMarkers, loadedScene} | gap | M: contracts that place a prepared vessel or station do not spawn it (see ContractsEnvironment::spawnPreBuiltShip)
 CometManager::{explodeWithDebris, cometFragmentDynamicPressureModifier} | gap | M: a comet that breaks up in the atmosphere leaves no fragments
-SpaceObjectsEnvironment::{gameDatabaseConfigNodes, addVessel, bodyReached} | core | the game database, the flight state and ProgressTracking are core's own
+SpaceObjectsEnvironment::{bodyReached} | core | ProgressTracking is core's own
 FinePrintEnvironment::{researchedValidContractObjectives, haveModuleTech, probeCoresUnlocked, deltaTime} | core | R&D and Vessel::env answer
 FinePrintEnvironment::{waypointManagerPresent, lateralDistanceToVessel, setupOrbitRenderer, cleanupOrbitRenderer, orbitRendererDriverOrbit} | gap | M: contract waypoints and contract orbits are not shown on the map (waypoint manager, orbit renderers)
 FinePrintEnvironment::NavWaypointSeam::{isActive, isUsing, isBlinking, setBlinking, deactivate, setup} | gap | M: no navigation waypoint on the navball (with the waypoint manager)

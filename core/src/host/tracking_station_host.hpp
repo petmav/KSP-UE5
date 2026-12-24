@@ -24,6 +24,8 @@ class PlayerLoop;
 
 namespace ksp::host {
 
+class CareerHost;
+
 // what the scene needs of the host
 struct TrackingStationDeps {
     CelestialSystem* system = nullptr;
@@ -31,6 +33,7 @@ struct TrackingStationDeps {
     PlayerLoop* loop = nullptr;
     CoroutineScheduler* scheduler = nullptr;
     std::string saveFolder;
+    CareerHost* career = nullptr;  // the ScenarioModules' seams and their Start / Update (the host ends it)
     std::function<void()> attachHeightPqs;
     std::function<void()> applyCommands;  // the host's command queue (ours come back to Command)
     std::function<void(const std::string& message, float duration)> screenMessage;

@@ -134,6 +134,14 @@ def check_recovery(work, game_root):
             total += parts[value(stored, "partName")] * float(value(stored, "quantity", "1"))
             carried += 1
     assert carried == 2, carried  # the parachute and the jetpack of a kerbal's suit
+    # The crew report is also the first science from the home world: the tracking station runs ProgressTracking (ProgressTracking.cs:7), whose
+    # "Science" node (KSPAchievements/CelestialBodyScience.cs) pays the passive share of a world first (FinePrint/Utilities/ProgressUtilities.cs:488):
+    # BaseReward x PassiveBaseRatio x ScoreProgressType(SCIENCE, home) = 0.2 (ProgressUtilities.cs:372); the prestige factor (Trivial) and the
+    # home world's destination weight are 1
+    cfg_text = (game_root / "GameData" / "Squad" / "Contracts" / "Contracts.cfg").read_text(encoding="utf-8-sig", errors="replace")
+    progression = blocks(re.sub(r"//[^\n]*", "", cfg_text), "Progression")[0]
+    milestone = round(float(value(blocks(progression, "Funds")[0], "BaseReward")) * float(value(progression, "PassiveBaseRatio")) * 0.2)
+    total += milestone
     funds_gain = float(funds1) - float(funds0)
     science_gain = float(sci1) - float(sci0)
     science = 5.0 / 1.0 * 0.3  # the report's data / data scale x subject value (crewReport baseValue 5, landed at Kerbin 0.3)

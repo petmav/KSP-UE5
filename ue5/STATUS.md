@@ -1430,3 +1430,17 @@ Also in this package, from the pictures of the first round:
 
 Tests: `KspUe5.Editor.HallBuild` (every level of both halls, counts, nothing missing), `KspUe5.Editor.HallScreen` (both on screen with a craft;
 pictures `Saved/Editor/20_*`, `21_*` with `-Render`), and in `BuildAndLaunch` checks of the icons, the labels and the highlight.
+
+## The VAB's screen: action groups, amounts, variants, subassemblies (WP-UE-41b, branch `wpue41b`): compiled, not yet run
+
+Over core's calls of WP-40d; the craft list uses the fields of WP-FIX-22 (`wpfix22` merged).
+
+* Action groups: "Groups" on the tool bar (enabled when the building's level allows them) opens three columns: the groups, what the chosen
+  group holds (click: remove), the actions of the selected parts (click: add; reset rows). A click on a part selects it, with Shift also.
+* Part window: a slider under each resource (core snaps to tenths) and one button per variant.
+* Subassemblies: tab "Sub": name and save the held branch, take an entry into the hand, delete it; questions before overwriting and deleting.
+* Craft list: cost, mass and warning per row, the missing parts of a row that is chosen; Load and Merge follow `can_load`, the launch pad's
+  list `can_launch`.
+
+Not built: action sets 1 to 4 and their switches and names, the options of an axis (invert, incremental, speed), the switches of the part
+window (reaction wheel mode, parachute safety, engine plate nodes), and what WP-40e leaves out. Test `KspUe5.Editor.Features`.

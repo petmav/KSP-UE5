@@ -27,6 +27,7 @@ typedef struct saved_vessels {
     int count;
     char pid[MAX_VESSELS][64];
     char persistent_id[MAX_VESSELS][32];
+    int index[MAX_VESSELS];
 } saved_vessels;
 
 static kspcore_sim* sim;
@@ -46,8 +47,12 @@ static char* value_at(char* line, int tabs, const char* key) {
 }
 
 /* GAME { FLIGHTSTATE { VESSEL { pid, persistentId: two tabs. `out_path` non-NULL: a copy in which the second vessel has the first's ids */
+/* The craft of a save: the asteroids and comets the running ScenarioDiscoverableObjects added (ScenarioDiscoverableObjects.cs:183) are
+ * left out; index[] is each craft's place among the save's VESSEL nodes. */
 static saved_vessels read_vessels(const char* file, const char* out_path) {
     saved_vessels r;
+    char objects[64][64], last[64] = "";
+    int n_objects = 0, node = 0, skip = 0, i;
     char path[1024], line[4096], copy[4096];
     FILE* in;
     FILE* out = NULL;
@@ -55,6 +60,16 @@ static saved_vessels read_vessels(const char* file, const char* out_path) {
     save_path(path, sizeof path, file);
     in = fopen(path, "rb");
     CHECK(in != NULL);
+    while (fgets(line, sizeof line, in) != NULL) {
+        const char* v;
+        if ((v = value_at(line, 3, "pid")) != NULL)
+            snprintf(last, sizeof last, "%s", v);
+        else if ((v = value_at(line, 3, "type")) != NULL && strncmp(v, "SpaceObject", 11) == 0) {
+            CHECK(n_objects < 64);
+            snprintf(objects[n_objects++], sizeof objects[0], "%s", last);
+        }
+    }
+    rewind(in);
     if (out_path != NULL) {
         out = fopen(out_path, "wb");
         CHECK(out != NULL);
@@ -63,11 +78,17 @@ static saved_vessels read_vessels(const char* file, const char* out_path) {
         const char* v;
         strcpy(copy, line);
         if ((v = value_at(line, 3, "pid")) != NULL) {
+            skip = 0;
+            for (i = 0; i < n_objects; ++i) skip |= strcmp(objects[i], v) == 0;
+            ++node;
+        }
+        if (v != NULL && !skip) {
             CHECK(r.count < MAX_VESSELS);
+            r.index[r.count] = node - 1;
             snprintf(r.pid[r.count], sizeof r.pid[0], "%s", v);
             if (out != NULL && r.count == 1) snprintf(copy, sizeof copy, "\t\t\tpid = %s\r\n", r.pid[0]);
             ++r.count;
-        } else if ((v = value_at(line, 3, "persistentId")) != NULL && r.count > 0) {
+        } else if (v == NULL && !skip && (v = value_at(line, 3, "persistentId")) != NULL && r.count > 0) {
             snprintf(r.persistent_id[r.count - 1], sizeof r.persistent_id[0], "%s", v);
             if (out != NULL && r.count == 2) snprintf(copy, sizeof copy, "\t\t\tpersistentId = %s\r\n", r.persistent_id[0]);
         }
@@ -162,7 +183,7 @@ int main(int argc, char** argv) {
         read_vessels("both", path);
         after = read_vessels("dup", NULL);
         CHECK(after.count == 2 && strcmp(after.pid[0], after.pid[1]) == 0);
-        CHECK(kspcore_game_fly_vessel(sim, "ids", "dup", 1) == 1);
+        CHECK(kspcore_game_fly_vessel(sim, "ids", "dup", after.index[1]) == 1);
         enter_flight();
         CHECK(kspcore_game_save(sim, "ids", "dup_saved") == 1);
         after = read_vessels("dup_saved", NULL);

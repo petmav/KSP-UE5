@@ -13,6 +13,7 @@
  *   capi_docking <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> <probe_craft>
  */
 #include "capi_followups_common.h"
+#include "capi_craft.h"
 
 #define PI 3.14159265358979323846
 
@@ -44,7 +45,8 @@ static totals totals_of(const char* file) {
     const kspcore_confignode* v;
     int i;
     memset(&t, 0, sizeof t);
-    for (i = 0; (v = kspcore_confignode_get_node(state, "VESSEL", i)) != NULL; ++i) add_vessel(&t, v);
+    for (i = 0; (v = kspcore_confignode_get_node(state, "VESSEL", i)) != NULL; ++i)
+        if (strcmp(text_of(v, "type"), "SpaceObject") != 0) add_vessel(&t, v); /* craft only (capi_craft.h) */
     kspcore_confignode_release(root);
     printf("%s: %d vessels, %d parts, part mass %.6f t, LF %.3f Ox %.3f EC %.3f MP %.3f\n", file, t.vessels, t.parts, t.part_mass, t.liquid,
            t.oxidizer, t.electric, t.mono);
@@ -295,7 +297,7 @@ int main(int argc, char** argv) {
 
     fly("orbit", -1);
     frames(10);
-    CHECK(snap()->vessel_count == 1 && active()->id == a_id && (int)active()->part_count == parts);
+    CHECK(craft_in(snap()) == 1 && active()->id == a_id && (int)active()->part_count == parts);
     save("whole");
     whole = totals_of("whole");
     CHECK(whole.vessels == 1 && whole.parts == parts);
@@ -401,7 +403,7 @@ int main(int argc, char** argv) {
 
     fly("approach", a_index);
     frames(5); /* the other vessel loads */
-    CHECK(active()->id == a_id && snap()->vessel_count == 2);
+    CHECK(active()->id == a_id && craft_in(snap()) == 2);
     CHECK(part_state(port_b)->vessel_id == b_id);
     for (dock_frames = 0; dock_frames < 1500 && part_state(port_a)->vessel_id != part_state(port_b)->vessel_id; ++dock_frames) frames(1);
     printf("docked after %d frames\n", dock_frames);
@@ -471,7 +473,7 @@ int main(int argc, char** argv) {
         CHECK(kspcore_view_target(sim)->target_vessel_id == other_vessel);
         fly("undocked", -1);
         frames(20);
-        CHECK(snap()->vessel_count == 2);
+        CHECK(craft_in(snap()) == 2);
     }
 
     kspcore_sim_destroy(sim);
