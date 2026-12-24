@@ -93,7 +93,7 @@ LampPose LampPoseOf(const PartModule& light, const mu::PartModelRig& rig) {
         p.pitch = rig.Find(pitch);
     }
     if (p.both < 0 && p.rotate < 0 && p.pitch < 0) return p;
-    // :841, :847: OnStart puts the angles into their limits; the sliders have the same limits
+    // ModuleLight.cs:841, ModuleLight.cs:847: OnStart puts the angles into their limits; the sliders have the same limits
     const float turned = Mathf::Clamp(light.Get<float>("rotationAngle"), light.Get<float>("rotateMin"), light.Get<float>("rotateMax"));
     const float tilted = Mathf::Clamp(light.Get<float>("pitchAngle"), light.Get<float>("pitchMin"), light.Get<float>("pitchMax"));
     p.rotateRotation = AngleRotation(Str(light, "rotateAxisName"), turned);

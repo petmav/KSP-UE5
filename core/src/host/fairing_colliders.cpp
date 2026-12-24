@@ -138,7 +138,7 @@ void FairingColliders::Append(const Part& part, std::vector<ColliderProxy>& out)
     out.insert(out.end(), k.pieces.begin(), k.pieces.end());
 }
 
-// ModuleProceduralFairing.cs:1765
+// ModuleProceduralFairing.cs:1765 JettisonPanels
 void FairingColliders::Jettison(ModuleProceduralFairing& m, const std::vector<std::shared_ptr<FairingPanel>>& panels, float ejectionForce) {
     known_.erase(&m);
     Part* part = dynamic_cast<Part*>(m.part);
