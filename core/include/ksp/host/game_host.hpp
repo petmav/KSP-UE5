@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "kspcore/kspcore_lamps.h"
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_career.h"
 #include "kspcore/kspcore_editor.h"
@@ -157,6 +158,8 @@ public:
     const kspcore_snapshot_view& Snapshot();
     TrackingStationHost* Tracking();  // WP-44c: null outside the tracking station
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
+    size_t Lamps(const kspcore_lamp** out);                          // WP-48a (kspcore_lamps.h)
+    size_t MaterialColors(const kspcore_material_color** out);
     const kspcore_ocean_view& Ocean();                    // of that snapshot (kspcore_ocean, WP-UE-11c)
     const kspcore_scatter_view& Scatter();                // of that snapshot (kspcore_scatter, WP-UE-11d)
     const kspcore_fx_view& Fx();                          // of that snapshot (kspcore_fx.h, WP-UE-16b)

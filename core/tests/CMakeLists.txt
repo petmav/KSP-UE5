@@ -45,6 +45,7 @@ add_executable(kspcore_tests
     test_staging.cpp
     test_docking.cpp
     test_thermal.cpp
+    test_lighting.cpp
     test_structural_modules.cpp
     test_misc_modules.cpp
     test_deltav.cpp
@@ -1158,6 +1159,8 @@ set_tests_properties(capi.tylo_creep_reference PROPERTIES LABELS capi TIMEOUT 60
 
 # WP-28c: every stock PartModule with a FixedUpdate / Update of its own is called by the hosted flight, or listed with the reason why not
 add_test(NAME tools.wp28c_module_ticks COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp28c/module_ticks.py)
+# WP-48a: the committed table of the stock lighting modules (test_lighting.cpp) is what the cfgs give
+add_test(NAME tools.wp48a_tables COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp48a/tables_reference.py --check)
 # WP-28c: generators, alternators, converters, drills, radiators, ablators and the science lab in the hosted flight: scripted flights of small
 # craft (written by the reference script) through the C ABI, every step recomputed by tools/wp28c/processing_flight_reference.py
 add_executable(capi_processing capi/capi_processing.c capi/processing_probe.cpp)

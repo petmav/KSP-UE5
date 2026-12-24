@@ -482,6 +482,7 @@ add_library(kspcore STATIC
     host/moving_colliders.cpp
     host/flight_frame.cpp
     host/fx_host.cpp
+    host/lamps_host.cpp
     host/scene_light.cpp
     host/scatter_stream.cpp
     host/settings.cpp

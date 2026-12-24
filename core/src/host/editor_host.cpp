@@ -126,6 +126,7 @@ void EditorHost::Start() { s_->Start(); }
 void EditorHost::UpdateScript() { s_->Update(); }
 void EditorHost::FixedUpdateScript() { s_->FixedUpdate(); }
 void EditorHost::LateUpdateScript() { s_->LateUpdate(); }
+PartModelHost& EditorHost::Models() { return *s_->models; }
 
 Part* EditorHost::FindPart(uint32_t id) const {
     for (Part* p : s_->editor.SceneParts())
