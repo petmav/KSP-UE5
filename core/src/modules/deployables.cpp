@@ -7,6 +7,7 @@
 
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
+#include "ksp/dotnet/math.hpp"
 #include "ksp/dotnet/mono_float.hpp"
 #include "ksp/dotnet/number.hpp"
 #include "ksp/events/game_events.hpp"
@@ -343,7 +344,7 @@ void ModuleDeployablePart::OnStart(StartState state) {
     Actions()["ExtendPanelsAction"]->SetGuiName(Localizer::Format(Get<std::string>("extendpanelsActionName"), std::vector<std::string>{partType}));
     {
         const float mass = part != nullptr ? part->fields.mass : 0.0f;
-        const int kits = static_cast<int>(fx(mass) / fx(DeployablesEnvironment::partRepairMassPerKit));
+        const int kits = dotnet::ConvToInt32(fx(mass) / fx(DeployablesEnvironment::partRepairMassPerKit));
         repairKitsNecessary = std::min(std::max(kits, 1), DeployablesEnvironment::partRepairMaxKitAmount);
     }
     eventRepairExternal = Events()["EventRepairExternal"];

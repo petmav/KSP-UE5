@@ -7,6 +7,18 @@ screens, the debug window with music and sounds. This is the plan for the first 
 Only one Unreal process at a time, and a compile counts as one: never build while the editor or the game runs.
 What a reading of the code found before this session, and what to watch for because nobody could try it, is in `REVIEW-FIRST-RUN.md`.
 
+## Added later: the game's halls (WP-UE-47)
+
+Before the start: the folder needs `ue5\GameAssets\editor_halls` (`ue5\Tools\README.md`), and `ue5\Scripts\create_materials.ps1` must have run
+once after the build (four new materials `M_KspHall*`; commit them). Look at, in the VAB and in the hangar:
+
+* the hall stands around the ship, the floor is under it, nothing floats or is turned;
+* brightness: neither black nor white; lit windows and lamps glow; no checkerboard or grey default surfaces;
+* the camera stays inside the walls and below the roof at any distance (wheel, right drag, middle drag);
+* the ship is lit from the side of the hall's lights and is not much darker or brighter than the room;
+* part icons stand on the button's background, not on black; the part under the pointer has a green rim, not a green fill;
+* the labels "Function", "Profile", "Resource", "Maker" are whole.
+
 ## Before anything starts
 
 1. Stop everything heavy: builds, tests, other agents, picture and language models. Nothing else may use the graphics card.
@@ -124,7 +136,8 @@ After 120 minutes the script ends the game by force, without saving. Without `-S
 
 ### Editor
 
-6. Press "Vehicle Assembly Building". After loading: a light hall with a grid on the floor, parts at the left with pictures, stages at the right.
+6. Press "Vehicle Assembly Building". After loading: the game's assembly building (WP-UE-47; a plain grey hall with a grid where `ue5\GameAssets\editor_halls` is missing),
+   parts at the left with pictures, stages at the right.
    Parts and hall are neither black nor glaring white.
 7. Click a command pod in the list. It hangs at the pointer. Click in the hall: it stays.
 8. Take a fuel tank, move it under the pod. It is see-through until it fits and snaps on. Click to attach it. Add an engine and a parachute.
@@ -219,7 +232,7 @@ After 120 minutes the script ends the game by force, without saving. Without `-S
 ## Known gaps, not faults
 
 - The editor has no page for action groups, no amounts of fuel before launch and no part variants.
-- The windows are plain lists, not the game's artwork. The hall is a plain room.
+- The windows are plain lists, not the game's artwork. The hall has no crew, no trucks and no moving cranes, and the ship throws no shadow on its floor.
 - The tracking station is a list without a map. The space center always shows its largest buildings.
 - There is no settings screen. Volumes come from `settings.cfg`.
 - The space center cannot be left for the launch pad while a ship stands there: recover it first.

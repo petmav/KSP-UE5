@@ -20,6 +20,7 @@
 #include "ksp/config/config_node.hpp"
 #include "ksp/core/coroutine.hpp"
 #include "ksp/dotnet/enum.hpp"
+#include "ksp/missions/validator_mode.hpp"
 
 namespace ksp {
 class Vessel;
@@ -66,8 +67,7 @@ enum class MissionAppMode { Play = 0, Editor = 1, EditorFreeBuild = 2 };
 namespace Editor {
 // Editor/ValidationStatus.cs:5
 enum class ValidationStatus { Pass = 0, Warn = 1, Fail = 2, None = 3 };
-// Editor/ValidatorMode.cs:5
-enum class ValidatorMode { Manual = 0, Save = 1, AutoAfterRun = 2, FullAuto = 3 };
+// Editor/ValidatorMode.cs:5: ksp/missions/validator_mode.hpp
 // Editor/MENodeConnectionType.cs:3
 enum class MENodeConnectionType { Input = 0, Output = 1 };
 
@@ -304,15 +304,6 @@ struct ksp::dotnet::EnumTraits<ksp::Expansions::Missions::Editor::ValidationStat
                                                 {E::Warn, "Warn", "#autoLOC_8006048"},
                                                 {E::Fail, "Fail", "#autoLOC_8003072"},
                                                 {E::None, "None", "#autoLOC_6003083"}};
-};
-template <>
-struct ksp::dotnet::EnumTraits<ksp::Expansions::Missions::Editor::ValidatorMode> {
-    using E = ksp::Expansions::Missions::Editor::ValidatorMode;
-    static constexpr bool flags = false;
-    static constexpr EnumMember<E> members[] = {{E::Manual, "Manual", "#autoLOC_8200118"},
-                                                {E::Save, "Save", "#autoLOC_8200119"},
-                                                {E::AutoAfterRun, "AutoAfterRun", "#autoLOC_8200120"},
-                                                {E::FullAuto, "FullAuto", "#autoLOC_8200121"}};
 };
 template <>
 struct ksp::dotnet::EnumTraits<ksp::Expansions::Missions::Editor::MENodeConnectionType> {

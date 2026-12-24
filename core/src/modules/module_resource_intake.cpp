@@ -75,6 +75,17 @@ void ModuleResourceIntake::OnLoad(const ConfigNode&) {
     resourceId = MonoStringHash(Get<std::string>("resourceName"));
 }
 
+// Unity Instantiate: the public non-KSPField members (ModuleResourceIntake.cs: resourceId, resourceUnits, densityRecip). Without them a part made from its prefab without a
+// MODULE node of its own (a craft file that lacks it) asks for the resource 0
+void ModuleResourceIntake::CopySerializedFrom(const PartModule& from) {
+    PartModule::CopySerializedFrom(from);
+    if (const auto* i = dynamic_cast<const ModuleResourceIntake*>(&from)) {
+        resourceId = i->resourceId;
+        resourceUnits = i->resourceUnits;
+        densityRecip = i->densityRecip;
+    }
+}
+
 // ModuleResourceIntake.cs:161
 void ModuleResourceIntake::ToggleAction(KSPActionParam&) {
     if (Get<bool>("intakeEnabled")) Deactivate();

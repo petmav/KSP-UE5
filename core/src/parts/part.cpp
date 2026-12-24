@@ -20,6 +20,7 @@
 #include "ksp/resources/part_resource_library.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/unity/mathf.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 
 namespace ksp {
 
@@ -175,7 +176,14 @@ Part::Part() {
 Part::~Part() {
     if (onDestroyed != nullptr) onDestroyed(*this);
     allParts.erase(std::remove(allParts.begin(), allParts.end(), this), allParts.end());
+    // a fuel line leaves its target's list when it is destroyed (CompoundPart.cs:283); a docked port that exploded stays there in the C#, with
+    // attached == false (Part.cs:4448), and the flow graph and the part sets skip it (StackFlowGraph.cs:39, PartSet.cs:829)
+    for (Part* p : allParts)
+        if (!p->fuelLookupTargets.empty())
+            p->fuelLookupTargets.erase(std::remove(p->fuelLookupTargets.begin(), p->fuelLookupTargets.end(), this), p->fuelLookupTargets.end());
 }
+
+bool Part::IsLive(const Part* p) { return p != nullptr && std::find(allParts.begin(), allParts.end(), p) != allParts.end(); }
 
 // Part.cs:6284
 int Part::NewRequestID() {
@@ -744,6 +752,35 @@ Part* Part::FindChildPart(Part* parent_, const std::string& childName) {
 
 // Part.cs:8848 (stack icon and editor backup are UI)
 void Part::RemoveFromSymmetry() { CleanSymmetryReferences(); }
+
+// Part.cs:1567
+void Part::SetReferenceTransformName(const std::string& name) {
+    if (name == GetReferenceTransformName()) return;
+    referenceTransformName_ = name;
+    reference_.reset();
+}
+
+void Part::SetReferenceTransform(const std::string& name, const PartTransform& local) {
+    auto next = std::make_unique<Reference>();  // made before the old one goes: another object, another address
+    next->local = local;
+    // a child at the part's own place and rotation (the "_default" control point) has the part's own pose
+    next->own = local.position.x == 0.0f && local.position.y == 0.0f && local.position.z == 0.0f && local.rotation.x == 0.0f && local.rotation.y == 0.0f &&
+                local.rotation.z == 0.0f && local.rotation.w == 1.0f;
+    referenceTransformName_ = name;
+    reference_ = std::move(next);
+}
+
+PartTransform& Part::ReferenceTransform() {
+    if (!reference_) {
+        if (referenceTransformName_.empty() || referenceTransformName_ == gameObjectName) return partTransform;
+        reference_ = std::make_unique<Reference>();
+        reference_->own = !findReferenceTransform || !findReferenceTransform(*this, referenceTransformName_, reference_->local);
+    }
+    if (reference_->own) return partTransform;
+    reference_->world.position = partTransform.TransformPoint(reference_->local.position);
+    reference_->world.rotation = UnityNative::Multiply(partTransform.rotation, reference_->local.rotation);
+    return reference_->world;
+}
 
 // Part.cs:8960 (CacheIConstructionPartModules: the modules implementing IConstruction, in module order)
 bool Part::PartCanBeDetached() {

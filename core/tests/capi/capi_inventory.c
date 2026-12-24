@@ -365,10 +365,16 @@ static void ground(char name[4][64]) {
     fprintf(out, "placement\t%s\t%u\t%u\t%u\n", p.part_name, p.ok, p.on_terrain, p.inside_cap);
     memcpy(start, p.position, sizeof start);
     {
+        /* TRANSLATE_LEFT turns it (ModuleInventoryPart.cs:1346): J; A is the second key of that binding, for the docking mode only (GameSettings.cs:1267) */
+        const int32_t j = 106;
         float r0[4];
         double dot;
         memcpy(r0, p.rotation, sizeof r0);
-        for (i = 0; i < 50; ++i) frame_keys(&a, 1); /* A turns it */
+        for (i = 0; i < 50; ++i) frame_keys(&a, 1);
+        CHECK(kspcore_inventory_get_placement(sim, &p) == 1);
+        dot = fabs(r0[0] * p.rotation[0] + r0[1] * p.rotation[1] + r0[2] * p.rotation[2] + r0[3] * p.rotation[3]);
+        CHECK(dot > 0.99999);
+        for (i = 0; i < 50; ++i) frame_keys(&j, 1);
         CHECK(kspcore_inventory_get_placement(sim, &p) == 1);
         dot = fabs(r0[0] * p.rotation[0] + r0[1] * p.rotation[1] + r0[2] * p.rotation[2] + r0[3] * p.rotation[3]);
         printf("turned %.3f degrees\n", 2.0 * acos(dot > 1.0 ? 1.0 : dot) * 180.0 / 3.14159265358979);

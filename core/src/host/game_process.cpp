@@ -129,7 +129,9 @@ void BuildRig(const Part& prefab, GameProcess::PartRig& out, std::shared_ptr<con
 }
 
 ProcessState& State() {
-    static ProcessState s;
+    // never destroyed: a process that ends without kspcore_game_shutdown would destroy the part prefabs in exit(), after the module lists and events
+    // they unregister from
+    static ProcessState& s = *new ProcessState;
     return s;
 }
 
@@ -211,6 +213,16 @@ bool GameProcess::Init(const GameConfig& config, std::string& error) {
         return false;
     }
     fs::create_directories(fs::path(config.savesDir), ec);
+    // the saves are read and written under <parent of saves_dir>/saves (GamePersistence.cs: ApplicationRootPath + "saves/"): another name would
+    // be ignored without a word, and two programs that think they have folders of their own would share one (WP-FIX-16)
+    {
+        const fs::path saves = fs::path(config.savesDir).lexically_normal();
+        const fs::path root = saves.has_filename() ? saves.parent_path() : saves.parent_path().parent_path();
+        if (!fs::equivalent(saves, root / "saves", ec)) {
+            error = "kspcore_game_init: saves_dir must be a folder called saves: " + config.savesDir;
+            return false;
+        }
+    }
     s.config = config;
     if (s.config.physicsCfg.empty()) s.config.physicsCfg = (fs::path(config.gameRoot) / "Physics.cfg").generic_string();
     s.initialised = true;

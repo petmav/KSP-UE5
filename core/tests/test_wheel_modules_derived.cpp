@@ -91,6 +91,14 @@ TEST_CASE("WP-29b derived: ModuleWheelBase quirks (SOIChange never applies, ActA
     CHECK(b->LandedDetectionNeedsUpdate(&c1, &c1, other, true));              // the vessel it rests on is no longer landed
     other->Landed = true;
     CHECK_FALSE(b->LandedDetectionNeedsUpdate(&c1, &c1, other, true));
+    // WP-FIX-16: the vessel it rests on is taken over by another one (docking): `vContact != null` is false for the destroyed component
+    Vessel* ship = Vessel::SpawnVessel();
+    ship->Landed = true;
+    b->vSrfContact = ship;
+    CHECK_FALSE(b->LandedDetectionNeedsUpdate(&c1, &c1, b->vSrfContact, true));
+    Vessel::DestroyImmediate(ship);
+    CHECK(static_cast<Vessel*>(b->vSrfContact) == nullptr);
+    CHECK_FALSE(b->LandedDetectionNeedsUpdate(&c1, &c1, b->vSrfContact, true));
     part->vessel = nullptr;
 }
 
@@ -225,4 +233,14 @@ TEST_CASE("WP-29b derived: torque adjusters chain in order (Motor, Brakes); Modu
     CHECK_FALSE(da->AsConstruction()->CanBeDetached());
     da->Set<bool>("isDamaged", false);
     CHECK(da->AsConstruction()->CanBeRotated());
+    // WP-FIX-16: ModuleWheelDamage.cs:139 with a mass per kit of 0 (a player's settings.cfg): (int)infinity is int.MinValue in C#, so one kit
+    const float perKit = GameSettings::PART_REPAIR_MASS_PER_KIT;
+    const int maxKits = GameSettings::PART_REPAIR_MAX_KIT_AMOUNT;
+    GameSettings::PART_REPAIR_MASS_PER_KIT = 0.0f;
+    GameSettings::PART_REPAIR_MAX_KIT_AMOUNT = 4;
+    da->repairKitsNecessary = 0;
+    da->OnStart(StartState::None);
+    CHECK(da->repairKitsNecessary == 1);
+    GameSettings::PART_REPAIR_MASS_PER_KIT = perKit;
+    GameSettings::PART_REPAIR_MAX_KIT_AMOUNT = maxKits;
 }

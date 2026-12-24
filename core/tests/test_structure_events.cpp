@@ -11,6 +11,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
 
 #include "doctest/doctest.h"
 #include "ksp/events/game_events.hpp"
@@ -504,6 +507,63 @@ TEST_CASE("WP-20c joint break: PartJoint.OnJointBreak -> onPartJointBreak -> Par
         }
         Vessel::SpawnedVessels().clear();
     }
+}
+
+namespace {
+// a listener of the decouple events that reads the state of the vessel (VesselPrecalculate.CalculatePhysicsStats)
+struct StateReader {
+    VesselPhysicsHost& host;
+    size_t rebinds = 0;
+    void OnPartDeCoupleComplete(Part* p) {
+        const size_t before = host.RebindCount();
+        if (p->vessel != nullptr) p->vessel->precalc.CalculatePhysicsStats();
+        rebinds += host.RebindCount() - before;
+    }
+    explicit StateReader(VesselPhysicsHost& h) : host(h) { GE::onPartDeCoupleComplete.Add(this, &StateReader::OnPartDeCoupleComplete); }
+    ~StateReader() { GE::onPartDeCoupleComplete.Remove(this, &StateReader::OnPartDeCoupleComplete); }
+};
+}  // namespace
+
+// The breaks of a step are read from the bindings; reading a vessel's state between two of them replaces those bindings.
+TEST_CASE("WP-FIX-16 several joints break in one step and a listener reads the vessels' state in between: the same breaks as without it") {
+    if (!GameAvailable()) return;
+    World w;
+    std::vector<std::string> children[2];
+    size_t vessels[2] = {0, 0};
+    for (int reading = 0; reading < 2; ++reading) {
+        INFO(std::string(reading ? "with the listener" : "without"));
+        Vessel::SpawnedVessels().clear();
+        auto v = w.Craft("PhysProf-S");
+        {
+            PhysicsWorld world;
+            VesselPhysicsHost host(world);
+            host.Install();
+            host.Create(*v, VesselPose{});
+            host.Step(0.02f);
+            const Totals before = Measure(Bindings(host, LiveVessels(*v)));
+            {
+                std::unique_ptr<StateReader> reader;
+                if (reading) reader = std::make_unique<StateReader>(host);
+                // one blow far past what the joints hold
+                host.Find(*v)->AddForceAtPhysicsPoint(*FindByName(*v, "Rockomax32.BW"), Vector3d(before.mass * 20000.0, 0.0, 0.0), before.com);
+                host.Step(0.02f);
+                if (reading) CHECK(reader->rebinds >= 2);
+            }
+            REQUIRE(host.LastBreaks().size() >= 2);
+            for (const VesselPhysicsHost::BreakRecord& b : host.LastBreaks()) children[reading].push_back(b.child->partInfo->name);
+            vessels[reading] = LiveVessels(*v).size();
+            const Totals after = Measure(Bindings(host, LiveVessels(*v)));
+            CHECK(after.parts == before.parts);
+            CHECK(after.mass == doctest::Approx(before.mass).epsilon(1e-9));
+            CHECK(host.Count() == vessels[reading]);
+            host.Uninstall();
+            host.DestroyAll();
+        }
+        Vessel::SpawnedVessels().clear();
+    }
+    MESSAGE(children[0].size() << " joints broke in one step, " << vessels[0] << " vessels");
+    CHECK(children[0] == children[1]);
+    CHECK(vessels[0] == vessels[1]);
 }
 
 TEST_CASE("WP-20c staging: every decoupler of PhysProf-L2-AS fired in one frame is one rebind; parts, mass and momentum conserved") {

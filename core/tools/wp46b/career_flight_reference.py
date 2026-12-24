@@ -153,16 +153,21 @@ def main():
     science += 2 * half[1]
     reputation += 2 * half[2]
 
+    # the first science from the home world is a milestone (CelestialBodyScience.cs:42-55, ProgressType.SCIENCE): score 0.2 at home
+    # (ProgressUtilities.cs:441), Trivial (:473), destination weight of Kerbin 1 (GameVariables.cs:30, :155: RecoveryValue 1), so the
+    # body adds nothing (:527). Until WP-FIX-20 the hosted game never reached it
+    first_science = [p.standard(i, 0.2, 1.0) for i in range(3)]
+
     # GameVariables.cs:463 GetRecruitHireCost with the starting four kerbals on the roster
     hire = mathf_round(2000.0 + 80000.0 * math.log(0.25 * 4 + 1.12))
     expected = {
         "pad.launch_cost": rollout(pad_craft, costs, units),
-        "pad.funds_recovered": rollout(pad_craft, costs, units),  # recovered on the pad: the whole value back
-        "pad.science_recovered": crew_report,
-        "pad.reputation": 25.0,  # Reputation.cs:164, GameVariables.cs:24, one crew member, flat curve
+        "pad.funds_recovered": rollout(pad_craft, costs, units) + first_science[0],  # recovered on the pad: the whole value back
+        "pad.science_recovered": crew_report + first_science[1],
+        "pad.reputation": 25.0 + first_science[2],  # Reputation.cs:164, GameVariables.cs:24, one crew member, flat curve
         "send.launch_cost": rollout(send_craft, costs, units),
-        "send.science_transmitted": crew_report,
-        "send.funds": 0.0,
+        "send.science_transmitted": crew_report + first_science[1],
+        "send.funds": first_science[0],
         "launch.funds": funds,
         "launch.science": science,
         "launch.reputation": reputation,

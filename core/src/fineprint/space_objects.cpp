@@ -535,7 +535,7 @@ AddedVessel CometManager::SpawnCometFragment(const std::string& cometName, Vesse
         added.vessel->atmosphericTemperature = originalComet.atmosphericTemperature;
         added.vessel->vesselName = cometName;
         if (focusAfterSpawned) {
-            Vessel* cometFragmentTofocus = added.vessel;
+            const VesselLink cometFragmentTofocus = added.vessel;  // null once the fragment is destroyed (WP-FIX-16)
             if (FlightGlobals::ActiveVessel != nullptr && FlightGlobals::ActiveVessel->persistentId == originalComet.persistentId &&
                 cometFragmentTofocus->GetDiscoveryInfo().Level() == DiscoveryLevels::Owned) {
                 CareerEnvironment::Current().Scheduler().StartCoroutine(CallbackUtil::DelayedCallback(1, Delegate<void()>::Lambda(this, [cometFragmentTofocus] {

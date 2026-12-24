@@ -21,6 +21,7 @@
 #include "ksp/config/config_node.hpp"
 #include "ksp/core/coroutine.hpp"
 #include "ksp/core/delegate.hpp"
+#include "ksp/core/unity_link.hpp"
 #include "ksp/curves/float_curve.hpp"
 #include "ksp/save/game.hpp"
 #include "ksp/science/science.hpp"
@@ -45,6 +46,7 @@ class DeployedScienceExperiment;
 class SerenityBehaviour {
 public:
     virtual ~SerenityBehaviour() = default;
+    LifeToken lifeToken;     // for UnityLink: FlushDestroyed frees the object while modules and other behaviours still refer to it
     bool destroyed = false;  // Object.Destroy called (Unity == null)
     bool started = false;    // Start() has run
 
@@ -65,6 +67,7 @@ public:
     static size_t LiveCount() { return live().size(); }
     // True while the registry still owns `b` (an object released by FlushDestroyed reads as Unity null; never dereference it then).
     static bool IsLive(const SerenityBehaviour* b);
+    static std::shared_ptr<SerenityBehaviour> Find(const SerenityBehaviour* b);  // null when it is not live
 
 private:
     static std::vector<std::shared_ptr<SerenityBehaviour>>& live();
@@ -99,11 +102,11 @@ public:
     float scienceDiminishingModifierRate = 0.0f;
     ScienceExperiment* Experiment = nullptr;  // :61
     VesselLink ExperimentVessel;              // :63
-    DeployedScienceCluster* Cluster = nullptr;  // :65
-    DeployedSciencePart* sciencePart = nullptr;  // :67
+    UnityLink<DeployedScienceCluster> Cluster;   // :65
+    UnityLink<DeployedSciencePart> sciencePart;  // :67
     double LastScienceGeneratedUT = 0.0;      // :69
     bool experimentSituationValid = false;
-    ModuleGroundExperiment* moduleGroundExperiment = nullptr;  // :75
+    UnityLink<ModuleGroundExperiment> moduleGroundExperiment;  // :75 (freed when its vessel is unloaded)
     float xmitDataScalar = 1.0f;              // :77
     std::shared_ptr<ScienceSubject> subject;  // :80
     Guid vesselID{};                          // :83 Guid.Empty
@@ -187,10 +190,10 @@ public:
     bool isSolarPanel = false;
     bool isAntenna = false;
     double antennaBoosterPower = 0.0;
-    DeployedScienceExperiment* Experiment = nullptr;  // :34
+    UnityLink<DeployedScienceExperiment> Experiment;  // :34
     uint32_t controllerId = 0;
-    DeployedScienceCluster* Cluster = nullptr;        // :39
-    ModuleGroundSciencePart* loadedPartModule = nullptr;  // :41
+    UnityLink<DeployedScienceCluster> Cluster;        // :39
+    UnityLink<ModuleGroundSciencePart> loadedPartModule;  // :41 (freed when its vessel is unloaded)
 
     uint32_t PartId() const { return partId; }
     bool DeployedOnGround() const { return deployedOnGround; }

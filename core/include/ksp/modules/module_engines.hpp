@@ -18,7 +18,7 @@
 // the thrust transforms (ModuleEngines.thrustTransforms are PartTransform records a model reader fills through
 // ModuleEngines::findModelTransforms; without one the list is empty, as for a part with no model), FXGroup / AudioSource /
 // ParticleSystem work (SetupFXGroups, AutoPlaceFXGroup, HijackFX, InitializeFX, FXUpdate effects, the Play* / Deactivate*
-// FX methods, EngineExhaustDamage raycasts, ParticlesStop), the stage-icon propellant gauges (UpdatePropellantGauge,
+// FX methods, ParticlesStop; EngineExhaustDamage is physics::ExhaustDamage), the stage-icon propellant gauges (UpdatePropellantGauge,
 // OnStageIconDestroy), PAW / UI-control callbacks (UI_Control.onFieldChanged of thrustPercentage, throttleModeChanged's
 // SetSceneVisibility, UpdateIncludeDVUI, GetDrawModulePanelCallback), GetInfo / GetInfoThrust / GetPrimaryField / GetModuleDisplayName text,
 // ScreenMessages, the Missions adjuster plumbing (AdjusterEnginesBase: ApplyThrottleAdjustments is the identity, IsEngineDead is
@@ -63,7 +63,7 @@ struct EngineThrustResult {
     std::vector<EngineForce> forces;  // `-transform.forward * finalThrust * thrustTransformMultipliers[i]` at transform.position
     bool hasThermalFlux = false;
     double thermalFluxKilowatts = 0.0;  // Part.AddThermalFlux(kilowatts)
-    bool exhaustDamage = false;         // EngineExhaustDamage() was reached (the raycast damage is WP-20 / WP-22's)
+    bool exhaustDamage = false;         // EngineExhaustDamage() was reached (physics::ExhaustDamage casts the ray)
 };
 
 // Scene inputs of the flight methods that C# reads from the Unity scene.

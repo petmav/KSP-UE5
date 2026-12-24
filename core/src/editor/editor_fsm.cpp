@@ -26,6 +26,7 @@
 #include "ksp/localization/localizer.hpp"
 #include "ksp/math/mathfx.hpp"
 #include "ksp/save/save_environment.hpp"
+#include "ksp/space_center/scene_drivers.hpp"
 #include "ksp/unity/mathf.hpp"
 #include "ksp/unity/quaternion_native.hpp"
 #include "ksp/core/log.hpp"
@@ -278,7 +279,7 @@ void EditorLogic::StartEditor(bool isRestart) {
         if (!std::filesystem::exists(filePathToLoad)) {
             log::Error("[EditorDriver]: No file found at " + filePathToLoad);
         } else {
-            std::unique_ptr<ShipConstruct> ld = ShipConstruction::LoadShip(filePathToLoad);
+            std::unique_ptr<ShipConstruct> ld = ShipConstruction::LoadShip(filePathToLoad, std::exchange(EditorDriver::upgradedToLoad, nullptr));
             if (ld != nullptr) {
                 AdoptShip(std::move(ld));
                 rootPart = ship->liveParts[0]->localRoot();
@@ -360,7 +361,7 @@ void EditorLogic::ShipToLoadSelected(const std::string& path, CraftBrowserDialog
     case CraftBrowserDialog_LoadType::Merge: {
         auto construct = std::make_unique<ShipConstruct>();
         ConfigNode::NodePtr root = ConfigNode::Load(path);
-        construct->LoadShipWithParts(*root, 0);
+        if (!root || !construct->LoadShipWithParts(*root, 0)) break;  // KSP ignores the result and spawns the empty construct
         ShipConstruct* raw = construct.get();
         mergedConstructs_.push_back(std::move(construct));
         SpawnConstruct(raw);
@@ -383,7 +384,7 @@ void EditorLogic::ShipToLoadSelected(const ConfigNode::NodePtr& node, CraftBrows
         break;
     case CraftBrowserDialog_LoadType::Merge: {
         auto construct = std::make_unique<ShipConstruct>();
-        construct->LoadShipWithParts(*node, 0);
+        if (!construct->LoadShipWithParts(*node, 0)) break;
         ShipConstruct* raw = construct.get();
         mergedConstructs_.push_back(std::move(construct));
         SpawnConstruct(raw);

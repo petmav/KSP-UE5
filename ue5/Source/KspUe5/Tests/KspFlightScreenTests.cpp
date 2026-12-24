@@ -300,8 +300,12 @@ namespace KspFlightScreen
 		{
 			Screen->AddSlot()[F.Shell->GetPartWindow()->GetWindow().ToSharedRef()];
 		}
+		// Slate encodes to display values itself, so the target stores them as they are (CreateTargetFor's sRGB target encodes them again)
 		FWidgetRenderer Renderer(true);
-		TStrongObjectPtr<UTextureRenderTarget2D> Target(FWidgetRenderer::CreateTargetFor(FVector2D(ViewSize), TF_Bilinear, true));
+		TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
+		Target->ClearColor = FLinearColor::Black;
+		Target->InitCustomFormat(ViewSize.X, ViewSize.Y, PF_B8G8R8A8, true);
+		Target->UpdateResourceImmediate(true);
 		for (int32 I = 0; I < 3; ++I)   // fonts and textures arrive with the first draws
 		{
 			Renderer.DrawWidget(Target.Get(), Screen, FVector2D(ViewSize), 0.02f);
