@@ -12245,7 +12245,8 @@ Spawning is real in every game, so a flight now holds asteroids next to the craf
 switched off: `capi.flight_slice_twin` gives `2c4ae66445a41c81` (the value before this package) and 22 of the 23 tests named below pass;
 with it on, the hash is `98776b45d794cd63`. The hash covers every vessel of the snapshot, so the added vessels are the whole change there.
 KSP does the same in a sandbox: `ScenarioDiscoverableObjects` is `AddToAllGames` and updates at its first `Start`
-(ScenarioDiscoverableObjects.cs:183). `capi.kerbalx_orbit` is left to the combined run.
+(ScenarioDiscoverableObjects.cs:183). `capi.kerbalx_orbit` moves the same way: `ab4a28d8defc96b5` with spawning, `1bf3edcdaef15470`
+(its value without #152) with `Start` switched off. The combined run with #152 will give a third value.
 
 - Tests that counted vessels count craft now (`tests/capi/capi_craft.h`); each such check stays exact.
 - `capi.scatter` compares the hash without space objects: scatter seeds `UnityEngine.Random`, which the spawner draws from.
@@ -12259,6 +12260,15 @@ KSP does the same in a sandbox: `ScenarioDiscoverableObjects` is `AddToAllGames`
   scenario removed it at the first update, as KSP would (ScenarioDiscoverableObjects.cs:219).
 - The first asteroid of a new sandbox has the name of the one in the real save `testdata/saves/physprofile/persistent.sfs`
   (`Ast. YRJ-552`): `lastSeed` starts at 0 in both.
+
+- A recovery in the tracking station now pays world firsts (`ProgressTracking` runs there, ProgressTracking.cs:7): the first science from
+  the home world is 3,200 funds; `tools/wp44c/check_tracking.py` computes it from `Contracts.cfg`.
+
+### Gate (one complete run on the branch, this PC, 2026-12-25)
+
+ctest 153 of 154; the one failure was `capi.tracking_station_reference` (the milestone above), fixed in the reference and re-checked by
+running its script on the same run's files. Unit binary in random order, `-rs=11` and `-rs=27`: 1,291 of 1,291 cases, 2,011,822
+assertions, 0 failed. `pr_review.py --base origin/main`: 0 failing. `origin/main` with #150 and #152 is not merged into the branch.
 
 ### Deviations from KSP
 
