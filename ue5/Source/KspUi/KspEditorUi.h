@@ -23,6 +23,9 @@ struct FKspEditorUiData
 	TArray<FKspEditorKerbal> Kerbals;
 	TArray<FKspEditorConcern> Concerns;
 	TArray<FString> Messages;
+	FKspEditorActions Actions;
+	/** Filled while the subassembly tab is open. */
+	TArray<FKspEditorCraft> Subassemblies;
 };
 
 /** A dialog over the screen: a question with buttons, or the craft browser. */
@@ -43,8 +46,10 @@ struct FKspEditorUiState
 	int32 Group = 0, Category = 0, Sort = 0;
 	bool bDescending = false;
 	FString Search;
-	/** 0 parts, 1 crew, 2 engineer's report. */
+	/** 0 parts, 1 crew, 2 engineer's report, 3 subassemblies. */
 	int32 Tab = 0;
+	/** The action group panel is open. */
+	bool bActions = false;
 	bool bCom = false, bCot = false, bCol = false;
 	bool bDescription = false;
 };
@@ -54,7 +59,9 @@ struct FKspEditorUiState
  * previous, 2 radial/mirror), SymmetrySpace, AngleSnap, Undo, Redo, ShipName / Description (Text), New, Open, Save, Launch, Exit,
  * LaunchSite (Text), Group (A), Category (A group, B index), Search (Text), Sort (A), Tab (A), Overlay (A 0 CoM, 1 CoT, 2 CoL),
  * Descend, DescriptionToggle, StageAdd / StageRemove (A), StageMove (A part, B stage), CrewAssign (A part, B seat, Text kerbal),
- * CrewAction (A), Highlight (A part ids of concern B), Dialog (Text button id), CraftLoad (A index, B merge).
+ * CrewAction (A), Highlight (A part ids of concern B), Dialog (Text button id), CraftLoad (A index, B merge), Actions (open / close),
+ * ActionGroup (A type, B flag), ActionAdd / ActionRemove (A part, B module, Text name), ActionReset (A part, 0 all), SubSave (Text name),
+ * SubLoad / SubDelete (A index).
  */
 using FKspEditorAction = TFunction<void(FName Name, int32 A, int32 B, const FString& Text)>;
 
@@ -106,6 +113,8 @@ private:
 	void RebuildReport(const FKspEditorUiData& Data);
 	void RebuildToolbar(const FKspEditorUiData& Data, const FKspEditorUiState& State);
 	void RebuildDialog(const FKspEditorDialog& Dialog);
+	void RebuildActions(const FKspEditorUiData& Data);
+	void RebuildSubassemblies(const FKspEditorUiData& Data);
 
 	TSharedPtr<FKspHudAssets> Assets;
 	FKspEditorAction Action;
@@ -119,7 +128,12 @@ private:
 	TSharedPtr<SBorder> TopBar, LeftPanel, RightPanel, ToolBar, DialogLayer, DescriptionBox;
 	TSharedPtr<SVerticalBox> LeftBody, Categories, CrewBody, ReportBody, Stages, DialogBody;
 	TSharedPtr<SWrapBox> PartGrid;
-	TSharedPtr<SWidget> PartTab, CrewTab, ReportTab;
+	TSharedPtr<SWidget> PartTab, CrewTab, ReportTab, SubTab;
+	TSharedPtr<SBorder> ActionPanel;
+	TSharedPtr<SVerticalBox> ActionGroups, ActionsIn, ActionsOf, SubBody;
+	TSharedPtr<SEditableTextBox> SubName;
+	/** The craft browser row whose details show. */
+	int32 SelectedCraft = -1;
 	TSharedPtr<class SHorizontalBox> Tools, TabRow;
 	TSharedPtr<SEditableTextBox> NameBox, SearchBox, DescriptionText;
 	TSharedPtr<STextBlock> FacilityText, MassText, CostText, PartsText, MessageText, SizeText, DeltaVText;

@@ -19,6 +19,10 @@ once after the build (four new materials `M_KspHall*`; commit them). Look at, in
 * part icons stand on the button's background, not on black; the part under the pointer has a green rim, not a green fill;
 * the labels "Function", "Profile", "Resource", "Maker" are whole.
 
+Later in the VAB (WP-UE-41b): right click on a fuel tank and move the amount sliders, choose another variant; "Groups" on the tool bar, click a
+part, choose a group, add and remove an action; pick a branch up and save it on the tab "Sub", take it again, delete it; in the craft list
+click a ship's name.
+
 ## Before anything starts
 
 1. Stop everything heavy: builds, tests, other agents, picture and language models. Nothing else may use the graphics card.

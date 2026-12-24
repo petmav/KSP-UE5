@@ -152,6 +152,10 @@ struct FKspCraftRow
 	FString Path, Name, Description, Error;
 	int32 Parts = 0, Stages = 0;
 	bool bStock = false, bCompatible = false;
+	/** The launch dialog: every part known and researched, and its row's message. */
+	bool bCanLaunch = false;
+	FString LaunchWarning;
+	double TotalCost = 0.0, TotalMass = 0.0;
 };
 
 /** kspcore_editor_check: the pre-flight check that waits for an answer. */
