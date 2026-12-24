@@ -48,9 +48,22 @@ static void guid_of(int display, const char* title, char* out, size_t size) {
     exit(1);
 }
 
+/* how many VESSEL nodes the game's save holds now */
+static int vessels_in_save(const char* file) {
+    kspcore_confignode* root;
+    const kspcore_confignode* state;
+    int n = 0;
+    save(file);
+    root = load_save(file);
+    state = flight_state(root);
+    while (kspcore_confignode_get_node(state, "VESSEL", n) != NULL) ++n;
+    kspcore_confignode_release(root);
+    return n;
+}
+
 int main(int argc, char** argv) {
     char line[256], guid[64];
-    int t;
+    int t, vessels, at_accept;
     start_game(argc, argv, "constr24");
     kspcore_sim_destroy(sim);
     sim = kspcore_sim_create();
@@ -65,6 +78,7 @@ int main(int argc, char** argv) {
     console("/maxprogress");
     frames(100);
 
+    vessels = vessels_in_save("before");
     for (t = 0; t < 3; ++t) {
         kspcore_debug_contract c;
         snprintf(line, sizeof line, "/contract add %s trivial", kTypes[t]);
@@ -78,7 +92,11 @@ int main(int argc, char** argv) {
         frames(50);
         CHECK(find(kTypes[t], 0, &c));
         CHECK(c.state == 5 /* Active */);
+        /* accepting puts the contract's unfinished or broken vessel into the world */
+        printf("vessels in the save: %d\n", vessels_in_save("accepted"));
+        CHECK(vessels_in_save("accepted") == vessels + t + 1);
     }
+    at_accept = vessels + 3;
 
     /* active contracts through a save and a load */
     save("active");
@@ -92,7 +110,7 @@ int main(int argc, char** argv) {
         CHECK(find(kTypes[t], 0, &c));
         CHECK(c.state == 5 /* Active */);
     }
-    save("reloaded");
+    CHECK(vessels_in_save("reloaded") == at_accept);
 
     for (t = 0; t < 3; ++t) {
         kspcore_debug_contract c;

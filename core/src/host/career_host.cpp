@@ -36,6 +36,7 @@
 #include "ksp/dotnet/number.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/fineprint/contracts.hpp"
+#include "ksp/fineprint/prebuilt_spawn.hpp"
 #include "ksp/fineprint/utilities.hpp"
 #include "ksp/kerbals/crew_generator.hpp"
 #include "ksp/localization/localizer.hpp"
@@ -386,6 +387,7 @@ struct CareerHost::Impl {
     void Contracts_() {
         Contracts::ContractSystem::RegisterStockTypes();
         ksp::FinePrint::InstallAll();
+        Contracts::Lite::PreBuiltShipSpawner::Install();  // WP-FIX-24: an accepted construction contract puts its vessel into the world
         GameDatabase* db = GameDatabase::Instance();
         if (db == nullptr) throw std::runtime_error("no game database");
         // ContractDefs: the game database's Contracts node
