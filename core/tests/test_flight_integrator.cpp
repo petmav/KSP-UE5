@@ -891,10 +891,18 @@ TEST_CASE("WP-FIX-16 a part that overheats in orbit: the forces of the same tick
         REQUIRE(engine != v->rootPart);
         engine->fields.temperature = 100.0 * engine->fields.maxTemp;  // Part.cs:4218: past every draw of the explosion chance
         v->rootPart->fields.force = Vector3d(f, 0.0, 0.0);            // Part.AddForce's buffer (Part.cs:8663)
+        // between the modules and the integrators: the change waits, and the drift correction, whose hook processes it, is about to come
+        bool waits = false, corrects = false;
+        FlightScene::hooks.beforeFlightIntegrator = [&, prev = FlightScene::hooks.beforeFlightIntegrator] {
+            if (prev) prev();
+            waits = host.StructuralChangesPending();
+            corrects = !v->precalc.preIntegrationVelocityOffset.IsZero();
+        };
         const size_t before = host.RebindCount();
         sc.s.Tick();
         CHECK(engine->State() == PartStates::DEAD);
-        CHECK_FALSE(v->precalc.preIntegrationVelocityOffset.IsZero());  // the hook that processes the change was called
+        CHECK(waits);
+        CHECK(corrects);
         Result r;
         r.rebinds = host.RebindCount() - before;
         const VesselPhysics* vp = host.Find(*v);
