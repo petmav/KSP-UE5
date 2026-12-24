@@ -1,5 +1,6 @@
 // WP-38e: see space_objects_host.hpp. C# paths are relative to decompiled/KSP-Decompiled/Assembly-CSharp/.
 #include "space_objects_host.hpp"
+#include "ksp/modules/space_object_prefabs.hpp"
 
 #include <algorithm>
 #include <vector>
@@ -53,6 +54,7 @@ void SpaceObjectsHost::RegisterModules() { ScenarioDiscoverableObjects::Register
 void SpaceObjectsHost::Prepare() {
     End();
     active_ = true;
+    SetSpaceObjectPrefabRoot(GameProcess::Config().extractionRoot);
     SpaceObjectsEnvironment::Reset();
     SpaceObjectsEnvironment::addVessel = AddVessel;
     SpaceObjectsEnvironment::recordAddedNodes = false;  // a test aid: without a bound over a long game

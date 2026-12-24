@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <limits>
 
+#include "ksp/modules/space_object_prefabs.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/mono_float.hpp"
@@ -163,6 +164,12 @@ public:
     ModifierChangeWhen GetModuleMassChangeWhen() override { return ModifierChangeWhen::CONSTANTLY; }
     void SetSpaceObjectMass(float nMass) override { cometMass = nMass; }  // ModuleComet.cs:479 SetCometMass
     float cometMass = 1.0f;  // private, set by SetCometMass
+    void OnStart(StartState) override {  // ModuleComet.cs:183 (WP-38e: space_object_prefabs.cpp)
+        if (wasStarted) return;
+        wasStarted = true;
+        StartSpaceObjectModule(*this, true, cometMass);
+    }
+    bool wasStarted = false;
 };
 
 class ModuleAsteroid : public PartModule, public IPartMassModifier, public ISpaceObjectMass {  // ModuleAsteroid.cs:229
@@ -173,6 +180,12 @@ public:
     ModifierChangeWhen GetModuleMassChangeWhen() override { return ModifierChangeWhen::CONSTANTLY; }
     void SetSpaceObjectMass(float nMass) override { asteroidMass = nMass; }  // ModuleAsteroid.cs:239 SetAsteroidMass
     float asteroidMass = 1.0f;  // private, set by SetAsteroidMass
+    void OnStart(StartState) override {  // ModuleAsteroid.cs:68 (WP-38e)
+        if (wasStarted) return;
+        wasStarted = true;
+        StartSpaceObjectModule(*this, false, asteroidMass);
+    }
+    bool wasStarted = false;
 };
 
 class PartStatsUpgradeModule : public PartModule, public IPartMassModifier, public IPartCostModifier {  // :93 / :98
