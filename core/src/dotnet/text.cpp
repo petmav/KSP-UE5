@@ -1,5 +1,7 @@
 #include "ksp/dotnet/text.hpp"
 
+#include "ksp/dotnet/safe_file.hpp"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -272,7 +274,7 @@ std::filesystem::path PathFromUtf8(std::string_view s) {
 static FILE* OpenFile(const std::string& path, const char* mode) {
 #ifdef _WIN32
     const std::wstring wmode(mode, mode + std::strlen(mode));
-    return _wfopen(Utf8ToWide(path).c_str(), wmode.c_str());
+    return _wfopen(LongPathFromUtf8(path).c_str(), wmode.c_str());
 #else
     return std::fopen(PathFromUtf8(path).c_str(), mode);
 #endif
@@ -301,12 +303,7 @@ std::optional<std::vector<std::string>> ReadAllLines(const std::string& path) {
     return SplitLinesLikeReadLine(*text);
 }
 
-bool WriteAllBytes(const std::string& path, std::string_view bytes) {
-    FILE* f = OpenFile(path, "wb");
-    if (!f) return false;
-    const size_t w = std::fwrite(bytes.data(), 1, bytes.size(), f);
-    const bool ok = std::fclose(f) == 0 && w == bytes.size();
-    return ok;
-}
+// File.WriteAllBytes; the file is replaced as a whole (safe_file.hpp)
+bool WriteAllBytes(const std::string& path, std::string_view bytes) { return WriteFileSafe(path, bytes); }
 
 }  // namespace ksp::dotnet

@@ -150,6 +150,7 @@ add_executable(kspcore_tests
     test_wheel_damage.cpp
     ${PROJECT_SOURCE_DIR}/tools/golden_runner/sha256.cpp
     test_save.cpp
+    test_safe_save.cpp
     test_hygiene.cpp
 )
 target_link_libraries(kspcore_tests PRIVATE kspcore)
@@ -1349,6 +1350,14 @@ add_test(NAME capi.commnet_real
                  --reduced ${CMAKE_CURRENT_SOURCE_DIR}/data "--craft=${KSP_HARNESS_DIR}/inputs/Ships/VAB/Ion-Powered Space Probe.craft"
                  --extraction-root ${KSP_EXTRACTION_ROOT})
 set_tests_properties(capi.commnet_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
+
+# WP-FIX-23: a program that saves again and again is ended at random moments, 250 times: the save is always whole. See safe_save_kill.cpp.
+add_executable(safe_save_kill safe_save_kill.cpp)
+target_link_libraries(safe_save_kill PRIVATE kspcore)
+ksp_set_build_flags(safe_save_kill)
+add_test(NAME safe_save.kill
+         COMMAND safe_save_kill ${PROJECT_SOURCE_DIR}/testdata/saves/physprofile/persistent.sfs ${CMAKE_CURRENT_BINARY_DIR}/safe_save_kill_work 250)
+set_tests_properties(safe_save.kill PROPERTIES TIMEOUT 600)
 
 # WP-FIX-22: the craft lists and every preset ship of KSP through the C ABI; tools/wpfix22/craft_list_reference.py (own .cfg parser, nothing of
 # kspcore) names the ships and checks what the program saw. Data: harness/inputs/Ships and the GameData mirror.

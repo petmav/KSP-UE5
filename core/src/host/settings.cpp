@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <string>
 
+#include "ksp/save/save_environment.hpp"
 #include "ksp/config/config_node.hpp"
 #include "ksp/host/game_host.hpp"
 #include "ksp/input/game_settings.hpp"
@@ -58,6 +59,7 @@ bool SettingsSet(const std::string& name, const std::string& value) {
             const long v = std::strtol(value.c_str(), &end, 10);
             if (end == value.c_str() || *end != '\0') return false;
             *static_cast<int*>(f->address) = static_cast<int>(v);
+            if (f->address == &GameSettings::SAVE_BACKUPS) SaveEnvironment::Current().SAVE_BACKUPS = GameSettings::SAVE_BACKUPS;  // WP-FIX-23
             return true;
         }
         case SettingsField::Kind::Float: {

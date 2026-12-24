@@ -74,6 +74,11 @@ public:
                                 SaveMode saveMode);
     // GamePersistence.cs:208 (nullptr when the file does not exist)
     static ConfigNode::NodePtr LoadSFSFile(const std::string& filename, const std::string& saveFolder);
+    // WP-FIX-23 (not in the C#): why these contents are not a whole save ("" when they are), the message for a damaged file of a save folder ("" for a
+    // whole or missing one) and the file to load instead, as a `filename` for LoadSFSFile ("" when there is none)
+    static std::string DamageOfSaveText(const std::string& text);
+    static std::string DamageReport(const std::string& filename, const std::string& saveFolder);
+    static std::string NewestIntactBackup(const std::string& filename, const std::string& saveFolder);
     // GamePersistence.cs:219 (clears the persistentId registry; nullptr when incompatible and nullIfIncompatible)
     static std::unique_ptr<Game> LoadGameCfg(const ConfigNode::NodePtr& node, const std::string& saveName,
                                              bool nullIfIncompatible, bool suppressIncompatibleMessage);
