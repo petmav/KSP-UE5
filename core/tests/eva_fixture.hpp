@@ -178,6 +178,9 @@ struct EvaKerbal {
     }
     ~EvaKerbal() {
         eva->engine = nullptr;
+        // the colliders are the test's own and may be gone already (a test may declare them after the kerbal)
+        eva->currentLadderTriggers.clear();
+        eva->currentLadder = eva->secondaryLadder = eva->currentAirlockTrigger = nullptr;
         part->vessel = nullptr;
         KerbalInventory::ClearAll();
         KerbalInventory::Uninstall();

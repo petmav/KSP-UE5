@@ -198,6 +198,13 @@ std::unique_ptr<Game> GamePersistence::LoadGameCfg(const ConfigNode::NodePtr& no
         if (!suppressIncompatibleMessage) log::Error("Load Failed: " + saveName + " is incompatible");
         return nullptr;
     }
+    // kspcore: a file cut off before its ROSTER (Game.cs:297 logs it and returns) leaves a game without a roster or parameters. In the C# the first use
+    // throws a NullReferenceException and the scene stays as it was; here every such use would have to be guarded, so the file counts as unreadable
+    // (WP-FIX-16)
+    if (nullIfIncompatible && (!game->CrewRoster || !game->Parameters)) {
+        log::Error("Load Failed: " + saveName + " is damaged");
+        return nullptr;
+    }
     return game;
 }
 

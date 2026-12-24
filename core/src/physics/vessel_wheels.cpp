@@ -1143,7 +1143,8 @@ void WheelPhysicsHost::ManagedTick(VesselWheels& vw, VesselPhysics& vp) {
         if (c != nullptr && c->enabled() && c->initialized()) c->FixedUpdate();
         WriteBackGeometry(*w);
     }
-    CollectManagedForces(vw, vp);
+    // the modules' calls may have had a structural change processed, which frees `vp` (WP-FIX-16)
+    if (VesselPhysics* now = bubble_->Host().Find(*vw.vessel_)) CollectManagedForces(vw, *now);
 }
 
 // The Rigidbody.AddForceAtPosition calls of the managed tick (VPWheelCollider.ApplyForce, VPWheelCollider.cs:371: the tyre force on the

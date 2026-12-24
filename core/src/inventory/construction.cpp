@@ -374,6 +374,12 @@ void EVAConstructionModeController::UpdateInfoLabels() {
     }
 }
 
+void EVAConstructionModeController::Forget(ModuleInventoryPart& destroyed) {
+    std::erase_if(loadedModuleInventoryPart, [&](const auto& kv) { return kv.second == &destroyed; });
+    std::erase_if(displayedInventories, [&](const InventoryDisplayItem& d) { return d.inventoryModule == &destroyed; });
+    std::erase_if(uiInventories, [&](const auto& u) { return u->inventoryPartModule == &destroyed; });
+}
+
 // EVAConstructionModeController.cs:567
 void EVAConstructionModeController::DestroyHeldIcons(UIPartActionInventory* callingInventory) {
     for (auto& d : displayedInventories)

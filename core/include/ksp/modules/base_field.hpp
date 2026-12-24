@@ -129,6 +129,11 @@ public:
     // Typed convenience for module code: throws if the field is absent or of another type.
     template <class T>
     T Get(std::string_view name) const {
+        return Ref<T>(name);
+    }
+    // the value where it is stored: no copy of a curve or a text
+    template <class T>
+    const T& Ref(std::string_view name) const {
         const ModuleValue* v = Value(name);
         const T* p = v ? std::get_if<T>(v) : nullptr;
         if (!p) throw std::runtime_error("FieldStore::Get: " + std::string(name) + " is not a " + typeid(T).name());

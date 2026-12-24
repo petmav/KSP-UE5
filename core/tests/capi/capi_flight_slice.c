@@ -19,6 +19,7 @@
 #include <time.h>
 
 #include "hud_probe.h"
+#include "capi_autosave_off.h"
 #include "kspcore/kspcore_c.h"
 
 static int failures = 0;
@@ -173,6 +174,7 @@ static kspcore_sim* start_flight(const char* craft, const char* save_name) {
     CHECK(kspcore_game_current_scene(sim) == KSPCORE_SCENE_FLIGHT);
     s = kspcore_snapshot(sim);
     CHECK(s != NULL && has_event(s, KSPCORE_EVENT_SCENE_LOADED, KSPCORE_SCENE_FLIGHT));
+    CHECK(autosave_off(sim));
     return sim;
 }
 

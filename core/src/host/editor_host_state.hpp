@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "engine_thrust_transforms.hpp"
+#include "part_transforms.hpp"
 #include "ksp/core/coroutine.hpp"
 #include "ksp/editor/editor_colliders.hpp"
 #include "ksp/editor/editor_geometry.hpp"
@@ -85,7 +85,7 @@ struct EditorHost::State final : IEditorScene {
     std::unique_ptr<GameVariables> gameVariables;                  // only when the process has none
     std::unique_ptr<physics::MuPartColliders> muColliders;
     std::unique_ptr<EditorModelColliders> modelColliders;
-    std::unique_ptr<wp17b::EngineThrustTransforms> engineTransforms;
+    std::unique_ptr<PartTransforms> transforms;  // WP-FIX-20: what the parts' modules find in their models
     std::unique_ptr<PSystemSetup> setup;
     std::unique_ptr<PartModelHost> models;
     std::unique_ptr<EditorPick> pick;

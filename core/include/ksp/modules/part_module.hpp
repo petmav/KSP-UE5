@@ -109,8 +109,15 @@ enum class PartUpgradeState { NONE, LOCKED, AVAILABLE };
 
 // PartModule::Role: the first of these classes, in the order PartModuleForces::FixedUpdateVessel asks for them, that a module is or derives from.
 // ControlSurface: a ModuleLiftingSurface that is a ModuleControlSurface.
+// WP-28c: Generator .. Sentinel have a FixedUpdate that pushes nothing (ProcessesOnFixedUpdate), Converter .. OverheatDisplay an Update or OnUpdate
+// (ProcessesOnUpdate): ksp/physics/part_processing.hpp. A new value goes into the range(s) that fit.
 enum class FlightRole : uint8_t { Unknown, None, Engines, RCS, LiftingSurface, ControlSurface, Intake, Command, SAS, Gimbal, ReactionWheel, Servo,
-                                  DockingNode, GrappleNode };
+                                  DockingNode, GrappleNode,
+                                  Generator, Alternator, EnviroSensor, ResourceDrain, BiomeScanner, ActiveRadiator, CoreHeat, ConductionMultiplier,
+                                  Converter, Ablator,  // both messages
+                                  Sentinel,
+                                  MultiModeEngine, ScienceExperiment, ResourceScanner, OrbitalSurveyor, GPS, SpaceObjectInfo, AnalysisResource,
+                                  OverheatDisplay };
 FlightRole ClassifyFlightRole(PartModule& module);  // src/modules/flight_role.cpp
 
 class PartModule : public FieldStore {
@@ -130,6 +137,7 @@ public:
     bool upgradesLoaded = false;                // upgrades != null
     std::vector<std::string> upgradesApplied;
     ModuleResourceHandler resHandler;  // PartModule.cs:175 (WP-15)
+    bool unityStarted = false, unityMessageFailed = false;  // C++ only (part_processing.cpp): Unity's Start message is sent; a message threw (logged once)
 
     const std::string& ClassName() const { return className_; }
     int ClassID() const { return classID_; }

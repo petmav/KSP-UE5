@@ -35,6 +35,31 @@ TEST_CASE("WP-54d MissionSystem.ConstructShip: PRELAUNCH at the pad, with and wi
     Sys::Instance = nullptr;
 }
 
+// ShipConstruction.ShipManifest is static (ShipConstruction.cs:18) and MissionSystem.cs:889 leaves the mission ship's manifest in it: the next editor
+// reads it, long after the MissionSystem of the mission has gone (here the host's own ends with kspcore_mission_start)
+TEST_CASE("WP-FIX-16 the crew manifest of a mission ship outlives its MissionSystem") {
+    SpawnWorld54d s;
+    auto system = std::make_unique<Sys>();
+    Sys::Instance = system.get();
+    VesselSituation* situation = nullptr;
+    ActionCreateVessel* action = nullptr;
+    std::unique_ptr<Mission> mission = s.PadMission(situation, action);
+    system->ConstructShip(*situation, *mission, true);
+    INFO(system->errorString);
+    REQUIRE(system->returnVessel != nullptr);
+    REQUIRE(ShipConstruction::ShipManifest != nullptr);
+    std::vector<uint32_t> ids;
+    for (const auto& pm : ShipConstruction::ShipManifest->PartManifests()) ids.push_back(pm->PartID());
+    REQUIRE_FALSE(ids.empty());
+    system.reset();
+    // memory of the same size: a freed manifest would be one of these now
+    std::vector<std::shared_ptr<VesselCrewManifest>> others;
+    for (int i = 0; i < 256; ++i) others.push_back(std::make_shared<VesselCrewManifest>());
+    for (const auto& o : others) REQUIRE(o.get() != ShipConstruction::ShipManifest);
+    REQUIRE(ShipConstruction::ShipManifest->PartManifests().size() == ids.size());
+    for (size_t i = 0; i < ids.size(); ++i) CHECK(ShipConstruction::ShipManifest->PartManifests()[i]->PartID() == ids[i]);
+}
+
 TEST_CASE("WP-54d ActionCreateVessel.Fire: recovers the vessel at the site, spawns the mission vessel, arms the revert save") {
     SpawnWorld54d s;
     Sys system;

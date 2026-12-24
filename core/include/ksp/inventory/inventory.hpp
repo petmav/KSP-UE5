@@ -106,6 +106,7 @@ struct InventoryEnvironment {
     // ---- engine / UI hooks (unset: the object is absent) ----
     static inline std::function<void(Part&, bool)> highlightPart;               // Part.Highlight(active) + HighlightActive
     static inline std::function<void(Part&)> destroyPartObject;                 // UnityEngine.Object.Destroy(part.gameObject)
+    static inline std::function<void(ModuleInventoryPart&)> inventoryDestroyed;  // its grids go with it: UIPartActionWindow.cs:1774 closes the window of a part that is gone
     static inline std::function<bool(const Vector3f& origin, const Vector3f& dir, float maxDistance, PlacementRayHit& hit)> raycast;
     static inline std::function<float(Part&, const Vector3f& normal, float& centerPointOffset)> getBoundsPoints;  // Part.GetBoundsPoints
     static inline std::function<Bounds(Part&)> getPartRendererBound;            // Part.GetPartRendererBound

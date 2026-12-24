@@ -61,6 +61,7 @@ using CommNet::TransmissionItem;
 
 void TransmitterEnvironment::Reset() {
     scheduler = nullptr;
+    postScreenMessage = nullptr;
     screenMessages.clear();
     collectVesselData = nullptr;
     returnData = nullptr;
@@ -74,7 +75,10 @@ const PartResourceDefinition* LookupDefinition(const std::string& name) {
     const PartResourceLibrary* lib = PartResourceLibrary::Instance();
     return lib ? lib->GetDefinition(std::string_view(name)) : nullptr;
 }
-void Post(const std::string& message) { TransmitterEnvironment::screenMessages.push_back(message); }  // ScreenMessages.PostScreenMessage
+void Post(const std::string& message, int object) {  // ScreenMessages.PostScreenMessage
+    if (TransmitterEnvironment::postScreenMessage) TransmitterEnvironment::postScreenMessage(message, object);
+    else TransmitterEnvironment::screenMessages.push_back(message);
+}
 
 // string.Format of "0.0###"
 std::string FormatZeroPointHash(double v) {
@@ -156,12 +160,13 @@ const DoubleCurve* ModuleDataTransmitter::CommScienceCurve() const {
 // ModuleDataTransmitter.cs:100
 double ModuleDataTransmitter::CommPower() { return ApplyPowerAdjustments(antennaPower(), adjusterCache_); }
 
-// Unity Instantiate: the public int[] members
+// Unity Instantiate: the public int[] members. Unity writes a null array as an empty one, so a part in the scene never has null (WP-FIX-20): an antenna without
+// DeployFxModules, the Communotron 16-S, would else throw in CanSetFXModules (:482) and send nothing
 void ModuleDataTransmitter::CopySerializedFrom(const PartModule& from) {
     PartModule::CopySerializedFrom(from);
     if (const auto* r = dynamic_cast<const ModuleDataTransmitter*>(&from)) {
-        DeployFxModuleIndices = r->DeployFxModuleIndices;
-        ProgressFxModuleIndices = r->ProgressFxModuleIndices;
+        DeployFxModuleIndices = r->DeployFxModuleIndices.value_or(std::vector<int>());
+        ProgressFxModuleIndices = r->ProgressFxModuleIndices.value_or(std::vector<int>());
     }
 }
 
@@ -302,12 +307,12 @@ void ModuleDataTransmitter::StartTransmissionAction() { StartTransmission(); }
 void ModuleDataTransmitter::StartTransmission() {
     if (!CanSetFXModules(deployFxModules)) {
         errorMessage = Localizer::Format("#autoLOC_236367", {PartTitle()});
-        Post(errorMessage);
+        Post(errorMessage, 2);
         return;
     }
     if (!CanTransmit()) {
         errorMessage = Localizer::Format("#autoLOC_236374", {PartTitle()});
-        Post(errorMessage);
+        Post(errorMessage, 2);
         return;
     }
     Vessel* v = VesselPtr();
@@ -322,7 +327,7 @@ void ModuleDataTransmitter::StartTransmission() {
                                                                                                           : conn->Comm()->antennaTransmit.combined);
         if (!CanScienceTo(combined, power, cost)) {
             errorMessage = Localizer::Format("#autoLOC_236387", {PartTitle()});
-            Post(errorMessage);
+            Post(errorMessage, 2);
             return;
         }
     }
@@ -343,7 +348,7 @@ void ModuleDataTransmitter::onStartTransmission(std::vector<TransmissionItem> qu
 Enumerator ModuleDataTransmitter::transmitQueuedData(float transmitInterval, float dataPacketSize, Callback<>, bool sendData) {
     if (!CanSetFXModules(deployFxModules)) {
         errorMessage = Localizer::Format("#autoLOC_236475", {PartTitle()});
-        Post(errorMessage);
+        Post(errorMessage, 2);
         co_return;
     }
     Actions()["StartTransmissionAction"]->active = false;
@@ -352,7 +357,7 @@ Enumerator ModuleDataTransmitter::transmitQueuedData(float transmitInterval, flo
     xmitOnHold_ = false;
     busy_ = true;
     statusMessage = "[" + PartTitle() + "]: " + Localizer::Format("#autoLOC_7003222");
-    Post(statusMessage);
+    Post(statusMessage, 0);
     SetFXModulesUI(deployFxModules, true, false);
     deployFxModuleStartPosition_ = GetFxModuleScalar(deployFxModules);
     co_yield YieldInstruction::Wait(StartCoroutine(SetFXModules(deployFxModules, 1.0f)));
@@ -382,13 +387,13 @@ Enumerator ModuleDataTransmitter::transmitQueuedData(float transmitInterval, flo
                 if (packetsToSend % static_cast<int>(TimeWarp::CurrentRate()) == 0) {
                     progressMessage = Localizer::Format("#autoLOC_236540", {PartTitle()}) + " " +
                                       dotnet::FormatSingleF(f32store((1.0 - fx((float)packetsToSend) / fx((float)totalPackets)) * 100.0), 2) + "%";
-                    Post(progressMessage);
+                    Post(progressMessage, 1);
                 }
                 if (commStream_) commStream_->StreamData(dataAmount, VesselPtr() ? VesselPtr()->protoVessel : nullptr);
             } else {
                 if (!xmitOnHold_) xmitOnHold_ = true;
                 errorMessage = Localizer::Format("#autoLOC_236559", {PartTitle(), errorStr});
-                Post(errorMessage);
+                Post(errorMessage, 2);
                 Set<std::string>("statusText", Localizer::Format("#autoLOC_236562", {dotnet::FormatDoubleF(capacitorCharge_, 1), dotnet::FormatDoubleF(packetResourceCost(), 1)}));
                 if (!xmitIncomplete()) AbortTransmission(Localizer::Format("#autoLOC_236564"));
             }
@@ -405,7 +410,7 @@ Enumerator ModuleDataTransmitter::transmitQueuedData(float transmitInterval, flo
     if (!xmitAborted_) {
         Set<std::string>("statusText", Localizer::Format("#autoLOC_236592"));
         statusMessage = Localizer::Format("#autoLOC_236594", {PartTitle()});
-        Post(statusMessage);
+        Post(statusMessage, 0);
         co_yield YieldInstruction::WaitForSeconds(3.0f);
     }
     commStream_.reset();
@@ -497,7 +502,7 @@ void ModuleDataTransmitter::SetFXModulesUI(const std::optional<std::vector<IScal
 void ModuleDataTransmitter::TransmitIncompleteToggle() {
     if (!xmitIncomplete()) {
         errorMessage = Localizer::Format("#autoLOC_236732", {PartTitle()});
-        Post(errorMessage);
+        Post(errorMessage, 2);
         Set<bool>("xmitIncomplete", true);
         Events()["TransmitIncompleteToggle"]->SetGuiName("#autoLOC_7001224");
     } else {
@@ -513,7 +518,7 @@ void ModuleDataTransmitter::StopTransmission() { AbortTransmission(Localizer::Fo
 // ModuleDataTransmitter.cs:600
 void ModuleDataTransmitter::AbortTransmission(const std::string& message) {
     statusMessage = "[" + PartTitle() + "]: " + message;
-    Post(statusMessage);
+    Post(statusMessage, 0);
     Set<std::string>("statusText", Localizer::Format("#autoLOC_236755"));
     xmitAborted_ = true;
     Events()["StopTransmission"]->active = false;

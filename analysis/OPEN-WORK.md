@@ -21,7 +21,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 1 | Building your own rocket or plane: the VAB and SPH screens are written and compile (#135), but are not yet tried. Missing on them: action groups, resource amounts, variants, subassemblies. The halls are the game's (WP-UE-47, not yet seen): no crew, trucks, cranes or ship shadow | WP-UE-41 / WP-41 | `KspUi/KspEditorUi` | L | Unreal | editor core (WP-41a, 40d: done) |
 | 2 | A career: space center, research, contracts, astronauts, recovering a ship. The screens are written and compile (#135), but are not yet tried | WP-UE-46 / WP-46 | `KspCareerShell`, `KspPanel` | L | Unreal; game (career values via `extract_career.py`) | WP-46a/b/c (done) |
 | 3 | Any sound besides engines and stage clicks: music, ambience and menu sounds are written and compile (#135), but are not yet heard | WP-UE-58 / WP-49 | `KspUi`, `kspcore_audio.h` | M | Unreal; game (audio extraction) | WP-49b (done) |
-| 4 | Fuel cells, RTGs, engine alternators, drills, the ore converter, the science lab, radiators and heat-shield ablation do nothing in flight. The code is ported and unit-gated, but the hosted game never calls it (`part_forces.cpp:220-299` lists what runs each tick) | WP-28, 22, 35 | `src/physics/part_forces.cpp`, `src/modules/flight_role.cpp` | M | none | nothing |
+| 4 | 29 of the 48 stock engine parts burned fuel and pushed nothing, and no RCS block pushed and no intake took in air, because the host did not ask the parts' models for their transforms: done by WP-FIX-20 where the game's models are there. Left: the same for a host without them (tests, the config mirror) | WP-FIX-21 | `core/data/engine_thrust_transforms.json`, `src/host/part_transforms.cpp` | S | none | WP-FIX-20 |
 | 5 | Ships that fall apart or behave wrongly at the start, and saves that lose things | WP-FIX-14, 17, 18 | host | M | none | being done now |
 | 6 | Walking kerbals: nothing draws them in Unreal. Core can leave a ship, walk, climb, fly the jetpack and board | WP-32 | no `kspcore_eva_*` call in `ue5/Source` | M | Unreal; game (`eva/kerbals.json`) | WP-32b (done) |
 | 7 | Tracking station screen (our own design; core done). With #135 it is a list without the map | WP-44 | `kspcore_tracking.h` | M | Unreal | row 2 |
@@ -40,12 +40,12 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 20 | Right light of day and night (the game's ambient and sunlight): unfinished, off by default, its test fails | WP-UE-11e | `KspSceneLight` (#135) | M | Unreal | nothing |
 | 21 | Other worlds look unfinished: water only on Kerbin (Eve and Laythe not ported), detailed ground only on Kerbin, only the KSC has buildings drawn (other launch sites are bare) | WP-UE-11 / 13 | `PQSMod_RemoveQuadMap`, `extract_game_assets.py` | M | game; Unreal | nothing |
 | 22 | No new asteroids or comets appear, none are drawn, and contracts do not complete in the tracking station | WP-38 / 44 | `ScenarioDiscoverableObjects` not hosted; `CometManager` visuals | M | none for spawning; Unreal | nothing |
-| 23 | Docking: the port cannot be set as target (the hook is never filled), and a ship cannot dock to itself | WP-25 | `module_docking_node.hpp:84-85` | S | none | nothing |
-| 24 | Engine flames do not heat or damage what they hit | WP-23 | `module_engines.cpp:741` sets a flag only | S | none | row 4 (same tick slot) |
+| 23 | Docking: a ship cannot dock to itself (a port as the target: done by WP-FIX-20) | WP-25 | `DockingEnvironment::createSameVesselJoint` | S | none | nothing |
+| 24 | done in WP-28c: engine flames heat and push what they hit | WP-23 | `src/physics/exhaust_damage.cpp` | | | |
 | 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them | WP-47 | `CameraFXModules/*`, `VABCamera`, `SPHCamera`, `SpaceCenterCamera` | M | none; Unreal to see it | nothing |
 | 26 | Thrown-off shrouds and broken panels vanish in the shell instead of falling; variant textures (no handling found in `KspShell`), animated glows | WP-UE-10 | `KspPartModel.cpp` | M | Unreal | nothing |
 | 27 | Own craft shadows on water, view from under water, KSC grass colour, clouds (not checked) | WP-UE-11 / 12 | terrain and ocean materials | M | Unreal | nothing |
-| 28 | Flight autosave is off: turning it on changes the flown state, cause not found | WP-46c | `KSPCORE_CMD_FLIGHT_AUTOSAVE` | S | none | WP-FIX-14 |
+| 28 | Flight autosave: done, on by default since WP-FIX-20 (WP-FIX-14 found the cause: KSP's own clean-up of landed debris at the space center) | WP-46c | `KSPCORE_CMD_FLIGHT_AUTOSAVE` | - | none | - |
 | 29 | A new kerbal cannot be generated in a mission; missions start only on the launch pad | WP-54 | `mission_host.cpp` | S | game (name lists) | nothing |
 | 30 | Facility upgrade costs, reputation curves, new applicants' names and site names are missing unless a tool has been run on this PC and its output loaded | WP-36 / 46 | `ue5/Tools/extract_career.py` (run on this PC 2026-12-24, output in the gitignored `ue5/GameAssets/career/`; `capi.career_real` passes with it) | S | game | nothing |
 | 31 | Part upgrades in R&D | WP-06 / 35 | `PartUpgradeManager` not ported (stock use not checked) | S | none | nothing |
@@ -65,10 +65,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 
 ## Ten next packages (no Unreal, no decision needed)
 
-1. **Run the dormant part modules in flight** (M). Call generators, alternators, converters, drills, the lab, radiators, core heat and ablators
-   from the module tick in the C# order, and on load after time away as the C# does. Tests: a C ABI flight where RTG and alternator charge,
-   fuel-cell consumption and ablator loss match a Python reference from the cfg files and the C#; parity hash of `capi.flight_slice_twin`
-   unchanged, or the reason shown (the Kerbal X engines carry alternators).
+1. **Run the dormant part modules in flight**: done in WP-28c (`core/STATUS.md`), with the exhaust half of item 5.
 2. **Communication network in the hosted game** (M). Build the network with the KSC and ground stations, run it each frame and let probe
    control and science transmission follow it, with missions and saves obeying the difficulty setting. Tests: a probe behind Kerbin loses
    control and regains it; link strength against a Python reference; a career save round trip.
@@ -117,7 +114,7 @@ this audit with its own method finder on the WP-44b merge (`df6a30f9`) and on th
 |---|---|---|---|
 | WP-22 | 1.0 | 0.95 | `ModuleAblator`, `ModuleCoreHeat`, `ModuleActiveRadiator` per-tick methods have no caller in the hosted flight |
 | WP-23 | 1.0 | 0.98 | engine exhaust damage is a flag only (`module_engines.cpp:741`) |
-| WP-25 | 1.0 | 0.98 | docking target hooks never filled; same-vessel joint not wired (`core/STATUS.md` WP-UE-02e, still true) |
+| WP-25 | 1.0 | 0.98 | same-vessel joint not wired (`core/STATUS.md` WP-UE-02e, still true); the target hooks: WP-FIX-20 |
 | WP-28 | 1.0 | 0.9 | generators, alternators, converters, drills have no caller in the hosted flight |
 | WP-35 | 1.0 | 0.97 | the lab and environment sensor ticks have no caller |
 | WP-39 | 1.0 | 0.95 | the hosted game runs no network (`core/STATUS.md` WP-54e, grep of `src/host`) |

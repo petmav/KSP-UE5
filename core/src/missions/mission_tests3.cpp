@@ -432,7 +432,7 @@ void TestKerbalEVA::Load(const ConfigNode& node) {
 // TestKerbalEVA.cs:231
 ScoreModifier TestKerbalEVA::GetScoreModifier(const std::string& scoreModule) {
     ScoreModifier r;
-    if (scoreModule == "ScoreModule_Resource") r.vessel = vessel != nullptr ? vessel : AwardEnvironment::ActiveVessel();
+    if (scoreModule == "ScoreModule_Resource") r.vessel = vessel != nullptr ? static_cast<Vessel*>(vessel) : AwardEnvironment::ActiveVessel();
     return r;
 }
 
@@ -551,7 +551,7 @@ void TestKerbalBoarded::Load(const ConfigNode& node) {
 // TestKerbalBoarded.cs:248
 ScoreModifier TestKerbalBoarded::GetScoreModifier(const std::string& scoreModule) {
     ScoreModifier r;
-    if (scoreModule == "ScoreModule_Resource") r.vessel = vessel != nullptr ? vessel : AwardEnvironment::ActiveVessel();
+    if (scoreModule == "ScoreModule_Resource") r.vessel = vessel != nullptr ? static_cast<Vessel*>(vessel) : AwardEnvironment::ActiveVessel();
     return r;
 }
 
@@ -708,7 +708,7 @@ void TestTakeKerbal::Load(const ConfigNode& node) {
 // TestTakeKerbal.cs:303
 ScoreModifier TestTakeKerbal::GetScoreModifier(const std::string& scoreModule) {
     ScoreModifier r;
-    if (scoreModule == "ScoreModule_Resource") r.vessel = targetVessel != nullptr ? targetVessel : AwardEnvironment::ActiveVessel();
+    if (scoreModule == "ScoreModule_Resource") r.vessel = targetVessel != nullptr ? static_cast<Vessel*>(targetVessel) : AwardEnvironment::ActiveVessel();
     return r;
 }
 

@@ -35,7 +35,9 @@ class ModuleDataTransmitter;
 struct TransmitterEnvironment {
     // MonoBehaviour.StartCoroutine host. Unset: StartCoroutine logs an error and drops the routine.
     static inline CoroutineScheduler* scheduler = nullptr;
-    // ScreenMessages.PostScreenMessage texts, in order.
+    // ScreenMessages.PostScreenMessage(message) with the module's own ScreenMessage objects (ModuleDataTransmitter.cs:187-189: 4 s, UPPER_LEFT): the same object
+    // posted again takes the place of its last text. `object`: 0 status, 1 progress, 2 error. Unset: the texts are kept in screenMessages, in order.
+    static inline std::function<void(const std::string& text, int object)> postScreenMessage;
     static inline std::vector<std::string> screenMessages;
     // StartTransmission's part after the CommNet checks: vessel.FindPartModulesImplementing<IScienceDataContainer>() -> (optional popup choice)
     // -> queueVesselData (GetData + DumpData). Returns the queued data, or nullopt when the dialog was cancelled. Unset: an empty queue.

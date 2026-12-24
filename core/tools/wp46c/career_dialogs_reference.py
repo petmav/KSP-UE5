@@ -72,7 +72,8 @@ def main():
         "recover.parts": parts,
         "recover.widgets_total": rollout,  # recovered on the pad: the whole value back, part by part
         "recover.funds_earned": rollout,
-        "recover.funds_saved": rollout,
+        # with the first science from the home world, a milestone (see career_flight_reference.py; since WP-FIX-20)
+        "recover.funds_saved": rollout + wp46b.Progression(gamedata).standard(0, 0.2, 1.0),
         "recover.science_listed": expected["thermometer.recovery"],
         "recover.science_earned": expected["thermometer.recovery"],
         "recover.science_saved": expected["thermometer.recovery"],

@@ -917,7 +917,7 @@ void ModuleWheelDamage::OnStart(StartState) {
         // onPartCoupleComplete / onPartDeCoupleComplete / onVesselWasModified / onVesselChange: the stress model's immunity reset (host events)
         subscribed_ = true;
     }
-    repairKitsNecessary = std::min(std::max(static_cast<int>(fx(p->fields.mass) / fx(GameSettings::PART_REPAIR_MASS_PER_KIT)), 1), GameSettings::PART_REPAIR_MAX_KIT_AMOUNT);
+    repairKitsNecessary = std::min(std::max(dotnet::ConvToInt32(fx(p->fields.mass) / fx(GameSettings::PART_REPAIR_MASS_PER_KIT)), 1), GameSettings::PART_REPAIR_MAX_KIT_AMOUNT);
     BaseEvent* eventRepairExternal = Events()["EventRepairExternal"];
     eventRepairExternal->active = Get<bool>("isDamaged") && Get<bool>("isRepairable");
     if (ResourceFlowEnvironment::LoadedSceneIsFlight()) Set<std::string>("brokenStatusWarning", Localizer::Format("#autoLOC_6005093"));
