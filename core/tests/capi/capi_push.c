@@ -126,6 +126,13 @@ static int lift(int argc, char** argv) {
     return 0;
 }
 
+static char* next_field(char* s) {
+    s = strchr(s, '\t');
+    CHECK(s != NULL);
+    *s = '\0';
+    return s + 1;
+}
+
 int main(int argc, char** argv) {
     char line[512], path[1024];
     char *name, *craft, *part, *modes;
@@ -151,10 +158,10 @@ int main(int argc, char** argv) {
     while (fgets(line, sizeof line, f) != NULL) { /* kind, case, craft, part, number of engines */
         line[strcspn(line, "\r\n")] = '\0';
         if (line[0] == '\0') continue;
-        name = strchr(line, '\t'), CHECK(name != NULL), *name++ = '\0';
-        craft = strchr(name, '\t'), CHECK(craft != NULL), *craft++ = '\0';
-        part = strchr(craft, '\t'), CHECK(part != NULL), *part++ = '\0';
-        modes = strchr(part, '\t'), CHECK(modes != NULL), *modes++ = '\0';
+        name = next_field(line);
+        craft = next_field(name);
+        part = next_field(craft);
+        modes = next_field(part);
         on = argc <= 7;
         for (i = 7; i < argc; ++i) on = on || strcmp(name, argv[i]) == 0;
         if (!on) continue;
