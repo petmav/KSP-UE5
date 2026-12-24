@@ -167,7 +167,7 @@ static void make_base(const char* craft, const char* asteroid_save) {
 
     { /* the fleet is addressed by its place in FLIGHTSTATE: without what ScenarioDiscoverableObjects spawned on the pad */
         char path[1024];
-        save_path(path, sizeof path, "quicksave");
+        snprintf(path, sizeof path, "%s/%s/quicksave.sfs", saves_dir, save_folder);
         CHECK(drop_space_objects(path));
     }
     root = load_save("quicksave");
