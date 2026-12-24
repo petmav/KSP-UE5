@@ -52,6 +52,10 @@ int kspcore_eva_pick_hatch(kspcore_sim* sim, const double origin[3], const doubl
  * question as the refusal and the state has KSPCORE_EVA_BOARD_QUESTION; a second call boards anyway (the data is lost). */
 int kspcore_eva_board(kspcore_sim* sim, uint32_t vessel_id);
 
+/* The other button of that question ("Cancel", WP-UE-32): the kerbal stays outside with its data and KSPCORE_EVA_BOARD_QUESTION is off
+ * again. 1 = a question was open, 0 = none was, -1 = error. */
+int kspcore_eva_board_decline(kspcore_sim* sim, uint32_t vessel_id);
+
 #define KSPCORE_EVA_READY 1u             /* the state machine runs */
 #define KSPCORE_EVA_ON_LADDER 2u
 #define KSPCORE_EVA_LADDER_IN_REACH 4u   /* F grabs */

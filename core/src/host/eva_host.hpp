@@ -121,6 +121,8 @@ public:
     bool PickHatch(const Vector3d& worldOrigin, const Vector3d& direction, uint32_t& partFlightId, int& hatch);
     // the crew of the airlock the kerbal touches: the "Board" key's event (KerbalEVA.cs On_boardPart -> BoardPart)
     bool Board(uint32_t vesselId, std::string& reason);
+    // KerbalEVA.cs:6690, the question's Cancel button: nothing happens but that the dialog is gone. False: no question was open.
+    bool DeclineBoard(uint32_t vesselId);
     size_t Crew(uint32_t partFlightId, kspcore_eva_crew_member* out, size_t capacity);
     bool State(uint32_t vesselId, kspcore_eva_state& out);
     size_t AnimationStates(uint32_t vesselId, kspcore_eva_animation* out, size_t capacity);

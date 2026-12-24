@@ -1503,6 +1503,12 @@ bool EvaHost::Board(uint32_t vesselId, std::string& reason) {
     return inside;
 }
 
+bool EvaHost::DeclineBoard(uint32_t vesselId) {
+    Kerbal* k = OfVessel(vesselId);
+    if (k == nullptr) throw std::invalid_argument("vessel " + std::to_string(vesselId) + " is no kerbal outside");
+    return static_cast<bool>(std::exchange(k->proceed, nullptr));
+}
+
 bool EvaHost::State(uint32_t vesselId, kspcore_eva_state& out) {
     Kerbal* k = OfVessel(vesselId);
     if (k == nullptr) return false;

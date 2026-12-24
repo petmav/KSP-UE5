@@ -53,6 +53,10 @@ int kspcore_eva_board(kspcore_sim* sim, uint32_t vessel_id) {
     return Guard("kspcore_eva_board", -1, [&]() -> int { return Eva(sim).Board(vessel_id, Refusal()) ? 1 : 0; });
 }
 
+int kspcore_eva_board_decline(kspcore_sim* sim, uint32_t vessel_id) {
+    return Guard("kspcore_eva_board_decline", -1, [&]() -> int { return Eva(sim).DeclineBoard(vessel_id) ? 1 : 0; });
+}
+
 int kspcore_eva_get_state(kspcore_sim* sim, uint32_t vessel_id, kspcore_eva_state* out) {
     return Guard("kspcore_eva_get_state", -1, [&]() -> int {
         if (out == nullptr || out->struct_size < sizeof(uint32_t) * 2) throw std::invalid_argument("out is NULL or its struct_size is not set");

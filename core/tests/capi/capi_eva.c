@@ -471,6 +471,7 @@ static void pad(const char* craft) {
     /* refusals */
     CHECK(state_of(0) == 0); /* the active vessel is no kerbal */
     CHECK(kspcore_eva_board(sim, (uint32_t)ship) == -1);
+    CHECK(kspcore_eva_board_decline(sim, (uint32_t)ship) == -1);
     CHECK(kspcore_eva_start(sim, pod, 7, KSPCORE_EVA_ANY_HATCH) == 0);
     for (i = 0; i < snap()->part_count && other == 0; ++i)
         if (snap()->parts[i].id != pod) other = snap()->parts[i].id;
@@ -923,6 +924,7 @@ static void orbit(void) {
         CHECK(count == 1 && strcmp(play[0].name, ladder_clip) == 0 && play[0].weight == 1.0f && play[0].length == (float)ladder_clip_length);
         CHECK(strcmp(eva.animation, play[0].name) == 0 && strcmp(eva.crew_name, name[0]) == 0 && strncmp(eva.part_name, "kerbalEVA", 9) == 0);
     }
+    CHECK(kspcore_eva_board_decline(sim, kerbal) == 0); /* no question is open */
     CHECK(kspcore_eva_board(sim, kerbal) == 1);
     frames(2);
     CHECK(vessel((int32_t)kerbal) == NULL && active()->id == ship && seat_of(pod, name[0]) >= 0);
