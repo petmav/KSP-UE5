@@ -10265,7 +10265,7 @@ kerbals extracted from the game (never committed) the same steps pass on this PC
 The shell does all of this since WP-UE-32 (`ue5/STATUS.md`). Three calls came with it: `kspcore_eva_get_look` (suit, flag, what hangs on the back, parachute),
 `kspcore_eva_jet_groups` (the twelve groups of jets with their power) and `kspcore_eva_board_decline` ("Cancel" to the question of step 5). `capi.eva` checks them:
 all twelve groups of jets against the commands of the same frame, for one second of thrust. `capi.eva_real` passes with the kerbals extracted from the unmodded game
-(schema 2, stand-in pods; 2026-12-24, the first run of the test on that data in its own format). `jetpack_angular` is in the world's axes, `jetpack_linear` in the kerbal's.
+(schema 2, with the stand-in pods; 2026-12-24). `jetpack_angular` is in the world's axes, `jetpack_linear` in the kerbal's.
 
 ### The real kerbals
 

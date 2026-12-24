@@ -86,7 +86,7 @@ namespace KspEvaAssetsLocal
 		const uint32 Base = uint32(Out.Positions.Num());
 		for (int32 V = 0; V < In.Positions.Num(); ++V)
 		{
-			const KspEva::FVec P = KspEva::Mul(M, { In.Positions[V].X, In.Positions[V].Y, In.Positions[V].Z });
+			const KspEva::FVec P = KspEva::Mul(M, KspEva::FVec{ In.Positions[V].X, In.Positions[V].Y, In.Positions[V].Z });
 			const FVector3f N = Turn(In.Normals[V]);
 			Out.Positions.Add(FVector3f(P.X, P.Y, P.Z) + N * (Lift * 100.0f));
 			Out.Normals.Add(N);
