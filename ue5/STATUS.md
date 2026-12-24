@@ -1408,7 +1408,10 @@ Deviations from KSP:
 - No crew (VABCrew, SPHCrew: skinned, animated), no animators, no particle systems, no trucks that drive.
 - The hall's surfaces are unlit materials that compute Unity's light themselves, at most 32 lights per renderer; bump and specular maps of the hall
   are not used; the trilight ambient is a blend on the normal; the ground shader is the space center's (inferred, as there).
-- The ship casts no shadow on the hall's floor, and the hall casts none on the ship.
+- The ship casts no real shadow on the hall's floor: the game draws it on the invisible "ShadowPlane" of each interior (3 to 25 cm above the
+  floor); here a soft dark spot at that height, as wide as the ship, stands in. The hall casts no shadow on the ship.
+- The sky outside the gate is the editor scene's skybox (`sceneryCam` clears with `RenderSettings.m_SkyboxMaterial` "Sunny3 Skybox",
+  `level6`), drawn as a large cube around the camera.
 - The ship is lit by two directional lights made of the two strongest scene lights at the spawn point plus the ambient, not by Unity's per-object lights.
 - Baked-only lights exist only in the lightmaps, as in Unity; the interiors have no light probes, so there is nothing else to take.
 - The swaps of `MaterialBasedOnGraphicsSetting` are not applied.
@@ -1421,7 +1424,9 @@ Also in this package, from the pictures of the first round:
 - Highlight: the part materials' rim (`Part.cs:7108-7131`, `_RimFalloff` 2 at `Part.cs:7146-7157`) instead of the overlay that filled dark areas.
 - Labels: the buttons' padding cut "Function" and "Resource"; long one-word captions now break between letters.
 - The washed-out look and the noisy dark areas of `Saved/Editor/0*.png` were the test's composite: a render target drawn by Slate was gamma encoded
-  twice (`_scene.png` of the same run shows neither). The composite uses a plain texture now.
+  twice (`_scene.png` of the same run shows neither). The composite target now stores what Slate writes, and every picture checks that the
+  composite without the interface equals the camera's view.
+- Icons are asked for when the list is painted and rendered three per frame after that; `Picture` waits for them and logs frames and seconds.
 
 Tests: `KspUe5.Editor.HallBuild` (every level of both halls, counts, nothing missing), `KspUe5.Editor.HallScreen` (both on screen with a craft;
 pictures `Saved/Editor/20_*`, `21_*` with `-Render`), and in `BuildAndLaunch` checks of the icons, the labels and the highlight.

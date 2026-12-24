@@ -22,6 +22,7 @@
 #include "KspSkyAssets.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "ProceduralMeshComponent.h"
 #include "Misc/Paths.h"
 
 namespace
@@ -141,6 +142,8 @@ void FKspEditorHall::AddReferencedObjects(FReferenceCollector& Collector)
 	Collector.AddReferencedObjects(Instances);
 	Collector.AddReferencedObjects(LightTextures);
 	Collector.AddReferencedObject(Textures);
+	Collector.AddReferencedObjects(Extra);
+	Collector.AddReferencedObject(ShadowTexture);
 }
 
 bool FKspEditorHall::Available(const FString& AssetRoot)
@@ -614,6 +617,8 @@ bool FKspEditorHall::Build(UWorld* World, const FString& AssetRoot, int32 Facili
 		}
 		if (!Invisible.IsEmpty() && !Invisible.Contains(false))
 		{
+			// where the game draws the ship's shadow ("ShadowPlane", just above the floor)
+			Stats.ShadowHeight = First.World.GetLocation().Z;
 			continue;
 		}
 		UStaticMesh* Static = Mesh(Root, First.Mesh);
@@ -671,6 +676,17 @@ bool FKspEditorHall::Build(UWorld* World, const FString& AssetRoot, int32 Facili
 		Stats.LightmappedRenderers += First.LightmapFile.IsEmpty() ? 0 : 1;
 	}
 
+	const TSharedPtr<FJsonObject>* SkySettings = nullptr;
+	FString SkyFile;
+	if (Docs.Halls->TryGetObjectField(TEXT("renderSettings"), SkySettings) && (*SkySettings)->TryGetStringField(TEXT("skybox"), SkyFile))
+	{
+		BuildSky(Root, SkyFile);
+	}
+	else
+	{
+		UE_LOG(LogKspShell, Warning, TEXT("editor hall: no skybox in halls.json: run ue5/Tools/extract_editor_halls.py again"));
+	}
+	BuildShadow();
 	ShipLights(Spawn);
 	Screen(World);
 	// the ship's part masters: no sun of the flight, the scene's ambient as their own (M_KspOpaque takes it as a linear factor)
@@ -772,8 +788,146 @@ void FKspEditorHall::Screen(UWorld* World)
 	Volume = Post;
 }
 
+void FKspEditorHall::BuildSky(const FString& Root, const FString& File)
+{
+	const TSharedPtr<FJsonObject> Info = KspExtracted::ReadJson(FPaths::Combine(Root, File));
+	UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Ksp/Materials/M_KspHall.M_KspHall"));
+	if (!Info || !Parent)
+	{
+		++Stats.MissingMaterials;
+		return;
+	}
+	const TSharedPtr<FJsonObject> Slots = Info->GetObjectField(TEXT("textures")), Colors = Info->GetObjectField(TEXT("colors"));
+	// Unity's "Skybox/6 Sided": the texture x 2 x _Tint x _Exposure; _Rotation is 0 in the game's material
+	const FLinearColor Tint = Colour(Numbers(*Colors, TEXT("_Tint")), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f));
+	const float Exposure = float(Field(*Info->GetObjectField(TEXT("floats")), TEXT("_Exposure"), 1.0));
+	// per face (Unity axes): the slot, the direction to it, and where its u and v grow as seen from inside
+	static const struct
+	{
+		const TCHAR* Slot;
+		FVector Out, Right, Up;
+	} Faces[6] = {
+		{ TEXT("_FrontTex"), FVector(0, 0, 1), FVector(1, 0, 0), FVector(0, 1, 0) },
+		{ TEXT("_BackTex"), FVector(0, 0, -1), FVector(-1, 0, 0), FVector(0, 1, 0) },
+		{ TEXT("_LeftTex"), FVector(1, 0, 0), FVector(0, 0, -1), FVector(0, 1, 0) },
+		{ TEXT("_RightTex"), FVector(-1, 0, 0), FVector(0, 0, 1), FVector(0, 1, 0) },
+		{ TEXT("_UpTex"), FVector(0, 1, 0), FVector(1, 0, 0), FVector(0, 0, -1) },
+		{ TEXT("_DownTex"), FVector(0, -1, 0), FVector(1, 0, 0), FVector(0, 0, 1) },
+	};
+	constexpr double Half = 20000.0;   // metres: behind everything of the scenery
+	AActor* Owner = Actor.Get();
+	UProceduralMeshComponent* Dome = NewObject<UProceduralMeshComponent>(Owner);
+	Dome->SetMobility(EComponentMobility::Movable);
+	Dome->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Dome->SetCastShadow(false);
+	Dome->SetupAttachment(Owner->GetRootComponent());
+	Dome->RegisterComponent();
+	Sky = Dome;
+	for (int32 F = 0; F < 6; ++F)
+	{
+		const TSharedPtr<FJsonObject>* Entry = nullptr;
+		FString TextureFile;
+		UTexture2D* T = nullptr;
+		if (Slots->TryGetObjectField(Faces[F].Slot, Entry) && (*Entry)->TryGetStringField(TEXT("texture"), TextureFile))
+		{
+			T = Textures->Texture(TextureFile, true, false);
+		}
+		if (!T)
+		{
+			++Stats.MissingTextures;
+			continue;
+		}
+		// half a texel in from the edges: no line of the other edge where the texture repeats
+		const double Inset = 0.5 / FMath::Max(T->GetSizeX(), 1);
+		TArray<FVector> Positions;
+		TArray<FVector2D> Uvs;
+		for (int32 V = 0; V < 4; ++V)
+		{
+			const double U = V & 1, W = V >> 1;
+			Positions.Add(FKspAxis::PositionToUe((Faces[F].Out + Faces[F].Right * (2.0 * U - 1.0) + Faces[F].Up * (2.0 * W - 1.0)) * Half));
+			Uvs.Emplace(U > 0.5 ? 1.0 - Inset : Inset, W > 0.5 ? 1.0 - Inset : Inset);
+		}
+		// both windings: one of them faces the camera
+		const TArray<int32> Indices = { 0, 1, 2, 2, 1, 3, 0, 2, 1, 2, 3, 1 };
+		Dome->CreateMeshSection(F, Positions, Indices, TArray<FVector>(), Uvs, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Parent, GetTransientPackage());
+		Extra.Add(M);
+		M->SetTextureParameterValue(TEXT("Emissive"), T);
+		M->SetVectorParameterValue(TEXT("EmissiveColor"), FLinearColor(2.0f * Tint.R * Exposure, 2.0f * Tint.G * Exposure, 2.0f * Tint.B * Exposure, 1.0f));
+		// nothing but the emissive: a black surface, no light, no fog
+		M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.0f, 0.0f, 0.0f, 1.0f));
+		Dome->SetMaterial(F, M);
+		++Stats.SkyFaces;
+	}
+}
+
+void FKspEditorHall::BuildShadow()
+{
+	// The game casts the ship's real shadow on its receiver; the hall's surfaces here are unlit, so a soft dark spot stands in for it
+	UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Ksp/Materials/M_KspHallTranslucent.M_KspHallTranslucent"));
+	UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	constexpr int32 Size = 64;
+	ShadowTexture = UTexture2D::CreateTransient(Size, Size, PF_B8G8R8A8);
+	if (!Parent || !Plane || !ShadowTexture)
+	{
+		return;
+	}
+	ShadowTexture->AddressX = TA_Clamp;
+	ShadowTexture->AddressY = TA_Clamp;
+	FTexture2DMipMap& Mip = ShadowTexture->GetPlatformData()->Mips[0];
+	FColor* Texels = static_cast<FColor*>(Mip.BulkData.Lock(LOCK_READ_WRITE));
+	for (int32 Y = 0; Y < Size; ++Y)
+	{
+		for (int32 X = 0; X < Size; ++X)
+		{
+			const float R = FVector2f((X + 0.5f) / Size * 2.0f - 1.0f, (Y + 0.5f) / Size * 2.0f - 1.0f).Size();
+			Texels[Y * Size + X] = FColor(0, 0, 0, uint8(255.0f * FMath::SmoothStep(0.0f, 1.0f, FMath::Clamp((1.0f - R) * 1.6f, 0.0f, 1.0f)) + 0.5f));
+		}
+	}
+	Mip.BulkData.Unlock();
+	ShadowTexture->UpdateResource();
+
+	AActor* Owner = Actor.Get();
+	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(Owner);
+	Component->SetMobility(EComponentMobility::Movable);
+	Component->SetStaticMesh(Plane);
+	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Component->SetCastShadow(false);
+	Component->SetupAttachment(Owner->GetRootComponent());
+	Component->RegisterComponent();
+	Component->SetVisibility(false);
+	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Parent, GetTransientPackage());
+	Extra.Add(M);
+	M->SetTextureParameterValue(TEXT("MainTex"), ShadowTexture);
+	M->SetScalarParameterValue(TEXT("Opacity"), 0.45f);
+	Component->SetMaterial(0, M);
+	Shadow = Component;
+}
+
+void FKspEditorHall::SetShadow(const FBox& Ship)
+{
+	UStaticMeshComponent* Component = Shadow.Get();
+	if (!Component)
+	{
+		return;
+	}
+	Component->SetVisibility(Ship.IsValid != 0);
+	if (!Ship.IsValid)
+	{
+		return;
+	}
+	const FVector Centre = Ship.GetCenter(), Extent = Ship.GetExtent();
+	Component->SetWorldLocation(FVector(Centre.X, Centre.Y, Stats.ShadowHeight + 1.0));
+	// the engine's plane is 100 cm wide; the spot reaches a little beyond the ship
+	Component->SetWorldScale3D(FVector(FMath::Max(Extent.X * 2.6, 150.0) / 100.0, FMath::Max(Extent.Y * 2.6, 150.0) / 100.0, 1.0));
+}
+
 void FKspEditorHall::Update(const FVector& CameraAt)
 {
+	if (UProceduralMeshComponent* Dome = Sky.Get())
+	{
+		Dome->SetWorldLocation(CameraAt);
+	}
 	const FLinearColor Value(float(CameraAt.X), float(CameraAt.Y), float(CameraAt.Z), 0.0f);
 	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& Instance : CameraRelative)
 	{
@@ -810,6 +964,10 @@ void FKspEditorHall::Destroy()
 	Instances.Reset();
 	LightTextures.Reset();
 	Textures = nullptr;
+	Sky.Reset();
+	Shadow.Reset();
+	Extra.Reset();
+	ShadowTexture = nullptr;
 }
 
 FString FKspEditorHall::DescribeStats() const

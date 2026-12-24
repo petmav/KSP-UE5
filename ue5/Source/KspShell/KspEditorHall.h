@@ -9,6 +9,7 @@ class FJsonObject;
 class UKspSkyAssets;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UProceduralMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UTexture2D;
@@ -40,6 +41,9 @@ public:
 		int32 MissingMaterials = 0;
 		int32 MissingTextures = 0;
 		TMap<FString, int32> UnknownShaders;
+		/** Faces of the editor scene's skybox (6), and the height (cm) of the hall's shadow receiver. */
+		int32 SkyFaces = 0;
+		double ShadowHeight = 0.0;
 		double LoadSeconds = 0.0;
 	};
 
@@ -49,7 +53,10 @@ public:
 	/** Facility 1 VAB, 2 SPH; level 0..2, -1 the highest. */
 	bool Build(UWorld* World, const FString& AssetRoot, int32 Facility, int32 Level);
 	/** Once a frame: the camera, which the surfaces need for positions relative to it. */
+	/** Per frame: the camera (the sky stays around it). */
 	void Update(const FVector& CameraAt);
+	/** The soft shadow under the ship, at the height of the game's shadow receiver; an invalid box hides it. */
+	void SetShadow(const FBox& Ship);
 	void Destroy();
 
 	bool IsBuilt() const { return Actor.IsValid(); }
@@ -92,8 +99,14 @@ private:
 	UTexture2D* LightTexture(const FBox& Bounds, int32 Layer, int32& OutCount);
 	void ShipLights(const FVector& Spawn);
 	void Screen(UWorld* World);
+	void BuildSky(const FString& Root, const FString& File);
+	void BuildShadow();
 
 	TWeakObjectPtr<AActor> Actor, Volume;
+	TWeakObjectPtr<UProceduralMeshComponent> Sky;
+	TWeakObjectPtr<UStaticMeshComponent> Shadow;
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Extra;
+	TObjectPtr<UTexture2D> ShadowTexture;
 	TArray<FLight> Lights;
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> CameraRelative;
 	TMap<FString, TObjectPtr<UStaticMesh>> Meshes;

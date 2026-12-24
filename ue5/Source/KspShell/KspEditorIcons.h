@@ -39,6 +39,8 @@ public:
 	void Tick(UWorld* World, UKspPartAssets& Assets, int32 Budget);
 
 	int32 RenderedCount() const { return Rendered; }
+	/** Icons asked for and not rendered yet. */
+	int32 Pending() const { return Queue.Num(); }
 	/** The statistics of every rendered icon. */
 	TArray<FKspEditorIconStats> Stats() const;
 

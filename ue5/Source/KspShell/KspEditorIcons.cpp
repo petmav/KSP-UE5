@@ -24,12 +24,16 @@ namespace
 		return C <= 0.0031308f ? C * 12.92f : 1.055f * FMath::Pow(C, 1.0f / 2.4f) - 0.055f;
 	}
 
-	/** One capture of the shown part, read back. */
-	bool Read(USceneCaptureComponent2D& Capture, UTextureRenderTarget2D& Target, ESceneCaptureSource Source, TArray<FLinearColor>& Out)
+	/** One capture of the shown part; the read back comes later, so that the three captures wait for the GPU once. */
+	void Take(USceneCaptureComponent2D& Capture, UTextureRenderTarget2D& Target, ESceneCaptureSource Source)
 	{
 		Capture.TextureTarget = &Target;
 		Capture.CaptureSource = Source;
 		Capture.CaptureScene();
+	}
+
+	bool Read(UTextureRenderTarget2D& Target, TArray<FLinearColor>& Out)
+	{
 		FTextureRenderTargetResource* Resource = Target.GameThread_GetRenderTargetResource();
 		// RCM_MinMax: the values as they are (normals are negative, depths large)
 		return Resource && Resource->ReadLinearColorPixels(Out, FReadSurfaceDataFlags(RCM_MinMax));
@@ -190,9 +194,13 @@ void FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 Model
 		return Target;
 	};
 	TArray<FLinearColor> Colours, Normals, Depths;
-	const bool bRead = Read(*Component, *NewTarget(RTF_RGBA16f), SCS_BaseColor, Colours)
-		&& Read(*Component, *NewTarget(RTF_RGBA16f), SCS_Normal, Normals)
-		&& Read(*Component, *NewTarget(RTF_RGBA32f), SCS_SceneDepth, Depths);
+	UTextureRenderTarget2D* ColourTarget = NewTarget(RTF_RGBA16f);
+	UTextureRenderTarget2D* NormalTarget = NewTarget(RTF_RGBA16f);
+	UTextureRenderTarget2D* DepthTarget = NewTarget(RTF_RGBA32f);
+	Take(*Component, *ColourTarget, SCS_BaseColor);
+	Take(*Component, *NormalTarget, SCS_Normal);
+	Take(*Component, *DepthTarget, SCS_SceneDepth);
+	const bool bRead = Read(*ColourTarget, Colours) && Read(*NormalTarget, Normals) && Read(*DepthTarget, Depths);
 	Component->ShowOnlyActors.Reset();
 	Component->TextureTarget = nullptr;
 	Actor->Destroy();

@@ -304,6 +304,15 @@ def main():
                             "fog": {"on": bool(t["m_Fog"]), "mode": int(t["m_FogMode"]), "color": col(t["m_FogColor"]),
                                     "density": t["m_FogDensity"], "start": t["m_LinearFogStart"], "end": t["m_LinearFogEnd"]},
                             "origin": {"file": key[0], "pathID": key[1]}}
+    if settings is not None:
+        # the sky outside the hall's gate: sceneryCam of the editor scene clears with the skybox (Camera.m_ClearFlags 1), which is
+        # RenderSettings.m_SkyboxMaterial of that scene
+        k = (settings["origin"]["file"], settings["origin"]["pathID"])
+        sky = g.ptr(k[0], g.tt(k)["m_SkyboxMaterial"])
+        if sky:
+            settings["skybox"] = ex.material(sky, "editor_halls")
+        else:
+            ex.miss("skybox material of the editor scene", k, "none")
     if settings is None:
         ex.miss("RenderSettings of the editor scene", None, "not found")
     if set(cameras) != set(SCENES):

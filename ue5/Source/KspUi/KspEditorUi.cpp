@@ -634,10 +634,11 @@ void SKspEditorUi::RebuildParts(const FKspEditorUiData& Data)
 				SNew(SImage)
 				.Image_Lambda([this, Id = P.ModelId]() { const FSlateBrush* Brush = IconFor ? IconFor(Id) : nullptr; return Brush ? Brush : FCoreStyle::Get().GetBrush("NoBrush"); })
 			]
-			+ SOverlay::Slot().VAlign(VAlign_Bottom)
+			+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(2.0f, 0.0f)
 			[
 				// a long word ("A.I.R.B.R.A.K.E.S") breaks between letters instead of running out of the tile
-				SNew(STextBlock).Font(Assets->Font(8)).AutoWrapText(true).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+				// a fixed wrap width below the tile's 64: wrapping to the allotted width let "EAS-1 External" run over by 2
+				SNew(STextBlock).Font(Assets->Font(8)).WrapTextAt(58.0f).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
 				.Justification(ETextJustify::Center).Text(FText::FromString(P.Title))
 				.Visibility_Lambda([this, Id = P.ModelId]() { return IconFor && IconFor(Id) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 			]

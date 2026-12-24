@@ -4,10 +4,12 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Components/StaticMeshComponent.h"
 #include "KspCamera.h"
 #include "KspCareer.h"
 #include "KspHudAssets.h"
 #include "KspNavball.h"
+#include "KspPartModel.h"
 #include "KspPartWindow.h"
 #include "KspShell.h"
 #include "Misc/CommandLine.h"
@@ -291,6 +293,25 @@ void FKspEditorScreen::Place()
 		Hall.Update(Data.View, { State.bCom, State.bCot, State.bCol });
 		Hall.UpdateParts(Data.View, Sim);
 		Inside.Update(Orbit.GetLocation());
+		// the ship's shadow: under what is attached
+		FBox Ship(ForceInit);
+		for (const FKspEditorPart& Part : Data.View.Parts)
+		{
+			const FKspPartInstance* Instance = (Part.Flags & KspEditorPartFlag::Detached) == 0 && Part.Opacity >= 1.0f ? Sim.GetPartInstance(Part.Id) : nullptr;
+			if (!Instance)
+			{
+				continue;
+			}
+			for (const TWeakObjectPtr<USceneComponent>& Node : Instance->Nodes)
+			{
+				const UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Node.Get());
+				if (Mesh && Mesh->IsVisible())
+				{
+					Ship += Mesh->Bounds.GetBox();
+				}
+			}
+		}
+		Inside.SetShadow(Ship);
 		AKspCamera* Actor = CameraActor.Get();
 		if (!Actor)
 		{

@@ -329,14 +329,49 @@ namespace KspEditorTest
 			const TSharedRef<SOverlay> Screen = SNew(SOverlay)
 				+ SOverlay::Slot()[SNew(SImage).Image(&Backdrop)]
 				+ SOverlay::Slot()[Editor().Widget().ToSharedRef()];
+			// Slate encodes to display values itself (gamma space), so the target stores them as they are: with an sRGB target (CreateTargetFor)
+			// they are encoded a second time
 			FWidgetRenderer Renderer(true);
-			TStrongObjectPtr<UTextureRenderTarget2D> Target(FWidgetRenderer::CreateTargetFor(FVector2D(Size), TF_Bilinear, true));
-			for (int32 I = 0; I < 3; ++I)
+			TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
+			Target->ClearColor = FLinearColor::Black;
+			Target->InitCustomFormat(Size.X, Size.Y, PF_B8G8R8A8, true);
+			Target->UpdateResourceImmediate(true);
+			const auto Draw = [&](const TSharedRef<SWidget>& What)
 			{
-				Renderer.DrawWidget(Target.Get(), Screen, FVector2D(Size), 0.02f);
-				FlushRenderingCommands();
-			}
+				for (int32 I = 0; I < 3; ++I)
+				{
+					Renderer.DrawWidget(Target.Get(), What, FVector2D(Size), 0.02f);
+					FlushRenderingCommands();
+				}
+			};
 			TArray<FColor> Pixels;
+			// without the interface the composite is the camera's view
+			if (Size == FIntPoint(FKspShot::Width, FKspShot::Height))
+			{
+				Draw(SNew(SImage).Image(&Backdrop));
+				Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
+				double Sum = 0.0;
+				for (int32 I = 0; I < Pixels.Num() && I < View.Num(); ++I)
+				{
+					Sum += FMath::Abs(int32(Pixels[I].R) - int32(View[I].R)) + FMath::Abs(int32(Pixels[I].G) - int32(View[I].G)) +
+						FMath::Abs(int32(Pixels[I].B) - int32(View[I].B));
+				}
+				const double Mean = Sum / FMath::Max(3 * View.Num(), 1);
+				T.TestTrue(FString::Printf(TEXT("%s: the composite without the interface is the view (mean difference %.3f of 255)"), Name, Mean),
+					Pixels.Num() == View.Num() && Mean < 1.5);
+			}
+			// painting asks for the part icons on screen; they are rendered in the frames after
+			Draw(Screen);
+			const double From = FPlatformTime::Seconds();
+			int32 Frames = 0;
+			while (Editor().Icons().Pending() > 0 && Frames < 1800)
+			{
+				Tick();
+				++Frames;
+			}
+			T.AddInfo(FString::Printf(TEXT("%s: part icons ready after %d frames, %.2f s; %d rendered"), Name, Frames, FPlatformTime::Seconds() - From,
+				Editor().Icons().RenderedCount()));
+			Draw(Screen);
 			Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
 			for (FColor& Pixel : Pixels)
 			{
@@ -358,7 +393,8 @@ namespace KspEditorTest
 				return;
 			}
 			const TArray<FKspEditorIconStats> Icons = Editor().Icons().Stats();
-			T.TestTrue(TEXT("part icons rendered"), Icons.Num() > 5);
+			T.TestTrue(FString::Printf(TEXT("part icons rendered: %d"), Icons.Num()), Icons.Num() > 5);
+			T.TestEqual(TEXT("no icon still waiting"), Editor().Icons().Pending(), 0);
 			for (int32 I = 0; I < Icons.Num(); ++I)
 			{
 				const FKspEditorIconStats& S = Icons[I];
@@ -622,6 +658,8 @@ bool FKspEditorHallBuildTest::RunTest(const FString&)
 			TestEqual(What + TEXT(": missing materials"), S.MissingMaterials, 0);
 			TestEqual(What + TEXT(": missing textures"), S.MissingTextures, 0);
 			TestEqual(What + TEXT(": unknown shaders"), S.UnknownShaders.Num(), 0);
+			TestEqual(What + TEXT(": the sky's faces"), S.SkyFaces, 6);
+			TestTrue(What + TEXT(": the shadow receiver just above the floor"), S.ShadowHeight > 0.0 && S.ShadowHeight < 100.0);
 		}
 	}
 	TestTrue(TEXT("the VAB again"), Hall.Build(World.World, Assets, 1, -1) && Hall.GetStats().Level == 2);

@@ -1,15 +1,15 @@
 {
- "bytes": 384158954,
- "files": 1107,
+ "bytes": 385211546,
+ "files": 1114,
  "gameRoot": "D:/SteamLibrary/steamapps/common/Kerbal Space Program (vanilla)",
  "kinds": {
   "description": 9,
-  "material": 194,
+  "material": 195,
   "mesh-binary": 353,
   "mesh-description": 353,
-  "texture": 198
+  "texture": 204
  },
- "manifestSha256": "c7f1528667a53ec4f3caddada173d0e47fb103d7e5d4a8254ffae7c018628e43",
+ "manifestSha256": "28d22c3ec369bd2ced133bd6ba3b3c370f890db1d25d87379dfa8295ec17a41e",
  "missing": 0,
  "renderersWithoutMesh": 1,
  "scenes": {
@@ -104,6 +104,8 @@
   "sharedassets16.assets.resS": "01b9aca5e17e904f04c437f4c5ba64510d8b0e02cec0e46e388e7cad33041773",
   "sharedassets17.assets": "4704b6e938b87f0eec86df43eb25f63d7dcfc5165dc4e33763cc95798277a80f",
   "sharedassets17.assets.resS": "a503fb31daf4d01a82e9ba182b2172c67ce6897adf335db5be6d546fa76e1f4b",
+  "sharedassets6.assets": "af3bc93e045154a3ef97d76c2bf71884434fa98eb3a57bc1d210e7dc2607a8b5",
+  "sharedassets6.assets.resS": "26be870842f92eb9fc349eb34b5efae4c14e419ef80141358e87f05baece035a",
   "sharedassets9.assets": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c",
   "sharedassets9.assets.resS": "61053b5d861dd7751efd2760a0f8aa1fc5bf9b9ecdf4449f2aa27c64fa9966c8"
  },
