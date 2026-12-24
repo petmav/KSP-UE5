@@ -128,8 +128,7 @@ ModuleDecouplerBase::Delayed::{fn} | carrier | a delayed call
 DockingEnvironment::{createSameVesselJoint, destroySameVesselJoint, attachJointOf, setTargetRotationLocal, limitAngularXMotion, setAngularXLimits, scaleBreakForces, rotationTransformEuler, setRotationTransformLocalRotation} | gap | M: a docked port does not turn by its rotation axis, and a second pair of ports of the same vessel makes no second joint (joints: WP-FIX-18)
 DockingEnvironment::{sceneIsMissionBuilder} | core | no mission builder
 ModuleDockingNode::Delayed::{fn} | carrier | a delayed call
-GrappleEnvironment::{raycast} | branch | WP-FIX-19 (claw_ray.cpp)
-GrappleEnvironment::{createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation} | gap | M: the claw never grabs: no joint and no pivot (joints: WP-FIX-18)
+GrappleEnvironment::{createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation} | gap | M: a claw grabs (WP-FIX-19), but has no free pivot and cannot grab its own ship
 ModuleGrappleNode::Delayed::{fn} | carrier | a delayed call
 KerbNetEnvironment::{hasThisDialogOpen, setFoVBounds, refreshErrorState, openDialog, screenMessages} | gap | M: KerbNet: the window with the map seen from the vessel is not hosted
 LinkedMeshEnvironment::{rig} | gap | M: the tube and the far end of struts and fuel lines are not moved to where they end (they work)
