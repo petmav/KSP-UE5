@@ -1391,7 +1391,7 @@ Checked without Unreal, on 2026-12-24 with `main` 630088bd merged:
 
 Open: `capi.fx_legacy` crashed once on GitHub (clang, commit c1524938) and passed in the repeat and in every later run. The cause is not known; WP-FIX-16 looks for it.
 
-## The game's VAB and SPH interiors; icons, highlight and labels (WP-UE-47, branch `wpue47`): compiled, not yet run in Unreal
+## The game's VAB and SPH interiors; icons, highlight and labels (WP-UE-47, branch `wpue47`): first run 2026-12-24 (halls drawn); the fixes after it compiled, not yet run
 
 `Tools/extract_editor_halls.py` reads the eight hall scenes of the unmodded game (`level10` to `level17`) and writes `GameAssets/editor_halls`
 (gitignored; record `Tools/editor_halls_summary.json`: 1107 files, 384 MB, 353 meshes, 198 textures, 194 materials, 0 missing, 1 renderer of the

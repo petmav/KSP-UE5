@@ -528,3 +528,4 @@
 2026-12-24 19:35:08  commandlet KspCreateMaterials                    122.2 s  rc=0
 2026-12-24 19:38:41  halls KspUe5.Editor                              203.0 s  rc=255
 2026-12-24 19:39:39  halls KspUe5.Parts                                40.2 s  rc=0
+2026-12-24 20:03:00  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     748.9 s  rc=0
