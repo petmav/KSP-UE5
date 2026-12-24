@@ -184,7 +184,6 @@ void StartSpaceObjectModule(PartModule& module, bool comet, float& objectMass) {
     }
     const float radius =
         f32store(fx(prefab->radius) * fx(random.Range(module.Get<float>("minRadiusMultiplier"), module.Get<float>("maxRadiusMultiplier"))));
-    module.Set<float>("radius", radius);
     const float mass = f32store(fx(GenerateSpaceObjectVolume(*prefab, seed, radius)) * fx(module.Get<float>("density")));
     objectMass = mass;
     part->fields.mass = mass;

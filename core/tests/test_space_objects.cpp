@@ -1607,7 +1607,7 @@ TEST_CASE("WP-38e SpawnLastAsteroid replays the asteroid of a real KSP save from
     state(*realOrbit, rKsp, vKsp);
     // Orbit.cs:1835 CreateRandomOrbitFlyBy adds two Random.onUnitSphere vectors to Kerbin's state in the frame Planetarium has at that
     // moment. The game's flight was turning that frame (Planetarium.InverseRotAngle, a rotating reference frame at the pad), this test's is
-    // not: both random offsets must agree after ONE rotation about the pole, which the position offset fixes
+    // not: both random vectors must agree after ONE rotation about the pole, which the position offset fixes
     const double at = NodeD(*orbit, "EPH");
     const Vector3d pk = kerbin.orbit()->GetOrbit()->getRelativePositionAtUT(at), vk = kerbin.orbit()->GetOrbit()->getOrbitalVelocityAtUT(at);
     const Vector3d p = r - pk, q = rKsp - pk, a = v - vk, b = vKsp - vk;
@@ -1615,7 +1615,12 @@ TEST_CASE("WP-38e SpawnLastAsteroid replays the asteroid of a real KSP save from
     const auto turned = [&](const Vector3d& x) {
         return Vector3d(std::cos(turn) * x.x - std::sin(turn) * x.y, std::sin(turn) * x.x + std::cos(turn) * x.y, x.z);
     };
-    const double dr = (q - turned(p)).magnitude(), dv = (b - turned(a)).magnitude();
+    // velocity offset = k (vhat + u): the along-track part k vhat stays with Kerbin's velocity, only k u turns; |u| = 1 gives k
+    const Vector3d vhat = vk / vk.magnitude();
+    const double k = (a.x * a.x + a.y * a.y + a.z * a.z) / (2.0 * (a.x * vhat.x + a.y * vhat.y + a.z * vhat.z));
+    CHECK(k >= 100.0);
+    CHECK(k <= 500.0);
+    const double dr = (q - turned(p)).magnitude(), dv = (b - (vhat * k + turned(a - vhat * k))).magnitude();
     MESSAGE("WP-38e real asteroid: rotation " << turn << " rad; after it the offsets of " << p.magnitude() << " m and " << a.magnitude()
                                               << " m/s differ by " << dr << " m and " << dv << " m/s");
     CHECK(std::fabs(turn) < 1e-4);

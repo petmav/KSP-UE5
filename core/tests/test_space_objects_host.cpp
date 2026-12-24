@@ -87,6 +87,16 @@ TEST_CASE("WP-38e the procedural size of an object against reference.py") {
 
 namespace {
 
+// module failures and this package's warnings, as the game logged them
+std::vector<std::string>& Logged() {
+    static std::vector<std::string> lines;
+    return lines;
+}
+void CollectLog(int, const char* message, void*) {
+    const std::string m(message);
+    if (m.find("WP-38e") != std::string::npos || m.find("threw") != std::string::npos) Logged().push_back(m);
+}
+
 // One game in one process: the C ABI's process configuration with a scratch saves folder and, as the extraction, synthetic prefabs whose
 // noise has no amplitude (a sphere of the drawn radius, so the mass has the closed form 0.03 * 4.1887903 r^3)
 struct Hosted {
@@ -117,11 +127,14 @@ struct Hosted {
         cfg.extraction_root = extraction.c_str();
         REQUIRE(kspcore_game_init(&cfg) == 1);
         REQUIRE(kspcore_game_load_database(nullptr, nullptr) == 1);
+        Logged().clear();
+        kspcore_set_log_callback(CollectLog, nullptr);
         sim = kspcore_sim_create();
         REQUIRE(sim != nullptr);
         available = true;
     }
     ~Hosted() {
+        kspcore_set_log_callback(nullptr, nullptr);
         if (sim != nullptr) kspcore_sim_destroy(sim);
         if (available) kspcore_game_shutdown();
         SetSpaceObjectPrefabRoot("");
@@ -293,6 +306,7 @@ TEST_CASE("WP-38e asteroids appear in the tracking station, are tracked, saved, 
     Part* rock = flown->parts.front();
     PartModule* module = rock->FindModuleOfClass("ModuleAsteroid");
     REQUIRE(module != nullptr);
+    for (const std::string& line : Logged()) CHECK(line.find("ModuleAsteroid") == std::string::npos);
     const float radius = [&] {
         const float base = FindSpaceObjectPrefab(module->Get<std::string>("prefabBaseURL").substr(11))->radius;
         const UnityRandom::State state = UnityRandom::Global().state();
@@ -397,6 +411,9 @@ TEST_CASE("WP-38e contracts go on in the tracking station: completion by recover
     Contracts::Contract* offer = add(10.0, 5000.0, 2.0e7);
     REQUIRE(won->Accept());
     REQUIRE(late->Accept());
+    // Contract.cs:1379 registers the parameters before the state is Active, so a parameter that listens only for an active contract
+    // (RecoverKerbal.cs:82) does so from the next load on; this is that registration
+    won->Register();
     const double before = Funding::Instance->Funds();
     const int messages = kspcore_space_message_count(h.sim);
 
@@ -411,7 +428,8 @@ TEST_CASE("WP-38e contracts go on in the tracking station: completion by recover
     Warp(h, 600, [&] { return Planetarium::GetUniversalTime() > t0 + 20000.0; });
     h.Frames(100);
     CHECK(late->ContractState() == Contracts::Contract::State::DeadlineExpired);
-    CHECK(offer->ContractState() == Contracts::Contract::State::OfferExpired);
+    // an expired offer is removed (and destroyed): only the pointer's value is looked for
+    CHECK(std::none_of(cs->contracts.begin(), cs->contracts.end(), [&](const auto& c) { return c.get() == offer; }));
 
     CHECK(kspcore_space_message_count(h.sim) > messages);
     uint32_t serial = 0;
@@ -420,6 +438,6 @@ TEST_CASE("WP-38e contracts go on in the tracking station: completion by recover
         REQUIRE(kspcore_space_message_get(h.sim, i, &m) == 1);
         CHECK(m.serial > serial);
         serial = m.serial;
-        MESSAGE("message " << m.serial << ": " << m.title);
+        MESSAGE("message " << m.serial << ": " << std::string(m.title));
     }
 }
