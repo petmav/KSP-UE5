@@ -18,6 +18,7 @@
 #include "kspcore/kspcore_debug.h"
 #include "kspcore/kspcore_space_center.h"
 #include "kspcore/kspcore_tracking.h"
+#include "capi_craft.h"
 
 #define SUN 0
 #define KERBIN 1
@@ -164,6 +165,11 @@ static void make_base(const char* craft, const char* asteroid_save) {
     frames(1);
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
 
+    { /* the fleet is addressed by its place in FLIGHTSTATE: without what ScenarioDiscoverableObjects spawned on the pad */
+        char path[1024];
+        save_path(path, sizeof path, "quicksave");
+        CHECK(drop_space_objects(path));
+    }
     root = load_save("quicksave");
     state = flight_state(root);
     ut0 = number(state, "UT");
@@ -435,7 +441,6 @@ static void vessels(void) {
     now = load_save("sc1");
     CHECK(vessel_node(now, (int32_t)copies[FALLER].id, NULL) == NULL);
     CHECK(strcmp(text_of(kerbal(base, "Bob Kerman"), "state"), "Assigned") == 0);
-    printf("DBG bob base %s now %s\n", text_of(kerbal(base, "Bob Kerman"), "state"), text_of(kerbal(now, "Bob Kerman"), "state")); puts(listed());
     CHECK(strcmp(text_of(kerbal(now, "Bob Kerman"), "state"), "Assigned") != 0);
     CHECK(strcmp(text_of(kerbal(now, "Bill Kerman"), "state"), "Assigned") == 0);
     v = vessel_node(now, (int32_t)copies[LEAVER].id, NULL);

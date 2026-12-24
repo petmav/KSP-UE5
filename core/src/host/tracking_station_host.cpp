@@ -539,6 +539,7 @@ void TrackingStationHost::FillVessels(std::vector<kspcore_vessel_state>& vessels
         vs.name = text.back().c_str();
         vs.flags = KSPCORE_VESSEL_PACKED | (v->Landed ? KSPCORE_VESSEL_LANDED : 0u) | (v->Splashed ? KSPCORE_VESSEL_SPLASHED : 0u);
         vs.situation = static_cast<int32_t>(v->situation);
+        vs.vessel_type = static_cast<int32_t>(v->vesselType);
         const Vector3d p = ts::Position(*v) - c;
         double* out[2] = {vs.com, vs.root_position};
         for (double* o : out) o[0] = p.x, o[1] = p.y, o[2] = p.z;
