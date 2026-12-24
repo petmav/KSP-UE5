@@ -188,7 +188,7 @@ struct FlightGlobals {
     static bool ForceSetActiveVessel(Vessel* v);                         // :958
     static void ClearDeadVessels();                                      // :1052
     static void SetVesselTarget(ITargetable* tgt, bool overrideInputLock = false);  // :668
-    static void TargetDestroyed(ITargetable* tgt);  // (C++ addition) its GetTransform() is Unity-null from now on (FlightGlobals.cs:840)
+    static void ForgetTarget(const ITargetable* tgt);  // (C++ only) `tgt` is about to be freed: nobody has it as the target any more
     static void ToggleVesselEaseIn(Vessel* vessel, bool enableEaseIn, double easeInMultiplier = 1.0);  // :1266
     static void ClearInverseRotation();                                  // :1300 (fetch.clearInverseRotation, :1292)
 
