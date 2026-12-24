@@ -15,3 +15,7 @@ lines at a time to see them all. Read on whole source files is also elided: use 
 
 Do not `git stash` while a background build runs in the same worktree (it briefly reverts sources; ninja then rebuilds hundreds of
 objects). Timings on this shared laptop vary 2x with other agents' builds: measure per-call costs in a micro loop, not whole ticks.
+
+Never run `git checkout -- .` (a dry run of a "feature off" patch, say) while a background command still has to commit: in WP-FIX-19 it threw away an hour's
+uncommitted edits, because the commit stood first in a job that had not got to it yet. Commit in the foreground, look at `git log -1`, then queue the build. Edits made
+by scripts in the scratchpad could be repeated in a minute; edits made by hand would have been lost.
