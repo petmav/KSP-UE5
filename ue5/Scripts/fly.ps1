@@ -17,7 +17,7 @@ param([string]$Craft = 'harness\inputs\Ships\VAB\Kerbal X.craft', [string]$Site 
 $log = Join-Path $ProjRoot 'Saved\Logs\fly.log'
 # the engine's empty map with the plain game mode (the project's default game mode is the scale spike's)
 $a = @("`"$Uproject`"", '/Engine/Maps/Entry?game=/Script/Engine.GameModeBase', '-game', '-windowed', '-ResX=1280', '-ResY=720',
-       '-nosplash', "-abslog=`"$log`"", "-KspSite=$Site")
+       '-nosplash', '-skipcompile', "-abslog=`"$log`"", "-KspSite=$Site")   # -skipcompile: a -Module build writes no KspUe5Editor.target, and the editor would ask about it
 # the menu shell starts the craft from its sandbox entry; without -Menu the sim subsystem launches it at once
 # ($Editor is common.ps1's: the engine's program)
 $a += if ($Building) {
