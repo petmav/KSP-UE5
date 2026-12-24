@@ -143,7 +143,7 @@ def engine_ship(name, part, parts):
     elif "MonoPropellant" in need:
         tanks = ["RCSFuelTank"]
     elif "IntakeAir" in need:
-        tanks = ["MK1IntakeFuselage", "MK1IntakeFuselage"] + (["fuelTank"] if "Oxidizer" in need else [])
+        tanks = ["MK1IntakeFuselage"] + (["fuelTank"] if "Oxidizer" in need else [])  # one: with two the tall ship of turboFanSize2 falls over on the pad
     elif "LiquidFuel" in need:
         tanks = ["fuelTank"]
     stack = [CORE_PART] + tanks
@@ -284,10 +284,12 @@ class Judge:
         self.bad += 1
         if self.bad <= 40:
             print("  FAILED " + text)
+        elif self.bad == 41:
+            print("  ... more; the last lines count them")
 
     def forces(self, where, got, want):
         """each wanted (force, point) against the one that was handed over, in order"""
-        got = [(tuple(f), tuple(p)) for f, p in got]
+        got = [(tuple(f), tuple(p)) for f, p in got if any(f)]  # the lifting surface of mk1-3pod hands over an exact 0 at rest; a nozzle that gives 0 is missed by the count
         if len(got) != len(want):
             return self.fail("%s: %d forces, %d wanted" % (where, len(got), len(want)))
         for (f, p), (wf, wp) in zip(got, want):
@@ -318,9 +320,9 @@ def flow(m, density, mach):
     return max(n, number(m, "CLAMP", 1e-5))
 
 
-def throttle(m, before, command, limit):
-    """ModuleEngines.cs:1355 UpdateThrottle, for the values stock parts use"""
-    want = (1.0 if flag(m, "throttleLocked") else command) * limit * 0.01
+def throttle(m, on, before, command, limit):
+    """ModuleEngines.cs:1355 UpdateThrottle, for the values stock parts use; an engine that is off wants 0 and spools down"""
+    want = (1.0 if flag(m, "throttleLocked") else command) * limit * 0.01 if on else 0.0
     if number(m, "throttleMin", 0.0) != 0.0 or flag(m, "throttleUseAlternate"):
         raise SystemExit("a throttle rule that no stock engine had: " + val(m, "name"))
     if not flag(m, "useEngineResponseTime") or abs(before - want) <= 1e-4:
@@ -337,8 +339,10 @@ def judge_engine(j, name, part, rows, table):
     for i, r in enumerate(rows):
         where = "%s %s %d" % (name, r["label"], i)
         want = []
+        if r["label"] == "second" and rows[i - 1]["label"] == "mode" and any(flag(x, "carryOverThrottle") for x in modules(part, "MultiModeEngine")):
+            before[1] = before[0]  # MultiModeEngine.cs:243 SetSecondary
         for k, (m, e) in enumerate(zip(mods, r["engines"])):
-            t = throttle(m, before[k], r["throttle"], e["limit"]) if e["on"] else 0.0
+            t = throttle(m, e["on"], before[k], r["throttle"], e["limit"])
             if abs(t - e["throttle"]) > 2e-6 and i > 0:
                 j.fail("%s: engine %d has throttle %.8g, wanted %.8g" % (where, k, e["throttle"], t))
             before[k] = e["throttle"]
