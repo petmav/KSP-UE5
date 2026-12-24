@@ -34,6 +34,7 @@
 #include "ksp/save/save_environment.hpp"
 #include "ksp/ship/ship_construction.hpp"
 #include "ksp/space_center/high_logic.hpp"
+#include "ksp/space_center/scene_drivers.hpp"
 
 namespace kspcore_tests {
 namespace {
@@ -98,6 +99,13 @@ void Restore(const std::string& test) {
         ShipConstruction::env.CurrentGame = nullptr;
         ShipConstruction::env.editorShip = nullptr;
     }
+    // WP-FIX-16: a manifest on a case's stack (random order 27 once crashed in the inventory host, which reads it in the editor)
+    if (ShipConstruction::ShipManifest != nullptr || FlightDriver::newShipManifest != nullptr) {
+        Report("ShipConstruction.ShipManifest / FlightDriver.newShipManifest", test);
+        ShipConstruction::ShipManifest = nullptr;
+        FlightDriver::newShipManifest = nullptr;
+    }
+    ShipConstruction::shipManifestOwner.reset();
     // WP-29f: GameSettings.configFilePath is what WriteCfg writes; a host case's Awake leaves it inside the game root (testdata/GameData-mirror,
     // once committed by accident). Every case starts with none (WriteCfg then writes nothing), and a settings.cfg left in the repository's
     // mirror is reported and removed (a real game root is never touched)

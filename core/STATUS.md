@@ -11494,125 +11494,124 @@ hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81, `capi.kerbalx_orbit` 
 The retrieval guard is shown by the unit case only: with a kerbal's two slots and its mass limit, the hosted flight cannot fill the last slot with the lamp still within
 the limit. `core/tools/mucollider/mu_colliders_reference.py` and `core/tools/wp17/mu_transforms.py` load without numpy (GitHub's Windows machines have none).
 
-## WP-FIX-16: memory faults, searched with AddressSanitizer (branch `wpfix16`, from int12 `66d1f2e0`, main `630088bd` merged)
+## WP-FIX-18: joints in loops loaded as PhysX loads them (branch `wpfix18`, from int13)
 
-The core built with clang's AddressSanitizer and UndefinedBehaviorSanitizer (preset `linux-asan`, README "Sanitizer run"), first the untouched code, then
-the same with the fixes. Beside it a reading of every place that keeps a `Vessel*`, `Part*` or module over a frame: in the C# such a reference
-equals null once the object is destroyed, and a destroyed object's routines stop; here both must be written down. The tools for it: `VesselLink`
-(vessels), `UnityLink` with a `LifeToken` in the class (`ksp/core/unity_link.hpp`, new), `Part::IsLive`.
+Task: some stock ships broke apart when they were set down on the runway or the pad with the game's real models. Five of the six cases had one cause, in our load model;
+it is fixed. The sixth (FAR SkyEye on the pad) has another one, which KSP's own code shares; only the game can settle it.
 
-### What the sanitizers reported
+**What breaks first** (`tools/wpfix18/spawn_probe.cpp`, real models, before the fix; steps of 0.02 s after the launch; no part collider had touched anything in the Albatross's cases):
 
-| # | place | fault | can a player hit it | now |
+| craft, site | set down by | first joint(s) over the limit | step |
+|---|---|---|---|
+| Albatross 3, runway | not moved | GearFree -> airplaneTail 12,966 of 1,760 kN, 21 joints at once | 21 (the main wheels reach their travel stop) |
+| Albatross 3, pad | +0.118 m | GearFree -> airplaneTail 6,441 of 1,760 kN | 22 |
+| FAR SkyEye, runway | -0.507 m | wingConnector -> mk3CrewCabin 1,959 of 1,760 kN (4 breaks, no part lost: PartJoint.cs:397-399) | 12 |
+| Stearwing A300, pad | -1.189 m | wingConnector2 -> airlinerMainWing 2,051 of 1,760 kN, GearMedium 2,260 of 1,760 kN | 55 (the nose, whose wheel hangs past the platform's edge, is stopped) |
+| FAR SkyEye, pad | **-5.267 m** | wingConnector -> wingConnector 1,828 of 1,760 kN, then GearLarge 6,499 of 4,000 kN | 7 |
+
+**Cause.** The load model solved joints in loops as a rigid structure: every sub-joint 1e8 kN/m (`kLinear`, a value of the spike, not of KSP). An autostrut starts at the
+attach point of its part, so it pins two bodies beside the joint that already joins them; a rigid pair of pins a few centimetres apart carries the vessel's bending as two
+huge opposite forces. The Albatross at rest had 1,200 kN in a gear joint whose wheel carries about 100 kN, and the load followed the invented number: 1,199 / 264 / 49 kN at
+1e8 / 1e7 / 1e6 kN/m (`tools/wpfix18/loads_statics.py`, a dense numpy solve that shares no code with kspcore and gives its 1,199 kN). KSP's drive is rigid (1e20,
+PhysicsGlobals.cs:374, PartJoint.cs:371-373), but PhysX never finds that rigid answer: it starts each step from zero impulses and sweeps the joints 50 times (read from the
+running game, PHYSICS-ENGINE-REVIEW.md).
+
+**Fix.** N sweeps answer an error on a slowly converging path like a spring of 2 N m_eff / h^2 (`ComputeSweptStiffness`, structure_graph.hpp). The graph solve's elements now
+have that stiffness in series with the drive's: N = 50, h = the step, m_eff from the two bodies. Nothing is fitted. A joint outside every loop is loaded by statics alone, so
+the tree solve is unchanged. `VesselPhysicsOptions::solverIterations = 0` gives the old model.
+The model is built again when a body's mass has moved by more than 10% since (tanks emptying; a factorisation took 0.24 ms at 153 parts, WP-20c) and when the step's length
+changes (physics warp).
+
+**Evidence** that this is what such a solver does: `tools/wpfix18/single_body_solver.hpp`, one body per part, PhysX's scheme, no shared code. Vessels at rest, load / limit of the
+attach joints (`tests/test_swept_joints.cpp`, on the mirror). PhysX's row order is not known and matters where joints are parallel, so both orders are given:
+
+| craft, N | solver, most loaded joint (two orders) | swept | rigid | error to the solver's mean: swept worst / mean | rigid worst / mean |
+|---|---|---|---|---|---|
+| Albatross 3, 50 | 0.052 / 0.048 | 0.037 | 0.923 | 0.019 / 0.0017 | 0.904 / 0.0583 |
+| Stearwing A300, 10 | 0.124 / 0.108 | 0.112 | 0.153 | 0.004 / 0.0003 | 0.041 / 0.0025 |
+| Stearwing A300, 50 | 0.137 / 0.124 | 0.129 | 0.153 | 0.002 / 0.0002 | 0.035 / 0.0025 |
+| Stearwing A300, 200 | 0.150 / 0.144 | 0.143 | 0.153 | 0.004 / 0.0003 | 0.016 / 0.0010 |
+| PhysProf-M2-AS, 50 | 0.036 / 0.010 (Mainsail) | 0.025 (Mainsail) | 0.040 (radial decoupler) | 0.006 / 0.0007 | 0.027 / 0.0022 |
+
+With real models and N from 10 to 5,000 on three planes the largest swept error was 0.088 (SkyEye at 5,000), at N = 50 it was 0.028.
+
+**Ruled out by experiment**
+
+- The travel stop's force: its rows need 524 and 330 kN on the main gears where the joints read 12,966 and 11,270.
+- The missing bending of our rigid clusters: single bodies with locked angles never put more than 510 kN on that joint.
+- Spawn height: the Albatross on the runway stays whole when it is dropped from 0.25 and 0.5 m and breaks from 1.0 m.
+- Unbreakable joints or damping during KSP's first seconds: there are none in the C# (joints break from Part.Unpack on, Part.cs:3784-3825; all dampers are 0,
+  PartJoint.cs:372-382). `IgnoreCollisionsFrames` only keeps the part (PartJoint.cs:397-399).
+
+**FAR SkyEye on the pad** is not a load fault. Its craft file puts the root 22.5 m ahead of the spawn point, the platform ends at about 20 m, and
+`Vessel.CheckGroundCollision` measures the ground under the root alone (Vessel.cs:2493-2576): it finds the ground 5.2 m lower and lowers the whole ship into the pad. Left at its
+editor height, the same ship stands for 20 s without a break. KSP's code does the same, so "in KSP it does not break" is unproven here. Nothing was changed.
+
+**Stearwing A300 on the pad after a reload** still loses parts with the real models. It rests nose down by 5.5 degrees (its nose wheel hangs past the platform). A PRELAUNCH
+vessel is set down anew by a load (Vessel.cs:2403-2418), here by its lowest point: it is lifted 1.656 m, falls, and the nose gear meets the platform's edge at 4.4 m/s
+(step 39 after the load). The first breaks are the main gears at 1.5 and 1.3 of their limit. A PhysX-like solver from the same state puts the same two joints at 1.3 to 2.1
+in both row orders at 50 sweeps, without the nose contact: a loss is plausible in KSP too. Nothing was changed.
+
+**Sweep over all stock craft** (`tools/wpfix18/sweep.py`, table `tools/wpfix18/sweep_results.tsv`): 113 rows (86 crafts, one or two sites) with the mirror and 113 with the
+real models. In each: 73 whole all the way, 38 refused (35 crafts that use parts the install lacks), 2 not whole. **No row that was whole before loses a part.** Parts after the
+spawn / after 10 s / after the quickload / after 10 s more; "before" is WP-FIX-15's table:
+
+| craft, site | mirror before | mirror now | real models before | real models now |
 |---|---|---|---|---|
-| 1 | `KerbalEVA::OnDestroy` (kerbal_eva_core.cpp:561) | one byte written into the freed ladder part when a scene ends, in all six `capi.eva*` processes | yes: leaving a flight in which a kerbal was on a ladder | fixed by WP-33b (in main) and by WP-FIX-14 (#133): listed only |
-| 2 | `StackFlowGraph::UpdatePartVertex` (flow_graph.cpp:50) from the delta-v calculation, `capi.kerbalx_orbit` | the fuel line of a dropped booster, freed when the booster was unloaded, still in the core tank's `fuelLookupTargets` | yes: any rocket with fuel lines on its boosters, once they are 2.3 km away | WP-FIX-14 lets a fuel line leave the list (CompoundPart.cs:283); here `~Part` does it for every part, so a docked port that exploded is covered too. Test in `test_staging.cpp` |
-| 3 | `exit()` with the sim alive | the process-wide owners (`Vessel::SpawnedVessels()`, the crew's inventories, `ProcessState` with the parts database) were destroyed after the module lists and events their contents use: 12 different faults inside `exit()` in one run of `capi_eva` without its last two calls, and a crash in every scene of `capi_lifetime` | only a program that ends without `kspcore_game_shutdown`; the Unreal shell calls it in an orderly end | these three are never destroyed; `capi.lifetime_exit_4`, `_6`. **This is the crash of `capi.eva_pod` at 03:53** (0xC0000005 after "capi.eva: ok"): the test still ended with its sim alive then |
-| 4 | `test_pqs_quadtree.cpp` "QuadMeshColliders seam" | the test's own counters were gone before its scene | no, test only | declared before the scene |
-| 4a | `test_eva_conditions.cpp` with #131 merged | the test's ladder colliders were gone before its kerbal, whose part looks at them since WP-FIX-17 (`KerbalEVA::PartDestroyed`) | no, test only | the fixture forgets them first (`eva_fixture.hpp`) |
-| 5 | `(int)infinity` for the repair kits (wheel_submodules.cpp:919, deployables.cpp:345) | undefined in C++, `int.MinValue` in C# | only with a mass per kit of 0 in `settings.cfg` | `dotnet::ConvToInt32`; `test_wheel_modules_derived.cpp` |
-| 6 | `ModuleGroundSciencePart::ScienceClusterData()` (ground_modules.cpp:86), found by the new test of row 12 | modules and deployed science refer to each other; the scenario frees the cluster, an unloaded craft frees the module | yes: pick up the control station, or walk away from it (hosted since WP-33b) | the fields are `UnityLink`; `test_serenity.cpp` |
-| 7 | `ProtoVessel::Clean` (proto_vessel_clean.cpp:140), `capi.lifetime` in the space center | the log text of cleaned-up debris was made with the reason that belongs to the vessel destroyed two lines before | yes: return to the space center with debris at the KSC | fixed by WP-FIX-14 (#133), which found it at the same time: listed only |
+| Albatross 3, runway | 83/70/70/70 | 83/83/83/83 | 83/80/80/15 | 83/83/83/83 |
+| Albatross 3, pad | 83/83/83/9 | **83/82/82/82** | 83/23/23/23 | 83/83/83/83 |
+| Stearwing A300, runway | 56/18/18/18 | 56/56/56/56 | 56/56/56/56 | 56/56/56/56 |
+| Stearwing A300, pad | 56/22/22/22 | 56/56/56/56 | 56/13/13/13 | **56/56/56/53** |
+| FAR SkyEye, pad | 155/154/154/70 | **155/82/82/76** | 155/94/94/30 | **155/75/75/75** |
 
-### What reading found (no run had reported these)
+Bold: still not whole. Two of them lose more in the first 10 s than before: the Albatross on the mirror's pad one part (it explodes on the mirror's stand-in box; none with the
+real models), the SkyEye on the pad 73 instead of 1 (mirror) and 80 instead of 61 (real), pressed 5.27 m into the pad as above. The A300's last number moves with small things:
+34 on the tree before the merge of #137, 53 after it.
 
-"Reach" says whether a player can get there in the host as it is now.
+**Older gates.** Two WP-20c checks hold numbers of the converged model (the closed form of the strut sharing; M2-AS at 25.1 g). They now ask for that model by name
+(`solverIterations = 0`), values and tolerances untouched. With the default M2-AS breaks at 37.7 g, at the Mainsail joint, which is also the articulated model's (18.8 g);
+the solver's two row orders put it at 28 and 102 g, so this number is an estimate, not a reference. M2-AS was 25.1 g at the radial decoupler before.
 
-| # | place | fault | reach | now, and the test without a sanitizer |
-|---|---|---|---|---|
-| 8 | `FlightGlobals` target, every vessel's `targetObject` | the target vessel is freed when docking takes it over; virtual calls on it in every later tick | yes: set a target, dock with it so that it is the one taken over | `ForgetTarget` in `~Vessel`; `test_docking.cpp` |
-| 9 | `ModuleWheelBase::vSrfContact` | the ship a wheel stands on is freed the same way | yes: a rover on a ship that docks | `VesselLink`; `test_wheel_modules_derived.cpp` |
-| 10 | milestones FirstLaunch, Rendezvous, TargetedLanding (`achievements.cpp`) | routines started on a vessel ran on after its end | yes: a second after launch, or while a vessel is tracked | they end with the vessel, as Unity's do; `test_vessel.cpp` |
-| 11 | decouplers' ejection forces, two frames later | pushed a part that was destroyed in between | yes: a part that explodes on separation | skipped (ModuleDecouple.cs:154); `test_staging.cpp` |
-| 12 | `ModuleScienceLab` cleaning, `ModuleScienceExperiment`, `DeployedScience`, `Kerbal`, `BaseServo`, `FlightEVA` | routines outlived their object, the vessel or the experiment's part | the lab and the experiment: yes, lost while they work; the others only at scene ends and when a kerbal dies while getting ready | stopped with their object; `test_science.cpp`, `test_serenity.cpp` |
-| 13 | inventory grids (`InventoryHost::grids_`) and the construction panel's registry | a container that is unloaded with its ship or deleted in the editor does not go through `Part.Die`: its grid stayed, listened on, and was removed with a write into the freed module | yes: open a container, then delete it in the editor or fly 2.5 km away | the grid goes with the module (UIPartActionWindow.cs:1774); `test_inventory_ui.cpp` |
-| 14 | questions to the player: overwrite the data, transfer warning, board without the experiments | the answer ran on the module, container or part that was destroyed while the question was open | yes: the part explodes before the answer | checked at the answer (ModuleScienceExperiment.cs:902); `test_science.cpp` for the first two |
-| 15 | animations: `ModuleAnimateGeneric`, `ModuleAnimationGroup` | a model without the named clip: null pointer read, a crash (WP-FIX-14 met it) | only with a model that lacks its clip, as the mirror's empty ones | logged as C#'s NullReferenceException, that click ends; `test_deployables.cpp` |
-| 16 | mission tests and actions, `Mission`, `MissionSystem` (13 fields) | a raw `Vessel*` kept for the whole mission | yes: the vessel of a mission test is lost | `VesselLink`; no test of its own, the fields are private |
-| 17 | prebuilt contract vessels, mission vessels, comet fragments | a raw `Vessel*` kept over a frame | not seen how | `VesselLink`; no test of its own |
-| 18 | `PartRequestParameter` (contracts) | asks for nothing: it removes itself from its contract while it loads, and went on in freed memory | only with a damaged save | a removed parameter lives as long as its contract (PartRequestParameter.cs:196); `test_fineprint2.cpp` |
-| 19 | docking port and claw: the partner port or part | freed while held | no: nothing in the host frees one there | null as in Unity; `test_docking.cpp` |
-| 20 | `ValidatorMode` | defined twice, in two headers: no file could include both | no, build only | one header |
+**Exact / approximate / changed.** Capacities, the break rule, the statics of joints outside loops: exact, unchanged. Loads of joints in loops: approximate as before, now
+PhysX's scheme instead of its limit. Impacts: still one step for the whole cluster; PhysX spreads a stop over several.
 
-Read and in order: event listeners (224 classes; milestones, contracts and parameters unregister through `ProgressTracking::OnDestroy` and
-`ContractSystem::OnDestroy`), `FlightCamera`, contact host, flight logger, `EvaHost` triggers, delta-v callbacks, transmitters, currency exchange,
-upgradeable buildings, terrain objects, the lists of a deployed science cluster, `BodyTarget`. Left as it is: `ResetToPhysicalPart(Part*)` in
-`inventory/construction.cpp` and the raw `Part*` fields of `EVAConstructionModeEditor`: construction with the mouse is not hosted yet (left open by WP-33c);
-`StartNonCollidePeriod` keeps `fromPart` for about a second and nothing frees it there. Seen beside it, not changed: `Vessel::Die` does not clear the
-target as Vessel.cs:3243 and :3279 do; the host sets neither `DockingEnvironment::vesselTarget` nor `FlightCoMTracker::setVesselTarget`.
-Third-party code (Jolt, MiniZip): no report.
+**A crash found on the way.** The first full check ended random order 27 with a SIGSEGV in WP-12d's KSC case (`test_ksc_facilities.cpp:137`, 17:35, 1,143 cases passed
+before it); the same order had passed inside ctest minutes before. Cause: WP-54d's PRELAUNCH case calls `UpgradeableFacility.SetLevel`, which starts `waitForLevelSpawn`
+(UpgradeableFacility.cs:85-103) in the process-wide queue, and never advances a frame; the next case that did resumed it on a facility that was gone. The three new cases of this
+branch changed the order so that no case in between advanced the queue. Those two cases alone: 20 of 20 runs crashed before, 0 of 20 now. The hygiene listener (`tests/test_hygiene.cpp`)
+clears `CareerEnvironment` after a case that leaves coroutines; three cases do (40, 6 and 1 of them, all WP-54). The game itself has the same fault:
+its hosts own `UpgradeableFacility` objects (`career_host.cpp`, `mission_host.cpp`), Unity ends the coroutines of a destroyed object, this queue does not. WP-FIX-16 fixes that
+(`UnityLink` in the facility's routines, branch `wpfix16`, 5e14bb45) and empties more queues after a case (2939f01f); this branch leaves the game's side to it.
 
-### Lifetimes
+**Captures needed** (profiling branch, stock 1.12.5, sandbox, no input; every FixedUpdate for the first 10 s after the launch, `Time.fixedTime` with each row)
 
-`tests/capi/capi_lifetime.c` (ctest `capi.lifetime`): nine scenes (none; flight; flight with a quickload queued; flight paused in map view; a kerbal
-on the ladder; a kerbal falling; editor with a part at the cursor; space center; tracking station), the sim destroyed in each, the game shut down and started again, three rounds in one
-process. Every start must reach the same `kspcore_snapshot_hash` in all rounds. On Linux a generated file also lists the statics of the headers
-that still point to something afterwards. `capi.lifetime_exit_4` and `_6` end the process with the sim alive.
+1. FAR SkyEye on the LaunchPad: `vesselTransform.position` and height before and after `CheckGroundCollision` with its log line; part count, `ignoreCollisionsFrames`; every
+   `OnJointBreak` (part, force) and every collision of a part with the pad. Question: does the game lower it 5.27 m into the pad, and what survives?
+2. Albatross 3 on the Runway: `currentForce` and `currentTorque` of every ConfigurableJoint with its two parts, `WheelHit.force` and the suspension of the three gears.
+   Question: is it about 0.05 of the limit at rest, and the loads of steps 11-40.
+3. PhysProf-M2-AS on the LaunchPad: the same joint values at rest (5 s to 10 s). Question: which of the parallel joints takes the load, that is PhysX's row order.
+4. Stearwing A300 on the LaunchPad: as 1 and 2, then a quicksave after 10 s, a quickload and 10 s more.
 
-**The crash WP-FIX-17 reported (#131): `kspcore_sim_destroy`, then `kspcore_game_shutdown`, with a kerbal outside.** Not there any more. Checked under the
-sanitizers on this branch together with int14 (WP-33b, #131, in a second run also #133; in main since #137): the scenes "a kerbal on the ladder" and "a kerbal falling" in three
-rounds, and WP-FIX-17's own `capi_retracted_ladder.c` with the sim destroyed before the shutdown, once at its end and once while the kerbal hangs on
-the ladder: no crash, no report. The same sequence on int12 gives fault 1 above, the write into the freed ladder part, and that is what WP-33b
-removed; int14 was not run without this branch. The lasting test for it is `capi.lifetime`.
+**Red before.** With the swept stiffness switched off (a temporary edit): `capi.plane_reload_albatross_runway` 70 of 83 parts, `capi.plane_reload_a300_runway` 18 of 56,
+`capi.plane_reload_a300_pad` 22 of 56, all three fail; 3 of the 18 cases `*WP-20c*,*WP-FIX-18*` fail (29 assertions). With only the refresh of the masses switched off: the drained
+rocket's largest load is 0.0062 of the limit instead of 0.0120, its case fails (2 assertions).
 
-**The crash of `capi.fx_legacy` on GitHub** (SIGSEGV after 5 s, once, 2026-12-24, `linux-rel`, branch `uenext` `c1524938`; the repeat of the same job
-passed).
+**Not checked.** Unreal (not run with this branch). Ships of the 38 refused rows. No capture holds a joint force, so nothing here is compared with the game itself.
 
-- It is not cause 4 of WP-FIX-14 (a dropped booster's fuel line). The test drops its first boosters at frame 4,290 of 4,551, 5 s of flight before its end, and
-  the snapshot loses no part after frame 1,299 (the three launch clamps), so no booster is ever freed. In wall time the drop is at 91 to 93 % of the run; the
-  crash came at about 40 %, in the climb.
-- AddressSanitizer is silent in `capi.fx` and `capi.fx_legacy` without WP-FIX-14's fixes (int12; this branch on int12; this branch with main and #131) and
-  with them (this branch + int14).
-- `c1524938` itself, clang 18 `-O3`: 60 runs, three at a time, all end normally with the same dump, byte for byte.
-- What `uenext` changes in core (`part_window.cpp`, `base_field.cpp`, `scene_light.cpp`, `module_structural.cpp`, `kspcore_light.cpp`) was read: nothing there keeps
-  a pointer or leaves a value unset. Of the new code this test runs only the parser of the `UI_Cycle` names, while the parts load.
+**Final gate** (Windows, `core/build` deleted first, code of `b490ff2c` with `origin/main` c35ee408 merged, 2026-12-24 19:06)
 
-### Deviations from KSP
+| check | result |
+|---|---|
+| ctest | 138 of 141 passed, 0 failed, 3 skipped (`capi.eva_real`, `capi.career_real`, `capi.commnet_real`: they need the local game files) |
+| unit binary, random orders 11 and 27 | 1,270 cases, 1,777,992 assertions, 0 failed, in each |
+| `capi.flight_slice`, `flight_slice_twin` | `2c4ae66445a41c81`, not moved |
+| `capi.kerbalx_orbit` | `1d5bfde53474dab6`, not moved |
+| sweep over all stock craft | as in the table above, twice |
+| `pr_review.py --base origin/main` | 0 failing checks |
+| g++ `-Wall -fsyntax-only` (WSL) over 7 of the 8 changed `.cpp` | 0 errors, 0 warnings (the eighth, `tests/test_hygiene.cpp`: left to the Linux build on GitHub) |
 
-- A docking port whose partner was destroyed while "Acquire" goes back to "Ready"; ModuleDockingNode.cs:883 throws in every tick there.
-- `~Vessel` clears the target; in C# it stays on the dead component, whose fields can still be read.
-- `~Part` leaves every other part's `fuelLookupTargets`; in C# the dead part stays in the list. The only number that could tell is the divisor in
-  `Part.RequestFuel` (Part.cs:4696), which nothing calls.
-- The transfer question of a destroyed experiment does nothing; C# would still copy its data out of the dead object.
-
-- A container that is destroyed leaves the construction panel's registry silently; C# throws once at the next look (EVAConstructionModeController.cs:513).
-
-All other changes give the numbers they gave before: the state hashes did not move.
-
-### Runs
-
-Sanitizers (clang 18, Ubuntu 24.04 in WSL, `-j3`; "report" = a line in the table above):
-
-| tree | tests | result |
-|---|---|---|
-| int12, untouched | `capi.*`: 65, two skipped | pass, 462 s; rows 1, 2 |
-| int12, untouched | the other 60 (unit shards, random orders, corpus, goldens, captures) | pass, 1,236 s; rows 4, 5 |
-| this branch before main was merged | `capi.*`: 60 | pass, 406 s; row 1 |
-| this branch + int14 | `capi.*`: 64, two skipped | pass, 448 s; no report |
-| this branch + int14 | `capi.lifetime` (three rounds, nine scenes), `_exit_4`, `_exit_6` | pass, 184 s; no report (before #133: row 7) |
-| this branch + int14 | the other 65 | 64 pass, 1,358 s; row 4a, and a wrong expectation in the new lab test (row 12), which had never run. Both corrected; not run again under the sanitizer (the PC stopped at 10:14 and its build trees had to go), they pass in the normal build |
-| this branch + int14, with those corrections | 19 `capi.*` that load a career, a kerbal or an inventory | pass (`career_real` skipped), 127 s; no report |
-| the same, with the leak check | lifetime, `_exit_4`, flight_slice, editor, career, eva, inventory | only `capi_eva.c` itself does not free its config node handles (12.7 MB); the core leaks nothing |
-
-
-Normal build (Windows, fresh, main `630088bd` merged, 2026-12-24 16:43 to 17:01): ctest 134 of 136 pass, 2 skipped; `capi.lifetime` 53 s; unit binary 1278 of 1278 cases,
-1,777,946 assertions, in the random orders 11 and 27; `pr_review` 0 failing checks. State hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81,
-`capi.kerbalx_orbit` 1d5bfde53474dab6. gcc's syntax check over the 39 changed `.cpp` files: no message.
-
-### Proposal, not added: a GitHub job
-
-Weekly and by hand (`schedule` + `workflow_dispatch`), ubuntu-24.04, preset `linux-asan`: one job builds and runs `capi.*` and the
-rest, reads the `san.*` files and fails if there is one. Measured here with three jobs: build 23 to 27 min (870 steps, 12 GB), `capi.*` 8 min, `capi.lifetime` 3 min, unit binary
-and the rest 23 min: about an hour. GitHub's four slower cores: expect 1.5 to 2 hours, so `-j4`, a job limit of 180 min, a compiler cache (it can save most of the
-build), and longer limits for `unit.shard.3` and `.7` (575 and 900 s of 1,200 s here). Stable as far as seen: no test failed or timed out because of the
-sanitizers, and no report came and went; but each tree ran only once or twice. As a gate for every pull request it is too slow.
-
-### Not done, not run
-
-- `capi.eva_real` and `capi.career_real` skip without extracted game data.
-- What exists only on Windows (the 3D mouse, `SpaceNavigator`) was not under a sanitizer; `capi.lifetime` runs there without one.
-- ThreadSanitizer was not part of this package.
-- Unreal is on hold: the shell's own end (`KspSim.cpp`) was only read.
+No golden, tolerance, expected hash or data file was changed; the only new data file is `tools/wpfix18/sweep_results.tsv`, which no test reads. `tools/wpfix18/loads_statics.py` needs numpy;
+no test runs or imports it.
 
 ## WP-28c: the part modules nobody called (branch `wp28c`, from int13 `463fbf5b`, main `386b590f` = int15 merged)
 
@@ -12042,126 +12041,151 @@ the collider file from `core/data/aero_models`; the host is not changed (collide
 The runs with the game's own models by hand are from before the merges (`9913a64c`); `part_transforms.*` has not changed since. No tolerance was changed. Expectations changed: the first science milestone in
 the two career references and `capi.career_shell`, and the unit test of a copied transmitter (an empty list instead of none), each from the C#. Not run: anything in Unreal; AddressSanitizer on this branch (WP-FIX-16).
 
-## WP-FIX-18: joints in loops loaded as PhysX loads them (branch `wpfix18`, from int13)
+## WP-FIX-16: memory faults, searched with AddressSanitizer (branch `wpfix16`, from int12 `66d1f2e0`, main `386b590f` merged)
 
-Task: some stock ships broke apart when they were set down on the runway or the pad with the game's real models. Five of the six cases had one cause, in our load model;
-it is fixed. The sixth (FAR SkyEye on the pad) has another one, which KSP's own code shares; only the game can settle it.
+The core built with clang's AddressSanitizer and UndefinedBehaviorSanitizer (preset `linux-asan`, README "Sanitizer run"), first the untouched code, then
+the same with the fixes. Beside it a reading of every place that keeps a `Vessel*`, `Part*` or module over a frame: in the C# such a reference
+equals null once the object is destroyed, and a destroyed object's routines stop; here both must be written down. The tools for it: `VesselLink`
+(vessels), `UnityLink` with a `LifeToken` in the class (`ksp/core/unity_link.hpp`, new), `Part::IsLive`.
 
-**What breaks first** (`tools/wpfix18/spawn_probe.cpp`, real models, before the fix; steps of 0.02 s after the launch; no part collider had touched anything in the Albatross's cases):
+### What the sanitizers reported
 
-| craft, site | set down by | first joint(s) over the limit | step |
-|---|---|---|---|
-| Albatross 3, runway | not moved | GearFree -> airplaneTail 12,966 of 1,760 kN, 21 joints at once | 21 (the main wheels reach their travel stop) |
-| Albatross 3, pad | +0.118 m | GearFree -> airplaneTail 6,441 of 1,760 kN | 22 |
-| FAR SkyEye, runway | -0.507 m | wingConnector -> mk3CrewCabin 1,959 of 1,760 kN (4 breaks, no part lost: PartJoint.cs:397-399) | 12 |
-| Stearwing A300, pad | -1.189 m | wingConnector2 -> airlinerMainWing 2,051 of 1,760 kN, GearMedium 2,260 of 1,760 kN | 55 (the nose, whose wheel hangs past the platform's edge, is stopped) |
-| FAR SkyEye, pad | **-5.267 m** | wingConnector -> wingConnector 1,828 of 1,760 kN, then GearLarge 6,499 of 4,000 kN | 7 |
-
-**Cause.** The load model solved joints in loops as a rigid structure: every sub-joint 1e8 kN/m (`kLinear`, a value of the spike, not of KSP). An autostrut starts at the
-attach point of its part, so it pins two bodies beside the joint that already joins them; a rigid pair of pins a few centimetres apart carries the vessel's bending as two
-huge opposite forces. The Albatross at rest had 1,200 kN in a gear joint whose wheel carries about 100 kN, and the load followed the invented number: 1,199 / 264 / 49 kN at
-1e8 / 1e7 / 1e6 kN/m (`tools/wpfix18/loads_statics.py`, a dense numpy solve that shares no code with kspcore and gives its 1,199 kN). KSP's drive is rigid (1e20,
-PhysicsGlobals.cs:374, PartJoint.cs:371-373), but PhysX never finds that rigid answer: it starts each step from zero impulses and sweeps the joints 50 times (read from the
-running game, PHYSICS-ENGINE-REVIEW.md).
-
-**Fix.** N sweeps answer an error on a slowly converging path like a spring of 2 N m_eff / h^2 (`ComputeSweptStiffness`, structure_graph.hpp). The graph solve's elements now
-have that stiffness in series with the drive's: N = 50, h = the step, m_eff from the two bodies. Nothing is fitted. A joint outside every loop is loaded by statics alone, so
-the tree solve is unchanged. `VesselPhysicsOptions::solverIterations = 0` gives the old model.
-The model is built again when a body's mass has moved by more than 10% since (tanks emptying; a factorisation took 0.24 ms at 153 parts, WP-20c) and when the step's length
-changes (physics warp).
-
-**Evidence** that this is what such a solver does: `tools/wpfix18/single_body_solver.hpp`, one body per part, PhysX's scheme, no shared code. Vessels at rest, load / limit of the
-attach joints (`tests/test_swept_joints.cpp`, on the mirror). PhysX's row order is not known and matters where joints are parallel, so both orders are given:
-
-| craft, N | solver, most loaded joint (two orders) | swept | rigid | error to the solver's mean: swept worst / mean | rigid worst / mean |
-|---|---|---|---|---|---|
-| Albatross 3, 50 | 0.052 / 0.048 | 0.037 | 0.923 | 0.019 / 0.0017 | 0.904 / 0.0583 |
-| Stearwing A300, 10 | 0.124 / 0.108 | 0.112 | 0.153 | 0.004 / 0.0003 | 0.041 / 0.0025 |
-| Stearwing A300, 50 | 0.137 / 0.124 | 0.129 | 0.153 | 0.002 / 0.0002 | 0.035 / 0.0025 |
-| Stearwing A300, 200 | 0.150 / 0.144 | 0.143 | 0.153 | 0.004 / 0.0003 | 0.016 / 0.0010 |
-| PhysProf-M2-AS, 50 | 0.036 / 0.010 (Mainsail) | 0.025 (Mainsail) | 0.040 (radial decoupler) | 0.006 / 0.0007 | 0.027 / 0.0022 |
-
-With real models and N from 10 to 5,000 on three planes the largest swept error was 0.088 (SkyEye at 5,000), at N = 50 it was 0.028.
-
-**Ruled out by experiment**
-
-- The travel stop's force: its rows need 524 and 330 kN on the main gears where the joints read 12,966 and 11,270.
-- The missing bending of our rigid clusters: single bodies with locked angles never put more than 510 kN on that joint.
-- Spawn height: the Albatross on the runway stays whole when it is dropped from 0.25 and 0.5 m and breaks from 1.0 m.
-- Unbreakable joints or damping during KSP's first seconds: there are none in the C# (joints break from Part.Unpack on, Part.cs:3784-3825; all dampers are 0,
-  PartJoint.cs:372-382). `IgnoreCollisionsFrames` only keeps the part (PartJoint.cs:397-399).
-
-**FAR SkyEye on the pad** is not a load fault. Its craft file puts the root 22.5 m ahead of the spawn point, the platform ends at about 20 m, and
-`Vessel.CheckGroundCollision` measures the ground under the root alone (Vessel.cs:2493-2576): it finds the ground 5.2 m lower and lowers the whole ship into the pad. Left at its
-editor height, the same ship stands for 20 s without a break. KSP's code does the same, so "in KSP it does not break" is unproven here. Nothing was changed.
-
-**Stearwing A300 on the pad after a reload** still loses parts with the real models. It rests nose down by 5.5 degrees (its nose wheel hangs past the platform). A PRELAUNCH
-vessel is set down anew by a load (Vessel.cs:2403-2418), here by its lowest point: it is lifted 1.656 m, falls, and the nose gear meets the platform's edge at 4.4 m/s
-(step 39 after the load). The first breaks are the main gears at 1.5 and 1.3 of their limit. A PhysX-like solver from the same state puts the same two joints at 1.3 to 2.1
-in both row orders at 50 sweeps, without the nose contact: a loss is plausible in KSP too. Nothing was changed.
-
-**Sweep over all stock craft** (`tools/wpfix18/sweep.py`, table `tools/wpfix18/sweep_results.tsv`): 113 rows (86 crafts, one or two sites) with the mirror and 113 with the
-real models. In each: 73 whole all the way, 38 refused (35 crafts that use parts the install lacks), 2 not whole. **No row that was whole before loses a part.** Parts after the
-spawn / after 10 s / after the quickload / after 10 s more; "before" is WP-FIX-15's table:
-
-| craft, site | mirror before | mirror now | real models before | real models now |
+| # | place | fault | can a player hit it | now |
 |---|---|---|---|---|
-| Albatross 3, runway | 83/70/70/70 | 83/83/83/83 | 83/80/80/15 | 83/83/83/83 |
-| Albatross 3, pad | 83/83/83/9 | **83/82/82/82** | 83/23/23/23 | 83/83/83/83 |
-| Stearwing A300, runway | 56/18/18/18 | 56/56/56/56 | 56/56/56/56 | 56/56/56/56 |
-| Stearwing A300, pad | 56/22/22/22 | 56/56/56/56 | 56/13/13/13 | **56/56/56/53** |
-| FAR SkyEye, pad | 155/154/154/70 | **155/82/82/76** | 155/94/94/30 | **155/75/75/75** |
+| 1 | `KerbalEVA::OnDestroy` (kerbal_eva_core.cpp:561) | one byte written into the freed ladder part when a scene ends, in all six `capi.eva*` processes | yes: leaving a flight in which a kerbal was on a ladder | fixed by WP-33b (in main) and by WP-FIX-14 (#133): listed only |
+| 2 | `StackFlowGraph::UpdatePartVertex` (flow_graph.cpp:50) from the delta-v calculation, `capi.kerbalx_orbit` | the fuel line of a dropped booster, freed when the booster was unloaded, still in the core tank's `fuelLookupTargets` | yes: any rocket with fuel lines on its boosters, once they are 2.3 km away | WP-FIX-14 lets a fuel line leave the list (CompoundPart.cs:283); here `~Part` does it for every part, so a docked port that exploded is covered too. Test in `test_staging.cpp` |
+| 3 | `exit()` with the sim alive | the process-wide owners (`Vessel::SpawnedVessels()`, the crew's inventories, `ProcessState` with the parts database) were destroyed after the module lists and events their contents use: 12 different faults inside `exit()` in one run of `capi_eva` without its last two calls, and a crash in every scene of `capi_lifetime` | only a program that ends without `kspcore_game_shutdown`; the Unreal shell calls it in an orderly end | these three are never destroyed; `capi.lifetime_exit_4`, `_6`. **This is the crash of `capi.eva_pod` at 03:53** (0xC0000005 after "capi.eva: ok"): the test still ended with its sim alive then |
+| 4 | `test_pqs_quadtree.cpp` "QuadMeshColliders seam" | the test's own counters were gone before its scene | no, test only | declared before the scene |
+| 4a | `test_eva_conditions.cpp` with #131 merged | the test's ladder colliders were gone before its kerbal, whose part looks at them since WP-FIX-17 (`KerbalEVA::PartDestroyed`) | no, test only | the fixture forgets them first (`eva_fixture.hpp`) |
+| 5 | `(int)infinity` for the repair kits (wheel_submodules.cpp:919, deployables.cpp:345) | undefined in C++, `int.MinValue` in C# | only with a mass per kit of 0 in `settings.cfg` | `dotnet::ConvToInt32`; `test_wheel_modules_derived.cpp` |
+| 6 | `ModuleGroundSciencePart::ScienceClusterData()` (ground_modules.cpp:86), found by the new test of row 12 | modules and deployed science refer to each other; the scenario frees the cluster, an unloaded craft frees the module | yes: pick up the control station, or walk away from it (hosted since WP-33b) | the fields are `UnityLink`; `test_serenity.cpp` |
+| 7 | `ProtoVessel::Clean` (proto_vessel_clean.cpp:140), `capi.lifetime` in the space center | the log text of cleaned-up debris was made with the reason that belongs to the vessel destroyed two lines before | yes: return to the space center with debris at the KSC | fixed by WP-FIX-14 (#133), which found it at the same time: listed only |
 
-Bold: still not whole. Two of them lose more in the first 10 s than before: the Albatross on the mirror's pad one part (it explodes on the mirror's stand-in box; none with the
-real models), the SkyEye on the pad 73 instead of 1 (mirror) and 80 instead of 61 (real), pressed 5.27 m into the pad as above. The A300's last number moves with small things:
-34 on the tree before the merge of #137, 53 after it.
+### What reading found (no run had reported these)
 
-**Older gates.** Two WP-20c checks hold numbers of the converged model (the closed form of the strut sharing; M2-AS at 25.1 g). They now ask for that model by name
-(`solverIterations = 0`), values and tolerances untouched. With the default M2-AS breaks at 37.7 g, at the Mainsail joint, which is also the articulated model's (18.8 g);
-the solver's two row orders put it at 28 and 102 g, so this number is an estimate, not a reference. M2-AS was 25.1 g at the radial decoupler before.
+"Reach" says whether a player can get there in the host as it is now.
 
-**Exact / approximate / changed.** Capacities, the break rule, the statics of joints outside loops: exact, unchanged. Loads of joints in loops: approximate as before, now
-PhysX's scheme instead of its limit. Impacts: still one step for the whole cluster; PhysX spreads a stop over several.
+| # | place | fault | reach | now, and the test without a sanitizer |
+|---|---|---|---|---|
+| 8 | `FlightGlobals` target, every vessel's `targetObject` | the target vessel is freed when docking takes it over; virtual calls on it in every later tick | yes: set a target, dock with it so that it is the one taken over | `ForgetTarget` in `~Vessel`; `test_docking.cpp` |
+| 9 | `ModuleWheelBase::vSrfContact` | the ship a wheel stands on is freed the same way | yes: a rover on a ship that docks | `VesselLink`; `test_wheel_modules_derived.cpp` |
+| 10 | milestones FirstLaunch, Rendezvous, TargetedLanding (`achievements.cpp`) | routines started on a vessel ran on after its end | yes: a second after launch, or while a vessel is tracked | they end with the vessel, as Unity's do; `test_vessel.cpp` |
+| 11 | decouplers' ejection forces, two frames later | pushed a part that was destroyed in between | yes: a part that explodes on separation | skipped (ModuleDecouple.cs:154); `test_staging.cpp` |
+| 12 | `ModuleScienceLab` cleaning, `ModuleScienceExperiment`, `DeployedScience`, `Kerbal`, `BaseServo`, `FlightEVA` | routines outlived their object, the vessel or the experiment's part | the lab and the experiment: yes, lost while they work; the others only at scene ends and when a kerbal dies while getting ready | stopped with their object; `test_science.cpp`, `test_serenity.cpp` |
+| 13 | inventory grids (`InventoryHost::grids_`) and the construction panel's registry | a container that is unloaded with its ship or deleted in the editor does not go through `Part.Die`: its grid stayed, listened on, and was removed with a write into the freed module | yes: open a container, then delete it in the editor or fly 2.5 km away | the grid goes with the module (UIPartActionWindow.cs:1774); `test_inventory_ui.cpp` |
+| 14 | questions to the player: overwrite the data, transfer warning, board without the experiments | the answer ran on the module, container or part that was destroyed while the question was open | yes: the part explodes before the answer | checked at the answer (ModuleScienceExperiment.cs:902); `test_science.cpp` for the first two |
+| 15 | animations: `ModuleAnimateGeneric`, `ModuleAnimationGroup` | a model without the named clip: null pointer read, a crash (WP-FIX-14 met it) | only with a model that lacks its clip, as the mirror's empty ones | logged as C#'s NullReferenceException, that click ends; `test_deployables.cpp` |
+| 16 | mission tests and actions, `Mission`, `MissionSystem` (13 fields) | a raw `Vessel*` kept for the whole mission | yes: the vessel of a mission test is lost | `VesselLink`; no test of its own, the fields are private |
+| 17 | prebuilt contract vessels, mission vessels, comet fragments | a raw `Vessel*` kept over a frame | not seen how | `VesselLink`; no test of its own |
+| 18 | `PartRequestParameter` (contracts) | asks for nothing: it removes itself from its contract while it loads, and went on in freed memory | only with a damaged save | a removed parameter lives as long as its contract (PartRequestParameter.cs:196); `test_fineprint2.cpp` |
+| 19 | docking port and claw: the partner port or part | freed while held | no: nothing in the host frees one there | null as in Unity; `test_docking.cpp` |
+| 20 | `ValidatorMode` | defined twice, in two headers: no file could include both | no, build only | one header |
+| 21 | `FlightIntegrator::FixedUpdate` (`capi.processing` crashed with it on GitHub, see below) | a part that dies in the module pass leaves its vessel marked for a rebind; the drift correction in the middle of the integrator does the rebind and frees the `VesselPhysics` the next line integrates into | yes: any part that overheats or passes a limit while its ship is in orbit | the binding is looked up again after the call; `test_flight_integrator.cpp` |
+| 22 | the same in `PartModuleForces::FixedUpdateVessel`, `WheelPhysicsHost::ManagedTick` and `VesselPhysicsHost::AfterStepAll` (several joints break in one step) | the same binding kept over module calls and break events | not seen: needs a module or listener that reads the vessel's state right after a structural change | looked up again; the joints of all breaks are noted first; `test_structure_events.cpp` |
+| 23 | `UpgradeableFacility`'s `waitForLevelSpawn` and `LoadOnSceneStart` (`unit.random_order.42` crashed with it on GitHub, see below) | the routine of a destroyed facility ran on in the process-wide scheduler | no: the hosted game makes a new scheduler for every scene | they end with the facility (`UnityLink`); `test_progress.cpp`; `test_hygiene.cpp` empties the process-wide schedulers after every test case |
+| 24 | `VesselPhysicsHost::ProcessStructuralChanges` between two events of `Part.decouple` (no memory fault; found by the test of row 22) | the change was processed with the old vessel alone, and the separated parts lost their rigid bodies for good | no listener of the host reads a state there | every vessel the parts are in by then is rebound; `test_structure_events.cpp` |
+| 25 | `GamePersistence::LoadGame` with a file cut off before its ROSTER | a game without roster and parameters (Game.cs:297 returns there; C# throws at the first use): null pointer reads in the host | yes: the PC stops while the game saves | refused like an incompatible save; `capi.damaged_save` |
+| 26 | `ShipConstruction::ShipManifest` after a mission has built its ship (`MissionSystem::ConstructShip`; standalone random order 27 crashed with it, see below) | a static raw pointer; the manifest belonged to the `MissionSystem`, which ends with `kspcore_mission_start` (mission_host.cpp:289). The next editor copies its crew from the freed manifest (editor_host_ui.cpp:128) | yes, with Making History: start a mission, go back to the main menu, open another game, place a part or load a craft in the VAB. By reading also: a launch whose ship cannot be loaded, then the VAB (`GameHost::LaunchCraft`) | an owner beside the pointer keeps it until the next one is set, as C#'s static does (MissionSystem.cs:889); `test_mission_spawn.cpp`, `capi.mission` |
 
-**A crash found on the way.** The first full check ended random order 27 with a SIGSEGV in WP-12d's KSC case (`test_ksc_facilities.cpp:137`, 17:35, 1,143 cases passed
-before it); the same order had passed inside ctest minutes before. Cause: WP-54d's PRELAUNCH case calls `UpgradeableFacility.SetLevel`, which starts `waitForLevelSpawn`
-(UpgradeableFacility.cs:85-103) in the process-wide queue, and never advances a frame; the next case that did resumed it on a facility that was gone. The three new cases of this
-branch changed the order so that no case in between advanced the queue. Those two cases alone: 20 of 20 runs crashed before, 0 of 20 now. The hygiene listener (`tests/test_hygiene.cpp`)
-clears `CareerEnvironment` after a case that leaves coroutines; three cases do (40, 6 and 1 of them, all WP-54). The game itself has the same fault:
-its hosts own `UpgradeableFacility` objects (`career_host.cpp`, `mission_host.cpp`), Unity ends the coroutines of a destroyed object, this queue does not. WP-FIX-16 fixes that
-(`UnityLink` in the facility's routines, branch `wpfix16`, 5e14bb45) and empties more queues after a case (2939f01f); this branch leaves the game's side to it.
+Read and in order: event listeners (224 classes; milestones, contracts and parameters unregister through `ProgressTracking::OnDestroy` and
+`ContractSystem::OnDestroy`), `FlightCamera`, contact host, flight logger, `EvaHost` triggers, delta-v callbacks, transmitters, currency exchange,
+upgradeable buildings, terrain objects, the lists of a deployed science cluster, `BodyTarget`. Left as it is: `ResetToPhysicalPart(Part*)` in
+`inventory/construction.cpp` and the raw `Part*` fields of `EVAConstructionModeEditor`: construction with the mouse is not hosted yet (left open by WP-33c);
+`StartNonCollidePeriod` keeps `fromPart` for about a second and nothing frees it there. Seen beside it, not changed: `Vessel::Die` does not clear the
+target as Vessel.cs:3243 and :3279 do; the host sets neither `DockingEnvironment::vesselTarget` nor `FlightCoMTracker::setVesselTarget`.
+Third-party code (Jolt, MiniZip): no report.
 
-**Captures needed** (profiling branch, stock 1.12.5, sandbox, no input; every FixedUpdate for the first 10 s after the launch, `Time.fixedTime` with each row)
+### Lifetimes
 
-1. FAR SkyEye on the LaunchPad: `vesselTransform.position` and height before and after `CheckGroundCollision` with its log line; part count, `ignoreCollisionsFrames`; every
-   `OnJointBreak` (part, force) and every collision of a part with the pad. Question: does the game lower it 5.27 m into the pad, and what survives?
-2. Albatross 3 on the Runway: `currentForce` and `currentTorque` of every ConfigurableJoint with its two parts, `WheelHit.force` and the suspension of the three gears.
-   Question: is it about 0.05 of the limit at rest, and the loads of steps 11-40.
-3. PhysProf-M2-AS on the LaunchPad: the same joint values at rest (5 s to 10 s). Question: which of the parallel joints takes the load, that is PhysX's row order.
-4. Stearwing A300 on the LaunchPad: as 1 and 2, then a quicksave after 10 s, a quickload and 10 s more.
+`tests/capi/capi_lifetime.c` (ctest `capi.lifetime`): nine scenes (none; flight; flight with a quickload queued; flight paused in map view; a kerbal
+on the ladder; a kerbal falling; editor with a part at the cursor; space center; tracking station), the sim destroyed in each, the game shut down and started again, three rounds in one
+process. Every start must reach the same `kspcore_snapshot_hash` in all rounds. On Linux a generated file also lists the statics of the headers
+that still point to something afterwards. `capi.lifetime_exit_4` and `_6` end the process with the sim alive.
 
-**Red before.** With the swept stiffness switched off (a temporary edit): `capi.plane_reload_albatross_runway` 70 of 83 parts, `capi.plane_reload_a300_runway` 18 of 56,
-`capi.plane_reload_a300_pad` 22 of 56, all three fail; 3 of the 18 cases `*WP-20c*,*WP-FIX-18*` fail (29 assertions). With only the refresh of the masses switched off: the drained
-rocket's largest load is 0.0062 of the limit instead of 0.0120, its case fails (2 assertions).
+**The crash WP-FIX-17 reported (#131): `kspcore_sim_destroy`, then `kspcore_game_shutdown`, with a kerbal outside.** Not there any more. Checked under the
+sanitizers on this branch together with int14 (WP-33b, #131, in a second run also #133; in main since #137): the scenes "a kerbal on the ladder" and "a kerbal falling" in three
+rounds, and WP-FIX-17's own `capi_retracted_ladder.c` with the sim destroyed before the shutdown, once at its end and once while the kerbal hangs on
+the ladder: no crash, no report. The same sequence on int12 gives fault 1 above, the write into the freed ladder part, and that is what WP-33b
+removed; int14 was not run without this branch. The lasting test for it is `capi.lifetime`.
 
-**Not checked.** Unreal (not run with this branch). Ships of the 38 refused rows. No capture holds a joint force, so nothing here is compared with the game itself.
+### Four crashes seen now and then (2026-12-24)
 
-**Final gate** (Windows, `core/build` deleted first, code of `b490ff2c` with `origin/main` c35ee408 merged, 2026-12-24 19:06)
+The first three on GitHub, the fourth on this PC; each run repeated without it.
 
-| check | result |
-|---|---|
-| ctest | 138 of 141 passed, 0 failed, 3 skipped (`capi.eva_real`, `capi.career_real`, `capi.commnet_real`: they need the local game files) |
-| unit binary, random orders 11 and 27 | 1,270 cases, 1,777,992 assertions, 0 failed, in each |
-| `capi.flight_slice`, `flight_slice_twin` | `2c4ae66445a41c81`, not moved |
-| `capi.kerbalx_orbit` | `1d5bfde53474dab6`, not moved |
-| sweep over all stock craft | as in the table above, twice |
-| `pr_review.py --base origin/main` | 0 failing checks |
-| g++ `-Wall -fsyntax-only` (WSL) over 7 of the 8 changed `.cpp` | 0 errors, 0 warnings (the eighth, `tests/test_hygiene.cpp`: left to the Linux build on GitHub) |
+**`capi.processing`, flight `exhaust` (`linux-rel` and `linux-gcc-rel`, PR #142): row 21.** The flight heats a tank in the exhaust until it explodes, in a 100 km orbit.
+The explosion comes after the part modules and before the flight integrators; the integrator's drift correction then has the change processed and goes on with
+the freed rigid-body record. glibc spoils the first bytes of freed memory with a value that is random per process, so it crashed now and then on Linux
+and never here. Confirmed on the unfixed
+`wp28c` (869a9844) under AddressSanitizer, `exhaust` alone: freed in `FlightIntegrator::FixedUpdate` by `OffsetVelocity` (flight_integrator.cpp:443, through
+`ProcessStructuralChanges`), read one line later in `Integrate` (:444), then the crash.
 
-No golden, tolerance, expected hash or data file was changed; the only new data file is `tools/wpfix18/sweep_results.tsv`, which no test reads. `tools/wpfix18/loads_statics.py` needs numpy;
-no test runs or imports it.
+**`unit.random_order.42` (`windows test (1/2)`, PR #140): row 23.** `test_wp19c_flows.cpp` "VesselRetrieval" only advanced the frames. Seven cases earlier in that order,
+"WP-54d PRELAUNCH at the KSC launch pad and runway" had left the routine `waitForLevelSpawn` of a facility on its own stack in the process-wide scheduler, and
+nobody had advanced a frame since. Reproduced: Microsoft's `rand` preloaded under Linux gives the order of Windows; the sanitizers report exactly that read
+and nothing else in the first 190 cases of the order.
 
-## WP-FIX-21: every engine pushes (branch `wpfix21`, from wp28c `869a9844` = #142; `wpfix20` `a18e8f0b` = #146, `wpfix16` `1b7a8cad` = #140 and main `77e910e4` merged)
+**`capi.fx_legacy` (`linux-rel`, `uenext` `c1524938`): two tests in one folder.** The host uses only the PARENT of `saves_dir`: the saves are under
+`<parent>/saves`. `capi.fx` was given `.../ksp/saves`, `capi.fx_legacy` `.../ksp/saves_legacy`, both games are called "fx", and ctest started them 0.2 s
+apart: both wrote and read the same `saves/fx/persistent.sfs`. The flight that reads it while the other one is writing it finds an empty or half file, the scene
+does not start, the test returns 1 with its sim alive, and `exit()` crashes (row 3, not fixed in `c1524938`). This is from reading the code and
+the start times in GitHub's log; it is NOT reproduced yet.
+Now: the test has a folder of its own; `kspcore_game_init` refuses a `saves_dir` that is not called "saves"; a save cut off before its roster counts as
+unreadable (row 25); `capi.damaged_save` launches, loads, flies and resumes with 15 kinds of damaged `persistent.sfs` and then the whole one again. Ruled out before: cause 4 of
+WP-FIX-14 (no booster is freed before the end of the flight), and the sanitizers are silent in both `capi.fx*` flights with and without WP-FIX-14's fixes.
+
+**Random order 27, "WP-FIX-16 the inventory host drops the grid of a container that is destroyed" (this PC, 19:14; the same order passed in ctest beside it): row 26.**
+The inventory host reads `ShipConstruction.ShipManifest` in the editor. "WP-54d MissionSystem.SetupFlight", 13 cases earlier, had left it on the manifest of a
+`MissionSystem` that was gone. Narrowed down: each of the three cases that build a mission ship, together with the inventory case alone, crashes (8 of 9
+runs); with a mission case that builds none, 0 of 3. The fault is the game's, not the test's.
+
+### Deviations from KSP
+
+- A docking port whose partner was destroyed while "Acquire" goes back to "Ready"; ModuleDockingNode.cs:883 throws in every tick there.
+- `~Vessel` clears the target; in C# it stays on the dead component, whose fields can still be read.
+- `~Part` leaves every other part's `fuelLookupTargets`; in C# the dead part stays in the list. The only number that could tell is the divisor in
+  `Part.RequestFuel` (Part.cs:4696), which nothing calls.
+- The transfer question of a destroyed experiment does nothing; C# would still copy its data out of the dead object.
+
+- A container that is destroyed leaves the construction panel's registry silently; C# throws once at the next look (EVAConstructionModeController.cs:513).
+
+All other changes give the numbers they gave before: the state hashes did not move.
+
+### Runs
+
+Sanitizers (clang 18, Ubuntu 24.04 in WSL, `-j3`; "report" = a line in the table above):
+
+| tree | tests | result |
+|---|---|---|
+| int12, untouched | `capi.*`: 65, two skipped | pass, 462 s; rows 1, 2 |
+| int12, untouched | the other 60 (unit shards, random orders, corpus, goldens, captures) | pass, 1,236 s; rows 4, 5 |
+| this branch before main was merged | `capi.*`: 60 | pass, 406 s; row 1 |
+| this branch + int14 | `capi.*`: 64, two skipped | pass, 448 s; no report |
+| this branch + int14 | `capi.lifetime` (three rounds, nine scenes), `_exit_4`, `_exit_6` | pass, 184 s; no report (before #133: row 7) |
+| this branch + int14 | the other 65 | 64 pass, 1,358 s; row 4a, and a wrong expectation in the new lab test (row 12), which had never run. Both corrected; not run again under the sanitizer (the PC stopped at 10:14 and its build trees had to go), they pass in the normal build |
+| this branch + int14, with those corrections | 19 `capi.*` that load a career, a kerbal or an inventory | pass (`career_real` skipped), 127 s; no report |
+| the same, with the leak check | lifetime, `_exit_4`, flight_slice, editor, career, eva, inventory | only `capi_eva.c` itself does not free its config node handles (12.7 MB); the core leaks nothing |
+
+
+Normal build (Windows, fresh, main `630088bd` merged, 2026-12-24 16:43 to 17:01): ctest 134 of 136 pass, 2 skipped; `capi.lifetime` 53 s; unit binary 1278 of 1278 cases,
+1,777,946 assertions, in the random orders 11 and 27; `pr_review` 0 failing checks. State hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81,
+`capi.kerbalx_orbit` 1d5bfde53474dab6. gcc's syntax check over the 39 changed `.cpp` files: no message.
+
+### Proposal, not added: a GitHub job
+
+Weekly and by hand (`schedule` + `workflow_dispatch`), ubuntu-24.04, preset `linux-asan`: one job builds and runs `capi.*` and the
+rest, reads the `san.*` files and fails if there is one. Measured here with three jobs: build 23 to 27 min (870 steps, 12 GB), `capi.*` 8 min, `capi.lifetime` 3 min, unit binary
+and the rest 23 min: about an hour. GitHub's four slower cores: expect 1.5 to 2 hours, so `-j4`, a job limit of 180 min, a compiler cache (it can save most of the
+build), and longer limits for `unit.shard.3` and `.7` (575 and 900 s of 1,200 s here). Stable as far as seen: no test failed or timed out because of the
+sanitizers, and no report came and went; but each tree ran only once or twice. As a gate for every pull request it is too slow.
+
+### Not done, not run
+
+- `capi.eva_real` and `capi.career_real` skip without extracted game data.
+- What exists only on Windows (the 3D mouse, `SpaceNavigator`) was not under a sanitizer; `capi.lifetime` runs there without one.
+- ThreadSanitizer was not part of this package.
+- Unreal is on hold: the shell's own end (`KspSim.cpp`) was only read.
+
+## WP-FIX-21: every engine pushes (branch `wpfix21`, from wp28c `869a9844` = #142; `int16` `7ec37195` = #148 merged: main `77e910e4`, #142, #146, #140)
 
 An engine that burned its fuel and showed its thrust could push nothing: the hosted game knew the thrust transforms of 19 engines, from one file, and stayed silent about the
 others. LV-T45 and LV-T30 were among them. The part's own model answers now, for every engine, gimbal and RCS block, also those of mods.

@@ -47,3 +47,12 @@ Branch `wpfix16`, worktree `D:/Projects/wt-wpfix16`, base int12 (`66d1f2e0`).
 - `capi.fx_legacy`: 60 runs of `c1524938` under gdb, all normal, one and the same dump. Cause 4 of WP-FIX-14 cannot be it: the first boosters drop 5 s before the end and are
   never freed. The sanitizers are silent with and without #133. Still to do: ThreadSanitizer, and memcheck for unset values.
 - valgrind ended three times by itself (SIGILL): version 3.22 does not know one encoding of `vmovq` (C5 79 D6 CB) that clang uses in Jolt. No finding in our code.
+
+## 19:35 (2026-12-24)
+
+- Causes of the three crashes on GitHub: `capi.processing` (freed physics binding, confirmed under AddressSanitizer on the unfixed wp28c), `unit.random_order.42` (a
+  facility's routine ran on in the shared scheduler, confirmed), `capi.fx_legacy` (two tests wrote one `persistent.sfs`; from reading, not reproduced yet).
+- Main `c35ee408` merged (f2f183f6). Gate there, 18:56-19:16: ctest 142 of 142 (3 skipped), order 11 all 1,282 cases, order 27 CRASHED in the inventory case. Cause
+  found: the static crew manifest of a mission outlives its owner. Tests written, fix prepared; heavy work is on hold for an Unreal run since about 19:30.
+- WP-FIX-18 (be72c924) fixed the test side of the facility routine too. This branch has the fix in the game's code as well and cleans all three schedulers between cases:
+  this one should stay.

@@ -152,7 +152,6 @@ private:
     MissionCameraModeOptions cameraLockMode_ = MissionCameraModeOptions::NoChange;          // :39
     MissionCameraLockOptions cameraLockOptions_ = MissionCameraLockOptions::Unlock;         // :41
     bool setupFlightState_ = false;                                       // :43 _setupFlightState
-    std::shared_ptr<VesselCrewManifest> shipManifest_;                    // ShipConstruction.ShipManifest's owner
     int owner_ = 0;
 };
 
