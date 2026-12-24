@@ -85,7 +85,7 @@ const char* const kTint = "_TintColor";
 
 // ---- LightStruct ------------------------------------------------------------------------------------------------------------------------------------
 
-// LightStruct.cs:50
+// LightStruct.cs:48
 void LightStruct::Load(const ConfigNode& node) {
     const auto text = [&node](const char* key) { return node.GetValue(key).value_or(""); };
     lightName = text("lightName");
@@ -95,7 +95,7 @@ void LightStruct::Load(const ConfigNode& node) {
     flareRendererName = text("flareRendererName");
 }
 
-// LightStruct.cs:59
+// LightStruct.cs:57
 void LightStruct::FindLightComponents(PartModel& model, bool disableColorPicker) {
     lightNode = -1;
     for (int n : model.ModelNodes())
@@ -111,7 +111,7 @@ void LightStruct::FindLightComponents(PartModel& model, bool disableColorPicker)
     disableLightColorPicker = disableColorPicker;
 }
 
-// LightStruct.cs:77
+// LightStruct.cs:73
 void LightStruct::FixedUpdateLightsStatus(PartModel& model, bool isOn, float time, float fdt, float resourceFraction, float targetLight,
                                           float currentLight, float lightBrightenSpeed, float lightDimSpeed, bool castLight,
                                           const Color& lightColor) {
@@ -139,7 +139,7 @@ void LightStruct::FixedUpdateLightsStatus(PartModel& model, bool isOn, float tim
     light->color = currentColor;
 }
 
-// LightStruct.cs:131
+// LightStruct.cs:128
 void LightStruct::UpdateLightStatusOnEditor(PartModel& model, bool isOn, const Color& lightColor) {
     const Color own{lightR, lightG, lightB};
     if (lightMeshRenderer >= 0) model.Visuals().SetColor(lightMeshRenderer, false, kEmissive, isOn ? own : Color::black());
@@ -173,7 +173,7 @@ void ModuleLight::MaterialColorOf(int node, const char* property, const Color& c
     if (m != nullptr && node >= 0) m->Visuals().SetColor(node, false, property, c);
 }
 
-// ModuleLight.cs:647
+// ModuleLight.cs:631
 void ModuleLight::OnAwake() {
     PartModule::OnAwake();
     Actions().Bind("ToggleLightAction", [this](KSPActionParam& p) { ToggleLightAction(static_cast<KSPActionType>(p.type)); });  // :252
@@ -192,7 +192,7 @@ void ModuleLight::OnAwake() {
         for (const auto& r : resHandler.inputResources) consumedResources.push_back(LookupDefinition(r->name));
 }
 
-// ModuleLight.cs:908
+// ModuleLight.cs:920
 void ModuleLight::OnLoad(const ConfigNode& node) {
     if (resHandler.inputResources.empty()) {
         const std::string name = Get<std::string>("resourceName");
@@ -220,7 +220,7 @@ void ModuleLight::CopySerializedFrom(const PartModule& from) {
     }
 }
 
-// ModuleLight.cs:673
+// ModuleLight.cs:659
 void ModuleLight::OnStart(StartState) {
     PartModel* model = Model();
     Part* p = AsPart(part);
@@ -331,7 +331,7 @@ void ModuleLight::OnStart(StartState) {
         if (model != nullptr) s.FindLightComponents(*model, Get<bool>("disableColorPicker"));
 }
 
-// ModuleLight.cs:949 (GetAnims) and :774: the first Animation with the clip is stopped
+// ModuleLight.cs:948 (GetAnims) and :774: the first Animation with the clip is stopped
 void ModuleLight::GetAnims() {
     PartModel* model = Model();
     if (model == nullptr) return;
@@ -343,7 +343,7 @@ void ModuleLight::GetAnims() {
         }
 }
 
-// ModuleLight.cs:800
+// ModuleLight.cs:803
 void ModuleLight::OnInventoryModeDisable() {
     PartModel* model = Model();
     if (model != nullptr) {
@@ -355,7 +355,7 @@ void ModuleLight::OnInventoryModeDisable() {
     Set<bool>("isOn", false);
 }
 
-// ModuleLight.cs:258
+// ModuleLight.cs:248
 void ModuleLight::ToggleLightAction(KSPActionType action) {
     const bool locked = Get<bool>("uiWriteLock");
     if ((action == KSPActionType::Activate && !locked) || (action == KSPActionType::Toggle && !Get<bool>("isOn") && !locked)) {
@@ -365,7 +365,7 @@ void ModuleLight::ToggleLightAction(KSPActionType action) {
     }
 }
 
-// ModuleLight.cs:297
+// ModuleLight.cs:276
 void ModuleLight::ToggleLights() {
     if (Get<bool>("isOn")) LightsOff();
     else LightsOn();
@@ -387,22 +387,22 @@ void Counterparts(PartPrefab* own, F&& f) {
 }
 }  // namespace
 
-// ModuleLight.cs:310
+// ModuleLight.cs:289
 void ModuleLight::LightsOff() {
     SetLightState(false);
     Counterparts(part, [this](ModuleLight& m) { m.SetLightState(false, tempOnLightColor, true); });
 }
 
-// ModuleLight.cs:324
+// ModuleLight.cs:303
 void ModuleLight::LightsOn() {
     SetLightState(true);
     Counterparts(part, [this](ModuleLight& m) { m.SetLightState(true, tempOnLightColor, true); });
 }
 
-// ModuleLight.cs:364
+// ModuleLight.cs:337
 void ModuleLight::SetLightState(bool state, bool isCounterPart) { SetLightState(state, Color{}, isCounterPart); }
 
-// ModuleLight.cs:369
+// ModuleLight.cs:337
 void ModuleLight::SetLightState(bool state, const Color& originalLightColor, bool isCounterPart) {
     if (isCounterPart) {
         const Color color{Get<float>("lightR"), Get<float>("lightG"), Get<float>("lightB")};
@@ -440,7 +440,7 @@ void ModuleLight::SetLightState(bool state, const Color& originalLightColor, boo
     Events()["LightsOff"]->active = state;
 }
 
-// ModuleLight.cs:444
+// ModuleLight.cs:406
 void ModuleLight::UpdateLightColors() {
     if (!SameColor(lightColor, Color::black()))
         for (int n : lights)
@@ -448,7 +448,7 @@ void ModuleLight::UpdateLightColors() {
     Set<bool>("useAutoDim", true);
 }
 
-// ModuleLight.cs:456
+// ModuleLight.cs:419
 void ModuleLight::ModifyLightVector() {
     PartModel* model = Model();
     if (model == nullptr) return;
@@ -461,32 +461,32 @@ void ModuleLight::ModifyLightVector() {
     if (movementTransformPitch >= 0) model->Rig().SetLocalRotation(movementTransformPitch, UnityNative::Euler(GetAngleVector(pitchAxis, pitch)));
 }
 
-// ModuleLight.cs:502
+// ModuleLight.cs:461
 void ModuleLight::ModifyCurrentBlinkTime() {
     const float rate = Get<float>("blinkRate");
     currentBlinkTime = f32store(fx(currentBlinkTime) + (fx(rate) - fx(lastBlinkRate)));
     lastBlinkRate = rate;
 }
 
-// ModuleLight.cs:515
+// ModuleLight.cs:468
 void ModuleLight::ToggleBlink() {
     if (!Get<bool>("isBlinking")) BlinkLightOn();
     else BlinkLightOff();
 }
 
-// ModuleLight.cs:528
+// ModuleLight.cs:481
 void ModuleLight::BlinkLightOn() {
     SetBlinkState(true);
     Counterparts(part, [](ModuleLight& m) { m.SetBlinkState(true); });
 }
 
-// ModuleLight.cs:542
+// ModuleLight.cs:495
 void ModuleLight::BlinkLightOff() {
     SetBlinkState(false);
     Counterparts(part, [](ModuleLight& m) { m.SetBlinkState(false); });
 }
 
-// ModuleLight.cs:555
+// ModuleLight.cs:508
 void ModuleLight::SetBlinkState(bool state) {
     if (!Get<bool>("canBlink")) {
         Events()["BlinkLightOn"]->active = false;
@@ -508,7 +508,7 @@ void ModuleLight::SetBlinkState(bool state) {
     }
 }
 
-// ModuleLight.cs:587
+// ModuleLight.cs:535
 void ModuleLight::Blink(bool state) {
     const bool castLight = Get<bool>("castLight");
     if (!Get<bool>("useAnimationDim")) {
@@ -532,7 +532,7 @@ void ModuleLight::Blink(bool state) {
     blinkState = !state;
 }
 
-// ModuleLight.cs:647
+// ModuleLight.cs:588
 void ModuleLight::ProcessLightEditorScene(bool state) {
     if (!Get<bool>("useAutoDim")) return;
     targetLight = state ? 1.0f : 0.0f;
@@ -542,7 +542,7 @@ void ModuleLight::ProcessLightEditorScene(bool state) {
         if (LampState* l = Lamp(n)) l->intensity = 1.0f, l->enabled = state && Get<bool>("castLight");
 }
 
-// ModuleLight.cs:843 / :849 / :855 / :861
+// ModuleLight.cs:856 / :849 / :855 / :861
 void ModuleLight::SetLimits(const char* valueFieldName, float minValue, float maxValue) {
     BaseField* f = Fields()[valueFieldName];
     if (auto* axis = dynamic_cast<BaseAxisField*>(f)) {
@@ -571,7 +571,7 @@ void ModuleLight::SetBlinkRateLimits() {
     Set<float>("blinkRate", Mathf::Clamp(Get<float>("blinkRate"), lo, hi));
 }
 
-// ModuleLight.cs:873
+// ModuleLight.cs:876
 void ModuleLight::LightVarsModified() {
     lightColor.r = Get<float>("lightR");
     lightColor.g = Get<float>("lightG");
@@ -588,7 +588,7 @@ void ModuleLight::LightVarsModified() {
     }
 }
 
-// ModuleLight.cs:980
+// ModuleLight.cs:981
 void ModuleLight::SetFlareColor(const Color& c) { MaterialColorOf(flareRenderer, kTint, c); }
 
 // ModuleLight.cs:989
@@ -666,7 +666,7 @@ void ModuleLight::FixedUpdate() {
                                       lightColor);
 }
 
-// ModuleLight.cs:1133
+// ModuleLight.cs:1126
 void ModuleLight::SetScalar(float t) {
     if (t > 0.5f) {
         if (!Get<bool>("isOn")) LightsOn();
@@ -675,7 +675,7 @@ void ModuleLight::SetScalar(float t) {
     }
 }
 
-// ModuleLight.cs:1151
+// ModuleLight.cs:1145
 void ModuleLight::SetUIWrite(bool state) {
     Set<bool>("uiWriteLock", !state);
     const bool isOn = Get<bool>("isOn");
@@ -683,16 +683,16 @@ void ModuleLight::SetUIWrite(bool state) {
     Events()["LightsOff"]->active = state && isOn;
 }
 
-// ModuleLight.cs:1180
+// ModuleLight.cs:1181
 float ModuleLight::ApplyIntensityAdjustments(float intensity) const {
     for (const auto& adjust : intensityAdjusters) intensity = adjust(intensity);
     return intensity;
 }
 
-// ModuleLight.cs:1189
+// ModuleLight.cs:1190
 Color ModuleLight::GetCurrentColor() const { return Color{Get<float>("lightR"), Get<float>("lightG"), Get<float>("lightB")}; }
 
-// ModuleLight.cs:1204
+// ModuleLight.cs:1205
 void ModuleLight::OnColorChanged(const Color& color) {
     if (!SameColor(color, Color::black())) {
         Set<float>("lightR", color.r);
@@ -716,7 +716,7 @@ void ModuleLight::OnColorChanged(const Color& color) {
 
 // ---- ModuleColorChanger ------------------------------------------------------------------------------------------------------------------------------
 
-// ModuleColorChanger.cs:145
+// ModuleColorChanger.cs:150
 void ModuleColorChanger::OnAwake() {
     PartModule::OnAwake();
     Actions().Bind("ToggleAction", [this](KSPActionParam& p) { ToggleAction(p); });
@@ -730,7 +730,7 @@ void ModuleColorChanger::OnAwake() {
         if (IsNull(curve)) Set<FloatCurve>(curve, FloatCurve{});
 }
 
-// ModuleColorChanger.cs:185
+// ModuleColorChanger.cs:181
 void ModuleColorChanger::OnLoad(const ConfigNode& node) {
     for (const std::string& v : node.GetValues("includedRenderer")) includedRenderers.push_back(v);
     for (const std::string& v : node.GetValues("excludedRenderer")) excludedRenderers.push_back(v);
@@ -748,7 +748,7 @@ void ModuleColorChanger::CopySerializedFrom(const PartModule& from) {
     }
 }
 
-// ModuleColorChanger.cs:277
+// ModuleColorChanger.cs:257
 void ModuleColorChanger::OnStart(StartState) {
     BaseEvent* e = Events()["ToggleEvent"];
     BaseAction* a = Actions()["ToggleAction"];
@@ -762,7 +762,7 @@ void ModuleColorChanger::OnStart(StartState) {
     a->active = Get<bool>("toggleAction");
 }
 
-// ModuleColorChanger.cs:289
+// ModuleColorChanger.cs:270
 void ModuleColorChanger::Start() {
     isValid = !(IsNull("shaderProperty") || Get<std::string>("shaderProperty").empty());
     currentRateState = Get<bool>("animState") ? 1.0f : 0.0f;
@@ -782,7 +782,7 @@ void ModuleColorChanger::Start() {
     SetEventName();
 }
 
-// ModuleColorChanger.cs:202
+// ModuleColorChanger.cs:198
 void ModuleColorChanger::EditRenderers(PartModel& model) {
     const auto drop = [&](const std::vector<std::string>& names, bool whenListed) {
         for (size_t count = renderers.size(); count-- > 0;) {
@@ -794,7 +794,7 @@ void ModuleColorChanger::EditRenderers(PartModel& model) {
     if (!includedRenderers.empty()) drop(includedRenderers, false);
 }
 
-// ModuleColorChanger.cs:231
+// ModuleColorChanger.cs:227
 void ModuleColorChanger::ProcessMaterialsList(PartModel& model) {
     std::vector<std::string> array;
     const std::string list = Get<std::string>("materialsNames");
@@ -813,14 +813,14 @@ void ModuleColorChanger::ProcessMaterialsList(PartModel& model) {
     }
 }
 
-// ModuleColorChanger.cs:122
+// ModuleColorChanger.cs:126
 void ModuleColorChanger::ToggleEvent() {
     Set<bool>("animState", !Get<bool>("animState"));
     if (!Get<bool>("useRate")) SetState(Get<bool>("animState"));
     SetEventName();
 }
 
-// ModuleColorChanger.cs:132
+// ModuleColorChanger.cs:137
 void ModuleColorChanger::ToggleAction(KSPActionParam& param) {
     Set<bool>("animState",
               param.type != 0 && (param.type != static_cast<int>(KSPActionType::Toggle) || Get<bool>("animState")));
@@ -867,14 +867,14 @@ void ModuleColorChanger::SetState(float val) {
     UpdateColor();
 }
 
-// ModuleColorChanger.cs:366
+// ModuleColorChanger.cs:363
 void ModuleColorChanger::SetState(const Color& val) {
     if (!isValid) return;
     color = val;
     UpdateColor();
 }
 
-// ModuleColorChanger.cs:375 (part.mpb on every renderer)
+// ModuleColorChanger.cs:372 (part.mpb on every renderer)
 void ModuleColorChanger::UpdateColor() {
     Part* p = AsPart(part);
     PartModel* model = p != nullptr && LightingEnvironment::modelOf ? LightingEnvironment::modelOf(*p) : nullptr;
@@ -920,7 +920,7 @@ PartModel* ModuleStatusLight::Model() const {
     return m != nullptr && m->Valid() ? m : nullptr;
 }
 
-// ModuleStatusLight.cs:31
+// ModuleStatusLight.cs:30
 void ModuleStatusLight::OnStart(StartState) {
     PartModel* model = Model();
     Part* p = AsPart(part);
