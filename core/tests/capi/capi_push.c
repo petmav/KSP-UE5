@@ -18,6 +18,7 @@
 
 static void on_log(int level, const char* message, void* user) {
     (void)user;
+    if (strstr(message, "FX: Cannot find transform") != NULL) return; /* the effects have no table to stand in for the empty models of the mirror */
     if (level >= KSPCORE_LOG_ERROR || strstr(message, "[PartTransforms]") != NULL || strstr(message, "Exception") != NULL) printf("[log %d] %s\n", level, message);
 }
 
@@ -52,7 +53,7 @@ static void launch(const char* craft) {
 static void ready(const char* part) {
     int i;
     for (i = 0; i < 600 && !push_arm(part); ++i) frames(1);
-    CHECK(push_arm(part));
+    CHECK(i < 600);
     frames(SETTLE);
 }
 

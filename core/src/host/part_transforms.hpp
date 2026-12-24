@@ -47,6 +47,8 @@ public:
 
     // Part.FindModelTransforms(name) with each transform's chain from "model" down, at the prefab's pose
     std::vector<physics::ModelTransformChain> Chains(const Part& part, const std::string& name) const;
+    // a chain's last transform in part space
+    static PartTransform Place(const physics::ModelTransformChain& chain);
     // the thrust transforms in part space at the prefab's pose
     const std::vector<PartTransform>& Thrust(const Part& part, const std::string& name);
     // the chains from the tables alone, whether there is a model or not (tests compare them with the model's)

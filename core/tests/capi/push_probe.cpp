@@ -10,6 +10,7 @@
 #include "ksp/parts/available_part.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/physics/flight_integrator.hpp"
+#include "ksp/vessel/flight_scene.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace {
@@ -69,10 +70,12 @@ int push_arm(const char* part_name) {
     if (fi == nullptr || v == nullptr || fi->vessel != v || v->packed || !FlightGlobals::ready) return 0;
     pusher = part_name;
     note.clear();
-    // FlightIntegrator.cs:544 FixedUpdate asks for the sun's flux after the modules' FixedUpdate and before Integrate (:669)
-    fi->sunBodyFlux = [](const FlightIntegrator& f) {
-        if (f.vessel != nullptr && !f.vessel->packed) Note(*f.vessel);
-        return f.DefaultSunBodyFlux();
+    // after the modules' FixedUpdate and before FlightIntegrator.FixedUpdate, which hands the forces to the bodies and empties the lists (FlightIntegrator.cs:715);
+    // the scene puts the hook back when it ends
+    FlightScene::hooks.beforeFlightIntegrator = [modules = FlightScene::hooks.beforeFlightIntegrator] {
+        if (modules) modules();
+        const Vessel* active = FlightGlobals::ActiveVessel;
+        if (active != nullptr && !active->packed) Note(*active);
     };
     return 1;
 }

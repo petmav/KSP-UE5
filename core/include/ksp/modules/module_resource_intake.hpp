@@ -61,6 +61,7 @@ public:
     void OnAwake() override;                       // :75
     void OnStart(StartState state) override;       // :85
     void OnLoad(const ConfigNode& node) override;  // :134
+    void CopySerializedFrom(const PartModule& from) override;  // Unity Instantiate: the public members set by OnLoad
     void ToggleAction(KSPActionParam& param);      // :161 [KSPAction]
     void ToggleAction(KSPActionType action);       // :173
     void Deactivate();                             // :186 [KSPEvent]

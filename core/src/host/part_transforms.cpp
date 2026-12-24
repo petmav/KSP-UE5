@@ -150,18 +150,22 @@ std::vector<ModelTransformChain> PartTransforms::Chains(const Part& part, const 
     return out;
 }
 
+// The position with the native code's rounding (one float32 per operation), as PartSpace and tools/wp17/mu_transforms.py have it; ChainPartSpacePosition composes the
+// same steps with Mono's rounding and differs in the last bit for some parts. The rotation from the leaf up, as Transform.rotation does.
+PartTransform PartTransforms::Place(const ModelTransformChain& chain) {
+    PartTransform l;
+    l.position = ListedPose(chain).position;
+    l.rotation = physics::ChainPartSpaceRotation(chain);
+    return l;
+}
+
 const std::vector<PartTransform>& PartTransforms::Thrust(const Part& part, const std::string& name) {
     static const std::vector<PartTransform> none;
     if (part.partInfo == nullptr) return none;
     const Key key(part.partInfo, name);
     if (const auto it = thrust_.find(key); it != thrust_.end()) return it->second;
     std::vector<PartTransform> out;
-    for (const ModelTransformChain& c : Chains(part, name)) {
-        PartTransform l;
-        l.position = physics::ChainPartSpacePosition(c);
-        l.rotation = physics::ChainPartSpaceRotation(c);
-        out.push_back(l);
-    }
+    for (const ModelTransformChain& c : Chains(part, name)) out.push_back(Place(c));
     if (out.empty()) Without(part, "engine", name);
     return thrust_.emplace(key, std::move(out)).first->second;
 }

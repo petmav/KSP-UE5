@@ -163,7 +163,8 @@ int main(int argc, char** argv) {
                     ModelTransformChain c;
                     for (size_t i = 0; i < e.chainNames.size(); ++i) c.push_back({e.chainNames[i], e.chainPositions[i], e.chainRotations[i], e.chainScales[i]});
                     ++listed;
-                    if (Bits(physics::ChainPartSpacePosition(c), e.partSpacePosition) && Bits(physics::ChainPartSpaceRotation(c), e.partSpaceRotation)) continue;
+                    const PartTransform at = host::PartTransforms::Place(c);
+                    if (Bits(at.position, e.partSpacePosition) && Bits(at.rotation, e.partSpaceRotation)) continue;
                     std::printf("FAILED %s %s: C++ and Python place it differently\n", name.c_str(), Path(c).c_str());
                     ++failed;
                 }
