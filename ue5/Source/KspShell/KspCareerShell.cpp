@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "KspAudioSubsystem.h"
@@ -77,6 +78,7 @@ void FKspCareerShell::OpenLoadList()
 {
 	Screen = EKspCareerScreen::LoadGame;
 	Window = EKspCareerWindow::None;
+	Notice.Reset();
 	ReadSaves(Saves);
 	SortSaves(Saves);
 	Refresh();
@@ -128,13 +130,41 @@ void FKspCareerShell::Tick(float DeltaTime)
 	}
 	if (LeaveEditorFrames > 0 && --LeaveEditorFrames == 0)
 	{
-		Screen = EKspCareerScreen::None;
-		Refresh();
-		Host.ChangeScene([this]() { return FKspCareer::LeaveEditor(Core()); });
+		// the hidden editor shows nothing: staying in it would be a black screen without a button
+		const FString Why = Notice;
+		if (!Leave([this]() { return FKspCareer::LeaveEditor(Core()); })
+			&& !Leave([this]() { return FKspSceneFlow::LoadScene(Core(), KspScene::SpaceCenter); }))
+		{
+			Host.ShowMainMenu();
+		}
+		Notice = Why;
 		return;
 	}
-	Refresh();
+	// a button that is rebuilt between the press and the release of the mouse loses the click; the date and the times left change by themselves
+	if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetPressedMouseButtons().Contains(EKeys::LeftMouseButton))
+	{
+		Refresh();
+	}
 	AttachToViewport();   // the viewport may appear after the first panel
+}
+
+bool FKspCareerShell::Leave(TFunction<bool()> Call)
+{
+	const EKspCareerScreen WasScreen = Screen;
+	const EKspCareerWindow WasWindow = Window;
+	Screen = EKspCareerScreen::None;
+	Refresh();
+	if (Host.ChangeScene(MoveTemp(Call)))
+	{
+		return true;
+	}
+	const FString Why = FKspSim::LastError();
+	Screen = WasScreen;
+	Window = WasWindow;
+	Notice = Why;
+	bShowResult = false;
+	Refresh();
+	return false;
 }
 
 // ---- panels -------------------------------------------------------------------------------------------------------------------
@@ -173,6 +203,10 @@ bool FKspCareerShell::BuildWindow(FKspPanel& Out)
 	}
 	case EKspCareerScreen::LoadGame:
 		Out = LoadList(Saves, PrefabProblem);
+		if (!Notice.IsEmpty())
+		{
+			Out.Message = Notice;   // why the game could not be loaded
+		}
 		return true;
 	case EKspCareerScreen::Tracking:
 	{
@@ -189,6 +223,10 @@ bool FKspCareerShell::BuildWindow(FKspPanel& Out)
 			return false;
 		}
 		Out = KspCareerPanels::Tracking(Tracking);
+		if (!Notice.IsEmpty() && Tracking.ConfirmVessel == 0)
+		{
+			Out.Message = Notice;
+		}
 		return true;
 	}
 	case EKspCareerScreen::Launch:
@@ -367,12 +405,14 @@ void FKspCareerShell::Show(TSharedPtr<SKspPanel>& Widget, const FKspPanel* Panel
 	{
 		Root = SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible);
 	}
+	// the same window with other values (a click on a node, a date) keeps its place in the list
+	const float Scroll = Widget && Widget->GetPanel().Title == Panel->Title && Widget->GetPanel().Tabs == Panel->Tabs ? Widget->GetScroll() : 0.0f;
 	if (Widget)
 	{
 		Root->RemoveSlot(Widget.ToSharedRef());
 	}
 	const TWeakPtr<FKspCareerShell> Weak = AsShared();
-	Widget = SNew(SKspPanel, *Panel, *Assets).Place(Place)
+	Widget = SNew(SKspPanel, *Panel, *Assets).Place(Place).Scroll(Scroll)
 		.OnClicked_Lambda([Weak](const FString& Id)
 		{
 			if (const TSharedPtr<FKspCareerShell> Self = Weak.Pin())
@@ -384,8 +424,8 @@ void FKspCareerShell::Show(TSharedPtr<SKspPanel>& Widget, const FKspPanel* Panel
 		{
 			if (const TSharedPtr<FKspCareerShell> Self = Weak.Pin())
 			{
+				// a refusal stays until the next click: taking it away would rebuild the panel, and the field would lose the keyboard after one letter
 				Self->Name = Value;
-				Self->CreateRefusal.Reset();
 			}
 		});
 	// the bar below a window in the overlay's order, so that a tall window covers it
@@ -497,16 +537,12 @@ void FKspCareerShell::OnClicked(const FString& Id)
 	}
 	else if (Verb == TEXT("menu"))
 	{
-		Screen = EKspCareerScreen::None;
-		Refresh();
-		Host.ChangeScene([this]() { return FKspSceneFlow::ExitToMainMenu(Core()); });
+		Leave([this]() { return FKspSceneFlow::ExitToMainMenu(Core()); });
 		return;
 	}
 	else if (Verb == TEXT("leave"))
 	{
-		Screen = EKspCareerScreen::None;
-		Refresh();
-		Host.ChangeScene([this]() { return FKspSceneFlow::LoadScene(Core(), KspScene::SpaceCenter); });
+		Leave([this]() { return FKspSceneFlow::LoadScene(Core(), KspScene::SpaceCenter); });
 		return;
 	}
 	else if (Verb == TEXT("launch"))
@@ -565,24 +601,14 @@ void FKspCareerShell::OpenBuilding(int32 Building)
 		Window = EKspCareerWindow::Crafts;
 		break;
 	case EBuilding::TrackingStation:
-		Screen = EKspCareerScreen::None;
-		Refresh();
-		Host.ChangeScene([this]() { return FKspSceneFlow::LoadScene(Core(), KspScene::TrackStation); });
+		Leave([this]() { return FKspSceneFlow::LoadScene(Core(), KspScene::TrackStation); });
 		return;
 	case EBuilding::VehicleAssemblyBuilding:
 	case EBuilding::SpaceplaneHangar:
 	{
 		// the click on the building: the ship the editor left there, else an empty one (kspcore_editor.h, KSPCORE_EDITOR_START_BUILDING)
 		const int32 Facility = EBuilding(Building) == EBuilding::SpaceplaneHangar ? EditorFacilitySph : EditorFacilityVab;
-		Screen = EKspCareerScreen::None;
-		Refresh();
-		if (!Host.ChangeScene([this, Facility]() { return FKspEditor::Open(Core(), Facility, -1); }))
-		{
-			const FString Why = FKspSim::LastError();
-			EnterSpaceCenter();
-			Notice = Why;
-			Refresh();
-		}
+		Leave([this, Facility]() { return FKspEditor::Open(Core(), Facility, -1); });
 		return;
 	}
 	case EBuilding::ResearchAndDevelopment:
@@ -657,6 +683,7 @@ void FKspCareerShell::CreateGame()
 		return;
 	}
 	Screen = EKspCareerScreen::None;
+	Notice.Reset();
 	Refresh();
 	const bool bOk = Host.ChangeScene([this]()
 	{
@@ -676,6 +703,7 @@ void FKspCareerShell::CreateGame()
 void FKspCareerShell::LoadSave(const FString& Folder)
 {
 	Screen = EKspCareerScreen::None;
+	Notice.Reset();
 	Refresh();
 	const bool bOk = Host.ChangeScene([this, Folder]()
 	{
@@ -684,8 +712,11 @@ void FKspCareerShell::LoadSave(const FString& Folder)
 	});
 	if (!bOk)
 	{
+		const FString Why = FKspSim::LastError();
 		Host.HideMainMenu();
 		OpenLoadList();
+		Notice = Why;
+		Refresh();
 	}
 }
 

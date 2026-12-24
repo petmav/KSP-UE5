@@ -66,6 +66,8 @@ class KSPUI_API SKspPanel : public SCompoundWidget
 public:
 	SLATE_BEGIN_ARGS(SKspPanel) : _Place(EKspPanelPlace::Window) {}
 		SLATE_ARGUMENT(EKspPanelPlace, Place)
+		/** Where the list starts (GetScroll of the panel this one replaces). */
+		SLATE_ARGUMENT_DEFAULT(float, Scroll) = 0.0f;
 		SLATE_EVENT(FKspPanelClicked, OnClicked)
 		SLATE_EVENT(FKspPanelText, OnText)
 	SLATE_END_ARGS()
@@ -77,6 +79,8 @@ public:
 	bool Press(const FString& Id);
 	/** The pointer is over the drawn box (not the screen around it). */
 	bool IsPointerOver() const;
+	/** How far the list is scrolled down. */
+	float GetScroll() const;
 
 private:
 	TSharedRef<SWidget> MakeButton(const FKspPanelButton& Button, const FKspHudAssets& Assets);
@@ -85,5 +89,6 @@ private:
 	FKspPanelClicked OnClicked;
 	FKspPanelText OnText;
 	TSharedPtr<SWidget> Box;
+	TSharedPtr<class SScrollBox> List;
 	TMap<FString, TSharedPtr<SButton>> Widgets;
 };

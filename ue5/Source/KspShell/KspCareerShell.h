@@ -122,6 +122,8 @@ private:
 	void AttachToViewport();
 	void DetachFromViewport();
 	void OpenBuilding(int32 Building);
+	/** Leaves the screen for a scene Call asks core for; false when core refuses: the screen comes back with the reason. */
+	bool Leave(TFunction<bool()> Call);
 	void Launch(const FString& CraftPath);
 	void AnswerLaunch(bool bProceed);
 	void AfterLaunch(EKspLaunchResult Result);

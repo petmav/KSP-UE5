@@ -88,7 +88,8 @@ void SKspPanel::Construct(const FArguments& InArgs, const FKspPanel& InPanel, co
 		return;
 	}
 
-	const TSharedRef<SScrollBox> List = SNew(SScrollBox);
+	SAssignNew(List, SScrollBox);
+	List->SetScrollOffset(InArgs._Scroll);
 	for (const FKspPanelRow& Row : Panel.Rows)
 	{
 		const TSharedRef<SHorizontalBox> Buttons = SNew(SHorizontalBox);
@@ -146,7 +147,7 @@ void SKspPanel::Construct(const FArguments& InArgs, const FKspPanel& InPanel, co
 				+ SVerticalBox::Slot().AutoHeight().Padding(4.0f)[Text(Panel.Message, 11.0f, false, FLinearColor::White, WindowWidth - 16.0f)]
 				+ SVerticalBox::Slot().AutoHeight()[Entry]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)[Tabs]
-				+ SVerticalBox::Slot().FillHeight(1.0f)[List]
+				+ SVerticalBox::Slot().FillHeight(1.0f)[List.ToSharedRef()]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Footer]
 			]
 		]
@@ -171,4 +172,9 @@ bool SKspPanel::Press(const FString& Id)
 bool SKspPanel::IsPointerOver() const
 {
 	return Box && Box->IsHovered();
+}
+
+float SKspPanel::GetScroll() const
+{
+	return List ? List->GetScrollOffset() : 0.0f;
 }
