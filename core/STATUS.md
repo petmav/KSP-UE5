@@ -9856,7 +9856,7 @@ As in KSP, a changed field is no undo step.
 - The answer to a pre-flight check takes effect in the next frame. Reason: calls of the ABI do not run game code in the middle of a frame.
 - The values of the table above, where the decompiled code has none.
 
-`kspcore_editor_open` with `KSPCORE_EDITOR_START_FILE` runs no upgrade pipeline; that is KSP's own behaviour (`EditorDriver.StartAndLoadVessel`).
+`kspcore_editor_open` with `KSPCORE_EDITOR_START_FILE` ran no upgrade pipeline until WP-FIX-22 (see the end of this file): every caller of `EditorDriver.StartAndLoadVessel` in KSP has piped the craft first.
 
 ### Not done
 

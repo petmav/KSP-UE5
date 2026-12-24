@@ -81,7 +81,7 @@ void ShipTemplate::LoadShip(const ConfigNode::NodePtr& rootPtr) {
             const std::string value = PartNameOf(*partValue);
             const AvailablePart* partInfoByName = SaveEnvironment::Current().getPartInfoByName ? SaveEnvironment::Current().getPartInfoByName(value) : nullptr;
             if (partInfoByName == nullptr) {
-                // :101 KSP writes one error per PART here; the port writes one line for the craft after the loop, naming each part once
+                // ShipTemplate.cs:120 KSP writes one error per PART here; the port writes one line for the craft after the loop, naming each part once
                 if (std::find(missingParts.begin(), missingParts.end(), value) == missingParts.end()) missingParts.push_back(value);
                 shipPartsUnlocked = false;
                 continue;
