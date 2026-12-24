@@ -11525,12 +11525,11 @@ No existing tolerance or golden was changed.
 
 The tests pass with both values (no gate holds one; the save twins compare frame by frame and find 0 differences in 17,606). The cause is the ablator of the Kerbal X's heat shield, and nothing else:
 
-- With only `ModuleAblator` held back the flight ends on `1d5bfde53474dab6` again; without the exhaust, without the alternators, or with
+- With only `ModuleAblator` held back the flight ends on `1d5bfde53474dab6` again, with the autosave on `b3eeaa4928b96a2a`; without the exhaust, without the alternators, or with
   alternators, generators, converters, experiments, radiators, core heat and conduction multipliers all held back, on `1bf3edcdaef15470`.
-- On the way up the shield's skin passes 500 K (`ablationTempThresh`) at frame 4,277. It burns in 1,724 frames, 0.0688 units = 69 g of 28 parts. The positions
+- On the way up the shield's skin passes 500 K (`ablationTempThresh`) at frame 4,277. It burns until frame 7,734, in 3,458 frames, 0.0963 units = 96 g. The positions
   first differ at frame 4,394; the pilot script cuts its engines by what it reads, so the orbit ends at Ap 89,876 / Pe 77,689 m instead of 90,028 / 77,594 m.
 - Recomputed from `HeatShield2.cfg` and `ModuleAblator.cs:166` (`0.1 * exp(-7500 / skin) * 800 * 0.02` a frame), every burning frame agrees to 2.2e-12 units.
-- The runs with modules held back were made with `capi.kerbalx_orbit` before int14 was merged; both values are the same after it. The autosave leg was not repeated that way.
 - **Not proven against a capture:** none has a heat shield (`harness/captures/README.md`: "there is no heat-shield ablation data"). Whether the new value becomes the recorded
   one is open. The captures hold no ElectricCharge over time either, so nothing of this package is compared with a running KSP.
 
