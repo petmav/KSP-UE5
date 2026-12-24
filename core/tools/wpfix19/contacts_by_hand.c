@@ -120,8 +120,10 @@ int main(int argc, char** argv) {
     device_case(argv[3], "arm out", "GrapplingDevice", "top", 0, 1, 2.0);
     device_case(argv[3], "arm in", "smallClaw", "top", 0, 0, 1.2);
     device_case(argv[3], "arm out", "smallClaw", "top", 0, 1, 1.2);
-    device_case(argv[3], "shield closed", "dockingPort1", "bottom", 1, 0, 0.6);
-    device_case(argv[3], "shield open", "dockingPort1", "bottom", 1, 1, 0.6);
+    /* the ports start more than acquireRange (0.5 m) apart: this host unpacks a launched craft at once, KSP after half a second (OrbitPhysicsManager.cs:65), and
+       two ports in reach would meet before the closed one is disabled */
+    device_case(argv[3], "shield closed", "dockingPort1", "bottom", 1, 0, 0.95);
+    device_case(argv[3], "shield open", "dockingPort1", "bottom", 1, 1, 0.95);
     if (argc > 4) printf("\n| craft | parts, vessels before | after its fairings went | speed before, after m/s |\n|---|---|---|---|\n");
     for (i = 4; i < argc; ++i) {
         uint32_t parts, vessels, button;

@@ -217,8 +217,8 @@ int main(int argc, char** argv) {
     snprintf(ports, sizeof ports, "%s/ports.craft", argv[3]);
     write_craft(claw, "GrapplingDevice", ARM_IN + 0.15, 0, 0);
     write_craft(claw_out, "GrapplingDevice", ARM_OUT + 0.15, 0, 1);
-    /* the ports start 0.65 m apart, out of each other's reach (acquireRange, 0.5 m): two ports of one craft that are in reach at the launch may meet in the first frames,
-       before the closed one is told that its shield is closed (ModuleDockingNode.cs:1053 comes before :1188); in KSP that depends on the frames as well */
+    /* the ports start 0.65 m apart, out of each other's reach (acquireRange, 0.5 m). Two ports of one craft in reach at the launch meet here in the first frame, before the closed
+       one is disabled: this host unpacks a launched craft at once, KSP after half a second (OrbitPhysicsManager.cs:65); see STATUS, WP-FIX-19 */
     write_craft(ports, "dockingPort1", SHIELD_TOP + 0.35, 1, 0);
     for (i = 0; i < 6; ++i) args[i] = i < argc ? argv[i] : NULL;
     args[3] = models;
