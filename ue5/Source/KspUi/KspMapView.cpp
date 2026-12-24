@@ -54,6 +54,27 @@ namespace
 	}
 }
 
+const TCHAR* KspMapVesselSprite(int32 VesselType)
+{
+	switch (VesselType)
+	{
+	case KspVesselType::Debris: return TEXT("OrbitIcons_Debris");                                   // 7
+	case KspVesselType::SpaceObject: return TEXT("OrbitIcons_SpaceObj");                            // 21
+	case KspVesselType::Probe: return TEXT("OrbitIcons_Probe");                                     // 18
+	case KspVesselType::Relay: return TEXT("OrbitIcons_CommunicationsRelay");                       // 24
+	case KspVesselType::Rover: return TEXT("OrbitIcons_Rover");                                     // 19
+	case KspVesselType::Lander: return TEXT("OrbitIcons_Lander");                                   // 14
+	case KspVesselType::Ship: return TEXT("OrbitIcons_Ship");                                       // 20
+	case KspVesselType::Plane: return TEXT("OrbitIcons_Aircraft");                                  // 23
+	case KspVesselType::Station: return TEXT("OrbitIcons_SpaceStation");                            // 0
+	case KspVesselType::Base: return TEXT("OrbitIcons_Base");                                       // 5
+	case KspVesselType::Eva: return TEXT("OrbitIcons_Kerbal");                                      // 13
+	case KspVesselType::Flag: return TEXT("OrbitIcons_Flag");                                       // 11
+	case KspVesselType::DeployedScienceController: return TEXT("OrbitIcons_DeployedScience");       // 28
+	default: return TEXT("OrbitIcons_Unknown");                                                     // 22
+	}
+}
+
 void SKspMapView::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAssets)
 {
 	Assets = InAssets;
@@ -159,7 +180,10 @@ void SKspMapView::BuildLines()
 	{
 		const bool bVessel = O.BodyId < 0;
 		// OrbitRenderer.GetActive: also false for a vessel whose conic patches are drawn instead
-		if (!O.bLineActive || O.LineOpacity <= 0.0f)
+		// except a debris vessel's under the pointer: KSP draws that one (GetActive's !isDebris || mouseOver, OrbitRenderer.cs:71-73)
+		const bool bDebrisUnderPointer = bVessel && O.VesselType == KspVesselType::Debris && O.VesselId != FocusedVessel && O.bIconVisible &&
+			Hovered == FName(*FString::Printf(TEXT("node_vessel_%d"), O.VesselId));
+		if ((!O.bLineActive && !bDebrisUnderPointer) || O.LineOpacity <= 0.0f)
 		{
 			continue;
 		}
@@ -227,8 +251,7 @@ void SKspMapView::BuildNodes()
 			continue;   // filtered out by its type
 		}
 		const bool bFocused = Frame.Data.TargetIndex == BodyCount + K;
-		// the snapshot has no vessel type: the ship icon for every vessel (MapNode.GetIconIndex, KSP/UI/Screens/Mapview/MapNode.cs:786)
-		Add(FString::Printf(TEXT("node_vessel_%d"), V.Id), V.Com / ScaleFactor, TEXT("OrbitIcons_Ship"),
+		Add(FString::Printf(TEXT("node_vessel_%d"), V.Id), V.Com / ScaleFactor, KspMapVesselSprite(V.VesselType),
 			O ? O->CaptionLine1 + TEXT("\n") + O->CaptionLine2 : FString(), bFocused ? Lime() : VesselNode, 32.0f).TargetIndex = BodyCount + K;
 		NodeList.Last().VesselId = V.Id;
 		if (O && !(V.Id == Frame.ActiveVesselId && !Frame.Data.Patches.IsEmpty()))

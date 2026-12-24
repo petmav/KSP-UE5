@@ -19,8 +19,11 @@
 #include "KspMapView.h"
 #include "KspPartAssets.h"
 #include "KspPartWindowHost.h"
+#include "KspCareerShell.h"
 #include "KspScatterView.h"
+#include "KspSceneDirector.h"
 #include "KspShell.h"
+#include "KspSceneLight.h"
 #include "KspSkyView.h"
 #include "KspSkyAssets.h"
 #include "KspSurfaceMaterials.h"
@@ -90,25 +93,7 @@ void UKspSimSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		CVarKspScatter->Set(Density, ECVF_SetByCommandline);
 	}
-	FString Craft;
-	if (!FParse::Value(FCommandLine::Get(), TEXT("KspLaunch="), Craft))
-	{
-		return;
-	}
-	FKspGameConfig Config = DefaultGameConfig();
-	FParse::Value(FCommandLine::Get(), TEXT("KspReducedModels="), Config.ReducedModelDir);
-	if (FPaths::IsRelative(Craft))
-	{
-		Craft = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT(".."), Craft));
-	}
-	FString Site = TEXT("LaunchPad");
-	FParse::Value(FCommandLine::Get(), TEXT("KspSite="), Site);
-	FString Error;
-	if (!StartSandboxFlight(Config, TEXT("slice"), Craft, Site, Error))
-	{
-		UE_LOG(LogKspShell, Error, TEXT("-KspLaunch failed: %s"), *Error);
-		return;
-	}
+	// the shot and key switches apply to every session (the editor's too, KspSceneDirector)
 	FParse::Value(FCommandLine::Get(), TEXT("KspShot="), ShotFile);
 	FString Keys;
 	if (FParse::Value(FCommandLine::Get(), TEXT("KspKeys="), Keys, false))
@@ -143,6 +128,25 @@ void UKspSimSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		{
 			ShotFrames.Add(300);
 		}
+	}
+	FString Craft;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("KspLaunch="), Craft))
+	{
+		return;
+	}
+	FKspGameConfig Config = DefaultGameConfig();
+	FParse::Value(FCommandLine::Get(), TEXT("KspReducedModels="), Config.ReducedModelDir);
+	if (FPaths::IsRelative(Craft))
+	{
+		Craft = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT(".."), Craft));
+	}
+	FString Site = TEXT("LaunchPad");
+	FParse::Value(FCommandLine::Get(), TEXT("KspSite="), Site);
+	FString Error;
+	if (!StartSandboxFlight(Config, TEXT("slice"), Craft, Site, Error))
+	{
+		UE_LOG(LogKspShell, Error, TEXT("-KspLaunch failed: %s"), *Error);
+		return;
 	}
 }
 
@@ -250,6 +254,11 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 		Sky->Clear();
 		Sky = nullptr;
 	}
+	if (SceneLight)
+	{
+		SceneLight->Clear();
+		SceneLight = nullptr;
+	}
 	if (Effects)
 	{
 		Effects->Reset();   // plumes and sounds of the old scene
@@ -329,6 +338,11 @@ void UKspSimSubsystem::StopSim()
 		Sky->Clear();
 		Sky = nullptr;
 	}
+	if (SceneLight)
+	{
+		SceneLight->Clear();
+		SceneLight = nullptr;
+	}
 	if (Effects)
 	{
 		UE_LOG(LogKspShell, Log, TEXT("effects: %d missing asset(s), %d one-shot(s)"), Effects->GetMissingCount(), Effects->GetOneShotCount());
@@ -360,10 +374,21 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 			bFocus = FSlateApplication::Get().IsActive();
 		}
 	}
+	if (PointerOverride.IsSet())
+	{
+		Mouse = PointerOverride.GetValue();
+		bFocus = true;
+	}
 	// the pointer is over shell UI: core locks the ship controls while it is (the HUD, and the map's maneuver gizmo and menu). A scripted session
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
 	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()) ||
-		(PartWindow && PartWindow->IsPointerOver()));
+		(PartWindow && PartWindow->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
+	if (ScriptedKeys.IsEmpty() && !SceneView)
+	{
+		// a flight has no scene view, but the director's full-screen pause menu and the career shell's science dialog lie over it
+		const UKspSceneDirector* Director = GetWorld()->GetSubsystem<UKspSceneDirector>();
+		bUiHover |= Director && (Director->GetMenu().IsValid() || (Director->GetCareer() && Director->GetCareer()->IsPointerOverUi()));
+	}
 	if (bHadFocus && !bFocus)
 	{
 		InputDevice->ReleaseAll();   // no key-up reaches a window without focus
@@ -408,8 +433,15 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	if (InputSource ? InputSource(Input) : DefaultInput(Input))
 	{
 		Sim->SetInput(Input);
-		CycleMapFocus(Input);
-		PartWindow->HandleInput(Input, *Sim);
+		if (SceneView)
+		{
+			SceneView->BeforeFrame(Input, DtReal);
+		}
+		else
+		{
+			CycleMapFocus(Input);
+			PartWindow->HandleInput(Input, *Sim);
+		}
 	}
 	if (!Sim->Frame(DtReal))
 	{
@@ -544,9 +576,35 @@ void UKspSimSubsystem::ApplyScatter()
 	}
 }
 
+bool UKspSimSubsystem::IsPresenting() const
+{
+	return PresentOverride.Get(FApp::CanEverRender());
+}
+
+UKspPartAssets& UKspSimSubsystem::EnsurePartAssets()
+{
+	if (!PartAssets)
+	{
+		PartAssets = NewObject<UKspPartAssets>(this);
+	}
+	return *PartAssets;
+}
+
+void UKspSimSubsystem::PlaceEditorParts()
+{
+	Anchor.Reset();   // Unity world positions of the building: the origin is the floor
+	UpdatePartActors();
+	DrawColliderProxies();
+}
+
 void UKspSimSubsystem::Place()
 {
-	const bool bPresent = PresentOverride.Get(FApp::CanEverRender());
+	if (SceneView)
+	{
+		SceneView->Place();
+		return;
+	}
+	const bool bPresent = IsPresenting();
 	if (bPresent)
 	{
 		// the terrain stream is delivered once: taken every frame, whether or not there is a vessel to look at
@@ -827,7 +885,9 @@ void UKspSimSubsystem::UpdateHud()
 		FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
 		FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
 		const TSharedRef<FKspHudAssets> Assets = MakeShared<FKspHudAssets>(Art);
-		Hud = SNew(SKspHud, Assets).OnCommand(FKspHudCommand::CreateUObject(this, &UKspSimSubsystem::SubmitHudCommand));
+		HudAssets = Assets;
+		Hud = SNew(SKspHud, Assets).OnCommand(FKspHudCommand::CreateUObject(this, &UKspSimSubsystem::SubmitHudCommand))
+			.OnMissionDialog(FSimpleDelegate::CreateWeakLambda(this, [this]() { bCloseMissionDialog = true; }));
 	}
 	APlayerController* Controller = GetWorld()->GetFirstPlayerController();
 	if (!bHudInViewport && Controller && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport)
@@ -839,6 +899,12 @@ void UKspSimSubsystem::UpdateHud()
 		Mode.SetHideCursorDuringCapture(false);
 		Controller->SetInputMode(Mode);
 		bHudInViewport = true;
+	}
+	// not from inside the button's own handler: the press is applied here
+	if (bCloseMissionDialog)
+	{
+		bCloseMissionDialog = false;
+		Sim->CloseMissionDialog();
 	}
 	FKspHudData Data;
 	Sim->ReadHud(Data);
@@ -1051,10 +1117,25 @@ void UKspSimSubsystem::UpdateEffects()
 	Frame.Origin = Anchor.Origin;
 	Frame.VesselCom = Active ? Active->Com : FVector::ZeroVector;
 	Frame.FrameChangeSerial = Sim->FrameState().FrameChangeSerial;
+	Frame.SunFactor = Sky ? Sky->SunFactor() : 1.0f;
+	Frame.bGameLight = SceneLight && SceneLight->Last().IsSet();
 	if (View.bValid)
 	{
 		Frame.Camera = FTransform(View.Rotation, Anchor.ToWorld(View.Position));
 		Frame.VerticalFovDegrees = View.VerticalFov;
+	}
+	// the game's sea writes depth (Ocean Surface Quad: Queue AlphaTest, ZWrite On), so it hides the particles below it; ours is translucent
+	const FKspOceanState& Sea = Sim->Ocean();
+	if (Sea.bPresent && bOceanHasMaterial && Sea.PlanetOpacity < 1.0f)
+	{
+		for (const FKspBodyState& Body : Sim->Bodies())
+		{
+			if (Body.Id == Sea.BodyId)
+			{
+				Frame.OceanCentre = Anchor.ToWorld(Body.Position);
+				Frame.OceanRadius = Sea.Radius;
+			}
+		}
 	}
 	auto FindNode = [this](uint32 PartId, int32 Node, FTransform& OutWorld, bool& bOutShown)
 	{
@@ -1088,6 +1169,13 @@ void UKspSimSubsystem::UpdateSky()
 	Frame.CameraPosition = Frame.bMap ? View.MapPosition : (View.bValid ? Anchor.ToWorld(View.Position) : FVector::ZeroVector);
 	Frame.VerticalFov = Frame.bMap ? double(AKspCamera::MapVerticalFov) : double(View.VerticalFov);
 	const FKspBodyState* Dominant = Frame.Bodies.FindByPredicate([](const FKspBodyState& B) { return (B.Flags & KspBodyFlag::Dominant) != 0; });
+	if (!SceneLight)
+	{
+		SceneLight = NewObject<UKspSceneLight>(this);
+		SceneLight->Init(GetWorld(), FKspGame::GetConfig().ExtractionRoot);
+	}
+	const FVector Up = Dominant ? (Frame.CameraPosition - Anchor.ToWorld(Dominant->Position)).GetSafeNormal() : FVector::UpVector;
+	Frame.Light = SceneLight->Update(*Sim, Frame.bMap ? FVector::UpVector : Up);
 	Sky->SetSurfaceHaze(bGroundHasTextures && Dominant && Dominant->Id == GroundMaterialBody);
 	Sky->Update(Frame);
 }
