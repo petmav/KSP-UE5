@@ -12457,6 +12457,26 @@ By hand, with the models of the unmodded install (`tools/wpfix19/contacts_by_han
 The six stock crafts with a fairing (FAR SkyEye and Stratolauncher on the runway; Ariane 5, ComSat Lx, GDLV3 and Z-MAP Satellite Launch Kit on the pad) keep all their parts in
 one vessel for 5 s and after the deploy, the same with the walls switched off. (FAR SkyEye put on the launch pad breaks up, with and without the walls: WP-FIX-18 says why.)
 
+**A state hash moves: part variants.** The only cause is the rule of the variants: with it alone taken back (`variant->infoGameObjects` in `host/model_rules.cpp`), every value of
+`main` returns, frame count included (measured on 67cfcbd1 plus the include of the next commit, `main` 3a16d647; #150 left `main`'s values as they were).
+
+| flight | `main` | this branch (088f0640) |
+|---|---|---|
+| `capi.kerbalx_orbit`; orbit leg of `capi.save_twin_plain` and `_saves` | `1bf3edcdaef15470`, 15,206 frames, orbit 89,876 by 77,689 m | **`8d39c920fe2b9008`**, 15,203 frames, orbit 89,989 by 77,635 m |
+| the same flight with the autosave on (`capi.save_twin_autosave`) | `88070a57bd988b81` | **`69b1c80b01ab389b`** |
+| the rover on the runway (second leg of the three) | `3e679ae85414adbb` | `3e679ae85414adbb` |
+| `capi.flight_slice`, `_twin` | `2c4ae66445a41c81` | `2c4ae66445a41c81` |
+
+The Kerbal X has one part that it reaches: the Poodle of the core stage (`liquidEngine2-2.v2`), whose model has three colliders for its two bells, two of them of the bell that is not
+chosen. All three counted in its inertia tensor. In KSP only the one of the chosen bell does: the variant is applied in `ModulesOnStart` (Part.cs:1727), the Rigidbody comes after it
+(:1874) and its tensor is read last (:1890). No capture holds a tensor of this part, so this is from the code. `ctest` does not notice the move: these tests print the hash and compare
+only the legs with each other.
+
+**Gates**, own runs on 088f0640 (`main` 048b257e merged, fresh build, Windows): ctest 165 of 165, three of them skipped because they need the installed game (`capi.eva_real`,
+`capi.career_real`, `capi.commnet_real`); 1,297 unit cases with 1,791,964 assertions, also in the random orders 11 and 27; `pr_review` 0 failing checks. clang with the address and the
+undefined-behaviour sanitizers (Linux, before the merges of #145, #148 and #150): `capi.contact_cases`, `capi.fairing`, `capi.switched_colliders`, `capi.moving_colliders` without a
+report. Not run: Unreal; the cost of the moved colliders per frame was not measured.
+
 **Open**
 
 - The pieces of a panel that broke and thrown-off shrouds of an engine vanish; KSP lets them fall (`breakPanels`, ModuleDeployablePart.cs:982; `analysis/OPEN-WORK.md`, row 26).

@@ -16,3 +16,8 @@ Branch `wpfix19` on int14 (e5fb4d9e). Newest at the bottom.
 - Found, not changed: this host unpacks a launched craft at once, KSP after half a second. Two ports of one craft within 0.5 m of each other at the launch meet here, closed shield or
   not. It would move every launch and both state hashes.
 - `main` (386b590f, #141) is merged.
+- `capi.kerbalx_orbit` moves (`1bf3edcdaef15470` to `8d39c920fe2b9008`), found by reading the log, `ctest` passes either way. Only cause: the variants (the Poodle's second bell counted in
+  its tensor). With that rule alone taken back all of `main`'s hashes return. Table in STATUS.
+- The shroud of an engine that is thrown off (`isFairing = False`) does not collide while it is on. No stock part has a collider there (`tools/wpfix19/shroud_colliders.py`).
+- `main` 048b257e (#144, #145, #148, #150) is merged; the clip check of the "Toggle" button is WP-FIX-16's, the catch at the button stays, with a unit case of its own.
+- Final gate on 088f0640: ctest 165 of 165 (3 skipped, they need the game), 1,297 unit cases, random orders 11 and 27, `pr_review` 0 failing checks. Open points: `analysis/OPEN-WORK.md` rows 45 to 50.
