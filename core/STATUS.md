@@ -12416,6 +12416,13 @@ unchanged. One gate changed: `capi.inventory` (above).
 - A killed process is not a power cut: the operating system keeps what was written. That the flush and the rename reach the disk in this order is the documented behaviour of
   NTFS and of `fsync`, and was not tested by cutting the power.
 
+### Gate (this branch on main `048b257e`, without #152)
+
+- Fresh `core/build` on Windows: 0 build errors. ctest 163 tests: 162 passed or skipped (3 skipped, they need the game folder), and `tools.wpfix20_unset_hooks` failed on the new
+  test seam `SafeWriteFault`; it is now listed in `unset_hooks_allowed.txt` as `test`, and the check was run again by itself. Unit tests in random order 11 and 27: 1,293 cases,
+  1,791,657 assertions, 0 failed. `pr_review.py` 0 failing checks.
+- State hashes unchanged: `capi.flight_slice_twin` `2c4ae66445a41c81`, `capi.kerbalx_orbit` `1bf3edcdaef15470`. No tolerance and no golden was changed.
+
 ### Not done, not verified
 
 - Nothing under `ue5/` changed; the shell writes no save itself. Not run in Unreal (on hold).
