@@ -14,6 +14,7 @@
 
 #include "nlohmann/json.hpp"
 
+#include "ksp/modules/misc_modules.hpp"
 #include "ksp/database/game_data.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_model.hpp"
@@ -274,6 +275,8 @@ bool GameProcess::LoadDatabase(const ProgressFn& progress, std::string& error) {
     GameData::Options o;
     o.gameRoot = s.config.gameRoot;
     s.data->Load(o);  // GameDatabase.Load, PhysicsGlobals / Physics.cfg, resources, PhysicMaterials, PartLoader.CompileAll
+    // DatabaseGameObject.Awake: the firework launcher's effect definitions
+    if (GameDatabase::Instance() != nullptr) FireworkEnvironment::LoadFXDefinitions(GameDatabase::Instance()->GetConfigNodes("FIREWORKFX_DEFINITION"));
     report(0.9f, "PartLoader");
     for (const auto& up : s.data->parts.loadedParts) {
         const AvailablePart* p = up.get();
