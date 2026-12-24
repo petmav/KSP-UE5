@@ -1,7 +1,5 @@
 // WP-00: TimingManager.cs, Timing0..5 / TimingPre / TimingFI.cs and the PlayerLoop (see ksp/core/timing_manager.hpp).
 #include "ksp/core/timing_manager.hpp"
-#include <cstdio>   // TEMP
-#include <cstdlib>  // TEMP
 
 #include <algorithm>
 #include <exception>
@@ -302,7 +300,6 @@ int PlayerLoop::Frame(float deltaTime) {
             n++;
         }
     }
-    if (std::getenv("LOOP_DUMP") && (n != 1 || fixedTime_ + step != cur)) std::fprintf(stderr, "LOOP frame %d n %d cur %a ft %a step %a dt %a\n", Time::frameCount, n, cur, fixedTime_, step, static_cast<double>(deltaTime));  // TEMP
     Frame(deltaTime, n);
     return n;
 }

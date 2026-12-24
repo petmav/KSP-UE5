@@ -838,6 +838,7 @@ GameHost::Impl::~Impl() {
     KerbalInventory::ClearAll();
     KerbalInventory::Uninstall();
     loop.reset();
+    ResearchAndDevelopment::ForgetMiniBiomes();  // WP-FIX-20: they point into the bodies
     sys.reset();
     Planetarium::Zup = Planetarium::AwakeZup(0.0);
     InputEnvironment::device = nullptr;
