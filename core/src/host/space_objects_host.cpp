@@ -1,5 +1,6 @@
 // WP-38e: see space_objects_host.hpp. C# paths are relative to decompiled/KSP-Decompiled/Assembly-CSharp/.
 #include "space_objects_host.hpp"
+#include "ksp/host/unique_ids_host.hpp"
 #include "ksp/modules/space_object_prefabs.hpp"
 
 #include <algorithm>
@@ -57,6 +58,7 @@ void SpaceObjectsHost::Prepare() {
     SetSpaceObjectPrefabRoot(GameProcess::Config().extractionRoot);
     SpaceObjectsEnvironment::Reset();
     SpaceObjectsEnvironment::addVessel = AddVessel;
+    SpaceObjectsEnvironment::newGuid = NewEnvironmentGuid;
     SpaceObjectsEnvironment::recordAddedNodes = false;  // a test aid: without a bound over a long game
     SpaceObjectsEnvironment::gameDatabaseConfigNodes = [](const std::string& type) { return ProcessGameData().database.GetConfigNodes(type); };
     // CometManager.cs:296, :313 (a component of the game scenes): its definitions, and the registry of the comet vessels, which must hear
@@ -77,7 +79,8 @@ void SpaceObjectsHost::Start() {
     GE::onKnowledgeChanged.Add(this, &SpaceObjectsHost::OnKnowledgeChanged);
 }
 
-// CometVessel.cs:126 Start, for every comet or asteroid vessel once (a vessel without a comet part loses the module)
+// CometVessel.cs:126
+// its Start, for every comet or asteroid vessel once (a vessel without a comet part loses the module)
 void SpaceObjectsHost::StartComets() {
     for (Vessel* v : std::vector<Vessel*>(FlightGlobals::Vessels)) {
         if (v == nullptr || v->vesselType != VesselType::SpaceObject || v->comet == nullptr) continue;
@@ -86,6 +89,7 @@ void SpaceObjectsHost::StartComets() {
 }
 
 // CometVessel.cs:294
+// OnKnowledgeChange
 void SpaceObjectsHost::OnKnowledgeChanged(events::GameEvents::HostedFromToAction<IDiscoverable*, DiscoveryLevels> kChg) {
     Vessel* v = dynamic_cast<Vessel*>(kChg.host);
     if (v == nullptr || v->comet == nullptr) return;

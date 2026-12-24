@@ -59,7 +59,8 @@ ConfigNode::NodePtr SpaceObjectNodes::CreateVesselNode(const std::string& vessel
     orbit.referenceBody->GetLatLonAlt(positionAtUT, lat, lon, alt);
     const uint32_t uniquepersistentId = SaveEnvironment::Current().persistentIds.GetUniquepersistentId();
     auto configNode = ConfigNode::Create();
-    configNode->AddValue("pid", Contracts::ContractsEnvironment::Current().NewGuid().ToString('N'));
+    const Guid pid = SpaceObjectsEnvironment::newGuid ? SpaceObjectsEnvironment::newGuid() : Contracts::ContractsEnvironment::Current().NewGuid();
+    configNode->AddValue("pid", pid.ToString('N'));
     configNode->AddValue("name", vesselName);
     configNode->AddValue("type", dotnet::EnumToString(vesselType));
     configNode->AddValue("persistentId", uniquepersistentId);
@@ -115,6 +116,7 @@ void SpaceObjectsEnvironment::Reset() {
     spawned.clear();
     addedNodes.clear();
     recordAddedNodes = true;
+    newGuid = nullptr;
     bodyReached = nullptr;
     discoveryUnlocked = nullptr;
     persistentVesselIdKnown = nullptr;

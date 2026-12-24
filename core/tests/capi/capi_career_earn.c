@@ -74,7 +74,11 @@ static career read_career(const char* file) {
     c.funds = number(scenario(root, "Funding"), "funds");
     c.science = number(scenario(root, "ResearchAndDevelopment"), "sci");
     c.reputation = number(scenario(root, "Reputation"), "rep");
-    for (c.vessels = 0; kspcore_confignode_get_node(state, "VESSEL", c.vessels) != NULL; ++c.vessels) {
+    { /* the craft: without the asteroids and comets (ScenarioDiscoverableObjects.cs:183) */
+        const kspcore_confignode* v;
+        int i;
+        for (i = 0, c.vessels = 0; (v = kspcore_confignode_get_node(state, "VESSEL", i)) != NULL; ++i)
+            if (strcmp(text_of(v, "type"), "SpaceObject") != 0) ++c.vessels;
     }
     kspcore_confignode_release(root);
     return c;

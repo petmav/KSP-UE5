@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "kspcore/kspcore_frame.h"
+#include "capi_craft.h"
 #include "kspcore/kspcore_game.h"
 #include "kspcore/kspcore_view.h"
 
@@ -530,7 +531,7 @@ int main(int argc, char** argv) {
     /* ---- the control flight: the undivided craft ---- */
     resume("orbit");
     frames(150);
-    CHECK(kspcore_snapshot(sim)->vessel_count == 1);
+    CHECK(craft_in(kspcore_snapshot(sim)) == 1);
     CHECK(kspcore_snapshot(sim)->frame.frame_kind == KSPCORE_FRAME_INERTIAL);
     pod = active_id();
     CHECK(vessel(pod)->situation == 32); /* Vessel.Situations.ORBITING */
@@ -565,10 +566,10 @@ int main(int argc, char** argv) {
     n_seen = 0;
     command(KSPCORE_CMD_PART_EVENT, (int)decoupler, 0, 0.0, "Decouple");
     frames(2);
-    CHECK(kspcore_snapshot(sim)->vessel_count == 2);
+    CHECK(craft_in(kspcore_snapshot(sim)) == 2);
     CHECK(count_events(KSPCORE_EVENT_VESSEL_CREATED) == 1);
     CHECK(count_events(KSPCORE_EVENT_STRUCTURE_CHANGED) == 1);
-    stage = kspcore_snapshot(sim)->vessels[0].id == pod ? kspcore_snapshot(sim)->vessels[1].id : kspcore_snapshot(sim)->vessels[0].id;
+    stage = craft_at(kspcore_snapshot(sim), 0)->id == pod ? craft_at(kspcore_snapshot(sim), 1)->id : craft_at(kspcore_snapshot(sim), 0)->id;
     for (i = 0; i < n_seen; ++i)
         if (seen[i].kind == KSPCORE_EVENT_STRUCTURE_CHANGED) CHECK(seen[i].id == pod);
     CHECK(active_id() == pod);

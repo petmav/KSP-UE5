@@ -10,6 +10,7 @@
 #include "capi_followups_common.h"
 
 #include "kspcore/kspcore_editor.h"
+#include "capi_craft.h"
 
 #define KEY_LCTRL 306
 #define KEY_LSHIFT 304
@@ -854,7 +855,7 @@ static void flight_mark(const char* label) {
     const kspcore_vessel_state* a = active();
     const kspcore_staging_view* g = kspcore_view_staging(sim);
     CHECK(a != NULL);
-    fprintf(out, "mark\t%s\nflight\t%s\t%u\t%d\t%d\t%u\t%.17g\t%.17g\n", label, a->name, a->part_count, a->situation, g->current_stage, snap()->vessel_count,
+    fprintf(out, "mark\t%s\nflight\t%s\t%u\t%d\t%d\t%u\t%.17g\t%.17g\n", label, a->name, a->part_count, a->situation, g->current_stage, craft_in(snap()),
             a->altitude, snap()->frame.ut);
 }
 

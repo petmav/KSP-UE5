@@ -208,7 +208,9 @@ static void make_base(const char* craft, const char* asteroid_save) {
     rock = child(flight_state(rocks), "VESSEL", 0);
     CHECK(strcmp(text_of(rock, "type"), "SpaceObject") == 0);
     rock_id = (uint32_t)strtoul(text_of(rock, "persistentId"), NULL, 10);
-    copy_node(rock, kspcore_confignode_add_node(state, "VESSEL"), 0, NULL, child(pad, "VESSELMODULES", 0));
+    /* the asteroid keeps its own VESSELMODULES, as the real save has them: CometVessel.cs:126 (a VesselModule of Activation.Always,
+     * VesselModule.cs:44) removes itself from a vessel without a comet part, so the pad vessel's list would not survive on it */
+    copy_node(rock, kspcore_confignode_add_node(state, "VESSEL"), 0, NULL, NULL);
     kspcore_confignode_release(rocks);
 
     progress(root, NULL, "FirstLaunch", "completed");
@@ -335,15 +337,23 @@ static const char* listed(void) {
     return text;
 }
 
-/* the vessels of FlightGlobals: lines "(index) name: situation" */
+/* The vessels of FlightGlobals: lines "(index) name: situation". The fleet of the save has one asteroid (the rock, checked by name below);
+ * ScenarioDiscoverableObjects adds further asteroids and comets while it runs (ScenarioDiscoverableObjects.cs:183), which are not counted:
+ * however many there are, they are one, the rock. */
 static int craft_count(void) {
     const char* p = listed();
-    int n = 0;
+    int n = 0, rock = 0;
     for (; p != NULL; p = strchr(p, '\n')) {
+        const char* name;
         if (*p == '\n') ++p;
-        if (*p == '(') ++n;
+        if (*p != '(') continue;
+        name = strchr(p, ' ');
+        if (name != NULL && (strncmp(name + 1, "Ast. ", 5) == 0 || strncmp(name + 1, "Comet ", 6) == 0 || strncmp(name + 1, "UnknownComet", 12) == 0))
+            rock = 1;
+        else
+            ++n;
     }
-    return n;
+    return n + rock;
 }
 
 static int is_listed(const char* name, const char* where) {
@@ -409,7 +419,8 @@ static void vessels(void) {
         const kspcore_confignode* was = child(flight_state(base), "VESSEL", i);
         bad += differences(was, child(flight_state(now), "VESSEL", i), text_of(was, "name"));
     }
-    CHECK(kspcore_confignode_get_node(flight_state(now), "VESSEL", COPIES + 2) == NULL);
+    for (i = COPIES + 2; kspcore_confignode_get_node(flight_state(now), "VESSEL", i) != NULL; ++i) /* only what the spawner added */
+        CHECK(strcmp(text_of(kspcore_confignode_get_node(flight_state(now), "VESSEL", i), "type"), "SpaceObject") == 0);
     CHECK(bad == 0);
     kspcore_confignode_release(now);
 

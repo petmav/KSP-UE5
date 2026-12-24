@@ -6,6 +6,7 @@
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
+#include "ksp/dotnet/math.hpp"
 #include "ksp/host/game_host.hpp"
 #include "ksp/modules/comet_vessel.hpp"
 #include "ksp/orbit/orbit.hpp"
@@ -39,7 +40,7 @@ extern "C" int kspcore_space_comets(const kspcore_sim* sim, kspcore_comet_state*
                 }
                 // CometVFXController.cs:308-316
                 const Vector3d d = v->GetWorldPos3D() - Planetarium::fetch->Sun->position;
-                const double length = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+                const double length = ksp::dotnet::Math::Sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
                 const Vector3d direction = length > 0.0 ? d / length : Vector3d(0.0, 0.0, 0.0);
                 const Vector3d up = Vector3d::Cross(direction, v->orbitDriver->orbit->GetFrameVel().xzy());
                 s.tail_direction[0] = direction.x, s.tail_direction[1] = direction.y, s.tail_direction[2] = direction.z;
