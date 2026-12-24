@@ -66,13 +66,26 @@ namespace
 			SLATE_DEFAULT_SLOT(FArguments, Content)
 		SLATE_END_ARGS()
 		TFunction<void(int32)> OnButton;
+		FKey Pressed;
 		void Construct(const FArguments& Args) { ChildSlot[Args._Content.Widget]; }
-		virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
-		virtual FReply OnMouseButtonDoubleClick(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
+		virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent& Event) override
+		{
+			Pressed = Event.GetEffectingButton();
+			return FReply::Handled();
+		}
+		virtual FReply OnMouseButtonDoubleClick(const FGeometry& Geometry, const FPointerEvent& Event) override { return OnMouseButtonDown(Geometry, Event); }
+		virtual void OnMouseLeave(const FPointerEvent& Event) override
+		{
+			SCompoundWidget::OnMouseLeave(Event);
+			Pressed = FKey();
+		}
 		virtual FReply OnMouseButtonUp(const FGeometry&, const FPointerEvent& Event) override
 		{
+			// a drag that began in the hall may end here
 			const FKey Key = Event.GetEffectingButton();
-			if (OnButton)
+			const bool bClick = Key == Pressed;
+			Pressed = FKey();
+			if (OnButton && bClick)
 			{
 				OnButton(Key == EKeys::RightMouseButton ? 1 : Key == EKeys::MiddleMouseButton ? 2 : 0);
 			}

@@ -87,7 +87,7 @@ void UKspDebugSubsystem::Tick(float DeltaTime)
 		bInViewport = true;
 		if (APlayerController* Controller = GetWorld()->GetFirstPlayerController())
 		{
-			bCursorWasShown = Controller->ShouldShowMouseCursor();
+			// it stays on after closing: every screen of the shell shows it, and it may be off here only because the camera is being turned
 			Controller->SetShowMouseCursor(true);
 		}
 		Window->FocusInput();
@@ -134,10 +134,6 @@ void UKspDebugSubsystem::Close()
 	{
 		const bool bHadFocus = Window->HasTextFocus();
 		GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
-		if (APlayerController* Controller = GetWorld()->GetFirstPlayerController())
-		{
-			Controller->SetShowMouseCursor(bCursorWasShown);
-		}
 		if (bHadFocus && FSlateApplication::IsInitialized())
 		{
 			FSlateApplication::Get().SetAllUserFocusToGameViewport();

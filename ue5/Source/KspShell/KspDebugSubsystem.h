@@ -50,6 +50,5 @@ private:
 	FKspConsoleLog Log;
 	bool bOpen = false;
 	bool bInViewport = false;
-	bool bCursorWasShown = false;
 	double SinceRefresh = 0.0;
 };

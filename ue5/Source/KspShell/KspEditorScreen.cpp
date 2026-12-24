@@ -88,13 +88,14 @@ void FKspEditorScreen::BeforeFrame(const FKspInputFrame& Input, double Dt)
 	{
 		return;
 	}
-	const bool bFocus = Ui->HasTextFocus();
+	// an open question takes the keyboard as a text field does: Delete must not remove a part behind it
+	const bool bFocus = Ui->HasTextFocus() || Shown.bOpen;
 	if (bFocus != bTextFocus)
 	{
 		bTextFocus = bFocus;
 		FKspEditor::Command(*Core, KspEditorCmd::TextFocus, bFocus ? 1 : 0);
 	}
-	if (!Shown.bOpen && !bFocus)
+	if (!bFocus)
 	{
 		Orbit.Update(Input, Dt, Input.bUiHoverLock || IsPointerOverUi());   // the lock: also over the debug window
 	}

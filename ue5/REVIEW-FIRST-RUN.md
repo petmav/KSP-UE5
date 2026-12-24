@@ -25,6 +25,10 @@ means that the code cannot do anything else, not that somebody saw it. Files wit
 | 15 | `KspEditorScreen.cpp` 73 | the editor's widgets keep pointers to the destroyed screen; Slate may still deliver a click to them in the same frame: a crash | likely | callbacks are cut and the widgets switched off first |
 | 16 | `KspSimSubsystem.cpp` 384 | the wheel zooms the flight camera through the pause menu and the science dialog | likely | both count as "pointer over a window" |
 | 17 | `KspSceneDirector.cpp` 838 | the world flashes up for one frame between two full screens | likely | the new screen is attached in the same frame |
+| 18 | `KspEditorScreen.cpp` 94 | `Delete` and the other editor keys act on the ship behind an open question ("Unsaved changes", the craft list) | certain | an open question takes the keyboard |
+| 19 | `KspSceneDirector.cpp` 467 | "Recover vessel" can be pressed while the game cannot be saved (rolling, engines on): the menu closes and nothing happens | certain | grey with "(not possible now)", as "Space Center" |
+| 20 | `KspDebugSubsystem.cpp` 88 | Alt+F12 while the camera turns: after closing the window the mouse pointer stays hidden | likely | the pointer stays on |
+| 21 | `KspUi/KspEditorUi.cpp` 72 | a drag that began in the hall and ends on the symmetry button changes the symmetry | certain | only a press on the button counts |
 
 ## Looks like a fault, is none
 
@@ -38,16 +42,11 @@ None of them stops a session. Not changed, because reading does not settle them 
 
 | Where | What may happen | How sure |
 |---|---|---|
-| `KspDebugSubsystem.cpp` 90, 139 | Alt+F12 pressed while the camera turns with the right button: after closing, the mouse pointer stays hidden until the next menu | likely |
-| `KspDebugSubsystem.cpp` 118-198 | Enter in a number field builds the page again; the field loses the keyboard, and the next letters fly the ship | likely |
-| `KspEditorScreen.cpp` | `Delete` and other keys reach core while a question of the editor is open | likely |
-| `KspUi/KspEditorUi.cpp` 72 | the symmetry button also counts a release of a press that began elsewhere | certain, small |
 | `KspEditorScreen.cpp` | a crew seat stays selected after its part was deleted; the next click on a kerbal is refused | a guess |
 | `KspEditorScreen.cpp`, `KspEditorScene.h` 65 | crew, stages and the report are read in every frame; a material instance stays for every ghost and colour ever shown. Slower and larger over a long building session | likely, small |
 | `KspAudioSubsystem.cpp` 157 | a music track is read and unpacked in the frame that starts it: a pause of some tenths of a second, and about 40 MB per track for the rest of the session | likely |
 | `KspCareerShell.cpp` 379 | the bar reads all buildings in every frame | certain, small |
 | `KspUi/KspHudMission.cpp` 100 | the dialog at the end of a mission may come again after a scene change | a guess |
-| `KspSceneDirector.cpp` 733 | "Space Center" and "Recover vessel" are commands for the next frame: if core refuses there, the menu is closed and nothing is said | likely |
 | Unreal's console | the key left of `1` resets KSP's camera and opens the console as well | certain |
 
 No fault was found in core. Its refusals come with a reason (`game_host.cpp` 3451-3552), which the points 7 to 9 now show.

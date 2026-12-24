@@ -73,7 +73,7 @@ Without graphics first:
 |---|---|---|---|---|
 | 1 | `KspUe5.Bridge+KspUe5.Sim+KspUe5.Precision+KspUe5.Spike` | 7 | seconds | yes, green |
 | 2 | `KspUe5.Slice` (alone, or the comparison program is not started) | 2 | 35 s | yes, green |
-| 3 | `KspUe5.Input` (alone, same reason) | 3 | 20 s | yes, green |
+| 3 | `KspUe5.Input` (alone, same reason) | 3 | 20 s | yes, green; new in it: the function keys, input of held screens |
 | 4 | `KspUe5.Shell+KspUe5.Camera+KspUe5.Hud` | 3 | 35 s | yes, green; the menu behind it is new |
 | 5 | `KspUe5.Debug+KspUe5.Audio` | 5 | 1 min | **never** |
 | 6 | `KspUe5.Career` | 4 | 1 min | **never** |

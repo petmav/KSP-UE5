@@ -464,7 +464,8 @@ void UKspSceneDirector::ShowPauseMenu()
 	const FKspVesselState* Active = Running.ActiveVessel();
 	if (Active && KspCareerPanels::CanRecover(Active->Flags, Running.FrameState().DominantBodyId))
 	{
-		Content.Buttons.Add({ RecoverVessel, TEXT("Recover vessel"), true, 1 });
+		// core saves the game on this way too, and refuses it as the one above
+		Content.Buttons.Add({ RecoverVessel, FString(TEXT("Recover vessel")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
 	}
 	if (Pause.bMainMenuShown)
 	{
