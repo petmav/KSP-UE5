@@ -1,4 +1,5 @@
 #include "KspCreateMaterialsCommandlet.h"
+#include "KspCreateHallMaterials.h"
 #include "KspCreateLightMaterials.h"
 #include "KspCreateSurfaceMaterials.h"
 #include "KspCreateSkyMaterials.h"
@@ -595,5 +596,6 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, false);   // trees, grass and rocks (WP-UE-11d)
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, true);
 	bOk &= KspLightMaterials::Create(Collection);   // the scene's light (WP-UE-11e)
+	bOk &= KspHallMaterials::Create(White, Black, BlackLinear);   // the editor halls (WP-UE-47)
 	return bOk ? 0 : 1;
 }

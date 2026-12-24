@@ -18,5 +18,8 @@ without a table entry, an engine without its own body, two-mode key bindings tha
 - A judge that prints only its first 40 findings hides the rest: group all of them by part and rule before deciding what is wrong.
 - `Transform.position` / `rotation` round per operation to float32 (`UnityNative`), `Vector3` code in C# does not (`MonoFloat`): last-bit differences between a table and a model came
   from mixing the two.
+- Fly the test with the OLD data too before calling it proof: ComSat Lx "with an LV-T45" lifted off before the fix as well, because it carries the hidden old part `liquidEngine2`; the
+  part that the editor offers is `liquidEngine2.v2`.
+- When a fix makes another gate red, read the C# before touching the fix: `capi.inventory` pressed A where KSP wants J, so the gate had encoded the fault.
 - Seams are not only `std::function`: a plain `static inline bool present` is missed by `tools/wpfix20/unset_hooks.py`.
 Related: [[host-seams-unset]], [[flight-fixture-lifecycle]], [[processing-modules-in-flight]].
