@@ -193,7 +193,7 @@ std::vector<ColliderProxy> MovingColliders::Now(Watch& w, PartModel& model, std:
         const Item* item = &items[i];
         if (item->node != node) {
             node = item->node;
-            there = rig.ActiveInHierarchy(node);
+            there = rig.At(node).colliders && rig.ActiveInHierarchy(node);
             for (int k = node; there && k >= 0; k = rig.At(k).parent) there = !model.Detached(k) && model.ParentPart(k) == nullptr;
             if (there && item->moves) pose = rig.PartSpace(node);
         }

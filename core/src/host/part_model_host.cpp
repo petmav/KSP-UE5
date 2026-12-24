@@ -427,6 +427,11 @@ void PartModelHost::Install() {
         const int n = h.FindHeld(name);
         if (n >= 0) h.Rig().SetActive(n, active);
     };
+    sm.removeModelTransformColliders = [this](Part& p, const std::string& name) {
+        Hosted& h = HostedOf(p);
+        const int n = h.FindHeld(name);
+        if (n >= 0) h.Rig().RemoveColliders(n);
+    };
     sm.setModelTransformParent = [this](Part& p, const std::string& name, Part& newParent) {
         Hosted& h = HostedOf(p);
         const int n = h.FindHeld(name);

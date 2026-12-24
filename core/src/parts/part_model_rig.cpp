@@ -232,6 +232,11 @@ void PartModelRig::SetActive(int node, bool active) {
     if (nodes_[static_cast<size_t>(node)].active != active) Write(node).active = active;
 }
 
+void PartModelRig::RemoveColliders(int node) {
+    if (nodes_[static_cast<size_t>(node)].colliders) Write(node).colliders = false;
+    for (const int c : nodes_[static_cast<size_t>(node)].children) RemoveColliders(c);
+}
+
 bool PartModelRig::ActiveInHierarchy(int node) const {
     for (int i = node; i >= 0; i = nodes_[static_cast<size_t>(i)].parent)
         if (!nodes_[static_cast<size_t>(i)].active) return false;
@@ -272,7 +277,7 @@ std::vector<PartColliderShape> PartModelRig::Colliders(bool activeOnly) const {
         const RigNode& n = nodes_[static_cast<size_t>(i)];
         if (activeOnly && !n.active) return;  // nor anything below it
         const std::string path = parentPath.empty() ? n.name : parentPath + "/" + n.name;
-        if (n.src != nullptr) {
+        if (n.src != nullptr && (n.colliders || !activeOnly)) {
             const RigPose w = PartSpace(i);
             AppendNodeColliderShapes(*n.src, path, w.position, w.rotation, w.scale, out);
         }
