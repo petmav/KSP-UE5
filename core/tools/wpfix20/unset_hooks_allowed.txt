@@ -21,7 +21,6 @@ CareerEnvironment::{getHomeBody} | core | core takes the home world from FlightG
 CareerEnvironment::{kerbalRefLockReason} | core | a kerbal in an inventory-less seat is asked through the crew; the text is the one of the general case
 FlightGlobals::Environment::{cameraPosition, startAndFocusVessel, checkReferenceFrame, savePersistent} | core | the active vessel, FlightDriver and GamePersistence are core's own; the frame check is OrbitPhysicsManager's
 CommNetVessel::{OnNetworkUpdate} | test | an observer (CommNetVessel.OnNetworkUpdate)
-CommNetEnvironment::{trackingStationLevel, timeSinceLevelLoad} | branch | WP-39c runs the communication network in the hosted flight (commnet_host.cpp)
 CommNetEnvironment::{bodyTransform, debugLog} | core | the network's body has a transform of its own (commnet_scene.cpp); the other is a developer's log
 ContractsEnvironment::{gameTime, newGuid, nowTicks, partModelPurchased} | core | Planetarium, a random guid, the clock and ResearchAndDevelopment are core's own
 ContractsEnvironment::{postMessage} | gap | S: the message list (MessageSystem) is not hosted: contract messages are dropped
@@ -116,8 +115,6 @@ NodeLibraryEnvironment::{moduleCall, moduleQuery, moduleText, adjusterAttach, re
 RestrictionEnvironment::{shipCost, shipSize, stageCount, shipPartNames, shipResources, firstResourceName, partTitle} | core | the ship in the editor is EditorLogic's
 RestrictionEnvironment::{crewCount, crewTraits, appCurrentVesselSituation, setVesselItemReadyIcon} | gap | S: Making History: the crew rules of a mission are not checked in the editor
 DeployablesEnvironment::{loadedSceneIsMissionBuilder, planetariumBody} | core | the scene and the bodies are core's own
-DeployablesEnvironment::{partActionUIContains} | branch | WP-28c (processing_host.cpp)
-ModuleGPSEnvironment::{itemListContains} | branch | WP-28c (processing_host.cpp)
 FlagSiteEnvironment::{playDeployAnimation, showDeployedPose, setCollidersEnabled, setVisible} | shell | the flag's animation and visibility
 FlagSiteEnvironment::{createJoint, destroyJoint, setJointBreakForce, evaAddFlag, spawnSiteRenameDialog, dismissSiteRenameDialog, spawnPlaqueDialog, terminatePlaqueDialog} | gap | S: the plaque text and the name of a planted flag cannot be entered; it is not fixed to the ground by a joint
 FireworkEnvironment::{shellPrefabExists, cannon, activeVesselInAtmosphere, configureSoundFX, krakensbaneFrameSpeed, launchShell, setPickerColor, setTertiaryColorVisible} | gap | S: firework launchers fire nothing (shell bodies, colours, sounds)
@@ -144,9 +141,8 @@ ModuleJettison::Hooks::{jettisonTransformParentIsPartRoot} | gap | S: an engine 
 ModuleServiceModule::Hooks::{findZone} | gap | M: with the cargo bays (Making History service modules)
 StrutEnvironment::{destroyJoint, evaConstructionOpen} | core | the joint goes with the part; construction is not hosted
 ModuleDisplaceTweak::{findModelTransform, setLocalPosition} | nobody | no stock part has the module
-ResourceProcessingEnvironment::{universalTime, coreTemperature, animationGroupDeployed, impactRaycast, intakeForward} | branch | WP-28c (processing_host.cpp, part_model_host.cpp)
+ResourceProcessingEnvironment::{universalTime, animationGroupDeployed} | core | the clock is ResourceEnvironment's; the module on the part is asked itself (resource_converters.cpp)
 ResourceProcessingEnvironment::{biomeAt} | gap | L: biome maps are not read
-ModuleAlternator::{engineNormalizedOutput, rotorNormalizedOutput} | branch | WP-28c (resource_generators.cpp): until then no engine makes electricity
 ScienceModuleEnvironment::{evaAction} | gap | S: golf, banana and Dzhanibekov experiments of a kerbal give their result without the animation
 ScienceModuleEnvironment::{partActionUIContains} | shell | the part window state
 ModuleScienceExperiment::{OnExperimentReset} | test | an observer
@@ -166,12 +162,9 @@ PartModuleForces::Hooks::{afterSurface} | test | observer of WP-21b's measuremen
 PhysicsBubble::{flightIntegrator, inputFeed} | test | replaced by tests
 PhysicsBubble::{preciseUpdateQuadPositions} | core | the terrain host moves its quads with the frame it is given
 WheelPhysicsOptions::{proxyUp, proxyForward} | core | the vehicle's own axes
-ResourceEnvironment::{bodies, universalTime, tickCount} | branch | WP-28c (processing_host.cpp)
 ResourceEnvironment::{getBiomeAtt} | gap | L: biome maps are not read
 ResourceEnvironment::{difficultyResourceAbundance} | core | the difficulty of the current game
 ResourceGameSettings::{missionSeeds} | gap | S: Making History: the ore seed of a mission
-ResourceCache::{getConfigNodes} | branch | WP-28c (processing_host.cpp)
-ResourceFlowEnvironment::{partActionUIContains} | branch | WP-28c (processing_host.cpp)
 GameParameters::ParameterType::{create} | carrier | the constructor in the registry's table
 GamePersistence::{DateTimeNow} | test | the clock
 QuickSaveLoad::loadDialogParameters::{onLoadCloseReturn} | carrier | a callback
@@ -180,7 +173,6 @@ ShipConstruct::{onEditorShipLoaded} | shell | the editor's delta-v is computed b
 T::{formatValue} | carrier | a value object's own functions (VesselValues, DiscoverableInfo)
 ScienceEnvironment::{experimentLevel, universalTime} | core | the level as it is (GameVariables.cs:677); core's clock
 ScienceEnvironment::{rndFacilityDamage} | gap | M: buildings cannot be damaged in the hosted game
-ScienceEnvironment::{commNetEnabled, commNetScienceCurve} | branch | WP-39c: the signal bonus of a transmission (career_host.cpp)
 ScienceEnvironment::{biomeAtt} | gap | L: biome maps are not read: an experiment has no biome
 ScienceEnvironment::{partItemTransferActive} | shell | the crew transfer window
 ScienceEnvironment::{systemRandomNext} | core | the first of the result texts of an EVA experiment
@@ -229,8 +221,6 @@ SurfaceObject::{findBody} | core | the body is given
 SpaceCenterSurfaceObject::{findBody} | core | the body is given
 PQSMod_SurfaceObjectQuads::{findBody} | core | FlightGlobals.Bodies
 FlightIntegratorThermal::{compoundTarget} | gap | S: no heat flows along a strut or fuel line
-ModuleActiveRadiator::{checkResources, isRadiator} | branch | WP-28c (thermal_modules.cpp)
-ModuleCoreHeat::ConverterState::{stopResourceConverter} | branch | WP-28c (thermal_modules.cpp)
 FlightCoMTracker::{setVesselTarget} | nobody | the map's centre of mass target is not made by the host
 FlightLogger::Host::{attemptVesselSwitch, endFlight} | shell | the end-of-flight dialog offers it
 FlightScene::Hooks::{afterPartsStart} | test | the host uses beforePartsStart
@@ -255,5 +245,4 @@ MissionsEnvironment::{screenMessages} | test | written only while postScreenMess
 NodeLibraryEnvironment::{screenMessages, dialogMessages} | test | written only while postScreenMessage and spawnMessageDialog are not set; the host fills both
 TransmitterEnvironment::{screenMessages} | test | written only while postScreenMessage is not set; the host fills it
 SerenityMiscEnvironment::{collisionMessages} | test | a record beside partCollision
-ResourceProcessingEnvironment::{screenMessages} | branch | WP-28c shows what drills, converters and scanners say (processing_host.cpp)
 VesselPhysicsHost::{stepObserver} | branch | WP-FIX-18: an observer of its test
