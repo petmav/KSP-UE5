@@ -1596,6 +1596,7 @@ TEST_CASE("WP-38e SpawnLastAsteroid replays the asteroid of a real KSP save from
     // The elements come from a state vector on an orbit with e = 0.05, so the periapsis direction is badly conditioned: the two orbits are
     // compared as position and velocity at the epoch
     CelestialBody& sun = s.w.Body("Sun");
+    CelestialBody& kerbin = s.w.Body("Kerbin");
     const auto state = [&](const ConfigNode& o, Vector3d& r, Vector3d& v) {
         Orbit e(NodeD(o, "INC"), NodeD(o, "ECC"), NodeD(o, "SMA"), NodeD(o, "LAN"), NodeD(o, "LPE"), NodeD(o, "MNA"), NodeD(o, "EPH"), &sun);
         r = e.getRelativePositionAtUT(NodeD(o, "EPH"));
@@ -1604,9 +1605,20 @@ TEST_CASE("WP-38e SpawnLastAsteroid replays the asteroid of a real KSP save from
     Vector3d r, v, rKsp, vKsp;
     state(*orbit, r, v);
     state(*realOrbit, rKsp, vKsp);
-    const double dr = (r - rKsp).magnitude(), dv = (v - vKsp).magnitude();
-    MESSAGE("WP-38e real asteroid: the orbits differ at the epoch by " << dr << " m of " << rKsp.magnitude() << " m and " << dv << " m/s of "
-                                                                      << vKsp.magnitude() << " m/s");
-    CHECK(dr <= 1e-9 * rKsp.magnitude());
-    CHECK(dv <= 1e-9 * vKsp.magnitude());
+    // Orbit.cs:1835 CreateRandomOrbitFlyBy adds two Random.onUnitSphere vectors to Kerbin's state in the frame Planetarium has at that
+    // moment. The game's flight was turning that frame (Planetarium.InverseRotAngle, a rotating reference frame at the pad), this test's is
+    // not: both random offsets must agree after ONE rotation about the pole, which the position offset fixes
+    const double at = NodeD(*orbit, "EPH");
+    const Vector3d pk = kerbin.orbit()->GetOrbit()->getRelativePositionAtUT(at), vk = kerbin.orbit()->GetOrbit()->getOrbitalVelocityAtUT(at);
+    const Vector3d p = r - pk, q = rKsp - pk, a = v - vk, b = vKsp - vk;
+    const double turn = std::atan2(q.y, q.x) - std::atan2(p.y, p.x);
+    const auto turned = [&](const Vector3d& x) {
+        return Vector3d(std::cos(turn) * x.x - std::sin(turn) * x.y, std::sin(turn) * x.x + std::cos(turn) * x.y, x.z);
+    };
+    const double dr = (q - turned(p)).magnitude(), dv = (b - turned(a)).magnitude();
+    MESSAGE("WP-38e real asteroid: rotation " << turn << " rad; after it the offsets of " << p.magnitude() << " m and " << a.magnitude()
+                                              << " m/s differ by " << dr << " m and " << dv << " m/s");
+    CHECK(std::fabs(turn) < 1e-4);
+    CHECK(dr <= 1e-3);
+    CHECK(dv <= 1e-6);
 }
