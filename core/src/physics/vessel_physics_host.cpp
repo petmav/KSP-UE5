@@ -2,6 +2,7 @@
 // WP-20c: the structural game events (deferred rebinds), the module force hooks and the joint breaks (PartJoint.OnJointBreak).
 #include <algorithm>
 #include <chrono>
+#include <unordered_set>
 
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/events/game_events.hpp"
@@ -263,6 +264,23 @@ void VesselPhysicsHost::ProcessStructuralChanges() {
     std::vector<Vessel*> targets = pendingTargets_;
     pendingSources_.clear();
     pendingTargets_.clear();
+    // Part.decouple makes its new vessel, fires onVesselWasModified(old) and onPartDeCoupleComplete, and names the new vessel only in the event after them
+    // (Part.cs:2831-2833). A listener that reads a state in between brings the call here with the old vessel alone: the vessels the sources' parts are
+    // in by now are targets as well, or those parts would lose their bodies for good (WP-FIX-16)
+    std::unordered_set<const Part*> placed;
+    for (const Vessel* v : targets)
+        if (v != nullptr) placed.insert(v->parts.begin(), v->parts.end());
+    for (const VesselPhysics* s : sources) {
+        if (s->VesselPtr() == nullptr) continue;  // coupling: its vessel is about to be destroyed, its parts go to the target (OnPartCouple)
+        for (size_t i = 0; i < s->PartCount(); ++i) {
+            Part* p = s->PartAt(i);
+            if (placed.count(p) != 0 || !Part::IsLive(p) || p->State() == PartStates::DEAD || p->vessel == nullptr) continue;
+            Vessel* v = p->vessel;
+            if (std::find(v->parts.begin(), v->parts.end(), p) == v->parts.end()) continue;  // on its way between two vessels
+            targets.push_back(v);
+            placed.insert(v->parts.begin(), v->parts.end());
+        }
+    }
     // a target that keeps a binding which is not a source (bound but not involved) is left alone
     targets.erase(std::remove_if(targets.begin(), targets.end(),
                                  [&](Vessel* v) {
