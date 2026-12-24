@@ -1375,4 +1375,16 @@ Decided while merging:
 | module `KspUe5` | compiled file by file (`bUseUnity = false`), as `KspShell` | it now has 32 sources, from which on the build tool joins them; constants of the same names then hid each other |
 | `Scripts/fly.ps1 -Editor` | the option stays, the variable behind it has another name | it had the name of the engine's path in `common.ps1`: every start of `fly.ps1` would have failed |
 
-Checked without Unreal: the C++ of all six modules; the material shader code of the changed generators with `fxc` and `dxc`; core's gates (`core/STATUS.md`).
+Checked without Unreal, on 2026-12-24 with `main` 630088bd merged:
+
+| Check | Result |
+|---|---|
+| Unreal modules (`Build.bat`, at most 6 actions), at each of the six merges and at the end | compiled; the last one without a warning |
+| material shader code of the changed generators, with `fxc` and `dxc` | no error |
+| core on Windows, fresh build: `ctest` | 132 of 134 passed, two skipped (`capi.eva_real`, `capi.career_real`: they need the extracted game files), none failed |
+| unit tests in random order, seeds 11 and 27 | 1267 cases, 1,777,833 assertions, all passed, both times |
+| `capi.flight_slice_twin`, `capi.kerbalx_orbit` | `2c4ae66445a41c81` and `1d5bfde53474dab6`, not moved |
+| `KSPCORE_ABI_VERSION`, command numbers | 2; 116 numbers, none twice |
+| GitHub, Windows and both Linux builds | passed |
+
+Open: `capi.fx_legacy` crashed once on GitHub (clang, commit c1524938) and passed in the repeat and in every later run. The cause is not known; WP-FIX-16 looks for it.
