@@ -19,6 +19,8 @@
  *
  *   capi_career_shell <game_root> <data_dir> <reduced_model_dir> <saves_dir> <small craft> <big craft> <craft with parts a new career has not researched>
  */
+#include <math.h>
+
 #include "capi_career_common.h"
 
 #include "kspcore/kspcore_career.h"
