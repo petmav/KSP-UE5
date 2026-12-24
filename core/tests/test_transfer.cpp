@@ -2,6 +2,7 @@
 // impulses through PatchedConics, what the window refuses, stopping a search, and the cost of a tick. The numbers are compared
 // with an independent reference written from the C# by tools/wp07b/transfer_reference.py (ctest transfer.reference), which
 // reads the file the last test case writes to KSPCORE_TRANSFER_DUMP.
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -142,7 +143,6 @@ struct Flown {
 Flown Fly(const Orbit& start, const std::vector<std::shared_ptr<ManeuverNode>>& nodes, CelestialBody* target) {
     Flown out;
     Orbit current = start;
-    double from = 0.0;
     std::vector<std::unique_ptr<OrbitDriver>> drivers;
     std::vector<std::unique_ptr<PatchedConicSolver>> solvers;
     const auto solve = [&](const Orbit& o) {
@@ -165,10 +165,8 @@ Flown Fly(const Orbit& start, const std::vector<std::shared_ptr<ManeuverNode>>& 
         const Orbit after = Orbit::OrbitFromStateVectors(b->position + patch->getRelativePositionAtUT(UT).xzy(),
                                                          patch->getOrbitalVelocityAtUT(UT).xzy() + add, b, UT);
         current = after;
-        from = UT;
         s = solve(current);
     }
-    static_cast<void>(from);
     for (const auto& p : s->patches) {
         if (!p->activePatch) break;
         if (p->referenceBody == target) {
@@ -215,11 +213,8 @@ void PlanAndFly(Env& env, const char* from, const char* to) {
     // the game's own flight plan shows the same encounter
     bool shown = false;
     f.solver->Update();
-    for (const auto& p : f.solver->patches) {
-        if (!p->activePatch) break;
-    }
     for (const auto& node : f.solver->maneuverNodes)
-        for (std::shared_ptr<Orbit> p = node->nextPatch; p != nullptr && p->activePatch; p = p->nextPatch)
+        for (const Orbit* p = node->nextPatch.get(); p != nullptr && p->activePatch; p = p->nextPatch)
             shown = shown || p->referenceBody == target;
     CHECK(shown);
 }
