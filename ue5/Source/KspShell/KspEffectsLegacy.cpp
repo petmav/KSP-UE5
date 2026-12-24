@@ -7,24 +7,13 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "KspGameLight.h"
 #include "KspShell.h"
 #include "KspSim.h"
 #include "Misc/Paths.h"
 
 namespace
 {
-	/** KspSkyView.cpp: the sun's directional light, what a surface facing it gets from Unity's intensity 1. */
-	constexpr float LightLux = 10.0f;
-	/**
-	 * The game adds a point light's display values to those of the sun; Unreal adds light. One setting cannot give both a lit surface and a
-	 * dark one the game's picture, so it follows the sunlight (mean error in display values for the blue flames' light, 0.54, along its range):
-	 *   in the sun (surface at 0.7):  exponent 8 and I: 0.026    exponent 17.6 and I ^ 2.2: 0.087
-	 *   in the dark (surface at 0):   exponent 8 and I: 0.177    exponent 17.6 and I ^ 2.2: 0.044
-	 * 8 is the falloff exponent closest to Unity's attenuation (1 / (1 + 25 (d/r)^2), zero at the range), 17.6 = 8 * 2.2.
-	 */
-	constexpr float LightFalloff = 8.0f;
-	constexpr float DisplayGamma = 2.2f;
-
 	/** ParticleSystem.isPlaying is false again: a one-shot system past its duration with no particle left. */
 	bool IsFinished(const FKspLegacySystem& System)
 	{
@@ -414,7 +403,6 @@ void UKspEffectsView::DrawLight(UWorld* World, FKspLegacySystem& System, float S
 		System.Light = Light;
 	}
 	Light->SetWorldLocation(System.Location);
-	Light->SetLightFalloffExponent(FMath::Lerp(LightFalloff * DisplayGamma, LightFalloff, SunFactor));
-	Light->SetIntensity(FMath::Lerp(FMath::Pow(System.LightIntensity, DisplayGamma), System.LightIntensity, SunFactor) * LightLux);
+	KspGameLight::SetIntensity(*Light, System.LightIntensity, SunFactor);
 	Light->SetVisibility(System.bLightOn && System.LightIntensity > 0.0f);
 }
