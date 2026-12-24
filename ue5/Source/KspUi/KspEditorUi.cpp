@@ -497,6 +497,11 @@ void SKspEditorUi::Update(const FKspEditorUiData& Data, const FKspEditorUiState&
 	{
 		RebuildStages(Data);
 	}
+	if (!Data.Seats.ContainsByPredicate([this](const FKspEditorSeat& S) { return int32(S.PartId) == SelectedSeatPart && S.Seat == SelectedSeat; }))
+	{
+		SelectedSeatPart = 0;   // its part is gone
+		SelectedSeat = -1;
+	}
 	Key = FString::Printf(TEXT("%d.%d|"), SelectedSeatPart, SelectedSeat);
 	for (const FKspEditorSeat& S : Data.Seats)
 	{
