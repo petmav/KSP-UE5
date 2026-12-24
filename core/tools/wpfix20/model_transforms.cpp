@@ -9,6 +9,9 @@
 // For every part with one of the four modules: how many transforms of the name in its cfg its model has, as the hosted flight looks them up
 // (src/host/part_transforms.cpp). A part without one pushes nothing and takes in no air. For engines, gimbals and RCS: the model's chain (names, local positions,
 // rotations and scales) against the table's, and the place and direction that tools/wp17/mu_transforms.py computed (in Python, from the same file) against the C++ ones.
+// Then the other modules that take a place, a direction or a moving piece from a transform by its name (decoupler anchors, launch clamps, parachutes, solar panels, radiators,
+// antennas, drills, docking ports, claws, control surfaces, seats): the port looks all of them up in the part's live model (src/host/part_model_host.cpp, game_host.cpp),
+// none in a list; here whether the model has them. A name the cfg leaves empty is not counted.
 // Exit code 1: a stock engine or RCS part is in no table, or a bit differs, or a readable model lacks a transform.
 #include <cstdio>
 #include <cstring>
@@ -40,6 +43,19 @@ using physics::ModelTransformChain;
 struct Kind {
     int modules = 0, found = 0, transforms = 0, compared = 0;
     std::vector<std::string> without, unreadable;
+};
+
+struct Named {
+    const char* module;  // a class, with those derived from it
+    const char* field;
+};
+const Named kOthers[] = {
+    {"ModuleAnchoredDecoupler", "anchorName"}, {"LaunchClamp", "trf_towerPivot_name"}, {"LaunchClamp", "trf_towerStretch_name"}, {"LaunchClamp", "trf_anchor_name"},
+    {"LaunchClamp", "trf_animationRoot_name"}, {"ModuleParachute", "canopyName"}, {"ModuleParachute", "capName"}, {"ModuleDeployablePart", "pivotName"},
+    {"ModuleDeployablePart", "secondaryTransformName"}, {"ModuleDeployablePart", "breakName"}, {"ModuleResourceHarvester", "ImpactTransform"},
+    {"ModuleAsteroidDrill", "ImpactTransform"}, {"ModuleDockingNode", "nodeTransformName"}, {"ModuleDockingNode", "controlTransformName"},
+    {"ModuleDockingNode", "rotationTransformName"}, {"ModuleGrappleNode", "nodeTransformName"}, {"ModuleGrappleNode", "controlTransformName"},
+    {"ModuleControlSurface", "transformName"}, {"KerbalSeat", "seatPivotName"}, {"KerbalSeat", "controlTransformName"},
 };
 
 template <class T>
@@ -85,7 +101,7 @@ int main(int argc, char** argv) {
         host::PartTransforms transforms(cfg.dataDir, models);
         const auto engines = wp17b::EngineThrustTransforms::Load(std::filesystem::path(argv[2]) / "engine_thrust_transforms.json");
         const auto thrusters = wp17b::EngineThrustTransforms::Load(std::filesystem::path(argv[2]) / "rcs_thruster_transforms.json", "thrusterTransformName");
-        std::map<std::string, Kind> kinds;
+        std::map<std::string, Kind> kinds, others;
         int listed = 0;
         for (const auto& up : host::ProcessGameData().parts.loadedParts) {
             if (!up->partPrefab) continue;
@@ -94,6 +110,16 @@ int main(int argc, char** argv) {
             const bool readable = prototype != nullptr && prototype->Valid();
             for (const PartModuleData& md : part.ModuleData) {
                 if (!md.module) continue;
+                for (const Named& o : kOthers) {
+                    if (!md.module->IsA(o.module)) continue;
+                    const std::string wanted = md.module->Get<std::string>(o.field);
+                    if (wanted.empty()) continue;
+                    Kind& k = others[std::string(o.module) + "." + o.field];
+                    ++k.modules;
+                    if (!readable) k.unreadable.push_back(up->name);
+                    else if (prototype->rig.Find(wanted) >= 0) ++k.found;
+                    else k.without.push_back(up->name + "/" + wanted), ++failed;
+                }
                 std::string kind, name;
                 if (dynamic_cast<ModuleEngines*>(md.module.get()) != nullptr) kind = "engines", name = md.module->Get<std::string>("thrustVectorTransformName");
                 else if (dynamic_cast<ModuleGimbal*>(md.module.get()) != nullptr) kind = "gimbals", name = md.module->Get<std::string>("gimbalTransformName");
@@ -145,6 +171,10 @@ int main(int argc, char** argv) {
             std::printf("%-8s %d modules; %d with a readable model that has the transforms (%d, %d compared with the table), %zu without, %zu with an unreadable model\n", kind.c_str(), k.modules,
                         k.found, k.transforms, k.compared, k.without.size(), k.unreadable.size());
             for (const std::string& n : k.without) std::printf("  without: %s\n", n.c_str());
+        }
+        for (const auto& [kind, k] : others) {
+            std::printf("%-44s %3d on stock parts: %3d in the model, %zu not, %zu with an unreadable model\n", kind.c_str(), k.modules, k.found, k.without.size(), k.unreadable.size());
+            for (const std::string& n : k.without) std::printf("  FAILED without: %s\n", n.c_str());
         }
         std::printf("tables: %zu engines, %zu parts with RCS; %d poses computed twice\n", engines.Parts().size(), thrusters.Parts().size(), listed);
     }
