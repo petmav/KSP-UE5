@@ -130,7 +130,7 @@ typedef struct kspcore_transfer_view {
 } kspcore_transfer_view;
 
 /* The window's state; NULL on a bad handle (kspcore_last_error). */
-KSPCORE_API const kspcore_transfer_view* kspcore_transfer_get(kspcore_sim* sim);
+const kspcore_transfer_view* kspcore_transfer_get(kspcore_sim* sim);
 
 #ifdef __cplusplus
 }

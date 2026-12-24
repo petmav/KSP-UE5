@@ -19,6 +19,7 @@ add_executable(kspcore_tests
     test_wp51b.cpp
     test_wp03_reference.cpp
     test_patched_conics.cpp
+    test_transfer.cpp
     test_timewarp.cpp
     test_terrain.cpp
     test_pqs_quadtree.cpp
@@ -602,6 +603,15 @@ add_test(NAME capi.warp_to
          COMMAND capi_warp_to ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_warp_to_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
 set_tests_properties(capi.warp_to PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-07b: the maneuver tool through the C ABI: target list, sliced search, cancel, Create, warp to the departure
+add_executable(capi_transfer capi/capi_transfer.c)
+target_include_directories(capi_transfer PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_transfer PRIVATE kspcore)
+set(_transfer_work ${CMAKE_CURRENT_BINARY_DIR}/capi_transfer_work)
+add_test(NAME capi.transfer
+         COMMAND capi_transfer ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_transfer_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.transfer PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-04d: the flight screen data: delta-v follows a burn, part window changes, vessel types, debris orbits
 add_executable(capi_flight_data capi/capi_flight_data.c)
 target_include_directories(capi_flight_data PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -676,6 +686,14 @@ set_tests_properties(aircraft PROPERTIES LABELS unit TIMEOUT 1800 FIXTURES_SETUP
 add_test(NAME aircraft.reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp21b/lift_reference.py
          --states ${CMAKE_CURRENT_BINARY_DIR}/aircraft_states.json)
 set_tests_properties(aircraft.reference PROPERTIES LABELS unit TIMEOUT 300 FIXTURES_REQUIRED aircraft_states)
+# WP-07b: the maneuver tool's numbers against an independent reference written from the C# (tools/wp07b/transfer_reference.py)
+add_test(NAME transfer COMMAND kspcore_tests "-tc=WP-07b*")
+set_tests_properties(transfer PROPERTIES LABELS unit TIMEOUT 900 FIXTURES_SETUP transfer_dump
+                     ENVIRONMENT "KSPCORE_TRANSFER_DUMP=${CMAKE_CURRENT_BINARY_DIR}/transfer_dump.json")
+add_test(NAME transfer.reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp07b/transfer_reference.py
+         --bodies ${KSP_HARNESS_DIR}/golden/serialized/celestial_bodies.serialized.json
+         --dump ${CMAKE_CURRENT_BINARY_DIR}/transfer_dump.json)
+set_tests_properties(transfer.reference PROPERTIES LABELS unit TIMEOUT 900 FIXTURES_REQUIRED transfer_dump)
 # wpfix9: harness/compare/compare.py fails on candidate rows the golden lacks unless the table is in its ALLOWED_EXTRA_ROWS allow-list
 # with exactly that count (synthetic files: a bogus extra row must fail, the listed counts must pass).
 add_test(NAME compare.extra_rows COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/ci/test_compare_extra_rows.py)

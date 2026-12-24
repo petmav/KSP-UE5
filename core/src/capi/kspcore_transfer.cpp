@@ -116,8 +116,8 @@ void Fill(Cache& c, ksp::host::TransferHost& host) {
     v.ejection_angle_retrograde = d->ejectAngleRetrograde ? 1 : 0;
     v.correction_required = d->correctionBurnRequired ? 1 : 0;
     v.ejection_inclination = d->ejectionInclination;
-    v.ejection_velocity = d->ejectionVelocity;
-    v.capture_velocity = d->captureVelocity;
+    v.ejection_velocity = d->ejectionVelocity.magnitude();
+    v.capture_velocity = d->captureVelocity.magnitude();
     Vec(v.transfer_dv, d->transferdV);
     Vec(v.node_dv, tool.NodeDeltaV());
     v.departure_dv = tool.DepartureDeltaV();
