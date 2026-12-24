@@ -52,6 +52,12 @@ compare ground, water, trees and the craft with `ksp.Light 0`.
 
 The first start compiles shaders: expect some minutes at a full processor, later starts take half a minute. Wait for the main menu, touch nothing for two
 minutes, then press "Quit". Good: seven menu entries, no error window. The log is `ue5\Saved\Logs\fly.log`; look for `Error` and `missing`.
+To keep the load lower, let 8 compilers work instead of 16; the first start then takes longer:
+
+```powershell
+.\ue5\Scripts\fly.ps1 -Menu -Extra '-ini:Engine:[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=75'
+```
+
 If a screen "The game stopped" comes instead of the menu, it names the reason: write it down. "Main menu" tries again, "Quit" ends.
 
 If this start stops the PC, end the session here. The tests and the click list need the same start.
