@@ -14,12 +14,18 @@ static const kspcore_transfer_view* view(void) {
     return v;
 }
 
-static int32_t target_named(const char* label) {
-    const kspcore_transfer_view* v = view();
-    uint32_t i;
-    for (i = 0; i < v->target_count; ++i)
-        if (strcmp(v->targets[i].label, label) == 0) return v->targets[i].body_id;
-    printf("no target %s\n", label);
+/* the row of the target list for a body (snapshot name); a moon of the vessel's body is marked "* " */
+static int32_t target_named(const char* name) {
+    const kspcore_snapshot_view* s = snap();
+    const kspcore_transfer_view* v;
+    uint32_t i, k;
+    int32_t id = -1;
+    for (i = 0; i < s->body_count; ++i)
+        if (strcmp(s->bodies[i].name, name) == 0) id = s->bodies[i].id;
+    v = view();
+    for (k = 0; k < v->target_count; ++k)
+        if (v->targets[k].body_id == id) return id;
+    printf("no target %s\n", name);
     CHECK(0);
     return -1;
 }
@@ -49,7 +55,7 @@ int main(int argc, char** argv) {
     CHECK(v->open == 1 && v->error_state == 0 && v->target_count == 8 && v->position_count == 1);
     for (i = 0; i < (int)v->target_count; ++i)
         printf("  target %-10s window %s .. %s\n", v->targets[i].label, v->targets[i].window_start_text, v->targets[i].window_end_text);
-    mun = target_named("* Mun");
+    mun = target_named("Mun");
     command(KSPCORE_CMD_TRANSFER_TARGET, mun, 0, 0.0, 0.0, NULL);
     frames(2);
     ticks = 2 + finish();

@@ -18,6 +18,7 @@
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/core/unity_time.hpp"
 #include "ksp/input/game_settings.hpp"
+#include "ksp/localization/localizer.hpp"
 #include "ksp/orbit/maneuver_node.hpp"
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
@@ -46,6 +47,7 @@ struct Env {
         Time::fixedDeltaTime = 0.02f;
         Time::time = 0.0f;
         TimeWarp::fetch = nullptr;
+        KSP::Localization::Localizer::InitWithBuiltInEnglish();
         pg.physicsDatabaseFilename = kHarness + "/inputs/Physics.cfg";
         pg.Awake("");
         REQUIRE(pg.LoadDatabase());
@@ -56,6 +58,7 @@ struct Env {
     }
     ~Env() {
         sys.reset();
+        KSP::Localization::Localizer::Shutdown();  // other test files assume no instance
         TimeWarp::fetch = nullptr;
         Time::timeScale = 1.0f;
         Time::fixedDeltaTime = 0.02f;
@@ -248,7 +251,7 @@ TEST_CASE("WP-07b transfer: the targets the window offers") {
         Flight f(b, Flight::Low(*b));
         f.tool.Open();
         std::string s;
-        for (const ui::ToolTarget& t : f.tool.Targets()) s += t.label + ";";
+        for (const ui::ToolTarget& t : f.tool.Targets()) s += std::string(t.label.rfind("* ", 0) == 0 ? "* " : "") + t.body->name() + ";";
         return s;
     };
     CHECK(offered("Kerbin") == "* Mun;* Minmus;Moho;Eve;Duna;Jool;Dres;Eeloo;");
@@ -272,7 +275,7 @@ TEST_CASE("WP-07b transfer: orbits the window refuses") {
         CHECK(f.tool.Searches() == 0);
         f.tool.CreateManeuver();
         CHECK(f.solver->maneuverNodes.empty());
-        return f.tool.ErrorText();
+        return f.tool.ErrorTag();
     };
     Park low = Flight::Low(*kerbin);
     Park hyper = low;
@@ -287,10 +290,10 @@ TEST_CASE("WP-07b transfer: orbits the window refuses") {
     const std::string hyperbolic = refused(hyper, Vessel::Situations::ESCAPING);
     const std::string elliptic = refused(eccentric, Vessel::Situations::ORBITING);
     const std::string inclined = refused(tilted, Vessel::Situations::ORBITING);
-    CHECK_FALSE(landed.empty());
-    CHECK(landed != hyperbolic);
-    CHECK(hyperbolic != elliptic);
-    CHECK(elliptic != inclined);
+    CHECK(landed == "#autoLOC_6002663");  // TransferTypeSimple.cs:998
+    CHECK(hyperbolic == "#autoLOC_6002664");
+    CHECK(elliptic == "#autoLOC_6002685");
+    CHECK(inclined == "#autoLOC_6002684");
     std::printf("[WP-07b] refusals: %s | %s | %s | %s\n", landed.c_str(), hyperbolic.c_str(), elliptic.c_str(), inclined.c_str());
 }
 
@@ -307,7 +310,7 @@ TEST_CASE("WP-07b transfer: cancel, target, vessel change and a destroyed vessel
     CHECK(f.tool.Data()->calculationState == CalculationState::calculating);
     CHECK(f.tool.ProgressPercent() > 0);
     CHECK_FALSE(f.tool.CreateEnabled());
-    CHECK_FALSE(f.tool.StateText().empty());
+    CHECK(f.tool.StateText().find("6002695") != std::string::npos);
 
     // the body the vessel orbits is not a target
     f.tool.SelectTarget(*kerbin);
@@ -316,7 +319,7 @@ TEST_CASE("WP-07b transfer: cancel, target, vessel change and a destroyed vessel
     f.tool.Cancel();
     CHECK_FALSE(f.tool.Running());
     CHECK(f.tool.Data()->calculationState == CalculationState::failed);
-    CHECK_FALSE(f.tool.HelpText().empty());
+    CHECK(f.tool.HelpTag() == "#autoLOC_6002697");
     f.tool.CreateManeuver();
     CHECK(f.solver->maneuverNodes.empty());
     f.Frames(5);
@@ -379,7 +382,7 @@ TEST_CASE("WP-07b transfer: maneuvers already on the flight plan are asked about
     REQUIRE(f.tool.Data()->calculationState == CalculationState::complete);
     f.tool.CreateManeuver();
     CHECK(f.tool.Question() == ui::ToolQuestion::followingManeuvers);
-    CHECK(f.tool.QuestionTexts()[3].size() > 0);
+    CHECK(f.tool.QuestionTexts()[3].find("6002676") != std::string::npos);
     CHECK(f.solver->maneuverNodes.size() == 1);
     f.tool.Answer(ui::ToolAnswer::cancel);
     CHECK(f.solver->maneuverNodes.size() == 1);
@@ -457,7 +460,7 @@ TEST_CASE("WP-07b transfer: numbers for the independent reference") {
     for (CelestialBody* b : env.sys->Bodies()) {
         out += std::string(first ? "" : ",") + "\n{\"name\":\"" + b->name() + "\",\"position\":" + Json::Vec(b->position) +
                ",\"x\":" + Json::Vec(b->BodyFrame.X) + ",\"y\":" + Json::Vec(b->BodyFrame.Y) + ",\"z\":" + Json::Vec(b->BodyFrame.Z) +
-               ",\"safeOrbit\":" + Json::Num(transfer::SafeOrbitRadius(*b)) + "}";
+               ",\"safeOrbit\":" + Json::Num(b->isStar ? 0.0 : transfer::SafeOrbitRadius(*b)) + "}";
         first = false;
     }
     // every offered pair, several dates: the launch windows of the top panel

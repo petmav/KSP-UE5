@@ -87,6 +87,8 @@ public:
     bool ErrorState() const { return errorState_; }
     std::string ErrorText() const;
     std::string HelpText() const;
+    const std::string& ErrorTag() const { return errorTag_; }  // the localization tags of the two lines ("" none)
+    const std::string& HelpTag() const { return helpTag_; }
     bool CreateEnabled() const { return createEnabled_; }
     bool FoundIntercept() const { return foundIntercept_; }
     bool Running() const { return search_ != nullptr; }
