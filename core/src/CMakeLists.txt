@@ -446,6 +446,7 @@ add_library(kspcore STATIC
     capi/kspcore_space_center.cpp
     capi/kspcore_career.cpp
     capi/kspcore_commnet.cpp
+    capi/kspcore_space.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp

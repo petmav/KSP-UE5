@@ -108,7 +108,7 @@ float GenerateSpaceObjectVolume(const SpaceObjectPrefab& prefab, int seed, float
     for (SpaceObjectPrefab::Mod& m : mods)
         for (const SpaceObjectPrefab::Value& v : m.values) {
             float num2 = random.Range(v.minValue, v.maxValue);
-            if (v.radiusFactor != 0.0f) num2 = f32store(fx(num2) * f32store(fx(radius) * fx(v.radiusFactor)));
+            if (v.radiusFactor != 0.0f) num2 = f32store(fx(num2) * (fx(radius) * fx(v.radiusFactor)));
             SetField(m, v, num2);
         }
     // PQSMod_VertexSimplexHeight.cs:28 / PQSMod_VertexSimplexHeightFlatten.cs:36 OnSetup (every mod, enabled or not)
