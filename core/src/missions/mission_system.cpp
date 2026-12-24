@@ -714,8 +714,8 @@ void MissionSystem::ConstructShip(VesselSituation& vesselSituation, Mission& new
         game->Parameters->Difficulty.AutoHireCrews = autoHireCrews;
     }
     vesselSituation.SetVesselCrew(*game->CrewRoster, *crewManifest);
-    shipManifest_ = crewManifest;
-    ShipConstruction::ShipManifest = crewManifest.get();
+    ShipConstruction::ShipManifest = crewManifest.get();  // MissionSystem.cs:889
+    ShipConstruction::shipManifestOwner = crewManifest;   // after it: the one before goes now
     const bool flag4 = sit.situation == Start::LANDED;
     const bool flag6 = sit.situation == Start::PRELAUNCH;
     const bool flag7 = sit.situation == Start::ORBITING;
