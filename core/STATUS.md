@@ -11493,3 +11493,52 @@ hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81, `capi.kerbalx_orbit` 
 
 The retrieval guard is shown by the unit case only: with a kerbal's two slots and its mass limit, the hosted flight cannot fill the last slot with the lamp still within
 the limit. `core/tools/mucollider/mu_colliders_reference.py` and `core/tools/wp17/mu_transforms.py` load without numpy (GitHub's Windows machines have none).
+
+## WP-FIX-22: the craft list, the launch dialog and KSP's preset ships (branch `wpfix22`)
+
+Cause of the first-Unreal-run finding (18 preset ships broken in the VAB list; `KspUe5.Editor.StockCraft` could not open the Kerbal X): KSP's
+`PartLoader.getPartInfoByName` (PartLoader.cs:384) answers an old part name with the replacement a `PartReplace` upgrade script registered
+(SaveUpgradePipeline/PartReplace.cs:31, set up at the main menu, MainMenu.cs:312). The port registered the names in `SaveEnvironment::partReplacements`
+and never read them there. So the craft list, `ShipConstruct.LoadShip` and the editor's start craft saw unknown parts.
+
+What the player sees, as in KSP (`core/src/host/editor_library.cpp`, `kspcore_craft_file`):
+
+| craft | list row | name, parts, stages, cost, mass, size | warning (VAB / launch dialog) | Load | Launch |
+|---|---|---|---|---|---|
+| old part names | normal | those of the replaced parts | none | yes | yes |
+| unknown part (mod) | listed | unknown parts add no cost or mass | "Contains locked or invalid parts" / `#autoLOC_482988` | pressable, then "Loading Failed: ... is missing part X", ship unchanged | no |
+| part not researched | listed | full | the same | pressable, loads (CraftBrowserDialog.cs:1071) | no |
+| unknown part module only (mod) | listed | parts whole | "Unknown Part Modules" (CraftEntry.cs:345) | yes | yes |
+
+- `CraftProfileInfo` (ported with WP-38, `fineprint/prebuilt.cpp`) is what the list reads now; new fields at the end of `kspcore_craft_file`:
+  `total_cost`, `total_mass`, `size`, `experimental`, `can_load`, `can_launch`, `warning`, `launch_warning`, `details` (which parts are missing).
+- A craft file is read once until it changes (CraftProfileInfo.cs:330 `GetSaveData`), for the lists and the subassemblies; researched parts are
+  checked again at every opening. A craft with unknown parts writes one log line naming each part once.
+- Every way into the editor: browser load and merge (pipeline, then a check for missing parts), start craft (`KSPCORE_EDITOR_START_FILE`, now
+  piped as every KSP caller of `StartAndLoadVessel` does), subassembly (was piped already). `kspcore_game_launch_craft` refuses unknown and
+  unresearched parts.
+
+### Gate: `capi.craft_list_plan`, `capi.craft_list`, `capi.craft_list_locked`, `capi.craft_list_reference`
+
+The reference (`tools/wpfix22/craft_list_reference.py`) reads the craft files and the mirror's `.cfg` files itself; the mirror has all 358 parts of
+the unmodded game, so nothing was added. Ships: `harness/inputs/Ships` (86 files).
+- 51 ships with no mod part: all listed with the reference's part count, stages, size, cost and mass (relative 3e-6), all loaded in the editor with
+  the same parts, and with its cost and mass after the crew is cleared. 5 of them carry modules of mods (FAR, Kethane, old landing gear) and are
+  flagged "Unknown Part Modules". FAR SkyEye's loaded mass is not compared (a fairing with a modded `modMass`).
+- 7 of them launched for 4 s, together covering the 11 old names the preset ships use; no part lost.
+- 35 ships with mod parts: listed, `can_launch` 0, every unknown part named.
+- A synthetic unknown part: refused by load, merge, start craft and launch; the ship in the editor keeps its 8 parts.
+- A career game: Kerbal X is flagged locked, `can_launch` 0, launch refused.
+- The staging view's stage count differs from the craft file's for FAR Shuttle 'Montauk', FAR SkyEye, Space Station Core and Crater Crawler
+  (`ShipTemplate` counts `istg`); not examined.
+
+### Deviations from KSP (WP-FIX-22)
+- No file is written when a craft is listed or opened: KSP writes `.loadmeta` files beside crafts (CraftProfileInfo.cs:345) and rewrites an
+  upgraded craft with a `.original` copy (CraftBrowserDialog.cs:1397-1402), in the game folder for stock ships.
+- "Loading Failed" leaves the ship in the editor; KSP empties it.
+- One log line per craft with unknown parts, not one per part and reading.
+
+### Not done / not verified
+- Unreal: nothing under `ue5/` changed or run. The shell still disables Load and Merge for `compatible == 0`, where KSP keeps them pressable and
+  shows `details` in a dialog; it can use `can_load`, `can_launch` and `details`.
+- `VesselSpawnDialog`'s mass, size and part-count limit colours and messages (`#autoLOC_483009` and others) are not ported.
