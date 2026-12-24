@@ -33,14 +33,20 @@ struct FKspFxReference
 			const float A = Vertex.W * Texel.W;
 			return FVector4f(Clamp(Vertex.X * Texel.X * A * Tint.R), Clamp(Vertex.Y * Texel.Y * A * Tint.G), Clamp(Vertex.Z * Texel.Z * A * Tint.B), 1.0f);
 		}
+		if (Blend == EKspFxBlend::Premultiplied)
+		{
+			// Particle Premultiply Blend.shader: return i.color * tex2D(_MainTex, i.texcoord) * i.color.a
+			return FVector4f(Vertex.X * Texel.X, Vertex.Y * Texel.Y, Vertex.Z * Texel.Z, Vertex.W * Texel.W) * Vertex.W;
+		}
 		return FVector4f(Clamp(2.0f * Vertex.X * Tint.R * Texel.X), Clamp(2.0f * Vertex.Y * Tint.G * Texel.Y), Clamp(2.0f * Vertex.Z * Tint.B * Texel.Z),
 			Clamp(2.0f * Vertex.W * Tint.A * Texel.W));
 	}
 
-	/** One channel of Blend SrcAlpha One / SrcAlpha OneMinusSrcAlpha / One OneMinusSrcColor. */
+	/** One channel of Blend SrcAlpha One / SrcAlpha OneMinusSrcAlpha / One OneMinusSrcAlpha / One OneMinusSrcColor. */
 	static float Over(EKspFxBlend Blend, float Under, float C, float A)
 	{
-		return Blend == EKspFxBlend::Additive ? Under + C * A : Blend == EKspFxBlend::Alpha ? C * A + Under * (1.0f - A) : C + Under * (1.0f - C);
+		return Blend == EKspFxBlend::Additive ? Under + C * A : Blend == EKspFxBlend::Alpha ? C * A + Under * (1.0f - A)
+			: Blend == EKspFxBlend::Premultiplied ? C + Under * (1.0f - A) : C + Under * (1.0f - C);
 	}
 
 	/** The radiance of a white surface under the shell's sun: 10 lux / pi. */
@@ -131,12 +137,12 @@ struct FKspFxReference
 				}
 				else
 				{
-					V += P.Slope[I] * (Kind == EKspFxBlend::Additive ? C * F.W : C * (1.0f - P.Extra[I]));
+					V += P.Slope[I] * (Kind == EKspFxBlend::Additive ? C * F.W : C - (Kind == EKspFxBlend::Premultiplied ? F.W : C) * P.Extra[I]);
 				}
 				break;
 			case EMode::Gathered:
 			{
-				const float Rest = Kind == EKspFxBlend::Additive ? 1.0f : Kind == EKspFxBlend::Alpha ? 1.0f - F.W : 1.0f - C;
+				const float Rest = Kind == EKspFxBlend::Additive ? 1.0f : Kind == EKspFxBlend::Alpha || Kind == EKspFxBlend::Premultiplied ? 1.0f - F.W : 1.0f - C;
 				V = Over(Kind, V, C, F.W);
 				P.Extra[I] *= Rest;
 				break;

@@ -221,6 +221,8 @@ bool FKspEffectsBlendTest::RunTest(const FString& Parameters)
 		{ TEXT("soft additive x 10, thick"), { { EKspFxBlend::AdditiveSoft, 10, FColor(255, 255, 255, 80), FLinearColor(1, 1, 1, 1) } } },
 		{ TEXT("additive x 5"), { { EKspFxBlend::Additive, 5, FColor(255, 160, 60, 64), FLinearColor(0.5f, 0.5f, 0.5f, 0.39f) } } },
 		{ TEXT("alpha x 6"), { { EKspFxBlend::Alpha, 6, FColor(220, 220, 230, 90), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f) } } },
+		// a kerbal's jetpack; it has no tint (this one must not show)
+		{ TEXT("premultiplied x 6"), { { EKspFxBlend::Premultiplied, 6, FColor(255, 230, 200, 140), FLinearColor(0.2f, 0.9f, 0.4f, 0.3f) } } },
 		{ TEXT("smoke behind a flame"), { { EKspFxBlend::Alpha, 4, FColor(200, 200, 200, 120), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f) },
 			{ EKspFxBlend::Additive, 6, FColor(255, 200, 120, 90), FLinearColor(0.54f, 0.54f, 0.54f, 0.39f) } } },
 		{ TEXT("flame behind smoke"), { { EKspFxBlend::Additive, 6, FColor(255, 200, 120, 90), FLinearColor(0.54f, 0.54f, 0.54f, 0.39f) },
