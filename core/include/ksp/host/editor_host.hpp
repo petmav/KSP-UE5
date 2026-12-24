@@ -30,6 +30,8 @@ class VesselCrewManifest;
 
 namespace ksp::host {
 
+class PartModelHost;
+
 struct GameConfig;
 
 // What the editor scene uses of the sim that owns it (GameHost::Impl)
@@ -70,6 +72,7 @@ public:
     void UpdateScript();
     void FixedUpdateScript();
     void LateUpdateScript();
+    PartModelHost& Models();  // WP-48a: the editor parts' models
 
     void Command(const kspcore_command& c);          // the KSPCORE_CMD_EDITOR_* kinds
     void PurchasePart(const std::string& partName);  // WP-46c

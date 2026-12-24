@@ -26,6 +26,7 @@
 #include "eva_host.hpp"
 #include "mission_host.hpp"
 #include "career_host.hpp"
+#include "ksp/host/lamps_host.hpp"
 #include "ksp/host/commnet_host.hpp"  // WP-39c
 #include "science_dialog.hpp"
 #include "interior_host.hpp"
@@ -517,6 +518,8 @@ struct GameHost::Impl : MissionHostScene {
     std::vector<PartWindowItem> windowItems;
     std::vector<PartResourceRow> resourceRows;
     Part* LoadedPart(uint32_t flightId) const;
+    void ListLamps();  // WP-48a: the parts of the loaded vessels, or of the editor's ship, into `lamps`
+    LampLists lamps;
     void ApplyCommands();
     // WP-33b: made by the first call of kspcore_inventory.h, or by a kerbal outside
     std::unique_ptr<InventoryHost> inventory;
@@ -2315,6 +2318,9 @@ void GameHost::Impl::ApplyCommands() {
             case KSPCORE_CMD_PART_FIELD:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) SetPartField(*p, c.i1, c.text, c.d0);
                 break;
+            case KSPCORE_CMD_PART_COLOR:  // WP-48a
+                if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr) SetPartColor(*p, c.i1, c.text);
+                break;
             case KSPCORE_CMD_PART_RESOURCE_FLOW:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) SetPartResourceFlow(*p, c.text, c.i1 != 0);
                 break;
@@ -3231,6 +3237,35 @@ const kspcore_scatter_view& GameHost::Scatter() { return impl_->scatter.View(); 
 size_t GameHost::NodeDetails(const kspcore_node_detail** out) {
     if (out != nullptr) *out = impl_->nodeDetails.empty() ? nullptr : impl_->nodeDetails.data();
     return impl_->nodeDetails.size();
+}
+
+void GameHost::Impl::ListLamps() {
+    std::vector<LampPart> parts;
+    PartModelHost* host = nullptr;
+    if (editor) {
+        host = &editor->Models();
+        for (Part* p : editor->ShipParts()) parts.push_back({p, static_cast<uint32_t>(p->instanceID)});
+    } else if (flight && flight->models) {
+        host = flight->models.get();
+        for (Vessel* v : FlightGlobals::Vessels)
+            if (v != nullptr && v->loaded)
+                for (Part* p : v->parts)
+                    if (p != nullptr) parts.push_back({p, p->fields.flightID});
+    }
+    if (host != nullptr) host::ListLamps(parts, *host, lamps);
+    else lamps = LampLists{};
+}
+
+size_t GameHost::Lamps(const kspcore_lamp** out) {
+    impl_->ListLamps();
+    if (out != nullptr) *out = impl_->lamps.lamps.empty() ? nullptr : impl_->lamps.lamps.data();
+    return impl_->lamps.lamps.size();
+}
+
+size_t GameHost::MaterialColors(const kspcore_material_color** out) {
+    impl_->ListLamps();
+    if (out != nullptr) *out = impl_->lamps.colors.empty() ? nullptr : impl_->lamps.colors.data();
+    return impl_->lamps.colors.size();
 }
 
 size_t GameHost::PartWindow(uint32_t partId, kspcore_part_window_item* out, size_t capacity) {

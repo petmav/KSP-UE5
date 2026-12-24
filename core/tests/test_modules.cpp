@@ -306,11 +306,12 @@ TEST_CASE("WP-06 module behaviours: OnLoad effects on Part prefab data and field
 
 TEST_CASE("WP-06 ModuleFactory: unregistered classes are generic, unknown classes absent") {
     CHECK(GetPartModuleClass("NoSuchModule") == nullptr);
-    CHECK_FALSE(ModuleFactory::IsRegistered("ModuleLight"));
+    CHECK_FALSE(ModuleFactory::IsRegistered("ModuleSurfaceFX"));
     CHECK(ModuleFactory::IsRegistered("ModuleGimbal"));
     EnglishLocalizer loc;
-    auto light = NewModule("ModuleLight");  // generic PartModule: schema fields, events, no behaviour
-    CHECK(light->Get<std::string>("animationName") == "LightAnimation");
+    auto fx = NewModule("ModuleSurfaceFX");  // generic PartModule: schema fields, events, no behaviour
+    REQUIRE(fx);
+    CHECK(fx->IsA("ModuleSurfaceFX"));
 }
 
 // WP-PERF-1. The reference is the class table made from the C# (fields in reflection order, base classes), not the index or the casts.
@@ -342,6 +343,7 @@ TEST_CASE("WP-PERF-1 FieldStore::IndexOf finds what a scan of the class's field 
         {"ModuleDockingNode", FlightRole::DockingNode}, {"ModuleGrappleNode", FlightRole::GrappleNode},
         // WP-28c
         {"ModuleGenerator", FlightRole::Generator}, {"ModuleAlternator", FlightRole::Alternator}, {"BaseConverter", FlightRole::Converter},
+        {"ModuleLight", FlightRole::Light}, {"ModuleColorChanger", FlightRole::ColorChanger},  // WP-48a
         {"ModuleAblator", FlightRole::Ablator}, {"ModuleActiveRadiator", FlightRole::ActiveRadiator}, {"ModuleCoreHeat", FlightRole::CoreHeat},
         {"ModuleConductionMultiplier", FlightRole::ConductionMultiplier}, {"ModuleEnviroSensor", FlightRole::EnviroSensor},
         {"ModuleResourceDrain", FlightRole::ResourceDrain}, {"ModuleBiomeScanner", FlightRole::BiomeScanner}, {"SentinelModule", FlightRole::Sentinel},

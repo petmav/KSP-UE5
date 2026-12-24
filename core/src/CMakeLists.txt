@@ -250,6 +250,7 @@ add_library(kspcore STATIC
     parts/texture_header.cpp
     parts/part_colliders.cpp
     parts/part_model.cpp
+    modules/lighting_modules.cpp
     parts/part_model_rig.cpp
     parts/part.cpp
     parts/part_modules.cpp
@@ -489,6 +490,7 @@ add_library(kspcore STATIC
     host/claw_ray.cpp
     host/flight_frame.cpp
     host/fx_host.cpp
+    host/lamps_host.cpp
     host/scene_light.cpp
     host/scatter_stream.cpp
     host/settings.cpp

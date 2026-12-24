@@ -315,6 +315,7 @@ void ModuleAblator::Update() {
     const bool show = PhysicsGlobals::ThermalDataDisplay() && Get<bool>("moduleIsEnabled");
     Fields()["loss"]->guiActive = show;
     Fields()["flux"]->guiActive = show;
+    if (Get<bool>("useChar") && useAblator && charModule != nullptr) charModule->SetScalar(CharScalar());  // :236 UpdateColor
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

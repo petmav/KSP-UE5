@@ -85,6 +85,22 @@ size_t kspcore_node_details(kspcore_sim* sim, const kspcore_node_detail** out) {
     });
 }
 
+size_t kspcore_lamps(kspcore_sim* sim, const kspcore_lamp** out) {
+    return Guard("kspcore_lamps", static_cast<size_t>(0), [&]() -> size_t {
+        if (out != nullptr) *out = nullptr;
+        ksp::host::GameHost* h = Host(sim, "kspcore_lamps");
+        return h == nullptr ? 0 : h->Lamps(out);
+    });
+}
+
+size_t kspcore_material_colors(kspcore_sim* sim, const kspcore_material_color** out) {
+    return Guard("kspcore_material_colors", static_cast<size_t>(0), [&]() -> size_t {
+        if (out != nullptr) *out = nullptr;
+        ksp::host::GameHost* h = Host(sim, "kspcore_material_colors");
+        return h == nullptr ? 0 : h->MaterialColors(out);
+    });
+}
+
 const kspcore_ocean_view* kspcore_ocean(kspcore_sim* sim) {
     return Guard("kspcore_ocean", static_cast<const kspcore_ocean_view*>(nullptr), [&]() -> const kspcore_ocean_view* {
         ksp::host::GameHost* h = Host(sim, "kspcore_ocean");

@@ -10,7 +10,7 @@
 // ksp::TimeWarp::fixedDeltaTime(), Planetarium.GetUniversalTime() / Time.timeSinceLevelLoad / FlightGlobals.ready are the
 // ThermalModuleEnvironment members (a host sets them, WP-28c: src/host/processing_host.cpp). WP-28c: the radiator's window (events, actions,
 // status, the D_* lines), its resource inputs and its ModuleDeployableRadiator, the core heat's real converters, save values and D_* lines, and
-// onVesselStandardModification for the part caches. Not ported: GetInfo, adjusters (WP-55), the ablator's char colour (ModuleColorChanger).
+// onVesselStandardModification for the part caches. Not ported: GetInfo, adjusters (WP-55).
 #pragma once
 
 #include <functional>
@@ -130,7 +130,7 @@ public:
     using PartModule::PartModule;
     void Start();         // :95
     void FixedUpdate();   // :166 (heat conductivity switch, ablation loss, resource request, exposed flux)
-    void Update();        // :223 (the two window lines; charModule.SetScalar(CharScalar()) has no ModuleColorChanger to go to)
+    void Update();        // :223 (the two window lines; :236 the char colour)
     float CharScalar() const;
     bool useAblator = true;
     bool useOutput = false;
@@ -145,7 +145,8 @@ public:
     int downDir = 3;
     double density = 1.0;
     AttachNode* occNode = nullptr;
-    bool charModuleFound = false;  // IScalarModule charModule != null (the shell resolves it)
+    bool charModuleFound = false;  // IScalarModule charModule != null
+    IScalarModule* charModule = nullptr;  // WP-48a: the part's ModuleColorChanger "shieldChar" (part_processing.cpp)
     Part* PartOf() const;
 };
 

@@ -12533,3 +12533,76 @@ The reference compares doubles at double tolerance, not ULP: it is a second impl
 **Findings in other packages (not changed):** `CelestialBody::transformRight` / `transformUp` are never set in core (the tool derives them from `rotation`; `flight_globals_vessels` / `vessel_motion` read the zero vector); `CelestialBody::minOrbitalDistance` in `kerbol_system_data.cpp` is a placeholder 100000 (the tool computes it with `CelestialUtilities`).
 
 **What the Unreal window has to call:** `KSPCORE_CMD_TRANSFER_OPEN(1)` when it opens and `(0)` when it closes; each frame `kspcore_transfer_get` after `kspcore_frame`; show `error_text` if `error_state`, else the `targets` table with its three headers, the `positions` dropdown, `state_text` while `running`, the five labelled result texts, `low/high_circularization_text`, `help_text`; buttons send `TARGET(body_id)`, `POSITION(i)`, `CANCEL`, `CREATE`; when `question != 0` show the `question_*` dialog and send `ANSWER(0|1|2)`. The button exists only if `available`.
+
+## WP-48a: lights, colour changers and status lamps, core half (branch `wp48a`, from `wpfix20` a18e8f0b, main 94e49fa4 merged)
+
+`ModuleLight`, `ModuleColorChanger` and `ModuleStatusLight` are ported (`src/modules/lighting_modules.cpp`), run in the hosted flight and in the
+editor, and are published through `kspcore_lamps.h`. Nothing draws them yet. Not run in Unreal.
+
+### What runs
+- The switch, the Light action group (key U), the part window's buttons and sliders, symmetry, blinking, rotation and pitch, electric charge,
+  the colour picker (command 360), save / load / visit to the space center.
+- The tick: two new `FlightRole`s (`Light`: FixedUpdate; `ColorChanger`: Start, FixedUpdate, Update) in `physics/part_processing.cpp`; the editor
+  calls `LightingEditorTick` for its parts.
+- Wired on the way: the ablator now finds its `ModuleColorChanger` "shieldChar" and chars the heat shield (`ModuleAblator.cs:236`); landing gear
+  flare and brake status lamp find the light and status modules without a hook.
+
+### Stock data
+The mirror has 43 `MODULE` nodes: `ModuleLight` 14, `ModuleColorChanger` 25, `ModuleStatusLight` 4 (the unmodded game adds two `zDeprecated`
+colour changers). The package description's 52 / 47 / 36 part files are not stock counts.
+
+### Gates
+| Gate | Compared | Result |
+|---|---|---|
+| unit "WP-48a stock lighting modules" vs `tools/wp48a/tables_reference.py` | every field of the 43 nodes; four colour curves at 26 points each (2600 values); 42 tweakable ranges | 0 ULP |
+| `tools.wp48a_tables` | the committed table is what the cfgs give | pass |
+| `capi.lights`, `capi.lights_reference` (`tools/wp48a/lights_reference.py`, 677 checks) | fade of intensity and emissive colour step by step (exact); 0.04 units/s per lamp; out of charge; blinking period in steps; picker and symmetry; save, load, space center; editor; gear; docking port and pod windows; char colour (exact); decoupled and crashed parts; 100 lamps | 0 failed |
+
+The flights use SYNTHETIC part models (the mirror's `.mu` files are empty stubs): nodes named as the cfg names them, with made-up lamp range and
+angle; the gear uses the reduced rig of `data/wheel_models` with a lamp and renderers added in a copy. One run by hand on the unmodded game's
+models showed colours written to the real renderers of the docking port, the Mk1 pod and the heat shield, and real gear and spotlight lamps
+(range, angle from the prefab) switching; it is not a test.
+
+Cost on this PC, 100 spotlights: 0.34 ms per frame off, 0.44 ms on; reading both lists 0.05 ms.
+
+Whole suite on `f5798f283` (main 94e49fa4 merged, fresh build first, then an incremental one after the older tests were updated), 2026-12-24: ctest 157/157,
+`--order-by=rand -rs=11` and `-rs=27` 1287/1287 cases, `pr_review.py` 0 failing. State hashes: flight slice `2c4ae66445a41c81`, rover
+`3e679ae85414adbb`, `capi.kerbalx_orbit` `1bf3edcdaef15470` (without #152), autosave `88070a57bd988b81`. Main's int17 (WP-FIX-21, WP-FIX-22) was
+merged afterwards; on that head (`128daf08d`) only the tests this package touches ran: `capi.lights*`, `capi.processing*`,
+`tools.wp48a_tables`, `tools.wp28c_module_ticks`, `tools.wpfix20_unset_hooks` (9/9) and the unit files `test_modules.cpp`, `test_resource_modules.cpp`,
+`test_fineprint*`, `test_lighting.cpp` (83/83). The case "WP-PERF-1 FieldStore::IndexOf" fails when run without the fineprint tests, which register
+`SentinelModule`.
+
+`progress.csv` is unchanged (WP-48 0.46): the rescore of 2026-12-24 counts this drawing package by what a player can see in Unreal, and nothing is
+drawn yet. Origin of the new data file `testdata/wp48a/lighting_tables.json`: the `PART` cfgs of `testdata/GameData-mirror` through
+`tools/wp48a/tables_reference.py`, sha256 `2998a3d52d37f465a8dab294907da335f2c6ef3a4d486a972fe97851f6f702ab`.
+
+Older tests changed because the classes exist now: `test_modules.cpp` (the unregistered example is `ModuleSurfaceFX`; the two new roles),
+`test_resource_modules.cpp` (the light's own input resource, `ModuleLight.cs:922`), `tools/wpfix20/unset_hooks_allowed.txt` (two hooks have a
+default now), `tools/wp28c/module_ticks.py` (three ticks are called).
+
+### Behaviour of KSP that may surprise (ported as is)
+- A light that runs out of charge switches itself off (`ModuleLight.cs:1043`) and stays off when charge returns. With the Light group still set,
+  one press of U sends "off", the next "on".
+- Docking port lamps are colour changers on the Light group; `ModuleDockingNode` never touches them, so they do not follow the docking state.
+- A dark lamp is `enabled` with intensity 0 when `useAnimationDim` is set; a shell must use both `flags` and `intensity`.
+- The spotlights' cfg key `blinkhMin` (typo) is ignored. There are no difficulty or science-mode conditions in these classes.
+
+### Differences from KSP, not done
+- No part model, no lamps or colours (a `.mu` that is missing gives empty lists).
+- `AdjusterLightBase` (mission part failures): `ModuleLight::intensityAdjusters` exists, no host fills it, and `FailureLight*`'s `ModuleCall` is
+  not hosted.
+- The editor's `part.frozen` (a part held by the cursor) is not modelled.
+- Kerbal EVA suit colour changer: no stock kerbal part has the module; the `suitColorChanger` seam stays unwired.
+
+### For the drawing side (`ue5/`, a later package)
+1. Each frame (or when changed by the shell's own compare) read `kspcore_lamps` and `kspcore_material_colors`; both are complete lists, what is
+   not listed is as the model file has it. Clear what a part had when its entry disappears (part destroyed, scene change).
+2. Lamps: one Unreal spot light per entry at the pose of `node` (rig pose plus `kspcore_snapshot_view.nodes` overrides; rotation and pitch move
+   these nodes), direction Unity's +Z of the node. Visible when `KSPCORE_LAMP_ENABLED` and intensity > 0. Map `intensity`, `range`, `spot_angle`
+   (full cone; Unreal wants the half angle) and the gamma `color` with the same calibration as the other Unity lights of the shell. Stock ranges
+   reach 1200 m; budget shadows.
+3. Colours: a dynamic material instance per part renderer; set `_EmissiveColor` (added times the emissive map), `_TintColor` (the gear flare,
+   an additive quad) and `_BurnColor` (heat shield char: how the KSP shader mixes it needs to be read from the shader). An entry with
+   `KSPCORE_MATERIAL_COLOR_BLOCK` wins over one without for the same node and property.
+4. The part window needs a colour picker where the item `colorChanger` is listed, sending `KSPCORE_CMD_PART_COLOR`.

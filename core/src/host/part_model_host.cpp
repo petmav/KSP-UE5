@@ -7,6 +7,8 @@
 // Mathf.PerlinNoise.
 #include "ksp/host/part_model_host.hpp"
 
+#include "ksp/modules/lighting_modules.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -354,6 +356,7 @@ void PartModelHost::Hosted::ApplyLamp(Entry& e) {
 // ===================================================================================== the seams
 
 struct PartModelHost::Saved {
+    std::function<PartModel*(Part&)> lighting;  // WP-48a
     StructuralModelHooks structural;
     ModulePartVariants::ApplyVariantHooks variants;
     ModuleJettison::Hooks jettison;
@@ -415,6 +418,10 @@ void PartModelHost::Install() {
     Saved& s = *saved_;
     using DE = DeployablesEnvironment;
     using PE = ParachuteEnvironment;
+
+    // ---- WP-48a: the Light components and materials of ModuleLight / ModuleColorChanger / ModuleStatusLight
+    s.lighting = LightingEnvironment::modelOf;
+    LightingEnvironment::modelOf = [this](Part& p) { return &ModelOf(p); };
 
     // ---- transforms by name (Part.FindModelTransform) and their GameObjects
     s.structural = StructuralModel();
@@ -824,6 +831,7 @@ void PartModelHost::Uninstall() {
     Saved& s = *saved_;
     using DE = DeployablesEnvironment;
     using PE = ParachuteEnvironment;
+    LightingEnvironment::modelOf = s.lighting;
     StructuralModel() = s.structural;
     ModulePartVariants::hooks = s.variants;
     ModuleJettison::hooks = s.jettison;
