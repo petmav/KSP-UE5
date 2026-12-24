@@ -4,7 +4,7 @@
 Run:  python -I core/tools/wpfix19/collider_heights.py --install "<an unmodded install>" <path below GameData>.mu[=<rescaleFactor>] ... [--nodes name,name]
 
 It explains the table of contacts_by_hand.c: where a claw's cap or a port's node stands against the surface that takes the load. It reads the install
-and prints; it writes nothing. The reader is core/tools/mucollider/mu_colliders_reference.py (written from PartReader.cs, shares no code with core/src).
+and prints; it writes nothing. By hand only, it needs numpy. The reader is core/tools/mucollider/mu_colliders_reference.py (written from PartReader.cs, shares no code with core/src).
 """
 import argparse
 import os

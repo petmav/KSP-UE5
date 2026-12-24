@@ -170,6 +170,11 @@ static void expect_joined(const char* when, const char* module) {
 }
 
 /* the stand is a service bay and has a "Toggle" of its own (without doors: its button must do no harm, main presses it once) */
+static int threw = 0;
+static void on_log(int level, const char* message, void* user) {
+    (void)user, (void)level;
+    if (strstr(message, "ModuleAnimateGeneric.Toggle threw") != NULL) ++threw;
+}
 static void toggle(const char* model) {
     uint32_t id, i;
     int skip;
@@ -223,12 +228,15 @@ int main(int argc, char** argv) {
     for (i = 0; i < 6; ++i) args[i] = i < argc ? argv[i] : NULL;
     args[3] = models;
     start_game(6, args, "contacts");
+    kspcore_set_log_callback(on_log, NULL);
 
     launch(claw);
     let_go();
     frames(150);
     expect_loose("claw: the arm is in, the load lies on it", ARM_IN + PROBE_HALF);
-    toggle("ServiceBay.125.v2");
+    toggle("ServiceBay.125.v2"); /* has no clip here: the C# throws, Unity logs it and the frame goes on */
+    printf("%-66s %d logged, expected 1\n", "a button whose module has no clip: exceptions", threw);
+    if (threw != 1) ++failures;
     toggle("GrapplingDevice");
     frames(150);
     expect_joined("claw: the arm came out under the load", "ModuleGrappleNode");
