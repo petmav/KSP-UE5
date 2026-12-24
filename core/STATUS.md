@@ -12239,6 +12239,21 @@ saves of the repository hold no asteroid that was ever loaded.
 
 The spawn, orbit, expiry and seed draws themselves are WP-38d's gate (`tools/wp38d/space_objects_reference.py`, unchanged).
 
+### State hashes and what the tests count
+
+Spawning is real in every game, so a flight now holds asteroids next to the craft. Measured by building once with the scenario's `Start`
+switched off: `capi.flight_slice_twin` gives `2c4ae66445a41c81` (the value before this package) and 22 of the 23 tests named below pass;
+with it on, the hash is `98776b45d794cd63`. The hash covers every vessel of the snapshot, so the added vessels are the whole change there.
+KSP does the same in a sandbox: `ScenarioDiscoverableObjects` is `AddToAllGames` and updates at its first `Start`
+(ScenarioDiscoverableObjects.cs:183). `capi.kerbalx_orbit` is left to the combined run.
+
+- Tests that counted vessels count craft now (`tests/capi/capi_craft.h`); each such check stays exact.
+- `capi.scatter` compares the hash without space objects: scatter seeds `UnityEngine.Random`, which the spawner draws from.
+- `wp28c` exhaust case: the hot tank is lost on a random draw per tick (Part.cs:4222); the burn is 400 frames instead of 100.
+- `capi.space_center_vessels`: the save's asteroid had been given the pad vessel's `VESSELMODULES`. `CometVessel.Start` removes itself from
+  a vessel without a comet part (CometVessel.cs:126; `Activation.Always`, VesselModule.cs:44), so it now keeps its own real list.
+- A spawned vessel's `pid` came from the operating system's randomness even in a seeded game; it comes from the host's source now.
+
 ### Deviations from KSP
 
 - `ContractSystem`, the scenario and the comets run in flight, space center and tracking station. KSP also has a `TimeWarp` at the space
