@@ -12254,7 +12254,7 @@ follow a transform (`Part::nodeTransformResolver`; no stock part has a `NODE` no
 | Gate | What it compares | Result |
 |---|---|---|
 | `capi.push_cases` | the parts that push here against the part database captured in the running game | 47 modules of 45 parts (39 engine types, 6 with RCS), the same |
-| `capi.push`, `capi.push_reference` | a small ship for each of the 39 engines and each of the 15 variants of the 6 RCS parts takes off or stands on the pad in a hosted flight, by key and command as a player gives them; every force that a part hands to the physics, at full and at 50 % thrust limit, both modes of `RAPIER` and `turboJet`, and RCS under each of the 12 keys | 55 engine nozzles, 48 RCS nozzles, 0 missing; 1,319 forces; largest differences 2.5e-6 of the size (limit 2e-5), 5.1e-7 in direction (2e-6), 2.0e-6 m in the point (1e-4) |
+| `capi.push`, `capi.push_reference` | a small ship for each of the 39 engines and each of the 15 variants of the 6 RCS parts takes off or stands on the pad in a hosted flight, by key and command as a player gives them; every force that a part hands to the physics, at full and at 50 % thrust limit, both modes of `RAPIER` and `turboJet`, and RCS under each of the 12 keys | 55 engine nozzles, 48 RCS nozzles, 0 missing; 1,319 forces; largest differences 2.5e-6 of the size (limit 2e-5), 5.1e-7 in direction (2e-6), 1.5e-6 m in the point (1e-4) |
 | `capi.lift_off` | ComSat Lx with the LV-T45 that the editor offers, PT Series Munsplorer with its LV-T30 | 586.8 m and 300.2 m above the pad after 10 s; with the old table -1.5 m and -0.8 m |
 | `tools.wpfix21_model_and_table` | model against table, C++ against Python, bit for bit | on GitHub the parts of the mirror; by hand all stock parts, see below |
 | `capi.model_thrust` | new case: a model without the transform burns, does not move and is named in one warning | passes |
@@ -12285,9 +12285,10 @@ unchanged. One gate changed: `capi.inventory` (above).
 
 ### Verification
 
-- Fresh `core/build` on Windows with main `77e910e4` and `wpfix20` `a18e8f0b` merged: 0 build errors, ctest 150 of 154 passed, 3 skipped (`capi.career_real`, `capi.eva_real` and
-  `capi.commnet_real` need the game folder), 1 failed: `capi.inventory`, which held the key fault above. With that test corrected: see the pull request's CI.
-- Unit tests in random order 11 and 27: 1,270 cases, 1,778,545 assertions, 0 failed. `pr_review.py` 0 failing checks. `g++ -fsyntax-only` in WSL without errors on the changed files.
+- Fresh `core/build` on Windows at `75c56fe0` (with `int16`): 0 build errors, ctest 158 tests, 0 failed, 3 of them skipped (`capi.career_real`, `capi.eva_real` and `capi.commnet_real`
+  need the game folder). The hashes above are from this run.
+- Unit tests in random order 11 and 27: 1,286 cases, 1,779,146 assertions, 0 failed. `pr_review.py` 0 failing checks. The flights and the comparison with the real models were repeated on
+  this build.
 - No tolerance and no golden was changed.
 - Not done: nothing of this was looked at in Unreal; no force was compared with a recording of the running game.
 

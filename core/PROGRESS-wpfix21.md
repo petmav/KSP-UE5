@@ -20,3 +20,4 @@ Branch `wpfix21`, worktree `D:/Projects/wt-wpfix21`, base wp28c (`869a9844`, #14
   nothing loads in the hosted game.
 - Merged main 77e910e4 (WP-FIX-18) and wpfix20 a18e8f0b (#146). Fresh gate: 150 passed, 3 skipped, 1 failed (`capi.inventory` pressed A where KSP wants J; corrected). Hashes accepted.
 - Red check with the old table: 33 of 35 cases without a force, both lift-off crafts stay on the pad. ComSat Lx carries the old LV-T45, which was listed; the test flies it with the new one.
+- Merged int16 7ec37195 (#148). Final gate at 75c56fe0: 158 tests, 0 failed, 3 skipped; random orders green; hashes accepted; real models checked again. PR #147.
