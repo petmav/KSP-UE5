@@ -1452,7 +1452,17 @@ textures, 36 materials, 353 meshes, 0 missing). Without it nobody is drawn, with
 would have to be put together by hand, and its animation nodes do not blend as Unity's legacy `Animation` does, so the pose would be computed here all the
 same. Skinning in a shader needs a vertex factory of its own. A kerbal has 2 or 3 meshes on several bones (suit, face, neck ring; 2,584 to 8,079 vertices); its
 other 40 or so meshes hang on one bone each and are static meshes, joined per moving object. The parts' own materials apply, and the drawn vertices can be
-checked without a graphics card. Cost: `KspUe5.Eva.Cost` prints it for 1 and 20 kerbals; not measured yet.
+checked without a graphics card.
+
+Cost per frame, measured 2026-12-25 (`KspUe5.Eva.Cost`, headless, mean of 200 frames, two clips each, jetpack and backpack shown, lamp on; milliseconds):
+
+| Kerbals | Skinned vertices | Animation | Skinning | Components | Game thread with the engine's end-of-frame updates | Then until the render thread is done |
+|---|---|---|---|---|---|---|
+| 1 | 3,943 | 0.029 | 0.057 | 0.048 | 0.137 | 0.038 |
+| 20 | 100,598 | 0.170 | 0.358 | 1.868 | 2.412 | 0.058 |
+
+Without a renderer, so the graphics card's share is not in it. With 20 kerbals most of the time goes into moving some 30 components each. Reading a kerbal's
+model: 0.07 to 0.57 s, once per kind.
 
 **From the game:** meshes, bone weights, bind poses, object trees, clips with their key frames and wrap modes, the clips' layers, blend modes and mixing
 transforms (`KerbalAnimationManager`), textures and materials, the 26 suit combinations, the lamp's light values, the jets' particle systems, the parachute's
@@ -1462,12 +1472,13 @@ Exact, approximate, changed:
 
 | What | Kind | Reason |
 |---|---|---|
-| Curves (Hermite with Unity's infinite slopes), bone matrices, four weights per vertex | exact by a second implementation in Python (404 poses for each of the 8 kerbals, at most 6.4e-5 cm apart) | |
+| Curves (Hermite with Unity's infinite slopes), bone matrices, four weights per vertex | exact by a second implementation in Python (404 poses for each of the 8 kerbals, at most 6.4e-5 cm apart; in Unreal the components' places at most 9.1e-5 cm, the skinned vertices 2.2e-5 cm) | |
 | How several clips share an object (layers from the top, weights, additive) | approximate | Unity documents the rules but not every detail; never compared with the running game |
 | Face | changed | the game moves it with a Mecanim controller (`kerbalExpressionSystem.cs`); here it is neutral |
 | Visor | approximate | the game's shader also reflects the sky and uses a gloss picture |
 | Flags on the suit | approximate | a multiplying decal in the game, a translucent layer 2 mm above the surface here |
 | Lamp | approximate | the game's spot light has its own falloff and cookie; range, angle and colour are the game's |
+| Light strips of the Future suit | approximate | they shine in the material's own orange all the time. In the game they follow the lamp key and the kerbal's colour (`KerbalEVA.UpdateSuitColors`, `ToggleLamp`) through a `ModuleColorChanger`; it is neither on the prefab nor in a cfg of this install, which has no Breaking Ground |
 | Jets | approximate | their power is shown without the engine's smoothing over a few frames; they follow this frame's pose, one frame earlier than in the game |
 | Parachute | approximate | opens with the game's clips and points against the wind as core says; the canopy does not sway |
 | Motion blur | changed | per object, not per vertex: moving arms are not blurred |
