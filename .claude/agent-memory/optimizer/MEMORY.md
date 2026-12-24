@@ -15,3 +15,4 @@
 - [Processing modules in flight (WP-28c)](project_processing_modules.md) — check for uncalled modules; what older tests assume; engines without thrust data
 - [Unrun shell review](project_unrun_shell_review.md) — five questions per screen when Unreal code cannot be run; Unreal debug keys lie on KSP keys
 - [Joint loads of the reduced model](project_load_model_joints.md) — ships that break with sane contacts: vary the joint stiffness, two independent solvers; sweep traps
+- [Every part of a kind (WP-FIX-21)](project_every_part_tests.md) — one ship per stock part with a cfg judge; count parts as KSP does; test ship traps

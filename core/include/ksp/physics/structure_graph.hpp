@@ -62,6 +62,20 @@ struct StructElement {
     int sub = 0;     // its sub-joint index
 };
 
+// WP-FIX-18: the stiffness a joint row has in a projected Gauss-Seidel solver that starts each step from zero impulses and sweeps `sweeps`
+// times (PhysX 4.1's PGS, the bias of a hard row = error / h). On a slowly converging load path one sweep adds 2 D^-1 (error / h) (D: the row
+// responses J M^-1 J^T, Gauss-Seidel twice Jacobi's rate), so N sweeps answer an error like a spring of 2 N / (h^2 D); on a fast one the
+// solve is converged and the statics alone give the load. Linear and angular, each the mean over the three axes.
+//   massA / massB, inverse inertia tensors about the centres of mass (frame axes), rA / rB = anchor - centre of mass.
+struct SweptStiffness {
+    double linear = 0.0;   // kN / m
+    double angular = 0.0;  // kN m / rad
+};
+SweptStiffness ComputeSweptStiffness(int sweeps, double h, double massA, const double invInertiaA[3][3], const Vector3d& rA, double massB,
+                                     const double invInertiaB[3][3], const Vector3d& rB);
+// the inverse of a symmetric positive definite 3x3 tensor; false when it is singular
+bool InvertTensor(const double I[3][3], double out[3][3]);
+
 // The demand of a rigid part moving with its cluster: centre of mass x, mass m, own inertia tensor I (frame axes); the cluster's
 // centre of mass `com`, acceleration a, angular acceleration alpha and angular velocity w; the uniform acceleration g every Rigidbody
 // gets (integrationAccel: gravity, Coriolis, centrifugal); the external force F through the part's centre of mass and moment M:

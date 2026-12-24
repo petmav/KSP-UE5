@@ -554,6 +554,7 @@ TEST_CASE("WP-20c strut sharing: a 3-part stack with and without a Grandparent a
             engine->fields.autoStrutMode = strut ? 3 : 0;  // Grandparent: the probe core
             PhysicsWorld world;
             VesselPhysicsOptions opt;
+            opt.solverIterations = 0;  // the closed form below is the converged elastic model; the default's gate is test_swept_joints.cpp (WP-FIX-18)
             VesselPhysics vp(world, *v, VesselPose{}, opt);
             for (Part* p : v->parts) vp.SetAngularDrag(*p, 0.0f);
             const PartJointSpec* jT = nullptr;  // tank -> probe

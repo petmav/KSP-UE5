@@ -69,6 +69,7 @@ add_executable(kspcore_tests
     test_scenery_scenarios.cpp
     test_structure.cpp
     test_structure_events.cpp
+    test_swept_joints.cpp
     test_physics_bubble.cpp
     test_physics_bubble_ref.cpp
     test_flight_integrator.cpp
@@ -1140,6 +1141,22 @@ function(ksp_pad_reload name craft)
     set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endfunction()
 ksp_pad_reload(capi.pad_reload_two_stage "Two-Stage Lander")
+# WP-FIX-18: planes whose struts lie in loops with the joints they stand beside, at the launch site named (they broke apart there before)
+function(ksp_plane_reload name craft site)
+    set(_work ${CMAKE_CURRENT_BINARY_DIR}/${name}_work)
+    add_test(NAME ${name}
+             COMMAND capi_pad_reload ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_work}/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/SPH/${craft}.craft" whole ${site})
+    set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endfunction()
+ksp_plane_reload(capi.plane_reload_albatross_runway "Albatross 3" Runway)
+ksp_plane_reload(capi.plane_reload_a300_runway "Stearwing A300" Runway)
+ksp_plane_reload(capi.plane_reload_a300_pad "Stearwing A300" LaunchPad)
+# WP-FIX-18: a craft step by step after its spawn (not a test, only built by name): joint loads and breaks, wheels, ground contacts
+add_executable(wpfix18_spawn_probe EXCLUDE_FROM_ALL ${PROJECT_SOURCE_DIR}/tools/wpfix18/spawn_probe.cpp)
+target_include_directories(wpfix18_spawn_probe PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(wpfix18_spawn_probe PRIVATE kspcore)
+ksp_set_build_flags(wpfix18_spawn_probe)
 # WP-FIX-13: the Two-Stage Lander keeps sliding on a slope on Tylo at the speed its legs' tyre curve gives for that slope; the situation and
 # the verdict come from tools/wpfix13/tylo_creep_reference.py
 set(_tylo_work ${CMAKE_CURRENT_BINARY_DIR}/capi_tylo_creep_work)
