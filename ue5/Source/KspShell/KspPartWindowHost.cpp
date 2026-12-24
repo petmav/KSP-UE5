@@ -282,6 +282,7 @@ void FKspPartWindowHost::Close()
 	Window.Reset();
 	Pressed.Reset();
 	Flows.Reset();
+	Changes.Reset();
 	bCloseRequested = false;
 	PartId = 0;
 }
@@ -322,6 +323,11 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 		Sim.SetPartResourceFlow(PartId, Flow.Key, Flow.Value);
 	}
 	Flows.Reset();
+	for (const FFieldChange& Change : Changes)
+	{
+		Sim.SetPartField(PartId, Change.ModuleIndex, Change.Name, Change.Value);
+	}
+	Changes.Reset();
 	const FKspCameraState& View = Sim.Camera();
 	if (!Assets || (View.bValid && View.bMapValid))
 	{
@@ -333,6 +339,14 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 		// the clicks are kept for the next Update: a command or a closing window must not come from inside a widget's own handler
 		SAssignNew(Window, SKspPartWindow, Assets)
 			.OnPressed_Lambda([this](int32 Module, const FString& Name) { Pressed.Emplace(Module, Name); })
+			.OnField_Lambda([this](int32 Module, const FString& Name, double Value, bool bClick)
+			{
+				// a dragged slider asks many times between two frames: the last value per field is what it asks for
+				// a dragged slider's last value stands for all; every click of a cycle button is one
+				FFieldChange* Change = bClick ? nullptr
+					: Changes.FindByPredicate([&](const FFieldChange& C) { return C.ModuleIndex == Module && C.Name == Name; });
+				(Change ? *Change : Changes.Add_GetRef({ Module, Name, 0.0 })).Value = Value;
+			})
 			.OnFlow_Lambda([this](const FString& Name, bool bOpen) { Flows.Emplace(Name, bOpen); })
 			.OnClosed_Lambda([this]() { bCloseRequested = true; });
 		Window->SetPosition(Fraction);
@@ -341,8 +355,7 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 	Sim.ReadPartWindow(PartId, Items);
 	TArray<FKspPartResourceRow> Resources;
 	Sim.ReadPartResources(PartId, Resources);
-	// the snapshot has the part's configuration name, not its localised title
-	Window->Update(FKspGame::ModelName(Part->ModelId), Items, Resources);
+	Window->Update(Sim.PartTitle(PartId), Items, Resources);
 	if (!bInViewport && World->GetFirstPlayerController() && GEngine->GameViewport && World->GetGameViewport() == GEngine->GameViewport)
 	{
 		GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 11);   // over the HUD

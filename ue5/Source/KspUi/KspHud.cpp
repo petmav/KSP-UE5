@@ -135,6 +135,7 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 {
 	Assets = InAssets;
 	OnCommand = Args._OnCommand;
+	OnMissionDialog = Args._OnMissionDialog;
 
 	VerticalSpeed = Text("vs_text", 14, FLinearColor::White, true);
 	Maneuver = Text("maneuver_readout", 12);
@@ -231,7 +232,9 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom)[Staging]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)[BuildFilter()]
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top)[Resources];
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top)[Resources]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center)[BuildMission()]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[BuildMissionDialog()];
 
 	// ScreenMessageStyle: upper centre, upper left, upper right, lower centre, kerbal EVA (placed with the upper centre)
 	const EHorizontalAlignment Horizontal[5] = { HAlign_Center, HAlign_Left, HAlign_Right, HAlign_Center, HAlign_Center };
@@ -290,7 +293,8 @@ void SKspHud::Update(const FKspHudData& Data)
 	RebuildStaging(Data.Staging);
 	UpdateFlight(Data.Flight);
 	UpdateBurn(Data.Burn);
-	UpdateFilter(Data.bMapView, Data.MapFilter);
+	UpdateFilter(Data.bMapView, Data.MapFilter, Data.FilterCounts);
+	UpdateMission(Data.Mission);
 	RebuildResources(Data.Resources);
 	RebuildMessages(Data.Messages);
 }
@@ -495,8 +499,11 @@ void SKspHud::RebuildResources(const TArray<FKspResourceRow>& Rows)
 
 void SKspHud::RebuildMessages(const TArray<FKspScreenMessage>& Messages)
 {
+	// a post puts its line last in its area (PostMessage's SetAsLastSibling, ScreenMessages.cs:380), a repeated post too
+	TArray<FKspScreenMessage> Ordered = Messages;
+	Ordered.StableSort([](const FKspScreenMessage& A, const FKspScreenMessage& B) { return A.StartTime < B.StartTime; });
 	FString Key;
-	for (const FKspScreenMessage& Message : Messages)
+	for (const FKspScreenMessage& Message : Ordered)
 	{
 		Key += FString::Printf(TEXT("%d.%s|"), Message.Style, *Message.Text);
 	}
@@ -509,13 +516,13 @@ void SKspHud::RebuildMessages(const TArray<FKspScreenMessage>& Messages)
 	{
 		Box->ClearChildren();
 	}
-	for (int32 I = 0; I < Messages.Num(); ++I)
+	for (int32 I = 0; I < Ordered.Num(); ++I)
 	{
 		FLinearColor Color = FLinearColor(1.0f, 0.85f, 0.2f);
 		TSharedRef<STextBlock> Block = Text(FName(*FString::Printf(TEXT("msg_%d"), I)), 14, FLinearColor::White, true);
-		Block->SetText(FText::FromString(KspPlainText(Messages[I].Text, Color)));
+		Block->SetText(FText::FromString(KspPlainText(Ordered[I].Text, Color)));
 		Block->SetColorAndOpacity(FSlateColor(Color));
 		Block->SetShadowOffset(FVector2D(1.0, 1.0));
-		MessageBoxes[FMath::Clamp(Messages[I].Style, 0, 4)]->AddSlot().AutoHeight().HAlign(HAlign_Center)[Block];
+		MessageBoxes[FMath::Clamp(Ordered[I].Style, 0, 4)]->AddSlot().AutoHeight().HAlign(HAlign_Center)[Block];
 	}
 }

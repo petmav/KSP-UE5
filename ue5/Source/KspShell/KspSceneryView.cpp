@@ -157,6 +157,15 @@ bool UKspSceneryView::Init(UWorld* InWorld, const FString& AssetRoot, const FStr
 			CityDoc = Value->AsObject();
 		}
 	}
+	// the space center screen has no body in core's snapshot: Kerbin's radius from the same prefab values (WP-UE-46)
+	HomeRadius = 0.0;
+	for (const TSharedPtr<FJsonValue>& Value : Prefab->GetArrayField(TEXT("bodies")))
+	{
+		if (Value->AsObject()->GetStringField(TEXT("bodyName")) == TEXT("Kerbin"))
+		{
+			HomeRadius = Value->AsObject()->GetObjectField(TEXT("celestialBody"))->GetNumberField(TEXT("Radius"));
+		}
+	}
 	const TArray<TSharedPtr<FJsonValue>>& RenderObjects = Render->GetArrayField(TEXT("objects"));
 	if (!Fields || !CityDoc || CityDoc->GetArrayField(TEXT("objects")).Num() != RenderObjects.Num())
 	{
@@ -609,6 +618,17 @@ void UKspSceneryView::Update(const FKspRenderAnchor& Anchor, TConstArrayView<FKs
 	}
 	City->SetActorLocationAndRotation(Location, Rotation, false, nullptr, ETeleportType::TeleportPhysics);
 	City->SetActorHiddenInGame(bHidden);
+}
+
+bool UKspSceneryView::HomeCity(double& OutBodyRadius, FVector& OutPosition, FQuat& OutRotation) const
+{
+	if (!bReady || HomeRadius <= 0.0)
+	{
+		return false;
+	}
+	OutBodyRadius = HomeRadius;
+	CityPose(Radial, RadiusOffset, FinalAngle, InitialUp, HomeRadius, OutPosition, OutRotation);
+	return true;
 }
 
 FTransform UKspSceneryView::CityTransform() const

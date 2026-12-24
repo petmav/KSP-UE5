@@ -11,7 +11,7 @@ struct FKspHudSprite;
 void KspDrawSprite(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geometry, const FKspHudSprite& Sprite, const FVector2f& Min,
 	const FVector2f& Max, FColor Color);
 /** A TextMeshPro string without its tags. */
-FString KspPlainText(const FString& Rich);
+KSPUI_API FString KspPlainText(const FString& Rich);
 /** The same; Color becomes the first colour tag's, and stays when there is none. */
 FString KspPlainText(const FString& Rich, FLinearColor& Color);
 

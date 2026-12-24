@@ -1,43 +1,34 @@
 // The older engine effects (WP-UE-16d): core's `fx_*` / ModuleRCS rows and PREFAB_PARTICLE emitters, run through the Shuriken-style
-// simulation of KspShuriken.h with the game's own prefab data (GameAssets/fx), drawn as camera facing quads and point lights.
+// simulation of KspShuriken.h with the game's own prefab data (GameAssets/fx), and their point lights. KspEffectsDraw.cpp draws them.
 // Nothing here decides what runs: that is core's (kspcore_fx.h). What KSP's own components do to the particles is ported:
 // FloatingOrigin.setOffset, SmokeTrailControl, FXFadeByPressure.
 #include "KspEffectsView.h"
 
 #include "Components/PointLightComponent.h"
-#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "KspShell.h"
 #include "KspSim.h"
-#include "KspTexture.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/Paths.h"
-#include "ProceduralMeshComponent.h"
 
 namespace
 {
-	/** KspSkyView.cpp: the sun's directional light. A gamma value of 1 of an unlit particle is a white surface under it. */
-	constexpr float SunLux = 10.0f;
-	/** The falloff exponent closest to Unity's built-in point light attenuation (1 / (1 + 25 (d/r)^2), zero at the range). */
+	/** KspSkyView.cpp: the sun's directional light, what a surface facing it gets from Unity's intensity 1. */
+	constexpr float LightLux = 10.0f;
+	/**
+	 * The game adds a point light's display values to those of the sun; Unreal adds light. One setting cannot give both a lit surface and a
+	 * dark one the game's picture, so it follows the sunlight (mean error in display values for the blue flames' light, 0.54, along its range):
+	 *   in the sun (surface at 0.7):  exponent 8 and I: 0.026    exponent 17.6 and I ^ 2.2: 0.087
+	 *   in the dark (surface at 0):   exponent 8 and I: 0.177    exponent 17.6 and I ^ 2.2: 0.044
+	 * 8 is the falloff exponent closest to Unity's attenuation (1 / (1 + 25 (d/r)^2), zero at the range), 17.6 = 8 * 2.2.
+	 */
 	constexpr float LightFalloff = 8.0f;
-	/** The mesh section grows in steps, so that it is not made again at every change of the particle count. */
-	constexpr int32 QuadStep = 64;
+	constexpr float DisplayGamma = 2.2f;
 
 	/** ParticleSystem.isPlaying is false again: a one-shot system past its duration with no particle left. */
 	bool IsFinished(const FKspLegacySystem& System)
 	{
 		return !System.Def->bLooping && System.Sim.Time >= System.Def->Duration && System.Sim.Particles.IsEmpty();
-	}
-
-	int32 GroupCount(const FString& Groups)
-	{
-		int32 Commas = 0;
-		for (const TCHAR C : Groups)
-		{
-			Commas += C == TEXT(',') ? 1 : 0;
-		}
-		return Groups.IsEmpty() ? 0 : Commas + 1;
 	}
 }
 
@@ -71,10 +62,6 @@ bool UKspEffectsView::LoadLibrary()
 
 void UKspEffectsView::Destroy(FKspLegacySystem& System)
 {
-	if (UProceduralMeshComponent* Mesh = System.Mesh.Get())
-	{
-		Mesh->DestroyComponent();
-	}
 	if (UPointLightComponent* Light = System.Light.Get())
 	{
 		Light->DestroyComponent();
@@ -176,6 +163,7 @@ void UKspEffectsView::UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const F
 			System->Id = Row.ObjectId;
 			System->Def = Def;
 			System->Plays = Row.Plays;
+			System->Tint = Def->Material.Tint;
 			System->Sim.Init(Def, HashCombine(Row.PartId, Row.ObjectId));
 		}
 		const bool bShown = Place(*System, Row.Node, Row.Local, (Row.Flags & KspFxLegacyFlag::Placed) != 0);
@@ -205,7 +193,6 @@ void UKspEffectsView::UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const F
 			}
 			System->bEmitting = bEmit;
 			System->Plays = Row.Plays;
-			System->GroupShifts = GroupCount(Row.Groups);
 			FKspShurikenStep& Step = System->Step;
 			Step.bSizes = (Row.Flags & KspFxLegacyFlag::SizesWritten) != 0;
 			Step.SizeMin = Row.StartSizeMin;
@@ -218,11 +205,11 @@ void UKspEffectsView::UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const F
 		{
 			if (Def->bSystem)
 			{
-				DrawSystem(World, *System, Frame);
+				DrawSystem(*System, Frame);
 			}
 			if (Def->bLight)
 			{
-				DrawLight(World, *System);
+				DrawLight(World, *System, Frame.SunFactor);
 			}
 		}
 	}
@@ -249,6 +236,7 @@ void UKspEffectsView::UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const F
 			System->Id = Row.Id;
 			System->bPrefabEffect = true;
 			System->Def = Def;
+			System->Tint = Def->Material.Tint;
 			System->Sim.Init(Def, HashCombine(Row.PartId, Row.Id));
 		}
 		const bool bShown = Place(*System, Row.Node, Row.Local, false) && !(Row.Flags & KspFxEmitterFlag::NodeHidden);
@@ -266,7 +254,6 @@ void UKspEffectsView::UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const F
 			System->Sim.Restart();
 		}
 		System->bEmitting = bEmit || (bRestart && bShown);
-		System->GroupShifts = 1;   // EffectBehaviour.OffsetParticles (EffectBehaviour.cs:42)
 		FKspShurikenStep& Step = System->Step;
 		const bool bResolved = (Row.Flags & KspFxEmitterFlag::Resolved) != 0;
 		const bool bBurst = (Row.Flags & KspFxEmitterFlag::Burst) != 0;
@@ -283,7 +270,7 @@ void UKspEffectsView::UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const F
 		RunSystem(*System, Frame, Fx, PartVelocity(Row.PartId));
 		if (World)
 		{
-			DrawSystem(World, *System, Frame);
+			DrawSystem(*System, Frame);
 		}
 	}
 
@@ -324,16 +311,10 @@ void UKspEffectsView::RunSystem(FKspLegacySystem& System, const FKspEffectsFrame
 	Step.Dt = Frame.bPaused ? 0.0f : Frame.Dt;
 	Step.bEmit = System.bEmitting;
 
-	// FloatingOrigin.setOffset moves the game's world (FloatingOrigin.cs:181) and with it the particles, which keeps them in place
-	// relative to the body; every list it walks then applies to them. A part's fx groups (FloatingOrigin.cs:219-241, once per group,
-	// with velocity x Random.value x deltaTime) or EffectBehaviour.OffsetParticles (:246), and the systems FXPrefab registered
-	// (FloatingOrigin.cs:251-275) once more: each shift beyond the first leaves the particle that much behind.
-	if (!Frame.bPaused && Fx.ShiftSeconds > 0.0)
-	{
-		const int32 Shifts = System.GroupShifts + (Def.bFxPrefab ? 1 : 0);
-		const FVector Delta = Shifts > 0 ? -double(Shifts - 1) * Fx.WorldShift : Fx.WorldShift;
-		System.Sim.Shift(Delta, PartVelocity, Fx.ShiftSeconds * FMath::Max(1, System.GroupShifts), System.GroupShifts > 0);
-	}
+	// Positions are relative to the body, so the game's origin shifts do not show: FloatingOrigin.setOffset moves the bodies and, for a system
+	// that FXPrefab registered (every fx_smokeTrail_*), the particles by the same amount (FloatingOrigin.cs:251-275). Its loop over the parts'
+	// fx groups (:219-241) and EffectBehaviour.OffsetParticles (EffectBehaviour.cs:46-82) change a copy of the particle, a struct, and never
+	// store it: they move nothing.
 	System.Sim.Step(Step);
 	System.LastLocation = Step.Location;
 	System.bHasLast = true;
@@ -343,14 +324,12 @@ void UKspEffectsView::RunSystem(FKspLegacySystem& System, const FKspEffectsFrame
 	{
 		const float Density = FMath::Clamp((float(Fx.ShipDensity) - Def.FadeEndDensity) / (Def.FadeStartDensity - Def.FadeEndDensity), 0.0f, 1.0f);
 		System.bRendererOn = Density > 0.001f;
-		UMaterialInstanceDynamic* Material = System.Material.Get();
-		if (Material && System.bRendererOn && Def.bSmokeTrail)
+		if (System.bRendererOn && Def.bSmokeTrail)
 		{
-			const FLinearColor Tint = Def.bFadeToColor
+			System.Tint = Def.bFadeToColor
 				? FLinearColor(FMath::Lerp(Def.FadedColor.R, Def.MaxAlpha, Density), FMath::Lerp(Def.FadedColor.G, Def.MaxAlpha, Density),
 					  FMath::Lerp(Def.FadedColor.B, Def.MaxAlpha, Density), FMath::Lerp(Def.FadedColor.A, Def.MaxAlpha, Density))
 				: FLinearColor(1.0f, 1.0f, 1.0f, FMath::Lerp(0.0f, Def.MaxAlpha, Density));
-			Material->SetVectorParameterValue(TEXT("Tint"), Tint);
 		}
 	}
 	++Cost.Systems;
@@ -358,156 +337,7 @@ void UKspEffectsView::RunSystem(FKspLegacySystem& System, const FKspEffectsFrame
 	Cost.SimulateMs += (FPlatformTime::Seconds() - Before) * 1000.0;
 }
 
-void UKspEffectsView::DrawSystem(UWorld* World, FKspLegacySystem& System, const FKspEffectsFrame& Frame)
-{
-	const double Before = FPlatformTime::Seconds();
-	UProceduralMeshComponent* Mesh = System.Mesh.Get();
-	const int32 Count = System.Sim.Particles.Num();
-	if (!Mesh && Count == 0)
-	{
-		return;
-	}
-	const FKspParticleDef& Def = *System.Def;
-	if (!Mesh)
-	{
-		const TCHAR* Master = Def.Material.Shader.Contains(TEXT("Additive (Soft)")) ? TEXT("M_KspParticleAdditiveSoft")
-			: Def.Material.Shader.Contains(TEXT("Additive")) ? TEXT("M_KspParticleAdditive") : TEXT("M_KspParticleAlpha");
-		const FString Path = FString::Printf(TEXT("/Game/Ksp/Materials/%s.%s"), Master, Master);
-		UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, *Path);
-		if (!Parent)
-		{
-			Warn(Path, FString::Printf(TEXT("%s is missing: run Scripts\\create_materials.ps1"), *Path));
-			return;
-		}
-		if (Def.Material.Texture.IsEmpty())
-		{
-			Warn(Def.Prefab, FString::Printf(TEXT("prefab %s has no particle texture: nothing is drawn"), *Def.Prefab));
-			return;
-		}
-		TObjectPtr<UTexture2D>& Texture = FxTextures.FindOrAdd(Def.Material.Texture);
-		if (!Texture)
-		{
-			Texture = KspTexture::LoadFile(FPaths::Combine(Library->GetDirectory(), Def.Material.Texture), true, TA_Wrap, TA_Wrap);
-		}
-		if (!Texture)
-		{
-			Warn(Def.Material.Texture, FString::Printf(TEXT("particle texture %s cannot be read: nothing is drawn"), *Def.Material.Texture));
-			return;
-		}
-		UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Parent, this);
-		Material->SetTextureParameterValue(TEXT("MainTex"), Texture);
-		Material->SetVectorParameterValue(TEXT("Tint"), Def.Material.Tint);
-		Material->SetScalarParameterValue(TEXT("Gain"), SunLux / UE_PI);
-		AActor* Actor = GetHost(World);
-		Mesh = NewObject<UProceduralMeshComponent>(Actor);
-		Mesh->SetMobility(EComponentMobility::Movable);
-		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Mesh->SetCastShadow(false);
-		Mesh->bUseAsyncCooking = false;
-		Mesh->SetupAttachment(Actor->GetRootComponent());
-		Mesh->RegisterComponent();
-		Mesh->SetMaterial(0, Material);
-		System.Mesh = Mesh;
-		System.Material = Material;
-		System.MeshQuads = 0;
-	}
-	Mesh->SetVisibility(!Frame.bHidden && System.bRendererOn && Count > 0);
-	if (Count == 0 || !System.bRendererOn || Frame.bHidden)
-	{
-		Cost.DrawMs += (FPlatformTime::Seconds() - Before) * 1000.0;
-		return;
-	}
-
-	const int32 Capacity = FMath::Max(System.MeshQuads, FMath::DivideAndRoundUp(Count, QuadStep) * QuadStep);
-	TArray<FVector> Vertices;
-	TArray<FVector2D> UVs;
-	TArray<FLinearColor> Colors;
-	Vertices.SetNumUninitialized(Capacity * 4);
-	UVs.SetNumZeroed(Capacity * 4);
-	Colors.SetNumZeroed(Capacity * 4);
-
-	const FVector Base = System.Location;
-	const FVector Eye = Frame.Camera.GetLocation();
-	const FVector ViewRight = Frame.Camera.GetRotation().GetRightVector(), ViewUp = Frame.Camera.GetRotation().GetUpVector();
-	const double SizePerDistance = double(Def.MaxParticleSize) * 2.0 * FMath::Tan(FMath::DegreesToRadians(Frame.VerticalFovDegrees) * 0.5);
-
-	// back to front for the systems that sort by distance
-	TArray<TPair<double, int32>> Order;
-	Order.Reserve(Count);
-	for (int32 I = 0; I < Count; ++I)
-	{
-		const FVector Centre = System.Sim.PositionOf(System.Sim.Particles[I], System.Step) - Frame.Origin;
-		Order.Emplace(Def.SortMode == 1 ? -FVector::DistSquared(Eye, Centre) : 0.0, I);
-	}
-	if (Def.SortMode == 1)
-	{
-		Order.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key < B.Key; });
-	}
-	const FVector2D Cell(1.0 / Def.TilesX, 1.0 / Def.TilesY);
-	const FVector2D Corner[4] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
-	for (int32 Q = 0; Q < Count; ++Q)
-	{
-		const FKspShurikenParticle& P = System.Sim.Particles[Order[Q].Value];
-		const FVector Centre = System.Sim.PositionOf(P, System.Step) - Frame.Origin;
-		FVector2D Size = System.Sim.SizeOf(P, System.Step.Scale) * FKspAxis::CmPerMetre;
-		if (Def.MaxParticleSize > 0.0f)
-		{
-			const double Limit = SizePerDistance * FVector::Dist(Eye, Centre);
-			const double Largest = FMath::Max(Size.X, Size.Y);
-			if (Largest > Limit)
-			{
-				Size *= Limit / Largest;
-			}
-		}
-		double Sine = 0.0, Cosine = 1.0;
-		FMath::SinCos(&Sine, &Cosine, double(P.Rotation));
-		// positive rotation turns the billboard clockwise on the screen
-		const FVector Right = (ViewRight * Cosine - ViewUp * Sine) * (0.5 * Size.X);
-		const FVector Top = (ViewUp * Cosine + ViewRight * Sine) * (0.5 * Size.Y);
-		const FVector C = Centre - Base;
-		Vertices[4 * Q] = C - Right - Top;
-		Vertices[4 * Q + 1] = C + Right - Top;
-		Vertices[4 * Q + 2] = C + Right + Top;
-		Vertices[4 * Q + 3] = C - Right + Top;
-		// the sheet's frames run left to right from the top row; v = 0 is the bottom, as Unity's
-		const int32 Tile = System.Sim.FrameOf(P);
-		const FVector2D Origin((Tile % Def.TilesX) * Cell.X, 1.0 - (Tile / Def.TilesX + 1) * Cell.Y);
-		const FLinearColor Color = System.Sim.ColorOf(P);
-		for (int32 V = 0; V < 4; ++V)
-		{
-			UVs[4 * Q + V] = (Origin + Corner[V] * Cell) * Def.Material.Scale + Def.Material.Offset;
-			Colors[4 * Q + V] = Color;
-		}
-	}
-	// the rest of the section: quads of no visible size and no opacity
-	for (int32 Q = Count; Q < Capacity; ++Q)
-	{
-		Vertices[4 * Q] = FVector::ZeroVector;
-		Vertices[4 * Q + 1] = FVector(0.0, 0.01, 0.0);
-		Vertices[4 * Q + 2] = FVector(0.0, 0.01, 0.01);
-		Vertices[4 * Q + 3] = FVector(0.0, 0.0, 0.01);
-	}
-	Mesh->SetWorldLocation(Base);
-	if (Capacity != System.MeshQuads)
-	{
-		TArray<int32> Triangles;
-		Triangles.Reserve(Capacity * 6);
-		for (int32 Q = 0; Q < Capacity; ++Q)
-		{
-			const int32 B = 4 * Q;
-			Triangles.Append({ B, B + 1, B + 2, B, B + 2, B + 3 });
-		}
-		Mesh->CreateMeshSection_LinearColor(0, Vertices, Triangles, TArray<FVector>(), UVs, Colors, TArray<FProcMeshTangent>(), false, false);
-		System.MeshQuads = Capacity;
-	}
-	else
-	{
-		Mesh->UpdateMeshSection_LinearColor(0, Vertices, TArray<FVector>(), UVs, Colors, TArray<FProcMeshTangent>(), false);
-	}
-	Cost.DrawMs += (FPlatformTime::Seconds() - Before) * 1000.0;
-}
-
-void UKspEffectsView::DrawLight(UWorld* World, FKspLegacySystem& System)
+void UKspEffectsView::DrawLight(UWorld* World, FKspLegacySystem& System, float SunFactor)
 {
 	const FKspParticleDef& Def = *System.Def;
 	UPointLightComponent* Light = System.Light.Get();
@@ -518,7 +348,6 @@ void UKspEffectsView::DrawLight(UWorld* World, FKspLegacySystem& System)
 		Light->SetMobility(EComponentMobility::Movable);
 		Light->SetCastShadows(false);
 		Light->bUseInverseSquaredFalloff = false;
-		Light->LightFalloffExponent = LightFalloff;
 		Light->AttenuationRadius = float(Def.LightRange * FKspAxis::CmPerMetre);
 		// the colour's bytes are the game's gamma values
 		Light->LightColor = Def.LightColor.ToFColor(false);
@@ -527,7 +356,7 @@ void UKspEffectsView::DrawLight(UWorld* World, FKspLegacySystem& System)
 		System.Light = Light;
 	}
 	Light->SetWorldLocation(System.Location);
-	// Unity's intensity 1 is what KSP's sun gives a surface facing it; here that is SunLux
-	Light->SetIntensity(System.LightIntensity * SunLux);
+	Light->SetLightFalloffExponent(FMath::Lerp(LightFalloff * DisplayGamma, LightFalloff, SunFactor));
+	Light->SetIntensity(FMath::Lerp(FMath::Pow(System.LightIntensity, DisplayGamma), System.LightIntensity, SunFactor) * LightLux);
 	Light->SetVisibility(System.bLightOn && System.LightIntensity > 0.0f);
 }

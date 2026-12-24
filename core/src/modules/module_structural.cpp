@@ -1217,6 +1217,8 @@ void ModuleDynamicNodes::InitializeNodeSets() {
         stateNames[static_cast<size_t>(i)] = SetList[static_cast<size_t>(i)].DisplayText;
         ToggleNodeSet(i, i == Get<int32_t>("NodeSetIdx"));
     }
+    // C# ModuleDynamicNodes.cs:108-114: the editor's control of setIndex names the node sets
+    if (BaseField* f = Fields()["setIndex"]; f != nullptr && f->uiControlEditor) f->uiControlEditor->stateNames = stateNames;
 }
 
 // ModuleDynamicNodes.cs:155

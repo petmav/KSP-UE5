@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "KspRenderAnchor.h"
+#include "KspSceneLightBridge.h"
 #include "KspSim.h"
 #include "KspSkyAssets.h"
 #include "UObject/Object.h"
@@ -31,6 +32,8 @@ struct FKspSkyFrame
 	FQuat PlanetariumRotation = FQuat::Identity;
 	/** The dominant body's ocean is drawn: the planet opacity of its sphere, which fades later than the land (WP-UE-11c). */
 	TOptional<float> OceanFade;
+	/** The game's light of this frame (UKspSceneLight). Unset without the extracted values: a white sun of 10 lux. */
+	TOptional<FKspSceneLight> Light;
 };
 
 /**
