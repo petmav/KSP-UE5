@@ -1,6 +1,7 @@
 // WP-50: GameSettings.cs (everything except the generated SetDefaultValues / Fields in game_settings_defaults.cpp), KeyboardLayout.cs
 // and TrackIR.Settings.
 #include "ksp/input/game_settings.hpp"
+#include "ksp/save/save_environment.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -396,6 +397,7 @@ GameSettings::ParseResult GameSettings::ParseCfg(const ConfigNode::NodePtr& conf
             flag3 = true;
         }
         if (flag3) WriteCfg();
+        SaveEnvironment::Current().SAVE_BACKUPS = SAVE_BACKUPS;  // GamePersistence reads it there (WP-FIX-23: the setting did not reach it)
         return ParseResult::Ok;
     }
     log::Warning("[GAME SETTINGS]: WARNING - settings.cfg file is incompatible with this version");

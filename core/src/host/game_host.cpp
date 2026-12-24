@@ -2089,7 +2089,8 @@ Enumerator GameHost::Impl::FlightAutoSave() {
         }
         MissionScreenMessage(KSP::Localization::Localizer::Format("#autoLOC_133397"), 2.0f);
         career.Sync();
-        GamePersistence::SaveGame(HighLogic::CurrentGame()->Updated(), "persistent", saveFolder, SaveMode::BACKUP);
+        // WP-FIX-23: a save that failed is tried again after the short interval (in the C# the exception ends the coroutine, FlightAutoSave.cs:64)
+        if (GamePersistence::SaveGame(HighLogic::CurrentGame()->Updated(), "persistent", saveFolder, SaveMode::BACKUP).empty()) continue;
         lastSaveSuccessful = true;
         log::Info(GameSettings::SAVE_BACKUPS > 0 ? "[AutoSave]: Game Backed Up and Saved" : "[AutoSave]: Game Saved");
     }
@@ -2819,11 +2820,17 @@ bool GameHost::NewGame(int mode, const std::string& saveName) {
     }
 }
 
+// WP-FIX-23: why a save was not read: the damage with the backup to take, or `otherwise`
+static std::string Unreadable(const std::string& file, const std::string& saveName, const char* otherwise) {
+    const std::string damage = GamePersistence::DamageReport(file, saveName);
+    return damage.empty() ? std::string(otherwise) + ": " + saveName + "/" + file : damage;
+}
+
 bool GameHost::LoadGame(const std::string& saveName, const std::string& file) {
     try {
         HighLogic::SaveFolder(saveName);
         std::unique_ptr<Game> game = GamePersistence::LoadGame(file, saveName, true, true);
-        if (!game) throw std::runtime_error("no such save or incompatible: " + saveName + "/" + file);
+        if (!game) throw std::runtime_error(Unreadable(file, saveName, "no such save or incompatible"));
         impl_->saveFolder = saveName;
         // a game is loaded in the main menu (MainMenu.cs:598): a scene still running ends there. Game.Load needs a ScenarioRunner, and with the
         // flags of a scene that has a planetarium it would make the vessels in a scene that is gone (WP-FIX-12)
@@ -2895,6 +2902,8 @@ bool GameHost::QuickLoad() {
     try {
         if (!impl_->flight || !impl_->flight->quickSave) throw std::runtime_error("quickload needs a running flight scene");
         if (!HasQuickSave()) throw std::runtime_error("no quicksave in " + impl_->saveFolder);
+        const std::string damage = GamePersistence::DamageReport("quicksave", HighLogic::SaveFolder());  // WP-FIX-23
+        if (!damage.empty()) throw std::runtime_error(damage);
         impl_->flight->quickSave->quickLoad("quicksave", HighLogic::SaveFolder());  // QuickSaveLoad.cs:252
         return true;
     } catch (const std::exception& e) {
@@ -2907,7 +2916,7 @@ bool GameHost::QuickLoad() {
 // ends in FlightDriver.StartAndFocusVessel and queues the FLIGHT scene load
 bool GameHost::ResumeFlight(const std::string& saveName, const std::string& file) {
     try {
-        if (!GamePersistence::LoadSFSFile(file, saveName)) throw std::runtime_error("no such save: " + saveName + "/" + file);
+        if (!GamePersistence::LoadSFSFile(file, saveName)) throw std::runtime_error(Unreadable(file, saveName, "no such save"));
         HighLogic::SaveFolder(saveName);
         impl_->saveFolder = saveName;
         // Out of a flight there may be no game at all (a cold start): the save is loaded as the current game first, as the main menu's
@@ -2957,7 +2966,7 @@ bool GameHost::FlyVessel(const std::string& saveName, const std::string& file, i
     try {
         const ConfigNode::NodePtr root = GamePersistence::LoadSFSFile(file, saveName);
         if (!root || !root->HasNode("GAME") || !root->GetNode("GAME")->HasNode("FLIGHTSTATE"))
-            throw std::runtime_error("no such save or no flight state: " + saveName + "/" + file);
+            throw std::runtime_error(Unreadable(file, saveName, "no such save or no flight state"));
         const auto* state = root->GetNode("GAME")->GetNode("FLIGHTSTATE");
         const int count = static_cast<int>(state->GetNodes("VESSEL").size());
         int index = vesselIndex < 0 ? std::stoi(state->GetValue("activeVessel").value_or("0")) : vesselIndex;

@@ -9,6 +9,7 @@ add_library(kspcore STATIC
     dotnet/ucrt_libm_gen.cpp
     dotnet/number.cpp
     dotnet/random.cpp
+    dotnet/safe_file.cpp
     dotnet/text.cpp
     dotnet/version.cpp
     unity/vector.cpp
