@@ -4,21 +4,28 @@
 #include "ksp/thermal/thermal_modules.hpp"
 
 #include <cmath>
-#include <cstdio>
 #include <limits>
 
+#include "ksp/core/log.hpp"
 #include "ksp/dotnet/math.hpp"
 #include "ksp/dotnet/mono_float.hpp"
+#include "ksp/dotnet/number.hpp"
+#include "ksp/events/game_events.hpp"
+#include "ksp/localization/localizer.hpp"
 #include "ksp/math/util_math.hpp"
+#include "ksp/modules/deployables.hpp"
+#include "ksp/modules/resource_processing.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/resources/part_resource_library.hpp"
+#include "ksp/resources/planetary_resources.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp {
 
 namespace M = dotnet::Math;
+using GE = events::GameEvents;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Radiators/RadiatorUtilities.cs:7
@@ -301,19 +308,125 @@ float ModuleAblator::CharScalar() const {
     const float num2 = f32store(fx(charMax) - fx(charMin));
     return f32store(fx(charMin) + fx(num2) * fx(num));
 }
-void ModuleAblator::UpdateColor() {}
+
+// ModuleAblator.cs:223
+void ModuleAblator::Update() {
+    if (!ThermalModuleEnvironment::loadedSceneIsFlight) return;
+    const bool show = PhysicsGlobals::ThermalDataDisplay() && Get<bool>("moduleIsEnabled");
+    Fields()["loss"]->guiActive = show;
+    Fields()["flux"]->guiActive = show;
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 Part* ModuleActiveRadiator::PartOf() const { return dynamic_cast<Part*>(part); }
 
-// ModuleActiveRadiator.cs:206 (the GameEvents subscription is the caller's: set partCachesDirty on onVesselStandardModification)
-void ModuleActiveRadiator::OnAwake() {}
+namespace {
+ModuleDeployableRadiator* RadiatorOf(Part& part) { return dynamic_cast<ModuleDeployableRadiator*>(part.FindModuleOfClass("ModuleDeployableRadiator")); }
+bool Extended(const ModuleDeployableRadiator& r) { return r.deployState() == ModuleDeployablePart::DeployState::EXTENDED; }
+constexpr const char* kRadiatorDebug[] = {"D_CoolParts", "D_RadCount", "D_HeadRoom", "D_Excess", "D_XferBase", "D_XferFin"};
+constexpr const char* kCoreDebug[] = {"D_CTE", "D_PTE", "D_GE", "D_EDiff", "D_partXfer", "D_coreXfer", "D_RadSat", "D_RadCap",
+                                      "D_TRU", "D_RCA", "D_CoolPercent", "D_CoolAmt", "D_POT", "D_XTP", "D_Excess"};
+std::string Text(double v) { return dotnet::FormatDoubleG(v); }  // double.ToString()
+}  // namespace
 
-// :152
+// Part.cs:1313
+bool ModuleActiveRadiator::isRadiator(Part& part, bool& extended) {
+    const ModuleDeployableRadiator* r = RadiatorOf(part);
+    if (r == nullptr) return false;
+    extended = Extended(*r);
+    return true;
+}
+
+// ModuleActiveRadiator.cs:206; the event and action methods are bound here (the C# attribute scan does it)
+void ModuleActiveRadiator::OnAwake() {
+    Events().Bind("Activate", BaseEvent::Handler([this] { Activate(); }));
+    Events().Bind("Shutdown", BaseEvent::Handler([this] { Shutdown(); }));
+    Actions().Bind("ToggleRadiatorAction", [this](KSPActionParam& p) { ToggleRadiatorAction(p); });
+    Actions().Bind("ActivateAction", [this](KSPActionParam& p) { ActivateAction(p); });
+    Actions().Bind("ShutdownAction", [this](KSPActionParam& p) { ShutdownAction(p); });
+    if (!subscribed_) GE::onVesselStandardModification.Add(this, &ModuleActiveRadiator::OnVesselStandardModification);
+    subscribed_ = true;
+}
+
+// ModuleActiveRadiator.cs:211
+ModuleActiveRadiator::~ModuleActiveRadiator() {
+    if (subscribed_) GE::onVesselStandardModification.Remove(this, &ModuleActiveRadiator::OnVesselStandardModification);
+}
+
+// ModuleActiveRadiator.cs:477
+void ModuleActiveRadiator::OnVesselStandardModification(Vessel* v) {
+    if (!partCachesDirty && PartOf() != nullptr && v == PartOf()->vessel) partCachesDirty = true;
+}
+
+// ModuleActiveRadiator.cs:92
+void ModuleActiveRadiator::ToggleRadiatorAction(KSPActionParam&) {
+    Set<bool>("IsCooling", !Get<bool>("IsCooling"));
+    UpdateStatus();
+}
+// ModuleActiveRadiator.cs:113
+void ModuleActiveRadiator::ActivateAction(KSPActionParam&) { Activate(); }
+// ModuleActiveRadiator.cs:119
+void ModuleActiveRadiator::ShutdownAction(KSPActionParam&) { Shutdown(); }
+
+// ModuleActiveRadiator.cs:125
+void ModuleActiveRadiator::Activate() {
+    Set<bool>("IsCooling", true);
+    UpdateStatus();
+}
+// ModuleActiveRadiator.cs:132
+void ModuleActiveRadiator::Shutdown() {
+    Set<bool>("IsCooling", false);
+    UpdateStatus();
+}
+
+// ModuleActiveRadiator.cs:138 (MonoUtilities.RefreshPartContextWindow: the shell reads the window every frame)
+void ModuleActiveRadiator::UpdateStatus() {
+    if (_depRad != nullptr) return;
+    const bool cooling = Get<bool>("IsCooling");
+    Events()["Activate"]->active = !cooling;
+    Events()["Shutdown"]->active = cooling;
+}
+
+// ModuleActiveRadiator.cs:152
 void ModuleActiveRadiator::Start() {
     originalMaxEnergyTranfer = Get<double>("maxEnergyTransfer");
-    if (deployableExtended) Set<bool>("IsCooling", Get<bool>("IsCooling"));  // CheckIfDeployable: the deployable decides in FixedUpdate
+    CheckIfDeployable();
+    UpdateStatus();
 }
+
+// ModuleActiveRadiator.cs:165
+void ModuleActiveRadiator::CheckIfDeployable() {
+    _depRad = RadiatorOf(*PartOf());
+    if (_depRad == nullptr) return;
+    for (const char* a : {"ToggleRadiatorAction", "ActivateAction", "ShutdownAction"}) Actions()[a]->active = false;
+    for (const char* e : {"Activate", "Shutdown"}) Events()[e]->active = false;
+}
+
+// ModuleActiveRadiator.cs:178
+void ModuleActiveRadiator::CheckDebugFields() {
+    for (const char* f : kRadiatorDebug) Fields()[f]->guiActive = PhysicsGlobals::ThermalDataDisplay();
+}
+
+void ModuleActiveRadiator::Debug(const char* field, const std::string& text) {
+    if (Fields()[field]->guiActive) Set<std::string>(field, text);
+}
+
+// ModuleActiveRadiator.cs:371
+bool ModuleActiveRadiator::CheckResources() {
+    bool extended = false;
+    if (isRadiator(*PartOf(), extended) && !extended) {
+        Set<std::string>("status", Localizer::Format("#autoLOC_232021"));
+        statusValue = -1.0;
+        return false;
+    }
+    std::string status = Get<std::string>("status");
+    const bool fine = resHandler.UpdateModuleResourceInputs(status, 1.0, 0.9, true);
+    Set<std::string>("status", status);
+    return fine;
+}
+
+// ModuleActiveRadiator.cs:509
+std::string ModuleActiveRadiator::GetModuleDisplayName() { return Localizer::Format("#autoLOC_7000029"); }
 
 // :485
 void ModuleActiveRadiator::CheckPartCaches() {
@@ -341,32 +454,34 @@ bool ModuleActiveRadiator::IsSibling(Part& targetPart) {
     return false;
 }
 
-// :216 (the adjuster block and the status text are not ported: status keeps the percentage)
+// ModuleActiveRadiator.cs:216 (without the adjusters)
 void ModuleActiveRadiator::FixedUpdate() {
     Part& p = *PartOf();
     if (!ThermalModuleEnvironment::loadedSceneIsFlight || p.vessel == nullptr) return;
     CheckPartCaches();
-    if (deployableExtended) Set<bool>("IsCooling", deployableExtended());
+    if (_depRad != nullptr) Set<bool>("IsCooling", Extended(*_depRad));
     if (!Get<bool>("IsCooling")) {
+        if (!idleShown_) Set<std::string>("status", Localizer::Format("#autoLOC_6001415"));  // the same text on every step
+        idleShown_ = true;
         statusValue = -1.0;
         return;
     }
-    if (checkResources && !checkResources()) return;
+    idleShown_ = false;
+    if (!CheckResources()) return;
     Set<double>("maxEnergyTransfer", originalMaxEnergyTranfer);  // ApplyMaxEnergyTransferAdjustments with no adjusters
     const double num = M::Round(100.0 * p.fields.temperature / (p.fields.maxTemp * p.fields.radiatorHeadroom), 2, dotnet::MidpointRounding::ToEven);
     if (num != statusValue) {
-        char buf[64];
-        std::snprintf(buf, sizeof buf, "%.2f%%", num);
-        Set<std::string>("status", std::string(buf));
+        Set<std::string>("status", dotnet::FormatDoubleF(num, 2) + "%");
         statusValue = num;
     }
+    CheckDebugFields();
     bool extended = false;
-    if (isRadiator && isRadiator(p, extended) && !extended) return;
+    if (isRadiator(p, extended) && !extended) return;
     int num2 = 0;
     int count = static_cast<int>(activeRadiatorParts.size());
     while (count-- > 0) {
         bool ext2 = false;
-        if (isRadiator && isRadiator(*activeRadiatorParts[count], ext2)) {
+        if (isRadiator(*activeRadiatorParts[count], ext2)) {
             if (ext2) num2++;
         } else {
             num2++;
@@ -378,9 +493,10 @@ void ModuleActiveRadiator::FixedUpdate() {
     }
 }
 
-// :276
+// ModuleActiveRadiator.cs:276
 void ModuleActiveRadiator::InternalCooling(Radiators::RadiatorData& rad, int radCount) {
     Part& p = *PartOf();
+    Debug("D_RadCount", std::to_string(radCount));
     coolParts.clear();
     hotParts.clear();
     int count = static_cast<int>(nonRadiatorParts.size());
@@ -404,6 +520,7 @@ void ModuleActiveRadiator::InternalCooling(Radiators::RadiatorData& rad, int rad
         }
     }
     const int count3 = static_cast<int>(coolParts.size());
+    Debug("D_CoolParts", std::to_string(count3) + "/" + std::to_string(hotParts.size()));
     for (int j = 0; j < count3; j++) {
         Radiators::RadiatorData radiatorData = coolParts[j];
         double num2 = (radiatorData.Energy - radiatorData.MaxEnergy) / static_cast<double>(TimeWarp::fixedDeltaTime());
@@ -411,11 +528,15 @@ void ModuleActiveRadiator::InternalCooling(Radiators::RadiatorData& rad, int rad
         const double maxEnergyTransfer = Get<double>("maxEnergyTransfer");
         const double val = M::Min(rad.EnergyCap - rad.Energy, maxEnergyTransfer) / static_cast<double>(TimeWarp::fixedDeltaTime());
         double num3 = M::Min(val, num2);
+        Debug("D_XferBase", Text(num3));
         num3 *= M::Min(1.0, Get<double>("energyTransferScale"));
         if (num3 > 0.0 && !p.vessel->IsFirstFrame()) {
             radiatorData.part->AddThermalFlux(0.0 - num3);
             p.AddThermalFlux(num3);
         }
+        Debug("D_Excess", Text(num2));
+        Debug("D_HeadRoom", Text(val));
+        Debug("D_XferFin", Text(num3));
     }
 }
 
@@ -429,7 +550,61 @@ void ModuleCoreHeat::OnAwake() {
         c.Add(0.0f, 0.0f);
         Set<FloatCurve>("PassiveEnergy", c);
     }
+    if (!subscribed_) GE::onVesselStandardModification.Add(this, &ModuleCoreHeat::OnVesselStandardModification);
+    subscribed_ = true;
 }
+
+// ModuleCoreHeat.cs:426
+ModuleCoreHeat::~ModuleCoreHeat() {
+    if (subscribed_) GE::onVesselStandardModification.Remove(this, &ModuleCoreHeat::OnVesselStandardModification);
+}
+
+// ModuleCoreHeat.cs:669
+void ModuleCoreHeat::OnVesselStandardModification(Vessel* v) {
+    if (!partCachesDirty && PartOf() != nullptr && v == PartOf()->vessel) partCachesDirty = true;
+}
+
+// ModuleCoreHeat.cs:609
+void ModuleCoreHeat::OnLoad(const ConfigNode& node) {
+    if (PartOf() == nullptr || PartOf()->vessel == nullptr) return;
+    try {
+        PartModule::OnLoad(node);
+        lastUpdateTime = ResourceUtilities::GetValue(node, "lastUpdateTime", lastUpdateTime);
+    } catch (const std::exception& ex) {
+        log::Error(std::string("[COREHEAT] - Error in - OnLoad - ") + ex.what());
+    }
+}
+
+// ModuleCoreHeat.cs:626
+void ModuleCoreHeat::OnSave(ConfigNode& node) {
+    PartModule::OnSave(node);
+    node.AddValue("lastUpdateTime", lastUpdateTime);
+}
+
+// ModuleCoreHeat.cs:161 (the D_* fields are looked up by name at use)
+void ModuleCoreHeat::Start() { UpdateConverterModuleCache(); }
+
+// ModuleCoreHeat.cs:664
+void ModuleCoreHeat::UpdateConverterModuleCache() {
+    converterCache.clear();
+    for (const auto& m : PartOf()->Modules())
+        if (auto* c = dynamic_cast<BaseConverter*>(m.get())) converterCache.push_back(c);
+}
+
+// ModuleCoreHeat.cs:181
+void ModuleCoreHeat::CheckDebugFields() {
+    const bool show = PhysicsGlobals::ThermalDataDisplay();
+    if (show == debugShown_) return;  // all fifteen follow the one switch
+    debugShown_ = show;
+    for (const char* f : kCoreDebug) Fields()[f]->guiActive = show;
+}
+
+void ModuleCoreHeat::Debug(const char* field, const std::string& text) {
+    if (Fields()[field]->guiActive) Set<std::string>(field, text);
+}
+
+// ModuleCoreHeat.cs:701
+std::string ModuleCoreHeat::GetModuleDisplayName() { return Localizer::Format("#autoLoc_6003033"); }
 
 // :107 CoreTemperature
 double ModuleCoreHeat::CoreTemperature() const {
@@ -439,12 +614,16 @@ double ModuleCoreHeat::CoreTemperature() const {
     return Get<double>("CoreThermalEnergy") / PartOf()->fields.thermalMass;
 }
 
-// :255 (ScreenMessages.PostScreenMessage is the shell's)
+// ModuleCoreHeat.cs:255
 void ModuleCoreHeat::CheckCoreShutdown() {
     if (CoreTemperature() <= Get<double>("CoreShutdownTemp")) return;
-    int count = static_cast<int>(converters.size());
+    UpdateConverterModuleCache();  // part.FindModulesImplementing<BaseConverter>(): the same list
+    int count = static_cast<int>(converterCache.size());
     while (count-- > 0) {
-        if (!converters[count]->autoShutdown && converters[count]->stopResourceConverter) converters[count]->stopResourceConverter();
+        if (!converterCache[count]->Get<bool>("AutoShutdown")) {
+            ResourceProcessingEnvironment::screenMessages.push_back(Localizer::Format("#autoLOC_204715"));
+            converterCache[count]->StopResourceConverter();
+        }
     }
 }
 
@@ -454,34 +633,34 @@ void ModuleCoreHeat::ResolveNetEnergy() {
     energyTemp = 0.0;
 }
 
-// :359
+// ModuleCoreHeat.cs:359
 void ModuleCoreHeat::ResolveConverterEnergy(double deltaTime) {
-    const int count = static_cast<int>(converters.size());
+    const int count = static_cast<int>(converterCache.size());
     for (int i = 0; i < count; i++) {
-        ConverterState* baseConverter = converters[i];
-        if (baseConverter->isActivated && baseConverter->generatesHeat && !(baseConverter->lastTimeFactor < 1E-09)) {
-            double num = static_cast<double>(baseConverter->temperatureModifier->Evaluate(static_cast<float>(CoreTemperature()))) * deltaTime;
+        BaseConverter* baseConverter = converterCache[i];
+        if (baseConverter->Get<bool>("IsActivated") && baseConverter->Get<bool>("GeneratesHeat") && !(baseConverter->lastTimeFactor < 1E-09)) {
+            double num = static_cast<double>(baseConverter->Ref<FloatCurve>("TemperatureModifier").Evaluate(static_cast<float>(CoreTemperature()))) * deltaTime;
             if (baseConverter->lastTimeFactor > 1.0) num /= baseConverter->lastTimeFactor;
             if (CoreTemperature() > Get<double>("CoreTempGoal") + Get<double>("CoreTempGoalAdjustment"))
-                num -= num * baseConverter->crewHeatBonus;
+                num -= num * static_cast<double>(baseConverter->GetCrewHeatBonus());
             AddEnergyToCore(num);
             baseConverter->lastHeatFlux = GetLastFlux();
         }
     }
 }
 
-// :382
+// ModuleCoreHeat.cs:382 (the part's modules, which is the cache's list)
 bool ModuleCoreHeat::HasActiveConverters() const {
-    int count = static_cast<int>(converters.size());
+    int count = static_cast<int>(converterCache.size());
     while (count-- > 0)
-        if (converters[count]->isActivated && !(converters[count]->lastTimeFactor <= 1E-09)) return true;
+        if (converterCache[count]->Get<bool>("IsActivated") && !(converterCache[count]->lastTimeFactor <= 1E-09)) return true;
     return false;
 }
-// :399
+// ModuleCoreHeat.cs:399
 bool ModuleCoreHeat::HasEnabledConverters() const {
-    int count = static_cast<int>(converters.size());
+    int count = static_cast<int>(converterCache.size());
     while (count-- > 0)
-        if (converters[count]->isActivated) return true;
+        if (converterCache[count]->Get<bool>("IsActivated")) return true;
     return false;
 }
 
@@ -544,7 +723,7 @@ void ModuleCoreHeat::MoveCoreEnergyToRadiators(double excess, double deltaTime) 
     for (int i = 0; i < count; i++) {
         Part* part_ = activeRadiatorParts[i];
         bool extended = false;
-        if (ModuleActiveRadiator::isRadiator && ModuleActiveRadiator::isRadiator(*part_, extended) && !extended) continue;
+        if (ModuleActiveRadiator::isRadiator(*part_, extended) && !extended) continue;
         ModuleActiveRadiator* mar = dynamic_cast<ModuleActiveRadiator*>(part_->FindModuleOfClass("ModuleActiveRadiator"));
         if (mar->Get<bool>("IsCooling") && (!mar->Get<bool>("parentCoolingOnly") || mar->IsSibling(*PartOf()))) {
             num += mar->Get<double>("maxEnergyTransfer");
@@ -592,21 +771,31 @@ void ModuleCoreHeat::MoveCoreEnergyToRadiators(double excess, double deltaTime) 
         Part* part3 = vRadList[l];
         ModuleActiveRadiator* mar = dynamic_cast<ModuleActiveRadiator*>(part3->FindModuleOfClass("ModuleActiveRadiator"));
         const double num11 = mar->Get<double>("maxEnergyTransfer") / 50.0 / num;
+        Debug("D_POT", Text(num11));
         const double xferToPart = num10 * num11 / deltaTime;
+        Debug("D_XTP", Text(xferToPart));
         AddFluxToRadiator(*part3, xferToPart, deltaTime);
     }
+    Debug("D_Excess", Text(excess));
+    Debug("D_RadCap", Text(num));
+    Debug("D_RadSat", Text(num3));
+    Debug("D_TRU", Text(val));
+    Debug("D_CoolPercent", Text(num7));
+    Debug("D_RCA", Text(val));
+    Debug("D_CoolAmt", Text(num8));
 }
 
-// :273
+// ModuleCoreHeat.cs:273
 void ModuleCoreHeat::FixedUpdate() {
     const double deltaTime = GetDeltaTime();
+    CheckDebugFields();
     Part& p = *PartOf();
     if (!ThermalModuleEnvironment::loadedSceneIsFlight || p.vessel == nullptr) return;
     CheckPartCaches();
     CheckCoreShutdown();
     CheckStartingTemperature();
     if (!(deltaTime < 1E-09)) {
-        AddEnergyToCore(static_cast<double>(Get<FloatCurve>("PassiveEnergy").Evaluate(static_cast<float>(CoreTemperature()))) * deltaTime);
+        AddEnergyToCore(static_cast<double>(Ref<FloatCurve>("PassiveEnergy").Evaluate(static_cast<float>(CoreTemperature()))) * deltaTime);
         const double num = p.fields.thermalMass * p.fields.temperature;
         const double num2 = p.fields.thermalMass * (Get<double>("CoreTempGoal") + Get<double>("CoreTempGoalAdjustment"));
         double num3 = 0.0;
@@ -626,7 +815,6 @@ void ModuleCoreHeat::FixedUpdate() {
             num4 = CoreThermalEnergy * Get<double>("CoreEnergyMultiplier") * Get<double>("CoreToPartRatio") * Get<double>("HeatTransferMultiplier");
         }
         lastFlux = num3;
-        Set<double>("lastFlux", lastFlux);
         if (!p.vessel->IsFirstFrame()) p.AddThermalFlux(lastFlux);
         num4 *= deltaTime;
         AddEnergyToCore(num4);
@@ -640,6 +828,14 @@ void ModuleCoreHeat::FixedUpdate() {
             MoveCoreEnergyToRadiators(excess2, deltaTime);
         }
         ResolveNetEnergy();
+        if (debugShown_) {
+            Debug("D_CTE", Text(Get<double>("CoreThermalEnergy")));
+            Debug("D_PTE", Text(num));
+            Debug("D_GE", Text(num2) + " [" + Text(Get<double>("CoreTempGoal") + Get<double>("CoreTempGoalAdjustment")) + "]");
+            Debug("D_partXfer", Text(num3));
+            Debug("D_coreXfer", Text(num4));
+            Debug("D_EDiff", Text(energy));
+        }
     }
 }
 

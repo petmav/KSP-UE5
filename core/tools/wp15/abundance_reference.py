@@ -14,9 +14,16 @@ import json
 import math
 import os
 import re
+import struct
 import sys
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # abundance() works without it; main(), which writes the data file, does not: float32 through struct (WP-28c)
+    class np:
+        @staticmethod
+        def float32(x):
+            return struct.unpack("<f", struct.pack("<f", float(x)))[0]
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.abspath(os.path.join(HERE, "..", ".."))

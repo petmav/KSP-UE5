@@ -29,6 +29,7 @@
 #include "ksp/host/commnet_host.hpp"  // WP-39c
 #include "science_dialog.hpp"
 #include "interior_host.hpp"
+#include "processing_host.hpp"
 #include "inventory_host.hpp"
 #include "space_center_host.hpp"
 #include "tracking_station_host.hpp"
@@ -399,6 +400,7 @@ struct GameHost::Impl : MissionHostScene {
     CommNetHost commnet;  // WP-39c (ksp/host/commnet_host.hpp): the communication network of the scene
     void CommNetFrame(double dt);
     CareerHost career;  // WP-46b (career_host.hpp): the ScenarioModules of the flight, space center and editor scenes
+    ProcessingHost processing;  // WP-28c (processing_host.hpp): what converters, drills, scanners and heat modules read of the game
     std::unique_ptr<TrackingStationHost> tracking;  // WP-44c
     std::unique_ptr<SpaceCenterHost> spaceCenter;  // WP-46a (space_center_host.hpp)
     std::unique_ptr<DebugHost> debug;              // WP-58a (debug_host.hpp)
@@ -1693,6 +1695,7 @@ void GameHost::Impl::Flight::FixedUpdateScript() {
     im.planetarium.FixedUpdate();
     tw.FixedUpdate();  // TimeWarp.FixedUpdate (:405), trace seq 19
     KSP_FRAME_LAP("fixed: planetarium, warp");
+    im.processing.SetClocks();  // WP-28c
     bubble->FixedUpdate();
     eva->AfterFixedUpdate();  // WP-32b: OnCollision* / OnTrigger* of the kerbals outside
     KSP_FRAME_LAP("fixed: physics bubble");
@@ -1784,7 +1787,9 @@ void GameHost::Impl::Flight::UpdateScript() {
         quickSave->RunDelayedCalls(Time::time);
     }
     KSP_FRAME_LAP("update: input, commands, warp");
+    im.processing.SetClocks();  // WP-28c
     bubble->Update();
+    im.processing.Update([this](const std::string& text, float duration) { im.MissionScreenMessage(text, duration); });
     // Unity's Invoke, after Update (WP-FIX-12): OrbitDriver's unlockFrameSwitch (OrbitDriver.cs:332; without it a vessel on rails changes
     // its sphere of influence once and never again), the trip loggers' LogVesselSituation (ModuleTripLogger.cs:96)
     for (Vessel* v : FlightGlobals::Vessels)
@@ -1994,6 +1999,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
     requestedScene = -1;
     frameCount = 0;
     fixedSteps = 0;
+    processing.Prepare();  // WP-28c: ResourceScenario is one of the modules Game.Load makes in every scene but the main menu
     // WP-46b: before the scene's Game.Load makes the modules (the space center host does its own)
     if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Prepare(scheduler, GameProcess::Config().gameRoot, Kerbin());
     if (s == GameScenes::FLIGHT) {
@@ -2021,6 +2027,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
         }
     }
     if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Start();
+    processing.Start();
     ReseedUnityRandom();  // WP-FIX-11: after the scene's PQS seeded it, as KSP's scene scripts do
     // FlightAutoSave.cs:36 (Start: CurrentGame.Parameters.Flight.CanAutoSave)
     if (s == GameScenes::FLIGHT && HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Parameters->Flight.CanAutoSave)
@@ -2139,6 +2146,7 @@ void GameHost::Impl::EndScene() {
     commnet.SceneEnd();  // WP-39c: while the scene's vessels and scenario modules exist
     if (spaceCenter) spaceCenter->End();
     career.End();  // WP-46b: while the scene's vessels still exist
+    processing.End();
     loop->RemoveScript("KspHost.Inventory");  // WP-33b
     inventory.reset();
     flight.reset();
@@ -3197,6 +3205,7 @@ size_t GameHost::NodeDetails(const kspcore_node_detail** out) {
 size_t GameHost::PartWindow(uint32_t partId, kspcore_part_window_item* out, size_t capacity) {
     Part* p = impl_->LoadedPart(partId);
     if (p == nullptr) return 0;
+    if (impl_->flight) impl_->processing.WindowRead(*p);  // WP-28c: UIPartActionController.ItemListContains(part)
     impl_->windowItems = ListPartWindow(*p);
     for (size_t i = 0; i < impl_->windowItems.size() && i < capacity; ++i) {
         const PartWindowItem& it = impl_->windowItems[i];

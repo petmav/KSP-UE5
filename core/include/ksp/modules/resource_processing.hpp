@@ -29,6 +29,7 @@
 #include "ksp/physics/vessel_ranges.hpp"
 #include "ksp/resources/resource_broker.hpp"
 #include "ksp/resources/resource_types.hpp"
+#include "ksp/thermal/thermal_types.hpp"
 #include "ksp/unity/vector.hpp"
 #include "ksp/vessel/vessel_types.hpp"
 
@@ -78,7 +79,9 @@ struct ProcessingVessel {
     ProcessingBody mainBody;
     double PeA = 0.0, ApA = 0.0, inclination = 0.0;  // vessel.orbit
     std::vector<Part*> parts;                        // vessel.parts
-    std::vector<ProcessingCrewMember> crew;          // vessel.GetVesselCrew()
+    std::vector<ProcessingCrewMember> crew;          // vessel.GetVesselCrew(); with a `source` its crew is asked instead (HasSpecialist)
+    Vessel* source = nullptr;                        // the real vessel (FromVessel): what few modules read is asked of it when they do
+    std::string SituationText() const;               // Vessel.SituationString (Vessel.cs:739)
     bool LandedOrSplashed() const { return Landed || Splashed; }
 };
 
@@ -107,12 +110,14 @@ struct ResourceProcessingEnvironment {
     static double UniversalTime();
     static inline float timeSinceLevelLoad = 10.0f;  // Time.timeSinceLevelLoad
     static inline bool flightReady = true;           // FlightGlobals.ready
-    // ModuleCoreHeat.CoreTemperature of a part's core heat module (a property of the thermal package); unset: 0
+    // ModuleCoreHeat.CoreTemperature of a part's core heat module; unset: the module's own (ksp/thermal/thermal_modules.hpp)
     static inline std::function<double(PartModule&)> coreTemperature;
     // ModuleAnimationGroup.isDeployed (animation package); unset: deployed
     static inline std::function<bool(PartModule&)> animationGroupDeployed;
     // the model-dependent checks: Physics.Raycast along the impact transform (drills / harvester); unset: true (a hit)
     static inline std::function<bool(PartModule&)> impactRaycast;
+    // part.FindModelTransform(name) != null (impactTransformCache); unset: false, no ray is cast
+    static inline std::function<bool(Part&, const std::string& name)> hasModelTransform;
     // CBAttributeMapSO.GetAtt(lat, lon) of the vessel's main body, through ResourceUtilities.GetBiome (radians); nullopt = no biome
     struct Biome {
         std::string name, displayname;
@@ -125,6 +130,10 @@ struct ResourceProcessingEnvironment {
     static inline OverlayGeneratorState overlay;
     static void Reset();
     static const ProcessingVessel* VesselOf(const Part* p);
+    // `base.vessel != null`. No record is made: a vessel that is still loading has not all its values yet
+    static bool HasVessel(const Part* p);
+    // Each pass over the vessels' modules (a physics step, a frame) counts it up: a record is made once per vessel and pass
+    static inline uint64_t messagePass = 1;
     // the record of a real Vessel (the host installs `vesselOf` with it)
     static ProcessingVessel FromVessel(Vessel& v);
 };
@@ -139,10 +148,11 @@ public:
 // ======================================================= BaseConverter =========================================================
 
 // BaseConverter.cs:6 (abstract; IAnimatedModule / IOverheatDisplay / IConstruction members are plain methods)
-class BaseConverter : public PartModule, public IAnimatedModule {
+class BaseConverter : public PartModule, public IAnimatedModule, public IOverheatDisplay {
 public:
     using PartModule::PartModule;
     IAnimatedModule* AsAnimatedModule() override { return this; }
+    IOverheatDisplay* AsOverheatDisplay() override { return this; }
     std::vector<ResourceRatio> inputList, outputList, reqList;  // :8-:12 (null until OnAwake)
     bool listsCreated = false;
     std::unique_ptr<IResourceBroker> ownedBroker_;      // :71 _resBroker
@@ -191,10 +201,10 @@ public:
     virtual void FixedUpdate();                                                      // :500 (Unity message)
     virtual void TallyEfficiencyModifiers();                                         // :557
     virtual void ConvertRecipeToUnits(ConversionRecipe& recipe);                     // :566
-    virtual float GetHeatThrottle();                                                 // :621
+    float GetHeatThrottle() override;                                                // :621
     virtual void CheckForShutdown();                                                 // :635
     virtual int HasSpecialist(const std::string& effect);                            // :648
-    virtual bool IsOverheating();                                                    // :671
+    bool IsOverheating() override;                                                   // :671
     virtual void PreProcessing() {}                                                  // :681
     virtual void PostUpdateCleanup() {}                                              // :685
     virtual void PostProcess(const ConverterResults& result, double deltaTime);      // :689
@@ -202,9 +212,9 @@ public:
     virtual bool IsSituationValid() override;                                                 // :714
     virtual void OnOverheat(double amount = 1.0);                                    // :720
     virtual double GetFlux() { return lastHeatFlux; }                                // :727
-    virtual bool DisplayCoreHeat();                                                  // :732
-    virtual double GetCoreTemperature();                                             // :737
-    virtual double GetGoalTemperature();                                             // :747
+    bool DisplayCoreHeat() override;                                                 // :732
+    double GetCoreTemperature() override;                                            // :737
+    double GetGoalTemperature() override;                                            // :747
     virtual bool CanBeDetached() { return !Get<bool>("IsActivated"); }               // :757
     virtual bool CanBeOffset() { return !Get<bool>("IsActivated"); }                 // :762
     virtual bool CanBeRotated() { return !Get<bool>("IsActivated"); }                // :767
@@ -450,10 +460,9 @@ public:
 class ModuleAlternator : public PartModule {
 public:
     using PartModule::PartModule;
-    // IEngineStatus.normalizedOutput of the engine found by FindEngineNearby / ModuleRoboticServoRotor.normalizedOutput (the engine and
-    // robotics packages own them): the host binds them
+    // IEngineStatus.normalizedOutput of the engine found by FindEngineNearby / ModuleRoboticServoRotor.normalizedOutput: OnStart binds them (WP-28c)
     std::function<float()> engineNormalizedOutput;   // `engine != null` when set
-    std::function<float()> rotorNormalizedOutput;    // ModuleRoboticServoRotor.normalizedOutput (`rotor != null` is the module being found)
+    std::function<float()> rotorNormalizedOutput;    // `rotor != null` is the module being found
     PartModule* rotor = nullptr;                     // :7 (FindModuleImplementing<ModuleRoboticServoRotor>)
     bool serenityInstalled = true;                   // ExpansionsLoader.IsExpansionInstalled("Serenity")
     std::vector<std::function<float(float)>> outputAdjusters;  // AdjusterAlternatorBase.ApplyOutputAdjustment
@@ -503,6 +512,7 @@ public:
     static inline double epsilon = 1E-15;            // :46
 
     void OnAwake() override;                          // :110
+    ~ModuleResourceDrain() override;
     void OnStart(StartState state) override;          // :121
     void OnStartFinished(StartState state) override;  // :147
     void FixedUpdate();                               // :157
@@ -548,6 +558,8 @@ public:
     std::map<std::string, float> fxGroupPower;
 
 private:
+    bool subscribed_ = false;
+    Part* resourcesOwner_ = nullptr;                  // the part whose PartResources resourcesAvailable points to
     bool isDraining() const { return Get<bool>("isDraining"); }
     void UpdateVFXToUse();                            // :302
     void UpdatePriorityIndices();                     // :337

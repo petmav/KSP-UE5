@@ -497,12 +497,14 @@ TEST_CASE("WP-28 BaseConverter: OnLoad lists and lastUpdateTime, OnSave, start /
     conv->StopResourceConverterAction(p);
     // StartResourceConverter with an undeployed animation group posts the message and leaves the converter off (:173)
     conv->hasAnimationGroup = true;
-    conv->partAnimationModule = conv;
+    conv->partAnimationModule = AddModuleTo(*rig.host, "ModuleAnimationGroup");
     ResourceProcessingEnvironment::animationGroupDeployed = [](PartModule&) { return false; };
     conv->StartResourceConverter();
     CHECK_FALSE(conv->Get<bool>("IsActivated"));
     REQUIRE(ResourceProcessingEnvironment::screenMessages.size() == 1);
-    CHECK(ResourceProcessingEnvironment::screenMessages[0] == "#autoLOC_6010007");
+    // :212-213: the message names the group's action, both texts at their defaults (ModuleAnimationGroup.cs:41, :50)
+    CHECK(ResourceProcessingEnvironment::screenMessages[0] ==
+          Localizer::Format("#autoLOC_6010007", {Localizer::Format("#autoLOC_6001333", {std::string("#autoLOC_6002383")})}));
     ResourceProcessingEnvironment::animationGroupDeployed = [](PartModule&) { return true; };
     conv->StartResourceConverter();
     CHECK(conv->Get<bool>("IsActivated"));
@@ -996,6 +998,7 @@ TEST_CASE("WP-28 ModuleAsteroidDrill / ModuleCometDrill: PrepareRecipe branches,
         const float PowerConsumption = drill->Get<float>("PowerConsumption");
         d.info->set_currentMassVal(10.0);
         d.info->set_massThresholdVal(8.0);
+        d.rig.host->fields.thermalMass = 1.0;  // no FlightIntegrator here; ModuleCoreHeat.CoreTemperature divides by it: an empty core is at 0 K
         d.res[0]->Set<float>("abundance", 0.3f);
         d.res[1]->Set<float>("abundance", 0.2f);
         // :45 PrepareRecipe. No potato part on the vessel: the first status
@@ -1256,7 +1259,7 @@ TEST_CASE("WP-28 ModuleAlternator: engine / rotor output, single tick threshold,
     CHECK_FALSE(alt->resHandler.moduleResourceBasedPrimaryIsInput);
     // OnLoad / OnStart (:37, :44): the output field takes the module's name, units (localised) and format
     alt->OnLoad(ConfigNode("MODULE"));
-    CHECK(alt->Fields()["outputRate"]->guiName == alt->Get<std::string>("outputName"));
+    CHECK(alt->Fields()["outputRate"]->guiName == Loc(alt->Get<std::string>("outputName").c_str()));  // BaseField.cs:51
     CHECK(alt->Fields()["outputRate"]->guiUnits == Localizer::Format(alt->Get<std::string>("outputUnits")));
     CHECK(alt->Fields()["outputRate"]->guiFormat == alt->Get<std::string>("outputFormat"));
     alt->OnStart(StartState::Flying);
