@@ -16,7 +16,7 @@ physicalObject::~physicalObject() {
     if (world != nullptr && world->IsValid(rb)) world->RemoveBody(rb);
 }
 
-// physicalObject.cs:22 Start (the coroutine's first part)
+// The first part of the coroutine Start (physicalObject.cs:22)
 void physicalObject::DelayColliders() {
     waiting_ = true;
     waited_ = 0.0f;
