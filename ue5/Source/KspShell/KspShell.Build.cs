@@ -9,7 +9,8 @@ public class KspShell : ModuleRules
 		// UBT joins a game module's sources into one file from 32 sources on. Helpers in anonymous namespaces have the same names in several files
 		// here (ReadJson, GammaToLinear, SunLux ...), so the files are compiled one by one, as below that number.
 		bUseUnity = false;
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "KspCoreBridge", "KspUi" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "KspCoreBridge", "KspUi",
+			"KspFxRender" });   // the effects' drawing pass, part of KspEffectsView.h
 		// part meshes and textures are built at run time from the game's own files (KspPartAssets)
 		PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "StaticMeshDescription", "ImageCore", "ImageWrapper", "RenderCore", "RHI",
 			"ProceduralMeshComponent",

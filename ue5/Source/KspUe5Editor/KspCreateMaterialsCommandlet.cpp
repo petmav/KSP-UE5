@@ -1,6 +1,6 @@
 #include "KspCreateMaterialsCommandlet.h"
+#include "KspCreateLightMaterials.h"
 #include "KspCreateSurfaceMaterials.h"
-#include "KspCreateParticleMaterials.h"
 #include "KspCreateSkyMaterials.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -175,6 +175,7 @@ namespace
 	 * that Unreal's Lambert term multiplies it with, so a lit and an unshadowed pixel get the game's value and cast shadows still work.
 	 */
 	const TCHAR* PartShading = TEXT(
+		"#define KSP_LIN(C) ((C) <= 0.04045 ? (C) / 12.92 : pow(max((C), 1e-7) * (1 / 1.055) + 0.055 / 1.055, 2.4))\n"
 		"float3 T = Tex <= 0.0031308 ? Tex * 12.92 : 1.055 * pow(max(Tex, 1e-7), 1 / 2.4) - 0.055;\n"
 		"float3 Te = Emi <= 0.0031308 ? Emi * 12.92 : 1.055 * pow(max(Emi, 1e-7), 1 / 2.4) - 0.055;\n"
 		"float3 Sm = SpecMapRgb <= 0.0031308 ? SpecMapRgb * 12.92 : 1.055 * pow(max(SpecMapRgb, 1e-7), 1 / 2.4) - 0.055;\n"
@@ -201,27 +202,37 @@ namespace
 		"	Light = Raw * (1 - Col.rgb * 0.5) + Col.rgb * 0.5;\n"
 		"}\n"
 		"float3 Spec = Mapped > 0.5 ? float3(0, 0, 0) : pow(max(NH, 1e-6), Power) * Amount * SpecCol.rgb;\n"
-		"float LF = saturate(Sun.w / SunUnit);\n"
-		"float Lc = pow(max(LF, 1e-6), 1 / 2.2);\n"
+		"float Unit = SunUnit, LF = saturate(Sun.w / SunUnit);\n"
+		"float3 Lc = pow(max(LF, 1e-6), 1 / 2.2), Kl = LF;\n"
 		"float3 A = pow(max(Amb.rgb, 0) / SunUnit, 1 / 2.2);\n"
+		// ksp.Light 1 (UKspSceneLight, WP-UE-11e): the game's own ambient and sunlight; colour value 1 is a scene colour of 1, and the
+		// engine's sun gives what takes the ambient's screen value to the sum's
+		"bool Game = AmbG.w > 0.5;\n"
+		"if (Game)\n"
+		"{\n"
+		"	Unit = 1; A = AmbG.rgb; Lc = SunG.rgb;\n"
+		"	Kl = max(KSP_LIN(A + Lc) - KSP_LIN(A), 0);\n"
+		"	LF = max(Kl.r, max(Kl.g, Kl.b));\n"
+		"}\n"
 		"Em *= Masked > 0.5 ? Cover : Opacity;\n"
 		"float3 Base = min(Ambient * A + Em, 1);\n"
 		"float3 Lit = min(Base + Lc * (Diff * Light + ((Raw > 0.001) ? Spec : float3(0, 0, 0))), 1);\n"
 		"float3 E = pow(max(Base, 0), 2.2);\n"
 		"float3 L = pow(max(Lit, 0), 2.2);\n"
-		"float K = N * LF;\n"
+		"if (Game) { E = KSP_LIN(Base); L = KSP_LIN(max(Lit, 0)); }\n"
+		"float3 K = N * Kl;\n"
 		"float3 Albedo;\n"
 		"if (Raw > 0.001 && LF > 1e-4)\n"
 		"{\n"
 		"	Albedo = max(L - E, 0) / max(K, 1e-4);\n"
-		"	Glow = (E + max(Albedo - 1, 0) * K) * SunUnit;\n"
+		"	Glow = (E + max(Albedo - 1, 0) * K) * Unit;\n"
 		"	Albedo = min(Albedo, 1);\n"
 		"}\n"
 		"else\n"
 		"{\n"
 		// the sun gives nothing here: other lights see the surface's own colour
 		"	Albedo = pow(max(Diff, 0), 2.2);\n"
-		"	Glow = (Wrap > 0.5 ? L : E) * SunUnit;\n"
+		"	Glow = (Wrap > 0.5 ? L : E) * Unit;\n"
 		"}\n"
 		"Alpha = Masked > 0.5 ? Cover : Facing * Cover + (Fresnel >= 0 ? max(Spec.r, max(Spec.g, Spec.b)) * (Raw > 0.001 ? 1 : 0) * SpecAlpha : 0);\n"
 		"float F0 = dot(Sm, float3(0.299, 0.587, 0.114));\n"
@@ -364,6 +375,18 @@ namespace
 			Sun->ParameterName = TEXT("Sun");
 			Sun->ParameterId = Collection->GetParameterId(TEXT("Sun"));
 			In(TEXT("Sun"), Sun);
+			for (const TPair<const TCHAR*, const TCHAR*>& Value : { TPair<const TCHAR*, const TCHAR*>(TEXT("AmbG"), TEXT("AmbientGamma")),
+				TPair<const TCHAR*, const TCHAR*>(TEXT("SunG"), TEXT("SunGamma")) })
+			{
+				UMaterialExpressionCollectionParameter* P = G.Add<UMaterialExpressionCollectionParameter>();
+				P->Collection = Collection;
+				P->ParameterName = Value.Value;
+				P->ParameterId = Collection->GetParameterId(Value.Value);
+				In(Value.Key, P);
+			}
+			// the mark M_KspGammaLight knows these surfaces by: they are on the game's sum already. This occlusion has no other use here
+			// (no static light, no sky light)
+			Out->AmbientOcclusion.Connect(0, G.Constant(254.0f / 255.0f));
 			In(TEXT("Nrm"), G.Add<UMaterialExpressionPixelNormalWS>());
 			In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
 			Out->BaseColor.Connect(0, Code);
@@ -531,6 +554,19 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	Air.Id = FGuid(0x4B535031, 0x41697200, 0x00000000, 0x00000003);
 	Air.DefaultValue = FLinearColor(1.0f, 0.0f, 0.0f, 0.0f);
 	Collection->VectorParameters.Add(Air);
+	// UKspSceneLight (WP-UE-11e): the game's own gamma-space ambient, sunlight and unfaded sunlight, and the up vector (w: ksp.Light.SkyGround).
+	// AmbientGamma.w is the switch every material reads: 1 with ksp.Light 1, else 0 and none of the four is used
+	const TPair<const TCHAR*, FLinearColor> Light[] = { { TEXT("AmbientGamma"), FLinearColor(0.35f, 0.35f, 0.35f, 0.0f) },
+		{ TEXT("SunGamma"), FLinearColor(0.9f, 0.9f, 0.9f, 1.0f) }, { TEXT("ScaledSunGamma"), FLinearColor(0.9f, 0.9f, 0.9f, 1.0f) },
+		{ TEXT("Up"), FLinearColor(0.0f, 0.0f, 1.0f, 0.0f) } };
+	for (int32 I = 0; I < UE_ARRAY_COUNT(Light); ++I)
+	{
+		FCollectionVectorParameter P;
+		P.ParameterName = Light[I].Key;
+		P.Id = FGuid(0x4B535031, 0x4C697400, 0x00000000, 0x00000010 + I);
+		P.DefaultValue = Light[I].Value;
+		Collection->VectorParameters.Add(P);
+	}
 	Collection->PostEditChange();
 	bOk &= SaveAsset(Collection);
 
@@ -558,6 +594,6 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	bOk &= SaveAsset(WhiteLinear);
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, false);   // trees, grass and rocks (WP-UE-11d)
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, true);
-	bOk &= KspParticleMaterials::Create(White);   // plumes (WP-UE-16b)
+	bOk &= KspLightMaterials::Create(Collection);   // the scene's light (WP-UE-11e)
 	return bOk ? 0 : 1;
 }

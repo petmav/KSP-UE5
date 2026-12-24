@@ -11357,6 +11357,53 @@ spacewalk beyond `capi.eva*`, Unreal (on hold).
 No golden, tolerance, expected hash or data file was changed or added. The AddressSanitizer runs above are from before the merge of int13 and before the quicksave
 part; they were not repeated.
 
+## WP-UE-14d: switch and cycle fields of the part window (branch `wpue14d`)
+
+`kspcore_part_window` gave a `UI_Toggle` field's `value_text` as "True" / "False"; KSP's window shows the control's enabled / disabled text
+(`UIPartActionToggle.cs:44-62`, `UI_Toggle.cs:15-17`). Fixed in `src/host/part_window.cpp` (`ValueText`); `capi.flight_data` checks
+"Enabled" / "Disabled" for the RCS switch against the mirror's `dictionary.cfg:6540-6541`.
+
+`UI_Cycle` (`UIPartActionCycle.cs`): `UI_Control::stateNames` holds the attribute's names (`ModuleDynamicNodes` sets its own,
+`ModuleDynamicNodes.cs:108-114`), `value_text` is the localised name, `kspcore_part_field` returns `KSPCORE_PART_CONTROL_CYCLE` (new value 3;
+value = state index, `max_value` = last index) and `KSPCORE_CMD_PART_FIELD` on it is one click (d0 ignored), with the same lock, scene and
+symmetry rules as the other controls. No struct or function added, ABI version 2. `capi.flight_data` checks a reaction wheel and a pair of
+radial parachutes of `harness/inputs/Ships/SPH/Rocket-power VTOL.craft`: names, next, wrap-around, counterpart. The control lock itself is
+not exercised. The rest of the package is the Unreal
+shell: `ue5/STATUS.md`, "Flight screen: the data of WP-UE-04d and the missions".
+
+## WP-UE-11e: the light of the scene, core side (branch `wpue11e`)
+
+`ksp/host/scene_light.hpp`: `ComputeAmbient` (DynamicAmbientLight.cs: vacuum ambient, the body's `atmosphericAmbientColor` by pressure, the
+map's, the player's ambient boosts) and `ComputeSunLight` (Sun.cs: colour, intensity, the fade below the horizon), pure functions in single
+precision. `kspcore_scene_light_get` (`kspcore/kspcore_light.h`) feeds them from the flight host; the values of the game's scene files come
+from the caller. Additive: `KSPCORE_ABI_VERSION` stays 2, no command.
+
+Gate: `test_scene_light.cpp` against `tests/data/wpue11e/scene_light_reference.txt` (sha256
+`1f2afae6b2881824f2da76e615397a4c41412e6d9896a8debe7302e076dfc6a6`), written by `tools/scene_light/reference.py` from the C#, not from the port;
+its body colours are those of `harness/golden/serialized/celestial_bodies.serialized.json` (sha256 in the file's head), the scene values are
+made up. Compared bit for bit. `capi.camera` calls the C function in a flight.
+
+## WP-UE-46: the calls the career shell makes (branch `wpue46`, 2026-12-24)
+
+No dataset, golden or tolerance was added or changed. The shell's side is in `ue5/STATUS.md`.
+
+* New ctest `capi.career_shell` (pure C, `tests/capi/capi_career_shell.c`): the calls in the shell's order over the game mirror, the
+  reduced models and the harness's craft files; with its own stand-in career values, or the extracted ones under `KSP_EXTRACTION_ROOT`
+  (both pass, the latter local only).
+* `kspcore_game_date` (`kspcore_game.h`; KSPUtil.cs:605 PrintDateCompact). ABI version stays 2.
+* The host sets `ShipTemplateEnvironment::partTechAvailable` / `isExperimentalPart` at process start (ShipTemplate.cs:146-153). The
+  craft list marked every craft compatible before, whatever the career had researched.
+* `DeltaVEngineInfo` throws `NullReferenceException` where the C# does for a part without a vessel (DeltaVEngineInfo.cs:692); it
+  dereferenced a null pointer. Met when a craft was launched soon after the editor loaded: the editor ship's delta-v coroutine ran with
+  the loaded scene already FLIGHT.
+* `capi.flight_slice_twin` `2c4ae66445a41c81` and `capi.kerbalx_orbit` `1d5bfde53474dab6` unchanged.
+
+## WP-UE-58: the debug console and the sounds in the Unreal shell (branch `wpue58`)
+
+The shell side is in `ue5/STATUS.md` ("Debug window, music and interface sounds"). Core is unchanged (no new ABI, `KSPCORE_ABI_VERSION` 2). One test added:
+`capi.ue_shell` calls `kspcore_debug.h` and `kspcore_audio.h` in the shell's order: on a sim with no game (console unavailable, menu theme for a named scene,
+a cue heard once), then a launch and the space center in the same sim.
+
 ## WP-39c: the communication network in the hosted game (branch `wp39c`, from `int13` 463fbf5b)
 
 WP-39 ported the network; this package runs it in the hosted game (`ksp/host/commnet_host.hpp`, `host/commnet_host.cpp`) and adds it to the

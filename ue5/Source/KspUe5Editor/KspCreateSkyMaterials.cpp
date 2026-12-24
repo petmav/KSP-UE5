@@ -222,10 +222,14 @@ namespace
 		World->TransformSourceType = TRANSFORMSOURCE_Tangent;
 		World->TransformType = TRANSFORM_World;
 
-		UMaterialExpressionCollectionParameter* Ambient = G.Add<UMaterialExpressionCollectionParameter>();
-		Ambient->Collection = Collection;
-		Ambient->ParameterName = TEXT("Ambient");
-		Ambient->ParameterId = Collection->GetParameterId(TEXT("Ambient"));
+		auto Shared = [&G, Collection](const TCHAR* Parameter)
+		{
+			UMaterialExpressionCollectionParameter* P = G.Add<UMaterialExpressionCollectionParameter>();
+			P->Collection = Collection;
+			P->ParameterName = Parameter;
+			P->ParameterId = Collection->GetParameterId(Parameter);
+			return P;
+		};
 
 		// The rim as the game's "(RimAerial) Standard" computes it: the ramp is read along the direction of the light (0 on the whole day
 		// side, growing past the terminator) at its upper edge; half a pixel in, because it wraps around.
@@ -238,11 +242,15 @@ namespace
 
 		G.Code(TEXT("float3 L = normalize(SunDir.xyz);\n"
 			"float3 Albedo = Tex * Tint.rgb;\n"
-			"float White = max(Lux, 0.001) / 3.14159265;\n"
-			"float3 Colour = Albedo * (saturate(dot(Normal, L)) * saturate(dot(Vn, L) * 8 + 0.5) * White + Amb.rgb);\n"
+			"float Day = saturate(dot(Normal, L)) * saturate(dot(Vn, L) * 8 + 0.5);\n"
 			"float Edge = pow(saturate(1 - dot(Vn, V)), max(RimPower, 0.1));\n"
 			// added in gamma space, as displayed: in linear light a faint rim would outshine dark water
 			"float3 Glow = pow(max(RampColour, 0), 1 / 2.2) * Edge * RimBlend * Rim;\n"
+			// ksp.Light 1: the game's sum in gamma space (the scaled-space light has no horizon fade, Sun.cs:110), the rim added on top of it
+			"if (Ambient.w > 0.5)\n"
+			"	return float4(pow(pow(max(Albedo, 0), 1 / 2.2) * (Ambient.rgb + Light.rgb * Day) + Glow, 2.2) + Air * AirInFront, Opacity);\n"
+			"float White = max(Lux, 0.001) / 3.14159265;\n"
+			"float3 Colour = Albedo * (Day * White + Amb.rgb);\n"
 			"Colour = pow(pow(max(Colour / White, 0), 1 / 2.2) + Glow, 2.2) * White;\n"
 			"return float4(Colour + Air * AirInFront, Opacity);"));
 		G.In(TEXT("Tex"), Main);
@@ -252,7 +260,9 @@ namespace
 		G.In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
 		G.In(TEXT("SunDir"), G.Vector(TEXT("SunDirection"), FLinearColor(1, 0, 0, 0)));
 		G.In(TEXT("Lux"), G.Scalar(TEXT("SunLux"), 10.0f));
-		G.In(TEXT("Amb"), Ambient);
+		G.In(TEXT("Amb"), Shared(TEXT("Ambient")));
+		G.In(TEXT("Ambient"), Shared(TEXT("AmbientGamma")));
+		G.In(TEXT("Light"), Shared(TEXT("ScaledSunGamma")));
 		G.In(TEXT("RampColour"), Ramp);
 		G.In(TEXT("RimPower"), G.Scalar(TEXT("_rimPower"), 3.0f));
 		G.In(TEXT("RimBlend"), G.Scalar(TEXT("_rimBlend"), 1.0f));

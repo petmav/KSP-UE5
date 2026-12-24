@@ -4,6 +4,7 @@
 #include "KspNavball.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Notifications/SProgressBar.h"
@@ -29,6 +30,7 @@ void SKspPartWindow::Construct(const FArguments& Args, const FKspHudAssets* InAs
 {
 	Assets = InAssets;
 	OnPressed = Args._OnPressed;
+	OnField = Args._OnField;
 	OnFlow = Args._OnFlow;
 	OnClosed = Args._OnClosed;
 	SAssignNew(TitleText, STextBlock).Tag("pw_title").Font(Assets->Font(12, true)).ColorAndOpacity(FSlateColor(FLinearColor::White));
@@ -96,13 +98,14 @@ void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowIte
 		{
 			OpenGroups.Add(Item.GroupName, !Item.bGroupCollapsed);
 		}
-		NewKey += FString::Printf(TEXT("%d.%s.%s.%s.%d|"), Item.Kind, *ItemKey(Item), *Item.GuiName, *Item.GroupTitle,
-			int32(Item.GroupName.IsEmpty() || OpenGroups[Item.GroupName]));
+		NewKey += FString::Printf(TEXT("%d.%s.%s.%s.%d.%d|"), Item.Kind, *ItemKey(Item), *Item.GuiName, *Item.GroupTitle,
+			int32(Item.GroupName.IsEmpty() || OpenGroups[Item.GroupName]), Item.ControlKind);
 	}
 	for (const FKspPartResourceRow& Row : Resources)
 	{
-		NewKey += FString::Printf(TEXT("%s.%s.%d|"), *Row.Name, *Row.Title, int32(Row.bFlowButton));
+		NewKey += FString::Printf(TEXT("%s.%s.%s.%d|"), *Row.Name, *Row.Title, *Row.Label, int32(Row.bFlowButton));
 	}
+	Fields = Items;
 	if (NewKey != Key)
 	{
 		Key = NewKey;
@@ -130,6 +133,12 @@ void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowIte
 			Values[I]->SetText(FText::FromString(KspPlainText(Items[I].ValueText, Color)));
 			Values[I]->SetColorAndOpacity(FSlateColor(Color));
 		}
+		if (Sliders[I])
+		{
+			// SetSliderValue (UIPartActionFloatRange.cs:94): where core's value lies in the range
+			const double Range = Items[I].ControlMax - Items[I].ControlMin;
+			Sliders[I]->SetValue(Range > 0.0 ? float(FMath::Clamp((Items[I].ControlValue - Items[I].ControlMin) / Range, 0.0, 1.0)) : 0.0f);
+		}
 	}
 }
 
@@ -138,6 +147,8 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 	Rows->ClearChildren();
 	Values.Reset();
 	Values.SetNum(Items.Num());
+	Sliders.Reset();
+	Sliders.SetNum(Items.Num());
 	ShownCount = 0;
 	const TSharedPtr<SWidget> Close = Controls.FindRef("close");
 	Controls.Reset();
@@ -155,6 +166,20 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 			return;
 		}
 		SAssignNew(Values[I], STextBlock).Tag(FName(*(TEXT("pw_value_") + Id))).Font(Assets->Font(10));
+		TSharedRef<SWidget> Value = Values[I].ToSharedRef();
+		if (Item.ControlKind == KspPartControl::Toggle || Item.ControlKind == KspPartControl::Cycle)
+		{
+			// the button shows the state's text; a switch asks for the other state (OnTap, UIPartActionToggle.cs:64-73), a cycle is
+			// one click to the next one (UIPartActionCycle.cs:45-53), which core takes
+			const bool bCycle = Item.ControlKind == KspPartControl::Cycle;
+			Value = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(6.0f, 0.0f))
+				.OnClicked_Lambda([this, I, bCycle]()
+				{
+					OnField.ExecuteIfBound(Fields[I].ModuleIndex, Fields[I].Name, Fields[I].ControlValue != 0.0 ? 0.0 : 1.0, bCycle);
+					return FReply::Handled();
+				})[Value];
+			Controls.Add(FName(*(FString(bCycle ? TEXT("cycle_") : TEXT("toggle_")) + Id)), Value);
+		}
 		Rows->AddSlot().AutoHeight()
 		[
 			SNew(SHorizontalBox)
@@ -163,8 +188,20 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 				SNew(STextBlock).Tag(FName(*(TEXT("pw_name_") + Id))).Font(Assets->Font(10)).ColorAndOpacity(FSlateColor(FLinearColor(0.8f, 0.8f, 0.8f)))
 				.Text(FText::FromString(KspPlainText(Item.GuiName)))
 			]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(10.0f, 0.0f, 0.0f, 0.0f)[Values[I].ToSharedRef()]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(10.0f, 0.0f, 0.0f, 0.0f)[Value]
 		];
+		if (Item.ControlKind == KspPartControl::FloatRange)
+		{
+			// Mathf.Lerp over the range (OnValueChanged, UIPartActionFloatRange.cs:50); snapping and the one-step rule are core's
+			SAssignNew(Sliders[I], SSlider).IsFocusable(false).MouseUsesStep(false)
+				.OnValueChanged_Lambda([this, I](float Fraction)
+				{
+					const FKspPartWindowItem& Field = Fields[I];
+					OnField.ExecuteIfBound(Field.ModuleIndex, Field.Name, Field.ControlMin + double(Fraction) * (Field.ControlMax - Field.ControlMin), false);
+				});
+			Controls.Add(FName(*(TEXT("slider_") + Id)), Sliders[I]);
+			Rows->AddSlot().AutoHeight()[Sliders[I].ToSharedRef()];
+		}
 	};
 	TSet<FString> Done;
 	for (int32 I = 0; I < Items.Num(); ++I)
@@ -207,7 +244,9 @@ void SKspPartWindow::RebuildResources(const TArray<FKspPartResourceRow>& Resourc
 			+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
 			[
 				SNew(STextBlock).Tag(FName(*(TEXT("pr_name_") + Name))).Font(Assets->Font(10, true)).ColorAndOpacity(FSlateColor(FLinearColor::White))
-				.Text(FText::FromString(KspPlainText(Resources[I].Title)))
+				.Text(FText::FromString(KspPlainText(Resources[I].Label.IsEmpty() ? Resources[I].Title : Resources[I].Label)))
+				// the tooltip KSP gives a shortened name (UIPartActionResource.cs:26-31)
+				.ToolTipText(Resources[I].Label.IsEmpty() ? FText::GetEmpty() : FText::FromString(Resources[I].Title))
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.0f, 0.0f, 0.0f, 0.0f)
 			[
