@@ -533,3 +533,8 @@
 2026-12-24 21:19:24  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     413.7 s  rc=0
 2026-12-24 23:29:03  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor   1,170.9 s  rc=6
 2026-12-24 23:31:26  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      41.1 s  rc=0
+2026-12-25 00:33:29  eva KspUe5.Eva                                   158.0 s  rc=255
+2026-12-25 00:35:04  eva KspUe5.Eva.Pictures                           50.4 s  rc=0
+2026-12-25 00:36:30  eva KspUe5.Parts                                  28.0 s  rc=0
+2026-12-25 00:37:34  eva KspUe5.FlightScreen                           51.0 s  rc=0
+2026-12-25 00:38:22  eva KspUe5.Effects                                34.9 s  rc=0

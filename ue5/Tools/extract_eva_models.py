@@ -311,6 +311,24 @@ def holder_of(kerbal):
     return next(n for n in chains[0] if n in common)
 
 
+def jet_paths(kerbal, holder):
+    """The jets' paths below the holder as extract_fx_particles.walk names them: a further child of the same name gets "#1", "#2" ...
+    (two of the kerbals have two groups that are both called "Y+")."""
+    def step(n):
+        node = kerbal.order[n]
+        same = [i for i, o in enumerate(kerbal.order) if o["parent"] == node["parent"] and o["name"] == node["name"]]
+        return node["name"] if same[0] == n else "%s#%d" % (node["name"], same.index(n))
+
+    out = {}
+    for n in sorted({n for nodes in kerbal.fx_groups().values() for n in nodes if n >= 0}):
+        steps, up = [], n
+        while up != holder:
+            steps.insert(0, step(up))
+            up = kerbal.order[up]["parent"]
+        out[str(n)] = "/".join(steps)
+    return out
+
+
 # ---- all of it ----------------------------------------------------------------------------------------------------------------------
 
 def suit_combos(g, ex, missing):
@@ -346,9 +364,10 @@ def extract(g, ex, loader_key, skin, jets):
             doc = k.describe()
             holder = holder_of(k)
             doc["fx"]["prefab"], doc["fx"]["holder"] = name, holder
-            base = k.order[holder]["path"] + "/"
-            doc["fx"]["objects"] = {str(n): k.order[n]["path"][len(base):] for nodes in doc["fx"]["groups"].values() for n in nodes if n >= 0}
+            doc["fx"]["objects"] = jet_paths(k, holder)
             particles[name] = jets(k, holder)
+            systems = {o["path"] for o in particles[name]["objects"] if o["particleSystem"]}
+            k.missing += ["the jet %s has no particle system" % p for p in doc["fx"]["objects"].values() if p not in systems]
             parts[name] = doc
         except Missing as e:
             missing.append("%s: %s" % (name, e))

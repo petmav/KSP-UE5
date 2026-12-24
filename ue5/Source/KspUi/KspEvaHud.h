@@ -90,6 +90,8 @@ private:
 	TSharedRef<SWidget> CrewRow(const FKspEvaCrewRow& Row, FName ButtonName, FName TextName, bool bMenu);
 	/** Where a box of this size goes that belongs beside a point, inside the viewport. */
 	FMargin Beside(const FVector2D& Fraction, const TSharedPtr<SBorder>& Box) const;
+	/** Shows or empties a panel; a closed one has no buttons. */
+	static bool Open(const TSharedPtr<SBorder>& Box, bool bOpen);
 	void Drop(const TCHAR* Prefix);
 
 	const FKspHudAssets* Assets = nullptr;

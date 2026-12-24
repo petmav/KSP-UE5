@@ -18,6 +18,8 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(REPO, "core", "tools", "wp32b"))
 import extract_eva_models as E  # noqa: E402
+import extract_fx_particles as P  # noqa: E402
+from test_extract_fx_particles import particle_system  # noqa: E402
 from test_extract_eva_kerbals import Fake, NULL, xyz  # noqa: E402
 
 PARTS = {"kerbalEVA": 0, "kerbalEVAFuture": 5}   # the others are not set: reported
@@ -82,8 +84,8 @@ def prefab(g, name, rnd, bent):
     holder = g.go("holder", pack)
     jets = []
     for i in range(2):
-        jet = g.go("jet%d" % i, g.go("group%d" % i, holder), rot=turn(rnd))
-        jets.append(g.add(jet, "ParticleSystem", {}))
+        jet = g.go("jet%d" % i, g.go("Y+", holder), rot=turn(rnd))   # two groups of one name, as in kerbalEVAfemaleVintage
+        jets.append(g.add(jet, "ParticleSystem", particle_system(name) if i == 0 or name == "kerbalEVA" else {}))
     gone = g.go("elsewhere")
     ref = lambda go: g.pptr(g.transform(go))  # noqa: E731
 
@@ -202,9 +204,22 @@ class Files:
         return self.emit("meshes/%d.kskin" % key[1], data), len(vertices), len(bind)
 
 
+class Particles:
+    """What extract_fx_particles.walk asks its source for."""
+
+    def __init__(self, g):
+        self.tt, self.components, self.children, self.origin = g.tt, g.components, g.children, list
+
+
+def jets(kerbal, holder):
+    objects = []
+    P.walk(Particles(kerbal.g), kerbal.order[holder]["go"], "", True, True, objects, [], kerbal.name)
+    return {"objects": objects}
+
+
 def write_models(g, loader, skins, out):
     files = Files(g, skins, out)
-    models, parts, clips, particles, missing = E.extract(g, files, loader, files.skin, lambda kerbal, holder: {"objects": [kerbal.order[holder]["name"]]})
+    models, parts, clips, particles, missing = E.extract(g, files, loader, files.skin, jets)
     files.emit("clips.bin", bytes(clips.blob))
     files.emit("clips.json", E.dump({"paths": sorted(clips.paths, key=clips.paths.get), "clips": clips.entries}))
     files.emit("models.json", E.dump(models))
@@ -234,11 +249,12 @@ def test():
     check(any('clip bent: m_FloatCurves' in m for m in missing), "a kind of curve the tool does not write is reported")
     check(any('no clip "not there"' in m for m in missing), "a state without its clip is reported")
     check(any("default_male_0: no defaultNormalTexture" in m for m in missing), "a suit without a texture is reported")
-    check(particles["kerbalEVA"]["objects"] == ["holder"], "the jets hang on their common parent")
+    check(particles["kerbalEVA"]["objects"][0]["name"] == "holder", "the jets hang on their common parent")
+    check([m for m in missing if "no particle system" in m] == ["kerbalEVAFuture: the jet Y+#1/jet1 has no particle system"], "a jet that the particle file does not have")
     doc = parts["kerbalEVA"]
     names = [n["name"] for n in doc["nodes"]]
     check(names[0] == "kerbalEVA" and doc["nodes"][0]["parent"] == -1 and all(n["parent"] < i for i, n in enumerate(doc["nodes"])), "parents come first")
-    check(doc["fx"]["objects"] == {str(names.index("jet0")): "group0/jet0", str(names.index("jet1")): "group1/jet1"}, "paths of the jets: %s" % doc["fx"]["objects"])
+    check(doc["fx"]["objects"] == {str(names.index("jet0")): "Y+/jet0", str(names.index("jet1")): "Y+#1/jet1"}, "paths of the jets: %s" % doc["fx"]["objects"])
     check([len(r.get("bones", ())) for r in doc["renderers"]] == [17, 0], "a disabled renderer is left out; bones: %s" % doc["renderers"])
     check(len(doc["tracks"]) == 3 and names[doc["tracks"][0]["node"]] == "pack", "followed objects")
     check(len(doc["lights"]) == 1 and doc["lights"][0]["spotAngle"] == 110.0, "the lamp")

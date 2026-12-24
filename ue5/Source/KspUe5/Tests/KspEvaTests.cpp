@@ -1028,19 +1028,55 @@ bool FKspEvaOrbitTest::RunTest(const FString& Parameters)
 		}
 		return FIntPoint(Emitting, Particles);
 	};
-	F.Step(60);
-	TestEqual(TEXT("no key: no puffs"), Puffs(), FIntPoint(0, 0));
+	/** The groups that blow. Every nozzle blows when one of its groups does, and only then. */
+	auto Groups = [&](const TCHAR* When)
+	{
+		TSet<FString> On;
+		Figure = F.Check(When);
+		for (int32 I = 0; Figure && I < Figure->Jets.Num(); ++I)
+		{
+			if (Figure->Jets[I].bOn)
+			{
+				On.Add(Figure->Jets[I].Group);
+			}
+		}
+		TestEqual(FString::Printf(TEXT("%s: groups that core knows"), When), Figure ? Figure->Jets.Num() : 0, 12);
+		int32 Wrong = 0, Found = 0;
+		for (const TPair<uint64, FKspLegacySystem>& Pair : F.Shell->GetEffects()->GuestSystems())
+		{
+			const FKspEvaNozzle* Nozzle = Figure && Pair.Value.PartId == Figure->PartId
+				? Figure->Model->Nozzles.FindByPredicate([&Pair](const FKspEvaNozzle& N) { return uint32(N.Node) == Pair.Value.Id; }) : nullptr;
+			if (Nozzle)
+			{
+				++Found;
+				Wrong += Nozzle->Groups.ContainsByPredicate([&On](const FString& G) { return On.Contains(G); }) == Pair.Value.bEmitting ? 0 : 1;
+			}
+		}
+		TestEqual(FString::Printf(TEXT("%s: nozzles"), When), Found, Figure ? Figure->Model->Nozzles.Num() : 0);
+		TestEqual(FString::Printf(TEXT("%s: nozzles that do not follow their groups (%s)"), When, *FString::Join(On.Array(), TEXT(" "))), Wrong, 0);
+		return On;
+	};
+	// without a key it is not pushed; it may turn itself (KerbalEVA.UpdateOrientationPID, KerbalEVA.cs:4856), with the turning groups
+	int32 Pushed = 0;
+	for (int32 I = 0; I < 60; ++I)
+	{
+		F.Step();
+		Figure = F.View()->Find(F.Kerbal);
+		for (int32 J = 0; Figure && J < Figure->Jets.Num(); ++J)
+		{
+			const FKspEvaJets& Jet = Figure->Jets[J];
+			Pushed += Jet.bOn && (Jet.Group.StartsWith(TEXT("X")) || Jet.Group.StartsWith(TEXT("Y+")) || Jet.Group.StartsWith(TEXT("Y-")) || Jet.Group.StartsWith(TEXT("Z"))) ? 1 : 0;
+		}
+	}
+	TestEqual(TEXT("no key: frames with a push"), Pushed, 0);
+	AddInfo(FString::Printf(TEXT("no key: %s on, %d nozzles blow"), *FString::Join(Groups(TEXT("floats without a key")).Array(), TEXT(" ")), Puffs().X));
 	F.Press(EKeys::W);
 	F.Step(6);
 	const FIntPoint Blows = Puffs();
-	int32 On = 0;
-	Figure = F.Check(TEXT("flies"));
-	for (int32 I = 0; Figure && I < Figure->Jets.Num(); ++I)
-	{
-		On += Figure->Jets[I].bOn ? 1 : 0;
-	}
-	AddInfo(FString::Printf(TEXT("W: %d groups of nozzles on, %d nozzles blow, %d particles"), On, Blows.X, Blows.Y));
-	TestTrue(TEXT("nozzles blow"), On > 0 && Blows.X > 0 && Blows.Y > 0);
+	const TSet<FString> Forward = Groups(TEXT("flies"));
+	AddInfo(FString::Printf(TEXT("W: %s on, %d nozzles blow, %d particles"), *FString::Join(Forward.Array(), TEXT(" ")), Blows.X, Blows.Y));
+	TestTrue(TEXT("W: Z+ blows, Z- does not"), Forward.Contains(TEXT("Z+")) && !Forward.Contains(TEXT("Z-")));
+	TestTrue(TEXT("nozzles blow"), Blows.X > 0 && Blows.Y > 0);
 	F.Release(EKeys::W);
 
 	TestTrue(TEXT("the lamp is off"), Figure && Figure->Lamp.IsValid() && !Figure->Lamp->IsVisible());
@@ -1166,7 +1202,7 @@ bool FKspEvaCostTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-/** Beside the pod on the launch pad, on the ladder, all eight kinds in a row, with the jetpack in orbit, and at night with the lamp. */
+/** Beside the pod on the launch pad, on the ladder, the hatch and its window, all eight kinds in a row, with the jetpack in orbit, and at night with the lamp. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspEvaPicturesTest, "KspUe5.Eva.Pictures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FKspEvaPicturesTest::RunTest(const FString& Parameters)
@@ -1211,7 +1247,26 @@ bool FKspEvaPicturesTest::RunTest(const FString& Parameters)
 		ScreenShot(F, *(FString(TEXT("screen_")) + Name));
 	};
 
-	// on the ladder at the hatch, then on the pad beside the pod
+	// the crew list, the hatch under the pointer and its window
+	if (TestTrue(TEXT("a hatch to point at"), F.PointAtHatch()))
+	{
+		F.Step(2);
+		Player(TEXT("hatch_player"));
+		F.Press(EKeys::LeftMouseButton);
+		F.Step(2);
+		F.Release(EKeys::LeftMouseButton);
+		F.Step(2);
+		TestEqual(TEXT("the hatch's window"), F.Host().GetMenuPart(), F.Pod);
+		ScreenShot(F, TEXT("screen_hatch_window"));
+		F.Mouse = FVector2D(5.0, 5.0);
+		F.Press(EKeys::LeftMouseButton);
+		F.Step(2);
+		F.Release(EKeys::LeftMouseButton);
+		F.Step(2);
+		TestEqual(TEXT("closed again"), F.Host().GetMenuPart(), 0u);
+	}
+
+	// on the ladder at the hatch, then on the pad beside the pod, which it faces
 	if (!F.Leave(0) || !F.Until(TEXT("Ladder (Idle)")))
 	{
 		return false;
@@ -1225,7 +1280,6 @@ bool FKspEvaPicturesTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	Near(TEXT("pad_front"), FVector(2.4, 0.5, 0.5), FVector(0.0, 0.0, 0.1));
 	Near(TEXT("pad_face"), FVector(0.9, 0.15, 0.45), FVector(0.0, 0.0, 0.3), 30.0);
 	Near(TEXT("pad_back"), FVector(-2.0, -0.9, 0.7), FVector(0.0, 0.0, 0.1));
 	F.Tap(EKeys::O);   // the helmet comes off where there is air to breathe
@@ -1239,6 +1293,7 @@ bool FKspEvaPicturesTest::RunTest(const FString& Parameters)
 	Near(TEXT("pad_walks"), FVector(1.2, 2.2, 0.4), FVector(0.0, 0.0, 0.0));
 	F.Release(EKeys::S);
 	F.Until(TEXT("Idle (Grounded)"));
+	Near(TEXT("pad_front"), FVector(2.4, 0.5, 0.5), FVector(0.0, 0.0, 0.1));   // it has turned its back to the pod
 	Player(TEXT("pad_player"));
 
 	// all kinds in a row, with everything they can carry shown one after the other
@@ -1276,7 +1331,12 @@ bool FKspEvaPicturesTest::RunTest(const FString& Parameters)
 		}
 		Row->Draw(0.0, F.Shell->GetSky() ? F.Shell->GetSky()->SunFactor() : 1.0f);
 		Look(TEXT("row_front"), Kerbal.TransformPosition(FVector(750.0, 0.0, 60.0)), Kerbal.TransformPosition(FVector(150.0, 0.0, 0.0)), Kerbal.GetUnitAxis(EAxis::Z), 42.0);
-		Look(TEXT("row_back"), Kerbal.TransformPosition(FVector(-450.0, 60.0, 90.0)), Kerbal.TransformPosition(FVector(150.0, 0.0, 0.0)), Kerbal.GetUnitAxis(EAxis::Z), 42.0);
+		for (AActor* Actor : Actors)   // the pod is behind them: they turn round
+		{
+			Actor->SetActorRotation(Actor->GetActorQuat() * FQuat(FVector::UpVector, UE_DOUBLE_PI));
+		}
+		Row->Draw(0.0, F.Shell->GetSky() ? F.Shell->GetSky()->SunFactor() : 1.0f);
+		Look(TEXT("row_back"), Kerbal.TransformPosition(FVector(750.0, 0.0, 60.0)), Kerbal.TransformPosition(FVector(150.0, 0.0, 0.0)), Kerbal.GetUnitAxis(EAxis::Z), 42.0);
 		Row->Reset();
 		for (AActor* Actor : Actors)
 		{
@@ -1284,8 +1344,8 @@ bool FKspEvaPicturesTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// night: three quarters of a day after the start
-	if (!F.Resume(Later(Pad, 16200.0)) || !F.Leave(0))
+	// night: half a day after the start, which is shortly after noon there
+	if (!F.Resume(Later(Pad, 10800.0)) || !F.Leave(0))
 	{
 		return false;
 	}
@@ -1295,9 +1355,13 @@ bool FKspEvaPicturesTest::RunTest(const FString& Parameters)
 	F.Tap(EKeys::U);
 	F.Step(5);
 	TestTrue(TEXT("the lamp is on"), F.State().Has(KspEvaFlag::Lamp));
-	AddInfo(FString::Printf(TEXT("night: sun factor %.2f"), F.Shell->GetSky() ? F.Shell->GetSky()->SunFactor() : -1.0f));
+	TestTrue(TEXT("it is night"), F.Shell->GetSky() && F.Shell->GetSky()->SunFactor() == 0.0f);
+	Near(TEXT("night_beam"), FVector(-1.8, 1.6, 0.9), FVector(1.5, 0.0, 0.0));   // on the pod, which it faces
+	F.Press(EKeys::S);
+	F.Step(90);
+	F.Release(EKeys::S);
+	F.Until(TEXT("Idle (Grounded)"));
 	Near(TEXT("night_front"), FVector(2.4, 0.8, 0.4), FVector(0.0, 0.0, 0.1));
-	Near(TEXT("night_beam"), FVector(-1.8, 1.6, 0.9), FVector(1.5, 0.0, 0.0));
 	Player(TEXT("night_player"));
 
 	// the jetpack in orbit

@@ -7,6 +7,7 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
+#include "Widgets/SNullWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -110,6 +111,16 @@ void SKspEvaHud::Drop(const TCHAR* Prefix)
 	}
 }
 
+bool SKspEvaHud::Open(const TSharedPtr<SBorder>& Box, bool bOpen)
+{
+	Box->SetVisibility(bOpen ? EVisibility::Visible : EVisibility::Collapsed);
+	if (!bOpen)
+	{
+		Box->SetContent(SNullWidget::NullWidget);
+	}
+	return bOpen;
+}
+
 TSharedRef<SWidget> SKspEvaHud::CrewRow(const FKspEvaCrewRow& Row, FName ButtonName, FName TextName, bool bMenu)
 {
 	return SNew(SHorizontalBox)
@@ -129,12 +140,9 @@ void SKspEvaHud::BuildCrew()
 {
 	Drop(TEXT("eva_"));
 	Drop(TEXT("crew_"));
-	CrewFrame->SetVisibility(Shown.Crew.Rows.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible);
-	const TSharedRef<SScrollBox> Rows = SNew(SScrollBox);
-	for (const FKspEvaCrewRow& Row : Shown.Crew.Rows)
+	if (!Open(CrewFrame, !Shown.Crew.Rows.IsEmpty()))
 	{
-		const FString Id = FString::Printf(TEXT("%u_%d"), Row.PartId, Row.Index);
-		Rows->AddSlot().Padding(0.0f, 2.0f)[CrewRow(Row, FName(*(TEXT("eva_") + Id)), FName(*(TEXT("eva_name_") + Id)), false)];
+		return;
 	}
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
@@ -156,6 +164,12 @@ void SKspEvaHud::BuildCrew()
 		{
 			Box->AddSlot().AutoHeight()[Text("eva_note", Shown.Crew.Note, 9, false, Pale)];
 		}
+		const TSharedRef<SScrollBox> Rows = SNew(SScrollBox);
+		for (const FKspEvaCrewRow& Row : Shown.Crew.Rows)
+		{
+			const FString Id = FString::Printf(TEXT("%u_%d"), Row.PartId, Row.Index);
+			Rows->AddSlot().Padding(0.0f, 2.0f)[CrewRow(Row, FName(*(TEXT("eva_") + Id)), FName(*(TEXT("eva_name_") + Id)), false)];
+		}
 		Box->AddSlot().AutoHeight()[SNew(SBox).MaxDesiredHeight(240.0f)[Rows]];
 	}
 	CrewFrame->SetContent(SNew(SBox).MinDesiredWidth(210.0f)[Box]);
@@ -164,7 +178,10 @@ void SKspEvaHud::BuildCrew()
 void SKspEvaHud::BuildMenu()
 {
 	Drop(TEXT("menu_"));
-	MenuFrame->SetVisibility(Shown.bMenu ? EVisibility::Visible : EVisibility::Collapsed);
+	if (!Open(MenuFrame, Shown.bMenu))
+	{
+		return;
+	}
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[Text("menu_title", Shown.Menu.Title, 12, true, FLinearColor::White)]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 4.0f)[Text("menu_note", Shown.Menu.Note, 10, false, Pale)];
@@ -179,7 +196,10 @@ void SKspEvaHud::BuildMenu()
 void SKspEvaHud::BuildQuestion()
 {
 	Drop(TEXT("board_"));
-	QuestionFrame->SetVisibility(Shown.bQuestion ? EVisibility::Visible : EVisibility::Collapsed);
+	if (!Open(QuestionFrame, Shown.bQuestion))
+	{
+		return;
+	}
 	QuestionFrame->SetContent(SNew(SBox).WidthOverride(380.0f)
 	[
 		SNew(SVerticalBox)

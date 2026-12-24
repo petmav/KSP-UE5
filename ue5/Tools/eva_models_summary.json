@@ -1,5 +1,5 @@
 {
- "bytes": 208822549,
+ "bytes": 208822557,
  "clips": 174,
  "curves": 44982,
  "files": 1144,
@@ -14,7 +14,7 @@
   "mesh-skin": 336,
   "texture": 54
  },
- "manifestSha256": "0b358d1edb8875a38d11a3806e5ad260d56007d918fa430edec1716848548479",
+ "manifestSha256": "cde7f36272dc67c439fd0366b1a52107097359d6807f0cc9190e024b3996aa97",
  "missing": [],
  "parts": {
   "kerbalEVA": {
