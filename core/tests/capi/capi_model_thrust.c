@@ -1,8 +1,8 @@
 /*
  * WP-FIX-20 ctest capi.model_thrust: engines and RCS push where the transforms of their models are, in a hosted flight.
  *
- * SYNTHETIC models (written here at run time, no game data) for two stock parts: the "Spark" (liquidEngineMini.v2), an engine that core/data/engine_thrust_transforms.json
- * does not list, with one thrustTransform; and the RCS block RCSBlock.v2 with a pair of nozzles under each of its variants' objects. The craft is a probe core, a monopropellant
+ * SYNTHETIC models (written here at run time, no game data) for two stock parts: the "Spark" (liquidEngineMini.v2), with one thrustTransform at
+ * another place than the real one of core/data/engine_thrust_transforms.json: the model of the install wins, the table is for parts without a readable one; and the RCS block RCSBlock.v2 with a pair of nozzles under each of its variants' objects. The craft is a probe core, a monopropellant
  * tank, a fuel tank and the engine in one stack with the RCS block on the fuel tank; all nozzles are placed on the axis of the stack, so nothing turns.
  *
  *   coast     the save of an orbit, 1 s without a key: where the ship is then
