@@ -18,6 +18,7 @@
 #include "ksp/config/config_node.hpp"
 #include "ksp/dotnet/safe_file.hpp"
 #include "ksp/dotnet/text.hpp"
+#include "ksp/save/game_persistence.hpp"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -170,7 +171,8 @@ int Bench(const std::string& save, const fs::path& work, int times) {
     const std::string file = (work / "bench.sfs").generic_string();
     const ConfigNode::NodePtr node = ConfigNode::Load(save);
     if (!node) return 2;
-    std::vector<double> serialise, plain, safe;
+    std::vector<double> serialise, plain, safe, copy, safeCopy, check;
+    const std::string backup = (work / "bench.copy.sfs").generic_string();
     std::string bytes;
     for (int i = 0; i < times; ++i) {
         const auto a = Clock::now();
@@ -180,6 +182,16 @@ int Bench(const std::string& save, const fs::path& work, int times) {
         const auto c = Clock::now();
         if (!dotnet::WriteFileSafe(file, bytes)) return 3;
         const auto d = Clock::now();
+        // the backup of BACKUP mode (GamePersistence.cs:84) and the check of a loaded save
+        fs::copy_file(file, backup, fs::copy_options::overwrite_existing);
+        const auto e = Clock::now();
+        if (!dotnet::CopyFileSafe(file, backup)) return 3;
+        const auto f = Clock::now();
+        if (!GamePersistence::DamageOfSaveText(bytes).empty()) return 3;
+        const auto g = Clock::now();
+        copy.push_back(Ms(d, e));
+        safeCopy.push_back(Ms(e, f));
+        check.push_back(Ms(f, g));
         serialise.push_back(Ms(a, b));
         plain.push_back(Ms(b, c));
         safe.push_back(Ms(c, d));
@@ -192,6 +204,10 @@ int Bench(const std::string& save, const fs::path& work, int times) {
     print("serialise", serialise);
     print("write in place", plain);
     print("safe write", safe);
+    print("backup copy", copy);
+    print("safe backup copy", safeCopy);
+    print("damage check", check);
+    fs::remove(backup);
     fs::remove(file);
     return 0;
 }
