@@ -129,6 +129,10 @@ static void locked(void) {
     CHECK(kspcore_game_new(sim, KSPCORE_MODE_CAREER, "wpfix22career") == 1);
     save_folder = "wpfix22career";
     install(kx);
+    /* in the VAB, as a player sees the list: the career's R&D is there */
+    n_seen = 0;
+    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_CLEAN, NULL) == 1);
+    enter_editor();
     n = kspcore_editor_crafts(sim, KSPCORE_FACILITY_VAB, &files);
     for (i = 0; i < n; ++i)
         if (strstr(files[i].path, "/Kerbal X.craft") != NULL && !files[i].stock) {
@@ -186,6 +190,9 @@ int main(int argc, char** argv) {
             continue;
         }
         frames(3);
+        /* without a crew: the totals are then those of the parts (ShipConstruct.cs:833 adds the manifest) */
+        CHECK(kspcore_editor_crew_action(sim, KSPCORE_EDITOR_CREW_CLEAR) == 1);
+        frames(2);
         dump_ship(plan[i].name);
     }
 

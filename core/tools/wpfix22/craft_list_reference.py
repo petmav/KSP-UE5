@@ -16,8 +16,12 @@ import re
 import struct
 import sys
 
-# SaveUpgradePipeline/v1120_*.cs and v170_*.cs, the names the preset ships use
+# SaveUpgradePipeline/v1120_*.cs and v170_*.cs, the names the craft files of harness/inputs/Ships use
 REPLACED = {
+    "decoupler1-2": "Decoupler.2",                   # v170_stackDecoupler1_2.cs
+    "fuelTank1-2": "Rockomax32.BW",                  # v170_fuelTank1_2.cs
+    "fuelTank4-2": "Rockomax8BW",                    # v170_fuelTank4_2.cs
+    "liquidEngine2-2": "liquidEngine2-2.v2",         # v1120_liquidEngine2_2.cs
     "RCSBlock": "RCSBlock.v2",                       # v1120_RCSBlock.cs
     "engineLargeSkipper": "engineLargeSkipper.v2",   # v1120_engineLargeSkipper.cs
     "fuelTank3-2": "Rockomax64.BW",                  # v170_fuelTank3_2.cs
@@ -31,6 +35,11 @@ REPLACED = {
     "toroidalFuelTank": "externalTankToroid",        # v170_toroidalFuelTank.cs
 }
 UNKNOWN = "wpfix22NoSuchPart"
+# part modules of mods the preset folder's crafts carry: no such class in Assembly-CSharp (CraftProfileInfo.cs:122-126)
+MOD_MODULE = re.compile(r"^(FAR\w*|GeometryPartModule|KethaneDetector|ModuleLandingGear)$")
+# the names the preset ships of KSP themselves use, one launched craft per name
+PRESET_NAMES = ["RCSBlock", "engineLargeSkipper", "fuelTank3-2", "liquidEngine1-2", "microEngine", "probeCoreOcto", "probeCoreOcto2",
+                "radialEngineMini", "rocketNoseCone", "stackDecouplerMini", "toroidalFuelTank"]
 
 
 class Node:
@@ -93,6 +102,17 @@ def f32(x):
 class Reference:
     def __init__(self, mirror):
         self.parts, self.resources = database(mirror)
+        physics = read(os.path.join(mirror, "Physics.cfg"))
+        self.seat = float(physics.get("perSeatReduction", "0.045"))                   # PhysicsGlobals.cs:443
+        self.command_seat = float(physics.get("perCommandSeatReduction", "0.094"))    # PhysicsGlobals.cs:446
+
+    def prefab_mass(self, part):  # partPrefab.mass: PartLoader.cs:1282-1292 takes the crew's share off a crewed part
+        mass = float(part.get("mass", "0"))
+        if part.get("applyKerbalMassModification", "true").lower() == "false":  # Part.cs:294 (the external command seat)
+            return f32(mass)
+        crew = int(part.get("CrewCapacity", "0"))
+        command = any(n.name == "MODULE" and n.get("name") == "ModuleCommand" for n in part.nodes)
+        return f32(mass - (self.command_seat if command else self.seat) * crew)
 
     def resolve(self, name):
         if name in self.parts:
@@ -113,7 +133,8 @@ class Reference:
     def craft(self, path):
         root = read(path)
         nodes = [n for n in root.nodes if n.name == "PART"]
-        out = {"parts": len(nodes), "cost": 0.0, "mass": 0.0, "stages": 0, "names": [], "unknown": [], "old": []}
+        out = {"parts": len(nodes), "cost": 0.0, "mass": 0.0, "live_cost": 0.0, "live_mass": 0.0, "stages": 0, "names": [], "unknown": [], "old": [],
+               "live_mass_known": True, "modules": sorted({m.get("name") for n in nodes for m in n.nodes if m.name == "MODULE" and MOD_MODULE.match(m.get("name", ""))})}
         out["size"] = [float(x) for x in root.get("size", "0,0,0").split(",")]
         stage = 0
         for n in nodes:
@@ -128,7 +149,22 @@ class Reference:
             out["names"].append(name)
             part = self.parts[name]
             dry = f32(self.part_cost(part)) + float(n.get("modCost", "0"))
-            mass = f32(float(part.get("mass", "0"))) + float(n.get("modMass", "0"))
+            mass = self.prefab_mass(part) + float(n.get("modMass", "0"))
+            # the loaded ship: the prefab's resources, those the craft file holds replacing them (ShipConstruct.cs:597)
+            held = {r.get("name"): r for r in part.nodes if r.name == "RESOURCE"}
+            held.update({r.get("name"): r for r in n.nodes if r.name == "RESOURCE"})
+            # modMass is what the modules added when the craft was saved; a mod's modules are not there to add it again
+            modded = any(m.name == "MODULE" and MOD_MODULE.match(m.get("name", "")) for m in n.nodes)
+            out["live_mass"] += mass - (float(n.get("modMass", "0")) if modded else 0.0)
+            out["live_cost"] += dry
+            # a fairing recomputes its own panels' mass, and the file's modMass mixes it with the mod's: no reference for the loaded mass
+            if modded and any(m.name == "MODULE" and m.get("name") == "ModuleProceduralFairing" for m in n.nodes):
+                out["live_mass_known"] = False
+            for key, r in held.items():
+                if key in self.resources:
+                    unit, density = self.resources[key]
+                    out["live_mass"] += density * float(r.get("amount", "0"))
+                    out["live_cost"] += unit * (float(r.get("amount", "0")) - float(r.get("maxAmount", "0")))
             fuel = 0.0
             for r in n.nodes:
                 if r.name == "RESOURCE" and r.get("name") in self.resources and r.get("amount") is not None:
@@ -159,7 +195,7 @@ def stock_ships(ref, folder):
 
 
 def launch_set(stock):
-    wanted, chosen = set(REPLACED), []
+    wanted, chosen = set(PRESET_NAMES), []
     while wanted:  # greedy: the ship that covers most of the names still wanted
         best = max(stock, key=lambda s: (len(wanted & set(s[3]["old"])), -s[3]["parts"]))
         if not wanted & set(best[3]["old"]):
@@ -229,13 +265,19 @@ def check(a):
         need(near(float(r[5]), info["cost"], 3e-6), "%s: list cost %s, reference %.3f" % (name, r[5], info["cost"]))
         need(near(float(r[6]), info["mass"], 3e-6), "%s: list mass %s, reference %.6f" % (name, r[6], info["mass"]))
         need(all(near(float(r[7 + i]), info["size"][i], 1e-6) for i in range(3)), "%s: list size" % name)
-        need(r[10:13] == ["1", "1", "1"] and r[13] == "" and r[14] == "", "%s: not offered as whole: %s" % (name, r[10:]))
+        if info["modules"]:  # all parts there, but modules of a mod: flagged (CraftEntry.cs:345), Load asks, Launch is pressable
+            need(r[10:13] == ["0", "1", "1"] and r[13] == "Unknown Part Modules" and all(m in r[14] for m in info["modules"]),
+                 "%s (mod modules %s): %s" % (name, info["modules"], r[10:]))
+        else:
+            need(r[10:13] == ["1", "1", "1"] and r[13] == "" and r[14] == "", "%s: not offered as whole: %s" % (name, r[10:]))
         # ship label parts stages cost mass names
         need(int(s[2]) == info["parts"], "%s: editor has %s parts of %d" % (name, s[2], info["parts"]))
         need(sorted(s[6].split(",")) == sorted(info["names"]), "%s: editor part names differ" % name)
-        need(near(float(s[4]), info["cost"], a.editor_tolerance), "%s: editor cost %s, reference %.3f" % (name, s[4], info["cost"]))
-        need(near(float(s[5]), info["mass"], a.editor_tolerance), "%s: editor mass %s, reference %.6f" % (name, s[5], info["mass"]))
+        need(near(float(s[4]), info["live_cost"], a.editor_tolerance), "%s: editor cost %s, reference %.3f" % (name, s[4], info["live_cost"]))
+        need(not info["live_mass_known"] or near(float(s[5]), info["live_mass"], a.editor_tolerance), "%s: editor mass %s, reference %.6f" % (name, s[5], info["live_mass"]))
         note = "" if int(s[3]) == info["stages"] else " (staging stack %s)" % s[3]
+        note += " (mod modules)" if info["modules"] else ""
+        note += " (loaded mass not compared: modded fairing)" if not info["live_mass_known"] else ""
         print("%-30s %5d %5d %12.1f %9.3f  %s%s" % (sub + "/" + name, info["parts"], info["stages"], info["cost"], info["mass"],
                                               "whole" if len(errors) == before else "NOT WHOLE", note))
     for sub, name, _, info in mod:
