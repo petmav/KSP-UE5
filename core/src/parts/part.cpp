@@ -746,7 +746,7 @@ Part* Part::FindChildPart(Part* parent_, const std::string& childName) {
 // Part.cs:8848 (stack icon and editor backup are UI)
 void Part::RemoveFromSymmetry() { CleanSymmetryReferences(); }
 
-// Part.cs:1567 / :1547
+// Part.cs:1567
 void Part::SetReferenceTransformName(const std::string& name) {
     if (name == GetReferenceTransformName()) return;
     referenceTransformName_ = name;

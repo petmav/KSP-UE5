@@ -101,7 +101,7 @@ void InstallFlightHooks(ScreenLine show) {
         local.rotation = point.localRotation;
         p->SetReferenceTransform(point.name, local);
     };
-    // Vessel.cs:1219-1229: the names a landed vessel is shown with
+    // Vessel.cs:1229, :1219, :1224: the names a landed vessel is shown with
     Vessel::env.biomeDisplayName = [](CelestialBody& body, const std::string& biome) { return ScienceUtil::GetBiomedisplayName(&body, biome, false); };
     Vessel::env.miniBiomeDisplayNameByUnityTag = [](const std::string& tag) { return ResearchAndDevelopment::GetMiniBiomedisplayNameByUnityTag(tag, false); };
     // ModuleScienceExperiment.cs:397, :593: an experiment that a kerbal does with something from the inventory was never offered
@@ -136,7 +136,7 @@ void InstallCareerHooks() {
     // CelestialBodyScience.cs:32, :62: the "science from <body>" milestones and their rewards
     KSPAchievements::CelestialBodyScience::subjectIsFromBody = [](ScienceSubject* s, CelestialBody* b) { return s != nullptr && b != nullptr && s->IsFromBody(*b); };
     KSPAchievements::CelestialBodyScience::dataAmount = [](ScienceData* d) { return d->dataAmount; };
-    // PointOfInterest.cs:120, ProgressNode.cs:263: finding an anomaly gives a technology
+    // PointOfInterest.cs:117, ProgressNode.cs:263: finding an anomaly gives a technology
     KSPAchievements::PointOfInterest::pqsCitySeed = [](const std::string& name, const std::string& body) { return PQSCity::GetPQSCitySeed(name, body); };
     CareerEnvironment& c = CareerEnvironment::Current();
     c.rndNextUnavailableNodeCount = [] { return static_cast<int>(RDTechTree::GetNextUnavailableNodes().size()); };
@@ -154,9 +154,9 @@ void InstallCareerHooks() {
     };
     // ScenarioAchievements.cs:223: a vessel with seats counted as a satellite
     c.actualCrewCapacity = [] { return ksp::Contracts::Lite::ActualCrewCapacity(); };
-    // ContractSystem.cs:579: contracts are not renewed one by one while time runs fast
+    // contracts are not renewed one by one while time runs fast (TimeWarp.CurrentRate, ContractSystem.cs:579)
     Contracts::ContractsEnvironment::Current().timeWarpRate = [] { return TimeWarp::CurrentRate(); };
-    // ModuleToggleCrossfeed.cs:196: the crossfeed switch was there before its technology was researched
+    // ModuleToggleCrossfeed.cs:200: the crossfeed switch was there before its technology was researched
     ModuleToggleCrossfeed::technologyAvailable = [](const std::string& tech) { return ResearchAndDevelopment::GetTechnologyState(tech) == RDTech_State::Available; };
     // PartLoader.cs:2139: the cargo parts of the inventory panel, before they are researched
     InventoryEnvironment::partModelPurchased = [](const AvailablePart& p) { return ResearchAndDevelopment::PartModelPurchased(&p); };

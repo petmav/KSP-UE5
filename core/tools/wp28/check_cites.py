@@ -105,6 +105,7 @@ NAME_ALIAS.update({"VectorAlphaTint": "SetVectorAlphaTint", "ascNodePosition": "
 # WP-UE-04c: the percent buttons, the scaled-space helper of the target markers and the target solver's detach
 NAME_ALIAS.update({"PercentMinus": "btnPercentMinusClick", "PercentPlus": "btnPercentPlusClick",
                    "ToScaled": "LocalToScaledSpace", "DetachTarget": "DetachPatchedConicsSolver"})
+NAME_ALIAS.update({"SetReferenceTransformName": "SetReferenceTransform"})  # WP-FIX-20: Part.SetReferenceTransform(Transform), the transform by its name
 CITE = re.compile(r"^(\s*)// (?:([A-Za-z0-9_/]+)\.cs)?:(\d+)\b")
 FUNC = re.compile(r"(\w+)::(~?\w+)\s*\(")
 
