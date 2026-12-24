@@ -40,7 +40,7 @@ const Orbit* TargetOrbit(const transfer::Data& d) { return d.targetBody != nullp
 ManeuverTool::ManeuverTool() = default;
 ManeuverTool::~ManeuverTool() = default;
 
-// ManeuverToolUIFrame.cs:545 SetCalculationState (TransferDataBase.cs:36 calls it on every assignment of CalculationState)
+// SetCalculationState, ManeuverToolUIFrame.cs:545 (TransferDataBase.cs:36 calls it on every assignment of CalculationState)
 void ManeuverTool::ApplyStateCallback() {
     if (!data_ || data_->stateRevision == seenStateRevision_) return;
     seenStateRevision_ = data_->stateRevision;
@@ -54,7 +54,7 @@ std::vector<const ManeuverNode*> ManeuverTool::NodeList() const {
     return r;
 }
 
-// ManeuverTool.cs:260 OnVesselSwitching and :248 OnManeuverChanged, found by comparing instead of by GameEvents
+// OnVesselSwitching, ManeuverTool.cs:260 and :248 OnManeuverChanged, found by comparing instead of by GameEvents
 void ManeuverTool::PollVesselAndNodes() {
     const ToolVessel now = activeVessel ? activeVessel() : ToolVessel{};
     const bool switched = now.exists != hadVessel_ || now.id != lastVesselId_ || now.solver != lastSolver_;
@@ -87,7 +87,7 @@ void ManeuverTool::PollVesselAndNodes() {
     }
 }
 
-// ManeuverTool.cs:151 DisplayApp (and, the first time, :78 OnAppInitialized)
+// DisplayApp, ManeuverTool.cs:151 (and, the first time, :78 OnAppInitialized)
 void ManeuverTool::Open() {
     if (open_) return;
     open_ = true;
@@ -101,7 +101,7 @@ void ManeuverTool::Open() {
     DrawTypeControls(DrawReason::AppShown);
 }
 
-// ManeuverTool.cs:176 HideApp, TransferTypeSimple.cs:900
+// HideApp, ManeuverTool.cs:176, TransferTypeSimple.cs:900
 void ManeuverTool::Close() {
     if (!open_) return;
     open_ = false;
@@ -133,7 +133,7 @@ void ManeuverTool::Update(double realDelta) {
         completeDrawRequired_ = false;
     }
     if (refreshDelay_ >= 0 && refreshDelay_-- == 0) controlsSetup_ = true;  // RefreshUIControls (TransferTypeSimple.cs:1283)
-    if (data_) OnUpdate(realDelta);
+    if (data_) OnTransferUpdate(realDelta);
     if (search_) {
         const bool done = search_->Step(unitsPerTick);
         ApplyStateCallback();
@@ -241,7 +241,7 @@ void ManeuverTool::DoMathCalcs() {
     }
 }
 
-// TransferTypeSimple.cs:320 bw_ProcessCompleted
+// bw_ProcessCompleted, TransferTypeSimple.cs:320 bw_ProcessCompleted
 void ManeuverTool::ProcessCompleted(bool cancelled) {
     if (!data_) return;
     if (!cancelled) {
@@ -280,8 +280,8 @@ void ManeuverTool::CalculationComplete() {
     refreshDelay_ = 2;
 }
 
-// TransferTypeSimple.cs:694
-void ManeuverTool::OnUpdate(double realDelta) {
+// OnUpdate, TransferTypeSimple.cs:694
+void ManeuverTool::OnTransferUpdate(double realDelta) {
     static_cast<void>(realDelta);
     std::string errorString;
     bool flag = false;
@@ -535,7 +535,7 @@ void ManeuverTool::SelectPosition(int index) {
     OnPositionChanged(index);
 }
 
-// TransferDataSimple.cs:81 (the targetBodyName setter) and TransferTypeSimple.cs:1311 OnTargetClicked
+// targetBodyName, TransferDataSimple.cs:71 targetBodyName (and TransferTypeSimple.cs:1311 OnTargetClicked)
 void ManeuverTool::SelectTarget(CelestialBody& body) {
     if (!data_) return;
     if (std::none_of(targets_.begin(), targets_.end(), [&](const ToolTarget& t) { return t.body == &body; })) return;
@@ -584,7 +584,7 @@ std::string ManeuverTool::DeltaVText() const {
     return StateText();
 }
 
-// TransferTypeSimple.cs:665-681 (the vector CreateManeuver sets)
+// CreateManeuver, TransferTypeSimple.cs:648 CreateManeuver (the vector it sets, :665-681)
 Vector3d ManeuverTool::NodeDeltaV() const {
     if (!data_ || data_->sourceBody == nullptr || data_->targetBody == nullptr || data_->calculationState != CalculationState::complete)
         return Vector3d::zero();
@@ -595,7 +595,7 @@ Vector3d ManeuverTool::NodeDeltaV() const {
     return Vector3d(0.0, 0.0, transfer::ChangingPeriapsis(*data_->startingOrbit, *target, data_->startBurnTime) ? 0.0 - m : m);
 }
 
-// TransferTypeBase.cs:42
+// PriorManeuversCheck, TransferTypeBase.cs:42
 bool ManeuverTool::PriorManeuversQuestion() const {
     if (vessel_.solver == nullptr || vessel_.solver->maneuverNodes.empty()) return false;
     const auto& nodes = vessel_.solver->maneuverNodes;
@@ -604,7 +604,7 @@ bool ManeuverTool::PriorManeuversQuestion() const {
     return false;
 }
 
-// TransferTypeBase.cs:74
+// FollowingManeuversCheck, TransferTypeBase.cs:74
 bool ManeuverTool::FollowingManeuversQuestion() const {
     if (vessel_.solver == nullptr) return false;
     for (const auto& n : vessel_.solver->maneuverNodes)
@@ -633,7 +633,7 @@ void ManeuverTool::CreateManeuver() {
         FollowingManeuversCheck();
 }
 
-// ManeuverTool.cs:402-453
+// OnPriorCheckOk, ManeuverTool.cs:402 (the other answers follow it, to :453)
 void ManeuverTool::Answer(ToolAnswer answer) {
     const ToolQuestion question = question_;
     question_ = ToolQuestion::none;
@@ -666,7 +666,7 @@ void ManeuverTool::Answer(ToolAnswer answer) {
     }
 }
 
-// ManeuverTool.cs:414
+// ManeuverTool.cs:416 FollowingManevuersCheck
 void ManeuverTool::FollowingManeuversCheck() {
     if (FollowingManeuversQuestion()) {
         question_ = ToolQuestion::followingManeuvers;
@@ -705,7 +705,7 @@ void ManeuverTool::CreateManeuverChecksComplete() {
     }
 }
 
-// TransferTypeSimple.cs:648
+// CreateManeuver, TransferTypeSimple.cs:648 CreateManeuver
 std::shared_ptr<ManeuverNode> ManeuverTool::CreateNode() {
     if (!vessel_.exists || vessel_.solver == nullptr || data_->calculationState != CalculationState::complete) return nullptr;
     PatchedConicSolver& solver = *vessel_.solver;

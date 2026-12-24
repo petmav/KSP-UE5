@@ -118,7 +118,7 @@ private:
     void DrawTypeControls(DrawReason reason);
     void UpdateTransferData();
     void DoMathCalcs();
-    void OnUpdate(double realDelta);
+    void OnTransferUpdate(double realDelta);
     bool ValidSituation(std::string& errorString);
     bool InclinationTooBig();
     void SetupCBNames();

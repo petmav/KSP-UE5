@@ -127,7 +127,7 @@ void Fill(Cache& c, ksp::host::TransferHost& host) {
     v.low_circularization_altitude = tool.LowCircularizationAltitude();
     v.high_circularization_dv = tool.HighCircularizationDv();
     v.high_circularization_altitude = tool.HighCircularizationAltitude();
-    // TransferTypeSimple.cs:778-860
+    // the texts of TransferTypeSimple.cs:778-860
     v.departure_text = c.Keep(ksp::KSPUtil::PrintDateCompact(d->startBurnTime, true, true));
     v.arrival_text = c.Keep(ksp::KSPUtil::PrintDateCompact(d->arrivalTime, true, true));
     v.duration_text = c.Keep(ksp::KSPUtil::PrintTime(d->transferTime, 3, false));

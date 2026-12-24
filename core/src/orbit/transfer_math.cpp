@@ -421,7 +421,7 @@ void CalcEjectionValues(const Data& d, double& ejectionDVNormal, double& ejectio
 
 // ---- Gooding's Lambert solver (TransferMath.cs:1350-1776) ----------------------------------------------------------------
 
-// TransferMath.cs:1581
+// TransferMath.cs:1583
 double D8RT(double x) { return M::Sqrt(M::Sqrt(M::Sqrt(x))); }
 
 // TransferMath.cs:1586

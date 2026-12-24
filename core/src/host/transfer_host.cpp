@@ -18,7 +18,7 @@ TransferHost::TransferHost() {
     tool.nodeEditLocked = [] { return !InputLockManager::IsUnlocked(ControlTypes::MANNODE_ADDEDIT); };
 }
 
-// ManeuverTool.cs:138 (the button is not there in a scenario or below these facility levels)
+// The availability test of ManeuverTool.cs:138 (the button is not there in a scenario or below these facility levels)
 bool TransferHost::Available() {
     if (GameVariables::Instance == nullptr || ScenarioUpgradeableFacilities::Instance == nullptr) return true;
     return GameVariables::Instance->ManeuverToolAvailable(
