@@ -10,3 +10,8 @@ Two sims with one script must end in the same snapshot hash. When they do not, w
 **Why:** in WP-PERF-1 (2026-12-23) guessing pointed at the new code, and both causes were old: tests sharing a fixed %TEMP% folder (one process loaded the other's `persistent.sfs`: the UT at frame 0 differs, the parts do not), and `std::map<PQ*, ...>` iterated in the destructor of `TerrainColliders`, which decides the Jolt body numbers handed out later (the difference starts in the frame of a separation in orbit, with a few fixed alternatives instead of random values).
 
 **How to apply:** run the case several times alone, then in parallel with and without separate TEMP folders, before suspecting the diff. A loop over a container keyed by a pointer must not create, remove or add up anything. MSVC accepts captures that gcc rejects: run the WSL gcc check on new tests as well. See [[frame-timing]].
+
+**Two outcomes, each stable (WP-FIX-20, 2026-12-24):** a leg that ends differently after another game in the same process points to a static that outlives the game's bodies, vessels
+or parts (KSP's bodies live as long as the program, ours go with `GameHost`). First look for "threw:" in the log of the frame loop: it catches exceptions and skips the rest of the tick, so
+freed memory shows as "bad allocation" in one fixed frame and a small shift in one number. Print all lines: the capi tests' log callbacks stop after 20. An hour went into the frame clock
+because a doubled resource rate looked like "0 steps, then 2".
