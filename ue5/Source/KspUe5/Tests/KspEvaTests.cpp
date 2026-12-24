@@ -4,6 +4,7 @@
 //   Scripts\test.ps1 -Filter KspUe5.Eva            headless; needs ue5/GameAssets/eva (extract_eva_models.py, eva_pose_reference.py), else skipped
 //   Scripts\test.ps1 -Filter KspUe5.Eva -Render    the pictures too: Saved/ksp/eva/shots (local only: the game's meshes and textures)
 // Headless the pod is the repository's stand-in (core/tests/data/wp32b/pod.mu: a hatch and a ladder down to the ground) with the game's kerbals.
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "CoreMinimal.h"
 #include "Engine/StaticMesh.h"
@@ -36,9 +37,8 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Slate/WidgetRenderer.h"
-#include "UObject/StrongObjectPtr.h"
 #include "Styling/CoreStyle.h"
-#include "Components/SpotLightComponent.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/SOverlay.h"
@@ -546,15 +546,16 @@ bool FKspEvaPoseTest::RunTest(const FString& Parameters)
 	UKspPartAssets* Assets = NewObject<UKspPartAssets>(World.World);
 	View->AssetFolder = Folder;
 	int32 Number = 0;
-	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Reference->GetObjectField(TEXT("parts"))->Values)
+	for (const auto& Pair : Reference->GetObjectField(TEXT("parts"))->Values)
 	{
+		const FString Kind(Pair.Key);
 		const TSharedPtr<FJsonObject> Part = Pair.Value->AsObject();
 		AActor* Actor = World.World->SpawnActor<AActor>();
 		USceneComponent* Root = NewObject<USceneComponent>(Actor);
 		Actor->SetRootComponent(Root);
 		Root->RegisterComponent();
 		FKspEvaState State;
-		State.PartName = Pair.Key;
+		State.PartName = Kind;
 		State.PartId = uint32(++Number);
 		State.Flags = KspEvaFlag::Ready | KspEvaFlag::Helmet | KspEvaFlag::NeckRing | KspEvaFlag::Lamp;
 		FKspEvaLook Look;
@@ -592,7 +593,7 @@ bool FKspEvaPoseTest::RunTest(const FString& Parameters)
 				continue;   // the canopy's clips follow the parachute's state, not a list of clips (ctest ue5.eva_pose has them)
 			}
 			const FKspEvaFigure& Figure = View->Show(Number, *Actor, *Assets, State, Look, Clips);
-			if (!TestTrue(Pair.Key + TEXT(": the model"), Figure.Model != nullptr))
+			if (!TestTrue(Kind + TEXT(": the model"), Figure.Model != nullptr))
 			{
 				return false;
 			}
@@ -644,12 +645,12 @@ bool FKspEvaPoseTest::RunTest(const FString& Parameters)
 				}
 			}
 		}
-		AddInfo(FString::Printf(TEXT("%s: %d poses, %d places of meshes off by at most %.2g cm (%s), %d skinned vertices off by at most %.2g cm"), *Pair.Key, Poses, Pieces, Place,
+		AddInfo(FString::Printf(TEXT("%s: %d poses, %d places of meshes off by at most %.2g cm (%s), %d skinned vertices off by at most %.2g cm"), *Kind, Poses, Pieces, Place,
 			*Worst, Points, Skin));
-		TestTrue(Pair.Key + TEXT(": something was compared"), Poses > 300 && Pieces > 1000 && Points > 500);
-		TestTrue(Pair.Key + TEXT(": the meshes' places"), Place <= Tolerance);
-		TestTrue(Pair.Key + TEXT(": the skinned vertices"), Skin <= Tolerance);
-		TestEqual(Pair.Key + TEXT(": clips the shell does not find"), Unknown, 0);
+		TestTrue(Kind + TEXT(": something was compared"), Poses > 300 && Pieces > 1000 && Points > 500);
+		TestTrue(Kind + TEXT(": the meshes' places"), Place <= Tolerance);
+		TestTrue(Kind + TEXT(": the skinned vertices"), Skin <= Tolerance);
+		TestEqual(Kind + TEXT(": clips the shell does not find"), Unknown, 0);
 	}
 	const TSet<FString>& Missing = View->GetAssets().GetMissing();
 	TestEqual(FString::Printf(TEXT("missing files (%s)"), *FString::Join(Missing.Array(), TEXT(", "))), Missing.Num(), 0);

@@ -1466,7 +1466,7 @@ Exact, approximate, changed:
 | How several clips share an object (layers from the top, weights, additive) | approximate | Unity documents the rules but not every detail; never compared with the running game |
 | Face | changed | the game moves it with a Mecanim controller (`kerbalExpressionSystem.cs`); here it is neutral |
 | Visor | approximate | the game's shader also reflects the sky and uses a gloss picture |
-| Flags on the suit | approximate | a multiplying decal in the game, a translucent layer 0.5 mm above the surface here |
+| Flags on the suit | approximate | a multiplying decal in the game, a translucent layer 2 mm above the surface here |
 | Lamp | approximate | the game's spot light has its own falloff and cookie; range, angle and colour are the game's |
 | Jets | approximate | their power is shown without the engine's smoothing over a few frames; they follow this frame's pose, one frame earlier than in the game |
 | Parachute | approximate | opens with the game's clips and points against the wind as core says; the canopy does not sway |
