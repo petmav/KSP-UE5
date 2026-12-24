@@ -91,7 +91,7 @@ typedef struct kspcore_eva_state {
     float height_from_ground; /* m; -1: nothing below */
     float visor_offset;       /* KerbalEVA's visor texture offset (0 raised, 0.5 lowered) */
     float jetpack_linear[3];  /* the jetpack's command in the part's frame, -1..1: which nozzles blow */
-    float jetpack_angular[3];
+    float jetpack_angular[3]; /* the command to turn (KerbalEVA.cmdRot), in the world's axes */
 } kspcore_eva_state;
 
 /* 1 with *out filled, 0 when `vessel_id` is no kerbal outside, -1 on error. vessel_id 0: the active vessel. */

@@ -75,22 +75,6 @@ static int state_of(uint32_t vessel_id) {
 
 static void look(void) { CHECK(state_of(kerbal) == 1); }
 
-/* WP-UE-32: 1 when exactly these groups of jets blow, each with a power of 0..1 */
-static int only_jets(const char* a, const char* b) {
-    kspcore_eva_jets jets[16];
-    const size_t n = kspcore_eva_jet_groups(sim, kerbal, jets, 16);
-    size_t i;
-    int found = 0;
-    if (n != 12) return 0;
-    for (i = 0; i < n; ++i) {
-        if (jets[i].on == 0) continue;
-        if (strcmp(jets[i].group, a) != 0 && strcmp(jets[i].group, b) != 0) return 0;
-        if (!(jets[i].power > 0.0f && jets[i].power <= 1.0001f)) return 0;
-        ++found;
-    }
-    return found > 0;
-}
-
 /* WP-UE-32: what is drawn besides the clips: the packs of the default inventory (a jetpack and a parachute), the suit, the flag, the parachute */
 static void check_look(int jetpack, int chute_usable) {
     kspcore_eva_look l;
@@ -207,6 +191,35 @@ static void turn(const float* q, const double* v, double* out) {
 }
 
 static double dot3(const double* a, const double* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+/* WP-UE-32: the twelve groups of jets against the commands of the same frame (KerbalEVA.cs:4948): a group blows when the command along its axis,
+ * in the kerbal's own axes, is above linFXLatch 0.02 / rotFXLatch 0.01, with that command as its power. 0 when one of them differs;
+ * the mask gets a bit for each group that blows, in the order of names[]. */
+static int jets_follow(unsigned* mask) {
+    static const char* const names[12] = {"X+", "X-", "Y+", "Y-", "Z+", "Z-", "Pitch+", "Pitch-", "Yaw+", "Yaw-", "Roll+", "Roll-"};
+    const float* q = active()->root_rotation;
+    const float back[4] = {-q[0], -q[1], -q[2], q[3]};
+    const double turning[3] = {eva.jetpack_angular[0], eva.jetpack_angular[1], eva.jetpack_angular[2]}; /* cmdRot: the world's axes */
+    const double size = sqrt(turning[0] * turning[0] + turning[1] * turning[1] + turning[2] * turning[2]);
+    kspcore_eva_jets jets[16];
+    double own[3], want[6];
+    size_t i, k;
+    if (kspcore_eva_jet_groups(sim, kerbal, jets, 16) != 12) return 0;
+    turn(back, turning, own);
+    for (i = 0; i < 3; ++i) {
+        want[i] = eva.jetpack_linear[i];
+        want[3 + i] = own[i] / (size > 1.0 ? size : 1.0); /* Vector3.ClampMagnitude(cmdRot, 1) */
+    }
+    *mask = 0;
+    for (k = 0; k < 12; ++k) {
+        const double power = (k % 2 != 0 ? -1.0 : 1.0) * want[k / 2], latch = k < 6 ? 0.02 : 0.01;
+        for (i = 0; i < 12 && strcmp(jets[i].group, names[k]) != 0; ++i) {}
+        if (i == 12 || fabs(jets[i].power - power) > 1e-5) return 0;
+        if (fabs(power - latch) > 1e-5 && (jets[i].on != 0) != (power > latch)) return 0;
+        *mask |= jets[i].on != 0 ? 1u << k : 0u;
+    }
+    return 1;
+}
 
 /* ---- the save's view of the crew ------------------------------------------------------------------------------------------------ */
 
@@ -810,6 +823,7 @@ static void orbit(void) {
     uint32_t pod;
     int32_t ship;
     int i, nearest_at = 0;
+    unsigned blowing = 0, blown = 0;
     printf("-- in orbit\n");
     root = load_save("orbit");
     flying = kspcore_confignode_create(kspcore_confignode_name(root));
@@ -868,9 +882,13 @@ static void orbit(void) {
             for (k = 0; k < 3; ++k) push[k] += w[k] * EVA_REF_PACK_THRUST / mass * DT;
         }
         CHECK(fabs(sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) - 1.0) < 1e-6 && l[2] < -0.999f); /* full, backwards (the kerbal turns while it gives the command) */
-        if (i == 0) CHECK(only_jets("Z-", "Z-")); /* before it turns, only the jets that push backwards */
+        CHECK(jets_follow(&blowing));
+        CHECK((blowing & 0x30u) == 0x20u); /* Z-, not Z+ */
+        blown |= blowing;
         commands += (sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) + sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])) * DT;
     }
+    printf("  groups of jets that blew: %03x\n", blown);
+    CHECK((blown & 0xfc0u) != 0); /* it turned meanwhile: some of the turning jets too */
     CHECK_NEAR(fuel - eva.propellant, EVA_REF_PACK_RATE * commands, 1e-6);
     CHECK((eva.flags & KSPCORE_EVA_JETPACK_THRUSTING) != 0);
     velocity_from(ship, v1);
