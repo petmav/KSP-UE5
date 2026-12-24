@@ -186,4 +186,5 @@ def main():
         OUT.write_text(text, encoding="utf-8", newline="\n")
 
 
-main()
+if __name__ == "__main__":
+    main()

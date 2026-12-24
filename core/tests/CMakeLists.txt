@@ -1161,6 +1161,23 @@ set_tests_properties(capi.tylo_creep_reference PROPERTIES LABELS capi TIMEOUT 60
 add_test(NAME tools.wp28c_module_ticks COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp28c/module_ticks.py)
 # WP-48a: the committed table of the stock lighting modules (test_lighting.cpp) is what the cfgs give
 add_test(NAME tools.wp48a_tables COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp48a/tables_reference.py --check)
+# WP-48a: lights, colour changers and status lamps in the hosted game: scripted flights (written by the reference script, with synthetic part
+# models) through the C ABI and kspcore_lamps.h, judged by tools/wp48a/lights_reference.py
+add_executable(capi_lights capi/capi_lights.c capi/processing_probe.cpp)
+target_include_directories(capi_lights PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_lights PRIVATE kspcore)
+set(_lights_work ${CMAKE_CURRENT_BINARY_DIR}/capi_lights_work)
+file(MAKE_DIRECTORY ${_lights_work})
+set(_lights_reference ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp48a/lights_reference.py)
+add_test(NAME capi.lights_cases COMMAND ${_lights_reference} --cases ${_lights_work})
+set_tests_properties(capi.lights_cases PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP lights_cases)
+add_test(NAME capi.lights
+         COMMAND capi_lights ${KSP_GAMEDATA_ROOT} ${_lights_work}/data ${_lights_work} ${_lights_work}/ksp/saves ${_lights_work}
+                 ${_lights_work}/cases.txt ${_lights_work}/dump.tsv)
+set_tests_properties(capi.lights PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED lights_cases FIXTURES_SETUP lights_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.lights_reference COMMAND ${_lights_reference} --judge ${_lights_work}/dump.tsv)
+set_tests_properties(capi.lights_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "lights_cases;lights_dump")
 # WP-28c: generators, alternators, converters, drills, radiators, ablators and the science lab in the hosted flight: scripted flights of small
 # craft (written by the reference script) through the C ABI, every step recomputed by tools/wp28c/processing_flight_reference.py
 add_executable(capi_processing capi/capi_processing.c capi/processing_probe.cpp)
