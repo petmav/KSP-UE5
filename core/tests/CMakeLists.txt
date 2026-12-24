@@ -190,11 +190,13 @@ add_executable(collider_motion ${PROJECT_SOURCE_DIR}/tools/wpfix17/collider_moti
 target_link_libraries(collider_motion PRIVATE kspcore)
 ksp_set_build_flags(collider_motion)
 target_include_directories(collider_motion PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
-# WP-FIX-20: the thrust, RCS and intake transforms of an install's models (by hand, not a test)
+# WP-FIX-20 / WP-FIX-21: the thrust, gimbal, RCS and intake transforms of the parts' models against the tables of core/data, bit for bit; here with the models of the
+# repository, by hand with an install's
 add_executable(model_transforms ${PROJECT_SOURCE_DIR}/tools/wpfix20/model_transforms.cpp)
 target_link_libraries(model_transforms PRIVATE kspcore)
 ksp_set_build_flags(model_transforms)
-target_include_directories(model_transforms PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
+target_include_directories(model_transforms PRIVATE ${PROJECT_SOURCE_DIR}/third_party ${PROJECT_SOURCE_DIR}/tools/support)
+add_test(NAME tools.wpfix21_model_and_table COMMAND model_transforms ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_BINARY_DIR}/model_transforms_work ${CMAKE_CURRENT_SOURCE_DIR}/data)
 # WP-FIX-17: something inside the bays of the real game, before and after they open (by hand, not a test)
 add_executable(bays_by_hand ${PROJECT_SOURCE_DIR}/tools/wpfix17/bays_by_hand.c)
 target_include_directories(bays_by_hand PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -1164,6 +1166,26 @@ set_tests_properties(capi.processing PROPERTIES LABELS capi TIMEOUT 1800 FIXTURE
                      ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 add_test(NAME capi.processing_reference COMMAND ${_processing_reference} --judge ${_processing_work}/dump.tsv)
 set_tests_properties(capi.processing_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "processing_cases;processing_dump")
+
+# WP-FIX-21: every stock engine and RCS thruster ignited on a small ship in the hosted flight; force, direction and point of every nozzle recomputed from the cfg
+# files by tools/wpfix21/push_reference.py. And a craft with an LV-T45 and one with LV-T30 engines leave the pad.
+add_executable(capi_push capi/capi_push.c capi/push_probe.cpp)
+target_include_directories(capi_push PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_push PRIVATE kspcore)
+set(_push_work ${CMAKE_CURRENT_BINARY_DIR}/capi_push_work)
+set(_push_reference ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix21/push_reference.py)
+add_test(NAME capi.push_cases COMMAND ${_push_reference} --cases ${_push_work})
+set_tests_properties(capi.push_cases PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP push_cases)
+add_test(NAME capi.push COMMAND capi_push ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_push_work}/ksp/saves ${_push_work} ${_push_work}/dump.jsonl)
+set_tests_properties(capi.push PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED push_cases FIXTURES_SETUP push_dump ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.push_reference COMMAND ${_push_reference} --judge ${_push_work}/dump.jsonl)
+set_tests_properties(capi.push_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "push_cases;push_dump")
+set(_lift_work ${CMAKE_CURRENT_BINARY_DIR}/capi_lift_work)
+file(MAKE_DIRECTORY ${_lift_work})
+add_test(NAME capi.lift_off
+         COMMAND capi_push ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_lift_work}/ksp/saves lift
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/ComSat Lx.craft" 10 100 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/PT Series Munsplorer.craft" 10 100)
+set_tests_properties(capi.lift_off PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
 # WP-39c: the communication network in the hosted game (kspcore_commnet.h): a probe behind the Mun, a relay, what is refused without
 # contact, science with and without a link, save and load, the network off. The link states are checked against tools/wp39c/check_links.py.

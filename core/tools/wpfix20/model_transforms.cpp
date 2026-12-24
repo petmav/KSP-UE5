@@ -1,24 +1,29 @@
-// WP-FIX-20, by hand (not a test): do the models of a game install have the transforms that its engines, RCS blocks and air intakes push and breathe with?
+// WP-FIX-20 / WP-FIX-21: do the parts' models have the transforms that engines, gimbals, RCS blocks and air intakes push and breathe with, and are they the ones of the
+// tables core/data/engine_thrust_transforms.json and rcs_thruster_transforms.json, bit for bit?
 //
-//   model_transforms <game_root> <data_dir> <scratch dir>
+//   model_transforms <game_root> <data_dir> <scratch dir> [<reduced_model_dir>]
 //
-// For every part with a ModuleEngines, ModuleRCS or ModuleResourceIntake: how many transforms of the name in its cfg (thrustVectorTransformName, thrusterTransformName,
-// intakeTransformName) the part's model has, as the hosted flight looks them up (src/host/part_transforms.cpp). A part without one gives no thrust and takes in no air.
-// For the engines of core/data/engine_thrust_transforms.json, whose values the host keeps: how far the model's own transforms are from the table's.
-// It reads the install and prints names, counts and differences; the numbers in core/STATUS.md (WP-FIX-20) are from it.
-#include <algorithm>
-#include <cmath>
+// ctest tools.wpfix21_model_and_table: over the repository's GameData mirror with its reduced models (the full node trees of 19 engines and a few other parts); a part
+// without a readable model is counted. By hand: over a whole install, which has every model. The numbers in core/STATUS.md (WP-FIX-20, WP-FIX-21) are from it.
+//
+// For every part with one of the four modules: how many transforms of the name in its cfg its model has, as the hosted flight looks them up
+// (src/host/part_transforms.cpp). A part without one pushes nothing and takes in no air. For engines, gimbals and RCS: the model's chain (names, local positions,
+// rotations and scales) against the table's, and the place and direction that tools/wp17/mu_transforms.py computed (in Python, from the same file) against the C++ ones.
+// Exit code 1: a stock engine or RCS part is in no table, or a bit differs, or a readable model lacks a transform.
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
 
 #include "../../src/host/host_internal.hpp"
-#include "../support/engine_thrust_transforms.hpp"
+#include "../../src/host/part_transforms.hpp"
 #include "ksp/database/game_data.hpp"
 #include "ksp/host/game_host.hpp"
+#include "ksp/host/part_model_host.hpp"
 #include "ksp/modules/module_engines.hpp"
+#include "ksp/modules/module_gimbal.hpp"
 #include "ksp/modules/module_rcs.hpp"
 #include "ksp/modules/module_resource_intake.hpp"
 #include "ksp/parts/available_part.hpp"
@@ -30,38 +35,37 @@
 namespace {
 
 using namespace ksp;
+using physics::ModelTransformChain;
 
 struct Kind {
-    int modules = 0, found = 0, transforms = 0;
+    int modules = 0, found = 0, transforms = 0, compared = 0;
     std::vector<std::string> without, unreadable;
 };
 
-physics::ModelTransformChain ChainTo(const mu::PartModelRig& rig, int node) {
-    physics::ModelTransformChain c;
-    for (int i = node; i >= 0; i = rig.At(i).parent) {
-        const mu::RigNode& r = rig.PrefabAt(i);
-        physics::ModelTransformNode n;
-        n.name = r.name;
-        n.localPosition = r.lp;
-        n.localRotation = r.lr;
-        n.localScale = r.ls;
-        c.insert(c.begin(), std::move(n));
-    }
-    return c;
+template <class T>
+bool Bits(const T& a, const T& b) {
+    return std::memcmp(&a, &b, sizeof(T)) == 0;
 }
 
-double Degrees(const Quaternionf& a, const Quaternionf& b) {
-    // from the difference and not from the arc cosine, which cannot tell small angles
-    const double s = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0.0f ? -1.0 : 1.0;
-    const double dx = a.x - s * b.x, dy = a.y - s * b.y, dz = a.z - s * b.z, dw = a.w - s * b.w;
-    return 4.0 * std::asin(std::min(1.0, 0.5 * std::sqrt(dx * dx + dy * dy + dz * dz + dw * dw))) * 180.0 / 3.14159265358979323846;
+
+bool Same(const ModelTransformChain& a, const ModelTransformChain& b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (a[i].name != b[i].name || !Bits(a[i].localPosition, b[i].localPosition) || !Bits(a[i].localRotation, b[i].localRotation) || !Bits(a[i].localScale, b[i].localScale)) return false;
+    return true;
+}
+
+std::string Path(const ModelTransformChain& c) {
+    std::string s;
+    for (const auto& n : c) s += "/" + n.name;
+    return s;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc < 4) {
-        std::fprintf(stderr, "usage: model_transforms <game_root> <data_dir> <scratch dir>\n");
+        std::fprintf(stderr, "usage: model_transforms <game_root> <data_dir> <scratch dir> [<reduced_model_dir>]\n");
         return 2;
     }
     std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -69,62 +73,82 @@ int main(int argc, char** argv) {
     cfg.gameRoot = argv[1];
     cfg.dataDir = argv[2];
     cfg.savesDir = std::string(argv[3]) + "/ksp/saves";
+    if (argc > 4) cfg.reducedModelDir = argv[4];
     std::string error;
     if (!host::GameProcess::Init(cfg, error) || !host::GameProcess::LoadDatabase(nullptr, error)) {
         std::fprintf(stderr, "%s\n", error.c_str());
         return 1;
     }
-    const wp17b::EngineThrustTransforms table = wp17b::EngineThrustTransforms::Load(std::filesystem::path(argv[2]) / "engine_thrust_transforms.json");
-    std::map<std::string, Kind> kinds;
-    double worstPlace = 0.0, worstAngle = 0.0;
-    int compared = 0, tableParts = 0;
-    for (const auto& up : host::ProcessGameData().parts.loadedParts) {
-        if (!up->partPrefab) continue;
-        const std::shared_ptr<const PartModelPrototype> prototype = host::GameProcess::Prototype(host::GameProcess::ModelId(up->name));
-        const bool readable = prototype != nullptr && prototype->Valid();
-        for (const PartModuleData& md : up->partPrefab->ModuleData) {
-            if (!md.module) continue;
-            std::string kind, name;
-            if (dynamic_cast<ModuleEngines*>(md.module.get()) != nullptr) kind = "engines", name = md.module->Get<std::string>("thrustVectorTransformName");
-            else if (dynamic_cast<ModuleRCS*>(md.module.get()) != nullptr) kind = "RCS", name = md.module->Get<std::string>("thrusterTransformName");
-            else if (dynamic_cast<ModuleResourceIntake*>(md.module.get()) != nullptr) kind = "intakes", name = md.module->Get<std::string>("intakeTransformName");
-            else continue;
-            Kind& k = kinds[kind];
-            ++k.modules;
-            if (!readable) {
-                k.unreadable.push_back(up->name);
-                continue;
-            }
-            const std::vector<int> nodes = prototype->rig.FindAll(name);
-            k.transforms += static_cast<int>(nodes.size());
-            if (nodes.empty()) k.without.push_back(up->name + "/" + name);
-            else ++k.found;
-            const auto it = kind == "engines" ? table.Parts().find(up->name) : table.Parts().end();
-            if (it == table.Parts().end()) continue;
-            ++tableParts;
-            std::vector<const wp17b::EngineThrustTransform*> want;
-            for (const auto& t : it->second.transforms)
-                if (t.name == name) want.push_back(&t);
-            if (want.size() != nodes.size()) {
-                std::printf("%s: %zu transforms %s in the table, %zu in the model\n", up->name.c_str(), want.size(), name.c_str(), nodes.size());
-                continue;
-            }
-            for (size_t i = 0; i < want.size(); ++i) {
-                const physics::ModelTransformChain c = ChainTo(prototype->rig, nodes[i]);
-                const double place = (physics::ChainPartSpacePosition(c) - want[i]->partSpacePosition).magnitude();
-                const double angle = Degrees(physics::ChainPartSpaceRotation(c), wp17b::EngineThrustTransforms::ChainRotation(*want[i]));
-                worstPlace = std::max(worstPlace, place);
-                worstAngle = std::max(worstAngle, angle);
-                if (place > 1e-5 || angle > 1e-3) std::printf("%s %s %zu: %.6f m, %.5f degrees from the table\n", up->name.c_str(), name.c_str(), i, place, angle);
-                ++compared;
+    int failed = 0;
+    {
+        host::PartModelHost models([](const Part& p) { return p.partInfo != nullptr ? host::GameProcess::Prototype(host::GameProcess::ModelId(p.partInfo->name)) : nullptr; }, nullptr);
+        host::PartTransforms transforms(cfg.dataDir, models);
+        const auto engines = wp17b::EngineThrustTransforms::Load(std::filesystem::path(argv[2]) / "engine_thrust_transforms.json");
+        const auto thrusters = wp17b::EngineThrustTransforms::Load(std::filesystem::path(argv[2]) / "rcs_thruster_transforms.json", "thrusterTransformName");
+        std::map<std::string, Kind> kinds;
+        int listed = 0;
+        for (const auto& up : host::ProcessGameData().parts.loadedParts) {
+            if (!up->partPrefab) continue;
+            Part& part = *up->partPrefab;
+            const std::shared_ptr<const PartModelPrototype> prototype = host::GameProcess::Prototype(host::GameProcess::ModelId(up->name));
+            const bool readable = prototype != nullptr && prototype->Valid();
+            for (const PartModuleData& md : part.ModuleData) {
+                if (!md.module) continue;
+                std::string kind, name;
+                if (dynamic_cast<ModuleEngines*>(md.module.get()) != nullptr) kind = "engines", name = md.module->Get<std::string>("thrustVectorTransformName");
+                else if (dynamic_cast<ModuleGimbal*>(md.module.get()) != nullptr) kind = "gimbals", name = md.module->Get<std::string>("gimbalTransformName");
+                else if (dynamic_cast<ModuleRCS*>(md.module.get()) != nullptr) kind = "RCS", name = md.module->Get<std::string>("thrusterTransformName");
+                else if (dynamic_cast<ModuleResourceIntake*>(md.module.get()) != nullptr) kind = "intakes", name = md.module->Get<std::string>("intakeTransformName");
+                else continue;
+                Kind& k = kinds[kind];
+                ++k.modules;
+                const std::vector<ModelTransformChain> table = transforms.ListedChains(part, name);
+                if (kind != "intakes" && table.empty()) {
+                    std::printf("FAILED %s: no %s of its %s in the tables\n", up->name.c_str(), name.c_str(), kind.c_str());
+                    ++failed;
+                }
+                if (!readable) {
+                    k.unreadable.push_back(up->name);
+                    continue;
+                }
+                const std::vector<ModelTransformChain> model = transforms.Chains(part, name);
+                k.transforms += static_cast<int>(model.size());
+                if (model.empty()) k.without.push_back(up->name + "/" + name);
+                else ++k.found;
+                if (kind == "intakes") continue;
+                failed += model.empty();
+                if (model.size() != table.size()) {
+                    std::printf("FAILED %s: %zu transforms %s in the model, %zu in the table\n", up->name.c_str(), model.size(), name.c_str(), table.size());
+                    ++failed;
+                    continue;
+                }
+                for (size_t i = 0; i < model.size(); ++i) {
+                    ++k.compared;
+                    if (Same(model[i], table[i])) continue;
+                    std::printf("FAILED %s %s %zu: %s in the model, %s in the table, or other bits\n", up->name.c_str(), name.c_str(), i, Path(model[i]).c_str(), Path(table[i]).c_str());
+                    ++failed;
+                }
             }
         }
+        // the poses that the Python script computed for the tables, against the C++ composition of the same chains
+        for (const auto* t : {&engines, &thrusters})
+            for (const auto& [name, p] : t->Parts())
+                for (const auto& e : p.transforms) {
+                    ModelTransformChain c;
+                    for (size_t i = 0; i < e.chainNames.size(); ++i) c.push_back({e.chainNames[i], e.chainPositions[i], e.chainRotations[i], e.chainScales[i]});
+                    ++listed;
+                    if (Bits(physics::ChainPartSpacePosition(c), e.partSpacePosition) && Bits(physics::ChainPartSpaceRotation(c), e.partSpaceRotation)) continue;
+                    std::printf("FAILED %s %s: C++ and Python place it differently\n", name.c_str(), Path(c).c_str());
+                    ++failed;
+                }
+        for (const auto& [kind, k] : kinds) {
+            std::printf("%-8s %d modules; %d with a readable model that has the transforms (%d, %d compared with the table), %zu without, %zu with an unreadable model\n", kind.c_str(), k.modules,
+                        k.found, k.transforms, k.compared, k.without.size(), k.unreadable.size());
+            for (const std::string& n : k.without) std::printf("  without: %s\n", n.c_str());
+        }
+        std::printf("tables: %zu engines, %zu parts with RCS; %d poses computed twice\n", engines.Parts().size(), thrusters.Parts().size(), listed);
     }
-    for (const auto& [kind, k] : kinds) {
-        std::printf("%-8s %d modules, %d with transforms (%d), %zu without, %zu with an unreadable model\n", kind.c_str(), k.modules, k.found, k.transforms, k.without.size(), k.unreadable.size());
-        for (const std::string& n : k.without) std::printf("  without: %s\n", n.c_str());
-    }
-    std::printf("table: %d engines, %d transforms compared, at most %.3g m and %.3g degrees apart\n", tableParts, compared, worstPlace, worstAngle);
     host::GameProcess::Shutdown();
-    return 0;
+    std::printf(failed == 0 ? "OK\n" : "%d FAILED\n", failed);
+    return failed == 0 ? 0 : 1;
 }
