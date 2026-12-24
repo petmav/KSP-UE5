@@ -84,7 +84,7 @@ void FireworkEnvironment::LoadFXDefinitions(const std::vector<ConfigNode*>& node
         node->TryGetValue("minTrailLifetime", d.minTrailLifetime);
         node->TryGetValue("maxTrailLifetime", d.maxTrailLifetime);
         if (node->HasValue("fwType")) {
-            const std::string type = node->GetValue("fwType");
+            const std::string type = node->GetValue("fwType").value_or(std::string());
             if (type == "TRAIL") d.fwType = FireworkEffectType::TRAIL;
             else if (type == "BURST") d.fwType = FireworkEffectType::BURST;
             else throw std::invalid_argument("Requested value '" + type + "' was not found.");  // Enum.Parse
