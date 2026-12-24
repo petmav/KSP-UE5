@@ -482,6 +482,17 @@ namespace
 			return false;
 		}
 		Out.Shader = Text(Root, TEXT("shader"));
+		int32 Queue = -1;   // -1: the shader's
+		if (Root->TryGetNumberField(TEXT("customRenderQueue"), Queue) && Queue >= 0)
+		{
+			Out.Queue = Queue;
+		}
+		double Fade = 0.0;
+		const FObject Floats = Child(Root, TEXT("floats"));
+		if (Floats && Floats->TryGetNumberField(TEXT("_InvFade"), Fade))
+		{
+			Out.InvFade = float(Fade);
+		}
 		const FObject Colors = Child(Root, TEXT("colors"));
 		auto Read = [&Colors](const TCHAR* Name, FLinearColor& Value)
 		{
@@ -669,22 +680,6 @@ void FKspShurikenSystem::Restart()
 {
 	Time = 0.0f;
 	Accumulator = 0.0f;
-}
-
-void FKspShurikenSystem::Shift(const FVector& Delta, const FVector& PartVelocity, double ShiftSeconds, bool bDrag)
-{
-	if (!Def || !Def->bWorldSpace)
-	{
-		return;
-	}
-	for (FKspShurikenParticle& P : Particles)
-	{
-		P.Position += Delta;
-		if (bDrag)
-		{
-			P.Position -= PartVelocity * (double(Random.FRand()) * ShiftSeconds);
-		}
-	}
 }
 
 FVector FKspShurikenSystem::PositionOf(const FKspShurikenParticle& P, const FKspShurikenStep& In) const

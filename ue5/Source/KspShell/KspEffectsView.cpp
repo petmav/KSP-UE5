@@ -3,14 +3,11 @@
 // Unity metres in Unity axes; positions are converted to UE when they leave the emitter's frame.
 #include "KspEffectsView.h"
 
-#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "KspPartAssets.h"
 #include "KspShell.h"
 #include "KspSim.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "ProceduralMeshComponent.h"
 
 namespace
 {
@@ -65,14 +62,6 @@ namespace
 			return FVector::ZeroVector;
 		}
 	}
-
-	/** The colour gradient of KSPParticleEmitter.SetupProperties: five keys at 0, .25, .5, .75, 1. */
-	FLinearColor Gradient(const FKspEffectModel& M, float T)
-	{
-		const float X = FMath::Clamp(T, 0.0f, 1.0f) * 4.0f;
-		const int32 K = FMath::Min(3, int32(X));
-		return FMath::Lerp(M.ColorAnimation[K], M.ColorAnimation[K + 1], X - K);
-	}
 }
 
 void UKspEffectsView::Warn(const FString& Key, const FString& Text)
@@ -115,16 +104,28 @@ void UKspEffectsView::Reset()
 	OneShots.Reset();
 	Held.Reset();
 	bHasLastCom = false;
+	List.Reset();
+	TextureViews.Reset();
+	if (Renderer)
+	{
+		Renderer->Submit(nullptr);
+		Renderer.Reset();
+	}
 }
 
 void UKspEffectsView::Update(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame, UKspPartAssets& Assets, FKspNodeFinder FindNode)
 {
 	Time += Frame.bPaused ? 0.0f : Frame.Dt;
+	// the render thread may still read the last list: a new one every frame
+	const int32 LastQuads = List ? List->Quads.Num() : 0;
+	List = MakeShared<FKspFxDrawList, ESPMode::ThreadSafe>();
+	List->Quads.Reserve(LastQuads + 64);
 	const double Before = FPlatformTime::Seconds();
 	UpdatePlumes(World, Fx, Frame, Assets, FindNode);
 	Cost.PlumeMs = (FPlatformTime::Seconds() - Before) * 1000.0;
 	Cost.TotalPlumeMs += Cost.PlumeMs;
 	UpdateLegacy(World, Fx, Frame, FindNode);
+	Submit(World, Frame);
 	UpdateVoices(World, Fx, Frame, FindNode);
 }
 
@@ -261,16 +262,12 @@ void UKspEffectsView::UpdatePlumes(UWorld* World, const FKspFxFrame& Fx, const F
 		}
 		if (Plume.bOrphan && Plume.Particles.IsEmpty())
 		{
-			if (UProceduralMeshComponent* Mesh = Plume.Mesh.Get())
-			{
-				Mesh->DestroyComponent();
-			}
 			It.RemoveCurrent();
 			continue;
 		}
 		if (World)
 		{
-			Build(World, Plume, Frame, Assets);
+			DrawPlume(Plume, Frame, Assets);
 		}
 	}
 }
@@ -295,7 +292,6 @@ void UKspEffectsView::Spawn(FKspPlume& Plume, const FKspEffectsFrame& Frame)
 		P.Position = E.TransformPosition(FKspAxis::PositionToUe(Position)) + Frame.Origin;
 		P.Velocity = E.TransformVectorNoScale(FKspAxis::PositionToUe(Velocity)) + FKspAxis::PositionToUe(M.WorldVelocity);
 		P.Force = E.TransformVectorNoScale(FKspAxis::PositionToUe(Force));
-		P.Drag = R.FRand();
 	}
 	else
 	{
@@ -333,9 +329,11 @@ void UKspEffectsView::Simulate(FKspPlume& Plume, const FKspEffectsFrame& Frame, 
 		}
 		P.Velocity += P.Force * Dt;
 		P.Position += P.Velocity * Dt;
-		if (bWorld)
+		if (bWorld && !FrameVelocity.IsZero())
 		{
-			P.Position += (FrameVelocity - PartVelocity * P.Drag) * (FrameVelocity.IsZero() ? 0.0f : Dt);
+			// EffectBehaviour.cs:83-118: every shift moves these particles with the bodies, which leaves them where they are over the ground,
+			// and back by a random share of the part's motion in that tick
+			P.Position -= PartVelocity * (double(Plume.Random.FRand()) * Dt);
 		}
 		P.Rotation += Spin * Dt;
 	}
@@ -359,155 +357,4 @@ void UKspEffectsView::Simulate(FKspPlume& Plume, const FKspEffectsFrame& Frame, 
 		Spawn(Plume, Frame);
 	}
 	Plume.AmountPerSecond = float(Plume.Random.RandRange(Plume.State.MinEmission, FMath::Max(Plume.State.MinEmission, Plume.State.MaxEmission - 1)));
-}
-
-void UKspEffectsView::Build(UWorld* World, FKspPlume& Plume, const FKspEffectsFrame& Frame, UKspPartAssets& Assets)
-{
-	UProceduralMeshComponent* Mesh = Plume.Mesh.Get();
-	const int32 Count = Plume.Particles.Num();
-	if (!Plume.Model || (!Mesh && Count == 0))
-	{
-		return;
-	}
-	const FKspEffectModel& M = *Plume.Model;
-	if (!Mesh)
-	{
-		const bool bAdditive = M.Shader.Contains(TEXT("Additive"));
-		const FString Key = M.Texture + (bAdditive ? TEXT("|add|") : TEXT("|blend|")) + M.Tint.ToString();
-		TObjectPtr<UMaterialInstanceDynamic>* Found = Materials.Find(Key);
-		if (!Found)
-		{
-			const TCHAR* Path = bAdditive ? TEXT("/Game/Ksp/Materials/M_KspParticleAdditive.M_KspParticleAdditive")
-				: TEXT("/Game/Ksp/Materials/M_KspParticleAlpha.M_KspParticleAlpha");
-			UMaterialInterface* Master = LoadObject<UMaterialInterface>(nullptr, Path);
-			UTexture2D* Texture = Assets.GetTexture(M.Texture, false);
-			UMaterialInstanceDynamic* Material = nullptr;
-			if (!Master)
-			{
-				Warn(Path, FString::Printf(TEXT("%s is missing: run Scripts\\create_materials.ps1"), Path));
-			}
-			else if (!Texture)
-			{
-				Warn(Key, FString::Printf(TEXT("particle texture '%s' is not in the game data: nothing is drawn"), *M.Texture));
-			}
-			else
-			{
-				Material = UMaterialInstanceDynamic::Create(Master, this);
-				Material->SetTextureParameterValue(TEXT("MainTex"), Texture);
-				Material->SetVectorParameterValue(TEXT("Tint"), M.Tint);
-			}
-			Found = &Materials.Add(Key, Material);
-		}
-		if (!*Found)
-		{
-			return;
-		}
-		AActor* Actor = GetHost(World);
-		Mesh = NewObject<UProceduralMeshComponent>(Actor);
-		Mesh->SetMobility(EComponentMobility::Movable);
-		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Mesh->SetCastShadow(false);
-		Mesh->bUseAsyncCooking = false;
-		Mesh->SetupAttachment(Actor->GetRootComponent());
-		Mesh->RegisterComponent();
-		Mesh->SetMaterial(0, *Found);
-		Plume.Mesh = Mesh;
-		Plume.MeshQuads = 0;
-	}
-	Mesh->SetVisibility(!Frame.bHidden && Count > 0);
-	if (Count == 0)
-	{
-		return;
-	}
-	// quads relative to the component, which sits at the emitter: exactly one per particle (empty quads are refused as degenerate),
-	// so the section is made again when the count changes and only updated otherwise
-	const bool bCreate = Count != Plume.MeshQuads;
-	TArray<FVector> Vertices;
-	TArray<FVector2D> UVs;
-	TArray<FLinearColor> Colors;
-	Vertices.SetNum(Count * 4);
-	UVs.SetNum(Count * 4);
-	Colors.SetNum(Count * 4);
-
-	const FVector Base = Plume.Emitter.GetLocation();
-	const FVector Eye = Frame.Camera.GetLocation();
-	const FQuat View = Frame.Camera.GetRotation();
-	const FVector Up = (Base + Frame.Origin).GetSafeNormal();
-	const double SizePerDistance = double(M.MaxParticleSize) * 2.0 * FMath::Tan(FMath::DegreesToRadians(Frame.VerticalFovDegrees) * 0.5);
-	const int32 Tiles = M.TileX * M.TileY;
-	for (int32 I = 0; I < Count; ++I)
-	{
-		const FKspParticle& P = Plume.Particles[I];
-		const float T = P.Age / P.Life;
-		const FVector Centre = M.bUseWorldSpace ? P.Position - Frame.Origin : Plume.Emitter.TransformPosition(FKspAxis::PositionToUe(P.Position));
-		// SizeOverLifetime: an ease-in-out from 1 to (1 + sizeGrow) ^ the middle of the energy range
-		const float Grow = M.SizeGrow == 0.0f ? 1.0f
-			: FMath::Lerp(1.0f, FMath::Pow(1.0f + M.SizeGrow, 0.5f * (Plume.State.MinEnergy + Plume.State.MaxEnergy)), FMath::SmoothStep(0.0f, 1.0f, T));
-		double Size = double(P.Size) * Grow * FKspAxis::CmPerMetre;
-		if (M.MaxParticleSize > 0.0f)
-		{
-			Size = FMath::Min(Size, SizePerDistance * FVector::Dist(Eye, Centre));
-		}
-		FVector Right = View.GetRightVector(), Top = View.GetUpVector();
-		double HalfRight = 0.5 * Size, HalfTop = 0.5 * Size;
-		if (M.RenderMode == 3)   // stretched along the velocity
-		{
-			const FVector Velocity = M.bUseWorldSpace ? P.Velocity : Plume.Emitter.TransformVectorNoScale(FKspAxis::PositionToUe(P.Velocity));
-			Top = Velocity.GetSafeNormal();
-			Right = FVector::CrossProduct(Top, Centre - Eye).GetSafeNormal();
-			HalfTop = 0.5 * (Size * M.LengthScale + Velocity.Size() * M.VelocityScale);
-		}
-		else
-		{
-			if (M.RenderMode == 4)   // horizontal billboard: in the plane of the ground
-			{
-				Up.FindBestAxisVectors(Right, Top);
-			}
-			else if (M.RenderMode == 5)   // vertical billboard
-			{
-				Top = Up;
-				Right = FVector::CrossProduct(Top, Centre - Eye).GetSafeNormal();
-			}
-			const FQuat Spin(FVector::CrossProduct(Right, Top).GetSafeNormal(), FMath::DegreesToRadians(P.Rotation));
-			Right = Spin.RotateVector(Right);
-			Top = Spin.RotateVector(Top);
-		}
-		const FVector X = Right * HalfRight, Y = Top * HalfTop, C = Centre - Base;
-		Vertices[4 * I] = C - X - Y;
-		Vertices[4 * I + 1] = C + X - Y;
-		Vertices[4 * I + 2] = C + X + Y;
-		Vertices[4 * I + 3] = C - X + Y;
-		// the sheet's frames run left to right from the top row; v = 0 is the bottom, as Unity's
-		const int32 Tile = Tiles > 1 ? FMath::Clamp(int32(T * Tiles), 0, Tiles - 1) : 0;
-		const FVector2D Cell(1.0 / M.TileX, 1.0 / M.TileY);
-		const FVector2D Origin((Tile % M.TileX) * Cell.X, 1.0 - (Tile / M.TileX + 1) * Cell.Y);
-		const FVector2D Corner[4] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
-		FLinearColor Color(M.Color.R, M.Color.G, M.Color.B, M.bDoesAnimateColor ? 1.0f : M.Color.A);
-		if (M.bDoesAnimateColor)
-		{
-			Color *= Gradient(M, T);
-		}
-		for (int32 V = 0; V < 4; ++V)
-		{
-			UVs[4 * I + V] = (Origin + Corner[V] * Cell) * M.TextureScale + M.TextureOffset;
-			Colors[4 * I + V] = Color;
-		}
-	}
-	Mesh->SetWorldLocation(Base);
-	if (bCreate)
-	{
-		TArray<int32> Triangles;
-		Triangles.Reserve(Count * 6);
-		for (int32 Q = 0; Q < Count; ++Q)
-		{
-			const int32 B = 4 * Q;
-			Triangles.Append({ B, B + 1, B + 2, B, B + 2, B + 3 });
-		}
-		Mesh->CreateMeshSection_LinearColor(0, Vertices, Triangles, TArray<FVector>(), UVs, Colors, TArray<FProcMeshTangent>(), false, false);
-		Plume.MeshQuads = Count;
-	}
-	else
-	{
-		Mesh->UpdateMeshSection_LinearColor(0, Vertices, TArray<FVector>(), UVs, Colors, TArray<FProcMeshTangent>(), false);
-	}
 }

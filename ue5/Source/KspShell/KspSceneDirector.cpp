@@ -1,6 +1,10 @@
 #include "KspSceneDirector.h"
+#include "KspCareerPanels.h"
+#include "KspCareerShell.h"
 
 #include "Engine/Engine.h"
+#include "KspEditor.h"
+#include "KspEditorScreen.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -29,6 +33,23 @@ const FName UKspSceneDirector::Cancel(TEXT("Cancel"));
 const FName UKspSceneDirector::ExitToMenu(TEXT("ExitToMenu"));
 const FName UKspSceneDirector::LeaveAnyway(TEXT("LeaveAnyway"));
 const FName UKspSceneDirector::Abandon(TEXT("Abandon"));
+const FName UKspSceneDirector::OpenVab(TEXT("OpenVab"));
+const FName UKspSceneDirector::OpenSph(TEXT("OpenSph"));
+const FName UKspSceneDirector::RevertToEditor(TEXT("RevertToEditor"));
+const FName UKspSceneDirector::NewGame(TEXT("NewGame"));
+const FName UKspSceneDirector::LoadGame(TEXT("LoadGame"));
+const FName UKspSceneDirector::ToSpaceCenter(TEXT("ToSpaceCenter"));
+const FName UKspSceneDirector::RecoverVessel(TEXT("RecoverVessel"));
+
+namespace
+{
+	FString ArtDirectory()
+	{
+		FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
+		FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
+		return Art;
+	}
+}
 
 bool UKspSceneDirector::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
@@ -44,9 +65,16 @@ void UKspSceneDirector::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
 	const TCHAR* CommandLine = FCommandLine::Get();
-	if (!FParse::Param(CommandLine, TEXT("KspMenu")))
+	FString EditorName;
+	FParse::Value(CommandLine, TEXT("KspEditor="), EditorName);
+	if (!FParse::Param(CommandLine, TEXT("KspMenu")) && EditorName.IsEmpty())
 	{
 		return;
+	}
+	if (!EditorName.IsEmpty())
+	{
+		AutoEditor = EditorName == TEXT("SPH") ? 2 : 1;
+		FParse::Value(CommandLine, TEXT("KspEditorCraft="), AutoEditorCraft);
 	}
 	const FString Repo = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("..")));
 	FKspShellSession Command;
@@ -62,9 +90,18 @@ void UKspSceneDirector::OnWorldBeginPlay(UWorld& InWorld)
 	FParse::Value(CommandLine, TEXT("KspMenuAuto="), AutoEntry);
 	FParse::Value(CommandLine, TEXT("KspMenuShots="), ShotDir);
 	FString Error;
+	if (!AutoEditorCraft.IsEmpty() && FPaths::IsRelative(AutoEditorCraft))
+	{
+		AutoEditorCraft = FPaths::Combine(Repo, AutoEditorCraft);
+	}
 	if (!Start(Command, Error))
 	{
 		UE_LOG(LogKspShell, Error, TEXT("-KspMenu failed: %s"), *Error);
+		ShowProblem(Error);
+	}
+	else if (AutoEditor != 0)
+	{
+		StartEditor(AutoEditor, AutoEditorCraft);
 	}
 }
 
@@ -77,18 +114,42 @@ bool UKspSceneDirector::Start(const FKspShellSession& InSession, FString& OutErr
 		return false;
 	}
 	Sim().SceneLoadHandler = [this](int32 Scene) { return OnSceneRequested(Scene); };
-	FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
-	FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
-	Assets = MakeShared<FKspHudAssets>(Art);
+	Assets = MakeShared<FKspHudAssets>(ArtDirectory());
+	FKspCareerHost Host;
+	Host.ShowMainMenu = [this]() { ShowMainMenu(); };
+	Host.HideMainMenu = [this]() { RemoveMenu(); };
+	Host.ChangeScene = [this](TFunction<bool()> Call) { return ChangeScene(MoveTemp(Call)); };
+	Career = MakeShared<FKspCareerShell>(Sim(), Assets.ToSharedRef(), Session, MoveTemp(Host));
 	LoadCount = 0;
 	FirstFlightReadySeconds = 0.0;
 	ShowMainMenu();
 	return true;
 }
 
+void UKspSceneDirector::CloseEditor()
+{
+	if (Editor)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (UKspSimSubsystem* Subsystem = World->GetSubsystem<UKspSimSubsystem>())
+			{
+				Subsystem->SceneView = nullptr;
+			}
+		}
+		Editor.Reset();
+	}
+}
+
 void UKspSceneDirector::Shutdown()
 {
+	CloseEditor();
 	RemoveMenu();
+	if (Career)
+	{
+		Sim().SceneView = nullptr;
+		Career.Reset();
+	}
 	Assets.Reset();
 	if (State != EKspShellState::Off)
 	{
@@ -104,7 +165,16 @@ void UKspSceneDirector::Shutdown()
 void UKspSceneDirector::Deinitialize()
 {
 	// the sim subsystem stops its own sim; it may be gone already
+	CloseEditor();
 	RemoveMenu();
+	if (Career)
+	{
+		if (UKspSimSubsystem* Subsystem = GetWorld() ? GetWorld()->GetSubsystem<UKspSimSubsystem>() : nullptr)
+		{
+			Subsystem->SceneView = nullptr;
+		}
+		Career.Reset();
+	}
 	Assets.Reset();
 	State = EKspShellState::Off;
 	Super::Deinitialize();
@@ -113,34 +183,34 @@ void UKspSceneDirector::Deinitialize()
 void UKspSceneDirector::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	AttachMenu();   // the viewport may appear after the menu
 	if (State == EKspShellState::Off)
 	{
 		return;
 	}
 	if (!Sim().GetSim())
 	{
-		UE_LOG(LogKspShell, Error, TEXT("scene director: the sim stopped"));
+		const FString Why = FKspSim::LastError();
+		UE_LOG(LogKspShell, Error, TEXT("scene director: the sim stopped: %s"), *Why);
 		Shutdown();
+		ShowProblem(Why);
 		return;
-	}
-	// the viewport may appear after the menu (and the player controller takes the input mode when it does)
-	if (Menu && !InViewport && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport && GetWorld()->GetFirstPlayerController())
-	{
-		InViewport = Menu;
-		GEngine->GameViewport->AddViewportWidgetContent(InViewport.ToSharedRef(), 20);
-		APlayerController* Controller = GetWorld()->GetFirstPlayerController();
-		Controller->SetShowMouseCursor(true);
-		FInputModeGameAndUI Mode;
-		Mode.SetHideCursorDuringCapture(false);
-		Controller->SetInputMode(Mode);
 	}
 	if (State == EKspShellState::Loading && TargetScene >= 0)
 	{
 		TickLoading();
 	}
+	else if (State == EKspShellState::Loading && !CheckLoadAnswer())
+	{
+		return;
+	}
 	else if (State == EKspShellState::Flight)
 	{
 		TickFlight();
+	}
+	if (Career && State != EKspShellState::Loading && Sim().GetSim())
+	{
+		Career->Tick(DeltaTime);
 	}
 	if (!AutoEntry.IsEmpty() || !ShotDir.IsEmpty())
 	{
@@ -156,6 +226,10 @@ bool UKspSceneDirector::OnSceneRequested(int32 Scene)
 	{
 		ShowLoadingScreen();   // asked by core (F9) or by a button that has not put the screen up
 	}
+	if (Career)
+	{
+		Career->Close();   // also a load core asked for by itself (a recovery, the tracking station's "Fly")
+	}
 	TargetScene = Scene;
 	Step = ELoadStep::ShowScreen;
 	Sim().bHold = true;
@@ -164,6 +238,11 @@ bool UKspSceneDirector::OnSceneRequested(int32 Scene)
 
 void UKspSceneDirector::TickLoading()
 {
+	// what is pressed at the loading screen (and what was typed in the menu before it) reaches neither the frames core runs behind it nor the scene
+	if (FKspInputDevice* Device = Sim().GetInputDevice())
+	{
+		Device->Forget();
+	}
 	switch (Step)
 	{
 	case ELoadStep::ShowScreen:
@@ -175,12 +254,24 @@ void UKspSceneDirector::TickLoading()
 		Step = ELoadStep::Release;
 		return;
 	case ELoadStep::Release:
+		CloseEditor();
+		Sim().SceneView = nullptr;
 		Sim().ReleaseSceneViews(true);
 		Step = ELoadStep::Build;
 		return;
 	case ELoadStep::Build:
 	{
 		const double T0 = FPlatformTime::Seconds();
+		// the scenes that are not a flight have a view of their own, there before the scene's first placement: the career screens', or the editor's.
+		// The editor scene a launch from the space center goes through is not shown and stays with the career screens
+		const bool bCareerScene = TargetScene == KspScene::SpaceCenter || TargetScene == KspScene::TrackStation
+			|| (TargetScene == KspScene::Editor && Career->IsLaunching());
+		Sim().SceneView = bCareerScene ? Career.Get() : nullptr;
+		if (TargetScene == KspScene::Editor && !bCareerScene)
+		{
+			Editor = MakeShared<FKspEditorScreen>(Sim());
+			Sim().SceneView = Editor.Get();
+		}
 		if (!Sim().CompleteSceneLoad(TargetScene))
 		{
 			return;   // the sim has stopped; the next tick shuts the shell down
@@ -190,13 +281,32 @@ void UKspSceneDirector::TickLoading()
 		Sim().bHold = false;
 		SettleFrames = 0;
 		Step = ELoadStep::Settle;
+		// their screens come up behind the loading screen, so that the scenery's materials are compiled before it goes
+		if (TargetScene == KspScene::SpaceCenter)
+		{
+			Career->EnterSpaceCenter();
+		}
+		else if (TargetScene == KspScene::TrackStation)
+		{
+			Career->EnterTracking();
+		}
 		return;
 	}
 	case ELoadStep::Settle:
 		// level-loaded and GUI-ready come with the frames after the load, in the main menu as in flight
 		if (++SettleFrames >= FlightReadyFrames)
 		{
-			if (TargetScene != KspScene::Flight)
+			if (TargetScene == KspScene::Editor && Career->IsLaunching())
+			{
+				// a launch from the space center: nothing of the editor is shown; its pre-flight checks may ask
+				LastLoadSeconds = FPlatformTime::Seconds() - LoadStartSeconds;
+				State = EKspShellState::SpaceCenter;
+				TargetScene = -1;
+				RemoveMenu();
+				Career->LaunchFromEditor();
+				return;
+			}
+			if (TargetScene != KspScene::Flight && TargetScene != KspScene::Editor && TargetScene != KspScene::SpaceCenter && TargetScene != KspScene::TrackStation)
 			{
 				LastLoadSeconds = FPlatformTime::Seconds() - LoadStartSeconds;
 				ShowMainMenu();
@@ -210,6 +320,15 @@ void UKspSceneDirector::TickLoading()
 		// a material draws as the engine's grey default until its shaders exist
 		if (FApp::CanEverRender() && GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
 		{
+			// a first start waits here for minutes: say so, or it looks like a hang
+			const int32 Left = GShaderCompilingManager->GetNumRemainingJobs();
+			const double Now = FPlatformTime::Seconds();
+			if (Left > 0 && Left != ShadersShown && Now - ShadersShownSeconds > 1.0)
+			{
+				ShadersShown = Left;
+				ShadersShownSeconds = Now;
+				SetLoadingText(FString::Printf(TEXT("Preparing shaders, %d left. This happens once."), Left));
+			}
 			return;
 		}
 		EnterScene();
@@ -217,20 +336,48 @@ void UKspSceneDirector::TickLoading()
 	}
 }
 
+bool UKspSceneDirector::CheckLoadAnswer()
+{
+	// core asks for the scene in the first frames after the call that put the loading screen up. If it never does (a refusal inside a frame), nothing
+	// else would end the loading screen
+	constexpr int64 Frames = 300;
+	constexpr double Seconds = 20.0;
+	if (Sim().bHold || Sim().GetFrameCount() - LoadStartFrame < Frames || FPlatformTime::Seconds() - LoadStartSeconds < Seconds)
+	{
+		return true;
+	}
+	const FString Why = TEXT("The game did not ask for the next scene. ") + FKspSim::LastError();
+	UE_LOG(LogKspShell, Error, TEXT("scene director: %s"), *Why);
+	Shutdown();
+	ShowProblem(Why);
+	return false;
+}
+
 void UKspSceneDirector::EnterScene()
 {
 	Sim().bHold = false;
-	if (FKspInputDevice* Device = Sim().GetInputDevice())
-	{
-		Device->ReleaseAll();   // keys pressed at the loading screen do not reach the flight
-	}
+	const int32 Scene = TargetScene;
 	TargetScene = -1;
+	if (Scene != KspScene::Flight)
+	{
+		State = Scene == KspScene::Editor ? EKspShellState::Editor : EKspShellState::SpaceCenter;
+		PauseDialog = EKspPauseDialog::None;
+		bOpeningPause = false;
+		RemoveMenu();
+		LastLoadSeconds = FPlatformTime::Seconds() - LoadStartSeconds;
+		if (State == EKspShellState::Editor)
+		{
+			UE_LOG(LogKspShell, Log, TEXT("editor ready: %.2f s after the load request"), LastLoadSeconds);
+		}
+		return;
+	}
 	State = EKspShellState::Flight;
 	PauseDialog = EKspPauseDialog::None;
 	bOpeningPause = false;
 	FKspPauseState Pause;
 	PauseKeySerial = FKspSceneFlow::PauseState(*Sim().MutableSim(), Pause) ? Pause.PauseKeySerial : 0;
 	RemoveMenu();
+	Career->EnterFlight();
 	const double Now = FPlatformTime::Seconds();
 	LastLoadSeconds = Now - LoadStartSeconds;
 	if (FirstFlightReadySeconds == 0.0)
@@ -290,8 +437,9 @@ void UKspSceneDirector::ShowPauseMenu()
 	{
 		return;
 	}
-	// PauseMenu.draw (PauseMenu.cs:157). The entries whose scene or dialog the slice does not have (space center, tracking station,
-	// settings) are not in the list; missions and scenarios have their own.
+	// PauseMenu.draw (PauseMenu.cs:157). The entries whose scene or dialog the shell does not have (tracking station, settings) are not in
+	// the list; missions and scenarios have their own. "Space Center" (PauseMenu.cs:261) has no leave-without-saving here: it is disabled
+	// while the game cannot be saved. "Recover vessel" is the altimeter's button in KSP (Vessel.IsRecoverable, Vessel.cs:679).
 	FKspMenuContent Content;
 	Content.Title = Text(TEXT("#autoLOC_360479"));
 	Content.SubTitle = Pause.Title;
@@ -310,6 +458,15 @@ void UKspSceneDirector::ShowPauseMenu()
 		// KSP asks for a name here; the slice saves the quicksave
 		Content.Buttons.Add({ Save, Text(Pause.bSaveEnabled ? TEXT("#autoLOC_360569") : TEXT("#autoLOC_8004249")), Pause.bSaveEnabled, 0 });
 	}
+	const bool bSafe = Pause.ClearToSave == 0;
+	Content.Buttons.Add({ ToSpaceCenter, Text(TEXT("#autoLOC_360586")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
+	const FKspSim& Running = *Sim().GetSim();
+	const FKspVesselState* Active = Running.ActiveVessel();
+	if (Active && KspCareerPanels::CanRecover(Active->Flags, Running.FrameState().DominantBodyId))
+	{
+		// core saves the game on this way too, and refuses it as the one above
+		Content.Buttons.Add({ RecoverVessel, FString(TEXT("Recover vessel")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
+	}
 	if (Pause.bMainMenuShown)
 	{
 		Content.Buttons.Add({ MainMenu, Text(TEXT("#autoLOC_360644")), true, 1 });
@@ -325,13 +482,19 @@ void UKspSceneDirector::ShowRevertDialog()
 	{
 		return;
 	}
-	// PauseMenu.drawRevertOptions (PauseMenu.cs:559) and drawStockRevertOptions (:471); "revert to the VAB" needs the editor scene
+	// PauseMenu.drawRevertOptions (PauseMenu.cs:559) and drawStockRevertOptions (:471)
 	FKspMenuContent Content;
 	Content.Title = Text(TEXT("#autoLOC_360548"));
 	Content.Message = Text(TEXT("#autoLOC_360683"));
 	if (Pause.bRevertToLaunch)
 	{
 		Content.Buttons.Add({ RevertToLaunch, Text(TEXT("#autoLOC_360687"), &Pause.RevertAge), true, 0 });
+	}
+	// PauseMenu.drawStockRevertOptions (PauseMenu.cs:482-505): back to the building the craft came from
+	int32 Facility = 0;
+	if (FKspEditor::CanRevert(*Sim().MutableSim(), Facility))
+	{
+		Content.Buttons.Add({ RevertToEditor, Text(Facility == 2 ? TEXT("#autoLOC_360710") : TEXT("#autoLOC_360700"), &Pause.RevertAge), true, 0 });
 	}
 	Content.Buttons.Add({ Cancel, Text(TEXT("#autoLOC_360725")), true, 0 });
 	SetMenu(Content);
@@ -396,14 +559,23 @@ bool UKspSceneDirector::HasQuickSaveFile() const
 	return FPaths::FileExists(FPaths::Combine(Session.Config.SavesDir, Session.SaveName, TEXT("quicksave.sfs")));
 }
 
-void UKspSceneDirector::ShowMainMenu()
+void UKspSceneDirector::ShowMainMenu(const FString& Why)
 {
 	// the slice's three entries (ue5/DESIGN.md 6.1); KSP's main menu is a 3D scene that is not extracted
 	FKspMenuContent Content;
 	Content.bOpaque = true;
+	Content.Message = Why;
 	Content.Buttons.Add({ StartSandbox, TEXT("Start pad-to-orbit sandbox"), true, 0 });
+	Content.Buttons.Add({ OpenVab, TEXT("Vehicle Assembly Building"), true, 0 });
+	Content.Buttons.Add({ OpenSph, TEXT("Spaceplane Hangar"), true, 0 });
+	Content.Buttons.Add({ NewGame, TEXT("New game"), true, 0 });
+	Content.Buttons.Add({ LoadGame, TEXT("Load game"), true, 0 });
 	Content.Buttons.Add({ ResumeQuickSave, TEXT("Resume quicksave"), HasQuickSaveFile(), 0 });
 	Content.Buttons.Add({ Quit, TEXT("Quit"), true, 0 });
+	if (Career)
+	{
+		Career->Close();
+	}
 	State = EKspShellState::MainMenu;
 	PauseDialog = EKspPauseDialog::None;
 	TargetScene = -1;
@@ -413,21 +585,79 @@ void UKspSceneDirector::ShowMainMenu()
 
 void UKspSceneDirector::ShowLoadingScreen()
 {
-	// KSP's loading screens (their pictures and tips) are not in the extraction
-	FKspMenuContent Content;
-	Content.bOpaque = true;
-	Content.Title = TEXT("Loading...");
 	State = EKspShellState::Loading;
 	PauseDialog = EKspPauseDialog::None;
 	bOpeningPause = false;
 	TargetScene = -1;   // until core asks for one
 	LoadStartSeconds = FPlatformTime::Seconds();
+	LoadStartFrame = Sim().GetFrameCount();
+	ShadersShown = 0;
+	SetLoadingText(FString());
+	if (FKspInputDevice* Device = Sim().GetInputDevice())
+	{
+		Device->Forget();
+	}
+}
+
+void UKspSceneDirector::SetLoadingText(const FString& Message)
+{
+	// KSP's loading screens (their pictures and tips) are not in the extraction
+	FKspMenuContent Content;
+	Content.bOpaque = true;
+	Content.Title = TEXT("Loading...");
+	Content.Message = Message;
 	SetMenu(Content);
+}
+
+void UKspSceneDirector::ShowProblem(const FString& Why)
+{
+	if (!Assets)
+	{
+		Assets = MakeShared<FKspHudAssets>(ArtDirectory());
+	}
+	FKspMenuContent Content;
+	Content.bOpaque = true;
+	Content.Title = TEXT("The game stopped");
+	Content.Message = (Why.IsEmpty() ? FString(TEXT("No reason was given.")) : Why) + TEXT("\n\nThe log has more: ue5/Saved/Logs.");
+	Content.Buttons.Add({ MainMenu, TEXT("Main menu"), true, 0 });
+	Content.Buttons.Add({ Quit, TEXT("Quit"), true, 0 });
+	SetMenu(Content);
+}
+
+void UKspSceneDirector::ShowRefusal()
+{
+	FKspMenuContent Content;
+	Content.Title = TEXT("Not possible");
+	Content.Message = FKspSim::LastError();
+	Content.Buttons.Add({ Cancel, Text(TEXT("#autoLOC_360725")), true, 0 });
+	SetMenu(Content);
+	PauseDialog = EKspPauseDialog::Revert;
+}
+
+bool UKspSceneDirector::ChangeScene(TFunction<bool()> Call)
+{
+	const EKspShellState Was = State;
+	ShowLoadingScreen();
+	Sim().bHold = false;
+	if (!Call || Call())
+	{
+		return true;
+	}
+	CheckFailed(false, TEXT("changing the scene"));
+	if (Was == EKspShellState::MainMenu)
+	{
+		ShowMainMenu(FKspSim::LastError());
+	}
+	else
+	{
+		State = Was;
+		RemoveMenu();
+	}
+	return false;
 }
 
 void UKspSceneDirector::OnClicked(FName Id)
 {
-	FKspSim& Core = *Sim().MutableSim();
 	if (Id == Quit)
 	{
 		if (QuitRequested)
@@ -438,8 +668,28 @@ void UKspSceneDirector::OnClicked(FName Id)
 		{
 			FPlatformMisc::RequestExit(false, TEXT("KspMainMenu"));
 		}
+		return;
 	}
-	else if (Id == StartSandbox || Id == ResumeQuickSave)
+	if (State == EKspShellState::Off)
+	{
+		// ShowProblem's "Main menu": from the start
+		if (Id == MainMenu)
+		{
+			const FKspShellSession Again = Session;
+			FString Error;
+			if (!Start(Again, Error))
+			{
+				ShowProblem(Error);
+			}
+		}
+		return;
+	}
+	if (!Sim().MutableSim())
+	{
+		return;   // it stopped in this frame; the next tick says so
+	}
+	FKspSim& Core = *Sim().MutableSim();
+	if (Id == StartSandbox || Id == ResumeQuickSave)
 	{
 		// the screen goes up now, core's request arrives with the next frame
 		ShowLoadingScreen();
@@ -449,8 +699,43 @@ void UKspSceneDirector::OnClicked(FName Id)
 		if (!bOk)
 		{
 			CheckFailed(bOk, TEXT("starting the flight"));
-			ShowMainMenu();
+			ShowMainMenu(FKspSim::LastError());
 		}
+	}
+	else if (Id == OpenVab || Id == OpenSph)
+	{
+		StartEditor(Id == OpenSph ? 2 : 1);
+	}
+	else if (Id == RevertToEditor)
+	{
+		if (FKspEditor::Revert(Core))
+		{
+			ShowLoadingScreen();
+			Sim().bHold = false;
+		}
+		else
+		{
+			CheckFailed(false, TEXT("revert to the editor"));
+			ShowRefusal();
+		}
+	}
+	else if (Id == NewGame || Id == LoadGame)
+	{
+		RemoveMenu();
+		if (Id == NewGame)
+		{
+			Career->OpenNewGame();
+		}
+		else
+		{
+			Career->OpenLoadList();
+		}
+	}
+	else if (Id == ToSpaceCenter || Id == RecoverVessel)
+	{
+		// the pause goes first, then the command; core asks for the space center scene
+		ClosePauseMenu();
+		Core.SubmitCommand(Id == ToSpaceCenter ? KspCareerCommand::ExitToSpaceCenter : KspCareerCommand::RecoverVessel, 0);
 	}
 	else if (Id == Resume)
 	{
@@ -475,12 +760,16 @@ void UKspSceneDirector::OnClicked(FName Id)
 		else
 		{
 			CheckFailed(bOk, TEXT("reload"));
-			ClosePauseMenu();
+			ShowRefusal();
 		}
 	}
 	else if (Id == Save)
 	{
-		CheckFailed(FKspSceneFlow::QuickSave(Core), TEXT("quicksave"));
+		// a refusal by KSP's rules (falling, on a ladder, moving over the ground) is an answer, not a fault: the player reads KSP's screen message
+		if (!FKspSceneFlow::QuickSave(Core))
+		{
+			UE_LOG(LogKspShell, Display, TEXT("scene director: no quicksave: %s"), *FKspSim::LastError());
+		}
 		ClosePauseMenu();
 	}
 	else if (Id == MainMenu)
@@ -513,9 +802,28 @@ void UKspSceneDirector::OnClicked(FName Id)
 		else
 		{
 			CheckFailed(bOk, TEXT("leaving the flight"));
-			ClosePauseMenu();
+			ShowRefusal();
 		}
 	}
+}
+
+bool UKspSceneDirector::StartEditor(int32 Facility, const FString& CraftPath)
+{
+	if (State != EKspShellState::MainMenu)
+	{
+		return false;
+	}
+	FKspSim& Core = *Sim().MutableSim();
+	ShowLoadingScreen();
+	Sim().bHold = false;
+	// the sandbox entry's game and save folder: crafts stay in <save>/Ships
+	const bool bOk = Core.NewSandboxGame(Session.SaveName) && FKspEditor::Open(Core, Facility, CraftPath.IsEmpty() ? -1 : 2, CraftPath);
+	if (!bOk)
+	{
+		CheckFailed(bOk, TEXT("opening the editor"));
+		ShowMainMenu(FKspSim::LastError());
+	}
+	return bOk;
 }
 
 bool UKspSceneDirector::Press(FName Id)
@@ -528,6 +836,26 @@ void UKspSceneDirector::SetMenu(const FKspMenuContent& Content)
 {
 	RemoveMenu();
 	Menu = SNew(SKspMenu, Content, *Assets).OnClicked(FKspMenuClicked::CreateUObject(this, &UKspSceneDirector::OnClicked));
+	AttachMenu();   // in this frame, or the picture behind an opaque menu would flash up between two of them
+}
+
+void UKspSceneDirector::AttachMenu()
+{
+	if (!Menu || InViewport || !GEngine || !GEngine->GameViewport || GetWorld()->GetGameViewport() != GEngine->GameViewport)
+	{
+		return;
+	}
+	APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+	if (!Controller)
+	{
+		return;   // it takes the input mode
+	}
+	InViewport = Menu;
+	GEngine->GameViewport->AddViewportWidgetContent(InViewport.ToSharedRef(), 20);
+	Controller->SetShowMouseCursor(true);
+	FInputModeGameAndUI Mode;
+	Mode.SetHideCursorDuringCapture(false);
+	Controller->SetInputMode(Mode);
 }
 
 void UKspSceneDirector::RemoveMenu()

@@ -6,6 +6,8 @@
 
 #include "KspSceneDirector.generated.h"
 
+class FKspCareerShell;
+class FKspEditorScreen;
 class FKspHudAssets;
 class SKspMenu;
 class SWidget;
@@ -28,7 +30,11 @@ enum class EKspShellState : uint8
 	MainMenu,
 	/** The loading screen: a scene is being torn down and built. */
 	Loading,
-	Flight
+	Flight,
+	/** The VAB or the SPH (WP-UE-41). */
+	Editor,
+	/** The career screens of FKspCareerShell (WP-UE-46): the space center, the tracking station, a launch's pre-flight question. */
+	SpaceCenter
 };
 
 /** Which dialog of the pause menu is open (PauseMenu.cs). */
@@ -53,6 +59,9 @@ enum class EKspPauseDialog : uint8
  * kspcore_scene_loaded, core then runs FlightReadyFrames frames (terrain, parts, camera are built from them) and is held while the
  * materials compile; then the loading screen goes down.
  *
+ * WP-UE-46: the space center, the tracking station and a launch's hidden editor are FKspCareerShell's (KspCareerShell.h); the director
+ * hands them the scene and keeps the loading screen. Every other editor scene is FKspEditorScreen's (WP-UE-41).
+ *
  * Command line: -KspMenu starts the shell at the main menu (-KspLaunch's -KspSite, -KspGameRoot, -KspReducedModels apply,
  * -KspCraft=<file> names the sandbox craft, default the stock Kerbal X). -KspMenuAuto=start|resume presses that entry by itself.
  */
@@ -76,6 +85,15 @@ public:
 	static const FName ExitToMenu;
 	static const FName LeaveAnyway;
 	static const FName Abandon;
+	/** The main menu's two editor entries and the revert dialog's "Revert to VAB / SPH" (WP-UE-41). */
+	static const FName OpenVab;
+	static const FName OpenSph;
+	static const FName RevertToEditor;
+	// WP-UE-46: the main menu's game entries and the pause menu's ways out of a flight
+	static const FName NewGame;
+	static const FName LoadGame;
+	static const FName ToSpaceCenter;
+	static const FName RecoverVessel;
 
 	/** Core frames run behind the loading screen before the scene is shown: the level-loaded events come one frame after the load. */
 	static constexpr int32 FlightReadyFrames = 3;
@@ -91,12 +109,18 @@ public:
 	/** Removes the menus and stops the sim. */
 	void Shutdown();
 
+	/** The editor on screen; null outside the VAB / SPH. */
+	FKspEditorScreen* GetEditor() const { return Editor.Get(); }
+	/** Leaves the main menu for an editor (1 VAB, 2 SPH), with a craft file or as the click on the building does. */
+	bool StartEditor(int32 Facility, const FString& CraftPath = FString());
 	EKspShellState GetState() const { return State; }
 	EKspPauseDialog GetPauseDialog() const { return PauseDialog; }
 	/** The menu or loading screen shown now; null in an unpaused flight. */
 	TSharedPtr<SKspMenu> GetMenu() const { return Menu; }
 	/** Presses a button of the shown menu as a click does. */
 	bool Press(FName Id);
+	/** The career screens; null while the shell is off. */
+	FKspCareerShell* GetCareer() const { return Career.Get(); }
 	/** Scene loads answered so far. */
 	int32 GetLoadCount() const { return LoadCount; }
 	/** Seconds from the last load request to the scene shown. */
@@ -129,8 +153,17 @@ private:
 	void TickLoading();
 	void EnterScene();
 	void TickFlight();
-	void ShowMainMenu();
+	/** Why: what went wrong on the way there, shown above the entries. */
+	void ShowMainMenu(const FString& Why = FString());
 	void ShowLoadingScreen();
+	/** The loading screen's text; how many shaders are left at a first start, which can take minutes. */
+	void SetLoadingText(const FString& Message);
+	/** The shell is off because of an error (core did not start, or stopped): the reason, "Main menu" to start again, and "Quit". */
+	void ShowProblem(const FString& Why);
+	/** A pause menu command core refused: the reason, and the way back to the pause menu. */
+	void ShowRefusal();
+	/** The loading screen, then Call (null: core was asked already); back where it was when Call fails. */
+	bool ChangeScene(TFunction<bool()> Call);
 	void ShowPauseMenu();
 	void ShowRevertDialog();
 	void ShowExitConfirm();
@@ -138,6 +171,8 @@ private:
 	void ClosePauseMenu();
 	void OnClicked(FName Id);
 	void SetMenu(const FKspMenuContent& Content);
+	/** The menu into the game viewport, once there is one. */
+	void AttachMenu();
 	void RemoveMenu();
 	bool HasQuickSaveFile() const;
 	FString Text(const TCHAR* Tag, const FString* Arg = nullptr) const;
@@ -154,14 +189,26 @@ private:
 	int32 LoadCount = 0;
 	uint32 PauseKeySerial = 0;
 	double LoadStartSeconds = 0.0;
+	/** The sim's frame count when the loading screen went up: core has to ask for a scene within the next ones (CheckLoadAnswer). */
+	int64 LoadStartFrame = 0;
+	bool CheckLoadAnswer();
+	/** Shaders left at the last text of the loading screen, and when it was written. */
+	int32 ShadersShown = 0;
+	double ShadersShownSeconds = 0.0;
 	double LastLoadSeconds = 0.0;
 	double FirstFlightReadySeconds = 0.0;
 
+	TSharedPtr<FKspEditorScreen> Editor;
+	void CloseEditor();
 	TSharedPtr<FKspHudAssets> Assets;
 	TSharedPtr<SKspMenu> Menu;
+	TSharedPtr<FKspCareerShell> Career;
 	/** The widget in the game viewport (null in a world without one). */
 	TSharedPtr<SWidget> InViewport;
 
+	/** -KspEditor=VAB|SPH (and -KspEditorCraft=<file>): straight into the editor. */
+	int32 AutoEditor = 0;
+	FString AutoEditorCraft;
 	// -KspMenuAuto and -KspMenuShots
 	FString AutoEntry;
 	FString ShotDir;

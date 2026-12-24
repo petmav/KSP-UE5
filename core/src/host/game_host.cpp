@@ -3260,7 +3260,7 @@ bool GameHost::PartField(uint32_t partId, int moduleIndex, const char* name, ksp
     Part* p = impl_->LoadedPart(partId);
     PartFieldControl c;
     if (p == nullptr || !GetPartFieldControl(*p, moduleIndex, name, c)) return false;
-    out.kind = c.toggle ? KSPCORE_PART_CONTROL_TOGGLE : KSPCORE_PART_CONTROL_FLOAT_RANGE;
+    out.kind = c.toggle ? KSPCORE_PART_CONTROL_TOGGLE : c.cycle ? KSPCORE_PART_CONTROL_CYCLE : KSPCORE_PART_CONTROL_FLOAT_RANGE;
     out.value = c.value;
     out.min_value = c.minValue;
     out.max_value = c.maxValue;

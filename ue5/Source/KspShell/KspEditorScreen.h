@@ -1,0 +1,85 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "KspEditor.h"
+#include "KspEditorCamera.h"
+#include "KspEditorIcons.h"
+#include "KspEditorScene.h"
+#include "KspEditorUi.h"
+#include "KspSimSubsystem.h"
+
+class AKspCamera;
+class SKspPartWindow;
+
+/**
+ * The editor scene of the shell (WP-UE-41): VAB or SPH on screen over core's editor (kspcore_editor.h). Per frame, before core's frame:
+ * the camera (which every ray core casts comes from) and the text focus; after it: the parts, the hall and markers, the widgets.
+ * Created by the scene director before kspcore_scene_loaded(EDITOR), destroyed when the next scene releases the views.
+ */
+class KSPSHELL_API FKspEditorScreen : public IKspSceneView
+{
+public:
+	explicit FKspEditorScreen(UKspSimSubsystem& InSim);
+	virtual ~FKspEditorScreen() override;
+
+	// IKspSceneView
+	virtual void BeforeFrame(const FKspInputFrame& Input, double Dt) override;
+	virtual void Place() override;
+	virtual bool IsPointerOverUi() const override;
+
+	const FKspEditorView& View() const { return Data.View; }
+	const FKspEditorUiData& UiData() const { return Data; }
+	const FKspEditorDialog& Dialog() const { return Shown; }
+	TSharedPtr<SKspEditorUi> Widget() const { return Ui; }
+	FKspEditorCamera& Camera() { return Orbit; }
+	const FKspEditorScene& Scene() const { return Hall; }
+	const FKspEditorIcons& Icons() const { return PartIcons; }
+	TSharedPtr<SKspPartWindow> PartWindow() const { return Window; }
+	uint32 PartWindowId() const { return WindowPart; }
+
+	/** One action of the widgets (the widgets call it; names in KspEditorUi.h). */
+	void Act(FName Name, int32 A, int32 B, const FString& Text);
+
+private:
+	void Refresh();
+	void RefreshList(bool bForce);
+	void Ask(const FString& Title, const FString& Message, const TArray<TPair<FName, FString>>& Buttons);
+	void CloseDialog() { Shown = FKspEditorDialog(); Pending = NAME_None; }
+	/** What core refused, with its reason. */
+	void Refused(const TCHAR* Title);
+	void OpenBrowser(int32 Facility);
+	void TryLaunch();
+	void ShowCheck();
+	void Load(const FString& Path, bool bMerge);
+	/** The camera on the loaded craft (VABCamera.cs SetInitialCameraPosition). */
+	void FocusShip();
+	void HandlePartWindow(const FKspInputFrame& Input);
+	void UpdateWindow();
+	void ShowWidgets();
+
+	UKspSimSubsystem& Sim;
+	FKspEditorCamera Orbit;
+	FKspEditorScene Hall;
+	FKspEditorIcons PartIcons;
+	FKspEditorUiData Data;
+	FKspEditorUiState State;
+	FKspEditorDialog Shown;
+	TSharedPtr<SKspEditorUi> Ui;
+	TSharedPtr<SKspPartWindow> Window;
+	TSharedPtr<class SWidget> InViewport;
+	TWeakObjectPtr<AKspCamera> CameraActor;
+	bool bBuilt = false, bTextFocus = false, bListDirty = true, bFocusOnShip = false;
+	FString ListKey;
+	uint32 WindowPart = 0;
+	int32 HighlightConcern = -1;
+	/** A right button went down over the scene: where and when. */
+	double RightDown = -1.0;
+	FVector2D RightAt = FVector2D::ZeroVector;
+	FVector2D WindowAt = FVector2D::ZeroVector;
+	/** What the open dialog confirms: New, Exit, Load. */
+	FName Pending;
+	FString PendingPath;
+	bool bPendingMerge = false;
+	bool bCheckShown = false;
+	int32 BrowserFacility = 1;
+};
