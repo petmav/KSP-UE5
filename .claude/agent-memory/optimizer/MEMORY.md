@@ -14,3 +14,4 @@
 - [Unreal integration](project_unreal_integration.md) — faults that merge cleanly (script variables, shared material values); prepare merges in a scratch clone
 - [Processing modules in flight (WP-28c)](project_processing_modules.md) — check for uncalled modules; what older tests assume; engines without thrust data
 - [Unrun shell review](project_unrun_shell_review.md) — five questions per screen when Unreal code cannot be run; Unreal debug keys lie on KSP keys
+- [Joint loads of the reduced model](project_load_model_joints.md) — ships that break with sane contacts: vary the joint stiffness, two independent solvers; sweep traps
