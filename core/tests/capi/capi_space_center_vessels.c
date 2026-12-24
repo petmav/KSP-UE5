@@ -63,6 +63,9 @@ static void copy_node(const kspcore_confignode* from, kspcore_confignode* to, in
         kspcore_confignode* c = kspcore_confignode_child_at(from, i);
         /* the asteroid's save knows fewer vessel modules than this game: it gets the pad craft's node */
         if (modules != NULL && strcmp(kspcore_confignode_name(c), "VESSELMODULES") == 0) c = modules;
+        /* the asteroid's copy (the one without change_crew) takes no CometVessel: CometVessel.cs:126, a VesselModule that is always active
+         * (VesselModule.cs:44), removes itself from a vessel without a comet part, so no save of the game has one on an asteroid */
+        if (!change_crew && strcmp(kspcore_confignode_name(c), "CometVessel") == 0) continue;
         copy_node(c, kspcore_confignode_add_node(to, kspcore_confignode_name(c)), change_crew, crew, NULL);
     }
 }
@@ -214,9 +217,7 @@ static void make_base(const char* craft, const char* asteroid_save) {
     rock = child(flight_state(rocks), "VESSEL", 0);
     CHECK(strcmp(text_of(rock, "type"), "SpaceObject") == 0);
     rock_id = (uint32_t)strtoul(text_of(rock, "persistentId"), NULL, 10);
-    /* the asteroid keeps its own VESSELMODULES, as the real save has them: CometVessel.cs:126 (a VesselModule of Activation.Always,
-     * VesselModule.cs:44) removes itself from a vessel without a comet part, so the pad vessel's list would not survive on it */
-    copy_node(rock, kspcore_confignode_add_node(state, "VESSEL"), 0, NULL, NULL);
+    copy_node(rock, kspcore_confignode_add_node(state, "VESSEL"), 0, NULL, child(pad, "VESSELMODULES", 0));
     kspcore_confignode_release(rocks);
 
     progress(root, NULL, "FirstLaunch", "completed");

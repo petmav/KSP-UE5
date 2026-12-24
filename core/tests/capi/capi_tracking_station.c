@@ -190,7 +190,12 @@ static void make_save(const char* craft, const char* asteroid_save) {
     rock = child(flight_state(rocks), "VESSEL", 0);
     CHECK(strcmp(text_of(rock, "type"), "SpaceObject") == 0);
     rock_id = (uint32_t)strtoul(text_of(rock, "persistentId"), NULL, 10);
-    copy_node(rock, kspcore_confignode_add_node(state, "VESSEL"), 0);
+    { /* seen at the save's own time: an untracked object whose signal life has run out is removed at the scenario's first update
+         (ScenarioDiscoverableObjects.cs:219), and the real save's observation is from the start of its game */
+        kspcore_confignode* copy = kspcore_confignode_add_node(state, "VESSEL");
+        copy_node(rock, copy, 0);
+        put_number(child(copy, "DISCOVERY", 0), "lastObservedTime", ut0);
+    }
     kspcore_confignode_release(rocks);
 
     roster = child(game, "ROSTER", 0);
