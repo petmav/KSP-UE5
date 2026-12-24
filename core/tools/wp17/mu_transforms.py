@@ -352,17 +352,18 @@ def vec_bits(v):
 
 def qmul(a, b):
     """Quaternionf operator* of the native Transform code (UnityNative::Multiply in core/src/unity/quaternion_native.cpp), float32 per
-    operation: x = ((ay*bz - az*by) + aw*bx) + bw*ax (y, z cyclic); w = aw*bw - ((ax*bx + ay*by) + az*bz). (x, y, z, w) tuples."""
+    operation: x = ((ay*bz - az*by) + aw*bx) + bw*ax (y, z cyclic); w = (aw*bw - ax*bx) - (ay*by + az*bz), the association that
+    reproduces the in-game stage delta-v (WP-17b; until WP-FIX-21 this script still had the first guess, aw*bw - ((ax*bx + ay*by) + az*bz)). (x, y, z, w) tuples."""
     ax, ay, az, aw = a
     bx, by, bz, bw = b
     cx = F(F(ay * bz) - F(az * by))
     cy = F(F(az * bx) - F(ax * bz))
     cz = F(F(ax * by) - F(ay * bx))
-    dd = F(F(F(ax * bx) + F(ay * by)) + F(az * bz))
+    dd = F(F(ay * by) + F(az * bz))
     return (F(F(cx + F(aw * bx)) + F(bw * ax)),
             F(F(cy + F(aw * by)) + F(bw * ay)),
             F(F(cz + F(aw * bz)) + F(bw * az)),
-            F(F(aw * bw) - dd))
+            F(F(F(aw * bw) - F(ax * bx)) - dd))
 
 
 def qrot_forward(q):

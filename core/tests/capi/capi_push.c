@@ -43,7 +43,9 @@ static void held(int32_t key, int n) {
     }
 }
 
+/* a new game each time: a ship that stands on the pad or has just left it would meet the next one there (KSP asks to clear the pad first) */
 static void launch(const char* craft) {
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, save_folder) == 1);
     CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
     enter_flight();
 }
