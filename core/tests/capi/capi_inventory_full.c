@@ -487,6 +487,119 @@ static void placing(char name[3][64]) {
     slots_of("after-second", self, "");
 }
 
+/* WP-33c: two lamps in one slot, placed one after the other, saved and loaded in between, then both retrieved */
+static void save_and_load(void) {
+    int i;
+    n_seen = 0;
+    CHECK(kspcore_game_quicksave(sim) == 1);
+    CHECK(kspcore_game_quickload(sim) == 1);
+    for (i = 0; i < 20 && requested_scene() < 0; ++i) frames(1);
+    enter_flight();
+    frames(90);
+}
+
+static void state_(const char* tag, int before) {
+    fprintf(out, "vessels\t%s\t%d\n", tag, vessel_count() - before);
+    slots_of(tag, kerbal_container(""), "");
+}
+
+/* walks on until the ghost of the lamp in slot 0 can be put down, and leaves it out */
+static void find_place(uint32_t kerbal) {
+    kspcore_inventory_placement q;
+    int w, f, ok = 0;
+    for (w = 0; w < 8 && !ok; ++w) {
+        for (f = 0; f < 300; ++f) {
+            int32_t key = 119; /* W */
+            frame_keys(&key, 1);
+        }
+        look(kerbal);
+        until("Idle (Grounded)", 0, kerbal, 600);
+        frames(50);
+        ok = ghost(kerbal_container(""), 0, &q);
+        if (!ok) {
+            CHECK(kspcore_inventory_place_cancel(sim) == 1);
+            frames(100);
+        }
+    }
+    CHECK(ok);
+}
+
+static void retrieve(void) {
+    press("RetrievePart");
+    frames(600); /* the retraction, after which the placed vessel is gone */
+}
+
+/* `who` outside and on the ground, its own parts left in the pod and the pod's two lamps, as one stack, in its first slot. The order keeps
+ * the kerbal within its packed volume. */
+static uint32_t outfit(const char* who) {
+    uint32_t pod = part_named(pod_name), kerbal, self;
+    kerbal = leave(pod, who);
+    pod = part_named(pod_name);
+    self = kerbal_container("");
+    CHECK(self != 0);
+    CHECK(kspcore_inventory_pick(sim, self, "", 0, 0) == 1);
+    CHECK(kspcore_inventory_put(sim, pod, "", 0, 0) == 1); /* the parachute */
+    CHECK(kspcore_inventory_pick(sim, self, "", 1, 0) == 1);
+    CHECK(kspcore_inventory_put(sim, pod, "", 2, 0) == 1); /* the jetpack */
+    CHECK(kspcore_inventory_pick(sim, pod, "", 1, KSPCORE_INVENTORY_MODIFIER) == 1);
+    record("lamps", kspcore_inventory_put(sim, self, "", 0, 0));
+    until("Ladder (Idle)", 0, kerbal, 100);
+    until("Ladder (End Reached)", KEY_S, kerbal, 3000);
+    tap(32);
+    until("Idle (Grounded)", 0, kerbal, 600);
+    return kerbal;
+}
+
+static void place(uint32_t kerbal) {
+    find_place(kerbal);
+    CHECK(kspcore_inventory_place_confirm(sim) == 1);
+    frames(300);
+}
+
+static void stacked(const char* who) {
+    kspcore_inventory_placement q;
+    const uint32_t kerbal = outfit(who);
+    uint32_t self;
+    const int before = vessel_count();
+    state_("start", before);
+    place(kerbal);
+    state_("first-placed", before);
+    save_and_load();
+    state_("first-loaded", before);
+
+    /* the slot emptied while a ghost is out: nothing is placed */
+    look(kerbal);
+    until("Idle (Grounded)", 0, kerbal, 600);
+    self = kerbal_container("");
+    ghost(self, 0, &q);
+    CHECK(kspcore_inventory_pick(sim, self, "", 0, 0) == 1);
+    CHECK(kspcore_inventory_place_confirm(sim) == 1);
+    frames(30);
+    fprintf(out, "still-placing\t%d\n", kspcore_inventory_get_placement(sim, &q) == 1);
+    record("return", kspcore_inventory_return(sim));
+    frames(100);
+    state_("emptied", before);
+
+    place(kerbal);
+    state_("second-placed", before);
+    save_and_load();
+    state_("second-loaded", before);
+
+    look(kerbal);
+    until("Idle (Grounded)", 0, kerbal, 600);
+    frames(30);
+    retrieve();
+    state_("one-back", before);
+    save_and_load();
+    state_("one-back-loaded", before);
+    look(kerbal);
+    frames(30);
+    retrieve();
+    state_("both-back", before);
+    save_and_load();
+    state_("both-back-loaded", before);
+}
+
 int main(int argc, char** argv) {
     char name[3][64];
     if (argc < 8) {
@@ -499,7 +612,11 @@ int main(int argc, char** argv) {
     setvbuf(out, NULL, _IONBF, 0);
     start_game(argc, argv, "wp33c");
     snprintf(pod_name, sizeof pod_name, "mk1-3pod");
-    if (argc > 8) {
+    if (argc > 8 && strcmp(argv[8], "stack") == 0) {
+        vab(argv[5], name);
+        pad();
+        stacked(name[2]);
+    } else if (argc > 8) {
         repairs(argv[5], argv[8]);
     } else {
         vab(argv[5], name);

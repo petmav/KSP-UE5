@@ -26,16 +26,25 @@ import json
 import math
 import os
 import re
+import struct
 import sys
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # wp39c/check_links.py uses dsn_range where numpy is not installed; the generator's sections need it
+    np = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.abspath(os.path.join(HERE, "..", ".."))
 ROOT = os.path.abspath(os.path.join(CORE, ".."))
 if not os.path.isdir(os.path.join(ROOT, "harness")):  # worktree: the shared harness lives in the main checkout
     ROOT = r"C:\Projects\KSP-UE5"
-F = np.float32
+if np is not None:
+    F = np.float32
+else:
+    def F(x):
+        """x rounded to binary32, as np.float32"""
+        return struct.unpack("<f", struct.pack("<f", float(x)))[0]
 DBL_MAX = sys.float_info.max
 
 
@@ -1098,6 +1107,8 @@ def section_transmit(ants):
 
 
 def main():
+    if np is None:
+        sys.exit("commnet_reference.py: generating the reference needs numpy")
     ants = antennas_from_cfgs()
     out = {
         "provenance": {"cfgs": "core/testdata/GameData-mirror/GameData (ModuleDataTransmitter / ModuleKerbNetAccess)",
