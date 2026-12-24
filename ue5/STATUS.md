@@ -1431,7 +1431,7 @@ Also in this package, from the pictures of the first round:
 Tests: `KspUe5.Editor.HallBuild` (every level of both halls, counts, nothing missing), `KspUe5.Editor.HallScreen` (both on screen with a craft;
 pictures `Saved/Editor/20_*`, `21_*` with `-Render`), and in `BuildAndLaunch` checks of the icons, the labels and the highlight.
 
-## Kerbals outside their ship (WP-UE-32, branch `wpue32`): @STATE@
+## Kerbals outside their ship (WP-UE-32, branch `wpue32`): compiled 2026-12-24, not yet run in Unreal
 
 What a player can do now: click a hatch or press "EVA" in the crew list, climb down the ladder, walk, jump, fly the jetpack, switch the lamp and the
 helmet, carry things, board again. What happens is core's (WP-32b/32c/33b/33c); the shell draws it and passes the input.
@@ -1452,7 +1452,7 @@ textures, 36 materials, 353 meshes, 0 missing). Without it nobody is drawn, with
 would have to be put together by hand, and its animation nodes do not blend as Unity's legacy `Animation` does, so the pose would be computed here all the
 same. Skinning in a shader needs a vertex factory of its own. A kerbal has 2 or 3 meshes on several bones (suit, face, neck ring; 2,584 to 8,079 vertices); its
 other 40 or so meshes hang on one bone each and are static meshes, joined per moving object. The parts' own materials apply, and the drawn vertices can be
-checked without a graphics card. Cost: @COST@
+checked without a graphics card. Cost: `KspUe5.Eva.Cost` prints it for 1 and 20 kerbals; not measured yet.
 
 **From the game:** meshes, bone weights, bind poses, object trees, clips with their key frames and wrap modes, the clips' layers, blend modes and mixing
 transforms (`KerbalAnimationManager`), textures and materials, the 26 suit combinations, the lamp's light values, the jets' particle systems, the parachute's
@@ -1482,4 +1482,4 @@ Not in this package: planting flags, surface samples, the command seat, cockpit 
 Tests. Headless: `KspUe5.Eva.Pose` (every kerbal's components and vertices against the Python reference), `.Walk` (Kerbal X on the pad: leave, down, walk,
 back, up, board; then a change of scene; nothing missing, all objects freed), `.Hatch` (pointer, click, window, highlight, the kerbal's part window), `.Widget`,
 `.Orbit` (jetpack, puffs, lamp, helmet), `.Missing` (no extraction), `.Cost` (1 and 20 kerbals). With `-Render`: `KspUe5.Eva.Pictures`, files in
-`Saved/ksp/eva/shots`; it wants the game's parts (`KSP_GAME_ROOT`). In ctest: `tools.ue5_eva_extract`, `ue5.eva_pose_data`, `ue5.eva_pose`. @RESULTS@
+`Saved/ksp/eva/shots`; it wants the game's parts (`KSP_GAME_ROOT`). In ctest: `tools.ue5_eva_extract`, `ue5.eva_pose_data`, `ue5.eva_pose` (all pass).
