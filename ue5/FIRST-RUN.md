@@ -5,6 +5,7 @@ screens, the debug window with music and sounds. This is the plan for the first 
 
 **This PC may stop without warning when Unreal starts while other programs work.** So: one thing at a time, and save before each step.
 Only one Unreal process at a time, and a compile counts as one: never build while the editor or the game runs.
+What a reading of the code found before this session, and what to watch for because nobody could try it, is in `REVIEW-FIRST-RUN.md`.
 
 ## Before anything starts
 
@@ -51,6 +52,7 @@ compare ground, water, trees and the craft with `ksp.Light 0`.
 
 The first start compiles shaders: expect some minutes at a full processor, later starts take half a minute. Wait for the main menu, touch nothing for two
 minutes, then press "Quit". Good: seven menu entries, no error window. The log is `ue5\Saved\Logs\fly.log`; look for `Error` and `missing`.
+If a screen "The game stopped" comes instead of the menu, it names the reason: write it down. "Main menu" tries again, "Quit" ends.
 
 If this start stops the PC, end the session here. The tests and the click list need the same start.
 
@@ -92,6 +94,14 @@ Group 16 may stay red; it does not touch what a player sees with the light off.
 ## 4. Click list
 
 Start with `.\ue5\Scripts\fly.ps1 -Menu -Sound -TimeoutMin 120`. Do the parts in any number of sittings. Write down each step that shows something else.
+After 120 minutes the script ends the game by force, without saving. Without `-Sound` there is no sound at all.
+
+- **Loading screens.** The first one of each kind may stay for minutes with "Preparing shaders, 1234 left. This happens once."; the number has to fall. If the
+  number stands still for five minutes, that is a fault.
+- **"The game stopped"** is the shell's own screen for a scene that could not be loaded. Write down its text; "Main menu" goes on.
+- **A refused command** shows its reason in a window or a yellow line. A button that does nothing and says nothing is a fault.
+- **The key left of `1`** belongs to the game (it resets the camera) and also opens Unreal's console, a line at the bottom. While it is open the ship gets no
+  keys. Press the key again until the line is gone.
 
 ### Main menu
 
@@ -101,7 +111,8 @@ Start with `.\ue5\Scripts\fly.ps1 -Menu -Sound -TimeoutMin 120`. Do the parts in
 ### A new sandbox game
 
 2. Press "New game". A window asks for a name and a kind of game. "Start" stays grey or refuses until there is a name.
-3. Type a name, choose "Sandbox", press "Start". A loading screen comes, silent. Then the space center: buildings and sky, a bar with the date and buttons.
+3. Click into the name field (it does not have the keyboard by itself), type a name, choose "Sandbox", press "Start". A loading screen comes, silent.
+   Then the space center: buildings and sky, a bar with the date and buttons. The view does not jump at the start.
 4. Hold the right mouse button and move: the view turns around the space center. Turn the wheel: nearer and farther. The mouse pointer stays visible.
 5. Look at the bar: "Research and Development", "Mission Control" and "Administration" are grey. Everything else can be pressed.
 
@@ -115,11 +126,13 @@ Start with `.\ue5\Scripts\fly.ps1 -Menu -Sound -TimeoutMin 120`. Do the parts in
 10. Try "Offset", "Rotate" and "Root" (keys `2`, `3`, `4`), then "Place" (`1`). Arrows or rings appear at the part and move it.
 11. Press "Undo" twice and "Redo" twice. The ship goes back and forth.
 12. Press "CoM", "CoT", "CoL": a marker appears for each. Look at the stage list: delta-v per stage is shown. Press "+ stage", then "x" at the empty stage.
-13. Type `tank` in the search field. Only matching parts stay. The letters do not trigger any key command. Clear the field. Try the sorting "Name", "Mass",
-    "Cost" and the groups "Function", "Profile", "Resource", "Maker".
+13. Type `tank` in the search field. Only matching parts stay. The letters do not trigger any key command. Click a category: the field is empty again.
+    Try the sorting "Name", "Mass", "Cost" and the groups "Function", "Profile", "Resource", "Maker". After typing, click once into the hall before you use
+    keys again.
 14. Click a part with the right button, short. Its window opens with its title. Change a switch or a slider: the value stays changed.
 15. Tab "Crew": seats of the pod with a kerbal. "Clear", "Fill", "Reset" work. Tab "Engineer": a list of warnings, or "All checks passed."
-16. Drag a part back over the part list. The text "drop the held part here (delete)" appears. Let go: the part is gone.
+16. Take a part off the ship, so that it hangs at the pointer. Click with it on the button "drop the held part here (delete)" under the part list (it is always
+    there), or on any part in the list: the part is gone.
 17. Give the ship a name and press "Save". Press "New", then "Open": the ship is in the list. "Load" brings it back.
 18. Change something and press "Exit". The question "Unsaved changes" comes. "Cancel" stays in the editor.
 
@@ -138,7 +151,8 @@ Start with `.\ue5\Scripts\fly.ps1 -Menu -Sound -TimeoutMin 120`. Do the parts in
 24. Click a part with the right button. The window has the part's title. A reaction wheel shows its mode as a button: each click gives the next one.
     A parachute shows its state.
 25. Press `.` and `,` a few times (faster and slower time). The message about it is one line that is replaced, not a growing list.
-26. Press `F5` (saves), fly on, hold `F9` (loads). The flight is back at the saved place.
+26. Press `F5` (saves), fly on, hold `F9` (loads). The flight is back at the saved place. The colours of the picture do not change at `F5` (Unreal's own
+    debug view was on that key).
     While the ship rolls over the ground or falls towards it the game refuses to save. A line on the screen says so.
 27. Press `Escape`. The pause menu comes, the wind stops. "Resume": it returns.
 28. `Escape`, "Revert": "to launch" puts the ship back on the pad. Again "Revert", now to the assembly building: the editor opens with this ship.
@@ -157,7 +171,7 @@ Start with `.\ue5\Scripts\fly.ps1 -Menu -Sound -TimeoutMin 120`. Do the parts in
 34. `Escape`, "Space Center". The view of step 3 comes back. The game was saved.
 35. Press "Launch Pad": the list has the ship of step 17. Press "Launch". If the first ship still stands there, "LaunchPad not clear" is shown. Only cancelling
     is possible. The space center's music goes on while the question is open.
-36. Press "Tracking Station". The vessel is in the list with "Fly", "Recover" (only at home) and "End mission". Press "Fly": the flight goes on.
+36. Press "Tracking Station". The background is black, only the list is there. The vessel is in it with "Fly", "Recover" (only at home) and "End mission". Press "Fly": the flight goes on.
     Come back and press "Recover": a summary with "Continue". "Back to the Space Center" leaves.
 37. Press "Spaceplane Hangar": the other hall. "Exit" leads back.
 
