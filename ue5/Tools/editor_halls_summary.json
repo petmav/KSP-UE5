@@ -1,0 +1,111 @@
+{
+ "bytes": 384159607,
+ "files": 1107,
+ "gameRoot": "D:/SteamLibrary/steamapps/common/Kerbal Space Program (vanilla)",
+ "kinds": {
+  "description": 9,
+  "material": 194,
+  "mesh-binary": 353,
+  "mesh-description": 353,
+  "texture": 198
+ },
+ "manifestSha256": "909cb2de9c95620738b6680c0ceb15067bb6976e4f2b773c312d07bf7123ad49",
+ "missing": 0,
+ "renderersWithoutMesh": 1,
+ "scenes": {
+  "SPHlvl1": {
+   "bakedOnlyLights": 0,
+   "inactive": 18,
+   "objects": 62,
+   "renderers": 28,
+   "runtimeLights": 3,
+   "skinnedDropped": 1212
+  },
+  "SPHlvl2": {
+   "bakedOnlyLights": 0,
+   "inactive": 14,
+   "objects": 43,
+   "renderers": 19,
+   "runtimeLights": 3,
+   "skinnedDropped": 1212
+  },
+  "SPHmodern": {
+   "bakedOnlyLights": 45,
+   "inactive": 3,
+   "objects": 106,
+   "renderers": 25,
+   "runtimeLights": 5,
+   "skinnedDropped": 1212
+  },
+  "SPHscenery": {
+   "bakedOnlyLights": 0,
+   "inactive": 815,
+   "objects": 1495,
+   "renderers": 238,
+   "runtimeLights": 0,
+   "skinnedDropped": 0
+  },
+  "VABlvl2": {
+   "bakedOnlyLights": 48,
+   "inactive": 24,
+   "objects": 106,
+   "renderers": 20,
+   "runtimeLights": 4,
+   "skinnedDropped": 1175
+  },
+  "VABlvl3": {
+   "bakedOnlyLights": 101,
+   "inactive": 272,
+   "objects": 431,
+   "renderers": 27,
+   "runtimeLights": 17,
+   "skinnedDropped": 1175
+  },
+  "VABmodern": {
+   "bakedOnlyLights": 122,
+   "inactive": 35,
+   "objects": 333,
+   "renderers": 65,
+   "runtimeLights": 7,
+   "skinnedDropped": 1175
+  },
+  "VABscenery": {
+   "bakedOnlyLights": 0,
+   "inactive": 696,
+   "objects": 1217,
+   "renderers": 168,
+   "runtimeLights": 0,
+   "skinnedDropped": 0
+  }
+ },
+ "schema": "ksp-ue5-editor-halls-summary/1",
+ "sourceFiles": {
+  "globalgamemanagers": "dff8ae4726ab62090c9423e7511fc184be1d7ae75628e98beae2402f5da310af",
+  "level10": "74d01f38f90873b19fd8a133fbf62228857f17fad9f8645e1ba6111b16904042",
+  "level11": "630690e0e0b2f7967dcecbf361142b7bc336f90d75a31dddf288274bc6e8c66c",
+  "level12": "1c2a1bdeeb2d36035402a7a5635a094553d89e64d93ce5de877a6e4a23a0e7e9",
+  "level13": "6f82d92a74920f1d4d89742d4b019a82e2a144b96be8edf7c703df987c3efcec",
+  "level14": "4a97e5275759500c21742f42bd12d17a1c44fec232c069815bf1f5d466b65311",
+  "level15": "c990b2e46d451fe98ccd7c06a74bc3029234ea492cc909799a6b5a498e18e6c3",
+  "level16": "7763bc7dacfc4bcf355a31136795145f1e68474b8b56c8ce8116544cbdf22cf7",
+  "level17": "1d878f059576ccd625d6f93fefecdb1b175f619f61e95aa1358e470b78662285",
+  "sharedassets0.assets": "a202a2d90cbfe1baf840d5f1437f856c116bca3fe5d0c64c4ee7e5f5188ce168",
+  "sharedassets0.assets.resS": "9c15a1a7d787ce1d816e0ebd60c0c58969372ab515574c460a9d89385c3c7233",
+  "sharedassets10.assets": "9113c5e2a532543b9b8be273e9fdf40ff5125b42dee544c86dd738f6b48c2b64",
+  "sharedassets12.assets": "abfae2d995665dffa3019ce5a8aba2362a12121b1b7c8d3fb6ba292df0775463",
+  "sharedassets12.assets.resS": "8586701d501f6a271d0a7f543a65b506da25180876537b5d3fe661d6b901c022",
+  "sharedassets13.assets": "88c28f139543606752d51d0e53625a0b5b9b29b3a195e14530b210855bc35dbf",
+  "sharedassets13.assets.resS": "b6ac2ac7af41dca052d10cba865a92f421d5e6c5b25ade3c857c9e4e230fd1c1",
+  "sharedassets14.assets": "fe6f1b8eec0815c3f09d23a5c5b49327b982449be9233a83bc3b9b871b95b8f5",
+  "sharedassets14.assets.resS": "0be6a5b63ed2de3fa2e62ac5f4b96e95f34816b41a6ce9e1eaa9b90450c2e175",
+  "sharedassets15.assets": "182d03ed1a490b4805a13a84334961dbe1db40b32366bb511b8d290ac730ce1e",
+  "sharedassets15.assets.resS": "b50abd2314ef09ab68c5dffded757e84dd4e8c8273fee4782b7d48f0a6b1319d",
+  "sharedassets16.assets": "77f3280e46f38293b7465fa54be41a3787bc5b6803ff72bfe54a0f7966537297",
+  "sharedassets16.assets.resS": "01b9aca5e17e904f04c437f4c5ba64510d8b0e02cec0e46e388e7cad33041773",
+  "sharedassets17.assets": "4704b6e938b87f0eec86df43eb25f63d7dcfc5165dc4e33763cc95798277a80f",
+  "sharedassets17.assets.resS": "a503fb31daf4d01a82e9ba182b2172c67ce6897adf335db5be6d546fa76e1f4b",
+  "sharedassets9.assets": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c",
+  "sharedassets9.assets.resS": "61053b5d861dd7751efd2760a0f8aa1fc5bf9b9ecdf4449f2aa27c64fa9966c8"
+ },
+ "tool": "ue5/Tools/extract_editor_halls.py"
+}
