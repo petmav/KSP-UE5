@@ -13,6 +13,7 @@
 #include "ksp/dotnet/number.hpp"
 #include "ksp/dotnet/text.hpp"
 #include "ksp/math/util_math.hpp"
+#include "ksp/parts/part_loader.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/unity/quaternion_native.hpp"
 #include "ksp/util/ksp_util.hpp"
@@ -302,6 +303,7 @@ void PartOffset::OnUpgrade(ConfigNode& node, LoadContext loadContext, ConfigNode
 void PartReplace::OnInit() {
     Setup(partName, replacementPartName, referenceTransformName, positionOffset, rotationOffset, childPositionOffset,
           attach0Offset, attachNodeOffsets);
+    PartLoader::AddPartReplacement(partName, replacementPartName);  // :31
     SaveEnvironment::Current().partReplacements.emplace_back(partName, replacementPartName);
 }
 

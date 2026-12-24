@@ -69,6 +69,7 @@ add_executable(kspcore_tests
     test_scenery_scenarios.cpp
     test_structure.cpp
     test_structure_events.cpp
+    test_swept_joints.cpp
     test_physics_bubble.cpp
     test_physics_bubble_ref.cpp
     test_flight_integrator.cpp
@@ -1094,6 +1095,22 @@ function(ksp_pad_reload name craft)
     set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endfunction()
 ksp_pad_reload(capi.pad_reload_two_stage "Two-Stage Lander")
+# WP-FIX-18: planes whose struts lie in loops with the joints they stand beside, at the launch site named (they broke apart there before)
+function(ksp_plane_reload name craft site)
+    set(_work ${CMAKE_CURRENT_BINARY_DIR}/${name}_work)
+    add_test(NAME ${name}
+             COMMAND capi_pad_reload ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_work}/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/SPH/${craft}.craft" whole ${site})
+    set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endfunction()
+ksp_plane_reload(capi.plane_reload_albatross_runway "Albatross 3" Runway)
+ksp_plane_reload(capi.plane_reload_a300_runway "Stearwing A300" Runway)
+ksp_plane_reload(capi.plane_reload_a300_pad "Stearwing A300" LaunchPad)
+# WP-FIX-18: a craft step by step after its spawn (not a test, only built by name): joint loads and breaks, wheels, ground contacts
+add_executable(wpfix18_spawn_probe EXCLUDE_FROM_ALL ${PROJECT_SOURCE_DIR}/tools/wpfix18/spawn_probe.cpp)
+target_include_directories(wpfix18_spawn_probe PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(wpfix18_spawn_probe PRIVATE kspcore)
+ksp_set_build_flags(wpfix18_spawn_probe)
 # WP-FIX-13: the Two-Stage Lander keeps sliding on a slope on Tylo at the speed its legs' tyre curve gives for that slope; the situation and
 # the verdict come from tools/wpfix13/tylo_creep_reference.py
 set(_tylo_work ${CMAKE_CURRENT_BINARY_DIR}/capi_tylo_creep_work)
@@ -1151,3 +1168,25 @@ add_test(NAME capi.commnet_real
                  --reduced ${CMAKE_CURRENT_SOURCE_DIR}/data "--craft=${KSP_HARNESS_DIR}/inputs/Ships/VAB/Ion-Powered Space Probe.craft"
                  --extraction-root ${KSP_EXTRACTION_ROOT})
 set_tests_properties(capi.commnet_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
+
+# WP-FIX-22: the craft lists and every preset ship of KSP through the C ABI; tools/wpfix22/craft_list_reference.py (own .cfg parser, nothing of
+# kspcore) names the ships and checks what the program saw. Data: harness/inputs/Ships and the GameData mirror.
+add_executable(capi_craft_list capi/capi_craft_list.c)
+target_include_directories(capi_craft_list PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_craft_list PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_craft_list PRIVATE m)
+endif()
+set(_craft_work ${CMAKE_CURRENT_BINARY_DIR}/capi_craft_list_work)
+set(_craft_args ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_craft_work}/ksp/saves ${_craft_work}/plan.tsv)
+file(MAKE_DIRECTORY ${_craft_work})
+add_test(NAME capi.craft_list_plan COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix22/craft_list_reference.py plan
+         --mirror ${KSP_GAMEDATA_ROOT} --ships ${KSP_HARNESS_DIR}/inputs/Ships --out ${_craft_work})
+add_test(NAME capi.craft_list COMMAND capi_craft_list ${_craft_args} ${_craft_work}/dump.tsv)
+add_test(NAME capi.craft_list_locked COMMAND capi_craft_list ${_craft_args} ${_craft_work}/locked.tsv locked)
+add_test(NAME capi.craft_list_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix22/craft_list_reference.py check
+         --mirror ${KSP_GAMEDATA_ROOT} --ships ${KSP_HARNESS_DIR}/inputs/Ships --dump ${_craft_work}/dump.tsv --locked ${_craft_work}/locked.tsv)
+set_tests_properties(capi.craft_list_plan PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP craft_plan)
+set_tests_properties(capi.craft_list capi.craft_list_locked PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED craft_plan FIXTURES_SETUP craft_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+set_tests_properties(capi.craft_list_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED craft_dump)

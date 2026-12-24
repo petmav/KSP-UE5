@@ -9856,7 +9856,7 @@ As in KSP, a changed field is no undo step.
 - The answer to a pre-flight check takes effect in the next frame. Reason: calls of the ABI do not run game code in the middle of a frame.
 - The values of the table above, where the decompiled code has none.
 
-`kspcore_editor_open` with `KSPCORE_EDITOR_START_FILE` runs no upgrade pipeline; that is KSP's own behaviour (`EditorDriver.StartAndLoadVessel`).
+`kspcore_editor_open` with `KSPCORE_EDITOR_START_FILE` ran no upgrade pipeline until WP-FIX-22 (see the end of this file): every caller of `EditorDriver.StartAndLoadVessel` in KSP has piped the craft first.
 
 ### Not done
 
@@ -11493,3 +11493,179 @@ hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81, `capi.kerbalx_orbit` 
 
 The retrieval guard is shown by the unit case only: with a kerbal's two slots and its mass limit, the hosted flight cannot fill the last slot with the lamp still within
 the limit. `core/tools/mucollider/mu_colliders_reference.py` and `core/tools/wp17/mu_transforms.py` load without numpy (GitHub's Windows machines have none).
+
+## WP-FIX-18: joints in loops loaded as PhysX loads them (branch `wpfix18`, from int13)
+
+Task: some stock ships broke apart when they were set down on the runway or the pad with the game's real models. Five of the six cases had one cause, in our load model;
+it is fixed. The sixth (FAR SkyEye on the pad) has another one, which KSP's own code shares; only the game can settle it.
+
+**What breaks first** (`tools/wpfix18/spawn_probe.cpp`, real models, before the fix; steps of 0.02 s after the launch; no part collider had touched anything in the Albatross's cases):
+
+| craft, site | set down by | first joint(s) over the limit | step |
+|---|---|---|---|
+| Albatross 3, runway | not moved | GearFree -> airplaneTail 12,966 of 1,760 kN, 21 joints at once | 21 (the main wheels reach their travel stop) |
+| Albatross 3, pad | +0.118 m | GearFree -> airplaneTail 6,441 of 1,760 kN | 22 |
+| FAR SkyEye, runway | -0.507 m | wingConnector -> mk3CrewCabin 1,959 of 1,760 kN (4 breaks, no part lost: PartJoint.cs:397-399) | 12 |
+| Stearwing A300, pad | -1.189 m | wingConnector2 -> airlinerMainWing 2,051 of 1,760 kN, GearMedium 2,260 of 1,760 kN | 55 (the nose, whose wheel hangs past the platform's edge, is stopped) |
+| FAR SkyEye, pad | **-5.267 m** | wingConnector -> wingConnector 1,828 of 1,760 kN, then GearLarge 6,499 of 4,000 kN | 7 |
+
+**Cause.** The load model solved joints in loops as a rigid structure: every sub-joint 1e8 kN/m (`kLinear`, a value of the spike, not of KSP). An autostrut starts at the
+attach point of its part, so it pins two bodies beside the joint that already joins them; a rigid pair of pins a few centimetres apart carries the vessel's bending as two
+huge opposite forces. The Albatross at rest had 1,200 kN in a gear joint whose wheel carries about 100 kN, and the load followed the invented number: 1,199 / 264 / 49 kN at
+1e8 / 1e7 / 1e6 kN/m (`tools/wpfix18/loads_statics.py`, a dense numpy solve that shares no code with kspcore and gives its 1,199 kN). KSP's drive is rigid (1e20,
+PhysicsGlobals.cs:374, PartJoint.cs:371-373), but PhysX never finds that rigid answer: it starts each step from zero impulses and sweeps the joints 50 times (read from the
+running game, PHYSICS-ENGINE-REVIEW.md).
+
+**Fix.** N sweeps answer an error on a slowly converging path like a spring of 2 N m_eff / h^2 (`ComputeSweptStiffness`, structure_graph.hpp). The graph solve's elements now
+have that stiffness in series with the drive's: N = 50, h = the step, m_eff from the two bodies. Nothing is fitted. A joint outside every loop is loaded by statics alone, so
+the tree solve is unchanged. `VesselPhysicsOptions::solverIterations = 0` gives the old model.
+The model is built again when a body's mass has moved by more than 10% since (tanks emptying; a factorisation took 0.24 ms at 153 parts, WP-20c) and when the step's length
+changes (physics warp).
+
+**Evidence** that this is what such a solver does: `tools/wpfix18/single_body_solver.hpp`, one body per part, PhysX's scheme, no shared code. Vessels at rest, load / limit of the
+attach joints (`tests/test_swept_joints.cpp`, on the mirror). PhysX's row order is not known and matters where joints are parallel, so both orders are given:
+
+| craft, N | solver, most loaded joint (two orders) | swept | rigid | error to the solver's mean: swept worst / mean | rigid worst / mean |
+|---|---|---|---|---|---|
+| Albatross 3, 50 | 0.052 / 0.048 | 0.037 | 0.923 | 0.019 / 0.0017 | 0.904 / 0.0583 |
+| Stearwing A300, 10 | 0.124 / 0.108 | 0.112 | 0.153 | 0.004 / 0.0003 | 0.041 / 0.0025 |
+| Stearwing A300, 50 | 0.137 / 0.124 | 0.129 | 0.153 | 0.002 / 0.0002 | 0.035 / 0.0025 |
+| Stearwing A300, 200 | 0.150 / 0.144 | 0.143 | 0.153 | 0.004 / 0.0003 | 0.016 / 0.0010 |
+| PhysProf-M2-AS, 50 | 0.036 / 0.010 (Mainsail) | 0.025 (Mainsail) | 0.040 (radial decoupler) | 0.006 / 0.0007 | 0.027 / 0.0022 |
+
+With real models and N from 10 to 5,000 on three planes the largest swept error was 0.088 (SkyEye at 5,000), at N = 50 it was 0.028.
+
+**Ruled out by experiment**
+
+- The travel stop's force: its rows need 524 and 330 kN on the main gears where the joints read 12,966 and 11,270.
+- The missing bending of our rigid clusters: single bodies with locked angles never put more than 510 kN on that joint.
+- Spawn height: the Albatross on the runway stays whole when it is dropped from 0.25 and 0.5 m and breaks from 1.0 m.
+- Unbreakable joints or damping during KSP's first seconds: there are none in the C# (joints break from Part.Unpack on, Part.cs:3784-3825; all dampers are 0,
+  PartJoint.cs:372-382). `IgnoreCollisionsFrames` only keeps the part (PartJoint.cs:397-399).
+
+**FAR SkyEye on the pad** is not a load fault. Its craft file puts the root 22.5 m ahead of the spawn point, the platform ends at about 20 m, and
+`Vessel.CheckGroundCollision` measures the ground under the root alone (Vessel.cs:2493-2576): it finds the ground 5.2 m lower and lowers the whole ship into the pad. Left at its
+editor height, the same ship stands for 20 s without a break. KSP's code does the same, so "in KSP it does not break" is unproven here. Nothing was changed.
+
+**Stearwing A300 on the pad after a reload** still loses parts with the real models. It rests nose down by 5.5 degrees (its nose wheel hangs past the platform). A PRELAUNCH
+vessel is set down anew by a load (Vessel.cs:2403-2418), here by its lowest point: it is lifted 1.656 m, falls, and the nose gear meets the platform's edge at 4.4 m/s
+(step 39 after the load). The first breaks are the main gears at 1.5 and 1.3 of their limit. A PhysX-like solver from the same state puts the same two joints at 1.3 to 2.1
+in both row orders at 50 sweeps, without the nose contact: a loss is plausible in KSP too. Nothing was changed.
+
+**Sweep over all stock craft** (`tools/wpfix18/sweep.py`, table `tools/wpfix18/sweep_results.tsv`): 113 rows (86 crafts, one or two sites) with the mirror and 113 with the
+real models. In each: 73 whole all the way, 38 refused (35 crafts that use parts the install lacks), 2 not whole. **No row that was whole before loses a part.** Parts after the
+spawn / after 10 s / after the quickload / after 10 s more; "before" is WP-FIX-15's table:
+
+| craft, site | mirror before | mirror now | real models before | real models now |
+|---|---|---|---|---|
+| Albatross 3, runway | 83/70/70/70 | 83/83/83/83 | 83/80/80/15 | 83/83/83/83 |
+| Albatross 3, pad | 83/83/83/9 | **83/82/82/82** | 83/23/23/23 | 83/83/83/83 |
+| Stearwing A300, runway | 56/18/18/18 | 56/56/56/56 | 56/56/56/56 | 56/56/56/56 |
+| Stearwing A300, pad | 56/22/22/22 | 56/56/56/56 | 56/13/13/13 | **56/56/56/53** |
+| FAR SkyEye, pad | 155/154/154/70 | **155/82/82/76** | 155/94/94/30 | **155/75/75/75** |
+
+Bold: still not whole. Two of them lose more in the first 10 s than before: the Albatross on the mirror's pad one part (it explodes on the mirror's stand-in box; none with the
+real models), the SkyEye on the pad 73 instead of 1 (mirror) and 80 instead of 61 (real), pressed 5.27 m into the pad as above. The A300's last number moves with small things:
+34 on the tree before the merge of #137, 53 after it.
+
+**Older gates.** Two WP-20c checks hold numbers of the converged model (the closed form of the strut sharing; M2-AS at 25.1 g). They now ask for that model by name
+(`solverIterations = 0`), values and tolerances untouched. With the default M2-AS breaks at 37.7 g, at the Mainsail joint, which is also the articulated model's (18.8 g);
+the solver's two row orders put it at 28 and 102 g, so this number is an estimate, not a reference. M2-AS was 25.1 g at the radial decoupler before.
+
+**Exact / approximate / changed.** Capacities, the break rule, the statics of joints outside loops: exact, unchanged. Loads of joints in loops: approximate as before, now
+PhysX's scheme instead of its limit. Impacts: still one step for the whole cluster; PhysX spreads a stop over several.
+
+**A crash found on the way.** The first full check ended random order 27 with a SIGSEGV in WP-12d's KSC case (`test_ksc_facilities.cpp:137`, 17:35, 1,143 cases passed
+before it); the same order had passed inside ctest minutes before. Cause: WP-54d's PRELAUNCH case calls `UpgradeableFacility.SetLevel`, which starts `waitForLevelSpawn`
+(UpgradeableFacility.cs:85-103) in the process-wide queue, and never advances a frame; the next case that did resumed it on a facility that was gone. The three new cases of this
+branch changed the order so that no case in between advanced the queue. Those two cases alone: 20 of 20 runs crashed before, 0 of 20 now. The hygiene listener (`tests/test_hygiene.cpp`)
+clears `CareerEnvironment` after a case that leaves coroutines; three cases do (40, 6 and 1 of them, all WP-54). The game itself has the same fault:
+its hosts own `UpgradeableFacility` objects (`career_host.cpp`, `mission_host.cpp`), Unity ends the coroutines of a destroyed object, this queue does not. WP-FIX-16 fixes that
+(`UnityLink` in the facility's routines, branch `wpfix16`, 5e14bb45) and empties more queues after a case (2939f01f); this branch leaves the game's side to it.
+
+**Captures needed** (profiling branch, stock 1.12.5, sandbox, no input; every FixedUpdate for the first 10 s after the launch, `Time.fixedTime` with each row)
+
+1. FAR SkyEye on the LaunchPad: `vesselTransform.position` and height before and after `CheckGroundCollision` with its log line; part count, `ignoreCollisionsFrames`; every
+   `OnJointBreak` (part, force) and every collision of a part with the pad. Question: does the game lower it 5.27 m into the pad, and what survives?
+2. Albatross 3 on the Runway: `currentForce` and `currentTorque` of every ConfigurableJoint with its two parts, `WheelHit.force` and the suspension of the three gears.
+   Question: is it about 0.05 of the limit at rest, and the loads of steps 11-40.
+3. PhysProf-M2-AS on the LaunchPad: the same joint values at rest (5 s to 10 s). Question: which of the parallel joints takes the load, that is PhysX's row order.
+4. Stearwing A300 on the LaunchPad: as 1 and 2, then a quicksave after 10 s, a quickload and 10 s more.
+
+**Red before.** With the swept stiffness switched off (a temporary edit): `capi.plane_reload_albatross_runway` 70 of 83 parts, `capi.plane_reload_a300_runway` 18 of 56,
+`capi.plane_reload_a300_pad` 22 of 56, all three fail; 3 of the 18 cases `*WP-20c*,*WP-FIX-18*` fail (29 assertions). With only the refresh of the masses switched off: the drained
+rocket's largest load is 0.0062 of the limit instead of 0.0120, its case fails (2 assertions).
+
+**Not checked.** Unreal (not run with this branch). Ships of the 38 refused rows. No capture holds a joint force, so nothing here is compared with the game itself.
+
+**Final gate** (Windows, `core/build` deleted first, code of `b490ff2c` with `origin/main` c35ee408 merged, 2026-12-24 19:06)
+
+| check | result |
+|---|---|
+| ctest | 138 of 141 passed, 0 failed, 3 skipped (`capi.eva_real`, `capi.career_real`, `capi.commnet_real`: they need the local game files) |
+| unit binary, random orders 11 and 27 | 1,270 cases, 1,777,992 assertions, 0 failed, in each |
+| `capi.flight_slice`, `flight_slice_twin` | `2c4ae66445a41c81`, not moved |
+| `capi.kerbalx_orbit` | `1d5bfde53474dab6`, not moved |
+| sweep over all stock craft | as in the table above, twice |
+| `pr_review.py --base origin/main` | 0 failing checks |
+| g++ `-Wall -fsyntax-only` (WSL) over 7 of the 8 changed `.cpp` | 0 errors, 0 warnings (the eighth, `tests/test_hygiene.cpp`: left to the Linux build on GitHub) |
+
+No golden, tolerance, expected hash or data file was changed; the only new data file is `tools/wpfix18/sweep_results.tsv`, which no test reads. `tools/wpfix18/loads_statics.py` needs numpy;
+no test runs or imports it.
+
+## WP-FIX-22: the craft list, the launch dialog and KSP's preset ships (branch `wpfix22`)
+
+Cause of the first-Unreal-run finding (18 preset ships broken in the VAB list; `KspUe5.Editor.StockCraft` could not open the Kerbal X): KSP's
+`PartLoader.getPartInfoByName` (PartLoader.cs:384) answers an old part name with the replacement a `PartReplace` upgrade script registered
+(SaveUpgradePipeline/PartReplace.cs:31, set up at the main menu, MainMenu.cs:312). The port registered the names in `SaveEnvironment::partReplacements`
+and never read them there. So the craft list, `ShipConstruct.LoadShip` and the editor's start craft saw unknown parts.
+
+What the player sees, as in KSP (`core/src/host/editor_library.cpp`, `kspcore_craft_file`):
+
+| craft | list row | name, parts, stages, cost, mass, size | warning (VAB / launch dialog) | Load | Launch |
+|---|---|---|---|---|---|
+| old part names | normal | those of the replaced parts | none | yes | yes |
+| unknown part (mod) | listed | unknown parts add no cost or mass | "Contains locked or invalid parts" / `#autoLOC_482988` | pressable, then "Loading Failed: ... is missing part X", ship unchanged | no |
+| part not researched | listed | full | the same | pressable, loads (CraftBrowserDialog.cs:1071) | button off (`can_launch` 0) |
+| unknown part module only (mod) | listed | parts whole | "Unknown Part Modules" (CraftEntry.cs:345) | yes | yes |
+
+- `CraftProfileInfo` (ported with WP-38, `fineprint/prebuilt.cpp`) is what the list reads now; new fields at the end of `kspcore_craft_file`:
+  `total_cost`, `total_mass`, `size`, `experimental`, `can_load`, `can_launch`, `warning`, `launch_warning`, `details` (which parts are missing).
+- A craft file is read once until it changes (CraftProfileInfo.cs:330 `GetSaveData`), for the lists and the subassemblies; researched parts are
+  checked again at every opening. A craft with unknown parts writes one log line naming each part once.
+- Every way into the editor: browser load and merge (pipeline, then a check for missing parts), start craft (`KSPCORE_EDITOR_START_FILE`, now
+  piped as every KSP caller of `StartAndLoadVessel` does), subassembly (was piped already). `kspcore_game_launch_craft` refuses unknown parts;
+  for unresearched parts it goes on, as `ConfirmLaunch` does (VesselSpawnDialog.cs:1398-1401): the dialog's button is what `can_launch` is for.
+
+### Gate: `capi.craft_list_plan`, `capi.craft_list`, `capi.craft_list_locked`, `capi.craft_list_reference`
+
+The reference (`tools/wpfix22/craft_list_reference.py`) reads the craft files and the mirror's `.cfg` files itself; the mirror has all 358 parts of
+the unmodded game, so nothing was added. Ships: `harness/inputs/Ships` (86 files).
+- 51 ships with no mod part: all listed with the reference's part count, stages, size, cost and mass (relative 3e-6), all loaded in the editor with
+  the same parts, and with its cost and mass after the crew is cleared. 5 of them carry modules of mods (FAR, Kethane, old landing gear) and are
+  flagged "Unknown Part Modules". FAR SkyEye's loaded mass is not compared (a fairing with a modded `modMass`).
+- 7 of them launched for 4 s, together covering the 11 old names the preset ships use; no part lost.
+- 35 ships with mod parts: listed, `can_launch` 0, every unknown part named.
+- A synthetic unknown part: refused by load, merge, start craft and launch; the ship in the editor keeps its 8 parts.
+- A career game: Kerbal X is flagged locked, `can_launch` 0.
+- The staging view's stage count differs from the craft file's for FAR Shuttle 'Montauk', FAR SkyEye, Space Station Core and Crater Crawler
+  (`ShipTemplate` counts `istg`); not examined.
+
+### Deviations from KSP (WP-FIX-22)
+- No file is written when a craft is listed or opened: KSP writes `.loadmeta` files beside crafts (CraftProfileInfo.cs:345) and rewrites an
+  upgraded craft with a `.original` copy (CraftBrowserDialog.cs:1397-1402), in the game folder for stock ships.
+- "Loading Failed" leaves the ship in the editor; KSP empties it.
+- One log line per craft with unknown parts, not one per part and reading.
+
+### Not done / not verified
+- Unreal: nothing under `ue5/` changed or run. The shell still disables Load and Merge for `compatible == 0`, where KSP keeps them pressable and
+  shows `details` in a dialog; it can use `can_load`, `can_launch` and `details`.
+- `VesselSpawnDialog`'s mass, size and part-count limit colours and messages (`#autoLOC_483009` and others) are not ported.
+- Older tests that held the port's old behaviour: `WP-13 craft trees` now builds 51 crafts (3020 parts; was 33 / 1967, the others "failed to
+  load") and states three facts of old craft files (two with `srfN` ids that are not the link parent, one whose root is not the first PART); the
+  effects tests look a deprecated part up by `DoesPartExist`.
+
+Gate with `origin/main` (#145) merged in: build rc 0; ctest 145 of 145; unit binary 1270 of 1270 cases (1790373 assertions) in random orders 11
+and 27; `pr_review.py` 0 failing; hashes `capi.flight_slice_twin` 2c4ae66445a41c81 and `capi.kerbalx_orbit` 1d5bfde53474dab6, as on `main`. WSL
+`g++ -fsyntax-only` over the changed `core/src` files and `gcc` over `capi_craft_list.c` are clean. One earlier run failed in `unit.shard.5`: the
+`WP-13 craft trees` case needed another case to have registered the part renames first; it now registers them itself.

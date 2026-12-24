@@ -309,6 +309,13 @@ struct VesselPhysicsOptions {
     // elastic model well conditioned against the angular drives (PartJoint.stiffness, 2.4e4..1.4e5 kN m/rad). The spike's value.
     double kLinear = 1.0e8;
     double kSupportAngular = 1.0e8;   // kN m/rad: a ground support's rotational stiffness (kLinear x 1 m^2: a contact patch carries moments)
+    // WP-FIX-18: what PhysX makes of these joints. KSP's linear drive is rigid (PhysicsGlobals.jointForce 1e20, PhysicsGlobals.cs:374;
+    // PartJoint.cs:371-373), but its solver starts every step from zero impulses and sweeps the joints a fixed number of times, so the
+    // slowly converging load paths (struts pinned beside a joint chain) act as springs of SweptStiffness (structure_graph.hpp), not as rigid
+    // bars. The graph solve's elements are that stiffness in series with kLinear / PartJoint.stiffness. 50: KSP's position iterations, read
+    // from the running game (analysis/physics/PHYSICS-ENGINE-REVIEW.md). 0: the converged elastic model alone. The tree solve does not
+    // depend on it (statically determinate).
+    int solverIterations = 50;
     // Part.CycleAutoStrut releases the autostruts at once and SecureAutoStruts re-creates them after `yield return new WaitForFixedUpdate()`
     // (Part.cs:8043-8067): the steps a new or modified binding runs without autostruts. 0: secured at once (no GetMassivePart cache).
     int autoStrutDelaySteps = 1;
@@ -557,6 +564,9 @@ public:
     // structural solve; cleared by Flush.
     const std::vector<Vector3d>& PartExternalForces() const { return partForce_; }
     const std::vector<Vector3d>& PartExternalMoments() const { return partMoment_; }
+    // WP-FIX-18: the same of the last step, as the load solve took them (diagnostics)
+    const std::vector<Vector3d>& StepExternalForces() const { return stepForce_; }
+    const std::vector<Vector3d>& StepExternalMoments() const { return stepMoment_; }
     // WP-29c: the forces buffered for the coming Flush: per cluster (force, moment about its centre of mass), per part (WP-20c's external
     // loads) and the uniform acceleration. A host that splits one tick into several physics substeps (physics warp with wheels) takes them
     // once and adds them back before every later substep's Flush, so the tick's forces act as constant forces over the whole tick; the
@@ -738,6 +748,9 @@ private:
     std::vector<int> modelSupports_;     // the supports the model was built for
     bool modelGraph_ = false;            // the model's solve (graph or tree)
     bool modelWantGraph_ = false;        // the solve the model was built for (a failed factorisation falls back to the tree)
+    double modelDt_ = 0.0;               // the step the graph's stiffnesses were built for (options_.solverIterations)
+    std::vector<double> modelMass_;      // and the masses of its nodes
+    bool SweptMassesMoved() const;       // a node's mass is no longer the one its joints' stiffness was built with (tanks emptying)
     std::vector<std::array<Vector3d, 3>> anchor0_;  // per joint, per sub-joint: the anchor in the factor frame
     std::vector<int> nodeOfPart_;        // part index -> node (its RigidBodyPart's), -1 without one
     std::vector<int> partOfNode_;
@@ -841,6 +854,8 @@ public:
     void AfterStepAll();
     // seam (WP-20e's contact host): called once per AfterStepAll whose step broke a joint, before the breaks change any vessel
     std::function<void()> beforeBreaks;
+    // WP-FIX-18: diagnostics (tools/wpfix18/spawn_probe.cpp). Called once per AfterStepAll, after the load solve and before any break is acted on
+    static inline std::function<void(VesselPhysicsHost&)> stepObserver;
     // FlushAll, PhysicsWorld::Step(dt), AfterStepAll (the tick's physics half for hosts and tests)
     void Step(float dt);
 

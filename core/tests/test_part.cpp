@@ -35,6 +35,7 @@
 #include "ksp/save/proto_vessel.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/save/ship_construct.hpp"
+#include "ksp/save/upgrade_pipeline.hpp"
 #include "ksp/unity/bounds.hpp"
 #include "ksp/unity/quaternion_native.hpp"
 #include "nlohmann/json.hpp"
@@ -1799,12 +1800,15 @@ CraftParts BuildCraftParts(Game13& g, const ShipConstruct& ship) {
 }  // namespace
 
 TEST_CASE("WP-13 craft trees: every stock-part craft of harness/inputs/Ships becomes a consistent Part tree") {
+    // The part renames the craft files need are registered by the upgrade pipeline, which the game sets up at its main menu
+    // (MainMenu.cs:312); without this the counts below would depend on which test ran first.
+    ksp::KSPUpgradePipeline::Init();
     if (!GameAvailable()) return;
     Game13 g;
     LogCapture log;
     size_t crafts = 0, skippedModded = 0, partsTotal = 0, symLinks = 0, srfParts = 0;
     size_t modCostChecked = 0, modCostEqual = 0, modMassChecked = 0, modMassEqual = 0, craftsWithForeignModules = 0, loadFailed = 0;
-    std::map<std::string, size_t> costMismatchByClass, massMismatchByClass, oneSided;
+    std::map<std::string, size_t> costMismatchByClass, massMismatchByClass, oneSided, srfElsewhere, rootNotFirst;
     for (const char* dir : {"VAB", "SPH"}) {
         const fs::path d = fs::path(KSPCORE_HARNESS_DIR) / "inputs" / "Ships" / dir;
         std::vector<fs::path> files;
@@ -1850,7 +1854,14 @@ TEST_CASE("WP-13 craft trees: every stock-part craft of harness/inputs/Ships bec
                 if (p.parent != nullptr && !compound) {
                     if (p.fields.attachMode == static_cast<int>(AttachModes::SRF_ATTACH)) {
                         srfParts++;
-                        CHECK(p.srfAttachNode->attachedPart == p.parent);
+                        // AttachNode.cs:109 FindAttachedPart: the part with the file's `srfN` craft id, which three old crafts hold other than
+                        // the link tree (or for no part of the craft)
+                        const uint32_t target = d.srfAttachNode.attachedPartId;
+                        const Part* named = nullptr;
+                        for (auto& q : cp.parts)
+                            if (target != 0 && q->fields.craftID == target) named = q.get();
+                        CHECK(p.srfAttachNode->attachedPart == named);
+                        if (named != p.parent) srfElsewhere[f.filename().string()]++;
                     } else {
                         // (a v1.6.0 craft stores the pair one-sided, e.g. a nose cone's attN to a truss that has no node for it)
                         if (p.FindAttachNodeByPart(p.parent) == nullptr || p.parent->FindAttachNodeByPart(&p) == nullptr)
@@ -1880,9 +1891,11 @@ TEST_CASE("WP-13 craft trees: every stock-part craft of harness/inputs/Ships bec
                 }
             }
             CHECK(roots == 1);
-            CHECK(cp.parts[0]->parent == nullptr);  // the first PART is the root
+            // the first PART is the root, but for one craft whose file holds it elsewhere (ShipConstruct.cs:670 takes parts[0].localRoot)
+            Part* root0 = cp.parts[0]->localRoot();
+            if (root0 != cp.parts[0].get()) rootNotFirst[f.filename().string()]++;
             // hasIndirectChild from the root reaches every part
-            for (Part* p : all) CHECK(all[0]->hasIndirectChild(p));
+            for (Part* p : all) CHECK(root0->hasIndirectChild(p));
         }
     }
     MESSAGE("crafts built: " << crafts << " (" << partsTotal << " parts, " << symLinks << " symmetry links, " << srfParts
@@ -1892,18 +1905,22 @@ TEST_CASE("WP-13 craft trees: every stock-part craft of harness/inputs/Ships bec
     for (const auto& [k, n] : costMismatchByClass) MESSAGE("  modCost differs: " << k << " x" << n);
     for (const auto& [k, n] : massMismatchByClass) MESSAGE("  modMass differs: " << k << " x" << n);
     for (const auto& [k, n] : oneSided) MESSAGE("  one-sided attach node pairs in " << k << ": " << n);
-    CHECK(crafts == 33);
-    CHECK(partsTotal == 1967);
-    CHECK(loadFailed == 53);
-    CHECK(craftsWithForeignModules == 18);
+    // 51 of the 86 crafts have stock parts only, old names counting as their replacements (PartLoader.cs:384): the split and the part total are
+    // those of tools/wpfix22/craft_list_reference.py, which reads the files itself
+    CHECK(crafts == 51);
+    CHECK(partsTotal == 3020);
+    CHECK(loadFailed == 35);
+    CHECK(craftsWithForeignModules == 25);
+    CHECK(srfElsewhere == std::map<std::string, size_t>{{"Satellite Launcher.craft", 1}, {"Z-MAP Satellite Launch Kit.craft", 3}});
+    CHECK(rootNotFirst == std::map<std::string, size_t>{{"Prospector Rover.craft", 1}});
     // every attach node pair is mutual except those of the one old craft (3 pairs seen from both sides)
     CHECK(oneSided.size() == 1);
     CHECK(oneSided.count("Rocket-power VTOL.craft") == 1);
     // the game-written modCost / modMass equal the live GetModuleCosts / GetModuleMass(partInfo.cost) except for the two
     // fairings (their mass and cost come from built fairing panels, ModuleProceduralFairing state not in the prefab)
-    CHECK(modCostChecked == 1063);
-    CHECK(modCostEqual == 1061);
-    CHECK(modMassEqual == 1061);
+    CHECK(modCostChecked == 1474);
+    CHECK(modCostEqual == 1469);  // the five others are fairings
+    CHECK(modMassEqual == 1469);
     CHECK(costMismatchByClass.size() == 2);
     CHECK(costMismatchByClass.count("fairingSize1") == 1);
     CHECK(costMismatchByClass.count("fairingSize2") == 1);
