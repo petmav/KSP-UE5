@@ -854,15 +854,21 @@ bit-exactness is out of reach, and every such relaxation must be listed in STATU
 
 ## Sanitizer run (ASan + UBSan + LSan)
 
-The whole unit binary is clean under `-fsanitize=address,undefined` (g++ 13, Linux/WSL; last run 2026-10-12, see STATUS.md "Sanitizer run 2026-10-12" for the findings and fixes). Reproduce on a Linux filesystem (not `/mnt`):
+The preset `linux-asan` (clang, `-O1`, AddressSanitizer + UndefinedBehaviorSanitizer; off unless asked for, no other preset changes). Last run and its findings: STATUS.md "WP-FIX-16". Use a Linux filesystem (not `/mnt`); the build folder takes 12 GB.
 
 ```bash
-cmake -S core -B asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc   "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -O1 -g"
-CMAKE_BUILD_PARALLEL_LEVEL=6 ninja -C asan -j6 kspcore_tests
-cd asan/tests && ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 ./kspcore_tests
+cd core && cmake --preset linux-asan && ninja -C build/linux-asan -j3
+export ASAN_SYMBOLIZER_PATH=/usr/bin/llvm-symbolizer-18
+export ASAN_OPTIONS=halt_on_error=0:detect_leaks=0:strict_init_order=1:log_path=$PWD/build/san:log_exe_name=1
+export UBSAN_OPTIONS=print_stacktrace=1:log_path=$PWD/build/san:log_exe_name=1
+ctest --test-dir build/linux-asan -j3 -L capi     # the C ABI tests
+ctest --test-dir build/linux-asan -j3 -LE capi    # the unit binary in shards, and the rest
+ls build/san.*                                    # no file: no finding
 ```
 
-The first ASan report aborts the process; to list every finding run one process per case (`./kspcore_tests -f=N -l=N`, N = 1..806). Two cases (WP-40 symmetry mode cycling, PartLoader on the GameData mirror) depend on an earlier case and fail when run alone (WP-39 CommNetVessel control state was fixed in WP-29c); use the whole binary. Use the same `core/testdata/` as the Windows tree, otherwise several game-data cases fail for lack of data.
+**A test that passes can still have reports**: the build goes on after a fault (`-fsanitize-recover=address`), so that one run lists all of them, and ctest does not see them. Read the `san.*` files. `detect_leaks=1` adds the leak check at the end of each process. Without `halt_on_error=0` the first fault ends the test, as a gate would want it. `log_path` needs an absolute path. All tests fit their normal time limits at `-j3` (slowest: `unit.shard.7`, 900 s of 1,200 s); give a slower machine fewer jobs.
+
+`tests/capi/capi_lifetime.c` (ctest `capi.lifetime`) is the test for lifetimes: nine scenes, the sim destroyed in each, the game shut down and started again, three rounds in one process, each start with the same states. It runs in the normal build too. On Linux it also lists the statics of the headers that still hold something at the end (`tools/wpfix16/static_probe.py`).
 
 ## Regenerating the .NET reference data
 

@@ -61,7 +61,10 @@ void Err(const std::string& msg) {
 Part* ModuleInventoryPart::PartOf() const { return dynamic_cast<Part*>(part); }
 Vessel* ModuleInventoryPart::VesselOf() const { return PartOf() ? PartOf()->vessel : nullptr; }
 
-ModuleInventoryPart::~ModuleInventoryPart() { OnDestroy(); }
+ModuleInventoryPart::~ModuleInventoryPart() {
+    if (InventoryEnvironment::inventoryDestroyed) InventoryEnvironment::inventoryDestroyed(*this);
+    OnDestroy();
+}
 
 Vector3f ModuleInventoryPart::TransformPosition() const {
     if (kerbalMode()) return transformPosition;

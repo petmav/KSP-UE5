@@ -531,6 +531,13 @@ TEST_CASE("WP-38b ResourcePossession / ResourceExtraction / PartRequest / Vessel
         CHECK(n.GetValue("partNames") == std::optional<std::string>("HighGainAntenna"));
         CHECK(*n.GetValue("moduleNames") == "ModuleSolarPanelNoSuchModule");
         r.v.parts.pop_back();
+        // nothing requested (a damaged save): the parameter removes itself from its contract while it loads (PartRequestParameter.cs:196)
+        Root root;
+        ContractParameter* nothing = root.c->AddParameter(std::make_unique<P38::PartRequestParameter>());
+        const int had = root.c->ParameterCount();
+        ConfigNode none("PARAM");
+        nothing->Load(none);
+        CHECK(root.c->ParameterCount() == had - 1);
     }
     {
         // VesselSystemsParameter: objective modules of the vessel, the launch id, the manned status

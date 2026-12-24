@@ -100,6 +100,8 @@ public:
     static inline uint32_t fuelRequestID = 0;     // Part.fuelRequestID
     static inline bool AlwaysRecheckShielding = true;
     static int NewRequestID();                    // :6284
+    // C# `part != null` for a reference kept over frames: false once the part is destroyed (never reads through `p`; WP-FIX-16)
+    static bool IsLive(const Part* p);
     // What Part.cs reads from / calls on its Vessel (WP-14 installs the real ones; unset = the answer for "no vessel")
     struct VesselHooks {
         std::function<bool(const Vessel&)> isEVA;                                           // vessel.isEVA

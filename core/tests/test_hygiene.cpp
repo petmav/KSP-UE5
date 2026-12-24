@@ -7,11 +7,14 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doctest/doctest.h"
 #include "game_root.hpp"
+#include "ksp/career/career_environment.hpp"
 #include "ksp/config/config_node.hpp"
+#include "ksp/core/coroutine.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/career/career_environment.hpp"
 #include "ksp/celestial/celestial_system.hpp"
@@ -30,6 +33,7 @@
 #include "ksp/science/science.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/ship/ship_construction.hpp"
+#include "ksp/space_center/high_logic.hpp"
 
 namespace kspcore_tests {
 namespace {
@@ -130,6 +134,15 @@ void Restore(const std::string& test) {
     // the contract template seams (FP::InstallAll() fills them, World38 only installs FP::Install(): a stale hook changes
     // what ExplorationContract unlocks)
     ksp::Contracts::Templates::TemplateEnvironment::Reset();
+    // WP-FIX-16: a coroutine a case leaves in the process-wide schedulers runs in the next case that advances a frame, when the objects it uses
+    // are gone (unit.random_order.42 crashed so on GitHub), and a scheduler of the case's own must not stay the target of later ones
+    if (CoroutineScheduler* const own = std::exchange(CareerEnvironment::Current().scheduler, nullptr); own != nullptr) Report("CareerEnvironment scheduler", test);
+    if (CoroutineScheduler* const own = std::exchange(ScienceEnvironment::scheduler, nullptr); own != nullptr) Report("ScienceEnvironment scheduler", test);
+    if (CoroutineScheduler* const own = std::exchange(HighLogic::scheduler, nullptr); own != nullptr) Report("HighLogic scheduler", test);
+    for (CoroutineScheduler* const shared : {&CareerEnvironment::Current().Scheduler(), &ScienceEnvironment::Scheduler()}) {
+        if (shared->Pending() != 0) Report("coroutines in a process-wide scheduler", test);
+        *shared = CoroutineScheduler();
+    }
     if (FlightGlobals::ready || FlightGlobals::ActiveVessel != nullptr || !FlightGlobals::VesselsLoaded.empty() ||
         FlightGlobals::currentMainBody != nullptr || FlightGlobals::overrideOrbit) {
         Report("FlightGlobals state", test);

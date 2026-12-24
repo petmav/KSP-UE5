@@ -20,6 +20,7 @@
 #include "ksp/events/game_events.hpp"
 #include "ksp/save/crew.hpp"
 #include "ksp/save/game.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp {
 
@@ -142,7 +143,7 @@ public:
     FirstLaunch();   // :9
     void OnVesselSituationChange(events::GameEvents::HostedFromToAction<Vessel*, Vessel_Situations> vs);  // :22
 private:
-    Enumerator TestFlight(Vessel* v);  // :30
+    Enumerator TestFlight(VesselLink v);  // :30
 };
 
 // BaseConstruction.cs:6
@@ -431,7 +432,7 @@ public:
     explicit Rendezvous(CelestialBody* cb);  // :14
     void OnVesselLoaded(Vessel* v);          // :28
 private:
-    Enumerator TrackCandidateVessel(Vessel* candidate, Vessel* reference);  // :36
+    Enumerator TrackCandidateVessel(VesselLink candidate, VesselLink reference);  // :36
     CelestialBody* body_;
     double maxClosingSpeed_ = 50.0;
 };
@@ -481,7 +482,7 @@ public:
     TargetedLanding(std::string targetTag, ReturnFrom level);  // :12
     void OnVesselSituationChange(events::GameEvents::HostedFromToAction<Vessel*, Vessel_Situations> vs);  // :27
 private:
-    Enumerator WaitAndCheckLandedTag(Vessel* host, std::string tgtTag);  // :35
+    Enumerator WaitAndCheckLandedTag(VesselLink host, std::string tgtTag);  // :35
     std::string targetTag_;
     ReturnFrom Level_;
 };

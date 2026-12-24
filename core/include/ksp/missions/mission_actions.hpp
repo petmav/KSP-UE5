@@ -14,6 +14,7 @@
 #include "ksp/missions/mission_score.hpp"
 #include "ksp/missions/node_library.hpp"
 #include "ksp/save/save_enums.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp::Expansions::Missions {
 
@@ -144,7 +145,7 @@ protected:
     bool useActiveVessel = false;                            // :13
 
 private:
-    Vessel* vessel_ = nullptr;                               // :15
+    VesselLink vessel_;                                      // :15
     uint32_t oldRootPart = 0;                                // :17
 };
 

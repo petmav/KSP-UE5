@@ -278,7 +278,10 @@ bool KerbalEVA::checkExperiments(Part* p) {
         // ModuleScienceContainer.StoreData(list, dumpRepeats: false) on the target part's container; else the "store experiments" popup
         if (storeScienceInContainer && storeScienceInContainer(*p, *PartPtr())) return true;
         boardingPopupShown = true;
-        if (popupStoreExperimentsIssue) popupStoreExperimentsIssue(p->partInfo != nullptr ? p->partInfo->title : std::string(), [this, p] { proceedAndBoard(p); });
+        if (popupStoreExperimentsIssue)
+            popupStoreExperimentsIssue(p->partInfo != nullptr ? p->partInfo->title : std::string(), [this, p, id = p->fields.flightID] {
+                if (Part::IsLive(p) && p->fields.flightID == id) proceedAndBoard(p);  // the part may be gone when the player answers (WP-FIX-16)
+            });
         return false;
     }
     return true;

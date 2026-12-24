@@ -12,6 +12,7 @@
 #include "ksp/missions/mission_data.hpp"
 #include "ksp/missions/mission_tests.hpp"
 #include "ksp/missions/mission_tests2.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp::Expansions::Missions::Tests {
 
@@ -73,11 +74,11 @@ public:
 private:
     bool TestPointsDistance(const Vector3d& pointA, const Vector3d& pointB, CelestialBody* body);  // :520
     bool GetVesselLocation(uint32_t vesselID, Vector3d& location, CelestialBody*& celestialBody);   // :549
-    bool GetKerbalLocation(MissionKerbal& missionKerbal, Vessel*& currentVessel, Vector3d& location, CelestialBody*& celestialBody);  // :569
+    bool GetKerbalLocation(MissionKerbal& missionKerbal, VesselLink& currentVessel, Vector3d& location, CelestialBody*& celestialBody);  // :569
     bool CheckCrew(Vessel* v, MissionKerbal& missionKerbal);                    // :610
 
-    Vessel* distanceFromKerbalVessel = nullptr;                                  // :72
-    Vessel* distanceToKerbalVessel = nullptr;                                    // :84
+    VesselLink distanceFromKerbalVessel;                                         // :72
+    VesselLink distanceToKerbalVessel;                                           // :84
     std::function<Vector3d()> distanceToFacility;                                // :132 (PSystemSetup.SpaceCenterFacility: facilityTransform.position)
     std::function<Vector3d()> distanceToLaunchSite;                              // :134 (LaunchSite: GetWorldPos().position)
     ITestNodeLabel* distanceToNodeLabelInterface = nullptr;                      // :142

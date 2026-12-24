@@ -174,6 +174,7 @@ void BaseServo::CalculateResourceDrain() {
 // BaseServo.cs:439 (the OnValueModified unsubscriptions go with the field objects, which the module owns)
 void BaseServo::OnDestroy() {
     destroyed = true;
+    if (visualizeCoroutine_ && ServoEnvironment::scheduler != nullptr) ServoEnvironment::scheduler->StopCoroutine(visualizeCoroutine_);  // Unity does (WP-FIX-16)
     GE::onVesselWasModified.Remove(this, &BaseServo::OnVesselModified);
 }
 

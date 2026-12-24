@@ -15,6 +15,7 @@
 #include "ksp/parts/part.hpp"
 #include "ksp/staging/stage_manager.hpp"
 #include "ksp/vessel/vessel.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp {
 
@@ -293,21 +294,24 @@ void ModuleDecouple::OnDecouple() {
         list.push_back({p, vector3});
     }
     lastEjections_ = list;
-    // StartCoroutine(ApplyEjectionForces(2, list)) (:143): two frames later part.AddForce(ejectionVector), last entry first
+    // StartCoroutine(ApplyEjectionForces(2, list)) (:143): two frames later part.AddForce(ejectionVector), last entry first. A part destroyed in
+    // these two frames is null in C# (:154)
     StartCoroutine(2, [list] {
         for (size_t count = list.size(); count-- > 0;)
-            if (list[count].part != nullptr && addForce) addForce(*list[count].part, list[count].ejectionVector);
+            if (addForce && Part::IsLive(list[count].part)) addForce(*list[count].part, list[count].ejectionVector);
     });
     EventReport rep(FlightEvents::STAGESEPARATION, p, std::string(), std::string(), StageManager::Instance != nullptr ? StageManager::CurrentStage() : 0);
     GE::onStageSeparation.Fire(&rep);
     Set<bool>("isDecoupled", true);
     refreshStaging = true;
     Events()["Decouple"]->active = false;
-    StartCoroutine(1, [this, partUpwardsCached, oldVessel] { WaitAndSwitchFocus(partUpwardsCached, oldVessel); });  // :121
+    StartCoroutine(1, [this, partUpwardsCached, oldVessel = VesselLink(oldVessel)] { WaitAndSwitchFocus(partUpwardsCached, oldVessel); });  // :121
 }
 
-// ModuleDecouple.cs:124 (after the first `yield return null`)
+// ModuleDecouple.cs:124 (after the first `yield return null`). The C# reads both objects even when one was destroyed in that frame (the managed
+// object is still there); here nothing is left to switch from or to, and the focus stays (WP-FIX-16)
 void ModuleDecouple::WaitAndSwitchFocus(Part* p, Vessel* oldVessel) {
+    if (!Part::IsLive(p) || oldVessel == nullptr) return;
     if (p->vessel != oldVessel) {
         oldVessel->vesselType = VesselType::Debris;
         oldVessel->vesselType = oldVessel->FindDefaultVesselType();
@@ -369,7 +373,7 @@ void ModuleAnchoredDecoupler::OnDecouple() {
     StartCoroutine(2, [p, other, force] {
         if (p != nullptr) {
             if (addForce) addForce(*p, -force);
-            if (other != nullptr && addForceAtPosition) addForceAtPosition(*other, force, p->partTransform.position);
+            if (addForceAtPosition && Part::IsLive(other)) addForceAtPosition(*other, force, p->partTransform.position);
         }
     });
     EventReport rep(FlightEvents::STAGESEPARATION, p, std::string(), std::string(), StageManager::Instance != nullptr ? StageManager::CurrentStage() : 0);

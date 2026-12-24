@@ -20,6 +20,7 @@
 #include "ksp/missions/mission.hpp"
 #include "ksp/missions/mission_extras.hpp"
 #include "ksp/save/game.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp {
 class CelestialBody;
@@ -88,7 +89,7 @@ public:
     static inline bool IsTestMode = false;                                // :59
     static bool HasMissions() { return !missions.empty(); }               // :61
 
-    Vessel* returnVessel = nullptr;                                       // :47
+    VesselLink returnVessel;                                              // :47
     std::string errorString;                                              // :49
     ConfigNode::NodePtr vesselConfigNode;                                 // :51
 

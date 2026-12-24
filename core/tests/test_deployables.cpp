@@ -1206,6 +1206,51 @@ TEST_CASE("WP-27 ModuleAnimateGeneric: every stock instance has the fields of it
     CHECK(m->Get<bool>("animSwitch") == (revDir ? true : false));
 }
 
+// The click or action group of a part whose model has no such clip (the models of the GameData mirror are empty): KSP logs a
+// NullReferenceException and goes on (ModuleAnimateGeneric.cs:218, ModuleAnimationGroup.cs:574, :604), and so must we. It crashed.
+TEST_CASE("WP-FIX-16 toggling an animation whose clip the model does not have") {
+    if (!GameAvailable()) return;
+    World27 w;
+    KSPActionParam param(0, KSPActionType::Activate);
+    {
+        Rig27 rig(w.game, "ServiceBay.125.v2");
+        auto* m = rig.Mod<ModuleAnimateGeneric>("ModuleAnimateGeneric");
+        try {
+            m->OnStart(StartState::Flying);
+        } catch (const std::exception&) {  // as PartModule start-up does
+        }
+        for (int i = 0; i < 2; ++i) {
+            LogCapture log;
+            m->Toggle();
+            CHECK(log.Has(log::Level::Error, "NullReferenceException"));
+            CHECK(log.Has(log::Level::Error, "ModuleAnimateGeneric.cs:218"));
+        }
+        {
+            LogCapture log;
+            m->ToggleAction(param);
+            CHECK(log.Has(log::Level::Error, "NullReferenceException"));
+        }
+    }
+    // no clip at all, then only the one for the deployment
+    for (const bool deploy : {false, true}) {
+        Rig27 rig(w.game, "MiniDrill");
+        auto* g = rig.Mod<ModuleAnimationGroup>("ModuleAnimationGroup");
+        if (deploy) rig.anim->AddClip("Deploy", 2.0f);
+        CHECK_THROWS_AS(g->OnLoad(ConfigNode()), std::out_of_range);  // `FindModelAnimators(name)[0]`, ModuleAnimationGroup.cs:216
+        CHECK_THROWS_AS(g->Start(), std::out_of_range);
+        LogCapture log;
+        g->DeployModule();
+        CHECK(g->IsDeployed());
+        g->Update();
+        g->RetractModule();
+        CHECK_FALSE(g->IsDeployed());
+        g->Update();
+        g->ToggleModuleAction(param);
+        g->Update();
+        CHECK(log.Has(log::Level::Error, deploy ? "ModuleAnimationGroup.cs:574" : "ModuleAnimationGroup.cs:604"));
+    }
+}
+
 TEST_CASE("WP-27 ModuleAnimationGroup: deploy / retract states, the IAnimatedModule fan-out to converters, drag cubes, events") {
     if (!GameAvailable()) return;
     World27 w;

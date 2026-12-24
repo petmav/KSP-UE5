@@ -77,6 +77,15 @@ T* FindModule(Part& p, const char* cls) {
     return dynamic_cast<T*>(p.FindModuleOfClass(cls));
 }
 
+// MonoBehaviour.StartCoroutine of a module: `running` holds its routines, so that its destructor can stop them. Unity stops all of them with the
+// component, also those another routine waits for (WP-FIX-16)
+std::shared_ptr<Coroutine> StartOwned(std::vector<std::shared_ptr<Coroutine>>& running, Enumerator e) {
+    running.erase(std::remove_if(running.begin(), running.end(), [](const std::shared_ptr<Coroutine>& c) { return c->Finished(); }), running.end());
+    std::shared_ptr<Coroutine> c = ScienceEnvironment::Scheduler().StartCoroutine(std::move(e));
+    running.push_back(c);
+    return c;
+}
+
 }  // namespace
 
 void ScienceModuleEnvironment::Reset() {
@@ -224,7 +233,7 @@ void ModuleScienceExperiment::EVASituation::Load(const ConfigNode& node) {
     node.TryGetValue("dialogDelay", dialogDelay);
 }
 
-void ModuleScienceExperiment::Start_(Enumerator e) { running.push_back(ScienceEnvironment::Scheduler().StartCoroutine(std::move(e))); }
+std::shared_ptr<Coroutine> ModuleScienceExperiment::Start_(Enumerator e) { return StartOwned(running, std::move(e)); }
 
 // ModuleScienceExperiment.cs:204
 void ModuleScienceExperiment::OnAwake() {
@@ -558,15 +567,19 @@ Enumerator ModuleScienceExperiment::gatherData(bool showDialog) {
         const std::string title = scienceExperiment ? scienceExperiment->experimentTitle : std::string();
         overwriteDialogOpen = true;
         if (ScienceEnvironment::overwriteDialog) {
-            // OK: dumpData(); StartCoroutine(gatherData(showDialog)); cancel: updateModuleUI() (both dismiss the popup)
+            // OK: dumpData(); StartCoroutine(gatherData(showDialog)); cancel: updateModuleUI() (both dismiss the popup). The popup stays when
+            // the part is destroyed; its buttons then do nothing the player sees (WP-FIX-16)
+            const UnityLink<ModuleScienceExperiment> self = this;
             ScienceEnvironment::overwriteDialog(
                 title,
-                [this, showDialog] {
+                [this, self, showDialog] {
+                    if (self == nullptr) return;
                     overwriteDialogOpen = false;
                     dumpData();
                     Start_(gatherData(showDialog));
                 },
-                [this] {
+                [this, self] {
+                    if (self == nullptr) return;
                     overwriteDialogOpen = false;
                     updateModuleUI();
                 });
@@ -578,7 +591,7 @@ Enumerator ModuleScienceExperiment::gatherData(bool showDialog) {
     } else {
         situation = ScienceUtil::GetExperimentSituation(*vessel);
         if (experiment->IsAvailableWhile(situation, *vessel->mainBody())) {
-            co_yield YieldInstruction::Wait(ScienceEnvironment::Scheduler().StartCoroutine(SetFXModules(1.0f)));
+            co_yield YieldInstruction::Wait(Start_(SetFXModules(1.0f)));
             if (Get<bool>("requiresEVASituation")) {
                 const std::string& ka = validEvaSituation->KerbalAction;
                 if ((ka == "PlayGolf" || ka == "Banana" || ka == "Dzhanibekov") && vessel->evaController != nullptr) {
@@ -729,7 +742,11 @@ void ModuleScienceExperiment::TransferToContainer(ModuleScienceContainer* contai
     if (container != nullptr) {
         if (experimentData != nullptr) {
             if (!Get<bool>("rerunnable") && ScienceEnvironment::showTransferWarning && ScienceEnvironment::confirmDialog) {
-                ScienceEnvironment::confirmDialog(StrField(*this, "collectWarningText"), [this, container](bool) { onCollectData(container); });
+                // a container destroyed meanwhile equals null (:902 has the message for it); a destroyed experiment has nothing to give (WP-FIX-16)
+                ScienceEnvironment::confirmDialog(StrField(*this, "collectWarningText"),
+                                                  [self = UnityLink<ModuleScienceExperiment>(this), to = UnityLink<ModuleScienceContainer>(container)](bool) {
+                                                      if (self != nullptr) self->onCollectData(to);
+                                                  });
             } else {
                 onCollectData(container);
             }
@@ -832,7 +849,7 @@ void ModuleScienceExperiment::ResetExperimentExternal() {
 Enumerator ModuleScienceExperiment::resetExperiment() {
     Events()["ReviewDataEvent"]->active = false;
     resettingExperiment = true;
-    co_yield YieldInstruction::Wait(ScienceEnvironment::Scheduler().StartCoroutine(SetFXModules(0.0f)));
+    co_yield YieldInstruction::Wait(Start_(SetFXModules(0.0f)));
     if (Get<bool>("useStaging")) lastIconColor = "white";
     if (experimentData != nullptr) dumpData();
     Set<bool>("Deployed", false);
@@ -1600,20 +1617,24 @@ void ModuleScienceLab::StoreData(const std::shared_ptr<ScienceData>& item) {
 
 // ModuleScienceLab.cs:275
 void ModuleScienceLab::CleanModulesEvent() {
-    running.push_back(ScienceEnvironment::Scheduler().StartCoroutine(CleanUpVesselExperiments(FlightRegistry::ActiveVessel)));
+    StartOwned(running, CleanUpVesselExperiments(FlightRegistry::ActiveVessel));
 }
 
-// ModuleScienceLab.cs:280
-Enumerator ModuleScienceLab::CleanUpVesselExperiments(Vessel* v) {
+// ModuleScienceLab.cs:280. The cleaning takes seconds, and the vessel may lose parts or be destroyed in that time (WP-FIX-16). Fewer parts than the
+// index: List<T>'s indexer throws and the routine ends, as in C#. A destroyed vessel ends it, a destroyed part is skipped (the C# goes on with
+// their managed objects and uses up the lab's resources for nothing).
+Enumerator ModuleScienceLab::CleanUpVesselExperiments(VesselLink v) {
     int i = static_cast<int>(v->Parts().size());
     while (i-- > 0) {
-        Part* p = v->Parts()[static_cast<size_t>(i)];
+        Part* p = v->Parts().at(static_cast<size_t>(i));
         int j = static_cast<int>(p->Modules().Count());
         while (j-- > 0) {
             auto* exp = dynamic_cast<ModuleScienceExperiment*>(p->Modules()[static_cast<size_t>(j)]);
             if (exp != nullptr && exp->Get<bool>("Inoperable")) {
-                co_yield YieldInstruction::Wait(ScienceEnvironment::Scheduler().StartCoroutine(CleanUpExperiment(exp)));
+                co_yield YieldInstruction::Wait(StartOwned(running, CleanUpExperiment(exp)));
                 co_yield YieldInstruction::WaitForSeconds(1.0f);
+                if (v == nullptr) co_return;
+                if (!Part::IsLive(p)) break;
             }
         }
     }
@@ -1629,9 +1650,11 @@ Enumerator ModuleScienceLab::CleanUpExperiment(ModuleScienceExperiment* exp) {
         log::Error("[ModuleScienceExperiment]: Cannot deploy experiment '" + StrField(*exp, "experimentID") + "'. ScienceExperiment reference is Null.");
         co_return;
     }
-    co_yield YieldInstruction::Wait(ScienceEnvironment::Scheduler().StartCoroutine(
+    Part* const expPart = dynamic_cast<Part*>(exp->part);
+    co_yield YieldInstruction::Wait(StartOwned(running,
         gatherProcessResources(f32store(fx(exp->Get<float>("resourceResetCost")) * fx(exp->experiment->baseValue)), dynamic_cast<Part*>(exp->part)->partInfo->title,
                                "#autoLOC_6001029", "#autoLOC_6001030")));
+    if (!Part::IsLive(expPart)) co_return;  // the experiment is gone (WP-FIX-16)
     if (allResourcesAvailable) {
         for (size_t i = 0; i < processResources.size(); i++) {
             auto& moduleResource = processResources[i];

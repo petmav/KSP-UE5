@@ -144,6 +144,7 @@ public:
     void UpdateInfoLabels();                         // :604
     void DestroyHeldIcons(UIPartActionInventory* callingInventory);  // :622
     bool TryGetDisplayedInventory(ModuleInventoryPart* inventoryModule, InventoryDisplayItem*& displayItem);  // :632
+    void Forget(ModuleInventoryPart& destroyed);     // (C++ addition) its entries go; in C# they compare equal to null and :513 removes them
     void OnPointerEnter() { hover = true; }          // :650
     void OnPointerExit() { hover = false; }          // :655
     double constructionGravity = 0.0;                // :84

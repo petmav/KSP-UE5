@@ -405,7 +405,9 @@ void UpgradeableFacility::OnLevelLoaded(GameScenes scn) {
 
 // UpgradeableFacility.cs:71
 Enumerator UpgradeableFacility::LoadOnSceneStart() {
+    const UnityLink<UpgradeableFacility> self = this;
     co_yield YieldInstruction::WaitForEndOfFrame();
+    if (self == nullptr) co_return;
     if (!RegisterInstance()) Reset();
 }
 
@@ -421,8 +423,13 @@ void UpgradeableFacility::SetLevel(int lvl) {
 
 // UpgradeableFacility.cs:95
 Enumerator UpgradeableFacility::waitForLevelSpawn(int lvl) {
-    while (CurrentLevel() == nullptr || !CurrentLevel()->Spawned()) co_yield YieldInstruction::Null();
+    const UnityLink<UpgradeableFacility> self = this;
+    while (CurrentLevel() == nullptr || !CurrentLevel()->Spawned()) {
+        co_yield YieldInstruction::Null();
+        if (self == nullptr) co_return;
+    }
     co_yield YieldInstruction::Null();
+    if (self == nullptr) co_return;
     GE::OnKSCFacilityUpgraded.Fire(this, lvl);
 }
 
