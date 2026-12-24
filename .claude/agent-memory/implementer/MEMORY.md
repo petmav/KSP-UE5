@@ -53,3 +53,4 @@
 - [WP-07b transfer planner lessons](wp07b-transfer-lessons.md) — CBUpdate in tests, Zup in references, KSP's own misses, debug builds are costly
 - [WP-48a lights lessons](wp48a-lights-lessons.md) — synthetic gear rig, key release frames, older tests to update with new module classes
 - [WP-FIX-23 safe save lessons](wpfix23-safe-save-lessons.md) — doctest ternary, unset_hooks list for new seams, host test save folder
+- [WP-38e space object lessons](wp38e-space-objects-lessons.md) — spawned asteroids in tests, state hashes, quicksave fleets
