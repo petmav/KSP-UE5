@@ -482,8 +482,8 @@ int main(int argc, char** argv) {
         char path[1024];
         static const char zeros[4096];
         FILE* f;
-        CHECK(kspcore_game_save(sim, "host_gate", "cut") == 1);
-        snprintf(path, sizeof path, "%s/host_gate/quicksave.sfs", cfg.saves_dir);
+        CHECK(kspcore_game_save(sim, "host_gate_2", "cut") == 1);
+        snprintf(path, sizeof path, "%s/host_gate_2/quicksave.sfs", cfg.saves_dir);
         f = fopen(path, "wb");
         CHECK(f != NULL);
         if (f != NULL) {
@@ -492,10 +492,10 @@ int main(int argc, char** argv) {
         }
         CHECK(kspcore_game_quickload(sim) == 0);
         printf("quickload of zeros: %s\n", kspcore_last_error());
-        CHECK(strstr(kspcore_last_error(), "host_gate/quicksave.sfs holds zero bytes") != NULL);
-        CHECK(kspcore_game_load(sim, "host_gate", "quicksave") == 0);
+        CHECK(strstr(kspcore_last_error(), "host_gate_2/quicksave.sfs holds zero bytes") != NULL);
+        CHECK(kspcore_game_load(sim, "host_gate_2", "quicksave") == 0);
         CHECK(strstr(kspcore_last_error(), "holds zero bytes") != NULL);
-        CHECK(kspcore_game_resume_flight(sim, "host_gate", "quicksave") == 0);
+        CHECK(kspcore_game_resume_flight(sim, "host_gate_2", "quicksave") == 0);
         CHECK(strstr(kspcore_last_error(), "holds zero bytes") != NULL);
         frames(sim, 2);
         CHECK(kspcore_view_flight(sim) != NULL);

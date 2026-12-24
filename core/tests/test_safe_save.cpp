@@ -103,7 +103,8 @@ TEST_CASE("safe save: every step fails once and the old file stays") {
             int calls = 0;
             const FaultGuard guard([&](SafeWriteStep s) { return s == step ? (++calls, kDiskFull) : 0; });
             std::string error;
-            CHECK_FALSE(copy ? dotnet::CopyFileSafe(source, path, &error) : dotnet::WriteFileSafe(path, newBytes, &error));
+            const bool written = copy ? dotnet::CopyFileSafe(source, path, &error) : dotnet::WriteFileSafe(path, newBytes, &error);
+            CHECK_FALSE(written);
             CHECK(calls == 1);  // a full disk is not tried again
             CHECK_FALSE(error.empty());
             CHECK(Read(path) == oldBytes);
