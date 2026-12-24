@@ -31,6 +31,8 @@ public:
     // Part::colliderBounds of a part of a ship that is about to be put to ground
     virtual void MissionColliderBounds(Part& part) = 0;
     virtual void MissionSetActiveVessel(Vessel& vessel) = 0;
+    // WP-39c: the ground stations are loaded, so the communication network can run
+    virtual bool MissionCommNetAvailable() = 0;
     // a mission is started from the main menu: a running flight scene ends
     virtual void MissionLeaveScene() = 0;
     // runs `fn` with a KSC (PSystemSetup, launch pad, colliders, Kerbin's ground) as KSP has it in every scene; no flight may be running

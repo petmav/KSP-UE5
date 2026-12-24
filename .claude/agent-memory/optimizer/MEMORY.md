@@ -1,4 +1,4 @@
-- [Shell quirks (WP-20f)](feedback_shell_quirks.md) — heredocs with apostrophes fail; output hook elides lines; no git stash during builds; noisy timings
+- [Shell quirks](feedback_shell_quirks.md) — heredocs with apostrophes fail; no git stash / checkout while a background job still commits; noisy timings
 - [Flight fixture lifecycle](project_flight_fixture_lifecycle.md) — PadScene lacks the module lifecycle; wp20d::StartModules gives KSP's cube weights and SAS
 - [Terrain scatter (WP-UE-11d)](project_scatter_wpue11d.md) — scene history changes last digits; PQS clock; build-order rule; places with each kind; shader facts
 - [Frame timing](project_frame_timing.md) — frame_bench.py in one session, 0.01 ms noise; clock() is wall time; digest mode for "same results"
@@ -10,6 +10,7 @@
 - [What a save does to a flight](project_save_side_effects.md) — only the debris rule changes state; who else holds a freed snapshot shows only under AddressSanitizer
 - [Effects blending](project_effects_display_blend.md) — particles drawn after the tone curve; game smoke is faint; pad cloud is ModuleSurfaceFX
 - [Sanitizer runs](project_sanitizer_runs.md) — ASan in WSL: rsync time stamps leave stale objects; ctest hides reports; costs
-- [Two-vessel scenes](project_two_vessel_scenes.md) — packed neighbours have no bodies; whose buttons work; named saves; is the carrier moving?
+- [Two-vessel scenes](project_two_vessel_scenes.md) — packed neighbours have no bodies; anchored vessels hang; Jolt overlap has no force; who has the controls
 - [Unreal integration](project_unreal_integration.md) — faults that merge cleanly (script variables, shared material values); prepare merges in a scratch clone
 - [Processing modules in flight (WP-28c)](project_processing_modules.md) — check for uncalled modules; what older tests assume; engines without thrust data
+- [Unrun shell review](project_unrun_shell_review.md) — five questions per screen when Unreal code cannot be run; Unreal debug keys lie on KSP keys

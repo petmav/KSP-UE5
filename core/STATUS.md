@@ -11230,8 +11230,7 @@ The records are exact strings and counts; no floating-point table. The flight us
 - A part taken from the editor's list and swapped into a slot is dropped when the swap is undone (it never was in an inventory).
 - The overlap test does not apply Unity's layer collision matrix.
 
-Kept as KSP has it, though it loses parts: putting a ground part down from a stack clears the whole slot (`ClearPartAtSlot` removes the stored
-entry), so the rest of the stack is gone. Worth a decision.
+Putting a ground part down from a stack, which KSP answers by clearing the slot, was changed afterwards: see "WP-33c: the rest of a stack stays".
 
 ### Not done
 
@@ -11404,3 +11403,93 @@ No dataset, golden or tolerance was added or changed. The shell's side is in `ue
 The shell side is in `ue5/STATUS.md` ("Debug window, music and interface sounds"). Core is unchanged (no new ABI, `KSPCORE_ABI_VERSION` 2). One test added:
 `capi.ue_shell` calls `kspcore_debug.h` and `kspcore_audio.h` in the shell's order: on a sim with no game (console unavailable, menu theme for a named scene,
 a cue heard once), then a launch and the space center in the same sim.
+
+## WP-39c: the communication network in the hosted game (branch `wp39c`, from `int13` 463fbf5b)
+
+WP-39 ported the network; this package runs it in the hosted game (`ksp/host/commnet_host.hpp`, `host/commnet_host.cpp`) and adds it to the
+C ABI (`kspcore/kspcore_commnet.h`; additions only, ABI 2, no new command numbers).
+
+- Scenes: flight, tracking station and space center of a game with CommNet on; torn down with the scene. Every vessel has its node, loaded
+  or not. The host drives the VesselModule `OnStart`/`Update` and `CommNetNetwork::Update` once per frame.
+- Ground stations come from the game's `CommNet.CommNetHome` objects, read by `tools/wp39c/extract_commnet_homes.py` from a game copy and
+  handed to the core once with `kspcore_commnet_set_stations`. The output is game data and is not committed; the tests use three synthetic
+  stations (`tests/data/wp39c_stations.cfg`). The difficulty switch for ground stations leaves the space center only.
+- Effects: control locks of probes by control state (none, partial, full), commands refused by those locks (stage, throttle, SAS, action
+  groups), plasma blackout behind its difficulty switch, transmission over the best link with its strength and the science bonus, no
+  transmission without a link.
+- ABI: `get_settings`/`set_settings` (the difficulty values), `get_state` (signal display), `get_lines` (map lines, positions relative to the
+  dominant body's centre; `path_only` gives the active vessel's path).
+
+Deviations from KSP:
+- Without station data the hosted game keeps CommNet off (new games and missions), which is the behaviour before this package.
+- The control locks and the refusal of commands live in the host, not in `Vessel.cs:1405`'s own call path.
+- Launch site stations that are part of a prefab (`MobileLaunchPad`) are not placed.
+- The hosted game does not run RTGs, so a probe behind a body runs out of charge in a long test (the tests use the infinite charge cheat).
+
+Gate (not a ULP gate; state comparison): `capi.commnet` writes positions, link, hops and strength; `capi.commnet_reference`
+(`tools/wp39c/check_links.py`) recomputes them from lines of sight and the stock antenna values. 49 samples judged (43 linked, 6 cut,
+6 relayed, 1 weak), 0 wrong. Science of one experiment: strong link 22.4, weak link 18.83 (strength 0.5991), network off 16, no link 0.
+
+Cost with 30 vessels (`capi_commnet ... bench`, 600 frames, three rounds, other builds running on the PC): space center 0.29 ms per
+frame off, 0.30 ms on (68 links); flight 0.35 ms off, 0.39 ms on (67 links). The rounds scatter by up to 0.1 ms.
+
+Not checked: the control point part with its pilot in a hosted flight (unit-tested by WP-39 only), the mission host path, the real station
+file in the hosted test (the extractor ran on the vanilla install and wrote 8 stations), nothing in Unreal.
+
+Overlap: WP-FIX-14 changes `RnDStream`/`createCommsStream` in `career_host.cpp`; this branch adds hooks beside them and leaves those lines.
+
+## WP-39d: real ground stations, control points, missions (branch `wp39d`, from `wp39c` with `int15` merged)
+
+- The game's ground stations in a hosted game: `capi.commnet_real` (`tools/wp39d/commnet_real.py`) loads
+  `<KSP_EXTRACTION_ROOT>/commnet/commnet_stations.cfg` and is skipped without it (CI). The reference recomputes every station sight from
+  the sampled positions. Local run: 7 stations in the network, 36 samples, 246 sights judged (185 linked, 61 cut, 6 too close to a
+  horizon to judge), 0 wrong. The reference takes a station's height from the game's line ends and only bounds it (-100 m to +8 km of the
+  sea-level radius), and allows 1.5 km along the surface.
+- One place for the shell to load the file from: `ue5/GameAssets/commnet/commnet_stations.cfg` (installed in the main checkout; the
+  extractor's default `--out`; documented in `kspcore_commnet.h`).
+- Without station data: `kspcore_commnet_available` returns 0 (needs no game), so the difficulty screen can show the switch as
+  unavailable. The network then never runs, also in a loaded game that has it on, and science transmission is as without a network
+  (WP-39c ran a network of vessels only for such a save, which cut every probe off).
+- Control point part, hosted (`capi.commnet_crew`; Orbiter 1A behind the Mun beside a probe, WP-32b's synthetic hatch and kerbals): one
+  pilot aboard: probe not connected, level 1 (0 with signal required); two pilots (Bill Kerman made a pilot in the save): connected, not
+  home, level 3; one pilot gone outside: not connected, level 1.
+- Missions (`capi.mission`, third part): a mission with CommNet on runs the network with its stations, one with it off does not, and
+  without station data it does not either.
+
+Stations in launch-site prefabs: the extractor reads one such component (`MobileLaunchPad`), with its antenna power and node offset, but
+the prefab has no parent body or city in the files the extractor reads, so it has no place of its own. Placing it needs the launch site
+that creates the prefab and where that site puts it; the hosted game creates none. The host skips the entry.
+
+`progress.csv`, WP-39: 0.98 (was 0.95 because no hosted game ran the network). Open: the prefab station above, the control locks and
+command refusal live in the host and not on `Vessel`'s own path, and nothing has been seen in Unreal.
+
+## WP-33c: the rest of a stack stays (core)
+
+The user allows behaviour of our own where KSP's makes no sense for a player. No new C ABI.
+
+### Deviations from KSP
+
+- **Placing from a stack** takes one part. KSP clears the slot (`ModuleInventoryPart.cs:1313`) and the rest of the stack is lost. The last one clears it as before.
+- **The slot emptied or swapped while the ghost is out**: the placement ends and nothing is put down. KSP reads a missing entry (`ModuleInventoryPart.cs:1310`).
+- **"Retrieve" with no free slot** does nothing. KSP hides the button then, but if the last slot is taken between that and the press it retracts and removes
+  the part although storing it failed (`ModuleGroundPart.cs:74-78`).
+- **Picked up while settling**: a part weighs 4 t (20 t in low gravity) until it has settled (`ModuleCargoPart.cs:202-238`), a few seconds after it is put down and
+  again after a load. Picked up in that time KSP stores it at that weight, and the kerbal cannot carry another. It is stored at its own mass.
+
+Looked at and left: `RemoveNPartsFromInventory` over several stacks, `STOREDPART` quantities in saves and in a kerbal's inventory, and vessel recovery lose nothing.
+`HasCapacity` adds the kerbal's own mass to the load and not the new part's (`ModuleInventoryPart.cs:1584`), and "Retrieve" never fills a stack already begun;
+neither loses a part.
+
+### Gates
+
+| Gate | What | Result |
+|---|---|---|
+| `capi.inventory_full`, run `stack` | two lamps in one slot: placed one after the other, both retrieved, quicksave and quickload after each step; exact slots, amounts and vessel counts | 126 records in 4 runs, 0 differences |
+| red before | the two source files without these changes | the stack run differs from the first placement on (the slot is empty) |
+| unit case "WP-53 ModuleGroundPart ... retrieve into the EVA kerbal's inventory" | retrieval with the last slot taken | passes; without the change 3 of 44 assertions fail |
+
+Fresh build with `origin/main` (630088bd) merged in: ctest 133 of 133; unit binary 1266 of 1266 cases in random orders 11 and 27; `pr_review` 0 failing checks. State
+hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81, `capi.kerbalx_orbit` 1d5bfde53474dab6.
+
+The retrieval guard is shown by the unit case only: with a kerbal's two slots and its mass limit, the hosted flight cannot fill the last slot with the lamp still within
+the limit. `core/tools/mucollider/mu_colliders_reference.py` and `core/tools/wp17/mu_transforms.py` load without numpy (GitHub's Windows machines have none).

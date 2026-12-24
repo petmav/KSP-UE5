@@ -42,6 +42,8 @@ public:
     VesselControlState ControlState() const;                                          // :60
     bool CanComm() const;                                                             // :62 (`canComm`)
     bool InPlasma() const { return inPlasma_; }
+    bool Started() const { return started_; }      // Unity's Start has run (WP-39c: the host drives it)
+    bool Destroyed() const { return destroyed_; }  // Object.Destroy(this) happened
     CommPath& ControlPath() { return controlPath_; }
     SignalStrength Signal() const { return controlPath_.signal(); }                   // :68 (`Signal`)
     double SignalStrengthValue() const { return controlPath_.signalStrength(); }      // :70 (`SignalStrength`)

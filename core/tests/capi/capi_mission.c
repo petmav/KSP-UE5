@@ -25,6 +25,7 @@
 #endif
 
 #include "kspcore/kspcore_c.h"
+#include "kspcore/kspcore_commnet.h"
 #include "kspcore/kspcore_editor.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
@@ -492,6 +493,50 @@ static void yard(const char* craft) {
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
 }
 
+/* WP-39d (argument 6, a STATION file): the communication network in a mission is what the mission's difficulty says, and off without
+ * ground stations. The same synthetic mission with a PARAMETERS node in its SITUATION, each variant under its own name. */
+static int mission_network(const char* craft, const char* name, int enabled) {
+    static char text[8192];
+    char file[128], ship[128];
+    const char* at = strstr(ladder_mission, "showBriefing = True\n");
+    kspcore_commnet_state n;
+    CHECK(at != NULL);
+    at += strlen("showBriefing = True\n");
+    snprintf(text, sizeof text, "%.*sPARAMETERS\n{\nDIFFICULTY\n{\nEnableCommNet = %s\n}\n}\n%s", (int)(at - ladder_mission), ladder_mission,
+             enabled ? "True" : "False", at);
+    snprintf(file, sizeof file, "Missions/%s/persistent.mission", name);
+    write_file(in_root(file), text);
+    snprintf(ship, sizeof ship, "Missions/%s/Ships/VAB/Ladder.craft", name);
+    copy_file(craft, in_root(ship));
+    CHECK(kspcore_mission_start(sim, name, KSPCORE_MISSION_USER, 0) == 1);
+    load_requested(KSPCORE_SCENE_FLIGHT);
+    frames(10);
+    memset(&n, 0, sizeof n);
+    n.struct_size = sizeof n;
+    CHECK(kspcore_commnet_get_state(sim, &n) == 0);
+    printf("mission %s: EnableCommNet %d, network running %d, stations %d, connected home %d\n", name, enabled, n.running, n.stations,
+           n.connected_home);
+    CHECK(n.running == 0 || (n.stations > 0 && n.connected_home == 1));
+    CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
+    frames(1);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
+    return n.running;
+}
+
+static void network(const char* craft, const char* stations_path) {
+    static char stations[65536];
+    FILE* f = fopen(stations_path, "rb");
+    size_t length;
+    CHECK(f != NULL);
+    length = fread(stations, 1, sizeof stations - 1, f);
+    fclose(f);
+    stations[length] = 0;
+    CHECK(mission_network(craft, "SignalNoData", 1) == 0);
+    CHECK(kspcore_commnet_set_stations(sim, stations) == 0);
+    CHECK(mission_network(craft, "SignalOn", 1) == 1);
+    CHECK(mission_network(craft, "SignalOff", 0) == 0);
+}
+
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     char* slash;
@@ -532,6 +577,12 @@ int main(int argc, char** argv) {
     frames(2);
     CHECK(editor_runs() == 1);
     yard(argv[5]);
+    if (argc > 6) {
+        CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
+        frames(1);
+        CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
+        network(argv[5], argv[6]);
+    }
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
