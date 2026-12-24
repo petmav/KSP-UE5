@@ -463,7 +463,7 @@ std::string ParkRow(const Park& p) {
 TEST_CASE("WP-07b transfer: numbers for the independent reference") {
     const char* path = std::getenv("KSPCORE_TRANSFER_DUMP");
     Env env;
-    const CelestialFrame& zup = Planetarium::Zup();  // world positions of an orbit are turned by it
+    const CelestialFrame& zup = Planetarium::Zup;  // world positions of an orbit are turned by it
     std::string out = "{\n\"zup\":{\"x\":" + Json::Vec(zup.X) + ",\"y\":" + Json::Vec(zup.Y) + ",\"z\":" + Json::Vec(zup.Z) + "},\n\"world\":[";
     bool first = true;
     for (CelestialBody* b : env.sys->Bodies()) {
