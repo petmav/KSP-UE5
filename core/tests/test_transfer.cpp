@@ -535,9 +535,11 @@ TEST_CASE("WP-07b transfer: numbers for the independent reference") {
         f.Plan(*target);
         REQUIRE(f.tool.Data()->calculationState == CalculationState::complete);
         const transfer::Data& d = *f.tool.Data();
+        f.tool.CreateManeuver();
+        const double flownPe = Fly(f.parking, f.solver->maneuverNodes, target).periapsis;
         out += std::string(first ? "" : ",") + "\n{\"source\":\"" + source->name() + "\",\"target\":\"" + target->name() +
                "\",\"park\":" + ParkRow(park) + ",\"ut\":0,\"found\":" + (f.tool.FoundIntercept() ? "true" : "false") + "," + DataRow(d) +
-               ",\"transferPe\":" + Json::Num(d.transferPe) + ",\"arrivalTime\":" + Json::Num(d.arrivalTime) +
+               ",\"transferPe\":" + Json::Num(d.transferPe) + ",\"flownPe\":" + Json::Num(flownPe) + ",\"arrivalTime\":" + Json::Num(d.arrivalTime) +
                ",\"low\":" + Json::Num(f.tool.LowCircularizationDv()) + ",\"high\":" + Json::Num(f.tool.HighCircularizationDv()) + "}";
         first = false;
     }

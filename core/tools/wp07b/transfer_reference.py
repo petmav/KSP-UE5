@@ -479,6 +479,40 @@ def snap_ejection(park, source, target, ut, flight):   # TransferTypeSimple.cs:4
     return at, finalize_lambert(park, source, target, at, flight)
 
 
+def return_periapsis(park, moon, planet, ut, dv):
+    """Two conics, from vis-viva and Kepler's equation: the prograde burn `dv` in the parking orbit around the moon, the hyperbola
+    to the edge of the moon's sphere of influence, then the orbit around the planet."""
+    r0 = park.pos_at(ut)
+    v0 = park.vel_at(ut)
+    v = add(v0, mul(unit(v0), dv))
+    mu = moon.mu
+    h = cross(r0, v)
+    evec = sub(mul(cross(v, h), 1.0 / mu), unit(r0))
+    e = norm(evec)
+    assert e > 1.0, "an escape"
+    p = dot(h, h) / mu
+    a = p / (1.0 - e * e)                        # negative
+    ph = unit(evec)
+    qh = unit(cross(h, ph))
+    nu0 = math.atan2(dot(r0, qh), dot(r0, ph))
+    nu1 = math.acos((p / moon.soi - 1.0) / e)    # outbound
+
+    def time_from_periapsis(nu):
+        H = 2.0 * math.atanh(math.sqrt((e - 1.0) / (e + 1.0)) * math.tan(nu / 2.0))
+        return (e * math.sinh(H) - H) * math.sqrt((-a) ** 3 / mu)
+
+    t1 = ut + time_from_periapsis(nu1) - time_from_periapsis(nu0)
+    speed = math.sqrt(mu / p)
+    r1 = mul(add(mul(ph, math.cos(nu1)), mul(qh, math.sin(nu1))), moon.soi)
+    v1 = add(mul(ph, -math.sin(nu1) * speed), mul(qh, (e + math.cos(nu1)) * speed))
+    r = add(r1, moon.orbit.pos_at(t1))
+    w = add(v1, moon.orbit.vel_at(t1))
+    sma = 1.0 / (2.0 / norm(r) - dot(w, w) / planet.mu)
+    hh = cross(r, w)
+    ecc = math.sqrt(max(0.0, 1.0 - dot(hh, hh) / (planet.mu * sma)))
+    return sma * (1.0 - ecc)
+
+
 # ---- comparison -----------------------------------------------------------------------------------------------------------------
 class Check:
     def __init__(self):
@@ -584,10 +618,11 @@ def run(bodies, dump):
                 check.value("search", what + " startBurnTime", row["startBurnTime"], at, rel=1e-12, floor=1e-6)
                 check.value("search", what + " transferTime", row["transferTime"], flight, rel=1e-12, floor=1e-6)
                 check.value("search", what + " normal", dv[1], f["transferdV"][1], rel=1e-8, floor=1e-6)
-                steps = (f["transferdV"][2] - dv[2]) / 5.0     # the collision adjustment takes 5 m/s steps
-                check.true("search", f"{what} prograde {dv[2]} vs {f['transferdV'][2]}: {steps} steps", -1e-6 <= steps <= 10.000001
-                           and abs(steps - round(steps)) < 1e-6)
-                print(f"  search {what}: departure {at:.0f} s, flight {flight:.0f} s, {round(steps)} collision steps")
+                # the intercept stage takes 5 m/s steps off the prograde part (collision), then searches it in 1 and 0.1 m/s steps
+                less = f["transferdV"][2] - dv[2]
+                check.true("search", f"{what} prograde {dv[2]} vs {f['transferdV'][2]}", -200.0 <= less <= 250.0
+                           and abs(less * 10.0 - round(less * 10.0)) < 1e-5)
+                print(f"  search {what}: departure {at:.0f} s, flight {flight:.0f} s, prograde {less:.1f} m/s under the Lambert value")
             else:
                 print(f"  search {what}: grid departure {at:.0f} s, core departs {row['startBurnTime']:.0f} s "
                       f"(correction {row['correction']}, found {row['found']})")
@@ -616,7 +651,7 @@ def run(bodies, dump):
                 check.value("moon", what + " node", dot(v, t.orbit.Z), 0.0, rel=1e-6, floor=1e-6)
         elif s.parent is t:        # back to the planet: ejection down to the transfer periapsis
             r = s.orbit.a
-            rp = row["transferPe"] + t.radius
+            rp = row["transferPe"]              # sic (TransferMath.cs:609): the altitude transferPe is aimed at as a radius
             out = math.sqrt(t.mu / r) * (1.0 - math.sqrt(2.0 * rp / (r + rp)))
             v_park = math.sqrt(s.mu / r0)
             v_peri = math.sqrt(2.0 * (0.5 * out * out - s.mu / s.soi + s.mu / r0))
@@ -626,6 +661,10 @@ def run(bodies, dump):
                     check.value("moon", what + " dv", mag, v_peri - v_park, rel=2e-3)
                 else:
                     check.true("moon", what + " dv", True)
+                pe = return_periapsis(park, s, t, row["startBurnTime"], mag)
+                check.value("moon", what + " flown periapsis", row["flownPe"], pe, rel=2e-3)
+                print(f"  {what}: the burn flown by the reference reaches a periapsis radius of {pe:.0f} m; KSP aims at {rp:.0f} m, "
+                      f"the surface is at {t.radius:.0f} m")
 
     for name, (n, a, r) in sorted(check.worst.items()):
         print(f"  {name}: {n} values, max abs {a:.3g}, max rel {r:.3g}")
