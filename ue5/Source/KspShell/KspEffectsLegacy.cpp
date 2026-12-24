@@ -68,6 +68,64 @@ void UKspEffectsView::Destroy(FKspLegacySystem& System)
 	}
 }
 
+void UKspEffectsView::UpdateGuests(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame)
+{
+	TSet<uint64> Seen;
+	for (const FKspGuestSystem& Guest : Frame.Guests)
+	{
+		if (!Guest.Def || !Guest.Def->bSystem)
+		{
+			continue;
+		}
+		const uint64 Key = KeyOf(Guest.PartId, Guest.Id);
+		Seen.Add(Key);
+		FKspLegacySystem* System = GuestMap.Find(Key);
+		if (!System || System->Def != Guest.Def)
+		{
+			System = &GuestMap.Emplace(Key);
+			System->PartId = Guest.PartId;
+			System->Id = Guest.Id;
+			System->Def = Guest.Def;
+			System->Directory = Guest.Directory;
+			System->Tint = Guest.Def->Material.Tint;
+			System->Sim.Init(Guest.Def, HashCombine(Guest.PartId, Guest.Id));
+		}
+		System->Location = Guest.Location;
+		System->Rotation = Guest.Rotation;
+		System->Scale = Guest.Scale;
+		if (Guest.bEmit && !System->bEmitting)
+		{
+			System->Sim.Restart();
+		}
+		System->bEmitting = Guest.bEmit;
+		FKspShurikenStep& Step = System->Step;
+		Step.bSizes = Guest.bEmit;
+		Step.SizeMin = Guest.SizeMin;
+		Step.SizeMax = Guest.SizeMax;
+		Step.LifetimeMin = Guest.LifetimeMin;
+		Step.LifetimeMax = Guest.LifetimeMax;
+		RunSystem(*System, Frame, Fx, Guest.Velocity);
+		if (World)
+		{
+			DrawSystem(*System, Frame);
+		}
+	}
+	for (auto It = GuestMap.CreateIterator(); It; ++It)
+	{
+		if (!Seen.Contains(It.Key()))
+		{
+			It.RemoveCurrent();
+		}
+	}
+	if (World)
+	{
+		for (const FKspGuestGlow& Glow : Frame.Glows)
+		{
+			DrawGlow(Glow, Frame);
+		}
+	}
+}
+
 void UKspEffectsView::UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame, FKspNodeFinder FindNode)
 {
 	Cost.SimulateMs = Cost.DrawMs = 0.0;

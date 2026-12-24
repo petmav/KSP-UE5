@@ -99,6 +99,8 @@ struct FKspLegacySystem
 	/** SmokeTrailControl / FXFadeByPressure: the renderer is disabled above the atmosphere. */
 	bool bRendererOn = true;
 	uint32 Plays = 0;
+	/** Where its texture lies when that is not the library's folder (a guest system). */
+	FString Directory;
 	/** The step of the last frame the system ran: positions and sizes are read with it. */
 	FKspShurikenStep Step;
 	/** Light.intensity and Light.enabled as last applied. */
@@ -109,9 +111,41 @@ struct FKspLegacySystem
 	TWeakObjectPtr<UPointLightComponent> Light;
 };
 
+/** A particle system that another view keeps alive and places itself: the nozzles of a kerbal's jetpack (KspEvaView, WP-UE-32). */
+struct FKspGuestSystem
+{
+	/** Names the system from one frame to the next, together: the part it belongs to and its number there. */
+	uint32 PartId = 0, Id = 0;
+	/** Lives as long as the view that lists the system. */
+	const FKspParticleDef* Def = nullptr;
+	/** The folder the material's texture file counts from. */
+	FString Directory;
+	FVector Location = FVector::ZeroVector;
+	FQuat Rotation = FQuat::Identity;
+	/** The object's own scale, Unity axes. */
+	FVector Scale = FVector::OneVector;
+	/** Body relative, UE cm/s. */
+	FVector Velocity = FVector::ZeroVector;
+	bool bEmit = false;
+	/** What FXGroup.SetPower wrote into the system. */
+	float SizeMin = 0.0f, SizeMax = 0.0f, LifetimeMin = 0.0f, LifetimeMax = 0.0f;
+};
+
+/** One flat glowing picture in the world, seen from both sides (the lamps' flares of a kerbal's helmet). */
+struct FKspGuestGlow
+{
+	/** Full path of the texture file, and the game's shader. */
+	FString Texture, Shader;
+	int32 Queue = 3000;
+	/** World, UE cm; Right and Top are half edges. */
+	FVector Location = FVector::ZeroVector, Right = FVector::ZeroVector, Top = FVector::ZeroVector;
+};
+
 /** What the view needs of the frame besides core's effects. */
 struct FKspEffectsFrame
 {
+	TArray<FKspGuestSystem> Guests;
+	TArray<FKspGuestGlow> Glows;
 	float Dt = 0.0f;
 	bool bPaused = false;
 	/** Map view: the flight-scale scene is hidden. */
@@ -174,6 +208,8 @@ public:
 	/** WP-UE-16d: the `fx_*` objects by KeyOf(part id, object id), and the PREFAB_PARTICLE emitters by KeyOf(part id, emitter id). */
 	const TMap<uint64, FKspLegacySystem>& LegacySystems() const { return LegacyMap; }
 	const TMap<uint64, FKspLegacySystem>& PrefabSystems() const { return PrefabMap; }
+	/** The systems of FKspEffectsFrame::Guests by KeyOf(part id, number). */
+	const TMap<uint64, FKspLegacySystem>& GuestSystems() const { return GuestMap; }
 	const FKspParticleLibrary* GetLibrary() const { return Library.Get(); }
 	const FKspEffectsCost& GetCost() const { return Cost; }
 	/** What KspFxRender draws of the last frame. */
@@ -200,6 +236,10 @@ private:
 	/** The billboards of a plume (KspEffectsDraw.cpp). */
 	void DrawPlume(const FKspPlume& Plume, const FKspEffectsFrame& Frame, UKspPartAssets& Assets);
 	void UpdateLegacy(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame, FKspNodeFinder FindNode);
+	void UpdateGuests(UWorld* World, const FKspFxFrame& Fx, const FKspEffectsFrame& Frame);
+	void DrawGlow(const FKspGuestGlow& Glow, const FKspEffectsFrame& Frame);
+	/** A particle texture by its full path; null (said once) when it cannot be read. */
+	UTexture2D* GetFxTexture(const FString& File);
 	bool LoadLibrary();
 	void RunSystem(FKspLegacySystem& System, const FKspEffectsFrame& Frame, const FKspFxFrame& Fx, const FVector& PartVelocity);
 	void DrawSystem(const FKspLegacySystem& System, const FKspEffectsFrame& Frame);
@@ -211,7 +251,7 @@ private:
 	UAudioComponent* MakeAudio(UWorld* World, USoundWaveProcedural*& OutWave, const FKspClip& Clip, bool bLoop, float SpatialBlend);
 
 	TMap<uint64, FKspPlume> PlumeMap;
-	TMap<uint64, FKspLegacySystem> LegacyMap, PrefabMap;
+	TMap<uint64, FKspLegacySystem> LegacyMap, PrefabMap, GuestMap;
 	TUniquePtr<FKspParticleLibrary> Library;
 	bool bLibraryTried = false;
 	FKspEffectsCost Cost;

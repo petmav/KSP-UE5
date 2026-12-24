@@ -99,6 +99,7 @@ void UKspEffectsView::Reset()
 	PlumeMap.Reset();
 	LegacyMap.Reset();
 	PrefabMap.Reset();
+	GuestMap.Reset();
 	VoiceMap.Reset();
 	PartPositions.Reset();
 	OneShots.Reset();
@@ -124,7 +125,9 @@ void UKspEffectsView::Update(UWorld* World, const FKspFxFrame& Fx, const FKspEff
 	UpdatePlumes(World, Fx, Frame, Assets, FindNode);
 	Cost.PlumeMs = (FPlatformTime::Seconds() - Before) * 1000.0;
 	Cost.TotalPlumeMs += Cost.PlumeMs;
+	UpdateGuests(World, Fx, Frame);   // before the older effects: those end the frame's step (LegacySerial) and start the cost anew
 	UpdateLegacy(World, Fx, Frame, FindNode);
+	LegacySerial = Frame.FrameChangeSerial;
 	Submit(World, Frame);
 	UpdateVoices(World, Fx, Frame, FindNode);
 }
