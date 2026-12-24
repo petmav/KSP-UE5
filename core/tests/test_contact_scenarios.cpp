@@ -6,6 +6,8 @@
 #include <tuple>
 
 #include "contact_fixture.hpp"
+#include "ksp/modules/module_decouplers.hpp"
+#include "ksp/modules/module_docking_node.hpp"
 
 using namespace ksp;
 using namespace ksp::physics;
@@ -93,6 +95,25 @@ TEST_CASE("WP-20e pad: the contacts keep the craft landed, the RB anchor (KSP's 
         CHECK(a.maxSpeedAnchored < 1e-4);
         CHECK(a.maxDriftAnchored < 1e-4);
     }
+}
+
+TEST_CASE("WP-FIX-19 the torque of two ports that pull at each other lets go of an anchored vessel, a force alone does not (Part.cs:8684-8688, :8663)") {
+    if (!wp20b::GameAvailable()) return;
+    AnchorSettings settings;
+    World w(true);
+    PadScene pad(w);
+    auto v = w.Craft("PhysProf-S");
+    pad.Place(*v);
+    pad.s.Start(*v);
+    ResetLevelClock();
+    for (int k = 0; k < 120; ++k) Tick(pad);
+    REQUIRE(v->HasRBAnchor());
+    REQUIRE(ModuleDecouplerBase::addForce);
+    REQUIRE(DockingEnvironment::addTorque);
+    ModuleDecouplerBase::addForce(*v->rootPart, Vector3f(0.0f, 0.001f, 0.0f));
+    CHECK(v->HasRBAnchor());
+    DockingEnvironment::addTorque(*v->rootPart, Vector3f(0.0f, 0.001f, 0.0f));  // a thousandth of a kN m: far below the anchor's break torque of 100
+    CHECK_FALSE(v->HasRBAnchor());
 }
 
 TEST_CASE("WP-20e launch: ignition releases the anchor of the active vessel, liftoff ends the ground contact (PRELAUNCH -> FLYING)") {

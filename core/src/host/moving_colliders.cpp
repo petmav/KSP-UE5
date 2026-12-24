@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ksp/host/model_rules.hpp"
 #include "ksp/modules/deployables.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/physics/physics_bubble.hpp"
@@ -88,7 +89,9 @@ const MovingColliders::Plan* MovingColliders::PlanOf(Part& part) {
     const auto known = plans_.find(model.Prototype().get());
     if (known != plans_.end()) return known->second.any ? &known->second : nullptr;
     Plan& plan = plans_[model.Prototype().get()];
-    if (part.isKerbalEVA() || part.isLaunchClamp() || part.FindModuleOfClass("ModuleWheelBase") != nullptr) return nullptr;  // hosts of their own
+    for (const char* own : {"ModuleWheelBase", "ModuleProceduralFairing"})  // hosts of their own
+        if (part.FindModuleOfClass(own) != nullptr) return nullptr;
+    if (part.isKerbalEVA() || part.isLaunchClamp()) return nullptr;
     const mu::PartModelRig& rig = model.Prototype()->rig;
     std::vector<int> moved, scaled;
     for (const mu::RigAnimation& a : rig.Animations())
@@ -98,14 +101,24 @@ const MovingColliders::Plan* MovingColliders::PlanOf(Part& part) {
                 moved.push_back(t.node);
                 if (t.component >= 7) scaled.push_back(t.node);
             }
-    for (size_t i = 0; i < part.Modules().Count(); ++i)
-        if (const auto* d = dynamic_cast<const ModuleDeployablePart*>(part.Modules().GetModule(i)))
+    for (size_t i = 0; i < part.Modules().Count(); ++i) {
+        const PartModule* m = part.Modules().GetModule(i);
+        if (const auto* d = dynamic_cast<const ModuleDeployablePart*>(m))
             for (const char* field : {"pivotName", "breakName"})
                 if (const int n = rig.Find(d->Str(field)); n >= 0) moved.push_back(n);
-    if (moved.empty()) return nullptr;
+        if (m->IsA("ModuleLight")) {
+            const LampPose lamp = LampPoseOf(*m, rig);
+            for (const int n : {lamp.both, lamp.rotate, lamp.pitch})
+                if (n >= 0) moved.push_back(n);
+        }
+    }
+    std::vector<int> switched;
+    for (const std::string& name : SwitchedTransforms(part))
+        if (const int n = rig.Find(name); n >= 0) switched.push_back(n);
+    if (moved.empty() && switched.empty()) return nullptr;
     const auto below = [&](int node, const std::vector<int>& roots) { return std::any_of(roots.begin(), roots.end(), [&](int r) { return rig.IsChildOf(node, r); }); };
     std::vector<Item> items;
-    bool any = false;
+    bool any = false, movesAny = false;
     std::vector<int> order{0};  // pre-order, as PartModelRig::Colliders
     while (!order.empty()) {
         const int i = order.back();
@@ -132,7 +145,8 @@ const MovingColliders::Plan* MovingColliders::PlanOf(Part& part) {
             p.resizes = item.resizes;
             item.reach = Reach(p);
             item.proxy = std::move(p);
-            any = any || moves;
+            movesAny = movesAny || moves;
+            any = any || moves || below(i, switched);
             items.push_back(std::move(item));
         }
     }
@@ -140,6 +154,7 @@ const MovingColliders::Plan* MovingColliders::PlanOf(Part& part) {
     if (std::vector<ColliderProxy> real; !any || !shapes_.Proxies(part, real)) return nullptr;
     plan.items = std::move(items);
     plan.any = true;
+    plan.moves = movesAny;
     return &plan;
 }
 
@@ -159,7 +174,12 @@ MovingColliders::Watch* MovingColliders::WatchOf(Part& part) {
     return w;
 }
 
-bool MovingColliders::Moves(const Part& part) { return PlanOf(const_cast<Part&>(part)) != nullptr; }
+bool MovingColliders::Moves(const Part& part) {
+    const Plan* plan = PlanOf(const_cast<Part&>(part));
+    return plan != nullptr && plan->moves;
+}
+
+bool MovingColliders::Follows(const Part& part) { return PlanOf(const_cast<Part&>(part)) != nullptr; }
 
 std::vector<ColliderProxy> MovingColliders::Now(Watch& w, PartModel& model, std::vector<float>* reach) const {
     const mu::PartModelRig& rig = model.Rig();
@@ -173,7 +193,7 @@ std::vector<ColliderProxy> MovingColliders::Now(Watch& w, PartModel& model, std:
         const Item* item = &items[i];
         if (item->node != node) {
             node = item->node;
-            there = rig.ActiveInHierarchy(node);
+            there = rig.At(node).colliders && rig.ActiveInHierarchy(node);
             for (int k = node; there && k >= 0; k = rig.At(k).parent) there = !model.Detached(k) && model.ParentPart(k) == nullptr;
             if (there && item->moves) pose = rig.PartSpace(node);
         }

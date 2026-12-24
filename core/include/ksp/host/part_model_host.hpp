@@ -11,6 +11,8 @@
 //   ModuleAnimateGeneric, ModuleAnimationSetter, ModuleAnimationGroup, FXModuleAnimateThrottle / RCS, RetractableLadder: their Animation components
 //   FXModuleLookAtConstraint / FXModuleConstrainPosition: the pistons (FXModuleLookAtConstraint.cs:111, FXModuleConstrainPosition.cs:80)
 //   LaunchClamp             tower, anchor and decouple animation (LaunchClamp.cs:157-256, :347)
+//   FlagDecalBackground     the one mesh of a flag part that is active (WP-FIX-19: ksp/host/model_rules.hpp)
+//   ModuleLight             the two lamps that can be aimed (WP-FIX-19)
 //   ModuleStructuralNode(Toggle) and every other user of StructuralModel()
 //   ModuleWheel*            through physics::WheelPhysicsHost, which works on the same rig (LiveRig / LiveAnimation)
 //

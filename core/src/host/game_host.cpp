@@ -48,6 +48,8 @@
 #include "ksp/host/editor_host.hpp"
 #include "ksp/host/unique_ids_host.hpp"
 #include "ksp/host/fx_host.hpp"
+#include "ksp/host/claw_ray.hpp"
+#include "ksp/host/fairing_colliders.hpp"
 #include "ksp/host/moving_colliders.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/host/part_shading_host.hpp"
@@ -543,6 +545,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<PartTransforms> transforms;         // WP-FIX-20: thrust, gimbal, RCS and intake transforms of the parts
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
     std::unique_ptr<MovingColliders> movers;            // WP-FIX-17: the colliders that ride on them
+    std::unique_ptr<FairingColliders> fairings;         // WP-FIX-19: a fairing's panels, on it and flying off
     std::unique_ptr<FxHost> fxHost;                         // WP-UE-16b: effects (before `models` in destruction order)
     std::unique_ptr<EvaHost> eva;                           // WP-32b: kerbals outside the ship
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
@@ -913,6 +916,8 @@ GameHost::Impl::Flight::~Flight() {
     owned.clear();
     Vessel::SpawnedVessels().clear();
     eva.reset();  // after the kerbals' parts, before the bubble
+    RemoveClawRay();
+    fairings.reset();
     movers.reset();
     wheels.reset();
     ClearFlightHooks();
@@ -1019,9 +1024,13 @@ void GameHost::Impl::Flight::Compose() {
     // real colliders from the parts' .mu files, drag-cube boxes where there is no readable model (WP-mucol, the FIXTURE of MuPartColliders)
     const std::string root = cfg.gameRoot;
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
-    bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) { return ClampColliders(p, prefab); };
+    bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) {
+        std::vector<ColliderProxy> c = ClampColliders(p, prefab);
+        if (fairings) fairings->Append(p, c);
+        return c;
+    };
     bubbleOptions.vessel.mutableColliders = [this](const Part& p) { return (eva && eva->HasMovingColliders(p)) || (movers && movers->Moves(p)); };  // WP-32b, WP-FIX-17
-    bubbleOptions.vessel.keepInertia = [this](const Part& p) { return movers && movers->Moves(p); };
+    bubbleOptions.vessel.keepInertia = [this](const Part& p) { return (movers && movers->Follows(p)) || FairingColliders::Of(p) != nullptr; };
     bubble = std::make_unique<PhysicsBubble>(*world, bubbleOptions);
     bubble->FlightIntegrators().kernel = AeroKernel::SoA;  // bit for bit the exact port's results (WP-20d's gates), 2.2 times as fast
     bubble->Install();
@@ -1065,6 +1074,8 @@ void GameHost::Impl::Flight::Compose() {
     wheels->Install();
     movers = std::make_unique<MovingColliders>(*models, *colliders, *bubble);
     movers->Install();
+    fairings = std::make_unique<FairingColliders>(*bubble);
+    InstallClawRay(*bubble);
     // the flight scene's input side as FlightDriver sets it up (tests/test_flight_input_feed.cpp InputScene)
     HighLogic::LoadedSceneIsFlight = true;
     FlightDriver::pause = false;

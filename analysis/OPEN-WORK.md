@@ -62,6 +62,12 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 42 | Alarm clock | WP-43a | branch `wp43a` | M | **user: not planned further** | |
 | 43 | Editor leftovers | WP-40e | branch `wp40e` | S | **user: not planned further** | |
 | 44 | Planting a flag, taking surface samples, sitting in the command seat | rest of WP-32c | `FlagSite`, `KerbalSeat` | M | **user: not planned further** | |
+| 45 | Fairing panels are not drawn, neither closed nor flying off (they collide since WP-FIX-19) | WP-UE-10 | `host/fairing_colliders.hpp`; no C ABI for the panels yet | M | Unreal | nothing |
+| 46 | A claw holds like a weld: no "Free Pivot", no grab inside the same ship | WP-25 | hooks of `ModuleGrappleNode` that nobody sets | S | none | nothing |
+| 47 | A landed craft that turns with its reaction wheels sticks to the ground longer than in KSP | WP-20 | `PartAddTorque` in `physics/part_forces.cpp` lacks `ResetRBAnchor` (Part.cs:8686) | S | none | nothing |
+| 48 | A launched craft is under physics at once, in KSP after half a second (seen only with two ports of one craft within 0.5 m) | WP-20 | `OrbitPhysicsManager.Start`, FlightGlobals.cs:796 | S | none; moves every state hash | nothing |
+| 49 | Flag parts: mass and price of the chosen size, a large one as a part with a body of its own | WP-27 | `FlagDecalBackground` | S | none | nothing |
+| 50 | To look at in a running KSP (from the code only): a load stays in the air when the door under it goes away; a loose payload in a closed fairing is pushed out; a light rover creeps on a steep ramp with its brakes on | WP-FIX-19 | `core/STATUS.md` WP-FIX-19 | S | capture | profiling build |
 
 ## Ten next packages (no Unreal, no decision needed)
 

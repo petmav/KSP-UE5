@@ -479,6 +479,9 @@ add_library(kspcore STATIC
     host/scene_hooks.cpp
     host/processing_host.cpp  # WP-28c
     host/moving_colliders.cpp
+    host/model_rules.cpp
+    host/fairing_colliders.cpp
+    host/claw_ray.cpp
     host/flight_frame.cpp
     host/fx_host.cpp
     host/scene_light.cpp

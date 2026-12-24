@@ -249,6 +249,10 @@ public:
     // until then); no effect on results, only on query / step speed.
     void OptimizeBroadPhase();
 
+    // How deep two touching bodies may stay in each other: the solver does not push them apart below it (Jolt's mPenetrationSlop). PhysX rests at zero, so a
+    // query that starts on the surface of a part must look this far back to find what lies on it (WP-FIX-19).
+    double PenetrationSlop() const;
+
     // ---- queries (WP-12b; the general RayCast / LineCast / OverlapSphere users are WP-20d and the vessel ground height) ---------
     // Layer bits for the `layers` argument (the two object layers of this world).
     static constexpr uint32_t kLayerStatic = 1u, kLayerMoving = 2u, kLayerAll = 3u;

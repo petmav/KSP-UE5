@@ -573,11 +573,15 @@ void ModuleJettison::SetupJettisonState(bool isEditor) {
             SetFairingDragCube(true);
         }
     }
-    // :366-384 a fairing with a part below it: its colliders are destroyed (the model's) and, when a decoupler may take the part away (decoupleEnabled), it
-    // becomes a child of that part, so that it leaves with it
-    if (!Get<bool>("isJettisoned") && !isEditor && Get<bool>("isFairing") && jettisonTransformPresent_ && Get<bool>("decoupleEnabled")) {
-        AttachNode* an = p->FindAttachNode(Get<std::string>("bottomNodeName"));
-        if (an != nullptr && an->attachedPart != nullptr && StructuralModel().setModelTransformParent)
+    // :366-384 a fairing with a part below it: its colliders are destroyed and, when a decoupler may take the part away (decoupleEnabled), it becomes a child of that
+    // part, so that it leaves with it. :392-420 another shroud: its colliders are disabled until Jettison makes it a body of its own (WP-FIX-19: either way they
+    // never belong to the part in flight)
+    if (!Get<bool>("isJettisoned") && !isEditor && jettisonTransformPresent_) {
+        const bool isFairing = Get<bool>("isFairing");
+        AttachNode* an = isFairing ? p->FindAttachNode(Get<std::string>("bottomNodeName")) : nullptr;
+        const bool holds = an != nullptr && an->attachedPart != nullptr;
+        if ((!isFairing || holds) && StructuralModel().removeModelTransformColliders) StructuralModel().removeModelTransformColliders(*p, jettisonTransformName_);
+        if (holds && Get<bool>("decoupleEnabled") && StructuralModel().setModelTransformParent)
             StructuralModel().setModelTransformParent(*p, jettisonTransformName_, *an->attachedPart);
     }
     if (jettisonTransformPresent_ && Get<bool>("isJettisoned")) setActive(false);
