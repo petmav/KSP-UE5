@@ -288,7 +288,16 @@ def main():
             levels.append({"scene": name, "file": level_rel})
         halls[facility] = {"scenery": {"scene": scenery, "file": rel}, "levels": levels}
     ex = h.ex
-    ex.emit_json("halls.json", {"schema": "ksp-ue5-editor-halls/1", "halls": halls}, "editor_halls", g.first("BuildSettings"))
+    # the two editor cameras of the editor scene, with the values it serializes (VABCamera.cs:10-56, SPHCamera.cs:10-64)
+    cameras = {}
+    for key in sorted(g.objs):
+        if g.objs[key].type.name == "MonoBehaviour" and g.mb_class(key) in ("VABCamera", "SPHCamera"):
+            cls = g.mb_class(key)
+            fields = {k: v for k, v in g.mb_fields(key, cls).items() if isinstance(v, (int, float)) and not k.startswith("m_")}
+            cameras[cls[:3]] = dict(fields, origin={"file": key[0], "pathID": key[1]})
+    if set(cameras) != set(SCENES):
+        ex.miss("editor cameras", None, "found %s" % sorted(cameras))
+    ex.emit_json("halls.json", {"schema": "ksp-ue5-editor-halls/1", "halls": halls, "cameras": cameras}, "editor_halls", g.first("BuildSettings"))
 
     sources = {}
     for f in sorted(ex.used_sources):

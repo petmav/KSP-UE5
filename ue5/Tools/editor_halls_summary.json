@@ -1,5 +1,5 @@
 {
- "bytes": 384159607,
+ "bytes": 384160977,
  "files": 1107,
  "gameRoot": "D:/SteamLibrary/steamapps/common/Kerbal Space Program (vanilla)",
  "kinds": {
@@ -9,7 +9,7 @@
   "mesh-description": 353,
   "texture": 198
  },
- "manifestSha256": "909cb2de9c95620738b6680c0ceb15067bb6976e4f2b773c312d07bf7123ad49",
+ "manifestSha256": "6f3aa29ffeebda0379c1bc44d49b0780bfc998187018f602289ec8b0b8ae5e54",
  "missing": 0,
  "renderersWithoutMesh": 1,
  "scenes": {
