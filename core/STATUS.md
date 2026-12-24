@@ -11447,7 +11447,7 @@ hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81, `capi.kerbalx_orbit` 
 The retrieval guard is shown by the unit case only: with a kerbal's two slots and its mass limit, the hosted flight cannot fill the last slot with the lamp still within
 the limit. `core/tools/mucollider/mu_colliders_reference.py` and `core/tools/wp17/mu_transforms.py` load without numpy (GitHub's Windows machines have none).
 
-## WP-FIX-16: memory faults, searched with AddressSanitizer (branch `wpfix16`, from int12 `66d1f2e0`, main `630088bd` merged)
+## WP-FIX-16: memory faults, searched with AddressSanitizer (branch `wpfix16`, from int12 `66d1f2e0`, main `386b590f` merged)
 
 The core built with clang's AddressSanitizer and UndefinedBehaviorSanitizer (preset `linux-asan`, README "Sanitizer run"), first the untouched code, then
 the same with the fixes. Beside it a reading of every place that keeps a `Vessel*`, `Part*` or module over a frame: in the C# such a reference
@@ -11486,6 +11486,11 @@ equals null once the object is destroyed, and a destroyed object's routines stop
 | 18 | `PartRequestParameter` (contracts) | asks for nothing: it removes itself from its contract while it loads, and went on in freed memory | only with a damaged save | a removed parameter lives as long as its contract (PartRequestParameter.cs:196); `test_fineprint2.cpp` |
 | 19 | docking port and claw: the partner port or part | freed while held | no: nothing in the host frees one there | null as in Unity; `test_docking.cpp` |
 | 20 | `ValidatorMode` | defined twice, in two headers: no file could include both | no, build only | one header |
+| 21 | `FlightIntegrator::FixedUpdate` (`capi.processing` crashed with it on GitHub, see below) | a part that dies in the module pass leaves its vessel marked for a rebind; the drift correction in the middle of the integrator does the rebind and frees the `VesselPhysics` the next line integrates into | yes: any part that overheats or passes a limit while its ship is in orbit | the binding is looked up again after the call; `test_flight_integrator.cpp` |
+| 22 | the same in `PartModuleForces::FixedUpdateVessel`, `WheelPhysicsHost::ManagedTick` and `VesselPhysicsHost::AfterStepAll` (several joints break in one step) | the same binding kept over module calls and break events | not seen: needs a module or listener that reads the vessel's state right after a structural change | looked up again; the joints of all breaks are noted first; `test_structure_events.cpp` |
+| 23 | `UpgradeableFacility`'s `waitForLevelSpawn` and `LoadOnSceneStart` (`unit.random_order.42` crashed with it on GitHub, see below) | the routine of a destroyed facility ran on in the process-wide scheduler | no: the hosted game makes a new scheduler for every scene | they end with the facility (`UnityLink`); `test_progress.cpp`; `test_hygiene.cpp` empties the process-wide schedulers after every test case |
+| 24 | `VesselPhysicsHost::ProcessStructuralChanges` between two events of `Part.decouple` (no memory fault; found by the test of row 22) | the change was processed with the old vessel alone, and the separated parts lost their rigid bodies for good | no listener of the host reads a state there | every vessel the parts are in by then is rebound; `test_structure_events.cpp` |
+| 25 | `GamePersistence::LoadGame` with a file cut off before its ROSTER | a game without roster and parameters (Game.cs:297 returns there; C# throws at the first use): null pointer reads in the host | yes: the PC stops while the game saves | refused like an incompatible save; `capi.damaged_save` |
 
 Read and in order: event listeners (224 classes; milestones, contracts and parameters unregister through `ProgressTracking::OnDestroy` and
 `ContractSystem::OnDestroy`), `FlightCamera`, contact host, flight logger, `EvaHost` triggers, delta-v callbacks, transmitters, currency exchange,
@@ -11508,17 +11513,28 @@ rounds, and WP-FIX-17's own `capi_retracted_ladder.c` with the sim destroyed bef
 the ladder: no crash, no report. The same sequence on int12 gives fault 1 above, the write into the freed ladder part, and that is what WP-33b
 removed; int14 was not run without this branch. The lasting test for it is `capi.lifetime`.
 
-**The crash of `capi.fx_legacy` on GitHub** (SIGSEGV after 5 s, once, 2026-12-24, `linux-rel`, branch `uenext` `c1524938`; the repeat of the same job
-passed).
+### Three crashes on GitHub (2026-12-24), each seen once
 
-- It is not cause 4 of WP-FIX-14 (a dropped booster's fuel line). The test drops its first boosters at frame 4,290 of 4,551, 5 s of flight before its end, and
-  the snapshot loses no part after frame 1,299 (the three launch clamps), so no booster is ever freed. In wall time the drop is at 91 to 93 % of the run; the
-  crash came at about 40 %, in the climb.
-- AddressSanitizer is silent in `capi.fx` and `capi.fx_legacy` without WP-FIX-14's fixes (int12; this branch on int12; this branch with main and #131) and
-  with them (this branch + int14).
-- `c1524938` itself, clang 18 `-O3`: 60 runs, three at a time, all end normally with the same dump, byte for byte.
-- What `uenext` changes in core (`part_window.cpp`, `base_field.cpp`, `scene_light.cpp`, `module_structural.cpp`, `kspcore_light.cpp`) was read: nothing there keeps
-  a pointer or leaves a value unset. Of the new code this test runs only the parser of the `UI_Cycle` names, while the parts load.
+**`capi.processing`, flight `exhaust` (`linux-rel` and `linux-gcc-rel`, PR #142): row 21.** The flight heats a tank in the exhaust until it explodes, in a 100 km orbit.
+The explosion comes after the part modules and before the flight integrators; the integrator's drift correction then has the change processed and goes on with
+the freed rigid-body record. glibc spoils the first bytes of freed memory with a value that is random per process, so it crashed now and then on Linux
+and never here. Confirmed on the unfixed
+`wp28c` (869a9844) under AddressSanitizer, `exhaust` alone: freed in `FlightIntegrator::FixedUpdate` by `OffsetVelocity` (flight_integrator.cpp:443, through
+`ProcessStructuralChanges`), read one line later in `Integrate` (:444), then the crash.
+
+**`unit.random_order.42` (`windows test (1/2)`, PR #140): row 23.** `test_wp19c_flows.cpp` "VesselRetrieval" only advanced the frames. Seven cases earlier in that order,
+"WP-54d PRELAUNCH at the KSC launch pad and runway" had left the routine `waitForLevelSpawn` of a facility on its own stack in the process-wide scheduler, and
+nobody had advanced a frame since. Reproduced: Microsoft's `rand` preloaded under Linux gives the order of Windows; the sanitizers report exactly that read
+and nothing else in the first 190 cases of the order.
+
+**`capi.fx_legacy` (`linux-rel`, `uenext` `c1524938`): two tests in one folder.** The host uses only the PARENT of `saves_dir`: the saves are under
+`<parent>/saves`. `capi.fx` was given `.../ksp/saves`, `capi.fx_legacy` `.../ksp/saves_legacy`, both games are called "fx", and ctest started them 0.2 s
+apart: both wrote and read the same `saves/fx/persistent.sfs`. The flight that reads it while the other one is writing it finds an empty or half file, the scene
+does not start, the test returns 1 with its sim alive, and `exit()` crashes (row 3, not fixed in `c1524938`). This is from reading the code and
+the start times in GitHub's log; it is NOT reproduced yet.
+Now: the test has a folder of its own; `kspcore_game_init` refuses a `saves_dir` that is not called "saves"; a save cut off before its roster counts as
+unreadable (row 25); `capi.damaged_save` launches, loads, flies and resumes with 15 kinds of damaged `persistent.sfs` and then the whole one again. Ruled out before: cause 4 of
+WP-FIX-14 (no booster is freed before the end of the flight), and the sanitizers are silent in both `capi.fx*` flights with and without WP-FIX-14's fixes.
 
 ### Deviations from KSP
 
