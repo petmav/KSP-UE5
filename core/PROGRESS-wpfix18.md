@@ -1,6 +1,6 @@
 # WP-FIX-18: stock ships that break apart on the runway or the pad (branch `wpfix18`, from int13 `463fbf5b`)
 
-State 2026-12-24: cause of five of the six cases found and fixed; the sweep over all stock craft and the full suite are the open steps.
+State 2026-12-24: cause of five of the six cases found and fixed, sweep done, STATUS section written; the final gate and the PR are the open steps.
 
 ## Found
 
@@ -20,8 +20,17 @@ State 2026-12-24: cause of five of the six cases found and fixed; the sweep over
 - "The missing bending of the joints is the cause": the control with locked angles refuted it.
 - "The one-step stop makes the force": the stop's rows are small, the load solve made the rest.
 
+## Done since
+
+- The stiffness follows the masses: the model is built again when a body's mass has moved by more than 10% (a rocket drained in place loads its
+  joints exactly as one built empty; without it 0.0062 instead of 0.0120 of the limit).
+- Sweep on the merged tree (`tools/wpfix18/sweep_results.tsv`): no craft that was whole loses a part.
+- Red before: the three `capi.plane_reload_*` and 3 of the 18 structure cases fail with the old joints.
+- State hashes not moved: `capi.flight_slice_twin` `2c4ae66445a41c81`, `capi.kerbalx_orbit` `1d5bfde53474dab6`.
+
 ## Open
 
 - FAR SkyEye on the pad: another cause. Its root stands 22.5 m ahead of the spawn point, past the platform's edge; `Vessel.CheckGroundCollision`
   (Vessel.cs:2493-2576) measures the ground under the root alone and lowers the ship 5.27 m into the pad. KSP's code does the same: a capture.
-- Sweep, full suite, random orders, WSL, review, STATUS, PR.
+- Stearwing A300 on the pad after a reload (real models): falls 1.7 m after the load, the nose gear hits the platform's edge. A capture.
+- The captures themselves: listed in STATUS, "WP-FIX-18", "Captures needed".
