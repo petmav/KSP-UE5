@@ -124,15 +124,16 @@ int main(int argc, char** argv) {
        two ports in reach would meet before the closed one is disabled */
     device_case(argv[3], "shield closed", "dockingPort1", "bottom", 1, 0, 0.95);
     device_case(argv[3], "shield open", "dockingPort1", "bottom", 1, 1, 0.95);
-    if (argc > 4) printf("\n| craft | parts, vessels before | after its fairings went | speed before, after m/s |\n|---|---|---|---|\n");
+    if (argc > 4) printf("\n| craft | parts, vessels at the launch | after 5 s | after its fairings went | speed before, after m/s |\n|---|---|---|---|---|\n");
     for (i = 4; i < argc; ++i) {
-        uint32_t parts, vessels, button;
+        uint32_t parts, vessels, button, parts0, vessels0;
         double speed;
         int n = 0;
         const char* name = strrchr(argv[i], '/');
         new_game();
-        CHECK(kspcore_game_launch_craft(sim, argv[i], "LaunchPad") == 1);
+        CHECK(kspcore_game_launch_craft(sim, argv[i], strstr(argv[i], "/SPH/") != NULL ? "Runway" : "LaunchPad") == 1);
         enter_flight();
+        parts0 = snap()->part_count, vessels0 = snap()->vessel_count;
         frames(250);
         parts = snap()->part_count, vessels = snap()->vessel_count, speed = (double)active()->surface_speed;
         while ((button = part_with_button(0, "DeployFairing", 0)) != 0 && n < 8) {
@@ -141,7 +142,7 @@ int main(int argc, char** argv) {
             ++n;
         }
         frames(250);
-        printf("| %s, %d fairings | %u, %u | %u, %u | %.3f, %.3f |\n", name != NULL ? name + 1 : argv[i], n, parts, vessels, snap()->part_count, snap()->vessel_count, speed, (double)active()->surface_speed);
+        printf("| %s, %d fairings | %u, %u | %u, %u | %u, %u | %.3f, %.3f |\n", name != NULL ? name + 1 : argv[i], n, parts0, vessels0, parts, vessels, snap()->part_count, snap()->vessel_count, speed, (double)active()->surface_speed);
     }
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
