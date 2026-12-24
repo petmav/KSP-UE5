@@ -5,7 +5,6 @@
 // values (core/testdata/GameData-mirror). The state machines (FlagSite's KerbalFSM, ModuleGPS's asteroid / comet / update-rate logic,
 // the firework shot counter) are checked against the C# line by line.
 #include <cmath>
-#include <cstdlib>
 #include <fstream>
 #include <map>
 #include <string>
@@ -532,9 +531,7 @@ TEST_CASE("WP-FIX-24 ModulePartFirework: every definition of FireworkFXDefinitio
     Game15 g;
     SaveEnvironment::Current().loadedScene = GameScenes::FLIGHT;
     LoadLocalizer30();
-    const char* root = std::getenv("KSP_GAMEDATA_ROOT");
-    REQUIRE(root != nullptr);
-    const std::string path = std::string(root) + "/GameData/Squad/Resources/FireworkFXDefinitions.cfg";
+    const std::string path = ksp::testing::GameRoot() + "/GameData/Squad/Resources/FireworkFXDefinitions.cfg";
 
     std::vector<std::map<std::string, std::string>> expected;
     {

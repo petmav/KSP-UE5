@@ -63,8 +63,8 @@ void FlagSiteEnvironment::Reset() {
     terminatePlaqueDialog = nullptr;
     for (const char* id : {"Flag_NoInterruptWhileDeploying", "siteRenameDialog", "FlagPlaqueDialog"}) InputLockManager::RemoveControlLock(id);
 }
-// DatabaseGameObject.cs:30, KSP/FX/Fireworks/FireworkFXList.cs:17 (a node without a name or with a name seen before is skipped),
-// FireworkFXDefinition.cs:49 (a value the node lacks keeps the field's default)
+// DatabaseGameObject.cs:30 LoadFireworkFXDefinitions. Each node as FireworkFXList.Add takes it (KSP/FX/Fireworks/FireworkFXList.cs:17: one without
+// a name, or with a name seen before, is skipped) and FireworkFXDefinition.Load reads it (a value the node lacks keeps the field's default).
 void FireworkEnvironment::LoadFXDefinitions(const std::vector<ConfigNode*>& nodes) {
     fxDefinitions.clear();
     for (const ConfigNode* node : nodes) {

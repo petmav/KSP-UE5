@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "doctest/doctest.h"
+#include "ksp/fineprint/sentinel.hpp"
 #include "ksp/config/config_node.hpp"
 #include "ksp/dotnet/mono_float.hpp"
 #include "ksp/events/game_events.hpp"
@@ -315,6 +316,7 @@ TEST_CASE("WP-06 ModuleFactory: unregistered classes are generic, unknown classe
 
 // WP-PERF-1. The reference is the class table made from the C# (fields in reflection order, base classes), not the index or the casts.
 TEST_CASE("WP-PERF-1 FieldStore::IndexOf finds what a scan of the class's field list finds; PartModule::Role is `module is T`") {
+    ksp::SentinelMission::SentinelModule::Register();  // else only registered when an earlier case installed the contracts
     EnglishLocalizer loc;
     size_t names = 0, absent = 0, hidden = 0;
     const auto check = [&](const FieldStore& store) {
