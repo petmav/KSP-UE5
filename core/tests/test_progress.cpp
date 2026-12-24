@@ -745,6 +745,52 @@ TEST_CASE("WP-36 UpgradeableFacility normalised level maths vs the reference (0 
     CHECK(rows >= 69);
 }
 
+// UpgradeableFacility.SetLevel (UpgradeableFacility.cs:85) starts waitForLevelSpawn (:95), OnLevelLoaded (:63) LoadOnSceneStart (:71). Unity ends the
+// coroutines of a destroyed object; a routine that went on read the freed facility (the crash of unit.random_order.42, 2026-12-24)
+TEST_CASE("WP-FIX-16 UpgradeableFacility: the routines of a destroyed facility end with it") {
+    World36 w;
+    CoroutineScheduler sched;
+    CareerEnvironment::Current().scheduler = &sched;
+    struct L {
+        int upgraded = 0;
+        void Up(Upgradeables::UpgradeableFacility*, int) { ++upgraded; }
+    } l;
+    GE::OnKSCFacilityUpgraded.Add(&l, &L::Up);
+    auto frames = [&](int n) {
+        while (n-- > 0) {
+            sched.AdvanceFrame(0.02f);
+            sched.RunDelayedDynamicFrameRate();
+            sched.RunEndOfFrame();
+        }
+    };
+    auto facility = [] {
+        auto f = MakeFacility(2, "Administration");
+        f->id = "SpaceCenter/Administration";
+        f->preCompiledId = true;
+        return f;
+    };
+    for (const bool spawns : {true, false}) {  // without a prefab the level never counts as spawned: the routine waits for ever
+        CAPTURE(spawns);
+        auto f = facility();
+        for (auto& level : f->UpgradeLevels()) level.hasFacilityPrefab = spawns;
+        l.upgraded = 0;
+        f->SetLevel(1);
+        frames(3);
+        CHECK(l.upgraded == (spawns ? 1 : 0));  // a living one: the event comes a frame after the level is there
+        CHECK(sched.Pending() == (spawns ? 0 : 1));
+        l.upgraded = 0;
+        f->SetLevel(0);
+        f->OnLevelLoaded(GameScenes::SPACECENTER);
+        CHECK(sched.Pending() >= 2);
+        f.reset();
+        frames(3);
+        CHECK(l.upgraded == 0);
+        CHECK(sched.Pending() == 0);
+    }
+    GE::OnKSCFacilityUpgraded.Remove(&l, &L::Up);
+    CareerEnvironment::Current().scheduler = nullptr;
+}
+
 // UpgradeableFacility.GetUpgradeCost / GetDowngradeCost (:143-:166): scene is game / not game, FundsLossMultiplier
 TEST_CASE("WP-36 UpgradeableFacility upgrade / downgrade cost (0 ULP)") {
     World36 w;
