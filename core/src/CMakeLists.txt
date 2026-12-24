@@ -41,6 +41,7 @@ add_library(kspcore STATIC
     ui/hud_gather.cpp
     ui/hud_host.cpp
     ui/tracking_station.cpp
+    ui/maneuver_tool.cpp
     ui/resource_display.cpp
     ui/screen_messages.cpp
     curves/double_curve.cpp
@@ -94,6 +95,8 @@ add_library(kspcore STATIC
     orbit/patched_conics.cpp
     orbit/patched_conic_solver.cpp
     orbit/maneuver_node.cpp
+    orbit/transfer_math.cpp
+    orbit/transfer_search.cpp
     orbit/trajectory.cpp
     events/base_game_event.cpp
     events/game_events.cpp
@@ -453,6 +456,7 @@ add_library(kspcore STATIC
     capi/kspcore_light.cpp
     capi/kspcore_view.cpp
     capi/kspcore_tracking.cpp
+    capi/kspcore_transfer.cpp
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
@@ -465,6 +469,7 @@ add_library(kspcore STATIC
     capi/kspcore_debug.cpp
     host/rails_vessels.cpp  # WP-FIX-12
     host/tracking_station_host.cpp
+    host/transfer_host.cpp
     host/part_window.cpp
     host/editor_pick.cpp
     host/editor_host.cpp
