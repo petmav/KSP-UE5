@@ -12369,3 +12369,54 @@ unchanged. One gate changed: `capi.inventory` (above).
 - Three construction contract types throw when they are made (`ContractDefs::PreBuiltCraftDefs` and `constructionParts` are never loaded in the hosted game), and the firework launcher
   has no presets (`FireworkEnvironment`). Found by reading, with a search for plain variables of the headers that no source file sets; `tools/wpfix20/unset_hooks.py` looks at
   `std::function` hooks only.
+
+## WP-FIX-23: a save survives a power cut (branch `wpfix23`, on main `94e49fa4`, main `048b257e` merged)
+
+`ConfigNode::Save` wrote straight over the old file, as KSP does (ConfigNode.cs:1139, `File.Open(FileMode.Create)`). A stop in the middle lost the old and the new save.
+
+### What is written, and how
+
+- Every file of the user goes through `ConfigNode::Save` (persistent, quicksave, named saves, autosave, crafts, the auto-saved ship, subassemblies, upgraded stock crafts and their
+  `.original`, `settings.cfg`, craft `.loadmeta`, mission files) or through a copy (the backups of `Backup/`, the `.missionsfs` copies and craft copies of missions). Both now write
+  `~kspsave-<pid>-<n>.tmp` in the target's folder, flush it (`FlushFileBuffers` / `fsync`) and rename it over the target (`MoveFileExW` with replace and write-through; `rename` and a
+  flush of the folder). `KSPUtil::MoveFile` with overwrite is one replacing rename instead of delete and move. The bytes are those of before. KSP writes no flight log file.
+- A failure leaves the old file as it was, is logged, and is returned as a failed save. Access or sharing errors are tried again 5 times (315 ms in all). Craft and subassembly saves
+  ignored the result until now; the editor now reports the failure and does not launch an older `Auto-Saved Ship`. A failed autosave is tried again after `AUTOSAVE_SHORT_INTERVAL`.
+- A temporary file of a dead process is removed by the next write or save load in its folder. No list shows one (`.tmp`).
+- Backups: the port already made them as GamePersistence.cs:63-100 does (quicksave, autosave, missions; `Backup/<name> (yyyy_MM_dd_HH_mm_ss).sfs`). `SAVE_BACKUPS` of `settings.cfg`
+  did not reach the save model (it always kept 5): fixed. A backup that cannot be copied stops the save, as the exception of `File.Copy` does.
+- A save that is empty, holds zero bytes or is cut off is not loaded. `kspcore_game_load`, `_quickload`, `_resume_flight` and `_fly_vessel` fail with the reason and the name of the newest
+  intact backup (`Backup/<name> (...)`, else `quicksave`), which the same calls load. No C ABI addition, no new command.
+
+### Deviations from KSP
+
+- Temporary file and rename instead of writing in place (the reason above). A save that is a symbolic link keeps its link on Linux; a hard link to a save is not followed. The new file takes
+  the folder's access rights and a new creation time.
+- A damaged save is refused with a message; KSP parses what is there. A damaged file is not copied into `Backup/`, so it cannot push out an intact backup.
+
+### Cost (this PC, drive D:, `safe_save_kill --bench`, 40 saves 1 s apart, medians; other builds running)
+
+| Save | Bytes | Serialise (unchanged) | Write in place | Safe write (95 %, worst) | Backup copy, before / now |
+|---|---:|---:|---:|---:|---:|
+| Kerbal X in orbit | 134,947 | 0.52 ms | 0.49 ms | 4.85 ms (5.54, 5.84) | 0.72 / 5.07 ms |
+| physprofile | 1,270,353 | 3.96 ms | 1.04 ms | 6.15 ms (9.49, 17.41) | 1.59 / 6.65 ms |
+| Kerbal X x151 | 14,482,297 | 51.03 ms | 6.09 ms | 20.82 ms (28.18, 28.53) | 6.94 / 20.54 ms |
+
+- An autosave (backup and save) is about 9 ms longer for the Kerbal X, 10 ms for 1.3 MB and 28 ms for 14 MB, once in 5 minutes. The flush and the rename stay on the game thread: the
+  caller gets the result, and no thread has to be waited for before a read, the next save or the end of the process.
+- With 200 saves of 14 MB back to back (the disk's write queue full) the safe write took 22.6 ms in the median, 445 ms at 95 % and 1.1 s at worst. A game does not save like that, but
+  a disk that is busy with something else can stall one autosave. A worker thread for the autosave alone is the next step if that is seen.
+
+### Tests
+
+- `safe_save.kill`: a program saving 1.27 MB again and again, ended 250 times at random moments. 0 broken, 132 of the 250 ends fell into a write (a temporary file left). The same program
+  writing in place (`--in-place`, run by hand): 17 broken of 250. The POSIX writer, built alone in WSL, was ended 250 times: 0 broken.
+- `safe save: ...` (7 cases): each step made to fail once for a write and for a copy, retries, a read-only and a held file, non-ASCII names and a path over 300 characters, two saves and a
+  load at once, leftovers, every cut of a real save refused, the backup offered. `capi.host` damages the quicksave of a flight and loads it three ways.
+- A killed process is not a power cut: the operating system keeps what was written. That the flush and the rename reach the disk in this order is the documented behaviour of
+  NTFS and of `fsync`, and was not tested by cutting the power.
+
+### Not done, not verified
+
+- Nothing under `ue5/` changed; the shell writes no save itself. Not run in Unreal (on hold).
+- A damaged craft, `settings.cfg` or `.loadmeta` is read as before; only saves are checked.
