@@ -10262,6 +10262,9 @@ kerbals extracted from the game (never committed) the same steps pass on this PC
    `jetpack_linear` / `jetpack_angular` for the nozzles, `prompts` for the text at the lower centre. In "Ragdoll" the body tumbles as one piece.
 5. Boarding by a button: `kspcore_eva_board`; answer 0 with `KSPCORE_EVA_BOARD_QUESTION` = ask, a second call boards.
 
+The shell does all of this since WP-UE-32 (`ue5/STATUS.md`). Three calls came with it: `kspcore_eva_get_look` (suit, flag, what hangs on the back, parachute),
+`kspcore_eva_jet_groups` (the twelve groups of jets with their power) and `kspcore_eva_board_decline` ("Cancel" to the question of step 5). `capi.eva` checks them.
+
 ### The real kerbals
 
 `tools/wp32b/eva_real.py` runs `capi_eva` on any extracted kerbals and any pod, in sections that do not depend on each other (`ship`: Kerbal X on

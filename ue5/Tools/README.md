@@ -161,3 +161,20 @@ harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_fx_particles.py
 In a git worktree add `--lib <main checkout>/harness/lib` (the type trees are gitignored, so the worktree has none).
 It was run on a stock copy on 2026-12-23: 23 of 23 prefabs, 0 missing. `test_extract_fx_particles.py` (ctest `tools.ue5_fx_extract`)
 runs its logic on synthetic type trees.
+
+## Kerbals outside their ship (WP-UE-32)
+
+`extract_eva_models.py` writes `ue5/GameAssets/eva/`: for each of the eight kerbal prefabs (`PartLoader.cs:481-510`) the object tree, renderers, materials,
+skinned meshes with bone weights and bind poses, the lamp, the jets and the setup of the animation states; the 174 clips as key frames; the suit combinations. The
+formats are in the script's head. `models_manifest.json` holds the sha256 and the origin of every file. `kerbals.json` in the same folder belongs to
+`core/tools/wp32b/extract_eva_kerbals.py`; it is neither read nor written.
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_eva_models.py --game "<unmodded game>" --lib harness\lib --out ue5\GameAssets ^
+    [--summary ue5\Tools\eva_models_summary.json]
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\eva_pose_reference.py --game "<unmodded game>" --lib harness\lib --out ue5\GameAssets
+```
+
+The second one computes poses straight from the game's type trees, without the first one's code or files (except the table of the part names). `ue5.eva_pose_data` and the Unreal
+test `KspUe5.Eva.Pose` compare with it. Run on 2026-12-24 on the unmodded 1.12.5 copy: 1,144 files, 209 MB, 0 missing.
+`test_extract_eva_models.py` (ctest `tools.ue5_eva_extract`) runs the logic on synthetic type trees.

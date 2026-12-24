@@ -1430,3 +1430,56 @@ Also in this package, from the pictures of the first round:
 
 Tests: `KspUe5.Editor.HallBuild` (every level of both halls, counts, nothing missing), `KspUe5.Editor.HallScreen` (both on screen with a craft;
 pictures `Saved/Editor/20_*`, `21_*` with `-Render`), and in `BuildAndLaunch` checks of the icons, the labels and the highlight.
+
+## Kerbals outside their ship (WP-UE-32, branch `wpue32`): @STATE@
+
+What a player can do now: click a hatch or press "EVA" in the crew list, climb down the ladder, walk, jump, fly the jetpack, switch the lamp and the
+helmet, carry things, board again. What happens is core's (WP-32b/32c/33b/33c); the shell draws it and passes the input.
+
+`Tools/extract_eva_models.py` reads the eight kerbals (normal, vintage, future, slim; male and female) from the unmodded game (`level0`,
+`sharedassets0.assets`) and writes `GameAssets/eva` (gitignored; record `Tools/eva_models_summary.json`: 1,144 files, 209 MB, 174 clips, 44,982 curves, 54
+textures, 36 materials, 353 meshes, 0 missing). Without it nobody is drawn, with one warning; leaving, walking and boarding still work.
+
+| Piece | Where |
+|---|---|
+| pose: clips by layer, weight and time, additive clips, mixing transforms, followed objects | `KspShell/KspEvaPose` (no Unreal header, so ctest compiles it too) |
+| models, suits, flags, visor, lamp, jets | `KspShell/KspEvaAssets`, drawn by `UKspEvaView` |
+| jets and the lamp's glow | `KspEffectsView` ("guests"), blend `Premultiplied` in `KspFxRender` |
+| hatch under the pointer, crew list, question before boarding with science, prompts, refusals | `KspShell/KspEvaHost`, `KspUi/KspEvaHud` |
+| core's calls | `KspCoreBridge/KspEva` |
+
+**Skinning.** On the processor, handed to a `UProceduralMeshComponent`. Unreal's skeletal mesh is made for imported assets: at run time its render data
+would have to be put together by hand, and its animation nodes do not blend as Unity's legacy `Animation` does, so the pose would be computed here all the
+same. Skinning in a shader needs a vertex factory of its own. A kerbal has 2 or 3 meshes on several bones (suit, face, neck ring; 2,584 to 8,079 vertices); its
+other 40 or so meshes hang on one bone each and are static meshes, joined per moving object. The parts' own materials apply, and the drawn vertices can be
+checked without a graphics card. Cost: @COST@
+
+**From the game:** meshes, bone weights, bind poses, object trees, clips with their key frames and wrap modes, the clips' layers, blend modes and mixing
+transforms (`KerbalAnimationManager`), textures and materials, the 26 suit combinations, the lamp's light values, the jets' particle systems, the parachute's
+clips. All wording comes from the game's language file.
+
+Exact, approximate, changed:
+
+| What | Kind | Reason |
+|---|---|---|
+| Curves (Hermite with Unity's infinite slopes), bone matrices, four weights per vertex | exact by a second implementation in Python (404 poses for each of the 8 kerbals, at most 6.4e-5 cm apart) | |
+| How several clips share an object (layers from the top, weights, additive) | approximate | Unity documents the rules but not every detail; never compared with the running game |
+| Face | changed | the game moves it with a Mecanim controller (`kerbalExpressionSystem.cs`); here it is neutral |
+| Visor | approximate | the game's shader also reflects the sky and uses a gloss picture |
+| Flags on the suit | approximate | a multiplying decal in the game, a translucent layer 0.5 mm above the surface here |
+| Lamp | approximate | the game's spot light has its own falloff and cookie; range, angle and colour are the game's |
+| Jets | approximate | their power is shown without the engine's smoothing over a few frames; they follow this frame's pose, one frame earlier than in the game |
+| Parachute | approximate | opens with the game's clips and points against the wind as core says; the canopy does not sway |
+| Motion blur | changed | per object, not per vertex: moving arms are not blurred |
+| Crew list | own design | stands in for the crew portraits (OPEN-WORK row 15), which hold the EVA button in the game |
+| Hatch window, question | own design | plain windows with the game's words; the window has neither "Transfer" (row 8) nor the line with the number of seats |
+
+KSP sources: `CrewHatchController.cs`, `CrewHatchDialog.cs`, `FlightEVA.cs`, `KerbalEVA.cs`, `KerbalAnimationManager.cs`, `SuitCombos.cs`,
+`FlagDecal.cs`, `ModuleEvaChute.cs`, `ModuleInventoryPart.cs`; the lines stand at the code.
+
+Not in this package: planting flags, surface samples, the command seat, cockpit interiors, portraits, the things a kerbal holds (hammer, golf club).
+
+Tests. Headless: `KspUe5.Eva.Pose` (every kerbal's components and vertices against the Python reference), `.Walk` (Kerbal X on the pad: leave, down, walk,
+back, up, board; then a change of scene; nothing missing, all objects freed), `.Hatch` (pointer, click, window, highlight, the kerbal's part window), `.Widget`,
+`.Orbit` (jetpack, puffs, lamp, helmet), `.Missing` (no extraction), `.Cost` (1 and 20 kerbals). With `-Render`: `KspUe5.Eva.Pictures`, files in
+`Saved/ksp/eva/shots`; it wants the game's parts (`KSP_GAME_ROOT`). In ctest: `tools.ue5_eva_extract`, `ue5.eva_pose_data`, `ue5.eva_pose`. @RESULTS@
