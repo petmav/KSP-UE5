@@ -553,6 +553,19 @@ def run(bodies, dump):
     world = {w["name"]: w for w in dump["world"]}
     world["zup"] = dump["zup"]
     excluded = []
+    # Why KSP's plan misses these: a burn along the parking orbit stays about in the parking plane (z = 0 here), and at the
+    # Hohmann arrival the target is farther from that plane than its sphere of influence.
+    home = bodies["Kerbin"]
+    for m in dump["missed"]:
+        t = bodies[m["target"]]
+        moon = t.orbit.body is home
+        r1 = home.radius + 100000.0 if moon else home.orbit.a
+        mu = home.mu if moon else bodies["Sun"].mu
+        arrival = m["startBurnTime"] + math.pi * math.sqrt(((r1 + t.orbit.a) / 2.0) ** 3 / mu)
+        height = abs(t.orbit.pos_at(arrival)[2])
+        print(f"  miss Kerbin->{t.name}: at the Hohmann arrival the target is {height:.3g} m from the parking plane, "
+              f"its sphere of influence is {t.soi:.3g} m")
+        check.true("miss", f"Kerbin->{t.name} is out of the parking plane by more than its sphere of influence", height > t.soi)
 
     for w in dump["windows"]:
         s, t = bodies[w["source"]], bodies[w["target"]]

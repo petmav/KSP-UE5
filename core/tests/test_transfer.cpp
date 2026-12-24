@@ -149,7 +149,7 @@ struct Flown {
 // the patches of an orbit from `ut` on (as tests/test_patched_conics.cpp Solve)
 std::vector<std::shared_ptr<Orbit>> Patches(const Orbit& first, double ut) {
     PatchedConics::SolverParameters pars;
-    constexpr int kLimit = 4;
+    constexpr int kLimit = 6;  // a Mun flyby on the way out adds two patches
     std::vector<std::shared_ptr<Orbit>> p{std::make_shared<Orbit>(first)};
     for (int i = 0; i < kLimit + 1; ++i) p.push_back(std::make_shared<Orbit>());
     p[0]->patchStartTransition = Orbit::PatchTransitionType::INITIAL;
@@ -250,6 +250,36 @@ TEST_CASE("WP-07b transfer: Mun to Kerbin, planned and flown") {
 TEST_CASE("WP-07b transfer: Kerbin to Eve, planned and flown") {
     Env env;
     PlanAndFly(env, "Kerbin", "Eve");
+}
+
+// Targets inclined more than a degree to the start body's orbit: TransferMath.cs:214 may answer with a second, correcting node.
+TEST_CASE("WP-07b transfer: inclined targets, with KSP's correction burn") {
+    Env env;
+    // What KSP's search finds from an equatorial parking orbit of Kerbin: a single ejection burn misses a target that is far from the
+    // parking plane on arrival, and the correction branch then has no arrival time to work with (the walk over ten patches ends on an
+    // empty one), so no second node is made.
+    struct Case {
+        const char* to;
+        bool met;
+    };
+    for (const Case& c : {Case{"Minmus", false}, Case{"Moho", true}, Case{"Dres", false}, Case{"Eeloo", false}, Case{"Jool", true}}) {
+        const char* to = c.to;
+        CAPTURE(to);
+        CelestialBody* source = env.Body("Kerbin");
+        CelestialBody* target = env.Body(to);
+        Flight f(source, Flight::Low(*source));
+        f.Plan(*target);
+        const bool found = f.tool.FoundIntercept();
+        const bool corrected = f.tool.Data()->correctionBurnRequired;
+        f.tool.CreateManeuver();
+        const size_t expected = corrected ? 2u : 1u;
+        REQUIRE(f.solver->maneuverNodes.size() == expected);
+        const Flown r = Fly(f.parking, f.solver->maneuverNodes, target);
+        Report((std::string("Kerbin -> ") + to).c_str(), f, r);
+        CHECK(found == c.met);
+        CHECK(r.encounter == c.met);
+        CHECK_FALSE(corrected);
+    }
 }
 
 TEST_CASE("WP-07b transfer: the targets the window offers") {
@@ -464,7 +494,16 @@ TEST_CASE("WP-07b transfer: numbers for the independent reference") {
     const char* path = std::getenv("KSPCORE_TRANSFER_DUMP");
     Env env;
     const CelestialFrame& zup = Planetarium::Zup;  // world positions of an orbit are turned by it
+    std::string missed;
+    for (const char* to : {"Minmus", "Dres", "Eeloo"}) {
+        Flight f(env.Body("Kerbin"), Flight::Low(*env.Body("Kerbin")));
+        f.Plan(*env.Body(to));
+        CHECK_FALSE(f.tool.FoundIntercept());
+        missed += std::string(missed.empty() ? "" : ",") + "{\"target\":\"" + to +
+                  "\",\"startBurnTime\":" + Json::Num(f.tool.Data()->startBurnTime) + "}";
+    }
     std::string out = "{\n\"zup\":{\"x\":" + Json::Vec(zup.X) + ",\"y\":" + Json::Vec(zup.Y) + ",\"z\":" + Json::Vec(zup.Z) + "},\n\"world\":[";
+    out.insert(1, "\n\"missed\":[" + missed + "],");
     bool first = true;
     for (CelestialBody* b : env.sys->Bodies()) {
         out += std::string(first ? "" : ",") + "\n{\"name\":\"" + b->name() + "\",\"position\":" + Json::Vec(b->position) +
