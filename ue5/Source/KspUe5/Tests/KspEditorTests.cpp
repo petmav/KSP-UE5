@@ -625,7 +625,7 @@ bool FKspEditorHallBuildTest::RunTest(const FString&)
 		}
 	}
 	TestTrue(TEXT("the VAB again"), Hall.Build(World.World, Assets, 1, -1) && Hall.GetStats().Level == 2);
-	const TWeakObjectPtr<AActor> Actor = Hall.GetActor();
+	const TWeakObjectPtr<const AActor> Actor = Hall.GetActor();
 	Hall.Destroy();
 	TestFalse(TEXT("destroyed"), Hall.IsBuilt());
 	TestTrue(TEXT("its actor is gone"), !Actor.IsValid() || Actor->IsActorBeingDestroyed());

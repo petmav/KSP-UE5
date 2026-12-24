@@ -398,7 +398,7 @@ void FKspEditorScene::Update(const FKspEditorView& View, const FKspEditorOverlay
 	}
 }
 
-void FKspEditorScene::UpdateParts(const FKspEditorView& View, const UKspSimSubsystem& Sim)
+void FKspEditorScene::UpdateParts(const FKspEditorView& View, UKspSimSubsystem& Sim)
 {
 	Highlighted = Ghosted = Overlaid = 0;
 	for (const FKspEditorPart& Part : View.Parts)
