@@ -116,6 +116,10 @@ private:
 };
 
 // The part list and the craft browser's list (EditorPartCatalog, ShipTemplate); no editor scene needed
+// WP-FIX-22: why this craft cannot be loaded (parts with no AvailablePart) or, with `needTech`, launched (also parts not researched): one line that
+// names each such part once, "" when nothing is in the way. ShipConstruct.cs:390-405 / VesselSpawnDialog.cs:1320.
+std::string UnusablePartsMessage(const ConfigNode& craft, bool needTech);
+
 class EditorLibrary {
 public:
     EditorLibrary();

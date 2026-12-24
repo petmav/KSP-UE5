@@ -66,9 +66,15 @@ public:
     std::vector<std::string> cubesNeedRendering;              // part names whose cubes KSP would render
     ConfigNode::NodePtr partDatabase;                         // PartDatabase.cfg as loaded (+ in-memory updates)
 
-    // PartLoader.cs:384 / 398
+    // PartLoader.cs:384: a name that no loaded part has and that a PartReplace upgrade script replaces answers with the replacement (the craft
+    // lists and ShipConstruct.LoadShip load craft files with old part names through this)
     const AvailablePart* getPartInfoByName(std::string_view name) const;
-    bool DoesPartExist(std::string_view name) const { return getPartInfoByName(name) != nullptr; }
+    bool DoesPartExist(std::string_view name) const;                     // PartLoader.cs:398
+    // PartLoader.cs:366 / :374 / :403. The table belongs to the process (KSP's lives in the PartLoader instance): the scripts register their
+    // names when KSPUpgradePipeline is set up (MainMenu.cs:312), which may be before the parts are compiled.
+    static void AddPartReplacement(const std::string& oldName, const std::string& newName);
+    static std::string GetPartReplacementName(std::string_view oldName);  // "" without one
+    static bool DoesPartHaveReplacement(std::string_view name);
 
     // PartLoader.cs:985 ApplyPartValue: true when the value was consumed (a field was set, or a warning logged).
     static bool ApplyPartValue(PartPrefab& part, const ConfigNode::Value& nodeValue);

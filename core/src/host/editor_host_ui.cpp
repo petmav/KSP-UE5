@@ -641,6 +641,12 @@ void EditorHost::LoadCraft(const std::string& path, bool merge) {
     if (!upgraded) throw std::runtime_error("the craft failed the upgrade pipeline: " + path);
     std::string why;
     if (!ShipConstruction::IsCompatible(upgraded.get(), &why)) throw std::runtime_error("the craft cannot be loaded: " + why);
+    // KSP lets the player press Load and then says "Loading Failed" (ShipConstruct.cs:551-555) over an emptied editor; here the ship stays as it was
+    if (const std::string missing = UnusablePartsMessage(*upgraded, false); !missing.empty()) {
+        const std::string text = Localizer::Format("#autoLOC_6002426") + ": " + missing;
+        log::Error(text);
+        throw std::runtime_error(text);
+    }
     s.editor.toolsSetMode(ConstructionMode::Place);  // :4752
     s.editor.ShipToLoadSelected(upgraded, merge ? CraftBrowserDialog_LoadType::Merge : CraftBrowserDialog_LoadType::Normal);
 }

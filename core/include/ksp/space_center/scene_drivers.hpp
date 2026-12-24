@@ -123,7 +123,9 @@ public:
     static bool CanRun() { return fetch->canRun; }             // :52
     static const std::string& SelectedLaunchSiteName() { return selectedlaunchSiteName_(); }   // :54
     static std::vector<std::string>& ValidLaunchSites();       // :56
-    static void StartAndLoadVessel(const std::string& fullFilePath, EditorFacility facility);   // :265
+    // `upgraded`: what KSP would have written over the file before this call (the upgrade pipeline's node); the port loads it and writes nothing
+    static inline std::shared_ptr<ConfigNode> upgradedToLoad;
+    static void StartAndLoadVessel(const std::string& fullFilePath, EditorFacility facility, std::shared_ptr<ConfigNode> upgraded = nullptr);  // :265
     static void StartEditor(EditorFacility facility);          // :273
     static bool setLaunchSite(const std::string& siteName);    // :442
     static void saveselectedLaunchSite();                      // :457
