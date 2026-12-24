@@ -865,6 +865,12 @@ TEST_CASE("WP-53 ModuleGroundPart: deploy on the ground (MakePartKinematic) and 
     REQUIRE(SerenityEnvironment::screenMessages.size() == 1);
     CHECK(!gp->beingRetrieved);
     inv->hasCapacity = [](Part&) { return true; };
+    inv->firstEmptySlot = [] { return -1; };
+    gp->RetrievePart();  // WP-33c: the last slot taken after the button was shown: nothing happens
+    CHECK(!gp->beingRetrieved);
+    CHECK(storedSlot == -99);
+    CHECK(v->state != Vessel::State::DEAD);
+    inv->firstEmptySlot = [] { return 2; };
     gp->RetrievePart();
     CHECK(gp->beingRetrieved);
     CHECK(storedSlot == -1);
