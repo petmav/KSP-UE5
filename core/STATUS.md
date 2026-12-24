@@ -11708,3 +11708,215 @@ an engine that is off casts none). A second run gave +0.092 ms. Nothing was opti
 - `capi.processing` three times with one build: byte-identical dumps.
 - Red before: the same program linked against the library of `463fbf5b` fails in every flight (table above).
 - Not done: nothing was looked at in Unreal, and no real save of a player was flown with these modules.
+
+## WP-FIX-20: air for the jets, and every hook the hosted game never set (branch `wpfix20`, built on int14; main `c35ee408` and WP-28c `869a9844` merged)
+
+A ported class asks its surroundings through `std::function` members ("hooks"). One that nothing sets answers with its fallback: the unit tests set it themselves and pass,
+the hosted game silently lacks something. That is what the jets had, and not only they.
+
+### Transforms of the models (`core/src/host/part_transforms.*`)
+
+Nothing answered `Part.FindModelTransform` (Part.cs:5079, :5147) for these modules; now the part's model does, in the flight and in the editor:
+
+| module | before | now |
+|---|---|---|
+| `ModuleResourceIntake` | no intake had a transform: no air, a jet burned what its intakes held (about 2 s) | air by speed, angle and density (ModuleResourceIntake.cs:203-245); "Close Intake" works |
+| `ModuleEngines`, `ModuleGimbal` | only the 19 engines of `core/data/engine_thrust_transforms.json`; the other stock engines burned fuel and pushed nothing | every engine whose model can be read |
+| `ModuleRCS` | no block pushed | nozzles where the model has them, without those a variant hides (ModuleRCS.cs:316-357) |
+
+Exact: which transforms are found, their order, whether they are shown. The 19 engines keep the table's values bit for bit, so no watched flight moves. Approximate: a pose
+is composed in the part's axes and then placed on the part, where Unity composes the whole chain in float32 (last bits). Not followed: an animation that moves a thrust transform.
+
+**A missing transform.** With the game's own models it means what it means in KSP: no thrust, no RCS, an intake that reads "Closed". On the repository's mirror the `.mu`
+files are empty; a part has transforms there only when it is one of the 19 engines, has a reduced model (`core/data/wheel_models`, `core/data/aero_models`; the two intakes of
+the Aeris 3A are among them) or gets a synthetic model from a test. Every other engine, RCS block and intake does nothing on the mirror, and the log says so once for each part
+type ("cannot be read"). WP-FIX-21 builds on this and adds the transforms of all 48 engines for hosts without models. A test on the mirror proves the mechanism, not each part; the parts were checked by hand against the game (below).
+
+### The search (`core/tools/wpfix20/unset_hooks.py`, ctest `tools.wpfix20_unset_hooks`, about 5 s)
+
+It reads every `std::function` variable of `core/include`, looks in `core/src` for a place that gives it a value (by the type of the object, not only by the name), leaves out
+those whose readers all fall back on a call of core's own, and compares the rest with a reviewed list, `unset_hooks_allowed.txt`, which has a state and a reason for each.
+A new hook that nothing fills fails the test, and so does a listed one that is filled or gone. `--core <dir>` runs it on another tree.
+
+It also finds lists of messages that core writes and no host reads (static `std::vector`s named `*messages`), and shows with `--table` the gaps below, with `--list` every hook
+and where it is filled. Result: 1252 hooks and 21 lists of messages: 607 are filled, 593 are not and stand in the list, 59 are answered by core, 14 are never read. The states of the list: `gap` (a player misses something: size and what), `core` (the fallback is
+the game's answer), `shell` (drawing side), `editor`, `test`, `carrier`, `nobody` (not read in a hosted game), `branch` (filled by a package open today; may be filled or not, so a
+merge does not break the test). Checked on the trees of WP-FIX-16, -18 and -19: no line of the list goes stale there.
+WP-28c's check for part modules that are never called is its own; this one shares nothing with it but the idea.
+
+What the script cannot see: a hook that is filled with the wrong answer, one filled only in one scene, a function that fills hooks but is never called (without the calls of this package's own functions the script still passes; the hosted tests below fail).
+
+### Filled here
+
+Small ones, each a call to code core already has (`core/src/host/scene_hooks.*`, `mission_host.cpp`, `game_host.cpp`):
+
+| what a player gets back | C# |
+|---|---|
+| what a laboratory sends counts (it was lost, and the laboratory never sent again); an orbital survey can complete | ModuleDataTransmitter.cs:435, ModuleOrbitalSurveyor.cs:41 |
+| antennas without a deploy animation (Communotron 16-S and others) can send at all: see below | ModuleDataTransmitter.cs |
+| control points of a cockpit or probe core ("Control: Reversed") turn the navball and SAS, not only their label; "Control from Here" on a docking port uses the port's transform; both are kept by a save | ModuleCommand.cs:295, Part.cs:1567 |
+| "Set as Target" / "Unset Target" on a docking port; controls go neutral when ships dock | ModuleDockingNode.cs:1252, :1450 |
+| messages of the parts on the screen: antenna status and progress, burned chutes, broken panels, locked ports, why SAS went off, servos, a maneuver node that cannot be kept, survey and orbit contracts, a kerbal's new level | ModuleDataTransmitter.cs:187, ModuleParachute.cs, ModuleDeployablePart.cs:355, VesselAutopilot.cs, PatchedConicSolver.cs:195 |
+| "science from <body>" milestones and their rewards; an anomaly found gives a technology; a vessel with seats is no satellite; contracts are not renewed one by one in fast time warp | CelestialBodyScience.cs:32, PointOfInterest.cs:117, ScenarioAchievements.cs:223, ContractSystem.cs:579 |
+| crossfeed switch and cargo parts only once researched; levelling up a crew costs its funds and, with the network running, needs a signal; the surface sample line of a facility | ModuleToggleCrossfeed.cs:200, PartLoader.cs:2139, ModuleExperienceManagement.cs:28-48, KSCFacilityLevelText.cs:189 |
+| experiments a kerbal does with something from the inventory; names of biomes a landed vessel is shown with | ModuleScienceExperiment.cs:397, Vessel.cs:1219 |
+| Making History mission nodes that blow up a part or vessel, take or drain a resource, or stage | ActionPartExplode.cs:70, ActionVesselExplode.cs:39, ActionPartResourceAmount.cs:39, ActionPartResourceDrain.cs:225, ActionVesselStage.cs:21 |
+
+**Null arrays.** An antenna without `DeployFxModules` in its cfg has `DeployFxModuleIndices == null` in the prefab, and the port's coroutine threw on it: such an antenna sent
+nothing in the hosted game. In KSP `Instantiate` serializes the prefab, and Unity writes a null `public int[]` as an empty array, so no copy ever holds null
+(`ModuleDataTransmitter::CopySerializedFrom`). Worth a thought in every other `CopySerializedFrom` with an optional list.
+
+**The first science from the home world pays 3200 funds and 1 reputation** (milestone, CelestialBodyScience.cs:42-55, ProgressUtilities.cs:441, :473, :527) now that these milestones
+work. The independent references `tools/wp46b/career_flight_reference.py` and `tools/wp46c/career_dialogs_reference.py` have it from the C#'s formula. The contract "Gather scientific data from Kerbin", among the first a career offers, waits
+for the same milestone and could never be completed; `capi.career_shell` accepts it and checks the exact sum (3200 + 4160 + 6400 funds, the contract's share twice, ExplorationContract.cs:340).
+
+### Not filled: what a player still misses
+
+Printed by `unset_hooks.py --table`. S: hours, M: a day or so, L: a package of its own. "MessageSystem" is KSP's message list app. Not a hook, but found with them: the flight log
+(F3, `FlightLogger.cs`) is not hosted at all; parachutes and deployables write their lines into lists nobody reads (S).
+
+| Size | What a player misses | Hooks |
+|---|---|---|
+| L | biome maps are not read (no pixel data in the repository, no reader in core): "reach biome" contracts are never met | `ContractsEnvironment::biomeNameAt` |
+| L | biome maps are not read | `ResourceProcessingEnvironment::biomeAt`; `ResourceEnvironment::getBiomeAtt` |
+| L | Breaking Ground surface features | `PartContactEnvironment::rocCollision` |
+| L | biome maps are not read: an experiment has no biome | `ScienceEnvironment::biomeAtt` |
+| L | Breaking Ground surface features are not placed | `RocEnvironment::{prefabState, localBodies, bodyRocControl, pqsOf, raycastHitsRoc, rocMissionSeed}`; `PQSROCControl::quadInfo` |
+| L | Breaking Ground surface features and assets | `SerenityMiscEnvironment::{partCollision, loadAsset}` |
+| M | contracts that place a prepared vessel or station (PreBuiltContract) do not spawn it | `ContractsEnvironment::spawnPreBuiltShip` |
+| M | "highest peak" of a body is 0: the walk over the PQS mods is not written; the altitude band of some science contracts is lower | `highestPeakProvider` |
+| M | rescue and recovery contracts: accepting one spawns no stranded kerbal or vessel, so it cannot be met | `TemplateEnvironment::{expungeKerbal, spawnRecoveryVessels, destroyUnownedVesselsWithPart}` |
+| M | contract waypoints are not shown on the map and cannot be navigated to | `WaypointManagerSeam::{addWaypoint, removeWaypoint, findWaypoint}` |
+| M | clicking a hatch does nothing (crew transfer and EVA by hatch); the part window's crew list and the keys do the same | `CrewHatchEnvironment::{raycast, flightDriverPause, pointerOverUI, cursorLocked, mouseLeftClick, showTooltip, spawnDialog, terminateDialog, messages}` |
+| M | Breaking Ground: placing and taking ground science parts by a kerbal | `KerbalEVA::groundSciencePartAt` |
+| M | contracts that place a prepared vessel or station do not spawn it (see ContractsEnvironment::spawnPreBuiltShip) | `PreBuiltSpawnEnvironment::{putShipToGround, checkLaunchClamps, surfaceHeight, toggleVesselComponents, setVesselOrbit, resetKSCMarkers, loadedScene}` |
+| M | a comet that breaks up in the atmosphere leaves no fragments | `CometManager::{explodeWithDebris, cometFragmentDynamicPressureModifier}` |
+| M | contract waypoints and contract orbits are not shown on the map (waypoint manager, orbit renderers) | `FinePrintEnvironment::{waypointManagerPresent, lateralDistanceToVessel, setupOrbitRenderer, cleanupOrbitRenderer, orbitRendererDriverOrbit}` |
+| M | no navigation waypoint on the navball (with the waypoint manager) | `FinePrintEnvironment::NavWaypointSeam::{isActive, isUsing, isBlinking, setBlinking, deactivate, setup}` |
+| M | EVA construction: a part taken from an inventory cannot be placed or attached in the world (cursor ray casts, node icons, the new vessel's ids) | `EVAConstructionEnvironment::{onEffect, groundRaycast, cameraPlanePoint, surfaceRaycastAll, nodeIconUnderCursor, getBoundsPoints, cargoColliderPart, cargoColliderCount, addVessel, setPhysicsHoldExpiryOverride, uniqueFlightID, currentOrbit}` |
+| M | with EVA construction | `EVAConstructionModeController::Hooks::{flightDriverPause, actionGroupsOpen, repairSkillAtLeastZero, ui}`; `EVAConstructionModeEditor::colliderTriggers`; `EVAConstructionToolsUI::{gizmoToolsLocked, anyTextFieldHasFocus}`; `ModuleCargoPart::{setConstructionHighlight, isExpansionInstalled}` |
+| M | with EVA construction and dropping a held part (highlight, colliders, welding sparks, physics release) | `InventoryEnvironment::{highlightPart, destroyPartObject, placementPartCreated, partMouseOver, checkPartPersistentId, bodyPosition, persistentLoadedParts, constructionOriginalRotation, playWeldSparks, stopWeldSparks, releasePartRigidbody, activeVesselPosition}` |
+| M | Making History: mission nodes that create a vessel, and the mission editor | `ActionCreateEnvironment::{uniqueFlightID, launchSiteWorldPosition, spawnCraftVessel, createPlaceholderCraft, craftIsIncompatible, loadedSceneIsMissionBuilder, validateCraft, updateLauncherButtonPlayAnim}` |
+| M | Making History: launch sites a mission creates | `LaunchSiteSituation::SceneHooks::{mobileLaunchSitePrefabExists, launchSiteExists, launchSiteCityBody, removeLaunchSite, postScreenMessage, loadedSceneIsMissionBuilder, createLaunchSiteObject, createEmptyLaunchSite}` |
+| M | Making History: launch sites a mission creates; mission camera modes; the tracking station selection | `MissionSystemEnvironment::{switchScene, loadingMask, generateLaunchSites, cameraMode, setCameraMode, trackingStationSetVessel, collisionBypass}` |
+| M | Making History: mission nodes that repair or break parts, toggle modules or check a module's state only record what they would do | `NodeLibraryEnvironment::{moduleCall, moduleQuery, moduleText, adjusterAttach, removePartModuleAdjuster, partModuleSubclasses, findUnloadedPart, partAddModuleAdjusters, partModuleNames, partModuleAdjusterIds, partRemoveModuleAdjuster, partModuleDisplayName}` |
+| M | a docked port does not turn by its rotation axis, and a second pair of ports of the same vessel makes no second joint (joints: WP-FIX-18) | `DockingEnvironment::{createSameVesselJoint, destroySameVesselJoint, attachJointOf, setTargetRotationLocal, limitAngularXMotion, setAngularXLimits, scaleBreakForces, rotationTransformEuler, setRotationTransformLocalRotation}` |
+| M | the claw never grabs: no joint and no pivot (joints: WP-FIX-18) | `GrappleEnvironment::{createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation}` |
+| M | KerbNet: the window with the map seen from the vessel is not hosted | `KerbNetEnvironment::{hasThisDialogOpen, setFoVBounds, refreshErrorState, openDialog, screenMessages}` |
+| M | the tube and the far end of struts and fuel lines are not moved to where they end (they work) | `LinkedMeshEnvironment::rig` |
+| M | fairing panels vanish instead of flying off; drag of a closed fairing; the payload is not held by it | `ModuleProceduralFairing::Hooks::{makePanelPhysical, releasePayload, assumeClosedDragCube, assumeDeployedDragCube, findPartWithCraftID, payloadJointFor}` |
+| M | what is in a closed cargo or service bay is not shielded from the air: it has drag, lift and heating (colliders: WP-FIX-19) | `ModuleCargoBay::Hooks::{findPartColliders, findNearbyParts, findEnclosedParts, vesselPosition}` |
+| M | with the cargo bays (Making History service modules) | `ModuleServiceModule::Hooks::findZone` |
+| M | procedural drag cubes: drag of fairings, inflated heat shields and robotic parts does not follow their shape | `DragCubeList::Hooks::{realtimeSinceStartup, proceduralDragUpdateInterval, renderProceduralDragCube}` |
+| M | buildings cannot be damaged in the hosted game | `ScienceEnvironment::rndFacilityDamage`; `SpaceCenterBuilding::{findDestructibles, findUpgradeableFacility, facilityRootTags}` |
+| M | robotic parts: automatic struts are not renewed when a servo moves; a servo without a moving transform is not driven (joints: WP-FIX-18) | `ServoEnvironment::{cycleAllAutoStrut, cycleAutoStrut, attachJointData}` |
+| M | Breaking Ground deployed science: ground contact, sun tracking and the seismometer (crash energy) use their defaults | `SerenityEnvironment::{groundContact, physicsAction, partRbVelocityMagnitude, trackingLineOfSight, hasModelTransform, panelAtOrigin}` |
+| M | buildings cannot be damaged or destroyed in the hosted game: no building object, no collapse | `DestructibleBuilding::{timeSinceLevelLoad, playDemolitionFX, playRepairFX, saveGame}` |
+| M | Making History launch sites | `PQSCity2::MobileLaunchPad::{CompleteOrientation, OnScenerySettingChanged}` |
+| M | Making History launch sites (Woomerang, Dessert, island): not set up as facilities | `PSystemSetup::{findPQSCity, findPQSCity2, instantiateBundlePrefab, prefabHasFlattenArea, sceneHook, facilityUpgradeableObject}` |
+| M | Making History: vessels a mission waits for | `EditorDriver::Host::missionVesselsPending`; `VehicleAssemblyBuilding::missionVesselsArePending` |
+| S | progress and contracts: the message list (MessageSystem) is not hosted, so "world first" and strategy messages are dropped; the rewards themselves are paid | `CareerEnvironment::{worldFirstMessage, postMessage}` |
+| S | part upgrades cannot be bought: the research screen has no button for them and nothing sends OnPartUpgradePurchased (no stock part has one) | `CareerEnvironment::upgradeEntryCost` |
+| S | the message list (MessageSystem) is not hosted: contract messages are dropped | `ContractsEnvironment::postMessage` |
+| S | tweaking a placed strut or fuel line in the editor (moving its far end) is not hosted | `EditorEnvironment::{onEditorStartTweak, onEditorEndTweak}` |
+| S | the launch check never warns of an obstructed hatch or command seat (needs the editor's colliders) | `PreFlightEnvironment::{hasAirlock, hatchIsObstructedMore, editorSeatBoundsAreClear}` |
+| S | joystick axes and a 3D mouse do not move a kerbal | `EvaEnvironment::{axis, spaceNavActive}` |
+| S | a kerbal does not turn with the mouse (EVA camera steering by drag) | `EvaEnvironment::{mouseButtonDown, mouseAxis, partActionWindowDragging}` |
+| S | the face of a kerbal that bails out (portrait state) | `FlightEvaEnvironment::kerbalBailedOut` |
+| S | the class of a comet is missing in a contract's text | `FinePrintEnvironment::cometTypeName` |
+| S | the default key names are those of an English keyboard on every keyboard | `KeyboardLayout::provider` |
+| S | no 3D mouse | `SpaceNavigatorWindows::sensorFactory` |
+| S | Making History: the awards of a mission are not given (the definitions are not loaded) | `AwardEnvironment::awardDefinitions` |
+| S | Making History: the launch pad award | `AwardEnvironment::launchPad` |
+| S | Making History: a mission pack in a .zip is not unpacked | `MissionExtrasEnvironment::{zipFilesAtRoot, zipTopLevelDirectories, zipDecompress}` |
+| S | Making History: checks on a grappled asteroid, a boarding kerbal, a flag, a crash into a named object and a crew assignment never pass | `MissionTestsEnvironment::{vesselCrashObjectName, flagSiteVessel, eventReportSender, persistentLoadedPart, persistentUnloadedPart, findUnloadedPartVessel, partIsAsteroidOrComet, grappleNodeState, kerbalEvaCrew}` |
+| S | Making History: the target orbit of a mission is not drawn | `MissionTestsEnvironment::setupOrbitRenderer` |
+| S | Making History: labels of mission nodes in the world and the mission list app | `MissionsEnvironment::{addNodeLabel, removeNodeLabel, refreshMissionRequested, partVessel}` |
+| S | Making History: distances to space center buildings and launch sites; the message app | `NodeLibraryEnvironment::{addMessageSystemMessage, systemMessages, getSpaceCenterFacility, getLaunchSite, launchSiteDisplayName}` |
+| S | Making History: the crew rules of a mission are not checked in the editor | `RestrictionEnvironment::{crewCount, crewTraits, appCurrentVesselSituation, setVesselItemReadyIcon}` |
+| S | the plaque text and the name of a planted flag cannot be entered; it is not fixed to the ground by a joint | `FlagSiteEnvironment::{createJoint, destroyJoint, setJointBreakForce, evaAddFlag, spawnSiteRenameDialog, dismissSiteRenameDialog, spawnPlaqueDialog, terminatePlaqueDialog}` |
+| S | firework launchers fire nothing (shell bodies, colours, sounds) | `FireworkEnvironment::{shellPrefabExists, cannon, activeVesselInAtmosphere, configureSoundFX, krakensbaneFrameSpeed, launchShell, setPickerColor, setTertiaryColorVisible}` |
+| S | a vessel cannot be renamed in flight (the tracking station can) | `CommandEnvironment::renameVessel` |
+| S | Making History: a failure of a probe core or antenna that a mission causes does not count for a vessel that is not loaded | `CommNetModuleEnvironment::{protoProbeAdjusters, protoTransmitterAdjusters}` |
+| S | part upgrades of a transmitter on an unloaded vessel are not applied (with the communication network) | `TransmitterEnvironment::applyUpgrades` |
+| S | drag of a part whose variant has its own drag cube until the vessel is loaded again; variant changes of the root part in the editor | `ModulePartVariants::ApplyVariantHooks::{forceDragCubeUpdate, editorRootPart}` |
+| S | an engine shroud on a docking port | `ModuleJettison::Hooks::jettisonTransformParentIsPartRoot` |
+| S | golf, banana and Dzhanibekov experiments of a kerbal give their result without the animation | `ScienceModuleEnvironment::evaAction` |
+| S | with tweaking a placed strut in the editor | `CompoundPart::Hooks::partTweakerSelected` |
+| S | attach nodes that follow a model transform (nodes given by NODE{transform}) | `Part::{relinkPartInfo, nodeTransformResolver}` |
+| S | Making History: the ore seed of a mission | `ResourceGameSettings::missionSeeds` |
+| S | Breaking Ground: a KAL-1000 controller cannot start a part's own actions | `ControllerEnvironment::partAction` |
+| S | no heat flows along a strut or fuel line | `FlightIntegratorThermal::compoundTarget` |
+| S | the outside temperature shown for a vessel on rails | `VesselEnvironment::fullTemperatureAtPosition` |
+| S | the status light of a wheel or leg; its suspension collider after a reset | `WheelModuleEnvironment::{trace, asStatusLight, findLightModule, suspensionColliderEnable}` |
+| S | the flight log keeps no highest g-force (FlightLogger.cs:193), so there is nothing to pause at a vessel switch | `FlightGlobals::Environment::ignoreGeeForces` |
+
+
+### A second game in the same process read freed names
+
+`capi.save_twin`'s runway leg had two outcomes on this branch: `3e679ae85414adbb` when it ran alone, `b2618df8f480b80c` after the orbit leg. Cause: `ResearchAndDevelopment` keeps
+static tables of pointers to the places of the bodies (`CelestialBody::MiniBiomes`). In KSP the bodies live as long as the program; here they go with the game, so the next game of
+the process read freed memory. The fault is older than this branch, but the hook for a landed vessel's place name is the first thing to read the tables at a touch of the ground.
+The copy of a freed string asked for a nonsense size: "KspHost.Flight.FixedUpdate threw: bad allocation" at frame 574 and once more, the rest of those ticks skipped (the electric
+charge taken one frame later was all one saw). Fixed: the tables are dropped with the bodies (`ForgetMiniBiomes`, called by `~GameHost`). Both ways end on `3e679ae85414adbb` again.
+
+The frame loop catches what a script throws and goes on, as Unity does, and the test printed the first 20 error lines only, which hid it. `capi.save_twin_*` now fails when
+anything in the loop throws. Of the other static tables that point to bodies, vessels or parts (searched by type) none is read after its game: `FlightGlobals::GetBodyByName` checks against the
+living bodies, `ui::BodyTargetable` sets its entry anew at every request, the lists of vessels and parts are emptied.
+
+### The flight autosave
+
+On by default, as in KSP, with KSP's own clean-up of landed debris at the space center (WP-FIX-14, cause 1). The flights whose hash is watched (`capi.flight_slice*`, `capi.kerbalx_orbit`) and
+`tools/perf/frame_bench.c` switch it off themselves (`tests/capi/capi_autosave_off.h`), whatever their length. `capi.save_twin_autosave` runs with the default and guards it.
+
+| flight | autosave off | autosave on (the default) |
+|---|---|---|
+| two-stage test ship, `capi.flight_slice` / `_twin` | `2c4ae66445a41c81` | shorter than the 300 s to the first save |
+| Kerbal X to orbit, `capi.kerbalx_orbit` and the orbit leg of `capi.save_twin_*` | `1bf3edcdaef15470` | `88070a57bd988b81`: the three landed launch clamps go with the first save |
+| Bug-E Buggy on the runway, second leg of `capi.save_twin_*` | `3e679ae85414adbb` | `3e679ae85414adbb` |
+
+The orbit values are those of WP-28c (ablator); this package moves none.
+
+### `ResourceMap` and the missing animation clip
+
+WP-28c, merged here, registers `ResourceScenario` / `ResourceMap` in the host and shows what scanners say (`processing_host.cpp`); the survey's transmission above needs it. The crash on a
+missing clip is WP-FIX-16's and not merged here: not checked. Biome maps stay unread (table above, L).
+
+### Tests
+
+| test | what | red without the change |
+|---|---|---|
+| `capi.jet_flight` | the stock Aeris 3A, flown with keys: lift-off after 10.8 s at 75.7 m/s, 324 m/s at 2475 m after five minutes with 76.7 kN; the intakes' air speed (within 0.02 m/s) and the ratio of their flows as computed from the cfgs; one intake closed: no change; both: 0 kN, "Flame-Out!", kept by a save; opened: runs; at 25 km "Flame-Out!" / "Air combustion failed", at 12 km 22.8 kN | the intake's status is not "Nominal" on the runway |
+| `capi.model_thrust` | an engine outside the table of 19 and an RCS block, with synthetic models: the way flown is a t^2 / 2 from the cfgs' masses and thrusts (5%), only the shown variant's nozzles push, delta-v by the rocket equation (1%) | the staging stack has no delta-v |
+| `capi.scene_hooks` | control points on the navball (0.05 degrees) and over a save; the laboratory's 25.7 science arrive and it offers to send again; 13 progress lines and one "Done!" of the antenna; SAS says why it does not start | the control point is not in the save (the first of its checks; what the laboratory sent was lost before the antenna's fix) |
+| `capi.docking` (extended) | a docking port as the target, unset again | the target stays empty |
+| `capi.career_shell`, `capi.career_earn`, `capi.career_dialogs` (expectations corrected) | the first science milestone and the contract waiting for it | 13760 and 3200 funds missing, the contract still open |
+| `capi.save_twin_*` (extended) | nothing in the frame loop throws; the runway leg ends alike with and without a flight before it | `ForgetMiniBiomes`: 2 exceptions, `b2618df8f480b80c` |
+| unit `WP-28 ModuleOrbitalSurveyor*` (extended) | the survey's data goes out by the vessel's antenna and completes the survey | the event was never sent |
+| `tools.wpfix20_unset_hooks` | above | a hook without a filler and without a line in the list |
+
+By hand, with the game's own models (the untouched install, read only; `core/tools/wpfix20/model_transforms.cpp`, built only with `KSPCORE_BUILD_DEV_TOOLS`): engines 41 modules, all with transforms (60), RCS 6
+of 6 (29), intakes 10 of 10. The table of 19 engines and the models agree: 23 transforms, at most 3.0e-8 m and 0 degrees apart. `capi.jet_flight` passes there too, with the same printed numbers as
+on the mirror (the two intakes and the colliders of the mirror's jet are the reduced models of the same files).
+
+On the mirror the jet needs its reduced colliders: the drag cubes' boxes, the stand-in for a part without a model, reach below an aircraft's wheels, and it stood on its tail. The test writes
+the collider file from `core/data/aero_models`; the host is not changed (colliders: WP-FIX-19).
+
+### Deviations from KSP
+
+- An orbital survey in a game without the `ResourceScenario` gives no science (KSP would throw).
+- `ModuleExperienceManagement`'s question for a signal is asked only while the network runs in the scene (KSP: whenever the difficulty has it on; there it always runs).
+
+### Final gate (Windows, `core/build` deleted first, code of `924ea2ec`: main `c35ee408` and WP-28c `869a9844` merged)
+
+| check | result |
+|---|---|
+| ctest | 146 tests: 143 passed, 0 failed, 3 skipped (`capi.eva_real`, `capi.career_real`, `capi.commnet_real`: they need the local game files) |
+| unit binary, random orders 11 and 27 | 1267 cases, 1777881 assertions, 0 failed, in each |
+| state hashes | as in the table under "The flight autosave"; none moved by this package |
+| `capi.save_twin_plain` / `_saves` / `_autosave` | 0 differences; nothing thrown in the frame loop |
+| `pr_review.py --base origin/main` | 0 failing checks |
+| g++ `-fsyntax-only` (WSL) over the 32 changed `.cpp` | 0 errors |
+
+The runs with the game's own models by hand are from before the merges (`9913a64c`); `part_transforms.*` has not changed since. No tolerance was changed. Expectations changed: the first science milestone in
+the two career references and `capi.career_shell`, and the unit test of a copied transmitter (an empty list instead of none), each from the C#. Not run: anything in Unreal; AddressSanitizer on this branch (WP-FIX-16).

@@ -19,4 +19,4 @@ Branch `wpfix20`, worktree `D:/Projects/wt-wpfix20`, base int14 (`22827ddb`).
   Fixed (`ForgetMiniBiomes`); the twin now fails when anything in the frame loop throws.
 - Without the hooks seven hosted tests fail, with them all pass. `unset_hooks.py` does not notice an install function that is never called.
 - Merged: main (up to `c35ee408`), WP-28c (`869a9844`). `part_transforms.*` and its wiring are left alone from here: WP-FIX-21 builds on them.
-- Left: the final gate, the PR.
+- Final gate green on `924ea2ec` (numbers in `core/STATUS.md`); PR to main.
