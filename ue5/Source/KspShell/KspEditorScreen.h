@@ -45,6 +45,8 @@ private:
 	void RefreshList(bool bForce);
 	void Ask(const FString& Title, const FString& Message, const TArray<TPair<FName, FString>>& Buttons);
 	void CloseDialog() { Shown = FKspEditorDialog(); Pending = NAME_None; }
+	/** What core refused, with its reason. */
+	void Refused(const TCHAR* Title);
 	void OpenBrowser(int32 Facility);
 	void TryLaunch();
 	void ShowCheck();

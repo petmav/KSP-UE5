@@ -66,12 +66,14 @@ FKspEditorScreen::~FKspEditorScreen()
 	}
 	Hall.Destroy();
 	PartIcons.Destroy();
-	// the widgets keep a callback into this object
+	// the widgets keep callbacks into this object, and Slate may keep the widgets for the rest of an event (a text field that loses the keyboard
+	// because it was taken off the screen commits its text)
 	if (Ui)
 	{
-		Ui->IconFor = nullptr;
+		Ui->Disconnect();
 		Ui->SetVisibility(EVisibility::Collapsed);
 	}
+	Window->SetEnabled(false);
 }
 
 bool FKspEditorScreen::IsPointerOverUi() const
@@ -315,6 +317,12 @@ void FKspEditorScreen::Ask(const FString& Title, const FString& Message, const T
 	Shown.Buttons = Buttons;
 }
 
+void FKspEditorScreen::Refused(const TCHAR* Title)
+{
+	Pending = NAME_None;
+	Ask(Title, FKspSim::LastError(), { { "cancel", TEXT("Close") } });
+}
+
 void FKspEditorScreen::OpenBrowser(int32 Facility)
 {
 	BrowserFacility = Facility;
@@ -348,8 +356,7 @@ void FKspEditorScreen::TryLaunch()
 	const int32 Result = FKspEditor::Launch(*Sim.MutableSim());
 	if (Result == 0)
 	{
-		Pending = NAME_None;
-		Ask(TEXT("Launch failed"), FKspSim::LastError(), { { "cancel", TEXT("Close") } });
+		Refused(TEXT("Launch failed"));
 	}
 	else if (Result == 2)
 	{
@@ -520,17 +527,27 @@ void FKspEditorScreen::Act(FName Name, int32 A, int32 B, const FString& Text)
 	}
 	else if (Name == "New")
 	{
-		if (FKspEditor::NewShip(*Core, false) == 2)
+		const int32 Result = FKspEditor::NewShip(*Core, false);
+		if (Result == 2)
 		{
 			Unsaved("New");
+		}
+		else if (Result != 1)
+		{
+			Refused(TEXT("No new ship"));
 		}
 		bListDirty = true;
 	}
 	else if (Name == "Exit")
 	{
-		if (FKspEditor::Exit(*Core, false) == 2)
+		const int32 Result = FKspEditor::Exit(*Core, false);
+		if (Result == 2)
 		{
 			Unsaved("Exit");
+		}
+		else if (Result != 1)
+		{
+			Refused(TEXT("Could not leave the editor"));
 		}
 	}
 	else if (Name == "Open")
@@ -539,7 +556,12 @@ void FKspEditorScreen::Act(FName Name, int32 A, int32 B, const FString& Text)
 	}
 	else if (Name == "Save")
 	{
-		if (FKspEditor::Save(*Core, false) == 2)
+		const int32 Result = FKspEditor::Save(*Core, false);
+		if (Result != 1 && Result != 2)
+		{
+			Refused(TEXT("Not saved"));
+		}
+		else if (Result == 2)
 		{
 			Pending = "Overwrite";
 			Ask(TEXT("Overwrite?"), FString::Printf(TEXT("A craft named %s exists already."), *Data.View.ShipName),
@@ -585,11 +607,18 @@ void FKspEditorScreen::Act(FName Name, int32 A, int32 B, const FString& Text)
 			{
 				Pending = NAME_None;
 			}
+			if (Which == "proceed" && Result != 1 && Result != 2)
+			{
+				Refused(TEXT("Launch failed"));
+			}
 		}
 		else if (Which == "overwrite")
 		{
 			CloseDialog();
-			FKspEditor::Save(*Core, true);
+			if (FKspEditor::Save(*Core, true) != 1)
+			{
+				Refused(TEXT("Not saved"));
+			}
 		}
 		else if (Which == "discard" || Which == "savefirst")
 		{
@@ -607,12 +636,18 @@ void FKspEditorScreen::Act(FName Name, int32 A, int32 B, const FString& Text)
 			CloseDialog();
 			if (What == "New")
 			{
-				FKspEditor::NewShip(*Core, true);
+				if (FKspEditor::NewShip(*Core, true) != 1)
+				{
+					Refused(TEXT("No new ship"));
+				}
 				bListDirty = true;
 			}
 			else if (What == "Exit")
 			{
-				FKspEditor::Exit(*Core, true);
+				if (FKspEditor::Exit(*Core, true) != 1)
+				{
+					Refused(TEXT("Could not leave the editor"));
+				}
 			}
 			else if (What == "Load")
 			{

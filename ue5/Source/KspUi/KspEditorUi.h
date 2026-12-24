@@ -74,6 +74,8 @@ public:
 	void Update(const FKspEditorUiData& Data, const FKspEditorUiState& State, const FKspEditorDialog& Dialog);
 	/** The icon of a model id, or null: the tile then shows the part's title. */
 	TFunction<const FSlateBrush*(uint32)> IconFor;
+	/** No more calls of the action and of IconFor: their owner goes. */
+	void Disconnect() { Action = nullptr; IconFor = nullptr; }
 	/** Where the part window goes (above the panels). */
 	TSharedPtr<class SOverlay> WindowLayer;
 

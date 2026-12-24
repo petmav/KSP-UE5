@@ -421,6 +421,12 @@ void SKspEditorUi::Update(const FKspEditorUiData& Data, const FKspEditorUiState&
 		ShownDescription = V.Description;
 		DescriptionText->SetText(FText::FromString(ShownDescription));
 	}
+	if (ShownSearch != State.Search)
+	{
+		// a click on a category ends the search: the field shows it too
+		ShownSearch = State.Search;
+		SearchBox->SetText(FText::FromString(ShownSearch));
+	}
 	DescriptionBox->SetVisibility(State.bDescription ? EVisibility::Visible : EVisibility::Collapsed);
 	MassText->SetText(FText::FromString(Mass(V.Mass) + (V.MassLimit < 1.0e300 ? TEXT(" / ") + Mass(V.MassLimit) : FString())));
 	CostText->SetText(FText::FromString(TEXT("Cost ") + Money(V.Cost) + (V.Funds >= 0.0 ? TEXT(" / ") + Money(V.Funds) : FString())));
@@ -499,9 +505,9 @@ void SKspEditorUi::Update(const FKspEditorUiData& Data, const FKspEditorUiState&
 	if (Changed("report", Key))
 	{
 		RebuildReport(Data);
+		StaticCastSharedPtr<SButton>(Controls["tab_2"])->SetContent(SNew(STextBlock).Font(Assets->Font(11))
+			.Text(FText::FromString(Data.Concerns.IsEmpty() ? FString(TEXT("Engineer")) : FString::Printf(TEXT("Engineer %d"), Data.Concerns.Num()))));
 	}
-	StaticCastSharedPtr<SButton>(Controls["tab_2"])->SetContent(SNew(STextBlock).Font(Assets->Font(11))
-		.Text(FText::FromString(Data.Concerns.IsEmpty() ? FString(TEXT("Engineer")) : FString::Printf(TEXT("Engineer %d"), Data.Concerns.Num()))));
 	Key = FString::Printf(TEXT("%d %d %d %d %d %d %d %d %d %d %d"), V.Mode, V.SymmetryCount, V.SymmetryMethod, V.SymmetrySpace, int32(V.bAngleSnap),
 		int32(V.bCanUndo), int32(V.bCanRedo), int32(State.bCom), int32(State.bCot), int32(State.bCol), int32(V.PartCount > 0));
 	if (Changed("tools", Key))
