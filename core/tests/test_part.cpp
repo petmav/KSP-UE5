@@ -35,6 +35,7 @@
 #include "ksp/save/proto_vessel.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/save/ship_construct.hpp"
+#include "ksp/save/upgrade_pipeline.hpp"
 #include "ksp/unity/bounds.hpp"
 #include "ksp/unity/quaternion_native.hpp"
 #include "nlohmann/json.hpp"
@@ -1799,6 +1800,9 @@ CraftParts BuildCraftParts(Game13& g, const ShipConstruct& ship) {
 }  // namespace
 
 TEST_CASE("WP-13 craft trees: every stock-part craft of harness/inputs/Ships becomes a consistent Part tree") {
+    // The part renames the craft files need are registered by the upgrade pipeline, which the game sets up at its main menu
+    // (MainMenu.cs:312); without this the counts below would depend on which test ran first.
+    ksp::KSPUpgradePipeline::Init();
     if (!GameAvailable()) return;
     Game13 g;
     LogCapture log;
