@@ -4,10 +4,11 @@
  * craft stands on a level pad, so its root may not lean (MAX_TILT). A craft still PRELAUNCH is set down anew by a load (Vessel.cs:2403), so
  * it may hop and fall again (legs saved compressed): only where it comes to rest is compared (MAX_SHIFT).
  *
- *   capi_pad_reload <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> [report [launch site]]
+ *   capi_pad_reload <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft> [report|whole [launch site]]
  *
  * With `report` nothing is judged: the run prints its row (also when the save is refused because the craft still moves, or the launch fails),
- * which is how the table of all stock craft in STATUS.md (WP-FIX-13) was made.
+ * which is how the table of all stock craft in STATUS.md (WP-FIX-13) was made. With `whole` (WP-FIX-18) only the parts are judged: none may
+ * break off, explode or die, before the save and after the load; a plane's root does not stand upright and may roll a little on its wheels.
  */
 #include "capi_followups_common.h"
 
@@ -65,6 +66,7 @@ static void print(const char* phase, const run_stats* s, uint32_t parts_at_start
 
 int main(int argc, char** argv) {
     const int report = argc > 6 && strcmp(argv[6], "report") == 0;
+    const int whole = argc > 6 && strcmp(argv[6], "whole") == 0;
     run_stats a, b;
     uint32_t launched;
     int quicksaved;
@@ -96,7 +98,10 @@ int main(int argc, char** argv) {
     b = run();
     print("after", &b, a.parts);
     printf("place of rest after the load: %.3f m from the one before the save\n", dist3(a.end, b.end));
-    if (!report) {
+    if (whole) {
+        CHECK(a.parts == launched && b.parts == launched);
+        CHECK(a.exploded + a.died + a.created + b.exploded + b.died + b.created == 0);
+    } else if (!report) {
         CHECK(quicksaved); /* a craft that stands on the pad may be quicksaved (QuickSaveLoad.cs:189: not while moving) */
         CHECK(a.parts == launched && b.parts == launched);
         CHECK(a.exploded + a.died + a.created + b.exploded + b.died + b.created == 0);
