@@ -570,7 +570,7 @@ TEST_CASE("WP-FIX-24 ModulePartFirework: every definition of FireworkFXDefinitio
     FireworkEnvironment::launchShell = [&](PartModule&, const FireworkShellLaunch& l) { last = l; };
     FireworkEnvironment::setTertiaryColorVisible = [&](PartModule&, bool visible) { tertiary = visible; };
     m->shellPrefabPresent = true;
-    m->OnStart(PartModule::StartState::PreLaunch);
+    m->OnStart(StartState::PreLaunch);
 
     std::vector<const std::map<std::string, std::string>*> trails, bursts;
     for (const auto& d : expected) (value(d, "fwType", "TRAIL") == "BURST" ? bursts : trails).push_back(&d);
@@ -612,5 +612,5 @@ TEST_CASE("WP-FIX-24 ModulePartFirework: every definition of FireworkFXDefinitio
     CHECK(withThree > 0);
 
     // the swatches of the colour pickers: GameSettings' presets when no host set others
-    CHECK(ModulePartFirework::PresetColors().size() == GameSettings::fireworkPresetColors.size());
+    CHECK(m->PresetColors().size() == GameSettings::fireworkPresetColors.size());
 }
