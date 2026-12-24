@@ -11459,6 +11459,10 @@ Sanitizers (clang 18, Ubuntu 24.04 in WSL, `-j3`; "report" = a line in the table
 | the same, with the leak check | lifetime, `_exit_4`, flight_slice, editor, career, eva, inventory | only `capi_eva.c` itself does not free its config node handles (12.7 MB); the core leaks nothing |
 
 
+Normal build (Windows, fresh, main `630088bd` merged, 2026-12-24 16:43 to 17:01): ctest 134 of 136 pass, 2 skipped; `capi.lifetime` 53 s; unit binary 1278 of 1278 cases,
+1,777,946 assertions, in the random orders 11 and 27; `pr_review` 0 failing checks. State hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81,
+`capi.kerbalx_orbit` 1d5bfde53474dab6. gcc's syntax check over the 39 changed `.cpp` files: no message.
+
 ### Proposal, not added: a GitHub job
 
 Weekly and by hand (`schedule` + `workflow_dispatch`), ubuntu-24.04, preset `linux-asan`: one job builds and runs `capi.*` and the
