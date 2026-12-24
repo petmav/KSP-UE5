@@ -1,4 +1,4 @@
-// WP-FIX-20: see part_transforms.hpp. C# paths are relative to decompiled/KSP-Decompiled/Assembly-CSharp/.
+// WP-FIX-20 / WP-FIX-21: see part_transforms.hpp. C# paths are relative to decompiled/KSP-Decompiled/Assembly-CSharp/.
 #include "part_transforms.hpp"
 
 #include "ksp/core/log.hpp"
@@ -6,17 +6,21 @@
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/modules/module_engines.hpp"
 #include "ksp/modules/module_gimbal.hpp"
+#include "ksp/modules/module_part_variants.hpp"
 #include "ksp/modules/module_resource_intake.hpp"
 #include "ksp/parts/available_part.hpp"
 #include "ksp/parts/part_model.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 
 namespace ksp::host {
 
 using physics::ModelTransformChain;
 using physics::ModelTransformNode;
 
-PartTransforms::PartTransforms(const std::string& engineTablePath, PartModelHost& models)
-    : table_(wp17b::EngineThrustTransforms::Load(engineTablePath)), models_(models) {}
+PartTransforms::PartTransforms(const std::string& dataDir, PartModelHost& models)
+    : engines_(wp17b::EngineThrustTransforms::Load(dataDir + "/engine_thrust_transforms.json")),
+      thrusters_(wp17b::EngineThrustTransforms::Load(dataDir + "/rcs_thruster_transforms.json", "thrusterTransformName")),
+      models_(models) {}
 
 PartTransforms::~PartTransforms() {
     if (!installed_) return;
@@ -39,30 +43,91 @@ void PartTransforms::Unreadable(const Part& part, const char* what) {
     if (logged_.insert(name).second) log::Warning("[PartTransforms]: the model of " + name + " cannot be read: its " + what + " has no transforms and does nothing");
 }
 
-std::vector<ModelTransformChain> PartTransforms::Chains(const Part& part, const std::string& name) const {
-    std::vector<ModelTransformChain> out;
-    if (part.partInfo == nullptr) return out;
-    if (const auto it = table_.Parts().find(part.partInfo->name); it != table_.Parts().end()) {
-        // the table has the chains of the thrust transforms: a transform above one is found on them
-        for (const auto& t : it->second.transforms) {
-            ModelTransformChain c;
-            for (size_t i = 0; i < t.chainNames.size(); ++i) {
-                ModelTransformNode n;
-                n.name = t.chainNames[i];
-                n.localPosition = t.chainPositions[i];
-                n.localRotation = t.chainRotations[i];
-                n.localScale = t.chainScales[i];
-                c.push_back(n);
-                if (n.name != name) continue;
-                bool seen = false;
-                for (const ModelTransformChain& o : out) seen = seen || (o.size() == c.size() && physics::ChainIsAncestorOrSelf(o, c));
-                if (!seen) out.push_back(c);
-            }
-        }
-        return out;
+void PartTransforms::Without(const Part& part, const char* what, const std::string& name) {
+    const std::string& type = part.partInfo != nullptr ? part.partInfo->name : part.gameObjectName;
+    if (!Prototype(part)) return Unreadable(part, what);
+    if (logged_.insert(type + "/" + name).second) log::Warning("[PartTransforms]: the model of " + type + " has no transform '" + name + "': its " + what + " runs and pushes nothing");
+}
+
+namespace {
+
+ModelTransformChain ListedChain(const wp17b::EngineThrustTransform& t, size_t count) {
+    ModelTransformChain c;
+    for (size_t i = 0; i < count; ++i) {
+        ModelTransformNode n;
+        n.name = t.chainNames[i];
+        n.localPosition = t.chainPositions[i];
+        n.localRotation = t.chainRotations[i];
+        n.localScale = t.chainScales[i];
+        c.push_back(std::move(n));
     }
+    return c;
+}
+
+// The listed transforms called `name`: the thrust transforms themselves, the gimbals listed on their own, else those above a thrust transform, each once
+std::vector<ModelTransformChain> ListedNamed(const wp17b::EngineThrustPart& p, const std::string& name) {
+    std::vector<ModelTransformChain> out;
+    for (const auto* list : {&p.transforms, &p.gimbals})
+        if (out.empty())
+            for (const auto& t : *list)
+                if (t.name == name) out.push_back(ListedChain(t, t.chainNames.size()));
+    if (!out.empty()) return out;
+    for (const auto& t : p.transforms)
+        for (size_t i = 0; i < t.chainNames.size(); ++i) {
+            if (t.chainNames[i] != name) continue;
+            ModelTransformChain c = ListedChain(t, i + 1);
+            bool seen = false;
+            for (const ModelTransformChain& o : out) seen = seen || (o.size() == c.size() && physics::ChainIsAncestorOrSelf(o, c));
+            if (!seen) out.push_back(std::move(c));
+        }
+    return out;
+}
+
+// PartModelRig::PartSpace over a listed chain: Transform.position / .rotation as the native code composes them, root first
+mu::RigPose ListedPose(const ModelTransformChain& chain) {
+    mu::RigPose w;
+    for (const ModelTransformNode& n : chain) {
+        const Vector3f r = mu::RotateNative(w.rotation, Vector3f(w.scale.x * n.localPosition.x, w.scale.y * n.localPosition.y, w.scale.z * n.localPosition.z));
+        w.position = Vector3f(w.position.x + r.x, w.position.y + r.y, w.position.z + r.z);
+        w.rotation = UnityNative::Multiply(w.rotation, n.localRotation);
+        w.scale = Vector3f(w.scale.x * n.localScale.x, w.scale.y * n.localScale.y, w.scale.z * n.localScale.z);
+    }
+    return w;
+}
+
+// PartVariant.cs:471 UpdateModel, for a part whose model is not here: is a transform with these ancestors switched off by the part's variant?
+bool HiddenByVariant(Part& part, const ModelTransformChain& chain) {
+    ModulePartVariants* m = nullptr;
+    for (size_t i = 0; m == nullptr && i < part.Modules().Count(); ++i) m = dynamic_cast<ModulePartVariants*>(part.Modules().GetModule(i));
+    if (m == nullptr || m->variantListNull) return false;
+    const size_t index = static_cast<size_t>(m->GetCurrentVariantIndex());
+    if (index >= m->variantList.size()) return false;
+    for (const ModelTransformNode& n : chain) {
+        bool active = true;
+        for (const PartGameObjectInfo& g : m->variantList[index]->infoGameObjects)
+            if (g.Name() == n.name) active = g.Status();
+        if (!active) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+std::vector<ModelTransformChain> PartTransforms::ListedChains(const Part& part, const std::string& name) const {
+    if (part.partInfo == nullptr) return {};
+    for (const wp17b::EngineThrustTransforms* table : {&engines_, &thrusters_}) {
+        const auto it = table->Parts().find(part.partInfo->name);
+        if (it == table->Parts().end()) continue;
+        std::vector<ModelTransformChain> out = ListedNamed(it->second, name);
+        if (!out.empty()) return out;
+    }
+    return {};
+}
+
+std::vector<ModelTransformChain> PartTransforms::Chains(const Part& part, const std::string& name) const {
     const std::shared_ptr<const PartModelPrototype> prototype = Prototype(part);
-    if (!prototype) return out;
+    if (!prototype) return ListedChains(part, name);
+    std::vector<ModelTransformChain> out;
     const mu::PartModelRig& rig = prototype->rig;
     for (int node : rig.FindAll(name)) {
         ModelTransformChain c;
@@ -86,41 +151,40 @@ const std::vector<PartTransform>& PartTransforms::Thrust(const Part& part, const
     const Key key(part.partInfo, name);
     if (const auto it = thrust_.find(key); it != thrust_.end()) return it->second;
     std::vector<PartTransform> out;
-    if (const auto it = table_.Parts().find(part.partInfo->name); it != table_.Parts().end()) {
-        for (const auto& t : it->second.transforms) {
-            if (t.name != name) continue;
-            PartTransform l;
-            l.position = t.partSpacePosition;
-            l.rotation = wp17b::EngineThrustTransforms::ChainRotation(t);
-            out.push_back(l);
-        }
-    } else {
-        if (!Prototype(part)) Unreadable(part, "engine");
-        for (const ModelTransformChain& c : Chains(part, name)) {
-            PartTransform l;
-            l.position = physics::ChainPartSpacePosition(c);
-            l.rotation = physics::ChainPartSpaceRotation(c);
-            out.push_back(l);
-        }
+    for (const ModelTransformChain& c : Chains(part, name)) {
+        PartTransform l;
+        l.position = physics::ChainPartSpacePosition(c);
+        l.rotation = physics::ChainPartSpaceRotation(c);
+        out.push_back(l);
     }
+    if (out.empty()) Without(part, "engine", name);
     return thrust_.emplace(key, std::move(out)).first->second;
 }
 
 std::vector<RCSThruster> PartTransforms::Nozzles(Part& part, const std::string& name) {
     std::vector<RCSThruster> out;
+    const auto add = [&out](const Vector3f& position, const Quaternionf& rotation, bool active) {
+        RCSThruster t;
+        t.position = position;
+        t.up = mu::RotateNative(rotation, Vector3f(0.0f, 1.0f, 0.0f));
+        t.forward = mu::RotateNative(rotation, Vector3f(0.0f, 0.0f, 1.0f));
+        t.activeInHierarchy = active;
+        out.push_back(t);
+    };
     const std::shared_ptr<mu::PartModelRig> rig = models_.LiveRig(part);
-    if (!rig || !rig->Valid() || part.model == nullptr) return out;
+    if (!rig || !rig->Valid() || part.model == nullptr) {
+        for (const ModelTransformChain& c : ListedChains(part, name)) {
+            const mu::RigPose pose = ListedPose(c);
+            add(pose.position, pose.rotation, !HiddenByVariant(part, c));
+        }
+        return out;
+    }
     const Key key(part.model->Prototype().get(), name);
     auto it = nodes_.find(key);
     if (it == nodes_.end()) it = nodes_.emplace(key, rig->FindAll(name)).first;
     for (int node : it->second) {
         const mu::RigPose pose = rig->PartSpace(node);
-        RCSThruster t;
-        t.position = pose.position;
-        t.up = mu::RotateNative(pose.rotation, Vector3f(0.0f, 1.0f, 0.0f));
-        t.forward = mu::RotateNative(pose.rotation, Vector3f(0.0f, 0.0f, 1.0f));
-        t.activeInHierarchy = rig->ActiveInHierarchy(node);
-        out.push_back(t);
+        add(pose.position, pose.rotation, rig->ActiveInHierarchy(node));
     }
     return out;
 }
@@ -148,8 +212,8 @@ void PartTransforms::Install() {
     ModuleGimbal::findModelTransforms = physics::GimbalFindModelTransformsHook(chains);  // ModuleGimbal.cs:249
     ModuleGimbal::isThrustTransformInChildren = physics::ThrustBelowGimbalHook(chains);
     ModuleRCS::findModelTransforms = [this](Part& p, const std::string& name) {  // ModuleRCS.cs:493
-        if (!models_.LiveRig(p) || !models_.LiveRig(p)->Valid()) Unreadable(p, "RCS");
         std::vector<RCSThruster> world = Nozzles(p, name);
+        if (world.empty()) Without(p, "RCS", name);
         for (RCSThruster& t : world) {
             t.position = p.partTransform.TransformPoint(t.position);
             t.up = p.partTransform.TransformDirection(t.up);

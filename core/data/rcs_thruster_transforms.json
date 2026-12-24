@@ -1,0 +1,3397 @@
+{
+ "about": "WP-FIX-21: thruster transforms of the stock parts with a ModuleRCS (ModuleRCS.cs:493 FindThrusters). Floats are IEEE binary32 bit patterns (8 hex digits, '*F' arrays are the same values as decimal doubles for reading). Chain = transforms from the part's 'model' child down to the thrust transform as PartLoader.CompileModel builds them. Produced by core/tools/wp17/mu_transforms.py.",
+ "parts": {
+  "RCSBlock": {
+   "cfg": {
+    "file": "rcsBlockRV-105.cfg",
+    "origin": "GameData/Squad/zDeprecated/Parts/Utility/rcsBlockRV-105_v1/rcsBlockRV-105.cfg",
+    "sha256": "907fd31147abf20e8388f33f49d71bb0530d451dbf08c17747291bd8a2ab8810"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "model.mu",
+    "origin": "GameData/Squad/zDeprecated/Parts/Utility/rcsBlockRV-105_v1/model.mu",
+    "sha256": "0adee238e015fb60d55e9e75852e682b7f4d237d12aadc60ecc3ec87f7fc672f"
+   },
+   "muVersion": 4,
+   "rescaleFactor": "3fa00000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bc871200",
+        "00000000",
+        "3d82a100"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "3384c064",
+        "b384c064",
+        "bf3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "bca8d680",
+      "00000000",
+      "3da34940"
+     ],
+     "partSpaceRotation": [
+      "bf3504f4",
+      "3384c064",
+      "b384c064",
+      "bf3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bc871200",
+        "00000000",
+        "bd930980"
+       ],
+       "rotation": [
+        "b304c064",
+        "3f3504f4",
+        "bf3504f4",
+        "b304c064"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "bca8d680",
+      "00000000",
+      "bdb7cbe0"
+     ],
+     "partSpaceRotation": [
+      "b304c064",
+      "3f3504f4",
+      "bf3504f4",
+      "b304c064"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bc871200",
+        "3d917bc0",
+        "b9820000"
+       ],
+       "rotation": [
+        "00000000",
+        "3f800000",
+        "00000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "00000000",
+      "bf800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "partSpacePosition": [
+      "bca8d680",
+      "3db5dab0",
+      "b9a28000"
+     ],
+     "partSpaceRotation": [
+      "00000000",
+      "3f800000",
+      "00000000",
+      "00000000"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bc871200",
+        "bdad6080",
+        "b9820000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "3f800000",
+        "b33bbd2e"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "00000000",
+      "3f800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "partSpacePosition": [
+      "bca8d680",
+      "bdd8b8a0",
+      "b9a28000"
+     ],
+     "partSpaceRotation": [
+      "00000000",
+      "00000000",
+      "3f800000",
+      "b33bbd2e"
+     ]
+    }
+   ],
+   "thrusterTransformName": [
+    "RCSthruster"
+   ]
+  },
+  "RCSBlock.v2": {
+   "cfg": {
+    "file": "rcsBlockRV-105.cfg",
+    "origin": "GameData/Squad/Parts/Utility/rcsBlockRV-105_v2/rcsBlockRV-105.cfg",
+    "sha256": "52662da316524dcb4e874e6a6c9dd4a97432c1637bb963bba84fe74c937bbf4a"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "rcsBlock105.mu",
+    "origin": "GameData/Squad/Parts/Utility/rcsBlockRV-105_v2/rcsBlock105.mu",
+    "sha256": "cbfc772f54523c79af3d291925b996895b5685242314a2e0a799d9363e6e8cf4"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3fa00000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "Angled",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bdb05532",
+        "ba51b6d2",
+        "3d8f9094"
+       ],
+       "rotation": [
+        "3f3504f3",
+        "32000000",
+        "318c0000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "328c01d4",
+      "bf800000",
+      "33800000"
+     ],
+     "partSpaceForwardF": [
+      1.6298976390771713e-08,
+      -1.0,
+      5.960464477539063e-08
+     ],
+     "partSpacePosition": [
+      "bddc6a7e",
+      "ba831264",
+      "3db374b9"
+     ],
+     "partSpaceRotation": [
+      "3f3504f3",
+      "32000000",
+      "318c0000",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "Angled",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bdae0362",
+        "ba6bedcc",
+        "bd86594f"
+       ],
+       "rotation": [
+        "bf3504f3",
+        "b3000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "b33504f4",
+      "3f800000",
+      "33800000"
+     ],
+     "partSpaceForwardF": [
+      -4.214685134229512e-08,
+      1.0,
+      5.960464477539063e-08
+     ],
+     "partSpacePosition": [
+      "bdd9843a",
+      "ba937481",
+      "bda7efa3"
+     ],
+     "partSpaceRotation": [
+      "bf3504f3",
+      "b3000000",
+      "a63bbd2e",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "Angled",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bdb92e5d",
+        "3d851eb8",
+        "00000000"
+       ],
+       "rotation": [
+        "b245fffe",
+        "3f800000",
+        "80000000",
+        "b447fffe"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "b4c7fffe",
+      "333bbd2d",
+      "bf800000"
+     ],
+     "partSpaceForwardF": [
+      -3.7252897300277255e-07,
+      4.371138473402425e-08,
+      -1.0
+     ],
+     "partSpacePosition": [
+      "bde779f4",
+      "3da66666",
+      "31740f88"
+     ],
+     "partSpaceRotation": [
+      "b2460003",
+      "3f800000",
+      "32bbbd2e",
+      "b447fffe"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "Angled",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bdb92e5c",
+        "bd84816c",
+        "00000000"
+       ],
+       "rotation": [
+        "3f800000",
+        "80000000",
+        "80000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "333bbd2e",
+      "bf800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      4.371138828673793e-08,
+      -1.0
+     ],
+     "partSpacePosition": [
+      "bde779f3",
+      "bda5a1c7",
+      "b172ef25"
+     ],
+     "partSpaceRotation": [
+      "3f800000",
+      "00000000",
+      "00000000",
+      "b2bbbd2e"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "Orthogonal",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrusters",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster1",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bd9c299f",
+        "00000000",
+        "3dad6081"
+       ],
+       "rotation": [
+        "3f3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f3"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "bf800000",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "bdc33407",
+      "b19eef05",
+      "3dd8b8a1"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f3"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "Orthogonal",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrusters",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster2",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bd9c299f",
+        "b981fe71",
+        "bd917bc1"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "3f800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "bdc33407",
+      "b9a27d88",
+      "bdb5dab1"
+     ],
+     "partSpaceRotation": [
+      "bf3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "Orthogonal",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrusters",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster3",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bd9c299f",
+        "3d82a101",
+        "00000000"
+       ],
+       "rotation": [
+        "80000000",
+        "3f800000",
+        "80000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "333bbd2e",
+      "bf800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      4.371138828673793e-08,
+      -1.0
+     ],
+     "partSpacePosition": [
+      "bdc33407",
+      "3da34941",
+      "316f7e5a"
+     ],
+     "partSpaceRotation": [
+      "00000000",
+      "3f800000",
+      "32bbbd2e",
+      "00000000"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "Orthogonal",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrusters",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster4",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bd9c299f",
+        "bd930980",
+        "00000000"
+       ],
+       "rotation": [
+        "bf800000",
+        "80000000",
+        "80000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "333bbd2e",
+      "bf800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      4.371138828673793e-08,
+      -1.0
+     ],
+     "partSpacePosition": [
+      "bdc33407",
+      "bdb7cbe0",
+      "b186c9bf"
+     ],
+     "partSpaceRotation": [
+      "bf800000",
+      "00000000",
+      "00000000",
+      "32bbbd2e"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "Orthogonal",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrusters",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster5",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "be0935c0",
+        "b982033f",
+        "390f21ca"
+       ],
+       "rotation": [
+        "bf000000",
+        "3f000000",
+        "3f000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "3f800000",
+      "00000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "partSpacePosition": [
+      "be2b8330",
+      "b9a2840f",
+      "3932ea3b"
+     ],
+     "partSpaceRotation": [
+      "bf000000",
+      "3f000000",
+      "3f000000",
+      "3f000000"
+     ]
+    }
+   ],
+   "thrusterTransformName": [
+    "RCSthruster"
+   ]
+  },
+  "RCSLinearSmall": {
+   "cfg": {
+    "file": "RCSLinearSmall.cfg",
+    "origin": "GameData/Squad/Parts/Utility/rcsSmallLinear/RCSLinearSmall.cfg",
+    "sha256": "80bbf698cccc2dba6d6b2a5a3133c721cecd7ac461055969405af5584d6d29c0"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "RCSLinearSmall.mu",
+    "origin": "GameData/Squad/Parts/Utility/rcsSmallLinear/Assets/RCSLinearSmall.mu",
+    "sha256": "653274eccfc87507ac436062629fc215c34ff0c40fe8bcacc76de7bb7e07ac5b"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSLinearSmall",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "Small Linear",
+       "position": [
+        "bca3d70a",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster",
+       "position": [
+        "80000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "bf3504f4",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSjet",
+       "position": [
+        "00000000",
+        "00000000",
+        "3d6dfa44"
+       ],
+       "rotation": [
+        "3f3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSjet",
+     "partSpaceForward": [
+      "00000000",
+      "bf800002",
+      "b4800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.000000238418579,
+      -2.384185791015625e-07
+     ],
+     "partSpacePosition": [
+      "bd9ff2e6",
+      "00000000",
+      "b1edfa44"
+     ],
+     "partSpaceRotation": [
+      "3f000001",
+      "bf000001",
+      "3f000001",
+      "3f000001"
+     ]
+    }
+   ],
+   "thrusterTransformName": [
+    "RCSjet"
+   ]
+  },
+  "RCSblock.01.small": {
+   "cfg": {
+    "file": "RCSblock_01_small.cfg",
+    "origin": "GameData/Squad/Parts/Utility/rcsBlockRV-105_v2/RCSblock_01_small.cfg",
+    "sha256": "4953dc935c75f9a1593a5a14509020193c650436fcd3c97fcb9f0c851884971e"
+   },
+   "modelNodes": 0,
+   "mu": {
+    "file": "rcsBlock105.mu",
+    "origin": "GameData/Squad/Parts/Utility/rcsBlockRV-105_v2/rcsBlock105.mu",
+    "sha256": "cbfc772f54523c79af3d291925b996895b5685242314a2e0a799d9363e6e8cf4"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f200000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f200000",
+        "3f200000",
+        "3f200000"
+       ]
+      },
+      {
+       "name": "Angled",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bdb05532",
+        "ba51b6d2",
+        "3d8f9094"
+       ],
+       "rotation": [
+        "3f3504f3",
+        "32000000",
+        "318c0000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "328c01d4",
+      "bf800000",
+      "33800000"
+     ],
+     "partSpaceForwardF": [
+      1.6298976390771713e-08,
+      -1.0,
+      5.960464477539063e-08
+     ],
+     "partSpacePosition": [
+      "bd5c6a7e",
+      "ba031264",
+      "3d3374b9"
+     ],
+     "partSpaceRotation": [
+      "3f3504f3",
+      "32000000",
+      "318c0000",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f200000",
+        "3f200000",
+        "3f200000"
+       ]
+      },
+      {
+       "name": "Angled",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bdae0362",
+        "ba6bedcc",
+        "bd86594f"
+       ],
+       "rotation": [
+        "bf3504f3",
+        "b3000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "b33504f4",
+      "3f800000",
+      "33800000"
+     ],
+     "partSpaceForwardF": [
+      -4.214685134229512e-08,
+      1.0,
+      5.960464477539063e-08
+     ],
+     "partSpacePosition": [
+      "bd59843a",
+      "ba137481",
+      "bd27efa3"
+     ],
+     "partSpaceRotation": [
+      "bf3504f3",
+      "b3000000",
+      "a63bbd2e",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f200000",
+        "3f200000",
+        "3f200000"
+       ]
+      },
+      {
+       "name": "Angled",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bdb92e5d",
+        "3d851eb8",
+        "00000000"
+       ],
+       "rotation": [
+        "b245fffe",
+        "3f800000",
+        "80000000",
+        "b447fffe"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "b4c7fffe",
+      "333bbd2d",
+      "bf800000"
+     ],
+     "partSpaceForwardF": [
+      -3.7252897300277255e-07,
+      4.371138473402425e-08,
+      -1.0
+     ],
+     "partSpacePosition": [
+      "bd6779f4",
+      "3d266666",
+      "30f40f88"
+     ],
+     "partSpaceRotation": [
+      "b2460003",
+      "3f800000",
+      "32bbbd2e",
+      "b447fffe"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f200000",
+        "3f200000",
+        "3f200000"
+       ]
+      },
+      {
+       "name": "Angled",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bdb92e5c",
+        "bd84816c",
+        "00000000"
+       ],
+       "rotation": [
+        "3f800000",
+        "80000000",
+        "80000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "333bbd2e",
+      "bf800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      4.371138828673793e-08,
+      -1.0
+     ],
+     "partSpacePosition": [
+      "bd6779f3",
+      "bd25a1c7",
+      "b0f2ef25"
+     ],
+     "partSpaceRotation": [
+      "3f800000",
+      "00000000",
+      "00000000",
+      "b2bbbd2e"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f200000",
+        "3f200000",
+        "3f200000"
+       ]
+      },
+      {
+       "name": "Orthogonal",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrusters",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster1",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bd9c299f",
+        "00000000",
+        "3dad6081"
+       ],
+       "rotation": [
+        "3f3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f3"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "bf800000",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "bd433407",
+      "b11eef05",
+      "3d58b8a1"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f3"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f200000",
+        "3f200000",
+        "3f200000"
+       ]
+      },
+      {
+       "name": "Orthogonal",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrusters",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster2",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bd9c299f",
+        "b981fe71",
+        "bd917bc1"
+       ],
+       "rotation": [
+        "bf3504f4",
+        "80000000",
+        "80000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "3f800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "bd433407",
+      "b9227d88",
+      "bd35dab1"
+     ],
+     "partSpaceRotation": [
+      "bf3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f200000",
+        "3f200000",
+        "3f200000"
+       ]
+      },
+      {
+       "name": "Orthogonal",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrusters",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster3",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bd9c299f",
+        "3d82a101",
+        "00000000"
+       ],
+       "rotation": [
+        "80000000",
+        "3f800000",
+        "80000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "333bbd2e",
+      "bf800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      4.371138828673793e-08,
+      -1.0
+     ],
+     "partSpacePosition": [
+      "bd433407",
+      "3d234941",
+      "30ef7e5a"
+     ],
+     "partSpaceRotation": [
+      "00000000",
+      "3f800000",
+      "32bbbd2e",
+      "00000000"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f200000",
+        "3f200000",
+        "3f200000"
+       ]
+      },
+      {
+       "name": "Orthogonal",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrusters",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster4",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bd9c299f",
+        "bd930980",
+        "00000000"
+       ],
+       "rotation": [
+        "bf800000",
+        "80000000",
+        "80000000",
+        "00000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "333bbd2e",
+      "bf800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      4.371138828673793e-08,
+      -1.0
+     ],
+     "partSpacePosition": [
+      "bd433407",
+      "bd37cbe0",
+      "b106c9bf"
+     ],
+     "partSpaceRotation": [
+      "bf800000",
+      "00000000",
+      "00000000",
+      "32bbbd2e"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f200000",
+        "3f200000",
+        "3f200000"
+       ]
+      },
+      {
+       "name": "Orthogonal",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "32bbbd2e",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrusters",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thruster5",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "be0935c0",
+        "b982033f",
+        "390f21ca"
+       ],
+       "rotation": [
+        "bf000000",
+        "3f000000",
+        "3f000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "3f800000",
+      "00000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "partSpacePosition": [
+      "bdab8330",
+      "b922840f",
+      "38b2ea3b"
+     ],
+     "partSpaceRotation": [
+      "bf000000",
+      "3f000000",
+      "3f000000",
+      "3f000000"
+     ]
+    }
+   ],
+   "thrusterTransformName": [
+    "RCSthruster"
+   ]
+  },
+  "linearRcs": {
+   "cfg": {
+    "file": "linearRCS.cfg",
+    "origin": "GameData/Squad/Parts/Utility/linearVernorRCS/linearRCS.cfg",
+    "sha256": "11038ec737482f394cf1fe31558b0a9a60c00b95f9fb4868ba4b7ba517b98947"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "linearRCS.mu",
+    "origin": "GameData/Squad/Parts/Utility/linearVernorRCS/Assets/linearRCS.mu",
+    "sha256": "eb82e52805ce1cc39e958181b73895002cff18123bd3146fc8a38e5264bd5183"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3fa00000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3fa00000",
+        "3fa00000",
+        "3fa00000"
+       ]
+      },
+      {
+       "name": "linearRCS",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "C7PortRcsMk1",
+       "position": [
+        "80000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "80000000",
+        "3d815240",
+        "b230bd93"
+       ],
+       "rotation": [
+        "00000000",
+        "80000000",
+        "80000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "00000000",
+      "3f800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "partSpacePosition": [
+      "00000000",
+      "3da1a6d0",
+      "b25cecf8"
+     ],
+     "partSpaceRotation": [
+      "00000000",
+      "00000000",
+      "00000000",
+      "3f800000"
+     ]
+    }
+   ],
+   "thrusterTransformName": [
+    "RCSthruster"
+   ]
+  },
+  "mk1-3pod": {
+   "cfg": {
+    "file": "mk1-3.cfg",
+    "origin": "GameData/Squad/Parts/Command/Mk1-3Pod/mk1-3.cfg",
+    "sha256": "7bddeae66d0c983f56100c904f8abaeab9f3232fe0c8bc60882f884dfa467da7"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "Mk1-3.mu",
+    "origin": "GameData/Squad/Parts/Command/Mk1-3Pod/Mk1-3.mu",
+    "sha256": "1bcfaf542de21dd12e36a5150915a6fb3478ba905ea99243b97079c588771794"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "3f800000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "M1-3 Pod",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCS",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "3f666666",
+        "be3851ec",
+        "bf400000"
+       ],
+       "rotation": [
+        "bf000000",
+        "3f000000",
+        "bf000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "3f800000",
+      "00000000",
+      "00000000"
+     ],
+     "partSpaceForwardF": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "partSpacePosition": [
+      "3f666666",
+      "be3851ec",
+      "bf400000"
+     ],
+     "partSpaceRotation": [
+      "bf000000",
+      "3f000000",
+      "bf000000",
+      "3f000000"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "M1-3 Pod",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCS",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "bf666666",
+        "be3851ec",
+        "bf400000"
+       ],
+       "rotation": [
+        "bf000000",
+        "bf000000",
+        "3f000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "bf800000",
+      "00000000",
+      "00000000"
+     ],
+     "partSpaceForwardF": [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     "partSpacePosition": [
+      "bf666666",
+      "be3851ec",
+      "bf400000"
+     ],
+     "partSpaceRotation": [
+      "bf000000",
+      "bf000000",
+      "3f000000",
+      "3f000000"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "M1-3 Pod",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCS",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "3f666666",
+        "be3851ec",
+        "3f400000"
+       ],
+       "rotation": [
+        "3f3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "3f666666",
+      "be3851ec",
+      "3f400000"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "M1-3 Pod",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCS",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "bf666666",
+        "be3851ec",
+        "3f400000"
+       ],
+       "rotation": [
+        "3f3504f4",
+        "00000000",
+        "00000000",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "bf800001",
+      "b4000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0000001192092896,
+      -1.1920928955078125e-07
+     ],
+     "partSpacePosition": [
+      "bf666666",
+      "be3851ec",
+      "3f400000"
+     ],
+     "partSpaceRotation": [
+      "3f3504f4",
+      "00000000",
+      "00000000",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "M1-3 Pod",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCS",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "3f400000",
+        "be3851ec",
+        "3f666666"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "bf3504f4",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "80000000",
+      "3f800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -0.0,
+      1.0
+     ],
+     "partSpacePosition": [
+      "3f400000",
+      "be3851ec",
+      "3f666666"
+     ],
+     "partSpaceRotation": [
+      "00000000",
+      "00000000",
+      "bf3504f4",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "M1-3 Pod",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCS",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "3f400000",
+        "be3851ec",
+        "bf666666"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "bf3504f4",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "80000000",
+      "3f800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -0.0,
+      1.0
+     ],
+     "partSpacePosition": [
+      "3f400000",
+      "be3851ec",
+      "bf666666"
+     ],
+     "partSpaceRotation": [
+      "00000000",
+      "00000000",
+      "bf3504f4",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "M1-3 Pod",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCS",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "bf400000",
+        "be3851ec",
+        "3f666666"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "3f3504f4",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "00000000",
+      "3f800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "partSpacePosition": [
+      "bf400000",
+      "be3851ec",
+      "3f666666"
+     ],
+     "partSpaceRotation": [
+      "00000000",
+      "00000000",
+      "3f3504f4",
+      "3f3504f4"
+     ]
+    },
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "M1-3 Pod",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCS",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "thrustTransform",
+       "position": [
+        "bf400000",
+        "be3851ec",
+        "bf666666"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "3f3504f4",
+        "3f3504f4"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "thrustTransform",
+     "partSpaceForward": [
+      "00000000",
+      "00000000",
+      "3f800000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "partSpacePosition": [
+      "bf400000",
+      "be3851ec",
+      "bf666666"
+     ],
+     "partSpaceRotation": [
+      "00000000",
+      "00000000",
+      "3f3504f4",
+      "3f3504f4"
+     ]
+    }
+   ],
+   "thrusterTransformName": [
+    "thrustTransform"
+   ]
+  },
+  "vernierEngine": {
+   "cfg": {
+    "file": "vernorEngine.cfg",
+    "origin": "GameData/Squad/Parts/Utility/linearVernorRCS/vernorEngine.cfg",
+    "sha256": "fec5e36acdcee7cb6526b2cde2c90904bec53e8e7092f042944b8cfd5c1ed854"
+   },
+   "modelNodes": 1,
+   "mu": {
+    "file": "vernorEngine.mu",
+    "origin": "GameData/Squad/Parts/Utility/linearVernorRCS/Assets/vernorEngine.mu",
+    "sha256": "9d3d1908d593e05d4980b63695deea8a354cb0ab8ba0b19feb1c224619c090e1"
+   },
+   "muVersion": 5,
+   "rescaleFactor": "40000000",
+   "thrustTransforms": [
+    {
+     "chain": [
+      {
+       "name": "model",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "40000000",
+        "40000000",
+        "40000000"
+       ]
+      },
+      {
+       "name": "Vernier_Engine",
+       "position": [
+        "00000000",
+        "00000000",
+        "00000000"
+       ],
+       "rotation": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "3f800000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      },
+      {
+       "name": "RCSthruster",
+       "position": [
+        "bd4ec2ce",
+        "bdcdbba7",
+        "b28c95db"
+       ],
+       "rotation": [
+        "3f000000",
+        "bf000000",
+        "3f000000",
+        "3f000000"
+       ],
+       "scale": [
+        "3f800000",
+        "3f800000",
+        "3f800000"
+       ]
+      }
+     ],
+     "name": "RCSthruster",
+     "partSpaceForward": [
+      "00000000",
+      "bf800000",
+      "00000000"
+     ],
+     "partSpaceForwardF": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "partSpacePosition": [
+      "bdcec2ce",
+      "be4dbba7",
+      "b30c95db"
+     ],
+     "partSpaceRotation": [
+      "3f000000",
+      "bf000000",
+      "3f000000",
+      "3f000000"
+     ]
+    }
+   ],
+   "thrusterTransformName": [
+    "RCSthruster"
+   ]
+  }
+ }
+}

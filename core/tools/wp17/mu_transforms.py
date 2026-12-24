@@ -1,9 +1,10 @@
 #!/usr/bin/env python
-"""WP-17b: read the transform hierarchy of the staged engine .mu models and write core/data/engine_thrust_transforms.json.
+"""WP-17b: read the transform hierarchy of the staged engine .mu models and write core/data/engine_thrust_transforms.json;
+WP-FIX-21: with --kind rcs the parts with RCS thrusters and core/data/rcs_thruster_transforms.json.
 
-Run:  python -I core/tools/wp17/mu_transforms.py [--staging DIR] [--out FILE]
+Run:  python -I core/tools/wp17/mu_transforms.py [--kind engines|rcs] [--staging DIR] [--out FILE]
 
-Input  : core/data/mu_staging/<partName>/{*.cfg,*.mu} + MANIFEST.json (staged copy of the original game files; the
+Input  : <staging>/<partName>/{*.cfg,*.mu} + MANIFEST.json (stage_engine_models.py: a copy of the original game files; the
          manifest records the GameData origin path and sha256 of every file).
 Output : core/data/engine_thrust_transforms.json (per part, per thrust transform: the local chain from the part's
          "model" child down to the transform, the part-space rotation and forward vector).
@@ -495,6 +496,11 @@ def chain_of(node):
     return list(reversed(out))
 
 
+def chain_json(chain):
+    return [{"name": n.name, "position": vec_bits(bits_to_f(b) for b in n.pos), "rotation": vec_bits(bits_to_f(b) for b in n.rot),
+             "scale": vec_bits(bits_to_f(b) for b in n.scl)} for n in chain]
+
+
 def local_rot(n):
     return tuple(bits_to_f(b) for b in n.rot)
 
@@ -521,9 +527,13 @@ def main():
     root_dir = os.path.abspath(os.path.join(here, "..", "..", ".."))
     ap = argparse.ArgumentParser()
     ap.add_argument("--staging", default=os.path.join(root_dir, "core", "data", "mu_staging"))
-    ap.add_argument("--out", default=os.path.join(root_dir, "core", "data", "engine_thrust_transforms.json"))
+    ap.add_argument("--kind", choices=["engines", "rcs"], default="engines")
+    ap.add_argument("--out", default=None, help="default: core/data/engine_thrust_transforms.json or rcs_thruster_transforms.json")
     args = ap.parse_args()
 
+    if args.out is None:
+        args.out = os.path.join(root_dir, "core", "data", "engine_thrust_transforms.json" if args.kind == "engines" else "rcs_thruster_transforms.json")
+    key = "thrustVectorTransformName" if args.kind == "engines" else "thrusterTransformName"
     manifest = json.load(open(os.path.join(args.staging, "MANIFEST.json"), encoding="utf-8"))
     parts = {}
     for part_name in sorted(manifest):
@@ -543,26 +553,33 @@ def main():
             raise SystemExit("%s: reader stopped at %d of %d" % (mu_name, mf.r.p, len(data)))
         rescale, models = parse_cfg_model_nodes(open(cfg_path, encoding="utf-8").read())
         model = build_part_chain(root, rescale, models)
-        transforms = []
-        for tname in entry["thrustVectorTransformName"]:
+        transforms, chains = [], []
+        for tname in dict.fromkeys(entry[key]):  # a MultiModeEngine part has two modules with one name (turboJet, RAPIER): once
             found = []
             find_hierarchy(model, tname, found)  # Part.FindModelTransforms (Part.cs:5147)
             for node in found:
                 ch = chain_of(node)
+                chains.append(ch)
                 q = part_space_rotation(ch)
                 fwd = qrot_forward(q)
                 transforms.append({
                     "name": node.name,
-                    "chain": [{"name": n.name, "position": vec_bits(bits_to_f(b) for b in n.pos),
-                               "rotation": vec_bits(bits_to_f(b) for b in n.rot),
-                               "scale": vec_bits(bits_to_f(b) for b in n.scl)                               } for n in ch],
+                    "chain": chain_json(ch),
                     "partSpacePosition": vec_bits(part_space_position(ch)),
                     "partSpaceRotation": vec_bits(q),
                     "partSpaceForward": vec_bits(fwd),
                     "partSpaceForwardF": [float(x) for x in fwd],
                 })
+        # ModuleGimbal.cs:249: the gimbal transforms are looked up by their name too. Most are on the chains above; a part of which the model
+        # has more (Size2LFB: three, for two nozzles) lists all of them
+        gimbals = []
+        for tname in dict.fromkeys(entry.get("gimbalTransformName", [])):
+            found = []
+            find_hierarchy(model, tname, found)
+            if any(not any(n is g for ch in chains for n in ch) for g in found):
+                gimbals += [{"name": g.name, "chain": chain_json(chain_of(g))} for g in found]
         parts[part_name] = {
-            "thrustVectorTransformName": entry["thrustVectorTransformName"],
+            key: entry[key],
             "rescaleFactor": "%08x" % f_to_bits(rescale),
             "modelNodes": len(models),
             "muVersion": mf.version,
@@ -570,8 +587,12 @@ def main():
             "mu": {"file": mu_name, "origin": files[mu_name]["origin"], "sha256": files[mu_name]["sha256"]},
             "thrustTransforms": transforms,
         }
+        if gimbals:
+            parts[part_name]["gimbalTransforms"] = gimbals
+    what = "WP-17b: thrust transforms of the stock engine models." if args.kind == "engines" else \
+        "WP-FIX-21: thruster transforms of the stock parts with a ModuleRCS (ModuleRCS.cs:493 FindThrusters)."
     doc = {
-        "about": "WP-17b: thrust transforms of the stock engine models. Floats are IEEE binary32 bit patterns (8 hex digits, "
+        "about": what + " Floats are IEEE binary32 bit patterns (8 hex digits, "
                  "'*F' arrays are the same values as decimal doubles for reading). Chain = transforms from the part's 'model' child "
                  "down to the thrust transform as PartLoader.CompileModel builds them. Produced by core/tools/wp17/mu_transforms.py.",
         "parts": parts,
