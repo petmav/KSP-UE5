@@ -1,5 +1,6 @@
 // WP-FIX-23: files of the user are replaced as a whole (ksp/dotnet/safe_file.hpp), and a damaged save is refused. tests/safe_save_kill.cpp kills a
 // program in the middle of saving.
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
