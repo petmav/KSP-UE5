@@ -82,7 +82,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 8. **Transfer planner** (M). The numbers of `TransferTypeSimple` and the maneuver tool: departure time, angle and burn for a chosen body.
    Tests: against a Python reference from the C#; a warp to the window followed by the burn produces an encounter in core.
 9. **Asteroid and comet bodies** (M; hosting and contracts outside flight done by WP-38e). The procedural mesh of an object and its convex
-   collider, so that the claw, landing and drills work. Tests: vertices against a Python reference; a claw grabs one and a drill finds ore.
+   collider, so that the claw, landing and drills work. Also open from WP-38e: comet fragments, geysers and dust; the Sentinel telescope scenario's `Start`; `MessageSystem` (read state, saved messages). Tests: vertices against a Python reference; a claw grabs one and a drill finds ore.
 10. **Cameras, rest** (M). The editor and space center camera controllers and the engine / explosion shake. Tests: scripted input sequences
     against a Python reference at 0 ULP, as `WP-UE-03` did for the flight camera.
 

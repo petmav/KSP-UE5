@@ -12253,6 +12253,12 @@ KSP does the same in a sandbox: `ScenarioDiscoverableObjects` is `AddToAllGames`
 - `capi.space_center_vessels`: the save's asteroid had been given the pad vessel's `VESSELMODULES`. `CometVessel.Start` removes itself from
   a vessel without a comet part (CometVessel.cs:126; `Activation.Always`, VesselModule.cs:44), so it now keeps its own real list.
 - A spawned vessel's `pid` came from the operating system's randomness even in a seeded game; it comes from the host's source now.
+- The tracking station's snapshot had never filled `vessel_type` (every vessel read as Debris); it does now.
+- Two tests build their fleet from the pad's quicksave and address vessels by their place in it; they take the spawned objects out first.
+- The tracking station test's asteroid now has `lastObservedTime` = the save's time: with its old one its signal life had run out, and the
+  scenario removed it at the first update, as KSP would (ScenarioDiscoverableObjects.cs:219).
+- The first asteroid of a new sandbox has the name of the one in the real save `testdata/saves/physprofile/persistent.sfs`
+  (`Ast. YRJ-552`): `lastSeed` starts at 0 in both.
 
 ### Deviations from KSP
 

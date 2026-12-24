@@ -79,18 +79,16 @@ void SpaceObjectsHost::Start() {
     GE::onKnowledgeChanged.Add(this, &SpaceObjectsHost::OnKnowledgeChanged);
 }
 
-// CometVessel.cs:126
-// its Start, for every comet or asteroid vessel once (a vessel without a comet part loses the module)
 void SpaceObjectsHost::StartComets() {
+    // Unity calls CometVessel's Start (CometVessel.cs:126) for every comet or asteroid vessel once; one without a comet part loses the module
     for (Vessel* v : std::vector<Vessel*>(FlightGlobals::Vessels)) {
         if (v == nullptr || v->vesselType != VesselType::SpaceObject || v->comet == nullptr) continue;
         if (!v->comet->isCometTypeReady()) v->comet->Start();
     }
 }
 
-// CometVessel.cs:294
-// OnKnowledgeChange
 void SpaceObjectsHost::OnKnowledgeChanged(events::GameEvents::HostedFromToAction<IDiscoverable*, DiscoveryLevels> kChg) {
+    // to CometVessel.OnKnowledgeChange (CometVessel.cs:294), which each comet subscribes in C#
     Vessel* v = dynamic_cast<Vessel*>(kChg.host);
     if (v == nullptr || v->comet == nullptr) return;
     // the generated name needs the crew name tables (CrewGenerator's text assets): without them the comet keeps "UnknownComet"
