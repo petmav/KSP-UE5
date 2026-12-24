@@ -11514,20 +11514,23 @@ Allowed differences are relative 1e-6 to 3e-6 of a step (float32 fields), for th
 they cross zero, and 5 % for the heat of the exhaust (the tank's skin also conducts and radiates).
 No existing tolerance or golden was changed.
 
-**State hashes: one of the two moves.**
+**State hashes: the Kerbal X flight to orbit moves, the others do not.**
 
 | | before | with this package |
 |---|---|---|
 | `capi.flight_slice_twin` | `2c4ae66445a41c81` | `2c4ae66445a41c81` |
-| `capi.kerbalx_orbit`, 15,206 frames | `1d5bfde53474dab6` | **`1bf3edcdaef15470`** |
+| `capi.kerbalx_orbit`, 15,206 frames; the orbit leg of `capi.save_twin_plain` and `_saves` | `1d5bfde53474dab6` | **`1bf3edcdaef15470`** |
+| the same flight with the autosave on (`capi.save_twin_autosave`) | `b3eeaa4928b96a2a` | **`88070a57bd988b81`** |
+| the rover on the runway (second leg of the three) | `3e679ae85414adbb` | `3e679ae85414adbb` |
 
-The test itself passes with both (no gate holds the value). The cause is the ablator of the Kerbal X's heat shield, and nothing else:
+The tests pass with both values (no gate holds one; the save twins compare frame by frame and find 0 differences in 17,606). The cause is the ablator of the Kerbal X's heat shield, and nothing else:
 
 - With only `ModuleAblator` held back the flight ends on `1d5bfde53474dab6` again; without the exhaust, without the alternators, or with
   alternators, generators, converters, experiments, radiators, core heat and conduction multipliers all held back, on `1bf3edcdaef15470`.
 - On the way up the shield's skin passes 500 K (`ablationTempThresh`) at frame 4,277. It burns in 1,724 frames, 0.0688 units = 69 g of 28 parts. The positions
   first differ at frame 4,394; the pilot script cuts its engines by what it reads, so the orbit ends at Ap 89,876 / Pe 77,689 m instead of 90,028 / 77,594 m.
 - Recomputed from `HeatShield2.cfg` and `ModuleAblator.cs:166` (`0.1 * exp(-7500 / skin) * 800 * 0.02` a frame), every burning frame agrees to 2.2e-12 units.
+- The runs with modules held back were made with `capi.kerbalx_orbit` before int14 was merged; both values are the same after it. The autosave leg was not repeated that way.
 - **Not proven against a capture:** none has a heat shield (`harness/captures/README.md`: "there is no heat-shield ablation data"). Whether the new value becomes the recorded
   one is open. The captures hold no ElectricCharge over time either, so nothing of this package is compared with a running KSP.
 
@@ -11566,8 +11569,8 @@ an engine that is off casts none). A second run gave +0.092 ms. Nothing was opti
 
 ### Verification
 
-- Fresh `core/build`: 0 build errors, ctest 131 of 131 (`capi.career_real` skipped: it needs the game folder), unit tests in random order 11 and 27: 1,258 cases,
-  1,777,587 assertions, 0 failed. `pr_review.py` 0 failing checks. `g++ -fsyntax-only` in WSL clean on the changed `.cpp` files.
+- Fresh `core/build` with int14 merged: 0 build errors, ctest 137 of 137 (`capi.career_real` and `capi.eva_real` skipped: they need the game folder), with a Python
+  without numpy as on GitHub's machines; unit tests in random order 11 and 27: 1,266 cases, 1,777,713 assertions, 0 failed. `pr_review.py` 0 failing checks. `g++ -fsyntax-only` in WSL clean on the changed `.cpp` files.
 - `capi.processing` three times with one build: byte-identical dumps.
 - Red before: the same program linked against the library of `463fbf5b` fails in every flight (table above).
 - Not done: nothing was looked at in Unreal, and no real save of a player was flown with these modules.
