@@ -60,7 +60,7 @@ static int saves_by_kind[4], first_save_frame[2] = {-1, -1};
 
 static void on_log(int level, const char* message, void* user) {
     (void)user;
-    if ((level >= KSPCORE_LOG_ERROR || strstr(message, "Exception")) && log_lines < 20) {
+    if ((level >= KSPCORE_LOG_ERROR || strstr(message, "Exception")) && log_lines < (getenv("TWIN_DUMP") ? 100000 : 20)) {
         ++log_lines;
         printf("[log %d] %s\n", level, message);
     }
