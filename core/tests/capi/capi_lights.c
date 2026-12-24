@@ -121,6 +121,24 @@ static void one_frame(const int32_t* key) {
     sample();
 }
 
+/* the frame that reports the key's release (GameSettings.BRAKES.GetKeyUp) */
+static void release(int32_t key) {
+    kspcore_input_frame in;
+    memset(&in, 0, sizeof in);
+    in.struct_size = sizeof in;
+    in.screen_width = 1280;
+    in.screen_height = 720;
+    in.has_focus = 1;
+    real_time += 0.02f;
+    in.real_time_since_startup = real_time;
+    in.keys_up = &key;
+    in.keys_up_count = 1;
+    CHECK(kspcore_input_set_frame(sim, &in) == 1);
+    CHECK(kspcore_frame(sim, 0.02) == 1);
+    collect();
+    sample();
+}
+
 static void send(int kind, int i0, int i1, double d0, const char* text) {
     kspcore_command c;
     memset(&c, 0, sizeof c);
@@ -208,7 +226,7 @@ static void step(char** a) {
     } else if (strcmp(w, "key") == 0) {
         const int32_t code = atoi(a[1]);
         one_frame(&code);
-        one_frame(NULL);
+        release(code);
     } else if (strcmp(w, "field") == 0) {
         const uint32_t id = part_id(a[1], atoi(a[2]));
         const int module = item_of(id, a[3], a[4]);
@@ -238,6 +256,13 @@ static void step(char** a) {
         new_flight = 1;
         sample();
     } else if (strcmp(w, "editor") == 0) {
+        n_seen = 0;
+        if (kspcore_game_current_scene(sim) == KSPCORE_SCENE_FLIGHT) {
+            send(KSPCORE_CMD_EXIT_TO_SPACE_CENTER, 0, 0, 0.0, NULL);
+            frames(2);
+            CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+            frames(20);
+        }
         n_seen = 0;
         CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_FILE, a[1]) == 1);
         frames(1);

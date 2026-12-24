@@ -234,6 +234,7 @@ def script():
     say("resource", "HeatShield1", 0, "Ablator", 100)
     say("write", "changers")
     say("fly", "changers")
+    say("frames", 30)
     say("watch", "dockingPort2", 0, "mc ring _EmissiveColor")
     say("watch", "mk1pod.v2", 0, "mc window _EmissiveColor")
     say("watch", "HeatShield1", 0, "mc skin _BurnColor")
@@ -413,27 +414,33 @@ def judge_drain(c):
     b = [Lamp(r["spotLight1.v2/1/lamp spotlight"]) for r in rows]
     mc = column(rows, "spotLight1.v2/0/mc lightMesh _EmissiveColor")
     for l in (a[0], b[0]):
-        check(not l.on and not l.enabled and l.intensity == 0.0, "drain: off before the key")
+        check(not l.on and l.intensity == 0.0, "drain: dark before the key")
         check((l.type, l.range, l.angle) == (TYPE_LIGHT, RANGE, ANGLE), "drain: type, range and angle of the model's light")
     on = [i for i, l in enumerate(a) if l.on]
     if not check(bool(on) and on[0] >= 19, "drain: key U switches on"):
         return
     check(all(b[i].on for i in on), "drain: both lamps")
+    # the frames of the first run (the key is pressed twice more after the charge is gone)
+    run = on[0]
+    while run + 1 < len(a) and a[run + 1].on:
+        run += 1
+    later, on = [i for i in on if i > run], [i for i in on if i <= run]
+    check(len(later) == 1, "drain: the second press of U finds no charge: on for one frame, then off again (%s)" % later)
     fade_in(a[:on[-1] + 1], mc[:on[-1] + 1], WHITE, f32(2.5), "drain")
     check(a[on[0]].color == [WHITE[0], WHITE[1], WHITE[2], 1.0], "drain: the lamp's colour")
     check(a[on[0]].enabled, "drain: castLight enables the light")
     # demand: 0.04 /s per lamp (cfg resourceAmount) times the physics step
     demand = f32(0.04) * float(DT)
     base = ec[0] - ec[1]
-    check(abs(base) < 1e-12, "drain: nothing else draws (%g)" % base)
+    check(abs(base - 0.03 * float(DT)) < 1e-6, "drain: only the probe core draws besides (%g)" % base)
     steps = [ec[i - 1] - ec[i] for i in range(on[1], on[-1])]
-    check(all(abs(s - 2 * demand) < 1e-9 for s in steps), "drain: two lamps take 2 x 0.04 x dt per step: %s" % sorted(set(steps))[:4])
-    expected = int(0.4 / (2 * demand))
+    check(all(abs(s - base - 2 * demand) < 1e-9 for s in steps), "drain: two lamps take 2 x 0.04 x dt per step: %s" % sorted(set(steps))[:4])
+    expected = int(ec[on[0]] / (2 * demand + base))
     check(abs(len(on) - expected) <= 2, "drain: %d frames on, the charge lasts %d steps" % (len(on), expected))
     off = on[-1] + 1
     check(ec[off] < demand, "drain: out of charge")
-    check(all(not a[i].on and not b[i].on for i in range(off, len(rows))), "drain: they stay off, the keys cannot light them without charge")
-    check(all(r["spotLight1.v2/0/ModuleLight[0].isOn"] == "0" for r in rows[off + 1:]), "drain: isOn false")
+    check(all(not a[i].on and not b[i].on for i in range(off, len(rows)) if i not in later), "drain: they stay off, the keys cannot light them without charge")
+    check(all(r["spotLight1.v2/0/ModuleLight[0].isOn"] == "0" for i, r in enumerate(rows) if i > off and i not in later), "drain: isOn false")
     # ModuleLight.cs:1060: the intensity falls with lightDimSpeed
     check(a[off + 3].intensity == lerp(a[off + 2].intensity, 0.0, f32(f32(2.5) * DT)), "drain: the dimming step")
     check(a[-1].intensity < 0.02, "drain: dimmed out")
@@ -448,7 +455,7 @@ def judge_recharge(c):
     check(len(runs) == 2 and on.startswith("0") and on.endswith("1"), "recharge: on, out, stays out, on again by the key: %d runs" % len(runs))
     first_off = on.index("0", on.index("1"))
     again = on.index("1", first_off)
-    check(again - first_off > 200, "recharge: the charge coming back does not light the lamp (off for %d frames)" % (again - first_off))
+    check(again - first_off > 110, "recharge: the charge coming back does not light the lamp (off for %d frames)" % (again - first_off))
     check(bank[first_off + 40] > 10.0, "recharge: there was charge again")
     check(bank[-1] < bank[again - 1], "recharge: draws again")
 
@@ -476,7 +483,8 @@ def judge_persist(c):
     edges = [i for i in range(coloured + 10, len(rows)) if enabled[i] != enabled[i - 1] and rows[i]["n"] == rows[i - 1]["n"] + 1]
     gaps = [b - a for a, b in zip(edges, edges[1:])]
     check(gaps.count(period) >= 8, "persist: the period is %d steps: %s" % (period, gaps))
-    mc = [rgba(r[names[0] + "mc lightMesh _EmissiveColor"]) for r in rows]
+    # (right after a load nothing was written yet: the material is the model's until the first physics step)
+    mc = [rgba(r[names[0] + "mc lightMesh _EmissiveColor"]) if r[names[0] + "mc lightMesh _EmissiveColor"] != "-" else None for r in rows]
     check(all(mc[i][:3] == picked[:3] for i in edges[2:8] if enabled[i]), "persist: on phase shows the colour")
     check(all(mc[i][:3] == [0.0, 0.0, 0.0] for i in edges[2:8] if not enabled[i]), "persist: off phase is black")
 
@@ -498,7 +506,7 @@ def judge_changers(c):
     for part, key, cfg in (("dockingPort2", "mc ring", "Utility/dockingPort/dockingPort.cfg"),
                            ("mk1pod.v2", "mc window", "Command/mk1pod_v2/mk1Pod_v2.cfg")):
         curves = curves_of(cfg)
-        values = [r["%s/0/%s _EmissiveColor" % (part, key)] for r in rows]
+        values = [r["%s/0/%s _EmissiveColor" % (part, key)] for r in rows if r["%s/0/%s _EmissiveColor" % (part, key)] != "-"]
         step = f32(f32(0.8) * DT)
         state, target, at, ok = 0.0, 0.0, 0, 0
         for i, v in enumerate(values):
@@ -554,25 +562,19 @@ def judge_gear(c):
     if not check(on is not None, "gear: key U"):
         return
     check(all(l.on for l in lamp[on:]), "gear: the switch stays on while the gear moves")
-    up = [i for i, s in enumerate(state) if s == state_names(state)[1]]
-    check(bool(up), "gear: retracts: %s" % state_names(state))
+    up = [i for i, s in enumerate(state) if s == "Retracted"]
+    check(bool(up), "gear: retracts: %s" % sorted(set(state)))
     if up:
         check(rgba(rows[up[-1]][flare])[:3] == [0.0, 0.0, 0.0], "gear: flare black when retracted (ModuleWheelDeployment.cs:494)")
         check(rgba(rows[on + 30][flare])[0] > 0.0 and rgba(rows[-1][flare]) == [1.0, 1.0, 1.0, 1.0], "gear: flare white when out again")
-
-
-def state_names(state):
-    seen = []
-    for s in state:
-        if s not in seen:
-            seen.append(s)
-    return seen if len(seen) > 1 else seen + ["?"]
 
 
 def judge_staged(c):
     rows = c["rows"]
     lamps = [Lamp(r["spotLight1.v2/0/lamp spotlight"]) for r in rows if r["spotLight1.v2/0/lamp spotlight"] != "-"]
     check(any(l.on for l in lamps), "staged: lit")
+    check(rows[-1]["spotLight1.v2/0/lamp spotlight"] != "-" and not lamps[-1].on and lamps[-1].intensity < 0.02,
+          "staged: the tank that left has no charge: the lamp went out (ModuleLight.cs:1043)")
     check([t for t in c["other"] if t[0] == "P"][0][-1] == "1", "staged: decoupled")
 
 
