@@ -11575,11 +11575,13 @@ the solver's two row orders put it at 28 and 102 g, so this number is an estimat
 **Exact / approximate / changed.** Capacities, the break rule, the statics of joints outside loops: exact, unchanged. Loads of joints in loops: approximate as before, now
 PhysX's scheme instead of its limit. Impacts: still one step for the whole cluster; PhysX spreads a stop over several.
 
-**A crash found on the way (tests only).** The first full check ended random order 27 with a SIGSEGV in WP-12d's KSC case (`test_ksc_facilities.cpp:137`, 17:35, 1,143 cases passed
+**A crash found on the way.** The first full check ended random order 27 with a SIGSEGV in WP-12d's KSC case (`test_ksc_facilities.cpp:137`, 17:35, 1,143 cases passed
 before it); the same order had passed inside ctest minutes before. Cause: WP-54d's PRELAUNCH case calls `UpgradeableFacility.SetLevel`, which starts `waitForLevelSpawn`
 (UpgradeableFacility.cs:85-103) in the process-wide queue, and never advances a frame; the next case that did resumed it on a facility that was gone. The three new cases of this
-branch changed the order so that no other case stood between. Those two cases alone: 20 of 20 runs crashed before, 0 of 20 now. The hygiene listener (`tests/test_hygiene.cpp`)
-clears `CareerEnvironment` after a case that leaves coroutines; three cases do (40, 6 and 1 of them, all WP-54). The game's own code is not involved.
+branch changed the order so that no case in between advanced the queue. Those two cases alone: 20 of 20 runs crashed before, 0 of 20 now. The hygiene listener (`tests/test_hygiene.cpp`)
+clears `CareerEnvironment` after a case that leaves coroutines; three cases do (40, 6 and 1 of them, all WP-54). The game itself has the same fault:
+its hosts own `UpgradeableFacility` objects (`career_host.cpp`, `mission_host.cpp`), Unity ends the coroutines of a destroyed object, this queue does not. WP-FIX-16 fixes that
+(`UnityLink` in the facility's routines, branch `wpfix16`, 5e14bb45) and empties more queues after a case (2939f01f); this branch leaves the game's side to it.
 
 **Captures needed** (profiling branch, stock 1.12.5, sandbox, no input; every FixedUpdate for the first 10 s after the launch, `Time.fixedTime` with each row)
 
@@ -11594,4 +11596,19 @@ clears `CareerEnvironment` after a case that leaves coroutines; three cases do (
 `capi.plane_reload_a300_pad` 22 of 56, all three fail; 3 of the 18 cases `*WP-20c*,*WP-FIX-18*` fail (29 assertions). With only the refresh of the masses switched off: the drained
 rocket's largest load is 0.0062 of the limit instead of 0.0120, its case fails (2 assertions).
 
-**Not checked.** Unreal (not run: Unreal is on hold). Ships of the 38 refused rows. No capture holds a joint force, so nothing here is compared with the game itself.
+**Not checked.** Unreal (not run with this branch). Ships of the 38 refused rows. No capture holds a joint force, so nothing here is compared with the game itself.
+
+**Final gate** (Windows, `core/build` deleted first, code of `b490ff2c` with `origin/main` c35ee408 merged, 2026-12-24 19:06)
+
+| check | result |
+|---|---|
+| ctest | 138 of 141 passed, 0 failed, 3 skipped (`capi.eva_real`, `capi.career_real`, `capi.commnet_real`: they need the local game files) |
+| unit binary, random orders 11 and 27 | 1,270 cases, 1,777,992 assertions, 0 failed, in each |
+| `capi.flight_slice`, `flight_slice_twin` | `2c4ae66445a41c81`, not moved |
+| `capi.kerbalx_orbit` | `1d5bfde53474dab6`, not moved |
+| sweep over all stock craft | as in the table above, twice |
+| `pr_review.py --base origin/main` | 0 failing checks |
+| g++ `-Wall -fsyntax-only` (WSL) over the 8 changed `.cpp` | 0 errors, 0 warnings |
+
+No golden, tolerance, expected hash or data file was changed; the only new data file is `tools/wpfix18/sweep_results.tsv`, which no test reads. `tools/wpfix18/loads_statics.py` needs numpy;
+no test runs or imports it.

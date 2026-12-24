@@ -1,4 +1,4 @@
-# WP-FIX-18, 2026-12-24, core/tools/wpfix18/sweep.py on commit 496129bf (origin/main 630088bd merged): parts after spawn / after 10 s / after the quickload / after 10 s more
+# WP-FIX-18, 2026-12-24, core/tools/wpfix18/sweep.py on commit 496129bf (origin/main 630088bd merged) and again on b490ff2c (c35ee408 merged), the same table: parts after spawn / after 10 s / after the quickload / after 10 s more
 # mirror = core/testdata/GameData-mirror; real = the unmodded KSP 1.12.5 install, read only; *_before = tools/wpfix15/sweep_results.tsv. refused = the craft uses parts that install lacks.
 craft	hangar	site	parts_in_file	mirror_before	mirror	real_before	real
 Aeris 3A	SPH	Runway	18	18/18/18/18	18/18/18/18	18/18/18/18	18/18/18/18

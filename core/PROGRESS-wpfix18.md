@@ -1,6 +1,6 @@
 # WP-FIX-18: stock ships that break apart on the runway or the pad (branch `wpfix18`, from int13 `463fbf5b`)
 
-State 2026-12-24: cause of five of the six cases found and fixed, sweep done, STATUS section written; the final gate and the PR are the open steps.
+State 2026-12-24: cause of five of the six cases found and fixed, sweep done, STATUS section written; final gate green on b490ff2c (numbers in STATUS), PR to main.
 
 ## Found
 
