@@ -364,13 +364,23 @@ namespace KspEditorTest
 			Draw(Screen);
 			const double From = FPlatformTime::Seconds();
 			int32 Frames = 0;
-			while (Editor().Icons().Pending() > 0 && Frames < 1800)
+			// by time, not frames: the icons wait for shaders, whose jobs take as long as they take
+			int32 CompileFrames = 0, MostJobs = 0;
+			while (Editor().Icons().Pending() > 0 && FPlatformTime::Seconds() - From < 30.0)
 			{
+				if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+				{
+					++CompileFrames;
+					MostJobs = FMath::Max(MostJobs, GShaderCompilingManager->GetNumRemainingJobs());
+					// what the engine's loop does every frame; the test's world tick does not, so finished jobs would never be taken up
+					GShaderCompilingManager->ProcessAsyncResults(false, false);
+					FPlatformProcess::Sleep(0.01f);
+				}
 				Tick();
 				++Frames;
 			}
-			T.AddInfo(FString::Printf(TEXT("%s: part icons ready after %d frames, %.2f s; %d rendered"), Name, Frames, FPlatformTime::Seconds() - From,
-				Editor().Icons().RenderedCount()));
+			T.AddInfo(FString::Printf(TEXT("%s: part icons ready after %d frames, %.2f s (%d frames waiting for shaders, up to %d jobs); %d rendered, %d waiting"),
+				Name, Frames, FPlatformTime::Seconds() - From, CompileFrames, MostJobs, Editor().Icons().RenderedCount(), Editor().Icons().Pending()));
 			Draw(Screen);
 			Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
 			for (FColor& Pixel : Pixels)

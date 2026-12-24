@@ -99,15 +99,23 @@ void FKspEditorIcons::Tick(UWorld* World, UKspPartAssets& Assets, int32 Budget)
 	{
 		const uint32 ModelId = Queue[0];
 		Queue.RemoveAt(0);
-		Render(World, Assets, ModelId);
+		if (!Render(World, Assets, ModelId))
+		{
+			Queue.Insert(ModelId, 0);
+			break;
+		}
 	}
 }
 
-void FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 ModelId)
+bool FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 ModelId)
 {
 	FIcon& Icon = Icons.FindChecked(ModelId);
-	Icon.bDone = true;
 	const FKspPartTemplate& Template = Assets.GetTemplate(ModelId);
+	// loading the template may have started a compile: captured now, the icon would show the engine's default material for good
+	if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+	{
+		return false;
+	}
 
 	// a copy of the part far above the hall, shown to this capture alone
 	FActorSpawnParameters Params;
@@ -162,7 +170,8 @@ void FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 Model
 	if (!Bounds.IsValid)
 	{
 		Actor->Destroy();
-		return;
+		Icon.bDone = true;   // the part draws nothing
+		return true;
 	}
 
 	if (!Capture.IsValid())
@@ -206,7 +215,9 @@ void FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 Model
 	Actor->Destroy();
 	if (!bRead || Colours.Num() != Large * Large || Normals.Num() != Large * Large || Depths.Num() != Large * Large)
 	{
-		return;   // the list keeps showing the title
+		// the list keeps showing the title; a few more tries
+		Icon.bDone = ++Icon.FailedReads >= 3;
+		return Icon.bDone;
 	}
 
 	// a light from the camera's upper left over an even fill, in display values as the game's gamma space lighting
@@ -215,6 +226,7 @@ void FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 Model
 	TArray<FColor> Pixels;
 	Pixels.SetNumZeroed(Size * Size);
 	int32 Covered = 0;
+	uint8 BorderAlpha = 0;
 	double Brightness = 0.0;
 	for (int32 Y = 0; Y < Size; ++Y)
 	{
@@ -246,17 +258,20 @@ void FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 Model
 			Brightness += (R + G + B) / 3.0;
 			if (X == 0 || Y == 0 || X == Size - 1 || Y == Size - 1)
 			{
-				Icon.Stats.BorderAlpha = FMath::Max(Icon.Stats.BorderAlpha, Pixel.A);
+				BorderAlpha = FMath::Max(BorderAlpha, Pixel.A);
 			}
 		}
 	}
+	Icon.bDone = true;
+	Icon.Stats = FKspEditorIconStats();
+	Icon.Stats.BorderAlpha = BorderAlpha;
 	Icon.Stats.Coverage = float(Covered) / float(Size * Size);
 	Icon.Stats.MeanBrightness = Covered ? float(Brightness / Covered) : 0.0f;
 
 	Icon.Picture = UTexture2D::CreateTransient(Size, Size, PF_B8G8R8A8);
 	if (!Icon.Picture)
 	{
-		return;
+		return true;
 	}
 	Icon.Picture->SRGB = true;
 	Icon.Picture->NeverStream = true;
@@ -270,4 +285,5 @@ void FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 Model
 	Icon.Brush->ImageSize = FVector2D(Size, Size);
 	Icon.Brush->DrawAs = ESlateBrushDrawType::Image;
 	++Rendered;
+	return true;
 }

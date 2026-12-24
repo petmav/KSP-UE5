@@ -35,7 +35,7 @@ public:
 	void Destroy();
 	/** The icon of a model id; null while it is not rendered yet (it is then queued) or when the part draws nothing. */
 	const FSlateBrush* Icon(uint32 ModelId);
-	/** Renders up to `Budget` queued icons. */
+	/** Renders up to `Budget` queued icons; none while shaders compile (the queue stays). */
 	void Tick(UWorld* World, UKspPartAssets& Assets, int32 Budget);
 
 	int32 RenderedCount() const { return Rendered; }
@@ -48,7 +48,8 @@ public:
 	virtual FString GetReferencerName() const override { return TEXT("FKspEditorIcons"); }
 
 private:
-	void Render(UWorld* World, UKspPartAssets& Assets, uint32 ModelId);
+	/** False: not rendered, to be tried again (its materials' shaders are not there yet, or the read back failed). */
+	bool Render(UWorld* World, UKspPartAssets& Assets, uint32 ModelId);
 
 	struct FIcon
 	{
@@ -56,6 +57,7 @@ private:
 		TSharedPtr<FSlateBrush> Brush;
 		FKspEditorIconStats Stats;
 		bool bDone = false;
+		int32 FailedReads = 0;
 	};
 	TMap<uint32, FIcon> Icons;
 	TArray<uint32> Queue;
