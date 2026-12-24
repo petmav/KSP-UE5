@@ -11,3 +11,12 @@ Branch `wpfix20`, worktree `D:/Projects/wt-wpfix20`, base int14 (`22827ddb`).
 - Found with it, not known before: what a laboratory sends was lost and it never sent again; an orbital survey could not complete; the control points of a cockpit changed
   only their label; "Set as Target" on a docking port did nothing; an anomaly gave no technology. All filled (`core/src/host/scene_hooks.*`).
 - The waits for a build slot were long (4 slots, 8 packages): the first build with all of this is still to come at 09:12.
+
+## 2026-12-24, afternoon (after the PC stop at 10:14)
+- `capi.jet_flight` passes on the mirror (with the reduced models' colliders) and, by hand, with the game's own models: the same printed numbers.
+- Antennas without `DeployFxModules` could send nothing in the hosted game (a null list where Unity's copy has an empty one). Messages of antennas, parachutes, panels, SAS, servos reach the screen.
+- `capi.save_twin`'s two outcomes: not the frame clock, as thought for an hour, but "bad allocation" in `FixedUpdate`: the static tables of place names outlived the bodies of the game before.
+  Fixed (`ForgetMiniBiomes`); the twin now fails when anything in the frame loop throws.
+- Without the hooks seven hosted tests fail, with them all pass. `unset_hooks.py` does not notice an install function that is never called.
+- Merged: main (up to `c35ee408`), WP-28c (`869a9844`). `part_transforms.*` and its wiring are left alone from here: WP-FIX-21 builds on them.
+- Left: the final gate, the PR.
