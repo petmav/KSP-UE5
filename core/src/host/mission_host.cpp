@@ -236,9 +236,10 @@ void MissionHost::Install() {
     M::NodeLibraryEnvironment::spawnMessageDialog = [this](M::NodeLibraryEnvironment::DialogMessage&& d) {
         dialogs_.push_back(Dialog{d.heading, d.message, d.buttonLabel, std::move(d.dialogClosed)});
     };
-    // host choice, the same as GameHost::NewGame's (not KSP's default): CommNet off. The network is not run by this host, and with
-    // CommNet on a probe core has no control level (Vessel.GetControlLevel, Vessel.cs:1384). STATUS.md WP-54e "Not done".
-    SysEnv::hostParameters = [](GameParameters& p) { p.Difficulty.EnableCommNet = false; };
+    // WP-39c, the same as GameHost::NewGame: without ground stations the mission's CommNet setting is off
+    SysEnv::hostParameters = [this](GameParameters& p) {
+        if (!scene_.MissionCommNetAvailable()) p.Difficulty.EnableCommNet = false;
+    };
     // MissionEndDialog.Display
     SysEnv::missionEndDialog = [this](M::Mission&) { ++endSerial_; };
 }
