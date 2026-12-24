@@ -27,6 +27,7 @@
 #include "kspcore/kspcore_c.h"
 #include "kspcore/kspcore_commnet.h"
 #include "kspcore/kspcore_editor.h"
+#include "kspcore/kspcore_inventory.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
 #include "kspcore/kspcore_view.h"
@@ -576,6 +577,10 @@ int main(int argc, char** argv) {
     load_requested(KSPCORE_SCENE_EDITOR);
     frames(2);
     CHECK(editor_runs() == 1);
+    /* WP-FIX-16: the crew steps of the editor start from the manifest that the mission's ship left in ShipConstruction.ShipManifest */
+    CHECK(kspcore_editor_load_craft(sim, argv[5], 0) == 1);
+    frames(2);
+    kspcore_inventory_containers(sim, NULL, 0);
     yard(argv[5]);
     if (argc > 6) {
         CHECK(kspcore_game_exit_to_main_menu(sim) == 1);

@@ -88,6 +88,9 @@ public:
     static inline std::vector<ConfigNode::NodePtr> backups;   // :14
     static inline ConfigNode::NodePtr ShipConfig;             // :16
     static inline VesselCrewManifest* ShipManifest = nullptr; // :18
+    // In C# the static keeps its object alive. Here whoever sets ShipManifest owns the manifest; one that ends or changes it before the next is set (a
+    // MissionSystem, the host's launch) leaves it here (WP-FIX-16). Never destroyed: a manifest left at exit() refers to crew members
+    static inline std::shared_ptr<VesselCrewManifest>& shipManifestOwner = *new std::shared_ptr<VesselCrewManifest>;
     static inline EditorFacility ShipType = EditorFacility::None;  // :20
 
     static void ClearBackups();                                // :28

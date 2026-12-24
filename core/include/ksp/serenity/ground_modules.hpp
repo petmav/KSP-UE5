@@ -18,6 +18,7 @@
 #include "ksp/commnet/comm_network.hpp"
 #include "ksp/commnet/control_source.hpp"
 #include "ksp/core/coroutine.hpp"
+#include "ksp/core/unity_link.hpp"
 #include "ksp/modules/animated_module.hpp"
 #include "ksp/modules/module_cargo_part.hpp"
 #include "ksp/save/proto_vessel.hpp"
@@ -53,6 +54,7 @@ public:
     // MonoBehaviour state
     bool behaviourEnabled = true;  // MonoBehaviour.enabled
     bool destroyed = false;        // Object.Destroy(this)
+    LifeToken lifeToken;           // for UnityLink: deployed science refers to the module of a part that may be unloaded
 
     // protected / private members (:9-:35)
     bool beingRetrieved = false;                                       // :35
@@ -130,7 +132,7 @@ public:
     Cluster* ScienceClusterData();                                                              // :209
 
     // private / protected members
-    Cluster* scienceClusterData = nullptr;  // :45
+    UnityLink<Cluster> scienceClusterData;  // :45
     bool trackingLOS = false;               // :75
     std::string blockingObject;             // :77
     bool sunTrackerRunning = false;         // SunTrackerToOrigin is active
@@ -189,7 +191,7 @@ protected:
     virtual double CommPowerValue() { return antennaPower(); }  // `public virtual double CommPower => antennaPower` (ExpControl overrides)
 
 private:
-    ModuleGroundExpControl* controllerModule_ = nullptr;  // (C++ addition)
+    UnityLink<ModuleGroundExpControl> controllerModule_;  // (C++ addition)
     Part* loadedPart_ = nullptr;                          // (C++ addition)
 };
 
@@ -254,8 +256,8 @@ public:
     const FloatCurve* DistanceCurve() const;                                       // (C++ addition)
 
     float scienceValue = 0.0f;                  // :16
-    DSExperiment* scienceExperiment = nullptr;  // :34
-    DSPart* deployedSciencePart = nullptr;      // :36
+    UnityLink<DSExperiment> scienceExperiment;  // :34
+    UnityLink<DSPart> deployedSciencePart;      // :36
     ScienceExperiment* experiment = nullptr;    // :38
 
     void Start();                               // :74

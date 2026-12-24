@@ -14,6 +14,7 @@
 
 #include "doctest/doctest.h"
 #include "game_root.hpp"
+#include "ksp/career/progress.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/celestial/flight_atmosphere.hpp"
@@ -1764,6 +1765,106 @@ TEST_CASE("WP-FIX-12 a destroyed vessel: references to it become null, onVesselD
     Vessel::DestroyDead();
     CHECK(listener.gone.size() == 2);
     FlightRegistry::Clear();
+}
+
+// KSPAchievements/FirstLaunch.cs:26, Rendezvous.cs:32 and TargetedLanding.cs:31 start their routine on the vessel, so Unity ends it with the vessel.
+// The scheduler here is the career's, so the routine must notice it itself.
+TEST_CASE("WP-FIX-16 a milestone's routine ends when its vessel is destroyed: FirstLaunch, Rendezvous, TargetedLanding") {
+    if (!GameAvailable14()) return;
+    World14 w;
+    CareerEnvironment::Reset();
+    CoroutineScheduler sched;
+    CareerEnvironment::Current().scheduler = &sched;
+    Game game;
+    game.Mode = Game::Modes::SANDBOX;
+    SaveEnvironment::Current().currentGame = &game;
+    struct End {
+        ~End() {
+            CareerEnvironment::Reset();
+            SaveEnvironment::Current().currentGame = nullptr;
+            FlightRegistry::Clear();
+        }
+    } end;
+    auto frame = [&](double dt) {
+        Planetarium::fetch->time += dt;
+        sched.AdvanceFrame(static_cast<float>(dt));
+        sched.RunDelayedFixedFrameRate();
+        sched.RunDelayedDynamicFrameRate();
+    };
+    using Sit = Vessel_Situations;
+    auto change = [](Vessel* v, Sit from, Sit to) {
+        v->situation = to;
+        GE::onVesselSituationChange.Fire(GE::HostedFromToAction<Vessel*, Sit>(v, from, to));
+    };
+
+    // the launch counts one second after liftoff ...
+    for (const bool destroyed : {false, true}) {
+        auto v = Stack14(w, {"mk1pod.v2"});
+        v->rootPart->fields.isControlSource = static_cast<int32_t>(ControlLevel::FULL);
+        v->maxControlLevel = ControlLevel::FULL;
+        v->CheckControllable();
+        REQUIRE(v->IsControllable());
+        KSPAchievements::FirstLaunch node;
+        node.OnDeploy();
+        change(v.get(), Sit::PRELAUNCH, Sit::FLYING);
+        v->verticalSpeed = 5.0;
+        frame(0.5);
+        CHECK(sched.Pending() == 1);
+        CHECK_FALSE(node.IsComplete());
+        if (destroyed) v.reset();  // ... unless the rocket is gone by then
+        frame(0.6);
+        CHECK(node.IsComplete() == !destroyed);
+        CHECK(sched.Pending() == 0);
+        node.OnStow();
+    }
+
+    // Rendezvous: the approaching vessel is tracked against the active one until they are slow, or one of them is gone
+    for (const int gone : {0, 1, 2}) {  // nobody, the reference, the candidate
+        auto active = Stack14(w, {"mk1pod.v2"});
+        auto candidate = Stack14(w, {"mk1pod.v2"});
+        FlightRegistry::Vessels = {active.get(), candidate.get()};
+        FlightRegistry::ActiveVessel = active.get();
+        active->rootPart->fields.missionID = 1;
+        candidate->rootPart->fields.missionID = 2;
+        candidate->situation = Sit::ORBITING;
+        candidate->obt_velocity = active->obt_velocity + Vector3d(500.0, 0.0, 0.0);
+        active->loaded = candidate->loaded = true;
+        KSPAchievements::Rendezvous node(candidate->mainBody());
+        node.OnDeploy();
+        GE::onVesselLoaded.Fire(candidate.get());
+        frame(0.1);
+        CHECK(sched.Pending() == 1);
+        CHECK_FALSE(node.IsComplete());
+        if (gone == 1) {
+            FlightRegistry::ActiveVessel = nullptr;
+            active.reset();
+        } else if (gone == 2) {
+            candidate.reset();
+        } else {
+            candidate->obt_velocity = active->obt_velocity;
+            frame(0.1);
+        }
+        frame(0.1);
+        CHECK(node.IsComplete() == (gone == 0));
+        CHECK(sched.Pending() == 0);
+        node.OnStow();
+        FlightRegistry::Clear();
+    }
+
+    // TargetedLanding looks at the landing place at the end of the frame
+    {
+        auto v = Stack14(w, {"mk1pod.v2"});
+        KSPAchievements::TargetedLanding node("LaunchPad", KSPAchievements::ReturnFrom::Flight);
+        node.OnDeploy();
+        v->landedAt = "LaunchPad";
+        change(v.get(), Sit::FLYING, Sit::LANDED);
+        CHECK(sched.Pending() == 1);
+        v.reset();
+        sched.RunEndOfFrame();
+        CHECK(sched.Pending() == 0);
+        CHECK_FALSE(node.IsComplete());
+        node.OnStow();
+    }
 }
 
 // ======================================================== ModuleTripLogger, VesselTripLog, FlightLogger, FlightCoMTracker, AxisGroupsModule

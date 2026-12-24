@@ -707,7 +707,7 @@ ModuleReplace, NodeUtil, CreateStockUpgradeScripts}`, `KSPUpgradePipeline::Proce
   VesselCrewManifest / DefaultCrewForVessel (editor), CrewGenerator random names (GetNewKerbal / AddApplicant /
   roster Update), ExperienceTrait objects / effects (only the trait configs), PartResourceLibrary definitions,
   GameParameters preset colours (XKCDColors), the popup dialogs (logged).
-  *(Audit 2026-12-24: flight autosave is ported and hosted by WP-46c (off by default), the `.loadmeta` cache by wpfix9, crew names, roster and experience traits by WP-31.)*
+  *(Audit 2026-12-24: flight autosave is ported and hosted by WP-46c (on by default since WP-FIX-20), the `.loadmeta` cache by wpfix9, crew names, roster and experience traits by WP-31.)*
 - `SaveEnvironment` stands in for WP-05 (GameDatabase / ExpansionsLoader / PartLoader), WP-19 (FlightGlobals),
   WP-42 (HighLogic), WP-50 (GameSettings): integrations should point it at the real systems, not duplicate them.
 
@@ -10452,7 +10452,7 @@ New public header `include/kspcore/kspcore_career.h` (additions only, `KSPCORE_A
 1. Experiment result dialog (`ExperimentsResultDialog.cs`, `ExperimentResultDialogPage.cs`): `src/host/science_dialog.{hpp,cpp}`. Pages, data
    size, recovery and transmit value, bars, keep / discard or reset / transmit / lab, the transmit, overwrite and collect questions. The later
    UI only shows `kspcore_science_dialog_get` and sends the commands.
-2. Flight autosave (`FlightAutoSave.cs`), off until `KSPCORE_CMD_FLIGHT_AUTOSAVE` (121) turns it on; see the deviations. The C# has no save on a kerbal's EVA (`FlightEVA.cs`, `KerbalEVA.cs`), so there is none here.
+2. Flight autosave (`FlightAutoSave.cs`), switched by `KSPCORE_CMD_FLIGHT_AUTOSAVE` (121), on by default since WP-FIX-20; see the deviations. The C# has no save on a kerbal's EVA (`FlightEVA.cs`, `KerbalEVA.cs`), so there is none here.
 3. Editor entry purchase of a part (`PartListTooltipController.cs`). The launch limits (part count, mass, size) already are pre-flight
    refusals since #102, and the action group limit already gates the buttons; the C# has no crew limit refusal at launch.
 4. Recovery dialog data (`MissionRecoveryDialog.cs` and its widgets): `kspcore_recovery_dialog_get`.
@@ -10480,7 +10480,7 @@ Deviations:
 - A part without its model's animation (a host without the `.mu`) reaches the animation scalar at once; the C# would throw.
 - The transmitter adapter sits on `ScienceEnvironment::commNetBestTransmitter`, which was meant for the CommNet branch.
 - The recovery dialog is not offered when it would be empty or the mission was only debris.
-- The flight autosave is off by default. With it on `capi.kerbalx_orbit` ends on `b3eeaa4928b96a2a` instead of `1d5bfde53474dab6`: KSP's own
+- The flight autosave was off by default (on since WP-FIX-20). With it on `capi.kerbalx_orbit` ends on `b3eeaa4928b96a2a` instead of `1d5bfde53474dab6`: KSP's own
   save marks landed debris at the KSC for removal (cause found by WP-FIX-14, below). The flown ship is not moved.
 
 Deferred (not hosted before this package either):
@@ -11322,7 +11322,7 @@ message on the screen is all, as in KSP.
 | `capi.save_twin_autosave`, runway leg | a quicksave while the rover drives, an older file there: 0, "Cannot Quicksave while moving over the surface.", the file's bytes unchanged | the old answer |
 | unit `WP-19c` quicksave round trip (extended) | the file cannot be written: false, a reason, no "Quicksaved" message; possible again: true | the check of the write |
 
-### Decision left open: the autosave by default
+### Decision left open: the autosave by default (decided with WP-FIX-20: on)
 
 Nothing of ours is left that moves the flight, but KSP's own rule (cause 1) moves `1d5bfde53474dab6` to `b3eeaa4928b96a2a` when the autosave is on. The default stays
 off and the expected value is unchanged. Switching it on needs that hash moved, or `DECLUTTER_KSC` off in that test.
@@ -11613,6 +11613,578 @@ rocket's largest load is 0.0062 of the limit instead of 0.0120, its case fails (
 No golden, tolerance, expected hash or data file was changed; the only new data file is `tools/wpfix18/sweep_results.tsv`, which no test reads. `tools/wpfix18/loads_statics.py` needs numpy;
 no test runs or imports it.
 
+## WP-28c: the part modules nobody called (branch `wp28c`, from int13 `463fbf5b`, main `386b590f` = int15 merged)
+
+Generators, engine alternators, resource converters and fuel cells, drills, heat-shield ablators, active radiators, core heat, the science lab and its
+converter, the sensors, the drain valve and the scanners were ported and gated one by one, and no hosted flight ever ran them. They run now.
+
+### Which module's tick is called where
+
+`tools/wp28c/module_ticks.py` (ctest `tools.wp28c_module_ticks`, 1.3 s) reads every `PartModule` class of the decompile with a `FixedUpdate`, `OnFixedUpdate`,
+`Update`, `OnUpdate` or `LateUpdate`, keeps those that a stock part config names (directly or by inheritance), and looks for the call in `core/src`. A module
+that is neither called nor listed in the script with a reason fails the test. Result: 150 part modules, 104 on stock parts, 93 ticks: 76 called, 4 editor only, 3 gap, 10 not ported. Not called:
+
+| Tick | C# | Stock classes (parts) | State | Where / why |
+|---|---|---|---|---|
+| LaunchClamp.Update | LaunchClamp.cs:287 | LaunchClamp (1) | editor only | stretches the tower to the editor's floor |
+| ModuleCargoPart.OnUpdate | ModuleCargoPart.cs:295 | ModuleCargoPart (287) | gap | ported, not called: it only draws the outline of a part in the EVA construction mode, and nearly every part has the module |
+| ModuleColorChanger.FixedUpdate | ModuleColorChanger.cs:298 | ModuleColorChanger (27) | not ported | visual: the glow of lit windows and solar cells, the char of a heat shield |
+| ModuleColorChanger.Update | ModuleColorChanger.cs:328 | ModuleColorChanger (27) | not ported | visual, as its FixedUpdate |
+| ModuleComet.OnFixedUpdate | ModuleComet.cs:376 | ModuleComet (1) | not ported | a comet breaks up at high dynamic pressure (CheckExplosion, CometManager.SpawnCometFragments) |
+| ModuleComet.OnUpdate | ModuleComet.cs:285 | ModuleComet (1) | not ported | visual: geysers and dust near a comet |
+| ModuleControlSurface.LateUpdate | ModuleControlSurface.cs:526 | ModuleAeroSurface (1), ModuleControlSurface (15) | editor only | CtrlSurfaceEditorUpdate |
+| ModuleGroundPart.OnUpdate | ModuleGroundPart.cs:227 | ModuleGroundPart (3) | gap | ported, not called: two texts of the part window (deployed science) |
+| ModuleJettison.Update | ModuleJettison.cs:459 | ModuleJettison (28) | not ported | visual: the shroud's own heat glow |
+| ModuleLight.FixedUpdate | ModuleLight.cs:989 | ModuleLight (14) | not ported | lights neither shine nor use electric charge (resourceAmount 0.005 to 0.04 a second in the cfg files) |
+| ModuleOrbitalScanner.FixedUpdate | ModuleOrbitalScanner.cs:176 | ModuleOrbitalScanner (1) | gap | acts on the resource overlay of the map (OverlayGenerator), which is not hosted |
+| ModuleProceduralFairing.FixedUpdate | ModuleProceduralFairing.cs:803 | ModuleProceduralFairing (3) | not ported | neither flight state has an OnFixedUpdate (ModuleProceduralFairing.cs:1068) |
+| ModuleProceduralFairing.LateUpdate | ModuleProceduralFairing.cs:819 | ModuleProceduralFairing (3) | not ported | neither flight state has an OnLateUpdate (ModuleProceduralFairing.cs:1068) |
+| ModuleProceduralFairing.Update | ModuleProceduralFairing.cs:811 | ModuleProceduralFairing (3) | not ported | the state machine is state names here: st_idle's OnUpdate releases the payload strut once its two parts are on two vessels |
+| ModuleSeeThroughObject.LateUpdate | ModuleSeeThroughObject.cs:102 | ModuleSeeThroughObject (2) | editor only | fades the shroud under the mouse |
+| ModuleStructuralNode.LateUpdate | ModuleStructuralNode.cs:45 | ModuleStructuralNode (36) | editor only | CheckDisplay |
+| ModuleSurfaceFX.Update | ModuleSurfaceFX.cs:90 | ModuleSurfaceFX (38) | not ported | visual: the dust an engine raises from the ground |
+
+Called (the script prints the whole table with `--table`):
+
+| Tick | C# | Called by |
+|---|---|---|
+| BaseConverter.FixedUpdate | BaseConverter.cs:500 | physics/part_processing.cpp:69 |
+| FXModuleAnimateRCS.FixedUpdate | FXModuleAnimateRCS.cs:117 | host/part_model_host.cpp:907 |
+| FXModuleAnimateThrottle.FixedUpdate | FXModuleAnimateThrottle.cs:95 | host/part_model_host.cpp:901 |
+| FXModuleConstrainPosition.FixedUpdate | FXModuleConstrainPosition.cs:64 | host/part_model_host.cpp:922 |
+| FXModuleConstrainPosition.LateUpdate | FXModuleConstrainPosition.cs:72 | host/part_model_host.cpp:993 |
+| FXModuleConstrainPosition.Update | FXModuleConstrainPosition.cs:56 | host/part_model_host.cpp:957 |
+| FXModuleLookAtConstraint.FixedUpdate | FXModuleLookAtConstraint.cs:77 | host/part_model_host.cpp:916 |
+| FXModuleLookAtConstraint.LateUpdate | FXModuleLookAtConstraint.cs:85 | host/part_model_host.cpp:987 |
+| FXModuleLookAtConstraint.Update | FXModuleLookAtConstraint.cs:69 | host/part_model_host.cpp:951 |
+| KerbalEVA.FixedUpdate | KerbalEVA.cs:4370 | host/eva_host.cpp:1263 |
+| KerbalEVA.LateUpdate | KerbalEVA.cs:4493 | host/eva_host.cpp:1395 |
+| KerbalEVA.Update | KerbalEVA.cs:4422 | host/eva_host.cpp:1376 |
+| ModuleAblator.FixedUpdate | ModuleAblator.cs:168 | physics/part_processing.cpp:70 |
+| ModuleAblator.Update | ModuleAblator.cs:223 | physics/part_processing.cpp:84 |
+| ModuleActiveRadiator.FixedUpdate | ModuleActiveRadiator.cs:216 | physics/part_processing.cpp:65 |
+| ModuleAlternator.FixedUpdate | ModuleAlternator.cs:110 | physics/part_processing.cpp:61 |
+| ModuleAnalysisResource.Update | ModuleAnalysisResource.cs:23 | physics/part_processing.cpp:93 |
+| ModuleAnimateGeneric.FixedUpdate | ModuleAnimateGeneric.cs:381 | host/part_model_host.cpp:898 |
+| ModuleAnimateHeat.Update | ModuleAnimateHeat.cs:38 | host/part_model_host.cpp:939 |
+| ModuleAnimationGroup.LateUpdate | ModuleAnimationGroup.cs:240 | host/part_model_host.cpp:985 |
+| ModuleAnimationGroup.Update | ModuleAnimationGroup.cs:278 | host/part_model_host.cpp:941 |
+| ModuleAsteroidDrill.OnUpdate | ModuleAsteroidDrill.cs:205 | physics/part_processing.cpp:82 |
+| ModuleAsteroidInfo.Update | ModuleAsteroidInfo.cs:36 | physics/part_processing.cpp:92 |
+| ModuleBiomeScanner.FixedUpdate | ModuleBiomeScanner.cs:28 | physics/part_processing.cpp:64 |
+| ModuleCometDrill.OnUpdate | ModuleCometDrill.cs:205 | physics/part_processing.cpp:82 |
+| ModuleCometInfo.Update | ModuleCometInfo.cs:36 | physics/part_processing.cpp:92 |
+| ModuleCommand.FixedUpdate | ModuleCommand.cs:461 | physics/part_forces.cpp:278 |
+| ModuleConductionMultiplier.FixedUpdate | ModuleConductionMultiplier.cs:25 | physics/part_processing.cpp:67 |
+| ModuleControlSurface.FixedUpdate | ModuleControlSurface.cs:366 | physics/part_forces.cpp:261 |
+| ModuleCoreHeat.FixedUpdate | ModuleCoreHeat.cs:273 | physics/part_processing.cpp:66 |
+| ModuleDecouplerBase.LateUpdate | ModuleDecouplerBase.cs:111 | modules/module_decouplers.cpp:65 |
+| ModuleDeployablePart.FixedUpdate | ModuleDeployablePart.cs:810 | host/part_model_host.cpp:896 |
+| ModuleDeployablePart.LateUpdate | ModuleDeployablePart.cs:838 | host/part_model_host.cpp:984 |
+| ModuleDeployableSolarPanel.FixedUpdate | ModuleDeployableSolarPanel.cs:197 | host/part_model_host.cpp:896 |
+| ModuleDockingNode.FixedUpdate | ModuleDockingNode.cs:1277 | physics/part_forces.cpp:299 |
+| ModuleDockingNode.LateUpdate | ModuleDockingNode.cs:1301 | modules/module_docking_node.cpp:89 |
+| ModuleDockingNode.Update | ModuleDockingNode.cs:1239 | modules/module_docking_node.cpp:90 |
+| ModuleEngines.FixedUpdate | ModuleEngines.cs:1587 | physics/part_forces.cpp:233 |
+| ModuleEnviroSensor.FixedUpdate | ModuleEnviroSensor.cs:97 | physics/part_processing.cpp:62 |
+| ModuleEvaChute.FixedUpdate | ModuleEvaChute.cs:145 | host/part_model_host.cpp:881 |
+| ModuleGPS.Update | ModuleGPS.cs:85 | physics/part_processing.cpp:91 |
+| ModuleGenerator.FixedUpdate | ModuleGenerator.cs:147 | physics/part_processing.cpp:60 |
+| ModuleGimbal.FixedUpdate | ModuleGimbal.cs:161 | physics/part_forces.cpp:282 |
+| ModuleGrappleNode.FixedUpdate | ModuleGrappleNode.cs:492 | physics/part_forces.cpp:301 |
+| ModuleGrappleNode.LateUpdate | ModuleGrappleNode.cs:500 | modules/module_grapple_node.cpp:62 |
+| ModuleGrappleNode.Update | ModuleGrappleNode.cs:483 | modules/module_grapple_node.cpp:63 |
+| ModuleInventoryPart.OnUpdate | ModuleInventoryPart.cs:1223 | host/inventory_host.cpp:656 |
+| ModuleInventoryPart.Update | ModuleInventoryPart.cs:1181 | host/inventory_host.cpp:386 |
+| ModuleJettison.LateUpdate | ModuleJettison.cs:474 | physics/flight_integrator.cpp:99 |
+| ModuleLiftingSurface.FixedUpdate | ModuleLiftingSurface.cs:170 | physics/part_forces.cpp:263 |
+| ModuleOrbitalSurveyor.Update | ModuleOrbitalSurveyor.cs:128 | physics/part_processing.cpp:90 |
+| ModuleOverheatDisplay.OnUpdate | ModuleOverheatDisplay.cs:34 | physics/part_processing.cpp:95 |
+| ModuleParachute.FixedUpdate | ModuleParachute.cs:546 | host/part_model_host.cpp:881 |
+| ModuleRCS.FixedUpdate | ModuleRCS.cs:277 | physics/part_forces.cpp:235 |
+| ModuleRCS.Update | ModuleRCS.cs:211 | physics/part_forces.cpp:476 |
+| ModuleReactionWheel.FixedUpdate | ModuleReactionWheel.cs:137 | physics/part_forces.cpp:288 |
+| ModuleResourceDrain.FixedUpdate | ModuleResourceDrain.cs:156 | physics/part_processing.cpp:50 |
+| ModuleResourceIntake.FixedUpdate | ModuleResourceIntake.cs:201 | physics/part_forces.cpp:276 |
+| ModuleResourceScanner.Update | ModuleResourceScanner.cs:101 | physics/part_processing.cpp:89 |
+| ModuleSAS.FixedUpdate | ModuleSAS.cs:113 | physics/part_forces.cpp:280 |
+| ModuleScienceExperiment.Update | ModuleScienceExperiment.cs:303 | physics/part_processing.cpp:88 |
+| ModuleWheelBase.FixedUpdate | ModuleWheelBase.cs:421 | physics/vessel_wheels.cpp:1134 |
+| ModuleWheelBogey.LateUpdate | ModuleWheels/ModuleWheelBogey.cs:149 | physics/vessel_wheels.cpp:1497 |
+| ModuleWheelBrakes.FixedUpdate | ModuleWheels/ModuleWheelBrakes.cs:88 | physics/vessel_wheels.cpp:1136 |
+| ModuleWheelDamage.FixedUpdate | ModuleWheels/ModuleWheelDamage.cs:289 | physics/vessel_wheels.cpp:1139 |
+| ModuleWheelDeployment.FixedUpdate | ModuleWheels/ModuleWheelDeployment.cs:685 | physics/vessel_wheels.cpp:1140 |
+| ModuleWheelDeployment.LateUpdate | ModuleWheels/ModuleWheelDeployment.cs:701 | physics/vessel_wheels.cpp:1496 |
+| ModuleWheelDeployment.Update | ModuleWheels/ModuleWheelDeployment.cs:693 | physics/vessel_wheels.cpp:1484 |
+| ModuleWheelMotor.FixedUpdate | ModuleWheels/ModuleWheelMotor.cs:131 | physics/vessel_wheels.cpp:1135 |
+| ModuleWheelSteering.FixedUpdate | ModuleWheels/ModuleWheelSteering.cs:247 | physics/vessel_wheels.cpp:1138 |
+| ModuleWheelSuspension.FixedUpdate | ModuleWheels/ModuleWheelSuspension.cs:315 | physics/vessel_wheels.cpp:1137 |
+| ModuleWheelSuspension.LateUpdate | ModuleWheels/ModuleWheelSuspension.cs:324 | physics/vessel_wheels.cpp:1495 |
+| MultiModeEngine.OnUpdate | MultiModeEngine.cs:380 | physics/part_processing.cpp:86 |
+| RetractableLadder.FixedUpdate | RetractableLadder.cs:296 | host/part_model_host.cpp:914 |
+| RetractableLadder.Update | RetractableLadder.cs:288 | host/part_model_host.cpp:949 |
+| SentinelModule.FixedUpdate | SentinelMission/SentinelModule.cs:63 | physics/part_processing.cpp:68 |
+
+### How they are called
+
+- `physics/part_processing.{hpp,cpp}`, from the loops of `PartModuleForces` over the loaded vessels' parts, so a module runs after the modules before it on its
+  part and before those behind it. `FlightRole` is ordered so that a module of any other class costs one comparison, and a part without modules nothing.
+- Unity's `Start` comes before a module's first message. An exception ends that message and not the step, and is logged once per module.
+- On rails and in time warp the same step runs with the warp's `fixedDeltaTime`; `BaseConverter::GetDeltaTime` cuts it into steps of at most 21,600 s. A vessel
+  that is not loaded runs no module, as in the C#. A converter catches up from `lastUpdateTime` once its vessel is loaded (after the first second).
+- `host/processing_host.{hpp,cpp}` supplies what they ask of the game: the clocks, `ResourceScenario` (without it a converter does nothing,
+  BaseConverter.cs:502; saves now contain its node), the bodies and resource configs, whether the part's window is open, their screen messages.
+- Buttons and values go through the existing `kspcore_part_window` and its event call: no new function, command number or struct field. Checked in the flights:
+  start / stop of the fuel cell, ISRU, drill and lab, deploy / retract of the drill, activate of the radiators; generator efficiency and status, alternator
+  output, converter load, core temperature and thermal efficiency, ore rate, science / data / rate of the lab. KSP itself shows no ablator line besides the
+  resource bar (`loss` and `flux` need the thermal debug option, ModuleAblator.cs:87-91).
+
+### Exhaust (`physics/exhaust_damage.{hpp,cpp}`, ModuleEngines.cs:1302)
+
+Every thrusting engine casts its ray (10 m) from each thrust transform; the first part it meets that is not the engine itself gets
+`finalThrust * 165 / (distance + offset)` kW into its skin and the thrust as a force. Same stage as in the C# (:1558, between thrust and heat). Seen in the
+flight: an LV-909 firing onto a tank of its own ship accelerates it by 5e-8 g instead of 1.22 g. `onSplashDamage` is not fired: no stock part sets `exhaustDamageLogEvent`.
+
+### Gate: `capi.processing`
+
+11 flights through the C ABI, one sample a frame, 53,725 values. The reference (`tools/wp28c/processing_flight_reference.py`) takes the part configs and the C#
+formulas and computes every step anew from the sample before it; it never reads the port. What it does take from the dump are the inputs that are not the
+module's own: clocks, part temperature and thermal mass, the engine's `normalizedOutput`.
+
+| flight | what happens | before this package | now |
+|---|---|---|---|
+| rtg | charges a battery, at 1x and in time warp | 21.0 -> 12.4 EC | 21.0 -> 205 EC (full) |
+| alternator | charges while the engine burns | 15.0 -> 14.7 EC | 15.0 -> 51.0 EC |
+| fuel_cell | burns until its fill level (95 %), then idles; stop button | never runs | 3842 -> 3852 EC, 701 steps |
+| fuel_cell_warp | goes on in warp, after save + load, catches up 1,000 s | 60 -> 45 EC | 60 -> 783 -> 789 -> 2,295 EC |
+| isru | ore to fuel, core heats up | nothing, core stays 995 K | 0.331 units of fuel, core 997 -> 1,129 K |
+| isru_cooled | the same with two small radiators | nothing | core 996 -> 1,033 K |
+| drill | deployed on the pad, 10x warp | no resource scenario in the save, so no ore: the flight stops at its first line | 0.0681 units of ore, core 290 -> 956 K |
+| lab | one scientist, 500 data | no science | 0.0795 science |
+| exhaust | an engine fires onto a tank of its own ship | 1.22 g, the tank stays cold | 0 g; 8,992 kJ into the tank's skin in 20 frames (reference 9,171, without conduction and radiation); the tank explodes above its 2,000 K, 0.8 s after ignition, and the ship then feels the free engine's g |
+| shield, shield_bare | pod shield-first into Kerbin's air at 6.4 km/s excess speed (chosen so that the bare shield fails) | ablator untouched | with ablator: kept through all 2,000 frames; without: lost at frame 777 |
+
+Allowed differences are relative 1e-6 to 3e-6 of a step (float32 fields), for the converter's two curves the rounding of their four Hermite terms where
+they cross zero, and 5 % for the heat of the exhaust (the tank's skin also conducts and radiates).
+No existing tolerance or golden was changed.
+
+**State hashes: the Kerbal X flight to orbit moves, the others do not.**
+
+| | before | with this package |
+|---|---|---|
+| `capi.flight_slice_twin` | `2c4ae66445a41c81` | `2c4ae66445a41c81` |
+| `capi.kerbalx_orbit`, 15,206 frames; the orbit leg of `capi.save_twin_plain` and `_saves` | `1d5bfde53474dab6` | **`1bf3edcdaef15470`** |
+| the same flight with the autosave on (`capi.save_twin_autosave`) | `b3eeaa4928b96a2a` | **`88070a57bd988b81`** |
+| the rover on the runway (second leg of the three) | `3e679ae85414adbb` | `3e679ae85414adbb` |
+
+The tests pass with both values (no gate holds one; the save twins compare frame by frame and find 0 differences in 17,606). The cause is the ablator of the Kerbal X's heat shield, and nothing else:
+
+- With only `ModuleAblator` held back the flight ends on `1d5bfde53474dab6` again, with the autosave on `b3eeaa4928b96a2a`; without the exhaust, without the alternators, or with
+  alternators, generators, converters, experiments, radiators, core heat and conduction multipliers all held back, on `1bf3edcdaef15470`.
+- On the way up the shield's skin passes 500 K (`ablationTempThresh`) at frame 4,277. It burns until frame 7,734, in 3,458 frames, 0.0963 units = 96 g. The positions
+  first differ at frame 4,394; the pilot script cuts its engines by what it reads, so the orbit ends at Ap 89,876 / Pe 77,689 m instead of 90,028 / 77,594 m.
+- Recomputed from `HeatShield2.cfg` and `ModuleAblator.cs:166` (`0.1 * exp(-7500 / skin) * 800 * 0.02` a frame), every burning frame agrees to 2.2e-12 units.
+- **Not proven against a capture:** none has a heat shield (`harness/captures/README.md`: "there is no heat-shield ablation data"). Whether the new value becomes the recorded
+  one is open. The captures hold no ElectricCharge over time either, so nothing of this package is compared with a running KSP.
+
+### Port faults found on the way
+
+- `ModuleCoreHeat::FixedUpdate` threw on every step (a wrong field type for `lastFlux`), so core heat could never have worked in a flight.
+- `BaseField.guiName` translates its text on assignment (BaseField.cs:43-51); eight assignments in the port did not, and the window showed `#autoLOC_6001419`
+  for "Alternator Output".
+- The situation text of the scanners read a field nobody filled.
+- Wrong in this package's own reference at first, right in the port: a converter's request for ElectricCharge is divided above 100x (ResourceBroker.cs:29,
+  `ECMinScale`); the fill level counts per part (PartSet.cs:192); Mono rounds a float to 7 digits before it formats it.
+
+### Cost
+
+`tools/perf/frame_bench.py`, 7 rounds of 1,480 frames, one session, `int13` against this branch; both end on the same hash.
+
+| craft | before | after | |
+|---|---|---|---|
+| PhysProf-L2 (457 parts, 49 engines with alternator) | 1.704 ms | 1.802 ms | +0.097 ms (+5.7 %) |
+| PhysProf-S (21 parts) | 0.237 ms | 0.242 ms | +0.005 ms (+2 %) |
+
+Of the 0.097 ms, 0.026 are the 49 alternators and the added comparisons, 0.071 the 49 exhaust rays (1.4 us each, one per thrust transform and step, as KSP casts them;
+an engine that is off casts none). A second run gave +0.092 ms. Nothing was optimised by approximation: every call is exact.
+
+### Gaps and deviations
+
+- **Found, not fixed here: 29 of the 48 stock engine parts push nothing in a hosted flight.** (Fixed by WP-FIX-21, below. Its count is 20 of 39: nine of the 48 are old versions in
+  `zDeprecated` folders, which KSP does not load.) Their thrust transforms are missing in `data/engine_thrust_transforms.json`, the
+  only source the host has (`game_host.cpp:1067`). Measured: `liquidEngine2.v2` (LV-T45) reports 215 kN and burns fuel, the ship feels 3e-8 g; `liquidEngine3.v2`
+  (in the file) gives the right 2.20 g. Missing: `Clydesdale`, `LaunchEscapeSystem`, `Mite`, `RAPIER`, `Shrimp`, `Size2LFB`, `Size2LFB.v2`, `Size3EngineCluster`, `Thoroughbred`, `engineLargeSkipper`, `engineLargeSkipper.v2`, `liquidEngine`, `liquidEngine.v2`, `liquidEngine1-2`, `liquidEngine2-2`, `liquidEngine2.v2`, `liquidEngine3`, `liquidEngineMini`, `liquidEngineMini.v2`, `microEngine`, `nuclearEngine`, `radialEngineMini`, `radialEngineMini.v2`, `smallRadialEngine`, `smallRadialEngine.v2`, `solidBooster`, `solidBooster.sm`, `solidBooster1-1`, `turboJet`. Such an engine has no exhaust ray either. The alternator flight uses the LV-T45; its charge does not depend on the push.
+- Solar panels, deployables and animations stay in the part model host's later pass, not in module order among the converters (as before this package).
+- Biomes are not set in the host, so the ore content takes the body's default (no biome bonus). The drill flight checks that number.
+- Asteroid and comet drills run, but find nothing: the asteroid's mass module is not hosted.
+- Adjusters of the missions (WP-55) are not applied to these modules. The drain valve's particles, the char of a heat shield and the glow of windows (`ModuleColorChanger`) are not shown.
+- The drill of the gate uses a synthetic model (a box, an impact point, two clips): the mirror's `.mu` is an empty file. The real one was not flown.
+- A part window counts as open while the shell reads it, and for 10 frames after.
+
+### Verification
+
+- Fresh `core/build` with int15 merged: 0 build errors, ctest 141 of 141 (`capi.career_real`, `capi.eva_real` and `capi.commnet_real` skipped: they need the game folder),
+  with a Python without numpy as on GitHub's machines; unit tests in random order 11 and 27: 1,266 cases, 1,777,716 assertions, 0 failed. The hashes above are from this run too. `pr_review.py` 0 failing checks. `g++ -fsyntax-only` in WSL clean on the changed `.cpp` files.
+- `capi.processing` three times with one build: byte-identical dumps.
+- Red before: the same program linked against the library of `463fbf5b` fails in every flight (table above).
+- Not done: nothing was looked at in Unreal, and no real save of a player was flown with these modules.
+
+## WP-FIX-20: air for the jets, and every hook the hosted game never set (branch `wpfix20`, built on int14; main `c35ee408` and WP-28c `869a9844` merged)
+
+A ported class asks its surroundings through `std::function` members ("hooks"). One that nothing sets answers with its fallback: the unit tests set it themselves and pass,
+the hosted game silently lacks something. That is what the jets had, and not only they.
+
+### Transforms of the models (`core/src/host/part_transforms.*`)
+
+Nothing answered `Part.FindModelTransform` (Part.cs:5079, :5147) for these modules; now the part's model does, in the flight and in the editor:
+
+| module | before | now |
+|---|---|---|
+| `ModuleResourceIntake` | no intake had a transform: no air, a jet burned what its intakes held (about 2 s) | air by speed, angle and density (ModuleResourceIntake.cs:203-245); "Close Intake" works |
+| `ModuleEngines`, `ModuleGimbal` | only the 19 engines of `core/data/engine_thrust_transforms.json`; the other stock engines burned fuel and pushed nothing | every engine whose model can be read |
+| `ModuleRCS` | no block pushed | nozzles where the model has them, without those a variant hides (ModuleRCS.cs:316-357) |
+
+Exact: which transforms are found, their order, whether they are shown. The 19 engines keep the table's values bit for bit, so no watched flight moves. Approximate: a pose
+is composed in the part's axes and then placed on the part, where Unity composes the whole chain in float32 (last bits). Not followed: an animation that moves a thrust transform.
+
+**A missing transform.** With the game's own models it means what it means in KSP: no thrust, no RCS, an intake that reads "Closed". On the repository's mirror the `.mu`
+files are empty; a part has transforms there only when it is one of the 19 engines, has a reduced model (`core/data/wheel_models`, `core/data/aero_models`; the two intakes of
+the Aeris 3A are among them) or gets a synthetic model from a test. Every other engine, RCS block and intake does nothing on the mirror, and the log says so once for each part
+type ("cannot be read"). WP-FIX-21 builds on this and adds the transforms of all 48 engines for hosts without models. A test on the mirror proves the mechanism, not each part; the parts were checked by hand against the game (below).
+
+### The search (`core/tools/wpfix20/unset_hooks.py`, ctest `tools.wpfix20_unset_hooks`, about 5 s)
+
+It reads every `std::function` variable of `core/include`, looks in `core/src` for a place that gives it a value (by the type of the object, not only by the name), leaves out
+those whose readers all fall back on a call of core's own, and compares the rest with a reviewed list, `unset_hooks_allowed.txt`, which has a state and a reason for each.
+A new hook that nothing fills fails the test, and so does a listed one that is filled or gone. `--core <dir>` runs it on another tree.
+
+It also finds lists of messages that core writes and no host reads (static `std::vector`s named `*messages`), and shows with `--table` the gaps below, with `--list` every hook
+and where it is filled. Result: 1252 hooks and 21 lists of messages: 607 are filled, 593 are not and stand in the list, 59 are answered by core, 14 are never read. The states of the list: `gap` (a player misses something: size and what), `core` (the fallback is
+the game's answer), `shell` (drawing side), `editor`, `test`, `carrier`, `nobody` (not read in a hosted game), `branch` (filled by a package open today; may be filled or not, so a
+merge does not break the test). Checked on the trees of WP-FIX-16, -18 and -19: no line of the list goes stale there.
+WP-28c's check for part modules that are never called is its own; this one shares nothing with it but the idea.
+
+What the script cannot see: a hook that is filled with the wrong answer, one filled only in one scene, a function that fills hooks but is never called (without the calls of this package's own functions the script still passes; the hosted tests below fail).
+
+### Filled here
+
+Small ones, each a call to code core already has (`core/src/host/scene_hooks.*`, `mission_host.cpp`, `game_host.cpp`):
+
+| what a player gets back | C# |
+|---|---|
+| what a laboratory sends counts (it was lost, and the laboratory never sent again); an orbital survey can complete | ModuleDataTransmitter.cs:435, ModuleOrbitalSurveyor.cs:41 |
+| antennas without a deploy animation (Communotron 16-S and others) can send at all: see below | ModuleDataTransmitter.cs |
+| control points of a cockpit or probe core ("Control: Reversed") turn the navball and SAS, not only their label; "Control from Here" on a docking port uses the port's transform; both are kept by a save | ModuleCommand.cs:295, Part.cs:1567 |
+| "Set as Target" / "Unset Target" on a docking port; controls go neutral when ships dock | ModuleDockingNode.cs:1252, :1450 |
+| messages of the parts on the screen: antenna status and progress, burned chutes, broken panels, locked ports, why SAS went off, servos, a maneuver node that cannot be kept, survey and orbit contracts, a kerbal's new level | ModuleDataTransmitter.cs:187, ModuleParachute.cs, ModuleDeployablePart.cs:355, VesselAutopilot.cs, PatchedConicSolver.cs:195 |
+| "science from <body>" milestones and their rewards; an anomaly found gives a technology; a vessel with seats is no satellite; contracts are not renewed one by one in fast time warp | CelestialBodyScience.cs:32, PointOfInterest.cs:117, ScenarioAchievements.cs:223, ContractSystem.cs:579 |
+| crossfeed switch and cargo parts only once researched; levelling up a crew costs its funds and, with the network running, needs a signal; the surface sample line of a facility | ModuleToggleCrossfeed.cs:200, PartLoader.cs:2139, ModuleExperienceManagement.cs:28-48, KSCFacilityLevelText.cs:189 |
+| experiments a kerbal does with something from the inventory; names of biomes a landed vessel is shown with | ModuleScienceExperiment.cs:397, Vessel.cs:1219 |
+| Making History mission nodes that blow up a part or vessel, take or drain a resource, or stage | ActionPartExplode.cs:70, ActionVesselExplode.cs:39, ActionPartResourceAmount.cs:39, ActionPartResourceDrain.cs:225, ActionVesselStage.cs:21 |
+
+**Null arrays.** An antenna without `DeployFxModules` in its cfg has `DeployFxModuleIndices == null` in the prefab, and the port's coroutine threw on it: such an antenna sent
+nothing in the hosted game. In KSP `Instantiate` serializes the prefab, and Unity writes a null `public int[]` as an empty array, so no copy ever holds null
+(`ModuleDataTransmitter::CopySerializedFrom`). Worth a thought in every other `CopySerializedFrom` with an optional list.
+
+**The first science from the home world pays 3200 funds and 1 reputation** (milestone, CelestialBodyScience.cs:42-55, ProgressUtilities.cs:441, :473, :527) now that these milestones
+work. The independent references `tools/wp46b/career_flight_reference.py` and `tools/wp46c/career_dialogs_reference.py` have it from the C#'s formula. The contract "Gather scientific data from Kerbin", among the first a career offers, waits
+for the same milestone and could never be completed; `capi.career_shell` accepts it and checks the exact sum (3200 + 4160 + 6400 funds, the contract's share twice, ExplorationContract.cs:340).
+
+### Not filled: what a player still misses
+
+Printed by `unset_hooks.py --table`. S: hours, M: a day or so, L: a package of its own. "MessageSystem" is KSP's message list app. Not a hook, but found with them: the flight log
+(F3, `FlightLogger.cs`) is not hosted at all; parachutes and deployables write their lines into lists nobody reads (S).
+
+| Size | What a player misses | Hooks |
+|---|---|---|
+| L | biome maps are not read (no pixel data in the repository, no reader in core): "reach biome" contracts are never met | `ContractsEnvironment::biomeNameAt` |
+| L | biome maps are not read | `ResourceProcessingEnvironment::biomeAt`; `ResourceEnvironment::getBiomeAtt` |
+| L | Breaking Ground surface features | `PartContactEnvironment::rocCollision` |
+| L | biome maps are not read: an experiment has no biome | `ScienceEnvironment::biomeAtt` |
+| L | Breaking Ground surface features are not placed | `RocEnvironment::{prefabState, localBodies, bodyRocControl, pqsOf, raycastHitsRoc, rocMissionSeed}`; `PQSROCControl::quadInfo` |
+| L | Breaking Ground surface features and assets | `SerenityMiscEnvironment::{partCollision, loadAsset}` |
+| M | contracts that place a prepared vessel or station (PreBuiltContract) do not spawn it | `ContractsEnvironment::spawnPreBuiltShip` |
+| M | "highest peak" of a body is 0: the walk over the PQS mods is not written; the altitude band of some science contracts is lower | `highestPeakProvider` |
+| M | rescue and recovery contracts: accepting one spawns no stranded kerbal or vessel, so it cannot be met | `TemplateEnvironment::{expungeKerbal, spawnRecoveryVessels, destroyUnownedVesselsWithPart}` |
+| M | contract waypoints are not shown on the map and cannot be navigated to | `WaypointManagerSeam::{addWaypoint, removeWaypoint, findWaypoint}` |
+| M | clicking a hatch does nothing (crew transfer and EVA by hatch); the part window's crew list and the keys do the same | `CrewHatchEnvironment::{raycast, flightDriverPause, pointerOverUI, cursorLocked, mouseLeftClick, showTooltip, spawnDialog, terminateDialog, messages}` |
+| M | Breaking Ground: placing and taking ground science parts by a kerbal | `KerbalEVA::groundSciencePartAt` |
+| M | contracts that place a prepared vessel or station do not spawn it (see ContractsEnvironment::spawnPreBuiltShip) | `PreBuiltSpawnEnvironment::{putShipToGround, checkLaunchClamps, surfaceHeight, toggleVesselComponents, setVesselOrbit, resetKSCMarkers, loadedScene}` |
+| M | a comet that breaks up in the atmosphere leaves no fragments | `CometManager::{explodeWithDebris, cometFragmentDynamicPressureModifier}` |
+| M | contract waypoints and contract orbits are not shown on the map (waypoint manager, orbit renderers) | `FinePrintEnvironment::{waypointManagerPresent, lateralDistanceToVessel, setupOrbitRenderer, cleanupOrbitRenderer, orbitRendererDriverOrbit}` |
+| M | no navigation waypoint on the navball (with the waypoint manager) | `FinePrintEnvironment::NavWaypointSeam::{isActive, isUsing, isBlinking, setBlinking, deactivate, setup}` |
+| M | EVA construction: a part taken from an inventory cannot be placed or attached in the world (cursor ray casts, node icons, the new vessel's ids) | `EVAConstructionEnvironment::{onEffect, groundRaycast, cameraPlanePoint, surfaceRaycastAll, nodeIconUnderCursor, getBoundsPoints, cargoColliderPart, cargoColliderCount, addVessel, setPhysicsHoldExpiryOverride, uniqueFlightID, currentOrbit}` |
+| M | with EVA construction | `EVAConstructionModeController::Hooks::{flightDriverPause, actionGroupsOpen, repairSkillAtLeastZero, ui}`; `EVAConstructionModeEditor::colliderTriggers`; `EVAConstructionToolsUI::{gizmoToolsLocked, anyTextFieldHasFocus}`; `ModuleCargoPart::{setConstructionHighlight, isExpansionInstalled}` |
+| M | with EVA construction and dropping a held part (highlight, colliders, welding sparks, physics release) | `InventoryEnvironment::{highlightPart, destroyPartObject, placementPartCreated, partMouseOver, checkPartPersistentId, bodyPosition, persistentLoadedParts, constructionOriginalRotation, playWeldSparks, stopWeldSparks, releasePartRigidbody, activeVesselPosition}` |
+| M | Making History: mission nodes that create a vessel, and the mission editor | `ActionCreateEnvironment::{uniqueFlightID, launchSiteWorldPosition, spawnCraftVessel, createPlaceholderCraft, craftIsIncompatible, loadedSceneIsMissionBuilder, validateCraft, updateLauncherButtonPlayAnim}` |
+| M | Making History: launch sites a mission creates | `LaunchSiteSituation::SceneHooks::{mobileLaunchSitePrefabExists, launchSiteExists, launchSiteCityBody, removeLaunchSite, postScreenMessage, loadedSceneIsMissionBuilder, createLaunchSiteObject, createEmptyLaunchSite}` |
+| M | Making History: launch sites a mission creates; mission camera modes; the tracking station selection | `MissionSystemEnvironment::{switchScene, loadingMask, generateLaunchSites, cameraMode, setCameraMode, trackingStationSetVessel, collisionBypass}` |
+| M | Making History: mission nodes that repair or break parts, toggle modules or check a module's state only record what they would do | `NodeLibraryEnvironment::{moduleCall, moduleQuery, moduleText, adjusterAttach, removePartModuleAdjuster, partModuleSubclasses, findUnloadedPart, partAddModuleAdjusters, partModuleNames, partModuleAdjusterIds, partRemoveModuleAdjuster, partModuleDisplayName}` |
+| M | a docked port does not turn by its rotation axis, and a second pair of ports of the same vessel makes no second joint (joints: WP-FIX-18) | `DockingEnvironment::{createSameVesselJoint, destroySameVesselJoint, attachJointOf, setTargetRotationLocal, limitAngularXMotion, setAngularXLimits, scaleBreakForces, rotationTransformEuler, setRotationTransformLocalRotation}` |
+| M | the claw never grabs: no joint and no pivot (joints: WP-FIX-18) | `GrappleEnvironment::{createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation}` |
+| M | KerbNet: the window with the map seen from the vessel is not hosted | `KerbNetEnvironment::{hasThisDialogOpen, setFoVBounds, refreshErrorState, openDialog, screenMessages}` |
+| M | the tube and the far end of struts and fuel lines are not moved to where they end (they work) | `LinkedMeshEnvironment::rig` |
+| M | fairing panels vanish instead of flying off; drag of a closed fairing; the payload is not held by it | `ModuleProceduralFairing::Hooks::{makePanelPhysical, releasePayload, assumeClosedDragCube, assumeDeployedDragCube, findPartWithCraftID, payloadJointFor}` |
+| M | what is in a closed cargo or service bay is not shielded from the air: it has drag, lift and heating (colliders: WP-FIX-19) | `ModuleCargoBay::Hooks::{findPartColliders, findNearbyParts, findEnclosedParts, vesselPosition}` |
+| M | with the cargo bays (Making History service modules) | `ModuleServiceModule::Hooks::findZone` |
+| M | procedural drag cubes: drag of fairings, inflated heat shields and robotic parts does not follow their shape | `DragCubeList::Hooks::{realtimeSinceStartup, proceduralDragUpdateInterval, renderProceduralDragCube}` |
+| M | buildings cannot be damaged in the hosted game | `ScienceEnvironment::rndFacilityDamage`; `SpaceCenterBuilding::{findDestructibles, findUpgradeableFacility, facilityRootTags}` |
+| M | robotic parts: automatic struts are not renewed when a servo moves; a servo without a moving transform is not driven (joints: WP-FIX-18) | `ServoEnvironment::{cycleAllAutoStrut, cycleAutoStrut, attachJointData}` |
+| M | Breaking Ground deployed science: ground contact, sun tracking and the seismometer (crash energy) use their defaults | `SerenityEnvironment::{groundContact, physicsAction, partRbVelocityMagnitude, trackingLineOfSight, hasModelTransform, panelAtOrigin}` |
+| M | buildings cannot be damaged or destroyed in the hosted game: no building object, no collapse | `DestructibleBuilding::{timeSinceLevelLoad, playDemolitionFX, playRepairFX, saveGame}` |
+| M | Making History launch sites | `PQSCity2::MobileLaunchPad::{CompleteOrientation, OnScenerySettingChanged}` |
+| M | Making History launch sites (Woomerang, Dessert, island): not set up as facilities | `PSystemSetup::{findPQSCity, findPQSCity2, instantiateBundlePrefab, prefabHasFlattenArea, sceneHook, facilityUpgradeableObject}` |
+| M | Making History: vessels a mission waits for | `EditorDriver::Host::missionVesselsPending`; `VehicleAssemblyBuilding::missionVesselsArePending` |
+| S | progress and contracts: the message list (MessageSystem) is not hosted, so "world first" and strategy messages are dropped; the rewards themselves are paid | `CareerEnvironment::{worldFirstMessage, postMessage}` |
+| S | part upgrades cannot be bought: the research screen has no button for them and nothing sends OnPartUpgradePurchased (no stock part has one) | `CareerEnvironment::upgradeEntryCost` |
+| S | the message list (MessageSystem) is not hosted: contract messages are dropped | `ContractsEnvironment::postMessage` |
+| S | tweaking a placed strut or fuel line in the editor (moving its far end) is not hosted | `EditorEnvironment::{onEditorStartTweak, onEditorEndTweak}` |
+| S | the launch check never warns of an obstructed hatch or command seat (needs the editor's colliders) | `PreFlightEnvironment::{hasAirlock, hatchIsObstructedMore, editorSeatBoundsAreClear}` |
+| S | joystick axes and a 3D mouse do not move a kerbal | `EvaEnvironment::{axis, spaceNavActive}` |
+| S | a kerbal does not turn with the mouse (EVA camera steering by drag) | `EvaEnvironment::{mouseButtonDown, mouseAxis, partActionWindowDragging}` |
+| S | the face of a kerbal that bails out (portrait state) | `FlightEvaEnvironment::kerbalBailedOut` |
+| S | the class of a comet is missing in a contract's text | `FinePrintEnvironment::cometTypeName` |
+| S | the default key names are those of an English keyboard on every keyboard | `KeyboardLayout::provider` |
+| S | no 3D mouse | `SpaceNavigatorWindows::sensorFactory` |
+| S | Making History: the awards of a mission are not given (the definitions are not loaded) | `AwardEnvironment::awardDefinitions` |
+| S | Making History: the launch pad award | `AwardEnvironment::launchPad` |
+| S | Making History: a mission pack in a .zip is not unpacked | `MissionExtrasEnvironment::{zipFilesAtRoot, zipTopLevelDirectories, zipDecompress}` |
+| S | Making History: checks on a grappled asteroid, a boarding kerbal, a flag, a crash into a named object and a crew assignment never pass | `MissionTestsEnvironment::{vesselCrashObjectName, flagSiteVessel, eventReportSender, persistentLoadedPart, persistentUnloadedPart, findUnloadedPartVessel, partIsAsteroidOrComet, grappleNodeState, kerbalEvaCrew}` |
+| S | Making History: the target orbit of a mission is not drawn | `MissionTestsEnvironment::setupOrbitRenderer` |
+| S | Making History: labels of mission nodes in the world and the mission list app | `MissionsEnvironment::{addNodeLabel, removeNodeLabel, refreshMissionRequested, partVessel}` |
+| S | Making History: distances to space center buildings and launch sites; the message app | `NodeLibraryEnvironment::{addMessageSystemMessage, systemMessages, getSpaceCenterFacility, getLaunchSite, launchSiteDisplayName}` |
+| S | Making History: the crew rules of a mission are not checked in the editor | `RestrictionEnvironment::{crewCount, crewTraits, appCurrentVesselSituation, setVesselItemReadyIcon}` |
+| S | the plaque text and the name of a planted flag cannot be entered; it is not fixed to the ground by a joint | `FlagSiteEnvironment::{createJoint, destroyJoint, setJointBreakForce, evaAddFlag, spawnSiteRenameDialog, dismissSiteRenameDialog, spawnPlaqueDialog, terminatePlaqueDialog}` |
+| S | firework launchers fire nothing (shell bodies, colours, sounds) | `FireworkEnvironment::{shellPrefabExists, cannon, activeVesselInAtmosphere, configureSoundFX, krakensbaneFrameSpeed, launchShell, setPickerColor, setTertiaryColorVisible}` |
+| S | a vessel cannot be renamed in flight (the tracking station can) | `CommandEnvironment::renameVessel` |
+| S | Making History: a failure of a probe core or antenna that a mission causes does not count for a vessel that is not loaded | `CommNetModuleEnvironment::{protoProbeAdjusters, protoTransmitterAdjusters}` |
+| S | part upgrades of a transmitter on an unloaded vessel are not applied (with the communication network) | `TransmitterEnvironment::applyUpgrades` |
+| S | drag of a part whose variant has its own drag cube until the vessel is loaded again; variant changes of the root part in the editor | `ModulePartVariants::ApplyVariantHooks::{forceDragCubeUpdate, editorRootPart}` |
+| S | an engine shroud on a docking port | `ModuleJettison::Hooks::jettisonTransformParentIsPartRoot` |
+| S | golf, banana and Dzhanibekov experiments of a kerbal give their result without the animation | `ScienceModuleEnvironment::evaAction` |
+| S | with tweaking a placed strut in the editor | `CompoundPart::Hooks::partTweakerSelected` |
+| S | attach nodes that follow a model transform (nodes given by NODE{transform}) | `Part::{relinkPartInfo, nodeTransformResolver}` |
+| S | Making History: the ore seed of a mission | `ResourceGameSettings::missionSeeds` |
+| S | Breaking Ground: a KAL-1000 controller cannot start a part's own actions | `ControllerEnvironment::partAction` |
+| S | no heat flows along a strut or fuel line | `FlightIntegratorThermal::compoundTarget` |
+| S | the outside temperature shown for a vessel on rails | `VesselEnvironment::fullTemperatureAtPosition` |
+| S | the status light of a wheel or leg; its suspension collider after a reset | `WheelModuleEnvironment::{trace, asStatusLight, findLightModule, suspensionColliderEnable}` |
+| S | the flight log keeps no highest g-force (FlightLogger.cs:193), so there is nothing to pause at a vessel switch | `FlightGlobals::Environment::ignoreGeeForces` |
+
+
+### A second game in the same process read freed names
+
+`capi.save_twin`'s runway leg had two outcomes on this branch: `3e679ae85414adbb` when it ran alone, `b2618df8f480b80c` after the orbit leg. Cause: `ResearchAndDevelopment` keeps
+static tables of pointers to the places of the bodies (`CelestialBody::MiniBiomes`). In KSP the bodies live as long as the program; here they go with the game, so the next game of
+the process read freed memory. The fault is older than this branch, but the hook for a landed vessel's place name is the first thing to read the tables at a touch of the ground.
+The copy of a freed string asked for a nonsense size: "KspHost.Flight.FixedUpdate threw: bad allocation" at frame 574 and once more, the rest of those ticks skipped (the electric
+charge taken one frame later was all one saw). Fixed: the tables are dropped with the bodies (`ForgetMiniBiomes`, called by `~GameHost`). Both ways end on `3e679ae85414adbb` again.
+
+The frame loop catches what a script throws and goes on, as Unity does, and the test printed the first 20 error lines only, which hid it. `capi.save_twin_*` now fails when
+anything in the loop throws. Of the other static tables that point to bodies, vessels or parts (searched by type) none is read after its game: `FlightGlobals::GetBodyByName` checks against the
+living bodies, `ui::BodyTargetable` sets its entry anew at every request, the lists of vessels and parts are emptied.
+
+### The flight autosave
+
+On by default, as in KSP, with KSP's own clean-up of landed debris at the space center (WP-FIX-14, cause 1). The flights whose hash is watched (`capi.flight_slice*`, `capi.kerbalx_orbit`) and
+`tools/perf/frame_bench.c` switch it off themselves (`tests/capi/capi_autosave_off.h`), whatever their length. `capi.save_twin_autosave` runs with the default and guards it.
+
+| flight | autosave off | autosave on (the default) |
+|---|---|---|
+| two-stage test ship, `capi.flight_slice` / `_twin` | `2c4ae66445a41c81` | shorter than the 300 s to the first save |
+| Kerbal X to orbit, `capi.kerbalx_orbit` and the orbit leg of `capi.save_twin_*` | `1bf3edcdaef15470` | `88070a57bd988b81`: the three landed launch clamps go with the first save |
+| Bug-E Buggy on the runway, second leg of `capi.save_twin_*` | `3e679ae85414adbb` | `3e679ae85414adbb` |
+
+The orbit values are those of WP-28c (ablator); this package moves none.
+
+### `ResourceMap` and the missing animation clip
+
+WP-28c, merged here, registers `ResourceScenario` / `ResourceMap` in the host and shows what scanners say (`processing_host.cpp`); the survey's transmission above needs it. The crash on a
+missing clip is WP-FIX-16's and not merged here: not checked. Biome maps stay unread (table above, L).
+
+### Tests
+
+| test | what | red without the change |
+|---|---|---|
+| `capi.jet_flight` | the stock Aeris 3A, flown with keys: lift-off after 10.8 s at 75.7 m/s, 324 m/s at 2475 m after five minutes with 76.7 kN; the intakes' air speed (within 0.02 m/s) and the ratio of their flows as computed from the cfgs; one intake closed: no change; both: 0 kN, "Flame-Out!", kept by a save; opened: runs; at 25 km "Flame-Out!" / "Air combustion failed", at 12 km 22.8 kN | the intake's status is not "Nominal" on the runway |
+| `capi.model_thrust` | an engine outside the table of 19 and an RCS block, with synthetic models: the way flown is a t^2 / 2 from the cfgs' masses and thrusts (5%), only the shown variant's nozzles push, delta-v by the rocket equation (1%) | the staging stack has no delta-v |
+| `capi.scene_hooks` | control points on the navball (0.05 degrees) and over a save; the laboratory's 25.7 science arrive and it offers to send again; 13 progress lines and one "Done!" of the antenna; SAS says why it does not start | the control point is not in the save (the first of its checks; what the laboratory sent was lost before the antenna's fix) |
+| `capi.docking` (extended) | a docking port as the target, unset again | the target stays empty |
+| `capi.career_shell`, `capi.career_earn`, `capi.career_dialogs` (expectations corrected) | the first science milestone and the contract waiting for it | 13760 and 3200 funds missing, the contract still open |
+| `capi.save_twin_*` (extended) | nothing in the frame loop throws; the runway leg ends alike with and without a flight before it | `ForgetMiniBiomes`: 2 exceptions, `b2618df8f480b80c` |
+| unit `WP-28 ModuleOrbitalSurveyor*` (extended) | the survey's data goes out by the vessel's antenna and completes the survey | the event was never sent |
+| `tools.wpfix20_unset_hooks` | above | a hook without a filler and without a line in the list |
+
+By hand, with the game's own models (the untouched install, read only; `core/tools/wpfix20/model_transforms.cpp`, built only with `KSPCORE_BUILD_DEV_TOOLS`): engines 41 modules, all with transforms (60), RCS 6
+of 6 (29), intakes 10 of 10. The table of 19 engines and the models agree: 23 transforms, at most 3.0e-8 m and 0 degrees apart. `capi.jet_flight` passes there too, with the same printed numbers as
+on the mirror (the two intakes and the colliders of the mirror's jet are the reduced models of the same files).
+
+On the mirror the jet needs its reduced colliders: the drag cubes' boxes, the stand-in for a part without a model, reach below an aircraft's wheels, and it stood on its tail. The test writes
+the collider file from `core/data/aero_models`; the host is not changed (colliders: WP-FIX-19).
+
+### Deviations from KSP
+
+- An orbital survey in a game without the `ResourceScenario` gives no science (KSP would throw).
+- `ModuleExperienceManagement`'s question for a signal is asked only while the network runs in the scene (KSP: whenever the difficulty has it on; there it always runs).
+
+### Final gate (Windows, `core/build` deleted first, code of `924ea2ec`: main `c35ee408` and WP-28c `869a9844` merged)
+
+| check | result |
+|---|---|
+| ctest | 146 tests: 143 passed, 0 failed, 3 skipped (`capi.eva_real`, `capi.career_real`, `capi.commnet_real`: they need the local game files) |
+| unit binary, random orders 11 and 27 | 1267 cases, 1777881 assertions, 0 failed, in each |
+| state hashes | as in the table under "The flight autosave"; none moved by this package |
+| `capi.save_twin_plain` / `_saves` / `_autosave` | 0 differences; nothing thrown in the frame loop |
+| `pr_review.py --base origin/main` | 0 failing checks |
+| g++ `-fsyntax-only` (WSL) over the 32 changed `.cpp` | 0 errors |
+
+The runs with the game's own models by hand are from before the merges (`9913a64c`); `part_transforms.*` has not changed since. No tolerance was changed. Expectations changed: the first science milestone in
+the two career references and `capi.career_shell`, and the unit test of a copied transmitter (an empty list instead of none), each from the C#. Not run: anything in Unreal; AddressSanitizer on this branch (WP-FIX-16).
+
+## WP-FIX-16: memory faults, searched with AddressSanitizer (branch `wpfix16`, from int12 `66d1f2e0`, main `386b590f` merged)
+
+The core built with clang's AddressSanitizer and UndefinedBehaviorSanitizer (preset `linux-asan`, README "Sanitizer run"), first the untouched code, then
+the same with the fixes. Beside it a reading of every place that keeps a `Vessel*`, `Part*` or module over a frame: in the C# such a reference
+equals null once the object is destroyed, and a destroyed object's routines stop; here both must be written down. The tools for it: `VesselLink`
+(vessels), `UnityLink` with a `LifeToken` in the class (`ksp/core/unity_link.hpp`, new), `Part::IsLive`.
+
+### What the sanitizers reported
+
+| # | place | fault | can a player hit it | now |
+|---|---|---|---|---|
+| 1 | `KerbalEVA::OnDestroy` (kerbal_eva_core.cpp:561) | one byte written into the freed ladder part when a scene ends, in all six `capi.eva*` processes | yes: leaving a flight in which a kerbal was on a ladder | fixed by WP-33b (in main) and by WP-FIX-14 (#133): listed only |
+| 2 | `StackFlowGraph::UpdatePartVertex` (flow_graph.cpp:50) from the delta-v calculation, `capi.kerbalx_orbit` | the fuel line of a dropped booster, freed when the booster was unloaded, still in the core tank's `fuelLookupTargets` | yes: any rocket with fuel lines on its boosters, once they are 2.3 km away | WP-FIX-14 lets a fuel line leave the list (CompoundPart.cs:283); here `~Part` does it for every part, so a docked port that exploded is covered too. Test in `test_staging.cpp` |
+| 3 | `exit()` with the sim alive | the process-wide owners (`Vessel::SpawnedVessels()`, the crew's inventories, `ProcessState` with the parts database) were destroyed after the module lists and events their contents use: 12 different faults inside `exit()` in one run of `capi_eva` without its last two calls, and a crash in every scene of `capi_lifetime` | only a program that ends without `kspcore_game_shutdown`; the Unreal shell calls it in an orderly end | these three are never destroyed; `capi.lifetime_exit_4`, `_6`. **This is the crash of `capi.eva_pod` at 03:53** (0xC0000005 after "capi.eva: ok"): the test still ended with its sim alive then |
+| 4 | `test_pqs_quadtree.cpp` "QuadMeshColliders seam" | the test's own counters were gone before its scene | no, test only | declared before the scene |
+| 4a | `test_eva_conditions.cpp` with #131 merged | the test's ladder colliders were gone before its kerbal, whose part looks at them since WP-FIX-17 (`KerbalEVA::PartDestroyed`) | no, test only | the fixture forgets them first (`eva_fixture.hpp`) |
+| 5 | `(int)infinity` for the repair kits (wheel_submodules.cpp:919, deployables.cpp:345) | undefined in C++, `int.MinValue` in C# | only with a mass per kit of 0 in `settings.cfg` | `dotnet::ConvToInt32`; `test_wheel_modules_derived.cpp` |
+| 6 | `ModuleGroundSciencePart::ScienceClusterData()` (ground_modules.cpp:86), found by the new test of row 12 | modules and deployed science refer to each other; the scenario frees the cluster, an unloaded craft frees the module | yes: pick up the control station, or walk away from it (hosted since WP-33b) | the fields are `UnityLink`; `test_serenity.cpp` |
+| 7 | `ProtoVessel::Clean` (proto_vessel_clean.cpp:140), `capi.lifetime` in the space center | the log text of cleaned-up debris was made with the reason that belongs to the vessel destroyed two lines before | yes: return to the space center with debris at the KSC | fixed by WP-FIX-14 (#133), which found it at the same time: listed only |
+
+### What reading found (no run had reported these)
+
+"Reach" says whether a player can get there in the host as it is now.
+
+| # | place | fault | reach | now, and the test without a sanitizer |
+|---|---|---|---|---|
+| 8 | `FlightGlobals` target, every vessel's `targetObject` | the target vessel is freed when docking takes it over; virtual calls on it in every later tick | yes: set a target, dock with it so that it is the one taken over | `ForgetTarget` in `~Vessel`; `test_docking.cpp` |
+| 9 | `ModuleWheelBase::vSrfContact` | the ship a wheel stands on is freed the same way | yes: a rover on a ship that docks | `VesselLink`; `test_wheel_modules_derived.cpp` |
+| 10 | milestones FirstLaunch, Rendezvous, TargetedLanding (`achievements.cpp`) | routines started on a vessel ran on after its end | yes: a second after launch, or while a vessel is tracked | they end with the vessel, as Unity's do; `test_vessel.cpp` |
+| 11 | decouplers' ejection forces, two frames later | pushed a part that was destroyed in between | yes: a part that explodes on separation | skipped (ModuleDecouple.cs:154); `test_staging.cpp` |
+| 12 | `ModuleScienceLab` cleaning, `ModuleScienceExperiment`, `DeployedScience`, `Kerbal`, `BaseServo`, `FlightEVA` | routines outlived their object, the vessel or the experiment's part | the lab and the experiment: yes, lost while they work; the others only at scene ends and when a kerbal dies while getting ready | stopped with their object; `test_science.cpp`, `test_serenity.cpp` |
+| 13 | inventory grids (`InventoryHost::grids_`) and the construction panel's registry | a container that is unloaded with its ship or deleted in the editor does not go through `Part.Die`: its grid stayed, listened on, and was removed with a write into the freed module | yes: open a container, then delete it in the editor or fly 2.5 km away | the grid goes with the module (UIPartActionWindow.cs:1774); `test_inventory_ui.cpp` |
+| 14 | questions to the player: overwrite the data, transfer warning, board without the experiments | the answer ran on the module, container or part that was destroyed while the question was open | yes: the part explodes before the answer | checked at the answer (ModuleScienceExperiment.cs:902); `test_science.cpp` for the first two |
+| 15 | animations: `ModuleAnimateGeneric`, `ModuleAnimationGroup` | a model without the named clip: null pointer read, a crash (WP-FIX-14 met it) | only with a model that lacks its clip, as the mirror's empty ones | logged as C#'s NullReferenceException, that click ends; `test_deployables.cpp` |
+| 16 | mission tests and actions, `Mission`, `MissionSystem` (13 fields) | a raw `Vessel*` kept for the whole mission | yes: the vessel of a mission test is lost | `VesselLink`; no test of its own, the fields are private |
+| 17 | prebuilt contract vessels, mission vessels, comet fragments | a raw `Vessel*` kept over a frame | not seen how | `VesselLink`; no test of its own |
+| 18 | `PartRequestParameter` (contracts) | asks for nothing: it removes itself from its contract while it loads, and went on in freed memory | only with a damaged save | a removed parameter lives as long as its contract (PartRequestParameter.cs:196); `test_fineprint2.cpp` |
+| 19 | docking port and claw: the partner port or part | freed while held | no: nothing in the host frees one there | null as in Unity; `test_docking.cpp` |
+| 20 | `ValidatorMode` | defined twice, in two headers: no file could include both | no, build only | one header |
+| 21 | `FlightIntegrator::FixedUpdate` (`capi.processing` crashed with it on GitHub, see below) | a part that dies in the module pass leaves its vessel marked for a rebind; the drift correction in the middle of the integrator does the rebind and frees the `VesselPhysics` the next line integrates into | yes: any part that overheats or passes a limit while its ship is in orbit | the binding is looked up again after the call; `test_flight_integrator.cpp` |
+| 22 | the same in `PartModuleForces::FixedUpdateVessel`, `WheelPhysicsHost::ManagedTick` and `VesselPhysicsHost::AfterStepAll` (several joints break in one step) | the same binding kept over module calls and break events | not seen: needs a module or listener that reads the vessel's state right after a structural change | looked up again; the joints of all breaks are noted first; `test_structure_events.cpp` |
+| 23 | `UpgradeableFacility`'s `waitForLevelSpawn` and `LoadOnSceneStart` (`unit.random_order.42` crashed with it on GitHub, see below) | the routine of a destroyed facility ran on in the process-wide scheduler | no: the hosted game makes a new scheduler for every scene | they end with the facility (`UnityLink`); `test_progress.cpp`; `test_hygiene.cpp` empties the process-wide schedulers after every test case |
+| 24 | `VesselPhysicsHost::ProcessStructuralChanges` between two events of `Part.decouple` (no memory fault; found by the test of row 22) | the change was processed with the old vessel alone, and the separated parts lost their rigid bodies for good | no listener of the host reads a state there | every vessel the parts are in by then is rebound; `test_structure_events.cpp` |
+| 25 | `GamePersistence::LoadGame` with a file cut off before its ROSTER | a game without roster and parameters (Game.cs:297 returns there; C# throws at the first use): null pointer reads in the host | yes: the PC stops while the game saves | refused like an incompatible save; `capi.damaged_save` |
+| 26 | `ShipConstruction::ShipManifest` after a mission has built its ship (`MissionSystem::ConstructShip`; standalone random order 27 crashed with it, see below) | a static raw pointer; the manifest belonged to the `MissionSystem`, which ends with `kspcore_mission_start` (mission_host.cpp:289). The next editor copies its crew from the freed manifest (editor_host_ui.cpp:128) | yes, with Making History: start a mission, go back to the main menu, open another game, place a part or load a craft in the VAB. By reading also: a launch whose ship cannot be loaded, then the VAB (`GameHost::LaunchCraft`) | an owner beside the pointer keeps it until the next one is set, as C#'s static does (MissionSystem.cs:889); `test_mission_spawn.cpp`, `capi.mission` |
+
+Read and in order: event listeners (224 classes; milestones, contracts and parameters unregister through `ProgressTracking::OnDestroy` and
+`ContractSystem::OnDestroy`), `FlightCamera`, contact host, flight logger, `EvaHost` triggers, delta-v callbacks, transmitters, currency exchange,
+upgradeable buildings, terrain objects, the lists of a deployed science cluster, `BodyTarget`. Left as it is: `ResetToPhysicalPart(Part*)` in
+`inventory/construction.cpp` and the raw `Part*` fields of `EVAConstructionModeEditor`: construction with the mouse is not hosted yet (left open by WP-33c);
+`StartNonCollidePeriod` keeps `fromPart` for about a second and nothing frees it there. Seen beside it, not changed: `Vessel::Die` does not clear the
+target as Vessel.cs:3243 and :3279 do; the host sets neither `DockingEnvironment::vesselTarget` nor `FlightCoMTracker::setVesselTarget`.
+Third-party code (Jolt, MiniZip): no report.
+
+### Lifetimes
+
+`tests/capi/capi_lifetime.c` (ctest `capi.lifetime`): nine scenes (none; flight; flight with a quickload queued; flight paused in map view; a kerbal
+on the ladder; a kerbal falling; editor with a part at the cursor; space center; tracking station), the sim destroyed in each, the game shut down and started again, three rounds in one
+process. Every start must reach the same `kspcore_snapshot_hash` in all rounds. On Linux a generated file also lists the statics of the headers
+that still point to something afterwards. `capi.lifetime_exit_4` and `_6` end the process with the sim alive.
+
+**The crash WP-FIX-17 reported (#131): `kspcore_sim_destroy`, then `kspcore_game_shutdown`, with a kerbal outside.** Not there any more. Checked under the
+sanitizers on this branch together with int14 (WP-33b, #131, in a second run also #133; in main since #137): the scenes "a kerbal on the ladder" and "a kerbal falling" in three
+rounds, and WP-FIX-17's own `capi_retracted_ladder.c` with the sim destroyed before the shutdown, once at its end and once while the kerbal hangs on
+the ladder: no crash, no report. The same sequence on int12 gives fault 1 above, the write into the freed ladder part, and that is what WP-33b
+removed; int14 was not run without this branch. The lasting test for it is `capi.lifetime`.
+
+### Four crashes seen now and then (2026-12-24)
+
+The first three on GitHub, the fourth on this PC; each run repeated without it.
+
+**`capi.processing`, flight `exhaust` (`linux-rel` and `linux-gcc-rel`, PR #142): row 21.** The flight heats a tank in the exhaust until it explodes, in a 100 km orbit.
+The explosion comes after the part modules and before the flight integrators; the integrator's drift correction then has the change processed and goes on with
+the freed rigid-body record. glibc spoils the first bytes of freed memory with a value that is random per process, so it crashed now and then on Linux
+and never here. Confirmed on the unfixed
+`wp28c` (869a9844) under AddressSanitizer, `exhaust` alone: freed in `FlightIntegrator::FixedUpdate` by `OffsetVelocity` (flight_integrator.cpp:443, through
+`ProcessStructuralChanges`), read one line later in `Integrate` (:444), then the crash.
+
+**`unit.random_order.42` (`windows test (1/2)`, PR #140): row 23.** `test_wp19c_flows.cpp` "VesselRetrieval" only advanced the frames. Seven cases earlier in that order,
+"WP-54d PRELAUNCH at the KSC launch pad and runway" had left the routine `waitForLevelSpawn` of a facility on its own stack in the process-wide scheduler, and
+nobody had advanced a frame since. Reproduced: Microsoft's `rand` preloaded under Linux gives the order of Windows; the sanitizers report exactly that read
+and nothing else in the first 190 cases of the order.
+
+**`capi.fx_legacy` (`linux-rel`, `uenext` `c1524938`): two tests in one folder.** The host uses only the PARENT of `saves_dir`: the saves are under
+`<parent>/saves`. `capi.fx` was given `.../ksp/saves`, `capi.fx_legacy` `.../ksp/saves_legacy`, both games are called "fx", and ctest started them 0.2 s
+apart: both wrote and read the same `saves/fx/persistent.sfs`. The flight that reads it while the other one is writing it finds an empty or half file, the scene
+does not start, the test returns 1 with its sim alive, and `exit()` crashes (row 3, not fixed in `c1524938`). This is from reading the code and
+the start times in GitHub's log; it is NOT reproduced yet.
+Now: the test has a folder of its own; `kspcore_game_init` refuses a `saves_dir` that is not called "saves"; a save cut off before its roster counts as
+unreadable (row 25); `capi.damaged_save` launches, loads, flies and resumes with 15 kinds of damaged `persistent.sfs` and then the whole one again. Ruled out before: cause 4 of
+WP-FIX-14 (no booster is freed before the end of the flight), and the sanitizers are silent in both `capi.fx*` flights with and without WP-FIX-14's fixes.
+
+**Random order 27, "WP-FIX-16 the inventory host drops the grid of a container that is destroyed" (this PC, 19:14; the same order passed in ctest beside it): row 26.**
+The inventory host reads `ShipConstruction.ShipManifest` in the editor. "WP-54d MissionSystem.SetupFlight", 13 cases earlier, had left it on the manifest of a
+`MissionSystem` that was gone. Narrowed down: each of the three cases that build a mission ship, together with the inventory case alone, crashes (8 of 9
+runs); with a mission case that builds none, 0 of 3. The fault is the game's, not the test's.
+
+### Deviations from KSP
+
+- A docking port whose partner was destroyed while "Acquire" goes back to "Ready"; ModuleDockingNode.cs:883 throws in every tick there.
+- `~Vessel` clears the target; in C# it stays on the dead component, whose fields can still be read.
+- `~Part` leaves every other part's `fuelLookupTargets`; in C# the dead part stays in the list. The only number that could tell is the divisor in
+  `Part.RequestFuel` (Part.cs:4696), which nothing calls.
+- The transfer question of a destroyed experiment does nothing; C# would still copy its data out of the dead object.
+
+- A container that is destroyed leaves the construction panel's registry silently; C# throws once at the next look (EVAConstructionModeController.cs:513).
+
+All other changes give the numbers they gave before: the state hashes did not move.
+
+### Runs
+
+Sanitizers (clang 18, Ubuntu 24.04 in WSL, `-j3`; "report" = a line in the table above):
+
+| tree | tests | result |
+|---|---|---|
+| int12, untouched | `capi.*`: 65, two skipped | pass, 462 s; rows 1, 2 |
+| int12, untouched | the other 60 (unit shards, random orders, corpus, goldens, captures) | pass, 1,236 s; rows 4, 5 |
+| this branch before main was merged | `capi.*`: 60 | pass, 406 s; row 1 |
+| this branch + int14 | `capi.*`: 64, two skipped | pass, 448 s; no report |
+| this branch + int14 | `capi.lifetime` (three rounds, nine scenes), `_exit_4`, `_exit_6` | pass, 184 s; no report (before #133: row 7) |
+| this branch + int14 | the other 65 | 64 pass, 1,358 s; row 4a, and a wrong expectation in the new lab test (row 12), which had never run. Both corrected; not run again under the sanitizer (the PC stopped at 10:14 and its build trees had to go), they pass in the normal build |
+| this branch + int14, with those corrections | 19 `capi.*` that load a career, a kerbal or an inventory | pass (`career_real` skipped), 127 s; no report |
+| the same, with the leak check | lifetime, `_exit_4`, flight_slice, editor, career, eva, inventory | only `capi_eva.c` itself does not free its config node handles (12.7 MB); the core leaks nothing |
+
+
+Normal build (Windows, fresh, main `630088bd` merged, 2026-12-24 16:43 to 17:01): ctest 134 of 136 pass, 2 skipped; `capi.lifetime` 53 s; unit binary 1278 of 1278 cases,
+1,777,946 assertions, in the random orders 11 and 27; `pr_review` 0 failing checks. State hashes unmoved: `capi.flight_slice_twin` 2c4ae66445a41c81,
+`capi.kerbalx_orbit` 1d5bfde53474dab6. gcc's syntax check over the 39 changed `.cpp` files: no message.
+
+### Proposal, not added: a GitHub job
+
+Weekly and by hand (`schedule` + `workflow_dispatch`), ubuntu-24.04, preset `linux-asan`: one job builds and runs `capi.*` and the
+rest, reads the `san.*` files and fails if there is one. Measured here with three jobs: build 23 to 27 min (870 steps, 12 GB), `capi.*` 8 min, `capi.lifetime` 3 min, unit binary
+and the rest 23 min: about an hour. GitHub's four slower cores: expect 1.5 to 2 hours, so `-j4`, a job limit of 180 min, a compiler cache (it can save most of the
+build), and longer limits for `unit.shard.3` and `.7` (575 and 900 s of 1,200 s here). Stable as far as seen: no test failed or timed out because of the
+sanitizers, and no report came and went; but each tree ran only once or twice. As a gate for every pull request it is too slow.
+
+### Not done, not run
+
+- `capi.eva_real` and `capi.career_real` skip without extracted game data.
+- What exists only on Windows (the 3D mouse, `SpaceNavigator`) was not under a sanitizer; `capi.lifetime` runs there without one.
+- ThreadSanitizer was not part of this package.
+- Unreal is on hold: the shell's own end (`KspSim.cpp`) was only read.
+
 ## WP-FIX-22: the craft list, the launch dialog and KSP's preset ships (branch `wpfix22`)
 
 Cause of the first-Unreal-run finding (18 preset ships broken in the VAB list; `KspUe5.Editor.StockCraft` could not open the Kerbal X): KSP's
@@ -11669,3 +12241,117 @@ Gate with `origin/main` (#145) merged in: build rc 0; ctest 145 of 145; unit bin
 and 27; `pr_review.py` 0 failing; hashes `capi.flight_slice_twin` 2c4ae66445a41c81 and `capi.kerbalx_orbit` 1d5bfde53474dab6, as on `main`. WSL
 `g++ -fsyntax-only` over the changed `core/src` files and `gcc` over `capi_craft_list.c` are clean. One earlier run failed in `unit.shard.5`: the
 `WP-13 craft trees` case needed another case to have registered the part renames first; it now registers them itself.
+
+## WP-FIX-21: every engine pushes (branch `wpfix21`, from wp28c `869a9844` = #142; `int16` `7ec37195` = #148 merged: main `77e910e4`, #142, #146, #140)
+
+An engine that burned its fuel and showed its thrust could push nothing: the hosted game knew the thrust transforms of 19 engines, from one file, and stayed silent about the
+others. LV-T45 and LV-T30 were among them. The part's own model answers now, for every engine, gimbal and RCS block, also those of mods.
+
+### Where a transform comes from
+
+`src/host/part_transforms.cpp` (from WP-FIX-20, one class for flight and editor), in this order:
+
+1. the part's model (`Part.FindModelTransforms`): every transform with the name in the cfg (`thrustVectorTransformName`, `gimbalTransformName`, `thrusterTransformName`), in the order
+   of the hierarchy; RCS nozzles at their present place in the live model, with the ones a variant hides switched off;
+2. where no model can be read (the repository's mirror has empty `.mu` files): `data/engine_thrust_transforms.json` (39 engines, was 19) and `data/rcs_thruster_transforms.json`
+   (6 parts, new); the variant's hidden nozzles from the cfg;
+3. neither: the module runs and pushes nothing, as in KSP (ModuleEngines.cs:1552 goes over an empty list; ModuleRCS.cs:491), and one warning names the part, once in a run.
+   KSP itself writes no line for an engine: the warning is an addition.
+
+Exact: `PartTransforms::Place` composes a chain as Unity does, every product rounded to float32 (`Transform.position` and `rotation` are native). Of the 19 old entries one value
+changed: the x of omsEngine's nozzle, `b28c3b30` -> `b28c3b2d` (2e-14 m), because `mu_transforms.py` multiplied quaternions in another order than the one that the delta-v capture
+confirms (`w = (lw*rw - lx*rx) - (ly*ry + lz*rz)`). The other 18 keep their bits.
+
+`tools/wp17/stage_engine_models.py --game-root <install> --kind engines|rcs` and `mu_transforms.py --kind ...` wrote the tables from the unmodded install (a Python without numpy is enough);
+every entry has the origin and the sha256 of its `.cfg` and `.mu`. The model of a part is found by KSP's rule: the first MODEL node (PartLoader.cs:1765), else the first
+model of the cfg's folder (GameDatabase.cs:739), not the value of `mesh`.
+
+**39 engine types, 20 of them silent before.** WP-28c wrote "29 of the 48": it had counted 9 old versions in folders called `zDeprecated`, which the game database does not enter
+(UrlDir.cs:627). The part database captured in the running game (`harness/captures/out2/part_database.json`) has the same 39 engine and 6 RCS parts with the same 47 modules,
+transform names and throttle flags / thrusts; `capi.push_cases` compares them. The 20: `Clydesdale`, `LaunchEscapeSystem`, `Mite`, `RAPIER`, `Shrimp`, `Size2LFB`, `Size2LFB.v2`,
+`Size3EngineCluster`, `Thoroughbred`, `engineLargeSkipper.v2`, `liquidEngine`, `liquidEngine.v2` (LV-T30), `liquidEngine2.v2` (LV-T45), `liquidEngineMini.v2`, `nuclearEngine`,
+`radialEngineMini.v2`, `smallRadialEngine`, `smallRadialEngine.v2`, `solidBooster1-1`, `turboJet`. A craft from before 1.12 that names an old version gets the new one from KSP's own
+upgrade (`SaveUpgradePipeline/v1120_*.cs`), so the Kerbal X with its `liquidEngine1-2` always flew with the listed `liquidEngineMainsail.v2`.
+
+### Three more faults that the new test showed
+
+- **An engine without a body of its own.** `omsEngine` (`PhysicsSignificance = 1`) burned and pushed nothing although it was in the table: `ModuleEngines::ThrustUpdate` asked whether
+  the part has a Rigidbody; KSP's `Part.Rigidbody` (Part.cs:1049) then answers with the parent's. The only stock engine of this kind; the Dynawing carries it.
+- **W A S D and the throttle keys with RCS on.** The bindings of KSP have a second key for the docking mode (`TRANSLATE_DOWN` = I, or W while docking; `TRANSLATE_FWD` = H, or left Shift
+  while docking, GameSettings.cs:1265-1270). The host never said that a flight has a mode (`FlightUIModeControllerSeam`), and without it every binding counts always
+  (InputBinding.cs:41): W pitched and translated, Shift opened the throttle and fired the RCS. The flight scene now starts in the staging mode, as in FlightUIModeController.cs:241.
+  Not ported: the docking mode itself (its button and its Delete key). `capi.inventory` had encoded the fault: it turned a ground part with A. KSP turns it with `TRANSLATE_LEFT`
+  (ModuleInventoryPart.cs:1346), J, as its own hint on the screen says (KerbalEVA.cs:6995); the test presses J now and checks that A does nothing.
+- **An intake made from its prefab** asked for resource 0 when the craft file has no MODULE nodes: `resourceId`, `resourceUnits` and `densityRecip` are public members, which Unity's
+  Instantiate copies (`ModuleResourceIntake::CopySerializedFrom`).
+
+### The other modules that name a transform
+
+None of them reads a list: all look in the part's live model (`part_model_host.cpp`, `game_host.cpp`), so a new part or a mod works. Checked by hand against every model of the
+unmodded install: of the 18 kinds of transform names that these modules carry on stock parts (103 uses) none is missing in its model. The EVA kerbals' parachutes have no `.mu` to look in, and
+the magnetometer has no pivot in KSP either (`isTracking = false`, ModuleDeployablePart.cs:547).
+
+| Module | What it takes from the model | What happens without a readable model |
+|---|---|---|
+| ModuleDecouple | nothing: the push goes along the cfg's attach node | the same |
+| ModuleAnchoredDecoupler | the anchor, which leaves with the other part (visual); the push is the cfg's `explosiveDir` | pushes; the anchor is not moved |
+| LaunchClamp | tower, anchor and arm: how far the tower reaches down | holds, with the prefab's tower |
+| ModuleParachute | canopy and cap (visual); the drag is that of the drag cubes | its start ends with the NullReferenceException that KSP has there (ModuleParachute.cs:343) |
+| ModuleDeployableSolarPanel, Radiator, Antenna | pivot, the ray's origin, the pieces that break off | has no pivot and does not turn to the sun |
+| ModuleResourceHarvester, Asteroid / Comet drill | the impact point and its direction | finds no ground, digs nothing |
+| ModuleDockingNode, ModuleGrappleNode | the port's place and direction, the control point | does not dock; KSP's own warning in the log (ModuleDockingNode.cs:569) |
+| ModuleControlSurface, ModuleAeroSurface | the surface's place and axis | taken as present, at the part's origin |
+| ModuleResourceIntake (WP-FIX-20) | the direction of the intake | no air, one warning |
+
+Not covered by this (known, in `tools/wpfix20/unset_hooks_allowed.txt`): the claw never grabs (`GrappleEnvironment`), shrouds on a docking port (`ModuleJettison`), attach nodes that
+follow a transform (`Part::nodeTransformResolver`; no stock part has a `NODE` node).
+
+### Gates
+
+| Gate | What it compares | Result |
+|---|---|---|
+| `capi.push_cases` | the parts that push here against the part database captured in the running game | 47 modules of 45 parts (39 engine types, 6 with RCS), the same |
+| `capi.push`, `capi.push_reference` | a small ship for each of the 39 engines and each of the 15 variants of the 6 RCS parts takes off or stands on the pad in a hosted flight, by key and command as a player gives them; every force that a part hands to the physics, at full and at 50 % thrust limit, both modes of `RAPIER` and `turboJet`, and RCS under each of the 12 keys | 55 engine nozzles, 48 RCS nozzles, 0 missing; 1,319 forces; largest differences 2.5e-6 of the size (limit 2e-5), 5.1e-7 in direction (2e-6), 1.5e-6 m in the point (1e-4) |
+| `capi.lift_off` | ComSat Lx with the LV-T45 that the editor offers, PT Series Munsplorer with its LV-T30 | 586.8 m and 300.2 m above the pad after 10 s; with the old table -1.5 m and -0.8 m |
+| `tools.wpfix21_model_and_table` | model against table, C++ against Python, bit for bit | on GitHub the parts of the mirror; by hand all stock parts, see below |
+| `capi.model_thrust` | new case: a model without the transform burns, does not move and is named in one warning | passes |
+
+The judge (`tools/wpfix21/push_reference.py`) shares no code with the port: throttle with its spool-up and spool-down (ModuleEngines.cs:1355), mass flow and curves (:1454, :2055), one
+share per nozzle (:692), `carryOverThrottle` (MultiModeEngine.cs:243), RCS commands (ModuleRCS.cs:211). Its one common input with the port is the table of nozzles; therefore it also asks, from
+the cfg alone, that a stack engine pushes along its axis towards its top node, and the table itself is compared with the real models:
+
+**Red before:** the same program with the old table of 19 engines and no RCS table: 33 of the 35 cases that were silent (20 engines, 15 RCS variants) give no force. The two others, `turboJet`
+and `linearRcs`, get theirs from the real models that `data/aero_models` has had since the aerodynamics packages, which the host reads now.
+
+**With the game's real models** (unmodded install, read only, nothing of it in the repository): the 41 engine, 22 gimbal and 6 RCS modules find their 122 transforms, all with the same bits as the
+tables; the same 54 ships give 1,319 forces, 0 missing, largest differences 2.5e-6 / 5.3e-7 / 1.5e-6 m.
+
+### State hashes
+
+| | before (`wp28c`) | with this package |
+|---|---|---|
+| `capi.flight_slice_twin` | `2c4ae66445a41c81` | `2c4ae66445a41c81` |
+| `capi.kerbalx_orbit`; orbit leg of `capi.save_twin_plain` and `_saves` | `1bf3edcdaef15470` | `1bf3edcdaef15470` |
+| orbit leg of `capi.save_twin_autosave` | `88070a57bd988b81` | `88070a57bd988b81` |
+| the rover on the runway (second leg of the three) | `3e679ae85414adbb` | `3e679ae85414adbb` |
+
+The Kerbal X carries none of the 20 engines and no omsEngine. The RCS of its mk1-3pod pushes now, but the pilot script never switches RCS on, so the flight stays the same.
+No other gate records a state hash. Crafts of the repository that fly differently now, because parts of theirs push that did not: E42, Osprey, Ravenspear Mk1, Rocket-power VTOL, Satellite Launcher, GDLV3, Mun Base, Orbital Scanner, PT Series Munsplorer, Science Jr
+(engines); Aeris 4A, Crater Crawler, Dynawing, Kerbal 1, 1-5, 2, Learstar A1, MEV_Daring, Orbiter 1A (RCS; Dynawing and Learstar A1 also omsEngine). All gates that fly them pass
+unchanged. One gate changed: `capi.inventory` (above).
+
+### Verification
+
+- Fresh `core/build` on Windows at `75c56fe0` (with `int16`): 0 build errors, ctest 158 tests, 0 failed, 3 of them skipped (`capi.career_real`, `capi.eva_real` and `capi.commnet_real`
+  need the game folder). The hashes above are from this run.
+- Unit tests in random order 11 and 27: 1,286 cases, 1,779,146 assertions, 0 failed. `pr_review.py` 0 failing checks. The flights and the comparison with the real models were repeated on
+  this build.
+- No tolerance and no golden was changed.
+- Not done: nothing of this was looked at in Unreal; no force was compared with a recording of the running game.
+
+### Seen, not fixed here
+
+- The docking mode of the flight screen (`FlightUIModeController`, keys Insert and Delete): not ported.
+- Three construction contract types throw when they are made (`ContractDefs::PreBuiltCraftDefs` and `constructionParts` are never loaded in the hosted game), and the firework launcher
+  has no presets (`FireworkEnvironment`). Found by reading, with a search for plain variables of the headers that no source file sets; `tools/wpfix20/unset_hooks.py` looks at
+  `std::function` hooks only.

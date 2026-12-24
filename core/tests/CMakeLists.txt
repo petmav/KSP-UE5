@@ -181,6 +181,13 @@ if(KSPCORE_PCH)
     target_precompile_headers(kspcore_tests PRIVATE pch.hpp)
     set_source_files_properties(test_main.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif()
+# WP-FIX-20 / WP-FIX-21: the thrust, gimbal, RCS and intake transforms of the parts' models against the tables of core/data, bit for bit; here with the models of the
+# repository, by hand with an install's
+add_executable(model_transforms ${PROJECT_SOURCE_DIR}/tools/wpfix20/model_transforms.cpp)
+target_link_libraries(model_transforms PRIVATE kspcore)
+ksp_set_build_flags(model_transforms)
+target_include_directories(model_transforms PRIVATE ${PROJECT_SOURCE_DIR}/third_party ${PROJECT_SOURCE_DIR}/tools/support)
+add_test(NAME tools.wpfix21_model_and_table COMMAND model_transforms ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_BINARY_DIR}/model_transforms_work ${CMAKE_CURRENT_SOURCE_DIR}/data)
 if(KSPCORE_BUILD_DEV_TOOLS)
 # WP-PERF-1: per-frame timing of the flight host (tools/perf/frame_bench.py runs it; not a test)
 add_executable(frame_bench ${PROJECT_SOURCE_DIR}/tools/perf/frame_bench.c capi/hud_probe.cpp)
@@ -324,8 +331,9 @@ add_test(NAME capi.fx_reference COMMAND ${Python3_EXECUTABLE} -I
 set_tests_properties(capi.fx_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED fx_dump)
 # WP-UE-16c: the legacy fx_* objects, on the stock Kerbal X with the SYNTHETIC prefab data of tests/data/wpue16c (written by
 # ue5/Tools/test_extract_fx_particles.py); the reference is tools/wpue16c/legacy_fx.py
+# (its own game folder: the two flights run at the same time, and both write saves/fx/persistent.sfs under the parent of the saves folder)
 add_test(NAME capi.fx_legacy
-         COMMAND capi_fx ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_fx_work}/ksp/saves_legacy
+         COMMAND capi_fx ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_fx_work}/legacy/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_fx_work}/fx_legacy_dump.tsv ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue16c)
 set_tests_properties(capi.fx_legacy PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP fx_legacy_dump ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 add_test(NAME capi.fx_legacy_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpue16b/fx_reference.py
@@ -540,6 +548,41 @@ add_test(NAME capi.eva_real
 set_tests_properties(capi.eva_pod capi.eva_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
 add_test(NAME tools.eva_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/reference.py --check)
 add_test(NAME tools.eva_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/test_extract_eva_kerbals.py)
+# WP-FIX-16: the sim destroyed in every scene, the game shut down and started again in one process, twice; each start reaches the same states
+add_executable(capi_lifetime capi/capi_lifetime.c)
+target_include_directories(capi_lifetime PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_lifetime PRIVATE kspcore)
+# what the process-wide statics of the headers still hold once the sim is gone. Not on MSVC: its symbol names carry the access, so the
+# generated file, which opens the private members, would look at other variables there
+if(NOT MSVC)
+    set(_probe ${CMAKE_CURRENT_BINARY_DIR}/lifetime_probe.cpp)
+    file(GLOB_RECURSE _probe_headers CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/include/ksp/*.hpp)
+    add_custom_command(OUTPUT ${_probe} COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix16/static_probe.py ${PROJECT_SOURCE_DIR}/include ${_probe}
+                       DEPENDS ${PROJECT_SOURCE_DIR}/tools/wpfix16/static_probe.py ${_probe_headers} VERBATIM)
+    target_sources(capi_lifetime PRIVATE ${_probe})
+    target_include_directories(capi_lifetime PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
+    target_compile_definitions(capi_lifetime PRIVATE KSP_LIFETIME_PROBE)
+    set_source_files_properties(${_probe} PROPERTIES COMPILE_OPTIONS "-w")
+endif()
+add_test(NAME capi.lifetime
+         COMMAND capi_lifetime ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${CMAKE_CURRENT_BINARY_DIR}/capi_lifetime_work/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+set_tests_properties(capi.lifetime PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# the process ends with the sim alive, in flight with a kerbal outside and in the editor: exit() must not destroy what the statics still own
+foreach(_c 4 6)
+    add_test(NAME capi.lifetime_exit_${_c}
+             COMMAND capi_lifetime ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${CMAKE_CURRENT_BINARY_DIR}/capi_lifetime_exit_${_c}_work/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" 0 ${_c})
+    set_tests_properties(capi.lifetime_exit_${_c} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
+# WP-FIX-16: a launch and a load with a persistent.sfs that is empty, cut off or full of zeros
+add_executable(capi_damaged_save capi/capi_damaged_save.c)
+target_include_directories(capi_damaged_save PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_damaged_save PRIVATE kspcore)
+add_test(NAME capi.damaged_save
+         COMMAND capi_damaged_save ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${CMAKE_CURRENT_BINARY_DIR}/capi_damaged_save_work/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.damaged_save PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-33b: inventories, ground parts and the construction panel in the hosted game; the answers against tools/wp33b/check_inventory.py
 add_executable(capi_inventory capi/capi_inventory.c)
 target_include_directories(capi_inventory PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -974,6 +1017,45 @@ endforeach()
 set_tests_properties(capi.save_twin_plain PROPERTIES FIXTURES_SETUP save_twin)
 set_tests_properties(capi.save_twin_saves capi.save_twin_autosave PROPERTIES FIXTURES_REQUIRED save_twin)
 
+# WP-FIX-20: a stock jet from the runway through the C ABI: air by its intakes, five minutes of flight, closed intakes, the engine's ceiling
+add_executable(capi_jet_flight capi/capi_jet_flight.c)
+target_include_directories(capi_jet_flight PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_jet_flight PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_jet_flight PRIVATE m)
+endif()
+set(_jet_work ${CMAKE_CURRENT_BINARY_DIR}/capi_jet_flight_work)
+add_test(NAME capi.jet_flight
+         COMMAND capi_jet_flight ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_jet_work} ${_jet_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 3A.craft")
+set_tests_properties(capi.jet_flight PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-FIX-20: an engine outside the host's table and an RCS block push where their models' transforms are. SYNTHETIC models (written by the test)
+add_executable(capi_model_thrust capi/capi_model_thrust.c)
+target_include_directories(capi_model_thrust PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_model_thrust PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_model_thrust PRIVATE m)
+endif()
+set(_thrust_work ${CMAKE_CURRENT_BINARY_DIR}/capi_model_thrust_work)
+add_test(NAME capi.model_thrust
+         COMMAND capi_model_thrust ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_thrust_work} ${_thrust_work}/ksp/saves -)
+set_tests_properties(capi.model_thrust PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-FIX-20: a hook of core/include that nothing in core/src fills fails this until it is filled or in the reviewed list (unset_hooks_allowed.txt)
+add_test(NAME tools.wpfix20_unset_hooks COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix20/unset_hooks.py)
+# WP-FIX-20: control points and the laboratory's transmission, which did nothing in a hosted flight (src/host/scene_hooks.cpp)
+add_executable(capi_scene_hooks capi/capi_scene_hooks.c)
+target_include_directories(capi_scene_hooks PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_scene_hooks PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_scene_hooks PRIVATE m)
+endif()
+set(_hooks_work ${CMAKE_CURRENT_BINARY_DIR}/capi_scene_hooks_work)
+add_test(NAME capi.scene_hooks
+         COMMAND capi_scene_hooks ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_hooks_work}/ksp/saves -)
+set_tests_properties(capi.scene_hooks PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
 # WP-40d: the editor's action groups, resource amounts, variants, part switches and subassemblies through kspcore_editor.h on the stock craft
 # Kerbal X; tools/wp40/vehicle_reference.py reads the craft and the .cfg files itself and checks the dump and the saved craft files.
 add_executable(capi_editor_vehicle capi/capi_editor_vehicle.c)
@@ -1128,6 +1210,46 @@ add_test(NAME capi.tylo_creep_reference
          COMMAND ${_tylo_reference} --judge ${_tylo_work}/dump.tsv --leg ${KSP_GAMEDATA_ROOT}/GameData/Squad/Parts/Utility/landingLegLT-2/landingLegLT-2.cfg
                  --craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Two-Stage Lander.craft")
 set_tests_properties(capi.tylo_creep_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "tylo_cases;tylo_dump")
+
+# WP-28c: every stock PartModule with a FixedUpdate / Update of its own is called by the hosted flight, or listed with the reason why not
+add_test(NAME tools.wp28c_module_ticks COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp28c/module_ticks.py)
+# WP-28c: generators, alternators, converters, drills, radiators, ablators and the science lab in the hosted flight: scripted flights of small
+# craft (written by the reference script) through the C ABI, every step recomputed by tools/wp28c/processing_flight_reference.py
+add_executable(capi_processing capi/capi_processing.c capi/processing_probe.cpp)
+target_include_directories(capi_processing PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_processing PRIVATE kspcore)
+set(_processing_work ${CMAKE_CURRENT_BINARY_DIR}/capi_processing_work)
+file(MAKE_DIRECTORY ${_processing_work})
+set(_processing_reference ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp28c/processing_flight_reference.py)
+add_test(NAME capi.processing_cases COMMAND ${_processing_reference} --cases ${_processing_work})
+set_tests_properties(capi.processing_cases PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP processing_cases)
+add_test(NAME capi.processing
+         COMMAND capi_processing ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_processing_work} ${_processing_work}/ksp/saves ${_processing_work}
+                 ${_processing_work}/cases.txt ${_processing_work}/dump.tsv)
+set_tests_properties(capi.processing PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED processing_cases FIXTURES_SETUP processing_dump
+                     ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.processing_reference COMMAND ${_processing_reference} --judge ${_processing_work}/dump.tsv)
+set_tests_properties(capi.processing_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "processing_cases;processing_dump")
+
+# WP-FIX-21: every stock engine and RCS thruster ignited on a small ship in the hosted flight; force, direction and point of every nozzle recomputed from the cfg
+# files by tools/wpfix21/push_reference.py. And a craft with an LV-T45 and one with LV-T30 engines leave the pad.
+add_executable(capi_push capi/capi_push.c capi/push_probe.cpp)
+target_include_directories(capi_push PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_push PRIVATE kspcore)
+set(_push_work ${CMAKE_CURRENT_BINARY_DIR}/capi_push_work)
+set(_push_reference ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix21/push_reference.py)
+add_test(NAME capi.push_cases COMMAND ${_push_reference} --cases ${_push_work})
+set_tests_properties(capi.push_cases PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP push_cases)
+add_test(NAME capi.push COMMAND capi_push ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_push_work}/ksp/saves ${_push_work} ${_push_work}/dump.jsonl)
+set_tests_properties(capi.push PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED push_cases FIXTURES_SETUP push_dump ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.push_reference COMMAND ${_push_reference} --judge ${_push_work}/dump.jsonl)
+set_tests_properties(capi.push_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED "push_cases;push_dump")
+set(_lift_work ${CMAKE_CURRENT_BINARY_DIR}/capi_lift_work)
+file(MAKE_DIRECTORY ${_lift_work})
+add_test(NAME capi.lift_off
+         COMMAND capi_push ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_lift_work}/ksp/saves lift
+                 "${_push_work}/ComSat Lx LV-T45.craft" 10 100 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/PT Series Munsplorer.craft" 10 100)
+set_tests_properties(capi.lift_off PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED push_cases ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
 # WP-39c: the communication network in the hosted game (kspcore_commnet.h): a probe behind the Mun, a relay, what is refused without
 # contact, science with and without a link, save and load, the network off. The link states are checked against tools/wp39c/check_links.py.

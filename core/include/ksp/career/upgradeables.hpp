@@ -17,6 +17,7 @@
 #include "ksp/career/career_environment.hpp"
 #include "ksp/config/config_node.hpp"
 #include "ksp/core/coroutine.hpp"
+#include "ksp/core/unity_link.hpp"
 #include "ksp/dotnet/collections.hpp"
 #include "ksp/dotnet/enum.hpp"
 #include "ksp/events/game_events.hpp"
@@ -95,6 +96,7 @@ public:
     std::string name;                // GameObject.name (UpgradeableFacility.GetLevelText logs it)
     std::string compiledId;          // HierarchyUtil.CompileID(transform, "SpaceCenter") of this object (the host fills it)
     bool activeInHierarchy = true;   // gameObject.activeInHierarchy
+    LifeToken lifeToken;             // for UnityLink: Unity ends the coroutines of a destroyed object (WP-FIX-16)
     std::vector<UpgradeLevel>& UpgradeLevels() { return upgradeLevels_; }   // :98
     int FacilityLevel() const { return facilityLevel_; }                   // :122
     int MaxLevel() const { return static_cast<int>(upgradeLevels_.size()) - 1; }  // :124

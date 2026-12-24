@@ -19,9 +19,12 @@
 #include "ksp/modules/module_rcs.hpp"
 #include "ksp/modules/module_resource_intake.hpp"
 #include "ksp/modules/module_reaction_wheel.hpp"
+#include "ksp/modules/resource_processing.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part.hpp"
+#include "ksp/physics/exhaust_damage.hpp"
 #include "ksp/physics/krakensbane.hpp"
+#include "ksp/physics/part_processing.hpp"
 #include "ksp/resources/resource_flow_host.hpp"
 #include "ksp/serenity/base_servo.hpp"
 #include "ksp/save/save_enums.hpp"
@@ -202,18 +205,19 @@ void PartModuleForces::FixedUpdate(VesselPhysicsHost& host) {
     engineForces = rcsForces = surfaceForces = wheelTorques = 0;
     gimbalUpdates = gimbaledThrustTransforms = 0;
     servoFixedUpdates = 0;  // WP-20g
+    ++ResourceProcessingEnvironment::messagePass;  // WP-28c
     const std::vector<Vessel*> vessels = FlightGlobals::Vessels;
     for (Vessel* v : vessels) {
         // (a vessel destroyed by an earlier one's modules in this pass gets no further callbacks, as in FlightScene)
         if (v == nullptr || std::find(FlightGlobals::Vessels.begin(), FlightGlobals::Vessels.end(), v) == FlightGlobals::Vessels.end()) continue;
         if (!v->loaded || v->state == Vessel::State::DEAD) continue;
-        FixedUpdateVessel(*v, host.Find(*v));
+        FixedUpdateVessel(*v, host.Find(*v), &host);
     }
     for (Part* p : std::exchange(exploding, {}))
         if (p->State() != PartStates::DEAD) p->explode();
 }
 
-void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
+void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp, const VesselPhysicsHost* host) {
     const std::vector<Part*> parts = v.parts;
     for (Part* part : parts) {
         if (part == nullptr) continue;
@@ -225,6 +229,7 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
         for (size_t i = 0; i < part->Modules().Count(); ++i) {
             PartModule* m = part->Modules().GetModule(i);
             const FlightRole role = m->Role();  // a class added to this chain needs a role of its own (FlightRole, ClassifyFlightRole)
+            if (host != nullptr) vp = host->Find(v);  // a module before this one may have had the vessel rebound (WP-FIX-16)
             if (role == FlightRole::Engines) {
                 if (engines) EngineFixedUpdate(*part, static_cast<ModuleEngines&>(*m), v, vp);
             } else if (role == FlightRole::RCS) {
@@ -295,6 +300,8 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp) {
                 static_cast<ModuleDockingNode*>(m)->FixedUpdate();  // ModuleDockingNode.cs:1277: the FSM's FixedUpdate (node approach search, acquire forces)
             } else if (role == FlightRole::GrappleNode) {
                 static_cast<ModuleGrappleNode*>(m)->FixedUpdate();  // ModuleGrappleNode.cs:492
+            } else if (ProcessesOnFixedUpdate(role)) {
+                if (processing) ProcessingFixedUpdate(*part, *m);  // WP-28c: generators, alternators, converters, drills, ablators, radiators, core heat ..
             }
         }
     }
@@ -416,6 +423,7 @@ void PartModuleForces::EngineFixedUpdate(Part& part, ModuleEngines& e, Vessel& v
         PartAddForceAtPosition(part, Vector3d(f.force), Vector3d(f.position));
         ++engineForces;
     }
+    if (e.lastThrust.exhaustDamage) ExhaustDamage::Apply(part, e);  // :1558
     if (e.lastThrust.hasThermalFlux) part.AddThermalFlux(e.lastThrust.thermalFluxKilowatts);
 }
 
@@ -457,6 +465,7 @@ void PartModuleForces::RcsFixedUpdate(Part& part, ModuleRCS& r, Vessel& v, Vesse
 // ModuleRCS.cs:211 Update (frame rate): the control input of every loaded vessel's RCS modules
 void PartModuleForces::Update() {
     servoUpdates = 0;
+    ++ResourceProcessingEnvironment::messagePass;
     const std::vector<Vessel*> vessels = FlightGlobals::Vessels;
     for (Vessel* v : vessels) {
         if (v == nullptr || !v->loaded) continue;
@@ -471,6 +480,8 @@ void PartModuleForces::Update() {
                     if (!servos) continue;
                     static_cast<Expansions::Serenity::BaseServo*>(m)->Update();
                     ++servoUpdates;
+                } else if (ProcessesOnUpdate(m->Role())) {
+                    if (processing) ProcessingUpdate(*part, *m);  // WP-28c
                 }
             }
     }

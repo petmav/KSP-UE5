@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "ksp/celestial/flight_globals.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/math.hpp"
@@ -69,7 +70,14 @@ bool DockingEnvironment::SceneIsEditor() { return ResourceFlowEnvironment::Loade
 ModuleDockingNode::ModuleDockingNode(const ModuleClassInfo& cls) : PartModule(cls) { live_.push_back(this); }
 
 ModuleDockingNode::~ModuleDockingNode() {
+    FlightGlobals::ForgetTarget(this);
     live_.erase(std::remove(live_.begin(), live_.end(), this), live_.end());
+    // Unity: a reference to a destroyed node equals null (ModuleDockingNode.cs:1033, :1174, :1736 test for it)
+    for (ModuleDockingNode* m : live_) {
+        if (m->otherNode == this) m->otherNode = nullptr;
+        if (m->sameVesselUndockNode == this) m->sameVesselUndockNode = nullptr;
+        if (m->sameVesselUndockOtherNode == this) m->sameVesselUndockOtherNode = nullptr;
+    }
     if (subscribed_) {
         GE::onPartActionUIShown.Remove(this, &ModuleDockingNode::OnPartMenuOpen);
         GE::onPartActionUIDismiss.Remove(this, &ModuleDockingNode::OnPartMenuClose);
@@ -567,6 +575,9 @@ void ModuleDockingNode::SetupFSM() {
     fsm->AddState(st_ready.get());
     st_acquire = std::make_unique<KFSMState>("Acquire");
     st_acquire->OnFixedUpdate = CB::Lambda(this, [this] {
+        // changed: the other port was destroyed. The C# (ModuleDockingNode.cs:883) throws here in every physics tick and the port never leaves this
+        // state; here on_nodeDistance (:1736 "other node is null!") brings it back to Ready
+        if (otherNode == nullptr) return;
         const DockPose a = NodePose();
         const DockPose b = otherNode->NodePose();
         const Vector3f vector = b.position - a.position;

@@ -339,7 +339,16 @@ TEST_CASE("WP-PERF-1 FieldStore::IndexOf finds what a scan of the class's field 
         {"ModuleEngines", FlightRole::Engines}, {"ModuleRCS", FlightRole::RCS}, {"ModuleControlSurface", FlightRole::ControlSurface},
         {"ModuleLiftingSurface", FlightRole::LiftingSurface}, {"ModuleResourceIntake", FlightRole::Intake}, {"ModuleCommand", FlightRole::Command},
         {"ModuleSAS", FlightRole::SAS}, {"ModuleGimbal", FlightRole::Gimbal}, {"ModuleReactionWheel", FlightRole::ReactionWheel}, {"BaseServo", FlightRole::Servo},
-        {"ModuleDockingNode", FlightRole::DockingNode}, {"ModuleGrappleNode", FlightRole::GrappleNode}};
+        {"ModuleDockingNode", FlightRole::DockingNode}, {"ModuleGrappleNode", FlightRole::GrappleNode},
+        // WP-28c
+        {"ModuleGenerator", FlightRole::Generator}, {"ModuleAlternator", FlightRole::Alternator}, {"BaseConverter", FlightRole::Converter},
+        {"ModuleAblator", FlightRole::Ablator}, {"ModuleActiveRadiator", FlightRole::ActiveRadiator}, {"ModuleCoreHeat", FlightRole::CoreHeat},
+        {"ModuleConductionMultiplier", FlightRole::ConductionMultiplier}, {"ModuleEnviroSensor", FlightRole::EnviroSensor},
+        {"ModuleResourceDrain", FlightRole::ResourceDrain}, {"ModuleBiomeScanner", FlightRole::BiomeScanner}, {"SentinelModule", FlightRole::Sentinel},
+        {"MultiModeEngine", FlightRole::MultiModeEngine}, {"ModuleScienceExperiment", FlightRole::ScienceExperiment},
+        {"ModuleResourceScanner", FlightRole::ResourceScanner}, {"ModuleOrbitalSurveyor", FlightRole::OrbitalSurveyor}, {"ModuleGPS", FlightRole::GPS},
+        {"ModuleAsteroidInfo", FlightRole::SpaceObjectInfo}, {"ModuleCometInfo", FlightRole::SpaceObjectInfo},
+        {"ModuleAnalysisResource", FlightRole::AnalysisResource}, {"ModuleOverheatDisplay", FlightRole::OverheatDisplay}};
     std::map<FlightRole, int> roles;
     std::string generic;
     for (const ModuleClassInfo& cls : ModuleClasses()) {

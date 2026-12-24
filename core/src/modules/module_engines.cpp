@@ -728,7 +728,7 @@ EngineThrustResult ModuleEngines::ThrustUpdate(const EngineFlightInput& in) {
         const float ft = finalThrust();
         if (ft > 0.0f) {
             isThrusting = true;
-            if (p->hasRigidbody) {
+            if (p->RigidBodyPart() != nullptr) {  // Part.cs:1049 Rigidbody: a part without its own (omsEngine, PhysicsSignificance = 1) has its parent's
                 for (size_t i = 0; i < thrustTransforms.size(); i++) {
                     const Vector3f fwd = thrustTransforms[i].forward();
                     // -transform.forward * finalThrust * thrustTransformMultipliers[i]
@@ -738,7 +738,7 @@ EngineThrustResult ModuleEngines::ThrustUpdate(const EngineFlightInput& in) {
                     out.forces.push_back(f);
                 }
             }
-            out.exhaustDamage = true;  // EngineExhaustDamage(): raycast damage, WP-20 / WP-22
+            out.exhaustDamage = true;  // EngineExhaustDamage(): done by physics::ExhaustDamage (WP-28c)
         }
         double num = 1.0;
         if (p->fields.machNumber > static_cast<double>(Get<float>("machLimit")))

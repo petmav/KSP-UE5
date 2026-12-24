@@ -29,7 +29,9 @@ void Vessel::ResumeStaging() {
 }
 
 std::vector<std::unique_ptr<Vessel>>& Vessel::SpawnedVessels() {
-    static std::vector<std::unique_ptr<Vessel>> spawned;
+    // never destroyed: a process that ends without kspcore_sim_destroy would destroy the flying vessels in exit(), after other statics they use
+    // (module lists, events) are gone
+    static auto& spawned = *new std::vector<std::unique_ptr<Vessel>>;
     return spawned;
 }
 

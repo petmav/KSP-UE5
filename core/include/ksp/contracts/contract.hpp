@@ -419,6 +419,7 @@ private:
     std::vector<std::string> keywords;                                // :128
     std::vector<std::string> keywordsRequired;                        // :130
     std::vector<std::unique_ptr<ContractParameter>> parameters_;      // (C++ addition)
+    std::vector<std::unique_ptr<ContractParameter>> removed_;         // (C++ addition) a parameter may remove itself and go on (PartRequestParameter.cs:196)
 };
 
 // Rich-text seam for the mission control texts (WP-46). kind: "advances", "rewards", "failure", "cancellation", "mission".

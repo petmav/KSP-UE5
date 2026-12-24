@@ -118,7 +118,7 @@ int kspcore_inventory_discard(kspcore_sim* sim);
 /* ---- ground parts: a kerbal puts a stored part on the ground ------------------------------------------------------------------ */
 
 /* `part_id`: the active kerbal outside; `slot` of its own inventory with a deployable part (ModuleInventoryPart.DeployInventoryItem).
- * A ghost of the part then stands in front of the kerbal. It follows KSP's keys: W A S D Q E turn it, the jump key puts it down, the
+ * A ghost of the part then stands in front of the kerbal. It follows KSP's keys: the translation keys I K J L H N turn it, the jump key puts it down, the
  * RCS key levels it, the jetpack or Escape ends the placement. */
 int kspcore_inventory_place(kspcore_sim* sim, uint32_t part_id, int slot);
 

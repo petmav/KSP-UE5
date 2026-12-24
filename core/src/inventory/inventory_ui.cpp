@@ -1128,7 +1128,7 @@ struct KerbalModuleRecord {
     ModuleInventoryPart* module = nullptr;
 };
 std::map<ProtoCrewMember*, KerbalModuleRecord>& Records() {
-    static std::map<ProtoCrewMember*, KerbalModuleRecord> r;
+    static auto& r = *new std::map<ProtoCrewMember*, KerbalModuleRecord>;  // never destroyed: it owns parts (see Vessel::SpawnedVessels)
     return r;
 }
 const AvailablePart* EvaPartOf(ProtoCrewMember& crew) {

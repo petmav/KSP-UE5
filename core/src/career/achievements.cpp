@@ -137,10 +137,10 @@ void FirstLaunch::OnVesselSituationChange(HostedSit vs) {
         CareerEnvironment::Current().Scheduler().StartCoroutine(TestFlight(host));
 }
 
-// FirstLaunch.cs:30
-Enumerator FirstLaunch::TestFlight(Vessel* v) {
+// FirstLaunch.cs:30. Started on the vessel (:26 `vs.host.StartCoroutine`): Unity ends the routine with it, here the link becomes null (WP-FIX-16).
+Enumerator FirstLaunch::TestFlight(VesselLink v) {
     const double endTime = Planetarium::fetch->time + 1.0;
-    while (true) {
+    while (v != nullptr) {
         if (!(Planetarium::fetch->time < endTime)) {
             CrewSensitiveComplete(v);
             if (!IsComplete()) {
@@ -1099,11 +1099,11 @@ void Rendezvous::OnVesselLoaded(Vessel* v) {
         CareerEnvironment::Current().Scheduler().StartCoroutine(TrackCandidateVessel(v, active));
 }
 
-// Rendezvous.cs:36
-Enumerator Rendezvous::TrackCandidateVessel(Vessel* candidate, Vessel* reference) {
-    log::Info("[Rendezvous]: Now tracking " + candidate->GetDisplayName() + " vs. " + reference->GetDisplayName());
-    // (candidate != null / reference != null: the C# objects may be destroyed while tracked; here a destroyed Vessel is a dangling
-    // pointer, so the host must stop the coroutine when it destroys one)
+// Rendezvous.cs:36. Started on the candidate (:32 `v.StartCoroutine`): Unity ends the routine with it, without the closing line. A destroyed
+// reference ends the loop; the closing line reads the name of the destroyed object, so it is kept here (WP-FIX-16).
+Enumerator Rendezvous::TrackCandidateVessel(VesselLink candidate, VesselLink reference) {
+    const std::string referenceName = reference->GetDisplayName();
+    log::Info("[Rendezvous]: Now tracking " + candidate->GetDisplayName() + " vs. " + referenceName);
     while (!IsComplete() && candidate != nullptr && candidate->loaded && reference != nullptr && reference->loaded) {
         if ((candidate->obt_velocity - reference->obt_velocity).sqrMagnitude() < maxClosingSpeed_ * maxClosingSpeed_) {
             CrewSensitiveComplete(reference);
@@ -1115,7 +1115,8 @@ Enumerator Rendezvous::TrackCandidateVessel(Vessel* candidate, Vessel* reference
         }
         co_yield YieldInstruction::Null();
     }
-    log::Info("[Rendezvous]: Tracking " + candidate->GetDisplayName() + " vs. " + reference->GetDisplayName() + " ended.");
+    if (candidate == nullptr) co_return;
+    log::Info("[Rendezvous]: Tracking " + candidate->GetDisplayName() + " vs. " + (reference != nullptr ? reference->GetDisplayName() : referenceName) + " ended.");
 }
 
 // ---- Spacewalk / StationConstruction / SurfaceEVA ----------------------------------------------------------------------------------------------------
@@ -1221,9 +1222,10 @@ void TargetedLanding::OnVesselSituationChange(HostedSit vs) {
         CareerEnvironment::Current().Scheduler().StartCoroutine(WaitAndCheckLandedTag(vs.host, targetTag_));
 }
 
-// TargetedLanding.cs:35
-Enumerator TargetedLanding::WaitAndCheckLandedTag(Vessel* host, std::string tgtTag) {
+// TargetedLanding.cs:35. Started on the vessel (:31), so it ends with it (WP-FIX-16).
+Enumerator TargetedLanding::WaitAndCheckLandedTag(VesselLink host, std::string tgtTag) {
     co_yield YieldInstruction::WaitForEndOfFrame();
+    if (host == nullptr) co_return;
     if (host->landedAt.empty() || host->landedAt.find(tgtTag) == std::string::npos) co_return;
     VesselTripLog vesselTripLog = VesselTripLog::FromVessel(*host);
     const std::string homeName = HomeBody() != nullptr ? HomeBody()->name() : std::string();  // FlightGlobals.GetHomeBodyName()
