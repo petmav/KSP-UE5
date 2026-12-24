@@ -320,9 +320,11 @@ def flights():
          ["frames", 80], ["window", lab, 0, 1], ["press", lab, 0, "StartResourceConverter"], ["frames", 100], *faster(3), ["frames", 300],
          ["window", lab, 0, 0])
     # an engine that fires onto a tank of its own ship: the exhaust heats the tank and pushes it back as hard as the engine pushes forward
+    # the tank over its limit is lost on a draw per tick (Part.cs:4222, UnityEngine.Random, which the asteroid spawner draws from too):
+    # the burn is long enough for that draw to come in any sequence
     engine = EXHAUST_ENGINE
     case("exhaust", ["craft", "exhaust.craft"], orbit, ["write", "exhaust"], ["fly", "exhaust"], *watch(engine, "ModuleEngines[0].finalThrust", "vessel geeForce", "vessel mass"),
-         *watch("fuelTank", "skinTemperature", "skinThermalMass", index=1), *watch("fuelTank", "skinMaxTemp", index=1), ["frames", 60], ["throttle", 1.0], ["stage"], ["frames", 100])
+         *watch("fuelTank", "skinTemperature", "skinThermalMass", index=1), *watch("fuelTank", "skinMaxTemp", index=1), ["frames", 60], ["throttle", 1.0], ["stage"], ["frames", 400])
     # a heat shield in reentry, with its ablator and without
     shield = "HeatShield1"
     for name, amount in (("shield", 200), ("shield_bare", 0)):

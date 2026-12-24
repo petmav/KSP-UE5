@@ -9,6 +9,7 @@
 #include <set>
 #include <stdexcept>
 
+#include "career_host.hpp"
 #include "host_internal.hpp"
 #include "rails_vessels.hpp"
 #include "ksp/cameras/planetarium_camera.hpp"
@@ -54,10 +55,12 @@ namespace {
 namespace ts = ksp::ui::ts;
 using GE = events::GameEvents;
 
-// the ScenarioModules of the career that the recovery and the facility rules need. Every other SCENARIO of the save is written back as it
-// was read: a module core cannot host fully would lose its data if it were made and saved.
+// the ScenarioModules of the career that the recovery and the facility rules need, the contracts (they go on here: ContractSystem.cs:13,
+// FinePrint/ScenarioContractEvents.cs:10) and the space objects (ScenarioDiscoverableObjects.cs:8). Every other SCENARIO of the save is
+// written back as it was read: a module core cannot host fully would lose its data if it were made and saved.
 const char* const kModules[] = {"Funding",           "Reputation",     "ResearchAndDevelopment", "ScenarioUpgradeableFacilities", "ProgressTracking",
-                                "ScenarioAchievements", "StrategySystem", "VesselRecovery",       "ScenarioDestructibles"};
+                                "ScenarioAchievements", "StrategySystem", "VesselRecovery",       "ScenarioDestructibles",
+                                "ContractSystem",    "ScenarioContractEvents", "ScenarioDiscoverableObjects", "SentinelScenario"};
 
 bool Hosted(const std::string& name) {
     return std::any_of(std::begin(kModules), std::end(kModules), [&name](const char* m) { return name == m; });
@@ -69,8 +72,6 @@ struct TrackingStationHost::Impl {
     TrackingStationDeps deps;
     CelestialBody* home = nullptr;
     std::vector<std::shared_ptr<ProtoScenarioModule>> scenarios;  // every SCENARIO of the save, hosted or not
-    std::unique_ptr<GameVariables> variables;
-    std::unique_ptr<SpaceCenter> spaceCenter;
     TimeWarp tw;
     TimeWarpEnvironment twEnv;
     std::unique_ptr<PlanetariumCamera> camera;
@@ -79,7 +80,6 @@ struct TrackingStationHost::Impl {
     bool listening = false;
     RailsVessels rails;  // the planetarium and the vessels (WP-FIX-12: shared with the space center)
     // the factory's registrations before the scene: the other scenes of this host do not run the career modules, so they are put back
-    std::vector<std::pair<std::string, ScenarioModuleFactory::Creator>> registered;
     bool canTrack = true;
 
     ~Impl() { Teardown(); }
@@ -95,66 +95,6 @@ struct TrackingStationHost::Impl {
         if (TimeWarp::environment == &twEnv) TimeWarp::environment = nullptr;
         InputLockManager::RemoveControlLock("TimeWarpLock");
         InputLockManager::RemoveControlLock("TimeWarpTo");
-        CareerEnvironment::Reset();
-        ScienceEnvironment::Reset();
-        for (const auto& [name, before] : registered) ScenarioModuleFactory::Swap(name, before);
-        registered.clear();
-        spaceCenter.reset();
-        variables.reset();
-    }
-
-    // ---- the career's seams (what Funding / R&D / Reputation / VesselRecovery ask of the scene) -----------------------------------
-    void Seams() {
-        const std::string gameRoot = GameProcess::Config().gameRoot;
-        ScienceEnvironment::getConfigNodes = [](std::string_view type) { return ProcessGameData().database.GetConfigNodes(type); };
-        ScienceEnvironment::loadedParts = [] {
-            std::vector<const AvailablePart*> v;
-            for (const auto& p : ProcessGameData().parts.loadedParts) v.push_back(p.get());
-            return v;
-        };
-        ScienceEnvironment::loadConfigFile = [gameRoot](const std::string& path) { return ConfigNode::Load(gameRoot + "/" + path); };
-        ScienceEnvironment::fundingInstanceExists = [] { return Funding::Instance != nullptr; };
-        ScienceEnvironment::rndFacilityLevel = [] {
-            return ScenarioUpgradeableFacilities::GetFacilityLevel(SpaceCenterFacility::ResearchAndDevelopment);
-        };
-        ScienceEnvironment::currencyEffectDelta = [](TransactionReasons reason, float science) {
-            CurrencyModifierQuery q(reason, 0.0f, science, 0.0f);
-            GE::Modifiers.OnCurrencyModifierQuery.Fire(&q);
-            GE::Modifiers.OnCurrencyModified.Fire(&q);
-            return q.GetEffectDelta(Currency::Science);
-        };
-        // SpaceCenter.cs:51: the space center's latitude / longitude from the KSC's place on the home world
-        spaceCenter = std::make_unique<SpaceCenter>();
-        spaceCenter->cb = home;
-        spaceCenter->identityFrame = true;
-        for (const PQSCityPrefab& p : StockPQSCities())
-            if (std::string(p.bodyName) == "Kerbin" && std::string(p.name) == "KSC") {
-                const Vector3d radial(p.repositionRadial[0], p.repositionRadial[1], p.repositionRadial[2]);
-                spaceCenter->transformPosition = [radial] { return radial; };
-            }
-        spaceCenter->Start();
-        CareerEnvironment& c = CareerEnvironment::Current();
-        c.scheduler = deps.scheduler;
-        c.rndPresent = [] { return ResearchAndDevelopment::Instance != nullptr; };
-        c.rndScience = [] { return ResearchAndDevelopment::Instance != nullptr ? ResearchAndDevelopment::Instance->Science() : 0.0f; };
-        c.rndAddScience = [](float v, TransactionReasons r) {
-            if (ResearchAndDevelopment::Instance != nullptr) ResearchAndDevelopment::Instance->AddScience(v, r);
-        };
-        c.rndCanAfford = [](float v) { return ResearchAndDevelopment::CanAfford(v); };
-        c.spaceCenterBody = [this] { return home; };
-        c.spaceCenterGreatCircleDistance = [this](double lat, double lon) {
-            return spaceCenter->GreatCircleDistance(home->GetRelSurfaceNVector(lat, lon));
-        };
-    }
-
-    // remembers what the factory had for each hosted module, then registers ours
-    void Register() {
-        for (const char* m : kModules) registered.emplace_back(m, ScenarioModuleFactory::Swap(m, {}));
-        for (const auto& [name, before] : registered) ScenarioModuleFactory::Swap(name, before);
-        RegisterCareerScenarioModules();
-        ScenarioModuleFactory::Register("ResearchAndDevelopment", [](const std::string&) -> std::unique_ptr<ScenarioModule> {
-            return std::make_unique<ResearchAndDevelopment>();
-        });
     }
 
     // ---- the scene ----------------------------------------------------------------------------------------------------------------
@@ -171,7 +111,6 @@ struct TrackingStationHost::Impl {
         }
         Game* game = HighLogic::CurrentGame();
         if (game == nullptr || !game->flightState) throw std::runtime_error("the tracking station needs a game");
-        Register();
         RailsVessels::World world;
         world.system = deps.system;
         world.planetarium = deps.planetarium;
@@ -183,8 +122,8 @@ struct TrackingStationHost::Impl {
         tw.LoadStockPrefab();
         tw.Awake();
         tw.Start();
-        if (GameVariables::Instance == nullptr) variables = std::make_unique<GameVariables>();
-        Seams();
+        // the career's seams and module types, as in the space center (career_host.hpp)
+        deps.career->Prepare(*deps.scheduler, GameProcess::Config().gameRoot, *home);
         // Game.cs:539 Load with the hosted modules only; the others are put back at the save
         scenarios = game->scenarios;
         std::vector<std::shared_ptr<ProtoScenarioModule>> hosted;
@@ -194,14 +133,7 @@ struct TrackingStationHost::Impl {
         game->Load();
         game->scenarios = scenarios;
         rails.Started();
-        if (ScenarioRunner::Instance() != nullptr) {
-            // the MonoBehaviour Start of the modules, which Unity calls before the first frame
-            for (const std::unique_ptr<ScenarioModule>& m : ScenarioRunner::GetLoadedModules()) {
-                if (auto* r = dynamic_cast<Reputation*>(m.get())) r->Start();
-                if (auto* r = dynamic_cast<ResearchAndDevelopment*>(m.get())) r->Start();
-                if (auto* r = dynamic_cast<ProgressTracking*>(m.get())) r->Start();
-            }
-        }
+        deps.career->Start(false);  // this scene writes its own save (Save)
         canTrack = GameVariables::Instance->UnlockedSpaceObjectDiscovery(
             ScenarioUpgradeableFacilities::GetFacilityLevel(SpaceCenterFacility::TrackingStation));
         StartCamera();
@@ -607,6 +539,7 @@ void TrackingStationHost::FillVessels(std::vector<kspcore_vessel_state>& vessels
         vs.name = text.back().c_str();
         vs.flags = KSPCORE_VESSEL_PACKED | (v->Landed ? KSPCORE_VESSEL_LANDED : 0u) | (v->Splashed ? KSPCORE_VESSEL_SPLASHED : 0u);
         vs.situation = static_cast<int32_t>(v->situation);
+        vs.vessel_type = static_cast<int32_t>(v->vesselType);
         const Vector3d p = ts::Position(*v) - c;
         double* out[2] = {vs.com, vs.root_position};
         for (double* o : out) o[0] = p.x, o[1] = p.y, o[2] = p.z;

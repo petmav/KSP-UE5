@@ -115,6 +115,7 @@ add_executable(kspcore_tests
     test_fineprint2.cpp
     test_fineprint3.cpp
     test_space_objects.cpp
+    test_space_objects_host.cpp  # WP-38e
     test_space_center.cpp
     test_missions.cpp
     test_missions_runtime.cpp
@@ -1380,3 +1381,8 @@ set_tests_properties(capi.craft_list_plan PROPERTIES LABELS capi TIMEOUT 600 FIX
 set_tests_properties(capi.craft_list capi.craft_list_locked PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED craft_plan FIXTURES_SETUP craft_dump
                      ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 set_tests_properties(capi.craft_list_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED craft_dump)
+
+# WP-38e: the committed synthetic prefabs and volumes of tests/test_space_objects_host.cpp are what tools/wp38e/reference.py makes
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+add_test(NAME unit.wp38e_reference_files COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp38e/reference.py --check)
+set_tests_properties(unit.wp38e_reference_files PROPERTIES TIMEOUT 600)

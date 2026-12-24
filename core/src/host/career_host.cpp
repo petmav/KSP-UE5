@@ -2,6 +2,7 @@
 #include "career_host.hpp"
 #include "scene_hooks.hpp"
 #include "science_dialog.hpp"
+#include "space_objects_host.hpp"
 
 #include <algorithm>
 #include <map>
@@ -31,6 +32,8 @@
 #include "ksp/contracts/contracts.hpp"
 #include "ksp/contracts/text_gen.hpp"
 #include "ksp/core/coroutine.hpp"
+#include "ksp/core/unity_time.hpp"
+#include "ksp/fineprint/scenario_contract_events.hpp"
 #include "ksp/database/game_database.hpp"
 #include "ksp/dotnet/enum.hpp"
 #include "ksp/dotnet/number.hpp"
@@ -198,6 +201,7 @@ void RegisterModules() {
     if (done) return;
     done = true;
     RegisterCareerScenarioModules();
+    SpaceObjectsHost::RegisterModules();
     RegisterContractScenarioModules();
     ScenarioModuleFactory::Register("ResearchAndDevelopment",
                                     [](const std::string&) -> std::unique_ptr<ScenarioModule> { return std::make_unique<ResearchAndDevelopment>(); });
@@ -219,6 +223,10 @@ struct CareerHost::Impl {
     std::shared_ptr<Game> game;  // HighLogic.CurrentGame of the scene (held: a quickload replaces it before the scene ends)
     bool crewNames = false;
     ScienceDialog science;
+    SpaceObjectsHost spaceObjects;  // WP-38e
+    std::deque<CareerMessage> messages;
+    uint32_t messageSerial = 0;
+    bool writeBack = true;
     bool contracts = false;
     CelestialBody* home = nullptr;
     std::unique_ptr<GameVariables> variables;
@@ -348,6 +356,10 @@ struct CareerHost::Impl {
         ScienceEnvironment::scheduler = &scheduler;
         TransmitterSeams(scheduler);
         InstallCareerHooks();  // WP-FIX-20
+        CareerEnvironment::Current().postMessage = [this](const std::string& title, const std::string& text) {
+            messages.push_back({++messageSerial, title, text});
+            while (messages.size() > CareerHost::kMessagesKept) messages.pop_front();
+        };
 
         // SpaceCenter.cs:51: latitude / longitude from the KSC's place on the home world (the recovery factor's distance)
         spaceCenter = std::make_unique<SpaceCenter>();
@@ -440,9 +452,11 @@ void CareerHost::Prepare(CoroutineScheduler& scheduler, const std::string& gameR
         ksp::ui::sc::InstallContractTexts();
     }
     m.crewNames = m.CrewNames();
+    // WP-38e: after the contract system's seams (FinePrint::InstallAll), before the scene makes its ScenarioModules
+    if (HighLogic::LoadedSceneHasPlanetarium()) m.spaceObjects.Prepare();
 }
 
-void CareerHost::Start() {
+void CareerHost::Start(bool writeBack) {
     Impl& m = *impl_;
     if (!m.active || ScenarioRunner::Instance() == nullptr) return;
     Game* g = HighLogic::CurrentGame();
@@ -460,7 +474,9 @@ void CareerHost::Start() {
         if (Facility& f = *m.facilities[name]; f.object) f.object->RegisterInstance();
     }
     m.started = true;
-    GE::onGameSceneLoadRequested.Add(&m, &Impl::OnSceneLoadRequested);
+    m.spaceObjects.Start();  // WP-38e: ScenarioDiscoverableObjects.Start and the comet vessels'
+    m.writeBack = writeBack;
+    if (writeBack) GE::onGameSceneLoadRequested.Add(&m, &Impl::OnSceneLoadRequested);
 }
 
 void CareerHost::Update() {
@@ -469,10 +485,17 @@ void CareerHost::Update() {
     for (const std::unique_ptr<ScenarioModule>& module : ScenarioRunner::GetLoadedModules()) {
         if (auto* p = dynamic_cast<ProgressTracking*>(module.get())) p->Update();                // ProgressTracking.cs
         if (auto* s = dynamic_cast<Strategies::StrategySystem*>(module.get())) s->Update();      // StrategySystem.cs:241
+        // WP-38e: its Invoke (CheckSpecificVessels) and the tourists' departure coroutine (ScenarioContractEvents.cs:126, :142)
+        if (auto* e = dynamic_cast<FinePrint::ScenarioContractEvents*>(module.get())) e->AdvanceTime(Time::deltaTime);
     }
+    impl_->spaceObjects.Update();
 }
 
-void CareerHost::Sync() { impl_->Sync(); }
+const std::deque<CareerMessage>& CareerHost::Messages() const { return impl_->messages; }
+
+void CareerHost::Sync() {
+    if (impl_->writeBack) impl_->Sync();
+}
 
 void CareerHost::RequestRecovery(const std::string& vesselGuid) {
     impl_->toRecover.push_back(vesselGuid);
@@ -502,8 +525,10 @@ bool CareerHost::RecoveryFrame() {
 void CareerHost::End() {
     Impl& m = *impl_;
     if (!m.active) return;
-    m.Sync();
-    if (m.started) GE::onGameSceneLoadRequested.Remove(&m, &Impl::OnSceneLoadRequested);
+    if (m.writeBack) m.Sync();
+    if (m.started && m.writeBack) GE::onGameSceneLoadRequested.Remove(&m, &Impl::OnSceneLoadRequested);
+    m.spaceObjects.End();  // WP-38e
+    m.writeBack = true;
     m.started = false;
     m.active = false;
     for (auto& [name, f] : m.facilities) {
