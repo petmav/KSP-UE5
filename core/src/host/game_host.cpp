@@ -3099,8 +3099,9 @@ bool GameHost::LaunchCraft(const std::string& craftPath, const std::string& laun
             KSPUpgradePipeline::Process(craft, fs::path(craftPath).stem().string(), SaveUpgradePipeline::LoadContext::Craft,
                                         [&](const ConfigNode::NodePtr& n) { upgraded = n; }, [&](KSPUpgradePipeline::UpgradeFailOption, const ConfigNode::NodePtr&) {});
             if (!upgraded) throw std::runtime_error("the craft failed the upgrade pipeline: " + craftPath);
-            // the launch dialog's Launch cannot be pressed for such a craft (VesselSpawnDialog.cs:1320), and no half ship may reach the pad
-            if (const std::string why = UnusablePartsMessage(*upgraded, true); !why.empty()) {
+            // no half ship may reach the pad. Parts not researched only disable the dialog's button (VesselSpawnDialog.cs:1320, `can_launch`);
+            // ConfirmLaunch (:1398-1401) itself warns and goes on, and so does this call
+            if (const std::string why = UnusablePartsMessage(*upgraded); !why.empty()) {
                 log::Error(Localizer::Format("#autoLOC_6002426") + ": " + why);
                 throw std::runtime_error(why);
             }
@@ -3455,7 +3456,7 @@ void GameHost::Impl::EnterEditor(int facility, int startup, const std::string& c
         KSPUpgradePipeline::Process(craft, fs::path(craftPath).stem().string(), SaveUpgradePipeline::LoadContext::Craft,
                                     [&](const ConfigNode::NodePtr& n) { upgraded = n; }, [](KSPUpgradePipeline::UpgradeFailOption, const ConfigNode::NodePtr&) {});
         if (!upgraded) throw std::runtime_error("the craft failed the upgrade pipeline: " + craftPath);
-        if (const std::string missing = UnusablePartsMessage(*upgraded, false); !missing.empty()) {
+        if (const std::string missing = UnusablePartsMessage(*upgraded); !missing.empty()) {
             log::Error(Localizer::Format("#autoLOC_6002426") + ": " + missing);
             throw std::runtime_error(missing);
         }

@@ -100,7 +100,7 @@ struct EditorLibrary::State {
 EditorLibrary::EditorLibrary() : s_(std::make_unique<State>()) {}
 EditorLibrary::~EditorLibrary() = default;
 
-std::string UnusablePartsMessage(const ConfigNode& craft, bool needTech) {
+std::string UnusablePartsMessage(const ConfigNode& craft) {
     const std::string ship = Localizer::Format(craft.GetValue("ship").value_or(""));
     std::vector<std::string> names;
     std::string text;
@@ -110,7 +110,7 @@ std::string UnusablePartsMessage(const ConfigNode& craft, bool needTech) {
         if (std::find(names.begin(), names.end(), name) != names.end()) continue;
         names.push_back(name);
         const AvailablePart* p = ProcessGameData().parts.getPartInfoByName(name);
-        if (p != nullptr && (!needTech || ResearchAndDevelopment::PartTechAvailable(p))) continue;
+        if (p != nullptr) continue;
         std::string line = Localizer::Format("#autoLOC_8004243", {ship, name});  // CraftProfileInfo.cs:383
         while (!line.empty() && (line.back() == '\n' || line.back() == ' ')) line.pop_back();
         text += (text.empty() ? "" : "; ") + line;

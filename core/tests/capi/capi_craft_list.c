@@ -142,7 +142,6 @@ static void locked(void) {
             print_text(files[i].details);
             fputc('\n', out);
         }
-    fprintf(out, "locked_launch\t%s\n", kspcore_game_launch_craft(sim, kx->path, "LaunchPad") == 1 ? "accepted" : "refused");
 }
 
 int main(int argc, char** argv) {

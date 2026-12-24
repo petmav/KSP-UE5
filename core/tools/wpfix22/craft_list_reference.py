@@ -312,7 +312,6 @@ def check(a):
         lk = t.get("locked_row", [])
         need(len(lk) > 4 and lk[0] == "0" and lk[1] == "1" and lk[2] == "0" and "locked" in lk[3] and "liquidEngine1-2" in lk[4],
              "career, Kerbal X: %s" % lk)
-        need(t.get("locked_launch", [""])[0] == "refused", "career launch: %s" % t.get("locked_launch"))
     for e in errors:
         print("FAIL " + e)
     sys.exit(1 if errors else 0)

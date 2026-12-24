@@ -11507,7 +11507,7 @@ What the player sees, as in KSP (`core/src/host/editor_library.cpp`, `kspcore_cr
 |---|---|---|---|---|---|
 | old part names | normal | those of the replaced parts | none | yes | yes |
 | unknown part (mod) | listed | unknown parts add no cost or mass | "Contains locked or invalid parts" / `#autoLOC_482988` | pressable, then "Loading Failed: ... is missing part X", ship unchanged | no |
-| part not researched | listed | full | the same | pressable, loads (CraftBrowserDialog.cs:1071) | no |
+| part not researched | listed | full | the same | pressable, loads (CraftBrowserDialog.cs:1071) | button off (`can_launch` 0) |
 | unknown part module only (mod) | listed | parts whole | "Unknown Part Modules" (CraftEntry.cs:345) | yes | yes |
 
 - `CraftProfileInfo` (ported with WP-38, `fineprint/prebuilt.cpp`) is what the list reads now; new fields at the end of `kspcore_craft_file`:
@@ -11515,8 +11515,8 @@ What the player sees, as in KSP (`core/src/host/editor_library.cpp`, `kspcore_cr
 - A craft file is read once until it changes (CraftProfileInfo.cs:330 `GetSaveData`), for the lists and the subassemblies; researched parts are
   checked again at every opening. A craft with unknown parts writes one log line naming each part once.
 - Every way into the editor: browser load and merge (pipeline, then a check for missing parts), start craft (`KSPCORE_EDITOR_START_FILE`, now
-  piped as every KSP caller of `StartAndLoadVessel` does), subassembly (was piped already). `kspcore_game_launch_craft` refuses unknown and
-  unresearched parts.
+  piped as every KSP caller of `StartAndLoadVessel` does), subassembly (was piped already). `kspcore_game_launch_craft` refuses unknown parts;
+  for unresearched parts it goes on, as `ConfirmLaunch` does (VesselSpawnDialog.cs:1398-1401): the dialog's button is what `can_launch` is for.
 
 ### Gate: `capi.craft_list_plan`, `capi.craft_list`, `capi.craft_list_locked`, `capi.craft_list_reference`
 
@@ -11528,7 +11528,7 @@ the unmodded game, so nothing was added. Ships: `harness/inputs/Ships` (86 files
 - 7 of them launched for 4 s, together covering the 11 old names the preset ships use; no part lost.
 - 35 ships with mod parts: listed, `can_launch` 0, every unknown part named.
 - A synthetic unknown part: refused by load, merge, start craft and launch; the ship in the editor keeps its 8 parts.
-- A career game: Kerbal X is flagged locked, `can_launch` 0, launch refused.
+- A career game: Kerbal X is flagged locked, `can_launch` 0.
 - The staging view's stage count differs from the craft file's for FAR Shuttle 'Montauk', FAR SkyEye, Space Station Core and Crater Crawler
   (`ShipTemplate` counts `istg`); not examined.
 
@@ -11542,3 +11542,6 @@ the unmodded game, so nothing was added. Ships: `harness/inputs/Ships` (86 files
 - Unreal: nothing under `ue5/` changed or run. The shell still disables Load and Merge for `compatible == 0`, where KSP keeps them pressable and
   shows `details` in a dialog; it can use `can_load`, `can_launch` and `details`.
 - `VesselSpawnDialog`'s mass, size and part-count limit colours and messages (`#autoLOC_483009` and others) are not ported.
+- Older tests that held the port's old behaviour: `WP-13 craft trees` now builds 51 crafts (3020 parts; was 33 / 1967, the others "failed to
+  load") and states three facts of old craft files (two with `srfN` ids that are not the link parent, one whose root is not the first PART); the
+  effects tests look a deprecated part up by `DoesPartExist`.

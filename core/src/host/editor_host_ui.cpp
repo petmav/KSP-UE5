@@ -642,7 +642,7 @@ void EditorHost::LoadCraft(const std::string& path, bool merge) {
     std::string why;
     if (!ShipConstruction::IsCompatible(upgraded.get(), &why)) throw std::runtime_error("the craft cannot be loaded: " + why);
     // KSP lets the player press Load and then says "Loading Failed" (ShipConstruct.cs:551-555) over an emptied editor; here the ship stays as it was
-    if (const std::string missing = UnusablePartsMessage(*upgraded, false); !missing.empty()) {
+    if (const std::string missing = UnusablePartsMessage(*upgraded); !missing.empty()) {
         const std::string text = Localizer::Format("#autoLOC_6002426") + ": " + missing;
         log::Error(text);
         throw std::runtime_error(text);
