@@ -8,7 +8,8 @@
 #include <string>
 #include <vector>
 
-#include "ksp/math/vector.hpp"
+#include "ksp/math/vector3d.hpp"
+#include "ksp/unity/vector.hpp"
 
 namespace ksp {
 

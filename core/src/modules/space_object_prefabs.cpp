@@ -31,12 +31,12 @@ struct Store {
 
 float F(const ConfigNode& n, const char* name) {
     float v = 0.0f;
-    dotnet::TryParseFloat(n.GetValue(name), v);
+    dotnet::TryParseSingle(n.GetValue(name).value_or(""), v);
     return v;
 }
 double D(const ConfigNode& n, const char* name) {
     double v = 0.0;
-    dotnet::TryParseDouble(n.GetValue(name), v);
+    dotnet::TryParseDouble(n.GetValue(name).value_or(""), v);
     return v;
 }
 
@@ -46,21 +46,21 @@ void Read() {
     const std::filesystem::path path = std::filesystem::u8path(store.root) / "space_objects" / "prefabs.cfg";
     std::error_code ec;
     if (!std::filesystem::exists(path, ec)) return;
-    const std::unique_ptr<ConfigNode> file = ConfigNode::Load(path.u8string());
+    const ConfigNode::NodePtr file = ConfigNode::Load(path.string());
     if (!file) return;
     std::map<std::string, std::vector<Vector3f>> spheres;
     for (const ConfigNode* s : file->GetNodes("SPHERE")) {
-        std::vector<Vector3f>& verts = spheres[s->GetValue("name")];
+        std::vector<Vector3f>& verts = spheres[s->GetValue("name").value_or("")];
         for (const std::string& text : s->GetValues("v")) verts.push_back(ConfigNode::ParseVector3(text));
     }
     for (const ConfigNode* n : file->GetNodes("PREFAB")) {
         SpaceObjectPrefab p;
         p.radius = F(*n, "radius");
-        p.verts = spheres[n->GetValue("visualSphere")];
+        p.verts = spheres[n->GetValue("visualSphere").value_or("")];
         for (const ConfigNode* m : n->GetNodes("MOD")) {
             SpaceObjectPrefab::Mod mod;
-            mod.type = m->GetValue("type");
-            mod.enabled = m->GetValue("modEnabled") != "False";
+            mod.type = m->GetValue("type").value_or("");
+            mod.enabled = m->GetValue("modEnabled").value_or("") != "False";
             mod.seed = static_cast<int>(D(*m, "seed"));
             mod.deformity = D(*m, "deformity");
             mod.cutoff = D(*m, "cutoff");
@@ -68,10 +68,10 @@ void Read() {
             mod.persistence = D(*m, "persistence");
             mod.frequency = D(*m, "frequency");
             for (const ConfigNode* v : m->GetNodes("VALUE"))
-                mod.values.push_back({v->GetValue("name"), v->GetValue("type"), F(*v, "minValue"), F(*v, "maxValue"), F(*v, "radiusFactor")});
+                mod.values.push_back({v->GetValue("name").value_or(""), v->GetValue("type").value_or(""), F(*v, "minValue"), F(*v, "maxValue"), F(*v, "radiusFactor")});
             p.mods.push_back(std::move(mod));
         }
-        store.prefabs[n->GetValue("name")] = std::move(p);
+        store.prefabs[n->GetValue("name").value_or("")] = std::move(p);
     }
 }
 
@@ -162,7 +162,7 @@ void StartSpaceObjectModule(PartModule& module, bool comet, float& objectMass) {
         int state = 1;
         const Game* game = HighLogic::CurrentGame();
         if (!flag && game != nullptr && game->Mode != Game::Modes::SCENARIO && game->Mode != Game::Modes::SCENARIO_NON_RESUMABLE) {
-            dotnet::KSPRandom kspRandom(seed + 1);
+            KSPRandom kspRandom(seed + 1);
             state = !(static_cast<float>(kspRandom.NextDouble()) < module.Get<float>("secondaryRate")) ? 1 : 2;
         }
         module.Set<int32_t>("currentState", state);

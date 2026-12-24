@@ -1555,7 +1555,7 @@ TEST_CASE("wpfix9 CometVessel.OnStart: kept on a vessel with its comet part, rem
 // the name, class, lifetime and orbit the game wrote.
 TEST_CASE("WP-38e SpawnLastAsteroid replays the asteroid of a real KSP save from its lastSeed") {
     const std::string path = std::string(KSPCORE_PROJECT_ROOT) + "/core/testdata/saves/physprofile/persistent.sfs";
-    const std::unique_ptr<ConfigNode> root = ConfigNode::Load(path);
+    const ConfigNode::NodePtr root = ConfigNode::Load(path);
     REQUIRE(root != nullptr);
     const ConfigNode* game = root->GetNode("GAME");
     REQUIRE(game != nullptr);
@@ -1564,7 +1564,7 @@ TEST_CASE("WP-38e SpawnLastAsteroid replays the asteroid of a real KSP save from
         if (v->GetValue("type") == "SpaceObject") real = v;
     int seed = 0;
     for (const ConfigNode* sc : game->GetNodes("SCENARIO"))
-        if (sc->GetValue("name") == "ScenarioDiscoverableObjects") REQUIRE(dotnet::TryParseInt32(sc->GetValue("lastSeed"), seed));
+        if (sc->GetValue("name") == "ScenarioDiscoverableObjects") REQUIRE(dotnet::TryParseInt32(sc->GetValue("lastSeed").value_or(""), seed));
     REQUIRE(real != nullptr);
     REQUIRE(seed != 0);
 
