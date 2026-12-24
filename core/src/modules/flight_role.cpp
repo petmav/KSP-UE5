@@ -1,6 +1,7 @@
 // WP-PERF-1: see PartModule::Role (ksp/modules/part_module.hpp). C++ only; the classes are the C#'s own (`module is T`).
 #include "ksp/aero/lifting_surface.hpp"
 #include "ksp/fineprint/sentinel.hpp"
+#include "ksp/modules/lighting_modules.hpp"
 #include "ksp/modules/misc_modules.hpp"
 #include "ksp/modules/module_command.hpp"
 #include "ksp/modules/module_docking_node.hpp"
@@ -37,6 +38,8 @@ FlightRole ClassifyFlightRole(PartModule& module) {
     if (dynamic_cast<ModuleAlternator*>(m) != nullptr) return FlightRole::Alternator;
     if (dynamic_cast<BaseConverter*>(m) != nullptr) return FlightRole::Converter;
     if (dynamic_cast<ModuleAblator*>(m) != nullptr) return FlightRole::Ablator;
+    if (dynamic_cast<ModuleLight*>(m) != nullptr) return FlightRole::Light;
+    if (dynamic_cast<ModuleColorChanger*>(m) != nullptr) return FlightRole::ColorChanger;
     if (dynamic_cast<ModuleActiveRadiator*>(m) != nullptr) return FlightRole::ActiveRadiator;
     if (dynamic_cast<ModuleCoreHeat*>(m) != nullptr) return FlightRole::CoreHeat;
     if (dynamic_cast<ModuleConductionMultiplier*>(m) != nullptr) return FlightRole::ConductionMultiplier;

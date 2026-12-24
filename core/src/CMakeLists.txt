@@ -247,6 +247,7 @@ add_library(kspcore STATIC
     parts/texture_header.cpp
     parts/part_colliders.cpp
     parts/part_model.cpp
+    modules/lighting_modules.cpp
     parts/part_model_rig.cpp
     parts/part.cpp
     parts/part_modules.cpp

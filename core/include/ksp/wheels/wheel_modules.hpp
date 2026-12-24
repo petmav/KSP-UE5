@@ -30,6 +30,7 @@
 #include <string>
 #include <vector>
 
+#include "ksp/unity/color.hpp"
 #include "ksp/core/coroutine.hpp"
 #include "ksp/fsm/kerbal_fsm.hpp"
 #include "ksp/events/game_events.hpp"
@@ -67,12 +68,19 @@ struct WheelColliderInfo {
     std::string rocTerrainTag;       // ROCManager.Instance.GetTerrainTag(...)
 };
 
-// the light of a ModuleStatusLight / the flare of a ModuleLight (not ported as classes: only the calls the wheel modules make)
+// the light of a ModuleStatusLight / the flare of a ModuleLight: only the calls the wheel modules make (ksp/modules/lighting_modules.hpp)
 class IWheelStatusLight {
 public:
     virtual ~IWheelStatusLight() = default;
     virtual void SetStatus(bool status) = 0;
     virtual bool IsOn() const = 0;
+};
+
+class IWheelFlareLight {
+public:
+    virtual ~IWheelFlareLight() = default;
+    virtual bool IsOn() const = 0;                     // ModuleLight.isOn
+    virtual void SetFlareColor(const Color& c) = 0;    // ModuleLight.cs:980
 };
 
 // Expansions.Missions.Adjusters.AdjusterWheelBrakesBase / AdjusterWheelMotorBase (the member the wheel modules call)
@@ -158,9 +166,9 @@ struct WheelModuleEnvironment {
     static inline std::function<void(Part&)> explodePart;
     // Animation.Sample(): applies the animation state to the model transforms (FindTransformAnimationTime samples at every candidate time)
     static inline std::function<void(Animation&)> sampleAnimation;
-    // Part.Modules[index] as ModuleStatusLight / FindModuleImplementing<ModuleLight>()
+    // Part.Modules[index] as ModuleStatusLight / FindModuleImplementing<ModuleLight>() (unset: the modules of this library)
     static inline std::function<IWheelStatusLight*(PartModule&)> asStatusLight;
-    static inline std::function<IWheelStatusLight*(Part&)> findLightModule;
+    static inline std::function<IWheelFlareLight*(Part&)> findLightModule;
     // suspensionCollider.enabled = true; part.ScheduleSetCollisionIgnores() (ResetSuspensionCollider's delayed callback)
     static inline std::function<void(Part&)> suspensionColliderEnable;
     // WP-29d: part.Rigidbody.constraints = FreezeAll / None of ModuleWheelBase.toggleRbConstraints (the brake "schloompa", ModuleWheelBase.cs:785)
