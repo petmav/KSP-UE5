@@ -118,6 +118,7 @@ int main(int argc, char** argv) {
                     ++k.modules;
                     if (!readable) k.unreadable.push_back(up->name);
                     else if (prototype->rig.Find(wanted) >= 0) ++k.found;
+                    else if (up->name == "Magnetometer" && wanted == "sunPivot") continue;  // KSP's default name, not in the cfg nor in its model: no pivot (ModuleDeployablePart.cs:547)
                     else k.without.push_back(up->name + "/" + wanted), ++failed;
                 }
                 std::string kind, name;
@@ -176,6 +177,8 @@ int main(int argc, char** argv) {
         for (const auto& [kind, k] : others) {
             std::printf("%-44s %3d on stock parts: %3d in the model, %zu not, %zu with an unreadable model\n", kind.c_str(), k.modules, k.found, k.without.size(), k.unreadable.size());
             for (const std::string& n : k.without) std::printf("  FAILED without: %s\n", n.c_str());
+            if (k.found > 0)
+                for (const std::string& n : k.unreadable) std::printf("  unreadable: %s\n", n.c_str());
         }
         std::printf("tables: %zu engines, %zu parts with RCS; %d poses computed twice\n", engines.Parts().size(), thrusters.Parts().size(), listed);
     }
