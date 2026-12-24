@@ -11664,3 +11664,8 @@ the unmodded game, so nothing was added. Ships: `harness/inputs/Ships` (86 files
 - Older tests that held the port's old behaviour: `WP-13 craft trees` now builds 51 crafts (3020 parts; was 33 / 1967, the others "failed to
   load") and states three facts of old craft files (two with `srfN` ids that are not the link parent, one whose root is not the first PART); the
   effects tests look a deprecated part up by `DoesPartExist`.
+
+Gate with `origin/main` (#145) merged in: build rc 0; ctest 145 of 145; unit binary 1270 of 1270 cases (1790373 assertions) in random orders 11
+and 27; `pr_review.py` 0 failing; hashes `capi.flight_slice_twin` 2c4ae66445a41c81 and `capi.kerbalx_orbit` 1d5bfde53474dab6, as on `main`. WSL
+`g++ -fsyntax-only` over the changed `core/src` files and `gcc` over `capi_craft_list.c` are clean. One earlier run failed in `unit.shard.5`: the
+`WP-13 craft trees` case needed another case to have registered the part renames first; it now registers them itself.
