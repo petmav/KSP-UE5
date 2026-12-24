@@ -149,7 +149,10 @@ def engine_ship(name, part, parts):
     stack = [CORE_PART] + tanks
     if node_y(part, "top") is not None:
         return ship(name, parts, stack + [name], staged=name)
-    return ship(name, parts, stack if tanks else stack + ["batteryBankMini"], side=[(name, (1.5, 0.0, 0.0))], staged=name)
+    if node_y(part, "bottom") is not None:  # LaunchEscapeSystem: it sits on top
+        return ship(name, parts, [name] + stack + ["fuelTank"], staged=name)
+    # a full tank as the weight of a solid motor on the side: a light probe tips over and crashes within the burn
+    return ship(name, parts, stack if tanks else stack + ["fuelTank"], side=[(name, (1.5, 0.0, 0.0))], staged=name)
 
 
 def variants(part):
