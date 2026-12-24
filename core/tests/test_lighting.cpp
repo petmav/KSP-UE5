@@ -42,12 +42,12 @@ TEST_CASE("WP-48a stock lighting modules: fields, colour curves and tweakable ra
     for (const json& row : rows) {
         const std::string part = row.at("part"), cls = row.at("module");
         CAPTURE(part);
-        auto p = game.New(part);
+        auto p = game.New(part.c_str());
         const size_t index = row.at("index").get<size_t>();
         REQUIRE(index < p->Modules().Count());
         PartModule& m = *p->Modules().GetModule(index);
         REQUIRE(m.IsA(cls));
-        m.OnStart(static_cast<PartModule::StartState>(0));
+        m.OnStart(static_cast<StartState>(0));
         for (const auto& [name, want] : row.at("fields").items()) {
             CAPTURE(name);
             ++fields;

@@ -87,7 +87,7 @@ static void watched(int w) {
             }
     } else if (strncmp(what, "rot ", 4) == 0) {
         const kspcore_snapshot_view* s = kspcore_snapshot(sim);
-        for (i = 0; s != NULL && i < s->n_nodes; ++i)
+        for (i = 0; s != NULL && i < s->node_count; ++i)
             if (s->nodes[i].part_id == id && strcmp(s->nodes[i].node_name, what + 4) == 0) {
                 const float* q = s->nodes[i].local_rotation;
                 fprintf(dump, "\t%.9g;%.9g;%.9g;%.9g", q[0], q[1], q[2], q[3]);

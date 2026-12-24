@@ -7,7 +7,6 @@
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/curves/float_curve.hpp"
-#include "ksp/dotnet/string.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/base_event.hpp"
@@ -15,6 +14,7 @@
 #include "ksp/modules/module_resource.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part.hpp"
+#include "ksp/resources/part_resource_library.hpp"
 #include "ksp/space_center/high_logic.hpp"
 #include "ksp/unity/mathf.hpp"
 #include "ksp/unity/quaternion_native.hpp"
@@ -70,6 +70,12 @@ Vector3f GetAngleVector(const std::string& axisName, float angle) {
     else if (c == 'Y' || c == 'y') result = Vector3f(0.0f, angle, 0.0f);
     else if (c == 'X' || c == 'x') result = Vector3f(angle, 0.0f, 0.0f);
     return result;
+}
+
+// PartResourceLibrary.Instance.GetDefinition (ModuleLight.cs:652)
+const PartResourceDefinition* LookupDefinition(const std::string& name) {
+    const PartResourceLibrary* lib = PartResourceLibrary::Instance();
+    return lib != nullptr ? lib->GetDefinition(std::string_view(name)) : nullptr;
 }
 
 const char* const kEmissive = "_EmissiveColor";
