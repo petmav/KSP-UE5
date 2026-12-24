@@ -194,6 +194,9 @@ TSharedRef<SWidget> SKspHud::BuildFilter()
 		const TSharedRef<SWidget> Picture = Lit ? StaticCastSharedRef<SWidget>(SNew(SKspSprite, Lit))
 			: StaticCastSharedRef<SWidget>(SNew(STextBlock).Text(FText::FromString(Entry.Text)).Font(Assets->Font(8)));
 		// left click toggles the type, right click shows it alone; an SButton knows the left button only
+		// the number of vessels of this type (TrackingStationObjectButton.SetCount, shown by MapViewFiltering.showObjectCounts, :87, :293)
+		TSharedPtr<STextBlock> Count = Text(FName(*FString::Printf(TEXT("filter_count_%x"), Entry.Bit)), 9, FLinearColor::White, true);
+		FilterCountTexts.Add(Entry.Bit, Count);
 		const TSharedRef<SWidget> Widget = SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBorder")).Padding(1.0f)
 			.ToolTipText(FText::FromString(Entry.Text))
 			.OnMouseButtonDown_Lambda([this, Bit = Entry.Bit](const FGeometry&, const FPointerEvent& Event)
@@ -207,7 +210,9 @@ TSharedRef<SWidget> SKspHud::BuildFilter()
 				return FReply::Handled();
 			})
 			[
-				SNew(SBox).WidthOverride(26.0f).HeightOverride(26.0f)[Picture]
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).WidthOverride(26.0f).HeightOverride(26.0f)[Picture]]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Count.ToSharedRef()]
 			];
 		Controls.Add(FName(*FString::Printf(TEXT("filter_%x"), Entry.Bit)), Widget);
 		FilterPictures.Add(Entry.Bit, Picture);
@@ -218,9 +223,16 @@ TSharedRef<SWidget> SKspHud::BuildFilter()
 	return Bar;
 }
 
-void SKspHud::UpdateFilter(bool bMapView, int32 Filter)
+void SKspHud::UpdateFilter(bool bMapView, int32 Filter, const TMap<int32, int32>& Counts)
 {
 	Controls["FilterPanel"]->SetVisibility(bMapView ? EVisibility::Visible : EVisibility::Collapsed);
+	for (const TPair<int32, TSharedPtr<STextBlock>>& Count : FilterCountTexts)
+	{
+		if (const int32* Value = Counts.Find(Count.Key))
+		{
+			Count.Value->SetText(FText::AsCultureInvariant(FString::FromInt(*Value)));
+		}
+	}
 	if (!bMapView || Filter == ShownFilter)
 	{
 		return;

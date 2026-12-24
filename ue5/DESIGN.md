@@ -83,6 +83,7 @@ Line counts: `analysis/tiering/TIERING.md` package table; WP-34 counts its 68 C 
 |---|---|---|
 | `Plugins/KspCoreBridge` | runtime | links `kspcore.lib` + `Jolt.lib`; `FKspCore` facade: RAII handles, MXCSR guard, unit and axis conversion (Unity Y-up metres <-> UE Z-up centimetres), snapshot views. The only code that includes `kspcore_c.h`. |
 | `Source/KspShell` (new; replaces the spike code in `Source/KspUe5`) | runtime | `UKspSimSubsystem` (owns the sim, the tick), `AKspSceneDirector` (scene actor sets), vessel / part / body / quad components, materials binding, asset loaders (mesh, texture, sound), input device, camera actor |
+| `Source/KspFxRender` | runtime, loads at `PostConfigInit` (global shaders, `ue5/Shaders/KspFx.usf`) | draws the effects' particles onto the tone mapped picture with the game's blend functions (WP-UE-16e); knows quads and textures, nothing of KSP's rules |
 | `Source/KspUi` (new) | runtime | Slate widgets and the style set; reads view-models through the facade |
 | `Source/KspUe5Editor` | editor | commandlets: `KspCreateMap` (the persistent level), `KspCreateMaterials` (master materials from `ue5/Shaders/*.ush`) |
 | `Source/KspUe5/Tests` | runtime (dev) | automation tests `KspUe5.*` (kept), new tests per package |

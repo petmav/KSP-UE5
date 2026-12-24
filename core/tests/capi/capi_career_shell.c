@@ -19,6 +19,8 @@
  *
  *   capi_career_shell <game_root> <data_dir> <reduced_model_dir> <saves_dir> <small craft> <big craft> <craft with parts a new career has not researched>
  */
+#include <math.h>
+
 #include "capi_career_common.h"
 
 #include "kspcore/kspcore_career.h"
@@ -203,7 +205,7 @@ int main(int argc, char** argv) {
     kspcore_game_config cfg;
     const char* text;
     char craft[1024], big[1024], locked[1024], guid[64] = "", check[64];
-    double funds, science;
+    double funds, science, promised = 0.0;
     int compatible = 0, i;
     setvbuf(stdout, NULL, _IONBF, 0);
     if (argc < 8) {
@@ -253,7 +255,11 @@ int main(int argc, char** argv) {
             if (v->rows[k].can_accept && guid[0] == 0) snprintf(guid, sizeof guid, "%s", v->rows[k].guid);
         CHECK(guid[0] != 0);
         CHECK(sc_command(KSPCORE_CMD_CONTRACT_ACCEPT, guid) == 1);
-        CHECK(kspcore_sc_contracts(sim, KSPCORE_MC_ACTIVE, 0)->count == 1);
+        v = kspcore_sc_contracts(sim, KSPCORE_MC_ACTIVE, 0);
+        CHECK(v->count == 1);
+        /* ExplorationContract.cs:340 SetRewards: the contract pays its share as an advance and the rest at the end, its goals pay the same share once more */
+        promised = v->rows[0].funds_completion + (v->rows[0].funds_advance + v->rows[0].funds_completion);
+        printf("accepted: %s, funds %.0f and %.0f\n", v->rows[0].title, v->rows[0].funds_advance, v->rows[0].funds_completion);
     }
 
     /* ---- craft list and launch ---------------------------------------------------------------------------------------------- */
@@ -292,11 +298,14 @@ int main(int argc, char** argv) {
         command(KSPCORE_CMD_RECOVERY_DISMISS, 0, 0, 0.0, 0.0, NULL);
         CHECK(kspcore_recovery_dialog_get(sim) == NULL);
     }
-    /* a recovery on the pad refunds at most what the rollout cost: an uncharged rollout would leave more than before the launch. The first science from Kerbin is a
-     * milestone, 3200 funds (WP-FIX-20: CelestialBodyScience.cs:42-55, ProgressUtilities.cs:441, :473; first_science of tools/wp46b/career_flight_reference.py) */
-    printf("funds before the launch %.1f, after the recovery %.1f\n", funds, funds_now());
-    CHECK(funds_now() <= funds + 3200.0 + 0.5);
-    CHECK(funds_now() > funds + 0.5); /* it was paid */
+    /* a recovery on the pad refunds what the rollout cost: an uncharged rollout would leave more. On top of it the first science from Kerbin, a milestone of 3200
+     * funds (WP-FIX-20: CelestialBodyScience.cs:42-55, ProgressUtilities.cs:441, :473; first_science of tools/wp46b/career_flight_reference.py), and the contract
+     * when it asked for just that and is done */
+    {
+        const int done = kspcore_sc_contracts(sim, KSPCORE_MC_ACTIVE, 0)->count == 0;
+        printf("funds before the launch %.1f, after the recovery %.1f; the contract is %s\n", funds, funds_now(), done ? "done" : "open");
+        CHECK(fabs(funds_now() - (funds + 3200.0 + (done ? promised : 0.0))) < 0.5);
+    }
 
     /* ---- R&D ------------------------------------------------------------------------------------------------------------------- */
     puts("-- research");

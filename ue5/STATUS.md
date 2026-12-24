@@ -903,11 +903,11 @@ cubemap and the two `Texture2DArray`s of the ultra-quality PQS atlas (not decode
 
 `UKspEffectsView` (`KspEffectsView.cpp`, `KspEffectsAudio.cpp`) draws and plays `FKspSim::ReadFx`. It decides nothing: what runs, and with which values, is core's EFFECTS evaluation.
 
-- Plumes: one CPU particle simulation per emitter after `KSPParticleEmitter.cs`, drawn as a procedural mesh on the effect model's node (gimbals move it), local or world space. Model, texture and tint come from the effect's `.mu` in the game data. Masters `M_KspParticleAdditive` / `M_KspParticleAlpha` (run `Scripts\create_materials.ps1` once).
+- Plumes: one CPU particle simulation per emitter after `KSPParticleEmitter.cs`, drawn at the effect model's node (gimbals move it), local or world space. Model, texture and tint come from the effect's `.mu` in the game data. Drawn by `KspFxRender` since WP-UE-16e.
 - Sound: GameData `.wav` / `.ogg` read at run time into procedural waves; loops and one-shots; volume and pitch from core; Unity's logarithmic rolloff against the camera. Silent with `-NoSound`, paused with the game.
 - A missing model, texture or clip logs one warning and draws / plays nothing.
 
-Approximations: the particle shaders are stand-ins; Unity's particle integration and billboards are reimplemented; the Krakensbane frame velocity is estimated from the active vessel's motion; UE clamps the pitch multiplier to its configured range; random numbers are not Unity's.
+Approximations: Unity's particle integration and billboards are reimplemented; the Krakensbane frame velocity is estimated from the active vessel's motion; UE clamps the pitch multiplier to its configured range; random numbers are not Unity's.
 
 Not there in WP-UE-16b: `fx_*` legacy particles and `PREFAB_PARTICLE` effects; added by WP-UE-16d, see "Effects: legacy plumes".
 
@@ -983,7 +983,7 @@ Assumptions about Unity (none of it is in the decompile):
 - Shaders, in gamma space. `KSP/Particles/Additive` and `Alpha Blended` (read from the game's shaders): 2 x vertex colour x `_TintColor` x texture. `KSP/Particles/Additive (Soft)` (read from the game's shader): texture x vertex colour, times its own alpha, times the tint's rgb, with no factor two and without the tint's alpha; its blend One OneMinusSrcColor is approximated by a premultiplied composite with the colour's largest channel. `Legacy Shaders/Particles/Additive (Soft)` (CloudParticle): the same without a tint (read from Unity's built-in shader in the game's `Resources/unity_builtin_extra`: it has no `_TintColor` property). `Particles/Standard Unlit` uses `_Color` without the factor two (assumed). The first version applied 2 x tint (with its alpha) to the soft shaders too, about 4 times too bright for Smoke5.
 - A gamma value of 1 is 10/pi of scene radiance (a white surface under the sun).
 - Light: the prefab's colour and range, core's `enabled` and `intensity`; Unity's intensity 1 = the sun's 10 lux here; no inverse-square falloff, exponent 8.
-- Physics moves particles with the floating origin as `FloatingOrigin.setOffset` does (FloatingOrigin.cs:181-288). Ported as written: a system that FXPrefab registered and that also sits in a part's fx group is shifted twice per frame shift (lines 219-275), so it drifts by one extra shift against the body.
+- Particles in world space stay where they are over the ground. (This line said that a system registered by FXPrefab is shifted twice per frame shift; that was a misreading, see WP-UE-16e.)
 
 ### Test results (this worktree, merged with `origin/main` up to #93)
 
@@ -999,7 +999,7 @@ Assumptions about Unity (none of it is in the decompile):
 
 Cost on the RTX 3090 machine, mean over the Kerbal X flight: simulation 0.10 ms, mesh building 0.13 to 0.44 ms per frame (the spread is between runs, with other builds running).
 
-Material assets changed here: `M_KspParticleAdditive`, `M_KspParticleAlpha` (both gain a `Gain` parameter) and the new `M_KspParticleAdditiveSoft` (`KspCreateParticleMaterials.cpp`). After the merge of #93 the whole `Content/Ksp/Materials` set was regenerated with `create_materials.ps1` and committed. The particle materials are unlit and sample no engine fog or haze, so #93 turning the aerial perspective off on Kerbin changes nothing for them; one rendered flight after the merge (130 m and 1.2 km) still shows the flames.
+Material assets changed here: `M_KspParticleAdditive`, `M_KspParticleAlpha` (both gain a `Gain` parameter) and the new `M_KspParticleAdditiveSoft` (`KspCreateParticleMaterials.cpp`). All three are gone since WP-UE-16e. After the merge of #93 the whole `Content/Ksp/Materials` set was regenerated with `create_materials.ps1` and committed. The particle materials are unlit and sample no engine fog or haze, so #93 turning the aerial perspective off on Kerbin changes nothing for them; one rendered flight after the merge (130 m and 1.2 km) still shows the flames.
 
 ### Screenshots (kept on the machine that made them, not in the repository; read one by one)
 
@@ -1114,3 +1114,279 @@ Run results (on the merge with `origin/main` `15d0d4f4`): the five modules build
 frames 60 and 150, and at full throttle at 1800 and 3600), with `compare_tanks.png` and `compare_engines.png` side by side. On the
 stock craft at the pad the difference is small (shading of the tank shoulders, a highlight on the engine bell). No heat glow was
 reached in a scripted flight; `ue5/Saved/Shots/wpue10d/heat_glow.png` of the formula test shows it.
+
+## Flight screen: the data of WP-UE-04d and the missions (WP-UE-14d, branch `wpue14d`)
+
+| item | what the player gets | where |
+|---|---|---|
+| Part window | headed with the part's title; a field core lets the player change is a switch (its control's on / off text), a cycle button (the state's name, a press is the next one: reaction wheel mode, parachute deploy mode with advanced tweakables) or a slider under its value, which shows what core returns; the inventory's grid field has no row; long resource names shortened with the full title as tooltip. Buttons, read-outs, groups and flow toggles as before | `KspUi/KspPartWindow.*`, `KspShell/KspPartWindowHost.*` |
+| Screen messages | replacement by the message's slot is core's; the shell now orders an area's lines by their last post (`ScreenMessages.cs:380`) | `KspUi/KspHud.cpp` |
+| Map | icons by vessel type, the vessel count under each filter button, and a dropped stage's orbit while the pointer is on its icon (KSP hides debris lines otherwise, `OrbitRenderer.cs:71`) | `KspUi/KspMapView.cpp`, `KspHudBurn.cpp` |
+| Missions | left of the screen the title, score and objectives; in the middle the mission's message dialog with its button, and the end dialog | `KspUi/KspHudMission.cpp` |
+
+Core fixes found by the pictures: a `UI_Toggle` field's `value_text` was "True" / "False" and is now the control's enabled / disabled text
+(`UIPartActionToggle.cs:44`); a `UI_Cycle` field was a plain number that could not be changed and now has its state's name and takes a click
+(`UIPartActionCycle.cs:39-53`, `KSPCORE_PART_CONTROL_CYCLE`), with the symmetry counterparts where the attribute says so. Both are checked in
+`capi.flight_data` against the mirror's `dictionary.cfg`.
+
+Facade additions (`KspCoreBridge`): `PartTitle`, `SetPartField`, `StartMission`, `SetMissionExpansionInstalled`, `CloseMissionDialog`;
+control kind / range on the window's items, resource label, vessel type, filter counts and `FKspMissionView` in the HUD data.
+
+Gates: five tests in `KspFlightScreenTests.cpp`. `PartCycles`: the pod's reaction wheel and the parachute's deploy mode, three presses each,
+the shown name after each. `PartControls`: the RV-105's limiter clicked at the middle and both ends of its slider reads
+50, 100, 0 in core and in the window; its RCS switch twice. `Messages`: the warp line is one line for two rates. `MapVesselTypes`: ship and
+debris icons, the counts 1 / 1 and 0, the debris line only under the pointer. `Mission`: a synthetic mission (the test's text, craft
+`PhysProf-S`) from briefing to the end dialog.
+
+Not from KSP (the art and prefab values are not extracted): the part window's and the mission panels' looks and places, the message areas'
+places. The slider is Slate's plain line (KSP's fills up to the handle): the part window's slider art is not in `ue5/GameAssets`. KSP's screen messages may also fade by a gradient of the prefab (`ScreenMessages.useLifetimeGradient`): not ported, a message
+disappears at the end of its duration.
+
+Gaps in the C ABI, not guessed around:
+- No vessel name: a flag's window is headed with the part's title, KSP uses the vessel's (`UIPartActionWindow.cs:316-318`).
+- A toggle's `invertButton` and `tipText` are not served; `UI_ChooseOption` (firework trail and burst types, flag decal size), `UI_FloatEdit`, `UI_MinMaxRange` and
+  resource amount sliders have no control; a `UI_ChooseOption` field shows as its number.
+- The inventory's own panel (`UI_Grid`, `ModuleInventoryPart.cs:14-16`) is not done.
+- Missions: nothing tells which icon or colour an objective or dialog has, nor the awards; dialog texts come without their layout (instructor,
+  text areas). The mission builder's map markers are not served.
+- The MapNode prefab's icon array is not extracted: sprites are chosen by name, and a deployed ground part shows the unknown icon.
+
+Deviations from KSP:
+- The mission's objective list stands on the flight screen (KSP keeps it in an app of the toolbar, which the shell does not have).
+- The end dialog has only "Close" (KSP's also offers save and quit, restart and revert, `MissionEndDialog.cs:260-284`; the pause menu has the leaving ones); the absent tabs, the score line and the `[x]` marks are our own, the icons of KSP's list are not extracted.
+
+Nothing was compared with the running game.
+
+Runs (WP-UE-14d, main `15d0d4f4` merged, fresh core build): ctest 82 / 82; Unreal suite with renderer 51 / 51 (`Slice.HeadlessParity`,
+`Input.DeviceParity` included: hash `2c4ae66445a41c81`, unchanged). Pictures: `D:/Projects/KSP-shots/wpue14d/` (not in git).
+
+## Scene light: the game's ambient and sunlight (WP-UE-11e, branch `wpue11e`): NOT finished, off by default
+
+Core computes the scene's ambient light and the sun's fade as the game does (`core/include/kspcore/kspcore_light.h`, `core/STATUS.md`
+"WP-UE-11e"); the values the game keeps in its scene files come from `Tools/extract_scene_light.py` into `GameAssets/scene_light.json`.
+`UKspSceneLight` puts them on the materials (`MPC_Ksp`: `AmbientGamma`, `SunGamma`, `ScaledSunGamma`, `Up`), switches the engine's tone
+curve off and lets the post-process material `M_KspGammaLight` redo the game's sum, albedo * (ambient + light * N.L) as display values,
+for every lit surface.
+
+**State.** `ksp.Light 1` switches it on, the default is 0: the light the shell had before (white sun of 10 lux, ambient 0.1, the engine's
+tone curve). Without `scene_light.json` it is off too. Reasons for the default: `KspUe5.Light.Surfaces` failed in every run the branch
+made (cause not found; its last build was never run), and the branch is older than the part masters of WP-UE-10d.
+
+| run on the branch, 2026-12-23 | result |
+|---|---|
+| `KspUe5.Light.Flight` (values on the pad, at night, in orbit, on the map, on the Mun) | passed |
+| `KspUe5.Light.Surfaces` (grey planes against the game's sum, 2.5 of 255) | failed; the test prints what the light material sees (lines `DIAG`) |
+
+**What the merge with WP-UE-10d changed** (branch `uenext`; compiled, the shader code checked with the Windows shader compilers `fxc` and
+`dxc`, never drawn). `AmbientGamma.w` is the switch all materials read: 0 (light off) gives the formulas of the materials as they were,
+1 the game's sum.
+
+- Part masters: they make the game's sum themselves. With the light on they take the game's ambient and sunlight instead of 0.1 and white,
+  and work in the light's units (display value 1 = scene colour 1).
+- They mark themselves with an ambient occlusion of 254 / 255, and `M_KspGammaLight` leaves marked pixels alone, else the sum would be
+  made twice. Limit: where the sun's shadow keeps a part of the light, a part takes that part in linear light.
+- Ocean, scaled planets and scatter hold both formulas. The ocean stays in the early translucency pass (WP-UE-11e had moved it behind
+  `M_KspGammaLight`), so with the light on the water is corrected by the sea floor's colour: open.
+- Smoke is not lifted (`ksp.SmokeLift`) when the light is on: there is no tone curve to make up for.
+- Leaving the flight puts the collection's defaults back, so that the space center and the editor keep their own light.
+
+**Files.** `MPC_Ksp` and `M_KspGammaLight` are WP-UE-11e's; every other material is main's file, made before this merge. They look right
+with the light off. For `ksp.Light 1` run `Scripts\create_materials.ps1` first.
+
+Open: the failing test; the ocean with the light on; `ksp.Light.SkyGround` (more light from the sky than from the ground, a deviation,
+off at 0) and `Tools/ground_colour_check.py` (ground points of `KspUe5.Light.Flight` against the game's ground shader) have no recorded result.
+
+## The editor on screen: VAB and SPH (WP-UE-41, branch `wpue41`)
+
+`KspEditor` (KspCoreBridge) is the facade of `kspcore_editor.h`; `KspEditorScreen`, `KspEditorScene`, `KspEditorCamera` and `KspEditorIcons` (KspShell)
+are the scene, the camera and the part icons, `KspEditorUi` (KspUi) the widgets. The sim subsystem has a hook for a scene it does not place itself
+(`IKspSceneView`). What the player can do: pick, attach, move, rotate and re-root parts, symmetry, angle snap, undo and redo, stages, crew, engineer's
+report, part search and sorting, craft files (save, load, merge), launch with the pre-flight questions, "Revert to VAB / SPH" from a flight.
+`Scripts\fly.ps1 -Editor VAB` (or `SPH`) starts there.
+
+**State: compiled; not run since its last fixes.** The branch's one run of its tests (2026-12-23, without a renderer) had both of them red:
+`KspUe5.Editor.BuildAndLaunch` compared the part list in another order than it had sorted it, `KspUe5.Editor.StockCraft` opened the Kerbal X, for which
+the repository's mirror lacks parts. Both were changed, neither was run again. No picture of the editor exists yet.
+
+**What the merge with WP-UE-10d and WP-UE-14d changed** (branch `uenext`, compiled only):
+
+- The part masters' `Color` is a display value now and the hall and the translucent parts give and take it as one; before, the hall would have been much
+  too dark.
+- The hall says that there is no sun (`MPC_Ksp.Sun.w` = 0), so the parts are ordinary surfaces under the hall's two lights; without it the flight's sun
+  direction would have been solved into them. Leaving the editor puts the ambient light back.
+- The part window's switches, sliders and cycle buttons (WP-UE-14d) change the part in the editor too. By the ABI's description; no test presses them there.
+
+Not from KSP: the hall (a plain floor with a 5 m grid and four walls; the buildings' interiors are not extracted), its lights, the arrangement of the widgets.
+
+**Not on screen yet although core has it since WP-40d** (`kspcore_editor.h`, "appended, WP-40d"): action groups (commands 170 to 180), resource amounts
+before launch (181), part variants (182), the switches of the editor-only options (183), subassemblies. The branch had no stand-in for any of them.
+
+## Career from the shell: main menu, space center, ways back from a flight (WP-UE-46, branch `wpue46`)
+
+Compiled, not yet run in Unreal (Unreal was on hold). The core side of the sequence is proven by ctest `capi.career_shell`, which makes
+the shell's calls in the shell's order: new career, accept a contract, launch, science result, recover, research, facility upgrade,
+save and load, refused launches, "Space Center", tracking station, a science and a sandbox game. It passes with its own stand-in
+career values and with the extracted ones (`KSP_EXTRACTION_ROOT=<repo>/ue5/GameAssets`, local only).
+
+What there is:
+
+* Main menu: "New game" (sandbox, science, career, a name), "Load game" (the saves under `Saved/ksp/saves`, newest first). Science and
+  career are greyed with the reason when `ue5/GameAssets/career/career_prefab.cfg` is missing (`ue5/Tools/extract_career.py`).
+* Space center: the extracted scenery and sky with an orbiting camera (right mouse turns, wheel zooms), a bar with funds, science,
+  reputation and date, and the buildings: launch pad and runway (craft list, launch with KSP's pre-flight checks), tracking station
+  (select, fly, recover, end mission, track), Research and Development, Mission Control, Astronaut Complex, Administration, facility
+  upgrades and repairs, main menu.
+* Flight: the pause menu has "Space Center" and, on Kerbin's ground or water, "Recover vessel"; "Revert" was there already. The
+  science result dialog of the flight and the recovery summary of the space center.
+* Code: `KspCareer` (KspCoreBridge, the C ABI's career calls), `KspPanel` (KspUi, one window widget drawn from data),
+  `KspCareerPanels` (what is enabled and written, plain functions, tests `KspUe5.Career.*`), `KspCareerShell` (the screens),
+  `KspSpaceCenterView` (the picture). The director only gained the hand-over.
+
+Core changes (additions; ABI version stays 2): `kspcore_game_date` (KSPUtil.PrintDateCompact); the host now gives the ship templates
+R&D's answers, so the craft list marks craft with unresearched parts as KSP's does; `DeltaVEngineInfo` throws where the C# does for an
+editor ship without a vessel after the flight was asked for (it read through a null pointer and ended the process: any launch soon
+after opening the editor).
+
+Deviations from KSP:
+
+* A launch from the space center goes through core's editor scene, not shown: its checks are the editor's. So "facility not
+  operational" and "wrong vessel type for this site" are not checked, and an occupied site cannot be launched over (recover the vessel
+  there in the tracking station first; KSP offers that in the check's dialog).
+* The launch pad lists the VAB's craft, the runway the SPH's.
+* No leave-without-saving on "Space Center": it is greyed while the game cannot be
+  saved. "Recover vessel" is in the pause menu (KSP: the altimeter's button).
+* The tracking station is a list without the map. No terrain around the space center (core builds none there), the sun stands fixed,
+  and the scenery shows the top facility level whatever the game's levels are.
+* The windows are plain lists in the game's font, not KSP's art. Research is a list, not a tree.
+
+Left for a later package: mission control's contract archive filters, the crew's details, R&D's archive of science, part purchase from
+the editor, the lab window, settings, the flight's altimeter recover button, the scenery at the facility's own level.
+
+**With the editor of `wpue41`** (merged in branch `uenext`, compiled only): the VAB and the SPH open from the space center with the
+ship the editor left there or an empty one, and the editor's exit leads back to the space center (`EditorLogic.exitEditor`), from where
+"Main menu" goes on. The editor screen is made for every editor scene but the hidden one of a launch (`FKspCareerShell::IsLaunching`),
+which keeps the career shell as its view. `KspUe5.Career.Shell` goes into the VAB and back; the tests `KspUe5.Editor.*` leave through
+the space center.
+
+Not run: Unreal is on hold. First start, in order (game: `UnrealEditor.exe ue5/KspUe5.uproject <map> -game -KspMenu`):
+
+(The list of the whole branch `uenext` is in `ue5/FIRST-RUN.md`.)
+
+1. Automation tests `KspUe5.Career.*`, `KspUe5.Shell.SceneFlow`.
+2. Main menu shows Start, New game, Load game, Resume quicksave, Quit. "New game": type a name, pick Career, Start.
+3. Space center: scenery and sky visible, bar shows funds 25000 and the date; right drag turns, wheel zooms; cursor stays visible.
+4. Mission Control: Accept the first offer; it moves to "Active".
+5. Launch Pad: "Jumping Flea" (copy it into `<save>/Ships/VAB` first) launches; a craft with unresearched parts is greyed.
+6. In flight: run a crew report (the dialog appears, Keep); Escape, "Recover vessel": back at the space center with the summary.
+7. Research and Development: show a node, research it when the science suffices; Astronaut Complex: hire; upgrade facilities: too
+   expensive ones are greyed.
+8. Tracking Station (with a vessel out: Fly, Recover, End mission), "Back to the Space Center".
+9. "Main menu", then "Load game": the save loads with the same funds and science.
+10. Escape in a flight: "Space Center" goes back; launch again: "LaunchPad not clear" is shown, only Cancel.
+
+## Debug window, music and interface sounds (WP-UE-58, branch `wpue58`): compiled, not yet run in Unreal
+
+**Nothing below was run in Unreal (Unreal is on hold).** The C++ compiles; its automation tests exist and have not run. No picture was seen and nothing was heard.
+
+### Debug window (Alt+F12)
+
+`KspShell/KspDebugSubsystem` (a world subsystem beside the sim and the director) owns `KspUi/KspDebugWindow`; the calls into `kspcore_debug.h` are in
+`KspCoreBridge/KspDebug`, the decisions (history, output list, row buttons) in `KspUi/KspDebugModel`. Pages: console (`/help`, arrow up / down), cheats
+(every `CheatOptions` switch of core, hack gravity and its factor), physics (the `PhysicsGlobals` rows with "was" values, reset all), contracts and kerbals
+(rows with their buttons). A page with no rows shows core's own "unavailable" text. It opens in any scene a sim runs; before a game it says there is none.
+
+Keys: `FKspInputDevice` takes Alt+F12 itself (DebugScreenSpawner.cs:47). While a text field of the window has the keyboard no keyboard key reaches core,
+keys held at that moment are released, and Escape closes the window instead of opening the pause menu. With the window open and no field focused, keys fly
+the ship, as in KSP. The pointer over the window is core's UI hover lock.
+
+### Music, ambience and interface sounds
+
+`KspShell/KspAudioSubsystem`: once per sim frame `kspcore_audio_update`, `FKspAudioMixer` (`KspAudioPlan`) turns the view into start / stop / set, and
+one `UAudioComponent` per source (2D, procedural wave, keeps running at volume 0) plays it. Clips: `GameAssets/sounds/<clip>.wav` or `.ogg`; names:
+`GameAssets/audio/audio_map.json`. Core's listener volume (master, mute during a scene load) is the audio device's transient volume, so it now also covers
+the part sounds and plumes of WP-UE-16b. Volumes are core's settings (`settings.cfg`); there is no settings screen. A missing map or clip: one warning
+(`audio: ...`), silence. `Config/DefaultEngine.ini`: `GlobalMinPitchScale=0.01`, else the airspeed loop's pitch 0.3 is clamped to 0.4.
+
+With the screens of WP-UE-46 and WP-UE-41 (merged in branch `uenext`, compiled only): `FKspCareerShell::UpdateMusic` calls `SetFacility` when the
+Astronaut Complex, Research and Development, Mission Control or Administration opens and `-1` when it closes (tested in `KspUe5.Career.Shell` up to the
+number it asks for); the editor's building goes to the music as 1 (VAB) or 2 (SPH); a launch from the space center, which goes through an editor scene
+that is not shown, keeps the space center's music. The buttons of those screens are silent, as KSP's are. The pointer over the debug window also keeps
+the editor's camera and clicks away.
+
+### Automation tests (compiled, not run)
+
+`KspUe5.Debug.Keys`, `KspUe5.Debug.Model`, `KspUe5.Debug.Window`, `KspUe5.Audio.Plan`, `KspUe5.Audio.Flight`. The same core call order runs and passes now as
+ctest `capi.ue_shell`.
+
+### Deviations from KSP
+
+- The debug window's look and layout are ours; the Alt+F12 functions that are not switches are console commands (WP-58a).
+- The contract and kerbal pages have accept / complete / decline / cancel / remove and respawn / remove buttons; adding one is a console command.
+- The window's buttons play the cue `KspUi.click` (KSP's buttons are silent).
+
+### Not done
+
+- `output_peak` is not measured, so the volume normalizer sees silence. The alarm source plays the file core is given, and no alarm clock calls it yet.
+- Biome overlay and middle click set position: the two switches say so in the window.
+- A source's place in its clip is core's clock at each start; it is not re-synchronised while it plays.
+- The play lists draw from `UnityRandom` as MusicLogic.cs does, so with a map loaded the editor and space music move that sequence; the headless runs have no map on this PC.
+- Compile (no Unreal start): `KspCoreBridge`, `KspUi`, `KspShell`, `KspUe5`, `KspUe5Editor` with `-Module`, 6 actions, succeeded, 0 warnings.
+
+### First start of Unreal: click list
+
+Before it (once, by the user, with the game copy): `python -I ue5\Tools\extract_fx_sounds.py` (see "Effects: plumes and sound") and
+`harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_audio_map.py --game <game copy> --out ue5\GameAssets\audio`.
+
+1. `ue5\Scripts\test.ps1 -Filter KspUe5.Debug`, then `-Filter KspUe5.Audio`, then `-Filter KspUe5.Input`: all pass.
+2. `ue5\Scripts\fly.ps1 -Menu -Sound`. Main menu: the menu theme plays.
+3. Press Alt+F12: the window opens at the left. Type `/help`, Enter: the command list. It says there is no game yet. Alt+F12 closes it.
+4. Start the sandbox entry: silent on the loading screen; on the pad a low ambience, no music.
+5. Alt+F12, click the input line, type `/help`, Enter. Press arrow up: `/help` comes back; arrow down: empty again.
+6. With the caret in the line press Z, T, Space, W: only letters appear; no throttle, SAS, staging or movement.
+7. Press Escape: the window closes, no pause menu. Press Z: full throttle (keys reach the ship again); X.
+8. Alt+F12, tab "cheats": click `infinitepropellant`, `nocrashdamage`; close, Z, Space: fuel gauges stay full. Switch off again.
+9. Tab "physics": change a value (type, Enter), its name turns yellow; "reset all" restores it. Drag the mouse over the window: the camera does not move.
+10. Tab "kerbals": rows with names and "remove". Tab "contracts": the yellow "unavailable here" text (sandbox).
+11. Zoom and fly up (hack gravity or `/setorbit`): the ambience fades with altitude; space music starts above the music altitude.
+12. Escape (pause): the ambience stops; resume: it returns. Stage: a staging click. Quit to menu: the theme again, no ambience.
+13. In a career or at the space center (WP-UE-46's screens, when merged): day or night ambience; contracts listed with buttons.
+14. `ue5\Saved\Logs`: lines starting `audio:` name every missing file.
+
+## Everything that waited for the first start, in one branch (branch `uenext`)
+
+`wpue16e`, `wpue14d`, `wpue11e`, `wpue41`, `wpue46` and `wpue58`, one merge commit each, **compiled, not run in Unreal**. The plan of the first session is
+`FIRST-RUN.md`. All 68 automation tests of the six branches are in; no test of core was dropped.
+The code was then read for what would fail at the first start (branch `uereview`): 22 faults fixed, compiled, not run; `REVIEW-FIRST-RUN.md` lists them
+and what stays open.
+
+Decided while merging:
+
+| Where | Decision | Why |
+|---|---|---|
+| part window fields (core, `UI_Control.stateNames`) | one member, WP-UE-14d's reading of it; WP-40d's second reading removed | both branches had added it; the kept one also has the default and the attribute's values |
+| part materials | the files of WP-UE-10d; WP-UE-11e's changes to them made again in the newer generator, behind a switch | WP-UE-11e is older than those materials |
+| particle materials (`M_KspParticle*`) | deleted with their generator | WP-UE-16e draws smoke and flames without them |
+| the game's light (`ksp.Light`) | off by default (the branch had it on) | its test `KspUe5.Light.Surfaces` never passed; see "Scene light" |
+| the editor's hall and translucent parts | colours converted to the part materials' display values; no sun in the hall | the part materials had changed meaning since the branch was made |
+| scene director | every editor scene gets the editor screen, except the hidden one of a launch from the space center | both branches had taken over the editor scene |
+| the way out of the editor | to the space center, as in the game; two tests changed with it | with only the editor's branch it had been the main menu |
+| space center, VAB and SPH | open the editor | greyed before, there was no editor |
+| music | the open building's own music, the editor's building, no editor music during a launch from the space center | WP-UE-58 had left these calls to the screens |
+| debug window over the editor | keeps the editor's camera and clicks away | the editor asked only its own widgets |
+| pause menu, saving | a refused quicksave is written to the log as an answer, not as an error; the player reads KSP's message on the screen | WP-FIX-14 (main) gives 0 with KSP's reason where it had been 1; an error line would fail a test |
+| module `KspUe5` | compiled file by file (`bUseUnity = false`), as `KspShell` | it now has 32 sources, from which on the build tool joins them; constants of the same names then hid each other |
+| `Scripts/fly.ps1 -Editor` | the option stays, the variable behind it has another name | it had the name of the engine's path in `common.ps1`: every start of `fly.ps1` would have failed |
+
+Checked without Unreal, on 2026-12-24 with `main` 630088bd merged:
+
+| Check | Result |
+|---|---|
+| Unreal modules (`Build.bat`, at most 6 actions), at each of the six merges and at the end | compiled; the last one without a warning |
+| material shader code of the changed generators, with `fxc` and `dxc` | no error |
+| core on Windows, fresh build: `ctest` | 132 of 134 passed, two skipped (`capi.eva_real`, `capi.career_real`: they need the extracted game files), none failed |
+| unit tests in random order, seeds 11 and 27 | 1267 cases, 1,777,833 assertions, all passed, both times |
+| `capi.flight_slice_twin`, `capi.kerbalx_orbit` | `2c4ae66445a41c81` and `1d5bfde53474dab6`, not moved |
+| `KSPCORE_ABI_VERSION`, command numbers | 2; 116 numbers, none twice |
+| GitHub, Windows and both Linux builds | passed |
+
+Open: `capi.fx_legacy` crashed once on GitHub (clang, commit c1524938) and passed in the repeat and in every later run. The cause is not known; WP-FIX-16 looks for it.

@@ -8,8 +8,10 @@
 - [Host seams unset](project_host_seams_unset.md) — hosted flight wrong but unit gates pass: run unset_hooks.py; write test saves like CreateVesselNode
 - [Delayed calls, destroyed vessels](project_delayed_calls_and_destroyed.md) — queues no host plays, stale Vessel*, traps of edited test saves (clamps, ids)
 - [What a save does to a flight](project_save_side_effects.md) — only the debris rule changes state; who else holds a freed snapshot shows only under AddressSanitizer
+- [Effects blending](project_effects_display_blend.md) — particles drawn after the tone curve; game smoke is faint; pad cloud is ModuleSurfaceFX
 - [Sanitizer runs](project_sanitizer_runs.md) — ASan in WSL: rsync time stamps leave stale objects; ctest hides reports; costs
 - [Two-vessel scenes](project_two_vessel_scenes.md) — packed neighbours have no bodies; anchored vessels hang; Jolt overlap has no force; who has the controls
 - [Unreal integration](project_unreal_integration.md) — faults that merge cleanly (script variables, shared material values); prepare merges in a scratch clone
 - [Processing modules in flight (WP-28c)](project_processing_modules.md) — check for uncalled modules; what older tests assume; engines without thrust data
 - [Unrun shell review](project_unrun_shell_review.md) — five questions per screen when Unreal code cannot be run; Unreal debug keys lie on KSP keys
+- [Joint loads of the reduced model](project_load_model_joints.md) — ships that break with sane contacts: vary the joint stiffness, two independent solvers; sweep traps

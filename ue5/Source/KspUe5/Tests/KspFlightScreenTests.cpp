@@ -29,6 +29,8 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SSlider.h"
+#include "KspHudAssets.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -185,14 +187,7 @@ namespace KspFlightScreen
 				T.AddError(Error);
 				return false;
 			}
-			Shell->FixedFrameDt = 0.02;
-			Shell->PresentOverride = true;
-			Shell->InputSource = [this](FKspInputFrame& Input)
-			{
-				const bool bHover = (Shell->GetHud() && Shell->GetHud()->IsPointerOverUi());
-				Shell->GetInputDevice()->TakeFrame(Input, ViewSize, Mouse, true, bHover, float(Clock));
-				return true;
-			};
+			Drive();
 			Step(150);
 			if (!bOrbit)
 			{
@@ -208,6 +203,19 @@ namespace KspFlightScreen
 			Step(150);
 			return T.TestNotNull(TEXT("the sim runs"), Shell->GetSim()) && T.TestNotNull(TEXT("an active vessel"), Sim().ActiveVessel()) &&
 				T.TestEqual(TEXT("orbiting"), Sim().ActiveVessel()->Situation, 32);
+		}
+
+		/** Fixed time steps and this test's mouse and keys as the frame's input. */
+		void Drive()
+		{
+			Shell->FixedFrameDt = 0.02;
+			Shell->PresentOverride = true;
+			Shell->InputSource = [this](FKspInputFrame& Input)
+			{
+				const bool bHover = (Shell->GetHud() && Shell->GetHud()->IsPointerOverUi());
+				Shell->GetInputDevice()->TakeFrame(Input, ViewSize, Mouse, true, bHover, float(Clock));
+				return true;
+			};
 		}
 
 		void Step(int32 Frames = 1)
@@ -989,4 +997,564 @@ bool FKspPickRayTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+// WP-UE-14d: the data of WP-UE-04d and the missions on the flight screen.
+
+namespace KspFlightScreen
+{
+	/** The geometry of a widget below Widget laid out in the viewport, without drawing. */
+	bool GeometryOf(const TSharedRef<SWidget>& Widget, const FGeometry& Geometry, const SWidget* Target, FGeometry& Out)
+	{
+		if (&Widget.Get() == Target)
+		{
+			Out = Geometry;
+			return true;
+		}
+		FArrangedChildren Children(EVisibility::Visible);
+		Widget->ArrangeChildren(Geometry, Children);
+		for (int32 I = 0; I < Children.Num(); ++I)
+		{
+			if (GeometryOf(Children[I].Widget, Children[I].Geometry, Target, Out))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A left click on a slider of the window at a fraction of its width (SSlider takes the value from the pointer's place). */
+	bool ClickSlider(SKspPartWindow& Window, const TSharedPtr<SWidget>& Slider, double Fraction)
+	{
+		if (!Slider)
+		{
+			return false;
+		}
+		Window.SlatePrepass(1.0f);
+		FGeometry Geometry;
+		if (!GeometryOf(Window.AsShared(), FGeometry::MakeRoot(FVector2D(ViewSize), FSlateLayoutTransform()), Slider.Get(), Geometry))
+		{
+			return false;
+		}
+		const FVector2D Local = Geometry.GetLocalSize();
+		const FVector2D At = Geometry.LocalToAbsolute(FVector2D(FMath::Clamp(Fraction * Local.X, 0.5, Local.X - 0.5), 0.5 * Local.Y));
+		const FPointerEvent Down(0, At, At, TSet<FKey>({ EKeys::LeftMouseButton }), EKeys::LeftMouseButton, 0.0f, FModifierKeysState());
+		Slider->OnMouseButtonDown(Geometry, Down);
+		Slider->OnMouseButtonUp(Geometry, Down);
+		return true;
+	}
+
+	const FKspPartWindowItem* FindControl(const TArray<FKspPartWindowItem>& Items, const TCHAR* Name, int32 Kind)
+	{
+		return Items.FindByPredicate([Name, Kind](const FKspPartWindowItem& I) { return I.ControlKind == Kind && (!Name || I.Name == Name); });
+	}
+}
+
+// The window of a real engine: title, the thrust limiter moved by the mouse, the RCS switch, a shortened resource name.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspPartControlsTest, "KspUe5.FlightScreen.PartControls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspPartControlsTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("partcontrols"), false))
+		{
+			return false;
+		}
+		FKspPartWindowHost& Host = *F.Shell->GetPartWindow();
+		uint32 Engine = 0, Switched = 0;
+		FString SwitchKey;
+		int32 Module = -1;
+		TArray<FKspPartWindowItem> Items;
+		for (const FKspPartState& Part : F.Sim().Parts())
+		{
+			F.Sim().ReadPartWindow(Part.Id, Items);
+			if (const FKspPartWindowItem* Limiter = FindControl(Items, TEXT("thrustPercentage"), KspPartControl::FloatRange))
+			{
+				Engine = Engine ? Engine : Part.Id;
+				Module = Part.Id == Engine ? Limiter->ModuleIndex : Module;
+			}
+			if (const FKspPartWindowItem* Toggle = FindControl(Items, TEXT("rcsEnabled"), KspPartControl::Toggle))
+			{
+				if (!Switched)
+				{
+					Switched = Part.Id;
+					SwitchKey = FString::Printf(TEXT("%d_%s"), Toggle->ModuleIndex, *Toggle->Name);
+				}
+			}
+		}
+		if (!TestTrue(TEXT("an engine with a thrust limiter"), Engine != 0))
+		{
+			return false;
+		}
+		Host.Open(Engine, FVector2D(0.3, 0.3));
+		F.Step();
+		SKspPartWindow& Window = *Host.GetWindow();
+		const FString Key = FString::Printf(TEXT("%d_thrustPercentage"), Module);
+		TMap<FName, FString> W;
+		Texts(Window, W);
+		const FString Title = F.Shell->GetSim()->PartTitle(Engine);
+		const FKspPartState* Part = F.Sim().Parts().FindByPredicate([Engine](const FKspPartState& P) { return P.Id == Engine; });
+		TestTrue(TEXT("the part has a title of its own"), !Title.IsEmpty() && Title != FKspGame::ModelName(Part->ModelId));
+		TestEqual(TEXT("the window is headed with it"), W.FindRef("pw_title"), Title);
+
+		auto Limit = [&]()
+		{
+			F.Sim().ReadPartWindow(Engine, Items);
+			const FKspPartWindowItem* Item = FindControl(Items, TEXT("thrustPercentage"), KspPartControl::FloatRange);
+			return Item ? Item->ControlValue : -1.0;
+		};
+		const double Before = Limit();
+		// the middle of the track is half of the range, the ends are its ends, whatever the handle's width
+		struct FPlace
+		{
+			double Fraction, Value;
+		};
+		for (const FPlace Place : { FPlace{ 0.5, 50.0 }, FPlace{ 1.0, 100.0 }, FPlace{ 0.0, 0.0 } })
+		{
+			TestTrue(TEXT("the slider is there"), ClickSlider(Window, Window.Control(FName(*(TEXT("slider_") + Key))), Place.Fraction));
+			F.Step(3);
+			TestEqual(FString::Printf(TEXT("core's limiter after a click at %.1f"), Place.Fraction), Limit(), Place.Value, 0.001);
+			W.Reset();
+			Texts(Window, W);
+			F.Sim().ReadPartWindow(Engine, Items);
+			const FKspPartWindowItem* Item = FindControl(Items, TEXT("thrustPercentage"), KspPartControl::FloatRange);
+			const FString Shown = W.FindRef(FName(*(TEXT("pw_value_") + Key)));
+			TestEqual(TEXT("the window shows core's text"), Shown, Item ? Outside(Item->ValueText) : FString());
+			TestTrue(FString::Printf(TEXT("the text '%s' names %g"), *Shown, Place.Value), Shown.Contains(FString::Printf(TEXT("%g"), Place.Value)));
+			const TSharedPtr<SWidget> Slider = Window.Control(FName(*(TEXT("slider_") + Key)));
+			TestEqual(TEXT("the knob follows core"), double(StaticCastSharedPtr<SSlider>(Slider)->GetValue()), Place.Value / 100.0, 1.0e-3);
+			if (Place.Fraction == 0.5)
+			{
+				Picture(F, TEXT("part_window_limiter"));
+			}
+		}
+		AddInfo(FString::Printf(TEXT("thrust limiter: %g before, then 50, 100, 0 by clicks"), Before));
+		TestTrue(TEXT("the craft's own setting was another value"), FMath::Abs(Before - 50.0) > 0.5);
+
+		// ---- a switch: two clicks, there and back ----
+		if (TestTrue(TEXT("a part with a switch"), Switched != 0))
+		{
+			Host.Open(Switched, FVector2D(0.3, 0.3));
+			F.Step();
+			auto State = [&](FString& Text)
+			{
+				F.Sim().ReadPartWindow(Switched, Items);
+				const FKspPartWindowItem* Item = Items.FindByPredicate([&](const FKspPartWindowItem& I)
+					{ return FString::Printf(TEXT("%d_%s"), I.ModuleIndex, *I.Name) == SwitchKey; });
+				Text = Item ? Outside(Item->ValueText) : FString();
+				return Item ? Item->ControlValue : -1.0;
+			};
+			FString First, Text;
+			const double Was = State(First);
+			// ModuleRCS.cs:50 names the two texts; UIPartActionToggle.cs:44-62 shows the one of the state
+			auto StateText = [](double On) { return FKspSceneFlow::Localize(On != 0.0 ? TEXT("#autoLOC_6001072") : TEXT("#autoLOC_6001071")); };
+			TestEqual(TEXT("the shown text before the first click"), [&]()
+			{
+				TMap<FName, FString> Now;
+				Texts(*Host.GetWindow(), Now);
+				return Now.FindRef(FName(*(TEXT("pw_value_") + SwitchKey)));
+			}(), StateText(Was));
+			for (int32 Click = 1; Click <= 2; ++Click)
+			{
+				const TSharedPtr<SWidget> Toggle = Host.GetWindow()->Control(FName(*(TEXT("toggle_") + SwitchKey)));
+				if (!TestTrue(TEXT("the switch's button"), Toggle.IsValid()))
+				{
+					break;
+				}
+				StaticCastSharedPtr<SButton>(Toggle)->SimulateClick();
+				F.Step(3);
+				const double Now = State(Text);
+				TestEqual(FString::Printf(TEXT("switch %s after %d clicks"), *SwitchKey, Click), Now, Click == 1 ? 1.0 - Was : Was);
+				W.Reset();
+				Texts(*Host.GetWindow(), W);
+				const FString Shown = W.FindRef(FName(*(TEXT("pw_value_") + SwitchKey)));
+				TestEqual(TEXT("the switch shows core's text"), Shown, Text);
+				TestEqual(FString::Printf(TEXT("the shown text of state %g"), Now), Shown, StateText(Now));
+				TestEqual(TEXT("the text is the other one after one click"), Text == First, Click == 2);
+				if (Click == 1)
+				{
+					Picture(F, TEXT("part_window_switch"));
+				}
+			}
+			AddInfo(FString::Printf(TEXT("switch: %s of part %u ('%s')"), *SwitchKey, Switched, *First));
+		}
+
+		// ---- a long resource name (stock has none on this craft: a row of this test) ----
+		TSharedRef<SKspPartWindow> Own = SNew(SKspPartWindow, &F.Shell->GetHud()->GetAssets());
+		FKspPartResourceRow Long;
+		Long.Name = TEXT("LongName");
+		Long.Title = TEXT("A title of more than fourteen");
+		Long.Label = TEXT("LN");
+		Long.Amount = 1.0;
+		Long.MaxAmount = 2.0;
+		FKspPartResourceRow Short = Long;
+		Short.Name = TEXT("Short");
+		Short.Title = TEXT("Short");
+		Short.Label.Empty();
+		Own->Update(TEXT("t"), {}, { Long, Short });
+		W.Reset();
+		Texts(*Own, W);
+		TestEqual(TEXT("the abbreviation where core gives one"), W.FindRef("pr_name_LongName"), FString(TEXT("LN")));
+		TestEqual(TEXT("the title otherwise"), W.FindRef("pr_name_Short"), FString(TEXT("Short")));
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
+// Cycle buttons (UIPartActionCycle.cs): a pod's reaction wheel and a parachute's deploy mode show the state's name; a press is the next
+// one and after the last comes the first.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspPartCyclesTest, "KspUe5.FlightScreen.PartCycles",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspPartCyclesTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("partcycles"), false))
+		{
+			return false;
+		}
+		// ModuleParachute's row is an advanced tweakable (ModuleParachute.cs:126)
+		TestTrue(TEXT("advanced tweakables on"), FKspGame::SetSetting(TEXT("ADVANCED_TWEAKABLES"), TEXT("True")));
+		FKspPartWindowHost& Host = *F.Shell->GetPartWindow();
+		struct FCycle
+		{
+			const TCHAR* Field;
+			const TCHAR* Picture;
+			const TCHAR* States[3];
+		};
+		// the state names of the attributes (ModuleReactionWheel.cs:38, ModuleParachute.cs:125)
+		const FCycle Cycles[] = {
+			{ TEXT("actuatorModeCycle"), TEXT("part_window_pod"), { TEXT("#autoLOC_6001075"), TEXT("#autoLOC_6001307"), TEXT("#autoLOC_6001308") } },
+			{ TEXT("automateSafeDeploy"), TEXT("part_window_parachute"), { TEXT("#autoLOC_6001344"), TEXT("#autoLOC_6001345"), TEXT("#autoLOC_6001346") } },
+		};
+		TArray<FKspPartWindowItem> Items;
+		for (const FCycle& Cycle : Cycles)
+		{
+			uint32 PartId = 0;
+			FString Key;
+			for (const FKspPartState& Part : F.Sim().Parts())
+			{
+				F.Sim().ReadPartWindow(Part.Id, Items);
+				if (const FKspPartWindowItem* Item = FindControl(Items, Cycle.Field, KspPartControl::Cycle))
+				{
+					PartId = Part.Id;
+					Key = FString::Printf(TEXT("%d_%s"), Item->ModuleIndex, Cycle.Field);
+					break;
+				}
+			}
+			if (!TestTrue(FString::Printf(TEXT("a part with %s"), Cycle.Field), PartId != 0))
+			{
+				continue;
+			}
+			TestFalse(TEXT("the inventory's grid is no row"), Items.ContainsByPredicate([](const FKspPartWindowItem& I) { return I.Control == TEXT("UI_Grid"); }));
+			Host.Open(PartId, FVector2D(0.3, 0.3));
+			F.Step();
+			auto Shown = [&]()
+			{
+				TMap<FName, FString> Now;
+				Texts(*Host.GetWindow(), Now);
+				return Now.FindRef(FName(*(TEXT("pw_value_") + Key)));
+			};
+			TestEqual(FString::Printf(TEXT("%s before the first press"), Cycle.Field), Shown(), FKspSceneFlow::Localize(Cycle.States[0]));
+			for (int32 Press = 1; Press <= 3; ++Press)
+			{
+				const TSharedPtr<SWidget> Button = Host.GetWindow()->Control(FName(*(TEXT("cycle_") + Key)));
+				if (!TestTrue(TEXT("the cycle's button"), Button.IsValid()))
+				{
+					break;
+				}
+				StaticCastSharedPtr<SButton>(Button)->SimulateClick();
+				F.Step(3);
+				TestEqual(FString::Printf(TEXT("%s after %d presses"), Cycle.Field, Press), Shown(), FKspSceneFlow::Localize(Cycle.States[Press % 3]));
+				if (Press == 1)
+				{
+					Picture(F, Cycle.Picture);
+				}
+			}
+			AddInfo(FString::Printf(TEXT("cycle: %s of part %u: '%s'"), Cycle.Field, PartId, *Shown()));
+		}
+		TestTrue(TEXT("advanced tweakables off again"), FKspGame::SetSetting(TEXT("ADVANCED_TWEAKABLES"), TEXT("False")));
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
+// Screen messages: TimeWarp's line is replaced, not stacked; the newest post is last.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspWarpMessageTest, "KspUe5.FlightScreen.Messages",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspWarpMessageTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("warpmessage"), true))
+		{
+			return false;
+		}
+		F.Step(50);
+		auto Lines = [&]()
+		{
+			TArray<FString> Out;
+			TMap<FName, FString> W;
+			Texts(*F.Shell->GetHud(), W);
+			for (int32 I = 0; W.Contains(FName(*FString::Printf(TEXT("msg_%d"), I))); ++I)
+			{
+				Out.Add(W.FindRef(FName(*FString::Printf(TEXT("msg_%d"), I))));
+			}
+			return Out;
+		};
+		int32 Slot = 0;
+		auto Warp = [&]()
+		{
+			F.Shell->GetInputDevice()->KeyDown(EKeys::Period);
+			F.Step();
+			F.Shell->GetInputDevice()->KeyUp(EKeys::Period);
+			for (int32 I = 0; I < 5; ++I)
+			{
+				F.Step();
+				for (const FKspEvent& Event : F.Sim().Events())
+				{
+					Slot = Event.Kind == KspEvent::ScreenMessage && Event.B != 0 ? Event.B : Slot;
+				}
+			}
+		};
+		const int32 None = Lines().Num();
+		Warp();
+		const TArray<FString> First = Lines();
+		Warp();
+		const TArray<FString> Second = Lines();
+		AddInfo(FString::Printf(TEXT("warp messages: %s, then %s"), *FString::Join(First, TEXT(" | ")), *FString::Join(Second, TEXT(" | "))));
+		TestEqual(TEXT("TimeWarp's message has a slot"), Slot, 1);
+		if (TestEqual(TEXT("one line for the first rate"), First.Num(), None + 1) && TestEqual(TEXT("still one line for the next"), Second.Num(), First.Num()))
+		{
+			TestNotEqual(TEXT("with the new rate"), Second.Last(), First.Last());
+		}
+		Picture(F, TEXT("warp_message"));
+
+		// ---- order: the area's lines by the time of their last post (a HUD of this test's own data) ----
+		TSharedRef<SKspHud> Own = SNew(SKspHud, F.Shell->GetHudAssetsShared());
+		FKspHudData Data = F.Hud();
+		Data.Messages.Reset();
+		auto Post = [&Data](const TCHAR* Text, float Start)
+		{
+			FKspScreenMessage& M = Data.Messages.AddDefaulted_GetRef();
+			M.Style = 3;
+			M.StartTime = Start;
+			M.Text = Text;
+		};
+		Post(TEXT("posted again"), 9.0f);
+		Post(TEXT("older"), 5.0f);
+		Own->Update(Data);
+		TMap<FName, FString> W;
+		Texts(*Own, W);
+		TestEqual(TEXT("the older line first"), W.FindRef("msg_0"), FString(TEXT("older")));
+		TestEqual(TEXT("the line posted last at the end"), W.FindRef("msg_1"), FString(TEXT("posted again")));
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
+// Map icons by vessel type, the numbers on the filter buttons and the orbit of a dropped stage.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspMapTypesTest, "KspUe5.FlightScreen.MapVesselTypes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspMapTypesTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("maptypes"), true))
+		{
+			return false;
+		}
+		const int32 Pod = F.Sim().ActiveVessel()->Id;
+		const uint32 Decoupler = FindDecoupler(F.Sim());
+		TArray<FKspPartWindowItem> List;
+		F.Sim().ReadPartWindow(Decoupler, List);
+		const FKspPartWindowItem* Decouple = List.FindByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("Decouple"); });
+		if (!TestNotNull(TEXT("the decoupler's button"), Decouple))
+		{
+			return false;
+		}
+		F.Shell->MutableSim()->PressPartEvent(Decoupler, Decouple->ModuleIndex, TEXT("Decouple"));
+		F.Step(100);
+		if (!TestEqual(TEXT("two vessels"), F.Sim().Vessels().Num(), 2))
+		{
+			return false;
+		}
+		const FKspVesselState* Stage = F.Sim().Vessels().FindByPredicate([Pod](const FKspVesselState& V) { return V.Id != Pod; });
+		const int32 Dropped = Stage->Id;
+		TestEqual(TEXT("the pod is a ship"), F.Sim().ActiveVessel()->VesselType, KspVesselType::Ship);
+		TestEqual(TEXT("the dropped stage is debris"), Stage->VesselType, KspVesselType::Debris);
+		F.Tap(EKeys::M);
+		F.Step(5);
+		if (!TestTrue(TEXT("the map is shown"), F.Sim().Camera().bMapValid && F.Shell->GetMapView().IsValid()))
+		{
+			return false;
+		}
+
+		auto CountText = [&F](int32 Bit)
+		{
+			TMap<FName, FString> W;
+			Texts(*F.Shell->GetHud(), W);
+			return W.FindRef(FName(*FString::Printf(TEXT("filter_count_%x"), Bit)));
+		};
+		for (int32 Bit = 1; Bit <= KspMapFilter::DeployedScience; Bit <<= 1)
+		{
+			const int32 Expected = Bit == KspMapFilter::Debris || Bit == KspMapFilter::Ships ? 1 : 0;
+			if (Bit != 0x2000)   // the launch site button, which the bar does not have
+			{
+				TestEqual(FString::Printf(TEXT("the number on filter %x"), Bit), CountText(Bit), FString::FromInt(Expected));
+			}
+		}
+
+		SKspMapView& View = *F.Shell->GetMapView();
+		const FName PodNode(*FString::Printf(TEXT("node_vessel_%d"), Pod)), StageNode(*FString::Printf(TEXT("node_vessel_%d"), Dropped));
+		const FKspMapNode* Own = View.FindNode(PodNode);
+		TestEqual(TEXT("the ship's icon"), Own ? Own->Sprite : FString(), FString(TEXT("OrbitIcons_Ship")));
+		F.Shell->MutableSim()->SubmitCommand(KspCommand::MapFilterToggle, KspMapFilter::Debris);
+		F.Step(5);
+		const FKspMapNode* Other = View.FindNode(StageNode);
+		TestEqual(TEXT("the debris' icon"), Other ? Other->Sprite : FString(), FString(TEXT("OrbitIcons_Debris")));
+
+		const FKspMapData Map = F.Map();
+		const FKspOrbitLine* Line = Map.Orbits.FindByPredicate([Dropped](const FKspOrbitLine& O) { return O.VesselId == Dropped; });
+		if (TestNotNull(TEXT("core has the dropped stage's orbit"), Line))
+		{
+			TestEqual(TEXT("of a debris vessel"), Line->VesselType, KspVesselType::Debris);
+			TestTrue(TEXT("core has its points and KSP hides a debris line (OrbitRenderer.GetActive)"), !Line->bLineActive && Line->Points.Num() > 0 &&
+				Line->LineOpacity > 0.0f);
+			const FName LineTag(*FString::Printf(TEXT("orbit_vessel_%d"), Dropped));
+			auto Drawn = [&View, LineTag]()
+			{
+				return View.Lines().ContainsByPredicate([LineTag](const FKspMapLine& L) { return L.Tag == LineTag; });
+			};
+			const FVector2D Size(ViewSize);
+			FVector2D At;
+			const FKspMapNode* Node = View.FindNode(StageNode);
+			if (TestTrue(TEXT("the debris icon is on the screen"), Node && View.Project(Node->Position, Size, At)))
+			{
+				TestFalse(TEXT("no line while the pointer is elsewhere"), Drawn());
+				View.Move(At, Size);
+				F.Step(2);
+				TestTrue(TEXT("the line under the pointer (mouseOver)"), Drawn());
+				Picture(F, TEXT("map_debris_orbit"));
+				View.Move(FVector2D(2.0, 2.0), Size);
+				F.Step(2);
+				TestFalse(TEXT("and gone with the pointer"), Drawn());
+			}
+		}
+
+		// every icon the table can name is in the extracted atlas
+		FKspHudAssets& Assets = const_cast<FKspHudAssets&>(F.Shell->GetHud()->GetAssets());
+		if (Assets.Missing().IsEmpty())
+		{
+			for (int32 Type = 0; Type <= KspVesselType::DeployedGroundPart; ++Type)
+			{
+				TestNotNull(FString::Printf(TEXT("the sprite of type %d"), Type), Assets.Sprite(KspMapVesselSprite(Type)));
+			}
+		}
+		Picture(F, TEXT("map_vessel_types"));
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
+// A mission on the flight screen: briefing, objectives, the end dialog. The mission is SYNTHETIC: this test's own text in the .mission
+// format of Mission.Load (as core/tests/capi/capi_mission.c), with the craft of analysis/physics/craft/PhysProf-S.craft.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspMissionScreenTest, "KspUe5.FlightScreen.Mission",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspMissionScreenTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		const FKspGameConfig Config = KspTestPaths::MirrorGameConfig(TEXT("missionscreen"));
+		const FString Root = FPaths::GetPath(Config.SavesDir);
+		IFileManager::Get().DeleteDirectory(*Root, false, true);
+		const FString Folder = FPaths::Combine(Root, TEXT("Missions"), TEXT("Rung"));
+		const FString Mission =
+			TEXT("MISSION\n{\nid = b0000000-0000-0000-0000-000000000014\ntitle = One rung\nbriefing = Climb once.\n")
+			TEXT("expansionVersion = 1.12.0\nisScoreEnabled = True\nmaxScore = 40\n")
+			TEXT("SITUATION\n{\nstartType = VesselList\nstartVessel = 4242\nstartUT = 7200\nshowBriefing = True\n}\nNODES\n{\n")
+			TEXT("NODE\n{\ntitle = Start\nid = a0000000-0000-0000-0000-000000000001\nisStartNode = True\nTONODEIDS\n{\nnodeID = a0000000-0000-0000-0000-000000000003\n}\nDOCKEDNODEIDS\n{\nnodeID = a0000000-0000-0000-0000-000000000002\n}\n}\n")
+			TEXT("NODE\n{\ntitle = Spawn\nid = a0000000-0000-0000-0000-000000000002\ndockParentNodeID = a0000000-0000-0000-0000-000000000001\nACTIONS\n{\nACTIONMODULE\n{\nname = ActionCreateVessel\nVESSELSITUATION\n{\n")
+			TEXT("persistentId = 4242\nship = Rung rocket\nfocusonSpawn = True\nplayerCreated = False\ncraftFile = Rung.craft\n")
+			TEXT("LOCATION\n{\nsit = PRELAUNCH\nlaunchSite = LaunchPad\nfacility = VAB\n}\n}\n}\n}\n}\n")
+			TEXT("NODE\n{\ntitle = Low rung\nid = a0000000-0000-0000-0000-000000000003\nisObjective = True\nisEndNode = True\nmissionEndOptions = Success\nmessage = The rung is climbed.\n")
+			TEXT("FROMNODES\n{\nNODE\n{\nnodeID = a0000000-0000-0000-0000-000000000001\n}\n}\nTESTGROUPS\n{\nTESTGROUP\n{\ntitle = Test Group\nTESTMODULE\n{\nname = TestVesselAltitude\n")
+			TEXT("vesselID = 4242\naltitude = 250\ncomparisonOperator = GreaterThan\n}\n}\n}\nACTIONS\n{\nACTIONMODULE\n{\nname = ActionMissionScore\n")
+			TEXT("SCOREMODULES\n{\nSCOREMODULE\n{\nname = ScoreModule_Completion\nbonusScore = 40\n}\n}\n}\n}\n}\n}\n}\n");
+		const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("analysis"), TEXT("physics"), TEXT("craft"), TEXT("PhysProf-S.craft"));
+		if (!TestTrue(TEXT("the mission is written"), FFileHelper::SaveStringToFile(Mission, *FPaths::Combine(Folder, TEXT("persistent.mission")),
+				FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) &&
+			IFileManager::Get().Copy(*FPaths::Combine(Folder, TEXT("Ships"), TEXT("VAB"), TEXT("Rung.craft")), *Craft) == COPY_OK))
+		{
+			return false;
+		}
+		FString Error;
+		if (!F.Shell->StartSim(Config, Error))
+		{
+			AddError(Error);
+			return false;
+		}
+		F.Drive();
+		F.Shell->MutableSim()->SetMissionExpansionInstalled(true);
+		if (!TestTrue(TEXT("the mission starts"), F.Shell->MutableSim()->StartMission(TEXT("Rung"), 1 /* KSPCORE_MISSION_USER */, 0)))
+		{
+			AddError(FKspSim::LastError());
+			return false;
+		}
+		F.Step(30);
+		if (!TestNotNull(TEXT("the sim runs"), F.Shell->GetSim()) || !TestTrue(TEXT("a HUD"), F.Shell->GetHud().IsValid()))
+		{
+			return false;
+		}
+		auto Screen = [&F]()
+		{
+			TMap<FName, FString> W;
+			Texts(*F.Shell->GetHud(), W);
+			return W;
+		};
+		auto Shown = [&F](const TCHAR* Name)
+		{
+			const TSharedPtr<SWidget> Widget = F.Shell->GetHud()->Control(Name);
+			return Widget && Widget->GetVisibility().IsVisible();
+		};
+		TMap<FName, FString> W = Screen();
+		TestTrue(TEXT("the mission panel and the briefing"), Shown(TEXT("MissionPanel")) && Shown(TEXT("MissionDialog")) && !Shown(TEXT("MissionEndDialog")));
+		TestEqual(TEXT("the title"), W.FindRef("mission_title"), FString(TEXT("One rung")));
+		TestTrue(TEXT("the briefing's text"), W.FindRef("mission_message").Contains(TEXT("Climb once.")));
+		TestTrue(TEXT("the objective, not reached"), W.FindRef("mission_objective_0").StartsWith(TEXT("[ ] Low rung")));
+		TestEqual(TEXT("no score yet"), W.FindRef("mission_score"), FString(TEXT("Score 0 / 40")));
+		Picture(F, TEXT("mission_briefing"));
+		F.Click(TEXT("mission_dialog_button"));
+		F.Step(5);
+		TestFalse(TEXT("the button closes the briefing"), Shown(TEXT("MissionDialog")));
+
+		F.Tap(EKeys::Z);
+		F.Tap(EKeys::SpaceBar);
+		for (int32 I = 0; I < 3000 && !Shown(TEXT("MissionEndDialog")); ++I)
+		{
+			F.Step();
+		}
+		W = Screen();
+		TestTrue(TEXT("the end dialog"), Shown(TEXT("MissionEndDialog")));
+		TestTrue(TEXT("with the end node's message"), W.FindRef("mission_end_message").Contains(TEXT("The rung is climbed.")));
+		TestTrue(TEXT("the objective is reached"), W.FindRef("mission_objective_0").StartsWith(TEXT("[x] Low rung")));
+		TestEqual(TEXT("its score"), W.FindRef("mission_score"), FString(TEXT("Score 40 / 40")));
+		AddInfo(FString::Printf(TEXT("mission end: '%s' / '%s'"), *W.FindRef("mission_end_message"), *W.FindRef("mission_end_score")));
+		Picture(F, TEXT("mission_end"));
+		F.Click(TEXT("mission_end_close"));
+		TestFalse(TEXT("closed and it stays closed"), Shown(TEXT("MissionEndDialog")));
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
+#endif

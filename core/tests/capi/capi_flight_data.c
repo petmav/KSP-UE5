@@ -7,7 +7,7 @@
  *        - masses: the port's float32 sums of about ten parts, 1e-5 t; delta-v: 1e-5 relative (float mass, float Isp);
  *        - time: at a frame where the value changed, the calculation ran at most one physics step of burn before the amounts read;
  *          between updates, at most 0.2 s plus two steps (the timer is "more than" 0.2 s, checked once per step).
- *   3. part window title, field changes (limiter, toggle, symmetry), vessel type, filter counts, resource label (part_window_changes);
+ *   3. part window title, field changes (limiter, toggle, cycle, symmetry), vessel type, filter counts, resource label (part_window_changes);
  *   4. a vessel made by staging has an orbit and can be targeted.
  *
  *   capi_flight_data <game_root> <data_dir> <reduced_model_dir> <saves_dir> <jumping_flea_craft> <kerbal_1_5_craft>
@@ -378,10 +378,20 @@ static void part_window_changes(const char* craft) {
     CHECK(rcs_module >= 0);
     set_field(rcs[0], rcs_module, "thrustPercentage", 70.0);
     for (i = 0; i < n; ++i) CHECK(control_of(rcs[i], rcs_module, "thrustPercentage").value == 70.0);
+    /* the switch's text is its control's (UIPartActionToggle.cs:44-62): ModuleRCS.cs:50 names #autoLOC_6001071 / _6001072, which
+     * the mirror's dictionary.cfg:6540-6541 gives as Disabled / Enabled */
     c = control_of(rcs[0], rcs_module, "rcsEnabled");
     CHECK(c.kind == KSPCORE_PART_CONTROL_TOGGLE && c.value == 1.0);
+    {
+        char text[64];
+        CHECK(field_module(rcs[0], "rcsEnabled", text, sizeof text) == rcs_module && strcmp(text, "Enabled") == 0);
+    }
     set_field(rcs[0], rcs_module, "rcsEnabled", 0.0);
     CHECK(control_of(rcs[0], rcs_module, "rcsEnabled").value == 0.0);
+    {
+        char text[64];
+        CHECK(field_module(rcs[0], "rcsEnabled", text, sizeof text) == rcs_module && strcmp(text, "Disabled") == 0);
+    }
     for (i = 1; i < n; ++i) CHECK(control_of(rcs[i], rcs_module, "rcsEnabled").value == 1.0);
 
     /* the thrust: full throttle, ignition, the liquid propellant drains at 80 % of the flow */
@@ -495,6 +505,61 @@ static void debris_orbit(const char* craft) {
     check_debris("ascent, 6 s later", debris, 0.0);
 }
 
+/* the field's text is the localised name of the state `key` */
+static int shows_state(uint32_t part, int module, const char* name, const char* key) {
+    char text[64], expected[64];
+    snprintf(expected, sizeof expected, "%s", kspcore_game_localize(key, NULL));
+    CHECK(expected[0] != '#' && expected[0] != '\0');
+    return field_module(part, name, text, sizeof text) == module && strcmp(text, expected) == 0;
+}
+
+/* UI_Cycle (UIPartActionCycle.cs): a button of named states, one click to the next, after the last the first */
+static void part_cycle_changes(const char* craft) {
+    /* ModuleReactionWheel.cs:38 and ModuleParachute.cs:125: the attributes' state names */
+    static const char* const wheel_states[3] = {"#autoLOC_6001075", "#autoLOC_6001307", "#autoLOC_6001308"};
+    static const char* const chute_states[3] = {"#autoLOC_6001344", "#autoLOC_6001345", "#autoLOC_6001346"};
+    uint32_t chutes[4], wheel = 0, i;
+    int wheel_module = -1, chute_module;
+    kspcore_part_field_control c;
+
+    CHECK(kspcore_game_launch_craft(sim, craft, "Runway") == 1);
+    enter_flight();
+    frames(150);
+    for (i = 0; i < snap()->part_count && wheel_module < 0; ++i)
+        if (snap()->parts[i].vessel_id == snap()->frame.active_vessel_id) {
+            wheel = snap()->parts[i].id;
+            wheel_module = field_module(wheel, "actuatorModeCycle", NULL, 0);
+        }
+    CHECK(wheel_module >= 0);
+    c = control_of(wheel, wheel_module, "actuatorModeCycle");
+    CHECK(c.kind == KSPCORE_PART_CONTROL_CYCLE && c.value == 0.0 && c.min_value == 0.0 && c.max_value == 2.0);
+    CHECK(shows_state(wheel, wheel_module, "actuatorModeCycle", wheel_states[0]));
+    for (i = 1; i <= 3; ++i) {
+        set_field(wheel, wheel_module, "actuatorModeCycle", 0.0); /* one click, whatever the value */
+        CHECK(control_of(wheel, wheel_module, "actuatorModeCycle").value == (double)(i % 3));
+        CHECK(shows_state(wheel, wheel_module, "actuatorModeCycle", wheel_states[i % 3]));
+    }
+
+    /* the parachute's row is an advanced tweakable (ModuleParachute.cs:126); its two symmetry counterparts follow each other
+     * (affectSymCounterparts = All) */
+    CHECK(parts_named("parachuteRadial", chutes, 4) == 2);
+    CHECK(field_module(chutes[0], "automateSafeDeploy", NULL, 0) < 0);
+    CHECK(kspcore_settings_set("ADVANCED_TWEAKABLES", "True") == 1);
+    chute_module = field_module(chutes[0], "automateSafeDeploy", NULL, 0);
+    CHECK(chute_module >= 0);
+    c = control_of(chutes[0], chute_module, "automateSafeDeploy");
+    CHECK(c.kind == KSPCORE_PART_CONTROL_CYCLE && c.value == 0.0 && c.max_value == 2.0);
+    CHECK(shows_state(chutes[0], chute_module, "automateSafeDeploy", chute_states[0]));
+    for (i = 1; i <= 3; ++i) {
+        set_field(chutes[0], chute_module, "automateSafeDeploy", 0.0);
+        CHECK(control_of(chutes[0], chute_module, "automateSafeDeploy").value == (double)(i % 3));
+        CHECK(control_of(chutes[1], chute_module, "automateSafeDeploy").value == (double)(i % 3));
+        CHECK(shows_state(chutes[1], chute_module, "automateSafeDeploy", chute_states[i % 3]));
+    }
+    CHECK(kspcore_settings_set("ADVANCED_TWEAKABLES", "False") == 1);
+    printf("cycle controls: reaction wheel and parachute states, wrap-around and symmetry checked\n");
+}
+
 int main(int argc, char** argv) {
     start_game(argc, argv, "flightdata");
     game_root = argv[1];
@@ -511,6 +576,8 @@ int main(int argc, char** argv) {
     CHECK(argc > 6);
     part_window_changes(argv[6]);
     debris_orbit(argv[6]);
+    CHECK(argc > 7);
+    part_cycle_changes(argv[7]);
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
