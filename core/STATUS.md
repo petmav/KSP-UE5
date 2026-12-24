@@ -11608,7 +11608,7 @@ rocket's largest load is 0.0062 of the limit instead of 0.0120, its case fails (
 | `capi.kerbalx_orbit` | `1d5bfde53474dab6`, not moved |
 | sweep over all stock craft | as in the table above, twice |
 | `pr_review.py --base origin/main` | 0 failing checks |
-| g++ `-Wall -fsyntax-only` (WSL) over the 8 changed `.cpp` | 0 errors, 0 warnings |
+| g++ `-Wall -fsyntax-only` (WSL) over 7 of the 8 changed `.cpp` | 0 errors, 0 warnings (the eighth, `tests/test_hygiene.cpp`: left to the Linux build on GitHub) |
 
 No golden, tolerance, expected hash or data file was changed; the only new data file is `tools/wpfix18/sweep_results.tsv`, which no test reads. `tools/wpfix18/loads_statics.py` needs numpy;
 no test runs or imports it.
