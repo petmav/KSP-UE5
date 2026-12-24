@@ -1,0 +1,116 @@
+# WP-FIX-18, 2026-12-24, core/tools/wpfix18/sweep.py on commit 496129bf (origin/main 630088bd merged) and again on b490ff2c (c35ee408 merged), the same table: parts after spawn / after 10 s / after the quickload / after 10 s more
+# mirror = core/testdata/GameData-mirror; real = the unmodded KSP 1.12.5 install, read only; *_before = tools/wpfix15/sweep_results.tsv. refused = the craft uses parts that install lacks.
+craft	hangar	site	parts_in_file	mirror_before	mirror	real_before	real
+Aeris 3A	SPH	Runway	18	18/18/18/18	18/18/18/18	18/18/18/18	18/18/18/18
+Aeris 3A	SPH	LaunchPad	18	18/18/18/18	18/18/18/18	18/18/18/18	18/18/18/18
+Aeris 4A N	SPH	Runway	37	refused	refused	refused	refused
+Aeris 4A N	SPH	LaunchPad	37	refused	refused	refused	refused
+Aeris 4A	SPH	Runway	40	40/40/40/40	40/40/40/40	40/40/40/40	40/40/40/40
+Aeris 4A	SPH	LaunchPad	40	40/40/40/40	40/40/40/40	40/40/40/40	40/40/40/40
+Albatross 3	SPH	Runway	83	83/70/70/70	83/83/83/83	83/80/80/15	83/83/83/83
+Albatross 3	SPH	LaunchPad	83	83/83/83/9	83/82/82/82	83/23/23/23	83/83/83/83
+Bug-E Buggy	SPH	Runway	26	26/26/26/26	26/26/26/26	26/26/26/26	26/26/26/26
+Bug-E Buggy	SPH	LaunchPad	26	26/26/26/26	26/26/26/26	26/26/26/26	26/26/26/26
+Crater Crawler	SPH	Runway	115	115/115/115/115	115/115/115/115	115/115/115/115	115/115/115/115
+Crater Crawler	SPH	LaunchPad	115	115/115/115/115	115/115/115/115	115/115/115/115	115/115/115/115
+Dove	SPH	Runway	29	29/29/29/29	29/29/29/29	29/29/29/29	29/29/29/29
+Dove	SPH	LaunchPad	29	29/29/29/29	29/29/29/29	29/29/29/29	29/29/29/29
+E42	SPH	Runway	48	48/48/48/48	48/48/48/48	48/48/48/48	48/48/48/48
+E42	SPH	LaunchPad	48	48/48/48/48	48/48/48/48	48/48/48/48	48/48/48/48
+FAR Firehound MS	SPH	Runway	83	83/83/83/83	83/83/83/83	83/83/83/83	83/83/83/83
+FAR Firehound MS	SPH	LaunchPad	83	83/83/83/83	83/83/83/83	83/83/83/83	83/83/83/83
+FAR SkyEye	SPH	Runway	155	155/155/155/155	155/155/155/155	155/155/155/155	155/155/155/155
+FAR SkyEye	SPH	LaunchPad	155	155/154/154/70	155/82/82/76	155/94/94/30	155/75/75/75
+Gull	SPH	Runway	44	44/44/44/44	44/44/44/44	44/44/44/44	44/44/44/44
+Gull	SPH	LaunchPad	44	44/44/44/44	44/44/44/44	44/44/44/44	44/44/44/44
+Mallard	SPH	Runway	38	38/38/38/38	38/38/38/38	38/38/38/38	38/38/38/38
+Mallard	SPH	LaunchPad	38	38/38/38/38	38/38/38/38	38/38/38/38	38/38/38/38
+Ore Scanner	SPH	Runway	23	23/23/23/23	23/23/23/23	23/23/23/23	23/23/23/23
+Ore Scanner	SPH	LaunchPad	23	23/23/23/23	23/23/23/23	23/23/23/23	23/23/23/23
+Osprey	SPH	Runway	45	45/45/45/45	45/45/45/45	45/45/45/45	45/45/45/45
+Osprey	SPH	LaunchPad	45	45/45/45/45	45/45/45/45	45/45/45/45	45/45/45/45
+Prospector Rover	SPH	Runway	19	19/19/19/19	19/19/19/19	19/19/19/19	19/19/19/19
+Prospector Rover	SPH	LaunchPad	19	19/19/19/19	19/19/19/19	19/19/19/19	19/19/19/19
+Pwings Test Aircraft	SPH	Runway	38	refused	refused	refused	refused
+Pwings Test Aircraft	SPH	LaunchPad	38	refused	refused	refused	refused
+Pwings Test FAR Aircraft	SPH	Runway	38	refused	refused	refused	refused
+Pwings Test FAR Aircraft	SPH	LaunchPad	38	refused	refused	refused	refused
+Ravenspear Mk1	SPH	Runway	27	27/27/27/27	27/27/27/27	27/27/27/27	27/27/27/27
+Ravenspear Mk1	SPH	LaunchPad	27	27/27/27/27	27/27/27/27	27/27/27/27	27/27/27/27
+Ravenspear Mk3	SPH	Runway	71	71/71/71/71	71/71/71/71	71/71/71/71	71/71/71/71
+Ravenspear Mk3	SPH	LaunchPad	71	71/71/71/71	71/71/71/71	71/71/71/71	71/71/71/71
+Ravenspear Mk4	SPH	Runway	34	34/34/34/34	34/34/34/34	34/34/34/34	34/34/34/34
+Ravenspear Mk4	SPH	LaunchPad	34	34/34/34/34	34/34/34/34	34/34/34/34	34/34/34/34
+Rocket-power VTOL	SPH	Runway	57	57/57/57/57	57/57/57/57	57/57/57/57	57/57/57/57
+Rocket-power VTOL	SPH	LaunchPad	57	57/57/57/57	57/57/57/57	57/57/57/57	57/57/57/57
+Satellite Launcher	SPH	Runway	48	48/48/48/48	48/48/48/48	48/48/48/48	48/48/48/48
+Satellite Launcher	SPH	LaunchPad	48	48/48/48/48	48/48/48/48	48/48/48/48	48/48/48/48
+Skywinder AE1	SPH	Runway	30	30/30/30/30	30/30/30/30	30/30/30/30	30/30/30/30
+Skywinder AE1	SPH	LaunchPad	30	30/30/30/30	30/30/30/30	30/30/30/30	30/30/30/30
+Stearwing A300	SPH	Runway	56	56/18/18/18	56/56/56/56	56/56/56/56	56/56/56/56
+Stearwing A300	SPH	LaunchPad	56	56/22/22/22	56/56/56/56	56/13/13/13	56/56/56/53
+Stratolauncher	SPH	Runway	112	112/112/112/112	112/112/112/112	112/112/112/112	112/112/112/112
+Stratolauncher	SPH	LaunchPad	112	112/112/112/112	112/112/112/112	112/112/112/112	112/112/112/112
+Thunderbird	SPH	Runway	39	39/39/39/39	39/39/39/39	39/39/39/39	39/39/39/39
+Thunderbird	SPH	LaunchPad	39	39/39/39/39	39/39/39/39	39/39/39/39	39/39/39/39
+Velociteze	SPH	Runway	24	24/24/24/24	24/24/24/24	24/24/24/24	24/24/24/24
+Velociteze	SPH	LaunchPad	24	24/24/24/24	24/24/24/24	24/24/24/24	24/24/24/24
+AeroEquus	VAB	LaunchPad	29	29/29/29/29	29/29/29/29	29/29/29/29	29/29/29/29
+Ariane 5	VAB	LaunchPad	48	48/48/48/48	48/48/48/48	48/48/48/48	48/48/48/48
+ComSat Lx	VAB	LaunchPad	18	18/18/18/18	18/18/18/18	18/18/18/18	18/18/18/18
+Dynawing	VAB	LaunchPad	126	126/126/126/126	126/126/126/126	126/126/126/126	126/126/126/126
+FAR Shuttle 'Montauk'	VAB	LaunchPad	161	161/161/161/161	161/161/161/161	161/161/161/161	161/161/161/161
+GDLV3	VAB	LaunchPad	27	27/27/27/27	27/27/27/27	27/27/27/27	27/27/27/27
+Ion-Powered Space Probe	VAB	LaunchPad	10	10/10/10/10	10/10/10/10	10/10/10/10	10/10/10/10
+Jumping Flea	VAB	LaunchPad	8	8/8/8/8	8/8/8/8	8/8/8/8	8/8/8/8
+Kerbal 1-5	VAB	LaunchPad	27	27/27/27/27	27/27/27/27	27/27/27/27	27/27/27/27
+Kerbal 1	VAB	LaunchPad	33	33/33/33/33	33/33/33/33	33/33/33/33	33/33/33/33
+Kerbal 2	VAB	LaunchPad	17	17/17/17/17	17/17/17/17	17/17/17/17	17/17/17/17
+Kerbal X	VAB	LaunchPad	73	73/73/73/73	73/73/73/73	73/73/73/73	73/73/73/73
+Learstar A1	VAB	LaunchPad	87	87/87/87/87	87/87/87/87	87/87/87/87	87/87/87/87
+MEV_Daring	VAB	LaunchPad	82	refused	refused	refused	refused
+MLP Bare Assembly Aerobee	VAB	LaunchPad	15	refused	refused	refused	refused
+MLP Bare Assembly Ariane 5	VAB	LaunchPad	11	refused	refused	refused	refused
+MLP Bare Assembly Atla-Agena	VAB	LaunchPad	5	refused	refused	refused	refused
+MLP Bare Assembly Atlas SLV-3	VAB	LaunchPad	4	refused	refused	refused	refused
+MLP Bare Assembly Atlas V 552	VAB	LaunchPad	9	refused	refused	refused	refused
+MLP Bare Assembly Delta 1910	VAB	LaunchPad	6	refused	refused	refused	refused
+MLP Bare Assembly Delta II-7925	VAB	LaunchPad	7	refused	refused	refused	refused
+MLP Bare Assembly Delta IV H	VAB	LaunchPad	13	refused	refused	refused	refused
+MLP Bare Assembly Electron	VAB	LaunchPad	4	refused	refused	refused	refused
+MLP Bare Assembly Falcon 1	VAB	LaunchPad	6	refused	refused	refused	refused
+MLP Bare Assembly Falcon 9 Dragon	VAB	LaunchPad	15	refused	refused	refused	refused
+MLP Bare Assembly Falcon Heavy	VAB	LaunchPad	10	refused	refused	refused	refused
+MLP Bare Assembly Jupiter IRBM	VAB	LaunchPad	2	refused	refused	refused	refused
+MLP Bare Assembly Mercury-Atlas	VAB	LaunchPad	4	refused	refused	refused	refused
+MLP Bare Assembly Mercury-Redstone	VAB	LaunchPad	2	refused	refused	refused	refused
+MLP Bare Assembly N1	VAB	LaunchPad	16	refused	refused	refused	refused
+MLP Bare Assembly PSLV	VAB	LaunchPad	11	refused	refused	refused	refused
+MLP Bare Assembly Saturn IB Milkstool	VAB	LaunchPad	24	refused	refused	refused	refused
+MLP Bare Assembly Saturn V	VAB	LaunchPad	26	refused	refused	refused	refused
+MLP Bare Assembly Shuttle 1	VAB	LaunchPad	18	refused	refused	refused	refused
+MLP Bare Assembly Shuttle 2	VAB	LaunchPad	19	refused	refused	refused	refused
+MLP Bare Assembly Soyuz	VAB	LaunchPad	8	refused	refused	refused	refused
+MLP Bare Assembly Thor-Able TAT	VAB	LaunchPad	6	refused	refused	refused	refused
+MLP Bare Assembly Thor-Able	VAB	LaunchPad	2	refused	refused	refused	refused
+MLP Bare Assembly Titan II GLV	VAB	LaunchPad	11	refused	refused	refused	refused
+MLP Bare Assembly Titan IIIE	VAB	LaunchPad	15	refused	refused	refused	refused
+MLP Bare Assembly Vanguard	VAB	LaunchPad	5	refused	refused	refused	refused
+Mun Base	VAB	LaunchPad	20	refused	refused	refused	refused
+Orbital Scanner	VAB	LaunchPad	28	refused	refused	refused	refused
+Orbiter 1A	VAB	LaunchPad	34	34/34/34/34	34/34/34/34	34/34/34/34	34/34/34/34
+Orbiter One	VAB	LaunchPad	21	21/21/21/21	21/21/21/21	21/21/21/21	21/21/21/21
+PhysProf-L	VAB	LaunchPad	446	446/446/446/446	446/446/446/446	446/446/446/446	446/446/446/446
+PhysProf-M	VAB	LaunchPad	150	150/150/150/150	150/150/150/150	150/150/150/150	150/150/150/150
+PhysProf-S	VAB	LaunchPad	21	21/21/21/21	21/21/21/21	21/21/21/21	21/21/21/21
+PT Series Munsplorer	VAB	LaunchPad	37	37/37/37/37	37/37/37/37	37/37/37/37	37/37/37/37
+Rover + Skycrane	VAB	LaunchPad	53	53/53/53/53	53/53/53/53	53/53/53/53	53/53/53/53
+Science Jr	VAB	LaunchPad	33	33/33/33/33	33/33/33/33	33/33/33/33	33/33/33/33
+Slim Shuttle	VAB	LaunchPad	65	65/65/65/65	65/65/65/65	65/65/65/65	65/65/65/65
+Space Station Core	VAB	LaunchPad	25	25/25/25/25	25/25/25/25	25/25/25/25	25/25/25/25
+SPP_M4	VAB	LaunchPad	41	refused	refused	refused	refused
+Super-Heavy Lander	VAB	LaunchPad	45	45/45/45/45	45/45/45/45	45/45/45/45	45/45/45/45
+TomfooleryYT Condor MKI	VAB	LaunchPad	32	refused	refused	refused	refused
+Two-Stage Lander	VAB	LaunchPad	45	45/45/45/45	45/45/45/45	45/45/45/45	45/45/45/45
+Viewmatic Survey Satellite	VAB	LaunchPad	33	33/33/33/33	33/33/33/33	33/33/33/33	33/33/33/33
+Z-MAP Satellite Launch Kit	VAB	LaunchPad	84	84/84/84/84	84/84/84/84	84/84/84/84	84/84/84/84
