@@ -234,6 +234,7 @@ TEST_CASE("WP-FIX-18 swept joints: a rocket whose tanks ran empty loads its join
         const auto drain = [&] {
             for (Part* p : v->parts)
                 for (size_t k = 0; k < p->Resources.size(); ++k) p->Resources[k].amount = 0.0;
+            v->UpdateMassStats();  // the amounts reach the parts' masses here, as in every FlightIntegrator::UpdateMassStats
         };
         if (emptyFirst == 1) drain();
         const QuaternionD r(v->vesselTransform.rotation);
