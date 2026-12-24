@@ -82,7 +82,8 @@ int main(int argc, char** argv) {
     for (t = 0; t < 3; ++t) {
         kspcore_debug_contract c;
         snprintf(line, sizeof line, "/contract add %s trivial", kTypes[t]);
-        console(line);
+        /* the contract system may have offered one by itself; only one of a type may be on offer */
+        if (!find(kTypes[t], 0, NULL)) console(line);
         CHECK(find(kTypes[t], 0, &c));
         CHECK(c.state == 1 /* Offered */);
         printf("offered %s: %s\n", c.type, c.title);
