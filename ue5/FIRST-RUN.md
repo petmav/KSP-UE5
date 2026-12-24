@@ -4,6 +4,7 @@ Six pieces of work were combined and compiled without starting Unreal: smoke and
 screens, the debug window with music and sounds. This is the plan for the first start. What each piece does and lacks is in `STATUS.md`.
 
 **This PC may stop without warning when Unreal starts while other programs work.** So: one thing at a time, and save before each step.
+Only one Unreal process at a time, and a compile counts as one: never build while the editor or the game runs.
 
 ## Before anything starts
 
@@ -138,6 +139,7 @@ Start with `.\ue5\Scripts\fly.ps1 -Menu -Sound -TimeoutMin 120`. Do the parts in
     A parachute shows its state.
 25. Press `.` and `,` a few times (faster and slower time). The message about it is one line that is replaced, not a growing list.
 26. Press `F5` (saves), fly on, hold `F9` (loads). The flight is back at the saved place.
+    While the ship rolls over the ground or falls towards it the game refuses to save. A line on the screen says so.
 27. Press `Escape`. The pause menu comes, the wind stops. "Resume": it returns.
 28. `Escape`, "Revert": "to launch" puts the ship back on the pad. Again "Revert", now to the assembly building: the editor opens with this ship.
     Leave it with "Exit": the space center comes, not the main menu.
