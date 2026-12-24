@@ -1269,3 +1269,8 @@ add_test(NAME capi.commnet_real
                  --reduced ${CMAKE_CURRENT_SOURCE_DIR}/data "--craft=${KSP_HARNESS_DIR}/inputs/Ships/VAB/Ion-Powered Space Probe.craft"
                  --extraction-root ${KSP_EXTRACTION_ROOT})
 set_tests_properties(capi.commnet_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
+
+# WP-38e: the committed synthetic prefabs and volumes of tests/test_space_objects_host.cpp are what tools/wp38e/reference.py makes
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+add_test(NAME unit.wp38e_reference_files COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp38e/reference.py --check)
+set_tests_properties(unit.wp38e_reference_files PROPERTIES TIMEOUT 600)
