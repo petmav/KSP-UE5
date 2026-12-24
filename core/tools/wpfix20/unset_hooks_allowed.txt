@@ -245,4 +245,3 @@ MissionsEnvironment::{screenMessages} | test | written only while postScreenMess
 NodeLibraryEnvironment::{screenMessages, dialogMessages} | test | written only while postScreenMessage and spawnMessageDialog are not set; the host fills both
 TransmitterEnvironment::{screenMessages} | test | written only while postScreenMessage is not set; the host fills it
 SerenityMiscEnvironment::{collisionMessages} | test | a record beside partCollision
-VesselPhysicsHost::{stepObserver} | branch | WP-FIX-18: an observer of its test
