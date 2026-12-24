@@ -11575,6 +11575,12 @@ the solver's two row orders put it at 28 and 102 g, so this number is an estimat
 **Exact / approximate / changed.** Capacities, the break rule, the statics of joints outside loops: exact, unchanged. Loads of joints in loops: approximate as before, now
 PhysX's scheme instead of its limit. Impacts: still one step for the whole cluster; PhysX spreads a stop over several.
 
+**A crash found on the way (tests only).** The first full check ended random order 27 with a SIGSEGV in WP-12d's KSC case (`test_ksc_facilities.cpp:137`, 17:35, 1,143 cases passed
+before it); the same order had passed inside ctest minutes before. Cause: WP-54d's PRELAUNCH case calls `UpgradeableFacility.SetLevel`, which starts `waitForLevelSpawn`
+(UpgradeableFacility.cs:85-103) in the process-wide queue, and never advances a frame; the next case that did resumed it on a facility that was gone. The three new cases of this
+branch changed the order so that no other case stood between. Those two cases alone: 20 of 20 runs crashed before, 0 of 20 now. The hygiene listener (`tests/test_hygiene.cpp`)
+clears `CareerEnvironment` after a case that leaves coroutines; three cases do (40, 6 and 1 of them, all WP-54). The game's own code is not involved.
+
 **Captures needed** (profiling branch, stock 1.12.5, sandbox, no input; every FixedUpdate for the first 10 s after the launch, `Time.fixedTime` with each row)
 
 1. FAR SkyEye on the LaunchPad: `vesselTransform.position` and height before and after `CheckGroundCollision` with its log line; part count, `ignoreCollisionsFrames`; every
