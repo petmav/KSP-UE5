@@ -19,8 +19,10 @@ namespace ksp::transfer {
 inline constexpr int kCostLambert = 25;    // one cell of the porkchop grid: TransferMath.TransferDV
 inline constexpr int kCostEjection = 3;    // one second of the ejection-angle scan in FinalizeTransferDV
 inline constexpr int kCostPatch = 200;     // one PatchedConics.CalculatePatch inside InterceptBody
-// Default units per tick (about 2 ms).
-inline constexpr int kUnitsPerTick = 20000;
+// Default units per tick (about 3 ms on the development PC).
+inline constexpr int kUnitsPerTick = 10000;
+// Units of one second of KSP's worker thread, for MANEUVER_TOOL_CALC_TIMEOUT (measured: Kerbin to Duna is 2.1 million units, 0.6 s).
+inline constexpr std::int64_t kUnitsPerSecond = 4000000;
 
 inline constexpr int kPorkChopWidth = 292;   // TransferTypeSimple.cs:31
 inline constexpr int kPorkChopHeight = 292;  // TransferTypeSimple.cs:33

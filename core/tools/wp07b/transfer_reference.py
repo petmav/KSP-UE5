@@ -177,7 +177,8 @@ def alignment_time(source, target, start_ut, offset_deg, world):   # TransferMat
         # worldPos = referenceBody.position + relativePosition.xzy; BodyFrame.WorldToLocal of it (CelestialBody.cs:783)
         wp = add(tuple(w["position"]), (p[0], p[2], p[1]))
         r = (dot(wp, w["x"]), dot(wp, w["y"]), dot(wp, w["z"]))
-        lon = math.atan2(r[1] / norm(r), r[0] / norm(r)) * (180.0 / PI)
+        # a zero frame makes C#'s division NaN and the longitude is then set to 0 (CelestialBody.cs:793)
+        lon = math.atan2(r[1] / norm(r), r[0] / norm(r)) * (180.0 / PI) if norm(r) > 0.0 else 0.0
         src = FLOAT_DEG2RAD * (ref.initial_rotation + lon)                       # Orbit.cs:767
         if not ref.rotates and ref.rotation_period != 0.0:
             src += PI * 2.0 / ref.rotation_period * start_ut

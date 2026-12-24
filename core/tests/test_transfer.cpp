@@ -22,6 +22,7 @@
 #include "ksp/orbit/maneuver_node.hpp"
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
+#include "ksp/orbit/patched_conics.hpp"
 #include "ksp/orbit/patched_conic_solver.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/physics/physics_globals.hpp"
@@ -55,6 +56,7 @@ struct Env {
         sys = CelestialSystem::Spawn(KerbolSystemPrefab(), planetarium);
         pg.CalculateValues(sys->Bodies(), planetarium.Sun);
         for (CelestialBody* b : sys->Bodies()) b->inverseRotation = false;
+        for (CelestialBody* b : sys->Bodies()) b->CBUpdate();  // the body frames GetLatLonAltOrbital reads
     }
     ~Env() {
         sys.reset();
@@ -136,49 +138,55 @@ struct Flight {
 };
 
 // The flight plan of the tool flown as ideal impulses: each node's velocity change is added to the state at its time, in the
-// frame (radial, -normal, prograde) the game's own search writes it in, and PatchedConics is run again on what results.
+// frame (radial, -normal, prograde) the game's own search writes it in, and the patches are computed again from that moment with
+// PatchedConics (no maneuver node, no solver).
 struct Flown {
     bool encounter = false;
     double periapsis = 0.0;  // of the patch around the target (radius from its centre)
     double arrival = 0.0;    // StartUT of that patch
 };
 
+// the patches of an orbit from `ut` on (as tests/test_patched_conics.cpp Solve)
+std::vector<std::shared_ptr<Orbit>> Patches(const Orbit& first, double ut) {
+    PatchedConics::SolverParameters pars;
+    constexpr int kLimit = 4;
+    std::vector<std::shared_ptr<Orbit>> p{std::make_shared<Orbit>(first)};
+    for (int i = 0; i < kLimit + 1; ++i) p.push_back(std::make_shared<Orbit>());
+    p[0]->patchStartTransition = Orbit::PatchTransitionType::INITIAL;
+    p[0]->StartUT = ut;
+    p[0]->EndUT = p[0]->eccentricity < 1.0 ? ut + p[0]->period : p[0]->period;
+    int num = 0;
+    bool more;
+    do {
+        more = PatchedConics::CalculatePatch(*p[num], *p[num + 1], num != 0 ? p[num]->epoch : ut, pars, nullptr);
+        ++num;
+    } while (more && num < kLimit);
+    p.resize(static_cast<size_t>(num));
+    return p;
+}
+
 Flown Fly(const Orbit& start, const std::vector<std::shared_ptr<ManeuverNode>>& nodes, CelestialBody* target) {
     Flown out;
-    Orbit current = start;
-    std::vector<std::unique_ptr<OrbitDriver>> drivers;
-    std::vector<std::unique_ptr<PatchedConicSolver>> solvers;
-    const auto solve = [&](const Orbit& o) {
-        drivers.push_back(std::make_unique<OrbitDriver>());
-        drivers.back()->orbit = std::make_shared<Orbit>(o);
-        drivers.back()->updateMode = OrbitDriver::UpdateMode::UPDATE;
-        drivers.back()->Start();
-        solvers.push_back(std::make_unique<PatchedConicSolver>(*drivers.back()));
-        solvers.back()->Update();
-        return solvers.back().get();
-    };
-    PatchedConicSolver* s = solve(current);
+    std::vector<std::shared_ptr<Orbit>> plan = Patches(start, 0.0);
     for (const auto& node : nodes) {
-        const std::shared_ptr<Orbit> patch = s->FindPatchContainingUT(node->UT);
-        REQUIRE(patch != nullptr);
         const double UT = node->UT;
+        std::shared_ptr<Orbit> patch = plan.front();
+        for (const auto& p : plan)
+            if (p->StartUT <= UT) patch = p;
         const Vector3d dv = node->DeltaV;
         const Vector3d add = patch->Radial(UT) * dv.x - patch->Normal(UT) * dv.y + patch->Prograde(UT) * dv.z;
         CelestialBody* b = patch->referenceBody;
         const Orbit after = Orbit::OrbitFromStateVectors(b->position + patch->getRelativePositionAtUT(UT).xzy(),
                                                          patch->getOrbitalVelocityAtUT(UT).xzy() + add, b, UT);
-        current = after;
-        s = solve(current);
+        plan = Patches(after, UT);
     }
-    for (const auto& p : s->patches) {
-        if (!p->activePatch) break;
+    for (const auto& p : plan)
         if (p->referenceBody == target) {
             out.encounter = true;
             out.periapsis = p->PeR();
             out.arrival = p->StartUT;
             break;
         }
-    }
     return out;
 }
 
@@ -254,11 +262,11 @@ TEST_CASE("WP-07b transfer: the targets the window offers") {
         for (const ui::ToolTarget& t : f.tool.Targets()) s += std::string(t.label.rfind("* ", 0) == 0 ? "* " : "") + t.body->name() + ";";
         return s;
     };
-    CHECK(offered("Kerbin") == "* Mun;* Minmus;Moho;Eve;Duna;Jool;Dres;Eeloo;");
+    CHECK(offered("Kerbin") == "* Mun;* Minmus;Moho;Eve;Duna;Dres;Jool;Eeloo;");
     CHECK(offered("Mun") == "Kerbin;Minmus;");
     CHECK(offered("Ike") == "Duna;");
     // the Sun is its own parent in KSP, so from a solar orbit every planet is listed twice
-    CHECK(offered("Sun") == "* Moho;* Eve;* Kerbin;* Duna;* Jool;* Dres;* Eeloo;");
+    CHECK(offered("Sun") == "* Moho;* Eve;* Kerbin;* Duna;* Dres;* Jool;* Eeloo;* Moho;* Eve;* Kerbin;* Duna;* Dres;* Jool;* Eeloo;");
 }
 
 TEST_CASE("WP-07b transfer: orbits the window refuses") {

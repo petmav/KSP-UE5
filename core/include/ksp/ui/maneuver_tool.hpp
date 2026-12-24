@@ -8,7 +8,7 @@
 // Deviations from KSP (core/STATUS.md, WP-07b):
 //   * the search runs in slices of units_per_tick on the game thread instead of on a worker thread;
 //   * the window computes only while it is open (KSP's hidden app keeps calculating in the background);
-//   * MANEUVER_TOOL_CALC_TIMEOUT (10 s) is counted in real seconds (KSP: universal time, which its worker spends far faster);
+//   * MANEUVER_TOOL_CALC_TIMEOUT (10 s of KSP's worker thread) is counted in work units, transfer::kUnitsPerSecond to a second;
 //   * choosing another target during a search stops it and starts over (KSP's worker reads the new target in mid-scan).
 #pragma once
 
@@ -163,7 +163,6 @@ private:
     int refreshDelay_ = -1;
     bool abortPending_ = false;
     double workerRunningTime_ = 0.0;  // > 0 while a search counts against the timeout: its universal start time
-    double workerElapsed_ = 0.0;      // real seconds of it
     double workerStalledTime_ = 0.0;
     double lastCalcTime_ = 0.0;
     double earliestStartUT_ = 0.0;

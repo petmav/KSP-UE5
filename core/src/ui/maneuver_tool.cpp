@@ -135,7 +135,6 @@ void ManeuverTool::Update(double realDelta) {
     if (refreshDelay_ >= 0 && refreshDelay_-- == 0) controlsSetup_ = true;  // RefreshUIControls (TransferTypeSimple.cs:1283)
     if (data_) OnUpdate(realDelta);
     if (search_) {
-        workerElapsed_ += realDelta;
         const bool done = search_->Step(unitsPerTick);
         ApplyStateCallback();
         if (done) {
@@ -236,7 +235,6 @@ void ManeuverTool::DoMathCalcs() {
         data_->SetState(CalculationState::waiting);
         ApplyStateCallback();
         workerRunningTime_ = Planetarium::GetUniversalTime();
-        workerElapsed_ = 0.0;
         createEnabled_ = false;
         ++searches_;
         search_ = std::make_unique<transfer::Search>(*data_, earliestStartUT_);
@@ -304,18 +302,14 @@ void ManeuverTool::OnUpdate(double realDelta) {
         restartCalcs_ = false;
         return;
     }
-    if (workerRunningTime_ > 0.0 && workerElapsed_ > static_cast<double>(GameSettings::MANEUVER_TOOL_CALC_TIMEOUT) &&
+    if (workerRunningTime_ > 0.0 && search_ && search_->UnitsUsed() > static_cast<std::int64_t>(GameSettings::MANEUVER_TOOL_CALC_TIMEOUT) * transfer::kUnitsPerSecond &&
         !completeDrawRequired_) {
         data_->SetState(CalculationState::failed);
         ApplyStateCallback();
         createEnabled_ = false;
         helpTag_ = "#autoLOC_6002697";
-        if (search_) {
-            AbortSearch();
-            abortPending_ = true;
-        } else {
-            workerRunningTime_ = 0.0;
-        }
+        AbortSearch();
+        abortPending_ = true;
         return;
     }
     currentSituationValid_ = ValidSituation(errorString);

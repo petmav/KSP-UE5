@@ -63,7 +63,7 @@ int main(int argc, char** argv) {
     printf("Mun: state %d after %d frames, found %d, dv %s, departure %s, duration %s, help '%s'\n", v->state, ticks, v->found_intercept,
            v->departure_dv_text, v->departure_text, v->duration_text, v->help_text);
     CHECK(v->state == KSPCORE_TRANSFER_COMPLETE && v->target_body == mun && v->found_intercept == 1 && v->create_enabled == 1);
-    CHECK(v->departure_dv > 800.0 && v->departure_dv < 900.0 && v->departure_ut > snap()->frame.ut);
+    CHECK(v->departure_dv > 750.0 && v->departure_dv < 800.0 /* Hohmann from 200 km: 776 m/s */ && v->departure_ut > snap()->frame.ut);
     CHECK(v->departure_text[0] != 0 && v->low_circularization_text[0] != 0);
 
     /* cancel in the middle of a search for Duna, then recalculate */
