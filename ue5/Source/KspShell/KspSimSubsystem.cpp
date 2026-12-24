@@ -1010,7 +1010,7 @@ void UKspSimSubsystem::UpdatePartActors()
 AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 {
 	// a kerbal's model is a Unity prefab, not a .mu file: UKspEvaView puts it on this actor (or nothing, without the extraction)
-	static const FKspPartTemplate NoTemplate;
+	static const FKspPartTemplate NoTemplate{};
 	const bool bKerbal = UKspEvaView::IsKerbalPart(FKspGame::ModelName(Part.ModelId));
 	const FKspPartTemplate& Template = bKerbal ? NoTemplate : PartAssets->GetTemplate(Part.ModelId);
 	FActorSpawnParameters Params;
