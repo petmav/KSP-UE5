@@ -104,9 +104,9 @@ void UKspEvaView::Release(FKspEvaFigure& Figure)
 
 void UKspEvaView::Reset()
 {
-	for (TPair<int32, FKspEvaFigure>& Pair : Figures)
+	for (TPair<int32, TUniquePtr<FKspEvaFigure>>& Pair : Figures)
 	{
-		Release(Pair.Value);
+		Release(*Pair.Value);
 	}
 	Figures.Reset();
 	Jobs.Empty();
@@ -226,7 +226,12 @@ void UKspEvaView::Dress(FKspEvaFigure& Figure, UKspPartAssets& Assets)
 
 FKspEvaFigure& UKspEvaView::Show(int32 VesselId, AActor& Actor, UKspPartAssets& Assets, const FKspEvaState& State, const FKspEvaLook& Look, const TArray<FKspEvaClip>& Clips)
 {
-	FKspEvaFigure& Figure = Figures.FindOrAdd(VesselId);
+	TUniquePtr<FKspEvaFigure>& Slot = Figures.FindOrAdd(VesselId);
+	if (!Slot)
+	{
+		Slot = MakeUnique<FKspEvaFigure>();
+	}
+	FKspEvaFigure& Figure = *Slot;
 	const bool bNew = !Figure.bBuilt || Figure.Actor.Get() != &Actor || Figure.State.PartName != State.PartName || Figure.PartId != State.PartId;
 	Figure.VesselId = VesselId;
 	Figure.PartId = State.PartId;
@@ -285,7 +290,7 @@ void UKspEvaView::Update(const FKspSim& Sim, TFunctionRef<AActor*(uint32 PartId)
 	{
 		if (!Seen.Contains(It.Key()))
 		{
-			Release(It.Value());
+			Release(*It.Value());
 			It.RemoveCurrent();
 		}
 	}
@@ -364,9 +369,9 @@ void UKspEvaView::Draw(double Dt, float SunFactor)
 	Cost = FKspEvaCost();
 	double Clock = FPlatformTime::Seconds();
 	TArray<FKspEvaFigure*, TInlineAllocator<8>> List;
-	for (TPair<int32, FKspEvaFigure>& Pair : Figures)
+	for (TPair<int32, TUniquePtr<FKspEvaFigure>>& Pair : Figures)
 	{
-		FKspEvaFigure& Figure = Pair.Value;
+		FKspEvaFigure& Figure = *Pair.Value;
 		const AActor* Actor = Figure.Actor.Get();
 		if (Figure.Model && Actor)
 		{
@@ -448,7 +453,7 @@ void UKspEvaView::Draw(double Dt, float SunFactor)
 		FSkinJob& Job = Jobs[I];
 		Buffers.Set(Job.Positions, Job.Normals, Job.Tangents, Job.Skin->TangentFlips);
 		Job.Component->UpdateMeshSection(0, Buffers.Positions, Buffers.Normals, TArray<FVector2D>(), TArray<FColor>(), Buffers.Tangents);
-		Job.Figure = nullptr;   // the map of the kerbals may move until the next frame
+		Job.Figure = nullptr;   // the kerbal may be gone in the next frame
 		Job.Component = nullptr;
 	}
 	for (FKspEvaFigure* Figure : List)
@@ -532,9 +537,9 @@ void UKspEvaView::SetColours(FKspEvaFigure& Figure, const FKspPartState& Part)
 
 void UKspEvaView::AddEffects(FKspEffectsFrame& Frame) const
 {
-	for (const TPair<int32, FKspEvaFigure>& Pair : Figures)
+	for (const TPair<int32, TUniquePtr<FKspEvaFigure>>& Pair : Figures)
 	{
-		const FKspEvaFigure& Figure = Pair.Value;
+		const FKspEvaFigure& Figure = *Pair.Value;
 		const AActor* Actor = Figure.Actor.Get();
 		if (!Figure.Model || !Actor || Figure.Pose.World.empty())
 		{
@@ -561,7 +566,7 @@ void UKspEvaView::AddEffects(FKspEffectsFrame& Frame) const
 			Guest.PartId = Figure.PartId;
 			Guest.Id = uint32(Nozzle.Node);
 			Guest.Def = Nozzle.Def;
-			Guest.Directory = OwnAssets->Directory.IsEmpty() ? OwnAssets->GetFolder() : OwnAssets->Directory;
+			Guest.Directory = OwnAssets->GetFolder();
 			Guest.Location = At.GetLocation();
 			Guest.Rotation = At.GetRotation();
 			Guest.Scale = Nozzle.Def->Scale;   // scalingMode Local

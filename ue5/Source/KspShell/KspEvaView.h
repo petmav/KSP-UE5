@@ -93,8 +93,12 @@ public:
 	void Reset();
 
 	/** The kerbals of the last frame by vessel id. */
-	const TMap<int32, FKspEvaFigure>& GetFigures() const { return Figures; }
-	const FKspEvaFigure* Find(int32 VesselId) const { return Figures.Find(VesselId); }
+	const TMap<int32, TUniquePtr<FKspEvaFigure>>& GetFigures() const { return Figures; }
+	const FKspEvaFigure* Find(int32 VesselId) const
+	{
+		const TUniquePtr<FKspEvaFigure>* Found = Figures.Find(VesselId);
+		return Found ? Found->Get() : nullptr;
+	}
 	const FKspEvaCost& GetCost() const { return Cost; }
 	UKspEvaAssets& GetAssets();
 	/** The extraction's folder instead of ue5/GameAssets/eva (tests). Set before the first update. */
@@ -131,7 +135,7 @@ private:
 	};
 	TArray<FSkinJob> Jobs;
 
-	TMap<int32, FKspEvaFigure> Figures;
+	TMap<int32, TUniquePtr<FKspEvaFigure>> Figures;
 	FKspEvaCost Cost;
 
 	UPROPERTY(Transient)

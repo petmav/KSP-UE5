@@ -14,6 +14,7 @@
 #include "KspHudAssets.h"
 #include "KspInputDevice.h"
 #include "KspEffectsView.h"
+#include "KspEvaView.h"
 #include "KspFx.h"
 #include "KspMapValues.h"
 #include "KspMapView.h"
@@ -236,6 +237,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	}
 	Anchor.Reset();
 	ColliderCache.Reset();
+	if (Eva)
+	{
+		Eva->Reset();
+	}
 	DestroyPartActors();
 	if (Terrain)
 	{
@@ -304,6 +309,11 @@ void UKspSimSubsystem::StopSim()
 	RemoveMap();
 	Map.Reset();
 	RemoveHud();
+	if (Eva)
+	{
+		Eva->Reset();
+		Eva = nullptr;
+	}
 	DestroyPartActors();
 	if (Camera)
 	{
@@ -628,6 +638,7 @@ void UKspSimSubsystem::Place()
 		Terrain->Place(Anchor, Sim->Bodies());
 		UpdatePartActors();
 		UpdateSky();
+		UpdateEva();
 		Terrain->SetHidden(bMap || Sky->HidesTerrain());
 		if (Ocean)
 		{
@@ -985,7 +996,10 @@ void UKspSimSubsystem::UpdatePartActors()
 
 AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 {
-	const FKspPartTemplate& Template = PartAssets->GetTemplate(Part.ModelId);
+	// a kerbal's model is a Unity prefab, not a .mu file: UKspEvaView puts it on this actor (or nothing, without the extraction)
+	static const FKspPartTemplate NoTemplate;
+	const bool bKerbal = UKspEvaView::IsKerbalPart(FKspGame::ModelName(Part.ModelId));
+	const FKspPartTemplate& Template = bKerbal ? NoTemplate : PartAssets->GetTemplate(Part.ModelId);
 	FActorSpawnParameters Params;
 	Params.ObjectFlags = RF_Transient;
 	AActor* Actor = GetWorld()->SpawnActor<AActor>(Params);
@@ -1035,7 +1049,7 @@ AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 	Instance.Template = &Template;
 	Instance.Root = Root;
 	Instance.Nodes.Append(Components);
-	if (!bDraws)
+	if (!bDraws && !bKerbal)
 	{
 		PartsWithoutModel.Add(Part.Id);
 	}
@@ -1091,6 +1105,30 @@ bool UKspSimSubsystem::FindPartNode(uint32 PartId, int32 Node, FTransform& OutWo
 	return true;
 }
 
+void UKspSimSubsystem::UpdateEva()
+{
+	if (!Eva)
+	{
+		if (!Sim->Vessels().ContainsByPredicate([](const FKspVesselState& Vessel) { return Vessel.VesselType == KspVesselType::Eva; }))
+		{
+			return;
+		}
+		Eva = NewObject<UKspEvaView>(this);
+		const FString& Root = FKspGame::GetConfig().ExtractionRoot;
+		Eva->AssetFolder = Root.IsEmpty() ? FString() : FPaths::Combine(Root, TEXT("eva"));
+		if (OnEvaCreated)
+		{
+			OnEvaCreated(*Eva);
+		}
+	}
+	auto Actor = [this](uint32 PartId) -> AActor*
+	{
+		const TObjectPtr<AActor>* Found = PartActors.Find(PartId);
+		return Found ? Found->Get() : nullptr;
+	};
+	Eva->Update(*Sim, Actor, *PartAssets, FrameDt, Sim->FrameState().bPaused, Sky ? Sky->SunFactor() : 1.0f);
+}
+
 void UKspSimSubsystem::UpdateEffects()
 {
 	if (!PartAssets)
@@ -1141,6 +1179,10 @@ void UKspSimSubsystem::UpdateEffects()
 	{
 		return FindPartNode(PartId, Node, OutWorld, bOutShown);
 	};
+	if (Eva)
+	{
+		Eva->AddEffects(Frame);
+	}
 	Effects->Update(GetWorld(), Fx, Frame, *PartAssets, FindNode);
 }
 

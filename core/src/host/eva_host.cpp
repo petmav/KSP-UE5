@@ -37,6 +37,7 @@
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/deployables.hpp"
 #include "ksp/modules/module_procedural_fairing.hpp"
+#include "ksp/modules/parachutes.hpp"
 #include "ksp/modules/science_modules.hpp"
 #include "ksp/parts/available_part.hpp"
 #include "ksp/physics/collision_enhancer.hpp"

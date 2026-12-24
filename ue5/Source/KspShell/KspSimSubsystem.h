@@ -16,6 +16,7 @@ class FKspInputDevice;
 class FKspPartWindowHost;
 class SKspHud;
 class UKspEffectsView;
+class UKspEvaView;
 class SKspMapView;
 class UKspPartAssets;
 class UKspSceneryView;
@@ -151,6 +152,8 @@ public:
 	const UKspScatterView* GetScatter() const { return Scatter; }
 	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
 	const UKspEffectsView* GetEffects() const { return Effects; }
+	/** The kerbals outside their ship (WP-UE-32); null until there is one. */
+	const UKspEvaView* GetEva() const { return Eva; }
 	/** Where a part's rig node is in the world (node INDEX_NONE: the part transform), false when the part is not presented. */
 	bool FindPartNode(uint32 PartId, int32 Node, FTransform& OutWorld, bool& bOutShown) const;
 	/** The space center; null before the first presented frame. */
@@ -171,6 +174,8 @@ public:
 	bool bBuildEveryPartNode = false;
 	/** Runs on the effects view when it is made (tests give it stand-ins for the mirror's empty asset files). */
 	TFunction<void(UKspEffectsView&)> OnEffectsCreated;
+	/** Runs on the view of the kerbals outside when it is made (tests give it another folder). */
+	TFunction<void(UKspEvaView&)> OnEvaCreated;
 
 	/** Parity gates and benchmarks: every frame passes exactly this delta to core instead of the world's delta time. */
 	TOptional<double> FixedFrameDt;
@@ -204,6 +209,7 @@ private:
 	void DestroyPartActors();
 	void UpdateSky();
 	void UpdateEffects();
+	void UpdateEva();
 	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
 	void UpdateMap();
@@ -278,6 +284,9 @@ private:
 	/** Plumes and sounds (WP-UE-16b). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspEffectsView> Effects;
+	/** Kerbals outside their ship (WP-UE-32). */
+	UPROPERTY(Transient)
+	TObjectPtr<UKspEvaView> Eva;
 	/** The Kerbal Space Center's render meshes (WP-UE-13). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspSceneryView> Scenery;
