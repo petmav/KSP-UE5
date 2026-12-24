@@ -15,3 +15,8 @@ Two sims with one script must end in the same snapshot hash. When they do not, w
 or parts (KSP's bodies live as long as the program, ours go with `GameHost`). First look for "threw:" in the log of the frame loop: it catches exceptions and skips the rest of the tick, so
 freed memory shows as "bad allocation" in one fixed frame and a small shift in one number. Print all lines: the capi tests' log callbacks stop after 20. An hour went into the frame clock
 because a doubled resource rate looked like "0 steps, then 2".
+
+`capi.kerbalx_orbit` only PRINTS its STATE_HASH; "Passed" does not mean "hash not moved" (`capi.flight_slice_twin` does compare). In WP-FIX-19 the hash had moved for a whole
+day before the final gate showed it. **How to apply:** after every physics change run
+`sed -n '/Testing: capi.kerbalx_orbit$/,/end of output/p' LastTest.log | grep STATE_HASH` and compare with the value in the newest STATUS section; write the value down, not "unmoved".
+When it moved: take the rules of the branch back one at a time (one patch per rule on a clean, committed tree, only the target `capi_kerbalx_orbit`), a run takes 10 s.

@@ -142,6 +142,8 @@ public:
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
 	/** The component tree of a presented part (the node states of WP-UE-10 are applied to it); null when the part is not presented. */
 	const FKspPartInstance* GetPartInstance(uint32 PartId) const { return PartInstances.Find(PartId); }
+	/** For the editor's highlight rim (KspPartModel::SetColours). */
+	FKspPartInstance* MutablePartInstance(uint32 PartId) { return PartInstances.Find(PartId); }
 	/** Seconds spent applying the node states over the sim's frames. */
 	double GetNodeSeconds() const { return NodeSeconds; }
 	/** The terrain of the dominant body; null before the first quad arrives. */
