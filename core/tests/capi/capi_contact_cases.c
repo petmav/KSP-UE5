@@ -180,6 +180,21 @@ static void toggle(const char* model) {
                 command(KSPCORE_CMD_PART_EVENT, (int)id, 0, 0.0, 0.0, "Toggle");
                 return;
             }
+    {   /* what the parts of the stand offer, and what their modules say */
+        kspcore_part_window_item items[64];
+        size_t k, n;
+        for (i = 0; i < snap()->part_count; ++i) {
+            if (snap()->parts[i].vessel_id != stand) continue;
+            n = kspcore_part_window(sim, snap()->parts[i].id, items, 64);
+            printf("    %s:", kspcore_game_model_name(snap()->parts[i].model_id));
+            for (k = 0; k < n && k < 64; ++k)
+                if (items[k].kind == KSPCORE_PART_ITEM_EVENT) printf(" %s", items[k].name);
+            printf("\n");
+        }
+        print_state("ModuleDockingNode");
+        print_state("ModuleGrappleNode");
+        print_state("ModuleAnimateGeneric");
+    }
     CHECK(!"no such button");
 }
 
