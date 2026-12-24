@@ -135,10 +135,15 @@ struct Hosted {
         REQUIRE(kspcore_commands_submit(sim, &c, 1) == 1);
         Frames(1);
     }
+    // the shell's part of a scene change: the frame that asks for it, then "the scene is built"
+    void Loaded(int scene) {
+        Frames(1);
+        REQUIRE(kspcore_scene_loaded(sim, scene) == 1);
+        Frames(3);
+    }
     void Scene(int scene) {
         REQUIRE(kspcore_game_load_scene(sim, scene) == 1);
-        Frames(2);
-        REQUIRE(kspcore_scene_loaded(sim, scene) == 1);
+        Loaded(scene);
     }
 };
 
@@ -178,7 +183,7 @@ TEST_CASE("WP-38e asteroids appear in the tracking station, are tracked, saved, 
     Hosted h;
     if (!h.available) return;
     REQUIRE(kspcore_game_new(h.sim, KSPCORE_MODE_SANDBOX, "wp38e") == 1);
-    h.Frames(3);
+    h.Loaded(KSPCORE_SCENE_SPACECENTER);
     h.Scene(KSPCORE_SCENE_TRACKSTATION);
 
     // a sandbox game has every facility at its highest level: the scenario finds objects (ScenarioDiscoverableObjects.cs:159)
@@ -201,9 +206,9 @@ TEST_CASE("WP-38e asteroids appear in the tracking station, are tracked, saved, 
     std::vector<std::set<std::string>> runs;
     for (int run = 0; run < 2; ++run) {
         REQUIRE(kspcore_game_exit_to_main_menu(h.sim) == 1);
-        h.Frames(1);
+        h.Loaded(KSPCORE_SCENE_MAINMENU);
         REQUIRE(kspcore_game_load(h.sim, "wp38e", "wp38e-mid") == 1);
-        h.Frames(3);
+        h.Loaded(KSPCORE_SCENE_SPACECENTER);
         CHECK(Names() == saved);
         h.Scene(KSPCORE_SCENE_TRACKSTATION);
         Warp(h, 600, [] { return false; });
@@ -228,8 +233,7 @@ TEST_CASE("WP-38e asteroids appear in the tracking station, are tracked, saved, 
 
     // flying there: ModuleAsteroid.OnStart gives it its size's mass (here a sphere of the drawn radius)
     h.Command(KSPCORE_CMD_TRACKING_FLY, static_cast<int>(kept));
-    h.Frames(10);
-    REQUIRE(kspcore_scene_loaded(h.sim, KSPCORE_SCENE_FLIGHT) == 1);
+    h.Loaded(KSPCORE_SCENE_FLIGHT);
     h.Frames(20);
     Vessel* flown = FlightGlobals::ActiveVessel;
     REQUIRE(flown != nullptr);
@@ -258,7 +262,7 @@ TEST_CASE("WP-38e fifty years in the tracking station: the number of objects sta
     Hosted h;
     if (!h.available) return;
     REQUIRE(kspcore_game_new(h.sim, KSPCORE_MODE_SANDBOX, "wp38e-long") == 1);
-    h.Frames(3);
+    h.Loaded(KSPCORE_SCENE_SPACECENTER);
     h.Scene(KSPCORE_SCENE_TRACKSTATION);
     const double t0 = Planetarium::GetUniversalTime(), span = 50.0 * 426.0 * 21600.0;
     size_t most = 0, mostHeld = 0, spawned = 0;
@@ -305,11 +309,11 @@ TEST_CASE("WP-38e contracts go on in the tracking station: completion by recover
     Hosted h;
     if (!h.available) return;
     REQUIRE(kspcore_game_new(h.sim, KSPCORE_MODE_CAREER, "wp38e-career") == 1);
-    h.Frames(3);
+    h.Loaded(KSPCORE_SCENE_SPACECENTER);
     const std::string craft = std::string(KSPCORE_HARNESS_DIR) + "/inputs/Ships/VAB/Kerbal 1.craft";
     REQUIRE(kspcore_game_launch_craft(h.sim, craft.c_str(), "LaunchPad") == 1);
+    h.Loaded(KSPCORE_SCENE_FLIGHT);
     h.Frames(60);
-    REQUIRE(kspcore_scene_loaded(h.sim, KSPCORE_SCENE_FLIGHT) == 1);
     Vessel* pad = FlightGlobals::ActiveVessel;
     REQUIRE(pad != nullptr);
     REQUIRE_FALSE(pad->GetVesselCrew().empty());

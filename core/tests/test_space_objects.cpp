@@ -10,6 +10,7 @@
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/dotnet/number.hpp"
+#include "ksp/orbit/orbit.hpp"
 #include "ksp/core/coroutine.hpp"
 #include "ksp/fineprint/sentinel.hpp"
 #include "ksp/fineprint/space_objects.hpp"
@@ -1580,18 +1581,32 @@ TEST_CASE("WP-38e SpawnLastAsteroid replays the asteroid of a real KSP save from
     const ConfigNode* realDiscovery = real->GetNode("DISCOVERY");
     CHECK(discovery->GetValue("size") == realDiscovery->GetValue("size").value_or(""));
     CHECK(n.GetNode("PART")->GetValue("uid") == real->GetNode("PART")->GetValue("uid").value_or(""));
-    double worst = 0.0;
-    const auto same = [&](const ConfigNode& mine, const ConfigNode& theirs, const char* name) {
-        const double a = NodeD(mine, name), b = NodeD(theirs, name);
-        const double rel = b == 0.0 ? std::fabs(a) : std::fabs(a - b) / std::fabs(b);
-        worst = std::max(worst, rel);
-        INFO(name << ": core " << a << ", KSP " << b << ", relative " << rel);
-        CHECK(rel <= 1e-9);
+    const auto same = [&](const ConfigNode& mine, const ConfigNode& theirs, const char* name, double tolerance) {
+        const double x = NodeD(mine, name), y = NodeD(theirs, name);
+        const double rel = y == 0.0 ? std::fabs(x) : std::fabs(x - y) / std::fabs(y);
+        INFO(std::string(name) << ": core " << x << ", KSP " << y << ", relative " << rel);
+        CHECK(rel <= tolerance);
     };
-    same(*discovery, *realDiscovery, "lifetime");
-    same(*discovery, *realDiscovery, "refTime");
+    same(*discovery, *realDiscovery, "lifetime", 1e-15);
+    same(*discovery, *realDiscovery, "refTime", 0.0);
     const ConfigNode* orbit = n.GetNode("ORBIT");
     const ConfigNode* realOrbit = real->GetNode("ORBIT");
-    for (const char* name : {"SMA", "ECC", "INC", "LPE", "LAN", "MNA", "EPH", "REF"}) same(*orbit, *realOrbit, name);
-    MESSAGE("WP-38e real asteroid: largest relative difference " << worst);
+    same(*orbit, *realOrbit, "EPH", 1e-12);
+    same(*orbit, *realOrbit, "REF", 0.0);
+    // The elements come from a state vector on an orbit with e = 0.05, so the periapsis direction is badly conditioned: the two orbits are
+    // compared as position and velocity at the epoch
+    CelestialBody& sun = s.w.Body("Sun");
+    const auto state = [&](const ConfigNode& o, Vector3d& r, Vector3d& v) {
+        Orbit e(NodeD(o, "INC"), NodeD(o, "ECC"), NodeD(o, "SMA"), NodeD(o, "LAN"), NodeD(o, "LPE"), NodeD(o, "MNA"), NodeD(o, "EPH"), &sun);
+        r = e.getRelativePositionAtUT(NodeD(o, "EPH"));
+        v = e.getOrbitalVelocityAtUT(NodeD(o, "EPH"));
+    };
+    Vector3d r, v, rKsp, vKsp;
+    state(*orbit, r, v);
+    state(*realOrbit, rKsp, vKsp);
+    const double dr = (r - rKsp).magnitude(), dv = (v - vKsp).magnitude();
+    MESSAGE("WP-38e real asteroid: the orbits differ at the epoch by " << dr << " m of " << rKsp.magnitude() << " m and " << dv << " m/s of "
+                                                                      << vKsp.magnitude() << " m/s");
+    CHECK(dr <= 1e-9 * rKsp.magnitude());
+    CHECK(dv <= 1e-9 * vKsp.magnitude());
 }
