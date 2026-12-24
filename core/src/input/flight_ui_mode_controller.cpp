@@ -12,7 +12,7 @@ namespace {
 constexpr const char* kStageDockInMap = "stageDockInMap";
 }
 
-// FlightUIModeController.cs:157 (Awake), :194 (Start: from MAPMODE to STAGING, both modes STAGING)
+// FlightUIModeController.cs:194 Start: from MAPMODE to STAGING, both modes STAGING (:157 is Awake)
 void FlightUIModeController::Start() {
     Instance = this;
     FlightUIModeControllerSeam::present = true;
@@ -25,7 +25,7 @@ void FlightUIModeController::Start() {
     lastMode_ = FlightUIMode::STAGING;
 }
 
-// FlightUIModeController.cs:258 (OnDestroy)
+// OnDestroy (line 258 of FlightUIModeController.cs)
 FlightUIModeController::~FlightUIModeController() {
     if (!started_) return;
     events::GameEvents::OnMapEntered.Remove(this, &FlightUIModeController::OnMapViewEnter);
