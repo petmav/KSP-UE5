@@ -86,6 +86,7 @@ private:
     Hosted& HostedOf(Part& part);
     template <class F>
     void ForEachPart(F&& f);
+    bool ImpactRay(PartModule& m);
     PrototypeSource source_;
     physics::PhysicsBubble* bubble_;
     std::unique_ptr<Saved> saved_;

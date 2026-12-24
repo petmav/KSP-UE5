@@ -96,6 +96,18 @@ static int check_rows_and_toggle(const kspcore_confignode* v, const char* name, 
     return toggled;
 }
 
+/* resource_total without the hidden buffers of the engines' alternators (isVisible = False), which the window leaves out as KSP's does
+ * (UIPartActionWindow.cs:1033); they are filled since the alternators run (WP-28c) */
+static double visible_total(const kspcore_confignode* v, const char* name) {
+    const kspcore_confignode *p, *r;
+    double total = 0.0;
+    int i, j;
+    for (i = 0; (p = kspcore_confignode_get_node(v, "PART", i)) != NULL; ++i)
+        for (j = 0; (r = kspcore_confignode_get_node(p, "RESOURCE", j)) != NULL; ++j)
+            if (strcmp(text_of(r, "name"), name) == 0 && strcmp(text_of(r, "isVisible"), "True") == 0) total += number(r, "amount");
+    return total;
+}
+
 static void check_file_is_state(const char* file, const flight_state_now* now, const char* situation) {
     kspcore_confignode* root = load_save(file);
     const kspcore_confignode* v = vessel_node(root, snap()->frame.active_vessel_id, NULL);
@@ -111,7 +123,7 @@ static void check_file_is_state(const char* file, const flight_state_now* now, c
            resource_total(v, "Oxidizer"), resource_total(v, "ElectricCharge"));
     CHECK(fabs(resource_total(v, "LiquidFuel") - now->liquid) < 1e-6);
     CHECK(fabs(resource_total(v, "Oxidizer") - now->oxidizer) < 1e-6);
-    CHECK(fabs(resource_total(v, "ElectricCharge") - now->electric) < 1e-6);
+    CHECK(fabs(visible_total(v, "ElectricCharge") - now->electric) < 1e-6);
     kspcore_confignode_release(root);
 }
 

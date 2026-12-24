@@ -25,15 +25,11 @@
 #include "ksp/input/input_binding.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/unity/color.hpp"
+#include "ksp/missions/validator_mode.hpp"
 #include "ksp/util/ksp_util.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp {
-
-// ---- Expansions/Missions/Editor/ValidatorMode.cs:5
-namespace Expansions::Missions::Editor {
-enum class ValidatorMode : int { Manual = 0, Save = 1, AutoAfterRun = 2, FullAuto = 3 };
-}
 
 // ---- KeyboardLayoutType.cs:1
 enum class KeyboardLayoutType : int { QWERTY = 0, QWERTZ = 1, AZERTY = 2, Dvorak = 3, TurkishF = 4, Latvian = 5 };
@@ -178,16 +174,6 @@ bool Ready();                                    // :953 (fetch != null: an inst
 }  // namespace GameSettings
 
 }  // namespace ksp
-
-template <>
-struct ksp::dotnet::EnumTraits<ksp::Expansions::Missions::Editor::ValidatorMode> {
-    static constexpr bool flags = false;
-    static constexpr EnumMember<ksp::Expansions::Missions::Editor::ValidatorMode> members[] = {
-        {ksp::Expansions::Missions::Editor::ValidatorMode::Manual, "Manual", "#autoLOC_8200118"},
-        {ksp::Expansions::Missions::Editor::ValidatorMode::Save, "Save", "#autoLOC_8200119"},
-        {ksp::Expansions::Missions::Editor::ValidatorMode::AutoAfterRun, "AutoAfterRun", "#autoLOC_8200120"},
-        {ksp::Expansions::Missions::Editor::ValidatorMode::FullAuto, "FullAuto", "#autoLOC_8200121"}};
-};
 
 template <>
 struct ksp::dotnet::EnumTraits<ksp::TimeWarp::MaxRailsRateMode> {

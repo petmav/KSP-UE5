@@ -45,7 +45,8 @@ typedef struct kspcore_game_config {
     const char* data_dir;
     /* Local extraction of the Unity-serialised game files (ue5/GameAssets). May be NULL: kspcore only passes the path on. */
     const char* extraction_root;
-    /* Saves root: a save is <saves_dir>/<save name>/<file>.sfs (ue5/Saved/ksp/saves). Created when missing. */
+    /* Saves root: a save is <saves_dir>/<save name>/<file>.sfs (ue5/Saved/ksp/saves). Created when missing. The folder must be called
+     * "saves", as KSP's is; its parent is KSP's root folder (settings.cfg, Missions). One running game per saves folder. */
     const char* saves_dir;
     /* Physics.cfg to load (PhysicsGlobals.physicsDatabaseFilename). NULL: <game_root>/Physics.cfg. */
     const char* physics_cfg;

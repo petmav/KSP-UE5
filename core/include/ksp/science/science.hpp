@@ -608,6 +608,8 @@ public:
     std::vector<RecoveredWidget> recoveredDataWidgets;
     // Statics reset (experiments cache, tech titles, minibiome caches)
     static void ResetStatics();
+    // The names of places point into the bodies (CelestialBody.MiniBiomes). KSP's bodies live as long as the program, a game's here end with it: to be called before
+    static void ForgetMiniBiomes();
 
 private:
     static void loadExperiments();                                                   // :157

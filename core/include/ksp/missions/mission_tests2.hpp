@@ -16,6 +16,7 @@
 #include "ksp/missions/mission_awards.hpp"
 #include "ksp/missions/mission_data.hpp"
 #include "ksp/missions/mission_tests.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp {
 class KerbalEVA;
@@ -193,7 +194,7 @@ public:
 
 private:
     bool CheckCrew(Vessel* v, MissionKerbal& missionKerbal);                     // :260
-    Vessel* vesselRefBody = nullptr;                                             // :91
+    VesselLink vesselRefBody;                                                    // :91
 };
 
 // TestGoTo.cs:13 (internal)
@@ -279,7 +280,7 @@ public:
 
 private:
     bool eventFound = false;                                                     // :22
-    Vessel* v = nullptr;                                                         // :24
+    VesselLink v;                                                                // :24
     bool subscribed = false;
     std::unique_ptr<FinePrint::Waypoint> nodeWaypoint_;
 };
@@ -393,7 +394,7 @@ public:
 
 private:
     bool eventFound = false;                                                     // :24
-    Vessel* vessel = nullptr;                                                    // :26
+    VesselLink vessel;                                                           // :26
     bool subscribed = false;
     std::unique_ptr<FinePrint::Waypoint> nodeWaypoint_;
 };
@@ -433,7 +434,7 @@ private:
     void OnSeatedEvent(KerbalEVA* eva, bool entered);                            // GameEvents.onCommandSeatInteraction handler
     void CheckSituation();                                                       // :84
     bool eventFound = false;                                                     // :24
-    Vessel* vessel = nullptr;                                                    // :26
+    VesselLink vessel;                                                           // :26
     bool subscribed = false;
     std::unique_ptr<FinePrint::Waypoint> nodeWaypoint_;
 };
@@ -475,7 +476,7 @@ private:
     bool targetVesselStillValid(Vessel* vessel);                                 // :161
     void testLocation(Vessel* vessel);                                           // :166
     bool testPassed = false;                                                     // :36
-    Vessel* targetVessel = nullptr;                                              // :39
+    VesselLink targetVessel;                                                     // :39
     std::string currentBiome;                                                    // :41
     bool subscribedCrew = false, subscribedChange = false;
     std::unique_ptr<FinePrint::Waypoint> nodeWaypoint_;
@@ -502,7 +503,7 @@ public:
 
 private:
     bool partContainsKerbal(const std::vector<std::shared_ptr<ProtoCrewMember>>& crew);  // :84
-    Vessel* vessel = nullptr;                                                    // :17
+    VesselLink vessel;                                                           // :17
 };
 
 // TestOrbit.cs:15

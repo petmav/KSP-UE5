@@ -2,6 +2,7 @@
 // WP-20c: the structural game events (deferred rebinds), the module force hooks and the joint breaks (PartJoint.OnJointBreak).
 #include <algorithm>
 #include <chrono>
+#include <unordered_set>
 
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/events/game_events.hpp"
@@ -135,9 +136,24 @@ void VesselPhysicsHost::AfterStepAll() {
     std::vector<VesselPhysics*> bound;
     for (auto& vp : vessels_) bound.push_back(vp.get());
     if (beforeBreaks && std::any_of(bound.begin(), bound.end(), [](const VesselPhysics* vp) { return !vp->Breaks().empty(); })) beforeBreaks();
-    for (VesselPhysics* vp : bound) {
-        const std::vector<VesselPhysics::JointBreak> breaks = vp->Breaks();
-        for (const VesselPhysics::JointBreak& b : breaks) HandleBreak(*vp, b);
+    // a break decouples a part; a listener of its events that reads a vessel's state has the changes so far processed, which frees the bindings
+    // of the later breaks (WP-FIX-16): their joints are noted before the first event
+    struct Broken {
+        VesselPhysics* vp;
+        VesselPhysics::JointBreak b;
+        PartJointSpec spec;
+    };
+    std::vector<Broken> broken;
+    for (VesselPhysics* vp : bound)
+        for (const VesselPhysics::JointBreak& b : vp->Breaks())
+            if (b.joint < vp->Joints().size()) broken.push_back({vp, b, vp->Joints()[b.joint]});
+    for (const Broken& k : broken) {
+        // the address alone does not tell: a new binding may have been given the freed one's memory
+        const bool same = std::any_of(vessels_.begin(), vessels_.end(), [&](const std::unique_ptr<VesselPhysics>& vp) {
+            return vp.get() == k.vp && k.b.joint < vp->Joints().size() && vp->Joints()[k.b.joint].child == k.spec.child &&
+                   vp->Joints()[k.b.joint].parent == k.spec.parent;
+        });
+        HandleBreak(same ? k.vp : nullptr, k.b, k.spec);
     }
     ProcessStructuralChanges();
 }
@@ -155,9 +171,7 @@ void VesselPhysicsHost::Step(float dt) {
 // vessel); otherwise GameEvents.onPartJointBreak and child.OnPartJointBreak (Part.cs:3159 -> Part.decouple, whose event rebinds), and the
 // PartJoint is destroyed with all its sub-joints. Unity passes OnJointBreak the joint's break force: here the broken sub-joint's
 // breakForce (PartJoint.cs:340), so OnPartJointBreak takes its `breakForce > 0` branch (the onJointBreak report).
-void VesselPhysicsHost::HandleBreak(VesselPhysics& vp, const VesselPhysics::JointBreak& b) {
-    if (b.joint >= vp.Joints().size()) return;
-    const PartJointSpec spec = vp.Joints()[b.joint];
+void VesselPhysicsHost::HandleBreak(VesselPhysics* vp, const VesselPhysics::JointBreak& b, const PartJointSpec& spec) {
     BreakRecord rec;
     rec.child = spec.child;
     rec.parent = spec.parent;
@@ -168,7 +182,7 @@ void VesselPhysicsHost::HandleBreak(VesselPhysics& vp, const VesselPhysics::Join
     rec.torque = b.torque;
     Vessel* hostVessel = spec.host != nullptr ? spec.host->vessel : nullptr;
     if (hostVessel != nullptr && hostVessel->IgnoreCollisionsFrames() > 0) {  // :399
-        vp.DestroySubJoints(b.joint, b.mask);
+        if (vp != nullptr) vp->DestroySubJoints(b.joint, b.mask);
         lastBreaks_.push_back(rec);
         return;
     }
@@ -251,6 +265,23 @@ void VesselPhysicsHost::ProcessStructuralChanges() {
     std::vector<Vessel*> targets = pendingTargets_;
     pendingSources_.clear();
     pendingTargets_.clear();
+    // Part.decouple makes its new vessel, fires onVesselWasModified(old) and onPartDeCoupleComplete, and names the new vessel only in the event after them
+    // (Part.cs:2831-2833). A listener that reads a state in between brings the call here with the old vessel alone: the vessels the sources' parts are
+    // in by now are targets as well, or those parts would lose their bodies for good (WP-FIX-16)
+    std::unordered_set<const Part*> placed;
+    for (const Vessel* v : targets)
+        if (v != nullptr) placed.insert(v->parts.begin(), v->parts.end());
+    for (const VesselPhysics* s : sources) {
+        if (s->VesselPtr() == nullptr) continue;  // coupling: its vessel is about to be destroyed, its parts go to the target (OnPartCouple)
+        for (size_t i = 0; i < s->PartCount(); ++i) {
+            Part* p = s->PartAt(i);
+            if (placed.count(p) != 0 || !Part::IsLive(p) || p->State() == PartStates::DEAD || p->vessel == nullptr) continue;
+            Vessel* v = p->vessel;
+            if (std::find(v->parts.begin(), v->parts.end(), p) == v->parts.end()) continue;  // on its way between two vessels
+            targets.push_back(v);
+            placed.insert(v->parts.begin(), v->parts.end());
+        }
+    }
     // a target that keeps a binding which is not a source (bound but not involved) is left alone
     targets.erase(std::remove_if(targets.begin(), targets.end(),
                                  [&](Vessel* v) {

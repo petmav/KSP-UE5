@@ -22,6 +22,24 @@ using GE = events::GameEvents;
 
 namespace {
 NullReferenceException Nre() { return NullReferenceException("Object reference not set to an instance of an object"); }
+
+// WP-FIX-16: `animation[clip]` of a model without that clip (or without the Animation) is null in C#, and its use a NullReferenceException. The
+// callers of these two are inside the C#'s try / catch.
+Animation& Deref(const std::shared_ptr<Animation>& a) {
+    if (!a) throw Nre();
+    return *a;
+}
+AnimationState& Clip(const std::shared_ptr<Animation>& a, const std::string& name) {
+    AnimationState* s = Deref(a)[name];
+    if (s == nullptr) throw Nre();
+    return *s;
+}
+// The same in a click or an action group: Unity logs the exception and only this handler ends. Here it would end the frame, so it is logged at once.
+bool HasClip(const std::shared_ptr<Animation>& a, const std::string& name, const char* where) {
+    if (a && (*a)[name] != nullptr) return true;
+    log::Error("NullReferenceException: Object reference not set to an instance of an object (" + std::string(where) + ": the model has no animation '" + name + "')");
+    return false;
+}
 constexpr int64_t kReplaceWithDefault = -1;  // KSPActionGroup.REPLACEWITHDEFAULT
 
 // Part.FindModelAnimators(clipName): the model's Animation components that have the clip
@@ -144,9 +162,8 @@ void ModuleAnimateGeneric::Toggle() {
 // ModuleAnimateGeneric.cs:210
 void ModuleAnimateGeneric::UpdateAnimSwitch() {
     if (!anim) FindAnimation();
-    AnimationState* const state = GetState();
-    if (state == nullptr) throw Nre();  // a part without its clip still has the button (OnStart leaves it as the cfg says)
-    AnimationState& s = *state;
+    if (!HasClip(anim, Str("animationName"), "ModuleAnimateGeneric.cs:218")) return;
+    AnimationState& s = *GetState();
     if (Get<bool>("animSwitch")) {
         s.speed = (!Get<bool>("instantAnimInEditor") || !DeployablesEnvironment::SceneIsEditor()) ? (-1.0f) : f32store(-10.0 * fx(s.length));
         anim->Play(Str("animationName"));
@@ -434,7 +451,6 @@ void ModuleAnimateGeneric::SetUIWrite(bool state) {
 
 // ModuleAnimateGeneric.cs:606
 bool ModuleAnimateGeneric::IsMoving() {
-    if (!anim) throw Nre();
     if (anim->isPlaying()) return Mathf::Abs(GetState()->speed) != 0.0f;
     return false;
 }
@@ -690,7 +706,7 @@ void ModuleAnimationGroup::Update() {
         Part* p = PartOf(*this);
         if (p != nullptr && p->vessel != nullptr) {
             if (_animationLock) {
-                if (!DeployAnimation->IsPlaying(Str("deployAnimationName"))) {
+                if (!Deref(DeployAnimation).IsPlaying(Str("deployAnimationName"))) {
                     _animationLock = false;
                     Fields()["animationStatus"]->guiActive = false;
                     _postAnimationMethod();
@@ -778,22 +794,22 @@ void ModuleAnimationGroup::ToggleActiveState(int speed, bool state) {
     if (DeployablesEnvironment::SceneIsEditor()) speed *= 1000;
     try {
         const std::string active = Str("activeAnimationName"), deactivate = Str("deactivateAnimationName");
-        if (active != "" && !ActiveAnimation->isPlaying() && state) {
+        if (active != "" && !Deref(ActiveAnimation).isPlaying() && state) {
             AnimationModulesEnvironment::partEffects.emplace_back(Str("activeEffectName"), 1.0f);
             if (Part* effectPart = PartOf(*this)) effectPart->Effect(Str("activeEffectName"), 1.0f);
             savedAnimationSpeed = static_cast<float>(speed);
             animationStartTime = AnimationModulesEnvironment::unscaledTime;
             savedAnimationName = active;
-            (*ActiveAnimation)[active]->speed = static_cast<float>(speed);
+            Clip(ActiveAnimation, active).speed = static_cast<float>(speed);
             ActiveAnimation->Play(active);
             if (speed > 0) SetDragCubes("ACTIVE_A");
             else SetDragCubes("ACTIVE_B");
             ToggleEmmitters(state);
-        } else if (deactivate != "" && !DeactivateAnimation->isPlaying() && !state) {
+        } else if (deactivate != "" && !Deref(DeactivateAnimation).isPlaying() && !state) {
             savedAnimationSpeed = static_cast<float>(speed);
             animationStartTime = AnimationModulesEnvironment::unscaledTime;
             savedAnimationName = deactivate;
-            (*DeactivateAnimation)[deactivate]->speed = static_cast<float>(speed);
+            Clip(DeactivateAnimation, deactivate).speed = static_cast<float>(speed);
             DeactivateAnimation->Play(deactivate);
             if (speed > 0) SetDragCubes("DEACTIVATE_A");
             else SetDragCubes("DEACTIVATE_B");
@@ -878,9 +894,16 @@ void ModuleAnimationGroup::SetDragCubes(const std::string& cube) {
 // ModuleAnimationGroup.cs:568
 void ModuleAnimationGroup::PlayDeployAnimation(int speed, std::function<void()> postAnimate, bool resetAnimationTime) {
     const std::string deploy = Str("deployAnimationName");
+    if (deploy != "" && !HasClip(DeployAnimation, deploy, "ModuleAnimationGroup.cs:604")) return;
     if (speed < 0) {
-        if (Str("activeAnimationName") != "") ActiveAnimation->Stop(Str("activeAnimationName"));
-        if (Str("deactivateAnimationName") != "") DeactivateAnimation->Stop(Str("deactivateAnimationName"));
+        if (Str("activeAnimationName") != "") {
+            if (!HasClip(ActiveAnimation, Str("activeAnimationName"), "ModuleAnimationGroup.cs:574")) return;
+            ActiveAnimation->Stop(Str("activeAnimationName"));
+        }
+        if (Str("deactivateAnimationName") != "") {
+            if (!HasClip(DeactivateAnimation, Str("deactivateAnimationName"), "ModuleAnimationGroup.cs:578")) return;
+            DeactivateAnimation->Stop(Str("deactivateAnimationName"));
+        }
         if (resetAnimationTime && deploy != "") {
             AnimationState& s = *(*DeployAnimation)[deploy];
             s.time = s.length;

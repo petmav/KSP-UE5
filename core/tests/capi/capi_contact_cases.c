@@ -173,7 +173,7 @@ static void expect_joined(const char* when, const char* module) {
 static int threw = 0;
 static void on_log(int level, const char* message, void* user) {
     (void)user, (void)level;
-    if (strstr(message, "ModuleAnimateGeneric.Toggle threw") != NULL) ++threw;
+    if (strstr(message, "ModuleAnimateGeneric.cs:218") != NULL) ++threw;
 }
 static void toggle(const char* model) {
     uint32_t id, i;

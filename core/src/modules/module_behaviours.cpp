@@ -46,6 +46,7 @@
 #include "ksp/parts/part_loader.hpp"
 #include "ksp/util/ksp_util.hpp"
 
+#include "ksp/modules/overheat_display.hpp"
 #include "ksp/thermal/thermal_modules.hpp"
 
 namespace ksp {
@@ -220,6 +221,7 @@ void RegisterBuiltinModules() {
     detail::RegisterParachuteModules();   // WP-27: ModuleParachute, ModuleEvaChute
     Reg<ModuleAnimateHeat>({"ModuleAnimateHeat"});
     detail::RegisterResourceProcessingModules();  // WP-28: BaseConverter family, generators, scanners
+    detail::RegisterOverheatDisplay();            // WP-28c: ModuleOverheatDisplay
     detail::RegisterScienceModules();  // WP-35: ModuleScienceExperiment / Container / Lab / Converter, ModuleEnviroSensor, ModuleSampleContainer (science_modules.cpp)
     detail::RegisterContractModules();  // WP-37: ModuleTestSubject (contracts/module_test_subject.cpp)
     detail::RegisterCometVessel();  // wpfix9: CometVessel (VesselModule start-up, comet_vessel.cpp)

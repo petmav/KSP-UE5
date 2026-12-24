@@ -10,11 +10,13 @@
 #include "ksp/core/unity_time.hpp"
 #include "ksp/dotnet/enum.hpp"
 #include "ksp/dotnet/number.hpp"
+#include "ksp/events/game_events.hpp"
 #include "ksp/modules/resource_processing.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/part_module_data.hpp"
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/resources/resource_flow_host.hpp"
+#include "ksp/science/science.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "nlohmann/json.hpp"
 #include "resource_fixture.hpp"
@@ -495,12 +497,14 @@ TEST_CASE("WP-28 BaseConverter: OnLoad lists and lastUpdateTime, OnSave, start /
     conv->StopResourceConverterAction(p);
     // StartResourceConverter with an undeployed animation group posts the message and leaves the converter off (:173)
     conv->hasAnimationGroup = true;
-    conv->partAnimationModule = conv;
+    conv->partAnimationModule = AddModuleTo(*rig.host, "ModuleAnimationGroup");
     ResourceProcessingEnvironment::animationGroupDeployed = [](PartModule&) { return false; };
     conv->StartResourceConverter();
     CHECK_FALSE(conv->Get<bool>("IsActivated"));
     REQUIRE(ResourceProcessingEnvironment::screenMessages.size() == 1);
-    CHECK(ResourceProcessingEnvironment::screenMessages[0] == "#autoLOC_6010007");
+    // :212-213: the message names the group's action, both texts at their defaults (ModuleAnimationGroup.cs:41, :50)
+    CHECK(ResourceProcessingEnvironment::screenMessages[0] ==
+          Localizer::Format("#autoLOC_6010007", {Localizer::Format("#autoLOC_6001333", {std::string("#autoLOC_6002383")})}));
     ResourceProcessingEnvironment::animationGroupDeployed = [](PartModule&) { return true; };
     conv->StartResourceConverter();
     CHECK(conv->Get<bool>("IsActivated"));
@@ -994,6 +998,7 @@ TEST_CASE("WP-28 ModuleAsteroidDrill / ModuleCometDrill: PrepareRecipe branches,
         const float PowerConsumption = drill->Get<float>("PowerConsumption");
         d.info->set_currentMassVal(10.0);
         d.info->set_massThresholdVal(8.0);
+        d.rig.host->fields.thermalMass = 1.0;  // no FlightIntegrator here; ModuleCoreHeat.CoreTemperature divides by it: an empty core is at 0 K
         d.res[0]->Set<float>("abundance", 0.3f);
         d.res[1]->Set<float>("abundance", 0.2f);
         // :45 PrepareRecipe. No potato part on the vessel: the first status
@@ -1254,7 +1259,7 @@ TEST_CASE("WP-28 ModuleAlternator: engine / rotor output, single tick threshold,
     CHECK_FALSE(alt->resHandler.moduleResourceBasedPrimaryIsInput);
     // OnLoad / OnStart (:37, :44): the output field takes the module's name, units (localised) and format
     alt->OnLoad(ConfigNode("MODULE"));
-    CHECK(alt->Fields()["outputRate"]->guiName == alt->Get<std::string>("outputName"));
+    CHECK(alt->Fields()["outputRate"]->guiName == Loc(alt->Get<std::string>("outputName").c_str()));  // BaseField.cs:51
     CHECK(alt->Fields()["outputRate"]->guiUnits == Localizer::Format(alt->Get<std::string>("outputUnits")));
     CHECK(alt->Fields()["outputRate"]->guiFormat == alt->Get<std::string>("outputFormat"));
     alt->OnStart(StartState::Flying);
@@ -1996,7 +2001,54 @@ TEST_CASE("WP-28 ModuleOrbitalSurveyor and ModuleBiomeScanner: thresholds, surve
     CHECK_FALSE(sv->ModuleIsActive());
     sv->EnableModule();
     CHECK(sv->ModuleIsActive());
-    sv->OnDestroy();
+
+    // WP-FIX-20: without the test's own `transmit` / `addScience` the data goes to the vessel's best transmitter, triggered, with the part as its container (:77-:84), and
+    // the transmitter's report (GameEvents.OnTriggeredDataTransmission, :41) completes the survey once: research has SciBonus * RecoveryValue more
+    struct Antenna final : IScienceDataTransmitter {
+        std::vector<std::shared_ptr<ScienceData>> got;
+        float DataRate() override { return 1.0f; }
+        double DataResourceCost() override { return 1.0; }
+        bool CanTransmit() override { return true; }
+        bool IsBusy() override { return false; }
+        void TransmitData(std::vector<std::shared_ptr<ScienceData>>& q) override { got = q; }
+    } antenna;
+    struct Restore {
+        decltype(ScienceEnvironment::commNetBestTransmitter) saved = ScienceEnvironment::commNetBestTransmitter;
+        ~Restore() { ScienceEnvironment::commNetBestTransmitter = saved; }
+    } restore;
+    ScienceEnvironment::commNetBestTransmitter = [&](Vessel& v, IScienceDataTransmitter*& out) {
+        out = &v == rig.host->vessel ? &antenna : nullptr;
+        return true;
+    };
+    ResearchAndDevelopment rd;
+    rd.OnAwake();
+    const float before = rd.Science();
+    sv->transmit = nullptr;
+    sv->addScience = nullptr;
+    sv->flightID = 0;
+    rig.host->fields.flightID = 4711;
+    rig.pv.inclination = 85.0;
+    rig.pv.PeA = 1000000.0;  // the band of the thresholds set above for the small body
+    rig.pv.ApA = 1100000.0;
+    sv->Set<double>("minThreshold", minT);
+    sv->Set<double>("maxThreshold", maxT);
+    sv->PerformSurvey();
+    REQUIRE(antenna.got.size() == 1);
+    ScienceData& data = *antenna.got[0];
+    CHECK(data.triggered);
+    CHECK(data.container == 4711);
+    CHECK(data.subjectID == "survey@Kerbin");
+    CHECK(data.dataAmount == F32(static_cast<double>(F32(600000.0)) * static_cast<double>(0.001f) / static_cast<double>(static_cast<float>(sv->Get<int32_t>("ScanTime")))));
+    CHECK_FALSE(map.IsPlanetScanned(1));
+    events::GameEvents::OnTriggeredDataTransmission.Fire(&data, rig.host->vessel, true);  // aborted
+    CHECK_FALSE(map.IsPlanetScanned(1));
+    events::GameEvents::OnTriggeredDataTransmission.Fire(&data, rig.host->vessel, false);
+    CHECK(map.IsPlanetScanned(1));
+    CHECK(sv->surveysCompleted == 2);
+    CHECK(rd.Science() == F32(static_cast<double>(before) + static_cast<double>(F32(static_cast<double>(static_cast<float>(sv->Get<int32_t>("SciBonus"))) * static_cast<double>(0.5f)))));
+    sv->OnDestroy();  // :72: it no longer listens
+    events::GameEvents::OnTriggeredDataTransmission.Fire(&data, rig.host->vessel, false);
+    CHECK(sv->surveysCompleted == 2);
 
     // ModuleBiomeScanner (:6, :32)
     auto* bs = As<ModuleBiomeScanner>(AddModuleTo(*rig.host, "ModuleBiomeScanner"));

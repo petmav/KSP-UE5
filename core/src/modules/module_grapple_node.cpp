@@ -408,8 +408,14 @@ void ModuleGrappleNode::SetupFSM() {
     fsm->AddEvent(on_enable.get(), {st_disabled.get()});
 }
 
+// Unity: a reference to a destroyed part equals null (ModuleGrappleNode.cs:769 tests for it)
+void ModuleGrappleNode::DropDestroyedPart() {
+    if (otherPart != nullptr && !Part::IsLive(otherPart)) otherPart = nullptr;
+}
+
 // ModuleGrappleNode.cs:483
 void ModuleGrappleNode::Update() {
+    DropDestroyedPart();
     if (fsm != nullptr && fsm->Started()) {
         fsm->UpdateFSM();
         state = fsm->currentStateName;
@@ -418,11 +424,13 @@ void ModuleGrappleNode::Update() {
 
 // ModuleGrappleNode.cs:492
 void ModuleGrappleNode::FixedUpdate() {
+    DropDestroyedPart();
     if (fsm != nullptr && fsm->Started()) fsm->FixedUpdateFSM();
 }
 
 // ModuleGrappleNode.cs:500
 void ModuleGrappleNode::LateUpdate() {
+    DropDestroyedPart();
     if (fsm != nullptr && fsm->Started()) fsm->LateUpdateFSM();
     // pivotJoint.DrawDebug(): debug drawing
 }

@@ -40,6 +40,7 @@
 #include "ksp/util/ksp_util.hpp"
 #include "ksp/vessel/discovery_info.hpp"
 #include "ksp/vessel/vessel.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 #include "../save/save_util.hpp"
 #include "mission_system_settings.hpp"
 
@@ -713,8 +714,8 @@ void MissionSystem::ConstructShip(VesselSituation& vesselSituation, Mission& new
         game->Parameters->Difficulty.AutoHireCrews = autoHireCrews;
     }
     vesselSituation.SetVesselCrew(*game->CrewRoster, *crewManifest);
-    shipManifest_ = crewManifest;
-    ShipConstruction::ShipManifest = crewManifest.get();
+    ShipConstruction::ShipManifest = crewManifest.get();  // MissionSystem.cs:889
+    ShipConstruction::shipManifestOwner = crewManifest;   // after it: the one before goes now
     const bool flag4 = sit.situation == Start::LANDED;
     const bool flag6 = sit.situation == Start::PRELAUNCH;
     const bool flag7 = sit.situation == Start::ORBITING;
@@ -810,7 +811,7 @@ void MissionSystem::ConstructShip(VesselSituation& vesselSituation, Mission& new
         // (outside FLIGHT the C#'s vessel2.gameObject was destroyed: no reactivation)
         if (Scene() == GameScenes::FLIGHT) {
             Vessel* raw = vessel2.get();
-            HighLogic::Scheduler().StartCoroutine([](Vessel* v) -> Enumerator {
+            HighLogic::Scheduler().StartCoroutine([](VesselLink v) -> Enumerator {  // null once the vessel is destroyed (WP-FIX-16)
                 co_yield YieldInstruction::WaitForEndOfFrame();
                 if (v != nullptr && !v->parts.empty()) ToggleVesselComponents(*v, true);
             }(raw), owner_);

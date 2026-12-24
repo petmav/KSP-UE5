@@ -11,6 +11,7 @@
 
 #include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/host/part_window.hpp"
 #include "ksp/modules/animation_modules.hpp"
 #include "ksp/modules/deployables.hpp"
 #include "ksp/modules/module_structural.hpp"
@@ -1204,6 +1205,78 @@ TEST_CASE("WP-27 ModuleAnimateGeneric: every stock instance has the fields of it
     CHECK(m->Get<float>("animTime") == (revPct ? 1.0f : 0.0f));
     // the toggle state follows deployPercent: revClampDirection: > 0 -> false; else == 0 -> false
     CHECK(m->Get<bool>("animSwitch") == (revDir ? true : false));
+}
+
+// The click or action group of a part whose model has no such clip (the models of the GameData mirror are empty): KSP logs a
+// NullReferenceException and goes on (ModuleAnimateGeneric.cs:218, ModuleAnimationGroup.cs:574, :604), and so must we. It crashed.
+TEST_CASE("WP-FIX-16 toggling an animation whose clip the model does not have") {
+    if (!GameAvailable()) return;
+    World27 w;
+    KSPActionParam param(0, KSPActionType::Activate);
+    {
+        Rig27 rig(w.game, "ServiceBay.125.v2");
+        auto* m = rig.Mod<ModuleAnimateGeneric>("ModuleAnimateGeneric");
+        try {
+            m->OnStart(StartState::Flying);
+        } catch (const std::exception&) {  // as PartModule start-up does
+        }
+        for (int i = 0; i < 2; ++i) {
+            LogCapture log;
+            m->Toggle();
+            CHECK(log.Has(log::Level::Error, "NullReferenceException"));
+            CHECK(log.Has(log::Level::Error, "ModuleAnimateGeneric.cs:218"));
+        }
+        {
+            LogCapture log;
+            m->ToggleAction(param);
+            CHECK(log.Has(log::Level::Error, "NullReferenceException"));
+        }
+    }
+    // no clip at all, then only the one for the deployment
+    for (const bool deploy : {false, true}) {
+        Rig27 rig(w.game, "MiniDrill");
+        auto* g = rig.Mod<ModuleAnimationGroup>("ModuleAnimationGroup");
+        if (deploy) rig.anim->AddClip("Deploy", 2.0f);
+        CHECK_THROWS_AS(g->OnLoad(ConfigNode()), std::out_of_range);  // `FindModelAnimators(name)[0]`, ModuleAnimationGroup.cs:216
+        CHECK_THROWS_AS(g->Start(), std::out_of_range);
+        LogCapture log;
+        g->DeployModule();
+        CHECK(g->IsDeployed());
+        g->Update();
+        g->RetractModule();
+        CHECK_FALSE(g->IsDeployed());
+        g->Update();
+        g->ToggleModuleAction(param);
+        g->Update();
+        CHECK(log.Has(log::Level::Error, deploy ? "ModuleAnimationGroup.cs:574" : "ModuleAnimationGroup.cs:604"));
+    }
+}
+
+// Unity's EventSystem catches what a click handler throws, logs it, and the frame goes on; here the rest of the frame's commands ran after it in the same loop
+TEST_CASE("WP-FIX-19 the exception of a part's button is logged and does not leave the button's call") {
+    if (!GameAvailable()) return;
+    World27 w;
+    Rig27 rig(w.game, "ServiceBay.125.v2");
+    auto* m = rig.Mod<ModuleAnimateGeneric>("ModuleAnimateGeneric");
+    BaseEvent* e = m->Events()["Toggle"];
+    REQUIRE(e != nullptr);
+    struct EditorScene {
+        bool was = HighLogic::LoadedSceneIsEditor;
+        EditorScene() { HighLogic::LoadedSceneIsEditor = true; }
+        ~EditorScene() { HighLogic::LoadedSceneIsEditor = was; }
+    } editor;
+    e->active = e->guiActiveEditor = true;
+    int pressed = 0;
+    e->onEvent = [&pressed] {
+        ++pressed;
+        throw NullReferenceException("Object reference not set to an instance of an object");
+    };
+    LogCapture log;
+    bool found = false;
+    CHECK_NOTHROW(found = host::PressPartEvent(*rig.host, "Toggle", -1));
+    CHECK(found);
+    CHECK(pressed == 1);
+    CHECK(log.Has(log::Level::Error, "ModuleAnimateGeneric.Toggle threw: Object reference not set"));
 }
 
 TEST_CASE("WP-27 ModuleAnimationGroup: deploy / retract states, the IAnimatedModule fan-out to converters, drag cubes, events") {

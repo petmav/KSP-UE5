@@ -40,6 +40,7 @@
 #include "ksp/unity/animation.hpp"
 #include "ksp/unity/quaternion.hpp"
 #include "ksp/unity/vector.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 #include "ksp/wheels/vehicle_physics.hpp"
 #include "ksp/wheels/wheel_native.hpp"
 
@@ -226,7 +227,7 @@ public:
     // landing detection (private)
     const VehiclePhysics::Collider* gCollider = nullptr;
     const VehiclePhysics::Collider* gColliderPrev = nullptr;
-    Vessel* vSrfContact = nullptr;
+    VesselLink vSrfContact;  // the ship the wheel stands on: docking may take that vessel over while the wheel stays where it is
     std::string vLandedAt;
     std::string crashObjectName;  // vessel.crashObjectName (the CrashObjectName component, recorded as set / null)
 

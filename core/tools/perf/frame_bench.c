@@ -28,6 +28,7 @@
 #endif
 
 #include "kspcore/kspcore_c.h"
+#include "kspcore/kspcore_career.h"
 #if __has_include("kspcore/kspcore_view.h")
 #include "kspcore/kspcore_view.h"
 #endif
@@ -154,6 +155,13 @@ int main(int argc, char** argv) {
         kspcore_frame(sim, 0.02) != 1 || kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT) != 1) {
         printf("launch failed: %s\n", kspcore_last_error());
         return 1;
+    }
+    {   /* digests are compared between builds: without the flight autosave (WP-FIX-20: on by default), whose save lets landed debris vanish */
+        kspcore_command c;
+        memset(&c, 0, sizeof c);
+        c.struct_size = sizeof c;
+        c.kind = KSPCORE_CMD_FLIGHT_AUTOSAVE;
+        kspcore_commands_submit(sim, &c, 1);
     }
     out = (double*)calloc((size_t)frames * COLUMNS, sizeof(double));
     if (out == NULL) return 1;

@@ -1068,10 +1068,10 @@ void ModuleStructuralNode::DecoupleAction(const std::string&, bool) { CheckDispl
 // ModuleStructuralNodeToggle.cs:21
 void ModuleStructuralNodeToggle::Start() {
     if (!Get<std::string>("MeshMenuName").empty()) {
-        if (BaseField* f = Fields()["showMesh"]) f->guiName = Get<std::string>("MeshMenuName");
+        if (BaseField* f = Fields()["showMesh"]) f->guiName = Localizer::Format(Get<std::string>("MeshMenuName"));
     }
     if (!Get<std::string>("NodeMenuName").empty()) {
-        if (BaseField* f = Fields()["showNodes"]) f->guiName = Get<std::string>("NodeMenuName");
+        if (BaseField* f = Fields()["showNodes"]) f->guiName = Localizer::Format(Get<std::string>("NodeMenuName"));
     }
     for (const char* name : {"showMesh", "showNodes"})  // :31, :32
         if (BaseField* f = Fields()[name]; f != nullptr && f->uiControlEditor)

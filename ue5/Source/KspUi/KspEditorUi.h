@@ -88,6 +88,8 @@ public:
 	bool Press(FName Name);
 	/** The text of a tagged block, empty when there is none. */
 	FString TextOf(FName Id) const;
+	/** Button labels and part captions narrower on screen than their text wants; needs a painted screen (for tests). */
+	TArray<FString> CutOffLabels() const;
 	/** The part names the list shows now, in order. */
 	const TArray<FString>& ShownParts() const { return ShownNames; }
 
