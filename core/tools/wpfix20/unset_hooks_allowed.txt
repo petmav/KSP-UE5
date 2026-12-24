@@ -231,7 +231,7 @@ AutopilotEnvironment::{eulerAngles} | core | DefaultEulerAngles
 VesselSwitching::Environment::{resumeVesselCtrlState, loadedSceneIsFlight} | core | FlightInputHandler; the scene is flight
 VehicleBase::{onPreDynamicsStep, onBeforeUpdateBlocks, onBeforeIntegrationStep, onPreVisualUpdate, onImpact, onRawCollision} | test | observers of the wheel library
 KSPWheelController::{getKey} | test | keyboard control of the wheel library's demo
-WheelModuleEnvironment::{trace, asStatusLight, findLightModule, suspensionColliderEnable} | gap | S: the status light of a wheel or leg; its suspension collider after a reset
+WheelModuleEnvironment::{trace, suspensionColliderEnable} | gap | S: the suspension collider of a wheel or leg after a reset
 FlightGlobals::Environment::{ignoreGeeForces} | gap | S: the flight log keeps no highest g-force (FlightLogger.cs:193), so there is nothing to pause at a vessel switch
 ModuleOrbitalSurveyor::{transmit, addScience} | test | a test's own transmitter and research; the module sends through ScienceUtil.GetBestTransmitter
 VesselEnvironment::{calculateCraftSize} | shell | only the effects camera reads Vessel.vesselSize (FXCamera)
