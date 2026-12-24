@@ -940,6 +940,7 @@ GameHost::Impl::Flight::~Flight() {
     fih.OnDestroy();
     FlightInputHandler::fetch = nullptr;
     FlightInputHandler::state = FlightCtrlState();
+    FlightUIModeControllerSeam::present = false;  // FlightUIModeController.cs:258 OnDestroy
     HighLogic::LoadedSceneIsFlight = false;
     bubble.reset();
     world.reset();
@@ -1032,7 +1033,7 @@ void GameHost::Impl::Flight::Compose() {
     models = std::make_unique<PartModelHost>(
         [](const Part& p) { return p.partInfo != nullptr ? GameProcess::Prototype(GameProcess::ModelId(p.partInfo->name)) : nullptr; }, bubble.get());
     models->Install();
-    transforms = std::make_unique<PartTransforms>(cfg.dataDir + "/engine_thrust_transforms.json", *models);
+    transforms = std::make_unique<PartTransforms>(cfg.dataDir, *models);
     transforms->Install(bubble->ModuleForces());
     InstallFlightHooks([this](const std::string& text, float seconds, int style, int slot) { im.ScreenLine(text, seconds, style, slot); });  // WP-FIX-20
     // Part.FindModelTransform for the docking and grapple nodes (ModuleDockingNode.cs:311, ModuleGrappleNode.cs): the world pose of a transform of the
@@ -1072,6 +1073,10 @@ void GameHost::Impl::Flight::Compose() {
         const double d[1] = {static_cast<double>(duration)};
         im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
     };
+    // FlightUIModeController.cs:157 Awake, :194 Start: the scene starts in the staging mode. Without it every binding counts in every mode, and with RCS on
+    // W A S D and the throttle keys translate the ship too (InputBinding.cs:31). No other mode can be chosen yet (docking mode: OPEN-WORK).
+    FlightUIModeControllerSeam::present = true;
+    FlightUIModeControllerSeam::mode = FlightUIMode::STAGING;
     fih.Awake();
     fih.Start();
     bubble->SetFlightInputHandler(&fih);
