@@ -579,6 +579,9 @@ contract into FMA.
 | `include/kspcore/kspcore_editor.h` | C ABI v2 editor domain (WP-41a): the VAB / SPH scene, part list, craft files, crew, engineer's report, launch; commands from 128. Guide for a shell: STATUS.md "WP-41a" |
 | `include/ksp/ui/hud_host.hpp` | the state behind `kspcore_view.h`: `HostSnapshot` (called once by the game host per snapshot) and `HostCommand` |
 | `include/kspcore/kspcore_tracking.h` | C ABI v2 tracking domain (WP-44c): the list, vessel and body panels, refusals, texts and commands 150-163 of our own tracking station (`src/capi/kspcore_tracking.cpp`, `src/host/tracking_station_host.cpp`) |
+| `include/ksp/orbit/transfer_math.hpp`, `transfer_search.hpp` | WP-07b: `TransferMath.cs` (Lambert, ejection, windows, intercept) and the maneuver tool's worker as resumable tasks, a bounded number of work units per frame |
+| `include/ksp/ui/maneuver_tool.hpp` | WP-07b: `ManeuverTool.cs` / `TransferTypeSimple.cs` without widgets: targets, refusals, result, Create and its questions, the maneuver node |
+| `include/kspcore/kspcore_transfer.h` | WP-07b: C ABI v2 transfer domain, commands 340-347 and `kspcore_transfer_get` |
 | `include/kspcore/kspcore_commnet.h`, `include/ksp/host/commnet_host.hpp` (WP-39c) | the communication network of the hosted game (`src/host/commnet_host.cpp`, `src/capi/kspcore_commnet.cpp`): ground station data, difficulty settings, the signal display's state, the map's lines. Guide for a shell: STATUS.md "WP-39c" |
 | `include/ksp/ui/tracking_station.hpp` | its view-model: rows, sort / filter / search, panels, what may be done with a vessel, the text table |
 | `include/ksp/ui/flight_panels.hpp` | WP-UE-02: the SAS mode buttons (`VesselAutopilotUI`) and the map view's conic patches and maneuver nodes (`PatchedConicRenderer` / `PatchRendering`, sample points from `ksp/orbit/trajectory.hpp`) |

@@ -143,15 +143,28 @@ def load_bodies(path):
 
 
 # ---- TransferMath -------------------------------------------------------------------------------------------------------------
+def has_parent(body, other):                 # CelestialBody.cs:1024 (any ancestor)
+    while body.parent is not None:
+        if body.parent is other:
+            return True
+        body = body.parent
+    return False
+
+
 def same_soi(source, target):                # TransferMath.cs:399
-    if target.parent is not source and source.parent is not target and source.parent is not None and target.parent is not None:
-        return source.parent is target.parent
+    if not has_parent(target, source) and not has_parent(source, target) and source.parent is not None and target.parent is not None:
+        # sic: the parent of the source is compared with the target itself, which here is never true
+        return source.parent is target
     return True
 
 
 def relative_inclination(a, b):
     c = max(-1.0, min(1.0, dot(unit(a.Z), unit(b.Z))))
     return math.acos(c) * 57.29578
+
+
+class OriginNoise(Exception):
+    pass
 
 
 def alignment_time(source, target, start_ut, offset_deg, world):   # TransferMath.cs:16
@@ -174,8 +187,13 @@ def alignment_time(source, target, start_ut, offset_deg, world):   # TransferMat
         ref = so.body
         w = world[ref.name]
         p = so.pos_at(start_ut)
-        # worldPos = referenceBody.position + relativePosition.xzy; BodyFrame.WorldToLocal of it (CelestialBody.cs:783)
-        wp = add(tuple(w["position"]), (p[0], p[2], p[1]))
+        # worldPos = referenceBody.position + Zup.WorldToLocal(relative position).xzy (Orbit.cs:1102), then
+        # BodyFrame.WorldToLocal of that world vector, without swizzling it back (CelestialBody.cs:783: sic)
+        zup = world["zup"]
+        q = (dot(p, zup["x"]), dot(p, zup["y"]), dot(p, zup["z"]))
+        wp = add(tuple(w["position"]), (q[0], q[2], q[1]))
+        if norm(wp) < 1e-9 * norm(q):
+            raise OriginNoise()           # the source body is at the world's origin: the longitude is that of rounding residue
         r = (dot(wp, w["x"]), dot(wp, w["y"]), dot(wp, w["z"]))
         # a zero frame makes C#'s division NaN and the longitude is then set to 0 (CelestialBody.cs:793)
         lon = math.atan2(r[1] / norm(r), r[0] / norm(r)) * (180.0 / PI) if norm(r) > 0.0 else 0.0
@@ -239,6 +257,26 @@ def root(f, a, b, tol):                      # TransferMath.cs:902
     return b
 
 
+def div(a, b):                               # IEEE double division, as the C# has it
+    if b != 0.0:
+        return a / b
+    if a == 0.0 or math.isnan(a):
+        return math.nan
+    return math.copysign(math.inf, a) * math.copysign(1.0, b)
+
+
+def sq(v):                                   # Math.Sqrt / Acos / Asin outside the domain: NaN
+    return math.sqrt(v) if v >= 0.0 else math.nan
+
+
+def acos(v):
+    return math.acos(v) if -1.0 <= v <= 1.0 else math.nan
+
+
+def asin(v):
+    return math.asin(v) if -1.0 <= v <= 1.0 else math.nan
+
+
 def superior_lambert(mu, r1, r2, tof):       # TransferMath.cs:1778
     m1, m2 = norm(r1), norm(r2)
     chord = abs(norm(sub(r2, r1)))
@@ -256,15 +294,15 @@ def superior_lambert(mu, r1, r2, tof):       # TransferMath.cs:1778
 
     def hyper(x):
         y = fy(x)
-        a = math.sqrt(x * x - 1.0)
-        b = math.sqrt(y * y - 1.0)
-        return (PI / 2.0 - math.atan(y / b) - (PI / 2.0 - math.atan(x / a)) + x * a - y * b) / (a * a * a) - T
+        a = math.sqrt(x * x - 1.0) if x * x - 1.0 >= 0.0 else math.nan
+        b = math.sqrt(y * y - 1.0) if y * y - 1.0 >= 0.0 else math.nan
+        return div(PI / 2.0 - math.atan(div(y, b)) - (PI / 2.0 - math.atan(div(x, a))) + x * a - y * b, a * a * a) - T
 
     def elliptic(x):
         y = fy(x)
-        a = math.sqrt(1.0 - x * x)
-        b = math.sqrt(1.0 - y * y)
-        return (PI / 2.0 - math.atan(x / a) - math.atan(b / y) - x * a + y * b) / (a * a * a) - T
+        a = math.sqrt(1.0 - x * x) if 1.0 - x * x >= 0.0 else math.nan
+        b = math.sqrt(1.0 - y * y) if 1.0 - y * y >= 0.0 else math.nan
+        return div(PI / 2.0 - math.atan(div(x, a)) - math.atan(div(b, y)) - x * a + y * b, a * a * a) - T
 
     try:
         if abs(T - parabolic) < 1e-06:
@@ -349,15 +387,18 @@ def ejection_angle_calc(vsoi, theta, prograde):        # TransferMath.cs:720
     a = 1.0 + k * k
     b = 2.0 * k * c / y
     d = c * c / (y * y) - 1.0
-    root_ = math.sqrt(b * b - 4.0 * a * d)
+    root_ = sq(b * b - 4.0 * a * d)
     q = -0.5 * (b + root_) if not b < 0.0 else -0.5 * (b - root_)
     px = q / a
     py = k * px + c / y
-    if sign(cross((px, py, 0.0), (x, y, z))[2]) != sign(PI - theta):
+    side = cross((px, py, 0.0), (x, y, z))[2]
+    if math.isnan(side) or math.isnan(theta):
+        return 0.0                            # Math.Sign(NaN) throws; KSP logs it and returns 0
+    if sign(side) != sign(PI - theta):
         px = d / q
         py = k * px + c / y
     prograde = (prograde[0], prograde[1], 0.0)
-    angle = math.acos(dot((px, py, 0.0), prograde))
+    angle = acos(dot((px, py, 0.0), prograde))
     return PI * 2.0 - angle if cross((px, py, 0.0), prograde)[2] < 0.0 else angle
 
 
@@ -373,8 +414,8 @@ def finalize_lambert(park, source, target, ut, flight):   # TransferMath.cs:180,
     prograde = vp * math.cos(d["ejectionInclination"]) - v0
     r = mu / (v0 * v0)
     e = r * vp * vp / mu - 1.0
-    theta = math.acos((r / (1.0 - e) * (1.0 - e * e) - soi) / (e * soi))
-    theta += math.asin(vp * r / (ev * soi))
+    theta = acos((r / (1.0 - e) * (1.0 - e * e) - soi) / (e * soi))
+    theta += asin(vp * r / (ev * soi))
     angle = ejection_angle_calc(d["ejectionVelocity"], theta, unit(d["sourceVelocity"]))
     retro = target.orbit.a < source.orbit.a
     if retro:
@@ -476,12 +517,23 @@ class Check:
 def run(bodies, dump):
     check = Check()
     world = {w["name"]: w for w in dump["world"]}
+    world["zup"] = dump["zup"]
+    excluded = []
 
     for w in dump["windows"]:
         s, t = bodies[w["source"]], bodies[w["target"]]
         what = f"{s.name}->{t.name} ut={w['ut']}"
-        check.value("windows", what + " start", w["start"], alignment_time(s, t, w["ut"], 10.0, world)[0], floor=1e-5)
-        check.value("windows", what + " end", w["end"], alignment_time(s, t, w["ut"], -10.0, world)[0], floor=1e-5)
+        try:
+            start = alignment_time(s, t, w["ut"], 10.0, world)[0]
+            end = alignment_time(s, t, w["ut"], -10.0, world)[0]
+        except OriginNoise:
+            excluded.append(what)
+            continue
+        check.value("windows", what + " start", w["start"], start, floor=1e-5)
+        check.value("windows", what + " end", w["end"], end, floor=1e-5)
+    print(f"  windows excluded (source body at the world origin at that date): {len(excluded)}: {sorted(set(excluded))}")
+    check.true("windows", "only the home world's moons at the current date are excluded",
+               all(x.startswith("Kerbin->M") and x.endswith("ut=0.0") or x.startswith("Kerbin->M") and x.endswith("ut=0") for x in excluded))
     # the offered pairs (TransferTypeSimple.cs:1116): every one must have been in the dump
     pairs = {(w["source"], w["target"]) for w in dump["windows"]}
     offered = set()
