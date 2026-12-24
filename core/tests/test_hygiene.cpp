@@ -13,6 +13,7 @@
 #include "game_root.hpp"
 #include "ksp/config/config_node.hpp"
 #include "ksp/localization/localizer.hpp"
+#include "ksp/career/career_environment.hpp"
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/contracts/templates.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -165,6 +166,18 @@ void Restore(const std::string& test) {
         if (Trace()) std::fprintf(stderr, "[hygiene] event %s: %zu listener(s) left by: %s\n", e.EventName().c_str(), e.ListenerCount() - keep, test.c_str());
         e.TruncateListenersForTests(keep);
     });
+    // WP-FIX-18: CareerEnvironment's own coroutine queue (HighLogic::Scheduler() falls back to it). A routine a case leaves waiting holds the
+    // case's objects: UpgradeableFacility.SetLevel starts waitForLevelSpawn (UpgradeableFacility.cs:85-103), WP-54d's PRELAUNCH case never
+    // advances a frame, and the next case that did resumed it on a facility that was gone (a SIGSEGV in WP-12d's KSC case, not in every run,
+    // under --order-by=rand -rs=27). A scheduler a case set belongs to that case: not read here, it may be gone
+    CareerEnvironment& career = CareerEnvironment::Current();
+    if (career.scheduler != nullptr || career.Scheduler().Pending() != 0) {
+        ++g_leaks;
+        if (Trace())
+            std::fprintf(stderr, "[hygiene] CareerEnvironment: %s left by: %s\n",
+                         career.scheduler != nullptr ? "a scheduler" : (std::to_string(career.Scheduler().Pending()) + " waiting coroutine(s)").c_str(), test.c_str());
+        CareerEnvironment::Reset();
+    }
     // CompatibilityUtilities.majorVersion / minorVersion / revisionVersion (CompatibilityUtilities.cs:9-13) start at int.MaxValue
     // ("not an old save"); OldCareerSave overwrites them with the version of the save it was asked about
     if (LC::CompatibilityUtilities::majorVersion != 2147483647 || LC::CompatibilityUtilities::minorVersion != 2147483647 ||
