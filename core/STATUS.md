@@ -12491,3 +12491,45 @@ report. Not run: Unreal; the cost of the moved colliders per frame was not measu
   first frame ("Docked (dockee)", through the shield), in KSP the closed one is disabled by then. Not changed: the later unpacking would move every launch and both state hashes.
   A port that comes from outside is stopped by the shield, and that is tested.
 - The mass and the price of a flag part's size, and its promotion to a part with a body of its own, are not ported.
+
+## WP-07b: the numbers behind the maneuver tool (branch `wp07b`, from main c35ee408)
+
+**Ported** (spec `TransferMath.cs`, `TransferTypeSimple.cs`, `TransferTypeBase.cs`, `TransferDataSimple.cs`, `ManeuverTool.cs`, the deciding parts of `KSP/UI/ManeuverToolUIFrame.cs`):
+`ksp/orbit/transfer_math` (the maths), `ksp/orbit/transfer_search` (the worker: porkchop 292 x 292, ejection-angle scan, intercept search, correction burn), `ksp/ui/maneuver_tool` (targets, refusals and their texts, top panel, Create and its two questions, the node), `host/transfer_host` + `kspcore_transfer.h` (commands 340-347, `kspcore_transfer_get`).
+
+**Dead in KSP, not ported:** `TransferMath.Bisect` (:865); `CalculateStartEndXferTimes` with string names (:677); the overload without a start time (:656, only `AlarmTypeTransferWindow`); `transferCircularize` is never set by the window, so its second ellipse and arrival delta-v never appear and `circularizedV` is always 0; `LambertSolver`'s multi-revolution branch (always called with 0); `ejectionHeading` (written, never read).
+**Left out:** the alarm the window can make (`AlarmTypeManeuver`; the alarm clock is on hold), planet thumbnails (`ManeuverToolCBContainer`) and drawing.
+
+**Deviations from KSP:**
+- The search runs on the game thread in slices of `kUnitsPerTick` work units per frame, not on a worker thread; the order of the calculation is the C#'s.
+- The 10 s limit (`MANEUVER_TOOL_CALC_TIMEOUT`) is counted in work units (4 million to a second), so it does not depend on the frame rate.
+- Another target chosen during a search stops it and starts over (KSP's worker reads the new target in mid-scan).
+- The window computes only while open. `KSPCORE_CMD_TRANSFER_WARP` (warp to the departure) is ours: KSP's window has no such button.
+
+**What KSP itself cannot do (kept):** no transfer from a hyperbolic orbit, from an orbit with e > 0.2, from a landed or flying vessel, or from an orbit inclined more than 5 degrees to the target (unless it is within 5 degrees of 180); no moon of another planet and no planet from a moon (from Mun only Kerbin and Minmus); from a solar orbit every planet is listed twice (the Sun is its own parent, `TransferTypeSimple.cs:1116`); the "time from now" display prints the absolute departure time (:816-848); "leave the following maneuvers" forgets a confirmed deletion of earlier ones (`ManeuverTool.cs:455`); the launch windows of a planet-to-moon row use the source body's solar orbit (`AlignmentTime`).
+
+**Gate:** the independent reference `tools/wp07b/transfer_reference.py` (ctest `transfer.reference`, fed by the dump the `transfer` test writes); not a golden_runner dataset, because no .NET golden of these routines exists. Stock bodies from `harness/golden/serialized/celestial_bodies.serialized.json`, several dates.
+
+| table | values | max abs | max rel | excluded |
+|---|---|---|---|---|
+| Lambert solutions | 9216 | 1.87e-08 | 2.8e-12 | none |
+| ejection / finalize | 3840 | 5.89e-09 | 5.74e-11 | none |
+| launch windows | 654 | 1.22e-06 | 2.73e-10 | Kerbin->Mun and ->Minmus at ut 0: the home world sits on the world origin then, so the longitude is rounding residue |
+| search results | 29 | 1.82e-12 | 2.12e-15 | the porkchop grid is redone for Kerbin->Duna and ->Eve; Laythe->Tylo checks the steps of the intercept stage |
+| moon returns, flown by the reference | 6 | 4.1e-08 | 2.12e-08 | none |
+| misses explained | 3 | 0 | 0 | none |
+
+The reference compares doubles at double tolerance, not ULP: it is a second implementation in another language, not KSP's binary.
+
+**Planned in core and flown as an ideal impulse** (ctest `transfer`): encounters for Kerbin->Mun (periapsis 386627 m from the centre), ->Duna (6595404 m), ->Eve (68355961 m), ->Moho (2542512 m), ->Jool (2.42e9 m, a graze after a Mun flyby on the way out) and Mun->Kerbin (592936 m).
+
+**Where KSP's own method misses (kept, from reading the C#; not tried in the game):**
+- Mun->Kerbin aims a periapsis *radius* of 773500 m (`transferPe` is an altitude used as a radius, `TransferMath.cs:437,:609`) and the burn reaches 592936 m, inside Kerbin's 600000 m surface. The reference flies the same burn with two conics of its own and gets the same radius.
+- Kerbin->Minmus, ->Dres, ->Eeloo from an equatorial parking orbit: no encounter. At the Hohmann arrival the target is 3.14e6 / 1.19e8 / 1.07e9 m from the parking plane, its sphere of influence 2.25e6 / 3.28e7 / 1.19e8 m.
+- The correction burn (`TransferMath.cs:214`) does not come to pass for Dres and Eeloo: `InterceptBody` (:760) walks ten patches, a shorter flight plan ends on an empty one, its closest-approach time is the burn time, and the correction has no flight time. The window then shows a transfer time of 0. No case tried made a second node.
+
+**Cost** (ctest run on this PC, other builds running): Kerbin->Duna 214 frames, 700 ms in all, mean 3.27 ms a frame, worst 10.6 ms, 2137948 work units; KSP's limit is 10 s of wall time on its worker thread.
+
+**Findings in other packages (not changed):** `CelestialBody::transformRight` / `transformUp` are never set in core (the tool derives them from `rotation`; `flight_globals_vessels` / `vessel_motion` read the zero vector); `CelestialBody::minOrbitalDistance` in `kerbol_system_data.cpp` is a placeholder 100000 (the tool computes it with `CelestialUtilities`).
+
+**What the Unreal window has to call:** `KSPCORE_CMD_TRANSFER_OPEN(1)` when it opens and `(0)` when it closes; each frame `kspcore_transfer_get` after `kspcore_frame`; show `error_text` if `error_state`, else the `targets` table with its three headers, the `positions` dropdown, `state_text` while `running`, the five labelled result texts, `low/high_circularization_text`, `help_text`; buttons send `TARGET(body_id)`, `POSITION(i)`, `CANCEL`, `CREATE`; when `question != 0` show the `question_*` dialog and send `ANSWER(0|1|2)`. The button exists only if `available`.
