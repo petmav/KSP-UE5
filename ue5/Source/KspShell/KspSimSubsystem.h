@@ -13,6 +13,7 @@
 class AKspCamera;
 class FKspHudAssets;
 class FKspInputDevice;
+class FKspEvaHost;
 class FKspPartWindowHost;
 class SKspHud;
 class UKspEffectsView;
@@ -133,6 +134,8 @@ public:
 	TSharedPtr<SKspMapView> GetMapView() const { return Map; }
 	/** The part action window (WP-UE-14b); null without a sim. */
 	FKspPartWindowHost* GetPartWindow() const { return PartWindow.Get(); }
+	/** Hatches, crew list and prompts of kerbals outside (WP-UE-32). */
+	FKspEvaHost* GetEvaHost() const { return EvaHost.Get(); }
 	/** Seconds spent updating the map view over the frames that showed it, and those frames. */
 	double GetMapSeconds() const { return MapSeconds; }
 	int64 GetMapFrames() const { return MapFrames; }
@@ -234,6 +237,7 @@ private:
 	/** The HUD is in the game viewport, with the cursor shown for its buttons. */
 	bool bHudInViewport = false;
 	TSharedPtr<FKspPartWindowHost> PartWindow;
+	TSharedPtr<FKspEvaHost> EvaHost;
 	TSharedPtr<SKspMapView> Map;
 	bool bMapInViewport = false;
 	double MapSeconds = 0.0;

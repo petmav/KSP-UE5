@@ -14,6 +14,7 @@
 #include "KspHudAssets.h"
 #include "KspInputDevice.h"
 #include "KspEffectsView.h"
+#include "KspEvaHost.h"
 #include "KspEvaView.h"
 #include "KspFx.h"
 #include "KspMapValues.h"
@@ -197,6 +198,7 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	ColliderCache.Reset();
 	bHold = false;
 	PartWindow = MakeShared<FKspPartWindowHost>();
+	EvaHost = MakeShared<FKspEvaHost>();
 
 	// the input device sees keys and mouse before any widget, while this process has a window
 	InputDevice = MakeShared<FKspInputDevice>();
@@ -234,6 +236,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	if (PartWindow)
 	{
 		PartWindow->Close();
+	}
+	if (EvaHost)
+	{
+		EvaHost->Close();
 	}
 	Anchor.Reset();
 	ColliderCache.Reset();
@@ -306,6 +312,7 @@ void UKspSimSubsystem::StopSim()
 	}
 	InputDevice.Reset();
 	PartWindow.Reset();
+	EvaHost.Reset();
 	RemoveMap();
 	Map.Reset();
 	RemoveHud();
@@ -392,7 +399,7 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 	// the pointer is over shell UI: core locks the ship controls while it is (the HUD, and the map's maneuver gizmo and menu). A scripted session
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
 	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()) ||
-		(PartWindow && PartWindow->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
+		(PartWindow && PartWindow->IsPointerOver()) || (EvaHost && EvaHost->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
 	if (ScriptedKeys.IsEmpty() && !SceneView)
 	{
 		// a flight has no scene view, but the director's full-screen pause menu and the career shell's science dialog lie over it
@@ -451,6 +458,7 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 		{
 			CycleMapFocus(Input);
 			PartWindow->HandleInput(Input, *Sim);
+			EvaHost->HandleInput(Input, *Sim);
 		}
 	}
 	if (!Sim->Frame(DtReal))
@@ -888,6 +896,7 @@ void UKspSimSubsystem::UpdateHud()
 {
 	if (CVarKspHud.GetValueOnGameThread() == 0)
 	{
+		EvaHost->Update(GetWorld(), *Sim, nullptr, {}, FrameDt);
 		RemoveHud();
 		return;
 	}
@@ -919,6 +928,8 @@ void UKspSimSubsystem::UpdateHud()
 	}
 	FKspHudData Data;
 	Sim->ReadHud(Data);
+	EvaHost->Update(GetWorld(), *Sim, &Hud->GetAssets(), Data.Messages, FrameDt);
+	Data.Messages.Append(EvaHost->GetMessages());   // the kerbal's key prompts, which core keeps apart
 	Hud->Update(Data);
 }
 
@@ -989,7 +1000,9 @@ void UKspSimSubsystem::UpdatePartActors()
 	{
 		if (FKspPartInstance* Instance = PartInstances.Find(Part.Id))
 		{
-			KspPartModel::SetColours(*Instance, Part.TemperatureColor, Part.RimColor, Part.RimFalloff);
+			// a hatch under the pointer: its part as Part.OnMouseEnter highlights it (Part.cs:7109; Highlighter.colorPartHighlightDefault)
+			const bool bHatch = EvaHost && EvaHost->GetHoveredPart() == Part.Id;
+			KspPartModel::SetColours(*Instance, Part.TemperatureColor, bHatch ? FKspEvaHost::HighlightColour() : Part.RimColor, bHatch ? 2.0f : Part.RimFalloff);
 		}
 	}
 }
