@@ -20,6 +20,9 @@
 #include "kspcore/kspcore_tracking.h"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
+#include "ksp/career/funding.hpp"
+#include "ksp/contracts/contract_system.hpp"
+#include "ksp/contracts/parameters.hpp"
 #include "ksp/modules/space_object_prefabs.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/unity/random.hpp"
@@ -279,4 +282,88 @@ TEST_CASE("WP-38e fifty years in the tracking station: the number of objects sta
     CHECK(most <= 20);
     CHECK(mostHeld <= most + 2);
     CHECK(spawned > 100);
+}
+
+namespace {
+
+// a contract without requirements of its own, so that the test decides what completes it
+class RecoveryProbe : public Contracts::Contract {
+public:
+    std::string TypeName() const override { return "RecoveryProbe"; }
+    bool MeetRequirements() override { return true; }
+    bool Generate() override { return true; }
+    std::string GetTitle() override { return "Recovery probe"; }
+    std::string GetSynopsys() override { return "probe"; }
+    std::vector<CelestialBody*> WeightBodies() override { return {}; }
+    bool HasWeightBodies() override { return false; }
+};
+
+}  // namespace
+
+TEST_CASE("WP-38e contracts go on in the tracking station: completion by recovery, offers and deadlines that run out, messages") {
+    RandomGuard guard;
+    Hosted h;
+    if (!h.available) return;
+    REQUIRE(kspcore_game_new(h.sim, KSPCORE_MODE_CAREER, "wp38e-career") == 1);
+    h.Frames(3);
+    const std::string craft = std::string(KSPCORE_HARNESS_DIR) + "/inputs/Ships/VAB/Kerbal 1.craft";
+    REQUIRE(kspcore_game_launch_craft(h.sim, craft.c_str(), "LaunchPad") == 1);
+    h.Frames(60);
+    REQUIRE(kspcore_scene_loaded(h.sim, KSPCORE_SCENE_FLIGHT) == 1);
+    Vessel* pad = FlightGlobals::ActiveVessel;
+    REQUIRE(pad != nullptr);
+    REQUIRE_FALSE(pad->GetVesselCrew().empty());
+    const uint32_t id = pad->persistentId;
+    const std::string pilot = pad->GetVesselCrew().front()->name().value_or("");
+    REQUIRE(kspcore_game_save(h.sim, "wp38e-career", "persistent") == 1);
+    h.Scene(KSPCORE_SCENE_SPACECENTER);
+    h.Scene(KSPCORE_SCENE_TRACKSTATION);
+    Contracts::ContractSystem* cs = Contracts::ContractSystem::Instance;
+    REQUIRE(cs != nullptr);
+    REQUIRE(Funding::Instance != nullptr);
+
+    const auto add = [&](double funds, double offerSeconds, double deadlineSeconds) {
+        auto c = std::make_unique<RecoveryProbe>();
+        Contracts::Contract* raw = c.get();
+        raw->FundsCompletion = funds;
+        raw->FundsFailure = 100.0;
+        raw->TimeExpiry = offerSeconds;
+        raw->TimeDeadline = deadlineSeconds;
+        auto p = std::make_unique<Contracts::Parameters::RecoverKerbal>("Recover the pilot");
+        p->AddKerbal(deadlineSeconds > 1.0e6 ? pilot : std::string("Nobody Kerman"));
+        raw->AddParameter(std::move(p));
+        cs->contracts.push_back(std::move(c));
+        REQUIRE(raw->Offer());
+        return raw;
+    };
+    Contracts::Contract* won = add(4000.0, 1.0e9, 2.0e7);
+    Contracts::Contract* late = add(10.0, 1.0e9, 3000.0);
+    Contracts::Contract* offer = add(10.0, 5000.0, 2.0e7);
+    REQUIRE(won->Accept());
+    REQUIRE(late->Accept());
+    const double before = Funding::Instance->Funds();
+    const int messages = kspcore_space_message_count(h.sim);
+
+    h.Command(KSPCORE_CMD_TRACKING_RECOVER, static_cast<int>(id));
+    h.Frames(5);
+    CHECK(Find(id) == nullptr);
+    CHECK(won->ContractState() == Contracts::Contract::State::Completed);
+    CHECK(Funding::Instance->Funds() >= before + 4000.0);
+
+    // ContractSystem's update daemon: the offer expires, the accepted one misses its deadline
+    const double t0 = Planetarium::GetUniversalTime();
+    Warp(h, 600, [&] { return Planetarium::GetUniversalTime() > t0 + 20000.0; });
+    h.Frames(100);
+    CHECK(late->ContractState() == Contracts::Contract::State::DeadlineExpired);
+    CHECK(offer->ContractState() == Contracts::Contract::State::OfferExpired);
+
+    CHECK(kspcore_space_message_count(h.sim) > messages);
+    uint32_t serial = 0;
+    for (int i = 0; i < kspcore_space_message_count(h.sim); ++i) {
+        kspcore_space_message m{};
+        REQUIRE(kspcore_space_message_get(h.sim, i, &m) == 1);
+        CHECK(m.serial > serial);
+        serial = m.serial;
+        MESSAGE("message " << m.serial << ": " << m.title);
+    }
 }
