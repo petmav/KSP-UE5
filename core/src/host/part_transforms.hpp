@@ -2,9 +2,9 @@
 // ModuleRCS, ModuleResourceIntake and ModuleControlSurface. One source for the flight and the editor.
 //
 // The part's own model answers (stock, new parts and mods alike). Where there is no model file to read (the repository's GameData mirror has empty .mu files)
-// two tables of the stock parts stand in for engines, gimbals and RCS thrusters: core/data/engine_thrust_transforms.json (47 engines) and
-// rcs_thruster_transforms.json (7 parts), made from the models by tools/wp17/mu_transforms.py. Both ways give the same bits (tests/test_part_transforms.cpp for the
-// parts with a reduced model, tools/wpfix20/model_transforms.cpp for a whole install).
+// two tables of the stock parts stand in for engines, gimbals and RCS thrusters: core/data/engine_thrust_transforms.json (39 engines) and
+// rcs_thruster_transforms.json (6 parts), made from the models by tools/wp17/mu_transforms.py. Both ways give the same bits
+// (tools/wpfix20/model_transforms.cpp: a test over the repository's reduced models, by hand over a whole install).
 //
 // Exact against the C#: which transforms are found, their order, activeInHierarchy (RCS nozzles that a part variant hides). Approximate: a pose is composed in part space
 // and then placed on the part, where Unity composes the world pose in float32 down the whole chain (last bits). Engines and gimbals use the prefab's pose (a gimbal's own

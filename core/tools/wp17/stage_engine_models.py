@@ -9,7 +9,8 @@ mu_transforms.py reads it and writes the tables of core/data.
     python -I core/tools/wp17/stage_engine_models.py --game-root <install> --kind rcs     --out <staging dir>
 
 <install> is an UNMODDED KSP 1.12.5 (the folder with GameData in it); only GameData/Squad* is read. WP-17b staged 19 engines (those of the
-captured delta-v crafts), WP-FIX-21 all 48 and the 7 parts with RCS thrusters.
+captured delta-v crafts), WP-FIX-21 all 39 that KSP loads and the 6 parts with RCS thrusters. KSP does not enter a folder called zDeprecated (UrlDir.cs:627):
+the old versions in there are no parts of the game.
 """
 import argparse
 import hashlib
@@ -19,7 +20,7 @@ import re
 import shutil
 import sys
 
-# module name prefix, the key of its transform name, the field's default in the C# (ModuleEngines.cs:32, ModuleRCS.cs:32)
+# module name prefix, the key of its transform name, the field's default in the C# (ModuleEngines.cs:225, ModuleRCS.cs:17)
 KINDS = {
     "engines": ("ModuleEngines", "thrustVectorTransformName", "thrustTransform"),
     "rcs": ("ModuleRCS", "thrusterTransformName", "RCSthruster"),
@@ -55,6 +56,11 @@ def value(node, key, default=None):
     return next((v for k, v in node["values"] if k == key), default)
 
 
+def in_database(path):
+    """UrlDir.cs:627 (Create): the folders that the game database leaves out"""
+    return not {".svn", "PluginData", "zDeprecated"} & set(path.parts)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--game-root", required=True, type=pathlib.Path)
@@ -68,7 +74,7 @@ def main() -> int:
     prefix, key, default = KINDS[args.kind]
     args.out.mkdir(parents=True, exist_ok=True)
     manifest = {}
-    for cfg in sorted(c for d in gamedata.glob("Squad*") for c in d.rglob("*.cfg")):
+    for cfg in sorted(c for d in gamedata.glob("Squad*") for c in d.rglob("*.cfg") if in_database(c.relative_to(gamedata))):
         # utf-8-sig: most Squad cfgs start with a BOM
         for part in parse(cfg.read_text(encoding="utf-8-sig", errors="replace"))["nodes"]:
             if part["name"] != "PART":

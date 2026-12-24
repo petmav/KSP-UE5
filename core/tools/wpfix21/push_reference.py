@@ -54,10 +54,12 @@ def f32(x):
 
 def all_parts():
     """{name: PART node} of the stock parts that KSP loads, the first of a name (PartLoader.getPartInfoByName); a part whose model does not exist
-    is not loaded (PartLoader.cs:1777, :1893)"""
+    is not loaded (PartLoader.cs:1777, :1893), and neither is anything in a folder zDeprecated (UrlDir.cs:627)"""
     out = {}
     for d in sorted(MIRROR.glob("Squad*")):
         for f in sorted(d.rglob("*.cfg")):
+            if {"zDeprecated", "PluginData"} & set(f.relative_to(MIRROR).parts):
+                continue
             text = f.read_text(encoding="utf-8-sig", errors="replace")
             if "PART" not in text:
                 continue
@@ -167,6 +169,32 @@ def rcs_ship(name, part, parts, variant):
     return ship(name, parts, [CORE_PART, "RCSFuelTank", "fuelTank"], side=[(name, (0.7, 0.5, 0.3))], extra={name: lines})
 
 
+# the name of the transform and one more field that the captured database has, as text; the C# defaults (ModuleEngines.cs:225, :29; ModuleRCS.cs:17, :23)
+MODULES = {"ModuleEngines": ("thrustVectorTransformName", "thrustTransform", "throttleLocked", lambda m: str(flag(m, "throttleLocked"))),
+           "ModuleRCS": ("thrusterTransformName", "RCSthruster", "thrusterPower", lambda m: "%g" % number(m, "thrusterPower", 1.0))}
+
+
+def not_as_in_the_game(parts):
+    """The part database that was captured in the running game (harness/captures/out2) against the parts and cfg values that this script works with: which parts have an
+    engine or RCS, the transform's name, how it is throttled (engines) or its thrust (RCS). Returns what stands on one side only."""
+    d = json.loads((CORE.parent / "harness/captures/out2/part_database.json").read_text(encoding="utf-8"))
+    game, ours, of_module = [], [], {}
+    table = {t["name"]: (t["rows"], {c["name"]: i for i, c in enumerate(t["columns"])}) for t in d["tables"]}
+    r, c = table["module_fields"]
+    for x in r:
+        of_module.setdefault((x[c["part"]], x[c["module_index"]]), {})[x[c["field"]]] = x[c["value"]]
+    r, c = table["modules"]
+    for prefix, (key, default, other, of_cfg) in MODULES.items():
+        for x in r:
+            if x[c["class"]].startswith(prefix):
+                v = of_module[x[c["part"]], x[c["module_index"]]]
+                game.append((prefix, x[c["part"]], v[key], v[other]))
+        ours += [(prefix, n, val(m, key, default), of_cfg(m)) for n, p in parts.items() for m in modules(p, prefix)]
+    only = [x for x in game if x not in ours or game.count(x) != ours.count(x)] + [x for x in ours if x not in game]
+    print("%d modules that push in the game's own part database, %d here" % (len(game), len(ours)))
+    return sorted(set(only))
+
+
 def cases(folder):
     parts = all_parts()
     folder.mkdir(parents=True, exist_ok=True)
@@ -183,8 +211,11 @@ def cases(folder):
                 (folder / f).write_text(rcs_ship(name, p, parts, v), encoding="utf-8", newline="\n")
                 script.append("\t".join(["rcs", case, f, name, "0"]))
     (folder / "cases.txt").write_text("\n".join(script) + "\n", encoding="utf-8", newline="\n")
-    print("%d ships" % len(script))
-    return 0
+    print("%d ships: %d engines, %d RCS parts in all their variants" % (len(script), sum(s.startswith("engine") for s in script), sum(1 for p in parts.values() if modules(p, "ModuleRCS"))))
+    wrong = not_as_in_the_game(parts)
+    for w in wrong:
+        print("FAILED: not the same in the game and here:", w)
+    return 1 if wrong else 0
 
 
 # ------------------------------------------------------------------------------------------------------------------------- vectors
