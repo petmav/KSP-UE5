@@ -109,6 +109,15 @@ bool PrepareSave(std::string& saveFileName, const std::string& saveFolder, SaveM
     }
     return true;
 }
+
+// ConfigNode.Save (ConfigNode.cs:1137): File.Open throws an IOException when the file cannot be opened. Here it is logged and SaveGame returns "", as for a
+// save that was skipped: an exception would end the host's frame, where Unity only logs it
+bool Written(const ConfigNode& node, const std::string& saveFolder, const std::string& saveFileName) {
+    const std::string path = Root() + "saves/" + saveFolder + "/" + saveFileName + ".sfs";
+    if (node.Save(path)) return true;
+    log::Error("[GamePersistence]: could not write " + path);
+    return false;
+}
 }  // namespace
 
 // Path.GetInvalidFileNameChars (Windows)
@@ -156,7 +165,7 @@ std::string GamePersistence::SaveGame(Game& game, std::string saveFileName, cons
     if (!PrepareSave(saveFileName, saveFolder, saveMode)) return "";
     ConfigNode configNode;
     game.Save(configNode);
-    configNode.Save(Root() + "saves/" + saveFolder + "/" + saveFileName + ".sfs");
+    if (!Written(configNode, saveFolder, saveFileName)) return "";
     log::Info("Game State Saved to saves/" + saveFolder + "/" + saveFileName);
     return saveFileName;
 }
@@ -165,7 +174,7 @@ std::string GamePersistence::SaveGame(Game& game, std::string saveFileName, cons
 std::string GamePersistence::SaveGame(GameBackup& game, std::string saveFileName, const std::string& saveFolder,
                                       SaveMode saveMode) {
     if (!PrepareSave(saveFileName, saveFolder, saveMode)) return "";
-    game.Config->Save(Root() + "saves/" + saveFolder + "/" + saveFileName + ".sfs");
+    if (!Written(*game.Config, saveFolder, saveFileName)) return "";
     log::Info("Game State Saved as " + saveFileName);
     return saveFileName;
 }

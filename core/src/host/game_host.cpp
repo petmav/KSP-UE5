@@ -2853,7 +2853,8 @@ bool GameHost::SaveGame(const std::string& saveName, const std::string& file) {
         if (impl_->inventory) impl_->inventory->ReturnHeld();  // WP-33b: a part on the cursor is in no inventory
         const bool live = impl_->flight || impl_->spaceCenter->Active();
         const std::string r = GamePersistence::SaveGame(live ? g->Updated(GameScenes::LOADING) : *g, file, saveName, SaveMode::OVERWRITE);
-        return !r.empty();
+        if (r.empty()) throw std::runtime_error("the game was not saved as " + file + " (see the log)");
+        return true;
     } catch (const std::exception& e) {
         error_ = std::string("kspcore_game_save: ") + e.what();
         return false;
@@ -2884,8 +2885,9 @@ bool GameHost::HasQuickSave() {
 bool GameHost::QuickSave() {
     try {
         if (!impl_->flight || !impl_->flight->quickSave) throw std::runtime_error("quicksave needs a running flight scene");
-        QuickSaveLoad::QuickSave();  // QuickSaveLoad.cs:189
-        return HasQuickSave();
+        std::string refusal;
+        if (QuickSaveLoad::QuickSave(&refusal)) return true;  // QuickSaveLoad.cs:189
+        throw std::runtime_error(refusal);  // KSP's message; a file of an earlier quicksave is still there (WP-FIX-14)
     } catch (const std::exception& e) {
         error_ = std::string("kspcore_game_quicksave: ") + e.what();
         return false;
@@ -3467,7 +3469,10 @@ int GameHost::EditorLoadCraft(const std::string& path, bool merge) {
     return EditorCall(error_, "kspcore_editor_load_craft", 0, [&] { return RunningEditor(impl_->editor).LoadCraft(path, merge), 1; });
 }
 int GameHost::EditorSave(bool overwrite) {
-    return EditorCall(error_, "kspcore_editor_save", 0, [&] { return RunningEditor(impl_->editor).Save(overwrite); });
+    return EditorCall(error_, "kspcore_editor_save", 0, [&] {
+        if (impl_->inventory) impl_->inventory->ReturnHeld();  // WP-33c: a part on the cursor is in no inventory of the craft
+        return RunningEditor(impl_->editor).Save(overwrite);
+    });
 }
 const char* GameHost::EditorSavedPath() { return impl_->editor ? impl_->editor->SavedPath().c_str() : ""; }
 int GameHost::EditorSetCamera(const double position[3], const float rotation[4], float fov, float nearClip) {
@@ -3546,7 +3551,10 @@ bool GameHost::EditorReport(const kspcore_editor_concern** out, size_t& n) {
     return EditorCall(error_, "kspcore_editor_report", false, [&] { return n = RunningEditor(impl_->editor).Report(out), true; });
 }
 int GameHost::EditorLaunch(const std::string& site) {
-    return EditorCall(error_, "kspcore_editor_launch", 0, [&] { return RunningEditor(impl_->editor).Launch(site); });
+    return EditorCall(error_, "kspcore_editor_launch", 0, [&] {
+        if (impl_->inventory) impl_->inventory->ReturnHeld();  // WP-33c: the launch saves the craft
+        return RunningEditor(impl_->editor).Launch(site);
+    });
 }
 bool GameHost::EditorCheckGet(kspcore_editor_check& out) { return impl_->editor && impl_->editor->CheckGet(out); }
 kspcore_part_purchase GameHost::EditorPartPurchase(const std::string& partName) { return RunningEditor(impl_->editor).PartPurchase(partName); }
