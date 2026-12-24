@@ -59,6 +59,7 @@ public:
 private:
     using Key = std::pair<const void*, std::string>;  // a part type (its AvailablePart, or its prototype) and a transform name
     std::shared_ptr<const PartModelPrototype> Prototype(const Part& part) const;
+    static void Warn(const Part& part, const char* what, const std::string& text);
     void Unreadable(const Part& part, const char* what);
     void Without(const Part& part, const char* what, const std::string& name);
 
@@ -66,7 +67,6 @@ private:
     PartModelHost& models_;
     std::map<Key, std::vector<PartTransform>> thrust_;
     std::map<Key, std::vector<int>> nodes_;  // of a rig: the copies of one prototype have the same nodes
-    std::set<std::string> logged_;
     bool installed_ = false;
 };
 

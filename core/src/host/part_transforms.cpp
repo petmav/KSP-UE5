@@ -38,15 +38,20 @@ std::shared_ptr<const PartModelPrototype> PartTransforms::Prototype(const Part& 
     return p != nullptr && p->Valid() ? p : nullptr;
 }
 
+// one line for each part type and transform, once in a run of the game: flight and editor, however often the scene changes
+void PartTransforms::Warn(const Part& part, const char* what, const std::string& text) {
+    static std::set<std::string> logged;
+    const std::string& type = part.partInfo != nullptr ? part.partInfo->name : part.gameObjectName;
+    if (logged.insert(type + "/" + what).second) log::Warning("[PartTransforms]: the model of " + type + text);
+}
+
 void PartTransforms::Unreadable(const Part& part, const char* what) {
-    const std::string& name = part.partInfo != nullptr ? part.partInfo->name : part.gameObjectName;
-    if (logged_.insert(name).second) log::Warning("[PartTransforms]: the model of " + name + " cannot be read: its " + what + " has no transforms and does nothing");
+    Warn(part, what, std::string(" cannot be read: its ") + what + " has no transforms and does nothing");
 }
 
 void PartTransforms::Without(const Part& part, const char* what, const std::string& name) {
-    const std::string& type = part.partInfo != nullptr ? part.partInfo->name : part.gameObjectName;
     if (!Prototype(part)) return Unreadable(part, what);
-    if (logged_.insert(type + "/" + name).second) log::Warning("[PartTransforms]: the model of " + type + " has no transform '" + name + "': its " + what + " runs and pushes nothing");
+    Warn(part, what, " has no transform '" + name + "': its " + what + " runs and pushes nothing");
 }
 
 namespace {
