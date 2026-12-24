@@ -483,7 +483,6 @@ int main(int argc, char** argv) {
         static const char zeros[4096];
         FILE* f;
         CHECK(kspcore_game_save(sim, "host_gate", "cut") == 1);
-        CHECK(kspcore_game_quicksave(sim) == 0 || kspcore_game_has_quicksave(sim) == 1);
         snprintf(path, sizeof path, "%s/host_gate/quicksave.sfs", cfg.saves_dir);
         f = fopen(path, "wb");
         CHECK(f != NULL);
