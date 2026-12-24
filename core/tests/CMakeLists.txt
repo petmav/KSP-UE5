@@ -70,6 +70,7 @@ add_executable(kspcore_tests
     test_scenery_scenarios.cpp
     test_structure.cpp
     test_structure_events.cpp
+    test_swept_joints.cpp
     test_physics_bubble.cpp
     test_physics_bubble_ref.cpp
     test_flight_integrator.cpp
@@ -329,8 +330,9 @@ add_test(NAME capi.fx_reference COMMAND ${Python3_EXECUTABLE} -I
 set_tests_properties(capi.fx_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED fx_dump)
 # WP-UE-16c: the legacy fx_* objects, on the stock Kerbal X with the SYNTHETIC prefab data of tests/data/wpue16c (written by
 # ue5/Tools/test_extract_fx_particles.py); the reference is tools/wpue16c/legacy_fx.py
+# (its own game folder: the two flights run at the same time, and both write saves/fx/persistent.sfs under the parent of the saves folder)
 add_test(NAME capi.fx_legacy
-         COMMAND capi_fx ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_fx_work}/ksp/saves_legacy
+         COMMAND capi_fx ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_fx_work}/legacy/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_fx_work}/fx_legacy_dump.tsv ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue16c)
 set_tests_properties(capi.fx_legacy PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_SETUP fx_legacy_dump ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 add_test(NAME capi.fx_legacy_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpue16b/fx_reference.py
@@ -545,6 +547,41 @@ add_test(NAME capi.eva_real
 set_tests_properties(capi.eva_pod capi.eva_real PROPERTIES LABELS capi TIMEOUT 1800 SKIP_RETURN_CODE 77)
 add_test(NAME tools.eva_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/reference.py --check)
 add_test(NAME tools.eva_extract COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp32b/test_extract_eva_kerbals.py)
+# WP-FIX-16: the sim destroyed in every scene, the game shut down and started again in one process, twice; each start reaches the same states
+add_executable(capi_lifetime capi/capi_lifetime.c)
+target_include_directories(capi_lifetime PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_lifetime PRIVATE kspcore)
+# what the process-wide statics of the headers still hold once the sim is gone. Not on MSVC: its symbol names carry the access, so the
+# generated file, which opens the private members, would look at other variables there
+if(NOT MSVC)
+    set(_probe ${CMAKE_CURRENT_BINARY_DIR}/lifetime_probe.cpp)
+    file(GLOB_RECURSE _probe_headers CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/include/ksp/*.hpp)
+    add_custom_command(OUTPUT ${_probe} COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix16/static_probe.py ${PROJECT_SOURCE_DIR}/include ${_probe}
+                       DEPENDS ${PROJECT_SOURCE_DIR}/tools/wpfix16/static_probe.py ${_probe_headers} VERBATIM)
+    target_sources(capi_lifetime PRIVATE ${_probe})
+    target_include_directories(capi_lifetime PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
+    target_compile_definitions(capi_lifetime PRIVATE KSP_LIFETIME_PROBE)
+    set_source_files_properties(${_probe} PROPERTIES COMPILE_OPTIONS "-w")
+endif()
+add_test(NAME capi.lifetime
+         COMMAND capi_lifetime ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${CMAKE_CURRENT_BINARY_DIR}/capi_lifetime_work/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+set_tests_properties(capi.lifetime PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# the process ends with the sim alive, in flight with a kerbal outside and in the editor: exit() must not destroy what the statics still own
+foreach(_c 4 6)
+    add_test(NAME capi.lifetime_exit_${_c}
+             COMMAND capi_lifetime ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${CMAKE_CURRENT_BINARY_DIR}/capi_lifetime_exit_${_c}_work/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" 0 ${_c})
+    set_tests_properties(capi.lifetime_exit_${_c} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
+# WP-FIX-16: a launch and a load with a persistent.sfs that is empty, cut off or full of zeros
+add_executable(capi_damaged_save capi/capi_damaged_save.c)
+target_include_directories(capi_damaged_save PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_damaged_save PRIVATE kspcore)
+add_test(NAME capi.damaged_save
+         COMMAND capi_damaged_save ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${CMAKE_CURRENT_BINARY_DIR}/capi_damaged_save_work/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+set_tests_properties(capi.damaged_save PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-33b: inventories, ground parts and the construction panel in the hosted game; the answers against tools/wp33b/check_inventory.py
 add_executable(capi_inventory capi/capi_inventory.c)
 target_include_directories(capi_inventory PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -1139,6 +1176,22 @@ function(ksp_pad_reload name craft)
     set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endfunction()
 ksp_pad_reload(capi.pad_reload_two_stage "Two-Stage Lander")
+# WP-FIX-18: planes whose struts lie in loops with the joints they stand beside, at the launch site named (they broke apart there before)
+function(ksp_plane_reload name craft site)
+    set(_work ${CMAKE_CURRENT_BINARY_DIR}/${name}_work)
+    add_test(NAME ${name}
+             COMMAND capi_pad_reload ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_work}/ksp/saves
+                     "${KSP_HARNESS_DIR}/inputs/Ships/SPH/${craft}.craft" whole ${site})
+    set_tests_properties(${name} PROPERTIES LABELS capi TIMEOUT 600 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endfunction()
+ksp_plane_reload(capi.plane_reload_albatross_runway "Albatross 3" Runway)
+ksp_plane_reload(capi.plane_reload_a300_runway "Stearwing A300" Runway)
+ksp_plane_reload(capi.plane_reload_a300_pad "Stearwing A300" LaunchPad)
+# WP-FIX-18: a craft step by step after its spawn (not a test, only built by name): joint loads and breaks, wheels, ground contacts
+add_executable(wpfix18_spawn_probe EXCLUDE_FROM_ALL ${PROJECT_SOURCE_DIR}/tools/wpfix18/spawn_probe.cpp)
+target_include_directories(wpfix18_spawn_probe PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(wpfix18_spawn_probe PRIVATE kspcore)
+ksp_set_build_flags(wpfix18_spawn_probe)
 # WP-FIX-13: the Two-Stage Lander keeps sliding on a slope on Tylo at the speed its legs' tyre curve gives for that slope; the situation and
 # the verdict come from tools/wpfix13/tylo_creep_reference.py
 set(_tylo_work ${CMAKE_CURRENT_BINARY_DIR}/capi_tylo_creep_work)

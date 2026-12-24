@@ -11,6 +11,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
 
 #include "doctest/doctest.h"
 #include "ksp/events/game_events.hpp"
@@ -108,7 +111,8 @@ struct PadRampResult {
 // The vessel on the LaunchPad of the real PQS terrain (30 x 30 quads), engines off, no aero; gravity mu / r^2 at each binding's CoM
 // (+ Coriolis / centrifugal, KSP's 16-tick easing); after `settle` ticks gravity grows by `ramp` g per second. With a host the breaks are
 // acted on (Part.decouple, rebinds) and the run continues `after` ticks past the first break.
-PadRampResult RunPadRamp(World& w, Vessel& v, double ramp, int settle, int maxTicks, bool useHost, int threads = 1, int after = 0) {
+// solverIterations < 0: VesselPhysicsOptions' default; 0: the converged elastic model (WP-FIX-18), without a host only.
+PadRampResult RunPadRamp(World& w, Vessel& v, double ramp, int settle, int maxTicks, bool useHost, int threads = 1, int after = 0, int solverIterations = -1) {
     PadRampResult res;
     CelestialBody& kerbin = w.Kerbin();
     const Vector3d bodyPos = kerbin.position;
@@ -139,7 +143,9 @@ PadRampResult RunPadRamp(World& w, Vessel& v, double ramp, int settle, int maxTi
         host.Install();
         host.Create(v, pose);
     } else {
-        own = std::make_unique<VesselPhysics>(world, v, pose);
+        VesselPhysicsOptions opt;
+        if (solverIterations >= 0) opt.solverIterations = solverIterations;
+        own = std::make_unique<VesselPhysics>(world, v, pose, opt);
         own->frameOriginWorld = bodyPos;
     }
     world.OptimizeBroadPhase();
@@ -239,7 +245,7 @@ TEST_CASE("WP-20c scenario: strutted craft on the pad (graph solve over the auto
     // at 18.8 g (joint flex, risk R2)
     {
         auto v = w.Craft("PhysProf-M2-AS");
-        const PadRampResult res = RunPadRamp(w, *v, 1.0, 250, 250 + 3000, false);
+        const PadRampResult res = RunPadRamp(w, *v, 1.0, 250, 250 + 3000, false, 1, 0, 0);  // the spike's model: the joints fully converged
         MESSAGE("PhysProf-M2-AS: static loads at 1 g (" << std::string(res.solveAtSettle == LoadSolve::Graph ? "graph" : "tree") << " solve, "
                                                      << res.supportsAtSettle << " support, " << res.solveMs << " ms) predict " << res.predictedChild << " at "
                                                      << res.predictedG << " g; the ramp broke " << res.brokenChild << " at " << res.gAtBreak << " g (spike graph: "
@@ -252,6 +258,21 @@ TEST_CASE("WP-20c scenario: strutted craft on the pad (graph solve over the auto
         CHECK(res.brokenChild == "radialDecoupler1-2");
         CHECK(std::fabs(res.gAtBreak / 25.1 - 1.0) < 0.05);
         CHECK(res.factors <= 3);  // one factorisation per structural change (the autostruts secured after the first step)
+    }
+    // WP-FIX-18: the default model, the joints as PhysX's 50 sweeps leave them: the Mainsail joint first, as in the articulated model. The break
+    // load is no reference value: a PhysX-like solver gives 28 g or 102 g for its two row orders (test_swept_joints.cpp: 0.0358 / 0.0098 at 1 g)
+    {
+        auto v = w.Craft("PhysProf-M2-AS");
+        const PadRampResult res = RunPadRamp(w, *v, 1.0, 250, 250 + 3000, false);
+        MESSAGE("PhysProf-M2-AS, 50 sweeps: static loads at 1 g predict " << res.predictedChild << " at " << res.predictedG << " g; the ramp broke " << res.brokenChild << " at "
+                                                                          << res.gAtBreak << " g; " << res.factors << " factorisations");
+        REQUIRE(res.firstBreakTick > 0);
+        CHECK(res.solveAtSettle == LoadSolve::Graph);
+        CHECK(res.brokenChild == res.predictedChild);
+        CHECK(res.gAtBreak >= 0.97 * res.predictedG);
+        CHECK(res.gAtBreak <= 1.05 * res.predictedG);
+        CHECK(res.brokenChild == "liquidEngineMainsail.v2");
+        CHECK(res.factors <= 3);
     }
     // L2-AS (680 t) stands on one proxy box (its core Mainsail's) and rocks on it (WP-20b: 0.04 m / 0.12 m/s of contact jitter): it holds
     // through the settle at 1 g; the ramp's dynamic loads break it somewhat below the static prediction
@@ -486,6 +507,63 @@ TEST_CASE("WP-20c joint break: PartJoint.OnJointBreak -> onPartJointBreak -> Par
         }
         Vessel::SpawnedVessels().clear();
     }
+}
+
+namespace {
+// a listener of the decouple events that reads the state of the vessel (VesselPrecalculate.CalculatePhysicsStats)
+struct StateReader {
+    VesselPhysicsHost& host;
+    size_t rebinds = 0;
+    void OnPartDeCoupleComplete(Part* p) {
+        const size_t before = host.RebindCount();
+        if (p->vessel != nullptr) p->vessel->precalc.CalculatePhysicsStats();
+        rebinds += host.RebindCount() - before;
+    }
+    explicit StateReader(VesselPhysicsHost& h) : host(h) { GE::onPartDeCoupleComplete.Add(this, &StateReader::OnPartDeCoupleComplete); }
+    ~StateReader() { GE::onPartDeCoupleComplete.Remove(this, &StateReader::OnPartDeCoupleComplete); }
+};
+}  // namespace
+
+// The breaks of a step are read from the bindings; reading a vessel's state between two of them replaces those bindings.
+TEST_CASE("WP-FIX-16 several joints break in one step and a listener reads the vessels' state in between: the same breaks as without it") {
+    if (!GameAvailable()) return;
+    World w;
+    std::vector<std::string> children[2];
+    size_t vessels[2] = {0, 0};
+    for (int reading = 0; reading < 2; ++reading) {
+        INFO(std::string(reading ? "with the listener" : "without"));
+        Vessel::SpawnedVessels().clear();
+        auto v = w.Craft("PhysProf-S");
+        {
+            PhysicsWorld world;
+            VesselPhysicsHost host(world);
+            host.Install();
+            host.Create(*v, VesselPose{});
+            host.Step(0.02f);
+            const Totals before = Measure(Bindings(host, LiveVessels(*v)));
+            {
+                std::unique_ptr<StateReader> reader;
+                if (reading) reader = std::make_unique<StateReader>(host);
+                // one blow far past what the joints hold
+                host.Find(*v)->AddForceAtPhysicsPoint(*FindByName(*v, "Rockomax32.BW"), Vector3d(before.mass * 20000.0, 0.0, 0.0), before.com);
+                host.Step(0.02f);
+                if (reading) CHECK(reader->rebinds >= 2);
+            }
+            REQUIRE(host.LastBreaks().size() >= 2);
+            for (const VesselPhysicsHost::BreakRecord& b : host.LastBreaks()) children[reading].push_back(b.child->partInfo->name);
+            vessels[reading] = LiveVessels(*v).size();
+            const Totals after = Measure(Bindings(host, LiveVessels(*v)));
+            CHECK(after.parts == before.parts);
+            CHECK(after.mass == doctest::Approx(before.mass).epsilon(1e-9));
+            CHECK(host.Count() == vessels[reading]);
+            host.Uninstall();
+            host.DestroyAll();
+        }
+        Vessel::SpawnedVessels().clear();
+    }
+    MESSAGE(children[0].size() << " joints broke in one step, " << vessels[0] << " vessels");
+    CHECK(children[0] == children[1]);
+    CHECK(vessels[0] == vessels[1]);
 }
 
 TEST_CASE("WP-20c staging: every decoupler of PhysProf-L2-AS fired in one frame is one rebind; parts, mass and momentum conserved") {

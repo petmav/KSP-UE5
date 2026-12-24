@@ -840,6 +840,7 @@ GameHost::Impl::~Impl() {
     ShipConstruction::ClearBackups();
     ShipConstruction::ShipConfig = nullptr;
     ShipConstruction::ShipManifest = nullptr;
+    ShipConstruction::shipManifestOwner.reset();
     ShipConstruction::ShipType = EditorFacility::None;
     QuickSaveLoad::ResetStatics();
     HighLogic::currentGameOwner = nullptr;
@@ -3081,6 +3082,8 @@ bool GameHost::LaunchCraft(const std::string& craftPath, const std::string& laun
             craft = upgraded;
             Game* game = HighLogic::CurrentGame();
             const SceneOfCall editor(GameScenes::EDITOR);
+            // ShipManifest gets the new one in the flight scene only (FlightDriver.cs:290), and not at all when the ship cannot be loaded there
+            if (ShipConstruction::ShipManifest == impl_->launchManifest.get()) ShipConstruction::shipManifestOwner = impl_->launchManifest;
             impl_->launchManifest = game->CrewRoster ? game->CrewRoster->DefaultCrewForVessel(*craft) : VesselCrewManifest::FromConfigNode(*craft);
         }
         // FlightDriver.StartWithNewLaunch (FlightDriver.cs:461): saves the game as "persistent", then HighLogic.LoadScene(FLIGHT)

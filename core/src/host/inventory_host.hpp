@@ -90,6 +90,7 @@ private:
     UIPartActionInventory& Grid(const Entry& e);
     void Prune(const std::vector<Entry>& live);
     void DropGrids(const std::set<ModuleInventoryPart*>& dead);
+    void ForgetSlots(const UIPartActionInventory& grid);  // the cursor points to none of them any more
     bool Fail(int reason, const std::string& message = {});
     UIPartActionInventorySlot* SlotFor(const Entry& e, int slot);
     bool StoreHeld(const Entry& e, int slot);  // the cursor's part into an empty slot, or onto a stack of its kind

@@ -58,6 +58,10 @@ template <class T>
 bool UnityNull(const T* o) {
     return o == nullptr || o->destroyed;
 }
+template <class T>
+bool UnityNull(const UnityLink<T>& link) {  // destroyed, or freed since
+    return UnityNull(static_cast<T*>(link));
+}
 CelestialBody* BodyByName(const std::string& name) {  // FlightGlobals.GetBodyByName (FlightGlobals.cs:1736; searches from the end)
     const std::vector<CelestialBody*>& bodies = FlightRegistry::Bodies();
     for (size_t i = bodies.size(); i-- > 0;)
@@ -93,6 +97,12 @@ std::vector<std::shared_ptr<SerenityBehaviour>>& SerenityBehaviour::live() {
 }
 
 void SerenityBehaviour::DestroyGameObject() { destroyed = true; }
+
+std::shared_ptr<SerenityBehaviour> SerenityBehaviour::Find(const SerenityBehaviour* b) {
+    for (const auto& p : live())
+        if (p.get() == b) return p;
+    return nullptr;
+}
 
 bool SerenityBehaviour::IsLive(const SerenityBehaviour* b) {
     for (const auto& p : live())
@@ -1078,6 +1088,10 @@ void DeployedScienceCluster::GroundScienceModuleRemoved(ModuleGroundSciencePart*
 
 // DeployedScienceCluster.cs:398
 Enumerator DeployedScienceCluster::UpdateScience() {
+    // One frame per experiment, started on the scenario (DeployedScience.cs:136), so it goes on when the cluster is destroyed meanwhile (the player
+    // picks the control unit up). All the C# does then is to write to the managed object of the dead cluster; here the object is kept and the
+    // routine ends (WP-FIX-16)
+    const std::shared_ptr<SerenityBehaviour> self = Find(this);
     if (IsPowered()) {
         for (size_t i = 0; i < DeployedScienceParts.size(); i++) {
             if (DeployedScienceParts[i]->Experiment != nullptr) {
@@ -1087,6 +1101,7 @@ Enumerator DeployedScienceCluster::UpdateScience() {
                     dataSendFailed = !DeployedScienceParts[i]->Experiment->SendDataToComms();
                 lastScienceTransmittedUT = UT();
                 co_yield YieldInstruction::Null();
+                if (destroyed) co_return;
             }
         }
     } else {
@@ -1139,6 +1154,7 @@ DeployedScience::DeployedScience() : ScenarioModule("DeployedScience") {}
 DeployedScience::~DeployedScience() {
     // OnDestroy (:89)
     if (Instance != nullptr && Instance == this) Instance = nullptr;
+    if (ScienceEnvironment::scheduler != nullptr) ScienceEnvironment::scheduler->StopAllCoroutines(static_cast<int>(reinterpret_cast<uintptr_t>(this) >> 4));
     GE::onGroundScienceRegisterCluster.Remove(this, &DeployedScience::RegisterCluster);
     GE::onGroundScienceDeregisterCluster.Remove(this, &DeployedScience::DeRegisterCluster);
     GE::onGroundScienceControllerChanged.Remove(this, &DeployedScience::UpdateCluster);

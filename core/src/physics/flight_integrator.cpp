@@ -344,7 +344,7 @@ void FlightIntegrator::ThermoPrecalculate() { ThermoPrecalculate(sunBodyFlux ? s
 // ===================================================================================== FixedUpdate
 
 // FlightIntegrator.cs:544
-void FlightIntegrator::FixedUpdate(VesselPhysics* binding) {
+void FlightIntegrator::FixedUpdate(VesselPhysics* binding, const VesselPhysicsHost* host) {
     vp_ = binding;
     if (!setupRun) {
         Setup();
@@ -440,7 +440,15 @@ void FlightIntegrator::FixedUpdate(VesselPhysics* binding) {
     }
     if (FlightGlobals::ActiveVessel == vessel && !FlightGlobals::physicalObjects.empty())
         IntegratePhysicalObjects(FlightGlobals::physicalObjects, atm.density);  // :661
-    if (!vessel->precalc.preIntegrationVelocityOffset.IsZero()) vessel->OffsetVelocity(vessel->precalc.preIntegrationVelocityOffset);
+    if (!vessel->precalc.preIntegrationVelocityOffset.IsZero()) {
+        vessel->OffsetVelocity(vessel->precalc.preIntegrationVelocityOffset);
+        // WP-FIX-16: when a part died earlier in this step (Part::CheckPartLimits), the call has rebound the vessel and freed the old binding
+        if (host != nullptr) vp_ = host->Find(*vessel);
+        if (vp_ == nullptr) {
+            ClearPartBuffers();
+            return;
+        }
+    }
     Integrate(*vp_);  // :669
     ++fixedUpdates_;
 }
@@ -655,7 +663,7 @@ void FlightIntegratorHost::FixedUpdate(VesselPhysicsHost& host) {
     const std::vector<Vessel*> vessels = FlightGlobals::Vessels;
     for (Vessel* v : vessels) {
         if (v == nullptr || !Registered(v) || !v->loaded || v->state == Vessel::State::DEAD) continue;  // FlightIntegrator.ShouldBeActive: vessel.loaded
-        For(*v).FixedUpdate(v->packed ? nullptr : host.Find(*v));
+        For(*v).FixedUpdate(v->packed ? nullptr : host.Find(*v), &host);
     }
 }
 

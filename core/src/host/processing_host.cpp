@@ -94,6 +94,8 @@ void ProcessingHost::End() {
     DeployablesEnvironment::partActionUIContains = nullptr;
     ModuleGPSEnvironment::itemListContains = nullptr;
     ResourceCache::getConfigNodes = nullptr;
+    ResourceSetup::database = nullptr;  // the process may load other game data before the next game (capi.lifetime)
+    ResourceSetup::ResetConfig();
     ResourceEnvironment::bodies = nullptr;
     ResourceEnvironment::universalTime = nullptr;
     ResourceEnvironment::tickCount = nullptr;

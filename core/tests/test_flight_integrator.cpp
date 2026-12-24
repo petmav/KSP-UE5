@@ -868,6 +868,63 @@ TEST_CASE("WP-20d coast: a full craft coasting in orbit through the whole tick (
     CHECK(v->mach == 0.0);
 }
 
+// Part.CheckPartLimits explodes a part before the FlightIntegrators run. Its vessel's rebind waits for the next hook that needs a binding,
+// which in orbit is the drift correction inside FlightIntegrator::FixedUpdate: the forces of that tick must reach the new binding.
+TEST_CASE("WP-FIX-16 a part that overheats in orbit: the forces of the same tick reach the vessel's new rigid bodies") {
+    if (!wp20b::GameAvailable()) return;
+    struct Result {
+        Vector3d velocity;
+        double mass = 0.0;
+        size_t rebinds = 0, parts = 0;
+    };
+    const double force = 100.0;  // kN, for one tick
+    auto fly = [](double f) {
+        wp20b::World w;
+        OrbitScene sc(w);
+        auto v = w.CraftHead("PhysProf-S", 3);
+        sc.Place(*v, 120000.0);
+        for (int k = 0; k < 50; ++k) sc.s.Tick();
+        REQUIRE_FALSE(v->packed);
+        VesselPhysicsHost& host = sc.s.bubble.Host();
+        Part* engine = FindPart(*v, "liquidEngineMainsail.v2");
+        REQUIRE(engine != nullptr);
+        REQUIRE(engine != v->rootPart);
+        engine->fields.temperature = 100.0 * engine->fields.maxTemp;  // Part.cs:4218: past every draw of the explosion chance
+        v->rootPart->fields.force = Vector3d(f, 0.0, 0.0);            // Part.AddForce's buffer (Part.cs:8663)
+        // between the modules and the integrators: the change waits, and the drift correction, whose hook processes it, is about to come
+        bool waits = false, corrects = false;
+        FlightScene::hooks.beforeFlightIntegrator = [&, prev = FlightScene::hooks.beforeFlightIntegrator] {
+            if (prev) prev();
+            waits = host.StructuralChangesPending();
+            corrects = !v->precalc.preIntegrationVelocityOffset.IsZero();
+        };
+        const size_t before = host.RebindCount();
+        sc.s.Tick();
+        CHECK(engine->State() == PartStates::DEAD);
+        CHECK(waits);
+        CHECK(corrects);
+        Result r;
+        r.rebinds = host.RebindCount() - before;
+        const VesselPhysics* vp = host.Find(*v);
+        REQUIRE(vp != nullptr);
+        const VesselPhysicsState st = vp->ReadState();
+        r.velocity = st.rb_velocityD;
+        r.mass = st.totalMass;
+        r.parts = v->parts.size();
+        return r;
+    };
+    const Result rest = fly(0.0), pushed = fly(force);
+    CHECK(rest.parts == 2);
+    CHECK(rest.rebinds == 1);
+    CHECK(pushed.rebinds == 1);
+    CHECK(pushed.mass == rest.mass);
+    const Vector3d dv = pushed.velocity - rest.velocity;
+    const double expected = force / rest.mass * static_cast<double>(0.02f);
+    CHECK(dv.x == doctest::Approx(expected).epsilon(1e-6));
+    CHECK(std::fabs(dv.y) < 1e-6 * expected);
+    CHECK(std::fabs(dv.z) < 1e-6 * expected);
+}
+
 // ===================================================================================================================== FixedUpdate, module slot
 
 TEST_CASE("WP-20d FlightIntegrator.FixedUpdate in the bubble: Setup waits for Part.Start, the packed branch, the vessel mirrors, per-part pressure") {

@@ -28,6 +28,7 @@
 #include "ksp/missions/mission_types.hpp"
 #include "ksp/missions/vessel_restrictions.hpp"
 #include "ksp/util/collections.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp {
 class KerbalRoster;
@@ -340,7 +341,7 @@ public:
     uint64_t steamPublishedFileId = 0;                      // :88
     bool briefingNodeActive = false;                        // :90
     bool switchActiveVessel = false;                        // :98 (private)
-    Vessel* vesselToSwitchActive = nullptr;                 // :100 (private)
+    VesselLink vesselToSwitchActive;                        // :100 (private)
     bool saveRevertOnSwitchActiveVessel = false;            // :102 (internal)
     MissionCameraModeOptions cameraLockMode = MissionCameraModeOptions::Flight;     // :104
     MissionCameraLockOptions cameraLockOptions = MissionCameraLockOptions::Unlock;  // :106

@@ -245,6 +245,7 @@ void Contract::RemoveParameter(ContractParameter* parameter) {
     parameter->Unregister();
     for (size_t i = 0; i < parameters_.size(); ++i) {
         if (parameters_[i].get() == parameter) {
+            removed_.push_back(std::move(parameters_[i]));
             parameters_.erase(parameters_.begin() + static_cast<std::ptrdiff_t>(i));
             return;
         }

@@ -24,6 +24,7 @@
 #include "ksp/terrain/pqs.hpp"
 #include "ksp/unity/quaternion_native.hpp"
 #include "ksp/vessel/vessel.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 #include "ksp/wheels/wheel_modules.hpp"
 
 namespace ksp::Contracts::Lite {
@@ -434,7 +435,7 @@ PreBuiltSpawnResult PreBuiltShipSpawner::ConstructShip(PreBuiltCraftDefinition& 
     }
     // vessel2.gameObject.SetActive(true); StartCoroutine(ReactivateComponents(vessel2)): WaitForEndOfFrame, then ToggleVesselComponents(vessel, true)
     Vessel* raw = vessel2.get();
-    CareerEnvironment::Current().Scheduler().StartCoroutine([](Vessel* v) -> Enumerator {
+    CareerEnvironment::Current().Scheduler().StartCoroutine([](VesselLink v) -> Enumerator {  // null once the vessel is destroyed (WP-FIX-16)
         co_yield YieldInstruction::WaitForEndOfFrame();
         if (v != nullptr && !v->parts.empty()) Toggle(*v, true);
     }(raw));

@@ -173,7 +173,8 @@ public:
     // seq 22-276: every loaded vessel of the registry (FlightGlobals.Vessels order), its parts in vessel order, each part's modules in
     // module order. `host` gives the vessels' bindings (a vessel without one runs its modules' packed / no-Rigidbody branches).
     void FixedUpdate(VesselPhysicsHost& host);
-    void FixedUpdateVessel(Vessel& vessel, VesselPhysics* binding);
+    // `host`: where the binding is looked up again, since a module may have a structural change processed (WP-FIX-16); null: `binding` stays
+    void FixedUpdateVessel(Vessel& vessel, VesselPhysics* binding, const VesselPhysicsHost* host = nullptr);
     // the frame-rate half (ModuleRCS.Update: the control input mapping)
     void Update();
 

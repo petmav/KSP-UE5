@@ -14,6 +14,7 @@
 #include "ksp/missions/dynamic_module.hpp"
 #include "ksp/missions/mission_actions.hpp"
 #include "ksp/missions/mission_adjusters.hpp"
+#include "ksp/vessel/vessel_link.hpp"
 
 namespace ksp {
 class PartResourceDefinition;
@@ -128,7 +129,7 @@ private:
     ProtoPartSnapshot* protopart = nullptr;                  // :25
     const PartResourceDefinition* resourcedef = nullptr;     // :27
     bool vesselDrain = false;                                // :29
-    Vessel* vessel = nullptr;                                // :31
+    VesselLink vessel;                                       // :31
     bool vesselFound = false;                                // :33
     bool partLoaded = false;                                 // :35
     bool partFound = false;                                  // :37

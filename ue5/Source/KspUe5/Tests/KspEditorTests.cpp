@@ -2,6 +2,10 @@
 // does it (clicks on the widgets' buttons, clicks and keys through the input device, the pointer set from the camera's own projection), then
 // compared with core's view, undone, redone, saved, loaded, launched and reverted. Run:  Scripts\test.ps1 -Filter KspUe5.Editor
 // With -Render the tests also write pictures to ue5/Saved/Editor/*.png.
+#include "Engine/Texture2D.h"
+#include "KspEditorHall.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "CoreMinimal.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "HAL/FileManager.h"
@@ -26,6 +30,14 @@
 namespace KspEditorTest
 {
 	const FIntPoint ViewSize(1280, 720);
+
+	/** ue5/GameAssets (-KspHallAssets=): where the editor screen looks for the extracted halls. */
+	FString HallAssets()
+	{
+		FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
+		FParse::Value(FCommandLine::Get(), TEXT("KspHallAssets="), Art);
+		return Art;
+	}
 
 	struct FFlow
 	{
@@ -302,20 +314,74 @@ namespace KspEditorTest
 			Shot->Take(World.World, Camera.GetLocation(), Camera.GetRotation().Rotator(), FKspEditorCamera::VerticalFovDegrees);
 			const FString Dir = FPaths::ProjectSavedDir() / TEXT("Editor");
 			Shot->SavePng(Dir / TEXT("_scene.png"));
+			// the view as a plain texture: a render target drawn by Slate here is gamma encoded a second time (washed out, noisy darks)
+			const TArray<FColor> View = Shot->TakeFinal();
+			TStrongObjectPtr<UTexture2D> Still(UTexture2D::CreateTransient(FKspShot::Width, FKspShot::Height, PF_B8G8R8A8));
+			Still->SRGB = true;
+			FTexture2DMipMap& Mip = Still->GetPlatformData()->Mips[0];
+			FMemory::Memcpy(Mip.BulkData.Lock(LOCK_READ_WRITE), View.GetData(), View.Num() * sizeof(FColor));
+			Mip.BulkData.Unlock();
+			Still->UpdateResource();
+			FlushRenderingCommands();
 			static FSlateBrush Backdrop;
-			Backdrop.SetResourceObject(Shot->Final);
+			Backdrop.SetResourceObject(Still.Get());
 			Backdrop.ImageSize = FVector2D(Size);
 			const TSharedRef<SOverlay> Screen = SNew(SOverlay)
 				+ SOverlay::Slot()[SNew(SImage).Image(&Backdrop)]
 				+ SOverlay::Slot()[Editor().Widget().ToSharedRef()];
+			// Slate encodes to display values itself (gamma space), so the target stores them as they are: with an sRGB target (CreateTargetFor)
+			// they are encoded a second time
 			FWidgetRenderer Renderer(true);
-			TStrongObjectPtr<UTextureRenderTarget2D> Target(FWidgetRenderer::CreateTargetFor(FVector2D(Size), TF_Bilinear, true));
-			for (int32 I = 0; I < 3; ++I)
+			TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
+			Target->ClearColor = FLinearColor::Black;
+			Target->InitCustomFormat(Size.X, Size.Y, PF_B8G8R8A8, true);
+			Target->UpdateResourceImmediate(true);
+			const auto Draw = [&](const TSharedRef<SWidget>& What)
 			{
-				Renderer.DrawWidget(Target.Get(), Screen, FVector2D(Size), 0.02f);
-				FlushRenderingCommands();
-			}
+				for (int32 I = 0; I < 3; ++I)
+				{
+					Renderer.DrawWidget(Target.Get(), What, FVector2D(Size), 0.02f);
+					FlushRenderingCommands();
+				}
+			};
 			TArray<FColor> Pixels;
+			// without the interface the composite is the camera's view
+			if (Size == FIntPoint(FKspShot::Width, FKspShot::Height))
+			{
+				Draw(SNew(SImage).Image(&Backdrop));
+				Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
+				double Sum = 0.0;
+				for (int32 I = 0; I < Pixels.Num() && I < View.Num(); ++I)
+				{
+					Sum += FMath::Abs(int32(Pixels[I].R) - int32(View[I].R)) + FMath::Abs(int32(Pixels[I].G) - int32(View[I].G)) +
+						FMath::Abs(int32(Pixels[I].B) - int32(View[I].B));
+				}
+				const double Mean = Sum / FMath::Max(3 * View.Num(), 1);
+				T.TestTrue(FString::Printf(TEXT("%s: the composite without the interface is the view (mean difference %.3f of 255)"), Name, Mean),
+					Pixels.Num() == View.Num() && Mean < 1.5);
+			}
+			// painting asks for the part icons on screen; they are rendered in the frames after
+			Draw(Screen);
+			const double From = FPlatformTime::Seconds();
+			int32 Frames = 0;
+			// by time, not frames: the icons wait for shaders, whose jobs take as long as they take
+			int32 CompileFrames = 0, MostJobs = 0;
+			while (Editor().Icons().Pending() > 0 && FPlatformTime::Seconds() - From < 30.0)
+			{
+				if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+				{
+					++CompileFrames;
+					MostJobs = FMath::Max(MostJobs, GShaderCompilingManager->GetNumRemainingJobs());
+					// what the engine's loop does every frame; the test's world tick does not, so finished jobs would never be taken up
+					GShaderCompilingManager->ProcessAsyncResults(false, false);
+					FPlatformProcess::Sleep(0.01f);
+				}
+				Tick();
+				++Frames;
+			}
+			T.AddInfo(FString::Printf(TEXT("%s: part icons ready after %d frames, %.2f s (%d frames waiting for shaders, up to %d jobs); %d rendered, %d waiting"),
+				Name, Frames, FPlatformTime::Seconds() - From, CompileFrames, MostJobs, Editor().Icons().RenderedCount(), Editor().Icons().Pending()));
+			Draw(Screen);
 			Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
 			for (FColor& Pixel : Pixels)
 			{
@@ -324,6 +390,27 @@ namespace KspEditorTest
 			const FString File = Dir / FString(Name) + TEXT(".png");
 			T.TestTrue(FString::Printf(TEXT("picture %s"), *File), FImageUtils::SaveImageByExtension(*File, FImageView(Pixels.GetData(), Size.X, Size.Y)));
 			Backdrop.SetResourceObject(nullptr);
+			// the screen was just painted: every label fits its button
+			const TArray<FString> Cut = Editor().Widget()->CutOffLabels();
+			T.TestTrue(FString::Printf(TEXT("%s: labels cut off: %s"), Name, *FString::Join(Cut, TEXT(", "))), Cut.IsEmpty());
+		}
+
+		/** The rendered part icons: nothing around the part, a part in the picture, neither black nor washed out. */
+		void CheckIcons()
+		{
+			if (!FApp::CanEverRender() || !bRealGame)
+			{
+				return;
+			}
+			const TArray<FKspEditorIconStats> Icons = Editor().Icons().Stats();
+			T.TestTrue(FString::Printf(TEXT("part icons rendered: %d"), Icons.Num()), Icons.Num() > 5);
+			T.TestEqual(TEXT("no icon still waiting"), Editor().Icons().Pending(), 0);
+			for (int32 I = 0; I < Icons.Num(); ++I)
+			{
+				const FKspEditorIconStats& S = Icons[I];
+				T.TestTrue(FString::Printf(TEXT("icon %d: border alpha %d, coverage %.3f, mean brightness %.3f"), I, S.BorderAlpha, S.Coverage, S.MeanBrightness),
+					S.BorderAlpha == 0 && S.Coverage > 0.005f && S.Coverage < 0.9f && S.MeanBrightness > 0.08f && S.MeanBrightness < 0.92f);
+			}
 		}
 	};
 }
@@ -345,6 +432,7 @@ bool FKspEditorBuildTest::RunTest(const FString&)
 	TestEqual(TEXT("facility"), F.View().Facility, 1);
 	TestTrue(TEXT("the part list has categories"), F.Editor().UiData().Categories.Num() > 3);
 	F.Picture(TEXT("01_empty"));
+	F.CheckIcons();
 
 	// ---- the rocket: pod, chute, decoupler, tank, engine by their nodes; four fins on the tank's side ----
 	if (!F.PickIcon(TEXT("mk1pod.v2")))
@@ -439,6 +527,16 @@ bool FKspEditorBuildTest::RunTest(const FString&)
 	TestTrue(TEXT("loaded: the same parts"), F.ShipNames() == Rocket);
 	TestFalse(TEXT("dialog closed"), F.Editor().Dialog().bOpen);
 	F.Picture(TEXT("07_loaded"));
+	// the highlight of the part under the pointer is the part materials' rim, without an overlay
+	if (F.bRealGame)
+	{
+		F.LookFrom(TankAt, 150.0, 9.0);
+		F.Aim(TankAt);
+		F.Tick(3);
+		TestTrue(TEXT("the part under the pointer is highlighted"), F.Editor().Scene().HighlightedComponents() > 0);
+		TestEqual(TEXT("without an overlay"), F.Editor().Scene().OverlaidComponents(), 0);
+		F.Picture(TEXT("07_highlight"));
+	}
 
 	// ---- launch, stage, revert ----
 	F.Press(TEXT("launch"));
@@ -531,6 +629,107 @@ bool FKspEditorStockTest::RunTest(const FString&)
 	F.Tick(20);
 	TestEqual(TEXT("facility"), F.View().Facility, 2);
 	F.Picture(TEXT("10_sph"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspEditorHallBuildTest, "KspUe5.Editor.HallBuild",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FKspEditorHallBuildTest::RunTest(const FString&)
+{
+	using namespace KspEditorTest;
+	const FString Assets = HallAssets();
+	if (!FKspEditorHall::Available(Assets))
+	{
+		AddWarning(FString::Printf(TEXT("no editor_halls in %s (ue5/Tools/extract_editor_halls.py, or -KspHallAssets=): nothing checked"), *Assets));
+		return true;
+	}
+	FKspTestWorld World;
+	FKspEditorHall Hall;
+	// every level of both buildings, then back to the first: building replaces the hall before it
+	for (const int32 Facility : { 1, 2 })
+	{
+		for (int32 Level = 0; Level < 3; ++Level)
+		{
+			const FString What = FString::Printf(TEXT("%s level %d"), Facility == 2 ? TEXT("SPH") : TEXT("VAB"), Level);
+			FKspEditorCameraLimits Limits;
+			TestTrue(What + TEXT(": camera limits"), FKspEditorHall::ReadLimits(Assets, Facility, Level, Limits) && Limits.bBounds &&
+				Limits.MaxDistance > Limits.MinDistance && Limits.MaxHeight > Limits.MinHeight && !Limits.BoundsExtent.IsZero());
+			if (!TestTrue(What + TEXT(": built"), Hall.Build(World.World, Assets, Facility, Level)))
+			{
+				return false;
+			}
+			const FKspEditorHall::FStats& S = Hall.GetStats();
+			AddInfo(Hall.DescribeStats());
+			TestEqual(What + TEXT(": level"), S.Level, Level);
+			TestTrue(What + TEXT(": drawn"), Hall.GetActor() && S.Renderers > 10 && S.Components > 10 && S.Sections >= S.Components);
+			TestTrue(What + TEXT(": lit"), S.SceneLights > 0 && S.ShipLights > 0 && S.LightmappedRenderers > 0);
+			TestEqual(What + TEXT(": missing meshes"), S.MissingMeshes, 0);
+			TestEqual(What + TEXT(": missing materials"), S.MissingMaterials, 0);
+			TestEqual(What + TEXT(": missing textures"), S.MissingTextures, 0);
+			TestEqual(What + TEXT(": unknown shaders"), S.UnknownShaders.Num(), 0);
+			TestEqual(What + TEXT(": the sky's faces"), S.SkyFaces, 6);
+			TestTrue(What + TEXT(": the shadow receiver just above the floor"), S.ShadowHeight > 0.0 && S.ShadowHeight < 100.0);
+		}
+	}
+	TestTrue(TEXT("the VAB again"), Hall.Build(World.World, Assets, 1, -1) && Hall.GetStats().Level == 2);
+	const TWeakObjectPtr<const AActor> Actor = Hall.GetActor();
+	Hall.Destroy();
+	TestFalse(TEXT("destroyed"), Hall.IsBuilt());
+	TestTrue(TEXT("its actor is gone"), !Actor.IsValid() || Actor->IsActorBeingDestroyed());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspEditorHallScreenTest, "KspUe5.Editor.HallScreen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FKspEditorHallScreenTest::RunTest(const FString&)
+{
+	using namespace KspEditorTest;
+	FFlow F(*this);
+	if (!F.Start())
+	{
+		return false;
+	}
+	const bool bExtracted = FKspEditorHall::Available(HallAssets());
+	if (!bExtracted)
+	{
+		AddWarning(TEXT("no editor_halls: the grey hall"));
+	}
+	for (const int32 Facility : { 1, 2 })
+	{
+		const bool bSph = Facility == 2;
+		const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), bSph ? TEXT("SPH") : TEXT("VAB"),
+			bSph ? TEXT("Aeris 3A.craft") : F.bRealGame ? TEXT("Kerbal X.craft") : TEXT("Jumping Flea.craft"));
+		// the mirror has no parts for the plane: an empty hangar
+		if (!TestTrue(TEXT("open the editor"), F.Director->StartEditor(Facility, bSph && !F.bRealGame ? FString() : Craft)) ||
+			!F.Pump(TEXT("the editor"), [&F, Facility] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() &&
+				F.Director->GetEditor()->View().bValid && F.Director->GetEditor()->View().Facility == Facility; }))
+		{
+			return false;
+		}
+		F.Tick(20);
+		TestEqual(TEXT("the game's hall where it is extracted"), F.Editor().Interior().IsBuilt(), bExtracted);
+		TestEqual(TEXT("the grey hall only without it"), F.Editor().Scene().GetHall() == nullptr, bExtracted);
+		if (bExtracted)
+		{
+			TestEqual(TEXT("sandbox: the highest level"), F.Editor().Interior().GetStats().Level, 2);
+			TestTrue(TEXT("the camera has the game's limits"), F.Editor().Camera().GetLimits().bBounds);
+		}
+		F.Picture(bSph ? TEXT("20_hall_sph") : TEXT("20_hall_vab"));
+		FKspEditorCamera& Camera = F.Editor().Camera();
+		const FVector Target(0.0, 0.0, Camera.GetLimits().MinHeight * 100.0 + 800.0);
+		for (const double Heading : { 90.0, 270.0 })
+		{
+			Camera.Orbit(FMath::DegreesToRadians(Heading), 0.2, 30.0, Target.Z / 100.0);
+			F.Tick(10);
+			F.Picture(*FString::Printf(TEXT("21_hall_%s_%.0f"), bSph ? TEXT("sph") : TEXT("vab"), Heading));
+		}
+		if (Facility == 1 && !F.LeaveToMainMenu())
+		{
+			return false;
+		}
+	}
 	return true;
 }
 

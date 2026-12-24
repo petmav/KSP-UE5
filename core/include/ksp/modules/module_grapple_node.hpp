@@ -114,6 +114,7 @@ public:
     void ReleaseSameVessel();                         // :757
     void OnOtherNodeSameVesselDisconnect();           // :762
     bool OtherPartIsLost();                           // :767
+    void DropDestroyedPart();                         // (C++ only) otherPart is null once the part is destroyed
     bool NodeIsTooFar();                              // :782
     void DecoupleAction(KSPActionParam& param);       // :788
     void Decouple();                                  // :789

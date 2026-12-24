@@ -7,12 +7,16 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doctest/doctest.h"
 #include "game_root.hpp"
+#include "ksp/career/career_environment.hpp"
 #include "ksp/config/config_node.hpp"
+#include "ksp/core/coroutine.hpp"
 #include "ksp/localization/localizer.hpp"
+#include "ksp/career/career_environment.hpp"
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/contracts/templates.hpp"
 #include "ksp/celestial/flight_globals.hpp"
@@ -29,6 +33,8 @@
 #include "ksp/science/science.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/ship/ship_construction.hpp"
+#include "ksp/space_center/high_logic.hpp"
+#include "ksp/space_center/scene_drivers.hpp"
 
 namespace kspcore_tests {
 namespace {
@@ -93,6 +99,13 @@ void Restore(const std::string& test) {
         ShipConstruction::env.CurrentGame = nullptr;
         ShipConstruction::env.editorShip = nullptr;
     }
+    // WP-FIX-16: a manifest on a case's stack (random order 27 once crashed in the inventory host, which reads it in the editor)
+    if (ShipConstruction::ShipManifest != nullptr || FlightDriver::newShipManifest != nullptr) {
+        Report("ShipConstruction.ShipManifest / FlightDriver.newShipManifest", test);
+        ShipConstruction::ShipManifest = nullptr;
+        FlightDriver::newShipManifest = nullptr;
+    }
+    ShipConstruction::shipManifestOwner.reset();
     // WP-29f: GameSettings.configFilePath is what WriteCfg writes; a host case's Awake leaves it inside the game root (testdata/GameData-mirror,
     // once committed by accident). Every case starts with none (WriteCfg then writes nothing), and a settings.cfg left in the repository's
     // mirror is reported and removed (a real game root is never touched)
@@ -129,6 +142,15 @@ void Restore(const std::string& test) {
     // the contract template seams (FP::InstallAll() fills them, World38 only installs FP::Install(): a stale hook changes
     // what ExplorationContract unlocks)
     ksp::Contracts::Templates::TemplateEnvironment::Reset();
+    // WP-FIX-16: a coroutine a case leaves in the process-wide schedulers runs in the next case that advances a frame, when the objects it uses
+    // are gone (unit.random_order.42 crashed so on GitHub), and a scheduler of the case's own must not stay the target of later ones
+    if (CoroutineScheduler* const own = std::exchange(CareerEnvironment::Current().scheduler, nullptr); own != nullptr) Report("CareerEnvironment scheduler", test);
+    if (CoroutineScheduler* const own = std::exchange(ScienceEnvironment::scheduler, nullptr); own != nullptr) Report("ScienceEnvironment scheduler", test);
+    if (CoroutineScheduler* const own = std::exchange(HighLogic::scheduler, nullptr); own != nullptr) Report("HighLogic scheduler", test);
+    for (CoroutineScheduler* const shared : {&CareerEnvironment::Current().Scheduler(), &ScienceEnvironment::Scheduler()}) {
+        if (shared->Pending() != 0) Report("coroutines in a process-wide scheduler", test);
+        *shared = CoroutineScheduler();
+    }
     if (FlightGlobals::ready || FlightGlobals::ActiveVessel != nullptr || !FlightGlobals::VesselsLoaded.empty() ||
         FlightGlobals::currentMainBody != nullptr || FlightGlobals::overrideOrbit) {
         Report("FlightGlobals state", test);
@@ -165,6 +187,18 @@ void Restore(const std::string& test) {
         if (Trace()) std::fprintf(stderr, "[hygiene] event %s: %zu listener(s) left by: %s\n", e.EventName().c_str(), e.ListenerCount() - keep, test.c_str());
         e.TruncateListenersForTests(keep);
     });
+    // WP-FIX-18: CareerEnvironment's own coroutine queue (HighLogic::Scheduler() falls back to it). A routine a case leaves waiting holds the
+    // case's objects: UpgradeableFacility.SetLevel starts waitForLevelSpawn (UpgradeableFacility.cs:85-103), WP-54d's PRELAUNCH case never
+    // advances a frame, and the next case that did resumed it on a facility that was gone (a SIGSEGV in WP-12d's KSC case, not in every run,
+    // under --order-by=rand -rs=27). A scheduler a case set belongs to that case: not read here, it may be gone
+    CareerEnvironment& career = CareerEnvironment::Current();
+    if (career.scheduler != nullptr || career.Scheduler().Pending() != 0) {
+        ++g_leaks;
+        if (Trace())
+            std::fprintf(stderr, "[hygiene] CareerEnvironment: %s left by: %s\n",
+                         career.scheduler != nullptr ? "a scheduler" : (std::to_string(career.Scheduler().Pending()) + " waiting coroutine(s)").c_str(), test.c_str());
+        CareerEnvironment::Reset();
+    }
     // CompatibilityUtilities.majorVersion / minorVersion / revisionVersion (CompatibilityUtilities.cs:9-13) start at int.MaxValue
     // ("not an old save"); OldCareerSave overwrites them with the version of the save it was asked about
     if (LC::CompatibilityUtilities::majorVersion != 2147483647 || LC::CompatibilityUtilities::minorVersion != 2147483647 ||

@@ -1,6 +1,7 @@
 // WP-33 unit tests: the headless inventory UI models (UIPartActionControllerInventory / UIPartActionInventorySlot / UIPartActionInventory /
 // InventoryPanelController), the EVA construction controller's inventory registry and PartItemTransfer. Every expectation is derived from the
 // decompiled C# (the derivation is in the comment above each check).
+#include "../src/host/inventory_host.hpp"
 #include "inventory_fixture.hpp"
 
 using namespace ksp;
@@ -35,6 +36,32 @@ struct Transfer : PartItemTransfer {
 };
 
 }  // namespace
+
+// UIPartActionWindow.cs:1774: a window closes when its part is gone. A part deleted in the editor or unloaded with its ship does not go through Part.Die
+TEST_CASE("WP-FIX-16 the inventory host drops the grid of a container that is destroyed") {
+    if (!GameAvailable()) return;
+    Reset33 r;
+    Game15 g;
+    SceneScope scene{GameScenes::EDITOR};
+    auto a = std::make_unique<Host>(g, "cargoContainer");
+    Host b(g, "smallCargoContainer");
+    a->part->instanceID = 11;
+    b.part->instanceID = 12;
+    std::vector<Part*> ship{a->part.get(), b.part.get()};
+    host::InventoryHostScene s;
+    s.editor = true;
+    s.editorParts = [&ship] { return ship; };
+    host::InventoryHost h(std::move(s));
+    const size_t before = GameEvents::onModuleInventorySlotChanged.Count();
+    REQUIRE(h.Containers(nullptr, 0) == 2);
+    REQUIRE(h.Pick(11, "", 0, 0) == false);  // an empty slot; the call makes the grid
+    REQUIRE(h.Pick(12, "", 0, 0) == false);
+    REQUIRE(GameEvents::onModuleInventorySlotChanged.Count() == before + 2);  // one listener per grid
+    ship.erase(ship.begin());
+    a.reset();
+    CHECK(GameEvents::onModuleInventorySlotChanged.Count() == before + 1);  // its grid does not listen any more
+    CHECK(h.Containers(nullptr, 0) == 1);
+}
 
 // UIPartActionInventory.cs:224-340: the slot icons follow the module events
 TEST_CASE("WP-33 UIPartActionInventory: slot icons, stack readout and limit texts follow the module") {
@@ -321,6 +348,15 @@ TEST_CASE("WP-33 EVAConstructionModeController: inventory registry, range, panel
     // PartPicked: the picked part's display goes (RemoveInvDisplayItem) and all the grids lose their selection
     controller.OnEditorPartEvent(ConstructionEventType::PartPicked, far.get());
     CHECK_FALSE(controller.TryGetDisplayedInventory(Inv(*far), item));
+    // a destroyed inventory (the host calls this from ModuleInventoryPart's end; :513) leaves both lists and its grid goes (WP-FIX-16)
+    controller.SearchForInventoryParts();
+    controller.UpdateDisplayedInventories();
+    REQUIRE(controller.TryGetDisplayedInventory(Inv(*far), item));
+    const size_t grids = controller.uiInventories.size(), known = reg.size();
+    controller.Forget(*Inv(*far));
+    CHECK_FALSE(controller.TryGetDisplayedInventory(Inv(*far), item));
+    CHECK(controller.uiInventories.size() == grids - 1);
+    CHECK(reg.size() == known - 1);
     // panel state: opening the construction panel needs an EVA kerbal and no map / pause / action-group window
     int modeEvents = 0;
     struct M {
