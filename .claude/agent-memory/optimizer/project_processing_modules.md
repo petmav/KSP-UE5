@@ -16,4 +16,7 @@ Rules a Python reference of the converters easily misses: electric charge reques
 (PartSet.cs:192), a sandbox crew has level 5 (ProtoCrewMember.cs:1293), Mono rounds a float to 7 digits before the format's own rounding, a part over its temperature
 limit explodes by chance (Part.cs:4218).
 An engine part that is not in `core/data/engine_thrust_transforms.json` shows its thrust and pushes nothing (29 of 48 stock engines on 2026-12-24): check the list before
-choosing an engine for a test flight. Related: [[flight-fixture-lifecycle]], [[host-seams-unset]].
+choosing an engine for a test flight. 
+A passing `capi.kerbalx_orbit` says nothing about its state hash: no gate compares it. Read `STATE_HASH` in `LastTest.log` (or `capi_kerbalx_orbit_work/final.hash`) after
+every merge of a behaviour change. To find what moved it: write the hash per frame, then hold single module classes back (set the cached `FlightRole` to None).
+Related: [[flight-fixture-lifecycle]], [[host-seams-unset]].
