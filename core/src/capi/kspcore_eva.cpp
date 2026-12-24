@@ -66,6 +66,22 @@ int kspcore_eva_get_state(kspcore_sim* sim, uint32_t vessel_id, kspcore_eva_stat
     });
 }
 
+int kspcore_eva_get_look(kspcore_sim* sim, uint32_t vessel_id, kspcore_eva_look* out) {
+    return Guard("kspcore_eva_get_look", -1, [&]() -> int {
+        if (out == nullptr || out->struct_size < sizeof(uint32_t) * 2) throw std::invalid_argument("out is NULL or its struct_size is not set");
+        kspcore_eva_look v{};
+        if (!Eva(sim).Look(vessel_id, v)) return 0;
+        const uint32_t size = std::min<uint32_t>(out->struct_size, sizeof v);
+        v.struct_size = out->struct_size;
+        std::memcpy(out, &v, size);
+        return 1;
+    });
+}
+
+size_t kspcore_eva_jet_groups(kspcore_sim* sim, uint32_t vessel_id, kspcore_eva_jets* out, size_t capacity) {
+    return Guard("kspcore_eva_jet_groups", static_cast<size_t>(0), [&]() -> size_t { return Eva(sim).JetGroups(vessel_id, out, out != nullptr ? capacity : 0); });
+}
+
 size_t kspcore_eva_crew(kspcore_sim* sim, uint32_t part_id, kspcore_eva_crew_member* out, size_t capacity) {
     return Guard("kspcore_eva_crew", static_cast<size_t>(0), [&]() -> size_t { return Eva(sim).Crew(part_id, out, out != nullptr ? capacity : 0); });
 }

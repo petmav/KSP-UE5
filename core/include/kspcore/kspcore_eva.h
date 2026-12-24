@@ -105,6 +105,43 @@ typedef struct kspcore_eva_animation {
 /* The clips that play now (weight > 0), by layer then name; the result is their number, at most `capacity` are written. */
 size_t kspcore_eva_animations(kspcore_sim* sim, uint32_t vessel_id, kspcore_eva_animation* out, size_t capacity);
 
+/* ---- what the kerbal looks like (WP-UE-32) ---- */
+
+/* The objects on its back that are shown (KerbalEVA.UpdatePackModels), by the KerbalEVA fields that hold them. */
+#define KSPCORE_EVA_PACK_JETPACK 1u          /* JetpackTransform */
+#define KSPCORE_EVA_PACK_BACKPACK 2u         /* BackpackTransform: the container beside the jetpack */
+#define KSPCORE_EVA_PACK_BACKPACK_ALONE 4u   /* BackpackStTransform */
+#define KSPCORE_EVA_PACK_STORAGE 8u          /* StorageTransform */
+#define KSPCORE_EVA_PACK_STORAGE_SLIM 16u    /* StorageSlimTransform */
+#define KSPCORE_EVA_PACK_CHUTE_JETPACK 32u   /* ChuteJetpackTransform: the parachute on the jetpack */
+#define KSPCORE_EVA_PACK_CHUTE_ALONE 64u     /* ChuteStTransform */
+#define KSPCORE_EVA_PACK_CHUTE_CONTAINER 128u /* ChuteContainerTransform */
+
+typedef struct kspcore_eva_look {
+    uint32_t struct_size;       /* in: sizeof(kspcore_eva_look) */
+    uint32_t packs;             /* KSPCORE_EVA_PACK_* */
+    const char* suit_combo;     /* ProtoCrewMember.ComboId: the name of a SuitCombos.StockCombos entry; "": the prefab's own suit */
+    const char* suit_texture;   /* ProtoCrewMember.SuitTexturePath, NormalTexturePath: a GameDatabase texture; "": the combination's */
+    const char* normal_texture; /* texts: valid until the next kspcore_eva_* call */
+    const char* flag_url;       /* Part.flagURL: the flag on the packs */
+    int32_t chute_state;        /* ModuleParachute.deploymentStates: 0 stowed, 1 active, 2 semi deployed, 3 deployed, 4 cut; -1: no parachute */
+    float chute_semi_speed;     /* semiDeploymentSpeed, deploymentSpeed: how fast its two clips play */
+    float chute_full_speed;
+    float chute_semi_pitch;     /* semiDeployedChuteForwardPitch, degrees */
+} kspcore_eva_look;
+
+/* 1 with *out filled, 0 when `vessel_id` is no kerbal outside, -1 on error. vessel_id 0: the active vessel. */
+int kspcore_eva_get_look(kspcore_sim* sim, uint32_t vessel_id, kspcore_eva_look* out);
+
+typedef struct kspcore_eva_jets {
+    const char* group; /* Part.fxGroups name: "X+", "X-", "Y+", ..., "Pitch+", "Yaw-", "Roll+" ... */
+    int32_t on;        /* FXGroup.SetLatch */
+    float power;       /* FXGroup.SetPower */
+} kspcore_eva_jets;
+
+/* The twelve groups of jets of its jetpack as KerbalEVA.updateJetpackEffects left them; the result is their number (0 before the first). */
+size_t kspcore_eva_jet_groups(kspcore_sim* sim, uint32_t vessel_id, kspcore_eva_jets* out, size_t capacity);
+
 #ifdef __cplusplus
 }
 #endif

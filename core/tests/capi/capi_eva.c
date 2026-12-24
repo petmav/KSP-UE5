@@ -75,6 +75,37 @@ static int state_of(uint32_t vessel_id) {
 
 static void look(void) { CHECK(state_of(kerbal) == 1); }
 
+/* WP-UE-32: 1 when exactly these groups of jets blow, each with a power of 0..1 */
+static int only_jets(const char* a, const char* b) {
+    kspcore_eva_jets jets[16];
+    const size_t n = kspcore_eva_jet_groups(sim, kerbal, jets, 16);
+    size_t i;
+    int found = 0;
+    if (n != 12) return 0;
+    for (i = 0; i < n; ++i) {
+        if (jets[i].on == 0) continue;
+        if (strcmp(jets[i].group, a) != 0 && strcmp(jets[i].group, b) != 0) return 0;
+        if (!(jets[i].power > 0.0f && jets[i].power <= 1.0001f)) return 0;
+        ++found;
+    }
+    return found > 0;
+}
+
+/* WP-UE-32: what is drawn besides the clips: the packs of the default inventory (a jetpack and a parachute), the suit, the flag, the parachute */
+static void check_look(int jetpack, int chute_usable) {
+    kspcore_eva_look l;
+    memset(&l, 0, sizeof l);
+    l.struct_size = sizeof l;
+    CHECK(kspcore_eva_get_look(sim, 1, &l) == 0); /* no such vessel */
+    CHECK(kspcore_eva_get_look(sim, kerbal, &l) == 1);
+    printf("look      packs %02x  suit \"%s\" \"%s\"  flag \"%s\"  parachute %d (%.2f, %.2f)\n", l.packs, l.suit_combo, l.suit_texture, l.flag_url, l.chute_state,
+           l.chute_semi_speed, l.chute_full_speed);
+    CHECK(((l.packs & KSPCORE_EVA_PACK_JETPACK) != 0) == jetpack);
+    if (jetpack) CHECK((l.packs & (KSPCORE_EVA_PACK_CHUTE_JETPACK | KSPCORE_EVA_PACK_BACKPACK)) == (chute_usable ? KSPCORE_EVA_PACK_CHUTE_JETPACK : KSPCORE_EVA_PACK_BACKPACK));
+    CHECK(l.chute_state >= 0 && l.chute_state <= 1);
+    CHECK(l.chute_semi_speed > 0.0f && l.chute_full_speed > 0.0f && l.chute_semi_pitch > 0.0f);
+}
+
 static int in_state(const char* name) { return strcmp(eva.fsm_state, name) == 0; }
 
 static void trace(const char* what) {
@@ -811,6 +842,7 @@ static void orbit(void) {
     look();
     CHECK(in_state("Idle (Floating)"));
     CHECK((eva.flags & KSPCORE_EVA_JETPACK_DEPLOYED) == 0);
+    check_look((eva.flags & KSPCORE_EVA_HAS_JETPACK) != 0, 1);
     tap(KEY_R);
     look();
     CHECK((eva.flags & KSPCORE_EVA_JETPACK_DEPLOYED) != 0);
@@ -835,6 +867,7 @@ static void orbit(void) {
             for (k = 0; k < 3; ++k) push[k] += w[k] * EVA_REF_PACK_THRUST / mass * DT;
         }
         CHECK(fabs(sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) - 1.0) < 1e-6 && l[2] < -0.999f); /* full, backwards (the kerbal turns while it gives the command) */
+        if (i == 0) CHECK(only_jets("Z-", "Z-")); /* before it turns, only the jets that push backwards */
         commands += (sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) + sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])) * DT;
     }
     CHECK_NEAR(fuel - eva.propellant, EVA_REF_PACK_RATE * commands, 1e-6);

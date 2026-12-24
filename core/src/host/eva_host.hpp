@@ -124,6 +124,8 @@ public:
     size_t Crew(uint32_t partFlightId, kspcore_eva_crew_member* out, size_t capacity);
     bool State(uint32_t vesselId, kspcore_eva_state& out);
     size_t AnimationStates(uint32_t vesselId, kspcore_eva_animation* out, size_t capacity);
+    bool Look(uint32_t vesselId, kspcore_eva_look& out);
+    size_t JetGroups(uint32_t vesselId, kspcore_eva_jets* out, size_t capacity);
 
     // the colliders of a kerbal part (VesselPhysicsOptions::colliders asks first); false: not a kerbal of this host
     bool Colliders(const Part& part, std::vector<physics::ColliderProxy>& out) const;
@@ -177,7 +179,7 @@ private:
     std::map<uint32_t, std::unique_ptr<EvaCollider>> solids_;                 // a part's solid colliders as one, by flightID
     std::map<std::string, bool> hasTriggers_;      // by part name
     float realtime_ = 0.0f;
-    std::string stateText_[4];
+    std::string stateText_[4], lookText_[4];
     std::vector<std::array<std::string, 3>> crewText_;
     std::string prompts_;  // the key prompts of this frame (ScreenMessageStyle.KERBAL_EVA)
 };
