@@ -106,6 +106,8 @@ public:
     static const char* TextureFile(const std::string& url);
 };
 
+class CommNetHost;
+
 class GameHost {
 public:
     GameHost();
@@ -141,6 +143,7 @@ public:
     InventoryHost& Inventory();  // kspcore_inventory.h; throws outside a flight or editor scene
     SpaceCenterHost& SpaceCenter();  // WP-46a
     CareerHost& Career();            // WP-46c
+    CommNetHost& CommNet();          // WP-39c (ksp/host/commnet_host.hpp)
     // WP-46c: the mission summary of the last recovery, until it is dismissed or the scene ends (nullptr: none)
     const KSP::UI::Screens::MissionRecoveryDialog* RecoveryDialog() const;
     // WP-46c: the editor's entry purchase offer for a part; throws without an editor scene
