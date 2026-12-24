@@ -13,6 +13,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "capi_autosave_off.h"
 #include "kerbalx_pilot.h"
 #include "kspcore/kspcore_c.h"
 
@@ -133,6 +134,7 @@ int main(int argc, char** argv) {
     CHECK(kspcore_game_launch_craft(sim, argv[5], "LaunchPad") == 1);
     CHECK(kspcore_frame(sim, KX_DT) == 1);
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT) == 1);
+    CHECK(autosave_off(sim));
     if (failures) {
         printf("last error: %s\n", kspcore_last_error());
         return 1;

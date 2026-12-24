@@ -520,9 +520,13 @@ ResearchAndDevelopment::~ResearchAndDevelopment() {
 
 void ResearchAndDevelopment::ResetStatics() {
     experiments.reset();
+    ForgetMiniBiomes();
+    techTitles.Clear();
+}
+
+void ResearchAndDevelopment::ForgetMiniBiomes() {
     minibiomesbyScienceID.reset();
     minibiomesbyUnityTag.reset();
-    techTitles.Clear();
 }
 
 // ResearchAndDevelopment.cs:53

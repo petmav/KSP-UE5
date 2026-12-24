@@ -738,7 +738,7 @@ EngineThrustResult ModuleEngines::ThrustUpdate(const EngineFlightInput& in) {
                     out.forces.push_back(f);
                 }
             }
-            out.exhaustDamage = true;  // EngineExhaustDamage(): raycast damage, WP-20 / WP-22
+            out.exhaustDamage = true;  // EngineExhaustDamage(): done by physics::ExhaustDamage (WP-28c)
         }
         double num = 1.0;
         if (p->fields.machNumber > static_cast<double>(Get<float>("machLimit")))

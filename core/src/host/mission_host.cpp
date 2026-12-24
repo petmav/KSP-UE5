@@ -34,6 +34,7 @@
 #include "ksp/orbit/orbit_driver.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_loader.hpp"
+#include "ksp/resources/resource_flow_host.hpp"
 #include "ksp/save/game.hpp"
 #include "ksp/save/game_parameters.hpp"
 #include "ksp/save/game_persistence.hpp"
@@ -42,6 +43,7 @@
 #include "ksp/ship/ship_construction.hpp"
 #include "ksp/space_center/high_logic.hpp"
 #include "ksp/space_center/psystem_setup.hpp"
+#include "ksp/staging/stage_manager.hpp"
 #include "ksp/util/ksp_util.hpp"
 #include "ksp/vessel/vessel.hpp"
 
@@ -232,6 +234,22 @@ void MissionHost::Install() {
         scene_.MissionScreenMessage(Loc::Format(m.text), m.duration);
     };
     M::NodeLibraryEnvironment::forceSetActiveVessel = [](Vessel* v) { FlightGlobals::ForceSetActiveVessel(v); };
+    // WP-FIX-20: the nodes that act on a vessel only recorded what they would do (ActionPartExplode.cs:70, :94, ActionVesselExplode.cs:39,
+    // ActionPartResourceAmount.cs:39, ActionPartResourceDrain.cs:225, ActionVesselStage.cs:21)
+    M::NodeLibraryEnvironment::findLoadedPart = [](uint32_t id) {
+        Part* p = nullptr;
+        return FlightGlobals::FindLoadedPart(id, p) ? p : nullptr;
+    };
+    M::NodeLibraryEnvironment::findNearestControllableVessel = [](Vessel* v) { return FlightGlobals::FindNearestControllableVessel(v); };
+    M::NodeLibraryEnvironment::explodePart = [](Part* p) {
+        for (Vessel* v : FlightGlobals::VesselsLoaded)  // ActionVesselExplode waits between its parts: one of them can be gone by now
+            if (std::find(v->parts.begin(), v->parts.end(), p) != v->parts.end()) return p->explode();
+    };
+    M::NodeLibraryEnvironment::vesselRequestResource = [](Vessel* v, Part* part, int id, double demand, bool usePriority) {
+        IResourceVessel* sets = ResourceFlowEnvironment::vesselHost ? ResourceFlowEnvironment::vesselHost(v) : nullptr;
+        return sets != nullptr ? sets->RequestResource(part, id, demand, usePriority, false) : 0.0;
+    };
+    M::NodeLibraryEnvironment::activateNextStage = [] { StageManager::ActivateNextStage(); };
     // MessageNodeDialog.Spawn: the dialog is the user interface's (kspcore_mission_close_dialog presses its button)
     M::NodeLibraryEnvironment::spawnMessageDialog = [this](M::NodeLibraryEnvironment::DialogMessage&& d) {
         dialogs_.push_back(Dialog{d.heading, d.message, d.buttonLabel, std::move(d.dialogClosed)});

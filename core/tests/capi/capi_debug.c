@@ -50,7 +50,7 @@ static void fact_text(const char* key, const char* text) {
 }
 
 /* the sum of one resource over every part of the active vessel */
-static double resource(const char* name) {
+static double resource_sum(const char* name, int capacity) {
     const kspcore_vessel_state* v = active();
     double sum = 0.0;
     uint32_t i;
@@ -60,10 +60,11 @@ static double resource(const char* name) {
         memset(r, 0, sizeof r);
         n = kspcore_part_resources(sim, snap()->parts[v->first_part + i].id, r, 8);
         for (k = 0; k < n && k < 8; ++k)
-            if (strcmp(r[k].name, name) == 0) sum += r[k].amount;
+            if (strcmp(r[k].name, name) == 0) sum += capacity ? r[k].max_amount : r[k].amount;
     }
     return sum;
 }
+static double resource(const char* name) { return resource_sum(name, 0); }
 
 static const kspcore_body_state* body(const char* name) {
     const kspcore_snapshot_view* s = snap();
@@ -191,7 +192,11 @@ int main(int argc, char** argv) {
     v0 = active()->altitude;
     frames(200);
     CHECK(active()->altitude > v0 + 5.0); /* it flies */
-    CHECK(resource("LiquidFuel") == fuel0 && resource("SolidFuel") == solid0 && resource("ElectricCharge") == charge0);
+    CHECK(resource("LiquidFuel") == fuel0 && resource("SolidFuel") == solid0);
+    /* Part.cs:6486 frees requests (demand > 0) only: what the engines' alternators give is still stored (WP-28c), up to the batteries' capacity */
+    printf("electric charge %.17g -> %.17g of %.17g\n", charge0, resource("ElectricCharge"), resource_sum("ElectricCharge", 1));
+    CHECK(charge0 < resource_sum("ElectricCharge", 1));
+    CHECK(resource("ElectricCharge") == resource_sum("ElectricCharge", 1));
     fact_text("cheats_on", OK("/cheat"));
     OK("/cheat infinitepropellant off");
     OK("/cheat infiniteelectricity");
