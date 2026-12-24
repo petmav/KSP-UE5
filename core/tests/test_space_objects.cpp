@@ -8,6 +8,8 @@
 // Sentinel orbit fields of the sentinel-orbit table (SYNTHETIC), the fixture vessels of the behaviour cases.
 #include "world38b.hpp"
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/celestial/planetarium.hpp"
+#include "ksp/dotnet/number.hpp"
 #include "ksp/core/coroutine.hpp"
 #include "ksp/fineprint/sentinel.hpp"
 #include "ksp/fineprint/space_objects.hpp"
@@ -1546,4 +1548,50 @@ TEST_CASE("wpfix9 CometVessel.OnStart: kept on a vessel with its comet part, rem
         CHECK(v.vesselRanges.orbit.load != 11.0f);
         v.comet = nullptr;
     }
+}
+
+// WP-38e: the asteroid KSP itself spawned into testdata/saves/physprofile/persistent.sfs (the harness's KSP 1.12.5 save, UT 0.02 when it
+// appeared). SCENARIO ScenarioDiscoverableObjects holds lastSeed, the seed of that spawn; replaying SpawnLastAsteroid from it must give
+// the name, class, lifetime and orbit the game wrote.
+TEST_CASE("WP-38e SpawnLastAsteroid replays the asteroid of a real KSP save from its lastSeed") {
+    const std::string path = std::string(KSPCORE_PROJECT_ROOT) + "/core/testdata/saves/physprofile/persistent.sfs";
+    const std::unique_ptr<ConfigNode> root = ConfigNode::Load(path);
+    REQUIRE(root != nullptr);
+    const ConfigNode* game = root->GetNode("GAME");
+    REQUIRE(game != nullptr);
+    const ConfigNode* real = nullptr;
+    for (const ConfigNode* v : game->GetNode("FLIGHTSTATE")->GetNodes("VESSEL"))
+        if (v->GetValue("type") == "SpaceObject") real = v;
+    int seed = 0;
+    for (const ConfigNode* sc : game->GetNodes("SCENARIO"))
+        if (sc->GetValue("name") == "ScenarioDiscoverableObjects") REQUIRE(dotnet::TryParseInt32(sc->GetValue("lastSeed"), seed));
+    REQUIRE(real != nullptr);
+    REQUIRE(seed != 0);
+
+    Space38d s;
+    Planetarium::SetUniversalTime(0.02);
+    ScenarioDiscoverableObjects sdo;
+    sdo.Awake();
+    sdo.setLastSeed(seed);
+    sdo.SpawnLastAsteroid();
+    const ConfigNode& n = LastNode();
+    CHECK(n.GetValue("name") == real->GetValue("name").value_or(""));
+    const ConfigNode* discovery = n.GetNode("DISCOVERY");
+    const ConfigNode* realDiscovery = real->GetNode("DISCOVERY");
+    CHECK(discovery->GetValue("size") == realDiscovery->GetValue("size").value_or(""));
+    CHECK(n.GetNode("PART")->GetValue("uid") == real->GetNode("PART")->GetValue("uid").value_or(""));
+    double worst = 0.0;
+    const auto same = [&](const ConfigNode& mine, const ConfigNode& theirs, const char* name) {
+        const double a = NodeD(mine, name), b = NodeD(theirs, name);
+        const double rel = b == 0.0 ? std::fabs(a) : std::fabs(a - b) / std::fabs(b);
+        worst = std::max(worst, rel);
+        INFO(name << ": core " << a << ", KSP " << b << ", relative " << rel);
+        CHECK(rel <= 1e-9);
+    };
+    same(*discovery, *realDiscovery, "lifetime");
+    same(*discovery, *realDiscovery, "refTime");
+    const ConfigNode* orbit = n.GetNode("ORBIT");
+    const ConfigNode* realOrbit = real->GetNode("ORBIT");
+    for (const char* name : {"SMA", "ECC", "INC", "LPE", "LAN", "MNA", "EPH", "REF"}) same(*orbit, *realOrbit, name);
+    MESSAGE("WP-38e real asteroid: largest relative difference " << worst);
 }
