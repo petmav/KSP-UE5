@@ -12401,6 +12401,22 @@ models showed colours written to the real renderers of the docking port, the Mk1
 
 Cost on this PC, 100 spotlights: 0.34 ms per frame off, 0.44 ms on; reading both lists 0.05 ms.
 
+Whole suite on `f5798f283` (main 94e49fa4 merged, fresh build first, then an incremental one after the older tests were updated), 2026-12-24: ctest 157/157,
+`--order-by=rand -rs=11` and `-rs=27` 1287/1287 cases, `pr_review.py` 0 failing. State hashes: flight slice `2c4ae66445a41c81`, rover
+`3e679ae85414adbb`, `capi.kerbalx_orbit` `1bf3edcdaef15470` (without #152), autosave `88070a57bd988b81`. Main's int17 (WP-FIX-21, WP-FIX-22) was
+merged afterwards; on that head (`128daf08d`) only the tests this package touches ran: `capi.lights*`, `capi.processing*`,
+`tools.wp48a_tables`, `tools.wp28c_module_ticks`, `tools.wpfix20_unset_hooks` (9/9) and the unit files `test_modules.cpp`, `test_resource_modules.cpp`,
+`test_fineprint*`, `test_lighting.cpp` (83/83). The case "WP-PERF-1 FieldStore::IndexOf" fails when run without the fineprint tests, which register
+`SentinelModule`.
+
+`progress.csv` is unchanged (WP-48 0.46): the rescore of 2026-12-24 counts this drawing package by what a player can see in Unreal, and nothing is
+drawn yet. Origin of the new data file `testdata/wp48a/lighting_tables.json`: the `PART` cfgs of `testdata/GameData-mirror` through
+`tools/wp48a/tables_reference.py`, sha256 `2998a3d52d37f465a8dab294907da335f2c6ef3a4d486a972fe97851f6f702ab`.
+
+Older tests changed because the classes exist now: `test_modules.cpp` (the unregistered example is `ModuleSurfaceFX`; the two new roles),
+`test_resource_modules.cpp` (the light's own input resource, `ModuleLight.cs:922`), `tools/wpfix20/unset_hooks_allowed.txt` (two hooks have a
+default now), `tools/wp28c/module_ticks.py` (three ticks are called).
+
 ### Behaviour of KSP that may surprise (ported as is)
 - A light that runs out of charge switches itself off (`ModuleLight.cs:1043`) and stays off when charge returns. With the Light group still set,
   one press of U sends "off", the next "on".
