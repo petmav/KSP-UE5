@@ -107,6 +107,7 @@ NAME_ALIAS.update({"PercentMinus": "btnPercentMinusClick", "PercentPlus": "btnPe
                    "ToScaled": "LocalToScaledSpace", "DetachTarget": "DetachPatchedConicsSolver"})
 # WP-28c: C++ destructors that are the MonoBehaviour OnDestroy, the property behind ProcessingVessel's text
 NAME_ALIAS.update({"~ModuleActiveRadiator": "OnDestroy", "~ModuleCoreHeat": "OnDestroy", "~ModuleResourceDrain": "OnDestroy", "SituationText": "SituationString"})
+NAME_ALIAS.update({"SetReferenceTransformName": "SetReferenceTransform"})  # WP-FIX-20: Part.SetReferenceTransform(Transform), the transform by its name
 CITE = re.compile(r"^(\s*)// (?:([A-Za-z0-9_/]+)\.cs)?:(\d+)\b")
 FUNC = re.compile(r"(\w+)::(~?\w+)\s*\(")
 

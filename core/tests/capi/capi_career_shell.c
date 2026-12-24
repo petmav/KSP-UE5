@@ -292,9 +292,11 @@ int main(int argc, char** argv) {
         command(KSPCORE_CMD_RECOVERY_DISMISS, 0, 0, 0.0, 0.0, NULL);
         CHECK(kspcore_recovery_dialog_get(sim) == NULL);
     }
-    /* a recovery on the pad refunds at most what the rollout cost: an uncharged rollout would leave more than before the launch */
-    CHECK(funds_now() <= funds + 0.5);
-    printf("funds before the launch %.0f, after the recovery %.0f\n", funds, funds_now());
+    /* a recovery on the pad refunds at most what the rollout cost: an uncharged rollout would leave more than before the launch. The first science from Kerbin is a
+     * milestone, 3200 funds (WP-FIX-20: CelestialBodyScience.cs:42-55, ProgressUtilities.cs:441, :473; first_science of tools/wp46b/career_flight_reference.py) */
+    printf("funds before the launch %.1f, after the recovery %.1f\n", funds, funds_now());
+    CHECK(funds_now() <= funds + 3200.0 + 0.5);
+    CHECK(funds_now() > funds + 0.5); /* it was paid */
 
     /* ---- R&D ------------------------------------------------------------------------------------------------------------------- */
     puts("-- research");

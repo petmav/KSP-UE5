@@ -23,7 +23,7 @@ extern "C" {
 #define KSPCORE_CMD_SCIENCE_CLOSE 118          /* Dismiss: the data of every page is kept */
 #define KSPCORE_CMD_RECOVERY_DISMISS 119       /* the mission summary's last button */
 #define KSPCORE_CMD_EDITOR_PURCHASE_PART 120   /* text: a part name (PartListTooltipController.onPurchase) */
-#define KSPCORE_CMD_FLIGHT_AUTOSAVE 121        /* i0: 1 on, 0 off (the default): FlightAutoSave. KSP has it on. A save marks
+#define KSPCORE_CMD_FLIGHT_AUTOSAVE 121        /* i0: 1 on (the default, as in KSP), 0 off: FlightAutoSave. A save marks
                                                 * landed debris at the KSC, which then vanishes once unloaded, as in KSP
                                                 * (FlightState.cs:57); nothing else changes (core/STATUS.md, WP-FIX-14) */
 

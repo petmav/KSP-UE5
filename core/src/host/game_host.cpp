@@ -18,10 +18,11 @@
 #include <utility>
 #include <vector>
 
-#include "engine_thrust_transforms.hpp"
 #include "flight_frame.hpp"
 #include "rails_vessels.hpp"
 #include "host_internal.hpp"
+#include "part_transforms.hpp"
+#include "scene_hooks.hpp"
 #include "eva_host.hpp"
 #include "mission_host.hpp"
 #include "career_host.hpp"
@@ -58,6 +59,7 @@
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/inventory/inventory.hpp"
 #include "ksp/kerbals/crew_manifest.hpp"
+#include "ksp/kerbals/kerbal_misc.hpp"
 #include "ksp/modules/module_decouplers.hpp"
 #include "ksp/modules/module_docking_node.hpp"
 #include "ksp/modules/module_engines.hpp"
@@ -223,66 +225,6 @@ struct FrameStagingHost final : FlightStagingHost {
 };
 
 // ---- engine models (host glue: the model reader's answer to Part.FindModelTransforms) -----------------------------------------------
-// The part-space thrust transforms of the staged stock engines (core/data/engine_thrust_transforms.json, WP-17b: extracted from the
-// game's own .mu files by tools/wp17/mu_transforms.py). The shell's model reader (WP-UE-05) replaces this with the .mu node tree later.
-struct EngineModels {
-    wp17b::EngineThrustTransforms data;
-    explicit EngineModels(const std::string& jsonPath) : data(wp17b::EngineThrustTransforms::Load(jsonPath)) {}
-    std::vector<PartTransform> Local(const Part& part, const std::string& transformName) const {
-        std::vector<PartTransform> out;
-        if (part.partInfo == nullptr) return out;
-        const auto it = data.Parts().find(part.partInfo->name);
-        if (it == data.Parts().end()) return out;
-        for (const auto& t : it->second.transforms) {
-            if (t.name != transformName) continue;
-            PartTransform l;
-            l.position = t.partSpacePosition;
-            l.rotation = wp17b::EngineThrustTransforms::ChainRotation(t);
-            out.push_back(l);
-        }
-        return out;
-    }
-    std::vector<ModelTransformChain> Chains(const Part& part, const std::string& name) const {
-        std::vector<ModelTransformChain> out;
-        if (part.partInfo == nullptr) return out;
-        const auto it = data.Parts().find(part.partInfo->name);
-        if (it == data.Parts().end()) return out;
-        for (const auto& t : it->second.transforms) {
-            ModelTransformChain c;
-            for (size_t i = 0; i < t.chainNames.size(); ++i) {
-                ModelTransformNode n;
-                n.name = t.chainNames[i];
-                n.localPosition = t.chainPositions[i];
-                n.localRotation = t.chainRotations[i];
-                n.localScale = t.chainScales[i];
-                c.push_back(n);
-                if (n.name != name) continue;
-                bool seen = false;
-                for (const ModelTransformChain& o : out) seen = seen || (o.size() == c.size() && ChainIsAncestorOrSelf(o, c));
-                if (!seen) out.push_back(c);
-            }
-        }
-        return out;
-    }
-    void Install(PartModuleForces& forces) {
-        ModuleEngines::findModelTransforms = [this](Part& p, const std::string& name) {
-            std::vector<PartTransform> w;
-            for (const PartTransform& l : Local(p, name)) w.push_back(ChildTransform(p.partTransform, l));
-            return w;
-        };
-        forces.hooks.engineThrustTransforms = [this](Part& p, const ModuleEngines& e) { return Local(p, e.Get<std::string>("thrustVectorTransformName")); };
-        const ModelTransformChains chains = [this](Part& p, const std::string& name) { return Chains(p, name); };
-        forces.hooks.modelTransformChains = chains;
-        ModuleGimbal::findModelTransforms = GimbalFindModelTransformsHook(chains);
-        ModuleGimbal::isThrustTransformInChildren = ThrustBelowGimbalHook(chains);
-    }
-    ~EngineModels() {
-        ModuleEngines::findModelTransforms = nullptr;
-        ModuleGimbal::findModelTransforms = nullptr;
-        ModuleGimbal::isThrustTransformInChildren = nullptr;
-    }
-};
-
 // The reduced .mu files of the stock engines behind MuPartColliders (WP-mucol): used for a part whose .mu in the game root is a
 // zero-byte stub (the repository's GameData mirror). A real game root reads the .mu itself. Origin: reduced_model_dir/
 // mucollider_reference.json (the sha256 of every original is in that file).
@@ -544,9 +486,13 @@ struct GameHost::Impl : MissionHostScene {
     std::unique_ptr<KSP::UI::Screens::MissionRecoveryDialog> recovery;
     std::shared_ptr<Coroutine> autoSave;
     Enumerator FlightAutoSave();
-    bool autoSaveOn = false;  // KSPCORE_CMD_FLIGHT_AUTOSAVE
+    bool autoSaveOn = true;  // KSPCORE_CMD_FLIGHT_AUTOSAVE switches it off (WP-FIX-20: on by default, as in KSP)
     void CareerCommand(const kspcore_command& c);
     void UpdateCareerDialogs();
+    void ScreenLine(const std::string& text, float seconds, int style, int slot) {  // WP-FIX-20 (scene_hooks.hpp)
+        const double d[1] = {static_cast<double>(seconds)};
+        PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, style, slot, 0, text.c_str(), d, 1);
+    }
     void EndScene();
     void BuildSnapshot();
     void AddNodes(PartModel& model, uint32_t partId);
@@ -594,7 +540,7 @@ struct GameHost::Impl::Flight {
     PhysicsBubbleOptions bubbleOptions;
     std::unique_ptr<PhysicsBubble> bubble;
     std::unique_ptr<OrbitPhysicsManager> opm;
-    std::unique_ptr<EngineModels> engines;
+    std::unique_ptr<PartTransforms> transforms;         // WP-FIX-20: thrust, gimbal, RCS and intake transforms of the parts
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
     std::unique_ptr<MovingColliders> movers;            // WP-FIX-17: the colliders that ride on them
     std::unique_ptr<FxHost> fxHost;                         // WP-UE-16b: effects (before `models` in destruction order)
@@ -801,6 +747,10 @@ GameHost::Impl::Impl() {
     SaveEnvironment& env = SaveEnvironment::Current();
     env.getPartInfoByName = [&data](std::string_view n) { return data.parts.getPartInfoByName(n); };
     env.partExists = [&data](std::string_view n) { return data.parts.getPartInfoByName(n) != nullptr; };
+    env.partCrewCapacity = [&data](std::string_view n) {  // ProtoVessel.cs:484 (WP-FIX-20): the empty seats of a vessel in the save
+        const AvailablePart* ap = data.parts.getPartInfoByName(n);
+        return ap != nullptr && ap->partPrefab ? ap->partPrefab->fields.CrewCapacity : 0;
+    };
     // ShipTemplate.cs:146-153: the craft list marks a craft with parts the game has not researched (no R&D, a sandbox game: all are there)
     ShipTemplateEnvironment::isExperimentalPart = [](const AvailablePart& p) { return ResearchAndDevelopment::IsExperimentalPart(&p); };
     ShipTemplateEnvironment::partTechAvailable = [](const AvailablePart& p) { return ResearchAndDevelopment::PartTechAvailable(&p); };
@@ -894,6 +844,7 @@ GameHost::Impl::~Impl() {
     KerbalInventory::ClearAll();
     KerbalInventory::Uninstall();
     loop.reset();
+    ResearchAndDevelopment::ForgetMiniBiomes();  // WP-FIX-20: they point into the bodies
     sys.reset();
     Planetarium::Zup = Planetarium::AwakeZup(0.0);
     InputEnvironment::device = nullptr;
@@ -933,6 +884,8 @@ GameHost::Impl::Flight::~Flight() {
     switching.reset();
     ModuleDecouplerBase::forceSetActiveVessel = nullptr;
     FlightGlobals::env.postScreenMessage = nullptr;
+    ProtoCrewMember::PostScreenMessage = nullptr;
+    ModuleExperienceManagement::postScreenMessage = nullptr;
     StopCameras();
     DetachVesselComponents();
     sasUi.reset();
@@ -960,6 +913,8 @@ GameHost::Impl::Flight::~Flight() {
     eva.reset();  // after the kerbals' parts, before the bubble
     movers.reset();
     wheels.reset();
+    ClearFlightHooks();
+    transforms.reset();  // reads the models
     models.reset();
     kscHost.reset();
     if (bubble && terrainBody != nullptr) bubble->Contacts().DropTerrain(*terrainBody);
@@ -984,7 +939,6 @@ GameHost::Impl::Flight::~Flight() {
     FlightInputHandler::fetch = nullptr;
     FlightInputHandler::state = FlightCtrlState();
     HighLogic::LoadedSceneIsFlight = false;
-    engines.reset();
     bubble.reset();
     world.reset();
     TimeWarp::fetch = nullptr;
@@ -1072,13 +1026,13 @@ void GameHost::Impl::Flight::Compose() {
     // the rotating frame of the home body: a launch assembles the ship in it; a resumed flight leaves it in Awake
     SetHomeReferenceFrame(im.sys->Bodies(), kerbin, true);
     im.planetarium.UpdateCBs();
-    // the engines with their real thrust transforms (WP-17b data)
-    engines = std::make_unique<EngineModels>(cfg.dataDir + "/engine_thrust_transforms.json");
-    engines->Install(bubble->ModuleForces());
     // WP-UE-10: the parts' models. Before any part is instantiated: the modules look their transforms up from OnAwake on
     models = std::make_unique<PartModelHost>(
         [](const Part& p) { return p.partInfo != nullptr ? GameProcess::Prototype(GameProcess::ModelId(p.partInfo->name)) : nullptr; }, bubble.get());
     models->Install();
+    transforms = std::make_unique<PartTransforms>(cfg.dataDir + "/engine_thrust_transforms.json", *models);
+    transforms->Install(bubble->ModuleForces());
+    InstallFlightHooks([this](const std::string& text, float seconds, int style, int slot) { im.ScreenLine(text, seconds, style, slot); });  // WP-FIX-20
     // Part.FindModelTransform for the docking and grapple nodes (ModuleDockingNode.cs:311, ModuleGrappleNode.cs): the world pose of a transform of the
     // part's model, at its current local transforms; no model or no such transform: null
     DockingEnvironment::modelTransformPose = [this](Part& p, const std::string& name) -> std::optional<DockPose> {
@@ -1551,6 +1505,12 @@ void GameHost::Impl::Flight::StartSwitching() {
         im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
     };
     FlightGlobals::env.postScreenMessage = message;
+    // WP-FIX-20: a kerbal gained a level or is back on duty (ProtoCrewMember.cs), a crew that cannot be levelled up (ModuleExperienceManagement.cs)
+    ProtoCrewMember::PostScreenMessage = [this](const std::string& text, float duration) {
+        const double d[1] = {duration};
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
+    };
+    ModuleExperienceManagement::postScreenMessage = ProtoCrewMember::PostScreenMessage;
     switching = std::make_unique<VesselSwitching>();
     switching->env.mapIsEnabled = [this] { return MapShown(); };
     switching->env.paused = [] { return FlightDriver::pause; };
@@ -2158,6 +2118,7 @@ void GameHost::Impl::CareerCommand(const kspcore_command& c) {
 // after a frame: the science messages reach the screen, and a recovery's mission summary is taken from VesselRecovery
 void GameHost::Impl::UpdateCareerDialogs() {
     career.Science().Update([this](const std::string& text, float duration) { MissionScreenMessage(text, duration); });
+    if (flight) ShowModuleMessages([this](const std::string& text, float seconds, int style, int slot) { ScreenLine(text, seconds, style, slot); });
     if (ScenarioRunner::Instance() == nullptr) return;
     for (const std::unique_ptr<ScenarioModule>& module : ScenarioRunner::GetLoadedModules())
         if (auto* v = dynamic_cast<VesselRecovery*>(module.get()))

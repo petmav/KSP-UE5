@@ -179,21 +179,8 @@ void EditorHost::State::Compose() {
     modelColliders->AddMuColliders(*muColliders);
     pick = std::make_unique<EditorPick>([this](Part& p) -> const mu::PartModelRig* { return models->LiveRig(p).get(); },
                                         [this](const Part& p) { return muColliders->Shapes(p); });
-    engineTransforms = std::make_unique<wp17b::EngineThrustTransforms>(wp17b::EngineThrustTransforms::Load(cfg.dataDir + "/engine_thrust_transforms.json"));
-    ModuleEngines::findModelTransforms = [this](Part& p, const std::string& name) {  // Part.FindModelTransforms for the stock engines (WP-17b data)
-        std::vector<PartTransform> out;
-        if (p.partInfo == nullptr) return out;
-        const auto it = engineTransforms->Parts().find(p.partInfo->name);
-        if (it == engineTransforms->Parts().end()) return out;
-        for (const auto& t : it->second.transforms) {
-            if (t.name != name) continue;
-            PartTransform l;
-            l.position = t.partSpacePosition;
-            l.rotation = wp17b::EngineThrustTransforms::ChainRotation(t);
-            out.push_back(physics::ChildTransform(p.partTransform, l));
-        }
-        return out;
-    };
+    transforms = std::make_unique<PartTransforms>(cfg.dataDir + "/engine_thrust_transforms.json", *models);  // WP-FIX-20
+    transforms->Install();
 
     // ModuleLiftingSurface.OnCenterOfLiftQuery (ModuleLiftingSurface.cs:373): the home body's speed of sound outside a flight
     ModuleLiftingSurface::hooks.speedOfSound = [this](double pressure, double density) { return svc.kerbin->GetSpeedOfSound(pressure, density); };
@@ -388,7 +375,7 @@ void EditorHost::State::Teardown() {
     ShipConstruct::postScreenMessage = nullptr;
     ShipConstruct::editorRootPart = nullptr;
     ShipConstruction::env = ShipConstructionEnvironment{};
-    ModuleEngines::findModelTransforms = nullptr;
+    transforms.reset();
     ModuleLiftingSurface::hooks.speedOfSound = nullptr;
     DeltaVGlobals::homeBody = nullptr;
     DeltaVGlobals::appValues.reset();

@@ -190,6 +190,11 @@ add_executable(collider_motion ${PROJECT_SOURCE_DIR}/tools/wpfix17/collider_moti
 target_link_libraries(collider_motion PRIVATE kspcore)
 ksp_set_build_flags(collider_motion)
 target_include_directories(collider_motion PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
+# WP-FIX-20: the thrust, RCS and intake transforms of an install's models (by hand, not a test)
+add_executable(model_transforms ${PROJECT_SOURCE_DIR}/tools/wpfix20/model_transforms.cpp)
+target_link_libraries(model_transforms PRIVATE kspcore)
+ksp_set_build_flags(model_transforms)
+target_include_directories(model_transforms PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
 # WP-FIX-17: something inside the bays of the real game, before and after they open (by hand, not a test)
 add_executable(bays_by_hand ${PROJECT_SOURCE_DIR}/tools/wpfix17/bays_by_hand.c)
 target_include_directories(bays_by_hand PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -970,6 +975,45 @@ foreach(mode plain saves autosave)
 endforeach()
 set_tests_properties(capi.save_twin_plain PROPERTIES FIXTURES_SETUP save_twin)
 set_tests_properties(capi.save_twin_saves capi.save_twin_autosave PROPERTIES FIXTURES_REQUIRED save_twin)
+
+# WP-FIX-20: a stock jet from the runway through the C ABI: air by its intakes, five minutes of flight, closed intakes, the engine's ceiling
+add_executable(capi_jet_flight capi/capi_jet_flight.c)
+target_include_directories(capi_jet_flight PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_jet_flight PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_jet_flight PRIVATE m)
+endif()
+set(_jet_work ${CMAKE_CURRENT_BINARY_DIR}/capi_jet_flight_work)
+add_test(NAME capi.jet_flight
+         COMMAND capi_jet_flight ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_jet_work} ${_jet_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/SPH/Aeris 3A.craft")
+set_tests_properties(capi.jet_flight PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-FIX-20: an engine outside the host's table and an RCS block push where their models' transforms are. SYNTHETIC models (written by the test)
+add_executable(capi_model_thrust capi/capi_model_thrust.c)
+target_include_directories(capi_model_thrust PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_model_thrust PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_model_thrust PRIVATE m)
+endif()
+set(_thrust_work ${CMAKE_CURRENT_BINARY_DIR}/capi_model_thrust_work)
+add_test(NAME capi.model_thrust
+         COMMAND capi_model_thrust ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_thrust_work} ${_thrust_work}/ksp/saves -)
+set_tests_properties(capi.model_thrust PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-FIX-20: a hook of core/include that nothing in core/src fills fails this until it is filled or in the reviewed list (unset_hooks_allowed.txt)
+add_test(NAME tools.wpfix20_unset_hooks COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix20/unset_hooks.py)
+# WP-FIX-20: control points and the laboratory's transmission, which did nothing in a hosted flight (src/host/scene_hooks.cpp)
+add_executable(capi_scene_hooks capi/capi_scene_hooks.c)
+target_include_directories(capi_scene_hooks PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_scene_hooks PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_scene_hooks PRIVATE m)
+endif()
+set(_hooks_work ${CMAKE_CURRENT_BINARY_DIR}/capi_scene_hooks_work)
+add_test(NAME capi.scene_hooks
+         COMMAND capi_scene_hooks ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_hooks_work}/ksp/saves -)
+set_tests_properties(capi.scene_hooks PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
 # WP-40d: the editor's action groups, resource amounts, variants, part switches and subassemblies through kspcore_editor.h on the stock craft
 # Kerbal X; tools/wp40/vehicle_reference.py reads the craft and the .cfg files itself and checks the dump and the saved craft files.

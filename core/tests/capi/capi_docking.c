@@ -451,6 +451,29 @@ int main(int argc, char** argv) {
     CHECK(ports_of("undocked", ports, 8) == 2);
     for (i = 0; i < 2; ++i) CHECK(strncmp(ports[i].state, "Docked", 6) != 0);
 
+    /* ---- the other vessel's port as the target (ModuleDockingNode.cs:1252-1265, :1862, :1868; WP-FIX-20): its menu changes, the target is its vessel; leaving the
+     * flight with the port targeted leaves nothing behind that the next flight would read */
+    {
+        const uint32_t other = part_state(port_b)->vessel_id != active()->id ? port_b : port_a;
+        const int32_t other_vessel = part_state(other)->vessel_id;
+        CHECK(kspcore_view_target(sim)->target_vessel_id == 0);
+        CHECK(has_button(other, "SetAsTarget") && !has_button(other, "UnsetTarget"));
+        command(KSPCORE_CMD_PART_EVENT, (int)other, 0, 0.0, 0.0, "SetAsTarget");
+        frames(2);
+        CHECK(kspcore_view_target(sim)->target_vessel_id == other_vessel);
+        CHECK(!has_button(other, "SetAsTarget") && has_button(other, "UnsetTarget"));
+        command(KSPCORE_CMD_PART_EVENT, (int)other, 0, 0.0, 0.0, "UnsetTarget");
+        frames(2);
+        CHECK(kspcore_view_target(sim)->target_vessel_id == 0);
+        CHECK(has_button(other, "SetAsTarget") && !has_button(other, "UnsetTarget"));
+        command(KSPCORE_CMD_PART_EVENT, (int)other, 0, 0.0, 0.0, "SetAsTarget");
+        frames(2);
+        CHECK(kspcore_view_target(sim)->target_vessel_id == other_vessel);
+        fly("undocked", -1);
+        frames(20);
+        CHECK(snap()->vessel_count == 2);
+    }
+
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     printf("capi_docking: ok\n");

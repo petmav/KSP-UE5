@@ -1,5 +1,6 @@
 // WP-46b: see career_host.hpp.
 #include "career_host.hpp"
+#include "scene_hooks.hpp"
 #include "science_dialog.hpp"
 
 #include <algorithm>
@@ -346,6 +347,7 @@ struct CareerHost::Impl {
         };
         ScienceEnvironment::scheduler = &scheduler;
         TransmitterSeams(scheduler);
+        InstallCareerHooks();  // WP-FIX-20
 
         // SpaceCenter.cs:51: latitude / longitude from the KSC's place on the home world (the recovery factor's distance)
         spaceCenter = std::make_unique<SpaceCenter>();
@@ -519,6 +521,7 @@ void CareerHost::End() {
     m.spaceCenter.reset();
     m.variables.reset();
     m.science.Uninstall();
+    ClearCareerHooks();
     ScienceEnvironment::Reset();
     TransmitterEnvironment::Reset();
     CareerEnvironment::Reset();

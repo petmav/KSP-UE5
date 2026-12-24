@@ -36,6 +36,7 @@
 namespace ksp {
 
 class Part;
+class ScienceData;
 class Vessel;
 struct PartResource;
 
@@ -637,11 +638,10 @@ public:
     using PartModule::PartModule;
     IAnimatedModule* AsAnimatedModule() override { return this; }
     BaseEvent* perfSurv = nullptr;
-    // sendDataToComms (:60): the best transmitter (ScienceUtil.GetBestTransmitter) is the science package's. `transmit` receives the
-    // ScienceData's (dataAmount, subjectID, container flightID); unset: no transmitter (a screen message)
+    // sendDataToComms (:77): in place of the best transmitter (ScienceUtil.GetBestTransmitter), for tests; receives the ScienceData's (dataAmount, subjectID)
     std::function<bool(float dataAmount, const std::string& subjectID)> transmit;
-    uint32_t flightID = 0;  // part.flightID
-    // research and development (ResearchAndDevelopment.Instance.AddScience): unset: no instance
+    uint32_t flightID = 0;  // part.flightID; 0: asked of the part
+    // in place of ResearchAndDevelopment.Instance.AddScience, for tests
     std::function<void(float science)> addScience;
     void OnAwake() override;
     virtual void PerformSurvey();                     // :25 [KSPEvent]
@@ -661,6 +661,7 @@ public:
     int surveysCompleted = 0;                         // OnOrbitalSurveyCompleted fired
     ~ModuleOrbitalSurveyor() override;
 private:
+    void OnTriggeredData(ScienceData* data, Vessel* origin, bool xmitAborted);  // what CompleteSurvey is subscribed with
     bool subscribed_ = false;
 };
 
