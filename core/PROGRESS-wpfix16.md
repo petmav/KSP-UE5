@@ -39,3 +39,11 @@ Branch `wpfix16`, worktree `D:/Projects/wt-wpfix16`, base int12 (`66d1f2e0`).
 - New from the main session: `capi.fx_legacy` crashed once on GitHub (`linux-rel`, `uenext` c1524938, after 5 s) and passed on the repeat of the same job. In my
   runs without #133 (int12; int12 + this branch; int14 before #133 + this branch) the sanitizers report nothing in `capi_fx`. Next: 60 plain runs of c1524938 under gdb,
   valgrind memcheck (uninitialised memory, which AddressSanitizer does not see) and DRD (threads).
+
+## 16:40 (2026-12-24)
+
+- 10:02: main `630088bd` (#137: WP-FIX-17, WP-FIX-14) merged, Windows gates started. 10:14: the PC stopped. Nothing committed was lost; all build trees from before the
+  stop are deleted (Windows and `~/fix16`), the gates start again.
+- `capi.fx_legacy`: 60 runs of `c1524938` under gdb, all normal, one and the same dump. Cause 4 of WP-FIX-14 cannot be it: the first boosters drop 5 s before the end and are
+  never freed. The sanitizers are silent with and without #133. Still to do: ThreadSanitizer, and memcheck for unset values.
+- valgrind ended three times by itself (SIGILL): version 3.22 does not know one encoding of `vmovq` (C5 79 D6 CB) that clang uses in Jolt. No finding in our code.
