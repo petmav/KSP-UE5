@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "KspCamera.h"
+#include "KspCareer.h"
 #include "KspHudAssets.h"
 #include "KspNavball.h"
 #include "KspPartWindow.h"
@@ -24,6 +25,8 @@ FKspEditorScreen::FKspEditorScreen(UKspSimSubsystem& InSim)
 {
 	FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
 	FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
+	HallAssets = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
+	FParse::Value(FCommandLine::Get(), TEXT("KspHallAssets="), HallAssets);
 	const TSharedRef<FKspHudAssets> Assets = MakeShared<FKspHudAssets>(Art);
 	Ui = SNew(SKspEditorUi, Assets, [this](FName Name, int32 A, int32 B, const FString& Text) { Act(Name, A, B, Text); });
 	Ui->IconFor = [this](uint32 ModelId) { return PartIcons.Icon(ModelId); };
@@ -65,6 +68,7 @@ FKspEditorScreen::~FKspEditorScreen()
 		Actor->Destroy();
 	}
 	Hall.Destroy();
+	Inside.Destroy();
 	PartIcons.Destroy();
 	// the widgets keep callbacks into this object, and Slate may keep the widgets for the rest of an event (a text field that loses the keyboard
 	// because it was taken off the screen commits its text)
@@ -201,6 +205,51 @@ void FKspEditorScreen::Refresh()
 	RefreshList(false);
 }
 
+int32 FKspEditorScreen::BuildingLevel(int32 Facility) const
+{
+	FKspSim* Core = Sim.MutableSim();
+	FKspScStatus Status;
+	FKspFacility Building;
+	// funds: a career, where the space center's buildings are bought level by level
+	if (!Core || !FKspCareer::Status(*Core, Status) || !Status.bHasFunds ||
+		!FKspCareer::Facility(*Core, Facility == 2 ? TEXT("SpaceplaneHangar") : TEXT("VehicleAssemblyBuilding"), Building) || !Building.bHasLevels)
+	{
+		return -1;
+	}
+	return Building.Level;
+}
+
+void FKspEditorScreen::EnterHall(UWorld* World)
+{
+	BuiltFacility = Data.View.Facility;
+	BrowserFacility = BuiltFacility;
+	const int32 Level = BuildingLevel(BuiltFacility);
+	// the camera's limits are the game's prefab values and the interior's EditorBounds (VABCamera.cs, SPHCamera.cs, EditorBounds.cs)
+	FKspEditorCameraLimits Limits;
+	const bool bLimits = FKspEditorHall::ReadLimits(HallAssets, BuiltFacility, Level, Limits);
+	Orbit.Reset(BuiltFacility, Data.View.SpawnPoint, bLimits ? &Limits : nullptr);
+	if (FKspSim* Core = Sim.MutableSim())
+	{
+		FKspEditor::SetCamera(*Core, Orbit.GetLocation(), Orbit.GetRotation(), FKspEditorCamera::VerticalFovDegrees, FKspEditorCamera::NearClipCm);
+	}
+	if (!Sim.IsPresenting())
+	{
+		return;
+	}
+	Hall.Destroy();
+	const bool bGame = Inside.Build(World, HallAssets, BuiltFacility, Level);
+	if (!bGame && !FKspEditorHall::Available(HallAssets))
+	{
+		static bool bWarned = false;
+		if (!bWarned)
+		{
+			bWarned = true;
+			UE_LOG(LogKspShell, Warning, TEXT("no editor_halls in %s: the plain grey hall (run ue5/Tools/extract_editor_halls.py)"), *HallAssets);
+		}
+	}
+	Hall.Build(World, BuiltFacility, !bGame);
+}
+
 void FKspEditorScreen::Place()
 {
 	FKspSim* Core = Sim.MutableSim();
@@ -215,16 +264,10 @@ void FKspEditorScreen::Place()
 	{
 		return;
 	}
-	if (!bBuilt)
+	if (!bBuilt || BuiltFacility != Data.View.Facility)
 	{
 		bBuilt = true;
-		Orbit.Reset(Data.View.Facility, Data.View.SpawnPoint);
-		BrowserFacility = Data.View.Facility;
-		FKspEditor::SetCamera(*Core, Orbit.GetLocation(), Orbit.GetRotation(), FKspEditorCamera::VerticalFovDegrees, FKspEditorCamera::NearClipCm);
-		if (bPresent)
-		{
-			Hall.Build(World, Data.View.Facility);
-		}
+		EnterHall(World);
 		bFocusOnShip = Data.View.PartCount > 0;
 	}
 	if (bFocusOnShip && Data.View.PartCount > 0)
@@ -247,6 +290,7 @@ void FKspEditorScreen::Place()
 		Sim.PlaceEditorParts();
 		Hall.Update(Data.View, { State.bCom, State.bCot, State.bCol });
 		Hall.UpdateParts(Data.View, Sim);
+		Inside.Update(Orbit.GetLocation());
 		AKspCamera* Actor = CameraActor.Get();
 		if (!Actor)
 		{

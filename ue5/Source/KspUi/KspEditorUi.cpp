@@ -155,6 +155,8 @@ TSharedRef<SWidget> SKspEditorUi::Button(FName Name, const FString& Label, TFunc
 {
 	// not focusable: a focused button would take Space and Enter, which are the game's keys
 	const TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(Size <= 10.0f ? 2.0f : 7.0f, 2.0f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
+		// the button style's own wide padding cuts the labels of the narrow tabs ("Function", "Resource")
+		.NormalPaddingOverride(FMargin(2.0f, 1.0f)).PressedPaddingOverride(FMargin(2.0f, 2.0f, 2.0f, 0.0f))
 		.IsEnabled(bEnabled).ButtonColorAndOpacity(bSelected ? FSlateColor(FLinearColor(0.35f, 0.75f, 0.3f)) : FSlateColor(FLinearColor::White))
 		.OnClicked_Lambda([Click = MoveTemp(Click)]()
 		{
@@ -359,6 +361,43 @@ bool SKspEditorUi::Press(FName Name)
 	}
 	StaticCastSharedPtr<SButton>(Widget)->SimulateClick();
 	return true;
+}
+
+TArray<FString> SKspEditorUi::CutOffLabels() const
+{
+	TArray<FString> Out;
+	TArray<TPair<TSharedRef<const SWidget>, float>> Open;   // widget, the width of the button around it (0: none)
+	Open.Emplace(SharedThis(this), 0.0f);
+	while (!Open.IsEmpty())
+	{
+		const TPair<TSharedRef<const SWidget>, float> Item = Open.Pop();
+		const TSharedRef<const SWidget>& Widget = Item.Key;
+		if (!Widget->GetVisibility().IsVisible())
+		{
+			continue;
+		}
+		float Button = Item.Value;
+		if (Widget->GetType() == FName("SButton"))
+		{
+			Button = float(Widget->GetCachedGeometry().GetLocalSize().X);
+		}
+		else if (Button > 0.0f && Widget->GetType() == FName("STextBlock"))
+		{
+			// a width of zero: never painted (scrolled out of view)
+			const float Given = float(Widget->GetCachedGeometry().GetLocalSize().X), Wanted = float(Widget->GetDesiredSize().X);
+			if (Given > 0.0f && (Wanted > Given + 0.5f || Wanted > Button + 0.5f))
+			{
+				Out.Add(FString::Printf(TEXT("%s (%.0f in %.0f)"), *static_cast<const STextBlock&>(Widget.Get()).GetText().ToString(), Wanted,
+					FMath::Min(Given, Button)));
+			}
+		}
+		FChildren* Children = const_cast<SWidget&>(Widget.Get()).GetChildren();
+		for (int32 I = 0; I < Children->Num(); ++I)
+		{
+			Open.Emplace(Children->GetChildAt(I), Button);
+		}
+	}
+	return Out;
 }
 
 FString SKspEditorUi::TextOf(FName Id) const
@@ -597,7 +636,9 @@ void SKspEditorUi::RebuildParts(const FKspEditorUiData& Data)
 			]
 			+ SOverlay::Slot().VAlign(VAlign_Bottom)
 			[
-				SNew(STextBlock).Font(Assets->Font(8)).AutoWrapText(true).Justification(ETextJustify::Center).Text(FText::FromString(P.Title))
+				// a long word ("A.I.R.B.R.A.K.E.S") breaks between letters instead of running out of the tile
+				SNew(STextBlock).Font(Assets->Font(8)).AutoWrapText(true).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+				.Justification(ETextJustify::Center).Text(FText::FromString(P.Title))
 				.Visibility_Lambda([this, Id = P.ModelId]() { return IconFor && IconFor(Id) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 			]
 		];

@@ -115,7 +115,7 @@ UMaterialInstanceDynamic* FKspEditorScene::Ghost(UMaterialInterface* Source, flo
 	return Found;
 }
 
-void FKspEditorScene::Build(UWorld* World, int32 Facility)
+void FKspEditorScene::Build(UWorld* World, int32 Facility, bool bGreyHall)
 {
 	Destroy();
 	Sphere = Shape(TEXT("Sphere"));
@@ -140,8 +140,12 @@ void FKspEditorScene::Build(UWorld* World, int32 Facility)
 		Actor->SetActorEnableCollision(false);
 		return Actor;
 	};
-	Hall = NewRoot(TEXT("Hall"));
 	Markers = NewRoot(TEXT("Markers"));
+	if (!bGreyHall)
+	{
+		return;
+	}
+	Hall = NewRoot(TEXT("Hall"));
 
 	// The hall: a floor with a 5 m grid for depth, four walls. Unity's floor is y = 0, UE's z = 0.
 	const bool bSph = Facility == 2;
@@ -227,7 +231,7 @@ void FKspEditorScene::Destroy()
 		Tips[I].Reset();
 	}
 	Instances.Reset();
-	NodesShown = HandlesShown = Highlighted = Ghosted = 0;
+	NodesShown = HandlesShown = Highlighted = Ghosted = Overlaid = 0;
 }
 
 void FKspEditorScene::Line(UStaticMeshComponent* Component, const FVector& From, const FVector& To, double RadiusCm)
@@ -396,10 +400,10 @@ void FKspEditorScene::Update(const FKspEditorView& View, const FKspEditorOverlay
 
 void FKspEditorScene::UpdateParts(const FKspEditorView& View, const UKspSimSubsystem& Sim)
 {
-	Highlighted = Ghosted = 0;
+	Highlighted = Ghosted = Overlaid = 0;
 	for (const FKspEditorPart& Part : View.Parts)
 	{
-		const FKspPartInstance* Instance = Sim.GetPartInstance(Part.Id);
+		FKspPartInstance* Instance = Sim.MutablePartInstance(Part.Id);
 		if (!Instance || !Instance->Template)
 		{
 			continue;
@@ -409,7 +413,11 @@ void FKspEditorScene::UpdateParts(const FKspEditorView& View, const UKspSimSubsy
 		{
 			Opacity = 0.45f;
 		}
-		UMaterialInstanceDynamic* Overlay = Part.Highlight.A > 0.0f ? Colour(HighlightMaster, Part.Highlight) : nullptr;
+		// Part.Highlight (Part.cs:7108-7131): the highlight is the part shaders' rim, _RimColor with _RimFalloff 2 (Part.cs:7146-7157). The
+		// translucent copies of held and loose parts have no rim: they carry the overlay.
+		const bool bHighlighted = Part.Highlight.A > 0.0f;
+		KspPartModel::SetColours(*Instance, Instance->TemperatureColor, bHighlighted ? Part.Highlight : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f), 2.0f);
+		UMaterialInstanceDynamic* Overlay = bHighlighted && Opacity < 1.0f ? Colour(HighlightMaster, Part.Highlight) : nullptr;
 		for (int32 N = 0; N < Instance->Nodes.Num(); ++N)
 		{
 			UStaticMeshComponent* Component = Cast<UStaticMeshComponent>(Instance->Nodes[N].Get());
@@ -437,7 +445,8 @@ void FKspEditorScene::UpdateParts(const FKspEditorView& View, const UKspSimSubsy
 			{
 				Component->SetOverlayMaterial(Overlay);
 			}
-			Highlighted += Overlay ? 1 : 0;
+			Highlighted += bHighlighted ? 1 : 0;
+			Overlaid += Overlay ? 1 : 0;
 			Ghosted += Opacity < 1.0f ? 1 : 0;
 		}
 	}

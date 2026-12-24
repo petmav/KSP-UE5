@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "KspEditor.h"
 #include "KspEditorCamera.h"
+#include "KspEditorHall.h"
 #include "KspEditorIcons.h"
 #include "KspEditorScene.h"
 #include "KspEditorUi.h"
@@ -33,6 +34,8 @@ public:
 	TSharedPtr<SKspEditorUi> Widget() const { return Ui; }
 	FKspEditorCamera& Camera() { return Orbit; }
 	const FKspEditorScene& Scene() const { return Hall; }
+	/** The game's VAB or SPH interior; not built without the extraction. */
+	const FKspEditorHall& Interior() const { return Inside; }
 	const FKspEditorIcons& Icons() const { return PartIcons; }
 	TSharedPtr<SKspPartWindow> PartWindow() const { return Window; }
 	uint32 PartWindowId() const { return WindowPart; }
@@ -42,6 +45,9 @@ public:
 
 private:
 	void Refresh();
+	/** The level of the facility's building in a career; -1 (the highest) where buildings have no levels. */
+	int32 BuildingLevel(int32 Facility) const;
+	void EnterHall(UWorld* World);
 	void RefreshList(bool bForce);
 	void Ask(const FString& Title, const FString& Message, const TArray<TPair<FName, FString>>& Buttons);
 	void CloseDialog() { Shown = FKspEditorDialog(); Pending = NAME_None; }
@@ -60,6 +66,11 @@ private:
 	UKspSimSubsystem& Sim;
 	FKspEditorCamera Orbit;
 	FKspEditorScene Hall;
+	FKspEditorHall Inside;
+	/** ue5/GameAssets (-KspHallAssets=). */
+	FString HallAssets;
+	/** The facility the hall and camera are set up for. */
+	int32 BuiltFacility = 0;
 	FKspEditorIcons PartIcons;
 	FKspEditorUiData Data;
 	FKspEditorUiState State;
