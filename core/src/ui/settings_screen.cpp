@@ -373,8 +373,8 @@ bool SettingsScreen::SliderSet(SettingsRow& r, float x) const {
     return true;
 }
 
-// the slider's listener of SettingsFloatRange / IntRange / IntArrayRange / AxisScale (the last one:
-// KSP/UI/Screens/Settings/Controls/SettingsAxisScale.cs:40)
+// the slider's listener of SettingsFloatRange / IntRange / IntArrayRange / AxisScale
+// (SliderValueChange, line 40 of KSP/UI/Screens/Settings/Controls/SettingsAxisScale.cs)
 void SettingsScreen::SliderChanged(SettingsRow& r) {
     float v = r.sliderPos;
     if ((r.kind == SettingsRowKind::FloatSlider || r.kind == SettingsRowKind::AxisScale) && r.roundToPlaces > -1) {
