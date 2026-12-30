@@ -59,10 +59,12 @@
 #include "ksp/host/fairing_colliders.hpp"
 #include "ksp/host/fairing_panels.hpp"
 #include "ksp/physics/physical_object.hpp"
+#include "ksp/host/model_rules.hpp"
 #include "ksp/host/moving_colliders.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/host/part_shading_host.hpp"
 #include "ksp/host/part_window.hpp"
+#include "ksp/parts/compound_part.hpp"
 #include "ksp/host/scatter_stream.hpp"
 #include "ksp/input/flight_ui_mode_controller.hpp"
 #include "ksp/input/flight_input_handler.hpp"
@@ -1036,6 +1038,12 @@ std::vector<ColliderProxy> GameHost::Impl::Flight::ClampColliders(const Part& pa
     if (std::vector<ColliderProxy> now; movers && movers->Colliders(part, now)) return now;                     // WP-FIX-17
     const auto* clamp = dynamic_cast<const LaunchClamp*>(p.FindModuleOfClass("LaunchClamp"));
     const std::shared_ptr<mu::PartModelRig> rig = models ? models->LiveRig(p) : nullptr;
+    // WP-FIX-26: a strut's or a fuel line's far end stands at its target, not beside the part (`Proxies`: the model file is there)
+    if (rig && dynamic_cast<const CompoundPart*>(&part) != nullptr) {
+        mu::PartModelRig linked = *rig;
+        std::vector<ColliderProxy> posed;
+        if (PoseLinkedMesh(part, linked) && colliders->Proxies(part, posed)) return physics::ProxiesFromShapes(linked.Colliders(true));
+    }
     if (rig && rig->Valid() && (clamp != nullptr || p.FindModuleOfClass("ModuleDockingNode") != nullptr)) {
         std::vector<ColliderProxy> posed = physics::ProxiesFromShapes(rig->Colliders());
         if (!posed.empty()) return posed;

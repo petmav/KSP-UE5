@@ -5,7 +5,6 @@
 #include <cmath>
 
 #include "ksp/celestial/flight_globals.hpp"
-#include "ksp/core/unity_time.hpp"
 #include "ksp/modules/deployables.hpp"
 #include "ksp/modules/module_part_variants.hpp"
 #include "ksp/modules/module_structural.hpp"
@@ -121,6 +120,7 @@ bool DebrisPieces::Body(Start& start, Piece& piece) {
     d.position = start.position + start.rotation * com;
     d.rotation = start.rotation;
     d.maxAngularVelocity = PhysicsGlobals::MaxAngularVelocity();
+    d.angularDamping = 0.05f;  // the Rigidbody physicalObject.ConvertToPhysicalObject adds has Unity's defaults (drag 0, angular drag 0.05)
     d.linearVelocity = start.velocity;
     d.angularVelocity = start.angularVelocity;
     physicalObject* o = bubble_.CreatePhysicalObject(d);
@@ -165,10 +165,11 @@ void DebrisPieces::Jettison(Part& part, PartModel& model, ModuleJettison& module
     const Vector3d arm = bubble_.WorldFromPhysics(rb.centerOfMass) - Vector3d(part.vessel->CurrentCoM());
     start.velocity = rb.velocity + Vector3d::Cross(arm, rb.angularVelocity);
     start.angularVelocity = rb.angularVelocity;
-    if (!module.Get<bool>("isFairing"))  // :219, one step of the push (KSP also pushes the part back, which the host does not yet)
-        start.velocity += Vector3d(module.Get<Vector3f>("jettisonDirection")) *
-                          (static_cast<double>(module.Get<float>("jettisonForce")) * 0.5 * static_cast<double>(Time::fixedDeltaTime) / start.mass);
-    if (Body(start, piece)) pieces_.push_back(std::move(piece));
+    if (!Body(start, piece)) return;
+    // :219 AddForceAtPosition at the part's transform: it acts in the next physics step (KSP also pushes the part back, which the host does not)
+    if (!module.Get<bool>("isFairing"))
+        piece.body->AddForceAtPosition(Vector3d(module.Get<Vector3f>("jettisonDirection")) * (static_cast<double>(module.Get<float>("jettisonForce")) * 0.5), rb.position);
+    pieces_.push_back(std::move(piece));
 }
 
 // ModuleDeployablePart.cs:963 breakPanels

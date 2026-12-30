@@ -142,6 +142,8 @@ struct CompoundBodyDesc {
     // touches nothing; neither is seen by a ray or an overlap query, so the vessels' physics cannot tell that it is there.
     bool staticOnly = false;
     bool ghost = false;
+    float linearDamping = 0.0f;                     // Rigidbody.drag, angularDrag: after the forces the step takes `damping * dt` of the velocity
+    float angularDamping = 0.0f;
     bool allowSleeping = false;
     uint32_t vesselGroup = 0;
     bool sameVesselCollision = false;

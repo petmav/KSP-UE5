@@ -1035,8 +1035,8 @@ BodyId PhysicsWorld::CreateCompoundBody(const CompoundBodyDesc& d) {
     bcs.mAngularVelocity = ToVec3(d.angularVelocity);
     bcs.mFriction = d.friction;
     bcs.mRestitution = d.restitution;
-    bcs.mLinearDamping = 0.0f;
-    bcs.mAngularDamping = 0.0f;
+    bcs.mLinearDamping = d.linearDamping;
+    bcs.mAngularDamping = d.angularDamping;
     bcs.mMaxLinearVelocity = d.maxLinearVelocity;
     bcs.mMaxAngularVelocity = d.maxAngularVelocity;
     bcs.mAllowSleeping = d.allowSleeping;

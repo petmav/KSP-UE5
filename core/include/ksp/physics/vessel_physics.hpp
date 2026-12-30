@@ -904,6 +904,7 @@ public:
     static inline std::function<void(VesselPhysicsHost&)> stepObserver;
     // FlushAll, PhysicsWorld::Step(dt), AfterStepAll (the tick's physics half for hosts and tests)
     void Step(float dt);
+    std::function<void()> beforeWorldStep;  // WP-FIX-26: called by Step after FlushAll, before every step of the world (the bubble's physical objects)
 
     // ---- WP-20c: structural events -------------------------------------------------------------------------------------------
     // the deferred rebinds of the events since the last call (see the class comment); no-op when none is pending
