@@ -1,13 +1,14 @@
 """WP-UE-11e: the colour of ground points near the space center, computed from the game's ground shader and the extracted textures,
 beside what the shell's picture shows there.
 
-The points come from the test KspUe5.Light.Flight (Saved/ksp/light/shots/ground_points.txt): for each, seen straight down from 300 m,
+The points come from the test KspUe5.Light.Flight (Saved/Shots/wpue11f/ground_points.txt): for each, seen straight down from 300 m,
 the screen pixel, the quad's place, the vertex data, the normal the pixel was lit with and the sun. This script shares no code with the
 material: the shader "Terrain/PQS/PQS Main Shader - Triplanar Zoom Rotation" as KspCreateSurfaceMaterials.cpp describes it is written
 out again in Python, on the textures and numbers of the game's material, and lit by the game's sum
-albedo * (ambient + intensity * N.L) in gamma space. Needs Pillow.
+albedo * (ambient + intensity * diffuse) + intensity * highlight in gamma space, with the diffuse and highlight terms of Unity's Standard
+shader that the game's one holds (print_shader.py). Needs Pillow.
 
-    python -I ue5\\Tools\\ground_colour_check.py ue5\\GameAssets ue5\\Saved\\ksp\\light\\shots\\ground_points.txt
+    python -I ue5\\Tools\\ground_colour_check.py ue5\\GameAssets ue5\\Saved\\Shots\\wpue11f\\ground_points.txt
 """
 import json
 import math
@@ -121,7 +122,20 @@ def ground(point, m, textures):
     far = ramp.bilinear(0, min(max(-dot(normalize(point["radial"]), point["sun"]), 0.5 / 512), 1 - 0.5 / 512), 0.5)
     haze = 1 - math.exp(DISTANCE * f["_globalDensity"] * math.exp(-6.75 * 100.0 / 150000.0))
     shine = 1 - max(c["_specularColor"][:3])
-    return [min(max((mixed[ch] + (far[ch] - mixed[ch]) * haze) * f["_albedoBrightness"] * shine, 0.0), 1.0) for ch in range(3)]
+    return [min(max((mixed[ch] + (far[ch] - mixed[ch]) * haze) * f["_albedoBrightness"] * shine, 0.0), 1.0) for ch in range(3)], min(max(flat[3], 0.0), 1.0)
+
+
+def standard(n, v, l, spec, smooth):
+    """Unity's Standard shader (BRDF1, gamma space) for a light of 1: what the albedo gets and the highlight."""
+    h = normalize([a + b for a, b in zip(l, v)])
+    nl, nv, nh, lh = max(dot(n, l), 0.0), abs(dot(n, v)), max(dot(n, h), 0.0), max(dot(l, h), 0.0)
+    rough = 1 - smooth
+    fd90 = 0.5 + 2 * lh * lh * rough
+    diffuse = nl * (1 + (fd90 - 1) * (1 - nl) ** 5) * (1 + (fd90 - 1) * (1 - nv) ** 5)
+    a = max(rough * rough, 0.002)
+    vis = 0.5 / (nl * (nv * (1 - a) + a) + nv * (nl * (1 - a) + a) + 1e-5)
+    d = a * a / (nh * nh * (a * a - 1) + 1) ** 2
+    return diffuse, [math.sqrt(max(vis * d, 1e-4)) * nl * (s + (1 - s) * (1 - lh) ** 5) for s in spec]
 
 
 def main():
@@ -150,20 +164,21 @@ def main():
             rows.append(d)
     ambient, intensity = light[:3], light[3]
     print("ambient %.4f %.4f %.4f, sun %.3f" % (*ambient, intensity))
-    print("pt   computed (game)   shown (shell)   difference   N.L")
+    print("pt   computed (game)   shown (shell)   difference   N.L  smoothness")
     worst, total = 0.0, [0.0, 0.0, 0.0]
     for index, d in enumerate(rows):
         bent = d["bent"]
         if all(-0.001 <= x <= 1.001 for x in bent) and abs(math.sqrt(sum((2 * x - 1) ** 2 for x in bent)) - 1) < 0.02:
             bent = [2 * x - 1 for x in bent]
         ndl = max(dot(normalize(bent), d["sun"]), 0.0)
-        albedo = ground(d, m, textures)
-        want = [255.0 * min(albedo[ch] * (ambient[ch] + intensity * ndl), 1.0) for ch in range(3)]
+        albedo, smooth = ground(d, m, textures)
+        diffuse, shine = standard(normalize(bent), normalize(d["radial"]), d["sun"], m["colors"]["_specularColor"][:3], smooth)
+        want = [255.0 * min(albedo[ch] * (ambient[ch] + intensity * diffuse) + intensity * shine[ch], 1.0) for ch in range(3)]
         diff = [d["seen"][ch] - want[ch] for ch in range(3)]
         worst = max(worst, max(abs(x) for x in diff))
         total = [a + abs(b) for a, b in zip(total, diff)]
-        print("%2d   %3.0f %3.0f %3.0f       %3.0f %3.0f %3.0f     %+4.0f %+4.0f %+4.0f   %.3f"
-              % (index, *want, *d["seen"], *diff, ndl))
+        print("%2d   %3.0f %3.0f %3.0f       %3.0f %3.0f %3.0f     %+4.0f %+4.0f %+4.0f   %.3f  %.2f"
+              % (index, *want, *d["seen"], *diff, ndl, smooth))
     print("mean difference %.1f %.1f %.1f of 255, worst %.1f" % (*[x / len(rows) for x in total], worst))
 
 

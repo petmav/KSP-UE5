@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <limits>
 
+#include "ksp/modules/flag_decal_background.hpp"
 #include "ksp/modules/lighting_modules.hpp"
 #include "ksp/modules/space_object_prefabs.hpp"
 #include "ksp/core/exceptions.hpp"
@@ -116,40 +117,7 @@ private:
 
 // ModuleDataTransmitter / ModuleKerbNetAccess / ModuleRelayEnabler / ModuleProbeControlPoint: module_commnet_parts.cpp (WP-39)
 
-// ---- FlagDecalBackground.cs:57 / :563 + IPartMassModifier / IPartCostModifier --------------------------------------------
-class FlagDecalBackground : public PartModule, public IPartMassModifier, public IPartCostModifier {
-public:
-    using PartModule::PartModule;
-    void OnAwake() override {
-        PartModule::OnAwake();
-        Set<std::string>("sizeLocked", Localizer::Format("#autoLOC_8003622"));
-    }
-    void OnLoad(const ConfigNode& node) override {
-        if (!flagMeshes.empty()) return;
-        PartModule::OnLoad(node);
-        int portrait = 0;
-        for (ConfigNode* m : node.GetNodes("MESH")) {
-            std::string name, displayName, meshName, orientation = "LANDSCAPE";
-            m->TryGetValue("name", name);
-            m->TryGetValue("displayName", displayName);
-            m->TryGetValue("meshName", meshName);
-            m->TryGetValue("orientation", orientation);
-            if (!name.empty() && !displayName.empty() && !meshName.empty()) {
-                if (orientation == "PORTRAIT") portrait++;
-                flagMeshes.push_back(name);
-            }
-        }
-        if (portrait <= 0) Set<bool>("displayingPortrait", false);
-    }
-    IPartMassModifier* AsMassModifier() override { return this; }
-    IPartCostModifier* AsCostModifier() override { return this; }
-    float GetModuleMass(float, ModifierStagingSituation) override { return mass; }  // :641
-    ModifierChangeWhen GetModuleMassChangeWhen() override { return ModifierChangeWhen::FIXED; }
-    float GetModuleCost(float, ModifierStagingSituation) override { return cost; }  // :651
-    ModifierChangeWhen GetModuleCostChangeWhen() override { return ModifierChangeWhen::FIXED; }
-    std::vector<std::string> flagMeshes;
-    float mass = 0.0f, cost = 0.0f;  // set when a flag mesh is chosen (flight/editor)
-};
+// FlagDecalBackground: flag_decal_background.cpp (WP-FIX-27)
 
 // ModulePartVariants.cs: module_part_variants.cpp (WP-13)
 

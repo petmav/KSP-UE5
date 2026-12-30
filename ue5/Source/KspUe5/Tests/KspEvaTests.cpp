@@ -31,6 +31,7 @@
 #include "KspTestWorld.h"
 #include "KspView.h"
 #include "Materials/MaterialInterface.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -1307,6 +1308,26 @@ bool FKspEvaPicturesTest::RunTest(const FString& Parameters)
 	F.Until(TEXT("Idle (Grounded)"));
 	Near(TEXT("pad_front"), FVector(2.4, 0.5, 0.5), FVector(0.0, 0.0, 0.1));   // it has turned its back to the pod
 	Player(TEXT("pad_player"));
+
+	// its shaded side with the shell's older light and with the game's (WP-UE-11f)
+	if (IConsoleVariable* Switch = IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.Light")))
+	{
+		const int32 WasOn = Switch->GetInt();
+		for (int32 I = 0; I < 2; ++I)
+		{
+			Switch->Set(I, ECVF_SetByCode);
+			F.Step(2);
+			if (const FKspEvaFigure* Figure = F.Check(TEXT("shade")))
+			{
+				const FTransform& Kerbal = Figure->Actor->GetActorTransform();
+				const FVector Above = Kerbal.GetUnitAxis(EAxis::Z);
+				const FVector Level = FVector::VectorPlaneProject(F.Sim().SunDirection(), Above).GetSafeNormal();
+				Look(I ? TEXT("shade_after") : TEXT("shade_before"), Kerbal.GetLocation() - Level * 220.0 + Above * 40.0, Kerbal.GetLocation() + Above * 5.0, Above, 45.0);
+			}
+		}
+		Switch->Set(WasOn, ECVF_SetByCode);
+		F.Step(2);
+	}
 
 	// all kinds in a row, with everything they can carry shown one after the other
 	if (const FKspEvaFigure* Figure = F.View()->Find(F.Kerbal))

@@ -8,6 +8,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/Texture2D.h"
 #include "KspPartModel.h"
+#include "KspSceneLight.h"
 #include "KspTestShot.h"
 #include "KspTestWorld.h"
 #include "KspTestMaterials.h"
@@ -23,6 +24,25 @@ namespace
 	constexpr double SunLux = 10.0;                  // UKspSkyView's sun
 	constexpr double SunUnit = SunLux / UE_DOUBLE_PI;   // radiance of the game's colour value 1
 	constexpr double AmbientRadiance = 0.1;          // MPC_Ksp's Ambient
+	/** The light of a run: the shell's plain one (white sun of 10 lux, linear) or the game's (UKspSceneLight::Apply, WP-UE-11f). */
+	struct FShadeLight
+	{
+		const TCHAR* Name;
+		bool bGame;
+		double Ambient, Sun, Keep;   // display values; Keep: the part of the sun that a shadow leaves
+		/** A drawn value (scene colour) as the game's display value, 0 to 255. */
+		double Shown(double Linear) const
+		{
+			if (!bGame)
+			{
+				return 255.0 * FMath::Pow(FMath::Clamp(Linear / SunUnit, 0.0, 1.0), 1.0 / 2.2);
+			}
+			const double C = FMath::Clamp(Linear, 0.0, 1.0);
+			return 255.0 * (C <= 0.0031308 ? C * 12.92 : 1.055 * FMath::Pow(C, 1.0 / 2.4) - 0.055);
+		}
+	};
+	const FShadeLight Lights[] = { { TEXT("plain light"), false, FMath::Pow(AmbientRadiance / SunUnit, 1.0 / 2.2), 1.0, 0.0 },
+		{ TEXT("game light"), true, 0.25, 0.9, 0.25 } };
 	constexpr double Radius = 50.0;                  // of the drawn ball
 	constexpr double Distance = 160.0, Fov = 45.0;
 
@@ -87,7 +107,7 @@ namespace
 	}
 
 	/** KSP's part shaders (forward base pass, one sun) in gamma space, at a point with normal N seen along V. */
-	FVector Game(const FShadeCase& Case, const FVector& N, const FVector& V, const FVector& L, double& OutSpec)
+	FVector Game(const FShadeCase& Case, const FShadeLight& Light, const FVector& N, const FVector& V, const FVector& L, double& OutSpec, double Shadow = 1.0)
 	{
 		const FVector4 C(Case.Main.R / 255.0 * Case.Color.R, Case.Main.G / 255.0 * Case.Color.G, Case.Main.B / 255.0 * Case.Color.B, Case.Main.A / 255.0 * Case.Color.A);
 		const double NdotL = FVector::DotProduct(N, L), NdotV = FMath::Clamp(FVector::DotProduct(N, V), 0.0, 1.0);
@@ -96,7 +116,7 @@ namespace
 		const double Highlight = bMasked ? 0.0 : FMath::Pow(FMath::Max(FVector::DotProduct(N, (V + L).GetSafeNormal()), 0.0), Case.Shininess * 128.0) * Gloss;
 		const double Falloff = Case.RimFalloff > 0.0f ? Case.RimFalloff : 0.1;
 		const double Rim = FMath::Pow(FMath::Max(1.0 - NdotV, 0.0), Falloff) * Case.Rim.A;
-		const double Ambient = FMath::Pow(AmbientRadiance / SunUnit, 1.0 / 2.2);
+		const double Ambient = Light.Ambient, FromSun = Light.Sun * Shadow;
 		const double Cover = bMasked ? C.W : 1.0;   // the emission is scaled by the final opacity
 		FVector Out;
 		OutSpec = 0.0;
@@ -108,13 +128,10 @@ namespace
 			// the game lets a highlight through only where the sun is not shadowed: a surface turned away is in its own shadow
 			const double Spec = NdotL > 0.0 ? Highlight * Case.SpecColor.Component(K) : 0.0;
 			OutSpec = FMath::Max(OutSpec, Spec);
-			Out[K] = FMath::Min(Diffuse * (Ambient + FMath::Max(NdotL, 0.0)) + Spec + Emission, 1.0);
+			Out[K] = FMath::Min(Diffuse * Ambient + FromSun * (Diffuse * FMath::Max(NdotL, 0.0) + Spec) + Emission, 1.0);
 		}
 		return Out;
 	}
-
-	/** A drawn value (scene radiance) as the game's display value, 0 to 255. */
-	double Shown(double Linear) { return 255.0 * FMath::Pow(FMath::Clamp(Linear / SunUnit, 0.0, 1.0), 1.0 / 2.2); }
 
 	struct FShadeWorld
 	{
@@ -142,12 +159,29 @@ namespace
 			Shot = MakeUnique<FKspShot>(Test.World);
 		}
 
-		void SetSun(const FVector& ToSun)
+		void SetSun(const FVector& ToSun, const FShadeLight& Light)
 		{
 			const FVector L = ToSun.GetSafeNormal();
 			Sun->SetActorRotation((-L).Rotation());
 			UMaterialParameterCollectionInstance* Values = Test.World->GetParameterCollectionInstance(Collection);
-			Values->SetVectorParameterValue(TEXT("Sun"), FLinearColor(float(L.X), float(L.Y), float(L.Z), float(SunUnit)));
+			float White = float(SunUnit);
+			const float A = float(Light.Ambient), I = float(Light.Sun);
+			if (Light.bGame)
+			{
+				FKspSceneLight Scene;
+				Scene.Ambient = FVector3f(A, A, A);
+				Scene.SunColour = FVector3f(1.0f, 1.0f, 1.0f);
+				Scene.SunIntensity = I;
+				Scene.ShadowStrength = float(1.0 - Light.Keep);
+				White = UKspSceneLight::SetSun(*CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent()), Scene);
+			}
+			else
+			{
+				Sun->GetLightComponent()->SetIntensity(float(SunLux));
+			}
+			Values->SetVectorParameterValue(TEXT("AmbientGamma"), FLinearColor(A, A, A, Light.bGame ? 1.0f : 0.0f));
+			Values->SetVectorParameterValue(TEXT("SunGamma"), FLinearColor(I, I, I, float(Light.Keep)));
+			Values->SetVectorParameterValue(TEXT("Sun"), FLinearColor(float(L.X), float(L.Y), float(L.Z), White));
 		}
 
 		UMaterialInstanceDynamic* Material(const FShadeCase& Case)
@@ -210,9 +244,11 @@ bool FKspPartsShaderFormulaTest::RunTest(const FString& Parameters)
 	}
 
 	const FString PictureDir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Shots"), TEXT("wpue10d"));
+	for (const FShadeLight& Light : Lights)
 	for (const FShadeCase& Case : Cases)
 	{
-		World.SetSun(Case.Sun);
+		auto Shown = [&Light](double Linear) { return Light.Shown(Linear); };
+		World.SetSun(Case.Sun, Light);
 		UStaticMeshComponent* Ball = World.Ball->GetStaticMeshComponent();
 		Ball->SetMaterial(0, World.Material(Case));
 		// the shell's own writer of the custom primitive data
@@ -223,7 +259,7 @@ bool FKspPartsShaderFormulaTest::RunTest(const FString& Parameters)
 		const TArray<FLinearColor> Pixels = World.Shot->Take(World.Test.World, FVector(-Distance, 0.0, 0.0), FRotator::ZeroRotator, Fov);
 		const FString Errors = CompileErrors(Ball->GetMaterial(0));
 		TestTrue(FString::Printf(TEXT("%s: the material compiles %s"), Case.Name, *Errors), Errors.IsEmpty());
-		World.Shot->SavePng(FPaths::Combine(PictureDir, FString(Case.Name).Replace(TEXT(" "), TEXT("_")) + TEXT(".png")));
+		World.Shot->SavePng(FPaths::Combine(PictureDir, FString(Case.Name).Replace(TEXT(" "), TEXT("_")) + (Light.bGame ? TEXT("_game.png") : TEXT(".png"))));
 
 		const FVector L = Case.Sun.GetSafeNormal(), Eye(-Distance, 0.0, 0.0);
 		const double TanV = FMath::Tan(FMath::DegreesToRadians(Fov) * 0.5), TanH = TanV * FKspShot::Width / FKspShot::Height;
@@ -245,7 +281,7 @@ bool FKspPartsShaderFormulaTest::RunTest(const FString& Parameters)
 					continue;   // at the silhouette the mesh is not the sphere
 				}
 				double Spec = 0.0;
-				const FVector Want = Game(Case, N, V, L, Spec);
+				const FVector Want = Game(Case, Light, N, V, L, Spec);
 				const FLinearColor& Got = Pixels[Y * FKspShot::Width + X];
 				const double Error = FMath::Max3(FMath::Abs(Shown(Got.R) - 255.0 * Want.X), FMath::Abs(Shown(Got.G) - 255.0 * Want.Y),
 					FMath::Abs(Shown(Got.B) - 255.0 * Want.Z));
@@ -276,17 +312,17 @@ bool FKspPartsShaderFormulaTest::RunTest(const FString& Parameters)
 			}
 		}
 		// {region, mean and 99th percentile allowed, in display units of 255}
-		auto Check = [this, &Case](const TCHAR* Name, FRegion& Region, double MeanLimit, double P99Limit)
+		auto Check = [this, &Case, &Light](const TCHAR* Name, FRegion& Region, double MeanLimit, double P99Limit)
 		{
 			if (Region.Count == 0)
 			{
 				return;
 			}
 			const double P99 = Region.P99();
-			AddInfo(FString::Printf(TEXT("%s, %s: %d pixels, mean %.2f, p99 %.2f, max %.2f (of 255), signed %.2f; worst: %s"), Case.Name, Name, Region.Count, Region.Mean(), P99, Region.Max,
+			AddInfo(FString::Printf(TEXT("%s, %s, %s: %d pixels, mean %.2f, p99 %.2f, max %.2f (of 255), signed %.2f; worst: %s"), Light.Name, Case.Name, Name, Region.Count, Region.Mean(), P99, Region.Max,
 				Region.Signed / Region.Count, *Region.Worst));
-			TestTrue(FString::Printf(TEXT("%s, %s: mean %.2f <= %.1f"), Case.Name, Name, Region.Mean(), MeanLimit), Region.Mean() <= MeanLimit);
-			TestTrue(FString::Printf(TEXT("%s, %s: p99 %.2f <= %.1f"), Case.Name, Name, P99, P99Limit), P99 <= P99Limit);
+			TestTrue(FString::Printf(TEXT("%s, %s, %s: mean %.2f <= %.1f"), Light.Name, Case.Name, Name, Region.Mean(), MeanLimit), Region.Mean() <= MeanLimit);
+			TestTrue(FString::Printf(TEXT("%s, %s, %s: p99 %.2f <= %.1f"), Light.Name, Case.Name, Name, P99, P99Limit), P99 <= P99Limit);
 		};
 		// Set from measurement on the development machine (worst case of all nine: mean 1.6, 99th percentile 4.2), with room for another
 		// renderer's dither and precision.  The rim on the unlit side is apart: there it is the whole of the picture's change,
@@ -306,10 +342,12 @@ bool FKspPartsShaderFormulaTest::RunTest(const FString& Parameters)
 	}
 
 	// the sun's shadows still fall on the parts: a small ball between the sun and the big one
+	AStaticMeshActor* Blocker = World.Test.World->SpawnActor<AStaticMeshActor>();
+	for (const FShadeLight& Light : Lights)
 	{
 		const FShadeCase& Case = Cases[0];
 		const FVector L = Case.Sun.GetSafeNormal();
-		World.SetSun(Case.Sun);
+		World.SetSun(Case.Sun, Light);
 		World.Ball->GetStaticMeshComponent()->SetMaterial(0, World.Material(Case));
 		World.Sun->GetLightComponent()->SetCastShadows(true);
 		// the last case above left its colours on the ball
@@ -317,22 +355,22 @@ bool FKspPartsShaderFormulaTest::RunTest(const FString& Parameters)
 		Instance.Nodes.Add(World.Ball->GetStaticMeshComponent());
 		Instance.TemperatureColor = FLinearColor(-1.0f, 0.0f, 0.0f, 0.0f);
 		KspPartModel::SetColours(Instance, Case.Temperature, Case.Rim, Case.RimFalloff);
-		AStaticMeshActor* Blocker = World.Test.World->SpawnActor<AStaticMeshActor>();
 		Blocker->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 		Blocker->GetStaticMeshComponent()->SetStaticMesh(World.Ball->GetStaticMeshComponent()->GetStaticMesh());
 		Blocker->SetActorScale3D(World.Ball->GetActorScale3D() * 0.3);
 		Blocker->SetActorLocation(L * (Radius + 45.0));
 		const TArray<FLinearColor> Pixels = World.Shot->Take(World.Test.World, FVector(-Distance, 0.0, 0.0), FRotator::ZeroRotator, Fov);
 		// the point of the big ball straight below the blocker, projected into the picture
-		World.Shot->SavePng(FPaths::Combine(PictureDir, TEXT("shadow.png")));
+		World.Shot->SavePng(FPaths::Combine(PictureDir, Light.bGame ? TEXT("shadow_game.png") : TEXT("shadow.png")));
 		const FVector P = L * Radius, D = P - FVector(-Distance, 0.0, 0.0);
 		const double TanV = FMath::Tan(FMath::DegreesToRadians(Fov) * 0.5), TanH = TanV * FKspShot::Width / FKspShot::Height;
 		const int32 X = int32((D.Y / D.X / TanH + 1.0) * 0.5 * FKspShot::Width), Y = int32((1.0 - D.Z / D.X / TanV) * 0.5 * FKspShot::Height);
 		const FLinearColor& Got = Pixels[Y * FKspShot::Width + X];
-		const double Ambient = FMath::Pow(AmbientRadiance / SunUnit, 1.0 / 2.2);
-		const double Want = 255.0 * Case.Main.R / 255.0 * Case.Color.R * Ambient;
-		AddInfo(FString::Printf(TEXT("shadowed pixel: red %.1f, ambient alone %.1f (of 255)"), Shown(Got.R), Want));
-		TestTrue(TEXT("a shadowed point shows the ambient light alone"), FMath::Abs(Shown(Got.R) - Want) <= 3.0);
+		// the ambient light, and what a shadow leaves of the sun
+		double Spec = 0.0;
+		const double Want = 255.0 * Game(Case, Light, L, -D.GetSafeNormal(), L, Spec, Light.Keep).X;
+		AddInfo(FString::Printf(TEXT("%s, shadowed pixel: red %.1f, the game's %.1f (of 255)"), Light.Name, Light.Shown(Got.R), Want));
+		TestTrue(FString::Printf(TEXT("%s: a shadowed point shows what the shadow leaves"), Light.Name), FMath::Abs(Light.Shown(Got.R) - Want) <= 3.0);
 	}
 	return true;
 }

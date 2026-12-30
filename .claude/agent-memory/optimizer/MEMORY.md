@@ -20,4 +20,5 @@
 - [Unreal builds](project_unreal_builds.md) — stale core library, compiles that only look hung (engine on a hard disk), trimmed sprites
 - [Intermittent crashes](project_intermittent_crashes.md) — get a rate with copies side by side; raw pointer where C# has a reference; landed ships with SAS are not anchored
 - [Thrown-off bodies (WP-FIX-26)](project_thrown_off_bodies.md) — forces act in the next step; km/s after a deploy is KSP's drag; prefab places of moved colliders
+- [Scene light, test pictures (WP-UE-11f)](project_scene_light.md) — old test pictures are too dark; light in the materials; reading compiled KSP shaders
 - [Saved rotations (WP-FIX-28)](project_saved_rotations.md) — an "unstable SAS" was a saved non-unit quaternion; test holds in a fixed-direction mode

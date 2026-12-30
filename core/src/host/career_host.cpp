@@ -298,6 +298,12 @@ struct CareerHost::Impl {
 
     // the kerbal name tables of the prefab data (the shape of the game's TextAssets); false when there are none at all
     bool CrewNames() const {
+        InstallCrewNames();
+        return CrewGenerator::KerbalNamesMale().has_value() || static_cast<bool>(CrewGenerator::loadTextAsset);
+    }
+
+    // WP-FIX-27: also when the data arrives, for a scene that no career host prepares (a mission's start makes its kerbals before one)
+    void InstallCrewNames() const {
         const ConfigNode* n = prefab ? prefab->GetNode("CREW_NAMES") : nullptr;
         if (n != nullptr) {
             auto list = [n](const char* table) {
@@ -308,7 +314,6 @@ struct CareerHost::Impl {
             CrewGenerator::SetNameTables(list("KerbalNamesMale"), list("KerbalNamesFemale"), list("KerbalSpecialNamesMale"),
                                          list("KerbalSpecialNamesFemale"), last ? std::string(*last) : std::string("Kerman"));
         }
-        return CrewGenerator::KerbalNamesMale().has_value() || static_cast<bool>(CrewGenerator::loadTextAsset);
     }
 
     // HighLogic.LoadScene: the runner destroys its modules on this event, so the game takes their state first (the listener added last
@@ -421,6 +426,7 @@ void CareerHost::SetPrefabData(const std::string& text) {
     ConfigNode::NodePtr n = ConfigNode::Parse(text);
     if (!n) throw std::runtime_error("the space center prefab data does not parse");
     impl_->prefab = std::move(n);
+    impl_->InstallCrewNames();
 }
 
 bool CareerHost::Active() const { return impl_->active; }

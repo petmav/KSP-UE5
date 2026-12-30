@@ -55,7 +55,7 @@ click a ship's name.
 2. Commit and push all open work, in every folder. Files written shortly before a stop can come back empty.
 3. (The hold file `D:\Projects\.ue-hold` was removed on 2026-12-30.)
 4. Work in a folder that has this branch (`uenext`, or `main` after its merge) and the extracted game files, `ue5\GameAssets`. The main
-   folder `D:\Projects\KSP-UE5` has all of these files but one: `scene_light.json`. It is needed for step 1c and test group 16 only. Copy it from `D:\Projects\wt-wpue11e\ue5\GameAssets\`, or make it with
+   folder `D:\Projects\KSP-UE5` has all of these files but one: `scene_light.json`. Without it the scenes have the older light, not the game's (WP-UE-11f), and test group 16 skips. Copy it from `D:\Projects\wt-wpue11e\ue5\GameAssets\`, or make it with
    `harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_scene_light.py --game <game copy> --out ue5\GameAssets`.
 5. Build, in this order (no Unreal start; about 20 minutes each on a busy PC):
 
@@ -76,15 +76,15 @@ written ones. Repeat only the step that was open.
 
 | Step | Files | Why |
 |---|---|---|
-| 1a. Must be made again before step 1c and test group 16; may wait for everything else | `M_KspOpaque`, `M_KspMasked`, `M_KspTranslucent`, `M_KspAdditive`, `M_KspUnlit`, `M_KspUnlitTranslucent`, `M_KspOcean`, `M_KspScaled`, `M_KspScaledFade`, `M_KspScatter`, `M_KspScatterCutout`, `M_KspGammaLight`, `MPC_Ksp` | the committed files were made before two pieces of work met. They look right as long as the game's light is off, which is the default. The new ones know both kinds of light |
+| 1a. Must be made again before step 1c and test group 16; may wait for everything else | `M_KspOpaque`, `M_KspMasked`, `M_KspTranslucent`, `M_KspAdditive`, `M_KspUnlit`, `M_KspUnlitTranslucent`, `M_KspOcean`, `M_KspScaled`, `M_KspScaledFade`, `M_KspScatter`, `M_KspScatterCutout`, `MPC_Ksp` | the committed files were made before two pieces of work met. They look right as long as the game's light is off, which is the default. The new ones know both kinds of light |
 | 1b. Written by the same script too; nothing about them changed | all other `M_Ksp*` and `T_Ksp*`, with the editor's `M_KspEditorGhost`, `Gizmo`, `Highlight`, `Marker` | their generators did not change. The files still differ in bytes |
 | Not made any more | `M_KspParticle*` | smoke and flames are drawn by own shader code now (`KspFxRender`), which compiles at the first start |
 
 To keep the risks apart: do steps 2 to 4 first **with the committed files**, then run the script, look at one flight again (nothing may look different),
 and commit the new files. If something looks different, `git checkout ue5/Content/Ksp/Materials` brings the old ones back.
 
-1c. The game's own light is not finished and off. To see it after the script: open the console in a flight (the key left of `1`), type `ksp.Light 1`, and
-compare ground, water, trees and the craft with `ksp.Light 0`.
+1c. The game's own light is on since WP-UE-11f. To compare: open the console in a flight (the key left of `1`) and type `ksp.Light 0` for the
+older light, `ksp.Light 1` for the game's.
 
 ## 2. One plain start, alone
 

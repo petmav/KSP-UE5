@@ -12,6 +12,7 @@
 #include "KspFx.h"
 #include "KspInputDevice.h"
 #include "KspSim.h"
+#include "KspSceneLight.h"
 #include "KspSimSubsystem.h"
 #include "KspTestPaths.h"
 #include "KspTestWorld.h"
@@ -687,7 +688,9 @@ namespace
 					const UPointLightComponent* Light = System->Light.Get();
 					const bool bOn = (Row.Flags & KspFxLegacyFlag::Enabled) && Row.Intensity > 0.0f && !(Row.Flags & KspFxLegacyFlag::NodeHidden);
 					LightsOn += bOn ? 1 : 0;
-					if (!Light || Light->IsVisible() != bOn || (bOn && FMath::Abs(Light->Intensity - Row.Intensity * 10.0f) > 1e-4f) ||
+					// a light value of 1: pi lux under the game's light (UKspSceneLight), 10 without it
+					const float Unit = Subsystem->GetSceneLight() && Subsystem->GetSceneLight()->Last().IsSet() ? UE_PI : 10.0f;
+					if (!Light || Light->IsVisible() != bOn || (bOn && FMath::Abs(Light->Intensity - Row.Intensity * Unit) > 1e-4f) ||
 						FMath::Abs(Light->AttenuationRadius - System->Def->LightRange * 100.0f) > 1e-3f)
 					{
 						Fail(FString::Printf(TEXT("light %s of part %u differs from core"), *Row.Prefab, Row.PartId));

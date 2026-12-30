@@ -28,6 +28,7 @@
 #include "kspcore/kspcore_commnet.h"
 #include "kspcore/kspcore_editor.h"
 #include "kspcore/kspcore_inventory.h"
+#include "kspcore/kspcore_space_center.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
 #include "kspcore/kspcore_view.h"
@@ -160,6 +161,26 @@ static int has_vessel(const char* path, const char* id, const char* name) {
     }
     fclose(f);
     return found;
+}
+/* the first line beginning with `key` after the VESSEL node's name line */
+static double vessel_value(const char* path, const char* name, const char* key) {
+    char buffer[4096], wanted[128];
+    FILE* f = fopen(path, "r");
+    int in = 0;
+    double value = 1e30;
+    if (f == NULL) return value;
+    snprintf(wanted, sizeof wanted, "name = %s", name);
+    while (fgets(buffer, sizeof buffer, f) != NULL) {
+        const char* p = buffer;
+        while (*p == '\t') ++p;
+        if (strncmp(p, wanted, strlen(wanted)) == 0) in = 1;
+        if (in && strncmp(p, key, strlen(key)) == 0) {
+            value = atof(p + strlen(key));
+            break;
+        }
+    }
+    fclose(f);
+    return value;
 }
 static const char* in_root(const char* rest) {
     static char path[4][1024];
@@ -404,7 +425,7 @@ static const char* const yard_mission =
     "NODES\n{\n"
     "NODE\n{\ntitle = Start\nid = " ID_START "\nisStartNode = True\nTONODEIDS\n{\nnodeID = " ID_READY "\n}\n"
     "DOCKEDNODEIDS\n{\nnodeID = " ID_SPAWN "\nnodeID = " DOCK_ID("1") "\nnodeID = " DOCK_ID("2") "\nnodeID = " DOCK_ID("3")
-    "\nnodeID = " DOCK_ID("4") "\n}\n}\n"
+    "\nnodeID = " DOCK_ID("4") "\nnodeID = " DOCK_ID("5") "\nnodeID = " DOCK_ID("6") "\n}\n}\n"
     DOCKED(ID_SPAWN, "Spawn",
            "name = ActionCreateVessel\nVESSELSITUATION\n{\npersistentId = " VESSEL_ID "\nship = Yard rocket\nfocusonSpawn = True\n"
            "playerCreated = False\ncraftFile = Yard.craft\nLOCATION\n{\nsit = PRELAUNCH\nlaunchSite = LaunchPad\nfacility = VAB\n}\n}\n")
@@ -420,6 +441,12 @@ static const char* const yard_mission =
     DOCKED(DOCK_ID("4"), "Marker",
            "name = ActionCreateFlag\nsiteName = Yard marker\nplaqueText = Planted for the test\npersistentId = 5004\n"
            "bodyName = Kerbin\nlat = -0.1\nlon = -74.6\nalt = 68\n")
+    DOCKED(DOCK_ID("5"), "Stranger", /* WP-FIX-27: no kerbalName, so one is generated */
+           "name = ActionCreateKerbal\npersistentId = 5005\nlocationChoice = orbit\nORBITDATA\n{\nSMA = 850000\nECC = 0\n"
+           "MNA = 4\nEPH = 7200\nREF = 1\n}\n")
+    DOCKED(DOCK_ID("6"), "Strip", /* WP-FIX-27: a second craft, on the runway */
+           "name = ActionCreateVessel\nVESSELSITUATION\n{\npersistentId = 4243\nship = Yard plane\nplayerCreated = False\ncraftFile = Yard.craft\n"
+           "LOCATION\n{\nsit = PRELAUNCH\nlaunchSite = Runway\nfacility = VAB\n}\n}\n")
     ALTITUDE_NODE(ID_READY, ID_START, "Ready", "50", "6", "TONODEIDS\n{\nnodeID = " ID_TOP "\n}\n")
     ALTITUDE_NODE(ID_TOP, ID_READY, "Top", "300", "4", "isEndNode = True\nmissionEndOptions = Fail\nmessage = Out of the yard.\n")
     "}\n}\n";
@@ -441,7 +468,6 @@ static void yard(const char* craft) {
         {"typeName = intermediate", "the comet's definition (CometManager.GenerateDefinition)"},
         {"name = Yard marker", "ActionCreateFlag"},
         {"PlaqueText = Planted for the test", "the flag's plaque (ActionCreateFlag.cs:71)"},
-        {"type = EVA", "ActionCreateKerbal (ActionCreateKerbal.cs:120)"},
         {"crew = Yard Walker", "its crew member"},
     };
     const char* start = "saves/test_missions/Yard/start.sfs";
@@ -472,8 +498,17 @@ static void yard(const char* craft) {
     CHECK(has_vessel(in_root(start), "5001", "Yard rock") == 1);
     CHECK(has_vessel(in_root(start), "5002", "Yard comet") == 1);
     CHECK(has_vessel(in_root(start), "5004", "Yard marker") == 1);
-    CHECK(count_lines(in_root(start), "VESSEL") == 5);
-    CHECK(kspcore_snapshot(sim)->vessel_count == 5);
+    /* WP-FIX-27: the generated kerbal (CrewGenerator over the game's name tables; the last name is "Kerman") is crew of a vessel of its own */
+    CHECK(count_lines(in_root(start), "persistentId = 5005") >= 1);
+    CHECK(count_lines(in_root(start), "type = EVA") == 2);
+    CHECK(count_lines(in_root(start), "VESSEL") == 7);
+    CHECK(kspcore_snapshot(sim)->vessel_count == 7);
+    /* the runway's spawn point, not the pad's (the pad is at -74.56, the west end of the runway at -74.72) */
+    {
+        const double lon = vessel_value(in_root(start), "Yard plane", "lon = ");
+        printf("runway craft: lon %.4f\n", lon);
+        CHECK(lon > -74.76 && lon < -74.68);
+    }
     /* MissionSystem.onMissionNodeChanged: a test play with the setting on writes a checkpoint for the node, standing still */
     CHECK(file_exists(in_root("saves/test_missions/Yard/checkpoint_" ID_READY ".sfs")));
     CHECK(kspcore_settings_set("MISSION_TEST_AUTOMATIC_CHECKPOINTS", "False") == 1);
@@ -570,6 +605,17 @@ int main(int argc, char** argv) {
     CHECK(kspcore_mission_set_expansion_installed(sim, 1) == 1);
     CHECK(kspcore_mission_start(sim, "NoSuchMission", KSPCORE_MISSION_USER, 0) == 0);
 
+    if (argc > 7) { /* WP-FIX-27: the game's kerbal name tables (core/testdata/crew-names), as the shell hands them over */
+        static char names[600000];
+        FILE* f = fopen(argv[7], "rb");
+        size_t got;
+        CHECK(f != NULL);
+        got = fread(names, 1, sizeof names - 1, f);
+        fclose(f);
+        CHECK(got > 0 && got < sizeof names - 1);
+        names[got] = 0;
+        CHECK(kspcore_sc_set_prefab_data(sim, names) == 0);
+    }
     ladder(argv[5]);
     /* WP-41a: a mission started while an editor is open closes the editor */
     CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "vab_first") == 1);

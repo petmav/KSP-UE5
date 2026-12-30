@@ -189,3 +189,12 @@ harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\print_canvas_order.py -
 ```
 
 Run on 2026-12-30 on the unmodded 1.12.5 copy: `level0`, path id 176, sha256 `618fa755118c5d8b8991990c9ca37144910151f73d29547122d983839948912a`.
+
+## Compiled shaders (WP-UE-11f)
+
+`print_shader.py` disassembles the Direct3D 11 programs of one shader of the game with the Windows SDK's `fxc` into a folder outside the
+repository, and names the constants that tell Unity's lighting formulas apart. No shader text belongs in the repository. The terrain shader:
+
+```powershell
+python -I ue5\Tools\print_shader.py "<unmodded game>\KSP_x64_Data\sharedassets9.assets" 2376 "<Windows SDK>\bin\<version>\x64\fxc.exe" <folder>
+```
