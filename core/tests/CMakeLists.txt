@@ -1532,6 +1532,20 @@ foreach(mode list basics suborbital ascent orbit101 science munflight mundescent
   set_tests_properties(capi.tutorial_${mode} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endforeach()
 
+# WP-57b: the first construction lesson, built by mouse in the VAB
+add_executable(capi_tutorial_editor capi/capi_tutorial_editor.c)
+target_include_directories(capi_tutorial_editor PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_tutorial_editor PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_tutorial_editor PRIVATE m)
+endif()
+file(MAKE_DIRECTORY ${_tutorial_work}/editor)
+add_test(NAME capi.tutorial_editor
+         COMMAND ${CMAKE_COMMAND} -DWORK=${_tutorial_work}/editor -DEXE=$<TARGET_FILE:capi_tutorial_editor> -DGAME=${KSP_GAMEDATA_ROOT}
+                 -DDATA=${PROJECT_SOURCE_DIR}/data -DMODELS=${CMAKE_CURRENT_SOURCE_DIR}/data/wp57 -DMODE=
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/capi/run_tutorial.cmake)
+set_tests_properties(capi.tutorial_editor PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
 # WP-FIX-28: the light upper stage of the stock training "Go For Orbit" under SAS and thrust in vacuum, the attitude loop noted link by link
 add_executable(capi_sas_hold capi/capi_sas_hold.c capi/sas_probe.cpp)
 target_include_directories(capi_sas_hold PRIVATE ${PROJECT_SOURCE_DIR}/include)

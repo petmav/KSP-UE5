@@ -32,8 +32,8 @@ private:
     }
 
     void OnLoad(ConfigNode& node) override {
-        if (node.HasValue("statename")) stateName = node.GetValue("statename");
-        if (node.HasValue("complete")) complete = node.GetValue("complete") == "True";
+        if (node.HasValue("statename")) stateName = *node.GetValue("statename");
+        if (node.HasValue("complete")) complete = *node.GetValue("complete") == "True";
     }
     void OnSave(ConfigNode& node) override {
         stateName = GetCurrentStateName();

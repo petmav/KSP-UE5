@@ -51,7 +51,7 @@ private:
     void OnOnDestroy() override { Unlock(kLock); }
 
     void OnLoad(ConfigNode& node) override {
-        if (node.HasValue("StateName")) stateName = node.GetValue("StateName");
+        if (node.HasValue("StateName")) stateName = *node.GetValue("StateName");
     }
     void OnSave(ConfigNode& node) override { node.AddValue("StateName", stateName); }
 

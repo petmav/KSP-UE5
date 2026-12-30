@@ -278,7 +278,7 @@ private:
 
     // FindObjectOfType<ModuleAsteroid>().GetComponent<Vessel>() == null: the rock is a part of a vessel that is not the rock itself
     static bool Caught() {
-        for (Vessel* v : FlightGlobals::VesselsLoaded())
+        for (Vessel* v : FlightGlobals::VesselsLoaded)
             for (Part* p : v->parts)
                 if (p->FindModuleImplementing([](PartModule& m) { return m.ClassName() == "ModuleAsteroid"; }) != nullptr) return p != v->rootPart;
         return false;
