@@ -295,7 +295,7 @@ bool SetPartField(Part& p, int moduleIndex, std::string_view fieldName, double v
         if (value < 0.0 || value > 0xFFFFFF) return false;
         const int rgb = static_cast<int>(value);
         const Color color(static_cast<float>(rgb >> 16 & 255) / 255.0f, static_cast<float>(rgb >> 8 & 255) / 255.0f, static_cast<float>(rgb & 255) / 255.0f, 1.0f);
-        // UIPartActionColorPicker.cs:128 OnColorChange: the module, then every firework module of the symmetry counterparts
+        // the colour picker (UIPartActionColorPicker, OnColorChange): the module, then every firework module of the symmetry counterparts
         static_cast<ModulePartFirework*>(p.Modules()[moduleIndex])->OnColorChanged(color, std::string(fieldName));
         for (Part* other : p.symmetryCounterparts)
             for (size_t i = 0; other != nullptr && i < other->Modules().Count(); ++i)
