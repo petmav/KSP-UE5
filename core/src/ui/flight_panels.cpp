@@ -242,7 +242,7 @@ std::vector<PatchView> BuildPatches(PatchedConicSolver& solver, const Orbit& ves
     const CelestialBody* mainBody = vesselOrbit.referenceBody;
     int num = 0;
     for (size_t k = 0; k < solver.patches.size(); k++) {
-        if (solver.patches[k]->activePatch) {
+        if (solver.patches[k]->activePatch && solver.patches[k]->referenceBody != nullptr) {
             PatchView v = Patch(*solver.patches[k], mainBody, focusBody, centre);
             v.index = v.colorIndex = static_cast<int>(k);
             v.nodes = PatchNodesVisible(true, *solver.patches[k]);
@@ -251,7 +251,9 @@ std::vector<PatchView> BuildPatches(PatchedConicSolver& solver, const Orbit& ves
         if (k < solver.flightPlan.size() && solver.flightPlan[k] == solver.patches[k]) num = static_cast<int>(k);
     }
     for (size_t l = 0; l < solver.flightPlan.size(); l++) {
-        if (!solver.flightPlan[l]->activePatch) continue;
+        // A plan patch can be active and still have no body (see PatchedConics::_CalculatePatch): PatchRendering.UpdatePR
+        // (PatchRendering.cs:455) throws on it in KSP and nothing is drawn.
+        if (!solver.flightPlan[l]->activePatch || solver.flightPlan[l]->referenceBody == nullptr) continue;
         PatchView v = Patch(*solver.flightPlan[l], mainBody, focusBody, centre);
         v.index = static_cast<int>(l);
         v.flightPlan = true;
