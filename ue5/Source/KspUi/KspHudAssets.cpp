@@ -1,4 +1,5 @@
 #include "KspHudAssets.h"
+#include "KspStyle.h"
 
 #include "Fonts/CompositeFont.h"
 #include "Dom/JsonObject.h"
@@ -106,6 +107,8 @@ FKspHudAssets::FKspHudAssets(const FString& InRoot)
 	, Style(MakeShared<FSlateStyleSet>(StyleName))
 {
 	Markers.SetNum(KspMarker::Count);
+	// every screen makes one of these from its extraction before it builds its widgets: the window style comes from the same place
+	KspStyle::Load(Root);
 	if (Root.IsEmpty() || !FPaths::DirectoryExists(Root))
 	{
 		Miss(FString::Printf(TEXT("the extraction directory '%s' (run ue5/Tools/extract_game_assets.py): no KSP fonts, sprites or navball"), *Root));

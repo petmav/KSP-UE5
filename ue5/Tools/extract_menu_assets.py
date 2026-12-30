@@ -128,6 +128,10 @@ def skin(g, out):
                     state_entry["sprite"] = sprites[sprite]
                 entry[state] = state_entry
             elements[element] = entry
+        # the grey of the lists' third line, the dialogs' quiet text
+        muted = [s for s in definition["customStyles"] if s["name"] == "List Item 3rd line"]
+        if muted:
+            elements["muted"] = {"normal": {"textColor": rgba(muted[0]["normal"]["textColor"]), "sprite": None}}
         doc[wanted[definition["name"]]] = {"name": definition["name"], "origin": origin(key), "elements": elements}
     for name in wanted:
         if wanted[name] not in doc:

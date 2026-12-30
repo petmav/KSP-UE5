@@ -85,7 +85,7 @@ void SKspMenu::Construct(const FArguments& InArgs, const FKspMenuContent& InCont
 			.BorderBackgroundColor(Content.bOpaque ? KspStyle::Backdrop() : KspStyle::Dim())
 			.HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
-			SNew(SBorder).BorderImage(KspStyle::Window())
+			SNew(SBorder).BorderImage(KspStyle::MenuWindow())
 				.Padding(12.0f).Visibility(Content.Title.IsEmpty() && Content.Buttons.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible)
 			[
 				Panel
