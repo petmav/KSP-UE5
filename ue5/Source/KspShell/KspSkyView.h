@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KspMapExtras.h"
 #include "KspRenderAnchor.h"
 #include "KspSceneLightBridge.h"
 #include "KspSim.h"
@@ -15,6 +16,7 @@ class UMaterialInterface;
 class UMaterialParameterCollection;
 class USkyAtmosphereComponent;
 class UStaticMeshComponent;
+class UTexture2D;
 
 /** What the sky needs of one frame. Positions are Unreal world units unless said otherwise. */
 struct FKspSkyFrame
@@ -51,6 +53,13 @@ public:
 	void Init(UWorld* World, const FString& AssetRoot, const FString& RepoRoot);
 	void Update(const FKspSkyFrame& Frame);
 	void Clear();
+	/**
+	 * The planetary resource overlay (WP-UE-71): core's texture on a second sphere just over its body's scaled version, in the map only
+	 * (OverlaySetup.cs adds it to the scaled body's materials).
+	 */
+	void SetOverlay(const FKspMapOverlay& Overlay, bool bMap);
+	/** The overlay's component; null or hidden: none drawn. */
+	const UStaticMeshComponent* GetOverlay() const { return OverlayMesh; }
 
 	/** The dominant body's scaled version has fully replaced the PQS terrain (planet fade 1): the terrain is not drawn. */
 	bool HidesTerrain() const { return bHidesTerrain; }
@@ -98,6 +107,14 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspSkyAssets> Assets;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> OverlayMesh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> OverlayTexture;
+
+	uint32 OverlayRevision = 0;
 
 	/** Keeps everything of BodyActors alive. */
 	UPROPERTY(Transient)

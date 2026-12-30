@@ -5,6 +5,7 @@
 #include "KspView.h"
 #include "Widgets/SLeafWidget.h"
 #include "KspCommNet.h"
+#include "KspMapExtras.h"
 
 class FKspHudAssets;
 
@@ -17,6 +18,8 @@ KSPUI_API const TCHAR* KspMapVesselSprite(int32 VesselType);
 
 /** A click that becomes one of core's commands: kind, i0, i1, d0. */
 DECLARE_DELEGATE_FourParams(FKspMapCommand, int32, int32, int32, double);
+/** Asks core what a click offers (WP-UE-71): kind (KspMapMenu), id, ut; false: core has no menu. */
+DECLARE_DELEGATE_RetVal_FourParams(bool, FKspMapMenuQuery, int32, int32, double, FKspMapActions&);
 
 /** What the map view draws of one frame: core's view (FKspMapData), the snapshot's vessels and bodies and the map camera. */
 struct FKspMapFrame
@@ -35,6 +38,8 @@ struct FKspMapFrame
 	TArray<FKspCommNetLine> CommLines;
 	/** COMMNET_LOWCOLOR_BRIGHTNESSFACTOR: the red of a link without strength. */
 	float CommLowBrightness = 0.5f;
+	/** The launch site, KSC and waypoint nodes and the contracts' target orbits (WP-UE-71). */
+	FKspMapExtrasData Extras;
 };
 
 struct FKspMapLine
@@ -68,6 +73,10 @@ struct FKspMapNode
 	int32 BodyId = INDEX_NONE;
 	int32 VesselId = 0;
 	bool bCaptionShown = false;
+	/** What a click asks core for (KspMapMenu and its id), -1: nothing. */
+	int32 MenuKind = INDEX_NONE;
+	int32 MenuId = 0;
+	FLinearColor TextColor = FLinearColor::White;
 };
 
 /** A line of the menu a click in the map opens. */
@@ -78,6 +87,7 @@ struct FKspMapMenuEntry
 	int32 Command = 0;
 	int32 I0 = 0;
 	double D0 = 0.0;
+	bool bEnabled = true;
 };
 
 /** A handle of the maneuver gizmo, in viewport pixels. */
@@ -105,6 +115,7 @@ class KSPUI_API SKspMapView : public SLeafWidget
 public:
 	SLATE_BEGIN_ARGS(SKspMapView) {}
 		SLATE_EVENT(FKspMapCommand, OnCommand)
+		SLATE_EVENT(FKspMapMenuQuery, OnMenu)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAssets);
@@ -119,7 +130,12 @@ public:
 	bool IsAddMenuOpen() const;
 	/** The open menu's lines from MenuPosition down, each MenuSize large; empty: closed. */
 	const TArray<FKspMapMenuEntry>& MenuEntries() const { return Menu; }
-	static constexpr double MenuWidth = 130.0;
+	/** The title above the open menu (core's), empty: none. */
+	const FString& MenuTitle() const { return MenuHeader; }
+	/** Where the captions of the last paint went, by node tag: kept off the icons and off each other. */
+	const TMap<FName, FBox2D>& CaptionRects() const { return Captions; }
+	bool IsPinned(FName NodeTag) const { return Pinned.Contains(NodeTag); }
+	static constexpr double MenuWidth = 230.0;
 	static constexpr double MenuRow = 26.0;
 	FVector2D AddMenuPosition() const { return MenuPosition; }
 	/** The UT the "Add Maneuver" button adds at. */
@@ -134,6 +150,8 @@ public:
 
 	/** The pointer, in the widget's own pixels. ViewSize: the widget's size. Press returns true when it consumed the click. */
 	bool Press(const FVector2D& At, const FVector2D& ViewSize, bool bDoubleClick);
+	/** The right button let go over a node: its caption stays (MapNode.cs:525-531). False: no node there. */
+	bool Pin(const FVector2D& At, const FVector2D& ViewSize);
 	void Move(const FVector2D& At, const FVector2D& ViewSize);
 	void Release();
 
@@ -153,8 +171,13 @@ private:
 	void BuildLines();
 	void BuildNodes();
 	void BuildTargetMarkers();
-	/** The lines of a body's or vessel's menu. */
+	/** The site, waypoint and contract orbit nodes and lines. */
+	void BuildExtras();
+	/** Core's menu for a node; leaves Menu empty when it offers nothing. */
 	void OpenObjectMenu(const FKspMapNode& Node);
+	void FillMenu(int32 Kind, int32 Id, double Ut, int32 TargetIndex);
+	/** The topmost node under a point, -1. */
+	int32 NodeAt(const FVector2D& At, const FVector2D& ViewSize) const;
 	/** The menu line under a point, -1. */
 	int32 MenuEntryAt(const FVector2D& At) const;
 	void BuildGizmo(const FVector2D& ViewSize);
@@ -163,6 +186,11 @@ private:
 
 	TSharedPtr<FKspHudAssets> Assets;
 	FKspMapCommand OnCommand;
+	FKspMapMenuQuery OnMenu;
+	FString MenuHeader;
+	mutable TMap<FName, FBox2D> Captions;
+	/** Where the right button went down on a node; unset: not on one. */
+	TOptional<FVector2D> RightDown;
 	FKspMapFrame Frame;
 	TArray<FKspMapLine> LineList;
 	TArray<FKspMapNode> NodeList;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KspMapExtras.h"
 #include "KspNeedle.h"
 #include "KspView.h"
 #include "Widgets/SCompoundWidget.h"
@@ -76,6 +77,9 @@ public:
 	const FKspHudAssets& GetAssets() const { return *Assets; }
 	/** SKspNavball::MarkerOffset of the HUD's navball. */
 	bool NavMarkerOffset(int32 Index, FVector2f& Out) const;
+	/** The navigated waypoint's marker (WP-UE-71). */
+	void SetNavWaypoint(const FKspNavWaypoint& Waypoint);
+	bool NavWaypointOffset(FVector2f& Out) const;
 	const SKspBurnBar& GetBurnBar() const { return *BurnBar; }
 	/** The mode button (0 staging, 1 docking, 2 map, 3 maneuver) is lit. */
 	bool IsModeLit(int32 Index) const { return ModesLit[Index]; }

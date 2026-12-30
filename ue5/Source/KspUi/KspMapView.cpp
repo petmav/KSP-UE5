@@ -113,6 +113,7 @@ void SKspMapView::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> In
 {
 	Assets = InAssets;
 	OnCommand = Args._OnCommand;
+	OnMenu = Args._OnMenu;
 }
 
 FVector SKspMapView::ToScaled(const FVector& Core) const
@@ -185,6 +186,7 @@ void SKspMapView::Update(const FKspMapFrame& InFrame)
 	BuildLines();
 	BuildNodes();
 	BuildTargetMarkers();
+	BuildExtras();
 	BuildGizmo(LastViewSize);
 	// ManeuverGizmoHandle.OnMouseDrag + ManeuverGizmoBase.On*Update: once a frame while the handle is held
 	if (DragHandle && Selected != INDEX_NONE)
@@ -290,6 +292,8 @@ void SKspMapView::BuildNodes()
 		Add(FString::Printf(TEXT("node_body_%d"), B.Id), B.Position / ScaleFactor, TEXT("OrbitIcons_CB"), Name,
 			Srgb(BodyGrey, BodyGrey, BodyGrey), 24.0f).TargetIndex = B.Id;
 		NodeList.Last().BodyId = B.Id;
+		NodeList.Last().MenuKind = KspMapMenu::Body;
+		NodeList.Last().MenuId = B.Id;
 	}
 	for (int32 K = 0; K < Frame.Vessels.Num(); ++K)
 	{
@@ -303,6 +307,8 @@ void SKspMapView::BuildNodes()
 		Add(FString::Printf(TEXT("node_vessel_%d"), V.Id), V.Com / ScaleFactor, KspMapVesselSprite(V.VesselType),
 			O ? O->CaptionLine1 + TEXT("\n") + O->CaptionLine2 : FString(), bFocused ? Lime() : VesselNode, 32.0f).TargetIndex = BodyCount + K;
 		NodeList.Last().VesselId = V.Id;
+		NodeList.Last().MenuKind = KspMapMenu::Vessel;
+		NodeList.Last().MenuId = V.Id;
 		if (O && !(V.Id == Frame.ActiveVesselId && !Frame.Data.Patches.IsEmpty()))
 		{
 			const FLinearColor Color = bFocused ? Lime() : VesselNode;
@@ -408,28 +414,89 @@ int32 SKspMapView::MenuEntryAt(const FVector2D& At) const
 	return Local.X >= 0.0 && Local.X <= MenuWidth && Menu.IsValidIndex(Row) ? Row : INDEX_NONE;
 }
 
-// The options of KSP's map menu that core has a command for: FocusObject and SetAsTarget (KSP/UI/Screens/Mapview/MapContextMenuOptions/).
+void SKspMapView::BuildExtras()
+{
+	auto Add = [this](const FString& Name, const FVector& Position, const FString& Sprite, const FString& Caption, const FLinearColor& Color,
+		float Size) -> FKspMapNode&
+	{
+		FKspMapNode& Node = NodeList.AddDefaulted_GetRef();
+		Node.Tag = FName(*Name);
+		Node.Position = Position;
+		Node.Sprite = Sprite;
+		Node.Caption = Caption;
+		Node.Color = Color;
+		Node.PixelSize = Size;
+		Node.bCaptionShown = !Caption.IsEmpty() && (Frame.bAllCaptions || Hovered == Node.Tag || Pinned.Contains(Node.Tag));
+		return Node;
+	};
+	// ContractOrbitRenderer.cs: the orbit in the contract's colour with its apsides and nodes; one not yet accepted is drawn thinner
+	for (int32 K = 0; K < Frame.Extras.Orbits.Num(); ++K)
+	{
+		const FKspContractOrbit& O = Frame.Extras.Orbits[K];
+		FKspMapLine& Line = LineList.AddDefaulted_GetRef();
+		Line.Tag = FName(*FString::Printf(TEXT("contract_orbit_%d"), K));
+		Line.Color = O.Color.CopyWithNewOpacity(O.bActive ? 1.0f : 0.5f);
+		Line.bDashed = !O.bActive;
+		for (const FVector& Point : O.Points)
+		{
+			Line.Points.Add(ToScaled(Point));
+		}
+		auto Mark = [&](const TCHAR* What, const FVector& At, const TCHAR* Sprite, const FString& Caption)
+		{
+			Add(FString::Printf(TEXT("node_contract_%s_%d"), What, K), ToScaled(At), Sprite, Caption, O.Color, 28.0f).TextColor = O.Color;
+		};
+		Mark(TEXT("ap"), O.Ap, TEXT("OrbitIcons_Ap"), O.ApCaption);
+		Mark(TEXT("pe"), O.Pe, TEXT("OrbitIcons_Pe"), O.PeCaption);
+		if (O.bAnVisible)
+		{
+			Mark(TEXT("an"), O.An, TEXT("OrbitIcons_AN"), O.AnCaption);
+			Mark(TEXT("dn"), O.Dn, TEXT("OrbitIcons_DN"), O.DnCaption);
+		}
+	}
+	// SiteNode.cs and FinePrint/Waypoint.cs: the sites and the waypoints over everything else of the map
+	for (const FKspMapSite& S : Frame.Extras.Sites)
+	{
+		const bool bWaypoint = S.Kind == KspMapSite::Waypoint;
+		const FString Sprite = bWaypoint ? TEXT("waypoints/") + S.Icon
+			: S.Icon == TEXT("ksc") ? TEXT("OrbitIcons_KSC") : S.Icon == TEXT("runway") ? TEXT("OrbitIcons_Runway") : TEXT("OrbitIcons_LaunchSite");
+		const FString Name = bWaypoint ? FString::Printf(TEXT("node_waypoint_%d"), S.Id) : FString::Printf(TEXT("node_site_%d"), S.Id);
+		FKspMapNode& Node = Add(Name, ToScaled(S.Position), Sprite, S.Caption, S.Color, bWaypoint ? 26.0f : 28.0f);
+		Node.TextColor = S.TextColor;
+		Node.MenuKind = KspMapMenu::Node;
+		Node.MenuId = S.Id;
+	}
+}
+
+void SKspMapView::FillMenu(int32 Kind, int32 Id, double Ut, int32 TargetIndex)
+{
+	Menu.Reset();
+	MenuHeader.Reset();
+	FKspMapActions Actions;
+	if (!OnMenu.IsBound() || !OnMenu.Execute(Kind, Id, Ut, Actions))
+	{
+		return;
+	}
+	for (const FKspMapAction& A : Actions.Entries)
+	{
+		// core does not know the shell's target list: the node says which entry of it is the clicked object's
+		const bool bFocus = A.Command == KspCommand::MapSetTarget && A.I0 < 0;
+		// the tracking station cannot be reached from a flight here
+		const bool bEnabled = A.bEnabled && A.Command != KspMapCmd::TrackingStation && !(bFocus && TargetIndex == INDEX_NONE);
+		Menu.Add({ A.Label, A.Command, bFocus ? TargetIndex : A.I0, A.D0, bEnabled });
+	}
+	if (!Menu.IsEmpty())
+	{
+		MenuHeader = KspPlainText(Actions.Header);
+	}
+}
+
 void SKspMapView::OpenObjectMenu(const FKspMapNode& Node)
 {
 	Menu.Reset();
-	const FKspTargetView& Target = Frame.Data.Target;
-	if (Node.BodyId != INDEX_NONE)
+	MenuHeader.Reset();
+	if (Node.MenuKind != INDEX_NONE)
 	{
-		Menu.Add({ FKspSceneFlow::Localize(TEXT("#autoLOC_465679")), KspCommand::MapSetTarget, Node.TargetIndex });
-		// a body without an orbit (the Sun) cannot be a target
-		if (Frame.Data.Orbits.ContainsByPredicate([&Node](const FKspOrbitLine& O) { return O.BodyId == Node.BodyId; }))
-		{
-			const bool bIsTarget = Target.BodyId == Node.BodyId;
-			Menu.Add({ FKspSceneFlow::Localize(bIsTarget ? TEXT("#autoLOC_465805") : TEXT("#autoLOC_465801")),
-				bIsTarget ? KspCommand::ClearTarget : KspCommand::SetTargetBody, Node.BodyId });
-		}
-	}
-	else if (Node.VesselId != 0 && Node.VesselId != Frame.ActiveVesselId)
-	{
-		const bool bIsTarget = Target.VesselId == Node.VesselId;
-		Menu.Add({ FKspSceneFlow::Localize(TEXT("#autoLOC_465671")), KspCommand::SetActiveVessel, Node.VesselId });
-		Menu.Add({ FKspSceneFlow::Localize(bIsTarget ? TEXT("#autoLOC_465805") : TEXT("#autoLOC_465801")),
-			bIsTarget ? KspCommand::ClearTarget : KspCommand::SetTargetVessel, Node.VesselId });
+		FillMenu(Node.MenuKind, Node.MenuId, 0.0, Node.TargetIndex);
 	}
 }
 
@@ -583,65 +650,90 @@ bool SKspMapView::Press(const FVector2D& At, const FVector2D& ViewSize, bool bDo
 	{
 		const int32 Row = MenuEntryAt(At);
 		const FKspMapMenuEntry Entry = Row != INDEX_NONE ? Menu[Row] : FKspMapMenuEntry();
+		if (Row != INDEX_NONE && !Entry.bEnabled)
+		{
+			return true;
+		}
 		Menu.Reset();
+		MenuHeader.Reset();
 		if (Row != INDEX_NONE)
 		{
 			OnCommand.ExecuteIfBound(Entry.Command, Entry.I0, 0, Entry.D0);
 			return true;
 		}
 	}
-	auto IsUnder = [&](const FKspMapNode& Node)
+	const int32 Top = NodeAt(At, ViewSize);
+	if (Top != INDEX_NONE)
 	{
-		FVector2D Screen;
-		return Project(Node.Position, ViewSize, Screen) && FVector2D::Distance(Screen, At) <= 0.5 * Node.PixelSize;
-	};
-	for (int32 I = NodeList.Num() - 1; I >= 0; --I)
-	{
-		const FKspMapNode& Node = NodeList[I];
-		if (!IsUnder(Node))
-		{
-			continue;
-		}
+		const FKspMapNode& Node = NodeList[Top];
 		if (Node.Maneuver != INDEX_NONE)
 		{
 			Selected = Node.Maneuver;
 			BuildGizmo(ViewSize);
 			return true;
 		}
-		if (bDoubleClick)
+		if (bDoubleClick && Node.TargetIndex != INDEX_NONE)
 		{
-			if (Node.TargetIndex != INDEX_NONE)
+			OnCommand.ExecuteIfBound(KspCommand::MapSetTarget, Node.TargetIndex, 0, 0.0);
+			return true;
+		}
+		// the topmost node that offers something: what an icon without a menu covers (a stage just dropped shares the active
+		// vessel's pixel) opens its own
+		for (int32 I = Top; I >= 0; --I)
+		{
+			FVector2D Screen;
+			if (Project(NodeList[I].Position, ViewSize, Screen) && FVector2D::Distance(Screen, At) <= 0.5 * NodeList[I].PixelSize)
 			{
-				OnCommand.ExecuteIfBound(KspCommand::MapSetTarget, Node.TargetIndex, 0, 0.0);
-				return true;
+				OpenObjectMenu(NodeList[I]);
+				if (!Menu.IsEmpty())
+				{
+					MenuPosition = At + FVector2D(10.0, -13.0);
+					return true;
+				}
 			}
 		}
-		if (!Pinned.Remove(Node.Tag))
-		{
-			Pinned.Add(Node.Tag);
-		}
-		OpenObjectMenu(Node);
-		// the active vessel has no menu: what its icon covers (a stage just dropped shares its pixel) opens its own
-		for (int32 K = I - 1; K >= 0 && Node.VesselId != 0 && Menu.IsEmpty(); --K)
-		{
-			if (IsUnder(NodeList[K]))
-			{
-				OpenObjectMenu(NodeList[K]);
-			}
-		}
-		MenuPosition = At + FVector2D(10.0, -13.0);
-		return true;
 	}
 	Selected = INDEX_NONE;
 	HandleList.Reset();
+	// OrbitTargeter.cs:537-575: a click on the own orbit, also where an apsis icon of it lies
 	if (PickOrbit(At, ViewSize, MenuUt))
 	{
-		Menu.Reset();
-		Menu.Add({ TEXT("Add Maneuver"), KspCommand::ManeuverAdd, 0, MenuUt });
+		FillMenu(KspMapMenu::Patch, 0, MenuUt, INDEX_NONE);
 		MenuPosition = At + FVector2D(10.0, -13.0);
-		return true;
+		if (!Menu.IsEmpty())
+		{
+			return true;
+		}
 	}
-	return false;
+	return Top != INDEX_NONE;
+}
+
+int32 SKspMapView::NodeAt(const FVector2D& At, const FVector2D& ViewSize) const
+{
+	for (int32 I = NodeList.Num() - 1; I >= 0; --I)
+	{
+		FVector2D Screen;
+		if (Project(NodeList[I].Position, ViewSize, Screen) && FVector2D::Distance(Screen, At) <= 0.5 * NodeList[I].PixelSize)
+		{
+			return I;
+		}
+	}
+	return INDEX_NONE;
+}
+
+bool SKspMapView::Pin(const FVector2D& At, const FVector2D& ViewSize)
+{
+	const int32 Index = NodeAt(At, ViewSize);
+	if (Index == INDEX_NONE)
+	{
+		return false;
+	}
+	const FName Tag = NodeList[Index].Tag;
+	if (!Pinned.Remove(Tag))
+	{
+		Pinned.Add(Tag);
+	}
+	return true;
 }
 
 void SKspMapView::Move(const FVector2D& At, const FVector2D& ViewSize)
@@ -666,6 +758,12 @@ void SKspMapView::Release()
 
 FReply SKspMapView::OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event)
 {
+	const FVector2D Local = Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition());
+	if (Event.GetEffectingButton() == EKeys::RightMouseButton && NodeAt(Local, Geometry.GetLocalSize()) != INDEX_NONE)
+	{
+		RightDown = Local;
+		return FReply::Handled();
+	}
 	if (Event.GetEffectingButton() != EKeys::LeftMouseButton ||
 		!Press(Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()), Geometry.GetLocalSize(), false))
 	{
@@ -689,6 +787,16 @@ FReply SKspMapView::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& 
 
 FReply SKspMapView::OnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event)
 {
+	if (RightDown && Event.GetEffectingButton() == EKeys::RightMouseButton)
+	{
+		const FVector2D Local = Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition());
+		if (FVector2D::Distance(Local, *RightDown) < 4.0)
+		{
+			Pin(Local, Geometry.GetLocalSize());
+		}
+		RightDown.Reset();
+		return FReply::Handled();
+	}
 	if (DragHandle && Event.GetEffectingButton() == EKeys::LeftMouseButton)
 	{
 		Release();
@@ -763,6 +871,9 @@ int32 SKspMapView::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, co
 		FSlateDrawElement::MakeText(Out, AtLayer + 1, Geometry.ToPaintGeometry(FVector2f(300.0f, 16.0f), FSlateLayoutTransform(FVector2f(At))),
 			Value, Font, ESlateDrawEffect::None, Color);
 	};
+	Captions.Reset();
+	TArray<FBox2D> Taken;
+	TArray<TPair<const FKspMapNode*, FVector2D>> Captioned;
 	for (const FKspMapNode& Node : NodeList)
 	{
 		FVector2D Screen;
@@ -771,14 +882,57 @@ int32 SKspMapView::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, co
 			continue;
 		}
 		Icon(Node.Sprite, Screen, Node.PixelSize, Node.Color, Layer + 1);
+		Taken.Add(FBox2D(Screen - FVector2D(0.5 * Node.PixelSize), Screen + FVector2D(0.5 * Node.PixelSize)));
 		if (Node.bCaptionShown)
 		{
-			TArray<FString> Rows;
-			Node.Caption.ParseIntoArrayLines(Rows);
-			for (int32 I = 0; I < Rows.Num(); ++I)
+			Captioned.Emplace(&Node, Screen);
+		}
+	}
+	// KSP pushes hovered and pinned captions apart (MapNode.MoveAwayFromEachOthers); here each takes the first free place around its
+	// icon: right, left, below, above, and then further down
+	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+	const FSlateFontInfo CaptionFont = Assets ? Assets->Font(11, true) : FCoreStyle::GetDefaultFontStyle("Bold", 11);
+	for (const TPair<const FKspMapNode*, FVector2D>& Entry : Captioned)
+	{
+		const FKspMapNode& Node = *Entry.Key;
+		TArray<FString> Rows;
+		Node.Caption.ParseIntoArrayLines(Rows);
+		double Width = 0.0;
+		for (FString& Row : Rows)
+		{
+			Row = KspPlainText(Row);
+			Width = FMath::Max(Width, double(Measure->Measure(Row, CaptionFont).X));
+		}
+		const FVector2D Box(Width + 2.0, 14.0 * Rows.Num() + 2.0);
+		const double Gap = 0.5 * Node.PixelSize + 2.0;
+		const FVector2D& C = Entry.Value;
+		const FVector2D Places[4] = { C + FVector2D(Gap, -8.0), C + FVector2D(-Gap - Box.X, -8.0), C + FVector2D(-0.5 * Box.X, Gap),
+			C + FVector2D(-0.5 * Box.X, -Gap - Box.Y) };
+		auto Free = [&Taken, &Box](const FVector2D& At)
+		{
+			const FBox2D Rect(At, At + Box);
+			return !Taken.ContainsByPredicate([&Rect](const FBox2D& Other) { return Other.Intersect(Rect); });
+		};
+		FVector2D At = Places[0];
+		int32 Try = 0;
+		for (; Try < 4 && !Free(Places[Try]); ++Try) {}
+		if (Try < 4)
+		{
+			At = Places[Try];
+		}
+		else
+		{
+			for (int32 Down = 1; Down <= 8 && !Free(At); ++Down)
 			{
-				Text(KspPlainText(Rows[I]), Screen + FVector2D(0.5 * Node.PixelSize + 2.0, -8.0 + 14.0 * I), FLinearColor::White, Layer + 2);
+				At = Places[0] + FVector2D(0.0, Down * Box.Y);
 			}
+		}
+		const FBox2D Rect(At, At + Box);
+		Taken.Add(Rect);
+		Captions.Add(Node.Tag, Rect);
+		for (int32 I = 0; I < Rows.Num(); ++I)
+		{
+			Text(Rows[I], At + FVector2D(0.0, 14.0 * I), Node.TextColor, Layer + 2);
 		}
 	}
 	for (const FKspMapHandle& Handle : HandleList)
@@ -792,12 +946,20 @@ int32 SKspMapView::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, co
 		Text(FString::Printf(TEXT("dV %.1f m/s"), M.BurnDv), At, FLinearColor::White, Layer + 5);
 		Text(FString::Printf(TEXT("T %+.0f s"), -M.TimeTo), At + FVector2D(0.0, 15.0), FLinearColor::White, Layer + 5);
 	}
+	auto Row = [&](const FVector2D& At, const FString& Label, const FLinearColor& Back, const FLinearColor& Color)
+	{
+		FSlateDrawElement::MakeBox(Out, Layer + 6, Geometry.ToPaintGeometry(FVector2f(MenuWidth, MenuRow), FSlateLayoutTransform(FVector2f(At))),
+			FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, Back);
+		Text(Label, At + FVector2D(12.0, 5.0), Color, Layer + 7);
+	};
+	if (!Menu.IsEmpty() && !MenuHeader.IsEmpty())
+	{
+		Row(MenuPosition - FVector2D(0.0, MenuRow), MenuHeader, FLinearColor(0.09f, 0.11f, 0.13f, 0.95f), FLinearColor(0.55f, 0.85f, 0.45f));
+	}
 	for (int32 I = 0; I < Menu.Num(); ++I)
 	{
-		const FVector2D At = MenuPosition + FVector2D(0.0, MenuRow * I);
-		FSlateDrawElement::MakeBox(Out, Layer + 6, Geometry.ToPaintGeometry(FVector2f(MenuWidth, MenuRow), FSlateLayoutTransform(FVector2f(At))),
-			FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(0.02f, 0.02f, 0.02f, 0.9f));
-		Text(Menu[I].Label, At + FVector2D(12.0, 5.0), FLinearColor::White, Layer + 7);
+		Row(MenuPosition + FVector2D(0.0, MenuRow * I), Menu[I].Label, FLinearColor(0.02f, 0.02f, 0.02f, 0.9f),
+			Menu[I].bEnabled ? FLinearColor::White : FLinearColor(0.35f, 0.35f, 0.35f));
 	}
 	return Layer + 9;
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KspMapExtras.h"
 #include "Engine/EngineBaseTypes.h"
 #include "InputCoreTypes.h"
 #include "KspEngineSettings.h"
@@ -261,6 +262,7 @@ private:
 	void CycleMapFocus(const FKspInputFrame& Input);
 	void RemoveMap();
 	void SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D0);
+	bool QueryMapMenu(int32 Kind, int32 Id, double Ut, struct FKspMapActions& Out);
 	void UpdateHud();
 	void RemoveHud();
 	void SubmitHudCommand(int32 Kind, int32 I0);
@@ -283,6 +285,7 @@ private:
 	TSharedPtr<FKspInteriorHost> InteriorHost;
 	TSharedPtr<SKspMapView> Map;
 	bool bMapInViewport = false;
+	FKspMapOverlay MapOverlay;
 	double MapSeconds = 0.0;
 	double HudSeconds = 0.0;
 	int64 MapFrames = 0;

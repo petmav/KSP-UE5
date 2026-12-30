@@ -286,6 +286,16 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 	ChildSlot[Root];
 }
 
+void SKspHud::SetNavWaypoint(const FKspNavWaypoint& Waypoint)
+{
+	Navball->SetWaypoint(Waypoint, Waypoint.bActive && !Waypoint.Icon.IsEmpty() ? Assets->Sprite(TEXT("waypoints/") + Waypoint.Icon) : nullptr);
+}
+
+bool SKspHud::NavWaypointOffset(FVector2f& Out) const
+{
+	return Navball->WaypointOffset(Out);
+}
+
 bool SKspHud::NavMarkerOffset(int32 Index, FVector2f& Out) const
 {
 	return Navball->MarkerOffset(Index, Out);

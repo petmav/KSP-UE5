@@ -42,6 +42,7 @@ namespace
 		{ KspMapFilter::Planes, TEXT("TrackingStation_ButtonMapAircraft"), TEXT("Planes") },
 		{ KspMapFilter::Relays, TEXT("TrackingStation_ButtonMapCommunicationsRelay"), TEXT("Relays") },
 		{ KspMapFilter::DeployedScience, TEXT("TrackingStation_ButtonMapDeployedScience"), TEXT("Science") },
+		{ KspMapFilter::Sites, TEXT("TrackingStation_ButtonMapLaunchSite"), TEXT("Sites") },
 	};
 }
 

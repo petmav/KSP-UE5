@@ -24,6 +24,7 @@
 #include "KspFx.h"
 #include "KspMapValues.h"
 #include "KspAirFxView.h"
+#include "KspMapExtras.h"
 #include "KspMapView.h"
 #include "KspInteriorHost.h"
 #include "KspPanelsHost.h"
@@ -218,6 +219,7 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	{
 		OutError = FKspSim::LastError();
 		Sim.Reset();
+		MapOverlay = FKspMapOverlay();
 		return false;
 	}
 	// CommNet's ground stations are game data (core/tools/wp39c/extract_commnet_homes.py); without them core runs no network
@@ -486,6 +488,7 @@ void UKspSimSubsystem::StopSim()
 		Scenery = nullptr;
 	}
 	Sim.Reset();
+	MapOverlay = FKspMapOverlay();
 	UE_LOG(LogKspShell, Log, TEXT("sim stopped: %lld frames, core %.3f ms per frame, render anchor moved %d time(s), %.3f ms in the frames it moved"), FrameCount,
 		FrameCount > 0 ? 1000.0 * CoreSeconds / double(FrameCount) : 0.0, Anchor.MoveCount, 1000.0 * ReanchorSeconds);
 	UE_LOG(LogKspShell, Log, TEXT("part node states: %.4f ms per frame"), FrameCount > 0 ? 1000.0 * NodeSeconds / double(FrameCount) : 0.0);
@@ -1021,7 +1024,8 @@ void UKspSimSubsystem::UpdateMap()
 		FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
 		FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
 		const TSharedRef<FKspHudAssets> Assets = MakeShared<FKspHudAssets>(Art);
-		Map = SNew(SKspMapView, Assets).OnCommand(FKspMapCommand::CreateUObject(this, &UKspSimSubsystem::SubmitMapCommand));
+		Map = SNew(SKspMapView, Assets).OnCommand(FKspMapCommand::CreateUObject(this, &UKspSimSubsystem::SubmitMapCommand))
+			.OnMenu(FKspMapMenuQuery::CreateUObject(this, &UKspSimSubsystem::QueryMapMenu));
 		SendBodyOrbitRatios();
 	}
 	if (!bMapInViewport && GetWorld()->GetFirstPlayerController() && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport)
@@ -1039,6 +1043,7 @@ void UKspSimSubsystem::UpdateMap()
 	Frame.CameraRotation = View.MapRotation;
 	Frame.VerticalFov = double(AKspCamera::MapVerticalFov);
 	AddNetworkLines(Frame);
+	FKspMapExtras::View(*Sim, Frame.Extras);
 	Frame.bAllCaptions = CVarKspMapCaptions.GetValueOnGameThread() != 0;
 	Map->Update(Frame);
 	MapSeconds += FPlatformTime::Seconds() - T0;
@@ -1089,6 +1094,11 @@ void UKspSimSubsystem::RemoveMap()
 		GEngine->GameViewport->RemoveViewportWidgetContent(Map.ToSharedRef());
 	}
 	bMapInViewport = false;
+}
+
+bool UKspSimSubsystem::QueryMapMenu(int32 Kind, int32 Id, double Ut, FKspMapActions& Out)
+{
+	return Sim && FKspMapExtras::Menu(*Sim, Kind, Id, Ut, Out);
 }
 
 void UKspSimSubsystem::SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D0)
@@ -1153,6 +1163,9 @@ void UKspSimSubsystem::UpdateHud()
 	Tutorial->Update(GetWorld(), *Sim, HudAssets, EnsurePartAssets(), FrameDt);
 	Hud->SetLesson(Tutorial->GetLocks(), Tutorial->HasLesson() && Tutorial->GetState().bActive ? TOptional<bool>(Tutorial->GetState().bNavballShown) : TOptional<bool>());
 	Hud->Update(Data);
+	FKspNavWaypoint Waypoint;
+	FKspMapExtras::Nav(*Sim, Waypoint);
+	Hud->SetNavWaypoint(Waypoint);
 	// the flight interface is hidden behind core's action group editor (ActionGroupsFlightController.cs)
 	const bool bEditor = PanelsHost->IsEditorOpen();
 	Hud->SetVisibility(bEditor ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible);
@@ -1641,4 +1654,7 @@ void UKspSimSubsystem::UpdateSky()
 	Frame.Light = SceneLight->Update(*Sim);
 	Sky->SetSurfaceHaze(bGroundHasTextures && Dominant && Dominant->Id == GroundMaterialBody);
 	Sky->Update(Frame);
+	// WP-UE-71: the resource overlay on the body the map looks at
+	FKspMapExtras::Overlay(*Sim, MapOverlay);
+	Sky->SetOverlay(MapOverlay, Frame.bMap);
 }
