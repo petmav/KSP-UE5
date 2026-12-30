@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -96,7 +97,7 @@ private:
 
     std::vector<kspcore_editor_gizmo_handle> viewHandles_;
     std::vector<kspcore_editor_node> viewNodes_;
-    std::vector<std::string> text_;
+    std::deque<std::string> text_;  // a deque: the view keeps pointers into it
 };
 
 }  // namespace ksp::host

@@ -24,6 +24,7 @@
 #include "ksp/physics/contact_host.hpp"
 #include "ksp/physics/flight_integrator.hpp"
 #include "ksp/physics/physics_bubble.hpp"
+#include "ksp/physics/vessel_physics.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp::host {
@@ -340,7 +341,10 @@ void ConstructionHost::Effect(const std::string& name, Part* part) {
 }
 
 void ConstructionHost::Moved(Part* part) {
-    if (part != nullptr && part->vessel != nullptr) scene_.bubble->Host().RequestRebind(*part->vessel);
+    if (part == nullptr || part->vessel == nullptr || part == part->vessel->rootPart) return;
+    part->UpdateOrgPosAndRot(part->vessel->rootPart);
+    if (physics::VesselPhysics* vp = scene_.bubble->Host().Find(*part->vessel)) vp->Repose(part);
+    scene_.bubble->Host().RequestRebind(*part->vessel);
 }
 
 // ---- the gizmos (EditorGizmos/GizmoOffsetHandle.cs, GizmoRotateHandle.cs; the handles' geometry is the editor host's) ------------------

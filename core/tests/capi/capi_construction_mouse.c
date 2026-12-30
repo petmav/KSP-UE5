@@ -3,7 +3,7 @@
  *
  *   capi_construction_mouse game_root data_dir reduced_model_dir saves_dir work_dir
  *
- * A craft written here (a Mk1-3 pod on an FL-T400, a Z-100 battery on the pod and a second one on the first) stands on the pad. The engineer
+ * A craft written here (a Mk1-3 pod with an FL-T400 on top, so that the hatch is near the ground, a Z-100 battery on the pod and a second one on the first) stands on the pad. The engineer
  * climbs out, opens the construction panel and, with the camera and the mouse: is refused the parts KSP refuses, takes the outer battery
  * off, puts it into his pocket, saves and loads, takes it out again and bolts it onto the tank; turns and offsets it; lets it go as a vessel
  * of its own; then the same again in orbit. Part counts, the containers, the screen messages and the centre of mass are checked: the latter
@@ -18,8 +18,6 @@
 
 #define BATTERY_T 0.005
 #define KEY_ESC 27
-
-static const double kPodTopOfTank[3] = {0.0, -0.47924 - 0.981725, 0.0};
 
 static double cam_pos[3];
 static float cam_rot[4];
@@ -218,6 +216,7 @@ static double saved_mass(const char* path, const char* name) {
         if (strcmp(key, "name") == 0 && strncmp(line, "\t\t\tname", 7) == 0) inside = strcmp(value, name) == 0;
         if (!inside) continue;
         if (strcmp(key, "mass") == 0 && strncmp(line, "\t\t\t\tmass", 8) == 0) m += atof(value);
+        if (strcmp(key, "modMass") == 0 && strncmp(line, "\t\t\t\tmodMass", 11) == 0) m += atof(value);
         if (strcmp(key, "crew") == 0 && strncmp(line, "\t\t\t\tcrew", 8) == 0) m += 0.045; /* Physics.cfg kerbalCrewMass */
         if (strcmp(key, "name") == 0 && strncmp(line, "\t\t\t\t\tname", 9) == 0) snprintf(res, sizeof res, "%s", value);
         if (strcmp(key, "amount") == 0 && strncmp(line, "\t\t\t\t\tamount", 11) == 0) m += atof(value) * resource_density(res);
@@ -236,13 +235,13 @@ static void write_part(FILE* f, const char* name, int id, const double* pos, con
 }
 
 static void write_craft(const char* path) {
-    const double pod[3] = {0, 5, 0}, tank[3] = {0, 5 - 0.47924 - 0.981725, 0}, near_[3] = {1.0, 5.2, 0}, far_[3] = {1.12, 5.2, 0};
+    const double pod[3] = {0, 5, 0}, tank[3] = {0, 5 + 1.19319 + 0.9125, 0}, near_[3] = {1.45, 5.0, 0}, far_[3] = {2.05, 5.0, 0};
     const char* out = "0,0.7071068,0,0.7071068"; /* the battery's -z (its surface node) into the pod */
     FILE* f = fopen(path, "wb");
     CHECK(f != NULL);
     fprintf(f, "ship = Builder\nversion = 1.12.5\ntype = VAB\nsize = 3,5,3\n");
-    write_part(f, "mk1-3pod", 100, pod, "0,0,0,1", "\tlink = fuelTank_101\n\tlink = batteryPack_102\n\tattN = bottom,fuelTank_101\n");
-    write_part(f, "fuelTank", 101, tank, "0,0,0,1", "\tattm = 0\n\tattN = top,mk1-3pod_100\n");
+    write_part(f, "mk1-3pod", 100, pod, "0,0,0,1", "\tlink = fuelTank_101\n\tlink = batteryPack_102\n\tattN = top,fuelTank_101\n");
+    write_part(f, "fuelTank", 101, tank, "0,0,0,1", "\tattm = 0\n\tattN = bottom,mk1-3pod_100\n");
     write_part(f, "batteryPack", 102, near_, out, "\tattm = 1\n\tsrfN = srfAttach,mk1-3pod_100\n\tlink = batteryPack_103\n");
     write_part(f, "batteryPack", 103, far_, out, "\tattm = 1\n\tsrfN = srfAttach,batteryPack_102\n");
     fclose(f);
@@ -273,8 +272,24 @@ static void launch(const char* craft) {
     frames(120);
 }
 
-/* the engineer climbs out; he hangs on the pod */
-static uint32_t eva_engineer(uint32_t pod) {
+/* holds `key` until the kerbal's state is `state` */
+static void until(const char* state, int32_t key, uint32_t kerbal, int limit) {
+    kspcore_eva_state eva;
+    int i;
+    for (i = 0;; ++i) {
+        memset(&eva, 0, sizeof eva);
+        eva.struct_size = sizeof eva;
+        CHECK(kspcore_eva_get_state(sim, kerbal, &eva) == 1);
+        if (strcmp(eva.fsm_state, state) == 0) return;
+        if (i >= limit) break;
+        frame_keys(key != 0 ? &key : NULL, key != 0 ? 1 : 0);
+    }
+    printf("kerbal in %s, wanted %s\n", eva.fsm_state, state);
+    CHECK(0);
+}
+
+/* the engineer climbs out and lets go (no quicksave on a ladder) */
+static uint32_t eva_engineer(uint32_t pod, int landed) {
     kspcore_eva_crew_member m[8];
     const size_t n = kspcore_eva_crew(sim, pod, m, 8);
     size_t i;
@@ -287,6 +302,13 @@ static uint32_t eva_engineer(uint32_t pod) {
     for (i = 0; i < 300 && snap()->frame.active_vessel_id != (int32_t)kerbal; ++i) frames(1);
     CHECK(snap()->frame.active_vessel_id == (int32_t)kerbal);
     frames(150);
+    if (landed) {
+        tap(32);
+        until("Idle (Grounded)", 0, kerbal, 2000);
+    } else {
+        tap(32);
+        until("Idle (Floating)", 0, kerbal, 600);
+    }
     return kerbal;
 }
 
@@ -330,6 +352,24 @@ static int said(const char* key) {
     return 0;
 }
 
+/* the pockets (40 L; the parachute and the jetpack are in them) go into the pod: the battery alone takes 35 L */
+static void empty_pockets(uint32_t self, uint32_t pod) {
+    int i, j;
+    for (i = 0; i < 2; ++i) {
+        kspcore_inventory_slot s[8];
+        const size_t n = kspcore_inventory_slots(sim, self, "", s, 8);
+        int done = 0;
+        if ((size_t)i >= n || s[i].part_name == NULL || s[i].part_name[0] == '\0') continue;
+        CHECK(kspcore_inventory_pick(sim, self, "", i, 0) == 1);
+        for (j = 0; j < 8 && !done; ++j) {
+            const int r = kspcore_inventory_put(sim, pod, "", j, 0);
+            printf("pocket %d into pod %d: %d reason %d\n", i, j, r, kspcore_inventory_reason(sim));
+            done = r == 1;
+        }
+        CHECK(done);
+    }
+}
+
 /* the battery leaves or joins the mass of the part at `parent_local`: the centre of mass moves by m (p - c) / M */
 static void check_com(const char* tag, const double* before, const double* after, const double* from, const double* to, double total) {
     double want[3], err = 0.0, size = 0.0;
@@ -369,6 +409,8 @@ static uint32_t move_battery(const char* tag, int32_t ship, uint32_t* pod_id, in
     in_pod(pod, part(inner)->position, inner_local);
     in_pod(pod, part(outer)->position, outer_local);
     snprintf(name, sizeof name, "%s", vessel(ship)->name);
+    empty_pockets(kerbal_self(), pod);
+    hover(20);
     CHECK(kspcore_game_quicksave(sim) == 1);
     snprintf(path, sizeof path, "%s/%s/quicksave.sfs", saves_dir, save_folder);
     total = saved_mass(path, name);
@@ -383,6 +425,7 @@ static uint32_t move_battery(const char* tag, int32_t ship, uint32_t* pod_id, in
     CHECK(view()->held == 0 && parts_of(ship) == before);
     aim_part(pod, inner, side, 1.5);
     hover(3);
+    if (view()->hovered_id != inner) printf("hovered %u; pod %u tank %u inner %u outer %u\n", view()->hovered_id, pod, tank, inner, outer);
     CHECK(view()->hovered_id == inner);
     click();
     CHECK(view()->held == 0 && parts_of(ship) == before && said("#autoLOC_6006096"));
@@ -402,13 +445,16 @@ static uint32_t move_battery(const char* tag, int32_t ship, uint32_t* pod_id, in
     CHECK(parts_of(ship) == before - 1 && part(outer) == NULL && sound("partGrabClip"));
     hover(10);
     com_in_pod(ship, pod, com1);
-    check_com("detach", com0, com1, inner_local, inner_local, total); /* physicsless on a physicsless part: the mass is the pod's */
+    check_com("detach", com0, com1, pod_local, com0, total); /* physicsless on a physicsless part: the mass was the pod's */
 
     /* into the pocket */
     self = kerbal_self();
     slot = -1;
-    for (i = 0; i < 4 && slot < 0; ++i)
-        if (kspcore_inventory_put(sim, self, "", i, 0) == 1) slot = i;
+    for (i = 0; i < 2 && slot < 0; ++i) {
+        const int r = kspcore_inventory_put(sim, self, "", i, 0);
+        printf("put %d: %d reason %d\n", i, r, kspcore_inventory_reason(sim));
+        if (r == 1) slot = i;
+    }
     CHECK(slot >= 0 && pocket_battery(self) == slot);
     hover(5);
     CHECK(view()->held == 0);
@@ -446,7 +492,6 @@ static uint32_t move_battery(const char* tag, int32_t ship, uint32_t* pod_id, in
     {
         /* the tank's side */
         double surface[3] = {0.625, 0, 0};
-        surface[0] += kPodTopOfTank[0];
         surface[1] = tank_local[1];
         aim_point(pod, surface, plus_x, 2.0);
     }
@@ -469,7 +514,7 @@ static uint32_t move_battery(const char* tag, int32_t ship, uint32_t* pod_id, in
         printf("%s: battery now at %.3f,%.3f,%.3f of the pod (was %.3f,%.3f,%.3f)\n", tag, at[0], at[1], at[2], outer_local[0], outer_local[1], outer_local[2]);
         CHECK(fabs(sqrt(at[0] * at[0] + at[2] * at[2]) - 0.625) < 0.25 && fabs(at[1] - tank_local[1]) < 0.3);
     }
-    check_com("attach", com1, com2, pod_local, tank_local, total);
+    check_com("attach", com1, com2, com1, tank_local, total);
     quiet(ship);
     return held;
 }
@@ -487,6 +532,7 @@ int main(int argc, char** argv) {
     }
     for (i = 0; i < 5; ++i) args[i] = argv[i];
     args[5] = fake;
+    extraction_root = argv[3]; /* the stand-in kerbal prefab data (core/tools/wp32b) */
     start_game(6, args, "wp33d");
     snprintf(craft, sizeof craft, "%s/builder.craft", argv[5]);
     write_craft(craft);
@@ -497,7 +543,7 @@ int main(int argc, char** argv) {
 
     /* not on foot: no panel */
     CHECK(kspcore_construction_open(sim, 1) == 0);
-    kerbal = eva_engineer(pod);
+    kerbal = eva_engineer(pod, 1);
     (void)kerbal;
     CHECK(kspcore_construction_open(sim, 1) == 1);
     frames(5);
@@ -519,13 +565,20 @@ int main(int argc, char** argv) {
         /* the ring the camera looks along is a circle on the screen: drag a point of it a quarter round */
         {
             const double radius_px = 0.12 * 1.5 / (1.5 * tan(20.0 * 3.14159265358979323846 / 180.0)) * 360.0;
-            double px[4] = {640 + radius_px, 640, 640 - radius_px, 640}, py[4] = {360, 360 + radius_px, 360, 360 - radius_px};
+            double along[3], best = 0.0;
+            const double r = radius_px * 0.70710678;
+            const double px[4] = {640 + r, 640 - r, 640 - r, 640 + r}, py[4] = {360 + r, 360 + r, 360 - r, 360 - r};
+            int ring = 0;
+            dir_world(pod, plus_x, along);
+            for (f = 0; f < 3; ++f) {
+                const float* d = v->gizmo_handles[f].direction;
+                const double a = fabs(d[0] * along[0] + d[1] * along[1] + d[2] * along[2]);
+                if (a > best) best = a, ring = f;
+            }
+            CHECK(best > 0.9);
             for (h = 0; h < 4; ++h) {
                 mouse_frame(px[h], py[h], 0, 0, 0);
-                v = view();
-                for (f = 0; f < 3; ++f)
-                    if (v->gizmo_handles[f].hovered) break;
-                if (f < 3) break;
+                if (view()->gizmo_handles[ring].hovered) break;
             }
             CHECK(h < 4);
             mouse_frame(px[h], py[h], 1, 1, 0);
@@ -618,7 +671,7 @@ int main(int argc, char** argv) {
     frames(200);
     CHECK((active()->situation & 32) != 0);
     pod = find_part(ship, "mk1-3pod", 0);
-    kerbal = eva_engineer(pod);
+    kerbal = eva_engineer(pod, 0);
     CHECK(kspcore_construction_open(sim, 1) == 1);
     frames(5);
     battery = move_battery("orbit", ship, &pod, 0);
