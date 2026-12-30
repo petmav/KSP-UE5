@@ -136,7 +136,7 @@ TEST_CASE("wpue65: ModuleSurfaceFX, SurfaceFX and LaunchPadFX bit for bit") {
                 in.bodyPosition = Vector3d(0.0, -600000.0, 0.0);
                 in.bodyRadius = 600000.0;
                 const json& ray = call["ray"];
-                in.raycast = [&ray](const Vector3f&, const Vector3f&, float, SurfaceRayHit& h) {
+                in.airSurfaceRay = [&ray](const Vector3f&, const Vector3f&, float, SurfaceRayHit& h) {
                     if (ray.is_null()) return false;
                     h.point = V(ray["point"]);
                     h.normal = V(ray["normal"]);

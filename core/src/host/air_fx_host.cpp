@@ -69,7 +69,7 @@ void AirFxHost::Update() {
                 in.upAxis = v->upAxis;
                 in.bodyPosition = v->mainBody()->position;
                 in.bodyRadius = v->mainBody()->Radius;
-                in.raycast = env_.raycast;
+                in.airSurfaceRay = env_.airSurfaceRay;
                 surface_.Update(h.state, in);
             }
         }

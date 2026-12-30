@@ -26,7 +26,7 @@ class PartTransforms;
 class AirFxHost {
 public:
     struct Env {
-        std::function<bool(const Vector3f&, const Vector3f&, float, fx_air::SurfaceRayHit&)> raycast;
+        std::function<bool(const Vector3f&, const Vector3f&, float, fx_air::SurfaceRayHit&)> airSurfaceRay;
         // the world pose of a PadFXReceiver by its GameObject (scenery object `src`); false = not in this scene
         std::function<bool(int64_t, Vector3f&, Quaternionf&)> padPose;
     };

@@ -748,7 +748,7 @@ bool GameHost::Impl::Flight::SurfaceRay(const Vector3f& origin, const Vector3f& 
             if (!c.enabled || c.type != SceneryColliderSpec::Type::Box) continue;
             const Vector3d lo = inverse * (o - position), ld = inverse * d;
             double tmin = 0.0, tmax = static_cast<double>(maxDistance);
-            int axis = -1;
+            int hitAxis = -1;
             double sign = 0.0;
             bool miss = false;
             for (int k = 0; k < 3 && !miss; ++k) {
@@ -762,15 +762,15 @@ bool GameHost::Impl::Flight::SurfaceRay(const Vector3f& origin, const Vector3f& 
                 if (t0 > t1) std::swap(t0, t1);
                 if (t0 > tmin) {
                     tmin = t0;
-                    axis = k;
+                    hitAxis = k;
                     sign = b > 0.0 ? -1.0 : 1.0;
                 }
                 tmax = std::min(tmax, t1);
                 miss = tmin > tmax;
             }
             // Unity: a ray that starts inside a collider does not hit it
-            if (miss || axis < 0 || (found && tmin >= hit.distance)) continue;
-            Vector3d n(axis == 0 ? sign : 0.0, axis == 1 ? sign : 0.0, axis == 2 ? sign : 0.0);
+            if (miss || hitAxis < 0 || (found && tmin >= hit.distance)) continue;
+            Vector3d n(hitAxis == 0 ? sign : 0.0, hitAxis == 1 ? sign : 0.0, hitAxis == 2 ? sign : 0.0);
             found = true;
             hit.distance = static_cast<float>(tmin);
             hit.point = origin + d.ToVector3f() * hit.distance;
@@ -1759,7 +1759,7 @@ void GameHost::Impl::Flight::StartCameras() {
     aeroCameraFx->Start();
     {
         AirFxHost::Env air;
-        air.raycast = [this](const Vector3f& o, const Vector3f& d, float dist, fx_air::SurfaceRayHit& hit) { return SurfaceRay(o, d, dist, hit); };
+        air.airSurfaceRay = [this](const Vector3f& o, const Vector3f& d, float dist, fx_air::SurfaceRayHit& hit) { return SurfaceRay(o, d, dist, hit); };
         air.padPose = [this](int64_t receiver, Vector3f& position, Quaternionf& rotation) {
             const SceneryCity& ksc = *scenery.Find("Kerbin/KSC");
             for (size_t i = 0; i < ksc.objects.size() && i < poses.size(); ++i) {

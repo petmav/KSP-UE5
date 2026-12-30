@@ -62,7 +62,7 @@ struct SurfaceInput {
     Vector3d bodyPosition{};
     double bodyRadius = 0.0;
     // Physics.Raycast(origin, direction, maxDistance, "Local Scenery" | layer 30)
-    std::function<bool(const Vector3f&, const Vector3f&, float, SurfaceRayHit&)> raycast;
+    std::function<bool(const Vector3f&, const Vector3f&, float, SurfaceRayHit&)> airSurfaceRay;
 };
 
 class SurfaceFxSystem;

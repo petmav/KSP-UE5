@@ -131,7 +131,7 @@ void SurfaceFxSystem::Update(SurfaceModule& m, const SurfaceInput& in) {
     const auto altitude = [&in](const Vector3f& p) { return (Vector3d(p) - in.bodyPosition).magnitude() - in.bodyRadius; };
     if (m.fxScale > 0.0f && (!in.ocean || altitude(in.position) > 0.0)) {
         SurfaceRayHit h;
-        const bool raycastHit = in.raycast && in.raycast(in.position, in.forward, in.maxDistance, h);
+        const bool raycastHit = in.airSurfaceRay && in.airSurfaceRay(in.position, in.forward, in.maxDistance, h);
         float num = 0.0f, altitudeAtPos = 0.0f;
         const Vector3f up = in.upAxis.ToVector3f();
         // FlightGlobals.cs:1476 GetSqrAltitude
