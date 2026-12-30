@@ -142,15 +142,15 @@ namespace KspInteriorTest
 		bool LookAt(int32 Button, FVector2D& Pixel)
 		{
 			const FVector2D Centre = FVector2D(ViewSize) * 0.5;
-			for (int32 I = 0; I < 40; ++I)
+			for (int32 I = 0; I < 60; ++I)
 			{
 				const bool bAhead = View()->ButtonPixel(Button, ViewSize, Pixel);
 				if (bAhead && FMath::Abs(Pixel.X - Centre.X) < 250.0 && FMath::Abs(Pixel.Y - Centre.Y) < 160.0)
 				{
 					return true;
 				}
-				Drag(EKeys::RightMouseButton, bAhead ? FVector2D(FMath::Clamp((Pixel.X - Centre.X) / 60.0, -6.0, 6.0), FMath::Clamp((Pixel.Y - Centre.Y) / 60.0, -6.0, 6.0))
-					: FVector2D(-10.0, 4.0), 2);
+				Drag(EKeys::RightMouseButton, bAhead ? FVector2D(FMath::Clamp((Pixel.X - Centre.X) / 20.0, -20.0, 20.0), FMath::Clamp((Pixel.Y - Centre.Y) / 20.0, -20.0, 20.0))
+					: FVector2D(-20.0, 8.0), 3);
 			}
 			return false;
 		}
@@ -457,18 +457,11 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 			Lever = Button.Id;
 		}
 	}
-	for (const FKspInteriorButton& Button : F.View()->GetButtons())
-	{
-		FVector2D At = FVector2D::ZeroVector;
-		const bool bAhead = F.View()->ButtonPixel(Button.Id, ViewSize, At);
-		AddInfo(FString::Printf(TEXT("control %d %s taps %d double %d drags %d box %d ahead %d at %s"), Button.Id, *Button.Target, Button.bTaps, Button.bDoubleTaps,
-			Button.bDrags, Button.bHasBox, bAhead, *At.ToString()));
-	}
 	FVector2D Pixel;
 	const bool bSeen = Lever != INDEX_NONE && F.LookAt(Lever, Pixel);
 	if (F.bRealParts)
 	{
-		TestTrue(TEXT("the throttle lever can be looked at"), bSeen);
+		TestTrue(FString::Printf(TEXT("the throttle lever can be looked at (%d at %s)"), Lever, *Pixel.ToString()), bSeen);
 	}
 	if (bSeen)
 	{
