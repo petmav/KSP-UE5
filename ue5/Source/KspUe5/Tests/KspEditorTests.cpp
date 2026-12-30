@@ -937,10 +937,11 @@ bool FKspEditorCameraInputTest::RunTest(const FString&)
 		Drag(EKeys::RightMouseButton, FVector2D(10.0, 0.0), 20);
 		TestTrue(What + TEXT(": the right button orbits"), !FMath::IsNearlyEqual(Now().HeadingDegrees, Before.HeadingDegrees, 5.0f));
 		Before = Now();
-		Wheel(bSph ? -3.0f : 3.0f);
+		Wheel(3.0f);
 		if (bSph)
 		{
-			TestTrue(What + TEXT(": the wheel zooms"), Now().Distance > Before.Distance + 0.5f);
+			// (the hangar's camera starts at its longest distance)
+			TestTrue(What + TEXT(": the wheel zooms in"), Now().Distance < Before.Distance - 0.5f);
 		}
 		else
 		{
