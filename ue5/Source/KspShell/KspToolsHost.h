@@ -69,6 +69,8 @@ public:
 	TSharedPtr<SWidget> Control(FName Name) const;
 	bool Press(FName Name);
 	const FKspHeldPart& Held() const { return HeldPart; }
+	/** A part out of an inventory is on the pointer (one off the editor's part list is the editor's to drop). */
+	bool Carries() const { return HeldPart.bHeld && !bEditorCarries; }
 	const FKspConstructionState& Construction() const { return ConstructionState; }
 	const FKspPlacement& Placement() const { return Placing; }
 	const TArray<FKspInventory>& Containers() const { return Inventories; }
@@ -106,6 +108,7 @@ private:
 	TArray<FAction> Actions;
 	TArray<FKspInventory> Inventories;
 	FKspHeldPart HeldPart;
+	bool bEditorCarries = false;
 	FKspTransferView TransferView;
 	FKspPlacement Placing;
 	FKspConstructionState ConstructionState;

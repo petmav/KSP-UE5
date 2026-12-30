@@ -182,8 +182,8 @@ void FKspToolsHost::Build(const FContext& Context)
 		]);
 
 	SAssignNew(LayerWidget, SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.0f, 70.0f, 6.0f, 0.0f)[StripFrame.ToSharedRef()]
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.0f, 40.0f, 150.0f, 0.0f)[Transfer.ToSharedRef()]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.0f, 4.0f, 250.0f, 0.0f)[StripFrame.ToSharedRef()]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.0f, 40.0f, 250.0f, 0.0f)[Transfer.ToSharedRef()]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(10.0f, 110.0f, 0.0f, 0.0f)[ConstructionFrame.ToSharedRef()]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.0f, 0.0f, 0.0f, 230.0f)[PlacementFrame.ToSharedRef()];
 
@@ -246,7 +246,7 @@ bool FKspToolsHost::Press(FName Name)
 bool FKspToolsHost::IsPointerOver() const
 {
 	const auto Over = [](const TSharedPtr<SWidget>& W) { return W && W->GetVisibility() != EVisibility::Collapsed && W->IsHovered(); };
-	return HeldPart.bHeld || Over(StripFrame) || Over(Transfer) || Over(ConstructionFrame) || Over(PlacementFrame);
+	return (HeldPart.bHeld && !bEditorCarries) || Over(StripFrame) || Over(Transfer) || Over(ConstructionFrame) || Over(PlacementFrame);
 }
 
 void FKspToolsHost::Refused(const FContext& Context)
@@ -282,20 +282,7 @@ void FKspToolsHost::SlotAction(const FContext& Context, const FAction& Action)
 	{
 	case KspSlotEvent::Down:
 		DragFrom.Reset();
-		if (!Now.bHeld && bEditorMode && !Context.EditorHeld.IsEmpty())
-		{
-			// a part taken from the part list is clicked into a slot: the editor lets it go, the inventory takes a new one
-			if (FKspTools::HoldNew(Sim, Context.EditorHeld))
-			{
-				FKspEditor::Command(Sim, KspEditorCmd::ListClick);
-				if (FKspTools::Put(Sim, S.PartId, S.Kerbal, S.Slot, Flags) == 0)
-				{
-					Refused(Context);
-					FKspTools::Discard(Sim);
-				}
-			}
-		}
-		else if (!Now.bHeld)
+		if (!Now.bHeld)
 		{
 			const FKspInventory* In = Inventories.FindByPredicate([&S](const FKspInventory& I) { return I.PartId == S.PartId && I.Kerbal == S.Kerbal; });
 			if (In && In->Slots.IsValidIndex(S.Slot) && !In->Slots[S.Slot].PartName.IsEmpty())
@@ -313,6 +300,11 @@ void FKspToolsHost::SlotAction(const FContext& Context, const FAction& Action)
 		else if (FKspTools::Put(Sim, S.PartId, S.Kerbal, S.Slot, Flags) == 0)
 		{
 			Refused(Context);
+		}
+		else if (bEditorMode && !Context.EditorHeld.IsEmpty())
+		{
+			// a part taken from the part list and clicked into a slot: the slot holds its copy, the editor lets its own go
+			FKspEditor::Command(Sim, KspEditorCmd::ListClick);
 		}
 		break;
 	case KspSlotEvent::Up:
@@ -489,6 +481,8 @@ void FKspToolsHost::Update(const FContext& Context)
 
 	FKspTools::Inventories(Sim, Inventories);
 	FKspTools::Held(Sim, HeldPart);
+	// a part off the editor's part list is core's held part too: the editor draws and places that one itself
+	bEditorCarries = bEditorMode && !Context.EditorHeld.IsEmpty();
 	if (!HeldPart.bHeld)
 	{
 		DragFrom.Reset();
@@ -571,8 +565,8 @@ void FKspToolsHost::Update(const FContext& Context)
 		Refresh(*ConstructionSlots, 0);
 	}
 
-	CatcherWidget->SetVisibility(HeldPart.bHeld ? EVisibility::Visible : EVisibility::Collapsed);
-	CursorWidget->SetVisibility(HeldPart.bHeld ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
+	CatcherWidget->SetVisibility(HeldPart.bHeld && !bEditorCarries ? EVisibility::Visible : EVisibility::Collapsed);
+	CursorWidget->SetVisibility(HeldPart.bHeld && !bEditorCarries ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
 	if (Context.World && Context.Parts)
 	{
 		Icons.Tick(Context.World, *Context.Parts, IconBudget);

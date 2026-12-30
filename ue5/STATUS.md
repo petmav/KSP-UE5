@@ -1738,3 +1738,27 @@ as drawn (their texts are set); anything against a running KSP.
 
 Last run (2026-12-31, rendered, `origin/main` d5edee858 merged, game data from the unmodded install): groups Hud, FlightScreen, Menu, Input,
 Panels, Space, Editor, Career and `Light.SpaceCenter`, 34 of 34 passed.
+
+## WP-UE-63: maneuver tool, inventory grid, placing ground parts (branch `wpue63`)
+
+**What works** (`KspToolsHost`, `KspTransferWindow`, `KspInventoryGrid`, facade `FKspTools` over `kspcore_transfer.h` / `kspcore_inventory.h`)
+
+- Maneuver tool: a button top right in flight and map; target list, transfer window list, position, time format, departure / delta-v /
+  arrival / duration, "Create" puts core's node on the map, "Warp to departure".
+- Inventory grid in the part window (pods, containers, kerbals) and in the VAB / SPH: stack counts, volume and mass bars, click and drag,
+  Alt fills a stack, a click takes one of a stack, containers in reach, a click outside returns (flight) or deletes (editors).
+- A part off the editor's part list is clicked into a slot.
+- Ground parts from a kerbal: preview in green or red, place (Space), cancel, "Retrieve" in the part window.
+- Spacewalk construction: the panel with core's reach, mass limit and the reachable containers; parts move between them.
+
+**Deviations**
+
+- The pictures on the slots are the shell's part captures, not KSP's icon cameras.
+- The maneuver tool has no orbit side pane (its boxes are rows), and no alarm (the alarm clock is out of scope). "Warp to departure",
+  "Recalculate", "Place" and "Cancel" are buttons KSP does not have in these places.
+- Core gives a target's name as its localization tag; the bridge localizes it.
+- KSP's throw-away in flight is the construction mode's mouse drop, which is not hosted, so flight has none.
+
+**Left**: picking parts off a vessel and bolting them on with the mouse (core's construction hooks are not hosted, WP-33c); gizmos.
+
+**Tests**: `KspUe5.Tools.Transfer`, `KspUe5.Tools.Inventory` (real Slate mouse and keys; pictures `Saved/Tools/*.png` with `-Render`).

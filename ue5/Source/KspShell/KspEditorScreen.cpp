@@ -571,7 +571,7 @@ void FKspEditorScreen::Act(FName Name, int32 A, int32 B, const FString& Text)
 			{ { "discard", TEXT("Discard them") }, { "savefirst", TEXT("Save first") }, { "cancel", TEXT("Cancel") } });
 	};
 	// a carried inventory part clicked on the part list is thrown away, as the editor's own held part is
-	if ((Name == "PartIcon" || Name == "ListClick") && Sim.GetToolsHost() && Sim.GetToolsHost()->Held().bHeld)
+	if ((Name == "PartIcon" || Name == "ListClick") && Sim.GetToolsHost() && Sim.GetToolsHost()->Carries())
 	{
 		FKspTools::Discard(*Core);
 		return;

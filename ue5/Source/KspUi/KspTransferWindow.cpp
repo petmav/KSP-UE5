@@ -187,9 +187,9 @@ void SKspTransferWindow::Rebuild()
 	}
 	// TimeToggles: universal time or from now; date or seconds
 	Add(Row(Localized(TEXT("#autoLOC_6002651")), SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth()[Button("time_ut", TEXT("UT"), [this]() { if (bTimeOffset) { Toggle(bTimeOffset); } }, true, !bTimeOffset)]
-		+ SHorizontalBox::Slot().AutoWidth()[Button("time_offset", TEXT("T+"), [this]() { if (!bTimeOffset) { Toggle(bTimeOffset); } }, true, bTimeOffset)]
-		+ SHorizontalBox::Slot().AutoWidth().Padding(8.0f, 0.0f, 0.0f, 0.0f)[Button("time_long", TEXT("y/d"), [this]() { if (bSeconds) { Toggle(bSeconds); } }, true, !bSeconds)]
+		+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(40.0f)[Button("time_ut", TEXT("UT"), [this]() { if (bTimeOffset) { Toggle(bTimeOffset); } }, true, !bTimeOffset)]]
+		+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(40.0f)[Button("time_offset", TEXT("T+"), [this]() { if (!bTimeOffset) { Toggle(bTimeOffset); } }, true, bTimeOffset)]]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4.0f, 0.0f, 0.0f, 0.0f)[SNew(SBox).WidthOverride(40.0f)[Button("time_long", TEXT("y/d"), [this]() { if (bSeconds) { Toggle(bSeconds); } }, true, !bSeconds)]]
 		+ SHorizontalBox::Slot().AutoWidth()[Button("time_secs", TEXT("s"), [this]() { if (!bSeconds) { Toggle(bSeconds); } }, true, bSeconds)]), 1.0f);
 
 	// the input panel: the target

@@ -1,9 +1,11 @@
 #include "KspTools.h"
+#include "KspSceneFlow.h"
 
 #include "KspCoreBridge.h"
 #include "KspSim.h"
 #include "KspView.h"
 #include "kspcore/kspcore_c.h"
+#include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
 #include "kspcore/kspcore_inventory.h"
 #include "kspcore/kspcore_transfer.h"
@@ -33,6 +35,23 @@ bool FKspTransferView::operator==(const FKspTransferView& O) const
 		Positions == O.Positions && ErrorText == O.ErrorText && HelpText == O.HelpText && QuestionMessage == O.QuestionMessage &&
 		DepartureText == O.DepartureText && ArrivalText == O.ArrivalText && DurationText == O.DurationText && DepartureOffsetText == O.DepartureOffsetText &&
 		ArrivalOffsetText == O.ArrivalOffsetText && DepartureDvText == O.DepartureDvText && LowOrbitText == O.LowOrbitText && HighOrbitText == O.HighOrbitText;
+}
+
+/** A target's label: core marks a moon with "* " and gives the body's name as its localization tag, with the grammar mark KSP cuts off. */
+static FString BodyLabel(const FString& Label)
+{
+	const int32 At = Label.Find(TEXT("#autoLOC_"));
+	if (At == INDEX_NONE)
+	{
+		return Label;
+	}
+	FString Name = FKspSceneFlow::Localize(*Label.Mid(At));
+	int32 Mark = INDEX_NONE;
+	if (Name.FindLastChar(TEXT('^'), Mark))
+	{
+		Name.LeftInline(Mark);
+	}
+	return Label.Left(At) + Name;
 }
 
 bool FKspTools::Transfer(const FKspSim& Sim, FKspTransferView& Out)
@@ -66,7 +85,7 @@ bool FKspTools::Transfer(const FKspSim& Sim, FKspTransferView& Out)
 	{
 		const kspcore_transfer_target& T = *reinterpret_cast<const kspcore_transfer_target*>(
 			reinterpret_cast<const uint8*>(V->targets) + I * V->targets->struct_size);
-		Out.Targets.Add({ T.body_id, T.selected != 0, Text(T.label), Text(T.window_start_text), Text(T.window_end_text) });
+		Out.Targets.Add({ T.body_id, T.selected != 0, BodyLabel(Text(T.label)), Text(T.window_start_text), Text(T.window_end_text) });
 	}
 	for (uint32 I = 0; I < V->position_count; ++I)
 	{
@@ -139,6 +158,24 @@ void FKspTools::Inventories(const FKspSim& Sim, TArray<FKspInventory>& Out)
 		In.MassOccupied = C.mass_occupied;
 		In.MassLimit = C.mass_limit;
 		In.Distance = C.distance;
+	}
+	// a kerbal outside is a part without a title: the vessel carries the name
+	if (const kspcore_snapshot_view* Snap = kspcore_snapshot(Sim.Handle))
+	{
+		for (uint32 I = 0; I < Snap->vessel_count; ++I)
+		{
+			const kspcore_vessel_state& V = Snap->vessels[I];
+			if ((V.flags & KSPCORE_VESSEL_ACTIVE) != 0)
+			{
+				for (FKspInventory& In : Out)
+				{
+					if (In.Title.IsEmpty() && (In.Flags & KspInventory::ActiveVessel) != 0)
+					{
+						In.Title = Text(V.name);
+					}
+				}
+			}
+		}
 	}
 	// the slots after all containers: each call reuses core's texts
 	for (FKspInventory& In : Out)

@@ -32,6 +32,7 @@
 #include "KspTools.h"
 #include "KspToolsHost.h"
 #include "Misc/AutomationTest.h"
+#include "ShaderCompiler.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -352,6 +353,18 @@ namespace KspToolsTest
 			{
 				return;
 			}
+			// the part pictures are captured a few a frame, and only once their shaders exist
+			UKspSceneDirector* Director = World.World->GetSubsystem<UKspSceneDirector>();
+			for (const double From = FPlatformTime::Seconds(); FPlatformTime::Seconds() - From < 30.0;)
+			{
+				Step(2);
+				const bool bEditor = Director && Director->GetEditor() && Director->GetEditor()->Icons().Pending() > 0;
+				if (!bEditor && Tools().PartIcons().Pending() == 0)
+				{
+					break;
+				}
+			}
+			Stage.Draw();
 			FSlateBrush Brush;
 			TStrongObjectPtr<UTexture2D> Keep;
 			if (Shell->GetCamera())
@@ -419,7 +432,7 @@ namespace KspToolsTest
 			};
 		}
 
-		bool Start(const TCHAR* InSave)
+		bool Start(const TCHAR* InSave, const TCHAR* Craft = nullptr)
 		{
 			Save = InSave;
 			const FKspGameConfig Game = Config(InSave, bRealParts);
@@ -431,7 +444,7 @@ namespace KspToolsTest
 			QuickSave = FPaths::Combine(Game.SavesDir, Save, TEXT("quicksave.sfs"));
 			IFileManager::Get().DeleteDirectory(*Game.SavesDir, false, true);
 			FString Error;
-			if (!Shell->StartSandboxFlight(Game, Save, KerbalX(), TEXT("LaunchPad"), Error))
+			if (!Shell->StartSandboxFlight(Game, Save, Craft ? FPaths::Combine(FPaths::GetPath(KerbalX()), Craft) : KerbalX(), TEXT("LaunchPad"), Error))
 			{
 				T.AddError(Error);
 				return false;
@@ -466,7 +479,8 @@ bool FKspToolsTransferTest::RunTest(const FString&)
 		return true;
 	}
 	FFlight F(*this);
-	if (!F.Start(TEXT("tools_transfer")))
+	// a craft without launch clamps: their part keeps the vessel "landed" wherever the save puts it
+	if (!F.Start(TEXT("tools_transfer"), TEXT("Kerbal 1.craft")))
 	{
 		return false;
 	}
@@ -621,6 +635,11 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 			if (Done())
 			{
 				return true;
+			}
+			// the loading screen waits for the new scene's shaders, which a test that only ticks its world does not collect
+			if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+			{
+				GShaderCompilingManager->FinishAllCompilation();
 			}
 			F.Step();
 		}
@@ -882,8 +901,21 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 		return false;
 	}
 	const FKspInventory Kerbal = *Mine;
-	const int32 Pocket2 = FDriver::Empty(Kerbal);
+	TestFalse(TEXT("the kerbal outside has a name"), Kerbal.Title.IsEmpty());
 	F.Picture(TEXT("14_construction_panel"));
+	// a kerbal has two pockets, both taken at the start: the parachute goes into the pod
+	int32 Pocket2 = FDriver::Empty(Kerbal);
+	if (Pocket2 == INDEX_NONE)
+	{
+		const int32 Spare = FDriver::Empty(*Theirs);
+		if (!TestTrue(TEXT("room in the pod"), Spare != INDEX_NONE))
+		{
+			return false;
+		}
+		F.Drag(FDriver::Slot(Kerbal, 0), FDriver::Slot(*Theirs, Spare));
+		F.Step(5);
+		Pocket2 = 0;
+	}
 	if (!TestTrue(TEXT("a free pocket"), Pocket2 != INDEX_NONE))
 	{
 		return false;
@@ -950,6 +982,18 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("the panel says so"), F.Text(TEXT("placement_state")), FString(TEXT("The part can be placed here")));
 	F.Picture(TEXT("16_placing_valid"));
+	// the lamp lies under the panels as the player's camera sees it: a close look from beside it
+	const auto CloseUp = [&](const TCHAR* Name, const FVector& At)
+	{
+		const AKspCamera* Player = F.Shell->GetCamera();
+		const FVector Up = Player->GetActorUpVector();
+		const FVector Back = FVector::VectorPlaneProject(Player->GetActorForwardVector(), Up).GetSafeNormal();
+		const FVector Eye = At - Back * 250.0 + Up * 120.0;
+		const FRotator Look = FRotationMatrix::MakeFromXZ(At - Eye, Up).Rotator();
+		F.Picture(Name, &Eye, &Look);
+	};
+	const FVector LampAt = F.Tools().Placement().Position;
+	CloseUp(TEXT("16b_ghost_close"), LampAt);
 	const int32 Vessels = F.Sim().Vessels().Num();
 	// core's own key: the jump key puts it down
 	F.Shell->GetInputDevice()->KeyDown(EKeys::SpaceBar);
@@ -962,6 +1006,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	F.Shell->GetPartWindow()->Close();
 	F.Step(10);
 	F.Picture(TEXT("17_placed"));
+	CloseUp(TEXT("17b_placed_close"), LampAt);
 
 	// picked up again with its window's Retrieve button
 	bool bRetrieved = false;
@@ -982,7 +1027,11 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 				F.Stage.Draw();
 				F.Stage.Move(FStage::Centre(*Button));
 				F.Picture(TEXT("18_retrieve"));
+				F.Stage.Draw();
+				F.Stage.Move(FStage::Centre(*Button));
+				F.Step(3);
 				F.Stage.Down();
+				F.Step(3);
 				F.Stage.Up();
 				F.Step(200);
 				bRetrieved = true;
