@@ -1982,7 +1982,14 @@ bool FKspMissionScreenTest::RunTest(const FString& Parameters)
 	FKspGame::Shutdown();
 	{
 		FFlight F(*this);
-		const FKspGameConfig Config = KspTestPaths::MirrorGameConfig(TEXT("missionscreen"));
+		FKspGameConfig Config = KspTestPaths::MirrorGameConfig(TEXT("missionscreen"));
+		// the kerbal names come with the extraction's career values
+		const FString Extraction = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
+		const bool bNames = FPaths::FileExists(FPaths::Combine(Extraction, TEXT("career"), TEXT("career_prefab.cfg")));
+		if (bNames)
+		{
+			Config.ExtractionRoot = Extraction;
+		}
 		const FString Root = FPaths::GetPath(Config.SavesDir);
 		IFileManager::Get().DeleteDirectory(*Root, false, true);
 		const FString Folder = FPaths::Combine(Root, TEXT("Missions"), TEXT("Rung"));
@@ -1990,7 +1997,9 @@ bool FKspMissionScreenTest::RunTest(const FString& Parameters)
 			TEXT("MISSION\n{\nid = b0000000-0000-0000-0000-000000000014\ntitle = One rung\nbriefing = Climb once.\n")
 			TEXT("expansionVersion = 1.12.0\nisScoreEnabled = True\nmaxScore = 40\n")
 			TEXT("SITUATION\n{\nstartType = VesselList\nstartVessel = 4242\nstartUT = 7200\nshowBriefing = True\n}\nNODES\n{\n")
-			TEXT("NODE\n{\ntitle = Start\nid = a0000000-0000-0000-0000-000000000001\nisStartNode = True\nTONODEIDS\n{\nnodeID = a0000000-0000-0000-0000-000000000003\n}\nDOCKEDNODEIDS\n{\nnodeID = a0000000-0000-0000-0000-000000000002\n}\n}\n")
+			TEXT("NODE\n{\ntitle = Start\nid = a0000000-0000-0000-0000-000000000001\nisStartNode = True\nTONODEIDS\n{\nnodeID = a0000000-0000-0000-0000-000000000003\n}\nDOCKEDNODEIDS\n{\nnodeID = a0000000-0000-0000-0000-000000000002\nnodeID = a0000000-0000-0000-0000-000000000004\n}\n}\n")
+			TEXT("NODE\n{\ntitle = Stranger\nid = a0000000-0000-0000-0000-000000000004\ndockParentNodeID = a0000000-0000-0000-0000-000000000001\nACTIONS\n{\nACTIONMODULE\n{\n")
+			TEXT("name = ActionCreateKerbal\npersistentId = 5005\nlocationChoice = orbit\nORBITDATA\n{\nSMA = 850000\nECC = 0\nMNA = 4\nEPH = 7200\nREF = 1\n}\n}\n}\n}\n")
 			TEXT("NODE\n{\ntitle = Spawn\nid = a0000000-0000-0000-0000-000000000002\ndockParentNodeID = a0000000-0000-0000-0000-000000000001\nACTIONS\n{\nACTIONMODULE\n{\nname = ActionCreateVessel\nVESSELSITUATION\n{\n")
 			TEXT("persistentId = 4242\nship = Rung rocket\nfocusonSpawn = True\nplayerCreated = False\ncraftFile = Rung.craft\n")
 			TEXT("LOCATION\n{\nsit = PRELAUNCH\nlaunchSite = LaunchPad\nfacility = VAB\n}\n}\n}\n}\n}\n")
@@ -2034,6 +2043,20 @@ bool FKspMissionScreenTest::RunTest(const FString& Parameters)
 			const TSharedPtr<SWidget> Widget = F.Shell->GetHud()->Control(Name);
 			return Widget && Widget->GetVisibility().IsVisible();
 		};
+		if (bNames)
+		{
+			// the kerbal of the mission without a name has drawn one: it floats as a vessel of its own, under its name
+			FString Save, Kerbal;
+			TestTrue(TEXT("the mission saved itself"), FFileHelper::LoadFileToString(Save, *FPaths::Combine(Config.SavesDir, TEXT("missions"), TEXT("Rung"), TEXT("persistent.sfs"))));
+			const int32 Eva = Save.Find(TEXT("type = EVA"), ESearchCase::CaseSensitive);
+			const int32 NameAt = Eva == INDEX_NONE ? INDEX_NONE : Save.Find(TEXT("name = "), ESearchCase::CaseSensitive, ESearchDir::FromEnd, Eva);
+			if (TestTrue(TEXT("the kerbal is in the save"), NameAt != INDEX_NONE))
+			{
+				Kerbal = Save.Mid(NameAt + 7, Save.Find(TEXT("\n"), ESearchCase::CaseSensitive, ESearchDir::FromStart, NameAt) - NameAt - 7).TrimStartAndEnd();
+				AddInfo(FString::Printf(TEXT("the mission's stranger: %s"), *Kerbal));
+				TestTrue(TEXT("with a name from the tables"), Kerbal.EndsWith(TEXT(" Kerman")));
+			}
+		}
 		TMap<FName, FString> W = Screen();
 		TestTrue(TEXT("the mission panel and the briefing"), Shown(TEXT("MissionPanel")) && Shown(TEXT("MissionDialog")) && !Shown(TEXT("MissionEndDialog")));
 		TestEqual(TEXT("the title"), W.FindRef("mission_title"), FString(TEXT("One rung")));
