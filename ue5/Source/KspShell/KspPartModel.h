@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "KspPartAssets.h"
+#include "Materials/MaterialInterface.h"
 #include "KspSim.h"
 
 class UPrimitiveComponent;
@@ -19,6 +20,14 @@ struct FKspPartInstance
 	TWeakObjectPtr<USceneComponent> Root;
 	/** Index = rig node. Null: no component for it (nothing draws there), or it went with the part it was riding on. */
 	TArray<TWeakObjectPtr<USceneComponent>> Nodes;
+	/** Nodes whose materials a module's colour replaced (UKspPartExtras): what the slots of the node's mesh are now. */
+	TMap<int32, TArray<TWeakObjectPtr<UMaterialInterface>>> Recoloured;
+	/** The material a slot of a node's mesh has: the recoloured one, else the template's. */
+	UMaterialInterface* Material(int32 Node, int32 Slot) const
+	{
+		const TArray<TWeakObjectPtr<UMaterialInterface>>* Own = Recoloured.Find(Node);
+		return Own && Own->IsValidIndex(Slot) ? (*Own)[Slot].Get() : Template->Nodes[Node].Materials[Slot];
+	}
 	/** The nodes of the last frame's list, ascending: the ones to put back when they leave it. */
 	TArray<int32> Changed;
 	/** What the meshes' custom primitive data holds (FKspPartState; all zero is the data of a new component). */

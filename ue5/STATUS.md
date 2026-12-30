@@ -1191,7 +1191,7 @@ made (cause not found; its last build was never run), and the branch is older th
 - Leaving the flight puts the collection's defaults back, so that the space center and the editor keep their own light.
 
 **Files.** `MPC_Ksp` and `M_KspGammaLight` are WP-UE-11e's; every other material is main's file, made before this merge. They look right
-with the light off. For `ksp.Light 1` run `Scripts\create_materials.ps1` first.
+with the light off. For `ksp.Light 1` run `Scripts\create_materials.ps1 -SceneLight` first.
 
 Open: the failing test; the ocean with the light on; `ksp.Light.SkyGround` (more light from the sky than from the ground, a deviation,
 off at 0) and `Tools/ground_colour_check.py` (ground points of `KspUe5.Light.Flight` against the game's ground shader) have no recorded result.
@@ -1657,3 +1657,40 @@ Also: the editor's part window no longer shows a bare "variantIndex" row.
 
 Own runs, rendered, 2026-12-30: `KspUe5.Menu`, `Input`, `Shell`, `Camera`, `Map` 7 of 7 passed; `KspUe5.Hud`, `FlightScreen` 13 of 13 and `KspUe5.Editor`,
 `Debug`, `Career` 12 of 12 passed before the last change to the map's drawing. The other groups and the complete run were not run.
+
+## Lamps, module colours, colour picker and fairing panels (WP-UE-48, branch `wpue48`)
+
+Flight only; `UKspPartExtras` (KspShell) draws what `kspcore_lamps.h` and `kspcore_fairing.h` list.
+
+- **Lamps**: one Unreal spot or point light per `kspcore_lamps` entry at its node (position, direction, range, colour, cone), intensity
+  through `KspGameLight` (as the other game lights). Drawn when the lamp's object is enabled and its intensity is above 0.
+- **Colours**: every `kspcore_material_colors` entry goes on an own material instance of the node's meshes (a property block wins):
+  `_EmissiveColor`, `_TintColor` (the additive master) and `_BurnColor`. The KSP shaders' arithmetic was read from their compiled
+  bytecode in the unmodded game: `_BurnColor` multiplies albedo and alpha, emission is `_Emissive * _EmissiveColor.rgb * .a`,
+  the additive shader's colour is `tex * _TintColor`. The part masters have a `BurnColor` parameter (materials regenerated).
+- **Colour picker**: a swatch in the part window opens three sliders (command `KSPCORE_CMD_PART_COLOR`). Only lights whose config sets
+  `disableColorPicker = false` have it (the `_v2` spotlights, `spotLight3`, ground, dome, strip and navigation lights).
+- **Fairing panels**: core's meshes on the fairing part while closed, on an actor of their own when jettisoned, with the values of
+  Resources `Procedural/FairingsFlightMat` (resources.assets, pathID 34) and the fairing's textures.
+
+**Part masters.** `create_materials.ps1` makes the part masters without the unfinished scene light (WP-UE-11e), as the committed ones are;
+`-SceneLight` compiles it in, and such masters fail `KspUe5.Parts.ShaderFormula` even while the light is off (the sunlit side comes out about a
+fifth too dark), so they are not committed. The six masters here were made with the commandlet of `8aec582c2` plus the `BurnColor` lines. A
+complete regeneration with today's script was tested too (2026-12-30): `Parts`, `Sky`, `Ocean`, `Scatter`, `Terrain` rendered, 15 of 15. Each run
+writes every file anew: commit only the materials you changed.
+
+Deviations and limits:
+- three RGB sliders instead of the game's colour picker widget;
+- the inner cone of a spot light is 0.6 of the outer one (Unity has no inner angle; own choice);
+- shadows only for the 4 lit spot lamps nearest the camera (`ksp.LampShadows`);
+- the editor draws no lamps, module colours or fairing panels (its colour sliders reach core only);
+- the thrown-off shrouds, broken panels, part texture variants and animated glows (OPEN-WORK row 26) are not done;
+- **ComSat Lx**: after Deploy the upper half shells and caps leave (at over a kilometre a second: the force over their small mass), but
+  the two lower half shells settle next to the fairing part and stay there around the payload (positions unchanged from frame 40 to
+  80). The shell draws them where core has them; the cause is in core's collisions and was not examined.
+
+Tests (`KspUe5.Lamps`, rendered, local only, they read a game copy; pictures in `Saved/Shots/wpue48`): `Flight` (Dynawing at night: U
+by key, every light and material value against core's, docking port glow), `Night` (Crater Crawler and Aeris 3A on the runway: the
+picture with lamps is brighter), `Picker` (Crater Crawler with its `spotLight1` renamed to `spotLight1.v2`: swatch and slider clicks,
+core's colour), `Char` (a heat shield alone, full and nearly used up: `_BurnColor` 0.85 and 0.1075), `Fairing` (closed, Deploy from the
+part window, panels fly).

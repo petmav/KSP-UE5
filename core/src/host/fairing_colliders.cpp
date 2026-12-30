@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <utility>
 
+#include "ksp/celestial/flight_globals.hpp"
+#include "ksp/modules/module_part_variants.hpp"
+
 #include "ksp/core/unity_time.hpp"
 #include "ksp/modules/fairing_panel.hpp"
 #include "ksp/modules/module_procedural_fairing.hpp"
@@ -104,6 +107,32 @@ std::vector<ColliderProxy> ClosedSections(const ModuleProceduralFairing& fairing
         Add(out, points, Vector3f(), scale);
     }
     return out;
+}
+
+FairingTextures TexturesOf(Part& part, const ModuleProceduralFairing& fairing) {
+    FairingTextures t;
+    t.texture[0] = fairing.Get<std::string>("TextureURL");
+    t.normalMap[0] = fairing.Get<std::string>("TextureNormalURL");
+    t.texture[1] = fairing.Get<std::string>("CapTextureURL");
+    t.normalMap[1] = fairing.Get<std::string>("CapTextureNormalURL");
+    if (auto* v = dynamic_cast<ModulePartVariants*>(part.FindModuleOfClass("ModulePartVariants")); v != nullptr && !v->variantList.empty()) {
+        const PartVariant* variant = v->SelectedVariant();
+        const std::string url = variant != nullptr ? variant->GetExtraInfoValue("FairingsTextureURL") : std::string();
+        if (!url.empty()) {
+            t.texture[0] = url;
+            t.normalMap[0] = variant->GetExtraInfoValue("FairingsNormalURL");
+        }
+    }
+    return t;
+}
+
+const std::vector<FairingColliders::Flying>& FairingColliders::Bodies() {
+    // a physicalObject destroys itself (warp, distance): it is then gone from FlightGlobals.physicalObjects
+    std::erase_if(flying_, [](const Flying& f) {
+        const auto& all = FlightGlobals::physicalObjects;
+        return std::find(all.begin(), all.end(), f.body) == all.end() || f.body->rb != f.id;
+    });
+    return flying_;
 }
 
 FairingColliders::FairingColliders(physics::PhysicsBubble& bubble) : bubble_(bubble) {
@@ -214,7 +243,19 @@ void FairingColliders::Jettison(ModuleProceduralFairing& m, const std::vector<st
         const double dt = static_cast<double>(Time::fixedDeltaTime);
         d.linearVelocity = velocity + at.rotation * force * (dt / mass);
         d.angularVelocity = at.angularVelocity + at.rotation * Solve(d.inertia, Vector3d::Cross(push - com, force) * dt);
-        if (bubble_.CreatePhysicalObject(d) != nullptr) ++jettisoned_;
+        if (physicalObject* o = bubble_.CreatePhysicalObject(d)) {
+            ++jettisoned_;
+            Flying f;
+            f.body = o;
+            f.id = o->rb;
+            for (const FairingPanel* p : group)
+                for (const std::shared_ptr<FairingPanel>& shared : panels)
+                    if (shared.get() == p) f.panels.push_back(shared);
+            f.centerOfMass = com.ToVector3f();
+            f.scale = scale;
+            f.textures = TexturesOf(*part, m);
+            flying_.push_back(std::move(f));
+        }
     }
     bubble_.Host().RequestRebind(vessel);  // the same parts with fewer colliders
 }

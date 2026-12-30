@@ -428,7 +428,7 @@ void FKspEditorScene::UpdateParts(const FKspEditorView& View, UKspSimSubsystem& 
 			const TArray<UMaterialInterface*>& Own = Instance->Template->Nodes[N].Materials;
 			for (int32 M = 0; M < Own.Num(); ++M)
 			{
-				UMaterialInterface* Wanted = Own[M];
+				UMaterialInterface* Wanted = Instance->Material(N, M);
 				if (Opacity < 1.0f && Wanted)
 				{
 					if (UMaterialInstanceDynamic* Translucent = Ghost(Wanted, Opacity))

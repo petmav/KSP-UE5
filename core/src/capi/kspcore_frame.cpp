@@ -101,6 +101,14 @@ size_t kspcore_material_colors(kspcore_sim* sim, const kspcore_material_color** 
     });
 }
 
+size_t kspcore_fairing_panels(kspcore_sim* sim, const kspcore_fairing_panel** out) {
+    return Guard("kspcore_fairing_panels", static_cast<size_t>(0), [&]() -> size_t {
+        if (out != nullptr) *out = nullptr;
+        ksp::host::GameHost* h = Host(sim, "kspcore_fairing_panels");
+        return h == nullptr ? 0 : h->FairingPanels(out);
+    });
+}
+
 const kspcore_ocean_view* kspcore_ocean(kspcore_sim* sim) {
     return Guard("kspcore_ocean", static_cast<const kspcore_ocean_view*>(nullptr), [&]() -> const kspcore_ocean_view* {
         ksp::host::GameHost* h = Host(sim, "kspcore_ocean");

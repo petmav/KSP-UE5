@@ -23,6 +23,7 @@ class UKspEvaView;
 class SKspMapView;
 class UKspPartAssets;
 class UKspSpaceObjects;
+class UKspPartExtras;
 class UKspSceneryView;
 class UKspSceneLight;
 class UKspSkyView;
@@ -147,6 +148,8 @@ public:
 	int64 GetMapFrames() const { return MapFrames; }
 	/** Seconds spent reading and updating the flight HUD. */
 	double GetHudSeconds() const { return HudSeconds; }
+	/** Lamps, module colours and fairing panels (WP-UE-48); null before the first presented part. */
+	const UKspPartExtras* GetPartExtras() const { return PartExtras; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
 	/** The bodies of asteroids and comets; null before the first part was drawn. */
@@ -230,6 +233,7 @@ private:
 	void Place();
 	void DrawColliderProxies();
 	void UpdatePartActors();
+	void UpdatePartExtras();
 	AActor* SpawnPartActor(const FKspPartState& Part);
 	void DestroyPartActors();
 	void UpdateSky();
@@ -300,6 +304,9 @@ private:
 	/** The bodies of asteroids and comets (WP-UE-61). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspSpaceObjects> SpaceObjects;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UKspPartExtras> PartExtras;
 
 	/** Part id -> the actor that draws it. */
 	UPROPERTY(Transient)
