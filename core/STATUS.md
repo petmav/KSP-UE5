@@ -12810,3 +12810,27 @@ each, saved and loaded while active, completed with the cheat console. Not exerc
 - Tests: `WP-FIX-24 ModulePartFirework` (every trail x burst pair: names, prefabs, crackle, orientation, trail times, picker names), `capi.firework`.
 - Still open: a launched shell is not spawned or drawn in the hosted game (`launchShell`, `cannon` and the atmosphere hook of `FireworkEnvironment` are unset,
   so the recoil points along a default "up" instead of the cannon's); no colour picker control in the part window.
+
+## WP-43b: fuel and crew between the parts of a ship (branch `wp43b`, from `int19`)
+
+`include/kspcore/kspcore_part_transfer.h` (additions, version 2), `src/host/part_transfer_host.{hpp,cpp}`, test `capi.part_transfer` (Slim Shuttle: four equal
+tanks, a cockpit, two cabins).
+
+- **Resources** (UIPartActionResourceTransfer.cs, with the window list of UIPartActionController.cs and the row handling of UIPartActionWindow.cs:351, :978).
+  KSP offers In / Out only while two or more part windows are open and every open one has the resource, so the shell reports its open windows
+  (`kspcore_part_windows`). Command 407 presses a button; the other windows take the opposite direction. Rate: the target's maximum / 20 per second of game
+  time, shared by the sources that are not empty. R&D has to be upgraded in a career (GameVariables.cs:306); the crossfeed rule follows the difficulty setting.
+- As in KSP: the flow toggle of a tank does not stop a transfer; a full target stops at once and leaves the other side on "Out"; a hidden window keeps its row's
+  state; two targets whose source was closed wait for each other until stopped.
+- **Crew** (CrewTransfer.cs, PartItemTransfer.cs; the classes came with WP-32 and had no host). Commands 408 start, 409 the click on a part, 410 cancel;
+  `kspcore_crew_transfer_state` gives the text and the parts to highlight. The lock "itemTransfer" is now set for real, and the PAUSE key is not counted while it
+  is locked (PauseMenu.cs:125), so Escape cancels without opening the menu.
+- Deviations: a window whose part is gone counts as one without the resource (KSP still reads the destroyed part for a frame); the instruction text is in the
+  state and not posted as a message, because the C ABI has no call to take a message back (PartItemTransfer.cs:114).
+
+What the shell has to do:
+- Open more than one part window (KSP: the modifier key with the right click keeps the others open, UIPartActionController.cs:449) and call
+  `kspcore_part_windows` when the set changes. Under each resource row with an entry in `kspcore_resource_transfers`: In and Out, or Stop.
+- The Transfer button of the hatch dialog (CrewHatchDialog.cs:130), highlights on `free_parts` / `full_parts`, clicks on parts as command 409.
+
+**Test programs are linked without incremental linking** (`core/CMakeLists.txt`): the linker's `*.ilk` files took 35 GB of the 91 GB of a build folder.

@@ -35,6 +35,21 @@ static int find(const char* type, int finished, kspcore_debug_contract* out) {
     return 0;
 }
 
+/* the row of the contract of the type in this state (1 offered, 5 active, 6 completed): the contract system offers new ones by itself,
+ * so an offer of the same type may stand beside the contract the test took */
+static int find_state(const char* type, int state, kspcore_debug_contract* out) {
+    static kspcore_debug_contract rows[128];
+    const size_t n = kspcore_debug_contracts(sim, rows, 128);
+    size_t i;
+    CHECK(n < 128);
+    for (i = 0; i < n; ++i)
+        if (strcmp(rows[i].type, type) == 0 && rows[i].state == state) {
+            if (out != NULL) *out = rows[i];
+            return 1;
+        }
+    return 0;
+}
+
 static void guid_of(int display, const char* title, char* out, size_t size) {
     const kspcore_contract_view* v = kspcore_sc_contracts(sim, display, 0);
     int i;
@@ -91,8 +106,7 @@ int main(int argc, char** argv) {
         CHECK(strlen(kspcore_sc_contract_details(sim, guid)) > 100);
         command(KSPCORE_CMD_CONTRACT_ACCEPT, 0, 0, 0.0, 0.0, guid);
         frames(50);
-        CHECK(find(kTypes[t], 0, &c));
-        CHECK(c.state == 5 /* Active */);
+        CHECK(find_state(kTypes[t], 5 /* Active */, NULL));
         /* accepting puts the contract's unfinished or broken vessel into the world */
         printf("vessels in the save: %d\n", vessels_in_save("accepted"));
         CHECK(vessels_in_save("accepted") == vessels + t + 1);
@@ -107,21 +121,19 @@ int main(int argc, char** argv) {
     go(SCENE_SPACECENTER);
     frames(100);
     for (t = 0; t < 3; ++t) {
-        kspcore_debug_contract c;
-        CHECK(find(kTypes[t], 0, &c));
-        CHECK(c.state == 5 /* Active */);
+        CHECK(find_state(kTypes[t], 5 /* Active */, NULL));
     }
     CHECK(vessels_in_save("reloaded") == at_accept);
 
     for (t = 0; t < 3; ++t) {
         kspcore_debug_contract c;
-        CHECK(find(kTypes[t], 0, &c));
+        CHECK(find_state(kTypes[t], 5 /* Active */, &c));
         snprintf(line, sizeof line, "/contract complete %d", (int)c.index);
         console(line);
         frames(50);
-        CHECK(!find(kTypes[t], 0, NULL));
-        CHECK(find(kTypes[t], 1, &c));
-        CHECK(c.state == 6 /* Completed */);
+        if (find(kTypes[t], 0, &c)) printf("still unfinished: %s, state %d\n", c.title, (int)c.state);
+        CHECK(!find_state(kTypes[t], 5 /* Active */, NULL));
+        CHECK(find_state(kTypes[t], 6 /* Completed */, NULL));
     }
     save("completed");
 

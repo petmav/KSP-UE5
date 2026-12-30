@@ -34,6 +34,7 @@
 #include "inventory_host.hpp"
 #include "space_center_host.hpp"
 #include "tracking_station_host.hpp"
+#include "part_transfer_host.hpp"
 #include "transfer_host.hpp"
 #include "ksp/eva/kerbal_eva.hpp"
 #include "ksp/celestial/celestial_body.hpp"
@@ -615,6 +616,7 @@ struct GameHost::Impl::Flight {
     MapObject* MapObjectOf(const CelestialBody* b);
 
     TransferHost transfer;  // WP-07b: the maneuver tool
+    PartTransferHost partTransfer;  // WP-43b: resources and crew between parts
     Flight(Impl& i, const GameConfig& c) : im(i), cfg(c) {}
     ~Flight();
 
@@ -1117,6 +1119,8 @@ void GameHost::Impl::Flight::Compose() {
     };
     es.extractionRoot = cfg.extractionRoot;
     eva = std::make_unique<EvaHost>(std::move(es));
+    partTransfer.loadedPart = [this](uint32_t id) { return im.LoadedPart(id); };
+    partTransfer.screenMessage = [this](const std::string& text, float duration) { im.MissionScreenMessage(text, duration); };
 }
 
 // PQS sphere of Kerbin around the KSC, the KSC colliders at the sandbox facility levels, PSystemSetup's launch sites
@@ -1814,7 +1818,8 @@ void GameHost::Impl::Flight::UpdateScript() {
     UpdateMapView();         // MapView.Update (MapView.cs:352): MAP_VIEW_TOGGLE
     cameraManager.Update();  // CameraManager.Update (CameraManager.cs:62): CAMERA_MODE / CAMERA_NEXT
     // PauseMenu.Update (PauseMenu.cs:123) reads the PAUSE key; the menu itself is the shell's
-    if (GameSettings::PAUSE->GetKeyUp()) ++im.pauseKeySerial;
+    // (:125: the key opens it only while PAUSE is not locked, a crew transfer locks it; it always closes it)
+    if (GameSettings::PAUSE->GetKeyUp() && (FlightDriver::pause || InputLockManager::IsUnlocked(ControlTypes::PAUSE))) ++im.pauseKeySerial;
     if (quickSave) {
         quickSave->Update();
         quickSave->RunDelayedCalls(Time::time);
@@ -1838,6 +1843,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     }
     KSP_FRAME_LAP("update: patched conics");
     transfer.Frame(componentVessel, solver.get(), im.unscaledDeltaTime);  // WP-07b: ManeuverTool.Update
+    if (!FlightDriver::pause) partTransfer.Update();  // WP-43b: UIPartActionController.UpdateFlight (UIPartActionController.cs:227)
     if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
     KSP_FRAME_LAP("update: delta-v");
     models->Update();
@@ -1860,6 +1866,7 @@ void GameHost::Impl::Flight::LateUpdateScript() {
     KSP_FRAME_LAP("loop: animations, coroutines");
     bubble->LateUpdate();
     eva->LateUpdate();  // WP-32b
+    partTransfer.LateUpdate(InputEnvironment::Input().GetKeyUp(KeyCode::Escape));  // WP-43b: PartItemTransfer.LateUpdate
     ModuleDockingNode::UpdateAll(true);  // ModuleDockingNode.cs:1301, ModuleGrappleNode.cs:500
     ModuleGrappleNode::UpdateAll(true);
     KSP_FRAME_LAP("late: physics bubble");
@@ -2387,6 +2394,7 @@ void GameHost::Impl::ApplyCommands() {
                 if (spaceCenter->Command(c.kind, c.d0, c.text != nullptr ? c.text : "")) break;  // kspcore_space_center.h
                 if (flight && flight->interior && flight->interior->Command(c)) break;          // kspcore_interior.h
                 if (flight && flight->transfer.Command(c)) break;                               // kspcore_transfer.h (WP-07b)
+                if (flight && flight->partTransfer.Command(c)) break;                           // kspcore_part_transfer.h (WP-43b)
                 if (c.kind >= KSPCORE_CMD_EDITOR_PART_ICON) {  // kspcore_editor.h (WP-41a); a refused command is only logged
                     try {
                         if (editor) editor->Command(c);
@@ -3257,6 +3265,7 @@ bool GameHost::Frame(double dtReal) {
 const kspcore_snapshot_view& GameHost::Snapshot() { return impl_->snapshot; }
 TrackingStationHost* GameHost::Tracking() { return impl_->tracking.get(); }  // WP-44c
 TransferHost* GameHost::Transfer() { return impl_->flight ? &impl_->flight->transfer : nullptr; }  // WP-07b
+PartTransferHost* GameHost::PartTransfer() { return impl_->flight ? &impl_->flight->partTransfer : nullptr; }  // WP-43b
 DebugHost& GameHost::Debug() { return *impl_->debug; }                        // WP-58a
 
 const kspcore_fx_view& GameHost::Fx() {

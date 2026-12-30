@@ -41,6 +41,7 @@ namespace ksp::host {
 
 class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
 class TransferHost;         // src/host/transfer_host.hpp (WP-07b)
+class PartTransferHost;     // src/host/part_transfer_host.hpp (WP-43b)
 
 class MissionHost;
 class EvaHost;
@@ -159,6 +160,7 @@ public:
     const kspcore_snapshot_view& Snapshot();
     TrackingStationHost* Tracking();  // WP-44c: null outside the tracking station
     TransferHost* Transfer();         // WP-07b: null outside a flight
+    PartTransferHost* PartTransfer();  // WP-43b: null outside a flight
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
     size_t Lamps(const kspcore_lamp** out);                          // WP-48a (kspcore_lamps.h)
     size_t MaterialColors(const kspcore_material_color** out);

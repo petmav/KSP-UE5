@@ -40,6 +40,10 @@ endif()
 string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "Embedded")
+# no incremental linking: each of the test programs holds the whole library, and the linker's state files (*.ilk) took 35 GB per build folder
+if(MSVC)
+    string(REGEX REPLACE "/INCREMENTAL(:YES)?( |$)" "/INCREMENTAL:NO\\2" CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO "${CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO}")
+endif()
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION OFF)
 
 # Location of the sibling directories (harness/, decompiled/) of the KSP-UE5 project. core/ may also be checked out as a

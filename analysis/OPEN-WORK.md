@@ -25,7 +25,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 5 | Ships that fall apart or behave wrongly at the start, and saves that lose things | WP-FIX-14, 17, 18 | host | M | none | being done now |
 | 6 | Kerbals outside: drawn since WP-UE-32, with hatch, crew list, keys and prompts (compiled, not yet run in Unreal). Left: a look by a person; the blending of several clips was never compared with the running game; faces do not move; the visor reflects no sky; the canopy does not sway; the things a kerbal holds (hammer, welding gun, golf club) are not drawn. Flags, samples, seat: row 44; portraits: row 15; crew transfer in the hatch window: row 8 | WP-UE-32 | `KspShell/KspEva*`; `kerbalExpressionSystem.cs`; list in `ue5/STATUS.md` | M | Unreal; capture (blending); game (`eva/`) | nothing |
 | 7 | Tracking station screen (our own design; core done). With #135 it is a list without the map | WP-44 | `kspcore_tracking.h` | M | Unreal | row 2 |
-| 8 | Transferring fuel or crew between parts: the part window has only the on / off toggle for flow | WP-43 / 33 | `UIPartActionResourceTransfer`, `CrewTransfer` (core class exists, host does not use it) | M | none (screen: Unreal) | nothing |
+| 8 | Transferring fuel or crew between parts: done in core (WP-43b, `kspcore_part_transfer.h`); left: more than one open part window and the buttons in Unreal | WP-43 / 33 | `KspPartWindow`, `KspEvaHost` | S | Unreal | nothing |
 | 9 | A probe never loses contact: the communication network is not run in the hosted flight, and missions force it off | WP-39 | `src/host/game_host.cpp`; no `CommNetNetwork` in `src/host` | M | none | nothing |
 | 10 | Settings menu and key rebinding | WP-46 / 50 | `InputSettings`, `MiniSettings` | M | none for the core half; Unreal | nothing |
 | 11 | Inventory screens and placing ground parts (core done in WP-33b) | WP-33 | `kspcore_inventory.h` | M | Unreal | WP-33b |
@@ -81,8 +81,7 @@ Found or left by WP-FIX-24 (core):
 2. **Communication network in the hosted game** (M). Build the network with the KSC and ground stations, run it each frame and let probe
    control and science transmission follow it, with missions and saves obeying the difficulty setting. Tests: a probe behind Kerbin loses
    control and regains it; link strength against a Python reference; a career save round trip.
-3. **Fuel and crew transfer** (M). The part window's transfer between two highlighted parts and the hatch's crew transfer, through the C ABI.
-   Tests: totals conserved, rates against the C# formulas, refusals (locked flow, full seat) as in the C#.
+3. **Fuel and crew transfer** (M): done in WP-43b (`core/STATUS.md`); the Unreal half is open.
 4. **Settings and key bindings** (M). A view of the game settings and input bindings the shell can list and change, written to `settings.cfg`.
    Tests: byte round trip of `settings.cfg`; a rebound key drives the flight through `capi`; defaults against a reference from the C#.
 5. **Docking targets and exhaust damage** (S). Fill the docking node's target hooks, host the same-vessel joint, and port the engines'
