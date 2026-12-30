@@ -281,7 +281,9 @@ namespace KspStyle
 
 	bool HasSkin() { return Look().bSkin; }
 	FLinearColor Dim() { return FLinearColor(0.0f, 0.0f, 0.0f, 0.5f); }
-	FLinearColor Backdrop() { return FLinearColor(0.004f, 0.006f, 0.011f, 1.0f); }
+	static bool bSceneBehind = false;
+	void SetSceneBehind(bool bBehind) { bSceneBehind = bBehind; }
+	FLinearColor Backdrop() { return bSceneBehind ? Dim() : FLinearColor(0.004f, 0.006f, 0.011f, 1.0f); }
 	FLinearColor TitleText() { return Look().Title; }
 	FLinearColor Text() { return Look().Text; }
 	FLinearColor MutedText() { return Look().Muted; }

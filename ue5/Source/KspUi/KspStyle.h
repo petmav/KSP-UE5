@@ -19,8 +19,10 @@ namespace KspStyle
 
 	/** Behind a dialog: the scene, dimmed. */
 	KSPUI_API FLinearColor Dim();
-	/** A screen that hides the scene (main menu, loading screen). */
+	/** A screen that hides the scene (main menu, loading screen); over the main menu's 3D scene it only dims it. */
 	KSPUI_API FLinearColor Backdrop();
+	/** The main menu's 3D scene is behind the shell's screens (or no longer): Backdrop() is taken when a screen is built. */
+	KSPUI_API void SetSceneBehind(bool bBehind);
 	KSPUI_API FLinearColor TitleText();
 	KSPUI_API FLinearColor Text();
 	KSPUI_API FLinearColor MutedText();

@@ -14,6 +14,8 @@ struct FKspMenuButton
 	bool bEnabled = true;
 	/** The column of the panel (PauseMenu.draw puts its buttons in two). */
 	int32 Column = 0;
+	/** Drawn by the main menu's 3D scene: no button in the panel; Press still takes it. */
+	bool bInScene = false;
 };
 
 /** What a menu panel shows. */
@@ -28,6 +30,8 @@ struct FKspMenuContent
 	TArray<FKspMenuButton> Buttons;
 	/** The screen behind the panel is opaque (main menu, loading screen) instead of dimmed. */
 	bool bOpaque = false;
+	/** Over the main menu's 3D scene: nothing dims it and the panel is a small one in the lower right corner. */
+	bool bOverScene = false;
 };
 
 DECLARE_DELEGATE_OneParam(FKspMenuClicked, FName);

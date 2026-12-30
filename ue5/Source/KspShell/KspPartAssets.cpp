@@ -84,6 +84,11 @@ namespace
 		// the visor (rendering mode Transparent); what it mirrors of the sky is not there, the sun's highlight is
 		{ TEXT("Standard (Specular setup)"), TEXT("Translucent"), Specular | SpecAlpha, 1.0f },
 		{ TEXT("Legacy Shaders/Particles/Additive"), TEXT("Additive"), 0 },
+		// the main menu's scenery and logo (WP-UE-68)
+		{ TEXT("KSP/Scenery/Specular"), TEXT("Opaque"), Specular, 0.078f },
+		{ TEXT("KSP/Scenery/Bumped"), TEXT("Opaque"), 0 },
+		{ TEXT("KSP/Scenery/Emissive/Bumped Specular"), TEXT("Opaque"), Specular },
+		{ TEXT("KSP/Scenery/Unlit/Transparent"), TEXT("UnlitTranslucent"), 0 },
 		// writes depth only (hides what is behind it): nothing to draw
 		{ TEXT("DepthMask"), nullptr, 0 },
 	};

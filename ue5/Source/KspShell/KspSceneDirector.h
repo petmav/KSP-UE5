@@ -9,6 +9,9 @@
 class FKspCareerShell;
 class FKspEditorScreen;
 class FKspHudAssets;
+class SKspMenuScene;
+class UKspMenuScene;
+class UKspPartAssets;
 class FKspSettingsMenu;
 class FKspTrainingMenu;
 class SKspMenu;
@@ -128,6 +131,11 @@ public:
 	EKspPauseDialog GetPauseDialog() const { return PauseDialog; }
 	/** The menu or loading screen shown now; null in an unpaused flight. */
 	TSharedPtr<SKspMenu> GetMenu() const { return Menu; }
+	/** The main menu's 3D scene while it is up (the extraction's, WP-UE-68) and its widget; null otherwise. */
+	UKspMenuScene* GetMenuScene() const;
+	TSharedPtr<SKspMenuScene> GetMenuSceneWidget() const { return SceneWidget; }
+	/** The menu scene's ids for its two stage buttons (MainMenu.startGame, cancelStartGame). */
+	static const FName StartGame, BackStage;
 	/** Presses a button of the shown menu as a click does. */
 	bool Press(FName Id);
 	/** The settings screen on screen; null while none is open. */
@@ -224,6 +232,16 @@ private:
 	TSharedPtr<FKspEditorScreen> Editor;
 	void CloseEditor();
 	TSharedPtr<FKspHudAssets> Assets;
+
+	bool ShowMenuScene();
+	void HideMenuScene();
+	void TickMenuScene(float DeltaTime);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UKspMenuScene> MenuScene;
+	UPROPERTY(Transient)
+	TObjectPtr<UKspPartAssets> MenuPartAssets;
+	TSharedPtr<SKspMenuScene> SceneWidget, SceneInViewport;
 	TSharedPtr<SKspMenu> Menu;
 	TSharedPtr<FKspCareerShell> Career;
 	TSharedPtr<FKspSettingsMenu> SettingsMenu;

@@ -167,14 +167,15 @@ public:
 	/** What could not be read, each once. */
 	const TSet<FString>& GetMissing() const { return Missing; }
 	const FString& GetFolder();
+	/** For another scene's meshes in the same format (the main menu's terrain): the vertices of a mesh file in Unreal's frame (false, said once,
+	 * when it cannot be read), its material file and a texture of it. */
+	bool LoadMesh(const FString& File, FKspMeshData& Out);
+	const FKspMaterialData* LoadMaterial(const FString& File);
+	UTexture2D* LoadTexture(const FString& File, bool bNormalMap);
 
 private:
 	bool Load();
 	TUniquePtr<FKspEvaModel> LoadModel(const FString& Part, const FString& File, UKspPartAssets& Assets);
-	/** The vertices of a mesh file in Unreal's frame; false (said once) when it cannot be read. */
-	bool LoadMesh(const FString& File, FKspMeshData& Out);
-	const FKspMaterialData* LoadMaterial(const FString& File);
-	UTexture2D* LoadTexture(const FString& File, bool bNormalMap);
 	void Miss(const FString& What, const TCHAR* Why);
 
 	struct FCombo
