@@ -296,7 +296,7 @@ private:
 
 }  // namespace
 
-// EditorLogic.cs:5421: KSP's part prefabs are inactive and so not in Part.allParts, the port's are; the parts of the editor scene are asked
+// CountAllSceneParts, EditorLogic.cs line 5421: KSP's part prefabs are inactive and so not in Part.allParts, the port's are; the parts of the editor scene are asked
 // from the host (a part held on the cursor is not counted, as in the C#)
 int editorlesson::SceneParts() {
     const TutorialEnvironment& env = TutorialEnvironment::Current();
