@@ -4,4 +4,6 @@
 - [x] widgets: KspUi KspRichText, KspTutorialWindow, KspTrainingList
 - [x] shell: KspInstructorView, KspTutorialHost, director menu entries, HUD locks and navball toggle, voice
 - [x] tests written: ue5/Source/KspUe5/Tests/KspTutorialTests.cpp
-- [ ] build, test, pictures, docs, PR
+- [x] build, tutorial tests, pictures looked at, docs
+- [x] groups Hud, FlightScreen, Menu, Input, Shell: 18 of 18 passed (rendered)
+- [ ] PR, CI
