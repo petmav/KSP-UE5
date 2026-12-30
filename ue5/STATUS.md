@@ -1922,8 +1922,9 @@ the layers add in linear light with a gain of 0.5 (the game adds display values)
 intensity of the game's blend is not drawn; kerbals on EVA get no flames; the depth picture is one for the whole scene.
 
 **Tests** (`KspUe5.AirFx.Reentry/Vapour/Ground/Grass/Water`, with a game copy and `-Render`; pictures in `Saved/Shots/wpue65`). Cost in
-a reentry of the Jumping Flea (33 mesh copies): the view's update 0.01 ms, drawing a 1280 x 720 capture 11.9 ms with and without the
-copies. What the pictures show:
+a reentry of the Jumping Flea (33 mesh copies): the view's update 0.01 ms, drawing a 1280 x 720 capture with the ship in view 12.2 ms
+with and 12.1 ms without the copies. With the effect off the ship is drawn and lit as usual (103144 pixels differ with the flames, 5766
+with the ship against the bare sky; `reentry_day_on/off/noship`). What the pictures show:
 
 - reentry, side: an orange trail streaming off the pod, the single passes visible as streaks; from behind: rays around the hull;
 - Mach 1.01 on an ascent (6.3 km): intensity 0.002, which cannot be seen: the game's values give as little there;
@@ -1932,6 +1933,10 @@ copies. What the pictures show:
   grass: the effect emits (scale 0.17 to 0.27) but cannot be told from the engine's own smoke in the picture.
 
 No picture was compared with the running game.
+
+**Seen on the merged branch, not from this package's view**: `KspUe5.Tools.Inventory` fails with a clean (vanilla) game copy as the
+game root, with and without the two calls of `UKspAirFxView` in the flight's frame. It was not run against `origin/main` alone or with
+another game root.
 
 **Found, not changed**: a flight that is left while core still holds a vessel it has just placed (`/setposition`) leaves the next flight of
 the same process without staging for a while; the tests run on until the hold is over.
