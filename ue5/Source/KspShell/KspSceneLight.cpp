@@ -6,7 +6,6 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "KspShell.h"
-#include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/FileHelper.h"
@@ -14,11 +13,8 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
-static TAutoConsoleVariable<int32> CVarKspLight(TEXT("ksp.Light"), 0,
-	TEXT("1: the scene's light as in the game (ambient, sunlight, gamma space); not finished (WP-UE-11e). 0: a white sun of 10 lux, ambient 0.1, the engine's tone curve."));
-
-static TAutoConsoleVariable<float> CVarKspSkyGround(TEXT("ksp.Light.SkyGround"), 0.0f,
-	TEXT("A deviation from the game, off at 0: the ambient light times 1 + this x (normal . up), more from the sky than from the ground."));
+static TAutoConsoleVariable<int32> CVarKspLight(TEXT("ksp.Light"), 1,
+	TEXT("1: the scene's light as in the game (ambient, sunlight, gamma space). 0: a white sun of 10 lux, ambient 0.1, the engine's tone curve."));
 
 namespace
 {
@@ -98,8 +94,7 @@ void UKspSceneLight::Init(UWorld* World, const FString& AssetRoot)
 	const FString File = FPaths::Combine(AssetRoot, TEXT("scene_light.json"));
 	bHasValues = !AssetRoot.IsEmpty() && Load(File);
 	Shared = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Ksp/Materials/MPC_Ksp.MPC_Ksp"));
-	UMaterialInterface* Gamma = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Ksp/Materials/M_KspGammaLight.M_KspGammaLight"));
-	if (!bHasValues || !Shared || !Gamma)
+	if (!bHasValues || !Shared)
 	{
 		UE_LOG(LogKspShell, Warning, TEXT("scene light: not set (%s)"), !bHasValues
 			? TEXT("no scene_light.json: ue5/Tools/extract_scene_light.py") : TEXT("materials missing: Scripts\\create_materials.ps1"));
@@ -111,8 +106,8 @@ void UKspSceneLight::Init(UWorld* World, const FString& AssetRoot)
 	Screen = World->SpawnActor<APostProcessVolume>(Params);
 	Screen->bUnbound = true;
 	FPostProcessSettings& S = Screen->Settings;
-	// the game has no tone curve, no vignette and no screen-space occlusion: the screen shows the scene colour
-	// nor an exposure: with the engine's default bias of 1 EV the scene colour, and what M_KspGammaLight reads of it, is twice the light
+	// the game has no tone curve, no vignette, no screen-space occlusion and no exposure (the engine's default is a bias of 1 EV, twice the
+	// light): the screen shows the scene colour
 	S.bOverride_AutoExposureMethod = true;
 	S.AutoExposureMethod = AEM_Manual;
 	S.bOverride_AutoExposureBias = true;
@@ -129,33 +124,50 @@ void UKspSceneLight::Init(UWorld* World, const FString& AssetRoot)
 	S.VignetteIntensity = 0.0f;
 	S.bOverride_AmbientOcclusionIntensity = true;
 	S.AmbientOcclusionIntensity = 0.0f;
-	S.WeightedBlendables.Array.Add(FWeightedBlendable(1.0f, Gamma));
 }
 
-TOptional<FKspSceneLight> UKspSceneLight::Update(FKspSim& Sim, const FVector& Up)
+bool UKspSceneLight::IsOn() const
 {
-	LastLight.Reset();
-	const bool bOn = CVarKspLight.GetValueOnGameThread() != 0;
-	if (bHasValues)
-	{
-		Screen->bEnabled = bOn;
-	}
-	if (!bOn || !bHasValues)
+	return bHasValues && CVarKspLight.GetValueOnGameThread() != 0;
+}
+
+TOptional<FKspSceneLight> UKspSceneLight::Update(FKspSim& Sim)
+{
+	FKspSceneLight Light;
+	if (!IsOn() || !FKspLightBridge::SceneLight(Sim, Values, Light))
 	{
 		SwitchOff();
-	}
-	FKspSceneLight Light;
-	if (!bOn || !bHasValues || !FKspLightBridge::SceneLight(Sim, Values, Light))
-	{
 		return LastLight;
 	}
-	LastLight = Light;
-	Apply(Light, Up);
+	Apply(Light);
+	return LastLight;
+}
+
+TOptional<FKspSceneLight> UKspSceneLight::UpdateScene(int32 Scene)
+{
+	if (!IsOn() || Scene < 0 || Scene >= FKspLightConfig::Scenes || !(Values.SceneMask & (1u << Scene)))
+	{
+		SwitchOff();
+		return LastLight;
+	}
+	// DynamicAmbientLight.cs:123: without a flight the ambient stays the scene's own
+	FKspSceneLight Light;
+	Light.Ambient = Values.SceneAmbient[Scene];
+	Light.SunColour = Values.SunColour;
+	Light.SunIntensity = Light.SunScaledIntensity = Values.SunIntensity;
+	Light.SunFade = 1.0f;
+	Light.ShadowStrength = Values.ShadowStrength;
+	Apply(Light);
 	return LastLight;
 }
 
 void UKspSceneLight::SwitchOff()
 {
+	LastLight.Reset();
+	if (IsValid(Screen))
+	{
+		Screen->bEnabled = false;
+	}
 	// MPC_Ksp's own defaults: the materials leave the game's values alone
 	if (UMaterialParameterCollectionInstance* Instance = Shared && IsValid(OwnWorld) ? OwnWorld->GetParameterCollectionInstance(Shared) : nullptr)
 	{
@@ -164,31 +176,50 @@ void UKspSceneLight::SwitchOff()
 	}
 }
 
-void UKspSceneLight::Apply(const FKspSceneLight& Light, const FVector& Up)
+void UKspSceneLight::Apply(const FKspSceneLight& Light)
 {
-	if (UMaterialParameterCollectionInstance* Instance = bHasValues ? OwnWorld->GetParameterCollectionInstance(Shared) : nullptr)
+	if (!bHasValues)
+	{
+		return;
+	}
+	LastLight = Light;
+	Screen->bEnabled = true;
+	if (UMaterialParameterCollectionInstance* Instance = OwnWorld->GetParameterCollectionInstance(Shared))
 	{
 		const FVector3f Sun = Light.SunColour * Light.SunIntensity;
 		const FVector3f Scaled = Light.SunColour * Light.SunScaledIntensity;
 		Instance->SetVectorParameterValue(TEXT("Ambient"), ToLinear(Light.Ambient));
 		Instance->SetVectorParameterValue(TEXT("AmbientGamma"), FLinearColor(Light.Ambient.X, Light.Ambient.Y, Light.Ambient.Z, 1.0f));
-		Instance->SetVectorParameterValue(TEXT("SunGamma"), FLinearColor(Sun.X, Sun.Y, Sun.Z, 1.0f));
+		Instance->SetVectorParameterValue(TEXT("SunGamma"), FLinearColor(Sun.X, Sun.Y, Sun.Z, 1.0f - Light.ShadowStrength));
 		Instance->SetVectorParameterValue(TEXT("ScaledSunGamma"), FLinearColor(Scaled.X, Scaled.Y, Scaled.Z, 1.0f));
-		Instance->SetVectorParameterValue(TEXT("Up"), FLinearColor(float(Up.X), float(Up.Y), float(Up.Z), CVarKspSkyGround.GetValueOnGameThread()));
 	}
 }
 
 float UKspSceneLight::SetSun(UDirectionalLightComponent& Sun, const FKspSceneLight& Light)
 {
-	// The game adds the light to the ambient on the screen, so the linear light is what takes the ambient's screen value to the sum's;
-	// M_KspGammaLight puts the values in between on the game's line.
-	const FVector3f Sum = Light.Ambient + Light.SunColour * Light.SunIntensity;
-	const FLinearColor Over = ToLinear(Sum) - ToLinear(Light.Ambient);
+	// The game adds the light to the ambient on the screen, and its shadows leave a part of it (Light.shadowStrength). The materials give the
+	// shadowed value off themselves, so the engine's sun has what lies between that and the full light, and its shadows take all of it away.
+	const FVector3f Full = Light.SunColour * Light.SunIntensity;
+	const FLinearColor Over = ToLinear(Light.Ambient + Full) - ToLinear(Light.Ambient + Full * (1.0f - Light.ShadowStrength));
 	const float White = FMath::Max3(Over.R, Over.G, Over.B);
-	Sun.SetLightColor(White > 0.0f ? Over / White : FLinearColor::White, false);
+	// as sRGB bytes, which is how the engine reads them back: linear ones took 2.6 % off the red
+	Sun.SetLightColor(White > 0.0f ? Over / White : FLinearColor::White, true);
 	Sun.SetIntensity(UE_PI * White);
-	Sun.SetShadowAmount(Light.ShadowStrength);   // Light.shadowStrength: a shadow keeps the rest of the sun
+	Sun.SetShadowAmount(1.0f);
 	return White;
+}
+
+float UKspSceneLight::UnitLux(UWorld* World)
+{
+	// the switch every material reads is the one place that says which light a scene has
+	static TWeakObjectPtr<UMaterialParameterCollection> Collection;
+	if (!Collection.IsValid())
+	{
+		Collection = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Ksp/Materials/MPC_Ksp.MPC_Ksp"));
+	}
+	const UMaterialParameterCollectionInstance* Instance = World && Collection.IsValid() ? World->GetParameterCollectionInstance(Collection.Get()) : nullptr;
+	FLinearColor Ambient(0.0f, 0.0f, 0.0f, 0.0f);
+	return Instance && Instance->GetVectorParameterValue(TEXT("AmbientGamma"), Ambient) && Ambient.A > 0.5f ? UE_PI : 10.0f;
 }
 
 void UKspSceneLight::Clear()

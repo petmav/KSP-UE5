@@ -30,7 +30,11 @@ struct FKspShot
 		Target->InitAutoFormat(Width, Height);
 		Final = NewObject<UTextureRenderTarget2D>();
 		Final->AddToRoot();
-		Final->RenderTargetFormat = RTF_RGBA8_SRGB;
+		// the window's kind of target: bytes as they are, and the tone mapper told that the display's gamma is 2.2. An sRGB typed target filled
+		// from code keeps a display gamma of 1 (bForceLinearGamma), for which the tone mapper raises the picture to 2.2 and the card encodes
+		// it once more: 0.06 came back as 0.026, every shadow was too dark (found by WP-UE-11f)
+		Final->RenderTargetFormat = RTF_RGBA8;
+		Final->TargetGamma = 2.2f;
 		Final->InitAutoFormat(Width, Height);
 		Actor = World->SpawnActor<ASceneCapture2D>();
 		USceneCaptureComponent2D* Capture = Actor->GetCaptureComponent2D();
