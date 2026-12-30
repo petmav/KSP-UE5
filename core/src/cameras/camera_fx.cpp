@@ -206,7 +206,7 @@ FlightCameraFX::FlightCameraFX()
       rangeEngineVibrationThrust(kRangeEngineVibrationThrust), rangeAtmosFlightIAS(kRangeAtmosFlightIAS),
       engineVibrations(kEngineVibrations), handlers_(std::make_unique<Handlers>(Handlers{this})) {}
 
-// FlightCameraFX.cs:145 OnDestroy
+// as the OnDestroy of FlightCameraFX (FlightCameraFX.cs:145)
 FlightCameraFX::~FlightCameraFX() {
     if (host_ == nullptr) return;
     if (CameraFX::Instance != nullptr && &CameraFX::Instance->FX == host_) {
@@ -404,7 +404,7 @@ bool ReadAeroVessel(AeroCameraVessel& out) {
 
 AerodynamicsFXCamera::AerodynamicsFXCamera() : cameraFXmach(kCameraFXmach), cameraFXreentry(kCameraFXreentry) {}
 
-// AerodynamicsFX.cs:64 OnDestroy
+// as the OnDestroy of AerodynamicsFX (AerodynamicsFX.cs:64)
 AerodynamicsFXCamera::~AerodynamicsFXCamera() {
     if (CameraFX::Instance != nullptr && machCameraFX) CameraFX::Instance->FX.RemoveFX(machCameraFX.get());
 }
