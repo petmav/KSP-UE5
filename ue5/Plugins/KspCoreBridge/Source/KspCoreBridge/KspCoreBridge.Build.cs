@@ -118,8 +118,18 @@ public class KspCoreBridge : ModuleRules
 			}
 		}
 		PrivateDefinitions.Add("KSPCORE_MANIFEST_LIB_COUNT=" + Libs.Count);
-		// UBT re-links when the manifest-listed libraries change (it tracks external libs); make the manifest itself a dependency
-		// too, so a changed library list or definition set rebuilds the bridge.
+		// A changed library list or definition set rebuilds the bridge.
 		ExternalDependencies.Add(ManifestFile);
+		// So does a new kspcore.lib. The link action lists it, but with an engine built from source UBT 5.8 does not look at it:
+		// ActionGraph.IsImportLibraryDependency (bIgnoreOutdatedImportLibraries) asks ProducedItems.FirstOrDefault(Item) != null, where Item is
+		// the value for "none", so every *.lib passes for the import library of an engine module and "Target is up to date" leaves the old core
+		// in the DLL. The time in a definition compiles the bridge's few files again, and its DLL is linked with them.
+		long Stamp = 0;
+		foreach (string Lib in Libs)
+		{
+			ExternalDependencies.Add(Lib);
+			Stamp = Math.Max(Stamp, File.GetLastWriteTimeUtc(Lib).Ticks);
+		}
+		PrivateDefinitions.Add("KSPCORE_LIB_TIME=" + Stamp);
 	}
 }

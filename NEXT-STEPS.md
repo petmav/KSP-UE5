@@ -5,7 +5,7 @@ Updated 2026-12-24 (audit). What is open is in `analysis/OPEN-WORK.md`; every se
 ## State on 2026-12-24
 
 - The list of open items, the ten next packages and the progress numbers are in `analysis/OPEN-WORK.md`.
-- Unreal is on hold (the PC stops while it loads); finished Unreal work waits on `uenext`, `wpue41`, `wpue46` and `wpue58`.
+- Unreal was on hold from 2026-12-23 to 2026-12-30 (the PC stopped while it loaded). It runs again; the waiting Unreal work is merged.
 - Largest gap found in the core: fuel cells, generators, drills, ablators, radiators and the lab are ported but not run in a hosted flight.
 - Running at the time of the audit: WP-FIX-14, 16, 17, 18 and WP-33c.
 

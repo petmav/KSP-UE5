@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 struct kspcore_sim;
+struct FKspCrewTransfer;
 struct FKspFxFrame;
 struct FKspHudData;
 struct FKspMapData;
@@ -152,6 +153,10 @@ namespace KspCommand
 	/** i0: a KspMapFilter bit. */
 	inline constexpr int32 MapFilterToggle = 61;
 	inline constexpr int32 MapFilterSolo = 62;
+	/** i0: KspFlightUi::Staging, Docking or ManeuverInfo; i1: 1 the press of that mode's button (it toggles), 0 the mode wanted. */
+	inline constexpr int32 FlightUiMode = 405;
+	/** i0: 1 the docking mode's keys turn the ship, 0 they move it. */
+	inline constexpr int32 DockingRotation = 406;
 }
 
 /**
@@ -465,6 +470,17 @@ public:
 	void ReadPartResources(uint32 PartId, TArray<FKspPartResourceRow>& Out) const;
 	/** Queues the flow toggle of a resource row for the next Frame(). */
 	void SetPartResourceFlow(uint32 PartId, const FString& ResourceName, bool bOpen);
+	/** The parts whose windows are open, in the order they were opened: resources can be moved between them (kspcore_part_windows). */
+	void SetPartWindows(TConstArrayView<uint32> PartIds);
+	/** Queues a transfer button of a resource row for the next Frame(): KspTransfer::In, Out, or None for the stop button. */
+	void TransferResource(uint32 PartId, const FString& ResourceName, int32 Direction);
+	/** Queues the Transfer button of the hatch dialog for a kerbal of a part (KSPCORE_CMD_CREW_TRANSFER_START). */
+	void StartCrewTransfer(uint32 PartId, const FString& Kerbal);
+	/** Queues the click on a part while a kerbal is being transferred. */
+	void PickCrewTransfer(uint32 PartId);
+	void CancelCrewTransfer();
+	/** False while no kerbal is being transferred. Does not change the simulation. */
+	bool ReadCrewTransfer(FKspCrewTransfer& Out) const;
 	/** AvailablePart.title of a loaded part, localised; empty for an unknown one. Does not change the simulation. */
 	FString PartTitle(uint32 PartId) const;
 	/** Queues the change of a toggle (0 / 1) or slider field of a part's window for the next Frame(); core snaps the value to the step. */
@@ -502,6 +518,7 @@ private:
 	friend struct FKspEditor;
 	friend struct FKspDebug;
 	friend struct FKspAudio;
+	friend struct FKspEva;
 
 	void RefreshViews();
 

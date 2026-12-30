@@ -10262,6 +10262,11 @@ kerbals extracted from the game (never committed) the same steps pass on this PC
    `jetpack_linear` / `jetpack_angular` for the nozzles, `prompts` for the text at the lower centre. In "Ragdoll" the body tumbles as one piece.
 5. Boarding by a button: `kspcore_eva_board`; answer 0 with `KSPCORE_EVA_BOARD_QUESTION` = ask, a second call boards.
 
+The shell does all of this since WP-UE-32 (`ue5/STATUS.md`). Three calls came with it: `kspcore_eva_get_look` (suit, flag, what hangs on the back, parachute),
+`kspcore_eva_jet_groups` (the twelve groups of jets with their power) and `kspcore_eva_board_decline` ("Cancel" to the question of step 5). `capi.eva` checks them:
+all twelve groups of jets against the commands of the same frame, for one second of thrust. `capi.eva_real` passes with the kerbals extracted from the unmodded game
+(schema 2, with the stand-in pods; 2026-12-24). `jetpack_angular` is in the world's axes, `jetpack_linear` in the kerbal's.
+
 ### The real kerbals
 
 `tools/wp32b/eva_real.py` runs `capi_eva` on any extracted kerbals and any pod, in sections that do not depend on each other (`ship`: Kerbal X on
@@ -12780,10 +12785,12 @@ The three gaps WP-FIX-21 found by reading. All three were real.
 
 What the shell has to do:
 - Read `kspcore_flight_ui` each frame. Lamps of the mode buttons: staging = `stage_stack`, docking = mode 1, map = the map view, maneuver = mode 3 or 4.
-- Buttons: staging sends the `Insert` key in the input frame (in the map mode it switches back, else it shows / hides the stack, as the key does); docking sends
-  `Delete`, or command 405; map sends `KSPCORE_CMD_MAP_VIEW`; maneuver sends command 405 with mode 4 or 0.
-- Docking mode: show the docking panels (translation / rotation lamps from `rotation`, LEDLin.cs:18 / LEDRot.cs:18), collapse the staging list, close the crew
-  hatch dialog on a mode change (CrewHatchDialog.cs:98).
+- Buttons: staging, docking and maneuver send command 405 with `i1` = 1, the press as FlightUIModeController.cs:307-386 handles it (added by WP-UE-14e: the
+  first plan sent the `Insert` key, which fails once a player has bound the mode to another key); map sends `KSPCORE_CMD_MAP_VIEW`.
+- Docking mode: show the docking panels (translation / rotation lamps from `rotation`, LEDLin.cs:18 / LEDRot.cs:18), close the crew hatch dialog on a mode
+  change (CrewHatchDialog.cs:98). The stage list stays: `stage_stack` alone decides over it. (`stagingQuadrant`, which KSP slides away there, is the panel
+  with the pitch, yaw and roll gauges, not the list.)
+- Done in the shell by WP-UE-14e (`ue5/STATUS.md`), without the gauges.
 
 ### Construction contracts
 The definitions were read, but no craft passed: (1) `ContractDefs::applicationRootPath` was never set in the hosted game (now the game folder); (2) the
@@ -13019,3 +13026,15 @@ What the shell has to do:
 - Keep sending the mouse buttons, axes and keys in the input frame, and `ui_hover_lock` when the pointer is over a panel; lock the cursor while the
   right button orbits.
 - The flight shake needs no call: it is in the flight camera pose.
+
+## The music is part of a game's state (branch `wpue32`)
+
+`capi.kerbalx_orbit` now runs the game's music, as the Unreal flight does; its end hash moves from `03a5e7d8672dc305` to `ed25afc287f3686e` (15203 frames), which
+is the one Unreal had. Nothing in `src/` changed.
+
+- Cause: above 70 km `MusicLogic` draws from `UnityEngine.Random` every frame, whether it plays or not (MusicLogic.cs:467-469), and
+  `ScenarioDiscoverableObjects` spawns asteroids from the same generator (WP-38e). The test did not update the audio, so the first asteroid after leaving the
+  atmosphere (frame 9763, UT 195.26) was another one: "Ast. TIX-188" instead of "Ast. RPZ-059". KSP always runs the music, so Unreal was right.
+- Evidence: a dump of UT, bodies, vessels, parts and the generator's state per frame from both programs (119,265 lines). The generator differs from frame 9446 on
+  (70 km), the asteroids from frame 9763 on; the ship, its debris and the bodies are equal to the last bit to the end.
+- For anyone who compares two runs of a seeded game: both must call `kspcore_audio_update` once per frame, or neither (`kspcore_audio.h`).

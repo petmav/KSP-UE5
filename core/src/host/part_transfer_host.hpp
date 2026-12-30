@@ -38,6 +38,7 @@ public:
 
     std::function<Part*(uint32_t)> loadedPart;                     // by flightID; null when it is gone or not loaded
     std::function<void(const std::string&, float)> screenMessage;  // ScreenMessages.PostScreenMessage, UPPER_CENTER
+    std::function<bool()> showWindows;  // UIPartActionController.cs:93: not in the map or inside the ship; unset = true
 
     PartTransferHost();
     ~PartTransferHost();
@@ -63,6 +64,7 @@ private:
     bool CreatePartList(Window& w, bool clearFirst);
     void OnOpened(Window& w);
     bool IsItemValid(const Row& row) const;
+    bool ActiveInHierarchy(const Row& row) const;
     void UpdateItem(Row& row);
     void Press(uint32_t partId, const std::string& resource, FlowState direction);
     void OnTransferBtn(uint32_t partId, const std::string& name);

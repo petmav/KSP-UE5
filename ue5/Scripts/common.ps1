@@ -42,6 +42,9 @@ function Get-GameRootArgument {
     return "-KspGameRoot=$($root -replace '\\', '/')"
 }
 
+# Enter-HeavyRun / Exit-HeavyRun: one heavy run (build, test suite, Unreal) at a time on this PC, for all worktrees
+. (Join-Path (Split-Path -Parent $ProjRoot) 'core\tools\heavy_run.ps1')
+
 function Write-Timing([string]$What, [double]$Seconds, [string]$Extra = '') {
     $line = '{0:yyyy-MM-dd HH:mm:ss}  {1,-44} {2,9:N1} s  {3}' -f (Get-Date), $What, $Seconds, $Extra
     Add-Content -Path $TimingLog -Value $line -Encoding utf8

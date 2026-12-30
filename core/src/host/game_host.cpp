@@ -1177,6 +1177,10 @@ void GameHost::Impl::Flight::Compose() {
         im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 3, 6, 0, text.c_str(), d, 1);  // LOWER_CENTER, persistent slot 6
     };
     panels.seams.screenMessage = [this](const std::string& text) { im.MissionScreenMessage(text, 5.0f); };
+    partTransfer.showWindows = [this] {
+        const CameraManager::CameraMode mode = cameraManager.currentCameraMode;
+        return mode != CameraManager::CameraMode::IVA && mode != CameraManager::CameraMode::Internal && mode != CameraManager::CameraMode::Map;
+    };
 }
 
 // PQS sphere of Kerbin around the KSC, the KSC colliders at the sandbox facility levels, PSystemSetup's launch sites
@@ -2416,6 +2420,12 @@ void GameHost::Impl::ApplyCommands() {
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) PressPartEvent(*p, c.text, c.i1 - 1);
                 break;
             case KSPCORE_CMD_FLIGHT_UI_MODE:  // WP-FIX-24
+                if (flight && flight->uiMode && c.i1 == 1) {  // the button's press, with its own check of the lock
+                    if (c.i0 == KSPCORE_FLIGHT_UI_STAGING) flight->uiMode->OnStagingPress();
+                    else if (c.i0 == KSPCORE_FLIGHT_UI_DOCKING) flight->uiMode->OnDockingPress();
+                    else if (c.i0 == KSPCORE_FLIGHT_UI_MANEUVER_INFO) flight->uiMode->OnManeuverPress();
+                    break;
+                }
                 if (flight && flight->uiMode && InputLockManager::IsUnlocked(ControlTypes::FLIGHTUIMODE) &&
                     (c.i0 == KSPCORE_FLIGHT_UI_STAGING || c.i0 == KSPCORE_FLIGHT_UI_DOCKING || c.i0 == KSPCORE_FLIGHT_UI_MANEUVER_INFO))
                     flight->uiMode->SetMode(static_cast<FlightUIMode>(c.i0));

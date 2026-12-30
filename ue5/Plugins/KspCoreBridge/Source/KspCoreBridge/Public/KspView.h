@@ -300,6 +300,26 @@ struct FKspPartResourceRow
 	bool bFlow = false;
 	/** The row has the flow toggle. */
 	bool bFlowButton = false;
+	/** KspTransfer::*: moving the resource between the open part windows (WP-UE-14f); Absent: the row has no transfer buttons. */
+	int32 Transfer = -1;
+};
+
+/** kspcore_part_transfer.h KSPCORE_RESOURCE_TRANSFER_*: None shows the In and Out buttons, the others the stop button. */
+namespace KspTransfer
+{
+	inline constexpr int32 Absent = -1, None = 0, Out = 1, In = 2;
+}
+
+/** A kerbal on the way to another part (kspcore_crew_transfer). */
+struct FKspCrewTransfer
+{
+	/** The part the kerbal is in. */
+	uint32 PartId = 0;
+	FString CrewName;
+	/** "Select a Part to transfer ... to". */
+	FString Instruction;
+	/** Crewed parts of the ship with a free seat, and those without. */
+	TArray<uint32> FreeParts, FullParts;
 };
 
 struct FKspOrbitLine
@@ -410,6 +430,23 @@ struct FKspScreenMessage
 	FString Text;
 };
 
+/** The mode of the flight screen (kspcore_flight_ui; FlightUIModeController.cs). */
+namespace KspFlightUi
+{
+	inline constexpr int32 Staging = 0, Docking = 1, Map = 2, ManeuverEdit = 3, ManeuverInfo = 4;
+}
+
+struct FKspFlightUiView
+{
+	bool bValid = false;
+	/** KspFlightUi::* */
+	int32 Mode = 0;
+	/** In the docking mode W A S D turn the ship; false: they move it. */
+	bool bRotation = false;
+	/** The stage list is shown; hidden, Space does not stage. */
+	bool bStageStack = true;
+};
+
 struct FKspHudData
 {
 	FKspNavballView Navball;
@@ -418,6 +455,7 @@ struct FKspHudData
 	TArray<FKspResourceRow> Resources;
 	TArray<FKspScreenMessage> Messages;
 	FKspFlightView Flight;
+	FKspFlightUiView FlightUi;
 	FKspBurnView Burn;
 	/** The map is shown; its vessel type filter (KspMapFilter bits). */
 	bool bMapView = false;

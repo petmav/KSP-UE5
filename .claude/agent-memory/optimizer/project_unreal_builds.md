@@ -11,6 +11,8 @@ metadata:
 - **A `cl.exe` with 4 s of CPU after 8 minutes was not hung.** The engine lies on a hard disk (E:); after a core build or other agents' work the file cache is cold and one file
   takes 5 to 8 minutes. Look at the disk load of E: before stopping anything; a stopped build starts from the cold cache again.
 - Build and test one after the other in ONE background command; do not edit `ue5/Source` while a build runs (an object made from the old text gets the newer time).
+- **Since the reset of 2026-12-30 16:47 every heavy run takes a PC-wide turn** (`core/tools/heavy_run.ps1`, called by all scripts); run Unreal's tests in groups joined with `+`,
+  save `automation.log` after each (it is overwritten). A run that a reset cut off still counts up to its last "Test Completed" line if the build stays the same.
 - `touch` on the library to test relinking: put the old time back (`touch -r`), or 90 core test programs link again.
 
 **Interface pictures:** `ui/flight_hud.json` gives each sprite's full cell (`rect`) and the part left after Unity's trimming (`textureRect`, `textureRectOffset`, from the bottom). Pictures that

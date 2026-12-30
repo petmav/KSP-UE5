@@ -7,6 +7,8 @@
  * master gain to listener_volume (0 while muted). A clip is the file GameAssets/sounds/<clip>.wav (extract_fx_sounds.py); the
  * alarm source carries its own file. Sounds of the parts are kspcore_fx.h's.
  * The interface sounds of the snapshot's KSPCORE_EVENT_SOUND_CUE events are taken up by kspcore_audio_update itself.
+ * The music is part of the game's state: in space MusicLogic draws from UnityEngine.Random every frame (MusicLogic.cs:469), and so does the
+ * spawning of asteroids. Two runs of a seeded game are equal only when both update the audio or neither does.
  *
  * Fields are only ever appended (struct_size rule of kspcore_frame.h).
  */

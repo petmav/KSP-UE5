@@ -25,6 +25,10 @@ source directory until it finds `harness/compare/compare.py` and uses that direc
 variable; `-DKSP_PROJECT_ROOT=<dir>` still overrides it). `run_tests.ps1 -Fresh` works in the main checkout and in
 worktrees alike.
 
+On a development PC `run_tests.ps1` (without `-Ci`) first takes a turn that all worktrees and the scripts in `ue5/Scripts` share, waits for 24 GB of free memory and
+limits itself to 32 GB, 16 threads and 8 processes: `tools/heavy_run.ps1`, whose head lists the variables that change the limits. Builds and test suites side by side had
+reset the PC. Another heavy program dot-sources that file and calls `Enter-HeavyRun 'label'` before and `Exit-HeavyRun` after its work.
+
 Manual equivalent from a "x64 Native Tools Command Prompt for VS 2022":
 
 ```bat

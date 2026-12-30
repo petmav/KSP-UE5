@@ -2,8 +2,10 @@
 //   Scripts\test.ps1 -Filter KspUe5.Slice.KerbalXToOrbit
 // The pilot is the one of ctest capi.kerbalx_orbit (core/tests/capi/kerbalx_pilot.h): it reads the snapshot and the HUD / map view-models and
 // acts only through keys, here pressed on FKspInputDevice as key events. The two flights run the same core, so their final state hashes and
-// frame counts must be equal.
+// frame counts must be equal. That takes the game's music on both sides: MusicLogic draws from the random generator the asteroids are spawned
+// with (MusicLogic.cs:469).
 #include "CoreMinimal.h"
+#include "KspAudioSubsystem.h"
 #include "KspInputDevice.h"
 #include "KspSim.h"
 #include "KspSimSubsystem.h"
@@ -130,6 +132,18 @@ bool FKspSliceKerbalXToOrbitTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
+		// the audio map of the ctest twin, whether or not the game's own was extracted; its invented clips need a sound to stand in for them
+		UKspAudioSubsystem* Audio = TestWorld.World->GetSubsystem<UKspAudioSubsystem>();
+		if (!TestNotNull(TEXT("the game world has the audio subsystem"), Audio))
+		{
+			return false;
+		}
+		Audio->MapFile = FPaths::Combine(Repo, TEXT("core"), TEXT("tests"), TEXT("data"), TEXT("wp49b"), TEXT("audio_map.json"));
+		FKspClip Silence;
+		Silence.SampleRate = 22050;
+		Silence.Channels = 1;
+		Silence.Pcm.SetNumZeroed(11024);
+		Audio->StandInClip = Silence;
 		FString Error;
 		if (!Subsystem->StartSandboxFlight(Config, TEXT("kerbalx_orbit"), Craft, TEXT("LaunchPad"), Error))
 		{
@@ -244,7 +258,8 @@ bool FKspSliceKerbalXToOrbitTest::RunTest(const FString& Parameters)
 		}
 
 		TestEqual(TEXT("the pilot finished its programme"), int32(Pilot.phase), int32(KX_DONE));
-		TestTrue(FString::Printf(TEXT("periapsis %.0f m above 70 km"), Pilot.pe_alt), Pilot.pe_alt > 70000.0);
+		TestTrue(FString::Printf(TEXT("periapsis %.0f m above 70 km"), Obs.pe_alt), Obs.pe_alt > 70000.0);
+		TestEqual(TEXT("the game's music ran along, without a warning"), Audio->GetWarningCount(), 0);
 		Sim = Subsystem->GetSim();
 		if (!TestNotNull(TEXT("the sim ran every frame"), Sim))
 		{
@@ -252,7 +267,7 @@ bool FKspSliceKerbalXToOrbitTest::RunTest(const FString& Parameters)
 		}
 		const FString Hash = FString::Printf(TEXT("%016llx"), Sim->SnapshotHash());
 		AddInfo(FString::Printf(TEXT("state hash through Unreal %s after %d frames, ctest twin %s after %s; Ap %.0f m, Pe %.0f m"), *Hash, Frames,
-			*Expected[0], *Expected[1], Pilot.ap_alt, Pilot.pe_alt));
+			*Expected[0], *Expected[1], Obs.ap_alt, Obs.pe_alt));
 		TestEqual(TEXT("frame count equals the ctest twin's"), Frames, FCString::Atoi(*Expected[1]));
 		TestEqual(TEXT("final state hash equals the ctest twin's"), Hash, Expected[0].TrimStartAndEnd());
 		Subsystem->StopSim();

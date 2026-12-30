@@ -191,7 +191,7 @@ TSharedRef<SWidget> SKspHud::BuildFilter()
 	for (const FFilterButton& Entry : FilterButtons)
 	{
 		const FKspHudSprite* Lit = Assets->Sprite(FString(Entry.Sprite) + TEXT("_1"));
-		const TSharedRef<SWidget> Picture = Lit ? StaticCastSharedRef<SWidget>(SNew(SKspSprite, Lit))
+		const TSharedRef<SWidget> Picture = Lit ? StaticCastSharedRef<SWidget>(SNew(SKspSprite, Lit).WholeCell(true))
 			: StaticCastSharedRef<SWidget>(SNew(STextBlock).Text(FText::FromString(Entry.Text)).Font(Assets->Font(8)));
 		// left click toggles the type, right click shows it alone; an SButton knows the left button only
 		// the number of vessels of this type (TrackingStationObjectButton.SetCount, shown by MapViewFiltering.showObjectCounts, :87, :293)
@@ -211,7 +211,7 @@ TSharedRef<SWidget> SKspHud::BuildFilter()
 			})
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).WidthOverride(26.0f).HeightOverride(26.0f)[Picture]]
+				+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).WidthOverride(28.0f).HeightOverride(28.0f)[Picture]]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Count.ToSharedRef()]
 			];
 		Controls.Add(FName(*FString::Printf(TEXT("filter_%x"), Entry.Bit)), Widget);
