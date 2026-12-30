@@ -1,14 +1,42 @@
 #include "KspEditorCamera.h"
 
+#include "KspSettings.h"
+
 namespace
 {
 	// UnityEngine.KeyCode (KeyCode.cs) and GameSettings' defaults (GameSettings.cs:1245-1248, :1333)
 	constexpr int32 KeyLeftShift = 304, KeyRightShift = 303, KeyMouseRight = 324, KeyMouseMiddle = 325;
-	constexpr int32 KeyPageUp = 280, KeyPageDown = 281, KeyKeypadPlus = 270, KeyKeypadMinus = 269;
-	constexpr int32 KeyUp = 273, KeyDown = 274, KeyRight = 275, KeyLeft = 276;
+}
 
-	/** GameSettings.VAB_CAMERA_ORBIT_SENS and VAB_CAMERA_ZOOM_SENS (GameSettings.cs:970). */
-	constexpr double OrbitSens = 0.04, ZoomSens = 0.1;
+void FKspEditorCameraKeys::Read()
+{
+	const auto Binding = [](const TCHAR* Name, FCodes& Out)
+	{
+		FCodes Read;
+		if (FKspSettings::KeyCodes(Name, Read))
+		{
+			Out = Read;
+		}
+	};
+	Binding(TEXT("SCROLL_VIEW_UP"), ScrollUp);
+	Binding(TEXT("SCROLL_VIEW_DOWN"), ScrollDown);
+	Binding(TEXT("ZOOM_IN"), ZoomIn);
+	Binding(TEXT("ZOOM_OUT"), ZoomOut);
+	Binding(TEXT("CAMERA_ORBIT_UP"), OrbitUp);
+	Binding(TEXT("CAMERA_ORBIT_DOWN"), OrbitDown);
+	Binding(TEXT("CAMERA_ORBIT_LEFT"), OrbitLeft);
+	Binding(TEXT("CAMERA_ORBIT_RIGHT"), OrbitRight);
+	Binding(TEXT("Editor_zoomScrollModifier"), WheelModifier);
+	const auto Number = [](const TCHAR* Name, double& Out)
+	{
+		const FString Text = FKspGame::IsInitialised() ? FKspGame::GetSetting(Name) : FString();
+		if (!Text.IsEmpty())
+		{
+			Out = FCString::Atod(*Text);
+		}
+	};
+	Number(TEXT("VAB_CAMERA_ORBIT_SENS"), OrbitSens);
+	Number(TEXT("VAB_CAMERA_ZOOM_SENS"), ZoomSens);
 }
 
 void FKspEditorCamera::Reset(int32 InFacility, const FVector& SpawnPointUe, const FKspEditorCameraLimits* InLimits)
@@ -55,6 +83,7 @@ void FKspEditorCamera::Orbit(double InHeading, double InPitch, double InDistance
 void FKspEditorCamera::Update(const FKspInputFrame& Input, double Dt, bool bPointerOverUi)
 {
 	const auto Held = [&Input](int32 Code) { return Input.KeysHeld.Contains(Code); };
+	const auto Any = [&Held](const FKspEditorCameraKeys::FCodes& Codes) { return Codes.ContainsByPredicate(Held); };
 	const bool bShift = Held(KeyLeftShift) || Held(KeyRightShift);
 	if (!bPointerOverUi)
 	{
@@ -62,7 +91,7 @@ void FKspEditorCamera::Update(const FKspInputFrame& Input, double Dt, bool bPoin
 		if (Wheel != 0.0)
 		{
 			// VAB: the wheel is the height, with the modifier the zoom; the SPH the other way round
-			if (bShift != (Facility == 2))
+			if (Any(Keys.WheelModifier) != (Facility == 2))
 			{
 				Distance = FMath::Clamp(Distance - Wheel * 5.0, Limits.MinDistance, Limits.MaxDistance);
 			}
@@ -73,8 +102,8 @@ void FKspEditorCamera::Update(const FKspInputFrame& Input, double Dt, bool bPoin
 		}
 		if (Held(KeyMouseRight) && !(Facility == 2 && bShift))
 		{
-			Heading += Input.AxisMouseX * OrbitSens;
-			Pitch -= Input.AxisMouseY * OrbitSens;
+			Heading += Input.AxisMouseX * Keys.OrbitSens;
+			Pitch -= Input.AxisMouseY * Keys.OrbitSens;
 		}
 		if (Facility == 2 && (Held(KeyMouseMiddle) || (Held(KeyMouseRight) && bShift)))
 		{
@@ -86,21 +115,21 @@ void FKspEditorCamera::Update(const FKspInputFrame& Input, double Dt, bool bPoin
 		}
 		else if (Facility == 1 && Held(KeyMouseMiddle))
 		{
-			Distance = FMath::Clamp(Distance - Input.AxisMouseY * ZoomSens, Limits.MinDistance, Limits.MaxDistance);
+			Distance = FMath::Clamp(Distance - Input.AxisMouseY * Keys.ZoomSens, Limits.MinDistance, Limits.MaxDistance);
 		}
 	}
-	if (Held(KeyPageUp) || Held(KeyPageDown))
+	if (Any(Keys.ScrollUp) || Any(Keys.ScrollDown))
 	{
-		Height = FMath::Clamp(ClampedHeight + (Held(KeyPageUp) ? 0.1 : -0.1), Limits.MinHeight, Limits.MaxHeight);
+		Height = FMath::Clamp(ClampedHeight + (Any(Keys.ScrollUp) ? 0.1 : -0.1), Limits.MinHeight, Limits.MaxHeight);
 	}
-	if (Held(KeyKeypadPlus) || Held(KeyKeypadMinus))
+	if (Any(Keys.ZoomIn) || Any(Keys.ZoomOut))
 	{
-		Distance = FMath::Clamp(Distance + (Held(KeyKeypadPlus) ? -ZoomSens : ZoomSens), Limits.MinDistance, Limits.MaxDistance);
+		Distance = FMath::Clamp(Distance + (Any(Keys.ZoomIn) ? -Keys.ZoomSens : Keys.ZoomSens), Limits.MinDistance, Limits.MaxDistance);
 	}
 	if (!(Facility == 2 && bShift))
 	{
-		Pitch += (Held(KeyUp) ? Dt : 0.0) - (Held(KeyDown) ? Dt : 0.0);
-		Heading += (Held(KeyLeft) ? Dt : 0.0) - (Held(KeyRight) ? Dt : 0.0);
+		Pitch += (Any(Keys.OrbitUp) ? Dt : 0.0) - (Any(Keys.OrbitDown) ? Dt : 0.0);
+		Heading += (Any(Keys.OrbitLeft) ? Dt : 0.0) - (Any(Keys.OrbitRight) ? Dt : 0.0);
 	}
 	// VABCamera.cs:221 (SPHCamera.cs:221): not below the lowest height
 	Pitch = FMath::Clamp(Pitch, FMath::Max(Limits.MinPitch, FMath::Atan2(Limits.MinHeight - Height, Distance)), Limits.MaxPitch);

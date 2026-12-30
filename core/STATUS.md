@@ -13041,3 +13041,10 @@ is the one Unreal had. Nothing in `src/` changed.
 - Evidence: a dump of UT, bodies, vessels, parts and the generator's state per frame from both programs (119,265 lines). The generator differs from frame 9446 on
   (70 km), the asteroids from frame 9763 on; the ship, its debris and the bodies are equal to the last bit to the end.
 - For anyone who compares two runs of a seeded game: both must call `kspcore_audio_update` once per frame, or neither (`kspcore_audio.h`).
+
+## WP-UE-50: the settings screens in Unreal (branch `wpue50`)
+
+The Unreal half of WP-50b (`ue5/STATUS.md`). Core got one addition: `kspcore_settings_key_codes` (`GameHost::SettingsKeyCodes`), the two
+key codes of a `GameSettings` key binding by its field name, for the keys the shell reads itself; checked in `capi.settings_screen`, which
+passed in an own run. No state hash path changed. Left: the input device reports no joystick names or axes; the shell passes no keyboard
+locale name and no Making History.

@@ -145,9 +145,20 @@ int main(int argc, char** argv) {
     rebind(throttle, KEY_J);
     CHECK(strcmp(row(staging).value_text, "K") == 0);
     CHECK(strcmp(row(throttle).value_text, "J") == 0);
+    {
+        int32_t a = -1, b = -1;
+        CHECK(kspcore_settings_key_codes("THROTTLE_FULL", &a, &b) == 1 && a == KEY_Z); /* the dialog's copy is not the setting yet */
+        CHECK(kspcore_settings_key_codes("NO_SUCH_KEY", &a, &b) == 0);
+        CHECK(kspcore_settings_key_codes("MASTER_VOLUME", &a, &b) == 0);
+    }
     CHECK(!exists(cfg)); /* nothing is written before apply */
     CHECK(kspcore_settings_screen_accept(sim) == 1);
     CHECK(kspcore_settings_screen_closed(sim) == 1);
+    {
+        int32_t a = -1, b = -1;
+        CHECK(kspcore_settings_key_codes("THROTTLE_FULL", &a, &b) == 1 && a == KEY_J && b == 0);
+        CHECK(kspcore_settings_key_codes("LAUNCH_STAGES", &a, &b) == 1 && a == KEY_K);
+    }
     CHECK(kspcore_settings_screen_change_count(sim) > 0);
     CHECK(saved_key(cfg, "THROTTLE_FULL") == 'J' && saved_key(cfg, "LAUNCH_STAGES") == 'K');
     CHECK(kspcore_settings_screen_close(sim) == 1);

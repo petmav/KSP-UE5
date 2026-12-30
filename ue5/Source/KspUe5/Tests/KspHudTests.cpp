@@ -397,6 +397,16 @@ namespace
 				Fail(FString::Printf(TEXT("line %s: %d points, core has %d"), *Tag, Line ? Line->Points.Num() : -1, Count));
 				return;
 			}
+			// what is drawn passes through those points
+			for (int32 I = 0; !Line->Curve.IsEmpty() && I < Count; ++I)
+			{
+				const int32 At = I * FKspMapLine::SplineSteps;
+				if (!Line->Curve.IsValidIndex(At) ? At != Line->Curve.Num() : !Line->Curve[At].Equals(Line->Points[I], 1.0e-3))
+				{
+					Fail(FString::Printf(TEXT("line %s: the curve misses point %d"), *Tag, I));
+					break;
+				}
+			}
 			for (int32 I = 0; I < Count; ++I)
 			{
 				const FVector Expected = Scaled(Core[I]);

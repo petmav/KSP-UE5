@@ -581,3 +581,12 @@
 2026-12-30 17:49:41  Scatter, rendered                                 56.7 s  rc=0
 2026-12-30 17:50:25  Scenery, Terrain, Textures, rendered              43.4 s  rc=0
 2026-12-30 17:51:02  Sky, rendered                                     35.7 s  rc=0
+2026-12-30 18:44:02  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5     361.3 s  rc=0
+2026-12-30 18:49:52  headless automation tests                        230.3 s  rc=255
+2026-12-30 18:54:23  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5      14.6 s  rc=0
+2026-12-30 18:55:02  headless automation tests                         30.7 s  rc=0
+2026-12-30 19:01:23  headless automation tests                         92.1 s  rc=0
+2026-12-30 19:07:35  headless automation tests                         63.1 s  rc=255
+2026-12-30 19:09:00  headless automation tests                         51.2 s  rc=0
+2026-12-30 19:10:43  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5      22.6 s  rc=0
+2026-12-30 19:14:56  headless automation tests                         61.5 s  rc=0
