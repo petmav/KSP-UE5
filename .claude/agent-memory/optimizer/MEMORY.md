@@ -19,3 +19,4 @@
 - [Kerbals in Unreal (WP-UE-32)](project_unreal_kerbals.md) — what the prefabs do without code, the pose check, living with slow compiles
 - [Unreal builds](project_unreal_builds.md) — stale core library, compiles that only look hung (engine on a hard disk), trimmed sprites
 - [Intermittent crashes](project_intermittent_crashes.md) — get a rate with copies side by side; raw pointer where C# has a reference; landed ships with SAS are not anchored
+- [Thrown-off bodies (WP-FIX-26)](project_thrown_off_bodies.md) — forces act in the next step; km/s after a deploy is KSP's drag; prefab places of moved colliders
