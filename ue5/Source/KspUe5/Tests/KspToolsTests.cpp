@@ -953,10 +953,16 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	// the launch pad is no terrain: the kerbal walks on until the ground takes the lamp
 	for (int32 Way = 0; Way < 20 && !bCanPlace; ++Way)
 	{
-		F.Shell->GetInputDevice()->KeyDown(EKeys::W);
+		// away from the camera's view is towards the ship: back off first, then sideways round what stands there
+		const FKey Walk = Way % 5 == 4 ? EKeys::D : EKeys::S;
+		F.Shell->GetInputDevice()->KeyDown(Walk);
 		F.Step(250);
-		F.Shell->GetInputDevice()->KeyUp(EKeys::W);
-		Fsm(TEXT("Idle (Grounded)"), EKeys::Invalid, 600);
+		F.Shell->GetInputDevice()->KeyUp(Walk);
+		// a fall off the pad leaves him lying: no failure, he gets up
+		for (int32 I = 0; I < 900 && Eva().FsmState != TEXT("Idle (Grounded)"); ++I)
+		{
+			F.Step();
+		}
 		F.Step(30);
 		if (!F.Click(PlaceButton))
 		{
@@ -972,7 +978,6 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 			F.Sim().ActiveVessel() ? F.Sim().ActiveVessel()->Altitude : 0.0, *Eva().FsmState));
 		if (Way == 0)
 		{
-			TestTrue(TEXT("the ghost is there"), F.Tools().Placement().bReady);
 			F.Picture(TEXT("15_placing_first"));
 		}
 		if (!bCanPlace)
@@ -985,6 +990,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	TestTrue(TEXT("the ghost is there"), F.Tools().Placement().bReady);
 	TestEqual(TEXT("the panel says so"), F.Text(TEXT("placement_state")), FString(TEXT("The part can be placed here")));
 	F.Picture(TEXT("16_placing_valid"));
 	// the lamp lies under the panels as the player's camera sees it: a close look from beside it
@@ -1005,6 +1011,8 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	F.Step(2);
 	F.Shell->GetInputDevice()->KeyUp(EKeys::SpaceBar);
 	F.Step(200);
+	// a part just put down weighs tons until it has settled (ModuleCargoPart.cs:202): no kerbal can lift it before then
+	F.Step(800);
 	TestFalse(TEXT("the placement is over"), F.Tools().Placement().bReady);
 	TestEqual(TEXT("the lamp is its own vessel"), F.Sim().Vessels().Num(), Vessels + 1);
 	TestEqual(TEXT("and gone from the pockets"), FDriver::SlotOf(*F.Container(Kerbal.PartId, FString()), TEXT("groundLight1")), int32(INDEX_NONE));
