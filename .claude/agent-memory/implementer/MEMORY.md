@@ -60,3 +60,4 @@
 - [WP-57 tutorial lessons](wp57-tutorial-lessons.md) — reduced models for flight tests, SAS instability under thrust, time-box scripted pilots
 - [WP-UE-62 part looks lessons](wpue62-parts-look-lessons.md) — part window clicks need ticks, material identity, flight picture angles, slow glow
 - [GameAssets are hard links](gameassets-hardlinked.md) — never cp a partial extraction over them; merge manifest.json
+- [WP-UE-57 tutorial shell lessons](wpue57-tutorial-shell-lessons.md) — KSP_GAME_ROOT for tests, shader wait, capture alpha, non-resumable pause menu
