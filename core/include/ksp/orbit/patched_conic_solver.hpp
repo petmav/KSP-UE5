@@ -15,7 +15,8 @@
 //
 // The C# lists of references are vectors of shared_ptr: patches[0] is the driver's own Orbit object, patches[1..149]
 // are owned by the solver, flightPlan / ManeuverNode::patch / nextPatch share the orbits CheckNextManeuver creates.
-// Orbit::nextPatch / previousPatch stay raw pointers (WP-07): they point into the current patch list / flight plan.
+// Orbit::nextPatch / previousPatch stay raw pointers (WP-07): they point into the current patch list / flight plan, or to
+// `flightPlanNext`: the plan's last patch already points to the patch after it, which is not in the list.
 #pragma once
 
 #include <functional>
@@ -45,6 +46,7 @@ public:
     int maxTotalPatches = 150;
     std::vector<std::shared_ptr<Orbit>> patches;
     std::vector<std::shared_ptr<Orbit>> flightPlan;
+    std::shared_ptr<Orbit> flightPlanNext;  // in C# the reference `nextPatch` of the plan's last patch keeps it (WP-FIX-25)
     std::vector<std::shared_ptr<ManeuverNode>> maneuverNodes;
     bool MorePatchesAhead = false;
     int patchesAhead = 0;

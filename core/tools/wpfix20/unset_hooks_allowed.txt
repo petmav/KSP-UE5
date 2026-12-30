@@ -124,10 +124,9 @@ CommandEnvironment::{renameVessel} | gap | S: a vessel cannot be renamed in flig
 CommNetModuleEnvironment::{protoProbeAdjusters, protoTransmitterAdjusters} | gap | S: Making History: a failure of a probe core or antenna that a mission causes does not count for a vessel that is not loaded
 TransmitterEnvironment::{applyUpgrades} | gap | S: part upgrades of a transmitter on an unloaded vessel are not applied (with the communication network)
 ModuleDecouplerBase::Delayed::{fn} | carrier | a delayed call
-DockingEnvironment::{createSameVesselJoint, destroySameVesselJoint, attachJointOf, setTargetRotationLocal, limitAngularXMotion, setAngularXLimits, scaleBreakForces, rotationTransformEuler, setRotationTransformLocalRotation} | gap | M: a docked port does not turn by its rotation axis, and a second pair of ports of the same vessel makes no second joint (joints: WP-FIX-18)
+DockingEnvironment::{attachJointOf, setTargetRotationLocal, limitAngularXMotion, setAngularXLimits, scaleBreakForces, rotationTransformEuler, setRotationTransformLocalRotation} | gap | M: a docked port does not turn by its rotation axis
 DockingEnvironment::{sceneIsMissionBuilder} | core | no mission builder
 ModuleDockingNode::Delayed::{fn} | carrier | a delayed call
-GrappleEnvironment::{createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation} | gap | M: a claw grabs (WP-FIX-19), but has no free pivot and cannot grab its own ship
 ModuleGrappleNode::Delayed::{fn} | carrier | a delayed call
 KerbNetEnvironment::{hasThisDialogOpen, setFoVBounds, refreshErrorState, openDialog, screenMessages} | gap | M: KerbNet: the window with the map seen from the vessel is not hosted
 LinkedMeshEnvironment::{rig} | gap | M: the tube and the far end of struts and fuel lines are not moved to where they end (they work)

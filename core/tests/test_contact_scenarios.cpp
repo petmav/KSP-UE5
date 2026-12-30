@@ -116,6 +116,27 @@ TEST_CASE("WP-FIX-19 the torque of two ports that pull at each other lets go of 
     CHECK_FALSE(v->HasRBAnchor());
 }
 
+TEST_CASE("WP-FIX-25 Part.AddTorque, as the reaction wheels call it, lets go of an anchored vessel; still again for 1.5 s it is anchored again (Part.cs:8686)") {
+    if (!wp20b::GameAvailable()) return;
+    AnchorSettings settings;
+    World w(true);
+    PadScene pad(w);
+    auto v = w.Craft("PhysProf-S");
+    pad.Place(*v);
+    pad.s.Start(*v);
+    ResetLevelClock();
+    for (int k = 0; k < 120; ++k) Tick(pad);
+    REQUIRE(v->HasRBAnchor());
+    PartAddForce(*v->rootPart, Vector3d(0.0, 0.001, 0.0));
+    CHECK(v->HasRBAnchor());
+    PartAddTorque(*v->rootPart, Vector3d(0.0, 0.001, 0.0));
+    CHECK_FALSE(v->HasRBAnchor());
+    for (int k = 0; k < 74; ++k) Tick(pad);  // 1.48 s
+    CHECK_FALSE(v->HasRBAnchor());
+    for (int k = 0; k < 4; ++k) Tick(pad);
+    CHECK(v->HasRBAnchor());
+}
+
 TEST_CASE("WP-20e launch: ignition releases the anchor of the active vessel, liftoff ends the ground contact (PRELAUNCH -> FLYING)") {
     if (!wp20b::GameAvailable()) return;
     AnchorSettings settings;

@@ -207,6 +207,24 @@ void VesselPhysics::Init(const std::vector<PartPhysicsState>& states, uint32_t g
     joints_ = BuildAttachJoints(*vessel_, options_.jointGlobals, VesselFrameTransforms());
     const std::vector<PartJointSpec> struts = BuildStrutJoints(*vessel_, options_.jointGlobals, VesselFrameTransforms());
     joints_.insert(joints_.end(), struts.begin(), struts.end());
+    // WP-FIX-25: the joints of a ship docked to itself, measured where the parts stand now (`states`, in the root's axes): arms may have moved them
+    if (!states.empty() && states.size() == parts_.size()) {
+        std::unordered_map<const Part*, PartTransform> now;
+        const QuaternionD toRoot = QuaternionD::Inverse(states.front().rotation);
+        const std::vector<PartJointSpec> own = BuildSameVesselJoints(*vessel_, options_.jointGlobals, [&](const Part& p) -> const PartTransform& {
+            const int k = index_.Find(&p);
+            if (k < 0) return p.partTransform;
+            const auto [it, added] = now.try_emplace(&p);
+            if (added) {
+                const PartPhysicsState& s = states[static_cast<size_t>(k)];
+                it->second.position = (toRoot * (s.position - states.front().position)).ToVector3f();
+                it->second.rotation = (toRoot * s.rotation).ToQuaternionf();
+                it->second.localScale = p.partTransform.localScale;
+            }
+            return it->second;
+        });
+        joints_.insert(joints_.end(), own.begin(), own.end());
+    }
     autoStrutBegin_ = joints_.size();
     cut_.assign(joints_.size(), false);
     subAlive_.assign(joints_.size(), 0);
@@ -314,6 +332,7 @@ void VesselPhysics::BuildClusters(const std::vector<PartPhysicsState>& states) {
     auto unite = [&](int a, int b) { uf[static_cast<size_t>(find(a))] = find(b); };
     for (size_t i = 0; i < n; ++i)
         if (!parts_[i]->rb && parts_[i]->owner >= 0) unite(static_cast<int>(i), parts_[i]->owner);
+    pivots_.clear();
     for (size_t j = 0; j < joints_.size(); ++j) {
         const PartJointSpec& js = joints_[j];
         if (cut_[j] || js.kind != JointKind::Attach) continue;
@@ -323,6 +342,11 @@ void VesselPhysics::BuildClusters(const std::vector<PartPhysicsState>& states) {
         if (sv >= 0) {
             const int other = atHost ? b : a;
             if (other >= 0) unite(other, static_cast<int>(n) + sv);
+            continue;
+        }
+        if (PivotRec pivot; options_.freePivot && a >= 0 && b >= 0 && options_.freePivot(js, pivot.spec)) {  // WP-FIX-25
+            pivot.joint = j;
+            pivots_.push_back(pivot);
             continue;
         }
         bool art = options_.policy == ClusterPolicy::SplitAtDecouplers && IsDecouplerPart(*js.child);
@@ -545,7 +569,17 @@ size_t VesselPhysics::ConstraintCount() const {
     size_t n = constraints_.size();
     for (const ServoRec& s : servos_)
         if (s.joint != kInvalidConstraint) ++n;
-    return n;
+    return n + PivotCount();
+}
+
+size_t VesselPhysics::PivotCount() const {
+    return static_cast<size_t>(std::count_if(pivots_.begin(), pivots_.end(), [](const PivotRec& p) { return p.id != kInvalidConstraint; }));
+}
+
+int VesselPhysics::PivotIndex(size_t joint) const {
+    for (size_t k = 0; k < pivots_.size(); ++k)
+        if (pivots_[k].joint == joint) return static_cast<int>(k);
+    return -1;
 }
 
 bool VesselPhysics::PartHasServoBody(const Part& part) const { return ServoIndex(part) >= 0; }
@@ -601,7 +635,7 @@ void VesselPhysics::RebuildWelds() {
     std::vector<std::pair<int, int>> linked;
     for (size_t j = 0; j < joints_.size(); ++j) {
         const PartJointSpec& js = joints_[j];
-        if (cut_[j] || subAlive_[j] == 0) continue;
+        if (cut_[j] || subAlive_[j] == 0 || PivotIndex(j) >= 0) continue;
         const int a = index_.Find(js.hostBody), b = index_.Find(js.targetBody), ch = index_.Find(js.child);
         if (a < 0 || b < 0 || ch < 0) continue;
         int ca = parts_[static_cast<size_t>(a)]->cluster, cb = parts_[static_cast<size_t>(b)]->cluster;
@@ -628,6 +662,33 @@ void VesselPhysics::RebuildWelds() {
         w.b = cb;
         w.pointBodyA = QuaternionD::Inverse(A.q) * (point - A.origin);
         welds_.push_back(w);
+    }
+    // WP-FIX-25: the free pivots, where nothing else holds the same two clusters rigidly. KSP's joint keeps the anchor there too and lets go of the angles, which
+    // the other joint holds: the weld is the whole of it
+    for (PivotRec& p : pivots_) {
+        if (p.id != kInvalidConstraint) world_->RemoveConstraint(p.id);
+        p.id = kInvalidConstraint;
+        const PartJointSpec& js = joints_[p.joint];
+        if (cut_[p.joint] || subAlive_[p.joint] == 0) continue;
+        const PartRec &child = *parts_[static_cast<size_t>(index_.Find(js.child))], &target = *parts_[static_cast<size_t>(index_.Find(js.target))];
+        p.a = parts_[static_cast<size_t>(index_.Find(js.targetBody))]->cluster;
+        p.b = parts_[static_cast<size_t>(index_.Find(js.hostBody))]->cluster;
+        const std::pair<int, int> key(std::min(p.a, p.b), std::max(p.a, p.b));
+        if (p.a == p.b || std::find(linked.begin(), linked.end(), key) != linked.end()) continue;
+        const ClusterRec &A = clusters_[static_cast<size_t>(p.a)], &B = clusters_[static_cast<size_t>(p.b)];
+        if (A.body == kInvalidBody || B.body == kInvalidBody) continue;
+        linked.push_back(key);
+        const QuaternionD rest = target.rotNow * p.spec.rest;
+        PhysicsWorld::ConeJointDesc d;
+        d.point = child.posNow + child.rotNow * Vector3d(js.anchors[0]);
+        d.axisA = rest * Vector3d(p.spec.axis);
+        d.normalA = rest * Vector3d(p.spec.secAxis);
+        d.axisB = child.rotNow * Vector3d(p.spec.axis);
+        d.normalB = child.rotNow * Vector3d(p.spec.secAxis);
+        d.halfAngle = p.spec.halfAngle;
+        d.velocitySteps = options_.servoVelocitySteps;
+        p.id = world_->CreateConeConstraint(A.body, B.body, d);
+        p.anchorBodyB = QuaternionD::Inverse(B.q) * (d.point - B.origin);
     }
 }
 
@@ -657,6 +718,10 @@ void VesselPhysics::DestroyBodies() {
     for (ServoRec& s : servos_) {
         if (s.joint != kInvalidConstraint) world_->RemoveConstraint(s.joint);
         s.joint = kInvalidConstraint;
+    }
+    for (PivotRec& p : pivots_) {
+        if (p.id != kInvalidConstraint) world_->RemoveConstraint(p.id);
+        p.id = kInvalidConstraint;
     }
     for (ClusterRec& c : clusters_)
         if (c.body != kInvalidBody) {
@@ -1344,6 +1409,18 @@ void VesselPhysics::AfterStep() {
             const size_t a = static_cast<size_t>(parts_[static_cast<size_t>(s.part)]->cluster), b = static_cast<size_t>(s.cluster);
             const Vector3d f = lin * (1.0 / h), t = ang * (1.0 / h);
             const Vector3d p = clusters_[b].origin + clusters_[b].q * s.anchorBodyB;
+            supportF_[b] -= f;
+            supportT_[b] -= Cross(p - clusters_[b].com, f) + t;
+            supportF_[a] += f;
+            supportT_[a] += Cross(p - clusters_[a].com, f) + t;
+        }
+        for (const PivotRec& k : pivots_) {  // WP-FIX-25: nor is a free pivot
+            if (k.id == kInvalidConstraint) continue;
+            Vector3d lin, ang;
+            world_->GetConstraintImpulse(k.id, lin, ang);
+            const size_t a = static_cast<size_t>(k.a), b = static_cast<size_t>(k.b);
+            const Vector3d f = lin * (1.0 / h), t = ang * (1.0 / h);
+            const Vector3d p = clusters_[b].origin + clusters_[b].q * k.anchorBodyB;
             supportF_[b] -= f;
             supportT_[b] -= Cross(p - clusters_[b].com, f) + t;
             supportF_[a] += f;
