@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "KspEditorCamera.h"
 #include "UObject/GCObject.h"
 
 class AActor;
@@ -64,8 +63,6 @@ public:
 	const FStats& GetStats() const { return Stats; }
 	FString DescribeStats() const;
 
-	/** The camera's numbers: the prefab's VABCamera / SPHCamera and the level's EditorBounds. False without the extraction. */
-	static bool ReadLimits(const FString& AssetRoot, int32 Facility, int32 Level, FKspEditorCameraLimits& Out);
 	/** The extraction is there. */
 	static bool Available(const FString& AssetRoot);
 

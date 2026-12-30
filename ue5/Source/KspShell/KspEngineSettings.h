@@ -9,14 +9,14 @@
  *   SCREEN_RESOLUTION_WIDTH / _HEIGHT, FULLSCREEN  r.SetRes
  *   SYNC_VBL                r.VSync and rhi.SyncInterval          FRAMERATE_LIMIT  t.MaxFPS (-1: none)
  *   TEXTURE_QUALITY         r.MipMapLODBias (Unity drops the top mips)
- *   SHADOWS_QUALITY         r.Shadow.CSM.MaxCascades              ANTI_ALIASING    r.AntiAliasingMethod (off, or the project's)
+ *   SHADOWS_QUALITY         r.Shadow.CSM.MaxCascades              ANTI_ALIASING    r.AntiAliasingMethod (off, FXAA, TAA, TSR)
  *   UI_SCALE                the application scale of Slate        SIMULATE_IN_BACKGROUND  held frames without focus
  *   MASTER_VOLUME           core's audio listener (FKspSettings::ReapplyVolumes)
  *
  * Without a counterpart: QUALITY_PRESET (Unity's quality levels), LIGHT_QUALITY (a deferred renderer has no per-pixel light count),
  * PHYSICS_FRAME_DT_LIMIT, UI_SCALE_APPS, HIGHLIGHT_FX and TERRAIN (core's own).
  */
-struct FKspEngineSettings
+struct KSPSHELL_API FKspEngineSettings
 {
 	/** What was asked of the engine last; a test reads it. Window and Slate values are only recorded, not applied, under automation. */
 	FIntPoint Resolution = FIntPoint::ZeroValue;

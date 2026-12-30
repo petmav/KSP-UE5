@@ -204,6 +204,20 @@ void SKspMapView::Update(const FKspMapFrame& InFrame)
 void SKspMapView::BuildLines()
 {
 	LineList.Reset();
+	// CommNetUI: each link from dark red to green by its strength to the power 1.5 (CommNetUI.cs:28-34, :295-365)
+	for (int32 I = 0; I < Frame.CommLines.Num(); ++I)
+	{
+		const FKspCommNetLine& Net = Frame.CommLines[I];
+		FKspMapLine& Line = LineList.AddDefaulted_GetRef();
+		Line.Tag = FName(*FString::Printf(TEXT("commnet_%d"), I));
+		const float Strength = FMath::Pow(float(FMath::Clamp(Net.Strength, 0.0, 1.0)), 1.5f);
+		Line.Color = FLinearColor::FromSRGBColor(FLinearColor(FMath::Lerp(Frame.CommLowBrightness, 0.0f, Strength), Strength, 0.0f, 1.0f).ToFColor(false));
+		// scaled space: one unit is 6000 m and 100 Unreal units; in pieces, so that the part behind the camera is cut off alone
+		for (int32 Piece = 0; Piece <= 32; ++Piece)
+		{
+			Line.Points.Add(FMath::Lerp(Net.From, Net.To, Piece / 32.0) / 6000.0);
+		}
+	}
 	const int32 BodyCount = Frame.Bodies.Num();
 	const int32 Target = Frame.Data.TargetIndex;
 	// the focused vessel: the target list is the bodies, then the loaded vessels in the snapshot's order

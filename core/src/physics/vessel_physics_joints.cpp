@@ -645,7 +645,7 @@ std::optional<PartJointSpec> AttachJointOf(Part& part, const JointGlobals& globa
     const auto place = [](const Part& p) {
         PartTransform t;
         t.position = p.fields.orgPos;
-        t.rotation = p.fields.orgRot;
+        t.rotation = UnityNative::TransformRotation(p.fields.orgRot);
         t.localScale = p.partTransform.localScale;
         return t;
     };

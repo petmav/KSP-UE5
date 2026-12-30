@@ -13121,6 +13121,16 @@ locale name and no Making History.
 with their body's pose after the jettison (`host/fairing_panels.hpp`). One unit test in `tests/test_fairing_colliders.cpp`. No
 simulation code changed. The Unreal side, and the open finding on ComSat Lx's lower panels, are in `ue5/STATUS.md`.
 
+## WP-UE-61: cameras, space objects, CommNet and the flight panels in Unreal (branch `wpue61`)
+
+The shell half is in `ue5/` (see `ue5/STATUS.md`). Core changes are small: `kspcore_scene_camera_info` gained `mouse_look_locked` and `body_rotation`
+(checked in `capi.scene_cameras`), and `tools/wp38e/extract_space_object_prefabs.py` now also writes into the gitignored `ue5/GameAssets`
+(before, only into `core/testdata`). A shell has to pass the CommNet stations before it makes or loads a game: a game made without them has CommNet off.
+Core makes its host on the first call that needs one, so the shell lists the saves first.
+
+Own run with `origin/main` (8eabbc483) merged: `capi.scene_cameras`, the four `capi.commnet*` and `capi.fairing_deploy` pass, 6 of 6. The complete
+suite was not run here (CI).
+
 ## WP-FIX-26: how the panels of a deployed fairing leave (branch `wpfix26`, from `wpue48`)
 
 ComSat Lx on the pad, fairing deployed: its lower halves ended beside the part, around the payload. It was no overlap and no depenetration. Two causes, both core's:
@@ -13222,7 +13232,7 @@ Tests: `capi.tutorial_list`, `_basics`, `_suborbital`, `_orbit101`, `_ascent` (`
 window and the HUD models and acts with keys and commands), `tests/test_tutorial_frame.cpp`. The vessels' reduced models are
 `tests/data/wp57` (origins and sha256 in `mucollider_reference.json`), the stock saves in the mirror (`saves/PROVENANCE.txt`).
 Own run (Windows, after merging main): the five `capi.tutorial_*` tests passed, the frame tests 2 cases / 25 assertions.
-Basic Flight ran 8536 frames, Suborbital 23606, both to completion; the ascent stops at `circularize` after 9607 frames.
+Basic Flight ran 8536 frames, Suborbital 23606, both to completion; Go For Orbit runs to completion since WP-FIX-28 (19182 frames).
 
 Deviations:
 - The map view's navball toggle (`NavBallToggle`) is kept by the tutorial host; it locks nothing.
@@ -13236,9 +13246,46 @@ asked animation and voice clip, the navball button (451), and `locked` / `navbal
 its navball target is the normal target marker.
 
 Left:
-- "Go For Orbit" is not proven to its last page: the scripted player reaches `circularize` and fails the burn. With the upper stage of
-  `B_goForOrbit` in vacuum, the SAS and a throttle of about 0.2 or more the nose swings with growing rate (seen with the reduced and with
-  the real models). It looks like a defect of SAS or gimbal in core, older than this package; not investigated. `capi.tutorial_ascent`
-  checks the pages up to `circularize`.
 - Lessons not ported: `TutorialEditor`, `TutorialScience`, `TutorialMunFlight1`, `TutorialMunDescent`, `TutorialFromMun`,
   `TutorialDocking`, `TutorialAsteroid1` / `2` (their saves load without a lesson, `supported` 0), `TutorialEditorMid` / `Advanced`, Making History.
+
+## WP-FIX-28: a light upper stage swings under SAS and thrust (branch `wpfix28`)
+
+Cause: the upper engine of the stock training "Go For Orbit" (`liquidEngine3.v2`) is saved with `rotation = 0,-0.91249942,0,0.7071069`: |q|^2 = 1.3327,
+no unit quaternion. In the game `transform.rotation = q` (ProtoPartSnapshot.cs, `Load`) makes one of it; that is Unity's setter, not in the C#, so core had
+kept the saved length in `partTransform.rotation` and in the physics. For such a q, `q * v` is `v + |q|^2 (R v - v)`: the thrust left the nozzle off by
+several degrees, depending on how the ship lay in the world, with a false side force of up to 0.33 of the thrust. The gimbal can give 0.07 (4 degrees), the
+wheel 5 kN m: the ship was lost from a throttle of about 0.2 on. SAS, PID, gimbal, wheel, potential torque and MOI were compared with the C# line by line;
+they are the same and unchanged.
+
+Fix: `UnityNative::TransformRotation` (what the setter keeps: NormalizeSafe) wherever a part's or vessel's pose is made from `orgRot` or a saved rotation
+(load, `Vessel::SetRotation`, launch, the vessel-frame poses of the physics, of the joints and of the load solve, wheels, the inside view).
+`Part.orgRot` and the snapshot keep the number as read, as in the C#, so a save writes it back unchanged.
+Approximate: a length within float rounding (| |q|^2 - 1 | < 1e-5) is left alone, Unity divides always (last digits).
+
+Measured, the stage alone in a 150 km orbit, reduced models (`capi_sas_hold`; angle off the SAS's direction in the last 5 of 20 s):
+
+| SAS mode | throttle | before | after |
+|---|---|---|---|
+| stability | 0.2 | 13.35 deg | 0.14 deg |
+| prograde | 0.1 | 2.70 deg | 0.07 deg |
+| prograde | 0.2 | 132 deg, 0.93 rad/s | 0.06 deg |
+| prograde | 0.5 | 165 deg, 1.24 rad/s | 0.01 deg |
+| prograde | 1.0 | 144 deg, 2.30 rad/s | 0.01 deg |
+| normal | 1.0 | 108 deg, 1.96 rad/s | 0.08 deg |
+| radial | 1.0 | 85 deg, 0.95 rad/s | 0.01 deg |
+
+"Go For Orbit" is played to its last page (`capi.tutorial_ascent`): an orbit of 80.0 x 75.5 km after a burn at full throttle; before, the same pilot got no
+further than `circularize` and fell back into the atmosphere.
+
+Tests: `capi.sas_hold` (the stock stage in eight cases; thrust along the turned nozzle and as strong as the engine says, nose kept, every part's rotation a
+unit quaternion), a unit case in `tests/test_math.cpp`. `tools/wpfix28/stage_save.py` cuts the stage out of the mirrored stock save.
+With the fix switched off these two and `capi.tutorial_ascent` fail. Own run (Windows, main merged): 68 tests, 66 passed, 2 skipped for missing game data (`capi.eva_real`,
+`capi.commnet_real`), 0 failed; among them the unit tests in the random orders 11, 27 and 42 (1347 cases).
+
+Other craft do not change: Ion-Powered Space Probe, Viewmatic Survey Satellite and Kerbal X under SAS in orbit (six flights, state hashes) and the Aeris 3A
+flight of `capi.jet_flight` (its whole output) are identical with and without the fix. `capi.flight_slice` `98776b45d794cd63` and `capi.kerbalx_orbit`
+`ed25afc287f3686e` did not move.
+
+Other files: of the stock crafts and saves only this training is far off; four crafts (E42, Crater Crawler, FAR Shuttle 'Montauk', Learstar A1) are off by
+1e-5 to 8e-5. A zero quaternion (stored cargo parts) becomes the identity, as in Unity.

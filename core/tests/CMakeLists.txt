@@ -1531,3 +1531,19 @@ foreach(mode list basics suborbital ascent orbit101)
                    -P ${CMAKE_CURRENT_SOURCE_DIR}/capi/run_tutorial.cmake)
   set_tests_properties(capi.tutorial_${mode} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endforeach()
+
+# WP-FIX-28: the light upper stage of the stock training "Go For Orbit" under SAS and thrust in vacuum, the attitude loop noted link by link
+add_executable(capi_sas_hold capi/capi_sas_hold.c capi/sas_probe.cpp)
+target_include_directories(capi_sas_hold PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_sas_hold PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_sas_hold PRIVATE m)
+endif()
+set(_sas_work ${CMAKE_CURRENT_BINARY_DIR}/capi_sas_hold_work)
+file(MAKE_DIRECTORY ${_sas_work})
+add_test(NAME capi.sas_hold_cases COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix28/stage_save.py
+                                          ${PROJECT_SOURCE_DIR}/testdata/GameData-mirror/saves/training/B_goForOrbit.sfs ${_sas_work})
+set_tests_properties(capi.sas_hold_cases PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP sas_hold_cases)
+add_test(NAME capi.sas_hold COMMAND capi_sas_hold ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp57 ${_sas_work}/ksp/saves
+                                    ${_sas_work}/stage_stock.sfs liquidEngine3.v2 -)
+set_tests_properties(capi.sas_hold PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED sas_hold_cases ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")

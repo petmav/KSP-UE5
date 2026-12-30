@@ -160,6 +160,25 @@ namespace KspCommand
 }
 
 /**
+ * The editor's or the space center's camera as core moves it (kspcore_scene_camera_info). Editor: Position / Rotation in the hall's
+ * frame; space center: relative to Kerbin's centre in the body's own (fixed) frame. UE axes and centimetres.
+ */
+struct FKspSceneCamera
+{
+	bool bValid = false;
+	/** KSPCORE_SCENE_CAMERA_*: 1 VAB, 2 SPH, 3 space center. */
+	int32 Kind = 0;
+	FVector Position = FVector::ZeroVector;
+	FQuat Rotation = FQuat::Identity;
+	/** Degrees, vertical. */
+	float VerticalFov = 60.0f;
+	/** Metres; 0 where core leaves it to the scene (the editor). */
+	float NearClip = 0.0f;
+	/** As core counts them: degrees and metres. */
+	float PitchDegrees = 0.0f, HeadingDegrees = 0.0f, Distance = 0.0f;
+};
+
+/**
  * The snapshot's camera block (kspcore_camera_state), converted. Position / Rotation: the flight camera, UE axes and centimetres,
  * relative to the centre of the dominant body. MapPosition / MapRotation: PlanetariumCamera in KSP's scaled space (metres / 6000),
  * relative to the dominant body's scaled position, one scaled unit = 100 Unreal units. The Unity* members are the values as core sent
@@ -475,6 +494,9 @@ public:
 
 	/** A new sandbox game saved as <save>/persistent.sfs. */
 	bool NewSandboxGame(const FString& SaveName);
+	/** CommNet's ground stations (game data). Core wants them before a game is made or loaded: without them it switches CommNet off. */
+	void SetCommStations(const FString& Text) { CommStations = Text; }
+	void ApplyCommStations() const;
 	/** FlightDriver.StartWithNewLaunch: queues the FLIGHT scene load (event SceneLoadRequested in the next frame). */
 	bool LaunchCraft(const FString& CraftPath, const FString& LaunchSite);
 	/** The shell has built the scene's actors: core starts the scene. Refreshes the views. */
@@ -555,6 +577,10 @@ public:
 	void ReadFx(FKspFxFrame& Out) const;
 	/** The snapshot's camera block. */
 	const FKspCameraState& Camera() const { return CameraView; }
+	/** Runs core's editor and space center cameras (kspcore_scene_camera_enable). False without a game. */
+	bool EnableSceneCameras(bool bEnabled);
+	/** The scene camera of the frame just run; bValid false when none runs. */
+	FKspSceneCamera SceneCamera() const;
 	/** CameraMouseLook.MouseLocked: the shell hides the cursor. */
 	bool IsMouseLookLocked() const;
 	/** FlightCamera.Distance and PlanetariumCamera's distance (metres / scaled units) as core holds them; 0 without a flight scene. */
@@ -580,6 +606,9 @@ private:
 	friend struct FKspPanels;
 	friend struct FKspSettings;
 	friend struct FKspTutorial;
+	friend struct FKspSpace;
+	friend struct FKspCommNet;
+	FString CommStations;
 
 	void RefreshViews();
 

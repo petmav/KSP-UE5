@@ -151,21 +151,6 @@ bool FKspCareerPanelsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspCareerCameraTest, "KspUe5.Career.Camera",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FKspCareerCameraTest::RunTest(const FString& Parameters)
-{
-	const FVector Focus(100.0, 200.0, 300.0), Up(1.0, 0.0, 0.0), North(0.0, 0.0, 1.0);
-	const KspSpaceCenterCamera::FPose Pose = KspSpaceCenterCamera::Orbit(Focus, Up, North, 30.0, 40.0, 500.0);
-	TestEqual(TEXT("distance"), FVector::Dist(Pose.Position, Focus), 50000.0, 1e-3);
-	TestEqual(TEXT("looks at the focus"), FVector::DotProduct(Pose.Rotation.GetForwardVector(), (Focus - Pose.Position).GetSafeNormal()), 1.0, 1e-6);
-	TestEqual(TEXT("the pitch"), FVector::DotProduct((Pose.Position - Focus).GetSafeNormal(), Up), FMath::Sin(FMath::DegreesToRadians(40.0)), 1e-6);
-	const KspSpaceCenterCamera::FPose Far = KspSpaceCenterCamera::Orbit(Focus, Up, North, 0.0, -20.0, 1.0e9);
-	TestEqual(TEXT("distance bound"), FVector::Dist(Far.Position, Focus), KspSpaceCenterCamera::MaxDistance * 100.0, 1e-2);
-	TestTrue(TEXT("stays above the ground"), FVector::DotProduct(Far.Position - Focus, Up) > 0.0);
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspCareerShellTest, "KspUe5.Career.Shell",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FKspCareerShellTest::RunTest(const FString& Parameters)

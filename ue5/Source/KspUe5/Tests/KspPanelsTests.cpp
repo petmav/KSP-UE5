@@ -13,6 +13,15 @@
 #include "KspSceneFlow.h"
 #include "KspSim.h"
 #include "KspSimSubsystem.h"
+#include "KspCamera.h"
+#include "KspCommNet.h"
+#include "KspTestShot.h"
+#include "Engine/Texture2D.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/SWindow.h"
+#include "KspDebug.h"
+#include "KspMapView.h"
+#include "KspView.h"
 #include "KspTestPaths.h"
 #include "KspTestSave.h"
 #include "KspTestWorld.h"
@@ -63,6 +72,12 @@ namespace KspPanelsTest
 		SKspFlightPanels& Panels() const { return *Shell->GetPanelsHost()->GetWidget(); }
 		const FKspFlightPanelsData& Data() const { return Panels().GetData(); }
 
+		/** The stock craft flown, of harness/inputs/Ships/VAB. */
+		const TCHAR* CraftName = TEXT("Kerbal X");
+		/** The parts of the game copy (-KspGameRoot) where there is one, else the mirror's meshless ones. */
+		bool bRealGame = false;
+		bool bRealParts = false;
+
 		bool Start(const TCHAR* InSave)
 		{
 			Save = InSave;
@@ -72,14 +87,23 @@ namespace KspPanelsTest
 			{
 				Config.ExtractionRoot = Extraction;
 			}
+			const FKspGameConfig Real = UKspSimSubsystem::DefaultGameConfig();
+			bRealParts = bRealGame && FPaths::DirectoryExists(FPaths::Combine(Real.GameRoot, TEXT("GameData"), TEXT("Squad")));
+			if (bRealParts)
+			{
+				Config.GameRoot = Real.GameRoot;
+				Config.ReducedModelDir.Reset();
+			}
 			if (FKspGame::IsInitialised() && !(FKspGame::GetConfig() == Config) && !FKspGame::Shutdown())
 			{
 				T.AddError(TEXT("core is initialised with another configuration and a sim is running"));
 				return false;
 			}
 			QuickSave = FPaths::Combine(Config.SavesDir, Save, TEXT("quicksave.sfs"));
+			// the settings an earlier run left (F10 saves its mode): each run starts from the game's own
+			IFileManager::Get().Delete(*FPaths::Combine(Config.SavesDir, TEXT(".."), TEXT("settings.cfg")), false, true, true);
 			IFileManager::Get().Delete(*QuickSave, false, true, true);
-			const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"), TEXT("Kerbal X.craft"));
+			const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"), FString(CraftName) + TEXT(".craft"));
 			FString Error;
 			if (!Shell->StartSandboxFlight(Config, Save, Craft, TEXT("LaunchPad"), Error))
 			{
@@ -131,14 +155,20 @@ namespace KspPanelsTest
 		}
 
 		/** The HUD and the panels over dark grey, as the viewport stacks them. */
-		void Picture(const TCHAR* Name)
+		void Picture(const TCHAR* Name, const FSlateBrush* Behind = nullptr)
 		{
 			if (!FApp::CanEverRender())
 			{
 				return;
 			}
 			const TSharedRef<SOverlay> Screen = SNew(SOverlay);
-			Screen->AddSlot()[SNew(SImage).Image(FCoreStyle::Get().GetBrush("WhiteBrush")).ColorAndOpacity(FLinearColor(0.03f, 0.04f, 0.05f, 1.0f))];
+			Screen->AddSlot()[SNew(SImage).Image(Behind ? Behind : FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.ColorAndOpacity(Behind ? FLinearColor::White : FLinearColor(0.03f, 0.04f, 0.05f, 1.0f))];
+			const TSharedPtr<SKspMapView> Map = Shell->GetMapView();
+			if (Map && Shell->GetSim()->Camera().bMapValid)
+			{
+				Screen->AddSlot()[Map.ToSharedRef()];
+			}
 			if (Shell->GetHud())
 			{
 				Screen->AddSlot()[Shell->GetHud().ToSharedRef()];
@@ -164,6 +194,63 @@ namespace KspPanelsTest
 			const FString File = FPaths::ProjectSavedDir() / TEXT("Panels") / FString(Name) + TEXT(".png");
 			T.TestTrue(FString::Printf(TEXT("picture %s"), *File), FImageUtils::SaveImageByExtension(*File, FImageView(Pixels.GetData(), ViewSize.X, ViewSize.Y)));
 		}
+
+		/** The first part (the pod) at 1800 K, through a quicksave. */
+		bool HeatPod()
+		{
+			Tap(EKeys::F5);
+			Step(5);
+			FString Text;
+			if (!T.TestTrue(TEXT("the quicksave"), FFileHelper::LoadFileToString(Text, *QuickSave)))
+			{
+				return false;
+			}
+			for (const TCHAR* Key : { TEXT("\ttemp = "), TEXT("\ttempExt = ") })
+			{
+				const int32 At = Text.Find(Key, ESearchCase::CaseSensitive, ESearchDir::FromStart, Text.Find(TEXT("PART")));
+				if (!T.TestTrue(TEXT("the pod's temperature in the save"), At != INDEX_NONE))
+				{
+					return false;
+				}
+				const int32 From = At + FCString::Strlen(Key);
+				int32 End = Text.Find(TEXT("\n"), ESearchCase::CaseSensitive, ESearchDir::FromStart, From);
+				End -= Text[End - 1] == TEXT('\r') ? 1 : 0;
+				Text = Text.Left(From) + TEXT("1800") + Text.Mid(End);
+			}
+			if (!T.TestTrue(TEXT("resume"), FFileHelper::SaveStringToFile(Text, *QuickSave) && FKspSceneFlow::ResumeQuickSave(*Shell->MutableSim(), Save)))
+			{
+				return false;
+			}
+			Step(20);
+			return true;
+		}
+
+		/** The 3D view from the player's camera with the screen's widgets over it. */
+		void ScenePicture(const TCHAR* Name)
+		{
+			if (!FApp::CanEverRender() || !Shell->GetCamera())
+			{
+				return;
+			}
+			if (!Shot)
+			{
+				Shot = MakeUnique<FKspShot>(World.World);
+			}
+			const AKspCamera* Player = Shell->GetCamera();
+			Shot->Take(World.World, Player->GetActorLocation(), Player->GetActorRotation(),
+				Sim().Camera().bMapValid ? double(AKspCamera::MapVerticalFov) : double(Sim().Camera().VerticalFov));
+			const TArray<FColor> Seen = Shot->TakeFinal();
+			UTexture2D* Behind = UTexture2D::CreateTransient(FKspShot::Width, FKspShot::Height, PF_B8G8R8A8);
+			FMemory::Memcpy(Behind->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE), Seen.GetData(), Seen.Num() * sizeof(FColor));
+			Behind->GetPlatformData()->Mips[0].BulkData.Unlock();
+			Behind->UpdateResource();
+			const TStrongObjectPtr<UTexture2D> Keep(Behind);
+			FSlateBrush Brush;
+			Brush.SetResourceObject(Behind);
+			Brush.ImageSize = FVector2D(ViewSize);
+			Picture(Name, &Brush);
+		}
+		TUniquePtr<FKspShot> Shot;
 
 		/** A part that a click at this pixel hits, searched from the middle of the screen outwards. */
 		bool FindPart(FVector2D& OutPixel, uint32& OutPart) const
@@ -203,8 +290,11 @@ bool FKspPanelsTimeCrewTest::RunTest(const FString&)
 	TestEqual(TEXT("the clock shows core's text"), F.Text(TEXT("clock_text")).IsEmpty(), false);
 	TestEqual(TEXT("mission time at first"), F.Data().Time.ClockMode, 0);
 	const FString Mission = F.Data().Time.ClockText;
+	const FString MissionLabel = F.Text(TEXT("clock_mode_label"));
+	TestTrue(TEXT("the button names the clock"), !MissionLabel.IsEmpty());
 	F.Press(TEXT("clock_mode"));
 	TestEqual(TEXT("universal time after the button"), F.Data().Time.ClockMode, 1);
+	TestTrue(TEXT("and the label follows"), F.Text(TEXT("clock_mode_label")) != MissionLabel);
 	TestTrue(TEXT("another text"), F.Data().Time.ClockText != Mission);
 	F.Press(TEXT("clock_mode"));
 	TestEqual(TEXT("and back"), F.Data().Time.ClockMode, 0);
@@ -421,6 +511,217 @@ bool FKspPanelsMapTest::RunTest(const FString&)
 	F.Tap(EKeys::M);
 	F.Step(10);
 	TestTrue(TEXT("gone in flight"), !F.Data().bMap && !F.Data().Portraits.Portraits.IsEmpty());
+	return true;
+}
+
+/** CommNet in flight: a probe's signal display, the map's network lines and their modes, and the lock without contact. */
+KSP_PANELS_TEST(FKspPanelsCommNetTest, "KspUe5.Panels.CommNet")
+bool FKspPanelsCommNetTest::RunTest(const FString&)
+{
+	const FString Stations = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets"), TEXT("commnet"), TEXT("commnet_stations.cfg")));
+	if (!FPaths::FileExists(Stations))
+	{
+		AddWarning(TEXT("no commnet/commnet_stations.cfg (core/tools/wp39c/extract_commnet_homes.py): no network, nothing checked"));
+		return true;
+	}
+	FFlight F(*this);
+	F.CraftName = TEXT("Ion-Powered Space Probe");
+	if (!F.Start(TEXT("panels_commnet")))
+	{
+		return false;
+	}
+	const auto Throttle = [&F]()
+	{
+		FKspHudData Hud;
+		F.Shell->MutableSim()->ReadHud(Hud);
+		return Hud.Flight.Throttle;
+	};
+	const auto Has = [&F](const TCHAR* Name) { return F.Panels().Control(Name).IsValid(); };
+	const auto Sprite = [&F](const TCHAR* Name)
+	{
+		const TSharedPtr<SWidget> W = F.Panels().Control(Name);
+		return W ? W->GetTag().ToString() : FString();
+	};
+	const auto NetLines = [&F]()
+	{
+		const TSharedPtr<SKspMapView> Map = F.Shell->GetMapView();
+		int32 N = 0;
+		for (const FKspMapLine& Line : Map->Lines())
+		{
+			N += Line.Tag.ToString().StartsWith(TEXT("commnet_")) ? 1 : 0;
+		}
+		return N;
+	};
+
+	// on the pad beside the space center
+	TestTrue(TEXT("core runs the network"), F.Data().CommNet.bRunning);
+	TestTrue(TEXT("connected"), F.Data().CommNet.bConnected);
+	TestEqual(TEXT("a probe with full control"), Sprite(TEXT("signal_control")), FString(TEXT("Comm_Probe_Green")));
+	TestTrue(TEXT("signal bars"), Has(TEXT("signal_bars")) && Sprite(TEXT("signal_bars")) != TEXT("Comm_Bars_None"));
+	TestEqual(TEXT("the last hop is Kerbin"), Sprite(TEXT("signal_last_hop")), FString(TEXT("Comm_Kerbin")));
+	F.Picture(TEXT("commnet_connected"));
+	F.Tap(EKeys::Z);
+	F.Step(10);
+	TestTrue(TEXT("Z opens the throttle with contact"), Throttle() > 0.9f);
+	F.Tap(EKeys::X);
+	F.Step(10);
+	TestTrue(TEXT("X closes it"), Throttle() < 0.01f);
+
+	// the map's lines, and the mode button
+	F.Tap(EKeys::M);
+	F.Step(30);
+	TestEqual(TEXT("the flight map starts with the path"), F.Data().CommMode, KspCommMode::Path);
+	TestTrue(TEXT("a line on the map"), NetLines() > 0);
+	F.Press(TEXT("signal_mode"));
+	TestEqual(TEXT("then the vessel's links"), F.Data().CommMode, KspCommMode::VesselLinks);
+	TestTrue(TEXT("lines"), NetLines() > 0);
+	F.Press(TEXT("signal_mode"));
+	TestEqual(TEXT("then the network"), F.Data().CommMode, KspCommMode::Network);
+	TestTrue(TEXT("its lines"), NetLines() > 0);
+	// from a high orbit, where a link is long enough to see
+	const FKspConsoleReply Moved = FKspDebug::Execute(*F.Shell->MutableSim(), TEXT("/setorbit Kerbin 1500000 0 0 0 0 0 force"));
+	TestTrue(*FString::Printf(TEXT("set orbit: %s"), *Moved.Text), Moved.Status == KspConsoleStatus::Ok);
+	F.Step(60);
+	for (int32 I = 0; I < 6; ++I)
+	{
+		F.Shell->GetInputDevice()->MouseWheel(-1.0f);
+		F.Step(5);
+	}
+	F.Step(60);
+	F.Picture(TEXT("commnet_map_network"));
+	F.Press(TEXT("signal_mode"));
+	TestEqual(TEXT("then none"), F.Data().CommMode, KspCommMode::None);
+	TestEqual(TEXT("no line"), NetLines(), 0);
+	F.Press(TEXT("signal_mode"));
+	F.Press(TEXT("signal_mode"));
+	F.Tap(EKeys::M);
+	F.Step(30);
+
+	// no antenna reaches anything: the probe takes no command
+	TestTrue(TEXT("the difficulty values are taken"), FKspCommNet::SetModifiers(*F.Shell->MutableSim(), 1.0e-9f, 1.0e-9f, true));
+	F.Step(100);
+	TestFalse(TEXT("not connected"), F.Data().CommNet.bConnected);
+	TestEqual(TEXT("the probe's red control icon"), Sprite(TEXT("signal_control")), FString(TEXT("Comm_Probe_Red")));
+	const TSharedPtr<SWidget> Control = F.Panels().Control("signal_control");
+	TestTrue(TEXT("whose tooltip says why"), Control && Control->GetToolTip() && !Control->GetToolTip()->IsEmpty());
+	F.Tap(EKeys::Z);
+	F.Step(10);
+	TestTrue(TEXT("Z does nothing without contact"), Throttle() < 0.01f);
+	F.Picture(TEXT("commnet_no_contact"));
+	return true;
+}
+
+/** The panels over the 3D view: bar, rim and F11 colours of a hot part, the map's panels, and a pointer over a portrait. */
+KSP_PANELS_TEST(FKspPanelsRealSceneTest, "KspUe5.Panels.RealScene")
+bool FKspPanelsRealSceneTest::RunTest(const FString&)
+{
+	if (!NeedsRenderer(*this))
+	{
+		return true;
+	}
+	FFlight F(*this);
+	F.bRealGame = true;
+	if (!F.Start(TEXT("panels_scene")))
+	{
+		return false;
+	}
+	AddInfo(F.bRealParts ? TEXT("the game's part models") : TEXT("no game copy: meshless stand-ins"));
+	F.ScenePicture(TEXT("10_scene_pad"));
+
+	{
+		// a pointer over a portrait, routed by Slate as the operating system's would be
+		const FKspPortraitView& Crew = F.Data().Portraits;
+		if (!TestTrue(TEXT("portraits"), !Crew.Portraits.IsEmpty() && FSlateApplication::IsInitialized()))
+		{
+			return false;
+		}
+		const FString Id = FString::Printf(TEXT("%u_%d"), Crew.Portraits[0].PartId, F.Data().CrewIndex[0]);
+		FSlateApplication& Slate = FSlateApplication::Get();
+		const TSharedRef<SWindow> Window = SNew(SWindow).ClientSize(FVector2D(ViewSize)).ScreenPosition(FVector2D::ZeroVector)
+			.AutoCenter(EAutoCenter::None).CreateTitleBar(false).UseOSWindowBorder(false).SizingRule(ESizingRule::FixedSize)
+			[F.Shell->GetPanelsHost()->GetWidget().ToSharedRef()];
+		Slate.AddWindow(Window, true);
+		ON_SCOPE_EXIT { Slate.DestroyWindowImmediately(Window); };
+		const auto Draw = [&Slate]()
+		{
+			for (int32 I = 0; I < 3; ++I)
+			{
+				Slate.Tick();
+				FlushRenderingCommands();
+			}
+		};
+		Draw();
+		const auto Centre = [&F](const FString& Name)
+		{
+			const TSharedPtr<SWidget> W = F.Panels().Control(FName(*Name));
+			return W ? FVector2D(W->GetCachedGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f))) : FVector2D(-1.0, -1.0);
+		};
+		FVector2D At = FVector2D::ZeroVector;
+		const auto Move = [&Slate, &At, &Draw](const FVector2D& To)
+		{
+			const FPointerEvent Event(0, To, At, TSet<FKey>(), FKey(), 0.0f, FModifierKeysState());
+			At = To;
+			Slate.ProcessMouseMoveEvent(Event);
+			Draw();
+		};
+		const TSharedPtr<SWidget> Iva = F.Panels().Control(FName(*(TEXT("iva_") + Id)));
+		const TSharedPtr<SWidget> Eva = F.Panels().Control(FName(*(TEXT("eva_") + Id)));
+		const TSharedPtr<SWidget> Name = F.Panels().Control(FName(*(TEXT("portrait_") + Id)));
+		if (!TestTrue(TEXT("the portrait and its buttons"), Iva && Eva && Name))
+		{
+			return false;
+		}
+		Move(FVector2D(5.0, 450.0));
+		TestTrue(TEXT("no buttons with the pointer elsewhere"), Iva->GetVisibility() == EVisibility::Hidden && Eva->GetVisibility() == EVisibility::Hidden);
+		Move(Centre(TEXT("portrait_") + Id));
+		TestTrue(TEXT("IVA and EVA appear under the pointer"), Iva->GetVisibility() == EVisibility::Visible && Eva->GetVisibility() == EVisibility::Visible);
+		TestTrue(TEXT("both have tooltips"), Iva->GetToolTip() && !Iva->GetToolTip()->IsEmpty() && Eva->GetToolTip() && !Eva->GetToolTip()->IsEmpty());
+		F.ScenePicture(TEXT("14_scene_portrait_hover"));
+		Draw();   // the picture's renderer painted the widgets: the window takes them back
+		const FVector Outside = F.Sim().Camera().Position;
+		Move(Centre(TEXT("iva_") + Id));
+		TestTrue(TEXT("the pointer is on the IVA button"), Iva->IsHovered());
+		const TSet<FKey> Left = { EKeys::LeftMouseButton };
+		Slate.ProcessMouseButtonDownEvent(nullptr, FPointerEvent(0, At, At, Left, EKeys::LeftMouseButton, 0.0f, FModifierKeysState()));
+		Slate.ProcessMouseButtonUpEvent(FPointerEvent(0, At, At, TSet<FKey>(), EKeys::LeftMouseButton, 0.0f, FModifierKeysState()));
+		F.Step(20);
+		TestTrue(TEXT("a real click: the camera went inside"), !F.Sim().Camera().Position.Equals(Outside, 50.0));
+	}
+	F.Step(10);
+
+	F.Tap(EKeys::M);
+	F.Step(30);
+	F.Press(FString::Printf(TEXT("kb_%d"), KspKbApp::VesselInfo));
+	F.ScenePicture(TEXT("13_scene_map"));
+	F.Tap(EKeys::M);
+	F.Step(30);
+
+	// last: the pod does not survive this temperature for long. Farther out first, so that it is clear of the instruments
+	for (int32 I = 0; I < 4; ++I)
+	{
+		F.Shell->GetInputDevice()->MouseWheel(-1.0f);
+		F.Step(5);
+	}
+	F.Step(30);
+	if (!F.HeatPod() || !TestTrue(TEXT("a bar over the hot part"), !F.Data().Gauges.IsEmpty()))
+	{
+		return false;
+	}
+	FKspTemperatureView Core;
+	FKspPanels::Temperature(F.Sim(), Core);
+	const FKspGaugePlace Bar = F.Data().Gauges[0];
+	TestTrue(TEXT("the bar's point is on its part"),
+		FKspPartWindowHost::PickPart(F.Sim(), Bar.At * FVector2D(ViewSize), FVector2D(ViewSize)) == Bar.PartId);
+	TestTrue(TEXT("core wants the rim"), Core.Gauges.ContainsByPredicate([](const FKspGauge& G) { return G.bHighlight; }));
+	F.ScenePicture(TEXT("11_scene_hot"));
+	F.Tap(EKeys::F11);
+	F.Step(10);
+	FKspPanels::Temperature(F.Sim(), Core);
+	TestTrue(TEXT("F11: the thermal overlay"), Core.bOverlay);
+	F.ScenePicture(TEXT("12_scene_f11"));
+	F.Tap(EKeys::F11);
+	F.Step(10);
+
 	return true;
 }
 

@@ -179,6 +179,13 @@ Quaternionf Normalize(const Quaternionf& q) {
     return Quaternionf(q.x / mag, q.y / mag, q.z / mag, q.w / mag);
 }
 
+// Runtime/Transform: SetLocalRotation(NormalizeSafe(q)), Runtime/Math/Quaternion.h
+Quaternionf TransformRotation(const Quaternionf& q) {
+    const float d = Quaternionf::Dot(q, q);
+    if (d > 0.99999f && d < 1.00001f) return q;
+    return SqrtF(d) < 0.00001f ? Quaternionf::identity() : Normalize(q);
+}
+
 }  // namespace ksp::UnityNative
 
 // ---- WP-40 -------------------------------------------------------------------------------------------------------------------------

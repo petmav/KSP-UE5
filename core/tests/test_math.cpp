@@ -44,6 +44,7 @@ TEST_CASE("QuaternionD and UtilMath") {
 #include <limits>
 
 #include "ksp/dotnet/math.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 
 static bool SameBits(double a, double b) { return std::memcmp(&a, &b, sizeof a) == 0; }
 
@@ -86,4 +87,23 @@ TEST_CASE("System.Math runtime semantics (x87 Sin/Cos on both; Tan, Ceiling, Ata
     CHECK_THROWS(ConvertToInt32(2147483647.5));
     CHECK(Math::Round(2.5, MidpointRounding::AwayFromZero) == 3.0);
     CHECK(Math::Round(-2.5, MidpointRounding::AwayFromZero) == -3.0);
+}
+
+// WP-FIX-28: the engine of the stock training "Go For Orbit" is saved with `rotation = 0,-0.91249942,0,0.7071069`. As a Transform's rotation it is a unit
+// quaternion; taken as it is, q * v is v + |q|^2 (R v - v), so the thrust of a turned ship left the nozzle up to 14 degrees off and up to 1.67 times as strong.
+TEST_CASE("WP-FIX-28: a Transform keeps a unit rotation of a saved quaternion of any length") {
+    const Quaternionf saved(0.0f, -0.91249942f, 0.0f, 0.7071069f);
+    const Quaternionf kept = UnityNative::TransformRotation(saved);
+    CHECK(std::fabs(Quaternionf::Dot(kept, kept) - 1.0f) < 3e-7f);
+    CHECK(std::fabs(kept.y / kept.w - saved.y / saved.w) < 1e-6f);
+    // the ship lies on its side: its long axis (what the engine pushes along) stays the ship's, and as long as it was
+    const Quaternionf ship = UnityNative::AngleAxis(90.0f, Vector3f::right());
+    const Vector3f nose = ship * Vector3f::up();
+    const Vector3f good = UnityNative::TransformRotation(ship * saved) * Vector3f::up(), bad = (ship * saved) * Vector3f::up();
+    CHECK((good - nose).magnitude() < 1e-6f);
+    CHECK((bad - nose).magnitude() > 0.3f);
+    // rounding noise is left alone (bit for bit), a zero quaternion is the identity
+    const Quaternionf unit(0.5f, -0.5f, 0.5000001f, 0.5f);
+    CHECK(UnityNative::TransformRotation(unit).Equals(unit));
+    CHECK(UnityNative::TransformRotation(Quaternionf(0.0f, 0.0f, 0.0f, 0.0f)).Equals(Quaternionf::identity()));
 }

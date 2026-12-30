@@ -15,6 +15,7 @@
 #include "ksp/save/save_environment.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "ksp/vessel/vessel_autopilot.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 
 namespace ksp {
@@ -173,7 +174,7 @@ void Vessel::Load() {
     const Vector3f vp = vesselTransform.position;
     for (Part* p : parts) {
         p->partTransform.position = vp + vr * p->fields.orgPos;
-        p->partTransform.rotation = vr * p->fields.orgRot;
+        p->partTransform.rotation = UnityNative::TransformRotation(vr * p->fields.orgRot);
     }
     SyncVesselTransform();
     gameObjectName = gameObjectName + " (" + GetDisplayName() + ")";
@@ -563,7 +564,7 @@ std::unique_ptr<Vessel> ProtoVessel::Load(FlightState* st, Vessel* vessel) {
         CelestialBody* body = vesselRef->orbit().referenceBody;
         vesselRef->vesselTransform.position = body->GetWorldSurfacePosition(latitude, longitude, altitude).ToVector3f();
         vesselRef->srfRelRotation = rotation;
-        vesselRef->vesselTransform.rotation = ToFloat(body->rotation) * rotation;
+        vesselRef->vesselTransform.rotation = UnityNative::TransformRotation(ToFloat(body->rotation) * rotation);
     }
     vesselRef->currentStage = stage;
     vesselRef->set_isPersistent(persistent);

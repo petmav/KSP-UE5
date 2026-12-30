@@ -475,7 +475,8 @@ HUD_ROOTS = [("sharedassets7.assets", 982, "Flight"),          # the flight HUD 
              ("sharedassets7.assets", 1186, "StageMarker"),
              ("sharedassets7.assets", 679, "ManeuverGizmo"),
              ("sharedassets7.assets", 701, "MapNode"),
-             ("sharedassets7.assets", 1013, "VesselLabels")]
+             ("sharedassets7.assets", 1013, "VesselLabels"),
+             ("sharedassets7.assets", 781, "Telemetry")]       # TimeFrame's signal display (TelemetryUpdate, WP-UE-61)
 UI_FILES = ("sharedassets0.assets", "sharedassets5.assets", "sharedassets6.assets", "sharedassets7.assets")
 # textures the flight HUD uses that no sprite / material in the flight scene file references: the staging stack's part icon atlas
 # (StageIcon prefab, KSP.UI.Screens.StageIcon, sharedassets6.assets MonoBehaviour 2515)
