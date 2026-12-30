@@ -133,10 +133,10 @@ namespace
 			return float(Value);
 		}
 
-		FLinearColor Colour(const TCHAR* Name, const TCHAR* StateName = TEXT("normal"))
+		FLinearColor Colour(const TCHAR* Name, const TCHAR* StateName = TEXT("normal"), const TCHAR* Skin = TEXT("default"))
 		{
 			const TArray<TSharedPtr<FJsonValue>>* C = nullptr;
-			if (!State(TEXT("default"), Name, StateName)->TryGetArrayField(TEXT("textColor"), C) || C->Num() != 4)
+			if (!State(Skin, Name, StateName)->TryGetArrayField(TEXT("textColor"), C) || C->Num() != 4)
 			{
 				bOk = false;
 				return FLinearColor::White;
@@ -199,7 +199,7 @@ namespace
 		S.Skins = *Skins;
 		L.Title = S.Colour(TEXT("window"));
 		L.Text = S.Colour(TEXT("label"));
-		L.Muted = S.Colour(TEXT("muted"));
+		L.Muted = S.Colour(TEXT("muted"), TEXT("normal"), TEXT("menu"));
 		L.Window = S.Brush(TEXT("window"), TEXT("normal"));
 		L.MenuWindow = S.Brush(TEXT("window"), TEXT("normal"), FVector2f::ZeroVector, TEXT("menu"));
 		L.Box = S.Brush(TEXT("box"), TEXT("normal"));

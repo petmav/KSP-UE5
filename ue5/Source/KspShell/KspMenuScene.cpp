@@ -167,7 +167,8 @@ void UKspMenuScene::BuildLabels(const FJsonObject& Root, TFunctionRef<FString(co
 		Missing.Add(TEXT("the font's atlas"));
 		return;
 	}
-	Atlas.ChangeFormat(ERawImageFormat::G8, EGammaSpace::Linear);
+	// the distances as stored: no conversion of the values
+	Atlas.ChangeFormat(ERawImageFormat::G8, Atlas.GammaSpace);
 	F.Width = Atlas.SizeX;
 	F.Height = Atlas.SizeY;
 	F.Atlas.Append(Atlas.RawData.GetData(), int32(Atlas.RawData.Num()));

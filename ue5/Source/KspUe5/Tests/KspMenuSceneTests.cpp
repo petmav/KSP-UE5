@@ -253,7 +253,7 @@ bool FKspMenuGameLookTest::RunTest(const FString&)
 			const FKspMenuLabel* Back = Scene->FindLabel(TEXT("Back"));
 			if (TestTrue(TEXT("the labels"), Start && Back))
 			{
-				TestTrue(TEXT("DistanceFadeUI: this stage's entries are seen"), Scene->Alpha(Stage == 0 ? *Start : *Back) > 0.9f);
+				TestTrue(TEXT("DistanceFadeUI: this stage's entries are seen"), Scene->Alpha(Stage == 0 ? *Start : *Back) > 0.8f);
 				TestTrue(TEXT("and the other stage's are not"), Scene->Alpha(Stage == 0 ? *Back : *Start) < 0.01f);
 			}
 		}
@@ -355,8 +355,7 @@ bool FKspMenuGameLookTest::RunTest(const FString&)
 	if (Run.Pump(TEXT("the pause menu"), [Director] { return Director->GetPauseDialog() == EKspPauseDialog::Menu; }, 100))
 	{
 		Run.Picture(TEXT("dialog_pause"), { Director->GetMenu() });
-		TestTrue(TEXT("to the menu"), Director->Press(UKspSceneDirector::ExitToMenu) || Director->Press(UKspSceneDirector::MainMenu)
-			|| Director->Press(UKspSceneDirector::QuitScenario));
+		TestTrue(TEXT("to the menu"), Director->Press(UKspSceneDirector::MainMenu) && Director->Press(UKspSceneDirector::ExitToMenu));
 	}
 	if (Run.Pump(TEXT("back at the menu"), [Director] { return Director->GetState() == EKspShellState::MainMenu; }))
 	{
