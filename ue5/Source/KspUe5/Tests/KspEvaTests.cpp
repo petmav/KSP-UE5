@@ -95,6 +95,13 @@ namespace KspEvaTest
 		}
 	}
 
+	/** The texts of the HUD and of its message layer. */
+	void HudTexts(SKspHud& Hud, TMap<FName, FString>& Out)
+	{
+		Texts(Hud, Out);
+		Texts(Hud.GetMessageLayer().Get(), Out);
+	}
+
 	FString Text(const TSharedPtr<SWidget>& Widget, FName Tag)
 	{
 		TMap<FName, FString> All;
@@ -497,6 +504,7 @@ namespace KspEvaTest
 		const TSharedRef<SOverlay> Screen = SNew(SOverlay);
 		Screen->AddSlot()[SNew(SImage).Image(FCoreStyle::Get().GetBrush("WhiteBrush")).ColorAndOpacity(FLinearColor(0.02f, 0.02f, 0.02f, 1.0f))];
 		Screen->AddSlot()[F.Shell->GetHud().ToSharedRef()];
+		Screen->AddSlot()[F.Shell->GetHud()->GetMessageLayer()];
 		Screen->AddSlot()[F.Host().GetWidget().ToSharedRef()];
 		FWidgetRenderer Renderer(true);
 		TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
@@ -697,7 +705,7 @@ bool FKspEvaWalkTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the prompts are core's"), F.State().Prompts.Contains(TEXT("[B]")));
 	{
 		TMap<FName, FString> Shown;
-		Texts(*F.Shell->GetHud(), Shown);
+		HudTexts(*F.Shell->GetHud(), Shown);
 		FString First;
 		F.State().Prompts.Split(TEXT("\n"), &First, nullptr);
 		First = First.IsEmpty() ? F.State().Prompts : First;
@@ -931,7 +939,7 @@ bool FKspEvaHatchTest::RunTest(const FString& Parameters)
 	F.Step(4);
 	TestEqual(TEXT("nobody left"), F.Host().GetLastKerbal(), Last);
 	TMap<FName, FString> Shown;
-	Texts(*F.Shell->GetHud(), Shown);
+	HudTexts(*F.Shell->GetHud(), Shown);
 	int32 Lines = 0;
 	for (const TPair<FName, FString>& Line : Shown)
 	{

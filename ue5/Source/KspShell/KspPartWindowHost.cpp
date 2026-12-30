@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "KspHudAssets.h"
 #include "KspPartWindow.h"
+#include "KspScreenLayers.h"
 #include "KspSim.h"
 #include "KspView.h"
 
@@ -421,7 +422,7 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 		Window.Widget->Update(Sim.PartTitle(Window.PartId), Items, Resources);
 		if (!Window.bInViewport && World->GetFirstPlayerController() && GEngine->GameViewport && World->GetGameViewport() == GEngine->GameViewport)
 		{
-			GEngine->GameViewport->AddViewportWidgetContent(Window.Widget.ToSharedRef(), 11);   // over the HUD
+			GEngine->GameViewport->AddViewportWidgetContent(Window.Widget.ToSharedRef(), KspScreenLayer::PartWindows);
 			Window.bInViewport = true;
 		}
 	}

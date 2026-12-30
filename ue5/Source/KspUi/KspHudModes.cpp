@@ -33,10 +33,13 @@ namespace
 
 	// Half the size of the pictures. In a cell of 128 x 128 pixels the button itself is 112 x 66, its middle at (64, 56).
 	constexpr float ModeCell = 64.0f, ModePlateHeight = 36.0f, ModeRaise = 28.0f - 0.5f * ModePlateHeight;
+	constexpr float LampCell = 32.0f;   // of 82 pixels, most of them the glow of the lit lamp
 
+	/** The cells are higher than the buttons (ModePlateHeight): the padding below is negative then, or the overlay would press them flat. */
 	void PutMode(const TSharedRef<SOverlay>& Cluster, float X, float Y, float W, float H, const TSharedRef<SWidget>& Widget)
 	{
-		Cluster->AddSlot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(X, Y, 0.0f, 0.0f)[SNew(SBox).WidthOverride(W).HeightOverride(H)[Widget]];
+		Cluster->AddSlot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(X, Y, 0.0f, FMath::Min(0.0f, ModePlateHeight - Y - H))
+			[SNew(SBox).WidthOverride(W).HeightOverride(H)[Widget]];
 	}
 }
 
@@ -50,15 +53,15 @@ TSharedRef<SWidget> SKspHud::BuildModes()
 	{
 		const bool bRotation = I == 1;
 		const FKspHudSprite* Off = Assets->Sprite(bRotation ? TEXT("LED_rot_off") : TEXT("LED_lin_off"));
-		const TSharedRef<SKspSprite> Lamp = SNew(SKspSprite, Off).Tag(bRotation ? "dock_rot" : "dock_lin");
+		const TSharedRef<SKspSprite> Lamp = SNew(SKspSprite, Off).WholeCell(true).Tag(bRotation ? "dock_rot" : "dock_lin");
 		DockLamps[I] = Lamp;
 		DockTexts[I] = Text(bRotation ? "dock_rot_text" : "dock_lin_text", 9, FLinearColor::White, true);
 		DockTexts[I]->SetText(FText::FromString(bRotation ? TEXT("ROT") : TEXT("LIN")));
 		const TSharedRef<SWidget> Widget = Button(bRotation ? "dock_rotate" : "dock_translate", KspCommand::DockingRotation, bRotation ? 1 : 0,
-			SNew(SBox).WidthOverride(0.5f * ModeCell).HeightOverride(40.0f)
+			SNew(SBox).WidthOverride(LampCell).HeightOverride(LampCell + 14.0f)
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).WidthOverride(0.5f * ModeCell).HeightOverride(0.5f * ModeCell - 6.0f)[Lamp]]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SBox).WidthOverride(LampCell).HeightOverride(LampCell)[Lamp]]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[DockTexts[I].ToSharedRef()]
 			]);
 		Widget->SetToolTipText(FText::FromString(bRotation ? TEXT("W A S D turn the ship (Space switches)") : TEXT("W A S D move the ship (Space switches)")));
@@ -77,11 +80,11 @@ TSharedRef<SWidget> SKspHud::BuildModes()
 		const FKspHudSprite* Symbol = Assets->Sprite(Entry.Off);
 		if (Plate && Symbol)
 		{
-			PutMode(Cluster, 0.0f, -ModeRaise, ModeCell, ModeCell, SAssignNew(ModePlates[I], SKspSprite, Plate).Visibility(EVisibility::HitTestInvisible));
+			PutMode(Cluster, 0.0f, -ModeRaise, ModeCell, ModeCell, SAssignNew(ModePlates[I], SKspSprite, Plate).WholeCell(true).Visibility(EVisibility::HitTestInvisible));
 			// three symbols are drawn in a cell like the button's; the maneuver button's is a small picture of its own
-			const FVector2f Size = 0.5f * Symbol->Size;
+			const FVector2f Size = 0.5f * Symbol->Cell;
 			PutMode(Cluster, 0.5f * (ModeCell - Size.X), Size.Y >= ModeCell ? -ModeRaise : 0.5f * (ModePlateHeight - Size.Y), Size.X, Size.Y,
-				SAssignNew(ModeSymbols[I], SKspSprite, Symbol).Visibility(EVisibility::HitTestInvisible));
+				SAssignNew(ModeSymbols[I], SKspSprite, Symbol).WholeCell(true).Visibility(EVisibility::HitTestInvisible));
 		}
 		else
 		{

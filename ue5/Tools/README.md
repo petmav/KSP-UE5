@@ -178,3 +178,14 @@ harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\eva_pose_reference.py -
 The second one computes poses straight from the game's type trees, without the first one's code or files (except the table of the part names). `ue5.eva_pose_data` and the Unreal
 test `KspUe5.Eva.Pose` compare with it. Run on 2026-12-24 on the unmodded 1.12.5 copy: 1,144 files, 209 MB, 0 missing.
 `test_extract_eva_models.py` (ctest `tools.ue5_eva_extract`) runs the logic on synthetic type trees.
+
+## What lies over what (WP-UE-14f)
+
+`print_canvas_order.py` prints the canvases of the game's `UIMasterController` in the order in which they cover each other (sorting layer, then order). It
+reads the unmodded game and writes nothing; the result stands in `Source/KspShell/KspScreenLayers.h`.
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\print_canvas_order.py --game "<unmodded game>" --lib harness\lib
+```
+
+Run on 2026-12-30 on the unmodded 1.12.5 copy: `level0`, path id 176, sha256 `618fa755118c5d8b8991990c9ca37144910151f73d29547122d983839948912a`.

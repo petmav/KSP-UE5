@@ -153,8 +153,8 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 
 	const TSharedRef<SWidget> Ball = Panel("NavballPanel", "NavBall_BG_Baked", FLinearColor(0.015f, 0.015f, 0.015f, 0.35f), 0.0f, BuildNavball());
 	// RCS 8, SAS 16: KSPActionGroup (KSPActionGroup.cs); the lamps are KSP's sprites, set from core's flight view
-	SasLamp = SNew(SKspSprite, Assets->Sprite("LEDSASOff")).Tag("sas_lamp");
-	RcsLamp = SNew(SKspSprite, Assets->Sprite("LEDRCSOff")).Tag("rcs_lamp");
+	SasLamp = SNew(SKspSprite, Assets->Sprite("LEDSASOff")).WholeCell(true).Tag("sas_lamp");
+	RcsLamp = SNew(SKspSprite, Assets->Sprite("LEDRCSOff")).WholeCell(true).Tag("rcs_lamp");
 	const TSharedRef<SWidget> Toggles = Panel("TogglePanel", FString(), DarkPanel, 6.0f,
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SasLamp.ToSharedRef()]
@@ -245,10 +245,12 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 	const EHorizontalAlignment Horizontal[5] = { HAlign_Center, HAlign_Left, HAlign_Right, HAlign_Center, HAlign_Center };
 	const EVerticalAlignment Vertical[5] = { VAlign_Top, VAlign_Top, VAlign_Top, VAlign_Bottom, VAlign_Top };
 	const float Inset[5] = { 160.0f, 160.0f, 320.0f, 300.0f, 190.0f };
+	const TSharedRef<SOverlay> Lines = SNew(SOverlay).Visibility(EVisibility::HitTestInvisible);
+	MessageLayer = Lines;
 	for (int32 I = 0; I < 5; ++I)
 	{
 		SAssignNew(MessageBoxes[I], SVerticalBox).Visibility(EVisibility::HitTestInvisible);
-		Root->AddSlot().HAlign(Horizontal[I]).VAlign(Vertical[I])
+		Lines->AddSlot().HAlign(Horizontal[I]).VAlign(Vertical[I])
 			.Padding(FMargin(10.0f, Vertical[I] == VAlign_Top ? Inset[I] : 0.0f, 10.0f, Vertical[I] == VAlign_Bottom ? Inset[I] : 0.0f))
 			[MessageBoxes[I].ToSharedRef()];
 	}

@@ -21,6 +21,7 @@
 #include "KspMapView.h"
 #include "KspPartAssets.h"
 #include "KspPartWindowHost.h"
+#include "KspScreenLayers.h"
 #include "KspCareerShell.h"
 #include "KspScatterView.h"
 #include "KspSceneDirector.h"
@@ -819,7 +820,7 @@ void UKspSimSubsystem::UpdateMap()
 	if (!bMapInViewport && GetWorld()->GetFirstPlayerController() && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport)
 	{
 		// under the HUD
-		GEngine->GameViewport->AddViewportWidgetContent(Map.ToSharedRef(), 5);
+		GEngine->GameViewport->AddViewportWidgetContent(Map.ToSharedRef(), KspScreenLayer::Map);
 		bMapInViewport = true;
 	}
 	FKspMapFrame Frame;
@@ -912,7 +913,8 @@ void UKspSimSubsystem::UpdateHud()
 	APlayerController* Controller = GetWorld()->GetFirstPlayerController();
 	if (!bHudInViewport && Controller && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport)
 	{
-		GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10);
+		GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), KspScreenLayer::Hud);
+		GEngine->GameViewport->AddViewportWidgetContent(Hud->GetMessageLayer(), KspScreenLayer::Messages);
 		// clicks reach the HUD's buttons and still the input device (a pre-processor sees them first)
 		Controller->SetShowMouseCursor(true);
 		FInputModeGameAndUI Mode;
@@ -939,6 +941,7 @@ void UKspSimSubsystem::RemoveHud()
 	if (bHudInViewport && Hud && GEngine && GEngine->GameViewport)
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
+		GEngine->GameViewport->RemoveViewportWidgetContent(Hud->GetMessageLayer());
 	}
 	bHudInViewport = false;
 	Hud.Reset();

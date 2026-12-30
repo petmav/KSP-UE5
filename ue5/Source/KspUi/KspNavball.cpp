@@ -244,12 +244,23 @@ int32 SKspSprite::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, con
 {
 	if (Sprite && Sprite->Texture)
 	{
-		DrawSprite(Out, Layer, Geometry, *Sprite, FVector2f::ZeroVector, FVector2f(Geometry.GetLocalSize()), FColor::White);
+		const FBox2f Area = PictureArea(FVector2f(Geometry.GetLocalSize()));
+		DrawSprite(Out, Layer, Geometry, *Sprite, Area.Min, Area.Max, FColor::White);
 	}
 	return Layer + 1;
 }
 
+FBox2f SKspSprite::PictureArea(const FVector2f& WidgetSize) const
+{
+	if (!bWholeCell || !Sprite || Sprite->Cell.X <= 0.0f || Sprite->Cell.Y <= 0.0f)
+	{
+		return FBox2f(FVector2f::ZeroVector, WidgetSize);
+	}
+	const FVector2f Scale = WidgetSize / Sprite->Cell;
+	return FBox2f(Sprite->Trim * Scale, (Sprite->Trim + Sprite->Size) * Scale);
+}
+
 FVector2D SKspSprite::ComputeDesiredSize(float) const
 {
-	return Sprite ? FVector2D(Sprite->Size) : FVector2D::ZeroVector;
+	return !Sprite ? FVector2D::ZeroVector : FVector2D(bWholeCell ? Sprite->Cell : Sprite->Size);
 }

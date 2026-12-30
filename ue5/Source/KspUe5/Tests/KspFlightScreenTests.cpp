@@ -19,6 +19,7 @@
 #include "KspPartWindow.h"
 #include "KspPartWindowHost.h"
 #include "KspSceneFlow.h"
+#include "KspScreenLayers.h"
 #include "KspSimSubsystem.h"
 #include "KspTestPaths.h"
 #include "KspTestWorld.h"
@@ -53,6 +54,13 @@ namespace KspFlightScreen
 		{
 			Texts(Children->GetChildAt(I).Get(), Out);
 		}
+	}
+
+	/** The texts of the HUD and of its message layer. */
+	void HudTexts(SKspHud& Hud, TMap<FName, FString>& Out)
+	{
+		Texts(Hud, Out);
+		Texts(Hud.GetMessageLayer().Get(), Out);
 	}
 
 	/** Where a widget below Widget is laid out, without drawing. */
@@ -316,6 +324,7 @@ namespace KspFlightScreen
 				Screen->AddSlot()[Window.ToSharedRef()];
 			}
 		}
+		Screen->AddSlot()[F.Shell->GetHud()->GetMessageLayer()];
 		if (F.Shell->GetEvaHost()->GetWidget())
 		{
 			Screen->AddSlot()[F.Shell->GetEvaHost()->GetWidget().ToSharedRef()];
@@ -430,7 +439,7 @@ namespace KspFlightScreen
 		T.TestTrue(FString::Printf(TEXT("%s: the camera looks at it (cos %.4f)"), When, Aim), Aim > 0.99);
 		const FKspHudData Data = F.Hud();
 		TMap<FName, FString> W;
-		Texts(*F.Shell->GetHud(), W);
+		HudTexts(*F.Shell->GetHud(), W);
 		int32 Icons = 0, Foreign = 0, Missing = 0;
 		for (const FKspStagingStage& Stage : Data.Staging.Stages)
 		{
@@ -984,7 +993,7 @@ bool FKspCrewTransferTest::RunTest(const FString& Parameters)
 		auto OnScreen = [&](const FString& Part)
 		{
 			TMap<FName, FString> Shown;
-			Texts(*F.Shell->GetHud(), Shown);
+			HudTexts(*F.Shell->GetHud(), Shown);
 			for (const TPair<FName, FString>& Line : Shown)
 			{
 				if (Line.Key.ToString().StartsWith(TEXT("msg_")) && Line.Value.Contains(Part))
@@ -1671,7 +1680,7 @@ bool FKspWarpMessageTest::RunTest(const FString& Parameters)
 		{
 			TArray<FString> Out;
 			TMap<FName, FString> W;
-			Texts(*F.Shell->GetHud(), W);
+			HudTexts(*F.Shell->GetHud(), W);
 			for (int32 I = 0; W.Contains(FName(*FString::Printf(TEXT("msg_%d"), I))); ++I)
 			{
 				Out.Add(W.FindRef(FName(*FString::Printf(TEXT("msg_%d"), I))));
@@ -1722,11 +1731,49 @@ bool FKspWarpMessageTest::RunTest(const FString& Parameters)
 		Own->Update(Data);
 		TMap<FName, FString> W;
 		Texts(*Own, W);
+		TestFalse(TEXT("the lines are not part of the HUD: they lie over the part windows"), W.Contains("msg_0") || KspScreenLayer::Messages <= KspScreenLayer::PartWindows);
+		HudTexts(*Own, W);
 		TestEqual(TEXT("the older line first"), W.FindRef("msg_0"), FString(TEXT("older")));
 		TestEqual(TEXT("the line posted last at the end"), W.FindRef("msg_1"), FString(TEXT("posted again")));
 	}
 	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
 	return true;
+}
+
+namespace KspFlightScreen
+{
+	/** Where the pictures below one of the HUD's controls are drawn on the screen, in the order of the widgets. */
+	TArray<FBox2f> PictureAreas(FFlight& F, FName Control)
+	{
+		const TSharedRef<SWidget> Hud = F.Shell->GetHud().ToSharedRef();
+		Hud->SlatePrepass(1.0f);
+		TArray<const SKspSprite*> Sprites;
+		TFunction<void(SWidget&)> Collect = [&](SWidget& Widget)
+		{
+			if (Widget.GetType() == FName("SKspSprite"))
+			{
+				Sprites.Add(&static_cast<const SKspSprite&>(Widget));
+			}
+			FChildren* Children = Widget.GetChildren();
+			for (int32 I = 0; I < Children->Num(); ++I)
+			{
+				Collect(Children->GetChildAt(I).Get());
+			}
+		};
+		Collect(*F.Shell->GetHud()->Control(Control));
+		TArray<FBox2f> Out;
+		for (const SKspSprite* Sprite : Sprites)
+		{
+			FSlateRect At;
+			if (Sprite->GetSprite() && Place(Hud, FGeometry::MakeRoot(FVector2f(ViewSize), FSlateLayoutTransform()), Sprite, At))
+			{
+				const FVector2f Corner(At.Left, At.Top);
+				const FBox2f Area = Sprite->PictureArea(FVector2f(At.Right - At.Left, At.Bottom - At.Top));
+				Out.Add(FBox2f(Corner + Area.Min, Corner + Area.Max));
+			}
+		}
+		return Out;
+	}
 }
 
 // The mode buttons at the lower left: what each press does in core, what is lit, the docking lamps, the hidden stage list.
@@ -1762,6 +1809,7 @@ bool FKspFlightModesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the buttons are there"), Shown(TEXT("ModePanel")));
 		CheckNavballPlace(*this, F, TEXT("start"));
 		Picture(F, TEXT("modes_staging"));
+		const TArray<FBox2f> Dark = PictureAreas(F, "mode_docking");   // plate and symbol; none without the game's pictures
 
 		F.Click(TEXT("mode_docking"));
 		Check(TEXT("docking"), KspFlightUi::Docking, true, false);
@@ -1770,6 +1818,23 @@ bool FKspFlightModesTest::RunTest(const FString& Parameters)
 		F.Click(TEXT("dock_rotate"));
 		TestTrue(TEXT("a click on ROT: they turn it"), F.Hud().FlightUi.bRotation);
 		Picture(F, TEXT("modes_docking"));
+		// the pictures are trimmed differently: a lit symbol has its glow around it, stays where the dark one was and is not shrunk to its size
+		const TArray<FBox2f> Lit = PictureAreas(F, "mode_docking"), Top = PictureAreas(F, "mode_staging"), Lamps = PictureAreas(F, "dock_rotate");
+		if (Dark.Num() == 2 && TestEqual(TEXT("plate and symbol"), Lit.Num(), 2))
+		{
+			TestTrue(TEXT("the lit symbol stands where the dark one stood"), (Lit[1].GetCenter() - Dark[1].GetCenter()).GetAbsMax() < 1.5f);
+			TestTrue(TEXT("with a glow around it"), Lit[1].GetSize().X > Dark[1].GetSize().X + 10.0f);
+			TestTrue(TEXT("the symbol lies on its plate"), Dark[0].IsInside(Dark[1]));
+			TestTrue(TEXT("a round symbol is round: nothing is pressed flat"), FMath::Abs(Dark[1].GetSize().X - Dark[1].GetSize().Y) < 1.5f);
+			FSlateRect Caption;
+			const TSharedRef<SWidget> Hud = F.Shell->GetHud().ToSharedRef();
+			const TSharedPtr<SWidget> Rot = F.Shell->GetHud()->Control("dock_rotate");
+			if (TestTrue(TEXT("the lamp is laid out"), Place(Hud, FGeometry::MakeRoot(FVector2f(ViewSize), FSlateLayoutTransform()), Rot.Get(), Caption)) &&
+				Top.Num() == 2 && Lamps.Num() == 1)
+			{
+				TestTrue(TEXT("the first button leaves LIN and ROT free"), Top[0].Min.Y >= Caption.Bottom && Lamps[0].Max.Y < Caption.Bottom);
+			}
+		}
 		F.Click(TEXT("dock_translate"));
 		TestFalse(TEXT("a click on LIN: they move it"), F.Hud().FlightUi.bRotation);
 		F.Step(20);
@@ -1840,7 +1905,7 @@ bool FKspMapTypesTest::RunTest(const FString& Parameters)
 		auto CountText = [&F](int32 Bit)
 		{
 			TMap<FName, FString> W;
-			Texts(*F.Shell->GetHud(), W);
+			HudTexts(*F.Shell->GetHud(), W);
 			return W.FindRef(FName(*FString::Printf(TEXT("filter_count_%x"), Bit)));
 		};
 		// an object nobody tracks yet counts as unknown: only its presence is known (MapViewFiltering.cs:213)
@@ -1961,7 +2026,7 @@ bool FKspMissionScreenTest::RunTest(const FString& Parameters)
 		auto Screen = [&F]()
 		{
 			TMap<FName, FString> W;
-			Texts(*F.Shell->GetHud(), W);
+			HudTexts(*F.Shell->GetHud(), W);
 			return W;
 		};
 		auto Shown = [&F](const TCHAR* Name)

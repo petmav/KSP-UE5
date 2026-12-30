@@ -8,6 +8,7 @@
 #include "KspHudAssets.h"
 #include "KspPartWindowHost.h"
 #include "KspSceneFlow.h"
+#include "KspScreenLayers.h"
 #include "KspShell.h"
 #include "KspSim.h"
 
@@ -396,7 +397,7 @@ void FKspEvaHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets* Asset
 	Widget->Update(Data);
 	if (!bInViewport && World && World->GetFirstPlayerController() && GEngine->GameViewport && World->GetGameViewport() == GEngine->GameViewport)
 	{
-		GEngine->GameViewport->AddViewportWidgetContent(Widget.ToSharedRef(), 12);   // over the HUD and the part window
+		GEngine->GameViewport->AddViewportWidgetContent(Widget.ToSharedRef(), KspScreenLayer::Dialogs);
 		bInViewport = true;
 	}
 }

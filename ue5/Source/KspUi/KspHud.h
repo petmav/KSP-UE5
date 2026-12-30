@@ -58,6 +58,8 @@ public:
 
 	/** The panels that take the pointer, and the clickable controls, by name (buttons "speed", "altimeter", "sas", "rcs", "resource_mode", "sas_mode_<mode>"; panels "AltimeterPanel", "VerticalSpeedPanel", "NavballPanel", "TogglePanel", "GaugePanel", "SasPanel", "StagingPanel", "ResourcePanel", "ModePanel", "DockingPanel"). */
 	TSharedPtr<SWidget> Control(FName Name) const { return Controls.FindRef(Name); }
+	/** The screen messages, updated with the HUD but not in it: the shell puts them over the part windows (KspScreenLayers.h). */
+	TSharedRef<SWidget> GetMessageLayer() const { return MessageLayer.ToSharedRef(); }
 	const FKspHudAssets& GetAssets() const { return *Assets; }
 	/** SKspNavball::MarkerOffset of the HUD's navball. */
 	bool NavMarkerOffset(int32 Index, FVector2f& Out) const;
@@ -122,6 +124,7 @@ private:
 	TMap<int32, TSharedPtr<SWidget>> FilterPictures;
 	/** The filter the pictures show; no filter has every bit. */
 	int32 ShownFilter = -1;
+	TSharedPtr<SWidget> MessageLayer;
 	TSharedPtr<SVerticalBox> MessageBoxes[5];
 	TArray<TSharedPtr<SWidget>> Panels;
 	TMap<FName, TSharedPtr<SWidget>> Controls;
