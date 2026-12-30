@@ -14,6 +14,7 @@
 param([string]$Craft = 'harness\inputs\Ships\VAB\Kerbal X.craft', [string]$Site = 'LaunchPad', [string]$Shot = '', [string]$ShotFrame = '300',
       [string]$Keys = '', [string]$Scatter = '', [string]$Extra = '', [int]$TimeoutMin = 30, [switch]$Menu, [switch]$Sound, [Alias('Editor')][ValidateSet('', 'VAB', 'SPH')][string]$Building = '')
 . "$PSScriptRoot\common.ps1"
+if ($Shot) { Enter-HeavyRun "unreal fly $(Split-Path -Leaf $Craft)" }   # a flight by hand does not wait
 $log = Join-Path $ProjRoot 'Saved\Logs\fly.log'
 # the engine's empty map with the plain game mode (the project's default game mode is the scale spike's)
 $a = @("`"$Uproject`"", '/Engine/Maps/Entry?game=/Script/Engine.GameModeBase', '-game', '-windowed', '-ResX=1280', '-ResY=720',
@@ -37,3 +38,4 @@ $p = Start-Process -FilePath $Editor -ArgumentList $a -PassThru
 if (-not $p.WaitForExit($TimeoutMin * 60 * 1000)) { Stop-Process -Id $p.Id -Force; Write-Host "FLY TIMEOUT after $TimeoutMin min" }
 Select-String -Path $log -Pattern 'LogKspShell|LogKspCore: kspcore game|Fatal error|Unhandled Exception' | ForEach-Object { $_.Line } | Select-Object -Last 30
 Write-Timing "fly $(Split-Path -Leaf $Craft)" $sw.Elapsed.TotalSeconds "exit=$($p.ExitCode)"
+Exit-HeavyRun

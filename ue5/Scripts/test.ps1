@@ -2,6 +2,7 @@
 # -Render: run with a renderer (-RenderOffscreen) for the tests that read pixels back (KspUe5.Sky).
 param([string]$Filter = 'KspUe5', [string]$Label = 'headless automation tests', [switch]$Render)
 . "$PSScriptRoot\common.ps1"
+Enter-HeavyRun "unreal test $Filter$(if ($Render) { ' rendered' })"
 $log = Join-Path $ProjRoot 'Saved\Logs\automation.log'
 $report = Join-Path $ProjRoot 'Saved\Automation'
 # The ctest twin of KspUe5.Bridge.JoltStep: steps the same core scenario through the same test ABI and writes its hash to
@@ -41,4 +42,5 @@ $secs = $sw.Elapsed.TotalSeconds
 Select-String -Path $log -Pattern 'Test Completed|Result=|Error:|kspcore build info|max per-frame jitter|level \d+: edge|state hash|world tick|TEST COMPLETE|Tests? (Passed|Failed)' |
     ForEach-Object { $_.Line } | Select-Object -Last 40
 Write-Timing $Label $secs "rc=$rc"
+Exit-HeavyRun
 exit $rc
