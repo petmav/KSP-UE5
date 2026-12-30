@@ -41,6 +41,8 @@ std::vector<physics::ColliderProxy> ClosedSections(const ModuleProceduralFairing
 // ModuleProceduralFairing.cs:353-388 the module's textures, :591 ApplyVariantToPanel (not the cap's): [0] a wall panel's, [1] a cap panel's
 struct FairingTextures {
     std::string texture[2], normalMap[2];
+    // what the variant sets on a side panel's material beside the textures (kspcore_fairing.h)
+    std::string shader, specularMap, parameters;
 };
 FairingTextures TexturesOf(Part& part, const ModuleProceduralFairing& fairing);
 
