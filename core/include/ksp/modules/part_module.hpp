@@ -114,7 +114,8 @@ enum class PartUpgradeState { NONE, LOCKED, AVAILABLE };
 enum class FlightRole : uint8_t { Unknown, None, Engines, RCS, LiftingSurface, ControlSurface, Intake, Command, SAS, Gimbal, ReactionWheel, Servo,
                                   DockingNode, GrappleNode,
                                   Generator, Alternator, EnviroSensor, ResourceDrain, BiomeScanner, ActiveRadiator, CoreHeat, ConductionMultiplier,
-                                  Converter, Ablator,  // both messages
+                                  Light,  // FixedUpdate
+                                  Converter, Ablator, ColorChanger,  // both messages
                                   Sentinel,
                                   MultiModeEngine, ScienceExperiment, ResourceScanner, OrbitalSurveyor, GPS, SpaceObjectInfo, AnalysisResource,
                                   OverheatDisplay };

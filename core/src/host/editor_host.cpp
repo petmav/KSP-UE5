@@ -29,6 +29,7 @@
 #include "ksp/modules/part_module.hpp"
 #include "ksp/parts/mu_model.hpp"
 #include "ksp/physics/part_forces.hpp"
+#include "ksp/physics/part_processing.hpp"
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/save/game.hpp"
 #include "ksp/save/game_parameters.hpp"
@@ -125,6 +126,7 @@ void EditorHost::Start() { s_->Start(); }
 void EditorHost::UpdateScript() { s_->Update(); }
 void EditorHost::FixedUpdateScript() { s_->FixedUpdate(); }
 void EditorHost::LateUpdateScript() { s_->LateUpdate(); }
+PartModelHost& EditorHost::Models() { return *s_->models; }
 
 Part* EditorHost::FindPart(uint32_t id) const {
     for (Part* p : s_->editor.SceneParts())
@@ -176,6 +178,7 @@ void EditorHost::State::Compose() {
     muColliders = std::make_unique<physics::MuPartColliders>([](const std::string& path) { return LoadColliderModel(path); });
     modelColliders = std::make_unique<EditorModelColliders>();
     modelColliders->AddRepositoryLibraries(cfg.dataDir);
+    modelColliders->AddLiveModels([this](Part& p) { return models->LiveRig(p); });  // WP-FIX-19: only the colliders of the chosen variant
     modelColliders->AddMuColliders(*muColliders);
     pick = std::make_unique<EditorPick>([this](Part& p) -> const mu::PartModelRig* { return models->LiveRig(p).get(); },
                                         [this](const Part& p) { return muColliders->Shapes(p); });
@@ -511,6 +514,7 @@ void EditorHost::State::FixedUpdate() {
     StartNewParts();
     for (Part* p : alive) {
         UpdatePartMass(*p);
+        physics::LightingEditorTick(*p);  // WP-48a: blinking lights, colour changers
         models->FixedUpdate(*p);
     }
     editor.FixedUpdate();

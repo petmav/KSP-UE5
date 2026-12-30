@@ -43,6 +43,15 @@ namespace KspEditorCmd
 	inline constexpr int32 StageAdd = 142;
 	inline constexpr int32 StageRemove = 143;
 	inline constexpr int32 StageMovePart = 144;
+	/** Action groups (only on the screen KspEditorScreen::Actions). */
+	inline constexpr int32 ActionPart = 170;
+	inline constexpr int32 ActionGroup = 171;
+	inline constexpr int32 ActionAdd = 172;
+	inline constexpr int32 ActionRemove = 173;
+	inline constexpr int32 ActionReset = 174;
+	/** The part window. */
+	inline constexpr int32 ResourceAmount = 181;
+	inline constexpr int32 Variant = 182;
 }
 
 /** kspcore_editor_part.flags. */
@@ -182,6 +191,48 @@ struct FKspEditorCraft
 	FString Path, Name, Description, Error;
 	int32 PartCount = 0, StageCount = 0;
 	bool bStock = false, bCompatible = true;
+	/** Cost with resources and modules, mass in t (read from the file). */
+	double TotalCost = 0.0, TotalMass = 0.0;
+	/** The editor's Load and Merge, and the launch dialog's Launch, can be pressed. */
+	bool bCanLoad = true, bCanLaunch = true;
+	/** The row's message, empty without one, and one line per missing part or module. */
+	FString Warning, Details;
+};
+
+struct FKspEditorActionGroup
+{
+	/** 0 action group, 1 axis group; Group is its flag. */
+	int32 Type = 0, Group = 0;
+	FString Name, Title;
+	/** Something of the selected parts is in it; it is the group the columns show. */
+	bool bUsed = false, bSelected = false;
+};
+
+struct FKspEditorActionItem
+{
+	/** 0 a part's heading, 1 action, 2 axis, 3 reset row (PartId 0: all). */
+	int32 Kind = 0;
+	uint32 PartId = 0;
+	int32 ModuleIndex = -1;
+	FString Name, Label;
+};
+
+struct FKspEditorActions
+{
+	/** The building's level allows action groups. */
+	bool bUnlocked = false;
+	TArray<uint32> Selected;
+	TArray<FKspEditorActionGroup> Groups;
+	/** What the selected group holds, and what of the selected parts is not in it. */
+	TArray<FKspEditorActionItem> InGroup, OfParts;
+};
+
+struct FKspEditorVariant
+{
+	int32 Index = 0;
+	FString Name, Title;
+	FLinearColor Color = FLinearColor::White;
+	bool bSelected = false;
 };
 
 struct FKspEditorSeat
@@ -227,11 +278,21 @@ struct KSPCOREBRIDGE_API FKspEditor
 	static int32 Save(FKspSim& Sim, bool bOverwrite);
 	static FString SavedPath(FKspSim& Sim);
 	static void Crafts(FKspSim& Sim, int32 Facility, TArray<FKspEditorCraft>& Out);
+	/** The save's subassemblies (name, description, parts, mass, cost and path). */
+	static void Subassemblies(FKspSim& Sim, TArray<FKspEditorCraft>& Out);
+	/** Saves the held branch. 1 saved, 2 the name exists (call again with bOverwrite), 0 failed. */
+	static int32 SaveSubassembly(FKspSim& Sim, const FString& Name, const FString& Description, bool bOverwrite);
+	/** A click on an entry: it comes into the hand. 1 done, 2 a part is selected (KSP offers to overwrite the entry), 0 failed. */
+	static int32 LoadSubassembly(FKspSim& Sim, const FString& Path);
+	static bool DeleteSubassembly(FKspSim& Sim, const FString& Path);
+	/** The action group panel's state; the lists fill only while the screen is Actions. */
+	static void Actions(FKspSim& Sim, bool bOpen, FKspEditorActions& Out);
+	static void Variants(FKspSim& Sim, uint32 PartId, TArray<FKspEditorVariant>& Out);
 
 	/** The camera of the next frame, UE pose (cm), vertical field of view in degrees, near clip in cm. */
 	static bool SetCamera(FKspSim& Sim, const FVector& Location, const FQuat& Rotation, double VerticalFov, double NearClipCm);
 	/** Queues a command of KspEditorCmd for the next frame. */
-	static bool Command(FKspSim& Sim, int32 Kind, int32 I0 = 0, int32 I1 = 0, const FString& Text = FString());
+	static bool Command(FKspSim& Sim, int32 Kind, int32 I0 = 0, int32 I1 = 0, const FString& Text = FString(), double D0 = 0.0);
 	static bool Get(FKspSim& Sim, FKspEditorView& Out);
 	static void Staging(FKspSim& Sim, FKspStagingView& Out);
 	static void Messages(FKspSim& Sim, TArray<FString>& Out);

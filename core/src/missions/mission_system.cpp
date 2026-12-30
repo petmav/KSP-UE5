@@ -1,4 +1,5 @@
 // WP-54c / WP-54d: MissionSystem (Assembly-CSharp/Expansions/Missions/Runtime/MissionSystem.cs). See include/ksp/missions/mission_system.hpp.
+#include "ksp/dotnet/safe_file.hpp"
 #include "ksp/missions/mission_system.hpp"
 
 #include <algorithm>
@@ -105,7 +106,10 @@ void SwitchScene(GameScenes scene) {
 void Mask(const std::string& text) {
     if (Env::loadingMask) Env::loadingMask(text);
 }
-void CopyOver(const std::string& from, const std::string& to) { fs::copy_file(from, to, fs::copy_options::overwrite_existing); }
+void CopyOver(const std::string& from, const std::string& to) {
+    std::string error;
+    if (!dotnet::CopyFileSafe(from, to, &error)) throw std::runtime_error(error);  // File.Copy throws
+}
 bool Exists(const std::string& path) {
     std::error_code ec;
     return fs::is_regular_file(path, ec);

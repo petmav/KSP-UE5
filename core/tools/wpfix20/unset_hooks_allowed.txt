@@ -15,7 +15,7 @@
 FlightCameraEnvironment::{vesselTargetPosition, displaySpeed, displayVelocity, vesselTransform, referenceTransform, mainBody, eccentricity, PeA, radarAltitude, craftSize, partTransform, CoMOffset, partVessel, mainBodyAt, pause, uiShowing, mouseDoubleClick} | core | the camera reads the active vessel, its parts and FlightGlobals itself
 PlanetariumCameraEnvironment::{pause, inverseRotAngle, loadedSceneIsFlightOrTrackingStation} | core | core reads FlightDriver, Planetarium; the host runs the map in flight and tracking station only
 PlanetariumCameraEnvironment::{maneuverGizmoHasMouseFocus} | shell | the maneuver gizmo is drawn and picked by the shell
-CareerEnvironment::{worldFirstMessage, postMessage} | gap | S: progress and contracts: the message list (MessageSystem) is not hosted, so "world first" and strategy messages are dropped; the rewards themselves are paid
+CareerEnvironment::{worldFirstMessage} | gap | S: the "world first" notice is not posted; the rewards themselves are paid
 CareerEnvironment::{upgradeEntryCost} | gap | S: part upgrades cannot be bought: the research screen has no button for them and nothing sends OnPartUpgradePurchased (no stock part has one)
 CareerEnvironment::{getHomeBody} | core | core takes the home world from FlightGlobals
 CareerEnvironment::{kerbalRefLockReason} | core | a kerbal in an inventory-less seat is asked through the crew; the text is the one of the general case
@@ -23,7 +23,6 @@ FlightGlobals::Environment::{cameraPosition, startAndFocusVessel, checkReference
 CommNetVessel::{OnNetworkUpdate} | test | an observer (CommNetVessel.OnNetworkUpdate)
 CommNetEnvironment::{bodyTransform, debugLog} | core | the network's body has a transform of its own (commnet_scene.cpp); the other is a developer's log
 ContractsEnvironment::{gameTime, newGuid, nowTicks, partModelPurchased} | core | Planetarium, a random guid, the clock and ResearchAndDevelopment are core's own
-ContractsEnvironment::{postMessage} | gap | S: the message list (MessageSystem) is not hosted: contract messages are dropped
 ContractsEnvironment::{biomeNameAt} | gap | L: biome maps are not read (no pixel data in the repository, no reader in core): "reach biome" contracts are never met
 ContractsEnvironment::{spawnPreBuiltShip} | gap | M: contracts that place a prepared vessel or station (PreBuiltContract) do not spawn it
 {highestPeakProvider} | gap | M: "highest peak" of a body is 0: the walk over the PQS mods is not written; the altitude band of some science contracts is lower
@@ -58,7 +57,7 @@ SpecificVesselParameter::{refreshContractRequested} | shell | the contract list 
 PreBuiltEnvironment::{fileExists} | core | the file system
 PreBuiltSpawnEnvironment::{putShipToGround, checkLaunchClamps, surfaceHeight, toggleVesselComponents, setVesselOrbit, resetKSCMarkers, loadedScene} | gap | M: contracts that place a prepared vessel or station do not spawn it (see ContractsEnvironment::spawnPreBuiltShip)
 CometManager::{explodeWithDebris, cometFragmentDynamicPressureModifier} | gap | M: a comet that breaks up in the atmosphere leaves no fragments
-SpaceObjectsEnvironment::{gameDatabaseConfigNodes, addVessel, bodyReached} | core | the game database, the flight state and ProgressTracking are core's own
+SpaceObjectsEnvironment::{bodyReached} | core | ProgressTracking is core's own
 FinePrintEnvironment::{researchedValidContractObjectives, haveModuleTech, probeCoresUnlocked, deltaTime} | core | R&D and Vessel::env answer
 FinePrintEnvironment::{waypointManagerPresent, lateralDistanceToVessel, setupOrbitRenderer, cleanupOrbitRenderer, orbitRendererDriverOrbit} | gap | M: contract waypoints and contract orbits are not shown on the map (waypoint manager, orbit renderers)
 FinePrintEnvironment::NavWaypointSeam::{isActive, isUsing, isBlinking, setBlinking, deactivate, setup} | gap | M: no navigation waypoint on the navball (with the waypoint manager)
@@ -128,8 +127,7 @@ ModuleDecouplerBase::Delayed::{fn} | carrier | a delayed call
 DockingEnvironment::{createSameVesselJoint, destroySameVesselJoint, attachJointOf, setTargetRotationLocal, limitAngularXMotion, setAngularXLimits, scaleBreakForces, rotationTransformEuler, setRotationTransformLocalRotation} | gap | M: a docked port does not turn by its rotation axis, and a second pair of ports of the same vessel makes no second joint (joints: WP-FIX-18)
 DockingEnvironment::{sceneIsMissionBuilder} | core | no mission builder
 ModuleDockingNode::Delayed::{fn} | carrier | a delayed call
-GrappleEnvironment::{raycast} | branch | WP-FIX-19 (claw_ray.cpp)
-GrappleEnvironment::{createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation} | gap | M: the claw never grabs: no joint and no pivot (joints: WP-FIX-18)
+GrappleEnvironment::{createPivot, createSameVesselJoint, destroySameVesselJoint, resumeVesselCtrlState, minDistanceBackaway, setNodeRotation} | gap | M: a claw grabs (WP-FIX-19), but has no free pivot and cannot grab its own ship
 ModuleGrappleNode::Delayed::{fn} | carrier | a delayed call
 KerbNetEnvironment::{hasThisDialogOpen, setFoVBounds, refreshErrorState, openDialog, screenMessages} | gap | M: KerbNet: the window with the map seen from the vessel is not hosted
 LinkedMeshEnvironment::{rig} | gap | M: the tube and the far end of struts and fuel lines are not moved to where they end (they work)
@@ -231,7 +229,7 @@ AutopilotEnvironment::{eulerAngles} | core | DefaultEulerAngles
 VesselSwitching::Environment::{resumeVesselCtrlState, loadedSceneIsFlight} | core | FlightInputHandler; the scene is flight
 VehicleBase::{onPreDynamicsStep, onBeforeUpdateBlocks, onBeforeIntegrationStep, onPreVisualUpdate, onImpact, onRawCollision} | test | observers of the wheel library
 KSPWheelController::{getKey} | test | keyboard control of the wheel library's demo
-WheelModuleEnvironment::{trace, asStatusLight, findLightModule, suspensionColliderEnable} | gap | S: the status light of a wheel or leg; its suspension collider after a reset
+WheelModuleEnvironment::{trace, suspensionColliderEnable} | gap | S: the suspension collider of a wheel or leg after a reset
 FlightGlobals::Environment::{ignoreGeeForces} | gap | S: the flight log keeps no highest g-force (FlightLogger.cs:193), so there is nothing to pause at a vessel switch
 ModuleOrbitalSurveyor::{transmit, addScience} | test | a test's own transmitter and research; the module sends through ScienceUtil.GetBestTransmitter
 VesselEnvironment::{calculateCraftSize} | shell | only the effects camera reads Vessel.vesselSize (FXCamera)
@@ -246,3 +244,4 @@ NodeLibraryEnvironment::{screenMessages, dialogMessages} | test | written only w
 TransmitterEnvironment::{screenMessages} | test | written only while postScreenMessage is not set; the host fills it
 SerenityMiscEnvironment::{collisionMessages} | test | a record beside partCollision
 VesselPhysicsHost::{stepObserver} | test | an observer of tools/wpfix18/spawn_probe.cpp (WP-FIX-18)
+SafeWriteFault | test | makes a step of a save fail; the game writes without it

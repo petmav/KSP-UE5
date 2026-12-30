@@ -14,7 +14,6 @@ namespace {
 void StripNode(mu::Node& n) {
     n.meshFilters.clear();
     n.meshFilters.shrink_to_fit();
-    n.lights.clear();
     n.cameras.clear();
     n.particleEmitters.clear();
     for (mu::SkinnedRendererChunk& s : n.skinnedRenderers) s = mu::SkinnedRendererChunk();
@@ -27,7 +26,7 @@ bool Same(const Quaternionf& a, const Quaternionf& b) { return a.x == b.x && a.y
 }  // namespace
 
 void PartModelPrototype::StripRenderData(mu::Model& model) {
-    model.materials.clear();
+    for (mu::MaterialChunk& m : model.materials) m.properties.clear();  // (WP-48a: the names stay, ModuleColorChanger.cs:253)
     model.textures.clear();
     StripNode(model.root);
 }
@@ -197,6 +196,91 @@ const std::vector<PartModel::NodeState>& PartModel::Changes() {
         if (s.hidden || s.parent != nullptr || !Same(n.lp, prefab.lp) || !Same(n.lr, prefab.lr) || !Same(n.ls, prefab.ls)) changes_.push_back(s);
     }
     return changes_;
+}
+
+// ---- WP-48a ---------------------------------------------------------------------------------------------------------------------------------------
+
+std::vector<int> PartModel::ModelNodes(bool activeOnly) const {
+    std::vector<int> out;
+    if (!rig_->Valid()) return out;
+    std::vector<int> stack{0};
+    while (!stack.empty()) {
+        const int n = stack.back();
+        stack.pop_back();
+        if (LinkOf(n) != nullptr) continue;  // it left the model, with everything below it
+        if (activeOnly && !rig_->At(n).active) continue;
+        out.push_back(n);
+        const std::vector<int>& c = rig_->At(n).children;
+        stack.insert(stack.end(), c.rbegin(), c.rend());
+    }
+    return out;
+}
+
+bool PartModel::HasMeshRenderer(int node) const {
+    const mu::Node* src = rig_->At(node).src;
+    return src != nullptr && !src->meshRenderers.empty();
+}
+
+bool PartModel::HasRenderer(int node) const {
+    const mu::Node* src = rig_->At(node).src;
+    return src != nullptr && (!src->meshRenderers.empty() || !src->skinnedRenderers.empty());
+}
+
+int PartModel::FindMeshRenderer(const std::string& name) const {
+    for (int n : ModelNodes())
+        if (rig_->At(n).name == name && HasMeshRenderer(n)) return n;
+    return -1;
+}
+
+int PartModel::FindLayer(int layer) const {
+    for (int n : ModelNodes()) {
+        const mu::Node* src = rig_->At(n).src;
+        if (src != nullptr && src->layer == layer) return n;
+    }
+    return -1;
+}
+
+namespace {
+bool Contains(const mu::Node& root, const mu::Node* n) {
+    if (&root == n) return true;
+    for (const mu::Node& c : root.children)
+        if (Contains(c, n)) return true;
+    return false;
+}
+}  // namespace
+
+std::vector<std::string> PartModel::MaterialNames(int node) const {
+    std::vector<std::string> names;
+    const mu::Node* src = rig_->At(node).src;
+    if (src == nullptr || !prototype_) return names;
+    std::vector<int32_t> slots;
+    for (const auto& r : src->meshRenderers) slots.insert(slots.end(), r.materialSlots.begin(), r.materialSlots.end());
+    for (const auto& r : src->skinnedRenderers) slots.insert(slots.end(), r.materialSlots.begin(), r.materialSlots.end());
+    for (const auto& model : prototype_->models) {
+        if (!Contains(model->root, src)) continue;
+        for (int32_t id : slots)
+            if (id >= 0 && static_cast<size_t>(id) < model->materials.size()) names.push_back(model->materials[static_cast<size_t>(id)].name);
+        break;
+    }
+    return names;
+}
+
+LampState* PartModel::Lamp(int node) {
+    if (node < 0) return nullptr;
+    for (LampState& l : visuals_.lamps)
+        if (l.node == node) return &l;
+    const mu::Node* src = rig_->At(node).src;
+    if (src == nullptr || src->lights.empty()) return nullptr;
+    const mu::LightChunk& c = src->lights.front();  // GetComponent<Light>()
+    LampState l;
+    l.node = node;
+    l.type = c.type;
+    l.intensity = c.intensity;
+    l.range = c.range;
+    l.spotAngle = c.spotAngle;
+    l.color = Color{c.color[0], c.color[1], c.color[2], c.color[3]};
+    visuals_.lamps.push_back(l);
+    return &visuals_.lamps.back();
 }
 
 }  // namespace ksp

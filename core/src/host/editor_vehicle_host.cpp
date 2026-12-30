@@ -375,13 +375,15 @@ int EditorHost::SubassemblySave(const std::string& name, const std::string& desc
         owners.emplace_back(branch[i], branch[i]->ship);
         branch.insert(branch.end(), branch[i]->children.begin(), branch[i]->children.end());
     }
+    bool saved = false;
     {
         ShipConstruct construct(clean, Sanitise(description), root);
         const int inverseStage = e.RootPart()->fields.inverseStage;
         for (Part* p : construct.liveParts) p->fields.inverseStage -= inverseStage;  // sic: the held parts keep the shifted stages
-        ShipConstruction::SaveSubassembly(construct, clean);
+        saved = !ShipConstruction::SaveSubassembly(construct, clean).empty();
     }
     for (auto& [p, ship] : owners) p->ship = ship;
+    if (!saved) throw std::runtime_error("the subassembly was not saved (see the log)");
     return kRunning;
 }
 

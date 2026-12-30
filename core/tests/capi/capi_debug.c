@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "capi_followups_common.h"
+#include "capi_craft.h"
 #include "kspcore/kspcore_debug.h"
 #include "kspcore/kspcore_space_center.h"
 
@@ -221,11 +222,11 @@ int main(int argc, char** argv) {
     }
 
     /* ---- rendezvous and target: a dropped stage is the second vessel ------------------------------------------------------ */
-    for (i = 0; i < 4 && snap()->vessel_count < 2; ++i) {
+    for (i = 0; i < 4 && craft_in(snap()) < 2; ++i) {
         command(KSPCORE_CMD_STAGE, 0, 0, 0.0, 0.0, NULL);
         frames(120);
     }
-    CHECK(snap()->vessel_count >= 2);
+    CHECK(craft_in(snap()) >= 2);
     fact_text("vessels_orbit", OK("/vessels"));
     console(KSPCORE_CONSOLE_REFUSED, "/rendezvous 0 0 0 0 0 0 0"); /* self */
     console(KSPCORE_CONSOLE_BAD_ARGS, "/rendezvous 1 0 0");

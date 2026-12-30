@@ -351,6 +351,12 @@ bool ModuleWheelMotorSteering::GetMotorEnabled(bool baseMotorEnabled, std::strin
     return true;
 }
 
+// ModuleWheelDeployment.cs:159 / :275 lightModule = part.FindModuleImplementing<ModuleLight>()
+static IWheelFlareLight* FlareLight(Part& p) {
+    if (WheelModuleEnvironment::findLightModule) return WheelModuleEnvironment::findLightModule(p);
+    return dynamic_cast<IWheelFlareLight*>(p.FindModuleImplementing([](PartModule& m) { return dynamic_cast<IWheelFlareLight*>(&m) != nullptr; }));
+}
+
 // ---- ModuleWheelBrakes ---------------------------------------------------------------------------------------------------------------------
 // ModuleWheelBrakes.cs:30
 void ModuleWheelBrakes::OnStart(StartState) {
@@ -358,7 +364,8 @@ void ModuleWheelBrakes::OnStart(StartState) {
     Actions().Bind("BrakeAction", [this](KSPActionParam& k) { BrakeAction(k); });
     const int idx = Get<int>("statusLightModuleIndex");
     if (idx != -1) {
-        IWheelStatusLight* light = WheelModuleEnvironment::asStatusLight ? WheelModuleEnvironment::asStatusLight(*p->Modules()[static_cast<size_t>(idx)]) : nullptr;
+        PartModule* indexed = p->Modules()[static_cast<size_t>(idx)];
+        IWheelStatusLight* light = WheelModuleEnvironment::asStatusLight ? WheelModuleEnvironment::asStatusLight(*indexed) : dynamic_cast<IWheelStatusLight*>(indexed);
         if (light != nullptr) {
             statusLight = light;
         } else {
@@ -1331,8 +1338,11 @@ void ModuleWheelDeployment::FSMSetup(const std::string& startStateName) {
         animationState_->speed = 0.0f;
         animationState_->set_normalizedTime(retractedPosition);
         SetWheelTransformFromTarget();
-        IWheelStatusLight* lightModule = WheelModuleEnvironment::findLightModule ? WheelModuleEnvironment::findLightModule(*PartPtr()) : nullptr;
-        if (lightModule != nullptr && lightModule->IsOn()) WheelModuleEnvironment::Trace("flare:black");
+        IWheelFlareLight* lightModule = FlareLight(*PartPtr());
+        if (lightModule != nullptr && lightModule->IsOn()) {
+            WheelModuleEnvironment::Trace("flare:black");
+            lightModule->SetFlareColor(Color::black());  // ModuleWheelDeployment.cs:496
+        }
         cubes(1.0f, 0.0f);
     });
     fsm.AddState(st_retracted);
@@ -1343,8 +1353,11 @@ void ModuleWheelDeployment::FSMSetup(const std::string& startStateName) {
         } else {
             animationState_->speed = Get<float>("extendDurationFactor");
         }
-        IWheelStatusLight* lightModule = WheelModuleEnvironment::findLightModule ? WheelModuleEnvironment::findLightModule(*PartPtr()) : nullptr;
-        if (lightModule != nullptr && lightModule->IsOn()) WheelModuleEnvironment::Trace("flare:white");
+        IWheelFlareLight* lightModule = FlareLight(*PartPtr());
+        if (lightModule != nullptr && lightModule->IsOn()) {
+            WheelModuleEnvironment::Trace("flare:white");
+            lightModule->SetFlareColor(Color{1.0f, 1.0f, 1.0f, 1.0f});  // ModuleWheelDeployment.cs:521
+        }
     });
     st_deploying->OnUpdate = CB::Lambda(this, [this, cubes] {
         position = Mathf::Clamp01(animationState_->normalizedTime());

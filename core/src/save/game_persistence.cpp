@@ -1,6 +1,7 @@
 // GamePersistence, quicksave naming, stock scenario types; see include/ksp/save/game_persistence.hpp.
 #include "ksp/save/game_persistence.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -11,6 +12,7 @@
 #include "ksp/space_center/high_logic.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/collections.hpp"
+#include "ksp/dotnet/safe_file.hpp"
 #include "ksp/dotnet/text.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/missions/mission.hpp"
@@ -23,7 +25,7 @@ namespace fs = std::filesystem;
 using Localizer = KSP::Localization::Localizer;
 
 namespace {
-fs::path P(const std::string& utf8) { return fs::path(dotnet::Utf8ToWide(utf8)); }
+fs::path P(const std::string& utf8) { return dotnet::LongPathFromUtf8(utf8); }
 bool FileExists(const std::string& p) {
     std::error_code ec;
     return fs::is_regular_file(P(p), ec);
@@ -49,6 +51,18 @@ std::string Pad(int v, int width) {
     while (static_cast<int>(s.size()) < width) s = "0" + s;
     return s;
 }
+// File.Copy(text3, destFileName, overwrite: true): false aborts the save, as the C# leaves SaveGame by the exception of File.Copy
+bool Backup(const std::string& from, const std::string& to) { return dotnet::CopyFileSafe(from, to); }
+
+// WP-FIX-23: a damaged save is not copied into Backup, where it would take the place of an intact one
+bool WorthABackup(const std::string& path) {
+    const std::optional<std::string> text = dotnet::ReadAllText(path);
+    if (!text) return true;  // unreadable: File.Copy reports it
+    const std::string damage = GamePersistence::DamageOfSaveText(*text);
+    if (!damage.empty()) log::Warning("[GamePersistence]: no backup of " + path + ": the file " + damage);
+    return damage.empty();
+}
+
 // GamePersistence.cs:43-110 / 140-203 (the shared APPEND / ABORT / BACKUP handling); false = abort
 bool PrepareSave(std::string& saveFileName, const std::string& saveFolder, SaveMode saveMode) {
     saveFileName = GamePersistence::ReplaceInvalidFileNameChars(saveFileName);
@@ -80,10 +94,10 @@ bool PrepareSave(std::string& saveFileName, const std::string& saveFolder, SaveM
             if (DirExists(text2)) fs::remove_all(P(text2));
             break;
         }
-        if (!FileExists(text3)) break;
+        if (!FileExists(text3) || !WorthABackup(text3)) break;
         if (!DirExists(text2)) {
             fs::create_directories(P(text2));
-            fs::copy_file(P(text3), P(destFileName), fs::copy_options::overwrite_existing);
+            if (!Backup(text3, destFileName)) return false;
             break;
         }
         std::vector<fs::path> list;
@@ -97,10 +111,10 @@ bool PrepareSave(std::string& saveFileName, const std::string& saveFolder, SaveM
             return ta < tb ? -1 : (tb < ta ? 1 : 0);
         });
         if (static_cast<int>(list.size()) < saveBackups) {
-            fs::copy_file(P(text3), P(destFileName), fs::copy_options::overwrite_existing);
+            if (!Backup(text3, destFileName)) return false;
             break;
         }
-        fs::copy_file(P(text3), P(destFileName), fs::copy_options::overwrite_existing);
+        if (!Backup(text3, destFileName)) return false;
         const int num = static_cast<int>(list.size()) + 1 - saveBackups;
         for (int j = 0; j < num; ++j) fs::remove(list[static_cast<size_t>(j)]);
         break;
@@ -186,7 +200,87 @@ ConfigNode::NodePtr GamePersistence::LoadSFSFile(const std::string& filename, co
         log::Info("No save file found for path: " + text);
         return nullptr;
     }
+    // WP-FIX-23: not in the C#, which parses whatever is there
+    dotnet::RemoveLeftoverTemps(Root() + "saves/" + saveFolder);
+    const std::string damage = DamageReport(filename, saveFolder);
+    if (!damage.empty()) {
+        log::Error("[GamePersistence]: " + damage);
+        return nullptr;
+    }
     return ConfigNode::Load(text);
+}
+
+// WP-FIX-23: what a power cut leaves of a file written in place (nothing, zero bytes, a part of it). A whole save closes every brace it opens and ends
+// with the closing brace of its last root node, which alone is not indented
+std::string GamePersistence::DamageOfSaveText(const std::string& text) {
+    if (text.empty()) return "is empty";
+    if (text.find('\0') != std::string::npos) return "holds zero bytes";
+    // every save the game writes ends so: nothing more to look at (the scan below costs 50 ms on 14 MB)
+    const size_t end = text.find_last_not_of(" \t\r\n");
+    if (end != std::string::npos && end > 0 && text[end] == '}' && text[end - 1] == '\n' && text.find('{') != std::string::npos) return "";
+    int depth = 0, opened = 0;
+    std::string last;
+    for (size_t at = 0; at < text.size();) {
+        size_t end = text.find('\n', at);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(at, end - at);
+        at = end + 1;
+        const size_t comment = line.find("//");  // ConfigNode.PreFormatConfig cuts it off
+        if (comment != std::string::npos) line.erase(comment);
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) line.pop_back();
+        for (const char c : line) {
+            if (c == '{') ++depth, ++opened;
+            else if (c == '}') --depth;
+        }
+        if (!line.empty()) last = std::move(line);
+    }
+    // braces inside values do not count against a file that ends as a save does
+    if (opened == 0 || (depth > 0 && last != "}")) return "is cut off";
+    return "";
+}
+
+std::string GamePersistence::DamageReport(const std::string& filename, const std::string& saveFolder) {
+    const std::string dir = Root() + "saves/" + saveFolder + "/";
+    const std::optional<std::string> text = dotnet::ReadAllText(dir + filename + ".sfs");
+    if (!text) return "";
+    const std::string damage = DamageOfSaveText(*text);
+    if (damage.empty()) return "";
+    std::string report = "the save " + saveFolder + "/" + filename + ".sfs " + damage + " and was not loaded.";
+    const std::string intact = NewestIntactBackup(filename, saveFolder);
+    if (intact.empty()) return report + " There is no intact backup of it.";
+    return report + " The newest intact backup is \"" + intact + "\": load it by that name.";
+}
+
+// the backups of `filename` by their time of the last write, then the other files of Backup, then the quicksave
+std::string GamePersistence::NewestIntactBackup(const std::string& filename, const std::string& saveFolder) {
+    const std::string dir = Root() + "saves/" + saveFolder + "/";
+    struct Found {
+        bool own;
+        fs::file_time_type time;
+        std::string name;
+    };
+    std::vector<Found> found;
+    std::error_code ec;
+    for (fs::directory_iterator it(P(dir + "Backup"), ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() != ".sfs") continue;
+        const auto u8 = it->path().stem().u8string();
+        const std::string name(u8.begin(), u8.end());
+        std::error_code te;
+        found.push_back({name.rfind(filename + " (", 0) == 0, fs::last_write_time(it->path(), te), name});
+    }
+    std::sort(found.begin(), found.end(), [](const Found& a, const Found& b) {
+        if (a.own != b.own) return a.own;
+        return a.time != b.time ? a.time > b.time : a.name > b.name;
+    });
+    for (const Found& f : found) {
+        const std::optional<std::string> text = dotnet::ReadAllText(dir + "Backup/" + f.name + ".sfs");
+        if (text && DamageOfSaveText(*text).empty()) return "Backup/" + f.name;
+    }
+    if (filename != "quicksave") {
+        const std::optional<std::string> text = dotnet::ReadAllText(dir + "quicksave.sfs");
+        if (text && DamageOfSaveText(*text).empty()) return "quicksave";
+    }
+    return "";
 }
 
 // GamePersistence.cs:219

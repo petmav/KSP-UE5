@@ -85,6 +85,22 @@ size_t kspcore_node_details(kspcore_sim* sim, const kspcore_node_detail** out) {
     });
 }
 
+size_t kspcore_lamps(kspcore_sim* sim, const kspcore_lamp** out) {
+    return Guard("kspcore_lamps", static_cast<size_t>(0), [&]() -> size_t {
+        if (out != nullptr) *out = nullptr;
+        ksp::host::GameHost* h = Host(sim, "kspcore_lamps");
+        return h == nullptr ? 0 : h->Lamps(out);
+    });
+}
+
+size_t kspcore_material_colors(kspcore_sim* sim, const kspcore_material_color** out) {
+    return Guard("kspcore_material_colors", static_cast<size_t>(0), [&]() -> size_t {
+        if (out != nullptr) *out = nullptr;
+        ksp::host::GameHost* h = Host(sim, "kspcore_material_colors");
+        return h == nullptr ? 0 : h->MaterialColors(out);
+    });
+}
+
 const kspcore_ocean_view* kspcore_ocean(kspcore_sim* sim) {
     return Guard("kspcore_ocean", static_cast<const kspcore_ocean_view*>(nullptr), [&]() -> const kspcore_ocean_view* {
         ksp::host::GameHost* h = Host(sim, "kspcore_ocean");
@@ -123,6 +139,15 @@ int32_t kspcore_part_field(kspcore_sim* sim, uint32_t part_id, int32_t module_in
         if (h == nullptr) return 0;
         if (name == nullptr || out == nullptr || out->struct_size != sizeof *out) throw std::invalid_argument("bad name or out");
         return h->PartField(part_id, module_index, name, *out) ? 1 : 0;
+    });
+}
+
+int32_t kspcore_flight_ui(kspcore_sim* sim, kspcore_flight_ui_state* out) {
+    return Guard("kspcore_flight_ui", 0, [&]() -> int32_t {
+        ksp::host::GameHost* h = Host(sim, "kspcore_flight_ui");
+        if (h == nullptr) return 0;
+        if (out == nullptr || out->struct_size != sizeof *out) throw std::invalid_argument("bad out");
+        return h->FlightUiState(*out) ? 1 : 0;
     });
 }
 

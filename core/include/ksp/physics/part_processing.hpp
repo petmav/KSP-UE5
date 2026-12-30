@@ -23,5 +23,7 @@ constexpr bool ProcessesOnUpdate(FlightRole r) { return r >= FlightRole::Convert
 void ProcessingFixedUpdate(Part& part, PartModule& m);
 // Unity's Update message, or PartModule.OnUpdate from Part.Update (Part.cs:4337 -> :5751: a started part, FlightGlobals.ready, an enabled module)
 void ProcessingUpdate(Part& part, PartModule& m);
+// WP-48a: FixedUpdate (and ColorChanger's Update) of one editor part's light and colour modules
+void LightingEditorTick(Part& part);
 
 }  // namespace ksp::physics

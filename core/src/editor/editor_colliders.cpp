@@ -7,6 +7,7 @@
 #include "ksp/parts/available_part.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_colliders.hpp"
+#include "ksp/parts/part_model_rig.hpp"
 #include "ksp/physics/mu_part_colliders.hpp"
 #include "ksp/physics/wheel_models.hpp"
 #include "ksp/unity/quaternion_native.hpp"
@@ -79,6 +80,11 @@ bool EditorModelColliders::Colliders(Part& part, std::vector<EditorPartCollider>
         known = true;
         break;
     }
+    if (!known && live_)
+        if (const std::shared_ptr<mu::PartModelRig> rig = live_(part); rig && rig->Valid()) {
+            shapes = rig->Colliders(true);
+            known = !shapes.empty() || !rig->Colliders().empty();
+        }
     if (!known && mu_ != nullptr) {
         shapes = mu_->Shapes(part);
         known = !shapes.empty();

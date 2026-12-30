@@ -18,6 +18,7 @@
 #include "kspcore/kspcore_debug.h"
 #include "kspcore/kspcore_space_center.h"
 #include "kspcore/kspcore_tracking.h"
+#include "capi_craft.h"
 
 #define SUN 0
 #define KERBIN 1
@@ -62,6 +63,9 @@ static void copy_node(const kspcore_confignode* from, kspcore_confignode* to, in
         kspcore_confignode* c = kspcore_confignode_child_at(from, i);
         /* the asteroid's save knows fewer vessel modules than this game: it gets the pad craft's node */
         if (modules != NULL && strcmp(kspcore_confignode_name(c), "VESSELMODULES") == 0) c = modules;
+        /* the asteroid's copy (the one without change_crew) takes no CometVessel: CometVessel.cs:126, a VesselModule that is always active
+         * (VesselModule.cs:44), removes itself from a vessel without a comet part, so no save of the game has one on an asteroid */
+        if (!change_crew && strcmp(kspcore_confignode_name(c), "CometVessel") == 0) continue;
         copy_node(c, kspcore_confignode_add_node(to, kspcore_confignode_name(c)), change_crew, crew, NULL);
     }
 }
@@ -164,6 +168,11 @@ static void make_base(const char* craft, const char* asteroid_save) {
     frames(1);
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
 
+    { /* the fleet is addressed by its place in FLIGHTSTATE: without what ScenarioDiscoverableObjects spawned on the pad */
+        char path[1024];
+        snprintf(path, sizeof path, "%s/%s/quicksave.sfs", saves_dir, save_folder);
+        CHECK(drop_space_objects(path));
+    }
     root = load_save("quicksave");
     state = flight_state(root);
     ut0 = number(state, "UT");
@@ -335,15 +344,23 @@ static const char* listed(void) {
     return text;
 }
 
-/* the vessels of FlightGlobals: lines "(index) name: situation" */
+/* The vessels of FlightGlobals: lines "(index) name: situation". The fleet of the save has one asteroid (the rock, checked by name below);
+ * ScenarioDiscoverableObjects adds further asteroids and comets while it runs (ScenarioDiscoverableObjects.cs:183), which are not counted:
+ * however many there are, they are one, the rock. */
 static int craft_count(void) {
     const char* p = listed();
-    int n = 0;
+    int n = 0, rock = 0;
     for (; p != NULL; p = strchr(p, '\n')) {
+        const char* name;
         if (*p == '\n') ++p;
-        if (*p == '(') ++n;
+        if (*p != '(') continue;
+        name = strchr(p, ' ');
+        if (name != NULL && (strncmp(name + 1, "Ast. ", 5) == 0 || strncmp(name + 1, "Comet ", 6) == 0 || strncmp(name + 1, "UnknownComet", 12) == 0))
+            rock = 1;
+        else
+            ++n;
     }
-    return n;
+    return n + rock;
 }
 
 static int is_listed(const char* name, const char* where) {
@@ -409,7 +426,8 @@ static void vessels(void) {
         const kspcore_confignode* was = child(flight_state(base), "VESSEL", i);
         bad += differences(was, child(flight_state(now), "VESSEL", i), text_of(was, "name"));
     }
-    CHECK(kspcore_confignode_get_node(flight_state(now), "VESSEL", COPIES + 2) == NULL);
+    for (i = COPIES + 2; kspcore_confignode_get_node(flight_state(now), "VESSEL", i) != NULL; ++i) /* only what the spawner added */
+        CHECK(strcmp(text_of(kspcore_confignode_get_node(flight_state(now), "VESSEL", i), "type"), "SpaceObject") == 0);
     CHECK(bad == 0);
     kspcore_confignode_release(now);
 

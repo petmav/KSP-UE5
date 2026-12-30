@@ -9,6 +9,7 @@ add_library(kspcore STATIC
     dotnet/ucrt_libm_gen.cpp
     dotnet/number.cpp
     dotnet/random.cpp
+    dotnet/safe_file.cpp
     dotnet/text.cpp
     dotnet/version.cpp
     unity/vector.cpp
@@ -41,6 +42,7 @@ add_library(kspcore STATIC
     ui/hud_gather.cpp
     ui/hud_host.cpp
     ui/tracking_station.cpp
+    ui/maneuver_tool.cpp
     ui/resource_display.cpp
     ui/screen_messages.cpp
     curves/double_curve.cpp
@@ -96,6 +98,8 @@ add_library(kspcore STATIC
     orbit/patched_conics.cpp
     orbit/patched_conic_solver.cpp
     orbit/maneuver_node.cpp
+    orbit/transfer_math.cpp
+    orbit/transfer_search.cpp
     orbit/trajectory.cpp
     events/base_game_event.cpp
     events/game_events.cpp
@@ -229,6 +233,7 @@ add_library(kspcore STATIC
     space_center/scene_drivers.cpp
     input/input_lock_manager.cpp
     input/input_binding.cpp
+    input/flight_ui_mode_controller.cpp
     input/key_binding.cpp
     input/axis_binding.cpp
     input/extended_input.cpp
@@ -247,6 +252,7 @@ add_library(kspcore STATIC
     parts/texture_header.cpp
     parts/part_colliders.cpp
     parts/part_model.cpp
+    modules/lighting_modules.cpp
     parts/part_model_rig.cpp
     parts/part.cpp
     parts/part_modules.cpp
@@ -446,6 +452,7 @@ add_library(kspcore STATIC
     capi/kspcore_space_center.cpp
     capi/kspcore_career.cpp
     capi/kspcore_commnet.cpp
+    capi/kspcore_space.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
     capi/kspcore_frame.cpp
@@ -456,6 +463,7 @@ add_library(kspcore STATIC
     capi/kspcore_light.cpp
     capi/kspcore_view.cpp
     capi/kspcore_tracking.cpp
+    capi/kspcore_transfer.cpp
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
@@ -468,6 +476,7 @@ add_library(kspcore STATIC
     capi/kspcore_debug.cpp
     host/rails_vessels.cpp  # WP-FIX-12
     host/tracking_station_host.cpp
+    host/transfer_host.cpp
     host/part_window.cpp
     host/editor_pick.cpp
     host/editor_host.cpp
@@ -478,9 +487,15 @@ add_library(kspcore STATIC
     host/part_transforms.cpp
     host/scene_hooks.cpp
     host/processing_host.cpp  # WP-28c
+    host/space_objects_host.cpp  # WP-38e
+    modules/space_object_prefabs.cpp  # WP-38e
     host/moving_colliders.cpp
+    host/model_rules.cpp
+    host/fairing_colliders.cpp
+    host/claw_ray.cpp
     host/flight_frame.cpp
     host/fx_host.cpp
+    host/lamps_host.cpp
     host/scene_light.cpp
     host/scatter_stream.cpp
     host/settings.cpp

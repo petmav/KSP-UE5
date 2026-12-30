@@ -44,6 +44,7 @@ struct RigNode {
     Vector3f ls{1.0f, 1.0f, 1.0f};                 // local scale
     const Node* src = nullptr;                     // the .mu node (colliders, tag / layer, wheel chunk); null for the synthetic "model"
     bool active = true;                            // GameObject.activeSelf (WP-UE-10): PartReader makes every GameObject active (PartReader.cs:205)
+    bool colliders = true;                         // false: its Collider components were destroyed or disabled (WP-FIX-19)
     std::vector<int> children;
 };
 
@@ -99,6 +100,8 @@ public:
     // GameObject.SetActive / activeInHierarchy (WP-UE-10): the node and every node above it are active
     void SetActive(int node, bool active);
     bool ActiveInHierarchy(int node) const;
+    // GetComponentsInChildren<Collider>() of the node, each destroyed or disabled for good (WP-FIX-19)
+    void RemoveColliders(int node);
     // Transform.IsChildOf: true for the node itself and for every node below `ancestor`
     bool IsChildOf(int node, int ancestor) const;
     // back to the prefab transforms (activeSelf stays)
@@ -118,7 +121,8 @@ public:
 
     // The collider shapes of the model in part space at the rig's CURRENT local transforms (pre-order, as BuildPartColliders: at the prefab
     // poses the two agree exactly; after SampleClip the animated colliders of a gear leg are at their sampled poses)
-    std::vector<PartColliderShape> Colliders() const;
+    // `activeOnly`: without those of inactive GameObjects, which are not in the physics scene (WP-FIX-19)
+    std::vector<PartColliderShape> Colliders(bool activeOnly = false) const;
     const std::vector<RigNode>& Nodes() const { return nodes_; }
 
 private:

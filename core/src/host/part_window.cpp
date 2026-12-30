@@ -6,12 +6,14 @@
 #include <variant>
 
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/core/log.hpp"
 #include "ksp/editor/editor_logic.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/modules/base_event.hpp"
 #include "ksp/modules/base_field.hpp"
 #include "ksp/modules/cs_expr.hpp"
+#include "ksp/modules/misc_modules.hpp"
 #include "ksp/modules/module_part_variants.hpp"
 #include "ksp/modules/module_structural.hpp"
 #include "ksp/modules/part_module.hpp"
@@ -38,6 +40,15 @@ float SqrDistanceFromActive(const Part& p, const Vessel& active) {
 }  // namespace
 
 namespace {
+// UI_ChooseOption's names (ModulePartFirework.cs:202-213 puts them into the control; the port keeps them in the module). Empty: none.
+std::vector<std::string> ChooseOptions(const PartModule& m, std::string_view fieldName) {
+    if (const auto* firework = dynamic_cast<const ModulePartFirework*>(&m)) {
+        if (fieldName == "trailType") return firework->trailDisplay;
+        if (fieldName == "burstType") return firework->burstDisplay;
+    }
+    return {};
+}
+
 // BaseField.GuiString's value part. A format of guiFormat that kspcore's number formatter does not have yet (Mono's other custom
 // and N / P formats) must not fail the window: the value then shows unformatted.
 std::string ValueText(const BaseField& f) {
@@ -117,6 +128,12 @@ std::vector<PartWindowItem> ListPartWindow(Part& p) {
             it.groupStartCollapsed = f->group.startCollapsed;
             // UIPartActionLabel: BaseField.GuiString (BaseField.cs:705) without the name in front
             it.valueText = ValueText(*f);
+            // C# UIPartActionChooseOption: the window shows the chosen name, not its number
+            if (const std::vector<std::string> names = ChooseOptions(m, it.name); !names.empty()) {
+                const auto value = f->GetValue();
+                if (const int32_t* at = std::get_if<int32_t>(&value); at != nullptr && *at >= 0 && static_cast<size_t>(*at) < names.size())
+                    it.valueText = KSP::Localization::Localizer::Format(names[static_cast<size_t>(*at)]);
+            }
             const UI_Control* control = SceneControl(*f);
             it.control = control != nullptr ? control->typeName : "UI_Label";
             out.push_back(std::move(it));
@@ -153,7 +170,11 @@ bool PressPartEvent(Part& p, std::string_view eventName, int moduleIndex) {
         if (!m.isEnabled) continue;
         for (const auto& e : m.Events()) {
             if (e->name() != eventName || !CanActivateEvent(*e, p)) continue;
-            e->Invoke();  // :47
+            try {
+                e->Invoke();  // :47
+            } catch (const std::exception& ex) {  // Unity's EventSystem logs it; the frame goes on
+                log::Error(m.ClassName() + "." + e->name() + " threw: " + ex.what());
+            }
             return true;
         }
     }
@@ -181,7 +202,8 @@ BaseField* ChangeableField(Part& p, int moduleIndex, std::string_view fieldName)
     const bool toggle = c.Is("UI_Toggle") && std::holds_alternative<bool>(f->GetValue());
     const bool range = c.Is("UI_FloatRange") && std::holds_alternative<float>(f->GetValue());
     const bool cycle = c.Is("UI_Cycle") && std::holds_alternative<int32_t>(f->GetValue()) && !c.stateNames.empty();
-    return toggle || range || cycle ? f : nullptr;
+    const bool choose = c.Is("UI_ChooseOption") && std::holds_alternative<int32_t>(f->GetValue()) && !ChooseOptions(m, fieldName).empty();
+    return toggle || range || cycle || choose ? f : nullptr;
 }
 
 // object.Equals for the value types these controls hold (bool, float, int, string)
@@ -233,7 +255,11 @@ bool GetPartFieldControl(Part& p, int moduleIndex, std::string_view fieldName, P
     const UI_Control& c = *SceneControl(*f);
     out.toggle = c.Is("UI_Toggle");
     out.cycle = c.Is("UI_Cycle");
-    if (out.toggle) {
+    out.choose = c.Is("UI_ChooseOption");
+    if (out.choose) {
+        out.value = std::get<int32_t>(f->GetValue());
+        out.maxValue = static_cast<double>(ChooseOptions(*p.Modules()[moduleIndex], fieldName).size()) - 1.0;
+    } else if (out.toggle) {
         out.value = std::get<bool>(f->GetValue()) ? 1.0 : 0.0;
     } else if (out.cycle) {
         out.value = std::get<int32_t>(f->GetValue());
@@ -259,6 +285,13 @@ bool SetPartField(Part& p, int moduleIndex, std::string_view fieldName, double v
         // C# UIPartActionCycle.cs:45-53 (OnTap): one click, the next state and after the last the first; `value` has no part in it
         const int32_t count = static_cast<int32_t>(c.stateNames.size());
         SetFieldValue(p, moduleIndex, *f, ModuleValue(static_cast<int32_t>((std::get<int32_t>(f->GetValue()) + 1) % count)));
+        return true;
+    }
+    if (c.Is("UI_ChooseOption")) {  // the arrows of UIPartActionChooseOption: `value` is the name's number
+        const int count = static_cast<int>(ChooseOptions(*p.Modules()[moduleIndex], fieldName).size());
+        const int at = static_cast<int>(value);
+        if (at < 0 || at >= count) return false;
+        SetFieldValue(p, moduleIndex, *f, ModuleValue(static_cast<int32_t>(at)));
         return true;
     }
     // C# UIPartActionFloatRange.cs:50 OnValueChanged: the slider's position, snapped to a step counted from minValue
@@ -368,7 +401,9 @@ std::vector<PartOptionRow> ListPartOptions(Part& p) {
             BaseField* f = pm.Fields()[j];
             if (!CanActivateField(*f, p) || !f->guiInteractable || SceneControl(*f) == nullptr) continue;
             const UI_Control& c = *SceneControl(*f);
-            if (!c.controlEnabled || !c.Is("UI_Cycle") || !std::holds_alternative<int32_t>(f->GetValue())) continue;
+            const std::vector<std::string> names = ChooseOptions(pm, f->name());
+            const bool choose = c.Is("UI_ChooseOption") && !names.empty();
+            if (!c.controlEnabled || !(c.Is("UI_Cycle") || choose) || !std::holds_alternative<int32_t>(f->GetValue())) continue;
             if (!InputLockManager::IsUnlocked(c.requireFullControl ? ControlTypes::TWEAKABLES_FULLONLY : ControlTypes::TWEAKABLES_ANYCONTROL))
                 continue;
             PartOptionRow row;
@@ -376,7 +411,9 @@ std::vector<PartOptionRow> ListPartOptions(Part& p) {
             row.name = f->name();
             row.guiName = f->guiName;
             row.index = std::get<int32_t>(f->GetValue());
-            if (auto* nodes = dynamic_cast<ModuleDynamicNodes*>(&pm); nodes != nullptr && row.name == "setIndex") {
+            if (choose) {
+                for (const std::string& tag : names) row.options.push_back(KSP::Localization::Localizer::Format(tag));
+            } else if (auto* nodes = dynamic_cast<ModuleDynamicNodes*>(&pm); nodes != nullptr && row.name == "setIndex") {
                 row.options = nodes->stateNames;  // ModuleDynamicNodes.cs sets the control's stateNames from its node sets
             } else {
                 for (const std::string& tag : c.stateNames) row.options.push_back(KSP::Localization::Localizer::Format(tag));

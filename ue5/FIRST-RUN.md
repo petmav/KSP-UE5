@@ -34,6 +34,10 @@ Before the start: `ue5\GameAssets\eva` must hold `models.json` (`ue5\Tools\READM
 * the right mouse button on the kerbal opens its part window;
 * kerbals of other suits (a save with vintage, future or slim suits), men and women: the right suit, the right head.
 
+Later in the VAB (WP-UE-41b): right click on a fuel tank and move the amount sliders, choose another variant; "Groups" on the tool bar, click a
+part, choose a group, add and remove an action; pick a branch up and save it on the tab "Sub", take it again, delete it; in the craft list
+click a ship's name.
+
 ## Before anything starts
 
 1. Stop everything heavy: builds, tests, other agents, picture and language models. Nothing else may use the graphics card.

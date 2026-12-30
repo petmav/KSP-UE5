@@ -12374,3 +12374,437 @@ unchanged. One gate changed: `capi.inventory` (above).
 - Three construction contract types throw when they are made (`ContractDefs::PreBuiltCraftDefs` and `constructionParts` are never loaded in the hosted game), and the firework launcher
   has no presets (`FireworkEnvironment`). Found by reading, with a search for plain variables of the headers that no source file sets; `tools/wpfix20/unset_hooks.py` looks at
   `std::function` hooks only.
+
+## WP-FIX-19: the collider gaps WP-FIX-17 left open (branch `wpfix19`, on int14)
+
+| item | before | now |
+|---|---|---|
+| part variants (ModulePartVariants GAMEOBJECTS, 13 parts), flag parts (FlagDecalBackground MESH) | the colliders of all variants collided at once | only those of the chosen one, in flight and in the editor, also after a change and after a save and load |
+| other objects a module switches off or throws away (ModuleJettison, ModuleAnchoredDecoupler, ModuleStructuralNode, ModuleServiceModule, ModuleParachute) | their colliders stayed | gone with the object |
+| the shroud of an engine while it is on, `isFairing = False` | collided as part of the engine | does not: KSP disables its colliders until it is thrown off (ModuleJettison.cs:392-420). No stock part gains by it: `tools/wpfix19/shroud_colliders.py` finds solid colliders in three shrouds (Size3AdvancedEngine, liquidEngineMini, engineLargeSkipper), all `isFairing = True`, and those left the engine before too (they hang under the part below) |
+| fairings | no colliders but the base's; the panels vanished at the deploy | the panels are walls; deployed they are bodies that fly off and hit things |
+| lamps that can be aimed (groundLight1, groundLight2) | did not turn at all | turn with their two sliders (ModuleLight.cs:419), colliders and drawn model |
+| a panel, radiator or antenna that hits something | nothing told it | breaks above `impactResistance` (ModuleDeployablePart.cs:854) |
+| a claw | its ray was never answered: no claw could grab in the hosted game | grabs (ModuleGrappleNode.cs:512), also what already lies on it when its arm comes out |
+| a vessel that lies on another one (anchored after 1.5 s, Vessel.cs:1105) | an arm that came up went through it; two ports that pull at each other could not free it | the push breaks the anchor, the pull lets it go (Part.cs:8686) |
+
+Code: `host/model_rules.*` (which objects a module switches, the lamps' angles), `host/moving_colliders.*` (watches those parts too), `host/fairing_colliders.*`, `host/claw_ray.*`,
+`editor/editor_colliders.*` (the live model instead of the prefab for such parts), `physics/contact_host.*` and `physics/physical_object.*` (contacts with a body of no vessel).
+
+**Exact, approximate, changed**
+
+| what | state |
+|---|---|
+| which variant's objects are active | exact: the state the model host already drew |
+| inertia tensor of a part with variants or a shroud | exact in what it counts: the colliders that are on once the part has started. In KSP the variant is applied before the Rigidbody is made (Part.cs:1727, :1874), the shroud's colliders go in the first LateUpdate, and the tensor is read a frame later (:1889-1890). This moves a state hash, see below |
+| lamp angles and their limits | exact (ModuleLight.cs:419) |
+| shape of a fairing's wall | exact points (FairingPanel.cs:711, ColliderChunk.cs:23): `nCollidersPerArc` convex pieces per panel and section, one hull per panel at the nose. The inner side of a piece is a chord, so the free room inside is less than the drawn one (0.847 of the inner radius at the middle of a piece with 5 of 14 sides); that is KSP's geometry too |
+| panels after the deploy | exact: mass (area times UnitAreaMass), velocity, ejection force, no contact for 0.05 s (physicalObject.cs:22), thrown away at high warp or beyond 1 km. Approximate: the tensor of a clamshell half (of its pieces) |
+| a closed fairing | **changed**: hollow. KSP puts solid frustums there (`ClosedColliders`, ModuleProceduralFairing.cs:1389-1396), which only the parts of its own vessel ignore; a payload that comes loose inside overlaps them and would be pushed out through the wall (from the code, not seen in KSP). Here the solids only give the tensor, and the payload lies in the shell |
+| a hit on the wall of an open or interstage fairing | **changed**: it counts for the part; KSP counts only the part's own and the closed colliders (Part.cs:3539-3590) |
+| the claw's ray | approximate: it starts 4 cm behind the node. Jolt leaves bodies that rest on each other up to 2 cm inside each other, PhysX does not, and the stock claw's node is itself 12 mm below the surface of its cap; a ray that starts in the load does not see it. What is hit behind the node counts as at the node; the claw's own vessel does not count there |
+| the push of a moved collider against an anchored vessel | approximate: `m overlap / dt^2` over the anchor's break force, with the overlap beyond Jolt's 2 cm and the lighter of the two masses (`ContactHost::PushAnchors`). Jolt takes an overlap out without a force, so the anchor never felt it |
+| a contact with a body of no vessel (panel, shroud) | exact now: it has the body's mass and an exit; before the mass was 0 and the exit never came |
+
+Not taken over: the `drag` and `angularDrag` of the part's Rigidbody, which KSP gives the panel (:1774, :1818); flags stuck on a panel stay behind; the joint KSP makes between payload and
+closed fairing, and the drag cubes, are as before.
+
+**Found on the way and fixed**
+
+- **A body that is built again in the middle of a tick lost that tick's forces** (gravity, drag, thrust): `VesselPhysics::Rebuild` inside the physics step threw the buffered
+  forces away. It happens when a collider appears or goes (a broken panel, a jettisoned shroud, a fairing). They are carried over now, once.
+- What a part's button throws is logged and the other commands of the frame still run, as in Unity (`host/part_window.cpp`). Found with the button of a part whose model lacks its
+  clip ("Toggle" of ModuleAnimateGeneric); that case itself is WP-FIX-16's `HasClip`.
+
+**As in the C#, although it looks like a fault**: a vessel that has lain on another one for 1.5 s stays in the air when that one's door or shield goes out from under it. The anchor
+is a joint to the world with a break force of 1.05 times the weight, and `Part.OnCollisionExit` (Part.cs:3498) takes it away only for a part that touched the terrain. It ends with a
+push, with a docking port in range, with throttle or wheels, on rails, and after a load. From the code; to be looked at in a running KSP.
+
+**The rover that creeps on the ramp with its brakes on: KSP's own wheel law, not the slide on Tylo, and not changed**
+
+- Tylo (WP-FIX-13): the slope is steeper than the tyres hold below their adherent slip, so the craft slides at the speed where the friction curve meets the slope.
+- The ramp: 24 degrees are inside what the tyres can hold. The cause is `VehiclePhysics/Wheel.cs:78-82`: a wheel's inertia is at least 0.01. A locked wheel answers a rolling
+  speed v with at least `v / r * I / dt_substep / r` (:172, :189-221). With r = 0.157 m and 8 substeps (`WHEEL_SUBSTEPS_ACTIVE`) that is the push of 3.2 t per wheel, on a rover of
+  0.3 t: it overshoots in every tick. The rolling force swings between its limits (measured: 27 to 39 mm/s to and fro, a cycle of 6 ticks), and the average is not quite zero.
+  Across the slope it is worse: the swing uses up the friction circle (:225-232), and the rover drifts at `0.5 tan(slope) / mu`.
+- `tools/wpfix19/slope_creep_reference.py` is that law alone, written from the C#. A rover of 0.3 t on four roverWheel2, brakes on, mm/s down the slope:
+
+| slope | across: C# law | across: core | along: C# law | along: core | one substep, or no floor on the inertia |
+|---|---|---|---|---|---|
+| 5 | 72.89 | 72.88 | 1.2 | 1.55 | 0 |
+| 15 | 223.2 | 223.1 | 17 | 4.2 to 5.6 | 0 |
+| 24.5 | 379.7 | 379.7 | 0.0 to 8.4 | 0.1 to 8.0 | 0 |
+
+  Along the slope the number depends on how the cycle starts. The low-pass of the tyre force (VehicleBase.cs:840) is not the cause: without it the cycle stays. A heavy rover
+  or a large wheel (the Prospector: 1.25 t, r = 0.47 m) stands still. Not compared with a running KSP; from the code KSP must do the same.
+
+**Tests.** With every rule of this package off, 6 of 50 unit cases (209 assertions), `capi.contact_cases`, `capi.fairing` and `capi.switched_colliders` fail; `capi.moving_colliders`
+passes, so its new save while a bay closes only records what was right before. One rule off at a time: without the ray's look-back or without
+the push `capi.contact_cases` fails at the arm that comes out under a load (the load is lifted and not grabbed, or stays where it was), without the catch at the button's exception
+or without the release by a torque their unit cases.
+
+- `tests/test_fairing_colliders.cpp` (5 cases), `tests/test_moving_colliders.cpp` (3 new cases), `tests/test_vessel_wheels.cpp` (1: the table above),
+  `tests/test_contact_scenarios.cpp` (1: the docking torque and the anchor), `tests/test_deployables.cpp` (1: a button that throws).
+- `capi.switched_colliders`: a synthetic part with two variants and a flag part, a probe falls on the one that is chosen; change in the editor, save, load. An engine with its
+  shrouds on: the probe falls through them (without the rule it lies on the upper one, at 3.24 m instead of 0.39 m).
+- `capi.fairing`: a craft stands on its closed fairing, saved and loaded, deployed.
+- `capi.contact_cases`: a claw with its arm in and out, two ports with a shield between them, saved and loaded in both states.
+- `capi.moving_colliders`: also a save while the bay is closing.
+
+By hand, with the models of the unmodded install (`tools/wpfix19/contacts_by_hand.c`, read only, nothing of it is committed): a load falls 0.7 to 1.3 m onto the device.
+
+| device | arm in / shield closed | arm out / shield open |
+|---|---|---|
+| GrapplingDevice | lies on it, 2 vessels | grabbed after 0.42 s |
+| smallClaw | lies on it, 2 vessels | grabbed after 0.40 s |
+| dockingPort1 | lies on the shield, "Disabled", 2 vessels | docked after 0.30 s |
+
+The six stock crafts with a fairing (FAR SkyEye and Stratolauncher on the runway; Ariane 5, ComSat Lx, GDLV3 and Z-MAP Satellite Launch Kit on the pad) keep all their parts in
+one vessel for 5 s and after the deploy, the same with the walls switched off. (FAR SkyEye put on the launch pad breaks up, with and without the walls: WP-FIX-18 says why.)
+
+**A state hash moves: part variants.** The only cause is the rule of the variants: with it alone taken back (`variant->infoGameObjects` in `host/model_rules.cpp`), every value of
+`main` returns, frame count included (measured on 67cfcbd1 plus the include of the next commit, `main` 3a16d647; #150 left `main`'s values as they were).
+
+| flight | `main` | this branch (088f0640) |
+|---|---|---|
+| `capi.kerbalx_orbit`; orbit leg of `capi.save_twin_plain` and `_saves` | `1bf3edcdaef15470`, 15,206 frames, orbit 89,876 by 77,689 m | **`8d39c920fe2b9008`**, 15,203 frames, orbit 89,989 by 77,635 m |
+| the same flight with the autosave on (`capi.save_twin_autosave`) | `88070a57bd988b81` | **`69b1c80b01ab389b`** |
+| the rover on the runway (second leg of the three) | `3e679ae85414adbb` | `3e679ae85414adbb` |
+| `capi.flight_slice`, `_twin` | `2c4ae66445a41c81` | `2c4ae66445a41c81` |
+
+The Kerbal X has one part that it reaches: the Poodle of the core stage (`liquidEngine2-2.v2`), whose model has three colliders for its two bells, two of them of the bell that is not
+chosen. All three counted in its inertia tensor. In KSP only the one of the chosen bell does: the variant is applied in `ModulesOnStart` (Part.cs:1727), the Rigidbody comes after it
+(:1874) and its tensor is read last (:1890). No capture holds a tensor of this part, so this is from the code. `ctest` does not notice the move: these tests print the hash and compare
+only the legs with each other.
+
+**Gates**, own runs on 088f0640 (`main` 048b257e merged, fresh build, Windows): ctest 165 of 165, three of them skipped because they need the installed game (`capi.eva_real`,
+`capi.career_real`, `capi.commnet_real`); 1,297 unit cases with 1,791,964 assertions, also in the random orders 11 and 27; `pr_review` 0 failing checks. clang with the address and the
+undefined-behaviour sanitizers (Linux, before the merges of #145, #148 and #150): `capi.contact_cases`, `capi.fairing`, `capi.switched_colliders`, `capi.moving_colliders` without a
+report. Not run: Unreal; the cost of the moved colliders per frame was not measured.
+
+**Open**
+
+- The pieces of a panel that broke and thrown-off shrouds of an engine vanish; KSP lets them fall (`breakPanels`, ModuleDeployablePart.cs:982; `analysis/OPEN-WORK.md`, row 26).
+- The shell does not draw fairing panels, attached or flying, and the core has no interface for it (WP-UE).
+- A claw that grabbed holds as a rigid joint: the pivot ("Free Pivot"), a grab inside the same vessel and the turning of the attach node are seams nobody sets.
+- Struts and fuel lines: the far end's anchor (a few centimetres on the other part's surface) stays at its prefab place (`CModuleLinkedMesh`; the shell does not draw it either).
+- Physical objects (panels, shrouds) in physics warp: their gravity is applied once per tick, not per substep.
+- `PartAddTorque` (`physics/part_forces.cpp`, the reaction wheels) leaves out `vessel.ResetRBAnchor()` (Part.cs:8686): a landed craft that turns with its reaction wheels stays
+  anchored until 1.05 times its weight or 100 kN m are reached, KSP lets go at the first torque. Not changed here (that file is WP-28c's).
+- A launched craft unpacks at once here, in KSP after half a second (`OrbitPhysicsManager.Start` waits in steps of 0.5 s for `FlightGlobals.ready`, which is false until the first
+  FixedUpdate: FlightGlobals.cs:796). Seen with two docking ports of ONE craft that are within 0.5 m of each other at the launch, one with its shield closed: here they meet in the
+  first frame ("Docked (dockee)", through the shield), in KSP the closed one is disabled by then. Not changed: the later unpacking would move every launch and both state hashes.
+  A port that comes from outside is stopped by the shield, and that is tested.
+- The mass and the price of a flag part's size, and its promotion to a part with a body of its own, are not ported.
+
+## WP-07b: the numbers behind the maneuver tool (branch `wp07b`, from main c35ee408)
+
+**Ported** (spec `TransferMath.cs`, `TransferTypeSimple.cs`, `TransferTypeBase.cs`, `TransferDataSimple.cs`, `ManeuverTool.cs`, the deciding parts of `KSP/UI/ManeuverToolUIFrame.cs`):
+`ksp/orbit/transfer_math` (the maths), `ksp/orbit/transfer_search` (the worker: porkchop 292 x 292, ejection-angle scan, intercept search, correction burn), `ksp/ui/maneuver_tool` (targets, refusals and their texts, top panel, Create and its two questions, the node), `host/transfer_host` + `kspcore_transfer.h` (commands 340-347, `kspcore_transfer_get`).
+
+**Dead in KSP, not ported:** `TransferMath.Bisect` (:865); `CalculateStartEndXferTimes` with string names (:677); the overload without a start time (:656, only `AlarmTypeTransferWindow`); `transferCircularize` is never set by the window, so its second ellipse and arrival delta-v never appear and `circularizedV` is always 0; `LambertSolver`'s multi-revolution branch (always called with 0); `ejectionHeading` (written, never read).
+**Left out:** the alarm the window can make (`AlarmTypeManeuver`; the alarm clock is on hold), planet thumbnails (`ManeuverToolCBContainer`) and drawing.
+
+**Deviations from KSP:**
+- The search runs on the game thread in slices of `kUnitsPerTick` work units per frame, not on a worker thread; the order of the calculation is the C#'s.
+- The 10 s limit (`MANEUVER_TOOL_CALC_TIMEOUT`) is counted in work units (4 million to a second), so it does not depend on the frame rate.
+- Another target chosen during a search stops it and starts over (KSP's worker reads the new target in mid-scan).
+- The window computes only while open. `KSPCORE_CMD_TRANSFER_WARP` (warp to the departure) is ours: KSP's window has no such button.
+
+**What KSP itself cannot do (kept):** no transfer from a hyperbolic orbit, from an orbit with e > 0.2, from a landed or flying vessel, or from an orbit inclined more than 5 degrees to the target (unless it is within 5 degrees of 180); no moon of another planet and no planet from a moon (from Mun only Kerbin and Minmus); from a solar orbit every planet is listed twice (the Sun is its own parent, `TransferTypeSimple.cs:1116`); the "time from now" display prints the absolute departure time (:816-848); "leave the following maneuvers" forgets a confirmed deletion of earlier ones (`ManeuverTool.cs:455`); the launch windows of a planet-to-moon row use the source body's solar orbit (`AlignmentTime`).
+
+**Gate:** the independent reference `tools/wp07b/transfer_reference.py` (ctest `transfer.reference`, fed by the dump the `transfer` test writes); not a golden_runner dataset, because no .NET golden of these routines exists. Stock bodies from `harness/golden/serialized/celestial_bodies.serialized.json`, several dates.
+
+| table | values | max abs | max rel | excluded |
+|---|---|---|---|---|
+| Lambert solutions | 9216 | 1.87e-08 | 2.8e-12 | none |
+| ejection / finalize | 3840 | 5.89e-09 | 5.74e-11 | none |
+| launch windows | 654 | 1.22e-06 | 2.73e-10 | Kerbin->Mun and ->Minmus at ut 0: the home world sits on the world origin then, so the longitude is rounding residue |
+| search results | 29 | 1.82e-12 | 2.12e-15 | the porkchop grid is redone for Kerbin->Duna and ->Eve; Laythe->Tylo checks the steps of the intercept stage |
+| moon returns, flown by the reference | 6 | 4.1e-08 | 2.12e-08 | none |
+| misses explained | 3 | 0 | 0 | none |
+
+The reference compares doubles at double tolerance, not ULP: it is a second implementation in another language, not KSP's binary.
+
+**Planned in core and flown as an ideal impulse** (ctest `transfer`): encounters for Kerbin->Mun (periapsis 386627 m from the centre), ->Duna (6595404 m), ->Eve (68355961 m), ->Moho (2542512 m), ->Jool (2.42e9 m, a graze after a Mun flyby on the way out) and Mun->Kerbin (592936 m).
+
+**Where KSP's own method misses (kept, from reading the C#; not tried in the game):**
+- Mun->Kerbin aims a periapsis *radius* of 773500 m (`transferPe` is an altitude used as a radius, `TransferMath.cs:437,:609`) and the burn reaches 592936 m, inside Kerbin's 600000 m surface. The reference flies the same burn with two conics of its own and gets the same radius.
+- Kerbin->Minmus, ->Dres, ->Eeloo from an equatorial parking orbit: no encounter. At the Hohmann arrival the target is 3.14e6 / 1.19e8 / 1.07e9 m from the parking plane, its sphere of influence 2.25e6 / 3.28e7 / 1.19e8 m.
+- The correction burn (`TransferMath.cs:214`) does not come to pass for Dres and Eeloo: `InterceptBody` (:760) walks ten patches, a shorter flight plan ends on an empty one, its closest-approach time is the burn time, and the correction has no flight time. The window then shows a transfer time of 0. No case tried made a second node.
+
+**Cost** (ctest run on this PC, other builds running): Kerbin->Duna 214 frames, 700 ms in all, mean 3.27 ms a frame, worst 10.6 ms, 2137948 work units; KSP's limit is 10 s of wall time on its worker thread.
+
+**Findings in other packages (not changed):** `CelestialBody::transformRight` / `transformUp` are never set in core (the tool derives them from `rotation`; `flight_globals_vessels` / `vessel_motion` read the zero vector); `CelestialBody::minOrbitalDistance` in `kerbol_system_data.cpp` is a placeholder 100000 (the tool computes it with `CelestialUtilities`).
+
+**What the Unreal window has to call:** `KSPCORE_CMD_TRANSFER_OPEN(1)` when it opens and `(0)` when it closes; each frame `kspcore_transfer_get` after `kspcore_frame`; show `error_text` if `error_state`, else the `targets` table with its three headers, the `positions` dropdown, `state_text` while `running`, the five labelled result texts, `low/high_circularization_text`, `help_text`; buttons send `TARGET(body_id)`, `POSITION(i)`, `CANCEL`, `CREATE`; when `question != 0` show the `question_*` dialog and send `ANSWER(0|1|2)`. The button exists only if `available`.
+
+## WP-48a: lights, colour changers and status lamps, core half (branch `wp48a`, from `wpfix20` a18e8f0b, main 94e49fa4 merged)
+
+`ModuleLight`, `ModuleColorChanger` and `ModuleStatusLight` are ported (`src/modules/lighting_modules.cpp`), run in the hosted flight and in the
+editor, and are published through `kspcore_lamps.h`. Nothing draws them yet. Not run in Unreal.
+
+### What runs
+- The switch, the Light action group (key U), the part window's buttons and sliders, symmetry, blinking, rotation and pitch, electric charge,
+  the colour picker (command 360), save / load / visit to the space center.
+- The tick: two new `FlightRole`s (`Light`: FixedUpdate; `ColorChanger`: Start, FixedUpdate, Update) in `physics/part_processing.cpp`; the editor
+  calls `LightingEditorTick` for its parts.
+- Wired on the way: the ablator now finds its `ModuleColorChanger` "shieldChar" and chars the heat shield (`ModuleAblator.cs:236`); landing gear
+  flare and brake status lamp find the light and status modules without a hook.
+
+### Stock data
+The mirror has 43 `MODULE` nodes: `ModuleLight` 14, `ModuleColorChanger` 25, `ModuleStatusLight` 4 (the unmodded game adds two `zDeprecated`
+colour changers). The package description's 52 / 47 / 36 part files are not stock counts.
+
+### Gates
+| Gate | Compared | Result |
+|---|---|---|
+| unit "WP-48a stock lighting modules" vs `tools/wp48a/tables_reference.py` | every field of the 43 nodes; four colour curves at 26 points each (2600 values); 42 tweakable ranges | 0 ULP |
+| `tools.wp48a_tables` | the committed table is what the cfgs give | pass |
+| `capi.lights`, `capi.lights_reference` (`tools/wp48a/lights_reference.py`, 677 checks) | fade of intensity and emissive colour step by step (exact); 0.04 units/s per lamp; out of charge; blinking period in steps; picker and symmetry; save, load, space center; editor; gear; docking port and pod windows; char colour (exact); decoupled and crashed parts; 100 lamps | 0 failed |
+
+The flights use SYNTHETIC part models (the mirror's `.mu` files are empty stubs): nodes named as the cfg names them, with made-up lamp range and
+angle; the gear uses the reduced rig of `data/wheel_models` with a lamp and renderers added in a copy. One run by hand on the unmodded game's
+models showed colours written to the real renderers of the docking port, the Mk1 pod and the heat shield, and real gear and spotlight lamps
+(range, angle from the prefab) switching; it is not a test.
+
+Cost on this PC, 100 spotlights: 0.34 ms per frame off, 0.44 ms on; reading both lists 0.05 ms.
+
+Whole suite on `f5798f283` (main 94e49fa4 merged, fresh build first, then an incremental one after the older tests were updated), 2026-12-24: ctest 157/157,
+`--order-by=rand -rs=11` and `-rs=27` 1287/1287 cases, `pr_review.py` 0 failing. State hashes: flight slice `2c4ae66445a41c81`, rover
+`3e679ae85414adbb`, `capi.kerbalx_orbit` `1bf3edcdaef15470` (without #152), autosave `88070a57bd988b81`. Main's int17 (WP-FIX-21, WP-FIX-22) was
+merged afterwards; on that head (`128daf08d`) only the tests this package touches ran: `capi.lights*`, `capi.processing*`,
+`tools.wp48a_tables`, `tools.wp28c_module_ticks`, `tools.wpfix20_unset_hooks` (9/9) and the unit files `test_modules.cpp`, `test_resource_modules.cpp`,
+`test_fineprint*`, `test_lighting.cpp` (83/83). The case "WP-PERF-1 FieldStore::IndexOf" fails when run without the fineprint tests, which register
+`SentinelModule`.
+
+`progress.csv` is unchanged (WP-48 0.46): the rescore of 2026-12-24 counts this drawing package by what a player can see in Unreal, and nothing is
+drawn yet. Origin of the new data file `testdata/wp48a/lighting_tables.json`: the `PART` cfgs of `testdata/GameData-mirror` through
+`tools/wp48a/tables_reference.py`, sha256 `2998a3d52d37f465a8dab294907da335f2c6ef3a4d486a972fe97851f6f702ab`.
+
+Older tests changed because the classes exist now: `test_modules.cpp` (the unregistered example is `ModuleSurfaceFX`; the two new roles),
+`test_resource_modules.cpp` (the light's own input resource, `ModuleLight.cs:922`), `tools/wpfix20/unset_hooks_allowed.txt` (two hooks have a
+default now), `tools/wp28c/module_ticks.py` (three ticks are called).
+
+### Behaviour of KSP that may surprise (ported as is)
+- A light that runs out of charge switches itself off (`ModuleLight.cs:1043`) and stays off when charge returns. With the Light group still set,
+  one press of U sends "off", the next "on".
+- Docking port lamps are colour changers on the Light group; `ModuleDockingNode` never touches them, so they do not follow the docking state.
+- A dark lamp is `enabled` with intensity 0 when `useAnimationDim` is set; a shell must use both `flags` and `intensity`.
+- The spotlights' cfg key `blinkhMin` (typo) is ignored. There are no difficulty or science-mode conditions in these classes.
+
+### Differences from KSP, not done
+- No part model, no lamps or colours (a `.mu` that is missing gives empty lists).
+- `AdjusterLightBase` (mission part failures): `ModuleLight::intensityAdjusters` exists, no host fills it, and `FailureLight*`'s `ModuleCall` is
+  not hosted.
+- The editor's `part.frozen` (a part held by the cursor) is not modelled.
+- Kerbal EVA suit colour changer: no stock kerbal part has the module; the `suitColorChanger` seam stays unwired.
+
+### For the drawing side (`ue5/`, a later package)
+1. Each frame (or when changed by the shell's own compare) read `kspcore_lamps` and `kspcore_material_colors`; both are complete lists, what is
+   not listed is as the model file has it. Clear what a part had when its entry disappears (part destroyed, scene change).
+2. Lamps: one Unreal spot light per entry at the pose of `node` (rig pose plus `kspcore_snapshot_view.nodes` overrides; rotation and pitch move
+   these nodes), direction Unity's +Z of the node. Visible when `KSPCORE_LAMP_ENABLED` and intensity > 0. Map `intensity`, `range`, `spot_angle`
+   (full cone; Unreal wants the half angle) and the gamma `color` with the same calibration as the other Unity lights of the shell. Stock ranges
+   reach 1200 m; budget shadows.
+3. Colours: a dynamic material instance per part renderer; set `_EmissiveColor` (added times the emissive map), `_TintColor` (the gear flare,
+   an additive quad) and `_BurnColor` (heat shield char: how the KSP shader mixes it needs to be read from the shader). An entry with
+   `KSPCORE_MATERIAL_COLOR_BLOCK` wins over one without for the same node and property.
+4. The part window needs a colour picker where the item `colorChanger` is listed, sending `KSPCORE_CMD_PART_COLOR`.
+
+## WP-FIX-23: a save survives a power cut (branch `wpfix23`, on main `94e49fa4`, main `048b257e` merged)
+
+`ConfigNode::Save` wrote straight over the old file, as KSP does (ConfigNode.cs:1139, `File.Open(FileMode.Create)`). A stop in the middle lost the old and the new save.
+
+### What is written, and how
+
+- Every file of the user goes through `ConfigNode::Save` (persistent, quicksave, named saves, autosave, crafts, the auto-saved ship, subassemblies, upgraded stock crafts and their
+  `.original`, `settings.cfg`, craft `.loadmeta`, mission files) or through a copy (the backups of `Backup/`, the `.missionsfs` copies and craft copies of missions). Both now write
+  `~kspsave-<pid>-<n>.tmp` in the target's folder, flush it (`FlushFileBuffers` / `fsync`) and rename it over the target (`MoveFileExW` with replace and write-through; `rename` and a
+  flush of the folder). `KSPUtil::MoveFile` with overwrite is one replacing rename instead of delete and move. The bytes are those of before. KSP writes no flight log file.
+- A failure leaves the old file as it was, is logged, and is returned as a failed save. Access or sharing errors are tried again 5 times (315 ms in all). Craft and subassembly saves
+  ignored the result until now; the editor now reports the failure and does not launch an older `Auto-Saved Ship`. A failed autosave is tried again after `AUTOSAVE_SHORT_INTERVAL`.
+- A temporary file of a dead process is removed by the next write or save load in its folder. No list shows one (`.tmp`).
+- Backups: the port already made them as GamePersistence.cs:63-100 does (quicksave, autosave, missions; `Backup/<name> (yyyy_MM_dd_HH_mm_ss).sfs`). `SAVE_BACKUPS` of `settings.cfg`
+  did not reach the save model (it always kept 5): fixed. A backup that cannot be copied stops the save, as the exception of `File.Copy` does.
+- A save that is empty, holds zero bytes or is cut off is not loaded. `kspcore_game_load`, `_quickload`, `_resume_flight` and `_fly_vessel` fail with the reason and the name of the newest
+  intact backup (`Backup/<name> (...)`, else `quicksave`), which the same calls load. No C ABI addition, no new command.
+
+### Deviations from KSP
+
+- Temporary file and rename instead of writing in place (the reason above). A save that is a symbolic link keeps its link on Linux; a hard link to a save is not followed. The new file takes
+  the folder's access rights and a new creation time.
+- A damaged save is refused with a message; KSP parses what is there. A damaged file is not copied into `Backup/`, so it cannot push out an intact backup.
+
+### Cost (this PC, drive D:, `safe_save_kill --bench`, 40 saves 1 s apart, medians; other builds running)
+
+| Save | Bytes | Serialise (unchanged) | Write in place | Safe write (95 %, worst) | Backup copy, before / now |
+|---|---:|---:|---:|---:|---:|
+| Kerbal X in orbit | 134,947 | 0.52 ms | 0.49 ms | 4.85 ms (5.54, 5.84) | 0.72 / 5.07 ms |
+| physprofile | 1,270,353 | 3.96 ms | 1.04 ms | 6.15 ms (9.49, 17.41) | 1.59 / 6.65 ms |
+| Kerbal X x151 | 14,482,297 | 51.03 ms | 6.09 ms | 20.82 ms (28.18, 28.53) | 6.94 / 20.54 ms |
+
+- An autosave (backup and save) is about 9 ms longer for the Kerbal X, 10 ms for 1.3 MB and 28 ms for 14 MB, once in 5 minutes. The flush and the rename stay on the game thread: the
+  caller gets the result, and no thread has to be waited for before a read, the next save or the end of the process.
+- With 200 saves of 14 MB back to back (the disk's write queue full) the safe write took 22.6 ms in the median, 445 ms at 95 % and 1.1 s at worst. A game does not save like that, but
+  a disk that is busy with something else can stall one autosave. A worker thread for the autosave alone is the next step if that is seen.
+
+### Tests
+
+- `safe_save.kill`: a program saving 1.27 MB again and again, ended 250 times at random moments. 0 broken, 132 of the 250 ends fell into a write (a temporary file left). The same program
+  writing in place (`--in-place`, run by hand): 17 broken of 250. The POSIX writer, built alone in WSL, was ended 250 times: 0 broken.
+- `safe save: ...` (7 cases): each step made to fail once for a write and for a copy, retries, a read-only and a held file, non-ASCII names and a path over 300 characters, two saves and a
+  load at once, leftovers, every cut of a real save refused, the backup offered. `capi.host` damages the quicksave of a flight and loads it three ways.
+- A killed process is not a power cut: the operating system keeps what was written. That the flush and the rename reach the disk in this order is the documented behaviour of
+  NTFS and of `fsync`, and was not tested by cutting the power.
+
+### Gate (this branch on main `048b257e`, without #152)
+
+- Fresh `core/build` on Windows: 0 build errors. ctest 163 tests: 162 passed or skipped (3 skipped, they need the game folder), and `tools.wpfix20_unset_hooks` failed on the new
+  test seam `SafeWriteFault`; it is now listed in `unset_hooks_allowed.txt` as `test`, and the check was run again by itself. Unit tests in random order 11 and 27: 1,293 cases,
+  1,791,657 assertions, 0 failed. `pr_review.py` 0 failing checks.
+- State hashes unchanged: `capi.flight_slice_twin` `2c4ae66445a41c81`, `capi.kerbalx_orbit` `1bf3edcdaef15470`. No tolerance and no golden was changed.
+
+### Not done, not verified
+
+- Nothing under `ue5/` changed; the shell writes no save itself. Not run in Unreal (on hold).
+- A damaged craft, `settings.cfg` or `.loadmeta` is read as before; only saves are checked.
+
+## WP-38e: asteroids, comets and contracts in the hosted game (branch `wp38e`, from int16 `42721a8c`, `origin/main` `94e49fa4` merged)
+
+The classes were ported (WP-38b, 38c, 38d) and no host ran them. Now flight, space center and tracking station do.
+
+### What runs
+
+| what | spec (`decompiled/KSP-Decompiled/Assembly-CSharp/`) | where |
+|---|---|---|
+| `ScenarioDiscoverableObjects`: `Start` (seed, discovery level of the tracking station, spawn daemon), spawn, expiry, `untrackedIDs` / `discoveredIDs` / `lastSeed` / `sizeCurve` in the save | ScenarioDiscoverableObjects.cs:114, :159, :182, :194, :219 | `src/host/space_objects_host.cpp`, started by `CareerHost::Start` |
+| comets: `CometManager`, `CometVessel.OnStart`, `Update`, `UpdateVFXDimensions`, naming on discovery | CometManager.cs:296, :313; CometVessel.cs:126, :294, :307, :325 | `space_objects_host.cpp`, `src/modules/comet_vessel.cpp` |
+| contracts in the tracking station (the same `CareerHost` as the space center, with `ContractSystem`, `ScenarioContractEvents`, the space object scenario) | Contracts/ContractSystem.cs:13; FinePrint/ScenarioContractEvents.cs:10 | `src/host/tracking_station_host.cpp` |
+| `ScenarioContractEvents`' invoke and the tourists' departure, which no host advanced | FinePrint/ScenarioContractEvents.cs:126, :142 | `CareerHost::Update` |
+| the career's messages (they were dropped: no host set `postMessage`), newest 100 | | `CareerHost::Messages`, `kspcore_space.h` |
+| `ModuleAsteroid.OnStart` / `ModuleComet.OnStart`: seed, primary or secondary state, radius, procedural volume, mass | ModuleAsteroid.cs:68; ModuleComet.cs:183; ProceduralAsteroid.cs:34; ProceduralSpaceObject.cs:93 | `src/modules/space_object_prefabs.cpp` |
+| comet state for the shell (coma, tails: size and direction) and the messages | CometVFXController.cs:308 | `include/kspcore/kspcore_space.h`, `src/capi/kspcore_space.cpp`; additions only, no commands |
+
+Game modes are KSP's: objects appear only when `UnlockedSpaceObjectDiscovery` of the tracking station's level says so (sandbox always;
+a new career not until the tracking station is upgraded). Only owned vessels can be flown from the tracking station (SpaceTracking.cs:586):
+one reaches an object with a craft, and it loads when the craft is near.
+
+### The procedural prefab data
+
+The prefab values ("Procedural/PA_A" to "PC_I": radius, noise mods, sphere vertices) are game data and are not committed.
+`tools/wp38e/extract_space_object_prefabs.py <game> <harness lib> <extraction root>` writes `space_objects/prefabs.cfg` from the player's
+`KSP_x64_Data/resources.assets` (run here from the unmodded copy into the scratchpad: 18 prefabs, 3 spheres). **Without that file an asteroid
+or comet that comes to life keeps the 150 t of its part config**, with a warning. No gate compares a mass against the real game's: the
+saves of the repository hold no asteroid that was ever loaded.
+
+### Checks (measured on this branch)
+
+| check | rows | result |
+|---|---|---|
+| the asteroid KSP spawned into `testdata/saves/physprofile/persistent.sfs`, replayed from its `lastSeed`: name, size, part seed, lifetime, `refTime`, `EPH` | 1 asteroid | equal (lifetime 1e-15, `EPH` 1e-12 relative) |
+| its orbit: position and velocity offsets from the home world | 1 | after ONE rotation about the pole (2.13839e-05 rad, the flight's `Planetarium.InverseRotAngle`; fitted on the position): position 3.4e-05 m of 2.2176e+07 m, velocity 1.2e-11 m/s of 262.7 m/s |
+| `tools/wp38e/reference.py` (from the C#, synthetic prefabs): procedural volume | 20 (2 prefabs x 10 seeds) | 0 ULP |
+| tracking station: spawn, track, forget, space center, save, load twice (the same names after the same warp), 40 days (the untracked of the start are gone, the tracked one not), fly refused, a craft written next to it, mass of a sphere of the drawn radius | 1 flight | pass (mass 1e-5 relative) |
+| 50 years at 100,000 x in the tracking station (230,041 frames, 145 s on this PC under load) | | at most 10 objects and 10 held vessels at once, at least 4,171 spawns |
+| career, tracking station: a recovery completes its contract and pays, a deadline passes, an offer expires, two messages | 3 contracts | pass |
+
+The spawn, orbit, expiry and seed draws themselves are WP-38d's gate (`tools/wp38d/space_objects_reference.py`, unchanged).
+
+### State hashes and what the tests count
+
+Spawning is real in every game, so a flight now holds asteroids next to the craft. Measured by building once with the scenario's `Start`
+switched off: `capi.flight_slice_twin` gives `2c4ae66445a41c81` (the value before this package) and 22 of the 23 tests named below pass;
+with it on, the hash is `98776b45d794cd63`. The hash covers every vessel of the snapshot, so the added vessels are the whole change there.
+KSP does the same in a sandbox: `ScenarioDiscoverableObjects` is `AddToAllGames` and updates at its first `Start`
+(ScenarioDiscoverableObjects.cs:183). `capi.kerbalx_orbit` moves the same way: `ab4a28d8defc96b5` with spawning, `1bf3edcdaef15470`
+(its value without #152) with `Start` switched off. The combined run with #152 will give a third value.
+
+- Tests that counted vessels count craft now (`tests/capi/capi_craft.h`); each such check stays exact.
+- `capi.scatter` compares the hash without space objects: scatter seeds `UnityEngine.Random`, which the spawner draws from.
+- `wp28c` exhaust case: the hot tank is lost on a random draw per tick (Part.cs:4222); the burn is 400 frames instead of 100.
+- `capi.space_center_vessels`: the save's asteroid had been given the pad vessel's `VESSELMODULES`. `CometVessel.Start` removes itself from
+  a vessel without a comet part (CometVessel.cs:126; `Activation.Always`, VesselModule.cs:44), so it now keeps its own real list.
+- A spawned vessel's `pid` came from the operating system's randomness even in a seeded game; it comes from the host's source now.
+- The tracking station's snapshot had never filled `vessel_type` (every vessel read as Debris); it does now.
+- Two tests build their fleet from the pad's quicksave and address vessels by their place in it; they take the spawned objects out first.
+- The tracking station test's asteroid now has `lastObservedTime` = the save's time: with its old one its signal life had run out, and the
+  scenario removed it at the first update, as KSP would (ScenarioDiscoverableObjects.cs:219).
+- The first asteroid of a new sandbox has the name of the one in the real save `testdata/saves/physprofile/persistent.sfs`
+  (`Ast. YRJ-552`): `lastSeed` starts at 0 in both.
+
+- A recovery in the tracking station now pays world firsts (`ProgressTracking` runs there, ProgressTracking.cs:7): the first science from
+  the home world is 3,200 funds; `tools/wp44c/check_tracking.py` computes it from `Contracts.cfg`.
+
+### Gate (one complete run on the branch, this PC, 2026-12-25)
+
+ctest 153 of 154; the one failure was `capi.tracking_station_reference` (the milestone above), fixed in the reference and re-checked by
+running its script on the same run's files. Unit binary in random order, `-rs=11` and `-rs=27`: 1,291 of 1,291 cases, 2,011,822
+assertions, 0 failed. `pr_review.py --base origin/main`: 0 failing. `origin/main` with #150 and #152 is not merged into the branch.
+
+### Deviations from KSP
+
+- `ContractSystem`, the scenario and the comets run in flight, space center and tracking station. KSP also has a `TimeWarp` at the space
+  center; the port's space center has none, so the scenario waits 15 s between checks there.
+- The space objects host keeps a list of added vessel nodes only for tests (`recordAddedNodes` off), and destroys dead space object vessels
+  at the next frame (C# destroys the GameObject at the end of the frame).
+- The tracking station saves through its own `Save`; `CareerHost` does not write back when the scene is left there.
+- Messages are kept as a list of 100 for the shell; `MessageSystem` (read state, saved messages) is not ported.
+
+### Not done
+
+- **No procedural mesh or collider.** An asteroid or comet that comes to life has its mass, but nothing to touch: it cannot be landed on,
+  grabbed by the claw, or hit. **So a drill still finds nothing on a free object** (`ModuleAsteroidDrill.cs:161` casts a ray at it);
+  WP-28c's note "the asteroid's mass module is not hosted" is done, this is what is left. Needed: the mesh from the same sphere and noise
+  (`SphereBaseSO.CreateMesh`), a convex collider of it in the physics, and the claw on it.
+- The drag cube of the size class (`ModuleAsteroid.UpdateDragCube`), the part title rename, the sample experiment's EVA event.
+- Comet fragments from dynamic pressure (`ModuleComet.OnFixedUpdate`), geysers and dust: not hosted.
+- `SentinelScenario` is loaded and saved, its `Start` is not run (it spawns only with a deployed sentinel telescope).
+- `CometVessel`'s other event handlers (persistent id changes, decoupling).
+- Nothing was drawn in Unreal. The shell needs: coma and tails from `kspcore_space_comets`, the messages, and the unknown-object rows the
+  tracking list already has.
+
+### Data files
+
+| file | origin | sha256 |
+|---|---|---|
+| `tests/data/wp38e/space_objects/prefabs.cfg` | `tools/wp38e/reference.py --write` (synthetic, no game data) | `edc3c65897fa28e5192f84a561cb46a13aa263fa732c2350b7751f6fb75c7ff8` |
+| `tests/data/wp38e/volumes.tsv` | the same | `ee3fc0fe51aa86def1d6152de2cc0868f0d3ee8dc610349db1fd56a045372f89` |
+
+## WP-FIX-24: docking mode, construction contracts, firework choices (branch `wpfix24`, from `int17` `9cda559d`)
+
+The three gaps WP-FIX-21 found by reading. All three were real.
+
+### Docking mode
+- `input/flight_ui_mode_controller.{hpp,cpp}`: the mode logic of `FlightUIModeController.cs` (`SetMode` :451, the four button handlers :307-386, map enter / exit
+  :387-415, `Insert` / `Delete` :424). The key filtering by mode, the `Space` rotation toggle and its double tap were already ported; they had no mode to act on.
+- `StageManager::ToggleStageStack` (StageManager.cs:1357): a hidden stage stack locks staging.
+- C ABI (additions, version 2): `KSPCORE_CMD_FLIGHT_UI_MODE` 405, `KSPCORE_CMD_DOCKING_ROTATION` 406, `kspcore_flight_ui` (mode, rotation, hold switch, stage stack).
+- Test `capi.flight_mode`; with the controller's `Update` switched off it fails at the first `Delete`.
+- Deviations from KSP: `GameEvents.OnFlightUIModeChanged` fires on the frame after the change (KSP: when the panels have slid; the panels are the shell's).
+
+What the shell has to do:
+- Read `kspcore_flight_ui` each frame. Lamps of the mode buttons: staging = `stage_stack`, docking = mode 1, map = the map view, maneuver = mode 3 or 4.
+- Buttons: staging sends the `Insert` key in the input frame (in the map mode it switches back, else it shows / hides the stack, as the key does); docking sends
+  `Delete`, or command 405; map sends `KSPCORE_CMD_MAP_VIEW`; maneuver sends command 405 with mode 4 or 0.
+- Docking mode: show the docking panels (translation / rotation lamps from `rotation`, LEDLin.cs:18 / LEDRot.cs:18), collapse the staging list, close the crew
+  hatch dialog on a mode change (CrewHatchDialog.cs:98).
+
+### Construction contracts
+The definitions were read, but no craft passed: (1) `ContractDefs::applicationRootPath` was never set in the hosted game (now the game folder); (2) the
+definitions spell `PreBuiltCraft`, the folder is `PrebuiltCraft` (the path is now matched part by part without regard to case, for Linux); (3) the vessel
+spawner was never connected (`PreBuiltShipSpawner::Install` in `career_host.cpp`), so accepting a contract put no vessel into the world.
+
+**The 48 `*.craft` files of `Squad/Contracts/PrebuiltCraft` in `core/testdata/GameData-mirror` are empty (0 bytes) since the core history was imported.** They
+were not filled in this package: they are the game's own files and the repository is public; that is the user's call. `capi.construction` therefore runs only
+where an unmodded install is named at configure time (`KSP_VANILLA_ROOT`), through `tools/wpfix24/craft_root.py`, which builds a game folder in the build
+folder. **CI does not run it.** It covers, for all three types: offered (or already on offer), accepted by the Mission Control command, one more vessel in the save
+each, saved and loaded while active, completed with the cheat console. Not exercised: meeting the parameters by building or repairing in a spacewalk.
+
+### Firework launcher
+- `FireworkEnvironment::LoadFXDefinitions` (DatabaseGameObject.cs:30, FireworkFXList.cs:17, FireworkFXDefinition.cs:49), called when the game database loads.
+- The part window and `kspcore_editor_part_options` list `trailType` and `burstType` (`UI_ChooseOption`); in flight `kspcore_part_field` reports
+  `KSPCORE_PART_CONTROL_CHOOSE`. The colour pickers' presets come from `GameSettings.fireworkPresetColors`.
+- Tests: `WP-FIX-24 ModulePartFirework` (every trail x burst pair: names, prefabs, crackle, orientation, trail times, picker names), `capi.firework`.
+- Still open: a launched shell is not spawned or drawn in the hosted game (`launchShell`, `cannon` and the atmosphere hook of `FireworkEnvironment` are unset,
+  so the recoil points along a default "up" instead of the cannon's); no colour picker control in the part window.

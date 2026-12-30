@@ -8,7 +8,7 @@
  *   closed   the shelf holds the probe; after a save and load, and after a warp, it still does
  *   opened   the shelf goes down under the probe: it slides off and lies more than a metre lower; also when the bay opened during a warp, and after loading a save
  *            made while the shelf had just begun to move
- *   closed again  a bay that was launched open, saved open, loaded and then closed holds the probe
+ *   closed again  a bay that was launched open, saved open, loaded and then closed holds the probe; also when it was saved while it was closing (WP-FIX-19)
  *
  * The expected heights are the synthetic model's own numbers (SHELF_TOP, the base plate), never what the core reports about its colliders.
  *
@@ -16,6 +16,7 @@
  */
 #include "capi_followups_common.h"
 #include "capi_mu_writer.h"
+#include "capi_craft.h"
 
 /* ---- the model, part space, metres ------------------------------------------------------------------------------------------------ */
 
@@ -132,9 +133,9 @@ static void let_go(void) {
     uint32_t i;
     command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(bay_vessel, "Decouple", 0), 0, 0.0, 0.0, "Decouple");
     frames(2);
-    CHECK(snap()->vessel_count == 2);
-    for (i = 0; i < 2; ++i)
-        if (snap()->vessels[i].id != bay_vessel) probe_vessel = snap()->vessels[i].id;
+    CHECK(craft_in(snap()) == 2);
+    for (i = 0; i < snap()->vessel_count; ++i)
+        if (snap()->vessels[i].vessel_type != KSPCORE_VESSELTYPE_SPACE_OBJECT && snap()->vessels[i].id != bay_vessel) probe_vessel = snap()->vessels[i].id;
 }
 
 static void toggle(void) {
@@ -213,6 +214,18 @@ int main(int argc, char** argv) {
     let_go();
     frames(200);
     expect_held("a shelf that was open and came up");
+
+    /* WP-FIX-19: saved halfway up; the probe is let go when the shelf has had the time to close */
+    fly("open", -1);
+    frames(50);
+    toggle();
+    frames(50);
+    save("closing");
+    fly("closing", -1);
+    frames(150);
+    let_go();
+    frames(200);
+    expect_held("a save made as the shelf was coming up");
     save("closed_again");
     fly("closed_again", -1);
     frames(200);

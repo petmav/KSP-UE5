@@ -162,7 +162,7 @@ std::unique_ptr<ShipConstruct> ShipConstruction::LoadShip() {
 // ShipConstruction.cs:112
 std::string ShipConstruction::SaveShip(ShipConstruct& ship, const std::string& shipFilename) {
     const std::string text = AppRoot() + "saves/" + env.SaveFolder + "/Ships/" + GetShipsSubfolderFor(env.editorFacility) + "/" + shipFilename + ".craft";
-    ship.SaveShip()->Save(text);
+    if (!ship.SaveShip()->Save(text)) return "";  // the C#: the exception of File.Open (ConfigNode.cs:1139)
     CaptureThumbnail(&ship, "thumbs", env.SaveFolder + "_" + GetShipsSubfolderFor(env.editorFacility) + "_" + shipFilename);
     return text;
 }
@@ -171,7 +171,7 @@ std::string ShipConstruction::SaveShip(ShipConstruct& ship, const std::string& s
 std::string ShipConstruction::SaveShip(const std::string& shipFilename) {
     if (!ShipConfig) return "";
     const std::string savePath = GetSavePath(shipFilename);
-    ShipConfig->Save(savePath);
+    if (!ShipConfig->Save(savePath)) return "";
     CaptureThumbnail(env.editorShip, "thumbs", env.SaveFolder + "_" + GetShipsSubfolderFor(env.editorFacility) + "_" + shipFilename);
     return savePath;
 }
@@ -180,7 +180,7 @@ std::string ShipConstruction::SaveShip(const std::string& shipFilename) {
 std::string ShipConstruction::SaveShipToPath(std::string shipName, const std::string& path) {
     if (!ShipConfig) return "";
     shipName = KSPUtil::SanitizeString(shipName, '_', true);
-    ShipConfig->Save(path + "/" + shipName + ".craft");
+    if (!ShipConfig->Save(path + "/" + shipName + ".craft")) return "";
     const std::string playerCraftThumbnailName = GetPlayerCraftThumbnailName(path, shipName);
     std::string text = "thumbs";
     if (env.CurrentGame == nullptr) throw NullReferenceException();
@@ -196,7 +196,7 @@ std::string ShipConstruction::SaveShipToPath(const std::string& gameFolder, Edit
     if (!ShipConfig) return "";
     shipName = KSPUtil::SanitizeString(shipName, '_', true);
     const std::string text = GetShipsPathFor(gameFolder, editorFacility) + "/" + localPath;
-    ShipConfig->Save(text + "/" + shipName + ".craft");
+    if (!ShipConfig->Save(text + "/" + shipName + ".craft")) return "";
     const std::string playerCraftThumbnailName = GetPlayerCraftThumbnailName(text, shipName);
     CaptureThumbnail(env.editorShip, "thumbs", playerCraftThumbnailName);
     return text;
@@ -639,7 +639,7 @@ std::string ShipConstruction::SaveSubassembly(ShipConstruct& ship, const std::st
     std::error_code ec;
     fs::create_directories(dotnet::PathFromUtf8(text), ec);
     const std::string text2 = text + shipFilename + ".craft";
-    ship.SaveShip()->Save(text2);
+    if (!ship.SaveShip()->Save(text2)) return "";
     return text2;
 }
 
@@ -687,8 +687,7 @@ void ShipConstruction::OnPipelineFailed(KSPUpgradePipeline::UpgradeFailOption op
 void ShipConstruction::OnPipelineFinished(const ConfigNode::NodePtr& node, ShipTemplate& tmpl,
                                           const std::function<void(std::unique_ptr<ShipConstruct>)>& onComplete) {
     if (node != tmpl.config) {
-        tmpl.config->Save(tmpl.filename + ".original");
-        node->Save(tmpl.filename);
+        if (tmpl.config->Save(tmpl.filename + ".original")) node->Save(tmpl.filename);  // the C# throws before the craft is rewritten
         tmpl.config = node;
     }
     auto shipConstruct = std::make_unique<ShipConstruct>();

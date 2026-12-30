@@ -169,6 +169,8 @@ bool FKspSliceKerbalXToOrbitTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
+		// as the ctest twin (core/tests/capi/capi_autosave_off.h): a save marks landed debris at the KSC, which then vanishes, and the state hash is another one
+		Subsystem->MutableSim()->SubmitCommand(121 /* KSPCORE_CMD_FLIGHT_AUTOSAVE */, 0);
 
 		FKspHudData Hud;
 		FKspMapData Map;

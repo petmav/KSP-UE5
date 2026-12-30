@@ -28,11 +28,20 @@ public:
     physicalObject(const physicalObject&) = delete;
     physicalObject& operator=(const physicalObject&) = delete;
 
+    // physicalObject.cs:22 Start: rb.detectCollisions = false for colliderDelay (0.05 s), counted in fixed updates; AfterPhysics is one (WP-FIX-19, opt-in)
+    static constexpr float colliderDelay = 0.05f;  // :13
+    void DelayColliders();
+    void AfterPhysics(float fixedDeltaTime);
+
     bool HasRigidbody() const { return world != nullptr && world->IsValid(rb); }
     // physicalObject.cs:48 Update, the decision only: true when the object destroys itself (TimeWarp.CurrentRate > 1 in HIGH mode, or
     // Vector3.Distance(transform.position, ActiveVessel.transform.position) > maxDistance; float positions, Mono rule).
     // `hasActiveVessel` = FlightGlobals.ActiveVessel != null.
     bool UpdateWantsDestroy(const Vector3f& position, bool hasActiveVessel, const Vector3f& activeVesselPosition) const;
+
+private:
+    bool waiting_ = false;
+    float waited_ = 0.0f;
 };
 
 }  // namespace ksp

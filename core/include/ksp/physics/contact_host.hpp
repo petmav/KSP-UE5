@@ -25,7 +25,9 @@
 //   RB anchor           Vessel.AddRBAnchor's FixedJoint (Vessel.cs:1162) as a fixed-to-world weld of the root part's cluster
 //                       (PhysicsWorld::CreateFixedToWorldConstraint); its force read after every step (joint.currentForce), broken as
 //                       PhysX broke it (force > breakForce or torque > breakTorque -> Vessel.OnJointBreak). The rocking of a vessel resting
-//                       on many contacts (WP-20b R2) ends when it anchors (1.5 s still and landed: KSP's rule).
+//                       on many contacts (WP-20b R2) ends when it anchors (1.5 s still and landed: KSP's rule). A collider that an animation
+//                       moves into an anchored vessel breaks it too (PushAnchors, WP-FIX-19). As in the C#, a vessel that lies on another one
+//                       is anchored as well and is NOT let go when that one moves out from under it (Part.cs:3498 only looks at the terrain).
 //   ground probes       Vessel::env.heightFromTerrainProbe (GetHeightFromTerrain's raycast, layer 15), groundRaycast and
 //                       colliderClosestPointsZ (CheckGroundCollision / getLowestPoint over the parts' proxy colliders), checkGroundCollision
 //                       = Vessel::CheckGroundCollision (the placement of a landed vessel at GoOffRails).
@@ -155,6 +157,7 @@ private:
     // One side of a contact, taken from the binding of the step that reported it
     struct ContactSide {
         Part* part = nullptr;        // the collider's part; null: a static collider or a physical object
+        BodyId object = kInvalidBody;  // a physical object's body
         bool bound = false;          // the body is a vessel's
         Vector3d arm;                // from the body's centre of mass to the one of the part's rigidbody
         bool hasRigidbody = false;
@@ -168,6 +171,7 @@ private:
     struct PairMemory {
         Part* colliderPart1 = nullptr;
         Part* colliderPart2 = nullptr;   // null for a static collider
+        BodyId object1 = kInvalidBody, object2 = kInvalidBody;  // physical objects
         uint64_t otherKey = 0;
         bool otherStatic = false;
     };
@@ -175,6 +179,7 @@ private:
         ConstraintId id = kInvalidConstraint;
         BodyId body = kInvalidBody;
         float breakForce = 0.0f, breakTorque = 0.0f;
+        double push = 0.0;  // WP-FIX-19: what a collider that was moved into the vessel would push with in PhysX (the unit of breakForce)
         Vector3f currentForce;
     };
     struct HostedTerrain {
@@ -187,6 +192,7 @@ private:
     VesselPhysics* BindingOfBody(BodyId body, int& cluster) const;
     Vector3d PartRbVelocity(VesselPhysics& vp, Part& part) const;  // physics-frame velocity of the part's rb (centre of mass)
     ContactSide SideOf(VesselPhysics* vp, Part* part, const Vector3d& eventCom) const;
+    ContactSide ObjectSide(BodyId body) const;
     UnityEngine::Collision MakeCollision(const PhysicsWorld::ContactEvent& e, bool mirrored, const ContactSide& self, const ContactSide& other) const;
     // Takes the world's undispatched events and finds their parts. Before the messages, and before a step's joint breaks: these rebind the
     // vessels, and the bodies the events name are gone then (VesselPhysicsHost::beforeBreaks).
@@ -194,6 +200,7 @@ private:
     void DispatchContacts();
     void DispatchPass(const PendingStep& pending, PhysicsWorld::ContactEvent::Kind pass, size_t step,
                       const std::map<std::tuple<BodyId, uint32_t, BodyId, uint64_t>, size_t>& lastStay);
+    void PushAnchors(float dt);
     void UpdateAnchors(float dt);
     PartBuoyancy::Env BuoyancyEnv();
     CollisionEnhancer::Env EnhancerEnv();

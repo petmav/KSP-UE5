@@ -280,7 +280,7 @@ void ModuleProceduralFairing::SetupOcclusionTest(bool) {}
 void ModuleProceduralFairing::JettisonPanels(std::vector<std::shared_ptr<FairingPanel>>& panels, float ejectionForce) {
     Part* p = PartOf();
     if (panels.empty()) return;
-    (void)ejectionForce;
+    if (hooks.jettisonPanels && p != nullptr) hooks.jettisonPanels(*this, panels, ejectionForce);
     if (hooks.makePanelPhysical && p != nullptr) {
         const float unitAreaMass = Get<float>("UnitAreaMass");
         for (size_t c = panels.size(); c-- > 0;) hooks.makePanelPhysical(*p, *panels[c], unitAreaMass);

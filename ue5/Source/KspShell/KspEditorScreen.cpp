@@ -12,6 +12,7 @@
 #include "KspPartModel.h"
 #include "KspPartWindow.h"
 #include "KspShell.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -54,7 +55,21 @@ FKspEditorScreen::FKspEditorScreen(UKspSimSubsystem& InSim)
 				Core->SetPartResourceFlow(WindowPart, Resource, bOpen);
 			}
 		}))
-		.OnClosed(FSimpleDelegate::CreateLambda([this]() { WindowPart = 0; }));
+		.OnClosed(FSimpleDelegate::CreateLambda([this]() { WindowPart = 0; }))
+		.OnAmount(FKspPartAmountChanged::CreateLambda([this](const FString& Resource, double Fraction)
+		{
+			if (FKspSim* Core = Sim.MutableSim())
+			{
+				FKspEditor::Command(*Core, KspEditorCmd::ResourceAmount, int32(WindowPart), 0, Resource, Fraction);
+			}
+		}))
+		.OnVariant(FKspPartVariantPressed::CreateLambda([this](int32 Index)
+		{
+			if (FKspSim* Core = Sim.MutableSim())
+			{
+				FKspEditor::Command(*Core, KspEditorCmd::Variant, int32(WindowPart), Index);
+			}
+		}));
 	Window->SetVisibility(EVisibility::Collapsed);
 	Ui->WindowLayer->AddSlot()[Window.ToSharedRef()];
 }
@@ -116,6 +131,16 @@ void FKspEditorScreen::HandlePartWindow(const FKspInputFrame& Input)
 {
 	// UIPartActionController.cs:390-430: a short right click on a part opens its window, a click beside every part closes it
 	const bool bOverUi = Input.bUiHoverLock || IsPointerOverUi();
+	if (State.bActions)
+	{
+		// EditorActionGroups.Update: a click on a part selects it (with the modifier key also), a click beside every part clears
+		if (Input.KeysDown.Contains(KeyMouseLeft) && !bOverUi && Sim.MutableSim())
+		{
+			FKspEditor::Command(*Sim.MutableSim(), KspEditorCmd::ActionPart, int32(Data.View.HoveredId),
+				int32(FSlateApplication::IsInitialized() && FSlateApplication::Get().GetModifierKeys().IsShiftDown()));
+		}
+		return;
+	}
 	if (Input.KeysDown.Contains(KeyMouseRight) && !bOverUi)
 	{
 		RightDown = FPlatformTime::Seconds();
@@ -160,6 +185,9 @@ void FKspEditorScreen::UpdateWindow()
 		Title = Info->Title;
 	}
 	Window->SetVisibility(EVisibility::SelfHitTestInvisible);
+	TArray<FKspEditorVariant> Variants;
+	FKspEditor::Variants(*Core, WindowPart, Variants);
+	Window->SetVariants(Variants);
 	Window->Update(Title, Items, Resources);
 }
 
@@ -205,6 +233,13 @@ void FKspEditorScreen::Refresh()
 	FKspEditor::Report(*Core, Data.Concerns);
 	FKspEditor::Messages(*Core, Data.Messages);
 	RefreshList(false);
+	FKspEditor::Actions(*Core, State.bActions, Data.Actions);
+	// reading the list reads every file: only when it can have changed
+	if (State.Tab == 3 && bSubsDirty)
+	{
+		bSubsDirty = false;
+		FKspEditor::Subassemblies(*Core, Data.Subassemblies);
+	}
 }
 
 int32 FKspEditorScreen::BuildingLevel(int32 Facility) const
@@ -287,6 +322,13 @@ void FKspEditorScreen::Place()
 			}
 		}
 	}
+	for (FKspEditorPart& Part : Data.View.Parts)
+	{
+		if (Data.Actions.Selected.Contains(Part.Id))
+		{
+			Part.Highlight = FLinearColor(0.0f, 1.0f, 0.0f, 1.0f);
+		}
+	}
 	if (bPresent)
 	{
 		Sim.PlaceEditorParts();
@@ -355,6 +397,14 @@ void FKspEditorScreen::ShowWidgets()
 		Mode.SetHideCursorDuringCapture(false);
 		Controller->SetInputMode(Mode);
 	}
+}
+
+void FKspEditorScreen::ShowActions(bool bOpen)
+{
+	State.bActions = bOpen;
+	WindowPart = 0;
+	const int32 Back = State.Tab == 1 ? KspEditorScreen::Crew : KspEditorScreen::Parts;
+	FKspEditor::Command(*Sim.MutableSim(), KspEditorCmd::Screen, bOpen ? KspEditorScreen::Actions : Back);
 }
 
 void FKspEditorScreen::FocusShip()
@@ -543,8 +593,69 @@ void FKspEditorScreen::Act(FName Name, int32 A, int32 B, const FString& Text)
 	{
 		State.bDescending = !State.bDescending;
 	}
+	else if (Name == "Actions")
+	{
+		ShowActions(!State.bActions);
+	}
+	else if (Name == "ActionGroup")
+	{
+		Command(KspEditorCmd::ActionGroup, A, B);
+	}
+	else if (Name == "ActionAdd")
+	{
+		Command(KspEditorCmd::ActionAdd, A, B, Text);
+	}
+	else if (Name == "ActionRemove")
+	{
+		Command(KspEditorCmd::ActionRemove, A, B, Text);
+	}
+	else if (Name == "ActionReset")
+	{
+		Command(KspEditorCmd::ActionReset, A);
+	}
+	else if (Name == "SubSave")
+	{
+		const FString Title = Text.TrimStartAndEnd();
+		const int32 Result = Title.IsEmpty() ? -1 : FKspEditor::SaveSubassembly(*Core, Title, FString(), false);
+		if (Result == -1)
+		{
+			Ask(TEXT("Not saved"), TEXT("Give the subassembly a name."), { { "cancel", TEXT("Close") } });
+		}
+		else if (Result == 2)
+		{
+			PendingPath = Title;
+			Pending = "SubOverwrite";
+			Ask(TEXT("Overwrite?"), FString::Printf(TEXT("A subassembly named %s exists already."), *Title), { { "sub_overwrite", TEXT("Overwrite") }, { "cancel", TEXT("Cancel") } });
+		}
+		else if (Result != 1)
+		{
+			Refused(TEXT("Not saved"));
+		}
+		bSubsDirty = true;
+	}
+	else if (Name == "SubLoad" && Data.Subassemblies.IsValidIndex(A))
+	{
+		const int32 Result = FKspEditor::LoadSubassembly(*Core, Data.Subassemblies[A].Path);
+		if (Result == 2)
+		{
+			PendingSub = A;
+			Ask(TEXT("Replace it?"), FString::Printf(TEXT("A part is selected. Save its branch over %s?"), *Data.Subassemblies[A].Name),
+				{ { "sub_replace", TEXT("Save over it") }, { "cancel", TEXT("Cancel") } });
+		}
+		else if (Result != 1)
+		{
+			Refused(TEXT("Could not take it"));
+		}
+	}
+	else if (Name == "SubDelete" && Data.Subassemblies.IsValidIndex(A))
+	{
+		PendingSub = A;
+		Ask(TEXT("Delete the subassembly?"), Data.Subassemblies[A].Name, { { "sub_delete", TEXT("Delete") }, { "cancel", TEXT("Cancel") } });
+	}
 	else if (Name == "Tab")
 	{
+		State.bActions = false;
+		bSubsDirty = true;
 		State.Tab = A;
 		HighlightConcern = -1;
 		// the tabs are EditorScreens: the crew tab locks the building
@@ -658,6 +769,27 @@ void FKspEditorScreen::Act(FName Name, int32 A, int32 B, const FString& Text)
 		if (Which == "cancel")
 		{
 			CloseDialog();
+		}
+		else if (Which == "sub_overwrite")
+		{
+			CloseDialog();
+			if (FKspEditor::SaveSubassembly(*Core, PendingPath, FString(), true) != 1)
+			{
+				Refused(TEXT("Not saved"));
+			}
+			bSubsDirty = true;
+		}
+		else if ((Which == "sub_replace" || Which == "sub_delete") && Data.Subassemblies.IsValidIndex(PendingSub))
+		{
+			const FKspEditorCraft Entry = Data.Subassemblies[PendingSub];
+			CloseDialog();
+			const bool bDone = Which == "sub_delete" ? FKspEditor::DeleteSubassembly(*Core, Entry.Path)
+				: FKspEditor::SaveSubassembly(*Core, Entry.Name, Entry.Description, true) == 1;
+			if (!bDone)
+			{
+				Refused(Which == "sub_delete" ? TEXT("Not deleted") : TEXT("Not saved"));
+			}
+			bSubsDirty = true;
 		}
 		else if (Which == "vab" || Which == "sph")
 		{

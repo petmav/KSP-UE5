@@ -26,6 +26,7 @@
 #include "eva_host.hpp"
 #include "mission_host.hpp"
 #include "career_host.hpp"
+#include "ksp/host/lamps_host.hpp"
 #include "ksp/host/commnet_host.hpp"  // WP-39c
 #include "science_dialog.hpp"
 #include "interior_host.hpp"
@@ -33,6 +34,7 @@
 #include "inventory_host.hpp"
 #include "space_center_host.hpp"
 #include "tracking_station_host.hpp"
+#include "transfer_host.hpp"
 #include "ksp/eva/kerbal_eva.hpp"
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/celestial_system.hpp"
@@ -48,11 +50,14 @@
 #include "ksp/host/editor_host.hpp"
 #include "ksp/host/unique_ids_host.hpp"
 #include "ksp/host/fx_host.hpp"
+#include "ksp/host/claw_ray.hpp"
+#include "ksp/host/fairing_colliders.hpp"
 #include "ksp/host/moving_colliders.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/host/part_shading_host.hpp"
 #include "ksp/host/part_window.hpp"
 #include "ksp/host/scatter_stream.hpp"
+#include "ksp/input/flight_ui_mode_controller.hpp"
 #include "ksp/input/flight_input_handler.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
@@ -514,6 +519,8 @@ struct GameHost::Impl : MissionHostScene {
     std::vector<PartWindowItem> windowItems;
     std::vector<PartResourceRow> resourceRows;
     Part* LoadedPart(uint32_t flightId) const;
+    void ListLamps();  // WP-48a: the parts of the loaded vessels, or of the editor's ship, into `lamps`
+    LampLists lamps;
     void ApplyCommands();
     // WP-33b: made by the first call of kspcore_inventory.h, or by a kerbal outside
     std::unique_ptr<InventoryHost> inventory;
@@ -543,10 +550,12 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<PartTransforms> transforms;         // WP-FIX-20: thrust, gimbal, RCS and intake transforms of the parts
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
     std::unique_ptr<MovingColliders> movers;            // WP-FIX-17: the colliders that ride on them
+    std::unique_ptr<FairingColliders> fairings;         // WP-FIX-19: a fairing's panels, on it and flying off
     std::unique_ptr<FxHost> fxHost;                         // WP-UE-16b: effects (before `models` in destruction order)
     std::unique_ptr<EvaHost> eva;                           // WP-32b: kerbals outside the ship
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
     FlightInputHandler fih;
+    std::unique_ptr<FlightUIModeController> uiMode;  // WP-FIX-24
     FrameStagingHost stagingHost;
     std::unique_ptr<StageManager> stageManager;
     std::unique_ptr<QuickSaveLoad> quickSave;
@@ -605,6 +614,7 @@ struct GameHost::Impl::Flight {
     MapObject* MapObjectOf(const Vessel* v);
     MapObject* MapObjectOf(const CelestialBody* b);
 
+    TransferHost transfer;  // WP-07b: the maneuver tool
     Flight(Impl& i, const GameConfig& c) : im(i), cfg(c) {}
     ~Flight();
 
@@ -913,6 +923,8 @@ GameHost::Impl::Flight::~Flight() {
     owned.clear();
     Vessel::SpawnedVessels().clear();
     eva.reset();  // after the kerbals' parts, before the bubble
+    RemoveClawRay();
+    fairings.reset();
     movers.reset();
     wheels.reset();
     ClearFlightHooks();
@@ -940,7 +952,9 @@ GameHost::Impl::Flight::~Flight() {
     fih.OnDestroy();
     FlightInputHandler::fetch = nullptr;
     FlightInputHandler::state = FlightCtrlState();
-    FlightUIModeControllerSeam::present = false;  // FlightUIModeController.cs:258 OnDestroy
+    uiMode.reset();  // FlightUIModeController.cs:258 OnDestroy
+    InputLockManager::RemoveControlLock("lockStage");  // host glue: the next flight's stage stack is shown again
+    InputLockManager::RemoveControlLock("stageDockInMap");
     HighLogic::LoadedSceneIsFlight = false;
     bubble.reset();
     world.reset();
@@ -1019,9 +1033,13 @@ void GameHost::Impl::Flight::Compose() {
     // real colliders from the parts' .mu files, drag-cube boxes where there is no readable model (WP-mucol, the FIXTURE of MuPartColliders)
     const std::string root = cfg.gameRoot;
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
-    bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) { return ClampColliders(p, prefab); };
+    bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) {
+        std::vector<ColliderProxy> c = ClampColliders(p, prefab);
+        if (fairings) fairings->Append(p, c);
+        return c;
+    };
     bubbleOptions.vessel.mutableColliders = [this](const Part& p) { return (eva && eva->HasMovingColliders(p)) || (movers && movers->Moves(p)); };  // WP-32b, WP-FIX-17
-    bubbleOptions.vessel.keepInertia = [this](const Part& p) { return movers && movers->Moves(p); };
+    bubbleOptions.vessel.keepInertia = [this](const Part& p) { return (movers && movers->Follows(p)) || FairingColliders::Of(p) != nullptr; };
     bubble = std::make_unique<PhysicsBubble>(*world, bubbleOptions);
     bubble->FlightIntegrators().kernel = AeroKernel::SoA;  // bit for bit the exact port's results (WP-20d's gates), 2.2 times as fast
     bubble->Install();
@@ -1065,6 +1083,8 @@ void GameHost::Impl::Flight::Compose() {
     wheels->Install();
     movers = std::make_unique<MovingColliders>(*models, *colliders, *bubble);
     movers->Install();
+    fairings = std::make_unique<FairingColliders>(*bubble);
+    InstallClawRay(*bubble);
     // the flight scene's input side as FlightDriver sets it up (tests/test_flight_input_feed.cpp InputScene)
     HighLogic::LoadedSceneIsFlight = true;
     FlightDriver::pause = false;
@@ -1074,9 +1094,10 @@ void GameHost::Impl::Flight::Compose() {
         im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, text.c_str(), d, 1);
     };
     // FlightUIModeController.cs:157 Awake, :194 Start: the scene starts in the staging mode. Without it every binding counts in every mode, and with RCS on
-    // W A S D and the throttle keys translate the ship too (InputBinding.cs:31). No other mode can be chosen yet (docking mode: OPEN-WORK).
-    FlightUIModeControllerSeam::present = true;
-    FlightUIModeControllerSeam::mode = FlightUIMode::STAGING;
+    // W A S D and the throttle keys translate the ship too (InputBinding.cs:31).
+    uiMode = std::make_unique<FlightUIModeController>();
+    uiMode->mapIsEnabled = [this] { return MapShown(); };
+    uiMode->Start();
     fih.Awake();
     fih.Start();
     bubble->SetFlightInputHandler(&fih);
@@ -1551,7 +1572,11 @@ void GameHost::Impl::Flight::CommandSetActiveVessel(uint32_t id) {
 // What Unity does a frame after a vessel was made in flight (Part.decouple / Undock): its OrbitDriver.Start (OrbitDriver.cs:98)
 void GameHost::Impl::Flight::StartNewVessels() {
     for (Vessel* v : FlightGlobals::Vessels)
-        if (v != nullptr && v->orbitDriver != nullptr && startedOrbits.insert(v->persistentId).second) v->orbitDriver->Start();
+        if (v != nullptr && v->orbitDriver != nullptr && startedOrbits.insert(v->persistentId).second) {
+            // Vessel.Start (Vessel.cs:1597) of a space object the scenario just made (WP-38e): unloaded, on rails
+            if (!v->loaded && v->lastBody == nullptr && v->vesselType == VesselType::SpaceObject) v->Start();
+            v->orbitDriver->Start();
+        }
 }
 
 bool GameHost::Impl::Flight::CanUseMap() const {
@@ -1784,6 +1809,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     tw.Update();  // TimeWarp.Update (:255)
     // FlightInputHandler.Update (:145: the key toggles); the bubble runs FixedUpdate itself
     fih.Update();
+    if (uiMode) uiMode->Update();  // FlightUIModeController.Update (:424): the Insert and Delete keys
     if (switching) switching->Update();  // VesselSwitching.Update (VesselSwitching.cs:35)
     UpdateMapView();         // MapView.Update (MapView.cs:352): MAP_VIEW_TOGGLE
     cameraManager.Update();  // CameraManager.Update (CameraManager.cs:62): CAMERA_MODE / CAMERA_NEXT
@@ -1811,6 +1837,7 @@ void GameHost::Impl::Flight::UpdateScript() {
         solver->Update();         // PatchedConicSolver.cs:137
     }
     KSP_FRAME_LAP("update: patched conics");
+    transfer.Frame(componentVessel, solver.get(), im.unscaledDeltaTime);  // WP-07b: ManeuverTool.Update
     if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
     KSP_FRAME_LAP("update: delta-v");
     models->Update();
@@ -2052,6 +2079,7 @@ void GameHost::Impl::StartTrackingStation() {
     d.loop = loop.get();
     d.scheduler = &scheduler;
     d.saveFolder = saveFolder;
+    d.career = &career;
     d.attachHeightPqs = [this] { AttachHeightPqs(); };
     d.applyCommands = [this] { ApplyCommands(); };
     d.screenMessage = [this](const std::string& message, float duration) { MissionScreenMessage(message, duration); };
@@ -2095,7 +2123,8 @@ Enumerator GameHost::Impl::FlightAutoSave() {
         }
         MissionScreenMessage(KSP::Localization::Localizer::Format("#autoLOC_133397"), 2.0f);
         career.Sync();
-        GamePersistence::SaveGame(HighLogic::CurrentGame()->Updated(), "persistent", saveFolder, SaveMode::BACKUP);
+        // WP-FIX-23: a save that failed is tried again after the short interval (in the C# the exception ends the coroutine, FlightAutoSave.cs:64)
+        if (GamePersistence::SaveGame(HighLogic::CurrentGame()->Updated(), "persistent", saveFolder, SaveMode::BACKUP).empty()) continue;
         lastSaveSuccessful = true;
         log::Info(GameSettings::SAVE_BACKUPS > 0 ? "[AutoSave]: Game Backed Up and Saved" : "[AutoSave]: Game Saved");
     }
@@ -2298,8 +2327,19 @@ void GameHost::Impl::ApplyCommands() {
             case KSPCORE_CMD_PART_EVENT:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) PressPartEvent(*p, c.text, c.i1 - 1);
                 break;
+            case KSPCORE_CMD_FLIGHT_UI_MODE:  // WP-FIX-24
+                if (flight && flight->uiMode && InputLockManager::IsUnlocked(ControlTypes::FLIGHTUIMODE) &&
+                    (c.i0 == KSPCORE_FLIGHT_UI_STAGING || c.i0 == KSPCORE_FLIGHT_UI_DOCKING || c.i0 == KSPCORE_FLIGHT_UI_MANEUVER_INFO))
+                    flight->uiMode->SetMode(static_cast<FlightUIMode>(c.i0));
+                break;
+            case KSPCORE_CMD_DOCKING_ROTATION:
+                if (flight) InputBinding::linRotState = c.i0 != 0;
+                break;
             case KSPCORE_CMD_PART_FIELD:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) SetPartField(*p, c.i1, c.text, c.d0);
+                break;
+            case KSPCORE_CMD_PART_COLOR:  // WP-48a
+                if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr) SetPartColor(*p, c.i1, c.text);
                 break;
             case KSPCORE_CMD_PART_RESOURCE_FLOW:
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) SetPartResourceFlow(*p, c.text, c.i1 != 0);
@@ -2340,6 +2380,7 @@ void GameHost::Impl::ApplyCommands() {
             default:
                 if (spaceCenter->Command(c.kind, c.d0, c.text != nullptr ? c.text : "")) break;  // kspcore_space_center.h
                 if (flight && flight->interior && flight->interior->Command(c)) break;          // kspcore_interior.h
+                if (flight && flight->transfer.Command(c)) break;                               // kspcore_transfer.h (WP-07b)
                 if (c.kind >= KSPCORE_CMD_EDITOR_PART_ICON) {  // kspcore_editor.h (WP-41a); a refused command is only logged
                     try {
                         if (editor) editor->Command(c);
@@ -2825,11 +2866,17 @@ bool GameHost::NewGame(int mode, const std::string& saveName) {
     }
 }
 
+// WP-FIX-23: why a save was not read: the damage with the backup to take, or `otherwise`
+static std::string Unreadable(const std::string& file, const std::string& saveName, const char* otherwise) {
+    const std::string damage = GamePersistence::DamageReport(file, saveName);
+    return damage.empty() ? std::string(otherwise) + ": " + saveName + "/" + file : damage;
+}
+
 bool GameHost::LoadGame(const std::string& saveName, const std::string& file) {
     try {
         HighLogic::SaveFolder(saveName);
         std::unique_ptr<Game> game = GamePersistence::LoadGame(file, saveName, true, true);
-        if (!game) throw std::runtime_error("no such save or incompatible: " + saveName + "/" + file);
+        if (!game) throw std::runtime_error(Unreadable(file, saveName, "no such save or incompatible"));
         impl_->saveFolder = saveName;
         // a game is loaded in the main menu (MainMenu.cs:598): a scene still running ends there. Game.Load needs a ScenarioRunner, and with the
         // flags of a scene that has a planetarium it would make the vessels in a scene that is gone (WP-FIX-12)
@@ -2901,6 +2948,8 @@ bool GameHost::QuickLoad() {
     try {
         if (!impl_->flight || !impl_->flight->quickSave) throw std::runtime_error("quickload needs a running flight scene");
         if (!HasQuickSave()) throw std::runtime_error("no quicksave in " + impl_->saveFolder);
+        const std::string damage = GamePersistence::DamageReport("quicksave", HighLogic::SaveFolder());  // WP-FIX-23
+        if (!damage.empty()) throw std::runtime_error(damage);
         impl_->flight->quickSave->quickLoad("quicksave", HighLogic::SaveFolder());  // QuickSaveLoad.cs:252
         return true;
     } catch (const std::exception& e) {
@@ -2913,7 +2962,7 @@ bool GameHost::QuickLoad() {
 // ends in FlightDriver.StartAndFocusVessel and queues the FLIGHT scene load
 bool GameHost::ResumeFlight(const std::string& saveName, const std::string& file) {
     try {
-        if (!GamePersistence::LoadSFSFile(file, saveName)) throw std::runtime_error("no such save: " + saveName + "/" + file);
+        if (!GamePersistence::LoadSFSFile(file, saveName)) throw std::runtime_error(Unreadable(file, saveName, "no such save"));
         HighLogic::SaveFolder(saveName);
         impl_->saveFolder = saveName;
         // Out of a flight there may be no game at all (a cold start): the save is loaded as the current game first, as the main menu's
@@ -2963,7 +3012,7 @@ bool GameHost::FlyVessel(const std::string& saveName, const std::string& file, i
     try {
         const ConfigNode::NodePtr root = GamePersistence::LoadSFSFile(file, saveName);
         if (!root || !root->HasNode("GAME") || !root->GetNode("GAME")->HasNode("FLIGHTSTATE"))
-            throw std::runtime_error("no such save or no flight state: " + saveName + "/" + file);
+            throw std::runtime_error(Unreadable(file, saveName, "no such save or no flight state"));
         const auto* state = root->GetNode("GAME")->GetNode("FLIGHTSTATE");
         const int count = static_cast<int>(state->GetNodes("VESSEL").size());
         int index = vesselIndex < 0 ? std::stoi(state->GetValue("activeVessel").value_or("0")) : vesselIndex;
@@ -3201,6 +3250,7 @@ bool GameHost::Frame(double dtReal) {
 
 const kspcore_snapshot_view& GameHost::Snapshot() { return impl_->snapshot; }
 TrackingStationHost* GameHost::Tracking() { return impl_->tracking.get(); }  // WP-44c
+TransferHost* GameHost::Transfer() { return impl_->flight ? &impl_->flight->transfer : nullptr; }  // WP-07b
 DebugHost& GameHost::Debug() { return *impl_->debug; }                        // WP-58a
 
 const kspcore_fx_view& GameHost::Fx() {
@@ -3215,6 +3265,35 @@ const kspcore_scatter_view& GameHost::Scatter() { return impl_->scatter.View(); 
 size_t GameHost::NodeDetails(const kspcore_node_detail** out) {
     if (out != nullptr) *out = impl_->nodeDetails.empty() ? nullptr : impl_->nodeDetails.data();
     return impl_->nodeDetails.size();
+}
+
+void GameHost::Impl::ListLamps() {
+    std::vector<LampPart> parts;
+    PartModelHost* host = nullptr;
+    if (editor) {
+        host = &editor->Models();
+        for (Part* p : editor->ShipParts()) parts.push_back({p, static_cast<uint32_t>(p->instanceID)});
+    } else if (flight && flight->models) {
+        host = flight->models.get();
+        for (Vessel* v : FlightGlobals::Vessels)
+            if (v != nullptr && v->loaded)
+                for (Part* p : v->parts)
+                    if (p != nullptr) parts.push_back({p, p->fields.flightID});
+    }
+    if (host != nullptr) host::ListLamps(parts, *host, lamps);
+    else lamps = LampLists{};
+}
+
+size_t GameHost::Lamps(const kspcore_lamp** out) {
+    impl_->ListLamps();
+    if (out != nullptr) *out = impl_->lamps.lamps.empty() ? nullptr : impl_->lamps.lamps.data();
+    return impl_->lamps.lamps.size();
+}
+
+size_t GameHost::MaterialColors(const kspcore_material_color** out) {
+    impl_->ListLamps();
+    if (out != nullptr) *out = impl_->lamps.colors.empty() ? nullptr : impl_->lamps.colors.data();
+    return impl_->lamps.colors.size();
 }
 
 size_t GameHost::PartWindow(uint32_t partId, kspcore_part_window_item* out, size_t capacity) {
@@ -3245,11 +3324,22 @@ bool GameHost::PartField(uint32_t partId, int moduleIndex, const char* name, ksp
     Part* p = impl_->LoadedPart(partId);
     PartFieldControl c;
     if (p == nullptr || !GetPartFieldControl(*p, moduleIndex, name, c)) return false;
-    out.kind = c.toggle ? KSPCORE_PART_CONTROL_TOGGLE : c.cycle ? KSPCORE_PART_CONTROL_CYCLE : KSPCORE_PART_CONTROL_FLOAT_RANGE;
+    out.kind = c.toggle ? KSPCORE_PART_CONTROL_TOGGLE : c.cycle ? KSPCORE_PART_CONTROL_CYCLE : c.choose ? KSPCORE_PART_CONTROL_CHOOSE
+                                                                                              : KSPCORE_PART_CONTROL_FLOAT_RANGE;
     out.value = c.value;
     out.min_value = c.minValue;
     out.max_value = c.maxValue;
     out.step = c.step;
+    return true;
+}
+
+bool GameHost::FlightUiState(kspcore_flight_ui_state& out) {
+    const auto& flight = impl_->flight;
+    if (!flight || !flight->uiMode) return false;
+    out.mode = static_cast<int32_t>(flight->uiMode->Mode());
+    out.rotation = InputBinding::linRotState ? 1 : 0;
+    out.hold_switch = flight->fih.linRotSwitchHold ? 1 : 0;
+    out.stage_stack = flight->stageManager && flight->stageManager->Visible ? 1 : 0;
     return true;
 }
 

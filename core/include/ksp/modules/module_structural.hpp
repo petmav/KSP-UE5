@@ -42,6 +42,7 @@ struct StructuralModelHooks {
     // the usual case: a model transform hangs below the part's "model" child)
     std::function<void(Part&, const std::string&, Part& newParent)> setModelTransformParent;
     std::function<Part*(Part&, const std::string&)> modelTransformParentPart;
+    std::function<void(Part&, const std::string&)> removeModelTransformColliders;  // WP-FIX-19: GetComponentsInChildren<Collider>(), each destroyed or disabled
 };
 inline StructuralModelHooks& StructuralModel() {
     static StructuralModelHooks h;

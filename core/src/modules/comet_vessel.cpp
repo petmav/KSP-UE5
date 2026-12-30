@@ -8,6 +8,10 @@
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
+#include "ksp/dotnet/mono_float.hpp"
+#include "ksp/events/game_events.hpp"
+#include "ksp/unity/mathf.hpp"
+#include "ksp/vessel/discovery_info.hpp"
 #include "ksp/fineprint/space_objects.hpp"
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/parts/part.hpp"
@@ -15,6 +19,7 @@
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp {
+using GE = events::GameEvents;
 
 // CometVessel.cs:112 (the GameEvents subscriptions are not ported: see the header)
 void CometVessel::OnAwake() {
@@ -108,6 +113,73 @@ void CometVessel::OnStart() {
     SetSituationRanges(v->vesselRanges.splashed);
     SetSituationRanges(v->vesselRanges.landed);
     SetSituationRanges(v->vesselRanges.prelaunch);
+}
+
+// CometVessel.cs:307
+void CometVessel::Update() {
+    if (!isCometTypeReady_) return;
+    Vessel* v = VesselPtr();
+    const double universalTime = Planetarium::GetUniversalTime();
+    double num = CometManager::VFXUpdateFrequency();
+    Planetarium* planetarium = Planetarium::fetch;
+    if (v->mainBody() != nullptr && planetarium != nullptr && v->mainBody() != planetarium->Sun) num = CometManager::VFXUpdateFrequencyInAtmosphere();
+    if (universalTime > lastUpdateUT_ + num) {
+        lastUpdateUT_ = universalTime;
+        UpdateVFXDimensions();
+    }
+}
+
+// CometVessel.cs:325 (overrideVFXRatio is a debug override of the prefab: false). The near dust and geyser ratios only scale particles.
+void CometVessel::UpdateVFXDimensions() {
+    Vessel* v = VesselPtr();
+    CometManager* m = CometManager::Instance;
+    Planetarium* planetarium = Planetarium::fetch;
+    if (m == nullptr || planetarium == nullptr || planetarium->Sun == nullptr) return;
+    if (homeBodySMA_ < 1.0) {
+        if (CelestialBody* home = CareerEnvironment::Current().HomeBody())
+            if (home->orbit() != nullptr && home->orbit()->GetOrbit() != nullptr) homeBodySMA_ = home->orbit()->GetOrbit()->semiMajorAxis;
+    }
+    const double currentDistanceToSun = (v->GetWorldPos3D() - planetarium->Sun->position).magnitude();
+    const float distanceRatio = f32store(static_cast<float>(currentDistanceToSun / (Get<double>("vfxStartDistance") * homeBodySMA_)));
+    vfxRatio_ = m->vfxSizeFromDistance.Evaluate(distanceRatio);
+    float atmosphereVFXRatio = 1.0f;
+    CelestialBody* body = v->mainBody();
+    if (body != nullptr && body != planetarium->Sun) {
+        float num = 1.0f;
+        if (body->atmosphere) {
+            num = f32store(1.0f - fx(static_cast<float>(body->GetPressure(v->altitude))) / m->atmospherePressureForVFXFade);
+            num = Mathf::Clamp01(num);
+            num = m->atmospherePressureFadeDistributionForVFXFade.Evaluate(num);
+        }
+        const float num2 = Mathf::Abs(static_cast<float>(v->graviticAcceleration.magnitude()));
+        const float num3 = f32store(fx(num2) * m->gravityMultiplierForVFXFadeEnd - m->gravitySubtractionForVFXFadeEnd);
+        const float num4 = f32store(fx(num3) + fx(num2) * m->gravityAdditionForVFXFadeStart);
+        float value = f32store((fx(static_cast<float>(v->srfSpeed)) - num3) / (fx(num4) - num3));
+        value = Mathf::Clamp01(value);
+        atmosphereVFXRatio = f32store(fx(num) * value);
+    }
+    (void)atmosphereVFXRatio;  // fades the particles only
+    const double comaWidth = static_cast<double>(vfxRatio_) * Get<double>("comaWidthRatio") * static_cast<double>(Get<float>("radius"));
+    Set<double>("comaWidth", comaWidth);
+    Set<double>("tailWidth", Get<double>("tailMaxWidthRatio") * comaWidth);
+    Set<double>("ionTailWidth", Get<double>("ionTailMaxWidthRatio") * comaWidth);
+    Set<double>("tailLength", Get<double>("tailMaxLengthRatio") * comaWidth);
+    vfxRatioSet_ = true;
+    GE::onCometVFXDimensionsModified.Fire(this);
+}
+
+// CometVessel.cs:294 (the GameObject and map object renames are the scene's)
+void CometVessel::OnKnowledgeChange(Vessel& v) {
+    Vessel* own = VesselPtr();
+    if (own == nullptr || v.persistentId != own->persistentId || Get<bool>("hasName") ||
+        !v.GetDiscoveryInfo().HaveKnowledgeAbout(DiscoveryLevels::StateVectors))
+        return;
+    const std::string to = DiscoverableObjectsUtil::GenerateCometName();
+    const std::string from = v.vesselName;
+    v.vesselName = to;
+    // sic: the C# assigns vesselName inside `to`'s initialiser and passes (vesselName, to), the same text twice
+    GE::onVesselRename.Fire(GE::HostedFromToAction<Vessel*, std::string>(own, to, to));
+    Set<bool>("hasName", true);
 }
 
 namespace detail {

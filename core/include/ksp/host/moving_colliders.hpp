@@ -17,9 +17,11 @@
 //   approximate  the speed of the push: Jolt corrects 20 % of the overlap beyond 2 cm per position step (2 a tick)
 // A part whose model did not change costs one comparison a tick.
 //
-// Which colliders: those at or below a transform a clip of the model animates, or below the pivot / break transform of a ModuleDeployablePart; an inactive object's
-// colliders are gone, as is what left the model (a broken panel). A collider that appears or goes changes the shape list: the cluster's body is built again once,
-// with its momentum. Not followed: gimbals and control surfaces (core/STATUS.md, WP-FIX-17), wheels and legs (physics::WheelPhysicsHost), kerbals (EvaHost).
+// Which colliders: those at or below a transform a clip of the model animates, below the pivot / break transform of a ModuleDeployablePart, or on a lamp that can be
+// aimed; an inactive object's colliders are gone, as is what left the model (a broken panel). A collider that appears or goes changes the shape list: the cluster's
+// body is built again once, with its momentum. WP-FIX-19: the same for a part whose model only has objects that are switched (the variants of an engine or an RCS
+// block, the sizes of a flag: SwitchedTransforms, ksp/host/model_rules.hpp): its colliders do not move, those of the inactive objects are left out.
+// Not followed: gimbals and control surfaces (core/STATUS.md, WP-FIX-17), wheels and legs (physics::WheelPhysicsHost), kerbals (EvaHost).
 #pragma once
 
 #include <cstddef>
@@ -53,8 +55,10 @@ public:
     void Install();
     void Uninstall();
 
-    // Has the part colliders that its model moves? (VesselPhysicsOptions::mutableColliders and keepInertia)
+    // Has the part colliders that its model moves? (VesselPhysicsOptions::mutableColliders)
     bool Moves(const Part& part);
+    // ... or that come and go? Its tensor stays the first one (VesselPhysicsOptions::keepInertia)
+    bool Follows(const Part& part);
     // The part's colliders at the model's present transforms (VesselPhysicsOptions::colliders); false: not such a part, the caller's answer stands
     bool Colliders(const Part& part, std::vector<physics::ColliderProxy>& out);
     // the shapes of every such part whose model changed since the last call, moved to where the model is now
@@ -79,7 +83,8 @@ private:
     };
     struct Plan {
         std::vector<Item> items;  // solid colliders in the order of ProxiesFromShapes(rig.Colliders())
-        bool any = false;
+        bool any = false;         // some of them move, or are on an object that is switched
+        bool moves = false;       // some of them move
     };
     struct Watch {
         std::weak_ptr<PartModel> model;

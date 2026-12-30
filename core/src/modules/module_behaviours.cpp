@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <limits>
 
+#include "ksp/modules/lighting_modules.hpp"
+#include "ksp/modules/space_object_prefabs.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/mono_float.hpp"
@@ -94,7 +96,7 @@ public:
 // ---- BaseConverter / drills / converters / harvesters / generators / scanners: WP-28 (modules/resource_processing.hpp) ----
 
 // ---- `if (curve == null) curve = new FloatCurve();` OnAwake bodies --------------------------------------------------------
-// ModuleColorChanger.cs:162 (four colour curves), ModuleEngines.cs:1609 / ModuleRCS.cs:378 (atmosphereCurve; the FX
+// ModuleEngines.cs:1609 / ModuleRCS.cs:378 (atmosphereCurve; the FX
 // subclasses call base.OnAwake), ModuleWheelSteering.cs:146, ModuleWheelMotor.cs:89. The curves are filled by the MODULE
 // node (BaseFieldList.Load skips null IConfigNode fields, so the empty instance must exist first).
 class EmptyCurvesModule : public PartModule {
@@ -163,6 +165,12 @@ public:
     ModifierChangeWhen GetModuleMassChangeWhen() override { return ModifierChangeWhen::CONSTANTLY; }
     void SetSpaceObjectMass(float nMass) override { cometMass = nMass; }  // ModuleComet.cs:479 SetCometMass
     float cometMass = 1.0f;  // private, set by SetCometMass
+    void OnStart(StartState) override {  // ModuleComet.cs:183 (WP-38e: space_object_prefabs.cpp)
+        if (wasStarted) return;
+        wasStarted = true;
+        StartSpaceObjectModule(*this, true, cometMass);
+    }
+    bool wasStarted = false;
 };
 
 class ModuleAsteroid : public PartModule, public IPartMassModifier, public ISpaceObjectMass {  // ModuleAsteroid.cs:229
@@ -173,6 +181,12 @@ public:
     ModifierChangeWhen GetModuleMassChangeWhen() override { return ModifierChangeWhen::CONSTANTLY; }
     void SetSpaceObjectMass(float nMass) override { asteroidMass = nMass; }  // ModuleAsteroid.cs:239 SetAsteroidMass
     float asteroidMass = 1.0f;  // private, set by SetAsteroidMass
+    void OnStart(StartState) override {  // ModuleAsteroid.cs:68 (WP-38e)
+        if (wasStarted) return;
+        wasStarted = true;
+        StartSpaceObjectModule(*this, false, asteroidMass);
+    }
+    bool wasStarted = false;
 };
 
 class PartStatsUpgradeModule : public PartModule, public IPartMassModifier, public IPartCostModifier {  // :93 / :98
@@ -244,7 +258,7 @@ void RegisterBuiltinModules() {
     Reg<ModuleAsteroid>({"ModuleAsteroid"});
     detail::RegisterMiscModules();  // WP-30: ModuleGPS, FlagSite, ModulePartFirework (misc_modules.cpp)
     Reg<PartStatsUpgradeModule>({"PartStatsUpgradeModule"});
-    RegCurves({"ModuleColorChanger"}, {"redCurve", "greenCurve", "blueCurve", "alphaCurve"});
+    detail::RegisterLightingModules();  // WP-48a: ModuleLight, ModuleColorChanger, ModuleStatusLight (lighting_modules.cpp)
     detail::RegisterWheelModules();  // WP-29b: ModuleWheelBase + ModuleWheels.* (their OnAwake creates the empty curves RegCurves did for WP-06)
 }
 }  // namespace detail

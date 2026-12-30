@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "ksp/parts/part_model_rig.hpp"
+#include "ksp/parts/part_visuals.hpp"
 #include "ksp/unity/animation.hpp"
 
 namespace ksp {
@@ -75,6 +76,20 @@ public:
     // Animation.Sample of one state at `time` (seconds, clamped to the clip)
     void SampleState(size_t animation, const std::string& clip, float time);
 
+    // ---- WP-48a: the model's components as the light and colour modules look them up -----------------------------------------------------------------
+    // the nodes below "model" in Transform pre-order; activeOnly: only active in the hierarchy (GetComponentsInChildren)
+    std::vector<int> ModelNodes(bool activeOnly = false) const;
+    bool HasRenderer(int node) const;      // MeshRenderer or SkinnedMeshRenderer
+    bool HasMeshRenderer(int node) const;  // MeshRenderer
+    // Part.FindModelComponent<MeshRenderer>(name) (Part.cs:5220): the first MeshRenderer on a transform of that name; -1
+    int FindMeshRenderer(const std::string& name) const;
+    int FindLayer(int layer) const;  // Part.FindModelTransformByLayer (Part.cs:5113); -1
+    std::vector<std::string> MaterialNames(int node) const;  // of the node's renderer
+    // the Light component of the node (null: it has none). The pointer lasts as long as the model.
+    LampState* Lamp(int node);
+    PartVisuals& Visuals() { return visuals_; }
+    const PartVisuals& Visuals() const { return visuals_; }
+
     // ---- the snapshot's view ------------------------------------------------------------------------------------------------------------------------
     struct NodeState {
         int node = -1;
@@ -108,6 +123,7 @@ private:
     std::shared_ptr<mu::PartModelRig> rig_;
     std::vector<std::shared_ptr<Animation>> animations_;
     std::vector<Link> links_;
+    PartVisuals visuals_;
     uint64_t linkVersion_ = 0;
 
     std::vector<NodeState> changes_;

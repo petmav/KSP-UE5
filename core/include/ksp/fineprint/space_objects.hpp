@@ -273,6 +273,10 @@ struct SpaceObjectsEnvironment {
     static inline std::vector<Spawned> spawned;
     // Every vessel AddVessel was asked to add, in order, whatever addVessel is (the tests read the node formats from here)
     static inline std::vector<ConfigNode::NodePtr> addedNodes;
+    // Guid.NewGuid() of the vessel's pid (ProtoVessel.cs:853). Unset: ContractsEnvironment::NewGuid. The host fills it from the source of
+    // the game's other ids, so that a seeded game (GameConfig.guidSeed) gets the same pid in every run.
+    static inline std::function<Guid()> newGuid;
+    static inline bool recordAddedNodes = true;  // the host switches it off: a long game must not keep every node
     // ProgressTracking.Instance.GetBodyTree(name).IsReached (ScenarioDiscoverableObjects.ReachedBody). Unset: the ProgressTracking singleton.
     static inline std::function<bool(const std::string&)> bodyReached;
     // GameVariables.Instance.UnlockedSpaceObjectDiscovery(ScenarioUpgradeableFacilities.GetFacilityLevel(TrackingStation)). Unset: GameVariables + upgradeables.

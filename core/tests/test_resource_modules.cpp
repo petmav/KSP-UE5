@@ -146,6 +146,11 @@ TEST_CASE("WP-15 ModuleResourceHandler.OnLoad on every stock part: INPUT_RESOURC
                 const auto rr = md.config->GetValue("requiredResource");
                 in.push_back(rr ? *rr : std::string("ElectricCharge"));
             }
+            // ModuleLight.OnLoad (ModuleLight.cs:922, WP-48a): without module resources the light adds `resourceName` (default ElectricCharge)
+            if (md.moduleName == "ModuleLight" && in.empty()) {
+                const auto rn = md.config->GetValue("resourceName");
+                in.push_back(rn ? *rn : std::string("ElectricCharge"));
+            }
             CAPTURE(ap->name);
             CAPTURE(md.moduleName);
             CHECK(names(md.module->resHandler.inputResources) == in);

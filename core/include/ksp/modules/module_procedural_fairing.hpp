@@ -52,6 +52,8 @@ public:
     struct Hooks {
         // MakePanelPhysical / ConvertToPhysicalObject of one jettisoned panel (:1868); `force` = ProjectOnPlane(...).normalized * ejectionForce
         std::function<void(Part&, FairingPanel&, float unitAreaMass)> makePanelPhysical;
+        // the whole of JettisonPanels' loops (:1784-1853), before the lists are cleared: a clamshell's panels fly off in groups (WP-FIX-19)
+        std::function<void(ModuleProceduralFairing&, const std::vector<std::shared_ptr<FairingPanel>>& panels, float ejectionForce)> jettisonPanels;
         // SwitchToConvexColliders / ReleasePayload's joint (PartJoint.DestroyJoint)
         std::function<void(Part&)> releasePayload;
         // DragCubeSystem.RenderProceduralDragCube(part): the closed fairing's drag cube (:2043). The model's renderers are WP-21's input.

@@ -11,6 +11,7 @@
 
 #include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/modules/deployables.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/physics/krakensbane.hpp"
 #include "ksp/physics/part_forces.hpp"
@@ -321,6 +322,15 @@ ContactHost::ContactSide ContactHost::SideOf(VesselPhysics* vp, Part* part, cons
     return s;
 }
 
+// WP-FIX-19: a body that is no vessel's (a fairing panel): its mass is what Part.HandleCollision (Part.cs:3617) weighs the speed with
+ContactHost::ContactSide ContactHost::ObjectSide(BodyId body) const {
+    ContactSide s;
+    s.object = body;
+    s.hasRigidbody = true;
+    s.rigidbodyMass = bubble_->World().IsValid(body) ? bubble_->World().GetMass(body) : 0.0f;
+    return s;
+}
+
 // A Collision for the part `self.part` (its collider touched) against the other side of `e` (mirrored: the event seen from body2)
 Collision ContactHost::MakeCollision(const PhysicsWorld::ContactEvent& e, bool mirrored, const ContactSide& self, const ContactSide& other) const {
     Part *const thisPart = self.part, *const otherPart = other.part;
@@ -335,6 +345,12 @@ Collision ContactHost::MakeCollision(const PhysicsWorld::ContactEvent& e, bool m
         c.isPQ = info.isPQ;
         c.pqBody = info.pqBody;
         c.crashObjectName = info.crashObjectName;
+    } else if (other.object != kInvalidBody) {
+        c.layer = 19;  // PhysicalObjects
+        c.collider = ColliderRef{(1ull << 62) | other.object, c.layer};
+        c.name = "physicalObject";
+        c.otherHasRigidbody = other.hasRigidbody;
+        c.otherRigidbodyMass = other.rigidbodyMass;
     } else {
         c.collider = ColliderRef{PartColliderId(otherPart), 0};
         c.layer = 0;
@@ -375,8 +391,10 @@ void ContactHost::BindContacts() {
             if (e.kind == Kind::Exit) continue;
             int cl = -1;
             if (VesselPhysics* vp = BindingOfBody(e.body1, cl)) p.sides[i].first = SideOf(vp, vp->PartAt(e.sub1), e.com1);
+            else p.sides[i].first = ObjectSide(e.body1);
             if (e.otherStatic) continue;
             if (VesselPhysics* vp = BindingOfBody(e.body2, cl)) p.sides[i].second = SideOf(vp, vp->PartAt(static_cast<size_t>(e.other)), e.com2);
+            else p.sides[i].second = ObjectSide(e.body2);
         }
         p.events = std::move(events);
         pending_.push_back(std::move(p));
@@ -422,6 +440,8 @@ void ContactHost::DispatchPass(const PendingStep& pending, PhysicsWorld::Contact
             PairMemory& m = pairs_[key];
             m.colliderPart1 = c1;
             m.colliderPart2 = c2;
+            m.object1 = side1.object;
+            m.object2 = side2.object;
             m.otherKey = e.other;
             m.otherStatic = e.otherStatic;
         } else {
@@ -429,20 +449,30 @@ void ContactHost::DispatchPass(const PendingStep& pending, PhysicsWorld::Contact
             if (it == pairs_.end()) continue;
             c1 = it->second.colliderPart1;
             c2 = it->second.colliderPart2;
+            const BodyId object = it->second.object1 != kInvalidBody ? it->second.object1 : it->second.object2;
+            const bool first = it->second.object1 != kInvalidBody;
             pairs_.erase(it);
             // Unity sends no OnCollisionExit for a collider that was destroyed or disabled: a dead part / a removed static collider
             if (c1 != nullptr && !Alive(c1)) c1 = nullptr;
             if (c2 != nullptr && !Alive(c2)) c2 = nullptr;
             if (e.otherStatic && bubble_->World().StaticBody(e.other) == kInvalidBody) continue;
-            if (!e.otherStatic && (c1 == nullptr || c2 == nullptr)) continue;
+            if (object != kInvalidBody ? !bubble_->World().IsValid(object) || (first ? c2 : c1) == nullptr : !e.otherStatic && (c1 == nullptr || c2 == nullptr)) continue;
             side1 = SideOf(c1 != nullptr && c1->vessel != nullptr ? BindingOf(*c1->vessel) : nullptr, c1, e.com1);
             side2 = SideOf(c2 != nullptr && c2->vessel != nullptr ? BindingOf(*c2->vessel) : nullptr, c2, e.com2);
+            if (object != kInvalidBody) (first ? side1 : side2) = ObjectSide(object);
         }
         auto send = [&](Part* receiver, const Collision& col, Part* colliderPart) {
             if (receiver == nullptr || receiver->vessel == nullptr) return;
             if (recordDispatch) lastDispatch_.push_back(DispatchRecord{pass, receiver, colliderPart, col});
             switch (pass) {
-                case Kind::Enter: ++enters_; receiver->OnCollisionEnter(col); break;
+                case Kind::Enter:
+                    ++enters_;
+                    receiver->OnCollisionEnter(col);
+                    // Unity sends it to every behaviour of the GameObject: a solar panel, a radiator or an antenna breaks (ModuleDeployablePart.cs:854; WP-FIX-19)
+                    if (Alive(receiver) && receiver->State() != PartStates::DEAD)
+                        for (size_t k = 0; k < receiver->Modules().Count(); ++k)
+                            if (auto* d = dynamic_cast<ModuleDeployablePart*>(receiver->Modules().GetModule(k))) d->OnCollisionEnter(col.relativeVelocity.magnitude());
+                    break;
                 case Kind::Stay: ++stays_; receiver->OnCollisionStay(col); break;
                 case Kind::Exit: ++exits_; receiver->OnCollisionExit(col); break;
             }
@@ -455,10 +485,33 @@ void ContactHost::DispatchPass(const PendingStep& pending, PhysicsWorld::Contact
 
 // ===================================================================================== the RB anchor
 
+// WP-FIX-19: a collider that an animation moves into an anchored vessel (a claw's arm under what lies on it). PhysX wants the overlap gone within the tick: the
+// contact pushes with m overlap / dt^2, the joint holds against it and breaks. Jolt takes an overlap out by moving the bodies, without a force, so the anchor would
+// never feel it and the arm would go through the vessel. The push is made here from the overlap beyond the one Jolt leaves to bodies at rest.
+//   approximate  m is the lighter of the two bodies (PhysX: the reduced mass, or the anchored body's when the other one stands firm)
+void ContactHost::PushAnchors(float dt) {
+    if (anchors_.empty() || !(dt > 0.0f)) return;
+    BindContacts();
+    const PhysicsWorld& world = bubble_->World();
+    const double slop = world.PenetrationSlop();
+    for (const PendingStep& step : pending_)
+        for (const PhysicsWorld::ContactEvent& e : step.events) {
+            const double overlap = static_cast<double>(e.depth) - slop;
+            if (e.kind == Kind::Exit || e.otherStatic || !(overlap > 0.0)) continue;
+            for (auto& entry : anchors_) {
+                Anchor& a = entry.second;
+                if (a.body != e.body1 && a.body != e.body2) continue;
+                const double m = std::min(world.GetMass(e.body1), world.GetMass(e.body2));
+                a.push = std::max(a.push, m * overlap / (static_cast<double>(dt) * static_cast<double>(dt)));
+            }
+        }
+}
+
 // After the step: each anchor's joint.currentForce, then PhysX's break rule (force or torque over the limit -> the joint goes,
 // OnJointBreak). An anchor whose body went (a rebind, the vessel packed) is gone: ResetRBAnchor (the vessel anchors again once still).
 void ContactHost::UpdateAnchors(float dt) {
     PhysicsWorld& world = bubble_->World();
+    PushAnchors(dt);
     std::vector<Vessel*> gone, broke;
     std::vector<float> brokeForce;
     for (auto& [vc, a] : anchors_) {
@@ -479,11 +532,11 @@ void ContactHost::UpdateAnchors(float dt) {
         // anchor's own impulse plus the contacts'): m dv / dt - F_applied (VesselPhysics::ClusterSupportForce)
         const int rc = vp->ClusterOf(*OwnerOf(v->rootPart));
         const Vector3d force = vp->ClusterSupportForce(static_cast<size_t>(rc)), torque = vp->ClusterSupportTorque(static_cast<size_t>(rc));
-        (void)dt;
         a.currentForce = force.ToVector3f();
-        if (force.magnitude() > static_cast<double>(a.breakForce) || torque.magnitude() > static_cast<double>(a.breakTorque)) {
+        const double push = std::exchange(a.push, 0.0);
+        if (force.magnitude() > static_cast<double>(a.breakForce) || push > static_cast<double>(a.breakForce) || torque.magnitude() > static_cast<double>(a.breakTorque)) {
             broke.push_back(v);
-            brokeForce.push_back(static_cast<float>(force.magnitude()));
+            brokeForce.push_back(static_cast<float>(std::max(force.magnitude(), push)));
         }
     }
     for (Vessel* v : gone) {
