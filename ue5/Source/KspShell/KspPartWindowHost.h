@@ -27,6 +27,9 @@ public:
 	/** Every window, pinned or not. */
 	void Close();
 
+	/** What a part's window shows under its rows (the inventory grids, WP-UE-63); null or unset: nothing. */
+	TFunction<TSharedPtr<SWidget>(uint32)> Extra;
+
 	/** bKeepOthers: as a click with the modifier key held. A window that is open already stays as it is. */
 	void Open(uint32 InPartId, const FVector2D& ViewFraction, bool bKeepOthers = false);
 	/** The part whose window was opened last of those that are open, 0: none. */

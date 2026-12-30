@@ -13128,7 +13128,7 @@ The shell half is in `ue5/` (see `ue5/STATUS.md`). Core changes are small: `kspc
 (before, only into `core/testdata`). A shell has to pass the CommNet stations before it makes or loads a game: a game made without them has CommNet off.
 Core makes its host on the first call that needs one, so the shell lists the saves first.
 
-Own run with `origin/main` (8eabbc483) merged: `capi.scene_cameras`, the four `capi.commnet*` and `capi.fairing_deploy` pass, 6 of 6. The complete
+Own run with `origin/main` (d5edee858) merged: `capi.scene_cameras`, the four `capi.commnet*`, `capi.fairing_deploy` and `capi.free_joints` pass, 7 of 7. The complete
 suite was not run here (CI).
 
 ## WP-FIX-26: how the panels of a deployed fairing leave (branch `wpfix26`, from `wpue48`)
@@ -13379,6 +13379,17 @@ Data: `ocean_spheres.json` from `KSP_x64_Data/sharedassets9.assets` (sha256 `dba
 `wpue64_reference.json` from the tool above (sha256 `65a532d80ede3222c6df02c5788641158c6276aa1ea9463742da578d9e06c283`; it holds the sha256 of each map read).
 Own runs, 2026-12-31: the unit suite in the random orders 11, 27 and 42, `capi.home_ground`, `.scatter`, `.flight_slice` and its twin (98776b45d794cd63),
 `.kerbalx_orbit` (ed25afc287f3686e), `.scene_cameras`, `.space_center`, `.career_shell`: all pass, the two hashes unchanged.
+
+## WP-UE-63: part name to model id (branch `wpue63`)
+
+`kspcore_game_model_id(part_name)` (`kspcore_game.h`): the snapshot `model_id` of a part by name, for the Unreal shell's inventory pictures
+and the placement ghost. It reads the game process's table and changes no state; `capi.inventory` checks it against `kspcore_game_model_name`.
+Run here: `capi.transfer`, `capi.inventory`, `capi.inventory_full` 3 of 3 passed. No state hash is expected to move; the full suite is CI's.
+
+Fixed on the way: `ModuleGroundPart::PlayDeployAnimation` read the KSPField `fxGroupDeploy` without the null check (ModuleGroundPart.cs:343
+is `string.IsNullOrEmpty`). With a part whose cfg has none (the work lamps) the deploy coroutine threw, so the part never counted as on the
+ground, kept its settling weight and no kerbal could pick it up. Same guard for `secondaryTransformName`. `capi.inventory_full` now checks
+`deployedOnGround` after every placing: it fails without the fix (30 record differences) and passes with it.
 
 ## WP-57c: the last two construction lessons
 

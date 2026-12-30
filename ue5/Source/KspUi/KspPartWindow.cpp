@@ -7,6 +7,7 @@
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
@@ -96,10 +97,22 @@ void SKspPartWindow::Construct(const FArguments& Args, const FKspHudAssets* InAs
 						+ SHorizontalBox::Slot().AutoWidth().Padding(4.0f, 0.0f, 0.0f, 0.0f)[Close]
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)[SAssignNew(Rows, SVerticalBox)]
+					// a pod's grid and one per crew member outgrow the screen: it scrolls
+					+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).MaxDesiredHeight(400.0f)
+						[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(ExtraBox, SBox)]]]
 				]
 			]
 		]
 	];
+}
+
+void SKspPartWindow::SetExtra(const TSharedPtr<SWidget>& Widget)
+{
+	if (Extra.Pin() != Widget)
+	{
+		Extra = Widget;
+		ExtraBox->SetContent(Widget ? Widget.ToSharedRef() : SNullWidget::NullWidget);
+	}
 }
 
 FVector2D SKspPartWindow::Corner() const

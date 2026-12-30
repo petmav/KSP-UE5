@@ -644,6 +644,7 @@ private:
 	friend struct FKspTutorial;
 	friend struct FKspSpace;
 	friend struct FKspCommNet;
+	friend struct FKspTools;
 	FString CommStations;
 
 	void RefreshViews();
