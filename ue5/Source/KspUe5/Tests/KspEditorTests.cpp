@@ -1410,10 +1410,29 @@ bool FKspEditorExtrasTest::RunTest(const FString&)
 	F.LookFrom(Middle, 90.0, 14.0);
 	F.Aim(Middle + FVector(0.0, 0.0, 800.0));
 	F.Picture(TEXT("extras_fairing"));
-	// the part list's icons: the fairing's with its sample shell, an engine's
-	for (const TCHAR* Part : { TEXT("fairingSize1"), TEXT("liquidEngine2") })
 	{
-		const FName Tile(*(FString(TEXT("icon_")) + Part));
+		FVector Centre = FVector::ZeroVector;
+		for (const UProceduralMeshComponent* Panel : Panels)
+		{
+			KspFairingLook::CheckFacing(*this, *Panel);
+			Centre += Panel->Bounds.Origin / Panels.Num();
+		}
+		if (FApp::CanEverRender())
+		{
+			if (!F.Shot)
+			{
+				F.Shot = MakeUnique<FKspShot>(F.World.World);
+			}
+			const FVector From = Centre + (F.Editor().Camera().GetLocation() - Centre).GetSafeNormal2D() * 900.0;
+			F.Shot->Take(F.World.World, From, (Centre - From).Rotation(), 40.0);
+			F.Shot->SavePng(FPaths::ProjectSavedDir() / TEXT("Editor") / TEXT("extras_fairing_near.png"));
+			KspFairingLook::CheckSolid(*this, *F.Shot, Panels);
+		}
+	}
+	// the part list's icons: the fairing's with its sample shell, an engine's
+	for (const TCHAR* Listed : { TEXT("fairingSize1"), TEXT("liquidEngine2.v2") })
+	{
+		const FName Tile(*(FString(TEXT("icon_")) + Listed));
 		const TArray<FKspEditorCategory> Categories = F.Editor().UiData().Categories;
 		for (const FKspEditorCategory& C : Categories)
 		{
@@ -1429,7 +1448,7 @@ bool FKspEditorExtrasTest::RunTest(const FString&)
 		}
 		if (TestTrue(TEXT("the part is in the list"), F.Editor().Widget()->Control(Tile).IsValid()))
 		{
-			F.Picture(*FString::Printf(TEXT("extras_icons_%s"), Part));
+			F.Picture(*FString::Printf(TEXT("extras_icons_%s"), Listed));
 		}
 	}
 	return true;

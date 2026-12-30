@@ -548,6 +548,20 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 		}
 		const FVector At = F.Shell->GetAnchor().ToWorld(F.Sim().Parts().FindByPredicate([&](const FKspPartState& P) { return P.Id == First.PartId; })->Position);
 		F.Picture(TEXT("fairing_closed"), At, 14.0);
+		{
+			FVector Middle = FVector::ZeroVector;
+			const TArray<const UProceduralMeshComponent*> Closed = F.Extras().FairingMeshes(false);
+			for (const UProceduralMeshComponent* Mesh : Closed)
+			{
+				KspFairingLook::CheckFacing(*this, *Mesh);
+				Middle += Mesh->Bounds.Origin / Closed.Num();
+			}
+			F.Picture(TEXT("fairing_closed_middle"), Middle, 9.0);
+			if (F.Shot)
+			{
+				KspFairingLook::CheckSolid(*this, *F.Shot, Closed);
+			}
+		}
 		// the model's sample shell (Icon_Only, PartLoader.cs:935) is no part of the part
 		{
 			const FKspPartInstance* Instance = F.Shell->GetPartInstance(First.PartId);
@@ -648,6 +662,30 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 			AddInfo(FString::Printf(TEXT("panels left after %d frames (from the fairing part, cm): %s"), 10 * (K + 1), *Line));
 		}
 		F.Picture(TEXT("fairing_falling"), At, 22.0);
+	}
+	// a second craft with a bigger fairing: the same from outside
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("fairing2"), TEXT("GDLV3.craft")))
+		{
+			return false;
+		}
+		FVector Middle = FVector::ZeroVector;
+		const TArray<const UProceduralMeshComponent*> Closed = F.Extras().FairingMeshes(false);
+		if (!TestTrue(TEXT("GDLV3 has a closed fairing"), Closed.Num() > 0))
+		{
+			return false;
+		}
+		for (const UProceduralMeshComponent* Mesh : Closed)
+		{
+			KspFairingLook::CheckFacing(*this, *Mesh);
+			Middle += Mesh->Bounds.Origin / Closed.Num();
+		}
+		F.Picture(TEXT("fairing_big_closed"), Middle, 18.0);
+		if (F.Shot)
+		{
+			KspFairingLook::CheckSolid(*this, *F.Shot, Closed);
+		}
 	}
 	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
 	return true;

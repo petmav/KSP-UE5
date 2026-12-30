@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ProceduralMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "CoreMinimal.h"
 #include "Engine/SceneCapture2D.h"
@@ -129,4 +130,65 @@ inline bool NeedsRenderer(FAutomationTestBase& Test)
 	}
 	Test.AddInfo(TEXT("skipped: no renderer (-nullrhi). Run Scripts\\test.ps1 -Filter <the test> -Render"));
 	return false;
+}
+/**
+ * WP-UE-62: a fairing seen from outside. The panels' outer wall is wound to the front and light; a picture's middle (the camera looks at the fairing's
+ * middle) is neutral and light, and not what is there with the panels hidden.
+ */
+namespace KspFairingLook
+{
+	inline void CheckFacing(FAutomationTestBase& Test, const UProceduralMeshComponent& Panel)
+	{
+		const FProcMeshSection* Section = const_cast<UProceduralMeshComponent&>(Panel).GetProcMeshSection(0);
+		if (!Test.TestNotNull(TEXT("a panel has its triangles"), Section))
+		{
+			return;
+		}
+		int32 Front = 0, Back = 0;
+		for (int32 T = 0; T + 2 < Section->ProcIndexBuffer.Num(); T += 3)
+		{
+			const FProcMeshVertex& A = Section->ProcVertexBuffer[Section->ProcIndexBuffer[T]];
+			const FProcMeshVertex& B = Section->ProcVertexBuffer[Section->ProcIndexBuffer[T + 1]];
+			const FProcMeshVertex& C = Section->ProcVertexBuffer[Section->ProcIndexBuffer[T + 2]];
+			// Unreal's front face: the side cross(v2 - v0, v1 - v0) points to
+			const FVector Face = FVector::CrossProduct(C.Position - A.Position, B.Position - A.Position);
+			(FVector::DotProduct(Face, A.Normal + B.Normal + C.Normal) > 0.0 ? Front : Back) += 1;
+		}
+		Test.AddInfo(FString::Printf(TEXT("panel triangles: %d wound as their normals, %d against"), Front, Back));
+		Test.TestTrue(TEXT("the panel's faces are wound as its normals"), Front > 0 && Back * 20 < Front);
+	}
+
+	inline FVector MiddleColour(const TArray<FColor>& Pixels)
+	{
+		FVector Sum = FVector::ZeroVector;
+		for (int32 Y = FKspShot::Height / 2 - 5; Y <= FKspShot::Height / 2 + 5; ++Y)
+		{
+			for (int32 X = FKspShot::Width / 2 - 5; X <= FKspShot::Width / 2 + 5; ++X)
+			{
+				const FColor& C = Pixels[Y * FKspShot::Width + X];
+				Sum += FVector(C.R, C.G, C.B);
+			}
+		}
+		return Sum / 121.0;
+	}
+
+	/** `Shot` has just taken the closed fairing with its middle in the picture's middle. */
+	inline void CheckSolid(FAutomationTestBase& Test, FKspShot& Shot, TConstArrayView<const UProceduralMeshComponent*> Panels)
+	{
+		const FVector With = MiddleColour(Shot.TakeFinal());
+		for (const UProceduralMeshComponent* Panel : Panels)
+		{
+			const_cast<UProceduralMeshComponent*>(Panel)->SetVisibility(false);
+		}
+		FlushRenderingCommands();
+		const FVector Without = MiddleColour(Shot.TakeFinal());
+		for (const UProceduralMeshComponent* Panel : Panels)
+		{
+			const_cast<UProceduralMeshComponent*>(Panel)->SetVisibility(true);
+		}
+		Test.AddInfo(FString::Printf(TEXT("the fairing's middle %s, without its panels %s"), *With.ToCompactString(), *Without.ToCompactString()));
+		Test.TestTrue(TEXT("the middle of the closed fairing is light"), With.GetMin() > 90.0);
+		Test.TestTrue(TEXT("and white, not the gold inside or the payload"), With.GetMax() - With.GetMin() < 45.0);
+		Test.TestTrue(TEXT("and it is the panels one sees there"), FVector::Distance(With, Without) > 25.0);
+	}
 }

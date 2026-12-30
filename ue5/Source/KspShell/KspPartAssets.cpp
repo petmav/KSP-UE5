@@ -57,9 +57,11 @@ namespace
 		{ TEXT("KSP/Alpha/Cutoff"), TEXT("Masked"), Heat | RimLight },
 		{ TEXT("KSP/Alpha/Cutoff Bumped"), TEXT("Masked"), Heat | RimLight },
 		{ TEXT("KSP/Alpha/CutoffBackground"), TEXT("Masked"), Heat | RimLight },
-		// the fairing panels' shaders (ModuleProceduralFairing.cs:362-388); no .mu file names them
-		{ TEXT("KSP/Bumped Specular (Cutoff)"), TEXT("Masked"), Heat | RimLight | Specular },
-		{ TEXT("KSP/Specular (Cutoff)"), TEXT("Masked"), Heat | RimLight | Specular },
+		// The fairing panels' shaders (ModuleProceduralFairing.cs:362-388); no .mu file names them. Their pixel programs (resources.assets, disassembled)
+		// discard on _Opacity (the editor's fade, which core does not report) against _Cutoff, never on the texture's alpha, which is the gloss there
+		// (0.3 on the outer wall): solid.
+		{ TEXT("KSP/Bumped Specular (Cutoff)"), TEXT("Opaque"), Heat | RimLight | Specular },
+		{ TEXT("KSP/Specular (Cutoff)"), TEXT("Opaque"), Heat | RimLight | Specular },
 		{ TEXT("KSP/Alpha/Translucent"), TEXT("Translucent"), Heat | RimLight },
 		{ TEXT("KSP/Alpha/Translucent Specular"), TEXT("Translucent"), Heat | RimLight | Specular | SpecAlpha },
 		{ TEXT("KSP/Specular (Transparent)"), TEXT("Translucent"), Heat | RimLight | Specular | SpecAlpha },
