@@ -371,7 +371,7 @@ void SpecificOrbitParameter::OnLoad(ConfigNode& node) {
         (Root()->ContractState() == Contract::State::Active || (!Root()->IsFinished() && ContractDefB("DisplayOfferedOrbits"))))
         SetupRenderer();
 }
-// SpecificOrbitParameter.cs:208 OnUpdate
+// OnUpdate (SpecificOrbitParameter.cs:208).
 void SpecificOrbitParameter::OnUpdate() {
     if (!L::FlightIsReady(Root()->ContractState(), Contract::State::Active, true)) return;
     Orbit* driverOrbit = L::FinePrintEnvironment::orbitRendererDriverOrbit && orbit != nullptr ? L::FinePrintEnvironment::orbitRendererDriverOrbit(*orbit) : nullptr;
