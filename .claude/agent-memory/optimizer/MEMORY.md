@@ -18,3 +18,4 @@
 - [Every part of a kind (WP-FIX-21)](project_every_part_tests.md) — one ship per stock part with a cfg judge; count parts as KSP does; test ship traps
 - [Kerbals in Unreal (WP-UE-32)](project_unreal_kerbals.md) — what the prefabs do without code, the pose check, living with slow compiles
 - [Unreal builds](project_unreal_builds.md) — stale core library, compiles that only look hung (engine on a hard disk), trimmed sprites
+- [Intermittent crashes](project_intermittent_crashes.md) — get a rate with copies side by side; raw pointer where C# has a reference; landed ships with SAS are not anchored
