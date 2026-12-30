@@ -6,6 +6,7 @@
 
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/tutorial/tutorial_scenario.hpp"
+#include "test_scratch.hpp"
 
 namespace {
 
@@ -33,7 +34,7 @@ struct FrameLesson : TutorialScenario {
 };
 
 std::string NoInstructors() {
-    const std::filesystem::path p = std::filesystem::temp_directory_path() / "kspcore_wp57_instructors.cfg";
+    const std::filesystem::path p = kspcore_tests::ProcessScratch() / "kspcore_wp57_instructors.cfg";
     std::ofstream(p) << "INSTRUCTOR\n{\n\tname = Instructor_Wernher\n\tcharacterName = #autoLOC_900000\n}\n";
     return p.generic_string();
 }
