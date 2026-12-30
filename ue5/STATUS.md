@@ -1627,6 +1627,9 @@ and the dead portrait; also by eye the buttons and tooltips that appear under a 
 its part, the action set buttons, the panel of an unowned object, and the resource panel's tabs and sorting. The clock mode button looks almost blank.
 Left: the kerbal's face, the planet resource overlay.
 
+Merged with WP-UE-50 and WP-FIX-25 (2026-12-30): `Panels`, `Menu`, `Hud`, `FlightScreen`, `Input`, `Shell`, `Map`, `Eva`, `Slice` rendered, 33 of 33 pass,
+hashes `98776b45d794cd63` and `ed25afc287f3686e`. `KspCoreBridge`, `KspUi` and `KspUe5Editor` compile file by file since then (`bUseUnity = false`).
+
 ## Settings screens (WP-UE-50, branch `wpue50`)
 
 The main menu's "Settings" opens KSP's settings screen and the pause menu's "Settings" in flight opens `MiniSettings`. Pages, sections,
