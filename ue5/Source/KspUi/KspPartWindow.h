@@ -83,6 +83,8 @@ public:
 		BesideTicks = 0;
 	}
 	bool IsRightOfPart() const { return bBesideRight; }
+	/** The window stays below this height, in its own layer's units (the editor's top bar, whose numbers it would cover). */
+	void SetTopKeep(float Height) { TopKeep = Height; }
 	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 	/** Moves the window as a drag of the mouse does; it stays in the viewport. */
 	void DragBy(const FVector2D& Delta);
@@ -141,6 +143,7 @@ private:
 	TSharedPtr<SBorder> Swatch;
 	FVector2D Position = FVector2D::ZeroVector;
 	bool bRightCorner = false;
+	float TopKeep = 0.0f;
 	bool bBeside = false, bBesideRight = true;
 	int32 BesideTicks = 0;
 	bool bPinned = false;

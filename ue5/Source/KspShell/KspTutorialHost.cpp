@@ -8,6 +8,8 @@
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
 #include "KspAudioSubsystem.h"
+#include "KspEditorUi.h"
+#include "KspSceneDirector.h"
 #include "KspHudAssets.h"
 #include "KspInstructorView.h"
 #include "KspPartAssets.h"
@@ -193,6 +195,12 @@ void FKspTutorialHost::Update(UWorld* World, FKspSim& InSim, const TSharedPtr<FK
 			.OnPress_Lambda([this](int32 Item) { Press(Item); })
 			.Picture_Lambda([this](const FString& Name) { return Pictures.Get(Name); })
 			.Portrait_Lambda([this]() -> const FSlateBrush* { return Instructor.IsValid() ? Instructor->Brush() : nullptr; });
+		// in the VAB / SPH the place TutorialScenario gives is partly over the staging list, which lessons ask the player to drag in
+		Window->SetRightKeep([Where = TWeakObjectPtr<UWorld>(World)](float Height)
+		{
+			const UKspSceneDirector* Director = Where.IsValid() ? Where->GetSubsystem<UKspSceneDirector>() : nullptr;
+			return Director && Director->GetEditor() ? SKspEditorUi::RightKeep(Height) : 0.0f;
+		});
 	}
 	Window->Update(Model, State.CharacterName);
 	Attach(World);

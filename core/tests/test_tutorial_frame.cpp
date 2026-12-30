@@ -16,6 +16,7 @@ struct FrameLesson : TutorialScenario {
     bool met = false;
     int left = 0;
     FrameLesson() : TutorialScenario("FrameLesson") {}
+    float DialogX() const { return rectX; }
 
     void OnTutorialSetup() override {
         TutorialPage* first = NewPage("first", "#first");
@@ -50,6 +51,8 @@ TEST_CASE("wp57 tutorial frame: pages, buttons, conditions") {
     CHECK(lesson.GetCurrentStateName() == "first");
     REQUIRE(lesson.Display() != nullptr);
     const uint32_t first = lesson.Display()->serial;
+    // TutorialScenario.CalcDialogXRatio at the fallback width of 1920 and UI_SCALE 1: the window at the right
+    CHECK(lesson.DialogX() == doctest::Approx(1400.0 / 1920.0));
     CHECK_FALSE(lesson.Press(first, 0));  // a label
     CHECK_FALSE(lesson.Press(first + 1, 1));
     CHECK(lesson.Press(first, 1));
