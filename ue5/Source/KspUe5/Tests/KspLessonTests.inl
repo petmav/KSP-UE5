@@ -105,6 +105,12 @@ namespace KspLessonTest
 				if (Page() == Name && !(Window() == nullptr))
 				{
 					T.AddError(FString::Printf(TEXT("page %s is not left (its button pressed: %d)"), Name, int32(bPressed)));
+					FString Ship;
+					for (const FKspEditorPart& P : F.View().Parts)
+					{
+						Ship += FString::Printf(TEXT(" %u:%s<%u>%s"), P.Id, *P.Name, P.ParentId, (P.Flags & KspEditorPartFlag::InShip) ? TEXT("") : TEXT("(loose)"));
+					}
+					T.AddInfo(TEXT("set by command: none; the ship was:") + Ship);
 					bFailed = true;
 					return;
 				}
@@ -158,10 +164,67 @@ namespace KspLessonTest
 			return State ? State->Position : FVector::ZeroVector;
 		}
 
-		/** `Name` from the list onto the stack: under `Parent` (Up false) or on it. */
-		uint32 Stack(uint32 Parent, const TCHAR* Name, bool bUp = false)
+		/**
+		 * `Name` from the list onto the stack: under `Parent` (Up false) or on it. The pointer goes where the two nodes meet; a long part that
+		 * the floor holds back is looked for up and down from there, as a player moves the pointer until it snaps.
+		 */
+		uint32 Stack(uint32 Parent, const TCHAR* Name, bool bUp = false, const TCHAR* OwnNode = nullptr)
 		{
-			return bFailed ? 0 : F.AttachToNode(Name, Parent, bUp ? TEXT("top") : TEXT("bottom"), bUp ? TEXT("bottom") : TEXT("top"));
+			if (bFailed)
+			{
+				return 0;
+			}
+			if (!F.PickIcon(Name) || !F.View().bHeld)
+			{
+				T.AddError(FString::Printf(TEXT("%s: not held"), Name));
+				bFailed = true;
+				return 0;
+			}
+			const uint32 Id = F.View().SelectedId;
+			const TCHAR* On = bUp ? TEXT("top") : TEXT("bottom");
+			const TCHAR* Own = OwnNode ? OwnNode : bUp ? TEXT("bottom") : TEXT("top");
+			const auto Node = [this](uint32 PartId, const TCHAR* NodeId)
+			{
+				return F.View().Nodes.FindByPredicate([&](const FKspEditorNode& N) { return N.PartId == PartId && N.NodeId == NodeId; });
+			};
+			// the markers follow the held part: the pointer goes near the parent before they are read
+			const FVector Near = At(Parent) + FVector(0.0, 0.0, bUp ? 150.0 : -150.0);
+			F.LookFrom(Near, 180.0, 12.0);
+			F.Aim(Near);
+			F.Tick(3);
+			const FKspEditorNode* Theirs = Node(Parent, On);
+			const FKspEditorNode* Mine = Node(Id, Own);
+			const FKspPartState* Held = F.State(Id);
+			if (!Theirs || !Mine || !Held)
+			{
+				T.AddError(FString::Printf(TEXT("%s: no node markers (%s of %u, own %s)"), Name, On, Parent, Own));
+				bFailed = true;
+				return 0;
+			}
+			const FVector Target = Theirs->Position - (Mine->Position - Held->Position);
+			F.LookFrom(Target, 180.0, 12.0);
+			F.Aim(Target);
+			const auto Snapped = [this, Parent, Id, Node, On, Own]
+			{
+				const FKspEditorNode* A = Node(Parent, On);
+				const FKspEditorNode* B = Node(Id, Own);
+				// onto the node, not onto the parent's skin: the two nodes lie together
+				return F.View().bAttachPossible && F.View().AttachParentId == Parent && (!A || !B || FVector::Dist(A->Position, B->Position) < 15.0);
+			};
+			for (int32 I = 1; I <= 60 && !Snapped(); ++I)
+			{
+				F.Aim(Target + FVector(0.0, 0.0, 10.0 * ((I + 1) / 2) * (I % 2 == 1 ? 1.0 : -1.0)));
+			}
+			if (!F.View().bAttachPossible || F.View().AttachParentId != Parent)
+			{
+				T.AddError(FString::Printf(TEXT("%s: does not snap to part %u (possible %d, parent %u)"), Name, Parent, int32(F.View().bAttachPossible),
+					F.View().AttachParentId));
+				bFailed = true;
+				return 0;
+			}
+			F.Click();
+			T.TestFalse(FString::Printf(TEXT("%s: placed"), Name), F.View().bHeld);
+			return Id;
 		}
 
 		void Symmetry(int32 Count)
@@ -187,12 +250,16 @@ namespace KspLessonTest
 				return 0;
 			}
 			const uint32 Id = F.View().SelectedId;
+			// while the pointer is over a part with counterparts KSP gives the held part their number (EditorLogic): the count is set over the parent
+			F.LookFrom(At(Parent) + FVector(0.0, 0.0, Up * 100.0), Yaw, 7.0);
+			F.Aim(At(Parent) + FVector(0.0, 0.0, Up * 100.0));
+			Symmetry(Count);
 			for (int32 Try = 0; Try < 12; ++Try)
 			{
 				const FVector Target = At(Parent) + FVector(0.0, 0.0, Up * 100.0 + 15.0 * (Try / 4));
 				F.LookFrom(Target, Yaw + 45.0 * (Try % 4) + 90.0 * (Try / 4), 7.0);
 				F.Aim(Target);
-				if (F.View().bAttachPossible && F.View().AttachParentId == Parent)
+				if (F.View().bAttachPossible && F.View().AttachParentId == Parent && F.View().SymmetryCount == Count)
 				{
 					F.Click();
 					if (!F.View().bHeld)
@@ -202,7 +269,8 @@ namespace KspLessonTest
 					}
 				}
 			}
-			T.AddError(FString::Printf(TEXT("%s: not placed on the side of part %u"), Name, Parent));
+			T.AddError(FString::Printf(TEXT("%s: not placed on the side of part %u (symmetry %d of %d, possible %d, parent %u)"), Name, Parent, F.View().SymmetryCount, Count,
+				int32(F.View().bAttachPossible), F.View().AttachParentId));
 			bFailed = true;
 			return 0;
 		}
@@ -278,11 +346,13 @@ namespace KspLessonTest
 			if (OpenWindow(Id))
 			{
 				const TSharedPtr<SKspPartWindow> Shown = F.Editor().PartWindow();
+				// three tries, each correcting the last one's miss
+				double Fraction = (Value - Min) / FMath::Max(Max - Min, 1.0e-9);
 				for (int32 Try = 0; Try < 3 && !FMath::IsNearlyEqual(Now(), Value, 0.51 * Step); ++Try)
 				{
-					KspTestSlider::ClickSlider(*Shown, Shown->Control(FName(*FString::Printf(TEXT("slider_%d_%s"), Module, Name))),
-						(Value - Min) / FMath::Max(Max - Min, 1.0e-9), ViewSize);
+					KspTestSlider::ClickSlider(*Shown, Shown->Control(FName(*FString::Printf(TEXT("slider_%d_%s"), Module, Name))), Fraction, ViewSize);
 					F.Tick(4);
+					Fraction += (Value - Now()) / FMath::Max(Max - Min, 1.0e-9);
 				}
 			}
 			if (!FMath::IsNearlyEqual(Now(), Value, 0.51 * Step))
@@ -339,13 +409,20 @@ namespace KspLessonTest
 			}
 		}
 
-		/** Out of the lesson: the editor's exit, the space center's main menu button. */
+		/** Out of the lesson: a training cannot be resumed from the editor, so its exit leads to the main menu (EditorLogic.exitEditor). */
 		void Leave()
 		{
-			if (F.Director->GetState() == EKspShellState::Editor)
+			// a part left in the hand by a failed page
+			if (F.View().bHeld)
 			{
-				T.TestTrue(TEXT("leaving the editor and the space center"), F.LeaveToMainMenu());
+				F.Tap(EKeys::Delete);
 			}
+			F.Press(TEXT("exit"));
+			if (F.Director->GetState() == EKspShellState::Editor && F.Editor().Dialog().bOpen)
+			{
+				F.Press(TEXT("dialog_discard"));
+			}
+			F.Pump(TEXT("the main menu"), [this] { return F.Director->GetState() == EKspShellState::MainMenu; }, 3000);
 			F.Tick(10);
 			T.TestTrue(TEXT("no lesson window over the main menu"), !Window());
 		}
@@ -392,7 +469,7 @@ bool FKspLessonBasicTest::RunTest(const FString&)
 	});
 	L.Step(TEXT("addBacc"), [&L, &Pod, &Booster]
 	{
-		L.Category(TEXT("Engine"));
+		L.Category(TEXT("Engines"));
 		Booster = L.Stack(Pod, TEXT("solidBooster1-1"));
 	});
 	L.Step(TEXT("removeBACC"), [&L, &Booster]
@@ -405,14 +482,14 @@ bool FKspLessonBasicTest::RunTest(const FString&)
 	});
 	L.Step(TEXT("addFlea"), [&L, &Pod, &Booster]
 	{
-		L.Category(TEXT("Engine"));
+		L.Category(TEXT("Engines"));
 		Booster = L.Stack(Pod, TEXT("solidBooster.sm.v2"));
 		L.Picture(TEXT("lesson_basic_middle"));
 	});
 	L.Step(TEXT("staging"), [&L, &Booster]
 	{
 		// the stack's own buttons add the stage; its icons are moved by the command the widget sends
-		L.F.Press(TEXT("stage_add_top"));
+		L.F.Press(TEXT("stage_add_0"));
 		L.Command(TEXT("the booster moved to stage 1"), KspEditorCmd::StageMovePart, int32(Booster), 1);
 	});
 	L.Step(TEXT("staging2"), [&L] { L.Picture(TEXT("lesson_basic_picture")); });
@@ -431,6 +508,14 @@ bool FKspLessonBasicTest::RunTest(const FString&)
 		TestTrue(TEXT("all categories are back"), L.F.Editor().Widget()->ShownParts().Num() > 0);
 	}
 	L.Leave();
+	// a training cannot be resumed: its entry in the list starts it again, from its first page and with an empty hall
+	if (!L.bFailed && L.Start(TEXT("A_VesselConstruction")) && L.OpenVab())
+	{
+		L.F.Tick(10);
+		TestEqual(TEXT("the restarted lesson is at its first page"), L.Page(), FString(TEXT("welcome")));
+		TestEqual(TEXT("and its hall is empty"), L.F.View().Parts.Num(), 0);
+		L.Leave();
+	}
 	return true;
 }
 
@@ -499,7 +584,7 @@ bool FKspLessonMidTest::RunTest(const FString&)
 	L.Step(TEXT("autostageExplain"));
 	L.Step(TEXT("placeTanks"), [&L, &Last]
 	{
-		L.Category(TEXT("FuelTank"));
+		L.Category(TEXT("Fuel Tanks"));
 		for (int32 I = 0; I < 5; ++I)
 		{
 			Last = L.Stack(Last, TEXT("fuelTankSmallFlat"));
@@ -508,12 +593,12 @@ bool FKspLessonMidTest::RunTest(const FString&)
 	});
 	L.Step(TEXT("placeEngine"), [&L, &Last]
 	{
-		L.Category(TEXT("Engine"));
+		L.Category(TEXT("Engines"));
 		L.Stack(Last, TEXT("liquidEngine2.v2"));
 	});
 	L.Step(TEXT("placeFins"), [&L, &Last]
 	{
-		L.Category(TEXT("Aero"));
+		L.Category(TEXT("Aerodynamics"));
 		L.Side(Last, TEXT("basicFin"), 0.0, 4);
 	});
 	L.Step(TEXT("conclusion"), [&L] { L.Picture(TEXT("lesson_mid_end")); });
@@ -560,7 +645,7 @@ bool FKspLessonAdvancedTest::RunTest(const FString&)
 	});
 	L.Step(TEXT("addRCSTank"), [&L, &Dec, &Mono]
 	{
-		L.Category(TEXT("FuelTank"));
+		L.Category(TEXT("Fuel Tanks"));
 		Mono = L.Stack(Dec, TEXT("RCSFuelTank"));
 	});
 	L.Step(TEXT("tweakRCSTank"), [&L, &Mono]
@@ -572,13 +657,13 @@ bool FKspLessonAdvancedTest::RunTest(const FString&)
 	});
 	L.Step(TEXT("addT100"), [&L, &Mono, &Flat, &Tank]
 	{
-		L.Category(TEXT("FuelTank"));
+		L.Category(TEXT("Fuel Tanks"));
 		Flat = L.Stack(Mono, TEXT("fuelTankSmallFlat"));
 		Tank = L.Stack(Flat, TEXT("fuelTank"));
 	});
 	L.Step(TEXT("add909"), [&L, &Tank, &Upper]
 	{
-		L.Category(TEXT("Engine"));
+		L.Category(TEXT("Engines"));
 		Upper = L.Stack(Tank, TEXT("liquidEngine3.v2"));
 	});
 	L.Step(TEXT("turnOnCoM"), [&L, this]
@@ -606,7 +691,7 @@ bool FKspLessonAdvancedTest::RunTest(const FString&)
 	L.Step(TEXT("placeRCS"));
 	L.Step(TEXT("placeRCS2"), [&L, &Mono, this]
 	{
-		L.Category(TEXT("Control"));
+		L.Category(TEXT("Command and Control"));
 		L.Side(Mono, TEXT("RCSBlock.v2"), 0.0, 4);
 		L.F.Press(TEXT("overlay_0"));
 		TestFalse(TEXT("the marker is off again"), L.F.View().bComShown);
@@ -627,59 +712,106 @@ bool FKspLessonAdvancedTest::RunTest(const FString&)
 	});
 	L.Step(TEXT("addLowerTanks"), [&L, &LowDec, &Low]
 	{
-		L.Category(TEXT("FuelTank"));
+		L.Category(TEXT("Fuel Tanks"));
 		Low = L.Stack(L.Stack(LowDec, TEXT("fuelTank")), TEXT("fuelTank"));
 	});
 	L.Step(TEXT("addT45"), [&L, &Low, &T45]
 	{
-		L.Category(TEXT("Engine"));
+		L.Category(TEXT("Engines"));
 		T45 = L.Stack(Low, TEXT("liquidEngine2.v2"));
 	});
 	L.Step(TEXT("tweakT45"), [&L, &T45] { L.Field(T45, TEXT("thrustPercentage"), 65.0); });
-	L.Step(TEXT("addRadials"), [&L, &Low, &Radial]
+	L.Step(TEXT("addRadials"), [&L, &Pod, &Dec, &Mono, &Flat, &Tank, &Upper, &LowDec, &Low, &T45, &Radial]
 	{
 		L.Category(TEXT("Coupling"));
 		Radial = L.Side(Low, TEXT("radialDecoupler"), 0.0, 2, 90.0);
+		// the counterpart has no staging icon when placed like this (an open core finding): undo and redo rebuild the list.
+		// The rebuilt parts have new ids, found again by name and place.
+		uint32* const Saved[] = { &Pod, &Dec, &Mono, &Flat, &Tank, &Upper, &LowDec, &Low, &T45, &Radial };
+		TArray<TPair<FString, FVector>> Was;
+		for (const uint32* Id : Saved)
+		{
+			const FKspEditorPart* P = L.F.Part(*Id);
+			Was.Emplace(P ? P->Name : FString(), P ? L.At(*Id) : FVector::ZeroVector);
+		}
+		L.F.Press(TEXT("undo"));
+		L.F.Press(TEXT("redo"));
+		for (int32 K = 0; K < Was.Num(); ++K)
+		{
+			double Best = 5.0; // cm
+			for (const FKspEditorPart& P : L.F.View().Parts)
+			{
+				if (P.Name == Was[K].Key && FVector::Dist(L.At(P.Id), Was[K].Value) < Best)
+				{
+					Best = FVector::Dist(L.At(P.Id), Was[K].Value);
+					*Saved[K] = P.Id;
+				}
+			}
+		}
 	});
 	L.Step(TEXT("addRT10s"), [&L, &Radial, &Solid]
 	{
-		L.Category(TEXT("Engine"));
+		L.Category(TEXT("Engines"));
 		Solid = L.Side(Radial, TEXT("solidBooster.v2"), 0.0, 2, 90.0);
 	});
 	L.Step(TEXT("tweakRT10s"), [&L, &Solid] { L.Field(Solid, TEXT("thrustPercentage"), 50.0); });
 	L.Step(TEXT("addNosecones"), [&L, &Solid]
 	{
-		L.Category(TEXT("Aero"));
+		L.Category(TEXT("Aerodynamics"));
 		L.Symmetry(2);
-		L.Stack(Solid, TEXT("noseCone"), true);
+		L.Stack(Solid, TEXT("noseCone"), true, TEXT("bottom01"));
 		L.Symmetry(1);
 	});
 	L.Step(TEXT("addFins"), [&L, &Low]
 	{
-		L.Category(TEXT("Aero"));
+		L.Category(TEXT("Aerodynamics"));
 		L.Side(Low, TEXT("R8winglet"), -0.4, 4, 225.0);
 	});
-	L.Step(TEXT("changeStaging"), [&L, &T45, &Radial, &Solid]
+	L.Step(TEXT("changeStaging"), [&L, &T45]
 	{
-		if (L.StageOf(Solid) != L.StageOf(T45))
+		// the boosters light with the lower engine, their decouplers fire after them
+		const auto All = [&L](const TCHAR* Name)
 		{
-			L.Command(TEXT("the boosters moved to the engine's stage"), KspEditorCmd::StageMovePart, int32(Solid), L.StageOf(T45));
-		}
-		const uint32 Other = L.Named(TEXT("radialDecoupler"), Radial);
-		for (const uint32 Id : { Radial, Other })
-		{
-			if (Id && L.StageOf(Id) >= L.StageOf(Solid))
+			TArray<uint32> Ids;
+			for (const FKspEditorPart& P : L.F.View().Parts)
 			{
-				L.Command(TEXT("a radial decoupler moved after the boosters"), KspEditorCmd::StageMovePart, int32(Id), L.StageOf(T45) - 1);
+				if (P.Name == Name)
+				{
+					Ids.Add(P.Id);
+				}
+			}
+			return Ids;
+		};
+		// a move takes one icon out of a symmetry group and the stages renumber: again until nothing is out of place
+		for (int32 Round = 0; Round < 4; ++Round)
+		{
+			for (const uint32 Id : All(TEXT("solidBooster.v2")))
+			{
+				if (L.StageOf(Id) != L.StageOf(T45))
+				{
+					L.Command(TEXT("a booster moved to the engine's stage"), KspEditorCmd::StageMovePart, int32(Id), L.StageOf(T45));
+				}
+			}
+			// the last one first: its icon takes the group with it
+			TArray<uint32> Decouplers = All(TEXT("radialDecoupler"));
+			Decouplers.Sort([](uint32 A, uint32 B) { return A > B; });
+			for (const uint32 Id : Decouplers)
+			{
+				if (L.StageOf(Id) >= L.StageOf(T45))
+				{
+					L.Command(TEXT("a radial decoupler moved after the boosters"), KspEditorCmd::StageMovePart, int32(Id), L.StageOf(T45) - 1);
+				}
 			}
 		}
 	});
 	L.Step(TEXT("rotateVessel"), [&L, &Pod]
 	{
+		// the ship is picked up by its root, turned in the hand and put down again
 		if (L.Grab(Pod))
 		{
 			L.F.Tap(EKeys::Q);
 			L.F.Click();
+			L.T.TestFalse(TEXT("the ship is put down"), L.F.View().bHeld);
 		}
 	});
 	L.Step(TEXT("actionEditor"), [&L] { L.F.Press(TEXT("actions")); });

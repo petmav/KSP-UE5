@@ -482,7 +482,7 @@ void FKspToolsHost::Update(const FContext& Context)
 	FKspTools::Inventories(Sim, Inventories);
 	FKspTools::Held(Sim, HeldPart);
 	// a part off the editor's part list is core's held part too: the editor draws and places that one itself
-	bEditorCarries = bEditorMode && !Context.EditorHeld.IsEmpty();
+	bEditorCarries = bEditorMode && Context.bEditorHolds;
 	if (!HeldPart.bHeld)
 	{
 		DragFrom.Reset();
