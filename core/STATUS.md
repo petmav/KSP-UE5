@@ -13205,6 +13205,30 @@ whether the lower halves are turned back for one step (97.98 m/s, then 69.9 back
 
 Left: the shell draws the tube and the far end of struts and fuel lines at the prefab's place; Unreal was not run in this package.
 
+## WP-UE-62: variants, thrown-off pieces and clip colours for the shell (branch `wpue62`, from `wpue48`)
+
+Added to the C ABI and the host; nothing ported before changed its numbers.
+
+- **Part variants** (`kspcore_variants.h`): every part type with variants, each variant's names, material commands (`VariantTexture`, `VariantMaterial`, shader and
+  colour keys) and object switches (GAMEOBJECTS). `capi.variants` and `capi.variants_reference` (`tools/wpue62/variants_reference.py` reads the same cfg files).
+- **Thrown-off pieces** (`kspcore_debris.h`, `host/debris_pieces.hpp`): `ModuleJettison` (not `isFairing`: those shrouds stay with the part below, as in KSP) and
+  `ModuleDeployablePart.breakPanels` now leave a `physicalObject` per piece, pushed with `AddForceAtPosition` as WP-FIX-26 does. Tests: `throw_off_shroud` in
+  `capi.switched_colliders` (the LV-N's shroud flies 6.7 m in 2 s), "WP-UE-62 a panel that breaks ..." in `test_moving_colliders.cpp`.
+- **Clip colours**: `PartModel::AnimatedColors` evaluates the material curves (`_EmissiveColor.r` ...) at the time a clip was last sampled; `kspcore_material_colors` lists them.
+
+Deviations: the pieces are on a physics layer of their own that touches the static world only (not vessels, not other pieces) and is invisible to rays and overlap
+queries; their inertia is a sphere's of the piece's mass and size; the jettison force does not push back on the part.
+
+Tests run here (2026-12-30, after merging `origin/main`): `unit.*` and the capi groups for variants, switched colliders, fairing, editor, flight slice, Kerbal X orbit,
+contacts, docking, save, rover, inventory, construction, scenes and lamps: 41 of 41 passed. The complete suite is left to CI.
+
+Left: variant textures of the procedural fairing's panels (`FairingsMat` of the three fairing sizes is not a material of the part model); shattering of parts other
+than solar panels, radiators and antennas is not new here.
+
+The .mu tags (WP-UE-62): `PartModelRig::Build` marks `Icon_Only` and `Icon_Hidden` subtrees; colliders and renderer lists leave the first out. The only stock
+objects tagged `Icon_Only` are sample shells in three fairing models, without colliders or lights; core's part size and drag cubes come from the configs, so no
+value moved (53 of 53 selected tests passed).
+
 ## WP-FIX-27: turning docking port, flag parts, fireworks, mission kerbals and the runway, part upgrades (branch `wpfix27`, from main `960df675d`)
 
 **Docking port rotation** (`ModuleDockingNode.cs:1539` UpdateAlignmentRotation, `ConfigurableJointExtensions.SetTargetRotationLocal`). The docker's attach joint is a driven hinge while a port is unlocked or still turning, a weld otherwise (`physics/active_joint.cpp`, `vessel_physics.cpp`; `PivotSpec::driven`). A port goes to 15 degrees either way (`hardMinMaxLimits`, `:138`); the two ports' angles add (`JointTargetAngle`); both ports turn and use electric charge, as in the C#. The hosted part window now fires `onPartActionUIShown`, without which "Target Angle" and "Inverted" were never offered. In a host with no model file for the port (the repository's mirror) the port's turning ring is taken to be the part's own frame. Deviations: the hinge's zero is the pose at which the bodies are made, so after an undock and redock it does not jump to the absolute target angle (KSP keeps `cachedInitialAngle`); the drive spring is `PartJoint.stiffness` with a damper of 0.05 of it, not PhysX's ConfigurableJoint. Never compared with the running game.

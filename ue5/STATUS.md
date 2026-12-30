@@ -1705,6 +1705,26 @@ picture with lamps is brighter), `Picker` (Crater Crawler with its `spotLight1` 
 core's colour), `Char` (a heat shield alone, full and nearly used up: `_BurnColor` 0.85 and 0.1075), `Fairing` (closed, Deploy from the
 part window, panels fly).
 
+## Part variants, thrown-off pieces, editor extras and engine glow (WP-UE-62, branch `wpue62`)
+
+- **Variants**: the part's selected variant changes textures, colours and shown objects, in the editor when a `variant_<i>` button is pressed and in flight, and in the
+  part icons (`KspPartModel`, `KspPartAssets`, `KspModel`). `KspUe5.Variants.Sweep`: 78 part types, 228 variants, 300 material commands, 233 object switches, none unresolved.
+- **Thrown-off pieces**: the shell draws one actor per `kspcore_debris_pieces` entry (`UKspSimSubsystem::UpdateDebris`) with the looks of the part it came from.
+- **Editor**: lamps light, the colour picker's sliders colour them and closed fairings are visible while building (`UKspPartExtras` already served the editor; only tested now).
+- **Glow**: core's clip colours (`PartModel::AnimatedColors`) reach the materials through the same path as lamp colours; the Spark reads 0 cold and 0.62 at full throttle.
+
+Deviations: a `VariantMaterial` shader name that the game does not ship (`KSP/Emissive Specular` of the cone variants) keeps the part's own shader, as `Shader.Find`
+returning null does in KSP; the pieces touch only the static world (see `core/STATUS.md`).
+
+Tests with real clicks and keys: `KspUe5.Editor.Variants`, `.Debris`, `.Extras` (`Tests/KspEditorTests.cpp`); pictures in `Saved/Editor/`.
+
+Left: variant textures on procedural fairing panels.
+
+The .mu tags: `Icon_Only` objects (the fairings' sample shells) are no longer drawn on parts, `Icon_Hidden` renderers no longer in icons (`mu::PartModelRig::Build`, `PartLoader.cs:934-935`, `:1426-1428`, `:1846`).
+
+Fairing panels are drawn with the opaque master: the `(Cutoff)` shaders discard on `_Opacity`, not on the texture's alpha (the gloss, 0.3 on the outer wall), so with
+the alpha test the outer wall was cut away, which the sample shell had hidden.
+
 ## WP-UE-61: cameras, asteroids, the communication network, the flight panels over the 3D view, anti-aliasing (branch `wpue61`)
 
 **What the shell uses now**
@@ -1735,6 +1755,35 @@ part window, panels fly).
 
 **Not checked**: TAA / TSR smear on stars, or at orbital speed with the origin shifting (one still per method); camera shake in a running flight; a comet's coma and tail (assets not extracted); the tracking station's list and network; tooltips
 as drawn (their texts are set); anything against a running KSP.
+
+Last run (2026-12-31, rendered, game data from the unmodded install): groups Hud, FlightScreen, Menu, Input, Panels, Space, Editor and
+Career, 33 of 33 passed.
+## Tutorials in the shell (WP-UE-57, branch `wpue57`)
+
+Main menu "Training" and "Scenarios" open the lists (`ScenarioLoadDialog`): title, description, banner, Start, Resume and Restart with the
+game's question; entries core reports as not supported are listed and say that the lesson itself is not there yet. In a lesson the window is
+core's (`kspcore_tutorial_get_window`): rows, boxes, pictures, live labels, buttons (command 450), dragged by its title bar; the
+instructor's portrait is the game's own model and light drawn by a scene capture, with the animation asked for and the voice clip. Input
+locks grey SAS, RCS and the mode buttons; in the map view a lesson has a navball button (command 451). In a game that cannot be resumed (the
+trainings) the pause menu has "Quit to main menu" with the game's question, and no way to the space center (`PauseMenu.cs`).
+
+| What | Kind |
+|---|---|
+| texts, pages, window place and width, instructor, animation, voice, pictures, locks | the game's (core's ports, the game's files) |
+| banner size 322 x 120, portrait box 128 with a picture of 124, text colours | the game's (prefab, `TutorialScenario.cs:192`, skin "KSP window 1") |
+| the rest of the list's and window's sizes, fills and spacing | own: the skin's sprites are not used |
+| portrait light: the prefab's two lights, ambient fixed at 0.3 | approximation |
+| a page taller than the screen below its place starts higher | own |
+| note on unsupported entries | own wording |
+
+Not done: the voice's left/right position by the window's place; the window does not lock the controls under the pointer
+(`ControlTypes.TUTORIALWINDOW`); the navball button is text, not the game's picture; the seven other lessons, the editor ones and Making
+History (core).
+
+Tools: `Tools/extract_instructor_models.py` (see `Tools/README.md`). Tests (`KspUe5.Tutorial`, mirror and core's reduced models, pictures in
+`Saved/Shots/wpue57` with `-Render`): `List` (both lists, an unsupported entry, a scenario started, left, resumed and restarted, a lesson
+left through the pause menu, the window dragged), `BasicFlight` (all fifteen pages by clicks and the stage key, map and navball button, then
+out through the pause menu).
 
 Last run (2026-12-31, rendered, `origin/main` d5edee858 merged, game data from the unmodded install): groups Hud, FlightScreen, Menu, Input,
 Panels, Space, Editor, Career and `Light.SpaceCenter`, 34 of 34 passed.

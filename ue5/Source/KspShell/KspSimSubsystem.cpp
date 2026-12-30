@@ -25,6 +25,7 @@
 #include "KspMapValues.h"
 #include "KspMapView.h"
 #include "KspPanelsHost.h"
+#include "KspTutorialHost.h"
 #include "KspPartAssets.h"
 #include "KspPartExtras.h"
 #include "KspPartWindowHost.h"
@@ -233,6 +234,7 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	PartWindow->Extra = [this](uint32 PartId) { return ToolsHost ? ToolsHost->PartInventory(PartId) : TSharedPtr<SWidget>(); };
 	EvaHost = MakeShared<FKspEvaHost>();
 	PanelsHost = MakeShared<FKspPanelsHost>();
+	Tutorial = MakeShared<FKspTutorialHost>();
 
 	// the input device sees keys and mouse before any widget, while this process has a window
 	InputDevice = MakeShared<FKspInputDevice>();
@@ -322,6 +324,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	{
 		PanelsHost->Close();
 	}
+	if (Tutorial)
+	{
+		Tutorial->Close();
+	}
 	Anchor.Reset();
 	ColliderCache.Reset();
 	if (Eva)
@@ -396,6 +402,7 @@ void UKspSimSubsystem::StopSim()
 	ToolsHost.Reset();
 	EvaHost.Reset();
 	PanelsHost.Reset();
+	Tutorial.Reset();
 	RemoveMap();
 	Map.Reset();
 	RemoveHud();
@@ -482,12 +489,12 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 	// the pointer is over shell UI: core locks the ship controls while it is (the HUD, and the map's maneuver gizmo and menu). A scripted session
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
 	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()) ||
-		(PartWindow && PartWindow->IsPointerOver()) || (ToolsHost && ToolsHost->IsPointerOver()) || (EvaHost && EvaHost->IsPointerOver()) || (PanelsHost && PanelsHost->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
+		(PartWindow && PartWindow->IsPointerOver()) || (ToolsHost && ToolsHost->IsPointerOver()) || (EvaHost && EvaHost->IsPointerOver()) || (PanelsHost && PanelsHost->IsPointerOver()) || (Tutorial && Tutorial->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
 	if (ScriptedKeys.IsEmpty() && !SceneView)
 	{
 		// a flight has no scene view, but the director's full-screen pause menu and the career shell's science dialog lie over it
 		const UKspSceneDirector* Director = GetWorld()->GetSubsystem<UKspSceneDirector>();
-		bUiHover |= Director && (Director->GetMenu().IsValid() || Director->IsSettingsOpen() ||
+		bUiHover |= Director && (Director->GetMenu().IsValid() || Director->IsSettingsOpen() || Director->GetTraining() ||
 			(Director->GetCareer() && Director->GetCareer()->IsPointerOverUi()));
 	}
 	if (bHadFocus && !bFocus)
@@ -1070,6 +1077,7 @@ void UKspSimSubsystem::UpdateHud()
 		EvaHost->Update(GetWorld(), *Sim, nullptr, {}, FrameDt);
 		PanelsHost->Close();
 		RemoveHud();
+		Tutorial->Update(GetWorld(), *Sim, HudAssets, EnsurePartAssets(), FrameDt);
 		return;
 	}
 	if (!Hud)
@@ -1106,6 +1114,9 @@ void UKspSimSubsystem::UpdateHud()
 	PanelsHost->Update(GetWorld(), *Sim, HudAssets, EvaHost.Get());
 	EvaHost->Update(GetWorld(), *Sim, &Hud->GetAssets(), Data.Messages, FrameDt);
 	Data.Messages.Append(EvaHost->GetMessages());   // the kerbal's key prompts, which core keeps apart
+	// a running lesson: its window, and what its input locks and navball toggle do to the HUD (WP-UE-57)
+	Tutorial->Update(GetWorld(), *Sim, HudAssets, EnsurePartAssets(), FrameDt);
+	Hud->SetLesson(Tutorial->GetLocks(), Tutorial->HasLesson() && Tutorial->GetState().bActive ? TOptional<bool>(Tutorial->GetState().bNavballShown) : TOptional<bool>());
 	Hud->Update(Data);
 	// the flight interface is hidden behind core's action group editor (ActionGroupsFlightController.cs)
 	const bool bEditor = PanelsHost->IsEditorOpen();
@@ -1201,6 +1212,15 @@ void UKspSimSubsystem::UpdatePartActors()
 	const double T0 = FPlatformTime::Seconds();
 	KspPartModel::Apply(PartInstances, Sim->Nodes());
 	NodeSeconds += FPlatformTime::Seconds() - T0;
+	// the chosen variants' textures and colours (WP-UE-62); their shown objects are in the node list
+	for (const FKspPartVariant& Shown : Sim->PartVariants())
+	{
+		FKspPartInstance* Instance = PartInstances.Find(Shown.PartId);
+		if (Instance && Instance->Template && Instance->Variant != Shown.Variant)
+		{
+			KspPartModel::SetVariant(*Instance, PartAssets->GetLook(Shown.ModelId, Shown.Variant), Shown.Variant);
+		}
+	}
 	// asteroids and comets: the body core builds stands in place of the part model's mesh
 	if (!SpaceObjects)
 	{
@@ -1234,6 +1254,66 @@ void UKspSimSubsystem::UpdatePartActors()
 		}
 	}
 	UpdatePartExtras();
+	UpdateDebris();
+}
+
+// the shrouds and broken panels that fall (WP-UE-62): the template's meshes, where core says they are
+void UKspSimSubsystem::UpdateDebris()
+{
+	const bool bMapView = Sim->Camera().bValid && Sim->Camera().bMapValid;
+	TSet<uint32> Seen;
+	for (const FKspDebris& Piece : Sim->Debris())
+	{
+		Seen.Add(Piece.Serial);
+		TObjectPtr<AActor>& Actor = DebrisActors.FindOrAdd(Piece.Serial);
+		if (!Actor)
+		{
+			const FKspPartTemplate& Template = PartAssets->GetTemplate(Piece.ModelId);
+			const FKspPartLook* Look = Piece.Variant >= 0 ? &PartAssets->GetLook(Piece.ModelId, Piece.Variant) : nullptr;
+			FActorSpawnParameters Params;
+			Params.ObjectFlags = RF_Transient;
+			Actor = GetWorld()->SpawnActor<AActor>(Params);
+			USceneComponent* Root = NewObject<USceneComponent>(Actor, TEXT("Piece"));
+			Root->SetMobility(EComponentMobility::Movable);
+			Actor->SetRootComponent(Root);
+			Root->RegisterComponent();
+			Actor->SetActorEnableCollision(false);
+			for (const FKspDebrisNode& Node : Piece.Nodes)
+			{
+				if (!Template.Nodes.IsValidIndex(Node.Node) || !Template.Nodes[Node.Node].Mesh || Template.Nodes[Node.Node].bIconOnly)
+				{
+					continue;
+				}
+				const FKspPartNodeTemplate& Source = Template.Nodes[Node.Node];
+				UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Actor);
+				Mesh->SetStaticMesh(Source.Mesh);
+				for (int32 M = 0; M < Source.Materials.Num(); ++M)
+				{
+					Mesh->SetMaterial(M, Look ? Look->Material(Node.Node, M) : Source.Materials[M]);
+				}
+				Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Mesh->SetGenerateOverlapEvents(false);
+				Mesh->SetCastShadow(Source.bCastShadows);
+				Mesh->SetMobility(EComponentMobility::Movable);
+				Mesh->SetupAttachment(Root);
+				KspPartModel::SetLocal(*Mesh, Node.Local);
+				Mesh->RegisterComponent();
+			}
+		}
+		Actor->SetActorLocationAndRotation(Anchor.ToWorld(Piece.Position), Piece.Rotation, false, nullptr, ETeleportType::TeleportPhysics);
+		Actor->SetActorHiddenInGame(bMapView);
+	}
+	for (auto It = DebrisActors.CreateIterator(); It; ++It)
+	{
+		if (!Seen.Contains(It.Key()))
+		{
+			if (It.Value())
+			{
+				It.Value()->Destroy();
+			}
+			It.RemoveCurrent();
+		}
+	}
 }
 
 void UKspSimSubsystem::UpdatePartExtras()
@@ -1282,7 +1362,7 @@ AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 			continue;
 		}
 		USceneComponent* Component = nullptr;
-		if (Node.Mesh)
+		if (Node.Mesh && !Node.bIconOnly)   // PartLoader.cs:935: the part has no such object
 		{
 			UStaticMeshComponent* MeshComponent = NewObject<UStaticMeshComponent>(Actor);
 			MeshComponent->SetStaticMesh(Node.Mesh);
@@ -1331,6 +1411,14 @@ void UKspSimSubsystem::DestroyPartActors()
 		}
 	}
 	PartActors.Reset();
+	for (const TPair<uint32, TObjectPtr<AActor>>& Pair : DebrisActors)
+	{
+		if (Pair.Value)
+		{
+			Pair.Value->Destroy();
+		}
+	}
+	DebrisActors.Reset();
 	PartInstances.Reset();
 	PartsWithoutModel.Reset();
 	if (SpaceObjects)

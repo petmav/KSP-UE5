@@ -12,6 +12,7 @@
 #include "KspPartModel.h"
 #include "KspPartWindow.h"
 #include "KspPartWindowHost.h"
+#include "KspTestSlider.h"
 #include "KspSceneFlow.h"
 #include "KspSim.h"
 #include "KspSimSubsystem.h"
@@ -226,46 +227,6 @@ namespace KspLamp
 		F.T.AddInfo(FString::Printf(TEXT("colours: %d listed, %d compared, %d on nodes that draw nothing"), Wanted.Num(), Compared, Without));
 		F.T.TestEqual(TEXT("material values that differ from core's"), Wrong, 0);
 		return Compared;
-	}
-
-	bool GeometryOf(const TSharedRef<SWidget>& Widget, const FGeometry& Geometry, const SWidget* Target, FGeometry& Out)
-	{
-		if (&Widget.Get() == Target)
-		{
-			Out = Geometry;
-			return true;
-		}
-		FArrangedChildren Children(EVisibility::Visible);
-		Widget->ArrangeChildren(Geometry, Children);
-		for (int32 I = 0; I < Children.Num(); ++I)
-		{
-			if (GeometryOf(Children[I].Widget, Children[I].Geometry, Target, Out))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/** A left click on a slider of the window, `Fraction` along it. */
-	bool ClickSlider(SKspPartWindow& Window, const TSharedPtr<SWidget>& Slider, double Fraction)
-	{
-		if (!Slider)
-		{
-			return false;
-		}
-		Window.SlatePrepass(1.0f);
-		FGeometry Geometry;
-		if (!GeometryOf(Window.AsShared(), FGeometry::MakeRoot(FVector2D(ViewSize), FSlateLayoutTransform()), Slider.Get(), Geometry))
-		{
-			return false;
-		}
-		const FVector2D Local = Geometry.GetLocalSize();
-		const FVector2D At = Geometry.LocalToAbsolute(FVector2D(FMath::Clamp(Fraction * Local.X, 0.5, Local.X - 0.5), 0.5 * Local.Y));
-		const FPointerEvent Down(0, At, At, TSet<FKey>({ EKeys::LeftMouseButton }), EKeys::LeftMouseButton, 0.0f, FModifierKeysState());
-		Slider->OnMouseButtonDown(Geometry, Down);
-		Slider->OnMouseButtonUp(Geometry, Down);
-		return true;
 	}
 
 	/**
@@ -498,7 +459,7 @@ bool FKspLampsPickerTest::RunTest(const FString& Parameters)
 						const TCHAR* Channel[3] = { TEXT("r"), TEXT("g"), TEXT("b") };
 						for (int32 C = 0; C < 3; ++C)
 						{
-							TestTrue(TEXT("a colour slider"), ClickSlider(*Host.GetWindow(), Host.GetWindow()->Control(FName(*FString::Printf(TEXT("colour_%s_%s"), Channel[C], *Id))), Asked[C]));
+							TestTrue(TEXT("a colour slider"), KspTestSlider::ClickSlider(*Host.GetWindow(), Host.GetWindow()->Control(FName(*FString::Printf(TEXT("colour_%s_%s"), Channel[C], *Id))), Asked[C], ViewSize));
 							F.Step(2);
 						}
 						const FKspLamp* Lamp = F.Sim().Lamps().FindByPredicate([Part](const FKspLamp& L) { return L.PartId == Part; });
@@ -587,6 +548,39 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 		}
 		const FVector At = F.Shell->GetAnchor().ToWorld(F.Sim().Parts().FindByPredicate([&](const FKspPartState& P) { return P.Id == First.PartId; })->Position);
 		F.Picture(TEXT("fairing_closed"), At, 14.0);
+		{
+			FVector Middle = FVector::ZeroVector;
+			const TArray<const UProceduralMeshComponent*> Closed = F.Extras().FairingMeshes(false);
+			for (const UProceduralMeshComponent* Mesh : Closed)
+			{
+				KspFairingLook::CheckFacing(*this, *Mesh);
+				Middle += Mesh->Bounds.Origin / Closed.Num();
+			}
+			F.Picture(TEXT("fairing_closed_middle"), Middle, 9.0);
+			if (F.Shot)
+			{
+				KspFairingLook::CheckSolid(*this, *F.Shot, Closed);
+			}
+		}
+		// the model's sample shell (Icon_Only, PartLoader.cs:935) is no part of the part
+		{
+			const FKspPartInstance* Instance = F.Shell->GetPartInstance(First.PartId);
+			if (!TestNotNull(TEXT("the fairing part is presented"), Instance))
+			{
+				return false;
+			}
+			int32 Samples = 0;
+			for (int32 N = 0; N < Instance->Template->Nodes.Num(); ++N)
+			{
+				if (Instance->Template->Nodes[N].Name == TEXT("ExampleFairing"))
+				{
+					++Samples;
+					TestTrue(TEXT("the sample is marked as the icon's"), Instance->Template->Nodes[N].bIconOnly);
+					TestNull(TEXT("and the part has no mesh for it"), Cast<UStaticMeshComponent>(Instance->Nodes[N].Get()));
+				}
+			}
+			TestTrue(TEXT("the fairing's model has the sample"), Samples > 0);
+		}
 
 		TArray<FKspPartWindowItem> Items;
 		F.Sim().ReadPartWindow(First.PartId, Items);
@@ -606,6 +600,33 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 		StaticCastSharedPtr<SButton>(Button)->SimulateClick();
 		F.Step(2);
 		TestEqual(TEXT("no panel is left on the part"), F.Extras().FairingMeshes(false).Num(), 0);
+		// what the fairing part still draws is its base: nothing of it stands up around the payload
+		{
+			const FKspPartInstance* Instance = F.Shell->GetPartInstance(First.PartId);
+			const FTransform Frame = Instance->Root->GetComponentTransform();
+			TArray<UPrimitiveComponent*> Primitives;
+			Instance->Root->GetOwner()->GetComponents(Primitives);
+			double Highest = -1.0e9;
+			int32 Seen = 0;
+			for (const UPrimitiveComponent* Primitive : Primitives)
+			{
+				const UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Primitive);
+				if (!Mesh || !Mesh->IsVisible() || !Mesh->GetStaticMesh())
+				{
+					continue;
+				}
+				++Seen;
+				const FBox Box = Mesh->GetStaticMesh()->GetBoundingBox();
+				for (int32 Corner = 0; Corner < 8; ++Corner)
+				{
+					const FVector Local(Corner & 1 ? Box.Max.X : Box.Min.X, Corner & 2 ? Box.Max.Y : Box.Min.Y, Corner & 4 ? Box.Max.Z : Box.Min.Z);
+					Highest = FMath::Max(Highest, Frame.InverseTransformPosition(Mesh->GetComponentTransform().TransformPosition(Local)).Z);
+				}
+			}
+			AddInfo(FString::Printf(TEXT("after Deploy the fairing part draws %d meshes, the highest %g cm above its origin"), Seen, Highest));
+			TestTrue(TEXT("the base is drawn"), Seen > 0);
+			TestTrue(TEXT("and nothing above it"), Highest < 100.0);
+		}
 		const TArray<const UProceduralMeshComponent*> Flying = F.Extras().FairingMeshes(true);
 		TestEqual(TEXT("they all fly"), Flying.Num(), Count);
 		if (Flying.IsEmpty())
@@ -641,6 +662,49 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 			AddInfo(FString::Printf(TEXT("panels left after %d frames (from the fairing part, cm): %s"), 10 * (K + 1), *Line));
 		}
 		F.Picture(TEXT("fairing_falling"), At, 22.0);
+	}
+	// a second craft with a bigger fairing: the same from outside
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("fairing2"), TEXT("GDLV3.craft")))
+		{
+			return false;
+		}
+		FVector Middle = FVector::ZeroVector;
+		const TArray<const UProceduralMeshComponent*> Closed = F.Extras().FairingMeshes(false);
+		if (!TestTrue(TEXT("GDLV3 has a closed fairing"), Closed.Num() > 0))
+		{
+			return false;
+		}
+		for (const UProceduralMeshComponent* Mesh : Closed)
+		{
+			KspFairingLook::CheckFacing(*this, *Mesh);
+			Middle += Mesh->Bounds.Origin / Closed.Num();
+		}
+		F.Picture(TEXT("fairing_big_closed"), Middle, 18.0);
+		if (F.Shot)
+		{
+			// the morning sun leaves one side of the shell in shade: looked at from the lightest of eight sides about the craft's axis
+			const FVector Axis = Closed[0]->GetOwner()->GetRootComponent()->GetUpVector();
+			const FVector Level = FVector::VectorPlaneProject(F.Shell->GetCamera()->GetActorLocation() - Middle, Axis).GetSafeNormal();
+			FVector Lit = Level;
+			double Light = -1.0;
+			for (int32 K = 0; K < 8; ++K)
+			{
+				const FVector Side = Level.RotateAngleAxis(45.0 * K, Axis);
+				F.Shot->Take(F.World.World, Middle + Side * 1800.0, (-Side).Rotation(), 40.0);
+				const FVector Colour = KspFairingLook::MiddleColour(F.Shot->TakeFinal());
+				if (Colour.X + Colour.Y + Colour.Z > Light)
+				{
+					Light = Colour.X + Colour.Y + Colour.Z;
+					Lit = Side;
+				}
+			}
+			F.Shot->Take(F.World.World, Middle + Lit * 1800.0, (-Lit).Rotation(), 40.0);
+			F.Shot->SavePng(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Shots"), TEXT("wpue48"), TEXT("fairing_big_lit.png")));
+			KspFairingLook::CheckSolid(*this, *F.Shot, Closed);
+		}
 	}
 	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
 	return true;

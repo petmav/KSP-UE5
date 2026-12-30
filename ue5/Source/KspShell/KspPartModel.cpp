@@ -2,6 +2,7 @@
 
 #include "KspShell.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/StaticMeshComponent.h"
 
 namespace
 {
@@ -164,6 +165,29 @@ void KspPartModel::SetColours(UPrimitiveComponent& Mesh, const FLinearColor& Tem
 	Mesh.SetCustomPrimitiveDataVector4(0, FVector4(TemperatureColor.R, TemperatureColor.G, TemperatureColor.B, TemperatureColor.A));
 	Mesh.SetCustomPrimitiveDataVector4(4, FVector4(RimColor.R, RimColor.G, RimColor.B, RimColor.A));
 	Mesh.SetCustomPrimitiveDataFloat(8, RimFalloff);
+}
+
+void KspPartModel::SetVariant(FKspPartInstance& Instance, const FKspPartLook& Look, int32 Variant)
+{
+	Instance.Variant = Variant;
+	Instance.Varied.Reset();
+	for (int32 N = 0; N < Instance.Nodes.Num(); ++N)
+	{
+		UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Instance.Nodes[N].Get());
+		if (!Mesh || !Instance.Template->Nodes.IsValidIndex(N))
+		{
+			continue;
+		}
+		if (Look.Materials.IsValidIndex(N) && !Look.Materials[N].IsEmpty())
+		{
+			TArray<TWeakObjectPtr<UMaterialInterface>>& Own = Instance.Varied.Add(N);
+			Own.Append(Look.Materials[N]);
+		}
+		for (int32 M = 0; M < Instance.Template->Nodes[N].Materials.Num(); ++M)
+		{
+			Mesh->SetMaterial(M, Instance.Material(N, M));
+		}
+	}
 }
 
 void KspPartModel::Release(FKspPartInstance& Part)

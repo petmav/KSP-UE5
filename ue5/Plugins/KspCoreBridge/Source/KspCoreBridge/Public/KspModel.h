@@ -24,6 +24,9 @@ struct FKspRigNode
 	int32 File = INDEX_NONE;
 	/** The node's id inside that .mu (FKspMeshData::Node of the renderers it draws). */
 	int32 FileNode = INDEX_NONE;
+	/** The .mu tags Icon_Only (in the part's icon only) and Icon_Hidden (not in the icon), with everything below (core's mu::RigNode). */
+	bool bIconOnly = false;
+	bool bIconHidden = false;
 };
 
 struct FKspRigFile
@@ -123,11 +126,41 @@ struct FKspTextureHeader
 	FString Error;
 };
 
+/** One material command of a part variant's TEXTURE nodes (kspcore_variants.h, WP-UE-62). */
+struct FKspVariantCommand
+{
+	enum class EKind : uint8 { Texture, Color, Float, Shader };
+	EKind Kind = EKind::Texture;
+	/** The start of the names ("<model's name> (Instance)") of the materials it applies to; empty: all. */
+	FString Material;
+	/** The node's shader, empty: unchanged. */
+	FString Shader;
+	FName Property;
+	FString Url;
+	/** Colour in gamma space; a number in R. */
+	FLinearColor Value = FLinearColor::Black;
+};
+
+struct FKspVariantLook
+{
+	FString Name;
+	/** The variant the part type has before anyone chooses one. */
+	bool bDefault = false;
+	TArray<FKspVariantCommand> Commands;
+	/** Object name and whether it is shown (PartVariant.UpdateModel). */
+	TArray<TPair<FString, bool>> Objects;
+};
+
 class KSPCOREBRIDGE_API FKspModels
 {
 public:
 	/** The rig of the part with that snapshot model id; false when the part has no readable model. */
 	static bool GetPartRig(uint32 ModelId, FKspPartRig& Out);
+	/** The model ids of every part type with ModulePartVariants (after the part database is loaded). */
+	static TArray<uint32> VariantParts();
+	/** Variants of a part type, 0: none. */
+	static int32 VariantCount(uint32 ModelId);
+	static bool VariantLook(uint32 ModelId, int32 Variant, FKspVariantLook& Out);
 	/** The render side of a .mu file, converted. False with a message when the file cannot be read. */
 	static bool LoadModel(const FString& Path, const FString& ParentUrl, FKspModelData& Out, FString& OutError);
 	/** The file GameDatabase.GetTexture(url) reads; empty when the database has no such texture. */
