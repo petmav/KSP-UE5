@@ -1,6 +1,7 @@
 // WP-UE-65: reentry flames, transonic vapour, the engines' ground effect. State against core, on and off, frame cost, pictures.
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneCaptureComponent.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "KspAirFxView.h"
 #include "KspCamera.h"
@@ -42,6 +43,7 @@ namespace KspAirFxTest
 			FKspGameConfig Config = UKspSimSubsystem::DefaultGameConfig();
 			Config.SavesDir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ksp"), Save, TEXT("saves")));
 			Config.GuidSeed = 4242;
+			IFileManager::Get().DeleteDirectory(*Config.SavesDir, false, true);   // no save of an earlier run
 			const FString Craft = FPaths::Combine(Config.GameRoot, TEXT("Ships"), TEXT("VAB"), CraftName);
 			if (FKspGame::IsInitialised() && !(FKspGame::GetConfig() == Config))
 			{
@@ -98,7 +100,9 @@ namespace KspAirFxTest
 					return true;
 				}
 			}
-			T.AddError(TEXT("no engine started"));
+			const FKspVesselState* Active = Sim().ActiveVessel();
+			T.AddError(FString::Printf(TEXT("no engine started: paused %d, situation %d, altitude %.1f, UT %.2f, warp %.0f"), Sim().FrameState().bPaused,
+				Active ? Active->Situation : -1, Active ? Active->Altitude : 0.0, Sim().FrameState().Ut, Sim().FrameState().WarpRate));
 			return false;
 		}
 
