@@ -7,3 +7,6 @@ Branch `wpue64`. Newest entry last.
 - Core: a test that looks for cracks between drawn quads (ocean and land), not run yet.
 - Unreal: the full editor build stops with `FailedDueToEngineChange` as in WP-UE-10; built with `-Module` instead, the engine folder is not touched.
 - Ground shader of the 14 other bodies read: the one of Kerbin with a tiling per layer, one normal map for the flat layers, and cliffs laid over the planet's direction at two tilings.
+- Core tests run: `capi.home_ground` and the `PQSMod_RemoveQuadMap` cases pass. The ground of the space center scene costs 0.35 s the first time and 2 ms after a visit to the editor.
+- Shell: the space center scene draws core's ground, sea and scatter (`ksp.SpaceCenterGround 0` switches it off); second ground material `M_KspGroundZoom`; `Tools/extract_ground_pqs.py` for the 14 other bodies.
+- The thin line in the sea: not in core (the two quads there have the same edge to 0.8 cm). Unreal keeps the rotation of a primitive in 16 bit numbers, so each quad was turned a little about its own middle and the edges stood 15 cm apart. `FKspRenderAnchor::SurfaceFrame` turns the whole body to a rotation that is packed without loss.
