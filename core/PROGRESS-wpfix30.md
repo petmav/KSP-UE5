@@ -5,6 +5,6 @@
 - [x] the four biome hooks answered by core; host loads the maps; debug-window biome overlay
 - [x] unit cases (GetAtt, ore, reach-biome) and hosted test `capi.biomes` written
 - [x] merged origin/wpue72 (PR #180); OPEN-WORK rows
-- [ ] core build and tests
-- [ ] Unreal: build, overlay and experiment window pictures, groups
-- [ ] STATUS, README, progress.csv, pr_review, PR
+- [x] core build and tests
+- [x] Unreal build, overlay and experiment window pictures, groups
+- [x] STATUS, README, progress.csv, pr_review, PR
