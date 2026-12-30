@@ -237,6 +237,8 @@ bool SettingsLoad(const std::string& path);
 bool SettingsSave(const std::string& path);
 bool SettingsGet(const std::string& name, std::string& value);
 bool SettingsSet(const std::string& name, const std::string& value);
+// the KeyCodes of a key binding ("" or another kind: false); 0 for none
+bool SettingsKeyCodes(const std::string& name, int& primary, int& secondary);
 
 // FNV-1a 64 over the snapshot as documented in kspcore_frame.h (kspcore_snapshot_hash)
 uint64_t SnapshotHash(const kspcore_snapshot_view& snapshot);

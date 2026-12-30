@@ -228,6 +228,9 @@ int kspcore_settings_save(const char* settings_cfg_path);
 /* The value as text, NULL for an unknown name. */
 const char* kspcore_settings_get(const char* name);
 /* 1 if the name is a known setting and the text parsed. */
+/* the UnityEngine.KeyCode numbers of a key binding by its GameSettings name ("THROTTLE_FULL"), 0 for none; 0 returned: no such
+ * binding, or no game is up. For the keys a shell reads itself. */
+int kspcore_settings_key_codes(const char* name, int32_t* primary, int32_t* secondary);
 int kspcore_settings_set(const char* name, const char* value);
 
 /* ---- missions (appended, WP-54e) ------------------------------------------------------------------------------------- */

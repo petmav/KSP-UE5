@@ -13103,3 +13103,10 @@ Left:
 - `ToggleRigidAttachment` (Part.cs:8620) in flight is not ported.
 - A ship whose modules have run and that joins a later ship in the same tick can run them twice in that tick (older than this package).
 - No recording from KSP exists of any of this: the C# is the only reference for the swing, and the 30 degrees are the only number in it.
+
+## WP-UE-50: the settings screens in Unreal (branch `wpue50`)
+
+The Unreal half of WP-50b (`ue5/STATUS.md`). Core got one addition: `kspcore_settings_key_codes` (`GameHost::SettingsKeyCodes`), the two
+key codes of a `GameSettings` key binding by its field name, for the keys the shell reads itself; checked in `capi.settings_screen`, which
+passed in an own run. No state hash path changed. Left: the input device reports no joystick names or axes; the shell passes no keyboard
+locale name and no Making History.
