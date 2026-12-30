@@ -25,6 +25,7 @@
 #include "ksp/fx/fx_modules.hpp"
 #include "ksp/host/game_host.hpp"
 #include "ksp/host/part_model_host.hpp"
+#include "ksp/modules/flag_decal_background.hpp"
 #include "ksp/modules/animation_modules.hpp"
 #include "ksp/modules/deployables.hpp"
 #include "ksp/modules/module_gimbal.hpp"
@@ -519,4 +520,47 @@ TEST_CASE("WP-UE-10 the transform lookups that failed in flight: the modules fin
         CAPTURE(asked);
         CHECK(host.ModelOf(*leg).Find(asked) >= 0);
     }
+}
+
+TEST_CASE("WP-FIX-27 flag part: mass and price of the chosen size (flagSize1.cfg), a panel is a part with a body of its own") {
+    const ProcessScope process;
+    if (!process.ok) return;
+    std::unique_ptr<Part> part = NewPart("flagPartSize1");
+    REQUIRE(part != nullptr);
+    auto* flag = Module<FlagDecalBackground>(*part);
+    auto* variants = Module<ModulePartVariants>(*part);
+    REQUIRE(flag != nullptr);
+    REQUIRE(variants != nullptr);
+    CHECK(flag->flagMeshes.size() == 12);
+    part->ModulesOnStart(StartState::Orbital);
+    const auto choose = [&](const char* variant, int size) {
+        CHECK(variants->SetVariant(variant));
+        flag->Set<int32_t>("flagSize", size);
+        flag->EnableCurrentFlagMesh();
+    };
+    // FlagDecalBackground.cs:417: every mesh of the size and variant writes the two, the landscape one stands after the portrait one of the cfg
+    struct Want {
+        const char* variant;
+        int size;
+        float mass, cost;
+    };
+    for (const Want& w : {Want{"White", 0, 0.0f, 0.0f}, Want{"White", 2, 0.00075f, 15.0f}, Want{"WhitePanel", 0, 0.00045f, 5.0f},
+                          Want{"DarkPanel", 1, 0.00195f, 15.0f}, Want{"OrangePanel", 2, 0.00795f, 35.0f}}) {
+        CAPTURE(w.variant);
+        CAPTURE(w.size);
+        choose(w.variant, w.size);
+        CHECK(flag->GetModuleMass(0.0f, ModifierStagingSituation::CURRENT) == w.mass);
+        CHECK(flag->GetModuleCost(0.0f, ModifierStagingSituation::CURRENT) == w.cost);
+    }
+    CHECK(flag->SizeOptions().size() == 3);
+    part->fields.physicalSignificance = static_cast<int32_t>(Part_PhysicalSignificance::NONE);
+    part->hasRigidbody = false;
+    CHECK(variants->SetVariant("White"));
+    CHECK(part->fields.PhysicsSignificance == 1);
+    CHECK_FALSE(part->hasRigidbody);
+    CHECK(variants->SetVariant("WhitePanel"));
+    CHECK(part->fields.PhysicsSignificance == 0);
+    CHECK(part->fields.dragModel == static_cast<int32_t>(PartDragModel::CUBE));
+    CHECK(part->fields.physicalSignificance == static_cast<int32_t>(Part_PhysicalSignificance::FULL));
+    CHECK(part->hasRigidbody);
 }

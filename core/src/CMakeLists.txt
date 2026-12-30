@@ -290,6 +290,7 @@ add_library(kspcore STATIC
     modules/part_module.cpp
     modules/axis_groups_manager.cpp
     modules/module_behaviours.cpp
+    modules/flag_decal_background.cpp  # WP-FIX-27
     modules/module_part_variants.cpp
     modules/part_structural_modules.cpp
     modules/vessel_module.cpp
@@ -510,6 +511,7 @@ add_library(kspcore STATIC
     host/model_rules.cpp
     host/fairing_colliders.cpp
     host/fairing_panels.cpp
+    host/fireworks.cpp  # WP-FIX-27
     host/claw_ray.cpp
     host/flight_frame.cpp
     host/fx_host.cpp

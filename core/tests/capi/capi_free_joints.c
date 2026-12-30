@@ -16,6 +16,7 @@
  *   capi_free_joints <game_root> <data_dir> <work dir> <saves_dir> <unused> [<case> ...]
  */
 #include "capi_followups_common.h"
+#include "kspcore/kspcore_firework.h"
 #include "capi_mu_writer.h"
 #include "capi_craft.h"
 
@@ -82,6 +83,9 @@ static void write_models(const char* dir) {
     child_begin();
     node_up("dockingNode", PORT_LENGTH);
     child_end();
+    child_begin();
+    node("port", 0.0, 0.0, 0.0); /* rotationTransformName, the ring that turns */
+    child_end();
     fclose(mu);
 
     /* the port whose shield, an object without a collider, has to go aside first */
@@ -97,6 +101,9 @@ static void write_models(const char* dir) {
     child_end();
     child_begin();
     node("shield", 0.0, 0.0, 0.0);
+    child_end();
+    child_begin();
+    node("Clampotron.003", 0.0, 0.0, 0.0);
     child_end();
     fclose(mu);
 
@@ -131,26 +138,29 @@ static void hanging_port(FILE* f, const char* id, double x, double y, double pla
                "\tmodMass = 0\n\tmodSize = 0,0,0\n\tsrfN = srfAttach,structuralPanel2_102\n%s}\n", id, x, y, x - plate_x, PORT_MODULE);
 }
 
-typedef enum { ALONE, PORTS, CLAWS, PAIRS } kind;
+typedef enum { ALONE, PORTS, CLAWS, PAIRS, TURN } kind;
 static void write_craft(const char* path, kind k) {
-    const double bottom = k == PAIRS ? SEAT + 2.0 * PORT_LENGTH + DROP : ARM_OUT + (k == PORTS ? PORT_DROP : DROP), plate_x = k == PAIRS ? 0.4 : LOAD_X;
+    const double bottom = k == PAIRS || k == TURN ? SEAT + 2.0 * PORT_LENGTH + DROP : ARM_OUT + (k == PORTS ? PORT_DROP : DROP), plate_x = k == PAIRS ? 0.4 : k == TURN ? 0.0 : LOAD_X;
     FILE* f = fopen(path, "wb");
     char links[512];
     CHECK(f != NULL);
     fprintf(f, "ship = Joints\nversion = 1.12.5\ndescription = \ntype = VAB\nsize = 4,4,4\n");
     snprintf(links, sizeof links, "\tlink = probeCoreOcto.v2_103\n\tlink = Decoupler.1_101\n%s%s%s\tattN = top,Decoupler.1_101_0|0.3|0\n\tattN = bottom,probeCoreOcto.v2_103_0|-0.3|0\n",
-             k == PAIRS ? "\tlink = dockingPort1_104\n" : "\tlink = GrapplingDevice_104\n",
+             k == PAIRS || k == TURN ? "\tlink = dockingPort1_104\n" : "\tlink = GrapplingDevice_104\n",
              k == CLAWS ? "\tlink = GrapplingDevice_106\n" : "", k == PORTS || k == PAIRS ? "\tlink = dockingPort1_106\n" : "");
     craft_part(f, "ServiceBay.125.v2_100", 0.0, 0.0, -1, links, "");
     craft_part(f, "probeCoreOcto.v2_103", -1.7, SEAT + PROBE_HALF, -1, "\tattN = top,ServiceBay.125.v2_100_0|0.1870818|0\n", "");
     craft_part(f, "Decoupler.1_101", plate_x, bottom + 3.0, 0,
                "\tlink = structuralPanel2_102\n\tattN = bottom,ServiceBay.125.v2_100_0|-0.05|0\n\tattN = top,structuralPanel2_102_0|0.05|0\n",
                "\tMODULE\n\t{\n\t\tname = ModuleDecouple\n\t\tejectionForcePercent = 0\n\t\tisDecoupled = False\n\t}\n");
-    snprintf(links, sizeof links, "\tlink = probeCoreOcto.v2_107\n%s%s\tattN = top,Decoupler.1_101_0|0.0275|0\n", k == PORTS || k == PAIRS ? "\tlink = dockingPort2_105\n" : "",
+    snprintf(links, sizeof links, "\tlink = probeCoreOcto.v2_107\n%s%s\tattN = top,Decoupler.1_101_0|0.0275|0\n", k == PORTS || k == PAIRS || k == TURN ? "\tlink = dockingPort2_105\n" : "",
              k == PAIRS ? "\tlink = dockingPort2_108\n" : "");
     craft_part(f, "structuralPanel2_102", plate_x, bottom, -1, links, "");
     craft_part(f, "probeCoreOcto.v2_107", plate_x, bottom + 0.2 + PROBE_HALF, -1, "\tattN = bottom,structuralPanel2_102_0|-0.1870818|0\n", "");
-    if (k == PAIRS) {
+    if (k == TURN) { /* one pair on the upright axis */
+        shielded_port(f, "dockingPort1_104", 0.0, SEAT);
+        hanging_port(f, "dockingPort2_105", 0.0, bottom, plate_x);
+    } else if (k == PAIRS) {
         shielded_port(f, "dockingPort1_104", -0.2, SEAT);
         shielded_port(f, "dockingPort1_106", 1.0, SEAT);
         hanging_port(f, "dockingPort2_105", -0.2, bottom, plate_x);
@@ -398,6 +408,183 @@ static void pairs_case(const char* craft) {
     count("pairs: vessels after the second pair undocked", (int)craft_in(snap()), 2);
 }
 
+/* the first part whose window has the field `name`, after `skip` such parts, with the module that has it */
+static uint32_t part_with_field(const char* name, int skip, int32_t* module) {
+    kspcore_part_window_item items[64];
+    uint32_t ids[64], n = 0, i;
+    size_t k, size;
+    for (i = 0; i < snap()->part_count && n < 64; ++i) ids[n++] = snap()->parts[i].id;
+    for (i = 0; i < n; ++i) {
+        size = kspcore_part_window(sim, ids[i], items, 64);
+        for (k = 0; k < size && k < 64; ++k)
+            if (items[k].kind == KSPCORE_PART_ITEM_FIELD && strcmp(items[k].name, name) == 0) {
+                if (skip-- == 0) {
+                    if (module != NULL) *module = items[k].module_index;
+                    return ids[i];
+                }
+                break;
+            }
+    }
+    return 0;
+}
+static void set_field(uint32_t part, int module, const char* name, double value) {
+    command(KSPCORE_CMD_PART_FIELD, (int)part, module, value, 0.0, name);
+    frames(1);
+}
+/* how far the load is turned against the stand about the ports' axis (degrees, 0 to 180) */
+static double turned(void) {
+    double a[3], b[3];
+    axis_of(part_of("ServiceBay.125.v2")->rotation, 0, a);
+    axis_of(part_of("structuralPanel2")->rotation, 0, b);
+    return angle_between(a, b);
+}
+static double charge(void) {
+    kspcore_part_resource rows[16];
+    double sum = 0.0;
+    uint32_t i;
+    size_t k, size;
+    for (i = 0; i < snap()->part_count; ++i) {
+        size = kspcore_part_resources(sim, snap()->parts[i].id, rows, 16);
+        for (k = 0; k < size && k < 16; ++k)
+            if (strcmp(rows[k].name, "ElectricCharge") == 0) sum += rows[k].amount;
+    }
+    return sum;
+}
+static void turn_case(const char* craft) {
+    uint32_t port;
+    int32_t module = -1;
+    double before, idle, used;
+    CHECK(kspcore_settings_set("ADVANCED_TWEAKABLES", "True") == 1); /* "Rotation" of the port is an advanced tweakable */
+    launch_and_drop(craft);
+    toggle("dockingPort1", 0);
+    frames(200);
+    count("turn: vessels", (int)craft_in(snap()), 1);
+    count("turn: \"Docked (docker)\"", in_state("ModuleDockingNode", "Docked (docker)"), 1);
+    port = part_with_field("nodeIsLocked", 0, &module);
+    CHECK(port != 0);
+    verdict("turn: docked, not turned (degrees)", turned(), 0.0, 0.1);
+    before = charge();
+    frames(100);
+    idle = before - charge();
+    set_field(port, module, "nodeIsLocked", 0.0);
+    set_field(port, module, "targetAngle", 30.0);
+    { /* DBG */
+        kspcore_part_window_item items[64];
+        uint32_t i;
+        size_t k, n;
+        for (i = 0; i < snap()->part_count; ++i) {
+            n = kspcore_part_window(sim, snap()->parts[i].id, items, 64);
+            for (k = 0; k < n && k < 64; ++k)
+                if (strstr(items[k].module_name, "Dock") != NULL) printf("DBG part %u%s %s = %s\n", (unsigned)i, snap()->parts[i].id == port ? "*" : "", items[k].name, items[k].value_text);
+        }
+    }
+    before = charge();
+    frames(100);
+    used = before - charge() - idle;
+    /* traverseVelocity 2.5 deg/s (ModuleDockingNode.cs:135): 2 s, 5 degrees */
+    verdict("turn: after 2 s (degrees)", turned(), 4.6, 5.2);
+    /* maxMotorOutput 200, baseResourceConsumptionRate 0.02, 2.5 / 180, efficiency 0.75, rate 1: 0.074 EC/s (ModuleDockingNode.cs:499) */
+    verdict("turn: electric charge of those 2 s", used, 0.12, 0.18);
+    frames(700);
+    verdict("turn: at its angle (degrees)", turned(), 29.8, 30.2);
+    verdict("turn: the load stays upright, lean", lean(), 0.0, 0.5);
+    set_field(port, module, "nodeIsLocked", 1.0);
+    frames(200);
+    verdict("turn: locked, it stays (degrees)", turned(), 29.8, 30.2);
+    save("turn");
+    fly("turn", -1);
+    frames(300);
+    count("turn: vessels after the load", (int)craft_in(snap()), 1);
+    verdict("turn: after the load (degrees)", turned(), 29.7, 30.3);
+    port = part_with_field("nodeIsLocked", 0, &module);
+    set_field(port, module, "nodeIsLocked", 0.0);
+    frames(100);
+    verdict("turn: unlocked after the load, nothing moves (degrees)", turned(), 29.7, 30.3);
+    set_field(port, module, "targetAngle", -20.0);
+    frames(1100);
+    verdict("turn: to -20 degrees, 20 from the start", turned(), 19.7, 20.3);
+    press("Undock", 0);
+    frames(5);
+    count("turn: vessels after undocking", (int)craft_in(snap()), 2);
+    CHECK(kspcore_settings_set("ADVANCED_TWEAKABLES", "False") == 1);
+}
+
+/* a firework launcher lying on its side on a probe core: the shell leaves along the cannon (here the part's up, +x), the recoil goes the other way */
+static void write_fireworks(const char* path) {
+    FILE* f = fopen(path, "wb");
+    CHECK(f != NULL);
+    fprintf(f, "ship = Fireworks\nversion = 1.12.5\ndescription = \ntype = VAB\nsize = 4,4,4\n");
+    craft_part(f, "probeCoreOcto.v2_100", 0.0, 1.0, -1, "\tlink = fireworksLauncherSmall_101\n\tattN = top,fireworksLauncherSmall_101_0|0.1870818|0\n", "");
+    fprintf(f, "PART\n{\n\tpart = fireworksLauncherSmall_101\n\tpartName = Part\n\tpos = 0,%.9g,0\n\tattPos = 0,0,0\n\tattPos0 = 0,%.9g,0\n"
+               "\trot = 0,0,-0.70710678,0.70710678\n\tattRot = 0,0,0,1\n\tattRot0 = 0,0,-0.70710678,0.70710678\n\tmir = 1,1,1\n\tsymMethod = Radial\n"
+               "\tistg = -1\n\tdstg = 0\n\tsidx = 0\n\tsqor = -1\n\tsepI = 0\n\tattm = 0\n\tmodCost = 0\n\tmodMass = 0\n\tmodSize = 0,0,0\n"
+               "\tattN = bottom,probeCoreOcto.v2_100_0|-0.175|0\n}\n",
+            1.0 + PROBE_HALF + 0.175, 1.0 + PROBE_HALF + 0.175);
+    fclose(f);
+}
+
+static uint32_t fireworks(const kspcore_firework** list) { return (uint32_t)kspcore_fireworks(sim, list); }
+static void fireworks_case(const char* craft) {
+    const kspcore_firework* list = NULL;
+    kspcore_part_field_control control;
+    kspcore_part_window_item items[64];
+    uint32_t id, i;
+    int32_t module = -1;
+    double start[3], at[3], v[3];
+    size_t k, n;
+    write_fireworks(craft);
+    launch(craft);
+    frames(100);
+    id = part_with_button(0, "LaunchShellEvent", 0);
+    CHECK(id != 0);
+    n = kspcore_part_window(sim, id, items, 64);
+    for (k = 0; k < n && k < 64; ++k)
+        if (strcmp(items[k].name, "primaryBurstColorChanger") == 0) module = items[k].module_index;
+    CHECK(module >= 0);
+    memset(&control, 0, sizeof control);
+    control.struct_size = sizeof control;
+    count("fireworks: the primary burst colour can be changed", kspcore_part_field(sim, id, module, "primaryBurstColorChanger", &control), 1);
+    count("fireworks: it is a colour", control.kind, KSPCORE_PART_CONTROL_COLOR);
+    set_field(id, module, "primaryBurstColorChanger", (double)0x00ff00);
+    set_field(id, module, "primaryTrailColorChanger", (double)0x0000ff);
+    count("fireworks: none in the air before the launch", (int)fireworks(&list), 0);
+    for (i = 0; i < snap()->part_count && snap()->parts[i].id != id; ++i) {}
+    memcpy(start, snap()->parts[i].position, sizeof start);
+    command(KSPCORE_CMD_PART_EVENT, (int)id, 0, 0.0, 0.0, "LaunchShellEvent");
+    frames(3);
+    count("fireworks: one shell", (int)fireworks(&list), 1);
+    if (fireworks(&list) != 1) return;
+    count("fireworks: it flies", (int)list[0].flags, KSPCORE_FIREWORK_FLYING);
+    verdict("fireworks: green burst (r, g, b as 4r + 2g + b)", 4 * list[0].burst_color[0][0] + 2 * list[0].burst_color[0][1] + list[0].burst_color[0][2], 2.0, 2.0);
+    verdict("fireworks: blue trail", 4 * list[0].trail_color[0][0] + 2 * list[0].trail_color[0][1] + list[0].trail_color[0][2], 1.0, 1.0);
+    verdict("fireworks: bursts at the launcher's flight duration (s)", list[0].burst_time, 5.0, 5.0);
+    memcpy(v, list[0].velocity, sizeof v);
+    /* shellVelocity 50 m/s (ModulePartFirework.cs:71), a direction varied by up to 0.02 */
+    verdict("fireworks: the shell's speed (m/s)", sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), 40.0, 55.0);
+    memcpy(at, list[0].position, sizeof at);
+    frames(25);
+    count("fireworks: still one", (int)fireworks(&list), 1);
+    {
+        const double d[3] = {list[0].position[0] - at[0], list[0].position[1] - at[1], list[0].position[2] - at[2]};
+        double axis[3], along, moved;
+        for (i = 0; i < snap()->part_count && snap()->parts[i].id != id; ++i) {}
+        axis_of(snap()->parts[i].rotation, 1, axis); /* the cannon's direction: the part's up */
+        along = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2];
+        moved = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        verdict("fireworks: in half a second it went (m)", moved, 18.0, 28.0);
+        verdict("fireworks: of that along the cannon (part of the way)", along / moved, 0.97, 1.01);
+        {   /* the recoil: against the cannon */
+            const double r[3] = {snap()->parts[i].position[0] - start[0], snap()->parts[i].position[1] - start[1], snap()->parts[i].position[2] - start[2]};
+            verdict("fireworks: the launcher went back (m)", -(r[0] * axis[0] + r[1] * axis[1] + r[2] * axis[2]), 0.005, 20.0);
+        }
+    }
+    frames(240);
+    count("fireworks: listed", (int)fireworks(&list), 1);
+    if (fireworks(&list) == 1) count("fireworks: it has burst", (int)list[0].flags, KSPCORE_FIREWORK_BURST);
+    frames(150);
+    count("fireworks: gone after the burst's duration", (int)fireworks(&list), 0);
+}
+
 static void held(int32_t key, int n) {
     int i;
     for (i = 0; i < n; ++i) {
@@ -444,16 +631,16 @@ static int wanted(int argc, char** argv, const char* name) {
 }
 
 int main(int argc, char** argv) {
-    static const char* names[4] = {"pivot", "ports", "claws", "pairs"};
-    static void (*const cases[4])(const char*) = {pivot_case, ports_case, claws_case, pairs_case};
-    char craft[4][1024], wheels[1024], models[1024];
+    static const char* names[5] = {"pivot", "ports", "claws", "pairs", "turn"};
+    static void (*const cases[5])(const char*) = {pivot_case, ports_case, claws_case, pairs_case, turn_case};
+    char craft[5][1024], wheels[1024], models[1024];
     char* args[6];
     int i;
     CHECK(argc >= 6);
     MAKE_DIR(argv[3]);
     snprintf(models, sizeof models, "%s/model", argv[3]);
     write_models(models);
-    for (i = 0; i < 4; ++i) {
+    for (i = 0; i < 5; ++i) {
         snprintf(craft[i], sizeof craft[i], "%s/%s.craft", argv[3], names[i]);
         write_craft(craft[i], (kind)i);
     }
@@ -462,9 +649,13 @@ int main(int argc, char** argv) {
     for (i = 0; i < 6; ++i) args[i] = argv[i];
     args[3] = models;
     start_game(6, args, "joints");
-    for (i = 0; i < 4; ++i)
+    for (i = 0; i < 5; ++i)
         if (wanted(argc, argv, names[i])) cases[i](craft[i]);
     if (wanted(argc, argv, "wheels")) wheels_case(wheels);
+    if (wanted(argc, argv, "fireworks")) {
+        snprintf(wheels, sizeof wheels, "%s/fireworks.craft", argv[3]);
+        fireworks_case(wheels);
+    }
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
     if (failures != 0) {

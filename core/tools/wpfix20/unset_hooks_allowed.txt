@@ -116,7 +116,7 @@ RestrictionEnvironment::{crewCount, crewTraits, appCurrentVesselSituation, setVe
 DeployablesEnvironment::{loadedSceneIsMissionBuilder, planetariumBody} | core | the scene and the bodies are core's own
 FlagSiteEnvironment::{playDeployAnimation, showDeployedPose, setCollidersEnabled, setVisible} | shell | the flag's animation and visibility
 FlagSiteEnvironment::{createJoint, destroyJoint, setJointBreakForce, evaAddFlag, spawnSiteRenameDialog, dismissSiteRenameDialog, spawnPlaqueDialog, terminatePlaqueDialog} | gap | S: the plaque text and the name of a planted flag cannot be entered; it is not fixed to the ground by a joint
-FireworkEnvironment::{shellPrefabExists, cannon, activeVesselInAtmosphere, configureSoundFX, krakensbaneFrameSpeed, launchShell, setPickerColor, setTertiaryColorVisible} | gap | S: firework launchers fire nothing (shell bodies, colours, sounds)
+FireworkEnvironment::{shellPrefabExists, configureSoundFX, setPickerColor} | gap | S: firework sounds (the colours are read from the module)
 ModuleCargoPart::{setConstructionHighlight, isExpansionInstalled} | gap | M: with EVA construction
 CommandEnvironment::{commNetEnabled, connection, flightPaused} | core | CommNetScenario and the vessel's connection are core's own
 CommandEnvironment::{partInPAW} | shell | the arrows at an open window; the rename dialog
@@ -124,7 +124,7 @@ CommandEnvironment::{renameVessel} | gap | S: a vessel cannot be renamed in flig
 CommNetModuleEnvironment::{protoProbeAdjusters, protoTransmitterAdjusters} | gap | S: Making History: a failure of a probe core or antenna that a mission causes does not count for a vessel that is not loaded
 TransmitterEnvironment::{applyUpgrades} | gap | S: part upgrades of a transmitter on an unloaded vessel are not applied (with the communication network)
 ModuleDecouplerBase::Delayed::{fn} | carrier | a delayed call
-DockingEnvironment::{attachJointOf, setTargetRotationLocal, limitAngularXMotion, setAngularXLimits, scaleBreakForces, rotationTransformEuler, setRotationTransformLocalRotation} | gap | M: a docked port does not turn by its rotation axis
+DockingEnvironment::{setTargetRotationLocal, limitAngularXMotion, setAngularXLimits, scaleBreakForces} | core | the hinge reads the drive from the module (VesselPhysicsOptions::freePivot), WP-FIX-27
 DockingEnvironment::{sceneIsMissionBuilder} | core | no mission builder
 ModuleDockingNode::Delayed::{fn} | carrier | a delayed call
 ModuleGrappleNode::Delayed::{fn} | carrier | a delayed call

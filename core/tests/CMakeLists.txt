@@ -528,7 +528,8 @@ target_link_libraries(capi_mission PRIVATE kspcore)
 set(_mission_work ${CMAKE_CURRENT_BINARY_DIR}/capi_mission_work)
 add_test(NAME capi.mission
          COMMAND capi_mission ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_mission_work}/ksp/saves
-                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-S.craft ${CMAKE_CURRENT_SOURCE_DIR}/data/wp39c_stations.cfg)
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-S.craft ${CMAKE_CURRENT_SOURCE_DIR}/data/wp39c_stations.cfg
+                 ${CMAKE_CURRENT_SOURCE_DIR}/../testdata/crew-names/crew_names.cfg)
 set_tests_properties(capi.mission PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-02e: two stock docking ports (Aeris 4A's): decouple, dock by their own pull, undock
 add_executable(capi_docking capi/capi_docking.c)

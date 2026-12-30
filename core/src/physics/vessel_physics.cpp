@@ -678,6 +678,18 @@ void VesselPhysics::RebuildWelds() {
         const ClusterRec &A = clusters_[static_cast<size_t>(p.a)], &B = clusters_[static_cast<size_t>(p.b)];
         if (A.body == kInvalidBody || B.body == kInvalidBody) continue;
         linked.push_back(key);
+        if (p.spec.driven) {  // WP-FIX-27
+            PhysicsWorld::ArticulatedJointDesc h;
+            h.point = child.posNow + child.rotNow * Vector3d(js.anchors[0]);
+            h.axis = (child.rotNow * Vector3d(p.spec.axis)).normalized();
+            h.normal = (child.rotNow * Vector3d(p.spec.secAxis)).normalized();
+            h.velocitySteps = options_.servoVelocitySteps;
+            p.id = world_->CreateArticulatedConstraint(A.body, B.body, h);
+            p.anchorBodyB = QuaternionD::Inverse(B.q) * (h.point - B.origin);
+            p.angle0 = p.spec.driveAngle;
+            p.lastTarget = 0.0;
+            continue;
+        }
         const QuaternionD rest = target.rotNow * p.spec.rest;
         PhysicsWorld::ConeJointDesc d;
         d.point = child.posNow + child.rotNow * Vector3d(js.anchors[0]);
@@ -1374,6 +1386,21 @@ void VesselPhysics::Flush(float dt) {
             PhysicsWorld::ArticulatedDrive drive;
             if (options_.servoDrive(*parts_[static_cast<size_t>(s.part)]->part, drive)) world_->SetArticulatedDrive(s.joint, drive);
         }
+    // WP-FIX-27: the driven hinges of this step. KSP's joint follows its target with the spring of PartJoint.stiffness; so does this one
+    for (PivotRec& p : pivots_) {
+        if (p.id == kInvalidConstraint || !p.spec.driven) continue;
+        const PartJointSpec& js = joints_[p.joint];
+        PivotSpec now;
+        if (!options_.freePivot(js, now) || !now.driven) continue;
+        p.spec = now;
+        PhysicsWorld::ArticulatedDrive drive;
+        drive.spring = static_cast<double>(std::max(js.stiffness, 1.0f));
+        drive.damper = drive.spring * 0.05;
+        drive.target = now.driveAngle - p.angle0;
+        drive.targetVelocity = dt > 0.0f ? (drive.target - p.lastTarget) / static_cast<double>(dt) : 0.0;
+        p.lastTarget = drive.target;
+        world_->SetArticulatedDrive(p.id, drive);
+    }
     if (loads) {
         stepAccel_ = uniformAccel_;
         stepDt_ = dt;

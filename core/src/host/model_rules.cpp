@@ -1,4 +1,5 @@
 // WP-FIX-19: see ksp/host/model_rules.hpp. C# paths are relative to decompiled/KSP-Decompiled/Assembly-CSharp/.
+#include "ksp/modules/flag_decal_background.hpp"
 #include "ksp/host/model_rules.hpp"
 
 #include <algorithm>
@@ -52,26 +53,8 @@ Quaternionf AngleRotation(const std::string& axis, float angle) {
 
 std::vector<FlagMesh> FlagMeshes(const ConfigNode& module) {
     std::vector<FlagMesh> out;
-    for (const ConfigNode* n : module.GetNodes("MESH")) {
-        FlagMesh m;
-        m.name = Value(*n, "name");
-        m.meshName = Value(*n, "meshName");
-        m.variantNames = Value(*n, "variantNames");
-        m.portrait = Value(*n, "orientation") == "PORTRAIT";
-        if (m.name.empty() || m.meshName.empty() || Value(*n, "displayName").empty()) continue;  // :588
-        int highest = -1;  // :623 FlagMeshIndex
-        bool known = false;
-        for (const FlagMesh& o : out) {
-            if (o.name == m.name) {
-                m.index = o.index;
-                known = true;
-                break;
-            }
-            highest = std::max(highest, o.index);
-        }
-        if (!known) m.index = highest + 1;
-        out.push_back(std::move(m));
-    }
+    for (const ksp::FlagMesh& m : FlagDecalBackground::ParseFlagMeshes(module))
+        out.push_back({m.name, m.meshName, m.variantNames, m.flagOrientation == FlagOrientation::PORTRAIT, m.index});
     return out;
 }
 
