@@ -61,3 +61,4 @@
 - [WP-UE-62 part looks lessons](wpue62-parts-look-lessons.md) — part window clicks need ticks, material identity, flight picture angles, slow glow
 - [GameAssets are hard links](gameassets-hardlinked.md) — never cp a partial extraction over them; merge manifest.json
 - [WP-UE-57 tutorial shell lessons](wpue57-tutorial-shell-lessons.md) — KSP_GAME_ROOT for tests, shader wait, capture alpha, non-resumable pause menu
+- [WP-UE-66 cockpit view lessons](wpue66-cockpit-view-lessons.md) — preview scene transforms, capture alpha in Slate, head node
