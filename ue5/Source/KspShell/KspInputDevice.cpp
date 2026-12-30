@@ -149,15 +149,16 @@ namespace
 
 bool FKspInputDevice::Press(const FKey& Key)
 {
-	if (Key == EKeys::LeftAlt)
+	TArray<int32, TInlineAllocator<2>> Codes;
+	KeyCodesOf(Key, Codes);
+	for (int32 Code : Codes)
 	{
-		bLeftAlt = true;
+		if (ModifierCodes.Contains(Code))
+		{
+			ModifierHeld.Add(Code);
+		}
 	}
-	else if (Key == EKeys::RightAlt)
-	{
-		bRightAlt = true;
-	}
-	if (Key == EKeys::F12 && (bLeftAlt || bRightAlt))
+	if (Key == EKeys::F12 && !ModifierHeld.IsEmpty())
 	{
 		++DebugToggles;
 		return true;
@@ -168,8 +169,6 @@ bool FKspInputDevice::Press(const FKey& Key)
 		++DebugEscapes;
 		return true;
 	}
-	TArray<int32, TInlineAllocator<2>> Codes;
-	KeyCodesOf(Key, Codes);
 	for (int32 Code : Codes)
 	{
 		if (!Held.Contains(Code) && !((bCaptured || bTyping) && IsKeyboardCode(Code)))   // a repeat of a held key is not a new press
@@ -183,18 +182,11 @@ bool FKspInputDevice::Press(const FKey& Key)
 
 void FKspInputDevice::KeyUp(const FKey& Key)
 {
-	if (Key == EKeys::LeftAlt)
-	{
-		bLeftAlt = false;
-	}
-	else if (Key == EKeys::RightAlt)
-	{
-		bRightAlt = false;
-	}
 	TArray<int32, TInlineAllocator<2>> Codes;
 	KeyCodesOf(Key, Codes);
 	for (int32 Code : Codes)
 	{
+		ModifierHeld.Remove(Code);
 		if (Held.Remove(Code) > 0)
 		{
 			Up.Add(Code);
@@ -216,7 +208,13 @@ void FKspInputDevice::ReleaseAll()
 {
 	Up.Append(Held);
 	Held.Reset();
-	bLeftAlt = bRightAlt = false;
+	ModifierHeld.Reset();
+}
+
+void FKspInputDevice::SetModifierKeys(TConstArrayView<int32> Codes)
+{
+	ModifierCodes.Reset();
+	ModifierCodes.Append(Codes.GetData(), Codes.Num());
 }
 
 void FKspInputDevice::Forget()

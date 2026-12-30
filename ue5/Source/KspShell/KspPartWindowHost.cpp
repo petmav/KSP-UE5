@@ -1,4 +1,5 @@
 #include "KspPartWindowHost.h"
+#include "KspSettings.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -16,8 +17,6 @@ namespace
 	constexpr double ClickSeconds = 0.2;
 	/** Bit of the right button in FKspInputFrame's masks (Unity's mouse button 1). */
 	constexpr uint32 RightButton = 1u << 1;
-	/** GameSettings.MODIFIER_KEY (GameSettings.cs:1354): KeyCode.LeftAlt and RightAlt. */
-	constexpr int32 LeftAlt = 308, RightAlt = 307;
 
 	/** The smaller root >= 0 of |O + t D|^2 = R^2 for a unit D, negative: none. */
 	double RaySphere(const FVector& O, const FVector& D, double R)
@@ -262,7 +261,13 @@ void FKspPartWindowHost::HandleInput(const FKspInputFrame& Input, const FKspSim&
 	}
 	const FVector2D Size(Input.ScreenWidth, Input.ScreenHeight);
 	const FVector2D Pixel(Input.MousePosition.X, Size.Y - Input.MousePosition.Y);   // Unity's origin is the lower left corner
-	const bool bModifier = Input.KeysHeld.Contains(LeftAlt) || Input.KeysHeld.Contains(RightAlt);
+	// GameSettings.MODIFIER_KEY, KeyCode.LeftAlt and RightAlt by default (GameSettings.cs:1354)
+	TArray<int32, TInlineAllocator<2>> Modifier;
+	if (!FKspSettings::KeyCodes(TEXT("MODIFIER_KEY"), Modifier))
+	{
+		Modifier = { 308, 307 };
+	}
+	const bool bModifier = Modifier.ContainsByPredicate([&Input](int32 Code) { return Input.KeysHeld.Contains(Code); });
 	if (const uint32 Part = PickPart(Sim, Pixel, Size))
 	{
 		Open(Part, Pixel / Size, bModifier);

@@ -1597,3 +1597,31 @@ Not covered: sound (the tests run without a sound device), the look of the caree
 24 GB of free memory and limit themselves (32 GB, 16 threads, 8 processes): `core/tools/heavy_run.ps1`. A script may wait a while and says so. `fly.ps1` without `-Shot` does
 not wait. Run the tests in groups (`-Filter "KspUe5.Sky+KspUe5.Ocean"`) instead of the complete set at once. After a reset, the last line without an "end" in
 `%LOCALAPPDATA%\ksp-heavy-run.log` tells what was running.
+
+## Settings screens (WP-UE-50, branch `wpue50`)
+
+The main menu's "Settings" opens KSP's settings screen and the pause menu's "Settings" in flight opens `MiniSettings`. Pages, sections,
+rows, the binding dialog, the keyboard layout page's popups and the reset question come from core (`kspcore_settings_screen.h`); the
+widget is `KspUi/KspSettingsWidget`, the controller `KspShell/KspSettingsMenu`, the engine-side changes `KspShell/KspEngineSettings`,
+the facade `KspCoreBridge/KspSettings`. The shell names its own `settings.cfg` (next to its `saves` folder) before the first game; on the
+first start a `settings.cfg` of the game folder is copied there, and the game folder is only read. Keys the shell reads itself now follow
+`GameSettings`: the modifier key (Alt+F12, part windows) and the editor camera's keys, wheel modifier and sensitivities. Test:
+`KspUe5.Menu.Settings` (pictures in `Saved/Settings` with `-Render`).
+
+Carried out in Unreal: resolution and full screen (`r.SetRes`; not in the editor or in tests), vertical sync, frame limit, texture quality
+(mip bias), shadow cascades, anti-aliasing (off, or the project's own method), UI scale (Slate's; not in the editor or tests), simulate in
+background, volumes (core's audio). With no counterpart, stored only: quality preset, pixel light count, physics delta-time limit, UI scale
+of single apps, highlight FX, terrain detail (core reads it at the next start), reflections, aerodynamic FX quality, ambient light boost.
+
+Deviations:
+- KSP's defaults apply at start as in KSP, so without a settings file textures are "Half Res".
+- Plain Slate widgets, not KSP's art; Escape closes the screen (Cancel) and the binding dialog.
+- Joystick axes and names are not reported to core (no joystick in the input device), so axis rows show "<" as KSP does for none.
+- Keyboard locale name and Making History are not passed to the screen.
+- The editor camera is still the shell's own; only its bindings are KSP's.
+- The map's orbit line is a Catmull-Rom curve through core's points (KSP: a spline through OrbitRenderer's samples).
+
+Also: the editor's part window no longer shows a bare "variantIndex" row.
+
+Own runs, rendered, 2026-12-30: `KspUe5.Menu`, `Input`, `Shell`, `Camera`, `Map` 7 of 7 passed; `KspUe5.Hud`, `FlightScreen` 13 of 13 and `KspUe5.Editor`,
+`Debug`, `Career` 12 of 12 passed before the last change to the map's drawing. The other groups and the complete run were not run.

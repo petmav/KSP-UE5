@@ -49,6 +49,16 @@ bool SettingsGet(const std::string& name, std::string& value) {
     }
 }
 
+bool SettingsKeyCodes(const std::string& name, int& primary, int& secondary) {
+    const SettingsField* f = Find(name);
+    if (f == nullptr || f->kind != SettingsField::Kind::KeyBinding || f->address == nullptr) return false;
+    const auto& binding = *static_cast<std::shared_ptr<KeyBinding>*>(f->address);
+    if (!binding) return false;
+    primary = static_cast<int>(binding->primary.code);
+    secondary = static_cast<int>(binding->secondary.code);
+    return true;
+}
+
 bool SettingsSet(const std::string& name, const std::string& value) {
     const SettingsField* f = Find(name);
     if (f == nullptr || f->address == nullptr) return false;

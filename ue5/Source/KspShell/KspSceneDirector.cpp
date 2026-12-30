@@ -1,4 +1,5 @@
 #include "KspSceneDirector.h"
+#include "KspSettingsMenu.h"
 #include "KspCareerPanels.h"
 #include "KspCareerShell.h"
 
@@ -40,6 +41,7 @@ const FName UKspSceneDirector::NewGame(TEXT("NewGame"));
 const FName UKspSceneDirector::LoadGame(TEXT("LoadGame"));
 const FName UKspSceneDirector::ToSpaceCenter(TEXT("ToSpaceCenter"));
 const FName UKspSceneDirector::RecoverVessel(TEXT("RecoverVessel"));
+const FName UKspSceneDirector::Settings(TEXT("Settings"));
 
 namespace
 {
@@ -122,6 +124,7 @@ bool UKspSceneDirector::Start(const FKspShellSession& InSession, FString& OutErr
 	Career = MakeShared<FKspCareerShell>(Sim(), Assets.ToSharedRef(), Session, MoveTemp(Host));
 	LoadCount = 0;
 	FirstFlightReadySeconds = 0.0;
+	Sim().ApplyStartupSettings();
 	ShowMainMenu();
 	return true;
 }
@@ -143,6 +146,7 @@ void UKspSceneDirector::CloseEditor()
 
 void UKspSceneDirector::Shutdown()
 {
+	SettingsMenu.Reset();
 	CloseEditor();
 	RemoveMenu();
 	if (Career)
@@ -165,6 +169,7 @@ void UKspSceneDirector::Shutdown()
 void UKspSceneDirector::Deinitialize()
 {
 	// the sim subsystem stops its own sim; it may be gone already
+	SettingsMenu.Reset();
 	CloseEditor();
 	RemoveMenu();
 	if (Career)
@@ -195,6 +200,14 @@ void UKspSceneDirector::Tick(float DeltaTime)
 		Shutdown();
 		ShowProblem(Why);
 		return;
+	}
+	if (IsSettingsOpen())
+	{
+		if (Sim().bHold)
+		{
+			Sim().PumpCapturedInput();
+		}
+		SettingsMenu->Tick();
 	}
 	if (State == EKspShellState::Loading && TargetScene >= 0)
 	{
@@ -405,7 +418,14 @@ void UKspSceneDirector::TickFlight()
 	if (Pause.PauseKeySerial != PauseKeySerial)
 	{
 		PauseKeySerial = Pause.PauseKeySerial;
-		if (PauseDialog == EKspPauseDialog::None)
+		if (PauseDialog == EKspPauseDialog::Settings)
+		{
+			if (IsSettingsOpen())
+			{
+				SettingsMenu->Cancel();
+			}
+		}
+		else if (PauseDialog == EKspPauseDialog::None)
 		{
 			if (!bOpeningPause && !Pause.bPaused && Pause.bPauseUnlocked)
 			{
@@ -437,7 +457,7 @@ void UKspSceneDirector::ShowPauseMenu()
 	{
 		return;
 	}
-	// PauseMenu.draw (PauseMenu.cs:157). The entries whose scene or dialog the shell does not have (tracking station, settings) are not in
+	// PauseMenu.draw (PauseMenu.cs:157). The entries whose scene or dialog the shell does not have (tracking station) are not in
 	// the list; missions and scenarios have their own. "Space Center" (PauseMenu.cs:261) has no leave-without-saving here: it is disabled
 	// while the game cannot be saved. "Recover vessel" is the altimeter's button in KSP (Vessel.IsRecoverable, Vessel.cs:679).
 	FKspMenuContent Content;
@@ -467,6 +487,7 @@ void UKspSceneDirector::ShowPauseMenu()
 		// core saves the game on this way too, and refuses it as the one above
 		Content.Buttons.Add({ RecoverVessel, FString(TEXT("Recover vessel")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
 	}
+	Content.Buttons.Add({ Settings, Text(TEXT("#autoLOC_360624")), true, 1 });
 	if (Pause.bMainMenuShown)
 	{
 		Content.Buttons.Add({ MainMenu, Text(TEXT("#autoLOC_360644")), true, 1 });
@@ -571,7 +592,9 @@ void UKspSceneDirector::ShowMainMenu(const FString& Why)
 	Content.Buttons.Add({ NewGame, TEXT("New game"), true, 0 });
 	Content.Buttons.Add({ LoadGame, TEXT("Load game"), true, 0 });
 	Content.Buttons.Add({ ResumeQuickSave, TEXT("Resume quicksave"), HasQuickSaveFile(), 0 });
+	Content.Buttons.Add({ Settings, Text(TEXT("#autoLOC_900734")), true, 0 });
 	Content.Buttons.Add({ Quit, TEXT("Quit"), true, 0 });
+	CloseSettings();
 	if (Career)
 	{
 		Career->Close();
@@ -583,8 +606,57 @@ void UKspSceneDirector::ShowMainMenu(const FString& Why)
 	SetMenu(Content);
 }
 
+bool UKspSceneDirector::IsSettingsOpen() const
+{
+	return SettingsMenu && SettingsMenu->IsOpen();
+}
+
+void UKspSceneDirector::OpenSettings(bool bInMini)
+{
+	SettingsMenu = MakeShared<FKspSettingsMenu>(Sim(), Assets.ToSharedRef());
+	SettingsMenu->Closed = [this, bInMini]
+	{
+		if (bInMini)
+		{
+			ShowPauseMenu();
+		}
+		else
+		{
+			// SettingsScreen.OnCloseWindow loads the main menu
+			ShowMainMenu();
+		}
+	};
+	RemoveMenu();
+	if (!SettingsMenu->Open(bInMini))
+	{
+		CheckFailed(false, TEXT("opening the settings"));
+		if (bInMini)
+		{
+			ShowRefusal();
+		}
+		else
+		{
+			ShowMainMenu(FKspSim::LastError());
+		}
+		return;
+	}
+	if (bInMini)
+	{
+		PauseDialog = EKspPauseDialog::Settings;
+	}
+}
+
+void UKspSceneDirector::CloseSettings()
+{
+	if (SettingsMenu)
+	{
+		SettingsMenu->Close();
+	}
+}
+
 void UKspSceneDirector::ShowLoadingScreen()
 {
+	CloseSettings();
 	State = EKspShellState::Loading;
 	PauseDialog = EKspPauseDialog::None;
 	bOpeningPause = false;
@@ -611,6 +683,7 @@ void UKspSceneDirector::SetLoadingText(const FString& Message)
 
 void UKspSceneDirector::ShowProblem(const FString& Why)
 {
+	SettingsMenu.Reset();
 	if (!Assets)
 	{
 		Assets = MakeShared<FKspHudAssets>(ArtDirectory());
@@ -689,7 +762,11 @@ void UKspSceneDirector::OnClicked(FName Id)
 		return;   // it stopped in this frame; the next tick says so
 	}
 	FKspSim& Core = *Sim().MutableSim();
-	if (Id == StartSandbox || Id == ResumeQuickSave)
+	if (Id == Settings)
+	{
+		OpenSettings(State == EKspShellState::Flight);
+	}
+	else if (Id == StartSandbox || Id == ResumeQuickSave)
 	{
 		// the screen goes up now, core's request arrives with the next frame
 		ShowLoadingScreen();

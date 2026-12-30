@@ -25,6 +25,8 @@ public class KspCoreBridge : ModuleRules
 	public KspCoreBridge(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// every file by itself: helpers of two files may share a name, and a build of uncommitted files finds what the build of the commit finds
+		bUseUnity = false;
 		// The facade converts and guards the FP environment; it must behave the same in the Editor (/fp:precise) and the
 		// Game target (UBT default /fp:fast, BuildSettingsVersion V7). ue5/DESIGN.md 1.5 point 3.
 		FPSemantics = FPSemanticsMode.Precise;

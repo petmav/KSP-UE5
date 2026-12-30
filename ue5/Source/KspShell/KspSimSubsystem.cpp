@@ -1,4 +1,6 @@
 #include "KspSimSubsystem.h"
+#include "HAL/FileManager.h"
+#include "KspSettings.h"
 #include "KspSceneryView.h"
 
 #include "Components/StaticMeshComponent.h"
@@ -184,6 +186,19 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	{
 		return false;
 	}
+	// the shell's own settings.cfg, before the first game: the settings and key bindings of the last session. A first start takes over what the
+	// game's folder has, which is only read
+	const FString Settings = GetSettingsFile();
+	const FString GameSettingsFile = FPaths::Combine(Config.GameRoot, TEXT("settings.cfg"));
+	if (!FPaths::FileExists(Settings) && FPaths::FileExists(GameSettingsFile))
+	{
+		IFileManager::Get().Copy(*Settings, *GameSettingsFile);
+	}
+	if (!FKspSettings::UseFile(Settings))
+	{
+		OutError = FKspSim::LastError();
+		return false;
+	}
 	Sim = MakeUnique<FKspSim>();
 	if (!Sim->IsValid())
 	{
@@ -217,6 +232,45 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	TickFunction.RegisterTickFunction(GetWorld()->PersistentLevel);
 	UE_LOG(LogKspShell, Log, TEXT("sim started"));
 	return true;
+}
+
+FString UKspSimSubsystem::GetSettingsFile() const
+{
+	return FPaths::Combine(FPaths::GetPath(FKspGame::GetConfig().SavesDir), TEXT("settings.cfg"));
+}
+
+void UKspSimSubsystem::ApplyStartupSettings()
+{
+	if (!Sim)
+	{
+		return;
+	}
+	// core reads settings.cfg when its game host comes up: the pause menu's screen, opened and closed at once, brings it up without a game
+	FKspSettingsParams Params;
+	Params.bMini = true;
+	Params.SettingsFile = GetSettingsFile();
+	Params.Screen = FIntPoint(1280, 720);
+	if (!FKspSettings::Open(*Sim, Params))
+	{
+		UE_LOG(LogKspShell, Error, TEXT("settings: not read: %s"), *FKspSim::LastError());
+		return;
+	}
+	FKspSettings::Close(*Sim);
+	// the window stays as the command line made it, and as it is while the player has never applied a setting
+	const TCHAR* CommandLine = FCommandLine::Get();
+	FString Ignored;
+	const bool bWindowGiven = FParse::Value(CommandLine, TEXT("ResX="), Ignored) || FParse::Param(CommandLine, TEXT("windowed")) ||
+		FParse::Param(CommandLine, TEXT("fullscreen"));
+	EngineSettings.ApplyAll(!bWindowGiven && FPaths::FileExists(GetSettingsFile()));
+}
+
+void UKspSimSubsystem::PumpCapturedInput()
+{
+	FKspInputFrame Input;
+	if (InputCapture && InputDevice && (InputSource ? InputSource(Input) : DefaultInput(Input)))
+	{
+		InputCapture(Input);
+	}
 }
 
 void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
@@ -406,13 +460,19 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 	{
 		// a flight has no scene view, but the director's full-screen pause menu and the career shell's science dialog lie over it
 		const UKspSceneDirector* Director = GetWorld()->GetSubsystem<UKspSceneDirector>();
-		bUiHover |= Director && (Director->GetMenu().IsValid() || (Director->GetCareer() && Director->GetCareer()->IsPointerOverUi()));
+		bUiHover |= Director && (Director->GetMenu().IsValid() || Director->IsSettingsOpen() ||
+			(Director->GetCareer() && Director->GetCareer()->IsPointerOverUi()));
 	}
 	if (bHadFocus && !bFocus)
 	{
 		InputDevice->ReleaseAll();   // no key-up reaches a window without focus
 	}
 	bHadFocus = bFocus;
+	TArray<int32, TInlineAllocator<2>> Modifier;
+	if (FKspSettings::KeyCodes(TEXT("MODIFIER_KEY"), Modifier))
+	{
+		InputDevice->SetModifierKeys(Modifier);
+	}
 	InputDevice->TakeFrame(Input, Size, Mouse, bFocus, bUiHover, float(FPlatformTime::Seconds() - StartSeconds));
 	return true;
 }
@@ -451,6 +511,22 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	FKspInputFrame Input;
 	if (InputSource ? InputSource(Input) : DefaultInput(Input))
 	{
+		// Application.runInBackground (GameSettings.cs:2035)
+		if (!EngineSettings.bSimulateInBackground && !Input.bHasFocus)
+		{
+			return;
+		}
+		if (InputCapture && InputCapture(Input))
+		{
+			FKspInputFrame None;
+			None.MousePosition = Input.MousePosition;
+			None.ScreenWidth = Input.ScreenWidth;
+			None.ScreenHeight = Input.ScreenHeight;
+			None.bHasFocus = Input.bHasFocus;
+			None.bUiHoverLock = true;
+			None.RealTimeSinceStartup = Input.RealTimeSinceStartup;
+			Input = None;
+		}
 		Sim->SetInput(Input);
 		if (SceneView)
 		{
