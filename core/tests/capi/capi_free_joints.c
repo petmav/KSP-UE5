@@ -193,9 +193,9 @@ static void axis_of(const float* q, int k, double* out) { /* the part's x (0), y
                             {2.0 * (x * z + w * y), 2.0 * (y * z - w * x), 1.0 - 2.0 * (x * x + y * y)}};
     out[0] = m[k][0], out[1] = m[k][1], out[2] = m[k][2];
 }
-static double angle_between(const double* a, const double* b) {
-    const double d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    return acos(d > 1.0 ? 1.0 : d < -1.0 ? -1.0 : d) * 57.29577951308232;
+static double angle_between(const double* a, const double* b) { /* not by acos: an axis from a float quaternion is not quite of length 1, 0.007 degrees from itself */
+    const double x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0];
+    return atan2(sqrt(x * x + y * y + z * z), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) * 57.29577951308232;
 }
 /* how far the load leans from the stand's upright (degrees) */
 static double lean(void) {

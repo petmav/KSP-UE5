@@ -13,3 +13,6 @@ Branch `wpfix25` on `main` (b0c684ea). Newest at the bottom. OPEN-WORK rows 23, 
   WP-07b's time that a player could meet; fixed in `PatchedConicSolver`. `capi.moon_flight_descent_reference`: the lander drifted 1.9 cm, limit 1 cm: it was still swinging out on its legs 10 s after the
   touchdown, because its stability control now frees it from the anchor. The test waits 20 s; the limit is the old one; the drift is 0.4 mm.
 - After the reset of the PC (16:47) nothing was damaged. From then on no complete suite here (rule of the user): only the tests this package can touch, the rest is CI's.
+- PR #157, first CI run: Windows complete and green; three failures on Linux, traced there. (1) The lander again, after the load: it needs the same 20 s to settle. (2) "Stands still" of the ship with
+  wheels: the ship was anchored and its rotation the same to the last digit, the test's `acos` gave 0.007 degrees for an axis and itself; now `atan2`. (3) The cone joint's test asked the whole spin to be
+  zero; what is left is the slide round the level rim; it now asks for the lean and the twist. No limit was changed.

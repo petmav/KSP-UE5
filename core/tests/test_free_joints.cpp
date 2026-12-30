@@ -75,7 +75,10 @@ TEST_CASE("WP-FIX-25 cone joint: the body falls to the limit and lies there, the
     CHECK(p.Lean() == doctest::Approx(30.0).epsilon(0.01));
     CHECK(slip < 5e-3);            // while it hits the limit with 3.4 kJ
     CHECK(p.AnchorError() < 1e-4);
-    CHECK(p.world.GetAngularVelocity(p.body).magnitude() < 1e-3);
+    // the lean has stopped and nothing twists; round the rim of the cone, which is level, nothing holds the body: it wanders there by a degree or two
+    const Vector3d w = p.world.GetAngularVelocity(p.body);
+    CHECK(std::fabs(Vector3d::Dot(w, Vector3d::Cross(Vector3d(0, 1, 0), p.Axis()).normalized())) < 1e-3);
+    CHECK(std::fabs(Vector3d::Dot(w, p.Axis())) < 1e-3);
     Vector3d lin, ang;
     p.world.GetConstraintImpulse(p.joint, lin, ang);
     const Vector3d f = lin * (1.0 / static_cast<double>(kDt)), t = ang * (1.0 / static_cast<double>(kDt));

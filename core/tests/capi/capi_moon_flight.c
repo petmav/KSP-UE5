@@ -231,7 +231,7 @@ static void descend(const flight_case* c) {
     save("landed");
     fly("landed", -1);
     sample(c->name, 4, 0);
-    for (i = 1; i <= 3250; ++i) {
+    for (i = 1; i <= 4000; ++i) { /* 20 s to settle on its legs again, with its wheels at work as above, then 60 s */
         frames(1);
         if (i % 50 == 0) sample(c->name, 4, i);
     }

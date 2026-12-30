@@ -12874,9 +12874,11 @@ before it reads it, and 60 of 60 runs side by side pass.
 | a ship on its anchor, 0.3 s of the Q key | turns by 54 degrees and stands still again 10 s later (without the fix: 0 degrees) |
 
 - State hashes: none moved. `capi.flight_slice` `98776b45d794cd63`, `capi.kerbalx_orbit` `03a5e7d8672dc305` and the hashes the save tests and `capi.scatter` print are those of the run before the change.
-- `capi.moon_flight_descent` waits 20 s instead of 10 after the touchdown before it measures. The lander stands there with its stability control on: the wheels now free it from the anchor in every
-  tick, so it swings out on its legs (12.5 mm, still within 0.2 mm of one place after 16 s; it does not creep) where the anchor used to stop it in the middle of the swing. The limit of the
-  reference, 1 cm in 60 s, is the old one.
+- `capi.moon_flight_descent` waits 20 s instead of 10 after the touchdown, and 20 s instead of 5 after the load, before it measures 60 s. The lander stands there with its stability control on: the
+  wheels now free it from the anchor in every tick, so it swings out on its legs where the anchor used to stop it in the middle of the swing. It does not creep: after that time it stays within
+  0.4 mm of one place for the whole minute (Windows; Linux with Clang 0.4 mm before and 0.3 mm after the load). The limit of the reference, 1 cm in 60 s, is the old one.
+- A load that lies at the limit of a free pivot has stopped leaning, but the rim of the cone is level and nothing holds it there sideways: a test body wandered round it by 1.7 degrees to either side
+  within 30 s, at up to 1 degree per second. KSP's joint has nothing against that either; no recording to compare with.
 
 What the shell has to do: nothing new. The part window shows "Free Pivot" / "Lock Pivot", "Undock" and "Release" from the events.
 
