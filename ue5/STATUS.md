@@ -1888,7 +1888,9 @@ cannot be pressed is the normal sprite shaded; the stars are the flight's galaxy
 Left: the atmosphere gauge and its pointer. The HUD has no such gauge and core's C interface gives no atmospheric density
 (`LinearAtmosphereGauge`: density over the sea level density, at most 1, sliding the `GaugeAtmosphere` strip with a 20x10 `GaugeNeedle`).
 
-Load times (test machine, editor process, one run each): TIMES
+Load times (two test runs, editor process; with the game's files / without): menu to flight 3.03 and 3.35 / 3.01 and 3.01 s;
+start to the main menu 0.58 and 0.66 / 0.21 and 0.20 s. The difference at the start is the menu scene being read and built (the Mun environment alone: 0.89 s when built
+first). The loading screens do not add to the load; the menu scene does add to the start.
 
 Tests: `KspUe5.Menu.GameLook` (both environments and stages, real mouse on the buttons, arrow keys and Enter, every dialog, loading
 picture, pause menu, back to the menu, VAB, a career window; pictures in `Saved/MenuScene`) and `KspUe5.Menu.PlainLook`. The pictures
