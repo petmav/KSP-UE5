@@ -1079,6 +1079,7 @@ void GameHost::Impl::AttachHeightPqs() {
 }
 
 GameHost::Impl::~Impl() {
+    biome_maps::SetDirectories({});  // the loaded maps are this session's
     sceneLog.reset();
     tap.reset();
     EndScene();

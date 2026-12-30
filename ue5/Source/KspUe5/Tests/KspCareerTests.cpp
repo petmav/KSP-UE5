@@ -314,8 +314,8 @@ bool FKspCareerBiomeScienceTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	AddInfo(FString::Printf(TEXT("the window: %s | %s"), *Panel->Title, *Panel->Message));
-	// KSP titles the window by the experiment; the place shows in the text (the game's own result for that subject) and in the R&D archive
-	TestTrue(TEXT("the experiment and its result"), Panel->Title.Contains(TEXT("Crew Report")) && !Panel->Message.IsEmpty());
+	// KSP titles the window by the experiment; the place shows in the text (the game's own result for that subject)
+	TestTrue(TEXT("the experiment and its result for this biome"), Panel->Title.Contains(TEXT("Crew Report")) && Panel->Message.Contains(TEXT("Grass")));
 	if (FApp::CanEverRender() && FSlateApplication::IsInitialized())
 	{
 		const TSharedRef<FKspHudAssets> Art = MakeShared<FKspHudAssets>(Assets);

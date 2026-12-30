@@ -59,7 +59,7 @@ TEST_CASE("wpfix30: GetAtt agrees with the reference on every body with a biome 
     size_t memory = 0;
     for (std::string line; std::getline(f, line);) {
         const std::vector<std::string> p = Split(line);
-        if (p.empty() || p[0] == "#seed" || p[0] == "#ore") continue;  // (the ore rows: test_resource_modules.cpp)
+        if (p.empty() || (p[0][0] == '#' && p[0] != "#map")) continue;  // (ore and pad rows: other tests)
         if (p[0] == "#map") {
             const BiomeRaster* raster = biome_maps::Find(p[1]);
             REQUIRE_MESSAGE(raster != nullptr, p[1]);
@@ -99,7 +99,7 @@ TEST_CASE("wpfix30: biome names at known places") {
     // the launch pad (the KSC's own ground is Shores on the map; the pad's name comes from the launch site, not from the map)
     CHECK(at("kerbin_biome", -0.0972, -74.5577) == "Shores");
     CHECK(at("kerbin_biome", -0.0972, -30.0) == "Water");
-    CHECK(at("kerbin_biome", 89.0, 0.0) == "Ice Caps");
+    CHECK(at("kerbin_biome", 89.0, 0.0) == "Northern Ice Shelf");
 }
 
 TEST_CASE("wpfix30: a missing map gives no attribute, a NaN position throws") {

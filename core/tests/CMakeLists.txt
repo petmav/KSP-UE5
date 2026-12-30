@@ -1620,5 +1620,5 @@ target_link_libraries(capi_biomes PRIVATE kspcore)
 set(_biomes_work ${CMAKE_CURRENT_BINARY_DIR}/capi_biomes_work)
 add_test(NAME capi.biomes
          COMMAND capi_biomes ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_biomes_work}/ksp/saves
-                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft")
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
 set_tests_properties(capi.biomes PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")

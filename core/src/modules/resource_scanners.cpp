@@ -98,13 +98,20 @@ void ModuleResourceScanner::CheckAbundanceDisplay() {
         DisplayAbundance();
 }
 
+namespace {
+// base.vessel.mainBody; null for a part whose vessel has no orbit (unit test rigs)
+CelestialBody* MainBodyOf(const Part& p) {
+    return p.vessel != nullptr && p.vessel->orbitDriver != nullptr && p.vessel->orbitDriver->orbit != nullptr ? p.vessel->mainBody() : nullptr;
+}
+}  // namespace
+
 // ModuleResourceScanner.cs:146
 void ModuleResourceScanner::DisplayAbundance() {
     const ProcessingVessel& v = V(*this);
     const double lat = ResourceUtilities::Deg2Rad(ResourceUtilities::clampLat(v.latitude));
     const double lon = ResourceUtilities::Deg2Rad(ResourceUtilities::clampLon(v.longitude));
     std::optional<ResourceProcessingEnvironment::Biome> biome;
-    biome = ResourceProcessingEnvironment::BiomeAt(lat, lon, *PartOf(*this), PartOf(*this)->vessel != nullptr ? PartOf(*this)->vessel->mainBody() : nullptr);
+    biome = ResourceProcessingEnvironment::BiomeAt(lat, lon, *PartOf(*this), MainBodyOf(*PartOf(*this)));
     const int type = Get<int32_t>("ScannerType");
     std::string defaultSituation = ResourceMap::GetDefaultSituation(static_cast<HarvestTypes>(type));
     if (biome) defaultSituation = biome->name;

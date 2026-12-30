@@ -1060,7 +1060,8 @@ TEST_CASE("WP-15 ResourceMap.GetAbundance equals the independent Python referenc
     CHECK(ResourceMap::GetDefaultSituation(HarvestTypes::Atmospheric) == "FLYING");
     CHECK(ResourceMap::GetDefaultSituation(HarvestTypes::Exospheric) == "ORBITING");
 
-    // DetermineBiomeName: an explicit BiomeName wins; without the biome-map decoder the lookup falls back to the default situation
+    // DetermineBiomeName: an explicit BiomeName wins; without a biome map the lookup falls back to the default situation
+    biome_maps::SetDirectories({});
     AbundanceRequest dreq = creq;
     dreq.BiomeName = "Shores";
     CHECK(map.DetermineBiomeName(dreq) == "Shores");

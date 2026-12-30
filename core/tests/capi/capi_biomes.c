@@ -27,35 +27,37 @@ static void console(const char* line) {
     CHECK(r == KSPCORE_CONSOLE_OK);
 }
 
-/* the report of the pod: the window is titled by the experiment (KSP does not name the place there); kept, then moved into the pod's container so that the next one can be made */
+/* the report of the pod: the window is titled by the experiment (KSP does not name the place there). Transmitted with the craft's
+ * Communotron, so that each place counts at once, on the Mun as on Kerbin. */
 static void crew_report(const char* place) {
     const kspcore_science_dialog* d;
     part_event("DeployExperiment", "Crew Report");
     frames(50);
     d = kspcore_science_dialog_get(sim);
     CHECK(d != NULL && d->open == 1 && d->page_count == 1);
-    printf("%s: %s | %s | recovery %.3f\n", place, d->title, d->result_text, d->recovery_value);
+    printf("%s: %s | %s | transmit %.3f\n", place, d->title, d->result_text, d->transmit_value);
     CHECK(strstr(d->title, "Crew Report") != NULL);
-    CHECK(d->recovery_value > 0.0f);
-    command(KSPCORE_CMD_SCIENCE_KEEP, 0, 0, 0.0, 0.0, NULL);
+    CHECK(d->transmit_value > 0.0f);
+    command(KSPCORE_CMD_SCIENCE_TRANSMIT, 0, 0, 0.0, 0.0, NULL);
+    d = kspcore_science_dialog_get(sim);
+    if (d != NULL && d->question != 0) command(KSPCORE_CMD_SCIENCE_ANSWER, 1, 0, 0.0, 0.0, NULL);
+    frames(1500); /* 30 s: more than the report's packets take */
     CHECK(kspcore_science_dialog_get(sim) == NULL);
-    frames(10);
-    part_event("CollectAllEvent", NULL);
-    frames(10);
 }
+
+/* the status of the space center (none in flight) */
+static float science_now(void) { return kspcore_sc_get_status(sim)->science; }
 
 static void put(const char* body, double lat, double lon, int situation) {
     char line[160];
     int i;
-    snprintf(line, sizeof line, "/setposition %s %.4f %.4f 4", body, lat, lon);
+    snprintf(line, sizeof line, "/setposition %s %.4f %.4f 6", body, lat, lon);
     console(line);
     for (i = 0; i < 60 && active()->situation != situation; ++i) frames(100);
     frames(200);
     printf("-- %s %.2f %.2f: situation %d\n", body, lat, lon, active()->situation);
     CHECK(active()->situation == situation);
 }
-
-static float science_now(void) { return kspcore_sc_get_status(sim)->science; }
 
 int main(int argc, char** argv) {
     static const char* const ids[5] = {"crewReport@KerbinSrfLandedLaunchPad", "crewReport@KerbinSrfLandedGrasslands",
@@ -105,7 +107,7 @@ int main(int argc, char** argv) {
             }
         CHECK(found == 1);
     }
-    /* at least the five reports' science: the recovery itself adds the flight's own */
+    /* at least the five reports' science: the recovery adds what the flight itself is worth */
     printf("science %.3f -> %.3f, the five reports %.3f\n", before, science_now(), sum);
     CHECK(science_now() - before >= sum - 0.01f);
     printf("capi_biomes passed\n");
