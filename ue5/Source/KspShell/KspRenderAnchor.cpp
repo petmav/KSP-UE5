@@ -11,17 +11,20 @@ FQuat FKspRenderAnchor::PackedRotation(const FQuat& Rotation)
 FTransform FKspRenderAnchor::SurfaceFrame(const FVector& Position, const FQuat& Rotation) const
 {
 	const FQuat Drawn = PackedRotation(Rotation);
-	return FTransform(Drawn, ToWorld(Focus) + Drawn.RotateVector(Rotation.UnrotateVector(Position - Focus)));
+	return FTransform(Drawn, ToWorld(Pivot) + Drawn.RotateVector(Rotation.UnrotateVector(Position - Pivot)));
 }
 
 bool FKspRenderAnchor::Update(const FVector& InFocus, uint32 FrameChangeSerial)
 {
-	Focus = InFocus;
-	if (bValid && Serial == FrameChangeSerial && FVector::DistSquared(Focus, Origin) <= ThresholdCm * ThresholdCm)
+	if (!bValid || FVector::DistSquared(InFocus, Pivot) > PivotCm * PivotCm)
+	{
+		Pivot = InFocus;
+	}
+	if (bValid && Serial == FrameChangeSerial && FVector::DistSquared(InFocus, Origin) <= ThresholdCm * ThresholdCm)
 	{
 		return false;
 	}
-	Origin = Focus;
+	Origin = InFocus;
 	Serial = FrameChangeSerial;
 	bValid = true;
 	++MoveCount;

@@ -1798,8 +1798,8 @@ Nothing was done for the view through the doors of the VAB and SPH.
 
 **The thin bright line in the sea** was a gap of 15 cm between two quads of 7 km, and dark dots in the grass were the same between smaller ones. Core has the two
 edges in the same place (0.8 cm). Unreal keeps the rotation of a primitive in 16 bit numbers (`FCompressedTransform`), up to 0.00005 off, so every quad
-was turned a little about its own middle. `FKspRenderAnchor::SurfaceFrame` turns the whole body to the nearest rotation that is packed without loss, about the
-camera. Measured over 2000 rotations: up to 33 cm between two such quads before, 0.2 cm after. Changed: the ground lies up to 5 cm off in 1 km from
+was turned a little about its own middle. `FKspRenderAnchor::SurfaceFrame` turns the whole body to the nearest rotation that is packed without loss, about a
+point at most 50 m from the camera (it follows in steps, so that a moving camera does not move resting ground in every frame). Measured over 2000 rotations: up to 33 cm between two such quads before, 0.2 cm after. Changed: the ground lies up to 5 cm off in 1 km from
 the camera, a thirtieth of a pixel at any distance; core, colliders and saves do not see it.
 
 **Ground materials.** All bodies but Kerbin use the same shader of the game (`PQS Triplanar Zoom Rotation`), a sister of Kerbin's: a tiling for each layer, one

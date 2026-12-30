@@ -294,7 +294,7 @@ bool FKspWorldsSeamTest::RunTest(const FString& Parameters)
 {
 	using namespace KspWorldsTest;
 	FRandomStream Random(64);
-	double Before = 0.0, After = 0.0, Turned = 0.0, AtFocus = 0.0, Repacked = 0.0;
+	double Before = 0.0, After = 0.0, Turned = 0.0, AtFocus = 0.0, Repacked = 0.0, Stepped = 0.0, OffAfterStep = 0.0;
 	for (int32 I = 0; I < 2000; ++I)
 	{
 		const FVector Axis = Random.GetUnitVector();
@@ -315,6 +315,12 @@ bool FKspWorldsSeamTest::RunTest(const FString& Parameters)
 		After = FMath::Max(After, Gap(Drawn));
 		Turned = FMath::Max(Turned, Rotation.AngularDistance(Drawn.GetRotation()));
 		AtFocus = FMath::Max(AtFocus, FVector::Dist(Drawn.TransformPosition(Up * 6.0e7), Exact.TransformPosition(Up * 6.0e7)));
+		// a camera that moves by 49 m over resting ground does not move the ground
+		const FVector Near = Rotation.RotateVector(Up) * 6.0e7 + Random.GetUnitVector() * 4900.0;
+		Anchor.Update(Near, 0);
+		const FTransform Next = Anchor.SurfaceFrame(FVector::ZeroVector, Rotation);
+		Stepped = FMath::Max(Stepped, FVector::Dist(Next.GetLocation(), Drawn.GetLocation()));
+		OffAfterStep = FMath::Max(OffAfterStep, FVector::Dist(Next.TransformPosition(Rotation.UnrotateVector(Near)), Anchor.ToWorld(Near)));
 		Repacked = FMath::Max(Repacked, FKspRenderAnchor::PackedRotation(Drawn.GetRotation()).AngularDistance(Drawn.GetRotation()));
 	}
 	AddInfo(FString::Printf(TEXT("the gap between two quads of 7.4 km: up to %.2f cm as the body stands, up to %.4f cm in the frame drawn; that is turned by up to %.2g, %.2g cm off at the focus"),
@@ -323,6 +329,8 @@ bool FKspWorldsSeamTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the edges meet"), After < 0.2);
 	TestTrue(TEXT("the body is turned by less than a twentieth of a pixel"), Turned < 6.0e-5);
 	TestTrue(TEXT("the focus stays where it is"), AtFocus < 0.001);
+	TestEqual(TEXT("a small move of the focus leaves the frame as it is"), Stepped, 0.0);
+	TestTrue(TEXT("and the ground there is off by a quarter of a centimetre at most"), OffAfterStep > 0.0 && OffAfterStep < 0.25);
 	TestTrue(TEXT("the rotation is packed without loss"), Repacked < 1.0e-6);
 	TestTrue(TEXT("no rotation stays none"), FKspRenderAnchor::PackedRotation(FQuat::Identity).AngularDistance(FQuat::Identity) < 1.0e-9);
 	return true;
