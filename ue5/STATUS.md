@@ -1623,7 +1623,9 @@ The Unreal half of WP-43d (`core/STATUS.md`, `kspcore_panels.h`). Code: `KspCore
 pressed with `SimulateClick`; keys and the click on a part go through the input device. Pictures: `Saved/Panels/01` to `08`.
 
 Not checked: the edge highlight and the `F11` colours on the drawn parts (the panel pictures have no 3D view), the gallery of a kerbal outside, the G meter
-and the dead portrait. Left: the kerbal's face, the planet resource overlay.
+and the dead portrait; also by eye the buttons and tooltips that appear under a real pointer (IVA, EVA, role, slot), whether a temperature bar sits over
+its part, the action set buttons, the panel of an unowned object, and the resource panel's tabs and sorting. The clock mode button looks almost blank.
+Left: the kerbal's face, the planet resource overlay.
 
 ## Settings screens (WP-UE-50, branch `wpue50`)
 

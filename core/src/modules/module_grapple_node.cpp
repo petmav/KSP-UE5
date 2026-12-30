@@ -438,7 +438,7 @@ void ModuleGrappleNode::LateUpdate() {
 // ModuleGrappleNode.cs:512
 Part* ModuleGrappleNode::FindContactParts() {
     Part* p = PartOf();
-    if (p->fields.packed) return nullptr;
+    if (p->fields.packed || Vessel::env.timeSinceLevelLoad < 0.5f) return nullptr;  // the half second: see ModuleDockingNode::FindNodeApproaches
     const DockPose pose = NodePose();
     const float range = Get<float>("captureRange");
     if (GrappleEnvironment::raycast) {
@@ -708,7 +708,7 @@ void ModuleGrappleNode::SetLoose() {
     pivotJoint->SetDriveMode(ActiveJointDriveMode::Neutral);
     Events()["SetLoose"]->active = false;
     Events()["LockPivot"]->active = true;
-    // vessel.CycleAllAutoStrut(): AutoStrut is the joint package's
+    // vessel.CycleAllAutoStrut(): the pivot makes the vessel's bodies anew, which secures the autostruts again (WP-FIX-25)
 }
 
 // ModuleGrappleNode.cs:848

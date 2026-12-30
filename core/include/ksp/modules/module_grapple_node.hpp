@@ -3,7 +3,7 @@
 // Part.Couple), Release (Part.Undock with the saved DockedVesselInfo), GrappleSameVessel, Decouple, the pivot (ActiveJointPivot) mode switching,
 // NodeIsTooFar / OtherPartIsLost.
 //
-// Seams (GrappleEnvironment + DockingEnvironment): the contact Physics.Raycast, the ActiveJointPivot (WP-20: IGrapplePivot), the same-vessel PartJoint,
+// Seams (GrappleEnvironment + DockingEnvironment): the contact Physics.Raycast, the ActiveJointPivot (IGrapplePivot; ksp/physics/active_joint.hpp), the same-vessel PartJoint,
 // KerbalEVA.OnGrapple, FlightInputHandler / FlightCamera, AnalyticsUtil (dropped). Not ported: Missions adjusters (AdjusterGrappleNodeBase: nothing blocks
 // grab / release), Debug.DrawRay, analytics.
 //
@@ -30,7 +30,7 @@ class ModuleGrappleNode;
 // ActiveJoint.DriveMode (ActiveJoint.cs:16)
 enum class ActiveJointDriveMode : int { NoJoint, Park, Neutral, Drive };
 
-// ActiveJointPivot as ModuleGrappleNode uses it (the joint itself is WP-20's)
+// ActiveJointPivot as ModuleGrappleNode uses it
 class IGrapplePivot {
 public:
     virtual ~IGrapplePivot() = default;

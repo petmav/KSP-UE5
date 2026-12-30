@@ -52,9 +52,10 @@ void PartAddForceAtPosition(Part& part, const Vector3d& vec, const Vector3d& pos
     rb->forces.emplace_back(vec, pos);
 }
 
-// Part.cs:8684 (vessel.ResetRBAnchor: the landed anchor is WP-20e's)
+// Part.cs:8684
 void PartAddTorque(Part& part, const Vector3d& vec) {
     if (part.vessel == nullptr) throw NullReferenceException();
+    part.vessel->ResetRBAnchor();
     Part* rb = RigidBodyPart(&part);
     if (rb == nullptr) throw NullReferenceException();
     rb->fields.torque += vec;
@@ -217,8 +218,8 @@ void PartModuleForces::FixedUpdate(VesselPhysicsHost& host) {
         if (p->State() != PartStates::DEAD) p->explode();
 }
 
-void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp, const VesselPhysicsHost* host) {
-    const std::vector<Part*> parts = v.parts;
+void PartModuleForces::FixedUpdateVessel(Vessel& vessel, VesselPhysics* vp, const VesselPhysicsHost* host) {
+    const std::vector<Part*> parts = vessel.parts;
     for (Part* part : parts) {
         if (part == nullptr) continue;
         part->FixedUpdate();  // WP-UE-02: the Part component's own FixedUpdate comes before its modules' (seq 22, 26, 31 ...)
@@ -229,6 +230,9 @@ void PartModuleForces::FixedUpdateVessel(Vessel& v, VesselPhysics* vp, const Ves
         for (size_t i = 0; i < part->Modules().Count(); ++i) {
             PartModule* m = part->Modules().GetModule(i);
             const FlightRole role = m->Role();  // a class added to this chain needs a role of its own (FlightRole, ClassifyFlightRole)
+            // PartModule.vessel is the part's vessel of the moment: a claw or a port that joined two ships in this pass has destroyed `vessel` (WP-FIX-25)
+            if (part->vessel == nullptr) break;
+            Vessel& v = *part->vessel;
             if (host != nullptr) vp = host->Find(v);  // a module before this one may have had the vessel rebound (WP-FIX-16)
             if (role == FlightRole::Engines) {
                 if (engines) EngineFixedUpdate(*part, static_cast<ModuleEngines&>(*m), v, vp);

@@ -154,7 +154,7 @@ void VesselPhysics::BuildLoadModel(const std::vector<int>& supports) {
     const double kl = options_.kLinear;
     for (size_t j = 0; j < J; ++j) {
         const PartJointSpec& js = joints_[j];
-        if (cut_[j] || subAlive_[j] == 0) continue;
+        if (cut_[j] || subAlive_[j] == 0 || PivotIndex(j) >= 0) continue;  // WP-FIX-25: a free pivot is no element, as a servo joint
         const int ia = index_.Find(js.targetBody), ib = index_.Find(js.hostBody), ic = index_.Find(js.child);
         if (ia < 0 || ib < 0 || ic < 0) continue;
         int a = nodeOfPart_[static_cast<size_t>(ia)], b = nodeOfPart_[static_cast<size_t>(ib)];
@@ -331,6 +331,24 @@ void VesselPhysics::ComputeLoads() {
         L.force = f * -1.0;
         L.moment = t * -1.0;
     }
+    std::vector<std::pair<Vector3d, Vector3d>> pivotLoads(pivots_.size());  // WP-FIX-25: the free pivots the same way
+    for (size_t k = 0; k < pivots_.size(); ++k) {
+        const PivotRec& p = pivots_[k];
+        const PartJointSpec& js = joints_[p.joint];
+        const int ib = index_.Find(js.hostBody), ia = index_.Find(js.targetBody);
+        const int nb = nodeOfPart_[static_cast<size_t>(ib)], na = nodeOfPart_[static_cast<size_t>(ia)];
+        if (p.id == kInvalidConstraint || nb < 0 || na < 0) continue;
+        Vector3d lin, ang;
+        world_->GetConstraintImpulse(p.id, lin, ang);
+        const Vector3d f = lin * inv, t = ang * inv;
+        const ClusterRec& B = clusters_[static_cast<size_t>(p.b)];
+        const Vector3d at = B.origin + B.q * p.anchorBodyB;
+        servoExtF_[static_cast<size_t>(nb)] += f;
+        servoExtM_[static_cast<size_t>(nb)] += Cross(at - parts_[static_cast<size_t>(ib)]->comNow, f) + t;
+        servoExtF_[static_cast<size_t>(na)] -= f;
+        servoExtM_[static_cast<size_t>(na)] -= Cross(at - parts_[static_cast<size_t>(ia)]->comNow, f) + t;
+        pivotLoads[k] = {f, t};
+    }
     for (size_t c = 0; c < C; ++c) {
         const ClusterRec& cl = clusters_[c];
         ClusterKin& k = kin_[c];
@@ -486,16 +504,67 @@ void VesselPhysics::ComputeLoads() {
         }
         if (br.mask != 0) breaks_.push_back(br);
     }
+    for (size_t k = 0; k < pivots_.size(); ++k) {  // WP-FIX-25
+        if (pivots_[k].id == kInvalidConstraint) continue;
+        const PartJointSpec& js = joints_[pivots_[k].joint];
+        JointLoad& L = jointLoads_[pivots_[k].joint];
+        L.valid = true;
+        L.force = pivotLoads[k].first;
+        L.moment = pivotLoads[k].second;
+        L.maxForce = static_cast<float>(L.force.magnitude());
+        L.maxTorque = static_cast<float>(L.moment.magnitude());
+        L.ratio = std::max(L.maxForce / js.breakForce, L.maxTorque / js.breakTorque);
+        L.critical = 0;
+        if (L.ratio > maxRatio_) {
+            maxRatio_ = L.ratio;
+            maxRatioJoint_ = static_cast<int>(pivots_[k].joint);
+        }
+        if (L.ratio > 1.0f && options_.breakJoints && !options_.unbreakableJoints && !CheatOptions::UnbreakableJoints)
+            breaks_.push_back({pivots_[k].joint, 1, L.maxForce, L.maxTorque});
+    }
     lastSolveMs_ = MsSince(t0);
 }
 
 // ===================================================================================== Rebind
 
 std::vector<std::unique_ptr<VesselPhysics>> VesselPhysics::Rebind(PhysicsWorld& world, const std::vector<VesselPhysics*>& sources,
-                                                                  const std::vector<Vessel*>& targets, const VesselPhysicsOptions& options) {
+                                                                  const std::vector<Vessel*>& targets, const VesselPhysicsOptions& options,
+                                                                  const std::vector<Joined>& joined) {
     std::unordered_map<const Part*, PartPhysicsState> byPart;
     for (VesselPhysics* s : sources)
         for (size_t i = 0; i < s->parts_.size(); ++i) byPart[s->parts_[i]->part] = s->StateAt(static_cast<int>(i));
+    for (const Joined& j : joined) {
+        const auto child = byPart.find(j.child), parent = byPart.find(j.parent);
+        if (child == byPart.end() || parent == byPart.end()) continue;
+        const PartPhysicsState c = child->second, p = parent->second;
+        const QuaternionD toParent = p.rotation * QuaternionD::Inverse(QuaternionD(j.parent->fields.orgRot));
+        const Vector3d place = p.position + toParent * (Vector3d(j.child->fields.orgPos) - Vector3d(j.parent->fields.orgPos));
+        const QuaternionD turn = toParent * QuaternionD(j.child->fields.orgRot) * QuaternionD::Inverse(c.rotation);
+        Vector3d back;
+        if (j.pulled && j.to != nullptr) {  // the common centre of mass stays where it is
+            double mFrom = 0.0, mTo = 0.0;
+            Vector3d moment;
+            for (size_t k = 0; k < j.from->ClusterCount(); ++k) {
+                mFrom += j.from->ClusterMass(k);
+                moment += j.from->ClusterCenterOfMass(k) * j.from->ClusterMass(k);
+            }
+            for (size_t k = 0; k < j.to->ClusterCount(); ++k) mTo += j.to->ClusterMass(k);
+            const Vector3d com = moment * (1.0 / mFrom);
+            back = (place + turn * (com - c.position) - com) * (mFrom / (mFrom + mTo));
+        }
+        for (const auto& b : j.from->parts_) {
+            PartPhysicsState& s = byPart.at(b->part);
+            s.position = place + turn * (s.position - c.position) - back;
+            s.centerOfMass = place + turn * (s.centerOfMass - c.position) - back;
+            s.rotation = turn * s.rotation;
+        }
+        if (j.to != nullptr)
+            for (const auto& b : j.to->parts_) {
+                PartPhysicsState& s = byPart.at(b->part);
+                s.position = s.position - back;
+                s.centerOfMass = s.centerOfMass - back;
+            }
+    }
     std::vector<std::unique_ptr<VesselPhysics>> out;
     for (Vessel* v : targets) {
         if (v == nullptr || v->parts.empty()) continue;
