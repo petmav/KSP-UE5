@@ -1738,3 +1738,29 @@ as drawn (their texts are set); anything against a running KSP.
 
 Last run (2026-12-31, rendered, game data from the unmodded install): groups Hud, FlightScreen, Menu, Input, Panels, Space, Editor and
 Career, 33 of 33 passed.
+## Tutorials in the shell (WP-UE-57, branch `wpue57`)
+
+Main menu "Training" and "Scenarios" open the lists (`ScenarioLoadDialog`): title, description, banner, Start, Resume and Restart with the
+game's question; entries core reports as not supported are listed and say that the lesson itself is not there yet. In a lesson the window is
+core's (`kspcore_tutorial_get_window`): rows, boxes, pictures, live labels, buttons (command 450), dragged by its title bar; the
+instructor's portrait is the game's own model and light drawn by a scene capture, with the animation asked for and the voice clip. Input
+locks grey SAS, RCS and the mode buttons; in the map view a lesson has a navball button (command 451). In a game that cannot be resumed (the
+trainings) the pause menu has "Quit to main menu" with the game's question, and no way to the space center (`PauseMenu.cs`).
+
+| What | Kind |
+|---|---|
+| texts, pages, window place and width, instructor, animation, voice, pictures, locks | the game's (core's ports, the game's files) |
+| banner size 322 x 120, portrait box 128 with a picture of 124, text colours | the game's (prefab, `TutorialScenario.cs:192`, skin "KSP window 1") |
+| the rest of the list's and window's sizes, fills and spacing | own: the skin's sprites are not used |
+| portrait light: the prefab's two lights, ambient fixed at 0.3 | approximation |
+| a page taller than the screen below its place starts higher | own |
+| note on unsupported entries | own wording |
+
+Not done: the voice's left/right position by the window's place; the window does not lock the controls under the pointer
+(`ControlTypes.TUTORIALWINDOW`); the navball button is text, not the game's picture; the seven other lessons, the editor ones and Making
+History (core).
+
+Tools: `Tools/extract_instructor_models.py` (see `Tools/README.md`). Tests (`KspUe5.Tutorial`, mirror and core's reduced models, pictures in
+`Saved/Shots/wpue57` with `-Render`): `List` (both lists, an unsupported entry, a scenario started, left, resumed and restarted, a lesson
+left through the pause menu, the window dragged), `BasicFlight` (all fifteen pages by clicks and the stage key, map and navball button, then
+out through the pause menu).

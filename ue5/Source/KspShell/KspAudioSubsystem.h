@@ -32,6 +32,8 @@ public:
 
 	/** An interface sound of the shell's own screens ("KspUi.click"); heard with the next frame's one-shots. */
 	bool Cue(const FString& Name);
+	/** A voice clip of an instructor, once, at GameSettings.VOICE_VOLUME (WP-UE-57; KerbalInstructor's AudioSource.PlayOneShot). */
+	bool Voice(const FString& Clip);
 	/** A building screen of the space center opens (KSPCORE_AUDIO_FACILITY_*) or closes (-1): its own music. For the screens of WP-UE-46. */
 	bool SetFacility(int32 Theme);
 

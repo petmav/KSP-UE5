@@ -17,6 +17,7 @@ class FKspInputDevice;
 class FKspEvaHost;
 class FKspPanelsHost;
 class FKspPartWindowHost;
+class FKspTutorialHost;
 class SKspHud;
 class UKspEffectsView;
 class UKspEvaView;
@@ -140,6 +141,8 @@ public:
 	TSharedPtr<SKspMapView> GetMapView() const { return Map; }
 	/** The part action window (WP-UE-14b); null without a sim. */
 	FKspPartWindowHost* GetPartWindow() const { return PartWindow.Get(); }
+	/** A running lesson's window and instructor (WP-UE-57); null without a sim. */
+	FKspTutorialHost* GetTutorial() const { return Tutorial.Get(); }
 	/** Hatches, crew list and prompts of kerbals outside (WP-UE-32). */
 	FKspEvaHost* GetEvaHost() const { return EvaHost.Get(); }
 	FKspPanelsHost* GetPanelsHost() const { return PanelsHost.Get(); }
@@ -264,6 +267,7 @@ private:
 	bool bHudInViewport = false;
 	TSharedPtr<FKspPartWindowHost> PartWindow;
 	TSharedPtr<FKspEvaHost> EvaHost;
+	TSharedPtr<FKspTutorialHost> Tutorial;
 	TSharedPtr<FKspPanelsHost> PanelsHost;
 	TSharedPtr<SKspMapView> Map;
 	bool bMapInViewport = false;

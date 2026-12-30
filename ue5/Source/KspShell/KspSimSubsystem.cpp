@@ -25,6 +25,7 @@
 #include "KspMapValues.h"
 #include "KspMapView.h"
 #include "KspPanelsHost.h"
+#include "KspTutorialHost.h"
 #include "KspPartAssets.h"
 #include "KspPartExtras.h"
 #include "KspPartWindowHost.h"
@@ -230,6 +231,7 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	PartWindow = MakeShared<FKspPartWindowHost>();
 	EvaHost = MakeShared<FKspEvaHost>();
 	PanelsHost = MakeShared<FKspPanelsHost>();
+	Tutorial = MakeShared<FKspTutorialHost>();
 
 	// the input device sees keys and mouse before any widget, while this process has a window
 	InputDevice = MakeShared<FKspInputDevice>();
@@ -315,6 +317,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	{
 		PanelsHost->Close();
 	}
+	if (Tutorial)
+	{
+		Tutorial->Close();
+	}
 	Anchor.Reset();
 	ColliderCache.Reset();
 	if (Eva)
@@ -388,6 +394,7 @@ void UKspSimSubsystem::StopSim()
 	PartWindow.Reset();
 	EvaHost.Reset();
 	PanelsHost.Reset();
+	Tutorial.Reset();
 	RemoveMap();
 	Map.Reset();
 	RemoveHud();
@@ -474,12 +481,12 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 	// the pointer is over shell UI: core locks the ship controls while it is (the HUD, and the map's maneuver gizmo and menu). A scripted session
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
 	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()) ||
-		(PartWindow && PartWindow->IsPointerOver()) || (EvaHost && EvaHost->IsPointerOver()) || (PanelsHost && PanelsHost->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
+		(PartWindow && PartWindow->IsPointerOver()) || (EvaHost && EvaHost->IsPointerOver()) || (PanelsHost && PanelsHost->IsPointerOver()) || (Tutorial && Tutorial->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
 	if (ScriptedKeys.IsEmpty() && !SceneView)
 	{
 		// a flight has no scene view, but the director's full-screen pause menu and the career shell's science dialog lie over it
 		const UKspSceneDirector* Director = GetWorld()->GetSubsystem<UKspSceneDirector>();
-		bUiHover |= Director && (Director->GetMenu().IsValid() || Director->IsSettingsOpen() ||
+		bUiHover |= Director && (Director->GetMenu().IsValid() || Director->IsSettingsOpen() || Director->GetTraining() ||
 			(Director->GetCareer() && Director->GetCareer()->IsPointerOverUi()));
 	}
 	if (bHadFocus && !bFocus)
@@ -1060,6 +1067,7 @@ void UKspSimSubsystem::UpdateHud()
 		EvaHost->Update(GetWorld(), *Sim, nullptr, {}, FrameDt);
 		PanelsHost->Close();
 		RemoveHud();
+		Tutorial->Update(GetWorld(), *Sim, HudAssets, EnsurePartAssets(), FrameDt);
 		return;
 	}
 	if (!Hud)
@@ -1096,6 +1104,9 @@ void UKspSimSubsystem::UpdateHud()
 	PanelsHost->Update(GetWorld(), *Sim, HudAssets, EvaHost.Get());
 	EvaHost->Update(GetWorld(), *Sim, &Hud->GetAssets(), Data.Messages, FrameDt);
 	Data.Messages.Append(EvaHost->GetMessages());   // the kerbal's key prompts, which core keeps apart
+	// a running lesson: its window, and what its input locks and navball toggle do to the HUD (WP-UE-57)
+	Tutorial->Update(GetWorld(), *Sim, HudAssets, EnsurePartAssets(), FrameDt);
+	Hud->SetLesson(Tutorial->GetLocks(), Tutorial->HasLesson() && Tutorial->GetState().bActive ? TOptional<bool>(Tutorial->GetState().bNavballShown) : TOptional<bool>());
 	Hud->Update(Data);
 	// the flight interface is hidden behind core's action group editor (ActionGroupsFlightController.cs)
 	const bool bEditor = PanelsHost->IsEditorOpen();

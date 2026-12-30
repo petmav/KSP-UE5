@@ -605,6 +605,7 @@ private:
 	friend struct FKspEva;
 	friend struct FKspPanels;
 	friend struct FKspSettings;
+	friend struct FKspTutorial;
 	friend struct FKspSpace;
 	friend struct FKspCommNet;
 	FString CommStations;
