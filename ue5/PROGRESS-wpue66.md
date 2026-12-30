@@ -11,8 +11,11 @@
   so no ship hull intersects it and DepthMask keeps its meaning. Portraits: cameras in the same scene, one capture a frame.
 
 ## Steps
-1. [ ] core: interior ABI additions + tests
-2. [ ] extract_iva_kerbals.py
-3. [ ] shell: interior view, clicks, HUD
+1. [x] core: interior ABI additions + tests
+2. [x] extract_iva_kerbals.py
+3. [x] shell: interior view, clicks, HUD
 4. [ ] portraits
 5. [ ] automation tests and pictures
+
+Pictures (Saved/Interior) good for Mk1 pod and Mk1 cockpit; open: portraits on the panel, Mk1-3 front view, lever test.
+Trap: FPreviewScene::AddComponent ignores the transform of attached components (set the relative one first).

@@ -65,6 +65,9 @@ public:
 	bool IsInside() const { return bInside; }
 	/** The picture to lay over the flight's; null while outside or without M_KspInterior. */
 	const FSlateBrush* Overlay() const;
+	/** For tests: the camera and the space's meshes, in the vessel's frame; and a camera of their own to look at them with. */
+	void Describe(TArray<FString>& Out) const;
+	TOptional<FTransform> LookFrom;
 	/** A kerbal's portrait; null before its first picture. */
 	const FSlateBrush* Portrait(const FString& Kerbal) const;
 	/** The button under the pointer (pixels from the viewport's top left), INDEX_NONE: none. */

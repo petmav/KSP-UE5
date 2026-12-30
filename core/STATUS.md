@@ -13313,3 +13313,12 @@ flight of `capi.jet_flight` (its whole output) are identical with and without th
 
 Other files: of the stock crafts and saves only this training is far off; four crafts (E42, Crater Crawler, FAR Shuttle 'Montauk', Learstar A1) are off by
 1e-5 to 8e-5. A zero quaternion (stored cargo parts) becomes the identity, as in Unity.
+
+## WP-UE-66: what the Unreal cockpit view needed from the interiors (branch `wpue66`)
+
+Additions only; `golden.wp34a_interior` is unchanged (0 fails) and `capi.interior` passes (own run, Windows, 2026-12-31: those two tests).
+`kspcore_interior_seat` gained `female`, `veteran`, `suit` and `portrait_offset` (InternalSeat.cs:120); `kspcore_interior_mesh` gained
+`textures`, the MODEL node's texture swaps (PartLoader.cs:1840); `kspcore_interior_button` gained the box around the target's first
+collider, which a shell casts the mouse's ray against; `KSPCORE_CMD_IVA_CAMERA_LIMITS` (238) passes the InternalCamera prefab's
+serialized values, which differ from the C# initializers and are not in the repo; `KSPCORE_CMD_IVA_EYE` with i0 1 sets the eye of the
+female prefab alone (unset: the shared one); `kspcore_game_model_file` gives the .mu of a mesh url.

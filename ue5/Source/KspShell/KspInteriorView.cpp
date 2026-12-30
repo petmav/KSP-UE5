@@ -77,7 +77,9 @@ USceneComponent* UKspInteriorView::AddComponent(USceneComponent* Component, USce
 	}
 	if (Parent)
 	{
+		// (the preview scene places only what is not attached)
 		Component->SetupAttachment(Parent);
+		Component->SetRelativeTransform(Local);
 	}
 	Scene->AddComponent(Component, Local);
 	return Component;
@@ -662,23 +664,36 @@ void UKspInteriorView::CapturePortraits(double Dt)
 		{
 			continue;
 		}
+		// InternalSeat.cs:98: the camera is looked for by name under the seat's prop; a MODULE seat's prop is the space
 		const FGroup* Group = FindGroup(K.SeatModel, K.SeatProp);
+		if (!Group || !Group->ByName.Contains(K.PortraitCamera))
+		{
+			Group = FindGroup(K.SeatModel, -1);
+		}
 		const int32* Index = Group ? Group->ByName.Find(K.PortraitCamera) : nullptr;
 		if (!Index)
 		{
-			Miss(K.Name + TEXT(": the seat has no portrait camera"));
+			Miss(K.Name + TEXT(": the seat has no portrait camera ") + K.PortraitCamera);
 			continue;
 		}
 		TObjectPtr<UTextureRenderTarget2D>& Out = Portraits.FindOrAdd(K.Name);
 		if (!Out)
 		{
 			Out = NewObject<UTextureRenderTarget2D>(this);
-			Out->RenderTargetFormat = RTF_RGBA8_SRGB;
-			Out->ClearColor = FLinearColor::Black;
+			Out->RenderTargetFormat = RTF_RGBA16f;
+			Out->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 1.0f);
 			Out->InitAutoFormat(PortraitSize, PortraitSize);
 			Out->UpdateResourceImmediate(true);
+			// the capture's alpha is the inverse opacity: the picture goes to the screen through the overlay's material
+			UMaterialInterface* Master = LoadObject<UMaterialInterface>(nullptr, CompositePath);
+			UMaterialInstanceDynamic* Through = Master ? UMaterialInstanceDynamic::Create(Master, this) : nullptr;
+			if (Through)
+			{
+				Through->SetTextureParameterValue(TEXT("Picture"), Out);
+				Kept.AddUnique(Through);
+			}
 			TSharedPtr<FSlateBrush> Brush = MakeShared<FSlateBrush>();
-			Brush->SetResourceObject(Out);
+			Brush->SetResourceObject(Through);
 			Brush->ImageSize = FVector2f(PortraitSize / 2.0f, PortraitSize / 2.0f);
 			Brush->DrawAs = ESlateBrushDrawType::Image;
 			PortraitBrushes.Add(K.Name, Brush);
@@ -686,11 +701,10 @@ void UKspInteriorView::CapturePortraits(double Dt)
 		if (!PortraitCapture)
 		{
 			PortraitCapture = NewObject<USceneCaptureComponent2D>(this);
-			PortraitCapture->CaptureSource = SCS_SceneColorHDRNoAlpha;
+			PortraitCapture->CaptureSource = SCS_SceneColorHDR;
 			PortraitCapture->bCaptureEveryFrame = false;
 			PortraitCapture->bCaptureOnMovement = false;
 			PortraitCapture->bOverride_CustomNearClippingPlane = true;
-			PortraitCapture->CustomNearClippingPlane = 5.0f;
 			Scene->AddComponent(PortraitCapture, FTransform::Identity);
 		}
 		const USceneComponent* Camera = Group->Objects[*Index].Component;
@@ -701,6 +715,8 @@ void UKspInteriorView::CapturePortraits(double Dt)
 			Camera->GetComponentQuat());
 		const float* Fov = Group->Cameras.Find(*Index);
 		PortraitCapture->FOVAngle = Fov ? *Fov : 60.0f;
+		const float* Near = Group->CameraNear.Find(*Index);
+		PortraitCapture->CustomNearClippingPlane = Near && *Near > 0.0f ? *Near : 5.0f;
 		PortraitCapture->TextureTarget = Out;
 		const bool bHead = K.bHead;
 		if (!bHead)
@@ -921,11 +937,39 @@ void UKspInteriorView::Tick(FKspSim& Sim, UKspPartAssets& Assets, UWorld* World,
 		const double Half = FMath::Tan(FMath::DegreesToRadians(State.Fov) * 0.5) * Viewport.X / Viewport.Y;
 		Capture->FOVAngle = float(FMath::RadiansToDegrees(FMath::Atan(Half)) * 2.0);
 		Capture->SetWorldTransform(State.Camera);
+		if (LookFrom)
+		{
+			Capture->SetWorldTransform(*LookFrom);
+		}
 		const double Start = FPlatformTime::Seconds();
 		Capture->CaptureScene();
 		Cost.CaptureMs = 1000.0 * (FPlatformTime::Seconds() - Start);
 	}
 	CapturePortraits(Dt);
+}
+
+void UKspInteriorView::Describe(TArray<FString>& Out) const
+{
+	Out.Add(FString::Printf(TEXT("camera %s forward %s up %s"), *State.Camera.GetLocation().ToCompactString(),
+		*State.Camera.GetRotation().GetForwardVector().ToCompactString(), *State.Camera.GetRotation().GetUpVector().ToCompactString()));
+	for (const FGroup& Group : Groups)
+	{
+		for (const FObject& Object : Group.Objects)
+		{
+			if (Object.Mesh)
+			{
+				FBoxSphereBounds Bounds = Object.Mesh->Bounds;
+				Bounds.Origin = State.Camera.InverseTransformPosition(Bounds.Origin);
+				FString Shaders;
+				for (int32 S = 0; S < Object.Mesh->GetNumMaterials(); ++S)
+				{
+					Shaders += (Object.Mesh->GetMaterial(S) ? Object.Mesh->GetMaterial(S)->GetName() : TEXT("none")) + TEXT(" ");
+				}
+				Out.Add(FString::Printf(TEXT("prop %d %s at %s +- %s %s%s%s"), Group.Prop, *Object.Name, *Bounds.Origin.ToCompactString(), *Bounds.BoxExtent.ToCompactString(),
+					*Shaders, Object.Mesh->IsVisible() ? TEXT("") : TEXT("hidden "), Object.Mesh->bRenderInMainPass ? TEXT("") : TEXT("depth only")));
+			}
+		}
+	}
 }
 
 const FSlateBrush* UKspInteriorView::Overlay() const

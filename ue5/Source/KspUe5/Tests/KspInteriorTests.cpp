@@ -371,6 +371,31 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 	TestEqual(TEXT("inside the Mk1 pod"), F.State().CameraMode, 3);
 	F.Report(TEXT("Mk1 inside"));
 	F.Picture(TEXT("30_iva_mk1_pad"));
+	{
+		TArray<FString> Lines;
+		F.View()->Describe(Lines);
+		for (const FString& Line : Lines)
+		{
+			AddInfo(Line);
+		}
+		const FKspInteriorState Seen = F.State();
+		// the space from 2 m behind the eye, and from its sides
+		const FQuat Look = Seen.Camera.GetRotation();
+		F.View()->LookFrom = FTransform(Look, Seen.Camera.GetLocation() - Look.GetForwardVector() * 200.0);
+		F.Step(3);
+		F.Picture(TEXT("39_dbg_behind"));
+		F.View()->LookFrom = FTransform((-Look.GetRightVector()).Rotation(), Seen.Camera.GetLocation() + Look.GetRightVector() * 250.0);
+		F.Step(3);
+		F.Picture(TEXT("39_dbg_side"));
+		F.View()->LookFrom = FTransform(Look * FRotator(-45.0, 0.0, 0.0).Quaternion(), Seen.Camera.GetLocation());
+		F.Step(3);
+		F.Picture(TEXT("39_dbg_down"));
+		F.View()->LookFrom = FTransform(Look, Seen.Camera.GetLocation() - Look.GetForwardVector() * 25.0);
+		F.Step(3);
+		F.Picture(TEXT("39_dbg_back25"));
+		F.View()->LookFrom.Reset();
+		F.Step(3);
+	}
 	// down at the instruments
 	F.Drag(EKeys::RightMouseButton, FVector2D(0.0, 20.0), 8);
 	F.Picture(TEXT("31_iva_mk1_instruments"));
@@ -385,7 +410,21 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 		}
 	}
 	FVector2D Pixel;
-	if (Lever != INDEX_NONE && F.View()->ButtonPixel(Lever, ViewSize, Pixel) && Pixel.X > 0.0 && Pixel.X < ViewSize.X && Pixel.Y > 0.0 && Pixel.Y < ViewSize.Y)
+	const auto Seen = [&]()
+	{
+		return Lever != INDEX_NONE && F.View()->ButtonPixel(Lever, ViewSize, Pixel) && Pixel.X > 300.0 && Pixel.X < ViewSize.X - 300.0 && Pixel.Y > 150.0
+			&& Pixel.Y < ViewSize.Y - 150.0;
+	};
+	// turn to the throttle, at the pilot's left
+	for (int32 I = 0; I < 20 && !Seen(); ++I)
+	{
+		F.Drag(EKeys::RightMouseButton, FVector2D(-10.0, I < 4 ? 5.0 : 0.0), 2);
+	}
+	if (F.bRealParts)
+	{
+		TestTrue(TEXT("the throttle lever can be looked at"), Seen());
+	}
+	if (Seen())
 	{
 		F.Mouse = Pixel;
 		F.Step(2);
