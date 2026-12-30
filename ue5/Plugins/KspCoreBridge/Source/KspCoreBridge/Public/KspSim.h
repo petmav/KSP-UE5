@@ -579,6 +579,7 @@ private:
 	friend struct FKspEva;
 	friend struct FKspPanels;
 	friend struct FKspSettings;
+	friend struct FKspTutorial;
 
 	void RefreshViews();
 
