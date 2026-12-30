@@ -5,6 +5,7 @@
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
 #include "KspCamera.h"
+#include "KspDebug.h"
 #include "KspFlightPanels.h"
 #include "KspHud.h"
 #include "KspHudAssets.h"
@@ -653,6 +654,17 @@ bool FKspMapMenusTest::RunTest(const FString& Parameters)
 	FKspMapExtras::Overlay(F.Sim(), Overlay);
 	TestFalse(TEXT("a second click takes it off"), Overlay.bActive);
 	TestNull(TEXT("and the sphere is gone"), F.Shell->GetSky()->GetOverlay());
+
+	// WP-FIX-30: the cheat screen's "biomes visible in map": the game's biome map takes the overlay's place
+	TestEqual(TEXT("cheat on"), FKspDebug::Execute(*F.Shell->MutableSim(), TEXT("/cheat biomesvisible on")).Status, int32(KspConsoleStatus::Ok));
+	F.Step(30);
+	FKspMapExtras::Overlay(F.Sim(), Overlay);
+	TestTrue(TEXT("Kerbin's biome map"), Overlay.bActive && Overlay.BodyId == 1 && Overlay.Width == 4096 && Overlay.Height == 2048);
+	F.Picture(TEXT("overlay_biomes"));
+	TestEqual(TEXT("cheat off"), FKspDebug::Execute(*F.Shell->MutableSim(), TEXT("/cheat biomesvisible off")).Status, int32(KspConsoleStatus::Ok));
+	F.Step(10);
+	FKspMapExtras::Overlay(F.Sim(), Overlay);
+	TestFalse(TEXT("and off again"), Overlay.bActive);
 	return true;
 }
 

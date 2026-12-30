@@ -2,7 +2,13 @@
 // order. The last drives the shell on the repository's GameData mirror: a new sandbox game, the space center, the tracking station and
 // back to the main menu; the career sequence itself is proven by core's ctest capi.career_shell.
 
+#include "Engine/TextureRenderTarget2D.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
+#include "ImageUtils.h"
+#include "KspDebug.h"
+#include "KspHudAssets.h"
+#include "KspPanel.h"
 #include "KspCareerPanels.h"
 #include "KspCareerShell.h"
 #include "KspEditorScreen.h"
@@ -13,6 +19,8 @@
 #include "KspTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
+#include "RenderingThread.h"
+#include "Slate/WidgetRenderer.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -217,6 +225,120 @@ bool FKspCareerShellTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("load list"), Director->Press(UKspSceneDirector::LoadGame));
 	TestTrue(TEXT("holds the new save"), Career->GetWindowPanel() && Career->GetWindowPanel()->Find(TEXT("loadsave:shell")));
 	TestTrue(TEXT("back to the menu"), Career->Press(TEXT("back")) && Director->GetMenu().IsValid());
+	Director->Shutdown();
+	return true;
+}
+
+// WP-FIX-30: a crew report on the pad's neighbour ground: the experiment's window names the biome of the game's own map (core reads
+// GameAssets/biomes, or core/testdata/biomes beside the mirror).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspCareerBiomeScienceTest, "KspUe5.Career.BiomeScience",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspCareerBiomeScienceTest::RunTest(const FString& Parameters)
+{
+	FKspGame::Shutdown();
+	FKspShellSession Session;
+	Session.Config = KspTestPaths::MirrorGameConfig(TEXT("biome_science"));
+	Session.Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness/inputs/Ships/VAB/Kerbal 1.craft"));
+	Session.SaveName = TEXT("biome");
+	const FString Assets = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
+	if (FPaths::DirectoryExists(Assets))
+	{
+		Session.Config.ExtractionRoot = Assets;
+	}
+	IFileManager::Get().DeleteDirectory(*Session.Config.SavesDir, false, true);
+
+	FKspTestWorld World;
+	UKspSimSubsystem* Sim = World.World->GetSubsystem<UKspSimSubsystem>();
+	UKspSceneDirector* Director = World.World->GetSubsystem<UKspSceneDirector>();
+	Sim->PresentOverride = true;
+	Sim->FixedFrameDt = 0.02;
+	FString Error;
+	if (!TestTrue(TEXT("shell starts"), Director->Start(Session, Error)))
+	{
+		AddError(Error);
+		return false;
+	}
+	const auto Tick = [&World](int32 Frames)
+	{
+		for (int32 I = 0; I < Frames; ++I)
+		{
+			World.Tick(0.02f);
+		}
+	};
+	Tick(3);
+	TestTrue(TEXT("sandbox flight"), Director->Press(UKspSceneDirector::StartSandbox));
+	for (int32 I = 0; I < 900 && Director->GetState() != EKspShellState::Flight; ++I)
+	{
+		Tick(1);
+	}
+	if (!TestTrue(TEXT("in flight"), Director->GetState() == EKspShellState::Flight))
+	{
+		return false;
+	}
+	Tick(150);
+	// down the road from the pad: the grass west of the space center
+	for (const TCHAR* Line : { TEXT("/cheat nocrashdamage on"), TEXT("/cheat unbreakablejoints on"), TEXT("/setposition Kerbin 0.0 -77.5 4") })
+	{
+		const FKspConsoleReply Reply = FKspDebug::Execute(*Sim->MutableSim(), Line);
+		TestEqual(FString(Line) + TEXT(": ") + Reply.Text, Reply.Status, int32(KspConsoleStatus::Ok));
+	}
+	Tick(900);
+	uint32 Pod = 0;
+	int32 Module = -1;
+	for (const FKspPartState& Part : Sim->GetSim()->Parts())
+	{
+		TArray<FKspPartWindowItem> Items;
+		Sim->GetSim()->ReadPartWindow(Part.Id, Items);
+		for (const FKspPartWindowItem& Item : Items)
+		{
+			if (Item.Name == TEXT("DeployExperiment") && Item.GuiName.Contains(TEXT("Crew Report")))
+			{
+				Pod = Part.Id;
+				Module = Item.ModuleIndex;
+			}
+		}
+	}
+	if (!TestTrue(TEXT("the pod offers a crew report"), Module >= 0))
+	{
+		return false;
+	}
+	Sim->MutableSim()->PressPartEvent(Pod, Module, TEXT("DeployExperiment"));
+	const FKspCareerShell* Career = Director->GetCareer();
+	for (int32 I = 0; I < 200 && !Career->GetWindowPanel(); ++I)
+	{
+		Tick(1);
+	}
+	const FKspPanel* Panel = Career->GetWindowPanel();
+	if (!TestNotNull(TEXT("the result window"), Panel))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the window: %s | %s"), *Panel->Title, *Panel->Text));
+	TestTrue(TEXT("its title names the biome"), Panel->Title.Contains(TEXT("Grasslands")) || Panel->Text.Contains(TEXT("Grasslands")));
+	if (FApp::CanEverRender() && FSlateApplication::IsInitialized())
+	{
+		const TSharedRef<FKspHudAssets> Art = MakeShared<FKspHudAssets>(Assets);
+		const TSharedRef<SKspPanel> Widget = SNew(SKspPanel, *Panel, *Art).Place(EKspPanelPlace::Window);
+		const FVector2D Size(1280.0, 720.0);
+		FWidgetRenderer Renderer(true);
+		TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
+		Target->ClearColor = FLinearColor(0.05f, 0.08f, 0.1f);
+		Target->InitCustomFormat(1280, 720, PF_B8G8R8A8, true);
+		Target->UpdateResourceImmediate(true);
+		for (int32 I = 0; I < 3; ++I)
+		{
+			Renderer.DrawWidget(Target.Get(), Widget, Size, 0.02f);
+			FlushRenderingCommands();
+		}
+		TArray<FColor> Pixels;
+		Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
+		for (FColor& Pixel : Pixels)
+		{
+			Pixel.A = 255;
+		}
+		const FString File = FPaths::ProjectSavedDir() / TEXT("Career") / TEXT("biome_science.png");
+		TestTrue(TEXT("picture"), FImageUtils::SaveImageByExtension(*File, FImageView(Pixels.GetData(), 1280, 720)));
+	}
 	Director->Shutdown();
 	return true;
 }
