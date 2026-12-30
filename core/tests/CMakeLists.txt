@@ -560,6 +560,16 @@ set(_switched_work ${CMAKE_CURRENT_BINARY_DIR}/capi_switched_colliders_work)
 add_test(NAME capi.switched_colliders
          COMMAND capi_switched_colliders ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_switched_work} ${_switched_work}/ksp/saves -)
 set_tests_properties(capi.switched_colliders PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-62: the variants of every part type through kspcore_variants.h, against tools/wpue62/variants_reference.py's own reading of the cfgs
+add_executable(capi_variants capi/capi_variants.c)
+target_include_directories(capi_variants PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_variants PRIVATE kspcore)
+set(_variants_dump ${CMAKE_CURRENT_BINARY_DIR}/capi_variants_dump.tsv)
+add_test(NAME capi.variants COMMAND capi_variants ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_variants_dump} ${CMAKE_CURRENT_BINARY_DIR}/capi_variants_work/saves)
+set_tests_properties(capi.variants PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_SETUP variants_dump ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+add_test(NAME capi.variants_reference COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpue62/variants_reference.py
+         --mirror ${KSP_GAMEDATA_ROOT} --dump ${_variants_dump})
+set_tests_properties(capi.variants_reference PROPERTIES LABELS capi TIMEOUT 600 FIXTURES_REQUIRED variants_dump)
 foreach(_case contact_cases fairing)
     add_executable(capi_${_case} capi/capi_${_case}.c)
     target_include_directories(capi_${_case} PRIVATE ${PROJECT_SOURCE_DIR}/include)

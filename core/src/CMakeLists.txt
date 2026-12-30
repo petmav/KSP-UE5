@@ -473,6 +473,8 @@ add_library(kspcore STATIC
     capi/kspcore_inventory.cpp
     capi/kspcore_camera.cpp
     capi/kspcore_light.cpp
+    capi/kspcore_variants.cpp  # WP-UE-62
+    capi/kspcore_debris.cpp    # WP-UE-62
     capi/kspcore_view.cpp
     capi/kspcore_tracking.cpp
     capi/kspcore_transfer.cpp
@@ -521,6 +523,7 @@ add_library(kspcore STATIC
     host/moving_colliders.cpp
     host/model_rules.cpp
     host/fairing_colliders.cpp
+    host/debris_pieces.cpp  # WP-UE-62
     host/fairing_panels.cpp
     host/fireworks.cpp  # WP-FIX-27
     host/claw_ray.cpp

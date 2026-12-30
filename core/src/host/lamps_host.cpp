@@ -62,6 +62,23 @@ void ListLamps(const std::vector<LampPart>& parts, PartModelHost& models, LampLi
             out.colors.push_back(e);
         }
     }
+    // WP-UE-62: the glows of the parts' animations (their material curves), for every part that has a model
+    std::vector<MaterialColor> glow;
+    for (const LampPart& entry : parts) {
+        if (entry.part == nullptr || !entry.part->model || !entry.part->model->Valid()) continue;
+        glow.clear();
+        entry.part->model->AnimatedColors(glow);
+        for (const MaterialColor& c : glow) {
+            kspcore_material_color e{};
+            e.struct_size = sizeof(kspcore_material_color);
+            e.part_id = entry.id;
+            e.node = c.node;
+            Put(e.color, c.color);
+            e.transform_name = keep(entry.part->model->Rig().At(c.node).name);
+            e.property = keep(c.property);
+            out.colors.push_back(e);
+        }
+    }
 }
 
 bool SetPartColor(Part& p, int moduleIndex, const char* rgb) {

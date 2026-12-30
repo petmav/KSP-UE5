@@ -40,6 +40,8 @@ class PhysicsBubble;
 
 namespace ksp::host {
 
+class DebrisPieces;
+
 class PartModelHost {
 public:
     using PrototypeSource = std::function<std::shared_ptr<const PartModelPrototype>(const Part&)>;
@@ -62,6 +64,9 @@ public:
     std::shared_ptr<mu::PartModelRig> LiveRig(Part& part);
     std::shared_ptr<Animation> LiveAnimation(Part& part, int rigAnimation);
     std::shared_ptr<mu::PartModelRig> FreshRig(const Part& part) const;
+
+    // WP-UE-62: what left the parts and falls (null without a physics bubble, i.e. in the editor)
+    class DebrisPieces* Debris() { return debris_.get(); }
 
     // ---- the messages, for every part of the loaded vessels (Install wires the first two)
     void BeforePartsStart(Vessel& v);
@@ -90,6 +95,7 @@ private:
     PrototypeSource source_;
     physics::PhysicsBubble* bubble_;
     std::unique_ptr<Saved> saved_;
+    std::shared_ptr<class DebrisPieces> debris_;
 };
 
 }  // namespace ksp::host

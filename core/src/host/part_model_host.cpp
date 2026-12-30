@@ -30,6 +30,8 @@
 #include "ksp/modules/deployables.hpp"
 #include "ksp/modules/module_gimbal.hpp"
 #include "ksp/modules/module_part_variants.hpp"
+#include "ksp/host/debris_pieces.hpp"
+#include "ksp/host/game_host.hpp"
 #include "ksp/modules/module_structural.hpp"
 #include "ksp/modules/parachutes.hpp"
 #include "ksp/modules/resource_processing.hpp"
@@ -362,7 +364,9 @@ struct PartModelHost::Saved {
     std::map<const Vessel*, VesselRecord> records;
 };
 
-PartModelHost::PartModelHost(PrototypeSource source, physics::PhysicsBubble* bubble) : source_(std::move(source)), bubble_(bubble) {}
+PartModelHost::PartModelHost(PrototypeSource source, physics::PhysicsBubble* bubble) : source_(std::move(source)), bubble_(bubble) {
+    if (bubble_ != nullptr) debris_ = std::make_shared<DebrisPieces>(*bubble_);
+}
 PartModelHost::~PartModelHost() { Uninstall(); }
 
 PartModelHost::Hosted& PartModelHost::HostedOf(Part& part) {
@@ -446,13 +450,15 @@ void PartModelHost::Install() {
         if (prev) prev(p, variant);
     };
 
-    // ---- ModuleJettison.cs:202: the shroud becomes a physical object of its own (its debris is not simulated: it leaves the snapshot)
+    // ---- ModuleJettison.cs:202: the shroud becomes a physical object of its own (it leaves the part; DebrisPieces flies it)
     s.jettison = ModuleJettison::hooks;
     ModuleJettison::hooks.jettisonTransformToPhysical = [this, prev = s.jettison.jettisonTransformToPhysical](Part& p, ModuleJettison& m) {
         if (prev) prev(p, m);
         Hosted& h = HostedOf(p);
         const int n = h.FindHeld(m.JettisonTransformName());
-        if (n >= 0) h.Detach(n);
+        if (n < 0 || h.Detached(n)) return;
+        if (debris_ && p.partInfo != nullptr) debris_->Jettison(p, h, m, n, GameProcess::ModelId(p.partInfo->name));  // WP-UE-62: the body that flies
+        h.Detach(n);
     };
 
     // ---- LaunchClamp.cs:157-256, :347
@@ -632,13 +638,14 @@ void PartModelHost::Install() {
         return n < 0 ? 0.0 : FlightGlobals::getAltitudeAtPos(Vector3d(h.WorldPosition(n)), p->vessel->mainBody());
     };
     s.convertBreakObjects = DE::convertBreakObjects;
-    // ModuleDeployablePart.cs:943-989 recurse + ConvertToPhysicalObject: every renderer below the root goes (the debris is not simulated)
+    // ModuleDeployablePart.cs:943-989 recurse + ConvertToPhysicalObject: every renderer below the root goes
     DE::convertBreakObjects = [this](ModuleDeployablePart& m) {
         Part* p = PartOf(m);
         if (p == nullptr) return;
         Hosted& h = HostedOf(*p);
         const int root = h.BreakRoot(m);
         if (root < 0) return;
+        if (debris_ && p->partInfo != nullptr) debris_->Break(*p, h, m, root, GameProcess::ModelId(p->partInfo->name));  // WP-UE-62
         for (int c : h.Rig().At(root).children) h.Detach(c);
     };
 

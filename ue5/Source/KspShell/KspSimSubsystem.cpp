@@ -1198,6 +1198,15 @@ void UKspSimSubsystem::UpdatePartActors()
 	const double T0 = FPlatformTime::Seconds();
 	KspPartModel::Apply(PartInstances, Sim->Nodes());
 	NodeSeconds += FPlatformTime::Seconds() - T0;
+	// the chosen variants' textures and colours (WP-UE-62); their shown objects are in the node list
+	for (const FKspPartVariant& Shown : Sim->PartVariants())
+	{
+		FKspPartInstance* Instance = PartInstances.Find(Shown.PartId);
+		if (Instance && Instance->Template && Instance->Variant != Shown.Variant)
+		{
+			KspPartModel::SetVariant(*Instance, PartAssets->GetLook(Shown.ModelId, Shown.Variant), Shown.Variant);
+		}
+	}
 	// asteroids and comets: the body core builds stands in place of the part model's mesh
 	if (!SpaceObjects)
 	{
@@ -1231,6 +1240,66 @@ void UKspSimSubsystem::UpdatePartActors()
 		}
 	}
 	UpdatePartExtras();
+	UpdateDebris();
+}
+
+// the shrouds and broken panels that fall (WP-UE-62): the template's meshes, where core says they are
+void UKspSimSubsystem::UpdateDebris()
+{
+	const bool bMapView = Sim->Camera().bValid && Sim->Camera().bMapValid;
+	TSet<uint32> Seen;
+	for (const FKspDebris& Piece : Sim->Debris())
+	{
+		Seen.Add(Piece.Serial);
+		TObjectPtr<AActor>& Actor = DebrisActors.FindOrAdd(Piece.Serial);
+		if (!Actor)
+		{
+			const FKspPartTemplate& Template = PartAssets->GetTemplate(Piece.ModelId);
+			const FKspPartLook* Look = Piece.Variant >= 0 ? &PartAssets->GetLook(Piece.ModelId, Piece.Variant) : nullptr;
+			FActorSpawnParameters Params;
+			Params.ObjectFlags = RF_Transient;
+			Actor = GetWorld()->SpawnActor<AActor>(Params);
+			USceneComponent* Root = NewObject<USceneComponent>(Actor, TEXT("Piece"));
+			Root->SetMobility(EComponentMobility::Movable);
+			Actor->SetRootComponent(Root);
+			Root->RegisterComponent();
+			Actor->SetActorEnableCollision(false);
+			for (const FKspDebrisNode& Node : Piece.Nodes)
+			{
+				if (!Template.Nodes.IsValidIndex(Node.Node) || !Template.Nodes[Node.Node].Mesh || Template.Nodes[Node.Node].bIconOnly)
+				{
+					continue;
+				}
+				const FKspPartNodeTemplate& Source = Template.Nodes[Node.Node];
+				UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Actor);
+				Mesh->SetStaticMesh(Source.Mesh);
+				for (int32 M = 0; M < Source.Materials.Num(); ++M)
+				{
+					Mesh->SetMaterial(M, Look ? Look->Material(Node.Node, M) : Source.Materials[M]);
+				}
+				Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Mesh->SetGenerateOverlapEvents(false);
+				Mesh->SetCastShadow(Source.bCastShadows);
+				Mesh->SetMobility(EComponentMobility::Movable);
+				Mesh->SetupAttachment(Root);
+				KspPartModel::SetLocal(*Mesh, Node.Local);
+				Mesh->RegisterComponent();
+			}
+		}
+		Actor->SetActorLocationAndRotation(Anchor.ToWorld(Piece.Position), Piece.Rotation, false, nullptr, ETeleportType::TeleportPhysics);
+		Actor->SetActorHiddenInGame(bMapView);
+	}
+	for (auto It = DebrisActors.CreateIterator(); It; ++It)
+	{
+		if (!Seen.Contains(It.Key()))
+		{
+			if (It.Value())
+			{
+				It.Value()->Destroy();
+			}
+			It.RemoveCurrent();
+		}
+	}
 }
 
 void UKspSimSubsystem::UpdatePartExtras()
@@ -1279,7 +1348,7 @@ AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 			continue;
 		}
 		USceneComponent* Component = nullptr;
-		if (Node.Mesh)
+		if (Node.Mesh && !Node.bIconOnly)   // PartLoader.cs:935: the part has no such object
 		{
 			UStaticMeshComponent* MeshComponent = NewObject<UStaticMeshComponent>(Actor);
 			MeshComponent->SetStaticMesh(Node.Mesh);
@@ -1328,6 +1397,14 @@ void UKspSimSubsystem::DestroyPartActors()
 		}
 	}
 	PartActors.Reset();
+	for (const TPair<uint32, TObjectPtr<AActor>>& Pair : DebrisActors)
+	{
+		if (Pair.Value)
+		{
+			Pair.Value->Destroy();
+		}
+	}
+	DebrisActors.Reset();
 	PartInstances.Reset();
 	PartsWithoutModel.Reset();
 	if (SpaceObjects)

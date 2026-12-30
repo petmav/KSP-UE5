@@ -1705,6 +1705,26 @@ picture with lamps is brighter), `Picker` (Crater Crawler with its `spotLight1` 
 core's colour), `Char` (a heat shield alone, full and nearly used up: `_BurnColor` 0.85 and 0.1075), `Fairing` (closed, Deploy from the
 part window, panels fly).
 
+## Part variants, thrown-off pieces, editor extras and engine glow (WP-UE-62, branch `wpue62`)
+
+- **Variants**: the part's selected variant changes textures, colours and shown objects, in the editor when a `variant_<i>` button is pressed and in flight, and in the
+  part icons (`KspPartModel`, `KspPartAssets`, `KspModel`). `KspUe5.Variants.Sweep`: 78 part types, 228 variants, 300 material commands, 233 object switches, none unresolved.
+- **Thrown-off pieces**: the shell draws one actor per `kspcore_debris_pieces` entry (`UKspSimSubsystem::UpdateDebris`) with the looks of the part it came from.
+- **Editor**: lamps light, the colour picker's sliders colour them and closed fairings are visible while building (`UKspPartExtras` already served the editor; only tested now).
+- **Glow**: core's clip colours (`PartModel::AnimatedColors`) reach the materials through the same path as lamp colours; the Spark reads 0 cold and 0.62 at full throttle.
+
+Deviations: a `VariantMaterial` shader name that the game does not ship (`KSP/Emissive Specular` of the cone variants) keeps the part's own shader, as `Shader.Find`
+returning null does in KSP; the pieces touch only the static world (see `core/STATUS.md`).
+
+Tests with real clicks and keys: `KspUe5.Editor.Variants`, `.Debris`, `.Extras` (`Tests/KspEditorTests.cpp`); pictures in `Saved/Editor/`.
+
+Left: variant textures on procedural fairing panels.
+
+The .mu tags: `Icon_Only` objects (the fairings' sample shells) are no longer drawn on parts, `Icon_Hidden` renderers no longer in icons (`mu::PartModelRig::Build`, `PartLoader.cs:934-935`, `:1426-1428`, `:1846`).
+
+Fairing panels are drawn with the opaque master: the `(Cutoff)` shaders discard on `_Opacity`, not on the texture's alpha (the gloss, 0.3 on the outer wall), so with
+the alpha test the outer wall was cut away, which the sample shell had hidden.
+
 ## WP-UE-61: cameras, asteroids, the communication network, the flight panels over the 3D view, anti-aliasing (branch `wpue61`)
 
 **What the shell uses now**
