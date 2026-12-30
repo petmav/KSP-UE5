@@ -1864,8 +1864,12 @@ through has no head, the navball cluster, the gauges and the portraits fold away
 | light inside | the flight's ambient and sun, the sun at 0.9 (`IVASun.cs`), no shadows | approximation |
 | portraits | 256 x 256, one kerbal every 0.12 s from the seat's camera at `portraitOffset` | the game's rates; no camera bob |
 
-Not done: the lightmap of `KSP/InternalSpace`, sun shadows inside, face expressions, instruments played by legacy animations, the camera
-switch by double click was not tried, comparison with a running KSP.
+Not done: the lightmap of `KSP/InternalSpace`, sun shadows inside, face expressions, instruments played by legacy animations, comparison
+with a running KSP. Texts use the engine's font at 0.9 of the TextMeshPro size.
+
+Cost on the game thread (laptop, rendered tests, 2026-12-31): reading core under 0.02 ms, applying the instruments under 0.1 ms, kerbals
+0.2 ms (one) to 0.5 ms (three), submitting the inside's capture 0.1 ms, one portrait capture 0.15 ms every 0.12 s. The GPU time of the two
+captures was not measured; the inside is a second full-screen scene and is the part to watch.
 
 Tools: `Tools/extract_iva_kerbals.py`; material `M_KspInterior` (`Scripts/create_materials.ps1 -Only KspCreateInteriorMaterials`). Tests
 (`KspUe5.Interior`, `-Render`, pictures in `Saved/Interior`): `Crew` (Kerbal X: keys, look, zoom, seats, portraits), `Pod` (Mk1, lever,

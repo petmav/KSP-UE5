@@ -14,8 +14,8 @@
 1. [x] core: interior ABI additions + tests
 2. [x] extract_iva_kerbals.py
 3. [x] shell: interior view, clicks, HUD
-4. [ ] portraits
-5. [ ] automation tests and pictures
+4. [x] portraits
+5. [x] automation tests and pictures
 
-Pictures (Saved/Interior) good for Mk1 pod and Mk1 cockpit; open: portraits on the panel, Mk1-3 front view, lever test.
+Pictures (Saved/Interior) checked by eye: Mk1 pod, Mk1-3, Mk1 cockpit, portraits. Left: last runs, PR.
 Trap: FPreviewScene::AddComponent ignores the transform of attached components (set the relative one first).
