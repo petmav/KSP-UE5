@@ -1,4 +1,5 @@
 #include "KspEditorUi.h"
+#include "KspStyle.h"
 
 #include "Framework/Application/SlateApplication.h"
 #include "KspHudAssets.h"
@@ -20,7 +21,6 @@
 
 namespace
 {
-	const FLinearColor PanelColour(0.016f, 0.020f, 0.026f, 0.93f);
 	const FLinearColor Grey(0.62f, 0.66f, 0.70f);
 	const FLinearColor Green(0.55f, 1.0f, 0.45f);
 	const FLinearColor Red(1.0f, 0.42f, 0.32f);
@@ -154,7 +154,7 @@ namespace
 TSharedRef<SWidget> SKspEditorUi::Button(FName Name, const FString& Label, TFunction<void()> Click, float Size, bool bSelected, bool bEnabled)
 {
 	// not focusable: a focused button would take Space and Enter, which are the game's keys
-	const TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(Size <= 10.0f ? 2.0f : 7.0f, 2.0f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
+	const TSharedRef<SButton> Widget = SNew(SButton).ButtonStyle(&KspStyle::Button()).ForegroundColor(FSlateColor::UseForeground()).IsFocusable(false).ContentPadding(FMargin(Size <= 10.0f ? 2.0f : 7.0f, 2.0f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
 		// the button style's own wide padding cuts the labels of the narrow tabs ("Function", "Resource")
 		.NormalPaddingOverride(FMargin(2.0f, 1.0f)).PressedPaddingOverride(FMargin(2.0f, 2.0f, 2.0f, 0.0f))
 		.IsEnabled(bEnabled).ButtonColorAndOpacity(bSelected ? FSlateColor(FLinearColor(0.35f, 0.75f, 0.3f)) : FSlateColor(FLinearColor::White))
@@ -164,7 +164,7 @@ TSharedRef<SWidget> SKspEditorUi::Button(FName Name, const FString& Label, TFunc
 			return FReply::Handled();
 		})
 		[
-			SNew(STextBlock).Text(FText::FromString(Label)).Font(Assets->Font(Size))
+			SNew(STextBlock).Text(FText::FromString(Label)).Font(Assets->Font(Size)).ColorAndOpacity(FSlateColor::UseForeground())
 		];
 	Controls.Add(Name, Widget);
 	if (!Section.IsEmpty())
@@ -182,7 +182,7 @@ TSharedRef<SWidget> SKspEditorUi::ArtButton(FName Name, const FString& Sprite, c
 		: StaticCastSharedRef<SWidget>(SNew(SBox).MinDesiredWidth(Size.X).MinDesiredHeight(Size.Y).HAlign(HAlign_Center).VAlign(VAlign_Center)
 			[SNew(STextBlock).Text(FText::FromString(Fallback)).Font(Assets->Font(10))]);
 	const TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).IsEnabled(bEnabled).ContentPadding(FMargin(0.0f))
-		.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(Art ? "NoBorder" : "Button"))
+		.ButtonStyle(Art ? &FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder") : &KspStyle::Button())
 		.ToolTipText(FText::FromString(ToolTip))
 		.OnClicked_Lambda([Click = MoveTemp(Click)]()
 		{
@@ -217,7 +217,7 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 	};
 	const auto Panel = [](TSharedPtr<SBorder>& Out, const TSharedRef<SWidget>& Content, float Pad = 6.0f)
 	{
-		return SAssignNew(Out, SBorder).BorderImage(White()).BorderBackgroundColor(FSlateColor(PanelColour)).Padding(Pad)[Content];
+		return SAssignNew(Out, SBorder).BorderImage(KspStyle::Window()).Padding(Pad)[Content];
 	};
 
 	// ---- the top bar ----
@@ -227,7 +227,7 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 		[
 			SNew(SBox).WidthOverride(200.0f)
 			[
-				SAssignNew(NameBox, SEditableTextBox).Font(Assets->Font(11)).SelectAllTextWhenFocused(true).ClearKeyboardFocusOnCommit(true)
+				SAssignNew(NameBox, SEditableTextBox).Style(&KspStyle::TextField()).Font(Assets->Font(11)).SelectAllTextWhenFocused(true).ClearKeyboardFocusOnCommit(true)
 				.OnTextCommitted_Lambda([this](const FText& Value, ETextCommit::Type) { Send("ShipName", 0, 0, Value.ToString()); })
 			]
 		]
@@ -254,7 +254,7 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 		+ SVerticalBox::Slot().AutoHeight()[SAssignNew(Categories, SVerticalBox)]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
 		[
-			SAssignNew(SearchBox, SEditableTextBox).HintText(FText::FromString(TEXT("search"))).Font(Assets->Font(11))
+			SAssignNew(SearchBox, SEditableTextBox).Style(&KspStyle::TextField()).HintText(FText::FromString(TEXT("search"))).Font(Assets->Font(11))
 			.OnTextChanged_Lambda([this](const FText& Value)
 			{
 				if (Value.ToString() != ShownSearch)
@@ -274,7 +274,7 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 		]
 		+ SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 4.0f, 0.0f, 0.0f)
 		[
-			SNew(SScrollBox)
+			SNew(SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar())
 			+ SScrollBox::Slot()[SAssignNew(PartGrid, SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(3.0, 3.0))]
 		]
 		+ SVerticalBox::Slot().AutoHeight()[Button("list_drop", TEXT("drop the held part here (delete)"), [this]() { Send("ListClick"); })];
@@ -284,8 +284,8 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 		[
 			SNew(SOverlay)
 			+ SOverlay::Slot()[SAssignNew(PartTab, SBox)[PartsPanel]]
-			+ SOverlay::Slot()[SAssignNew(CrewTab, SScrollBox) + SScrollBox::Slot()[SAssignNew(CrewBody, SVerticalBox)]]
-			+ SOverlay::Slot()[SAssignNew(ReportTab, SScrollBox) + SScrollBox::Slot()[SAssignNew(ReportBody, SVerticalBox)]]
+			+ SOverlay::Slot()[SAssignNew(CrewTab, SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar()) + SScrollBox::Slot()[SAssignNew(CrewBody, SVerticalBox)]]
+			+ SOverlay::Slot()[SAssignNew(ReportTab, SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar()) + SScrollBox::Slot()[SAssignNew(ReportBody, SVerticalBox)]]
 			+ SOverlay::Slot()
 			[
 				SAssignNew(SubTab, SBox)
@@ -293,11 +293,11 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SAssignNew(SubName, SEditableTextBox).HintText(FText::FromString(TEXT("name for the held branch"))).Font(Assets->Font(11))
+						SAssignNew(SubName, SEditableTextBox).Style(&KspStyle::TextField()).HintText(FText::FromString(TEXT("name for the held branch"))).Font(Assets->Font(11))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
 						[Button("sub_save", TEXT("Save the held branch"), [this]() { Send("SubSave", 0, 0, SubName->GetText().ToString()); })]
-					+ SVerticalBox::Slot().FillHeight(1.0f)[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(SubBody, SVerticalBox)]]
+					+ SVerticalBox::Slot().FillHeight(1.0f)[SNew(SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar()) + SScrollBox::Slot()[SAssignNew(SubBody, SVerticalBox)]]
 				]
 			]
 		];
@@ -312,7 +312,7 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 		+ SVerticalBox::Slot().AutoHeight()[Text(DeltaVText, "ed_dv", 12, Green, true)]
 		+ SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 4.0f, 0.0f, 0.0f)
 		[
-			SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(Stages, SVerticalBox)]
+			SNew(SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar()) + SScrollBox::Slot()[SAssignNew(Stages, SVerticalBox)]
 		];
 
 	SAssignNew(Tools, SHorizontalBox);
@@ -335,30 +335,30 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 				.Visibility(EVisibility::HitTestInvisible)]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.0f, TopHeight + 4.0f, 0.0f, 0.0f)
 		[
-			SAssignNew(DescriptionBox, SBorder).BorderImage(White()).BorderBackgroundColor(FSlateColor(PanelColour)).Padding(6.0f)
+			SAssignNew(DescriptionBox, SBorder).BorderImage(KspStyle::Window()).Padding(6.0f)
 			.Visibility(EVisibility::Collapsed)
 			[
 				SNew(SBox).WidthOverride(380.0f)
 				[
-					SAssignNew(DescriptionText, SEditableTextBox).HintText(FText::FromString(TEXT("description"))).Font(Assets->Font(11))
+					SAssignNew(DescriptionText, SEditableTextBox).Style(&KspStyle::TextField()).HintText(FText::FromString(TEXT("description"))).Font(Assets->Font(11))
 					.OnTextCommitted_Lambda([this](const FText& Value, ETextCommit::Type) { Send("Description", 0, 0, Value.ToString()); })
 				]
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(LeftWidth + 6.0f, TopHeight + 4.0f, 0.0f, 0.0f)
 		[
-			SAssignNew(ActionPanel, SBorder).BorderImage(White()).BorderBackgroundColor(FSlateColor(PanelColour)).Padding(6.0f)
+			SAssignNew(ActionPanel, SBorder).BorderImage(KspStyle::Window()).Padding(6.0f)
 			.Visibility(EVisibility::Collapsed)
 			[
 				SNew(SBox).WidthOverride(600.0f).HeightOverride(520.0f)
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, 4.0f, 0.0f)
-					[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(ActionGroups, SVerticalBox)]]
+					[SNew(SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar()) + SScrollBox::Slot()[SAssignNew(ActionGroups, SVerticalBox)]]
 					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(4.0f, 0.0f)
-					[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(ActionsIn, SVerticalBox)]]
+					[SNew(SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar()) + SScrollBox::Slot()[SAssignNew(ActionsIn, SVerticalBox)]]
 					+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(4.0f, 0.0f, 0.0f, 0.0f)
-					[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(ActionsOf, SVerticalBox)]]
+					[SNew(SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar()) + SScrollBox::Slot()[SAssignNew(ActionsOf, SVerticalBox)]]
 				]
 			]
 		]
@@ -368,7 +368,7 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 			SAssignNew(DialogLayer, SBorder).BorderImage(White()).BorderBackgroundColor(FSlateColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.55f)))
 			.HAlign(HAlign_Center).VAlign(VAlign_Center).Visibility(EVisibility::Collapsed)
 			[
-				SNew(SBorder).BorderImage(White()).BorderBackgroundColor(FSlateColor(FLinearColor(0.02f, 0.025f, 0.032f, 0.99f))).Padding(14.0f)
+				SNew(SBorder).BorderImage(KspStyle::MenuWindow()).Padding(14.0f)
 				[
 					SNew(SBox).WidthOverride(520.0f).MaxDesiredHeight(560.0f)[SAssignNew(DialogBody, SVerticalBox)]
 				]
@@ -709,7 +709,7 @@ void SKspEditorUi::RebuildParts(const FKspEditorUiData& Data)
 			]
 		];
 		const FName Name(*(TEXT("icon_") + P.Name));
-		const TSharedRef<SButton> Tile = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(1.0f)).IsEnabled(!P.bGreyed)
+		const TSharedRef<SButton> Tile = SNew(SButton).ButtonStyle(&KspStyle::Button()).IsFocusable(false).ContentPadding(FMargin(1.0f)).IsEnabled(!P.bGreyed)
 			.ToolTip(SNew(SToolTip)[SNew(SBox).MaxDesiredWidth(340.0f)[SNew(STextBlock).Font(Assets->Font(10)).AutoWrapText(true).Text(FText::FromString(Tip))]])
 			.OnClicked_Lambda([this, Part = P.Name]()
 			{
@@ -762,7 +762,7 @@ void SKspEditorUi::RebuildStages(const FKspEditorUiData& Data)
 				: StaticCastSharedRef<SWidget>(SNew(STextBlock).Font(Assets->Font(8)).Text(FText::FromString(Icon.Icon.Left(6))));
 			const TSharedRef<SKspStageIcon> Widget = SNew(SKspStageIcon)
 			[
-				SNew(SBorder).BorderImage(White()).BorderBackgroundColor(FSlateColor(FLinearColor(0.08f, 0.10f, 0.12f))).Padding(2.0f)
+				SNew(SBorder).BorderImage(KspStyle::Box()).Padding(2.0f)
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth()[Face]
@@ -776,7 +776,7 @@ void SKspEditorUi::RebuildStages(const FKspEditorUiData& Data)
 		Box->AddSlot().AutoHeight()[Icons];
 		const TSharedRef<SKspStageBox> Drop = SNew(SKspStageBox)
 		[
-			SNew(SBorder).BorderImage(White()).BorderBackgroundColor(FSlateColor(FLinearColor(0.035f, 0.045f, 0.055f))).Padding(3.0f)[Box]
+			SNew(SBorder).BorderImage(KspStyle::Box()).Padding(3.0f)[Box]
 		];
 		Drop->OnDropped = [this, N = S.InverseStage](int32 PartId) { Send("StageMove", PartId, N); };
 		Stages->AddSlot().AutoHeight().Padding(0.0f, 2.0f)[Drop];
@@ -839,7 +839,7 @@ void SKspEditorUi::RebuildReport(const FKspEditorUiData& Data)
 		const FLinearColor Colour = C.Severity == 2 ? Red : C.Severity == 1 ? Yellow : Grey;
 		ReportBody->AddSlot().AutoHeight().Padding(0.0f, 2.0f)
 		[
-			SNew(SBorder).BorderImage(White()).BorderBackgroundColor(FSlateColor(FLinearColor(0.04f, 0.05f, 0.06f))).Padding(4.0f)
+			SNew(SBorder).BorderImage(KspStyle::Box()).Padding(4.0f)
 			.OnMouseButtonDown_Lambda([this, I](const FGeometry&, const FPointerEvent&)
 			{
 				Send("Highlight", I);
@@ -1002,7 +1002,7 @@ void SKspEditorUi::RebuildDialog(const FKspEditorDialog& Dialog)
 	}
 	if (Dialog.bBrowser)
 	{
-		const TSharedRef<SScrollBox> List = SNew(SScrollBox);
+		const TSharedRef<SScrollBox> List = SNew(SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar());
 		for (int32 I = 0; I < Dialog.Crafts.Num(); ++I)
 		{
 			const FKspEditorCraft& C = Dialog.Crafts[I];

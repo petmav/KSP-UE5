@@ -6,6 +6,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <set>
 
 #include "ksp/interior/internal_model.hpp"
@@ -54,6 +55,7 @@ public:
     InternalCamera camera;
     // the Kerbal IVA prefab's eye transform relative to the kerbal (Kerbal.cs:196 eyeInitialPos): a shell seam, the prefab is not in the repo
     Vector3f eyeInitialPos;
+    std::optional<Vector3f> eyeInitialPosFemale;  // of kerbalFemale's prefab (WP-UE-66); unset: eyeInitialPos
 
     bool requested() const { return requested_; }
     void Request();                       // Vessel.SpawnCrew for the active vessel, and from now on for the vessel that is active

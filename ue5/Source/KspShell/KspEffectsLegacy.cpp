@@ -88,12 +88,17 @@ void UKspEffectsView::UpdateGuests(UWorld* World, const FKspFxFrame& Fx, const F
 		}
 		System->bEmitting = Guest.bEmit;
 		FKspShurikenStep& Step = System->Step;
-		Step.bSizes = Guest.bEmit;
+		Step.bSizes = Guest.bEmit && Guest.bPowerValues;
+		Step.StartAlpha = Guest.StartAlpha;
 		Step.SizeMin = Guest.SizeMin;
 		Step.SizeMax = Guest.SizeMax;
 		Step.LifetimeMin = Guest.LifetimeMin;
 		Step.LifetimeMax = Guest.LifetimeMax;
 		RunSystem(*System, Frame, Fx, Guest.Velocity);
+		if (!Frame.bPaused && !Guest.Push.IsZero())
+		{
+			System->Sim.Push(Guest.Push, Guest.PushThreshold);
+		}
 		if (World)
 		{
 			DrawSystem(*System, Frame);

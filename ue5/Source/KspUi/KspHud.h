@@ -64,6 +64,8 @@ public:
 	 * navball is open or closed as its toggle says (MapNavball; unset: no lesson, the navball as always). Before Update.
 	 */
 	void SetLesson(uint64 InLocks, const TOptional<bool>& MapNavball);
+	/** The camera is in the cockpit (WP-UE-66): the navball and what belongs to it are folded away (KSP's IVAEVACollapseGroups). Before Update. */
+	void SetInside(bool bIn);
 	/** The pointer is over one of the HUD's panels: the shell reports it as the UI hover lock of the input frame. */
 	bool IsPointerOverUi() const;
 
@@ -115,6 +117,8 @@ private:
 	TMap<int32, TSharedPtr<STextBlock>> FilterCountTexts;
 	uint64 LessonLocks = 0;
 	TOptional<bool> LessonNavball;
+	bool bInside = false;
+	TMap<FName, EVisibility> Folded;
 	void ApplyLesson(bool bMapView);
 	TSharedPtr<SKspNavball> Navball;
 	TSharedPtr<STextBlock> AltMode, AltSign, AltUnit, VerticalSpeed, SpeedTitle, SpeedValue, Heading, Maneuver;
@@ -126,7 +130,7 @@ private:
 	TMap<FString, FKspRotationalGauge> RotationalGauges;
 	TSharedPtr<SKspNeedle> ThrottleNeedle, GeeNeedle, VerticalSpeedNeedle;
 	TSharedPtr<SKspNeedle> AddNeedle(const TSharedRef<SOverlay>& Cluster, const TCHAR* GameObject, const FVector2f& Centre, float RestAngle, float Inner,
-		float Outer);
+		float Outer, const TCHAR* Sprite, float Width, const FLinearColor& Tint = FLinearColor::White);
 	TSharedPtr<SWidget> SasLamp, RcsLamp;
 	const FKspHudSprite* SasLampSprite = nullptr;
 	FString SasKey;

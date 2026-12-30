@@ -789,6 +789,16 @@
 2026-12-31 02:32:30  build KspUe5Editor Development -Module=KspUe5      15.6 s  rc=0
 2026-12-31 02:37:10  the training and scenario lists                   29.4 s  rc=0
 2026-12-31 02:43:10  the training and scenario lists                   29.2 s  rc=0
+2026-12-31 03:31:15  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      60.8 s  rc=0
+2026-12-31 03:45:54  commandlet KspCreateInteriorMaterials             22.2 s  rc=0
+2026-12-31 04:02:39  wpue66                                            35.7 s  rc=255
+2026-12-31 04:09:13  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      44.1 s  rc=0
+2026-12-31 04:12:07  wpue66                                            33.9 s  rc=255
+2026-12-31 04:16:51  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      20.3 s  rc=0
+2026-12-31 04:18:25  wpue66                                            24.5 s  rc=0
+2026-12-31 04:19:17  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      13.0 s  rc=0
+2026-12-31 04:20:49  wpue66                                            34.6 s  rc=255
+2026-12-31 04:24:13  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor       7.6 s  rc=6
 2026-12-31 01:42:24  build KspUe5Editor Development                    15.7 s  rc=5
 2026-12-31 02:16:04  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      75.3 s  rc=6
 2026-12-31 02:17:10  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      12.1 s  rc=0
@@ -808,10 +818,26 @@
 2026-12-31 03:43:57  wpue64 t8                                        312.3 s  rc=0
 2026-12-31 03:45:32  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      17.8 s  rc=0
 2026-12-31 03:55:38  wpue64 t9                                        183.5 s  rc=0
+2026-12-31 04:35:39  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     115.3 s  rc=0
+2026-12-31 04:36:53  wpue66                                            25.7 s  rc=0
+2026-12-31 04:41:09  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      17.0 s  rc=0
+2026-12-31 04:41:56  wpue66                                            36.8 s  rc=255
+2026-12-31 04:45:55  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      11.2 s  rc=0
+2026-12-31 04:50:14  wpue66                                            26.3 s  rc=255
+2026-12-31 04:58:48  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      13.1 s  rc=0
+2026-12-31 05:01:41  wpue66                                            24.8 s  rc=0
+2026-12-31 05:04:01  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      12.2 s  rc=0
+2026-12-31 05:06:11  wpue66                                            26.0 s  rc=0
+2026-12-31 05:13:15  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      54.8 s  rc=0
+2026-12-31 05:17:31  wpue66                                            25.9 s  rc=0
 2026-12-31 04:24:05  build KspUe5Editor Development -Module=KspUi+KspUe5      62.5 s  rc=0
 2026-12-31 04:25:17  wpue67                                            63.7 s  rc=255
 2026-12-31 04:30:36  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      28.7 s  rc=0
 2026-12-31 04:33:10  wpue67                                           127.3 s  rc=0
+2026-12-31 05:19:57  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      31.3 s  rc=0
+2026-12-31 05:24:58  wpue66                                           145.7 s  rc=255
+2026-12-31 05:28:57  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      23.9 s  rc=0
+2026-12-31 05:31:46  wpue66                                            34.4 s  rc=0
 2026-12-31 01:21:06  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      26.3 s  rc=0
 2026-12-31 01:25:09  final4                                           177.1 s  rc=0
 2026-12-31 01:29:18  fly Kerbal X.craft                                33.7 s  exit=0
@@ -928,3 +954,63 @@
 2026-12-31 07:26:09  lesson25                                          43.9 s  rc=3
 2026-12-31 07:33:12  build KspUe5Editor Development -Module=KspUe5      15.7 s  rc=0
 2026-12-31 07:38:34  lesson26                                          47.8 s  rc=255
+2026-12-31 04:53:54  build KspUe5Editor Development -Module=KspUi+KspShell+KspUe5      46.0 s  rc=6
+2026-12-31 05:01:05  build KspUe5Editor Development -Module=KspUi+KspShell+KspUe5      34.4 s  rc=6
+2026-12-31 05:01:16  build KspUe5Editor Development -Module=KspUi+KspShell+KspUe5      11.6 s  rc=0
+2026-12-31 05:04:38  wpue68-menu                                       37.1 s  rc=255
+2026-12-31 05:17:05  build KspUe5Editor Development -Module=KspUi+KspShell+KspUe5      60.5 s  rc=0
+2026-12-31 05:18:58  wpue68-menu                                       41.5 s  rc=255
+2026-12-31 05:20:13  build KspUe5Editor Development -Module=KspUi+KspShell+KspUe5      16.4 s  rc=0
+2026-12-31 05:22:26  wpue68-menu                                       37.6 s  rc=0
+2026-12-31 05:32:48  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      20.6 s  rc=0
+2026-12-31 05:36:26  wpue68-final                                     153.6 s  rc=0
+2026-12-31 05:37:10  build KspUe5Editor Development -Module=KspUi       9.4 s  rc=0
+2026-12-31 05:57:41  wpue68-settings                                   84.1 s  rc=0
+2026-12-31 06:01:36  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      55.0 s  rc=0
+2026-12-31 06:06:58  wpue68-final                                     151.3 s  rc=0
+2026-12-31 06:15:32  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      61.9 s  rc=0
+2026-12-31 06:20:03  main menu and cockpit together, part 1           212.8 s  rc=255
+2026-12-31 06:25:02  main menu and cockpit together, part 2           156.0 s  rc=255
+2026-12-31 06:11:05  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      67.7 s  rc=0
+2026-12-31 06:14:09  wpue66                                           100.1 s  rc=0
+2026-12-31 03:14:22  build KspUe5Editor Development                     4.7 s  rc=5
+2026-12-31 03:24:52  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      50.5 s  rc=6
+2026-12-31 03:31:22  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor       6.5 s  rc=0
+2026-12-31 03:52:27  commandlet KspCreateMaterials                     14.1 s  rc=0
+2026-12-31 04:02:03  airfx                                             27.5 s  rc=255
+2026-12-31 04:11:33  build KspUe5Editor Development -Module=KspUe5      17.0 s  rc=0
+2026-12-31 04:12:55  airfx                                             46.9 s  rc=255
+2026-12-31 04:16:31  build KspUe5Editor Development -Module=KspUe5      77.4 s  rc=0
+2026-12-31 04:17:36  airfx                                             44.8 s  rc=0
+2026-12-31 04:19:03  build KspUe5Editor Development -Module=KspShell+KspUe5      12.6 s  rc=0
+2026-12-31 04:20:04  airfx                                             47.0 s  rc=0
+2026-12-31 04:30:56  build KspUe5Editor Development -Module=KspUe5      19.9 s  rc=0
+2026-12-31 04:33:43  airfx                                             32.9 s  rc=255
+2026-12-31 04:35:51  build KspUe5Editor Development -Module=KspUe5      12.4 s  rc=0
+2026-12-31 04:37:26  airfx                                             32.3 s  rc=255
+2026-12-31 04:39:45  build KspUe5Editor Development -Module=KspUe5      12.2 s  rc=0
+2026-12-31 04:40:37  airfx                                             47.1 s  rc=255
+2026-12-31 04:42:25  build KspUe5Editor Development -Module=KspUe5      11.1 s  rc=0
+2026-12-31 04:45:25  airfx                                             46.8 s  rc=255
+2026-12-31 04:59:51  airfx                                             29.3 s  rc=0
+2026-12-31 05:01:53  build KspUe5Editor Development -Module=KspUe5      11.3 s  rc=0
+2026-12-31 05:03:49  airfx                                             55.7 s  rc=0
+2026-12-31 05:06:23  build KspUe5Editor Development -Module=KspUe5      11.8 s  rc=0
+2026-12-31 05:12:20  airfx                                            212.2 s  rc=0
+2026-12-31 05:17:56  airfx                                             24.5 s  rc=0
+2026-12-31 05:19:25  build KspUe5Editor Development -Module=KspUe5      27.3 s  rc=0
+2026-12-31 05:21:48  wpue65-screens                                    88.1 s  rc=0
+2026-12-31 05:31:11  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      77.6 s  rc=0
+2026-12-31 05:33:36  airfx-merged                                      48.0 s  rc=0
+2026-12-31 06:00:41  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      65.3 s  rc=0
+2026-12-31 06:04:08  wpue65-merged2                                   151.0 s  rc=255
+2026-12-31 06:09:02  wpue65-inventory                                  27.4 s  rc=255
+2026-12-31 06:12:28  build KspUe5Editor Development -Module=KspCoreBridge+KspShell+KspUe5      11.4 s  rc=0
+2026-12-31 06:15:58  wpue65-inventory-noair                            26.6 s  rc=255
+2026-12-31 06:20:49  build KspUe5Editor Development -Module=KspCoreBridge+KspShell+KspUe5      20.9 s  rc=0
+2026-12-31 06:21:49  wpue65-final                                      49.7 s  rc=0
+2026-12-31 06:30:11  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     104.8 s  rc=0
+2026-12-31 06:32:40  menu, cockpit and reentry together, part 1       122.6 s  rc=255
+2026-12-31 06:44:24  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      12.6 s  rc=0
+2026-12-31 06:47:21  menu, cockpit and reentry together, part 1       144.1 s  rc=0
+2026-12-31 06:56:05  menu, cockpit and reentry together, part 2       490.4 s  rc=0

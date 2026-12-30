@@ -10,6 +10,8 @@
 namespace KspScreenLayer
 {
 	constexpr int32 Map = 5;
+	/** The cockpit's picture over the flight's (WP-UE-66). */
+	constexpr int32 Interior = 6;
 	constexpr int32 Hud = 10;
 	constexpr int32 PartWindows = 11;
 	constexpr int32 Messages = 12;

@@ -1,5 +1,7 @@
 #include "KspPanelsHost.h"
 
+#include "KspInteriorHost.h"
+
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -141,6 +143,12 @@ void FKspPanelsHost::Read(FKspSim& Sim, FKspFlightPanelsData& Data)
 		return;
 	}
 	FKspPanels::Portraits(Sim, Data.Portraits);
+	const UKspInteriorView* Inside = Interior ? Interior->GetView() : nullptr;
+	Data.bInside = Inside && Inside->IsInside();
+	for (const FKspPortrait& Portrait : Data.Portraits.Portraits)
+	{
+		Data.Faces.Add(Inside ? Inside->Portrait(Portrait.Name) : nullptr);
+	}
 	TArray<FKspEvaCrew> Crew;
 	for (const FKspPortrait& Portrait : Data.Portraits.Portraits)
 	{

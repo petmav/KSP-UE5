@@ -73,6 +73,8 @@ public:
 	void Close();
 	void Tick(float DeltaTime);
 
+	/** All career widgets together (tests draw it). */
+	TSharedPtr<SWidget> GetWidget() const;
 	EKspCareerScreen GetScreen() const { return Screen; }
 	/**
 	 * A launch from the space center is on its way through core's hidden editor: an editor scene load that comes now is not for an editor

@@ -734,10 +734,8 @@ Differences from KSP, on purpose for the slice: "Load Save..." loads the quicksa
 browser and name dialog); Space Center, Tracking Station, Settings, revert to VAB and the "don't show again" toggle are absent; the
 sandbox entry reuses the save folder `slice`, so an older quicksave stays; the menu needs `-KspMenu` (the default map is unchanged).
 
-Not shipped yet: KSP's main menu scene, loading screen pictures and tips, and the dialog skin art are not in `ue5/GameAssets`. They are
-Unity assets under the game's `KSP_x64_Data/`; `Tools/extract_game_assets.py` has no category for them, so there is no command to run
-until one is added (the menu, loading and pause panels stay plain). The fonts are KSP's, the dialog texts come from the game's
-localization.
+The main menu scene, the loading pictures with their tips and the dialog skin came with WP-UE-68 (section at the end);
+`Tools/extract_menu_assets.py` extracts them.
 
 Not covered: vessel switching (since then `FlightScreen.PartWindowAndSwitch`, WP-UE-14b).
 
@@ -1900,3 +1898,112 @@ Last local run (main at 0d3e123d3 merged): `KspUe5.Tools` / `Hud` / `FlightScree
 `Editor` / `Variants` / `Lamps` / `Panels` / `Tutorial` rendered, 23 passed; `capi.transfer`, `capi.inventory`, `capi.inventory_full` passed.
 The complete suites were left to CI. With the inventory rows open, a pod's part window reaches the bottom of a 1600x900 screen: the
 last kerbal's mass bar is cut off (the rows scroll).
+
+## Main menu scene, loading pictures, dialog skin (WP-UE-68, branch `wpue68`)
+
+All from the installed game: `Tools/extract_menu_assets.py` writes `GameAssets/{skin,loading,menu}` (not committed). Without them the
+shell keeps the plain look (`KspUe5.Menu.PlainLook`).
+
+| item | what there is | where |
+|---|---|---|
+| Menu scene | the two environments (Mun and orbit, `MainMenuEnvLogic`'s choice), camera places and the move between the stages, lights, planet, stars, kerbals with their motions, logo, 3D text buttons with hover colours, mouse and arrow keys | `KspShell/KspMenuScene.*` |
+| Loading | a picture and a tip of `LoadingScreen` for the first load | `KspUi/KspLoadingScreen.*` |
+| Skin | window, box, buttons, toggle, slider, scroll bar, text field with their borders and text colours; menu dialogs over the scene take the main menu's skin; career windows and editor restyled without layout changes | `KspUi/KspStyle.*` |
+| Gauges | throttle, G force and vertical speed pointers are the game's sprites | `KspUi/KspNeedle.*` |
+
+Entries: Start Game, Back, Settings, Quit, Resume Saved, Start New, Training and Scenarios work. KSP Community, Addons & Mods,
+Credits and Merchandise are grey; the expansions' entries are left out. The shell's own entries (sandbox, VAB, SPH, resume quicksave)
+are in a small panel at the bottom right.
+
+Differences from KSP: the loading screen has no logo states or fades, uses Calibri for the tips and stands still while the load
+blocks; loads after the first keep the plain "Loading..." panel (`LoadingBufferMask`'s spinning planets are not ported); the kerbals'
+face expressions (`MainMenuExpressionManager`) are not taken; the logo is hidden on the second stage instead of faded; a button that
+cannot be pressed is the normal sprite shaded; the stars are the flight's galaxy cube.
+
+Left: the atmosphere gauge and its pointer. The HUD has no such gauge and core's C interface gives no atmospheric density
+(`LinearAtmosphereGauge`: density over the sea level density, at most 1, sliding the `GaugeAtmosphere` strip with a 20x10 `GaugeNeedle`).
+
+Load times (two test runs, editor process; with the game's files / without): menu to flight 3.03 and 3.35 / 3.01 and 3.01 s;
+start to the main menu 0.58 and 0.66 / 0.21 and 0.20 s. The difference at the start is the menu scene being read and built (the Mun environment alone: 0.89 s when built
+first). The loading screens do not add to the load; the menu scene does add to the start.
+
+Tests: `KspUe5.Menu.GameLook` (both environments and stages, real mouse on the buttons, arrow keys and Enter, every dialog, loading
+picture, pause menu, back to the menu, VAB, a career window; pictures in `Saved/MenuScene`) and `KspUe5.Menu.PlainLook`. The pictures
+are Slate's alone: the 3D view behind the VAB and flight screens is black in them. They were not compared with the running game.
+
+## The view from inside the cockpit and the crew portraits (WP-UE-66, branch `wpue66`)
+
+C goes inside and back out, V goes to the next kerbal, a portrait's IVA button to that kerbal (`CameraManager.cs`; V, not C, changes seats,
+as in KSP). Right drag looks around within the InternalCamera's limits, the wheel zooms, the flight keys keep working, the kerbal looked
+through has no head, the navball cluster, the gauges and the portraits fold away (`IVAEVACollapseGroups`), part windows are not opened.
+
+| What | Where from | Kind |
+|---|---|---|
+| space and prop models, poses, texture swaps | the game's .mu and cfg files through core | the game's |
+| eye positions, camera limits, the kerbals and their idle clips | `Tools/extract_iva_kerbals.py` from the player data into `GameAssets/iva` | the game's |
+| instruments, controls | core's outputs (rotations, positions, emissive and texture changes, lights, texts) and button events | core's ports |
+| the picture | the space in a world of its own, captured with its opacity and laid over the flight's picture and under the HUD | own (KSP draws it with a second camera over the first) |
+| light inside | the flight's ambient and sun, the sun at 0.9 (`IVASun.cs`), no shadows | approximation |
+| portraits | 256 x 256, one kerbal every 0.12 s from the seat's camera at `portraitOffset` | the game's rates; no camera bob |
+
+Not done: the lightmap of `KSP/InternalSpace`, sun shadows inside, face expressions, instruments played by legacy animations, comparison
+with a running KSP. Texts use the engine's font at 0.9 of the TextMeshPro size.
+
+Cost on the game thread (laptop, rendered tests, 2026-12-31): reading core under 0.02 ms, applying the instruments under 0.1 ms, kerbals
+0.2 ms (one) to 0.5 ms (three), submitting the inside's capture 0.1 ms, one portrait capture 0.15 ms every 0.12 s. The GPU time of the two
+captures was not measured; the inside is a second full-screen scene and is the part to watch.
+
+Tools: `Tools/extract_iva_kerbals.py`; material `M_KspInterior` (`Scripts/create_materials.ps1 -Only KspCreateInteriorMaterials`). Tests
+(`KspUe5.Interior`, `-Render`, pictures in `Saved/Interior`): `Crew` (Kerbal X: keys, look, zoom, seats, portraits), `Pod` (Mk1, lever, the window
+and orbit), `Plane` (Aeris 3A on the runway).
+
+## Reentry flames, transonic vapour, ground effect of engines (WP-UE-65, branch `wpue65`)
+
+Flight only. Core says what shows (`kspcore_fx_air.h`, `FKspSim::ReadAirFx`), `UKspAirFxView` (KspShell) draws it. Data:
+`Tools/extract_air_fx.py --game <copy> --out GameAssets` (`fx/air.json`, the flame texture, the airspeed noise, the particle materials).
+Without the extraction the flames use a white texture and there is no ground effect and no noise. `M_KspReentryFlame` is new
+(`Scripts/create_materials.ps1`; only that asset is committed).
+
+- **Flames and vapour**: every visible part mesh gets an instanced copy with one instance per pass of the game's replacement shader
+  (19, 9 or 4 by its level of detail), the vertex work redone in the material. An orthographic depth picture from upstream (512 x 512,
+  only while they show; `ksp.AeroFxDepth 0` turns it off) keeps them off what the ship covers. Thrown-off pieces and other ships are
+  part meshes like any other.
+- **Glow light**: a directional light along the air stream on lighting channel 1, which only part meshes get.
+- **Ground effect**: the game's surface, water and launch pad particle systems through the existing particle simulation, as guest systems
+  with the start alpha and the push of the game's scripts.
+- **Sound**: the airspeed noise as a looped 2D voice at core's volume and pitch.
+
+**Deviations**: the noise is sampled at the vertex' own UV scrolled by time (the game also turns the object's world position into it);
+the layers add in linear light with a gain of 0.5 (the game adds display values); the glow light casts no shadow and a negative
+intensity of the game's blend is not drawn; kerbals on EVA get no flames; the depth picture is one for the whole scene.
+
+**Tests** (`KspUe5.AirFx.Reentry/Vapour/Ground/Grass/Water`, with a game copy and `-Render`; pictures in `Saved/Shots/wpue65`). Cost in
+a reentry of the Jumping Flea (33 mesh copies): the view's update 0.01 ms, drawing a 1280 x 720 capture with the ship in view 12.2 ms
+with and 12.1 ms without the copies. With the effect off the ship is drawn and lit as usual (103144 pixels differ with the flames, 5766
+with the ship against the bare sky; `reentry_day_on/off/noship`). What the pictures show:
+
+- reentry, side: an orange trail streaming off the pod, the single passes visible as streaks; from behind: rays around the hull;
+- Mach 1.01 on an ascent (6.3 km): intensity 0.002, which cannot be seen: the game's values give as little there;
+- 489 m/s at 2 km (Mach 1.43, intensity 0.11): white streaks off the rocket's parts;
+- launch pad: the pad's smoke as pale puffs on both sides of the rocket; water: faint spray streaks around the smoke column;
+  grass: the effect emits (scale 0.17 to 0.27) but cannot be told from the engine's own smoke in the picture.
+
+No picture was compared with the running game.
+
+**Seen on the merged branch, not from this package's view**: `KspUe5.Tools.Inventory` fails with a clean (vanilla) game copy as the
+game root, with and without the two calls of `UKspAirFxView` in the flight's frame. It was not run against `origin/main` alone or with
+another game root.
+
+**Found, not changed**: a flight that is left while core still holds a vessel it has just placed (`/setposition`) leaves the next flight of
+the same process without staging for a while; the tests run on until the hold is over.
+
+## WP-UE-65, 66 and 68 together
+
+67 rendered tests over Career, Menu, Panels, Tools, Tutorial, AirFx, Interior, Hud, FlightScreen, Effects, Editor, Shell, Input and Eva passed on the
+merged code with the real game's data (2026-12-31). Fixed on the way:
+
+- `FKspTestWorld::Tick` finishes what the shader compiler has open. A test holds the engine's loop that collects compiled shaders, so the
+  loading screen's Compile step never ended in the first run after a merge.
+- The main menu keeps an entry chosen with the arrow keys when Slate repeats the pointer's place (`SKspMenuScene::OnMouseMove`).
+- `KspUe5.Tools.Inventory` clicks between the part list and the part window to throw a part away; its old place had come to lie on a button.
+- A career's building levels in the next session: `core/STATUS.md`, last section.

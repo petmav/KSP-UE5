@@ -67,7 +67,7 @@ TSharedRef<SWidget> SKspHud::Sprite(const FString& Name)
 }
 
 TSharedPtr<SKspNeedle> SKspHud::AddNeedle(const TSharedRef<SOverlay>& Cluster, const TCHAR* GameObject, const FVector2f& Centre, float RestAngle,
-	float Inner, float Outer)
+	float Inner, float Outer, const TCHAR* Sprite, float Width, const FLinearColor& Tint)
 {
 	const FKspRotationalGauge* Found = RotationalGauges.Find(GameObject);
 	if (!Found)
@@ -76,7 +76,8 @@ TSharedPtr<SKspNeedle> SKspHud::AddNeedle(const TSharedRef<SOverlay>& Cluster, c
 	}
 	TSharedPtr<SKspNeedle> Needle;
 	Place(Cluster, Centre.X - Outer, Centre.Y - Outer, 2.0f * Outer, 2.0f * Outer,
-		SAssignNew(Needle, SKspNeedle, *Found).Visibility(EVisibility::HitTestInvisible).RestAngle(RestAngle).Inner(Inner).Outer(Outer));
+		SAssignNew(Needle, SKspNeedle, *Found).Visibility(EVisibility::HitTestInvisible).RestAngle(RestAngle).Inner(Inner).Outer(Outer)
+			.Sprite(Assets->Sprite(Sprite)).Width(Width).Tint(Tint));
 	return Needle;
 }
 
@@ -146,8 +147,8 @@ TSharedRef<SWidget> SKspHud::BuildNavball()
 	// The throttle and G pointers turn about the point the prefab's ThrottleGaugePointer / GeeGaugePointer sit at, (-0.7, +8.15) down from the
 	// frame's centre (sharedassets7.assets RectTransforms: SideGauges, the pointer at (0, 10), NavBall_OverlayMask at 79.5); their pictures
 	// are 20 long at radius 122, the throttle's to the left and the G force's to the right
-	ThrottleNeedle = AddNeedle(Cluster, TEXT("ThrottleGaugePointer"), FVector2f(144.3f, Top + 126.15f), 180.0f, 112.0f, 132.0f);
-	GeeNeedle = AddNeedle(Cluster, TEXT("GeeGaugePointer"), FVector2f(144.3f, Top + 126.15f), 0.0f, 112.0f, 132.0f);
+	ThrottleNeedle = AddNeedle(Cluster, TEXT("ThrottleGaugePointer"), FVector2f(144.3f, Top + 126.15f), 180.0f, 112.0f, 132.0f, TEXT("GaugeNeedle"), 12.0f);
+	GeeNeedle = AddNeedle(Cluster, TEXT("GeeGaugePointer"), FVector2f(144.3f, Top + 126.15f), 0.0f, 112.0f, 132.0f, TEXT("GaugeNeedle"), 12.0f);
 	return SNew(SBox).WidthOverride(290.0f).HeightOverride(Top + 250.0f)[Cluster];
 }
 
@@ -171,7 +172,7 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 	// the prefab's dial is 83 x 85 with the pointer's parent at (-1, +1) from its centre and a pointer 22 long to the left (RectTransforms
 	// GaugeVerticalSpeed, GaugeVerticalSpeedPointerParent, GaugeVerticalSpeedPointer of sharedassets7.assets), here drawn 110 x 110
 	VerticalSpeedNeedle = AddNeedle(Gauge, TEXT("GaugeVerticalSpeed"), FVector2f(55.0f - 110.0f / 83.0f, 55.0f - 110.0f / 85.0f), 180.0f, 0.0f,
-		22.0f * 110.0f / 83.0f);
+		22.0f * 110.0f / 83.0f, TEXT("GaugePointer"), 6.0f * 110.0f / 83.0f, FLinearColor::FromSRGBColor(FColor(255, 199, 0)));
 	const TSharedRef<SWidget> Sink = Panel("VerticalSpeedPanel", "GaugeVerticalSpeed", DarkPanel, 0.0f,
 		SNew(SBox).WidthOverride(110.0f).HeightOverride(110.0f)[Gauge]);
 
@@ -312,6 +313,31 @@ void SKspHud::SetLesson(uint64 InLocks, const TOptional<bool>& MapNavball)
 	LessonNavball = MapNavball;
 }
 
+void SKspHud::SetInside(bool bIn)
+{
+	if (bIn == bInside)
+	{
+		return;
+	}
+	bInside = bIn;
+	for (const FName Name : { FName("NavballPanel"), FName("TogglePanel"), FName("GaugePanel"), FName("SasPanel") })
+	{
+		if (const TSharedPtr<SWidget> Panel = Controls.FindRef(Name))
+		{
+			if (bIn)
+			{
+				Folded.Add(Name, Panel->GetVisibility());
+				Panel->SetVisibility(EVisibility::Collapsed);
+			}
+			else if (const EVisibility* Was = Folded.Find(Name))
+			{
+				Panel->SetVisibility(*Was);
+			}
+		}
+	}
+	SasKey.Reset();   // the SAS mode buttons are made again
+}
+
 void SKspHud::ApplyLesson(bool bMapView)
 {
 	// ControlTypes (ControlTypes.cs): SAS, RCS, MAP_TOGGLE, FLIGHTUIMODE
@@ -370,6 +396,13 @@ void SKspHud::Update(const FKspHudData& Data)
 	UpdateMission(Data.Mission);
 	RebuildResources(Data.Resources);
 	RebuildMessages(Data.Messages);
+	if (bInside)
+	{
+		for (const FName Name : { FName("NavballPanel"), FName("SasPanel") })
+		{
+			Controls[Name]->SetVisibility(EVisibility::Collapsed);
+		}
+	}
 }
 
 void SKspHud::RebuildStaging(const FKspStagingView& Staging)

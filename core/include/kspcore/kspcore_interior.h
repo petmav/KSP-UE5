@@ -39,6 +39,9 @@ extern "C" {
 #define KSPCORE_CMD_IVA_EXIT 234     /* CameraManager.SetCameraFlight */
 #define KSPCORE_CMD_IVA_BUTTON 235   /* i0: kspcore_interior_button.id, i1: KSPCORE_IVA_BUTTON_*, d0 / d1: mouse X / Y for DRAG */
 #define KSPCORE_CMD_IVA_EYE 236      /* text "x,y,z": the eye transform of the kerbal IVA model relative to the kerbal */
+/* (WP-UE-66) i0 1: the eye of the female prefab only; i0 0 sets both */
+#define KSPCORE_CMD_IVA_CAMERA_LIMITS 238 /* text: "minZoom,baseZoom,maxZoom,modZoom,minPitch,maxPitch,maxRot,initialZoom", the
+                                          InternalCamera prefab's serialized values (WP-UE-66); they are not in the repo */
 #define KSPCORE_CMD_IVA_CAMERA_FOV 237 /* d0: InternalCamera.SetFOV (degrees) */
 
 #define KSPCORE_IVA_BUTTON_DOWN 0
@@ -93,6 +96,7 @@ typedef struct kspcore_interior_mesh {
     float position[3];
     float rotation[4];
     float scale[3];
+    const char* textures; /* the MODEL's texture swaps "old,url;old,url" (PartLoader.cs:1840), WP-UE-66 */
 } kspcore_interior_mesh;
 
 typedef struct kspcore_interior_prop {
@@ -119,6 +123,10 @@ typedef struct kspcore_interior_seat {
     float kerbal_offset[3];
     float kerbal_scale[3];
     float kerbal_eye_offset[3];
+    /* of the crew member (WP-UE-66): which IVA prefab sits here; 0 when free */
+    int32_t female, veteran;
+    int32_t suit; /* ProtoCrewMember.KerbalSuit: 0 default, 1 vintage, 2 future, 3 slim */
+    float portrait_offset[3]; /* added to the portrait camera's local position (InternalSeat.cs:120) */
 } kspcore_interior_seat;
 
 typedef struct kspcore_interior_output {
@@ -142,6 +150,10 @@ typedef struct kspcore_interior_button {
     int32_t model, prop;
     const char* target; /* the collider's transform */
     int32_t taps, double_taps, drags; /* which gestures do something */
+    /* WP-UE-66: the box around the first collider of the target, in the target's local frame */
+    int32_t has_box;
+    float box_center[3];
+    float box_size[3];
 } kspcore_interior_button;
 
 /* 1 on success (0: kspcore_last_error; no flight scene is a failure) */

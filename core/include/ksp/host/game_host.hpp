@@ -30,6 +30,7 @@
 #include "kspcore/kspcore_editor.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_fx.h"
+#include "kspcore/kspcore_fx_air.h"
 #include "kspcore/kspcore_game.h"
 
 namespace ksp {
@@ -118,6 +119,7 @@ public:
     static std::shared_ptr<const PartModelPrototype> Prototype(uint32_t modelId);
     // The file of GameDatabase.GetTexture(url), nullptr when the database has no such texture (the string lives as long as the process)
     static const char* TextureFile(const std::string& url);
+    static const char* ModelFile(const std::string& url);  // GameDatabase.GetModelFile (WP-UE-66: the interiors' meshes)
 };
 
 class CommNetHost;
@@ -188,6 +190,8 @@ public:
     const kspcore_ocean_view& Ocean();                    // of that snapshot (kspcore_ocean, WP-UE-11c)
     const kspcore_scatter_view& Scatter();                // of that snapshot (kspcore_scatter, WP-UE-11d)
     const kspcore_fx_view& Fx();                          // of that snapshot (kspcore_fx.h, WP-UE-16b)
+    const kspcore_fx_aero* AirFx();                       // WP-UE-65 (kspcore_fx_air.h); null without a flight
+    const kspcore_fx_ground* GroundFx();
     // the bubble's collider proxies of a loaded part (kspcore_part_collider_proxies)
     size_t PartColliderProxies(uint32_t partId, kspcore_collider_proxy* out, size_t capacity);
     size_t PartWindow(uint32_t partId, kspcore_part_window_item* out, size_t capacity);  // kspcore_part_window

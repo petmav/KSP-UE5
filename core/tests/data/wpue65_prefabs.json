@@ -1,0 +1,262 @@
+{
+ "AerodynamicsFX": {
+  "origin": {
+   "file": "KSP_x64_Data/level7",
+   "pathID": 64,
+   "sha256": "456e1767f9171c1ab312c144613555cec7c0cb95f94fa81f3271d666a92fc0b6"
+  },
+  "states": {
+   "Condensation": {
+    "color": [
+     [
+      0.21960784494876862,
+      0.21960784494876862,
+      0.21960784494876862,
+      0.0
+     ],
+     [
+      0.21960784494876862,
+      0.21960784494876862,
+      0.21960784494876862,
+      1.0
+     ]
+    ],
+    "length": [
+     2.0,
+     3.5
+    ],
+    "edgeFade": [
+     0.0,
+     0.0
+    ],
+    "falloff1": [
+     0.8999999761581421,
+     0.8999999761581421
+    ],
+    "falloff2": [
+     -0.6000000238418579,
+     -0.6000000238418579
+    ],
+    "falloff3": [
+     0.5,
+     0.5
+    ],
+    "intensity": [
+     0.0,
+     0.10999999940395355
+    ],
+    "wobble": [
+     0.0,
+     -0.20000000298023224
+    ],
+    "lightPower": [
+     0.0,
+     0.0
+    ],
+    "airspeedNoiseVolume": [
+     0.0,
+     0.5
+    ],
+    "airspeedNoisePitch": [
+     0.30000001192092896,
+     1.0
+    ]
+   },
+   "ReentryHeat": {
+    "color": [
+     [
+      1.0,
+      0.29411765933036804,
+      0.11372549086809158,
+      0.0
+     ],
+     [
+      1.0,
+      0.29411765933036804,
+      0.11372549086809158,
+      1.0
+     ]
+    ],
+    "length": [
+     5.0,
+     15.0
+    ],
+    "edgeFade": [
+     0.0,
+     0.30000001192092896
+    ],
+    "falloff1": [
+     0.8999999761581421,
+     0.8999999761581421
+    ],
+    "falloff2": [
+     1.0,
+     1.0
+    ],
+    "falloff3": [
+     2.0,
+     1.0
+    ],
+    "intensity": [
+     0.0,
+     0.10999999940395355
+    ],
+    "wobble": [
+     1.0,
+     1.0
+    ],
+    "lightPower": [
+     -3.0,
+     8.0
+    ],
+    "airspeedNoiseVolume": [
+     0.0,
+     1.0
+    ],
+    "airspeedNoisePitch": [
+     0.5,
+     2.0
+    ]
+   }
+  }
+ },
+ "FXCamera": {
+  "origin": {
+   "file": "KSP_x64_Data/level7",
+   "pathID": 65,
+   "sha256": "456e1767f9171c1ab312c144613555cec7c0cb95f94fa81f3271d666a92fc0b6"
+  },
+  "values": {
+   "textureSpeed": 2.0,
+   "textureScale": 0.6000000238418579,
+   "obliqueness": 0.800000011920929,
+   "projectionBias": 0.0010000000474974513,
+   "projectionRange": 50.0
+  }
+ },
+ "SurfaceFX": [
+  {
+   "name": "SurfaceFX",
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets0.assets",
+    "pathID": 35820,
+    "sha256": "a202a2d90cbfe1baf840d5f1437f856c116bca3fe5d0c64c4ee7e5f5188ce168"
+   },
+   "pushThreshold": 5.0,
+   "pushScale": 5.0,
+   "linger": 10.0
+  },
+  {
+   "name": "WaterFX",
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets0.assets",
+    "pathID": 36436,
+    "sha256": "a202a2d90cbfe1baf840d5f1437f856c116bca3fe5d0c64c4ee7e5f5188ce168"
+   },
+   "pushThreshold": 2.0,
+   "pushScale": 5.0,
+   "linger": 10.0
+  }
+ ],
+ "LaunchPadFX": [
+  {
+   "gameObject": 6026,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 20741,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 3.0
+  },
+  {
+   "gameObject": 6082,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 20852,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 2.0
+  },
+  {
+   "gameObject": 6345,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 20904,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 3.0
+  },
+  {
+   "gameObject": 6835,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 21039,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 3.0
+  },
+  {
+   "gameObject": 6836,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 21040,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 3.0
+  },
+  {
+   "gameObject": 6837,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 21041,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 3.0
+  },
+  {
+   "gameObject": 6838,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 21042,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 3.0
+  },
+  {
+   "gameObject": 6990,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 21071,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 3.0
+  },
+  {
+   "gameObject": 7121,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 21098,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 3.0
+  },
+  {
+   "gameObject": 7211,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 21104,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 3.0
+  },
+  {
+   "gameObject": 7421,
+   "origin": {
+    "file": "KSP_x64_Data/sharedassets9.assets",
+    "pathID": 21145,
+    "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+   },
+   "maxFX": 3.0
+  }
+ ]
+}

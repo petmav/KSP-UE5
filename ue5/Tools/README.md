@@ -220,3 +220,30 @@ repository, and names the constants that tell Unity's lighting formulas apart. N
 ```powershell
 python -I ue5\Tools\print_shader.py "<unmodded game>\KSP_x64_Data\sharedassets9.assets" 2376 "<Windows SDK>\bin\<version>\x64\fxc.exe" <folder>
 ```
+
+## Main menu, loading screens and dialog skin (WP-UE-68)
+
+`extract_menu_assets.py` writes three folders of `ue5/GameAssets/`:
+
+- `skin/`: UISkinManager's default skin ("KSP window 7") and "MainMenuSkin" (`skin.json`: colours, sizes, nine-slice borders) with their sprites.
+- `loading/`: LoadingScreen's four states with their pictures, tips and timings (`loading.json`, with the English texts of the tips).
+- `menu/`: the main menu scene (`level2`): both areas of MainMenuEnvLogic (models in the format of the kerbals outside, lights, terrain as two
+  textured meshes), the camera and its stages, the logo, the 3D text buttons and their font's distance field atlas (`scene.json`).
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_menu_assets.py --game "<unmodded game>" --lib harness\lib --out <new folder> --into ue5\GameAssets
+```
+
+`--only skin,loading,menu` picks categories. It reads the unmodded game only and replaces just these three folders. Without them the shell has its
+own flat window style, a plain main menu and a plain loading screen. Run on 2026-12-31 on the unmodded 1.12.5 copy: 11 + 34 + 374 files, 0 missing,
+about 11 s.
+
+## Kerbals in their seats (WP-UE-66)
+
+`extract_iva_kerbals.py` writes `ue5/GameAssets/iva/`: the four kerbal prefabs of the cockpits (`kerbalMale`, `kerbalFemale`, the slim suits)
+in the format of the kerbals outside, their idle clips converted from the muscle curves, the InternalCamera's serialized values and each
+prefab's eye (`iva.json`). Without the folder the seats stay empty and the portraits show the placeholder.
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_iva_kerbals.py --game "<unmodded game>" --lib harness\lib --out ue5\GameAssets
+```

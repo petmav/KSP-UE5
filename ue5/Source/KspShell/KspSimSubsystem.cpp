@@ -23,7 +23,9 @@
 #include "KspEvaView.h"
 #include "KspFx.h"
 #include "KspMapValues.h"
+#include "KspAirFxView.h"
 #include "KspMapView.h"
+#include "KspInteriorHost.h"
 #include "KspPanelsHost.h"
 #include "KspTutorialHost.h"
 #include "KspPartAssets.h"
@@ -56,6 +58,9 @@ static TAutoConsoleVariable<int32> CVarKspHud(TEXT("ksp.Hud"), 1, TEXT("Show the
 
 static TAutoConsoleVariable<int32> CVarKspSky(TEXT("ksp.Sky"), 1,
 	TEXT("The sky of the extracted game assets (scaled bodies, skybox, atmosphere). 0: the sunlight only. Read when a scene is built."));
+
+static TAutoConsoleVariable<int32> CVarKspAeroFxDepth(TEXT("ksp.AeroFxDepth"), 1,
+	TEXT("Keep the reentry flames off what the ship upstream covers (a depth picture of the ship from upstream, every frame the flames show)."));
 
 static TAutoConsoleVariable<int32> CVarKspScenery(TEXT("ksp.Scenery"), 1, TEXT("Draw the Kerbal Space Center from the extracted game assets."));
 
@@ -237,6 +242,8 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	PartWindow->Extra = [this](uint32 PartId) { return ToolsHost ? ToolsHost->PartInventory(PartId) : TSharedPtr<SWidget>(); };
 	EvaHost = MakeShared<FKspEvaHost>();
 	PanelsHost = MakeShared<FKspPanelsHost>();
+	InteriorHost = MakeShared<FKspInteriorHost>();
+	PanelsHost->Interior = InteriorHost.Get();
 	Tutorial = MakeShared<FKspTutorialHost>();
 
 	// the input device sees keys and mouse before any widget, while this process has a window
@@ -327,6 +334,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	{
 		PanelsHost->Close();
 	}
+	if (InteriorHost)
+	{
+		InteriorHost->Close();
+	}
 	if (Tutorial)
 	{
 		Tutorial->Close();
@@ -363,6 +374,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	if (Effects)
 	{
 		Effects->Reset();   // plumes and sounds of the old scene
+		if (AirFx)
+		{
+			AirFx->Reset();
+		}
 	}
 	if (Scenery)
 	{
@@ -405,6 +420,7 @@ void UKspSimSubsystem::StopSim()
 	ToolsHost.Reset();
 	EvaHost.Reset();
 	PanelsHost.Reset();
+	InteriorHost.Reset();
 	Tutorial.Reset();
 	RemoveMap();
 	Map.Reset();
@@ -458,6 +474,11 @@ void UKspSimSubsystem::StopSim()
 		UE_LOG(LogKspShell, Log, TEXT("effects: %d missing asset(s), %d one-shot(s)"), Effects->GetMissingCount(), Effects->GetOneShotCount());
 		Effects->Reset();
 		Effects = nullptr;
+		if (AirFx)
+		{
+			AirFx->Reset();
+			AirFx = nullptr;
+		}
 	}
 	if (Scenery)
 	{
@@ -579,7 +600,11 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 			}
 			else
 			{
-				PartWindow->HandleInput(Input, *Sim);
+				// inside, the mouse is the cockpit's (WP-UE-66): no part windows (KSP hides them there)
+				if (!InteriorHost->HandleInput(Input, *Sim) && !InteriorHost->IsInside())
+				{
+					PartWindow->HandleInput(Input, *Sim);
+				}
 				EvaHost->HandleInput(Input, *Sim);
 			}
 		}
@@ -806,7 +831,7 @@ void UKspSimSubsystem::Place()
 		HudSeconds += FPlatformTime::Seconds() - HudStart;
 		// before the part windows: their inventory grids are this host's (not behind the action group editor, and not without the HUD)
 		ToolsHost->Update({ GetWorld(), Sim.Get(), Hud && !PanelsHost->IsEditorOpen() ? HudAssets : TSharedPtr<FKspHudAssets>(), &EnsurePartAssets(), EvaHost.Get() });
-		PartWindow->Update(GetWorld(), *Sim, Hud ? &Hud->GetAssets() : nullptr);
+		PartWindow->Update(GetWorld(), *Sim, Hud && !InteriorHost->IsInside() ? &Hud->GetAssets() : nullptr);
 	}
 	if (bMoved && Active)
 	{
@@ -1099,6 +1124,7 @@ void UKspSimSubsystem::UpdateHud()
 	{
 		EvaHost->Update(GetWorld(), *Sim, nullptr, {}, FrameDt);
 		PanelsHost->Close();
+		InteriorHost->Close();
 		RemoveHud();
 		Tutorial->Update(GetWorld(), *Sim, HudAssets, EnsurePartAssets(), FrameDt);
 		return;
@@ -1131,6 +1157,9 @@ void UKspSimSubsystem::UpdateHud()
 	Sim->ReadHud(Data);
 	EvaHost->SetFlightMode(Data.FlightUi.Mode);
 	// before the EVA host: a portrait's EVA button is done in the same frame
+	// the cockpit view first: the portraits show its pictures, the panels and the HUD fold away when the camera is inside
+	InteriorHost->Update(GetWorld(), *Sim, EnsurePartAssets(), FrameDt);
+	Hud->SetInside(InteriorHost->IsInside());
 	PanelsHost->Update(GetWorld(), *Sim, HudAssets, EvaHost.Get());
 	EvaHost->Update(GetWorld(), *Sim, &Hud->GetAssets(), Data.Messages, FrameDt);
 	Data.Messages.Append(EvaHost->GetMessages());   // the kerbal's key prompts, which core keeps apart
@@ -1561,7 +1590,37 @@ void UKspSimSubsystem::UpdateEffects()
 	{
 		Eva->AddEffects(Frame);
 	}
+	// reentry flames, vapour, the engines' ground effect and the airspeed noise (WP-UE-65)
+	if (!AirFx)
+	{
+		AirFx = NewObject<UKspAirFxView>(this);
+		AirFx->AssetDir = FKspGame::GetConfig().ExtractionRoot;
+	}
+	FKspAirFx Air;
+	Sim->ReadAirFx(Air);
+	FKspAirFxContext AirContext;
+	AirContext.Parts = &PartInstances;
+	AirContext.Camera = Frame.Camera.GetLocation();
+	AirContext.Dt = Frame.Dt;
+	AirContext.bPaused = Frame.bPaused;
+	AirContext.bHidden = Frame.bHidden;
+	AirContext.SunFactor = Frame.SunFactor;
+	AirContext.bDepth = CVarKspAeroFxDepth.GetValueOnGameThread() != 0;
+	if (Active)
+	{
+		AirContext.Pivot = Anchor.ToWorld(Active->Com);
+		AirContext.ActiveRootPart = int32(Active->PartCount) > 0 ? Sim->Parts()[int32(Active->FirstPart)].Id : 0u;
+		for (const FKspPartState& Part : Sim->Parts())
+		{
+			if (Part.VesselId == Active->Id)
+			{
+				AirContext.ActiveParts.Add(Part.Id);
+			}
+		}
+	}
+	AirFx->AddEffects(Air, Anchor, AirContext, Frame, Fx);
 	Effects->Update(GetWorld(), Fx, Frame, *PartAssets, FindNode);
+	AirFx->Update(GetWorld(), Air, AirContext);
 }
 
 void UKspSimSubsystem::UpdateSky()
