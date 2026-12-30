@@ -727,18 +727,19 @@ void UKspSimSubsystem::PlaceEditorParts()
 
 void UKspSimSubsystem::Place()
 {
+	const bool bPresent = IsPresenting();
+	if (bPresent)
+	{
+		// the terrain stream is delivered once: taken every frame, whether or not there is a vessel to look at or a screen to draw it
+		// (the space center's ground comes with the scene's first frame, before the career screens are up)
+		ApplyTerrain();
+		ApplyOcean();
+		ApplyScatter();
+	}
 	if (SceneView)
 	{
 		SceneView->Place();
 		return;
-	}
-	const bool bPresent = IsPresenting();
-	if (bPresent)
-	{
-		// the terrain stream is delivered once: taken every frame, whether or not there is a vessel to look at
-		ApplyTerrain();
-		ApplyOcean();
-		ApplyScatter();
 	}
 	const FKspVesselState* Active = Sim->ActiveVessel();
 	const FKspCameraState& View = Sim->Camera();

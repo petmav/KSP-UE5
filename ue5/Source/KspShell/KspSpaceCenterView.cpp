@@ -24,13 +24,6 @@ void UKspSimSubsystem::PresentSpaceCenter()
 		return;
 	}
 	const bool bPresent = IsPresenting();
-	if (bPresent)
-	{
-		// each quad is told once: taken every frame, whatever is missing below
-		ApplyTerrain();
-		ApplyOcean();
-		ApplyScatter();
-	}
 	const FString Repo = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("..")));
 	if (!Scenery)
 	{

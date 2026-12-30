@@ -187,7 +187,12 @@ namespace KspWorldsTest
 		{
 			const UProceduralMeshComponent* Drawn = Got->FindQuad(Id);
 			const FProcMeshSection* Section = Drawn ? const_cast<UProceduralMeshComponent*>(Drawn)->GetProcMeshSection(0) : nullptr;
-			if (!Section || Section->ProcVertexBuffer.Num() != Quad.Positions.Num() || Section->ProcIndexBuffer.Num() != Quad.Indices.Num())
+			int32 Corners = 0;   // KSP empties the triangles an edge to a coarser neighbour does not need; Unreal drops them
+			for (int32 I = 0; I + 2 < Quad.Indices.Num(); I += 3)
+			{
+				Corners += Quad.Indices[I] != Quad.Indices[I + 1] && Quad.Indices[I + 1] != Quad.Indices[I + 2] && Quad.Indices[I] != Quad.Indices[I + 2] ? 3 : 0;
+			}
+			if (!Section || Section->ProcVertexBuffer.Num() != Quad.Positions.Num() || Section->ProcIndexBuffer.Num() != Corners)
 			{
 				Test.AddError(FString::Printf(TEXT("%s: quad %d is not drawn as core has it"), What, Id));
 				return -1.0;

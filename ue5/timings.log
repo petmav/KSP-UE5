@@ -728,3 +728,5 @@
 2026-12-31 02:20:21  commandlet KspCreateMaterials                     42.1 s  rc=0
 2026-12-31 02:21:58  wpue64_a                                          79.2 s  rc=0
 2026-12-31 02:25:27  wpue64_ksc                                        28.6 s  rc=255
+2026-12-31 02:28:50  build KspUe5Editor Development -Module=KspShell+KspUe5      34.4 s  rc=0
+2026-12-31 02:31:51  wpue64 t3                                         31.5 s  rc=255
