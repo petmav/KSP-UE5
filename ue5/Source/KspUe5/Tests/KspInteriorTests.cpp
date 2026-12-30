@@ -482,6 +482,10 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 	// out of the window: the eye goes to it with a double click (InternalCameraSwitch.cs); then the same from orbit
 	const auto ToWindow = [&](const TCHAR* Name)
 	{
+		// out and in again: the head is straight, the window ahead and above
+		F.Tap(EKeys::C);
+		F.Tap(EKeys::C);
+		F.Step(30);
 		int32 Window = INDEX_NONE;
 		for (const FKspInteriorButton& Button : F.View()->GetButtons())
 		{
@@ -490,7 +494,7 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 		FVector2D At = FVector2D::ZeroVector;
 		if (Window == INDEX_NONE || !F.LookAt(Window, At))
 		{
-			AddInfo(TEXT("no window control in reach"));
+			AddError(TEXT("no window control in reach"));
 			return;
 		}
 		const FVector Eye = F.State().Camera.GetLocation();
@@ -503,9 +507,6 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 		F.Picture(Name);
 	};
 	ToWindow(TEXT("33_iva_mk1_window_pad"));
-	F.Tap(EKeys::C);   // back to the flight camera, then in again: the eye is the kerbal's
-	F.Tap(EKeys::C);
-	F.Step(30);
 	FKspDebug::Execute(*const_cast<FKspSim*>(&F.Sim()), TEXT("/setorbit Kerbin 700000 0 0 0 0 0 force"));
 	F.Step(150);
 	TestTrue(TEXT("in orbit"), F.Sim().ActiveVessel() && F.Sim().ActiveVessel()->Altitude > 70000.0);
