@@ -13289,3 +13289,9 @@ flight of `capi.jet_flight` (its whole output) are identical with and without th
 
 Other files: of the stock crafts and saves only this training is far off; four crafts (E42, Crater Crawler, FAR Shuttle 'Montauk', Learstar A1) are off by
 1e-5 to 8e-5. A zero quaternion (stored cargo parts) becomes the identity, as in Unity.
+
+## WP-UE-63: part name to model id (branch `wpue63`)
+
+`kspcore_game_model_id(part_name)` (`kspcore_game.h`): the snapshot `model_id` of a part by name, for the Unreal shell's inventory pictures
+and the placement ghost. It reads the game process's table and changes no state; `capi.inventory` checks it against `kspcore_game_model_name`.
+Run here: `capi.transfer`, `capi.inventory`, `capi.inventory_full` 3 of 3 passed. No state hash is expected to move; the full suite is CI's.

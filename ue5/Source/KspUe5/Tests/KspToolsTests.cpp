@@ -14,6 +14,8 @@
 #include "KspEditorScreen.h"
 #include "KspEditorUi.h"
 #include "KspEva.h"
+#include "KspEvaHost.h"
+#include "KspView.h"
 #include "KspHud.h"
 #include "KspInputDevice.h"
 #include "KspMapView.h"
@@ -948,7 +950,8 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	const int32 Carried = FDriver::SlotOf(*F.Container(Kerbal.PartId, FString()), TEXT("groundLight1"));
 	const FName PlaceButton = SKspInventoryGrid::SlotName(TEXT("place"), { Kerbal.PartId, FString(), Carried });
 	bool bCanPlace = false;
-	for (int32 Way = 0; Way < 8 && !bCanPlace; ++Way)
+	// the launch pad is no terrain: the kerbal walks on until the ground takes the lamp
+	for (int32 Way = 0; Way < 20 && !bCanPlace; ++Way)
 	{
 		F.Shell->GetInputDevice()->KeyDown(EKeys::W);
 		F.Step(250);
@@ -965,6 +968,8 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 		}
 		F.Step(10);
 		bCanPlace = F.Tools().Placement().bOk;
+		AddInfo(FString::Printf(TEXT("walk %d: ghost %d, placeable %d, altitude %.1f, %s"), Way, F.Tools().Placement().bReady, bCanPlace,
+			F.Sim().ActiveVessel() ? F.Sim().ActiveVessel()->Altitude : 0.0, *Eva().FsmState));
 		if (Way == 0)
 		{
 			TestTrue(TEXT("the ghost is there"), F.Tools().Placement().bReady);
@@ -988,11 +993,11 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 		const AKspCamera* Player = F.Shell->GetCamera();
 		const FVector Up = Player->GetActorUpVector();
 		const FVector Back = FVector::VectorPlaneProject(Player->GetActorForwardVector(), Up).GetSafeNormal();
-		const FVector Eye = At - Back * 250.0 + Up * 120.0;
+		const FVector Eye = At - Back * 200.0 + Up * 150.0 + Player->GetActorRightVector() * 170.0;
 		const FRotator Look = FRotationMatrix::MakeFromXZ(At - Eye, Up).Rotator();
 		F.Picture(Name, &Eye, &Look);
 	};
-	const FVector LampAt = F.Tools().Placement().Position;
+	const FVector LampAt = F.Shell->GetAnchor().ToWorld(F.Tools().Placement().Position);
 	CloseUp(TEXT("16b_ghost_close"), LampAt);
 	const int32 Vessels = F.Sim().Vessels().Num();
 	// core's own key: the jump key puts it down
@@ -1031,10 +1036,14 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 				F.Stage.Move(FStage::Centre(*Button));
 				F.Step(3);
 				F.Stage.Down();
-				F.Step(3);
 				F.Stage.Up();
-				F.Step(200);
+				// the lamp goes at once, its vessel when the retraction is over
+				F.Step(600);
 				bRetrieved = true;
+				for (const FKspScreenMessage& M : F.Shell->GetEvaHost()->GetMessages())
+				{
+					AddInfo(FString::Printf(TEXT("DBG message %s"), *M.Text));
+				}
 			}
 			break;
 		}
