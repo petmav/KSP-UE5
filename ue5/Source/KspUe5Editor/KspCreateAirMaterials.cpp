@@ -27,7 +27,7 @@ namespace
 {
 	// common head of the two vertex programs: the noise sample point, the depth test against the ship upstream, the wobbled length
 	const TCHAR* FlameHead = TEXT(
-		"float T = Time;\n"
+		"float T = CopyT;\n"
 		"float2 Uv = Uv0 * P2.w + float2(-Flow.w * 0.05, -Flow.w) * P3.x;\n"
 		"float3 L = normalize(Flow.xyz);\n"
 		"float3 N = normalize(Nw);\n"
