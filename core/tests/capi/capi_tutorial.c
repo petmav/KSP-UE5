@@ -257,6 +257,20 @@ static int step(player* p, pilot_fn pilot) {
         printf("    frame %d %s alt %.0f ap %.0f pe %.0f thr %.2f srf %.0f vs %.1f nodes %d in %.1f dv %.1f\n", p->frame, p->page,
                p->vessel ? p->vessel->altitude : 0.0, p->ap_alt, p->pe_alt, p->flight ? p->flight->throttle : 0.0f,
                p->vessel ? (double)p->vessel->surface_speed : 0.0, p->vessel ? (double)p->vessel->vertical_speed : 0.0, p->nodes, p->node_in, p->node_dv);
+    if (getenv("TUT_EXP") && p->vessel && p->frame % 25 == 0) {
+        static float q0[4];
+        const float* q = p->vessel->root_rotation;
+        double d = fabs((double)q[0]*q0[0]+q[1]*q0[1]+q[2]*q0[2]+q[3]*q0[3]);
+        printf("      exp %d %s rate %.3f thr %.2f mode %d dv %.0f in %.1f pe %.0f srf %.0f alt %.0f\n", p->frame, p->page, 2*acos(fmin(1.0,d))/(25*DT), p->flight ? p->flight->throttle : 0.0f, p->flight ? p->flight->sas_mode : 0, p->node_dv, p->node_in, p->pe_alt, p->vessel->surface_speed, p->vessel->altitude);
+        memcpy(q0, q, sizeof q0);
+    }
+    if (getenv("TUT_EXP") && p->vessel && p->frame % 25 == 0) {
+        static float q0[4];
+        const float* q = p->vessel->root_rotation;
+        double d = fabs((double)q[0]*q0[0]+q[1]*q0[1]+q[2]*q0[2]+q[3]*q0[3]);
+        printf("      exp %d %s rate %.3f thr %.2f sas %d mode %d dv %.0f in %.1f pe %.0f\n", p->frame, p->page, 2*acos(fmin(1.0,d))/(25*DT), p->flight ? p->flight->throttle : 0.0f, p->flight ? p->flight->sas_enabled : 0, p->flight ? p->flight->sas_mode : 0, p->node_dv, p->node_in, p->pe_alt);
+        memcpy(q0, q, sizeof q0);
+    }
     if (p->tut.active) pilot(p);
     return 1;
 }
@@ -360,6 +374,24 @@ static void pilot_suborbital(player* p) {
     }
 }
 
+/* "Lock Gimbal" in the part window of the engine */
+static void lock_gimbal(player* p, const char* engine) {
+    const kspcore_snapshot_view* s = kspcore_snapshot(p->sim);
+    kspcore_part_window_item items[64];
+    uint32_t i;
+    size_t n, k;
+    for (i = 0; i < s->part_count; ++i) {
+        const char* name = kspcore_game_model_name(s->parts[i].model_id);
+        if (!name || strcmp(name, engine) != 0 || !p->vessel || s->parts[i].vessel_id != p->vessel->id) continue;
+        n = kspcore_part_window(p->sim, s->parts[i].id, items, 64);
+        for (k = 0; k < n && k < 64; ++k)
+            if (strcmp(items[k].name, "gimbalLock") == 0 && p->n_cmds < 8) {
+                command(p, KSPCORE_CMD_PART_FIELD, (int)s->parts[i].id, items[k].module_index, 1.0);
+                p->cmds[p->n_cmds - 1].text = "gimbalLock";
+            }
+    }
+}
+
 /* TutorialAscent: the gravity turn after the target marker, the two stages, the circularisation after the maneuver node. */
 static void pilot_ascent(player* p) {
     if (is(p, "flightPlan")) {
@@ -386,19 +418,25 @@ static void pilot_ascent(player* p) {
         throttle_to(p, 0.0);
     } else if (is(p, "outOfAtmo") || is(p, "nearAp") || is(p, "circularize")) {
         const kspcore_burn_view* b = kspcore_view_burn(p->sim);
+        let_go(p);
         sas(p, 1);
+        if (p->page_frames == PRESS_AFTER) lock_gimbal(p, "liquidEngine3.v2");
         if (is(p, "outOfAtmo")) press_next(p);
-        if (p->nodes && p->navball && p->navball->valid) {
-            const double angle = steer(p, p->navball->maneuver_vector);
+        if (p->nodes && p->navball && p->flight && p->flight->valid) {
+            const float* v = p->navball->maneuver_vector;
+            const double len = sqrt((double)v[0] * v[0] + (double)v[1] * v[1] + (double)v[2] * v[2]);
+            const double angle = len > 0.0 ? acos(fmax(-1.0, fmin(1.0, v[2] / len))) : 3.14;
             const double half = b && b->valid && b->shown ? 0.5 * b->estimated_burn_time : 10.0;
-            if (p->node_in <= half + 0.5 && angle < 0.15)
-                throttle_to(p, p->node_dv > 30.0 ? 1.0 : p->node_dv > 1.0 ? 0.15 : 0.0);
+            const int burning = p->flight->throttle > 0.0f;
+            /* the SAS button for the maneuver node turns the ship */
+            const int mode = (p->flight->sas_usable & (1u << 9)) ? 9 : 1;
+            if (p->flight->sas_mode != mode && p->page_frames % 10 == 0) command(p, KSPCORE_CMD_SAS_MODE, mode, 0, 0.0);
+            /* a gentle burn: at full thrust this light stage turns faster than its wheel can hold it */
+            if (p->node_in <= 5.0 * half + 0.5 && angle < (burning ? 0.8 : 0.15))
+                throttle_to(p, p->node_dv > 15.0 ? 1.0 : p->node_dv > 1.0 ? 0.08 : 0.0);
             else
                 throttle_to(p, 0.0);
             if (is(p, "circularize")) press_next(p);
-        } else {
-            let_go(p);
-            throttle_to(p, 0.0);
         }
     } else {
         let_go(p);
