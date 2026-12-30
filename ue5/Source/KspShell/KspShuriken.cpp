@@ -816,6 +816,22 @@ void FKspShurikenSystem::Emit(const FKspShurikenStep& In, float AgeInFrame, floa
 			Point += Heading * (Random.FRand() * D.Length / FMath::Max(1e-3f, FMath::Cos(Theta)));
 		}
 	}
+	else if (D.Shape == 2)
+	{
+		// hemisphere (+z), as the sphere (WP-UE-72, the fireworks' palms)
+		Heading = FVector(Random.VRand());
+		Heading.Z = FMath::Abs(Heading.Z);
+		const float R = FMath::Pow(FMath::Lerp(Inner * Inner * Inner, 1.0f, Random.FRand()), 1.0f / 3.0f);
+		Point = Heading * (D.Radius * R);
+	}
+	else if (D.Shape == 10)
+	{
+		// circle in the xy plane, outwards (the ring burst)
+		const float Phi = Random.FRand() * FMath::DegreesToRadians(D.Arc);
+		const float Rho = FMath::Sqrt(FMath::Lerp(Inner * Inner, 1.0f, Random.FRand()));
+		Heading = FVector(FMath::Cos(Phi), FMath::Sin(Phi), 0.0);
+		Point = Heading * (D.Radius * Rho);
+	}
 	if (D.Shape >= 0)
 	{
 		Point = D.ShapePosition + D.ShapeRotation.RotateVector(Point * D.ShapeScale);
@@ -845,6 +861,20 @@ void FKspShurikenSystem::Emit(const FKspShurikenStep& In, float AgeInFrame, floa
 	P.Age = AgeInFrame;
 	Move(P, In, AgeInFrame);
 	Particles.Add(P);
+}
+
+void FKspShurikenSystem::EmitAt(const FKspShurikenStep& In, const FVector& Where, int32 Count)
+{
+	if (!Def)
+	{
+		return;
+	}
+	FKspShurikenStep At = In;
+	At.Location = At.PreviousLocation = Where;
+	for (int32 I = 0; I < Count; ++I)
+	{
+		Emit(At, 0.0f, 1.0f, 0.0f);
+	}
 }
 
 void FKspShurikenSystem::Push(const FVector& UnityVelocity, float Threshold)

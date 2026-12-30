@@ -1445,7 +1445,7 @@ TEST_CASE("WP-38c OrbitalConstructionContract: OnAccepted spawn request (orbit),
     // the map renderer is set up in the tracking station for an offered contract (ContractDefs.DisplayOfferedOrbits)
     int setups = 0;
     L38::FinePrintEnvironment::setupOrbitRenderer = [&](Contract&, Orbit&) { ++setups; };
-    L38::FinePrintEnvironment::cleanupOrbitRenderer = [] {};
+    L38::FinePrintEnvironment::cleanupOrbitRenderer = [](Contract&) {};
     {
         SceneScope sc(GameScenes::TRACKSTATION);
         ConfigNode save("SCENARIO");

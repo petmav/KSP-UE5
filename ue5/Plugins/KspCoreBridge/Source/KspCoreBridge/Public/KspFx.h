@@ -97,6 +97,9 @@ struct FKspFxAudio
 	/** AudioSource.minDistance / maxDistance, metres (logarithmic rolloff). */
 	float MinDistance = 1.0f, MaxDistance = 500.0f;
 	uint32 Plays = 0;
+	/** WP-UE-72: the source is at Place (body relative, UE cm) and on no part (a firework shell). */
+	bool bAtPlace = false;
+	FVector Place = FVector::ZeroVector;
 };
 
 /** One object of a part's `fx_*` lines (or of ModuleRCS): a particle system or a light of a Unity prefab (kspcore_fx_legacy). */
@@ -133,6 +136,9 @@ struct FKspFxEvent
 	FString Clip;
 	FString ClipFile;
 	float Volume = 0.0f, Pitch = 1.0f, MinDistance = 1.0f, MaxDistance = 500.0f;
+	/** As FKspFxAudio. */
+	bool bAtPlace = false;
+	FVector Place = FVector::ZeroVector;
 };
 
 struct FKspFxFrame

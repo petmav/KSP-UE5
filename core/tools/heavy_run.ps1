@@ -1,7 +1,8 @@
 # One heavy run at a time on this PC (user, 2026-12-30): builds, test suites and Unreal starts side by side have reset the machine several times.
 # Dot-source this file and call Enter-HeavyRun 'label' before the work, Exit-HeavyRun after it. run_tests.ps1 (not with -Ci) and the scripts in
 # ue5\Scripts do so themselves. What it does:
-#   * waits for its turn (a mutex shared by all worktrees; a killed process gives it back), then for enough free memory;
+#   * waits for its turn (a mutex shared by all worktrees; a killed process gives it back), then for enough free memory. First come, first
+#     served: a waiting run leaves a ticket in %LOCALAPPDATA%\ksp-heavy-queue, and only the oldest ticket of a living process tries the mutex;
 #   * puts this process and everything it starts into a job object: at most 32 GB together, 16 of the 32 threads, below-normal priority;
 #   * tells CMake, Ninja and ctest to start fewer processes;
 #   * notes start, end and peak memory in %LOCALAPPDATA%\ksp-heavy-run.log, written through to the disk: after a reset its last line without
@@ -75,17 +76,36 @@ function Write-HeavyLog([string]$Text) {
     } catch { Write-Host "heavy run: the log cannot be written: $($_.Exception.Message)" }
 }
 
+# The oldest ticket (file name: time, process id) whose process still runs; the tickets of ended processes are removed.
+function Get-FirstHeavyTicket([string]$Folder) {
+    foreach ($t in @([IO.Directory]::GetFiles($Folder) | Sort-Object)) {
+        $owner = 0
+        if (-not [int]::TryParse(([IO.Path]::GetFileName($t) -split '-')[-1], [ref]$owner)) { continue }
+        if (Get-Process -Id $owner -ErrorAction SilentlyContinue) { return $t }
+        try { [IO.File]::Delete($t) } catch { }
+    }
+    return $null
+}
+
 function Enter-HeavyRun([string]$Label) {
     # KSP_HEAVY_TURN: a script started by one that has the turn
     if ($env:KSP_HEAVY_OFF -eq '1' -or $env:KSP_HEAVY_TURN) { return }
     $mutex = New-Object Threading.Mutex($false, 'Global\KspHeavyRun')
     $wait = [Diagnostics.Stopwatch]::StartNew()
     $told = -1
+    $folder = Join-Path $env:LOCALAPPDATA 'ksp-heavy-queue'
+    [void][IO.Directory]::CreateDirectory($folder)
+    $ticket = Join-Path $folder ('{0:D19}-{1}' -f [DateTime]::UtcNow.Ticks, $PID)
+    [IO.File]::WriteAllText($ticket, $Label)
     while ($true) {
-        try { if ($mutex.WaitOne(5000)) { break } } catch [Threading.AbandonedMutexException] { break }
+        $first = Get-FirstHeavyTicket $folder
+        if ($null -eq $first -or $first -eq $ticket) {
+            try { if ($mutex.WaitOne(2000)) { break } } catch [Threading.AbandonedMutexException] { break }
+        } else { Start-Sleep -Milliseconds 700 }
         $m = [int][Math]::Floor($wait.Elapsed.TotalMinutes / 5)
         if ($m -ne $told) { $told = $m; Write-Host ("heavy run: waiting for the turn ({0:N0} s): {1}" -f $wait.Elapsed.TotalSeconds, $Label) }
     }
+    try { [IO.File]::Delete($ticket) } catch { }
     $script:HeavyMutex = $mutex
     $need = Get-HeavySetting 'KSP_HEAVY_MIN_FREE_GB' 24
     $told = $false

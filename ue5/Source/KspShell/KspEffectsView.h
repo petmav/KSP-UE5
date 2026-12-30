@@ -153,6 +153,8 @@ struct FKspEffectsFrame
 {
 	TArray<FKspGuestSystem> Guests;
 	TArray<FKspGuestGlow> Glows;
+	/** Systems another view has stepped itself and keeps until the next frame: only drawn (the fireworks, WP-UE-72). */
+	TArray<const FKspLegacySystem*> Stepped;
 	float Dt = 0.0f;
 	bool bPaused = false;
 	/** Map view: the flight-scale scene is hidden. */

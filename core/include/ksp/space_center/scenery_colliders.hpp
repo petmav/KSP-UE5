@@ -153,6 +153,9 @@ struct SceneryLaunchSite {
     std::string name, pqsName, launchSiteTransformURL, bundleName, prefabPath;
     std::vector<std::string> additionalPrefabPaths;
     std::vector<std::pair<std::string, std::string>> spawnPoints;   // (name, spawnTransformURL)
+    std::string launchSiteName, poiName;   // LaunchSite.launchSiteName (a tag), .poiName (WP-UE-71: the map's site nodes)
+    int nodeType = 0;                      // LaunchSite.nodeType (MapNode.SiteType)
+    bool requiresPOIVisit = false;
 };
 
 struct SceneryFacility {

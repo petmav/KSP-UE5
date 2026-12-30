@@ -13445,3 +13445,38 @@ OnDestroy, so nothing cleared it. A sim started in the same process after one th
 or a flight, had the career's limits (30 parts, no action groups, launch refused). Now the destructor runs OnDestroy, the listener belongs to
 the statics, and the end of a session clears them. Tests: `capi.career_shell` (fails without the fix, part limit 30) and a unit case in
 `test_progress.cpp`. Within one session the main menu's way was right before too.
+
+## WP-UE-72: what the shell needed for fireworks, port turning, name tables, control gauges and fairing variants (branch `wpue72`)
+
+All additions to the C interface are appended fields or new flags; nothing moved.
+
+- `kspcore_firework.h`: the launch, whistle and burst sound of a shell, its gravity and how long its trail lives; the host runs
+  `ModulePartFirework.ConfigureSoundFX` (`FireworkEnvironment::setPickerColor` stays unset).
+- `kspcore_flight_view`: `ctrl_pitch/yaw/roll`, `ctrl_x/y/z` (FlightCtrlState), `precision_mode`, `atmosphere` (the density the atmosphere
+  gauge shows).
+- `kspcore_fairing_panel`: `shader`, `specular_map`, `parameters`: what a part variant sets on the side panels' material
+  (`ModuleProceduralFairing.cs:591`), read from the variant's `EXTRA_INFO`. Textures and normal maps were already applied.
+- `FlightGlobals::Clear` now also resets `overrideOrbit` and `CollisionEnhancer::bypass`. Both outlived the flight scene while the pending
+  `disableOverride` that ends them was thrown away, so after leaving a flight within 2 s of `/setposition` the next vessel never unpacked.
+  `capi.debug` flies the case and fails without the two lines.
+- The shell hands the game's `career_prefab.cfg` to core before a mission (the CREW_NAMES tables of WP-FIX-27). No core change.
+
+**Numbers** (own runs, Windows RelWithDebInfo): `capi.debug`, `debug_reference`, `flight_slice`, `flight_slice_twin`, `kerbalx_orbit`,
+`firework`, `free_joints`, `fairing_deploy`, `lights`, `lights_cases`, `lights_reference`, `flight_mode`, `tools.wpfix20_unset_hooks` 13 of 13
+passed. Not run: the complete suite (CI).
+
+## WP-UE-71: map view extras and the planetary resource overlay (branch `wpue71`, core part)
+
+`kspcore_map.h` (`src/host/map_host.cpp`): launch site and KSC nodes, waypoint nodes and the navball's navigation marker, the
+contracts' target orbits, the click menus (patch, vessel, body, node), "warp to here", waypoint navigation and deletion, and the
+resource overlay (select, style, colour, cut-off, pixels). `ksp/resources/resource_overlay.hpp` ports `OverlayGenerator.cs`.
+
+The game host had left every `FinePrintEnvironment` seam unset (no waypoint was ever registered, no contract orbit made): they are now
+installed with the career seams and cleared with the career. This changes behaviour: waypoint and orbit contracts can now progress.
+
+Own runs (Windows): `WP-UE-71*` unit case 94 assertions passed (four textures against `core/tools/wpue71/overlay_reference.py`,
+`testdata/reference/wpue71_overlay.json`, byte for byte); `capi.map` passed; the unit cases matching `*ineprint*`, `*aypoint*`,
+`*ontract*` passed (59 with the new one). The complete suite was left to CI.
+
+Deviations: a launch site stands at its PQSCity's place (the data has no spawn transform); "View in Tracking Station" is offered but
+the shell shows it disabled. Left: `VesselLabels` (the flight view's floating labels), Making History's sites (no DLC installed).

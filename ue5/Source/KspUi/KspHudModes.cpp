@@ -3,6 +3,7 @@
 // this shell's (the canvas transforms are not extracted): KSP has them in this order at the lower left too.
 #include "KspHud.h"
 #include "KspHudAssets.h"
+#include "KspHudGauges.h"
 #include "KspNavball.h"
 #include "KspSim.h"
 #include "Styling/CoreStyle.h"
@@ -121,6 +122,7 @@ TSharedRef<SWidget> SKspHud::BuildModes()
 void SKspHud::UpdateModes(const FKspFlightUiView& Ui, bool bMapView)
 {
 	bMapShown = bMapView;
+	ControlGauges->SetDocking(Ui.bValid && Ui.Mode == KspFlightUi::Docking);
 	Controls["ModePanel"]->SetVisibility(Ui.bValid ? EVisibility::Visible : EVisibility::Collapsed);
 	Controls["DockingPanel"]->SetVisibility(Ui.bValid && Ui.Mode == KspFlightUi::Docking ? EVisibility::Visible : EVisibility::Collapsed);
 	// StageManager.Visible alone decides over the list, in every mode (StageManager.cs:1357)

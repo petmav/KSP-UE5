@@ -54,6 +54,7 @@ private:
 	TArray<FClick> Clicks;
 	TArray<TPair<uint32, bool>> Picked;
 	int32 OpenApp = 0;
+	FKspMapOverlay Overlay;
 	double ClickStart = -1.0;
 	/** The crew of the parts with a portrait, for the number a kerbal has in its part. */
 	TMap<FString, int32> CrewIndex;

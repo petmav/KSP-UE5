@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KspMapExtras.h"
 #include "KspView.h"
 #include "Widgets/SLeafWidget.h"
 
@@ -28,6 +29,10 @@ public:
 
 	void Construct(const FArguments& Args, const FKspHudAssets* InAssets) { Assets = InAssets; }
 	void SetView(const FKspNavballView& InView);
+	/** NavWaypoint.cs's marker (WP-UE-71) with the waypoint's icon. */
+	void SetWaypoint(const FKspNavWaypoint& InWaypoint, const FKspHudSprite* InSprite);
+	/** Where it is drawn, as MarkerOffset. False: not drawn. */
+	bool WaypointOffset(FVector2f& Out) const;
 	/** Where a marker (KspMarker::*, or KspMarker::Count: the burn vector) is drawn: x right, y down from the centre in ball radii. False: not drawn. */
 	bool MarkerOffset(int32 Index, FVector2f& Out) const;
 
@@ -41,6 +46,8 @@ public:
 private:
 	const FKspHudAssets* Assets = nullptr;
 	FKspNavballView View;
+	FKspNavWaypoint Waypoint;
+	const FKspHudSprite* WaypointSprite = nullptr;
 };
 
 /**
@@ -65,6 +72,11 @@ public:
 		const FWidgetStyle& Style, bool bEnabled) const override;
 	virtual FVector2D ComputeDesiredSize(float) const override;
 	const FKspHudSprite* GetSprite() const { return Sprite; }
+	void SetTint(const FColor& InTint)
+	{
+		Tint = InTint;
+		Invalidate(EInvalidateWidgetReason::Paint);
+	}
 	void SetSprite(const FKspHudSprite* InSprite)
 	{
 		Sprite = InSprite;
@@ -74,4 +86,5 @@ public:
 private:
 	const FKspHudSprite* Sprite = nullptr;
 	bool bWholeCell = false;
+	FColor Tint = FColor::White;
 };

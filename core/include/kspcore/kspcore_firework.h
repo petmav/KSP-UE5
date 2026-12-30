@@ -12,6 +12,8 @@ extern "C" {
 
 #define KSPCORE_FIREWORK_FLYING 1u /* a rigid body on its way: the trail effect goes with it */
 #define KSPCORE_FIREWORK_BURST 2u  /* the burst, at the place the shell reached; listed for burst_duration seconds */
+#define KSPCORE_FIREWORK_ATMOSPHERE 4u /* launched inside the atmosphere: only then does it sound (ModulePartFirework.cs:497) */
+#define KSPCORE_FIREWORK_RANDOM_ORIENTATION 8u /* FireworkFXDefinition.randomizeBurstOrientation of the burst */
 
 typedef struct kspcore_firework {
     uint32_t struct_size;
@@ -30,6 +32,12 @@ typedef struct kspcore_firework {
     float trail_color[2][4]; /* primary, secondary */
     const char* burst_effect; /* the prefab names of the two effects (FIREWORKFX_DEFINITION prefabName), "" none */
     const char* trail_effect;
+    /* appended (WP-UE-72) */
+    float min_trail_life, max_trail_life; /* FireworkFXDefinition of the trail: the trail particles live burst_time, clamped to these; -1: not given */
+    float gravity[3];          /* m/s^2, the frame of `position`: the force on the burst's particles (FireworkFXComponent.setParticlesCBGravity) */
+    const char* crackle_clip;  /* game database names (GameData path without extension), "" none */
+    const char* whistle_clip;  /* plays from the launch to the burst, FLYING and ATMOSPHERE */
+    const char* explosion_clip; /* plays at the burst */
 } kspcore_firework;
 
 /* The count, and in *out the array (NULL when empty), valid with everything it points to until the next call or the next kspcore_frame. */

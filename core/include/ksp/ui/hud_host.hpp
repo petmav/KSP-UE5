@@ -69,6 +69,9 @@ struct FlightStatus {
     bool sas = false, rcs = false, sasUiVisible = false;
     int sasMode = 0;
     uint32_t sasShown = 0, sasUsable = 0, sasLit = 0;
+    float pitch = 0.0f, yaw = 0.0f, roll = 0.0f, x = 0.0f, y = 0.0f, z = 0.0f;
+    bool precisionMode = false;
+    float atmosphere = 0.0f;
 };
 
 // the flight scene's objects the panels read that are no statics of their own (the game host sets and clears them)
