@@ -321,7 +321,7 @@ Approximations:
 - Haze: all kinds use the ground's. In the game "Aerial Cutout" has a fog colour and density of its own and the other shaders have none.
 - "Diffuse Wrapped": half of the light goes to the engine with its shadows, the rest is given out by the material.
 - `recieveShadows` false is not honoured (Unreal has no such switch per component). KSP's default settings make it true for every kind.
-- The shaded side is nearly black, on the ground as well: the scene's ambient is 0.1 against 3.2 of the Sun. KSP's own ambient light is not
+- (Until WP-UE-11f, see "Scene light".) The shaded side is nearly black, on the ground as well: the scene's ambient is 0.1 against 3.2 of the Sun. KSP's own ambient light is not
   wired to it.
 
 Open:
@@ -1160,41 +1160,54 @@ Nothing was compared with the running game.
 Runs (WP-UE-14d, main `15d0d4f4` merged, fresh core build): ctest 82 / 82; Unreal suite with renderer 51 / 51 (`Slice.HeadlessParity`,
 `Input.DeviceParity` included: hash `2c4ae66445a41c81`, unchanged). Pictures: `D:/Projects/KSP-shots/wpue14d/` (not in git).
 
-## Scene light: the game's ambient and sunlight (WP-UE-11e, branch `wpue11e`): NOT finished, off by default
+## Scene light: the game's ambient and sunlight (WP-UE-11e, finished by WP-UE-11f): on by default
 
 Core computes the scene's ambient light and the sun's fade as the game does (`core/include/kspcore/kspcore_light.h`, `core/STATUS.md`
 "WP-UE-11e"); the values the game keeps in its scene files come from `Tools/extract_scene_light.py` into `GameAssets/scene_light.json`.
-`UKspSceneLight` puts them on the materials (`MPC_Ksp`: `AmbientGamma`, `SunGamma`, `ScaledSunGamma`, `Up`), switches the engine's tone
-curve off and lets the post-process material `M_KspGammaLight` redo the game's sum, albedo * (ambient + light * N.L) as display values,
-for every lit surface.
+`UKspSceneLight` puts them on the materials (`MPC_Ksp`: `AmbientGamma`, `SunGamma`, `ScaledSunGamma`), gives the engine's sun its strength
+and switches tone curve and exposure off. `ksp.Light 0`, or no `scene_light.json`, gives the shell's older light (white sun of 10 lux,
+ambient 0.1, tone curve). The space center has the light of its own scene file; the editor halls keep their own lights.
 
-**State.** `ksp.Light 1` switches it on, the default is 0: the light the shell had before (white sun of 10 lux, ambient 0.1, the engine's
-tone curve). Without `scene_light.json` it is off too. Reasons for the default: `KspUe5.Light.Surfaces` failed in every run the branch
-made (cause not found; its last build was never run), and the branch is older than the part masters of WP-UE-10d.
+**How it works.** KSP adds light in display values: albedo * (ambient + sun * N.L), and its shadows leave a quarter of the sun
+(`shadowStrength` 0.752). Every lit master works out both ends itself (`KspUe5Editor/KspMaterialLight.h`): what it shows in the shadow is
+emissive, and the base colour is what the engine's sun turns into exactly the difference. The engine only decides who is in the shadow.
+There is one set of materials for both lights (`AmbientGamma.w` is the switch), and no post-process pass (`M_KspGammaLight` is gone).
 
-| run on the branch, 2026-12-23 | result |
+**Why `KspUe5.Light.Surfaces` had always failed** (four independent causes):
+
+| cause | measured | now |
+|---|---|---|
+| the test's picture was encoded twice: an `RTF_RGBA8_SRGB` target made in code keeps display gamma 1, so the tone mapper raises to 2.2 and the card encodes again | 0.06 came back as 42 to 47 instead of 69 of 255. **Every picture the tests ever saved was too dark in the shadows**; the player's window was right | `RTF_RGBA8` with `TargetGamma` 2.2, as a window |
+| the test never set the direction to the sun that the part masters read | wrong lit and shadowed values | set as `UKspSkyView` does |
+| a cast shadow took a part of the light away in linear light | shadowed parts too dark | the shadowed value is computed in gamma space |
+| the sun's colour was stored as linear bytes, which the engine reads as sRGB | 2.6 % of the red missing: 252 for 255 | stored as sRGB |
+
+**The ground's highlight.** The first pictures showed white grass against a low sun, and noon ground that was too dark. The game's terrain
+shader is Unity's Standard shader in gamma space (constants of BRDF1 and the square root of the highlight, read from the compiled shader
+with `Tools/print_shader.py`), which the shell had approximated with Lambert and this engine's highlight. Ground and Standard scatter now
+compute it, without the reflection probe's term.
+
+Results (2026-12-30; pictures in `Saved/Shots/wpue11f`, not in the repository):
+
+| test | result |
 |---|---|
-| `KspUe5.Light.Flight` (values on the pad, at night, in orbit, on the map, on the Mun) | passed |
-| `KspUe5.Light.Surfaces` (grey planes against the game's sum, 2.5 of 255) | failed; the test prints what the light material sees (lines `DIAG`) |
+| `KspUe5.Light.Surfaces`: nine surfaces (parts, ground, scenery, scatter, three with a highlight) in four lights, turned away, half lit, fully lit, in a cast shadow | worst 1.3 of 255 on the screen (limit 2.5, unchanged); the engine's linear light alone would be 59.5 off |
+| `KspUe5.Parts.ShaderFormula`: now under both lights, with the same masters | passes; shadowed point 85.5 for the game's 85.5 |
+| `Tools/ground_colour_check.py`: ten ground points against the game's shader written again in Python | mean 9 of 255; eight points within 12, two up to 36 off. Those two were off before the highlight too: open |
+| a picture of the pad, 1280 x 720, in the test (median of 120) | 3.5 ms with `ksp.Light 0`, 3.2 ms with 1; in the run before 6.3 and 6.2: no cost to be seen above the noise |
+| rendered groups Parts, Light, Sky, Ocean, Scatter, Scenery, Terrain, Lamps, Textures, Shell, Career, Map, Menu, Editor, Eva, Effects, Slice, Bridge, Sim, FlightScreen, Hud, Input | 82 tests: 80 passed at once, `Sky.MapView` and `Effects.Legacy` after a fix each (the glow of the air and a test's lamps still had the old light's unit) |
+| state hashes | unchanged: `98776b45d794cd63`, `ed25afc287f3686e` |
 
-**What the merge with WP-UE-10d changed** (branch `uenext`; compiled, the shader code checked with the Windows shader compilers `fxc` and
-`dxc`, never drawn). `AmbientGamma.w` is the switch all materials read: 0 (light off) gives the formulas of the materials as they were,
-1 the game's sum.
+What a player sees: noon ground and grass no longer wash out, and the far ground meets the space center's grass; shadows, dusk and night
+stay readable; the night side in space is darker than before, by the game's formula. The light keeps its full strength until the sun is on the
+horizon and fades below it (`Sun.cs:166-171`).
 
-- Part masters: they make the game's sum themselves. With the light on they take the game's ambient and sunlight instead of 0.1 and white,
-  and work in the light's units (display value 1 = scene colour 1).
-- They mark themselves with an ambient occlusion of 254 / 255, and `M_KspGammaLight` leaves marked pixels alone, else the sum would be
-  made twice. Limit: where the sun's shadow keeps a part of the light, a part takes that part in linear light.
-- Ocean, scaled planets and scatter hold both formulas. The ocean stays in the early translucency pass (WP-UE-11e had moved it behind
-  `M_KspGammaLight`), so with the light on the water is corrected by the sea floor's colour: open.
-- Smoke is not lifted (`ksp.SmokeLift`) when the light is on: there is no tone curve to make up for.
-- Leaving the flight puts the collection's defaults back, so that the space center and the editor keep their own light.
+Exact: sunlit, shadowed and turned-away points, to the depth of the base colour. Approximate: the soft edge of a shadow mixes in linear
+light; a lamp on a pixel with a bright highlight sees a normal that is turned towards the sun. Own choice, never compared with the game: the
+brightness of the sky and of the air around a planet (this engine's atmosphere).
 
-**Files.** `MPC_Ksp` and `M_KspGammaLight` are WP-UE-11e's; every other material is main's file, made before this merge. They look right
-with the light off. For `ksp.Light 1` run `Scripts\create_materials.ps1 -SceneLight` first.
-
-Open: the failing test; the ocean with the light on; `ksp.Light.SkyGround` (more light from the sky than from the ground, a deviation,
-off at 0) and `Tools/ground_colour_check.py` (ground points of `KspUe5.Light.Flight` against the game's ground shader) have no recorded result.
+Open: the two ground points; the reflection probe's term; a one-pixel gap between two ocean quads off the space center, there with the old
+light too, shows more against the darker water; a comparison with a picture of the running game.
 
 ## The editor on screen: VAB and SPH (WP-UE-41, branch `wpue41`)
 
@@ -1506,7 +1519,7 @@ back, up, board; then a change of scene; nothing missing, all objects freed), `.
 `Saved/ksp/eva/shots`; it wants the game's parts (`KSP_GAME_ROOT`). In ctest: `tools.ue5_eva_extract`, `ue5.eva_pose_data`, `ue5.eva_pose` (all pass).
 
 **Seen in the pictures** (pad, ladder, orbit, night, all eight kerbals in a row): suits, faces, helmets, backpacks and the hatch window are right. In the shade the
-suits are nearly black; that is the scene's light (OPEN-WORK row 20), the pad and the pod have it too.
+suits are nearly black; that was the scene's light and the test's own picture target, both put right by WP-UE-11f ("Scene light").
 
 ### Equal runs
 `KspUe5.Slice.KerbalXToOrbit` flies the same ascent as ctest's `capi.kerbalx_orbit` and compares the end hash. On 2026-12-30 the two differed (`ed25afc287f3686e` and
@@ -1673,11 +1686,8 @@ Flight only; `UKspPartExtras` (KspShell) draws what `kspcore_lamps.h` and `kspco
 - **Fairing panels**: core's meshes on the fairing part while closed, on an actor of their own when jettisoned, with the values of
   Resources `Procedural/FairingsFlightMat` (resources.assets, pathID 34) and the fairing's textures.
 
-**Part masters.** `create_materials.ps1` makes the part masters without the unfinished scene light (WP-UE-11e), as the committed ones are;
-`-SceneLight` compiles it in, and such masters fail `KspUe5.Parts.ShaderFormula` even while the light is off (the sunlit side comes out about a
-fifth too dark), so they are not committed. The six masters here were made with the commandlet of `8aec582c2` plus the `BurnColor` lines. A
-complete regeneration with today's script was tested too (2026-12-30): `Parts`, `Sky`, `Ocean`, `Scatter`, `Terrain` rendered, 15 of 15. Each run
-writes every file anew: commit only the materials you changed.
+**Part masters.** The six masters here were made with the commandlet of `8aec582c2` plus the `BurnColor` lines; WP-UE-11f made the lit
+ones again with the scene's light in them. Each run of `create_materials.ps1` writes every file anew: commit only the materials you changed.
 
 Deviations and limits:
 - three RGB sliders instead of the game's colour picker widget;

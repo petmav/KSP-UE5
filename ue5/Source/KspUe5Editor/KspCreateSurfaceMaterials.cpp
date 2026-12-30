@@ -5,6 +5,7 @@
 // thinner the higher the camera is; the engine's is switched off where they are drawn (UKspSkyView::SetSurfaceHaze). Left out:
 // _oceanFogDistance (a camera under water) and _fogColor (a share of 1 in 100,000). Unity's x, y, z are this engine's Y, Z, X.
 #include "KspCreateSurfaceMaterials.h"
+#include "KspMaterialLight.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/Texture2D.h"
@@ -14,6 +15,7 @@
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionLocalPosition.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
+#include "Materials/MaterialExpressionPixelNormalWS.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
@@ -113,6 +115,15 @@ namespace
 			return P;
 		}
 
+		/** The inputs of KSP_LIGHT_SUM, and Amb for the light without the game's values. */
+		void Light()
+		{
+			In(TEXT("Sun"), Shared(TEXT("Sun")));
+			In(TEXT("Amb"), Shared(TEXT("Ambient")));
+			In(TEXT("AmbG"), Shared(TEXT("AmbientGamma")));
+			In(TEXT("SunG"), Shared(TEXT("SunGamma")));
+		}
+
 		/** Where the quad stands on the planet: UKspTerrainView's custom primitive data 0-2, metres in the body's frame. */
 		UMaterialExpression* QuadOrigin()
 		{
@@ -155,12 +166,12 @@ bool KspSurfaceMaterials::CreateOcean(UMaterialParameterCollection* Collection, 
 	FSurfaceGraph G(TEXT("M_KspOcean"), Collection);
 	G.Material->SetShadingModel(MSM_Unlit);
 	G.Material->BlendMode = BLEND_Translucent;   // the sea floor shows through where one looks down into the water
-	// with the scene, so that a capture of the scene colour has it and the fading planet stays in front of it. With ksp.Light 1 this puts the
-	// water under M_KspGammaLight too, which then corrects it by the floor's colour (WP-UE-11e drew it after that pass: MTP_AfterDOF)
+	// with the scene, so that a capture of the scene colour has it and the fading planet stays in front of it
 	G.Material->TranslucencyPass = MTP_BeforeDOF;
 	G.Material->bComputeFogPerPixel = true;
 
 	G.Code(TEXT(
+		KSP_LIGHT_MACROS
 		"float3 Place = Origin.xyz + Local / 100.0;\n"
 		"float3 D = normalize(Place).yzx, W = abs(D);\n"
 		"float Dist = Depth / 100.0;\n"
@@ -185,8 +196,8 @@ bool KspSurfaceMaterials::CreateOcean(UMaterialParameterCollection* Collection, 
 		// Blinn-Phong; PQSMod_OceanFX takes the highlight away as the camera turns down to the planet
 		"float Down = acos(clamp(dot(ResolvedView.ViewForward, normalize(Eye)), -1, 1)) / 3.14159265;\n"
 		"float3 S = pow(saturate(dot(Up, normalize(V + Sun.xyz))), Shininess * 128) * Gloss * (1 - saturate((Down - 0.5) * 2)) * saturate(dot(Up, Sun.xyz) * 8 + 0.5);\n"
-		// ksp.Light 1: the game's sum, in gamma space: ambient and sunlight on the colour, the highlight added
-		"if (Ambient.w > 0.5) return pow(max(C * (Ambient.rgb + Light.rgb * saturate(dot(Up, Sun.xyz))) + S * Light.rgb, 0), 2.2);\n"
+		// the game's light: its sum, in gamma space: ambient and sunlight on the colour, the highlight added
+		"if (Ambient.w > 0.5) return KSP_LIN(max(C * (Ambient.rgb + Light.rgb * saturate(dot(Up, Sun.xyz))) + S * Light.rgb, 0));\n"
 		"float3 Lit = pow(C, 2.2);\n"
 		"return Lit * (saturate(dot(Up, Sun.xyz)) * Sun.w + Amb.rgb) + (pow(C + S, 2.2) - Lit) * Sun.w;"), CMOT_Float3);
 	G.Out(TEXT("Alpha"), CMOT_Float1);
@@ -303,7 +314,7 @@ bool KspSurfaceMaterials::CreateGround(UMaterialParameterCollection* Collection,
 		"float3 Far = fogColorRamp.SampleLevel(fogColorRampSampler, float2(clamp(-dot(normalize(Radial), Sun.xyz), 0.5 / 512, 1 - 0.5 / 512), 0.5), 0).rgb;\n"
 		"Mixed = lerp(Mixed, Far, 1 - exp(Dist * globalDensity * Thin.x)) * albedoBrightness;\n"
 		"Mixed *= 1 - max(specularColor.r, max(specularColor.g, specularColor.b));\n"
-		"return pow(saturate(Mixed), 2.2);"), CMOT_Float3);
+		"return saturate(Mixed);"), CMOT_Float3);
 	G.Out(TEXT("Turned"), CMOT_Float3);
 	G.Out(TEXT("Smooth"), CMOT_Float1);
 	UMaterialExpressionCustom* Ground = G.Main;
@@ -345,21 +356,39 @@ bool KspSurfaceMaterials::CreateGround(UMaterialParameterCollection* Collection,
 	UMaterialExpression* World = G.Transform(Ground, 1, false);
 	UMaterialExpressionCustom* Rough = G.Code(TEXT("return 1 - Smooth;"), CMOT_Float1);
 	G.In(TEXT("Smooth"), Ground, 2);
-	UMaterialExpressionCustom* Shine = G.Code(TEXT("return saturate(pow(Grey.g, 2.2) / 0.08);"), CMOT_Float1);   // this engine's Specular 1 is a reflectance of 0.08
+	// this engine's highlight only without the game's light; its Specular 1 is a reflectance of 0.08
+	UMaterialExpressionCustom* Shine = G.Code(TEXT("return Game.w < 0.5 ? saturate(pow(Grey.g, 2.2) / 0.08) : 0;"), CMOT_Float1);
+	G.In(TEXT("Game"), G.Shared(TEXT("AmbientGamma")));
 	UMaterialExpressionVectorParameter* Grey = G.Add<UMaterialExpressionVectorParameter>();
 	Grey->ParameterName = TEXT("_specularColor");
 	Grey->DefaultValue = FLinearColor(0.2f, 0.2f, 0.2f, 0.2f);
 	G.In(TEXT("Grey"), Grey);
-	UMaterialExpressionCustom* Glow = G.Code(TEXT("return Base * Amb.rgb;"), CMOT_Float3);
-	G.In(TEXT("Base"), Ground);
-	G.In(TEXT("Amb"), G.Shared(TEXT("Ambient")));
+	UMaterialExpressionCustom* Lit = G.Code(TEXT(
+		KSP_LIGHT_MACROS
+		"float3 C = Colour;\n"
+		"float3 KspN = normalize(Nrm), F0 = Grey.rgb;\n"
+		"float Rough = 1 - Smooth;\n"
+		"Turned = KspN;\n"
+		"if (AmbG.w < 0.5) { C = pow(C, 2.2); Glow = C * Amb.rgb; return C; }\n"
+		KSP_LIGHT_STANDARD
+		KSP_LIGHT_SUM
+		"Turned = KspNormal;\n"
+		"return KspBase;"), CMOT_Float3);
+	G.Out(TEXT("Glow"), CMOT_Float3);
+	G.Out(TEXT("Turned"), CMOT_Float3);
+	G.In(TEXT("Colour"), Ground);
+	G.In(TEXT("Nrm"), World);
+	G.In(TEXT("Smooth"), Ground, 2);
+	G.In(TEXT("Grey"), Grey);
+	G.In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
+	G.Light();
 
 	UMaterialEditorOnlyData* Out = G.Material->GetEditorOnlyData();
-	Out->BaseColor.Connect(0, Ground);
-	Out->Normal.Connect(0, World);
+	Out->BaseColor.Connect(0, Lit);
+	Out->Normal.Connect(2, Lit);
 	Out->Roughness.Connect(0, Rough);
 	Out->Specular.Connect(0, Shine);
-	Out->EmissiveColor.Connect(0, Glow);
+	Out->EmissiveColor.Connect(1, Lit);
 	return G.Save();
 }
 
@@ -373,22 +402,39 @@ bool KspSurfaceMaterials::CreateScatter(UMaterialParameterCollection* Collection
 
 	// The colour as the game's shaders of these objects have it, then the haze of the ground they stand on, so that they go into the
 	// distance with it. "Diffuse Wrapped" lights by (N.L / 2 + 1 / 2) * _Diff: the part with N.L goes to the engine, which knows the
-	// shadows, the rest is given out here. With ksp.Light 1 the engine is handed a normal with exactly that N.L instead (below), so that
-	// M_KspGammaLight reads it like any other surface.
+	// shadows, the rest is given out here; under the game's light KSP_LIGHT_SUM does it. The highlight there is the Standard shader's, or
+	// Blinn-Phong with the texture's alpha as its strength (Power not 0).
 	G.Code(TEXT(
+		KSP_LIGHT_MACROS
 		"float4 Tex = Texture2DSample(MainTex, MainTexSampler, Uv * MainTexST.xy + MainTexST.zw);\n"
 		"float3 C = lerp(Tex.rgb * Color.rgb, lerp(Tex.rgb, Color.rgb, Color.a), Over);\n"
 		"C *= lerp(1, Texture2DSample(Detail, DetailSampler, Uv * DetailST.xy + DetailST.zw).rgb * 2, Detailed) * Dim;\n"
 		"float Haze = 1 - exp(Depth / 100.0 * HazeDensity * Thin.x);\n"
 		"float3 Far = FogRamp.SampleLevel(FogRampSampler, float2(clamp(-dot(normalize(Radial), Sun.xyz), 0.5 / 512, 1 - 0.5 / 512), 0.5), 0).rgb * HazeLight;\n"
 		"float3 Own = pow(saturate(C), 2.2), Whole = pow(saturate(lerp(C, Far, Haze)), 2.2);\n"
-		"Glow = Whole * Amb.rgb + (Game.w > 0.5 ? 0 : 1) * (Own * (1 - Haze) * Wrapped * Diff * 0.5 * (1 + min(dot(N, Sun.xyz), 0)) * Sun.w);\n"
-		"Specular = Shine * lerp(1, Tex.a, ShineByAlpha) * (1 - Haze);\n"
-		"Roughness = saturate(Rough - Tex.a * Gloss);\n"
-		"return Game.w > 0.5 ? Whole : lerp(Whole, lerp(Own * Diff * 0.5, Whole, Haze), Wrapped);"), CMOT_Float3);
+		"Specular = AmbG.w < 0.5 ? Shine * lerp(1, Tex.a, ShineByAlpha) * (1 - Haze) : 0;\n"
+		"Roughness = saturate(RoughMax - Tex.a * Gloss);\n"
+		"float3 KspN = normalize(Mapped), F0 = SpecColor.rgb;\n"
+		"float Rough = Roughness;\n"
+		"Turned = KspN;\n"
+		"if (AmbG.w < 0.5)\n"
+		"{\n"
+		"	Glow = Whole * Amb.rgb + Own * (1 - Haze) * Wrapped * Diff * 0.5 * (1 + min(dot(N, Sun.xyz), 0)) * Sun.w;\n"
+		"	return lerp(Whole, lerp(Own * Diff * 0.5, Whole, Haze), Wrapped);\n"
+		"}\n"
+		"C = saturate(lerp(C, Far, Haze));\n"
+		KSP_LIGHT_STANDARD
+		"if (!any(F0) || Power > 0) KspDiffuse = KspCosL;\n"
+		"if (Power > 0) KspShine = KspCosL > 0.001 ? F0 * Tex.a * pow(KspCosH, Power) : 0;\n"
+		"if (Wrapped > 0.5) KspDiffuse = saturate((dot(KspN, Sun.xyz) * 0.5 + 0.5) * Diff);\n"
+		"KspShine *= 1 - Haze;\n"
+		KSP_LIGHT_SUM
+		"Turned = KspNormal;\n"
+		"return KspBase;"), CMOT_Float3);
 	G.Out(TEXT("Glow"), CMOT_Float3);
 	G.Out(TEXT("Specular"), CMOT_Float1);
 	G.Out(TEXT("Roughness"), CMOT_Float1);
+	G.Out(TEXT("Turned"), CMOT_Float3);
 	UMaterialExpressionCustom* Main = G.Main;
 	UMaterialExpressionCustom* Radial = G.Code(TEXT("return normalize(Origin.xyz);"), CMOT_Float3);
 	G.In(TEXT("Origin"), G.QuadOrigin());   // UKspScatterView's custom primitive data: the component's place on the planet
@@ -398,9 +444,7 @@ bool KspSurfaceMaterials::CreateScatter(UMaterialParameterCollection* Collection
 	G.In(TEXT("Radial"), G.Transform(Radial, 0, false));
 	G.In(TEXT("Depth"), G.Add<UMaterialExpressionPixelDepth>());
 	G.In(TEXT("N"), G.Add<UMaterialExpressionVertexNormalWS>());
-	G.In(TEXT("Game"), G.Shared(TEXT("AmbientGamma")));
-	G.In(TEXT("Sun"), G.Shared(TEXT("Sun")));
-	G.In(TEXT("Amb"), G.Shared(TEXT("Ambient")));
+	G.Light();
 	G.In(TEXT("Thin"), G.Shared(TEXT("Air")));
 	G.Texture(TEXT("MainTex"), White);
 	G.Texture(TEXT("Detail"), White);
@@ -408,9 +452,11 @@ bool KspSurfaceMaterials::CreateScatter(UMaterialParameterCollection* Collection
 	G.Vector(TEXT("MainTexST"), FLinearColor(1, 1, 0, 0));
 	G.Vector(TEXT("DetailST"), FLinearColor(1, 1, 0, 0));
 	G.Vector(TEXT("Color"), FLinearColor(1, 1, 1, 1));
+	G.Vector(TEXT("SpecColor"), FLinearColor(0, 0, 0, 0));
+	G.In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
 	const TPair<const TCHAR*, float> Numbers[] = { { TEXT("Over"), 0.0f }, { TEXT("Detailed"), 0.0f }, { TEXT("Dim"), 1.0f }, { TEXT("Wrapped"), 0.0f },
-		{ TEXT("Diff"), 1.0f }, { TEXT("Shine"), 0.0f }, { TEXT("ShineByAlpha"), 0.0f }, { TEXT("Rough"), 1.0f }, { TEXT("Gloss"), 0.0f },
-		{ TEXT("HazeDensity"), 0.0f }, { TEXT("HazeLight"), 1.0f } };
+		{ TEXT("Diff"), 1.0f }, { TEXT("Shine"), 0.0f }, { TEXT("ShineByAlpha"), 0.0f }, { TEXT("RoughMax"), 1.0f }, { TEXT("Gloss"), 0.0f },
+		{ TEXT("Power"), 0.0f }, { TEXT("HazeDensity"), 0.0f }, { TEXT("HazeLight"), 1.0f } };
 	for (const TPair<const TCHAR*, float>& Value : Numbers)
 	{
 		G.Scalar(Value.Key, Value.Value);
@@ -423,31 +469,20 @@ bool KspSurfaceMaterials::CreateScatter(UMaterialParameterCollection* Collection
 	G.Texture(TEXT("BumpMap"), FlatNormal);
 	G.Vector(TEXT("BumpMapST"), FLinearColor(1, 1, 0, 0));
 
-	// "Diffuse Wrapped" with ksp.Light 1: N' with N'.L = (N.L / 2 + 1 / 2) * _Diff, turned in the plane of N and L
 	G.Material->bTangentSpaceNormal = false;
 	UMaterialExpressionTransform* Mapped = G.Add<UMaterialExpressionTransform>();
 	Mapped->Input.Connect(0, Bent);
 	Mapped->TransformSourceType = TRANSFORMSOURCE_Tangent;
 	Mapped->TransformType = TRANSFORM_World;
-	UMaterialExpressionCustom* Turned = G.Code(TEXT(
-		"float3 M = normalize(N);\n"
-		"if (Wrapped < 0.5 || Game.w < 0.5) return M;\n"
-		"float C = dot(M, Sun.xyz), To = saturate((C * 0.5 + 0.5) * Diff);\n"
-		"float3 Side = M - Sun.xyz * C;\n"
-		"Side = dot(Side, Side) > 1e-8 ? normalize(Side) : normalize(cross(Sun.xyz, abs(Sun.x) < 0.9 ? float3(1, 0, 0) : float3(0, 1, 0)));\n"
-		"return Sun.xyz * To + Side * sqrt(1 - To * To);"), CMOT_Float3);
-	G.In(TEXT("N"), Mapped);
-	G.In(TEXT("Game"), G.Shared(TEXT("AmbientGamma")));
-	G.In(TEXT("Sun"), G.Shared(TEXT("Sun")));
-	G.Scalar(TEXT("Wrapped"), 0.0f);
-	G.Scalar(TEXT("Diff"), 1.0f);
+	G.Main = Main;
+	G.In(TEXT("Mapped"), Mapped);
 
 	UMaterialEditorOnlyData* Out = G.Material->GetEditorOnlyData();
 	Out->BaseColor.Connect(0, Main);
 	Out->EmissiveColor.Connect(1, Main);
 	Out->Specular.Connect(2, Main);
 	Out->Roughness.Connect(3, Main);
-	Out->Normal.Connect(0, Turned);
+	Out->Normal.Connect(4, Main);
 	if (bCutout)
 	{
 		// drawn where the texture's alpha (times the colour's, where the shader multiplies them) is not below the limit

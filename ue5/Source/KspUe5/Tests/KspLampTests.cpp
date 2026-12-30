@@ -165,7 +165,7 @@ namespace KspLamp
 			}
 			const bool bOn = Lamp.bEnabled && Lamp.Intensity > 0.0f;
 			Lit += bOn ? 1 : 0;
-			const float Expected = FMath::Lerp(FMath::Pow(Lamp.Intensity, KspGameLight::DisplayGamma), Lamp.Intensity, Sun) * KspGameLight::Lux;
+			const float Expected = KspGameLight::Intensity(Lamp.Intensity, Sun, F.Shell->GetSceneLight() && F.Shell->GetSceneLight()->Last().IsSet() ? UE_PI : 10.0f);
 			FTransform At;
 			bool bShown = false;
 			F.Shell->FindPartNode(Lamp.PartId, Lamp.Node, At, bShown);

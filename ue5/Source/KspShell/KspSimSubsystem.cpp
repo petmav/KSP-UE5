@@ -1439,8 +1439,7 @@ void UKspSimSubsystem::UpdateSky()
 		SceneLight = NewObject<UKspSceneLight>(this);
 		SceneLight->Init(GetWorld(), FKspGame::GetConfig().ExtractionRoot);
 	}
-	const FVector Up = Dominant ? (Frame.CameraPosition - Anchor.ToWorld(Dominant->Position)).GetSafeNormal() : FVector::UpVector;
-	Frame.Light = SceneLight->Update(*Sim, Frame.bMap ? FVector::UpVector : Up);
+	Frame.Light = SceneLight->Update(*Sim);
 	Sky->SetSurfaceHaze(bGroundHasTextures && Dominant && Dominant->Id == GroundMaterialBody);
 	Sky->Update(Frame);
 }

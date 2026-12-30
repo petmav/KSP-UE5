@@ -2,6 +2,7 @@
 // additive shader, AtmosphereFromGround) ship compiled, without source: these are stand-ins written from their property names and
 // values. ue5/STATUS.md "Sky" lists what is approximate.
 #include "KspCreateSkyMaterials.h"
+#include "KspMaterialLight.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/Texture2D.h"
@@ -240,15 +241,15 @@ namespace
 		RampUv->OutputType = CMOT_Float2;
 		Ramp->Coordinates.Connect(0, RampUv);
 
-		G.Code(TEXT("float3 L = normalize(SunDir.xyz);\n"
+		G.Code(TEXT(KSP_LIGHT_MACROS "float3 L = normalize(SunDir.xyz);\n"
 			"float3 Albedo = Tex * Tint.rgb;\n"
 			"float Day = saturate(dot(Normal, L)) * saturate(dot(Vn, L) * 8 + 0.5);\n"
 			"float Edge = pow(saturate(1 - dot(Vn, V)), max(RimPower, 0.1));\n"
 			// added in gamma space, as displayed: in linear light a faint rim would outshine dark water
 			"float3 Glow = pow(max(RampColour, 0), 1 / 2.2) * Edge * RimBlend * Rim;\n"
-			// ksp.Light 1: the game's sum in gamma space (the scaled-space light has no horizon fade, Sun.cs:110), the rim added on top of it
+			// the game's light: its sum in gamma space (the scaled-space light has no horizon fade, Sun.cs:110), the rim added on top of it
 			"if (Ambient.w > 0.5)\n"
-			"	return float4(pow(pow(max(Albedo, 0), 1 / 2.2) * (Ambient.rgb + Light.rgb * Day) + Glow, 2.2) + Air * AirInFront, Opacity);\n"
+			"	return float4(KSP_LIN(KSP_GAM(Tex) * pow(max(Tint.rgb, 0), 1 / 2.2) * (Ambient.rgb + Light.rgb * Day) + Glow) + Air * AirInFront, Opacity);\n"
 			"float White = max(Lux, 0.001) / 3.14159265;\n"
 			"float3 Colour = Albedo * (Day * White + Amb.rgb);\n"
 			"Colour = pow(pow(max(Colour / White, 0), 1 / 2.2) + Glow, 2.2) * White;\n"
