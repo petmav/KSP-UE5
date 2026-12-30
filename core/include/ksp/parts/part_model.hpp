@@ -14,6 +14,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -77,6 +78,9 @@ public:
     void UpdateAnimations(float deltaTime);
     // Animation.Sample of one state at `time` (seconds, clamped to the clip)
     void SampleState(size_t animation, const std::string& clip, float time);
+    // WP-UE-62: the material colours the clips' curves have at the times they were last sampled (Unity's Animation writes them to the renderers'
+    // materials: the glow of ModuleAnimateHeat and FXModuleAnimateThrottle). Appends; nothing for a model no clip of which has such curves.
+    void AnimatedColors(std::vector<MaterialColor>& out) const;
 
     // ---- WP-48a: the model's components as the light and colour modules look them up -----------------------------------------------------------------
     // the nodes below "model" in Transform pre-order; activeOnly: only active in the hierarchy (GetComponentsInChildren)
@@ -124,6 +128,8 @@ private:
     std::shared_ptr<const PartModelPrototype> prototype_;
     std::shared_ptr<mu::PartModelRig> rig_;
     std::vector<std::shared_ptr<Animation>> animations_;
+    // WP-UE-62: (animation, clip) -> the time it was last sampled at, for the clips with material curves
+    std::map<std::pair<size_t, int>, float> colorTimes_;
     std::vector<Link> links_;
     PartVisuals visuals_;
     uint64_t linkVersion_ = 0;

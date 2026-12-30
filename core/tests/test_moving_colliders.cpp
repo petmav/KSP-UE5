@@ -18,6 +18,7 @@
 #include "ksp/modules/deployables.hpp"
 #include "ksp/parts/mu_model.hpp"
 #include "ksp/parts/part_model.hpp"
+#include "ksp/parts/part_visuals.hpp"
 #include "ksp/physics/mu_part_colliders.hpp"
 
 using namespace ksp;
@@ -445,4 +446,25 @@ TEST_CASE("WP-UE-62 a panel that breaks leaves the part as pieces of its own, on
     for (const auto& piece : pieces) CHECK(s.World().GetLinearVelocity(piece.id).z == doctest::Approx(3.0).epsilon(0.5));  // the part's speed, and 0 or 1 of KSP's throw (:985)
     for (int i = 0; i < 50; ++i) s.bubble->bubble.PhysicsStep();
     CHECK(s.World().GetPosition(pieces[0].id).z - at[0].z > 2.0);
+}
+
+TEST_CASE("WP-UE-62 the colour curves of a clip are the part's glow at the time the clip was sampled") {
+    if (!wp20b::GameAvailable()) return;
+    // ModuleAnimateHeat / FXModuleAnimateThrottle drive an Animation; Unity writes its material curves to the renderers
+    mu::AnimCurve red = Line("nozzle", "_EmissiveColor.r", 0.0f, 1.0f), green = Line("nozzle", "_EmissiveColor.g", 0.0f, 0.5f), shine = Line("nozzle", "_Shininess", 0.0f, 1.0f);
+    red.type = green.type = shine.type = static_cast<int32_t>(mu::AnimationType::Material);
+    Scene s({Node("nozzle", Vector3f(), {})}, {red, green, shine});
+    PartModel& model = s.models->ModelOf(*s.part);
+    std::vector<MaterialColor> colors;
+    model.AnimatedColors(colors);
+    CHECK(colors.empty());  // never sampled: the material keeps its own
+    model.SampleState(0, "move", 0.5f);
+    model.AnimatedColors(colors);
+    REQUIRE(colors.size() == 1);
+    CHECK(colors[0].property == "_EmissiveColor");
+    CHECK(model.Rig().At(colors[0].node).name == "nozzle");
+    CHECK(colors[0].color.r == doctest::Approx(0.5f));
+    CHECK(colors[0].color.g == doctest::Approx(0.25f));
+    CHECK(colors[0].color.b == 0.0f);
+    CHECK(colors[0].color.a == 1.0f);
 }

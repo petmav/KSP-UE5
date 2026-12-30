@@ -14,6 +14,11 @@
 #include "KspEditorScreen.h"
 #include "KspPartWindow.h"
 #include "KspPartWindowHost.h"
+#include "KspPartExtras.h"
+#include "KspTestSlider.h"
+#include "ProceduralMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Misc/FileHelper.h"
 #include "KspPartModel.h"
 #include "KspSim.h"
 #include "Components/StaticMeshComponent.h"
@@ -1117,6 +1122,182 @@ bool FKspFlightDebrisTest::RunTest(const FString&)
 			From.IsValidIndex(Index) && FVector::Dist(From[Index], Pair.Value->GetActorLocation() - F.Sim->GetPartInstance(Flying)->Root->GetComponentLocation()) > 50.0);
 		++Index;
 	}
+	// ---- the engine's glow (OPEN-WORK row 26): its animation's colour curves, as core samples them ----
+	const auto Glow = [&F, Flying]
+	{
+		float Most = 0.0f;
+		for (const FKspMaterialColor& Color : F.Sim->GetSim()->MaterialColors())
+		{
+			if (Color.PartId == Flying && Color.Property == TEXT("_EmissiveColor"))
+			{
+				Most = FMath::Max(Most, Color.Color.R);
+			}
+		}
+		return Most;
+	};
+	const float Cold = Glow();
+	const auto Tap = [&F](const FKey& Key)
+	{
+		F.Sim->GetInputDevice()->KeyDown(Key);
+		F.Tick(1);
+		F.Sim->GetInputDevice()->KeyUp(Key);
+		F.Tick(1);
+	};
+	Tap(EKeys::Z);
+	Tap(EKeys::SpaceBar);
+	F.Tick(250);
+	AddInfo(FString::Printf(TEXT("glow of the engine: %g cold, %g at full throttle"), Cold, Glow()));
+	TestTrue(TEXT("the running engine glows"), Glow() > Cold + 0.2f);
+	TestTrue(TEXT("the glow reaches a material"), F.Sim->GetPartExtras()->NumColoured() > 0);
+	F.Picture(TEXT("glow_nerv"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspEditorExtrasTest, "KspUe5.Editor.Extras",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+// WP-UE-62 (OPEN-WORK row 18): a lamp's switch and colour sliders, and a closed fairing, in the editor
+bool FKspEditorExtrasTest::RunTest(const FString&)
+{
+	using namespace KspEditorTest;
+	FFlow F(*this);
+	if (!F.Start())
+	{
+		return false;
+	}
+	if (!F.bRealGame)
+	{
+		AddInfo(TEXT("no game copy: no stock craft, no meshes"));
+		return true;
+	}
+	const FString GameRoot = UKspSimSubsystem::DefaultGameConfig().GameRoot;
+	// Crater Crawler with the game's current Illuminator Mk1 (it has the colour picker) for its old spotlights
+	const FString Craft = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ksp"), TEXT("editorextras"), TEXT("illuminator.craft")));
+	FString Text;
+	if (!TestTrue(TEXT("the craft"), FFileHelper::LoadFileToString(Text, *FPaths::Combine(GameRoot, TEXT("Ships"), TEXT("SPH"), TEXT("Crater Crawler.craft")))))
+	{
+		return false;
+	}
+	Text.ReplaceInline(TEXT("spotLight1_"), TEXT("spotLight1.v2_"));
+	const auto InEditor = [&F](int32 Facility)
+	{
+		return F.Pump(TEXT("the editor"), [&F, Facility] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() &&
+			F.Director->GetEditor()->View().bValid && F.Director->GetEditor()->View().Facility == Facility; });
+	};
+	if (!FFileHelper::SaveStringToFile(Text, *Craft) || !TestTrue(TEXT("open the hangar"), F.Director->StartEditor(2, Craft)) || !InEditor(2))
+	{
+		return false;
+	}
+	F.Tick(20);
+	// ---- the lamp: its window's switch, then its colour ----
+	uint32 Part = 0;
+	TArray<FKspPartWindowItem> Items;
+	for (const FKspLamp& Lamp : F.Sim->GetSim()->Lamps())
+	{
+		F.Sim->GetSim()->ReadPartWindow(Lamp.PartId, Items);
+		if (Items.ContainsByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("colorChanger"); }))
+		{
+			Part = Lamp.PartId;
+			break;
+		}
+	}
+	if (!TestTrue(TEXT("a lamp with a colour picker in the editor"), Part != 0))
+	{
+		return false;
+	}
+	const auto Lit = [&F, Part]
+	{
+		const FKspLamp* Lamp = F.Sim->GetSim()->Lamps().FindByPredicate([Part](const FKspLamp& L) { return L.PartId == Part; });
+		const UPointLightComponent* Light = Lamp ? F.Sim->GetPartExtras()->FindLamp(Part, Lamp->Node) : nullptr;
+		return Light && Light->IsVisible() && Light->Intensity > 0.0f;
+	};
+	TestFalse(TEXT("the lamp is off at first"), Lit());
+	const FVector At = F.State(Part)->Position;
+	F.LookFrom(At, 90.0, 4.0);
+	F.Aim(At);
+	F.Picture(TEXT("extras_lamp_off"));
+	F.Sim->GetInputDevice()->KeyDown(EKeys::RightMouseButton);
+	F.Tick(2);
+	F.Sim->GetInputDevice()->KeyUp(EKeys::RightMouseButton);
+	F.Tick(4);
+	const uint32 Opened = F.Editor().PartWindowId();
+	if (!TestTrue(TEXT("a lamp's window opens"), F.Editor().PartWindow().IsValid() && Opened != 0))
+	{
+		return false;
+	}
+	Part = Opened;
+	F.Sim->GetSim()->ReadPartWindow(Part, Items);
+	const FKspPartWindowItem* Picker = Items.FindByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("colorChanger"); });
+	const FKspPartWindowItem* On = Items.FindByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("LightsOn"); });
+	if (!TestTrue(TEXT("its window has the switch and the picker"), Picker && On))
+	{
+		FString Names;
+		for (const FKspPartWindowItem& Item : Items)
+		{
+			Names += Item.Name + TEXT(" ");
+		}
+		AddInfo(Names);
+		return false;
+	}
+	const int32 Module = Picker->ModuleIndex;
+	const TSharedPtr<SKspPartWindow> Window = F.Editor().PartWindow();
+	const TSharedPtr<SWidget> Switch = Window->Control(FName(*FString::Printf(TEXT("event_%d_LightsOn"), On->ModuleIndex)));
+	if (!TestTrue(TEXT("the switch"), Switch.IsValid()))
+	{
+		return false;
+	}
+	StaticCastSharedPtr<SButton>(Switch)->SimulateClick();
+	F.Tick(60);
+	TestTrue(TEXT("the lamp is lit in the editor"), Lit());
+	F.Picture(TEXT("extras_lamp_on"));
+	const FString Id = FString::Printf(TEXT("%d_colorChanger"), Module);
+	const TSharedPtr<SWidget> Swatch = F.Editor().PartWindow()->Control(FName(*(TEXT("colour_") + Id)));
+	if (!TestTrue(TEXT("the swatch"), Swatch.IsValid()))
+	{
+		return false;
+	}
+	StaticCastSharedPtr<SButton>(Swatch)->SimulateClick();
+	F.Tick(2);
+	const double Asked[3] = { 1.0, 0.0, 0.25 };
+	const TCHAR* Channel[3] = { TEXT("r"), TEXT("g"), TEXT("b") };
+	for (int32 C = 0; C < 3; ++C)
+	{
+		const TSharedPtr<SKspPartWindow> Now = F.Editor().PartWindow();
+		TestTrue(TEXT("a colour slider"), KspTestSlider::ClickSlider(*Now, Now->Control(FName(*FString::Printf(TEXT("colour_%s_%s"), Channel[C], *Id))), Asked[C], FIntPoint(1280, 720)));
+		F.Tick(2);
+	}
+	F.Tick(10);
+	const FKspLamp* Lamp = F.Sim->GetSim()->Lamps().FindByPredicate([Part](const FKspLamp& L) { return L.PartId == Part; });
+	if (TestNotNull(TEXT("the lamp"), Lamp))
+	{
+		const UPointLightComponent* Light = F.Sim->GetPartExtras()->FindLamp(Part, Lamp->Node);
+		TestTrue(TEXT("core has the picked colour"), Lamp->Color.R > 0.97f && Lamp->Color.G < 0.03f);
+		TestTrue(TEXT("the drawn light has it"), Light && Light->GetLightColor().R > 0.5f && Light->GetLightColor().G < 0.05f);
+	}
+	F.Picture(TEXT("extras_lamp_red"));
+	if (!F.LeaveToMainMenu())
+	{
+		return false;
+	}
+	// ---- a closed fairing is seen while building ----
+	if (!TestTrue(TEXT("open the assembly building"), F.Director->StartEditor(1, FPaths::Combine(GameRoot, TEXT("Ships"), TEXT("VAB"), TEXT("ComSat Lx.craft")))) || !InEditor(1))
+	{
+		return false;
+	}
+	F.Tick(30);
+	const TArray<const UProceduralMeshComponent*> Panels = F.Sim->GetPartExtras()->FairingMeshes(false);
+	if (!TestTrue(TEXT("the closed fairing has panels in the editor"), Panels.Num() > 0))
+	{
+		return false;
+	}
+	for (const UProceduralMeshComponent* Panel : Panels)
+	{
+		TestTrue(TEXT("a panel is drawn"), Panel->IsVisible() && Panel->GetOwner() && !Panel->GetOwner()->IsHidden());
+	}
+	const FVector Middle = Panels[0]->Bounds.Origin;
+	F.LookFrom(Middle, 90.0, 14.0);
+	F.Aim(Middle + FVector(0.0, 0.0, 800.0));
+	F.Picture(TEXT("extras_fairing"));
 	return true;
 }
 

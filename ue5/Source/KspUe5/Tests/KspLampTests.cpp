@@ -12,6 +12,7 @@
 #include "KspPartModel.h"
 #include "KspPartWindow.h"
 #include "KspPartWindowHost.h"
+#include "KspTestSlider.h"
 #include "KspSceneFlow.h"
 #include "KspSim.h"
 #include "KspSimSubsystem.h"
@@ -226,46 +227,6 @@ namespace KspLamp
 		F.T.AddInfo(FString::Printf(TEXT("colours: %d listed, %d compared, %d on nodes that draw nothing"), Wanted.Num(), Compared, Without));
 		F.T.TestEqual(TEXT("material values that differ from core's"), Wrong, 0);
 		return Compared;
-	}
-
-	bool GeometryOf(const TSharedRef<SWidget>& Widget, const FGeometry& Geometry, const SWidget* Target, FGeometry& Out)
-	{
-		if (&Widget.Get() == Target)
-		{
-			Out = Geometry;
-			return true;
-		}
-		FArrangedChildren Children(EVisibility::Visible);
-		Widget->ArrangeChildren(Geometry, Children);
-		for (int32 I = 0; I < Children.Num(); ++I)
-		{
-			if (GeometryOf(Children[I].Widget, Children[I].Geometry, Target, Out))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/** A left click on a slider of the window, `Fraction` along it. */
-	bool ClickSlider(SKspPartWindow& Window, const TSharedPtr<SWidget>& Slider, double Fraction)
-	{
-		if (!Slider)
-		{
-			return false;
-		}
-		Window.SlatePrepass(1.0f);
-		FGeometry Geometry;
-		if (!GeometryOf(Window.AsShared(), FGeometry::MakeRoot(FVector2D(ViewSize), FSlateLayoutTransform()), Slider.Get(), Geometry))
-		{
-			return false;
-		}
-		const FVector2D Local = Geometry.GetLocalSize();
-		const FVector2D At = Geometry.LocalToAbsolute(FVector2D(FMath::Clamp(Fraction * Local.X, 0.5, Local.X - 0.5), 0.5 * Local.Y));
-		const FPointerEvent Down(0, At, At, TSet<FKey>({ EKeys::LeftMouseButton }), EKeys::LeftMouseButton, 0.0f, FModifierKeysState());
-		Slider->OnMouseButtonDown(Geometry, Down);
-		Slider->OnMouseButtonUp(Geometry, Down);
-		return true;
 	}
 
 	/**
@@ -498,7 +459,7 @@ bool FKspLampsPickerTest::RunTest(const FString& Parameters)
 						const TCHAR* Channel[3] = { TEXT("r"), TEXT("g"), TEXT("b") };
 						for (int32 C = 0; C < 3; ++C)
 						{
-							TestTrue(TEXT("a colour slider"), ClickSlider(*Host.GetWindow(), Host.GetWindow()->Control(FName(*FString::Printf(TEXT("colour_%s_%s"), Channel[C], *Id))), Asked[C]));
+							TestTrue(TEXT("a colour slider"), KspTestSlider::ClickSlider(*Host.GetWindow(), Host.GetWindow()->Control(FName(*FString::Printf(TEXT("colour_%s_%s"), Channel[C], *Id))), Asked[C], ViewSize));
 							F.Step(2);
 						}
 						const FKspLamp* Lamp = F.Sim().Lamps().FindByPredicate([Part](const FKspLamp& L) { return L.PartId == Part; });

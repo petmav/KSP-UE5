@@ -164,6 +164,43 @@ void PartModel::Sample(size_t animation, const AnimationState& state, float time
     if (time < 0.0f) time = 0.0f;
     if (time > state.length) time = state.length;
     rig_->SampleClip(static_cast<int>(animation), clip, time);
+    for (const mu::AnimCurve& c : rig_->Animations()[animation].chunk->clips[static_cast<size_t>(clip)].curves)
+        if (c.type == static_cast<int32_t>(mu::AnimationType::Material)) {
+            colorTimes_[{animation, clip}] = time;
+            break;
+        }
+}
+
+void PartModel::AnimatedColors(std::vector<MaterialColor>& out) const {
+    const size_t first = out.size();
+    for (const auto& [key, time] : colorTimes_) {
+        const mu::RigAnimation& ra = rig_->Animations()[key.first];
+        for (const mu::AnimCurve& c : ra.chunk->clips[static_cast<size_t>(key.second)].curves) {
+            // "_EmissiveColor.r": the colour properties; a curve of a float property is not a colour
+            const size_t dot = c.property.rfind('.');
+            if (c.type != static_cast<int32_t>(mu::AnimationType::Material) || c.keys.empty() || dot == std::string::npos || dot + 2 != c.property.size()) continue;
+            const size_t component = std::string("rgba").find(c.property[dot + 1]);
+            const int node = c.path.empty() ? ra.owner : rig_->FindPath(ra.owner, c.path);
+            if (component == std::string::npos || node < 0) continue;
+            const std::string property = c.property.substr(0, dot);
+            // a later clip of the list writes over an earlier one
+            MaterialColor* entry = nullptr;
+            for (size_t i = first; i < out.size() && entry == nullptr; ++i)
+                if (out[i].node == node && out[i].property == property) entry = &out[i];
+            if (entry == nullptr) {
+                out.push_back({node, false, property, Color(0.0f, 0.0f, 0.0f, 1.0f)});
+                entry = &out.back();
+            }
+            std::vector<Keyframe> keys;
+            keys.reserve(c.keys.size());
+            for (const mu::AnimKey& k : c.keys) keys.emplace_back(k.time, k.value, k.inTangent, k.outTangent);
+            AnimationCurve curve(keys);
+            curve.SetPreWrapMode(WrapMode::ClampForever);
+            curve.SetPostWrapMode(WrapMode::ClampForever);
+            const float v = curve.Evaluate(time);
+            (component == 0 ? entry->color.r : component == 1 ? entry->color.g : component == 2 ? entry->color.b : entry->color.a) = v;
+        }
+    }
 }
 
 void PartModel::SampleState(size_t animation, const std::string& clip, float time) {
