@@ -1555,6 +1555,15 @@ add_test(NAME capi.tutorial_editor
                  -DDATA=${PROJECT_SOURCE_DIR}/data -DMODELS=${CMAKE_CURRENT_SOURCE_DIR}/data/wp57 -DMODE=
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/capi/run_tutorial.cmake)
 set_tests_properties(capi.tutorial_editor PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-57c: the intermediate and advanced construction lessons, played by the same program
+foreach(_mode mid advanced)
+  file(MAKE_DIRECTORY ${_tutorial_work}/editor_${_mode})
+  add_test(NAME capi.tutorial_editor_${_mode}
+           COMMAND ${CMAKE_COMMAND} -DWORK=${_tutorial_work}/editor_${_mode} -DEXE=$<TARGET_FILE:capi_tutorial_editor> -DGAME=${KSP_GAMEDATA_ROOT}
+                   -DDATA=${PROJECT_SOURCE_DIR}/data -DMODELS=${CMAKE_CURRENT_SOURCE_DIR}/data/wp57 -DMODE=${_mode}
+                   -P ${CMAKE_CURRENT_SOURCE_DIR}/capi/run_tutorial.cmake)
+  set_tests_properties(capi.tutorial_editor_${_mode} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()
 
 # WP-FIX-28: the light upper stage of the stock training "Go For Orbit" under SAS and thrust in vacuum, the attitude loop noted link by link
 add_executable(capi_sas_hold capi/capi_sas_hold.c capi/sas_probe.cpp)

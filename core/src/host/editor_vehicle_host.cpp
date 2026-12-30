@@ -107,6 +107,11 @@ void EditorHost::VehicleCommand(const kspcore_command& c) {
 // queries
 // =================================================================================================================================
 
+int EditorHost::SelectedActionGroup() const {
+    if (!s_->vehicle || s_->vehicle->groups.SelectedType() != EditorActionGroupType::Action) return 0;
+    return s_->vehicle->groups.SelectedGroup();
+}
+
 size_t EditorHost::ActionGroups(const kspcore_editor_action_group** out) { return s_->Vehicles().view.Groups(out); }
 bool EditorHost::ActionPanel(kspcore_editor_action_panel& out) { return s_->Vehicles().view.Panel(out); }
 size_t EditorHost::GroupActions(int set, const kspcore_editor_action_item** out) { return s_->Vehicles().view.GroupActions(set, out); }
