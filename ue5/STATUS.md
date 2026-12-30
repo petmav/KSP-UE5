@@ -1622,3 +1622,6 @@ Deviations:
 - The map's orbit line is a Catmull-Rom curve through core's points (KSP: a spline through OrbitRenderer's samples).
 
 Also: the editor's part window no longer shows a bare "variantIndex" row.
+
+Own runs, rendered, 2026-12-30: `KspUe5.Menu`, `Input`, `Shell`, `Camera`, `Map` 7 of 7 passed; `KspUe5.Hud`, `FlightScreen` 13 of 13 and `KspUe5.Editor`,
+`Debug`, `Career` 12 of 12 passed before the last change to the map's drawing. The other groups and the complete run were not run.
