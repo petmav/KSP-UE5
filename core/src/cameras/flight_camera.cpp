@@ -1,4 +1,5 @@
 // WP-UE-03: FlightCamera, CameraMouseLook, CameraManager (flight). See include/ksp/cameras/flight_camera.hpp.
+#include "ksp/cameras/camera_fx.hpp"
 #include "ksp/cameras/flight_camera.hpp"
 
 #include <stdexcept>
@@ -535,7 +536,12 @@ void FlightCamera::UpdateCameraTransform() {
     }
     camFXPos = kBack * distance;
     camFXRot = UnityNative::LookRotation(-cam.localPosition, kUp);
-    // CameraFX.Instance.FX (engine / explosion shakes, CameraFXModules): no shake is ported; with an empty FX list KSP keeps both values
+    // the shake (camera_fx.hpp); with no CameraFX or an empty list both values stay
+    if (cameras::CameraFX::Instance != nullptr && cameras::CameraFX::Instance->FX.Count() > 0) {
+        cameras::CameraFXCollection& stack = cameras::CameraFX::Instance->FX;
+        camFXPos = stack.GetLocalPositionFX(camFXPos, f32store(1.0f * fx(GameSettings::CAMERA_FX_EXTERNAL)), cameras::Views::FlightExternal);
+        camFXRot = stack.GetLocalRotationFX(camFXRot, f32store(fx(0.06f) * fx(GameSettings::CAMERA_FX_EXTERNAL)), cameras::Views::FlightExternal);
+    }
     cam.localPosition = Vector3f::Lerp(cam.localPosition, camFXPos, f32store(fx(sharpness) * fx(UnscaledDeltaTime())));
     cam.SetLocalRotation(camFXRot);
     if (terrainPitch > minPitch && camPitch < terrainPitch) {

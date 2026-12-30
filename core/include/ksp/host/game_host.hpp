@@ -177,6 +177,9 @@ public:
 
     // ---- camera (kspcore_camera.h, WP-UE-03) ----
     void CameraInfo(kspcore_camera_info& out);
+    // WP-47b: the editor and space center cameras (kspcore_scene_camera_*)
+    void EnableSceneCamera(bool enabled);
+    void SceneCameraInfo(kspcore_scene_camera_info& out);
     size_t CameraMapTargets(const char** names, size_t capacity);
 
     // ---- editor (kspcore_editor.h, WP-41a); int results as that header states them, false = failed ----

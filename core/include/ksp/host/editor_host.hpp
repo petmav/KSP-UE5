@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "ksp/unity/vector.hpp"
 #include "kspcore/kspcore_career.h"
 #include "kspcore/kspcore_editor.h"
 #include "kspcore/kspcore_frame.h"
@@ -24,6 +25,7 @@
 namespace ksp {
 class CelestialBody;
 class CoroutineScheduler;
+class ShipConstruct;
 class Part;
 class VesselCrewManifest;
 }  // namespace ksp
@@ -93,6 +95,11 @@ public:
     const std::vector<Part*>& CollectParts();
     std::vector<Part*> ShipParts();  // of those, the ones in the ship (WP-33b)
 
+    // ---- WP-47b: what the editor camera reads and sets ----
+    ShipConstruct* Ship() const;
+    bool PointerOverUI() const;
+    // the EditorBounds values only the camera reads (cameraStartDistance / Max / Min, cameraOffsetBounds as centre and extents)
+    void SetCameraBounds(float start, float max, float min, const Vector3f& offsetCenter, const Vector3f& offsetExtent);
     // ---- kspcore_editor.h; failures throw ----
     void SetCamera(const double position[3], const float rotation[4], float verticalFov, float nearClip);
     void SceneValuesChanged();
