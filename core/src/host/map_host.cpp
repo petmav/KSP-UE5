@@ -265,7 +265,7 @@ void MapHost::Update() {
     Contracts::ContractSystem* contracts = Contracts::ContractSystem::Instance;
     if (!seams.mapShown || !seams.mapShown()) return;
     if (!siteCacheMade_ && seams.sites) siteCache_ = seams.sites(), siteCacheMade_ = true;
-    // WaypointManager.cs:111 UpdateContractWaypoints (career only)
+    // career only, as UpdateContractWaypoints (WaypointManager.cs:120)
     if (contracts != nullptr && HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Mode == Game::Modes::CAREER) {
         CelestialBody* focus = FocusBody();
         std::vector<Contracts::ContractParameter*> all;
@@ -590,7 +590,7 @@ bool MapHost::Command(const kspcore_command& c) {
     return true;
 }
 
-// OverlayGenerator.cs:143 OnMapFocusChange
+// the body the map looks at, as OverlayGenerator follows the map focus (OverlayGenerator.cs:143)
 void MapHost::SelectOverlayBody() {
     CelestialBody* body = FocusBody();
     if (body == nullptr) return;
@@ -716,7 +716,7 @@ bool MapHost::Nav(const float attitude[4], kspcore_nav_waypoint& out) {
     const Vector3f at = gymbal * Vector3f(direction.x * scale, direction.y * scale, direction.z * scale);
     out.position[0] = at.x, out.position[1] = at.y, out.position[2] = at.z;
     const bool ghosted = FinePrint::ContractDefs::SurveyNavigationGhosting || GameSettings::NAVIGATION_GHOSTING;
-    const bool blink = !n.blinking || std::fmod(Time::time * 2.0f, 2.0f) > 0.5f;
+    const bool blink = !n.blinking || Mathf::Repeat(Time::time * 2.0f, 2.0f) > 0.5f;
     out.visible = (ghosted || at.z >= cutoff) && blink ? 1 : 0;
     const Vector3f unit = at.normalized();
     out.opacity = std::clamp(unit.z, ghosted ? 0.3f : 0.0f, 1.0f);
