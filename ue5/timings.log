@@ -639,3 +639,18 @@
 2026-12-30 20:22:31  commandlet KspCreateMaterials                     16.7 s  rc=0
 2026-12-30 20:26:45  wpue48-regenerated                               243.2 s  rc=0
 2026-12-30 20:31:59  wpue48-merged                                    275.0 s  rc=0
+2026-12-30 21:14:39  build KspUe5Editor Development -Module=KspCoreBridge+KspShell+KspUe5     107.0 s  rc=6
+2026-12-30 21:19:47  build KspUe5Editor Development -Module=KspCoreBridge+KspShell+KspUe5     122.2 s  rc=0
+2026-12-30 21:23:17  wpue62                                            63.9 s  rc=3
+2026-12-30 21:25:45  build KspUe5Editor Development -Module=KspUe5      17.5 s  rc=0
+2026-12-30 21:28:45  wpue62                                           101.4 s  rc=255
+2026-12-30 21:33:55  build KspUe5Editor Development -Module=KspShell+KspUe5      42.1 s  rc=0
+2026-12-30 21:34:42  wpue62                                            31.5 s  rc=255
+2026-12-30 21:36:00  build KspUe5Editor Development -Module=KspUe5      16.3 s  rc=0
+2026-12-30 21:36:38  wpue62                                            36.8 s  rc=3
+2026-12-30 21:40:26  build KspUe5Editor Development -Module=KspUe5      79.7 s  rc=0
+2026-12-30 21:42:08  wpue62                                            32.0 s  rc=255
+2026-12-30 21:44:39  build KspUe5Editor Development -Module=KspUe5      20.9 s  rc=0
+2026-12-30 21:46:15  wpue62                                            31.5 s  rc=255
+2026-12-30 21:47:40  build KspUe5Editor Development -Module=KspUe5      28.1 s  rc=6
+2026-12-30 21:49:39  build KspUe5Editor Development -Module=KspUe5      15.2 s  rc=0

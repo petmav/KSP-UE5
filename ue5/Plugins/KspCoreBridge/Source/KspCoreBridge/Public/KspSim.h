@@ -523,8 +523,7 @@ public:
 	/** The part models' lamps and the colours their materials were given (WP-UE-48): complete lists of the last Frame(). */
 	TConstArrayView<FKspLamp> Lamps() const { return LampView; }
 	/** The variants the presented parts have now (WP-UE-62). */
-	TConstArrayView<FKspPartVariant> PartVariants() const { return VariantView;
-	TArray<FKspDebris> DebrisView; }
+	TConstArrayView<FKspPartVariant> PartVariants() const { return VariantView; }
 	TConstArrayView<FKspMaterialColor> MaterialColors() const { return ColorView; }
 	/** The thrown-off and broken-off pieces that exist now (WP-UE-62). */
 	TConstArrayView<FKspDebris> Debris() const { return DebrisView; }
@@ -625,6 +624,7 @@ private:
 	TArray<FKspEvent> EventView;
 	TArray<FKspLamp> LampView;
 	TArray<FKspPartVariant> VariantView;
+	TArray<FKspDebris> DebrisView;
 	TArray<FKspMaterialColor> ColorView;
 	TArray<FKspBodyState> BodyView;
 	TArray<FKspTerrainQuad> QuadAddedView;

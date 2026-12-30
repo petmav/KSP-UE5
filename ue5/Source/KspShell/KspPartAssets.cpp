@@ -695,7 +695,8 @@ const FKspPartLook& UKspPartAssets::GetLook(uint32 ModelId, int32 Variant)
 				FKspMaterialData Data = *Base.Data;
 				for (const FKspVariantCommand* Command : Commands)
 				{
-					if (!Command->Shader.IsEmpty())
+					// PartVariant.cs:400: a name Shader.Find does not know leaves the shader (the cones ask for "KSP/Emissive Specular")
+					if (FindShaderRule(Command->Shader))
 					{
 						Data.Shader = Command->Shader;
 					}
