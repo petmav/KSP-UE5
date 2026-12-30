@@ -6,6 +6,7 @@
 #include "KspCamera.h"
 #include "KspDebug.h"
 #include "KspEffectsView.h"
+#include "KspFx.h"
 #include "KspFxAir.h"
 #include "KspInputDevice.h"
 #include "KspSim.h"
@@ -78,6 +79,27 @@ namespace KspAirFxTest
 			Step();
 			Shell->GetInputDevice()->KeyUp(Key);
 			Step();
+		}
+
+		/** Full throttle, SAS and the first stage. The space bar does nothing until the flight takes staging, so it is pressed until an engine sounds. */
+		bool Ignite()
+		{
+			Tap(EKeys::Z);
+			Tap(EKeys::T);
+			for (int32 Try = 0; Try < 20; ++Try)
+			{
+				Tap(EKeys::SpaceBar);
+				Step(5);
+				FKspFxFrame Fx;
+				Sim().ReadFx(Fx);
+				if (Fx.Audio.ContainsByPredicate([](const FKspFxAudio& A) { return (A.Flags & KspFxAudioFlag::Playing) != 0; }))
+				{
+					T.AddInfo(FString::Printf(TEXT("ignition after %d press(es)"), Try + 1));
+					return true;
+				}
+			}
+			T.AddError(TEXT("no engine started"));
+			return false;
 		}
 
 		bool Console(const FString& Line)
@@ -258,9 +280,7 @@ bool FKspAirFxGroundTest::RunTest(const FString& Parameters)
 	const UKspAirFxView& View = *F.Shell->GetAirFx();
 	TestTrue(TEXT("the extraction is there (Tools/extract_air_fx.py)"), View.HasParticleData());
 	TestEqual(TEXT("no ground effect without thrust"), View.GetSurfaceSystems(), 0);
-	F.Tap(EKeys::Z);
-	F.Tap(EKeys::T);
-	F.Tap(EKeys::SpaceBar);
+	F.Ignite();
 	F.Step(60);
 	const FKspAirFx Air = F.Air();
 	int32 Playing = 0;
@@ -301,14 +321,12 @@ static bool KspAirFxOverPlace(FAutomationTestBase& T, const TCHAR* Name, const T
 		return false;
 	}
 	F.Step(2);
-	// full throttle; the first picture while the rocket is still close to where it was put
-	F.Tap(EKeys::Z);
-	F.Tap(EKeys::T);
-	F.Tap(EKeys::SpaceBar);
+	// the first picture while the rocket is still close to where it was put
+	F.Ignite();
 	int32 Most = 0;
 	for (int32 Picture = 0; Picture < 2; ++Picture)
 	{
-		F.Step(Picture ? 30 : 15);
+		F.Step(Picture ? 30 : 10);
 		const FKspAirFx Now = F.Air();
 		int32 OfKind = 0;
 		float Scale = 0.0f;
@@ -355,9 +373,7 @@ bool FKspAirFxVapourTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const UKspAirFxView& View = *F.Shell->GetAirFx();
-	F.Tap(EKeys::Z);
-	F.Tap(EKeys::T);
-	F.Tap(EKeys::SpaceBar);
+	F.Ignite();
 	// the game's intensity grows from nothing at the threshold: a picture where it appears on an ascent, and one well past it
 	int32 Shots = 0;
 	float Mach = 0.0f;
