@@ -797,7 +797,8 @@ def launch_session(rng, prefabs, phys, k):
             thrust = [(bits(0.0), 1), (bits(0.0), 2)]
         flying = 25 <= n < 214
         speed = max(0.0, (n - 20) * 12.0) if n < 200 else max(5.0, (330 - n) * 2.0)
-        atm = max(0.0, 1.2 * math.exp(-max(0, n - 20) / 70.0)) if n < 180 else (0.0 if n % 37 == 0 else 0.6)
+        # an input; F: exp's last digit depends on the platform's maths library
+        atm = F(max(0.0, 1.2 * math.exp(-max(0, n - 20) / 70.0)) if n < 180 else (0.0 if n % 37 == 0 else 0.6))
         v = {"g": bits(F(1.0 + 7.0 * abs(math.sin(phase * 9.0)))), "gThresh": bits(F(0.2 if 90 <= n < 95 else 0.0)),
              "presThresh": bits(F(0.15 if 150 <= n < 155 else 0.0)), "landed": n < 25 or n >= 214,
              "hspeed": bits(F(0.0 if n < 25 else rng.uniform(0, 40))), "flying": flying, "ias": bits(F(min(speed * 0.6, 500.0))),
