@@ -475,9 +475,18 @@ add_library(kspcore STATIC
     capi/kspcore_transfer.cpp
     capi/kspcore_part_transfer.cpp
     capi/kspcore_panels.cpp  # WP-43d
+    capi/kspcore_tutorial.cpp  # WP-57a
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
+    host/tutorial_host.cpp  # WP-57a
+    tutorial/tutorial_scenario.cpp  # WP-57a
+    tutorial/tutorial_register.cpp  # WP-57a
+    tutorial/tutorial_lessons.cpp  # WP-57a
+    tutorial/tutorial_flight_basics.cpp  # WP-57a
+    tutorial/tutorial_suborbital.cpp  # WP-57a
+    tutorial/tutorial_ascent.cpp  # WP-57a
+    tutorial/tutorial_orbit101.cpp  # WP-57a
     host/unique_ids_host.cpp
     host/eva_host.cpp
     host/inventory_host.cpp
