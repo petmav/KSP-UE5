@@ -999,13 +999,21 @@ bool UKspInteriorView::IsKerbalHeadShown(const FString& Kerbal) const
 bool UKspInteriorView::KerbalHead(const FString& Kerbal, FVector& Out) const
 {
 	const TUniquePtr<FKerbal>* Found = Kerbals.FindByPredicate([&Kerbal](const TUniquePtr<FKerbal>& K) { return K->Name == Kerbal; });
-	const int32* Node = Found ? (*Found)->Model->Roles.Find(TEXT("headTransform")) : nullptr;
-	if (!Node || *Node < 0)
+	if (!Found)
 	{
 		return false;
 	}
-	Out = (*Found)->Root->GetComponentTransform().TransformPosition(UKspEvaView::NodeTransform((*Found)->Pose, *Node).GetLocation());
-	return true;
+	// the head's joint (the prefab's headTransform only carries what is switched with the head, it does not move)
+	const std::vector<KspEva::FNode>& Nodes = (*Found)->Model->Rig.Nodes;
+	for (int32 N = 0; N < int32(Nodes.size()); ++N)
+	{
+		if (Nodes[N].Name == "bn_headPivot_a01")
+		{
+			Out = (*Found)->Root->GetComponentTransform().TransformPosition(UKspEvaView::NodeTransform((*Found)->Pose, N).GetLocation());
+			return true;
+		}
+	}
+	return false;
 }
 
 void UKspInteriorView::Ray(const FVector2D& Pixel, const FIntPoint& Viewport, FVector& Origin, FVector& Direction) const
