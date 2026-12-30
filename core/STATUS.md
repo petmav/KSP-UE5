@@ -13001,7 +13001,7 @@ Code: `include/ksp/cameras/{camera_fx,editor_camera,space_center_camera,camera_p
 - **Data**: serialized values of the components, extracted from the clean install by `tools/wp47b/extract_cameras.py` (origin file, path id and
   sha256 per block in `camera_prefabs.hpp`). `camera_prefabs.hpp` sha256 `9d8cd28b0a06ae3c39fa15b0a2f7df347b775eff6e3b698414114d9fe671f145`,
   `tests/data/wp47b_prefabs.json` `23e23bf6010cdcb454769dc1bc7a2e3f6596e2221b9801bf72f15cb566548666`,
-  `tests/data/wp47b_reference.json` `12e4036ab445b37b4ffb61631d2eb37a422d9a7851f897b9b646d60ab3c58fd6`.
+  `tests/data/wp47b_reference.json` `994d2574afe42508181aad400746013b902ab078be122e0eea7c0641688e40fe`.
 - **Gate** (`tests/test_cameras_wp47b.cpp` against `tools/wp47b/camera_reference.py`), bit comparison, 0 ULP, no exclusions:
 
   | sessions | frames | values per frame |
