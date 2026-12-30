@@ -134,6 +134,21 @@ int main(int argc, char** argv) {
     command(KSPCORE_CMD_DOCKING_ROTATION, 1, 0, 0.0, 0.0, NULL);
     CHECK(ui().rotation == 1);
 
+    /* i1 = 1, the press of a button: on, off, from one mode to another; staging hides and shows the stack (:307-386) */
+    command(KSPCORE_CMD_FLIGHT_UI_MODE, KSPCORE_FLIGHT_UI_DOCKING, 1, 0.0, 0.0, NULL);
+    CHECK(ui().mode == KSPCORE_FLIGHT_UI_STAGING);
+    command(KSPCORE_CMD_FLIGHT_UI_MODE, KSPCORE_FLIGHT_UI_MANEUVER_INFO, 1, 0.0, 0.0, NULL);
+    CHECK(ui().mode == KSPCORE_FLIGHT_UI_MANEUVER_INFO);
+    command(KSPCORE_CMD_FLIGHT_UI_MODE, KSPCORE_FLIGHT_UI_MANEUVER_INFO, 1, 0.0, 0.0, NULL);
+    CHECK(ui().mode == KSPCORE_FLIGHT_UI_STAGING);
+    command(KSPCORE_CMD_FLIGHT_UI_MODE, KSPCORE_FLIGHT_UI_STAGING, 1, 0.0, 0.0, NULL);
+    CHECK(ui().mode == KSPCORE_FLIGHT_UI_STAGING && ui().stage_stack == 0);
+    command(KSPCORE_CMD_FLIGHT_UI_MODE, KSPCORE_FLIGHT_UI_MANEUVER_INFO, 1, 0.0, 0.0, NULL);
+    command(KSPCORE_CMD_FLIGHT_UI_MODE, KSPCORE_FLIGHT_UI_DOCKING, 1, 0.0, 0.0, NULL);
+    CHECK(ui().mode == KSPCORE_FLIGHT_UI_DOCKING && ui().stage_stack == 0);
+    command(KSPCORE_CMD_FLIGHT_UI_MODE, KSPCORE_FLIGHT_UI_STAGING, 1, 0.0, 0.0, NULL);
+    CHECK(ui().mode == KSPCORE_FLIGHT_UI_DOCKING && ui().stage_stack == 1);
+
     /* the map view keeps the mode it was opened in (FlightUIModeController.cs:387) */
     command(KSPCORE_CMD_MAP_VIEW, 1, 0, 0.0, 0.0, NULL);
     CHECK(ui().mode == KSPCORE_FLIGHT_UI_DOCKING);

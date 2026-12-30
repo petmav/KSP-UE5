@@ -69,6 +69,7 @@ public:
 		SHADER_PARAMETER(float, InvFade)
 		SHADER_PARAMETER(float, Density)
 		SHADER_PARAMETER(float, Lift)
+		SHADER_PARAMETER(uint32, Premultiplied)
 	END_SHADER_PARAMETER_STRUCT()
 	static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& Parameters) { return Supported(Parameters); }
 };
@@ -227,6 +228,7 @@ FScreenPassTexture FKspFxViewExtension::Draw(FRDGBuilder& GraphBuilder, const FS
 				// the game writes no alpha (ColorMask RGB)
 				State.BlendState = Batch.Blend == EKspFxBlend::Additive ? TStaticBlendState<CW_RGB, BO_Add, BF_SourceAlpha, BF_One>::GetRHI()
 					: Batch.Blend == EKspFxBlend::Alpha ? TStaticBlendState<CW_RGB, BO_Add, BF_SourceAlpha, BF_InverseSourceAlpha>::GetRHI()
+					: Batch.Blend == EKspFxBlend::Premultiplied ? TStaticBlendState<CW_RGB, BO_Add, BF_One, BF_InverseSourceAlpha>::GetRHI()
 														: TStaticBlendState<CW_RGB, BO_Add, BF_One, BF_InverseSourceColor>::GetRHI();
 				State.BoundShaderState.PixelShaderRHI = PixelShader.GetPixelShader();
 				SetGraphicsPipelineState(RHICmdList, State, 0);
@@ -243,6 +245,7 @@ FScreenPassTexture FKspFxViewExtension::Draw(FRDGBuilder& GraphBuilder, const FS
 			PS.InvFade = bSmoke ? Batch.InvFade : 0.0f;
 			PS.Density = bSmoke ? Smoke.Density : 1.0f;
 			PS.Lift = bSmoke ? Smoke.Lift : 1.0f;
+			PS.Premultiplied = Batch.Blend == EKspFxBlend::Premultiplied ? 1 : 0;
 			SetShaderParameters(RHICmdList, PixelShader, PixelShader.GetPixelShader(), PS);
 			RHICmdList.SetStreamSource(0, nullptr, 0);
 			RHICmdList.DrawPrimitive(0, 2, Batch.Num);

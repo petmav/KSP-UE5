@@ -77,6 +77,8 @@ if ($Ci) {
 }
 
 Push-Location $root
+# one heavy run at a time on a development PC, with less memory and fewer threads (tools\heavy_run.ps1)
+if (-not $Ci) { . (Join-Path $root 'tools\heavy_run.ps1'); Enter-HeavyRun "core run_tests $(Split-Path -Leaf (Split-Path -Parent $root)) $TestFilter" }
 try {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $cfgArgs = @('--preset', $Preset)
@@ -125,7 +127,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "splitting the test list failed ($LASTEXITCODE)" }
         $testArgs += @('--tests-from-file', $names, '--output-junit', (Join-Path $results "junit-$k.xml"))
     }
-    $testArgs += @('-j', [string]([Math]::Max(2, [int]$env:NUMBER_OF_PROCESSORS)))
+    $testArgs += @('-j', $(if ($env:CTEST_PARALLEL_LEVEL) { $env:CTEST_PARALLEL_LEVEL } else { [string]([Math]::Max(2, [int]$env:NUMBER_OF_PROCESSORS)) }))
     & $ctest @testArgs
     $rc = $LASTEXITCODE
     $tTest = $sw.Elapsed.TotalSeconds - $tCfg - $tBuild
@@ -133,4 +135,4 @@ try {
     if ($rc -ne 0) { throw "tests failed ($rc)" }
     Write-Host 'ALL TESTS PASSED'
 }
-finally { Pop-Location }
+finally { if (-not $Ci) { Exit-HeavyRun }; Pop-Location }

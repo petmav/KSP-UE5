@@ -25,7 +25,7 @@ namespace
 	/** The blend of a material by the name of its Unity shader. */
 	EKspFxBlend BlendOf(const FString& Shader)
 	{
-		return Shader.Contains(TEXT("Additive (Soft)")) ? EKspFxBlend::AdditiveSoft : Shader.Contains(TEXT("Additive")) ? EKspFxBlend::Additive : EKspFxBlend::Alpha;
+		return Shader.Contains(TEXT("Premultiply")) ? EKspFxBlend::Premultiplied : Shader.Contains(TEXT("Additive (Soft)")) ? EKspFxBlend::AdditiveSoft : Shader.Contains(TEXT("Additive")) ? EKspFxBlend::Additive : EKspFxBlend::Alpha;
 	}
 
 	/** The colour gradient of KSPParticleEmitter.SetupProperties: five keys at 0, .25, .5, .75, 1. */
@@ -182,6 +182,40 @@ void UKspEffectsView::DrawPlume(const FKspPlume& Plume, const FKspEffectsFrame& 
 	AddBatch(First, Base, Texture, M.Shader, M.Tint, 3000, 1.0f);
 }
 
+UTexture2D* UKspEffectsView::GetFxTexture(const FString& File)
+{
+	TObjectPtr<UTexture2D>& Texture = FxTextures.FindOrAdd(File);
+	if (!Texture)
+	{
+		Texture = KspTexture::LoadFile(File, true, TA_Wrap, TA_Wrap);
+	}
+	if (!Texture)
+	{
+		Warn(File, FString::Printf(TEXT("particle texture %s cannot be read: nothing is drawn"), *File));
+	}
+	return Texture;
+}
+
+void UKspEffectsView::DrawGlow(const FKspGuestGlow& Glow, const FKspEffectsFrame& Frame)
+{
+	if (Frame.bHidden)
+	{
+		return;
+	}
+	if (UTexture2D* Texture = GetFxTexture(Glow.Texture))
+	{
+		const int32 First = List->Quads.Num();
+		FKspFxQuad& Q = List->Quads.AddDefaulted_GetRef();
+		Q.Centre = FVector3f::ZeroVector;
+		Q.Right = FVector3f(Glow.Right);
+		Q.Top = FVector3f(Glow.Top);
+		Q.Uv = FVector2f::ZeroVector;
+		Q.UvSize = FVector2f(1.0f, 1.0f);
+		Q.Color = FColor::White;
+		AddBatch(First, Glow.Location, Texture, Glow.Shader, FLinearColor::White, Glow.Queue, 0.0f);
+	}
+}
+
 void UKspEffectsView::DrawSystem(const FKspLegacySystem& System, const FKspEffectsFrame& Frame)
 {
 	const double Before = FPlatformTime::Seconds();
@@ -196,14 +230,9 @@ void UKspEffectsView::DrawSystem(const FKspLegacySystem& System, const FKspEffec
 		Warn(Def.Prefab, FString::Printf(TEXT("prefab %s has no particle texture: nothing is drawn"), *Def.Prefab));
 		return;
 	}
-	TObjectPtr<UTexture2D>& Texture = FxTextures.FindOrAdd(Def.Material.Texture);
+	UTexture2D* Texture = GetFxTexture(FPaths::Combine(System.Directory.IsEmpty() ? Library->GetDirectory() : System.Directory, Def.Material.Texture));
 	if (!Texture)
 	{
-		Texture = KspTexture::LoadFile(FPaths::Combine(Library->GetDirectory(), Def.Material.Texture), true, TA_Wrap, TA_Wrap);
-	}
-	if (!Texture)
-	{
-		Warn(Def.Material.Texture, FString::Printf(TEXT("particle texture %s cannot be read: nothing is drawn"), *Def.Material.Texture));
 		return;
 	}
 

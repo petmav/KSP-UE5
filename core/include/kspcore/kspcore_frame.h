@@ -513,7 +513,8 @@ int32_t kspcore_part_field(kspcore_sim* sim, uint32_t part_id, int32_t module_in
 #define KSPCORE_FLIGHT_UI_MANEUVER_INFO 4
 
 /* A mode button (FlightUIModeController.cs:307-386). i0: KSPCORE_FLIGHT_UI_STAGING, _DOCKING or _MANEUVER_INFO; the map is
- * KSPCORE_CMD_MAP_VIEW. Unlike the buttons it does not toggle: i0 is the mode wanted. Nothing while FLIGHTUIMODE is locked.
+ * KSPCORE_CMD_MAP_VIEW. i1 = 0: unlike the buttons it does not toggle, i0 is the mode wanted. i1 = 1: the press itself, as the handlers
+ * above do it: docking and maneuver on / off, staging from the map mode, else hide or show the stage stack. Nothing while FLIGHTUIMODE is locked.
  * The keys Insert (staging; again: hide or show the stage stack) and Delete (docking on / off) are read by core. */
 #define KSPCORE_CMD_FLIGHT_UI_MODE 405
 /* i0: 0 translation, 1 rotation: what the keys W A S D steer in the docking mode (InputBinding.linRotState). The Space key is read by core. */

@@ -9,6 +9,8 @@
 #include "ImageUtils.h"
 #include "KspBurnBar.h"
 #include "KspCamera.h"
+#include "KspEva.h"
+#include "KspEvaHost.h"
 #include "KspHud.h"
 #include "KspInputDevice.h"
 #include "KspMapValues.h"
@@ -17,6 +19,7 @@
 #include "KspPartWindow.h"
 #include "KspPartWindowHost.h"
 #include "KspSceneFlow.h"
+#include "KspScreenLayers.h"
 #include "KspSimSubsystem.h"
 #include "KspTestPaths.h"
 #include "KspTestWorld.h"
@@ -51,6 +54,13 @@ namespace KspFlightScreen
 		{
 			Texts(Children->GetChildAt(I).Get(), Out);
 		}
+	}
+
+	/** The texts of the HUD and of its message layer. */
+	void HudTexts(SKspHud& Hud, TMap<FName, FString>& Out)
+	{
+		Texts(Hud, Out);
+		Texts(Hud.GetMessageLayer().Get(), Out);
 	}
 
 	/** Where a widget below Widget is laid out, without drawing. */
@@ -88,6 +98,12 @@ namespace KspFlightScreen
 			Depth -= C == TEXT('>') ? 1 : 0;
 		}
 		return Out;
+	}
+
+	/** The vessels that are no asteroid or comet: those appear in every game (ScenarioDiscoverableObjects.cs:183), beside what a test flies. */
+	TArray<FKspVesselState> CraftOf(const FKspSim& Sim)
+	{
+		return TArray<FKspVesselState>(Sim.Vessels()).FilterByPredicate([](const FKspVesselState& V) { return V.VesselType != KspVesselType::SpaceObject; });
 	}
 
 	/** A core position (metres, core axes) in the map's units. */
@@ -169,10 +185,15 @@ namespace KspFlightScreen
 
 		const FKspSim& Sim() const { return *Shell->GetSim(); }
 
-		bool Start(const TCHAR* Save, bool bOrbit)
+		static FString CraftFile(const TCHAR* Name)
+		{
+			return FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"), Name);
+		}
+
+		bool Start(const TCHAR* Save, bool bOrbit, const FString& InCraft = FString())
 		{
 			FKspGameConfig Config = KspTestPaths::MirrorGameConfig(Save);
-			const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"), TEXT("Kerbal 1.craft"));
+			const FString Craft = InCraft.IsEmpty() ? CraftFile(TEXT("Kerbal 1.craft")) : InCraft;
 			const FString Quick = FPaths::Combine(Config.SavesDir, Save, TEXT("quicksave.sfs"));
 			// the extraction's map values reach core through its configuration; the parts still come from the mirror
 			const FString Extraction = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
@@ -296,9 +317,17 @@ namespace KspFlightScreen
 			Screen->AddSlot()[F.Shell->GetMapView().ToSharedRef()];
 		}
 		Screen->AddSlot()[F.Shell->GetHud().ToSharedRef()];
-		if (F.Shell->GetPartWindow()->GetWindow())
+		for (const uint32 Part : F.Shell->GetPartWindow()->GetOpenParts())
 		{
-			Screen->AddSlot()[F.Shell->GetPartWindow()->GetWindow().ToSharedRef()];
+			if (const TSharedPtr<SKspPartWindow> Window = F.Shell->GetPartWindow()->GetWindow(Part))
+			{
+				Screen->AddSlot()[Window.ToSharedRef()];
+			}
+		}
+		Screen->AddSlot()[F.Shell->GetHud()->GetMessageLayer()];
+		if (F.Shell->GetEvaHost()->GetWidget())
+		{
+			Screen->AddSlot()[F.Shell->GetEvaHost()->GetWidget().ToSharedRef()];
 		}
 		// Slate encodes to display values itself, so the target stores them as they are (CreateTargetFor's sRGB target encodes them again)
 		FWidgetRenderer Renderer(true);
@@ -410,7 +439,7 @@ namespace KspFlightScreen
 		T.TestTrue(FString::Printf(TEXT("%s: the camera looks at it (cos %.4f)"), When, Aim), Aim > 0.99);
 		const FKspHudData Data = F.Hud();
 		TMap<FName, FString> W;
-		Texts(*F.Shell->GetHud(), W);
+		HudTexts(*F.Shell->GetHud(), W);
 		int32 Icons = 0, Foreign = 0, Missing = 0;
 		for (const FKspStagingStage& Stage : Data.Staging.Stages)
 		{
@@ -696,6 +725,352 @@ bool FKspOrbitLinesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace KspFlightScreen
+{
+	/** A craft file with every second part of a name without its liquid fuel, written beside the saves. */
+	FString Drained(const FString& Craft, const TCHAR* PartName, const FString& To)
+	{
+		TArray<FString> Lines;
+		if (!FFileHelper::LoadFileToStringArray(Lines, *Craft))
+		{
+			return FString();
+		}
+		int32 Found = 0, Changed = 0;
+		bool bEmpty = false, bFuel = false;
+		for (FString& Line : Lines)
+		{
+			const FString Word = Line.TrimStartAndEnd();
+			if (Word.StartsWith(TEXT("part = ")))
+			{
+				const bool bMatch = Word.StartsWith(FString(TEXT("part = ")) + PartName + TEXT("_"));
+				bEmpty = bMatch && Found % 2 == 1;
+				Found += bMatch ? 1 : 0;
+			}
+			else if (Word.StartsWith(TEXT("name = ")))
+			{
+				bFuel = Word == TEXT("name = LiquidFuel");
+			}
+			else if (bEmpty && bFuel && Word.StartsWith(TEXT("amount = ")))
+			{
+				Line = TEXT("amount = 0");
+				++Changed;
+			}
+		}
+		return Changed > 0 && FFileHelper::SaveStringArrayToFile(Lines, *To) ? To : FString();
+	}
+
+	const FKspPartResourceRow* FindRow(const TArray<FKspPartResourceRow>& Rows, const TCHAR* Name)
+	{
+		return Rows.FindByPredicate([Name](const FKspPartResourceRow& R) { return R.Name == Name; });
+	}
+
+	/** A pixel where the pointer hits a part, on a grid over the view; false: it is not in sight. */
+	bool PixelOf(const FFlight& F, uint32 Part, FVector2D& Out)
+	{
+		for (double Y = 8.0; Y < ViewSize.Y; Y += 12.0)
+		{
+			for (double X = 8.0; X < ViewSize.X; X += 12.0)
+			{
+				if (FKspPartWindowHost::PickPart(F.Sim(), FVector2D(X, Y), FVector2D(ViewSize)) == Part)
+				{
+					Out = FVector2D(X, Y);
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+}
+
+// Several part windows and what they are for: the In, Out and Stop buttons move a resource between the parts whose windows are open.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspPartTransferTest, "KspUe5.FlightScreen.PartTransfer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspPartTransferTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		const FString Craft = Drained(FFlight::CraftFile(TEXT("Slim Shuttle.craft")), TEXT("fuelTank.long"), FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("FlightScreen/drained.craft")));
+		if (!TestFalse(TEXT("the craft with empty tanks"), Craft.IsEmpty()) || !F.Start(TEXT("parttransfer"), false, Craft))
+		{
+			return false;
+		}
+		FKspPartWindowHost& Host = *F.Shell->GetPartWindow();
+		TArray<FKspPartResourceRow> Rows;
+		auto Fuel = [&](uint32 Part)
+		{
+			F.Sim().ReadPartResources(Part, Rows);
+			const FKspPartResourceRow* Row = FindRow(Rows, TEXT("LiquidFuel"));
+			return Row ? Row->Amount : -1.0;
+		};
+		auto Has = [&](uint32 Part, const TCHAR* Button)
+		{
+			const TSharedPtr<SKspPartWindow> Window = Host.GetWindow(Part);
+			return Window && Window->Control(Button).IsValid();
+		};
+		auto Press = [&](uint32 Part, const TCHAR* Button)
+		{
+			if (TestTrue(FString::Printf(TEXT("the button %s"), Button), Has(Part, Button)))
+			{
+				StaticCastSharedPtr<SButton>(Host.GetWindow(Part)->Control(Button))->SimulateClick();
+			}
+			F.Step(2);
+		};
+		auto RightClick = [&](const FVector2D& Pixel, bool bModifier)
+		{
+			F.Mouse = Pixel;
+			if (bModifier)
+			{
+				F.Shell->GetInputDevice()->KeyDown(EKeys::LeftAlt);
+				F.Step();
+			}
+			F.Shell->GetInputDevice()->KeyDown(EKeys::RightMouseButton);
+			F.Step(2);
+			F.Shell->GetInputDevice()->KeyUp(EKeys::RightMouseButton);
+			F.Step(2);
+			F.Shell->GetInputDevice()->KeyUp(EKeys::LeftAlt);
+			F.Step();
+		};
+
+		uint32 Full = 0, Empty = 0, Third = 0;
+		for (const FKspPartState& Part : F.Sim().Parts())
+		{
+			F.Sim().ReadPartResources(Part.Id, Rows);
+			if (const FKspPartResourceRow* Row = FindRow(Rows, TEXT("LiquidFuel")))
+			{
+				(Row->Amount == 0.0 ? Empty : Full ? Third : Full) = Part.Id;
+			}
+		}
+		if (!TestTrue(TEXT("a full and an empty tank"), Full != 0 && Empty != 0 && Third != 0))
+		{
+			return false;
+		}
+
+		// ---- the windows, by the mouse ----
+		FVector2D AtFull, AtOther;
+		uint32 Other = 0;
+		for (const FKspPartState& Part : F.Sim().Parts())
+		{
+			if (Other == 0 && Part.Id != Full && PixelOf(F, Part.Id, AtOther))
+			{
+				Other = Part.Id;
+			}
+		}
+		if (TestTrue(TEXT("two parts in sight"), PixelOf(F, Full, AtFull) && Other != 0))
+		{
+			RightClick(AtFull, false);
+			TestEqual(TEXT("one window"), Host.GetOpenParts(), TArray<uint32>({ Full }));
+			TestFalse(TEXT("nothing to move with one window"), Has(Full, TEXT("in_LiquidFuel")));
+			RightClick(AtOther, true);
+			TestEqual(TEXT("Alt keeps the first one"), Host.GetOpenParts(), TArray<uint32>({ Full, Other }));
+			RightClick(AtOther, false);
+			TestEqual(TEXT("without Alt it is alone"), Host.GetOpenParts(), TArray<uint32>({ Other }));
+			RightClick(FVector2D(2.0, 2.0), true);
+			TestEqual(TEXT("Alt and the sky: it stays"), Host.GetOpenParts(), TArray<uint32>({ Other }));
+			RightClick(FVector2D(2.0, 2.0), false);
+			TestEqual(TEXT("the sky closes it"), Host.GetOpenParts().Num(), 0);
+		}
+
+		// ---- the buttons ----
+		Host.Open(Full, FVector2D(0.45, 0.2));
+		Host.Open(Empty, FVector2D(0.45, 0.2), true);
+		F.Step(3);
+		TestTrue(TEXT("both rows have both buttons"), Has(Full, TEXT("in_LiquidFuel")) && Has(Full, TEXT("out_LiquidFuel")) && Has(Empty, TEXT("in_LiquidFuel")) &&
+			Has(Empty, TEXT("out_LiquidFuel")) && Has(Empty, TEXT("in_Oxidizer")));
+		TestFalse(TEXT("nothing to stop yet"), Has(Full, TEXT("stop_LiquidFuel")) || Has(Empty, TEXT("stop_LiquidFuel")));
+		Picture(F, TEXT("transfer_buttons"));
+		const double Before = Fuel(Full), Max = FindRow(Rows, TEXT("LiquidFuel"))->MaxAmount;
+		Press(Empty, TEXT("in_LiquidFuel"));
+		TestTrue(TEXT("both rows show the stop button"), Has(Full, TEXT("stop_LiquidFuel")) && Has(Empty, TEXT("stop_LiquidFuel")));
+		TestFalse(TEXT("in place of the others"), Has(Full, TEXT("in_LiquidFuel")) || Has(Empty, TEXT("out_LiquidFuel")));
+		TestTrue(TEXT("the oxidizer keeps its own"), Has(Full, TEXT("in_Oxidizer")));
+		const double Start = Fuel(Empty);
+		F.Step(100);
+		const double Moved = Fuel(Empty) - Start;
+		// a twentieth of the tank per second (UIPartActionResourceTransfer.cs:127), two seconds
+		TestEqual(TEXT("two seconds of flow"), Moved, Max / 10.0, Max / 200.0);
+		TestEqual(TEXT("nothing is lost"), Fuel(Full) + Fuel(Empty), Before, 1.0e-6);
+		TMap<FName, FString> W;
+		Texts(*Host.GetWindow(Empty), W);
+		TestTrue(TEXT("the window shows it"), W.FindRef("pr_amount_LiquidFuel").StartsWith(FString::Printf(TEXT("%.1f"), Fuel(Empty)).LeftChop(2)));
+		Picture(F, TEXT("transfer_running"));
+		Press(Full, TEXT("stop_LiquidFuel"));
+		const double Stopped = Fuel(Empty);
+		F.Step(20);
+		TestEqual(TEXT("stopped"), Fuel(Empty), Stopped);
+		TestTrue(TEXT("the buttons are back"), Has(Full, TEXT("in_LiquidFuel")) && Has(Empty, TEXT("out_LiquidFuel")));
+
+		// ---- the other way round, and the map ----
+		Press(Empty, TEXT("out_LiquidFuel"));
+		F.Step(10);
+		TestTrue(TEXT("back again"), Fuel(Empty) < Stopped);
+		F.Tap(EKeys::M);
+		F.Step(5);
+		const double InMap = Fuel(Empty);
+		TestTrue(TEXT("the map is shown"), F.Sim().Camera().bMapValid);
+		F.Step(30);
+		TestEqual(TEXT("the map stops it"), Fuel(Empty), InMap);
+		F.Tap(EKeys::M);
+		F.Step(5);
+		TestEqual(TEXT("both windows are back"), Host.GetOpenParts(), TArray<uint32>({ Full, Empty }));
+		// the side that took is stopped, the other still offers to give, as in KSP (UIPartActionResourceTransfer.cs:104-141)
+		TestTrue(TEXT("with their buttons"), Has(Full, TEXT("in_LiquidFuel")) && Has(Empty, TEXT("stop_LiquidFuel")));
+		Press(Empty, TEXT("stop_LiquidFuel"));
+		TestTrue(TEXT("and stopped by hand"), Has(Empty, TEXT("in_LiquidFuel")));
+
+		// ---- a third window, the pin, the close button ----
+		Host.Open(Third, FVector2D(0.6, 0.4), true);
+		F.Step(3);
+		TestTrue(TEXT("three windows"), Host.GetOpenParts().Num() == 3 && Has(Third, TEXT("in_LiquidFuel")));
+		if (FApp::CanEverRender())
+		{
+			Picture(F, TEXT("transfer_three"));
+			SKspPartWindow& Window = *Host.GetWindow(Third);
+			const FGeometry Screen = FGeometry::MakeRoot(FVector2D(ViewSize), FSlateLayoutTransform());
+			FSlateRect From, To;
+			const SWidget* Title = Window.Control("close").Get();
+			const bool bFrom = Place(Host.GetWindow(Third).ToSharedRef(), Screen, Title, From);
+			Window.DragBy(FVector2D(-100.0, 50.0));
+			Picture(F, TEXT("transfer_dragged"));
+			const bool bTo = Place(Host.GetWindow(Third).ToSharedRef(), Screen, Title, To);
+			TestTrue(TEXT("a drag moves the window"), bFrom && bTo && FMath::IsNearlyEqual(To.Left - From.Left, -100.0f, 1.0f) && FMath::IsNearlyEqual(To.Top - From.Top, 50.0f, 1.0f));
+		}
+		Press(Third, TEXT("pin"));
+		TestTrue(TEXT("pinned"), Host.GetWindow(Third)->IsPinned());
+		RightClick(FVector2D(2.0, 2.0), false);
+		TestEqual(TEXT("only the pinned one stays"), Host.GetOpenParts(), TArray<uint32>({ Third }));
+		TestFalse(TEXT("alone it has no buttons"), Has(Third, TEXT("in_LiquidFuel")));
+		Press(Third, TEXT("close"));
+		TestEqual(TEXT("closed"), Host.GetOpenParts().Num(), 0);
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
+// The Transfer button of the hatch dialog: the parts to choose from, the click on one of them, Escape.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspCrewTransferTest, "KspUe5.FlightScreen.CrewTransfer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspCrewTransferTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("crewtransfer"), false, FFlight::CraftFile(TEXT("Slim Shuttle.craft"))))
+		{
+			return false;
+		}
+		FKspEvaHost& Host = *F.Shell->GetEvaHost();
+		TArray<FKspEvaCrew> Crew;
+		uint32 Cockpit = 0, Tank = 0;
+		TArray<FKspPartResourceRow> Rows;
+		for (const FKspPartState& Part : F.Sim().Parts())
+		{
+			FKspEva::ReadCrew(F.Sim(), Part.Id, Crew);
+			Cockpit = Cockpit == 0 && !Crew.IsEmpty() ? Part.Id : Cockpit;
+			F.Sim().ReadPartResources(Part.Id, Rows);
+			Tank = FindRow(Rows, TEXT("LiquidFuel")) ? Part.Id : Tank;
+		}
+		if (!TestTrue(TEXT("somebody is aboard"), Cockpit != 0 && Tank != 0))
+		{
+			return false;
+		}
+		FKspEva::ReadCrew(F.Sim(), Cockpit, Crew);
+		const FString Kerbal = Crew[0].Name;
+		auto Begin = [&]()
+		{
+			Host.OpenMenu(Cockpit, 0, FVector2D(0.5, 0.5), F.Sim());
+			F.Step();
+			if (!TestTrue(TEXT("the hatch's dialog has a Transfer button"), Host.GetWidget() && Host.GetWidget()->Press("menu_move_0")))
+			{
+				return false;
+			}
+			F.Step(3);
+			TestEqual(TEXT("the dialog is closed"), Host.GetMenuPart(), 0u);
+			return TestTrue(TEXT("the transfer runs"), Host.IsTransferring());
+		};
+		auto OnScreen = [&](const FString& Part)
+		{
+			TMap<FName, FString> Shown;
+			HudTexts(*F.Shell->GetHud(), Shown);
+			for (const TPair<FName, FString>& Line : Shown)
+			{
+				if (Line.Key.ToString().StartsWith(TEXT("msg_")) && Line.Value.Contains(Part))
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+		if (!Begin())
+		{
+			return false;
+		}
+		TestTrue(TEXT("the instruction names the kerbal"), Outside(Host.GetTransfer().Instruction).Contains(Kerbal) && OnScreen(Outside(Host.GetTransfer().Instruction)));
+		const TArray<uint32> Free = Host.GetTransfer().FreeParts;
+		TestTrue(TEXT("both cabins can take the kerbal"), Free.Num() == 2 && !Free.Contains(Cockpit));
+		FLinearColor Colour = FLinearColor::Black, Own = FLinearColor::Black, Untouched(0.25f, 0.5f, 0.75f);
+		TestTrue(TEXT("a cabin is highlighted"), !Free.IsEmpty() && Host.PartHighlight(Free[0], Colour));
+		TestTrue(TEXT("and the kerbal's own part, in another colour"), Host.PartHighlight(Cockpit, Own) && Own != Colour);
+		TestTrue(TEXT("a tank is not, and keeps its colour"), !Host.PartHighlight(Tank, Untouched) && Untouched == FLinearColor(0.25f, 0.5f, 0.75f));
+		int32 Drawn = 0;
+		for (const FKspPartState& Part : F.Sim().Parts())
+		{
+			if (const FKspPartInstance* Instance = F.Shell->GetPartInstance(Part.Id))
+			{
+				Drawn += Instance->RimColor == Colour ? 1 : 0;
+			}
+		}
+		AddInfo(FString::Printf(TEXT("%d parts drawn in the colour of a free seat"), Drawn));
+		Picture(F, TEXT("crew_transfer"));
+
+		// ---- the click ----
+		auto Click = [&](const FKey& Button)
+		{
+			F.Shell->GetInputDevice()->KeyDown(Button);
+			F.Step(2);
+			F.Shell->GetInputDevice()->KeyUp(Button);
+			F.Step(4);
+		};
+		F.Mouse = FVector2D(2.0, 2.0);
+		Click(EKeys::LeftMouseButton);
+		TestTrue(TEXT("a click beside the craft changes nothing"), Host.IsTransferring());
+		uint32 Cabin = 0;
+		for (const uint32 Part : Free)
+		{
+			Cabin = Cabin == 0 && PixelOf(F, Part, F.Mouse) ? Part : Cabin;
+		}
+		if (!TestTrue(TEXT("a cabin in sight"), Cabin != 0))
+		{
+			return false;
+		}
+		F.Step(2);
+		FLinearColor Hover = Colour;
+		TestTrue(TEXT("the part under the pointer has a colour of its own"), Host.PartHighlight(Cabin, Hover) && Hover != Colour);
+		Click(EKeys::LeftMouseButton);
+		TestFalse(TEXT("the transfer is over"), Host.IsTransferring());
+		FKspEva::ReadCrew(F.Sim(), Cabin, Crew);
+		TestTrue(TEXT("the kerbal sits in the cabin"), Crew.Num() == 1 && Crew[0].Name == Kerbal);
+		TestFalse(TEXT("no highlight stays"), Host.PartHighlight(Cabin, Hover));
+		FKspEva::ReadCrew(F.Sim(), Cockpit, Crew);
+		TestEqual(TEXT("and left the cockpit"), Crew.Num(), 0);
+
+		// ---- back, given up with Escape ----
+		Host.StartTransfer(Cabin, Kerbal);
+		F.Step(3);
+		TestTrue(TEXT("another one runs"), Host.IsTransferring() && Host.GetTransfer().FreeParts.Contains(Cockpit));
+		F.Tap(EKeys::Escape);
+		F.Step(3);
+		TestFalse(TEXT("Escape ends it"), Host.IsTransferring());
+		TestFalse(TEXT("and does not pause the game"), F.Sim().FrameState().bPaused);
+		FKspEva::ReadCrew(F.Sim(), Cabin, Crew);
+		TestEqual(TEXT("nobody moved"), Crew.Num(), 1);
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
 // The part window opened by a right click, its list against core's, a split by its button, then what follows the active vessel.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspPartWindowSwitchTest, "KspUe5.FlightScreen.PartWindowAndSwitch",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -907,7 +1282,7 @@ bool FKspPartWindowSwitchTest::RunTest(const FString& Parameters)
 			CheckActors(*this, F, TEXT("while splitting"));
 		}
 		TestTrue(TEXT("core reported the structure change"), bStructure);
-		if (!TestEqual(TEXT("two vessels"), F.Sim().Vessels().Num(), 2))
+		if (!TestEqual(TEXT("two vessels"), CraftOf(F.Sim()).Num(), 2))
 		{
 			return false;
 		}
@@ -918,7 +1293,8 @@ bool FKspPartWindowSwitchTest::RunTest(const FString& Parameters)
 			!Host.GetWindow()->Control(FName(*FString::Printf(TEXT("event_%d_Decouple"), 0))) &&
 			!List.ContainsByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("Decouple") && I.Kind == KspPartItem::Event; }));
 		Host.Close();
-		const int32 Stage = F.Sim().Vessels()[0].Id == Pod ? F.Sim().Vessels()[1].Id : F.Sim().Vessels()[0].Id;
+		const TArray<FKspVesselState> Both = CraftOf(F.Sim());
+		const int32 Stage = Both[0].Id == Pod ? Both[1].Id : Both[0].Id;
 		F.Step(100);
 
 		// ---- switching: the map's menu, then the ] key ----
@@ -1304,7 +1680,7 @@ bool FKspWarpMessageTest::RunTest(const FString& Parameters)
 		{
 			TArray<FString> Out;
 			TMap<FName, FString> W;
-			Texts(*F.Shell->GetHud(), W);
+			HudTexts(*F.Shell->GetHud(), W);
 			for (int32 I = 0; W.Contains(FName(*FString::Printf(TEXT("msg_%d"), I))); ++I)
 			{
 				Out.Add(W.FindRef(FName(*FString::Printf(TEXT("msg_%d"), I))));
@@ -1355,8 +1731,133 @@ bool FKspWarpMessageTest::RunTest(const FString& Parameters)
 		Own->Update(Data);
 		TMap<FName, FString> W;
 		Texts(*Own, W);
+		TestFalse(TEXT("the lines are not part of the HUD: they lie over the part windows"), W.Contains("msg_0") || KspScreenLayer::Messages <= KspScreenLayer::PartWindows);
+		HudTexts(*Own, W);
 		TestEqual(TEXT("the older line first"), W.FindRef("msg_0"), FString(TEXT("older")));
 		TestEqual(TEXT("the line posted last at the end"), W.FindRef("msg_1"), FString(TEXT("posted again")));
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
+namespace KspFlightScreen
+{
+	/** Where the pictures below one of the HUD's controls are drawn on the screen, in the order of the widgets. */
+	TArray<FBox2f> PictureAreas(FFlight& F, FName Control)
+	{
+		const TSharedRef<SWidget> Hud = F.Shell->GetHud().ToSharedRef();
+		Hud->SlatePrepass(1.0f);
+		TArray<const SKspSprite*> Sprites;
+		TFunction<void(SWidget&)> Collect = [&](SWidget& Widget)
+		{
+			if (Widget.GetType() == FName("SKspSprite"))
+			{
+				Sprites.Add(&static_cast<const SKspSprite&>(Widget));
+			}
+			FChildren* Children = Widget.GetChildren();
+			for (int32 I = 0; I < Children->Num(); ++I)
+			{
+				Collect(Children->GetChildAt(I).Get());
+			}
+		};
+		Collect(*F.Shell->GetHud()->Control(Control));
+		TArray<FBox2f> Out;
+		for (const SKspSprite* Sprite : Sprites)
+		{
+			FSlateRect At;
+			if (Sprite->GetSprite() && Place(Hud, FGeometry::MakeRoot(FVector2f(ViewSize), FSlateLayoutTransform()), Sprite, At))
+			{
+				const FVector2f Corner(At.Left, At.Top);
+				const FBox2f Area = Sprite->PictureArea(FVector2f(At.Right - At.Left, At.Bottom - At.Top));
+				Out.Add(FBox2f(Corner + Area.Min, Corner + Area.Max));
+			}
+		}
+		return Out;
+	}
+}
+
+// The mode buttons at the lower left: what each press does in core, what is lit, the docking lamps, the hidden stage list.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspFlightModesTest, "KspUe5.FlightScreen.Modes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspFlightModesTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("modes"), true))
+		{
+			return false;
+		}
+		auto Shown = [&](const TCHAR* Name) { return F.Shell->GetHud()->Control(Name)->GetVisibility() == EVisibility::Visible; };
+		// core's mode, the four lights (staging, docking, map, maneuver), the two panels
+		auto Check = [&](const TCHAR* When, int32 Mode, bool bStages, bool bMap)
+		{
+			const FKspHudData Data = F.Hud();
+			const SKspHud& Hud = *F.Shell->GetHud();
+			TestTrue(FString::Printf(TEXT("%s: core has the mode"), When), Data.FlightUi.bValid);
+			TestEqual(FString::Printf(TEXT("%s: core's mode"), When), Data.FlightUi.Mode, Mode);
+			TestEqual(FString::Printf(TEXT("%s: core shows the map"), When), Data.bMapView, bMap);
+			TestEqual(FString::Printf(TEXT("%s: staging lit"), When), Hud.IsModeLit(0), bStages);
+			TestEqual(FString::Printf(TEXT("%s: docking lit"), When), Hud.IsModeLit(1), Mode == KspFlightUi::Docking);
+			TestEqual(FString::Printf(TEXT("%s: map lit"), When), Hud.IsModeLit(2), bMap);
+			TestEqual(FString::Printf(TEXT("%s: maneuver lit"), When), Hud.IsModeLit(3), Mode == KspFlightUi::ManeuverInfo || Mode == KspFlightUi::ManeuverEdit);
+			TestEqual(FString::Printf(TEXT("%s: the stage list"), When), Shown(TEXT("StagingPanel")), bStages);
+			TestEqual(FString::Printf(TEXT("%s: the docking lamps"), When), Shown(TEXT("DockingPanel")), Mode == KspFlightUi::Docking);
+		};
+		Check(TEXT("start"), KspFlightUi::Staging, true, false);
+		TestTrue(TEXT("the buttons are there"), Shown(TEXT("ModePanel")));
+		CheckNavballPlace(*this, F, TEXT("start"));
+		Picture(F, TEXT("modes_staging"));
+		const TArray<FBox2f> Dark = PictureAreas(F, "mode_docking");   // plate and symbol; none without the game's pictures
+
+		F.Click(TEXT("mode_docking"));
+		Check(TEXT("docking"), KspFlightUi::Docking, true, false);
+		CheckNavballPlace(*this, F, TEXT("docking"));
+		TestFalse(TEXT("the keys move the ship at first"), F.Hud().FlightUi.bRotation);
+		F.Click(TEXT("dock_rotate"));
+		TestTrue(TEXT("a click on ROT: they turn it"), F.Hud().FlightUi.bRotation);
+		Picture(F, TEXT("modes_docking"));
+		// the pictures are trimmed differently: a lit symbol has its glow around it, stays where the dark one was and is not shrunk to its size
+		const TArray<FBox2f> Lit = PictureAreas(F, "mode_docking"), Top = PictureAreas(F, "mode_staging"), Lamps = PictureAreas(F, "dock_rotate");
+		if (Dark.Num() == 2 && TestEqual(TEXT("plate and symbol"), Lit.Num(), 2))
+		{
+			TestTrue(TEXT("the lit symbol stands where the dark one stood"), (Lit[1].GetCenter() - Dark[1].GetCenter()).GetAbsMax() < 1.5f);
+			TestTrue(TEXT("with a glow around it"), Lit[1].GetSize().X > Dark[1].GetSize().X + 10.0f);
+			TestTrue(TEXT("the symbol lies on its plate"), Dark[0].IsInside(Dark[1]));
+			TestTrue(TEXT("a round symbol is round: nothing is pressed flat"), FMath::Abs(Dark[1].GetSize().X - Dark[1].GetSize().Y) < 1.5f);
+			FSlateRect Caption;
+			const TSharedRef<SWidget> Hud = F.Shell->GetHud().ToSharedRef();
+			const TSharedPtr<SWidget> Rot = F.Shell->GetHud()->Control("dock_rotate");
+			if (TestTrue(TEXT("the lamp is laid out"), Place(Hud, FGeometry::MakeRoot(FVector2f(ViewSize), FSlateLayoutTransform()), Rot.Get(), Caption)) &&
+				Top.Num() == 2 && Lamps.Num() == 1)
+			{
+				TestTrue(TEXT("the first button leaves LIN and ROT free"), Top[0].Min.Y >= Caption.Bottom && Lamps[0].Max.Y < Caption.Bottom);
+			}
+		}
+		F.Click(TEXT("dock_translate"));
+		TestFalse(TEXT("a click on LIN: they move it"), F.Hud().FlightUi.bRotation);
+		F.Step(20);
+		F.Tap(EKeys::SpaceBar);
+		TestTrue(TEXT("Space switches"), F.Hud().FlightUi.bRotation);
+
+		F.Click(TEXT("mode_staging"));   // hides the stages, the mode stays (OnStagingPress, FlightUIModeController.cs:307)
+		Check(TEXT("stages hidden"), KspFlightUi::Docking, false, false);
+		F.Click(TEXT("mode_staging"));
+		Check(TEXT("stages shown"), KspFlightUi::Docking, true, false);
+
+		F.Click(TEXT("mode_maneuver"));
+		Check(TEXT("maneuver"), KspFlightUi::ManeuverInfo, true, false);
+		F.Click(TEXT("mode_maneuver"));
+		Check(TEXT("maneuver off"), KspFlightUi::Staging, true, false);
+
+		F.Click(TEXT("mode_map"));
+		F.Step(60);
+		Check(TEXT("map"), KspFlightUi::Staging, true, true);
+		Picture(F, TEXT("modes_map"));
+		F.Click(TEXT("mode_map"));
+		F.Step(60);
+		Check(TEXT("back from the map"), KspFlightUi::Staging, true, false);
 	}
 	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
 	return true;
@@ -1386,11 +1887,11 @@ bool FKspMapTypesTest::RunTest(const FString& Parameters)
 		}
 		F.Shell->MutableSim()->PressPartEvent(Decoupler, Decouple->ModuleIndex, TEXT("Decouple"));
 		F.Step(100);
-		if (!TestEqual(TEXT("two vessels"), F.Sim().Vessels().Num(), 2))
+		if (!TestEqual(TEXT("two vessels"), CraftOf(F.Sim()).Num(), 2))
 		{
 			return false;
 		}
-		const FKspVesselState* Stage = F.Sim().Vessels().FindByPredicate([Pod](const FKspVesselState& V) { return V.Id != Pod; });
+		const FKspVesselState* Stage = F.Sim().Vessels().FindByPredicate([Pod](const FKspVesselState& V) { return V.Id != Pod && V.VesselType != KspVesselType::SpaceObject; });
 		const int32 Dropped = Stage->Id;
 		TestEqual(TEXT("the pod is a ship"), F.Sim().ActiveVessel()->VesselType, KspVesselType::Ship);
 		TestEqual(TEXT("the dropped stage is debris"), Stage->VesselType, KspVesselType::Debris);
@@ -1404,12 +1905,15 @@ bool FKspMapTypesTest::RunTest(const FString& Parameters)
 		auto CountText = [&F](int32 Bit)
 		{
 			TMap<FName, FString> W;
-			Texts(*F.Shell->GetHud(), W);
+			HudTexts(*F.Shell->GetHud(), W);
 			return W.FindRef(FName(*FString::Printf(TEXT("filter_count_%x"), Bit)));
 		};
+		// an object nobody tracks yet counts as unknown: only its presence is known (MapViewFiltering.cs:213)
+		const int32 Objects = F.Sim().Vessels().Num() - CraftOf(F.Sim()).Num();
+		AddInfo(FString::Printf(TEXT("%d asteroids and comets"), Objects));
 		for (int32 Bit = 1; Bit <= KspMapFilter::DeployedScience; Bit <<= 1)
 		{
-			const int32 Expected = Bit == KspMapFilter::Debris || Bit == KspMapFilter::Ships ? 1 : 0;
+			const int32 Expected = Bit == KspMapFilter::Debris || Bit == KspMapFilter::Ships ? 1 : Bit == KspMapFilter::Unknown ? Objects : 0;
 			if (Bit != 0x2000)   // the launch site button, which the bar does not have
 			{
 				TestEqual(FString::Printf(TEXT("the number on filter %x"), Bit), CountText(Bit), FString::FromInt(Expected));
@@ -1522,7 +2026,7 @@ bool FKspMissionScreenTest::RunTest(const FString& Parameters)
 		auto Screen = [&F]()
 		{
 			TMap<FName, FString> W;
-			Texts(*F.Shell->GetHud(), W);
+			HudTexts(*F.Shell->GetHud(), W);
 			return W;
 		};
 		auto Shown = [&F](const TCHAR* Name)

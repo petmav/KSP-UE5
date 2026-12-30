@@ -26,8 +26,11 @@ struct FKspHudSprite
 {
 	const FSlateBrush* Texture = nullptr;
 	FBox2f Uv = FBox2f(FVector2f::ZeroVector, FVector2f::UnitVector);
-	/** Sprite pixels. */
+	/** Sprite pixels: the part of the cell that is not empty (Unity trims the rest). */
 	FVector2f Size = FVector2f::ZeroVector;
+	/** The whole cell, and where the part above begins in it, from the top left. */
+	FVector2f Cell = FVector2f::ZeroVector;
+	FVector2f Trim = FVector2f::ZeroVector;
 };
 
 /**

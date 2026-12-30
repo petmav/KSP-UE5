@@ -199,6 +199,22 @@ static void flow(void) {
     frames(2);
     CHECK(amount(a, "LiquidFuel") > held && amount(a, "LiquidFuel") - held < full / 20.0 * 0.1);
 
+    /* the map hides the windows: the target stops, the source's Out stays, and no button can be pressed (UpdateItem, :101-125) */
+    CHECK(row(a, "LiquidFuel") == IN);
+    command(KSPCORE_CMD_MAP_VIEW, 1, 0, 0.0, 0.0, NULL);
+    frames(2);
+    held = amount(a, "LiquidFuel");
+    CHECK(row(a, "LiquidFuel") == NONE && row(b, "LiquidFuel") == OUT);
+    press(a, IN, "LiquidFuel");
+    frames(20);
+    CHECK(row(a, "LiquidFuel") == NONE && amount(a, "LiquidFuel") == held);
+    command(KSPCORE_CMD_MAP_VIEW, 0, 0, 0.0, 0.0, NULL);
+    frames(20);
+    CHECK(row(a, "LiquidFuel") == NONE && row(b, "LiquidFuel") == OUT && amount(a, "LiquidFuel") == held);
+    press(a, IN, "LiquidFuel");
+    frames(1);
+    CHECK(row(a, "LiquidFuel") == IN && amount(a, "LiquidFuel") > held);
+
     /* a third window: its tank only joins with a click of its own; then b fills both */
     windows(3, a, b, c);
     frames(5);

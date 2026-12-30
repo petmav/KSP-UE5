@@ -43,6 +43,12 @@ set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "Embedded")
 # no incremental linking: each of the test programs holds the whole library, and the linker's state files (*.ilk) took 35 GB per build folder
 if(MSVC)
     string(REGEX REPLACE "/INCREMENTAL(:YES)?( |$)" "/INCREMENTAL:NO\\2" CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO "${CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO}")
+    # Nor a *.pdb beside each of them (48 GB per build folder; kspcore.lib keeps its debug info, for Unreal). To debug a test program:
+    # -DKSPCORE_TEST_PDB=ON. /OPT:NOICF, as with /debug: folded functions would make two different delegates equal.
+    option(KSPCORE_TEST_PDB "write a *.pdb for every test program" OFF)
+    if(NOT KSPCORE_TEST_PDB)
+        string(REGEX REPLACE "/debug( |$)" "/OPT:REF /OPT:NOICF\\1" CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO "${CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO}")
+    endif()
 endif()
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION OFF)
 

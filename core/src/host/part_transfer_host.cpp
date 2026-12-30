@@ -148,6 +148,9 @@ bool PartTransferHost::CreatePartList(Window& w, bool clearFirst) {
     return true;
 }
 
+// the row's window is open, and the windows are shown at all
+bool PartTransferHost::ActiveInHierarchy(const Row& row) const { return row.active && (!showWindows || showWindows()); }
+
 // UIPartActionResourceTransfer.cs:101
 void PartTransferHost::UpdateItem(Row& row) {
     const double universalTime = Planetarium::GetUniversalTime();
@@ -157,7 +160,7 @@ void PartTransferHost::UpdateItem(Row& row) {
             stop = true;
             for (size_t i = row.targets.size(); i-- > 0;) {
                 const RowPtr t = row.targets[i].lock();
-                if (t && t->active && t->state != FlowState::None) {
+                if (t && ActiveInHierarchy(*t) && t->state != FlowState::None) {
                     stop = false;
                     break;
                 }
@@ -170,7 +173,7 @@ void PartTransferHost::UpdateItem(Row& row) {
                                  dotnet::Math::Round(universalTime - row.lastUT, 2, dotnet::MidpointRounding::ToEven);
             for (size_t i = 0; i < row.targets.size(); ++i) {
                 const RowPtr t = row.targets[i].lock();
-                if (!t || !t->active || t->state != FlowState::Out || t->resource == nullptr) continue;
+                if (!t || !ActiveInHierarchy(*t) || t->state != FlowState::Out || t->resource == nullptr) continue;
                 double val = share;
                 val = std::min(val, t->resource->amount);
                 val = std::min(val, row.resource->maxAmount - row.resource->amount);
@@ -255,6 +258,7 @@ void PartTransferHost::UpdateActiveWindows() {
 // The three buttons: OnBtnIn, OnBtnOut and OnBtnStop (UIPartActionResourceTransfer.cs:184, 206, 228)
 void PartTransferHost::Press(uint32_t partId, const std::string& resource, FlowState direction) {
     if (!InputLockManager::IsUnlocked(ControlTypes::TWEAKABLES_ANYCONTROL)) return;  // transferRequiresFullControl is never set
+    if (showWindows && !showWindows()) return;  // no button to click
     Resolve();
     RowPtr row;
     for (auto& w : windows_)

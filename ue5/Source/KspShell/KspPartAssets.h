@@ -50,6 +50,15 @@ public:
 	const FKspPartTemplate& GetTemplate(uint32 ModelId);
 	/** The texture of a GameDatabase url as the model wants it; null when the database has none or the file cannot be used. */
 	UTexture2D* GetTexture(const FString& Url, bool bAsNormalMap);
+	/** A static mesh of these vertices, one material slot per section; null when it has no triangle with an area. Kept as long as this object. */
+	UStaticMesh* BuildStaticMesh(const FKspMeshData& Mesh);
+	/** Gives a material's texture of a property ("_MainTex"), as a normal map or not; null: it has none. */
+	using FTextureOf = TFunctionRef<UTexture2D*(const TCHAR* Property, bool bNormalMap)>;
+	/**
+	 * A new instance of the master material that the KSP shader maps to, with the material's own numbers and textures. Null for a shader that
+	 * draws nothing (DepthMask) or when the masters are not made. Kept as long as this object.
+	 */
+	UMaterialInstanceDynamic* MakeMaterial(const FKspMaterialData& Data, FTextureOf Texture);
 
 	struct FStats
 	{
@@ -84,7 +93,6 @@ private:
 	};
 
 	FModelEntry& GetModel(const FKspRigFile& File);
-	UStaticMesh* BuildStaticMesh(const FKspMeshData& Mesh);
 	/** Null for a material that draws nothing (DepthMask). */
 	UMaterialInterface* GetMaterial(const FKspRigFile& File, const FModelEntry& Model, int32 MaterialId);
 	UMaterialInterface* GetMaster(const TCHAR* Name);
