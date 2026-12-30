@@ -399,9 +399,8 @@ static void pilot_ascent(player* p) {
             /* the SAS button for the maneuver node turns the ship */
             const int mode = (p->flight->sas_usable & (1u << 9)) ? 9 : 1;
             if (p->flight->sas_mode != mode && p->page_frames % 10 == 0) command(p, KSPCORE_CMD_SAS_MODE, mode, 0, 0.0);
-            /* a gentle burn: at full thrust this light stage turns faster than its wheel can hold it */
-            if (p->node_in <= 5.0 * half + 0.5 && angle < (burning ? 0.8 : 0.15))
-                throttle_to(p, p->node_dv > 15.0 ? 0.15 : p->node_dv > 1.0 ? 0.08 : 0.0);
+            if (p->node_in <= half + 0.5 && angle < (burning ? 0.8 : 0.15))
+                throttle_to(p, p->node_dv > 40.0 ? 1.0 : p->node_dv > 8.0 ? 0.3 : p->node_dv > 0.8 ? 0.06 : 0.0);
             else
                 throttle_to(p, 0.0);
             if (is(p, "circularize")) press_next(p);
@@ -519,11 +518,10 @@ int main(int argc, char** argv) {
              "welcome|flightPlan|throttle|SAS|prepForLaunch|readingwarning|readyToLaunch|pitchProgramWait|pitchProgram1|holdMid|pitchProgram2|"
              "holdSteady|holdSteady2|burnout|coast|science|reorient|stabilize|decouple|sasOff|reentry|chuteWait|chuteDeployed|splashdown|", NULL);
     } else if (strcmp(mode, "ascent") == 0) {
-        /* to the circularisation page only: its burn does not succeed yet (core/STATUS.md, WP-57a) */
         play(sim, "B_goForOrbit", pilot_ascent, 80000,
              "welcome|flightPlan|readyToLaunch|liftoff|turnStart|solidsNear|solidsDone|solidsGone|lowerNear|lowerGone|upperLit|openNavball|seco|"
-             "coast|outOfAtmo|nearAp|circularize|",
-             "circularize");
+             "coast|outOfAtmo|nearAp|circularize|inOrbit|summary|",
+             NULL);
     } else if (strcmp(mode, "orbit101") == 0) {
         play(sim, "C_Orbit101", pilot_orbit101, 300000,
              "welcome|whatsAnOrbit|mapView|attitude1|attitude2|attitude3|navball|waitForMap1|raiseAp1|waitForPeriapsis1|raiseAp2|raiseAp3a|raiseAp3b|"

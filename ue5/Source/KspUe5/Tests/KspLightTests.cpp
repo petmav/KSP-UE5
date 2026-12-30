@@ -15,6 +15,8 @@
 #include "Engine/StaticMeshActor.h"
 #include "HAL/IConsoleManager.h"
 #include "KspCamera.h"
+#include "KspCareerShell.h"
+#include "KspSceneDirector.h"
 #include "KspSceneFlow.h"
 #include "KspSceneLight.h"
 #include "KspScatterView.h"
@@ -732,42 +734,58 @@ bool FKspLightSpaceCenterTest::RunTest(const FString& Parameters)
 	const int32 WasOn = Switch->GetInt();
 	FKspTestWorld TestWorld;
 	UKspSimSubsystem* Subsystem = TestWorld.World->GetSubsystem<UKspSimSubsystem>();
+	UKspSceneDirector* Director = TestWorld.World->GetSubsystem<UKspSceneDirector>();
 	FString Error;
-	if (!TestTrue(TEXT("the sim starts"), Subsystem->StartSim(Config, Error)))
+	FKspShellSession Session;
+	Session.Config = Config;
+	Session.Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness/inputs/Ships/VAB/Jumping Flea.craft"));
+	IFileManager::Get().DeleteDirectory(*Config.SavesDir, false, true);
+	Subsystem->PresentOverride = true;
+	if (!TestTrue(TEXT("the shell starts"), Director->Start(Session, Error)))
 	{
 		AddError(Error);
 		return false;
 	}
-	Subsystem->PresentOverride = true;
-	FKspShot Shot(TestWorld.World);
-	for (const TPair<const TCHAR*, FVector>& View : { TPair<const TCHAR*, FVector>(TEXT("space_center"), FVector(45.0, 25.0, 800.0)),
-		TPair<const TCHAR*, FVector>(TEXT("space_center_low"), FVector(215.0, 8.0, 500.0)) })
+	// a sandbox game from the main menu: core moves the space center's camera (SpaceCenterCamera2)
+	TestTrue(TEXT("new game entry"), Director->Press(UKspSceneDirector::NewGame));
+	FKspCareerShell* Career = Director->GetCareer();
+	TestTrue(TEXT("sandbox"), Career->Press(TEXT("mode:0")));
+	Career->SetName(TEXT("lightksc"));
+	TestTrue(TEXT("start"), Career->Press(TEXT("create")));
+	for (int32 I = 0; I < 600 && !(Director->GetState() == EKspShellState::SpaceCenter && Career->GetBarPanel()); ++I)
 	{
-		for (int32 I = 0; I < 2; ++I)
+		TestWorld.Tick(0.02f);
+	}
+	if (!TestTrue(TEXT("the space center"), Director->GetState() == EKspShellState::SpaceCenter))
+	{
+		Director->Shutdown();
+		return false;
+	}
+	FKspShot Shot(TestWorld.World);
+	for (int32 I = 0; I < 2; ++I)
+	{
+		Switch->Set(I, ECVF_SetByCode);
+		for (int32 Frame = 0; Frame < 3; ++Frame)
 		{
-			Switch->Set(I, ECVF_SetByCode);
-			for (int32 Frame = 0; Frame < 3; ++Frame)
-			{
-				Subsystem->PresentSpaceCenter(View.Value.X, View.Value.Y, View.Value.Z);
-			}
-			const UKspSceneLight* Light = Subsystem->GetSceneLight();
-			TestEqual(FString::Printf(TEXT("%s: the game's light with ksp.Light %d"), View.Key, I), Light && Light->Last().IsSet(), I == 1);
-			const AActor* Camera = nullptr;
-			for (TActorIterator<AKspCamera> It(TestWorld.World); It; ++It)
-			{
-				Camera = *It;
-			}
-			if (!TestNotNull(TEXT("the space center's camera"), Camera))
-			{
-				break;
-			}
-			const TArray<FLinearColor> Pixels = Shot.Take(TestWorld.World, Camera->GetActorLocation(), Camera->GetActorRotation(), 60.0);
-			TestTrue(TEXT("the picture is lit"), MeanLuminance(Pixels) > 0.02);
-			Shot.SavePng(FPaths::Combine(ShotFolder(), FString(View.Key) + (I == 0 ? TEXT("_before.png") : TEXT("_after.png"))));
+			TestWorld.Tick(0.02f);
 		}
+		const UKspSceneLight* Light = Subsystem->GetSceneLight();
+		TestEqual(FString::Printf(TEXT("the game's light with ksp.Light %d"), I), Light && Light->Last().IsSet(), I == 1);
+		const AActor* Camera = nullptr;
+		for (TActorIterator<AKspCamera> It(TestWorld.World); It; ++It)
+		{
+			Camera = *It;
+		}
+		if (!TestNotNull(TEXT("the space center's camera"), Camera))
+		{
+			break;
+		}
+		const TArray<FLinearColor> Pixels = Shot.Take(TestWorld.World, Camera->GetActorLocation(), Camera->GetActorRotation(), 60.0);
+		TestTrue(TEXT("the picture is lit"), MeanLuminance(Pixels) > 0.02);
+		Shot.SavePng(FPaths::Combine(ShotFolder(), I == 0 ? TEXT("space_center_before.png") : TEXT("space_center_after.png")));
 	}
 	Switch->Set(WasOn, ECVF_SetByCode);
-	Subsystem->StopSim();
+	Director->Shutdown();
 	return true;
 }
 

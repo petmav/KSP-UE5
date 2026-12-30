@@ -609,7 +609,7 @@ WheelPartGeometry WheelPhysicsHost::ProxyGeometry(const Part& part, const Module
     const Vector3d fwd = Vector3d(forwardVessel).normalized();
     const Vector3d right = Vector3d::Cross(up, fwd);
     const Vector3d orgPos(part.fields.orgPos);
-    const QuaternionD orgRot(part.fields.orgRot);
+    const QuaternionD orgRot(UnityNative::TransformRotation(part.fields.orgRot));
     Vector3d corners[8];
     double minY = 1e30;
     for (int k = 0; k < 8; ++k) {

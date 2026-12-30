@@ -84,6 +84,7 @@ static void space_center(void) {
     CHECK(a.distance == 683.0f && a.heading_degrees == 41.02f && a.pitch_degrees == 30.0f); /* level5 path id 48 */
     CHECK(a.field_of_view == 60.0f && a.near_clip == 0.21f);
     CHECK(unit_error(a.rotation) < 1e-5);
+    CHECK(unit_error(a.body_rotation) < 1e-5 && a.mouse_look_locked == 0);
     /* the camera is above the KSC: Kerbin's radius is 600 km, the zoom 683 m at 30 degrees elevation, the parent scale 0.8 */
     CHECK(norm3(a.position) > 600000.0 && norm3(a.position) < 601000.0);
     printf("space center: radius %.3f m, zoom %.1f, elevation %.2f, heading %.2f\n", norm3(a.position), a.distance, a.pitch_degrees,
@@ -92,6 +93,7 @@ static void space_center(void) {
     for (int i = 0; i < 20; ++i) step(2u, 5.0f, 0.0f);
     b = camera();
     CHECK(b.heading_degrees != a.heading_degrees);
+    CHECK(b.mouse_look_locked == 0); /* a held right button turns without locking: CAMERA_MOUSE_TOGGLE locks */
     idle(2);
     a = camera();
     step(0, 0.0f, 0.1f);

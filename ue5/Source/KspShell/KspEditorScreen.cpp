@@ -21,6 +21,8 @@
 namespace
 {
 	constexpr int32 KeyMouseLeft = 323, KeyMouseRight = 324;
+	/** The editor camera's near plane: core sends none there. */
+	constexpr double DefaultNearClipCm = 10.0;
 }
 
 FKspEditorScreen::FKspEditorScreen(UKspSimSubsystem& InSim)
@@ -112,7 +114,17 @@ bool FKspEditorScreen::IsPointerOverUi() const
 void FKspEditorScreen::BeforeFrame(const FKspInputFrame& Input, double Dt)
 {
 	FKspSim* Core = Sim.MutableSim();
-	if (!Core || !bBuilt)
+	if (!Core)
+	{
+		return;
+	}
+	// VABCamera / SPHCamera in core move the view from the input frame; a held view is set here instead
+	Core->EnableSceneCameras(!Held.IsSet());
+	if (Held.IsSet())
+	{
+		FKspEditor::SetCamera(*Core, Held->GetLocation(), Held->GetRotation(), Shot.VerticalFov, DefaultNearClipCm);
+	}
+	if (!bBuilt)
 	{
 		return;
 	}
@@ -123,12 +135,6 @@ void FKspEditorScreen::BeforeFrame(const FKspInputFrame& Input, double Dt)
 		bTextFocus = bFocus;
 		FKspEditor::Command(*Core, KspEditorCmd::TextFocus, bFocus ? 1 : 0);
 	}
-	if (!bFocus)
-	{
-		Orbit.Keys.Read();
-		Orbit.Update(Input, Dt, Input.bUiHoverLock || IsPointerOverUi());   // the lock: also over the debug window
-	}
-	FKspEditor::SetCamera(*Core, Orbit.GetLocation(), Orbit.GetRotation(), FKspEditorCamera::VerticalFovDegrees, FKspEditorCamera::NearClipCm);
 	if (!Shown.bOpen)
 	{
 		HandlePartWindow(Input);
@@ -273,14 +279,6 @@ void FKspEditorScreen::EnterHall(UWorld* World)
 	BuiltFacility = Data.View.Facility;
 	BrowserFacility = BuiltFacility;
 	const int32 Level = BuildingLevel(BuiltFacility);
-	// the camera's limits are the game's prefab values and the interior's EditorBounds (VABCamera.cs, SPHCamera.cs, EditorBounds.cs)
-	FKspEditorCameraLimits Limits;
-	const bool bLimits = FKspEditorHall::ReadLimits(HallAssets, BuiltFacility, Level, Limits);
-	Orbit.Reset(BuiltFacility, Data.View.SpawnPoint, bLimits ? &Limits : nullptr);
-	if (FKspSim* Core = Sim.MutableSim())
-	{
-		FKspEditor::SetCamera(*Core, Orbit.GetLocation(), Orbit.GetRotation(), FKspEditorCamera::VerticalFovDegrees, FKspEditorCamera::NearClipCm);
-	}
 	if (!Sim.IsPresenting())
 	{
 		return;
@@ -317,12 +315,16 @@ void FKspEditorScreen::Place()
 	{
 		bBuilt = true;
 		EnterHall(World);
-		bFocusOnShip = Data.View.PartCount > 0;
 	}
-	if (bFocusOnShip && Data.View.PartCount > 0)
+	if (Held.IsSet())
 	{
-		bFocusOnShip = false;
-		FocusShip();
+		Shot.bValid = true;
+		Shot.Position = Held->GetLocation();
+		Shot.Rotation = Held->GetRotation();
+	}
+	else if (const FKspSceneCamera Now = Core->SceneCamera(); Now.bValid && Now.Kind != 3)
+	{
+		Shot = Now;
 	}
 	if (HighlightConcern >= 0 && Data.Concerns.IsValidIndex(HighlightConcern))
 	{
@@ -346,7 +348,7 @@ void FKspEditorScreen::Place()
 		Sim.PlaceEditorParts();
 		Hall.Update(Data.View, { State.bCom, State.bCot, State.bCol });
 		Hall.UpdateParts(Data.View, Sim);
-		Inside.Update(Orbit.GetLocation());
+		Inside.Update(Shot.Position);
 		// the ship's shadow: under what is attached
 		FBox Ship(ForceInit);
 		for (const FKspEditorPart& Part : Data.View.Parts)
@@ -376,14 +378,18 @@ void FKspEditorScreen::Place()
 		}
 		FKspCameraState Pose;
 		Pose.bValid = true;
-		Pose.Position = Orbit.GetLocation();
-		Pose.Rotation = Orbit.GetRotation();
-		Pose.VerticalFov = float(FKspEditorCamera::VerticalFovDegrees);
-		Pose.NearClip = float(FKspEditorCamera::NearClipCm / FKspAxis::CmPerMetre);
+		Pose.Position = Shot.Position;
+		Pose.Rotation = Shot.Rotation;
+		Pose.VerticalFov = Shot.VerticalFov;
+		Pose.NearClip = float(DefaultNearClipCm / FKspAxis::CmPerMetre);
 		Actor->Apply(Pose, FKspRenderAnchor());
-		if (APlayerController* Controller = World->GetFirstPlayerController(); Controller && Controller->GetViewTarget() != Actor)
+		if (APlayerController* Controller = World->GetFirstPlayerController())
 		{
-			Controller->SetViewTarget(Actor);
+			if (Controller->GetViewTarget() != Actor)
+			{
+				Controller->SetViewTarget(Actor);
+			}
+			Sim.ApplyCursorLock(*Controller);
 		}
 		PartIcons.Tick(World, Sim.EnsurePartAssets(), 3);
 		ShowWidgets();
@@ -419,21 +425,12 @@ void FKspEditorScreen::ShowActions(bool bOpen)
 	FKspEditor::Command(*Sim.MutableSim(), KspEditorCmd::Screen, bOpen ? KspEditorScreen::Actions : Back);
 }
 
-void FKspEditorScreen::FocusShip()
+void FKspEditorScreen::HoldView(const FVector& Location, const FQuat& Rotation)
 {
-	FBox Box(ForceInit);
-	for (const FKspPartState& Part : Sim.GetSim()->Parts())
-	{
-		Box += Part.Position;
-	}
-	if (!Box.IsValid)
-	{
-		return;
-	}
-	const double Height = Box.GetCenter().Z / FKspAxis::CmPerMetre;
-	const double Extent = FMath::Max3(Data.View.Size.X, Data.View.Size.Y, Data.View.Size.Z);
-	Orbit.Focus(Height, FMath::Max(5.0, Extent * 1.25 + 3.0));
-	Orbit.Snap();
+	Held = FTransform(Rotation, Location);
+	Shot.bValid = true;
+	Shot.Position = Location;
+	Shot.Rotation = Rotation;
 }
 
 void FKspEditorScreen::Ask(const FString& Title, const FString& Message, const TArray<TPair<FName, FString>>& Buttons)
@@ -474,7 +471,6 @@ void FKspEditorScreen::Load(const FString& Path, bool bMerge)
 		Ask(TEXT("Could not load the craft"), FKspSim::LastError(), { { "cancel", TEXT("Close") } });
 		return;
 	}
-	bFocusOnShip = !bMerge;
 	bListDirty = true;
 }
 

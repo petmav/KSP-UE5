@@ -158,6 +158,8 @@ void SceneCameraHost::Info(kspcore_scene_camera_info& o) const {
     o.struct_size = sizeof o;
     const Impl& s = *impl_;
     Quaternionf r = Quaternionf::identity();
+    o.mouse_look_locked = CameraMouseLook::MouseLocked() ? 1 : 0;
+    o.body_rotation[3] = 1.0f;
     if (s.editorCamera) {
         const cameras::EditorCameraController& c = *s.editorCamera;
         o.kind = s.facility == EditorFacility::SPH ? KSPCORE_SCENE_CAMERA_SPH : KSPCORE_SCENE_CAMERA_VAB;
@@ -178,6 +180,9 @@ void SceneCameraHost::Info(kspcore_scene_camera_info& o) const {
         const QuaternionD own(Quaternionf(P::localRotation[0], P::localRotation[1], P::localRotation[2], P::localRotation[3]));
         const QuaternionD world = s.kerbin->rotation * s.pose.rotation * own * QuaternionD(local);
         r = Quaternionf(static_cast<float>(world.x), static_cast<float>(world.y), static_cast<float>(world.z), static_cast<float>(world.w));
+        const QuaternionD& k = s.kerbin->rotation;
+        o.body_rotation[0] = static_cast<float>(k.x), o.body_rotation[1] = static_cast<float>(k.y);
+        o.body_rotation[2] = static_cast<float>(k.z), o.body_rotation[3] = static_cast<float>(k.w);
         o.field_of_view = 60.0f;  // FlightCamera.fovDefault (the flight camera is the space center's camera)
         o.near_clip = 0.21f;      // FlightCamera.camera00DefaultNearClipPlane of the scene file
         o.pitch_degrees = s.ksc->getPitch();

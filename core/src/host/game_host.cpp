@@ -1394,7 +1394,7 @@ void GameHost::Impl::Flight::EnterScene(Vessel& v) {
         for (Part* p : v.parts) {
             if (!p->hasRigidbody) continue;
             const double pm = PartRigidbodyMass(*p);
-            s += Vector3d(p->fields.orgPos + p->fields.orgRot * p->fields.CoMOffset) * pm;
+            s += Vector3d(p->fields.orgPos + UnityNative::TransformRotation(p->fields.orgRot) * p->fields.CoMOffset) * pm;
             m += pm;
         }
         v.localCoM = (s * (1.0 / m)).ToVector3f();

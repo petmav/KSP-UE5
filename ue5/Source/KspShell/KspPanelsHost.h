@@ -25,6 +25,8 @@ public:
 	void Close();
 	bool IsPointerOver() const { return Widget && Widget->IsPointerOverUi(); }
 	/** Core's action group editor is open: the flight HUD is hidden and clicks select parts. */
+	/** The map's CommNet display mode (KspCommMode); KSP's flight map starts with the path. */
+	int32 GetCommMode() const { return CommMode; }
 	bool IsEditorOpen() const { return bEditorOpen; }
 	TSharedPtr<SKspFlightPanels> GetWidget() const { return Widget; }
 	/** As a click on a part while the editor is open. */
@@ -51,5 +53,7 @@ private:
 	int32 OpenApp = 0;
 	double ClickStart = -1.0;
 	/** The crew of the parts with a portrait, for the number a kerbal has in its part. */
-	TMap<FString, int32> CrewIndex;
+	TMap<FString, int32> CrewIndex;
+	int32 CommMode = 2;
+	FString CommMessage;
 };

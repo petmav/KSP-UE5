@@ -22,6 +22,7 @@ class UKspEffectsView;
 class UKspEvaView;
 class SKspMapView;
 class UKspPartAssets;
+class UKspSpaceObjects;
 class UKspPartExtras;
 class UKspSceneryView;
 class UKspSceneLight;
@@ -113,10 +114,12 @@ public:
 	void StopSim();
 
 	/**
-	 * The space center (WP-UE-46): core's snapshot has no body and no camera there, so the shell draws Kerbin's scenery and sky around
-	 * its own camera, which circles the launch area (angles in degrees, distance in metres; KspCareerShell.h).
+	 * The space center (WP-UE-46): core's snapshot has no body there, so the shell draws Kerbin's scenery and sky around the camera core
+	 * moves (SpaceCenterCamera2, WP-UE-61).
 	 */
-	void PresentSpaceCenter(double Yaw, double Pitch, double Distance);
+	void PresentSpaceCenter();
+	/** CameraMouseLook.SetMouseLook hides and locks the cursor. */
+	void ApplyCursorLock(class APlayerController& InController);
 
 	/** The sim while one runs, else null. */
 	const FKspSim* GetSim() const { return Sim.Get(); }
@@ -151,6 +154,8 @@ public:
 	const TMap<uint32, TObjectPtr<AActor>>& GetDebrisActors() const { return DebrisActors; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
+	/** The bodies of asteroids and comets; null before the first part was drawn. */
+	const UKspSpaceObjects* GetSpaceObjects() const { return SpaceObjects; }
 	/** The component tree of a presented part (the node states of WP-UE-10 are applied to it); null when the part is not presented. */
 	const FKspPartInstance* GetPartInstance(uint32 PartId) const { return PartInstances.Find(PartId); }
 	/** For the editor's highlight rim (KspPartModel::SetColours). */
@@ -239,6 +244,8 @@ private:
 	void UpdateEva();
 	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
+	/** The network's links of the chosen display mode, for the map. */
+	void AddNetworkLines(struct FKspMapFrame& Frame) const;
 	void UpdateMap();
 	void SendBodyOrbitRatios();
 	void CycleMapFocus(const FKspInputFrame& Input);
@@ -299,6 +306,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspPartAssets> PartAssets;
+	/** The bodies of asteroids and comets (WP-UE-61). */
+	UPROPERTY(Transient)
+	TObjectPtr<UKspSpaceObjects> SpaceObjects;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspPartExtras> PartExtras;

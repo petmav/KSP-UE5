@@ -25,7 +25,7 @@ namespace
 		TEXT("NavBallVectorProgradeWaypoint"), TEXT("NavBallVectorRetrogradeWaypoint") };
 
 	/** The entry of a list of ui/flight_hud.json with this name; the one used by Root when there are several. */
-	TSharedPtr<FJsonObject> Named(const FJsonObject& Doc, const TCHAR* List, const FString& Name, const TCHAR* Root)
+	TSharedPtr<FJsonObject> Named(const FJsonObject& Doc, const TCHAR* List, const FString& Name, const TCHAR* Root, const FString& Atlas = FString())
 	{
 		TSharedPtr<FJsonObject> Found;
 		const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
@@ -36,6 +36,12 @@ namespace
 				const TSharedPtr<FJsonObject> Entry = Value->AsObject();
 				FString EntryName;
 				if (!Entry || !Entry->TryGetStringField(TEXT("name"), EntryName) || EntryName != Name)
+				{
+					continue;
+				}
+				// two atlases may hold sprites of one name (the clock mode button's and the alarm button's)
+				FString Texture;
+				if (!Atlas.IsEmpty() && !(Entry->TryGetStringField(TEXT("texture"), Texture) && Texture.EndsWith(Atlas)))
 				{
 					continue;
 				}
@@ -333,12 +339,18 @@ const FKspHudSprite* FKspHudAssets::Sprite(const FString& Name)
 		return Found->Get();
 	}
 	TUniquePtr<FKspHudSprite>& Slot = Sprites.Add(Name);
-	const TSharedPtr<FJsonObject> Entry = Hud ? Named(*Hud, TEXT("sprites"), Name, TEXT("Flight")) : nullptr;
+	// "sprite@atlas": the sprite of that name whose texture file ends in _atlas.png
+	FString Plain = Name, Atlas;
+	if (Name.Split(TEXT("@"), &Plain, &Atlas))
+	{
+		Atlas = TEXT("_") + Atlas + TEXT(".png");
+	}
+	const TSharedPtr<FJsonObject> Entry = Hud ? Named(*Hud, TEXT("sprites"), Plain, TEXT("Flight"), Atlas) : nullptr;
 	FString File;
 	const TArray<TSharedPtr<FJsonValue>>* Rect = nullptr;
-	const FSlateBrush* Atlas = Entry && Entry->TryGetStringField(TEXT("texture"), File) && Entry->TryGetArrayField(TEXT("textureRect"), Rect) &&
+	const FSlateBrush* Brush = Entry && Entry->TryGetStringField(TEXT("texture"), File) && Entry->TryGetArrayField(TEXT("textureRect"), Rect) &&
 		Rect->Num() == 4 ? Texture(File) : nullptr;
-	if (!Atlas)
+	if (!Brush)
 	{
 		if (Hud)
 		{
@@ -347,12 +359,12 @@ const FKspHudSprite* FKspHudAssets::Sprite(const FString& Name)
 		return nullptr;
 	}
 	Slot = MakeUnique<FKspHudSprite>();
-	Slot->Texture = Atlas;
+	Slot->Texture = Brush;
 	Slot->Size = FVector2f(float((*Rect)[2]->AsNumber()), float((*Rect)[3]->AsNumber()));
 	Slot->Uv.Min = FVector2f(float((*Rect)[0]->AsNumber()), float((*Rect)[1]->AsNumber()));
 	Slot->Uv.Max = Slot->Uv.Min + Slot->Size;
-	Slot->Uv.Min /= FVector2f(Atlas->ImageSize);
-	Slot->Uv.Max /= FVector2f(Atlas->ImageSize);
+	Slot->Uv.Min /= FVector2f(Brush->ImageSize);
+	Slot->Uv.Max /= FVector2f(Brush->ImageSize);
 	Slot->Cell = Slot->Size;
 	const TArray<TSharedPtr<FJsonValue>>* Whole = nullptr;
 	const TArray<TSharedPtr<FJsonValue>>* Offset = nullptr;

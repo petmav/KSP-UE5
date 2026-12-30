@@ -2,7 +2,9 @@
 
 #include "KspCoreBridge.h"
 
+#include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_c.h"
+#include "kspcore/kspcore_commnet.h"
 #include "kspcore/kspcore_fairing.h"
 #include "kspcore/kspcore_lamps.h"
 #include "kspcore/kspcore_debris.h"
@@ -217,7 +219,22 @@ FString FKspSim::LastError()
 bool FKspSim::NewSandboxGame(const FString& SaveName)
 {
 	FKspFpGuard Guard;
+	ApplyCommStations();
 	return Handle && kspcore_game_new(Handle, KSPCORE_MODE_SANDBOX, TCHAR_TO_UTF8(*SaveName)) == 1;
+}
+
+void FKspSim::ApplyCommStations() const
+{
+	if (Handle && !CommStations.IsEmpty())
+	{
+		FKspFpGuard Guard;
+		// core makes its game host on the first call that needs one; listing the saves is such a call and changes nothing
+		kspcore_game_list_saves(Handle, "", nullptr, 0);
+		if (kspcore_commnet_available(Handle) == 0 && kspcore_commnet_set_stations(Handle, TCHAR_TO_UTF8(*CommStations)) != 0)
+		{
+			UE_LOG(LogKspCore, Warning, TEXT("commnet stations not taken: %s"), *LastError());
+		}
+	}
 }
 
 bool FKspSim::LaunchCraft(const FString& CraftPath, const FString& LaunchSite)
@@ -308,8 +325,55 @@ bool FKspSim::IsMouseLookLocked() const
 	kspcore_camera_info Info;
 	FMemory::Memzero(Info);
 	Info.struct_size = sizeof(Info);
+	kspcore_scene_camera_info Scene;
+	FMemory::Memzero(Scene);
+	Scene.struct_size = sizeof(Scene);
 	FKspFpGuard Guard;
-	return kspcore_camera_get(Handle, &Info) == 1 && Info.valid != 0 && Info.mouse_look_locked != 0;
+	return (kspcore_camera_get(Handle, &Info) == 1 && Info.valid != 0 && Info.mouse_look_locked != 0) ||
+		(kspcore_scene_camera_get(Handle, &Scene) == 1 && Scene.valid != 0 && Scene.mouse_look_locked != 0);
+}
+
+bool FKspSim::EnableSceneCameras(bool bEnabled)
+{
+	if (!Handle)
+	{
+		return false;
+	}
+	FKspFpGuard Guard;
+	return kspcore_scene_camera_enable(Handle, bEnabled ? 1 : 0) == 1;
+}
+
+FKspSceneCamera FKspSim::SceneCamera() const
+{
+	FKspSceneCamera Out;
+	if (!Handle)
+	{
+		return Out;
+	}
+	kspcore_scene_camera_info Info;
+	FMemory::Memzero(Info);
+	Info.struct_size = sizeof(Info);
+	{
+		FKspFpGuard Guard;
+		if (kspcore_scene_camera_get(Handle, &Info) != 1 || Info.valid == 0)
+		{
+			return Out;
+		}
+	}
+	Out.bValid = true;
+	Out.Kind = Info.kind;
+	// the space center's pose is in core's world axes; the shell draws Kerbin in the body's own frame
+	const FQuat Body(Info.body_rotation[0], Info.body_rotation[1], Info.body_rotation[2], Info.body_rotation[3]);
+	const FQuat ToBody = FKspAxis::RotationToUe(Body).GetNormalized().Inverse();
+	const FQuat Rotation(Info.rotation[0], Info.rotation[1], Info.rotation[2], Info.rotation[3]);
+	Out.Position = ToBody.RotateVector(FKspAxis::PositionToUe(FVector(Info.position[0], Info.position[1], Info.position[2])));
+	Out.Rotation = (ToBody * FKspAxis::RotationToUe(Rotation)).GetNormalized();
+	Out.VerticalFov = Info.field_of_view;
+	Out.NearClip = Info.near_clip;
+	Out.PitchDegrees = Info.pitch_degrees;
+	Out.HeadingDegrees = Info.heading_degrees;
+	Out.Distance = Info.distance;
+	return Out;
 }
 
 void FKspSim::CameraDistances(float& OutFlight, float& OutMap) const
