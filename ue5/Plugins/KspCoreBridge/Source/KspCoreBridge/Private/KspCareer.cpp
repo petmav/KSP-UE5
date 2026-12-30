@@ -44,12 +44,14 @@ bool FKspCareer::SetPrefabData(FKspSim& Sim, const FString& Text, FString& OutEr
 bool FKspCareer::NewGame(FKspSim& Sim, int32 Mode, const FString& Name)
 {
 	FKspFpGuard Guard;
+	Sim.ApplyCommStations();
 	return Sim.Handle && kspcore_game_new(Sim.Handle, Mode, TCHAR_TO_UTF8(*Name)) == 1;
 }
 
 bool FKspCareer::LoadGame(FKspSim& Sim, const FString& Name)
 {
 	FKspFpGuard Guard;
+	Sim.ApplyCommStations();
 	return Sim.Handle && kspcore_game_load(Sim.Handle, TCHAR_TO_UTF8(*Name), "persistent") == 1;
 }
 

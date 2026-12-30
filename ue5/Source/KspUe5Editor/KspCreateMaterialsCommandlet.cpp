@@ -2,6 +2,7 @@
 #include "KspCreateHallMaterials.h"
 #include "KspCreateSurfaceMaterials.h"
 #include "KspCreateSkyMaterials.h"
+#include "KspCreateSpaceMaterials.h"
 #include "KspMaterialLight.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -628,6 +629,7 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	bOk &= KspSkyMaterials::Create(Collection, White, Black, FlatNormal);   // the sky masters (WP-UE-12)
 	bOk &= KspSurfaceMaterials::CreateOcean(Collection, FlatNormal);   // water and textured ground (WP-UE-11c)
 	bOk &= KspSurfaceMaterials::CreateGround(Collection, FlatNormal);
+	bOk &= KspSpaceMaterials::Create(Collection, White, FlatNormal);   // asteroids and comets (WP-UE-61)
 	UTexture2D* WhiteLinear = MakeDefaultTexture(TEXT("T_KspWhiteLinear"), FColor(255, 255, 255, 255), false);
 	bOk &= SaveAsset(WhiteLinear);
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, false);   // trees, grass and rocks (WP-UE-11d)

@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "KspEditor.h"
-#include "KspEditorCamera.h"
+#include "KspSim.h"
 #include "KspEditorHall.h"
 #include "KspEditorIcons.h"
 #include "KspEditorScene.h"
@@ -32,7 +32,11 @@ public:
 	const FKspEditorUiData& UiData() const { return Data; }
 	const FKspEditorDialog& Dialog() const { return Shown; }
 	TSharedPtr<SKspEditorUi> Widget() const { return Ui; }
-	FKspEditorCamera& Camera() { return Orbit; }
+	/** The view shown: core's VABCamera / SPHCamera, or the view a test holds. */
+	const FKspSceneCamera& Camera() const { return Shot; }
+	/** Tests and screenshots: holds the view at this pose (UE axes and centimetres) in place of core's camera; false gives it back. */
+	void HoldView(const FVector& Location, const FQuat& Rotation);
+	void ReleaseView() { Held.Reset(); }
 	const FKspEditorScene& Scene() const { return Hall; }
 	/** The game's VAB or SPH interior; not built without the extraction. */
 	const FKspEditorHall& Interior() const { return Inside; }
@@ -57,8 +61,6 @@ private:
 	void TryLaunch();
 	void ShowCheck();
 	void Load(const FString& Path, bool bMerge);
-	/** The camera on the loaded craft (VABCamera.cs SetInitialCameraPosition). */
-	void FocusShip();
 	void HandlePartWindow(const FKspInputFrame& Input);
 	void UpdateWindow();
 	/** Opens or closes the action group panel (core's screen with it). */
@@ -66,7 +68,8 @@ private:
 	void ShowWidgets();
 
 	UKspSimSubsystem& Sim;
-	FKspEditorCamera Orbit;
+	FKspSceneCamera Shot;
+	TOptional<FTransform> Held;
 	FKspEditorScene Hall;
 	FKspEditorHall Inside;
 	/** ue5/GameAssets (-KspHallAssets=). */
@@ -81,7 +84,7 @@ private:
 	TSharedPtr<SKspPartWindow> Window;
 	TSharedPtr<class SWidget> InViewport;
 	TWeakObjectPtr<AKspCamera> CameraActor;
-	bool bBuilt = false, bTextFocus = false, bListDirty = true, bFocusOnShip = false;
+	bool bBuilt = false, bTextFocus = false, bListDirty = true;
 	FString ListKey;
 	uint32 WindowPart = 0;
 	int32 HighlightConcern = -1;

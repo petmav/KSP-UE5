@@ -13121,6 +13121,16 @@ locale name and no Making History.
 with their body's pose after the jettison (`host/fairing_panels.hpp`). One unit test in `tests/test_fairing_colliders.cpp`. No
 simulation code changed. The Unreal side, and the open finding on ComSat Lx's lower panels, are in `ue5/STATUS.md`.
 
+## WP-UE-61: cameras, space objects, CommNet and the flight panels in Unreal (branch `wpue61`)
+
+The shell half is in `ue5/` (see `ue5/STATUS.md`). Core changes are small: `kspcore_scene_camera_info` gained `mouse_look_locked` and `body_rotation`
+(checked in `capi.scene_cameras`), and `tools/wp38e/extract_space_object_prefabs.py` now also writes into the gitignored `ue5/GameAssets`
+(before, only into `core/testdata`). A shell has to pass the CommNet stations before it makes or loads a game: a game made without them has CommNet off.
+Core makes its host on the first call that needs one, so the shell lists the saves first.
+
+Own run with `origin/main` (8eabbc483) merged: `capi.scene_cameras`, the four `capi.commnet*` and `capi.fairing_deploy` pass, 6 of 6. The complete
+suite was not run here (CI).
+
 ## WP-FIX-26: how the panels of a deployed fairing leave (branch `wpfix26`, from `wpue48`)
 
 ComSat Lx on the pad, fairing deployed: its lower halves ended beside the part, around the payload. It was no overlap and no depenetration. Two causes, both core's:

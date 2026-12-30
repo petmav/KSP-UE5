@@ -1,5 +1,6 @@
 #pragma once
 
+#include "KspCommNet.h"
 #include "CoreMinimal.h"
 #include "KspEditor.h"
 #include "KspPanels.h"
@@ -39,6 +40,10 @@ struct FKspFlightPanelsData
 	TArray<FKspKbApp> Apps;
 	int32 OpenApp = 0;
 	TArray<FKspKbRowData> Rows;
+	/** CommNet: the active vessel's state, its control path from the vessel on, and the map's display mode (KspCommMode). */
+	FKspCommNetState CommNet;
+	TArray<FKspCommNetLine> CommPath;
+	int32 CommMode = KspCommMode::Path;
 };
 
 /**
@@ -92,6 +97,7 @@ private:
 	TSharedRef<SWidget> Plate(const FString& Value, float Size = 9.0f);
 	void BuildTime();
 	void UpdateTime();
+	void UpdateSignal();
 	void BuildPortraits();
 	TSharedRef<SWidget> Portrait(const FKspPortrait& P, int32 Crew);
 	void BuildActions();
@@ -102,6 +108,8 @@ private:
 	TSharedPtr<FKspHudAssets> Assets;
 	FKspPanelsAction OnAction;
 	FKspFlightPanelsData Shown;
+	/** TimeFrame's Telemetry: the signal display (TelemetryUpdate). */
+	TSharedPtr<SBorder> SignalFrame;
 	TSharedPtr<SBorder> TimeFrame, PortraitFrame, ActionFrame, EditorFrame, KbFrame;
 	TSharedPtr<SKspGaugeLayer> GaugeLayer;
 	TSharedPtr<STextBlock> Clock, Rate;

@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "KspEva.h"
 #include "KspEvaHost.h"
+#include "KspSceneFlow.h"
 #include "KspHudAssets.h"
 #include "KspPartWindowHost.h"
 #include "KspScreenLayers.h"
@@ -64,6 +65,19 @@ void FKspPanelsHost::Apply(FKspSim& Sim, FKspEvaHost* Eva)
 		{
 			Eva->Leave(uint32(Click.A), Click.B, FKspEva::AnyHatch);
 		}
+		else if (Click.Name == "CommMode")
+		{
+			CommMode = (CommMode + Click.A + KspCommMode::Count) % KspCommMode::Count;
+			const TCHAR* Modes[] = { TEXT("#autoLOC_6003083"), TEXT("#autoLOC_6003084"), TEXT("#autoLOC_6003085"), TEXT("#autoLOC_6003086"), TEXT("#autoLOC_6003087") };
+			const FString Name = FKspSceneFlow::Localize(Modes[CommMode], nullptr);
+			// CommNetUI's screen message, 5 s at the top
+			if (Eva)
+			{
+				Eva->Unsay(CommMessage);
+				CommMessage = FKspSceneFlow::Localize(TEXT("#autoLOC_118530"), &Name);
+				Eva->Say(CommMessage);
+			}
+		}
 		else if (Click.Name == "Iva")
 		{
 			FKspPanels::IvaCamera(Sim, Click.Text);
@@ -95,6 +109,13 @@ void FKspPanelsHost::Read(FKspSim& Sim, FKspFlightPanelsData& Data)
 {
 	const FKspCameraState& View = Sim.Camera();
 	FKspPanels::Time(Sim, Data.Time);
+	Data.CommNet = FKspCommNet::State(Sim);
+	Data.CommMode = CommMode;
+	Data.CommPath.Reset();
+	if (Data.CommNet.bHasVessel)
+	{
+		FKspCommNet::Lines(Sim, true, Data.CommPath);
+	}
 	FKspPanels::Actions(Sim, Data.Actions);
 	bEditorOpen = Data.Actions.bEditorOpen;
 	if (bEditorOpen)
