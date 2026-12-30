@@ -1736,5 +1736,5 @@ part window, panels fly).
 **Not checked**: TAA / TSR smear on stars, or at orbital speed with the origin shifting (one still per method); camera shake in a running flight; a comet's coma and tail (assets not extracted); the tracking station's list and network; tooltips
 as drawn (their texts are set); anything against a running KSP.
 
-Last run (2026-12-31, rendered, game data from the unmodded install): groups Hud, FlightScreen, Menu, Input, Panels, Space, Editor and
-Career, 33 of 33 passed.
+Last run (2026-12-31, rendered, `origin/main` d5edee858 merged, game data from the unmodded install): groups Hud, FlightScreen, Menu, Input,
+Panels, Space, Editor, Career and `Light.SpaceCenter`, 34 of 34 passed.
