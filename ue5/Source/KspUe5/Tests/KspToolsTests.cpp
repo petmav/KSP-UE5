@@ -31,6 +31,7 @@
 #include "KspTestWorld.h"
 #include "KspTools.h"
 #include "KspToolsHost.h"
+#include "KspView.h"
 #include "Misc/AutomationTest.h"
 #include "ShaderCompiler.h"
 #include "Misc/CommandLine.h"
@@ -357,6 +358,10 @@ namespace KspToolsTest
 			UKspSceneDirector* Director = World.World->GetSubsystem<UKspSceneDirector>();
 			for (const double From = FPlatformTime::Seconds(); FPlatformTime::Seconds() - From < 30.0;)
 			{
+				if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+				{
+					GShaderCompilingManager->FinishAllCompilation();
+				}
 				Step(2);
 				const bool bEditor = Director && Director->GetEditor() && Director->GetEditor()->Icons().Pending() > 0;
 				if (!bEditor && Tools().PartIcons().Pending() == 0)
@@ -1006,7 +1011,17 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	};
 	const FVector LampAt = F.Shell->GetAnchor().ToWorld(F.Tools().Placement().Position);
 	CloseUp(TEXT("16b_ghost_close"), LampAt);
-	const int32 Vessels = F.Sim().Vessels().Num();
+	// the craft about, without the asteroids and comets the game brings up on its own
+	const auto Craft = [&F]()
+	{
+		int32 N = 0;
+		for (const FKspVesselState& V : F.Sim().Vessels())
+		{
+			N += V.VesselType != KspVesselType::SpaceObject ? 1 : 0;
+		}
+		return N;
+	};
+	const int32 Vessels = Craft();
 	// core's own key: the jump key puts it down
 	F.Shell->GetInputDevice()->KeyDown(EKeys::SpaceBar);
 	F.Step(2);
@@ -1015,7 +1030,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	// a part just put down weighs tons until it has settled (ModuleCargoPart.cs:202): no kerbal can lift it before then
 	F.Step(800);
 	TestFalse(TEXT("the placement is over"), F.Tools().Placement().bReady);
-	TestEqual(TEXT("the lamp is its own vessel"), F.Sim().Vessels().Num(), Vessels + 1);
+	TestEqual(TEXT("the lamp is its own vessel"), Craft(), Vessels + 1);
 	TestEqual(TEXT("and gone from the pockets"), FDriver::SlotOf(*F.Container(Kerbal.PartId, FString()), TEXT("groundLight1")), int32(INDEX_NONE));
 	F.Shell->GetPartWindow()->Close();
 	F.Step(10);
@@ -1054,7 +1069,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 		}
 	}
 	TestTrue(TEXT("a Retrieve button"), bRetrieved);
-	TestEqual(TEXT("the vessel is gone"), F.Sim().Vessels().Num(), Vessels);
+	TestEqual(TEXT("the vessel is gone"), Craft(), Vessels);
 	const TArray<FKspInventory> Ending = F.Core();
 	const FKspInventory* Back = Ending.FindByPredicate([&](const FKspInventory& I) { return I.PartId == Kerbal.PartId; });
 	TestTrue(TEXT("and the lamp back in the pockets"), Back && FDriver::SlotOf(*Back, TEXT("groundLight1")) != INDEX_NONE);
