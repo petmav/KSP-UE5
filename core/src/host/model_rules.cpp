@@ -7,10 +7,12 @@
 #include "ksp/dotnet/text.hpp"
 #include "ksp/modules/module_part_variants.hpp"
 #include "ksp/modules/part_module.hpp"
+#include "ksp/parts/compound_part.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_model_rig.hpp"
 #include "ksp/unity/mathf.hpp"
 #include "ksp/unity/quaternion_native.hpp"
+#include "ksp/vessel/vessel.hpp"
 
 namespace ksp::host {
 
@@ -100,6 +102,27 @@ LampPose LampPoseOf(const PartModule& light, const mu::PartModelRig& rig) {
     p.pitchRotation = AngleRotation(Str(light, "pitchAxisName"), tilted);
     p.bothRotation = UnityNative::Multiply(p.rotateRotation, p.pitchRotation);
     return p;
+}
+
+bool PoseLinkedMesh(const Part& part, mu::PartModelRig& rig) {
+    const auto* compound = dynamic_cast<const CompoundPart*>(&part);
+    if (compound == nullptr || !part.fields.started || !rig.Valid()) return false;
+    const PartModule* mesh = const_cast<Part&>(part).FindModuleOfClass("CModuleLinkedMesh");
+    if (mesh == nullptr) return false;
+    const int anchor = rig.Find(Str(*mesh, "targetAnchorName"));
+    if (rig.Find(Str(*mesh, "lineObjName")) < 0 || anchor < 0) return false;  // CompoundParts/CModuleLinkedMesh.cs:107, :112
+    // Only a target of the same vessel, looked for by its address: the link can outlive the target (or the joint) by a few calls, and an end that
+    // is left at a part of another vessel would push that vessel away
+    const Part* target = compound->attachState() == CompoundPart::AttachState::Attached ? compound->target : nullptr;
+    const bool linked = target != nullptr && part.vessel != nullptr &&
+                        std::find(part.vessel->parts.begin(), part.vessel->parts.end(), target) != part.vessel->parts.end();
+    rig.SetActive(anchor, linked);
+    if (const int collider = rig.Find(Str(*mesh, "targetColliderName")); collider >= 0) rig.SetActive(collider, linked);
+    if (linked) {  // CompoundParts/CModuleLinkedMesh.cs:239 TrackAnchor: part.transform.TransformPoint(rPos), part.transform.rotation * rRot
+        rig.SetPartSpacePosition(anchor, compound->compoundFields.targetPosition);
+        rig.SetPartSpaceRotation(anchor, compound->compoundFields.targetRotation);
+    }
+    return true;
 }
 
 std::vector<std::string> SwitchedTransforms(Part& part) {

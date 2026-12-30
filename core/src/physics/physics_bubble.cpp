@@ -32,6 +32,9 @@ PhysicsBubble::PhysicsBubble(PhysicsWorld& world, const PhysicsBubbleOptions& op
     // one frame for the whole bubble: every binding gets the same physics origin; the transform frame is the world (floatOrigin 0)
     host_.frameOriginWorld = [this](const Vessel&) { return frameOriginWorld_; };
     host_.floatOrigin = Vector3d();
+    host_.beforeWorldStep = [this] {
+        for (const std::unique_ptr<physicalObject>& o : objects_) o->ApplyForces();
+    };
 }
 
 PhysicsBubble::~PhysicsBubble() {
@@ -507,7 +510,10 @@ void PhysicsBubble::FrameUpdate() {
 void PhysicsBubble::PhysicsStep() {
     if (physicsStep) physicsStep(Time::fixedDeltaTime);  // WP-29c: the wheels' native step and physics-warp substeps
     else host_.Step(Time::fixedDeltaTime);
-    for (const std::unique_ptr<physicalObject>& o : objects_) o->AfterPhysics(Time::fixedDeltaTime);
+    for (const std::unique_ptr<physicalObject>& o : objects_) {
+        o->ClearForces();
+        o->AfterPhysics(Time::fixedDeltaTime);
+    }
     // WP-20e: PhysX's callbacks after simulate (the RB anchor's force and break, OnCollisionEnter / Stay / Exit), then the structural
     // changes they caused (an explosion's Part.Die). With WP-29c's substeps the world stepped several times: the contact host dispatches
     // the events of every one of them (PhysicsWorld::TakeContactEventLog)

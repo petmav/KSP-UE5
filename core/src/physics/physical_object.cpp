@@ -31,6 +31,17 @@ void physicalObject::AfterPhysics(float fixedDeltaTime) {
     world->SetBodyCollisions(rb, true);
 }
 
+void physicalObject::AddForceAtPosition(const Vector3d& force, const Vector3d& position) {
+    force_ += force;
+    torque_ += Vector3d::Cross(position - world->GetCenterOfMassPosition(rb), force);
+}
+
+void physicalObject::ApplyForces() {
+    if (!HasRigidbody()) return;
+    if (!force_.IsZero()) world->AddForce(rb, force_);
+    if (!torque_.IsZero()) world->AddTorque(rb, torque_);
+}
+
 // physicalObject.cs:48
 bool physicalObject::UpdateWantsDestroy(const Vector3f& position, bool hasActiveVessel, const Vector3f& activeVesselPosition) const {
     if (TimeWarp::CurrentRate() > 1.0f && TimeWarp::WarpMode() == TimeWarp::Modes::HIGH) return true;

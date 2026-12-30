@@ -62,12 +62,12 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 42 | Alarm clock | WP-43a | branch `wp43a` | M | **user: not planned further** | |
 | 43 | Editor leftovers | WP-40e | branch `wp40e` | S | **user: not planned further** | |
 | 44 | Planting a flag, taking surface samples, sitting in the command seat | rest of WP-32c | `FlagSite`, `KerbalSeat` | M | **user: not planned further** | |
-| 45 | ComSat Lx: the lower fairing halves settle beside the part after Deploy instead of flying off; fairing panels are not drawn in the editor (flight draws them since WP-UE-48) | WP-FIX | `host/fairing_colliders.cpp` | S | game | nothing |
+| 45 | fairing panels are not drawn in the editor (flight draws them since WP-UE-48; how they come off is right since WP-FIX-26) | WP-UE | `ue5/STATUS.md` (WP-UE-48) | S | game | nothing |
 | 46 | done in WP-FIX-25: "Free Pivot" with its 30 degrees, "Lock Pivot", the grab inside the same ship. Left: a free pivot on an asteroid is not tested (that a claw holds one is, WP-09b) | WP-25 | `physics/active_joint.hpp` | S | none | nothing |
 | 47 | done in WP-FIX-25: reaction wheels free a landed craft from its anchor at once | WP-20 | `PartAddTorque` in `physics/part_forces.cpp` | | | |
 | 48 | A launched craft is under physics at once, in KSP after half a second. Left as it is (WP-FIX-25): it would move every state hash, and all a player would see is the ship settling on its clamps half a second later. The one case with a consequence, ports and claws of one craft that meet at the launch, now waits the half second by itself | WP-20 | `OrbitPhysicsManager.Start`, FlightGlobals.cs:796 | S | none; moves every state hash | not planned |
 | 49 | Flag parts: mass and price of the chosen size, a large one as a part with a body of its own | WP-27 | `FlagDecalBackground` | S | none | nothing |
-| 50 | To look at in a running KSP (from the code only): a load stays in the air when the door under it goes away; a loose payload in a closed fairing is pushed out; a light rover creeps on a steep ramp with its brakes on | WP-FIX-19 | `core/STATUS.md` WP-FIX-19 | S | capture | profiling build |
+| 50 | To look at in a running KSP (from the code only): a load stays in the air when the door under it goes away; a loose payload in a closed fairing is pushed out; a light rover creeps on a steep ramp with its brakes on; ComSat Lx' fairing on the pad: caps at 1673 m/s, the lower halves turned back for one step (what to record: WP-FIX-26) | WP-FIX-19 | `core/STATUS.md` WP-FIX-19 | S | capture | profiling build |
 
 Found or left by WP-FIX-24 (core):
 - The contract craft files of the mirror are empty, so CI cannot test the three construction contracts (user's decision whether to add the game's files).
