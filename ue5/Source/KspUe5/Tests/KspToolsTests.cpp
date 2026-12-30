@@ -16,6 +16,7 @@
 #include "KspEva.h"
 #include "KspHud.h"
 #include "KspInputDevice.h"
+#include "KspMapView.h"
 #include "KspPanels.h"
 #include "KspPanelsHost.h"
 #include "KspPartWindow.h"
@@ -328,7 +329,7 @@ namespace KspToolsTest
 
 		static FName Slot(const FKspInventory& In, int32 N) { return SKspInventoryGrid::SlotName(TEXT("slot"), { In.PartId, In.Kerbal, N }); }
 
-		static int32 Find(const FKspInventory& In, const TCHAR* Part)
+		static int32 SlotOf(const FKspInventory& In, const TCHAR* Part)
 		{
 			return In.Slots.IndexOfByPredicate([Part](const FKspInventorySlot& S) { return S.PartName == Part; });
 		}
@@ -805,7 +806,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 		return false;
 	}
 	const uint32 PodId = FlightPod->PartId;
-	TestTrue(TEXT("holds what the VAB put in"), FDriver::Find(*FlightPod, TEXT("groundLight1")) != INDEX_NONE && FDriver::Find(*FlightPod, TEXT("evaRepairKit")) != INDEX_NONE);
+	TestTrue(TEXT("holds what the VAB put in"), FDriver::SlotOf(*FlightPod, TEXT("groundLight1")) != INDEX_NONE && FDriver::SlotOf(*FlightPod, TEXT("evaRepairKit")) != INDEX_NONE);
 	F.Shell->GetPartWindow()->Open(PodId, FVector2D(0.03, 0.08));
 	F.Step(10);
 	if (!TestTrue(TEXT("the pod's window has grids"), F.Tools().PartGrid(PodId).IsValid()))
@@ -813,7 +814,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 		return false;
 	}
 	const FKspInventory Own = *F.Container(PodId, FString());
-	const int32 Lamp = FDriver::Find(Own, TEXT("groundLight1"));
+	const int32 Lamp = FDriver::SlotOf(Own, TEXT("groundLight1"));
 	const int32 Free = FDriver::Empty(Own);
 	// click, move, click within the pod, with the limits shown while over the slot
 	F.Click(FDriver::Slot(Own, Lamp));
@@ -821,12 +822,12 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	F.Point(FDriver::Slot(Own, Free));
 	F.Picture(TEXT("12_flight_carrying"));
 	F.Click(FDriver::Slot(Own, Free));
-	TestEqual(TEXT("flight: moved"), FDriver::Find(*F.Container(PodId, FString()), TEXT("groundLight1")), Free);
+	TestEqual(TEXT("flight: moved"), FDriver::SlotOf(*F.Container(PodId, FString()), TEXT("groundLight1")), Free);
 	// carried, then clicked beside everything: back where it was
 	F.Click(FDriver::Slot(Own, Free));
 	F.ClickAt(FVector2D(900.0, 200.0));
 	TestFalse(TEXT("returned"), F.Tools().Held().bHeld);
-	TestEqual(TEXT("to its slot"), FDriver::Find(*F.Container(PodId, FString()), TEXT("groundLight1")), Free);
+	TestEqual(TEXT("to its slot"), FDriver::SlotOf(*F.Container(PodId, FString()), TEXT("groundLight1")), Free);
 	F.Picture(TEXT("13_flight_pod_window"));
 	F.Shell->GetPartWindow()->Close();
 	F.Step(5);
@@ -890,7 +891,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	F.Drag(FDriver::Slot(*Theirs, Free), FDriver::Slot(Kerbal, Pocket2));
 	F.Step(5);
 	const FKspInventory* Now = F.Container(Kerbal.PartId, FString());
-	if (!TestTrue(TEXT("the kerbal holds the lamp"), Now && FDriver::Find(*Now, TEXT("groundLight1")) != INDEX_NONE))
+	if (!TestTrue(TEXT("the kerbal holds the lamp"), Now && FDriver::SlotOf(*Now, TEXT("groundLight1")) != INDEX_NONE))
 	{
 		return false;
 	}
@@ -912,7 +913,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	}
 	F.Shell->GetPartWindow()->Open(Kerbal.PartId, FVector2D(0.03, 0.08));
 	F.Step(10);
-	const int32 Carried = FDriver::Find(*F.Container(Kerbal.PartId, FString()), TEXT("groundLight1"));
+	const int32 Carried = FDriver::SlotOf(*F.Container(Kerbal.PartId, FString()), TEXT("groundLight1"));
 	const FName PlaceButton = SKspInventoryGrid::SlotName(TEXT("place"), { Kerbal.PartId, FString(), Carried });
 	bool bCanPlace = false;
 	for (int32 Way = 0; Way < 8 && !bCanPlace; ++Way)
@@ -957,7 +958,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	F.Step(200);
 	TestFalse(TEXT("the placement is over"), F.Tools().Placement().bReady);
 	TestEqual(TEXT("the lamp is its own vessel"), F.Sim().Vessels().Num(), Vessels + 1);
-	TestEqual(TEXT("and gone from the pockets"), FDriver::Find(*F.Container(Kerbal.PartId, FString()), TEXT("groundLight1")), int32(INDEX_NONE));
+	TestEqual(TEXT("and gone from the pockets"), FDriver::SlotOf(*F.Container(Kerbal.PartId, FString()), TEXT("groundLight1")), int32(INDEX_NONE));
 	F.Shell->GetPartWindow()->Close();
 	F.Step(10);
 	F.Picture(TEXT("17_placed"));
@@ -971,10 +972,11 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 		const FKspPartWindowItem* Retrieve = Items.FindByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("RetrievePart"); });
 		if (Retrieve)
 		{
+			const int32 Module = Retrieve->ModuleIndex;
 			F.Shell->GetPartWindow()->Open(Part.Id, FVector2D(0.6, 0.2));
 			F.Step(10);
 			const TSharedPtr<SKspPartWindow> Window = F.Shell->GetPartWindow()->GetWindow(Part.Id);
-			const TSharedPtr<SWidget> Button = Window ? Window->Control("RetrievePart") : nullptr;
+			const TSharedPtr<SWidget> Button = Window ? Window->Control(FName(*FString::Printf(TEXT("event_%d_RetrievePart"), Module))) : nullptr;
 			if (Button)
 			{
 				F.Stage.Draw();
@@ -991,7 +993,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	TestTrue(TEXT("a Retrieve button"), bRetrieved);
 	TestEqual(TEXT("the vessel is gone"), F.Sim().Vessels().Num(), Vessels);
 	const FKspInventory* Back = F.Container(Kerbal.PartId, FString());
-	TestTrue(TEXT("and the lamp back in the pockets"), Back && FDriver::Find(*Back, TEXT("groundLight1")) != INDEX_NONE);
+	TestTrue(TEXT("and the lamp back in the pockets"), Back && FDriver::SlotOf(*Back, TEXT("groundLight1")) != INDEX_NONE);
 	F.Shell->StopSim();
 	return true;
 }

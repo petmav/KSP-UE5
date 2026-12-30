@@ -786,7 +786,7 @@ void UKspSimSubsystem::Place()
 		UpdateHud();
 		HudSeconds += FPlatformTime::Seconds() - HudStart;
 		// before the part windows: their inventory grids are this host's (not behind the action group editor, and not without the HUD)
-		ToolsHost->Update({ GetWorld(), Sim.Get(), Hud && !PanelsHost->IsEditorOpen() ? HudAssets : nullptr, &EnsurePartAssets(), EvaHost.Get() });
+		ToolsHost->Update({ GetWorld(), Sim.Get(), Hud && !PanelsHost->IsEditorOpen() ? HudAssets : TSharedPtr<FKspHudAssets>(), &EnsurePartAssets(), EvaHost.Get() });
 		PartWindow->Update(GetWorld(), *Sim, Hud ? &Hud->GetAssets() : nullptr);
 	}
 	if (bMoved && Active)

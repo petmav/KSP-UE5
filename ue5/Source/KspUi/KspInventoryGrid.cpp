@@ -122,7 +122,7 @@ TSharedRef<SWidget> SKspInventoryGrid::Bar(const FString& Text, double Fraction,
 	];
 }
 
-TSharedRef<SWidget> SKspInventoryGrid::Slot(const FKspInventory& Container, const FKspInventorySlot& Part)
+TSharedRef<SWidget> SKspInventoryGrid::SlotWidget(const FKspInventory& Container, const FKspInventorySlot& Part)
 {
 	const FKspSlotRef Ref{ Container.PartId, Container.Kerbal, Part.Slot };
 	const bool bReach = (Container.Flags & KspInventory::InReach) != 0;
@@ -222,7 +222,7 @@ void SKspInventoryGrid::Rebuild()
 			const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
 			for (int32 I = First; I < FMath::Min(First + Columns, C.Slots.Num()); ++I)
 			{
-				Row->AddSlot().AutoWidth().Padding(0.0f, 0.0f, Spacing, Spacing)[Slot(C, C.Slots[I])];
+				Row->AddSlot().AutoWidth().Padding(0.0f, 0.0f, Spacing, Spacing)[SlotWidget(C, C.Slots[I])];
 			}
 			Box->AddSlot().AutoHeight()[Row];
 		}
