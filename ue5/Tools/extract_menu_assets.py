@@ -143,7 +143,7 @@ def skin(g, out):
 
 # ---- the loading screens ------------------------------------------------------------------------------------------------------------
 
-def loading(g, out):
+def loading(g, out, game):
     folder, missing = Folder(os.path.join(out, "loading")), []
     screen = [k for k in g.all("MonoBehaviour", file="level0") if g.mb_class(k) == "LoadingScreen"][0]
     fields = g.mb_fields(screen, "LoadingScreen")
@@ -162,8 +162,18 @@ def loading(g, out):
             images.append(done[key])
         states.append({"fadeInTime": float(s["fadeInTime"]), "displayTime": float(s["displayTime"]), "fadeOutTime": float(s["fadeOutTime"]),
                        "tipTime": float(s["tipTime"]), "tips": list(s["tips"]), "images": images})
+    # the English texts of the tips: the pictures are up before anything has read the game's localisation
+    tips = {t for s in states for t in s["tips"]}
+    english = {}
+    with open(os.path.join(game, "GameData", "Squad", "Localization", "dictionary.cfg"), encoding="utf-8-sig") as f:
+        for line in f:
+            key, equals, value = line.strip().partition(" = ")
+            if equals and key in tips:
+                english.setdefault(key, value.strip())
+    missing.extend("tip %s: not in the dictionary" % t for t in sorted(tips - set(english)))
     from extract_eva_models import dump
-    folder.put("loading.json", dump({"schema": "ksp-ue5-loading/1", "randomState": int(fields["loadingScreensListIndex"]), "states": states}),
+    folder.put("loading.json", dump({"schema": "ksp-ue5-loading/1", "randomState": int(fields["loadingScreensListIndex"]), "states": states,
+                                     "english": english}),
                origin(screen))
     return folder.close("loading", missing), missing
 
@@ -635,7 +645,7 @@ def main():
         if name == "skin":
             count, missing = skin(g, out)
         elif name == "loading":
-            count, missing = loading(g, out)
+            count, missing = loading(g, out, a.game)
         elif name == "menu":
             count, missing = menu(g, out, a.game)
         else:

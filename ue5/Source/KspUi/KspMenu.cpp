@@ -85,6 +85,11 @@ void SKspMenu::Construct(const FArguments& InArgs, const FKspMenuContent& InCont
 	}
 	Panel->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(8.0f)[Row];
 
+	if (Content.Screen)
+	{
+		ChildSlot[Content.Screen.ToSharedRef()];
+		return;
+	}
 	const EVisibility Frame = Content.Title.IsEmpty() && Content.Message.IsEmpty() && !bAny ? EVisibility::Collapsed : EVisibility::Visible;
 	if (Content.bOverScene)
 	{

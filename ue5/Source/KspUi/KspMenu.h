@@ -32,6 +32,8 @@ struct FKspMenuContent
 	bool bOpaque = false;
 	/** Over the main menu's 3D scene: nothing dims it and the panel is a small one in the lower right corner. */
 	bool bOverScene = false;
+	/** A screen of its own in place of the panel and its backdrop (the game's loading screen). */
+	TSharedPtr<SWidget> Screen;
 };
 
 DECLARE_DELEGATE_OneParam(FKspMenuClicked, FName);

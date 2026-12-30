@@ -9,6 +9,7 @@
 class FKspCareerShell;
 class FKspEditorScreen;
 class FKspHudAssets;
+class SKspLoadingScreen;
 class SKspMenuScene;
 class UKspMenuScene;
 class UKspPartAssets;
@@ -134,6 +135,8 @@ public:
 	/** The main menu's 3D scene while it is up (the extraction's, WP-UE-68) and its widget; null otherwise. */
 	UKspMenuScene* GetMenuScene() const;
 	TSharedPtr<SKspMenuScene> GetMenuSceneWidget() const { return SceneWidget; }
+	/** The game's loading screen while it is up; null otherwise. */
+	TSharedPtr<SKspLoadingScreen> GetLoadingScreen() const { return LoadingPicture; }
 	/** The menu scene's ids for its two stage buttons (MainMenu.startGame, cancelStartGame). */
 	static const FName StartGame, BackStage;
 	/** Presses a button of the shown menu as a click does. */
@@ -233,6 +236,7 @@ private:
 	void CloseEditor();
 	TSharedPtr<FKspHudAssets> Assets;
 
+	void BeginStart(const FKspShellSession& Command);
 	bool ShowMenuScene();
 	void HideMenuScene();
 	void TickMenuScene(float DeltaTime);
@@ -242,6 +246,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UKspPartAssets> MenuPartAssets;
 	TSharedPtr<SKspMenuScene> SceneWidget, SceneInViewport;
+	TSharedPtr<SKspLoadingScreen> LoadingPicture;
+	/** A -KspMenu session waiting for its loading screen to be seen: the frames left. */
+	int32 StartWait = 0;
+	TOptional<FKspShellSession> Pending;
 	TSharedPtr<SKspMenu> Menu;
 	TSharedPtr<FKspCareerShell> Career;
 	TSharedPtr<FKspSettingsMenu> SettingsMenu;

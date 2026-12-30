@@ -14,6 +14,7 @@
 #include "KspHudAssets.h"
 #include "Framework/Application/SlateApplication.h"
 #include "KspInputDevice.h"
+#include "KspLoadingScreen.h"
 #include "KspMenuScene.h"
 #include "KspPartAssets.h"
 #include "KspStyle.h"
@@ -102,11 +103,28 @@ void UKspSceneDirector::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	FParse::Value(CommandLine, TEXT("KspMenuAuto="), AutoEntry);
 	FParse::Value(CommandLine, TEXT("KspMenuShots="), ShotDir);
-	FString Error;
 	if (!AutoEditorCraft.IsEmpty() && FPaths::IsRelative(AutoEditorCraft))
 	{
 		AutoEditorCraft = FPaths::Combine(Repo, AutoEditorCraft);
 	}
+	// the game's loading picture first, then the start (which reads the game's data and draws nothing meanwhile)
+	Assets = MakeShared<FKspHudAssets>(ArtDirectory());
+	LoadingPicture = FApp::CanEverRender() ? SKspLoadingScreen::Make(ArtDirectory(), *Assets, nullptr) : nullptr;
+	if (LoadingPicture)
+	{
+		Pending = Command;
+		StartWait = 4;
+		FKspMenuContent Content;
+		Content.Screen = LoadingPicture;
+		SetMenu(Content);
+		return;
+	}
+	BeginStart(Command);
+}
+
+void UKspSceneDirector::BeginStart(const FKspShellSession& Command)
+{
+	FString Error;
 	if (!Start(Command, Error))
 	{
 		UE_LOG(LogKspShell, Error, TEXT("-KspMenu failed: %s"), *Error);
@@ -173,6 +191,7 @@ void UKspSceneDirector::Shutdown()
 	RemoveMenu();
 	HideMenuScene();
 	MenuScene = nullptr;
+	Pending.Reset();
 	if (Career)
 	{
 		Sim().SceneView = nullptr;
@@ -215,6 +234,21 @@ void UKspSceneDirector::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	AttachMenu();   // the viewport may appear after the menu
+	if (Pending)
+	{
+		if (--StartWait <= 0)
+		{
+			const FKspShellSession Command = *Pending;
+			Pending.Reset();
+			BeginStart(Command);
+			LoadingPicture.Reset();
+		}
+		return;
+	}
+	if (LoadingPicture && State != EKspShellState::Loading)
+	{
+		LoadingPicture.Reset();
+	}
 	if (State == EKspShellState::Off)
 	{
 		return;
@@ -759,6 +793,8 @@ void UKspSceneDirector::ShowLoadingScreen()
 	bOpeningPause = false;
 	HideMenuScene();
 	TargetScene = -1;   // until core asks for one
+	// the game's pictures for the load that reads the data (LoadingScreen); between scenes KSP shows a plain buffer screen
+	LoadingPicture = LoadCount == 0 && Assets ? SKspLoadingScreen::Make(ArtDirectory(), *Assets, [this](const FString& Tag) { return Text(*Tag); }) : nullptr;
 	LoadStartSeconds = FPlatformTime::Seconds();
 	LoadStartFrame = Sim().GetFrameCount();
 	ShadersShown = 0;
@@ -771,11 +807,15 @@ void UKspSceneDirector::ShowLoadingScreen()
 
 void UKspSceneDirector::SetLoadingText(const FString& Message)
 {
-	// KSP's loading screens (their pictures and tips) are not in the extraction
 	FKspMenuContent Content;
 	Content.bOpaque = true;
 	Content.Title = TEXT("Loading...");
 	Content.Message = Message;
+	if (LoadingPicture)
+	{
+		LoadingPicture->SetMessage(Message.IsEmpty() ? Content.Title : Message);
+		Content.Screen = LoadingPicture;
+	}
 	SetMenu(Content);
 }
 
