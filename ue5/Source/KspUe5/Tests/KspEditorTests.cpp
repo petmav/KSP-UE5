@@ -31,6 +31,10 @@
 #include "KspTestPaths.h"
 #include "KspTestShot.h"
 #include "KspTestWorld.h"
+#include "KspCareerPanels.h"
+#include "KspTrainingList.h"
+#include "KspTutorialHost.h"
+#include "KspTutorialWindow.h"
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
@@ -61,6 +65,8 @@ namespace KspEditorTest
 		TUniquePtr<FKspShot> Shot;
 		bool bUp = false;
 		bool bRealGame = false;
+		/** More widgets over the editor's in a picture (a lesson's window). */
+		TArray<TSharedRef<SWidget>> Over;
 
 		explicit FFlow(FAutomationTestBase& InT)
 			: T(InT)
@@ -351,6 +357,10 @@ namespace KspEditorTest
 			const TSharedRef<SOverlay> Screen = SNew(SOverlay)
 				+ SOverlay::Slot()[SNew(SImage).Image(&Backdrop)]
 				+ SOverlay::Slot()[Editor().Widget().ToSharedRef()];
+			for (const TSharedRef<SWidget>& Layer : Over)
+			{
+				Screen->AddSlot()[Layer];
+			}
 			// Slate encodes to display values itself (gamma space), so the target stores them as they are: with an sRGB target (CreateTargetFor)
 			// they are encoded a second time
 			FWidgetRenderer Renderer(true);
@@ -1584,5 +1594,7 @@ bool FKspEditorExtrasTest::RunTest(const FString&)
 	}
 	return true;
 }
+
+#include "KspLessonTests.inl"
 
 #endif // WITH_DEV_AUTOMATION_TESTS
