@@ -616,4 +616,48 @@ std::vector<PartJointSpec> BuildStrutJoints(Vessel& vessel, const JointGlobals& 
     return out;
 }
 
+std::vector<PartJointSpec> BuildSameVesselJoints(Vessel& vessel, const JointGlobals& globals,
+                                                 const std::function<const PartTransform&(const Part&)>& transformOf) {
+    const BuildCtx ctx = MakeCtx(globals, transformOf, nullptr);
+    std::vector<PartJointSpec> out;
+    const auto add = [&](Part& p, Part* other, AttachNode* nodeToParent, AttachNode* nodeFromParent, int mode) {
+        PartJointSpec j;
+        j.kind = JointKind::SameVessel;
+        if (other == nullptr || other->vessel != &vessel || !PartJointRules::Create(j, p, *other, nodeToParent, nodeFromParent, mode, ctx)) return;
+        j.breakForce = j.breakTorque = std::numeric_limits<float>::infinity();
+        out.push_back(j);
+    };
+    for (Part* p : vessel.parts)
+        for (size_t m = 0; m < p->Modules().Count(); m++) {
+            PartModule* module = p->Modules().GetModule(m);
+            if (auto* port = dynamic_cast<ModuleDockingNode*>(module)) {
+                if (port->sameVesselDockJoint != nullptr && port->otherNode != nullptr)
+                    add(*p, port->otherNode->PartOf(), port->referenceNode, port->otherNode->referenceNode, port->otherNode->PartOf()->fields.attachMode);
+            } else if (auto* claw = dynamic_cast<ModuleGrappleNode*>(module)) {
+                if (claw->GrappleJoint != nullptr) add(*p, claw->otherPart, claw->GrappleNode(), nullptr, kSrfAttach);
+            }
+        }
+    return out;
+}
+
+std::optional<PartJointSpec> AttachJointOf(Part& part, const JointGlobals& globals) {
+    if (part.fields.physicalSignificance != kFull || part.parent == nullptr || !part.isAttached()) return std::nullopt;
+    const auto place = [](const Part& p) {
+        PartTransform t;
+        t.position = p.fields.orgPos;
+        t.rotation = p.fields.orgRot;
+        t.localScale = p.partTransform.localScale;
+        return t;
+    };
+    const PartTransform own = place(part), parents = place(*part.parent);
+    const BuildCtx ctx = MakeCtx(globals, [&](const Part& p) -> const PartTransform& { return &p == &part ? own : parents; }, nullptr);
+    PartJointSpec j;
+    j.kind = JointKind::Attach;
+    if (!PartJointRules::Create(j, part, *part.parent, part.FindAttachNodeByPart(part.parent), part.parent->FindAttachNodeByPart(&part), part.fields.attachMode, ctx))
+        return std::nullopt;
+    j.forceRigid = part.fields.rigidAttachment;
+    PartJointRules::SetUnbreakable(j);
+    return j;
+}
+
 }  // namespace ksp::physics

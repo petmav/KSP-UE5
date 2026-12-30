@@ -57,6 +57,7 @@ add_library(kspcore STATIC
     physics/krakensbane.cpp
     physics/floating_origin.cpp
     physics/reference_frame.cpp
+    physics/active_joint.cpp
     physics/vessel_physics.cpp
     physics/mu_part_colliders.cpp
     physics/wheel_models.cpp

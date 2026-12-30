@@ -36,6 +36,7 @@
 #include <Jolt/Physics/Constraints/FixedConstraint.h>
 #include <Jolt/Physics/Constraints/HingeConstraint.h>
 #include <Jolt/Physics/Constraints/SliderConstraint.h>
+#include <Jolt/Physics/Constraints/SwingTwistConstraint.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
@@ -567,7 +568,7 @@ struct PhysicsWorld::Impl {
     struct ConstraintSlot {
         JPH::Ref<JPH::TwoBodyConstraint> c;
         BodyId a = kInvalidBody, b = kInvalidBody;
-        // WP-52b: 0 fixed, 1 hinge, 2 slider; the bodies' rotations when the last step set the constraint up (the basis of its lambdas)
+        // WP-52b: 0 fixed, 1 hinge, 2 slider (3 cone, WP-FIX-25); the bodies' rotations when the last step set the constraint up (the basis of its lambdas)
         uint8_t kind = 0;
         JPH::Quat q1Pre = JPH::Quat::sIdentity(), q2Pre = JPH::Quat::sIdentity();
     };
@@ -1213,6 +1214,17 @@ void PhysicsWorld::GetConstraintImpulse(ConstraintId id, Vector3d& linear, Vecto
         angular = FromVec3(sc->GetTotalLambdaRotation());
         return;
     }
+    if (slot.kind == 3) {  // WP-FIX-25 cone: the axes of SwingTwistConstraintPart::CalculateConstraintProperties (the twist's is body 2's own axis, the
+                           // limit's is perpendicular to both axes)
+        const auto* st = static_cast<const JPH::SwingTwistConstraint*>(slot.c.GetPtr());
+        const JPH::Vec3 x1 = (slot.q1Pre * st->GetConstraintToBody1()).RotateAxisX(), x2 = (slot.q2Pre * st->GetConstraintToBody2()).RotateAxisX();
+        JPH::Vec3 rot = x2 * st->GetTotalLambdaTwist();
+        const JPH::Vec3 swing = x1.Cross(x2);
+        if (swing.LengthSq() > 0.0f) rot += swing.Normalized() * st->GetTotalLambdaSwingY();
+        linear = FromVec3(st->GetTotalLambdaPosition());
+        angular = FromVec3(rot);
+        return;
+    }
     const auto* fc = static_cast<const JPH::FixedConstraint*>(slot.c.GetPtr());
     linear = FromVec3(fc->GetTotalLambdaPosition());
     angular = FromVec3(fc->GetTotalLambdaRotation());
@@ -1276,7 +1288,45 @@ ConstraintId PhysicsWorld::CreateArticulatedConstraint(BodyId a, BodyId b, const
 
 bool PhysicsWorld::IsArticulated(ConstraintId id) const {
     const Impl& m = *impl_;
-    return id < m.constraints.size() && m.constraints[id].c && m.constraints[id].kind != 0;
+    return id < m.constraints.size() && m.constraints[id].c && (m.constraints[id].kind == 1 || m.constraints[id].kind == 2);
+}
+
+// ---- WP-FIX-25: the free pivot of a claw ---------------------------------------------------------------------------------------------
+ConstraintId PhysicsWorld::CreateConeConstraint(BodyId a, BodyId b, const ConeJointDesc& d) {
+    Impl& m = *impl_;
+    if (!IsValid(a) || !IsValid(b) || a == b) return kInvalidConstraint;
+    const auto normalOf = [](const Vector3d& axis, const Vector3d& n) {
+        Vector3d r = n - axis * Vector3d::Dot(n, axis);
+        if (r.sqrMagnitude() < 1e-12) r = Vector3d::Cross(axis, std::fabs(axis.x) < 0.9 ? Vector3d(1, 0, 0) : Vector3d(0, 1, 0));
+        return r.normalized();
+    };
+    const Vector3d axisA = d.axisA.normalized(), axisB = d.axisB.normalized();
+    constexpr double kPi = 3.14159265358979323846;
+    JPH::SwingTwistConstraintSettings s;
+    s.mSpace = JPH::EConstraintSpace::WorldSpace;
+    s.mPosition1 = s.mPosition2 = ToRVec3(d.point);
+    s.mTwistAxis1 = ToVec3(axisA);
+    s.mPlaneAxis1 = ToVec3(normalOf(axisA, d.normalA));
+    s.mTwistAxis2 = ToVec3(axisB);
+    s.mPlaneAxis2 = ToVec3(normalOf(axisB, d.normalB));
+    s.mSwingType = JPH::ESwingType::Cone;
+    s.mNormalHalfConeAngle = s.mPlaneHalfConeAngle = static_cast<float>(std::clamp(d.halfAngle, 0.0, kPi));
+    s.mTwistMinAngle = s.mTwistMaxAngle = 0.0f;
+    s.mNumVelocityStepsOverride = static_cast<JPH::uint>(std::clamp(d.velocitySteps, 0, 255));
+    s.mNumPositionStepsOverride = static_cast<JPH::uint>(std::clamp(d.positionSteps, 0, 255));
+    JPH::TwoBodyConstraint* c = m.Bi().CreateConstraint(&s, JPH::BodyID(a), JPH::BodyID(b));
+    if (c == nullptr) return kInvalidConstraint;
+    m.system.AddConstraint(c);
+    Impl::ConstraintSlot slot;
+    slot.c = c;
+    slot.a = a;
+    slot.b = b;
+    slot.kind = 3;
+    slot.q1Pre = m.Bi().GetRotation(JPH::BodyID(a));
+    slot.q2Pre = m.Bi().GetRotation(JPH::BodyID(b));
+    m.constraints.push_back(slot);
+    ++m.liveConstraints;
+    return static_cast<ConstraintId>(m.constraints.size() - 1);
 }
 
 namespace {

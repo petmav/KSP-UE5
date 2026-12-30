@@ -45,6 +45,7 @@ add_executable(kspcore_tests
     test_engines.cpp
     test_staging.cpp
     test_docking.cpp
+    test_free_joints.cpp
     test_thermal.cpp
     test_lighting.cpp
     test_structural_modules.cpp
@@ -536,6 +537,13 @@ foreach(_case contact_cases fairing)
     add_test(NAME capi.${_case} COMMAND capi_${_case} ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_case_work} ${_case_work}/ksp/saves -)
     set_tests_properties(capi.${_case} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endforeach()
+# WP-FIX-25: a claw's free pivot, a ship docked to itself, a landed ship that turns with its reaction wheels. SYNTHETIC models
+add_executable(capi_free_joints capi/capi_free_joints.c)
+target_include_directories(capi_free_joints PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_free_joints PRIVATE kspcore)
+set(_joints_work ${CMAKE_CURRENT_BINARY_DIR}/capi_free_joints_work)
+add_test(NAME capi.free_joints COMMAND capi_free_joints ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_joints_work} ${_joints_work}/ksp/saves -)
+set_tests_properties(capi.free_joints PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 add_executable(capi_retracted_ladder capi/capi_retracted_ladder.c)
 target_include_directories(capi_retracted_ladder PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_link_libraries(capi_retracted_ladder PRIVATE kspcore)

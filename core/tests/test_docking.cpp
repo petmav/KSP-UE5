@@ -25,9 +25,11 @@
 #include "ksp/modules/vessel_module.hpp"
 #include "ksp/parts/compound_part.hpp"
 #include "ksp/parts/docked_vessel_info.hpp"
+#include "ksp/physics/active_joint.hpp"
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/save/ship_construct.hpp"
 #include "ksp/staging/stage_manager.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 #include "ksp/vessel/vessel.hpp"
 #include "ksp/vessel/vessel_assembly.hpp"
 #include "nlohmann/json.hpp"
@@ -794,14 +796,41 @@ TEST_CASE("WP-25 docking two ports of one vessel: same-vessel capture, the joint
     CHECK(joints == 1);  // DockToSameVessel from the state's OnEnter (not packed)
     CHECK(other->sameVesselDockJoint != nullptr);
     CHECK(ev.dock == 1);
+    {   // WP-FIX-25: the PartJoint of ModuleDockingNode.cs:1705 as data: part, node.part, the two reference nodes; it never breaks
+        physics::StartPartRigidbodies(*v);
+        const std::vector<physics::PartJointSpec> own = physics::BuildSameVesselJoints(*v);
+        REQUIRE(own.size() == 1);
+        CHECK(own[0].kind == physics::JointKind::SameVessel);
+        CHECK(own[0].child == other->PartOf());
+        CHECK(own[0].parent == dockee->PartOf());
+        CHECK(own[0].internalJoints == 1);
+        CHECK(own[0].mode == dockee->PartOf()->fields.attachMode);
+        CHECK(std::isinf(own[0].breakForce));
+        CHECK(std::isinf(own[0].breakTorque));
+        // PartJoint.cs:88-125: the smaller node of the two; ports without a reference node are held at the dockee's surface node
+        const AttachNode *mine = other->referenceNode, *theirs = dockee->referenceNode;
+        const AttachNode* node = mine != nullptr && (theirs == nullptr || mine->size <= theirs->size) ? mine : theirs;
+        const Part& space = *(node != nullptr && node == mine ? other : dockee)->PartOf();
+        const AttachNode& n = node != nullptr ? *node : *space.srfAttachNode;
+        CHECK((own[0].anchors[0] - other->PartOf()->partTransform.InverseTransformPoint(space.partTransform.TransformPoint(n.position))).magnitude() == 0.0f);
+    }
     CHECK(other->Events()["UndockSameVessel"]->active);
-    // UndockSameVessel: the joint is destroyed when the state is left, the undock event fires, both go to Disengage
-    other->UndockSameVessel();
-    CHECK(other->fsm->currentStateName == "Disengage");
-    CHECK(dockee->fsm->currentStateName == "Disengage");
+    SUBCASE("UndockSameVessel: the joint is destroyed when the state is left, the undock event fires, both go to Disengage") {
+        other->UndockSameVessel();
+        CHECK(other->fsm->currentStateName == "Disengage");
+        CHECK(dockee->fsm->currentStateName == "Disengage");
+        CHECK(ev.undock == 1);
+    }
+    SUBCASE("WP-FIX-25 the other port is destroyed, the reference to it is null then: the joint goes, the port is ready for another") {
+        other->otherNode = nullptr;
+        other->Update();
+        CHECK(other->state == "Docked (same vessel)");
+        other->FixedUpdate();
+        CHECK(other->fsm->currentStateName == "Ready");
+    }
     CHECK(destroyed == 1);
     CHECK(other->sameVesselDockJoint == nullptr);
-    CHECK(ev.undock == 1);
+    CHECK(physics::BuildSameVesselJoints(*v).empty());
     GameEvents::onSameVesselDock.Remove(&ev, &Ev::D);
     GameEvents::onSameVesselUndock.Remove(&ev, &Ev::U);
 }
@@ -1282,6 +1311,108 @@ TEST_CASE("WP-25 ModuleGrappleNode: grab a second vessel (Ready -> Grappled, Cou
     // Disengage -> Ready only once the grabbed part is more than minDistanceToReEngage from the grab point (on_nodeDistance, LATEUPDATE, after 2 frames)
     CHECK(m->otherPart == targetPart);
     CHECK_FALSE(m->GrappleNode()->attachedPart);
+}
+
+// ActiveJoint.cs / ActiveJointPivot.cs without a physics scene: which joint, its limit, what parking writes into orgPos / orgRot, and what takes the joint away
+TEST_CASE("WP-FIX-25 ActiveJointPivot: the grab's joint, free and parked, the pose it is parked in, the limit after Part.Unpack, the release") {
+    if (!GameAvailable()) return;
+    EnvGuard env;
+    World25 w;
+    LogCapture quiet;
+    Poses poses;
+    ForceLog log;
+    DockingEnvironment::setNeutralControls = [] {};
+    auto vc = w.Stack({"fuelTank", "GrapplingDevice"}, 40000);
+    auto vt = w.Stack({"fuelTank", "fuelTank"}, 50000);
+    for (Vessel* v : {vc.get(), vt.get()}) {
+        float y = v == vc.get() ? 0.0f : 6.0f;
+        for (Part* p : v->parts) {
+            p->partTransform.position = Vector3f(0.0f, y, 0.0f);
+            p->partTransform.rotation = Quaternionf::identity();
+            y -= 1.5f;
+        }
+        for (Part* p : v->parts) p->UpdateOrgPosAndRot(v->rootPart);
+        physics::StartPartRigidbodies(*v);
+    }
+    Part* claw = vc->parts.back();
+    auto* m = dynamic_cast<ModuleGrappleNode*>(claw->FindModuleOfClass("ModuleGrappleNode"));
+    REQUIRE(m != nullptr);
+    ConfigNode empty("MODULE");
+    m->OnLoad(empty);
+    Part* target = vt->parts.back();
+    poses.byPart[claw] = Facing1();
+    for (Vessel* v : {vc.get(), vt.get()})
+        for (Part* p : v->parts) {
+            p->ModulesOnStart(StartState::Flying);
+            p->fields.started = true;
+        }
+    ModuleGrappleNode::TickAll();
+    int changes = 0;
+    const auto saved = ActiveJointPivot::jointChanged;
+    ActiveJointPivot::jointChanged = [&changes](Vessel&) { ++changes; };
+    GrappleEnvironment::createPivot = [](ModuleGrappleNode& c, AttachNode*) { return std::static_pointer_cast<IGrapplePivot>(ActiveJointPivot::Create(c)); };
+    m->otherPart = target;
+    m->hit.part = target;
+    m->hit.point = target->partTransform.TransformPoint(Vector3f(0.0f, 0.5f, 0.0f));
+    m->Grapple(target, claw);
+    auto pivot = std::dynamic_pointer_cast<ActiveJointPivot>(m->pivotJoint);
+    REQUIRE(pivot != nullptr);
+    REQUIRE(pivot->Joint().has_value());
+    Part* child = pivot->Joint()->child;
+    CHECK(((child == claw && pivot->Joint()->parent == target) || (child == target && pivot->Joint()->parent == claw)));
+    CHECK(pivot->DriveMode() == ActiveJointDriveMode::Park);
+    CHECK(pivot->Limit() == 30.0f);
+    CHECK(m->Events()["SetLoose"]->active);
+    physics::PivotSpec spec;
+    CHECK_FALSE(ActiveJointPivot::FreePivot(*pivot->Joint(), spec));
+    m->SetLoose();
+    CHECK(changes == 1);
+    REQUIRE(ActiveJointPivot::FreePivot(*pivot->Joint(), spec));
+    CHECK(spec.halfAngle == doctest::Approx(30.0 * 3.14159265358979323846 / 180.0));
+    CHECK(m->Events()["LockPivot"]->active);
+    Vessel* v = child->vessel;
+    const Part* root = v->rootPart;
+    for (Part* p : v->parts) {  // the two ships put together, as the joint does it (VesselPhysics::Joined)
+        if (p == root) continue;
+        p->partTransform.position = root->partTransform.position + root->partTransform.rotation * (p->fields.orgPos - root->fields.orgPos);
+        p->partTransform.rotation = root->partTransform.rotation * p->fields.orgRot;
+    }
+    // the child's side swings 20 degrees about the joint's anchor; parked, orgPos / orgRot are that pose in the vessel's axes
+    std::vector<Part*> side{child};
+    for (size_t k = 0; k < side.size(); ++k) side.insert(side.end(), side[k]->children.begin(), side[k]->children.end());
+    const Vector3f anchor = child->partTransform.TransformPoint(pivot->Joint()->anchors[0]);
+    const Quaternionf turn = UnityNative::AngleAxis(20.0f, child->partTransform.rotation * pivot->Joint()->secAxis);
+    for (Part* p : side) {
+        p->partTransform.position = anchor + turn * (p->partTransform.position - anchor);
+        p->partTransform.rotation = turn * p->partTransform.rotation;
+    }
+    m->LockPivot();
+    CHECK(changes == 2);
+    CHECK_FALSE(ActiveJointPivot::FreePivot(*pivot->Joint(), spec));
+    const Quaternionf toVessel = UnityNative::Inverse(root->partTransform.rotation);
+    for (const Part* p : v->parts) {
+        const Vector3f now = toVessel * (p->partTransform.position - root->partTransform.position);
+        CHECK((now - (p->fields.orgPos - root->fields.orgPos)).magnitude() < 2e-5f);
+        const Quaternionf q = toVessel * p->partTransform.rotation, o = p->fields.orgRot;
+        CHECK(std::fabs(q.x * o.x + q.y * o.y + q.z * o.z + q.w * o.w) > 1.0f - 1e-6f);
+    }
+    // time warp: Part.Pack parks a free pivot, Part.Unpack gives the joint the limits of any other
+    m->SetLoose();
+    GameEvents::onPartPack.Fire(child);
+    CHECK(pivot->DriveMode() == ActiveJointDriveMode::Park);
+    GameEvents::onPartUnpack.Fire(child);
+    CHECK(pivot->Limit() == 180.0f);
+    m->SetLoose();
+    CHECK(m->IsLoose());
+    // the joint goes with the undocking; without one there is nothing to set free
+    child->Undock(nullptr);
+    CHECK(pivot->DriveMode() == ActiveJointDriveMode::NoJoint);
+    CHECK_FALSE(pivot->Joint().has_value());
+    CHECK_FALSE(m->Events()["SetLoose"]->active);
+    CHECK_FALSE(m->Events()["LockPivot"]->active);
+    pivot->Terminate();
+    CHECK_FALSE(pivot->IsValid());
+    ActiveJointPivot::jointChanged = saved;
 }
 
 TEST_CASE("WP-FIX-16 the other vessel is destroyed while its docking port is held: Acquire, Acquire (dockee)") {

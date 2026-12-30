@@ -602,6 +602,9 @@ void ModuleDockingNode::SetupFSM() {
     st_docked_dockee->OnEnter = SC::Lambda(this, [this](KFSMState*) {
         if (sameVesselUndockRedock && fsm->LastState() == st_docker_sameVessel.get()) {
             DestroySameVesselJoint();
+            // changed: after a load the dockee of a pair inside one ship is "Ready" (ModuleDockingNode.cs:816) and knows no other port. The C# (:920) then
+            // throws in the docker's OnEnter, and the ship cannot be undocked until it is loaded again
+            if (otherNode->otherNode == nullptr) otherNode->otherNode = this;
             otherNode->DockToVessel(this);
             otherNode->fsm->RunEvent(otherNode->on_capture_docker.get());
         }
@@ -627,7 +630,7 @@ void ModuleDockingNode::SetupFSM() {
         sameVesselUndockRedock = false;
     });
     st_docked_docker->OnUpdate = CB::Lambda(this, [this] {
-        Events()["Undock"]->active = !IsAdjusterBlockingUndock() && !otherNode->IsAdjusterBlockingUndock();
+        Events()["Undock"]->active = !IsAdjusterBlockingUndock() && (otherNode == nullptr || !otherNode->IsAdjusterBlockingUndock());
     });
     st_docked_docker->OnLeave = SC::Lambda(this, [this](KFSMState*) {
         Events()["Undock"]->active = false;
@@ -649,8 +652,8 @@ void ModuleDockingNode::SetupFSM() {
         sameVesselUndockRedock = false;
     });
     st_docker_sameVessel->OnUpdate = CB::Lambda(this, [this] {
-        if (sameVesselDockJoint == nullptr && !PartOf()->vessel->packed) DockToSameVessel(otherNode);
-        Events()["UndockSameVessel"]->active = !IsAdjusterBlockingUndock() && !otherNode->IsAdjusterBlockingUndock();
+        if (sameVesselDockJoint == nullptr && otherNode != nullptr && !PartOf()->vessel->packed) DockToSameVessel(otherNode);
+        Events()["UndockSameVessel"]->active = !IsAdjusterBlockingUndock() && (otherNode == nullptr || !otherNode->IsAdjusterBlockingUndock());
     });
     st_docker_sameVessel->OnLeave = SC::Lambda(this, [this, toggle](KFSMState*) {
         Events()["UndockSameVessel"]->active = false;
@@ -800,7 +803,7 @@ void ModuleDockingNode::SetupFSM() {
     on_sameVessel_disconnect->GoToStateOnEvent = st_ready.get();
     on_sameVessel_disconnect->OnCheckCondition = CC::Lambda(this, [this](KFSMState*) {
         Part* p = PartOf();
-        if (otherNode->PartOf()->vessel != p->vessel &&
+        if (otherNode != nullptr && otherNode->PartOf()->vessel != p->vessel &&
             ((sameVesselUndockNode == nullptr && sameVesselUndockOtherNode == nullptr) || (sameVesselUndockNode != this && sameVesselUndockOtherNode != this))) {
             sameVesselUndockRedock = true;
             otherNode->sameVesselUndockRedock = true;
@@ -947,7 +950,9 @@ void ModuleDockingNode::UpdatePAWUI() {
 // ModuleDockingNode.cs:1338
 ModuleDockingNode* ModuleDockingNode::FindNodeApproaches() {
     Part* p = PartOf();
-    if (p->fields.packed) return nullptr;
+    // KSP keeps every vessel packed for the first half second of the scene (the wait of OrbitPhysicsManager.cs:69), in which a port with a closed shield goes to
+    // "Disabled". Here the physics starts at once; the ports wait for the rest of that time (WP-FIX-25)
+    if (p->fields.packed || Vessel::env.timeSinceLevelLoad < 0.5f) return nullptr;
     int count = static_cast<int>(FlightRegistry::VesselsLoaded.size());
     while (count-- > 0) {
         Vessel* vessel = FlightRegistry::VesselsLoaded[static_cast<size_t>(count)];
@@ -1236,7 +1241,7 @@ void ModuleDockingNode::DestroySameVesselJoint() {
         if (DockingEnvironment::destroySameVesselJoint) DockingEnvironment::destroySameVesselJoint(*this, sameVesselDockJoint);
         sameVesselDockJoint.reset();  // PartJoint.DestroyJoint (the C# field keeps the destroyed object; the "== null" tests are Unity's destroyed-object test)
     }
-    if (!sameVesselUndockRedock) {
+    if (!sameVesselUndockRedock && otherNode != nullptr) {  // (null: the other port was destroyed)
         otherNode->OnOtherNodeUndock();
         GE::onSameVesselUndock.Fire(GE::FromToAction<ModuleDockingNode*, ModuleDockingNode*>(this, otherNode));
     }

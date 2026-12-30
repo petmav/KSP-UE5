@@ -8,6 +8,8 @@
 #include "ksp/events/game_events.hpp"
 #include "ksp/modules/module_decouplers.hpp"
 #include "ksp/modules/module_docking_node.hpp"
+#include "ksp/modules/module_grapple_node.hpp"
+#include "ksp/physics/active_joint.hpp"
 #include "ksp/physics/reference_frame.hpp"
 #include "ksp/physics/vessel_physics.hpp"
 
@@ -20,6 +22,13 @@ struct VesselPhysicsHost::SavedHooks {
     std::function<void(Part&, const Vector3f&, const Vector3f&)> addForceAtPosition;
     std::function<void(Part&, const Vector3f&)> addTorque;
     std::function<Vector3f(Part&)> partVelocity;
+    // WP-FIX-25
+    std::function<std::shared_ptr<void>(ModuleDockingNode&, ModuleDockingNode&)> dockToSelf;
+    std::function<void(ModuleDockingNode&, std::shared_ptr<void>&)> undockFromSelf;
+    std::function<std::shared_ptr<void>(ModuleGrappleNode&, Part&)> grabSelf;
+    std::function<void(ModuleGrappleNode&, std::shared_ptr<void>&)> releaseSelf;
+    std::function<std::shared_ptr<IGrapplePivot>(ModuleGrappleNode&, AttachNode*)> createPivot;
+    std::function<void(Vessel&)> jointChanged;
 };
 
 VesselPhysicsHost::VesselPhysicsHost(PhysicsWorld& world, const VesselPhysicsOptions& opts) : options(opts), world_(&world) {}
@@ -74,6 +83,7 @@ VesselPhysics& VesselPhysicsHost::Adopt(std::unique_ptr<VesselPhysics> physics) 
 
 void VesselPhysicsHost::Forget(const VesselPhysics* vp) {
     pendingSources_.erase(std::remove(pendingSources_.begin(), pendingSources_.end(), vp), pendingSources_.end());
+    joined_.erase(std::remove_if(joined_.begin(), joined_.end(), [vp](const VesselPhysics::Joined& j) { return j.from == vp || j.to == vp; }), joined_.end());
 }
 
 void VesselPhysicsHost::Destroy(const Vessel& vessel) {
@@ -88,6 +98,7 @@ void VesselPhysicsHost::DestroyAll() {
     vessels_.clear();
     pendingSources_.clear();
     pendingTargets_.clear();
+    joined_.clear();
 }
 
 VesselPhysics* VesselPhysicsHost::OnVesselSplit(Vessel& original, Vessel& split) {
@@ -233,6 +244,11 @@ void VesselPhysicsHost::OnPartCouple(GE::FromToAction<Part*, Part*> action) {
     const bool pendingB = std::find(pendingTargets_.begin(), pendingTargets_.end(), target) != pendingTargets_.end();
     if (a == nullptr && b == nullptr && !pendingA && !pendingB) return;
     if (a != nullptr) {
+        const auto holds = [](Part& claw, const Part* held) {
+            const auto* m = dynamic_cast<const ModuleGrappleNode*>(claw.FindModuleOfClass("ModuleGrappleNode"));
+            return m != nullptr && m->otherPart == held;
+        };
+        joined_.push_back({a, b, action.from, action.to, holds(*action.from, action.to) || holds(*action.to, action.from)});
         MarkRebind(a, nullptr);
         a->DetachVessel();
     }
@@ -289,7 +305,15 @@ void VesselPhysicsHost::ProcessStructuralChanges() {
                                      return vp != nullptr && std::find(sources.begin(), sources.end(), vp) == sources.end();
                                  }),
                   targets.end());
-    std::vector<std::unique_ptr<VesselPhysics>> made = VesselPhysics::Rebind(*world_, sources, targets, options);
+    std::vector<VesselPhysics::Joined> joined;
+    joined.swap(joined_);
+    joined.erase(std::remove_if(joined.begin(), joined.end(),
+                                [&](const VesselPhysics::Joined& j) {
+                                    const auto gone = [&](const VesselPhysics* vp) { return std::find(sources.begin(), sources.end(), vp) == sources.end(); };
+                                    return gone(j.from) || !Part::IsLive(j.child) || !Part::IsLive(j.parent) || j.child->vessel != j.parent->vessel || (j.to != nullptr && gone(j.to));
+                                }),
+                 joined.end());
+    std::vector<std::unique_ptr<VesselPhysics>> made = VesselPhysics::Rebind(*world_, sources, targets, options, joined);
     vessels_.erase(std::remove_if(vessels_.begin(), vessels_.end(),
                                   [&](const std::unique_ptr<VesselPhysics>& vp) {
                                       return std::find(sources.begin(), sources.end(), vp.get()) != sources.end();
@@ -366,6 +390,30 @@ void VesselPhysicsHost::Install() {
         if (VesselPhysics* vp = BindingForPart(p)) return vp->RigidbodyState(p).velocity;
         return Vector3f();
     };
+    // WP-FIX-25: the joints of a ship docked to itself and the pivots of the claws. Both are read from the modules when the vessel's bodies are made
+    // (BuildSameVesselJoints, ActiveJointPivot::FreePivot): here the bodies are only made again
+    savedHooks_->dockToSelf = DockingEnvironment::createSameVesselJoint;
+    savedHooks_->undockFromSelf = DockingEnvironment::destroySameVesselJoint;
+    savedHooks_->grabSelf = GrappleEnvironment::createSameVesselJoint;
+    savedHooks_->releaseSelf = GrappleEnvironment::destroySameVesselJoint;
+    savedHooks_->createPivot = GrappleEnvironment::createPivot;
+    savedHooks_->jointChanged = ActiveJointPivot::jointChanged;
+    const auto rebind = [this](Part* p) {
+        if (p != nullptr && p->vessel != nullptr) RequestRebind(*p->vessel);
+    };
+    DockingEnvironment::createSameVesselJoint = [rebind](ModuleDockingNode& port, ModuleDockingNode&) -> std::shared_ptr<void> {
+        rebind(port.PartOf());
+        return std::make_shared<int>(0);
+    };
+    DockingEnvironment::destroySameVesselJoint = [rebind](ModuleDockingNode& port, std::shared_ptr<void>&) { rebind(port.PartOf()); };
+    GrappleEnvironment::createSameVesselJoint = [rebind](ModuleGrappleNode& claw, Part&) -> std::shared_ptr<void> {
+        rebind(claw.PartOf());
+        return std::make_shared<int>(0);
+    };
+    GrappleEnvironment::destroySameVesselJoint = [rebind](ModuleGrappleNode& claw, std::shared_ptr<void>&) { rebind(claw.PartOf()); };
+    GrappleEnvironment::createPivot = [](ModuleGrappleNode& claw, AttachNode*) -> std::shared_ptr<IGrapplePivot> { return ActiveJointPivot::Create(claw); };
+    ActiveJointPivot::jointChanged = [this](Vessel& v) { RequestRebind(v); };
+    if (!options.freePivot) options.freePivot = ActiveJointPivot::FreePivot;
     // WP-20c: the structural game events
     GE::onPartDeCoupleNewVesselComplete.Add(this, &VesselPhysicsHost::OnDecoupleNewVessel);
     GE::onVesselsUndocking.Add(this, &VesselPhysicsHost::OnVesselsUndocking);
@@ -391,6 +439,12 @@ void VesselPhysicsHost::Uninstall() {
         ModuleDecouplerBase::addForceAtPosition = savedHooks_->addForceAtPosition;
         DockingEnvironment::addTorque = savedHooks_->addTorque;
         DockingEnvironment::partVelocity = savedHooks_->partVelocity;
+        DockingEnvironment::createSameVesselJoint = savedHooks_->dockToSelf;
+        DockingEnvironment::destroySameVesselJoint = savedHooks_->undockFromSelf;
+        GrappleEnvironment::createSameVesselJoint = savedHooks_->grabSelf;
+        GrappleEnvironment::destroySameVesselJoint = savedHooks_->releaseSelf;
+        GrappleEnvironment::createPivot = savedHooks_->createPivot;
+        ActiveJointPivot::jointChanged = savedHooks_->jointChanged;
         savedHooks_.reset();
     }
     GE::onPartDeCoupleNewVesselComplete.Remove(this, &VesselPhysicsHost::OnDecoupleNewVessel);
