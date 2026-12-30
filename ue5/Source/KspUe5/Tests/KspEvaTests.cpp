@@ -20,6 +20,7 @@
 #include "KspInputDevice.h"
 #include "KspPartAssets.h"
 #include "KspPartModel.h"
+#include "KspPanelsHost.h"
 #include "KspPartWindowHost.h"
 #include "KspSceneFlow.h"
 #include "KspSimSubsystem.h"
@@ -238,6 +239,7 @@ namespace KspEvaTest
 		const FKspSim& Sim() const { return *Shell->GetSim(); }
 		FKspEvaHost& Host() const { return *Shell->GetEvaHost(); }
 		const UKspEvaView* View() const { return Shell->GetEva(); }
+		TSharedPtr<SKspFlightPanels> Panels() const { return Shell->GetPanelsHost()->GetWidget(); }
 
 		/** bRealGame: the parts of the game copy (-KspGameRoot) where there is one. */
 		bool Start(const TCHAR* InSave, bool bPodAlone, bool bRealGame = false)
@@ -360,12 +362,18 @@ namespace KspEvaTest
 			return Until(FsmState, Key, [FsmState](const FKspEvaState& S) { return S.FsmState == FsmState; }, Limit);
 		}
 
-		/** Leaves through the crew list's button and waits until the kerbal is the active vessel. */
+		/** Leaves through the portrait's button and waits until the kerbal is the active vessel. */
 		bool Leave(int32 CrewIndex)
 		{
-			const TSharedPtr<SKspEvaHud> Widget = Host().GetWidget();
+			const TSharedPtr<SKspFlightPanels> Widget = Panels();
 			const int32 Before = Host().GetLastKerbal();
-			if (!T.TestTrue(TEXT("the crew list is there"), Widget.IsValid()) ||
+			// the gallery shows a window of the crew: the arrow brings the others in
+			const FName Button(*FString::Printf(TEXT("eva_%u_%d"), Pod, CrewIndex));
+			for (int32 I = 0; I < 3 && Widget && !Widget->Control(Button).IsValid() && Widget->Press("portraits_right"); ++I)
+			{
+				Step(2);
+			}
+			if (!T.TestTrue(TEXT("the portraits are there"), Widget.IsValid()) ||
 				!T.TestTrue(TEXT("its EVA button"), Widget->Press(FName(*FString::Printf(TEXT("eva_%u_%d"), Pod, CrewIndex)))))
 			{
 				return false;
@@ -505,6 +513,7 @@ namespace KspEvaTest
 		Screen->AddSlot()[SNew(SImage).Image(FCoreStyle::Get().GetBrush("WhiteBrush")).ColorAndOpacity(FLinearColor(0.02f, 0.02f, 0.02f, 1.0f))];
 		Screen->AddSlot()[F.Shell->GetHud().ToSharedRef()];
 		Screen->AddSlot()[F.Shell->GetHud()->GetMessageLayer()];
+		Screen->AddSlot()[F.Panels().ToSharedRef()];
 		Screen->AddSlot()[F.Host().GetWidget().ToSharedRef()];
 		FWidgetRenderer Renderer(true);
 		TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
@@ -688,8 +697,8 @@ bool FKspEvaWalkTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("the crew list: all of them"), F.Host().GetWidget()->GetData().Crew.Rows.Num(), Crew.Num());
-	TestEqual(TEXT("the first one's name"), Text(F.Host().GetWidget(), FName(*FString::Printf(TEXT("eva_name_%u_0"), F.Pod))), Crew[0].Name);
+	TestEqual(TEXT("a portrait for each of them"), F.Panels()->GetData().Portraits.Portraits.Num(), Crew.Num());
+	TestEqual(TEXT("the first one's name"), Text(F.Panels(), FName(*FString::Printf(TEXT("eva_name_%u_0"), F.Pod))), Crew[0].Name);
 	TestTrue(TEXT("nobody is outside: no view of kerbals"), F.View() == nullptr);
 
 	if (!F.Leave(0) || !F.Check(TEXT("out")))
@@ -697,7 +706,7 @@ bool FKspEvaWalkTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("it is the one of the button"), F.State().CrewName, Crew[0].Name);
-	TestTrue(TEXT("the crew list is gone: a kerbal has no crew to send out"), F.Host().GetWidget()->GetData().Crew.Rows.IsEmpty());
+	TestTrue(TEXT("no portrait with a button to send out: a kerbal has no crew"), !F.Panels()->Control(FName(*FString::Printf(TEXT("eva_%u_0"), F.Pod))).IsValid());
 	TestTrue(TEXT("the kerbals' data is the game's"), !F.State().Has(KspEvaFlag::SyntheticData));
 	F.Until(TEXT("Ladder (Idle)"));
 	F.Step(10);
@@ -811,7 +820,7 @@ bool FKspEvaWalkTest::RunTest(const FString& Parameters)
 	F.Step(40);
 	TestTrue(TEXT("the kerbal is not drawn any more"), F.View()->GetFigures().IsEmpty());
 	TestTrue(TEXT("the ship is under control"), F.Sim().FrameState().ActiveVesselId != F.Kerbal);
-	TestEqual(TEXT("the crew list shows all of them again"), F.Host().GetWidget()->GetData().Crew.Rows.Num(), Crew.Num());
+	TestEqual(TEXT("the portraits show all of them again"), F.Panels()->GetData().Portraits.Portraits.Num(), Crew.Num());
 	TestTrue(TEXT("something was held"), Held.Num() > 10);
 	TestEqual(TEXT("objects left after boarding"), Left(), 0);
 
@@ -963,32 +972,24 @@ bool FKspEvaWidgetTest::RunTest(const FString& Parameters)
 	FKspEvaHudData Data;
 	Widget->Update(Data);
 	TestFalse(TEXT("nothing to press at first"), Widget->Press("board_yes") || Widget->Press("menu_0"));
-	Data.Crew.Title = TEXT("Crew 2");
-	Data.Crew.Rows = { { 7, 0, TEXT("Jeb"), TEXT("Pilot 5"), true }, { 7, 1, TEXT("Guest"), TEXT("Tourist 0"), false } };
-	Widget->Update(Data);
-	TestTrue(TEXT("EVA in the list"), Widget->Press("eva_7_0"));
-	TestFalse(TEXT("a tourist stays"), Widget->Press("eva_7_1"));
-	const TSharedPtr<SButton> Before = Widget->Control("eva_7_0");
-	Data.Pointer = FVector2D(0.5, 0.5);
-	Widget->Update(Data);
-	TestTrue(TEXT("the same list keeps its buttons"), Widget->Control("eva_7_0") == Before);
 	Data.bMenu = true;
-	Data.Menu.Rows = Data.Crew.Rows;
+	Data.Menu.Rows = { { 7, 0, TEXT("Jeb"), TEXT("Pilot 5"), true }, { 7, 1, TEXT("Guest"), TEXT("Tourist 0"), false } };
 	Data.bQuestion = true;
 	Data.QuestionYes = TEXT("Board");
 	Data.QuestionNo = TEXT("Cancel");
 	Widget->Update(Data);
+	const TSharedPtr<SButton> Before = Widget->Control("menu_0");
+	Data.Pointer = FVector2D(0.5, 0.5);
+	Widget->Update(Data);
+	TestTrue(TEXT("the same dialog keeps its buttons"), Widget->Control("menu_0") == Before);
 	TestTrue(TEXT("EVA in the dialog"), Widget->Press("menu_0"));
+	TestFalse(TEXT("a tourist stays"), Widget->Press("menu_1"));
 	TestTrue(TEXT("Transfer in the dialog, for a tourist too"), Widget->Press("menu_move_1"));
-	TestFalse(TEXT("no Transfer in the list"), Widget->Control("eva_move_7_0").IsValid());
 	TestTrue(TEXT("the question's answers"), Widget->Press("board_yes") && Widget->Press("board_no"));
-	TestTrue(TEXT("the list folds"), Widget->Press("crew_fold") && Widget->IsCrewFolded());
-	TestFalse(TEXT("folded: no buttons"), Widget->Press("eva_7_0"));
-	TestTrue(TEXT("and unfolds"), Widget->Press("crew_fold") && Widget->Press("eva_7_0"));
 	Data.bMenu = Data.bQuestion = false;
 	Widget->Update(Data);
 	TestFalse(TEXT("closed: nothing to press"), Widget->Press("board_yes") || Widget->Press("menu_0"));
-	const TArray<FString> Want = { TEXT("7 0 0"), TEXT("7 0 1"), TEXT("7 Guest"), TEXT("yes"), TEXT("no"), TEXT("7 0 0") };
+	const TArray<FString> Want = { TEXT("7 0 1"), TEXT("7 Guest"), TEXT("yes"), TEXT("no") };
 	TestEqual(TEXT("what was sent"), FString::Join(Sent, TEXT(", ")), FString::Join(Want, TEXT(", ")));
 	return true;
 }

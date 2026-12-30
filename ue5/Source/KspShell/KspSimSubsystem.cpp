@@ -19,6 +19,7 @@
 #include "KspFx.h"
 #include "KspMapValues.h"
 #include "KspMapView.h"
+#include "KspPanelsHost.h"
 #include "KspPartAssets.h"
 #include "KspPartWindowHost.h"
 #include "KspScreenLayers.h"
@@ -200,6 +201,7 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	bHold = false;
 	PartWindow = MakeShared<FKspPartWindowHost>();
 	EvaHost = MakeShared<FKspEvaHost>();
+	PanelsHost = MakeShared<FKspPanelsHost>();
 
 	// the input device sees keys and mouse before any widget, while this process has a window
 	InputDevice = MakeShared<FKspInputDevice>();
@@ -241,6 +243,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	if (EvaHost)
 	{
 		EvaHost->Close();
+	}
+	if (PanelsHost)
+	{
+		PanelsHost->Close();
 	}
 	Anchor.Reset();
 	ColliderCache.Reset();
@@ -314,6 +320,7 @@ void UKspSimSubsystem::StopSim()
 	InputDevice.Reset();
 	PartWindow.Reset();
 	EvaHost.Reset();
+	PanelsHost.Reset();
 	RemoveMap();
 	Map.Reset();
 	RemoveHud();
@@ -400,7 +407,7 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 	// the pointer is over shell UI: core locks the ship controls while it is (the HUD, and the map's maneuver gizmo and menu). A scripted session
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
 	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()) ||
-		(PartWindow && PartWindow->IsPointerOver()) || (EvaHost && EvaHost->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
+		(PartWindow && PartWindow->IsPointerOver()) || (EvaHost && EvaHost->IsPointerOver()) || (PanelsHost && PanelsHost->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
 	if (ScriptedKeys.IsEmpty() && !SceneView)
 	{
 		// a flight has no scene view, but the director's full-screen pause menu and the career shell's science dialog lie over it
@@ -458,8 +465,16 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 		else
 		{
 			CycleMapFocus(Input);
-			PartWindow->HandleInput(Input, *Sim);
-			EvaHost->HandleInput(Input, *Sim);
+			// while core's action group editor is open a click selects a part for it, not a part window
+			if (PanelsHost->IsEditorOpen())
+			{
+				PanelsHost->HandleInput(Input, *Sim);
+			}
+			else
+			{
+				PartWindow->HandleInput(Input, *Sim);
+				EvaHost->HandleInput(Input, *Sim);
+			}
 		}
 	}
 	if (!Sim->Frame(DtReal))
@@ -898,6 +913,7 @@ void UKspSimSubsystem::UpdateHud()
 	if (CVarKspHud.GetValueOnGameThread() == 0)
 	{
 		EvaHost->Update(GetWorld(), *Sim, nullptr, {}, FrameDt);
+		PanelsHost->Close();
 		RemoveHud();
 		return;
 	}
@@ -931,9 +947,18 @@ void UKspSimSubsystem::UpdateHud()
 	FKspHudData Data;
 	Sim->ReadHud(Data);
 	EvaHost->SetFlightMode(Data.FlightUi.Mode);
+	// before the EVA host: a portrait's EVA button is done in the same frame
+	PanelsHost->Update(GetWorld(), *Sim, HudAssets, EvaHost.Get());
 	EvaHost->Update(GetWorld(), *Sim, &Hud->GetAssets(), Data.Messages, FrameDt);
 	Data.Messages.Append(EvaHost->GetMessages());   // the kerbal's key prompts, which core keeps apart
 	Hud->Update(Data);
+	// the flight interface is hidden behind core's action group editor (ActionGroupsFlightController.cs)
+	const bool bEditor = PanelsHost->IsEditorOpen();
+	Hud->SetVisibility(bEditor ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible);
+	if (bEditor)
+	{
+		PartWindow->Close();
+	}
 }
 
 void UKspSimSubsystem::RemoveHud()

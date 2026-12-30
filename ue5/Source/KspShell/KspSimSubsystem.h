@@ -14,6 +14,7 @@ class AKspCamera;
 class FKspHudAssets;
 class FKspInputDevice;
 class FKspEvaHost;
+class FKspPanelsHost;
 class FKspPartWindowHost;
 class SKspHud;
 class UKspEffectsView;
@@ -136,6 +137,7 @@ public:
 	FKspPartWindowHost* GetPartWindow() const { return PartWindow.Get(); }
 	/** Hatches, crew list and prompts of kerbals outside (WP-UE-32). */
 	FKspEvaHost* GetEvaHost() const { return EvaHost.Get(); }
+	FKspPanelsHost* GetPanelsHost() const { return PanelsHost.Get(); }
 	/** Seconds spent updating the map view over the frames that showed it, and those frames. */
 	double GetMapSeconds() const { return MapSeconds; }
 	int64 GetMapFrames() const { return MapFrames; }
@@ -238,6 +240,7 @@ private:
 	bool bHudInViewport = false;
 	TSharedPtr<FKspPartWindowHost> PartWindow;
 	TSharedPtr<FKspEvaHost> EvaHost;
+	TSharedPtr<FKspPanelsHost> PanelsHost;
 	TSharedPtr<SKspMapView> Map;
 	bool bMapInViewport = false;
 	double MapSeconds = 0.0;

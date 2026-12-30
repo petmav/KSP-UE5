@@ -19,7 +19,6 @@ namespace KspEvaHostLocal
 	/** Mouse.Left.GetClick (Mouse.cs:73): the button is up again within GameSettings.DOUBLECLICK_MOUSESPEED, else it is a drag. */
 	constexpr double ClickSeconds = 0.2;
 	/** The crew changes rarely, and reading it asks core once per part. */
-	constexpr double CrewSeconds = 0.5;
 	/** ScreenMessages.PostScreenMessage(..., 5f, UPPER_CENTER): CrewHatchController.cs:189 */
 	constexpr double SaidSeconds = 5.0;
 	/** PartItemTransfer.scMsgInstruction (PartItemTransfer.cs:43) */
@@ -163,32 +162,6 @@ FKspEvaCrewList FKspEvaHost::MenuOf(const FKspSim& Sim, uint32 PartId) const
 	return Out;
 }
 
-FKspEvaCrewList FKspEvaHost::CrewOf(const FKspSim& Sim) const
-{
-	FKspEvaCrewList Out;
-	const FKspVesselState* Active = Sim.ActiveVessel();
-	if (!Active || Active->VesselType == KspVesselType::Eva)
-	{
-		return Out;
-	}
-	const TConstArrayView<FKspPartState> Parts = Sim.Parts();
-	TArray<FKspEvaCrew> Crew;
-	for (uint32 P = Active->FirstPart; P < Active->FirstPart + Active->PartCount && P < uint32(Parts.Num()); ++P)
-	{
-		if (Parts[P].Flags & 1u)
-		{
-			continue;   // dead
-		}
-		FKspEva::ReadCrew(Sim, Parts[P].Id, Crew);
-		for (int32 I = 0; I < Crew.Num(); ++I)
-		{
-			Out.Rows.Add({ Parts[P].Id, I, Crew[I].Name, FString::Printf(TEXT("%s %d, %s"), *Crew[I].Trait, Crew[I].Level, *Sim.PartTitle(Parts[P].Id)),
-				Crew[I].Trait != Tourist() });
-		}
-	}
-	Out.Title = FString::Printf(TEXT("%s %d"), *FKspSceneFlow::Localize(TEXT("#autoLOC_900979")).Replace(TEXT("<<1>>"), TEXT("")).TrimStartAndEnd(), Out.Rows.Num());
-	return Out;
-}
 
 void FKspEvaHost::Say(const FString& Text)
 {
@@ -223,8 +196,6 @@ void FKspEvaHost::Close()
 	Picked = 0;
 	TransferHover = 0;
 	Answer.Reset();
-	CrewAge = 0.0;
-	CrewVessel = 0;
 	Refusal.Reset();
 	Said.Reset();
 	Messages.Reset();
@@ -271,7 +242,6 @@ void FKspEvaHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets* Asset
 			Refusal = Why;
 		}
 		MenuPart = 0;   // CrewHatchDialog.OnBtnEVA ends it either way
-		CrewAge = 0.0;
 	}
 	Leaving.Reset();
 	for (const TPair<uint32, FString>& Start : Starting)
@@ -290,7 +260,6 @@ void FKspEvaHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets* Asset
 	TransferSeconds = bTransfer && bWasTransfer ? TransferSeconds + Dt : 0.0;
 	if (bWasTransfer && !bTransfer)
 	{
-		CrewAge = 0.0;   // who sits where may have changed
 		TransferHover = 0;
 	}
 	if (Answer.IsSet())
@@ -305,7 +274,6 @@ void FKspEvaHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets* Asset
 			Refusal = Why;
 		}
 		Answer.Reset();
-		CrewAge = 0.0;
 	}
 
 	const FKspCameraState& View = Sim.Camera();
@@ -361,16 +329,6 @@ void FKspEvaHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets* Asset
 		M.Duration = float(SaidSeconds);
 	}
 
-	// the crew of the ship
-	CrewAge -= Dt;
-	const uint32 PartCount = Active ? Active->PartCount : 0;
-	if (CrewAge <= 0.0 || ActiveId != CrewVessel || PartCount != CrewParts)
-	{
-		CrewAge = CrewSeconds;
-		CrewVessel = ActiveId;
-		CrewParts = PartCount;
-		Data.Crew = CrewOf(Sim);
-	}
 	Data.Tooltip = HoverPart != 0 ? FKspSceneFlow::Localize(TEXT("#autoLOC_6002259")) : FString();
 	Data.bMenu = MenuPart != 0;
 	Data.Menu = Data.bMenu ? MenuOf(Sim, MenuPart) : FKspEvaCrewList();

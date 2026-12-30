@@ -236,7 +236,8 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[BuildModes()]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Staging]
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)[BuildFilter()]
+		// under the clock and the warp arrows of the flight panels (KspFlightPanels)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(0.0f, 72.0f, 0.0f, 0.0f)[BuildFilter()]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top)[Resources]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center)[BuildMission()]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[BuildMissionDialog()];
