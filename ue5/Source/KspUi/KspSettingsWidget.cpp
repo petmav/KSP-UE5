@@ -3,6 +3,7 @@
 #include "KspHudAssets.h"
 #include "KspNavball.h"
 #include "Styling/CoreStyle.h"
+#include "KspStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
@@ -16,8 +17,6 @@
 
 namespace
 {
-	const FLinearColor BackColour(0.004f, 0.005f, 0.007f, 1.0f);
-	const FLinearColor BoxColour(0.025f, 0.028f, 0.035f, 1.0f);
 	const FLinearColor Grey(0.45f, 0.45f, 0.45f);
 	const FLinearColor Heading(0.55f, 0.75f, 0.25f);
 	const FLinearColor Lit(0.35f, 0.55f, 0.12f);
@@ -98,7 +97,7 @@ TSharedRef<STextBlock> SKspSettings::Text(const FString& Name, const FString& Va
 
 TSharedRef<SWidget> SKspSettings::Button(const FString& Name, const FString& Label, const FKspSettingsAction& Action, bool bEnabled, bool bLit, float Size)
 {
-	const TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).HAlign(HAlign_Center).VAlign(VAlign_Center).IsEnabled(bEnabled)
+	const TSharedRef<SButton> Widget = SNew(SButton).ButtonStyle(&KspStyle::Button()).IsFocusable(false).HAlign(HAlign_Center).VAlign(VAlign_Center).IsEnabled(bEnabled)
 		.ContentPadding(FMargin(0.0f, 1.0f))
 		.ButtonColorAndOpacity(bLit ? Lit : FLinearColor::White)
 		.OnClicked_Lambda([this, Action]()
@@ -121,7 +120,7 @@ TSharedRef<SWidget> SKspSettings::Slider(const FString& Name, const FKspSettings
 	const float Range = float(Max - Min);
 	const TSharedRef<SBox> Box = SNew(SBox).WidthOverride(130.0f).HeightOverride(16.0f)
 	[
-		SAssignNew(Widget, SSlider).IsFocusable(false).IsEnabled(bEnabled).MinValue(float(Min)).MaxValue(float(Max))
+		SAssignNew(Widget, SSlider).Style(&KspStyle::Slider()).IsFocusable(false).IsEnabled(bEnabled).MinValue(float(Min)).MaxValue(float(Max))
 			.StepSize(Step > 0.0 && Range > 0.0f ? float(Step) : 0.01f).MouseUsesStep(Step > 0.0).Value(float(Value))
 			.OnValueChanged_Lambda([this, Action](float To)
 			{
@@ -320,12 +319,9 @@ TSharedRef<SWidget> SKspSettings::BuildOverlay()
 	return SNew(SBorder).BorderImage(White()).BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.7f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
 		.OnMouseButtonDown_Lambda([](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); })
 		[
-			SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Grey).Padding(2.0f)
+			SNew(SBorder).BorderImage(KspStyle::Window()).Padding(14.0f)
 			[
-				SNew(SBorder).BorderImage(White()).BorderBackgroundColor(BoxColour).Padding(14.0f)
-				[
-					SNew(SBox).WidthOverride(460.0f)[Panel]
-				]
+				SNew(SBox).WidthOverride(460.0f)[Panel]
 			]
 		];
 }
@@ -369,9 +365,9 @@ void SKspSettings::Rebuild()
 	}
 	Screen->AddSlot().FillHeight(1.0f).Padding(4.0f)
 	[
-		SNew(SBorder).BorderImage(White()).BorderBackgroundColor(BoxColour).Padding(6.0f)
+		SNew(SBorder).BorderImage(KspStyle::Box()).Padding(6.0f)
 		[
-			SAssignNew(Scroll, SScrollBox) + SScrollBox::Slot()[BuildBody()]
+			SAssignNew(Scroll, SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar()) + SScrollBox::Slot()[BuildBody()]
 		]
 	];
 	const TSharedRef<SHorizontalBox> Bar = SNew(SHorizontalBox);
@@ -404,7 +400,7 @@ void SKspSettings::Rebuild()
 		// MiniSettings: a window 450 units wide over the flight (MiniSettings.cs:76)
 		Root = SNew(SBorder).BorderImage(White()).BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.5f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
-			SNew(SBorder).BorderImage(White()).BorderBackgroundColor(BackColour).Padding(10.0f)
+			SNew(SBorder).BorderImage(KspStyle::Window()).Padding(10.0f)
 			[
 				SNew(SBox).WidthOverride(480.0f).HeightOverride(620.0f)[Screen]
 			]
@@ -412,7 +408,7 @@ void SKspSettings::Rebuild()
 	}
 	else
 	{
-		Root = SNew(SBorder).BorderImage(White()).BorderBackgroundColor(BackColour).HAlign(HAlign_Center).VAlign(VAlign_Fill).Padding(16.0f)
+		Root = SNew(SBorder).BorderImage(White()).BorderBackgroundColor(KspStyle::Backdrop()).HAlign(HAlign_Center).VAlign(VAlign_Fill).Padding(16.0f)
 		[
 			SNew(SBox).WidthOverride(1200.0f)[Screen]
 		];

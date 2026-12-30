@@ -1,6 +1,7 @@
 #include "KspHud.h"
 
 #include "KspHudAssets.h"
+#include "KspNeedle.h"
 #include "KspNavball.h"
 #include "KspSim.h"
 #include "Styling/CoreStyle.h"
@@ -63,6 +64,20 @@ TSharedRef<SWidget> SKspHud::Panel(FName Name, const FString& Art, const FLinear
 TSharedRef<SWidget> SKspHud::Sprite(const FString& Name)
 {
 	return SNew(SKspSprite, Assets->Sprite(Name)).Visibility(EVisibility::HitTestInvisible);
+}
+
+TSharedPtr<SKspNeedle> SKspHud::AddNeedle(const TSharedRef<SOverlay>& Cluster, const TCHAR* GameObject, const FVector2f& Centre, float RestAngle,
+	float Inner, float Outer)
+{
+	const FKspRotationalGauge* Found = RotationalGauges.Find(GameObject);
+	if (!Found)
+	{
+		return nullptr;   // without the extraction the numbers alone are shown
+	}
+	TSharedPtr<SKspNeedle> Needle;
+	Place(Cluster, Centre.X - Outer, Centre.Y - Outer, 2.0f * Outer, 2.0f * Outer,
+		SAssignNew(Needle, SKspNeedle, *Found).Visibility(EVisibility::HitTestInvisible).RestAngle(RestAngle).Inner(Inner).Outer(Outer));
+	return Needle;
 }
 
 TSharedRef<SWidget> SKspHud::Button(FName Name, int32 Command, int32 I0, TSharedRef<SWidget> Content)
@@ -128,6 +143,11 @@ TSharedRef<SWidget> SKspHud::BuildNavball()
 	Place(Cluster, 80.0f, Top + 206.0f, 125.0f, 44.0f, Sprite("NavBallHeadingFrame"));
 	Heading = Text("heading", 14);
 	Place(Cluster, 127.0f, Top + 210.0f, 61.0f, 24.0f, Centred(Heading.ToSharedRef()));
+	// The throttle and G pointers turn about the point the prefab's ThrottleGaugePointer / GeeGaugePointer sit at, (-0.7, +8.15) down from the
+	// frame's centre (sharedassets7.assets RectTransforms: SideGauges, the pointer at (0, 10), NavBall_OverlayMask at 79.5); their pictures
+	// are 20 long at radius 122, the throttle's to the left and the G force's to the right
+	ThrottleNeedle = AddNeedle(Cluster, TEXT("ThrottleGaugePointer"), FVector2f(144.3f, Top + 126.15f), 180.0f, 112.0f, 132.0f);
+	GeeNeedle = AddNeedle(Cluster, TEXT("GeeGaugePointer"), FVector2f(144.3f, Top + 126.15f), 0.0f, 112.0f, 132.0f);
 	return SNew(SBox).WidthOverride(290.0f).HeightOverride(Top + 250.0f)[Cluster];
 }
 
@@ -137,17 +157,21 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 	OnCommand = Args._OnCommand;
 	OnMissionDialog = Args._OnMissionDialog;
 
+	RotationalGauges = LoadKspRotationalGauges(Assets->GetRoot());
 	VerticalSpeed = Text("vs_text", 14, FLinearColor::White, true);
 	Maneuver = Text("maneuver_readout", 12);
 	SinkLed = SNew(SBox).WidthOverride(10.0f).HeightOverride(10.0f)
 		[SNew(SImage).Image(FCoreStyle::Get().GetBrush("WhiteBrush")).ColorAndOpacity(FSlateColor(FLinearColor::Red))];
 
 	const TSharedRef<SWidget> Altimeter = Panel("AltimeterPanel", "FlightTopBarExtended_ASL_AGL_with_shadows", DarkPanel, 0.0f, BuildAltimeter());
-	// GaugeVerticalSpeed is drawn without its needle: the needle's angle for a speed is a prefab value nobody extracted
 	TSharedRef<SOverlay> Gauge = SNew(SOverlay);
 	Place(Gauge, 0.0f, 0.0f, 110.0f, 110.0f, Sprite("GaugeVerticalSpeed"));
 	Place(Gauge, 58.0f, 45.0f, 46.0f, 20.0f, Centred(VerticalSpeed.ToSharedRef()));
 	Place(Gauge, 50.0f, 28.0f, 10.0f, 10.0f, SinkLed.ToSharedRef());
+	// the prefab's dial is 83 x 85 with the pointer's parent at (-1, +1) from its centre and a pointer 22 long to the left (RectTransforms
+	// GaugeVerticalSpeed, GaugeVerticalSpeedPointerParent, GaugeVerticalSpeedPointer of sharedassets7.assets), here drawn 110 x 110
+	VerticalSpeedNeedle = AddNeedle(Gauge, TEXT("GaugeVerticalSpeed"), FVector2f(55.0f - 110.0f / 83.0f, 55.0f - 110.0f / 85.0f), 180.0f, 0.0f,
+		22.0f * 110.0f / 83.0f);
 	const TSharedRef<SWidget> Sink = Panel("VerticalSpeedPanel", "GaugeVerticalSpeed", DarkPanel, 0.0f,
 		SNew(SBox).WidthOverride(110.0f).HeightOverride(110.0f)[Gauge]);
 
@@ -164,8 +188,7 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 		+ SVerticalBox::Slot().AutoHeight()[Button("rcs", KspCommand::ActionGroup, 8,
 			SNew(STextBlock).Margin(FMargin(8.0f, 2.0f)).Text(FText::FromString(TEXT("RCS"))).Font(Assets->Font(12)))]);
 
-	// ThrottleGauge / GeeGauge: the extracted sprites are only the curved captions of dials that were not extracted (and the needles' ranges
-	// neither), so the values are numbers under plain captions
+	// the numbers of the two pointers at the navball, under plain captions
 	auto Dial = [this](const TCHAR* Caption, TSharedPtr<STextBlock>& Block, const TCHAR* InTag)
 	{
 		Block = Text(InTag, 13, FLinearColor::White, true);
@@ -332,6 +355,11 @@ void SKspHud::Update(const FKspHudData& Data)
 	Set(AltUnit, R.bValid && R.bHasUnitDrum && R.UnitDigit != 0.0 ? FString::FromInt(int32(R.UnitDigit)) : FString());
 	Set(VerticalSpeed, R.bValid ? FString::Printf(TEXT("%.1f"), R.VerticalSpeed) : FString());
 	SinkLed->SetVisibility(R.bValid && R.bSinkRateLed ? EVisibility::HitTestInvisible : EVisibility::Hidden);
+	// as VerticalSpeedGauge.cs:26 sets it
+	if (VerticalSpeedNeedle && R.bValid)
+	{
+		VerticalSpeedNeedle->SetValue(float(R.VerticalSpeed));
+	}
 
 	RebuildStaging(Data.Staging);
 	UpdateFlight(Data.Flight);
@@ -441,6 +469,15 @@ void SKspHud::UpdateFlight(const FKspFlightView& Flight)
 {
 	Set(Throttle, Flight.bValid ? FString::Printf(TEXT("%.0f %%"), 100.0f * Flight.Throttle) : FString());
 	Set(Gee, Flight.bValid ? FString::Printf(TEXT("%.2f G"), Flight.GForce) : FString());
+	// ThrottleGauge.cs:14 and GeeGauge.cs:14 (a kerbal's jetpack has its own HUD here)
+	if (ThrottleNeedle && Flight.bValid)
+	{
+		ThrottleNeedle->SetValue(float(Flight.Throttle));
+	}
+	if (GeeNeedle && Flight.bValid)
+	{
+		GeeNeedle->SetValue(float(Flight.GForce));
+	}
 
 	const FString Key = FString::Printf(TEXT("%d%d%d%d.%u.%u.%u"), int32(Flight.bValid), int32(Flight.bSas), int32(Flight.bRcs),
 		int32(Flight.bSasUiVisible), Flight.SasShown, Flight.SasUsable, Flight.SasLit);
