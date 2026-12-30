@@ -609,3 +609,12 @@
 2026-12-30 19:09:00  headless automation tests                         51.2 s  rc=0
 2026-12-30 19:10:43  build KspUe5Editor Development -Module=KspCoreBridge+KspUi+KspShell+KspUe5      22.6 s  rc=0
 2026-12-30 19:14:56  headless automation tests                         61.5 s  rc=0
+2026-12-30 19:47:50  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      84.2 s  rc=0
+2026-12-30 19:51:27  wpue48-m1                                        204.7 s  rc=255
+2026-12-30 19:56:14  wpue48-sf1                                        25.7 s  rc=255
+2026-12-30 19:57:20  wpue48-sf2                                        24.7 s  rc=0
+2026-12-30 20:01:38  build KspUe5Editor Development -Module=KspUe5Editor       7.8 s  rc=6
+2026-12-30 20:04:17  build KspUe5Editor Development -Module=KspUe5Editor      43.3 s  rc=0
+2026-12-30 20:04:34  commandlet KspCreateMaterials                     16.5 s  rc=0
+2026-12-30 20:04:52  build KspUe5Editor Development -Module=KspUe5Editor      15.5 s  rc=0
+2026-12-30 20:07:07  wpue48-m2                                        111.5 s  rc=0
