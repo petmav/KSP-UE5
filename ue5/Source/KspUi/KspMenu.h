@@ -35,8 +35,7 @@ DECLARE_DELEGATE_OneParam(FKspMenuClicked, FName);
 /**
  * A full-screen menu: the main menu, the pause menu, its confirmation dialogs and the loading screen (WP-UE-17).
  *
- * The text is in KSP's font from the extraction (FKspHudAssets::Font). The window and button art of KSP's dialog skin and the
- * pictures of its loading screens are not in the extraction (ue5/STATUS.md WP-UE-17), so panels and buttons are Slate's plain ones.
+ * The text is in the extraction's font (FKspHudAssets::Font); frames and buttons are the shell's shared style (KspStyle.h).
  */
 class KSPUI_API SKspMenu : public SCompoundWidget
 {

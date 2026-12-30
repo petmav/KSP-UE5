@@ -45,6 +45,7 @@ public:
 	explicit FKspHudAssets(const FString& Root);
 	virtual ~FKspHudAssets() override;
 
+	const FString& GetRoot() const { return Root; }
 	/** KSP's font (fonts/ *Calibri*) at the size, the engine's default font when it is missing. */
 	FSlateFontInfo Font(float Size, bool bBold = false) const;
 	/** The sprite of ui/flight_hud.json with this name (the flight scene's when two share it); null when it cannot be loaded. */
