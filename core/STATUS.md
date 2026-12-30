@@ -13205,6 +13205,8 @@ A lesson runs as the ScenarioModule its save names; a game without one runs as b
 Tests: `capi.tutorial_list`, `_basics`, `_suborbital`, `_orbit101`, `_ascent` (`tests/capi/capi_tutorial.c`: a scripted player that reads the
 window and the HUD models and acts with keys and commands), `tests/test_tutorial_frame.cpp`. The vessels' reduced models are
 `tests/data/wp57` (origins and sha256 in `mucollider_reference.json`), the stock saves in the mirror (`saves/PROVENANCE.txt`).
+Own run (Windows, after merging main): the five `capi.tutorial_*` tests passed, the frame tests 2 cases / 25 assertions.
+Basic Flight ran 8536 frames, Suborbital 23606, both to completion; the ascent stops at `circularize` after 9607 frames.
 
 Deviations:
 - The map view's navball toggle (`NavBallToggle`) is kept by the tutorial host; it locks nothing.

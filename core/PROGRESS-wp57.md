@@ -5,3 +5,4 @@
 - [ ] build green
 - [ ] list, basics, suborbital, ascent, orbit101 played to the last page
 - [ ] STATUS.md, README, OPEN-WORK row 40, progress.csv, PR
+- Finished: STATUS/README/OPEN-WORK/progress.csv; capi.tutorial_* 5/5; main merged; PR opened. Open: ascent circularisation burn (SAS under thrust), seven lessons.
