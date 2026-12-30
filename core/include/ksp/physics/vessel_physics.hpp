@@ -292,6 +292,12 @@ struct PivotSpec {
     double halfAngle = 0.0;                          // rad; >= 179.5 degrees: no limit
     QuaternionD rest = QuaternionD::identity();      // the child's rotation in the axes of PartJointSpec::target when the joint was made
     Vector3f axis{0.0f, 1.0f, 0.0f}, secAxis{1.0f, 0.0f, 0.0f};  // the joint's axes then, child space
+    // WP-FIX-27: a driven hinge instead of the cone (a docked port that turns by its rotation axis, ModuleDockingNode.cs:1539): the child turns about
+    // its `axis` through the joint's first anchor and nothing else. driveAngle is where the drive stands (rad); the hinge's zero is its value when the
+    // bodies are made, so only the changes turn the child. breakFactor multiplies breakForce / breakTorque (10 while it turns).
+    bool driven = false;
+    double driveAngle = 0.0;
+    float breakFactor = 1.0f;
 };
 
 struct VesselPhysicsOptions {
@@ -751,6 +757,7 @@ private:
         ConstraintId id = kInvalidConstraint;
         int a = -1, b = -1;              // the clusters of targetBody and hostBody (the impulse applies to b)
         Vector3d anchorBodyB;            // the anchor in cluster b's body frame
+        double angle0 = 0.0, lastTarget = 0.0;  // WP-FIX-27: spec.driveAngle when the hinge was made; the target of the last step
     };
     std::vector<PivotRec> pivots_;
     // WP-52b: the servo bodies (vessel part order of their parts) and part index -> servo index (-1)

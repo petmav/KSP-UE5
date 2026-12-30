@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "kspcore/kspcore_fairing.h"
+#include "kspcore/kspcore_firework.h"
 #include "kspcore/kspcore_lamps.h"
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_career.h"
@@ -174,6 +175,7 @@ public:
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
     size_t Lamps(const kspcore_lamp** out);                          // WP-48a (kspcore_lamps.h)
     size_t FairingPanels(const kspcore_fairing_panel** out);         // WP-UE-48 (kspcore_fairing.h)
+    size_t FireworkList(const kspcore_firework** out);               // WP-FIX-27 (kspcore_firework.h)
     size_t MaterialColors(const kspcore_material_color** out);
     const kspcore_ocean_view& Ocean();                    // of that snapshot (kspcore_ocean, WP-UE-11c)
     const kspcore_scatter_view& Scatter();                // of that snapshot (kspcore_scatter, WP-UE-11d)

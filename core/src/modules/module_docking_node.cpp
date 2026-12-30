@@ -209,6 +209,7 @@ void ModuleDockingNode::DisengageNodeLock() {
 
 // ModuleDockingNode.cs:455 (CycleAllAutoStrut / CycleAutoStrut: AutoStrut is the joint package's)
 void ModuleDockingNode::ModifyLocked(const ModuleValue&) {
+    if (DockingEnvironment::rotationJointChanged && PartOf() != nullptr) DockingEnvironment::rotationJointChanged(*PartOf());
     Fields()["targetAngle"]->guiInteractable = !Get<bool>("nodeIsLocked");
     Fields()["inverted"]->guiInteractable = !Get<bool>("nodeIsLocked");
     Part* p = PartOf();
@@ -404,8 +405,16 @@ void ModuleDockingNode::OnStart(StartState st) {
 }
 
 // ModuleDockingNode.cs:631
-void ModuleDockingNode::OnStartFinished(StartState) {
+void ModuleDockingNode::OnStartFinished(StartState st) {
     if (!DockingEnvironment::SceneIsFlight()) return;
+    // Part.Start yields before ModulesOnStartFinished (Part.cs:1868-1945), so lateFSMStart, one yield long, has set otherNode by then. The host
+    // calls both in one go: wait for it (WP-FIX-27: without this a loaded docked pair drove its ports from 0 to the saved angle once more)
+    if (fsm == nullptr) {
+        StartCoroutine(2, [this, st] {
+            if (fsm != nullptr) OnStartFinished(st);
+        });
+        return;
+    }
     Part* p = PartOf();
     if (otherNode != nullptr) {
         const void* joint = RotationJoint();
@@ -1119,6 +1128,7 @@ void ModuleDockingNode::UpdateAlignmentRotation() {
         if (!IsRotating) {
             IsRotating = true;
             SetJointHighLowLimits();
+            if (Get<bool>("nodeIsLocked") && DockingEnvironment::rotationJointChanged) DockingEnvironment::rotationJointChanged(*PartOf());
         }
         driveTargetAngle = Mathf::MoveTowards(driveTargetAngle, JointTargetAngle(), maxAnglePerFrame);
         visualTargetAngle = Mathf::MoveTowards(visualTargetAngle, VisualTargetAngle(), maxAnglePerFrame);
@@ -1138,12 +1148,19 @@ void ModuleDockingNode::UpdateAlignmentRotation() {
             if (DockingEnvironment::setRotationTransformLocalRotation) DockingEnvironment::setRotationTransformLocalRotation(*this, initialRotation, targetRotation);
         }
     } else {
+        if (IsRotating && Get<bool>("nodeIsLocked") && DockingEnvironment::rotationJointChanged) DockingEnvironment::rotationJointChanged(*PartOf());
         IsRotating = false;
         if (partJointUnbreakable) {
             if (DockingEnvironment::scaleBreakForces) DockingEnvironment::scaleBreakForces(joint, 10.0f, true);
             partJointUnbreakable = false;
         }
     }
+}
+
+bool ModuleDockingNode::DrivesJoint(Part& child, const Part* parent) {
+    if (PartOf() != &child || !Get<bool>("canRotate") || otherNode == nullptr || parent == nullptr || otherNode->PartOf() != parent) return false;
+    if (RotationJoint() == nullptr || !DockingEnvironment::attachJointOf || RotationJoint() != DockingEnvironment::attachJointOf(child)) return false;
+    return !Get<bool>("nodeIsLocked") || !otherNode->Get<bool>("nodeIsLocked") || IsRotating;
 }
 
 // ModuleDockingNode.cs:1592
