@@ -111,6 +111,17 @@ bool FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 Model
 {
 	FIcon& Icon = Icons.FindChecked(ModelId);
 	const FKspPartTemplate& Template = Assets.GetTemplate(ModelId);
+	// a part with variants is pictured in its base variant (EditorPartIcon.cs:354): that variant's textures, and only its objects
+	const FKspPartLook* Look = nullptr;
+	FKspVariantLook Variant;
+	for (int32 V = 0, Count = FKspModels::VariantCount(ModelId); V < Count; ++V)
+	{
+		if (FKspModels::VariantLook(ModelId, V, Variant) && Variant.bDefault)
+		{
+			Look = &Assets.GetLook(ModelId, V);
+			break;
+		}
+	}
 	// loading the template may have started a compile: captured now, the icon would show the engine's default material for good
 	if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
 	{
@@ -140,13 +151,14 @@ bool FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 Model
 			continue;
 		}
 		USceneComponent* Component = nullptr;
-		if (Node.Mesh)
+		if (Node.Mesh && !Node.bIconHidden && !(Look && Look->Hidden.Contains(N)))
 		{
 			UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Actor);
 			Mesh->SetStaticMesh(Node.Mesh);
 			for (int32 M = 0; M < Node.Materials.Num(); ++M)
 			{
-				Mesh->SetMaterial(M, Node.Materials[M]);
+				UMaterialInterface* Varied = Look ? Look->Material(N, M) : nullptr;
+				Mesh->SetMaterial(M, Varied ? Varied : Node.Materials[M]);
 			}
 			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Mesh->SetCastShadow(false);

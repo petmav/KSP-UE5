@@ -61,6 +61,8 @@ namespace {
 namespace Layers {
 constexpr JPH::ObjectLayer STATIC = 0;
 constexpr JPH::ObjectLayer MOVING = 1;
+constexpr JPH::ObjectLayer DEBRIS = 2;  // WP-UE-62: against the static world only
+constexpr JPH::ObjectLayer GHOST = 3;   // WP-UE-62: against nothing
 }  // namespace Layers
 
 namespace BPL {
@@ -86,6 +88,8 @@ public:
     bool staticOn = true;
     bool ShouldCollide(JPH::ObjectLayer l, JPH::BroadPhaseLayer b) const override {
         if (l == Layers::STATIC) return staticOn && b == BPL::MOVING;
+        if (l == Layers::DEBRIS) return staticOn && b == BPL::STATIC;
+        if (l == Layers::GHOST) return false;
         return b == BPL::MOVING || staticOn;
     }
 };
@@ -94,6 +98,8 @@ class ObjPair final : public JPH::ObjectLayerPairFilter {
 public:
     bool staticOn = true;
     bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
+        if (a == Layers::GHOST || b == Layers::GHOST) return false;
+        if (a == Layers::DEBRIS || b == Layers::DEBRIS) return staticOn && (a == Layers::STATIC || b == Layers::STATIC);
         if (a == Layers::STATIC) return staticOn && b == Layers::MOVING;
         return b == Layers::MOVING || staticOn;
     }
@@ -824,6 +830,7 @@ class MaskLayerFilter final : public JPH::ObjectLayerFilter {
 public:
     explicit MaskLayerFilter(uint32_t mask) : mask_(mask) {}
     bool ShouldCollide(JPH::ObjectLayer l) const override {
+        if (l == Layers::DEBRIS || l == Layers::GHOST) return false;  // WP-UE-62
         return ((l == Layers::STATIC ? PhysicsWorld::kLayerStatic : PhysicsWorld::kLayerMoving) & mask_) != 0;
     }
 
@@ -1018,7 +1025,7 @@ BodyId PhysicsWorld::CreateCompoundBody(const CompoundBodyDesc& d) {
     JPH::BodyCreationSettings bcs(shape, ToRVec3(d.position),
                                   JPH::Quat(static_cast<float>(d.rotation.x), static_cast<float>(d.rotation.y),
                                             static_cast<float>(d.rotation.z), static_cast<float>(d.rotation.w)),
-                                  mt, isStatic ? Layers::STATIC : Layers::MOVING);
+                                  mt, isStatic ? Layers::STATIC : d.ghost ? Layers::GHOST : d.staticOnly ? Layers::DEBRIS : Layers::MOVING);
     if (mt == JPH::EMotionType::Dynamic) {
         bcs.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
         bcs.mMassPropertiesOverride.mMass = static_cast<float>(d.mass);

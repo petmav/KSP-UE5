@@ -188,6 +188,19 @@ The second one computes poses straight from the game's type trees, without the f
 test `KspUe5.Eva.Pose` compare with it. Run on 2026-12-24 on the unmodded 1.12.5 copy: 1,144 files, 209 MB, 0 missing.
 `test_extract_eva_models.py` (ctest `tools.ue5_eva_extract`) runs the logic on synthetic type trees.
 
+## Instructors and training pictures (WP-UE-57)
+
+`extract_instructor_models.py` writes `ue5/GameAssets/instructors/` (each instructor prefab of the tutorials in the format of the kerbals outside:
+object tree, meshes, skins, materials, the clips its `KerbalInstructor` names, plus the portrait's camera and lights) and `ue5/GameAssets/training/`
+(the banners of `saves/training` and `saves/scenarios`, the pictures of `GameData/Squad/Tutorials`, the node gizmo drawing, `manifest.json` with
+their origins). It reads the unmodded game only. Without its output the shell shows no portrait and takes pictures from the game folder alone.
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_instructor_models.py --game "<unmodded game>" --lib harness\lib --out ue5\GameAssets
+```
+
+Run on 2026-12-31 on the unmodded 1.12.5 copy: 121 files, 30 clips, 0 missing.
+
 ## What lies over what (WP-UE-14f)
 
 `print_canvas_order.py` prints the canvases of the game's `UIMasterController` in the order in which they cover each other (sorting layer, then order). It

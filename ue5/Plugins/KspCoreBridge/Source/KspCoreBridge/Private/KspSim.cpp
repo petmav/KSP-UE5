@@ -7,6 +7,8 @@
 #include "kspcore/kspcore_commnet.h"
 #include "kspcore/kspcore_fairing.h"
 #include "kspcore/kspcore_lamps.h"
+#include "kspcore/kspcore_debris.h"
+#include "kspcore/kspcore_variants.h"
 #include "kspcore/kspcore_space_center.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogKspCore, Log, All);
@@ -547,6 +549,8 @@ void FKspSim::RefreshViews()
 	EventView.Reset();
 	BodyView.Reset();
 	LampView.Reset();
+	VariantView.Reset();
+	DebrisView.Reset();
 	ColorView.Reset();
 	QuadAddedView.Reset();
 	QuadRemovedView.Reset();
@@ -660,6 +664,32 @@ void FKspSim::RefreshViews()
 		Out.Local = FTransform(
 			FKspAxis::RotationToUe(FQuat(N.local_rotation[0], N.local_rotation[1], N.local_rotation[2], N.local_rotation[3])).GetNormalized(),
 			FKspAxis::PositionToUe(FVector(N.local_position[0], N.local_position[1], N.local_position[2])), Scale);
+	}
+	const kspcore_part_variant_shown* Shown = nullptr;
+	const size_t ShownCount = kspcore_part_variants_shown(Handle, &Shown);
+	VariantView.Reserve(int32(ShownCount));
+	for (size_t I = 0; I < ShownCount; ++I)
+	{
+		VariantView.Add({ Shown[I].part_id, Shown[I].model_id, Shown[I].variant });
+	}
+	const kspcore_debris_piece* Piece = nullptr;
+	const size_t PieceCount = kspcore_debris_pieces(Handle, &Piece);
+	DebrisView.Reserve(int32(PieceCount));
+	for (size_t I = 0; I < PieceCount; ++I)
+	{
+		FKspDebris& Out = DebrisView.AddDefaulted_GetRef();
+		Out.Serial = Piece[I].serial;
+		Out.ModelId = Piece[I].model_id;
+		Out.Variant = Piece[I].variant;
+		Out.Position = PositionToUe(Piece[I].position);
+		Out.Rotation = RotationToUe(Piece[I].rotation);
+		Out.Nodes.Reserve(int32(Piece[I].node_count));
+		for (uint32 N = 0; N < Piece[I].node_count; ++N)
+		{
+			const kspcore_debris_node& Node = Piece[I].nodes[N];
+			Out.Nodes.Add({ Node.node, FTransform(RotationToUe(Node.rotation), PositionToUe(Node.position),
+				FKspAxis::DirectionToUe(FVector(Node.scale[0], Node.scale[1], Node.scale[2]))) });
+		}
 	}
 	const kspcore_lamp* Lamp = nullptr;
 	const size_t LampCount = kspcore_lamps(Handle, &Lamp);

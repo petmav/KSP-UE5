@@ -23,6 +23,8 @@
 #include "kspcore/kspcore_fairing.h"
 #include "kspcore/kspcore_firework.h"
 #include "kspcore/kspcore_lamps.h"
+#include "kspcore/kspcore_variants.h"
+#include "kspcore/kspcore_debris.h"
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_career.h"
 #include "kspcore/kspcore_editor.h"
@@ -31,6 +33,7 @@
 #include "kspcore/kspcore_game.h"
 
 namespace ksp {
+class Part;
 class Vessel;
 struct PartModelPrototype;
 }
@@ -85,6 +88,8 @@ public:
     // model ids of snapshot parts (stable for the process)
     static uint32_t ModelId(const std::string& partName);
     static const char* ModelName(uint32_t id);
+    static Part* Prefab(uint32_t modelId);       // WP-UE-62: the part type's prefab, null when unknown
+    static std::vector<std::string> PartNames();  // WP-UE-62: the loaded part types
 
     // ---- part models (kspcore_game.h "part models", WP-UE-10): PartLoader.CompileModel's hierarchy of a part prefab ----
     struct PartRigFile {
@@ -100,6 +105,7 @@ public:
         float scale[3] = {1.0f, 1.0f, 1.0f};
         int file = -1;      // index into PartRig::files, -1 for the synthetic "model" object
         int fileNode = -1;  // preorder node id inside that .mu
+        bool iconOnly = false, iconHidden = false;  // mu::RigNode
     };
     struct PartRig {
         std::vector<PartRigFile> files;
@@ -177,6 +183,8 @@ public:
     size_t FairingPanels(const kspcore_fairing_panel** out);         // WP-UE-48 (kspcore_fairing.h)
     size_t FireworkList(const kspcore_firework** out);               // WP-FIX-27 (kspcore_firework.h)
     size_t MaterialColors(const kspcore_material_color** out);
+    size_t PartVariantsShown(const kspcore_part_variant_shown** out);  // WP-UE-62 (kspcore_variants.h)
+    size_t DebrisPieces(const kspcore_debris_piece** out);             // WP-UE-62 (kspcore_debris.h)
     const kspcore_ocean_view& Ocean();                    // of that snapshot (kspcore_ocean, WP-UE-11c)
     const kspcore_scatter_view& Scatter();                // of that snapshot (kspcore_scatter, WP-UE-11d)
     const kspcore_fx_view& Fx();                          // of that snapshot (kspcore_fx.h, WP-UE-16b)

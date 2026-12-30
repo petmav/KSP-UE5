@@ -20,13 +20,22 @@ struct FKspPartInstance
 	TWeakObjectPtr<USceneComponent> Root;
 	/** Index = rig node. Null: no component for it (nothing draws there), or it went with the part it was riding on. */
 	TArray<TWeakObjectPtr<USceneComponent>> Nodes;
+	/** The part's variant (WP-UE-62) as applied, INDEX_NONE: none yet; and the slot materials it gives the nodes that differ. */
+	int32 Variant = INDEX_NONE;
+	TMap<int32, TArray<TWeakObjectPtr<UMaterialInterface>>> Varied;
+	/** The material of a slot without a module's colour: the variant's, else the template's. */
+	UMaterialInterface* Base(int32 Node, int32 Slot) const
+	{
+		const TArray<TWeakObjectPtr<UMaterialInterface>>* Own = Varied.Find(Node);
+		return Own && Own->IsValidIndex(Slot) ? (*Own)[Slot].Get() : Template->Nodes[Node].Materials[Slot];
+	}
 	/** Nodes whose materials a module's colour replaced (UKspPartExtras): what the slots of the node's mesh are now. */
 	TMap<int32, TArray<TWeakObjectPtr<UMaterialInterface>>> Recoloured;
-	/** The material a slot of a node's mesh has: the recoloured one, else the template's. */
+	/** The material a slot of a node's mesh has: the recoloured one, else Base. */
 	UMaterialInterface* Material(int32 Node, int32 Slot) const
 	{
 		const TArray<TWeakObjectPtr<UMaterialInterface>>* Own = Recoloured.Find(Node);
-		return Own && Own->IsValidIndex(Slot) ? (*Own)[Slot].Get() : Template->Nodes[Node].Materials[Slot];
+		return Own && Own->IsValidIndex(Slot) ? (*Own)[Slot].Get() : Base(Node, Slot);
 	}
 	/** The nodes of the last frame's list, ascending: the ones to put back when they leave it. */
 	TArray<int32> Changed;
@@ -36,8 +45,12 @@ struct FKspPartInstance
 	float RimFalloff = 0.0f;
 };
 
+struct FKspPartLook;
+
 namespace KspPartModel
 {
+	/** Gives the part's meshes the materials of a variant (the shown objects come with the nodes). Module colours are reapplied by their owner. */
+	KSPSHELL_API void SetVariant(FKspPartInstance& Instance, const FKspPartLook& Look, int32 Variant);
 	/**
 	 * Gives the part's meshes the heat glow and the highlight as custom primitive data (0-3 temperature colour, 4-7 rim colour, 8 rim
 	 * falloff: the part masters' layout). Writes only when something changed.

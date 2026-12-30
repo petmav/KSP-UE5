@@ -251,6 +251,8 @@ struct Node {
     std::vector<LightChunk> lights;
     std::vector<CameraChunk> cameras;
     std::vector<ParticleEmitterChunk> particleEmitters;
+    // WP-UE-62: the box of the node's renderer meshes in the node's frame (Renderer.bounds before it is transformed); kept when the meshes are stripped
+    Vector3f renderCenter, renderSize;
     std::vector<Node> children;
 };
 

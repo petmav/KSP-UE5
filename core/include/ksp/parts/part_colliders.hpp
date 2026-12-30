@@ -37,6 +37,7 @@ struct ModelInstance {
     std::optional<Vector3f> scale;            // MODEL scale = (else one)
     std::optional<Vector3f> position;         // MODEL position =
     std::optional<Vector3f> rotationEuler;    // MODEL rotation = (degrees)
+    bool iconHidden = false;                  // MODEL iconHidden = (PartLoader.cs:1846: the instance and its direct children are tagged)
 };
 
 struct PartColliderShape {

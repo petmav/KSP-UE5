@@ -369,6 +369,8 @@ TUniquePtr<FKspEvaModel> UKspEvaAssets::LoadModel(const FString& Part, const FSt
 				State.AddMixing(Rig.Nodes, Int(*M->AsObject(), TEXT("node")), M->AsObject()->GetBoolField(TEXT("recursive")));
 			}
 		}
+		// the instructors (WP-UE-57) carry their Animation component on a model below the root: the clips' paths count from there
+		Doc->TryGetNumberField(TEXT("animationRoot"), State.Root);
 		Out->LostCurves += Rig.Bind(State, Clips);
 		Out->StateOfClip.Add(Name, int32(Rig.States.size()));
 		Rig.States.push_back(MoveTemp(State));
