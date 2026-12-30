@@ -63,6 +63,8 @@ private:
 	void Load(const FString& Path, bool bMerge);
 	void HandlePartWindow(const FKspInputFrame& Input);
 	void UpdateWindow();
+	/** The part window goes beside its part. */
+	void PlaceWindow(const FKspSim& Core);
 	/** Opens or closes the action group panel (core's screen with it). */
 	void ShowActions(bool bOpen);
 	void ShowWidgets();
@@ -102,6 +104,8 @@ private:
 	FString PendingPath;
 	bool bPendingMerge = false;
 	bool bCheckShown = false;
+	/** A part window was just opened: it has no place yet. */
+	bool bPlaceWindow = false;
 	/** The subassembly list is read again (the tab opens, one was saved or deleted). */
 	bool bSubsDirty = true;
 	/** The subassembly a dialog asks about. */

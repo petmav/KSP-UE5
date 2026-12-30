@@ -15,4 +15,6 @@ namespace KspScreenLayer
 	constexpr int32 Messages = 12;
 	/** The hatch window, the crew list, the question before boarding. */
 	constexpr int32 Dialogs = 13;
+	/** A lesson's window over the screens of the space center and the editor, whose panels lie at 10 and 15; under the menus (20). */
+	constexpr int32 SceneLesson = 16;
 }

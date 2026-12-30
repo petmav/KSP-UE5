@@ -233,8 +233,26 @@ uint32 FKspPartWindowHost::PickPart(const FKspSim& Sim, const FVector2D& Pixel, 
 	return Best;
 }
 
+bool FKspPartWindowHost::Project(const FVector& Point, const FVector& CameraAt, const FQuat& CameraRotation, double VerticalFov, double InAspect,
+	FVector2D& OutFraction)
+{
+	// the inverse of PickPart's ray: the camera looks along +X, Y right, Z up
+	const FVector Local = CameraRotation.UnrotateVector(Point - CameraAt);
+	if (Local.X <= 0.0 || InAspect <= 0.0)
+	{
+		return false;
+	}
+	const double Span = 2.0 * FMath::Tan(0.5 * FMath::DegreesToRadians(VerticalFov));
+	OutFraction = FVector2D(0.5 + Local.Y / Local.X / (Span * InAspect), 0.5 - Local.Z / Local.X / Span);
+	return true;
+}
+
 void FKspPartWindowHost::HandleInput(const FKspInputFrame& Input, const FKspSim& Sim)
 {
+	if (Input.ScreenWidth > 0 && Input.ScreenHeight > 0)
+	{
+		Aspect = double(Input.ScreenWidth) / double(Input.ScreenHeight);
+	}
 	const FKspCameraState& View = Sim.Camera();
 	if (!View.bValid || View.bMapValid || !Input.bHasFocus || Sim.IsMouseLookLocked())
 	{
@@ -290,8 +308,8 @@ void FKspPartWindowHost::Open(uint32 InPartId, const FVector2D& ViewFraction, bo
 	}
 	const TSharedRef<FOpenWindow> Window = MakeShared<FOpenWindow>();
 	Window->PartId = InPartId;
-	// beside the pointer; every other window goes to its left, or the windows of a stack of tanks would cover each other. KSP chooses the side
-	// by where the part is, and by chance for a part in the middle (UIPartActionWindow.cs:1924).
+	// The window goes beside the part once it is drawn (Update). Without a view to project the part into it goes beside the pointer, every
+	// other one to its left
 	Window->bLeft = Windows.Num() % 2 == 1;
 	Window->Fraction = ViewFraction + FVector2D(Window->bLeft ? -0.02 : 0.02, 0.0);
 	Windows.Add(Window);
@@ -438,6 +456,27 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 		if (Extra)
 		{
 			Window.Widget->SetExtra(Extra(Window.PartId));
+		}
+		if (!Window.bPlaced)
+		{
+			Window.bPlaced = true;
+			const FKspPartState* Part = Sim.Parts().FindByPredicate([Id = Window.PartId](const FKspPartState& P) { return P.Id == Id; });
+			const FKspCameraState& View = Sim.Camera();
+			FVector2D At;
+			if (Part && View.bValid && Project(Part->Position, View.Position, View.Rotation, View.VerticalFov, Aspect, At))
+			{
+				// UIPartActionWindow.cs:1924: right of a part that is right of the screen's middle, else left; KSP draws lots for a part in the
+				// middle, here it goes right. A second window on that side takes the other, or a stack of tanks would cover itself (own)
+				bool bRight = At.X > 0.5 - 0.001;
+				if (Windows.ContainsByPredicate([&](const TSharedPtr<FOpenWindow>& W)
+					{
+						return W.Get() != &Window && W->bPlaced && W->Widget && W->Widget->IsRightOfPart() == bRight;
+					}))
+				{
+					bRight = !bRight;
+				}
+				Window.Widget->SetBeside(At, bRight);
+			}
 		}
 		if (!Window.bInViewport && World->GetFirstPlayerController() && GEngine->GameViewport && World->GetGameViewport() == GEngine->GameViewport)
 		{

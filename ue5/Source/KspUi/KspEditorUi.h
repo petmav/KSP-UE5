@@ -52,6 +52,8 @@ struct FKspEditorUiState
 	bool bActions = false;
 	bool bCom = false, bCot = false, bCol = false;
 	bool bDescription = false;
+	/** A lesson is running: the player's category is shown whatever it holds. */
+	bool bLesson = false;
 };
 
 /**
