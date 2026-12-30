@@ -221,22 +221,25 @@ TEST_CASE("WP-FIX-19 jettisoned panels are bodies of their own: mass, speed, no 
         std::vector<double> sorted = got;
         std::sort(sorted.begin(), sorted.end());
         for (size_t i = 0; i < want.size(); ++i) CHECK(sorted[i] == doctest::Approx(want[i]).epsilon(1e-4));
-        // the speed: the vessel's, and the ejection force outward for one step (kN and t; a clamshell's is per tonne)
-        for (size_t i = 0; i < objects.size(); ++i) {
-            const Vector3d u = s.World().GetLinearVelocity(objects[i]->rb) - flight;
-            const double dv = (clamshell ? push : push / got[i]) * 0.02;
-            CHECK(std::fabs(u.x) == doctest::Approx(dv).epsilon(1e-3));
-            CHECK(std::fabs(u.y) < 1e-3 * dv);
-            CHECK(std::fabs(u.z) < 2e-2 * dv);
-            sum += u.x * got[i];
-            CHECK(s.World().GetLinearVelocity(objects[i]->rb).x * (s.World().GetPosition(objects[i]->rb).x) > 0.0);
-        }
-        CHECK(std::fabs(sum) < 1e-4);  // the halves go apart
+        // the ejection force is one of the next step (ForceMode.Force, ModuleProceduralFairing.cs:1885): until then the panels have the vessel's speed, which is
+        // what the air's drag of that tick reads (WP-FIX-26)
+        for (const physicalObject* o : objects) CHECK((s.World().GetLinearVelocity(o->rb) - flight).magnitude() < 1e-5);
         // physicalObject.cs:22: no collisions for 0.05 s
         for (int step = 1; step <= 3; ++step) {
             for (const physicalObject* o : objects) CHECK(!s.World().BodyCollisions(o->rb));
             s.Tick();
+            // the speed: the vessel's, and the ejection force outward for one step (kN and t; a clamshell's is per tonne), once
+            for (size_t i = 0; i < objects.size(); ++i) {
+                const Vector3d u = s.World().GetLinearVelocity(objects[i]->rb) - flight;
+                const double dv = (clamshell ? push : push / got[i]) * 0.02;
+                CHECK(std::fabs(u.x) == doctest::Approx(dv).epsilon(1e-3));
+                CHECK(std::fabs(u.y) < 1e-3 * dv);
+                CHECK(std::fabs(u.z) < 2e-2 * dv);
+                if (step == 1) sum += u.x * got[i];
+                CHECK(u.x * s.World().GetPosition(objects[i]->rb).x > 0.0);
+            }
         }
+        CHECK(std::fabs(sum) < 1e-4);  // the halves go apart
         for (const physicalObject* o : objects) CHECK(s.World().BodyCollisions(o->rb));
         // the part has its other colliders only, its tensor stays (Part.cs:1890)
         double furthest = -1e9, back = 1e9, step = 0.0;
@@ -255,6 +258,28 @@ TEST_CASE("WP-FIX-19 jettisoned panels are bodies of their own: mass, speed, no 
         // the part has its other colliders only; its tensor stays (Part.cs:1890), per unit of mass
         CHECK(s.Ray(s.Moved() + Vector3d(-5.0, kBase + 1.0, 0.0), Vector3d(1, 0, 0)) < 0.0);
         CHECK(s.Vp().PartInertia(*s.part).x / s.Vp().PartMass(*s.part) == doctest::Approx(perMass).epsilon(1e-6));
+    }
+}
+
+TEST_CASE("WP-FIX-26 in physics warp the ejection force acts for the whole tick, in every substep of it") {
+    if (!wp20b::GameAvailable()) return;
+    for (const int substeps : {1, 4}) {
+        CAPTURE(substeps);
+        Scene s(FairingNode(kClosed, false));
+        int steps = 0;
+        s.bubble->bubble.physicsStep = [&](float dt) {
+            for (int i = 0; i < substeps; ++i, ++steps) s.bubble->bubble.Host().Step(dt / static_cast<float>(substeps));
+        };
+        s.fairing->Set<float>("ejectionForce", 2.0f);
+        s.fairing->DeployFairing();
+        REQUIRE(FlightGlobals::physicalObjects.size() == 6);
+        for (int tick = 1; tick <= 2; ++tick) {  // 2: the force is gone after its tick
+            s.Tick();
+            CHECK(steps == tick * substeps);
+            for (const physicalObject* o : FlightGlobals::physicalObjects)
+                CHECK(std::fabs(s.World().GetLinearVelocity(o->rb).x) == doctest::Approx(2.0 * 0.02 / s.World().GetMass(o->rb)).epsilon(1e-3));
+        }
+        s.bubble->bubble.physicsStep = nullptr;
     }
 }
 

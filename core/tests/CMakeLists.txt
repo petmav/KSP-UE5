@@ -565,6 +565,14 @@ foreach(_case contact_cases fairing)
     add_test(NAME capi.${_case} COMMAND capi_${_case} ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_case_work} ${_case_work}/ksp/saves -)
     set_tests_properties(capi.${_case} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endforeach()
+# WP-FIX-26: how fast and where the panels of two stock craft's fairings leave, on the pad, in orbit and in the air
+add_executable(capi_fairing_deploy capi/capi_fairing_deploy.c)
+target_include_directories(capi_fairing_deploy PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_fairing_deploy PRIVATE kspcore)
+set(_deploy_work ${CMAKE_CURRENT_BINARY_DIR}/capi_fairing_deploy_work)
+add_test(NAME capi.fairing_deploy
+         COMMAND capi_fairing_deploy ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${_deploy_work} ${_deploy_work}/ksp/saves ${KSP_HARNESS_DIR}/inputs)
+set_tests_properties(capi.fairing_deploy PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-FIX-25: a claw's free pivot, a ship docked to itself, a landed ship that turns with its reaction wheels. SYNTHETIC models
 add_executable(capi_free_joints capi/capi_free_joints.c)
 target_include_directories(capi_free_joints PRIVATE ${PROJECT_SOURCE_DIR}/include)

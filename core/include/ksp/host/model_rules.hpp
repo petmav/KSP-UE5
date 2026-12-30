@@ -43,7 +43,7 @@ struct LampPose {
 };
 LampPose LampPoseOf(const PartModule& light, const mu::PartModelRig& rig);
 
-// The far end of a compound part's model in flight, put into `rig` (a copy of the part's). At the prefab's place the end is a sphere in the open, 1.7 m beside
+// The far end of a compound part's model in flight, put into `rig` (a copy of the part's). At the prefab's place the end is a sphere in the open, 1.1 m beside
 // a strut: it held the halves of a jettisoned fairing. false: the part is no such part, or has not started (OnStart is what switches the end off, so the
 // colliders PutShipToGround measures are still the prefab's); `rig` is as it was then.
 bool PoseLinkedMesh(const Part& part, mu::PartModelRig& rig);
