@@ -10,10 +10,12 @@
 #include "ImageUtils.h"
 #include "KspCamera.h"
 #include "KspDebug.h"
+#include "KspEva.h"
 #include "KspHud.h"
 #include "KspInputDevice.h"
 #include "KspInterior.h"
 #include "KspInteriorHost.h"
+#include "KspPanels.h"
 #include "KspPanelsHost.h"
 #include "KspSim.h"
 #include "KspSimSubsystem.h"
@@ -133,6 +135,31 @@ namespace KspInteriorTest
 			}
 			Shell->GetInputDevice()->KeyUp(Button);
 			Step(3);
+		}
+
+		/** Turns the head with the right button until a control is in the middle of the picture. */
+		bool LookAt(int32 Button, FVector2D& Pixel)
+		{
+			const FVector2D Centre = FVector2D(ViewSize) * 0.5;
+			for (int32 I = 0; I < 40; ++I)
+			{
+				const bool bAhead = View()->ButtonPixel(Button, ViewSize, Pixel);
+				if (bAhead && FMath::Abs(Pixel.X - Centre.X) < 250.0 && FMath::Abs(Pixel.Y - Centre.Y) < 160.0)
+				{
+					return true;
+				}
+				Drag(EKeys::RightMouseButton, bAhead ? FVector2D(FMath::Clamp((Pixel.X - Centre.X) / 60.0, -6.0, 6.0), FMath::Clamp((Pixel.Y - Centre.Y) / 60.0, -6.0, 6.0))
+					: FVector2D(-10.0, 4.0), 2);
+			}
+			return false;
+		}
+
+		void Click()
+		{
+			Shell->GetInputDevice()->KeyDown(EKeys::LeftMouseButton);
+			Step(1);
+			Shell->GetInputDevice()->KeyUp(EKeys::LeftMouseButton);
+			Step(2);
 		}
 
 		/** The flight's picture, the cockpit's over it, then the HUD and the panels: as the viewport stacks them. */
@@ -298,29 +325,11 @@ bool FKspInteriorCrewTest::RunTest(const FString&)
 		if (TestTrue(TEXT("his head is somewhere"), F.View()->KerbalHead(First, Head)))
 		{
 			const double Away = FVector::Dist(Head, State.Camera.GetLocation());
-			AddInfo(FString::Printf(TEXT("head from the eye, camera frame: %s"), *State.Camera.InverseTransformPosition(Head).ToCompactString()));
 			TestTrue(FString::Printf(TEXT("the eye is at his head (%.1f cm)"), Away), Away < 45.0);
 		}
 	}
 	F.Report(TEXT("Mk1-3 inside"));
 	F.Picture(TEXT("12_iva_mk13_pad"));
-	{
-		TArray<FString> Lines;
-		F.View()->Describe(Lines);
-		for (const FString& Line : Lines)
-		{
-			AddInfo(Line);
-		}
-		const FQuat Look = State.Camera.GetRotation();
-		F.View()->LookFrom = FTransform(Look, State.Camera.GetLocation() - Look.GetForwardVector() * 30.0);
-		F.Step(3);
-		F.Picture(TEXT("19_dbg_back30"));
-		F.View()->LookFrom = FTransform(Look, State.Camera.GetLocation() + Look.GetForwardVector() * 20.0);
-		F.Step(3);
-		F.Picture(TEXT("19_dbg_ahead20"));
-		F.View()->LookFrom.Reset();
-		F.Step(3);
-	}
 
 	// look around with the right button, within KSP's limits
 	const FQuat Ahead = State.Camera.GetRotation();
@@ -371,6 +380,51 @@ bool FKspInteriorCrewTest::RunTest(const FString&)
 	F.Step(10);
 	TestEqual(TEXT("C goes back out"), F.State().CameraMode, 0);
 	TestFalse(TEXT("no overlay outside again"), F.View()->IsInside());
+
+	// the IVA button of a portrait goes to that kerbal
+	FKspPortraitView Portraits;
+	FKspPanels::Portraits(F.Sim(), Portraits);
+	if (TestTrue(TEXT("two portraits"), Portraits.Portraits.Num() > 1))
+	{
+		const FKspPortrait& Other = Portraits.Portraits[1];
+		TArray<FKspEvaCrew> Crew;
+		FKspEva::ReadCrew(F.Sim(), Other.PartId, Crew);
+		const int32 Index = Crew.IndexOfByPredicate([&Other](const FKspEvaCrew& Member) { return Member.Name == Other.Name; });
+		TestTrue(TEXT("its button"), F.Shell->GetPanelsHost()->Press(FName(*FString::Printf(TEXT("iva_%u_%d"), Other.PartId, Index))));
+		F.Step(30);
+		State = F.State();
+		TestTrue(FString::Printf(TEXT("IVA: inside %s's head"), *Other.Name), State.CameraMode == 3 && State.Kerbal == Other.Name);
+	}
+
+	// a double click on a window brings the eye to it
+	int32 Window = INDEX_NONE;
+	FVector2D Pixel;
+	for (const FKspInteriorButton& Button : F.View()->GetButtons())
+	{
+		if (Window == INDEX_NONE && Button.bDoubleTaps && Button.bHasBox && F.LookAt(Button.Id, Pixel))
+		{
+			Window = Button.Id;
+		}
+	}
+	if (Window != INDEX_NONE)
+	{
+		const FVector Eye = F.State().Camera.GetLocation();
+		F.Mouse = Pixel;
+		F.Step(2);
+		if (TestEqual(TEXT("the window is under the pointer"), F.View()->ButtonAt(Pixel, ViewSize), Window))
+		{
+			F.Click();
+			F.Click();
+			F.Step(40);
+			const double Moved = FVector::Dist(Eye, F.State().Camera.GetLocation());
+			TestTrue(FString::Printf(TEXT("the eye went to the window (%.1f cm)"), Moved), Moved > 5.0);
+			F.Picture(TEXT("18_iva_mk13_window"));
+		}
+	}
+	else
+	{
+		AddInfo(TEXT("no window control in reach"));
+	}
 	return true;
 }
 
@@ -389,31 +443,6 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 	TestEqual(TEXT("inside the Mk1 pod"), F.State().CameraMode, 3);
 	F.Report(TEXT("Mk1 inside"));
 	F.Picture(TEXT("30_iva_mk1_pad"));
-	{
-		TArray<FString> Lines;
-		F.View()->Describe(Lines);
-		for (const FString& Line : Lines)
-		{
-			AddInfo(Line);
-		}
-		const FKspInteriorState Seen = F.State();
-		// the space from 2 m behind the eye, and from its sides
-		const FQuat Look = Seen.Camera.GetRotation();
-		F.View()->LookFrom = FTransform(Look, Seen.Camera.GetLocation() - Look.GetForwardVector() * 200.0);
-		F.Step(3);
-		F.Picture(TEXT("39_dbg_behind"));
-		F.View()->LookFrom = FTransform((-Look.GetRightVector()).Rotation(), Seen.Camera.GetLocation() + Look.GetRightVector() * 250.0);
-		F.Step(3);
-		F.Picture(TEXT("39_dbg_side"));
-		F.View()->LookFrom = FTransform(Look * FRotator(-45.0, 0.0, 0.0).Quaternion(), Seen.Camera.GetLocation());
-		F.Step(3);
-		F.Picture(TEXT("39_dbg_down"));
-		F.View()->LookFrom = FTransform(Look, Seen.Camera.GetLocation() - Look.GetForwardVector() * 25.0);
-		F.Step(3);
-		F.Picture(TEXT("39_dbg_back25"));
-		F.View()->LookFrom.Reset();
-		F.Step(3);
-	}
 	// down at the instruments
 	F.Drag(EKeys::RightMouseButton, FVector2D(0.0, 20.0), 8);
 	F.Picture(TEXT("31_iva_mk1_instruments"));
@@ -428,21 +457,12 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 		}
 	}
 	FVector2D Pixel;
-	const auto Seen = [&]()
-	{
-		return Lever != INDEX_NONE && F.View()->ButtonPixel(Lever, ViewSize, Pixel) && Pixel.X > 300.0 && Pixel.X < ViewSize.X - 300.0 && Pixel.Y > 150.0
-			&& Pixel.Y < ViewSize.Y - 150.0;
-	};
-	// turn to the throttle, at the pilot's left
-	for (int32 I = 0; I < 20 && !Seen(); ++I)
-	{
-		F.Drag(EKeys::RightMouseButton, FVector2D(-10.0, I < 4 ? 5.0 : 0.0), 2);
-	}
+	const bool bSeen = Lever != INDEX_NONE && F.LookAt(Lever, Pixel);
 	if (F.bRealParts)
 	{
-		TestTrue(TEXT("the throttle lever can be looked at"), Seen());
+		TestTrue(TEXT("the throttle lever can be looked at"), bSeen);
 	}
-	if (Seen())
+	if (bSeen)
 	{
 		F.Mouse = Pixel;
 		F.Step(2);

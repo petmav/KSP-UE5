@@ -938,39 +938,11 @@ void UKspInteriorView::Tick(FKspSim& Sim, UKspPartAssets& Assets, UWorld* World,
 		const double Half = FMath::Tan(FMath::DegreesToRadians(State.Fov) * 0.5) * Viewport.X / Viewport.Y;
 		Capture->FOVAngle = float(FMath::RadiansToDegrees(FMath::Atan(Half)) * 2.0);
 		Capture->SetWorldTransform(State.Camera);
-		if (LookFrom)
-		{
-			Capture->SetWorldTransform(*LookFrom);
-		}
 		const double Start = FPlatformTime::Seconds();
 		Capture->CaptureScene();
 		Cost.CaptureMs = 1000.0 * (FPlatformTime::Seconds() - Start);
 	}
 	CapturePortraits(Dt);
-}
-
-void UKspInteriorView::Describe(TArray<FString>& Out) const
-{
-	Out.Add(FString::Printf(TEXT("camera %s forward %s up %s"), *State.Camera.GetLocation().ToCompactString(),
-		*State.Camera.GetRotation().GetForwardVector().ToCompactString(), *State.Camera.GetRotation().GetUpVector().ToCompactString()));
-	for (const FGroup& Group : Groups)
-	{
-		for (const FObject& Object : Group.Objects)
-		{
-			if (Object.Mesh)
-			{
-				FBoxSphereBounds Bounds = Object.Mesh->Bounds;
-				Bounds.Origin = State.Camera.InverseTransformPosition(Bounds.Origin);
-				FString Shaders;
-				for (int32 S = 0; S < Object.Mesh->GetNumMaterials(); ++S)
-				{
-					Shaders += (Object.Mesh->GetMaterial(S) ? Object.Mesh->GetMaterial(S)->GetName() : TEXT("none")) + TEXT(" ");
-				}
-				Out.Add(FString::Printf(TEXT("prop %d %s at %s +- %s %s%s%s"), Group.Prop, *Object.Name, *Bounds.Origin.ToCompactString(), *Bounds.BoxExtent.ToCompactString(),
-					*Shaders, Object.Mesh->IsVisible() ? TEXT("") : TEXT("hidden "), Object.Mesh->bRenderInMainPass ? TEXT("") : TEXT("depth only")));
-			}
-		}
-	}
 }
 
 const FSlateBrush* UKspInteriorView::Overlay() const
