@@ -45,6 +45,10 @@ struct RigNode {
     const Node* src = nullptr;                     // the .mu node (colliders, tag / layer, wheel chunk); null for the synthetic "model"
     bool active = true;                            // GameObject.activeSelf (WP-UE-10): PartReader makes every GameObject active (PartReader.cs:205)
     bool colliders = true;                         // false: its Collider components were destroyed or disabled (WP-FIX-19)
+    // WP-UE-62, the two icon tags of a .mu node, each with everything below it. iconOnly ("Icon_Only", PartLoader.cs:935): in the part's icon and nowhere
+    // else; the part itself has no such object. iconHidden ("Icon_Hidden", :1426): its renderers are taken out of the icon only.
+    bool iconOnly = false;
+    bool iconHidden = false;
     std::vector<int> children;
 };
 

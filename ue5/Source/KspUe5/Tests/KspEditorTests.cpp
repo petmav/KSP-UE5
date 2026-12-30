@@ -1410,6 +1410,28 @@ bool FKspEditorExtrasTest::RunTest(const FString&)
 	F.LookFrom(Middle, 90.0, 14.0);
 	F.Aim(Middle + FVector(0.0, 0.0, 800.0));
 	F.Picture(TEXT("extras_fairing"));
+	// the part list's icons: the fairing's with its sample shell, an engine's
+	for (const TCHAR* Part : { TEXT("fairingSize1"), TEXT("liquidEngine2") })
+	{
+		const FName Tile(*(FString(TEXT("icon_")) + Part));
+		const TArray<FKspEditorCategory> Categories = F.Editor().UiData().Categories;
+		for (const FKspEditorCategory& C : Categories)
+		{
+			if (F.Editor().Widget()->Control(Tile))
+			{
+				break;
+			}
+			if (C.PartCount > 0)
+			{
+				F.Editor().Widget()->Press(FName(*FString::Printf(TEXT("cat_%d_%d"), C.Group, C.Index)));
+				F.Tick(3);
+			}
+		}
+		if (TestTrue(TEXT("the part is in the list"), F.Editor().Widget()->Control(Tile).IsValid()))
+		{
+			F.Picture(*FString::Printf(TEXT("extras_icons_%s"), Part));
+		}
+	}
 	return true;
 }
 

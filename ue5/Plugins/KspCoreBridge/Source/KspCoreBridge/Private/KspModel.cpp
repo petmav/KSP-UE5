@@ -127,6 +127,8 @@ bool FKspModels::GetPartRig(uint32 ModelId, FKspPartRig& Out)
 			FKspAxis::DirectionToUe(FVector(Node.scale[0], Node.scale[1], Node.scale[2])));
 		OutNode.File = Node.file;
 		OutNode.FileNode = Node.file_node;
+		OutNode.bIconOnly = Node.icon_only != 0;
+		OutNode.bIconHidden = Node.icon_hidden != 0;
 	}
 	return true;
 }

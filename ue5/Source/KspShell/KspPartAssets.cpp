@@ -531,6 +531,8 @@ const FKspPartTemplate& UKspPartAssets::GetTemplate(uint32 ModelId)
 		Node.Name = FName(*RigNode.Name);
 		Node.Parent = RigNode.Parent;
 		Node.Local = RigNode.Local;
+		Node.bIconOnly = RigNode.bIconOnly;
+		Node.bIconHidden = RigNode.bIconHidden;
 		if (!Rig.Files.IsValidIndex(RigNode.File))
 		{
 			continue;

@@ -290,12 +290,12 @@ std::vector<int> PartModel::ModelNodes(bool activeOnly) const {
 
 bool PartModel::HasMeshRenderer(int node) const {
     const mu::Node* src = rig_->At(node).src;
-    return src != nullptr && !src->meshRenderers.empty();
+    return src != nullptr && !rig_->At(node).iconOnly && !src->meshRenderers.empty();
 }
 
 bool PartModel::HasRenderer(int node) const {
     const mu::Node* src = rig_->At(node).src;
-    return src != nullptr && (!src->meshRenderers.empty() || !src->skinnedRenderers.empty());
+    return src != nullptr && !rig_->At(node).iconOnly && (!src->meshRenderers.empty() || !src->skinnedRenderers.empty());
 }
 
 int PartModel::FindMeshRenderer(const std::string& name) const {
@@ -342,7 +342,7 @@ LampState* PartModel::Lamp(int node) {
     for (LampState& l : visuals_.lamps)
         if (l.node == node) return &l;
     const mu::Node* src = rig_->At(node).src;
-    if (src == nullptr || src->lights.empty()) return nullptr;
+    if (src == nullptr || rig_->At(node).iconOnly || src->lights.empty()) return nullptr;
     const mu::LightChunk& c = src->lights.front();  // GetComponent<Light>()
     LampState l;
     l.node = node;

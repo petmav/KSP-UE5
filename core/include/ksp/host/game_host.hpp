@@ -103,6 +103,7 @@ public:
         float scale[3] = {1.0f, 1.0f, 1.0f};
         int file = -1;      // index into PartRig::files, -1 for the synthetic "model" object
         int fileNode = -1;  // preorder node id inside that .mu
+        bool iconOnly = false, iconHidden = false;  // mu::RigNode
     };
     struct PartRig {
         std::vector<PartRigFile> files;

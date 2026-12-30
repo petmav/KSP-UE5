@@ -151,7 +151,7 @@ bool FKspEditorIcons::Render(UWorld* World, UKspPartAssets& Assets, uint32 Model
 			continue;
 		}
 		USceneComponent* Component = nullptr;
-		if (Node.Mesh && !(Look && Look->Hidden.Contains(N)))
+		if (Node.Mesh && !Node.bIconHidden && !(Look && Look->Hidden.Contains(N)))
 		{
 			UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Actor);
 			Mesh->SetStaticMesh(Node.Mesh);

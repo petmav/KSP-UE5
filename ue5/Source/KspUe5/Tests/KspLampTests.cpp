@@ -548,6 +548,25 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 		}
 		const FVector At = F.Shell->GetAnchor().ToWorld(F.Sim().Parts().FindByPredicate([&](const FKspPartState& P) { return P.Id == First.PartId; })->Position);
 		F.Picture(TEXT("fairing_closed"), At, 14.0);
+		// the model's sample shell (Icon_Only, PartLoader.cs:935) is no part of the part
+		{
+			const FKspPartInstance* Instance = F.Shell->GetPartInstance(First.PartId);
+			if (!TestNotNull(TEXT("the fairing part is presented"), Instance))
+			{
+				return false;
+			}
+			int32 Samples = 0;
+			for (int32 N = 0; N < Instance->Template->Nodes.Num(); ++N)
+			{
+				if (Instance->Template->Nodes[N].Name == TEXT("ExampleFairing"))
+				{
+					++Samples;
+					TestTrue(TEXT("the sample is marked as the icon's"), Instance->Template->Nodes[N].bIconOnly);
+					TestNull(TEXT("and the part has no mesh for it"), Cast<UStaticMeshComponent>(Instance->Nodes[N].Get()));
+				}
+			}
+			TestTrue(TEXT("the fairing's model has the sample"), Samples > 0);
+		}
 
 		TArray<FKspPartWindowItem> Items;
 		F.Sim().ReadPartWindow(First.PartId, Items);
@@ -567,6 +586,33 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 		StaticCastSharedPtr<SButton>(Button)->SimulateClick();
 		F.Step(2);
 		TestEqual(TEXT("no panel is left on the part"), F.Extras().FairingMeshes(false).Num(), 0);
+		// what the fairing part still draws is its base: nothing of it stands up around the payload
+		{
+			const FKspPartInstance* Instance = F.Shell->GetPartInstance(First.PartId);
+			const FTransform Frame = Instance->Root->GetComponentTransform();
+			TArray<UPrimitiveComponent*> Primitives;
+			Instance->Root->GetOwner()->GetComponents(Primitives);
+			double Highest = -1.0e9;
+			int32 Seen = 0;
+			for (const UPrimitiveComponent* Primitive : Primitives)
+			{
+				const UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Primitive);
+				if (!Mesh || !Mesh->IsVisible() || !Mesh->GetStaticMesh())
+				{
+					continue;
+				}
+				++Seen;
+				const FBox Box = Mesh->GetStaticMesh()->GetBoundingBox();
+				for (int32 Corner = 0; Corner < 8; ++Corner)
+				{
+					const FVector Local(Corner & 1 ? Box.Max.X : Box.Min.X, Corner & 2 ? Box.Max.Y : Box.Min.Y, Corner & 4 ? Box.Max.Z : Box.Min.Z);
+					Highest = FMath::Max(Highest, Frame.InverseTransformPosition(Mesh->GetComponentTransform().TransformPosition(Local)).Z);
+				}
+			}
+			AddInfo(FString::Printf(TEXT("after Deploy the fairing part draws %d meshes, the highest %g cm above its origin"), Seen, Highest));
+			TestTrue(TEXT("the base is drawn"), Seen > 0);
+			TestTrue(TEXT("and nothing above it"), Highest < 100.0);
+		}
 		const TArray<const UProceduralMeshComponent*> Flying = F.Extras().FairingMeshes(true);
 		TestEqual(TEXT("they all fly"), Flying.Num(), Count);
 		if (Flying.IsEmpty())

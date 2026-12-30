@@ -521,3 +521,37 @@ TEST_CASE("WP-FIX-26 the sphere at a strut's far end is at the strut's target, a
     strut->target = nullptr;
     strut->set_attachState(CompoundPart::AttachState::Detached);
 }
+
+// PartLoader.cs:934-935 and :1426-1428: the two icon tags of a .mu node
+TEST_CASE("WP-UE-62 an Icon_Only object is no part of the part, an Icon_Hidden one is") {
+    mu::Node sample = Node("ExampleFairing", Vector3f(), {Box(Vector3f(1.0f, 1.0f, 1.0f), Vector3f())});
+    sample.tag = "Icon_Only";
+    sample.meshRenderers.emplace_back();
+    mu::Node under = Node("under", Vector3f(), {Box(Vector3f(1.0f, 1.0f, 1.0f), Vector3f())});
+    sample.children = {under};
+    mu::Node flag = Node("flag", Vector3f(), {Box(Vector3f(1.0f, 1.0f, 1.0f), Vector3f())});
+    flag.tag = "Icon_Hidden";
+    flag.meshRenderers.emplace_back();
+    flag.children = {Node("pole", Vector3f(), {})};
+    mu::Node bare = Node("bare", Vector3f(), {});
+    bare.tag = "Icon_Hidden";  // no renderer of its own: StripComponent finds nothing to start from
+    bare.children = {Node("kept", Vector3f(), {})};
+    mu::Model model;
+    model.root = Node("root", Vector3f(), {});
+    model.root.children = {sample, flag, bare};
+    mu::ModelInstance mi;
+    mi.model = &model;
+    const mu::PartModelRig rig = mu::PartModelRig::Build(1.0f, {mi});
+    const auto at = [&](const char* name) -> const mu::RigNode& { return rig.At(rig.Find(name)); };
+    CHECK(at("ExampleFairing").iconOnly);
+    CHECK(at("under").iconOnly);
+    CHECK_FALSE(at("flag").iconOnly);
+    CHECK(at("flag").iconHidden);
+    CHECK(at("pole").iconHidden);
+    CHECK_FALSE(at("bare").iconHidden);
+    CHECK_FALSE(at("kept").iconHidden);
+    CHECK(rig.Colliders(false).size() == 1);  // the flag's
+    mi.iconHidden = true;                     // MODEL iconHidden (PartLoader.cs:1846): the instance and its direct children
+    const mu::PartModelRig hidden = mu::PartModelRig::Build(1.0f, {mi});
+    CHECK(hidden.At(hidden.Find("flag")).iconHidden);
+}

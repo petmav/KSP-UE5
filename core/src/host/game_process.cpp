@@ -74,6 +74,7 @@ void BuildRig(const Part& prefab, GameProcess::PartRig& out, std::shared_ptr<con
         mi.model = m.get();
         mi.fromModelNode = mr.fromModelNode;
         mi.parent = mr.parent;
+        mi.iconHidden = mr.iconHidden;
         if (mr.name.has_value()) mi.name = *mr.name;
         mi.scale = mr.scale;
         mi.position = mr.position;
@@ -120,6 +121,8 @@ void BuildRig(const Part& prefab, GameProcess::PartRig& out, std::shared_ptr<con
         GameProcess::PartRigNode n;
         n.name = r.name;
         n.parent = r.parent;
+        n.iconOnly = r.iconOnly;
+        n.iconHidden = r.iconHidden;
         n.position[0] = r.lp.x, n.position[1] = r.lp.y, n.position[2] = r.lp.z;
         n.rotation[0] = r.lr.x, n.rotation[1] = r.lr.y, n.rotation[2] = r.lr.z, n.rotation[3] = r.lr.w;
         n.scale[0] = r.ls.x, n.scale[1] = r.ls.y, n.scale[2] = r.ls.z;

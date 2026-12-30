@@ -13214,3 +13214,7 @@ contacts, docking, save, rover, inventory, construction, scenes and lamps: 41 of
 
 Left: variant textures of the procedural fairing's panels (`FairingsMat` of the three fairing sizes is not a material of the part model); shattering of parts other
 than solar panels, radiators and antennas is not new here.
+
+The .mu tags (WP-UE-62): `PartModelRig::Build` marks `Icon_Only` and `Icon_Hidden` subtrees; colliders and renderer lists leave the first out. The only stock
+objects tagged `Icon_Only` are sample shells in three fairing models, without colliders or lights; core's part size and drag cubes come from the configs, so no
+value moved (53 of 53 selected tests passed).

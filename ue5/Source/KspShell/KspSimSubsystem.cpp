@@ -1150,7 +1150,7 @@ void UKspSimSubsystem::UpdateDebris()
 			Actor->SetActorEnableCollision(false);
 			for (const FKspDebrisNode& Node : Piece.Nodes)
 			{
-				if (!Template.Nodes.IsValidIndex(Node.Node) || !Template.Nodes[Node.Node].Mesh)
+				if (!Template.Nodes.IsValidIndex(Node.Node) || !Template.Nodes[Node.Node].Mesh || Template.Nodes[Node.Node].bIconOnly)
 				{
 					continue;
 				}
@@ -1232,7 +1232,7 @@ AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 			continue;
 		}
 		USceneComponent* Component = nullptr;
-		if (Node.Mesh)
+		if (Node.Mesh && !Node.bIconOnly)   // PartLoader.cs:935: the part has no such object
 		{
 			UStaticMeshComponent* MeshComponent = NewObject<UStaticMeshComponent>(Actor);
 			MeshComponent->SetStaticMesh(Node.Mesh);

@@ -24,6 +24,9 @@ struct FKspPartNodeTemplate
 	bool bCastShadows = true;
 	/** False: neither the node nor anything below it draws; no component is made for it. */
 	bool bKeep = false;
+	/** FKspRigNode: the mesh is drawn in the icon only / never in the icon. */
+	bool bIconOnly = false;
+	bool bIconHidden = false;
 };
 
 /** The component tree of one part model (index-aligned with the part's rig, FKspPartRig::Nodes). */

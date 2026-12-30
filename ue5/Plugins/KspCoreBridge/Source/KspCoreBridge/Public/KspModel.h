@@ -24,6 +24,9 @@ struct FKspRigNode
 	int32 File = INDEX_NONE;
 	/** The node's id inside that .mu (FKspMeshData::Node of the renderers it draws). */
 	int32 FileNode = INDEX_NONE;
+	/** The .mu tags Icon_Only (in the part's icon only) and Icon_Hidden (not in the icon), with everything below (core's mu::RigNode). */
+	bool bIconOnly = false;
+	bool bIconHidden = false;
 };
 
 struct FKspRigFile

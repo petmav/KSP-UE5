@@ -1709,3 +1709,5 @@ returning null does in KSP; the pieces touch only the static world (see `core/ST
 Tests with real clicks and keys: `KspUe5.Editor.Variants`, `.Debris`, `.Extras` (`Tests/KspEditorTests.cpp`); pictures in `Saved/Editor/`.
 
 Left: variant textures on procedural fairing panels.
+
+The .mu tags: `Icon_Only` objects (the fairings' sample shells) are no longer drawn on parts, `Icon_Hidden` renderers no longer in icons (`mu::PartModelRig::Build`, `PartLoader.cs:934-935`, `:1426-1428`, `:1846`).
