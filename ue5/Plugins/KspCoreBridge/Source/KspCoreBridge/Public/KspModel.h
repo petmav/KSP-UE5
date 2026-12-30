@@ -92,9 +92,38 @@ struct FKspMaterialData
 	TMap<FName, FKspMaterialTexture> Textures;
 };
 
+/** An object of a .mu, in preorder (FKspMeshData::Node counts in this list). */
+struct FKspModelNode
+{
+	FString Name;
+	int32 Parent = INDEX_NONE;
+	FTransform Local = FTransform::Identity;
+};
+
+struct FKspModelCamera
+{
+	int32 Node = INDEX_NONE;
+	/** Vertical, degrees; near in cm. */
+	float Fov = 60.0f, Near = 10.0f;
+};
+
+struct FKspModelLight
+{
+	int32 Node = INDEX_NONE;
+	/** UnityEngine.LightType: 0 spot, 1 directional, 2 point. */
+	int32 Type = 2;
+	FLinearColor Color = FLinearColor::White;
+	/** Range in cm. */
+	float Intensity = 1.0f, Range = 1000.0f, SpotAngle = 30.0f;
+};
+
 struct FKspModelData
 {
 	int32 NodeCount = 0;
+	/** The object tree, the cameras and the lights of the file (WP-UE-66: the interiors). */
+	TArray<FKspModelNode> Nodes;
+	TArray<FKspModelCamera> Cameras;
+	TArray<FKspModelLight> Lights;
 	TArray<FKspMeshData> Meshes;
 	TArray<FKspMaterialData> Materials;
 	/** Skinned renderers are not converted yet (few stock parts; not in the slice). */

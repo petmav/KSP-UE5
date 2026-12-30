@@ -220,3 +220,13 @@ repository, and names the constants that tell Unity's lighting formulas apart. N
 ```powershell
 python -I ue5\Tools\print_shader.py "<unmodded game>\KSP_x64_Data\sharedassets9.assets" 2376 "<Windows SDK>\bin\<version>\x64\fxc.exe" <folder>
 ```
+
+## Kerbals in their seats (WP-UE-66)
+
+`extract_iva_kerbals.py` writes `ue5/GameAssets/iva/`: the four kerbal prefabs of the cockpits (`kerbalMale`, `kerbalFemale`, the slim suits)
+in the format of the kerbals outside, their idle clips converted from the muscle curves, the InternalCamera's serialized values and each
+prefab's eye (`iva.json`). Without the folder the seats stay empty and the portraits show the placeholder.
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_iva_kerbals.py --game "<unmodded game>" --lib harness\lib --out ue5\GameAssets
+```

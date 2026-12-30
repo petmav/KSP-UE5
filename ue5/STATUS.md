@@ -1900,3 +1900,28 @@ Last local run (main at 0d3e123d3 merged): `KspUe5.Tools` / `Hud` / `FlightScree
 `Editor` / `Variants` / `Lamps` / `Panels` / `Tutorial` rendered, 23 passed; `capi.transfer`, `capi.inventory`, `capi.inventory_full` passed.
 The complete suites were left to CI. With the inventory rows open, a pod's part window reaches the bottom of a 1600x900 screen: the
 last kerbal's mass bar is cut off (the rows scroll).
+## The view from inside the cockpit and the crew portraits (WP-UE-66, branch `wpue66`)
+
+C goes inside and back out, V goes to the next kerbal, a portrait's IVA button to that kerbal (`CameraManager.cs`; V, not C, changes seats,
+as in KSP). Right drag looks around within the InternalCamera's limits, the wheel zooms, the flight keys keep working, the kerbal looked
+through has no head, the navball cluster, the gauges and the portraits fold away (`IVAEVACollapseGroups`), part windows are not opened.
+
+| What | Where from | Kind |
+|---|---|---|
+| space and prop models, poses, texture swaps | the game's .mu and cfg files through core | the game's |
+| eye positions, camera limits, the kerbals and their idle clips | `Tools/extract_iva_kerbals.py` from the player data into `GameAssets/iva` | the game's |
+| instruments, controls | core's outputs (rotations, positions, emissive and texture changes, lights, texts) and button events | core's ports |
+| the picture | the space in a world of its own, captured with its opacity and laid over the flight's picture and under the HUD | own (KSP draws it with a second camera over the first) |
+| light inside | the flight's ambient and sun, the sun at 0.9 (`IVASun.cs`), no shadows | approximation |
+| portraits | 256 x 256, one kerbal every 0.12 s from the seat's camera at `portraitOffset` | the game's rates; no camera bob |
+
+Not done: the lightmap of `KSP/InternalSpace`, sun shadows inside, face expressions, instruments played by legacy animations, comparison
+with a running KSP. Texts use the engine's font at 0.9 of the TextMeshPro size.
+
+Cost on the game thread (laptop, rendered tests, 2026-12-31): reading core under 0.02 ms, applying the instruments under 0.1 ms, kerbals
+0.2 ms (one) to 0.5 ms (three), submitting the inside's capture 0.1 ms, one portrait capture 0.15 ms every 0.12 s. The GPU time of the two
+captures was not measured; the inside is a second full-screen scene and is the part to watch.
+
+Tools: `Tools/extract_iva_kerbals.py`; material `M_KspInterior` (`Scripts/create_materials.ps1 -Only KspCreateInteriorMaterials`). Tests
+(`KspUe5.Interior`, `-Render`, pictures in `Saved/Interior`): `Crew` (Kerbal X: keys, look, zoom, seats, portraits), `Pod` (Mk1, lever, the window
+and orbit), `Plane` (Aeris 3A on the runway).

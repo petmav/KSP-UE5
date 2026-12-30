@@ -34,6 +34,9 @@ std::unique_ptr<Node> Node::Clone() const {
     n->components = components;
     n->clips = clips;
     n->standIn = standIn;
+    n->hasBox = hasBox;
+    n->boxCenter = boxCenter;
+    n->boxSize = boxSize;
     for (const auto& c : children) {
         auto k = c->Clone();
         k->parent = n.get();
@@ -81,6 +84,35 @@ Quaternionf Node::RotationToRoot() const {
 
 namespace {
 
+// the box around a collider as the chunk stores it: what a shell casts the mouse's ray against
+void ColliderBox(const mu::ColliderChunk& c, Node& n) {
+    n.hasBox = true;
+    n.boxCenter = c.center;
+    switch (c.kind) {
+        case mu::ColliderKind::Box: n.boxSize = c.size; break;
+        case mu::ColliderKind::Sphere: n.boxSize = Vector3f(2.0f * c.radius, 2.0f * c.radius, 2.0f * c.radius); break;
+        case mu::ColliderKind::Capsule: {
+            const float d = 2.0f * c.radius, h = c.height > d ? c.height : d;
+            n.boxSize = Vector3f(c.direction == 0 ? h : d, c.direction == 1 ? h : d, c.direction == 2 ? h : d);
+            break;
+        }
+        default: {
+            if (c.mesh.vertices.empty()) {
+                n.hasBox = false;
+                break;
+            }
+            Vector3f lo = c.mesh.vertices.front(), hi = lo;
+            for (const Vector3f& v : c.mesh.vertices) {
+                lo = Vector3f(v.x < lo.x ? v.x : lo.x, v.y < lo.y ? v.y : lo.y, v.z < lo.z ? v.z : lo.z);
+                hi = Vector3f(v.x > hi.x ? v.x : hi.x, v.y > hi.y ? v.y : hi.y, v.z > hi.z ? v.z : hi.z);
+            }
+            n.boxCenter = (lo + hi) * 0.5f;
+            n.boxSize = hi - lo;
+            break;
+        }
+    }
+}
+
 std::unique_ptr<Node> FromMu(const mu::Node& m) {
     auto n = std::make_unique<Node>();
     n->name = m.name;
@@ -91,6 +123,7 @@ std::unique_ptr<Node> FromMu(const mu::Node& m) {
     if (!m.cameras.empty()) n->components |= kCamera;
     if (!m.lights.empty()) n->components |= kLight;
     if (!m.colliders.empty()) n->components |= kCollider;
+    if (!m.colliders.empty()) ColliderBox(m.colliders.front(), *n);
     for (const mu::AnimationChunk& a : m.animations)
         for (const mu::AnimClip& c : a.clips) n->clips.push_back(c.name);
     for (const mu::Node& c : m.children) {
@@ -191,7 +224,9 @@ const CompiledModel& Library::Model(const Definition& d) const {
             out->entries.push_back(e);
             for (const std::string& t : m->GetValues("texture")) {
                 const size_t sep = t.find_first_of(":,;");
-                if (sep != std::string::npos) out->textureSwaps.push_back(std::to_string(modelIndex) + ":" + t);
+                if (sep == std::string::npos) continue;
+                out->textureSwaps.push_back(std::to_string(modelIndex) + ":" + t);
+                out->entries.back().textures.push_back(t);
             }
             ++modelIndex;
             std::unique_ptr<Node> prefab = read_ ? read_(url) : nullptr;

@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
     const kspcore_interior_seat* seats = NULL;
     const kspcore_interior_output* outputs = NULL;
     const kspcore_interior_button* buttons = NULL;
-    size_t n_models, n_meshes, n_props, n_seats, n_outputs, n_buttons, i, crewed = 0;
+    size_t n_models, n_meshes, n_props, n_seats, n_outputs, n_buttons, i, crewed = 0, swapped = 0, boxed = 0;
     char first_kerbal[64];
     int lever = -1;
 
@@ -122,9 +122,29 @@ int main(int argc, char** argv) {
             ++crewed;
             CHECK(seats[i].spawned == 1);
             CHECK(seats[i].display_name != NULL && seats[i].transform[0] != 0); /* Mk1-3 names no seat */
+            printf("seat %s female %d veteran %d suit %d\n", seats[i].crew, seats[i].female, seats[i].veteran, seats[i].suit);
+            if (strcmp(seats[i].crew, "Jebediah Kerman") == 0) CHECK(seats[i].female == 0 && seats[i].veteran == 1);
+            if (strcmp(seats[i].crew, "Valentina Kerman") == 0) CHECK(seats[i].female == 1);
         }
     CHECK(crewed >= 1);
-    for (i = 0; i < n_meshes; ++i) CHECK(meshes[i].url[0] != 0);
+    for (i = 0; i < n_meshes; ++i) {
+        CHECK(meshes[i].url[0] != 0 && meshes[i].textures != NULL);
+        if (meshes[i].textures[0] != 0) ++swapped;
+    }
+    for (i = 0; i < n_buttons; ++i)
+        if (buttons[i].has_box) {
+            ++boxed;
+            CHECK(buttons[i].box_size[0] > 0.0f && buttons[i].box_size[1] > 0.0f && buttons[i].box_size[2] > 0.0f);
+        }
+    /* model urls resolve as far as the data holds the .mu (the committed mirror need not) */
+    {
+        const char* file = kspcore_game_model_file(meshes[0].url);
+        CHECK(file == NULL || strstr(file, ".mu") != NULL);
+        printf("mesh textures %zu, boxes %zu, model file %s\n", swapped, boxed, file != NULL ? "found" : "absent");
+    }
+    CHECK(kspcore_game_model_file("no/such/model") == NULL);
+    /* the InternalCamera prefab's serialized values */
+    command(sim, KSPCORE_CMD_IVA_CAMERA_LIMITS, 0, 0, 0, 0, "1.5,1,0.125,0.5,-80,45,80,66");
     for (i = 0; i < n_buttons; ++i)
         if (buttons[i].drags && strcmp(buttons[i].target, "throttleLever") == 0) lever = buttons[i].id;
 
@@ -134,7 +154,7 @@ int main(int argc, char** argv) {
     printf("iva: mode %d kerbal %s part %u fov %.3f pos %.3f %.3f %.3f\n", s.camera_mode, s.kerbal, s.active_part_id, s.camera_fov,
            s.camera_position[0], s.camera_position[1], s.camera_position[2]);
     CHECK(s.camera_mode == 3 && s.camera_valid == 1 && s.active_part_id != 0 && s.kerbal[0] != 0 && s.kerbal_index >= 0);
-    CHECK(s.camera_fov > 50.0f && s.camera_fov <= 60.0f && s.near_clip == 0.1f);
+    CHECK(s.camera_fov > 60.0f && s.camera_fov <= 66.0f && s.near_clip == 0.1f);
     CHECK(fabs(s.camera_rotation[0] * s.camera_rotation[0] + s.camera_rotation[1] * s.camera_rotation[1] +
                s.camera_rotation[2] * s.camera_rotation[2] + s.camera_rotation[3] * s.camera_rotation[3] - 1.0f) < 1e-4f);
     memset(&ci, 0, sizeof ci);

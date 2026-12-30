@@ -312,6 +312,31 @@ void SKspHud::SetLesson(uint64 InLocks, const TOptional<bool>& MapNavball)
 	LessonNavball = MapNavball;
 }
 
+void SKspHud::SetInside(bool bIn)
+{
+	if (bIn == bInside)
+	{
+		return;
+	}
+	bInside = bIn;
+	for (const FName Name : { FName("NavballPanel"), FName("TogglePanel"), FName("GaugePanel"), FName("SasPanel") })
+	{
+		if (const TSharedPtr<SWidget> Panel = Controls.FindRef(Name))
+		{
+			if (bIn)
+			{
+				Folded.Add(Name, Panel->GetVisibility());
+				Panel->SetVisibility(EVisibility::Collapsed);
+			}
+			else if (const EVisibility* Was = Folded.Find(Name))
+			{
+				Panel->SetVisibility(*Was);
+			}
+		}
+	}
+	SasKey.Reset();   // the SAS mode buttons are made again
+}
+
 void SKspHud::ApplyLesson(bool bMapView)
 {
 	// ControlTypes (ControlTypes.cs): SAS, RCS, MAP_TOGGLE, FLIGHTUIMODE
@@ -370,6 +395,13 @@ void SKspHud::Update(const FKspHudData& Data)
 	UpdateMission(Data.Mission);
 	RebuildResources(Data.Resources);
 	RebuildMessages(Data.Messages);
+	if (bInside)
+	{
+		for (const FName Name : { FName("NavballPanel"), FName("SasPanel") })
+		{
+			Controls[Name]->SetVisibility(EVisibility::Collapsed);
+		}
+	}
 }
 
 void SKspHud::RebuildStaging(const FKspStagingView& Staging)

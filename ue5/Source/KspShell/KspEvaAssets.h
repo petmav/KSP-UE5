@@ -26,6 +26,8 @@ namespace KspEvaShow
 	inline constexpr uint32 Flag = 0x800;
 	/** << number of the parachute. */
 	inline constexpr uint32 Canopy = 0x1000;
+	/** The head of a kerbal inside (WP-UE-66): not drawn for the one looked through (Kerbal.cs:331 IVAEnable). */
+	inline constexpr uint32 Head = 0x40000000;
 }
 
 /** A drawn surface: the game's material, and what replaces its textures on one kerbal. */

@@ -16,6 +16,7 @@ class FKspHudAssets;
 class FKspInputDevice;
 class FKspEvaHost;
 class FKspPanelsHost;
+class FKspInteriorHost;
 class FKspPartWindowHost;
 class FKspToolsHost;
 class FKspTutorialHost;
@@ -149,6 +150,8 @@ public:
 	/** Hatches, crew list and prompts of kerbals outside (WP-UE-32). */
 	FKspEvaHost* GetEvaHost() const { return EvaHost.Get(); }
 	FKspPanelsHost* GetPanelsHost() const { return PanelsHost.Get(); }
+	/** The cockpit view (WP-UE-66). */
+	FKspInteriorHost* GetInteriorHost() const { return InteriorHost.Get(); }
 	/** Seconds spent updating the map view over the frames that showed it, and those frames. */
 	double GetMapSeconds() const { return MapSeconds; }
 	int64 GetMapFrames() const { return MapFrames; }
@@ -276,6 +279,7 @@ private:
 	TSharedPtr<FKspEvaHost> EvaHost;
 	TSharedPtr<FKspTutorialHost> Tutorial;
 	TSharedPtr<FKspPanelsHost> PanelsHost;
+	TSharedPtr<FKspInteriorHost> InteriorHost;
 	TSharedPtr<SKspMapView> Map;
 	bool bMapInViewport = false;
 	double MapSeconds = 0.0;

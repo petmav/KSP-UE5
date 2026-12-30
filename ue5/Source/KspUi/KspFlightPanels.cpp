@@ -6,6 +6,7 @@
 #include "KspSim.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -323,8 +324,9 @@ void SKspFlightPanels::Update(const FKspFlightPanelsData& Data)
 	const bool bFirst = !bBuilt;
 	bBuilt = true;
 	const bool bTime = bFirst || !(Data.Time == Shown.Time);
-	const bool bPortraits = bFirst || !(Data.Portraits == Shown.Portraits) || Data.CrewIndex != Shown.CrewIndex;
-	const bool bActions = bFirst || !(Data.Actions == Shown.Actions);
+	const bool bPortraits = bFirst || !(Data.Portraits == Shown.Portraits) || Data.CrewIndex != Shown.CrewIndex || Data.Faces != Shown.Faces
+		|| Data.bInside != Shown.bInside;
+	const bool bActions = bFirst || !(Data.Actions == Shown.Actions) || Data.bInside != Shown.bInside;
 	const bool bEditor = bActions || Data.Editor.Selected != Shown.Editor.Selected || Data.Editor.Groups.Num() != Shown.Editor.Groups.Num()
 		|| Data.Actions.bEditorOpen;
 	const bool bKb = bFirst || Data.bMap != Shown.bMap || Data.OpenApp != Shown.OpenApp || !(Data.Apps == Shown.Apps) || !(Data.Rows == Shown.Rows);
@@ -452,7 +454,7 @@ void SKspFlightPanels::UpdateTime()
 
 // ---- crew portraits ----------------------------------------------------------------------------------------------------------
 
-TSharedRef<SWidget> SKspFlightPanels::Portrait(const FKspPortrait& P, int32 Crew)
+TSharedRef<SWidget> SKspFlightPanels::Portrait(const FKspPortrait& P, int32 Crew, const FSlateBrush* Face)
 {
 	const FString Id = FString::Printf(TEXT("%u_%d"), P.PartId, Crew);
 	TSharedRef<SOverlay> Cell = SNew(SOverlay);
@@ -460,7 +462,7 @@ TSharedRef<SWidget> SKspFlightPanels::Portrait(const FKspPortrait& P, int32 Crew
 		[
 			SNew(SBox).WidthOverride(128.0f).HeightOverride(150.0f)[Cell]
 		];
-	// PortraitMask (118 x 118): the face KSP renders there is not drawn
+	// PortraitMask (118 x 118): the picture of the kerbal in his seat, or a placeholder while there is none
 	const bool bAlive = P.State == KspKerbalState::Alive || P.State == KspKerbalState::BailedOut;
 	Place(Cell, 5.0f, 5.0f, 118.0f, 118.0f, SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 		.BorderBackgroundColor(bAlive ? FLinearColor(0.06f, 0.08f, 0.1f, 0.95f) : FLinearColor(0.02f, 0.02f, 0.02f, 0.95f))
@@ -468,7 +470,9 @@ TSharedRef<SWidget> SKspFlightPanels::Portrait(const FKspPortrait& P, int32 Crew
 			SNew(SOverlay)
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 			[
-				bAlive ? Picture(TEXT("OrbitIcons_Kerbal"))
+				bAlive && Face ? TSharedRef<SWidget>(SNew(SBox).WidthOverride(118.0f).HeightOverride(118.0f)
+						[SNew(SImage).Tag(FName(*(TEXT("portrait_face_") + Id))).Image(Face)])
+				: bAlive ? Picture(TEXT("OrbitIcons_Kerbal"))
 					: Label(P.State == KspKerbalState::Dead ? TEXT("DEAD") : TEXT("NO SIGNAL"), 14, Grey, true, FName(*(TEXT("portrait_state_") + Id)))
 			]
 		]);
@@ -528,7 +532,7 @@ void SKspFlightPanels::BuildPortraits()
 	{
 		bAny |= P.bVisible;
 	}
-	PortraitFrame->SetVisibility(bAny ? EVisibility::Visible : EVisibility::Collapsed);
+	PortraitFrame->SetVisibility(bAny && !Shown.bInside ? EVisibility::Visible : EVisibility::Collapsed);
 	if (!bAny)
 	{
 		return;
@@ -564,7 +568,7 @@ void SKspFlightPanels::BuildPortraits()
 	{
 		if (V.Portraits[I].bVisible)
 		{
-			Row->AddSlot().AutoWidth()[Portrait(V.Portraits[I], Shown.CrewIndex.IsValidIndex(I) ? Shown.CrewIndex[I] : -1)];
+			Row->AddSlot().AutoWidth()[Portrait(V.Portraits[I], Shown.CrewIndex.IsValidIndex(I) ? Shown.CrewIndex[I] : -1, Shown.Faces.IsValidIndex(I) ? Shown.Faces[I] : nullptr)];
 		}
 	}
 	if (V.bArrows)
@@ -582,7 +586,7 @@ void SKspFlightPanels::BuildActions()
 	Drop(TEXT("action_app"));
 	Drop(TEXT("action_set_"));
 	Drop(TEXT("action_edit"));
-	ActionFrame->SetVisibility(A.bValid && A.bAvailable ? EVisibility::Visible : EVisibility::Collapsed);
+	ActionFrame->SetVisibility(A.bValid && A.bAvailable && !Shown.bInside ? EVisibility::Visible : EVisibility::Collapsed);
 	if (!A.bValid || !A.bAvailable)
 	{
 		return;

@@ -30,6 +30,10 @@ struct FKspFlightPanelsData
 	FKspPortraitView Portraits;
 	/** The number in the part's crew of each of Portraits.Portraits, -1: not found. */
 	TArray<int32> CrewIndex;
+	/** The picture of each of Portraits.Portraits' kerbals (WP-UE-66), null: none yet. */
+	TArray<const FSlateBrush*> Faces;
+	/** The camera is in the cockpit: the portraits and the action group button are folded away (KSP's IVAEVACollapseGroups). */
+	bool bInside = false;
 	FKspActionLauncher Actions;
 	/** The action group editor's lists while Actions.bEditorOpen. */
 	FKspEditorActions Editor;
@@ -99,7 +103,7 @@ private:
 	void UpdateTime();
 	void UpdateSignal();
 	void BuildPortraits();
-	TSharedRef<SWidget> Portrait(const FKspPortrait& P, int32 Crew);
+	TSharedRef<SWidget> Portrait(const FKspPortrait& P, int32 Crew, const FSlateBrush* Face);
 	void BuildActions();
 	void BuildEditor();
 	void BuildKb();
