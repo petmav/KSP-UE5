@@ -420,7 +420,7 @@ Approximations (the game's shaders ship without source):
 
 - Master materials `M_KspScaled(Fade)`, `M_KspSunSurface`, `M_KspCorona`, `M_KspAtmoRim`, `M_KspSky` are stand-ins built from the
   materials' property names and values. Planets are Lambert plus a rim from `_rimColorRamp`; lighting is in linear space.
-- Atmosphere: Rayleigh ratio from KSP's default wavelengths, the rest chosen (Earth-like green optical depth, scale height depth / 12.5,
+- Atmosphere: Rayleigh ratio from the body's wavelengths in the game (all bodies had Kerbin's until WP-UE-64), the rest chosen (Earth-like green optical depth, scale height depth / 12.5,
   Mie 0.12 x, g 0.85). Not compared with KSP by eye or by capture.
 - Sunlight is white, 10 lux: the Sun prefab's `Light` colour and intensity and `SunFlare.brightnessCurve` are not extracted. The horizon
   fade uses `Sun.cs`'s C# defaults for `fadeStart` / `fadeEnd`. No lens flare: its asset is not extracted. Corona size does not animate.
@@ -1738,3 +1738,54 @@ as drawn (their texts are set); anything against a running KSP.
 
 Last run (2026-12-31, rendered, game data from the unmodded install): groups Hud, FlightScreen, Menu, Input, Panels, Space, Editor and
 Career, 33 of 33 passed.
+
+## WP-UE-64: the worlds: land around the space center, the seas of Eve and Laythe, the ground of the other bodies (branch `wpue64`)
+
+**Before the first start with it**: `Tools/extract_ground_pqs.py` (see `Tools/README.md`) has to be run once into `ue5/GameAssets`. Without it the other
+bodies keep their plain vertex colours, and Eve and Laythe have no water.
+
+**The space center scene** shows Kerbin's ground, sea and scatter as a flight on the pad does: they are core's quads (`core/STATUS.md`, WP-UE-64), seen from
+core's camera, with the same materials. `ksp.SpaceCenterGround 0` gives the old picture. The streams of quads are now taken every frame whichever screen
+is up (`UKspSimSubsystem::Place`): the first delivery, nearly all of the ground, came before the career screens and was lost.
+Nothing was done for the view through the doors of the VAB and SPH.
+
+**The thin bright line in the sea** was a gap of 15 cm between two quads of 7 km, and dark dots in the grass were the same between smaller ones. Core has the two
+edges in the same place (0.8 cm). Unreal keeps the rotation of a primitive in 16 bit numbers (`FCompressedTransform`), up to 0.00005 off, so every quad
+was turned a little about its own middle. `FKspRenderAnchor::SurfaceFrame` turns the whole body to the nearest rotation that is packed without loss, about the
+camera. Measured over 2000 rotations: up to 33 cm between two such quads before, 0.2 cm after. Changed: the ground lies up to 5 cm off in 1 km from
+the camera, a thirtieth of a pixel at any distance; core, colliders and saves do not see it.
+
+**Ground materials.** All bodies but Kerbin use the same shader of the game (`PQS Triplanar Zoom Rotation`), a sister of Kerbin's: a tiling for each layer, one
+normal map for the level ground, cliffs laid over the planet's direction at a near and a far tiling, other rows of the haze ramp. It is written anew from the
+compiled shader as `M_KspGroundZoom`; numbers, colours and textures come from the game's materials, its keywords switch the layers.
+
+| body | level ground: low / middle / high layer | cliffs | haze | sea |
+|---|---|---|---|---|
+| Kerbin (`M_KspGround`, as before) | sand / grass / snow | KerbinCliff | yes | KerbinWater |
+| Mun | - / MunFloor / - | MunCliff | - | |
+| Minmus | - / Minmus / - | MunCliff | - | |
+| Moho | MohoLow / MohoMid / - | MohoSteep | - | |
+| Eve | eveLowSand / eveSand / eveHighSand | terrain_rock00 | purple | CloudyPlanetMercury |
+| Gilly | - / gillyMedTerrain / gillyHighTerrain | gillySteep | - | |
+| Duna | Duna_Floor_-_low / Duna_Floor / - | Duna_Cliff | desert | |
+| Ike | - / ikeGround / - | ikeSteep | - | |
+| Dres | - / dresMid / dresHigh | dresSteep | - | |
+| Laythe | laytheLow / laytheSand / laytheSnow | laythSteep | blue | OceanMoonWater |
+| Vall | - / VallFloor / VallHigh | VallHigh | - | |
+| Tylo | - / tyloFloor / - | MunCliff | - | |
+| Bop | - / gillyMedTerrain / gillyHighTerrain | bopSteep | - | |
+| Pol | - / pol_low / - | pol_steep | - | |
+| Eeloo | EelooHighQuality Low / Mid / High | EelooSteep | white (the shader's default) | |
+
+Exact: layers, tilings, rotation of the zoom steps, colour treatment, cliffs, haze formula, the light of WP-UE-11f, the water's colours near and from space.
+Approximate, for all bodies alike: the height above the ground in the haze term is the camera's; the reflection probe and the fog under water are left out; Unreal
+filters and compresses normal maps its own way. A "-" layer is switched off by the material's keyword, as in the game.
+
+**The air** of every body now scatters its own wavelengths (`AtmosphereFromGround.waveLength`, 1 / lambda^4): Eve violet, Duna reddish, Laythe a deeper blue. It was
+Kerbin's for all. Kerbin does not change. The model stays this engine's (approximate, its strength is our choice).
+
+TESTRESULTS
+
+Open: the two ground points of `Tools/ground_colour_check.py` that are up to 36 of 255 off (not the choice of the layer: exchanging low and middle leaves both
+off); buildings of the other launch sites; the sun of the space center scene stands fixed; far beyond the horizon (over 300 km) KSP's own open edges between
+quads of different size remain; a comparison with a picture of the running game.
