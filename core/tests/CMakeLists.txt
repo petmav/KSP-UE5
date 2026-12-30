@@ -58,6 +58,7 @@ add_executable(kspcore_tests
     test_effects.cpp
     test_fx_legacy.cpp
     test_cameras.cpp
+    test_cameras_wp47b.cpp
     test_interior.cpp
     test_hud_view.cpp
     test_part_shading.cpp
@@ -364,6 +365,18 @@ add_test(NAME capi.camera
          COMMAND capi_camera ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_camera_work}/ksp/saves
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.camera PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-47b: the editor and space center cameras through the pure-C ABI
+add_executable(capi_scene_cameras capi/capi_scene_cameras.c)
+target_include_directories(capi_scene_cameras PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_scene_cameras PRIVATE kspcore)
+if(NOT MSVC)
+  target_link_libraries(capi_scene_cameras PRIVATE m)
+endif()
+set(_scene_cameras_work ${CMAKE_CURRENT_BINARY_DIR}/capi_scene_cameras_work)
+add_test(NAME capi.scene_cameras
+         COMMAND capi_scene_cameras ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_scene_cameras_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
+set_tests_properties(capi.scene_cameras PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-34a: the cockpit interiors through the pure-C ABI (kspcore_interior.h) on Kerbal X
 add_executable(capi_interior capi/capi_interior.c)
 target_include_directories(capi_interior PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -1465,3 +1478,6 @@ add_test(NAME capi.firework
          COMMAND capi_firework ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_firework_work}/ksp/saves
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.firework PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-47b: the camera gate's reference is reproducible from the C#-written Python
+add_test(NAME unit.wp47b_reference_files COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp47b/camera_reference.py --check)

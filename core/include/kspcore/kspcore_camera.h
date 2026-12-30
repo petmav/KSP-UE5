@@ -19,6 +19,12 @@
  * KSP's input handlers would run. The keys KSP binds to the cameras (V, C, the arrow keys, keypad + / -, `, \, the mouse) need no
  * command: they reach the controllers through the input frame.
  *
+
+ * The cameras of the other scenes (WP-47b): VABCamera / SPHCamera in the editor and SpaceCenterCamera2 at the space center run only
+ * after kspcore_scene_camera_enable(sim, 1). In the editor they then set the editor's camera every frame (what
+ * kspcore_editor_set_camera sets: a shell that enables them stops calling it). Their input is the input frame's keys, mouse and axes.
+ * The camera shake (CameraFX) needs no call: it is in the flight camera's pose.
+ *
  * Fields are only ever appended (struct_size rule of kspcore_frame.h).
  */
 #ifndef KSPCORE_CAMERA_H
@@ -107,6 +113,30 @@ int kspcore_camera_get(kspcore_sim* sim, kspcore_camera_info* out);
 /* The map objects PlanetariumCamera can target, in its target list order (bodies by flightGlobalsIndex, then the loaded vessels). Returns
  * the count; writes at most `capacity` names (core-owned, valid until the next kspcore_frame). */
 size_t kspcore_camera_map_targets(kspcore_sim* sim, const char** names, size_t capacity);
+
+#define KSPCORE_SCENE_CAMERA_NONE 0
+#define KSPCORE_SCENE_CAMERA_VAB 1
+#define KSPCORE_SCENE_CAMERA_SPH 2
+#define KSPCORE_SCENE_CAMERA_SPACE_CENTER 3
+
+typedef struct kspcore_scene_camera_info {
+    uint32_t struct_size;
+    int32_t valid;          /* 1 while an enabled scene camera runs */
+    int32_t kind;           /* KSPCORE_SCENE_CAMERA_* */
+    int32_t reserved;
+    double position[3];     /* editor: the hall's coordinates (Unity axes); space center: relative to Kerbin's centre, core's world axes */
+    float rotation[4];      /* x, y, z, w, in the same axes */
+    float field_of_view;    /* vertical degrees */
+    float near_clip;        /* metres; 0 in the editor */
+    float pitch_degrees;    /* editor: getPitch / getYaw; space center: FlightCamera's pivot angles */
+    float heading_degrees;
+    float distance;         /* editor: orbit distance; space center: zoom */
+} kspcore_scene_camera_info;
+
+/* 1 = run the scene cameras, 0 = stop them. 1 on success, 0 without a game (kspcore_last_error). */
+int kspcore_scene_camera_enable(kspcore_sim* sim, int enabled);
+/* Fills `out` (the caller sets out->struct_size) from the last frame; valid = 0 when no scene camera runs. */
+int kspcore_scene_camera_get(kspcore_sim* sim, kspcore_scene_camera_info* out);
 
 #ifdef __cplusplus
 }

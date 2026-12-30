@@ -18,6 +18,10 @@ add_library(kspcore STATIC
     unity/random.cpp
     unity/quaternion_native.cpp
     unity/matrix_native.cpp
+    unity/perlin.cpp
+    cameras/camera_fx.cpp
+    cameras/editor_camera.cpp
+    cameras/space_center_camera.cpp
     math/vector3d.cpp
     math/quaterniond.cpp
     math/util_math.cpp
@@ -508,6 +512,7 @@ add_library(kspcore STATIC
     host/flight_frame.cpp
     host/fx_host.cpp
     host/lamps_host.cpp
+    host/scene_camera_host.cpp
     host/scene_light.cpp
     host/scatter_stream.cpp
     host/settings.cpp

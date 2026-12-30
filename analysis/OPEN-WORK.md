@@ -42,7 +42,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 22 | Asteroids and comets appear, are tracked and expire, contracts go on outside flight (WP-38e), and an object that comes to life has its mesh and colliders (WP-09b: claw, drill, a craft against it), but: none are drawn; no comet fragments | WP-09 / 38 | drawing from `kspcore_space.h`; fragments (`ModuleComet.OnFixedUpdate`) | M | Unreal | nothing |
 | 23 | Docking: a ship cannot dock to itself (a port as the target: done by WP-FIX-20) | WP-25 | `DockingEnvironment::createSameVesselJoint` | S | none | nothing |
 | 24 | done in WP-28c: engine flames heat and push what they hit | WP-23 | `src/physics/exhaust_damage.cpp` | | | |
-| 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them | WP-47 | `CameraFXModules/*`, `VABCamera`, `SPHCamera`, `SpaceCenterCamera` | M | none; Unreal to see it | nothing |
+| 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them: done in core (WP-47b, `kspcore_camera.h`); left: using the scene cameras in Unreal | WP-47 | `kspcore_scene_camera_*`, no call in `ue5/` | S | Unreal to see it | WP-47b |
 | 26 | Thrown-off shrouds and broken panels vanish in the shell instead of falling; variant textures (no handling found in `KspShell`), animated glows | WP-UE-10 | `KspPartModel.cpp` | M | Unreal | nothing |
 | 27 | Own craft shadows on water, view from under water, KSC grass colour, clouds (not checked) | WP-UE-11 / 12 | terrain and ocean materials | M | Unreal | nothing |
 | 28 | Flight autosave: done, on by default since WP-FIX-20 (WP-FIX-14 found the cause: KSP's own clean-up of landed debris at the space center) | WP-46c | `KSPCORE_CMD_FLIGHT_AUTOSAVE` | - | none | - |
@@ -94,8 +94,8 @@ Found or left by WP-FIX-24 (core):
    Tests: against a Python reference from the C#; a warp to the window followed by the burn produces an encounter in core.
 9. **Asteroid and comet bodies**: the core half is done (WP-09b). Open: drawing in Unreal, comet fragments, geysers and dust, the
    Sentinel telescope scenario's `Start`, `MessageSystem` (read state, saved messages).
-10. **Cameras, rest** (M). The editor and space center camera controllers and the engine / explosion shake. Tests: scripted input sequences
-    against a Python reference at 0 ULP, as `WP-UE-03` did for the flight camera.
+10. **Cameras, rest** (S). Core done by WP-47b. Left: the Unreal shell uses `kspcore_scene_camera_*`; the serialized FlightCamera /
+    InternalCamera values (`core/STATUS.md`, WP-47b); cutscene cameras.
 
 ## How the percentages are computed
 

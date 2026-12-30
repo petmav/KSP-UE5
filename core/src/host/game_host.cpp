@@ -52,6 +52,7 @@
 #include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/host/editor_host.hpp"
+#include "ksp/host/scene_camera_host.hpp"
 #include "ksp/host/unique_ids_host.hpp"
 #include "ksp/host/fx_host.hpp"
 #include "ksp/host/claw_ray.hpp"
@@ -124,6 +125,7 @@
 #include "ksp/vessel/vessel.hpp"
 #include "ksp/vessel/vessel_assembly.hpp"
 #include "ksp/vessel/vessel_switching.hpp"
+#include "ksp/cameras/camera_fx.hpp"
 #include "ksp/cameras/flight_camera.hpp"
 #include "ksp/cameras/planetarium_camera.hpp"
 #include "ksp/input/mouse.hpp"
@@ -478,6 +480,11 @@ struct GameHost::Impl : MissionHostScene {
     // the EDITOR scene (WP-41a, editor_host.cpp) and what the shell gave it for the process
     EditorSceneValues editorValues;
     std::unique_ptr<EditorHost> editor;
+    // WP-47b: the editor / space center camera, a script after the scene's own; only once asked for
+    std::unique_ptr<SceneCameraHost> sceneCamera;
+    bool sceneCameraEnabled = false;
+    void StartSceneCamera();
+    void StopSceneCamera();
     std::unique_ptr<EditorLibrary> library;
     void StartEditorScene();
     void EnterEditor(int facility, int startup, const std::string& craftPath);
@@ -598,6 +605,11 @@ struct GameHost::Impl::Flight {
     // WP-UE-03: the scene's cameras (FlightCamera on the "Camera 00" rig, CameraManager, PlanetariumCamera with the MapObjects of the
     // bodies and vessels in scaled space)
     std::unique_ptr<FlightCamera> camera;
+    // WP-47b: the camera shake (CameraFX, FlightCameraFX, the camera part of AerodynamicsFX); its real-time clock accumulates the frames
+    std::unique_ptr<cameras::CameraFX> cameraFx;
+    std::unique_ptr<cameras::FlightCameraFX> flightCameraFx;
+    std::unique_ptr<cameras::AerodynamicsFXCamera> aeroCameraFx;
+    float cameraFxClock = 0.0f;
     CameraManager cameraManager;
     std::unique_ptr<InteriorHost> interior;  // WP-34a: the cockpit interiors (interior_host.hpp)
     std::unique_ptr<PlanetariumCamera> mapCamera;
@@ -827,6 +839,30 @@ static double HighestPeakOfMods(const PQS& sphere) {
     for (const PQS* child : sphere.childSpheres)
         for (size_t i = child->childMods.size(); i-- > 0;) child->childMods[i]->VisitSerialized(add);
     return num;
+}
+
+void GameHost::Impl::StartSceneCamera() {
+    StopSceneCamera();
+    if (!sceneCameraEnabled || HighLogic::CurrentGame() == nullptr) return;
+    auto host = std::make_unique<SceneCameraHost>();
+    if (scene == static_cast<int>(GameScenes::EDITOR) && editor) {
+        host->StartEditor(*editor);
+    } else if (scene == static_cast<int>(GameScenes::SPACECENTER)) {
+        AttachHeightPqs();
+        host->StartSpaceCenter(Kerbin(), uiHover);
+    } else {
+        return;
+    }
+    sceneCamera = std::move(host);
+    SceneCameraHost* c = sceneCamera.get();
+    loop->AddScript("KspHost.SceneCamera", PlayerLoop::TimingOrderKey(TimingManager::TimingStage::Normal), Delegate<void()>::Bind(c, &SceneCameraHost::Update),
+                    Delegate<void()>(), Delegate<void()>());
+}
+
+void GameHost::Impl::StopSceneCamera() {
+    if (!sceneCamera) return;
+    loop->RemoveScript("KspHost.SceneCamera");
+    sceneCamera.reset();
 }
 
 void GameHost::Impl::AttachHeightPqs() {
@@ -1434,11 +1470,22 @@ void GameHost::Impl::Flight::StartCameras() {
         const double d[1] = {static_cast<double>(duration)};
         im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, message.c_str(), d, 1);  // ScreenMessageStyle.UPPER_CENTER
     };
+    cameraFx = std::make_unique<cameras::CameraFX>();
+    cameraFx->Awake();
+    cameraFxClock = 0.0f;
+    cameras::CameraFXCollection::realtimeSinceStartup = [this] { return cameraFxClock; };
     FlightCamera::env = e;
     camera = std::make_unique<FlightCamera>();
     camera->Awake();
     camera->Start();
     camera->Startup();
+    flightCameraFx = std::make_unique<cameras::FlightCameraFX>();
+    flightCameraFx->env.mapEnabled = [this] { return MapShown(); };
+    flightCameraFx->Start();
+    aeroCameraFx = std::make_unique<cameras::AerodynamicsFXCamera>();
+    aeroCameraFx->mapEnabled = [this] { return MapShown(); };
+    aeroCameraFx->Awake();
+    aeroCameraFx->Start();
     // Vessel.OnSaveFlightState reads FlightCamera.CamHdg / CamPitch / CamMode for the active vessel (Vessel.cs:3617)
     Vessel::env.flightCamera = [](float& camHdg, float& camPitch, int& camMode) {
         if (FlightCamera::fetch == nullptr) return;
@@ -1664,6 +1711,10 @@ void GameHost::Impl::Flight::StopCameras() {
     interior.reset();  // WP-34a
     cameraManager.OnDestroy();
     camera.reset();
+    aeroCameraFx.reset();
+    flightCameraFx.reset();
+    cameraFx.reset();
+    cameras::CameraFXCollection::realtimeSinceStartup = nullptr;
     CameraMouseLook::SetMouseLook(false);  // CameraMouseLook.OnLevelLoaded
     FlightCamera::env = FlightCameraEnvironment{};
     PlanetariumCamera::env = PlanetariumCameraEnvironment{};
@@ -1813,6 +1864,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     // Mouse.Update (Mouse.cs:223, the Mouse MonoBehaviour): button states, taps and double clicks the cameras read
     KSP_FRAME_LAP("loop: coroutines, phases");
     Mouse::Update();
+    cameraFxClock = f32store(fx(cameraFxClock) + fx(im.unscaledDeltaTime));
     // Time.timeSinceLevelLoad (Vessel.LateUpdate's bounce check at 5 s and updateSituation after 0.5 s read it)
     Vessel::env.timeSinceLevelLoad += Time::deltaTime;
     Vessel::env.deltaTime = Time::deltaTime;
@@ -1882,6 +1934,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     eva->ResumeAfterUpdate();  // the same pass: the kerbals' coroutines (WP-32b)
     tw.ResumeAfterUpdate();  // the same pass: autoWarpTo's `yield return null` (TimeWarp.cs:812), CancelAutoWarp's DelayedCallback (:729)
     KSP_FRAME_LAP("update: staging, mouse coroutines");
+    if (aeroCameraFx) aeroCameraFx->Update();  // AerodynamicsFX.Update (AerodynamicsFX.cs:106)
     models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
 }
 
@@ -1898,7 +1951,10 @@ void GameHost::Impl::Flight::LateUpdateScript() {
     if (sasUi && FlightGlobals::ActiveVessel != nullptr) sasUi->LateUpdate(*FlightGlobals::ActiveVessel);  // VesselAutopilotUI.cs:50
     // the camera controllers' LateUpdate (DESIGN 1.3: after pack / unpack): FlightCamera, then PlanetariumCamera on the map objects'
     // poses of this frame
+    if (flightCameraFx) flightCameraFx->LateUpdate();
+    if (aeroCameraFx) aeroCameraFx->LateUpdate();
     if (camera) camera->LateUpdate();
+    if (cameraFx) cameraFx->FX.EndOfFrame();  // the fades' RemoveSelf (CameraFXModules/Fade.cs)
     if (mapCamera) {
         SyncMapObjects();
         mapCamera->LateUpdate();
@@ -2092,6 +2148,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
     }
     if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Start();
     processing.Start();
+    StartSceneCamera();  // WP-47b
     ReseedUnityRandom();  // WP-FIX-11: after the scene's PQS seeded it, as KSP's scene scripts do
     // FlightAutoSave.cs:36 (Start: CurrentGame.Parameters.Flight.CanAutoSave)
     if (s == GameScenes::FLIGHT && HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Parameters->Flight.CanAutoSave)
@@ -2208,6 +2265,7 @@ void GameHost::Impl::EndScene() {
     if (autoSave) scheduler.StopCoroutine(autoSave);
     autoSave.reset();
     recovery.reset();
+    StopSceneCamera();  // WP-47b: before the editor and the scene's bodies
     if (missions) missions->OnSceneEnd();
     commnet.SceneEnd();  // WP-39c: while the scene's vessels and scenario modules exist
     if (spaceCenter) spaceCenter->End();
@@ -3493,6 +3551,18 @@ void GameHost::CameraInfo(kspcore_camera_info& o) {
         o.map_min_distance = mc.minDistance > mc.minRadiusDistance ? mc.minDistance : mc.minRadiusDistance;
         o.map_max_distance = mc.maxDistance;
     }
+}
+
+void GameHost::EnableSceneCamera(bool enabled) {
+    if (impl_->sceneCameraEnabled == enabled) return;
+    impl_->sceneCameraEnabled = enabled;
+    impl_->StartSceneCamera();
+}
+
+void GameHost::SceneCameraInfo(kspcore_scene_camera_info& out) {
+    out = kspcore_scene_camera_info{};
+    out.struct_size = sizeof out;
+    if (impl_->sceneCamera) impl_->sceneCamera->Info(out);
 }
 
 size_t GameHost::CameraMapTargets(const char** names, size_t capacity) {

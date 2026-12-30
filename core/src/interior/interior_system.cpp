@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "ksp/cameras/camera_fx.hpp"
 #include "ksp/cameras/flight_camera.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/core/log.hpp"
@@ -70,9 +71,18 @@ void InternalCamera::SetFOV(float fieldOfView) {
     currentZoom = baseZoom;
 }
 
-// InternalCamera.cs:89 (CameraFX has no effects here; TrackIR and the SpaceNavigator are not ported: viewPointOffset stays zero)
+// InternalCamera.cs:89 (TrackIR and the SpaceNavigator are not ported: viewPointOffset stays zero)
 void InternalCamera::UpdateState() {
     localRotation = UnityNative::Euler(Vector3f(currentPitch, currentRot, 0.0f));
+    shakeOffset = Vector3f::zero();
+    if (cameras::CameraFX::Instance != nullptr && cameras::CameraFX::Instance->FX.Count() > 0) {
+        cameras::CameraFXCollection& stack = cameras::CameraFX::Instance->FX;
+        // KSP shakes initialPosition (the eye, the pose's own position here); the wobbles only add, so the offset is shaken from zero
+        shakeOffset = stack.GetLocalPositionFX(Vector3f::zero(), f32store(fx(0.01f) * fx(GameSettings::CAMERA_FX_INTERNAL)),
+                                               cameras::Views::FlightInternal);
+        localRotation = stack.GetLocalRotationFX(localRotation, f32store(fx(0.1f) * fx(GameSettings::CAMERA_FX_INTERNAL)),
+                                                 cameras::Views::FlightInternal);
+    }
     currentFoV = Mathf::Lerp(currentFoV, f32store(f32store(fx(currentModZoom) * fx(initialZoom)) * fx(currentZoom)),
                              f32store(fx(Time::deltaTime) * 10.0f));
 }
@@ -377,7 +387,7 @@ bool InteriorSystem::CameraPose(Pose& out) const {
         position = t != nullptr ? t->PointToRoot(inSeat) : m.root.PointToRoot(inSeat);
         rotation = t != nullptr ? t->RotationToRoot() : m.root.rotation;
     }
-    out.position = position;
+    out.position = position + rotation * camera.shakeOffset;
     out.rotation = rotation * camera.localRotation;
     return true;
 }

@@ -12975,3 +12975,47 @@ action groups launcher from `kspcore_action_groups_app` and, while `editor_open`
 fed by the same calls) with the flight UI hidden. Gauges: project each part with `gauge_shown`, nearest first; the edge highlight is already in
 `kspcore_part_state.highlight`. Portraits: render a picture per `visible` entry, show the buttons on hover. Send the commands for clicks; read F10 /
 F11 nowhere (core does). Screen messages of style 3, slot 6 replace one another.
+
+## WP-47b: editor and space center cameras, camera shake (branch `wp47b`)
+
+Code: `include/ksp/cameras/{camera_fx,editor_camera,space_center_camera,camera_prefabs}.hpp` with `src/cameras/`, `src/host/scene_camera_host.cpp`,
+`include/kspcore/kspcore_camera.h` (`kspcore_scene_camera_enable` / `_get`; ABI version unchanged).
+
+- **Editor**: VABCamera and SPHCamera with their limits, smoothing, bindings, `EditorBounds` of the hall that matches the facility level, and the
+  restart / craft load events. **Space center**: SpaceCenterCamera2 (1.12.5's camera; nothing calls `SpaceCenterCamera` and there is no "move to a
+  facility" camera). **Shake**: CameraFX, the wobble and fade modules, FlightCameraFX (g-force, ground roll, atmosphere, engines, separation,
+  explosions, collisions, splashdown) with `CAMERA_FX_EXTERNAL` / `_INTERNAL`, and the camera part of AerodynamicsFX; applied to the flight camera and
+  the IVA camera. Landing legs have no CameraFX caller in KSP: they shake through ground roll and collision events.
+- **As in KSP**: an empty editor locks the camera controls until a root part is placed (EditorLogic.cs:1255); only the Mach wobble of
+  AerodynamicsFX is ever added, its amplitude from the re-entry slope.
+- **Data**: serialized values of the components, extracted from the clean install by `tools/wp47b/extract_cameras.py` (origin file, path id and
+  sha256 per block in `camera_prefabs.hpp`). `camera_prefabs.hpp` sha256 `9d8cd28b0a06ae3c39fa15b0a2f7df347b775eff6e3b698414114d9fe671f145`,
+  `tests/data/wp47b_prefabs.json` `23e23bf6010cdcb454769dc1bc7a2e3f6596e2221b9801bf72f15cb566548666`,
+  `tests/data/wp47b_reference.json` `12e4036ab445b37b4ffb61631d2eb37a422d9a7851f897b9b646d60ab3c58fd6`.
+- **Gate** (`tests/test_cameras_wp47b.cpp` against `tools/wp47b/camera_reference.py`), bit comparison, 0 ULP, no exclusions:
+
+  | sessions | frames | values per frame |
+  |---|---|---|
+  | VAB / SPH, 24 | 2880 | 22 |
+  | space center, 15 | 1800 | 16 |
+  | launch with the shake, 5 | 1650 | 26 and the module count |
+
+  `capi.scene_cameras` drives both scene cameras through the C ABI. The shake draws from its own random generator and reads the vessel only, so it
+  cannot move the simulation state.
+- **State hashes unchanged** by the shake: `capi.flight_slice_twin` `98776b45d794cd63`, `capi.kerbalx_orbit` `03a5e7d8672dc305` (the value builds of other
+  branches from the same main write).
+- **Deviations**: wobble seeds use a chosen instance id (Unity's `GetInstanceID` cannot be reproduced); random draws are not Unity's global
+  generator; `PerlinNoise` is UNVERIFIED against the native; TrackIR and SpaceNavigator are not ported; the SPH camera starts from the origin, not
+  from the pose of the scene's camera object.
+- **Found, not changed**: the scene files serialize values for FlightCamera and InternalCamera that differ from the C# initialisers core uses since
+  WP-UE-03 / WP-34a (FlightCamera: minPitch -1.6, minDistance 0.5, minHeight 3, zoomScaleFactor 0.6, orientationSharpness 0.5; InternalCamera:
+  minZoom 1.5, maxZoom 0.125, pitch -80..45, maxRot 80). They are recorded in `camera_prefabs.hpp`; applying them changes the existing camera
+  gates, so it needs its own package.
+- **Left**: cutscene cameras and camera key frame events, `onUndock` is never fired by core (no shake on undocking), and the Unreal side below.
+
+What the shell has to do:
+- Call `kspcore_scene_camera_enable(sim, 1)` once per game. After each frame read `kspcore_scene_camera_get`: in the editor apply the pose to the
+  view camera and stop calling `kspcore_editor_set_camera`; at the space center apply it (position relative to Kerbin's centre, near clip, FoV).
+- Keep sending the mouse buttons, axes and keys in the input frame, and `ui_hover_lock` when the pointer is over a panel; lock the cursor while the
+  right button orbits.
+- The flight shake needs no call: it is in the flight camera pose.
