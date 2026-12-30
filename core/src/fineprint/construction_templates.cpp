@@ -541,7 +541,7 @@ void OrbitalConstructionContract::SetupRenderer() {
 
 // OrbitalConstructionContract.cs:406
 void OrbitalConstructionContract::CleanupRenderer() {
-    if (orbitRendererSet && L::FinePrintEnvironment::cleanupOrbitRenderer) L::FinePrintEnvironment::cleanupOrbitRenderer();
+    if (orbitRendererSet && L::FinePrintEnvironment::cleanupOrbitRenderer) L::FinePrintEnvironment::cleanupOrbitRenderer(*Root());
 }
 
 // ================================================================================================================================ VesselRepairContract
@@ -902,7 +902,7 @@ void VesselRepairContract::SetupRenderer() {
 
 // VesselRepairContract.cs:594
 void VesselRepairContract::CleanupRenderer() {
-    if (orbitRendererSet && L::FinePrintEnvironment::cleanupOrbitRenderer) L::FinePrintEnvironment::cleanupOrbitRenderer();
+    if (orbitRendererSet && L::FinePrintEnvironment::cleanupOrbitRenderer) L::FinePrintEnvironment::cleanupOrbitRenderer(*Root());
 }
 
 }  // namespace ksp::Contracts::Templates

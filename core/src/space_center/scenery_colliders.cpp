@@ -179,6 +179,10 @@ SceneryColliders ParseSceneryColliders(std::string_view text, std::string_view m
             l.prefabPath = jl.value("prefabPath", std::string());
             if (jl.contains("additionalprefabPaths")) l.additionalPrefabPaths = jl.at("additionalprefabPaths").get<std::vector<std::string>>();
             l.spawnPoints = ParseSpawnPoints(jl);
+            l.launchSiteName = jl.value("launchSiteName", std::string());
+            l.poiName = jl.value("poiName", std::string());
+            l.nodeType = jl.value("nodeType", 0);
+            l.requiresPOIVisit = jl.value("requiresPOIVisit", 0) != 0;
             out.launchSites.push_back(std::move(l));
         }
     if (doc.contains("facilities"))

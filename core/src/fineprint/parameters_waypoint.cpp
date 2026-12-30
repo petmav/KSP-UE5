@@ -374,7 +374,7 @@ void SpecificOrbitParameter::OnLoad(ConfigNode& node) {
 // SpecificOrbitParameter.cs:208
 void SpecificOrbitParameter::OnUpdate() {
     if (!L::FlightIsReady(Root()->ContractState(), Contract::State::Active, true)) return;
-    Orbit* driverOrbit = L::FinePrintEnvironment::orbitRendererDriverOrbit ? L::FinePrintEnvironment::orbitRendererDriverOrbit() : nullptr;
+    Orbit* driverOrbit = L::FinePrintEnvironment::orbitRendererDriverOrbit && orbit != nullptr ? L::FinePrintEnvironment::orbitRendererDriverOrbit(*orbit) : nullptr;
     const bool flag = rendererSetUp && driverOrbit != nullptr && L::VesselAtOrbit(driverOrbit, deviationWindow);
     if (State() == ParameterState::Incomplete) {
         if (rendererSetUp) rendererActiveDraw = true;
@@ -401,7 +401,7 @@ void SpecificOrbitParameter::SetupRenderer() {
 }
 // SpecificOrbitParameter.cs:261
 void SpecificOrbitParameter::CleanupRenderer() {
-    if (rendererSetUp && L::FinePrintEnvironment::cleanupOrbitRenderer) L::FinePrintEnvironment::cleanupOrbitRenderer();
+    if (rendererSetUp && L::FinePrintEnvironment::cleanupOrbitRenderer) L::FinePrintEnvironment::cleanupOrbitRenderer(*Root());
 }
 // SpecificOrbitParameter.cs:290
 void SpecificOrbitParameter::ValidateOrbit() {

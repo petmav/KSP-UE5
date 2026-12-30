@@ -1,0 +1,241 @@
+{
+ "origin": "core/tools/wpue71/overlay_reference.py (decompiled Assembly-CSharp/OverlayGenerator.cs)",
+ "cases": [
+  {
+   "name": "lines_mono",
+   "config": {
+    "MapResolution": 64,
+    "InterpolationLevel": 3,
+    "LoOpacity": 0.5,
+    "HiOpacity": 0.75,
+    "GridWeight": 0.5,
+    "LoColor": 0.01,
+    "HiColor": 1.5,
+    "CapPixels": 8,
+    "FilterMode": 2
+   },
+   "style": 1,
+   "mode": 0,
+   "cutoff": 0,
+   "color": [
+    0.20000000298023224,
+    0.4000000059604645,
+    0.800000011920929,
+    1.0
+   ],
+   "min": 0.019999999552965164,
+   "max": 0.25,
+   "seed": 12345,
+   "fnv1a64": "647187faba0fe7c8",
+   "pixels": {
+    "0,0": [
+     40,
+     80,
+     161,
+     161
+    ],
+    "5,9": [
+     21,
+     42,
+     81,
+     75
+    ],
+    "64,32": [
+     67,
+     135,
+     255,
+     184
+    ],
+    "100,41": [
+     16,
+     33,
+     65,
+     64
+    ],
+    "3,61": [
+     21,
+     42,
+     82,
+     81
+    ]
+   }
+  },
+  {
+   "name": "dots_inverse",
+   "config": {
+    "MapResolution": 64,
+    "InterpolationLevel": 3,
+    "LoOpacity": 0.5,
+    "HiOpacity": 0.75,
+    "GridWeight": 0.5,
+    "LoColor": 0.01,
+    "HiColor": 1.5,
+    "CapPixels": 8,
+    "FilterMode": 2
+   },
+   "style": 2,
+   "mode": 1,
+   "cutoff": 20,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "min": 0.019999999552965164,
+   "max": 0.25,
+   "seed": 7,
+   "fnv1a64": "6da69bcc50d73f77",
+   "pixels": {
+    "0,0": [
+     150,
+     0,
+     150,
+     152
+    ],
+    "5,9": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "64,32": [
+     255,
+     0,
+     255,
+     182
+    ],
+    "100,41": [
+     62,
+     0,
+     62,
+     69
+    ],
+    "3,61": [
+     75,
+     0,
+     75,
+     76
+    ]
+   }
+  },
+  {
+   "name": "solid_green",
+   "config": {
+    "MapResolution": 64,
+    "InterpolationLevel": 3,
+    "LoOpacity": 0.5,
+    "HiOpacity": 0.75,
+    "GridWeight": 0.5,
+    "LoColor": 0.01,
+    "HiColor": 1.5,
+    "CapPixels": 8,
+    "FilterMode": 2
+   },
+   "style": 3,
+   "mode": 2,
+   "cutoff": 50,
+   "color": [
+    0.8999999761581421,
+    0.10000000149011612,
+    0.30000001192092896,
+    1.0
+   ],
+   "min": 0.019999999552965164,
+   "max": 0.25,
+   "seed": 99,
+   "fnv1a64": "d3c18d5cd116f891",
+   "pixels": {
+    "0,0": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "5,9": [
+     111,
+     69,
+     0,
+     83
+    ],
+    "64,32": [
+     255,
+     134,
+     0,
+     191
+    ],
+    "100,41": [
+     184,
+     184,
+     0,
+     144
+    ],
+    "3,61": [
+     41,
+     17,
+     0,
+     30
+    ]
+   }
+  },
+  {
+   "name": "solid_blue_ksp_size",
+   "config": {
+    "MapResolution": 256,
+    "InterpolationLevel": 4,
+    "LoOpacity": 0.5,
+    "HiOpacity": 0.75,
+    "GridWeight": 0.5,
+    "LoColor": 0.01,
+    "HiColor": 1.5,
+    "CapPixels": 32,
+    "FilterMode": 2
+   },
+   "style": 3,
+   "mode": 3,
+   "cutoff": 0,
+   "color": [
+    0.8999999761581421,
+    0.10000000149011612,
+    0.30000001192092896,
+    1.0
+   ],
+   "min": 0.019999999552965164,
+   "max": 0.25,
+   "seed": 5,
+   "fnv1a64": "e4e38937d11e9172",
+   "pixels": {
+    "0,0": [
+     255,
+     0,
+     244,
+     191
+    ],
+    "5,9": [
+     254,
+     0,
+     244,
+     191
+    ],
+    "64,32": [
+     72,
+     0,
+     255,
+     191
+    ],
+    "100,41": [
+     202,
+     0,
+     170,
+     191
+    ],
+    "3,61": [
+     108,
+     0,
+     78,
+     91
+    ]
+   }
+  }
+ ]
+}

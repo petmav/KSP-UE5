@@ -52,6 +52,7 @@
 
 #include "ksp/host/game_host.hpp"
 #include "host_internal.hpp"
+#include "map_host.hpp"
 
 namespace ksp::host {
 namespace {
@@ -442,6 +443,7 @@ void CareerHost::Prepare(CoroutineScheduler& scheduler, const std::string& gameR
     m.active = true;
     m.home = &home;
     m.Seams(scheduler, gameRoot);
+    MapRegistry::Install();  // WP-UE-71: waypoints, NavWaypoint and the contracts' orbits reach the map
     m.science.Install();
     if (GameVariables::Instance == nullptr) {
         m.variables = std::make_unique<GameVariables>();
@@ -553,6 +555,7 @@ void CareerHost::End() {
     if (m.spaceCenter) m.spaceCenter->OnDestroy();
     m.spaceCenter.reset();
     m.variables.reset();
+    MapRegistry::Clear();  // WP-UE-71
     m.science.Uninstall();
     ClearCareerHooks();
     ScienceEnvironment::Reset();
