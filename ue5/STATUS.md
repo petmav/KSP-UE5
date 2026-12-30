@@ -1956,3 +1956,44 @@ captures was not measured; the inside is a second full-screen scene and is the p
 Tools: `Tools/extract_iva_kerbals.py`; material `M_KspInterior` (`Scripts/create_materials.ps1 -Only KspCreateInteriorMaterials`). Tests
 (`KspUe5.Interior`, `-Render`, pictures in `Saved/Interior`): `Crew` (Kerbal X: keys, look, zoom, seats, portraits), `Pod` (Mk1, lever, the window
 and orbit), `Plane` (Aeris 3A on the runway).
+
+## Reentry flames, transonic vapour, ground effect of engines (WP-UE-65, branch `wpue65`)
+
+Flight only. Core says what shows (`kspcore_fx_air.h`, `FKspSim::ReadAirFx`), `UKspAirFxView` (KspShell) draws it. Data:
+`Tools/extract_air_fx.py --game <copy> --out GameAssets` (`fx/air.json`, the flame texture, the airspeed noise, the particle materials).
+Without the extraction the flames use a white texture and there is no ground effect and no noise. `M_KspReentryFlame` is new
+(`Scripts/create_materials.ps1`; only that asset is committed).
+
+- **Flames and vapour**: every visible part mesh gets an instanced copy with one instance per pass of the game's replacement shader
+  (19, 9 or 4 by its level of detail), the vertex work redone in the material. An orthographic depth picture from upstream (512 x 512,
+  only while they show; `ksp.AeroFxDepth 0` turns it off) keeps them off what the ship covers. Thrown-off pieces and other ships are
+  part meshes like any other.
+- **Glow light**: a directional light along the air stream on lighting channel 1, which only part meshes get.
+- **Ground effect**: the game's surface, water and launch pad particle systems through the existing particle simulation, as guest systems
+  with the start alpha and the push of the game's scripts.
+- **Sound**: the airspeed noise as a looped 2D voice at core's volume and pitch.
+
+**Deviations**: the noise is sampled at the vertex' own UV scrolled by time (the game also turns the object's world position into it);
+the layers add in linear light with a gain of 0.5 (the game adds display values); the glow light casts no shadow and a negative
+intensity of the game's blend is not drawn; kerbals on EVA get no flames; the depth picture is one for the whole scene.
+
+**Tests** (`KspUe5.AirFx.Reentry/Vapour/Ground/Grass/Water`, with a game copy and `-Render`; pictures in `Saved/Shots/wpue65`). Cost in
+a reentry of the Jumping Flea (33 mesh copies): the view's update 0.01 ms, drawing a 1280 x 720 capture with the ship in view 12.2 ms
+with and 12.1 ms without the copies. With the effect off the ship is drawn and lit as usual (103144 pixels differ with the flames, 5766
+with the ship against the bare sky; `reentry_day_on/off/noship`). What the pictures show:
+
+- reentry, side: an orange trail streaming off the pod, the single passes visible as streaks; from behind: rays around the hull;
+- Mach 1.01 on an ascent (6.3 km): intensity 0.002, which cannot be seen: the game's values give as little there;
+- 489 m/s at 2 km (Mach 1.43, intensity 0.11): white streaks off the rocket's parts;
+- launch pad: the pad's smoke as pale puffs on both sides of the rocket; water: faint spray streaks around the smoke column;
+  grass: the effect emits (scale 0.17 to 0.27) but cannot be told from the engine's own smoke in the picture.
+
+No picture was compared with the running game.
+
+**Seen on the merged branch, not from this package's view**: `KspUe5.Tools.Inventory` fails with a clean (vanilla) game copy as the
+game root, with and without the two calls of `UKspAirFxView` in the flight's frame. It was not run against `origin/main` alone or with
+another game root.
+
+**Found, not changed**: a flight that is left while core still holds a vessel it has just placed (`/setposition`) leaves the next flight of
+the same process without staging for a while; the tests run on until the hold is over.
+

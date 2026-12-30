@@ -23,6 +23,7 @@
 #include "KspEvaView.h"
 #include "KspFx.h"
 #include "KspMapValues.h"
+#include "KspAirFxView.h"
 #include "KspMapView.h"
 #include "KspInteriorHost.h"
 #include "KspPanelsHost.h"
@@ -57,6 +58,9 @@ static TAutoConsoleVariable<int32> CVarKspHud(TEXT("ksp.Hud"), 1, TEXT("Show the
 
 static TAutoConsoleVariable<int32> CVarKspSky(TEXT("ksp.Sky"), 1,
 	TEXT("The sky of the extracted game assets (scaled bodies, skybox, atmosphere). 0: the sunlight only. Read when a scene is built."));
+
+static TAutoConsoleVariable<int32> CVarKspAeroFxDepth(TEXT("ksp.AeroFxDepth"), 1,
+	TEXT("Keep the reentry flames off what the ship upstream covers (a depth picture of the ship from upstream, every frame the flames show)."));
 
 static TAutoConsoleVariable<int32> CVarKspScenery(TEXT("ksp.Scenery"), 1, TEXT("Draw the Kerbal Space Center from the extracted game assets."));
 
@@ -370,6 +374,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	if (Effects)
 	{
 		Effects->Reset();   // plumes and sounds of the old scene
+		if (AirFx)
+		{
+			AirFx->Reset();
+		}
 	}
 	if (Scenery)
 	{
@@ -466,6 +474,11 @@ void UKspSimSubsystem::StopSim()
 		UE_LOG(LogKspShell, Log, TEXT("effects: %d missing asset(s), %d one-shot(s)"), Effects->GetMissingCount(), Effects->GetOneShotCount());
 		Effects->Reset();
 		Effects = nullptr;
+		if (AirFx)
+		{
+			AirFx->Reset();
+			AirFx = nullptr;
+		}
 	}
 	if (Scenery)
 	{
@@ -1562,7 +1575,37 @@ void UKspSimSubsystem::UpdateEffects()
 	{
 		Eva->AddEffects(Frame);
 	}
+	// reentry flames, vapour, the engines' ground effect and the airspeed noise (WP-UE-65)
+	if (!AirFx)
+	{
+		AirFx = NewObject<UKspAirFxView>(this);
+		AirFx->AssetDir = FKspGame::GetConfig().ExtractionRoot;
+	}
+	FKspAirFx Air;
+	Sim->ReadAirFx(Air);
+	FKspAirFxContext AirContext;
+	AirContext.Parts = &PartInstances;
+	AirContext.Camera = Frame.Camera.GetLocation();
+	AirContext.Dt = Frame.Dt;
+	AirContext.bPaused = Frame.bPaused;
+	AirContext.bHidden = Frame.bHidden;
+	AirContext.SunFactor = Frame.SunFactor;
+	AirContext.bDepth = CVarKspAeroFxDepth.GetValueOnGameThread() != 0;
+	if (Active)
+	{
+		AirContext.Pivot = Anchor.ToWorld(Active->Com);
+		AirContext.ActiveRootPart = int32(Active->PartCount) > 0 ? Sim->Parts()[int32(Active->FirstPart)].Id : 0u;
+		for (const FKspPartState& Part : Sim->Parts())
+		{
+			if (Part.VesselId == Active->Id)
+			{
+				AirContext.ActiveParts.Add(Part.Id);
+			}
+		}
+	}
+	AirFx->AddEffects(Air, Anchor, AirContext, Frame, Fx);
 	Effects->Update(GetWorld(), Fx, Frame, *PartAssets, FindNode);
+	AirFx->Update(GetWorld(), Air, AirContext);
 }
 
 void UKspSimSubsystem::UpdateSky()

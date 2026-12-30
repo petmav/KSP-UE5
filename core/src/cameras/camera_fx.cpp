@@ -397,6 +397,8 @@ bool ReadAeroVessel(AeroCameraVessel& out) {
     out.packed = v->packed;
     out.speed = v->speed;
     out.mach = v->mach;
+    out.velocity = v->srf_velocity.ToVector3f();
+    out.up = v->vesselTransform.up();
     return true;
 }
 
@@ -437,6 +439,8 @@ void AerodynamicsFXCamera::Update() {
         if (densityFactor < fadeStart) densityFactor = UtilMath::Lerp(0.0, densityFactor, densityFactor * densityCutoffMultiplier);
         densityFactor = dotnet::Math::Pow(densityFactor, PhysicsGlobals::AeroFXDensityExponent1()) * PhysicsGlobals::AeroFXDensityScalar1() +
                         dotnet::Math::Pow(densityFactor, PhysicsGlobals::AeroFXDensityExponent2()) * PhysicsGlobals::AeroFXDensityScalar2();
+        velocity = v.velocity;  // AerodynamicsFX.cs:111-115
+        if (velocity.sqrMagnitude() < 9.9999994E-11f) velocity = v.up;
         airSpeed = v.speed;
         machNumber = static_cast<float>(v.mach);
         state = Mathf::InverseLerp(PhysicsGlobals::AeroFXStartThermalFX(), PhysicsGlobals::AeroFXFullThermalFX(), machNumber);
@@ -451,6 +455,7 @@ void AerodynamicsFXCamera::Update() {
 // AerodynamicsFX.cs:134
 void AerodynamicsFXCamera::LateUpdate() {
     if (densityFactor * airSpeed > 0.0) {
+        velocity = velocity.normalized();
         heatFlux = 0.5 * densityFactor * dotnet::Math::Pow(airSpeed, PhysicsGlobals::AeroFXVelocityExponent());
         FxScalar = static_cast<float>(dotnet::Math::Min(1.0, (heatFlux - kP0) / (5.0 * kP0)));
         state = Mathf::Clamp01(state);

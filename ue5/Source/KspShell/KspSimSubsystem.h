@@ -179,6 +179,7 @@ public:
 	const UKspScatterView* GetScatter() const { return Scatter; }
 	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
 	const UKspEffectsView* GetEffects() const { return Effects; }
+	const class UKspAirFxView* GetAirFx() const { return AirFx; }
 	/** The kerbals outside their ship (WP-UE-32); null until there is one. */
 	const UKspEvaView* GetEva() const { return Eva; }
 	/** Where a part's rig node is in the world (node INDEX_NONE: the part transform), false when the part is not presented. */
@@ -342,6 +343,9 @@ private:
 	/** Plumes and sounds (WP-UE-16b). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspEffectsView> Effects;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UKspAirFxView> AirFx;
 	/** Kerbals outside their ship (WP-UE-32). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspEvaView> Eva;

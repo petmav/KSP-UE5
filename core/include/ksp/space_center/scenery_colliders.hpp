@@ -99,6 +99,7 @@ struct SceneryObjectSpec {
     bool active = true;                 // GameObject.activeSelf
     int layer = 15;                     // GameObject.layer (15 = Local Scenery)
     std::string tag = "Untagged";       // GameObject.tag
+    long long srcPathId = 0;            // the GameObject in sharedassets9 (`src`; WP-UE-65: PadFXReceiver)
     std::string crashObjectName;        // CrashObjectName.objectName on this object ("" none)
     bool mobileLaunchPad = false;       // PositionMobileLaunchPad on this object
     std::string levelGroup;             // root of an UpgradeLevel prefab: the facility id; descendants carry no group
