@@ -274,20 +274,20 @@ void PQSMod_AltitudeAlpha::VisitSerialized(const SerializedFieldVisitor& v) cons
 
 // ---- PQSMod_RemoveQuadMap.cs -------------------------------------------------------------------------------------------
 
-// PQSMod_RemoveQuadMap.cs:26 (no base call)
+// PQSMod_RemoveQuadMap.cs:24 (no base call)
 void PQSMod_RemoveQuadMap::OnSetup() { requirements = PQS::VertexMapCoords; }
 
-// PQSMod_RemoveQuadMap.cs:31
+// PQSMod_RemoveQuadMap.cs:29
 void PQSMod_RemoveQuadMap::OnQuadPreBuild(PQ&) { quadVisible_ = false; }
 
-// PQSMod_RemoveQuadMap.cs:36 (the map is read only until one vertex is in range)
+// PQSMod_RemoveQuadMap.cs:34 (the map is read only until one vertex is in range)
 void PQSMod_RemoveQuadMap::OnVertexBuild(PQSVertexBuildData& vbData) {
     if (quadVisible_) return;
     mapHeight_ = map->GetPixelFloat(vbData.u, vbData.v);
     if (mapHeight_ >= static_cast<double>(minHeight) && mapHeight_ <= static_cast<double>(maxHeight)) quadVisible_ = true;
 }
 
-// PQSMod_RemoveQuadMap.cs:48
+// PQSMod_RemoveQuadMap.cs:46
 void PQSMod_RemoveQuadMap::OnQuadBuilt(PQ& quad) { quad.isForcedInvisible = !quadVisible_; }
 
 void PQSMod_RemoveQuadMap::VisitSerialized(const SerializedFieldVisitor& v) const {

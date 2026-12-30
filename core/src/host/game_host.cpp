@@ -904,8 +904,8 @@ void GameHost::Impl::StartSceneCamera() {
 }
 
 // PSystemSetup.SetSpaceCentre (PSystemSetup.cs:956): Kerbin's sphere is started with the flight camera, here the scene camera, as its target
-// (:976, :993 SetPQSActive -> PQS.ForceStart). KSP throws the quads away in the editor and builds them anew at every return (SetPQSInactive,
-// :1114); here the sphere of the last visit is kept until a flight starts and only follows the camera, so a return costs next to nothing.
+// (SetPQSActive -> PQS.ForceStart, :976 and :993). PSystemSetup.SetPQSInactive throws the quads away in the editor and KSP builds them anew at
+// every return; here the sphere of the last visit is kept until a flight starts and only follows the camera, so a return costs next to nothing.
 // The random numbers and the noise tables are put back after every use, so that a game goes on the same with the ground and without it.
 void GameHost::Impl::StartHomeGround() {
     if (!homeGroundOn || scene != static_cast<int>(GameScenes::SPACECENTER) || HighLogic::CurrentGame() == nullptr) return;
