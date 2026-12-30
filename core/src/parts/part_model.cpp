@@ -11,7 +11,27 @@ namespace ksp {
 
 namespace {
 
+// WP-UE-62: the box of the node's renderer meshes, for the BoxCollider a broken-off piece gets (ModuleDeployablePart.cs:955)
+void RenderBounds(mu::Node& n) {
+    Vector3f low, high;
+    bool any = false;
+    const auto add = [&low, &high, &any](const mu::RenderMesh& m) {
+        for (const Vector3f& v : m.vertices) {
+            if (!any) low = high = v, any = true;
+            low = Vector3f(std::min(low.x, v.x), std::min(low.y, v.y), std::min(low.z, v.z));
+            high = Vector3f(std::max(high.x, v.x), std::max(high.y, v.y), std::max(high.z, v.z));
+        }
+    };
+    if (!n.meshRenderers.empty())
+        for (const mu::RenderMesh& m : n.meshFilters) add(m);
+    for (const mu::SkinnedRendererChunk& s : n.skinnedRenderers) add(s.mesh);
+    if (!any) return;
+    n.renderCenter = (low + high) * 0.5f;
+    n.renderSize = high - low;
+}
+
 void StripNode(mu::Node& n) {
+    RenderBounds(n);
     n.meshFilters.clear();
     n.meshFilters.shrink_to_fit();
     n.cameras.clear();
@@ -96,6 +116,21 @@ Part* PartModel::ParentPart(int node) const {
     return other ? other->part_ : nullptr;
 }
 
+mu::RigPose PartModel::PoseOf(int node, Part*& part) const {
+    const Link* l = LinkOf(node);
+    const std::shared_ptr<PartModel> other = l != nullptr && !l->detached ? l->other.lock() : nullptr;
+    if (other) {
+        part = other->part_;
+        mu::RigPose pose;
+        pose.position = l->position;
+        pose.rotation = l->rotation;
+        pose.scale = l->scale;
+        return pose;
+    }
+    part = part_;
+    return rig_->PartSpace(node);
+}
+
 void PartModel::Detach(int node) {
     links_.erase(std::remove_if(links_.begin(), links_.end(), [node](const Link& l) { return l.node == node; }), links_.end());
     Link l;
@@ -129,6 +164,43 @@ void PartModel::Sample(size_t animation, const AnimationState& state, float time
     if (time < 0.0f) time = 0.0f;
     if (time > state.length) time = state.length;
     rig_->SampleClip(static_cast<int>(animation), clip, time);
+    for (const mu::AnimCurve& c : rig_->Animations()[animation].chunk->clips[static_cast<size_t>(clip)].curves)
+        if (c.type == static_cast<int32_t>(mu::AnimationType::Material)) {
+            colorTimes_[{animation, clip}] = time;
+            break;
+        }
+}
+
+void PartModel::AnimatedColors(std::vector<MaterialColor>& out) const {
+    const size_t first = out.size();
+    for (const auto& [key, time] : colorTimes_) {
+        const mu::RigAnimation& ra = rig_->Animations()[key.first];
+        for (const mu::AnimCurve& c : ra.chunk->clips[static_cast<size_t>(key.second)].curves) {
+            // "_EmissiveColor.r": the colour properties; a curve of a float property is not a colour
+            const size_t dot = c.property.rfind('.');
+            if (c.type != static_cast<int32_t>(mu::AnimationType::Material) || c.keys.empty() || dot == std::string::npos || dot + 2 != c.property.size()) continue;
+            const size_t component = std::string("rgba").find(c.property[dot + 1]);
+            const int node = c.path.empty() ? ra.owner : rig_->FindPath(ra.owner, c.path);
+            if (component == std::string::npos || node < 0) continue;
+            const std::string property = c.property.substr(0, dot);
+            // a later clip of the list writes over an earlier one
+            MaterialColor* entry = nullptr;
+            for (size_t i = first; i < out.size() && entry == nullptr; ++i)
+                if (out[i].node == node && out[i].property == property) entry = &out[i];
+            if (entry == nullptr) {
+                out.push_back({node, false, property, Color(0.0f, 0.0f, 0.0f, 1.0f)});
+                entry = &out.back();
+            }
+            std::vector<Keyframe> keys;
+            keys.reserve(c.keys.size());
+            for (const mu::AnimKey& k : c.keys) keys.emplace_back(k.time, k.value, k.inTangent, k.outTangent);
+            AnimationCurve curve(keys);
+            curve.SetPreWrapMode(WrapMode::ClampForever);
+            curve.SetPostWrapMode(WrapMode::ClampForever);
+            const float v = curve.Evaluate(time);
+            (component == 0 ? entry->color.r : component == 1 ? entry->color.g : component == 2 ? entry->color.b : entry->color.a) = v;
+        }
+    }
 }
 
 void PartModel::SampleState(size_t animation, const std::string& clip, float time) {
@@ -218,12 +290,12 @@ std::vector<int> PartModel::ModelNodes(bool activeOnly) const {
 
 bool PartModel::HasMeshRenderer(int node) const {
     const mu::Node* src = rig_->At(node).src;
-    return src != nullptr && !src->meshRenderers.empty();
+    return src != nullptr && !rig_->At(node).iconOnly && !src->meshRenderers.empty();
 }
 
 bool PartModel::HasRenderer(int node) const {
     const mu::Node* src = rig_->At(node).src;
-    return src != nullptr && (!src->meshRenderers.empty() || !src->skinnedRenderers.empty());
+    return src != nullptr && !rig_->At(node).iconOnly && (!src->meshRenderers.empty() || !src->skinnedRenderers.empty());
 }
 
 int PartModel::FindMeshRenderer(const std::string& name) const {
@@ -270,7 +342,7 @@ LampState* PartModel::Lamp(int node) {
     for (LampState& l : visuals_.lamps)
         if (l.node == node) return &l;
     const mu::Node* src = rig_->At(node).src;
-    if (src == nullptr || src->lights.empty()) return nullptr;
+    if (src == nullptr || rig_->At(node).iconOnly || src->lights.empty()) return nullptr;
     const mu::LightChunk& c = src->lights.front();  // GetComponent<Light>()
     LampState l;
     l.node = node;

@@ -138,6 +138,10 @@ struct CompoundBodyDesc {
     float restitution = 0.0f;
     float maxLinearVelocity = 1.0e5f;
     float maxAngularVelocity = 50.0f;
+    // WP-UE-62: pieces that came off a part (ksp/host/debris_pieces.hpp). A static-only body touches the static world and nothing else, a ghost
+    // touches nothing; neither is seen by a ray or an overlap query, so the vessels' physics cannot tell that it is there.
+    bool staticOnly = false;
+    bool ghost = false;
     float linearDamping = 0.0f;                     // Rigidbody.drag, angularDrag: after the forces the step takes `damping * dt` of the velocity
     float angularDamping = 0.0f;
     bool allowSleeping = false;

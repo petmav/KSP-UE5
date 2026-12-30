@@ -49,6 +49,10 @@ PartModelRig PartModelRig::Build(float rescaleFactor, const std::vector<ModelIns
             r.lr = n.rotation;
             r.ls = n.scale;
             r.src = &n;
+            const RigNode* above = parent >= 0 ? &rig.nodes_[static_cast<size_t>(parent)] : nullptr;
+            r.iconOnly = n.tag == "Icon_Only" || (above && above->iconOnly);
+            // StripComponent with parseChildren: only a tagged object that has the renderer itself takes those below with it
+            r.iconHidden = (n.tag == "Icon_Hidden" && !n.meshRenderers.empty()) || (above && above->iconHidden);
         }
         if (parent >= 0) rig.nodes_[static_cast<size_t>(parent)].children.push_back(idx);
         for (const Node& c : n.children) add(c, idx);
@@ -89,6 +93,22 @@ PartModelRig PartModelRig::Build(float rescaleFactor, const std::vector<ModelIns
         if (mi.name) r.name = *mi.name;
         if (mi.position) r.lp = *mi.position;
         if (mi.rotationEuler) r.lr = UnityNative::Euler(*mi.rotationEuler);
+        if (mi.iconHidden) {  // PartLoader.cs:1846-1853
+            std::vector<int> tagged{inst};
+            const std::vector<int>& kids = rig.nodes_[static_cast<size_t>(inst)].children;
+            tagged.insert(tagged.end(), kids.begin(), kids.end());
+            for (size_t t = 0; t < tagged.size(); ++t) {
+                const RigNode& n = rig.nodes_[static_cast<size_t>(tagged[t])];
+                if (n.src == nullptr || n.src->meshRenderers.empty()) continue;
+                std::vector<int> below{tagged[t]};
+                while (!below.empty()) {
+                    RigNode& b = rig.nodes_[static_cast<size_t>(below.back())];
+                    below.pop_back();
+                    b.iconHidden = true;
+                    below.insert(below.end(), b.children.begin(), b.children.end());
+                }
+            }
+        }
         any = true;
     }
     if (!any) {
@@ -275,7 +295,7 @@ std::vector<PartColliderShape> PartModelRig::Colliders(bool activeOnly) const {
     if (nodes_.empty()) return out;
     std::function<void(int, const std::string&)> rec = [&](int i, const std::string& parentPath) {
         const RigNode& n = nodes_[static_cast<size_t>(i)];
-        if (activeOnly && !n.active) return;  // nor anything below it
+        if (n.iconOnly || (activeOnly && !n.active)) return;  // nor anything below it
         const std::string path = parentPath.empty() ? n.name : parentPath + "/" + n.name;
         if (n.src != nullptr && (n.colliders || !activeOnly)) {
             const RigPose w = PartSpace(i);

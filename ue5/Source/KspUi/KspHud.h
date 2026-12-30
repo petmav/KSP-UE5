@@ -53,6 +53,11 @@ public:
 	static constexpr int32 DigitCells = 6;
 	/** The view-models of the frame just run. */
 	void Update(const FKspHudData& Data);
+	/**
+	 * A running tutorial (WP-UE-57): its input locks (ControlTypes) grey the buttons of what they hold, and with a lesson the map view's
+	 * navball is open or closed as its toggle says (MapNavball; unset: no lesson, the navball as always). Before Update.
+	 */
+	void SetLesson(uint64 InLocks, const TOptional<bool>& MapNavball);
 	/** The pointer is over one of the HUD's panels: the shell reports it as the UI hover lock of the input frame. */
 	bool IsPointerOverUi() const;
 
@@ -102,6 +107,9 @@ private:
 	uint32 EndSerialClosed = 0, EndSerialShown = 0;
 	/** Filter bit -> the number under its button. */
 	TMap<int32, TSharedPtr<STextBlock>> FilterCountTexts;
+	uint64 LessonLocks = 0;
+	TOptional<bool> LessonNavball;
+	void ApplyLesson(bool bMapView);
 	TSharedPtr<SKspNavball> Navball;
 	TSharedPtr<STextBlock> AltMode, AltSign, AltUnit, VerticalSpeed, SpeedTitle, SpeedValue, Heading, Maneuver;
 	TSharedPtr<SWidget> SinkLed;

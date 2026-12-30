@@ -125,7 +125,7 @@ const MovingColliders::Plan* MovingColliders::PlanOf(Part& part) {
         order.pop_back();
         const mu::RigNode& n = rig.At(i);
         for (size_t c = n.children.size(); c-- > 0;) order.push_back(n.children[c]);
-        if (n.src == nullptr || n.src->colliders.empty()) continue;
+        if (n.src == nullptr || n.iconOnly || n.src->colliders.empty()) continue;
         const bool moves = below(i, moved);
         mu::RigPose pose = rig.PartSpace(i);
         if (moves) {

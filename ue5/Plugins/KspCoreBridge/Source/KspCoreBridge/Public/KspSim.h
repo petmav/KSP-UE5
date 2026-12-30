@@ -307,6 +307,33 @@ struct FKspNodeState
 	FTransform Local = FTransform::Identity;
 };
 
+/** The variant a presented part with ModulePartVariants has (kspcore_part_variants_shown, WP-UE-62). */
+struct FKspPartVariant
+{
+	uint32 PartId = 0;
+	uint32 ModelId = 0;
+	int32 Variant = 0;
+};
+
+/** A piece that came off a part and falls (kspcore_debris_pieces, WP-UE-62): the mesh nodes of the part type's template it carries. */
+struct FKspDebrisNode
+{
+	int32 Node = INDEX_NONE;
+	/** Relative to the piece; the scale is the node's whole one. */
+	FTransform Local = FTransform::Identity;
+};
+struct FKspDebris
+{
+	uint32 Serial = 0;
+	uint32 ModelId = 0;
+	/** The variant of the part it came off, INDEX_NONE: none. */
+	int32 Variant = INDEX_NONE;
+	/** As FKspPartState::Position / Rotation. */
+	FVector Position = FVector::ZeroVector;
+	FQuat Rotation = FQuat::Identity;
+	TArray<FKspDebrisNode> Nodes;
+};
+
 /** A Light component of a part's model as its modules leave it (kspcore_lamps, WP-UE-48). */
 struct FKspLamp
 {
@@ -517,7 +544,11 @@ public:
 	TConstArrayView<FKspNodeState> Nodes() const { return NodeView; }
 	/** The part models' lamps and the colours their materials were given (WP-UE-48): complete lists of the last Frame(). */
 	TConstArrayView<FKspLamp> Lamps() const { return LampView; }
+	/** The variants the presented parts have now (WP-UE-62). */
+	TConstArrayView<FKspPartVariant> PartVariants() const { return VariantView; }
 	TConstArrayView<FKspMaterialColor> MaterialColors() const { return ColorView; }
+	/** The thrown-off and broken-off pieces that exist now (WP-UE-62). */
+	TConstArrayView<FKspDebris> Debris() const { return DebrisView; }
 	/** The fairing panels now. Meshes only for the ids not in `Known`. */
 	void ReadFairingPanels(const TSet<uint32>& Known, TArray<FKspFairingPanel>& Out) const;
 	/** The part window's colour picker (KSPCORE_CMD_PART_COLOR): r, g, b of the game's gamma space. */
@@ -605,6 +636,7 @@ private:
 	friend struct FKspEva;
 	friend struct FKspPanels;
 	friend struct FKspSettings;
+	friend struct FKspTutorial;
 	friend struct FKspSpace;
 	friend struct FKspCommNet;
 	FString CommStations;
@@ -621,6 +653,8 @@ private:
 	TArray<FKspNodeState> NodeView;
 	TArray<FKspEvent> EventView;
 	TArray<FKspLamp> LampView;
+	TArray<FKspPartVariant> VariantView;
+	TArray<FKspDebris> DebrisView;
 	TArray<FKspMaterialColor> ColorView;
 	TArray<FKspBodyState> BodyView;
 	TArray<FKspTerrainQuad> QuadAddedView;

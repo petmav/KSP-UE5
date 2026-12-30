@@ -17,6 +17,7 @@ class FKspInputDevice;
 class FKspEvaHost;
 class FKspPanelsHost;
 class FKspPartWindowHost;
+class FKspTutorialHost;
 class SKspHud;
 class UKspEffectsView;
 class UKspEvaView;
@@ -140,6 +141,8 @@ public:
 	TSharedPtr<SKspMapView> GetMapView() const { return Map; }
 	/** The part action window (WP-UE-14b); null without a sim. */
 	FKspPartWindowHost* GetPartWindow() const { return PartWindow.Get(); }
+	/** A running lesson's window and instructor (WP-UE-57); null without a sim. */
+	FKspTutorialHost* GetTutorial() const { return Tutorial.Get(); }
 	/** Hatches, crew list and prompts of kerbals outside (WP-UE-32). */
 	FKspEvaHost* GetEvaHost() const { return EvaHost.Get(); }
 	FKspPanelsHost* GetPanelsHost() const { return PanelsHost.Get(); }
@@ -150,6 +153,8 @@ public:
 	double GetHudSeconds() const { return HudSeconds; }
 	/** Lamps, module colours and fairing panels (WP-UE-48); null before the first presented part. */
 	const UKspPartExtras* GetPartExtras() const { return PartExtras; }
+	/** The actors of the falling pieces (tests). */
+	const TMap<uint32, TObjectPtr<AActor>>& GetDebrisActors() const { return DebrisActors; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
 	/** The bodies of asteroids and comets; null before the first part was drawn. */
@@ -234,6 +239,7 @@ private:
 	void DrawColliderProxies();
 	void UpdatePartActors();
 	void UpdatePartExtras();
+	void UpdateDebris();
 	AActor* SpawnPartActor(const FKspPartState& Part);
 	void DestroyPartActors();
 	void UpdateSky();
@@ -264,6 +270,7 @@ private:
 	bool bHudInViewport = false;
 	TSharedPtr<FKspPartWindowHost> PartWindow;
 	TSharedPtr<FKspEvaHost> EvaHost;
+	TSharedPtr<FKspTutorialHost> Tutorial;
 	TSharedPtr<FKspPanelsHost> PanelsHost;
 	TSharedPtr<SKspMapView> Map;
 	bool bMapInViewport = false;
@@ -313,6 +320,10 @@ private:
 	/** Part id -> the actor that draws it. */
 	UPROPERTY(Transient)
 	TMap<uint32, TObjectPtr<AActor>> PartActors;
+
+	/** Piece serial -> the actor that draws a thrown-off or broken-off piece (WP-UE-62). */
+	UPROPERTY(Transient)
+	TMap<uint32, TObjectPtr<AActor>> DebrisActors;
 
 	/** Part id -> the nodes of that actor. */
 	TMap<uint32, FKspPartInstance> PartInstances;

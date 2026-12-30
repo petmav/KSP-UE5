@@ -16,6 +16,8 @@
 #include "capi_craft.h"
 
 #include "kspcore/kspcore_editor.h"
+#include "kspcore/kspcore_debris.h"
+#include "kspcore/kspcore_variants.h"
 
 #define LOW_TOP 2.05
 #define HIGH_TOP 3.05
@@ -164,6 +166,23 @@ static void leave_flight(void) {
     frames(3);
 }
 
+/* WP-UE-62: kspcore_part_variants_shown says which variant the engine has now */
+static void check_shown(const char* variant) {
+    const kspcore_part_variant_shown* shown = NULL;
+    const size_t n = kspcore_part_variants_shown(sim, &shown);
+    size_t i, hits = 0;
+    for (i = 0; i < n; ++i) {
+        kspcore_part_variant_look look;
+        if (strcmp(kspcore_game_model_name(shown[i].model_id), "liquidEngineMini.v2") != 0) continue;
+        memset(&look, 0, sizeof look);
+        look.struct_size = sizeof look;
+        CHECK(kspcore_game_part_variant_look(shown[i].model_id, shown[i].variant, &look) == 1);
+        CHECK(strcmp(look.name, variant) == 0);
+        ++hits;
+    }
+    CHECK(hits == 1);
+}
+
 /* the craft goes through the editor; `variant` is chosen there with the part's selector (NULL: left as it is) */
 static void edit_and_launch(const char* craft, const char* variant) {
     const kspcore_editor_variant* list = NULL;
@@ -192,17 +211,50 @@ static void edit_and_launch(const char* craft, const char* variant) {
         }
     CHECK(variant == NULL || k < n);
     frames(3);
+    if (variant != NULL) check_shown(variant); /* in the editor */
     r = kspcore_editor_launch(sim, "LaunchPad");
     while (r == 2) r = kspcore_editor_check_answer(sim, 1);
     CHECK(r == 1);
     scene(KSPCORE_SCENE_FLIGHT);
     frames(100);
+    if (variant != NULL) check_shown(variant); /* in flight */
 }
 
 static void launch(const char* craft) {
     CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
     enter_flight();
     frames(100);
+}
+
+static void throw_off_shroud(const char* craft) {
+    const kspcore_debris_piece* pieces = NULL;
+    const kspcore_snapshot_view* s;
+    uint32_t engine = 0, i, serial;
+    double first[3], moved;
+
+    size_t n;
+    launch(craft);
+    s = snap();
+    for (i = 0; i < s->part_count; ++i)
+        if (strcmp(kspcore_game_model_name(s->parts[i].model_id), "nuclearEngine") == 0) engine = s->parts[i].id;
+    CHECK(engine != 0);
+    CHECK(kspcore_debris_pieces(sim, &pieces) == 0);
+    command(KSPCORE_CMD_PART_EVENT, (int)engine, 0, 0.0, 0.0, "Jettison");
+    frames(3);
+    n = kspcore_debris_pieces(sim, &pieces);
+    printf("pieces after Jettison: %u\n", (unsigned)n);
+    CHECK(n >= 1);
+    if (n == 0) return;
+    serial = pieces[0].serial;
+    CHECK(strcmp(kspcore_game_model_name(pieces[0].model_id), "nuclearEngine") == 0);
+    for (i = 0; i < 3; ++i) first[i] = pieces[0].position[i];
+    frames(100);
+    n = kspcore_debris_pieces(sim, &pieces);
+    CHECK(n >= 1 && pieces[0].serial == serial);
+    moved = 0.0;
+    for (i = 0; i < 3 && n >= 1; ++i) moved += (pieces[0].position[i] - first[i]) * (pieces[0].position[i] - first[i]);
+    printf("moved %.3f m in 2 s\n", sqrt(moved));
+    CHECK(moved > 1.0);
 }
 
 int main(int argc, char** argv) {
@@ -253,6 +305,9 @@ int main(int argc, char** argv) {
     /* the two shrouds are on the engine and seen, but their colliders are off until they are thrown away */
     launch(nuclear);
     drop("an engine with its shrouds on", BASE_TOP);
+
+    /* WP-UE-62: the shroud thrown off is a body of its own (kspcore_debris.h): it falls and, after 1 km or in warp, is gone */
+    throw_off_shroud(nuclear);
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();

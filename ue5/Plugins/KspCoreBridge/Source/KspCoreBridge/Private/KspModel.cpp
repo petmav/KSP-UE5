@@ -5,6 +5,7 @@
 
 #include "kspcore/kspcore_c.h"
 #include "kspcore/kspcore_model.h"
+#include "kspcore/kspcore_variants.h"
 
 static_assert(int32(FKspTextureHeader::EContainer::Dds) == KSPCORE_TEX_DDS && int32(FKspTextureHeader::EContainer::Mbm) == KSPCORE_TEX_MBM &&
 	int32(FKspTextureHeader::EContainer::Png) == KSPCORE_TEX_PNG && int32(FKspTextureHeader::EContainer::Jpeg) == KSPCORE_TEX_JPEG &&
@@ -31,6 +32,50 @@ namespace
 		kspcore_model* Model = nullptr;
 		~FModelHandle() { kspcore_model_release(Model); }
 	};
+}
+
+TArray<uint32> FKspModels::VariantParts()
+{
+	FKspFpGuard Guard;
+	const uint32_t* Ids = nullptr;
+	const size_t Count = kspcore_game_variant_parts(&Ids);
+	return TArray<uint32>(Ids, int32(Count));
+}
+
+int32 FKspModels::VariantCount(uint32 ModelId)
+{
+	FKspFpGuard Guard;
+	return kspcore_game_part_variant_count(ModelId);
+}
+
+bool FKspModels::VariantLook(uint32 ModelId, int32 Variant, FKspVariantLook& Out)
+{
+	Out = FKspVariantLook();
+	FKspFpGuard Guard;
+	kspcore_part_variant_look Look = Sized<kspcore_part_variant_look>();
+	if (kspcore_game_part_variant_look(ModelId, Variant, &Look) != 1)
+	{
+		return false;
+	}
+	Out.Name = UTF8_TO_TCHAR(Look.name);
+	Out.bDefault = Look.is_default != 0;
+	Out.Commands.Reserve(Look.command_count);
+	for (uint32 I = 0; I < Look.command_count; ++I)
+	{
+		const kspcore_variant_command& C = Look.commands[I];
+		FKspVariantCommand& Command = Out.Commands.AddDefaulted_GetRef();
+		Command.Kind = FKspVariantCommand::EKind(C.kind);
+		Command.Material = UTF8_TO_TCHAR(C.material);
+		Command.Shader = UTF8_TO_TCHAR(C.shader);
+		Command.Property = FName(UTF8_TO_TCHAR(C.property));
+		Command.Url = UTF8_TO_TCHAR(C.url);
+		Command.Value = FLinearColor(C.value[0], C.value[1], C.value[2], C.value[3]);
+	}
+	for (uint32 I = 0; I < Look.object_count; ++I)
+	{
+		Out.Objects.Emplace(FString(UTF8_TO_TCHAR(Look.objects[I].name)), Look.objects[I].shown != 0);
+	}
+	return true;
 }
 
 bool FKspModels::GetPartRig(uint32 ModelId, FKspPartRig& Out)
@@ -82,6 +127,8 @@ bool FKspModels::GetPartRig(uint32 ModelId, FKspPartRig& Out)
 			FKspAxis::DirectionToUe(FVector(Node.scale[0], Node.scale[1], Node.scale[2])));
 		OutNode.File = Node.file;
 		OutNode.FileNode = Node.file_node;
+		OutNode.bIconOnly = Node.icon_only != 0;
+		OutNode.bIconHidden = Node.icon_hidden != 0;
 	}
 	return true;
 }

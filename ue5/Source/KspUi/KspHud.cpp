@@ -225,6 +225,9 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 			SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Maneuver.ToSharedRef()]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SasModes]
+			// the map view's navball button during a lesson (NavBallToggle; KSPCORE_CMD_TUTORIAL_NAVBALL = 451)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Button("navball_toggle", 451, 0,
+				SNew(STextBlock).Margin(FMargin(12.0f, 2.0f)).Text(FText::FromString(TEXT("NavBall"))).Font(Assets->Font(12)))]
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				SNew(SBox).Visibility(EVisibility::HitTestInvisible).HeightOverride_Lambda([Ball]() { return FOptionalSize(float(Ball->GetDesiredSize().Y)); })
@@ -276,6 +279,38 @@ bool SKspHud::IsPointerOverUi() const
 	return false;
 }
 
+void SKspHud::SetLesson(uint64 InLocks, const TOptional<bool>& MapNavball)
+{
+	if (InLocks != LessonLocks)
+	{
+		SasKey.Reset();   // the SAS mode buttons are made again with what is locked now
+	}
+	LessonLocks = InLocks;
+	LessonNavball = MapNavball;
+}
+
+void SKspHud::ApplyLesson(bool bMapView)
+{
+	// ControlTypes (ControlTypes.cs): SAS, RCS, MAP_TOGGLE, FLIGHTUIMODE
+	const auto Enable = [this](const TCHAR* Name, uint64 Lock)
+	{
+		if (const TSharedPtr<SWidget> Widget = Controls.FindRef(Name))
+		{
+			Widget->SetEnabled((LessonLocks & Lock) == 0);
+		}
+	};
+	Enable(TEXT("sas"), 0x20ull);
+	Enable(TEXT("rcs"), 0x2000000ull);
+	Enable(TEXT("mode_map"), 0x20000000000000ull);
+	for (const TCHAR* Name : { TEXT("mode_staging"), TEXT("mode_docking"), TEXT("mode_maneuver") })
+	{
+		Enable(Name, 0x40000000000000ull);
+	}
+	const bool bToggle = bMapView && LessonNavball.IsSet();
+	Controls["navball_toggle"]->SetVisibility(bToggle ? EVisibility::Visible : EVisibility::Collapsed);
+	Controls["NavballPanel"]->SetVisibility(!bToggle || LessonNavball.GetValue() ? EVisibility::Visible : EVisibility::Collapsed);
+}
+
 void SKspHud::Update(const FKspHudData& Data)
 {
 	const FKspReadoutsView& R = Data.Readouts;
@@ -301,6 +336,7 @@ void SKspHud::Update(const FKspHudData& Data)
 	RebuildStaging(Data.Staging);
 	UpdateFlight(Data.Flight);
 	UpdateModes(Data.FlightUi, Data.bMapView);
+	ApplyLesson(Data.bMapView);
 	UpdateBurn(Data.Burn);
 	UpdateFilter(Data.bMapView, Data.MapFilter, Data.FilterCounts);
 	UpdateMission(Data.Mission);
@@ -445,7 +481,7 @@ void SKspHud::UpdateFlight(const FKspFlightView& Flight)
 			: TSharedRef<SWidget>(SNew(STextBlock).Font(Assets->Font(9)).Text(FText::FromString(Sprites[Mode])));
 		TSharedRef<SWidget> Widget = Button(FName(*FString::Printf(TEXT("sas_mode_%d"), Mode)), KspCommand::SasMode, Mode,
 			SNew(SBox).WidthOverride(24.0f).HeightOverride(24.0f)[Picture]);
-		Widget->SetEnabled(bUsable);
+		Widget->SetEnabled(bUsable && (LessonLocks & 0x20ull) == 0);
 		SasBox->AddSlot().AutoWidth()
 		[
 			SNew(SBorder).Padding(1.0f).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))

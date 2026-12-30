@@ -74,6 +74,7 @@ void BuildRig(const Part& prefab, GameProcess::PartRig& out, std::shared_ptr<con
         mi.model = m.get();
         mi.fromModelNode = mr.fromModelNode;
         mi.parent = mr.parent;
+        mi.iconHidden = mr.iconHidden;
         if (mr.name.has_value()) mi.name = *mr.name;
         mi.scale = mr.scale;
         mi.position = mr.position;
@@ -120,6 +121,8 @@ void BuildRig(const Part& prefab, GameProcess::PartRig& out, std::shared_ptr<con
         GameProcess::PartRigNode n;
         n.name = r.name;
         n.parent = r.parent;
+        n.iconOnly = r.iconOnly;
+        n.iconHidden = r.iconHidden;
         n.position[0] = r.lp.x, n.position[1] = r.lp.y, n.position[2] = r.lp.z;
         n.rotation[0] = r.lr.x, n.rotation[1] = r.lr.y, n.rotation[2] = r.lr.z, n.rotation[3] = r.lr.w;
         n.scale[0] = r.ls.x, n.scale[1] = r.ls.y, n.scale[2] = r.ls.z;
@@ -312,6 +315,20 @@ uint32_t GameProcess::ModelId(const std::string& partName) {
 const char* GameProcess::ModelName(uint32_t id) {
     ProcessState& s = State();
     return id < s.modelNames.size() ? s.modelNames[id].c_str() : "";
+}
+
+Part* GameProcess::Prefab(uint32_t modelId) {
+    ProcessState& s = State();
+    if (!s.databaseLoaded || modelId >= s.modelNames.size()) return nullptr;
+    const AvailablePart* ap = s.data->parts.getPartInfoByName(s.modelNames[modelId]);
+    return ap != nullptr ? ap->partPrefab.get() : nullptr;
+}
+
+std::vector<std::string> GameProcess::PartNames() {
+    std::vector<std::string> names;
+    if (State().databaseLoaded)
+        for (const auto& ap : State().data->parts.loadedParts) names.push_back(ap->name);
+    return names;
 }
 
 const GameProcess::PartRig& GameProcess::Rig(uint32_t modelId) {

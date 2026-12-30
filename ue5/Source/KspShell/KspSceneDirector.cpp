@@ -1,5 +1,7 @@
 #include "KspSceneDirector.h"
 #include "KspSettingsMenu.h"
+#include "KspTutorial.h"
+#include "KspTutorialHost.h"
 #include "KspCareerPanels.h"
 #include "KspCareerShell.h"
 
@@ -32,6 +34,7 @@ const FName UKspSceneDirector::MainMenu(TEXT("MainMenu"));
 const FName UKspSceneDirector::RevertToLaunch(TEXT("RevertToLaunch"));
 const FName UKspSceneDirector::Cancel(TEXT("Cancel"));
 const FName UKspSceneDirector::ExitToMenu(TEXT("ExitToMenu"));
+const FName UKspSceneDirector::QuitScenario(TEXT("QuitScenario"));
 const FName UKspSceneDirector::LeaveAnyway(TEXT("LeaveAnyway"));
 const FName UKspSceneDirector::Abandon(TEXT("Abandon"));
 const FName UKspSceneDirector::OpenVab(TEXT("OpenVab"));
@@ -42,6 +45,8 @@ const FName UKspSceneDirector::LoadGame(TEXT("LoadGame"));
 const FName UKspSceneDirector::ToSpaceCenter(TEXT("ToSpaceCenter"));
 const FName UKspSceneDirector::RecoverVessel(TEXT("RecoverVessel"));
 const FName UKspSceneDirector::Settings(TEXT("Settings"));
+const FName UKspSceneDirector::Training(TEXT("Training"));
+const FName UKspSceneDirector::Scenarios(TEXT("Scenarios"));
 
 namespace
 {
@@ -146,6 +151,7 @@ void UKspSceneDirector::CloseEditor()
 
 void UKspSceneDirector::Shutdown()
 {
+	TrainingMenu.Reset();
 	SettingsMenu.Reset();
 	CloseEditor();
 	RemoveMenu();
@@ -169,6 +175,7 @@ void UKspSceneDirector::Shutdown()
 void UKspSceneDirector::Deinitialize()
 {
 	// the sim subsystem stops its own sim; it may be gone already
+	TrainingMenu.Reset();
 	SettingsMenu.Reset();
 	CloseEditor();
 	RemoveMenu();
@@ -479,10 +486,15 @@ void UKspSceneDirector::ShowPauseMenu()
 		Content.Buttons.Add({ Save, Text(Pause.bSaveEnabled ? TEXT("#autoLOC_360569") : TEXT("#autoLOC_8004249")), Pause.bSaveEnabled, 0 });
 	}
 	const bool bSafe = Pause.ClearToSave == 0;
-	Content.Buttons.Add({ ToSpaceCenter, Text(TEXT("#autoLOC_360586")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
+	// core's main_menu_shown is off only in a SCENARIO_NON_RESUMABLE game (the trainings); their saves also switch off the space center
+	// (PauseMenu.cs: CanLeaveToSpaceCenter), and they have no vessel to recover
+	if (Pause.bMainMenuShown)
+	{
+		Content.Buttons.Add({ ToSpaceCenter, Text(TEXT("#autoLOC_360586")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
+	}
 	const FKspSim& Running = *Sim().GetSim();
 	const FKspVesselState* Active = Running.ActiveVessel();
-	if (Active && KspCareerPanels::CanRecover(Active->Flags, Running.FrameState().DominantBodyId))
+	if (Pause.bMainMenuShown && Active && KspCareerPanels::CanRecover(Active->Flags, Running.FrameState().DominantBodyId))
 	{
 		// core saves the game on this way too, and refuses it as the one above
 		Content.Buttons.Add({ RecoverVessel, FString(TEXT("Recover vessel")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
@@ -491,6 +503,10 @@ void UKspSceneDirector::ShowPauseMenu()
 	if (Pause.bMainMenuShown)
 	{
 		Content.Buttons.Add({ MainMenu, Text(TEXT("#autoLOC_360644")), true, 1 });
+	}
+	else
+	{
+		Content.Buttons.Add({ QuitScenario, Text(TEXT("#autoLOC_360632")), true, 1 });
 	}
 	SetMenu(Content);
 	PauseDialog = EKspPauseDialog::Menu;
@@ -530,6 +546,18 @@ void UKspSceneDirector::ShowExitConfirm()
 	Content.Message = Text(TEXT("#autoLOC_360836"));
 	Content.Buttons.Add({ Cancel, Text(TEXT("#autoLOC_360725")), true, 0 });
 	Content.Buttons.Add({ ExitToMenu, Text(TEXT("#autoLOC_360837")), true, 1 });
+	SetMenu(Content);
+	PauseDialog = EKspPauseDialog::ExitConfirm;
+}
+
+void UKspSceneDirector::ShowExitScenario()
+{
+	// PauseMenu's "LeaveScenario" dialog and drawExitScenarioOptions
+	FKspMenuContent Content;
+	Content.Title = Text(TEXT("#autoLOC_7000034"));
+	Content.Message = Text(TEXT("#autoLOC_360812"));
+	Content.Buttons.Add({ Cancel, Text(TEXT("#autoLOC_360725")), true, 0 });
+	Content.Buttons.Add({ ExitToMenu, Text(TEXT("#autoLOC_360815")), true, 1 });
 	SetMenu(Content);
 	PauseDialog = EKspPauseDialog::ExitConfirm;
 }
@@ -587,6 +615,8 @@ void UKspSceneDirector::ShowMainMenu(const FString& Why)
 	Content.bOpaque = true;
 	Content.Message = Why;
 	Content.Buttons.Add({ StartSandbox, TEXT("Start pad-to-orbit sandbox"), true, 0 });
+	Content.Buttons.Add({ Training, Text(TEXT("#autoLOC_7001035")), true, 0 });
+	Content.Buttons.Add({ Scenarios, Text(TEXT("#autoLOC_7001034")), true, 0 });
 	Content.Buttons.Add({ OpenVab, TEXT("Vehicle Assembly Building"), true, 0 });
 	Content.Buttons.Add({ OpenSph, TEXT("Spaceplane Hangar"), true, 0 });
 	Content.Buttons.Add({ NewGame, TEXT("New game"), true, 0 });
@@ -595,6 +625,7 @@ void UKspSceneDirector::ShowMainMenu(const FString& Why)
 	Content.Buttons.Add({ Settings, Text(TEXT("#autoLOC_900734")), true, 0 });
 	Content.Buttons.Add({ Quit, TEXT("Quit"), true, 0 });
 	CloseSettings();
+	CloseTraining();
 	if (Career)
 	{
 		Career->Close();
@@ -654,9 +685,47 @@ void UKspSceneDirector::CloseSettings()
 	}
 }
 
+FKspTrainingMenu* UKspSceneDirector::GetTraining() const
+{
+	return TrainingMenu && TrainingMenu->IsOpen() ? TrainingMenu.Get() : nullptr;
+}
+
+void UKspSceneDirector::OpenTraining(int32 Set)
+{
+	TrainingMenu = MakeShared<FKspTrainingMenu>(Sim(), Assets.ToSharedRef());
+	TrainingMenu->Cancelled = [this] { ShowMainMenu(); };
+	TrainingMenu->Start = [this](int32 InSet, const FString& Name, bool bRestart)
+	{
+		// the screen goes up now, core's request arrives with the next frame (MainMenu.OnScenarioLoadPipelineFinished)
+		const FString Entry = Name;
+		ShowLoadingScreen();
+		Sim().bHold = false;
+		if (!FKspTutorial::Start(*Sim().MutableSim(), InSet, Entry, bRestart))
+		{
+			CheckFailed(false, TEXT("starting the training"));
+			ShowMainMenu(FKspSim::LastError());
+		}
+	};
+	RemoveMenu();
+	if (!TrainingMenu->Open(Set))
+	{
+		CheckFailed(false, TEXT("reading the training list"));
+		ShowMainMenu(FKspSim::LastError());
+	}
+}
+
+void UKspSceneDirector::CloseTraining()
+{
+	if (TrainingMenu)
+	{
+		TrainingMenu->Close();
+	}
+}
+
 void UKspSceneDirector::ShowLoadingScreen()
 {
 	CloseSettings();
+	CloseTraining();
 	State = EKspShellState::Loading;
 	PauseDialog = EKspPauseDialog::None;
 	bOpeningPause = false;
@@ -762,7 +831,11 @@ void UKspSceneDirector::OnClicked(FName Id)
 		return;   // it stopped in this frame; the next tick says so
 	}
 	FKspSim& Core = *Sim().MutableSim();
-	if (Id == Settings)
+	if (Id == Training || Id == Scenarios)
+	{
+		OpenTraining(Id == Training ? FKspTutorial::Trainings : FKspTutorial::Scenarios);
+	}
+	else if (Id == Settings)
 	{
 		OpenSettings(State == EKspShellState::Flight);
 	}
@@ -868,6 +941,10 @@ void UKspSceneDirector::OnClicked(FName Id)
 		{
 			OnClicked(ExitToMenu);
 		}
+	}
+	else if (Id == QuitScenario)
+	{
+		ShowExitScenario();
 	}
 	else if (Id == ExitToMenu || Id == Abandon || Id == LeaveAnyway)
 	{

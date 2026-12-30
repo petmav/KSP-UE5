@@ -12,6 +12,7 @@
 #include "physics_bubble_fixture.hpp"
 
 #include "ksp/config/config_node.hpp"
+#include "ksp/host/debris_pieces.hpp"
 #include "ksp/host/model_rules.hpp"
 #include "ksp/host/moving_colliders.hpp"
 #include "ksp/host/part_model_host.hpp"
@@ -19,6 +20,7 @@
 #include "ksp/parts/compound_part.hpp"
 #include "ksp/parts/mu_model.hpp"
 #include "ksp/parts/part_model.hpp"
+#include "ksp/parts/part_visuals.hpp"
 #include "ksp/physics/mu_part_colliders.hpp"
 #include "ksp/unity/quaternion_native.hpp"
 
@@ -403,6 +405,73 @@ TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster th
     }
 }
 
+TEST_CASE("WP-UE-62 a panel that breaks leaves the part as pieces of its own, one per renderer, that fall") {
+    if (!wp20b::GameAvailable()) return;
+    // ModuleDeployablePart.cs:963 breakPanels, :943 recurse: a body per renderer below the pivot
+    mu::Node wing = Node("wing", Vector3f(2.0f, 0.0f, 0.0f), {});
+    wing.meshRenderers.emplace_back();
+    wing.renderSize = Vector3f(2.0f, 0.1f, 1.0f);  // PartModelPrototype::StripRenderData's box
+    mu::Node tip = Node("tip", Vector3f(2.0f, 0.0f, 0.0f), {Box(Vector3f(1.0f, 0.1f, 1.0f), Vector3f())});
+    tip.meshRenderers.emplace_back();
+    wing.children = {tip};
+    mu::Node pivot = Node("pivot", Vector3f(40.0f, 0.0f, 0.0f), {});
+    pivot.children = {wing};
+    Scene s({pivot}, {}, [](Part& p) {
+        ConfigNode::NodePtr n = ConfigNode::Parse("name = ModuleDeployableSolarPanel\nisBreakable = True\npivotName = pivot\nsubPartMass = 0.02\npanelDrag = 1\n");
+        REQUIRE(n != nullptr);
+        REQUIRE(p.AddModule(*n) != nullptr);
+    });
+    auto* panel = dynamic_cast<ModuleDeployablePart*>(s.part->FindModuleOfClass("ModuleDeployableSolarPanel"));
+    REQUIRE(panel != nullptr);
+    panel->hasPivot = true;
+    panel->Set<bool>("useAnimation", false);
+    s.part->fields.packed = false;
+    s.Tick();
+    s.models->Install();  // the module hooks (ModuleDeployablePart.cs:963 in the flight scene)
+    REQUIRE(s.models->Debris() != nullptr);
+    CHECK(s.models->Debris()->Pieces().empty());
+    s.World().SetLinearVelocity(s.Body(), Vector3d(0.0, 0.0, 3.0));
+    s.bubble->bubble.PhysicsStep();
+    panel->breakPanels();
+    CHECK(panel->deployState() == ModuleDeployablePart::DeployState::BROKEN);
+    const auto& pieces = s.models->Debris()->Pieces();
+    REQUIRE(pieces.size() == 2);
+    std::vector<Vector3d> at;
+    for (const auto& piece : pieces) {
+        REQUIRE(piece.nodes.size() == 1);
+        CHECK(s.World().GetMass(piece.id) == doctest::Approx(0.02));
+        CHECK(piece.body->origDrag == 1.0f);
+        at.push_back(s.World().GetPosition(piece.id));
+    }
+    // the last renderer first, as KSP converts them; each about its own collider, 4 and 2 m along the pivot's arm
+    CHECK(at[0].x == doctest::Approx(44.0).epsilon(1e-3));
+    CHECK(at[1].x == doctest::Approx(42.0).epsilon(1e-3));
+    for (const auto& piece : pieces) CHECK(s.World().GetLinearVelocity(piece.id).z == doctest::Approx(3.0).epsilon(0.5));  // the part's speed, and 0 or 1 of KSP's throw (:985)
+    for (int i = 0; i < 50; ++i) s.bubble->bubble.PhysicsStep();
+    CHECK(s.World().GetPosition(pieces[0].id).z - at[0].z > 2.0);
+}
+
+TEST_CASE("WP-UE-62 the colour curves of a clip are the part's glow at the time the clip was sampled") {
+    if (!wp20b::GameAvailable()) return;
+    // ModuleAnimateHeat / FXModuleAnimateThrottle drive an Animation; Unity writes its material curves to the renderers
+    mu::AnimCurve red = Line("nozzle", "_EmissiveColor.r", 0.0f, 1.0f), green = Line("nozzle", "_EmissiveColor.g", 0.0f, 0.5f), shine = Line("nozzle", "_Shininess", 0.0f, 1.0f);
+    red.type = green.type = shine.type = static_cast<int32_t>(mu::AnimationType::Material);
+    Scene s({Node("nozzle", Vector3f(), {})}, {red, green, shine});
+    PartModel& model = s.models->ModelOf(*s.part);
+    std::vector<MaterialColor> colors;
+    model.AnimatedColors(colors);
+    CHECK(colors.empty());  // never sampled: the material keeps its own
+    model.SampleState(0, "move", 0.5f);
+    model.AnimatedColors(colors);
+    REQUIRE(colors.size() == 1);
+    CHECK(colors[0].property == "_EmissiveColor");
+    CHECK(model.Rig().At(colors[0].node).name == "nozzle");
+    CHECK(colors[0].color.r == doctest::Approx(0.5f));
+    CHECK(colors[0].color.g == doctest::Approx(0.25f));
+    CHECK(colors[0].color.b == 0.0f);
+    CHECK(colors[0].color.a == 1.0f);
+}
+
 // CompoundParts/CModuleLinkedMesh.cs:95, :130, :179: the far end of a strut is off until it has a target, then it stands at the target
 TEST_CASE("WP-FIX-26 the sphere at a strut's far end is at the strut's target, and nowhere without one") {
     if (!wp20b::GameAvailable()) return;
@@ -451,4 +520,38 @@ TEST_CASE("WP-FIX-26 the sphere at a strut's far end is at the strut's target, a
     CHECK(spheres(true).size() == 1);
     strut->target = nullptr;
     strut->set_attachState(CompoundPart::AttachState::Detached);
+}
+
+// PartLoader.cs:934-935 and :1426-1428: the two icon tags of a .mu node
+TEST_CASE("WP-UE-62 an Icon_Only object is no part of the part, an Icon_Hidden one is") {
+    mu::Node sample = Node("ExampleFairing", Vector3f(), {Box(Vector3f(1.0f, 1.0f, 1.0f), Vector3f())});
+    sample.tag = "Icon_Only";
+    sample.meshRenderers.emplace_back();
+    mu::Node under = Node("under", Vector3f(), {Box(Vector3f(1.0f, 1.0f, 1.0f), Vector3f())});
+    sample.children = {under};
+    mu::Node flag = Node("flag", Vector3f(), {Box(Vector3f(1.0f, 1.0f, 1.0f), Vector3f())});
+    flag.tag = "Icon_Hidden";
+    flag.meshRenderers.emplace_back();
+    flag.children = {Node("pole", Vector3f(), {})};
+    mu::Node bare = Node("bare", Vector3f(), {});
+    bare.tag = "Icon_Hidden";  // no renderer of its own: StripComponent finds nothing to start from
+    bare.children = {Node("kept", Vector3f(), {})};
+    mu::Model model;
+    model.root = Node("root", Vector3f(), {});
+    model.root.children = {sample, flag, bare};
+    mu::ModelInstance mi;
+    mi.model = &model;
+    const mu::PartModelRig rig = mu::PartModelRig::Build(1.0f, {mi});
+    const auto at = [&](const char* name) -> const mu::RigNode& { return rig.At(rig.Find(name)); };
+    CHECK(at("ExampleFairing").iconOnly);
+    CHECK(at("under").iconOnly);
+    CHECK_FALSE(at("flag").iconOnly);
+    CHECK(at("flag").iconHidden);
+    CHECK(at("pole").iconHidden);
+    CHECK_FALSE(at("bare").iconHidden);
+    CHECK_FALSE(at("kept").iconHidden);
+    CHECK(rig.Colliders(false).size() == 1);  // the flag's
+    mi.iconHidden = true;                     // MODEL iconHidden (PartLoader.cs:1846): the instance and its direct children
+    const mu::PartModelRig hidden = mu::PartModelRig::Build(1.0f, {mi});
+    CHECK(hidden.At(hidden.Find("flag")).iconHidden);
 }
