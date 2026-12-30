@@ -3,6 +3,7 @@
 #include "KspCommNet.h"
 #include "CoreMinimal.h"
 #include "KspEditor.h"
+#include "KspMapExtras.h"
 #include "KspPanels.h"
 #include "Widgets/SCompoundWidget.h"
 
@@ -44,6 +45,10 @@ struct FKspFlightPanelsData
 	TArray<FKspKbApp> Apps;
 	int32 OpenApp = 0;
 	TArray<FKspKbRowData> Rows;
+	/** The planetary resource overlay (WP-UE-71): what is shown and how; its pixels are the sky's. */
+	FString OverlayResource;
+	bool bOverlay = false;
+	int32 OverlayStyle = 0, OverlayColor = 0, OverlayCutoff = 0;
 	/** CommNet: the active vessel's state, its control path from the vessel on, and the map's display mode (KspCommMode). */
 	FKspCommNetState CommNet;
 	TArray<FKspCommNetLine> CommPath;

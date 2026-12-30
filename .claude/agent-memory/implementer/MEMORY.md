@@ -65,3 +65,4 @@
 - [WP-UE-66 cockpit view lessons](wpue66-cockpit-view-lessons.md) — preview scene transforms, capture alpha in Slate, head node
 - [WP-UE-72 flight gaps lessons](wpue72-flight-gaps-lessons.md) — docking test crafts need MODULE blocks, UE module list, HDR shots, Mapped metals black
 - [WP-UE-69 lesson play lessons](wpue69-lesson-play-lessons.md) — stale bridge DLL, hover sources, statics across sessions
+- [WP-UE-71 map extras lessons](wpue71-map-extras-lessons.md) — HUD covers the map widget, focusing a body in tests, unset FinePrint seams

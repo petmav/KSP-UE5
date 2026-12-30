@@ -646,6 +646,7 @@ private:
 	friend struct FKspAudio;
 	friend struct FKspEva;
 	friend struct FKspPanels;
+	friend struct FKspMapExtras;
 	friend class FKspInterior;
 	friend struct FKspSettings;
 	friend struct FKspTutorial;

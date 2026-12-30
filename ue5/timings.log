@@ -1053,3 +1053,29 @@
 2026-12-31 08:10:04  full1                                            163.2 s  rc=0
 2026-12-31 08:11:03  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor       2.5 s  rc=0
 2026-12-31 08:15:22  full2                                            152.2 s  rc=0
+2026-12-31 06:34:04  inventory and action groups on main plus cockpit      33.1 s  rc=255
+2026-12-31 07:21:10  build KspUe5Editor Development                     4.2 s  rc=5
+2026-12-31 07:23:18  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      77.0 s  rc=6
+2026-12-31 07:25:25  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor       8.0 s  rc=0
+2026-12-31 07:32:34  headless automation tests                         38.8 s  rc=255
+2026-12-31 07:34:01  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor       7.8 s  rc=6
+2026-12-31 07:38:52  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      13.6 s  rc=0
+2026-12-31 07:39:42  headless automation tests                         37.3 s  rc=255
+2026-12-31 07:40:54  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      11.2 s  rc=0
+2026-12-31 07:46:31  headless automation tests                         36.8 s  rc=255
+2026-12-31 07:48:03  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      11.0 s  rc=0
+2026-12-31 07:50:28  headless automation tests                         30.5 s  rc=255
+2026-12-31 07:51:20  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      12.3 s  rc=0
+2026-12-31 07:53:17  headless automation tests                         31.9 s  rc=255
+2026-12-31 07:53:43  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      12.3 s  rc=0
+2026-12-31 07:56:09  headless automation tests                         30.9 s  rc=0
+2026-12-31 07:56:40  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      16.3 s  rc=0
+2026-12-31 07:57:30  headless automation tests                         34.5 s  rc=0
+2026-12-31 08:00:35  headless automation tests                        134.1 s  rc=0
+2026-12-31 08:04:29  headless automation tests                        221.8 s  rc=255
+2026-12-31 08:07:20  headless automation tests                         44.2 s  rc=0
+2026-12-31 08:19:49  headless automation tests                         60.4 s  rc=0
+2026-12-31 07:21:06  main checkout                                     36.5 s  rc=5
+2026-12-31 07:25:14  main checkout                                     71.6 s  rc=0
+2026-12-31 07:30:47  main checkout after #177                         143.7 s  rc=0
+2026-12-31 07:33:49  fly Kerbal X.craft                                36.9 s  exit=0

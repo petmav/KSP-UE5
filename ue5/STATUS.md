@@ -2066,3 +2066,24 @@ Open:
 - In the longest lesson pages the window reaches the bottom toolbar.
 
 Tests (2026-12-31, real game data): Lesson, Editor, Tools, Panels, Career 23 of 23; Hud, FlightScreen, Menu, Input, Shell 21 of 21.
+
+## Map extras and the planetary resource overlay (WP-UE-71, branch `wpue71`)
+
+What works, each through Slate-routed clicks in `KspUe5.MapExtras.Sites` / `.MenusAndOverlay` with core's answer read back:
+
+- Launch site and KSC nodes with the game's orbit icons and a filter button; a right click pins a caption, a left click opens core's menu
+  (titled, "Activate Navigation"); the navball shows the waypoint's marker while core says so.
+- Custom waypoints with the contracts' icons (`ue5/GameAssets/ui/waypoints`, `python -I ue5/Tools/extract_waypoint_icons.py --game-root
+  <install> --out ue5/GameAssets`), their menu (navigation, delete).
+- A click on the own orbit: "Add Maneuver" and "Warp Here"; body and vessel menus come from core.
+- Planet Resources app: a resource's line switches its overlay on the body; colour, style and cut-off buttons.
+- Contract target orbits with their apsides and nodes (drawn from core's points; no rendered test has a contract in it).
+- Captions take a free place around their icon.
+
+Deviations: the menu is kept between the HUD's upper bars and the navball (the map view lies under the HUD; KSP's menus lie over it);
+captions are placed, not pushed apart as KSP does; "View in Tracking Station" is greyed (no way there from a flight); the overlay is a
+second sphere at 1.002 radii with the unlit translucent master; the footer's buttons are text, not KSP's sprites.
+
+**Run here** (rendered): `KspUe5.MapExtras` 2/2; Hud, FlightScreen, Panels, Sky 26/26; Menu, Input, Tools, Career, Editor, Shell, Tutorial,
+Eva 30/31 with no game root (`KspUe5.Tools.Inventory` needs the game's models and passed with a clean copy as the root); Map, Sim, Space,
+Camera, Bridge 8/8.

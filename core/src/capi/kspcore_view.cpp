@@ -1,5 +1,6 @@
 // C ABI v2, "view" domain (include/kspcore/kspcore_view.h, WP-UE-04): copies ksp::ui::Hud() into the C structs, once per revision of
 // the state, into storage that lives until the next one. Every entry point catches all C++ exceptions.
+#include "../host/map_host.hpp"  // WP-UE-71
 #include <cstring>
 #include <string>
 #include <vector>
@@ -448,6 +449,7 @@ const kspcore_target_view* kspcore_view_target(const kspcore_sim* sim) {
 int32_t kspcore_view_map_filter_count(const kspcore_sim* sim, int32_t filter_bit) {
     return Guard("kspcore_view_map_filter_count", 0, [&]() -> int32_t {
         if (Read(sim, "kspcore_view_map_filter_count") == nullptr) return 0;
+        if (filter_bit == 0x2000) return sim->host->Map() != nullptr ? sim->host->Map()->SiteCount() : 0;  // WP-UE-71: the site nodes
         const bool serenity = ksp::SaveEnvironment::Current().IsExpansionInstalled("Serenity");
         return ksp::ui::CountForFilter(filter_bit, serenity);
     });

@@ -142,6 +142,7 @@ namespace KspMapFilter
 	inline constexpr int32 Evas = 0x200;
 	inline constexpr int32 Flags = 0x400;
 	inline constexpr int32 Planes = 0x800;
+	inline constexpr int32 Sites = 0x2000;
 	inline constexpr int32 Relays = 0x1000;
 	inline constexpr int32 DeployedScience = 0x4000;
 }

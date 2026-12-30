@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "KspShell.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -112,6 +113,9 @@ void UKspSkyView::Clear()
 	Opacities.Reset();
 	Keep.Reset();
 	SkyMaterials.Reset();
+	OverlayMesh = nullptr;
+	OverlayTexture = nullptr;
+	OverlayRevision = 0;
 	SkyActor = nullptr;
 	SunLight = nullptr;
 	SkySun = nullptr;
@@ -121,6 +125,59 @@ void UKspSkyView::Clear()
 	AirBody = INDEX_NONE;
 	bHidesTerrain = false;
 	Glare = 0.0f;
+}
+
+void UKspSkyView::SetOverlay(const FKspMapOverlay& Overlay, bool bMap)
+{
+	const FBody* Body = Overlay.bActive ? BodyActors.Find(Overlay.BodyId) : nullptr;
+	UStaticMeshComponent* Base = Body && !Body->Parts.IsEmpty() ? Body->Parts[0].Get() : nullptr;
+	if (!Base || Overlay.Pixels.Num() != Overlay.Width * Overlay.Height * 4 || Overlay.Pixels.IsEmpty())
+	{
+		if (OverlayMesh)
+		{
+			OverlayMesh->DestroyComponent();
+			OverlayMesh = nullptr;
+			OverlayRevision = 0;
+		}
+		return;
+	}
+	if (!OverlayMesh || OverlayMesh->GetAttachParent() != Base || OverlayRevision != Overlay.Revision)
+	{
+		UMaterialInterface* Parent = Master(TEXT("M_KspUnlitTranslucent"));
+		if (!Parent)
+		{
+			return;
+		}
+		// the pixels as core has them, the first row the map's bottom row, as the bodies' own textures (tools/ksp_textures.py)
+		OverlayTexture = UTexture2D::CreateTransient(Overlay.Width, Overlay.Height, PF_R8G8B8A8);
+		OverlayTexture->SRGB = true;
+		OverlayTexture->AddressX = TA_Wrap;
+		OverlayTexture->AddressY = TA_Clamp;
+		FTexture2DMipMap& Mip = OverlayTexture->GetPlatformData()->Mips[0];
+		FMemory::Memcpy(Mip.BulkData.Lock(LOCK_READ_WRITE), Overlay.Pixels.GetData(), Overlay.Pixels.Num());
+		Mip.BulkData.Unlock();
+		OverlayTexture->UpdateResource();
+		if (OverlayMesh)
+		{
+			OverlayMesh->DestroyComponent();
+		}
+		OverlayMesh = NewObject<UStaticMeshComponent>(Body->Actor);
+		OverlayMesh->SetMobility(EComponentMobility::Movable);
+		OverlayMesh->SetStaticMesh(Base->GetStaticMesh());
+		OverlayMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		OverlayMesh->SetCastShadow(false);
+		UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Parent, OverlayMesh);
+		Material->SetTextureParameterValue(TEXT("MainTex"), OverlayTexture);
+		for (int32 Slot = 0; Slot < OverlayMesh->GetNumMaterials(); ++Slot)
+		{
+			OverlayMesh->SetMaterial(Slot, Material);
+		}
+		OverlayMesh->SetupAttachment(Base);
+		OverlayMesh->SetRelativeScale3D(FVector(1.002));
+		OverlayMesh->RegisterComponent();
+		OverlayRevision = Overlay.Revision;
+	}
+	OverlayMesh->SetHiddenInGame(!bMap);
 }
 
 UStaticMeshComponent* UKspSkyView::AddMesh(AActor* Actor, const FKspSkyNode& Node, UMaterialInterface* Material)

@@ -608,6 +608,8 @@ contract into FMA.
 | `include/kspcore/kspcore_transfer.h` | WP-07b: C ABI v2 transfer domain, commands 340-347 and `kspcore_transfer_get` |
 | `include/kspcore/kspcore_part_transfer.h` | WP-43b: resources and crew between parts, commands 407-410, `kspcore_part_windows`, `kspcore_resource_transfers`, `kspcore_crew_transfer_state` |
 | `include/kspcore/kspcore_panels.h` | WP-43d: the flight information panels as view models: map view knowledge base panels, action groups panel, temperature gauges, crew portraits, warp / date readouts; commands 430-440 |
+| `include/kspcore/kspcore_map.h` | WP-UE-71: the map view's extras in flight: site and waypoint nodes, contract orbits, navigation marker, click menus, planetary resource overlay. |
+| `include/ksp/resources/resource_overlay.hpp` | WP-UE-71: `OverlayGenerator`: the overlay texture from a resource's abundance. |
 | `include/kspcore/kspcore_tutorial.h` | WP-57a: the trainings and stock scenarios (list, start), the running lesson's window as data, its instructor, locks and navball state; commands 450-451 (`src/capi/kspcore_tutorial.cpp`, `src/host/tutorial_host.cpp`) |
 | `include/ksp/tutorial/tutorial_scenario.hpp` | WP-57a: `TutorialScenario.cs` and `KerbalInstructor.cs` as data; the lessons are `src/tutorial/` (`data/instructors.cfg`: `tools/wp57/extract_instructors.py`; test saves and models: `tools/wp57/mirror_saves.py`, `tools/wp57/reduce_models.py`) |
 | `include/ksp/ui/kb_panels.hpp` | WP-43d: the lines of the knowledge base panels (`KbApp_*.cs`) |

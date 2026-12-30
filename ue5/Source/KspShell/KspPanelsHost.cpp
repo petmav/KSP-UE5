@@ -63,6 +63,10 @@ void FKspPanelsHost::Apply(FKspSim& Sim, FKspEvaHost* Eva)
 		{
 			Sim.SubmitCommand(Click.A, Click.B, Click.Text == TEXT("1") ? 1 : 0);
 		}
+		else if (Click.Name == "Overlay")
+		{
+			FKspMapExtras::Submit(Sim, Click.A, Click.B, Click.Text);
+		}
 		else if (Click.Name == "Eva" && Eva)
 		{
 			Eva->Leave(uint32(Click.A), Click.B, FKspEva::AnyHatch);
@@ -134,6 +138,14 @@ void FKspPanelsHost::Read(FKspSim& Sim, FKspFlightPanelsData& Data)
 			{
 				Data.OpenApp = OpenApp;
 				FKspPanels::Panel(Sim, OpenApp, Data.Rows);
+				if (OpenApp == KspKbApp::PlanetResources && FKspMapExtras::Overlay(Sim, Overlay))
+				{
+					Data.OverlayResource = Overlay.Resource;
+					Data.bOverlay = Overlay.bActive;
+					Data.OverlayStyle = Overlay.Style;
+					Data.OverlayColor = Overlay.ColorMode;
+					Data.OverlayCutoff = Overlay.Cutoff;
+				}
 			}
 		}
 		return;   // no portraits and no temperature bars over the map
