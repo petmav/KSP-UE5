@@ -9,6 +9,10 @@
 class FKspCareerShell;
 class FKspEditorScreen;
 class FKspHudAssets;
+class SKspLoadingScreen;
+class SKspMenuScene;
+class UKspMenuScene;
+class UKspPartAssets;
 class FKspSettingsMenu;
 class FKspTrainingMenu;
 class SKspMenu;
@@ -105,6 +109,9 @@ public:
 	/** The main menu's "Training" and "Scenarios" (WP-UE-57). */
 	static const FName Training;
 	static const FName Scenarios;
+	/** The menu scene's ids for its two stage buttons (MainMenu.startGame, cancelStartGame). */
+	static const FName StartGame;
+	static const FName BackStage;
 
 	/** Core frames run behind the loading screen before the scene is shown: the level-loaded events come one frame after the load. */
 	static constexpr int32 FlightReadyFrames = 3;
@@ -128,6 +135,11 @@ public:
 	EKspPauseDialog GetPauseDialog() const { return PauseDialog; }
 	/** The menu or loading screen shown now; null in an unpaused flight. */
 	TSharedPtr<SKspMenu> GetMenu() const { return Menu; }
+	/** The main menu's 3D scene while it is up (the extraction's, WP-UE-68) and its widget; null otherwise. */
+	UKspMenuScene* GetMenuScene() const;
+	TSharedPtr<SKspMenuScene> GetMenuSceneWidget() const { return SceneWidget; }
+	/** The game's loading screen while it is up; null otherwise. */
+	TSharedPtr<SKspLoadingScreen> GetLoadingScreen() const { return LoadingPicture; }
 	/** Presses a button of the shown menu as a click does. */
 	bool Press(FName Id);
 	/** The settings screen on screen; null while none is open. */
@@ -224,6 +236,21 @@ private:
 	TSharedPtr<FKspEditorScreen> Editor;
 	void CloseEditor();
 	TSharedPtr<FKspHudAssets> Assets;
+
+	void BeginStart(const FKspShellSession& Command);
+	bool ShowMenuScene();
+	void HideMenuScene();
+	void TickMenuScene(float DeltaTime);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UKspMenuScene> MenuScene;
+	UPROPERTY(Transient)
+	TObjectPtr<UKspPartAssets> MenuPartAssets;
+	TSharedPtr<SKspMenuScene> SceneWidget, SceneInViewport;
+	TSharedPtr<SKspLoadingScreen> LoadingPicture;
+	/** A -KspMenu session waiting for its loading screen to be seen: the frames left. */
+	int32 StartWait = 0;
+	TOptional<FKspShellSession> Pending;
 	TSharedPtr<SKspMenu> Menu;
 	TSharedPtr<FKspCareerShell> Career;
 	TSharedPtr<FKspSettingsMenu> SettingsMenu;

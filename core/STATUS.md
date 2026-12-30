@@ -13420,3 +13420,28 @@ Additions only; `golden.wp34a_interior` is unchanged (0 fails) and `capi.interio
 collider, which a shell casts the mouse's ray against; `KSPCORE_CMD_IVA_CAMERA_LIMITS` (238) passes the InternalCamera prefab's
 serialized values, which differ from the C# initializers and are not in the repo; `KSPCORE_CMD_IVA_EYE` with i0 1 sets the eye of the
 female prefab alone (unset: the shared one); `kspcore_game_model_file` gives the .mu of a mesh url.
+
+## WP-UE-65: what the air and the ground show around a ship (core part)
+
+**What**: the drawn values of `AerodynamicsFX` (the two states, their blend, the flame threshold, the replacement-shader inputs, the glow light
+and the airspeed noise) and `ModuleSurfaceFX` with `SurfaceFX` and `LaunchPadFX` (`ksp/fx/air_fx.hpp`, prefab values generated into
+`ksp/fx/air_fx_prefabs.hpp` by `tools/wpue65/extract_air_fx.py`), hosted by `src/host/air_fx_host.*` and given out by the new
+`kspcore/kspcore_fx_air.h` (`kspcore_fx_air`, `kspcore_fx_surface_view`; positions are doubles relative to the dominant body). No physics
+is touched.
+
+**Gate**: `tests/test_air_fx_wpue65.cpp` against `tools/wpue65/air_fx_reference.py` (written from the C#): 300 aerodynamic cases (150 with
+flames) and 24 surface scenarios (3388 module frames), 18618 assertions, no difference in any bit; a NaN equals a NaN whatever its sign
+(`ScaledFX` of a miss beyond the range is NaN as in the game, and Python's NaN is not the x64 default NaN). No capture of these values
+from the running game exists. State hashes did not move: `capi.flight_slice` `98776b45d794cd63`, `capi.kerbalx_orbit` `ed25afc287f3686e`.
+
+**Not gated**: the host's raycast (static world plus the launch pad's trigger boxes) and which parts it visits; the Unreal tests exercise
+them in a real flight.
+
+## A career's building levels stayed for the next session (found while merging WP-UE-65 / 66 / 68)
+
+`ScenarioUpgradeableFacilities.protoUpgradeables` is static. KSP clears it with the first level loaded after the module's OnDestroy
+(`ScenarioUpgradeableFacilities.cs:117-153`): the event keeps the destroyed object alive. Here the runner deletes its modules without
+OnDestroy, so nothing cleared it. A sim started in the same process after one that ended in a career, and taken straight into the editor
+or a flight, had the career's limits (30 parts, no action groups, launch refused). Now the destructor runs OnDestroy, the listener belongs to
+the statics, and the end of a session clears them. Tests: `capi.career_shell` (fails without the fix, part limit 30) and a unit case in
+`test_progress.cpp`. Within one session the main menu's way was right before too.

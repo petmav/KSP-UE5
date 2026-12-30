@@ -229,6 +229,8 @@ struct AeroCameraVessel {
     bool packed = false;
     double speed = 0.0;
     double mach = 0.0;
+    Vector3f velocity{};          // srf_velocity (WP-UE-65: the flames' direction)
+    Vector3f up{0.0f, 1.0f, 0.0f};  // vessel.transform.up, used when the velocity is zero
 };
 
 // AerodynamicsFX.cs: the flux scalar of the aerodynamic effects, as far as the camera wobbles need it
@@ -241,6 +243,7 @@ public:
     WobbleFXParams cameraFXmach, cameraFXreentry;
     double densityFactor = 0.0, airSpeed = 0.0, airDensity = 0.0, densityCutoffMultiplier = 667.0, heatFlux = 0.0;
     float machNumber = 0.0f, state = 0.0f, FxScalar = 0.0f;
+    Vector3f velocity{0.0f, 1.0f, 0.0f};  // normalised by LateUpdate while there is air speed
     std::unique_ptr<Wobble> machCameraFX, reentryCameraFX;
 
     AerodynamicsFXCamera();

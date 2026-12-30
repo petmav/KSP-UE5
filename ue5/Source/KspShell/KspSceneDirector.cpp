@@ -12,7 +12,12 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "KspHudAssets.h"
+#include "Framework/Application/SlateApplication.h"
 #include "KspInputDevice.h"
+#include "KspLoadingScreen.h"
+#include "KspMenuScene.h"
+#include "KspPartAssets.h"
+#include "KspStyle.h"
 #include "KspMenu.h"
 #include "KspShell.h"
 #include "KspSimSubsystem.h"
@@ -31,6 +36,8 @@ const FName UKspSceneDirector::Revert(TEXT("Revert"));
 const FName UKspSceneDirector::Load(TEXT("Load"));
 const FName UKspSceneDirector::Save(TEXT("Save"));
 const FName UKspSceneDirector::MainMenu(TEXT("MainMenu"));
+const FName UKspSceneDirector::StartGame(TEXT("StartGame"));
+const FName UKspSceneDirector::BackStage(TEXT("BackStage"));
 const FName UKspSceneDirector::RevertToLaunch(TEXT("RevertToLaunch"));
 const FName UKspSceneDirector::Cancel(TEXT("Cancel"));
 const FName UKspSceneDirector::ExitToMenu(TEXT("ExitToMenu"));
@@ -96,11 +103,28 @@ void UKspSceneDirector::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	FParse::Value(CommandLine, TEXT("KspMenuAuto="), AutoEntry);
 	FParse::Value(CommandLine, TEXT("KspMenuShots="), ShotDir);
-	FString Error;
 	if (!AutoEditorCraft.IsEmpty() && FPaths::IsRelative(AutoEditorCraft))
 	{
 		AutoEditorCraft = FPaths::Combine(Repo, AutoEditorCraft);
 	}
+	// the game's loading picture first, then the start (which reads the game's data and draws nothing meanwhile)
+	Assets = MakeShared<FKspHudAssets>(ArtDirectory());
+	LoadingPicture = FApp::CanEverRender() ? SKspLoadingScreen::Make(ArtDirectory(), *Assets, nullptr) : nullptr;
+	if (LoadingPicture)
+	{
+		Pending = Command;
+		StartWait = 4;
+		FKspMenuContent Content;
+		Content.Screen = LoadingPicture;
+		SetMenu(Content);
+		return;
+	}
+	BeginStart(Command);
+}
+
+void UKspSceneDirector::BeginStart(const FKspShellSession& Command)
+{
+	FString Error;
 	if (!Start(Command, Error))
 	{
 		UE_LOG(LogKspShell, Error, TEXT("-KspMenu failed: %s"), *Error);
@@ -130,6 +154,16 @@ bool UKspSceneDirector::Start(const FKspShellSession& InSession, FString& OutErr
 	LoadCount = 0;
 	FirstFlightReadySeconds = 0.0;
 	Sim().ApplyStartupSettings();
+	MenuScene = NewObject<UKspMenuScene>(this);
+	if (MenuScene->Load(ArtDirectory(), FPaths::ConvertRelativePathToFull(FPaths::Combine(Session.Config.DataDir, TEXT(".."), TEXT(".."))), [this](const FString& Tag) { return Text(*Tag); }))
+	{
+		// entries of parts of the game this shell has nothing of: the expansions' missions and their shop
+		MenuScene->GetLabels().RemoveAll([](const FKspMenuLabel& L)
+		{
+			return L.Name == TEXT("BaseMissions") || L.Name == TEXT("BuySerenity") || L.Name == TEXT("BuyMakingHistory")
+				|| L.Name == TEXT("PlayMissions") || L.Name == TEXT("MissionBuilder");
+		});
+	}
 	ShowMainMenu();
 	return true;
 }
@@ -155,6 +189,9 @@ void UKspSceneDirector::Shutdown()
 	SettingsMenu.Reset();
 	CloseEditor();
 	RemoveMenu();
+	HideMenuScene();
+	MenuScene = nullptr;
+	Pending.Reset();
 	if (Career)
 	{
 		Sim().SceneView = nullptr;
@@ -179,6 +216,7 @@ void UKspSceneDirector::Deinitialize()
 	SettingsMenu.Reset();
 	CloseEditor();
 	RemoveMenu();
+	HideMenuScene();
 	if (Career)
 	{
 		if (UKspSimSubsystem* Subsystem = GetWorld() ? GetWorld()->GetSubsystem<UKspSimSubsystem>() : nullptr)
@@ -196,6 +234,21 @@ void UKspSceneDirector::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	AttachMenu();   // the viewport may appear after the menu
+	if (Pending)
+	{
+		if (--StartWait <= 0)
+		{
+			const FKspShellSession Command = *Pending;
+			Pending.Reset();
+			BeginStart(Command);
+			LoadingPicture.Reset();
+		}
+		return;
+	}
+	if (LoadingPicture && State != EKspShellState::Loading)
+	{
+		LoadingPicture.Reset();
+	}
 	if (State == EKspShellState::Off)
 	{
 		return;
@@ -236,6 +289,7 @@ void UKspSceneDirector::Tick(float DeltaTime)
 	{
 		TickAutomation();
 	}
+	TickMenuScene(DeltaTime);
 }
 
 // ---- scene loads --------------------------------------------------------------------------------------------------------------
@@ -610,20 +664,27 @@ bool UKspSceneDirector::HasQuickSaveFile() const
 
 void UKspSceneDirector::ShowMainMenu(const FString& Why)
 {
-	// the slice's three entries (ue5/DESIGN.md 6.1); KSP's main menu is a 3D scene that is not extracted
+	// with the extraction, the game's menu scene with its 3D entries (the shell's own beside them); without it a plain panel of entries
+	const bool bScene = ShowMenuScene();
 	FKspMenuContent Content;
-	Content.bOpaque = true;
+	Content.bOpaque = !bScene;
+	Content.bOverScene = bScene;
 	Content.Message = Why;
 	Content.Buttons.Add({ StartSandbox, TEXT("Start pad-to-orbit sandbox"), true, 0 });
-	Content.Buttons.Add({ Training, Text(TEXT("#autoLOC_7001035")), true, 0 });
-	Content.Buttons.Add({ Scenarios, Text(TEXT("#autoLOC_7001034")), true, 0 });
+	Content.Buttons.Add({ Training, Text(TEXT("#autoLOC_7001035")), true, 0, bScene });
+	Content.Buttons.Add({ Scenarios, Text(TEXT("#autoLOC_7001034")), true, 0, bScene });
 	Content.Buttons.Add({ OpenVab, TEXT("Vehicle Assembly Building"), true, 0 });
 	Content.Buttons.Add({ OpenSph, TEXT("Spaceplane Hangar"), true, 0 });
-	Content.Buttons.Add({ NewGame, TEXT("New game"), true, 0 });
-	Content.Buttons.Add({ LoadGame, TEXT("Load game"), true, 0 });
+	Content.Buttons.Add({ NewGame, TEXT("New game"), true, 0, bScene });
+	Content.Buttons.Add({ LoadGame, TEXT("Load game"), true, 0, bScene });
 	Content.Buttons.Add({ ResumeQuickSave, TEXT("Resume quicksave"), HasQuickSaveFile(), 0 });
-	Content.Buttons.Add({ Settings, Text(TEXT("#autoLOC_900734")), true, 0 });
-	Content.Buttons.Add({ Quit, TEXT("Quit"), true, 0 });
+	Content.Buttons.Add({ Settings, Text(TEXT("#autoLOC_900734")), true, 0, bScene });
+	Content.Buttons.Add({ Quit, TEXT("Quit"), true, 0, bScene });
+	if (bScene)
+	{
+		Content.Buttons.Add({ StartGame, TEXT("Start game"), true, 0, true });
+		Content.Buttons.Add({ BackStage, TEXT("Back"), true, 0, true });
+	}
 	CloseSettings();
 	CloseTraining();
 	if (Career)
@@ -635,6 +696,7 @@ void UKspSceneDirector::ShowMainMenu(const FString& Why)
 	TargetScene = -1;
 	Sim().bHold = true;   // no scene to run; at a cold start there is no game either
 	SetMenu(Content);
+	TickMenuScene(0.0f);   // the first picture
 }
 
 bool UKspSceneDirector::IsSettingsOpen() const
@@ -729,7 +791,10 @@ void UKspSceneDirector::ShowLoadingScreen()
 	State = EKspShellState::Loading;
 	PauseDialog = EKspPauseDialog::None;
 	bOpeningPause = false;
+	HideMenuScene();
 	TargetScene = -1;   // until core asks for one
+	// the game's pictures for the load that reads the data (LoadingScreen); between scenes KSP shows a plain buffer screen
+	LoadingPicture = LoadCount == 0 && Assets ? SKspLoadingScreen::Make(ArtDirectory(), *Assets, [this](const FString& Tag) { return Text(*Tag); }) : nullptr;
 	LoadStartSeconds = FPlatformTime::Seconds();
 	LoadStartFrame = Sim().GetFrameCount();
 	ShadersShown = 0;
@@ -742,11 +807,15 @@ void UKspSceneDirector::ShowLoadingScreen()
 
 void UKspSceneDirector::SetLoadingText(const FString& Message)
 {
-	// KSP's loading screens (their pictures and tips) are not in the extraction
 	FKspMenuContent Content;
 	Content.bOpaque = true;
 	Content.Title = TEXT("Loading...");
 	Content.Message = Message;
+	if (LoadingPicture)
+	{
+		LoadingPicture->SetMessage(Message.IsEmpty() ? Content.Title : Message);
+		Content.Screen = LoadingPicture;
+	}
 	SetMenu(Content);
 }
 
@@ -809,6 +878,14 @@ void UKspSceneDirector::OnClicked(FName Id)
 		else
 		{
 			FPlatformMisc::RequestExit(false, TEXT("KspMainMenu"));
+		}
+		return;
+	}
+	if (Id == StartGame || Id == BackStage)
+	{
+		if (MenuScene && MenuScene->IsShown())
+		{
+			MenuScene->GoToStage(Id == StartGame ? 1 : 0);
 		}
 		return;
 	}
@@ -1020,6 +1097,103 @@ void UKspSceneDirector::RemoveMenu()
 	}
 	InViewport.Reset();
 	Menu.Reset();
+}
+
+// ---- the main menu's scene -----------------------------------------------------------------------------------------------------
+
+UKspMenuScene* UKspSceneDirector::GetMenuScene() const
+{
+	return MenuScene && MenuScene->IsShown() ? MenuScene.Get() : nullptr;
+}
+
+bool UKspSceneDirector::ShowMenuScene()
+{
+	if (!MenuScene || !MenuScene->IsLoaded())
+	{
+		KspStyle::SetSceneBehind(false);
+		return false;
+	}
+	if (!MenuScene->IsShown())
+	{
+		if (!MenuPartAssets)
+		{
+			MenuPartAssets = NewObject<UKspPartAssets>(this);
+		}
+		MenuScene->Show(*MenuPartAssets);
+		if (!MenuScene->IsShown())
+		{
+			KspStyle::SetSceneBehind(false);
+			return false;
+		}
+		SceneWidget = SNew(SKspMenuScene, MenuScene.Get()).OnClicked(FKspMenuLabelClicked::CreateWeakLambda(this, [this](FName Label)
+		{
+			// the menu scene's entries and what they do here; a press goes through the panel as a test's does, so the same rules hold
+			const FName Id = Label == TEXT("Start Game") ? StartGame : Label == TEXT("Back") ? BackStage : Label == TEXT("Settings") ? Settings
+				: Label == TEXT("Quit") ? Quit : Label == TEXT("Continue Game") ? LoadGame : Label == TEXT("New Game") ? NewGame
+				: Label == TEXT("Training") ? Training : Label == TEXT("Scenarios") ? Scenarios : FName();
+			// not while a dialog stands over the scene
+			if (Menu && !Id.IsNone())
+			{
+				Menu->Press(Id);
+			}
+		}));
+		// nothing of this shell answers these
+		for (const TCHAR* Name : { TEXT("Community"), TEXT("Addons"), TEXT("Credits"), TEXT("Merch") })
+		{
+			if (FKspMenuLabel* Label = MenuScene->FindLabel(Name))
+			{
+				Label->bEnabled = false;
+			}
+		}
+	}
+	KspStyle::SetSceneBehind(true);
+	return true;
+}
+
+void UKspSceneDirector::HideMenuScene()
+{
+	if (SceneInViewport && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(SceneInViewport.ToSharedRef());
+	}
+	SceneInViewport.Reset();
+	SceneWidget.Reset();
+	if (MenuScene)
+	{
+		MenuScene->Hide();
+	}
+	KspStyle::SetSceneBehind(false);
+}
+
+void UKspSceneDirector::TickMenuScene(float DeltaTime)
+{
+	if (!SceneWidget)
+	{
+		return;
+	}
+	if (State != EKspShellState::MainMenu && State != EKspShellState::Off)
+	{
+		HideMenuScene();
+		return;
+	}
+	FVector2D Size(1920.0, 1080.0);
+	const bool bViewport = GEngine && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport;
+	if (bViewport)
+	{
+		FVector2D View;
+		GEngine->GameViewport->GetViewportSize(View);
+		if (View.X >= 16.0 && View.Y >= 16.0)
+		{
+			Size = View;
+		}
+		if (!SceneInViewport && GetWorld()->GetFirstPlayerController())
+		{
+			SceneInViewport = SceneWidget;
+			GEngine->GameViewport->AddViewportWidgetContent(SceneInViewport.ToSharedRef(), 1);
+			FSlateApplication::Get().SetKeyboardFocus(SceneWidget, EFocusCause::SetDirectly);
+		}
+	}
+	MenuScene->Tick(DeltaTime, Size.IntPoint());
 }
 
 FString UKspSceneDirector::Text(const TCHAR* Tag, const FString* Arg) const

@@ -193,6 +193,8 @@ struct FKspShurikenStep
 	float BurstMin = 0.0f, BurstMax = 0.0f;
 	bool bVelocity = false;
 	FVector VelocityOverride = FVector::ZeroVector;
+	/** >= 0: main.startColor = startColor.color with this alpha (WP-UE-65). */
+	float StartAlpha = -1.0f;
 };
 
 /** One ParticleSystem instance. */
@@ -204,6 +206,9 @@ public:
 	/** ParticleSystem.Play on a stopped system, and KSP's restart: the system time starts again; live particles stay. */
 	void Restart();
 	void Step(const FKspShurikenStep& In);
+	/** SurfaceFX.UpdateParticle (SurfaceFX.cs:256): velocity += push * (remaining life / start lifetime) ^ threshold; push in Unity m/s, in the
+	 * system's simulation space. */
+	void Push(const FVector& UnityVelocity, float Threshold);
 
 	/** World position of a particle, body-relative UE cm. */
 	FVector PositionOf(const FKspShurikenParticle& P, const FKspShurikenStep& In) const;

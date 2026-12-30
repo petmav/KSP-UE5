@@ -516,6 +516,24 @@ std::map<SpaceCenterFacility, std::string>& FacilityStrings() {
     return m;
 }
 Game* CurrentGameU() { return SaveEnvironment::Current().currentGame; }
+
+// the listener OnDestroy adds (ScenarioUpgradeableFacilities.cs:125)
+struct LevelCleaner {
+    bool added = false;
+    void OnLevel(GameScenes scn) { ScenarioUpgradeableFacilities::CleanUpUnmanagedData(scn); }
+    void Add() {
+        if (!added) GE::onLevelWasLoaded.Add(this, &LevelCleaner::OnLevel);
+        added = true;
+    }
+    void Remove() {
+        if (added) GE::onLevelWasLoaded.Remove(this, &LevelCleaner::OnLevel);
+        added = false;
+    }
+};
+LevelCleaner& Cleaner() {
+    static LevelCleaner c;
+    return c;
+}
 }  // namespace
 
 dotnet::Dictionary<std::string, std::shared_ptr<ScenarioUpgradeableFacilities::ProtoUpgradeable>>& ScenarioUpgradeableFacilities::protoUpgradeables() {
@@ -524,6 +542,7 @@ dotnet::Dictionary<std::string, std::shared_ptr<ScenarioUpgradeableFacilities::P
 }
 
 void ScenarioUpgradeableFacilities::ClearStatics() {
+    Cleaner().Remove();
     protoUpgradeables().Clear();
     SlashSanitized().clear();
     FacilityStrings().clear();
@@ -582,9 +601,7 @@ int ScenarioUpgradeableFacilities::ProtoUpgradeable::GetLevelCount() {
 
 ScenarioUpgradeableFacilities::ScenarioUpgradeableFacilities() : ScenarioModule("ScenarioUpgradeableFacilities") {}
 ScenarioUpgradeableFacilities::~ScenarioUpgradeableFacilities() {
-    // (the C# object outlives its Unity destroy; here the listener OnDestroy added must not outlive the object)
-    if (eventsAdded_) GE::onLevelWasLoaded.Remove(this, &ScenarioUpgradeableFacilities::CleanUpUnmanagedData);
-    if (Instance != nullptr && Instance == this) Instance = nullptr;
+    OnDestroy();  // the runner deletes its modules (ScenarioRunner::OnGameSceneLoadRequested), which is Unity's DestroyImmediate
 }
 
 // ScenarioUpgradeableFacilities.cs:106
@@ -599,20 +616,19 @@ void ScenarioUpgradeableFacilities::OnDestroy() {
     if (Instance != nullptr && Instance == this) {
         Instance = nullptr;
         // Application.isPlaying: the level-loaded cleanup listener
-        GE::onLevelWasLoaded.Add(this, &ScenarioUpgradeableFacilities::CleanUpUnmanagedData);
-        eventsAdded_ = true;
+        Cleaner().Add();
     }
 }
 
 // ScenarioUpgradeableFacilities.cs:129
 void ScenarioUpgradeableFacilities::CleanUpUnmanagedData(GameScenes scn) {
-    GE::onLevelWasLoaded.Remove(this, &ScenarioUpgradeableFacilities::CleanUpUnmanagedData);
-    eventsAdded_ = false;
+    Cleaner().Remove();
     if (scn == GameScenes::MAINMENU) {
         log::Info("[ScenarioUpgradeables]: Back to Main Menu. Clearing persistent data.");
         protoUpgradeables().Clear();
         return;
     }
+    if (CurrentGameU() == nullptr) return;  // C# throws here, and the event logs it
     bool flag = true;
     const auto& scenarios = CurrentGameU()->scenarios;
     int count = static_cast<int>(scenarios.size());

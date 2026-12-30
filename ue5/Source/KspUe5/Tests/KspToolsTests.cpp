@@ -773,10 +773,10 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	const FKspInventory* After = All.FindByPredicate([&](const FKspInventory& I) { return I.PartId == EditorPod && I.Kerbal.IsEmpty(); });
 	TestTrue(TEXT("two stacks"), After && After->Slots[KitSlot].Quantity == Full - 1 && After->Slots[OtherSlot].Quantity == 1);
 
-	// throw away: carried, then a click beside everything
+	// throw away: carried, then a click beside everything: between the part list and the part's window
 	F.Click(FDriver::Slot(Pod, OtherSlot));
 	TestTrue(TEXT("carried again"), F.Tools().Held().bHeld);
-	F.ClickAt(FVector2D(1000.0, 250.0));
+	F.ClickAt(FVector2D(550.0, 300.0));
 	TestFalse(TEXT("thrown away"), F.Tools().Held().bHeld);
 	TestEqual(TEXT("one kit less"), Count(FString(), TEXT("evaRepairKit")), Full - 1);
 	F.Picture(TEXT("11_vab_pod_window"));

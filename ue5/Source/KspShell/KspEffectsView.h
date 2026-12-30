@@ -129,6 +129,13 @@ struct FKspGuestSystem
 	bool bEmit = false;
 	/** What FXGroup.SetPower wrote into the system. */
 	float SizeMin = 0.0f, SizeMax = 0.0f, LifetimeMin = 0.0f, LifetimeMax = 0.0f;
+	/** False: the prefab's own sizes and lifetimes (WP-UE-65, the engines' ground effect). */
+	bool bPowerValues = true;
+	/** >= 0: the start colour's alpha of new particles (SurfaceFX.LateUpdate, LaunchPadFX.LateUpdate). */
+	float StartAlpha = -1.0f;
+	/** SurfaceFX.UpdateParticle: added to each particle's velocity every frame, times (life left / start lifetime) ^ PushThreshold. Unity m/s. */
+	FVector Push = FVector::ZeroVector;
+	float PushThreshold = 0.0f;
 };
 
 /** One flat glowing picture in the world, seen from both sides (the lamps' flares of a kerbal's helmet). */

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 struct kspcore_sim;
+struct FKspAirFx;
 struct FKspCrewTransfer;
 struct FKspFxFrame;
 struct FKspHudData;
@@ -606,6 +607,8 @@ public:
 	bool SetBodyOrbitRatios(const FString& BodyName, float Lower, float Upper);
 	/** The effects of the frame just run (KspFx.h). Reading them does not change the simulation. */
 	void ReadFx(FKspFxFrame& Out) const;
+	/** Reentry flames, vapour and the ground effect of the last frame (KspFxAir.h, WP-UE-65). */
+	void ReadAirFx(FKspAirFx& Out) const;
 	/** The snapshot's camera block. */
 	const FKspCameraState& Camera() const { return CameraView; }
 	/** Runs core's editor and space center cameras (kspcore_scene_camera_enable). False without a game. */
