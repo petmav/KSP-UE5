@@ -72,6 +72,8 @@
 #include "ksp/inventory/inventory.hpp"
 #include "ksp/kerbals/crew_manifest.hpp"
 #include "ksp/kerbals/kerbal_misc.hpp"
+#include "ksp/modules/module_part_variants.hpp"
+#include "ksp/host/debris_pieces.hpp"
 #include "ksp/modules/module_decouplers.hpp"
 #include "ksp/modules/module_docking_node.hpp"
 #include "ksp/modules/module_engines.hpp"
@@ -536,6 +538,9 @@ struct GameHost::Impl : MissionHostScene {
     void ListLamps();  // WP-48a: the parts of the loaded vessels, or of the editor's ship, into `lamps`
     LampLists lamps;
     FairingPanelLists fairingPanels;  // WP-UE-48 (kspcore_fairing.h)
+    std::vector<kspcore_part_variant_shown> variantsShown;  // WP-UE-62 (kspcore_variants.h)
+    std::vector<kspcore_debris_piece> debrisList;           // WP-UE-62 (kspcore_debris.h)
+    std::vector<kspcore_debris_node> debrisNodes;
     void ApplyCommands();
     // WP-33b: made by the first call of kspcore_inventory.h, or by a kerbal outside
     std::unique_ptr<InventoryHost> inventory;
@@ -3403,6 +3408,79 @@ void GameHost::Impl::ListLamps() {
     }
     if (host != nullptr) host::ListLamps(parts, *host, lamps);
     else lamps = LampLists{};
+}
+
+// WP-UE-62: ModulePartVariants.GetCurrentVariantIndex (ModulePartVariants.cs:232) of every presented part that has the module
+size_t GameHost::PartVariantsShown(const kspcore_part_variant_shown** out) {
+    Impl& im = *impl_;
+    std::vector<kspcore_part_variant_shown>& list = im.variantsShown;
+    list.clear();
+    const auto add = [&list](Part& p, uint32_t partId) {
+        if (p.partInfo == nullptr) return;
+        for (size_t i = 0; i < p.Modules().Count(); ++i)
+            if (auto* v = dynamic_cast<ModulePartVariants*>(p.Modules().GetModule(i))) {
+                if (v->variantListNull) return;
+                kspcore_part_variant_shown e{};
+                e.struct_size = sizeof(e);
+                e.part_id = partId;
+                e.model_id = GameProcess::ModelId(p.partInfo->name);
+                e.variant = v->GetCurrentVariantIndex();
+                list.push_back(e);
+                return;
+            }
+    };
+    if (im.editor) {
+        for (Part* p : im.editor->CollectParts()) add(*p, static_cast<uint32_t>(p->instanceID));
+    } else if (im.flight) {
+        for (Vessel* v : FlightGlobals::Vessels)
+            if (v != nullptr && v->loaded)
+                for (Part* p : v->parts)
+                    if (p != nullptr) add(*p, p->fields.flightID);
+    }
+    if (out != nullptr) *out = list.empty() ? nullptr : list.data();
+    return list.size();
+}
+
+// WP-UE-62: the thrown-off and broken-off pieces in the frame the parts' positions are given in
+size_t GameHost::DebrisPieces(const kspcore_debris_piece** out) {
+    Impl& im = *impl_;
+    im.debrisList.clear();
+    im.debrisNodes.clear();
+    ::ksp::host::DebrisPieces* debris = im.flight && im.flight->models ? im.flight->models->Debris() : nullptr;
+    if (debris != nullptr && im.flight->bubble) {
+        const CelestialBody* dominant = OrbitPhysicsManager::DominantBody();
+        if (dominant == nullptr) dominant = FlightGlobals::currentMainBody;
+        const Vector3d centre = dominant != nullptr ? dominant->position : Vector3d();
+        const auto& pieces = debris->Pieces();
+        size_t total = 0;
+        for (const auto& p : pieces) total += p.nodes.size();
+        im.debrisNodes.reserve(total);  // the pieces point into it
+        for (const auto& p : pieces) {
+            kspcore_debris_piece e{};
+            e.struct_size = sizeof(e);
+            e.serial = p.serial;
+            e.model_id = p.modelId;
+            e.variant = p.variant;
+            const Quaternionf r = p.body->world->GetRotation(p.body->rb).ToQuaternionf();
+            const Vector3d origin = Vector3d(im.flight->bubble->PhysicalObjectPosition(*p.body)) - centre - Vector3d(r * p.centerOfMass);
+            e.position[0] = origin.x, e.position[1] = origin.y, e.position[2] = origin.z;
+            e.rotation[0] = r.x, e.rotation[1] = r.y, e.rotation[2] = r.z, e.rotation[3] = r.w;
+            e.node_count = static_cast<uint32_t>(p.nodes.size());
+            e.nodes = im.debrisNodes.data() + im.debrisNodes.size();
+            for (const auto& n : p.nodes) {
+                kspcore_debris_node d{};
+                d.struct_size = sizeof(d);
+                d.node = n.node;
+                d.position[0] = n.position.x, d.position[1] = n.position.y, d.position[2] = n.position.z;
+                d.rotation[0] = n.rotation.x, d.rotation[1] = n.rotation.y, d.rotation[2] = n.rotation.z, d.rotation[3] = n.rotation.w;
+                d.scale[0] = n.scale.x, d.scale[1] = n.scale.y, d.scale[2] = n.scale.z;
+                im.debrisNodes.push_back(d);
+            }
+            im.debrisList.push_back(e);
+        }
+    }
+    if (out != nullptr) *out = im.debrisList.empty() ? nullptr : im.debrisList.data();
+    return im.debrisList.size();
 }
 
 size_t GameHost::Lamps(const kspcore_lamp** out) {

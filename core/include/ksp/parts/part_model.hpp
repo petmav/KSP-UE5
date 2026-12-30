@@ -62,6 +62,8 @@ public:
     // physicalObject.ConvertToPhysicalObject(part, transform.gameObject): the object left the part
     void Detach(int node);
     bool Detached(int node) const;
+    // WP-UE-62: where the node is: in the part space of `part` (this model's part, or the one the node was re-parented to)
+    mu::RigPose PoseOf(int node, Part*& part) const;
     // the node and everything below it back in the model, active, at the prefab's local transforms (ModuleDeployablePart.cs:448 DoRepair: the broken subtree is
     // replaced by the prefab's)
     void Restore(int node);

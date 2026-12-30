@@ -314,6 +314,20 @@ const char* GameProcess::ModelName(uint32_t id) {
     return id < s.modelNames.size() ? s.modelNames[id].c_str() : "";
 }
 
+Part* GameProcess::Prefab(uint32_t modelId) {
+    ProcessState& s = State();
+    if (!s.databaseLoaded || modelId >= s.modelNames.size()) return nullptr;
+    const AvailablePart* ap = s.data->parts.getPartInfoByName(s.modelNames[modelId]);
+    return ap != nullptr ? ap->partPrefab.get() : nullptr;
+}
+
+std::vector<std::string> GameProcess::PartNames() {
+    std::vector<std::string> names;
+    if (State().databaseLoaded)
+        for (const auto& ap : State().data->parts.loadedParts) names.push_back(ap->name);
+    return names;
+}
+
 const GameProcess::PartRig& GameProcess::Rig(uint32_t modelId) {
     ProcessState& s = State();
     static const PartRig none;

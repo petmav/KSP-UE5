@@ -11,7 +11,27 @@ namespace ksp {
 
 namespace {
 
+// WP-UE-62: the box of the node's renderer meshes, for the BoxCollider a broken-off piece gets (ModuleDeployablePart.cs:955)
+void RenderBounds(mu::Node& n) {
+    Vector3f low, high;
+    bool any = false;
+    const auto add = [&low, &high, &any](const mu::RenderMesh& m) {
+        for (const Vector3f& v : m.vertices) {
+            if (!any) low = high = v, any = true;
+            low = Vector3f(std::min(low.x, v.x), std::min(low.y, v.y), std::min(low.z, v.z));
+            high = Vector3f(std::max(high.x, v.x), std::max(high.y, v.y), std::max(high.z, v.z));
+        }
+    };
+    if (!n.meshRenderers.empty())
+        for (const mu::RenderMesh& m : n.meshFilters) add(m);
+    for (const mu::SkinnedRendererChunk& s : n.skinnedRenderers) add(s.mesh);
+    if (!any) return;
+    n.renderCenter = (low + high) * 0.5f;
+    n.renderSize = high - low;
+}
+
 void StripNode(mu::Node& n) {
+    RenderBounds(n);
     n.meshFilters.clear();
     n.meshFilters.shrink_to_fit();
     n.cameras.clear();
@@ -94,6 +114,21 @@ Part* PartModel::ParentPart(int node) const {
     if (l == nullptr || l->detached) return nullptr;
     const std::shared_ptr<PartModel> other = l->other.lock();
     return other ? other->part_ : nullptr;
+}
+
+mu::RigPose PartModel::PoseOf(int node, Part*& part) const {
+    const Link* l = LinkOf(node);
+    const std::shared_ptr<PartModel> other = l != nullptr && !l->detached ? l->other.lock() : nullptr;
+    if (other) {
+        part = other->part_;
+        mu::RigPose pose;
+        pose.position = l->position;
+        pose.rotation = l->rotation;
+        pose.scale = l->scale;
+        return pose;
+    }
+    part = part_;
+    return rig_->PartSpace(node);
 }
 
 void PartModel::Detach(int node) {

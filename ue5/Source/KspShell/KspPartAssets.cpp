@@ -397,7 +397,13 @@ UMaterialInterface* UKspPartAssets::GetMaterial(const FKspRigFile& File, const F
 		return *Found;
 	}
 	static const FKspMaterialData NoMaterial;
-	const FKspMaterialData& Data = Model.Data.Materials.IsValidIndex(MaterialId) ? Model.Data.Materials[MaterialId] : NoMaterial;
+	UMaterialInterface* Material = MakeFileMaterial(File, Model.Data.Materials.IsValidIndex(MaterialId) ? Model.Data.Materials[MaterialId] : NoMaterial);
+	MaterialOfKey.Add(Key, Material);
+	return Material;
+}
+
+UMaterialInterface* UKspPartAssets::MakeFileMaterial(const FKspRigFile& File, const FKspMaterialData& Data)
+{
 	// PartLoader.ReplaceTextures (PartLoader.cs:1932): a MODEL node's texture replacements apply to these four properties, by texture name
 	auto Texture = [this, &Data, &File](const TCHAR* Property, bool bNormalMap) -> UTexture2D*
 	{
@@ -417,9 +423,7 @@ UMaterialInterface* UKspPartAssets::GetMaterial(const FKspRigFile& File, const F
 		}
 		return GetTexture(Url, bNormalMap || Found->bNormalMap);
 	};
-	UMaterialInterface* Material = MakeMaterial(Data, Texture);
-	MaterialOfKey.Add(Key, Material);
-	return Material;
+	return MakeMaterial(Data, Texture);
 }
 
 UMaterialInstanceDynamic* UKspPartAssets::MakeMaterial(const FKspMaterialData& Data, FTextureOf Texture)
@@ -565,6 +569,184 @@ const FKspPartTemplate& UKspPartAssets::GetTemplate(uint32 ModelId)
 	}
 	Stats.BuildSeconds += FPlatformTime::Seconds() - T0;
 	return Template;
+}
+
+// ---- variants ----------------------------------------------------------------------------------------------------------------
+
+const FKspPartLook& UKspPartAssets::GetLook(uint32 ModelId, int32 Variant)
+{
+	const uint64 Key = (uint64(ModelId) << 32) | uint32(Variant);
+	if (TUniquePtr<FKspPartLook>* Found = Looks.Find(Key))
+	{
+		return **Found;
+	}
+	FKspPartLook& Out = *Looks.Add(Key, MakeUnique<FKspPartLook>());
+	FKspVariantLook Look;
+	FKspPartRig Rig;
+	const FKspPartTemplate& Template = GetTemplate(ModelId);
+	if (Template.Nodes.IsEmpty() || !FKspModels::VariantLook(ModelId, Variant, Look) || !FKspModels::GetPartRig(ModelId, Rig))
+	{
+		return Out;
+	}
+
+	// PartVariant.UpdateModel (PartVariant.cs:471): the first transform of the name, inactive ones included
+	TMap<int32, bool> Set;
+	for (const TPair<FString, bool>& Object : Look.Objects)
+	{
+		const int32 Node = Rig.Nodes.IndexOfByPredicate([&Object](const FKspRigNode& N) { return N.Name == Object.Key; });
+		if (Node == INDEX_NONE)
+		{
+			Out.MissingObjects.Add(Object.Key);
+		}
+		else
+		{
+			Set.Add(Node, Object.Value);
+		}
+	}
+	for (int32 N = 0; N < Rig.Nodes.Num(); ++N)
+	{
+		const bool* Shown = Set.Find(N);
+		if ((Shown && !*Shown) || Out.Hidden.Contains(Rig.Nodes[N].Parent))
+		{
+			Out.Hidden.Add(N);
+		}
+	}
+
+	// The variant's materials are copies, one per material name, of the part's (ModulePartVariants.cs:348 OnAwake, TryCopyMaterial): every
+	// material of a name takes the first one's values and then the commands (ModulePartVariants.cs:74-97), flags and the truss kept as they are
+	struct FSource
+	{
+		int32 File = INDEX_NONE;
+		const FKspMaterialData* Data = nullptr;
+		int32 Id = INDEX_NONE;
+	};
+	// the materials of a node's slots: null data where the node has no mesh
+	auto SlotsOf = [this, &Rig](int32 N, TArray<FSource>& Slots)
+	{
+		Slots.Reset();
+		const FKspRigNode& RigNode = Rig.Nodes[N];
+		if (!Rig.Files.IsValidIndex(RigNode.File))
+		{
+			return;
+		}
+		FModelEntry& Model = GetModel(Rig.Files[RigNode.File]);
+		const int32* MeshIndex = Model.MeshOfNode.Find(RigNode.FileNode);
+		if (!MeshIndex)
+		{
+			return;
+		}
+		for (const FKspMeshSection& Section : Model.Data.Meshes[*MeshIndex].Sections)
+		{
+			FSource& Slot = Slots.AddDefaulted_GetRef();
+			Slot.File = RigNode.File;
+			Slot.Id = Section.Material;
+			Slot.Data = Model.Data.Materials.IsValidIndex(Section.Material) ? &Model.Data.Materials[Section.Material] : nullptr;
+		}
+	};
+	TMap<FString, FSource> FirstOfName;
+	TArray<FSource> Slots;
+	for (int32 N = 0; N < Rig.Nodes.Num(); ++N)
+	{
+		SlotsOf(N, Slots);
+		for (const FSource& Slot : Slots)
+		{
+			if (Slot.Data && !FirstOfName.Contains(Slot.Data->Name))
+			{
+				FirstOfName.Add(Slot.Data->Name, Slot);
+			}
+		}
+	}
+	TSet<int32> Used;
+	TMap<FString, UMaterialInterface*> Made;
+	Out.Materials.SetNum(Template.Nodes.Num());
+	for (int32 N = 0; N < Template.Nodes.Num() && N < Rig.Nodes.Num(); ++N)
+	{
+		SlotsOf(N, Slots);
+		TArray<UMaterialInterface*> Materials = Template.Nodes[N].Materials;
+		bool bDiffers = false;
+		for (int32 M = 0; M < Slots.Num() && M < Materials.Num(); ++M)
+		{
+			const FSource& Own = Slots[M];
+			if (!Own.Data || Own.Data->Name.Contains(TEXT("flag")) || Own.Data->Name.Contains(TEXT("auto truss")))
+			{
+				continue;
+			}
+			const FSource& Base = FirstOfName.FindChecked(Own.Data->Name);
+			// Unity's name of a renderer's material, which TEXTURE materialName and the variant's copy are matched against
+			const FString Instance = Base.Data->Name + TEXT(" (Instance)");
+			TArray<const FKspVariantCommand*> Commands;
+			for (int32 C = 0; C < Look.Commands.Num(); ++C)
+			{
+				if (Look.Commands[C].Material.IsEmpty() || Instance.StartsWith(Look.Commands[C].Material, ESearchCase::CaseSensitive))
+				{
+					Commands.Add(&Look.Commands[C]);
+					Used.Add(C);
+				}
+			}
+			const bool bSameSource = Rig.Files[Base.File].Path == Rig.Files[Own.File].Path && Base.Id == Own.Id;
+			if (Commands.IsEmpty() && bSameSource)
+			{
+				continue;
+			}
+			const FString MaterialKey = FString::Printf(TEXT("%d|%d"), Base.File, Base.Id);
+			UMaterialInterface** Found = Made.Find(MaterialKey);
+			if (!Found)
+			{
+				FKspMaterialData Data = *Base.Data;
+				for (const FKspVariantCommand* Command : Commands)
+				{
+					if (!Command->Shader.IsEmpty())
+					{
+						Data.Shader = Command->Shader;
+					}
+					switch (Command->Kind)
+					{
+					case FKspVariantCommand::EKind::Texture:
+					{
+						if (FKspModels::TextureFile(Command->Url).IsEmpty())
+						{
+							// SetTexture(property, null)
+							Out.MissingTextures.AddUnique(Command->Url);
+							Data.Textures.Remove(Command->Property);
+							break;
+						}
+						FKspMaterialTexture& Texture = Data.Textures.FindOrAdd(Command->Property);
+						Texture.Url = Command->Url;
+						Texture.Name.Reset();   // the MODEL node's replacements were for the model's own textures
+						Texture.bNormalMap = Command->Property == FName(TEXT("_BumpMap"));
+						break;
+					}
+					case FKspVariantCommand::EKind::Color:
+						Data.Colors.Add(Command->Property, Command->Value);
+						break;
+					case FKspVariantCommand::EKind::Float:
+						Data.Scalars.Add(Command->Property, Command->Value.R);
+						break;
+					default:
+						break;
+					}
+				}
+				Found = &Made.Add(MaterialKey, MakeFileMaterial(Rig.Files[Base.File], Data));
+			}
+			if (*Found && Materials[M])
+			{
+				Materials[M] = *Found;
+				bDiffers = true;
+			}
+		}
+		if (bDiffers)
+		{
+			Out.Materials[N] = MoveTemp(Materials);
+		}
+	}
+	for (int32 C = 0; C < Look.Commands.Num(); ++C)
+	{
+		if (!Used.Contains(C))
+		{
+			Out.UnusedCommands.Add(FString::Printf(TEXT("%s of '%s'"), *Look.Commands[C].Property.ToString(), *Look.Commands[C].Material));
+		}
+	}
+	return Out;
 }
 
 FString UKspPartAssets::DescribeStats() const

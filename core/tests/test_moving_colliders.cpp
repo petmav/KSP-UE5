@@ -12,6 +12,7 @@
 #include "physics_bubble_fixture.hpp"
 
 #include "ksp/config/config_node.hpp"
+#include "ksp/host/debris_pieces.hpp"
 #include "ksp/host/moving_colliders.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/modules/deployables.hpp"
@@ -398,4 +399,50 @@ TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster th
         CHECK(panel->deployState() == (c.breaks ? ModuleDeployablePart::DeployState::BROKEN : before));
         CHECK(s.part->State() != PartStates::DEAD);
     }
+}
+
+TEST_CASE("WP-UE-62 a panel that breaks leaves the part as pieces of its own, one per renderer, that fall") {
+    if (!wp20b::GameAvailable()) return;
+    // ModuleDeployablePart.cs:963 breakPanels, :943 recurse: a body per renderer below the pivot
+    mu::Node wing = Node("wing", Vector3f(2.0f, 0.0f, 0.0f), {});
+    wing.meshRenderers.emplace_back();
+    wing.renderSize = Vector3f(2.0f, 0.1f, 1.0f);  // PartModelPrototype::StripRenderData's box
+    mu::Node tip = Node("tip", Vector3f(2.0f, 0.0f, 0.0f), {Box(Vector3f(1.0f, 0.1f, 1.0f), Vector3f())});
+    tip.meshRenderers.emplace_back();
+    wing.children = {tip};
+    mu::Node pivot = Node("pivot", Vector3f(40.0f, 0.0f, 0.0f), {});
+    pivot.children = {wing};
+    Scene s({pivot}, {}, [](Part& p) {
+        ConfigNode::NodePtr n = ConfigNode::Parse("name = ModuleDeployableSolarPanel\nisBreakable = True\npivotName = pivot\nsubPartMass = 0.02\npanelDrag = 1\n");
+        REQUIRE(n != nullptr);
+        REQUIRE(p.AddModule(*n) != nullptr);
+    });
+    auto* panel = dynamic_cast<ModuleDeployablePart*>(s.part->FindModuleOfClass("ModuleDeployableSolarPanel"));
+    REQUIRE(panel != nullptr);
+    panel->hasPivot = true;
+    panel->Set<bool>("useAnimation", false);
+    s.part->fields.packed = false;
+    s.Tick();
+    s.models->Install();  // the module hooks (ModuleDeployablePart.cs:963 in the flight scene)
+    REQUIRE(s.models->Debris() != nullptr);
+    CHECK(s.models->Debris()->Pieces().empty());
+    s.World().SetLinearVelocity(s.Body(), Vector3d(0.0, 0.0, 3.0));
+    s.bubble->bubble.PhysicsStep();
+    panel->breakPanels();
+    CHECK(panel->deployState() == ModuleDeployablePart::DeployState::BROKEN);
+    const auto& pieces = s.models->Debris()->Pieces();
+    REQUIRE(pieces.size() == 2);
+    std::vector<Vector3d> at;
+    for (const auto& piece : pieces) {
+        REQUIRE(piece.nodes.size() == 1);
+        CHECK(s.World().GetMass(piece.id) == doctest::Approx(0.02));
+        CHECK(piece.body->origDrag == 1.0f);
+        at.push_back(s.World().GetPosition(piece.id));
+    }
+    // the last renderer first, as KSP converts them; each about its own collider, 4 and 2 m along the pivot's arm
+    CHECK(at[0].x == doctest::Approx(44.0).epsilon(1e-3));
+    CHECK(at[1].x == doctest::Approx(42.0).epsilon(1e-3));
+    for (const auto& piece : pieces) CHECK(s.World().GetLinearVelocity(piece.id).z == doctest::Approx(3.0).epsilon(0.5));  // the part's speed, and 0 or 1 of KSP's throw (:985)
+    for (int i = 0; i < 50; ++i) s.bubble->bubble.PhysicsStep();
+    CHECK(s.World().GetPosition(pieces[0].id).z - at[0].z > 2.0);
 }

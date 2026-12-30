@@ -147,6 +147,8 @@ public:
 	double GetHudSeconds() const { return HudSeconds; }
 	/** Lamps, module colours and fairing panels (WP-UE-48); null before the first presented part. */
 	const UKspPartExtras* GetPartExtras() const { return PartExtras; }
+	/** The actors of the falling pieces (tests). */
+	const TMap<uint32, TObjectPtr<AActor>>& GetDebrisActors() const { return DebrisActors; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
 	/** The component tree of a presented part (the node states of WP-UE-10 are applied to it); null when the part is not presented. */
@@ -229,6 +231,7 @@ private:
 	void DrawColliderProxies();
 	void UpdatePartActors();
 	void UpdatePartExtras();
+	void UpdateDebris();
 	AActor* SpawnPartActor(const FKspPartState& Part);
 	void DestroyPartActors();
 	void UpdateSky();
@@ -303,6 +306,10 @@ private:
 	/** Part id -> the actor that draws it. */
 	UPROPERTY(Transient)
 	TMap<uint32, TObjectPtr<AActor>> PartActors;
+
+	/** Piece serial -> the actor that draws a thrown-off or broken-off piece (WP-UE-62). */
+	UPROPERTY(Transient)
+	TMap<uint32, TObjectPtr<AActor>> DebrisActors;
 
 	/** Part id -> the nodes of that actor. */
 	TMap<uint32, FKspPartInstance> PartInstances;

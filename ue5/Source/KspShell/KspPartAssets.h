@@ -32,6 +32,22 @@ struct FKspPartTemplate
 	TArray<FKspPartNodeTemplate> Nodes;
 };
 
+/** What a part variant makes of a part's template (WP-UE-62). */
+struct FKspPartLook
+{
+	/** Per template node: the materials of its mesh's slots where the variant differs from the template, else empty. */
+	TArray<TArray<UMaterialInterface*>> Materials;
+	/** The nodes its GAMEOBJECTS leave switched off, with everything below them. */
+	TSet<int32> Hidden;
+	/** For the sweep test: texture urls without a texture, object names without a node, commands that no material takes. */
+	TArray<FString> MissingTextures, MissingObjects, UnusedCommands;
+	/** Null: the slot is as the template has it. */
+	UMaterialInterface* Material(int32 Node, int32 Slot) const
+	{
+		return Materials.IsValidIndex(Node) && Materials[Node].IsValidIndex(Slot) ? Materials[Node][Slot] : nullptr;
+	}
+};
+
 /**
  * Builds and keeps what the shell draws parts with (WP-UE-10, ue5/DESIGN.md 3.4), all from the game's own files at run time:
  *  - one UStaticMesh per mesh of a `.mu` file (built once per file, shared by every part instance);
@@ -48,6 +64,8 @@ class KSPSHELL_API UKspPartAssets : public UObject
 public:
 	/** The template of a part; it has no nodes when the part has no readable model. The reference stays valid. */
 	const FKspPartTemplate& GetTemplate(uint32 ModelId);
+	/** Variant `Variant` of the part (core's index); empty when the part has no such variant or no model. The reference stays valid. */
+	const FKspPartLook& GetLook(uint32 ModelId, int32 Variant);
 	/** The texture of a GameDatabase url as the model wants it; null when the database has none or the file cannot be used. */
 	UTexture2D* GetTexture(const FString& Url, bool bAsNormalMap);
 	/** A static mesh of these vertices, one material slot per section; null when it has no triangle with an area. Kept as long as this object. */
@@ -96,8 +114,11 @@ private:
 	/** Null for a material that draws nothing (DepthMask). */
 	UMaterialInterface* GetMaterial(const FKspRigFile& File, const FModelEntry& Model, int32 MaterialId);
 	UMaterialInterface* GetMaster(const TCHAR* Name);
+	/** A material of a model file with these values (the file's texture replacements apply). */
+	UMaterialInterface* MakeFileMaterial(const FKspRigFile& File, const FKspMaterialData& Data);
 
 	TMap<uint32, TUniquePtr<FKspPartTemplate>> Templates;
+	TMap<uint64, TUniquePtr<FKspPartLook>> Looks;
 	TMap<FString, TUniquePtr<FModelEntry>> Models;
 	/** Key: file path, texture replacements, material id. */
 	TMap<FString, UMaterialInterface*> MaterialOfKey;
