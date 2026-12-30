@@ -150,7 +150,7 @@ namespace KspInteriorTest
 					return true;
 				}
 				Drag(EKeys::RightMouseButton, bAhead ? FVector2D(FMath::Clamp((Pixel.X - Centre.X) / 20.0, -20.0, 20.0), FMath::Clamp((Pixel.Y - Centre.Y) / 20.0, -20.0, 20.0))
-					: FVector2D(-20.0, 8.0), 3);
+					: FVector2D(I < 30 ? 0.0 : -20.0, I < 30 ? -15.0 : 8.0), 3);
 			}
 			return false;
 		}
@@ -494,7 +494,11 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 		FVector2D At = FVector2D::ZeroVector;
 		if (Window == INDEX_NONE || !F.LookAt(Window, At))
 		{
-			AddError(TEXT("no window control in reach"));
+			FVector2D Now = FVector2D::ZeroVector;
+			const bool bAhead = F.View()->ButtonPixel(Window, ViewSize, Now);
+			const FRotator Head = F.State().Camera.Rotator();
+			AddError(FString::Printf(TEXT("no window control in reach: %d, camera mode %d, ahead %d at %s, view %s, forward %s"), Window, F.State().CameraMode, bAhead, *Now.ToString(),
+				*Head.ToString(), *F.State().Camera.GetRotation().GetForwardVector().ToString()));
 			return;
 		}
 		const FVector Eye = F.State().Camera.GetLocation();
