@@ -77,7 +77,8 @@ std::string ScenarioClass(const Game& game) {
 }
 
 bool Ported(const std::string& lesson) {
-    for (const char* name : {"TutorialFlightBasics", "TutorialFlightSuborbital", "TutorialAscent", "TutorialOrbit101"})
+    for (const char* name : {"TutorialFlightBasics", "TutorialFlightSuborbital", "TutorialAscent", "TutorialOrbit101", "TutorialMunFlight1",
+                             "TutorialMunDescent", "TutorialFromMun", "TutorialScience"})
         if (lesson == name) return true;
     return false;
 }
@@ -92,6 +93,7 @@ TutorialHost::TutorialHost(std::string gameRoot, std::string dataDir, std::strin
     env.navBallExpanded = [this] { return navBallExpanded_; };
     env.navBallManeuverMode = [this] { return navBallManeuver_; };
     env.screenWidth = [] { return InputEnvironment::screenWidth; };
+    env.rndArchivesShown = [this] { return archivesShown_; };
 }
 
 TutorialHost::~TutorialHost() {
@@ -174,12 +176,17 @@ void TutorialHost::SceneEnd() {
     finished_.clear();
     navBallExpanded_ = true;
     navBallManeuver_ = false;
+    archivesShown_ = false;
     wasMap_ = false;
 }
 
 bool TutorialHost::Command(const kspcore_command& c) {
     if (c.kind == KSPCORE_CMD_TUTORIAL_PRESS) {
         if (TutorialScenario* t = Lesson()) t->Press(static_cast<uint32_t>(c.i1), c.i0);
+        return true;
+    }
+    if (c.kind == KSPCORE_CMD_TUTORIAL_PANEL) {
+        archivesShown_ = c.i0 != 0;
         return true;
     }
     if (c.kind == KSPCORE_CMD_TUTORIAL_NAVBALL) {

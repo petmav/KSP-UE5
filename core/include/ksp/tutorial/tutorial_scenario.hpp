@@ -33,6 +33,7 @@ struct TutorialEnvironment {
     std::function<bool()> navBallExpanded;                // NavBallToggle.Instance.panel.expanded
     std::function<bool()> navBallManeuverMode;            // NavBallToggle.ManeuverModeActive
     std::function<float()> screenWidth;                   // Screen.width
+    std::function<bool()> rndArchivesShown;               // RDController's archives panel
     static TutorialEnvironment& Current();
 };
 

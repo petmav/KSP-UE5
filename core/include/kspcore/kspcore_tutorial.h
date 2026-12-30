@@ -105,6 +105,7 @@ int kspcore_tutorial_get_window(kspcore_sim* sim, kspcore_tutorial_window* out);
 /* Commands (kspcore_command through the frame input, as every command). */
 #define KSPCORE_CMD_TUTORIAL_PRESS 450  /* i0: the item's index, i1: the window's serial */
 #define KSPCORE_CMD_TUTORIAL_NAVBALL 451 /* the map view's navball button (NavBallToggle) */
+#define KSPCORE_CMD_TUTORIAL_PANEL 452  /* WP-57b, i0: 1 the R&D science archives are the panel shown, 0 they are not */
 
 #ifdef __cplusplus
 }
