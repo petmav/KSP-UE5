@@ -1554,7 +1554,7 @@ bool FKspEditorExtrasTest::RunTest(const FString&)
 			{
 				F.Shot = MakeUnique<FKspShot>(F.World.World);
 			}
-			const FVector From = Centre + (F.Editor().Camera().GetLocation() - Centre).GetSafeNormal2D() * 900.0;
+			const FVector From = Centre + FRotator(0.0, 90.0, 0.0).Vector() * 900.0;   // the side the view above is held at
 			F.Shot->Take(F.World.World, From, (Centre - From).Rotation(), 40.0);
 			F.Shot->SavePng(FPaths::ProjectSavedDir() / TEXT("Editor") / TEXT("extras_fairing_near.png"));
 			KspFairingLook::CheckSolid(*this, *F.Shot, Panels);
