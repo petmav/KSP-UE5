@@ -285,6 +285,18 @@ struct OceanSphere {
 };
 
 // ---- the PQS sphere of the dominant body (WP-12a; the logic of kspcore_pqs_* in src/capi/kspcore_c.cpp) ----------------------------------
+// What a sphere writes that other code reads later: the shared noise tables (PQS.Start) and UnityEngine.Random (every quad with scatter)
+struct RandomAndNoiseGuard {
+    std::array<int, 256> simplexP = Simplex::StaticPermutation();
+    std::array<int, 256> simplexNoiseP = SimplexNoise::StaticPermutation();
+    UnityRandom::State random = UnityRandom::Global().state();
+    ~RandomAndNoiseGuard() {
+        Simplex::StaticPermutation() = simplexP;
+        SimplexNoise::StaticPermutation() = simplexNoiseP;
+        UnityRandom::Global().SetState(random);
+    }
+};
+
 struct TerrainSphere {
     PQSCache cache;
     std::unique_ptr<PQSHeightWorkers> workers;
@@ -310,7 +322,9 @@ struct TerrainSphere {
         return true;
     }
 
-    TerrainSphere(const std::string& body, terrain::MapLibrary& maps, int heightThreads, const std::string& extractionRoot) {
+    // spaceCenter: the sphere of the SPACECENTER scene (PSystemSetup.SetSpaceCentre, PSystemSetup.cs:956): cb.forceActivate, and the target is
+    // the camera's, not a vessel's
+    TerrainSphere(const std::string& body, terrain::MapLibrary& maps, int heightThreads, const std::string& extractionRoot, bool spaceCenter = false) {
         cache.cachePQInitialCount = 64;
         if (heightThreads > 0) {
             terrain::MapLibrary* m = &maps;
@@ -326,11 +340,12 @@ struct TerrainSphere {
                 cb->host.flightGlobalsExists = [] { return true; };
                 cb->host.activeVessel = [t] { return t; };
                 cb->host.isCurrentMainBody = [] { return true; };
-                cb->host.loadedScene = [] { return static_cast<int>(GameScenes::FLIGHT); };
+                cb->host.loadedScene = [spaceCenter] { return static_cast<int>(spaceCenter ? GameScenes::SPACECENTER : GameScenes::FLIGHT); };
+                cb->forceActivate = spaceCenter;
                 cb->host.mapIsEnabled = [] { return false; };
                 cbt = cb;
             }
-        if (std::unique_ptr<PQS> o = terrain::LoadOceanPQS(body, extractionRoot)) {
+        if (std::unique_ptr<PQS> o = terrain::LoadOceanPQS(body, extractionRoot, maps)) {
             ocean = std::make_unique<OceanSphere>();
             ocean->sphere = std::move(o);
             ocean->sphere->cache = &cache;
@@ -535,6 +550,15 @@ struct GameHost::Impl : MissionHostScene {
     void BindTerrainSettings();
     void BuildScatter();
     std::vector<kspcore_terrain_removed> droppedQuads;  // the quads of a terrain sphere the flight left (another dominant body)
+    // WP-UE-64: Kerbin's ground, sea and scatter in the space center scene (kspcore_space_center_terrain); no vessel stands on it
+    std::unique_ptr<TerrainSphere> homeGround;
+    bool homeGroundOn = false;
+    std::pair<bool, float> homeGroundScatter;  // the settings it was started with (PQS.Start reads them)
+    void StartHomeGround();
+    void UpdateHomeGround();
+    void LeaveHomeGround(bool keep);
+    TerrainSphere* ShownTerrain() const;  // the sphere whose quads the snapshot lists: the flight's or the space center's
+    int ShownTerrainBody() const;
     std::string partTitle;  // kspcore_part_title
     // kspcore_part_window: the items of the last call and the strings they point to
     std::vector<PartWindowItem> windowItems;
@@ -879,6 +903,63 @@ void GameHost::Impl::StartSceneCamera() {
                     Delegate<void()>(), Delegate<void()>());
 }
 
+// PSystemSetup.SetSpaceCentre (PSystemSetup.cs:956): Kerbin's sphere is started with the flight camera, here the scene camera, as its target
+// (SetPQSActive -> PQS.ForceStart, :976 and :993). PSystemSetup.SetPQSInactive throws the quads away in the editor and KSP builds them anew at
+// every return; here the sphere of the last visit is kept until a flight starts and only follows the camera, so a return costs next to nothing.
+// The random numbers and the noise tables are put back after every use, so that a game goes on the same with the ground and without it.
+void GameHost::Impl::StartHomeGround() {
+    if (!homeGroundOn || scene != static_cast<int>(GameScenes::SPACECENTER) || HighLogic::CurrentGame() == nullptr) return;
+    const std::pair<bool, float> scatterNow{GameSettings::PLANET_SCATTER, GameSettings::PLANET_SCATTER_FACTOR};
+    if (homeGround && homeGroundScatter != scatterNow) LeaveHomeGround(false);
+    if (!homeGround) {
+        homeGroundScatter = scatterNow;
+        const RandomAndNoiseGuard guard;
+        homeGround = std::make_unique<TerrainSphere>("Kerbin", ProcessMaps(), GameProcess::Config().pqsHeightThreads, GameProcess::Config().extractionRoot, true);
+        PQS body;
+        body.radius = Kerbin().Radius;
+        for (const PQSCityPrefab& p : StockPQSCities())
+            if (std::string(p.bodyName) == "Kerbin" && std::string(p.name) == "KSC") {
+                PQSCity city(p, &Kerbin(), &body);
+                city.Orientate();
+                homeGround->target.position = Vector3d(city.localPosition).normalized() * (body.radius + 70.0);  // until the camera has a pose
+            }
+        homeGround->Start();
+    }
+    UpdateHomeGround();
+}
+
+void GameHost::Impl::UpdateHomeGround() {
+    if (!homeGround || scene != static_cast<int>(GameScenes::SPACECENTER)) return;
+    if (sceneCamera) {
+        kspcore_scene_camera_info camera{};
+        sceneCamera->Info(camera);
+        const Vector3d at(camera.position[0], camera.position[1], camera.position[2]);  // relative to Kerbin's centre, world axes
+        if (camera.valid && camera.kind == KSPCORE_SCENE_CAMERA_SPACE_CENTER && at.magnitude() > 0.5 * Kerbin().Radius)
+            homeGround->target.position = QuaternionD::Inverse(Kerbin().rotation) * at;
+    }
+    const RandomAndNoiseGuard guard;
+    homeGround->Update(1);
+}
+
+void GameHost::Impl::LeaveHomeGround(bool keep) {
+    if (!homeGround) return;
+    scatter.Drop();
+    // the shell drops the scene's views: the next space center lists every quad again
+    homeGround->known.clear();
+    if (homeGround->ocean) homeGround->ocean->known.clear();
+    if (!keep) homeGround.reset();
+}
+
+TerrainSphere* GameHost::Impl::ShownTerrain() const {
+    if (flight) return flight->terrain;
+    return scene == static_cast<int>(GameScenes::SPACECENTER) ? homeGround.get() : nullptr;
+}
+
+int GameHost::Impl::ShownTerrainBody() const {
+    if (flight) return flight->terrainBody != nullptr ? flight->terrainBody->flightGlobalsIndex : -1;
+    return ShownTerrain() != nullptr ? sys->GetBodyByName("Kerbin")->flightGlobalsIndex : -1;
+}
+
 void GameHost::Impl::StopSceneCamera() {
     if (!sceneCamera) return;
     loop->RemoveScript("KspHost.SceneCamera");
@@ -901,6 +982,7 @@ GameHost::Impl::~Impl() {
     sceneLog.reset();
     tap.reset();
     EndScene();
+    LeaveHomeGround(false);  // WP-UE-64
     runner.reset();
     missions.reset();
     tutorial.reset();
@@ -2266,6 +2348,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
     // WP-46b: before the scene's Game.Load makes the modules (the space center host does its own)
     if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Prepare(scheduler, GameProcess::Config().gameRoot, Kerbin());
     if (s == GameScenes::FLIGHT) {
+        LeaveHomeGround(false);  // WP-UE-64: the flight builds its own
         flight = std::make_unique<Flight>(*this, GameProcess::Config());
         flight->Compose();
         HighLogic::fetch->OnSceneLoaded(static_cast<int>(s), false);
@@ -2277,6 +2360,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
     } else if (s == GameScenes::EDITOR) {
         StartEditorScene();
     } else {
+        if (s == GameScenes::MAINMENU) LeaveHomeGround(false);  // WP-UE-64: another game may follow
         HighLogic::fetch->OnSceneLoaded(static_cast<int>(s), false);
         if (s == GameScenes::TRACKSTATION) StartTrackingStation();  // WP-44c
         if (s == GameScenes::SPACECENTER && HighLogic::CurrentGame() != nullptr) {  // WP-46a: SpaceCenterMain.cs:22
@@ -2292,6 +2376,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
     if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Start();
     processing.Start();
     StartSceneCamera();  // WP-47b
+    StartHomeGround();   // WP-UE-64
     ReseedUnityRandom();  // WP-FIX-11: after the scene's PQS seeded it, as KSP's scene scripts do
     // FlightAutoSave.cs:36 (Start: CurrentGame.Parameters.Flight.CanAutoSave)
     if (s == GameScenes::FLIGHT && HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Parameters->Flight.CanAutoSave)
@@ -2408,6 +2493,7 @@ void GameHost::Impl::EndScene() {
     if (autoSave) scheduler.StopCoroutine(autoSave);
     autoSave.reset();
     recovery.reset();
+    LeaveHomeGround(true);  // WP-UE-64
     StopSceneCamera();  // WP-47b: before the editor and the scene's bodies
     if (missions) missions->OnSceneEnd();
     if (tutorial) tutorial->SceneEnd();  // WP-57a: while the scene's scenario modules exist
@@ -2700,11 +2786,11 @@ void GameHost::Impl::BuildOcean() {
     ocean = kspcore_ocean_view{};
     ocean.struct_size = sizeof(kspcore_ocean_view);
     ocean.planet_opacity = 1.0f;
-    if (flight && flight->terrain != nullptr && flight->terrain->ocean) {
-        TerrainSphere& t = *flight->terrain;
+    if (TerrainSphere* const shown = ShownTerrain(); shown != nullptr && shown->ocean) {
+        TerrainSphere& t = *shown;
         OceanSphere& sea = *t.ocean;
         ocean.present = 1;
-        ocean.body_id = flight->terrainBody->flightGlobalsIndex;
+        ocean.body_id = ShownTerrainBody();
         ocean.active = sea.sphere->isActive ? 1 : 0;
         ocean.radius = sea.sphere->radius;
         if (sea.fade != nullptr) ocean.planet_opacity = sea.fade->a;
@@ -2759,8 +2845,8 @@ void GameHost::Impl::BindTerrainSettings() {
 
 // WP-UE-11d: the scatter quads that appeared and went since the last frame (kspcore_scatter)
 void GameHost::Impl::BuildScatter() {
-    const bool on = flight && flight->terrain != nullptr;
-    scatter.Update(on ? flight->terrain->sphere.get() : nullptr, on ? flight->terrainBody->flightGlobalsIndex : -1);
+    const TerrainSphere* shown = ShownTerrain();
+    scatter.Update(shown != nullptr ? shown->sphere.get() : nullptr, shown != nullptr ? ShownTerrainBody() : -1);
 }
 
 void GameHost::Impl::BuildSnapshot() {
@@ -2931,9 +3017,9 @@ void GameHost::Impl::BuildSnapshot() {
     // terrain: the quads added or rebuilt and removed since the last frame
     KSP_FRAME_LAP("snapshot: vessels, parts, nodes");
     quadsRemoved = std::exchange(droppedQuads, {});
-    if (flight && flight->terrain != nullptr && dominant != nullptr && flight->terrain->DrawableChanged()) {
-        TerrainSphere& t = *flight->terrain;
-        const int terrainBodyId = flight->terrainBody->flightGlobalsIndex;
+    if (TerrainSphere* const shown = ShownTerrain(); shown != nullptr && (!flight || dominant != nullptr) && shown->DrawableChanged()) {
+        TerrainSphere& t = *shown;
+        const int terrainBodyId = ShownTerrainBody();
         std::map<int, int> now;
         for (PQ* q : t.drawable) {
             now[q->id] = q->mesh.triangleSet;
@@ -3475,6 +3561,7 @@ bool GameHost::Frame(double dtReal) {
             im.CommNetFrame(Time::timeScale == 0.0f ? 0.0 : dtReal * static_cast<double>(Time::timeScale));  // WP-39c
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
+            im.UpdateHomeGround();  // WP-UE-64: after the camera's script
             im.UpdateCareerDialogs();
             Vessel::DestroyDead();  // Unity destroys what Object.Destroy was called on at the end of the frame
             ++im.frameCount;
@@ -3817,6 +3904,22 @@ void GameHost::EnableSceneCamera(bool enabled) {
     if (impl_->sceneCameraEnabled == enabled) return;
     impl_->sceneCameraEnabled = enabled;
     impl_->StartSceneCamera();
+}
+
+void GameHost::EnableSpaceCenterTerrain(bool enabled) {
+    if (impl_->homeGroundOn == enabled) return;
+    impl_->homeGroundOn = enabled;
+    if (enabled) {
+        if (impl_->sceneRunning) impl_->StartHomeGround();
+        return;
+    }
+    if (TerrainSphere* const shown = impl_->ShownTerrain(); shown != nullptr && !impl_->flight) {  // the shell still holds its quads
+        const int body = impl_->ShownTerrainBody();
+        for (const auto& [id, set] : shown->known) impl_->droppedQuads.push_back(kspcore_terrain_removed{body, id});
+        if (shown->ocean)
+            for (const auto& [id, set] : shown->ocean->known) impl_->droppedOceanQuads.push_back(kspcore_terrain_removed{body, id});
+    }
+    impl_->LeaveHomeGround(false);
 }
 
 void GameHost::SceneCameraInfo(kspcore_scene_camera_info& out) {

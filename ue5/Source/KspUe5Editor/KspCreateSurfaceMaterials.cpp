@@ -1,7 +1,7 @@
-// The surfaces of the planet spheres (WP-UE-11c): water and textured ground. The two shaders of the game ship compiled; what they compute
+// The surfaces of the planet spheres (WP-UE-11c, WP-UE-64): water and textured ground. The shaders of the game ship compiled; what they compute
 // was read from the copy on this PC, and the maths below is written anew from it, with the property names of the game's materials so that
-// the extracted values go in as they are. Both work on gamma-space values as the game does (Unity's gamma colour space: the textures are
-// loaded as plain numbers) and go to linear light at the end. Both bring the game's own haze, towards _fogColorRamp with the distance and
+// the extracted values go in as they are. They work on gamma-space values as the game does (Unity's gamma colour space: the textures are
+// loaded as plain numbers) and go to linear light at the end. They bring the game's own haze, towards _fogColorRamp with the distance and
 // thinner the higher the camera is; the engine's is switched off where they are drawn (UKspSkyView::SetSurfaceHaze). Left out:
 // _oceanFogDistance (a camera under water) and _fogColor (a share of 1 in 100,000). Unity's x, y, z are this engine's Y, Z, X.
 #include "KspCreateSurfaceMaterials.h"
@@ -240,6 +240,118 @@ bool KspSurfaceMaterials::CreateOcean(UMaterialParameterCollection* Collection, 
 	return G.Save();
 }
 
+// ---- the pieces both ground shaders of the game share -----------------------------------------------------------------------------
+// The ground is laid from three sides (W) over the planet's own coordinates and shown at the two powers of _factor around the distance
+// (Last and Last * Step, mixed by Between), every step turned by _factorRotation.
+#define KSP_GROUND_ZOOM \
+	"#define KSP_LAID(Tex, Uv) Tex.SampleGrad(Tex##Sampler, Uv, Dx, Dy)\n" \
+	"#define KSP_BENT(Tex, Uv) Tex.SampleGrad(Tex##Sampler, Uv, Bx, By).ag\n" \
+	"#define KSP_TURN(X) float2((X).x * Co + (X).y * Si, (X).y * Co - (X).x * Si)\n" \
+	"float3 P0 = Origin.yzx, P1 = Local.yzx / 100.0, Gx = ddx(P1), Gy = ddy(P1);\n" \
+	"float3 N = normalize(Normal).yzx;\n" \
+	"float3 W = max(pow(abs(N), 10), 1e-5); W /= W.x + W.y + W.z;\n" \
+	"float Dist = Depth / 100.0, Last = 1, Next = 1, Count = 0;\n" \
+	"[loop] while (Next < Dist && Count < 15) { Last = Next; Next *= factor; Count += 1; }\n" \
+	"float Step = Dist < 1 ? 1 : factor;\n" \
+	"float Between = Dist < 1 ? Dist : smoothstep(factorBlendWidth * factor, (1 - factorBlendWidth) * factor, Dist / Last);\n"
+// The three sides' normal maps reoriented onto the ground's own normal, side by side.
+#define KSP_GROUND_BEND \
+	"float3 Sum = 0;\n" \
+	"[unroll] for (int J = 0; J < 3; ++J)\n" \
+	"{\n" \
+	"	float3 T = J == 0 ? float3(N.zy, abs(N.x) + 1) : J == 1 ? float3(N.xz, abs(N.y) + 1) : float3(N.xy, abs(N.z) + 1);\n" \
+	"	float3 U = Bent[J] * float3(-1, -1, 1), R = T * dot(T, U) / T.z - U;\n" \
+	"	R.z *= N[J] < 0 ? -1 : 1;\n" \
+	"	Sum += (J == 0 ? R.zyx : J == 1 ? R.xzy : R.xyz) * W[J];\n" \
+	"}\n" \
+	"Turned = normalize(Sum + N * 1e-4).zxy;\n"
+// The colour of the vertices, more saturated: what the layers are multiplied with.
+#define KSP_GROUND_TINT \
+	"float Grey = dot(Colour, float3(0.299, 0.587, 0.114));\n" \
+	"float3 Tint = (lerp(Grey.xxx, Colour, saturation) - tintColor.rgb * tintColor.a) * contrast + tintColor.rgb * tintColor.a;\n"
+
+namespace
+{
+	/** What both ground materials read, under the names of the game's properties; the textures come after. Returns the main node. */
+	UMaterialExpressionCustom* GroundInputs(FSurfaceGraph& G, UTexture2D* NoHaze)
+	{
+		UMaterialExpressionCustom* Ground = G.Main;
+		UMaterialExpressionCustom* Radial = G.Code(TEXT("return normalize(Origin.xyz + Local / 100.0);"), CMOT_Float3);
+		G.In(TEXT("Origin"), G.QuadOrigin());
+		G.In(TEXT("Local"), G.Add<UMaterialExpressionLocalPosition>());
+		G.Main = Ground;
+		G.In(TEXT("Radial"), G.Transform(Radial, 0, false));
+		G.In(TEXT("Sun"), G.Shared(TEXT("Sun")));
+		G.In(TEXT("Thin"), G.Shared(TEXT("Air")));
+		G.Texture(TEXT("_fogColorRamp"), NoHaze);
+		G.Scalar(TEXT("_globalDensity"), -8.0e-6f);
+		G.In(TEXT("Origin"), G.QuadOrigin());
+		G.In(TEXT("Local"), G.Add<UMaterialExpressionLocalPosition>());
+		G.In(TEXT("Normal"), G.Transform(G.Add<UMaterialExpressionVertexNormalWS>(), 0, true));
+		G.In(TEXT("Depth"), G.Add<UMaterialExpressionPixelDepth>());
+		G.In(TEXT("Colour"), G.Add<UMaterialExpressionVertexColor>());
+		UMaterialExpressionTextureCoordinate* Data = G.Add<UMaterialExpressionTextureCoordinate>();
+		Data->CoordinateIndex = 1;
+		G.In(TEXT("Data"), Data);
+		G.Scalar(TEXT("_factor"), 6.0f);
+		G.Scalar(TEXT("_factorBlendWidth"), 0.1f);
+		G.Scalar(TEXT("_factorRotation"), 30.0f);
+		G.Scalar(TEXT("_lowStart"), 0.0f);
+		G.Scalar(TEXT("_lowEnd"), 0.01f);
+		G.Scalar(TEXT("_highStart"), 0.5f);
+		G.Scalar(TEXT("_highEnd"), 1.0f);
+		G.Scalar(TEXT("_steepPower"), 2.5f);
+		G.Scalar(TEXT("_saturation"), 1.5f);
+		G.Scalar(TEXT("_contrast"), 1.0f);
+		G.Scalar(TEXT("_albedoBrightness"), 2.0f);
+		G.Vector(TEXT("_tintColor"), FLinearColor(0.04f, 0.04f, 0.04f, 0.48f));
+		G.Vector(TEXT("_specularColor"), FLinearColor(0.2f, 0.2f, 0.2f, 0.2f));
+		return Ground;
+	}
+
+	/** The light on the ground: Unity's Standard shading with the raw _specularColor. */
+	bool FinishGround(FSurfaceGraph& G, UMaterialExpressionCustom* Ground)
+	{
+		UMaterialExpression* World = G.Transform(Ground, 1, false);
+		UMaterialExpressionCustom* Rough = G.Code(TEXT("return 1 - Smooth;"), CMOT_Float1);
+		G.In(TEXT("Smooth"), Ground, 2);
+		// this engine's highlight only without the game's light; its Specular 1 is a reflectance of 0.08
+		UMaterialExpressionCustom* Shine = G.Code(TEXT("return Game.w < 0.5 ? saturate(pow(Grey.g, 2.2) / 0.08) : 0;"), CMOT_Float1);
+		G.In(TEXT("Game"), G.Shared(TEXT("AmbientGamma")));
+		UMaterialExpressionVectorParameter* Grey = G.Add<UMaterialExpressionVectorParameter>();
+		Grey->ParameterName = TEXT("_specularColor");
+		Grey->DefaultValue = FLinearColor(0.2f, 0.2f, 0.2f, 0.2f);
+		G.In(TEXT("Grey"), Grey);
+		UMaterialExpressionCustom* Lit = G.Code(TEXT(
+			KSP_LIGHT_MACROS
+			"float3 C = Colour;\n"
+			"float3 KspN = normalize(Nrm), F0 = Grey.rgb;\n"
+			"float Rough = 1 - Smooth;\n"
+			"Turned = KspN;\n"
+			"if (AmbG.w < 0.5) { C = pow(C, 2.2); Glow = C * Amb.rgb; return C; }\n"
+			KSP_LIGHT_STANDARD
+			KSP_LIGHT_SUM
+			"Turned = KspNormal;\n"
+			"return KspBase;"), CMOT_Float3);
+		G.Out(TEXT("Glow"), CMOT_Float3);
+		G.Out(TEXT("Turned"), CMOT_Float3);
+		G.In(TEXT("Colour"), Ground);
+		G.In(TEXT("Nrm"), World);
+		G.In(TEXT("Smooth"), Ground, 2);
+		G.In(TEXT("Grey"), Grey);
+		G.In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
+		G.Light();
+
+		UMaterialEditorOnlyData* Out = G.Material->GetEditorOnlyData();
+		Out->BaseColor.Connect(0, Lit);
+		Out->Normal.Connect(2, Lit);
+		Out->Roughness.Connect(0, Rough);
+		Out->Specular.Connect(0, Shine);
+		Out->EmissiveColor.Connect(1, Lit);
+		return G.Save();
+	}
+}
+
 bool KspSurfaceMaterials::CreateGround(UMaterialParameterCollection* Collection, UTexture2D* FlatNormal)
 {
 	FSurfaceGraph G(TEXT("M_KspGround"), Collection);
@@ -249,16 +361,7 @@ bool KspSurfaceMaterials::CreateGround(UMaterialParameterCollection* Collection,
 	// Three layers by height factor (vertex data 1 x) and the cliffs by slope (y), each laid from three sides over the planet's own
 	// coordinates (one metre a tile) and shown at the two powers of _factor around the distance, every step turned by _factorRotation.
 	G.Code(TEXT(
-		"#define KSP_LAID(Tex, Uv) Tex.SampleGrad(Tex##Sampler, Uv, Dx, Dy)\n"
-		"#define KSP_BENT(Tex, Uv) Tex.SampleGrad(Tex##Sampler, Uv, Bx, By).ag\n"
-		"#define KSP_TURN(X) float2((X).x * Co + (X).y * Si, (X).y * Co - (X).x * Si)\n"
-		"float3 P0 = Origin.yzx, P1 = Local.yzx / 100.0, Gx = ddx(P1), Gy = ddy(P1);\n"
-		"float3 N = normalize(Normal).yzx;\n"
-		"float3 W = max(pow(abs(N), 10), 1e-5); W /= W.x + W.y + W.z;\n"
-		"float Dist = Depth / 100.0, Last = 1, Next = 1, Count = 0;\n"
-		"[loop] while (Next < Dist && Count < 15) { Last = Next; Next *= factor; Count += 1; }\n"
-		"float Step = Dist < 1 ? 1 : factor;\n"
-		"float Between = Dist < 1 ? Dist : smoothstep(factorBlendWidth * factor, (1 - factorBlendWidth) * factor, Dist / Last);\n"
+		KSP_GROUND_ZOOM
 		"float AboveLow = smoothstep(lowStart, lowEnd, Data.x), High = smoothstep(highStart, highEnd, Data.x);\n"
 		"float Low = 1 - AboveLow, Mid = AboveLow - High, Slope = saturate(Data.y * steepPower);\n"
 		"float4 Flat = 0; float3 Cliff = 0; float3 Bent[3] = { float3(0, 0, 0), float3(0, 0, 0), float3(0, 0, 0) };\n"
@@ -297,19 +400,10 @@ bool KspSurfaceMaterials::CreateGround(UMaterialParameterCollection* Collection,
 		"	}\n"
 		"}\n"
 		// reoriented onto the ground's own normal, side by side
-		"float3 Sum = 0;\n"
-		"[unroll] for (int J = 0; J < 3; ++J)\n"
-		"{\n"
-		"	float3 T = J == 0 ? float3(N.zy, abs(N.x) + 1) : J == 1 ? float3(N.xz, abs(N.y) + 1) : float3(N.xy, abs(N.z) + 1);\n"
-		"	float3 U = Bent[J] * float3(-1, -1, 1), R = T * dot(T, U) / T.z - U;\n"
-		"	R.z *= N[J] < 0 ? -1 : 1;\n"
-		"	Sum += (J == 0 ? R.zyx : J == 1 ? R.xzy : R.xyz) * W[J];\n"
-		"}\n"
-		"Turned = normalize(Sum + N * 1e-4).zxy;\n"
+		KSP_GROUND_BEND
 		"Smooth = saturate(Flat.a);\n"
 		// the colour of the vertices, more saturated, tints the three layers but not the cliffs
-		"float Grey = dot(Colour, float3(0.299, 0.587, 0.114));\n"
-		"float3 Tint = (lerp(Grey.xxx, Colour, saturation) - tintColor.rgb * tintColor.a) * contrast + tintColor.rgb * tintColor.a;\n"
+		KSP_GROUND_TINT
 		"float3 Mixed = lerp(Flat.rgb * Tint, Cliff, Slope);\n"
 		"float3 Far = fogColorRamp.SampleLevel(fogColorRampSampler, float2(clamp(-dot(normalize(Radial), Sun.xyz), 0.5 / 512, 1 - 0.5 / 512), 0.5), 0).rgb;\n"
 		"Mixed = lerp(Mixed, Far, 1 - exp(Dist * globalDensity * Thin.x)) * albedoBrightness;\n"
@@ -317,79 +411,115 @@ bool KspSurfaceMaterials::CreateGround(UMaterialParameterCollection* Collection,
 		"return saturate(Mixed);"), CMOT_Float3);
 	G.Out(TEXT("Turned"), CMOT_Float3);
 	G.Out(TEXT("Smooth"), CMOT_Float1);
-	UMaterialExpressionCustom* Ground = G.Main;
-	UMaterialExpressionCustom* Radial = G.Code(TEXT("return normalize(Origin.xyz + Local / 100.0);"), CMOT_Float3);
-	G.In(TEXT("Origin"), G.QuadOrigin());
-	G.In(TEXT("Local"), G.Add<UMaterialExpressionLocalPosition>());
-	G.Main = Ground;
-	G.In(TEXT("Radial"), G.Transform(Radial, 0, false));
-	G.In(TEXT("Sun"), G.Shared(TEXT("Sun")));
-	G.In(TEXT("Thin"), G.Shared(TEXT("Air")));
-	G.Texture(TEXT("_fogColorRamp"), FlatNormal);
-	G.Scalar(TEXT("_globalDensity"), -8.0e-6f);
-	G.In(TEXT("Origin"), G.QuadOrigin());
-	G.In(TEXT("Local"), G.Add<UMaterialExpressionLocalPosition>());
-	G.In(TEXT("Normal"), G.Transform(G.Add<UMaterialExpressionVertexNormalWS>(), 0, true));
-	G.In(TEXT("Depth"), G.Add<UMaterialExpressionPixelDepth>());
-	G.In(TEXT("Colour"), G.Add<UMaterialExpressionVertexColor>());
-	UMaterialExpressionTextureCoordinate* Data = G.Add<UMaterialExpressionTextureCoordinate>();
-	Data->CoordinateIndex = 1;
-	G.In(TEXT("Data"), Data);
+	UMaterialExpressionCustom* Ground = GroundInputs(G, FlatNormal);
 	for (const TCHAR* Name : { TEXT("_lowTex"), TEXT("_midTex"), TEXT("_highTex"), TEXT("_steepTex"), TEXT("_lowBumpMap"), TEXT("_midBumpMap"), TEXT("_highBumpMap"), TEXT("_steepBumpMap") })
 	{
 		G.Texture(Name, FlatNormal);
 	}
-	G.Scalar(TEXT("_factor"), 6.0f);
-	G.Scalar(TEXT("_factorBlendWidth"), 0.1f);
-	G.Scalar(TEXT("_factorRotation"), 30.0f);
-	G.Scalar(TEXT("_lowStart"), 0.0f);
-	G.Scalar(TEXT("_lowEnd"), 0.01f);
-	G.Scalar(TEXT("_highStart"), 0.5f);
-	G.Scalar(TEXT("_highEnd"), 1.0f);
-	G.Scalar(TEXT("_steepPower"), 2.5f);
-	G.Scalar(TEXT("_saturation"), 1.5f);
-	G.Scalar(TEXT("_contrast"), 1.0f);
-	G.Scalar(TEXT("_albedoBrightness"), 2.0f);
-	G.Vector(TEXT("_tintColor"), FLinearColor(0.04f, 0.04f, 0.04f, 0.48f));
-	G.Vector(TEXT("_specularColor"), FLinearColor(0.2f, 0.2f, 0.2f, 0.2f));
+	return FinishGround(G, Ground);
+}
 
-	UMaterialExpression* World = G.Transform(Ground, 1, false);
-	UMaterialExpressionCustom* Rough = G.Code(TEXT("return 1 - Smooth;"), CMOT_Float1);
-	G.In(TEXT("Smooth"), Ground, 2);
-	// this engine's highlight only without the game's light; its Specular 1 is a reflectance of 0.08
-	UMaterialExpressionCustom* Shine = G.Code(TEXT("return Game.w < 0.5 ? saturate(pow(Grey.g, 2.2) / 0.08) : 0;"), CMOT_Float1);
-	G.In(TEXT("Game"), G.Shared(TEXT("AmbientGamma")));
-	UMaterialExpressionVectorParameter* Grey = G.Add<UMaterialExpressionVectorParameter>();
-	Grey->ParameterName = TEXT("_specularColor");
-	Grey->DefaultValue = FLinearColor(0.2f, 0.2f, 0.2f, 0.2f);
-	G.In(TEXT("Grey"), Grey);
-	UMaterialExpressionCustom* Lit = G.Code(TEXT(
-		KSP_LIGHT_MACROS
-		"float3 C = Colour;\n"
-		"float3 KspN = normalize(Nrm), F0 = Grey.rgb;\n"
-		"float Rough = 1 - Smooth;\n"
-		"Turned = KspN;\n"
-		"if (AmbG.w < 0.5) { C = pow(C, 2.2); Glow = C * Amb.rgb; return C; }\n"
-		KSP_LIGHT_STANDARD
-		KSP_LIGHT_SUM
-		"Turned = KspNormal;\n"
-		"return KspBase;"), CMOT_Float3);
-	G.Out(TEXT("Glow"), CMOT_Float3);
+bool KspSurfaceMaterials::CreateGroundZoom(UMaterialParameterCollection* Collection, UTexture2D* White, UTexture2D* FlatNormal)
+{
+	FSurfaceGraph G(TEXT("M_KspGroundZoom"), Collection);
+	G.Material->SetShadingModel(MSM_DefaultLit);
+	G.Material->bTangentSpaceNormal = false;
+
+	// Against Kerbin's: every layer has a size of its own (_...Tiling, a hundred thousandth of a tile a metre) and the layers share one
+	// normal map; a layer that the material's keywords switch off adds nothing (LowOn, HighOn); the cliffs lie at two fixed sizes over the
+	// direction from the planet's centre, the near one going over into the far one between _steepTexStart and _steepTexEnd; the haze is
+	// read in another row of its ramp.
+	G.Code(TEXT(
+		KSP_GROUND_ZOOM
+		// the borders may be the same height (0 / 0 is 0 there)
+		"#define KSP_STEP(A, B) ((A) == (B) ? (Data.x > (A) ? 1.0 : 0.0) : smoothstep(A, B, Data.x))\n"
+		"float AboveLow = KSP_STEP(lowStart, lowEnd), High = KSP_STEP(highStart, highEnd);\n"
+		"float Low = (1 - AboveLow) * LowOn, Mid = AboveLow - High, Slope = saturate(Data.y * steepPower);\n"
+		"High *= HighOn;\n"
+		"float4 Flat = 0; float3 Bent[3] = { float3(0, 0, 0), float3(0, 0, 0), float3(0, 0, 0) };\n"
+		"[unroll] for (int K = 0; K < 2; ++K)\n"
+		"{\n"
+		"	float Part = K == 0 ? 1 - Between : Between;\n"
+		"	[branch] if (Part > 0.002)\n"
+		"	{\n"
+		"		float Si, Co; sincos(radians(factorRotation) * (Count - 1 + K), Si, Co);\n"
+		"		float Scale = (K == 0 ? Last : Last * Step) * 100000.0;\n"
+		"		[unroll] for (int I = 0; I < 3; ++I)\n"
+		"		{\n"
+		"			float Side = W[I] * Part;\n"
+		"			[branch] if (W[I] > 0.005)\n"
+		"			{\n"
+		"				float2 O2 = I == 0 ? P0.zy : I == 1 ? P0.zx : P0.xy, L2 = I == 0 ? P1.zy : I == 1 ? P1.zx : P1.xy;\n"
+		"				float2 X2 = I == 0 ? Gx.zy : I == 1 ? Gx.zx : Gx.xy, Y2 = I == 0 ? Gy.zy : I == 1 ? Gy.zx : Gy.xy;\n"
+		"				float2 O3 = KSP_TURN(O2) / Scale, L3 = KSP_TURN(L2) / Scale, X3 = KSP_TURN(X2) / Scale, Y3 = KSP_TURN(Y2) / Scale;\n"
+		// the whole tiles up to the quad's origin are taken off first: the rest is small and exact
+		"#define KSP_LAYER(Tex, Tiles) Tex.SampleGrad(Tex##Sampler, frac(O3 * Tiles) + L3 * Tiles, X3 * Tiles, Y3 * Tiles)\n"
+		"				float4 F = 0;\n"
+		"				[branch] if (Low > 0.004) F += KSP_LAYER(lowTex, lowTiling) * Low;\n"
+		"				[branch] if (Mid > 0.004) F += KSP_LAYER(midTex, midTiling) * Mid;\n"
+		"				[branch] if (High > 0.004) F += KSP_LAYER(highTex, highTiling) * High;\n"
+		"				Flat += F * Side;\n"
+		// the normal map of the top side lies the other way round (x, z) than its colours (z, x)
+		"				O2 = I == 1 ? O2.yx : O2; L2 = I == 1 ? L2.yx : L2; X2 = I == 1 ? X2.yx : X2; Y2 = I == 1 ? Y2.yx : Y2;\n"
+		"				float2 Bv = frac(KSP_TURN(O2) / Scale * midBumpTiling) + KSP_TURN(L2) / Scale * midBumpTiling;\n"
+		"				float2 Bx = KSP_TURN(X2) / Scale * midBumpTiling, By = KSP_TURN(Y2) / Scale * midBumpTiling;\n"
+		"				float2 E = KSP_BENT(midBumpMap, Bv) * 2 - 1;\n"
+		"				Bent[I] += float3(E.x * Co - E.y * Si, E.x * Si + E.y * Co, sqrt(1 - min(dot(E, E), 1))) * Part;\n"
+		"			}\n"
+		"		}\n"
+		"	}\n"
+		"}\n"
+		KSP_GROUND_TINT
+		"float3 Mixed = Flat.rgb * Tint;\n"
+		// the direction from the centre in two parts, of the quad's origin (its whole tiles taken off) and the small rest
+		"float Ro = length(P0), Grow = dot(P1, 2 * P0 + P1) / (length(P0 + P1) + Ro);\n"
+		"float3 Od = P0 / Ro, Rest = (P1 - Od * Grow) / (Ro + Grow), Rx = ddx(Rest), Ry = ddy(Rest), Dw = abs(Od + Rest);\n"
+		"float Away = smoothstep(steepTexStart, steepTexEnd, Dist);\n"
+		"[unroll] for (int R = 0; R < 2; ++R)\n"
+		"{\n"
+		"	float Part = Slope * (R == 0 ? 1 - Away : Away), Tiles = R == 0 ? steepNearTiling : steepTiling;\n"
+		"	[branch] if (Part > 0.002)\n"
+		"	{\n"
+		"		float3 At = frac(Od * Tiles) + Rest * Tiles, Ax = Rx * Tiles, Ay = Ry * Tiles, Rock = 0;\n"
+		"		[unroll] for (int I = 0; I < 3; ++I)\n"
+		"		{\n"
+		"			float2 Uv = I == 0 ? At.zy : I == 1 ? At.zx : At.xy, Dx = I == 0 ? Ax.zy : I == 1 ? Ax.zx : Ax.xy, Dy = I == 0 ? Ay.zy : I == 1 ? Ay.zx : Ay.xy;\n"
+		"			float2 Bx = Dx, By = Dy;\n"
+		"			Rock += KSP_LAID(steepTex, Uv).rgb * Dw[I];\n"
+		"			float2 E = KSP_BENT(steepBumpMap, Uv) * 2 - 1;\n"
+		"			Bent[I] = lerp(Bent[I], float3(E, sqrt(1 - min(dot(E, E), 1))) * Dw[I], Part);\n"
+		"		}\n"
+		"		Mixed = lerp(Mixed, Rock, Part);\n"
+		"	}\n"
+		"}\n"
+		KSP_GROUND_BEND
+		"Smooth = saturate(Flat.a);\n"
+		"float3 Far = fogColorRamp.SampleLevel(fogColorRampSampler, float2(clamp(-dot(normalize(Radial), Sun.xyz), 0.5 / 512, 1 - 0.5 / 512), 0.75), 0).rgb;\n"
+		"Mixed = lerp(Mixed, Far, 1 - exp(Dist * globalDensity * Thin.x)) * albedoBrightness;\n"
+		"Mixed *= 1 - max(specularColor.r, max(specularColor.g, specularColor.b));\n"
+		"return saturate(Mixed);"), CMOT_Float3);
 	G.Out(TEXT("Turned"), CMOT_Float3);
-	G.In(TEXT("Colour"), Ground);
-	G.In(TEXT("Nrm"), World);
-	G.In(TEXT("Smooth"), Ground, 2);
-	G.In(TEXT("Grey"), Grey);
-	G.In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
-	G.Light();
-
-	UMaterialEditorOnlyData* Out = G.Material->GetEditorOnlyData();
-	Out->BaseColor.Connect(0, Lit);
-	Out->Normal.Connect(2, Lit);
-	Out->Roughness.Connect(0, Rough);
-	Out->Specular.Connect(0, Shine);
-	Out->EmissiveColor.Connect(1, Lit);
-	return G.Save();
+	G.Out(TEXT("Smooth"), CMOT_Float1);
+	UMaterialExpressionCustom* Ground = GroundInputs(G, White);
+	for (const TCHAR* Name : { TEXT("_lowTex"), TEXT("_midTex"), TEXT("_highTex"), TEXT("_steepTex") })
+	{
+		G.Texture(Name, White);   // as the shader's own defaults
+	}
+	for (const TCHAR* Name : { TEXT("_midBumpMap"), TEXT("_steepBumpMap") })
+	{
+		G.Texture(Name, FlatNormal);
+	}
+	for (const TCHAR* Name : { TEXT("_lowTiling"), TEXT("_midTiling"), TEXT("_highTiling"), TEXT("_midBumpTiling") })
+	{
+		G.Scalar(Name, 100000.0f);
+	}
+	G.Scalar(TEXT("_steepNearTiling"), 500.0f);
+	G.Scalar(TEXT("_steepTiling"), 50.0f);
+	G.Scalar(TEXT("_steepTexStart"), 10000.0f);
+	G.Scalar(TEXT("_steepTexEnd"), 100000.0f);
+	G.Scalar(TEXT("LowOn"), 1.0f);
+	G.Scalar(TEXT("HighOn"), 1.0f);
+	return FinishGround(G, Ground);
 }
 
 bool KspSurfaceMaterials::CreateScatter(UMaterialParameterCollection* Collection, UTexture2D* White, UTexture2D* FlatNormal, bool bCutout)
@@ -410,7 +540,7 @@ bool KspSurfaceMaterials::CreateScatter(UMaterialParameterCollection* Collection
 		"float3 C = lerp(Tex.rgb * Color.rgb, lerp(Tex.rgb, Color.rgb, Color.a), Over);\n"
 		"C *= lerp(1, Texture2DSample(Detail, DetailSampler, Uv * DetailST.xy + DetailST.zw).rgb * 2, Detailed) * Dim;\n"
 		"float Haze = 1 - exp(Depth / 100.0 * HazeDensity * Thin.x);\n"
-		"float3 Far = FogRamp.SampleLevel(FogRampSampler, float2(clamp(-dot(normalize(Radial), Sun.xyz), 0.5 / 512, 1 - 0.5 / 512), 0.5), 0).rgb * HazeLight;\n"
+		"float3 Far = FogRamp.SampleLevel(FogRampSampler, float2(clamp(-dot(normalize(Radial), Sun.xyz), 0.5 / 512, 1 - 0.5 / 512), HazeRow), 0).rgb * HazeLight;\n"
 		"float3 Own = pow(saturate(C), 2.2), Whole = pow(saturate(lerp(C, Far, Haze)), 2.2);\n"
 		"Specular = AmbG.w < 0.5 ? Shine * lerp(1, Tex.a, ShineByAlpha) * (1 - Haze) : 0;\n"
 		"Roughness = saturate(RoughMax - Tex.a * Gloss);\n"
@@ -456,7 +586,7 @@ bool KspSurfaceMaterials::CreateScatter(UMaterialParameterCollection* Collection
 	G.In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
 	const TPair<const TCHAR*, float> Numbers[] = { { TEXT("Over"), 0.0f }, { TEXT("Detailed"), 0.0f }, { TEXT("Dim"), 1.0f }, { TEXT("Wrapped"), 0.0f },
 		{ TEXT("Diff"), 1.0f }, { TEXT("Shine"), 0.0f }, { TEXT("ShineByAlpha"), 0.0f }, { TEXT("RoughMax"), 1.0f }, { TEXT("Gloss"), 0.0f },
-		{ TEXT("Power"), 0.0f }, { TEXT("HazeDensity"), 0.0f }, { TEXT("HazeLight"), 1.0f } };
+		{ TEXT("Power"), 0.0f }, { TEXT("HazeDensity"), 0.0f }, { TEXT("HazeLight"), 1.0f }, { TEXT("HazeRow"), 0.5f } };
 	for (const TPair<const TCHAR*, float>& Value : Numbers)
 	{
 		G.Scalar(Value.Key, Value.Value);
