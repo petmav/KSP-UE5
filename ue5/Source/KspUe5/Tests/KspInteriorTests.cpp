@@ -457,6 +457,13 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 			Lever = Button.Id;
 		}
 	}
+	for (const FKspInteriorButton& Button : F.View()->GetButtons())
+	{
+		FVector2D At = FVector2D::ZeroVector;
+		const bool bAhead = F.View()->ButtonPixel(Button.Id, ViewSize, At);
+		AddInfo(FString::Printf(TEXT("control %d %s taps %d double %d drags %d box %d ahead %d at %s"), Button.Id, *Button.Target, Button.bTaps, Button.bDoubleTaps,
+			Button.bDrags, Button.bHasBox, bAhead, *At.ToString()));
+	}
 	FVector2D Pixel;
 	const bool bSeen = Lever != INDEX_NONE && F.LookAt(Lever, Pixel);
 	if (F.bRealParts)
