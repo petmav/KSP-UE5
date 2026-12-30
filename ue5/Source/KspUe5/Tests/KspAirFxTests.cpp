@@ -271,6 +271,18 @@ bool FKspAirFxGroundTest::RunTest(const FString& Parameters)
 	}
 	AddInfo(FString::Printf(TEXT("pad: %d surface instance(s), %d pad receiver(s) (%d playing), %d particle systems"), Air.Surfaces.Num(), Air.Pads.Num(), Playing,
 		View.GetSurfaceSystems()));
+	if (const UKspEffectsView* Effects = F.Shell->GetEffects())
+	{
+		for (const TPair<uint64, FKspLegacySystem>& Guest : Effects->GuestSystems())
+		{
+			const FKspShurikenSystem& System = Guest.Value.Sim;
+			const int32 Count = System.Particles.Num();
+			AddInfo(FString::Printf(TEXT("guest %u/%u: %d particle(s), emitter %.1f m from the ship, first particle %s, size %.1f, alpha %.3f"), Guest.Value.PartId,
+				Guest.Value.Id, Count, FVector::Dist(Guest.Value.Location, F.Box().GetCenter()) / 100.0,
+				Count ? *System.Particles[0].Position.ToString() : TEXT("-"), Count ? System.Particles[0].Size : 0.0f,
+				Count ? System.Particles[0].Color.A : 0.0f));
+		}
+	}
 	TestTrue(TEXT("the engines hit something over the pad"), Air.Surfaces.Num() > 0 || Playing > 0);
 	TestTrue(TEXT("its particle systems run"), View.GetSurfaceSystems() > 0);
 	const FVector Up = F.Up();
@@ -289,13 +301,14 @@ static bool KspAirFxOverPlace(FAutomationTestBase& T, const TCHAR* Name, const T
 		return false;
 	}
 	F.Step(2);
-	// half throttle (a flight's start): the rocket stays near the ground
+	// full throttle; the first picture while the rocket is still close to where it was put
+	F.Tap(EKeys::Z);
 	F.Tap(EKeys::T);
 	F.Tap(EKeys::SpaceBar);
 	int32 Most = 0;
 	for (int32 Picture = 0; Picture < 2; ++Picture)
 	{
-		F.Step(Picture ? 60 : 90);
+		F.Step(Picture ? 30 : 15);
 		const FKspAirFx Now = F.Air();
 		int32 OfKind = 0;
 		float Scale = 0.0f;
