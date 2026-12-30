@@ -1715,7 +1715,8 @@ part window, panels fly).
 
 **Deviations**
 
-- The space object material is our own triplanar shader: no colour bands, saturation or specular of KSP's.
+- The space object material is our own triplanar shader: no colour bands, saturation or specular of KSP's. It does not take the game's light of
+  WP-UE-11f: the engine's linear light and the plain `Ambient` value light it.
 - The mode button of the signal display steps forward only; signal bars have no tooltip; no tooltip rides on the map lines. Map lines are 2.5 px.
 - Anti-aliasing: KSP's off / 2x / 4x / 8x MSAA needs a forward renderer. Mapped to off, FXAA, TAA, TSR. The project default stays off, and
   automation does not apply the setting at start (it compares pixels). The variable is set at code priority, since `DefaultEngine.ini` outranks a
@@ -1727,6 +1728,8 @@ part window, panels fly).
 
 - The clock mode button: it had the alarm button's sprite of the same name, and no label.
 - `KspUe5.Panels.*` started with the settings file of the last run; `F10` saves its mode, so the temperature test depended on the run count.
+
+`KspUe5.Light.SpaceCenter` (WP-UE-11f) now opens a sandbox game for core's camera and pictures one view, not two.
 
 **Tests**: `KspUe5.Editor.Camera`, `KspUe5.Space.Asteroid`, `KspUe5.Panels.CommNet` / `RealScene`, the choices in `KspUe5.Menu.Settings`.
 
