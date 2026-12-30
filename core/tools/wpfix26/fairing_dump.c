@@ -86,6 +86,12 @@ int main(int argc, char** argv) {
             if (r[1] > -3.0) printf("part %u at %.3f %.3f %.3f in the fairing's frame\n", s->parts[k].id, r[0], r[1], r[2]);
         }
     }
+    {
+        const double y[3] = {0.0, 1.0, 0.0}, *at = active()->root_position;
+        double up[3];
+        turn(active()->root_rotation, y, 0, up);
+        printf("the craft leans by %.3f degrees\n", acos((up[0] * at[0] + up[1] * at[1] + up[2] * at[2]) / sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2])) * 57.29577951308232);
+    }
     dump(-1, 1);
     command(KSPCORE_CMD_PART_EVENT, (int)base_part, 0, 0.0, 0.0, "DeployFairing");
     dump(0, 1);

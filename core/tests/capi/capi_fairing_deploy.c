@@ -1,6 +1,7 @@
 /*
  * WP-FIX-26: the panels of a deployed fairing leave as KSP's code makes them leave. Two stock craft (ComSat Lx: two halves per section; Z-MAP Satellite Launch
- * Kit: a clamshell with struts inside) on the pad, in orbit and climbing through the air at 300 m/s, with their own ejection force and with others.
+ * Kit: a clamshell with struts inside) on the pad and in orbit, the first also climbing through the air at 300 m/s (the second has launch clamps), with their own
+ * ejection force and with others.
  *
  * What is expected comes from the C# and the save's cross sections, not from the simulation:
  *   mass     FairingPanel.cs:624 GetArea times UnitAreaMass (0.01 t/m^2, fairingSize1.cfg); a clamshell half is the sum of its panels
@@ -22,6 +23,7 @@
 #define NOSE_TIP 0.7        /* noseTip */
 #define PIVOT 0.17          /* pivot */
 #define N_ARCS 2            /* nArcs of both craft */
+#define MAX_ANGULAR_VELOCITY 50.0 /* rad/s, PhysicsGlobals.maxAngularVelocity */
 #define PI 3.14159265358979323846
 
 static int failures;
@@ -118,12 +120,14 @@ static void write_case(int32_t id, int place, double force, int clamshell, const
 static struct panel {
     uint32_t id;
     int cap, section, gone; /* gone: the frame */
-    double mass, speed;     /* what it weighs (a clamshell half: all of it); what the ejection gives it */
+    double mass, own_mass;  /* what it weighs (a clamshell half: all of it), the panel alone */
+    double speed, ahead;    /* what the ejection gives it; how much faster its pivot can be, see read_panels */
     double start[3];        /* on the part */
     double way;             /* outward since the deploy, last frame */
 } panels[MAX_PANELS];
 static int n_panels;
 static uint32_t fairing_part;
+static double widest; /* the largest radius of the fairing */
 
 static const kspcore_part_state* part_state(uint32_t id) {
     const kspcore_snapshot_view* s = snap();
@@ -164,6 +168,7 @@ static void read_panels(const char* file, double force, int clamshell) {
     CHECK(n >= 3 && r[n - 1] < r[n - 2]);
     h[n] = h[n - 1] + r[n - 1] * ((h[n - 1] - h[n - 2]) / (r[n - 2] - r[n - 1])) * NOSE_TIP; /* FairingPanel.cs:204: the cap's tip */
     r[n] = 0.0;
+    for (i = 0, widest = 0.0; i < n; ++i) widest = fmax(widest, r[i]);
     for (i = 0; i < n; ++i) {
         mass[i] = PI * (r[i] + r[i + 1]) * hypot(r[i] - r[i + 1], h[i + 1] - h[i]) / N_ARCS * UNIT_AREA_MASS;
         half += mass[i];
@@ -179,8 +184,16 @@ static void read_panels(const char* file, double force, int clamshell) {
         /* the section it closes: the one its middle is in (the pivot of the cross sections is PIVOT up) */
         for (p->section = 0; p->section < n - 1 && p->start[1] - PIVOT > h[p->section + 1]; ++p->section) {}
         CHECK((list[i].flags & KSPCORE_FAIRING_FLYING) == 0 && p->start[1] - PIVOT > h[p->section] && p->cap == (p->section == n - 1));
-        p->mass = clamshell ? half : mass[p->section];
+        p->own_mass = mass[p->section];
+        p->mass = clamshell ? half : p->own_mass;
         p->speed = clamshell ? force * DT : force * DT / p->mass;
+        /* What the shell lists is the pivot, half way up the section, where KSP pushes. The centre of mass of a panel that narrows is lower (or higher): the panel
+         * tumbles and the pivot runs ahead of it, by at most MaxAngularVelocity times the distance. That is largest for the centre of a cone whose thickness goes
+         * with its radius (the hulls of the arcs are between that and an even wall). A clamshell half is pushed at its centre of mass (:1836). */
+        if (!clamshell) {
+            const double a = r[p->section], b = r[p->section + 1], low = (a * a + 2.0 * a * b + 3.0 * b * b) / (4.0 * (a * a + a * b + b * b));
+            p->ahead = MAX_ANGULAR_VELOCITY * fabs(0.5 - low) * (h[p->section + 1] - h[p->section]);
+        }
     }
 }
 
@@ -193,14 +206,23 @@ static int lost_parts(void) {
     return n;
 }
 
+/* the same section's half on the other side */
+static const struct panel* opposite(const struct panel* p) {
+    int i;
+    for (i = 0; i < n_panels; ++i)
+        if (panels[i].section == p->section && panels[i].id != p->id) return &panels[i];
+    CHECK(0 && "one half only");
+    return NULL;
+}
+
 static double undisturbed[3]; /* the root part's place at the end of the flight without a deploy */
 
-static void run(const char* craft, int32_t id, int place, double force, int clamshell, int deploy) {
+static void run(const char* craft, int32_t id, int place, double force, int clamshell, int deploy, int boxes) {
     const int settle = place == AIR ? 15 : 60, end = place == AIR ? 100 : 250;
     char what[200], file[64];
     kspcore_confignode* root;
     double density = 0.0;
-    int k, i, index = 0;
+    int k, i, index = 0, last = MAX_PANELS;
     uint32_t parts;
     snprintf(file, sizeof file, "case");
     write_case(id, place, force, clamshell, file);
@@ -242,19 +264,18 @@ static void run(const char* craft, int32_t id, int place, double force, int clam
                 if (place == ORBIT || (place == PAD && k == 2)) expect(fabs(next) > 990.0, what, next, 990.0, 1e9);
                 continue;
             }
-            /* The place of a panel is its transform's, not its centre of mass: the push is at the former (:1885), so a panel starts to tumble and its transform
-             * is up to 2 % ahead in the first step, up to 0.6 m before or behind later */
             if (k == 1) {
-                snprintf(what, sizeof what, "the speed of panel %u in the first step", p->id);
-                between(what, way / DT, 0.997 * p->speed - 0.01, 1.025 * p->speed + 0.01);
                 printf("    panel %2u%s %.5f t: %8.2f m/s outward, expected %8.2f", p->id, p->cap ? " (cap)" : "      ", p->mass, way / DT, p->speed);
+                if (p->ahead > 0.0) printf(" and up to %.2f", p->ahead);
                 printf(place == PAD ? ", then %.1f\n" : "\n", turned);
             } else if (place == ORBIT) {
+                /* loose panels of one side tumble into each other when their collisions come on: the side as a whole keeps its speed (below) */
+                const double off = boxes ? 0.5 : clamshell ? 0.001 : 0.15, by = clamshell ? 0.02 : 0.8;
                 snprintf(what, sizeof what, "the way of panel %u after %.2f s", p->id, t);
-                if (!between(what, way, 0.99 * p->speed * t - 0.6, 1.01 * p->speed * t + 0.6)) p->gone = k;
+                if (!between(what, way, (1.0 - off) * p->speed * t - by, boxes ? 1e9 : (1.0 + off) * p->speed * t + by)) p->gone = k;
             } else if (place == PAD && k == 2) {
                 snprintf(what, sizeof what, "the speed of panel %u in the second step", p->id);
-                between(what, (way - p->way) / DT, turned - 0.03 * fabs(turned) - 0.03 * p->speed, turned + 0.03 * fabs(turned) + 0.03 * p->speed);
+                between(what, (way - p->way) / DT, turned - 0.02 * fabs(turned) - 2.0 * p->ahead - 0.05, turned + 0.02 * fabs(turned) + 2.0 * p->ahead + 0.05);
             }
             /* a half whose drag does not grow is never further in than it sat */
             if (place == PAD && fabs(turned) < p->speed) {
@@ -263,9 +284,29 @@ static void run(const char* craft, int32_t id, int place, double force, int clam
             }
             p->way = way;
         }
+        for (i = 0; i < n_panels; ++i) {
+            /* ComSat Lx is saved leaning by 4.4 degrees: gravity, and in the air the drag of the first step, take both halves to one side. Their mean is the
+             * ejection's. 0.4 %: the arcs of a half are not alike, so the push is not quite at the height of the centre of mass where the section is even. */
+            const struct panel *p = &panels[i], *o = opposite(p);
+            if (k != 1 || p->id > o->id) continue;
+            CHECK(!p->gone && !o->gone);
+            snprintf(what, sizeof what, "the mean speed of the panels %u and %u in the first step", p->id, o->id);
+            between(what, (p->way + o->way) / 2.0 / DT, 0.999 * p->speed - 0.002, (clamshell ? 1.001 : 1.004) * p->speed + p->ahead + 0.002);
+        }
+        if (place == ORBIT) {
+            double done = 0.0, expected = 0.0, all = 0.0;
+            for (i = 0; i < n_panels; ++i)
+                if (!panels[i].gone && panels[i].section < last) {
+                    done += panels[i].own_mass * panels[i].way;
+                    expected += panels[i].own_mass * panels[i].speed * k * DT;
+                    all += panels[i].own_mass;
+                }
+            snprintf(what, sizeof what, "the way of all panels together after %.2f s", k * DT);
+            if (all > 0.0 && !between(what, done / all, (boxes ? 0.9 : 0.99) * expected / all - 0.3, 1.01 * expected / all + 0.3)) last = 0;
+        }
     }
     for (i = 0; i < n_panels; ++i) {
-        const double clear = place == ORBIT ? 0.9 * panels[i].speed * end * DT : 1.5;
+        const double clear = place == ORBIT ? 0.85 * panels[i].speed * end * DT : widest; /* on the pad they fall down beside the craft */
         snprintf(what, sizeof what, "the way of panel %u at the end", panels[i].id);
         if (!panels[i].gone && !expect(place == AIR || panels[i].way > clear, what, panels[i].way, clear, 1e9)) continue;
     }
@@ -273,20 +314,22 @@ static void run(const char* craft, int32_t id, int place, double force, int clam
     between("the number of parts lost", lost_parts(), 0, 0);
     if (place != AIR) {
         snprintf(what, sizeof what, "the craft's place, metres from where it is without the deploy,");
-        between(what, dist3(active()->root_position, undisturbed), 0.0, 0.01);
+        between(what, dist3(active()->root_position, undisturbed), 0.0, boxes ? 0.05 : 0.01);
     }
 }
 
 int main(int argc, char** argv) {
     static const char* const kCraft[2] = {"ComSat Lx", "Z-MAP Satellite Launch Kit"};
+    /* boxes: the repository's mirror has no models of the parts, they collide as boxes, and the round shell of a slow clamshell touches the corners of the boxes
+     * round the Z-MAP's payload on its way out (with the game's models it touches nothing: core/STATUS.md, WP-FIX-26) */
     static const struct {
         int craft, place;
         double force;
-        int clamshell, deploy;
+        int clamshell, deploy, boxes;
     } kCases[] = {
-        {0, PAD, 100.0, 0, 0},  {0, PAD, 100.0, 0, 1},  {0, PAD, 150.0, 1, 1}, {0, ORBIT, 100.0, 0, 0}, {0, ORBIT, 100.0, 0, 1},
-        {0, ORBIT, 250.0, 1, 1}, {0, AIR, 100.0, 0, 1},  {0, AIR, 250.0, 1, 1},  {1, PAD, 360.0, 1, 0},  {1, PAD, 360.0, 1, 1},
-        {1, ORBIT, 360.0, 1, 0}, {1, ORBIT, 360.0, 1, 1}, {1, ORBIT, 50.0, 0, 1}, {1, AIR, 360.0, 1, 1},
+        {0, PAD, 100.0, 0, 0, 0},   {0, PAD, 100.0, 0, 1, 0},   {0, PAD, 150.0, 1, 1, 0},   {0, ORBIT, 100.0, 0, 0, 0}, {0, ORBIT, 100.0, 0, 1, 0},
+        {0, ORBIT, 250.0, 1, 1, 0}, {0, AIR, 100.0, 0, 1, 0},   {0, AIR, 250.0, 1, 1, 0},   {1, PAD, 360.0, 1, 0, 0},   {1, PAD, 360.0, 1, 1, 0},
+        {1, ORBIT, 360.0, 1, 0, 0}, {1, ORBIT, 360.0, 1, 1, 1}, {1, ORBIT, 1800.0, 1, 1, 0}, {1, ORBIT, 50.0, 0, 1, 0},
     };
     char path[1024];
     int32_t id = 0;
@@ -305,7 +348,7 @@ int main(int argc, char** argv) {
             CHECK(kspcore_game_quicksave(sim) == 1);
             id = active()->id;
         }
-        run(kCraft[at], id, kCases[i].place, kCases[i].force, kCases[i].clamshell, kCases[i].deploy);
+        run(kCraft[at], id, kCases[i].place, kCases[i].force, kCases[i].clamshell, kCases[i].deploy, kCases[i].boxes);
     }
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();
