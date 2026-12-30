@@ -13319,3 +13319,8 @@ Other files: of the stock crafts and saves only this training is far off; four c
 `kspcore_game_model_id(part_name)` (`kspcore_game.h`): the snapshot `model_id` of a part by name, for the Unreal shell's inventory pictures
 and the placement ghost. It reads the game process's table and changes no state; `capi.inventory` checks it against `kspcore_game_model_name`.
 Run here: `capi.transfer`, `capi.inventory`, `capi.inventory_full` 3 of 3 passed. No state hash is expected to move; the full suite is CI's.
+
+Fixed on the way: `ModuleGroundPart::PlayDeployAnimation` read the KSPField `fxGroupDeploy` without the null check (ModuleGroundPart.cs:343
+is `string.IsNullOrEmpty`). With a part whose cfg has none (the work lamps) the deploy coroutine threw, so the part never counted as on the
+ground, kept its settling weight and no kerbal could pick it up. Same guard for `secondaryTransformName`. `capi.inventory_full` now checks
+`deployedOnGround` after every placing: it fails without the fix (30 record differences) and passes with it.

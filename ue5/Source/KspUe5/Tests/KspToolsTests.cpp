@@ -14,8 +14,6 @@
 #include "KspEditorScreen.h"
 #include "KspEditorUi.h"
 #include "KspEva.h"
-#include "KspEvaHost.h"
-#include "KspView.h"
 #include "KspHud.h"
 #include "KspInputDevice.h"
 #include "KspMapView.h"
@@ -924,6 +922,9 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	}
 	F.Drag(FDriver::Slot(*Theirs, Free), FDriver::Slot(Kerbal, Pocket2));
 	F.Step(5);
+	// and the jetpack: with it aboard the lamp could be put down but not picked up again, too heavy to carry both
+	F.Drag(FDriver::Slot(Kerbal, 1), FDriver::Slot(*Theirs, Free));
+	F.Step(5);
 	const FKspInventory* Now = F.Container(Kerbal.PartId, FString());
 	if (!TestTrue(TEXT("the kerbal holds the lamp"), Now && FDriver::SlotOf(*Now, TEXT("groundLight1")) != INDEX_NONE))
 	{
@@ -1048,17 +1049,14 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 				// the lamp goes at once, its vessel when the retraction is over
 				F.Step(600);
 				bRetrieved = true;
-				for (const FKspScreenMessage& M : F.Shell->GetEvaHost()->GetMessages())
-				{
-					AddInfo(FString::Printf(TEXT("DBG message %s"), *M.Text));
-				}
 			}
 			break;
 		}
 	}
 	TestTrue(TEXT("a Retrieve button"), bRetrieved);
 	TestEqual(TEXT("the vessel is gone"), F.Sim().Vessels().Num(), Vessels);
-	const FKspInventory* Back = F.Container(Kerbal.PartId, FString());
+	const TArray<FKspInventory> Ending = F.Core();
+	const FKspInventory* Back = Ending.FindByPredicate([&](const FKspInventory& I) { return I.PartId == Kerbal.PartId; });
 	TestTrue(TEXT("and the lamp back in the pockets"), Back && FDriver::SlotOf(*Back, TEXT("groundLight1")) != INDEX_NONE);
 	F.Shell->StopSim();
 	return true;
