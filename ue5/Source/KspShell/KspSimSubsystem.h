@@ -263,6 +263,8 @@ private:
 	void RemoveMap();
 	void SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D0);
 	void UpdateHud();
+	/** The interface pictures, made when the first screen asks: a lesson's window can be up before any flight. */
+	TSharedPtr<FKspHudAssets> EnsureHudAssets();
 	void RemoveHud();
 	void SubmitHudCommand(int32 Kind, int32 I0);
 

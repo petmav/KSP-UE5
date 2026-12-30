@@ -96,10 +96,18 @@ void SKspPartWindow::Construct(const FArguments& Args, const FKspHudAssets* InAs
 						+ SHorizontalBox::Slot().AutoWidth().Padding(8.0f, 0.0f, 0.0f, 0.0f)[Pin]
 						+ SHorizontalBox::Slot().AutoWidth().Padding(4.0f, 0.0f, 0.0f, 0.0f)[Close]
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)[SAssignNew(Rows, SVerticalBox)]
-					// a pod's grid and one per crew member outgrow the screen: it scrolls
-					+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).MaxDesiredHeight(400.0f)
-						[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(ExtraBox, SBox)]]]
+					// the title stays, what is under it scrolls once the window is as tall as KSP lets it get
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)[SNew(SBox).MaxDesiredHeight_Lambda([this]()
+						{
+							const double Height = GetTickSpaceGeometry().GetLocalSize().Y;
+							// UIPartActionWindow.cs:340: the screen's height less 60 at each edge; 40 of it are the title and the frame
+							return Height > 0.0 ? FOptionalSize(float(FMath::Max(80.0, Height - 2.0 * 60.0 - 40.0))) : FOptionalSize();
+						})
+						[
+							SNew(SScrollBox).Tag("pw_scroll")
+							+ SScrollBox::Slot()[SAssignNew(Rows, SVerticalBox)]
+							+ SScrollBox::Slot()[SAssignNew(ExtraBox, SBox)]
+						]]
 				]
 			]
 		]
@@ -119,8 +127,29 @@ FVector2D SKspPartWindow::Corner() const
 {
 	const FVector2D Size = GetTickSpaceGeometry().GetLocalSize();
 	const FVector2D Window = Frame ? FVector2D(Frame->GetDesiredSize()) : FVector2D::ZeroVector;
+	FVector2D At = Position * Size - FVector2D(bRightCorner ? Window.X : 0.0, 0.0);
+	double Margin = 0.0;
+	if (bBeside)
+	{
+		// GameSettings.PAW_SCREEN_OFFSET_X 200, the window's own screenEdgeOffset 20 (UIPartActionWindow.cs:96)
+		At = Position * Size + FVector2D(bBesideRight ? 200.0 : -200.0 - Window.X, -0.5 * Window.Y);
+		Margin = 20.0;
+	}
 	// all of it stays in the viewport
-	return FVector2D::Max(FVector2D::Min(Position * Size - FVector2D(bRightCorner ? Window.X : 0.0, 0.0), Size - Window), FVector2D::ZeroVector);
+	return FVector2D::Max(FVector2D::Min(At, Size - Window - FVector2D(Margin)), FVector2D(Margin));
+}
+
+void SKspPartWindow::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+	// two ticks: the rows and grids of the first Update have their size then. After that the window stays where it is, as KSP's does
+	const FVector2D Size = AllottedGeometry.GetLocalSize();
+	if (bBeside && Size.X > 0.0 && Size.Y > 0.0 && Frame->GetDesiredSize().Y > 0.0f && ++BesideTicks >= 3)
+	{
+		Position = Corner() / Size;
+		bBeside = false;
+		bRightCorner = false;
+	}
 }
 
 void SKspPartWindow::DragBy(const FVector2D& Delta)
