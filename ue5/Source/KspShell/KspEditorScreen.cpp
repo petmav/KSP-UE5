@@ -55,6 +55,13 @@ FKspEditorScreen::FKspEditorScreen(UKspSimSubsystem& InSim)
 				Core->SetPartResourceFlow(WindowPart, Resource, bOpen);
 			}
 		}))
+		.OnColour(FKspPartColourPicked::CreateLambda([this](int32 Module, const FLinearColor& Colour)
+		{
+			if (FKspSim* Core = Sim.MutableSim())
+			{
+				Core->SetPartColor(WindowPart, Module, Colour);
+			}
+		}))
 		.OnClosed(FSimpleDelegate::CreateLambda([this]() { WindowPart = 0; }))
 		.OnAmount(FKspPartAmountChanged::CreateLambda([this](const FString& Resource, double Fraction)
 		{
@@ -189,6 +196,10 @@ void FKspEditorScreen::UpdateWindow()
 	TArray<FKspEditorVariant> Variants;
 	FKspEditor::Variants(*Core, WindowPart, Variants);
 	Window->SetVariants(Variants);
+	if (const FKspLamp* Lamp = Core->Lamps().FindByPredicate([Id = WindowPart](const FKspLamp& L) { return L.PartId == Id; }))
+	{
+		Window->SetColour(Lamp->Color);
+	}
 	Window->Update(Title, Items, Resources);
 }
 

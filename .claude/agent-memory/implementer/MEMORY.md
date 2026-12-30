@@ -54,3 +54,6 @@
 - [WP-48a lights lessons](wp48a-lights-lessons.md) — synthetic gear rig, key release frames, older tests to update with new module classes
 - [WP-FIX-23 safe save lessons](wpfix23-safe-save-lessons.md) — doctest ternary, unset_hooks list for new seams, host test save folder
 - [WP-38e space object lessons](wp38e-space-objects-lessons.md) — spawned asteroids in tests, state hashes, quicksave fleets
+- [WP-UE-50 settings screens lessons](wpue50-settings-screens-lessons.md) — SButton padding hides short labels, Revert resets keys, texture quality default
+- [WP-UE-43 flight panels lessons](wpue43-flight-panels-lessons.md) — fresh worktree UE build, config clash between test groups, command timing
+- [WP-UE-48 lamps and fairing lessons](wpue48-lamps-fairing-lessons.md) — picker parts, night warp, fresh-worktree UE build, ablator char

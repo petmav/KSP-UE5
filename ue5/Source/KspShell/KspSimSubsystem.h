@@ -22,6 +22,7 @@ class UKspEffectsView;
 class UKspEvaView;
 class SKspMapView;
 class UKspPartAssets;
+class UKspPartExtras;
 class UKspSceneryView;
 class UKspSceneLight;
 class UKspSkyView;
@@ -144,6 +145,8 @@ public:
 	int64 GetMapFrames() const { return MapFrames; }
 	/** Seconds spent reading and updating the flight HUD. */
 	double GetHudSeconds() const { return HudSeconds; }
+	/** Lamps, module colours and fairing panels (WP-UE-48); null before the first presented part. */
+	const UKspPartExtras* GetPartExtras() const { return PartExtras; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
 	/** The component tree of a presented part (the node states of WP-UE-10 are applied to it); null when the part is not presented. */
@@ -225,6 +228,7 @@ private:
 	void Place();
 	void DrawColliderProxies();
 	void UpdatePartActors();
+	void UpdatePartExtras();
 	AActor* SpawnPartActor(const FKspPartState& Part);
 	void DestroyPartActors();
 	void UpdateSky();
@@ -292,6 +296,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspPartAssets> PartAssets;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UKspPartExtras> PartExtras;
 
 	/** Part id -> the actor that draws it. */
 	UPROPERTY(Transient)

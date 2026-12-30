@@ -518,6 +518,7 @@ add_library(kspcore STATIC
     host/moving_colliders.cpp
     host/model_rules.cpp
     host/fairing_colliders.cpp
+    host/fairing_panels.cpp
     host/claw_ray.cpp
     host/flight_frame.cpp
     host/fx_host.cpp

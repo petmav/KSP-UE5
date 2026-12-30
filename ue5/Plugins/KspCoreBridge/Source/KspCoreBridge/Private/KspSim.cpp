@@ -3,6 +3,8 @@
 #include "KspCoreBridge.h"
 
 #include "kspcore/kspcore_c.h"
+#include "kspcore/kspcore_fairing.h"
+#include "kspcore/kspcore_lamps.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogKspCore, Log, All);
 
@@ -469,6 +471,8 @@ void FKspSim::RefreshViews()
 	NodeView.Reset();
 	EventView.Reset();
 	BodyView.Reset();
+	LampView.Reset();
+	ColorView.Reset();
 	QuadAddedView.Reset();
 	QuadRemovedView.Reset();
 	OceanAddedView.Reset();
@@ -582,6 +586,36 @@ void FKspSim::RefreshViews()
 			FKspAxis::RotationToUe(FQuat(N.local_rotation[0], N.local_rotation[1], N.local_rotation[2], N.local_rotation[3])).GetNormalized(),
 			FKspAxis::PositionToUe(FVector(N.local_position[0], N.local_position[1], N.local_position[2])), Scale);
 	}
+	const kspcore_lamp* Lamp = nullptr;
+	const size_t LampCount = kspcore_lamps(Handle, &Lamp);
+	LampView.Reserve(int32(LampCount));
+	for (size_t I = 0; I < LampCount; ++I)
+	{
+		const kspcore_lamp& L = Lamp[I];
+		FKspLamp& Out = LampView.AddDefaulted_GetRef();
+		Out.PartId = L.part_id;
+		Out.Node = L.node;
+		Out.bOn = (L.flags & KSPCORE_LAMP_ON) != 0;
+		Out.bEnabled = (L.flags & KSPCORE_LAMP_ENABLED) != 0;
+		Out.Type = L.type;
+		Out.Color = FLinearColor(L.color[0], L.color[1], L.color[2], L.color[3]);
+		Out.Intensity = L.intensity;
+		Out.Range = L.range;
+		Out.SpotAngle = L.spot_angle;
+	}
+	const kspcore_material_color* Colour = nullptr;
+	const size_t ColourCount = kspcore_material_colors(Handle, &Colour);
+	ColorView.Reserve(int32(ColourCount));
+	for (size_t I = 0; I < ColourCount; ++I)
+	{
+		const kspcore_material_color& C = Colour[I];
+		FKspMaterialColor& Out = ColorView.AddDefaulted_GetRef();
+		Out.PartId = C.part_id;
+		Out.Node = C.node;
+		Out.bBlock = (C.flags & KSPCORE_MATERIAL_COLOR_BLOCK) != 0;
+		Out.Property = FName(UTF8_TO_TCHAR(C.property));
+		Out.Color = FLinearColor(C.color[0], C.color[1], C.color[2], C.color[3]);
+	}
 	BodyView.Reserve(Snap->body_count);
 	for (uint32 I = 0; I < Snap->body_count; ++I)
 	{
@@ -631,6 +665,57 @@ uint64 FKspSim::SnapshotHash() const
 	FKspFpGuard Guard;
 	const kspcore_snapshot_view* Snap = kspcore_snapshot(Handle);
 	return Snap ? kspcore_snapshot_hash(Snap) : 0;
+}
+
+void FKspSim::ReadFairingPanels(const TSet<uint32>& Known, TArray<FKspFairingPanel>& Out) const
+{
+	Out.Reset();
+	if (!Handle)
+	{
+		return;
+	}
+	FKspFpGuard Guard;
+	const kspcore_fairing_panel* Panels = nullptr;
+	const size_t Count = kspcore_fairing_panels(Handle, &Panels);
+	Out.Reserve(int32(Count));
+	for (size_t I = 0; I < Count; ++I)
+	{
+		const kspcore_fairing_panel& P = Panels[I];
+		FKspFairingPanel& Panel = Out.AddDefaulted_GetRef();
+		Panel.Id = P.id;
+		Panel.PartId = P.part_id;
+		Panel.bFlying = (P.flags & KSPCORE_FAIRING_FLYING) != 0;
+		Panel.bCap = (P.flags & KSPCORE_FAIRING_CAP) != 0;
+		Panel.Position = PositionToUe(P.position);
+		Panel.Rotation = FKspAxis::RotationToUe(FQuat(P.rotation[0], P.rotation[1], P.rotation[2], P.rotation[3])).GetNormalized();
+		Panel.Texture = UTF8_TO_TCHAR(P.texture);
+		Panel.NormalMap = UTF8_TO_TCHAR(P.normal_map);
+		if (Known.Contains(P.id))
+		{
+			continue;
+		}
+		Panel.bHasMesh = true;
+		const int32 Vertices = int32(P.vertex_count);
+		Panel.Vertices.SetNumUninitialized(Vertices);
+		Panel.Normals.SetNumUninitialized(Vertices);
+		Panel.Uv.SetNumUninitialized(Vertices);
+		for (int32 V = 0; V < Vertices; ++V)
+		{
+			const float* At = P.positions + 3 * V;
+			Panel.Vertices[V] = FKspAxis::PositionToUe(FVector(At[0], At[1], At[2]));
+			const float* N = P.normals ? P.normals + 3 * V : nullptr;
+			Panel.Normals[V] = N ? FKspAxis::DirectionToUe(FVector(N[0], N[1], N[2])) : FVector::UpVector;
+			Panel.Uv[V] = P.uvs ? FVector2D(P.uvs[2 * V], P.uvs[2 * V + 1]) : FVector2D::ZeroVector;
+		}
+		// the winding of the part meshes (FKspModels): Unity's triangle with two corners swapped
+		Panel.Indices.Reserve(int32(P.index_count));
+		for (uint32 T = 0; T + 2 < P.index_count; T += 3)
+		{
+			Panel.Indices.Add(P.indices[T]);
+			Panel.Indices.Add(P.indices[T + 2]);
+			Panel.Indices.Add(P.indices[T + 1]);
+		}
+	}
 }
 
 void FKspSim::GetPartColliders(uint32 PartId, TArray<FKspColliderProxy>& Out) const

@@ -36,6 +36,7 @@ void SKspPartWindow::Construct(const FArguments& Args, const FKspHudAssets* InAs
 	OnClosed = Args._OnClosed;
 	OnAmount = Args._OnAmount;
 	OnVariant = Args._OnVariant;
+	OnColour = Args._OnColour;
 	SAssignNew(TitleText, STextBlock).Tag("pw_title").Font(Assets->Font(12, true)).ColorAndOpacity(FSlateColor(FLinearColor::White));
 	const TSharedRef<SWidget> Close = TextButton("close", TEXT("X"), [this]() { OnClosed.ExecuteIfBound(); });
 	TSharedRef<SWidget> Pin = SNullWidget::NullWidget;
@@ -163,6 +164,7 @@ void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowIte
 		NewKey += FString::Printf(TEXT("%d.%s.%s.%s.%d.%d|"), Item.Kind, *ItemKey(Item), *Item.GuiName, *Item.GroupTitle,
 			int32(Item.GroupName.IsEmpty() || OpenGroups[Item.GroupName]), Item.ControlKind);
 	}
+	NewKey += bPickerOpen ? TEXT("picker|") : TEXT("");
 	for (const FKspPartResourceRow& Row : Resources)
 	{
 		NewKey += FString::Printf(TEXT("%s.%s.%s.%d.%d|"), *Row.Name, *Row.Title, *Row.Label, int32(Row.bFlowButton), Row.Transfer);
@@ -177,6 +179,18 @@ void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowIte
 		Key = NewKey;
 		Rebuild(Items);
 		RebuildResources(Resources);
+	}
+	if (Swatch)
+	{
+		// the colour's bytes are the game's gamma values
+		Swatch->SetBorderBackgroundColor(FSlateColor(FLinearColor::FromSRGBColor(Colour.ToFColor(false))));
+	}
+	for (int32 Channel = 0; Channel < 3; ++Channel)
+	{
+		if (ColourSliders[Channel])
+		{
+			ColourSliders[Channel]->SetValue(Colour.Component(Channel));
+		}
 	}
 	for (int32 I = 0; I < Resources.Num(); ++I)
 	{
@@ -219,6 +233,11 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 	Values.SetNum(Items.Num());
 	Sliders.Reset();
 	Sliders.SetNum(Items.Num());
+	Swatch.Reset();
+	for (TSharedPtr<SSlider>& Slider : ColourSliders)
+	{
+		Slider.Reset();
+	}
 	ShownCount = 0;
 	const TSharedPtr<SWidget> Close = Controls.FindRef("close"), Pin = Controls.FindRef("pin");
 	Controls.Reset();
@@ -242,6 +261,11 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 		{
 			Rows->AddSlot().AutoHeight().Padding(0.0f, 1.0f)[TextButton(FName(*(TEXT("event_") + Id)), KspPlainText(Item.GuiName),
 				[this, Module = Item.ModuleIndex, Name = Item.Name]() { OnPressed.ExecuteIfBound(Module, Name); })];
+			return;
+		}
+		if (Item.Name == TEXT("colorChanger"))
+		{
+			AddColourPicker(Item, Id);
 			return;
 		}
 		SAssignNew(Values[I], STextBlock).Tag(FName(*(TEXT("pw_value_") + Id))).Font(Assets->Font(10));
@@ -308,6 +332,49 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 				AddItem(K);
 			}
 		}
+	}
+}
+
+void SKspPartWindow::AddColourPicker(const FKspPartWindowItem& Item, const FString& Id)
+{
+	const FName SwatchName(*(TEXT("colour_") + Id));
+	const TSharedRef<SWidget> Button = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(2.0f, 1.0f))
+		.OnClicked_Lambda([this]()
+		{
+			bPickerOpen = !bPickerOpen;
+			return FReply::Handled();
+		})
+		[
+			SNew(SBox).WidthOverride(36.0f).HeightOverride(10.0f)
+			[SAssignNew(Swatch, SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))]
+		];
+	Controls.Add(SwatchName, Button);
+	Rows->AddSlot().AutoHeight().Padding(0.0f, 1.0f)
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(1.0f)
+		[
+			SNew(STextBlock).Tag(FName(*(TEXT("pw_name_") + Id))).Font(Assets->Font(10)).ColorAndOpacity(FSlateColor(FLinearColor(0.8f, 0.8f, 0.8f)))
+			.Text(FText::FromString(KspPlainText(Item.GuiName)))
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(10.0f, 0.0f, 0.0f, 0.0f)[Button]
+	];
+	if (!bPickerOpen)
+	{
+		return;
+	}
+	static const TCHAR* const Names[3] = { TEXT("r"), TEXT("g"), TEXT("b") };
+	static const FLinearColor Tints[3] = { FLinearColor(1.0f, 0.2f, 0.2f), FLinearColor(0.2f, 1.0f, 0.2f), FLinearColor(0.3f, 0.5f, 1.0f) };
+	for (int32 Channel = 0; Channel < 3; ++Channel)
+	{
+		SAssignNew(ColourSliders[Channel], SSlider).IsFocusable(false).MouseUsesStep(false).SliderHandleColor(Tints[Channel])
+			.OnValueChanged_Lambda([this, Channel, Module = Item.ModuleIndex](float Value)
+			{
+				Colour.Component(Channel) = Value;
+				OnColour.ExecuteIfBound(Module, Colour);
+			});
+		Controls.Add(FName(*FString::Printf(TEXT("colour_%s_%s"), Names[Channel], *Id)), ColourSliders[Channel]);
+		Rows->AddSlot().AutoHeight()[ColourSliders[Channel].ToSharedRef()];
 	}
 }
 

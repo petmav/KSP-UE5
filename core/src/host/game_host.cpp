@@ -58,10 +58,14 @@
 #include "ksp/host/fx_host.hpp"
 #include "ksp/host/claw_ray.hpp"
 #include "ksp/host/fairing_colliders.hpp"
+#include "ksp/host/fairing_panels.hpp"
+#include "ksp/physics/physical_object.hpp"
+#include "ksp/host/model_rules.hpp"
 #include "ksp/host/moving_colliders.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/host/part_shading_host.hpp"
 #include "ksp/host/part_window.hpp"
+#include "ksp/parts/compound_part.hpp"
 #include "ksp/host/scatter_stream.hpp"
 #include "ksp/input/flight_ui_mode_controller.hpp"
 #include "ksp/input/flight_input_handler.hpp"
@@ -535,6 +539,7 @@ struct GameHost::Impl : MissionHostScene {
     Part* LoadedPart(uint32_t flightId) const;
     void ListLamps();  // WP-48a: the parts of the loaded vessels, or of the editor's ship, into `lamps`
     LampLists lamps;
+    FairingPanelLists fairingPanels;  // WP-UE-48 (kspcore_fairing.h)
     void ApplyCommands();
     // WP-33b: made by the first call of kspcore_inventory.h, or by a kerbal outside
     std::unique_ptr<InventoryHost> inventory;
@@ -1034,6 +1039,12 @@ std::vector<ColliderProxy> GameHost::Impl::Flight::ClampColliders(const Part& pa
     if (std::vector<ColliderProxy> now; movers && movers->Colliders(part, now)) return now;                     // WP-FIX-17
     const auto* clamp = dynamic_cast<const LaunchClamp*>(p.FindModuleOfClass("LaunchClamp"));
     const std::shared_ptr<mu::PartModelRig> rig = models ? models->LiveRig(p) : nullptr;
+    // WP-FIX-26: a strut's or a fuel line's far end stands at its target, not beside the part (`Proxies`: the model file is there)
+    if (rig && dynamic_cast<const CompoundPart*>(&part) != nullptr) {
+        mu::PartModelRig linked = *rig;
+        std::vector<ColliderProxy> posed;
+        if (PoseLinkedMesh(part, linked) && colliders->Proxies(part, posed)) return physics::ProxiesFromShapes(linked.Colliders(true));
+    }
     if (rig && rig->Valid() && (clamp != nullptr || p.FindModuleOfClass("ModuleDockingNode") != nullptr)) {
         std::vector<ColliderProxy> posed = physics::ProxiesFromShapes(rig->Colliders());
         if (!posed.empty()) return posed;
@@ -3452,6 +3463,31 @@ size_t GameHost::MaterialColors(const kspcore_material_color** out) {
     impl_->ListLamps();
     if (out != nullptr) *out = impl_->lamps.colors.empty() ? nullptr : impl_->lamps.colors.data();
     return impl_->lamps.colors.size();
+}
+
+size_t GameHost::FairingPanels(const kspcore_fairing_panel** out) {
+    Impl& im = *impl_;
+    im.fairingPanels.Begin();
+    if (im.editor) {
+        for (Part* p : im.editor->ShipParts()) im.fairingPanels.AddPart(*p, static_cast<uint32_t>(p->instanceID));
+    } else if (im.flight) {
+        for (Vessel* v : FlightGlobals::Vessels)
+            if (v != nullptr && v->loaded)
+                for (Part* p : v->parts)
+                    if (p != nullptr) im.fairingPanels.AddPart(*p, p->fields.flightID);
+        if (im.flight->fairings && im.flight->bubble) {
+            // the frame the parts' positions are given in (kspcore_frame: relative to the dominant body)
+            const CelestialBody* dominant = OrbitPhysicsManager::DominantBody();
+            if (dominant == nullptr) dominant = FlightGlobals::currentMainBody;
+            const Vector3d centre = dominant != nullptr ? dominant->position : Vector3d();
+            for (const FairingColliders::Flying& f : im.flight->fairings->Bodies())
+                im.fairingPanels.AddBody(f, Vector3d(im.flight->bubble->PhysicalObjectPosition(*f.body)) - centre,
+                                         f.body->world->GetRotation(f.body->rb).ToQuaternionf());
+        }
+    }
+    const std::vector<kspcore_fairing_panel>& list = im.fairingPanels.End();
+    if (out != nullptr) *out = list.empty() ? nullptr : list.data();
+    return list.size();
 }
 
 size_t GameHost::PartWindow(uint32_t partId, kspcore_part_window_item* out, size_t capacity) {

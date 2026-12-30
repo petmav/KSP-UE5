@@ -13115,6 +13115,86 @@ key codes of a `GameSettings` key binding by its field name, for the keys the sh
 passed in an own run. No state hash path changed. Left: the input device reports no joystick names or axes; the shell passes no keyboard
 locale name and no Making History.
 
+## WP-UE-48: fairing panels for the shell (branch `wpue48`)
+
+`include/kspcore/kspcore_fairing.h` (`kspcore_fairing_panels`): the panels of every fairing as meshes, on their part while closed and
+with their body's pose after the jettison (`host/fairing_panels.hpp`). One unit test in `tests/test_fairing_colliders.cpp`. No
+simulation code changed. The Unreal side, and the open finding on ComSat Lx's lower panels, are in `ue5/STATUS.md`.
+
+## WP-FIX-26: how the panels of a deployed fairing leave (branch `wpfix26`, from `wpue48`)
+
+ComSat Lx on the pad, fairing deployed: its lower halves ended beside the part, around the payload. It was no overlap and no depenetration. Two causes, both core's:
+
+1. **The ejection force came one step too early.** `JettisonPanels` (ModuleProceduralFairing.cs:1765) calls `rb.AddForceAtPosition(.., ForceMode.Force)`: Unity gathers the
+   force and it acts in the next simulation step. Core gave the panel the finished speed when it made the body. The flight integrator of the next tick
+   (`IntegratePhysicalObjects`, FlightIntegrator.cs:747) then computed the air's drag from 98 m/s instead of from the part's 0, and the drag turned the half round before
+   it had moved: it went in, through the payload (no collisions for 0.05 s), and lay there when its collisions came on. Now `physicalObject` has `AddForce` / `AddForceAtPosition` with
+   Unity's meaning (`physics/physical_object.hpp`), applied in every substep of the next tick (`VesselPhysicsHost::beforeWorldStep`) and then dropped. Gravity and drag of these bodies go the same
+   way, which also closes the open point of WP-FIX-19 (in physics warp their gravity acted in the first substep only).
+2. **The far end of a strut was a sphere in the open.** `CModuleLinkedMesh` switches `obj_targetAnchor` off in OnStart, puts it to the target in OnTargetSet and off again in OnTargetLost;
+   core left its collider where the model file has it, 1.1 m beside the strut. With the game's models four of them held both halves of the Z-MAP Satellite Launch Kit's clamshell for good
+   and brushed Ariane 5's. `host::PoseLinkedMesh` (`host/model_rules.hpp`) now gives the collider the module's place, when the body is made. Colliders only: the shell still draws tube and end as before.
+
+The panels also take over the part's `rb.drag` and `rb.angularDrag` (:1773-1774), which were missing.
+
+**The speeds of more than 1 km/s are KSP's.** A cap of ComSat Lx weighs 1.2 kg and gets 100 kN for 0.02 s: 1673 m/s. After that the drag is an explicit force, k v^2 with k = 0.0005 * 4 * density * 8 on the
+pad; as soon as k v * 0.02 / m is above 2 every step reverses the speed and makes it larger, until the body is beyond 1000 m and removed (`physicalObject.Update`). That is so for the caps and the upper
+halves of ComSat Lx (1682 m/s back in the second step), not for its lower halves (69.9 m/s back for one step, then slower and out). It follows from the C# alone and is kept; only a recording can show whether
+the game does it (below).
+
+Expected speeds, F * 0.02 / m (a clamshell F * 0.02), m = area of the section * UnitAreaMass / nArcs, against `capi.fairing_deploy`, mean of the two halves in the first step. A panel that narrows
+is pushed above its centre of mass and tumbles; its pivot, which is what is measured, is then ahead by at most the second number.
+
+| craft | panel | mass t | expected m/s | measured |
+|---|---|---|---|---|
+| ComSat Lx, 100 kN | lower half | 0.02041 | 97.98 (+1.74) | 98.88 |
+| | upper half | 0.00909 | 220.07 (+5.13) | 224.15 |
+| | cap | 0.00120 | 1673.04 (+4.05) | 1675.15 |
+| ComSat Lx, 250 kN, clamshell (set in the save) | half | 0.03070 | 5.00 | 5.00 |
+| Z-MAP, 360 kN, clamshell | half | 0.15913 | 7.20 | 7.20 |
+| Z-MAP, 50 kN, no clamshell (set in the save) | the five sections, cap | 0.00095 to 0.04212 | 23.74 to 1053.87 | 23.82 to 1055.20 |
+
+**Deviations**
+
+- Exact: mass, force, direction, the step it acts in, the part's drag values, the explicit drag of the following steps (`FlightIntegrator.cs:747`), 0.05 s without collisions, the end beyond 1000 m; the
+  impulse in physics warp (one 0.08 s step there, four of 0.02 s with the same force here).
+- Approximate: PhysX and Jolt round a tumbling panel differently; a strut whose link is cut by hand while its target stays in the vessel ("Disconnect") keeps the sphere at the target until the vessel's body is made again.
+- Changed: a panel that meets something it already overlaps is pushed out by position, without speed. KSP sets no limit for PhysX' depenetration speed (`analysis/physics/PHYSICS-ENGINE-REVIEW.md` 2.1:
+  1e32), so there an overlap can throw things. None of the four stock craft below has such an overlap with the game's models. This is the list's "Kraken" case, not touched here.
+- Layers (`tools/wpfix26/physics_layers.py`, read from `globalgamemanagers` of the install, sha256 `dff8ae4726ab62090c9423e7511fc184be1d7ae75628e98beae2402f5da310af`): PhysicalObjects (19) meets
+  Default, Local Scenery, EVA and itself, so panels do hit the ship, the ground, kerbals and each other once their collisions are on. Core does the same.
+
+**Tests**: `capi.fairing_deploy` (new, about 16 s): ComSat Lx and Z-MAP from `harness/inputs/Ships`, on the pad and in a 200 km orbit, ComSat Lx also climbing at 296 m/s in 5 km (Z-MAP is held by its
+launch clamps); `ejectionForce` and `useClamshell` as saved and changed in the save. For every panel the speed of the first step, on the pad also of the second (the drag law with the density the shell gets), in orbit its way at every step for
+5 s; every part still there; the craft within 1 cm of where it is without the deploy (5 cm for the slow clamshell of Z-MAP, whose round shell touches the corners of the boxes the mirror has in place of models). The strut has
+a synthetic model there. With the old jettison code the test fails at ComSat Lx' lower halves in their first step (1.38 m inward), without the strut rule it reports 17 wrong values on Z-MAP. `test_fairing_colliders.cpp`: the speed comes
+with the next step, once, and in physics warp in every substep; `test_moving_colliders.cpp`: the strut's far end before the start, without, with and with a foreign target.
+
+By hand with the game's own models (`fairing_dump`), 5 s after the deploy, parts lost: none:
+
+| craft | orbit: nearest panel to the axis | pad: nearest panel to the axis |
+|---|---|---|
+| ComSat Lx | 490 m | 4.0 m, 7.3 m below the fairing |
+| GDLV3 | 241 m | 18.9 m |
+| Ariane 5 | 24.7 m | 6.6 m |
+| Z-MAP Satellite Launch Kit | 36.1 m | 8.3 m |
+
+Before, ComSat Lx' lower halves lay 0.5 m from the axis on the pad, and Z-MAP's halves 0.65 to 1.0 m in orbit.
+
+**State hashes**: those with a recorded value did not move (`capi.flight_slice` `98776b45d794cd63`, `capi.kerbalx_orbit` `ed25afc287f3686e`, `capi.save_twin_plain` first leg `03a5e7d8672dc305`). With the
+game's models a craft with struts or fuel lines has different colliders now; that can only show where such an end touched something.
+
+**The same cause elsewhere**: thrown-off shrouds (`ModuleJettison`) and the pieces of broken solar panels are no bodies in core yet (OPEN-WORK row 26), so neither fault can touch them. Whoever adds them: `ModuleJettison.cs` pushes the same way; use
+`physicalObject::AddForceAtPosition` after `CreatePhysicalObject`, never a speed.
+
+What the shell has to do: nothing. The panels it draws are where core has them.
+
+**To record in the real game** (the values above are from the code): ComSat Lx on the pad after 5 s of rest, "Deploy" from the part window, then for 60 `FixedUpdate`s after it, read before and after the physics step: for every entry of
+`FlightGlobals.physicalObjects` name, `rb.mass`, `rb.worldCenterOfMass`, `rb.velocity`, `rb.angularVelocity`, `rb.drag`, `origDrag`; `FlightIntegrator.pseudoReDragMult` and `atmDensity`; position and velocity of the root part. It answers whether the caps leave at 1673 m/s and
+whether the lower halves are turned back for one step (97.98 m/s, then 69.9 back). The same for Z-MAP Satellite Launch Kit in a 200 km orbit (7.20 m/s, no contact expected).
+
+Left: the shell draws the tube and the far end of struts and fuel lines at the prefab's place; Unreal was not run in this package.
+
 ## WP-57a: the tutorials, core half: the frame, the list and four flight lessons (branch `wp57`)
 
 What: `TutorialScenario.cs`, `KerbalInstructor.cs` as data (`include/ksp/tutorial/`, `src/tutorial/`), the main menu's training and scenario
