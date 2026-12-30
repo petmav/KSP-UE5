@@ -26,7 +26,6 @@ import random
 import struct
 import sys
 
-import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -38,7 +37,11 @@ OUT = os.path.join(CORE, "tests", "data", "wpue03_reference.json")
 # ---------------------------------------------------------------------------------------------------------------------------------
 def F(x):
     """round to float32 (a Mono store, or one native operation)"""
-    return float(np.float32(x))
+    # round to nearest, ties to even, like numpy.float32 (CI has no numpy); struct refuses what rounds past the largest float
+    try:
+        return struct.unpack("f", struct.pack("f", x))[0]
+    except OverflowError:
+        return math.copysign(math.inf, x)
 
 
 def bits(x):

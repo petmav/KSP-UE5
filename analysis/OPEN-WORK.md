@@ -27,22 +27,22 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 7 | Tracking station screen (our own design; core done). With #135 it is a list without the map | WP-44 | `kspcore_tracking.h` | M | Unreal | row 2 |
 | 8 | Transferring fuel or crew between parts: done in core (WP-43b, `kspcore_part_transfer.h`) and in Unreal (WP-UE-14f: several part windows, In / Out / Stop, the choice of a part; tests pass 2026-12-30). Left: windows that show one resource of all parts | WP-43 / 33 | `KspPartWindowHost`, `KspEvaHost` | S | Unreal | nothing |
 | 9 | A probe never loses contact: the communication network is not run in the hosted flight, and missions force it off | WP-39 | `src/host/game_host.cpp`; no `CommNetNetwork` in `src/host` | M | none | nothing |
-| 10 | Settings menu and key rebinding | WP-46 / 50 | `InputSettings`, `MiniSettings` | M | none for the core half; Unreal | nothing |
+| 10 | Settings menu and key rebinding: core done in WP-50b (`kspcore_settings_screen.h`); left: the two screens in Unreal | WP-46 / 50 | `KspUi`, `KspPanel` | M | Unreal | nothing |
 | 11 | Inventory screens and placing ground parts (core done in WP-33b) | WP-33 | `kspcore_inventory.h` | M | Unreal | WP-33b |
 | 12 | Picking parts off and bolting them on during a spacewalk | WP-33c | `EVAConstructionModeEditor` host hooks | M | none | being done now |
 | 13 | Cockpit view from inside (core half done) | WP-34 | `kspcore_interior.h`, no call in `ue5/` | M | Unreal; game (prop models) | WP-34a |
 | 14 | Science result window, recovery summary and building screens in Unreal (core done; partly in #135) | WP-46 | `kspcore_career.h` | M | Unreal | row 2 |
-| 15 | Ship, planet and crew information panels, crew portraits, temperature gauges, action group panel in flight, warp and date readouts | WP-43 | `KbApp*`, `KerbalPortraitGallery`, `TemperatureGaugeSystem`, `ActionGroupsApp`, `UITimeWarpController` | L | none for the data; Unreal | nothing |
+| 15 | Ship, planet and crew information panels, crew portraits, temperature gauges, action group panel in flight, warp and date readouts: core done (WP-43d, `kspcore_panels.h`); the drawing in Unreal is left | WP-43 | `KbApp*`, `KerbalPortraitGallery`, `TemperatureGaugeSystem`, `ActionGroupsApp`, `UITimeWarpController` | L | none for the data; Unreal | nothing |
 | 16 | Planning a transfer to another planet with the maneuver tool | WP-43 / 44 | `TransferTypeSimple`, `ManeuverTool` | M | the numbers, the search and the maneuver node are in core behind `kspcore_transfer.h` (WP-07b) | the window in Unreal; the alarm of the window (alarm clock on hold) |
 | 17 | Map extras: right-click menus beyond focus and target, launch site and vessel labels, contract orbits, the resource overlay | WP-44 | `MapContextMenuOptions/*`, `SiteNode`, `VesselLabels`, `ContractOrbitRenderer`, `OverlayGenerator` | L | none for the data; Unreal | nothing |
 | 18 | Lights that switch on, windows and heat shields that change colour, docking status lights | WP-48 | Core done by WP-48a (`kspcore_lamps.h`). Open: drawing the lamps and colours in `ue5/` | M | Unreal | nothing |
 | 19 | Reentry flames and vapour trails; ground dust under engines. No drawing code found for them | WP-48 | aero effects, `ModuleSurfaceFX` | M | Unreal; game | nothing |
 | 20 | Right light of day and night (the game's ambient and sunlight): unfinished, off by default, its test fails | WP-UE-11e | `KspSceneLight` (#135) | M | Unreal | nothing |
 | 21 | Other worlds look unfinished: water only on Kerbin (Eve and Laythe not ported), detailed ground only on Kerbin, only the KSC has buildings drawn (other launch sites are bare) | WP-UE-11 / 13 | `PQSMod_RemoveQuadMap`, `extract_game_assets.py` | M | game; Unreal | nothing |
-| 22 | Asteroids and comets appear, are tracked and expire, and contracts go on outside flight (WP-38e), but: none are drawn, and an object that comes to life has no mesh and no collider (it cannot be grabbed or landed on, a drill finds nothing) | WP-09 / 38 | `ProceduralAsteroid` mesh and convex collider; drawing from `kspcore_space.h` | M | the player's game (prefab extraction); Unreal | nothing |
+| 22 | Asteroids and comets appear, are tracked and expire, contracts go on outside flight (WP-38e), and an object that comes to life has its mesh and colliders (WP-09b: claw, drill, a craft against it), but: none are drawn; no comet fragments | WP-09 / 38 | drawing from `kspcore_space.h`; fragments (`ModuleComet.OnFixedUpdate`) | M | Unreal | nothing |
 | 23 | Docking: a ship cannot dock to itself (a port as the target: done by WP-FIX-20) | WP-25 | `DockingEnvironment::createSameVesselJoint` | S | none | nothing |
 | 24 | done in WP-28c: engine flames heat and push what they hit | WP-23 | `src/physics/exhaust_damage.cpp` | | | |
-| 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them | WP-47 | `CameraFXModules/*`, `VABCamera`, `SPHCamera`, `SpaceCenterCamera` | M | none; Unreal to see it | nothing |
+| 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them: done in core (WP-47b, `kspcore_camera.h`); left: using the scene cameras in Unreal | WP-47 | `kspcore_scene_camera_*`, no call in `ue5/` | S | Unreal to see it | WP-47b |
 | 26 | Thrown-off shrouds and broken panels vanish in the shell instead of falling; variant textures (no handling found in `KspShell`), animated glows | WP-UE-10 | `KspPartModel.cpp` | M | Unreal | nothing |
 | 27 | Own craft shadows on water, view from under water, KSC grass colour, clouds (not checked) | WP-UE-11 / 12 | terrain and ocean materials | M | Unreal | nothing |
 | 28 | Flight autosave: done, on by default since WP-FIX-20 (WP-FIX-14 found the cause: KSP's own clean-up of landed debris at the space center) | WP-46c | `KSPCORE_CMD_FLIGHT_AUTOSAVE` | - | none | - |
@@ -82,20 +82,20 @@ Found or left by WP-FIX-24 (core):
    control and science transmission follow it, with missions and saves obeying the difficulty setting. Tests: a probe behind Kerbin loses
    control and regains it; link strength against a Python reference; a career save round trip.
 3. **Fuel and crew transfer** (M): done in WP-43b (`core/STATUS.md`) and WP-UE-14f (`ue5/STATUS.md`).
-4. **Settings and key bindings** (M). A view of the game settings and input bindings the shell can list and change, written to `settings.cfg`.
+4. **Settings and key bindings** (M): done in WP-50b (`core/STATUS.md`); the Unreal half is open. A view of the game settings and input bindings the shell can list and change, written to `settings.cfg`.
    Tests: byte round trip of `settings.cfg`; a rebound key drives the flight through `capi`; defaults against a reference from the C#.
 5. **Docking targets and exhaust damage** (S). Fill the docking node's target hooks, host the same-vessel joint, and port the engines'
    exhaust ray damage. Tests: target and relative values against geometry; a part held in a plume heats and explodes at the C# rate.
 6. **Lights and colour changers, core half** (M). DONE by WP-48a (STATUS "WP-48a"). Port `ModuleLight`, `ModuleColorChanger` and `ModuleStatusLight`, their actions and
    electricity use, and publish state per part. Tests: a Python reference over every stock MODULE node, 0 ULP on curve values.
-7. **Flight information panels, core half** (M). View models for the vessel, planet and crew information, temperature gauges, action group
+7. **Flight information panels, core half** (M): done in WP-43d (`core/STATUS.md`, `kspcore_panels.h`); the Unreal half is open. View models for the vessel, planet and crew information, temperature gauges, action group
    panel and warp / date readouts. Tests: each number against an independent computation from snapshot data over a scripted flight.
 8. **Transfer planner** (M). The numbers of `TransferTypeSimple` and the maneuver tool: departure time, angle and burn for a chosen body. Core done (WP-07b, `kspcore_transfer.h`); the Unreal window is open.
    Tests: against a Python reference from the C#; a warp to the window followed by the burn produces an encounter in core.
-9. **Asteroid and comet bodies** (M; hosting and contracts outside flight done by WP-38e). The procedural mesh of an object and its convex
-   collider, so that the claw, landing and drills work. Also open from WP-38e: comet fragments, geysers and dust; the Sentinel telescope scenario's `Start`; `MessageSystem` (read state, saved messages). Tests: vertices against a Python reference; a claw grabs one and a drill finds ore.
-10. **Cameras, rest** (M). The editor and space center camera controllers and the engine / explosion shake. Tests: scripted input sequences
-    against a Python reference at 0 ULP, as `WP-UE-03` did for the flight camera.
+9. **Asteroid and comet bodies**: the core half is done (WP-09b). Open: drawing in Unreal, comet fragments, geysers and dust, the
+   Sentinel telescope scenario's `Start`, `MessageSystem` (read state, saved messages).
+10. **Cameras, rest** (S). Core done by WP-47b. Left: the Unreal shell uses `kspcore_scene_camera_*`; the serialized FlightCamera /
+    InternalCamera values (`core/STATUS.md`, WP-47b); cutscene cameras.
 
 ## How the percentages are computed
 

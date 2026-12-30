@@ -26,6 +26,7 @@
 #include "eva_host.hpp"
 #include "mission_host.hpp"
 #include "career_host.hpp"
+#include "ksp/ui/settings_screen.hpp"
 #include "ksp/host/lamps_host.hpp"
 #include "ksp/host/commnet_host.hpp"  // WP-39c
 #include "science_dialog.hpp"
@@ -33,7 +34,9 @@
 #include "processing_host.hpp"
 #include "inventory_host.hpp"
 #include "space_center_host.hpp"
+#include "ksp/host/space_object_colliders.hpp"
 #include "tracking_station_host.hpp"
+#include "panels_host.hpp"
 #include "part_transfer_host.hpp"
 #include "transfer_host.hpp"
 #include "ksp/eva/kerbal_eva.hpp"
@@ -49,6 +52,7 @@
 #include "ksp/core/unity_time.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/host/editor_host.hpp"
+#include "ksp/host/scene_camera_host.hpp"
 #include "ksp/host/unique_ids_host.hpp"
 #include "ksp/host/fx_host.hpp"
 #include "ksp/host/claw_ray.hpp"
@@ -121,6 +125,7 @@
 #include "ksp/vessel/vessel.hpp"
 #include "ksp/vessel/vessel_assembly.hpp"
 #include "ksp/vessel/vessel_switching.hpp"
+#include "ksp/cameras/camera_fx.hpp"
 #include "ksp/cameras/flight_camera.hpp"
 #include "ksp/cameras/planetarium_camera.hpp"
 #include "ksp/input/mouse.hpp"
@@ -330,10 +335,9 @@ struct TerrainSphere {
         // those of the sphere's start is ever filled (PQSMod_LandClassScatterQuad.cs:135). The shell's time stands still during a frame,
         // so the frame budget of the subdivision (PQ.cs, maxFrameEnd) never runs out here.
         sphere->realtimeSinceStartup = [] { return InputEnvironment::realtimeSinceStartup; };
-        PQSCache::CreateDefaultPresetList();
+        if (!PQSCache::PresetList) PQSCache::CreateDefaultPresetList();  // WP-50b: settings.cfg's TERRAIN preset stays
         sphere->SetTarget(&target);
     }
-    ~TerrainSphere() { PQSCache::PresetList.reset(); }
     void Start() {
         sphere->Start();
         if (ocean) ocean->sphere->Start();  // PQS.Start of the child: after the parent, which has started it already (StartSphere :788)
@@ -476,6 +480,11 @@ struct GameHost::Impl : MissionHostScene {
     // the EDITOR scene (WP-41a, editor_host.cpp) and what the shell gave it for the process
     EditorSceneValues editorValues;
     std::unique_ptr<EditorHost> editor;
+    // WP-47b: the editor / space center camera, a script after the scene's own; only once asked for
+    std::unique_ptr<SceneCameraHost> sceneCamera;
+    bool sceneCameraEnabled = false;
+    void StartSceneCamera();
+    void StopSceneCamera();
     std::unique_ptr<EditorLibrary> library;
     void StartEditorScene();
     void EnterEditor(int facility, int startup, const std::string& craftPath);
@@ -596,6 +605,11 @@ struct GameHost::Impl::Flight {
     // WP-UE-03: the scene's cameras (FlightCamera on the "Camera 00" rig, CameraManager, PlanetariumCamera with the MapObjects of the
     // bodies and vessels in scaled space)
     std::unique_ptr<FlightCamera> camera;
+    // WP-47b: the camera shake (CameraFX, FlightCameraFX, the camera part of AerodynamicsFX); its real-time clock accumulates the frames
+    std::unique_ptr<cameras::CameraFX> cameraFx;
+    std::unique_ptr<cameras::FlightCameraFX> flightCameraFx;
+    std::unique_ptr<cameras::AerodynamicsFXCamera> aeroCameraFx;
+    float cameraFxClock = 0.0f;
     CameraManager cameraManager;
     std::unique_ptr<InteriorHost> interior;  // WP-34a: the cockpit interiors (interior_host.hpp)
     std::unique_ptr<PlanetariumCamera> mapCamera;
@@ -617,6 +631,7 @@ struct GameHost::Impl::Flight {
 
     TransferHost transfer;  // WP-07b: the maneuver tool
     PartTransferHost partTransfer;  // WP-43b: resources and crew between parts
+    PanelsHost panels;  // WP-43d
     Flight(Impl& i, const GameConfig& c) : im(i), cfg(c) {}
     ~Flight();
 
@@ -791,6 +806,7 @@ GameHost::Impl::Impl() {
     VesselModuleManager::CompileModules();
     GameSettings::AwakeOptions so;
     so.gameRoot = GameProcess::Config().gameRoot;
+    ui::WireTerrainPresets();  // WP-50b: settings.cfg's TERRAIN node
     GameSettings::Awake(so);  // GameSettings.cs:1506
     hl.Awake();               // HighLogic.cs:112
     HighLogic::scheduler = &scheduler;
@@ -823,6 +839,30 @@ static double HighestPeakOfMods(const PQS& sphere) {
     for (const PQS* child : sphere.childSpheres)
         for (size_t i = child->childMods.size(); i-- > 0;) child->childMods[i]->VisitSerialized(add);
     return num;
+}
+
+void GameHost::Impl::StartSceneCamera() {
+    StopSceneCamera();
+    if (!sceneCameraEnabled || HighLogic::CurrentGame() == nullptr) return;
+    auto host = std::make_unique<SceneCameraHost>();
+    if (scene == static_cast<int>(GameScenes::EDITOR) && editor) {
+        host->StartEditor(*editor);
+    } else if (scene == static_cast<int>(GameScenes::SPACECENTER)) {
+        AttachHeightPqs();
+        host->StartSpaceCenter(Kerbin(), uiHover);
+    } else {
+        return;
+    }
+    sceneCamera = std::move(host);
+    SceneCameraHost* c = sceneCamera.get();
+    loop->AddScript("KspHost.SceneCamera", PlayerLoop::TimingOrderKey(TimingManager::TimingStage::Normal), Delegate<void()>::Bind(c, &SceneCameraHost::Update),
+                    Delegate<void()>(), Delegate<void()>());
+}
+
+void GameHost::Impl::StopSceneCamera() {
+    if (!sceneCamera) return;
+    loop->RemoveScript("KspHost.SceneCamera");
+    sceneCamera.reset();
 }
 
 void GameHost::Impl::AttachHeightPqs() {
@@ -864,6 +904,7 @@ GameHost::Impl::~Impl() {
     InputEnvironment::device = nullptr;
     InputLockManager::Reset();
     GameSettings::OnDestroy();
+    PQSCache::PresetList.reset();  // WP-50b: the next game reads its own
     hl.OnDestroy();
     HighLogic::ResetStatics();
     SaveEnvironment::Reset();
@@ -1036,7 +1077,8 @@ void GameHost::Impl::Flight::Compose() {
     const std::string root = cfg.gameRoot;
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
     bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) {
-        std::vector<ColliderProxy> c = ClampColliders(p, prefab);
+        std::vector<ColliderProxy> c;
+        if (!SpaceObjectColliders(p, c)) c = ClampColliders(p, prefab);  // WP-09b: an asteroid's or comet's own body
         if (fairings) fairings->Append(p, c);
         return c;
     };
@@ -1121,6 +1163,20 @@ void GameHost::Impl::Flight::Compose() {
     eva = std::make_unique<EvaHost>(std::move(es));
     partTransfer.loadedPart = [this](uint32_t id) { return im.LoadedPart(id); };
     partTransfer.screenMessage = [this](const std::string& text, float duration) { im.MissionScreenMessage(text, duration); };
+    // WP-43d
+    panels.seams.mapShown = [this] { return MapShown(); };
+    panels.seams.mapFocus = [this](Vessel*& vessel, CelestialBody*& body) {
+        MapObject* target = mapCamera ? mapCamera->target : nullptr;
+        vessel = target != nullptr ? target->vessel : nullptr;
+        body = target != nullptr ? target->celestialBody : nullptr;
+    };
+    panels.seams.interiors = [this] { return interior ? &interior->system : nullptr; };
+    panels.seams.screenWidth = [] { return InputEnvironment::screenWidth; };
+    panels.seams.overlayMessage = [this](const std::string& text, float seconds) {
+        const double d[1] = {static_cast<double>(seconds)};
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 3, 6, 0, text.c_str(), d, 1);  // LOWER_CENTER, persistent slot 6
+    };
+    panels.seams.screenMessage = [this](const std::string& text) { im.MissionScreenMessage(text, 5.0f); };
     partTransfer.showWindows = [this] {
         const CameraManager::CameraMode mode = cameraManager.currentCameraMode;
         return mode != CameraManager::CameraMode::IVA && mode != CameraManager::CameraMode::Internal && mode != CameraManager::CameraMode::Map;
@@ -1418,11 +1474,22 @@ void GameHost::Impl::Flight::StartCameras() {
         const double d[1] = {static_cast<double>(duration)};
         im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 0, 0, 0, message.c_str(), d, 1);  // ScreenMessageStyle.UPPER_CENTER
     };
+    cameraFx = std::make_unique<cameras::CameraFX>();
+    cameraFx->Awake();
+    cameraFxClock = 0.0f;
+    cameras::CameraFXCollection::realtimeSinceStartup = [this] { return cameraFxClock; };
     FlightCamera::env = e;
     camera = std::make_unique<FlightCamera>();
     camera->Awake();
     camera->Start();
     camera->Startup();
+    flightCameraFx = std::make_unique<cameras::FlightCameraFX>();
+    flightCameraFx->env.mapEnabled = [this] { return MapShown(); };
+    flightCameraFx->Start();
+    aeroCameraFx = std::make_unique<cameras::AerodynamicsFXCamera>();
+    aeroCameraFx->mapEnabled = [this] { return MapShown(); };
+    aeroCameraFx->Awake();
+    aeroCameraFx->Start();
     // Vessel.OnSaveFlightState reads FlightCamera.CamHdg / CamPitch / CamMode for the active vessel (Vessel.cs:3617)
     Vessel::env.flightCamera = [](float& camHdg, float& camPitch, int& camMode) {
         if (FlightCamera::fetch == nullptr) return;
@@ -1648,6 +1715,10 @@ void GameHost::Impl::Flight::StopCameras() {
     interior.reset();  // WP-34a
     cameraManager.OnDestroy();
     camera.reset();
+    aeroCameraFx.reset();
+    flightCameraFx.reset();
+    cameraFx.reset();
+    cameras::CameraFXCollection::realtimeSinceStartup = nullptr;
     CameraMouseLook::SetMouseLook(false);  // CameraMouseLook.OnLevelLoaded
     FlightCamera::env = FlightCameraEnvironment{};
     PlanetariumCamera::env = PlanetariumCameraEnvironment{};
@@ -1797,6 +1868,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     // Mouse.Update (Mouse.cs:223, the Mouse MonoBehaviour): button states, taps and double clicks the cameras read
     KSP_FRAME_LAP("loop: coroutines, phases");
     Mouse::Update();
+    cameraFxClock = f32store(fx(cameraFxClock) + fx(im.unscaledDeltaTime));
     // Time.timeSinceLevelLoad (Vessel.LateUpdate's bounce check at 5 s and updateSituation after 0.5 s read it)
     Vessel::env.timeSinceLevelLoad += Time::deltaTime;
     Vessel::env.deltaTime = Time::deltaTime;
@@ -1823,7 +1895,9 @@ void GameHost::Impl::Flight::UpdateScript() {
     cameraManager.Update();  // CameraManager.Update (CameraManager.cs:62): CAMERA_MODE / CAMERA_NEXT
     // PauseMenu.Update (PauseMenu.cs:123) reads the PAUSE key; the menu itself is the shell's
     // (:125: the key opens it only while PAUSE is not locked, a crew transfer locks it; it always closes it)
-    if (GameSettings::PAUSE->GetKeyUp() && (FlightDriver::pause || InputLockManager::IsUnlocked(ControlTypes::PAUSE))) ++im.pauseKeySerial;
+    if (GameSettings::PAUSE->GetKeyUp() && !panels.ActionEditorOpen() &&  // the open action editor takes the key (WP-43d)
+        (FlightDriver::pause || InputLockManager::IsUnlocked(ControlTypes::PAUSE)))
+        ++im.pauseKeySerial;
     if (quickSave) {
         quickSave->Update();
         quickSave->RunDelayedCalls(Time::time);
@@ -1847,6 +1921,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     }
     KSP_FRAME_LAP("update: patched conics");
     transfer.Frame(componentVessel, solver.get(), im.unscaledDeltaTime);  // WP-07b: ManeuverTool.Update
+    panels.Update(im.unscaledDeltaTime);  // WP-43d
     if (!FlightDriver::pause) partTransfer.UpdateActiveWindows();  // WP-43b: UIPartActionController.UpdateFlight (UIPartActionController.cs:227)
     if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
     KSP_FRAME_LAP("update: delta-v");
@@ -1863,6 +1938,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     eva->ResumeAfterUpdate();  // the same pass: the kerbals' coroutines (WP-32b)
     tw.ResumeAfterUpdate();  // the same pass: autoWarpTo's `yield return null` (TimeWarp.cs:812), CancelAutoWarp's DelayedCallback (:729)
     KSP_FRAME_LAP("update: staging, mouse coroutines");
+    if (aeroCameraFx) aeroCameraFx->Update();  // AerodynamicsFX.Update (AerodynamicsFX.cs:106)
     models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
 }
 
@@ -1879,7 +1955,10 @@ void GameHost::Impl::Flight::LateUpdateScript() {
     if (sasUi && FlightGlobals::ActiveVessel != nullptr) sasUi->LateUpdate(*FlightGlobals::ActiveVessel);  // VesselAutopilotUI.cs:50
     // the camera controllers' LateUpdate (DESIGN 1.3: after pack / unpack): FlightCamera, then PlanetariumCamera on the map objects'
     // poses of this frame
+    if (flightCameraFx) flightCameraFx->LateUpdate();
+    if (aeroCameraFx) aeroCameraFx->LateUpdate();
     if (camera) camera->LateUpdate();
+    if (cameraFx) cameraFx->FX.EndOfFrame();  // the fades' RemoveSelf (CameraFXModules/Fade.cs)
     if (mapCamera) {
         SyncMapObjects();
         mapCamera->LateUpdate();
@@ -2073,6 +2152,7 @@ void GameHost::Impl::StartScene(GameScenes s) {
     }
     if (s == GameScenes::FLIGHT || s == GameScenes::EDITOR) career.Start();
     processing.Start();
+    StartSceneCamera();  // WP-47b
     ReseedUnityRandom();  // WP-FIX-11: after the scene's PQS seeded it, as KSP's scene scripts do
     // FlightAutoSave.cs:36 (Start: CurrentGame.Parameters.Flight.CanAutoSave)
     if (s == GameScenes::FLIGHT && HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Parameters->Flight.CanAutoSave)
@@ -2189,6 +2269,7 @@ void GameHost::Impl::EndScene() {
     if (autoSave) scheduler.StopCoroutine(autoSave);
     autoSave.reset();
     recovery.reset();
+    StopSceneCamera();  // WP-47b: before the editor and the scene's bodies
     if (missions) missions->OnSceneEnd();
     commnet.SceneEnd();  // WP-39c: while the scene's vessels and scenario modules exist
     if (spaceCenter) spaceCenter->End();
@@ -2399,6 +2480,7 @@ void GameHost::Impl::ApplyCommands() {
                 if (flight && flight->interior && flight->interior->Command(c)) break;          // kspcore_interior.h
                 if (flight && flight->transfer.Command(c)) break;                               // kspcore_transfer.h (WP-07b)
                 if (flight && flight->partTransfer.Command(c)) break;                           // kspcore_part_transfer.h (WP-43b)
+                if (flight && flight->panels.Command(c)) break;                                 // kspcore_panels.h (WP-43d)
                 if (c.kind >= KSPCORE_CMD_EDITOR_PART_ICON) {  // kspcore_editor.h (WP-41a); a refused command is only logged
                     try {
                         if (editor) editor->Command(c);
@@ -3270,6 +3352,8 @@ const kspcore_snapshot_view& GameHost::Snapshot() { return impl_->snapshot; }
 TrackingStationHost* GameHost::Tracking() { return impl_->tracking.get(); }  // WP-44c
 TransferHost* GameHost::Transfer() { return impl_->flight ? &impl_->flight->transfer : nullptr; }  // WP-07b
 PartTransferHost* GameHost::PartTransfer() { return impl_->flight ? &impl_->flight->partTransfer : nullptr; }  // WP-43b
+PanelsHost* GameHost::Panels() { return impl_->flight ? &impl_->flight->panels : nullptr; }  // WP-43d
+ActionPanelView* GameHost::FlightActionPanel() { return impl_->flight ? impl_->flight->panels.ActionEditor() : nullptr; }
 DebugHost& GameHost::Debug() { return *impl_->debug; }                        // WP-58a
 
 const kspcore_fx_view& GameHost::Fx() {
@@ -3479,6 +3563,18 @@ void GameHost::CameraInfo(kspcore_camera_info& o) {
     }
 }
 
+void GameHost::EnableSceneCamera(bool enabled) {
+    if (impl_->sceneCameraEnabled == enabled) return;
+    impl_->sceneCameraEnabled = enabled;
+    impl_->StartSceneCamera();
+}
+
+void GameHost::SceneCameraInfo(kspcore_scene_camera_info& out) {
+    out = kspcore_scene_camera_info{};
+    out.struct_size = sizeof out;
+    if (impl_->sceneCamera) impl_->sceneCamera->Info(out);
+}
+
 size_t GameHost::CameraMapTargets(const char** names, size_t capacity) {
     Impl::Flight* f = impl_->flight.get();
     if (f == nullptr || !f->mapCamera) return 0;
@@ -3624,15 +3720,19 @@ EditorLibrary& Library(std::unique_ptr<EditorLibrary>& l) {
 }
 }  // namespace
 bool GameHost::EditorActionGroups(const kspcore_editor_action_group** out, size_t& n) {
+    if (ActionPanelView* v = FlightActionPanel()) return n = v->Groups(out), true;  // WP-43d
     return EditorCall(error_, "kspcore_editor_action_groups", false, [&] { return n = RunningEditor(impl_->editor).ActionGroups(out), true; });
 }
 bool GameHost::EditorGroupActions(int set, const kspcore_editor_action_item** out, size_t& n) {
+    if (ActionPanelView* v = FlightActionPanel()) return n = v->GroupActions(set, out), true;  // WP-43d
     return EditorCall(error_, "kspcore_editor_group_actions", false, [&] { return n = RunningEditor(impl_->editor).GroupActions(set, out), true; });
 }
 bool GameHost::EditorPartActions(const kspcore_editor_action_item** out, size_t& n) {
+    if (ActionPanelView* v = FlightActionPanel()) return n = v->SelectedActions(out), true;  // WP-43d
     return EditorCall(error_, "kspcore_editor_part_actions", false, [&] { return n = RunningEditor(impl_->editor).PartActions(out), true; });
 }
 bool GameHost::EditorActionsOfPart(uint32_t partId, const kspcore_editor_action_item** out, size_t& n) {
+    if (ActionPanelView* v = FlightActionPanel()) return n = v->ActionsOfPart(partId, out), true;  // WP-43d
     return EditorCall(error_, "kspcore_editor_actions_of_part", false, [&] { return n = RunningEditor(impl_->editor).ActionsOfPart(partId, out), true; });
 }
 bool GameHost::EditorPartVariants(uint32_t partId, const kspcore_editor_variant** out, size_t& n) {
@@ -3642,6 +3742,7 @@ bool GameHost::EditorPartOptions(uint32_t partId, const kspcore_editor_part_opti
     return EditorCall(error_, "kspcore_editor_part_options", false, [&] { return n = RunningEditor(impl_->editor).PartOptions(partId, out), true; });
 }
 bool GameHost::EditorActionPanel(kspcore_editor_action_panel& out) {
+    if (ActionPanelView* v = FlightActionPanel()) return v->Panel(out);  // WP-43d
     return EditorCall(error_, "kspcore_editor_action_panel_get", false, [&] { return RunningEditor(impl_->editor).ActionPanel(out); });
 }
 bool GameHost::EditorSubassemblies(const kspcore_craft_file** out, size_t& n) {

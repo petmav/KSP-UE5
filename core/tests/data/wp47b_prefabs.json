@@ -1,0 +1,572 @@
+{
+ "AerodynamicsFX": {
+  "cameraFXmach": {
+   "amplitude": {
+    "max": 0.20000000298023224,
+    "min": 0.0
+   },
+   "frequency": {
+    "max": 0.6000000238418579,
+    "min": 0.0
+   },
+   "fxPars": {
+    "linFactor": 1.0,
+    "rotFactor": 0.5
+   },
+   "slope": 2.0
+  },
+  "cameraFXreentry": {
+   "amplitude": {
+    "max": 2.0,
+    "min": 0.10000000149011612
+   },
+   "frequency": {
+    "max": 16.0,
+    "min": 8.0
+   },
+   "fxPars": {
+    "linFactor": 1.0,
+    "rotFactor": 1.0
+   },
+   "slope": 2.0
+  },
+  "origin": {
+   "file": "KSP_x64_Data/level7",
+   "pathID": 64,
+   "sha256": "456e1767f9171c1ab312c144613555cec7c0cb95f94fa81f3271d666a92fc0b6"
+  }
+ },
+ "EditorBounds": [
+  {
+   "cameraMaxDistance": 27.0,
+   "cameraMinDistance": 1.0,
+   "cameraOffsetCenter": [
+    0.0,
+    21.0,
+    0.0
+   ],
+   "cameraOffsetExtent": [
+    0.0,
+    17.0,
+    0.0
+   ],
+   "cameraStartDistance": 5.0,
+   "facility": "VAB",
+   "level": 0,
+   "origin": {
+    "file": "KSP_x64_Data/level15",
+    "pathID": 12281,
+    "sha256": "c990b2e46d451fe98ccd7c06a74bc3029234ea492cc909799a6b5a498e18e6c3"
+   },
+   "rootPartSpawnPoint": [
+    0.0,
+    15.0,
+    0.0
+   ],
+   "scene": "VABlvl2"
+  },
+  {
+   "cameraMaxDistance": 30.0,
+   "cameraMinDistance": 1.0,
+   "cameraOffsetCenter": [
+    0.0,
+    30.0,
+    0.0
+   ],
+   "cameraOffsetExtent": [
+    0.0,
+    24.0,
+    0.0
+   ],
+   "cameraStartDistance": 5.0,
+   "facility": "VAB",
+   "level": 1,
+   "origin": {
+    "file": "KSP_x64_Data/level16",
+    "pathID": 13261,
+    "sha256": "7763bc7dacfc4bcf355a31136795145f1e68474b8b56c8ce8116544cbdf22cf7"
+   },
+   "rootPartSpawnPoint": [
+    0.0,
+    15.0,
+    0.0
+   ],
+   "scene": "VABlvl3"
+  },
+  {
+   "cameraMaxDistance": 30.0,
+   "cameraMinDistance": 1.0,
+   "cameraOffsetCenter": [
+    0.0,
+    29.0,
+    0.0
+   ],
+   "cameraOffsetExtent": [
+    0.0,
+    26.0,
+    0.0
+   ],
+   "cameraStartDistance": 5.0,
+   "facility": "VAB",
+   "level": 2,
+   "origin": {
+    "file": "KSP_x64_Data/level17",
+    "pathID": 12955,
+    "sha256": "1d878f059576ccd625d6f93fefecdb1b175f619f61e95aa1358e470b78662285"
+   },
+   "rootPartSpawnPoint": [
+    0.0,
+    15.0,
+    0.0
+   ],
+   "scene": "VABmodern"
+  },
+  {
+   "cameraMaxDistance": 15.0,
+   "cameraMinDistance": 1.0,
+   "cameraOffsetCenter": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "cameraOffsetExtent": [
+    9.5,
+    1.0,
+    19.5
+   ],
+   "cameraStartDistance": 5.0,
+   "facility": "SPH",
+   "level": 0,
+   "origin": {
+    "file": "KSP_x64_Data/level12",
+    "pathID": 12493,
+    "sha256": "1c2a1bdeeb2d36035402a7a5635a094553d89e64d93ce5de877a6e4a23a0e7e9"
+   },
+   "rootPartSpawnPoint": [
+    0.0,
+    5.0,
+    0.0
+   ],
+   "scene": "SPHlvl1"
+  },
+  {
+   "cameraMaxDistance": 20.0,
+   "cameraMinDistance": 1.0,
+   "cameraOffsetCenter": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "cameraOffsetExtent": [
+    9.5,
+    1.0,
+    22.079999923706055
+   ],
+   "cameraStartDistance": 5.0,
+   "facility": "SPH",
+   "level": 1,
+   "origin": {
+    "file": "KSP_x64_Data/level13",
+    "pathID": 12433,
+    "sha256": "6f82d92a74920f1d4d89742d4b019a82e2a144b96be8edf7c703df987c3efcec"
+   },
+   "rootPartSpawnPoint": [
+    0.0,
+    7.0,
+    0.0
+   ],
+   "scene": "SPHlvl2"
+  },
+  {
+   "cameraMaxDistance": 30.0,
+   "cameraMinDistance": 1.0,
+   "cameraOffsetCenter": [
+    0.0,
+    5.0,
+    0.0
+   ],
+   "cameraOffsetExtent": [
+    20.0,
+    0.0,
+    30.0
+   ],
+   "cameraStartDistance": 5.0,
+   "facility": "SPH",
+   "level": 2,
+   "origin": {
+    "file": "KSP_x64_Data/level14",
+    "pathID": 12618,
+    "sha256": "4a97e5275759500c21742f42bd12d17a1c44fec232c069815bf1f5d466b65311"
+   },
+   "rootPartSpawnPoint": [
+    0.0,
+    10.0,
+    0.0
+   ],
+   "scene": "SPHmodern"
+  }
+ ],
+ "FlightCamera": {
+  "camHdg": 0.0,
+  "camPitch": 0.30000001192092896,
+  "camera00DefaultNearClipPlane": 0.20999999344348907,
+  "cameraWobbleSensitivity": 0.10000000149011612,
+  "fovDefault": 60.0,
+  "fovMax": 160.0,
+  "fovMin": 20.0,
+  "maxDistOnDestroy": 400.0,
+  "maxDistance": 150000.0,
+  "maxPitch": 1.5499999523162842,
+  "minDistOnDestroy": 75.0,
+  "minDistance": 0.5,
+  "minHeight": 3.0,
+  "minHeightAtMaxDist": 1000.0,
+  "minHeightAtMinDist": 0.10000000149011612,
+  "minPitch": -1.600000023841858,
+  "mode": 1,
+  "orbitSensitivity": 0.05000000074505806,
+  "orientationSharpness": 0.5,
+  "origin": {
+   "file": "KSP_x64_Data/level9",
+   "pathID": 165,
+   "sha256": "b117217fbec579290983b5f5462753d5fd100bc4626e53bedf4e4183e93931f0"
+  },
+  "pivotTranslateSharpness": 0.5,
+  "sharpness": 10.0,
+  "startDistance": 30.0,
+  "zoomScaleFactor": 0.6000000238418579
+ },
+ "FlightCameraFX": {
+  "engineVibrations": {
+   "Electric": 0.10000000149011612,
+   "Generic": 1.0,
+   "LiquidFuel": 1.0,
+   "MonoProp": 0.6000000238418579,
+   "Nuclear": 1.2000000476837158,
+   "Piston": 0.800000011920929,
+   "ScramJet": 0.4000000059604645,
+   "SolidBooster": 2.0,
+   "Turbine": 0.699999988079071
+  },
+  "fxAtmoFlight": {
+   "amplitude": {
+    "max": 0.05000000074505806,
+    "min": 0.4000000059604645
+   },
+   "frequency": {
+    "max": 2.0,
+    "min": 0.0
+   },
+   "fxPars": {
+    "linFactor": 1.0,
+    "rotFactor": 0.10000000149011612
+   },
+   "slope": 2.0
+  },
+  "fxCollision": {
+   "duration": 5.0,
+   "falloff": 2.0,
+   "wobblePars": {
+    "amplitude": {
+     "max": 5.0,
+     "min": 5.0
+    },
+    "frequency": {
+     "max": 6.0,
+     "min": 6.0
+    },
+    "fxPars": {
+     "linFactor": 1.0,
+     "rotFactor": 1.0
+    },
+    "slope": 1.0
+   }
+  },
+  "fxEngineVibration": {
+   "amplitude": {
+    "max": 0.10000000149011612,
+    "min": 0.0
+   },
+   "frequency": {
+    "max": 25.0,
+    "min": 15.0
+   },
+   "fxPars": {
+    "linFactor": 1.0,
+    "rotFactor": 0.10000000149011612
+   },
+   "slope": 0.5
+  },
+  "fxExplosion": {
+   "duration": 4.0,
+   "falloff": 4.0,
+   "wobblePars": {
+    "amplitude": {
+     "max": 2.0,
+     "min": 2.0
+    },
+    "frequency": {
+     "max": 6.0,
+     "min": 6.0
+    },
+    "fxPars": {
+     "linFactor": 1.0,
+     "rotFactor": 1.0
+    },
+    "slope": 1.0
+   }
+  },
+  "fxGforce": {
+   "amplitude": {
+    "max": 0.6000000238418579,
+    "min": 0.0
+   },
+   "frequency": {
+    "max": 10.0,
+    "min": 5.0
+   },
+   "fxPars": {
+    "linFactor": 1.0,
+    "rotFactor": 0.5
+   },
+   "slope": 2.200000047683716
+  },
+  "fxGroundRoll": {
+   "amplitude": {
+    "max": 0.4000000059604645,
+    "min": 0.0
+   },
+   "frequency": {
+    "max": 5.0,
+    "min": 3.0
+   },
+   "fxPars": {
+    "linFactor": 1.0,
+    "rotFactor": 0.6000000238418579
+   },
+   "slope": 1.0
+  },
+  "fxJointBreak": {
+   "duration": 3.0,
+   "falloff": 2.0,
+   "wobblePars": {
+    "amplitude": {
+     "max": 1.0,
+     "min": 1.0
+    },
+    "frequency": {
+     "max": 8.0,
+     "min": 8.0
+    },
+    "fxPars": {
+     "linFactor": 1.0,
+     "rotFactor": 1.0
+    },
+    "slope": 1.0
+   }
+  },
+  "fxOverHeat": {
+   "duration": 4.0,
+   "falloff": 4.0,
+   "wobblePars": {
+    "amplitude": {
+     "max": 5.0,
+     "min": 5.0
+    },
+    "frequency": {
+     "max": 6.0,
+     "min": 6.0
+    },
+    "fxPars": {
+     "linFactor": 1.0,
+     "rotFactor": 1.0
+    },
+    "slope": 1.0
+   }
+  },
+  "fxSeparate": {
+   "duration": 3.0,
+   "falloff": 2.0,
+   "wobblePars": {
+    "amplitude": {
+     "max": 0.4000000059604645,
+     "min": 0.4000000059604645
+    },
+    "frequency": {
+     "max": 6.0,
+     "min": 6.0
+    },
+    "fxPars": {
+     "linFactor": 1.0,
+     "rotFactor": 1.0
+    },
+    "slope": 1.0
+   }
+  },
+  "fxSplashdown": {
+   "duration": 5.0,
+   "falloff": 3.0,
+   "wobblePars": {
+    "amplitude": {
+     "max": 2.0,
+     "min": 0.10000000149011612
+    },
+    "frequency": {
+     "max": 1.0,
+     "min": 1.0
+    },
+    "fxPars": {
+     "linFactor": 1.0,
+     "rotFactor": 0.5
+    },
+    "slope": 2.0
+   }
+  },
+  "origin": {
+   "file": "KSP_x64_Data/level7",
+   "pathID": 59,
+   "sha256": "456e1767f9171c1ab312c144613555cec7c0cb95f94fa81f3271d666a92fc0b6"
+  },
+  "rangeAtmosFlightIAS": {
+   "max": 350.0,
+   "min": 0.0
+  },
+  "rangeCollisionRspd": {
+   "max": 1000.0,
+   "min": 0.0
+  },
+  "rangeEngineVibrationThrust": {
+   "max": 4500.0,
+   "min": 0.0
+  },
+  "rangeExplosionDistance": {
+   "max": 500.0,
+   "min": 0.0
+  },
+  "rangeGForceMagnitude": {
+   "max": 10.0,
+   "min": 2.0
+  },
+  "rangeGroundRollSpeed": {
+   "max": 200.0,
+   "min": 0.0
+  },
+  "rangeSplashdownSpeed": {
+   "max": 2.0,
+   "min": 0.0
+  }
+ },
+ "InternalCamera": {
+  "baseZoom": 1.0,
+  "maxPitch": 45.0,
+  "maxRot": 80.0,
+  "maxViewPointOffset": 0.10000000149011612,
+  "maxZoom": 0.125,
+  "minPitch": -80.0,
+  "minZoom": 1.5,
+  "modZoom": 0.5,
+  "origin": {
+   "file": "KSP_x64_Data/level7",
+   "pathID": 61,
+   "sha256": "456e1767f9171c1ab312c144613555cec7c0cb95f94fa81f3271d666a92fc0b6"
+  }
+ },
+ "SPHCamera": {
+  "camHdg": -3.9000000953674316,
+  "camInitialMinDistance": 5.0,
+  "camPitch": 0.30000001192092896,
+  "initialHeading": -3.9000000953674316,
+  "initialHeight": 5.0,
+  "initialPitch": 0.30000001192092896,
+  "maxDisplaceX": 20.0,
+  "maxDisplaceZ": 36.0,
+  "maxDistance": 35.0,
+  "maxHeight": 18.0,
+  "maxPitch": 1.600000023841858,
+  "minDistance": 3.0,
+  "minHeight": 2.0,
+  "minPitch": -1.600000023841858,
+  "mouseZoomSensitivity": 2.0,
+  "offsetSensitivityAtMaxDist": 2.0,
+  "offsetSensitivityAtMinDist": 0.10000000149011612,
+  "orbitSensitivity": 9.999999747378752e-05,
+  "origin": {
+   "file": "KSP_x64_Data/level6",
+   "pathID": 27,
+   "sha256": "29abd85a4cb8f673fa09821722a77ba87243ca422de45b76a10a4d93ac8af9bc"
+  },
+  "scrollHeight": 5.0,
+  "sharpness": 8.0,
+  "startDistance": 20.0
+ },
+ "SpaceCenterCamera2": {
+  "altitudeInitial": 0.0,
+  "elevationInitial": 30.0,
+  "elevationMax": 85.0,
+  "elevationMin": 5.0,
+  "elevationSpeed": 90.0,
+  "keyModeSwitch": 0,
+  "keyReset": 8,
+  "mode": 1,
+  "mouseSpeed": 90.0,
+  "movementRadius": 2000.0,
+  "origin": {
+   "file": "KSP_x64_Data/level5",
+   "pathID": 48,
+   "sha256": "85134cbfe33d13137873db63889559cd3227dedb815ac69029dffd2a247a8c58"
+  },
+  "rotateSpeed": 90.0,
+  "rotationInitial": 41.02000045776367,
+  "useAlphaNumKeysFactor": 0,
+  "zoomInitial": 683.0,
+  "zoomMax": 2000.0,
+  "zoomMin": 50.0,
+  "zoomSpeed": 300.0
+ },
+ "SpaceCenterCameraPosition": {
+  "localPosition": [
+   -360.0,
+   64.00408935546875,
+   -160.0
+  ],
+  "localRotation": [
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "localScale": 0.800000011920929,
+  "origin": {
+   "file": "KSP_x64_Data/sharedassets9.assets",
+   "pathID": 10876,
+   "sha256": "09e9525ab0fa6aa359fce06be20735bfbdb4e4339cc597da019ed2b7d5d81c3c"
+  },
+  "path": "KSC/SpaceCenterCameraPosition"
+ },
+ "VABCamera": {
+  "camHdg": 0.0,
+  "camInitialMinDistance": 5.0,
+  "camPitch": 0.0,
+  "initialHeading": 1.2659980058670044,
+  "initialHeight": 9.0,
+  "initialPitch": 0.2859998941421509,
+  "maxDistance": 28.0,
+  "maxHeight": 55.0,
+  "maxPitch": 1.600000023841858,
+  "minDistance": 3.0,
+  "minHeight": 3.0,
+  "minPitch": -1.600000023841858,
+  "mouseZoomSensitivity": 0.10000000149011612,
+  "offsetSensitivity": 0.10000000149011612,
+  "orbitSensitivity": 0.03999999910593033,
+  "origin": {
+   "file": "KSP_x64_Data/level6",
+   "pathID": 22,
+   "sha256": "29abd85a4cb8f673fa09821722a77ba87243ca422de45b76a10a4d93ac8af9bc"
+  },
+  "scrollHeight": 4.0,
+  "sharpness": 8.0,
+  "startDistance": 10.0
+ },
+ "tool": "core/tools/wp47b/extract_cameras.py"
+}

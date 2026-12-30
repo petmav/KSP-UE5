@@ -18,6 +18,10 @@ add_library(kspcore STATIC
     unity/random.cpp
     unity/quaternion_native.cpp
     unity/matrix_native.cpp
+    unity/perlin.cpp
+    cameras/camera_fx.cpp
+    cameras/editor_camera.cpp
+    cameras/space_center_camera.cpp
     math/vector3d.cpp
     math/quaterniond.cpp
     math/util_math.cpp
@@ -41,6 +45,9 @@ add_library(kspcore STATIC
     ui/orbit_renderer_view.cpp
     ui/hud_gather.cpp
     ui/hud_host.cpp
+    ui/settings_screen.cpp
+    ui/settings_screen_binding.cpp
+    ui/mini_settings.cpp
     ui/tracking_station.cpp
     ui/maneuver_tool.cpp
     ui/resource_display.cpp
@@ -455,6 +462,7 @@ add_library(kspcore STATIC
     capi/kspcore_space.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
+    capi/kspcore_settings_screen.cpp
     capi/kspcore_frame.cpp
     capi/kspcore_fx.cpp
     capi/kspcore_eva.cpp
@@ -465,6 +473,7 @@ add_library(kspcore STATIC
     capi/kspcore_tracking.cpp
     capi/kspcore_transfer.cpp
     capi/kspcore_part_transfer.cpp
+    capi/kspcore_panels.cpp  # WP-43d
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
@@ -479,6 +488,9 @@ add_library(kspcore STATIC
     host/tracking_station_host.cpp
     host/transfer_host.cpp
     host/part_transfer_host.cpp
+    host/action_panel.cpp  # WP-43d
+    host/panels_host.cpp  # WP-43d
+    ui/kb_panels.cpp  # WP-43d
     host/part_window.cpp
     host/editor_pick.cpp
     host/editor_host.cpp
@@ -490,7 +502,9 @@ add_library(kspcore STATIC
     host/scene_hooks.cpp
     host/processing_host.cpp  # WP-28c
     host/space_objects_host.cpp  # WP-38e
+    host/space_object_colliders.cpp  # WP-09b
     modules/space_object_prefabs.cpp  # WP-38e
+    modules/space_object_mesh.cpp  # WP-09b
     host/moving_colliders.cpp
     host/model_rules.cpp
     host/fairing_colliders.cpp
@@ -498,6 +512,7 @@ add_library(kspcore STATIC
     host/flight_frame.cpp
     host/fx_host.cpp
     host/lamps_host.cpp
+    host/scene_camera_host.cpp
     host/scene_light.cpp
     host/scatter_stream.cpp
     host/settings.cpp

@@ -49,6 +49,15 @@ GRAD = [(1, 1, 0), (-1, 1, 0), (1, -1, 0), (-1, -1, 0), (1, 0, 1), (-1, 0, 1), (
 P_LAST = 180
 
 
+def int32(x):
+    return (x + 0x80000000) % 0x100000000 - 0x80000000
+
+
+def fl(x):  # Simplex.cs:195 fastfloor: (int)x is int.MinValue for NaN and out of range (cvttsd2si), and the - 1 wraps
+    n = int(x) if x == x and -2147483649.0 < x < 2147483648.0 else -0x80000000
+    return n if x > 0.0 else int32(n - 1)
+
+
 class Simplex:
     def __init__(self, rnd_seed, octaves, persistence, frequency, shared):
         rnd = UnityRandom(rnd_seed)
@@ -59,10 +68,9 @@ class Simplex:
 
     def value(self, xin, yin, zin):
         s = (xin + yin + zin) * (1.0 / 3.0)
-        fl = lambda x: int(x) if x > 0.0 else int(x) - 1
         i, j, k = fl(xin + s), fl(yin + s), fl(zin + s)
         g3 = 1.0 / 6.0
-        t = float(i + j + k) * g3
+        t = float(int32(i + j + k)) * g3
         x0, y0, z0 = xin - (i - t), yin - (j - t), zin - (k - t)
         if x0 >= y0:
             if y0 >= z0:
@@ -103,6 +111,8 @@ class Simplex:
             top += amplitude
             amplitude *= self.persistence
             itr += 1.0
+            if total != total:  # NaN stays (octaves of hundreds: the frequency overflows)
+                return total
         return total / top
 
 

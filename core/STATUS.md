@@ -12835,6 +12835,201 @@ What the shell has to do:
 
 **Test programs are linked without incremental linking** (`core/CMakeLists.txt`): the linker's `*.ilk` files took 35 GB of the 91 GB of a build folder.
 
+## WP-50b: the settings screen and the pause menu's settings, core half
+
+What it does: `ksp/ui/settings_screen.hpp` and, over the C ABI, `kspcore/kspcore_settings_screen.h` list KSP's main-menu settings screen
+(tabs, screens, sections, rows with title, kind, range and value text) and the pause menu's `MiniSettings` (volume, video, gameplay),
+take the player's changes, rebind keys and axes with the rules of `SettingsInputBinding`, and apply, accept, revert, cancel or reset.
+`settings.cfg` goes to the path the shell names. `GameSettings::UseSettingsFile` / `kspcore_settings_use_file` make the game read it at
+its start. settings.cfg now keeps the `TERRAIN` preset node (the hooks to `PQSCache` were unwired; the flight's terrain no longer
+replaces a chosen preset with the defaults).
+
+Data: `core/data/settings_screen.cfg`, from `KSP_x64_Data/sharedassets3.assets` of the vanilla install by
+`tools/wp50b/extract_settings_screen.py` (sha256 `5e42d5f438d73df78f0edddb30a54cafc7104df55edf05cbc943a5a59ad98d49`; a second run
+gave the same bytes). Defaults reference: `tests/data/settings_defaults_reference.json`, read from `GameSettings.cs` by
+`tools/wp50b/reference_defaults.py` (sha256 of the source, LF line ends: `01a0ff4e00b4b7829212901695ed11c7cca31be11796b895b0adc4360fddf456`).
+
+Numbers (own runs): 11 pages and 245 rows on the main screen (123 key rows, 22 axis rows); 36 rows in the pause menu, 46 in flight.
+Defaults: 79 values and 115 key bindings compared with the C#, 39 rows have no literal default. Tests: `tests/test_settings_screen.cpp`
+(8 cases), `capi.settings_screen` (staging and full throttle rebound in the dialog; Kerbal X then ignores Space and Z and answers K and J).
+
+KSP behaviour kept that looks wrong: the first confirmed step on the layout page goes backwards whichever button was pressed; after an
+apply the screen's key and axis rows are the live bindings; Revert does not reread the terrain detail; the key rows of the 6-DOF screen
+open no dialog; default colour strings lose a trailing blank at the next save.
+
+Deviations:
+- TrackIR is not ported: its rows are listed, greyed out and store nothing.
+- Percent texts ("75%") assume Mono's en-US format without a blank; not captured.
+- Not ported: the alarm clock part of the pause menu (not wanted), its difficulty button, and the old in-game bindings dialog
+  (`MiniKeyBindings` / `InputSettings`, shown in scenarios that cannot be resumed).
+- The hosted game's input reports no joystick names. The screen lists those the shell passes, but joystick axes saved in settings.cfg
+  read "None" at a game start until the host reports them.
+
+Suite (fresh build, own run): 179 tests, 3 skipped without extracted data, 1 failed (`tools.wpfix20_unset_hooks`: the preset hooks
+were still on its allowed list); it passes with the list shortened. Unit binary in random order, seeds 11 and 27: 1330 cases, all passed.
+No state hash moved.
+
+The `settings.cfg` in the game's own folder is read and never written, whoever saves (the F10 key of the temperature gauges wrote it when no
+other file was named; found when `capi.panels` and `capi.settings_screen` first ran together).
+
+What the Unreal shell has to do:
+- At start: `kspcore_settings_use_file(<its own settings.cfg>)`, before the first game.
+- Draw pages (tab, sub tab, columns, sections) and rows by kind; call `page_show` when a page is first opened; values come from
+  `row_get` / `choice_text`, dialog texts from `text_get`.
+- While `bind_get` says active, send the frame's input to `bind_update` and not to the game.
+- Show the layout popups (`popup` / `popup_answer`) and ask "are you sure" before `reset`.
+- After apply / accept / reset, read `change_get`: entries with `engine` set are the engine's to carry out (resolution, full screen,
+  quality, frame limit, volumes, UI scale).
+- Pass the resolutions, screen size, keyboard locale name, joystick names, in-flight and Making History to `open`.
+
+## WP-09b: bodies of asteroids and comets (branch `wp09b`)
+
+An asteroid or comet that comes to life in the hosted flight now has a mesh and colliders. In the hosted test a claw grabs an
+asteroid, a radial drill gets ore from it, the loaded save holds the same body, and a released craft that drifts into it is stopped.
+This replaces the "No procedural mesh or collider" point of the WP-38e section.
+
+### What runs
+
+| what | spec (`decompiled/KSP-Decompiled/Assembly-CSharp/`) | where |
+|---|---|---|
+| mesh of a seed and a size: sphere, height mods, normals, volume, highest point, emissive colour of a secondary object | ProceduralAsteroid.cs; ProceduralComet.cs; ProceduralSpaceObject.cs; SphereBaseSO.cs:305, :370 | `src/modules/space_object_mesh.cpp`, `space_object_prefabs.cpp` |
+| the convex pieces of the collider mesh | SpaceObjectCollider.cs | `space_object_mesh.cpp` (`BuildSpaceObjectSolids`) |
+| part setup: mass, comet centre of mass, explosion potential, max temperature, drag cube of the size class | PAsteroid.cs; PComet.cs; ModuleAsteroid.cs; ModuleComet.cs | `space_object_prefabs.cpp` |
+| colliders in the physics world | | `src/host/space_object_colliders.cpp` |
+| mesh, colliders, material, textures and values for a shell | | `include/kspcore/kspcore_space.h` (`kspcore_space_object_*`, additions only) |
+
+### Gate `golden.wp09b_space_object_mesh`
+
+Reference: `tools/wp09b/reference.py` (written from the C#, no kspcore import) over the game's prefabs; 0 ULP.
+
+| table | rows x columns | what | max ULP |
+|---|---|---|---|
+| `body` | 25 x 23 | A to I of both kinds, optimised comet colliders, two secondary objects: radius, volume, highest point, centre of mass, emissive colour, counts, hashes of positions, normals, uv, indices and solids | 0 |
+| `vertices` | 162 x 9 | every vertex of one class A asteroid | 0 |
+| `solids` | 1 x 4 | its collider solid | 0 |
+| `solid_vertices` | 43 x 8 | that solid's vertices | 0 |
+
+### Deviations
+
+- KSP builds the mesh and colliders over several frames (coroutines); here it is done at once in `OnStart`.
+- Each solid is a Jolt `ConvexHullShape`. PhysX's cooking of a convex `MeshCollider` (its 255 polygon limit and how it simplifies) is not
+  reproduced; a flat solid without volume is dropped. Contact points can therefore differ from KSP's by the hull tolerance.
+- `ProceduralAsteroid`'s single convex object (`CreateConvexCollider`) is never called by KSP and is not ported.
+- A class C to I comet has 780 to 1150 solids, so as many sub-shapes in one compound body (not profiled).
+- Some comets draw noise "octaves" in the hundreds; frequency overflows and that mod's noise is NaN for a vertex, as in C#.
+
+### For the Unreal shell
+
+Draw the mesh of `kspcore_space_object_mesh_get` (positions, normals, uv, indices, material, textures, values) in place of the part's
+prefab model. Vertex colours are white. Nothing was drawn or built in Unreal here.
+
+### Not done
+
+- Comet fragments from dynamic pressure (`ModuleComet.OnFixedUpdate`), geysers and dust, the part title rename, the sample experiment.
+- `ModuleCometDrill` runs the same code as the asteroid drill; no hosted test drills a comet, and none grabs one.
+- The mesh is not compared with KSP in the game (no capture).
+- The claw's own `Release` is locked while the craft has no control; the hosted test invokes the event directly (claw code untouched).
+
+### Data files
+
+| file | origin | sha256 |
+|---|---|---|
+| `testdata/space_objects/prefabs.cfg` | `tools/wp38e/extract_space_object_prefabs.py` from the game's `KSP_x64_Data/resources.assets` (18 prefabs, 5 spheres, 3 materials) | `df3f896ad98d494bda8a9aaa600093436c0c876f22795a812deccbcfff9bedbc` |
+| `tests/data/wp09b/space_object_mesh.json` | `tools/wp09b/reference.py --write` over that file | `ef31d5c6d0a1c721769a972e9d3fbbdfdb11d2abcd0432a06985a290be224249` |
+
+## WP-43d: flight information panels, core half (branch `wp43d`)
+
+**What.** `include/kspcore/kspcore_panels.h` (additions only, ABI version 2): view models of the flight panels, so that the shell only draws.
+
+- **Knowledge base** (`KSP/UI/Screens/KbApp_*.cs`): `kspcore_kb` says which of the six apps the map's focus has (in the prefab order of
+  `KnowledgeBase.appPrefabs`), `kspcore_kb_panel` gives the lines of one, texts as the C# formats them. Commands 430 / 431: resource tab and sort.
+  Built in `src/ui/kb_panels.cpp`.
+- **Action groups** (`ActionGroupsApp.cs`, `ActionGroupsPanel.cs`, `ActionGroupsFlightController.cs`): `kspcore_action_groups_app`, commands 432-434.
+  While the editor is open the game stands still after 0.5 s, staging, vessel switching and the map are locked, the pause key closes it, and the
+  `KSPCORE_CMD_EDITOR_ACTION_*` commands and `kspcore_editor_action_*` queries work on the active vessel. `EditorActionGroups` now reads its craft
+  through `ActionGroupsCraft` (the editor's ship or the vessel); the view model behind the C ABI is `src/host/action_panel.cpp`, shared by both.
+- **Temperature gauges** (`TemperatureGaugeSystem.cs`, `TemperatureGauge.cs`, `FlightOverlays.cs`): value, colour, bar and edge highlight per part;
+  F10 / F11 are read by core (commands 435 / 436 do the same), the line is screen message style 3, persistent slot 6.
+- **Crew portraits** (`KerbalPortraitGallery.cs`, `KerbalPortrait.cs`): order, window, arrows, slot buttons, names, roles, state, IVA / EVA buttons with
+  tooltips, G meter. Commands 437 / 438. The first query builds the active vessel's interiors.
+- **Time** (`UITimeWarpController.cs`, `METDisplay.cs`, `UIPlanetariumDateTime.cs`): mode, rate index, tooltips, mission / universal time, the warning
+  colour, the highest rails rate. Commands 439 (arrow button, with the difficulty check) and 440 (clock button).
+- **Prefab values**: `tests/data/wp43d_prefabs.json` (sha256 6b7609e15039a35e1b7b8a27288427456f7f93f148d8964ce19b6f2ae3ce0769), written by
+  `tools/wp43d/extract_panels.py` from `KSP_x64_Data/level7` and `sharedassets7.assets` of the game.
+
+**Two faults of the hosted game found and fixed on the way.** `KSPUtil.CacheLocalStrings` never ran after the game database had loaded, so dates,
+mission times and angles had no unit letters ("T+ 0, 0, 00:00:00"); `game_database.cpp` calls it now. The mission clock does not use
+`FlightLogger`, which the host does not create (reading it crashed); it reads the active vessel's mission time, which is what
+`FlightLogger.cs:158` copies.
+
+**Deviations.**
+- Trait names are localised where they are shown (core keeps the raw `#autoLOC` tag in the experience trait).
+- The CommNet section of the vessel panel exists while core's network runs (stations given, CommNet on). KSP makes it whenever `CommNetScenario` exists (KbApp_VesselInfo.cs:207).
+- A dead kerbal or an inactive one gets the DEAD / NO_SIGNAL picture; the 3 s static when the gallery fills is not reproduced.
+- The G meter's percentage is written `12.3%`; Mono's en-US "P1" pattern was not checked against the game.
+- Cometary objects get the asteroid's class text (`CometVessel` is not ported).
+
+**Left open.** Planet resources: the overlay controls of the panel (colour, style, cutoff) and the map overlay. Action editor: hiding part windows
+and dismissing transfers when it opens is the shell's. Nothing of the alarm clock.
+
+**Tests.** `capi.panels` (`tests/capi/capi_panels.c`) over hosted flights of Slim Shuttle and PhysProf-S: clocks against the quicksave's UT and
+Kerbin's calendar; vessel panel against the snapshot and the saved part masses (75.467 t, panel "75.47 t"), an unloaded ship and an orbit (speed
+within 0.2 m/s, altitude within 30 m); Kerbin and the Mun against their published radius, gravity, rotation and sphere of influence through
+g0 = 9.80665 and G = 6.67408e-11 (all panel strings equal); an asteroid's signal strength 0.1449433 against `DiscoveryInfo`'s formula; a tank saved
+at 1800 K under the three gauge modes; portraits with one and four aboard. `capi.panels_prefabs`: the constants in the sources equal the prefab
+values. **Not tested**: the EVA form of the gallery and of the crew panel (needs the kerbal data that is never committed), a flag's vessel panel,
+the warp refusal of a game without high warp, the launcher with a building that does not unlock action groups.
+
+**What the shell has to do.** Poll `kspcore_kb` in the map view; draw one button per app and the rows of `kspcore_kb_panel` by kind. Draw the
+action groups launcher from `kspcore_action_groups_app` and, while `editor_open`, the editor's action group screen (the one of the vehicle editor,
+fed by the same calls) with the flight UI hidden. Gauges: project each part with `gauge_shown`, nearest first; the edge highlight is already in
+`kspcore_part_state.highlight`. Portraits: render a picture per `visible` entry, show the buttons on hover. Send the commands for clicks; read F10 /
+F11 nowhere (core does). Screen messages of style 3, slot 6 replace one another.
+
+## WP-47b: editor and space center cameras, camera shake (branch `wp47b`)
+
+Code: `include/ksp/cameras/{camera_fx,editor_camera,space_center_camera,camera_prefabs}.hpp` with `src/cameras/`, `src/host/scene_camera_host.cpp`,
+`include/kspcore/kspcore_camera.h` (`kspcore_scene_camera_enable` / `_get`; ABI version unchanged).
+
+- **Editor**: VABCamera and SPHCamera with their limits, smoothing, bindings, `EditorBounds` of the hall that matches the facility level, and the
+  restart / craft load events. **Space center**: SpaceCenterCamera2 (1.12.5's camera; nothing calls `SpaceCenterCamera` and there is no "move to a
+  facility" camera). **Shake**: CameraFX, the wobble and fade modules, FlightCameraFX (g-force, ground roll, atmosphere, engines, separation,
+  explosions, collisions, splashdown) with `CAMERA_FX_EXTERNAL` / `_INTERNAL`, and the camera part of AerodynamicsFX; applied to the flight camera and
+  the IVA camera. Landing legs have no CameraFX caller in KSP: they shake through ground roll and collision events.
+- **As in KSP**: an empty editor locks the camera controls until a root part is placed (EditorLogic.cs:1255); only the Mach wobble of
+  AerodynamicsFX is ever added, its amplitude from the re-entry slope.
+- **Data**: serialized values of the components, extracted from the clean install by `tools/wp47b/extract_cameras.py` (origin file, path id and
+  sha256 per block in `camera_prefabs.hpp`). `camera_prefabs.hpp` sha256 `9d8cd28b0a06ae3c39fa15b0a2f7df347b775eff6e3b698414114d9fe671f145`,
+  `tests/data/wp47b_prefabs.json` `23e23bf6010cdcb454769dc1bc7a2e3f6596e2221b9801bf72f15cb566548666`,
+  `tests/data/wp47b_reference.json` `994d2574afe42508181aad400746013b902ab078be122e0eea7c0641688e40fe`.
+- **Gate** (`tests/test_cameras_wp47b.cpp` against `tools/wp47b/camera_reference.py`), bit comparison, 0 ULP, no exclusions:
+
+  | sessions | frames | values per frame |
+  |---|---|---|
+  | VAB / SPH, 24 | 2880 | 22 |
+  | space center, 15 | 1800 | 16 |
+  | launch with the shake, 5 | 1650 | 26 and the module count |
+
+  `capi.scene_cameras` drives both scene cameras through the C ABI. The shake draws from its own random generator and reads the vessel only, so it
+  cannot move the simulation state.
+- **State hashes unchanged** by the shake: `capi.flight_slice_twin` `98776b45d794cd63`, `capi.kerbalx_orbit` `03a5e7d8672dc305` (the value builds of other
+  branches from the same main write).
+- **Deviations**: wobble seeds use a chosen instance id (Unity's `GetInstanceID` cannot be reproduced); random draws are not Unity's global
+  generator; `PerlinNoise` is UNVERIFIED against the native; TrackIR and SpaceNavigator are not ported; the SPH camera starts from the origin, not
+  from the pose of the scene's camera object.
+- **Found, not changed**: the scene files serialize values for FlightCamera and InternalCamera that differ from the C# initialisers core uses since
+  WP-UE-03 / WP-34a (FlightCamera: minPitch -1.6, minDistance 0.5, minHeight 3, zoomScaleFactor 0.6, orientationSharpness 0.5; InternalCamera:
+  minZoom 1.5, maxZoom 0.125, pitch -80..45, maxRot 80). They are recorded in `camera_prefabs.hpp`; applying them changes the existing camera
+  gates, so it needs its own package.
+- **Left**: cutscene cameras and camera key frame events, `onUndock` is never fired by core (no shake on undocking), and the Unreal side below.
+
+What the shell has to do:
+- Call `kspcore_scene_camera_enable(sim, 1)` once per game. After each frame read `kspcore_scene_camera_get`: in the editor apply the pose to the
+  view camera and stop calling `kspcore_editor_set_camera`; at the space center apply it (position relative to Kerbin's centre, near clip, FoV).
+- Keep sending the mouse buttons, axes and keys in the input frame, and `ui_hover_lock` when the pointer is over a panel; lock the cursor while the
+  right button orbits.
+- The flight shake needs no call: it is in the flight camera pose.
+
 ## The music is part of a game's state (branch `wpue32`)
 
 `capi.kerbalx_orbit` now runs the game's music, as the Unreal flight does; its end hash moves from `03a5e7d8672dc305` to `ed25afc287f3686e` (15203 frames), which

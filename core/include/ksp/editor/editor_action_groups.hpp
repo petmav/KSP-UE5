@@ -3,6 +3,9 @@
 // on a row does. No layout, no highlighting (the shell draws `SelectionContains`).
 #pragma once
 
+#include <functional>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,6 +22,9 @@ class PartModule;
 // EditorActionGroupType.cs (Controller: the Breaking Ground robotic controllers, not ported)
 enum class EditorActionGroupType : int { Action = 0, Axis = 1 };
 
+class Vessel;
+struct ActionGroupsCraft;  // what the panel reads and changes: the editor's ship, or in flight the active vessel (editor_action_groups.cpp)
+
 class EditorActionGroups {
 public:
     static constexpr int NumSets = 4;  // Vessel.NumOverrideGroups
@@ -33,7 +39,10 @@ public:
         BaseAxisField* axis = nullptr;
     };
 
-    explicit EditorActionGroups(EditorLogic& editor) : editor_(editor) {}
+    explicit EditorActionGroups(EditorLogic& editor);
+    // WP-43d: the flight's panel (ActionGroupsFlightController): the same columns over the vessel `vessel()` returns
+    explicit EditorActionGroups(std::function<Vessel*()> vessel);
+    ~EditorActionGroups();
 
     // the group list (ConstructGroupList :661)
     std::vector<bool> ActionGroupFlags() const;  // CreateGroups_Action :591: one per listed action group (flag 1 << i)
@@ -56,6 +65,12 @@ public:
     void Add(Part& p, int moduleIndex, std::string_view name);     // AddActionToGroup :1325
     void Remove(Part& p, int moduleIndex, std::string_view name);  // RemoveActionFromGroup :1437
     void Reset(Part* p);                                           // ResetPart :379 (nullptr: every selected part)
+
+    // what the override sets hold, i 0..3
+    bool OverrideDefaultOf(size_t i) const;
+    int ActionControlOf(size_t i) const;
+    int AxisControlOf(size_t i) const;
+    std::optional<std::string> SetNameOf(size_t i) const;
 
     // the override sets (GameSettings.ADDITIONAL_ACTION_GROUPS)
     int Set() const { return set_; }
@@ -87,7 +102,7 @@ private:
     bool Mapped(const Part& p) const;  // partInfo.mapActionsToSymmetryParts
     Part& InShip(Part& p) const;
 
-    EditorLogic& editor_;
+    std::unique_ptr<ActionGroupsCraft> craft_;
     EditorActionGroupType type_ = EditorActionGroupType::Action;  // :84
     int group_ = 1;                                               // :82
     int set_ = 0;                                                 // :76

@@ -58,6 +58,7 @@ add_executable(kspcore_tests
     test_effects.cpp
     test_fx_legacy.cpp
     test_cameras.cpp
+    test_cameras_wp47b.cpp
     test_interior.cpp
     test_hud_view.cpp
     test_part_shading.cpp
@@ -116,6 +117,7 @@ add_executable(kspcore_tests
     test_fineprint3.cpp
     test_space_objects.cpp
     test_space_objects_host.cpp  # WP-38e
+    test_space_object_flight.cpp  # WP-09b
     test_space_center.cpp
     test_missions.cpp
     test_missions_runtime.cpp
@@ -143,6 +145,7 @@ add_executable(kspcore_tests
     test_input_flight.cpp
     test_input_devices.cpp
     test_input_ui.cpp
+    test_settings_screen.cpp
     test_wheels.cpp
     test_wheel_modules.cpp
     test_wheel_modules_derived.cpp
@@ -362,6 +365,18 @@ add_test(NAME capi.camera
          COMMAND capi_camera ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_camera_work}/ksp/saves
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.camera PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-47b: the editor and space center cameras through the pure-C ABI
+add_executable(capi_scene_cameras capi/capi_scene_cameras.c)
+target_include_directories(capi_scene_cameras PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_scene_cameras PRIVATE kspcore)
+if(NOT MSVC)
+  target_link_libraries(capi_scene_cameras PRIVATE m)
+endif()
+set(_scene_cameras_work ${CMAKE_CURRENT_BINARY_DIR}/capi_scene_cameras_work)
+add_test(NAME capi.scene_cameras
+         COMMAND capi_scene_cameras ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_scene_cameras_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
+set_tests_properties(capi.scene_cameras PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-34a: the cockpit interiors through the pure-C ABI (kspcore_interior.h) on Kerbal X
 add_executable(capi_interior capi/capi_interior.c)
 target_include_directories(capi_interior PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -380,6 +395,15 @@ add_test(NAME capi.host
          COMMAND capi_host ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_host_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue02_kerbal_x_stages.csv)
 set_tests_properties(capi.host PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-50b: the settings screen through the pure-C ABI; a key rebound in it drives a hosted flight
+add_executable(capi_settings_screen capi/capi_settings_screen.c)
+target_include_directories(capi_settings_screen PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_settings_screen PRIVATE kspcore)
+set(_settings_work ${CMAKE_CURRENT_BINARY_DIR}/capi_settings_work)
+add_test(NAME capi.settings_screen
+         COMMAND capi_settings_screen ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data
+                 ${_settings_work}/ksp/saves "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+set_tests_properties(capi.settings_screen PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-17: the scene flow of the shell (menu, flight, quicksave / quickload, pause, revert, main menu, resume) through the C ABI
 # WP-FIX-11: ids unique over play sessions, three processes on one save
 add_executable(capi_unique_ids capi/capi_unique_ids.c)
@@ -1012,6 +1036,11 @@ ksp_golden_gate(golden.engine_thrust engine_thrust)
 # (Unity's native quaternion functions, computed in double on the Python side) and the camera position: tests/data/wp34a_tolerances.json
 ksp_golden_gate(golden.wp34a_interior wp34a_interior GOLDEN ${CMAKE_CURRENT_SOURCE_DIR}/data/wp34a_interior.json
                 TOL ${CMAKE_CURRENT_SOURCE_DIR}/data/wp34a_tolerances.json)
+# WP-09b: asteroid and comet meshes and colliders of the game's own prefab data (testdata/space_objects/prefabs.cfg) against
+# tools/wp09b/reference.py (tests/data/wp09b/space_object_mesh.json): every column 0 ULP, the large arrays as FNV-1a of their bytes
+ksp_golden_gate(golden.wp09b_space_object_mesh wp09b_space_object_mesh GOLDEN ${CMAKE_CURRENT_SOURCE_DIR}/data/wp09b/space_object_mesh.json)
+add_test(NAME unit.wp09b_reference_files COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp09b/reference.py --check)
+set_tests_properties(unit.wp09b_reference_files PROPERTIES TIMEOUT 900)
 ksp_golden_gate(capture.engine_deltav engine_deltav GOLDEN ${KSP_CAPTURES2_DIR}/deltav_readout.json DROP_HEX
                 TOL ${KSP_CAPTURE_TOL} TABLES engines DROP_COLUMNS "engines:startBurnStage")
 # WP-17 delta-v calculation (VesselDeltaV / DeltaVStageInfo / DeltaVEngineInfo / DeltaVPartInfo; see ds_deltav_stages.cpp).
@@ -1419,6 +1448,22 @@ add_test(NAME capi.part_transfer
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Slim Shuttle.craft")
 set_tests_properties(capi.part_transfer PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
+# WP-43d: the flight information panels of a hosted flight (knowledge base, action groups, temperature gauges, portraits, clocks)
+add_executable(capi_panels capi/capi_panels.c)
+target_include_directories(capi_panels PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_panels PRIVATE kspcore)
+set(_panels_work ${CMAKE_CURRENT_BINARY_DIR}/capi_panels_work)
+file(MAKE_DIRECTORY ${_panels_work})
+add_test(NAME capi.panels
+         COMMAND capi_panels ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_panels_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Slim Shuttle.craft" ${PROJECT_SOURCE_DIR}/testdata/saves/physprofile/persistent.sfs
+                 ${CMAKE_CURRENT_SOURCE_DIR}/data/wp39c_stations.cfg
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-S.craft)
+set_tests_properties(capi.panels PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+add_test(NAME capi.panels_prefabs COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp43d/check_prefabs.py ${PROJECT_SOURCE_DIR})
+set_tests_properties(capi.panels_prefabs PROPERTIES LABELS capi TIMEOUT 120)
+
 # WP-FIX-24: the three construction contracts in a hosted career
 add_executable(capi_construction capi/capi_construction.c)
 target_include_directories(capi_construction PRIVATE ${PROJECT_SOURCE_DIR}/include)
@@ -1444,3 +1489,6 @@ add_test(NAME capi.firework
          COMMAND capi_firework ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_firework_work}/ksp/saves
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.firework PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-47b: the camera gate's reference is reproducible from the C#-written Python
+add_test(NAME unit.wp47b_reference_files COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp47b/camera_reference.py --check)
