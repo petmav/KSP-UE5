@@ -112,6 +112,8 @@ private:
 		TMap<FString, int32> ByName;
 		/** The .mu cameras: object index -> vertical fov. */
 		TMap<int32, float> Cameras;
+		/** The same cameras' near planes, cm. */
+		TMap<int32, float> CameraNear;
 		TArray<TPair<FString, FString>> Textures;
 	};
 	struct FModelFile

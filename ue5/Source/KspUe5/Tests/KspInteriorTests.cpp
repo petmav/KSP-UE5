@@ -298,11 +298,29 @@ bool FKspInteriorCrewTest::RunTest(const FString&)
 		if (TestTrue(TEXT("his head is somewhere"), F.View()->KerbalHead(First, Head)))
 		{
 			const double Away = FVector::Dist(Head, State.Camera.GetLocation());
+			AddInfo(FString::Printf(TEXT("head from the eye, camera frame: %s"), *State.Camera.InverseTransformPosition(Head).ToCompactString()));
 			TestTrue(FString::Printf(TEXT("the eye is at his head (%.1f cm)"), Away), Away < 45.0);
 		}
 	}
 	F.Report(TEXT("Mk1-3 inside"));
 	F.Picture(TEXT("12_iva_mk13_pad"));
+	{
+		TArray<FString> Lines;
+		F.View()->Describe(Lines);
+		for (const FString& Line : Lines)
+		{
+			AddInfo(Line);
+		}
+		const FQuat Look = State.Camera.GetRotation();
+		F.View()->LookFrom = FTransform(Look, State.Camera.GetLocation() - Look.GetForwardVector() * 30.0);
+		F.Step(3);
+		F.Picture(TEXT("19_dbg_back30"));
+		F.View()->LookFrom = FTransform(Look, State.Camera.GetLocation() + Look.GetForwardVector() * 20.0);
+		F.Step(3);
+		F.Picture(TEXT("19_dbg_ahead20"));
+		F.View()->LookFrom.Reset();
+		F.Step(3);
+	}
 
 	// look around with the right button, within KSP's limits
 	const FQuat Ahead = State.Camera.GetRotation();

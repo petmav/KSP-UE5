@@ -275,6 +275,7 @@ void UKspInteriorView::AddMesh(FGroup& Group, const FKspInteriorMesh& Mesh, USce
 			if (Camera.Node == N)
 			{
 				Group.Cameras.Add(Index, Camera.Fov);
+				Group.CameraNear.Add(Index, Camera.Near);
 			}
 		}
 		for (const FKspModelLight& Lamp : File.Data.Lights)
