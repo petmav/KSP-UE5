@@ -668,7 +668,6 @@ static void pilot_from_mun(player* p) {
 
 /* ---- WP-57b: the rendezvous trainings, by stage: "/rendezvous" puts the vessel next to the other one where a page asks for it ------- */
 
-static void map_view(player* p) { command(p, KSPCORE_CMD_MAP_VIEW, 1, 0, 0.0); }
 
 /* the first other vessel of the save: the stranded ship, the asteroid */
 static void target_other(player* p) {
@@ -692,7 +691,7 @@ static void near_other(player* p, double distance) {
 
 static void pilot_docking(player* p) {
     if (is(p, "grappleDeploy")) {
-        if (act(p) == 2) map_view(p);
+        if (act(p) == 2) map_view(p, 1);
     } else if (is(p, "BeginApproach")) {
         if (act(p) == 2) target_other(p);
     } else if (is(p, "alignment")) {
@@ -710,7 +709,7 @@ static void pilot_docking(player* p) {
 
 static void pilot_asteroid1(player* p) {
     if (is(p, "rendezvous")) {
-        if (act(p) == 2) map_view(p);
+        if (act(p) == 2) map_view(p, 1);
     } else if (is(p, "precision")) {
         const int a = act(p);
         if (a == 2) target_other(p);
