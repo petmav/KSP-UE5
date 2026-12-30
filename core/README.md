@@ -605,6 +605,8 @@ contract into FMA.
 | `include/kspcore/kspcore_transfer.h` | WP-07b: C ABI v2 transfer domain, commands 340-347 and `kspcore_transfer_get` |
 | `include/kspcore/kspcore_part_transfer.h` | WP-43b: resources and crew between parts, commands 407-410, `kspcore_part_windows`, `kspcore_resource_transfers`, `kspcore_crew_transfer_state` |
 | `include/kspcore/kspcore_panels.h` | WP-43d: the flight information panels as view models: map view knowledge base panels, action groups panel, temperature gauges, crew portraits, warp / date readouts; commands 430-440 |
+| `include/kspcore/kspcore_tutorial.h` | WP-57a: the trainings and stock scenarios (list, start), the running lesson's window as data, its instructor, locks and navball state; commands 450-451 (`src/capi/kspcore_tutorial.cpp`, `src/host/tutorial_host.cpp`) |
+| `include/ksp/tutorial/tutorial_scenario.hpp` | WP-57a: `TutorialScenario.cs` and `KerbalInstructor.cs` as data; the lessons are `src/tutorial/` (`data/instructors.cfg`: `tools/wp57/extract_instructors.py`; test saves and models: `tools/wp57/mirror_saves.py`, `tools/wp57/reduce_models.py`) |
 | `include/ksp/ui/kb_panels.hpp` | WP-43d: the lines of the knowledge base panels (`KbApp_*.cs`) |
 | `include/kspcore/kspcore_commnet.h`, `include/ksp/host/commnet_host.hpp` (WP-39c) | the communication network of the hosted game (`src/host/commnet_host.cpp`, `src/capi/kspcore_commnet.cpp`): ground station data, difficulty settings, the signal display's state, the map's lines. Guide for a shell: STATUS.md "WP-39c" |
 | `include/ksp/modules/space_object_prefabs.hpp` (WP-38e) | `ModuleAsteroid` / `ModuleComet.OnStart`: seed, state, radius, procedural volume and mass, from the prefab data `tools/wp38e/extract_space_object_prefabs.py` writes |

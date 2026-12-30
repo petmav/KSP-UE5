@@ -101,6 +101,7 @@ add_executable(kspcore_tests
     test_editor.cpp
     test_science_dialog.cpp
     test_editor_fsm.cpp
+    test_tutorial_frame.cpp  # WP-57a
     test_compound_editor.cpp
     test_progress.cpp
     test_contracts.cpp
@@ -1512,3 +1513,20 @@ set_tests_properties(capi.firework PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONME
 
 # WP-47b: the camera gate's reference is reproducible from the C#-written Python
 add_test(NAME unit.wp47b_reference_files COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp47b/camera_reference.py --check)
+
+# WP-57a: the trainings played by a scripted player (capi/capi_tutorial.c); each mode on a saves folder of its own
+add_executable(capi_tutorial capi/capi_tutorial.c)
+target_include_directories(capi_tutorial PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_tutorial PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_tutorial PRIVATE m)
+endif()
+set(_tutorial_work ${CMAKE_CURRENT_BINARY_DIR}/capi_tutorial_work)
+foreach(mode list basics suborbital ascent orbit101)
+  file(MAKE_DIRECTORY ${_tutorial_work}/${mode})
+  add_test(NAME capi.tutorial_${mode}
+           COMMAND ${CMAKE_COMMAND} -DWORK=${_tutorial_work}/${mode} -DEXE=$<TARGET_FILE:capi_tutorial> -DGAME=${KSP_GAMEDATA_ROOT}
+                   -DDATA=${PROJECT_SOURCE_DIR}/data -DMODELS=${CMAKE_CURRENT_SOURCE_DIR}/data/wp57 -DMODE=${mode}
+                   -P ${CMAKE_CURRENT_SOURCE_DIR}/capi/run_tutorial.cmake)
+  set_tests_properties(capi.tutorial_${mode} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+endforeach()

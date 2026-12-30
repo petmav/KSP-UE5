@@ -223,6 +223,9 @@ void ScenarioRunner::RemoveModule(ScenarioModule* module) {
         log::Error("Cannot destroy a module which does not belong to this runner");
         return;
     }
+    // WP-57a: the destroyed object is null to its ProtoScenarioModule, as Unity's is
+    for (auto& proto : instance_->protoModules_)
+        if (proto->moduleRef == module) proto->moduleRef = nullptr;
     auto& mods = instance_->modules_;
     auto it = std::find_if(mods.begin(), mods.end(), [&](const auto& m) { return m.get() == module; });
     if (it != mods.end()) mods.erase(it);
