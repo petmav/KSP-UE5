@@ -29,7 +29,6 @@ ContractsEnvironment::{spawnPreBuiltShip} | gap | M: contracts that place a prep
 SerenityContractEnvironment::{availableDeployedScienceExpParts, availableRobotArmScannerParts} | core | both lists come from the loaded parts
 TemplateEnvironment::{expungeKerbal, spawnRecoveryVessels, destroyUnownedVesselsWithPart} | gap | M: rescue and recovery contracts: accepting one spawns no stranded kerbal or vessel, so it cannot be met
 TemplateEnvironment::{partHasSeats} | core | crew capacity stands for the seats of the interior model
-WaypointManagerSeam::{addWaypoint, removeWaypoint, findWaypoint} | gap | M: contract waypoints are not shown on the map and cannot be navigated to
 YieldInstruction::{predicate} | carrier | the condition a WaitUntil carries
 EditorLogicBase::{onNodeIconPose} | shell | the shell draws the node icons from the view
 EditorLogic::PendingCallback::{fn} | carrier | a queued call
@@ -59,8 +58,7 @@ PreBuiltSpawnEnvironment::{putShipToGround, checkLaunchClamps, surfaceHeight, to
 CometManager::{explodeWithDebris, cometFragmentDynamicPressureModifier} | gap | M: a comet that breaks up in the atmosphere leaves no fragments
 SpaceObjectsEnvironment::{bodyReached} | core | ProgressTracking is core's own
 FinePrintEnvironment::{researchedValidContractObjectives, haveModuleTech, probeCoresUnlocked, deltaTime} | core | R&D and Vessel::env answer
-FinePrintEnvironment::{waypointManagerPresent, lateralDistanceToVessel, setupOrbitRenderer, cleanupOrbitRenderer, orbitRendererDriverOrbit} | gap | M: contract waypoints and contract orbits are not shown on the map (waypoint manager, orbit renderers)
-FinePrintEnvironment::NavWaypointSeam::{isActive, isUsing, isBlinking, setBlinking, deactivate, setup} | gap | M: no navigation waypoint on the navball (with the waypoint manager)
+FinePrintEnvironment::NavWaypointSeam::{isActive, isUsing, isBlinking, setBlinking, deactivate, setup} | core | filled as one aggregate in src/host/map_host.cpp (NavSeam), which the tool does not see
 FinePrintEnvironment::{cometTypeName} | gap | S: the class of a comet is missing in a contract's text
 EffectEnvironment::{findModelTransform, findModelAnimator, findEffectAnimation, prefabExists, vesselIsEVA} | core | the host answers findModelTransforms; the rest is assumed present, FX are the shell's
 FlightInputHost::{activateNextStage, feedInputFeed} | core | StageManager and Vessel::FeedInputFeed
