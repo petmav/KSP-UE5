@@ -73,7 +73,7 @@ namespace ksp::physics {
 void PartAddForce(Part& part, const Vector3d& vec);                                // :8663 RigidBodyPart.force += vec
 void PartAddImpulse(Part& part, const Vector3d& vec);                              // :8671 force += vec / TimeWarp.fixedDeltaTime
 void PartAddForceAtPosition(Part& part, const Vector3d& vec, const Vector3d& pos); // :8679 RigidBodyPart.forces.Add
-void PartAddTorque(Part& part, const Vector3d& vec);                               // :8684 RigidBodyPart.torque += vec
+void PartAddTorque(Part& part, const Vector3d& vec);                               // :8684 RigidBodyPart.torque += vec; frees a landed vessel from its anchor
 
 // A ForceAccumulator over the part buffers: the Part.AddForce* calls buffer (applied by FlightIntegrator.Integrate), the
 // Rigidbody.AddForce* calls, angular drag and the uniform acceleration go straight to the binding (they are Rigidbody calls in the C#).

@@ -58,6 +58,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <cstddef>
 #include <vector>
@@ -144,7 +145,7 @@ Vector3f ProxyInertiaPerUnitMass(const std::vector<ColliderProxy>& colliders);
 
 // ===================================================================================== PartJoint data
 
-enum class JointKind : uint8_t { Attach, AutoStrut, Strut };
+enum class JointKind : uint8_t { Attach, AutoStrut, Strut, SameVessel };
 
 // What PartJoint.Create (PartJoint.cs:96) builds for one joint, as data. Positions / directions are in the CHILD part's space
 // (PartJoint.create converts the node into child space, :170-172).
@@ -198,6 +199,13 @@ std::vector<PartJointSpec> BuildAutoStruts(Vessel& vessel, const JointGlobals& g
                                            const double* fixedTime = nullptr);
 std::vector<PartJointSpec> BuildStrutJoints(Vessel& vessel, const JointGlobals& globals = {},
                                             const std::function<const PartTransform&(const Part&)>& transformOf = nullptr);
+// WP-FIX-25: the second joint of a ship that is docked to itself (made by ModuleDockingNode.DockToSameVessel, ModuleDockingNode.cs:1703, between the two
+// docking nodes) or whose claw holds a part of the same ship (ModuleGrappleNode.GrappleSameVessel, ModuleGrappleNode.cs:722), while the module has it. Its
+// break limits are infinite: nothing calls SetUnbreakable(false) on it. `transformOf`: where the parts stand now (the C# makes the joint from the Transforms).
+std::vector<PartJointSpec> BuildSameVesselJoints(Vessel& vessel, const JointGlobals& globals = {},
+                                                 const std::function<const PartTransform&(const Part&)>& transformOf = nullptr);
+// Part.attachJoint of one part as BuildAttachJoints makes it, from orgPos / orgRot; nullopt: it has none
+std::optional<PartJointSpec> AttachJointOf(Part& part, const JointGlobals& globals = {});
 // Part.GetAutoStrutAnchor (Part.cs:8280) of one part: the part its autostrut goes to (nullptr: none). Throws NullReferenceException
 // where the C# does (MassivePartCheck after a cache hit, Part.cs:8462).
 Part* GetAutoStrutAnchor(Vessel& vessel, Part& part, const std::function<const PartTransform&(const Part&)>& transformOf = nullptr,
@@ -220,7 +228,7 @@ public:
     virtual void AddImpulse(Part& part, const Vector3d& impulse) = 0;
     // Part.AddForceAtPosition (Part.cs:8679): RigidBodyPart.forces.Add (applied by rb.AddForceAtPosition)
     virtual void AddForceAtPosition(Part& part, const Vector3d& force, const Vector3d& position) = 0;
-    // Part.AddTorque (Part.cs:8684): RigidBodyPart.torque += vec (Vessel.ResetRBAnchor is WP-20e's)
+    // Part.AddTorque (Part.cs:8684): RigidBodyPart.torque += vec (PartAddTorque, part_forces.hpp, also frees the vessel from its anchor)
     virtual void AddTorque(Part& part, const Vector3d& torque) = 0;
     // part.Rigidbody.AddForce(force, mode) / AddForceAtPosition(force, position, mode): Acceleration and VelocityChange scale by
     // that Rigidbody's mass (part.Rigidbody = the RigidBodyPart's rb), Impulse and VelocityChange are spread over the tick.
@@ -276,6 +284,14 @@ struct ServoBodySpec {
     double coordinate = 0.0;    // the joint coordinate now (rad / m)
     Vector3d centerOfMass;      // servoRb.worldCenterOfMass (servoRb.centerOfMass = servoCoMOffset in the moving transform)
     QuaternionD rotation = QuaternionD::identity();  // the moving transform's rotation (servoRb's axes; inertiaTensorRotation identity)
+};
+
+// WP-FIX-25: an attach joint that is free to swing (ActiveJointPivot, ksp/physics/active_joint.hpp): the child turns about the joint's anchor, its axis at
+// most halfAngle away from where it was when the joint was made, and does not twist about it
+struct PivotSpec {
+    double halfAngle = 0.0;                          // rad; >= 179.5 degrees: no limit
+    QuaternionD rest = QuaternionD::identity();      // the child's rotation in the axes of PartJointSpec::target when the joint was made
+    Vector3f axis{0.0f, 1.0f, 0.0f}, secAxis{1.0f, 0.0f, 0.0f};  // the joint's axes then, child space
 };
 
 struct VesselPhysicsOptions {
@@ -335,6 +351,11 @@ struct VesselPhysicsOptions {
     // the solver iterations of an island with a servo joint (PhysicsWorld::ArticulatedJointDesc::velocitySteps; 0: the world's). 50: the
     // drive follows its law to ~0.1 % on a heavy arm (WP-52b gate); PhysX in KSP ran 50 position iterations ([runtime], PHYSICS-SPIKE.md).
     int servoVelocitySteps = 50;
+    // ---- WP-FIX-25 ----
+    // `freePivot`: whether an attach joint swings freely now, with its geometry; asked when the bodies are made (VesselPhysicsHost::RequestRebind after a
+    // change). Its two sides are bodies of their own with a cone joint between them, and its load is the force that joint gave in the step. A joint with
+    // a servo body at an end stays rigid. Unset: no pivot (VesselPhysicsHost::Install sets ActiveJointPivot::FreePivot).
+    std::function<bool(const PartJointSpec&, PivotSpec&)> freePivot;
 };
 
 // The pose and motion of one part as the reduced model sees it (physics frame).
@@ -444,7 +465,8 @@ public:
     // joints still welded / constrained (not cut), in Joints() order
     bool JointCut(size_t joint) const { return cut_[joint]; }
     size_t ClusterCount() const;
-    size_t ConstraintCount() const;  // inter-cluster constraints: the fixed welds and (WP-52b) the servo joints
+    size_t ConstraintCount() const;  // inter-cluster constraints: the fixed welds, (WP-52b) the servo joints and (WP-FIX-25) the free pivots
+    size_t PivotCount() const;       // WP-FIX-25: the free pivots that hold two clusters by their cone joint alone
     // ---- WP-52b: servo bodies --------------------------------------------------------------------------------------------------
     bool PartHasServoBody(const Part& part) const;  // part.servoRb != null in this binding (FlightIntegrator's flag2, FlightIntegrator.cs:2268)
     size_t ServoCount() const;
@@ -611,8 +633,20 @@ public:
     // knows are placed at their vessel-frame pose relative to a known part of their vessel, at that part's rigid motion. Parts of the
     // sources that are in no target (destroyed) leave with their momentum. The sources are left as they are (the caller destroys them);
     // their Part pointers are only used as keys (a part may be gone).
+    // `joined` (WP-FIX-25): what Part.Couple put together in this change. Two ships are caught while they are still up to the capture range apart; KSP
+    // closes that at once: ModuleDockingNode.cs:1442-1443 turns and moves the ship of the docker (`from`) so that the ports meet, the joint of a claw
+    // pulls (ModuleGrappleNode.cs:603 / :621 make it in the closed pose, :634 puts the parts back). Here the ships are moved as rigid bodies to where orgPos / orgRot
+    // put the two parts to each other: `from` alone, or with `pulled` both, each by the other's share of the mass. The velocities stay.
+    struct Joined {
+        const VesselPhysics* from = nullptr;
+        const VesselPhysics* to = nullptr;
+        const Part* child = nullptr;   // of `from`
+        const Part* parent = nullptr;  // of `to`
+        bool pulled = false;
+    };
     static std::vector<std::unique_ptr<VesselPhysics>> Rebind(PhysicsWorld& world, const std::vector<VesselPhysics*>& sources,
-                                                              const std::vector<Vessel*>& targets, const VesselPhysicsOptions& options);
+                                                              const std::vector<Vessel*>& targets, const VesselPhysicsOptions& options,
+                                                              const std::vector<Joined>& joined = {});
     // The Vessel is about to go (Part.Couple destroys the source vessel, Part.cs:3201): the binding never touches it again (it is then
     // only a Rebind source and must be destroyed).
     void DetachVessel() { vessel_ = nullptr; }
@@ -685,7 +719,8 @@ private:
     std::function<const PartTransform&(const Part&)> VesselFrameTransforms();  // orgPos / orgRot of the binding's parts
     void SecureAutoStruts();
     void ReleaseAutoStruts();
-    void RebuildWelds();  // the inter-cluster fixed constraints from the live joints
+    void RebuildWelds();  // the inter-cluster fixed constraints from the live joints, then the cone joints of the free pivots
+    int PivotIndex(size_t joint) const;  // WP-FIX-25: index in pivots_ (-1: an ordinary joint)
     void UpdateWorldJoints();  // WP-UE-02: one fixed constraint to the world per cluster that holds a launch clamp with its joint set
     void ComputeLoads();
     void BuildLoadModel(const std::vector<int>& supports);
@@ -709,6 +744,15 @@ private:
         Vector3d pointBodyA;             // the weld point in cluster a's body frame (relative to its origin at creation)
     };
     std::vector<Weld> welds_;
+    // WP-FIX-25: the attach joints BuildClusters left open. Without a constraint (kInvalidConstraint) another live joint welds the same two clusters
+    struct PivotRec {
+        size_t joint = 0;
+        PivotSpec spec;
+        ConstraintId id = kInvalidConstraint;
+        int a = -1, b = -1;              // the clusters of targetBody and hostBody (the impulse applies to b)
+        Vector3d anchorBodyB;            // the anchor in cluster b's body frame
+    };
+    std::vector<PivotRec> pivots_;
     // WP-52b: the servo bodies (vessel part order of their parts) and part index -> servo index (-1)
     std::vector<ServoRec> servos_;
     std::vector<int> servoOfPart_;
@@ -717,7 +761,7 @@ private:
     std::vector<int> nodeOfServo_;       // servo -> its load-model node (-1)
     std::vector<int> servoElement_;      // servo -> its element of the graph solve (-1)
     std::vector<ServoLoad> servoLoads_;
-    std::vector<Vector3d> servoExtF_, servoExtM_;  // per load-model node: the servo joints' forces / moments of the step (physics frame)
+    std::vector<Vector3d> servoExtF_, servoExtM_;  // per load-model node: the servo joints' and free pivots' forces / moments of the step (physics frame)
     double NodeMass(int node) const;               // rb.mass of a part node, servoRb.mass of a servo node
     Vector3d NodeLocalCom(int node) const;         // its centre of mass in its cluster's body space
     std::vector<ConstraintId> constraints_;
@@ -888,6 +932,7 @@ private:
     struct SavedHooks;
     std::unique_ptr<SavedHooks> savedHooks_;
     std::vector<VesselPhysics*> pendingSources_;  // event order
+    std::vector<VesselPhysics::Joined> joined_;   // the couplings among them
     std::vector<Vessel*> pendingTargets_;
     std::vector<BreakRecord> lastBreaks_;
     size_t rebinds_ = 0;

@@ -403,7 +403,9 @@ def judge(bodies, cases, dump_path, only):
                 check(s["parts"] == parts, "%s: %d parts of %d at frame %d" % (what, s["parts"], parts, k[2]))
                 if on_ground:
                     check(dom.index == c["ref"], "%s: at %s" % (what, dom.name))
-                    if k[2] >= (250 if phase != 3 else 0):  # 5 s to settle after a resume; phase 3 starts long after the touchdown
+                    # 5 s to settle after a resume, 20 s for a ship whose stability control is on (phase 4: its wheels keep it from being anchored in the
+                    # middle of the swing, Part.cs:8686); phase 3 starts 20 s after the touchdown
+                    if k[2] >= {3: 0, 4: 1000}.get(phase, 250):
                         start = start or fixed
                         drift = max(drift, dist(fixed, start))
                     if c["kind"] == "landed":

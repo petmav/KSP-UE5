@@ -391,6 +391,21 @@ public:
     double ArticulatedRate(ConstraintId id) const;
     bool IsArticulated(ConstraintId id) const;
 
+    // ---- WP-FIX-25: the free pivot of a claw ------------------------------------------------------------------------------------
+    // A ball joint whose bodies cannot twist about the joint's axis and swing at most `halfAngle` away from it (a Jolt SwingTwistConstraint with
+    // a cone): the ConfigurableJoint of ActiveJointPivot in its Neutral mode (ActiveJointPivot.cs:39: angularYMotion / angularZMotion Limited with
+    // one limit, the X drive stiff). `axisA` / `normalA` are the joint's axes fixed in body a, `axisB` / `normalB` the same axes fixed in body b, all in the
+    // physics frame now: the swing is the angle between axisA and axisB. halfAngle >= 179.5 degrees: no limit. GetConstraintImpulse returns the
+    // impulse on b as for a fixed constraint (the angular part: the twist lock and the limit).
+    struct ConeJointDesc {
+        Vector3d point;                                    // the anchor on both bodies
+        Vector3d axisA{1, 0, 0}, normalA{0, 1, 0};
+        Vector3d axisB{1, 0, 0}, normalB{0, 1, 0};
+        double halfAngle = 0.0;                            // rad
+        int velocitySteps = 0, positionSteps = 0;          // as ArticulatedJointDesc's
+    };
+    ConstraintId CreateConeConstraint(BodyId a, BodyId b, const ConeJointDesc& desc);  // kInvalidConstraint on failure
+
     // ---- WP-19b: frames of the physics bubble -----------------------------------------------------------------------------
     bool IsStatic(BodyId id) const;  // false for unknown ids
     // Moves every body of the chosen kinds by `delta` (double, in creation order; SetPosition, no activation): the fold of

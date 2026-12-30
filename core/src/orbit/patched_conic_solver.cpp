@@ -219,6 +219,8 @@ void PatchedConicSolver::CheckNextManeuver(int nodeIdx, const std::shared_ptr<Or
     }
     if (flag && (patchesAhead_ < patchLimit || nodeIdx < static_cast<int>(maneuverNodes.size())))
         CheckNextManeuver(nodeIdx, orbit, patchesAhead_ + 1);
+    else
+        flightPlanNext = orbit;
 }
 
 // PatchedConicSolver.cs:287

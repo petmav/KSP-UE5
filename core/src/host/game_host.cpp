@@ -83,6 +83,7 @@
 #include "ksp/modules/vessel_module.hpp"
 #include "ksp/orbit/orbit_driver.hpp"
 #include "ksp/orbit/time_warp.hpp"
+#include "ksp/physics/active_joint.hpp"
 #include "ksp/physics/contact_host.hpp"
 #include "ksp/physics/floating_origin.hpp"
 #include "ksp/physics/flight_integrator.hpp"
@@ -117,6 +118,7 @@
 #include "ksp/terrain/pqs_ocean.hpp"
 #include "ksp/terrain/pqs_parallel.hpp"
 #include "ksp/terrain/pqs_prefab.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 #include "ksp/unity/random.hpp"
 #include "ksp/util/ksp_util.hpp"
 #include "ksp/util/simplex.hpp"
@@ -1009,6 +1011,9 @@ GameHost::Impl::Flight::~Flight() {
     OrbitPhysicsManager::env = OrbitPhysicsManager::Environment{};
     FlightScene::hooks = FlightScene::Hooks{};
     DockingEnvironment::modelTransformPose = nullptr;
+    GrappleEnvironment::setNodeRotation = nullptr;
+    GrappleEnvironment::resumeVesselCtrlState = nullptr;
+    GrappleEnvironment::minDistanceBackaway = nullptr;
     SetHomeReferenceFrame(im.sys->Bodies(), im.Kerbin(), false);
     GameSettings::PHYSICS_EASE = true;
     Vessel::SpawnedVessels().clear();
@@ -1119,6 +1124,15 @@ void GameHost::Impl::Flight::Compose() {
         pose.right = w.rotation * Vector3f(1.0f, 0.0f, 0.0f);
         return pose;
     };
+    // WP-FIX-25: what a claw asks of its model, the controls and the camera (ModuleGrappleNode.cs:654, :409, :719)
+    GrappleEnvironment::setNodeRotation = [this](ModuleGrappleNode& claw, const Quaternionf& rotation) {
+        Part& p = *claw.PartOf();
+        const std::shared_ptr<mu::PartModelRig> rig = models->LiveRig(p);
+        const int node = rig != nullptr && rig->Valid() ? rig->Find(claw.Get<std::string>("nodeTransformName")) : -1;
+        if (node >= 0) rig->SetPartSpaceRotation(node, UnityNative::Multiply(UnityNative::Inverse(p.partTransform.rotation), rotation));
+    };
+    GrappleEnvironment::resumeVesselCtrlState = [](Vessel* v) { FlightInputHandler::ResumeVesselCtrlState(v); };
+    GrappleEnvironment::minDistanceBackaway = [] { FlightCamera::MinDistanceBackaway(); };
     fxHost = std::make_unique<FxHost>(*models, ProcessGameData());  // WP-UE-16b
     fxHost->LoadPrefabData(cfg.extractionRoot);                      // WP-UE-16c
     WheelPhysicsOptions wo;
@@ -1887,6 +1901,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     ModuleDecouplerBase::TickAll();
     ModuleDockingNode::TickAll();
     ModuleGrappleNode::TickAll();
+    ActiveJointPivot::TickAll();
     im.ApplyCommands();
     ReadWarpInput();
     tw.Update();  // TimeWarp.Update (:255)

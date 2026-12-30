@@ -224,9 +224,16 @@ void PlanAndFly(Env& env, const char* from, const char* to) {
     // the game's own flight plan shows the same encounter
     bool shown = false;
     f.solver->Update();
+    const auto kept = [&](const Orbit* p) {  // by the solver: the plan's last patch points to one that is not in the list
+        const auto& plan = f.solver->flightPlan;
+        return p == f.solver->flightPlanNext.get() || std::any_of(plan.begin(), plan.end(), [p](const auto& o) { return o.get() == p; });
+    };
     for (const auto& node : f.solver->maneuverNodes)
-        for (const Orbit* p = node->nextPatch.get(); p != nullptr && p->activePatch; p = p->nextPatch)
+        for (const Orbit* p = node->nextPatch.get(); p != nullptr; p = p->nextPatch) {
+            REQUIRE(kept(p));
+            if (!p->activePatch) break;
             shown = shown || p->referenceBody == target;
+        }
     CHECK(shown);
 }
 
