@@ -2007,3 +2007,40 @@ merged code with the real game's data (2026-12-31). Fixed on the way:
 - The main menu keeps an entry chosen with the arrow keys when Slate repeats the pointer's place (`SKspMenuScene::OnMouseMove`).
 - `KspUe5.Tools.Inventory` clicks between the part list and the part window to throw a part away; its old place had come to lie on a button.
 - A career's building levels in the next session: `core/STATUS.md`, last section.
+
+## The construction lessons in the VAB, part window beside the part (WP-UE-69, branch `wpue69`)
+
+The three construction lessons run in the shell's VAB to their last page: the lesson's window over the space center and the
+editor (`FKspTutorialHost::SetLayer`, `KspScreenLayer::SceneLesson`), the part list and category buttons as core reports them
+for the lesson, the editor's centre of mass button sending `KSPCORE_CMD_EDITOR_COM_MARKER` (184) with its state from
+`com_shown`, the editor's exit leading to the main menu (a training cannot be resumed; its list entry starts it again, tested
+for the first lesson). The Launch button stays shut in these lessons, so none goes from the VAB to the pad.
+
+`KspUe5.Lesson.*` plays them with the pointer, the keys and the buttons:
+
+| lesson | pages by hand | set by command |
+|---|---|---|
+| Basic construction | 14 | 1: the booster moved to stage 1 (the staging list has no drag in the test) |
+| Intermediate construction | 13 | 0 (the ship's name goes through the call the name box sends) |
+| Advanced construction | 32 | 3: a tank's monopropellant (the slider stops at 108 of 120), the booster and decoupler stages, a part for the abort group |
+
+Fixed on the way:
+
+- A part held in the VAB with other parts on it could not be put down: the tools host took it for a carried inventory part and
+  reported the pointer as over the shell's UI (`FKspToolsHost::FContext::bEditorHolds`).
+- A lesson's part list stayed after the lesson was left, so the next editor in the same process lacked parts
+  (`EditorPartCatalog::lessonFilter`, cleared with the game session in `game_host.cpp`).
+
+Part window (OPEN-WORK row 11): it opens beside its part, is capped at the screen's height less 160, and scrolls; in flight it
+no longer covers the staging list. A second window goes to the other side. In a small VAB view a tall window overlaps the top
+bar's cost and part count. Height and place are checked in the pictures only, not by an assertion.
+
+Open:
+
+- **Core finding, not fixed.** When the symmetry count is changed while the held part already snaps to its parent, the new
+  counterpart gets no staging icon (seen with radial decouplers; reproduced in the core lesson program). The lesson test uses
+  undo and redo, which rebuild the staging list. Whether KSP does the same was not checked.
+- The CoM, CoT and CoL markers are the shell's own shapes, not the game's marker meshes.
+- In the longest lesson pages the window reaches the bottom toolbar.
+
+Tests (2026-12-31, real game data): Lesson, Editor, Tools, Panels, Career 23 of 23; Hud, FlightScreen, Menu, Input, Shell 21 of 21.
