@@ -675,11 +675,12 @@ bool FKspWorldsLandingsTest::RunTest(const FString& Parameters)
 		// the corner is up to 80 m away on a slope of 1 in 20
 		TestTrue(Name + TEXT(": the craft is on the ground"), Below > -4.0 && Below < 15.0);
 		// the air scatters as the game's file says (AtmosphereFromGround.waveLength)
+		const TSharedPtr<FJsonObject> Scaled = Json(FPaths::Combine(TEXT("scaled_space"), Name + TEXT(".json")));
 		for (TActorIterator<AActor> It(TestWorld.World); It; ++It)
 		{
 			if (const USkyAtmosphereComponent* Air = It->FindComponentByClass<USkyAtmosphereComponent>(); Air && (W.Body == 5 || W.Body == 6 || W.Body == 9))
 			{
-				for (const TSharedPtr<FJsonValue>& Node : Json(FPaths::Combine(TEXT("scaled_space"), Name + TEXT(".json")))->GetArrayField(TEXT("nodes")))
+				for (const TSharedPtr<FJsonValue>& Node : Scaled->GetArrayField(TEXT("nodes")))
 				{
 					for (const TSharedPtr<FJsonValue>& Behaviour : Node->AsObject()->GetArrayField(TEXT("behaviours")))
 					{
