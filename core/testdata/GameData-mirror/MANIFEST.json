@@ -31,6 +31,9 @@
    ".ogg": 1
   }
  },
+ "verbatim_other_sha256": {
+  "GameData/Squad/Tutorials/Hopper.craft": "a8fdbd8d74a516ad100c5de9bfe8f1cef452496bca91d94d20312897e24a5633"
+ },
  "unity_asset_placeholders": [
   "KSP_x64_Data/resources.assets",
   "KSP_x64_Data/resources.assets.resS",

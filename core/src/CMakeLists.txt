@@ -494,6 +494,7 @@ add_library(kspcore STATIC
     tutorial/tutorial_science.cpp  # WP-57b
     tutorial/tutorial_rendezvous.cpp  # WP-57b
     tutorial/tutorial_editor.cpp  # WP-57b
+    tutorial/tutorial_editor_build.cpp  # WP-57c
     host/unique_ids_host.cpp
     host/eva_host.cpp
     host/inventory_host.cpp

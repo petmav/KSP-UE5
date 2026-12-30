@@ -21,5 +21,7 @@ std::unique_ptr<ScenarioModule> MakeTutorialDocking();
 std::unique_ptr<ScenarioModule> MakeTutorialAsteroid1();
 std::unique_ptr<ScenarioModule> MakeTutorialAsteroid2();
 std::unique_ptr<ScenarioModule> MakeTutorialEditor();
+std::unique_ptr<ScenarioModule> MakeTutorialEditorMid();       // WP-57c
+std::unique_ptr<ScenarioModule> MakeTutorialEditorAdvanced();  // WP-57c
 
 }  // namespace ksp::tutorial

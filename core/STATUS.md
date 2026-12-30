@@ -13379,3 +13379,24 @@ Data: `ocean_spheres.json` from `KSP_x64_Data/sharedassets9.assets` (sha256 `dba
 `wpue64_reference.json` from the tool above (sha256 `65a532d80ede3222c6df02c5788641158c6276aa1ea9463742da578d9e06c283`; it holds the sha256 of each map read).
 Own runs, 2026-12-31: the unit suite in the random orders 11, 27 and 42, `capi.home_ground`, `.scatter`, `.flight_slice` and its twin (98776b45d794cd63),
 `.kerbalx_orbit` (ed25afc287f3686e), `.scene_cameras`, `.space_center`, `.career_shell`: all pass, the two hashes unchanged.
+
+## WP-57c: the last two construction lessons
+
+`TutorialEditorMid` and `TutorialEditorAdvanced` are ported (`src/tutorial/tutorial_editor_build.cpp`); no entry of the training
+lists is unsupported any more. The C# repeats the whole stack test in each of its `Check_` methods; each lesson here has one test
+that stops after the step asked for.
+
+Core additions: `KSPCORE_CMD_EDITOR_COM_MARKER` and `kspcore_editor_view.com_shown` (the pages of the advanced lesson read the
+marker; the shell has to send the command), the part list's shown category (taken from `kspcore_editor_parts` queries without a
+search), the action panel's selected group for the lesson, and `testdata/GameData-mirror/GameData/Squad/Tutorials/Hopper.craft`
+(was an empty placeholder; origin: the clean install, sha256 in the mirror's `MANIFEST.json`, key `verbatim_other_sha256`).
+
+Tests: `capi.tutorial_editor_mid` and `capi.tutorial_editor_advanced` play both lessons to their last page with the mouse and the
+editor commands (no page forced). `capi.tutorial_asteroid2` now plays to its last page too: the claw closes on the asteroid after
+a placed, slow approach (`/rendezvous`).
+
+Not reached: the docking itself in `TutorialDocking`. Placed 3 m short of the other port the two ports' axes were perpendicular
+(dot -0.08), and `/rendezvous` does not turn a vessel; it needs a player steering the ship.
+
+Known gap, not changed: `EditorLogic::AreAllPartsConnected` and `CountAllSceneParts` walk `Part::allParts`, which in the port also
+holds the part prefabs. The lessons ask the editor host's part list instead; nothing else calls the two functions.

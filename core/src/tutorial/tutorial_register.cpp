@@ -18,6 +18,8 @@ void RegisterTutorialScenarios() {
     ScenarioModuleFactory::Register("TutorialAsteroid1", [](const std::string&) { return MakeTutorialAsteroid1(); });
     ScenarioModuleFactory::Register("TutorialAsteroid2", [](const std::string&) { return MakeTutorialAsteroid2(); });
     ScenarioModuleFactory::Register("TutorialEditor", [](const std::string&) { return MakeTutorialEditor(); });
+    ScenarioModuleFactory::Register("TutorialEditorMid", [](const std::string&) { return MakeTutorialEditorMid(); });
+    ScenarioModuleFactory::Register("TutorialEditorAdvanced", [](const std::string&) { return MakeTutorialEditorAdvanced(); });
 }
 
 }  // namespace ksp::tutorial

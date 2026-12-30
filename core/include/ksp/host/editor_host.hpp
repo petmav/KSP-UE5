@@ -94,6 +94,8 @@ public:
     // the snapshot's parts (alive ones, in creation order) and the poses their modules keep as numbers
     const std::vector<Part*>& CollectParts();
     std::vector<Part*> ShipParts();  // of those, the ones in the ship (WP-33b)
+    void ShownCategory(int group, const std::string& name);  // WP-57c: the part list shows this category
+    int SelectedActionGroup() const;                          // WP-57c: the action group panel's selected group (0: an axis group or none)
 
     // ---- WP-47b: what the editor camera reads and sets ----
     ShipConstruct* Ship() const;
@@ -135,6 +137,7 @@ public:
     EditorLibrary();
     ~EditorLibrary();
     size_t Categories(int group, const kspcore_editor_category** out);
+    std::string CategoryName(int group, int category);  // WP-57c
     size_t Parts(const kspcore_editor_part_query& query, bool podSelect, const kspcore_editor_part_info** out, const kspcore_editor_part_resource_info** resources);
     size_t Crafts(const std::string& gameRoot, int facility, const kspcore_craft_file** out);
     // WP-40d (EditorPartList.cs:415 RefreshSubassemblies, EditorSubassemblyItem.cs OnDeleteConfirm)

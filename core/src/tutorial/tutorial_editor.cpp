@@ -1,6 +1,6 @@
 // WP-57b: TutorialEditor.cs (training/A_VesselConstruction.sfs), the space center and the VAB. The part list's exclude filter of a page
 // is EditorPartCatalog::lessonFilter.
-#include "tutorial_lessons.hpp"
+#include "tutorial_editor_common.hpp"
 
 #include "ksp/editor/editor_logic.hpp"
 #include "ksp/editor/part_catalog.hpp"
@@ -19,20 +19,9 @@ namespace ksp::tutorial {
 namespace {
 
 using namespace lesson;
+using namespace editorlesson;
 
-bool Pod(const std::string& n) { return n == "mk1pod" || n == "mk1pod.v2"; }
 bool Flea(const std::string& n) { return n == "solidBooster_sm" || n == "solidBooster.sm" || n == "solidBooster.sm.v2"; }
-const std::string& NameOf(const Part* p) { return p->partInfo->name; }
-
-EditorLogic* Logic() { return EditorLogic::fetch; }
-
-std::vector<Part*> Sorted() { return Logic() != nullptr && Logic()->ship != nullptr ? Logic()->getSortedShipList() : std::vector<Part*>(); }
-
-// Part.FindAttachNode(id).attachedPart
-Part* At(Part* p, const char* node) {
-    AttachNode* n = p->FindAttachNode(node);
-    return n != nullptr ? n->attachedPart : nullptr;
-}
 
 // the list starts with the pod that carries the parachute
 bool PodWithChute(const std::vector<Part*>& list) {
@@ -41,21 +30,11 @@ bool PodWithChute(const std::vector<Part*>& list) {
     return top != nullptr && NameOf(top) == "parachuteSingle";
 }
 
-// EditorLogic.CountAllSceneParts (EditorLogic.cs:5421): KSP's part prefabs are inactive and so not in Part.allParts, the port's are; the
-// parts of the editor scene are asked from the host (a part held on the cursor is not counted, as in the C#)
-int SceneParts() {
-    const TutorialEnvironment& env = TutorialEnvironment::Current();
-    if (Logic() == nullptr || !env.editorParts) return 0;
-    const int count = env.editorParts();
-    return Logic()->SelectedPart() != nullptr ? count - 1 : count;
-}
-
 class TutorialEditor : public PagedLesson {
 public:
     TutorialEditor() : PagedLesson("TutorialEditor") {}
 
 private:
-    using Filter = std::function<bool(const std::string&)>;
     std::string stateName = "welcome";
     bool complete = false;
     std::string vesselName;
@@ -77,16 +56,6 @@ private:
         node.AddValue("statename", stateName);
         node.AddValue("complete", complete ? "True" : "False");
     }
-
-    // ExcludeFilters of the page: the parts the list shows ({} : every part)
-    static void Show(const Filter& keep) {
-        if (!keep) {
-            EditorPartCatalog::lessonFilter = nullptr;
-            return;
-        }
-        EditorPartCatalog::lessonFilter = [keep](const AvailablePart& a) { return keep(a.name); };
-    }
-    static void ShowNone() { Show([](const std::string&) { return false; }); }
 
     static void RemoveLocks() {
         for (const char* id : {"tutorialEditor_Stages", "tutorialEditor_Name", "tutorialEditor_Gizmos", "tutorialEditor_Reroot", "tutorialEditor_Modes",
@@ -326,6 +295,15 @@ private:
 };
 
 }  // namespace
+
+// CountAllSceneParts, EditorLogic.cs line 5421: KSP's part prefabs are inactive and so not in Part.allParts, the port's are; the parts of the editor scene are asked
+// from the host (a part held on the cursor is not counted, as in the C#)
+int editorlesson::SceneParts() {
+    const TutorialEnvironment& env = TutorialEnvironment::Current();
+    if (Logic() == nullptr || !env.editorParts) return 0;
+    const int count = env.editorParts();
+    return Logic()->SelectedPart() != nullptr ? count - 1 : count;
+}
 
 std::unique_ptr<ScenarioModule> MakeTutorialEditor() { return std::make_unique<TutorialEditor>(); }
 

@@ -661,6 +661,17 @@
     "sha256": "2387e817ba4869d7c0194976138f344b02c547f96732fd1965071096dbd7b4f1"
    }
   },
+  "solidBooster.sm.v2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/Size1_SRBs/SRB5.mu",
+    "sha256": "c78ae46952b20266b33d8aed106d1888840a08b63724ff505fc2692d9b78c890"
+   },
+   "reduced": {
+    "file": "solidBooster.sm.v2.mu",
+    "bytes": 7344,
+    "sha256": "3549e0c1274c36b8bdb59f48d281b29f4a038e0c4d5d42484a003af58aa73b55"
+   }
+  },
   "solidBooster.v2": {
    "mu": {
     "origin": "GameData/Squad/Parts/Engine/Size1_SRBs/SRB10.mu",

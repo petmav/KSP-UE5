@@ -870,6 +870,9 @@ GameHost::Impl::Impl() {
         if (flight) flight->EnterMapView();
     });
     tutorial::TutorialEnvironment::Current().editorParts = [this] { return editor ? static_cast<int>(editor->CollectParts().size()) : 0; };  // WP-57b
+    tutorial::TutorialEnvironment::Current().editorActionGroup = [this] { return editor ? editor->SelectedActionGroup() : 0; };  // WP-57c
+    tutorial::TutorialEnvironment::Current().gameRoot = GameProcess::Config().gameRoot;
+    tutorial::TutorialEnvironment::Current().savesDir = GameProcess::Config().savesDir;
     spaceCenter = std::make_unique<SpaceCenterHost>(career);
 }
 
@@ -4121,7 +4124,12 @@ bool GameHost::EditorCategories(int group, const kspcore_editor_category** out, 
 }
 bool GameHost::EditorParts(const kspcore_editor_part_query& q, const kspcore_editor_part_info** out, const kspcore_editor_part_resource_info** resources, size_t& n) {
     return EditorCall(error_, "kspcore_editor_parts", false,
-                      [&] { return n = Library(impl_->library).Parts(q, impl_->editor && impl_->editor->SelectingRoot(), out, resources), true; });
+                      [&] {
+                          n = Library(impl_->library).Parts(q, impl_->editor && impl_->editor->SelectingRoot(), out, resources);
+                          if (impl_->editor && q.group >= 0 && (q.search == nullptr || *q.search == '\0'))  // WP-57c
+                              impl_->editor->ShownCategory(q.group, Library(impl_->library).CategoryName(q.group, q.category));
+                          return true;
+                      });
 }
 InteriorHost* GameHost::Interior() { return impl_->flight ? impl_->flight->interior.get() : nullptr; }
 

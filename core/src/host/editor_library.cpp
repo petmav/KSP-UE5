@@ -138,6 +138,11 @@ size_t EditorLibrary::Categories(int group, const kspcore_editor_category** out)
     return s.categoryView.size();
 }
 
+std::string EditorLibrary::CategoryName(int group, int category) {
+    const auto& list = s_->Group(group);
+    return category >= 0 && static_cast<size_t>(category) < list.size() ? list[static_cast<size_t>(category)].name : std::string();
+}
+
 size_t EditorLibrary::Parts(const kspcore_editor_part_query& q, bool podSelect, const kspcore_editor_part_info** out,
                             const kspcore_editor_part_resource_info** resources) {
     State& s = *s_;
