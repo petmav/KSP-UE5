@@ -13503,6 +13503,12 @@ landed "on Kerbin" only.
   abundances; reference in `testdata/biomes/reference.tsv`. `tests/test_biome_map.cpp`, one case each in
   `test_resource_modules.cpp` and `test_contracts.cpp`, and the hosted `capi.biomes` (crew reports on the pad, in the grass,
   over water and in two biomes of the Mun).
+- **What changes elsewhere.** The dialog of an experiment is titled by the experiment, as in KSP; the place is in its text and in
+  the subject ("Crew Report from Kerbin's Grasslands"). The drill flight of `capi.processing` now stands in the biome under the
+  pad (Shores): `tools/wp28c/processing_flight_reference.py` takes that biome from the game's map (the `#pad` row of the
+  reference) and passes with 54,322 values, 0 wrong. The state hashes 98776b45d794cd63 and ed25afc287f3686e are unchanged.
+- **Run.** `capi.biomes`: five reports, five subjects (LaunchPad 1.5, Grasslands 1.5, Water 2.0 on Kerbin, Midlands 20 and
+  Highlands 20 on the Mun).
 - **KSP's quirks, kept.** `ReachBiome` and `ReachFlightEnvelope` hand the vessel's degrees to `GetAtt`, which takes radians, so
   those parameters look somewhere else than the vessel is. No stock contract template creates `ReachBiome`, so it is tested in
   C++ and not through a generated contract. The planet information window of KSP lists no biomes.
