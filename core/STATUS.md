@@ -12858,6 +12858,10 @@ Deviations:
 - The hosted game's input reports no joystick names. The screen lists those the shell passes, but joystick axes saved in settings.cfg
   read "None" at a game start until the host reports them.
 
+Suite (fresh build, own run): 179 tests, 3 skipped without extracted data, 1 failed (`tools.wpfix20_unset_hooks`: the preset hooks
+were still on its allowed list); it passes with the list shortened. Unit binary in random order, seeds 11 and 27: 1330 cases, all passed.
+No state hash moved.
+
 What the Unreal shell has to do:
 - At start: `kspcore_settings_use_file(<its own settings.cfg>)`, before the first game.
 - Draw pages (tab, sub tab, columns, sections) and rows by kind; call `page_show` when a page is first opened; values come from

@@ -4,5 +4,5 @@
 - [x] model (ksp/ui/settings_screen.hpp), binding dialog, layout page, pause menu rows
 - [x] C ABI (kspcore_settings_screen.h), settings.cfg path, TERRAIN preset node
 - [x] tests: tests/test_settings_screen.cpp, tests/capi/capi_settings_screen.c
-- [ ] full suite, random orders, WSL syntax check, pr_review
-- [ ] PR
+- [x] full suite, random orders, WSL syntax check, pr_review
+- [x] PR (through int20)
