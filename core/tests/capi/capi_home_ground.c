@@ -210,7 +210,8 @@ int main(int argc, char** argv) {
     same = same_quads(&ground, &flight_ground, &level);
     printf("%d ground and %d sea quads; %d of the ground are in the flight on the pad too (%d there), the same to the bit; finest level %d\n",
            ground.n, sea.n, same, flight_ground.n, level);
-    CHECK(same > 40 && level >= 10); /* the flight's sphere stands around the pad, this one around the camera */
+    CHECK(same > ground.n / 2); /* the flight's sphere stands around the pad, this one around the camera */
+    for (i = 0; i < flight_ground.n; ++i) CHECK(flight_ground.q[i].level <= level);
 
     /* ---- the editor and back ---- */
     n_land = ground.n;

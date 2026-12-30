@@ -7,6 +7,7 @@
 #include "kspcore/kspcore_commnet.h"
 #include "kspcore/kspcore_fairing.h"
 #include "kspcore/kspcore_lamps.h"
+#include "kspcore/kspcore_space_center.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogKspCore, Log, All);
 
@@ -339,6 +340,16 @@ bool FKspSim::EnableSceneCameras(bool bEnabled)
 	}
 	FKspFpGuard Guard;
 	return kspcore_scene_camera_enable(Handle, bEnabled ? 1 : 0) == 1;
+}
+
+bool FKspSim::EnableSpaceCenterTerrain(bool bEnabled)
+{
+	if (!Handle)
+	{
+		return false;
+	}
+	FKspFpGuard Guard;
+	return kspcore_space_center_terrain(Handle, bEnabled ? 1 : 0) == 1;
 }
 
 FKspSceneCamera FKspSim::SceneCamera() const

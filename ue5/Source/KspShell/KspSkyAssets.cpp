@@ -241,6 +241,7 @@ const FKspSkyMaterial* UKspSkyAssets::Material(const FString& File)
 	}
 	Slot = MakeUnique<FKspSkyMaterial>();
 	Slot->Shader = In->GetStringField(TEXT("shader"));
+	In->TryGetStringArrayField(TEXT("keywords"), Slot->Keywords);
 	for (const auto& Pair : In->GetObjectField(TEXT("floats"))->Values)
 	{
 		Slot->Floats.Add(FString(Pair.Key), float(Pair.Value->AsNumber()));

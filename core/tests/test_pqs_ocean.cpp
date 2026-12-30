@@ -29,7 +29,7 @@ using namespace ksp;
 namespace {
 
 const std::string kFixture = std::string(KSPCORE_TEST_DATA_DIR) + "/wpue11c";
-const std::string kRemoveFixture = std::string(KSPCORE_TEST_DATA_DIR) + "/wpue64";  // EveOcean and LaytheOcean as serialized
+const std::string kRemoveFixture = std::string(KSPCORE_TEST_DATA_DIR) + "/wpue64";  // the three oceans as serialized
 
 // building a PQS rewrites the noise tables and the state of UnityEngine.Random that all tests share
 struct GlobalStateGuard {
@@ -49,10 +49,11 @@ struct Scene {
     PQSCache cache;
     PQSTarget target;
     std::unique_ptr<PQS> sphere = terrain::CreateStockPQS("Kerbin", maps);
-    std::unique_ptr<PQS> ocean = terrain::LoadOceanPQS("Kerbin", kFixture, maps);
+    std::unique_ptr<PQS> ocean;
     PQSMod_CelestialBodyTransform* cbt = nullptr;
 
-    explicit Scene(const Vector3d& at) {
+    explicit Scene(const Vector3d& at, const std::string& settings = kFixture) {
+        ocean = terrain::LoadOceanPQS("Kerbin", settings, maps);
         cache.cachePQInitialCount = 64;
         target.position = at;
         sphere->cache = ocean->cache = &cache;
@@ -103,7 +104,17 @@ struct Seams {
     size_t outline = 0, open = 0, cracks = 0;
     double widest = 0.0;  // the distance between the edge's middle and that vertex, metres
     std::string where;
+    size_t shifted = 0;  // outline vertices that another quad has within half a metre, but not at the same place
+    double shift = 0.0;
+    std::string shiftedAt;
 };
+
+std::string About(const PQ& q) {
+    std::string s = q.name + " (level " + std::to_string(q.subdivision) + ", edge set " + std::to_string(q.mesh.triangleSet) + ", now " +
+                    std::to_string(static_cast<int>(const_cast<PQ&>(q).GetEdgeState())) + ", north";
+    for (const PQ* n : {q.north, q.south, q.east, q.west}) s += " " + (n != nullptr ? n->name + (n->isSubdivided ? "/" : "") : std::string("-"));
+    return s + ")";
+}
 
 Seams FindSeams(const std::vector<PQ*>& drawn, const PQSMeshCache& meshCache) {
     struct Edge {
@@ -133,6 +144,7 @@ Seams FindSeams(const std::vector<PQ*>& drawn, const PQSMeshCache& meshCache) {
                 points[cell(at(e.second))].emplace_back(at(e.second), q);
             }
     }
+    const PQ* with = nullptr;
     const auto near = [&](const Vector3d& p, const PQ* other, double reach) {  // the distance to the nearest outline vertex of another quad
         double best = 1e300;
         const std::array<long long, 3> lo = cell(p - Vector3d(reach, reach, reach)), hi = cell(p + Vector3d(reach, reach, reach));
@@ -141,20 +153,24 @@ Seams FindSeams(const std::vector<PQ*>& drawn, const PQSMeshCache& meshCache) {
                 for (long long z = lo[2]; z <= hi[2]; ++z)
                     if (const auto it = points.find({x, y, z}); it != points.end())
                         for (const auto& [v, q] : it->second)
-                            if (q != other) best = std::min(best, (v - p).magnitude());
+                            if (q != other && (v - p).magnitude() < best) best = (v - p).magnitude(), with = q;
         return best;
     };
     Seams out;
     out.outline = edges.size();
     for (const Edge& e : edges) {
         const double length = (e.b - e.a).magnitude();
+        if (const double d = near(e.a, e.quad, 0.5); d > 0.0 && d < 0.5) {
+            ++out.shifted;
+            if (d > out.shift) out.shift = d, out.shiftedAt = About(*e.quad) + " and " + About(*with);
+        }
         if (near(e.a, e.quad, 0.5) > 0.5 || near(e.b, e.quad, 0.5) > 0.5) ++out.open;
         const double off = near((e.a + e.b) * 0.5, e.quad, std::min(0.05 * length, 500.0));
         if (off > 0.05 * length) continue;
         ++out.cracks;
         if (off > out.widest) {
             out.widest = off;
-            out.where = e.quad->name + " (edge state " + std::to_string(e.quad->mesh.triangleSet) + ")";
+            out.where = About(*e.quad) + " and " + About(*with);
         }
     }
     return out;
@@ -326,22 +342,27 @@ TEST_CASE("WP-UE-64 Kerbin's PQSMod_RemoveQuadMap is switched off, a body withou
     CHECK_THROWS_AS(terrain::LoadOceanPQS("Laythe", kRemoveFixture, none), std::runtime_error);
 }
 
-TEST_CASE("WP-UE-64 there are no cracks between the quads of the ocean or of the land") {
-    const Vector3d up = Vector3d(0.3, 0.1, -0.8).normalized();
-    const Vector3d across = Vector3d::Cross(up, Vector3d(0.0, 1.0, 0.0)).normalized();
-    Scene s(up * 600070.0);
-    for (int stop = 0; stop < 6; ++stop) {
-        CAPTURE(stop);
-        const double angle = stop * 0.004;  // 2.4 km a stop
-        s.target.position = (up * std::cos(angle) + across * std::sin(angle)) * (600000.0 + (stop == 5 ? 20000.0 : 70.0 + 300.0 * stop));
-        s.Run(30);
-        for (const PQS* of : {s.ocean.get(), s.sphere.get()}) {
-            const Seams seams = FindSeams(Scene::DrawnOf(*of), s.cache.meshCache);
-            CAPTURE(of->name);
-            CAPTURE(seams.where);
-            CAPTURE(seams.widest);
-            CHECK(seams.outline > 1000);
-            CHECK(seams.cracks == 0);
-        }
-    }
+// What of `quads` lies on the half of the planet below the target. PQS.UpdateQuads only visits the five nearest of the six cube faces
+// (PQS.cs:1430), so quads on the far side keep the state of the start.
+std::vector<PQ*> NearHalf(const std::vector<PQ*>& quads, const Vector3d& up) {
+    std::vector<PQ*> out;
+    for (PQ* q : quads)
+        if (Vector3d::Dot(q->positionPlanetRelative, up) > 0.0) out.push_back(q);
+    return out;
 }
+
+TEST_CASE("WP-UE-64 there are no cracks between the quads of the ocean or of the land") {
+    const Vector3d places[] = {Vector3d(157000.0, -1000.0, -570000.0).normalized(),  // the KSC (PQSCity.repositionRadial)
+                               Vector3d(0.3, 0.1, -0.8).normalized()};
+    for (const std::string& settings : {kRemoveFixture, kFixture})
+        for (const Vector3d& up : places) {
+            const Vector3d across = Vector3d::Cross(up, Vector3d(0.0, 1.0, 0.0)).normalized();
+            Scene s(up * 600070.0, settings);
+            for (int stop = 0; stop < 6; ++stop) {
+                CAPTURE(settings);
+                CAPTURE(stop);
+                const double angle = stop * 0.004;  // 2.4 km a stop
+                const Vector3d here = up * std::cos(angle) + across * std::sin(angle);
+                s.target.position = here * (600000.0 + (stop == 5 ? 20000.0 : 70.0 + 300.0 * stop));
+                s.Run(stop == 0 ? 3 : 30);
+                for (const PQS* of : {s.ocean.get(), s.sphere.

@@ -1,9 +1,11 @@
 #include "KspCamera.h"
 #include "KspCareerShell.h"
 #include "KspSceneLight.h"
+#include "KspScatterView.h"
 #include "KspSceneryView.h"
 #include "KspSimSubsystem.h"
 #include "KspSkyView.h"
+#include "KspTerrainView.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -11,15 +13,23 @@
 
 /**
  * The space center's picture (WP-UE-46). Core's space center runs no flight: its snapshot holds no body. So the shell gives the scenery
- * and the sky a Kerbin of its own, at rest at the origin, seen from the camera core moves (kspcore_camera.h). Differences from
- * KSP's SpaceCenter scene: no terrain around the space center (core builds none there), and the sun stands fixed, 45 degrees over the
- * launch area (no day and night).
+ * and the sky a Kerbin of its own, at rest at the origin, seen from the camera core moves (kspcore_camera.h). The ground, the sea and
+ * the trees around the space center are core's quads as in flight (WP-UE-64). Difference from KSP's SpaceCenter scene: the sun stands
+ * fixed, 45 degrees over the launch area (no day and night).
  */
 void UKspSimSubsystem::PresentSpaceCenter()
 {
 	if (!Sim)
 	{
 		return;
+	}
+	const bool bPresent = IsPresenting();
+	if (bPresent)
+	{
+		// each quad is told once: taken every frame, whatever is missing below
+		ApplyTerrain();
+		ApplyOcean();
+		ApplyScatter();
 	}
 	const FString Repo = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("..")));
 	if (!Scenery)
@@ -54,12 +64,21 @@ void UKspSimSubsystem::PresentSpaceCenter()
 	View.VerticalFov = Pose.VerticalFov;
 	View.NearClip = Pose.NearClip;
 	Anchor.Update(View.Position, Sim->FrameState().FrameChangeSerial);
-	if (!IsPresenting())
+	if (!bPresent)
 	{
 		return;
 	}
 	const TArray<FKspBodyState> Bodies = { Kerbin };
 	const FVector Eye = Anchor.ToWorld(View.Position);
+	Terrain->Place(Anchor, Bodies);
+	if (Ocean)
+	{
+		Ocean->Place(Anchor, Bodies);
+	}
+	if (Scatter)
+	{
+		Scatter->Place(Anchor, Bodies);
+	}
 	Scenery->Update(Anchor, Bodies, Eye, false);
 
 	if (!Sky)
@@ -81,7 +100,11 @@ void UKspSimSubsystem::PresentSpaceCenter()
 		SceneLight->Init(GetWorld(), FKspGame::GetConfig().ExtractionRoot);
 	}
 	Frame.Light = SceneLight->UpdateScene(5 /* GameScenes.SPACECENTER */);
-	Sky->SetSurfaceHaze(false);
+	if (Sim->Ocean().bPresent && bOceanHasMaterial)
+	{
+		Frame.OceanFade = Sim->Ocean().PlanetOpacity;
+	}
+	Sky->SetSurfaceHaze(bGroundHasTextures && GroundMaterialBody == Kerbin.Id);
 	Sky->Update(Frame);
 
 	UWorld* World = GetWorld();

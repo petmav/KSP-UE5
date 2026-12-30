@@ -357,7 +357,7 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 
 bool UKspSimSubsystem::CompleteSceneLoad(int32 Scene)
 {
-	ApplyScatterSetting();
+	PrepareSurface();
 	if (!Sim->SceneLoaded(Scene))
 	{
 		UE_LOG(LogKspShell, Error, TEXT("kspcore_scene_loaded(%d) failed: %s"), Scene, *FKspSim::LastError());
@@ -587,7 +587,7 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	if (RequestedScene >= 0 && !(SceneLoadHandler && SceneLoadHandler(RequestedScene)))
 	{
 		ReleaseSceneViews(false);
-		ApplyScatterSetting();
+		PrepareSurface();
 		if (!Sim->SceneLoaded(RequestedScene))
 		{
 			UE_LOG(LogKspShell, Error, TEXT("kspcore_scene_loaded(%d) failed: %s"), RequestedScene, *FKspSim::LastError());
@@ -668,8 +668,10 @@ void UKspSimSubsystem::ApplyOcean()
 	}
 }
 
-void UKspSimSubsystem::ApplyScatterSetting()
+void UKspSimSubsystem::PrepareSurface()
 {
+	// before the scene is loaded, so that the space center's ground is built behind the loading screen
+	Sim->EnableSpaceCenterTerrain(IsPresenting());
 	const float Density = CVarKspScatter.GetValueOnGameThread();
 	if (Density >= 0.0f)
 	{

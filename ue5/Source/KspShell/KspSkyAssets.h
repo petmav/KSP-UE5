@@ -42,6 +42,8 @@ struct FKspSkyMaterial
 	TMap<FString, FString> Textures;
 	/** Tiling (x, y) and offset (z, w) of those textures. */
 	TMap<FString, FVector4f> Tilings;
+	/** The shader keywords the material sets. */
+	TArray<FString> Keywords;
 };
 
 /** A key of a Unity AnimationCurve (unweighted). */
