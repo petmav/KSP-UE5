@@ -2,6 +2,12 @@
 // menu, revert to launch and back to the menu, on the repository's GameData mirror. Menu buttons are pressed as clicks, keys go
 // through the input device, the engine loop is the world's tick.
 
+#include "KspAudioPlan.h"
+#include "KspAudioSubsystem.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonReader.h"
+#include "Misc/FileHelper.h"
+#include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "KspEffectsView.h"
 #include "KspFx.h"
@@ -208,6 +214,25 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 	TestFalse(TEXT("no quicksave yet: resume is disabled"), Flow.Enabled(UKspSceneDirector::ResumeQuickSave));
 	TestFalse(TEXT("a disabled button does nothing"), Flow.Director->Press(UKspSceneDirector::ResumeQuickSave));
 	Flow.Tick(3);
+	// the main menu's music (MusicLogic), where the extraction has the game's audio names
+	const FString AudioMap = FPaths::Combine(Assets, TEXT("audio"), TEXT("audio_map.json"));
+	FString MapText;
+	TSharedPtr<FJsonObject> Map;
+	if (FFileHelper::LoadFileToString(MapText, *AudioMap) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(MapText), Map) && Map)
+	{
+		const UKspAudioSubsystem* Audio = Flow.World.World->GetSubsystem<UKspAudioSubsystem>();
+		Flow.Tick(60);   // the menu's music needs several updates to start
+		if (TestNotNull(TEXT("the audio subsystem"), Audio))
+		{
+			const FKspAudioSourceState& Music = Audio->GetFrame().Sources[KspAudioSource::Music1];
+			TestTrue(TEXT("music plays in the main menu"), Music.bPlaying);
+			TestEqual(TEXT("and it is the map's menu theme"), Music.Clip, Map->GetStringField(TEXT("menuTheme")));
+		}
+	}
+	else
+	{
+		AddInfo(TEXT("no audio/audio_map.json: the menu music is not checked"));
+	}
 	Flow.Press(UKspSceneDirector::StartSandbox);
 	TestTrue(TEXT("loading screen"), Flow.Director->GetState() == EKspShellState::Loading);
 	if (!Flow.PumpState(TEXT("menu -> flight"), EKspShellState::Flight))
