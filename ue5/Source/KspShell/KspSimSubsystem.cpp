@@ -1002,9 +1002,11 @@ void UKspSimSubsystem::UpdatePartActors()
 	{
 		if (FKspPartInstance* Instance = PartInstances.Find(Part.Id))
 		{
-			// a hatch under the pointer: its part as Part.OnMouseEnter highlights it (Part.cs:7109; Highlighter.colorPartHighlightDefault)
-			const bool bHatch = EvaHost && EvaHost->GetHoveredPart() == Part.Id;
-			KspPartModel::SetColours(*Instance, Part.TemperatureColor, bHatch ? FKspEvaHost::HighlightColour() : Part.RimColor, bHatch ? 2.0f : Part.RimFalloff);
+			// a hatch under the pointer: its part as Part.OnMouseEnter highlights it (Part.cs:7109; Highlighter.colorPartHighlightDefault);
+			// a crew transfer: the parts to choose from
+			FLinearColor Highlight = Part.RimColor;
+			const bool bOwn = EvaHost && EvaHost->PartHighlight(Part.Id, Highlight);
+			KspPartModel::SetColours(*Instance, Part.TemperatureColor, Highlight, bOwn ? 2.0f : Part.RimFalloff);
 		}
 	}
 }

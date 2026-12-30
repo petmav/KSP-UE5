@@ -123,7 +123,7 @@ bool SKspEvaHud::Open(const TSharedPtr<SBorder>& Box, bool bOpen)
 
 TSharedRef<SWidget> SKspEvaHud::CrewRow(const FKspEvaCrewRow& Row, FName ButtonName, FName TextName, bool bMenu)
 {
-	return SNew(SHorizontalBox)
+	const TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center).Padding(0.0f, 0.0f, 10.0f, 0.0f)
 		[
 			SNew(SVerticalBox)
@@ -134,6 +134,16 @@ TSharedRef<SWidget> SKspEvaHud::CrewRow(const FKspEvaCrewRow& Row, FName ButtonN
 		[
 			Button(ButtonName, TEXT("EVA"), Row.bCanLeave, [this, Part = Row.PartId, Index = Row.Index, bMenu]() { OnLeave.ExecuteIfBound(Part, Index, bMenu); })
 		];
+	if (bMenu)
+	{
+		// never grey, for a tourist too (CrewHatchDialog.cs:135)
+		Line->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(4.0f, 0.0f, 0.0f, 0.0f)
+		[
+			Button(FName(*FString::Printf(TEXT("menu_move_%d"), Row.Index)), TEXT("Transfer"), true,
+				[this, Part = Row.PartId, Name = Row.Name]() { OnTransfer.ExecuteIfBound(Part, Name); })
+		];
+	}
+	return Line;
 }
 
 void SKspEvaHud::BuildCrew()

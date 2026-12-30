@@ -49,17 +49,19 @@ struct FKspEvaHudData
 	FString QuestionTitle, QuestionText, QuestionYes, QuestionNo;
 };
 
+/** Transfer pressed in the hatch's dialog: the part and the kerbal's name. */
+DECLARE_DELEGATE_TwoParams(FKspCrewTransferPressed, uint32, const FString&);
 /** EVA pressed: the part and the number in its crew. */
 DECLARE_DELEGATE_ThreeParams(FKspEvaLeavePressed, uint32, int32, bool /* from the hatch's dialog */);
 DECLARE_DELEGATE_OneParam(FKspEvaAnswer, bool);
 
 /**
  * What the flight screen shows for kerbals outside (WP-UE-32): the crew of the ship with an EVA button each, the tooltip of the hatch
- * under the pointer, the dialog of a clicked hatch (CrewHatchDialog.cs, without "Transfer"), and the question when a kerbal boards
+ * under the pointer, the dialog of a clicked hatch (CrewHatchDialog.cs), and the question when a kerbal boards
  * with experiments that do not fit (KerbalEVA.cs:6687). KSP keeps the crew in portraits at the bottom right; they are not there, so the list
  * is (own design). The dialogs' art is not extracted: plain Slate with the game's font.
  *
- * Buttons by name (Control): eva_<part>_<index>, menu_<index>, board_yes, board_no, crew_fold. Texts carry the tags eva_title, eva_note,
+ * Buttons by name (Control): eva_<part>_<index>, menu_<index>, menu_move_<index>, board_yes, board_no, crew_fold. Texts carry the tags eva_title, eva_note,
  * eva_name_<part>_<index>, menu_title, menu_note, menu_name_<index>, eva_tooltip, board_title, board_text.
  */
 class KSPUI_API SKspEvaHud : public SCompoundWidget
@@ -67,6 +69,7 @@ class KSPUI_API SKspEvaHud : public SCompoundWidget
 public:
 	SLATE_BEGIN_ARGS(SKspEvaHud) {}
 		SLATE_EVENT(FKspEvaLeavePressed, OnLeave)
+		SLATE_EVENT(FKspCrewTransferPressed, OnTransfer)
 		SLATE_EVENT(FKspEvaAnswer, OnAnswer)
 	SLATE_END_ARGS()
 
@@ -96,6 +99,7 @@ private:
 
 	const FKspHudAssets* Assets = nullptr;
 	FKspEvaLeavePressed OnLeave;
+	FKspCrewTransferPressed OnTransfer;
 	FKspEvaAnswer OnAnswer;
 	FKspEvaHudData Shown;
 	bool bFolded = false;

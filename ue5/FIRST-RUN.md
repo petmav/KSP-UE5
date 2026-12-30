@@ -3,8 +3,8 @@
 Six pieces of work were combined and compiled without starting Unreal: smoke and flames, the flight display, the game's light, the editor, the career
 screens, the debug window with music and sounds. This is the plan for the first start. What each piece does and lacks is in `STATUS.md`.
 
-**This PC may stop without warning when Unreal starts while other programs work.** So: one thing at a time, and save before each step.
-Only one Unreal process at a time, and a compile counts as one: never build while the editor or the game runs.
+**Since 2026-12-30 Unreal may be started again** (the user's decision; the PC had stopped several times in December when Unreal started under load, its
+memory now runs slower). Still: only one Unreal process at a time, and a compile counts as one. Never build while the editor or the game runs.
 What a reading of the code found before this session, and what to watch for because nobody could try it, is in `REVIEW-FIRST-RUN.md`.
 
 ## Added later: the game's halls (WP-UE-47)
@@ -18,6 +18,16 @@ once after the build (four new materials `M_KspHall*`; commit them). Look at, in
 * the ship is lit from the side of the hall's lights and is not much darker or brighter than the room;
 * part icons stand on the button's background, not on black; the part under the pointer has a green rim, not a green fill;
 * the labels "Function", "Profile", "Resource", "Maker" are whole.
+
+## Added later: mode buttons, fuel and crew transfer (WP-UE-14e, -14f)
+
+On the launch pad with a ship that has two tanks and a second part with seats, for example the Slim Shuttle:
+
+* lower left: four buttons. "DOCK": the stages disappear and two lamps LIN / ROT come up; `Space` switches between them and does not stage. "STG" goes back;
+* right click on a tank, then `Alt` and right click on another one: two windows side by side. "Out" in one: its bar falls, the other one rises, both rows
+  show "Stop". Drag a window; "PIN" it and click into the sky: only the pinned one stays;
+* click the cockpit's hatch, "Transfer": the cabins glow light green, the cockpit orange. Click a cabin: the kerbal is there in the crew list. Again, then
+  `Esc`: nothing moves and the pause menu stays closed.
 
 ## Added later: kerbals outside (WP-UE-32)
 
@@ -42,7 +52,7 @@ click a ship's name.
 
 1. Stop everything heavy: builds, tests, other agents, picture and language models. Nothing else may use the graphics card.
 2. Commit and push all open work, in every folder. Files written shortly before a stop can come back empty.
-3. The hold file `D:\Projects\.ue-hold` is there on purpose. Only the person who decides that Unreal may start again removes it.
+3. (The hold file `D:\Projects\.ue-hold` was removed on 2026-12-30.)
 4. Work in a folder that has this branch (`uenext`, or `main` after its merge) and the extracted game files, `ue5\GameAssets`. The main
    folder `D:\Projects\KSP-UE5` has all of these files but one: `scene_light.json`. It is needed for step 1c and test group 16 only. Copy it from `D:\Projects\wt-wpue11e\ue5\GameAssets\`, or make it with
    `harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_scene_light.py --game <game copy> --out ue5\GameAssets`.

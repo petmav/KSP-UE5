@@ -950,6 +950,7 @@ bool FKspEvaWidgetTest::RunTest(const FString& Parameters)
 	TArray<FString> Sent;
 	const TSharedRef<SKspEvaHud> Widget = SNew(SKspEvaHud, &*Assets)
 		.OnLeave_Lambda([&Sent](uint32 Part, int32 Index, bool bMenu) { Sent.Add(FString::Printf(TEXT("%u %d %d"), Part, Index, bMenu ? 1 : 0)); })
+		.OnTransfer_Lambda([&Sent](uint32 Part, const FString& Kerbal) { Sent.Add(FString::Printf(TEXT("%u %s"), Part, *Kerbal)); })
 		.OnAnswer_Lambda([&Sent](bool bYes) { Sent.Add(bYes ? TEXT("yes") : TEXT("no")); });
 	FKspEvaHudData Data;
 	Widget->Update(Data);
@@ -970,6 +971,8 @@ bool FKspEvaWidgetTest::RunTest(const FString& Parameters)
 	Data.QuestionNo = TEXT("Cancel");
 	Widget->Update(Data);
 	TestTrue(TEXT("EVA in the dialog"), Widget->Press("menu_0"));
+	TestTrue(TEXT("Transfer in the dialog, for a tourist too"), Widget->Press("menu_move_1"));
+	TestFalse(TEXT("no Transfer in the list"), Widget->Control("eva_move_7_0").IsValid());
 	TestTrue(TEXT("the question's answers"), Widget->Press("board_yes") && Widget->Press("board_no"));
 	TestTrue(TEXT("the list folds"), Widget->Press("crew_fold") && Widget->IsCrewFolded());
 	TestFalse(TEXT("folded: no buttons"), Widget->Press("eva_7_0"));
@@ -977,7 +980,7 @@ bool FKspEvaWidgetTest::RunTest(const FString& Parameters)
 	Data.bMenu = Data.bQuestion = false;
 	Widget->Update(Data);
 	TestFalse(TEXT("closed: nothing to press"), Widget->Press("board_yes") || Widget->Press("menu_0"));
-	const TArray<FString> Want = { TEXT("7 0 0"), TEXT("7 0 1"), TEXT("yes"), TEXT("no"), TEXT("7 0 0") };
+	const TArray<FString> Want = { TEXT("7 0 0"), TEXT("7 0 1"), TEXT("7 Guest"), TEXT("yes"), TEXT("no"), TEXT("7 0 0") };
 	TestEqual(TEXT("what was sent"), FString::Join(Sent, TEXT(", ")), FString::Join(Want, TEXT(", ")));
 	return true;
 }

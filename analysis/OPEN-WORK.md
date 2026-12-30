@@ -6,7 +6,7 @@ Base: branch `int13` (`463fbf5b`), which is main plus three finished packages. N
 Sizes: **S** a few days of one agent or less, **M** one full package, **L** several packages. They are judgements, not measurements.
 
 Needs: **none** = only the repository; **game** = the game's data on this PC (agents: only through this repository's scripts, from the unmodded install, read only; never by opening files under `decompiled/KSP-dev`); **capture** =
-a recording from the running game; **Unreal** = a run in Unreal (on hold since the PC stops of 2026-12-23/24); **user** = a decision by the user.
+a recording from the running game; **Unreal** = a run in Unreal (was on hold from 2026-12-23 to 2026-12-30); **user** = a decision by the user.
 
 The Unreal work that waited on `wpue11e`, `wpue14d`, `wpue16e`, `wpue41` (editor screens), `wpue46` (career screens, #128) and `wpue58` (debug window
 and sound, #127) is combined on `uenext` (#135): it compiles, nothing of it has been run in Unreal. The plan for that run is `ue5/FIRST-RUN.md`.
@@ -23,9 +23,9 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 3 | Any sound besides engines and stage clicks: music, ambience and menu sounds are written and compile (#135), but are not yet heard | WP-UE-58 / WP-49 | `KspUi`, `kspcore_audio.h` | M | Unreal; game (audio extraction) | WP-49b (done) |
 | 4 | done in WP-FIX-21: every engine and every RCS block pushes, from the part's own model, in tests from the tables; 20 of the 39 stock engine types were silent. Docking mode done in core (WP-FIX-24), its buttons and lamps in Unreal (WP-UE-14e); left: the pitch, yaw, roll and translation gauges | WP-FIX-21 / WP-50 | `src/host/part_transforms.cpp`; `FlightUIModeController` | S | none for the key; Unreal | nothing |
 | 5 | Ships that fall apart or behave wrongly at the start, and saves that lose things | WP-FIX-14, 17, 18 | host | M | none | being done now |
-| 6 | Kerbals outside: drawn since WP-UE-32, with hatch, crew list, keys and prompts (compiled, not yet run in Unreal). Left: a look by a person; the blending of several clips was never compared with the running game; faces do not move; the visor reflects no sky; the canopy does not sway; the things a kerbal holds (hammer, welding gun, golf club) are not drawn. Flags, samples, seat: row 44; portraits: row 15; crew transfer in the hatch window: row 8 | WP-UE-32 | `KspShell/KspEva*`; `kerbalExpressionSystem.cs`; list in `ue5/STATUS.md` | M | Unreal; capture (blending); game (`eva/`) | nothing |
+| 6 | Kerbals outside: drawn since WP-UE-32, with hatch, crew list, keys and prompts (compiled, not yet run in Unreal). Left: a look by a person; the blending of several clips was never compared with the running game; faces do not move; the visor reflects no sky; the canopy does not sway; the things a kerbal holds (hammer, welding gun, golf club) are not drawn. Flags, samples, seat: row 44; portraits: row 15; crew transfer in the hatch window: done (WP-UE-14f) | WP-UE-32 | `KspShell/KspEva*`; `kerbalExpressionSystem.cs`; list in `ue5/STATUS.md` | M | Unreal; capture (blending); game (`eva/`) | nothing |
 | 7 | Tracking station screen (our own design; core done). With #135 it is a list without the map | WP-44 | `kspcore_tracking.h` | M | Unreal | row 2 |
-| 8 | Transferring fuel or crew between parts: done in core (WP-43b, `kspcore_part_transfer.h`); left: more than one open part window and the buttons in Unreal | WP-43 / 33 | `KspPartWindow`, `KspEvaHost` | S | Unreal | nothing |
+| 8 | Transferring fuel or crew between parts: done in core (WP-43b, `kspcore_part_transfer.h`) and in Unreal (WP-UE-14f: several part windows, In / Out / Stop, the choice of a part). Left: windows that show one resource of all parts | WP-43 / 33 | `KspPartWindowHost`, `KspEvaHost` | S | Unreal | nothing |
 | 9 | A probe never loses contact: the communication network is not run in the hosted flight, and missions force it off | WP-39 | `src/host/game_host.cpp`; no `CommNetNetwork` in `src/host` | M | none | nothing |
 | 10 | Settings menu and key rebinding | WP-46 / 50 | `InputSettings`, `MiniSettings` | M | none for the core half; Unreal | nothing |
 | 11 | Inventory screens and placing ground parts (core done in WP-33b) | WP-33 | `kspcore_inventory.h` | M | Unreal | WP-33b |
@@ -81,7 +81,7 @@ Found or left by WP-FIX-24 (core):
 2. **Communication network in the hosted game** (M). Build the network with the KSC and ground stations, run it each frame and let probe
    control and science transmission follow it, with missions and saves obeying the difficulty setting. Tests: a probe behind Kerbin loses
    control and regains it; link strength against a Python reference; a career save round trip.
-3. **Fuel and crew transfer** (M): done in WP-43b (`core/STATUS.md`); the Unreal half is open.
+3. **Fuel and crew transfer** (M): done in WP-43b (`core/STATUS.md`) and WP-UE-14f (`ue5/STATUS.md`).
 4. **Settings and key bindings** (M). A view of the game settings and input bindings the shell can list and change, written to `settings.cfg`.
    Tests: byte round trip of `settings.cfg`; a rebound key drives the flight through `capi`; defaults against a reference from the C#.
 5. **Docking targets and exhaust damage** (S). Fill the docking node's target hooks, host the same-vessel joint, and port the engines'

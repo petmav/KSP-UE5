@@ -31,6 +31,17 @@ public:
 
 	/** The prompts and the refusals, for the HUD's message areas. */
 	const TArray<FKspScreenMessage>& GetMessages() const { return Messages; }
+	/**
+	 * The highlight of a part, false: none of this host's. The one whose hatch is under the pointer; while a kerbal is transferred those that
+	 * can take it, and in another colour the full ones and its own (PartItemTransfer.cs:66-81).
+	 */
+	bool PartHighlight(uint32 PartId, FLinearColor& OutColour) const;
+	/** A kerbal is being transferred to another part. */
+	bool IsTransferring() const { return bTransfer; }
+	const FKspCrewTransfer& GetTransfer() const { return Transfer; }
+	/** As the Transfer button of the hatch's dialog, and as a click on a part while a transfer runs; done at the next Update. */
+	void StartTransfer(uint32 PartId, const FString& Kerbal) { Starting.Emplace(PartId, Kerbal); }
+	void PickPart(uint32 PartId) { Picked = PartId; }
 	/** The part whose hatch is under the pointer (it is highlighted), 0: none. */
 	uint32 GetHoveredPart() const { return HoverPart; }
 	/** Highlighter.colorPartHighlightDefault (Highlighter.cs:231) times HighlighterLimit, GameSettings' 1 (GameSettings.cs:1142). */
@@ -83,6 +94,14 @@ private:
 	int32 FlightMode = 0;
 
 	TArray<FLeave> Leaving;
+	TArray<TPair<uint32, FString>> Starting;
+	/** A crew transfer: core's state of the last Update, the seconds it runs, and the part clicked since then. */
+	FKspCrewTransfer Transfer;
+	bool bTransfer = false;
+	double TransferSeconds = 0.0;
+	uint32 Picked = 0;
+	/** The part under the pointer while a transfer runs, 0: none. */
+	uint32 TransferHover = 0;
 	TOptional<bool> Answer;
 	int32 LastKerbal = 0;
 	/** Seconds until the crew is read again, and the ship it was read of. */

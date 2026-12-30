@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "KspEva.h"
 #include "KspHudAssets.h"
+#include "KspPartWindowHost.h"
 #include "KspSceneFlow.h"
 #include "KspShell.h"
 #include "KspSim.h"
@@ -20,6 +21,11 @@ namespace KspEvaHostLocal
 	constexpr double CrewSeconds = 0.5;
 	/** ScreenMessages.PostScreenMessage(..., 5f, UPPER_CENTER): CrewHatchController.cs:189 */
 	constexpr double SaidSeconds = 5.0;
+	/** PartItemTransfer.scMsgInstruction (PartItemTransfer.cs:43) */
+	constexpr double InstructionSeconds = 15.0;
+	/** Highlighter.colorPartTransferSourceHighlight, ...SourceHover, ...DestHighlight, ...DestHover (Highlighter.cs:255-261) */
+	const FLinearColor SourceColour(66.0f / 85.0f, 0.3176471f, 0.007843138f), SourceHover(1.0f, 0.694f, 0.0f);
+	const FLinearColor TargetColour(0.5490196f, 1.0f, 0.8588235f), TargetHover(0.04313726f, 83.0f / 85.0f, 0.9176471f);
 	constexpr int32 UpperCentre = 0, KerbalEva = 4;
 
 	FString Tourist() { return TEXT("Tourist"); }
@@ -44,6 +50,31 @@ void FKspEvaHost::HandleInput(const FKspInputFrame& Input, const FKspSim& Sim)
 		return;
 	}
 	HoverPart = 0;
+	TransferHover = 0;
+	if (bTransfer)
+	{
+		// PartSelector.LateUpdate: a click of either button on a highlighted part; the hatches do not answer meanwhile (CrewHatchController.cs:102)
+		if (!bFlight || !Input.bHasFocus || Input.bUiHoverLock || Sim.IsMouseLookLocked() || Sim.FrameState().bPaused)
+		{
+			ClickStart = -1.0;
+			return;
+		}
+		TransferHover = FKspPartWindowHost::PickPart(Sim, FVector2D(Input.MousePosition.X, Size.Y - Input.MousePosition.Y), Size);
+		if (Input.MouseButtonsDown & (LeftButton | RightButton))
+		{
+			ClickStart = Now;
+		}
+		if ((Input.MouseButtonsUp & (LeftButton | RightButton)) && ClickStart >= 0.0)
+		{
+			FLinearColor Colour;
+			if (Now - ClickStart <= ClickSeconds && TransferHover != 0 && PartHighlight(TransferHover, Colour))
+			{
+				PickPart(TransferHover);
+			}
+			ClickStart = -1.0;
+		}
+		return;
+	}
 	// CrewHatchController.LateUpdate (CrewHatchController.cs:91)
 	if (!bFlight || !Input.bHasFocus || Input.bUiHoverLock || Sim.IsMouseLookLocked() || Sim.FrameState().bPaused || Data.bQuestion)
 	{
@@ -73,6 +104,31 @@ void FKspEvaHost::HandleInput(const FKspInputFrame& Input, const FKspSim& Sim)
 		}
 		ClickStart = -1.0;
 	}
+}
+
+bool FKspEvaHost::PartHighlight(uint32 PartId, FLinearColor& OutColour) const
+{
+	if (PartId != 0 && PartId == HoverPart)
+	{
+		OutColour = HighlightColour();
+		return true;
+	}
+	if (!bTransfer)
+	{
+		return false;
+	}
+	const bool bHover = PartId == TransferHover;
+	if (Transfer.FreeParts.Contains(PartId))
+	{
+		OutColour = bHover ? TargetHover : TargetColour;
+		return true;
+	}
+	if (PartId == Transfer.PartId || Transfer.FullParts.Contains(PartId))
+	{
+		OutColour = bHover ? SourceHover : SourceColour;
+		return true;
+	}
+	return false;
 }
 
 void FKspEvaHost::OpenMenu(uint32 PartId, int32 Hatch, const FVector2D& Fraction, const FKspSim& Sim)
@@ -160,6 +216,11 @@ void FKspEvaHost::Close()
 	MenuPart = 0;
 	ClickStart = -1.0;
 	Leaving.Reset();
+	Starting.Reset();
+	Transfer = FKspCrewTransfer();
+	bTransfer = false;
+	Picked = 0;
+	TransferHover = 0;
 	Answer.Reset();
 	CrewAge = 0.0;
 	CrewVessel = 0;
@@ -212,6 +273,25 @@ void FKspEvaHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets* Asset
 		CrewAge = 0.0;
 	}
 	Leaving.Reset();
+	for (const TPair<uint32, FString>& Start : Starting)
+	{
+		Sim.StartCrewTransfer(Start.Key, Start.Value);
+		MenuPart = 0;   // CrewHatchController.OnTransferBtn ends the dialog
+	}
+	Starting.Reset();
+	if (Picked != 0 && bTransfer)
+	{
+		Sim.PickCrewTransfer(Picked);
+	}
+	Picked = 0;
+	const bool bWasTransfer = bTransfer;
+	bTransfer = Sim.ReadCrewTransfer(Transfer);
+	TransferSeconds = bTransfer && bWasTransfer ? TransferSeconds + Dt : 0.0;
+	if (bWasTransfer && !bTransfer)
+	{
+		CrewAge = 0.0;   // who sits where may have changed
+		TransferHover = 0;
+	}
 	if (Answer.IsSet())
 	{
 		FString Why;
@@ -264,6 +344,14 @@ void FKspEvaHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets* Asset
 			Data.QuestionNo = FKspSceneFlow::Localize(TEXT("#autoLOC_116009"));
 		}
 	}
+	if (bTransfer && TransferSeconds < InstructionSeconds)
+	{
+		// gone with the transfer (PartItemTransfer.cs:125): that is why core gives it here and not as a message
+		FKspScreenMessage& M = Messages.AddDefaulted_GetRef();
+		M.Style = UpperCentre;
+		M.Text = Transfer.Instruction;
+		M.Duration = float(InstructionSeconds);
+	}
 	for (const TPair<FString, double>& Line : Said)
 	{
 		FKspScreenMessage& M = Messages.AddDefaulted_GetRef();
@@ -302,6 +390,7 @@ void FKspEvaHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets* Asset
 		// the clicks are kept for the next Update: a command must not come from inside a widget's own handler
 		SAssignNew(Widget, SKspEvaHud, Assets)
 			.OnLeave_Lambda([this](uint32 Part, int32 Index, bool bMenu) { Leave(Part, Index, bMenu ? MenuHatch : FKspEva::AnyHatch); })
+			.OnTransfer_Lambda([this](uint32 Part, const FString& Kerbal) { StartTransfer(Part, Kerbal); })
 			.OnAnswer_Lambda([this](bool bYes) { Answer = bYes; });
 	}
 	Widget->Update(Data);

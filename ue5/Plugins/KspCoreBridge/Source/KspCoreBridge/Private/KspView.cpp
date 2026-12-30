@@ -6,6 +6,7 @@
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
+#include "kspcore/kspcore_part_transfer.h"
 #include "kspcore/kspcore_view.h"
 
 static_assert(KspMarker::Count == KSPCORE_MARKER_COUNT && KspMarker::Prograde == KSPCORE_MARKER_PROGRADE &&
@@ -497,6 +498,92 @@ void FKspSim::ReadPartResources(uint32 PartId, TArray<FKspPartResourceRow>& Out)
 		D.bFlow = (Rows[I].flags & KSPCORE_PART_RESOURCE_FLOW_ON) != 0;
 		D.bFlowButton = (Rows[I].flags & KSPCORE_PART_RESOURCE_FLOW_BUTTON) != 0;
 	}
+	// rows with transfer buttons exist only while two windows or more are open
+	TArray<kspcore_resource_transfer> Moves;
+	Moves.SetNumZeroed(int32(kspcore_resource_transfers(Handle, PartId, nullptr, 0)));
+	const int32 MoveCount = Moves.IsEmpty() ? 0 : FMath::Min(Moves.Num(), int32(kspcore_resource_transfers(Handle, PartId, Moves.GetData(), Moves.Num())));
+	for (int32 I = 0; I < MoveCount; ++I)
+	{
+		const FString Name = Utf8(Moves[I].name);
+		if (FKspPartResourceRow* Row = Out.FindByPredicate([&Name](const FKspPartResourceRow& R) { return R.Name == Name; }))
+		{
+			Row->Transfer = Moves[I].state;
+		}
+	}
+}
+
+void FKspSim::SetPartWindows(TConstArrayView<uint32> PartIds)
+{
+	if (!Handle)
+	{
+		return;
+	}
+	FKspFpGuard Guard;
+	kspcore_part_windows(Handle, PartIds.GetData(), size_t(PartIds.Num()));
+}
+
+namespace
+{
+	void SubmitPartText(kspcore_sim* Handle, int32 Kind, uint32 PartId, int32 I1, const FString& Text)
+	{
+		if (!Handle)
+		{
+			return;
+		}
+		const FTCHARToUTF8 Utf8Text(*Text);
+		kspcore_command Command;
+		FMemory::Memzero(Command);
+		Command.struct_size = sizeof(Command);
+		Command.kind = Kind;
+		Command.i0 = int32(PartId);
+		Command.i1 = I1;
+		Command.text = Utf8Text.Get();
+		FKspFpGuard Guard;
+		kspcore_commands_submit(Handle, &Command, 1);
+	}
+}
+
+void FKspSim::TransferResource(uint32 PartId, const FString& ResourceName, int32 Direction)
+{
+	SubmitPartText(Handle, KSPCORE_CMD_RESOURCE_TRANSFER, PartId, Direction, ResourceName);
+}
+
+void FKspSim::StartCrewTransfer(uint32 PartId, const FString& Kerbal)
+{
+	SubmitPartText(Handle, KSPCORE_CMD_CREW_TRANSFER_START, PartId, 0, Kerbal);
+}
+
+void FKspSim::PickCrewTransfer(uint32 PartId)
+{
+	SubmitPartText(Handle, KSPCORE_CMD_CREW_TRANSFER_PICK, PartId, 0, FString());
+}
+
+void FKspSim::CancelCrewTransfer()
+{
+	SubmitPartText(Handle, KSPCORE_CMD_CREW_TRANSFER_CANCEL, 0, 0, FString());
+}
+
+bool FKspSim::ReadCrewTransfer(FKspCrewTransfer& Out) const
+{
+	Out = FKspCrewTransfer();
+	if (!Handle)
+	{
+		return false;
+	}
+	FKspFpGuard Guard;
+	kspcore_crew_transfer State;
+	FMemory::Memzero(State);
+	State.struct_size = sizeof(State);
+	if (kspcore_crew_transfer_state(Handle, &State) != 1)
+	{
+		return false;
+	}
+	Out.PartId = State.part_id;
+	Out.CrewName = Utf8(State.crew_name);
+	Out.Instruction = Utf8(State.instruction);
+	Out.FreeParts.Append(State.free_parts, int32(State.free_count));
+	Out.FullParts.Append(State.full_parts, int32(State.full_count));
+	return true;
 }
 
 void FKspSim::SetPartResourceFlow(uint32 PartId, const FString& ResourceName, bool bOpen)

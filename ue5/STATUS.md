@@ -1483,7 +1483,7 @@ Exact, approximate, changed:
 | Parachute | approximate | opens with the game's clips and points against the wind as core says; the canopy does not sway |
 | Motion blur | changed | per object, not per vertex: moving arms are not blurred |
 | Crew list | own design | stands in for the crew portraits (OPEN-WORK row 15), which hold the EVA button in the game |
-| Hatch window, question | own design | plain windows with the game's words; the window has neither "Transfer" (row 8) nor the line with the number of seats |
+| Hatch window, question | own design | plain windows with the game's words; "Transfer" came with WP-UE-14f; the line with the number of seats is missing |
 
 KSP sources: `CrewHatchController.cs`, `CrewHatchDialog.cs`, `FlightEVA.cs`, `KerbalEVA.cs`, `KerbalAnimationManager.cs`, `SuitCombos.cs`,
 `FlagDecal.cs`, `ModuleEvaChute.cs`, `ModuleInventoryPart.cs`; the lines stand at the code.
@@ -1508,6 +1508,28 @@ Over core's calls of WP-40d; the craft list uses the fields of WP-FIX-22 (`wpfix
 
 Not built: action sets 1 to 4 and their switches and names, the options of an axis (invert, incremental, speed), the switches of the part
 window (reaction wheel mode, parachute safety, engine plate nodes), and what WP-40e leaves out. Test `KspUe5.Editor.Features`.
+
+## Several part windows, fuel and crew transfer (WP-UE-14f, branch `wpue32`)
+
+The Unreal half of WP-43b (`core/STATUS.md`).
+
+* **Windows.** A right click on a part opens its window and closes the others. With `Alt` held the others stay (GameSettings.MODIFIER_KEY). "PIN" keeps a
+  window open whatever is clicked; a window is moved by dragging it anywhere outside its buttons. The map hides them all and stops what flows.
+* **Fuel.** While two or more windows are open and every one has a resource, its row has the buttons In and Out, then Stop. In fills this part from the
+  others, Out empties it into them.
+* **Crew.** The window of a hatch has "Transfer" beside "EVA". Parts with a free seat are then highlighted in light green, full ones and the kerbal's own in
+  orange, the one under the pointer brighter. A click on a part with a free seat moves the kerbal; `Esc` gives up.
+
+| What | Kind |
+|---|---|
+| which windows stay or close, when the buttons are there, speed and end of a transfer, colours of the parts, the messages | the game's (UIPartActionController.cs:390-560, UIPartActionResourceTransfer.cs, PartItemTransfer.cs, Highlighter.cs:255-261) |
+| place of a new window | own: right and left of the pointer in turn, so that the windows of a stack of tanks do not cover each other. KSP goes by the part's place and by chance (UIPartActionWindow.cs:1924), and lets the window follow the part |
+| the words In, Out, Stop, PIN | own: the game has symbols, which are not extracted |
+| the modifier key | fixed to both `Alt` keys until key bindings can be changed (OPEN-WORK row 10) |
+| windows that show one resource of all parts (a click in the resource list) | not built |
+
+Code: `KspShell/KspPartWindowHost`, `KspUi/KspPartWindow`, `KspShell/KspEvaHost`, `KspUi/KspEvaHud`. Tests: `KspUe5.FlightScreen.PartTransfer`,
+`KspUe5.FlightScreen.CrewTransfer`, `KspUe5.Eva.Widget`.
 
 ## Mode buttons of the flight screen (WP-UE-14e, branch `wpue32`)
 
