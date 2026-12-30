@@ -11,6 +11,7 @@
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/core/frame_profile.h"
 #include "ksp/core/unity_time.hpp"
+#include "ksp/input/flight_input_handler.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_device.hpp"
 #include "ksp/input/input_lock_manager.hpp"
@@ -249,6 +250,14 @@ void BuildStatus(HudState& h) {
     Vessel* v = FlightGlobals::ActiveVessel;
     if (v == nullptr) return;
     h.status.throttle = v->ctrlState.mainThrottle;
+    const FlightCtrlState& s = v->ctrlState;
+    h.status.pitch = s.pitch, h.status.yaw = s.yaw, h.status.roll = s.roll, h.status.x = s.X, h.status.y = s.Y, h.status.z = s.Z;
+    h.status.precisionMode = FlightInputHandler::fetch != nullptr && FlightInputHandler::fetch->precisionMode;
+    // LinearAtmosphereGauge.cs LateUpdate (the gauge takes FlightGlobals.currentMainBody, the active vessel's)
+    if (const CelestialBody* body = v->orbitDriver != nullptr ? v->mainBody() : nullptr; body != nullptr && body->atmosphere) {
+        const double recip = 1.0 / body->GetDensity(body->GetPressure(0.0), body->GetTemperature(0.0));
+        h.status.atmosphere = static_cast<float>(std::min(v->atmDensity * recip, 1.0));
+    }
     h.status.gForce = v->geeForce;
     h.status.sas = v->ActionGroups()[KSPActionGroup::SAS];
     h.status.rcs = v->ActionGroups()[KSPActionGroup::RCS];

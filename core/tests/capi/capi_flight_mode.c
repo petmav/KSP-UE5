@@ -64,6 +64,9 @@ int main(int argc, char** argv) {
     frames(100);
     CHECK(ui().mode == KSPCORE_FLIGHT_UI_STAGING && ui().stage_stack == 1 && ui().rotation == 0 && ui().hold_switch == 0);
     stage = stage_of_save();
+    /* the gauges (WP-UE-72): on the pad the air is nearly that of sea level, nothing is steered */
+    CHECK(kspcore_view_flight(sim)->atmosphere > 0.9f && kspcore_view_flight(sim)->atmosphere <= 1.0f);
+    CHECK(kspcore_view_flight(sim)->ctrl_pitch == 0.0f && kspcore_view_flight(sim)->ctrl_z == 0.0f && !kspcore_view_flight(sim)->precision_mode);
 
     /* Space in the staging mode does not touch the rotation switch (its binding is the docking modes') */
     command(KSPCORE_CMD_DOCKING_ROTATION, 0, 0, 0.0, 0.0, NULL);
@@ -80,6 +83,7 @@ int main(int argc, char** argv) {
     before = throttle();
     hold(KEY_LSHIFT, 30);
     CHECK(throttle() == before);
+    CHECK(kspcore_view_flight(sim)->ctrl_z != 0.0f); /* and the translation gauge moves */
 
     /* a double tap: Space then rotates only while held */
     press(KEY_SPACE);

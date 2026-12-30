@@ -116,7 +116,7 @@ RestrictionEnvironment::{crewCount, crewTraits, appCurrentVesselSituation, setVe
 DeployablesEnvironment::{loadedSceneIsMissionBuilder, planetariumBody} | core | the scene and the bodies are core's own
 FlagSiteEnvironment::{playDeployAnimation, showDeployedPose, setCollidersEnabled, setVisible} | shell | the flag's animation and visibility
 FlagSiteEnvironment::{createJoint, destroyJoint, setJointBreakForce, evaAddFlag, spawnSiteRenameDialog, dismissSiteRenameDialog, spawnPlaqueDialog, terminatePlaqueDialog} | gap | S: the plaque text and the name of a planted flag cannot be entered; it is not fixed to the ground by a joint
-FireworkEnvironment::{shellPrefabExists, configureSoundFX, setPickerColor} | gap | S: firework sounds (the colours are read from the module)
+FireworkEnvironment::{shellPrefabExists, setPickerColor} | gap | S: the firework colour picker starts at the module's colours (read from the module)
 ModuleCargoPart::{setConstructionHighlight, isExpansionInstalled} | gap | M: with EVA construction
 CommandEnvironment::{commNetEnabled, connection, flightPaused} | core | CommNetScenario and the vessel's connection are core's own
 CommandEnvironment::{partInPAW} | shell | the arrows at an open window; the rename dialog

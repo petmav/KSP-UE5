@@ -235,6 +235,11 @@ typedef struct kspcore_flight_view {
     uint32_t sas_shown;    /* the button exists for the pilot / probe core */
     uint32_t sas_usable;   /* and can be set now (a target, a maneuver node ...) */
     uint32_t sas_lit;
+    /* appended (WP-UE-72): what the control gauges and the atmosphere gauge receive */
+    float ctrl_pitch, ctrl_yaw, ctrl_roll; /* FlightCtrlState of the active vessel (LinearControlGauges.cs:43) */
+    float ctrl_x, ctrl_y, ctrl_z;          /* translation */
+    uint8_t precision_mode;                /* FlightInputHandler.precisionMode: the pointers turn from orange to cyan */
+    float atmosphere;                      /* LinearAtmosphereGauge: the air's density over that at the body's sea level, at most 1; 0 without air */
 } kspcore_flight_view;
 
 /* ---- patched conics and maneuver nodes (PatchedConicRenderer.cs, PatchRendering.cs) ------------------------------------------- */

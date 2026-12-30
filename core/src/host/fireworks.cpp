@@ -3,13 +3,17 @@
 
 #include <algorithm>
 
+#include "ksp/celestial/celestial_body.hpp"
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/fx/effect_classes.hpp"
+#include "ksp/fx/effects.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/physics/krakensbane.hpp"
 #include "ksp/physics/physical_object.hpp"
 #include "ksp/physics/physics_bubble.hpp"
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/physics/vessel_physics.hpp"
+#include "ksp/unity/random.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp::host {
@@ -21,13 +25,53 @@ namespace {
 constexpr float kShellRadius = 0.1f;
 constexpr float kShellHalfCylinder = 0.025f;
 constexpr float kShellCentreY = -0.025f;
+
+// Path.ChangeExtension(clip, null): the game database's name
+std::string ClipName(const std::string& clip) {
+    const size_t dot = clip.find_last_of('.'), slash = clip.find_last_of("/\\");
+    return dot != std::string::npos && (slash == std::string::npos || dot > slash) ? clip.substr(0, dot) : clip;
+}
 }  // namespace
 
 Fireworks::Fireworks(physics::PhysicsBubble& bubble) : bubble_(bubble) {
     FireworkEnvironment::launchShell = [this](PartModule& m, const FireworkShellLaunch& l) { Launch(m, l); };
+    FireworkEnvironment::configureSoundFX = [this](PartModule& m) { ConfigureSoundFX(m); };
 }
 
-Fireworks::~Fireworks() { FireworkEnvironment::launchShell = nullptr; }
+Fireworks::~Fireworks() {
+    FireworkEnvironment::launchShell = nullptr;
+    FireworkEnvironment::configureSoundFX = nullptr;
+}
+
+// ModulePartFirework.cs:527: the part's AudioFX components, the last first. Thump plays at once; one of the Explosion effects is chosen by the
+// first one met (Random.Range's upper bound leaves the last effect out, sic); everything else is the whistle.
+void Fireworks::ConfigureSoundFX(PartModule& module) {
+    whistle_.clear();
+    explosion_.clear();
+    Part* part = dynamic_cast<Part*>(module.part);
+    if (part == nullptr || !part->HasEffects()) return;
+    std::vector<const AudioFX*> components;
+    for (const auto& entry : part->Effects().entries())
+        for (const auto& behaviour : entry.second)
+            if (const auto* audio = dynamic_cast<const AudioFX*>(behaviour.get())) components.push_back(audio);
+    std::string value;
+    for (size_t i = components.size(); i-- > 0;) {
+        const AudioFX& fx = *components[i];
+        if (fx.effectName == "Explosion0" || fx.effectName == "Explosion1" || fx.effectName == "Explosion2") {
+            if (value.empty()) {
+                const std::vector<std::string> names = part->Effects().EffectsStartingWith("Explosion");
+                const int32_t upper = static_cast<int32_t>(names.size()) - 1;
+                if (upper < 0) continue;
+                value = names[static_cast<size_t>(UnityRandom::Global().Range(int32_t{0}, upper))];
+            }
+            if (fx.effectName == value) explosion_ = ClipName(fx.clip);
+        } else if (fx.effectName == "Thump") {
+            part->Effect("Thump");
+        } else {
+            whistle_ = ClipName(fx.clip);
+        }
+    }
+}
 
 void Fireworks::Launch(PartModule& module, const FireworkShellLaunch& l) {
     Part* part = dynamic_cast<Part*>(module.part);
@@ -72,6 +116,18 @@ void Fireworks::Launch(PartModule& module, const FireworkShellLaunch& l) {
     s.body = o;
     s.bodyId = o->rb;
     s.launch = l;
+    if (l.soundFX) {
+        s.whistle = whistle_;
+        s.explosion = explosion_;
+        if (l.crackleSFX != "none") s.crackle = l.crackleSFX;
+    }
+    whistle_.clear();
+    explosion_.clear();
+    // FireworkFXComponent.setParticlesCBGravity, run by FireworkFX.Setup: at the launch, from the active vessel
+    if (const Vessel* v = FlightGlobals::ActiveVessel; v != nullptr && v->orbitDriver != nullptr && v->mainBody() != nullptr) {
+        const CelestialBody& b = *v->mainBody();
+        s.gravity = v->altitude < b.minOrbitalDistance - b.Radius ? v->graviticAcceleration : v->graviticAcceleration * v->geeForce;
+    }
     Read(s);
     shells_.push_back(std::move(s));
 }
@@ -139,6 +195,14 @@ const std::vector<kspcore_firework>& Fireworks::List(const Vector3d& centre) {
         }
         f.burst_effect = l.burstPrefab.c_str();
         f.trail_effect = l.trailPrefab.c_str();
+        if (l.soundFX) f.flags |= KSPCORE_FIREWORK_ATMOSPHERE;
+        if (l.randomizeBurstOrientation) f.flags |= KSPCORE_FIREWORK_RANDOM_ORIENTATION;
+        f.min_trail_life = l.minTrailLifetime;
+        f.max_trail_life = l.maxTrailLifetime;
+        f.gravity[0] = static_cast<float>(s.gravity.x), f.gravity[1] = static_cast<float>(s.gravity.y), f.gravity[2] = static_cast<float>(s.gravity.z);
+        f.crackle_clip = s.crackle.c_str();
+        f.whistle_clip = s.whistle.c_str();
+        f.explosion_clip = s.explosion.c_str();
         list_.push_back(f);
     }
     return list_;
