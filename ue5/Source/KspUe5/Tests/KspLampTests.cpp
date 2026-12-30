@@ -28,6 +28,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SSlider.h"
+#include "UObject/UObjectIterator.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -53,7 +54,7 @@ namespace KspLamp
 		const UKspPartExtras& Extras() const { return *Shell->GetPartExtras(); }
 
 		/** A craft of the game copy (Ships/VAB) or a full path. */
-		bool Start(const TCHAR* Save, const FString& Craft)
+		bool Start(const TCHAR* Save, const FString& Craft, const TCHAR* Site = TEXT("LaunchPad"))
 		{
 			FKspGameConfig Config = UKspSimSubsystem::DefaultGameConfig();
 			Config.SavesDir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ksp"), Save, TEXT("saves")));
@@ -61,7 +62,7 @@ namespace KspLamp
 			GameRoot = Config.GameRoot;
 			const FString File = FPaths::IsRelative(Craft) ? FPaths::Combine(GameRoot, TEXT("Ships"), TEXT("VAB"), Craft) : Craft;
 			FString Error;
-			if (!FPaths::FileExists(File) || !Shell->StartSandboxFlight(Config, Save, File, TEXT("LaunchPad"), Error))
+			if (!FPaths::FileExists(File) || !Shell->StartSandboxFlight(Config, Save, File, Site, Error))
 			{
 				T.AddError(FString::Printf(TEXT("cannot fly %s: %s (a game copy is needed: -KspGameRoot)"), *File, *Error));
 				return false;
@@ -349,83 +350,167 @@ bool FKspLampsFlightTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("U lights the lamps"), Lit > LitBefore && Lit >= 6);
 		TestTrue(TEXT("shadows stay within the budget"), F.Extras().NumLampsShadowed() <= 4 && F.Extras().NumLampsShadowed() > 0);
 		TestTrue(TEXT("colours are set on materials"), CompareColours(F) > 0);
-		const double Light = F.Picture(TEXT("dynawing_night_on"), F.Middle(), 45.0);
-		for (const FKspLamp& L : F.Sim().Lamps())
-		{
-			FTransform At;
-			bool bShown = false;
-			F.Shell->FindPartNode(L.PartId, L.Node, At, bShown);
-			AddInfo(FString::Printf(TEXT("DBG lamp part %u node %d type %d on %d enabled %d I %g R %g A %g colour %g %g %g at %s fwd %s"), L.PartId, L.Node, L.Type, int32(L.bOn), int32(L.bEnabled), L.Intensity, L.Range,
-				L.SpotAngle, L.Color.R, L.Color.G, L.Color.B, *(At.GetLocation() - F.Middle()).ToCompactString(), *At.GetRotation().GetForwardVector().ToCompactString()));
-			TArray<FKspPartWindowItem> W;
-			F.Sim().ReadPartWindow(L.PartId, W);
-			FString Names;
-			for (const FKspPartWindowItem& Item : W)
-			{
-				Names += FString::Printf(TEXT("%s/%d "), *Item.Name, Item.ModuleIndex);
-			}
-			AddInfo(TEXT("DBG window ") + Names);
-		}
-		IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.LampShadows"))->Set(0);
-		F.Step(3);
-		F.Picture(TEXT("dbg_noshadow"), F.Middle(), 45.0);
-		IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.LampShadows"))->Set(4);
+		F.Picture(TEXT("dynawing_night_on"), F.Middle(), 45.0);
 		F.Picture(TEXT("dynawing_night_on_near"), F.Middle(), 18.0);
 		if (Dark >= 0.0)
 		{
-			TestTrue(TEXT("the picture with the lamps on is brighter"), Light > Dark * 1.05);
-		}
-
-		// the part window of a spotlight: its swatch opens the sliders, a click on each sends the colour
-		uint32 Part = 0;
-		int32 Module = -1;
-		TArray<FKspPartWindowItem> Items;
-		for (const FKspLamp& Lamp : F.Sim().Lamps())
-		{
-			F.Sim().ReadPartWindow(Lamp.PartId, Items);
-			if (const FKspPartWindowItem* Picker = Items.FindByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("colorChanger"); }))
+			// the docking ports: a glow on their own material, no light
+			TArray<uint32> Ports;
+			for (const FKspMaterialColor& C : F.Sim().MaterialColors())
 			{
-				Part = Lamp.PartId;
-				Module = Picker->ModuleIndex;
-				break;
-			}
-		}
-		if (TestTrue(TEXT("a lamp whose window has the colour picker"), Part != 0))
-		{
-			FKspPartWindowHost& Host = *F.Shell->GetPartWindow();
-			Host.Open(Part, FVector2D(0.3, 0.3));
-			F.Step();
-			const FString Id = FString::Printf(TEXT("%d_colorChanger"), Module);
-			const TSharedPtr<SWidget> Swatch = Host.GetWindow()->Control(FName(*(TEXT("colour_") + Id)));
-			if (TestTrue(TEXT("the swatch"), Swatch.IsValid()))
-			{
-				StaticCastSharedPtr<SButton>(Swatch)->SimulateClick();
-				F.Step(2);
-				const double Asked[3] = { 1.0, 0.0, 0.25 };
-				const TCHAR* Names[3] = { TEXT("r"), TEXT("g"), TEXT("b") };
-				for (int32 C = 0; C < 3; ++C)
+				if (C.Property == FName(TEXT("_EmissiveColor")) && !F.Sim().Lamps().ContainsByPredicate([&C](const FKspLamp& L) { return L.PartId == C.PartId; }))
 				{
-					TestTrue(TEXT("a colour slider"), ClickSlider(*Host.GetWindow(), Host.GetWindow()->Control(FName(*FString::Printf(TEXT("colour_%s_%s"), Names[C], *Id))), Asked[C]));
-					F.Step(2);
+					AddInfo(FString::Printf(TEXT("glow part %u node %d colour %g %g %g"), C.PartId, C.Node, C.Color.R, C.Color.G, C.Color.B));
+					if (C.Color.R + C.Color.G + C.Color.B > 0.1f)
+					{
+						Ports.AddUnique(C.PartId);
+					}
 				}
-				const FKspLamp* Lamp = F.Sim().Lamps().FindByPredicate([Part](const FKspLamp& L) { return L.PartId == Part; });
-				AddInfo(FString::Printf(TEXT("core's lamp colour after the picker: %g %g %g"), Lamp->Color.R, Lamp->Color.G, Lamp->Color.B));
-				TestTrue(TEXT("core has the picked colour"), FMath::IsNearlyEqual(Lamp->Color.R, 1.0f, 0.02f) && Lamp->Color.G < 0.02f && FMath::IsNearlyEqual(Lamp->Color.B, 0.25f, 0.02f));
-				F.Step(5);
-				CompareLamps(F);
-				F.Picture(TEXT("dynawing_night_coloured"), F.Middle(), 18.0);
 			}
+			for (int32 I = 0; I < FMath::Min(Ports.Num(), 3); ++I)
+			{
+				const FKspPartState* Port = F.Sim().Parts().FindByPredicate([&](const FKspPartState& P) { return P.Id == Ports[I]; });
+				F.Picture(*FString::Printf(TEXT("dynawing_glow_%d"), I), F.Shell->GetAnchor().ToWorld(Port->Position), 5.0);
+			}
+			TestTrue(TEXT("a part glows without being a lamp"), Ports.Num() > 0);
 		}
 
 		F.Tap(EKeys::U);
-		F.Step(150);
+		F.Step(400);
+		// the lamps fade: core keeps a tiny rest for a while
+		CompareLamps(F);
+		float Brightest = 0.0f;
 		for (const FKspLamp& L : F.Sim().Lamps())
 		{
-			AddInfo(FString::Printf(TEXT("DBG after second U: node %d type %d on %d enabled %d I %g"), L.Node, L.Type, int32(L.bOn), int32(L.bEnabled), L.Intensity));
+			Brightest = FMath::Max(Brightest, L.Intensity);
 		}
-		TestEqual(TEXT("U again: every lamp is dark"), CompareLamps(F), LitBefore);
+		TestTrue(TEXT("U again: every lamp is dark"), Brightest < 0.01f);
 		CompareColours(F);
 	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
+// Lamps that shine on the ground: Crater Crawler (spotlights, with the colour picker) and Aeris 3A (landing gear lamps) on the runway.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspLampsNightTest, "KspUe5.Lamps.Night",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspLampsNightTest::RunTest(const FString& Parameters)
+{
+	using namespace KspLamp;
+	const TCHAR* Crafts[2] = { TEXT("Crater Crawler"), TEXT("Aeris 3A") };
+	const TCHAR* Names[2] = { TEXT("crawler"), TEXT("aeris") };
+	for (int32 Case = 0; Case < 2; ++Case)
+	{
+		FKspGame::Shutdown();
+		{
+			FFlight F(*this);
+			const FString Craft = FPaths::Combine(UKspSimSubsystem::DefaultGameConfig().GameRoot, TEXT("Ships"), TEXT("SPH"), FString(Crafts[Case]) + TEXT(".craft"));
+			if (!F.Start(Names[Case], Craft, TEXT("Runway")))
+			{
+				return false;
+			}
+			// an aircraft rolls on the runway, and rails warp is refused to a moving vessel: KSPCORE_CMD_ACTION_GROUP, KSPActionGroup.Brakes
+			F.Step(2);
+			F.Shell->MutableSim()->SubmitCommand(6, 32, 0);
+			F.Step(400);
+			if (!F.ToNight())
+			{
+				return false;
+			}
+			const double Dark = F.Picture(*FString::Printf(TEXT("%s_off"), Names[Case]), F.Middle(), 25.0);
+			F.Tap(EKeys::U);
+			F.Step(150);
+			const int32 Lit = CompareLamps(F);
+			CompareColours(F);
+			AddInfo(FString::Printf(TEXT("%s: %d lamps lit"), Names[Case], Lit));
+			TestTrue(TEXT("lamps are lit"), Lit > 0);
+			const double Light = F.Picture(*FString::Printf(TEXT("%s_on"), Names[Case]), F.Middle(), 25.0);
+			IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.LampShadows"))->Set(0);
+			F.Step(2);
+			F.Picture(*FString::Printf(TEXT("%s_on_noshadow"), Names[Case]), F.Middle(), 25.0);
+			IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.LampShadows"))->Set(4);
+			if (Dark >= 0.0)
+			{
+				TestTrue(TEXT("the picture with the lamps on is brighter"), Light > Dark * 1.05);
+			}
+
+		}
+		FKspGame::Shutdown();
+	}
+	return true;
+}
+
+// The colour picker: the old spotlights of the stock crafts have none (their configs leave disableColorPicker at true), so the test
+// craft is Crater Crawler with its four spotLight1 renamed to the game's current Illuminator Mk1 (spotLight1.v2, which has it).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspLampsPickerTest, "KspUe5.Lamps.Picker",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspLampsPickerTest::RunTest(const FString& Parameters)
+{
+	using namespace KspLamp;
+	const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ksp"), TEXT("pickercraft")));
+	IFileManager::Get().MakeDirectory(*Dir, true);
+	const FString Craft = FPaths::Combine(Dir, TEXT("illuminator.craft"));
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		const FString Source = FPaths::Combine(UKspSimSubsystem::DefaultGameConfig().GameRoot, TEXT("Ships"), TEXT("SPH"), TEXT("Crater Crawler.craft"));
+		FString Text;
+		if (!TestTrue(TEXT("the craft with the new spotlights"), FFileHelper::LoadFileToString(Text, *Source)))
+		{
+			return false;
+		}
+		Text.ReplaceInline(TEXT("spotLight1_"), TEXT("spotLight1.v2_"));
+		if (!FFileHelper::SaveStringToFile(Text, *Craft) || !F.Start(TEXT("picker"), Craft, TEXT("Runway")) || !F.ToNight())
+		{
+			return false;
+		}
+		F.Tap(EKeys::U);
+		F.Step(150);
+		TestTrue(TEXT("the lamp is lit"), CompareLamps(F) > 0);
+		F.Picture(TEXT("illuminator_white"), F.Middle(), 25.0);
+			{
+				// the part window of a spotlight: its swatch opens the sliders, a click on each sends the colour
+				uint32 Part = 0;
+				int32 Module = -1;
+				TArray<FKspPartWindowItem> Items;
+				for (const FKspLamp& Lamp : F.Sim().Lamps())
+				{
+					F.Sim().ReadPartWindow(Lamp.PartId, Items);
+					if (const FKspPartWindowItem* Picker = Items.FindByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("colorChanger"); }))
+					{
+						Part = Lamp.PartId;
+						Module = Picker->ModuleIndex;
+						break;
+					}
+				}
+				if (TestTrue(TEXT("a lamp whose window has the colour picker"), Part != 0))
+				{
+					FKspPartWindowHost& Host = *F.Shell->GetPartWindow();
+					Host.Open(Part, FVector2D(0.3, 0.3));
+					F.Step();
+					const FString Id = FString::Printf(TEXT("%d_colorChanger"), Module);
+					const TSharedPtr<SWidget> Swatch = Host.GetWindow()->Control(FName(*(TEXT("colour_") + Id)));
+					if (TestTrue(TEXT("the swatch"), Swatch.IsValid()))
+					{
+						StaticCastSharedPtr<SButton>(Swatch)->SimulateClick();
+						F.Step(2);
+						const double Asked[3] = { 1.0, 0.0, 0.25 };
+						const TCHAR* Channel[3] = { TEXT("r"), TEXT("g"), TEXT("b") };
+						for (int32 C = 0; C < 3; ++C)
+						{
+							TestTrue(TEXT("a colour slider"), ClickSlider(*Host.GetWindow(), Host.GetWindow()->Control(FName(*FString::Printf(TEXT("colour_%s_%s"), Channel[C], *Id))), Asked[C]));
+							F.Step(2);
+						}
+						const FKspLamp* Lamp = F.Sim().Lamps().FindByPredicate([Part](const FKspLamp& L) { return L.PartId == Part; });
+						AddInfo(FString::Printf(TEXT("core's lamp colour after the picker: %g %g %g"), Lamp->Color.R, Lamp->Color.G, Lamp->Color.B));
+						TestTrue(TEXT("core has the picked colour"), FMath::IsNearlyEqual(Lamp->Color.R, 1.0f, 0.02f) && Lamp->Color.G < 0.02f && FMath::IsNearlyEqual(Lamp->Color.B, 0.25f, 0.02f));
+						F.Step(5);
+						CompareLamps(F);
+						F.Picture(TEXT("illuminator_coloured"), F.Middle(), 25.0);
+					}
+				}
+			}
+		}
 	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
 	return true;
 }
@@ -494,7 +579,7 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 		}
 		TestEqual(TEXT("each panel is drawn on its part"), F.Extras().FairingMeshes(false).Num(), Count);
 		TestEqual(TEXT("none flies"), F.Extras().FairingMeshes(true).Num(), 0);
-		const FKspFairingPanel& First = Panels[0];
+		const FKspFairingPanel First = Panels[0];
 		AddInfo(FString::Printf(TEXT("fairing: %d panels, %d vertices in the first, texture %s"), Count, First.Vertices.Num(), *First.Texture));
 		for (const UProceduralMeshComponent* Mesh : F.Extras().FairingMeshes(false))
 		{
@@ -519,17 +604,7 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 			return false;
 		}
 		StaticCastSharedPtr<SButton>(Button)->SimulateClick();
-		for (int32 I = 0; I < 4; ++I)
-		{
-			F.Step();
-			F.Sim().ReadFairingPanels(TSet<uint32>(), Panels);
-			FString Line;
-			for (const FKspFairingPanel& P : Panels)
-			{
-				Line += FString::Printf(TEXT("[%u fly %d cap %d v %d i %d at %s] "), P.Id, int32(P.bFlying), int32(P.bCap), P.Vertices.Num(), P.Indices.Num(), *P.Position.ToCompactString());
-			}
-			AddInfo(FString::Printf(TEXT("DBG after %d: %s"), I + 1, *Line));
-		}
+		F.Step(2);
 		TestEqual(TEXT("no panel is left on the part"), F.Extras().FairingMeshes(false).Num(), 0);
 		const TArray<const UProceduralMeshComponent*> Flying = F.Extras().FairingMeshes(true);
 		TestEqual(TEXT("they all fly"), Flying.Num(), Count);
@@ -537,8 +612,10 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
+		// the smallest panels leave at more than a kilometre a second (ejectionForce over their mass) and are gone beyond 1000 m
+		F.Picture(TEXT("fairing_leaving"), At, 22.0);
 		const FVector Before = Flying[0]->GetComponentLocation();
-		F.Step(20);
+		F.Step(6);
 		F.Sim().ReadFairingPanels(TSet<uint32>(), Panels);
 		const TArray<const UProceduralMeshComponent*> Later = F.Extras().FairingMeshes(true);
 		TestTrue(TEXT("a flying panel moves"), !Later.IsEmpty() && (Later[0]->GetComponentLocation() - Before).Size() > 1.0);
@@ -549,7 +626,20 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 		}
 		TestEqual(TEXT("each mesh is where core has its panel"), Placed, Later.Num());
 		F.Picture(TEXT("fairing_flying"), At, 22.0);
-		F.Step(40);
+		// where the panels that are still there are, from the vessel's parts, while the frames pass
+		const uint32 RootPart = First.PartId;
+		for (int32 K = 0; K < 8; ++K)
+		{
+			F.Step(10);
+			F.Sim().ReadFairingPanels(TSet<uint32>(), Panels);
+			const FKspPartState* Root = F.Sim().Parts().FindByPredicate([RootPart](const FKspPartState& P) { return P.Id == RootPart; });
+			FString Line;
+			for (const FKspFairingPanel& P : Panels)
+			{
+				Line += FString::Printf(TEXT("[%u %s] "), P.Id, *(P.Position - Root->Position).ToCompactString());
+			}
+			AddInfo(FString::Printf(TEXT("panels left after %d frames (from the fairing part, cm): %s"), 10 * (K + 1), *Line));
+		}
 		F.Picture(TEXT("fairing_falling"), At, 22.0);
 	}
 	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
