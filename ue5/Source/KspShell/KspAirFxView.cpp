@@ -372,6 +372,9 @@ void UKspAirFxView::UpdateFlames(UWorld* World, const FKspAirFx& Air, const FKsp
 	{
 		FlameMaterial->SetVectorParameterValue(Name, FLinearColor(float(V.X), float(V.Y), float(V.Z), W));
 	};
+	// the game adds these layers in display values, Unreal in linear light: half the value is between the two for the sums of the
+	// overlapping layers (0.25 to 1 in display values)
+	FlameMaterial->SetScalarParameterValue(TEXT("Gain"), 0.5f);
 	Set(TEXT("Flow"), Air.Flow, float(Time));
 	FlameMaterial->SetVectorParameterValue(TEXT("Tint"), FLinearColor(Air.Color.R, Air.Color.G, Air.Color.B, Air.Intensity));
 	FlameMaterial->SetVectorParameterValue(TEXT("P1"), FLinearColor(Air.Length, Air.EdgeFade, Air.Falloff1, Air.Falloff2));

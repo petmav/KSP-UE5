@@ -345,11 +345,11 @@ bool FKspAirFxVapourTest::RunTest(const FString& Parameters)
 	F.Tap(EKeys::Z);
 	F.Tap(EKeys::T);
 	F.Tap(EKeys::SpaceBar);
-	// the game's intensity grows from nothing at the threshold: pictures where it appears and well past it
+	// the game's intensity grows from nothing at the threshold: a picture where it appears on an ascent, and one well past it
 	int32 Shots = 0;
 	float Mach = 0.0f;
-	const float Wanted[] = { 1.0f, 1.3f, 1.6f };
-	for (int32 I = 0; I < 400 && Shots < 3; ++I)
+	const float Wanted[] = { 1.0f };
+	for (int32 I = 0; I < 400 && Shots < 1; ++I)
 	{
 		F.Step(20);
 		const FKspVesselState* Active = F.Sim().ActiveVessel();
@@ -377,6 +377,29 @@ bool FKspAirFxVapourTest::RunTest(const FString& Parameters)
 	if (Shots == 0)
 	{
 		AddError(FString::Printf(TEXT("no vapour: Mach %.2f at the end"), Mach));
+	}
+	// fast and low (500 m/s over the ground at 2 km): the air is thick, the game's vapour is at its strongest
+	if (!F.Console(TEXT("/setorbit Kerbin 313162 0.92233 0 0 0 3.14159 force")))
+	{
+		return true;
+	}
+	for (int32 I = 0; I < 300; ++I)
+	{
+		F.Step(1);
+		if ((F.Air().Flags & KspAirFxFlag::Flames) != 0 && F.Sim().ActiveVessel() && F.Sim().ActiveVessel()->SurfaceSpeed > 100.0f)
+		{
+			break;
+		}
+	}
+	F.Step(10);
+	if (const FKspVesselState* Active = F.Sim().ActiveVessel())
+	{
+		const FKspAirFx Air = F.Air();
+		AddInfo(FString::Printf(TEXT("low and fast: %.0f m/s, Mach %.2f at %.0f m: FxScalar %.3f, state %.3f, intensity %.3f, length %.2f m, volume %.2f, copies on %d meshes"),
+			Active->SurfaceSpeed, Active->Mach, Active->Altitude, Air.FxScalar, Air.State, Air.Intensity, Air.Length, Air.Volume, View.GetFlameMeshes()));
+		TestTrue(TEXT("strong vapour low and fast"), Air.Intensity > 0.02f && Air.State < 0.5f);
+		const FVector Side = FVector::CrossProduct(Air.Flow, F.Up()).GetSafeNormal();
+		F.Picture(TEXT("vapour_low"), F.Box().GetCenter(), Side, 75.0);
 	}
 	return true;
 }
