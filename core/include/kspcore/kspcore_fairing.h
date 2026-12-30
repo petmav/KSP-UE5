@@ -28,6 +28,10 @@ typedef struct kspcore_fairing_panel {
     const int32_t* indices; /* triangles, Unity's winding */
     const char* texture;    /* GameDatabase url of _MainTex (variant applied), "" none */
     const char* normal_map; /* GameDatabase url of _BumpMap, "" none */
+    /* WP-UE-72: what a part variant sets on a side panel's material (ModuleProceduralFairing.cs:591); "" on a cap and without a variant */
+    const char* shader;       /* "shaderName", "" the flight or editor default */
+    const char* specular_map; /* GameDatabase url of _SpecMap, "" none */
+    const char* parameters;   /* the shader's numbers, "_Shininess=0.82;_Opacity=1.0;" */
 } kspcore_fairing_panel;
 
 /* The count, and in *out the array (NULL when empty), valid with everything it points to until the next call or the next kspcore_frame. */

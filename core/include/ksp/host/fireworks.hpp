@@ -39,15 +39,19 @@ private:
         float age = 0.0f, burstAge = 0.0f;
         Vector3d position, velocity;  // scene frame; refreshed while the body lives
         FireworkShellLaunch launch;
+        std::string whistle, explosion, crackle;  // game database names
+        Vector3d gravity;
     };
     void Launch(PartModule& module, const FireworkShellLaunch& launch);
     bool Alive(const Shell& s) const;
     void Read(Shell& s) const;
+    void ConfigureSoundFX(PartModule& module);
 
     physics::PhysicsBubble& bubble_;
     std::vector<Shell> shells_;
     std::vector<kspcore_firework> list_;
     uint32_t nextId_ = 1;
+    std::string whistle_, explosion_;  // what ConfigureSoundFX chose for the launch that follows it
 };
 
 }  // namespace ksp::host

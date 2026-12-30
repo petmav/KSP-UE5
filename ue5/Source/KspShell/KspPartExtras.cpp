@@ -311,7 +311,7 @@ const UMaterialInstanceDynamic* UKspPartExtras::FindColoured(uint32 PartId, int3
 
 UMaterialInterface* UKspPartExtras::PanelMaterial(const FContext& Context, const FKspFairingPanel& Panel)
 {
-	const FString Key = Panel.Texture + TEXT("|") + Panel.NormalMap;
+	const FString Key = Panel.Texture + TEXT("|") + Panel.NormalMap + TEXT("|") + Panel.Shader + TEXT("|") + Panel.SpecularMap + TEXT("|") + Panel.Parameters;
 	if (const TWeakObjectPtr<UMaterialInterface>* Found = PanelMaterials.Find(Key))
 	{
 		return Found->Get();
@@ -324,11 +324,28 @@ UMaterialInterface* UKspPartExtras::PanelMaterial(const FContext& Context, const
 	Data.Colors.Add(TEXT("_SpecColor"), FLinearColor(Spec, Spec, Spec, 1.0f));
 	Data.Scalars.Add(TEXT("_Shininess"), 0.05f);
 	Data.Scalars.Add(TEXT("_Cutoff"), 0.5f);
+	// what the variant sets on the side panels (ModuleProceduralFairing.cs:591). "(Mapped)" (Silver) takes its colour from a reflection the
+	// master material has none of and would be drawn black: it keeps the default shader, with the variant's textures and numbers
+	if (!Panel.Shader.IsEmpty() && !Panel.Shader.Contains(TEXT("(Mapped)")))
+	{
+		Data.Shader = Panel.Shader;
+	}
+	TArray<FString> Settings;
+	Panel.Parameters.ParseIntoArray(Settings, TEXT(";"));
+	for (const FString& Setting : Settings)
+	{
+		FString Name, Value;
+		if (Setting.Split(TEXT("="), &Name, &Value))
+		{
+			Data.Scalars.Add(FName(*Name), FCString::Atof(*Value));
+		}
+	}
 	UKspPartAssets* Assets = Context.Assets;
 	auto Texture = [Assets, &Panel](const TCHAR* Property, bool bNormalMap) -> UTexture2D*
 	{
 		const FString Url = FCString::Strcmp(Property, TEXT("_MainTex")) == 0 ? Panel.Texture
-			: FCString::Strcmp(Property, TEXT("_BumpMap")) == 0 ? Panel.NormalMap : FString();
+			: FCString::Strcmp(Property, TEXT("_BumpMap")) == 0 ? Panel.NormalMap
+			: FCString::Strcmp(Property, TEXT("_SpecMap")) == 0 ? Panel.SpecularMap : FString();
 		return Url.IsEmpty() ? nullptr : Assets->GetTexture(Url, bNormalMap);
 	};
 	UMaterialInterface* Material = Assets->MakeMaterial(Data, Texture);

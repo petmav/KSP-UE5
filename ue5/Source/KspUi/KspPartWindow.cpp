@@ -96,10 +96,18 @@ void SKspPartWindow::Construct(const FArguments& Args, const FKspHudAssets* InAs
 						+ SHorizontalBox::Slot().AutoWidth().Padding(8.0f, 0.0f, 0.0f, 0.0f)[Pin]
 						+ SHorizontalBox::Slot().AutoWidth().Padding(4.0f, 0.0f, 0.0f, 0.0f)[Close]
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)[SAssignNew(Rows, SVerticalBox)]
-					// a pod's grid and one per crew member outgrow the screen: it scrolls
-					+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).MaxDesiredHeight(400.0f)
-						[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(ExtraBox, SBox)]]]
+					// the title stays, what is under it scrolls once the window is as tall as KSP lets it get
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)[SNew(SBox).MaxDesiredHeight_Lambda([this]()
+						{
+							const double Height = GetTickSpaceGeometry().GetLocalSize().Y;
+							// UIPartActionWindow.cs:340: the screen's height less 60 at each edge; 40 of it are the title and the frame
+							return Height > 0.0 ? FOptionalSize(float(FMath::Max(80.0, Height - 2.0 * 60.0 - 40.0))) : FOptionalSize();
+						})
+						[
+							SNew(SScrollBox).Tag("pw_scroll")
+							+ SScrollBox::Slot()[SAssignNew(Rows, SVerticalBox)]
+							+ SScrollBox::Slot()[SAssignNew(ExtraBox, SBox)]
+						]]
 				]
 			]
 		]
@@ -119,8 +127,29 @@ FVector2D SKspPartWindow::Corner() const
 {
 	const FVector2D Size = GetTickSpaceGeometry().GetLocalSize();
 	const FVector2D Window = Frame ? FVector2D(Frame->GetDesiredSize()) : FVector2D::ZeroVector;
+	FVector2D At = Position * Size - FVector2D(bRightCorner ? Window.X : 0.0, 0.0);
+	double Margin = 0.0;
+	if (bBeside)
+	{
+		// GameSettings.PAW_SCREEN_OFFSET_X 200, the window's own screenEdgeOffset 20 (UIPartActionWindow.cs:96)
+		At = Position * Size + FVector2D(bBesideRight ? 200.0 : -200.0 - Window.X, -0.5 * Window.Y);
+		Margin = 20.0;
+	}
 	// all of it stays in the viewport
-	return FVector2D::Max(FVector2D::Min(Position * Size - FVector2D(bRightCorner ? Window.X : 0.0, 0.0), Size - Window), FVector2D::ZeroVector);
+	return FVector2D::Max(FVector2D::Min(At, Size - Window - FVector2D(Margin)), FVector2D(Margin));
+}
+
+void SKspPartWindow::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+	// two ticks: the rows and grids of the first Update have their size then. After that the window stays where it is, as KSP's does
+	const FVector2D Size = AllottedGeometry.GetLocalSize();
+	if (bBeside && Size.X > 0.0 && Size.Y > 0.0 && Frame->GetDesiredSize().Y > 0.0f && ++BesideTicks >= 3)
+	{
+		Position = Corner() / Size;
+		bBeside = false;
+		bRightCorner = false;
+	}
 }
 
 void SKspPartWindow::DragBy(const FVector2D& Delta)
@@ -177,7 +206,7 @@ void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowIte
 		NewKey += FString::Printf(TEXT("%d.%s.%s.%s.%d.%d|"), Item.Kind, *ItemKey(Item), *Item.GuiName, *Item.GroupTitle,
 			int32(Item.GroupName.IsEmpty() || OpenGroups[Item.GroupName]), Item.ControlKind);
 	}
-	NewKey += bPickerOpen ? TEXT("picker|") : TEXT("");
+	NewKey += Picker + TEXT("|");
 	for (const FKspPartResourceRow& Row : Resources)
 	{
 		NewKey += FString::Printf(TEXT("%s.%s.%s.%d.%d|"), *Row.Name, *Row.Title, *Row.Label, int32(Row.bFlowButton), Row.Transfer);
@@ -193,16 +222,24 @@ void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowIte
 		Rebuild(Items);
 		RebuildResources(Resources);
 	}
+	// the colour's bytes are the game's gamma values
+	auto Shown = [](const FLinearColor& Value) { return FSlateColor(FLinearColor::FromSRGBColor(Value.ToFColor(false))); };
 	if (Swatch)
 	{
-		// the colour's bytes are the game's gamma values
-		Swatch->SetBorderBackgroundColor(FSlateColor(FLinearColor::FromSRGBColor(Colour.ToFColor(false))));
+		Swatch->SetBorderBackgroundColor(Shown(Colour));
+	}
+	for (int32 I = 0; I < Swatches.Num() && I < Fields.Num(); ++I)
+	{
+		if (Swatches[I])
+		{
+			Swatches[I]->SetBorderBackgroundColor(Shown(ColourOf(I)));
+		}
 	}
 	for (int32 Channel = 0; Channel < 3; ++Channel)
 	{
-		if (ColourSliders[Channel])
+		if (ColourSliders[Channel] && Fields.IsValidIndex(PickerItem))
 		{
-			ColourSliders[Channel]->SetValue(Colour.Component(Channel));
+			ColourSliders[Channel]->SetValue(ColourOf(PickerItem).Component(Channel));
 		}
 	}
 	for (int32 I = 0; I < Resources.Num(); ++I)
@@ -247,6 +284,10 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 	Sliders.Reset();
 	Sliders.SetNum(Items.Num());
 	Swatch.Reset();
+	Swatches.Reset();
+	Swatches.SetNum(Items.Num());
+	Swatch.Reset();
+	PickerItem = INDEX_NONE;
 	for (TSharedPtr<SSlider>& Slider : ColourSliders)
 	{
 		Slider.Reset();
@@ -278,7 +319,12 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 		}
 		if (Item.Name == TEXT("colorChanger"))
 		{
-			AddColourPicker(Item, Id);
+			AddColourPicker(Item, Id, I, false);
+			return;
+		}
+		if (Item.ControlKind == KspPartControl::Color)
+		{
+			AddColourPicker(Item, Id, I, true);
 			return;
 		}
 		SAssignNew(Values[I], STextBlock).Tag(FName(*(TEXT("pw_value_") + Id))).Font(Assets->Font(10));
@@ -295,6 +341,19 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 					return FReply::Handled();
 				})[Value];
 			Controls.Add(FName(*(FString(bCycle ? TEXT("cycle_") : TEXT("toggle_")) + Id)), Value);
+		}
+		else if (Item.ControlKind == KspPartControl::Choose)
+		{
+			// UIPartActionChooseOption's right arrow: the next name, after the last the first; every click counts
+			Value = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(6.0f, 0.0f))
+				.OnClicked_Lambda([this, I]()
+				{
+					const FKspPartWindowItem& Field = Fields[I];
+					const double Next = Field.ControlValue + 1.0 > Field.ControlMax ? 0.0 : Field.ControlValue + 1.0;
+					OnField.ExecuteIfBound(Field.ModuleIndex, Field.Name, Next, true);
+					return FReply::Handled();
+				})[Value];
+			Controls.Add(FName(*(TEXT("choose_") + Id)), Value);
 		}
 		Rows->AddSlot().AutoHeight()
 		[
@@ -348,19 +407,53 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 	}
 }
 
-void SKspPartWindow::AddColourPicker(const FKspPartWindowItem& Item, const FString& Id)
+FLinearColor SKspPartWindow::ColourOf(int32 Index) const
+{
+	if (Fields[Index].ControlKind != KspPartControl::Color)
+	{
+		return Colour;
+	}
+	const uint32 Value = uint32(Fields[Index].ControlValue);
+	return FLinearColor(((Value >> 16) & 0xFF) / 255.0f, ((Value >> 8) & 0xFF) / 255.0f, (Value & 0xFF) / 255.0f);
+}
+
+void SKspPartWindow::Pick(int32 Index, const FLinearColor& New)
+{
+	FKspPartWindowItem& Field = Fields[Index];
+	if (Field.ControlKind != KspPartControl::Color)
+	{
+		Colour = New;
+		OnColour.ExecuteIfBound(Field.ModuleIndex, Colour);
+		return;
+	}
+	const FColor Bytes = New.ToFColor(false);
+	// kept until core's next list, so that a second channel moved before it starts from this one
+	Field.ControlValue = double((uint32(Bytes.R) << 16) | (uint32(Bytes.G) << 8) | uint32(Bytes.B));
+	OnField.ExecuteIfBound(Field.ModuleIndex, Field.Name, Field.ControlValue, false);
+}
+
+void SKspPartWindow::AddColourPicker(const FKspPartWindowItem& Item, const FString& Id, int32 Index, bool bControl)
 {
 	const FName SwatchName(*(TEXT("colour_") + Id));
+	TSharedPtr<SBorder> Own;
 	const TSharedRef<SWidget> Button = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(2.0f, 1.0f))
-		.OnClicked_Lambda([this]()
+		.OnClicked_Lambda([this, Id]()
 		{
-			bPickerOpen = !bPickerOpen;
+			Picker = Picker == Id ? FString() : Id;
 			return FReply::Handled();
 		})
 		[
 			SNew(SBox).WidthOverride(36.0f).HeightOverride(10.0f)
-			[SAssignNew(Swatch, SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))]
+			[SAssignNew(Own, SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))]
 		];
+	if (bControl)
+	{
+		Swatches[Index] = Own;
+	}
+	else
+	{
+		Swatch = Own;
+	}
 	Controls.Add(SwatchName, Button);
 	Rows->AddSlot().AutoHeight().Padding(0.0f, 1.0f)
 	[
@@ -372,23 +465,47 @@ void SKspPartWindow::AddColourPicker(const FKspPartWindowItem& Item, const FStri
 		]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(10.0f, 0.0f, 0.0f, 0.0f)[Button]
 	];
-	if (!bPickerOpen)
+	if (Picker != Id)
 	{
 		return;
 	}
+	PickerItem = Index;
 	static const TCHAR* const Names[3] = { TEXT("r"), TEXT("g"), TEXT("b") };
 	static const FLinearColor Tints[3] = { FLinearColor(1.0f, 0.2f, 0.2f), FLinearColor(0.2f, 1.0f, 0.2f), FLinearColor(0.3f, 0.5f, 1.0f) };
 	for (int32 Channel = 0; Channel < 3; ++Channel)
 	{
 		SAssignNew(ColourSliders[Channel], SSlider).IsFocusable(false).MouseUsesStep(false).SliderHandleColor(Tints[Channel])
-			.OnValueChanged_Lambda([this, Channel, Module = Item.ModuleIndex](float Value)
+			.OnValueChanged_Lambda([this, Channel, Index](float Value)
 			{
-				Colour.Component(Channel) = Value;
-				OnColour.ExecuteIfBound(Module, Colour);
+				FLinearColor New = ColourOf(Index);
+				New.Component(Channel) = Value;
+				Pick(Index, New);
 			});
 		Controls.Add(FName(*FString::Printf(TEXT("colour_%s_%s"), Names[Channel], *Id)), ColourSliders[Channel]);
 		Rows->AddSlot().AutoHeight()[ColourSliders[Channel].ToSharedRef()];
 	}
+	if (!bControl || Presets.IsEmpty())
+	{
+		return;
+	}
+	const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	for (int32 K = 0; K < Presets.Num(); ++K)
+	{
+		const TSharedRef<SWidget> Preset = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(2.0f, 1.0f))
+			.OnClicked_Lambda([this, Index, Value = Presets[K]]()
+			{
+				Pick(Index, Value);
+				return FReply::Handled();
+			})
+			[
+				SNew(SBox).WidthOverride(18.0f).HeightOverride(10.0f)
+				[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+					.BorderBackgroundColor(FSlateColor(FLinearColor::FromSRGBColor(Presets[K].ToFColor(false))))]
+			];
+		Controls.Add(FName(*FString::Printf(TEXT("preset_%d_%s"), K, *Id)), Preset);
+		Row->AddSlot().AutoWidth().Padding(0.0f, 0.0f, 3.0f, 0.0f)[Preset];
+	}
+	Rows->AddSlot().AutoHeight()[Row];
 }
 
 void SKspPartWindow::RebuildResources(const TArray<FKspPartResourceRow>& Resources)

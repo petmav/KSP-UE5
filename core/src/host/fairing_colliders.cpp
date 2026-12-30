@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/dotnet/number.hpp"
 #include "ksp/modules/module_part_variants.hpp"
 
 #include "ksp/modules/fairing_panel.hpp"
@@ -98,6 +99,25 @@ std::vector<ColliderProxy> ClosedSections(const ModuleProceduralFairing& fairing
     return out;
 }
 
+namespace {
+// What ApplyVariantToPanel sets on a side panel's material beside the textures (ModuleProceduralFairing.cs:591, PartVariant.cs:408
+// UpdateMaterialFromExtraInfo): a number is set as such; any other value is a texture where its url has the panel material's name, "Flight"
+// left out ("FairingsMat"). A "(Mapped)" shader without its _SpecMap goes back to the default one.
+void ReadVariantMaterial(const PartVariant& variant, FairingTextures& t) {
+    for (const auto& info : variant.extraInfo) {
+        if (info.Value().empty()) continue;
+        float number = 0.0f;
+        if (dotnet::TryParseSingle(info.Value(), number)) {
+            t.parameters += info.Name() + "=" + info.Value() + ";";
+        } else if (info.Name() == "_SpecMap" && info.Value().find("FairingsMat") != std::string::npos) {
+            t.specularMap = info.Value();
+        }
+    }
+    t.shader = variant.GetExtraInfoValue("shaderName");
+    if (t.shader.find("(Mapped)") != std::string::npos && t.specularMap.empty()) t.shader.clear();
+}
+}  // namespace
+
 FairingTextures TexturesOf(Part& part, const ModuleProceduralFairing& fairing) {
     FairingTextures t;
     t.texture[0] = fairing.Get<std::string>("TextureURL");
@@ -111,6 +131,7 @@ FairingTextures TexturesOf(Part& part, const ModuleProceduralFairing& fairing) {
             t.texture[0] = url;
             t.normalMap[0] = variant->GetExtraInfoValue("FairingsNormalURL");
         }
+        if (variant != nullptr) ReadVariantMaterial(*variant, t);
     }
     return t;
 }

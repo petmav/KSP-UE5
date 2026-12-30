@@ -216,7 +216,11 @@ void UKspEffectsView::UpdateVoices(UWorld* World, const FKspFxFrame& Fx, const F
 		Voice.Clip = GetClip(State.Clip, State.ClipFile);
 		FTransform Where = Frame.Camera;
 		bool bShown = false;
-		const bool bPresent = FindNode(State.PartId, State.Node, Where, bShown);
+		const bool bPresent = State.bAtPlace || FindNode(State.PartId, State.Node, Where, bShown);
+		if (State.bAtPlace)
+		{
+			Where = FTransform(State.Place - Frame.Origin);
+		}
 		const double Metres = FVector::Dist(Eye, Where.GetLocation()) / FKspAxis::CmPerMetre;
 		Voice.Rolloff = FMath::Lerp(1.0f, Rolloff(Metres, State.MinDistance, State.MaxDistance), State.SpatialBlend);
 		Voice.AppliedVolume = State.Volume * Voice.Rolloff;
@@ -287,9 +291,13 @@ void UKspEffectsView::UpdateVoices(UWorld* World, const FKspFxFrame& Fx, const F
 		++OneShotTotal;
 		FTransform Where = Frame.Camera;
 		bool bShown = false;
-		if (!World || !FindNode(Event.PartId, Source ? Source->State.Node : INDEX_NONE, Where, bShown))
+		if (!World || (!Event.bAtPlace && !FindNode(Event.PartId, Source ? Source->State.Node : INDEX_NONE, Where, bShown)))
 		{
 			continue;
+		}
+		if (Event.bAtPlace)
+		{
+			Where = FTransform(Event.Place - Frame.Origin);
 		}
 		const float Blend = Source ? Source->State.SpatialBlend : 1.0f;
 		USoundWaveProcedural* Wave = nullptr;

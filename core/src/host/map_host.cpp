@@ -248,6 +248,16 @@ void Clear() {
     R().waypoints.clear();
     R().orbits.clear();
     R().nav = NavState();
+    // the next session installs its own; capi.lifetime wants no hook left that points here
+    FinePrint::WaypointManagerSeam::addWaypoint = nullptr;
+    FinePrint::WaypointManagerSeam::removeWaypoint = nullptr;
+    FinePrint::WaypointManagerSeam::findWaypoint = nullptr;
+    L::waypointManagerPresent = nullptr;
+    L::lateralDistanceToVessel = nullptr;
+    L::navWaypoint = nullptr;
+    L::setupOrbitRenderer = nullptr;
+    L::cleanupOrbitRenderer = nullptr;
+    L::orbitRendererDriverOrbit = nullptr;
 }
 
 }  // namespace MapRegistry

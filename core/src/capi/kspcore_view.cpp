@@ -264,6 +264,10 @@ void Fill(Cache& c, const ksp::ui::HudState& h, bool owned) {
     c.flight.sas_shown = h.status.sasShown;
     c.flight.sas_usable = h.status.sasUsable;
     c.flight.sas_lit = h.status.sasLit;
+    c.flight.ctrl_pitch = h.status.pitch, c.flight.ctrl_yaw = h.status.yaw, c.flight.ctrl_roll = h.status.roll;
+    c.flight.ctrl_x = h.status.x, c.flight.ctrl_y = h.status.y, c.flight.ctrl_z = h.status.z;
+    c.flight.precision_mode = h.status.precisionMode ? 1 : 0;
+    c.flight.atmosphere = h.status.atmosphere;
 
     c.patchData = h.patches;
     c.patchPoints.reserve(c.patchData.size());

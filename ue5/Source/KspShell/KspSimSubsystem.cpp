@@ -24,6 +24,7 @@
 #include "KspFx.h"
 #include "KspMapValues.h"
 #include "KspAirFxView.h"
+#include "KspFireworkView.h"
 #include "KspMapExtras.h"
 #include "KspMapView.h"
 #include "KspInteriorHost.h"
@@ -380,6 +381,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 		{
 			AirFx->Reset();
 		}
+		if (Fireworks)
+		{
+			Fireworks->Reset();
+		}
 	}
 	if (Scenery)
 	{
@@ -480,6 +485,11 @@ void UKspSimSubsystem::StopSim()
 		{
 			AirFx->Reset();
 			AirFx = nullptr;
+		}
+		if (Fireworks)
+		{
+			Fireworks->Reset();
+			Fireworks = nullptr;
 		}
 	}
 	if (Scenery)
@@ -782,6 +792,12 @@ void UKspSimSubsystem::Place()
 	if (SceneView)
 	{
 		SceneView->Place();
+		if (bPresent && Tutorial)
+		{
+			// a lesson starts at the space center and goes on in the editor
+			Tutorial->SetLayer(KspScreenLayer::SceneLesson);
+			Tutorial->Update(GetWorld(), *Sim, EnsureHudAssets(), EnsurePartAssets(), FrameDt);
+		}
 		return;
 	}
 	const FKspVesselState* Active = Sim->ActiveVessel();
@@ -1111,6 +1127,17 @@ void UKspSimSubsystem::SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D
 
 // ---- HUD ------------------------------------------------------------------------------------------------------------------
 
+TSharedPtr<FKspHudAssets> UKspSimSubsystem::EnsureHudAssets()
+{
+	if (!HudAssets)
+	{
+		FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
+		FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
+		HudAssets = MakeShared<FKspHudAssets>(Art);
+	}
+	return HudAssets;
+}
+
 void UKspSimSubsystem::UpdateHud()
 {
 	if (CVarKspHud.GetValueOnGameThread() == 0)
@@ -1124,10 +1151,7 @@ void UKspSimSubsystem::UpdateHud()
 	}
 	if (!Hud)
 	{
-		FString Art = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets")));
-		FParse::Value(FCommandLine::Get(), TEXT("KspHudAssets="), Art);
-		const TSharedRef<FKspHudAssets> Assets = MakeShared<FKspHudAssets>(Art);
-		HudAssets = Assets;
+		const TSharedRef<FKspHudAssets> Assets = EnsureHudAssets().ToSharedRef();
 		Hud = SNew(SKspHud, Assets).OnCommand(FKspHudCommand::CreateUObject(this, &UKspSimSubsystem::SubmitHudCommand))
 			.OnMissionDialog(FSimpleDelegate::CreateWeakLambda(this, [this]() { bCloseMissionDialog = true; }));
 	}
@@ -1160,6 +1184,7 @@ void UKspSimSubsystem::UpdateHud()
 	EvaHost->Update(GetWorld(), *Sim, &Hud->GetAssets(), Data.Messages, FrameDt);
 	Data.Messages.Append(EvaHost->GetMessages());   // the kerbal's key prompts, which core keeps apart
 	// a running lesson: its window, and what its input locks and navball toggle do to the HUD (WP-UE-57)
+	Tutorial->SetLayer(KspScreenLayer::Dialogs);
 	Tutorial->Update(GetWorld(), *Sim, HudAssets, EnsurePartAssets(), FrameDt);
 	Hud->SetLesson(Tutorial->GetLocks(), Tutorial->HasLesson() && Tutorial->GetState().bActive ? TOptional<bool>(Tutorial->GetState().bNavballShown) : TOptional<bool>());
 	Hud->Update(Data);
@@ -1617,6 +1642,28 @@ void UKspSimSubsystem::UpdateEffects()
 		}
 	}
 	AirFx->AddEffects(Air, Anchor, AirContext, Frame, Fx);
+	// the fireworks' shells and bursts (WP-UE-72)
+	if (!Fireworks)
+	{
+		Fireworks = NewObject<UKspFireworkView>(this);
+		Fireworks->AssetDir = FKspGame::GetConfig().ExtractionRoot;
+	}
+	TArray<FKspFirework> Shells;
+	Sim->ReadFireworks(Shells);
+	FKspFireworkContext FireworkContext;
+	FireworkContext.Parts = &PartInstances;
+	FireworkContext.Dt = Frame.Dt;
+	FireworkContext.bPaused = Frame.bPaused;
+	FireworkContext.bHidden = Frame.bHidden;
+	FireworkContext.GameRoot = FKspGame::GetConfig().GameRoot;
+	for (const FKspFirework& Shell : Shells)
+	{
+		if (const FKspPartState* Launcher = Sim->Parts().FindByPredicate([&Shell](const FKspPartState& P) { return P.Id == Shell.PartId; }))
+		{
+			FireworkContext.PartRotations.Add(Shell.PartId, Launcher->Rotation);
+		}
+	}
+	Fireworks->AddEffects(GetWorld(), Shells, Anchor, FireworkContext, Frame, Fx);
 	Effects->Update(GetWorld(), Fx, Frame, *PartAssets, FindNode);
 	AirFx->Update(GetWorld(), Air, AirContext);
 }

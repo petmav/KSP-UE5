@@ -28,7 +28,7 @@ private:
         float scale = 1.0f;
         std::vector<float> positions, normals, uvs;
         std::vector<int32_t> indices;
-        std::string texture, normalMap;
+        std::string texture, normalMap, shader, specularMap, parameters;
         bool listed = false;
     };
     Shape& Of(const std::shared_ptr<ProceduralFairings::FairingPanel>& panel, float scale, const FairingTextures& textures);

@@ -544,7 +544,14 @@ static void fireworks_case(const char* craft) {
     frames(3);
     count("fireworks: one shell", (int)fireworks(&list), 1);
     if (fireworks(&list) != 1) return;
-    count("fireworks: it flies", (int)list[0].flags, KSPCORE_FIREWORK_FLYING);
+    count("fireworks: it flies", (int)(list[0].flags & (KSPCORE_FIREWORK_FLYING | KSPCORE_FIREWORK_BURST)), KSPCORE_FIREWORK_FLYING);
+    /* launched on the pad: it sounds, and gravity pulls its sparks (WP-UE-72) */
+    count("fireworks: it sounds in the atmosphere", (int)(list[0].flags & KSPCORE_FIREWORK_ATMOSPHERE), KSPCORE_FIREWORK_ATMOSPHERE);
+    count("fireworks: the whistle of the part", strcmp(list[0].whistle_clip, "Squad/Sounds/fireworks_whistle") == 0, 1);
+    count("fireworks: one of the first two explosions", strcmp(list[0].explosion_clip, "Squad/Sounds/fireworks_explosion_2") == 0 ||
+          strcmp(list[0].explosion_clip, "Squad/Sounds/fireworks_explosion_3") == 0, 1);
+    verdict("fireworks: gravity on the sparks (m/s^2)", sqrt(list[0].gravity[0] * list[0].gravity[0] + list[0].gravity[1] * list[0].gravity[1] +
+            list[0].gravity[2] * list[0].gravity[2]), 9.0, 10.0);
     verdict("fireworks: green burst (r, g, b as 4r + 2g + b)", 4 * list[0].burst_color[0][0] + 2 * list[0].burst_color[0][1] + list[0].burst_color[0][2], 2.0, 2.0);
     verdict("fireworks: blue trail", 4 * list[0].trail_color[0][0] + 2 * list[0].trail_color[0][1] + list[0].trail_color[0][2], 1.0, 1.0);
     verdict("fireworks: bursts at the launcher's flight duration (s)", list[0].burst_time, 5.0, 5.0);
@@ -570,7 +577,7 @@ static void fireworks_case(const char* craft) {
     }
     frames(240);
     count("fireworks: listed", (int)fireworks(&list), 1);
-    if (fireworks(&list) == 1) count("fireworks: it has burst", (int)list[0].flags, KSPCORE_FIREWORK_BURST);
+    if (fireworks(&list) == 1) count("fireworks: it has burst", (int)(list[0].flags & (KSPCORE_FIREWORK_FLYING | KSPCORE_FIREWORK_BURST)), KSPCORE_FIREWORK_BURST);
     frames(150);
     count("fireworks: gone after the burst's duration", (int)fireworks(&list), 0);
 }

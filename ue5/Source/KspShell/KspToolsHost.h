@@ -41,6 +41,8 @@ public:
 		bool bEditor = false;
 		/** The editor: the name of the part it holds, "" for none. */
 		FString EditorHeld;
+		/** The editor holds something: a part with others on it too, which names no part for a slot. */
+		bool bEditorHolds = false;
 	};
 	/** After core's frame: the clicks since the last call as calls, then what is shown. Assets null: everything is hidden. */
 	void Update(const FContext& Context);

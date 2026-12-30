@@ -543,7 +543,7 @@ void SKspEditorUi::Update(const FKspEditorUiData& Data, const FKspEditorUiState&
 	Controls["sub_save"]->SetEnabled(V.bHeld);
 	ActionPanel->SetVisibility(State.bActions ? EVisibility::Visible : EVisibility::Collapsed);
 
-	FString Key = FString::Printf(TEXT("%d.%d|"), State.Group, State.Category);
+	FString Key = FString::Printf(TEXT("%d.%d.%d|"), State.Group, State.Category, int32(State.bLesson));
 	for (const FKspEditorCategory& C : Data.Categories)
 	{
 		Key += FString::Printf(TEXT("%d:%d;"), C.Index, C.PartCount);
@@ -664,7 +664,7 @@ void SKspEditorUi::RebuildCategories(const FKspEditorUiData& Data, const FKspEdi
 	{
 		const FString Label = C.Title.IsEmpty() ? C.Name : C.Title;
 		Wrap->AddSlot()[Button(FName(*FString::Printf(TEXT("cat_%d_%d"), C.Group, C.Index)), Label,
-			[this, G = C.Group, I = C.Index]() { Send("Category", G, I); }, 10.0f, C.Index == State.Category, C.PartCount > 0)];
+			[this, G = C.Group, I = C.Index]() { Send("Category", G, I); }, 10.0f, C.Index == State.Category, C.PartCount > 0 || State.bLesson)];
 	}
 	Categories->AddSlot().AutoHeight().Padding(0.0f, 3.0f, 0.0f, 0.0f)[Wrap];
 }
