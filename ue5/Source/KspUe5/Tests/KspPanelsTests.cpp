@@ -725,45 +725,4 @@ bool FKspPanelsRealSceneTest::RunTest(const FString&)
 	return true;
 }
 
-/** Each anti-aliasing method over a ship in orbit, the origin shifting every step: what smears is for the eye (Saved/Panels/aa_*). */
-KSP_PANELS_TEST(FKspAntiAliasingPictureTest, "KspUe5.Panels.AntiAliasing")
-bool FKspAntiAliasingPictureTest::RunTest(const FString&)
-{
-	if (!NeedsRenderer(*this))
-	{
-		return true;
-	}
-	FFlight F(*this);
-	F.bRealGame = true;
-	if (!F.Start(TEXT("panels_aa")))
-	{
-		return false;
-	}
-	const FKspConsoleReply Moved = FKspDebug::Execute(*F.Shell->MutableSim(), TEXT("/setorbit Kerbin 700000 0 0 0 0 0 force"));
-	TestTrue(*FString::Printf(TEXT("set orbit: %s"), *Moved.Text), Moved.Status == KspConsoleStatus::Ok);
-	F.Step(100);
-	IConsoleVariable* Method = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
-	const int32 Was = Method->GetInt();
-	ON_SCOPE_EXIT { Method->Set(Was, ECVF_SetByCode); };
-	for (const int32 Value : { 0, 1, 2, 4 })
-	{
-		Method->Set(Value, ECVF_SetByCode);
-		const AKspCamera* Player = F.Shell->GetCamera();
-		FKspShot Shot(F.World.World);
-		// a scene capture leaves anti-aliasing out unless asked: the pictures are to look as a player's view does
-		Shot.Actor->GetCaptureComponent2D()->ShowFlags.SetAntiAliasing(true);
-		Shot.Actor->GetCaptureComponent2D()->ShowFlags.SetTemporalAA(true);
-		Shot.Take(F.World.World, Player->GetActorLocation(), Player->GetActorRotation(), double(F.Sim().Camera().VerticalFov));
-		for (int32 I = 0; I < 30; ++I)
-		{
-			F.Step(1);
-			Shot.Actor->SetActorLocationAndRotation(Player->GetActorLocation(), Player->GetActorRotation());
-			F.World.World->SendAllEndOfFrameUpdates();
-			Shot.TakeFinal();
-		}
-		TestTrue(TEXT("a picture"), Shot.SavePng(FPaths::ProjectSavedDir() / TEXT("Panels") / FString::Printf(TEXT("aa_%d.png"), Value)));
-	}
-	return true;
-}
-
 #endif

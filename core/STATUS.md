@@ -13128,6 +13128,8 @@ The shell half is in `ue5/` (see `ue5/STATUS.md`). Core changes are small: `kspc
 (before, only into `core/testdata`). A shell has to pass the CommNet stations before it makes or loads a game: a game made without them has CommNet off.
 Core makes its host on the first call that needs one, so the shell lists the saves first.
 
+Own run with `origin/main` (8eabbc483) merged: `capi.scene_cameras`, the four `capi.commnet*` and `capi.fairing_deploy` pass, 6 of 6. The complete
+suite was not run here (CI).
 
 ## WP-FIX-26: how the panels of a deployed fairing leave (branch `wpfix26`, from `wpue48`)
 

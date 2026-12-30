@@ -1709,15 +1709,19 @@ part window, panels fly).
 - The mode button of the signal display steps forward only; signal bars have no tooltip; no tooltip rides on the map lines. Map lines are 2.5 px.
 - Anti-aliasing: KSP's off / 2x / 4x / 8x MSAA needs a forward renderer. Mapped to off, FXAA, TAA, TSR. The project default stays off, and
   automation does not apply the setting at start (it compares pixels). The variable is set at code priority, since `DefaultEngine.ini` outranks a
-  game setting. A scene capture does not follow the variable, so these pictures come from `Scripts/fly.ps1` (now quoting a game root with spaces).
+  game setting. Only the menu start applies the settings file: a `-KspLaunch` run does not, and a scene capture does not follow the variable.
+  Pictures: `Scripts/fly.ps1 -Extra "-ini:Engine:[/Script/Engine.RendererSettings]:r.AntiAliasingMethod=N"` at launch: 1, 2 and 4 smooth struts and
+  edges, no smear on the slowly climbing ship. `fly.ps1` now quotes a game root that has spaces.
 
 **Fixed on the way**
 
 - The clock mode button: it had the alarm button's sprite of the same name, and no label.
 - `KspUe5.Panels.*` started with the settings file of the last run; `F10` saves its mode, so the temperature test depended on the run count.
 
-**Tests**: `KspUe5.Editor.Camera`, `KspUe5.Space.Asteroid`, `KspUe5.Panels.CommNet` / `RealScene` / `AntiAliasing`, the choices in `KspUe5.Menu.Settings`.
+**Tests**: `KspUe5.Editor.Camera`, `KspUe5.Space.Asteroid`, `KspUe5.Panels.CommNet` / `RealScene`, the choices in `KspUe5.Menu.Settings`.
 
-**Not checked**: camera shake in a running flight; a comet's coma and tail (assets not extracted); the tracking station's list and network; tooltips
+**Not checked**: TAA / TSR smear on stars, or at orbital speed with the origin shifting (one still per method); camera shake in a running flight; a comet's coma and tail (assets not extracted); the tracking station's list and network; tooltips
 as drawn (their texts are set); anything against a running KSP.
 
+Last run (2026-12-31, rendered, game data from the unmodded install): groups Hud, FlightScreen, Menu, Input, Panels, Space, Editor and
+Career, 33 of 33 passed.
