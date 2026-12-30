@@ -3,6 +3,8 @@
 //
 //   FlagDecalBackground  the flag parts hold every size, orientation and panel at once (up to 34 colliders); the module keeps one of them active
 //                        (FlagDecalBackground.cs:417 EnableCurrentFlagMesh, the MESH nodes of :560 OnLoad)
+//   CModuleLinkedMesh    a strut's or a fuel line's far end (obj_targetAnchor with obj_targetCollider): with a target it stands at the target, without one it is
+//                        off (CompoundParts/CModuleLinkedMesh.cs:95 OnStart, :130 OnTargetSet, :179 OnTargetLost). WP-FIX-26, for the colliders only
 //   ModuleLight          the two lamps that can be aimed: ModuleLight.cs:419 ModifyLightVector (called from OnStart and whenever an angle changes)
 #pragma once
 
@@ -40,6 +42,11 @@ struct LampPose {
     Quaternionf bothRotation = Quaternionf::identity(), rotateRotation = Quaternionf::identity(), pitchRotation = Quaternionf::identity();
 };
 LampPose LampPoseOf(const PartModule& light, const mu::PartModelRig& rig);
+
+// The far end of a compound part's model in flight, put into `rig` (a copy of the part's). At the prefab's place the end is a sphere in the open, 1.7 m beside
+// a strut: it held the halves of a jettisoned fairing. false: the part is no such part, or has not started (OnStart is what switches the end off, so the
+// colliders PutShipToGround measures are still the prefab's); `rig` is as it was then.
+bool PoseLinkedMesh(const Part& part, mu::PartModelRig& rig);
 
 // The transforms of the part's model that its modules switch on and off (GameObject.SetActive) or hand to another part or throw away, by module:
 // ModulePartVariants (GAMEOBJECTS), FlagDecalBackground (MESH), ModuleJettison, ModuleAnchoredDecoupler, ModuleStructuralNode, ModuleServiceModule,
