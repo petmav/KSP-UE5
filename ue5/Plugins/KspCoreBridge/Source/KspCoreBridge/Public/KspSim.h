@@ -520,6 +520,7 @@ private:
 	friend struct FKspAudio;
 	friend struct FKspEva;
 	friend struct FKspPanels;
+	friend struct FKspSettings;
 
 	void RefreshViews();
 

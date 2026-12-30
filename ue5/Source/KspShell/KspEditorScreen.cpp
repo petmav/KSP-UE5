@@ -118,6 +118,7 @@ void FKspEditorScreen::BeforeFrame(const FKspInputFrame& Input, double Dt)
 	}
 	if (!bFocus)
 	{
+		Orbit.Keys.Read();
 		Orbit.Update(Input, Dt, Input.bUiHoverLock || IsPointerOverUi());   // the lock: also over the debug window
 	}
 	FKspEditor::SetCamera(*Core, Orbit.GetLocation(), Orbit.GetRotation(), FKspEditorCamera::VerticalFovDegrees, FKspEditorCamera::NearClipCm);

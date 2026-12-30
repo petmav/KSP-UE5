@@ -37,6 +37,9 @@ struct FKspMapLine
 	FName Tag;
 	/** Unreal units in scaled space: core's sample / 6000. */
 	TArray<FVector> Points;
+	/** A patch line as drawn: a spline through Points, SplineSteps pieces each. Empty: Points themselves are drawn. */
+	TArray<FVector> Curve;
+	static constexpr int32 SplineSteps = 8;
 	FLinearColor Color = FLinearColor::White;
 	/** A flight plan patch (KSP's dotted line material). */
 	bool bDashed = false;

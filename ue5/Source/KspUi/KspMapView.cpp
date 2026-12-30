@@ -12,6 +12,40 @@
 
 namespace
 {
+	/**
+	 * PatchRendering draws its 48 samples (PatchedConicRenderer.patchSamples) as a spline, VectorLine.MakeSpline over 4 interpolations
+	 * each (PatchRendering.cs:557). Vectrosity is not decompiled: a Catmull-Rom spline, closed for a whole orbit that ends where it began.
+	 */
+	TArray<FVector> SplinePoints(const TArray<FVector>& In, bool bFinal)
+	{
+		constexpr int32 Steps = FKspMapLine::SplineSteps;
+		const int32 N = In.Num();
+		if (N < 3)
+		{
+			return {};
+		}
+		double Longest = 0.0;
+		for (int32 I = 0; I + 1 < N; ++I)
+		{
+			Longest = FMath::Max(Longest, FVector::Dist(In[I], In[I + 1]));
+		}
+		const bool bClosed = bFinal && FVector::Dist(In[0], In[N - 1]) <= 1.5 * Longest;
+		const auto At = [&In, N, bClosed](int32 I) { return In[bClosed ? ((I % N) + N) % N : FMath::Clamp(I, 0, N - 1)]; };
+		TArray<FVector> Out;
+		Out.Reserve(N * Steps + 1);
+		for (int32 I = 0; I < (bClosed ? N : N - 1); ++I)
+		{
+			const FVector P0 = At(I - 1), P1 = At(I), P2 = At(I + 1), P3 = At(I + 2);
+			for (int32 S = 0; S < Steps; ++S)
+			{
+				const double T = double(S) / Steps, T2 = T * T, T3 = T2 * T;
+				Out.Add(0.5 * (2.0 * P1 + (P2 - P0) * T + (2.0 * P0 - 5.0 * P1 + 4.0 * P2 - P3) * T2 + (3.0 * P1 - P0 - 3.0 * P2 + P3) * T3));
+			}
+		}
+		Out.Add(At(bClosed ? N : N - 1));
+		return Out;
+	}
+
 	/** ScaledSpace.InverseScaleFactor's reciprocal (ScaledSpace.cs:16): world metres per scaled unit; positions here are in cm. */
 	constexpr double ScaleFactor = 6000.0;
 	/** ASSUMPTION: the gizmo's handle length on screen (the ManeuverGizmo prefab's geometry is not extracted). */
@@ -214,6 +248,7 @@ void SKspMapView::BuildLines()
 		{
 			Line.Points.Add(ToScaled(Point));
 		}
+		Line.Curve = SplinePoints(Line.Points, P.EndTransition == KspTransition::Final);
 	}
 }
 
@@ -666,11 +701,14 @@ int32 SKspMapView::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, co
 		};
 		bool bPreviousVisible = false;
 		FVector2D Previous;
-		for (int32 I = 0; I < Line.Points.Num(); ++I)
+		const TArray<FVector>& Drawn = Line.Curve.IsEmpty() ? Line.Points : Line.Curve;
+		const int32 Steps = Line.Curve.IsEmpty() ? 1 : FKspMapLine::SplineSteps;
+		for (int32 I = 0; I < Drawn.Num(); ++I)
 		{
 			FVector2D Screen;
-			const bool bVisible = Project(Line.Points[I], Size, Screen) && !Occluded(Line.Points[I]);
-			const bool bGap = Line.bDashed && (I % 2) == 0;
+			const bool bVisible = Project(Drawn[I], Size, Screen) && !Occluded(Drawn[I]);
+			// dashes go by the sample the segment ends at, not by the spline's pieces
+			const bool bGap = Line.bDashed && ((I + Steps - 1) / Steps % 2) == 0;
 			if (bVisible && bPreviousVisible && !bGap)
 			{
 				if (Run.IsEmpty())

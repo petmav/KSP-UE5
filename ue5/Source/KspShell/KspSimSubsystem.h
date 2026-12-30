@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
 #include "InputCoreTypes.h"
+#include "KspEngineSettings.h"
 #include "KspPartModel.h"
 #include "KspRenderAnchor.h"
 #include "KspSim.h"
@@ -193,6 +194,18 @@ public:
 	TFunction<bool(FKspInputFrame&)> InputSource;
 	/** The input device of the running sim (keys and mouse as Slate delivers them); null without a sim. */
 	FKspInputDevice* GetInputDevice() const { return InputDevice.Get(); }
+
+	// the settings screens (WP-UE-50)
+	/** The settings.cfg the shell owns: beside the saves folder, never in the game's folder. */
+	FString GetSettingsFile() const;
+	/** The engine's part of the loaded settings at a session's start (FKspEngineSettings::ApplyAll). Needs a sim. */
+	void ApplyStartupSettings();
+	/** The engine's part of the settings, as last applied. */
+	FKspEngineSettings EngineSettings;
+	/** Takes the frame's input while it returns true (the binding dialog); core then gets none of its keys, buttons or mouse moves. */
+	TFunction<bool(const FKspInputFrame&)> InputCapture;
+	/** While core's frames are held (main menu) nobody takes input: this hands one frame of it to InputCapture. */
+	void PumpCapturedInput();
 
 	// the editor's part (WP-UE-41)
 	/** The view of a scene that is not the flight; null otherwise. The owner clears it before it dies. */

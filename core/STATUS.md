@@ -13045,3 +13045,10 @@ is the one Unreal had. Nothing in `src/` changed.
 ## WP-UE-43: flight information panels in Unreal (branch `wpue43`)
 
 The shell half of WP-43d is in `ue5/` (see `ue5/STATUS.md`); core is unchanged.
+
+## WP-UE-50: the settings screens in Unreal (branch `wpue50`)
+
+The Unreal half of WP-50b (`ue5/STATUS.md`). Core got one addition: `kspcore_settings_key_codes` (`GameHost::SettingsKeyCodes`), the two
+key codes of a `GameSettings` key binding by its field name, for the keys the shell reads itself; checked in `capi.settings_screen`, which
+passed in an own run. No state hash path changed. Left: the input device reports no joystick names or axes; the shell passes no keyboard
+locale name and no Making History.

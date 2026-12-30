@@ -231,6 +231,11 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 	auto AddItem = [this, &Items](int32 I)
 	{
 		const FKspPartWindowItem& Item = Items[I];
+		// UIPartActionVariantSelector: ModulePartVariants' variantIndex is the list of variants, never a value row
+		if (Item.Control == TEXT("UI_VariantSelector"))
+		{
+			return;
+		}
 		const FString Id = ItemKey(Item);
 		++ShownCount;
 		if (Item.Kind == KspPartItem::Event)
