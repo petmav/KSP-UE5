@@ -59,6 +59,7 @@
 #include "ksp/host/claw_ray.hpp"
 #include "ksp/host/fairing_colliders.hpp"
 #include "ksp/host/fairing_panels.hpp"
+#include "ksp/host/fireworks.hpp"
 #include "ksp/physics/physical_object.hpp"
 #include "ksp/host/model_rules.hpp"
 #include "ksp/host/moving_colliders.hpp"
@@ -575,6 +576,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<PartModelHost> models;              // WP-UE-10: the loaded parts' models and the modules that move them
     std::unique_ptr<MovingColliders> movers;            // WP-FIX-17: the colliders that ride on them
     std::unique_ptr<FairingColliders> fairings;         // WP-FIX-19: a fairing's panels, on it and flying off
+    std::unique_ptr<Fireworks> fireworks;               // WP-FIX-27 (kspcore_firework.h)
     std::unique_ptr<FxHost> fxHost;                         // WP-UE-16b: effects (before `models` in destruction order)
     std::unique_ptr<EvaHost> eva;                           // WP-32b: kerbals outside the ship
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
@@ -668,6 +670,7 @@ struct GameHost::Impl::Flight {
             if (std::string(p.bodyName) == "Kerbin" && std::string(p.name) == "KSC") return p;
         throw std::runtime_error("no stock Kerbin/KSC PQSCity");
     }
+    int SpawnObject(const std::string& siteName, std::string* title) const;
     void WorldPose(int i, Vector3d& pos, QuaternionD& rot) {
         CelestialBody& kerbin = im.Kerbin();
         const QuaternionD cityRot(city->localRotation);
@@ -986,6 +989,12 @@ GameHost::Impl::Flight::~Flight() {
     eva.reset();  // after the kerbals' parts, before the bubble
     RemoveClawRay();
     fairings.reset();
+    fireworks.reset();
+    FireworkEnvironment::cannon = nullptr;
+    FireworkEnvironment::activeVesselInAtmosphere = nullptr;
+    FireworkEnvironment::krakensbaneFrameSpeed = nullptr;
+    FireworkEnvironment::vesselRbVelocityD = nullptr;
+    FireworkEnvironment::setTertiaryColorVisible = nullptr;
     movers.reset();
     wheels.reset();
     ClearFlightHooks();
@@ -1024,6 +1033,8 @@ GameHost::Impl::Flight::~Flight() {
     OrbitPhysicsManager::env = OrbitPhysicsManager::Environment{};
     FlightScene::hooks = FlightScene::Hooks{};
     DockingEnvironment::modelTransformPose = nullptr;
+    DockingEnvironment::rotationTransformEuler = nullptr;
+    DockingEnvironment::setRotationTransformLocalRotation = nullptr;
     GrappleEnvironment::setNodeRotation = nullptr;
     GrappleEnvironment::resumeVesselCtrlState = nullptr;
     GrappleEnvironment::minDistanceBackaway = nullptr;
@@ -1130,7 +1141,16 @@ void GameHost::Impl::Flight::Compose() {
     DockingEnvironment::modelTransformPose = [this](Part& p, const std::string& name) -> std::optional<DockPose> {
         const std::shared_ptr<mu::PartModelRig> rig = models->LiveRig(p);
         const int node = rig != nullptr && rig->Valid() ? rig->Find(name) : -1;
-        if (node < 0) return std::nullopt;
+        if (node < 0) {
+            // WP-FIX-27: without a model file to read (the repository's mirror) a port's turning ring is taken to be there, as the part's
+            // own frame: the port can turn
+            if (rig == nullptr || !rig->Valid())
+                for (size_t i = 0; i < p.Modules().Count(); ++i)
+                    if (auto* port = dynamic_cast<ModuleDockingNode*>(p.Modules().GetModule(i));
+                        port != nullptr && !port->IsNull("rotationTransformName") && port->Get<std::string>("rotationTransformName") == name)
+                        return DockPose{p.partTransform.position, p.partTransform.forward(), p.partTransform.up(), p.partTransform.right()};
+            return std::nullopt;
+        }
         const auto local = rig->PartSpace(node);
         PartTransform l;
         l.position = local.position;
@@ -1142,6 +1162,17 @@ void GameHost::Impl::Flight::Compose() {
         pose.up = w.rotation * Vector3f(0.0f, 1.0f, 0.0f);
         pose.right = w.rotation * Vector3f(1.0f, 0.0f, 0.0f);
         return pose;
+    };
+    // WP-FIX-27: the turning ring of a docking port (rotationTransform.localRotation, ModuleDockingNode.cs:1566-1567)
+    DockingEnvironment::rotationTransformEuler = [this](ModuleDockingNode& port) -> Vector3f {
+        const std::shared_ptr<mu::PartModelRig> rig = models->LiveRig(*port.PartOf());
+        const int node = rig != nullptr && rig->Valid() ? rig->Find(port.Get<std::string>("rotationTransformName")) : -1;
+        return node >= 0 ? UnityNative::EulerAngles(rig->At(node).lr) : Vector3f();
+    };
+    DockingEnvironment::setRotationTransformLocalRotation = [this](ModuleDockingNode& port, const Vector3f& initialEuler, const Quaternionf& delta) {
+        const std::shared_ptr<mu::PartModelRig> rig = models->LiveRig(*port.PartOf());
+        const int node = rig != nullptr && rig->Valid() ? rig->Find(port.Get<std::string>("rotationTransformName")) : -1;
+        if (node >= 0) rig->SetLocalRotation(node, UnityNative::Euler(initialEuler) * delta);
     };
     // WP-FIX-25: what a claw asks of its model, the controls and the camera (ModuleGrappleNode.cs:654, :409, :719)
     GrappleEnvironment::setNodeRotation = [this](ModuleGrappleNode& claw, const Quaternionf& rotation) {
@@ -1164,6 +1195,31 @@ void GameHost::Impl::Flight::Compose() {
     movers = std::make_unique<MovingColliders>(*models, *colliders, *bubble);
     movers->Install();
     fairings = std::make_unique<FairingColliders>(*bubble);
+    // WP-FIX-27: the firework launcher (ModulePartFirework.cs:473): its cannon is a child object of the part's model, the shell a physicalObject
+    fireworks = std::make_unique<Fireworks>(*bubble);
+    FireworkEnvironment::cannon = [this](PartModule& m, const std::string& name) -> std::optional<FireworkEnvironment::Cannon> {
+        Part* p = dynamic_cast<Part*>(m.part);
+        if (p == nullptr) return std::nullopt;
+        const std::shared_ptr<mu::PartModelRig> rig = models->LiveRig(*p);
+        if (rig == nullptr || !rig->Valid())  // no model file to read (the repository's mirror): the part's own place and up
+            return FireworkEnvironment::Cannon{p->partTransform.position, p->partTransform.up()};
+        const std::optional<DockPose> pose = DockingEnvironment::modelTransformPose(*p, name);
+        if (!pose) return std::nullopt;
+        return FireworkEnvironment::Cannon{pose->position, pose->up};
+    };
+    FireworkEnvironment::activeVesselInAtmosphere = [] {
+        const Vessel* v = FlightGlobals::ActiveVessel;
+        const CelestialBody* body = v != nullptr && v->orbitDriver != nullptr ? v->mainBody() : nullptr;
+        return body != nullptr && body->atmosphere && v->altitude < body->atmosphereDepth;
+    };
+    FireworkEnvironment::setTertiaryColorVisible = [](PartModule& m, bool visible) {  // UI_Control.SetSceneVisibility
+        if (BaseField* f = m.Fields()["tertiaryBurstColorChanger"]) f->guiActive = f->guiActiveEditor = visible;
+    };
+    FireworkEnvironment::krakensbaneFrameSpeed = [] { return Vector3d(Krakensbane::GetFrameVelocity()).magnitude(); };
+    FireworkEnvironment::vesselRbVelocityD = [](PartModule& m) {
+        const Part* p = dynamic_cast<const Part*>(m.part);
+        return p != nullptr && p->vessel != nullptr ? p->vessel->rb_velocityD : Vector3d::zero();
+    };
     InstallClawRay(*bubble);
     // the flight scene's input side as FlightDriver sets it up (tests/test_flight_input_feed.cpp InputScene)
     HighLogic::LoadedSceneIsFlight = true;
@@ -1298,16 +1354,27 @@ void GameHost::Impl::Flight::LaunchSetup() {
     setup->SetupFacilities();
     spawnIndex = SceneryFindObject(ksc, "KSC/SpaceCenter/LaunchPad/Facility/LaunchPad_spawn", present);
     // FlightDriver.Start (FlightDriver.cs:290-310): the spawn point of the selected site when it is not the pad's (WP-41a: launches from the SPH)
-    if (FlightDriver::LaunchSiteName != "LaunchPad")
-        for (const SceneryFacility& f : scenery.facilities)
-            for (const auto& [name, url] : f.spawnPoints) {
-                if (f.name != FlightDriver::LaunchSiteName && name != FlightDriver::LaunchSiteName) continue;
-                const int i = SceneryFindObject(ksc, f.facilityTransformName + "/" + url, present);
-                if (i < 0) continue;
-                spawnIndex = i;
-                spawnTitle = KSP::Localization::Localizer::Format(f.facilityName);
-                return;
-            }
+    if (FlightDriver::LaunchSiteName != "LaunchPad") {
+        std::string title;
+        if (const int i = SpawnObject(FlightDriver::LaunchSiteName, &title); i >= 0) {
+            spawnIndex = i;
+            spawnTitle = title;
+        }
+    }
+}
+
+// the object of the spawn point of a facility (or of the point itself) of the space center, -1 without one; the facility's title
+int GameHost::Impl::Flight::SpawnObject(const std::string& siteName, std::string* title) const {
+    const SceneryCity& ksc = *scenery.Find("Kerbin/KSC");
+    for (const SceneryFacility& f : scenery.facilities)
+        for (const auto& [name, url] : f.spawnPoints) {
+            if (f.name != siteName && name != siteName) continue;
+            const int i = SceneryFindObject(ksc, f.facilityTransformName + "/" + url, present);
+            if (i < 0) continue;
+            if (title != nullptr) *title = KSP::Localization::Localizer::Format(f.facilityName);
+            return i;
+        }
+    return -1;
 }
 
 // the vessel enters the flight scene (what Unity runs before its first FixedUpdate: Part.Start with the module lifecycle, the
@@ -1844,6 +1911,7 @@ void GameHost::Impl::Flight::FixedUpdateScript() {
     KSP_FRAME_LAP("fixed: planetarium, warp");
     im.processing.SetClocks();  // WP-28c
     bubble->FixedUpdate();
+    if (fireworks) fireworks->FixedUpdate(TimeWarp::fixedDeltaTime());
     eva->AfterFixedUpdate();  // WP-32b: OnCollision* / OnTrigger* of the kerbals outside
     KSP_FRAME_LAP("fixed: physics bubble");
     if (deltaV) deltaV->FlightFixedUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:234
@@ -2016,17 +2084,19 @@ void GameHost::Impl::MissionScreenMessage(const std::string& text, float duratio
 
 PQSCity* GameHost::Impl::MissionKscCity() { return flight ? flight->city.get() : nullptr; }
 
-// The launch pad's spawn point where the scene's colliders have it (FlightDriver's launch uses the same). Other sites: none, as the
-// host's own launch (beginNewVessel).
+// A spawn point of the space center (the pad's, the runway's) where the scene's colliders have it (FlightDriver's launch uses the
+// same). WP-FIX-27: the runway's too. The sites away from the space center are not in the scene.
 std::optional<Contracts::Lite::SpawnTransformPose> GameHost::Impl::MissionSpawnPose(const std::string& spawnPointName) {
-    if (!flight || flight->spawnIndex < 0 || spawnPointName != "LaunchPad") return std::nullopt;
+    if (!flight) return std::nullopt;
+    const int index = flight->SpawnObject(spawnPointName, nullptr);
+    if (index < 0) return std::nullopt;
     Vector3d position;
     QuaternionD rotation;
-    flight->WorldPose(flight->spawnIndex, position, rotation);
+    flight->WorldPose(index, position, rotation);
     Contracts::Lite::SpawnTransformPose pose;
     pose.position = position.ToVector3f();
     pose.rotation = rotation.ToQuaternionf();
-    pose.localPosition = flight->poses[static_cast<size_t>(flight->spawnIndex)].position;
+    pose.localPosition = flight->poses[static_cast<size_t>(index)].position;
     return pose;
 }
 
@@ -3568,6 +3638,17 @@ size_t GameHost::FairingPanels(const kspcore_fairing_panel** out) {
     return list.size();
 }
 
+size_t GameHost::FireworkList(const kspcore_firework** out) {
+    Impl& im = *impl_;
+    if (out != nullptr) *out = nullptr;
+    if (!im.flight || !im.flight->fireworks) return 0;
+    const CelestialBody* dominant = OrbitPhysicsManager::DominantBody();
+    if (dominant == nullptr) dominant = FlightGlobals::currentMainBody;
+    const std::vector<kspcore_firework>& list = im.flight->fireworks->List(dominant != nullptr ? dominant->position : Vector3d());
+    if (out != nullptr) *out = list.empty() ? nullptr : list.data();
+    return list.size();
+}
+
 size_t GameHost::PartWindow(uint32_t partId, kspcore_part_window_item* out, size_t capacity) {
     Part* p = impl_->LoadedPart(partId);
     if (p == nullptr) return 0;
@@ -3596,7 +3677,7 @@ bool GameHost::PartField(uint32_t partId, int moduleIndex, const char* name, ksp
     Part* p = impl_->LoadedPart(partId);
     PartFieldControl c;
     if (p == nullptr || !GetPartFieldControl(*p, moduleIndex, name, c)) return false;
-    out.kind = c.toggle ? KSPCORE_PART_CONTROL_TOGGLE : c.cycle ? KSPCORE_PART_CONTROL_CYCLE : c.choose ? KSPCORE_PART_CONTROL_CHOOSE
+    out.kind = c.color ? KSPCORE_PART_CONTROL_COLOR : c.toggle ? KSPCORE_PART_CONTROL_TOGGLE : c.cycle ? KSPCORE_PART_CONTROL_CYCLE : c.choose ? KSPCORE_PART_CONTROL_CHOOSE
                                                                                               : KSPCORE_PART_CONTROL_FLOAT_RANGE;
     out.value = c.value;
     out.min_value = c.minValue;

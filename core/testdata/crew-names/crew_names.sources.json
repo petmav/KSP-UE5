@@ -1,0 +1,26 @@
+{
+ "game": "vanilla KSP 1.12.5",
+ "sha256": "dd11c1792580796aa130aac56e33d3fef0a9ed825a2e7342becdfb0b0592676c",
+ "tables": {
+  "KerbalNamesMale": {
+   "asset": "resources.assets",
+   "pathID": 423,
+   "sha256_of_file": "06ca1ada1de92ac4be5974a225bf87ecfdf9a18d0b42d4b02816347e18a53570"
+  },
+  "KerbalNamesFemale": {
+   "asset": "resources.assets",
+   "pathID": 389,
+   "sha256_of_file": "06ca1ada1de92ac4be5974a225bf87ecfdf9a18d0b42d4b02816347e18a53570"
+  },
+  "KerbalSpecialNamesMale": {
+   "asset": "resources.assets",
+   "pathID": 425,
+   "sha256_of_file": "06ca1ada1de92ac4be5974a225bf87ecfdf9a18d0b42d4b02816347e18a53570"
+  },
+  "KerbalSpecialNamesFemale": {
+   "asset": "resources.assets",
+   "pathID": 422,
+   "sha256_of_file": "06ca1ada1de92ac4be5974a225bf87ecfdf9a18d0b42d4b02816347e18a53570"
+  }
+ }
+}

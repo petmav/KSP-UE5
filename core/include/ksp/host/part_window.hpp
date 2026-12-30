@@ -40,6 +40,7 @@ bool PressPartEvent(Part& p, std::string_view eventName, int moduleIndex);
 struct PartFieldControl {
     double value = 0.0, minValue = 0.0, maxValue = 1.0, step = 1.0;
     bool toggle = false, cycle = false, choose = false;  // choose: UI_ChooseOption, value = the name's number
+    bool color = false;  // WP-FIX-27: UI_ColorPicker, value = 0xRRGGBB
 };
 
 // false when the window of `p` does not offer `fieldName` of module `moduleIndex` for change now: not listed, not interactable,

@@ -513,7 +513,7 @@ void VesselPhysics::ComputeLoads() {
         L.moment = pivotLoads[k].second;
         L.maxForce = static_cast<float>(L.force.magnitude());
         L.maxTorque = static_cast<float>(L.moment.magnitude());
-        L.ratio = std::max(L.maxForce / js.breakForce, L.maxTorque / js.breakTorque);
+        L.ratio = std::max(L.maxForce / js.breakForce, L.maxTorque / js.breakTorque) / pivots_[k].spec.breakFactor;
         L.critical = 0;
         if (L.ratio > maxRatio_) {
             maxRatio_ = L.ratio;
