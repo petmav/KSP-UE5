@@ -130,6 +130,28 @@ class Reference:
                 held += unit * float(r.get("amount", "0"))
         return held if cost - full < 0 else cost
 
+    # FlagDecalBackground.cs:417 EnableCurrentFlagMesh: the mass and cost of the last MESH of the chosen size whose variantNames hold the
+    # part's variant (a size is a mesh name; sizes are numbered in the order they appear, :616). None: not a flag part
+    def flag_mesh(self, part, node):
+        def module(of, name):
+            return next((m for m in of.nodes if m.name == "MODULE" and m.get("name") == name), None)
+        prefab = module(part, "FlagDecalBackground")
+        if prefab is None:
+            return None
+        saved, variants = module(node, "FlagDecalBackground"), module(part, "ModulePartVariants")
+        chosen = module(node, "ModulePartVariants")
+        variant = chosen.get("selectedVariant") if chosen is not None else None
+        if variant is None and variants is not None:
+            variant = variants.get("baseVariant") or next(v.get("name") for v in variants.nodes if v.name == "VARIANT")
+        size = int((saved.get("flagSize") if saved is not None else None) or prefab.get("flagSize", "0"))
+        sizes, out = [], (0.0, 0.0)
+        for mesh in (m for m in prefab.nodes if m.name == "MESH"):
+            if mesh.get("name") not in sizes:
+                sizes.append(mesh.get("name"))
+            if sizes.index(mesh.get("name")) == size and variant in mesh.get("variantNames", "").split(","):
+                out = (float(mesh.get("mass", "0")), float(mesh.get("cost", "0")))
+        return out
+
     def craft(self, path):
         root = read(path)
         nodes = [n for n in root.nodes if n.name == "PART"]
@@ -157,6 +179,10 @@ class Reference:
             modded = any(m.name == "MODULE" and MOD_MODULE.match(m.get("name", "")) for m in n.nodes)
             out["live_mass"] += mass - (float(n.get("modMass", "0")) if modded else 0.0)
             out["live_cost"] += dry
+            flag = self.flag_mesh(part, n)
+            if flag is not None:  # the loaded part asks its module again, whatever the file says it added
+                out["live_mass"] += flag[0] - float(n.get("modMass", "0"))
+                out["live_cost"] += flag[1] - float(n.get("modCost", "0"))
             # a fairing recomputes its own panels' mass, and the file's modMass mixes it with the mod's: no reference for the loaded mass
             if modded and any(m.name == "MODULE" and m.get("name") == "ModuleProceduralFairing" for m in n.nodes):
                 out["live_mass_known"] = False
