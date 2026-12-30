@@ -9,7 +9,7 @@
 namespace ksp::fx_air {
 namespace {
 
-// MinMaxFloat.cs:12
+// GetLerp is Mathf.Lerp of the pair (MinMaxFloat.cs, line 11).
 float GetLerp(const float (&m)[2], float t) { return Mathf::Lerp(m[0], m[1], t); }
 
 // Color.Lerp: t clamped, a + (b - a) * t per component
@@ -96,7 +96,7 @@ void SurfaceFxSystem::RemoveSource(SurfaceFxInstance& fx, SurfaceModule& src) {
     if (&src == fx.leadSource) fx.leadSource = fx.sources.empty() ? nullptr : fx.sources.front();
 }
 
-// ModuleSurfaceFX.cs:200
+// ModuleSurfaceFX.cs:206
 SurfaceFxInstance* SurfaceFxSystem::GetSurfaceFX(SurfaceModule& m, SurfaceFxInstance* sFX, SurfaceType prefab, const Vector3f& wPos) {
     SurfaceFxInstance* surfaceFX = FindNearestFX(m, wPos);
     if (surfaceFX != nullptr) {
@@ -123,7 +123,7 @@ SurfaceFxSystem::Pad& SurfaceFxSystem::PadOf(int64_t receiver) {
     return pads_.back();
 }
 
-// ModuleSurfaceFX.cs:92 Update, :171 UpdateSrfFX (the callers test LoadedSceneIsFlight and SURFACE_FX)
+// ModuleSurfaceFX.cs:90 Update, :171 UpdateSrfFX (the callers test LoadedSceneIsFlight and SURFACE_FX)
 void SurfaceFxSystem::Update(SurfaceModule& m, const SurfaceInput& in) {
     // IThrustProvider.GetCurrentThrust() / GetMaxThrust() * fxMax
     m.fxScale = in.hasEngine ? f32store(fx(in.currentThrust) / fx(in.maxThrust) * fx(in.fxMax)) : 0.0f;
@@ -194,13 +194,13 @@ void SurfaceFxSystem::Update(SurfaceModule& m, const SurfaceInput& in) {
     }
 }
 
-// ModuleSurfaceFX.cs:228
+// OnDestroy of ModuleSurfaceFX (line 230 of the file).
 void SurfaceFxSystem::Destroy(SurfaceModule& m) {
     if (m.srfFX != nullptr) RemoveSource(*m.srfFX, m);
     m.srfFX = nullptr;
 }
 
-// SurfaceFX.cs:144 LateUpdate, LaunchPadFX.cs:44 LateUpdate
+// SurfaceFX.cs:146 LateUpdate, LaunchPadFX.cs:44 LateUpdate
 void SurfaceFxSystem::LateUpdate(double now, const Vector3d& activeUpAxis,
                                  const std::function<bool(const SurfaceModule&)>& atmosphere) {
     for (size_t i = 0; i < fxs_.size();) {
