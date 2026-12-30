@@ -14,9 +14,12 @@ struct FKspScatterKind;
 namespace KspSurface
 {
 	/** Water: "surfaceMaterial" of <Body>Ocean. One warning when there is none; the ocean is then not drawn. */
-	UMaterialInstanceDynamic* CreateOcean(UObject* Outer, UKspSkyAssets* Assets, const FString& AssetRoot, const FString& BodyName);
-	/** Ground: "highQualitySurfaceMaterial" of the body (PQS.cs:672, terrain quality 2). Without it the vertex colours are drawn alone. */
-	UMaterialInstanceDynamic* CreateGround(UObject* Outer, UKspSkyAssets* Assets, const FString& AssetRoot, const FString& BodyName);
+	KSPSHELL_API UMaterialInstanceDynamic* CreateOcean(UObject* Outer, UKspSkyAssets* Assets, const FString& AssetRoot, const FString& BodyName);
+	/**
+	 * Ground: "highQualitySurfaceMaterial" of the body (PQS.cs:672, terrain quality 2): M_KspGround for Kerbin, M_KspGroundZoom for the others
+	 * (WP-UE-64). Without it the vertex colours are drawn alone.
+	 */
+	KSPSHELL_API UMaterialInstanceDynamic* CreateGround(UObject* Outer, UKspSkyAssets* Assets, const FString& AssetRoot, const FString& BodyName);
 
 	/** How a kind of scatter looks; null what was not extracted. The mesh is in metres (UE axes). */
 	struct FScatterLook

@@ -6,11 +6,13 @@
 //   PQSMod_AltitudeAlpha.cs           colour alpha from the vertex altitude
 //   PQSMod_QuadMeshColliders.cs       which quads get a MeshCollider (the WP-12b seam: PQ::meshColliderEnabled and the
 //                                     PQS::onQuadColliderEnabled / onQuadColliderDisabled hooks)
+//   PQSMod_RemoveQuadMap.cs           quads of an ocean sphere that lie below dry land are never drawn (WP-UE-64)
 // The stock stacks instantiate them from the prefab data (tools/wp11/gen_wp11_terrain.py -> pqs_prefab_data.cpp).
 // Materials / renderers (AltitudeFade's material SetFloat, secondaryRenderers) and the PhysicMaterial are engine side.
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -114,6 +116,25 @@ public:
 
 private:
     double h_ = 0.0;
+};
+
+// PQSMod_RemoveQuadMap.cs: of the ocean spheres of Eve and Laythe (Kerbin's is switched off). A quad stays only where the map, the
+// height map of the land, is within [minHeight, maxHeight] at one of its vertices.
+class PQSMod_RemoveQuadMap : public PQSMod {
+public:
+    std::shared_ptr<const MapSO> map;
+    float mapDeformity = 0.0f;  // never read in the C#
+    float minHeight = 0.0f;     // Reset() defaults (:20)
+    float maxHeight = 1.0f;
+    void OnSetup() override;                                  // :26 (no base call)
+    void OnQuadPreBuild(PQ& quad) override;                   // :31
+    void OnVertexBuild(PQSVertexBuildData& vbData) override;  // :36
+    void OnQuadBuilt(PQ& quad) override;                      // :48
+    void VisitSerialized(const SerializedFieldVisitor& v) const override;
+
+private:
+    bool quadVisible_ = false;
+    double mapHeight_ = 0.0;
 };
 
 // PQSMod_QuadMeshColliders.cs

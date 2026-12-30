@@ -6,9 +6,20 @@
 #include "KspInputDevice.h"
 #include "KspMapView.h"
 #include "KspNavball.h"
+#include "KspNeedle.h"
 #include "KspSimSubsystem.h"
 #include "KspTestPaths.h"
 #include "KspTestWorld.h"
+#include "ImageUtils.h"
+#include "Misc/App.h"
+#include "Slate/WidgetRenderer.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/SOverlay.h"
+#include "TextureResource.h"
+#include "RenderingThread.h"
+#include "Styling/CoreStyle.h"
+#include "UObject/StrongObjectPtr.h"
 #include "KspView.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
@@ -148,6 +159,28 @@ namespace
 			Equal(W, TEXT("heading"), Data.Navball.Heading);
 			Equal(W, TEXT("alt_mode"), R.AltimeterMode == 2 ? TEXT("AGL") : TEXT("ASL"));
 			Equal(W, TEXT("vs_text"), FString::Printf(TEXT("%.1f"), R.VerticalSpeed));
+			// the pointers aim at core's values, within the prefab's limits
+			const auto Aims = [this](const TSharedPtr<SKspNeedle>& Needle, double Value)
+			{
+				if (!Needle)
+				{
+					return;
+				}
+				FKspRotationalGauge Expected = Needle->GetGauge();
+				Expected.SetValue(float(Value));
+				++Values;
+				if (Needle->GetGauge().TargetValue != Expected.TargetValue)
+				{
+					++Mismatches;
+					Test.AddError(FString::Printf(TEXT("frame %d: a pointer aims at %f, core says %f"), Frames, Needle->GetGauge().TargetValue, Expected.TargetValue));
+				}
+			};
+			Aims(Hud.GetVerticalSpeedNeedle(), R.VerticalSpeed);
+			if (Data.Flight.bValid)
+			{
+				Aims(Hud.GetThrottleNeedle(), Data.Flight.Throttle);
+				Aims(Hud.GetGeeNeedle(), Data.Flight.GForce);
+			}
 			// the altimeter digit by digit: one text per drum, drum 0 = units
 			Count(W, TEXT("alt_digit_"), R.DrumDigits.Num());
 			for (int32 I = 0; I < R.DrumDigits.Num(); ++I)
@@ -222,6 +255,89 @@ namespace
 // PhysProf-M2 on the pad through the world tick, the sim subsystem, the input device and the HUD: after every one of 300 frames each
 // number and string on the HUD equals core's view-model of that frame; Space stages and the stack changes in the frame core's does; the
 // pointer over a panel locks Space out; the buttons send core's commands.
+namespace
+{
+	/** The pointers brought to where they aim, then the HUD over a dark ground to Saved/Shots/wpue67/hud_needles.png. */
+	void NeedlePicture(const TSharedRef<SKspHud>& Hud)
+	{
+		for (const TSharedPtr<SKspNeedle>& Needle : { Hud->GetThrottleNeedle(), Hud->GetGeeNeedle(), Hud->GetVerticalSpeedNeedle() })
+		{
+			if (Needle)
+			{
+				Needle->Tick(FGeometry(), 0.0, 10.0f);
+			}
+		}
+		const FIntPoint Size(1600, 900);
+		const TSharedRef<SOverlay> Screen = SNew(SOverlay)
+			+ SOverlay::Slot()[SNew(SImage).Image(FCoreStyle::Get().GetBrush("WhiteBrush")).ColorAndOpacity(FLinearColor(0.02f, 0.03f, 0.05f, 1.0f))]
+			+ SOverlay::Slot()[Hud];
+		FWidgetRenderer Renderer(true);
+		TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
+		Target->ClearColor = FLinearColor::Black;
+		Target->InitCustomFormat(Size.X, Size.Y, PF_B8G8R8A8, true);
+		Target->UpdateResourceImmediate(true);
+		for (int32 I = 0; I < 3; ++I)
+		{
+			// no time passes: the pointers stay where they were put
+			Renderer.DrawWidget(Target.Get(), Screen, FVector2D(Size), 0.0f);
+			FlushRenderingCommands();
+		}
+		TArray<FColor> Pixels;
+		Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
+		for (FColor& Pixel : Pixels)
+		{
+			Pixel.A = 255;
+		}
+		FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir() / TEXT("Shots") / TEXT("wpue67") / TEXT("hud_needles.png")),
+			FImageView(Pixels.GetData(), Size.X, Size.Y));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspHudNeedleTest, "KspUe5.Hud.Needles",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspHudNeedleTest::RunTest(const FString&)
+{
+	// synthetic limits: a linear and a logarithmic gauge after RotationalGauge.cs
+	FKspRotationalGauge Linear;
+	Linear.MinValue = -5.0f;
+	Linear.MaxValue = 15.0f;
+	Linear.MinRot = -40.0f;
+	Linear.MaxRot = 40.0f;
+	Linear.Responsiveness = 2.0f;
+	Linear.Awake();
+	Linear.LateUpdate(1.0f);
+	TestEqual(TEXT("zero lies a quarter of the way"), Linear.CurrentAngle, -20.0f);
+	Linear.SetValue(100.0f);
+	TestEqual(TEXT("clamped"), Linear.TargetValue, 15.0f);
+	Linear.LateUpdate(0.25f);
+	TestEqual(TEXT("half the way in a quarter second"), Linear.CurrentValue, 7.5f);
+	Linear.LateUpdate(10.0f);
+	TestEqual(TEXT("and no further than the end"), Linear.CurrentAngle, 40.0f);
+
+	FKspRotationalGauge Log;
+	Log.MinValue = -100.0f;
+	Log.MaxValue = 100.0f;
+	Log.MinRot = 90.0f;
+	Log.MaxRot = -90.0f;
+	Log.Logarithmic = 10.0f;
+	Log.Responsiveness = 200.0f;
+	Log.Awake();
+	TestEqual(TEXT("the limits become logarithms"), Log.MaxValue, 2.0f, 1e-6f);
+	TestEqual(TEXT("with their signs"), Log.MinValue, -2.0f, 1e-6f);
+	Log.SetValue(-10.0f);
+	Log.LateUpdate(0.0f);
+	TestEqual(TEXT("-10 is a quarter of the way"), Log.CurrentAngle, 45.0f, 1e-4f);
+	Log.SetValue(0.5f);
+	TestEqual(TEXT("below 1 reads 0"), Log.TargetValue, 0.0f);
+
+	const TSharedRef<SKspNeedle> Needle = SNew(SKspNeedle, Log).RestAngle(180.0f);
+	Needle->SetValue(100.0f);
+	Needle->Tick(FGeometry(), 0.0, 0.1f);
+	// rest to the left, turned 90 degrees clockwise: straight up (screen y grows downwards)
+	TestTrue(TEXT("the pointer points up"), Needle->Direction().Equals(FVector2f(0.0f, -1.0f), 1e-4f));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspHudFlightTest, "KspUe5.Hud.FlightReadouts",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FKspHudFlightTest::RunTest(const FString& Parameters)
@@ -269,6 +385,11 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 			{
 				TestNotNull(*FString::Printf(TEXT("marker %d"), I), Hud->GetAssets().Marker(I));
 			}
+		}
+
+		if (FPaths::FileExists(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets"), TEXT("ui"), TEXT("map_values.json"))))
+		{
+			TestTrue(TEXT("the three pointers"), Hud->GetThrottleNeedle().IsValid() && Hud->GetGeeNeedle().IsValid() && Hud->GetVerticalSpeedNeedle().IsValid());
 		}
 
 		FKspInputDevice* Device = Subsystem->GetInputDevice();
@@ -343,6 +464,10 @@ bool FKspHudFlightTest::RunTest(const FString& Parameters)
 			}
 			Sim->ReadHud(Data);
 			Check.Frame(*Hud, Data);
+			if (Frame == 250 && FApp::CanEverRender())
+			{
+				NeedlePicture(Hud.ToSharedRef());
+			}
 			if (Data.Staging.CurrentStage != LastStage)
 			{
 				LastStage = Data.Staging.CurrentStage;

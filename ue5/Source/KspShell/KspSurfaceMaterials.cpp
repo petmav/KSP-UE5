@@ -13,7 +13,14 @@
 
 namespace
 {
-	const TCHAR* GroundShader = TEXT("Terrain/PQS/PQS Main Shader - Triplanar Zoom Rotation");
+	const TCHAR* GroundShader = TEXT("Terrain/PQS/PQS Main Shader - Triplanar Zoom Rotation");   // Kerbin's
+	const TCHAR* GroundZoomShader = TEXT("Terrain/PQS/PQS Triplanar Zoom Rotation");             // every other body's
+
+	/** The game's haze in the ground: Kerbin's shader always has it, the other one unless the material switches it off. */
+	bool HasHaze(const FKspSkyMaterial& Ground)
+	{
+		return Ground.Shader == GroundShader || (Ground.Shader == GroundZoomShader && !Ground.Keywords.Contains(TEXT("AERIAL_OFF")));
+	}
 
 	/** The extracted material in a role of the body's planet spheres; null when it is not there. */
 	const FKspSkyMaterial* FindRole(UKspSkyAssets* Assets, const FString& AssetRoot, const FString& BodyName, const FString& GameObject, const TCHAR* Field)
@@ -84,6 +91,21 @@ UMaterialInstanceDynamic* KspSurface::CreateOcean(UObject* Outer, UKspSkyAssets*
 UMaterialInstanceDynamic* KspSurface::CreateGround(UObject* Outer, UKspSkyAssets* Assets, const FString& AssetRoot, const FString& BodyName)
 {
 	const FKspSkyMaterial* Values = FindRole(Assets, AssetRoot, BodyName, BodyName, TEXT("highQualitySurfaceMaterial"));
+	if (Values && Values->Shader == GroundZoomShader)
+	{
+		UMaterialInstanceDynamic* Out = Instance(Outer, Assets, *Values, TEXT("M_KspGroundZoom"));
+		if (Out)
+		{
+			// a material without keywords gets the shader's first variant: everything on (Eeloo)
+			Out->SetScalarParameterValue(TEXT("LowOn"), Values->Keywords.Contains(TEXT("LOW_TEXTURING_OFF")) ? 0.0f : 1.0f);
+			Out->SetScalarParameterValue(TEXT("HighOn"), Values->Keywords.Contains(TEXT("HIGH_TEXTURING_OFF")) ? 0.0f : 1.0f);
+			if (!HasHaze(*Values))
+			{
+				Out->SetScalarParameterValue(TEXT("_globalDensity"), 0.0f);   // the property holds 1 on some of them
+			}
+		}
+		return Out;
+	}
 	if (!Values || Values->Shader != GroundShader)
 	{
 		UE_LOG(LogKspShell, Log, TEXT("ground of %s: no textures (%s), vertex colours only"), *BodyName, Values ? *Values->Shader : TEXT("its material was not extracted"));
@@ -190,6 +212,7 @@ namespace
 		{
 			const FLinearColor* GroundSpec = Ground->Colors.Find(TEXT("_specularColor"));
 			Out->SetScalarParameterValue(TEXT("HazeDensity"), Number(*Ground, TEXT("_globalDensity"), 0.0f));
+			Out->SetScalarParameterValue(TEXT("HazeRow"), Ground->Shader == GroundShader ? 0.5f : 0.75f);   // KspCreateSurfaceMaterials.cpp
 			Out->SetScalarParameterValue(TEXT("HazeLight"), Number(*Ground, TEXT("_albedoBrightness"), 1.0f) * (1.0f - (GroundSpec ? FMath::Max3(GroundSpec->R, GroundSpec->G, GroundSpec->B) : 0.0f)));
 		}
 		return Out;
@@ -211,9 +234,9 @@ TArray<KspSurface::FScatterLook> KspSurface::CreateScatter(UObject* Outer, UKspS
 		return Out;
 	}
 	const FKspSkyMaterial* Ground = FindRole(Assets, AssetRoot, BodyName, BodyName, TEXT("highQualitySurfaceMaterial"));
-	if (Ground && Ground->Shader != GroundShader)
+	if (Ground && !HasHaze(*Ground))
 	{
-		Ground = nullptr;   // drawn without textures: the engine's haze is on
+		Ground = nullptr;
 	}
 	for (int32 I = 0; I < Kinds.Num(); ++I)
 	{

@@ -420,7 +420,7 @@ Approximations (the game's shaders ship without source):
 
 - Master materials `M_KspScaled(Fade)`, `M_KspSunSurface`, `M_KspCorona`, `M_KspAtmoRim`, `M_KspSky` are stand-ins built from the
   materials' property names and values. Planets are Lambert plus a rim from `_rimColorRamp`; lighting is in linear space.
-- Atmosphere: Rayleigh ratio from KSP's default wavelengths, the rest chosen (Earth-like green optical depth, scale height depth / 12.5,
+- Atmosphere: Rayleigh ratio from the body's wavelengths in the game (all bodies had Kerbin's until WP-UE-64), the rest chosen (Earth-like green optical depth, scale height depth / 12.5,
   Mie 0.12 x, g 0.85). Not compared with KSP by eye or by capture.
 - Sunlight is white, 10 lux: the Sun prefab's `Light` colour and intensity and `SunFlare.brightnessCurve` are not extracted. The horizon
   fade uses `Sun.cs`'s C# defaults for `fadeStart` / `fadeEnd`. No lens flare: its asset is not extracted. Corona size does not animate.
@@ -1206,8 +1206,8 @@ Exact: sunlit, shadowed and turned-away points, to the depth of the base colour.
 light; a lamp on a pixel with a bright highlight sees a normal that is turned towards the sun. Own choice, never compared with the game: the
 brightness of the sky and of the air around a planet (this engine's atmosphere).
 
-Open: the two ground points; the reflection probe's term; a one-pixel gap between two ocean quads off the space center, there with the old
-light too, shows more against the darker water; a comparison with a picture of the running game.
+Open: the two ground points; the reflection probe's term; a comparison with a picture of the running game. (The one-pixel gap between two
+ocean quads off the space center is closed: WP-UE-64.)
 
 ## The editor on screen: VAB and SPH (WP-UE-41, branch `wpue41`)
 
@@ -1269,8 +1269,8 @@ Deviations from KSP:
 * The launch pad lists the VAB's craft, the runway the SPH's.
 * No leave-without-saving on "Space Center": it is greyed while the game cannot be
   saved. "Recover vessel" is in the pause menu (KSP: the altimeter's button).
-* The tracking station is a list without the map. No terrain around the space center (core builds none there), the sun stands fixed,
-  and the scenery shows the top facility level whatever the game's levels are.
+* The tracking station is a list without the map. The sun stands fixed, and the scenery shows the top facility level whatever the game's
+  levels are. (The terrain around the space center is there since WP-UE-64.)
 * The windows are plain lists in the game's font, not KSP's art. Research is a list, not a tree.
 
 Left for a later package: mission control's contract archive filters, the crew's details, R&D's archive of science, part purchase from
@@ -1784,6 +1784,87 @@ Tools: `Tools/extract_instructor_models.py` (see `Tools/README.md`). Tests (`Ksp
 `Saved/Shots/wpue57` with `-Render`): `List` (both lists, an unsupported entry, a scenario started, left, resumed and restarted, a lesson
 left through the pause menu, the window dragged), `BasicFlight` (all fifteen pages by clicks and the stage key, map and navball button, then
 out through the pause menu).
+
+
+## WP-UE-64: the worlds: land around the space center, the seas of Eve and Laythe, the ground of the other bodies (branch `wpue64`)
+
+**Before the first start with it**: `Tools/extract_ground_pqs.py` (see `Tools/README.md`) has to be run once into `ue5/GameAssets`. Without it the other
+bodies keep their plain vertex colours, and Eve and Laythe have no water.
+
+**The space center scene** shows Kerbin's ground, sea and scatter as a flight on the pad does: they are core's quads (`core/STATUS.md`, WP-UE-64), seen from
+core's camera, with the same materials. `ksp.SpaceCenterGround 0` gives the old picture. The streams of quads are now taken every frame whichever screen
+is up (`UKspSimSubsystem::Place`): the first delivery, nearly all of the ground, came before the career screens and was lost.
+Nothing was done for the view through the doors of the VAB and SPH.
+
+**The thin bright line in the sea** was a gap of 15 cm between two quads of 7 km, and dark dots in the grass were the same between smaller ones. Core has the two
+edges in the same place (0.8 cm). Unreal keeps the rotation of a primitive in 16 bit numbers (`FCompressedTransform`), up to 0.00005 off, so every quad
+was turned a little about its own middle. `FKspRenderAnchor::SurfaceFrame` turns the whole body to the nearest rotation that is packed without loss, about a
+point at most 50 m from the camera (it follows in steps, so that a moving camera does not move resting ground in every frame). Measured over 2000 rotations: up to 33 cm between two such quads before, 0.2 cm after. Changed: the ground lies up to 5 cm off in 1 km from
+the camera, a thirtieth of a pixel at any distance; core, colliders and saves do not see it.
+
+**Ground materials.** All bodies but Kerbin use the same shader of the game (`PQS Triplanar Zoom Rotation`), a sister of Kerbin's: a tiling for each layer, one
+normal map for the level ground, cliffs laid over the planet's direction at a near and a far tiling, other rows of the haze ramp. It is written anew from the
+compiled shader as `M_KspGroundZoom`; numbers, colours and textures come from the game's materials, its keywords switch the layers.
+
+| body | level ground: low / middle / high layer | cliffs | haze | sea |
+|---|---|---|---|---|
+| Kerbin (`M_KspGround`, as before) | sand / grass / snow | KerbinCliff | yes | KerbinWater |
+| Mun | - / MunFloor / - | MunCliff | - | |
+| Minmus | - / Minmus / - | MunCliff | - | |
+| Moho | MohoLow / MohoMid / - | MohoSteep | - | |
+| Eve | eveLowSand / eveSand / eveHighSand | terrain_rock00 | purple | CloudyPlanetMercury |
+| Gilly | - / gillyMedTerrain / gillyHighTerrain | gillySteep | - | |
+| Duna | Duna_Floor_-_low / Duna_Floor / - | Duna_Cliff | desert | |
+| Ike | - / ikeGround / - | ikeSteep | - | |
+| Dres | - / dresMid / dresHigh | dresSteep | - | |
+| Laythe | laytheLow / laytheSand / laytheSnow | laythSteep | blue | OceanMoonWater |
+| Vall | - / VallFloor / VallHigh | VallHigh | - | |
+| Tylo | - / tyloFloor / - | MunCliff | - | |
+| Bop | - / gillyMedTerrain / gillyHighTerrain | bopSteep | - | |
+| Pol | - / pol_low / - | pol_steep | - | |
+| Eeloo | EelooHighQuality Low / Mid / High | EelooSteep | white (the shader's default) | |
+
+Exact: layers, tilings, rotation of the zoom steps, colour treatment, cliffs, haze formula, the light of WP-UE-11f, the water's colours near and from space.
+Approximate, for all bodies alike: the height above the ground in the haze term is the camera's; the reflection probe and the fog under water are left out; Unreal
+filters and compresses normal maps its own way. A "-" layer is switched off by the material's keyword, as in the game.
+
+**The air** of every body now scatters its own wavelengths (`AtmosphereFromGround.waveLength`, 1 / lambda^4): Eve violet, Duna a brownish pink, Laythe a deeper blue. It was
+Kerbin's for all. Kerbin does not change. The model stays this engine's (approximate, its strength is our choice).
+
+**Numbers** (own runs, 2026-12-31). From the button to the space center 1.59 s without the ground, 1.98 s with it, 2.80 s the first time (core's part 0.38 s, 2 ms at a return);
+a frame there 0.32 ms without, 0.38 ms with. Memory of the test run 8.6 GB.
+
+**Tests**: `KspUe5.Worlds.Materials` (shader, switches, numbers and textures of the 14 bodies against the extracted files), `.Seam` (the gap as the graphics card
+computes it), `.SpaceCenter` (508 ground and 185 sea quads stand where core has them; times), `.Landings` (Mun, Minmus, Duna, Eve and Laythe, landed and in a
+low orbit: all corners drawn against core's, the colour of the air against the file; no sky through the sea at the shore: 192 such pixels before, 0 now). Pictures
+in `Saved/Shots/wpue64`. Also passed: Terrain, Ocean, Scatter, Precision, Space, Light, Scenery, Sky, Career, Slice, Lamps, Effects (36 tests), and on the
+branch with `main` merged in Hud, FlightScreen, Menu, Input, Tutorial and Worlds (23 tests).
+
+**What the pictures show.** Space center: grass to a sandy coast, the sea with the far land behind, mountains in the west; the KSC's own grass is a little paler at the
+rims of its paved areas. The shore: no line, no dark dots. Mun: grey regolith and craters. Minmus: mint hills and flats. Duna: red dunes, soft from 2 km. Eve:
+dark purple ground, purple sea with waves; the sky violet above and yellow-green at the horizon, where the light comes through much air (this engine's
+scattering, not compared with the game). Laythe: brown-grey sand, dark blue sea, Jool over the horizon. From 2 km the repeating of the water texture shows, with the
+game's own tiling. From orbit the seas of Eve and Laythe are one flat colour, the game's `_ColorFromSpace` (grey mauve, nearly black blue).
+
+Open: the two ground points of `Tools/ground_colour_check.py` that are up to 36 of 255 off (not the choice of the layer: exchanging low and middle leaves both
+off); buildings of the other launch sites; the sun of the space center scene stands fixed; far beyond the horizon (over 300 km) KSP's own open edges between
+quads of different size remain; a comparison with a picture of the running game.
+
+## Gauge pointers, one window style, menu music checked (WP-UE-67, branch `wpue67`)
+
+- **Pointers** (`KspUi/KspNeedle`): throttle and G force turn about the navball, vertical speed about its dial, with the maths of
+  `KSP/UI/Screens/RotationalGauge.cs` and the limits of `ui/map_values.json` of the user's extraction (no limit is kept in the code; without the
+  file the numbers alone are shown). Their places come from the prefab's RectTransforms (cited where they are set). The pointers themselves are
+  plain lines of this shell's shape.
+- **Window style** (`KspUi/KspStyle`): colours, window and box frames, button, check box, slider, scroll bar and text field. It is the shell's own
+  look and not a copy of KSP's dialog skin. Used by the menu dialogs (main menu, new and load game, pause, confirmations), the settings and the
+  training list; the career windows, the editor and the flight panels keep their own colours.
+- **Menu music**: already played since WP-UE-58; `KspUe5.Shell.SceneFlow` now checks it against the audio map's menu theme.
+
+Deviations: the pointers' shape and the window style are ours. Not done from the row: the 3D main menu scene, the loading pictures and tips, KSP's
+dialog skin, the pitch / yaw / roll / translation gauges and the atmosphere gauge's pointer.
+
+Runs (this PC, rendered): KspUe5.Hud, FlightScreen, Menu, Input, Shell.SceneFlow and Tutorial.List: 20 pass, 0 fail.
 
 Last run (2026-12-31, rendered, `origin/main` d5edee858 merged, game data from the unmodded install): groups Hud, FlightScreen, Menu, Input,
 Panels, Space, Editor, Career and `Light.SpaceCenter`, 34 of 34 passed.
