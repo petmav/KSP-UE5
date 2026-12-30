@@ -410,7 +410,11 @@ void SKspSettings::Rebuild()
 	{
 		Root = SNew(SBorder).BorderImage(White()).BorderBackgroundColor(KspStyle::Backdrop()).HAlign(HAlign_Center).VAlign(VAlign_Fill).Padding(16.0f)
 		[
-			SNew(SBox).WidthOverride(1200.0f)[Screen]
+			// with the game's skin the screen stands in a window of it: over the main menu scene the rows must not show the scene through
+			SNew(SBox).WidthOverride(1200.0f)
+			[
+				KspStyle::HasSkin() ? TSharedRef<SWidget>(SNew(SBorder).BorderImage(KspStyle::Window()).Padding(6.0f)[Screen]) : TSharedRef<SWidget>(Screen)
+			]
 		];
 	}
 	ChildSlot

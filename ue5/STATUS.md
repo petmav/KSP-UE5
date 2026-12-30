@@ -734,10 +734,8 @@ Differences from KSP, on purpose for the slice: "Load Save..." loads the quicksa
 browser and name dialog); Space Center, Tracking Station, Settings, revert to VAB and the "don't show again" toggle are absent; the
 sandbox entry reuses the save folder `slice`, so an older quicksave stays; the menu needs `-KspMenu` (the default map is unchanged).
 
-Not shipped yet: KSP's main menu scene, loading screen pictures and tips, and the dialog skin art are not in `ue5/GameAssets`. They are
-Unity assets under the game's `KSP_x64_Data/`; `Tools/extract_game_assets.py` has no category for them, so there is no command to run
-until one is added (the menu, loading and pause panels stay plain). The fonts are KSP's, the dialog texts come from the game's
-localization.
+The main menu scene, the loading pictures with their tips and the dialog skin came with WP-UE-68 (section at the end);
+`Tools/extract_menu_assets.py` extracts them.
 
 Not covered: vessel switching (since then `FlightScreen.PartWindowAndSwitch`, WP-UE-14b).
 
@@ -1865,3 +1863,34 @@ Deviations: the pointers' shape and the window style are ours. Not done from the
 dialog skin, the pitch / yaw / roll / translation gauges and the atmosphere gauge's pointer.
 
 Runs (this PC, rendered): KspUe5.Hud, FlightScreen, Menu, Input, Shell.SceneFlow and Tutorial.List: 20 pass, 0 fail.
+
+## Main menu scene, loading pictures, dialog skin (WP-UE-68, branch `wpue68`)
+
+All from the installed game: `Tools/extract_menu_assets.py` writes `GameAssets/{skin,loading,menu}` (not committed). Without them the
+shell keeps the plain look (`KspUe5.Menu.PlainLook`).
+
+| item | what there is | where |
+|---|---|---|
+| Menu scene | the two environments (Mun and orbit, `MainMenuEnvLogic`'s choice), camera places and the move between the stages, lights, planet, stars, kerbals with their motions, logo, 3D text buttons with hover colours, mouse and arrow keys | `KspShell/KspMenuScene.*` |
+| Loading | a picture and a tip of `LoadingScreen` for the first load | `KspUi/KspLoadingScreen.*` |
+| Skin | window, box, buttons, toggle, slider, scroll bar, text field with their borders and text colours; menu dialogs over the scene take the main menu's skin; career windows and editor restyled without layout changes | `KspUi/KspStyle.*` |
+| Gauges | throttle, G force and vertical speed pointers are the game's sprites | `KspUi/KspNeedle.*` |
+
+Entries: Start Game, Back, Settings, Quit, Resume Saved, Start New, Training and Scenarios work. KSP Community, Addons & Mods,
+Credits and Merchandise are grey; the expansions' entries are left out. The shell's own entries (sandbox, VAB, SPH, resume quicksave)
+are in a small panel at the bottom right.
+
+Differences from KSP: the loading screen has no logo states or fades, uses Calibri for the tips and stands still while the load
+blocks; loads after the first keep the plain "Loading..." panel (`LoadingBufferMask`'s spinning planets are not ported); the kerbals'
+face expressions (`MainMenuExpressionManager`) are not taken; the logo is hidden on the second stage instead of faded; a button that
+cannot be pressed is the normal sprite shaded; the stars are the flight's galaxy cube.
+
+Left: the atmosphere gauge and its pointer. The HUD has no such gauge and core's C interface gives no atmospheric density
+(`LinearAtmosphereGauge`: density over the sea level density, at most 1, sliding the `GaugeAtmosphere` strip with a 20x10 `GaugeNeedle`).
+
+Load times (test machine, editor process, one run each): TIMES
+
+Tests: `KspUe5.Menu.GameLook` (both environments and stages, real mouse on the buttons, arrow keys and Enter, every dialog, loading
+picture, pause menu, back to the menu, VAB, a career window; pictures in `Saved/MenuScene`) and `KspUe5.Menu.PlainLook`. The pictures
+are Slate's alone: the 3D view behind the VAB and flight screens is black in them. They were not compared with the running game.
+
