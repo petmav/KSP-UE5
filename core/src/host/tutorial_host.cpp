@@ -80,7 +80,8 @@ std::string ScenarioClass(const Game& game) {
 bool Ported(const std::string& lesson) {
     for (const char* name : {"TutorialFlightBasics", "TutorialFlightSuborbital", "TutorialAscent", "TutorialOrbit101", "TutorialMunFlight1",
                              "TutorialMunDescent", "TutorialFromMun", "TutorialScience",
-                             "TutorialDocking", "TutorialAsteroid1", "TutorialAsteroid2"})
+                             "TutorialDocking", "TutorialAsteroid1", "TutorialAsteroid2",
+                             "TutorialEditor"})
         if (lesson == name) return true;
     return false;
 }

@@ -20,5 +20,6 @@ std::unique_ptr<ScenarioModule> MakeTutorialScience();
 std::unique_ptr<ScenarioModule> MakeTutorialDocking();
 std::unique_ptr<ScenarioModule> MakeTutorialAsteroid1();
 std::unique_ptr<ScenarioModule> MakeTutorialAsteroid2();
+std::unique_ptr<ScenarioModule> MakeTutorialEditor();
 
 }  // namespace ksp::tutorial

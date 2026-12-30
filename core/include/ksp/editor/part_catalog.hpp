@@ -42,6 +42,8 @@ public:
     std::vector<const AvailablePart*> List(const std::function<bool(const AvailablePart&)>& categoryFilter, Sort sort, bool ascending) const;
     // the parts the exclude filters let through (:319, first two lines)
     bool Excluded(const AvailablePart& p) const;
+    // WP-57b: the exclude filter a training lesson puts on the list (EditorPartList.ExcludeFilters): false = the part is not listed
+    static inline std::function<bool(const AvailablePart&)> lessonFilter;
 
     static std::vector<std::string> SearchTagSplit(std::string_view terms);              // BasePartCategorizer.cs:246
     static bool TermMatchesTag(const std::string& term, std::string tag);                // :194
