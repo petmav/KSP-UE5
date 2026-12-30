@@ -1,6 +1,7 @@
 // WP-UE-64: the worlds in the shell. The ground and water materials of all bodies against the extracted files, the ground around the space
 // center in its scene, and pictures of a landing and of a low orbit on five bodies. Needs a renderer for all but the first:
 // Scripts\test.ps1 -Filter KspUe5.Worlds -Render. Pictures go to Saved/Shots/wpue64 and stay on this machine.
+#include "Components/SkyAtmosphereComponent.h"
 #include "CoreMinimal.h"
 #include "Dom/JsonObject.h"
 #include "EngineUtils.h"
@@ -546,18 +547,19 @@ bool FKspWorldsLandingsTest::RunTest(const FString& Parameters)
 		Shore.Take(TestWorld.World, Craft + Up * 15000.0, FRotationMatrix::MakeFromXZ(East - Up * 0.12, Up).Rotator(), 60.0);
 		const TArray<FColor> Pixels = Shore.TakeFinal();
 		Shore.SavePng(FPaths::Combine(ShotFolder(), TEXT("shore.png")));
-		// pixels of the sea brighter than two rows above and two below: 182 in one row before WP-UE-64
+		// pixels of the sea with much more green and blue than two rows above and below, as the sky has (a wave differs by 20 at most):
+		// 192 in the picture before WP-UE-64
 		int32 Bright = 0;
 		for (int32 Y = 325; Y < 345; ++Y)
 		{
 			for (int32 X = 0; X < 900; ++X)
 			{
 				const FColor &At = Pixels[Y * FKspShot::Width + X], &Above = Pixels[(Y - 2) * FKspShot::Width + X], &Under = Pixels[(Y + 2) * FKspShot::Width + X];
-				Bright += At.R > FMath::Max(Above.R, Under.R) + 12 && At.G > FMath::Max(Above.G, Under.G) + 12 && At.B > FMath::Max(Above.B, Under.B) + 12 ? 1 : 0;
+				Bright += At.G > FMath::Max(Above.G, Under.G) + 40 && At.B > FMath::Max(Above.B, Under.B) + 60 ? 1 : 0;
 			}
 		}
-		AddInfo(FString::Printf(TEXT("the shore: %d pixels of the sea are a thin bright line"), Bright));
-		TestTrue(TEXT("no sky shines through the sea"), Bright <= 4);
+		AddInfo(FString::Printf(TEXT("the shore: %d pixels of the sea show the sky behind"), Bright));
+		TestEqual(TEXT("no sky shines through the sea"), Bright, 0);
 	}
 	if (!TestTrue(TEXT("quicksave"), FKspSceneFlow::QuickSave(*Subsystem->MutableSim())) || !Run(5) ||
 		!TestTrue(TEXT("the quicksave is there"), FFileHelper::LoadFileToString(PadSave, *QuickSave)))
@@ -613,17 +615,17 @@ bool FKspWorldsLandingsTest::RunTest(const FString& Parameters)
 	{
 		const TCHAR* Name;
 		int32 Body;
-		double Latitude, Longitude, Bearing;
+		double Latitude, Longitude, Height, Bearing;
 		/** The body's day in seconds (CelestialBody.rotationPeriod). */
 		double Day;
 		double OrbitKm;
 	};
 	const FWorld Worlds[] = {
-		{ TEXT("Mun"), 2, -2.8, 17.8, 0.0, 138984.38, 25.0 },
-		{ TEXT("Minmus"), 3, -28.3, 169.6, 0.0, 40400.0, 20.0 },
-		{ TEXT("Duna"), 6, 4.0, 38.5, 45.0, 65517.859, 60.0 },
-		{ TEXT("Eve"), 5, 0.6, -104.1, 315.0, 80500.0, 100.0 },
-		{ TEXT("Laythe"), 9, 5.7, -175.4, 270.0, 52980.879, 60.0 },
+		{ TEXT("Mun"), 2, -2.8, 17.8, 3352.0, 0.0, 138984.38, 25.0 },
+		{ TEXT("Minmus"), 3, -28.3, 169.6, 41.0, 0.0, 40400.0, 20.0 },
+		{ TEXT("Duna"), 6, 4.0, 38.5, 2313.0, 45.0, 65517.859, 60.0 },
+		{ TEXT("Eve"), 5, 0.6, -104.1, 189.0, 315.0, 80500.0, 100.0 },
+		{ TEXT("Laythe"), 9, 5.7, -175.4, 19.0, 270.0, 52980.879, 60.0 },
 	};
 	for (const FWorld& W : Worlds)
 	{
@@ -631,7 +633,7 @@ bool FKspWorldsLandingsTest::RunTest(const FString& Parameters)
 		const TMap<FString, FString> Common = { { TEXT("landedAt"), FString() }, { TEXT("displaylandedAt"), FString() } };
 		TMap<FString, FString> Vessel = Common;
 		Vessel.Append(TMap<FString, FString>{ { TEXT("sit"), TEXT("LANDED") }, { TEXT("landed"), TEXT("True") }, { TEXT("lat"), FString::Printf(TEXT("%.17g"), W.Latitude) },
-			{ TEXT("lon"), FString::Printf(TEXT("%.17g"), W.Longitude) } });
+			{ TEXT("lon"), FString::Printf(TEXT("%.17g"), W.Longitude) }, { TEXT("alt"), FString::Printf(TEXT("%.17g"), W.Height + 5.0) } });
 		const FString Landed = KspTestSave::EditFirstVessel(PadSave, Vessel, { { TEXT("REF"), FString::FromInt(W.Body) } });
 		double Clock = 0.0;
 		bool bUp = false;
@@ -670,7 +672,28 @@ bool FKspWorldsLandingsTest::RunTest(const FString& Parameters)
 		}
 		AddInfo(FString::Printf(TEXT("%s: lat %.2f lon %.2f, altitude %.1f m, the sun %.0f degrees high after %.0f s; the ground %.1f m below the craft (a corner %.0f m away); %d ground and %d sea quads"),
 			W.Name, W.Latitude, W.Longitude, Sim.ActiveVessel()->Altitude, P.SunHeight, Clock, Below, Nearest / 100.0, Land.Quads.Num(), Sea.Quads.Num()));
-		TestTrue(Name + TEXT(": the craft stands on the ground"), Below > 0.0 && Below < 40.0);
+		// the corner is up to 80 m away on a slope of 1 in 20
+		TestTrue(Name + TEXT(": the craft is on the ground"), Below > -4.0 && Below < 15.0);
+		// the air scatters as the game's file says (AtmosphereFromGround.waveLength)
+		for (TActorIterator<AActor> It(TestWorld.World); It; ++It)
+		{
+			if (const USkyAtmosphereComponent* Air = It->FindComponentByClass<USkyAtmosphereComponent>(); Air && (W.Body == 5 || W.Body == 6 || W.Body == 9))
+			{
+				for (const TSharedPtr<FJsonValue>& Node : Json(FPaths::Combine(TEXT("scaled_space"), Name + TEXT(".json")))->GetArrayField(TEXT("nodes")))
+				{
+					for (const TSharedPtr<FJsonValue>& Behaviour : Node->AsObject()->GetArrayField(TEXT("behaviours")))
+					{
+						const TSharedPtr<FJsonObject>* Wave = nullptr;
+						if (Behaviour->AsObject()->GetObjectField(TEXT("fields"))->TryGetObjectField(TEXT("waveLength"), Wave))
+						{
+							const double RedToBlue = FMath::Pow((*Wave)->GetNumberField(TEXT("b")) / (*Wave)->GetNumberField(TEXT("r")), 4.0);
+							AddInfo(FString::Printf(TEXT("%s: the air scatters %.2f times as much red as blue"), W.Name, RedToBlue));
+							TestTrue(Name + TEXT(": the colour of the air"), Air->IsVisible() && FMath::IsNearlyEqual(double(Air->RayleighScattering.R / Air->RayleighScattering.B), RedToBlue, 1.0e-3 * RedToBlue));
+						}
+					}
+				}
+			}
+		}
 		const FVector Ahead = P.North * FMath::Cos(FMath::DegreesToRadians(W.Bearing)) + P.East * FMath::Sin(FMath::DegreesToRadians(W.Bearing));
 		const FVector Side = FVector::CrossProduct(P.Up, Ahead);
 		Picture(Name + TEXT("_landed"), P.Craft - Ahead * 3200.0 + Side * 1400.0 + P.Up * 250.0, Ahead * 32.0 - Side * 14.0 - P.Up * 0.5, P.Up);

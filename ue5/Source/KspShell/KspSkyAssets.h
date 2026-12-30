@@ -31,6 +31,8 @@ struct FKspScaledBodyAsset
 	/** ScaledSpaceFader's fields (metres of altitude). */
 	float FadeStart = 0.0f;
 	float FadeEnd = 0.0f;
+	/** AtmosphereFromGround.waveLength: what the body's air scatters, red, green and blue; Kerbin has the default (AtmosphereFromGround.cs:210). */
+	FVector AirWaveLength = FVector(0.65, 0.57, 0.475);
 };
 
 /** A material description of the extraction: shader name, floats, colours and texture files. */
