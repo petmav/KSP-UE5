@@ -17,13 +17,25 @@ struct KSPSHELL_API FKspRenderAnchor
 {
 	static constexpr double ThresholdCm = 100.0 * 1000.0 * 100.0;
 
-	/** Moves the anchor to Focus when there is none yet, when core's frame-change serial moved, or when Focus is beyond the threshold. True when it moved. */
-	bool Update(const FVector& Focus, uint32 FrameChangeSerial);
+	/** Moves the anchor to InFocus when there is none yet, when core's frame-change serial moved, or when InFocus is beyond the threshold. True when it moved. */
+	bool Update(const FVector& InFocus, uint32 FrameChangeSerial);
 	/** A dominant-body-relative position as an Unreal world position. */
 	FVector ToWorld(const FVector& Position) const { return Position - Origin; }
+	/**
+	 * Where the surface of a body (its ground, sea and scatter) is drawn: the body's frame, turned about the focus of the last Update to the
+	 * nearest rotation the graphics card can hold. Unreal keeps the rotation of a primitive in 16 bit numbers (FCompressedTransform), up to
+	 * 0.00004 off. Each quad of the ground got that error about its own middle, so the edges of two neighbours of 7 km stood 15 cm apart
+	 * and the sky shone through as a thin line (WP-UE-64). With a rotation that is packed without loss the edges meet, and the whole body
+	 * lies off by at most 0.00004 of the distance to the focus: 4 cm in 1 km, a fortieth of a pixel at any distance.
+	 */
+	FTransform SurfaceFrame(const FVector& Position, const FQuat& Rotation) const;
+	/** The rotation the graphics card uses for a primitive of this rotation. */
+	static FQuat PackedRotation(const FQuat& Rotation);
 	void Reset() { *this = FKspRenderAnchor(); }
 
 	FVector Origin = FVector::ZeroVector;
+	/** What the last Update was given. */
+	FVector Focus = FVector::ZeroVector;
 	bool bValid = false;
 	uint32 Serial = 0;
 	/** Moves so far, the first placement included. */

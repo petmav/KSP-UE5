@@ -57,6 +57,9 @@ static TAutoConsoleVariable<int32> CVarKspSky(TEXT("ksp.Sky"), 1,
 
 static TAutoConsoleVariable<int32> CVarKspScenery(TEXT("ksp.Scenery"), 1, TEXT("Draw the Kerbal Space Center from the extracted game assets."));
 
+static TAutoConsoleVariable<int32> CVarKspSpaceCenterGround(TEXT("ksp.SpaceCenterGround"), 1,
+	TEXT("The ground, the sea and the trees around the space center in its scene, as in KSP. 0: only the space center itself. Read when a scene is loaded."));
+
 static TAutoConsoleVariable<float> CVarKspScatter(TEXT("ksp.Scatter"), -1.0f,
 	TEXT("Trees, grass and rocks on the terrain. -1: as the game's setting PLANET_SCATTER says (off by default, as in KSP); 0: off; up to 1: on with this ")
 	TEXT("density (PLANET_SCATTER_FACTOR, KSP's default is 0.5). Read when a flight scene starts."));
@@ -671,7 +674,7 @@ void UKspSimSubsystem::ApplyOcean()
 void UKspSimSubsystem::PrepareSurface()
 {
 	// before the scene is loaded, so that the space center's ground is built behind the loading screen
-	Sim->EnableSpaceCenterTerrain(IsPresenting());
+	Sim->EnableSpaceCenterTerrain(IsPresenting() && CVarKspSpaceCenterGround.GetValueOnGameThread() != 0);
 	const float Density = CVarKspScatter.GetValueOnGameThread();
 	if (Density >= 0.0f)
 	{

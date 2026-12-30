@@ -99,14 +99,15 @@ struct Scene {
 
 // Cracks between drawn quads: an edge of a quad's outline (a triangle edge used once) must be an edge of its neighbour too. An outline edge
 // that has another quad's vertex at its middle is one side of a crack: one quad has twice as many points there. `open` counts the others
-// without a partner (the rim of what is drawn).
+// without a partner (the rim of what is drawn). A crack is `stale` when the edge set of one of its two quads is not the one it should have
+// by now: PQ.UpdateSubdivision (PQ.cs:303) returns without UpdateVisibility when a coarser neighbour keeps a quad from dividing, so KSP
+// keeps drawing that quad with its old edges.
 struct Seams {
-    size_t outline = 0, open = 0, cracks = 0;
-    double widest = 0.0;  // the distance between the edge's middle and that vertex, metres
+    size_t outline = 0, open = 0, cracks = 0, stale = 0;
+    double widest = 0.0;    // the distance between the edge's middle and that vertex, metres
+    double nearest = 1e9;   // the crack nearest to the target, metres
     std::string where;
-    size_t shifted = 0;  // outline vertices that another quad has within half a metre, but not at the same place
-    double shift = 0.0;
-    std::string shiftedAt;
+    double shift = 0.0;     // of the vertices within 30 km: how far another quad has the same vertex from it, metres
 };
 
 std::string About(const PQ& q) {
@@ -116,7 +117,7 @@ std::string About(const PQ& q) {
     return s + ")";
 }
 
-Seams FindSeams(const std::vector<PQ*>& drawn, const PQSMeshCache& meshCache) {
+Seams FindSeams(const std::vector<PQ*>& drawn, const PQSMeshCache& meshCache, const Vector3d& target) {
     struct Edge {
         Vector3d a, b;
         const PQ* quad;
@@ -160,14 +161,14 @@ Seams FindSeams(const std::vector<PQ*>& drawn, const PQSMeshCache& meshCache) {
     out.outline = edges.size();
     for (const Edge& e : edges) {
         const double length = (e.b - e.a).magnitude();
-        if (const double d = near(e.a, e.quad, 0.5); d > 0.0 && d < 0.5) {
-            ++out.shifted;
-            if (d > out.shift) out.shift = d, out.shiftedAt = About(*e.quad) + " and " + About(*with);
-        }
+        if (const double d = near(e.a, e.quad, 0.5); d < 0.5 && (e.a - target).magnitude() < 30000.0) out.shift = std::max(out.shift, d);
         if (near(e.a, e.quad, 0.5) > 0.5 || near(e.b, e.quad, 0.5) > 0.5) ++out.open;
         const double off = near((e.a + e.b) * 0.5, e.quad, std::min(0.05 * length, 500.0));
         if (off > 0.05 * length) continue;
         ++out.cracks;
+        const auto old = [](const PQ& q) { return q.mesh.triangleSet != static_cast<int>(const_cast<PQ&>(q).GetEdgeState()); };
+        out.stale += old(*e.quad) || old(*with) ? 1 : 0;
+        out.nearest = std::min(out.nearest, (e.a - target).magnitude());
         if (off > out.widest) {
             out.widest = off;
             out.where = About(*e.quad) + " and " + About(*with);
@@ -351,7 +352,7 @@ std::vector<PQ*> NearHalf(const std::vector<PQ*>& quads, const Vector3d& up) {
     return out;
 }
 
-TEST_CASE("WP-UE-64 there are no cracks between the quads of the ocean or of the land") {
+TEST_CASE("WP-UE-64 the quads of the ocean and of the land join, but for the old edges KSP itself keeps far away") {
     const Vector3d places[] = {Vector3d(157000.0, -1000.0, -570000.0).normalized(),  // the KSC (PQSCity.repositionRadial)
                                Vector3d(0.3, 0.1, -0.8).normalized()};
     for (const std::string& settings : {kRemoveFixture, kFixture})
@@ -365,4 +366,49 @@ TEST_CASE("WP-UE-64 there are no cracks between the quads of the ocean or of the
                 const Vector3d here = up * std::cos(angle) + across * std::sin(angle);
                 s.target.position = here * (600000.0 + (stop == 5 ? 20000.0 : 70.0 + 300.0 * stop));
                 s.Run(stop == 0 ? 3 : 30);
-                for (const PQS* of : {s.ocean.get(), s.sphere.
+                for (const PQS* of : {s.ocean.get(), s.sphere.get()}) {
+                    const Seams seams = FindSeams(NearHalf(Scene::DrawnOf(*of), here), s.cache.meshCache, s.target.position);
+                    CAPTURE(of->name);
+                    CAPTURE(seams.where);
+                    CAPTURE(seams.widest);
+                    MESSAGE(of->name, " stop ", stop, ": outline ", seams.outline, " cracks ", seams.cracks, " stale ", seams.stale, " nearest ", seams.nearest, " shift ", seams.shift);
+                    CHECK(seams.outline > 1000);
+                    CHECK(seams.cracks == seams.stale);
+                    CHECK(seams.nearest > 100000.0);
+                    CHECK(seams.shift < 0.11);  // two roundings of a float32 at 600 km (0.0625 m, in up to three axes)
+                }
+            }
+        }
+}
+
+// TEMP-PLACES
+TEST_CASE("TEMP places for pictures" * doctest::skip()) {
+    terrain::MapLibrary maps{std::string(KSPCORE_DATA_DIR) + "/terrain"};
+    for (const char* body : {"Eve", "Laythe", "Duna", "Mun", "Minmus"}) {
+        GlobalStateGuard guard;
+        auto s = terrain::LoadStockPQS(body, maps);
+        const bool sea = std::string(body) == "Eve" || std::string(body) == "Laythe";
+        auto h = [&](double lat, double lon) { return s->GetSurfaceHeight(terrain::GetRelSurfaceNVector(lat, lon)) - s->radius; };
+        const double deg = 57.29577951308232 / s->radius;  // degrees a metre
+        int found = 0;
+        for (double lat = -30.0; lat <= 30.0 && found < 14; lat += 1.7)
+            for (double lon = -180.0; lon < 180.0 && found < 14; lon += 2.3) {
+                const double c = h(lat, lon);
+                const double e = 6.0 * deg;
+                const double slope = std::max(std::abs(h(lat + e, lon) - h(lat - e, lon)), std::abs(h(lat, lon + e) - h(lat, lon - e))) / 12.0;
+                if (slope > 0.05) continue;
+                double lo = 1e9, hi = -1e9;
+                std::string where;
+                for (int k = 0; k < 8; ++k)
+                    for (double r : {1200.0, 3000.0, 6000.0}) {
+                        const double a = k * 0.7853981633974483, v = h(lat + r * deg * std::cos(a), lon + r * deg * std::sin(a));
+                        if (v < lo) lo = v, where = std::to_string(k * 45) + " at " + std::to_string(static_cast<int>(r));
+                        if (v > hi) hi = v;
+                    }
+                const bool good = sea ? c > 15.0 && c < 250.0 && lo < -60.0 : hi - lo > (std::string(body) == "Minmus" ? 1500.0 : 1800.0);
+                if (!good) continue;
+                ++found;
+                std::printf("%s lat %.2f lon %.2f: %.0f m, slope %.3f, around %.0f (%s) to %.0f\n", body, lat, lon, c, slope, lo, where.c_str(), hi);
+            }
+    }
+}
