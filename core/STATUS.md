@@ -13289,3 +13289,39 @@ flight of `capi.jet_flight` (its whole output) are identical with and without th
 
 Other files: of the stock crafts and saves only this training is far off; four crafts (E42, Crater Crawler, FAR Shuttle 'Montauk', Learstar A1) are off by
 1e-5 to 8e-5. A zero quaternion (stored cargo parts) becomes the identity, as in Unity.
+
+## WP-57b: the lessons WP-57a left out (branch `wp57b`)
+
+What: `TutorialScience`, `TutorialMunFlight1`, `TutorialMunDescent`, `TutorialFromMun`, `TutorialDocking`, `TutorialAsteroid1` / `2` and
+`TutorialEditor`, page by page (`src/tutorial/tutorial_{science,mun,rendezvous,editor}.cpp`), all `supported` 1. The lessons of the space
+center and the VAB now get their frames (the host only ran them in flight). Additions only to `kspcore_tutorial.h`: command
+`KSPCORE_CMD_TUTORIAL_PANEL` 452 (the shell says that R&D or its science archives are open; core does not open them).
+
+Tests (`capi.tutorial_*`, a scripted player through the C ABI; a gated page is first watched and has to stay):
+
+| test | how far | by play / by stage |
+|---|---|---|
+| `_science` | to completion | played |
+| `_munflight` | to completion | played |
+| `_mundescent` | to completion | by stage: the DOI node removed, `/setorbit`, `/setposition` for braking and descent |
+| `_frommun` | to completion | ascent, circularisation, staging and parachutes played; the return burn and the coast to Kerbin staged with `/setorbit`, the last metres with `/setposition` |
+| `_docking` | to `conclusion3` | by stage with `/rendezvous`; the docking itself (the page wants the docked parts) is not played |
+| `_asteroid1` | to completion | by stage with `/rendezvous` |
+| `_asteroid2` | to `BeginApproach` | the claw armed; catching the rock and the five pages after it are not played |
+| `_editor` | to completion | played: parts picked and put on with the mouse |
+
+As in KSP (the C# does the same with these saves): `TutorialFromMun`'s `prepForReentry` passes at once (the vessel has a `Decoupler.1`, the
+lesson looks for `stackDecoupler`), and `reentry` waits for a `radialDrogue`.
+
+Deviations:
+- `TutorialAsteroid2`'s maneuver page asks for a maneuver node instead of the node gizmo (core has none).
+- `EditorLogic.CountAllSceneParts` counts `Part.allParts`, which in the port also holds the part prefabs (KSP's are inactive and not in it);
+  the lesson asks the editor host for the scene's parts. The function itself is unchanged.
+- The part list's exclude filter of a lesson is `EditorPartCatalog::lessonFilter`.
+
+Not ported:
+- `TutorialEditorMid`: needs `GameData/Squad/Tutorials/Hopper.craft` in the config mirror, the part list's selected category as a shell
+  query (its goo page waits for the science tab), and a test that builds a 15-part craft with symmetry.
+- `TutorialEditorAdvanced`: the same, and it is 3020 lines of C#.
+- `TutorialDemo`, `TutorialDuna`: no stock save uses them. Making History lessons: out of scope.
+

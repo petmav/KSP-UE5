@@ -4,5 +4,5 @@
 - [x] TutorialDocking, TutorialAsteroid1, TutorialAsteroid2
 - [x] TutorialEditor
 - [ ] TutorialEditorMid, TutorialEditorAdvanced: not ported (STATUS.md says what they need)
-- [ ] scripted players green
+- [x] scripted players green
 - [ ] STATUS, OPEN-WORK, progress.csv, pr_review, PR
