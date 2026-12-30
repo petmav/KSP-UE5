@@ -116,6 +116,7 @@ add_executable(kspcore_tests
     test_fineprint3.cpp
     test_space_objects.cpp
     test_space_objects_host.cpp  # WP-38e
+    test_space_object_flight.cpp  # WP-09b
     test_space_center.cpp
     test_missions.cpp
     test_missions_runtime.cpp
@@ -1012,6 +1013,11 @@ ksp_golden_gate(golden.engine_thrust engine_thrust)
 # (Unity's native quaternion functions, computed in double on the Python side) and the camera position: tests/data/wp34a_tolerances.json
 ksp_golden_gate(golden.wp34a_interior wp34a_interior GOLDEN ${CMAKE_CURRENT_SOURCE_DIR}/data/wp34a_interior.json
                 TOL ${CMAKE_CURRENT_SOURCE_DIR}/data/wp34a_tolerances.json)
+# WP-09b: asteroid and comet meshes and colliders of the game's own prefab data (testdata/space_objects/prefabs.cfg) against
+# tools/wp09b/reference.py (tests/data/wp09b/space_object_mesh.json): every column 0 ULP, the large arrays as FNV-1a of their bytes
+ksp_golden_gate(golden.wp09b_space_object_mesh wp09b_space_object_mesh GOLDEN ${CMAKE_CURRENT_SOURCE_DIR}/data/wp09b/space_object_mesh.json)
+add_test(NAME unit.wp09b_reference_files COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp09b/reference.py --check)
+set_tests_properties(unit.wp09b_reference_files PROPERTIES TIMEOUT 900)
 ksp_golden_gate(capture.engine_deltav engine_deltav GOLDEN ${KSP_CAPTURES2_DIR}/deltav_readout.json DROP_HEX
                 TOL ${KSP_CAPTURE_TOL} TABLES engines DROP_COLUMNS "engines:startBurnStage")
 # WP-17 delta-v calculation (VesselDeltaV / DeltaVStageInfo / DeltaVEngineInfo / DeltaVPartInfo; see ds_deltav_stages.cpp).

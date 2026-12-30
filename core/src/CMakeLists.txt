@@ -490,7 +490,9 @@ add_library(kspcore STATIC
     host/scene_hooks.cpp
     host/processing_host.cpp  # WP-28c
     host/space_objects_host.cpp  # WP-38e
+    host/space_object_colliders.cpp  # WP-09b
     modules/space_object_prefabs.cpp  # WP-38e
+    modules/space_object_mesh.cpp  # WP-09b
     host/moving_colliders.cpp
     host/model_rules.cpp
     host/fairing_colliders.cpp
