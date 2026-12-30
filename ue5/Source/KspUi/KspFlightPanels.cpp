@@ -1,5 +1,6 @@
 #include "KspFlightPanels.h"
 
+#include "KspSceneFlow.h"
 #include "KspHudAssets.h"
 #include "KspNavball.h"
 #include "KspSim.h"
@@ -113,7 +114,11 @@ TSharedRef<SWidget> SKspFlightPanels::Button(FName Name, TSharedRef<SWidget> Con
 // What only the widget knows (an open panel, a folded section, the sort) it keeps itself; the rest goes to the shell.
 void SKspFlightPanels::Clicked(FName Action, int32 A, int32 B, const FString& Text)
 {
-	if (Action == "ActionPanel")
+	if (Action == "CommMode")
+	{
+		OnAction.ExecuteIfBound("CommMode", A, 0, FString());
+	}
+	else if (Action == "ActionPanel")
 	{
 		bActionPanelOpen = !bActionPanelOpen;
 		BuildActions();
@@ -183,13 +188,15 @@ void SKspFlightPanels::Construct(const FArguments& Args, TSharedRef<FKspHudAsset
 			.Padding(Padding).Visibility(EVisibility::Collapsed);
 	};
 	TimeFrame = Frame(FLinearColor::Transparent, 0.0f);
+	SignalFrame = Frame(FLinearColor::Transparent, 0.0f);
 	PortraitFrame = Frame(FLinearColor::Transparent, 0.0f);
 	ActionFrame = Frame(Dark, 4.0f);
 	EditorFrame = Frame(FLinearColor(0.01f, 0.012f, 0.016f, 0.93f), 8.0f);
 	KbFrame = Frame(Dark, 6.0f);
 	SAssignNew(GaugeLayer, SKspGaugeLayer).Visibility(EVisibility::HitTestInvisible);
 	for (const auto& Named : { TPair<const TCHAR*, TSharedPtr<SBorder>>(TEXT("TimePanel"), TimeFrame), { TEXT("PortraitPanel"), PortraitFrame },
-			{ TEXT("ActionPanel"), ActionFrame }, { TEXT("ActionEditorPanel"), EditorFrame }, { TEXT("KbPanel"), KbFrame } })
+			{ TEXT("ActionPanel"), ActionFrame }, { TEXT("ActionEditorPanel"), EditorFrame }, { TEXT("KbPanel"), KbFrame },
+			{ TEXT("SignalPanel"), SignalFrame } })
 	{
 		Controls.Add(Named.Key, Named.Value);
 	}
@@ -197,6 +204,8 @@ void SKspFlightPanels::Construct(const FArguments& Args, TSharedRef<FKspHudAsset
 	[
 		SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
 		+ SOverlay::Slot()[GaugeLayer.ToSharedRef()]
+		// Telemetry lies under TimeQuadrant, 161 from the frame's left edge (203.8 - 42.8)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(161.0f, 0.0f, 0.0f, 0.0f)[SignalFrame.ToSharedRef()]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)[TimeFrame.ToSharedRef()]
 		// CrewFrame of the flight canvas: 10 from the right edge, on the bottom
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0.0f, 0.0f, 10.0f, 0.0f)[PortraitFrame.ToSharedRef()]
@@ -207,6 +216,106 @@ void SKspFlightPanels::Construct(const FArguments& Args, TSharedRef<FKspHudAsset
 	];
 	BuildTime();
 	SetVisibility(EVisibility::SelfHitTestInvisible);
+}
+
+namespace
+{
+	/** What the signal display shows, as a string: it is rebuilt when this changes. */
+	FString SignalKey(const FKspFlightPanelsData& D)
+	{
+		const FKspCommNetState& N = D.CommNet;
+		FString Out = FString::Printf(TEXT("%d%d%d%d.%d.%d"), int32(N.bRunning), int32(N.bHasVessel), int32(N.bConnected), int32(N.bPlasma), N.Signal, N.ControlState);
+		if (D.CommPath.Num() > 0)
+		{
+			Out += FString::Printf(TEXT(".%d.%d.%d"), D.CommPath[0].Kind, D.CommPath.Last().Kind, FMath::CeilToInt(D.CommPath[0].Strength * 100.0));
+		}
+		return Out;
+	}
+}
+
+void SKspFlightPanels::UpdateSignal()
+{
+	// TelemetryUpdate.cs:150-300: a HorizontalLayoutGroup (84 left, 43 right, 4 top) of 24 px icons and the 28 px mode button; a blank
+	// icon takes no room
+	const FKspCommNetState& N = Shown.CommNet;
+	const bool bShow = N.bRunning && N.bHasVessel && Shown.Time.bValid;
+	SignalFrame->SetVisibility(bShow ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed);
+	Drop(TEXT("signal_"));
+	if (!bShow)
+	{
+		SignalFrame->SetContent(SNullWidget::NullWidget);
+		return;
+	}
+	const auto Text = [](const TCHAR* Key) { FLinearColor Ignored = FLinearColor::White; return KspPlainText(FKspSceneFlow::Localize(Key, nullptr), Ignored); };
+	const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	int32 Width = 0;
+	const auto Icon = [this, &Row, &Width](const TCHAR* Name, const TCHAR* Sprite, const FString& Tip)
+	{
+		const TSharedRef<SWidget> Widget = SNew(SKspSprite, Assets->Sprite(Sprite)).Visibility(EVisibility::Visible);
+		Widget->SetToolTipText(Tip.IsEmpty() ? FText() : FText::FromString(Tip));
+		Widget->SetTag(FName(Sprite));
+		Controls.Add(FName(Name), Widget);
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Top)[SNew(SBox).WidthOverride(24.0f).HeightOverride(24.0f)[Widget]];
+		Width += 24;
+	};
+	// the control state's picture and words (VesselControlState: Probe 2, Kerbal 4, Partial 8, Full 16)
+	const TCHAR* Control = nullptr;
+	const TCHAR* ControlTip = TEXT("#autoLOC_461342");
+	switch (N.ControlState)
+	{
+	case 2: Control = TEXT("Comm_Probe_Red"); ControlTip = TEXT("#autoLOC_461358"); break;
+	case 10: Control = TEXT("Comm_Probe_Yellow"); ControlTip = TEXT("#autoLOC_461362"); break;
+	case 18: Control = TEXT("Comm_Probe_Green"); ControlTip = TEXT("#autoLOC_461366"); break;
+	case 4: Control = TEXT("Comm_Kerbal_Red"); ControlTip = TEXT("#autoLOC_461346"); break;
+	case 12: Control = TEXT("Comm_Kerbal_Yellow"); ControlTip = TEXT("#autoLOC_461350"); break;
+	case 20: Control = TEXT("Comm_Kerbal_Green"); ControlTip = TEXT("#autoLOC_461354"); break;
+	default: break;
+	}
+	if (Control)
+	{
+		Icon(TEXT("signal_control"), Control, Text(ControlTip));
+	}
+	if (N.ControlState != 4 && N.ControlState != 2 && N.ControlState != 0)
+	{
+		const TCHAR* Bars[] = { TEXT("Comm_Bars_None"), TEXT("Comm_Bars_Red"), TEXT("Comm_Bars_Orange"), TEXT("Comm_Bars_Yellow"), TEXT("Comm_Bars_Green") };
+		const TCHAR* Hop[] = { TEXT("Comm_Relay"), TEXT("Comm_Radio"), TEXT("Comm_Kerbin") };
+		Icon(TEXT("signal_bars"), Bars[FMath::Clamp(N.Signal, 0, 4)], FString());
+		const bool bPath = N.bConnected && Shown.CommPath.Num() > 0;
+		const int32 First = bPath ? FMath::Clamp(Shown.CommPath[0].Kind, 0, 2) : 0;
+		const int32 Last = bPath ? FMath::Clamp(Shown.CommPath.Last().Kind, 0, 2) : 0;
+		if (bPath && First != Last)
+		{
+			const TCHAR* Tips[] = { TEXT("#autoLOC_461436"), TEXT("#autoLOC_461442"), TEXT("#autoLOC_461446") };
+			Icon(TEXT("signal_first_hop"), Hop[First],
+				Text(Tips[First]) + FString::Printf(TEXT(" (%d%%)"), FMath::CeilToInt(Shown.CommPath[0].Strength * 100.0)));
+		}
+		if (N.Signal == 0)
+		{
+			Icon(TEXT("signal_arrow"), TEXT("Comm_NoSignal"), Text(TEXT("#autoLOC_461381")));
+			Icon(TEXT("signal_last_hop"), TEXT("Comm_NoHop"), Text(TEXT("#autoLOC_461382")));
+		}
+		else
+		{
+			// Vessel.Connection.CanScience: a connected vessel sends its science
+			Icon(TEXT("signal_arrow"), N.bConnected ? TEXT("CommIcons_ArrowUp") : TEXT("CommIcons_ArrowDown"),
+				Text(N.bConnected ? TEXT("#autoLOC_461402") : TEXT("#autoLOC_461407")));
+			if (bPath)
+			{
+				const TCHAR* Tips[] = { TEXT("#autoLOC_461418"), TEXT("#autoLOC_461422"), TEXT("#autoLOC_461426") };
+				Icon(TEXT("signal_last_hop"), Hop[Last], Text(Tips[Last]));
+			}
+		}
+	}
+	// CommNetUIModeButton: a click steps through the map's display modes
+	const TCHAR* Modes[] = { TEXT("#autoLOC_6003083"), TEXT("#autoLOC_6003084"), TEXT("#autoLOC_6003085"), TEXT("#autoLOC_6003086"), TEXT("#autoLOC_6003087") };
+	const int32 Mode = FMath::Clamp(Shown.CommMode, 0, 4);
+	Row->AddSlot().AutoWidth().VAlign(VAlign_Top)[SNew(SBox).WidthOverride(28.0f).HeightOverride(28.0f)[
+		Button("signal_mode", Picture(FString::Printf(TEXT("CommIcons%d"), Mode + 1)), true, Text(Modes[Mode]), "CommMode", 1)]];
+	Width += 28;
+	SignalFrame->SetContent(SNew(SBox).WidthOverride(float(84 + Width + 43)).HeightOverride(34.0f)[
+		SNew(SOverlay)
+		+ SOverlay::Slot()[SNew(SKspSprite, Assets->Sprite(TEXT("TelemetryFrame"))).Visibility(EVisibility::HitTestInvisible)]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(84.0f, 4.0f, 0.0f, 0.0f)[Row]]);
 }
 
 void SKspFlightPanels::Update(const FKspFlightPanelsData& Data)
@@ -238,7 +347,12 @@ void SKspFlightPanels::Update(const FKspFlightPanelsData& Data)
 		return Out;
 	};
 	const bool bLists = bEditor && (bActions || Key(Data.Editor) != Key(Shown.Editor) || Data.Editor.Selected != Shown.Editor.Selected);
+	const bool bSignal = bFirst || Data.CommMode != Shown.CommMode || SignalKey(Data) != SignalKey(Shown);
 	Shown = Data;
+	if (bSignal)
+	{
+		UpdateSignal();
+	}
 	if (bTime)
 	{
 		UpdateTime();
@@ -311,7 +425,7 @@ void SKspFlightPanels::UpdateTime()
 			Place(Cluster, 81.6f + Warp[I][0] - 0.5f * Warp[I][1], 16.4f - 7.0f, Warp[I][1], 14.0f,
 				Button(FName(*FString::Printf(TEXT("warp_%d"), I)), SNew(SBox), true, T.Tooltips[I], "Command", KspPanelCmd::TimeWarpButton, I));
 		}
-		Place(Cluster, 160.0f, 36.0f, 43.0f, 27.0f, Button("clock_mode", Assets->Sprite(TEXT("METButton_0")) ? Picture(TEXT("METButton_0"))
+		Place(Cluster, 160.0f, 36.0f, 43.0f, 27.0f, Button("clock_mode", Assets->Sprite(TEXT("METButton_0@METButton")) ? Picture(TEXT("METButton_0@METButton"))
 			: Plate(TEXT("MET")), true, FString(), "Command", KspPanelCmd::ClockMode));
 	}
 	FLinearColor Ignored = FLinearColor::White;

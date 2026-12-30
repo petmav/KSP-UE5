@@ -4,6 +4,7 @@
 
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_c.h"
+#include "kspcore/kspcore_commnet.h"
 #include "kspcore/kspcore_fairing.h"
 #include "kspcore/kspcore_lamps.h"
 
@@ -216,7 +217,22 @@ FString FKspSim::LastError()
 bool FKspSim::NewSandboxGame(const FString& SaveName)
 {
 	FKspFpGuard Guard;
+	ApplyCommStations();
 	return Handle && kspcore_game_new(Handle, KSPCORE_MODE_SANDBOX, TCHAR_TO_UTF8(*SaveName)) == 1;
+}
+
+void FKspSim::ApplyCommStations() const
+{
+	if (Handle && !CommStations.IsEmpty())
+	{
+		FKspFpGuard Guard;
+		// core makes its game host on the first call that needs one; listing the saves is such a call and changes nothing
+		kspcore_game_list_saves(Handle, "", nullptr, 0);
+		if (kspcore_commnet_available(Handle) == 0 && kspcore_commnet_set_stations(Handle, TCHAR_TO_UTF8(*CommStations)) != 0)
+		{
+			UE_LOG(LogKspCore, Warning, TEXT("commnet stations not taken: %s"), *LastError());
+		}
+	}
 }
 
 bool FKspSim::LaunchCraft(const FString& CraftPath, const FString& LaunchSite)

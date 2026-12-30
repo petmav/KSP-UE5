@@ -163,6 +163,11 @@ FKspEvaCrewList FKspEvaHost::MenuOf(const FKspSim& Sim, uint32 PartId) const
 }
 
 
+void FKspEvaHost::Unsay(const FString& Text)
+{
+	Said.RemoveAll([&Text](const TPair<FString, double>& Line) { return Line.Key == Text; });
+}
+
 void FKspEvaHost::Say(const FString& Text)
 {
 	if (!Text.IsEmpty())

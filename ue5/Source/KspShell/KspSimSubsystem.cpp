@@ -1,5 +1,7 @@
 #include "KspSimSubsystem.h"
 #include "KspSpaceObjects.h"
+#include "KspCommNet.h"
+#include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
 #include "KspSettings.h"
 #include "KspSceneryView.h"
@@ -207,6 +209,15 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 		OutError = FKspSim::LastError();
 		Sim.Reset();
 		return false;
+	}
+	// CommNet's ground stations are game data (core/tools/wp39c/extract_commnet_homes.py); without them core runs no network
+	{
+		const FString Stations = FPaths::Combine(FKspGame::GetConfig().ExtractionRoot, TEXT("commnet"), TEXT("commnet_stations.cfg"));
+		FString Text;
+		if (!FKspGame::GetConfig().ExtractionRoot.IsEmpty() && FFileHelper::LoadFileToString(Text, *Stations))
+		{
+			Sim->SetCommStations(Text);
+		}
 	}
 	FrameCount = 0;
 	CoreSeconds = 0.0;
@@ -904,6 +915,50 @@ void UKspSimSubsystem::ApplyCursorLock(APlayerController& InController)
 
 // ---- map view -------------------------------------------------------------------------------------------------------------
 
+void UKspSimSubsystem::AddNetworkLines(FKspMapFrame& Frame) const
+{
+	const FKspCommNetState Net = FKspCommNet::State(*Sim);
+	const int32 Mode = PanelsHost ? PanelsHost->GetCommMode() : KspCommMode::Path;
+	const FKspVesselState* Active = Sim->ActiveVessel();
+	if (!Net.bRunning)
+	{
+		return;
+	}
+	if (!Active)
+	{
+		// the tracking station's map shows the whole network (CommNetUI's default there)
+		FKspCommNet::Lines(*Sim, false, Frame.CommLines);
+		return;
+	}
+	if (Mode == KspCommMode::None)
+	{
+		return;
+	}
+	const FString Brightness = FKspGame::GetSetting(TEXT("COMMNET_LOWCOLOR_BRIGHTNESSFACTOR"));
+	Frame.CommLowBrightness = Brightness.IsEmpty() ? 0.5f : FCString::Atof(*Brightness);
+	if (Mode == KspCommMode::FirstHop || Mode == KspCommMode::Path)
+	{
+		// not for a vessel without any control state of its own (CommNetUI.cs:230-255)
+		if (Net.ControlState == 2 || Net.ControlState == 4)
+		{
+			return;
+		}
+		FKspCommNet::Lines(*Sim, true, Frame.CommLines);
+		if (Mode == KspCommMode::FirstHop && Frame.CommLines.Num() > 1)
+		{
+			Frame.CommLines.SetNum(1);
+		}
+		return;
+	}
+	FKspCommNet::Lines(*Sim, false, Frame.CommLines);
+	if (Mode == KspCommMode::VesselLinks)
+	{
+		// the links that end at the active vessel
+		Frame.CommLines.RemoveAll([Active](const FKspCommNetLine& L)
+			{ return FVector::Dist(L.From, Active->Com) > 1.0e4 && FVector::Dist(L.To, Active->Com) > 1.0e4; });
+	}
+}
+
 void UKspSimSubsystem::UpdateMap()
 {
 	const FKspCameraState& View = Sim->Camera();
@@ -935,6 +990,7 @@ void UKspSimSubsystem::UpdateMap()
 	Frame.CameraPosition = View.MapPosition;
 	Frame.CameraRotation = View.MapRotation;
 	Frame.VerticalFov = double(AKspCamera::MapVerticalFov);
+	AddNetworkLines(Frame);
 	Frame.bAllCaptions = CVarKspMapCaptions.GetValueOnGameThread() != 0;
 	Map->Update(Frame);
 	MapSeconds += FPlatformTime::Seconds() - T0;

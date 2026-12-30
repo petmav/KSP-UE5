@@ -494,6 +494,9 @@ public:
 
 	/** A new sandbox game saved as <save>/persistent.sfs. */
 	bool NewSandboxGame(const FString& SaveName);
+	/** CommNet's ground stations (game data). Core wants them before a game is made or loaded: without them it switches CommNet off. */
+	void SetCommStations(const FString& Text) { CommStations = Text; }
+	void ApplyCommStations() const;
 	/** FlightDriver.StartWithNewLaunch: queues the FLIGHT scene load (event SceneLoadRequested in the next frame). */
 	bool LaunchCraft(const FString& CraftPath, const FString& LaunchSite);
 	/** The shell has built the scene's actors: core starts the scene. Refreshes the views. */
@@ -603,6 +606,8 @@ private:
 	friend struct FKspPanels;
 	friend struct FKspSettings;
 	friend struct FKspSpace;
+	friend struct FKspCommNet;
+	FString CommStations;
 
 	void RefreshViews();
 

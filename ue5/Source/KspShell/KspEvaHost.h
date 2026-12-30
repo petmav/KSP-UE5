@@ -31,6 +31,10 @@ public:
 
 	/** The prompts and the refusals, for the HUD's message areas. */
 	const TArray<FKspScreenMessage>& GetMessages() const { return Messages; }
+	/** A line of the shell's own, shown for five seconds (ScreenMessages.PostScreenMessage). */
+	void Say(const FString& Text);
+	/** Takes a line of Say back: KSP replaces a message it posts again. */
+	void Unsay(const FString& Text);
 	/**
 	 * The highlight of a part, false: none of this host's. The one whose hatch is under the pointer; while a kerbal is transferred those that
 	 * can take it, and in another colour the full ones and its own (PartItemTransfer.cs:66-81).
@@ -72,7 +76,6 @@ private:
 	};
 
 	void RemoveWidget();
-	void Say(const FString& Text);
 	FKspEvaCrewList MenuOf(const FKspSim& Sim, uint32 PartId) const;
 
 	TSharedPtr<SKspEvaHud> Widget;

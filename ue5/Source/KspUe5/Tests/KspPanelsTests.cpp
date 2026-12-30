@@ -13,6 +13,10 @@
 #include "KspSceneFlow.h"
 #include "KspSim.h"
 #include "KspSimSubsystem.h"
+#include "KspCommNet.h"
+#include "KspDebug.h"
+#include "KspMapView.h"
+#include "KspView.h"
 #include "KspTestPaths.h"
 #include "KspTestSave.h"
 #include "KspTestWorld.h"
@@ -63,6 +67,9 @@ namespace KspPanelsTest
 		SKspFlightPanels& Panels() const { return *Shell->GetPanelsHost()->GetWidget(); }
 		const FKspFlightPanelsData& Data() const { return Panels().GetData(); }
 
+		/** The stock craft flown, of harness/inputs/Ships/VAB. */
+		const TCHAR* CraftName = TEXT("Kerbal X");
+
 		bool Start(const TCHAR* InSave)
 		{
 			Save = InSave;
@@ -79,7 +86,7 @@ namespace KspPanelsTest
 			}
 			QuickSave = FPaths::Combine(Config.SavesDir, Save, TEXT("quicksave.sfs"));
 			IFileManager::Get().Delete(*QuickSave, false, true, true);
-			const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"), TEXT("Kerbal X.craft"));
+			const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"), FString(CraftName) + TEXT(".craft"));
 			FString Error;
 			if (!Shell->StartSandboxFlight(Config, Save, Craft, TEXT("LaunchPad"), Error))
 			{
@@ -139,6 +146,11 @@ namespace KspPanelsTest
 			}
 			const TSharedRef<SOverlay> Screen = SNew(SOverlay);
 			Screen->AddSlot()[SNew(SImage).Image(FCoreStyle::Get().GetBrush("WhiteBrush")).ColorAndOpacity(FLinearColor(0.03f, 0.04f, 0.05f, 1.0f))];
+			const TSharedPtr<SKspMapView> Map = Shell->GetMapView();
+			if (Map && Shell->GetSim()->Camera().bMapValid)
+			{
+				Screen->AddSlot()[Map.ToSharedRef()];
+			}
 			if (Shell->GetHud())
 			{
 				Screen->AddSlot()[Shell->GetHud().ToSharedRef()];
@@ -421,6 +433,103 @@ bool FKspPanelsMapTest::RunTest(const FString&)
 	F.Tap(EKeys::M);
 	F.Step(10);
 	TestTrue(TEXT("gone in flight"), !F.Data().bMap && !F.Data().Portraits.Portraits.IsEmpty());
+	return true;
+}
+
+/** CommNet in flight: a probe's signal display, the map's network lines and their modes, and the lock without contact. */
+KSP_PANELS_TEST(FKspPanelsCommNetTest, "KspUe5.Panels.CommNet")
+bool FKspPanelsCommNetTest::RunTest(const FString&)
+{
+	const FString Stations = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("GameAssets"), TEXT("commnet"), TEXT("commnet_stations.cfg")));
+	if (!FPaths::FileExists(Stations))
+	{
+		AddWarning(TEXT("no commnet/commnet_stations.cfg (core/tools/wp39c/extract_commnet_homes.py): no network, nothing checked"));
+		return true;
+	}
+	FFlight F(*this);
+	F.CraftName = TEXT("Ion-Powered Space Probe");
+	if (!F.Start(TEXT("panels_commnet")))
+	{
+		return false;
+	}
+	const auto Throttle = [&F]()
+	{
+		FKspHudData Hud;
+		F.Shell->MutableSim()->ReadHud(Hud);
+		return Hud.Flight.Throttle;
+	};
+	const auto Has = [&F](const TCHAR* Name) { return F.Panels().Control(Name).IsValid(); };
+	const auto Sprite = [&F](const TCHAR* Name)
+	{
+		const TSharedPtr<SWidget> W = F.Panels().Control(Name);
+		return W ? W->GetTag().ToString() : FString();
+	};
+	const auto NetLines = [&F]()
+	{
+		const TSharedPtr<SKspMapView> Map = F.Shell->GetMapView();
+		int32 N = 0;
+		for (const FKspMapLine& Line : Map->Lines())
+		{
+			N += Line.Tag.ToString().StartsWith(TEXT("commnet_")) ? 1 : 0;
+		}
+		return N;
+	};
+
+	// on the pad beside the space center
+	TestTrue(TEXT("core runs the network"), F.Data().CommNet.bRunning);
+	TestTrue(TEXT("connected"), F.Data().CommNet.bConnected);
+	TestEqual(TEXT("a probe with full control"), Sprite(TEXT("signal_control")), FString(TEXT("Comm_Probe_Green")));
+	TestTrue(TEXT("signal bars"), Has(TEXT("signal_bars")) && Sprite(TEXT("signal_bars")) != TEXT("Comm_Bars_None"));
+	TestEqual(TEXT("the last hop is Kerbin"), Sprite(TEXT("signal_last_hop")), FString(TEXT("Comm_Kerbin")));
+	F.Picture(TEXT("commnet_connected"));
+	F.Tap(EKeys::Z);
+	F.Step(10);
+	TestTrue(TEXT("Z opens the throttle with contact"), Throttle() > 0.9f);
+	F.Tap(EKeys::X);
+	F.Step(10);
+	TestTrue(TEXT("X closes it"), Throttle() < 0.01f);
+
+	// the map's lines, and the mode button
+	F.Tap(EKeys::M);
+	F.Step(30);
+	TestEqual(TEXT("the flight map starts with the path"), F.Data().CommMode, KspCommMode::Path);
+	TestTrue(TEXT("a line on the map"), NetLines() > 0);
+	F.Press(TEXT("signal_mode"));
+	TestEqual(TEXT("then the vessel's links"), F.Data().CommMode, KspCommMode::VesselLinks);
+	TestTrue(TEXT("lines"), NetLines() > 0);
+	F.Press(TEXT("signal_mode"));
+	TestEqual(TEXT("then the network"), F.Data().CommMode, KspCommMode::Network);
+	TestTrue(TEXT("its lines"), NetLines() > 0);
+	// from a high orbit, where a link is long enough to see
+	const FKspConsoleReply Moved = FKspDebug::Execute(*F.Shell->MutableSim(), TEXT("/setorbit Kerbin 1500000 0 0 0 0 0 force"));
+	TestTrue(*FString::Printf(TEXT("set orbit: %s"), *Moved.Text), Moved.Status == KspConsoleStatus::Ok);
+	F.Step(60);
+	for (int32 I = 0; I < 6; ++I)
+	{
+		F.Shell->GetInputDevice()->MouseWheel(-1.0f);
+		F.Step(5);
+	}
+	F.Step(60);
+	F.Picture(TEXT("commnet_map_network"));
+	F.Press(TEXT("signal_mode"));
+	TestEqual(TEXT("then none"), F.Data().CommMode, KspCommMode::None);
+	TestEqual(TEXT("no line"), NetLines(), 0);
+	F.Press(TEXT("signal_mode"));
+	F.Press(TEXT("signal_mode"));
+	F.Tap(EKeys::M);
+	F.Step(30);
+
+	// no antenna reaches anything: the probe takes no command
+	TestTrue(TEXT("the difficulty values are taken"), FKspCommNet::SetModifiers(*F.Shell->MutableSim(), 1.0e-9f, 1.0e-9f, true));
+	F.Step(100);
+	TestFalse(TEXT("not connected"), F.Data().CommNet.bConnected);
+	TestEqual(TEXT("the probe's red control icon"), Sprite(TEXT("signal_control")), FString(TEXT("Comm_Probe_Red")));
+	const TSharedPtr<SWidget> Control = F.Panels().Control("signal_control");
+	TestTrue(TEXT("whose tooltip says why"), Control && Control->GetToolTip() && !Control->GetToolTip()->IsEmpty());
+	F.Tap(EKeys::Z);
+	F.Step(10);
+	TestTrue(TEXT("Z does nothing without contact"), Throttle() < 0.01f);
+	F.Picture(TEXT("commnet_no_contact"));
 	return true;
 }
 

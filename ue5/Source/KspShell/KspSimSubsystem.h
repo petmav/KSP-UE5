@@ -241,6 +241,8 @@ private:
 	void UpdateEva();
 	void UpdateScenery(bool bHidden);
 	void UpdateCamera();
+	/** The network's links of the chosen display mode, for the map. */
+	void AddNetworkLines(struct FKspMapFrame& Frame) const;
 	void UpdateMap();
 	void SendBodyOrbitRatios();
 	void CycleMapFocus(const FKspInputFrame& Input);
