@@ -10,6 +10,7 @@
  *   capi_flight_followups <game_root> <data_dir> <reduced_model_dir> <saves_dir> <craft>
  */
 #include "capi_followups_common.h"
+#include "capi_craft.h"
 
 #define CMD_WAIT 30
 
@@ -265,8 +266,8 @@ int main(int argc, char** argv) {
     CHECK(decoupler != 0);
     command(KSPCORE_CMD_PART_EVENT, (int)decoupler, 0, 0.0, 0.0, "Decouple");
     frames(20);
-    CHECK(snap()->vessel_count == 2);
-    b_id = snap()->vessels[0].id == a_id ? snap()->vessels[1].id : snap()->vessels[0].id;
+    CHECK(craft_in(snap()) == 2);
+    b_id = craft_at(snap(), 0)->id == a_id ? craft_at(snap(), 1)->id : craft_at(snap(), 0)->id;
     save("split");
     root = load_save("split");
     /* 0.1 rad behind the active vessel on the same circle: 80 km, far outside the load range */
@@ -338,7 +339,7 @@ int main(int argc, char** argv) {
     frames(5);
     a_id = active()->id;
     command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(a_id, "Decouple", 0), 0, 0.0, 0.0, "Decouple");
-    CHECK(snap()->vessel_count == 2);
+    CHECK(craft_in(snap()) == 2);
     frames(1);
     {
         int k, j;
@@ -361,10 +362,10 @@ int main(int argc, char** argv) {
     }
 
     /* a new game drops every vessel of the flight from the snapshot */
-    CHECK(snap()->vessel_count == 2);
+    CHECK(craft_in(snap()) == 2);
     CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, "fresh") == 1);
     frames(1);
-    CHECK(snap()->vessel_count == 0 && snap()->part_count == 0);
+    CHECK(craft_in(snap()) == 0 && snap()->part_count == 0);
     printf("new game: no vessel left in the snapshot\n");
 
     kspcore_sim_destroy(sim);

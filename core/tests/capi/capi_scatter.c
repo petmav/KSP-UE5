@@ -17,6 +17,7 @@
 #include <time.h>
 
 #include "capi_followups_common.h"
+#include "capi_craft.h"
 
 #define MAX_SHOWN 4096
 #define MAX_GROUND 8192
@@ -262,7 +263,20 @@ static void put_on_ground(kspcore_confignode* v, int ref, double lat, double lon
 
 static void set(const char* name, const char* value) { CHECK(kspcore_settings_set(name, value) == 1); }
 
-/* flies `file` for n frames, returns the state hash of the last one */
+/* The state hash without the asteroids and comets. Which of them appear is drawn from UnityEngine.Random (ScenarioDiscoverableObjects.cs:194),
+ * and the scatter seeds that generator for every quad (PQSLandControl's scatter, as in KSP), so the two runs may hold different objects. */
+static uint64_t craft_hash(void) {
+    kspcore_snapshot_view view = *snap();
+    kspcore_vessel_state craft[16];
+    uint32_t i;
+    CHECK(view.vessel_count <= 16);
+    view.vessel_count = craft_in(snap());
+    for (i = 0; i < view.vessel_count; ++i) craft[i] = *craft_at(snap(), i);
+    view.vessels = craft;
+    return kspcore_snapshot_hash(&view);
+}
+
+/* flies `file` for n frames, returns that hash of the last one */
 static uint64_t flight(const char* file, int n, const char* what) {
     start_counts();
     enter(file);
@@ -271,7 +285,7 @@ static uint64_t flight(const char* file, int n, const char* what) {
     n_timed = 0;
     fly_frames(n);
     report(what);
-    return kspcore_snapshot_hash(snap());
+    return craft_hash();
 }
 
 int main(int argc, char** argv) {

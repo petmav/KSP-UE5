@@ -8,6 +8,9 @@
 // Sentinel orbit fields of the sentinel-orbit table (SYNTHETIC), the fixture vessels of the behaviour cases.
 #include "world38b.hpp"
 #include "ksp/celestial/flight_globals.hpp"
+#include "ksp/celestial/planetarium.hpp"
+#include "ksp/dotnet/number.hpp"
+#include "ksp/orbit/orbit.hpp"
 #include "ksp/core/coroutine.hpp"
 #include "ksp/fineprint/sentinel.hpp"
 #include "ksp/fineprint/space_objects.hpp"
@@ -1546,4 +1549,81 @@ TEST_CASE("wpfix9 CometVessel.OnStart: kept on a vessel with its comet part, rem
         CHECK(v.vesselRanges.orbit.load != 11.0f);
         v.comet = nullptr;
     }
+}
+
+// WP-38e: the asteroid KSP itself spawned into testdata/saves/physprofile/persistent.sfs (the harness's KSP 1.12.5 save, UT 0.02 when it
+// appeared). SCENARIO ScenarioDiscoverableObjects holds lastSeed, the seed of that spawn; replaying SpawnLastAsteroid from it must give
+// the name, class, lifetime and orbit the game wrote.
+TEST_CASE("WP-38e SpawnLastAsteroid replays the asteroid of a real KSP save from its lastSeed") {
+    const std::string path = std::string(KSPCORE_PROJECT_ROOT) + "/core/testdata/saves/physprofile/persistent.sfs";
+    const ConfigNode::NodePtr root = ConfigNode::Load(path);
+    REQUIRE(root != nullptr);
+    const ConfigNode* game = root->GetNode("GAME");
+    REQUIRE(game != nullptr);
+    const ConfigNode* real = nullptr;
+    for (const ConfigNode* v : game->GetNode("FLIGHTSTATE")->GetNodes("VESSEL"))
+        if (v->GetValue("type") == "SpaceObject") real = v;
+    int seed = 0;
+    for (const ConfigNode* sc : game->GetNodes("SCENARIO"))
+        if (sc->GetValue("name") == "ScenarioDiscoverableObjects") REQUIRE(dotnet::TryParseInt32(sc->GetValue("lastSeed").value_or(""), seed));
+    REQUIRE(real != nullptr);
+    REQUIRE(seed != 0);
+
+    Space38d s;
+    Planetarium::SetUniversalTime(0.02);
+    ScenarioDiscoverableObjects sdo;
+    sdo.Awake();
+    sdo.setLastSeed(seed);
+    sdo.SpawnLastAsteroid();
+    const ConfigNode& n = LastNode();
+    CHECK(n.GetValue("name") == real->GetValue("name").value_or(""));
+    const ConfigNode* discovery = n.GetNode("DISCOVERY");
+    const ConfigNode* realDiscovery = real->GetNode("DISCOVERY");
+    CHECK(discovery->GetValue("size") == realDiscovery->GetValue("size").value_or(""));
+    CHECK(n.GetNode("PART")->GetValue("uid") == real->GetNode("PART")->GetValue("uid").value_or(""));
+    const auto same = [&](const ConfigNode& mine, const ConfigNode& theirs, const char* name, double tolerance) {
+        const double x = NodeD(mine, name), y = NodeD(theirs, name);
+        const double rel = y == 0.0 ? std::fabs(x) : std::fabs(x - y) / std::fabs(y);
+        INFO(std::string(name) << ": core " << x << ", KSP " << y << ", relative " << rel);
+        CHECK(rel <= tolerance);
+    };
+    same(*discovery, *realDiscovery, "lifetime", 1e-15);
+    same(*discovery, *realDiscovery, "refTime", 0.0);
+    const ConfigNode* orbit = n.GetNode("ORBIT");
+    const ConfigNode* realOrbit = real->GetNode("ORBIT");
+    same(*orbit, *realOrbit, "EPH", 1e-12);
+    same(*orbit, *realOrbit, "REF", 0.0);
+    // The elements come from a state vector on an orbit with e = 0.05, so the periapsis direction is badly conditioned: the two orbits are
+    // compared as position and velocity at the epoch
+    CelestialBody& sun = s.w.Body("Sun");
+    CelestialBody& kerbin = s.w.Body("Kerbin");
+    const auto state = [&](const ConfigNode& o, Vector3d& r, Vector3d& v) {
+        Orbit e(NodeD(o, "INC"), NodeD(o, "ECC"), NodeD(o, "SMA"), NodeD(o, "LAN"), NodeD(o, "LPE"), NodeD(o, "MNA"), NodeD(o, "EPH"), &sun);
+        r = e.getRelativePositionAtUT(NodeD(o, "EPH"));
+        v = e.getOrbitalVelocityAtUT(NodeD(o, "EPH"));
+    };
+    Vector3d r, v, rKsp, vKsp;
+    state(*orbit, r, v);
+    state(*realOrbit, rKsp, vKsp);
+    // Orbit.cs:1835 CreateRandomOrbitFlyBy adds two Random.onUnitSphere vectors to Kerbin's state in the frame Planetarium has at that
+    // moment. The game's flight was turning that frame (Planetarium.InverseRotAngle, a rotating reference frame at the pad), this test's is
+    // not: both random vectors must agree after ONE rotation about the pole, which the position offset fixes
+    const double at = NodeD(*orbit, "EPH");
+    const Vector3d pk = kerbin.orbit()->GetOrbit()->getRelativePositionAtUT(at), vk = kerbin.orbit()->GetOrbit()->getOrbitalVelocityAtUT(at);
+    const Vector3d p = r - pk, q = rKsp - pk, a = v - vk, b = vKsp - vk;
+    const double turn = std::atan2(q.y, q.x) - std::atan2(p.y, p.x);
+    const auto turned = [&](const Vector3d& x) {
+        return Vector3d(std::cos(turn) * x.x - std::sin(turn) * x.y, std::sin(turn) * x.x + std::cos(turn) * x.y, x.z);
+    };
+    // velocity offset = k (vhat + u): the along-track part k vhat stays with Kerbin's velocity, only k u turns; |u| = 1 gives k
+    const Vector3d vhat = vk / vk.magnitude();
+    const double k = (a.x * a.x + a.y * a.y + a.z * a.z) / (2.0 * (a.x * vhat.x + a.y * vhat.y + a.z * vhat.z));
+    CHECK(k >= 100.0);
+    CHECK(k <= 500.0);
+    const double dr = (q - turned(p)).magnitude(), dv = (b - (vhat * k + turned(a - vhat * k))).magnitude();
+    MESSAGE("WP-38e real asteroid: rotation " << turn << " rad; after it the offsets of " << p.magnitude() << " m and " << a.magnitude()
+                                              << " m/s differ by " << dr << " m and " << dv << " m/s");
+    CHECK(std::fabs(turn) < 1e-4);
+    CHECK(dr <= 1e-3);
+    CHECK(dv <= 1e-6);
 }

@@ -12,6 +12,8 @@
 #include "ksp/dotnet/mono_float.hpp"
 #include "ksp/dotnet/number.hpp"
 #include "ksp/events/game_events.hpp"
+#include "ksp/config/config_node.hpp"
+#include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/base_event.hpp"
@@ -61,6 +63,36 @@ void FlagSiteEnvironment::Reset() {
     terminatePlaqueDialog = nullptr;
     for (const char* id : {"Flag_NoInterruptWhileDeploying", "siteRenameDialog", "FlagPlaqueDialog"}) InputLockManager::RemoveControlLock(id);
 }
+// LoadFireworkFXDefinitions of DatabaseGameObject.cs (line 30). Each node as FireworkFXList.Add takes it (KSP/FX/Fireworks/FireworkFXList.cs:17: one without
+// a name, or with a name seen before, is skipped) and FireworkFXDefinition.Load reads it (a value the node lacks keeps the field's default).
+void FireworkEnvironment::LoadFXDefinitions(const std::vector<ConfigNode*>& nodes) {
+    fxDefinitions.clear();
+    for (const ConfigNode* node : nodes) {
+        if (!node->HasValue("name")) continue;
+        FireworkFXDefinition d;
+        node->TryGetValue("name", d.name);
+        bool seen = false;
+        for (const FireworkFXDefinition& other : fxDefinitions) seen = seen || other.name == d.name;
+        if (seen) continue;
+        node->TryGetValue("prefabName", d.prefabName);
+        node->TryGetValue("displayName", d.displayName);
+        node->TryGetValue("color1Name", d.color1Name);
+        node->TryGetValue("color2Name", d.color2Name);
+        node->TryGetValue("color3Name", d.color3Name);
+        node->TryGetValue("crackleSFX", d.crackleSFX);
+        node->TryGetValue("randomizeBurstOrientation", d.randomizeBurstOrientation);
+        node->TryGetValue("minTrailLifetime", d.minTrailLifetime);
+        node->TryGetValue("maxTrailLifetime", d.maxTrailLifetime);
+        if (node->HasValue("fwType")) {
+            const std::string type = node->GetValue("fwType").value_or(std::string());
+            if (type == "TRAIL") d.fwType = FireworkEffectType::TRAIL;
+            else if (type == "BURST") d.fwType = FireworkEffectType::BURST;
+            else throw std::invalid_argument("Requested value '" + type + "' was not found.");  // Enum.Parse
+        }
+        fxDefinitions.push_back(std::move(d));
+    }
+}
+
 void FireworkEnvironment::Reset() {
     shellPrefabExists = nullptr;
     fxDefinitions.clear();
@@ -590,7 +622,9 @@ void ModulePartFirework::OnStart(StartState state) {
 void ModulePartFirework::OnDestroy() {}
 
 // ModulePartFirework.cs:312
-std::vector<Color> ModulePartFirework::PresetColors() { return FireworkEnvironment::presetColors; }
+std::vector<Color> ModulePartFirework::PresetColors() {
+    return FireworkEnvironment::presetColors.empty() ? GameSettings::fireworkPresetColors : FireworkEnvironment::presetColors;
+}
 
 // ModulePartFirework.cs:317
 void ModulePartFirework::OnColorChanged(const Color& color, const std::string& pickerName) {

@@ -61,6 +61,8 @@ private:
 	void FocusShip();
 	void HandlePartWindow(const FKspInputFrame& Input);
 	void UpdateWindow();
+	/** Opens or closes the action group panel (core's screen with it). */
+	void ShowActions(bool bOpen);
 	void ShowWidgets();
 
 	UKspSimSubsystem& Sim;
@@ -92,5 +94,9 @@ private:
 	FString PendingPath;
 	bool bPendingMerge = false;
 	bool bCheckShown = false;
+	/** The subassembly list is read again (the tab opens, one was saved or deleted). */
+	bool bSubsDirty = true;
+	/** The subassembly a dialog asks about. */
+	int32 PendingSub = -1;
 	int32 BrowserFacility = 1;
 };

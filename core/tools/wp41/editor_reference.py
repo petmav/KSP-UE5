@@ -792,7 +792,8 @@ def check_rocket_file(g, r, path):
 def check_flight(g, r, marks, saves):
     names = sorted(n for n, _, _, _, k in ROCKET for _ in range(k))
     sfs = parse_cfg(saves / "launched.sfs").sub("GAME")[0]
-    v = sfs.sub("FLIGHTSTATE")[0].sub("VESSEL")
+    # the craft: without the asteroids and comets ScenarioDiscoverableObjects adds (ScenarioDiscoverableObjects.cs:183)
+    v = [x for x in sfs.sub("FLIGHTSTATE")[0].sub("VESSEL") if x.get("type") != "SpaceObject"]
     if r.ok(len(v) == 1, "flight: one vessel in the save"):
         v = v[0]
         r.ok(v.get("name") == "Gate Rocket" and v.get("sit") == "PRELAUNCH" and v.get("landedAt") in ("LaunchPad", "KSC_LaunchPad_Platform"),

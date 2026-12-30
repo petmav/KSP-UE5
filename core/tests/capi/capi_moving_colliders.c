@@ -16,6 +16,7 @@
  */
 #include "capi_followups_common.h"
 #include "capi_mu_writer.h"
+#include "capi_craft.h"
 
 /* ---- the model, part space, metres ------------------------------------------------------------------------------------------------ */
 
@@ -132,9 +133,9 @@ static void let_go(void) {
     uint32_t i;
     command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(bay_vessel, "Decouple", 0), 0, 0.0, 0.0, "Decouple");
     frames(2);
-    CHECK(snap()->vessel_count == 2);
-    for (i = 0; i < 2; ++i)
-        if (snap()->vessels[i].id != bay_vessel) probe_vessel = snap()->vessels[i].id;
+    CHECK(craft_in(snap()) == 2);
+    for (i = 0; i < snap()->vessel_count; ++i)
+        if (snap()->vessels[i].vessel_type != KSPCORE_VESSELTYPE_SPACE_OBJECT && snap()->vessels[i].id != bay_vessel) probe_vessel = snap()->vessels[i].id;
 }
 
 static void toggle(void) {

@@ -11,6 +11,7 @@
 #include "capi_followups_common.h"
 
 #include "kspcore/kspcore_tracking.h"
+#include "capi_craft.h"
 
 #define FLEET_MAX 8
 #define PAD_ID_UNSET 0
@@ -118,6 +119,11 @@ static void make_save(const char* craft, const char* asteroid_save) {
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_MAINMENU) == 1);
 
     /* the base is the quicksave: a new career's SCENARIO nodes are still empty, the pad craft and the roster are in it */
+    { /* the fleet is addressed by its place in FLIGHTSTATE: without what ScenarioDiscoverableObjects spawned on the pad */
+        char path[1024];
+        snprintf(path, sizeof path, "%s/%s/quicksave.sfs", saves_dir, save_folder);
+        CHECK(drop_space_objects(path));
+    }
     root = load_save("quicksave");
     pad = vessel_node(root, (int32_t)pad_id, NULL);
     CHECK(pad != NULL);
@@ -184,7 +190,12 @@ static void make_save(const char* craft, const char* asteroid_save) {
     rock = child(flight_state(rocks), "VESSEL", 0);
     CHECK(strcmp(text_of(rock, "type"), "SpaceObject") == 0);
     rock_id = (uint32_t)strtoul(text_of(rock, "persistentId"), NULL, 10);
-    copy_node(rock, kspcore_confignode_add_node(state, "VESSEL"), 0);
+    { /* seen at the save's own time: an untracked object whose signal life has run out is removed at the scenario's first update
+         (ScenarioDiscoverableObjects.cs:219), and the real save's observation is from the start of its game */
+        kspcore_confignode* copy = kspcore_confignode_add_node(state, "VESSEL");
+        copy_node(rock, copy, 0);
+        put_number(child(copy, "DISCOVERY", 0), "lastObservedTime", ut0);
+    }
     kspcore_confignode_release(rocks);
 
     roster = child(game, "ROSTER", 0);
@@ -233,6 +244,32 @@ static const kspcore_tracking_view* view(void) {
     return v;
 }
 
+/* an asteroid or comet the running ScenarioDiscoverableObjects added to the fleet of the save (capi_craft.h); the save's own is rock_id */
+static int spawned(uint32_t id) {
+    const kspcore_snapshot_view* s = snap();
+    uint32_t i;
+    for (i = 0; i < s->vessel_count; ++i)
+        if ((uint32_t)s->vessels[i].id == id) return s->vessels[i].vessel_type == KSPCORE_VESSELTYPE_SPACE_OBJECT && id != rock_id;
+    return 0;
+}
+
+static uint32_t spawned_count(void) {
+    const kspcore_snapshot_view* s = snap();
+    uint32_t i, n = 0;
+    for (i = 0; i < s->vessel_count; ++i) n += (uint32_t)spawned((uint32_t)s->vessels[i].id);
+    return n;
+}
+
+/* the list's rows without them */
+static uint32_t fleet_rows(void) {
+    const kspcore_tracking_view* v = view();
+    uint32_t i, n = 0;
+    for (i = 0; i < v->row_count; ++i) n += !spawned(v->rows[i].vessel_id);
+    return n;
+}
+
+static uint32_t fleet_total(void) { return view()->total_count - spawned_count(); }
+
 static const kspcore_tracking_row* row(uint32_t id) {
     const kspcore_tracking_view* v = view();
     uint32_t i;
@@ -243,12 +280,14 @@ static const kspcore_tracking_row* row(uint32_t id) {
 
 static void expect_order(const char* what, const uint32_t* ids, uint32_t n) {
     const kspcore_tracking_view* v = view();
-    uint32_t i;
+    uint32_t i, k = 0;
     printf("  %-22s", what);
     for (i = 0; i < v->row_count; ++i) printf(" [%s]", v->rows[i].name);
     printf("\n");
-    CHECK(v->row_count == n);
-    for (i = 0; i < n; ++i) CHECK(v->rows[i].vessel_id == ids[i]);
+    CHECK(fleet_rows() == n);
+    for (i = 0; i < v->row_count; ++i)
+        if (!spawned(v->rows[i].vessel_id) && k < n) CHECK(v->rows[i].vessel_id == ids[k++]);
+    CHECK(k == n);
 }
 
 static void sort(int key, int reversed) { command(KSPCORE_CMD_TRACKING_SORT, key, reversed, 0.0, 0.0, NULL); }
@@ -289,7 +328,7 @@ static void check_list(void) {
     const uint32_t probe = fleet[PROBE].id, station = fleet[STATION].id, ship = fleet[SHIP].id, relay = fleet[RELAY].id,
                    lander = fleet[LANDER].id;
     const kspcore_tracking_view* v = view();
-    CHECK(v->total_count == 7 && v->row_count == 7 && snap()->vessel_count == 7);
+    CHECK(fleet_total() == 7 && fleet_rows() == 7 && craft_in(snap()) == 6);
     CHECK(fabs(v->ut - ut0) < 1.0 && v->focus_body == 1);
     {
         const uint32_t by_name[] = {pad_id, relay, probe, lander, ship, station, rock_id};
@@ -325,9 +364,9 @@ static void check_list(void) {
         command(KSPCORE_CMD_TRACKING_SEARCH, 0, 0, 0.0, 0.0, "lan");
         expect_order("search 'lan'", &found[1], 1);
         command(KSPCORE_CMD_TRACKING_SEARCH, 0, 0, 0.0, 0.0, "no such craft");
-        CHECK(view()->row_count == 0 && view()->total_count == 7);
+        CHECK(fleet_rows() == 0 && fleet_total() == 7);
         command(KSPCORE_CMD_TRACKING_SEARCH, 0, 0, 0.0, 0.0, "");
-        CHECK(view()->row_count == 7);
+        CHECK(fleet_rows() == 7);
     }
     CHECK(strcmp(row(probe)->place_text, "In orbit around Kerbin") == 0);
     CHECK(strcmp(row(relay)->place_text, "Leaving Kerbin") == 0);
@@ -485,7 +524,7 @@ int main(int argc, char** argv) {
     CHECK(view()->confirm_vessel == 0 && row(fleet[LANDER].id) != NULL);
     command(KSPCORE_CMD_TRACKING_END, (int)fleet[LANDER].id, 1, 0.0, 0.0, NULL);
     expect_message(1, NULL);
-    CHECK(row(fleet[LANDER].id) == NULL && view()->total_count == 6 && view()->selected_vessel == 0 && view()->focus_body == 1);
+    CHECK(row(fleet[LANDER].id) == NULL && fleet_total() == 6 && view()->selected_vessel == 0 && view()->focus_body == 1);
     command(KSPCORE_CMD_TRACKING_END, (int)pad_id, 1, 0.0, 0.0, NULL);
     expect_message(0, "reason.recover_instead");
     command(KSPCORE_CMD_TRACKING_RECOVER, (int)fleet[STATION].id, 0, 0.0, 0.0, NULL);
@@ -496,7 +535,7 @@ int main(int argc, char** argv) {
     science_before = scenario_number("before_recover", "ResearchAndDevelopment", "sci");
     command(KSPCORE_CMD_TRACKING_RECOVER, (int)pad_id, 0, 0.0, 0.0, NULL);
     expect_message(1, NULL);
-    CHECK(row(pad_id) == NULL && view()->total_count == 5);
+    CHECK(row(pad_id) == NULL && fleet_total() == 5);
     funds_after = scenario_number("persistent", "Funding", "funds");
     science_after = scenario_number("persistent", "ResearchAndDevelopment", "sci");
     printf("  funds %.2f -> %.2f, science %.4f -> %.4f\n", funds_before, funds_after, science_before, science_after);
@@ -528,7 +567,7 @@ int main(int argc, char** argv) {
     CHECK(scenario_number("persistent", "Funding", "funds") >= funds_after);
     CHECK(scenario_number("persistent", "ResearchAndDevelopment", "sci") >= science_after);
     enter_tracking();
-    CHECK(view()->total_count == 5 && row(fleet[LANDER].id) == NULL && row(pad_id) == NULL);
+    CHECK(fleet_total() == 5 && row(fleet[LANDER].id) == NULL && row(pad_id) == NULL);
     CHECK(strcmp(row(fleet[PROBE].id)->name, "Pathfinder") == 0 && row(fleet[PROBE].id)->type == 4);
     ut_before = view()->ut;
     command(KSPCORE_CMD_TRACKING_RENAME, (int)fleet[STATION].id, 0, 0.0, 0.0, "Waypoint");

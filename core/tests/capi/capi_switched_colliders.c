@@ -13,6 +13,7 @@
  */
 #include "capi_followups_common.h"
 #include "capi_mu_writer.h"
+#include "capi_craft.h"
 
 #include "kspcore/kspcore_editor.h"
 
@@ -123,9 +124,9 @@ static void let_go(void) {
     probe = 0;
     command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(bed, "Decouple", 0), 0, 0.0, 0.0, "Decouple");
     frames(2);
-    CHECK(snap()->vessel_count == 2);
-    for (i = 0; i < 2; ++i)
-        if (snap()->vessels[i].id != bed) probe = snap()->vessels[i].id;
+    CHECK(craft_in(snap()) == 2);
+    for (i = 0; i < snap()->vessel_count; ++i)
+        if (snap()->vessels[i].vessel_type != KSPCORE_VESSELTYPE_SPACE_OBJECT && snap()->vessels[i].id != bed) probe = snap()->vessels[i].id;
 }
 
 static void drop(const char* what, double top) {

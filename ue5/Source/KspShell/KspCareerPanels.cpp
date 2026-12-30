@@ -256,8 +256,10 @@ FKspPanel Crafts(const FString& Site, const TArray<FKspCraftRow>& List)
 	{
 		FKspPanelRow& Row = Panel.Rows.AddDefaulted_GetRef();
 		Row.Text = Craft.Name;
-		Row.Detail = FString::Printf(TEXT("%d parts, %d stages%s"), Craft.Parts, Craft.Stages, Craft.bStock ? TEXT(", stock craft") : TEXT(""));
-		const FString Why = Craft.bCompatible ? FString() : Craft.Error.IsEmpty() ? FString(TEXT("Cannot be loaded")) : StripRichText(Craft.Error);
+		Row.Detail = FString::Printf(TEXT("%d parts, %d stages, %.0f funds, %.2f t%s"), Craft.Parts, Craft.Stages, Craft.TotalCost, Craft.TotalMass,
+			Craft.bStock ? TEXT(", stock craft") : TEXT(""));
+		const FString& Message = Craft.LaunchWarning.IsEmpty() ? Craft.Error : Craft.LaunchWarning;
+		const FString Why = Craft.bCanLaunch ? FString() : Message.IsEmpty() ? FString(TEXT("Cannot be launched")) : StripRichText(Message);
 		Row.Buttons.Add(Button(TEXT("launch:") + Craft.Path, TEXT("Launch"), Why));
 	}
 	if (List.IsEmpty())

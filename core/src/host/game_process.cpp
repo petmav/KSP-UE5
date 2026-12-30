@@ -14,6 +14,8 @@
 
 #include "nlohmann/json.hpp"
 
+#include "ksp/fineprint/contract_defs.hpp"
+#include "ksp/modules/misc_modules.hpp"
 #include "ksp/database/game_data.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_model.hpp"
@@ -274,6 +276,13 @@ bool GameProcess::LoadDatabase(const ProgressFn& progress, std::string& error) {
     GameData::Options o;
     o.gameRoot = s.config.gameRoot;
     s.data->Load(o);  // GameDatabase.Load, PhysicsGlobals / Physics.cfg, resources, PhysicMaterials, PartLoader.CompileAll
+    // KSPUtil.ApplicationRootPath as the construction contracts use it (ContractDefs.cs:1503): the craft files lie below the game folder
+    FinePrint::ContractDefs::applicationRootPath = s.config.gameRoot;
+    if (!FinePrint::ContractDefs::applicationRootPath.empty() && FinePrint::ContractDefs::applicationRootPath.back() != '/' &&
+        FinePrint::ContractDefs::applicationRootPath.back() != '\\')
+        FinePrint::ContractDefs::applicationRootPath += '/';
+    // DatabaseGameObject.Awake: the firework launcher's effect definitions
+    if (GameDatabase::Instance() != nullptr) FireworkEnvironment::LoadFXDefinitions(GameDatabase::Instance()->GetConfigNodes("FIREWORKFX_DEFINITION"));
     report(0.9f, "PartLoader");
     for (const auto& up : s.data->parts.loadedParts) {
         const AvailablePart* p = up.get();

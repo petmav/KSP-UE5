@@ -220,7 +220,9 @@ struct FireworkEnvironment {
     // UI_ColorPicker side effects of OnColorChanged / setAllColors / configureColorFields (UIPartActionColorPicker.colorPicker.SetColor ...)
     static inline std::function<void(PartModule&, const std::string& picker, const Color&)> setPickerColor;
     static inline std::function<void(PartModule&, bool visible)> setTertiaryColorVisible;  // tertiaryBurstColorChanger.SetSceneVisibility
-    static inline std::vector<Color> presetColors;  // GameSettings.fireworkPresetColors
+    static inline std::vector<Color> presetColors;  // GameSettings.fireworkPresetColors (empty: read there)
+    // DatabaseGameObject.LoadFireworkFXDefinitions: fills fxDefinitions from the FIREWORKFX_DEFINITION nodes
+    static void LoadFXDefinitions(const std::vector<ConfigNode*>& nodes);
     static void Reset();
 };
 

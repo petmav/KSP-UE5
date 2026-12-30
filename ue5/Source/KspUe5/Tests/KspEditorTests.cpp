@@ -12,6 +12,8 @@
 #include "ImageUtils.h"
 #include "KspCareerShell.h"
 #include "KspEditorScreen.h"
+#include "KspPartWindow.h"
+#include "Widgets/Input/SButton.h"
 #include "KspInputDevice.h"
 #include "KspSceneDirector.h"
 #include "KspSimSubsystem.h"
@@ -588,9 +590,8 @@ bool FKspEditorStockTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	// Kerbal X has parts the mirror has no configs for
-	const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"),
-		F.bRealGame ? TEXT("Kerbal X.craft") : TEXT("Jumping Flea.craft"));
+	// an old craft file: its old part names count as their replacements
+	const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"), TEXT("Kerbal X.craft"));
 	if (!TestTrue(TEXT("open the editor on a craft"), F.Director->StartEditor(1, Craft)) ||
 		!F.Pump(TEXT("the editor"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().PartCount > 0; }))
 	{
@@ -629,6 +630,167 @@ bool FKspEditorStockTest::RunTest(const FString&)
 	F.Tick(20);
 	TestEqual(TEXT("facility"), F.View().Facility, 2);
 	F.Picture(TEXT("10_sph"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspEditorFeaturesTest, "KspUe5.Editor.Features",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+// The part window's amounts and variants, the action groups, the subassemblies and the craft list's numbers
+bool FKspEditorFeaturesTest::RunTest(const FString&)
+{
+	using namespace KspEditorTest;
+	FFlow F(*this);
+	if (!F.Start() || !TestTrue(TEXT("main menu offers the editor"), F.Director->Press(UKspSceneDirector::OpenVab)) ||
+		!F.Pump(TEXT("the editor"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().bValid; }) ||
+		!F.PickIcon(TEXT("mk1pod.v2")))
+	{
+		return false;
+	}
+	F.Tick(5);
+	const uint32 Pod = F.View().RootId;
+	if (F.View().bAngleSnap)
+	{
+		F.Press(TEXT("snap"));
+	}
+	const uint32 Decoupler = F.AttachToNode(TEXT("Decoupler.1"), Pod, TEXT("bottom"), TEXT("top"));
+	const uint32 Tank = F.AttachToNode(TEXT("fuelTankSmall"), Decoupler, TEXT("bottom"), TEXT("top"));
+	if (Tank == 0)
+	{
+		return false;
+	}
+	const auto LookAtTank = [&F, Tank]
+	{
+		const FVector At = F.State(Tank)->Position;
+		F.LookFrom(At, 180.0, 9.0);
+		F.Aim(At);
+	};
+
+	// ---- the tank's window: amounts and variants ----
+	LookAtTank();
+	TestEqual(TEXT("the pointer is on the tank"), F.View().HoveredId, Tank);
+	F.Sim->GetInputDevice()->KeyDown(EKeys::RightMouseButton);
+	F.Tick(2);
+	F.Sim->GetInputDevice()->KeyUp(EKeys::RightMouseButton);
+	F.Tick(4);
+	if (!TestEqual(TEXT("its window opens"), F.Editor().PartWindowId(), Tank))
+	{
+		return false;
+	}
+	const TSharedPtr<SKspPartWindow> Window = F.Editor().PartWindow();
+	const double Full = F.View().Mass;
+	TestTrue(TEXT("an amount slider"), Window->SetAmount(TEXT("LiquidFuel"), 0.5));
+	F.Tick(4);
+	TArray<FKspPartResourceRow> Rows;
+	F.Sim->MutableSim()->ReadPartResources(Tank, Rows);
+	const FKspPartResourceRow* Fuel = Rows.FindByPredicate([](const FKspPartResourceRow& R) { return R.Name == TEXT("LiquidFuel"); });
+	TestTrue(TEXT("half the liquid fuel"), Fuel && FMath::IsNearlyEqual(Fuel->Amount, Fuel->MaxAmount * 0.5, 1.0e-6));
+	TestTrue(TEXT("and a lighter ship"), F.View().Mass < Full);
+	TArray<FKspEditorVariant> Variants;
+	FKspEditor::Variants(*F.Sim->MutableSim(), Tank, Variants);
+	const int32 Other = Variants.IndexOfByPredicate([](const FKspEditorVariant& V) { return !V.bSelected; });
+	if (TestTrue(FString::Printf(TEXT("the tank has variants: %d"), Variants.Num()), Other != INDEX_NONE))
+	{
+		const TSharedPtr<SWidget> Choice = Window->Control(FName(*FString::Printf(TEXT("variant_%d"), Variants[Other].Index)));
+		if (TestTrue(TEXT("its button"), Choice.IsValid()))
+		{
+			StaticCastSharedPtr<SButton>(Choice)->SimulateClick();
+			F.Tick(5);
+			const int32 Chosen = Variants[Other].Index;
+			FKspEditor::Variants(*F.Sim->MutableSim(), Tank, Variants);
+			TestTrue(TEXT("the other variant is selected"), Variants.ContainsByPredicate([Chosen](const FKspEditorVariant& V) { return V.Index == Chosen && V.bSelected; }));
+		}
+	}
+	F.Picture(TEXT("11_window"));
+
+	// ---- action groups ----
+	F.Press(TEXT("actions"));
+	TestEqual(TEXT("core's action screen"), F.View().Screen, KspEditorScreen::Actions);
+	TestTrue(TEXT("the groups"), F.Editor().UiData().Actions.Groups.Num() > 10);
+	LookAtTank();
+	// the decoupler: it has an action
+	F.Aim(F.State(Decoupler)->Position);
+	TestEqual(TEXT("the pointer is on the decoupler"), F.View().HoveredId, Decoupler);
+	F.Click();
+	TestTrue(TEXT("a click selects it"), F.Editor().UiData().Actions.Selected.Contains(Decoupler));
+	const FKspEditorActionGroup* Custom = F.Editor().UiData().Actions.Groups.FindByPredicate([](const FKspEditorActionGroup& G) { return G.Type == 0 && G.Name == TEXT("Custom01"); });
+	const FKspEditorActionItem* Offered = F.Editor().UiData().Actions.OfParts.FindByPredicate([](const FKspEditorActionItem& I) { return I.Kind == 1; });
+	if (!TestTrue(TEXT("a custom group and an action of the part"), Custom && Offered))
+	{
+		return false;
+	}
+	const FString Action = Offered->Name;
+	const int32 Module = Offered->ModuleIndex;
+	F.Press(FString::Printf(TEXT("ag_%d_%d"), Custom->Type, Custom->Group));
+	F.Press(FString::Printf(TEXT("aga_%u_%d_%s"), Decoupler, Module, *Action));
+	const auto InGroup = [&F, &Action, Decoupler]
+	{
+		return F.Editor().UiData().Actions.InGroup.ContainsByPredicate([&](const FKspEditorActionItem& I) { return I.Kind == 1 && I.PartId == Decoupler && I.Name == Action; });
+	};
+	TestTrue(TEXT("the action is in the group"), InGroup());
+	F.Picture(TEXT("12_action_groups"));
+	F.Press(FString::Printf(TEXT("agr_%u_%d_%s"), Decoupler, Module, *Action));
+	TestFalse(TEXT("and out again"), InGroup());
+	F.Press(TEXT("actions"));
+	TestEqual(TEXT("back on the parts screen"), F.View().Screen, KspEditorScreen::Parts);
+
+	// ---- subassemblies: pick the tank up, save it, take it from the list, delete the entry ----
+	const int32 Parts = F.View().PartCount;
+	LookAtTank();
+	F.Click();
+	if (!TestTrue(TEXT("the tank is picked up"), F.View().bHeld))
+	{
+		return false;
+	}
+	F.Press(TEXT("tab_3"));
+	F.Editor().Act("SubSave", 0, 0, TEXT("Test Branch"));
+	F.Tick(3);
+	const auto Entry = [&F] { return F.Editor().UiData().Subassemblies.IndexOfByPredicate([](const FKspEditorCraft& C) { return C.Name == TEXT("Test Branch"); }); };
+	if (!TestTrue(TEXT("it is listed"), Entry() != INDEX_NONE))
+	{
+		return false;
+	}
+	F.Editor().Act("ListClick", 0, 0, FString());
+	F.Tick(3);
+	TestFalse(TEXT("the held one is deleted on the list"), F.View().bHeld);
+	F.Press(FString::Printf(TEXT("sub_load_%d"), Entry()));
+	TestTrue(TEXT("taken from the list"), F.View().bHeld);
+	F.Picture(TEXT("13_subassemblies"));
+	F.Editor().Act("ListClick", 0, 0, FString());
+	F.Tick(3);
+	F.Press(FString::Printf(TEXT("sub_delete_%d"), Entry()));
+	F.Press(TEXT("dialog_sub_delete"));
+	TestEqual(TEXT("and gone"), Entry(), int32(INDEX_NONE));
+	TestTrue(TEXT("the branch left the ship"), F.View().PartCount < Parts);
+
+	// ---- the craft list's numbers and what a row says ----
+	F.Press(TEXT("tab_0"));
+	F.Press(TEXT("open"));
+	const TArray<FKspEditorCraft>& Crafts = F.Editor().Dialog().Crafts;
+	int32 Whole = 0;
+	for (const FKspEditorCraft& C : Crafts)
+	{
+		if (!F.bRealGame || !C.bStock)
+		{
+			continue;
+		}
+		if (C.bCanLaunch)
+		{
+			++Whole;
+			TestTrue(FString::Printf(TEXT("%s: cost %.0f, mass %.2f t, can be loaded"), *C.Name, C.TotalCost, C.TotalMass), C.TotalCost > 0.0 && C.TotalMass > 0.0 && C.bCanLoad);
+		}
+		else   // parts of a mod: core counts neither their cost nor their mass; the row has to say what is missing
+		{
+			TestTrue(FString::Printf(TEXT("%s: says why it cannot be launched"), *C.Name), !C.Warning.IsEmpty() && !C.Details.IsEmpty());
+		}
+	}
+	TestTrue(FString::Printf(TEXT("%d stock craft of this building can be launched"), Whole), !F.bRealGame || Whole >= 20);
+	if (!Crafts.IsEmpty())
+	{
+		F.Press(TEXT("craft_row_0"));
+		F.Picture(TEXT("14_craft_list"));
+	}
+	F.Press(TEXT("dialog_cancel"));
 	return true;
 }
 

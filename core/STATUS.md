@@ -12664,3 +12664,142 @@ default now), `tools/wp28c/module_ticks.py` (three ticks are called).
 
 - Nothing under `ue5/` changed; the shell writes no save itself. Not run in Unreal (on hold).
 - A damaged craft, `settings.cfg` or `.loadmeta` is read as before; only saves are checked.
+
+## WP-38e: asteroids, comets and contracts in the hosted game (branch `wp38e`, from int16 `42721a8c`, `origin/main` `94e49fa4` merged)
+
+The classes were ported (WP-38b, 38c, 38d) and no host ran them. Now flight, space center and tracking station do.
+
+### What runs
+
+| what | spec (`decompiled/KSP-Decompiled/Assembly-CSharp/`) | where |
+|---|---|---|
+| `ScenarioDiscoverableObjects`: `Start` (seed, discovery level of the tracking station, spawn daemon), spawn, expiry, `untrackedIDs` / `discoveredIDs` / `lastSeed` / `sizeCurve` in the save | ScenarioDiscoverableObjects.cs:114, :159, :182, :194, :219 | `src/host/space_objects_host.cpp`, started by `CareerHost::Start` |
+| comets: `CometManager`, `CometVessel.OnStart`, `Update`, `UpdateVFXDimensions`, naming on discovery | CometManager.cs:296, :313; CometVessel.cs:126, :294, :307, :325 | `space_objects_host.cpp`, `src/modules/comet_vessel.cpp` |
+| contracts in the tracking station (the same `CareerHost` as the space center, with `ContractSystem`, `ScenarioContractEvents`, the space object scenario) | Contracts/ContractSystem.cs:13; FinePrint/ScenarioContractEvents.cs:10 | `src/host/tracking_station_host.cpp` |
+| `ScenarioContractEvents`' invoke and the tourists' departure, which no host advanced | FinePrint/ScenarioContractEvents.cs:126, :142 | `CareerHost::Update` |
+| the career's messages (they were dropped: no host set `postMessage`), newest 100 | | `CareerHost::Messages`, `kspcore_space.h` |
+| `ModuleAsteroid.OnStart` / `ModuleComet.OnStart`: seed, primary or secondary state, radius, procedural volume, mass | ModuleAsteroid.cs:68; ModuleComet.cs:183; ProceduralAsteroid.cs:34; ProceduralSpaceObject.cs:93 | `src/modules/space_object_prefabs.cpp` |
+| comet state for the shell (coma, tails: size and direction) and the messages | CometVFXController.cs:308 | `include/kspcore/kspcore_space.h`, `src/capi/kspcore_space.cpp`; additions only, no commands |
+
+Game modes are KSP's: objects appear only when `UnlockedSpaceObjectDiscovery` of the tracking station's level says so (sandbox always;
+a new career not until the tracking station is upgraded). Only owned vessels can be flown from the tracking station (SpaceTracking.cs:586):
+one reaches an object with a craft, and it loads when the craft is near.
+
+### The procedural prefab data
+
+The prefab values ("Procedural/PA_A" to "PC_I": radius, noise mods, sphere vertices) are game data and are not committed.
+`tools/wp38e/extract_space_object_prefabs.py <game> <harness lib> <extraction root>` writes `space_objects/prefabs.cfg` from the player's
+`KSP_x64_Data/resources.assets` (run here from the unmodded copy into the scratchpad: 18 prefabs, 3 spheres). **Without that file an asteroid
+or comet that comes to life keeps the 150 t of its part config**, with a warning. No gate compares a mass against the real game's: the
+saves of the repository hold no asteroid that was ever loaded.
+
+### Checks (measured on this branch)
+
+| check | rows | result |
+|---|---|---|
+| the asteroid KSP spawned into `testdata/saves/physprofile/persistent.sfs`, replayed from its `lastSeed`: name, size, part seed, lifetime, `refTime`, `EPH` | 1 asteroid | equal (lifetime 1e-15, `EPH` 1e-12 relative) |
+| its orbit: position and velocity offsets from the home world | 1 | after ONE rotation about the pole (2.13839e-05 rad, the flight's `Planetarium.InverseRotAngle`; fitted on the position): position 3.4e-05 m of 2.2176e+07 m, velocity 1.2e-11 m/s of 262.7 m/s |
+| `tools/wp38e/reference.py` (from the C#, synthetic prefabs): procedural volume | 20 (2 prefabs x 10 seeds) | 0 ULP |
+| tracking station: spawn, track, forget, space center, save, load twice (the same names after the same warp), 40 days (the untracked of the start are gone, the tracked one not), fly refused, a craft written next to it, mass of a sphere of the drawn radius | 1 flight | pass (mass 1e-5 relative) |
+| 50 years at 100,000 x in the tracking station (230,041 frames, 145 s on this PC under load) | | at most 10 objects and 10 held vessels at once, at least 4,171 spawns |
+| career, tracking station: a recovery completes its contract and pays, a deadline passes, an offer expires, two messages | 3 contracts | pass |
+
+The spawn, orbit, expiry and seed draws themselves are WP-38d's gate (`tools/wp38d/space_objects_reference.py`, unchanged).
+
+### State hashes and what the tests count
+
+Spawning is real in every game, so a flight now holds asteroids next to the craft. Measured by building once with the scenario's `Start`
+switched off: `capi.flight_slice_twin` gives `2c4ae66445a41c81` (the value before this package) and 22 of the 23 tests named below pass;
+with it on, the hash is `98776b45d794cd63`. The hash covers every vessel of the snapshot, so the added vessels are the whole change there.
+KSP does the same in a sandbox: `ScenarioDiscoverableObjects` is `AddToAllGames` and updates at its first `Start`
+(ScenarioDiscoverableObjects.cs:183). `capi.kerbalx_orbit` moves the same way: `ab4a28d8defc96b5` with spawning, `1bf3edcdaef15470`
+(its value without #152) with `Start` switched off. The combined run with #152 will give a third value.
+
+- Tests that counted vessels count craft now (`tests/capi/capi_craft.h`); each such check stays exact.
+- `capi.scatter` compares the hash without space objects: scatter seeds `UnityEngine.Random`, which the spawner draws from.
+- `wp28c` exhaust case: the hot tank is lost on a random draw per tick (Part.cs:4222); the burn is 400 frames instead of 100.
+- `capi.space_center_vessels`: the save's asteroid had been given the pad vessel's `VESSELMODULES`. `CometVessel.Start` removes itself from
+  a vessel without a comet part (CometVessel.cs:126; `Activation.Always`, VesselModule.cs:44), so it now keeps its own real list.
+- A spawned vessel's `pid` came from the operating system's randomness even in a seeded game; it comes from the host's source now.
+- The tracking station's snapshot had never filled `vessel_type` (every vessel read as Debris); it does now.
+- Two tests build their fleet from the pad's quicksave and address vessels by their place in it; they take the spawned objects out first.
+- The tracking station test's asteroid now has `lastObservedTime` = the save's time: with its old one its signal life had run out, and the
+  scenario removed it at the first update, as KSP would (ScenarioDiscoverableObjects.cs:219).
+- The first asteroid of a new sandbox has the name of the one in the real save `testdata/saves/physprofile/persistent.sfs`
+  (`Ast. YRJ-552`): `lastSeed` starts at 0 in both.
+
+- A recovery in the tracking station now pays world firsts (`ProgressTracking` runs there, ProgressTracking.cs:7): the first science from
+  the home world is 3,200 funds; `tools/wp44c/check_tracking.py` computes it from `Contracts.cfg`.
+
+### Gate (one complete run on the branch, this PC, 2026-12-25)
+
+ctest 153 of 154; the one failure was `capi.tracking_station_reference` (the milestone above), fixed in the reference and re-checked by
+running its script on the same run's files. Unit binary in random order, `-rs=11` and `-rs=27`: 1,291 of 1,291 cases, 2,011,822
+assertions, 0 failed. `pr_review.py --base origin/main`: 0 failing. `origin/main` with #150 and #152 is not merged into the branch.
+
+### Deviations from KSP
+
+- `ContractSystem`, the scenario and the comets run in flight, space center and tracking station. KSP also has a `TimeWarp` at the space
+  center; the port's space center has none, so the scenario waits 15 s between checks there.
+- The space objects host keeps a list of added vessel nodes only for tests (`recordAddedNodes` off), and destroys dead space object vessels
+  at the next frame (C# destroys the GameObject at the end of the frame).
+- The tracking station saves through its own `Save`; `CareerHost` does not write back when the scene is left there.
+- Messages are kept as a list of 100 for the shell; `MessageSystem` (read state, saved messages) is not ported.
+
+### Not done
+
+- **No procedural mesh or collider.** An asteroid or comet that comes to life has its mass, but nothing to touch: it cannot be landed on,
+  grabbed by the claw, or hit. **So a drill still finds nothing on a free object** (`ModuleAsteroidDrill.cs:161` casts a ray at it);
+  WP-28c's note "the asteroid's mass module is not hosted" is done, this is what is left. Needed: the mesh from the same sphere and noise
+  (`SphereBaseSO.CreateMesh`), a convex collider of it in the physics, and the claw on it.
+- The drag cube of the size class (`ModuleAsteroid.UpdateDragCube`), the part title rename, the sample experiment's EVA event.
+- Comet fragments from dynamic pressure (`ModuleComet.OnFixedUpdate`), geysers and dust: not hosted.
+- `SentinelScenario` is loaded and saved, its `Start` is not run (it spawns only with a deployed sentinel telescope).
+- `CometVessel`'s other event handlers (persistent id changes, decoupling).
+- Nothing was drawn in Unreal. The shell needs: coma and tails from `kspcore_space_comets`, the messages, and the unknown-object rows the
+  tracking list already has.
+
+### Data files
+
+| file | origin | sha256 |
+|---|---|---|
+| `tests/data/wp38e/space_objects/prefabs.cfg` | `tools/wp38e/reference.py --write` (synthetic, no game data) | `edc3c65897fa28e5192f84a561cb46a13aa263fa732c2350b7751f6fb75c7ff8` |
+| `tests/data/wp38e/volumes.tsv` | the same | `ee3fc0fe51aa86def1d6152de2cc0868f0d3ee8dc610349db1fd56a045372f89` |
+
+## WP-FIX-24: docking mode, construction contracts, firework choices (branch `wpfix24`, from `int17` `9cda559d`)
+
+The three gaps WP-FIX-21 found by reading. All three were real.
+
+### Docking mode
+- `input/flight_ui_mode_controller.{hpp,cpp}`: the mode logic of `FlightUIModeController.cs` (`SetMode` :451, the four button handlers :307-386, map enter / exit
+  :387-415, `Insert` / `Delete` :424). The key filtering by mode, the `Space` rotation toggle and its double tap were already ported; they had no mode to act on.
+- `StageManager::ToggleStageStack` (StageManager.cs:1357): a hidden stage stack locks staging.
+- C ABI (additions, version 2): `KSPCORE_CMD_FLIGHT_UI_MODE` 405, `KSPCORE_CMD_DOCKING_ROTATION` 406, `kspcore_flight_ui` (mode, rotation, hold switch, stage stack).
+- Test `capi.flight_mode`; with the controller's `Update` switched off it fails at the first `Delete`.
+- Deviations from KSP: `GameEvents.OnFlightUIModeChanged` fires on the frame after the change (KSP: when the panels have slid; the panels are the shell's).
+
+What the shell has to do:
+- Read `kspcore_flight_ui` each frame. Lamps of the mode buttons: staging = `stage_stack`, docking = mode 1, map = the map view, maneuver = mode 3 or 4.
+- Buttons: staging sends the `Insert` key in the input frame (in the map mode it switches back, else it shows / hides the stack, as the key does); docking sends
+  `Delete`, or command 405; map sends `KSPCORE_CMD_MAP_VIEW`; maneuver sends command 405 with mode 4 or 0.
+- Docking mode: show the docking panels (translation / rotation lamps from `rotation`, LEDLin.cs:18 / LEDRot.cs:18), collapse the staging list, close the crew
+  hatch dialog on a mode change (CrewHatchDialog.cs:98).
+
+### Construction contracts
+The definitions were read, but no craft passed: (1) `ContractDefs::applicationRootPath` was never set in the hosted game (now the game folder); (2) the
+definitions spell `PreBuiltCraft`, the folder is `PrebuiltCraft` (the path is now matched part by part without regard to case, for Linux); (3) the vessel
+spawner was never connected (`PreBuiltShipSpawner::Install` in `career_host.cpp`), so accepting a contract put no vessel into the world.
+
+**The 48 `*.craft` files of `Squad/Contracts/PrebuiltCraft` in `core/testdata/GameData-mirror` are empty (0 bytes) since the core history was imported.** They
+were not filled in this package: they are the game's own files and the repository is public; that is the user's call. `capi.construction` therefore runs only
+where an unmodded install is named at configure time (`KSP_VANILLA_ROOT`), through `tools/wpfix24/craft_root.py`, which builds a game folder in the build
+folder. **CI does not run it.** It covers, for all three types: offered (or already on offer), accepted by the Mission Control command, one more vessel in the save
+each, saved and loaded while active, completed with the cheat console. Not exercised: meeting the parameters by building or repairing in a spacewalk.
+
+### Firework launcher
+- `FireworkEnvironment::LoadFXDefinitions` (DatabaseGameObject.cs:30, FireworkFXList.cs:17, FireworkFXDefinition.cs:49), called when the game database loads.
+- The part window and `kspcore_editor_part_options` list `trailType` and `burstType` (`UI_ChooseOption`); in flight `kspcore_part_field` reports
+  `KSPCORE_PART_CONTROL_CHOOSE`. The colour pickers' presets come from `GameSettings.fireworkPresetColors`.
+- Tests: `WP-FIX-24 ModulePartFirework` (every trail x burst pair: names, prefabs, crackle, orientation, trail times, picker names), `capi.firework`.
+- Still open: a launched shell is not spawned or drawn in the hosted game (`launchShell`, `cannon` and the atmosphere hook of `FireworkEnvironment` are unset,
+  so the recoil points along a default "up" instead of the cannon's); no colour picker control in the part window.

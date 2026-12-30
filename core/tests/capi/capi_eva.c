@@ -28,6 +28,7 @@
 #include "../data/wp32b/eva_reference.h"
 #include "capi_followups_common.h"
 #include "kspcore/kspcore_eva.h"
+#include "capi_craft.h"
 #include "kspcore/kspcore_model.h"
 
 #define KEY_W 119
@@ -257,7 +258,7 @@ static int seat_of(uint32_t part_id, const char* name) {
 
 /* a crew member leaves; the kerbal is the active vessel afterwards */
 static void leave(uint32_t pod, int seat) {
-    const uint32_t vessels = snap()->vessel_count;
+    const uint32_t vessels = craft_in(snap());
     const int32_t ship = active()->id;
     int i;
     n_seen = 0;
@@ -272,7 +273,7 @@ static void leave(uint32_t pod, int seat) {
     CHECK((eva.flags & KSPCORE_EVA_READY) != 0);
     CHECK(((eva.flags & KSPCORE_EVA_SYNTHETIC_DATA) != 0) == synthetic);
     CHECK((eva.flags & KSPCORE_EVA_HAS_JETPACK) != 0 && (eva.flags & KSPCORE_EVA_HAS_PARACHUTE) != 0 && (eva.flags & KSPCORE_EVA_HELMET) != 0);
-    CHECK(snap()->vessel_count == vessels + 1);
+    CHECK(craft_in(snap()) == vessels + 1);
     CHECK(vessel((int32_t)kerbal)->part_count == 1);
     CHECK(events_of(KSPCORE_EVENT_VESSEL_CREATED, kerbal) == 1);
     CHECK(events_of(KSPCORE_EVENT_VESSEL_SWITCHED, kerbal) == 1);
@@ -281,7 +282,7 @@ static void leave(uint32_t pod, int seat) {
 
 /* the kerbal hangs on a ladder with the airlock in reach: B */
 static void board(uint32_t pod, int32_t ship) {
-    const uint32_t vessels = snap()->vessel_count;
+    const uint32_t vessels = craft_in(snap());
     const uint32_t gone = kerbal;
     char prompt[128];
     const char* key = kspcore_game_localize("#autoLOC_114297", NULL); /* "[<<1>>]: Board" */
@@ -297,7 +298,7 @@ static void board(uint32_t pod, int32_t ship) {
     messages();
     CHECK(state_of(gone) == 0);
     CHECK(vessel((int32_t)gone) == NULL);
-    CHECK(snap()->vessel_count == vessels - 1);
+    CHECK(craft_in(snap()) == vessels - 1);
     CHECK(snap()->frame.active_vessel_id == ship);
     CHECK(events_of(KSPCORE_EVENT_VESSEL_DESTROYED, gone) == 1);
     CHECK(events_of(KSPCORE_EVENT_VESSEL_SWITCHED, (uint32_t)ship) == 1);
@@ -462,7 +463,7 @@ static void pad(const char* craft) {
         printf("  hatch %d; hatch %d refused: %s\n", through, through + 100, kspcore_eva_refusal(sim));
         CHECK(strcmp(kspcore_eva_refusal(sim), kspcore_game_localize("#autoLOC_111934", NULL)) == 0);
     }
-    CHECK(snap()->vessel_count == 1);
+    CHECK(craft_in(snap()) == 1);
 
     printf("-- %s leaves\n", name[0]);
     CHECK(seat_of(pod, name[0]) == 0);
@@ -1218,7 +1219,7 @@ static int hatch_at(uint32_t pod, double from_x, double height) {
 
 /* refused: nobody left, nothing was made, and KSP's message of this key is the answer and on the screen */
 static void refused(uint32_t pod, int hatch, const char* key) {
-    const uint32_t vessels = snap()->vessel_count;
+    const uint32_t vessels = craft_in(snap());
     const char* text;
     char message[200];
     int i, shown = 0;
@@ -1232,7 +1233,7 @@ static void refused(uint32_t pod, int hatch, const char* key) {
     for (i = 0; i < n_seen; ++i)
         if (seen[i].kind == KSPCORE_EVENT_SCREEN_MESSAGE && strcmp(seen[i].text, message) == 0) ++shown;
     CHECK(shown == 1);
-    CHECK(snap()->vessel_count == vessels);
+    CHECK(craft_in(snap()) == vessels);
     CHECK(seat_of(pod, name[0]) >= 0);
     printf("  hatch %d refused (%s)\n", hatch, key);
 }
