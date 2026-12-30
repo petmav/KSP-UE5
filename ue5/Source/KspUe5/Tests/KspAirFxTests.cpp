@@ -318,6 +318,17 @@ bool FKspAirFxGroundTest::RunTest(const FString& Parameters)
 				Guest.Value.Id, Count, FVector::Dist(Guest.Value.Location, F.Box().GetCenter()) / 100.0,
 				Count ? *System.Particles[0].Position.ToString() : TEXT("-"), Count ? System.Particles[0].Size : 0.0f,
 				Count ? System.Particles[0].Color.A : 0.0f));
+			// LaunchPadFX's systems are simulated in their own space: where the oldest particle and the emitter are over the pad
+			const FVector Up = F.Up();
+			FVector Mean = FVector::ZeroVector;
+			for (const FKspShurikenParticle& Particle : System.Particles)
+			{
+				Mean += Guest.Value.Rotation.RotateVector(FKspAxis::PositionToUe(Particle.Position)) / Count;
+			}
+			const FVector Emitter = Guest.Value.Location - F.Box().GetCenter();
+			AddInfo(FString::Printf(TEXT("guest %u/%u: the emitter %.1f m over the middle of the ship, the particles' mean %.1f m further up and %.1f m aside"),
+				Guest.Value.PartId, Guest.Value.Id, FVector::DotProduct(Emitter, Up) / 100.0, FVector::DotProduct(Mean, Up) / 100.0,
+				(Mean - Up * FVector::DotProduct(Mean, Up)).Size() / 100.0));
 		}
 	}
 	TestTrue(TEXT("the engines hit something over the pad"), Air.Surfaces.Num() > 0 || Playing > 0);
