@@ -141,6 +141,7 @@ namespace
 			++Frames;
 			TMap<FName, FString> W;
 			Collect(Hud, W);
+			Collect(Hud.GetMessageLayer().Get(), W);
 			const FKspReadoutsView& R = Data.Readouts;
 			Equal(W, TEXT("speed_title"), R.SpeedTitle);
 			Equal(W, TEXT("speed_text"), R.SpeedText);

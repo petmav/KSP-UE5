@@ -24,7 +24,8 @@ extern "C" {
 /* ---- resources ------------------------------------------------------------------------------------------------------------- */
 
 /* The part windows that are open now, by snapshot part id, in the order they were opened; to be called when that changes (between frames).
- * A window that is closed and opened again keeps its row's state, as KSP hides and shows it. 1, or 0 on an error. */
+ * A window that is closed and opened again keeps its row's state, as KSP hides and shows it. In the map and inside the ship KSP hides them
+ * all (UIPartActionController.cs:93): leave them in the list, core stops what flows by itself. 1, or 0 on an error. */
 int kspcore_part_windows(kspcore_sim* sim, const uint32_t* part_ids, size_t count);
 
 #define KSPCORE_RESOURCE_TRANSFER_NONE 0

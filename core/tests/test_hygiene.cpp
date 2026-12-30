@@ -12,6 +12,8 @@
 
 #include "doctest/doctest.h"
 #include "game_root.hpp"
+#include "ksp/terrain/pqs_cache.hpp"
+#include "ksp/ui/settings_screen.hpp"
 #include "ksp/career/career_environment.hpp"
 #include "ksp/config/config_node.hpp"
 #include "ksp/core/coroutine.hpp"
@@ -127,6 +129,11 @@ void Restore(const std::string& test) {
     GameSettings::layoutConfigNodes.Clear();
     GameSettings::overrideSettings = false;
     GameSettings::saveOnGameSave = false;
+    GameSettings::readOnlySettingsPath.clear();
+    GameSettings::settingsFileOverride.clear();  // WP-50b: a shell's own settings.cfg, the preset hooks and the preset list
+    GameSettings::host = GameSettings::Host{};
+    PQSCache::PresetList.reset();
+    ksp::ui::SettingsScreen::ResetStatics();
     // EVAConstructionModeController::hooks is static and test lambdas capture their stack locals: a hook left behind is a
     // use-after-return in the next case that opens the construction panel (found as a g++ SIGSEGV in test_construction_flow.cpp)
     ksp::EVAConstructionModeController::hooks = ksp::EVAConstructionModeController::Hooks{};

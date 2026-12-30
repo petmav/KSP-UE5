@@ -6,7 +6,7 @@ Base: branch `int13` (`463fbf5b`), which is main plus three finished packages. N
 Sizes: **S** a few days of one agent or less, **M** one full package, **L** several packages. They are judgements, not measurements.
 
 Needs: **none** = only the repository; **game** = the game's data on this PC (agents: only through this repository's scripts, from the unmodded install, read only; never by opening files under `decompiled/KSP-dev`); **capture** =
-a recording from the running game; **Unreal** = a run in Unreal (on hold since the PC stops of 2026-12-23/24); **user** = a decision by the user.
+a recording from the running game; **Unreal** = a run in Unreal (was on hold from 2026-12-23 to 2026-12-30); **user** = a decision by the user.
 
 The Unreal work that waited on `wpue11e`, `wpue14d`, `wpue16e`, `wpue41` (editor screens), `wpue46` (career screens, #128) and `wpue58` (debug window
 and sound, #127) is combined on `uenext` (#135): it compiles, nothing of it has been run in Unreal. The plan for that run is `ue5/FIRST-RUN.md`.
@@ -18,31 +18,31 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 
 | # | What a player is missing | Package | Where | Size | Needs | Depends on |
 |---|---|---|---|---|---|---|
-| 1 | Building your own rocket or plane: the VAB and SPH screens are written and compile (#135), but are not yet tried. Action groups, resource amounts, variants and subassemblies came with WP-UE-41b (compiled, not yet run); missing there: action sets, axis options, the part window's mode switches. The halls are the game's (WP-UE-47, not yet seen): no crew, trucks, cranes or ship shadow | WP-UE-41 / WP-41 | `KspUi/KspEditorUi` | L | Unreal | editor core (WP-41a, 40d: done) |
-| 2 | A career: space center, research, contracts, astronauts, recovering a ship. The screens are written and compile (#135), but are not yet tried | WP-UE-46 / WP-46 | `KspCareerShell`, `KspPanel` | L | Unreal; game (career values via `extract_career.py`) | WP-46a/b/c (done) |
-| 3 | Any sound besides engines and stage clicks: music, ambience and menu sounds are written and compile (#135), but are not yet heard | WP-UE-58 / WP-49 | `KspUi`, `kspcore_audio.h` | M | Unreal; game (audio extraction) | WP-49b (done) |
-| 4 | done in WP-FIX-21: every engine and every RCS block pushes, from the part's own model, in tests from the tables; 20 of the 39 stock engine types were silent. Docking mode done in core (WP-FIX-24); left: its buttons, lamps and panels in Unreal | WP-FIX-21 / WP-50 | `src/host/part_transforms.cpp`; `FlightUIModeController` | S | none for the key; Unreal | nothing |
+| 1 | Building your own rocket or plane: the VAB and SPH screens run in Unreal and their tests pass (2026-12-30); nobody has built a ship by hand yet. Action groups, resource amounts, variants and subassemblies: done (WP-UE-41b); missing there: action sets, axis options, the part window's mode switches. The halls are the game's (WP-UE-47, seen in pictures 2026-12-30): no crew, trucks, cranes or ship shadow | WP-UE-41 / WP-41 | `KspUi/KspEditorUi` | L | Unreal | editor core (WP-41a, 40d: done) |
+| 2 | A career: space center, research, contracts, astronauts, recovering a ship. The screens run in Unreal and their tests pass (2026-12-30); nobody has looked at them or clicked through them yet | WP-UE-46 / WP-46 | `KspCareerShell`, `KspPanel` | L | Unreal; game (career values via `extract_career.py`) | WP-46a/b/c (done) |
+| 3 | Any sound besides engines and stage clicks: music, ambience and menu sounds are written, their tests pass in Unreal (2026-12-30, without a sound device), but nobody has heard them yet | WP-UE-58 / WP-49 | `KspUi`, `kspcore_audio.h` | M | Unreal; game (audio extraction) | WP-49b (done) |
+| 4 | done in WP-FIX-21: every engine and every RCS block pushes, from the part's own model, in tests from the tables; 20 of the 39 stock engine types were silent. Docking mode done in core (WP-FIX-24), its buttons and lamps in Unreal (WP-UE-14e); left: the pitch, yaw, roll and translation gauges | WP-FIX-21 / WP-50 | `src/host/part_transforms.cpp`; `FlightUIModeController` | S | none for the key; Unreal | nothing |
 | 5 | Ships that fall apart or behave wrongly at the start, and saves that lose things | WP-FIX-14, 17, 18 | host | M | none | being done now |
-| 6 | Walking kerbals: nothing draws them in Unreal. Core can leave a ship, walk, climb, fly the jetpack and board | WP-32 | no `kspcore_eva_*` call in `ue5/Source` | M | Unreal; game (`eva/kerbals.json`) | WP-32b (done) |
+| 6 | Kerbals outside: drawn since WP-UE-32, with hatch, crew list, keys and prompts; its tests pass in Unreal with pictures (2026-12-30). Left: a look by a person; the blending of several clips was never compared with the running game; faces do not move; the visor reflects no sky; the canopy does not sway; the things a kerbal holds (hammer, welding gun, golf club) are not drawn. Flags, samples, seat: row 44; portraits: row 15; crew transfer in the hatch window: done (WP-UE-14f) | WP-UE-32 | `KspShell/KspEva*`; `kerbalExpressionSystem.cs`; list in `ue5/STATUS.md` | M | Unreal; capture (blending); game (`eva/`) | nothing |
 | 7 | Tracking station screen (our own design; core done). With #135 it is a list without the map | WP-44 | `kspcore_tracking.h` | M | Unreal | row 2 |
-| 8 | Transferring fuel or crew between parts: done in core (WP-43b, `kspcore_part_transfer.h`); left: more than one open part window and the buttons in Unreal | WP-43 / 33 | `KspPartWindow`, `KspEvaHost` | S | Unreal | nothing |
+| 8 | Transferring fuel or crew between parts: done in core (WP-43b, `kspcore_part_transfer.h`) and in Unreal (WP-UE-14f: several part windows, In / Out / Stop, the choice of a part; tests pass 2026-12-30). Left: windows that show one resource of all parts | WP-43 / 33 | `KspPartWindowHost`, `KspEvaHost` | S | Unreal | nothing |
 | 9 | A probe never loses contact: the communication network is not run in the hosted flight, and missions force it off | WP-39 | `src/host/game_host.cpp`; no `CommNetNetwork` in `src/host` | M | none | nothing |
-| 10 | Settings menu and key rebinding | WP-46 / 50 | `InputSettings`, `MiniSettings` | M | none for the core half; Unreal | nothing |
+| 10 | Settings menu and key rebinding: core done in WP-50b (`kspcore_settings_screen.h`); left: the two screens in Unreal | WP-46 / 50 | `KspUi`, `KspPanel` | M | Unreal | nothing |
 | 11 | Inventory screens and placing ground parts (core done in WP-33b) | WP-33 | `kspcore_inventory.h` | M | Unreal | WP-33b |
 | 12 | Picking parts off and bolting them on during a spacewalk | WP-33c | `EVAConstructionModeEditor` host hooks | M | none | being done now |
 | 13 | Cockpit view from inside (core half done) | WP-34 | `kspcore_interior.h`, no call in `ue5/` | M | Unreal; game (prop models) | WP-34a |
 | 14 | Science result window, recovery summary and building screens in Unreal (core done; partly in #135) | WP-46 | `kspcore_career.h` | M | Unreal | row 2 |
-| 15 | Ship, planet and crew information panels, crew portraits, temperature gauges, action group panel in flight, warp and date readouts | WP-43 | `KbApp*`, `KerbalPortraitGallery`, `TemperatureGaugeSystem`, `ActionGroupsApp`, `UITimeWarpController` | L | none for the data; Unreal | nothing |
+| 15 | Ship, planet and crew information panels, crew portraits, temperature gauges, action group panel in flight, warp and date readouts: core done (WP-43d, `kspcore_panels.h`); the drawing in Unreal is left | WP-43 | `KbApp*`, `KerbalPortraitGallery`, `TemperatureGaugeSystem`, `ActionGroupsApp`, `UITimeWarpController` | L | none for the data; Unreal | nothing |
 | 16 | Planning a transfer to another planet with the maneuver tool | WP-43 / 44 | `TransferTypeSimple`, `ManeuverTool` | M | the numbers, the search and the maneuver node are in core behind `kspcore_transfer.h` (WP-07b) | the window in Unreal; the alarm of the window (alarm clock on hold) |
 | 17 | Map extras: right-click menus beyond focus and target, launch site and vessel labels, contract orbits, the resource overlay | WP-44 | `MapContextMenuOptions/*`, `SiteNode`, `VesselLabels`, `ContractOrbitRenderer`, `OverlayGenerator` | L | none for the data; Unreal | nothing |
 | 18 | Lights that switch on, windows and heat shields that change colour, docking status lights | WP-48 | Core done by WP-48a (`kspcore_lamps.h`). Open: drawing the lamps and colours in `ue5/` | M | Unreal | nothing |
 | 19 | Reentry flames and vapour trails; ground dust under engines. No drawing code found for them | WP-48 | aero effects, `ModuleSurfaceFX` | M | Unreal; game | nothing |
 | 20 | Right light of day and night (the game's ambient and sunlight): unfinished, off by default, its test fails | WP-UE-11e | `KspSceneLight` (#135) | M | Unreal | nothing |
 | 21 | Other worlds look unfinished: water only on Kerbin (Eve and Laythe not ported), detailed ground only on Kerbin, only the KSC has buildings drawn (other launch sites are bare) | WP-UE-11 / 13 | `PQSMod_RemoveQuadMap`, `extract_game_assets.py` | M | game; Unreal | nothing |
-| 22 | Asteroids and comets appear, are tracked and expire, and contracts go on outside flight (WP-38e), but: none are drawn, and an object that comes to life has no mesh and no collider (it cannot be grabbed or landed on, a drill finds nothing) | WP-09 / 38 | `ProceduralAsteroid` mesh and convex collider; drawing from `kspcore_space.h` | M | the player's game (prefab extraction); Unreal | nothing |
+| 22 | Asteroids and comets appear, are tracked and expire, contracts go on outside flight (WP-38e), and an object that comes to life has its mesh and colliders (WP-09b: claw, drill, a craft against it), but: none are drawn; no comet fragments | WP-09 / 38 | drawing from `kspcore_space.h`; fragments (`ModuleComet.OnFixedUpdate`) | M | Unreal | nothing |
 | 23 | done in WP-FIX-25: a ship docks to itself, holds and undocks, also after a load. Left: a docked port does not turn by its rotation axis (`setTargetRotationLocal` and its neighbours) | WP-25 | `physics/vessel_physics_joints.cpp` | M | none | nothing |
 | 24 | done in WP-28c: engine flames heat and push what they hit | WP-23 | `src/physics/exhaust_damage.cpp` | | | |
-| 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them | WP-47 | `CameraFXModules/*`, `VABCamera`, `SPHCamera`, `SpaceCenterCamera` | M | none; Unreal to see it | nothing |
+| 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them: done in core (WP-47b, `kspcore_camera.h`); left: using the scene cameras in Unreal | WP-47 | `kspcore_scene_camera_*`, no call in `ue5/` | S | Unreal to see it | WP-47b |
 | 26 | Thrown-off shrouds and broken panels vanish in the shell instead of falling; variant textures (no handling found in `KspShell`), animated glows | WP-UE-10 | `KspPartModel.cpp` | M | Unreal | nothing |
 | 27 | Own craft shadows on water, view from under water, KSC grass colour, clouds (not checked) | WP-UE-11 / 12 | terrain and ocean materials | M | Unreal | nothing |
 | 28 | Flight autosave: done, on by default since WP-FIX-20 (WP-FIX-14 found the cause: KSP's own clean-up of landed debris at the space center) | WP-46c | `KSPCORE_CMD_FLIGHT_AUTOSAVE` | - | none | - |
@@ -58,12 +58,12 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 38 | Robotic arm scanner; robotics, surface science and mission content with real Breaking Ground and Making History data | WP-52 / 53 / 55 | `ModuleRobotArmScanner`; DLC not installed | M | game (DLC) | user owns a copy of the DLC |
 | 39 | Mission editor screens | WP-56 | not started | L | Unreal | runtime (done) |
 | 40 | Tutorials | WP-57 | not started | L | none for the logic; Unreal | rows 1, 2 |
-| 41 | Debug window in Unreal, object thrower, thermal and database editing screens | WP-58 | the window: #135, not yet tried | S | Unreal | nothing |
+| 41 | Debug window in Unreal, object thrower, thermal and database editing screens | WP-58 | the window: #135, its tests pass in Unreal (2026-12-30), not yet looked at | S | Unreal | nothing |
 | 42 | Alarm clock | WP-43a | branch `wp43a` | M | **user: not planned further** | |
 | 43 | Editor leftovers | WP-40e | branch `wp40e` | S | **user: not planned further** | |
 | 44 | Planting a flag, taking surface samples, sitting in the command seat | rest of WP-32c | `FlagSite`, `KerbalSeat` | M | **user: not planned further** | |
 | 45 | Fairing panels are not drawn, neither closed nor flying off (they collide since WP-FIX-19) | WP-UE-10 | `host/fairing_colliders.hpp`; no C ABI for the panels yet | M | Unreal | nothing |
-| 46 | done in WP-FIX-25: "Free Pivot" with its 30 degrees, "Lock Pivot", the grab inside the same ship. Left: a claw on an asteroid (it has a body since WP-09b) is not tested | WP-25 | `physics/active_joint.hpp` | S | none | WP-09b |
+| 46 | done in WP-FIX-25: "Free Pivot" with its 30 degrees, "Lock Pivot", the grab inside the same ship. Left: a free pivot on an asteroid is not tested (that a claw holds one is, WP-09b) | WP-25 | `physics/active_joint.hpp` | S | none | nothing |
 | 47 | done in WP-FIX-25: reaction wheels free a landed craft from its anchor at once | WP-20 | `PartAddTorque` in `physics/part_forces.cpp` | | | |
 | 48 | A launched craft is under physics at once, in KSP after half a second. Left as it is (WP-FIX-25): it would move every state hash, and all a player would see is the ship settling on its clamps half a second later. The one case with a consequence, ports and claws of one craft that meet at the launch, now waits the half second by itself | WP-20 | `OrbitPhysicsManager.Start`, FlightGlobals.cs:796 | S | none; moves every state hash | not planned |
 | 49 | Flag parts: mass and price of the chosen size, a large one as a part with a body of its own | WP-27 | `FlagDecalBackground` | S | none | nothing |
@@ -73,7 +73,7 @@ Found or left by WP-FIX-24 (core):
 - The contract craft files of the mirror are empty, so CI cannot test the three construction contracts (user's decision whether to add the game's files).
 - Construction contracts: meeting their parameters by building or repairing in a spacewalk is not tested.
 - Firework launcher: a launched shell is not spawned or drawn; its recoil ignores the cannon's direction; no colour picker in the part window.
-- Flight screen: the docking mode's buttons, lamps and panels in Unreal (core/STATUS.md, WP-FIX-24).
+- Flight screen: the gauges for pitch, yaw, roll and translation at the lower left (`FlightUIRotQuadrant_bg` and the like are extracted).
 
 ## Ten next packages (no Unreal, no decision needed)
 
@@ -81,21 +81,21 @@ Found or left by WP-FIX-24 (core):
 2. **Communication network in the hosted game** (M). Build the network with the KSC and ground stations, run it each frame and let probe
    control and science transmission follow it, with missions and saves obeying the difficulty setting. Tests: a probe behind Kerbin loses
    control and regains it; link strength against a Python reference; a career save round trip.
-3. **Fuel and crew transfer** (M): done in WP-43b (`core/STATUS.md`); the Unreal half is open.
-4. **Settings and key bindings** (M). A view of the game settings and input bindings the shell can list and change, written to `settings.cfg`.
+3. **Fuel and crew transfer** (M): done in WP-43b (`core/STATUS.md`) and WP-UE-14f (`ue5/STATUS.md`).
+4. **Settings and key bindings** (M): done in WP-50b (`core/STATUS.md`); the Unreal half is open. A view of the game settings and input bindings the shell can list and change, written to `settings.cfg`.
    Tests: byte round trip of `settings.cfg`; a rebound key drives the flight through `capi`; defaults against a reference from the C#.
 5. **Docking targets and exhaust damage** (S). Fill the docking node's target hooks, host the same-vessel joint, and port the engines'
    exhaust ray damage. Tests: target and relative values against geometry; a part held in a plume heats and explodes at the C# rate.
 6. **Lights and colour changers, core half** (M). DONE by WP-48a (STATUS "WP-48a"). Port `ModuleLight`, `ModuleColorChanger` and `ModuleStatusLight`, their actions and
    electricity use, and publish state per part. Tests: a Python reference over every stock MODULE node, 0 ULP on curve values.
-7. **Flight information panels, core half** (M). View models for the vessel, planet and crew information, temperature gauges, action group
+7. **Flight information panels, core half** (M): done in WP-43d (`core/STATUS.md`, `kspcore_panels.h`); the Unreal half is open. View models for the vessel, planet and crew information, temperature gauges, action group
    panel and warp / date readouts. Tests: each number against an independent computation from snapshot data over a scripted flight.
 8. **Transfer planner** (M). The numbers of `TransferTypeSimple` and the maneuver tool: departure time, angle and burn for a chosen body. Core done (WP-07b, `kspcore_transfer.h`); the Unreal window is open.
    Tests: against a Python reference from the C#; a warp to the window followed by the burn produces an encounter in core.
-9. **Asteroid and comet bodies** (M; hosting and contracts outside flight done by WP-38e). The procedural mesh of an object and its convex
-   collider, so that the claw, landing and drills work. Also open from WP-38e: comet fragments, geysers and dust; the Sentinel telescope scenario's `Start`; `MessageSystem` (read state, saved messages). Tests: vertices against a Python reference; a claw grabs one and a drill finds ore.
-10. **Cameras, rest** (M). The editor and space center camera controllers and the engine / explosion shake. Tests: scripted input sequences
-    against a Python reference at 0 ULP, as `WP-UE-03` did for the flight camera.
+9. **Asteroid and comet bodies**: the core half is done (WP-09b). Open: drawing in Unreal, comet fragments, geysers and dust, the
+   Sentinel telescope scenario's `Start`, `MessageSystem` (read state, saved messages).
+10. **Cameras, rest** (S). Core done by WP-47b. Left: the Unreal shell uses `kspcore_scene_camera_*`; the serialized FlightCamera /
+    InternalCamera values (`core/STATUS.md`, WP-47b); cutscene cameras.
 
 ## How the percentages are computed
 

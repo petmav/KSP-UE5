@@ -8,6 +8,9 @@
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/dotnet/math.hpp"
 #include "ksp/host/game_host.hpp"
+#include "ksp/host/space_object_colliders.hpp"
+#include "ksp/modules/space_object_prefabs.hpp"
+#include "ksp/parts/part.hpp"
 #include "ksp/modules/comet_vessel.hpp"
 #include "ksp/orbit/orbit.hpp"
 #include "ksp/space_center/high_logic.hpp"
@@ -69,6 +72,107 @@ extern "C" int kspcore_space_message_get(const kspcore_sim* sim, int index, kspc
         out->serial = m.serial;
         out->title = m.title.c_str();
         out->text = m.text.c_str();
+        return 1;
+    });
+}
+
+namespace {
+
+// the generated body of the loaded part with the snapshot id
+const ksp::SpaceObjectBody* BodyOf(uint32_t partId) {
+    using namespace ksp;
+    if (!HighLogic::LoadedSceneIsFlight) return nullptr;
+    for (Vessel* v : FlightGlobals::Vessels) {
+        if (v == nullptr || !v->loaded) continue;
+        for (Part* p : v->parts)
+            if (p != nullptr && p->fields.flightID == partId) return host::SpaceObjectBodyOf(*p);
+    }
+    return nullptr;
+}
+
+static_assert(sizeof(ksp::Vector3f) == 3 * sizeof(float) && sizeof(ksp::Vector2f) == 2 * sizeof(float) && sizeof(int) == sizeof(int32_t),
+              "mesh arrays are handed out as they are");
+const float* Floats(const std::vector<ksp::Vector3f>& v) { return v.empty() ? nullptr : &v.front().x; }
+
+}  // namespace
+
+extern "C" int kspcore_space_object_mesh_get(kspcore_sim* sim, uint32_t part_id, kspcore_space_object_mesh* out) {
+    return Guard("kspcore_space_object_mesh_get", 0, [&] {
+        using namespace ksp;
+        const SpaceObjectBody* b = sim != nullptr && out != nullptr ? BodyOf(part_id) : nullptr;
+        if (b == nullptr) return 0;
+        const SpaceObjectMaterial* m = FindSpaceObjectMaterial(b->material);
+        kspcore_space_object_mesh o{};
+        o.struct_size = sizeof o;
+        o.comet = b->comet ? 1 : 0;
+        o.seed = b->seed;
+        o.secondary = b->secondary ? 1 : 0;
+        o.radius = b->radius;
+        o.volume = b->volume;
+        o.highest_point = b->highestPoint;
+        for (int i = 0; i < 4; ++i) o.emissive[i] = b->emissive[i];
+        o.vertex_count = static_cast<uint32_t>(b->visual.vertices.size());
+        o.triangle_count = static_cast<uint32_t>(b->visual.triangles.size() / 3);
+        o.positions = Floats(b->visual.vertices);
+        o.normals = Floats(b->visual.normals);
+        o.uv = b->visual.uv.empty() ? nullptr : &b->visual.uv.front().x;
+        o.indices = b->visual.triangles.data();
+        o.material = b->material.c_str();
+        o.shader = m != nullptr ? m->shader.c_str() : "";
+        o.texture_count = m != nullptr ? static_cast<uint32_t>(m->textures.size()) : 0;
+        o.value_count = m != nullptr ? static_cast<uint32_t>(m->floats.size() + m->colors.size()) : 0;
+        o.collider_count = static_cast<uint32_t>(b->solids.size());
+        *out = o;
+        return 1;
+    });
+}
+
+extern "C" int kspcore_space_object_collider_get(kspcore_sim* sim, uint32_t part_id, uint32_t index, kspcore_space_object_collider* out) {
+    return Guard("kspcore_space_object_collider_get", 0, [&] {
+        const ksp::SpaceObjectBody* b = sim != nullptr && out != nullptr ? BodyOf(part_id) : nullptr;
+        if (b == nullptr || index >= b->solids.size()) return 0;
+        const ksp::SpaceObjectSolid& s = b->solids[index];
+        kspcore_space_object_collider o{};
+        o.struct_size = sizeof o;
+        o.vertex_count = static_cast<uint32_t>(s.vertices.size());
+        o.triangle_count = static_cast<uint32_t>(s.triangles.size() / 3);
+        o.positions = Floats(s.vertices);
+        o.normals = Floats(s.normals);
+        o.indices = s.triangles.data();
+        *out = o;
+        return 1;
+    });
+}
+
+extern "C" int kspcore_space_object_texture_get(kspcore_sim* sim, uint32_t part_id, uint32_t index, kspcore_space_object_texture* out) {
+    return Guard("kspcore_space_object_texture_get", 0, [&] {
+        const ksp::SpaceObjectBody* b = sim != nullptr && out != nullptr ? BodyOf(part_id) : nullptr;
+        const ksp::SpaceObjectMaterial* m = b != nullptr ? ksp::FindSpaceObjectMaterial(b->material) : nullptr;
+        if (m == nullptr || index >= m->textures.size()) return 0;
+        const ksp::SpaceObjectMaterial::Texture& t = m->textures[index];
+        kspcore_space_object_texture o{};
+        o.struct_size = sizeof o;
+        o.property = t.property.c_str();
+        o.texture = t.name.c_str();
+        for (int i = 0; i < 2; ++i) o.scale[i] = t.scale[i], o.offset[i] = t.offset[i];
+        *out = o;
+        return 1;
+    });
+}
+
+extern "C" int kspcore_space_object_value_get(kspcore_sim* sim, uint32_t part_id, uint32_t index, kspcore_space_object_value* out) {
+    return Guard("kspcore_space_object_value_get", 0, [&] {
+        const ksp::SpaceObjectBody* b = sim != nullptr && out != nullptr ? BodyOf(part_id) : nullptr;
+        const ksp::SpaceObjectMaterial* m = b != nullptr ? ksp::FindSpaceObjectMaterial(b->material) : nullptr;
+        if (m == nullptr || index >= m->floats.size() + m->colors.size()) return 0;
+        const bool color = index >= m->floats.size();
+        const ksp::SpaceObjectMaterial::Number& n = color ? m->colors[index - m->floats.size()] : m->floats[index];
+        kspcore_space_object_value o{};
+        o.struct_size = sizeof o;
+        o.is_color = color ? 1 : 0;
+        o.name = n.name.c_str();
+        for (int i = 0; i < 4; ++i) o.value[i] = n.value[i];
+        *out = o;
         return 1;
     });
 }

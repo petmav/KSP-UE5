@@ -22,6 +22,8 @@ enum class EKspFxBlend : uint8
 	Alpha,
 	/** ... /Additive (Soft): texture x vertex, times its own alpha, times the tint's rgb, Blend One OneMinusSrcColor. */
 	AdditiveSoft,
+	/** Legacy Shaders/Particles/Alpha Blended Premultiply: vertex x texture x the vertex's alpha, Blend One OneMinusSrcAlpha; no tint. */
+	Premultiplied,
 };
 
 /** One billboard, in the layout the shader reads. Centre is relative to the batch's Base; Right and Top are half edges. UE cm. */

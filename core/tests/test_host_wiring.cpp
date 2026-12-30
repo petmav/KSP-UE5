@@ -260,6 +260,22 @@ TEST_CASE("WP-20g GameSettings.Awake: KSP's defaults, the shipped keyboard layou
     CHECK_FALSE(GameSettings::Ready());
     CHECK(GE::onGameStateSaved.ListenerCount() == listeners);
     GameSettings::Awake(o);
+    {   // a game that only reads the game folder's file never writes it, whoever saves; a file named by the shell is written
+        const auto text = [](const fs::path& p) { std::ifstream f(p, std::ios::binary); return std::string(std::istreambuf_iterator<char>(f), {}); };
+        const std::string before = text(root.path / "settings.cfg");
+        const float held = GameSettings::VESSEL_ANCHOR_TIME_THRESHOLD;
+        GameSettings::VESSEL_ANCHOR_TIME_THRESHOLD = 3.75f;
+        GameSettings::SaveSettings();
+        GameSettings::SaveGameSettingsOnly();
+        CHECK(text(root.path / "settings.cfg") == before);
+        GameSettings::UseSettingsFile((root.path / "shell.cfg").string(), false);
+        GameSettings::SaveSettings();
+        CHECK(text(root.path / "shell.cfg").find("VESSEL_ANCHOR_TIME_THRESHOLD = 3.75") != std::string::npos);
+        CHECK(text(root.path / "settings.cfg") == before);
+        GameSettings::UseSettingsFile("", false);
+        GameSettings::VESSEL_ANCHOR_TIME_THRESHOLD = held;
+        GameSettings::configFilePath = (root.path / "settings.cfg").string();
+    }
     CHECK(GameSettings::VESSEL_ANCHOR_TIME_THRESHOLD == 2.25f);
     CHECK(GameSettings::CONIC_PATCH_LIMIT == 5);
     CHECK(GameSettings::layoutConfigNodes.Count() == static_cast<int>(layouts));  // the new instance's layouts (no duplicates)

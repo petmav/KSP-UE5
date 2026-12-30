@@ -9,6 +9,7 @@
 #include "ksp/core/log.hpp"
 #include "ksp/dotnet/text.hpp"
 #include "ksp/localization/localizer.hpp"
+#include "ksp/util/ksp_util.hpp"
 
 namespace ksp {
 
@@ -159,6 +160,7 @@ void GameDatabase::LoadObjects() {
         loc.SetCurrentLanguage(options_.language);
         const std::vector<ConfigNode*> nodes = GetConfigNodes("Localization");
         loc.AddTagValuesForLanguage(nodes, options_.language);
+        KSPUtil::CacheLocalStrings();  // WP-43d: the date and angle units KSPUtil keeps (KSPUtil.cs:819, on the language switch)
         // GameDatabase.cs:1087 translateLoadedNodes
         for (io::UrlConfig* c : root_->AllConfigs()) Localizer::TranslateBranch(c->config());
     }

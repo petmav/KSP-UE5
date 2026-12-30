@@ -353,5 +353,14 @@ const FKspHudSprite* FKspHudAssets::Sprite(const FString& Name)
 	Slot->Uv.Max = Slot->Uv.Min + Slot->Size;
 	Slot->Uv.Min /= FVector2f(Atlas->ImageSize);
 	Slot->Uv.Max /= FVector2f(Atlas->ImageSize);
+	Slot->Cell = Slot->Size;
+	const TArray<TSharedPtr<FJsonValue>>* Whole = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Offset = nullptr;
+	if (Entry->TryGetArrayField(TEXT("rect"), Whole) && Whole->Num() == 4 && Entry->TryGetArrayField(TEXT("textureRectOffset"), Offset) && Offset->Num() == 2)
+	{
+		Slot->Cell = FVector2f(float((*Whole)[2]->AsNumber()), float((*Whole)[3]->AsNumber()));
+		// Unity counts from the bottom
+		Slot->Trim = FVector2f(float((*Offset)[0]->AsNumber()), Slot->Cell.Y - float((*Offset)[1]->AsNumber()) - Slot->Size.Y);
+	}
 	return Slot.Get();
 }

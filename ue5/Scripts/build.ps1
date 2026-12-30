@@ -7,6 +7,8 @@
 # Game target needs that once: a source build has no precompiled UnrealGame libraries, so the first one compiles the engine).
 param([string]$Target = 'KspUe5Editor', [string]$Config = 'Development', [string]$Module = '', [string]$Label = '', [int]$MaxActions = 0, [switch]$AllowEngineChanges)
 . "$PSScriptRoot\common.ps1"
+Enter-HeavyRun "unreal build $Target $Module"
+if ($MaxActions -le 0 -and $env:KSP_HEAVY_TURN) { $MaxActions = 8 }
 $args2 = @($Target, 'Win64', $Config, "-Project=$Uproject", '-WaitMutex', '-NoHotReloadFromIDE')
 if ($Module) { $args2 += "-Module=$Module" }
 if ($MaxActions -gt 0) { $args2 += "-MaxParallelActions=$MaxActions" }
@@ -29,4 +31,5 @@ if ($rc -eq 0 -and $Module -and $Config -eq 'Development' -and (Test-Path $Manif
 }
 if (-not $Label) { $Label = "build $Target $Config" + $(if ($Module) { " -Module=$Module" } else { '' }) }
 Write-Timing $Label $sw.Elapsed.TotalSeconds "rc=$rc"
+Exit-HeavyRun
 exit $rc

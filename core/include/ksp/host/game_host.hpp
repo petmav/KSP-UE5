@@ -42,6 +42,8 @@ namespace ksp::host {
 class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
 class TransferHost;         // src/host/transfer_host.hpp (WP-07b)
 class PartTransferHost;     // src/host/part_transfer_host.hpp (WP-43b)
+class PanelsHost;       // src/host/panels_host.hpp (WP-43d)
+class ActionPanelView;  // src/host/action_panel.hpp (WP-43d)
 
 class MissionHost;
 class EvaHost;
@@ -161,6 +163,8 @@ public:
     TrackingStationHost* Tracking();  // WP-44c: null outside the tracking station
     TransferHost* Transfer();         // WP-07b: null outside a flight
     PartTransferHost* PartTransfer();  // WP-43b: null outside a flight
+    PanelsHost* Panels();              // WP-43d: null outside a flight
+    ActionPanelView* FlightActionPanel();  // WP-43d: the action editor open in flight, else null
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
     size_t Lamps(const kspcore_lamp** out);                          // WP-48a (kspcore_lamps.h)
     size_t MaterialColors(const kspcore_material_color** out);
@@ -177,6 +181,9 @@ public:
 
     // ---- camera (kspcore_camera.h, WP-UE-03) ----
     void CameraInfo(kspcore_camera_info& out);
+    // WP-47b: the editor and space center cameras (kspcore_scene_camera_*)
+    void EnableSceneCamera(bool enabled);
+    void SceneCameraInfo(kspcore_scene_camera_info& out);
     size_t CameraMapTargets(const char** names, size_t capacity);
 
     // ---- editor (kspcore_editor.h, WP-41a); int results as that header states them, false = failed ----

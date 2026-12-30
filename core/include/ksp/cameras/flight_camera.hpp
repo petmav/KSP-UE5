@@ -5,8 +5,9 @@
 //
 // Engine side. FlightCamera is a MonoBehaviour on the "Camera 00" rig; here the object owns its two transforms (the "main camera pivot"
 // and the camera itself, ksp/cameras/camera_natives.hpp) and reports the pose the shell applies to its camera (DESIGN 5.2). Unity's
-// cameras (Camera 00 / Camera 01, their FOV, near clip), the AudioListener, the reflection probe, ScaledCamera, the highlighter and the
-// CameraFX shakes are shell presentation: the values KSP writes to them are kept as fields (FieldOfView, nearClipPlane), nothing else.
+// cameras (Camera 00 / Camera 01, their FOV, near clip), the AudioListener, the reflection probe, ScaledCamera and the highlighter are
+// shell presentation: the values KSP writes to them are kept as fields (FieldOfView, nearClipPlane), nothing else. The CameraFX shake is
+// applied here (ksp/cameras/camera_fx.hpp, WP-47b).
 //
 // What the camera reads from the scene goes through FlightCameraEnvironment (seams; defaults read core's FlightGlobals / Vessel / Part,
 // the host fills the rest). A unit gate drives the class with a scripted environment (tests/test_cameras.cpp).

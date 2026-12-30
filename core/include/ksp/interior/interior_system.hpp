@@ -28,6 +28,7 @@ struct InternalCamera {
     bool middleClickDouble = false;
     float middleClickEnd = 0.0f;
     Quaternionf localRotation = Quaternionf::identity();
+    Vector3f shakeOffset = Vector3f::zero();  // CameraFX's position offset in the camera's parent frame (WP-47b)
 
     void Start();                        // :109
     void ManualReset(bool resetFov);     // :247

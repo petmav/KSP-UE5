@@ -43,14 +43,24 @@ private:
 	FKspNavballView View;
 };
 
-/** A sprite stretched over the widget; draws nothing when the sprite is missing. */
+/**
+ * A sprite stretched over the widget; draws nothing when the sprite is missing. WholeCell: the widget stands for the sprite's whole cell, as a
+ * Unity Image does. Pictures that take turns (lit and dark, pressed and not) are trimmed differently and keep their place and size only so.
+ */
 class SKspSprite : public SLeafWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SKspSprite) {}
+	SLATE_BEGIN_ARGS(SKspSprite) : _WholeCell(false) {}
+		SLATE_ARGUMENT(bool, WholeCell)
 	SLATE_END_ARGS()
 
-	void Construct(const FArguments& Args, const FKspHudSprite* InSprite) { Sprite = InSprite; }
+	void Construct(const FArguments& Args, const FKspHudSprite* InSprite)
+	{
+		Sprite = InSprite;
+		bWholeCell = Args._WholeCell;
+	}
+	/** Where the picture is drawn in a widget of this size. */
+	KSPUI_API FBox2f PictureArea(const FVector2f& WidgetSize) const;
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer,
 		const FWidgetStyle& Style, bool bEnabled) const override;
 	virtual FVector2D ComputeDesiredSize(float) const override;
@@ -63,4 +73,5 @@ public:
 
 private:
 	const FKspHudSprite* Sprite = nullptr;
+	bool bWholeCell = false;
 };

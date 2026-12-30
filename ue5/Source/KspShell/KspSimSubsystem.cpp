@@ -14,11 +14,14 @@
 #include "KspHudAssets.h"
 #include "KspInputDevice.h"
 #include "KspEffectsView.h"
+#include "KspEvaHost.h"
+#include "KspEvaView.h"
 #include "KspFx.h"
 #include "KspMapValues.h"
 #include "KspMapView.h"
 #include "KspPartAssets.h"
 #include "KspPartWindowHost.h"
+#include "KspScreenLayers.h"
 #include "KspCareerShell.h"
 #include "KspScatterView.h"
 #include "KspSceneDirector.h"
@@ -196,6 +199,7 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	ColliderCache.Reset();
 	bHold = false;
 	PartWindow = MakeShared<FKspPartWindowHost>();
+	EvaHost = MakeShared<FKspEvaHost>();
 
 	// the input device sees keys and mouse before any widget, while this process has a window
 	InputDevice = MakeShared<FKspInputDevice>();
@@ -234,8 +238,16 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	{
 		PartWindow->Close();
 	}
+	if (EvaHost)
+	{
+		EvaHost->Close();
+	}
 	Anchor.Reset();
 	ColliderCache.Reset();
+	if (Eva)
+	{
+		Eva->Reset();
+	}
 	DestroyPartActors();
 	if (Terrain)
 	{
@@ -301,9 +313,15 @@ void UKspSimSubsystem::StopSim()
 	}
 	InputDevice.Reset();
 	PartWindow.Reset();
+	EvaHost.Reset();
 	RemoveMap();
 	Map.Reset();
 	RemoveHud();
+	if (Eva)
+	{
+		Eva->Reset();
+		Eva = nullptr;
+	}
 	DestroyPartActors();
 	if (Camera)
 	{
@@ -382,7 +400,7 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 	// the pointer is over shell UI: core locks the ship controls while it is (the HUD, and the map's maneuver gizmo and menu). A scripted session
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
 	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()) ||
-		(PartWindow && PartWindow->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
+		(PartWindow && PartWindow->IsPointerOver()) || (EvaHost && EvaHost->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
 	if (ScriptedKeys.IsEmpty() && !SceneView)
 	{
 		// a flight has no scene view, but the director's full-screen pause menu and the career shell's science dialog lie over it
@@ -441,6 +459,7 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 		{
 			CycleMapFocus(Input);
 			PartWindow->HandleInput(Input, *Sim);
+			EvaHost->HandleInput(Input, *Sim);
 		}
 	}
 	if (!Sim->Frame(DtReal))
@@ -628,6 +647,7 @@ void UKspSimSubsystem::Place()
 		Terrain->Place(Anchor, Sim->Bodies());
 		UpdatePartActors();
 		UpdateSky();
+		UpdateEva();
 		Terrain->SetHidden(bMap || Sky->HidesTerrain());
 		if (Ocean)
 		{
@@ -800,7 +820,7 @@ void UKspSimSubsystem::UpdateMap()
 	if (!bMapInViewport && GetWorld()->GetFirstPlayerController() && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport)
 	{
 		// under the HUD
-		GEngine->GameViewport->AddViewportWidgetContent(Map.ToSharedRef(), 5);
+		GEngine->GameViewport->AddViewportWidgetContent(Map.ToSharedRef(), KspScreenLayer::Map);
 		bMapInViewport = true;
 	}
 	FKspMapFrame Frame;
@@ -877,6 +897,7 @@ void UKspSimSubsystem::UpdateHud()
 {
 	if (CVarKspHud.GetValueOnGameThread() == 0)
 	{
+		EvaHost->Update(GetWorld(), *Sim, nullptr, {}, FrameDt);
 		RemoveHud();
 		return;
 	}
@@ -892,7 +913,8 @@ void UKspSimSubsystem::UpdateHud()
 	APlayerController* Controller = GetWorld()->GetFirstPlayerController();
 	if (!bHudInViewport && Controller && GEngine->GameViewport && GetWorld()->GetGameViewport() == GEngine->GameViewport)
 	{
-		GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10);
+		GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), KspScreenLayer::Hud);
+		GEngine->GameViewport->AddViewportWidgetContent(Hud->GetMessageLayer(), KspScreenLayer::Messages);
 		// clicks reach the HUD's buttons and still the input device (a pre-processor sees them first)
 		Controller->SetShowMouseCursor(true);
 		FInputModeGameAndUI Mode;
@@ -908,6 +930,9 @@ void UKspSimSubsystem::UpdateHud()
 	}
 	FKspHudData Data;
 	Sim->ReadHud(Data);
+	EvaHost->SetFlightMode(Data.FlightUi.Mode);
+	EvaHost->Update(GetWorld(), *Sim, &Hud->GetAssets(), Data.Messages, FrameDt);
+	Data.Messages.Append(EvaHost->GetMessages());   // the kerbal's key prompts, which core keeps apart
 	Hud->Update(Data);
 }
 
@@ -916,6 +941,7 @@ void UKspSimSubsystem::RemoveHud()
 	if (bHudInViewport && Hud && GEngine && GEngine->GameViewport)
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
+		GEngine->GameViewport->RemoveViewportWidgetContent(Hud->GetMessageLayer());
 	}
 	bHudInViewport = false;
 	Hud.Reset();
@@ -925,7 +951,8 @@ void UKspSimSubsystem::SubmitHudCommand(int32 Kind, int32 I0)
 {
 	if (Sim)
 	{
-		Sim->SubmitCommand(Kind, I0);
+		// a mode button of the HUD is pressed, not a mode chosen: core toggles (KSPCORE_CMD_FLIGHT_UI_MODE)
+		Sim->SubmitCommand(Kind, I0, Kind == KspCommand::FlightUiMode ? 1 : 0);
 	}
 }
 
@@ -978,14 +1005,21 @@ void UKspSimSubsystem::UpdatePartActors()
 	{
 		if (FKspPartInstance* Instance = PartInstances.Find(Part.Id))
 		{
-			KspPartModel::SetColours(*Instance, Part.TemperatureColor, Part.RimColor, Part.RimFalloff);
+			// a hatch under the pointer: its part as Part.OnMouseEnter highlights it (Part.cs:7109; Highlighter.colorPartHighlightDefault);
+			// a crew transfer: the parts to choose from
+			FLinearColor Highlight = Part.RimColor;
+			const bool bOwn = EvaHost && EvaHost->PartHighlight(Part.Id, Highlight);
+			KspPartModel::SetColours(*Instance, Part.TemperatureColor, Highlight, bOwn ? 2.0f : Part.RimFalloff);
 		}
 	}
 }
 
 AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 {
-	const FKspPartTemplate& Template = PartAssets->GetTemplate(Part.ModelId);
+	// a kerbal's model is a Unity prefab, not a .mu file: UKspEvaView puts it on this actor (or nothing, without the extraction)
+	static const FKspPartTemplate NoTemplate{};
+	const bool bKerbal = UKspEvaView::IsKerbalPart(FKspGame::ModelName(Part.ModelId));
+	const FKspPartTemplate& Template = bKerbal ? NoTemplate : PartAssets->GetTemplate(Part.ModelId);
 	FActorSpawnParameters Params;
 	Params.ObjectFlags = RF_Transient;
 	AActor* Actor = GetWorld()->SpawnActor<AActor>(Params);
@@ -1035,7 +1069,7 @@ AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 	Instance.Template = &Template;
 	Instance.Root = Root;
 	Instance.Nodes.Append(Components);
-	if (!bDraws)
+	if (!bDraws && !bKerbal)
 	{
 		PartsWithoutModel.Add(Part.Id);
 	}
@@ -1091,6 +1125,30 @@ bool UKspSimSubsystem::FindPartNode(uint32 PartId, int32 Node, FTransform& OutWo
 	return true;
 }
 
+void UKspSimSubsystem::UpdateEva()
+{
+	if (!Eva)
+	{
+		if (!Sim->Vessels().ContainsByPredicate([](const FKspVesselState& Vessel) { return Vessel.VesselType == KspVesselType::Eva; }))
+		{
+			return;
+		}
+		Eva = NewObject<UKspEvaView>(this);
+		const FString& Root = FKspGame::GetConfig().ExtractionRoot;
+		Eva->AssetFolder = Root.IsEmpty() ? FString() : FPaths::Combine(Root, TEXT("eva"));
+		if (OnEvaCreated)
+		{
+			OnEvaCreated(*Eva);
+		}
+	}
+	auto Actor = [this](uint32 PartId) -> AActor*
+	{
+		const TObjectPtr<AActor>* Found = PartActors.Find(PartId);
+		return Found ? Found->Get() : nullptr;
+	};
+	Eva->Update(*Sim, Actor, *PartAssets, FrameDt, Sim->FrameState().bPaused, Sky ? Sky->SunFactor() : 1.0f);
+}
+
 void UKspSimSubsystem::UpdateEffects()
 {
 	if (!PartAssets)
@@ -1141,6 +1199,10 @@ void UKspSimSubsystem::UpdateEffects()
 	{
 		return FindPartNode(PartId, Node, OutWorld, bOutShown);
 	};
+	if (Eva)
+	{
+		Eva->AddEffects(Frame);
+	}
 	Effects->Update(GetWorld(), Fx, Frame, *PartAssets, FindNode);
 }
 

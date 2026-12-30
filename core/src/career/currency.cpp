@@ -39,6 +39,31 @@ std::string Group(const std::string& intDigits) {
 }
 }  // namespace
 
+// the custom pattern "0.###E+0" (KbApp_PlanetParameters): the 15 digits Mono gives a custom format, rounded half up to four, trailing
+// zeros dropped, the exponent with its sign and no leading zeros
+static std::string ExponentText(double value) {
+    if (value == 0.0) return "0E+0";
+    std::string g = dotnet::FormatDoubleG(value, 15);
+    std::string sign;
+    if (!g.empty() && g[0] == '-') sign = "-", g.erase(0, 1);
+    const size_t e = g.find('E');
+    int exponent = e == std::string::npos ? 0 : std::stoi(g.substr(e + 1));
+    if (e != std::string::npos) g.erase(e);
+    size_t dot = g.find('.');
+    if (dot == std::string::npos) dot = g.size();
+    else g.erase(dot, 1);
+    const size_t first = g.find_first_not_of('0');
+    exponent += static_cast<int>(dot) - 1 - static_cast<int>(first);
+    std::string digits = g.substr(first);
+    digits.resize(std::max<size_t>(digits.size(), 5), '0');
+    int number = std::stoi(digits.substr(0, 4)) + (digits[4] >= '5' ? 1 : 0);
+    if (number == 10000) number = 1000, ++exponent;
+    std::string m = std::to_string(number);
+    while (m.size() > 1 && m.back() == '0') m.pop_back();
+    if (m.size() > 1) m.insert(1, 1, '.');
+    return sign + m + "E" + (exponent < 0 ? "-" : "+") + std::to_string(exponent < 0 ? -exponent : exponent);
+}
+
 std::string FormatNumber(double value, bool isFloat, std::string_view format) {
     auto fixedText = [&](int decimals) {
         return isFloat ? dotnet::FormatSingleF(static_cast<float>(value), decimals) : dotnet::FormatDoubleF(value, decimals);
@@ -71,6 +96,7 @@ std::string FormatNumber(double value, bool isFloat, std::string_view format) {
         const std::string fp = dot == std::string::npos ? "" : t.substr(dot);
         return std::string(neg ? "-" : "") + Group(ip) + fp;
     }
+    if (format == "0.###E+0") return ExponentText(value);
     // custom pattern: [0#]+ ( . [0#]+ )?
     const size_t dot = format.find('.');
     const std::string_view ip = dot == std::string_view::npos ? format : format.substr(0, dot);

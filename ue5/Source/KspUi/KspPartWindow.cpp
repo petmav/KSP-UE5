@@ -32,26 +32,57 @@ void SKspPartWindow::Construct(const FArguments& Args, const FKspHudAssets* InAs
 	OnPressed = Args._OnPressed;
 	OnField = Args._OnField;
 	OnFlow = Args._OnFlow;
+	OnTransfer = Args._OnTransfer;
 	OnClosed = Args._OnClosed;
 	OnAmount = Args._OnAmount;
 	OnVariant = Args._OnVariant;
 	SAssignNew(TitleText, STextBlock).Tag("pw_title").Font(Assets->Font(12, true)).ColorAndOpacity(FSlateColor(FLinearColor::White));
 	const TSharedRef<SWidget> Close = TextButton("close", TEXT("X"), [this]() { OnClosed.ExecuteIfBound(); });
+	TSharedRef<SWidget> Pin = SNullWidget::NullWidget;
+	if (Args._CanPin)
+	{
+		Pin = SNew(SButton).IsFocusable(false).ContentPadding(FMargin(6.0f, 1.0f)).ToolTipText(INVTEXT("Keep this window open"))
+			.OnClicked_Lambda([this]()
+			{
+				bPinned = !bPinned;
+				PinText->SetColorAndOpacity(FSlateColor(bPinned ? FLinearColor(1.0f, 0.75f, 0.2f) : FLinearColor(0.7f, 0.7f, 0.7f)));
+				return FReply::Handled();
+			})
+			[
+				SAssignNew(PinText, STextBlock).Text(INVTEXT("PIN")).Font(Assets->Font(10)).ColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.7f, 0.7f)))
+			];
+		Controls.Add("pin", Pin);
+	}
 	SetVisibility(EVisibility::SelfHitTestInvisible);
 	ChildSlot
 	[
 		SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(TAttribute<FMargin>::CreateLambda([this]()
 		{
-			const FVector2D Size = GetTickSpaceGeometry().GetLocalSize();
-			const FVector2D Window = Frame ? FVector2D(Frame->GetDesiredSize()) : FVector2D::ZeroVector;
-			// all of it stays in the viewport
-			const FVector2D At = FVector2D::Max(FVector2D::Min(Position * Size, Size - Window), FVector2D::ZeroVector);
+			const FVector2D At = Corner();
 			return FMargin(float(At.X), float(At.Y), 0.0f, 0.0f);
 		}))
 		[
 			SAssignNew(Frame, SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 			.BorderBackgroundColor(FSlateColor(FLinearColor(0.02f, 0.025f, 0.03f, 0.92f))).Padding(6.0f)
+			// the whole window is the handle, as in KSP; its buttons and sliders take their own clicks
+			.OnMouseButtonDown_Lambda([this](const FGeometry&, const FPointerEvent& Event)
+			{
+				return Event.GetEffectingButton() == EKeys::LeftMouseButton ? FReply::Handled().CaptureMouse(Frame.ToSharedRef()) : FReply::Unhandled();
+			})
+			.OnMouseMove_Lambda([this](const FGeometry& Geometry, const FPointerEvent& Event)
+			{
+				if (!Frame->HasMouseCapture())
+				{
+					return FReply::Unhandled();
+				}
+				DragBy(FVector2D(Event.GetCursorDelta()) / FMath::Max(double(Geometry.Scale), 1.0e-3));
+				return FReply::Handled();
+			})
+			.OnMouseButtonUp_Lambda([this](const FGeometry&, const FPointerEvent& Event)
+			{
+				return Frame->HasMouseCapture() && Event.GetEffectingButton() == EKeys::LeftMouseButton ? FReply::Handled().ReleaseMouseCapture() : FReply::Unhandled();
+			})
 			[
 				SNew(SBox).MinDesiredWidth(230.0f)
 				[
@@ -60,13 +91,32 @@ void SKspPartWindow::Construct(const FArguments& Args, const FKspHudAssets* InAs
 					[
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)[TitleText.ToSharedRef()]
-						+ SHorizontalBox::Slot().AutoWidth().Padding(8.0f, 0.0f, 0.0f, 0.0f)[Close]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(8.0f, 0.0f, 0.0f, 0.0f)[Pin]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(4.0f, 0.0f, 0.0f, 0.0f)[Close]
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)[SAssignNew(Rows, SVerticalBox)]
 				]
 			]
 		]
 	];
+}
+
+FVector2D SKspPartWindow::Corner() const
+{
+	const FVector2D Size = GetTickSpaceGeometry().GetLocalSize();
+	const FVector2D Window = Frame ? FVector2D(Frame->GetDesiredSize()) : FVector2D::ZeroVector;
+	// all of it stays in the viewport
+	return FVector2D::Max(FVector2D::Min(Position * Size - FVector2D(bRightCorner ? Window.X : 0.0, 0.0), Size - Window), FVector2D::ZeroVector);
+}
+
+void SKspPartWindow::DragBy(const FVector2D& Delta)
+{
+	const FVector2D Size = GetTickSpaceGeometry().GetLocalSize();
+	if (Size.X > 0.0 && Size.Y > 0.0)
+	{
+		SetPosition((Corner() + Delta) / Size);
+		SetPosition(Corner() / Size);   // a drag past the edge does not have to be taken back
+	}
 }
 
 TSharedRef<SWidget> SKspPartWindow::TextButton(FName Name, const FString& Label, TFunction<void()> Click)
@@ -115,7 +165,7 @@ void SKspPartWindow::Update(const FString& Title, const TArray<FKspPartWindowIte
 	}
 	for (const FKspPartResourceRow& Row : Resources)
 	{
-		NewKey += FString::Printf(TEXT("%s.%s.%s.%d|"), *Row.Name, *Row.Title, *Row.Label, int32(Row.bFlowButton));
+		NewKey += FString::Printf(TEXT("%s.%s.%s.%d.%d|"), *Row.Name, *Row.Title, *Row.Label, int32(Row.bFlowButton), Row.Transfer);
 	}
 	for (const FKspEditorVariant& Variant : Variants)
 	{
@@ -170,9 +220,13 @@ void SKspPartWindow::Rebuild(const TArray<FKspPartWindowItem>& Items)
 	Sliders.Reset();
 	Sliders.SetNum(Items.Num());
 	ShownCount = 0;
-	const TSharedPtr<SWidget> Close = Controls.FindRef("close");
+	const TSharedPtr<SWidget> Close = Controls.FindRef("close"), Pin = Controls.FindRef("pin");
 	Controls.Reset();
 	Controls.Add("close", Close);
+	if (Pin)
+	{
+		Controls.Add("pin", Pin);
+	}
 
 	auto AddItem = [this, &Items](int32 I)
 	{
@@ -290,6 +344,26 @@ void SKspPartWindow::RebuildResources(const TArray<FKspPartResourceRow>& Resourc
 			+ SVerticalBox::Slot().AutoHeight()[Line]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(5.0f)[SAssignNew(Widgets.Bar, SProgressBar)]]
 		];
+		if (Resources[I].Transfer != KspTransfer::Absent)
+		{
+			// In and Out while nothing flows, else Stop (UIPartActionResourceTransfer.cs:138-182)
+			const TSharedRef<SHorizontalBox> Buttons = SNew(SHorizontalBox);
+			auto Add = [this, &Buttons, &Name](const TCHAR* Prefix, const TCHAR* Label, int32 Direction)
+			{
+				Buttons->AddSlot().FillWidth(1.0f).Padding(1.0f, 0.0f)
+					[TextButton(FName(*(Prefix + Name)), Label, [this, Name, Direction]() { OnTransfer.ExecuteIfBound(Name, Direction); })];
+			};
+			if (Resources[I].Transfer == KspTransfer::None)
+			{
+				Add(TEXT("in_"), TEXT("In"), KspTransfer::In);
+				Add(TEXT("out_"), TEXT("Out"), KspTransfer::Out);
+			}
+			else
+			{
+				Add(TEXT("stop_"), Resources[I].Transfer == KspTransfer::In ? TEXT("Stop (in)") : TEXT("Stop (out)"), KspTransfer::None);
+			}
+			Rows->AddSlot().AutoHeight().Padding(0.0f, 2.0f, 0.0f, 0.0f)[Buttons];
+		}
 		if (OnAmount.IsBound())
 		{
 			SAssignNew(Widgets.Slider, SSlider).IsFocusable(false).MouseUsesStep(false)

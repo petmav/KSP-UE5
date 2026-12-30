@@ -16,3 +16,4 @@ Branch `wpfix25` on `main` (b0c684ea). Newest at the bottom. OPEN-WORK rows 23, 
 - PR #157, first CI run: Windows complete and green; three failures on Linux, traced there. (1) The lander again, after the load: it needs the same 20 s to settle. (2) "Stands still" of the ship with
   wheels: the ship was anchored and its rotation the same to the last digit, the test's `acos` gave 0.007 degrees for an axis and itself; now `atan2`. (3) The cone joint's test asked the whole spin to be
   zero; what is left is the slide round the level rim; it now asks for the lean and the twist. No limit was changed.
+- 367d01d6: CI complete and green on both Linux builds and Windows. `main` 461a44c7 (#151, #156) merged: only the two documents conflicted. 27 of 27 tests the merge can touch pass, the hashes are main's.

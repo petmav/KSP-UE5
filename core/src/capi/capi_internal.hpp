@@ -11,11 +11,15 @@
 namespace ksp::host {
 class AudioHost;
 }
+namespace ksp::ui {
+class SettingsScreen;
+}
 
 // the simulation context: owns the game host (kspcore_game.h / kspcore_frame.h); created empty by kspcore_sim_create
 struct kspcore_sim {
     std::unique_ptr<ksp::host::GameHost> host;
     std::shared_ptr<ksp::host::AudioHost> audio;  // WP-49b (shared_ptr: an incomplete type here); destroyed before the host
+    std::shared_ptr<ksp::ui::SettingsScreen> settings;  // WP-50b: the open settings screen; destroyed before the host
 };
 
 namespace kspcore_capi {

@@ -149,6 +149,17 @@ const std::vector<Part*>& EditorHost::CollectParts() {
     return s_->alive;
 }
 
+ShipConstruct* EditorHost::Ship() const { return s_->editor.ship; }
+bool EditorHost::PointerOverUI() const { return s_->svc.uiHover != nullptr && *s_->svc.uiHover; }
+
+void EditorHost::SetCameraBounds(float start, float max, float min, const Vector3f& offsetCenter, const Vector3f& offsetExtent) {
+    EditorBounds& b = s_->bounds;
+    b.cameraStartDistance = start;
+    b.cameraMaxDistance = max;
+    b.cameraMinDistance = min;
+    b.cameraOffsetBounds = Bounds(offsetCenter, offsetExtent * 2.0f);
+}
+
 void EditorHost::SetCamera(const double position[3], const float rotation[4], float verticalFov, float nearClip) {
     if (!(verticalFov > 0.0f && verticalFov < 180.0f)) throw std::invalid_argument("vertical_fov must be between 0 and 180 degrees");
     State::Camera& c = s_->camera;

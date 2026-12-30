@@ -2,7 +2,7 @@
 - [Flight fixture lifecycle](project_flight_fixture_lifecycle.md) — PadScene lacks the module lifecycle; wp20d::StartModules gives KSP's cube weights and SAS
 - [Terrain scatter (WP-UE-11d)](project_scatter_wpue11d.md) — scene history changes last digits; PQS clock; build-order rule; places with each kind; shader facts
 - [Frame timing](project_frame_timing.md) — frame_bench.py in one session, 0.01 ms noise; clock() is wall time; digest mode for "same results"
-- [Determinism faults](project_determinism_faults.md) — two runs, two hashes: dump states per frame; look for "threw:"; statics that outlive a game; TEMP folders
+- [Determinism faults](project_determinism_faults.md) — two runs, two hashes: dump states per frame; look for "threw:"; statics that outlive a game; TEMP folders; one random generator for music and asteroids
 - [EVA host](project_eva_host.md) — KSP oddities that look like bugs; gates use synthetic kerbal shapes
 - [Shared misreading](project_shared_misreading.md) — port and Python reference can be wrong together where Unity acts without code
 - [Host seams unset](project_host_seams_unset.md) — hosted flight wrong but unit gates pass: run unset_hooks.py; write test saves like CreateVesselNode
@@ -17,3 +17,5 @@
 - [Joint loads of the reduced model](project_load_model_joints.md) — ships that break with sane contacts: vary the joint stiffness, two independent solvers; sweep traps
 - [Every part of a kind (WP-FIX-21)](project_every_part_tests.md) — one ship per stock part with a cfg judge; count parts as KSP does; test ship traps
 - [Kerbals in Unreal (WP-UE-32)](project_unreal_kerbals.md) — what the prefabs do without code, the pose check, living with slow compiles
+- [Unreal builds](project_unreal_builds.md) — stale core library, compiles that only look hung (engine on a hard disk), trimmed sprites
+- [Intermittent crashes](project_intermittent_crashes.md) — get a rate with copies side by side; raw pointer where C# has a reference; landed ships with SAS are not anchored

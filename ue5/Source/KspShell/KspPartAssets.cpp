@@ -68,6 +68,17 @@ namespace
 		{ TEXT("KSP/Alpha/Unlit Transparent"), TEXT("UnlitTranslucent"), 0 },
 		{ TEXT("KSP/Particles/Alpha Blended"), TEXT("UnlitTranslucent"), 0 },
 		{ TEXT("Unlit/Transparent"), TEXT("UnlitTranslucent"), 0 },
+		// what the kerbals' Unity prefabs add (WP-UE-32); no .mu file names them
+		{ TEXT("Mobile/Diffuse"), TEXT("Opaque"), 0 },
+		{ TEXT("KSP/Scenery/Diffuse"), TEXT("Opaque"), 0 },
+		{ TEXT("Legacy Shaders/Bumped Diffuse"), TEXT("Opaque"), 0 },
+		{ TEXT("Legacy Shaders/Transparent/Diffuse"), TEXT("Translucent"), 0 },
+		{ TEXT("KSP/Bumped Specular (Stencil)"), TEXT("Opaque"), KspLit | Specular },
+		// the flag on a canopy: the game multiplies the canopy by it, here it is laid over
+		{ TEXT("KSP/Scenery/Decal/Multiply"), TEXT("Translucent"), 0 },
+		// the visor (rendering mode Transparent); what it mirrors of the sky is not there, the sun's highlight is
+		{ TEXT("Standard (Specular setup)"), TEXT("Translucent"), Specular | SpecAlpha, 1.0f },
+		{ TEXT("Legacy Shaders/Particles/Additive"), TEXT("Additive"), 0 },
 		// writes depth only (hides what is behind it): nothing to draw
 		{ TEXT("DepthMask"), nullptr, 0 },
 	};
@@ -382,9 +393,34 @@ UMaterialInterface* UKspPartAssets::GetMaterial(const FKspRigFile& File, const F
 	{
 		return *Found;
 	}
-	UMaterialInterface*& Slot = MaterialOfKey.Add(Key, nullptr);
 	static const FKspMaterialData NoMaterial;
 	const FKspMaterialData& Data = Model.Data.Materials.IsValidIndex(MaterialId) ? Model.Data.Materials[MaterialId] : NoMaterial;
+	// PartLoader.ReplaceTextures (PartLoader.cs:1932): a MODEL node's texture replacements apply to these four properties, by texture name
+	auto Texture = [this, &Data, &File](const TCHAR* Property, bool bNormalMap) -> UTexture2D*
+	{
+		const FKspMaterialTexture* Found = Data.Textures.Find(FName(Property));
+		if (!Found || Found->Url.IsEmpty())
+		{
+			return nullptr;
+		}
+		FString Url = Found->Url;
+		for (const TPair<FString, FString>& Replacement : File.TextureReplacements)
+		{
+			if (Replacement.Key == Found->Name)
+			{
+				Url = Replacement.Value;
+				break;
+			}
+		}
+		return GetTexture(Url, bNormalMap || Found->bNormalMap);
+	};
+	UMaterialInterface* Material = MakeMaterial(Data, Texture);
+	MaterialOfKey.Add(Key, Material);
+	return Material;
+}
+
+UMaterialInstanceDynamic* UKspPartAssets::MakeMaterial(const FKspMaterialData& Data, FTextureOf Texture)
+{
 	const FKspShaderRule* Rule = FindShaderRule(Data.Shader);
 	if (!Rule)
 	{
@@ -405,27 +441,6 @@ UMaterialInterface* UKspPartAssets::GetMaterial(const FKspRigFile& File, const F
 	UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Master, this);
 	++Stats.Materials;
 	Keep.Add(Material);
-	Slot = Material;
-
-	// PartLoader.ReplaceTextures (PartLoader.cs:1932): a MODEL node's texture replacements apply to these four properties, by texture name
-	auto Texture = [this, &Data, &File](const TCHAR* Property, bool bNormalMap) -> UTexture2D*
-	{
-		const FKspMaterialTexture* Found = Data.Textures.Find(FName(Property));
-		if (!Found || Found->Url.IsEmpty())
-		{
-			return nullptr;
-		}
-		FString Url = Found->Url;
-		for (const TPair<FString, FString>& Replacement : File.TextureReplacements)
-		{
-			if (Replacement.Key == Found->Name)
-			{
-				Url = Replacement.Value;
-				break;
-			}
-		}
-		return GetTexture(Url, bNormalMap || Found->bNormalMap);
-	};
 	auto Colour = [&Data](const TCHAR* Property, const FLinearColor& Default)
 	{
 		const FLinearColor* Found = Data.Colors.Find(FName(Property));

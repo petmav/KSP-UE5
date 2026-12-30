@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "KspHudAssets.h"
 #include "KspPartWindow.h"
+#include "KspScreenLayers.h"
 #include "KspSim.h"
 #include "KspView.h"
 
@@ -15,6 +16,8 @@ namespace
 	constexpr double ClickSeconds = 0.2;
 	/** Bit of the right button in FKspInputFrame's masks (Unity's mouse button 1). */
 	constexpr uint32 RightButton = 1u << 1;
+	/** GameSettings.MODIFIER_KEY (GameSettings.cs:1354): KeyCode.LeftAlt and RightAlt. */
+	constexpr int32 LeftAlt = 308, RightAlt = 307;
 
 	/** The smaller root >= 0 of |O + t D|^2 = R^2 for a unit D, negative: none. */
 	double RaySphere(const FVector& O, const FVector& D, double R)
@@ -259,106 +262,168 @@ void FKspPartWindowHost::HandleInput(const FKspInputFrame& Input, const FKspSim&
 	}
 	const FVector2D Size(Input.ScreenWidth, Input.ScreenHeight);
 	const FVector2D Pixel(Input.MousePosition.X, Size.Y - Input.MousePosition.Y);   // Unity's origin is the lower left corner
+	const bool bModifier = Input.KeysHeld.Contains(LeftAlt) || Input.KeysHeld.Contains(RightAlt);
 	if (const uint32 Part = PickPart(Sim, Pixel, Size))
 	{
-		Open(Part, Pixel / Size + FVector2D(0.02, 0.0));
+		Open(Part, Pixel / Size, bModifier);
 	}
-	else
+	else if (!bModifier)
 	{
-		Close();
+		Deselect();
 	}
 }
 
-void FKspPartWindowHost::Open(uint32 InPartId, const FVector2D& ViewFraction)
+void FKspPartWindowHost::Open(uint32 InPartId, const FVector2D& ViewFraction, bool bKeepOthers)
 {
-	Close();
-	PartId = InPartId;
-	Fraction = ViewFraction;
+	if (!bKeepOthers)
+	{
+		Deselect();
+	}
+	if (Windows.ContainsByPredicate([InPartId](const TSharedPtr<FOpenWindow>& W) { return W->PartId == InPartId; }))
+	{
+		return;
+	}
+	const TSharedRef<FOpenWindow> Window = MakeShared<FOpenWindow>();
+	Window->PartId = InPartId;
+	// beside the pointer; every other window goes to its left, or the windows of a stack of tanks would cover each other. KSP chooses the side
+	// by where the part is, and by chance for a part in the middle (UIPartActionWindow.cs:1924).
+	Window->bLeft = Windows.Num() % 2 == 1;
+	Window->Fraction = ViewFraction + FVector2D(Window->bLeft ? -0.02 : 0.02, 0.0);
+	Windows.Add(Window);
+}
+
+void FKspPartWindowHost::Deselect()
+{
+	for (int32 I = Windows.Num() - 1; I >= 0; --I)
+	{
+		if (!Windows[I]->Widget || !Windows[I]->Widget->IsPinned())
+		{
+			RemoveWidget(*Windows[I]);
+			Windows.RemoveAt(I);
+		}
+	}
 }
 
 void FKspPartWindowHost::Close()
 {
-	RemoveWidget();
-	Window.Reset();
-	Pressed.Reset();
-	Flows.Reset();
-	Changes.Reset();
-	bCloseRequested = false;
-	PartId = 0;
+	for (const TSharedPtr<FOpenWindow>& Window : Windows)
+	{
+		RemoveWidget(*Window);
+	}
+	Windows.Reset();
 }
 
-void FKspPartWindowHost::RemoveWidget()
+void FKspPartWindowHost::RemoveWidget(FOpenWindow& Window)
 {
-	if (bInViewport && Window && GEngine && GEngine->GameViewport)
+	if (Window.bInViewport && Window.Widget && GEngine && GEngine->GameViewport)
 	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
+		GEngine->GameViewport->RemoveViewportWidgetContent(Window.Widget.ToSharedRef());
 	}
-	bInViewport = false;
+	Window.bInViewport = false;
 }
 
 bool FKspPartWindowHost::IsPointerOver() const
 {
-	return Window && bInViewport && Window->IsPointerOver();
+	return Windows.ContainsByPredicate([](const TSharedPtr<FOpenWindow>& W) { return W->Widget && W->bInViewport && W->Widget->IsPointerOver(); });
+}
+
+TSharedPtr<SKspPartWindow> FKspPartWindowHost::GetWindow(uint32 OfPart) const
+{
+	const TSharedPtr<FOpenWindow>* Window = Windows.FindByPredicate([OfPart](const TSharedPtr<FOpenWindow>& W) { return W->PartId == OfPart; });
+	return Window ? (*Window)->Widget : nullptr;
+}
+
+TArray<uint32> FKspPartWindowHost::GetOpenParts() const
+{
+	TArray<uint32> Out;
+	for (const TSharedPtr<FOpenWindow>& Window : Windows)
+	{
+		Out.Add(Window->PartId);
+	}
+	return Out;
+}
+
+void FKspPartWindowHost::MakeWidget(FOpenWindow& Window, const FKspHudAssets* Assets)
+{
+	// the clicks are kept for the next Update: a command or a closing window must not come from inside a widget's own handler.
+	// The entry outlives its widget's clicks: both go together, outside of the handlers.
+	FOpenWindow* W = &Window;
+	SAssignNew(Window.Widget, SKspPartWindow, Assets).CanPin(true)
+		.OnPressed_Lambda([W](int32 Module, const FString& Name) { W->Pressed.Emplace(Module, Name); })
+		.OnField_Lambda([W](int32 Module, const FString& Name, double Value, bool bClick)
+		{
+			// a dragged slider asks many times between two frames: the last value per field is what it asks for;
+			// every click of a cycle button is one
+			FFieldChange* Change = bClick ? nullptr
+				: W->Changes.FindByPredicate([&](const FFieldChange& C) { return C.ModuleIndex == Module && C.Name == Name; });
+			(Change ? *Change : W->Changes.Add_GetRef({ Module, Name, 0.0 })).Value = Value;
+		})
+		.OnFlow_Lambda([W](const FString& Name, bool bOpen) { W->Flows.Emplace(Name, bOpen); })
+		.OnTransfer_Lambda([W](const FString& Name, int32 Direction) { W->Transfers.Emplace(Name, Direction); })
+		.OnClosed_Lambda([W]() { W->bCloseRequested = true; });
+	Window.Widget->SetPosition(Window.Fraction, Window.bLeft);
 }
 
 void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets* Assets)
 {
-	if (PartId == 0)
+	for (int32 I = Windows.Num() - 1; I >= 0; --I)
 	{
-		return;
+		const FKspPartState* Part = Sim.Parts().FindByPredicate([Id = Windows[I]->PartId](const FKspPartState& P) { return P.Id == Id; });
+		if (Windows[I]->bCloseRequested || !Part || (Part->Flags & 1u))
+		{
+			RemoveWidget(*Windows[I]);
+			Windows.RemoveAt(I);
+		}
 	}
-	const FKspPartState* Part = Sim.Parts().FindByPredicate([this](const FKspPartState& P) { return P.Id == PartId; });
-	if (bCloseRequested || !Part || (Part->Flags & 1u))
+	// every frame, not only on a change: a loaded save has the same part ids, and core's list starts empty with it
+	if (!Windows.IsEmpty() || bTold)
 	{
-		Close();
-		return;
+		Sim.SetPartWindows(GetOpenParts());
+		bTold = !Windows.IsEmpty();
 	}
-	for (const TPair<int32, FString>& Press : Pressed)
-	{
-		Sim.PressPartEvent(PartId, Press.Key, Press.Value);
-	}
-	Pressed.Reset();
-	for (const TPair<FString, bool>& Flow : Flows)
-	{
-		Sim.SetPartResourceFlow(PartId, Flow.Key, Flow.Value);
-	}
-	Flows.Reset();
-	for (const FFieldChange& Change : Changes)
-	{
-		Sim.SetPartField(PartId, Change.ModuleIndex, Change.Name, Change.Value);
-	}
-	Changes.Reset();
 	const FKspCameraState& View = Sim.Camera();
-	if (!Assets || (View.bValid && View.bMapValid))
-	{
-		RemoveWidget();   // back when the flight view is
-		return;
-	}
-	if (!Window)
-	{
-		// the clicks are kept for the next Update: a command or a closing window must not come from inside a widget's own handler
-		SAssignNew(Window, SKspPartWindow, Assets)
-			.OnPressed_Lambda([this](int32 Module, const FString& Name) { Pressed.Emplace(Module, Name); })
-			.OnField_Lambda([this](int32 Module, const FString& Name, double Value, bool bClick)
-			{
-				// a dragged slider asks many times between two frames: the last value per field is what it asks for
-				// a dragged slider's last value stands for all; every click of a cycle button is one
-				FFieldChange* Change = bClick ? nullptr
-					: Changes.FindByPredicate([&](const FFieldChange& C) { return C.ModuleIndex == Module && C.Name == Name; });
-				(Change ? *Change : Changes.Add_GetRef({ Module, Name, 0.0 })).Value = Value;
-			})
-			.OnFlow_Lambda([this](const FString& Name, bool bOpen) { Flows.Emplace(Name, bOpen); })
-			.OnClosed_Lambda([this]() { bCloseRequested = true; });
-		Window->SetPosition(Fraction);
-	}
-	TArray<FKspPartWindowItem> Items;
-	Sim.ReadPartWindow(PartId, Items);
+	const bool bMap = View.bValid && View.bMapValid;
 	TArray<FKspPartResourceRow> Resources;
-	Sim.ReadPartResources(PartId, Resources);
-	Window->Update(Sim.PartTitle(PartId), Items, Resources);
-	if (!bInViewport && World->GetFirstPlayerController() && GEngine->GameViewport && World->GetGameViewport() == GEngine->GameViewport)
+	for (const TSharedPtr<FOpenWindow>& Entry : Windows)
 	{
-		GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 11);   // over the HUD
-		bInViewport = true;
+		FOpenWindow& Window = *Entry;
+		for (const TPair<int32, FString>& Press : Window.Pressed)
+		{
+			Sim.PressPartEvent(Window.PartId, Press.Key, Press.Value);
+		}
+		Window.Pressed.Reset();
+		for (const TPair<FString, bool>& Flow : Window.Flows)
+		{
+			Sim.SetPartResourceFlow(Window.PartId, Flow.Key, Flow.Value);
+		}
+		Window.Flows.Reset();
+		for (const TPair<FString, int32>& Transfer : Window.Transfers)
+		{
+			Sim.TransferResource(Window.PartId, Transfer.Key, Transfer.Value);
+		}
+		Window.Transfers.Reset();
+		for (const FFieldChange& Change : Window.Changes)
+		{
+			Sim.SetPartField(Window.PartId, Change.ModuleIndex, Change.Name, Change.Value);
+		}
+		Window.Changes.Reset();
+		if (!Assets || bMap)
+		{
+			RemoveWidget(Window);   // back when the flight view is
+			continue;
+		}
+		if (!Window.Widget)
+		{
+			MakeWidget(Window, Assets);
+		}
+		TArray<FKspPartWindowItem> Items;
+		Sim.ReadPartWindow(Window.PartId, Items);
+		Sim.ReadPartResources(Window.PartId, Resources);
+		Window.Widget->Update(Sim.PartTitle(Window.PartId), Items, Resources);
+		if (!Window.bInViewport && World->GetFirstPlayerController() && GEngine->GameViewport && World->GetGameViewport() == GEngine->GameViewport)
+		{
+			GEngine->GameViewport->AddViewportWidgetContent(Window.Widget.ToSharedRef(), KspScreenLayer::PartWindows);
+			Window.bInViewport = true;
+		}
 	}
 }

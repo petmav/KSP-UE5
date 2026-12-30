@@ -24,3 +24,9 @@ When it moved: take the rules of the branch back one at a time (one patch per ru
 **Outcome (WP-FIX-19):** the cause was one part, the Poodle of the Kerbal X: the colliders of BOTH bell variants counted in its tensor. A part's tensor comes from its colliders, so any
 change of which colliders count moves the orbit flights. Check a claim about stock parts against the real models before it goes into STATUS (a reduced model or a cfg does not tell which
 object has a collider).
+
+**Two hosts of one game (WP-UE-32, 2026-12-30):** Unreal and its ctest twin ended differently although the ship was equal to the last bit. `UnityEngine.Random` is ONE generator for
+music, asteroids, scatter and effects, and the snapshot hash covers asteroids. The music draws every frame above 70 km, playing or not, so a host without `kspcore_audio_update`
+gets other asteroids.
+**Why:** the search took an afternoon because the first "Unreal" dump was the twin's own file (same environment variable, and Unreal still had the old core, see [[unreal-builds]]).
+**How to apply:** compare the generator's state per frame first; then list every per-frame call the shell makes (`UKsp*Subsystem::Tick`) and ask which the twin leaves out.
