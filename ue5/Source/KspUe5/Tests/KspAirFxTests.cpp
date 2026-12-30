@@ -1,4 +1,5 @@
 // WP-UE-65: reentry flames, transonic vapour, the engines' ground effect. State against core, on and off, frame cost, pictures.
+#include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneCaptureComponent.h"
 #include "HAL/FileManager.h"
@@ -10,6 +11,7 @@
 #include "KspFx.h"
 #include "KspFxAir.h"
 #include "KspInputDevice.h"
+#include "KspPartModel.h"
 #include "KspSim.h"
 #include "KspSimSubsystem.h"
 #include "KspTestShot.h"
@@ -234,7 +236,7 @@ bool FKspAirFxReentryTest::RunTest(const FString& Parameters)
 	const FVector At = F.Box().GetCenter();
 	const FVector Flow = Air.Flow;
 	const FVector Side = FVector::CrossProduct(Flow, F.Up()).GetSafeNormal();
-	const TArray<FLinearColor> WithSide = F.Picture(TEXT("reentry_side"), At, Side, 22.0);
+	F.Picture(TEXT("reentry_side"), At, Side, 22.0);
 	F.Picture(TEXT("reentry_behind"), At, (Flow + F.Up() * 0.25).GetSafeNormal(), 22.0);
 	F.Picture(TEXT("reentry_front"), At, (-Flow + Side * 0.6).GetSafeNormal(), 22.0);
 	IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.AeroFxDepth"))->Set(0);
@@ -249,39 +251,83 @@ bool FKspAirFxReentryTest::RunTest(const FString& Parameters)
 		F.Step();
 		OnMs += View.GetUpdateMs();
 	}
-	const auto Draw = [&F, &At, &Side]()
+	// the ship has flown on by kilometres since `At` was taken: the pictures with and without are of one instant, about where it is now
+	const FVector Now = F.Box().GetCenter();
+	const FVector Abeam = FVector::CrossProduct(F.Air().Flow, F.Up()).GetSafeNormal();
+	const auto Draw = [&F, &Now, &Abeam]()
 	{
 		if (!F.Shot)
 		{
 			return 0.0;
 		}
-		F.Shot->Take(F.World.World, At + Side * 2200.0, (-Side).Rotation(), 40.0);
+		F.Shot->Take(F.World.World, Now + Abeam * 2200.0, (-Abeam).Rotation(), 40.0);
 		const double Before = FPlatformTime::Seconds();
 		for (int32 I = 0; I < 40; ++I)
 		{
-			F.Shot->Take(F.World.World, At + Side * 2200.0, (-Side).Rotation(), 40.0);
+			F.Shot->Take(F.World.World, Now + Abeam * 2200.0, (-Abeam).Rotation(), 40.0);
 		}
 		return (FPlatformTime::Seconds() - Before) / 40.0 * 1000.0;
 	};
 	const double DrawOn = Draw();
-	TArray<UInstancedStaticMeshComponent*> Copies;
+	const TArray<FLinearColor> With = F.Picture(TEXT("reentry_day_on"), Now, Abeam, 22.0);
+	// effect off: the copies and the glow light
+	TArray<USceneComponent*> Effect;
 	for (TObjectIterator<UInstancedStaticMeshComponent> It; It; ++It)
 	{
 		if (It->GetWorld() == F.World.World && It->IsVisible())
 		{
-			Copies.Add(*It);
-			It->SetVisibility(false);
+			Effect.Add(*It);
 		}
 	}
-	const double DrawOff = Draw();
-	const TArray<FLinearColor> Without = F.Picture(TEXT("reentry_side_off"), At, Side, 22.0);
-	AddInfo(FString::Printf(TEXT("view update %.3f ms with flames, %.3f ms without; drawing a picture %.2f ms with, %.2f ms without the copies (%d)"),
-		OnMs / 60.0, IdleMs, DrawOn, DrawOff, Copies.Num()));
-	if (WithSide.Num())
+	const int32 Copies = Effect.Num();
+	for (TObjectIterator<UDirectionalLightComponent> It; It; ++It)
 	{
-		const int32 Changed = KspAirFxTest::FFlight::Differing(WithSide, Without);
-		AddInfo(FString::Printf(TEXT("%d pixels differ with the flames"), Changed));
-		TestTrue(TEXT("the flames are in the picture"), Changed > 2000);
+		if (It->GetWorld() == F.World.World && It->IsVisible() && It->LightingChannels.bChannel1 && !It->LightingChannels.bChannel0)
+		{
+			Effect.Add(*It);
+		}
+	}
+	TestEqual(TEXT("one glow light"), Effect.Num() - Copies, 1);
+	for (USceneComponent* Component : Effect)
+	{
+		Component->SetVisibility(false);
+	}
+	const double DrawOff = Draw();
+	const TArray<FLinearColor> Without = F.Picture(TEXT("reentry_day_off"), Now, Abeam, 22.0);
+	// and without the ship: what differs from the picture before is the ship as the sun lights it
+	TArray<USceneComponent*> Ship;
+	for (const FKspPartState& Part : F.Sim().Parts())
+	{
+		if (const FKspPartInstance* Instance = F.Shell->GetPartInstance(Part.Id))
+		{
+			for (const TWeakObjectPtr<USceneComponent>& Node : Instance->Nodes)
+			{
+				if (UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Node.Get()); Mesh && Mesh->IsVisible())
+				{
+					Ship.Add(Mesh);
+					Mesh->SetVisibility(false);
+				}
+			}
+		}
+	}
+	const TArray<FLinearColor> Sky = F.Picture(TEXT("reentry_day_noship"), Now, Abeam, 22.0);
+	for (USceneComponent* Component : Ship)
+	{
+		Component->SetVisibility(true);
+	}
+	for (USceneComponent* Component : Effect)
+	{
+		Component->SetVisibility(true);
+	}
+	AddInfo(FString::Printf(TEXT("view update %.3f ms with flames, %.3f ms without; drawing a picture %.2f ms with, %.2f ms without the copies (%d)"),
+		OnMs / 60.0, IdleMs, DrawOn, DrawOff, Copies));
+	if (With.Num())
+	{
+		const int32 Flames = KspAirFxTest::FFlight::Differing(With, Without);
+		const int32 Seen = KspAirFxTest::FFlight::Differing(Without, Sky);
+		AddInfo(FString::Printf(TEXT("%d pixels differ with the flames, %d with the ship and no effect"), Flames, Seen));
+		TestTrue(TEXT("the flames are in the picture"), Flames > 2000);
+		TestTrue(TEXT("the ship is seen with the effect off"), Seen > 2000);
 	}
 	return true;
 }
