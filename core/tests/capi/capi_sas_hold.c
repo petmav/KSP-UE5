@@ -4,6 +4,7 @@
  * to turn there, a short pull on the stick, then a throttle setting; the loop is noted link by link (sas_probe.h).
  *
  *   capi_sas_hold <game_root> <data_dir> <reduced_model_dir> <saves_dir> <case.sfs> <engine part> <dump.tsv or -> [<attitude>/<SAS mode>/<throttle> ...]
+ * With a .craft file in place of the save that craft flies in a 200 km orbit and nothing is judged: the state hashes tell two builds apart.
  */
 #include "capi_followups_common.h"
 #include "sas_probe.h"
@@ -13,6 +14,8 @@
 #define BURN 1000
 
 static FILE* dump;
+static int craft;          /* a craft file is flown, not judged */
+static int32_t craft_id;
 
 /* Vessel rotations (the save's `rot`): the nose along four directions, the last between the axes. The fault depended on the ship's attitude. */
 static const char* const attitudes[4] = {"0,0,0,1", "0.70710678,0,0,0.70710678", "0,0,0.70710678,0.70710678", "0.18150087,0.49586960,0.18150087,0.82959627"};
@@ -24,7 +27,7 @@ static void hold(kspcore_confignode* root, int attitude, int mode, const char* e
     int i;
     *error = *rate = *aim = 0.0;
     memset(&n, 0, sizeof n);
-    set_value(child(flight_state(root), "VESSEL", 0), "rot", attitudes[attitude]);
+    set_value(craft ? vessel_node(root, craft_id, NULL) : child(flight_state(root), "VESSEL", 0), "rot", attitudes[attitude]);
     store_save(root, "case");
     fly("case", -1);
     frames(100);
@@ -57,6 +60,8 @@ static void hold(kspcore_confignode* root, int attitude, int mode, const char* e
     }
     printf("attitude %d mode %d throttle %.2f: off the SAS direction %8.3f deg, rate %.4f rad/s, thrust %.2f of %.2f kN and off its gimbal angle by %.3f deg, |engine rotation| %.6f\n",
            attitude, mode, throttle, *error, *rate, n.force, n.thrust, *aim, n.rotation_length);
+    printf("  state hash %016llx\n", (unsigned long long)kspcore_snapshot_hash(snap()));
+    if (craft) return;
     /* the thrust along the turned nozzle and as strong as the engine says, whatever the ship's attitude (the gimbal answers one tick later: < 0.2 deg) */
     CHECK(n.thrust > 0.0 && fabs(n.force - n.thrust) < 1e-3 * n.thrust && *aim < 0.5);
     CHECK(fabs(n.rotation_length - 1.0) < 1e-5 && n.worst_length < 1e-5);
@@ -75,7 +80,14 @@ int main(int argc, char** argv) {
         return 2;
     }
     start_game(argc, argv, "sas");
-    root = kspcore_confignode_load(argv[5]);
+    craft = strstr(argv[5], ".craft") != NULL;
+    if (craft) {
+        make_orbit_save(argv[5]);
+        craft_id = active()->id;
+        root = load_save("orbit");
+    } else {
+        root = kspcore_confignode_load(argv[5]);
+    }
     CHECK(root != NULL);
     if (strcmp(argv[7], "-") != 0) dump = fopen(argv[7], "w");
     for (i = 0; i < count; ++i) {
