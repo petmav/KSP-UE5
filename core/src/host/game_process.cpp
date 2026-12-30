@@ -40,6 +40,7 @@ struct ProcessState {
     std::map<uint32_t, GameProcess::PartRig> rigs;
     std::map<uint32_t, std::shared_ptr<const PartModelPrototype>> prototypes;
     std::map<std::string, std::string> textureFiles;  // url -> file path ("" = none)
+    std::map<std::string, std::string> modelFiles;
     bool reducedRefRead = false;
     nlohmann::json reducedRef;  // <reduced_model_dir>/mucollider_reference.json, null when there is none
     bool rigFilesRead = false;
@@ -245,6 +246,7 @@ void GameProcess::Shutdown() {
     s.rigs.clear();
     s.prototypes.clear();
     s.textureFiles.clear();
+    s.modelFiles.clear();
     s.reducedRefRead = false;
     s.reducedRef = nlohmann::json();
     s.rigFilesRead = false;
@@ -361,6 +363,17 @@ const char* GameProcess::TextureFile(const std::string& url) {
     if (it == s.textureFiles.end()) {
         const io::UrlFile* f = s.data->database.GetTextureFile(&url);
         it = s.textureFiles.emplace(url, f != nullptr ? f->fullPath() : std::string()).first;
+    }
+    return it->second.empty() ? nullptr : it->second.c_str();
+}
+
+const char* GameProcess::ModelFile(const std::string& url) {
+    ProcessState& s = State();
+    if (!s.data) return nullptr;
+    auto it = s.modelFiles.find(url);
+    if (it == s.modelFiles.end()) {
+        const io::UrlFile* f = s.data->database.GetModelFile(url);
+        it = s.modelFiles.emplace(url, f != nullptr ? f->fullPath() : std::string()).first;
     }
     return it->second.empty() ? nullptr : it->second.c_str();
 }

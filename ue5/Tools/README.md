@@ -237,3 +237,13 @@ harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_menu_assets.py 
 `--only skin,loading,menu` picks categories. It reads the unmodded game only and replaces just these three folders. Without them the shell has its
 own flat window style, a plain main menu and a plain loading screen. Run on 2026-12-31 on the unmodded 1.12.5 copy: 11 + 34 + 374 files, 0 missing,
 about 11 s.
+
+## Kerbals in their seats (WP-UE-66)
+
+`extract_iva_kerbals.py` writes `ue5/GameAssets/iva/`: the four kerbal prefabs of the cockpits (`kerbalMale`, `kerbalFemale`, the slim suits)
+in the format of the kerbals outside, their idle clips converted from the muscle curves, the InternalCamera's serialized values and each
+prefab's eye (`iva.json`). Without the folder the seats stay empty and the portraits show the placeholder.
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_iva_kerbals.py --game "<unmodded game>" --lib harness\lib --out ue5\GameAssets
+```

@@ -42,6 +42,8 @@ struct Node {
     unsigned components = 0;
     std::vector<std::string> clips;  // legacy animation clips of the Animation components on this transform
     bool standIn = false;            // made because no model data is readable
+    bool hasBox = false;             // the box around the first collider, in this node's frame
+    Vector3f boxCenter, boxSize;
 
     Node* AddChild(const std::string& childName);
     std::unique_ptr<Node> Clone() const;
@@ -62,6 +64,7 @@ struct ModelEntry {
     Vector3f position;
     Quaternionf rotation = Quaternionf::identity();
     Vector3f scale{1.0f, 1.0f, 1.0f};
+    std::vector<std::string> textures;  // "<old>,<new url>" (PartLoader.cs:1840)
 };
 
 // the compiled model of a PROP or INTERNAL config (PartLoader.cs:1762 CompileModel): `part` > `model` > the MODEL entries

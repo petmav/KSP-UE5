@@ -385,6 +385,7 @@ TUniquePtr<FKspEvaModel> UKspEvaAssets::LoadModel(const FString& Part, const FSt
 		{ TEXT("StorageSlimTransform"), KspEvaPack::StorageSlim }, { TEXT("ChuteJetpackTransform"), KspEvaPack::ChuteJetpack },
 		{ TEXT("ChuteStTransform"), KspEvaPack::ChuteAlone }, { TEXT("ChuteContainerTransform"), KspEvaPack::ChuteContainer },
 		{ TEXT("helmetTransform"), KspEvaShow::Helmet }, { TEXT("neckRingTransform"), KspEvaShow::NeckRing }, { TEXT("headLamp"), KspEvaShow::Lamp },
+		{ TEXT("headTransform"), KspEvaShow::Head },
 	};
 	for (const TPair<const TCHAR*, uint32>& S : Switches)
 	{

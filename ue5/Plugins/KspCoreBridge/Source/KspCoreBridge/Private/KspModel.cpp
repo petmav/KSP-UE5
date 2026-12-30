@@ -148,6 +148,38 @@ bool FKspModels::LoadModel(const FString& Path, const FString& ParentUrl, FKspMo
 	kspcore_model_info Info = Sized<kspcore_model_info>();
 	kspcore_model_get_info(Model, &Info);
 	Out.NodeCount = Info.node_count;
+	Out.Nodes.SetNum(Info.node_count);
+	for (int32 N = 0; N < Info.node_count; ++N)
+	{
+		kspcore_model_node Node = Sized<kspcore_model_node>();
+		if (kspcore_model_get_node(Model, N, &Node) != 1)
+		{
+			continue;
+		}
+		Out.Nodes[N].Name = UTF8_TO_TCHAR(Node.name);
+		Out.Nodes[N].Parent = Node.parent;
+		Out.Nodes[N].Local = FTransform(
+			FKspAxis::RotationToUe(FQuat(Node.rotation[0], Node.rotation[1], Node.rotation[2], Node.rotation[3])).GetNormalized(),
+			FKspAxis::PositionToUe(FVector(Node.position[0], Node.position[1], Node.position[2])),
+			FKspAxis::DirectionToUe(FVector(Node.scale[0], Node.scale[1], Node.scale[2])));
+	}
+	for (int32 C = 0; C < Info.camera_count; ++C)
+	{
+		kspcore_model_camera Camera = Sized<kspcore_model_camera>();
+		if (kspcore_model_get_camera(Model, C, &Camera) == 1)
+		{
+			Out.Cameras.Add({ Camera.node, Camera.field_of_view, Camera.near_clip_plane * float(FKspAxis::CmPerMetre) });
+		}
+	}
+	for (int32 L = 0; L < Info.light_count; ++L)
+	{
+		kspcore_model_light Light = Sized<kspcore_model_light>();
+		if (kspcore_model_get_light(Model, L, &Light) == 1)
+		{
+			Out.Lights.Add({ Light.node, Light.type, FLinearColor(Light.color[0], Light.color[1], Light.color[2], Light.color[3]), Light.intensity,
+				Light.range * float(FKspAxis::CmPerMetre), Light.spot_angle });
+		}
+	}
 
 	// textures of the model: url, name, kind
 	TArray<kspcore_model_texture> Textures;
