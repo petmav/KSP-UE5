@@ -29,7 +29,8 @@ if ($Shot) {
     $a += @("-KspShot=`"$Shot`"", "-KspShotFrame=`"$ShotFrame`"", '-unattended')
 }
 if (-not $Sound) { $a += '-NoSound' }
-if ($Extra -notlike '*-KspGameRoot=*') { $a += @(Get-GameRootArgument | Where-Object { $_ }) }
+# quoted: Start-Process joins the arguments with spaces, and a game folder's path may hold some
+if ($Extra -notlike '*-KspGameRoot=*') { $a += @(Get-GameRootArgument | Where-Object { $_ } | ForEach-Object { $_ -replace '=(.*)$', '="$1"' }) }
 if ($Keys) { $a += "-KspKeys=$Keys" }
 if ($Scatter) { $a += "-KspScatter=$Scatter" }
 if ($Extra) { $a += $Extra.Split(' ') }

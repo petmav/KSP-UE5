@@ -19,6 +19,7 @@ bool FKspSceneFlow::QuickLoad(FKspSim& Sim)
 bool FKspSceneFlow::ResumeQuickSave(FKspSim& Sim, const FString& SaveName)
 {
 	FKspFpGuard Guard;
+	Sim.ApplyCommStations();
 	return Sim.Handle && kspcore_game_resume_flight(Sim.Handle, TCHAR_TO_UTF8(*SaveName), "quicksave") == 1;
 }
 

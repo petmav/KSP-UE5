@@ -389,6 +389,17 @@ bool FKspSettingsScreenTest::RunTest(const FString&)
 		TestTrue(TEXT("the engine got vertical sync"), F.Sim->EngineSettings.Applied.Contains(TEXT("SYNC_VBL")));
 		TestEqual(TEXT("r.VSync follows SYNC_VBL = 0"), Cvar(TEXT("r.VSync")), 0.0f);
 		TestTrue(TEXT("the engine got the frame limit"), F.Sim->EngineSettings.Applied.Contains(TEXT("FRAMERATE_LIMIT")));
+		// each of the game's four choices has its method; the run's own (none) comes back for the tests that follow
+		const FString Chosen = FKspGame::GetSetting(TEXT("ANTI_ALIASING"));
+		const TPair<const TCHAR*, float> Choices[] = { { TEXT("0"), 0.0f }, { TEXT("2"), 1.0f }, { TEXT("4"), 2.0f }, { TEXT("8"), 4.0f } };
+		for (const TPair<const TCHAR*, float>& Choice : Choices)
+		{
+			TestTrue(TEXT("the setting is taken"), FKspGame::SetSetting(TEXT("ANTI_ALIASING"), Choice.Key));
+			F.Sim->EngineSettings.Apply(TEXT("ANTI_ALIASING"));
+			TestEqual(FString::Printf(TEXT("the method for %s samples"), Choice.Key), Cvar(TEXT("r.AntiAliasingMethod")), Choice.Value);
+		}
+		FKspGame::SetSetting(TEXT("ANTI_ALIASING"), Chosen);
+		IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"))->Set(0, ECVF_SetByCode);
 		TestEqual(TEXT("t.MaxFPS follows"), Cvar(TEXT("t.MaxFPS")), FMath::Max(FCString::Atof(*FKspGame::GetSetting(TEXT("FRAMERATE_LIMIT"))), 0.0f));
 		TestTrue(TEXT("the volume was applied"), FCString::Atof(*FKspGame::GetSetting(TEXT("MASTER_VOLUME"))) < 0.5f);
 		TestTrue(TEXT("still open after apply"), F.Director->GetSettings() != nullptr);

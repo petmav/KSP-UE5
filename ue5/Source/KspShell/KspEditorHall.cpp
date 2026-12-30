@@ -151,44 +151,6 @@ bool FKspEditorHall::Available(const FString& AssetRoot)
 	return FPaths::FileExists(FPaths::Combine(HallRoot(AssetRoot), TEXT("halls.json")));
 }
 
-bool FKspEditorHall::ReadLimits(const FString& AssetRoot, int32 Facility, int32 Level, FKspEditorCameraLimits& Out)
-{
-	FDocuments Docs;
-	const TSharedPtr<FJsonObject>* Cameras = nullptr;
-	const TSharedPtr<FJsonObject>* Camera = nullptr;
-	const TSharedPtr<FJsonObject>* Bounds = nullptr;
-	if (!ReadDocuments(HallRoot(AssetRoot), Facility, Level, Docs) || !Docs.Halls->TryGetObjectField(TEXT("cameras"), Cameras)
-		|| !(*Cameras)->TryGetObjectField(FacilityName(Facility), Camera) || !Docs.Level->TryGetObjectField(TEXT("editorBounds"), Bounds))
-	{
-		return false;
-	}
-	const FJsonObject& C = **Camera;
-	Out = FKspEditorCameraLimits();
-	Out.MinHeight = Field(C, TEXT("minHeight"), Out.MinHeight);
-	Out.MaxHeight = Field(C, TEXT("maxHeight"), Out.MaxHeight);
-	Out.MinDistance = Field(C, TEXT("minDistance"), Out.MinDistance);
-	Out.MaxDistance = Field(C, TEXT("maxDistance"), Out.MaxDistance);
-	Out.StartDistance = Field(C, TEXT("startDistance"), Out.StartDistance);
-	Out.MinPitch = Field(C, TEXT("minPitch"), Out.MinPitch);
-	Out.MaxPitch = Field(C, TEXT("maxPitch"), Out.MaxPitch);
-	Out.Sharpness = Field(C, TEXT("sharpness"), Out.Sharpness);
-	Out.InitialHeight = Field(C, TEXT("initialHeight"), Out.InitialHeight);
-	Out.InitialPitch = Field(C, TEXT("initialPitch"), Out.InitialPitch);
-	Out.InitialHeading = Field(C, TEXT("initialHeading"), Out.InitialHeading);
-	Out.OffsetAtMinDistance = Field(C, TEXT("offsetSensitivityAtMinDist"), Out.OffsetAtMinDistance);
-	Out.OffsetAtMaxDistance = Field(C, TEXT("offsetSensitivityAtMaxDist"), Out.OffsetAtMaxDistance);
-	Out.MaxDisplaceX = Field(C, TEXT("maxDisplaceX"), Out.MaxDisplaceX);
-	Out.MaxDisplaceZ = Field(C, TEXT("maxDisplaceZ"), Out.MaxDisplaceZ);
-	const FJsonObject& B = **Bounds;
-	Out.bBounds = true;
-	Out.BoundsMinDistance = Field(B, TEXT("cameraMinDistance"), 0.0);
-	Out.BoundsMaxDistance = Field(B, TEXT("cameraMaxDistance"), 1000.0);
-	const FJsonObject& Box = *B.GetObjectField(TEXT("cameraOffsetBounds"));
-	Out.BoundsCenter = Unity3(Box, TEXT("center"));
-	Out.BoundsExtent = Unity3(Box, TEXT("extent"));
-	return true;
-}
-
 void FKspEditorHall::Collect(const TSharedPtr<FJsonObject>& Scene, const FVector* RootAt, TArray<FPiece>& Pieces)
 {
 	const TArray<TSharedPtr<FJsonValue>>& Objects = Scene->GetArrayField(TEXT("objects"));

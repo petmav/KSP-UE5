@@ -26,21 +26,6 @@ namespace
 	constexpr uint32 RightButton = 1u << 1;
 }
 
-KspSpaceCenterCamera::FPose KspSpaceCenterCamera::Orbit(const FVector& Focus, const FVector& Up, const FVector& North, double YawDegrees,
-	double PitchDegrees, double Distance)
-{
-	const FVector East = FVector::CrossProduct(North, Up).GetSafeNormal();
-	const FVector Level = FVector::CrossProduct(Up, East).GetSafeNormal();
-	const double Yaw = FMath::DegreesToRadians(YawDegrees);
-	const double Pitch = FMath::DegreesToRadians(FMath::Clamp(PitchDegrees, MinPitch, MaxPitch));
-	const FVector Flat = Level * FMath::Cos(Yaw) + East * FMath::Sin(Yaw);
-	const FVector Out = Flat * FMath::Cos(Pitch) + Up * FMath::Sin(Pitch);
-	FPose Pose;
-	Pose.Position = Focus + Out * (FMath::Clamp(Distance, MinDistance, MaxDistance) * FKspAxis::CmPerMetre);
-	Pose.Rotation = FRotationMatrix::MakeFromXZ(-Out, Up).ToQuat();
-	return Pose;
-}
-
 FKspCareerShell::FKspCareerShell(UKspSimSubsystem& InSim, TSharedRef<FKspHudAssets> InAssets, const FKspShellSession& Session, FKspCareerHost InHost)
 	: Sim(InSim), Assets(InAssets), Host(MoveTemp(InHost)), SavesDir(Session.Config.SavesDir)
 {
@@ -801,20 +786,10 @@ void FKspCareerShell::AbortLaunch(const FString& Why)
 
 void FKspCareerShell::BeforeFrame(const FKspInputFrame& Input, double Dt)
 {
-	if (Screen != EKspCareerScreen::SpaceCenter || Input.bUiHoverLock)
+	// core's SpaceCenterCamera2 moves the camera (and the editor's cameras in the hidden editor of a launch)
+	if (FKspSim* Running = Sim.MutableSim())
 	{
-		return;
-	}
-	if ((Input.MouseButtonsHeld & RightButton) != 0)
-	{
-		// a quarter of a degree per pixel
-		Yaw += 0.25 * Input.MouseDelta.X;
-		Pitch = FMath::Clamp(Pitch - 0.25 * Input.MouseDelta.Y, KspSpaceCenterCamera::MinPitch, KspSpaceCenterCamera::MaxPitch);
-	}
-	if (Input.MouseWheel != 0.0f)
-	{
-		Distance = FMath::Clamp(Distance * (Input.MouseWheel > 0.0f ? 1.0 / 1.15 : 1.15), KspSpaceCenterCamera::MinDistance,
-			KspSpaceCenterCamera::MaxDistance);
+		Running->EnableSceneCameras(true);
 	}
 }
 
@@ -823,7 +798,7 @@ void FKspCareerShell::Place()
 	// the hidden editor and the tracking station draw nothing
 	if (Screen == EKspCareerScreen::SpaceCenter)
 	{
-		Sim.PresentSpaceCenter(Yaw, Pitch, Distance);
+		Sim.PresentSpaceCenter();
 	}
 }
 

@@ -46,7 +46,8 @@ def main():
         return 2
     game, lib, out = sys.argv[1:4]
     repo = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-    if os.path.realpath(out).startswith(repo + os.sep) and os.path.realpath(out) != os.path.join(repo, "core", "testdata"):
+    allowed = (os.path.join(repo, "core", "testdata"), os.path.join(repo, "ue5", "GameAssets"))  # tests' data; the gitignored extraction
+    if os.path.realpath(out).startswith(repo + os.sep) and os.path.realpath(out) not in allowed:
         print("the output is game data: give a folder outside the repository")
         return 2
     import UnityPy

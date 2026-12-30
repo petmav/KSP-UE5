@@ -4,6 +4,7 @@
 #include "KspSim.h"
 #include "KspView.h"
 #include "Widgets/SLeafWidget.h"
+#include "KspCommNet.h"
 
 class FKspHudAssets;
 
@@ -30,6 +31,10 @@ struct FKspMapFrame
 	double VerticalFov = 60.0;
 	/** Show every node's caption (cvar ksp.MapCaptions); otherwise hovered and pinned nodes only, as KSP does. */
 	bool bAllCaptions = false;
+	/** CommNet's links of the chosen display mode, ends relative to the dominant body's centre (UE centimetres). */
+	TArray<FKspCommNetLine> CommLines;
+	/** COMMNET_LOWCOLOR_BRIGHTNESSFACTOR: the red of a link without strength. */
+	float CommLowBrightness = 0.5f;
 };
 
 struct FKspMapLine
