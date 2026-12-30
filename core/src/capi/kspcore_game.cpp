@@ -133,6 +133,8 @@ int kspcore_game_part_rig_node(uint32_t model_id, int node, kspcore_part_rig_nod
         std::memcpy(v.scale, n.scale, sizeof(v.scale));
         v.file = n.file;
         v.file_node = n.fileNode;
+        v.icon_only = n.iconOnly ? 1 : 0;
+        v.icon_hidden = n.iconHidden ? 1 : 0;
         CopyOut(v, out);
         return 1;
     });

@@ -70,6 +70,8 @@ private:
 		TWeakObjectPtr<UStaticMeshComponent> Component;
 		/** Per slot: the own instance, null where the model's material is not an instance. */
 		TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Own;
+		/** The part's variant the instances were made from. */
+		int32 Variant = INDEX_NONE;
 		FNodeColours Applied;
 		bool bApplied = false;
 	};

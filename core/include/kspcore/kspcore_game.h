@@ -107,6 +107,8 @@ typedef struct kspcore_part_rig_node {
     float scale[3];      /* local */
     int32_t file;        /* index of the part's model file this node comes from, -1 for the synthetic "model" object */
     int32_t file_node;   /* the node's id inside that .mu (kspcore_model_get_node), -1 for the synthetic "model" object */
+    int32_t icon_only;   /* the node or one above it is tagged Icon_Only: drawn in the part's icon, never on a part (PartLoader.cs:934-935) */
+    int32_t icon_hidden; /* Icon_Hidden: drawn on a part, not in the icon (PartLoader.cs:1426-1428) */
 } kspcore_part_rig_node;
 
 /* Number of rig nodes (node 0 is "model"), 0 when the part has no readable model. */

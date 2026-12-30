@@ -14,10 +14,20 @@
 #include "KspCareerShell.h"
 #include "KspEditorScreen.h"
 #include "KspPartWindow.h"
+#include "KspPartWindowHost.h"
+#include "KspPartExtras.h"
+#include "KspTestSlider.h"
+#include "ProceduralMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Misc/FileHelper.h"
+#include "KspPartModel.h"
+#include "KspSim.h"
+#include "Components/StaticMeshComponent.h"
 #include "Widgets/Input/SButton.h"
 #include "KspInputDevice.h"
 #include "KspSceneDirector.h"
 #include "KspSimSubsystem.h"
+#include "KspCamera.h"
 #include "KspTestPaths.h"
 #include "KspTestShot.h"
 #include "KspTestWorld.h"
@@ -291,6 +301,25 @@ namespace KspEditorTest
 		 * The 3D view from the editor's camera with the widgets over it, as a PNG in ue5/Saved/Editor. `Size` is the screen the widgets are laid
 		 * out for; the scene behind them is rendered at 1280x720 and stretched.
 		 */
+		/** A picture of the flight: `Distance` metres from `At`, looking at it. */
+		void FlightPicture(const TCHAR* Name, const FVector& At, double Distance, const FVector& Side = FVector::ZeroVector)
+		{
+			if (!FApp::CanEverRender())
+			{
+				return;
+			}
+			Tick(5);
+			FlushRenderingCommands();
+			if (!Shot)
+			{
+				Shot = MakeUnique<FKspShot>(World.World);
+			}
+			const FVector Away = !Side.IsZero() ? Side.GetSafeNormal() : Sim->GetCamera() ? (Sim->GetCamera()->GetActorLocation() - At).GetSafeNormal() : FVector::ForwardVector;
+			const FVector From = At + Away * Distance * 100.0;
+			Shot->Take(World.World, From, (At - From).Rotation(), 40.0);
+			Shot->SavePng(FPaths::ProjectSavedDir() / TEXT("Editor") / FString::Printf(TEXT("%s.png"), Name));
+		}
+
 		void Picture(const TCHAR* Name, const FIntPoint Size = FIntPoint(1280, 720))
 		{
 			if (!FApp::CanEverRender())
@@ -1027,3 +1056,533 @@ bool FKspEditorCameraInputTest::RunTest(const FString&)
 }
 
 #endif
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+// WP-UE-62: the variant chosen with the part window's buttons changes the drawn part, in the editor and after the launch
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspEditorVariantsTest, "KspUe5.Editor.Variants",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FKspEditorVariantsTest::RunTest(const FString&)
+{
+	using namespace KspEditorTest;
+	FFlow F(*this);
+	if (!F.Start() || !TestTrue(TEXT("main menu offers the editor"), F.Director->Press(UKspSceneDirector::OpenVab)) ||
+		!F.Pump(TEXT("the editor"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().bValid; }))
+	{
+		return false;
+	}
+	if (!F.bRealGame)
+	{
+		AddInfo(TEXT("no game copy: the mirror has no meshes, nothing to see"));
+		return true;
+	}
+	if (!F.PickIcon(TEXT("mk1pod.v2")))
+	{
+		return false;
+	}
+	F.Tick(5);
+	const uint32 Pod = F.View().RootId;
+	if (F.View().bAngleSnap)
+	{
+		F.Press(TEXT("snap"));
+	}
+	// an engine with shroud variants, a tank with textured ones
+	const uint32 Decoupler = F.AttachToNode(TEXT("Decoupler.1"), Pod, TEXT("bottom"), TEXT("top"));
+	const uint32 Tank = Decoupler ? F.AttachToNode(TEXT("fuelTankSmall"), Decoupler, TEXT("bottom"), TEXT("top")) : 0;
+	const uint32 Engine = Tank ? F.AttachToNode(TEXT("liquidEngineMini.v2"), Tank, TEXT("bottom"), TEXT("top")) : 0;
+	if (Engine == 0)
+	{
+		return false;
+	}
+	// what the part's meshes wear and which nodes are drawn, as one string
+	const auto Drawn = [&F](uint32 Part)
+	{
+		FString Out;
+		const FKspPartInstance* Instance = F.Sim->GetPartInstance(Part);
+		if (!Instance)
+		{
+			return Out;
+		}
+		for (int32 N = 0; N < Instance->Nodes.Num(); ++N)
+		{
+			if (const UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Instance->Nodes[N].Get()))
+			{
+				Out += FString::Printf(TEXT("|%d:%d"), N, int32(Mesh->GetVisibleFlag()));
+				for (int32 M = 0; M < Mesh->GetNumMaterials(); ++M)
+				{
+					// the variant's or the template's: a module's colour (the glow) is a copy on top of it
+					Out += TEXT(",") + GetNameSafe(Instance->Base(N, M));
+				}
+			}
+		}
+		return Out;
+	};
+	const auto Choose = [this, &F, &Drawn](uint32 Part, const TCHAR* Label)
+	{
+		const FVector At = F.State(Part)->Position;
+		F.LookFrom(At, 180.0, 9.0);
+		F.Aim(At);
+		F.Sim->GetInputDevice()->KeyDown(EKeys::RightMouseButton);
+		F.Tick(2);
+		F.Sim->GetInputDevice()->KeyUp(EKeys::RightMouseButton);
+		F.Tick(4);
+		if (!TestEqual(TEXT("the part's window opens"), F.Editor().PartWindowId(), Part))
+		{
+			return;
+		}
+		TArray<FKspEditorVariant> Variants;
+		FKspEditor::Variants(*F.Sim->MutableSim(), Part, Variants);
+		TestTrue(FString::Printf(TEXT("%s has variants: %d"), Label, Variants.Num()), Variants.Num() > 1);
+		TArray<FString> Looks;
+		for (const FKspEditorVariant& Variant : Variants)
+		{
+			const TSharedPtr<SKspPartWindow> Window = F.Editor().PartWindow();
+			const TSharedPtr<SWidget> Button = Window ? Window->Control(FName(*FString::Printf(TEXT("variant_%d"), Variant.Index))) : nullptr;
+			if (!TestTrue(TEXT("the variant's button"), Button.IsValid()))
+			{
+				return;
+			}
+			StaticCastSharedPtr<SButton>(Button)->SimulateClick();
+			F.Tick(5);
+			const FKspPartInstance* Instance = F.Sim->GetPartInstance(Part);
+			TestEqual(TEXT("the drawn part has the variant"), Instance ? Instance->Variant : -2, Variant.Index);
+			F.Aim(F.State(Part)->Position + FVector(0.0, 0.0, 500.0));   // no highlight in the picture
+			Looks.AddUnique(Drawn(Part));
+			F.Picture(*FString::Printf(TEXT("variant_%s_%d_%s"), Label, Variant.Index, *Variant.Name));
+		}
+		TestEqual(FString::Printf(TEXT("%s: every variant looks different"), Label), Looks.Num(), Variants.Num());
+	};
+	Choose(Tank, TEXT("tank"));
+	Choose(Engine, TEXT("engine"));
+	const FString TankLook = Drawn(Tank), EngineLook = Drawn(Engine);
+
+	// ---- the launch ----
+	F.Press(TEXT("launch"));
+	if (!F.Pump(TEXT("the flight"), [&F] { return F.Director->GetState() == EKspShellState::Flight; }, 3000))
+	{
+		return false;
+	}
+	F.Tick(150);
+	int32 Varied = 0;
+	for (const FKspPartVariant& Shown : F.Sim->GetSim()->PartVariants())
+	{
+		const FKspPartInstance* Instance = F.Sim->GetPartInstance(Shown.PartId);
+		TestEqual(TEXT("in flight the drawn part has the variant"), Instance ? Instance->Variant : -2, Shown.Variant);
+		++Varied;
+	}
+	AddInfo(FString::Printf(TEXT("parts with variants in flight: %d"), Varied));
+	TestTrue(TEXT("parts with variants in flight"), Varied >= 2);
+	TArray<FString> Flying;
+	for (const FKspPartState& Part : F.Sim->GetSim()->Parts())
+	{
+		Flying.Add(Drawn(Part.Id));
+	}
+	TestTrue(TEXT("the tank flies as it was built"), Flying.Contains(TankLook));
+	if (!TestTrue(TEXT("the engine flies as it was built"), Flying.Contains(EngineLook)))
+	{
+		AddInfo(TEXT("built ") + EngineLook);
+		for (const FString& Look : Flying)
+		{
+			AddInfo(TEXT("flies ") + Look);
+		}
+	}
+	for (const FKspPartState& Part : F.Sim->GetSim()->Parts())
+	{
+		if (Drawn(Part.Id) == TankLook)
+		{
+			F.FlightPicture(TEXT("variant_flight"), F.Sim->GetPartInstance(Part.Id)->Root->GetComponentLocation(), 14.0);
+			break;
+		}
+	}
+	// ---- the engine's glow (OPEN-WORK row 26): its animation's colour curves, as core samples them ----
+	uint32 Burning = 0;
+	for (const FKspPartState& Part : F.Sim->GetSim()->Parts())
+	{
+		if (FKspGame::ModelName(Part.ModelId) == TEXT("liquidEngineMini.v2"))
+		{
+			Burning = Part.Id;
+		}
+	}
+	const auto Glow = [&F, Burning]
+	{
+		float Most = 0.0f;
+		for (const FKspMaterialColor& Color : F.Sim->GetSim()->MaterialColors())
+		{
+			if (Color.PartId == Burning && Color.Property == TEXT("_EmissiveColor"))
+			{
+				Most = FMath::Max(Most, Color.Color.R);
+			}
+		}
+		return Most;
+	};
+	const float Cold = Glow();
+	TArray<FKspPartWindowItem> Items;
+	F.Sim->GetSim()->ReadPartWindow(Burning, Items);
+	const FKspPartWindowItem* Activate = Items.FindByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("Activate"); });
+	if (!TestNotNull(TEXT("the engine can be activated"), Activate))
+	{
+		return false;
+	}
+	FKspPartWindowHost& Host = *F.Sim->GetPartWindow();
+	Host.Open(Burning, FVector2D(0.3, 0.3));
+	F.Tick(2);
+	const TSharedPtr<SWidget> Start = Host.GetWindow()->Control(FName(*FString::Printf(TEXT("event_%d_Activate"), Activate->ModuleIndex)));
+	if (!TestTrue(TEXT("the activate button"), Start.IsValid()))
+	{
+		return false;
+	}
+	StaticCastSharedPtr<SButton>(Start)->SimulateClick();
+	F.Tick(3);
+	Host.Close();
+	F.Sim->GetInputDevice()->KeyDown(EKeys::Z);
+	F.Tick(1);
+	F.Sim->GetInputDevice()->KeyUp(EKeys::Z);
+	F.Tick(1500);   // SparkEmissive answers slowly (responseSpeed 0.001)
+	AddInfo(FString::Printf(TEXT("glow of the engine: %g cold, %g at full throttle, %d coloured meshes"), Cold, Glow(), F.Sim->GetPartExtras()->NumColoured()));
+	{
+		F.Sim->GetSim()->ReadPartWindow(Burning, Items);
+		FString State;
+		for (const FKspPartWindowItem& Item : Items)
+		{
+			State += Item.Name + TEXT("=") + Item.ValueText + TEXT("; ");
+		}
+		for (const FKspMaterialColor& Color : F.Sim->GetSim()->MaterialColors())
+		{
+			State += FString::Printf(TEXT("[%u:%d %s %g %g %g]"), Color.PartId, Color.Node, *Color.Property.ToString(), Color.Color.R, Color.Color.G, Color.Color.B);
+		}
+		AddInfo(FString::Printf(TEXT("glow state %u: %s"), Burning, *State));
+	}
+	TestTrue(TEXT("the running engine glows"), Glow() > Cold + 0.05f);
+	TestTrue(TEXT("the glow reaches a material"), F.Sim->GetPartExtras()->NumColoured() > 0);
+	if (F.Sim->GetPartInstance(Burning))
+	{
+		const UE::Math::TTransform<double> Frame = F.Sim->GetPartInstance(Burning)->Root->GetComponentTransform();
+		const FVector Up = Frame.GetUnitAxis(EAxis::Z);
+		const FVector Side = FVector::VectorPlaneProject(F.Sim->GetCamera()->GetActorLocation() - Frame.GetLocation(), Up).GetSafeNormal();
+		F.FlightPicture(TEXT("glow_spark"), Frame.GetLocation(), 4.0, Side + Up * 0.1);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspFlightDebrisTest, "KspUe5.Editor.Debris",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FKspFlightDebrisTest::RunTest(const FString&)
+{
+	using namespace KspEditorTest;
+	FFlow F(*this);
+	if (!F.Start() || !TestTrue(TEXT("main menu offers the editor"), F.Director->Press(UKspSceneDirector::OpenVab)) ||
+		!F.Pump(TEXT("the editor"), [&F] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() && F.Director->GetEditor()->View().bValid; }))
+	{
+		return false;
+	}
+	if (!F.bRealGame)
+	{
+		AddInfo(TEXT("no game copy: the mirror has no meshes, nothing to see"));
+		return true;
+	}
+	if (!F.PickIcon(TEXT("mk1pod.v2")))
+	{
+		return false;
+	}
+	F.Tick(5);
+	const uint32 Pod = F.View().RootId;
+	if (F.View().bAngleSnap)
+	{
+		F.Press(TEXT("snap"));
+	}
+	// the one engine of the stock parts whose shrouds are thrown off by hand (isFairing = False)
+	const uint32 Stack = F.AttachToNode(TEXT("Decoupler.1"), Pod, TEXT("bottom"), TEXT("top"));
+	const uint32 Fuel = Stack ? F.AttachToNode(TEXT("fuelTankSmall"), Stack, TEXT("bottom"), TEXT("top")) : 0;
+	const uint32 Engine = Fuel ? F.AttachToNode(TEXT("nuclearEngine"), Fuel, TEXT("bottom"), TEXT("top")) : 0;
+	if (Engine != 0 && F.AttachToNode(TEXT("Decoupler.1"), Engine, TEXT("bottom"), TEXT("top")) == 0)
+	{
+		return false;
+	}
+	if (Engine == 0)
+	{
+		return false;
+	}
+	F.Press(TEXT("launch"));
+	if (!F.Pump(TEXT("the flight"), [&F] { return F.Director->GetState() == EKspShellState::Flight; }, 3000))
+	{
+		return false;
+	}
+	F.Tick(200);
+	TestEqual(TEXT("nothing has come off yet"), F.Sim->GetDebrisActors().Num(), 0);
+	uint32 Flying = 0;
+	for (const FKspPartState& Part : F.Sim->GetSim()->Parts())
+	{
+		if (FKspGame::ModelName(Part.ModelId) == TEXT("nuclearEngine"))
+		{
+			Flying = Part.Id;
+		}
+	}
+	if (!TestTrue(TEXT("the engine flies"), Flying != 0))
+	{
+		return false;
+	}
+	// the two buttons of the engine's part window
+	TArray<FKspPartWindowItem> Items;
+	F.Sim->GetSim()->ReadPartWindow(Flying, Items);
+	FKspPartWindowHost& Host = *F.Sim->GetPartWindow();
+	Host.Open(Flying, FVector2D(0.3, 0.3));
+	F.Tick(2);
+	int32 Pressed = 0;
+	for (const FKspPartWindowItem& Item : Items)
+	{
+		if (Item.Name != TEXT("Jettison"))
+		{
+			continue;
+		}
+		const TSharedPtr<SWidget> Button = Host.GetWindow()->Control(FName(*FString::Printf(TEXT("event_%d_Jettison"), Item.ModuleIndex)));
+		if (TestTrue(TEXT("the jettison button"), Button.IsValid()))
+		{
+			StaticCastSharedPtr<SButton>(Button)->SimulateClick();
+			F.Tick(2);
+			++Pressed;
+		}
+	}
+	TestEqual(TEXT("one button a shroud"), Pressed, 2);
+	FString After;
+	F.Sim->GetSim()->ReadPartWindow(Flying, Items);
+	for (const FKspPartWindowItem& Item : Items)
+	{
+		After += Item.Name + TEXT(" ");
+	}
+	AddInfo(FString::Printf(TEXT("after the buttons: %d pieces in core, window %s"), F.Sim->GetSim()->Debris().Num(), *After));
+	TestEqual(TEXT("two pieces are drawn"), F.Sim->GetDebrisActors().Num(), 2);
+	TArray<FVector> From;
+	for (const TPair<uint32, TObjectPtr<AActor>>& Pair : F.Sim->GetDebrisActors())
+	{
+		TestTrue(TEXT("a piece has a mesh"), Pair.Value->FindComponentByClass<UStaticMeshComponent>() != nullptr);
+		From.Add(Pair.Value->GetActorLocation() - F.Sim->GetPartInstance(Flying)->Root->GetComponentLocation());
+	}
+	Host.Close();
+	F.Tick(20);
+	{
+		const FVector EngineAt = F.Sim->GetPartInstance(Flying)->Root->GetComponentLocation();
+		for (const TPair<uint32, TObjectPtr<AActor>>& Pair : F.Sim->GetDebrisActors())
+		{
+			FVector Origin, Extent;
+			Pair.Value->GetActorBounds(false, Origin, Extent);
+			const FVector Up = F.Sim->GetPartInstance(Flying)->Root->GetUpVector();
+			AddInfo(FString::Printf(TEXT("glow piece %u: at %s from the engine, middle %s, half size %s, %g cm up"), Pair.Key, *(Pair.Value->GetActorLocation() - EngineAt).ToString(),
+				*(Origin - EngineAt).ToString(), *Extent.ToString(), FVector::DotProduct(Origin - EngineAt, Up)));
+		}
+	}
+	F.FlightPicture(TEXT("debris_shrouds"), F.Sim->GetPartInstance(Flying)->Root->GetComponentLocation(), 14.0);
+	{
+		// from the side the pieces lie on, nearly level with the pad
+		const UE::Math::TTransform<double> Frame = F.Sim->GetPartInstance(Flying)->Root->GetComponentTransform();
+		FVector Toward = FVector::ZeroVector;
+		for (const TPair<uint32, TObjectPtr<AActor>>& Pair : F.Sim->GetDebrisActors())
+		{
+			Toward += Pair.Value->GetActorLocation() - Frame.GetLocation();
+		}
+		const FVector Up = Frame.GetUnitAxis(EAxis::Z);
+		Toward = FVector::VectorPlaneProject(Toward, Up).GetSafeNormal();
+		F.FlightPicture(TEXT("debris_side"), Frame.GetLocation() - Up, 9.0, Toward + Up * 0.35);
+	}
+	F.Tick(60);
+	int32 Index = 0;
+	for (const TPair<uint32, TObjectPtr<AActor>>& Pair : F.Sim->GetDebrisActors())
+	{
+		TestTrue(TEXT("the piece has moved away from the engine"),
+			From.IsValidIndex(Index) && FVector::Dist(From[Index], Pair.Value->GetActorLocation() - F.Sim->GetPartInstance(Flying)->Root->GetComponentLocation()) > 50.0);
+		++Index;
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspEditorExtrasTest, "KspUe5.Editor.Extras",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+// WP-UE-62 (OPEN-WORK row 18): a lamp's switch and colour sliders, and a closed fairing, in the editor
+bool FKspEditorExtrasTest::RunTest(const FString&)
+{
+	using namespace KspEditorTest;
+	FFlow F(*this);
+	if (!F.Start())
+	{
+		return false;
+	}
+	if (!F.bRealGame)
+	{
+		AddInfo(TEXT("no game copy: no stock craft, no meshes"));
+		return true;
+	}
+	const FString GameRoot = UKspSimSubsystem::DefaultGameConfig().GameRoot;
+	// Crater Crawler with the game's current Illuminator Mk1 (it has the colour picker) for its old spotlights
+	const FString Craft = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ksp"), TEXT("editorextras"), TEXT("illuminator.craft")));
+	FString Text;
+	if (!TestTrue(TEXT("the craft"), FFileHelper::LoadFileToString(Text, *FPaths::Combine(GameRoot, TEXT("Ships"), TEXT("SPH"), TEXT("Crater Crawler.craft")))))
+	{
+		return false;
+	}
+	Text.ReplaceInline(TEXT("spotLight1_"), TEXT("spotLight1.v2_"));
+	const auto InEditor = [&F](int32 Facility)
+	{
+		return F.Pump(TEXT("the editor"), [&F, Facility] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() &&
+			F.Director->GetEditor()->View().bValid && F.Director->GetEditor()->View().Facility == Facility; });
+	};
+	if (!FFileHelper::SaveStringToFile(Text, *Craft) || !TestTrue(TEXT("open the hangar"), F.Director->StartEditor(2, Craft)) || !InEditor(2))
+	{
+		return false;
+	}
+	F.Tick(20);
+	// ---- the lamp: its window's switch, then its colour ----
+	uint32 Part = 0;
+	TArray<FKspPartWindowItem> Items;
+	for (const FKspLamp& Lamp : F.Sim->GetSim()->Lamps())
+	{
+		F.Sim->GetSim()->ReadPartWindow(Lamp.PartId, Items);
+		if (Items.ContainsByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("colorChanger"); }))
+		{
+			Part = Lamp.PartId;
+			break;
+		}
+	}
+	if (!TestTrue(TEXT("a lamp with a colour picker in the editor"), Part != 0))
+	{
+		return false;
+	}
+	const auto Lit = [&F, Part]
+	{
+		const FKspLamp* Lamp = F.Sim->GetSim()->Lamps().FindByPredicate([Part](const FKspLamp& L) { return L.PartId == Part; });
+		const UPointLightComponent* Light = Lamp ? F.Sim->GetPartExtras()->FindLamp(Part, Lamp->Node) : nullptr;
+		return Light && Light->IsVisible() && Light->Intensity > 0.0f;
+	};
+	TestFalse(TEXT("the lamp is off at first"), Lit());
+	const FVector At = F.State(Part)->Position;
+	F.LookFrom(At, 90.0, 4.0);
+	F.Aim(At);
+	F.Picture(TEXT("extras_lamp_off"));
+	F.Sim->GetInputDevice()->KeyDown(EKeys::RightMouseButton);
+	F.Tick(2);
+	F.Sim->GetInputDevice()->KeyUp(EKeys::RightMouseButton);
+	F.Tick(4);
+	const uint32 Opened = F.Editor().PartWindowId();
+	if (!TestTrue(TEXT("a lamp's window opens"), F.Editor().PartWindow().IsValid() && Opened != 0))
+	{
+		return false;
+	}
+	Part = Opened;
+	F.Sim->GetSim()->ReadPartWindow(Part, Items);
+	const FKspPartWindowItem* Picker = Items.FindByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("colorChanger"); });
+	const FKspPartWindowItem* On = Items.FindByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("ToggleLights"); });
+	if (!TestTrue(TEXT("its window has the switch and the picker"), Picker && On))
+	{
+		FString Names;
+		for (const FKspPartWindowItem& Item : Items)
+		{
+			Names += Item.Name + TEXT(" ");
+		}
+		AddInfo(Names);
+		return false;
+	}
+	const int32 Module = Picker->ModuleIndex;
+	const TSharedPtr<SKspPartWindow> Window = F.Editor().PartWindow();
+	const TSharedPtr<SWidget> Switch = Window->Control(FName(*FString::Printf(TEXT("event_%d_ToggleLights"), On->ModuleIndex)));
+	if (!TestTrue(TEXT("the switch"), Switch.IsValid()))
+	{
+		return false;
+	}
+	StaticCastSharedPtr<SButton>(Switch)->SimulateClick();
+	F.Tick(60);
+	TestTrue(TEXT("the lamp is lit in the editor"), Lit());
+	F.Picture(TEXT("extras_lamp_on"));
+	const FString Id = FString::Printf(TEXT("%d_colorChanger"), Module);
+	const TSharedPtr<SWidget> Swatch = F.Editor().PartWindow()->Control(FName(*(TEXT("colour_") + Id)));
+	if (!TestTrue(TEXT("the swatch"), Swatch.IsValid()))
+	{
+		return false;
+	}
+	StaticCastSharedPtr<SButton>(Swatch)->SimulateClick();
+	F.Tick(2);
+	const double Asked[3] = { 1.0, 0.0, 0.25 };
+	const TCHAR* Channel[3] = { TEXT("r"), TEXT("g"), TEXT("b") };
+	for (int32 C = 0; C < 3; ++C)
+	{
+		const TSharedPtr<SKspPartWindow> Now = F.Editor().PartWindow();
+		TestTrue(TEXT("a colour slider"), KspTestSlider::ClickSlider(*Now, Now->Control(FName(*FString::Printf(TEXT("colour_%s_%s"), Channel[C], *Id))), Asked[C], FIntPoint(1280, 720)));
+		F.Tick(2);
+	}
+	F.Tick(10);
+	const FKspLamp* Lamp = F.Sim->GetSim()->Lamps().FindByPredicate([Part](const FKspLamp& L) { return L.PartId == Part; });
+	if (TestNotNull(TEXT("the lamp"), Lamp))
+	{
+		const UPointLightComponent* Light = F.Sim->GetPartExtras()->FindLamp(Part, Lamp->Node);
+		TestTrue(TEXT("core has the picked colour"), Lamp->Color.R > 0.97f && Lamp->Color.G < 0.03f);
+		TestTrue(TEXT("the drawn light has it"), Light && Light->GetLightColor().R > 0.5f && Light->GetLightColor().G < 0.05f);
+	}
+	F.Picture(TEXT("extras_lamp_red"));
+	if (!F.LeaveToMainMenu())
+	{
+		return false;
+	}
+	// ---- a closed fairing is seen while building ----
+	if (!TestTrue(TEXT("open the assembly building"), F.Director->StartEditor(1, FPaths::Combine(GameRoot, TEXT("Ships"), TEXT("VAB"), TEXT("ComSat Lx.craft")))) || !InEditor(1))
+	{
+		return false;
+	}
+	F.Tick(30);
+	const TArray<const UProceduralMeshComponent*> Panels = F.Sim->GetPartExtras()->FairingMeshes(false);
+	if (!TestTrue(TEXT("the closed fairing has panels in the editor"), Panels.Num() > 0))
+	{
+		return false;
+	}
+	for (const UProceduralMeshComponent* Panel : Panels)
+	{
+		TestTrue(TEXT("a panel is drawn"), Panel->IsVisible() && Panel->GetOwner() && !Panel->GetOwner()->IsHidden());
+	}
+	const FVector Middle = Panels[0]->Bounds.Origin;
+	F.LookFrom(Middle, 90.0, 14.0);
+	F.Aim(Middle + FVector(0.0, 0.0, 800.0));
+	F.Picture(TEXT("extras_fairing"));
+	{
+		FVector Centre = FVector::ZeroVector;
+		for (const UProceduralMeshComponent* Panel : Panels)
+		{
+			KspFairingLook::CheckFacing(*this, *Panel);
+			Centre += Panel->Bounds.Origin / Panels.Num();
+		}
+		if (FApp::CanEverRender())
+		{
+			if (!F.Shot)
+			{
+				F.Shot = MakeUnique<FKspShot>(F.World.World);
+			}
+			const FVector From = Centre + FRotator(0.0, 90.0, 0.0).Vector() * 900.0;   // the side the view above is held at
+			F.Shot->Take(F.World.World, From, (Centre - From).Rotation(), 40.0);
+			F.Shot->SavePng(FPaths::ProjectSavedDir() / TEXT("Editor") / TEXT("extras_fairing_near.png"));
+			KspFairingLook::CheckSolid(*this, *F.Shot, Panels);
+		}
+	}
+	// the part list's icons: the fairing's with its sample shell, an engine's
+	for (const TCHAR* Listed : { TEXT("fairingSize1"), TEXT("liquidEngine2.v2") })
+	{
+		const FName Tile(*(FString(TEXT("icon_")) + Listed));
+		const TArray<FKspEditorCategory> Categories = F.Editor().UiData().Categories;
+		for (const FKspEditorCategory& C : Categories)
+		{
+			if (F.Editor().Widget()->Control(Tile))
+			{
+				break;
+			}
+			if (C.PartCount > 0)
+			{
+				F.Editor().Widget()->Press(FName(*FString::Printf(TEXT("cat_%d_%d"), C.Group, C.Index)));
+				F.Tick(3);
+			}
+		}
+		if (TestTrue(TEXT("the part is in the list"), F.Editor().Widget()->Control(Tile).IsValid()))
+		{
+			F.Picture(*FString::Printf(TEXT("extras_icons_%s"), Listed));
+		}
+	}
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

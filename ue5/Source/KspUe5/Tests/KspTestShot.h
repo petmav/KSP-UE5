@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ProceduralMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "CoreMinimal.h"
 #include "Engine/SceneCapture2D.h"
@@ -133,4 +134,89 @@ inline bool NeedsRenderer(FAutomationTestBase& Test)
 	}
 	Test.AddInfo(TEXT("skipped: no renderer (-nullrhi). Run Scripts\\test.ps1 -Filter <the test> -Render"));
 	return false;
+}
+/**
+ * WP-UE-62: a fairing seen from outside. The panels' outer wall is wound to the front and light; a picture's middle (the camera looks at the fairing's
+ * middle) is neutral and light, and not what is there with the panels hidden.
+ */
+namespace KspFairingLook
+{
+	inline void CheckFacing(FAutomationTestBase& Test, const UProceduralMeshComponent& Panel)
+	{
+		const FProcMeshSection* Section = const_cast<UProceduralMeshComponent&>(Panel).GetProcMeshSection(0);
+		if (!Test.TestNotNull(TEXT("a panel has its triangles"), Section))
+		{
+			return;
+		}
+		int32 Front = 0, Back = 0;
+		for (int32 T = 0; T + 2 < Section->ProcIndexBuffer.Num(); T += 3)
+		{
+			const FProcMeshVertex& A = Section->ProcVertexBuffer[Section->ProcIndexBuffer[T]];
+			const FProcMeshVertex& B = Section->ProcVertexBuffer[Section->ProcIndexBuffer[T + 1]];
+			const FProcMeshVertex& C = Section->ProcVertexBuffer[Section->ProcIndexBuffer[T + 2]];
+			// Unreal's front face: the side cross(v2 - v0, v1 - v0) points to
+			const FVector Face = FVector::CrossProduct(C.Position - A.Position, B.Position - A.Position);
+			(FVector::DotProduct(Face, A.Normal + B.Normal + C.Normal) > 0.0 ? Front : Back) += 1;
+		}
+		Test.AddInfo(FString::Printf(TEXT("panel triangles: %d wound as their normals, %d against"), Front, Back));
+		Test.TestTrue(TEXT("the panel's faces are wound as its normals"), Front > 2 * Back);   // the rest: the thin edge faces, whose normals are those of the wall
+	}
+
+	inline FVector MiddleColour(const TArray<FColor>& Pixels)
+	{
+		FVector Sum = FVector::ZeroVector;
+		for (int32 Y = FKspShot::Height / 2 - 5; Y <= FKspShot::Height / 2 + 5; ++Y)
+		{
+			for (int32 X = FKspShot::Width / 2 - 5; X <= FKspShot::Width / 2 + 5; ++X)
+			{
+				const FColor& C = Pixels[Y * FKspShot::Width + X];
+				Sum += FVector(C.R, C.G, C.B);
+			}
+		}
+		return Sum / 121.0;
+	}
+
+	/** The share of the picture whose colour differs by more than `Levels` in one channel. */
+	inline double ChangedShare(const TArray<FColor>& A, const TArray<FColor>& B, int32 Levels)
+	{
+		int32 Changed = 0;
+		for (int32 K = 0; K < A.Num(); ++K)
+		{
+			const int32 Most = FMath::Max3(FMath::Abs(A[K].R - B[K].R), FMath::Abs(A[K].G - B[K].G), FMath::Abs(A[K].B - B[K].B));
+			Changed += Most > Levels ? 1 : 0;
+		}
+		return double(Changed) / FMath::Max(1, A.Num());
+	}
+
+	/** `Shot` has just taken the closed fairing with its middle in the picture's middle. A payload can be as grey as the shell in front of it, so
+	 *  the middle's change is held against that of two pictures of the same view, and the shell's outline must change the picture too. */
+	inline void CheckSolid(FAutomationTestBase& Test, FKspShot& Shot, TConstArrayView<const UProceduralMeshComponent*> Panels)
+	{
+		const TArray<FColor> WithPixels = Shot.TakeFinal();
+		const TArray<FColor> AgainPixels = Shot.TakeFinal();
+		for (const UProceduralMeshComponent* Panel : Panels)
+		{
+			const_cast<UProceduralMeshComponent*>(Panel)->SetVisibility(false);
+		}
+		FlushRenderingCommands();
+		const TArray<FColor> WithoutPixels = Shot.TakeFinal();
+		for (const UProceduralMeshComponent* Panel : Panels)
+		{
+			const_cast<UProceduralMeshComponent*>(Panel)->SetVisibility(true);
+		}
+		if (!Test.TestTrue(TEXT("the pictures have one size"), WithPixels.Num() == AgainPixels.Num() && WithPixels.Num() == WithoutPixels.Num()))
+		{
+			return;
+		}
+		const FVector With = MiddleColour(WithPixels), Without = MiddleColour(WithoutPixels);
+		const double Noise = FVector::Distance(With, MiddleColour(AgainPixels));
+		const double Share = ChangedShare(WithPixels, WithoutPixels, 12), NoiseShare = ChangedShare(WithPixels, AgainPixels, 12);
+		Test.AddInfo(FString::Printf(TEXT("the fairing's middle %s, without its panels %s (the same view twice: %.2f apart); %.2f %% of the picture changes (twice: %.2f %%)"),
+			*With.ToCompactString(), *Without.ToCompactString(), Noise, 100.0 * Share, 100.0 * NoiseShare));
+		Test.TestTrue(TEXT("two pictures of one view are alike"), Noise < 1.0 && NoiseShare < 0.001);
+		Test.TestTrue(TEXT("the middle of the closed fairing is light"), With.GetMin() > 90.0);
+		Test.TestTrue(TEXT("and white, not the gold inside or the payload"), With.GetMax() - With.GetMin() < 45.0);
+		Test.TestTrue(TEXT("and it is the panels one sees there"), FVector::Distance(With, Without) > 4.0);
+		Test.TestTrue(TEXT("and the shell covers part of the picture"), Share > 0.01);
+	}
 }

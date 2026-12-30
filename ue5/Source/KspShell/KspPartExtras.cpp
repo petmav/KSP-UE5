@@ -210,11 +210,20 @@ void UKspPartExtras::UpdateColours(const FKspSim& Core, const FContext& Context)
 			continue;   // nothing draws on the node
 		}
 		FColoured& State = Coloured.FindOrAdd(Pair.Key);
-		const TArray<UMaterialInterface*>& Shared = Part->Template->Nodes[Node].Materials;
-		if (State.Component.Get() != Component)
+		TArray<UMaterialInterface*> Shared;
+		for (int32 Slot = 0; Slot < Part->Template->Nodes[Node].Materials.Num(); ++Slot)
 		{
+			Shared.Add(Part->Base(Node, Slot));
+		}
+		if (State.Component.Get() != Component || State.Variant != Part->Variant)
+		{
+			for (const TWeakObjectPtr<UMaterialInstanceDynamic>& Old : State.Own)
+			{
+				Keep.RemoveSingleSwap(Old.Get());
+			}
 			State = FColoured();
 			State.Component = Component;
+			State.Variant = Part->Variant;
 			TArray<TWeakObjectPtr<UMaterialInterface>>& Replaced = Part->Recoloured.FindOrAdd(Node);
 			Replaced.Reset();
 			for (int32 Slot = 0; Slot < Shared.Num(); ++Slot)
@@ -280,10 +289,9 @@ void UKspPartExtras::Uncolour(const FContext& Context, uint64 Key, FColoured& St
 		Part->Recoloured.Remove(Node);
 		if (Component && Part->Template && Part->Template->Nodes.IsValidIndex(Node))
 		{
-			const TArray<UMaterialInterface*>& Shared = Part->Template->Nodes[Node].Materials;
-			for (int32 Slot = 0; Slot < Shared.Num(); ++Slot)
+			for (int32 Slot = 0; Slot < Part->Template->Nodes[Node].Materials.Num(); ++Slot)
 			{
-				Component->SetMaterial(Slot, Shared[Slot]);
+				Component->SetMaterial(Slot, Part->Base(Node, Slot));
 			}
 		}
 	}
