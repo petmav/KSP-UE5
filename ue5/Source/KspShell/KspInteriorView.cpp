@@ -612,8 +612,8 @@ void UKspInteriorView::Apply(const TArray<FKspInteriorOutput>& Outputs, UKspPart
 			}
 			Label->SetHorizontalAlignment(Output.Align.Contains(TEXT("left"), ESearchCase::IgnoreCase) ? EHTA_Left
 				: Output.Align.Contains(TEXT("right"), ESearchCase::IgnoreCase) ? EHTA_Right : EHTA_Center);
-			// a TextMeshPro point is a tenth of a metre
-			Label->SetWorldSize(FMath::Max(Output.Value, 0.01f) * 10.0f);
+			// a TextMeshPro point is a tenth of a metre; the engine's font is wider than the game's, hence 9 cm, not 10
+			Label->SetWorldSize(FMath::Max(Output.Value, 0.01f) * 9.0f);
 			Label->SetTextRenderColor(Output.Color.ToFColor(false));
 			Label->SetText(FText::FromString(Output.Text));
 			break;

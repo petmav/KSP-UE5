@@ -479,9 +479,33 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 		AddInfo(TEXT("no throttle lever in view (no interior models)"));
 	}
 
-	// out of the window, then the same from orbit
-	F.Drag(EKeys::RightMouseButton, FVector2D(0.0, -20.0), 14);
-	F.Picture(TEXT("33_iva_mk1_window_pad"));
+	// out of the window: the eye goes to it with a double click (InternalCameraSwitch.cs); then the same from orbit
+	const auto ToWindow = [&](const TCHAR* Name)
+	{
+		int32 Window = INDEX_NONE;
+		for (const FKspInteriorButton& Button : F.View()->GetButtons())
+		{
+			Window = Button.bDoubleTaps && Button.bHasBox ? Button.Id : Window;
+		}
+		FVector2D At = FVector2D::ZeroVector;
+		if (Window == INDEX_NONE || !F.LookAt(Window, At))
+		{
+			AddInfo(TEXT("no window control in reach"));
+			return;
+		}
+		const FVector Eye = F.State().Camera.GetLocation();
+		F.Mouse = At;
+		F.Step(2);
+		F.Click();
+		F.Click();
+		F.Step(40);
+		TestTrue(TEXT("the eye went to the window"), FVector::Dist(Eye, F.State().Camera.GetLocation()) > 5.0);
+		F.Picture(Name);
+	};
+	ToWindow(TEXT("33_iva_mk1_window_pad"));
+	F.Tap(EKeys::C);   // back to the flight camera, then in again: the eye is the kerbal's
+	F.Tap(EKeys::C);
+	F.Step(30);
 	FKspDebug::Execute(*const_cast<FKspSim*>(&F.Sim()), TEXT("/setorbit Kerbin 700000 0 0 0 0 0 force"));
 	F.Step(150);
 	TestTrue(TEXT("in orbit"), F.Sim().ActiveVessel() && F.Sim().ActiveVessel()->Altitude > 70000.0);
@@ -491,8 +515,7 @@ bool FKspInteriorPodTest::RunTest(const FString&)
 		F.Step(30);
 	}
 	F.Picture(TEXT("34_iva_mk1_orbit"));
-	F.Drag(EKeys::RightMouseButton, FVector2D(25.0, 0.0), 12);
-	F.Picture(TEXT("35_iva_mk1_orbit_side"));
+	ToWindow(TEXT("35_iva_mk1_window_orbit"));
 	F.Report(TEXT("Mk1 in orbit"));
 	return true;
 }
