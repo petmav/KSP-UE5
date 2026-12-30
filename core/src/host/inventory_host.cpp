@@ -1,5 +1,6 @@
 // WP-33b: src/host/inventory_host.hpp. C# paths are relative to decompiled/KSP-Decompiled/Assembly-CSharp/.
 #include "inventory_host.hpp"
+#include "construction_host.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -99,6 +100,9 @@ InventoryHost::InventoryHost(InventoryHostScene scene) : scene_(std::move(scene)
     construction_->Start();
     constructionEditor_->Awake();
     EVAConstructionModeController::hooks.mapIsEnabled = scene_.mapShown;
+    // EVAConstructionModeController.cs:388: an engineer (or a game without experience, where every kerbal has the skill)
+    EVAConstructionModeController::hooks.repairSkillAtLeastZero = [](Vessel& v) { return v.GetVesselValues().RepairSkill.value() >= 0; };
+    mouse_ = std::make_unique<ConstructionHost>(scene_, *construction_, *constructionEditor_, *constructionTools_);
 
     InventoryEnvironment::addVessel = [this](const ConfigNode& node) -> ProtoVessel* {
         AddVessel(node);
@@ -142,6 +146,8 @@ InventoryHost::~InventoryHost() {
     UIPartActionControllerInventory::stackSize = 0;
     UIPartActionControllerInventory::heldPartIsStack = false;
     if (construction_) {
+        mouse_.reset();
+        EVAConstructionModeController::hooks.repairSkillAtLeastZero = nullptr;
         constructionEditor_.reset();
         construction_.reset();
         constructionTools_.reset();
@@ -470,6 +476,7 @@ bool InventoryHost::Held(kspcore_inventory_held& out) {
 // only clicks the slot clicked last, and after a swap there is none: the part then stays on the cursor. That is replaced here by a fixed order
 // that never drops a part while any slot can take it (core/STATUS.md WP-33c, "Deviations from KSP").
 void InventoryHost::ReturnHeld() {
+    if (mouse_) mouse_->BeforeSave();  // WP-33d: a part taken off the ship is in no inventory either
     if (cursor_->CurrentCargoPart() == nullptr) return;
     const std::vector<Entry> list = List();
     if (cursor_->CurrentCargoPart() == nullptr) return;
@@ -695,13 +702,13 @@ bool InventoryHost::Raycast(const Vector3f& origin, const Vector3f& direction, f
     return false;
 }
 
-namespace {
 using physics::ColliderProxy;
 using physics::PlacedShape;
 using physics::ProxiesFromShapes;
 using physics::ShapeDesc;
 using physics::ShapeKind;
 using physics::ShapesOverlap;
+
 // a part's collider components where the part stands; `triggersOnly`: the trigger volumes, which the physics world does not hold
 std::vector<PlacedShape> PlacedColliders(std::vector<mu::PartColliderShape> shapes, const PartTransform& t, bool triggersOnly) {
     if (triggersOnly) shapes.erase(std::remove_if(shapes.begin(), shapes.end(), [](const mu::PartColliderShape& s) { return !s.trigger; }), shapes.end());
@@ -721,7 +728,6 @@ std::vector<PlacedShape> PlacedColliders(std::vector<mu::PartColliderShape> shap
     }
     return out;
 }
-}  // namespace
 
 // part.currentCollisions.Count of a placement's ghost, which ModuleInventoryPart (ModuleInventoryPart.cs:1367) wants to be zero. KSP's ghost
 // has trigger colliders only (ModuleInventoryPart.cs:545-549) and no rigidbody (Part.cs:1721-1726), so Part.OnTriggerEnter (Part.cs:3871)
@@ -914,6 +920,7 @@ void InventoryHost::Update(float deltaTime) {
     if (scene_.editor) return;
     PlacementKeys();
     GroundParts();
+    if (mouse_) mouse_->Update();
 }
 
 // ---- the construction panel ------------------------------------------------------------------------------------------------------
