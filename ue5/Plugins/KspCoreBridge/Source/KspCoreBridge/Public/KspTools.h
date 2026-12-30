@@ -31,7 +31,7 @@ struct FKspTransferTarget
 	bool operator==(const FKspTransferTarget&) const = default;
 };
 
-struct FKspTransferView
+struct KSPCOREBRIDGE_API FKspTransferView
 {
 	bool bValid = false, bAvailable = false, bOpen = false, bRunning = false, bErrorState = false, bFoundIntercept = false, bCreateEnabled = false,
 		bNodeCreated = false;
