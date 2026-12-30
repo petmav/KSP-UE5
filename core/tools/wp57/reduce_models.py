@@ -20,8 +20,13 @@ import reduce_mu  # noqa: E402
 CORE = os.path.abspath(os.path.join(HERE, "..", ".."))
 MIRROR = os.path.join(CORE, "testdata", "GameData-mirror", "GameData")
 OUT = os.path.join(CORE, "tests", "data", "wp57")
-# the parts of B_flightBasics.sfs, B_fsuborbital.sfs, B_goForOrbit.sfs and C_Orbit101.sfs are read from the saves
-SAVES = ["B_flightBasics", "B_fsuborbital", "B_goForOrbit", "C_Orbit101"]
+# the parts of the flight trainings are read from the saves
+SAVES = ["B_flightBasics", "B_fsuborbital", "B_goForOrbit", "C_Orbit101",
+         "E_MunFlight1", "F_MunFlight2", "F_MunFlight3", "G_Docking", "I_Asteroid1", "J_Asteroid2"]  # WP-57b
+# WP-57c: the parts the construction lessons build with (their part list filters)
+BUILD_PARTS = ["mk1pod.v2", "mk1pod", "solidBooster.sm", "parachuteSingle", "Decoupler.1", "GooExperiment", "fuelTankSmallFlat", "liquidEngine2.v2", "basicFin", "RCSFuelTank",
+               "fuelTank", "liquidEngine3.v2", "RCSBlock.v2", "solarPanels5", "batteryPack", "radialDecoupler", "solidBooster.v2", "solidBooster.sm.v2",
+               "noseCone", "R8winglet"]
 
 
 def parts_of(save):
@@ -61,7 +66,7 @@ def main():
     game = sys.argv[1]
     os.makedirs(OUT, exist_ok=True)
     cfg = configs()
-    wanted = sorted({p for s in SAVES for p in parts_of(s)})
+    wanted = sorted({p for s in SAVES for p in parts_of(s)} | set(BUILD_PARTS))
     parts = {}
     done = {}
     for name in wanted:

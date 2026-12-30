@@ -16,6 +16,7 @@
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/scenario_runner.hpp"
+#include "ksp/save/game_parameters.hpp"
 #include "ksp/save/game_persistence.hpp"
 #include "ksp/save/upgrade_pipeline.hpp"
 #include "ksp/space_center/high_logic.hpp"
@@ -77,7 +78,10 @@ std::string ScenarioClass(const Game& game) {
 }
 
 bool Ported(const std::string& lesson) {
-    for (const char* name : {"TutorialFlightBasics", "TutorialFlightSuborbital", "TutorialAscent", "TutorialOrbit101"})
+    for (const char* name : {"TutorialFlightBasics", "TutorialFlightSuborbital", "TutorialAscent", "TutorialOrbit101", "TutorialMunFlight1",
+                             "TutorialMunDescent", "TutorialFromMun", "TutorialScience",
+                             "TutorialDocking", "TutorialAsteroid1", "TutorialAsteroid2",
+                             "TutorialEditor", "TutorialEditorMid", "TutorialEditorAdvanced"})
         if (lesson == name) return true;
     return false;
 }
@@ -92,6 +96,7 @@ TutorialHost::TutorialHost(std::string gameRoot, std::string dataDir, std::strin
     env.navBallExpanded = [this] { return navBallExpanded_; };
     env.navBallManeuverMode = [this] { return navBallManeuver_; };
     env.screenWidth = [] { return InputEnvironment::screenWidth; };
+    env.rndArchivesShown = [this] { return archivesShown_; };
 }
 
 TutorialHost::~TutorialHost() {
@@ -124,7 +129,9 @@ void TutorialHost::Update(float deltaTime) {
     }
     for (TutorialScenario* t : modules) {
         if (!t->Started()) {
-            if (t->DestroyRequested() || !FlightGlobals::ready || FlightGlobals::ActiveVessel == nullptr) continue;
+            if (t->DestroyRequested()) continue;
+            // a lesson of the flight waits for the vessel; TutorialScenario.Start waits for nothing elsewhere
+            if (HighLogic::LoadedScene() == GameScenes::FLIGHT && (!FlightGlobals::ready || FlightGlobals::ActiveVessel == nullptr)) continue;
             if (!listening_) {  // added after the runner's listener, so it runs before the modules are destroyed
                 events::GameEvents::onGameSceneLoadRequested.Add(this, &TutorialHost::OnSceneLoadRequestedEvent);
                 listening_ = true;
@@ -174,12 +181,25 @@ void TutorialHost::SceneEnd() {
     finished_.clear();
     navBallExpanded_ = true;
     navBallManeuver_ = false;
+    archivesShown_ = false;
+    rndOpen_ = false;
     wasMap_ = false;
 }
 
 bool TutorialHost::Command(const kspcore_command& c) {
     if (c.kind == KSPCORE_CMD_TUTORIAL_PRESS) {
         if (TutorialScenario* t = Lesson()) t->Press(static_cast<uint32_t>(c.i1), c.i0);
+        return true;
+    }
+    if (c.kind == KSPCORE_CMD_TUTORIAL_PANEL) {
+        // RnDBuilding.OnClicked: the only thing of the building core has is its event
+        Game* g = HighLogic::CurrentGame();
+        if (c.i0 > 0 && !rndOpen_ && g != nullptr && g->Parameters && g->Parameters->SpaceCenter.CanGoToRnD) {
+            rndOpen_ = true;
+            events::GameEvents::onGUIRnDComplexSpawn.Fire();
+        }
+        if (c.i0 <= 0) rndOpen_ = false;
+        archivesShown_ = rndOpen_ && c.i0 == 2;
         return true;
     }
     if (c.kind == KSPCORE_CMD_TUTORIAL_NAVBALL) {

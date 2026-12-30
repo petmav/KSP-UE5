@@ -274,7 +274,7 @@ bool FKspTutorialListTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("banner picture: %d"), int32(List->HasBannerPicture())));
 	F.ListPicture(TEXT("list_training_basics"));
 	const FKspTraining* Unported = List->GetView().Entries.FindByPredicate([](const FKspTraining& E) { return !E.bSupported; });
-	if (TestNotNull(TEXT("an entry without its lesson"), Unported))
+	if (Unported) // WP-57c: every stock lesson is ported; checked while one is not
 	{
 		const FString Name = Unported->Name;
 		F.Click(TEXT("entry_") + Name);
@@ -291,7 +291,11 @@ bool FKspTutorialListTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("the scenarios"), F.List()->GetView().Entries.Num(), 2);
+	// one entry per save the game data in use ships: 2 in the mirror, 16 in the whole game
+	TArray<FString> Shipped;
+	IFileManager::Get().FindFiles(Shipped, *FPaths::Combine(FKspGame::GetConfig().GameRoot, TEXT("saves"), TEXT("scenarios"), TEXT("*.sfs")), true, false);
+	TestTrue(TEXT("the game data has scenarios"), Shipped.Num() >= 2);
+	TestEqual(TEXT("the scenarios"), F.List()->GetView().Entries.Num(), Shipped.Num());
 	const FString Scenario = F.List()->GetView().Entries[0].Name;
 	F.Click(TEXT("entry_") + Scenario);
 	TestTrue(TEXT("never started: Restart is grey"), F.List()->Control(TEXT("restart")) && !F.List()->Control(TEXT("restart"))->IsEnabled());

@@ -633,6 +633,7 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	bOk &= KspSpaceMaterials::Create(Collection, White, FlatNormal);   // asteroids and comets (WP-UE-61)
 	UTexture2D* WhiteLinear = MakeDefaultTexture(TEXT("T_KspWhiteLinear"), FColor(255, 255, 255, 255), false);
 	bOk &= SaveAsset(WhiteLinear);
+	bOk &= KspSurfaceMaterials::CreateGroundZoom(Collection, WhiteLinear, FlatNormal);   // the ground of the other bodies (WP-UE-64)
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, false);   // trees, grass and rocks (WP-UE-11d)
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, true);
 	bOk &= KspHallMaterials::Create(White, Black, BlackLinear);   // the editor halls (WP-UE-47)

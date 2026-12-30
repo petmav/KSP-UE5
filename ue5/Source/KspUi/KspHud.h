@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KspNeedle.h"
 #include "KspView.h"
 #include "Widgets/SCompoundWidget.h"
 
@@ -13,6 +14,7 @@ class SKspSprite;
 struct FKspHudSprite;
 class SProgressBar;
 class STextBlock;
+class SOverlay;
 class SVerticalBox;
 
 /** A click that becomes one of core's commands (KspCommand::*, i0). */
@@ -31,8 +33,8 @@ DECLARE_DELEGATE_TwoParams(FKspHudCommand, int32, int32);
  * post, newest last: ScreenMessages.cs:380), filter_count_<bit hex>, and of a mission (KspHudMission.cpp) mission_title, mission_score,
  * mission_objective_<index>, mission_heading, mission_message, mission_end_message, mission_end_score.
  *
- * Not drawn, because the value is not extracted or core has none: the throttle and G needles (their ranges are prefab values; the
- * numbers are shown).
+ * The throttle, G force and vertical speed pointers (KspNeedle.h) take their ranges from the extraction; without it the numbers alone are
+ * shown.
  *
  * With a maneuver node the burn panel right of the navball (KspHudBurn.cpp, WP-UE-14b) shows the burn gauge with the texts burn_time,
  * burn_node_time, burn_start, burn_percent and the buttons burn_minus, burn_plus, burn_extended_on / _off, burn_warp, burn_accept,
@@ -51,6 +53,10 @@ public:
 	void Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAssets);
 	/** The altimeter has this many digit cells (the sprite's; core's drum count is the same placeholder). */
 	static constexpr int32 DigitCells = 6;
+	/** The pointers, null without the extraction's prefab values. */
+	TSharedPtr<SKspNeedle> GetThrottleNeedle() const { return ThrottleNeedle; }
+	TSharedPtr<SKspNeedle> GetGeeNeedle() const { return GeeNeedle; }
+	TSharedPtr<SKspNeedle> GetVerticalSpeedNeedle() const { return VerticalSpeedNeedle; }
 	/** The view-models of the frame just run. */
 	void Update(const FKspHudData& Data);
 	/**
@@ -117,6 +123,10 @@ private:
 	TSharedPtr<SVerticalBox> StagingBox, ResourceBox;
 	TSharedPtr<SHorizontalBox> SasBox;
 	TSharedPtr<STextBlock> Throttle, Gee;
+	TMap<FString, FKspRotationalGauge> RotationalGauges;
+	TSharedPtr<SKspNeedle> ThrottleNeedle, GeeNeedle, VerticalSpeedNeedle;
+	TSharedPtr<SKspNeedle> AddNeedle(const TSharedRef<SOverlay>& Cluster, const TCHAR* GameObject, const FVector2f& Centre, float RestAngle, float Inner,
+		float Outer);
 	TSharedPtr<SWidget> SasLamp, RcsLamp;
 	const FKspHudSprite* SasLampSprite = nullptr;
 	FString SasKey;

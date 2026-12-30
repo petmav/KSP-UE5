@@ -155,6 +155,12 @@ bool UKspSkyAssets::Load(const FString& AssetRoot, const FString& RepoRoot)
 					const double ScaleToApply = Shell->GetNumberField(TEXT("scaleToApply"));
 					Body.Nodes.Last().Scale = ScaleToApply > 0.0 ? ScaleToApply : double(1.025f);
 				}
+				const TSharedPtr<FJsonObject>* Wave = nullptr;
+				if (Shell->TryGetObjectField(TEXT("waveLength"), Wave))
+				{
+					const FVector Lengths((*Wave)->GetNumberField(TEXT("r")), (*Wave)->GetNumberField(TEXT("g")), (*Wave)->GetNumberField(TEXT("b")));
+					Body.AirWaveLength = Lengths.GetMin() > 0.0 ? Lengths : Body.AirWaveLength;
+				}
 			}
 			if (const TSharedPtr<FJsonObject> Fader = BehaviourFields(Value->AsObject(), TEXT("ScaledSpaceFader")))
 			{
@@ -241,6 +247,7 @@ const FKspSkyMaterial* UKspSkyAssets::Material(const FString& File)
 	}
 	Slot = MakeUnique<FKspSkyMaterial>();
 	Slot->Shader = In->GetStringField(TEXT("shader"));
+	In->TryGetStringArrayField(TEXT("keywords"), Slot->Keywords);
 	for (const auto& Pair : In->GetObjectField(TEXT("floats"))->Values)
 	{
 		Slot->Floats.Add(FString(Pair.Key), float(Pair.Value->AsNumber()));

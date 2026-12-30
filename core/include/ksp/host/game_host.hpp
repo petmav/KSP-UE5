@@ -203,6 +203,7 @@ public:
     void CameraInfo(kspcore_camera_info& out);
     // WP-47b: the editor and space center cameras (kspcore_scene_camera_*)
     void EnableSceneCamera(bool enabled);
+    void EnableSpaceCenterTerrain(bool enabled);  // WP-UE-64 (kspcore_space_center_terrain)
     void SceneCameraInfo(kspcore_scene_camera_info& out);
     size_t CameraMapTargets(const char** names, size_t capacity);
 

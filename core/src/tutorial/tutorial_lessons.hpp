@@ -58,6 +58,30 @@ bool Aligned(Vessel& v, const DirectionTarget& target, float dot);  // Vector3.D
 
 }  // namespace lesson
 
+// WP-57b: what the other lessons build their pages with
+class PagedLesson : public TutorialScenario {
+public:
+    using TutorialScenario::TutorialScenario;
+
+protected:
+    TutorialPage* Page(const std::string& name, const char* titleKey, std::vector<TutorialItem> items) {
+        TutorialPage* p = NewPage(name, titleKey);
+        p->dialog = TutorialDialog{p->name, std::move(items)};
+        Tutorial->AddPage(p);
+        return p;
+    }
+    TutorialItem Next(const char* key, std::function<bool()> enabled = {}) {
+        return Button(Loc(key), [this] { Tutorial->GoToNextPage(); }, std::move(enabled));
+    }
+    // OnEnter: StopRepeatingEmote, then the emote ("" for none)
+    void Emote(TutorialPage* page, const char* emote) {
+        OnEnter(page, [this, emote] {
+            instructor.StopRepeatingEmote();
+            if (*emote != '\0') instructor.PlayEmote(emote);
+        });
+    }
+};
+
 // The flight lessons of Gene Kerman, with the pages they share
 class FlightLesson : public TutorialScenario {
 public:

@@ -57,6 +57,7 @@ private:
     std::string finished_;     // the class of a lesson that has closed itself in this scene, "" none
     bool finishedDone_ = false;  // ... after CompleteTutorial
     bool navBallExpanded_ = true, navBallManeuver_ = false, wasMap_ = false;
+    bool archivesShown_ = false, rndOpen_ = false;  // command 452
 
     struct Listed {
         std::string name, title, description, banner, lesson, linkCaption, linkUrl;

@@ -34,6 +34,28 @@
     "sha256": "cde92fceaeac5eeb08423bdedcb86e689ec135f29549cccc20b7888033ddd9df"
    }
   },
+  "GrapplingDevice": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Utility/GrapplingDevice/GrapplingArm.mu",
+    "sha256": "ba353ab7d115e37aaa05c732b39812d5eb12b80d921a21610dd73b352c441cdb"
+   },
+   "reduced": {
+    "file": "GrapplingDevice.mu",
+    "bytes": 141492,
+    "sha256": "2012775e3a18bcde20fa84bcaaad8df6ffbe52cc18fa851628cc2eb13e9335dc"
+   }
+  },
+  "HeatShield1": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Aero/HeatShield/HeatShield1.mu",
+    "sha256": "3d2f322b5e00d78d5646df00cfc41641acad46a29f3d51a371b040a47b0ba146"
+   },
+   "reduced": {
+    "file": "HeatShield1.mu",
+    "bytes": 4408,
+    "sha256": "49e721425015fcc7d6f20642548447f16e9bbfd2d6c779d9e7ca5ecf93973042"
+   }
+  },
   "Mark1-2Pod": {
    "mu": {
     "origin": "GameData/Squad/zDeprecated/Parts/Command/Mk1-2Pod/model.mu",
@@ -78,6 +100,17 @@
     "sha256": "2686c710311ba0992455998bb4edab08386ce6b8339a0e134ccf97922c1cee6f"
    }
   },
+  "RCSBlock": {
+   "mu": {
+    "origin": "GameData/Squad/zDeprecated/Parts/Utility/rcsBlockRV-105_v1/model.mu",
+    "sha256": "0adee238e015fb60d55e9e75852e682b7f4d237d12aadc60ecc3ec87f7fc672f"
+   },
+   "reduced": {
+    "file": "RCSBlock.mu",
+    "bytes": 781,
+    "sha256": "af2424994e1922e0ee6a3eb5ead6665edd48a2939af621ad28343dce1ca99674"
+   }
+  },
   "RCSBlock.v2": {
    "mu": {
     "origin": "GameData/Squad/Parts/Utility/rcsBlockRV-105_v2/rcsBlock105.mu",
@@ -100,6 +133,50 @@
     "sha256": "c00962584c438394e4a81b5e868db8e94d8323f2d07d53227d38ce6d43ca7b33"
    }
   },
+  "RCSTank1-2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/FuelTank/RCSFuelTankR1/RCSFuelTankR1_01.mu",
+    "sha256": "880d938042844eafd590f92f81fec8fb2c94f3e72a2eaf082f61ef5e7e6a5767"
+   },
+   "reduced": {
+    "file": "RCSTank1-2.mu",
+    "bytes": 4285,
+    "sha256": "c59243a55c1800642845b63fcee30f2dc700dba0ebae462c81b6207d7a3fded6"
+   }
+  },
+  "Size3AdvancedEngine": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/Size3AdvancedEngine/Size3AdvancedEngine.mu",
+    "sha256": "33b77b285a63a10510f4275d33872c6be3ea079cf3c15f4b800c75e180d595cd"
+   },
+   "reduced": {
+    "file": "Size3AdvancedEngine.mu",
+    "bytes": 10652,
+    "sha256": "8797b2ec5e4f088bc3c3f60ee4c842cb7112a229e10c56ce67c1b0366d743fc4"
+   }
+  },
+  "Size3MediumTank": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/FuelTank/Size3Tanks/Size3MediumTank.mu",
+    "sha256": "7b5515dcd48121728ec6e1da9541e6f463a9dc2196feee470f26357a05c81d4e"
+   },
+   "reduced": {
+    "file": "Size3MediumTank.mu",
+    "bytes": 2883,
+    "sha256": "d5ef5b9dd1b6f28e02c021353f1b94eefca30834d16363c90dbca2c3aa8d02bc"
+   }
+  },
+  "Size3to2Adapter": {
+   "mu": {
+    "origin": "GameData/Squad/zDeprecated/Parts/Structural/Size3To2Adapter_v1/Size3Adapter.mu",
+    "sha256": "64c12e03083c85398ce83a1504208482b7cbc51219973d27e80d7cf66f86716d"
+   },
+   "reduced": {
+    "file": "Size3to2Adapter.mu",
+    "bytes": 7890,
+    "sha256": "856bc6e15309132b0597050e0a087a8d9b01f9a2ca9fb97d2c9f5906c0ffb55b"
+   }
+  },
   "advSasModule": {
    "mu": {
     "origin": "GameData/Squad/Parts/Command/inlineAdvancedStabilizer/model.mu",
@@ -109,6 +186,17 @@
     "file": "advSasModule.mu",
     "bytes": 3617,
     "sha256": "211e26b5eec83ac6a34792bb93dc44a3431c7957c74d05db2a4392effa76f2e9"
+   }
+  },
+  "asasmodule1-2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Command/advancedSasModuleLarge/model.mu",
+    "sha256": "c750e3bad8266ca731e1c06fd529e80e4d3fc30de1f744b29b875b02ec8a3047"
+   },
+   "reduced": {
+    "file": "asasmodule1-2.mu",
+    "bytes": 3619,
+    "sha256": "954ff49e1983643882860a922f4b381b245ca1d486b662439845ae1b8cadbdb6"
    }
   },
   "basicFin": {
@@ -122,6 +210,17 @@
     "sha256": "3111dfd8a4588e37086fb78f059e61f93acc2c56b196ac6a590abc29d0d89ec5"
    }
   },
+  "batteryBankLarge": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Electrical/z-4kBattery/model.mu",
+    "sha256": "dd02da813dc6db5377390ac87e5c3261d5c92779d5493012cc553ef46ab051a4"
+   },
+   "reduced": {
+    "file": "batteryBankLarge.mu",
+    "bytes": 1971,
+    "sha256": "7627944b795b05930f29795caec4870767b2bf662fe90b2ef250e2b520c036cf"
+   }
+  },
   "batteryPack": {
    "mu": {
     "origin": "GameData/Squad/Parts/Electrical/z-100Battery/model.mu",
@@ -131,6 +230,28 @@
     "file": "batteryPack.mu",
     "bytes": 345,
     "sha256": "5c4b6e5477d325f85a53fd112e09e0a2c9db64bc438da19ff64af48cf4f781f1"
+   }
+  },
+  "crewCabin": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Command/hitchhikerStorageContainer/model.mu",
+    "sha256": "bb36bb10b8769f43615f0421ecaf11183188231c9cd3ac85fc57ddf804cf43e5"
+   },
+   "reduced": {
+    "file": "crewCabin.mu",
+    "bytes": 3684,
+    "sha256": "3700f96c7470b539556a58ee50a8bee4147c0ca818e591c3105d5769dc8321aa"
+   }
+  },
+  "cupola": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Command/cupola/model.mu",
+    "sha256": "e5407f995b254e1017415ae67560dddf62ece6ecc79a9d4eb5cd261f9dbf6444"
+   },
+   "reduced": {
+    "file": "cupola.mu",
+    "bytes": 6071,
+    "sha256": "4ce0e8d66f9671b7082ed7743f793fbddd4e2e149e6f1507e1b3bc75efe47183"
    }
   },
   "decoupler1-2": {
@@ -155,6 +276,28 @@
     "sha256": "87bd116baec193c5d7949088705941c159e183a20abd4d94f2251c7a2aee1e47"
    }
   },
+  "dockingPort1": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Utility/dockingPortShielded/dockingPortShielded.mu",
+    "sha256": "1186ac8a7548fc8cdd6b74fb8362289fe2fd4434544bc0ca0074ef63b0aeee0f"
+   },
+   "reduced": {
+    "file": "dockingPort1.mu",
+    "bytes": 13061,
+    "sha256": "037e4947552a3541ca9c1d19c6eee3acc79aa519f7cf05a2a4b09e753a7ed98a"
+   }
+  },
+  "fuelLine": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/CompoundParts/FuelLine/model.mu",
+    "sha256": "ff50e2d7dbdd785ba101de5a0c3f365325c33ee34496919fd9690e243374b927"
+   },
+   "reduced": {
+    "file": "fuelLine.mu",
+    "bytes": 1191,
+    "sha256": "b025f0c11b99f87ec165d4286432290e178c72dede352c1119d0354126984b1f"
+   }
+  },
   "fuelTank": {
    "mu": {
     "origin": "GameData/Squad/Parts/FuelTank/Size1_Tanks/Size1Tank_03.mu",
@@ -166,6 +309,17 @@
     "sha256": "937f67b9c5db5bca363705bb9b29a5f83a1b03cac16aa71fd888d26f435223e1"
    }
   },
+  "fuelTank1-2": {
+   "mu": {
+    "origin": "GameData/Squad/zDeprecated/Parts/FuelTank/fuelTankX200-32/model.mu",
+    "sha256": "8702772991000ce69fe42c2fe3bc4d84e0197f2f8dab74113a3cf29a01613388"
+   },
+   "reduced": {
+    "file": "fuelTank1-2.mu",
+    "bytes": 3615,
+    "sha256": "f2c3d8bd8857a451e2af0cfc6c935d9a3572b7440ec7422801a7fe4511322534"
+   }
+  },
   "fuelTank2-2": {
    "mu": {
     "origin": "GameData/Squad/zDeprecated/Parts/FuelTank/fuelTankX200-16/model.mu",
@@ -175,6 +329,28 @@
     "file": "fuelTank2-2.mu",
     "bytes": 3618,
     "sha256": "4eea6aba4115451f3c503834bfe46ef2030b63537cd5c7933cd3fb05b25b2948"
+   }
+  },
+  "fuelTank3-2": {
+   "mu": {
+    "origin": "GameData/Squad/zDeprecated/Parts/FuelTank/fuelTankJumbo-64/model.mu",
+    "sha256": "33445e87eebe0972946064926c9590c03e3921afba464840cc2f2dc546023fe7"
+   },
+   "reduced": {
+    "file": "fuelTank3-2.mu",
+    "bytes": 3619,
+    "sha256": "3863729c085231f633e68d7ac3c87bace43d1d540499dba5538d14a38877b613"
+   }
+  },
+  "fuelTankSmall": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/FuelTank/Size1_Tanks/Size1Tank_02.mu",
+    "sha256": "1b7d9415899c9a92eea507f0e09897220b303a4b7c1ff9b957fb3945bd555d7f"
+   },
+   "reduced": {
+    "file": "fuelTankSmall.mu",
+    "bytes": 3679,
+    "sha256": "d43ffa4da57d8d345b72cff77dadcc4589d006d82bd98dfc2af48a0caa20f6fb"
    }
   },
   "fuelTankSmallFlat": {
@@ -199,6 +375,17 @@
     "sha256": "a67f8bb9f069ba32fe61449d4e5520b911391cf3c04e5845d41b84f0cc5e7b32"
    }
   },
+  "ladder1": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Utility/ladderRadial/model.mu",
+    "sha256": "b50c15d1dc9b0a0cdcc3065d0795aa71b4f2a50d02dca5a68c0510140a6d9397"
+   },
+   "reduced": {
+    "file": "ladder1.mu",
+    "bytes": 423,
+    "sha256": "c00b94b030947e4f61ef26434eaf3d26e6e228d6d7b7e41b6fa94b3d7d80e836"
+   }
+  },
   "landingLeg1-2": {
    "mu": {
     "origin": "GameData/Squad/Parts/Utility/landingLegLT-2/model.mu",
@@ -208,6 +395,17 @@
     "file": "landingLeg1-2.mu",
     "bytes": 6686,
     "sha256": "53021f5673cdd2c481bafd9c50cb83ad51ff557e5d0e38ba5da514a55fc143ae"
+   }
+  },
+  "largeSolarPanel": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Electrical/gigantorXlSolarArray/model.mu",
+    "sha256": "da70b8b4280253e6fe28b411c9ed7ee14f042e630b8ee5fee985fd89c1eaf0ed"
+   },
+   "reduced": {
+    "file": "largeSolarPanel.mu",
+    "bytes": 9417,
+    "sha256": "d503546c4b3738e4756d21d8bf04a2d4d42cf49dce3e527a138465eaec940bd7"
    }
   },
   "linearRcs": {
@@ -230,6 +428,17 @@
     "file": "liquidEngine2.mu",
     "bytes": 4382,
     "sha256": "8ed5ec70a6a0f97807cb98c2e91fbcb6d750c8d5714ce5fabe9ed00c91d781d0"
+   }
+  },
+  "liquidEngine2-2": {
+   "mu": {
+    "origin": "GameData/Squad/zDeprecated/Parts/Engine/liquidEnginePoodle_v1/model.mu",
+    "sha256": "7640f638b8540f9599bfc2687cd230256611e13cc36593d216d468168cbfddd3"
+   },
+   "reduced": {
+    "file": "liquidEngine2-2.mu",
+    "bytes": 4859,
+    "sha256": "a33bf635e5e1bf4fe4b81d96f2812ac31a4e140a7a90732a049281dadda2777e"
    }
   },
   "liquidEngine2.v2": {
@@ -265,6 +474,28 @@
     "sha256": "2b01313ed61e7d79401d97bba04d14241889e1e89c769803be969bbe46ad01e9"
    }
   },
+  "longAntenna": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Utility/commsDish16/model.mu",
+    "sha256": "5dc92b622296936d5893f821521a3c14e67daf537620e0a0c2b88a1fcd917939"
+   },
+   "reduced": {
+    "file": "longAntenna.mu",
+    "bytes": 2244,
+    "sha256": "8c9be13d484c2383ad7100991ab0356dbc753c5704b57c92cadaed9c85b6008b"
+   }
+  },
+  "miniLandingLeg": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Utility/landingLegLT-5/model.mu",
+    "sha256": "2361d581c52253cd450fa28b0142ea6ccd5f8a02fb18e5fa070b30dc4270ae0e"
+   },
+   "reduced": {
+    "file": "miniLandingLeg.mu",
+    "bytes": 16857,
+    "sha256": "3d40bbc7290161b229afe640db868ebd92b10d58d551d7b0fbc1e8ebc0aa92d3"
+   }
+  },
   "mk1pod": {
    "mu": {
     "origin": "GameData/Squad/zDeprecated/Parts/Command/mk1pod_v1/model.mu",
@@ -298,6 +529,17 @@
     "sha256": "f4488674798951f6d29af5a68a1147ac857fe12e8d47b064b868f4f72feb5251"
    }
   },
+  "nuclearEngine": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/liquidEngineLV-N/model.mu",
+    "sha256": "8acbd7bd0867fa8e22b4f2bb8eece4c8ee3dfb18b792cadc61b881aca2421661"
+   },
+   "reduced": {
+    "file": "nuclearEngine.mu",
+    "bytes": 4671,
+    "sha256": "3497d96dadfb923cc85572d3eebe76778999d28238989b9cd4dfe478e999b2f0"
+   }
+  },
   "parachuteLarge": {
    "mu": {
     "origin": "GameData/Squad/Parts/Utility/parachuteMk16-XL/model.mu",
@@ -307,6 +549,17 @@
     "file": "parachuteLarge.mu",
     "bytes": 4447,
     "sha256": "57a57433ede2b414c7ba37473324956e3e4735e2fffe88965f231977246245d6"
+   }
+  },
+  "parachuteRadial": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Utility/parachuteMk2-R/model.mu",
+    "sha256": "82ea4f0d112c5e29206c0cf5c29c5c94c3cef639ea568832077c49b353501bac"
+   },
+   "reduced": {
+    "file": "parachuteRadial.mu",
+    "bytes": 1007,
+    "sha256": "b0ccd91c846ae2b92317a78a1cc93270eaa44bc4fae0eaa8ad0db20570f2b94e"
    }
   },
   "parachuteSingle": {
@@ -331,6 +584,17 @@
     "sha256": "732b5d45fd40bc2db82ec73e35f55c05ee387eb5a2053de8e57e86fe3b34ad56"
    }
   },
+  "probeStackLarge": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Command/probeStackLarge/model.mu",
+    "sha256": "79567de2cab9b85abf29aa40a8d01c6a3ab68dd7806bf9821bc9fe8ffbd55dfe"
+   },
+   "reduced": {
+    "file": "probeStackLarge.mu",
+    "bytes": 1980,
+    "sha256": "0a62363be6bcde8957c21bf3073ddb33ec2232266097df16257723bcb2b4ed6b"
+   }
+  },
   "radialDecoupler": {
    "mu": {
     "origin": "GameData/Squad/Parts/Utility/decouplerRadialTT-38K/model.mu",
@@ -340,6 +604,39 @@
     "file": "radialDecoupler.mu",
     "bytes": 353,
     "sha256": "11a89a50610b682a98652e4f4846fc694248d696f830f9360c9f794578259a4b"
+   }
+  },
+  "radialDrogue": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Utility/parachuteMk12-R/model.mu",
+    "sha256": "82ea4f0d112c5e29206c0cf5c29c5c94c3cef639ea568832077c49b353501bac"
+   },
+   "reduced": {
+    "file": "radialDrogue.mu",
+    "bytes": 1007,
+    "sha256": "b0ccd91c846ae2b92317a78a1cc93270eaa44bc4fae0eaa8ad0db20570f2b94e"
+   }
+  },
+  "rcsTankRadialLong": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/FuelTank/RCStankRadialLong/model.mu",
+    "sha256": "c1abd9d116c62345bd62002c68cff5cce44ecd81627fd55d25247cfd6b1ebf9d"
+   },
+   "reduced": {
+    "file": "rcsTankRadialLong.mu",
+    "bytes": 196,
+    "sha256": "034fbcfb1958f434e0359fc1389490fb5fb05f7a2031b276242f4cafe93a37b6"
+   }
+  },
+  "solarPanels2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Electrical/1x6ShroudSolarPanels/model.mu",
+    "sha256": "8709afcaa4c2e529ece6785c105de109ceba995a8ea7c2ff086916673767c472"
+   },
+   "reduced": {
+    "file": "solarPanels2.mu",
+    "bytes": 13497,
+    "sha256": "18311db333c395033213c862b5fb8cbec44e36e17a7d320985fa5595e7f1aa51"
    }
   },
   "solarPanels5": {
@@ -364,6 +661,17 @@
     "sha256": "2387e817ba4869d7c0194976138f344b02c547f96732fd1965071096dbd7b4f1"
    }
   },
+  "solidBooster.sm.v2": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Engine/Size1_SRBs/SRB5.mu",
+    "sha256": "c78ae46952b20266b33d8aed106d1888840a08b63724ff505fc2692d9b78c890"
+   },
+   "reduced": {
+    "file": "solidBooster.sm.v2.mu",
+    "bytes": 7344,
+    "sha256": "3549e0c1274c36b8bdb59f48d281b29f4a038e0c4d5d42484a003af58aa73b55"
+   }
+  },
   "solidBooster.v2": {
    "mu": {
     "origin": "GameData/Squad/Parts/Engine/Size1_SRBs/SRB10.mu",
@@ -373,6 +681,39 @@
     "file": "solidBooster.v2.mu",
     "bytes": 7347,
     "sha256": "e450b407b2707a21522c9512961faff7d9b9bcd05d4aa1e10dac76a34f00769d"
+   }
+  },
+  "stackDecoupler": {
+   "mu": {
+    "origin": "GameData/Squad/zDeprecated/Parts/Utility/decouplerStackTR-18A/model.mu",
+    "sha256": "8f267db69e4f6735cc24ad7e8450038dc971dc8ea485fac0fe40391aca6b017f"
+   },
+   "reduced": {
+    "file": "stackDecoupler.mu",
+    "bytes": 3626,
+    "sha256": "c9fe05ffc34e129832bb04358029581656a3537fa32d4dff1e79e59742b0b3ca"
+   }
+  },
+  "strutConnector": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/CompoundParts/strutConnector/model.mu",
+    "sha256": "522caa491ba33f2498a39b88323071072352baebfa9d39899b9f6ba609663aa7"
+   },
+   "reduced": {
+    "file": "strutConnector.mu",
+    "bytes": 1338,
+    "sha256": "914eb7a048807f0f1ce9317aece0dffdb1b3c4778bb488140e709431d966caf5"
+   }
+  },
+  "strutCube": {
+   "mu": {
+    "origin": "GameData/Squad/Parts/Structural/strutCubicOcto/model.mu",
+    "sha256": "a4db37e1e043b0dc4904f49d83233c128536b45ae686b23b7596f7d322ce72c6"
+   },
+   "reduced": {
+    "file": "strutCube.mu",
+    "bytes": 189,
+    "sha256": "2f0ebb6d397115462afe42f8c4c46a579673b2c39c8648a7ae66279de6bf4780"
    }
   }
  }
