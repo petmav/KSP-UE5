@@ -35,8 +35,6 @@ struct FKspEvaCrewList
 
 struct FKspEvaHudData
 {
-	/** The ship's crew, bottom right; without rows it is not shown. */
-	FKspEvaCrewList Crew;
 	/** Beside the pointer; empty: none. Places are fractions of the viewport. */
 	FString Tooltip;
 	FVector2D Pointer = FVector2D::ZeroVector;
@@ -56,13 +54,12 @@ DECLARE_DELEGATE_ThreeParams(FKspEvaLeavePressed, uint32, int32, bool /* from th
 DECLARE_DELEGATE_OneParam(FKspEvaAnswer, bool);
 
 /**
- * What the flight screen shows for kerbals outside (WP-UE-32): the crew of the ship with an EVA button each, the tooltip of the hatch
- * under the pointer, the dialog of a clicked hatch (CrewHatchDialog.cs), and the question when a kerbal boards
- * with experiments that do not fit (KerbalEVA.cs:6687). KSP keeps the crew in portraits at the bottom right; they are not there, so the list
- * is (own design). The dialogs' art is not extracted: plain Slate with the game's font.
+ * What the flight screen shows for kerbals outside (WP-UE-32): the tooltip of the hatch under the pointer, the dialog of a clicked hatch
+ * (CrewHatchDialog.cs), and the question when a kerbal boards with experiments that do not fit (KerbalEVA.cs:6687). The ship's crew is in the
+ * portraits at the lower right (SKspFlightPanels). The dialogs' art is not extracted: plain Slate with the game's font.
  *
- * Buttons by name (Control): eva_<part>_<index>, menu_<index>, menu_move_<index>, board_yes, board_no, crew_fold. Texts carry the tags eva_title, eva_note,
- * eva_name_<part>_<index>, menu_title, menu_note, menu_name_<index>, eva_tooltip, board_title, board_text.
+ * Buttons by name (Control): menu_<index>, menu_move_<index>, board_yes, board_no. Texts carry the tags menu_title, menu_note,
+ * menu_name_<index>, eva_tooltip, board_title, board_text.
  */
 class KSPUI_API SKspEvaHud : public SCompoundWidget
 {
@@ -82,10 +79,8 @@ public:
 	TSharedPtr<SButton> Control(FName Name) const { return Controls.FindRef(Name); }
 	bool IsPointerOver() const;
 	bool IsPointerOverMenu() const;
-	bool IsCrewFolded() const { return bFolded; }
 
 private:
-	void BuildCrew();
 	void BuildMenu();
 	void BuildQuestion();
 	TSharedRef<SWidget> Button(FName Name, const FString& Label, bool bEnabled, TFunction<void()> Click);
@@ -102,7 +97,6 @@ private:
 	FKspCrewTransferPressed OnTransfer;
 	FKspEvaAnswer OnAnswer;
 	FKspEvaHudData Shown;
-	bool bFolded = false;
-	TSharedPtr<SBorder> CrewFrame, TipFrame, MenuFrame, QuestionFrame;
+	TSharedPtr<SBorder> TipFrame, MenuFrame, QuestionFrame;
 	TMap<FName, TSharedPtr<SButton>> Controls;
 };
