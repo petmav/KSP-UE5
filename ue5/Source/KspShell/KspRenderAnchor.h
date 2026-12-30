@@ -24,9 +24,9 @@ struct KSPSHELL_API FKspRenderAnchor
 	/**
 	 * Where the surface of a body (its ground, sea and scatter) is drawn: the body's frame, turned about the focus of the last Update to the
 	 * nearest rotation the graphics card can hold. Unreal keeps the rotation of a primitive in 16 bit numbers (FCompressedTransform), up to
-	 * 0.00004 off. Each quad of the ground got that error about its own middle, so the edges of two neighbours of 7 km stood 15 cm apart
+	 * 0.00005 off. Each quad of the ground got that error about its own middle, so the edges of two neighbours of 7 km stood 15 cm apart
 	 * and the sky shone through as a thin line (WP-UE-64). With a rotation that is packed without loss the edges meet, and the whole body
-	 * lies off by at most 0.00004 of the distance to the focus: 4 cm in 1 km, a fortieth of a pixel at any distance.
+	 * lies off by at most 0.00005 of the distance to the focus: 5 cm in 1 km, a thirtieth of a pixel at any distance.
 	 */
 	FTransform SurfaceFrame(const FVector& Position, const FQuat& Rotation) const;
 	/** The rotation the graphics card uses for a primitive of this rotation. */

@@ -13289,3 +13289,21 @@ flight of `capi.jet_flight` (its whole output) are identical with and without th
 
 Other files: of the stock crafts and saves only this training is far off; four crafts (E42, Crater Crawler, FAR Shuttle 'Montauk', Learstar A1) are off by
 1e-5 to 8e-5. A zero quaternion (stored cargo parts) becomes the identity, as in Unity.
+
+## WP-UE-64: the seas of Eve and Laythe, the ground around the space center (branch `wpue64`)
+
+**`PQSMod_RemoveQuadMap`** (`pqs_mods_quad.hpp`): it switches off ocean quads that lie below high land (Eve, Laythe; Kerbin's is disabled in the prefab). It
+was the one mod the ocean loader refused, so those two had no water. Exact, float for float as Mono computes it. Gate: `tools/wpue64/remove_quad_reference.py`
+does the same from the C# and the game's map in Python; all 6144 quads of level 5 on both bodies (15 and 8 go), and the quads below three targets each, agree
+(`tests/data/wpue64_reference.json`, the settings in `tests/data/wpue64/pqs/ocean_spheres.json` with origin).
+
+**The ground, sea and scatter of the space center scene** (`kspcore_space_center_terrain`, off unless the shell asks for it). KSP keeps Kerbin's sphere running
+there with the camera as its target. Core now does so too: started when the scene is loaded, updated each frame, kept across a visit to the VAB, SPH or tracking
+station, gone when a flight starts. Changed against KSP: a flight builds its own sphere again instead of taking this one over; the noise tables and
+`UnityEngine.Random` are put back after it, so a flight does not depend on whether the scene had ground.
+`capi.home_ground`: 501 of the 508 quads there are in a flight on the pad too, the same to the last bit (the others: the two stand at different places).
+Start of the scene (`RelWithDebInfo`): 1 ms without the ground, 0.35 s the first time, 2 ms after a visit to the editor; 0.10 ms a frame.
+
+**Do the quads join?** Yes, near the craft: shared corners of the sea are at most one step of a float32 apart. Farther than 300 km there are open edges, all of one
+kind: a quad that a coarser neighbour keeps from dividing leaves `PQ.UpdateSubdivision` (`PQ.cs:303`) before its edges are chosen again. That is KSP's own and
+stays (exact). The thin line in the sea was not in core (`ue5/STATUS.md`, WP-UE-64).
