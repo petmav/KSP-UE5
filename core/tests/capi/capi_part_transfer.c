@@ -168,7 +168,9 @@ static void flow(void) {
     int i;
     CHECK(amount(a, "LiquidFuel") == 0.0 && amount(c, "LiquidFuel") == 0.0 && amount(b, "LiquidFuel") == full);
 
-    /* one source: a twentieth of the target's maximum per second */
+    /* one source: a twentieth of the target's maximum per second. The flow toggle of the tank does not matter (Part.cs:6605 asks flowMode only) */
+    command(KSPCORE_CMD_PART_RESOURCE_FLOW, (int32_t)b, 0, 0.0, 0.0, "LiquidFuel");
+    CHECK((resource(b, "LiquidFuel")->flags & KSPCORE_PART_RESOURCE_FLOW_ON) == 0);
     windows(2, a, b, 0);
     press(a, IN, "LiquidFuel");
     CHECK(row(a, "LiquidFuel") == IN && row(b, "LiquidFuel") == OUT);
