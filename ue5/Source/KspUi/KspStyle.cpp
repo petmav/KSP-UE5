@@ -287,7 +287,8 @@ namespace KspStyle
 	FLinearColor TitleText() { return Look().Title; }
 	FLinearColor Text() { return Look().Text; }
 	FLinearColor MutedText() { return Look().Muted; }
-	const FSlateBrush* Window() { return &Look().Window; }
+	// over the main menu scene every dialog is the main menu's: MainMenu.guiSkinDef (MainMenu.cs:76), whose window is opaque
+	const FSlateBrush* Window() { return bSceneBehind ? &Look().MenuWindow : &Look().Window; }
 	const FSlateBrush* MenuWindow() { return &Look().MenuWindow; }
 	const FSlateBrush* Box() { return &Look().Box; }
 	const FButtonStyle& Button() { return Look().Button; }

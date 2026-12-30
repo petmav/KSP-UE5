@@ -135,6 +135,8 @@ private:
 	TArray<FKspMenuLabel> Labels;
 	TArray<FString> Missing;
 	TArray<FActorModel> Actors;
+	/** The galaxy cube's faces and their places around the camera. */
+	TArray<TPair<TWeakObjectPtr<UStaticMeshComponent>, FTransform>> Stars;
 	TSharedPtr<FPreviewScene> Scene;
 	FSlateBrush Picture;
 	/** The camera in Unity's world, and MainMenuEnvLogic's smoothing. */

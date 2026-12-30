@@ -272,7 +272,12 @@ bool FKspMenuGameLookTest::RunTest(const FString&)
 			Widget->ScreenCentre(Name, Out);
 			return Out;
 		};
-		Window.Move(Centre(TEXT("Start Game")));
+		const FVector2D StartAt = Centre(TEXT("Start Game"));
+		const FGeometry& G = Widget->GetTickSpaceGeometry();
+		AddInfo(FString::Printf(TEXT("Start Game at %s; widget at %s of %s, view %s, cached %s of %s"), *StartAt.ToString(), *FVector2D(G.GetAbsolutePosition()).ToString(),
+			*FVector2D(G.GetLocalSize()).ToString(), *Scene->GetViewSize().ToString(), *FVector2D(Widget->GetCachedGeometry().GetAbsolutePosition()).ToString(),
+			*FVector2D(Widget->GetCachedGeometry().GetLocalSize()).ToString()));
+		Window.Move(StartAt);
 		TestEqual(TEXT("the pointer on Start Game"), Widget->GetHovered(), FName(TEXT("Start Game")));
 		Run.MenuPicture(TEXT("menu_hover_start"));
 		Window.Draw();

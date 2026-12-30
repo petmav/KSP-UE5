@@ -342,6 +342,7 @@ void UKspMenuScene::Show(UKspPartAssets& Assets, const FString& Area)
 void UKspMenuScene::Hide()
 {
 	Actors.Reset();
+	Stars.Reset();
 	Capture = nullptr;
 	Keep.Reset();
 	Scene.Reset();
@@ -569,8 +570,11 @@ void UKspMenuScene::AddSky()
 		Component->SetStaticMesh(Sky->Mesh(Node.Mesh));
 		Component->SetMaterial(0, Material);
 		Attach(Component);
-		Component->SetWorldTransform(FTransform(FKspAxis::RotationToUe(Node.Rotation), FKspAxis::DirectionToUe(Node.Position) * Sky->GalaxyScale(),
-			FVector(Node.Scale * Sky->GalaxyScale())));
+		// UKspSkyView::UpdateSky's size: a quad is 100 mesh units across
+		const double HalfQuad = 50.0 * Sky->GalaxyNodes()[0].Scale * Sky->GalaxyScale();
+		const double Size = KspSky::SkyHalfSizeM * FKspAxis::CmPerMetre / HalfQuad * Sky->GalaxyScale();
+		Stars.Emplace(Component, FTransform(FKspAxis::RotationToUe(Node.Rotation), FKspAxis::DirectionToUe(Node.Position) * Size,
+			FVector(Node.Scale * Size)));
 	}
 }
 
@@ -836,6 +840,18 @@ void UKspMenuScene::Tick(double Dt, FIntPoint Size)
 					Piece->SetVisibility(bShown);
 				}
 			}
+		}
+	}
+
+	// the stars stand around the camera
+	const FVector Eye = FKspAxis::PositionToUe(CameraPosition);
+	for (const TPair<TWeakObjectPtr<UStaticMeshComponent>, FTransform>& Face : Stars)
+	{
+		if (Face.Key.IsValid())
+		{
+			FTransform At = Face.Value;
+			At.AddToTranslation(Eye);
+			Face.Key->SetWorldTransform(At);
 		}
 	}
 
