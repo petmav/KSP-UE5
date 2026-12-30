@@ -1896,3 +1896,7 @@ that is KSP's mass limit (`ModuleInventoryPart.HasCapacity`), not a fault of the
 **Left**: picking parts off a vessel and bolting them on with the mouse (core's construction hooks are not hosted, WP-33c); gizmos.
 
 **Tests**: `KspUe5.Tools.Transfer`, `KspUe5.Tools.Inventory` (real Slate mouse and keys; pictures `Saved/Tools/*.png` with `-Render`).
+Last local run (main at 0d3e123d3 merged): `KspUe5.Tools` / `Hud` / `FlightScreen` / `Menu` / `Input` / `Shell` rendered, 21 passed;
+`Editor` / `Variants` / `Lamps` / `Panels` / `Tutorial` rendered, 23 passed; `capi.transfer`, `capi.inventory`, `capi.inventory_full` passed.
+The complete suites were left to CI. With the inventory rows open, a pod's part window reaches the bottom of a 1600x900 screen: the
+last kerbal's mass bar is cut off (the rows scroll).
