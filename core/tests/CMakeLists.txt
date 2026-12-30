@@ -1037,7 +1037,8 @@ set(_orbit_work ${CMAKE_CURRENT_BINARY_DIR}/capi_kerbalx_orbit_work)
 file(MAKE_DIRECTORY ${_orbit_work})
 add_test(NAME capi.kerbalx_orbit
          COMMAND capi_kerbalx_orbit ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_orbit_work}/ksp/saves
-                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_orbit_work}/final.hash)
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${_orbit_work}/final.hash
+                 ${CMAKE_CURRENT_SOURCE_DIR}/data/wp49b/audio_map.json)
 set_tests_properties(capi.kerbalx_orbit PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
 # WP-FIX-14: a flight with saves in it against the same flight without one, every frame: the Kerbal X to orbit (engines on, coast, rails) and

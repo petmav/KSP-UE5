@@ -12834,3 +12834,15 @@ What the shell has to do:
 - The Transfer button of the hatch dialog (CrewHatchDialog.cs:130), highlights on `free_parts` / `full_parts`, clicks on parts as command 409.
 
 **Test programs are linked without incremental linking** (`core/CMakeLists.txt`): the linker's `*.ilk` files took 35 GB of the 91 GB of a build folder.
+
+## The music is part of a game's state (branch `wpue32`)
+
+`capi.kerbalx_orbit` now runs the game's music, as the Unreal flight does; its end hash moves from `03a5e7d8672dc305` to `ed25afc287f3686e` (15203 frames), which
+is the one Unreal had. Nothing in `src/` changed.
+
+- Cause: above 70 km `MusicLogic` draws from `UnityEngine.Random` every frame, whether it plays or not (MusicLogic.cs:467-469), and
+  `ScenarioDiscoverableObjects` spawns asteroids from the same generator (WP-38e). The test did not update the audio, so the first asteroid after leaving the
+  atmosphere (frame 9763, UT 195.26) was another one: "Ast. TIX-188" instead of "Ast. RPZ-059". KSP always runs the music, so Unreal was right.
+- Evidence: a dump of UT, bodies, vessels, parts and the generator's state per frame from both programs (119,265 lines). The generator differs from frame 9446 on
+  (70 km), the asteroids from frame 9763 on; the ship, its debris and the bodies are equal to the last bit to the end.
+- For anyone who compares two runs of a seeded game: both must call `kspcore_audio_update` once per frame, or neither (`kspcore_audio.h`).

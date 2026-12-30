@@ -5,7 +5,11 @@
  * Gates: orbit with periapsis above 70 km; parts are lost only in a frame run of a staging press; the orbit's Ap / Pe stay put over one orbit
  * of rails warp. Prints the per-phase table of CPU cost per frame and writes the final state hash for the Unreal twin.
  *
- * argv: 1 game_root  2 data_dir  3 reduced_model_dir  4 saves_dir  5 craft path  6 hash output file  [7: -v]
+ * The game's music runs with it, one update per frame as the shell makes: above 70 km MusicLogic draws from UnityEngine.Random every frame,
+ * playing or not (MusicLogic.cs:469), and ScenarioDiscoverableObjects spawns its asteroids from the same generator. Without the music the
+ * ship flies the same and the asteroids of the last quarter of the flight are others.
+ *
+ * argv: 1 game_root  2 data_dir  3 reduced_model_dir  4 saves_dir  5 craft path  6 hash output file  7 audio map  [8: -v]
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -15,6 +19,7 @@
 
 #include "capi_autosave_off.h"
 #include "kerbalx_pilot.h"
+#include "kspcore/kspcore_audio.h"
 #include "kspcore/kspcore_c.h"
 
 #define MAX_FRAMES 120000
@@ -104,17 +109,18 @@ int main(int argc, char** argv) {
     kx_pilot pilot;
     kx_keys keys;
     kx_obs obs;
+    kspcore_audio_frame music;
     double* ms;
     int* phase_of;
     double *phase_ms;
-    int k, i, n_frames = 0, prev_parts = 0, last_press = -1000000, verbose = argc > 7;
+    int k, i, n_frames = 0, prev_parts = 0, last_press = -1000000, verbose = argc > 8;
     int parts_min[KX_PHASES], parts_max[KX_PHASES];
     int rails_frames = 0;
     double pad_dv = 0.0, ap_min = 1e30, ap_max = -1e30, pe_min = 1e30, pe_max = -1e30, t_start;
 
     setvbuf(stdout, NULL, _IONBF, 0);
-    if (argc < 7) {
-        printf("usage: capi_kerbalx_orbit game_root data_dir reduced_model_dir saves_dir craft hash_out [-v]\n");
+    if (argc < 8) {
+        printf("usage: capi_kerbalx_orbit game_root data_dir reduced_model_dir saves_dir craft hash_out audio_map [-v]\n");
         return 2;
     }
     memset(&cfg, 0, sizeof cfg);
@@ -135,6 +141,11 @@ int main(int argc, char** argv) {
     CHECK(kspcore_frame(sim, KX_DT) == 1);
     CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT) == 1);
     CHECK(autosave_off(sim));
+    CHECK(kspcore_audio_load(sim, argv[7]) == 1);
+    memset(&music, 0, sizeof music);
+    music.struct_size = sizeof music;
+    music.unscaled_delta_time = (float)KX_DT;
+    music.scene = -1;
     if (failures) {
         printf("last error: %s\n", kspcore_last_error());
         return 1;
@@ -182,6 +193,7 @@ int main(int argc, char** argv) {
         }
         s = kspcore_snapshot(sim);
         ms[k] = now_ms() - t0;
+        CHECK(kspcore_audio_update(sim, &music) == 1);
         observe(sim, s, &obs);
         if (obs.part_count == 0) {
             printf("no active vessel at frame %d\n", k);
