@@ -513,7 +513,7 @@ void PartItemTransfer::Setup(Part& src, const std::string& itemType, const std::
     while (count3-- > 0) partSelectors.emplace_back(validParts[static_cast<size_t>(count3)], 1);
     partSelectors.emplace_back(srcPart, 2);
     controlLockSet = true;  // InputLockManager.SetControlLock(~(UI | CAMERAMODES | CAMERACONTROLS), "itemTransfer")
-    screenMessages.push_back(Localizer::Format("#autoLOC_135800", {"#" /*XKCDColors.HexFormat.BrightAqua*/, itemName}));
+    screenMessages.push_back(Localizer::Format("#autoLOC_135800", {"#0bf9ea" /*XKCDColors.HexFormat.BrightAqua*/, itemName}));
     GE::onVesselWasModified.Add(this, &PartItemTransfer::onVesselModified);
     GE::onVesselSituationChange.Add(this, &PartItemTransfer::onVesselSituationChange);
     GE::onVesselChange.Add(this, &PartItemTransfer::onVesselChanged);

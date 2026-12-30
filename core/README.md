@@ -594,6 +594,7 @@ contract into FMA.
 | `include/ksp/orbit/transfer_math.hpp`, `transfer_search.hpp` | WP-07b: `TransferMath.cs` (Lambert, ejection, windows, intercept) and the maneuver tool's worker as resumable tasks, a bounded number of work units per frame |
 | `include/ksp/ui/maneuver_tool.hpp` | WP-07b: `ManeuverTool.cs` / `TransferTypeSimple.cs` without widgets: targets, refusals, result, Create and its questions, the maneuver node |
 | `include/kspcore/kspcore_transfer.h` | WP-07b: C ABI v2 transfer domain, commands 340-347 and `kspcore_transfer_get` |
+| `include/kspcore/kspcore_part_transfer.h` | WP-43b: resources and crew between parts, commands 407-410, `kspcore_part_windows`, `kspcore_resource_transfers`, `kspcore_crew_transfer_state` |
 | `include/kspcore/kspcore_commnet.h`, `include/ksp/host/commnet_host.hpp` (WP-39c) | the communication network of the hosted game (`src/host/commnet_host.cpp`, `src/capi/kspcore_commnet.cpp`): ground station data, difficulty settings, the signal display's state, the map's lines. Guide for a shell: STATUS.md "WP-39c" |
 | `include/ksp/modules/space_object_prefabs.hpp` (WP-38e) | `ModuleAsteroid` / `ModuleComet.OnStart`: seed, state, radius, procedural volume and mass, from the prefab data `tools/wp38e/extract_space_object_prefabs.py` writes |
 | `include/kspcore/kspcore_space.h` (WP-38e) | comet coma and tails (size, direction) and the career's messages, for a shell; additions only (`src/capi/kspcore_space.cpp`, `src/host/space_objects_host.cpp`) |
