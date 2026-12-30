@@ -2087,3 +2087,14 @@ second sphere at 1.002 radii with the unlit translucent master; the footer's but
 **Run here** (rendered): `KspUe5.MapExtras` 2/2; Hud, FlightScreen, Panels, Sky 26/26; Menu, Input, Tools, Career, Editor, Shell, Tutorial,
 Eva 30/31 with no game root (`KspUe5.Tools.Inventory` needs the game's models and passed with a clean copy as the root); Map, Sim, Space,
 Camera, Bridge 8/8.
+
+## WP-UE-74: editor windows off the controls, the part list takes a held part
+
+Only the usability parts of the package; no art of the game was extracted and the screen keeps the shell's own layout.
+
+- The editor lessons' window is at `TutorialScenario.CalcDialogXRatio` (core; it was the left-hand fallback, over the part list).
+  Deviation: in the VAB / SPH the shell also keeps it left of the staging list (`SKspTutorialWindow::SetRightKeep`).
+- The part window stays below the editor's top bar (`SKspPartWindow::SetTopKeep`).
+- A held part is deleted by clicking the part list. The "drop the held part here" button is gone; its id `list_drop` is the list.
+
+Not done: the look-alike editor screen and staging list (art, layout, marker meshes).

@@ -49,6 +49,8 @@ public:
 	const FKspTutorialWindow& GetWindow() const { return Shown; }
 	/** The window's top left corner in the widget's units, the player's drag included. */
 	FVector2D Corner(const FVector2D& Area) const;
+	/** A strip at the right of the screen that the window's own place keeps clear of (a drag may go into it); given the area's height. */
+	void SetRightKeep(TFunction<float(float)> Keep) { RightKeep = MoveTemp(Keep); }
 	/** The player has moved it. */
 	FVector2D GetDrag() const { return Drag; }
 
@@ -65,6 +67,7 @@ private:
 	TAttribute<const FSlateBrush*> Portrait;
 	FKspTutorialWindow Shown;
 	FString BuiltKey;
+	TFunction<float(float)> RightKeep;
 	TSharedPtr<SConstraintCanvas> Canvas;
 	TSharedPtr<SBorder> Frame;
 	TSharedPtr<SWidget> Title;

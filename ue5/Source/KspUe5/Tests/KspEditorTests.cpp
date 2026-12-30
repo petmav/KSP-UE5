@@ -764,6 +764,11 @@ bool FKspEditorFeaturesTest::RunTest(const FString&)
 	F.Press(TEXT("actions"));
 	TestEqual(TEXT("back on the parts screen"), F.View().Screen, KspEditorScreen::Parts);
 
+	// ---- a held part goes when the part list is clicked ----
+	TestTrue(TEXT("a fin is picked from the list"), F.PickIcon(TEXT("basicFin")) && F.View().bHeld);
+	F.Press(TEXT("list_drop"));
+	TestFalse(TEXT("the list takes it"), F.View().bHeld);
+
 	// ---- subassemblies: pick the tank up, save it, take it from the list, delete the entry ----
 	const int32 Parts = F.View().PartCount;
 	LookAtTank();

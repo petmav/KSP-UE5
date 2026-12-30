@@ -136,7 +136,7 @@ FVector2D SKspPartWindow::Corner() const
 		Margin = 20.0;
 	}
 	// all of it stays in the viewport
-	return FVector2D::Max(FVector2D::Min(At, Size - Window - FVector2D(Margin)), FVector2D(Margin));
+	return FVector2D::Max(FVector2D::Min(At, Size - Window - FVector2D(Margin)), FVector2D(Margin, FMath::Max(Margin, double(TopKeep))));
 }
 
 void SKspPartWindow::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
