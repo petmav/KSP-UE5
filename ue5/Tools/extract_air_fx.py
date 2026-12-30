@@ -64,6 +64,11 @@ def main(argv=None):
         elif cls == "LaunchPadFX":
             name = "PadFX_%d" % go[1]
             prefabs[name] = prefab(source, go, name, missing)
+            # LaunchPadFX.cs:56-59: LateUpdate switches the emission on whenever the pad is hit (the prefab has it off); the sha256
+            # stays that of the extracted values
+            for o in prefabs[name]["objects"]:
+                if o.get("particleSystem"):
+                    o["particleSystem"]["data"]["EmissionModule"]["enabled"] = True
             systems = [g.ptr(key[0], p) for p in f["ps"]]
             pads.append({"receiver": go[1], "prefab": name,
                          "systems": [g.name_of(g.ptr(s[0], g.tt(s)["m_GameObject"])) for s in systems if s]})
