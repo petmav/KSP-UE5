@@ -425,8 +425,18 @@ void SKspFlightPanels::UpdateTime()
 			Place(Cluster, 81.6f + Warp[I][0] - 0.5f * Warp[I][1], 16.4f - 7.0f, Warp[I][1], 14.0f,
 				Button(FName(*FString::Printf(TEXT("warp_%d"), I)), SNew(SBox), true, T.Tooltips[I], "Command", KspPanelCmd::TimeWarpButton, I));
 		}
-		Place(Cluster, 160.0f, 36.0f, 43.0f, 27.0f, Button("clock_mode", Assets->Sprite(TEXT("METButton_0@METButton")) ? Picture(TEXT("METButton_0@METButton"))
-			: Plate(TEXT("MET")), true, FString(), "Command", KspPanelCmd::ClockMode));
+		// METDisplay.cs:72: the button's label names the clock shown, the mission's or the universe's
+		const auto Name = [this]()
+		{
+			FLinearColor Ignored = FLinearColor::White;
+			return FText::FromString(KspPlainText(FKspSceneFlow::Localize(Shown.Time.ClockMode ? TEXT("#autoLOC_6001498") : TEXT("#autoLOC_900615"), nullptr), Ignored));
+		};
+		const TSharedRef<SWidget> Plain = Assets->Sprite(TEXT("METButton_0@METButton")) ? Picture(TEXT("METButton_0@METButton")) : Plate(FString());
+		Place(Cluster, 160.0f, 36.0f, 43.0f, 27.0f, Button("clock_mode", SNew(SOverlay)
+			+ SOverlay::Slot()[Plain]
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(STextBlock).Tag("clock_mode_label").Font(Assets->Font(10, true))
+				.ColorAndOpacity(FSlateColor(FLinearColor::White)).Text_Lambda(Name)],
+			true, FString(), "Command", KspPanelCmd::ClockMode));
 	}
 	FLinearColor Ignored = FLinearColor::White;
 	for (int32 I = 0; I < 8; ++I)
