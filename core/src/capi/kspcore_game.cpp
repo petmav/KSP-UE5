@@ -111,6 +111,12 @@ int kspcore_game_load_database(kspcore_progress_fn progress, void* user) {
 
 int kspcore_game_part_count(void) { return ksp::host::GameProcess::PartCount(); }
 int kspcore_game_resource_count(void) { return ksp::host::GameProcess::ResourceCount(); }
+uint32_t kspcore_game_model_id(const char* part_name) {
+    return Guard("kspcore_game_model_id", uint32_t{0}, [&]() -> uint32_t {
+        return part_name != nullptr && *part_name != '\0' ? ksp::host::GameProcess::ModelId(part_name) : 0u;
+    });
+}
+
 const char* kspcore_game_model_name(uint32_t model_id) { return ksp::host::GameProcess::ModelName(model_id); }
 
 // ---- part models (WP-UE-10) ----

@@ -29,6 +29,7 @@
 #include "KspPartAssets.h"
 #include "KspPartExtras.h"
 #include "KspPartWindowHost.h"
+#include "KspToolsHost.h"
 #include "KspScreenLayers.h"
 #include "KspCareerShell.h"
 #include "KspScatterView.h"
@@ -232,6 +233,8 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	ColliderCache.Reset();
 	bHold = false;
 	PartWindow = MakeShared<FKspPartWindowHost>();
+	ToolsHost = MakeShared<FKspToolsHost>();
+	PartWindow->Extra = [this](uint32 PartId) { return ToolsHost ? ToolsHost->PartInventory(PartId) : TSharedPtr<SWidget>(); };
 	EvaHost = MakeShared<FKspEvaHost>();
 	PanelsHost = MakeShared<FKspPanelsHost>();
 	Tutorial = MakeShared<FKspTutorialHost>();
@@ -311,6 +314,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	if (PartWindow)
 	{
 		PartWindow->Close();
+	}
+	if (ToolsHost)
+	{
+		ToolsHost->Close();
 	}
 	if (EvaHost)
 	{
@@ -395,6 +402,7 @@ void UKspSimSubsystem::StopSim()
 	}
 	InputDevice.Reset();
 	PartWindow.Reset();
+	ToolsHost.Reset();
 	EvaHost.Reset();
 	PanelsHost.Reset();
 	Tutorial.Reset();
@@ -484,7 +492,7 @@ bool UKspSimSubsystem::DefaultInput(FKspInputFrame& Input)
 	// the pointer is over shell UI: core locks the ship controls while it is (the HUD, and the map's maneuver gizmo and menu). A scripted session
 	// (-KspKeys) has no pointer: wherever the desktop's cursor happens to rest must not lock its keys
 	bUiHover = ScriptedKeys.IsEmpty() && ((Hud && Hud->IsPointerOverUi()) || (Map && bMapInViewport && Map->HasMouseFocus()) ||
-		(PartWindow && PartWindow->IsPointerOver()) || (EvaHost && EvaHost->IsPointerOver()) || (PanelsHost && PanelsHost->IsPointerOver()) || (Tutorial && Tutorial->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
+		(PartWindow && PartWindow->IsPointerOver()) || (ToolsHost && ToolsHost->IsPointerOver()) || (EvaHost && EvaHost->IsPointerOver()) || (PanelsHost && PanelsHost->IsPointerOver()) || (Tutorial && Tutorial->IsPointerOver()) || (SceneView && SceneView->IsPointerOverUi()));
 	if (ScriptedKeys.IsEmpty() && !SceneView)
 	{
 		// a flight has no scene view, but the director's full-screen pause menu and the career shell's science dialog lie over it
@@ -790,6 +798,8 @@ void UKspSimSubsystem::Place()
 		const double HudStart = FPlatformTime::Seconds();
 		UpdateHud();
 		HudSeconds += FPlatformTime::Seconds() - HudStart;
+		// before the part windows: their inventory grids are this host's (not behind the action group editor, and not without the HUD)
+		ToolsHost->Update({ GetWorld(), Sim.Get(), Hud && !PanelsHost->IsEditorOpen() ? HudAssets : TSharedPtr<FKspHudAssets>(), &EnsurePartAssets(), EvaHost.Get() });
 		PartWindow->Update(GetWorld(), *Sim, Hud ? &Hud->GetAssets() : nullptr);
 	}
 	if (bMoved && Active)
@@ -1165,6 +1175,23 @@ void UKspSimSubsystem::UpdatePartActors()
 		Actor->SetActorLocationAndRotation(Anchor.ToWorld(Part.Position), Part.Rotation, false, nullptr, ETeleportType::TeleportPhysics);
 		// bit 0: the part is dead
 		Actor->SetActorHiddenInGame((Part.Flags & 1u) != 0 || (Sim->Camera().bValid && Sim->Camera().bMapValid));
+	}
+	// a ground part being placed (WP-UE-63): its ghost, in the colour of ModuleInventoryPart's placement highlight
+	FKspPartState Ghost;
+	if (FKspToolsHost::Ghost(*Sim, Ghost))
+	{
+		Seen.Add(Ghost.Id);
+		TObjectPtr<AActor>& Actor = PartActors.FindOrAdd(Ghost.Id);
+		if (!Actor)
+		{
+			Actor = SpawnPartActor(Ghost);
+		}
+		Actor->SetActorLocationAndRotation(Anchor.ToWorld(Ghost.Position), Ghost.Rotation, false, nullptr, ETeleportType::TeleportPhysics);
+		Actor->SetActorHiddenInGame(Sim->Camera().bValid && Sim->Camera().bMapValid);
+		if (FKspPartInstance* Instance = PartInstances.Find(Ghost.Id))
+		{
+			KspPartModel::SetColours(*Instance, Ghost.TemperatureColor, Ghost.RimColor, 2.0f);
+		}
 	}
 	for (auto It = PartActors.CreateIterator(); It; ++It)
 	{

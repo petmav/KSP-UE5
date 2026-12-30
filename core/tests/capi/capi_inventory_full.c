@@ -551,10 +551,28 @@ static uint32_t outfit(const char* who) {
     return kerbal;
 }
 
+/* every ground part lying about has settled: ModuleGroundPart's deploy coroutine got to its end (a null fxGroupDeploy threw there once) */
+static void settled(void) {
+    uint32_t i;
+    int seen = 0;
+    for (i = 0; i < snap()->part_count; ++i) {
+        kspcore_part_window_item items[64];
+        const size_t n = kspcore_part_window(sim, snap()->parts[i].id, items, 64);
+        size_t k;
+        for (k = 0; k < n && k < 64; ++k)
+            if (items[k].kind != KSPCORE_PART_ITEM_EVENT && strcmp(items[k].name, "deployedOnGround") == 0) {
+                CHECK(strcmp(items[k].value_text, "True") == 0);
+                ++seen;
+            }
+    }
+    CHECK(seen > 0);
+}
+
 static void place(uint32_t kerbal) {
     find_place(kerbal);
     CHECK(kspcore_inventory_place_confirm(sim) == 1);
     frames(300);
+    settled();
 }
 
 static void stacked(const char* who) {
