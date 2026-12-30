@@ -25,6 +25,7 @@
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/orbit/trajectory.hpp"
 #include "ksp/physics/physics_globals.hpp"
+#include "ksp/ui/flight_panels.hpp"
 #include "ksp/util/ksp_util.hpp"
 
 using namespace ksp;
@@ -316,6 +317,20 @@ TEST_CASE("PatchedConics: a patch without a reference body -> the exception is c
     CHECK(o.nextPatch == &next);
     CHECK(o.patchEndTransition == PT::FINAL);
     CHECK(next.StartUT == 123.0);  // the statements after the throwing read did not run
+}
+
+TEST_CASE("BuildPatches: an active flight plan patch without a reference body is not drawn") {
+    Env env;
+    OrbitDriver driver;
+    driver.orbit = std::make_shared<Orbit>(0, 0, 700000, 0, 0, 0, 0, env.Body("Kerbin"));
+    driver.updateMode = OrbitDriver::UpdateMode::UPDATE;
+    driver.Start();
+    PatchedConicSolver solver(driver);
+    solver.Update();
+    const size_t before = ui::BuildPatches(solver, *driver.orbit, nullptr, Vector3d::zero()).size();
+    solver.flightPlan.push_back(std::make_shared<Orbit>());
+    solver.flightPlan.back()->activePatch = true;
+    CHECK(ui::BuildPatches(solver, *driver.orbit, nullptr, Vector3d::zero()).size() == before);
 }
 
 TEST_CASE("PatchedConicSolver: patch list, patch limit, IDLE / pause") {
