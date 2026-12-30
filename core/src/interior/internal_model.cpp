@@ -524,7 +524,7 @@ void InternalModel::UpdatePose() {
     tmporgPos_ = part->fields.orgPos;
     tmporgRot_ = part->fields.orgRot;
     root.position = tmporgPos_;
-    root.rotation = tmporgRot_ * UnityNative::Euler(Vector3f(90.0f, 180.0f, 0.0f));
+    root.rotation = UnityNative::TransformRotation(tmporgRot_) * UnityNative::Euler(Vector3f(90.0f, 180.0f, 0.0f));
 }
 
 // InternalModel.cs:84

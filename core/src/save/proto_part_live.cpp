@@ -13,6 +13,7 @@
 #include "ksp/resources/part_resource_library.hpp"
 #include "ksp/save/proto_vessel.hpp"
 #include "ksp/save/save_environment.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 #include "ksp/vessel/vessel.hpp"
 
 namespace ksp {
@@ -209,7 +210,7 @@ void ProtoPartSnapshot::ConfigurePart(Vessel* vesselRef, Part& partToConfigure, 
     partToConfigure.protoPartSnapshot = this;
     if (setPosition) {
         partToConfigure.partTransform.position = position.ToVector3f();
-        partToConfigure.partTransform.rotation = rotation;
+        partToConfigure.partTransform.rotation = UnityNative::TransformRotation(rotation);
         partToConfigure.fields.orgPos = position.ToVector3f();
         partToConfigure.fields.orgRot = rotation;
     }
@@ -352,7 +353,7 @@ std::unique_ptr<Part> ProtoPartSnapshot::Load(Vessel* vesselRef, const std::vect
         partRef->fields.orgRot = Quaternionf::identity();
     } else {
         partRef->partTransform.position = position.ToVector3f();
-        partRef->partTransform.rotation = rotation;
+        partRef->partTransform.rotation = UnityNative::TransformRotation(rotation);
         partRef->fields.orgPos = position.ToVector3f();
         partRef->fields.orgRot = rotation;
         partRef->setParent(vesselParts.at(static_cast<size_t>(parentIdx)));
