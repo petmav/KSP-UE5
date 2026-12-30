@@ -22,3 +22,4 @@
 - [Thrown-off bodies (WP-FIX-26)](project_thrown_off_bodies.md) — forces act in the next step; km/s after a deploy is KSP's drag; prefab places of moved colliders
 - [Scene light, test pictures (WP-UE-11f)](project_scene_light.md) — old test pictures are too dark; light in the materials; reading compiled KSP shaders
 - [Saved rotations (WP-FIX-28)](project_saved_rotations.md) — an "unstable SAS" was a saved non-unit quaternion; test holds in a fixed-direction mode
+- [Unreal packs rotations (WP-UE-64)](project_unreal_packed_rotation.md) — gaps between big tiled meshes: 16 bit rotation per primitive; one lossless frame about the camera

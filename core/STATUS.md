@@ -13314,6 +13314,72 @@ flight of `capi.jet_flight` (its whole output) are identical with and without th
 Other files: of the stock crafts and saves only this training is far off; four crafts (E42, Crater Crawler, FAR Shuttle 'Montauk', Learstar A1) are off by
 1e-5 to 8e-5. A zero quaternion (stored cargo parts) becomes the identity, as in Unity.
 
+## WP-57b: the lessons WP-57a left out (branch `wp57b`)
+
+What: `TutorialScience`, `TutorialMunFlight1`, `TutorialMunDescent`, `TutorialFromMun`, `TutorialDocking`, `TutorialAsteroid1` / `2` and
+`TutorialEditor`, page by page (`src/tutorial/tutorial_{science,mun,rendezvous,editor}.cpp`), all `supported` 1. The lessons of the space
+center and the VAB now get their frames (the host only ran them in flight). Additions only to `kspcore_tutorial.h`: command
+`KSPCORE_CMD_TUTORIAL_PANEL` 452 (the shell says that R&D or its science archives are open; core does not open them).
+
+Tests (`capi.tutorial_*`, a scripted player through the C ABI; a gated page is first watched and has to stay):
+
+| test | how far | by play / by stage |
+|---|---|---|
+| `_science` | to completion | played |
+| `_munflight` | to completion | played |
+| `_mundescent` | to completion | by stage: the DOI node removed, `/setorbit`, `/setposition` for braking and descent |
+| `_frommun` | to completion | ascent, circularisation, staging and parachutes played; the return burn and the coast to Kerbin staged with `/setorbit`, the last metres with `/setposition` |
+| `_docking` | to `conclusion3` | by stage with `/rendezvous`; the docking itself (the page wants the docked parts) is not played |
+| `_asteroid1` | to completion | by stage with `/rendezvous` |
+| `_asteroid2` | to `BeginApproach` | the claw armed; catching the rock and the five pages after it are not played |
+| `_editor` | to completion | played: parts picked and put on with the mouse |
+
+As in KSP (the C# does the same with these saves): `TutorialFromMun`'s `prepForReentry` passes at once (the vessel has a `Decoupler.1`, the
+lesson looks for `stackDecoupler`), and `reentry` waits for a `radialDrogue`.
+
+Deviations:
+- `TutorialAsteroid2`'s maneuver page asks for a maneuver node instead of the node gizmo (core has none).
+- `EditorLogic.CountAllSceneParts` counts `Part.allParts`, which in the port also holds the part prefabs (KSP's are inactive and not in it);
+  the lesson asks the editor host for the scene's parts. The function itself is unchanged.
+- The part list's exclude filter of a lesson is `EditorPartCatalog::lessonFilter`.
+
+Not ported:
+- `TutorialEditorMid`: needs `GameData/Squad/Tutorials/Hopper.craft` in the config mirror, the part list's selected category as a shell
+  query (its goo page waits for the science tab), and a test that builds a 15-part craft with symmetry.
+- `TutorialEditorAdvanced`: the same, and it is 3020 lines of C#.
+- `TutorialDemo`, `TutorialDuna`: no stock save uses them. Making History lessons: out of scope.
+
+
+Defect found by CI and fixed (older than WP-57b; `capi.tutorial_munflight` segfaulted in the linux-rel job only): a
+maneuver node left in the past on a hyperbola gives a flight plan patch with no reference body (the escape search finds a
+NaN time, so `UpdateFromOrbitAtUT` writes nothing). KSP throws there and catches it; the port read through the null
+pointer in `PatchedConics::_CalculatePatch` and again in `ui::BuildPatches`. Both are guarded, one unit test each.
+All twelve tutorial test programs were run once under AddressSanitizer and UBSan (clang, WSL): these two reads were the
+only reports.
+
+## WP-UE-64: the seas of Eve and Laythe, the ground around the space center (branch `wpue64`)
+
+**`PQSMod_RemoveQuadMap`** (`pqs_mods_quad.hpp`): it switches off ocean quads that lie below high land (Eve, Laythe; Kerbin's is disabled in the prefab). It
+was the one mod the ocean loader refused, so those two had no water. Exact, float for float as Mono computes it. Gate: `tools/wpue64/remove_quad_reference.py`
+does the same from the C# and the game's map in Python; all 6144 quads of level 5 on both bodies (15 and 8 go), and the quads below three targets each, agree
+(`tests/data/wpue64_reference.json`, the settings in `tests/data/wpue64/pqs/ocean_spheres.json` with origin).
+
+**The ground, sea and scatter of the space center scene** (`kspcore_space_center_terrain`, off unless the shell asks for it). KSP keeps Kerbin's sphere running
+there with the camera as its target. Core now does so too: started when the scene is loaded, updated each frame, kept across a visit to the VAB, SPH or tracking
+station, gone when a flight starts. Changed against KSP: a flight builds its own sphere again instead of taking this one over; the noise tables and
+`UnityEngine.Random` are put back after it, so a flight does not depend on whether the scene had ground.
+`capi.home_ground`: 501 of the 508 quads there are in a flight on the pad too, the same to the last bit (the others: the two stand at different places).
+Start of the scene (`RelWithDebInfo`): 1 ms without the ground, 0.38 s the first time, 2 ms after a visit to the editor; 0.10 ms a frame.
+
+**Do the quads join?** Yes, near the craft: shared corners of the sea are at most one step of a float32 apart. Farther than 300 km there are open edges, all of one
+kind: a quad that a coarser neighbour keeps from dividing leaves `PQ.UpdateSubdivision` (`PQ.cs:303`) before its edges are chosen again. That is KSP's own and
+stays (exact). The thin line in the sea was not in core (`ue5/STATUS.md`, WP-UE-64).
+
+Data: `ocean_spheres.json` from `KSP_x64_Data/sharedassets9.assets` (sha256 `dbabfbe73354cfdddc5c552d5daa3d276625da5004e79db73d0fac460f260bc3`),
+`wpue64_reference.json` from the tool above (sha256 `65a532d80ede3222c6df02c5788641158c6276aa1ea9463742da578d9e06c283`; it holds the sha256 of each map read).
+Own runs, 2026-12-31: the unit suite in the random orders 11, 27 and 42, `capi.home_ground`, `.scatter`, `.flight_slice` and its twin (98776b45d794cd63),
+`.kerbalx_orbit` (ed25afc287f3686e), `.scene_cameras`, `.space_center`, `.career_shell`: all pass, the two hashes unchanged.
+
 ## WP-UE-66: what the Unreal cockpit view needed from the interiors (branch `wpue66`)
 
 Additions only; `golden.wp34a_interior` is unchanged (0 fails) and `capi.interior` passes (own run, Windows, 2026-12-31: those two tests).

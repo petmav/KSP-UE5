@@ -99,7 +99,7 @@ void UKspTerrainView::Place(const FKspRenderAnchor& Anchor, TConstArrayView<FKsp
 	{
 		if (Body.Id == BodyId)
 		{
-			BodyFrame->SetActorLocationAndRotation(Anchor.ToWorld(Body.Position), Body.Rotation, false, nullptr, ETeleportType::TeleportPhysics);
+			BodyFrame->SetActorTransform(Anchor.SurfaceFrame(Body.Position, Body.Rotation), false, nullptr, ETeleportType::TeleportPhysics);
 			return;
 		}
 	}

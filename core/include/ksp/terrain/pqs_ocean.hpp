@@ -12,8 +12,12 @@
 
 namespace ksp::terrain {
 
-// The ocean PQS of `bodyName` with its prefab settings and PQSMod_UVPlanetRelativePosition, not started and with no parent set; null
-// when the file or the body's entry is missing. Throws std::runtime_error for a file that is not of this schema.
-std::unique_ptr<PQS> LoadOceanPQS(const std::string& bodyName, const std::string& extractionRoot);
+class MapLibrary;
+
+// The ocean PQS of `bodyName` with its prefab settings, PQSMod_UVPlanetRelativePosition and (Eve, Laythe) PQSMod_RemoveQuadMap, whose map
+// comes from `maps`; not started and with no parent set. Null when the file or the body's entry is missing. Throws std::runtime_error for a
+// file that is not of this schema or a map this build has no data for. PQSMod_OceanFX and PQSMod_AerialPerspectiveMaterial only set
+// numbers of the material: the shell's.
+std::unique_ptr<PQS> LoadOceanPQS(const std::string& bodyName, const std::string& extractionRoot, MapLibrary& maps);
 
 }  // namespace ksp::terrain

@@ -59,6 +59,9 @@ static TAutoConsoleVariable<int32> CVarKspSky(TEXT("ksp.Sky"), 1,
 
 static TAutoConsoleVariable<int32> CVarKspScenery(TEXT("ksp.Scenery"), 1, TEXT("Draw the Kerbal Space Center from the extracted game assets."));
 
+static TAutoConsoleVariable<int32> CVarKspSpaceCenterGround(TEXT("ksp.SpaceCenterGround"), 1,
+	TEXT("The ground, the sea and the trees around the space center in its scene, as in KSP. 0: only the space center itself. Read when a scene is loaded."));
+
 static TAutoConsoleVariable<float> CVarKspScatter(TEXT("ksp.Scatter"), -1.0f,
 	TEXT("Trees, grass and rocks on the terrain. -1: as the game's setting PLANET_SCATTER says (off by default, as in KSP); 0: off; up to 1: on with this ")
 	TEXT("density (PLANET_SCATTER_FACTOR, KSP's default is 0.5). Read when a flight scene starts."));
@@ -370,7 +373,7 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 
 bool UKspSimSubsystem::CompleteSceneLoad(int32 Scene)
 {
-	ApplyScatterSetting();
+	PrepareSurface();
 	if (!Sim->SceneLoaded(Scene))
 	{
 		UE_LOG(LogKspShell, Error, TEXT("kspcore_scene_loaded(%d) failed: %s"), Scene, *FKspSim::LastError());
@@ -606,7 +609,7 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 	if (RequestedScene >= 0 && !(SceneLoadHandler && SceneLoadHandler(RequestedScene)))
 	{
 		ReleaseSceneViews(false);
-		ApplyScatterSetting();
+		PrepareSurface();
 		if (!Sim->SceneLoaded(RequestedScene))
 		{
 			UE_LOG(LogKspShell, Error, TEXT("kspcore_scene_loaded(%d) failed: %s"), RequestedScene, *FKspSim::LastError());
@@ -687,8 +690,10 @@ void UKspSimSubsystem::ApplyOcean()
 	}
 }
 
-void UKspSimSubsystem::ApplyScatterSetting()
+void UKspSimSubsystem::PrepareSurface()
 {
+	// before the scene is loaded, so that the space center's ground is built behind the loading screen
+	Sim->EnableSpaceCenterTerrain(IsPresenting() && CVarKspSpaceCenterGround.GetValueOnGameThread() != 0);
 	const float Density = CVarKspScatter.GetValueOnGameThread();
 	if (Density >= 0.0f)
 	{
@@ -741,18 +746,19 @@ void UKspSimSubsystem::PlaceEditorParts()
 
 void UKspSimSubsystem::Place()
 {
+	const bool bPresent = IsPresenting();
+	if (bPresent)
+	{
+		// the terrain stream is delivered once: taken every frame, whether or not there is a vessel to look at or a screen to draw it
+		// (the space center's ground comes with the scene's first frame, before the career screens are up)
+		ApplyTerrain();
+		ApplyOcean();
+		ApplyScatter();
+	}
 	if (SceneView)
 	{
 		SceneView->Place();
 		return;
-	}
-	const bool bPresent = IsPresenting();
-	if (bPresent)
-	{
-		// the terrain stream is delivered once: taken every frame, whether or not there is a vessel to look at
-		ApplyTerrain();
-		ApplyOcean();
-		ApplyScatter();
 	}
 	const FKspVesselState* Active = Sim->ActiveVessel();
 	const FKspCameraState& View = Sim->Camera();

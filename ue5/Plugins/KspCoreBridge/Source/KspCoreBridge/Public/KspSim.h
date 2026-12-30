@@ -610,6 +610,8 @@ public:
 	const FKspCameraState& Camera() const { return CameraView; }
 	/** Runs core's editor and space center cameras (kspcore_scene_camera_enable). False without a game. */
 	bool EnableSceneCameras(bool bEnabled);
+	/** Kerbin's ground, sea and scatter in the space center scene, in the same streams as a flight's (kspcore_space_center_terrain). Stays set. */
+	bool EnableSpaceCenterTerrain(bool bEnabled);
 	/** The scene camera of the frame just run; bValid false when none runs. */
 	FKspSceneCamera SceneCamera() const;
 	/** CameraMouseLook.MouseLocked: the shell hides the cursor. */

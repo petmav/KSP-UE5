@@ -20,8 +20,9 @@ import reduce_mu  # noqa: E402
 CORE = os.path.abspath(os.path.join(HERE, "..", ".."))
 MIRROR = os.path.join(CORE, "testdata", "GameData-mirror", "GameData")
 OUT = os.path.join(CORE, "tests", "data", "wp57")
-# the parts of B_flightBasics.sfs, B_fsuborbital.sfs, B_goForOrbit.sfs and C_Orbit101.sfs are read from the saves
-SAVES = ["B_flightBasics", "B_fsuborbital", "B_goForOrbit", "C_Orbit101"]
+# the parts of the flight trainings are read from the saves
+SAVES = ["B_flightBasics", "B_fsuborbital", "B_goForOrbit", "C_Orbit101",
+         "E_MunFlight1", "F_MunFlight2", "F_MunFlight3", "G_Docking", "I_Asteroid1", "J_Asteroid2"]  # WP-57b
 
 
 def parts_of(save):

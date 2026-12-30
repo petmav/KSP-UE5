@@ -52,6 +52,13 @@ extern "C" {
  * reputation changes evaluate to 0; without the name tables no applicants are generated, without SITE_GENERATOR site names are blank. Returns 0, or -1 with kspcore_last_error. */
 int kspcore_sc_set_prefab_data(kspcore_sim* sim, const char* config_text);
 
+/* WP-UE-64: 1 = the space center scenes hold Kerbin's ground, sea and scatter around the scene camera (PSystemSetup.SetSpaceCentre), listed as
+ * in a flight: the snapshot's quads_added / quads_removed, kspcore_ocean, kspcore_scatter. 0 (the default) = none. In a running space center
+ * scene it takes effect at once. The snapshot's bodies stay empty there: the quads are in Kerbin's own frame, the one that
+ * kspcore_scene_camera_info's body_rotation turns into the camera's axes. The ground of the last visit is kept until a flight starts; a
+ * new scene lists all of it again. Returns 1, or 0 without a sim (kspcore_last_error). */
+int kspcore_space_center_terrain(kspcore_sim* sim, int enabled);
+
 typedef struct kspcore_sc_status {
     uint32_t struct_size;
     int32_t mode;      /* Game.Modes */

@@ -1533,7 +1533,7 @@ if(UNIX)
   target_link_libraries(capi_tutorial PRIVATE m)
 endif()
 set(_tutorial_work ${CMAKE_CURRENT_BINARY_DIR}/capi_tutorial_work)
-foreach(mode list basics suborbital ascent orbit101)
+foreach(mode list basics suborbital ascent orbit101 science munflight mundescent frommun docking asteroid1 asteroid2)
   file(MAKE_DIRECTORY ${_tutorial_work}/${mode})
   add_test(NAME capi.tutorial_${mode}
            COMMAND ${CMAKE_COMMAND} -DWORK=${_tutorial_work}/${mode} -DEXE=$<TARGET_FILE:capi_tutorial> -DGAME=${KSP_GAMEDATA_ROOT}
@@ -1541,6 +1541,20 @@ foreach(mode list basics suborbital ascent orbit101)
                    -P ${CMAKE_CURRENT_SOURCE_DIR}/capi/run_tutorial.cmake)
   set_tests_properties(capi.tutorial_${mode} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endforeach()
+
+# WP-57b: the first construction lesson, built by mouse in the VAB
+add_executable(capi_tutorial_editor capi/capi_tutorial_editor.c)
+target_include_directories(capi_tutorial_editor PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_tutorial_editor PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_tutorial_editor PRIVATE m)
+endif()
+file(MAKE_DIRECTORY ${_tutorial_work}/editor)
+add_test(NAME capi.tutorial_editor
+         COMMAND ${CMAKE_COMMAND} -DWORK=${_tutorial_work}/editor -DEXE=$<TARGET_FILE:capi_tutorial_editor> -DGAME=${KSP_GAMEDATA_ROOT}
+                 -DDATA=${PROJECT_SOURCE_DIR}/data -DMODELS=${CMAKE_CURRENT_SOURCE_DIR}/data/wp57 -DMODE=
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/capi/run_tutorial.cmake)
+set_tests_properties(capi.tutorial_editor PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
 # WP-FIX-28: the light upper stage of the stock training "Go For Orbit" under SAS and thrust in vacuum, the attitude loop noted link by link
 add_executable(capi_sas_hold capi/capi_sas_hold.c capi/sas_probe.cpp)
@@ -1557,3 +1571,15 @@ set_tests_properties(capi.sas_hold_cases PROPERTIES LABELS capi TIMEOUT 600 FIXT
 add_test(NAME capi.sas_hold COMMAND capi_sas_hold ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp57 ${_sas_work}/ksp/saves
                                     ${_sas_work}/stage_stock.sfs liquidEngine3.v2 -)
 set_tests_properties(capi.sas_hold PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED sas_hold_cases ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-64: the ground, the sea and the scatter of the space center scene
+add_executable(capi_home_ground capi/capi_home_ground.c)
+target_include_directories(capi_home_ground PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_home_ground PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_home_ground PRIVATE m)
+endif()
+set(_home_ground_work ${CMAKE_CURRENT_BINARY_DIR}/capi_home_ground_work)
+add_test(NAME capi.home_ground
+         COMMAND capi_home_ground ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_home_ground_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue11c)
+set_tests_properties(capi.home_ground PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
