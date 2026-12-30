@@ -13194,3 +13194,23 @@ What the shell has to do: nothing. The panels it draws are where core has them.
 whether the lower halves are turned back for one step (97.98 m/s, then 69.9 back). The same for Z-MAP Satellite Launch Kit in a 200 km orbit (7.20 m/s, no contact expected).
 
 Left: the shell draws the tube and the far end of struts and fuel lines at the prefab's place; Unreal was not run in this package.
+
+## WP-UE-62: variants, thrown-off pieces and clip colours for the shell (branch `wpue62`, from `wpue48`)
+
+Added to the C ABI and the host; nothing ported before changed its numbers.
+
+- **Part variants** (`kspcore_variants.h`): every part type with variants, each variant's names, material commands (`VariantTexture`, `VariantMaterial`, shader and
+  colour keys) and object switches (GAMEOBJECTS). `capi.variants` and `capi.variants_reference` (`tools/wpue62/variants_reference.py` reads the same cfg files).
+- **Thrown-off pieces** (`kspcore_debris.h`, `host/debris_pieces.hpp`): `ModuleJettison` (not `isFairing`: those shrouds stay with the part below, as in KSP) and
+  `ModuleDeployablePart.breakPanels` now leave a `physicalObject` per piece, pushed with `AddForceAtPosition` as WP-FIX-26 does. Tests: `throw_off_shroud` in
+  `capi.switched_colliders` (the LV-N's shroud flies 6.7 m in 2 s), "WP-UE-62 a panel that breaks ..." in `test_moving_colliders.cpp`.
+- **Clip colours**: `PartModel::AnimatedColors` evaluates the material curves (`_EmissiveColor.r` ...) at the time a clip was last sampled; `kspcore_material_colors` lists them.
+
+Deviations: the pieces are on a physics layer of their own that touches the static world only (not vessels, not other pieces) and is invisible to rays and overlap
+queries; their inertia is a sphere's of the piece's mass and size; the jettison force does not push back on the part.
+
+Tests run here (2026-12-30, after merging `origin/main`): `unit.*` and the capi groups for variants, switched colliders, fairing, editor, flight slice, Kerbal X orbit,
+contacts, docking, save, rover, inventory, construction, scenes and lamps: 41 of 41 passed. The complete suite is left to CI.
+
+Left: variant textures of the procedural fairing's panels (`FairingsMat` of the three fairing sizes is not a material of the part model); shattering of parts other
+than solar panels, radiators and antennas is not new here.

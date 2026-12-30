@@ -311,7 +311,7 @@ namespace KspEditorTest
 		 * out for; the scene behind them is rendered at 1280x720 and stretched.
 		 */
 		/** A picture of the flight: `Distance` metres from `At`, looking at it. */
-		void FlightPicture(const TCHAR* Name, const FVector& At, double Distance)
+		void FlightPicture(const TCHAR* Name, const FVector& At, double Distance, const FVector& Side = FVector::ZeroVector)
 		{
 			if (!FApp::CanEverRender())
 			{
@@ -323,7 +323,7 @@ namespace KspEditorTest
 			{
 				Shot = MakeUnique<FKspShot>(World.World);
 			}
-			const FVector Away = Sim->GetCamera() ? (Sim->GetCamera()->GetActorLocation() - At).GetSafeNormal() : FVector::ForwardVector;
+			const FVector Away = !Side.IsZero() ? Side.GetSafeNormal() : Sim->GetCamera() ? (Sim->GetCamera()->GetActorLocation() - At).GetSafeNormal() : FVector::ForwardVector;
 			const FVector From = At + Away * Distance * 100.0;
 			Shot->Take(World.World, From, (At - From).Rotation(), 40.0);
 			Shot->SavePng(FPaths::ProjectSavedDir() / TEXT("Editor") / FString::Printf(TEXT("%s.png"), Name));
@@ -1102,17 +1102,34 @@ bool FKspEditorVariantsTest::RunTest(const FString&)
 		return false;
 	}
 	StaticCastSharedPtr<SButton>(Start)->SimulateClick();
+	F.Tick(3);
 	Host.Close();
 	F.Sim->GetInputDevice()->KeyDown(EKeys::Z);
 	F.Tick(1);
 	F.Sim->GetInputDevice()->KeyUp(EKeys::Z);
 	F.Tick(1500);   // SparkEmissive answers slowly (responseSpeed 0.001)
 	AddInfo(FString::Printf(TEXT("glow of the engine: %g cold, %g at full throttle, %d coloured meshes"), Cold, Glow(), F.Sim->GetPartExtras()->NumColoured()));
+	{
+		F.Sim->GetSim()->ReadPartWindow(Burning, Items);
+		FString State;
+		for (const FKspPartWindowItem& Item : Items)
+		{
+			State += Item.Name + TEXT("=") + Item.ValueText + TEXT("; ");
+		}
+		for (const FKspMaterialColor& Color : F.Sim->GetSim()->MaterialColors())
+		{
+			State += FString::Printf(TEXT("[%u:%d %s %g %g %g]"), Color.PartId, Color.Node, *Color.Property.ToString(), Color.Color.R, Color.Color.G, Color.Color.B);
+		}
+		AddInfo(FString::Printf(TEXT("glow state %u: %s"), Burning, *State));
+	}
 	TestTrue(TEXT("the running engine glows"), Glow() > Cold + 0.05f);
 	TestTrue(TEXT("the glow reaches a material"), F.Sim->GetPartExtras()->NumColoured() > 0);
 	if (F.Sim->GetPartInstance(Burning))
 	{
-		F.FlightPicture(TEXT("glow_spark"), F.Sim->GetPartInstance(Burning)->Root->GetComponentLocation(), 6.0);
+		const UE::Math::TTransform<double> Frame = F.Sim->GetPartInstance(Burning)->Root->GetComponentTransform();
+		const FVector Up = Frame.GetUnitAxis(EAxis::Z);
+		const FVector Side = FVector::VectorPlaneProject(F.Sim->GetCamera()->GetActorLocation() - Frame.GetLocation(), Up).GetSafeNormal();
+		F.FlightPicture(TEXT("glow_spark"), Frame.GetLocation(), 4.0, Side + Up * 0.1);
 	}
 	return true;
 }
@@ -1225,6 +1242,18 @@ bool FKspFlightDebrisTest::RunTest(const FString&)
 		}
 	}
 	F.FlightPicture(TEXT("debris_shrouds"), F.Sim->GetPartInstance(Flying)->Root->GetComponentLocation(), 14.0);
+	{
+		// from the side the pieces lie on, nearly level with the pad
+		const UE::Math::TTransform<double> Frame = F.Sim->GetPartInstance(Flying)->Root->GetComponentTransform();
+		FVector Toward = FVector::ZeroVector;
+		for (const TPair<uint32, TObjectPtr<AActor>>& Pair : F.Sim->GetDebrisActors())
+		{
+			Toward += Pair.Value->GetActorLocation() - Frame.GetLocation();
+		}
+		const FVector Up = Frame.GetUnitAxis(EAxis::Z);
+		Toward = FVector::VectorPlaneProject(Toward, Up).GetSafeNormal();
+		F.FlightPicture(TEXT("debris_side"), Frame.GetLocation() - Up, 9.0, Toward + Up * 0.35);
+	}
 	F.Tick(60);
 	int32 Index = 0;
 	for (const TPair<uint32, TObjectPtr<AActor>>& Pair : F.Sim->GetDebrisActors())

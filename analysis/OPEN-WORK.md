@@ -35,7 +35,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 15 | Ship, planet and crew information panels, crew portraits, temperature gauges, action group panel in flight, warp and date readouts: core done (WP-43d), drawn in Unreal (WP-UE-43, tests pass 2026-12-30). Left: the kerbal's face in the portrait, the planet resource overlay, a look at the part highlight and `F11` colours in the running game | WP-43 | `KspFlightPanels`, `KspPanelsHost` | S | Unreal | nothing |
 | 16 | Planning a transfer to another planet with the maneuver tool | WP-43 / 44 | `TransferTypeSimple`, `ManeuverTool` | M | the numbers, the search and the maneuver node are in core behind `kspcore_transfer.h` (WP-07b) | the window in Unreal; the alarm of the window (alarm clock on hold) |
 | 17 | Map extras: right-click menus beyond focus and target, launch site and vessel labels, contract orbits, the resource overlay | WP-44 | `MapContextMenuOptions/*`, `SiteNode`, `VesselLabels`, `ContractOrbitRenderer`, `OverlayGenerator` | L | none for the data; Unreal | nothing |
-| 18 | Lamps, window and heat shield colours in the editor (flight draws them since WP-UE-48) | WP-48 | `KspEditorScene.cpp`; `UKspPartExtras` is used by the flight only | S | Unreal | nothing |
+| 18 | done in WP-UE-62: the editor draws the lamps, module colours and closed fairings (`KspUe5.Editor.Extras`) | WP-48 | `KspEditorTests.cpp` | S | Unreal | nothing |
 | 19 | Reentry flames and vapour trails; ground dust under engines. No drawing code found for them | WP-48 | aero effects, `ModuleSurfaceFX` | M | Unreal; game | nothing |
 | 20 | Right light of day and night (the game's ambient and sunlight): unfinished, off by default, its test fails | WP-UE-11e | `KspSceneLight` (#135) | M | Unreal | nothing |
 | 21 | Other worlds look unfinished: water only on Kerbin (Eve and Laythe not ported), detailed ground only on Kerbin, only the KSC has buildings drawn (other launch sites are bare) | WP-UE-11 / 13 | `PQSMod_RemoveQuadMap`, `extract_game_assets.py` | M | game; Unreal | nothing |
@@ -43,7 +43,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 23 | done in WP-FIX-25: a ship docks to itself, holds and undocks, also after a load. Left: a docked port does not turn by its rotation axis (`setTargetRotationLocal` and its neighbours) | WP-25 | `physics/vessel_physics_joints.cpp` | M | none | nothing |
 | 24 | done in WP-28c: engine flames heat and push what they hit | WP-23 | `src/physics/exhaust_damage.cpp` | | | |
 | 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them: done in core (WP-47b, `kspcore_camera.h`); left: using the scene cameras in Unreal | WP-47 | `kspcore_scene_camera_*`, no call in `ue5/` | S | Unreal to see it | WP-47b |
-| 26 | Thrown-off shrouds and broken panels vanish in the shell instead of falling; variant textures (no handling found in `KspShell`), animated glows | WP-UE-10 | `KspPartModel.cpp` | M | Unreal | nothing |
+| 26 | done in WP-UE-62: part variants, thrown-off shrouds and broken panels, clip glows. Left: variant textures are not applied to the procedural fairing panels | WP-UE-10 | `ue5/STATUS.md` (WP-UE-62) | S | Unreal | nothing |
 | 27 | Own craft shadows on water, view from under water, KSC grass colour, clouds (not checked) | WP-UE-11 / 12 | terrain and ocean materials | M | Unreal | nothing |
 | 28 | Flight autosave: done, on by default since WP-FIX-20 (WP-FIX-14 found the cause: KSP's own clean-up of landed debris at the space center) | WP-46c | `KSPCORE_CMD_FLIGHT_AUTOSAVE` | - | none | - |
 | 29 | A new kerbal cannot be generated in a mission; missions start only on the launch pad | WP-54 | `mission_host.cpp` | S | game (name lists) | nothing |
@@ -62,7 +62,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 42 | Alarm clock | WP-43a | branch `wp43a` | M | **user: not planned further** | |
 | 43 | Editor leftovers | WP-40e | branch `wp40e` | S | **user: not planned further** | |
 | 44 | Planting a flag, taking surface samples, sitting in the command seat | rest of WP-32c | `FlagSite`, `KerbalSeat` | M | **user: not planned further** | |
-| 45 | fairing panels are not drawn in the editor (flight draws them since WP-UE-48; how they come off is right since WP-FIX-26) | WP-UE | `ue5/STATUS.md` (WP-UE-48) | S | game | nothing |
+| 45 | done in WP-UE-62: fairing panels are drawn in the editor | WP-UE | `ue5/STATUS.md` (WP-UE-62) | S | none | nothing |
 | 46 | done in WP-FIX-25: "Free Pivot" with its 30 degrees, "Lock Pivot", the grab inside the same ship. Left: a free pivot on an asteroid is not tested (that a claw holds one is, WP-09b) | WP-25 | `physics/active_joint.hpp` | S | none | nothing |
 | 47 | done in WP-FIX-25: reaction wheels free a landed craft from its anchor at once | WP-20 | `PartAddTorque` in `physics/part_forces.cpp` | | | |
 | 48 | A launched craft is under physics at once, in KSP after half a second. Left as it is (WP-FIX-25): it would move every state hash, and all a player would see is the ship settling on its clamps half a second later. The one case with a consequence, ports and claws of one craft that meet at the launch, now waits the half second by itself | WP-20 | `OrbitPhysicsManager.Start`, FlightGlobals.cs:796 | S | none; moves every state hash | not planned |
