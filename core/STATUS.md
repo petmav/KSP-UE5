@@ -12859,7 +12859,8 @@ Code: `physics/active_joint.*` (ActiveJoint.cs, ActiveJointPivot.cs), `PhysicsWo
 
 **A fault found on the way, not of this package**: ctest `transfer` crashed in both complete suites here and in 11 of 60 runs side by side. `PatchedConicSolver::CheckNextManeuver` calculates the patch
 after the last one of the flight plan; the last one points to it (`Orbit::nextPatch`), and it was freed at once. In C# that reference keeps it. The orbit captions read it
-(`ui/flight_panels.cpp`: the name of the next body), so a player with a maneuver node could meet it. Now the solver keeps it (`flightPlanNext`); the test asks for the owner of every patch before it reads it.
+(`ui/flight_panels.cpp`: the name of the next body), so a player with a maneuver node could meet it. Now the solver keeps it (`flightPlanNext`); the test asks for the owner of every patch
+before it reads it, and 60 of 60 runs side by side pass.
 
 **Numbers** (`capi.free_joints`, five flights in the hosted game; `test_free_joints.cpp`, `test_docking.cpp`, `test_contact_scenarios.cpp`)
 
