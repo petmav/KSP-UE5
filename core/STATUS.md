@@ -13349,3 +13349,10 @@ Not ported:
 - `TutorialEditorAdvanced`: the same, and it is 3020 lines of C#.
 - `TutorialDemo`, `TutorialDuna`: no stock save uses them. Making History lessons: out of scope.
 
+
+Defect found by CI and fixed (older than WP-57b; `capi.tutorial_munflight` segfaulted in the linux-rel job only): a
+maneuver node left in the past on a hyperbola gives a flight plan patch with no reference body (the escape search finds a
+NaN time, so `UpdateFromOrbitAtUT` writes nothing). KSP throws there and catches it; the port read through the null
+pointer in `PatchedConics::_CalculatePatch` and again in `ui::BuildPatches`. Both are guarded, one unit test each.
+All twelve tutorial test programs were run once under AddressSanitizer and UBSan (clang, WSL): these two reads were the
+only reports.
