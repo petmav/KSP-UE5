@@ -3,12 +3,18 @@
 // :1210, :1232) and AltitudeFade.DoFade (PQSMod_CelestialBodyTransform.cs:35) between the prefab's 80 and 150 km.
 #include <array>
 #include <cmath>
+#include <cstdio>
+#include <fstream>
 #include <map>
+#include <memory>
 #include <set>
 #include <stdexcept>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "doctest/doctest.h"
+#include "nlohmann/json.hpp"
 
 #include "ksp/terrain/pq.hpp"
 #include "ksp/terrain/pqs_cache.hpp"
@@ -23,6 +29,7 @@ using namespace ksp;
 namespace {
 
 const std::string kFixture = std::string(KSPCORE_TEST_DATA_DIR) + "/wpue11c";
+const std::string kRemoveFixture = std::string(KSPCORE_TEST_DATA_DIR) + "/wpue64";  // EveOcean and LaytheOcean as serialized
 
 // building a PQS rewrites the noise tables and the state of UnityEngine.Random that all tests share
 struct GlobalStateGuard {
@@ -42,7 +49,7 @@ struct Scene {
     PQSCache cache;
     PQSTarget target;
     std::unique_ptr<PQS> sphere = terrain::CreateStockPQS("Kerbin", maps);
-    std::unique_ptr<PQS> ocean = terrain::LoadOceanPQS("Kerbin", kFixture);
+    std::unique_ptr<PQS> ocean = terrain::LoadOceanPQS("Kerbin", kFixture, maps);
     PQSMod_CelestialBodyTransform* cbt = nullptr;
 
     explicit Scene(const Vector3d& at) {
@@ -75,8 +82,9 @@ struct Scene {
             ocean->FrameUpdate();
         }
     }
-    std::vector<PQ*> Drawn() const {
-        std::vector<PQ*> out, stack(ocean->quads.begin(), ocean->quads.end());
+    std::vector<PQ*> Drawn() const { return DrawnOf(*ocean); }
+    static std::vector<PQ*> DrawnOf(const PQS& of) {
+        std::vector<PQ*> out, stack(of.quads.begin(), of.quads.end());
         while (!stack.empty()) {
             PQ* q = stack.back();
             stack.pop_back();
@@ -88,13 +96,104 @@ struct Scene {
     }
 };
 
+// Cracks between drawn quads: an edge of a quad's outline (a triangle edge used once) must be an edge of its neighbour too. An outline edge
+// that has another quad's vertex at its middle is one side of a crack: one quad has twice as many points there. `open` counts the others
+// without a partner (the rim of what is drawn).
+struct Seams {
+    size_t outline = 0, open = 0, cracks = 0;
+    double widest = 0.0;  // the distance between the edge's middle and that vertex, metres
+    std::string where;
+};
+
+Seams FindSeams(const std::vector<PQ*>& drawn, const PQSMeshCache& meshCache) {
+    struct Edge {
+        Vector3d a, b;
+        const PQ* quad;
+    };
+    std::vector<Edge> edges;
+    std::map<std::array<long long, 3>, std::vector<std::pair<Vector3d, const PQ*>>> points;  // the outlines' vertices in 50 m cells
+    const auto cell = [](const Vector3d& p) {
+        return std::array<long long, 3>{std::llround(std::floor(p.x / 50.0)), std::llround(std::floor(p.y / 50.0)), std::llround(std::floor(p.z / 50.0))};
+    };
+    for (const PQ* q : drawn) {
+        const std::vector<int>& idx = meshCache.cacheIndices.at(static_cast<size_t>(q->mesh.triangleSet));
+        std::map<std::pair<int, int>, int> used;
+        for (size_t t = 0; t + 2 < idx.size(); t += 3) {
+            if (idx[t] == idx[t + 1] || idx[t + 1] == idx[t + 2] || idx[t] == idx[t + 2]) continue;  // emptied by PQS.CreateIndexState
+            for (int k = 0; k < 3; ++k) {
+                const int i = idx[t + static_cast<size_t>(k)], j = idx[t + static_cast<size_t>((k + 1) % 3)];
+                ++used[{std::min(i, j), std::max(i, j)}];
+            }
+        }
+        const auto at = [&](int i) { return q->meshOrigin + Vector3d(q->mesh.vertices[static_cast<size_t>(i)]); };
+        for (const auto& [e, n] : used)
+            if (n == 1) {
+                edges.push_back({at(e.first), at(e.second), q});
+                points[cell(at(e.first))].emplace_back(at(e.first), q);
+                points[cell(at(e.second))].emplace_back(at(e.second), q);
+            }
+    }
+    const auto near = [&](const Vector3d& p, const PQ* other, double reach) {  // the distance to the nearest outline vertex of another quad
+        double best = 1e300;
+        const std::array<long long, 3> lo = cell(p - Vector3d(reach, reach, reach)), hi = cell(p + Vector3d(reach, reach, reach));
+        for (long long x = lo[0]; x <= hi[0]; ++x)
+            for (long long y = lo[1]; y <= hi[1]; ++y)
+                for (long long z = lo[2]; z <= hi[2]; ++z)
+                    if (const auto it = points.find({x, y, z}); it != points.end())
+                        for (const auto& [v, q] : it->second)
+                            if (q != other) best = std::min(best, (v - p).magnitude());
+        return best;
+    };
+    Seams out;
+    out.outline = edges.size();
+    for (const Edge& e : edges) {
+        const double length = (e.b - e.a).magnitude();
+        if (near(e.a, e.quad, 0.5) > 0.5 || near(e.b, e.quad, 0.5) > 0.5) ++out.open;
+        const double off = near((e.a + e.b) * 0.5, e.quad, std::min(0.05 * length, 500.0));
+        if (off > 0.05 * length) continue;
+        ++out.cracks;
+        if (off > out.widest) {
+            out.widest = off;
+            out.where = e.quad->name + " (edge state " + std::to_string(e.quad->mesh.triangleSet) + ")";
+        }
+    }
+    return out;
+}
+
+// a PQS of its own, started below `at`, without a parent sphere
+struct Alone {
+    GlobalStateGuard guard;
+    PQSCache cache;
+    PQSTarget target;
+    std::unique_ptr<PQS> sphere;
+
+    Alone(std::unique_ptr<PQS> of, const Vector3d& at) : sphere(std::move(of)) {
+        cache.cachePQInitialCount = 64;
+        target.position = at;
+        sphere->cache = &cache;
+        sphere->SetTarget(&target);
+        sphere->Start();
+    }
+    std::vector<PQ*> Leaves() const {
+        std::vector<PQ*> out, stack(sphere->quads.begin(), sphere->quads.end());
+        while (!stack.empty()) {
+            PQ* q = stack.back();
+            stack.pop_back();
+            if (q->isSubdivided) stack.insert(stack.end(), q->subNodes.begin(), q->subNodes.end());
+            else out.push_back(q);
+        }
+        return out;
+    }
+};
+
 }  // namespace
 
 TEST_CASE("WP-UE-11c ocean settings: absent file or body gives no ocean, a foreign file is refused") {
-    CHECK(terrain::LoadOceanPQS("Kerbin", "") == nullptr);
-    CHECK(terrain::LoadOceanPQS("Kerbin", kFixture + "/nowhere") == nullptr);
-    CHECK(terrain::LoadOceanPQS("Mun", kFixture) == nullptr);
-    const auto o = terrain::LoadOceanPQS("Kerbin", kFixture);
+    terrain::MapLibrary maps{std::string(KSPCORE_DATA_DIR) + "/terrain"};
+    CHECK(terrain::LoadOceanPQS("Kerbin", "", maps) == nullptr);
+    CHECK(terrain::LoadOceanPQS("Kerbin", kFixture + "/nowhere", maps) == nullptr);
+    CHECK(terrain::LoadOceanPQS("Mun", kFixture, maps) == nullptr);
+    const auto o = terrain::LoadOceanPQS("Kerbin", kFixture, maps);
     REQUIRE(o != nullptr);
     CHECK(o->name == "KerbinOcean");
     CHECK(o->radius == 600000.0);
@@ -159,4 +258,90 @@ TEST_CASE("WP-UE-11c the ocean fades between 80 and 150 km, after the land has b
     s.Run(10);
     CHECK(s.ocean->isActive);
     CHECK(!s.Drawn().empty());
+}
+
+// ---- WP-UE-64 ------------------------------------------------------------------------------------------------------------------------------
+
+TEST_CASE("WP-UE-64 PQSMod_RemoveQuadMap takes away the ocean quads that lie below high land (independent reference)") {
+    std::ifstream in(std::string(KSPCORE_TEST_DATA_DIR) + "/wpue64_reference.json", std::ios::binary);
+    REQUIRE(in.good());
+    const nlohmann::json bodies = nlohmann::json::parse(in).at("bodies");
+    REQUIRE(bodies.size() == 2);
+    terrain::MapLibrary maps{std::string(KSPCORE_DATA_DIR) + "/terrain"};
+    for (const auto& [body, ref] : bodies.items()) {
+        CAPTURE(body);
+        const int level = ref.at("level").get<int>();
+        const std::string whole = ref.at("whole").get<std::string>();
+        {
+            std::unique_ptr<PQS> ocean = terrain::LoadOceanPQS(body, kRemoveFixture, maps);
+            REQUIRE(ocean != nullptr);
+            REQUIRE(ocean->childMods.size() == 2);
+            ocean->minLevel = level - 1;
+            ocean->maxLevel = level;
+            ocean->subdivisionThreshold = 1e6;  // PQS.UpdateQuadsInit divides every quad
+            const double radius = ocean->radius;
+            Alone s(std::move(ocean), Vector3d(radius * 1.5, 0.0, 0.0));
+            const std::vector<PQ*> leaves = s.Leaves();
+            REQUIRE(leaves.size() == whole.size());
+            int wrong = 0, gone = 0;
+            std::set<size_t> seen;
+            for (PQ* q : leaves) {
+                q->Build();
+                const std::string path = q->name.substr(s.sphere->name.size() + 1);  // "Xp" and one digit a level
+                REQUIRE(path.size() == 2 + static_cast<size_t>(level));
+                size_t i = static_cast<size_t>((path[0] - 'X') * 2 + (path[1] == 'n' ? 1 : 0));
+                for (size_t k = 2; k < path.size(); ++k) i = i * 4 + static_cast<size_t>(path[k] - '0');
+                CHECK(seen.insert(i).second);
+                wrong += (whole[i] == '0') != q->isForcedInvisible ? 1 : 0;
+                gone += q->isForcedInvisible ? 1 : 0;
+            }
+            CHECK(wrong == 0);
+            CHECK(gone > 0);
+        }
+        for (const nlohmann::json& f : ref.at("flights")) {
+            double at[3];
+            for (size_t k = 0; k < 3; ++k) at[k] = std::strtod(f.at("target").at(k).get<std::string>().c_str(), nullptr);
+            Alone s(terrain::LoadOceanPQS(body, kRemoveFixture, maps), Vector3d(at[0], at[1], at[2]));
+            s.sphere->ActivateSphere();
+            for (int i = 0; i < 3; ++i) s.sphere->FrameUpdate();
+            std::map<std::string, int> built;
+            for (const PQ* q : s.Leaves()) {
+                if (!q->isBuilt) continue;
+                built[q->name] = q->isForcedInvisible ? 0 : 1;
+                if (q->isForcedInvisible) CHECK(!q->rendererEnabled);  // PQ.SetVisible (PQ.cs:778)
+            }
+            CHECK(built == f.at("quads").get<std::map<std::string, int>>());
+        }
+    }
+}
+
+TEST_CASE("WP-UE-64 Kerbin's PQSMod_RemoveQuadMap is switched off, a body without a map is refused") {
+    terrain::MapLibrary maps{std::string(KSPCORE_DATA_DIR) + "/terrain"};
+    CHECK(terrain::LoadOceanPQS("Kerbin", kFixture, maps)->childMods.size() == 1);
+    const auto eve = terrain::LoadOceanPQS("Eve", kRemoveFixture, maps);
+    REQUIRE(eve != nullptr);
+    CHECK(eve->name == "EveOcean");
+    CHECK(eve->maxLevel == 7);
+    terrain::MapLibrary none{std::string(KSPCORE_TEST_DATA_DIR) + "/wpue64"};
+    CHECK_THROWS_AS(terrain::LoadOceanPQS("Laythe", kRemoveFixture, none), std::runtime_error);
+}
+
+TEST_CASE("WP-UE-64 there are no cracks between the quads of the ocean or of the land") {
+    const Vector3d up = Vector3d(0.3, 0.1, -0.8).normalized();
+    const Vector3d across = Vector3d::Cross(up, Vector3d(0.0, 1.0, 0.0)).normalized();
+    Scene s(up * 600070.0);
+    for (int stop = 0; stop < 6; ++stop) {
+        CAPTURE(stop);
+        const double angle = stop * 0.004;  // 2.4 km a stop
+        s.target.position = (up * std::cos(angle) + across * std::sin(angle)) * (600000.0 + (stop == 5 ? 20000.0 : 70.0 + 300.0 * stop));
+        s.Run(30);
+        for (const PQS* of : {s.ocean.get(), s.sphere.get()}) {
+            const Seams seams = FindSeams(Scene::DrawnOf(*of), s.cache.meshCache);
+            CAPTURE(of->name);
+            CAPTURE(seams.where);
+            CAPTURE(seams.widest);
+            CHECK(seams.outline > 1000);
+            CHECK(seams.cracks == 0);
+        }
+    }
 }

@@ -1,0 +1,123 @@
+{
+ "note": "Serialized settings of KSP 1.12.5's KSP_x64_Data/sharedassets9.assets (EveOcean, LaytheOcean); the maps are core/data/terrain/maps",
+ "oceans": {
+  "Eve": {
+   "gameObject": "EveOcean",
+   "mods": [
+    {
+     "class": "PQSMod_RemoveQuadMap",
+     "fields": {
+      "mapDeformity": 0.0,
+      "maxHeight": 0.699999988079071,
+      "minHeight": 0.0,
+      "modEnabled": 1,
+      "modExpansionDisabled": 0,
+      "order": 1,
+      "requirements": 0
+     },
+     "gameObject": "EveOcean/QuadRemoveMap",
+     "pathID": 20383
+    },
+    {
+     "class": "PQSMod_UVPlanetRelativePosition",
+     "fields": {
+      "modEnabled": 1,
+      "modExpansionDisabled": 0,
+      "order": 100,
+      "requirements": 0
+     },
+     "gameObject": "EveOcean/SurfaceQuadUV",
+     "pathID": 20308
+    }
+   ],
+   "origin": {
+    "file": "sharedassets9.assets",
+    "pathID": 20592
+   },
+   "pqs": {
+    "buildTangents": 0,
+    "collapseAltitudeMax": 10000000.0,
+    "collapseAltitudeValue": 16.0,
+    "collapseSeaLevelValue": 2.0,
+    "detailAltitudeMax": 100000.0,
+    "detailAltitudeQuads": 3000.0,
+    "detailSeaLevelQuads": 3000.0,
+    "frameTimeDelta": 0.0,
+    "isFakeBuild": 0,
+    "maxDetailDistance": 2.0,
+    "maxFrameTime": 0.07500000298023224,
+    "maxLevel": 7,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 8.0,
+    "minLevel": 1,
+    "radius": 700000.0,
+    "seed": 1,
+    "subdivisionThreshold": 1.0,
+    "surfaceRelativeQuads": 1,
+    "visRadAltitudeMax": 10000.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadSeaLevelValue": 8.0
+   }
+  },
+  "Laythe": {
+   "gameObject": "LaytheOcean",
+   "mods": [
+    {
+     "class": "PQSMod_RemoveQuadMap",
+     "fields": {
+      "mapDeformity": 0.0,
+      "maxHeight": 0.5,
+      "minHeight": 0.0,
+      "modEnabled": 1,
+      "modExpansionDisabled": 0,
+      "order": 1000,
+      "requirements": 0
+     },
+     "gameObject": "LaytheOcean/QuadRemoveMap",
+     "pathID": 20544
+    },
+    {
+     "class": "PQSMod_UVPlanetRelativePosition",
+     "fields": {
+      "modEnabled": 1,
+      "modExpansionDisabled": 0,
+      "order": 100,
+      "requirements": 0
+     },
+     "gameObject": "LaytheOcean/SurfaceQuadUV",
+     "pathID": 20409
+    }
+   ],
+   "origin": {
+    "file": "sharedassets9.assets",
+    "pathID": 20301
+   },
+   "pqs": {
+    "buildTangents": 0,
+    "collapseAltitudeMax": 10000000.0,
+    "collapseAltitudeValue": 16.0,
+    "collapseSeaLevelValue": 2.0,
+    "detailAltitudeMax": 100000.0,
+    "detailAltitudeQuads": 3000.0,
+    "detailSeaLevelQuads": 3000.0,
+    "frameTimeDelta": 0.0,
+    "isFakeBuild": 0,
+    "maxDetailDistance": 2.0,
+    "maxFrameTime": 0.07500000298023224,
+    "maxLevel": 6,
+    "maxQuadLenghtsPerFrame": 0.029999999329447746,
+    "minDetailDistance": 8.0,
+    "minLevel": 1,
+    "radius": 500000.0,
+    "seed": 1,
+    "subdivisionThreshold": 1.0,
+    "surfaceRelativeQuads": 1,
+    "visRadAltitudeMax": 10000.0,
+    "visRadAltitudeValue": 1.7999999523162842,
+    "visRadSeaLevelValue": 8.0
+   }
+  }
+ },
+ "schema": "ksp-ue5-ocean/1",
+ "tool": "ue5/Tools/extract_ocean_pqs.py, cut to what core reads"
+}
