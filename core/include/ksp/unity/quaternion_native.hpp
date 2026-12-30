@@ -39,6 +39,11 @@ namespace ksp::UnityNative {
 Quaternionf Multiply(const Quaternionf& lhs, const Quaternionf& rhs);
 Quaternionf Inverse(const Quaternionf& q);    // conjugate
 Quaternionf Normalize(const Quaternionf& q);  // q / sqrt(dot(q, q)), float per operation
+// WP-FIX-28: what UnityEngine.Transform keeps of `transform.rotation = q` / `localRotation = q`: NormalizeSafe(q) (identity below 1e-5). Part.orgRot and
+// the rotations of a save are plain fields and stay as they were read; every pose made from them goes through here. Stock files hold rotations that are no
+// unit quaternions (|q| = 1.154 in the training "Go For Orbit"), and q * v is then no rotation. Approximation: a length within the rounding of a float
+// quaternion (| |q|^2 - 1 | < 1e-5) is left as it is, where Unity divides and may change the last digits.
+Quaternionf TransformRotation(const Quaternionf& q);
 // WP-40 (UnityEngine.Quaternion natives the editor maths needs; per-operation float32 like the two above). The ONE implementation in kspcore
 // (WP-24 ModuleCommand::DefaultQuaternionEuler and AutopilotEnvironment::DefaultEulerAngles delegate here).
 // UNVERIFIED: each of the three is written from Unity's documented formulation (Runtime/Math/Quaternion.cpp), NOT captured against the game

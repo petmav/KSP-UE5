@@ -12,6 +12,7 @@
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/physics/krakensbane.hpp"
 #include "ksp/physics/physics_globals.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 #include "ksp/util/ksp_util.hpp"
 #include "ksp/vessel/vessel.hpp"
 
@@ -391,10 +392,10 @@ void Vessel::SetRotation(const Quaternionf& rotation) { SetRotation(rotation, tr
 // Vessel.cs:3723
 void Vessel::SetRotation(const Quaternionf& rotation, bool setPos) {
     if (!loaded) {
-        vesselTransform.rotation = rotation;
+        vesselTransform.rotation = UnityNative::TransformRotation(rotation);
         return;
     }
-    for (Part* part : parts) part->partTransform.rotation = rotation * part->fields.orgRot;
+    for (Part* part : parts) part->partTransform.rotation = UnityNative::TransformRotation(rotation * part->fields.orgRot);
     SyncVesselTransform();
     if (setPos) SetPosition(Vector3d(vesselTransform.position), true);
 }

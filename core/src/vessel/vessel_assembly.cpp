@@ -4,6 +4,7 @@
 #include "ksp/save/game.hpp"
 #include "ksp/save/save_environment.hpp"
 #include "ksp/ship/ship_construction.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 
 namespace ksp {
 
@@ -29,7 +30,7 @@ CraftParts BuildCraftParts(const ShipConstruct& ship, const std::function<const 
         part->fields.symMethod = static_cast<int>(d.symMethod);
         part->fields.persistentId = d.persistentId;
         part->partTransform.position = d.position;
-        part->partTransform.rotation = d.rotation;
+        part->partTransform.rotation = UnityNative::TransformRotation(d.rotation);
         part->fields.attPos = d.attPos;
         part->fields.attPos0 = d.attPos0;
         part->fields.attRotation = d.attRotation;
@@ -126,7 +127,7 @@ std::unique_ptr<Vessel> AssembleVesselFromParts(std::vector<std::unique_ptr<Part
     Part* localRoot = firstPart->localRoot();  // :298 ship.parts[0].localRoot
     for (auto& up : cpParts) {
         up->partTransform.position = options.rootPosition + options.rootRotation * up->fields.orgPos;
-        up->partTransform.rotation = options.rootRotation * up->fields.orgRot;
+        up->partTransform.rotation = UnityNative::TransformRotation(options.rootRotation * up->fields.orgRot);
     }
     vessel->vesselTransform.position = options.rootPosition;
     vessel->vesselTransform.rotation = options.rootRotation;

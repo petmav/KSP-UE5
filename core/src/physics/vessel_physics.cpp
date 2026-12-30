@@ -19,6 +19,7 @@
 #include "ksp/physics/physics_globals.hpp"
 #include "ksp/physics/reference_frame.hpp"
 #include "ksp/unity/mathf.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 #include "vessel_physics_internal.hpp"
 
 namespace ksp::physics {
@@ -158,7 +159,7 @@ namespace {
 PartTransform VesselFrameTransform(const Part& p) {
     PartTransform t;
     t.position = p.fields.orgPos;
-    t.rotation = p.fields.orgRot;
+    t.rotation = UnityNative::TransformRotation(p.fields.orgRot);
     t.localScale = p.partTransform.localScale;
     return t;
 }
@@ -1568,12 +1569,12 @@ void VesselPhysics::Rebuild() {
             states[i] = it->second;
         } else if (rootIt != byPart.end()) {
             const PartPhysicsState& root = rootIt->second;
-            const QuaternionD rootOrg = QuaternionD(vessel_->rootPart->fields.orgRot);
+            const QuaternionD rootOrg = QuaternionD(UnityNative::TransformRotation(vessel_->rootPart->fields.orgRot));
             const QuaternionD rot = root.rotation * QuaternionD::Inverse(rootOrg);  // vessel transform rotation
             const Vector3d origin = root.position - rot * Vector3d(vessel_->rootPart->fields.orgPos);
             PartTransform t;
             t.position = p->fields.orgPos;
-            t.rotation = p->fields.orgRot;
+            t.rotation = UnityNative::TransformRotation(p->fields.orgRot);
             t.localScale = p->partTransform.localScale;
             states[i].position = origin + rot * Vector3d(t.position);
             states[i].rotation = rot * QuaternionD(t.rotation);

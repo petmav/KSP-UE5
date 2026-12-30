@@ -57,6 +57,11 @@ static void hold(kspcore_confignode* root, int attitude, int mode, const char* e
     }
     printf("attitude %d mode %d throttle %.2f: off the SAS direction %8.3f deg, rate %.4f rad/s, thrust %.2f of %.2f kN and off its gimbal angle by %.3f deg, |engine rotation| %.6f\n",
            attitude, mode, throttle, *error, *rate, n.force, n.thrust, *aim, n.rotation_length);
+    /* the thrust along the turned nozzle and as strong as the engine says, whatever the ship's attitude (the gimbal answers one tick later: < 0.2 deg) */
+    CHECK(n.thrust > 0.0 && fabs(n.force - n.thrust) < 1e-3 * n.thrust && *aim < 0.5);
+    CHECK(fabs(n.rotation_length - 1.0) < 1e-5 && n.worst_length < 1e-5);
+    /* the nose stays: before the fix 2.7 deg at throttle 0.1, 85 to 165 deg and up to 2.3 rad/s from 0.2 on */
+    CHECK(*error < 1.5 && *rate < 0.03);
 }
 
 int main(int argc, char** argv) {

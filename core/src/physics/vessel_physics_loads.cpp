@@ -10,6 +10,7 @@
 #include "ksp/core/log.hpp"
 #include "ksp/modules/module_structural.hpp"
 #include "ksp/physics/vessel_physics.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 #include "vessel_physics_internal.hpp"
 
 namespace ksp::physics {
@@ -537,9 +538,9 @@ std::vector<std::unique_ptr<VesselPhysics>> VesselPhysics::Rebind(PhysicsWorld& 
         const auto child = byPart.find(j.child), parent = byPart.find(j.parent);
         if (child == byPart.end() || parent == byPart.end()) continue;
         const PartPhysicsState c = child->second, p = parent->second;
-        const QuaternionD toParent = p.rotation * QuaternionD::Inverse(QuaternionD(j.parent->fields.orgRot));
+        const QuaternionD toParent = p.rotation * QuaternionD::Inverse(QuaternionD(UnityNative::TransformRotation(j.parent->fields.orgRot)));
         const Vector3d place = p.position + toParent * (Vector3d(j.child->fields.orgPos) - Vector3d(j.parent->fields.orgPos));
-        const QuaternionD turn = toParent * QuaternionD(j.child->fields.orgRot) * QuaternionD::Inverse(c.rotation);
+        const QuaternionD turn = toParent * QuaternionD(UnityNative::TransformRotation(j.child->fields.orgRot)) * QuaternionD::Inverse(c.rotation);
         Vector3d back;
         if (j.pulled && j.to != nullptr) {  // the common centre of mass stays where it is
             double mFrom = 0.0, mTo = 0.0;
@@ -576,7 +577,7 @@ std::vector<std::unique_ptr<VesselPhysics>> VesselPhysics::Rebind(PhysicsWorld& 
         if (ref == nullptr) continue;
         const PartPhysicsState& rs = byPart.at(ref);
         // the vessel transform from the reference part's pose and its pristine coordinates (orgPos / orgRot: Vessel.SetPosition rules)
-        const QuaternionD rot = rs.rotation * QuaternionD::Inverse(QuaternionD(ref->fields.orgRot));
+        const QuaternionD rot = rs.rotation * QuaternionD::Inverse(QuaternionD(UnityNative::TransformRotation(ref->fields.orgRot)));
         const Vector3d origin = rs.position - rot * Vector3d(ref->fields.orgPos);
         std::vector<PartPhysicsState> states(v->parts.size());
         for (size_t i = 0; i < v->parts.size(); ++i) {
@@ -588,7 +589,7 @@ std::vector<std::unique_ptr<VesselPhysics>> VesselPhysics::Rebind(PhysicsWorld& 
             }
             PartTransform t;
             t.position = p->fields.orgPos;
-            t.rotation = p->fields.orgRot;
+            t.rotation = UnityNative::TransformRotation(p->fields.orgRot);
             t.localScale = p->partTransform.localScale;
             PartPhysicsState& s = states[i];
             s.position = origin + rot * Vector3d(t.position);
