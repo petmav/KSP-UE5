@@ -1888,5 +1888,5 @@ Cost on the game thread (laptop, rendered tests, 2026-12-31): reading core under
 captures was not measured; the inside is a second full-screen scene and is the part to watch.
 
 Tools: `Tools/extract_iva_kerbals.py`; material `M_KspInterior` (`Scripts/create_materials.ps1 -Only KspCreateInteriorMaterials`). Tests
-(`KspUe5.Interior`, `-Render`, pictures in `Saved/Interior`): `Crew` (Kerbal X: keys, look, zoom, seats, portraits), `Pod` (Mk1, lever,
-orbit), `Plane` (Aeris 3A on the runway).
+(`KspUe5.Interior`, `-Render`, pictures in `Saved/Interior`): `Crew` (Kerbal X: keys, look, zoom, seats, portraits), `Pod` (Mk1, lever, the window
+and orbit), `Plane` (Aeris 3A on the runway).
