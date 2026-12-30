@@ -1684,9 +1684,9 @@ Deviations and limits:
 - shadows only for the 4 lit spot lamps nearest the camera (`ksp.LampShadows`);
 - the editor draws no lamps, module colours or fairing panels (its colour sliders reach core only);
 - the thrown-off shrouds, broken panels, part texture variants and animated glows (OPEN-WORK row 26) are not done;
-- **ComSat Lx**: after Deploy the upper half shells and caps leave (at over a kilometre a second: the force over their small mass), but
-  the two lower half shells settle next to the fairing part and stay there around the payload (positions unchanged from frame 40 to
-  80). The shell draws them where core has them; the cause is in core's collisions and was not examined.
+- ComSat Lx on the pad: the lower half shells settled next to the fairing part around the payload. That was core's and is fixed there
+  (WP-FIX-26, `core/STATUS.md`): they now go out and fall to the ground. The caps and the upper halves leave at over a kilometre a
+  second and are gone after a few frames: that is KSP's own arithmetic. Not looked at again in Unreal.
 
 Tests (`KspUe5.Lamps`, rendered, local only, they read a game copy; pictures in `Saved/Shots/wpue48`): `Flight` (Dynawing at night: U
 by key, every light and material value against core's, docking port glow), `Night` (Crater Crawler and Aeris 3A on the runway: the
