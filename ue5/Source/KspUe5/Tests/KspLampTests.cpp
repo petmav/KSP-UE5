@@ -664,6 +664,7 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 		F.Picture(TEXT("fairing_falling"), At, 22.0);
 	}
 	// a second craft with a bigger fairing: the same from outside
+	FKspGame::Shutdown();
 	{
 		FFlight F(*this);
 		if (!F.Start(TEXT("fairing2"), TEXT("GDLV3.craft")))
