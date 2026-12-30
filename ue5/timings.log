@@ -559,3 +559,25 @@
 2026-12-30 15:14:56  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      52.6 s  rc=0
 2026-12-30 15:24:43  all tests, rendered                              569.3 s  rc=255
 2026-12-30 15:26:23  kx alone                                          26.6 s  rc=255
+2026-12-30 15:31:28  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      42.7 s  rc=0
+2026-12-30 15:32:37  kx dump                                           44.8 s  rc=255
+2026-12-30 15:34:07  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      30.9 s  rc=0
+2026-12-30 15:35:09  kx dump                                           46.1 s  rc=255
+2026-12-30 15:37:51  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      52.9 s  rc=0
+2026-12-30 15:40:16  kx dump                                           57.8 s  rc=255
+2026-12-30 16:03:45  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     532.1 s  rc=0
+2026-12-30 16:05:01  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      64.4 s  rc=0
+2026-12-30 16:05:21  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      19.6 s  rc=0
+2026-12-30 16:09:18  slice, same music                                209.5 s  rc=0
+2026-12-30 16:11:01  build KspUe5Editor Development -Module=KspCoreBridge      92.4 s  rc=0
+2026-12-30 16:22:06  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     663.6 s  rc=6
+2026-12-30 16:25:08  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     166.3 s  rc=0
+2026-12-30 16:33:46  flight screen, spacewalk, HUD, sound, rendered     515.5 s  rc=0
+2026-12-30 16:35:14  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      79.2 s  rc=0
+2026-12-30 16:36:06  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      39.8 s  rc=0
+2026-12-30 16:37:13  mode buttons, map filter, rendered                66.6 s  rc=0
+2026-12-30 16:37:40  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor       5.6 s  rc=0
+2026-12-30 17:47:26  Slice, Shell, Sim, Spike, rendered               479.4 s  rc=0
+2026-12-30 17:49:41  Scatter, rendered                                 56.7 s  rc=0
+2026-12-30 17:50:25  Scenery, Terrain, Textures, rendered              43.4 s  rc=0
+2026-12-30 17:51:02  Sky, rendered                                     35.7 s  rc=0

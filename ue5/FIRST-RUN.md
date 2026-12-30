@@ -23,7 +23,8 @@ once after the build (four new materials `M_KspHall*`; commit them). Look at, in
 
 On the launch pad with a ship that has two tanks and a second part with seats, for example the Slim Shuttle:
 
-* lower left: four buttons. "DOCK": the stages disappear and two lamps LIN / ROT come up; `Space` switches between them and does not stage. "STG" goes back;
+* lower left: four buttons with pictures. The second one (docking): two lamps LIN / ROT come up, the stages stay; `Space` switches between the lamps and does not
+  stage; the same button goes back. The first one hides and shows the stages;
 * right click on a tank, then `Alt` and right click on another one: two windows side by side. "Out" in one: its bar falls, the other one rises, both rows
   show "Stop". Drag a window; "PIN" it and click into the sky: only the pinned one stays;
 * click the cockpit's hatch, "Transfer": the cabins glow light green, the cockpit orange. Click a cabin: the kerbal is there in the crew list. Again, then

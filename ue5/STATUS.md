@@ -815,7 +815,7 @@ missing. `map_values.json` also holds KSP's orbit and node colours, which the ma
 | First-ever spike launch to shaders ready (engine DDC pak present) | 38.7 s (one 7.2 s first-frame hitch) |
 | Truly cold shader compile (`-DDC=Cold`, no engine pak, 8 workers): to `BeginPlay` / to all shaders ready | 351.7 s / 371.6 s (6.2 min) |
 | Incremental game build after all spike changes | 22.3 s |
-| Bridge relink after `kspcore.lib` changed (`-Module=KspCoreBridge`) | 1.6 s (UBT tracks the external lib) |
+| Bridge relink after `kspcore.lib` changed (`-Module=KspCoreBridge`) | 1.6 s (engine of the launcher; with a source build see WP-UE-32, "Relinking") |
 | **WP-UE-01** core cold build, RelWithDebInfo (`core\run_tests.ps1 -BuildOnly`, 4 parallel jobs, machine shared with two other builds) | 571 s |
 | **WP-UE-01** clean Development Editor build (`Binaries` + `Intermediate/Build` deleted, real core + Jolt) | **158.6 s** |
 | **WP-UE-01** clean Development Game build | **144.1 s** |
@@ -1223,7 +1223,8 @@ before launch (181), part variants (182), the switches of the editor-only option
 
 ## Career from the shell: main menu, space center, ways back from a flight (WP-UE-46, branch `wpue46`)
 
-Compiled, not yet run in Unreal (Unreal was on hold). The core side of the sequence is proven by ctest `capi.career_shell`, which makes
+**State 2026-12-30:** the tests `KspUe5.Career.Camera`, `.Panels`, `.Rules`, `.Shell` and `KspUe5.Shell.SceneFlow` pass in Unreal (see "Complete run of 2026-12-30" at the end).
+Nobody has looked at the screens or clicked through the list below yet. The core side of the sequence is proven by ctest `capi.career_shell`, which makes
 the shell's calls in the shell's order: new career, accept a contract, launch, science result, recover, research, facility upgrade,
 save and load, refused launches, "Space Center", tracking station, a science and a sandbox game. It passes with its own stand-in
 career values and with the extracted ones (`KSP_EXTRACTION_ROOT=<repo>/ue5/GameAssets`, local only).
@@ -1262,13 +1263,13 @@ Deviations from KSP:
 Left for a later package: mission control's contract archive filters, the crew's details, R&D's archive of science, part purchase from
 the editor, the lab window, settings, the flight's altimeter recover button, the scenery at the facility's own level.
 
-**With the editor of `wpue41`** (merged in branch `uenext`, compiled only): the VAB and the SPH open from the space center with the
+**With the editor of `wpue41`** (merged in branch `uenext`): the VAB and the SPH open from the space center with the
 ship the editor left there or an empty one, and the editor's exit leads back to the space center (`EditorLogic.exitEditor`), from where
 "Main menu" goes on. The editor screen is made for every editor scene but the hidden one of a launch (`FKspCareerShell::IsLaunching`),
 which keeps the career shell as its view. `KspUe5.Career.Shell` goes into the VAB and back; the tests `KspUe5.Editor.*` leave through
 the space center.
 
-Not run: Unreal is on hold. First start, in order (game: `UnrealEditor.exe ue5/KspUe5.uproject <map> -game -KspMenu`):
+Still to be done by a person; of point 1 only the automation tests have run. In order (game: `UnrealEditor.exe ue5/KspUe5.uproject <map> -game -KspMenu`):
 
 (The list of the whole branch `uenext` is in `ue5/FIRST-RUN.md`.)
 
@@ -1284,9 +1285,10 @@ Not run: Unreal is on hold. First start, in order (game: `UnrealEditor.exe ue5/K
 9. "Main menu", then "Load game": the save loads with the same funds and science.
 10. Escape in a flight: "Space Center" goes back; launch again: "LaunchPad not clear" is shown, only Cancel.
 
-## Debug window, music and interface sounds (WP-UE-58, branch `wpue58`): compiled, not yet run in Unreal
+## Debug window, music and interface sounds (WP-UE-58, branch `wpue58`): tests pass in Unreal, nothing heard yet
 
-**Nothing below was run in Unreal (Unreal is on hold).** The C++ compiles; its automation tests exist and have not run. No picture was seen and nothing was heard.
+**State 2026-12-30:** the five automation tests below pass in Unreal (see "Complete run of 2026-12-30" at the end). The tests
+run without a sound device and take no picture, so nothing has been heard and the window has not been looked at; the click list below is open.
 
 ### Debug window (Alt+F12)
 
@@ -1307,13 +1309,13 @@ one `UAudioComponent` per source (2D, procedural wave, keeps running at volume 0
 the part sounds and plumes of WP-UE-16b. Volumes are core's settings (`settings.cfg`); there is no settings screen. A missing map or clip: one warning
 (`audio: ...`), silence. `Config/DefaultEngine.ini`: `GlobalMinPitchScale=0.01`, else the airspeed loop's pitch 0.3 is clamped to 0.4.
 
-With the screens of WP-UE-46 and WP-UE-41 (merged in branch `uenext`, compiled only): `FKspCareerShell::UpdateMusic` calls `SetFacility` when the
+With the screens of WP-UE-46 and WP-UE-41 (merged in branch `uenext`): `FKspCareerShell::UpdateMusic` calls `SetFacility` when the
 Astronaut Complex, Research and Development, Mission Control or Administration opens and `-1` when it closes (tested in `KspUe5.Career.Shell` up to the
 number it asks for); the editor's building goes to the music as 1 (VAB) or 2 (SPH); a launch from the space center, which goes through an editor scene
 that is not shown, keeps the space center's music. The buttons of those screens are silent, as KSP's are. The pointer over the debug window also keeps
 the editor's camera and clicks away.
 
-### Automation tests (compiled, not run)
+### Automation tests
 
 `KspUe5.Debug.Keys`, `KspUe5.Debug.Model`, `KspUe5.Debug.Window`, `KspUe5.Audio.Plan`, `KspUe5.Audio.Flight`. The same core call order runs and passes now as
 ctest `capi.ue_shell`.
@@ -1329,7 +1331,8 @@ ctest `capi.ue_shell`.
 - `output_peak` is not measured, so the volume normalizer sees silence. The alarm source plays the file core is given, and no alarm clock calls it yet.
 - Biome overlay and middle click set position: the two switches say so in the window.
 - A source's place in its clip is core's clock at each start; it is not re-synchronised while it plays.
-- The play lists draw from `UnityRandom` as MusicLogic.cs does, so with a map loaded the editor and space music move that sequence; the headless runs have no map on this PC.
+- The play lists draw from `UnityRandom` as MusicLogic.cs does, so with a map loaded the editor and space music move that sequence, and with it which asteroids appear.
+  `KspUe5.Slice.KerbalXToOrbit` and its twin in ctest therefore both run the music, from one small map in the repository (see WP-UE-32, "Equal runs").
 - Compile (no Unreal start): `KspCoreBridge`, `KspUi`, `KspShell`, `KspUe5`, `KspUe5Editor` with `-Module`, 6 actions, succeeded, 0 warnings.
 
 ### First start of Unreal: click list
@@ -1354,7 +1357,8 @@ Before it (once, by the user, with the game copy): `python -I ue5\Tools\extract_
 
 ## Everything that waited for the first start, in one branch (branch `uenext`)
 
-`wpue16e`, `wpue14d`, `wpue11e`, `wpue41`, `wpue46` and `wpue58`, one merge commit each, **compiled, not run in Unreal**. The plan of the first session is
+`wpue16e`, `wpue14d`, `wpue11e`, `wpue41`, `wpue46` and `wpue58`, one merge commit each. **State 2026-12-30:** their tests have run in Unreal (see "Complete run of 2026-12-30" at the end);
+the session with a person at the screen is still to come. The plan of that session is
 `FIRST-RUN.md`. All 68 automation tests of the six branches are in; no test of core was dropped.
 The code was then read for what would fail at the first start (branch `uereview`): 22 faults fixed, compiled, not run; `REVIEW-FIRST-RUN.md` lists them
 and what stays open.
@@ -1391,7 +1395,10 @@ Checked without Unreal, on 2026-12-24 with `main` 630088bd merged:
 
 Open: `capi.fx_legacy` crashed once on GitHub (clang, commit c1524938) and passed in the repeat and in every later run. The cause is not known; WP-FIX-16 looks for it.
 
-## The game's VAB and SPH interiors; icons, highlight and labels (WP-UE-47, branch `wpue47`): first run 2026-12-24 (halls drawn); the fixes after it compiled, not yet run
+## The game's VAB and SPH interiors; icons, highlight and labels (WP-UE-47, branch `wpue47`)
+
+**State 2026-12-30:** seen in pictures, with the fixes of the second round (`Saved/Editor/07_highlight`, `20_*`, `21_*`; see "Complete run of 2026-12-30" at the end). Both halls
+stand around the ship with floor, gate, sky, lamps and trucks; the icons stand on their buttons, the captions are whole, the highlight is a rim. Moving the camera by hand is untried.
 
 `Tools/extract_editor_halls.py` reads the eight hall scenes of the unmodded game (`level10` to `level17`) and writes `GameAssets/editor_halls`
 (gitignored; record `Tools/editor_halls_summary.json`: 1107 files, 384 MB, 353 meshes, 198 textures, 194 materials, 0 missing, 1 renderer of the
@@ -1431,7 +1438,9 @@ Also in this package, from the pictures of the first round:
 Tests: `KspUe5.Editor.HallBuild` (every level of both halls, counts, nothing missing), `KspUe5.Editor.HallScreen` (both on screen with a craft;
 pictures `Saved/Editor/20_*`, `21_*` with `-Render`), and in `BuildAndLaunch` checks of the icons, the labels and the highlight.
 
-## Kerbals outside their ship (WP-UE-32, branch `wpue32`): compiled 2026-12-24, not yet run in Unreal
+## Kerbals outside their ship (WP-UE-32, branch `wpue32`)
+
+**State 2026-12-30:** all eight tests pass in Unreal, with pictures (see "Complete run of 2026-12-30" at the end).
 
 What a player can do now: click a hatch or press "EVA" in the crew list, climb down the ladder, walk, jump, fly the jetpack, switch the lamp and the
 helmet, carry things, board again. What happens is core's (WP-32b/32c/33b/33c); the shell draws it and passes the input.
@@ -1461,7 +1470,8 @@ Cost per frame, measured 2026-12-25 (`KspUe5.Eva.Cost`, headless, mean of 200 fr
 | 1 | 3,943 | 0.029 | 0.057 | 0.048 | 0.137 | 0.038 |
 | 20 | 100,598 | 0.170 | 0.358 | 1.868 | 2.412 | 0.058 |
 
-Without a renderer, so the graphics card's share is not in it. With 20 kerbals most of the time goes into moving some 30 components each. Reading a kerbal's
+Without a renderer, so the graphics card's share is not in it. With graphics on 2026-12-30, in two runs with other programs beside them, 20 kerbals took
+3.2 and 6.3 ms on the game thread and then 5.6 and 10.0 ms until the render thread was done. With 20 kerbals most of the time goes into moving some 30 components each. Reading a kerbal's
 model: 0.07 to 0.57 s, once per kind.
 
 **From the game:** meshes, bone weights, bind poses, object trees, clips with their key frames and wrap modes, the clips' layers, blend modes and mixing
@@ -1495,7 +1505,25 @@ back, up, board; then a change of scene; nothing missing, all objects freed), `.
 `.Orbit` (jetpack, puffs, lamp, helmet), `.Missing` (no extraction), `.Cost` (1 and 20 kerbals). With `-Render`: `KspUe5.Eva.Pictures`, files in
 `Saved/ksp/eva/shots`; it wants the game's parts (`KSP_GAME_ROOT`). In ctest: `tools.ue5_eva_extract`, `ue5.eva_pose_data`, `ue5.eva_pose` (all pass).
 
-## The VAB's screen: action groups, amounts, variants, subassemblies (WP-UE-41b, branch `wpue41b`): compiled, not yet run
+**Seen in the pictures** (pad, ladder, orbit, night, all eight kerbals in a row): suits, faces, helmets, backpacks and the hatch window are right. In the shade the
+suits are nearly black; that is the scene's light (OPEN-WORK row 20), the pad and the pod have it too.
+
+### Equal runs
+`KspUe5.Slice.KerbalXToOrbit` flies the same ascent as ctest's `capi.kerbalx_orbit` and compares the end hash. On 2026-12-30 the two differed (`ed25afc287f3686e` and
+`03a5e7d8672dc305`). Unreal was right: above 70 km the music draws from the game's one random generator every frame (MusicLogic.cs:467-469), and since WP-38e asteroids
+are spawned from the same generator. The twin ran no music, so another asteroid appeared at frame 9763; ship, debris and planets were equal to the last bit.
+Now both run the music from `core/tests/data/wp49b/audio_map.json`, and both end with `ed25afc287f3686e` after 15203 frames (`core/STATUS.md`, last section).
+
+### Relinking
+With an engine built from source, a changed `kspcore.lib` alone did not relink the bridge: the build said "Target is up to date" and Unreal went on with the old
+core. The cause is in the engine's build tool (`ActionGraph.IsImportLibraryDependency` takes every library for an import library).
+`KspCoreBridge.Build.cs` now hands the newest write time of core's libraries to the compiler as a definition, so a new library compiles and links the bridge again. Checked on
+2026-12-30: with nothing changed "up to date"; with only the library's time changed the bridge was linked.
+
+## The VAB's screen: action groups, amounts, variants, subassemblies (WP-UE-41b, branch `wpue41b`)
+
+**State 2026-12-30:** all five tests `KspUe5.Editor.*` pass in Unreal (see "Complete run of 2026-12-30" at the end). The pictures `Saved/Editor/11_window` to
+`14_craft_list` show the four features as described here. One flaw: the part window of a part with variants also has a row "variantIndex" with a bare number.
 
 Over core's calls of WP-40d; the craft list uses the fields of WP-FIX-22 (`wpfix22` merged).
 
@@ -1514,7 +1542,8 @@ window (reaction wheel mode, parachute safety, engine plate nodes), and what WP-
 The Unreal half of WP-43b (`core/STATUS.md`).
 
 * **Windows.** A right click on a part opens its window and closes the others. With `Alt` held the others stay (GameSettings.MODIFIER_KEY). "PIN" keeps a
-  window open whatever is clicked; a window is moved by dragging it anywhere outside its buttons. The map hides them all and stops what flows.
+  window open whatever is clicked; a window is moved by dragging it anywhere outside its buttons. Behind the map and in the cockpit view the windows are
+  hidden; core then stops what flows by itself, as KSP does, and the giving side keeps its "Stop" until somebody presses it, also as in KSP.
 * **Fuel.** While two or more windows are open and every one has a resource, its row has the buttons In and Out, then Stop. In fills this part from the
   others, Out empties it into them.
 * **Crew.** The window of a hatch has "Transfer" beside "EVA". Parts with a free seat are then highlighted in light green, full ones and the kerbal's own in
@@ -1523,6 +1552,7 @@ The Unreal half of WP-43b (`core/STATUS.md`).
 | What | Kind |
 |---|---|
 | which windows stay or close, when the buttons are there, speed and end of a transfer, colours of the parts, the messages | the game's (UIPartActionController.cs:390-560, UIPartActionResourceTransfer.cs, PartItemTransfer.cs, Highlighter.cs:255-261) |
+| what lies over what: HUD, part windows, screen messages, dialogs | the game's: the sorting layers of its canvases, printed by `Tools/print_canvas_order.py` (until 2026-12-30 our messages lay under the part windows) |
 | place of a new window | own: right and left of the pointer in turn, so that the windows of a stack of tanks do not cover each other. KSP goes by the part's place and by chance (UIPartActionWindow.cs:1924), and lets the window follow the part |
 | the words In, Out, Stop, PIN | own: the game has symbols, which are not extracted |
 | the modifier key | fixed to both `Alt` keys until key bindings can be changed (OPEN-WORK row 10) |
@@ -1540,9 +1570,30 @@ pressed; the symbol glows while its mode is on). A press is core's (`KSPCORE_CMD
 | What | Kind |
 |---|---|
 | what each press does, what is lit, the hidden stage list that locks staging, the hatch window that closes on a change | the game's (FlightUIModeController.cs:266-386, StageManager.cs:1357, CrewHatchDialog.cs:98) |
-| places and sizes (half the pictures' size) | own: the canvas is not extracted |
+| places and sizes (half the pictures' size, the lamps a little less) | own: the canvas is not extracted |
+| lit and dark pictures in the same place and size | the game's: Unity cuts away the empty rim of a sprite and draws it at its place in the full cell (until 2026-12-30 the cut pictures were stretched: dark symbols were twice too large) |
 | the maneuver button's symbol | matched by its look (`ManNode_Maneuvers`): the prefab's reference is not extracted |
 | a click on LIN or ROT switches as well | own addition; in KSP only `Space` does |
 | the gauges for pitch, yaw, roll and translation, the maneuver mode's editor panel, panels that slide | not built |
 
 Code: `KspUi/KspHudModes.cpp`. Test: `KspUe5.FlightScreen.Modes`.
+
+## Complete run of 2026-12-30 (branch `wpue32`, with `main` b0c684ea2)
+
+`Scripts\test.ps1 -Render`, with the game's files extracted on this PC (halls and kerbals included): **81 of 82 tests passed**, all on the same build. The PC
+reset itself after the first 60 of them (in `KspUe5.Scatter.Views`); the other 22 ran afterwards in four groups, which took 7.8 to 17.2 GB of memory
+(the most: the group with the flight to orbit). The one that failed is `KspUe5.Light.Surfaces`, the unfinished scene light of WP-UE-11e (OPEN-WORK row 20), which is off by default.
+
+| Check | Result |
+|---|---|
+| `KspUe5.Slice.KerbalXToOrbit` against ctest's `capi.kerbalx_orbit` | both `ed25afc287f3686e` after 15203 frames |
+| core on Windows, fresh configure: `ctest` | 181 of 181 passed, none skipped (`capi.eva_real`, `capi.career_real`, `capi.commnet_real` had the extracted files) |
+| unit tests in random order, seeds 11 and 27 | 1322 cases, 2,030,058 assertions, all passed, both times |
+| pictures looked at | flight screen (mode buttons, part windows, map filter), spacewalk, VAB and SPH |
+
+Not covered: sound (the tests run without a sound device), the look of the career screens and of the debug window, anything done by hand.
+
+**Heavy runs take turns.** The user's PC has reset itself several times under load. All scripts in `Scripts` therefore take a turn that is shared by the whole PC, wait for
+24 GB of free memory and limit themselves (32 GB, 16 threads, 8 processes): `core/tools/heavy_run.ps1`. A script may wait a while and says so. `fly.ps1` without `-Shot` does
+not wait. Run the tests in groups (`-Filter "KspUe5.Sky+KspUe5.Ocean"`) instead of the complete set at once. After a reset, the last line without an "end" in
+`%LOCALAPPDATA%\ksp-heavy-run.log` tells what was running.

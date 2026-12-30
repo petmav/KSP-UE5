@@ -3,6 +3,8 @@
 param([string]$Filter = 'KspUe5', [string]$Label = 'headless automation tests', [switch]$Render)
 . "$PSScriptRoot\common.ps1"
 Enter-HeavyRun "unreal test $Filter$(if ($Render) { ' rendered' })"
+# is this test one of those the filter names? (several groups are joined with +)
+function Test-Wanted([string]$Name) { @($Filter.Split('+') | Where-Object { $Name -like "$_*" }).Count -gt 0 }
 $log = Join-Path $ProjRoot 'Saved\Logs\automation.log'
 $report = Join-Path $ProjRoot 'Saved\Automation'
 # The ctest twin of KspUe5.Bridge.JoltStep: steps the same core scenario through the same test ABI and writes its hash to
@@ -17,7 +19,7 @@ if (Test-Path $twin) { & $twin (Join-Path $coreBuild 'kspcore_jolt_step.txt') 20
 # The ctest twin of KspUe5.Slice.HeadlessParity (ctest capi.flight_slice, same arguments as core\tests\CMakeLists.txt): flies PhysProf-M2
 # through the C ABI and writes the final state hash to tests\capi_flight_slice_work\final.hash (about 15 s).
 $slice = Join-Path $coreBuild 'tests\capi_flight_slice.exe'
-if ((Test-Path $slice) -and (('KspUe5.Slice.HeadlessParity' -like "$Filter*") -or ('KspUe5.Input.DeviceParity' -like "$Filter*"))) {
+if ((Test-Path $slice) -and ((Test-Wanted 'KspUe5.Slice.HeadlessParity') -or (Test-Wanted 'KspUe5.Input.DeviceParity'))) {
     $repo = Split-Path -Parent $ProjRoot
     $work = Join-Path $coreBuild 'tests\capi_flight_slice_work'
     New-Item -ItemType Directory -Force -Path $work | Out-Null
@@ -27,7 +29,7 @@ if ((Test-Path $slice) -and (('KspUe5.Slice.HeadlessParity' -like "$Filter*") -o
 # The ctest twin of KspUe5.Slice.KerbalXToOrbit (ctest capi.kerbalx_orbit): the same scripted pilot flies the Kerbal X to orbit through the
 # C ABI and writes the final state hash and frame count to tests\capi_kerbalx_orbit_work\final.hash (about 30 s).
 $orbit = Join-Path $coreBuild 'tests\capi_kerbalx_orbit.exe'
-if ((Test-Path $orbit) -and ('KspUe5.Slice.KerbalXToOrbit' -like "$Filter*")) {
+if ((Test-Path $orbit) -and (Test-Wanted 'KspUe5.Slice.KerbalXToOrbit')) {
     $repo = Split-Path -Parent $ProjRoot
     $work = Join-Path $coreBuild 'tests\capi_kerbalx_orbit_work'
     New-Item -ItemType Directory -Force -Path $work | Out-Null

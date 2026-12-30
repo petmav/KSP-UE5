@@ -7,7 +7,7 @@
  *
  * The game's music runs with it, one update per frame as the shell makes: above 70 km MusicLogic draws from UnityEngine.Random every frame,
  * playing or not (MusicLogic.cs:469), and ScenarioDiscoverableObjects spawns its asteroids from the same generator. Without the music the
- * ship flies the same and the asteroids of the last quarter of the flight are others.
+ * ship flies the same and the asteroids of the last third of the flight are others.
  *
  * argv: 1 game_root  2 data_dir  3 reduced_model_dir  4 saves_dir  5 craft path  6 hash output file  7 audio map  [8: -v]
  */
