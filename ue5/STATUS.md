@@ -2025,3 +2025,6 @@ Deviations: the menu is kept between the HUD's upper bars and the navball (the m
 captions are placed, not pushed apart as KSP does; "View in Tracking Station" is greyed (no way there from a flight); the overlay is a
 second sphere at 1.002 radii with the unlit translucent master; the footer's buttons are text, not KSP's sprites.
 
+**Run here** (rendered): `KspUe5.MapExtras` 2/2; Hud, FlightScreen, Panels, Sky 26/26; Menu, Input, Tools, Career, Editor, Shell, Tutorial,
+Eva 30/31 with no game root (`KspUe5.Tools.Inventory` needs the game's models and passed with a clean copy as the root); Map, Sim, Space,
+Camera, Bridge 8/8.
