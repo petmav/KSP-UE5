@@ -24,7 +24,7 @@ public:
     // VABCamera / SPHCamera by EditorDriver.editorFacility, writing the pose of kspcore_editor_set_camera every frame.
     void StartEditor(EditorHost& editor);
     // SpaceCenterCamera2 at the KSC on `kerbin`, whose pqsController must answer GetSurfaceHeight.
-    void StartSpaceCenter(CelestialBody& kerbin);
+    void StartSpaceCenter(CelestialBody& kerbin, const bool& uiHover);  // uiHover: the input frame's ui_hover_lock
     void Stop();
     bool Active() const;
 

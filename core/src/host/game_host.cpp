@@ -845,7 +845,7 @@ void GameHost::Impl::StartSceneCamera() {
         host->StartEditor(*editor);
     } else if (scene == static_cast<int>(GameScenes::SPACECENTER)) {
         AttachHeightPqs();
-        host->StartSpaceCenter(Kerbin());
+        host->StartSpaceCenter(Kerbin(), uiHover);
     } else {
         return;
     }

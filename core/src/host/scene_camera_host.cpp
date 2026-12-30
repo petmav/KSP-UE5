@@ -113,12 +113,14 @@ void SceneCameraHost::StartEditor(EditorHost& editor) {
     impl_->StartEditorCamera();
 }
 
-void SceneCameraHost::StartSpaceCenter(CelestialBody& kerbin) {
+void SceneCameraHost::StartSpaceCenter(CelestialBody& kerbin, const bool& uiHover) {
     Stop();
     Impl& s = *impl_;
     s.kerbin = &kerbin;
     s.pose = KscOn(kerbin);
     s.ksc = std::make_unique<cameras::SpaceCenterCamera2>();
+    cameras::SpaceCenterCameraEnvironment& env = s.ksc->env;
+    env.pointerOverUI = [&uiHover] { return uiHover; };
     s.ksc->env.surfaceHeight = [&s](const Vector3f& local) {
         PQS* pqs = s.kerbin->pqsController;
         return pqs != nullptr ? pqs->GetSurfaceHeight(s.BodyFixed(local)) - s.kerbin->Radius : 0.0;

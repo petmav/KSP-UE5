@@ -245,3 +245,4 @@ TransmitterEnvironment::{screenMessages} | test | written only while postScreenM
 SerenityMiscEnvironment::{collisionMessages} | test | a record beside partCollision
 VesselPhysicsHost::{stepObserver} | test | an observer of tools/wpfix18/spawn_probe.cpp (WP-FIX-18)
 SafeWriteFault | test | makes a step of a save fail; the game writes without it
+FlightCameraFXEnvironment::{randomValue} | core | the shake draws from a generator of its own, so it cannot move the global generator the simulation reads
