@@ -15,6 +15,7 @@
  * The kerbals' data is SYNTHETIC (tests/data/wp32b), as in capi.eva.
  */
 #include "capi_followups_common.h"
+#include "capi_craft.h"
 #include "kspcore/kspcore_editor.h"
 #include "kspcore/kspcore_eva.h"
 
@@ -78,7 +79,7 @@ static void fly_away(const char* craft) {
     tap(KEY_Z);
     tap(KEY_SPACE);
     frames(150);
-    CHECK(snap()->vessel_count > 1);
+    CHECK(craft_in(snap()) > 1);
 }
 
 static uint32_t kerbal_outside(void) {

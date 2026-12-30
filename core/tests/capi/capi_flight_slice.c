@@ -20,6 +20,7 @@
 
 #include "hud_probe.h"
 #include "capi_autosave_off.h"
+#include "capi_craft.h"
 #include "kspcore/kspcore_c.h"
 
 static int failures = 0;
@@ -320,8 +321,8 @@ int main(int argc, char** argv) {
             printf("frame %d: alt %.1f m, spd %.1f m/s, mach %.3f, vertical %.1f m/s, parts %u, quads +%u -%u, UT %.2f\n", k, v->altitude,
                    (double)v->surface_speed, (double)v->mach, (double)v->vertical_speed, v->part_count, snap->quads_added_count,
                    snap->quads_removed_count, snap->frame.ut);
-        if (snap->vessel_count != 1) {
-            printf("vessel count %u at frame %d (a break or decouple?)\n", snap->vessel_count, k);
+        if (craft_in(snap) != 1) {
+            printf("vessel count %u at frame %d (a break or decouple?)\n", craft_in(snap), k);
         }
     }
 

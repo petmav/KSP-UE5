@@ -10,6 +10,7 @@
  */
 #include "capi_followups_common.h"
 #include "capi_mu_writer.h"
+#include "capi_craft.h"
 
 #define HALF_BASE 0.2
 #define PIVOT 0.17 /* fairingSize1.cfg */
@@ -59,7 +60,7 @@ static void launch(const char* craft) {
     CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
     enter_flight();
     frames(200);
-    CHECK(snap()->vessel_count == 1);
+    CHECK(craft_in(snap()) == 1);
 }
 
 int main(int argc, char** argv) {
@@ -89,7 +90,7 @@ int main(int argc, char** argv) {
     CHECK(part_with_button(active()->id, "DeployFairing", 0) != 0);
     command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(active()->id, "DeployFairing", 0), 0, 0.0, 0.0, "DeployFairing");
     frames(300);
-    CHECK(snap()->vessel_count == 1);
+    CHECK(craft_in(snap()) == 1);
     expect_at("the fairing was deployed", 0.0);
     save("deployed");
     fly("deployed", -1);

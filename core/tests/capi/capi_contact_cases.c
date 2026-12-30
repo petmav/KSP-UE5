@@ -14,6 +14,7 @@
  */
 #include "capi_followups_common.h"
 #include "capi_mu_writer.h"
+#include "capi_craft.h"
 
 #define SEAT 0.2 /* the top of the stand's plate, where the claw and the port stand */
 #define SCALE 1.25 /* the claw's cfg has no rescaleFactor: KSP's default */
@@ -137,9 +138,9 @@ static void let_go(void) {
     load = 0;
     command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(stand, "Decouple", 0), 0, 0.0, 0.0, "Decouple");
     frames(2);
-    CHECK(snap()->vessel_count == 2);
-    for (i = 0; i < 2; ++i)
-        if (snap()->vessels[i].id != stand) load = snap()->vessels[i].id;
+    CHECK(craft_in(snap()) == 2);
+    for (i = 0; i < snap()->vessel_count; ++i)
+        if (snap()->vessels[i].vessel_type != KSPCORE_VESSELTYPE_SPACE_OBJECT && snap()->vessels[i].id != stand) load = snap()->vessels[i].id;
 }
 
 /* the height of the loose probe core's origin over the stand's, along the stand's up axis */
@@ -155,14 +156,14 @@ static double load_height(void) {
 
 static void expect_loose(const char* when, double height) {
     double h = -1.0;
-    int ok = snap()->vessel_count == 2;
+    int ok = craft_in(snap()) == 2;
     if (ok) h = load_height(), ok = h > height - 0.06 && h < height + 0.06;
-    printf("%-66s %u vessels, the load at %.3f m, expected 2 and %.3f%s\n", when, snap()->vessel_count, h, height, ok ? "" : "   WRONG");
+    printf("%-66s %u vessels, the load at %.3f m, expected 2 and %.3f%s\n", when, craft_in(snap()), h, height, ok ? "" : "   WRONG");
     if (!ok) ++failures;
 }
 static void expect_joined(const char* when, const char* module) {
-    const int ok = snap()->vessel_count == 1;
-    printf("%-66s %u vessels, expected 1%s\n", when, snap()->vessel_count, ok ? "" : "   WRONG");
+    const int ok = craft_in(snap()) == 1;
+    printf("%-66s %u vessels, expected 1%s\n", when, craft_in(snap()), ok ? "" : "   WRONG");
     if (ok) return;
     ++failures;
     if (vessel(stand) != NULL && vessel(load) != NULL) printf("    the load at %.3f m\n", load_height());
@@ -248,8 +249,8 @@ int main(int argc, char** argv) {
     if (part_with_button(stand, "Release", 0) == 0) printf("    no button \"Release\"\n");
     else command(KSPCORE_CMD_PART_EVENT, (int)part_with_button(stand, "Release", 0), 0, 0.0, 0.0, "Release");
     frames(3);
-    printf("%-66s %u vessels, expected 2\n", "claw: released", snap()->vessel_count);
-    if (snap()->vessel_count != 2) ++failures;
+    printf("%-66s %u vessels, expected 2\n", "claw: released", craft_in(snap()));
+    if (craft_in(snap()) != 2) ++failures;
 
     launch(claw_out);
     let_go();
