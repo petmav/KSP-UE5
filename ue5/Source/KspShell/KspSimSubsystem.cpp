@@ -1,4 +1,5 @@
 #include "KspSimSubsystem.h"
+#include "KspSpaceObjects.h"
 #include "HAL/FileManager.h"
 #include "KspSettings.h"
 #include "KspSceneryView.h"
@@ -812,6 +813,11 @@ void UKspSimSubsystem::DrawColliderProxies()
 		{
 			continue;
 		}
+		// an asteroid or comet with its body is drawn: no stand-in of the meshless model
+		if (!bAll && SpaceObjects && SpaceObjects->Body(Part.Id))
+		{
+			continue;
+		}
 		TArray<FKspColliderProxy>* Proxies = ColliderCache.Find(Part.Id);
 		if (!Proxies)
 		{
@@ -1099,6 +1105,10 @@ void UKspSimSubsystem::UpdatePartActors()
 				It.Value()->Destroy();
 			}
 			PartInstances.Remove(It.Key());
+			if (SpaceObjects)
+			{
+				SpaceObjects->Forget(It.Key());
+			}
 			PartsWithoutModel.Remove(It.Key());
 			It.RemoveCurrent();
 		}
@@ -1107,6 +1117,26 @@ void UKspSimSubsystem::UpdatePartActors()
 	const double T0 = FPlatformTime::Seconds();
 	KspPartModel::Apply(PartInstances, Sim->Nodes());
 	NodeSeconds += FPlatformTime::Seconds() - T0;
+	// asteroids and comets: the body core builds stands in place of the part model's mesh
+	if (!SpaceObjects)
+	{
+		SpaceObjects = NewObject<UKspSpaceObjects>(this);
+	}
+	for (const FKspVesselState& Vessel : Sim->Vessels())
+	{
+		if (Vessel.VesselType != KspVesselType::SpaceObject)
+		{
+			continue;
+		}
+		for (uint32 I = Vessel.FirstPart; I < Vessel.FirstPart + Vessel.PartCount && int32(I) < Sim->Parts().Num(); ++I)
+		{
+			const uint32 Id = Sim->Parts()[I].Id;
+			if (const TObjectPtr<AActor>* Actor = PartActors.Find(Id); Actor && *Actor)
+			{
+				SpaceObjects->Update(*Sim, Id, **Actor, FKspGame::GetConfig().ExtractionRoot);
+			}
+		}
+	}
 	// heat glow and highlight (KSP: MaterialColorUpdater and Part.Highlight write them to the part's renderers)
 	for (const FKspPartState& Part : Sim->Parts())
 	{
@@ -1195,6 +1225,10 @@ void UKspSimSubsystem::DestroyPartActors()
 	PartActors.Reset();
 	PartInstances.Reset();
 	PartsWithoutModel.Reset();
+	if (SpaceObjects)
+	{
+		SpaceObjects->Reset();
+	}
 }
 
 bool UKspSimSubsystem::FindPartNode(uint32 PartId, int32 Node, FTransform& OutWorld, bool& bOutShown) const

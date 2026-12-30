@@ -22,6 +22,7 @@ class UKspEffectsView;
 class UKspEvaView;
 class SKspMapView;
 class UKspPartAssets;
+class UKspSpaceObjects;
 class UKspSceneryView;
 class UKspSceneLight;
 class UKspSkyView;
@@ -148,6 +149,8 @@ public:
 	double GetHudSeconds() const { return HudSeconds; }
 	/** The part models built so far; null before the first part is drawn. */
 	const UKspPartAssets* GetPartAssets() const { return PartAssets; }
+	/** The bodies of asteroids and comets; null before the first part was drawn. */
+	const UKspSpaceObjects* GetSpaceObjects() const { return SpaceObjects; }
 	/** The component tree of a presented part (the node states of WP-UE-10 are applied to it); null when the part is not presented. */
 	const FKspPartInstance* GetPartInstance(uint32 PartId) const { return PartInstances.Find(PartId); }
 	/** For the editor's highlight rim (KspPartModel::SetColours). */
@@ -294,6 +297,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UKspPartAssets> PartAssets;
+	/** The bodies of asteroids and comets (WP-UE-61). */
+	UPROPERTY(Transient)
+	TObjectPtr<UKspSpaceObjects> SpaceObjects;
 
 	/** Part id -> the actor that draws it. */
 	UPROPERTY(Transient)
