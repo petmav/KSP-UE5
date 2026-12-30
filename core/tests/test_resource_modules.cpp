@@ -1100,7 +1100,7 @@ TEST_CASE("WP-15 ResourceMap.GetAbundance equals the independent Python referenc
     ResourceEnvironment::difficultyResourceAbundance = nullptr;
 }
 
-// WP-FIX-30: with no BiomeName in the request the biome comes from the map (ResourceMap.cs:362, ResourceUtilities.cs:15, CBAttributeMapSO.cs:104).
+// WP-FIX-30: with no BiomeName in the request the biome comes from the map (ResourceMap.cs:362, ResourceUtilities.cs:15, CBAttributeMapSO.cs:109).
 // The rows are tools/wpfix30/biome_reference.py's: its own GetAtt over the game's pixels and tools/wp15's own GetAbundance.
 TEST_CASE("wpfix30: ore abundance follows the biome map") {
     if (!GameAvailable()) return;

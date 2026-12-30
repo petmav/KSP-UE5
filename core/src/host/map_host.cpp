@@ -624,8 +624,8 @@ const PartResourceDefinition* MapHost::OverlayResource() {
     return PartResourceLibrary::Instance()->GetDefinition(name);
 }
 
-// BiomesVisibleInMap.cs:30 (the cheat screen's "biomes visible in map"): the body's biome map (CompileToTexture: its pixels as they are) takes the
-// place of the resource overlay; whichever of the two is set last stays
+// The cheat screen's "biomes visible in map" (the toggle of BiomesVisibleInMap.cs:30): the body's biome map (CompileToTexture: its pixels as they
+// are) takes the place of the resource overlay; whichever of the two is set last stays
 void MapHost::ShowBiomes() {
     CelestialBody* body = CheatOptions::BiomesVisible ? FocusBody() : nullptr;
     const BiomeRaster* raster = body != nullptr && body->BiomeMap ? biome_maps::Find(body->BiomeMap->origin.name) : nullptr;

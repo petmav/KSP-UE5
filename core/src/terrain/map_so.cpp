@@ -214,7 +214,7 @@ MapSO::BilinearCoords MapSO::ConstructBilinearCoords(double x, double y) const {
     return BilinearCoordsOf(x, y, width_, height_);
 }
 
-// MapSO.cs:780's arithmetic for a raster that is not held as a MapSO (the biome maps: ksp/terrain/biome_map.hpp)
+// The arithmetic of ConstructBilinearCoords(double) (MapSO.cs:780) for a raster that is not held as a MapSO (the biome maps: ksp/terrain/biome_map.hpp)
 MapSO::BilinearCoords MapSO::BilinearCoordsOf(double x, double y, int width, int height) {
     BilinearCoords c;
     x = std::fabs(x - dotnet::Math::Floor(x));

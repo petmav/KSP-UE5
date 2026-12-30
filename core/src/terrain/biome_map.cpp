@@ -144,14 +144,14 @@ const BiomeRaster* Find(const std::string& assetName) {
 // ---------------------------------------------------------------------------------------------------------------------
 // CBAttributeMapSO
 
-// CBAttributeMapSO.cs:45
+// CBAttributeMapSO.cs:54
 void CBAttributeMapSO::FormatLocalizationTags() {
     for (size_t num = Attributes.size(); num-- > 0;) Attributes[num].displayname = KSP::Localization::Localizer::Format(Attributes[num].localizationTag);
 }
 
 namespace {
 
-// CBAttributeMapSO.cs:54 (notNear is a field of the attributes in C#; GetAtt is its only reader and every call writes all of them, so it is a
+// The override of GetPixelColor (CBAttributeMapSO.cs:63; notNear is a field of the attributes in C#; GetAtt is its only reader and every call writes all of them, so it is a
 // local here and the look-up stays thread-safe)
 Color PixelColorAt(const CBAttributeMapSO& m, const BiomeRaster& raster, double x, double y, uint8_t* notNear) {
     const MapSO::BilinearCoords c = MapSO::BilinearCoordsOf(x, y, raster.Width(), raster.Height());
@@ -203,7 +203,7 @@ bool UnityColorEquals(const Color& a, const Color& b) {
 
 }  // namespace
 
-// CBAttributeMapSO.cs:104
+// CBAttributeMapSO.cs:109
 const CBAttributeMapSO::MapAttribute* CBAttributeMapSO::GetAtt(double lat, double lon) const {
     const BiomeRaster* raster = biome_maps::Find(origin.name);
     if (raster == nullptr || Attributes.empty() || raster->Width() != width || raster->Height() != height) return nullptr;

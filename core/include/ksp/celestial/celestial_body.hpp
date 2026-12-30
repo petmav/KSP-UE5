@@ -88,13 +88,13 @@ struct CBAttributeMapSO {
     float nonExactThreshold = -1.0f;
     float neighborColorThresh = 0.0009765625f;
 
-    // CBAttributeMapSO.cs:104: the attribute at (lat, lon) in radians. The bitmap is loaded from BiomeMapLibrary when a body is first
+    // The attribute at (lat, lon) in radians (CBAttributeMapSO.cs:109). The bitmap is loaded by biome_maps when a body is first
     // asked (ksp/terrain/biome_map.hpp); nullptr when its file is not there. Throws std::out_of_range where the C# would.
     const MapAttribute* GetAtt(double lat, double lon) const;
-    // CBAttributeMapSO.cs:45
+    // CBAttributeMapSO.cs:54
     void FormatLocalizationTags();
 
-    // CBAttributeMapSO.cs:148 RGBColorSqrMag (managed float code: Mono float rule)
+    // CBAttributeMapSO.cs:150 RGBColorSqrMag (managed float code: Mono float rule)
     static float RGBColorSqrMag(const Color& colA, const Color& colB);
 };
 
