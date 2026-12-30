@@ -699,6 +699,71 @@ static void near_other(player* p, double distance) {
     console(p, line);
 }
 
+/* ---- WP-57c: a slow approach along a part's axis, by stage ------------------------------------------------------------------------- */
+
+/* the part of that model on the player's vessel (`own`) or on another one */
+static const kspcore_part_state* part_named(player* p, const char* model, int own) {
+    const kspcore_snapshot_view* s = kspcore_snapshot(p->sim);
+    uint32_t i;
+    for (i = 0; s && p->vessel && i < s->part_count; ++i)
+        if ((s->parts[i].vessel_id == p->vessel->id) == own && strcmp(kspcore_game_model_name(s->parts[i].model_id), model) == 0) return &s->parts[i];
+    return NULL;
+}
+static void part_up(const kspcore_part_state* q, double up[3]) {
+    const double x = q->rotation[0], y = q->rotation[1], z = q->rotation[2], w = q->rotation[3];
+    up[0] = 2.0 * (x * y - w * z), up[1] = 1.0 - 2.0 * (x * x + z * z), up[2] = 2.0 * (y * z + w * x);
+}
+static void rendezvous_at(player* p, const double at[3], const double v[3]) {
+    char line[200];
+    snprintf(line, sizeof line, "/rendezvous 1 %.10g %.10g %.10g %.10g %.10g %.10g", at[0], at[1], at[2], v[0], v[1], v[2]);
+    console(p, line);
+}
+/* Puts my part `dist` metres short of their part, along my part's own axis, closing at `speed`. "/rendezvous" counts in the target's
+ * orbital frame, so the frame is measured first: four placements at rest, then the wanted one. Returns 1 once it has placed. */
+static int approach(player* p, const char* mine, const char* theirs, double dist, double speed) {
+    static const double probe[4][3] = {{0.0, 100.0, 0.0}, {100.0, 100.0, 0.0}, {0.0, 200.0, 0.0}, {0.0, 100.0, 100.0}};
+    static const double still[3] = {0.0, 0.0, 0.0};
+    static double seen[4][3];
+    static int step = 0;
+    const int phase = p->page_frames - WAIT_BEFORE;
+    const kspcore_part_state *a, *b;
+    double axis[3], other[3], basis[3][3], at[3], v[3];
+    int i, k;
+    if (phase < 0 || phase % 10 != 0) return 0;
+    if (phase == 0) step = 0;
+    a = part_named(p, mine, 1);
+    b = part_named(p, theirs, 0);
+    if (!a || !b) {
+        printf("FAILED approach: no %s or %s\n", mine, theirs);
+        ++failures;
+        return 1;
+    }
+    if (step > 0 && step <= 4)
+        for (i = 0; i < 3; ++i) seen[step - 1][i] = a->position[i] - b->position[i];
+    if (step < 4) {
+        rendezvous_at(p, probe[step], still);
+        ++step;
+        return 0;
+    }
+    if (step > 4) return 1;
+    ++step;
+    part_up(a, axis);
+    part_up(b, other);
+    printf("approach: %s axis . %s axis = %.3f\n", mine, theirs, axis[0] * other[0] + axis[1] * other[1] + axis[2] * other[2]);
+    for (k = 0; k < 3; ++k)
+        for (i = 0; i < 3; ++i) basis[k][i] = (seen[k + 1][i] - seen[0][i]) / 100.0;
+    for (k = 0; k < 3; ++k) {
+        at[k] = probe[0][k];
+        v[k] = 0.0;
+        for (i = 0; i < 3; ++i) {
+            at[k] += basis[k][i] * (-axis[i] * dist - seen[0][i]);
+            v[k] += basis[k][i] * axis[i] * speed;
+        }
+    }
+    rendezvous_at(p, at, v);
+    return 1;
+}
+
 static void pilot_docking(player* p) {
     if (is(p, "grappleDeploy")) {
         if (act(p)) map_view(p, 1);
@@ -760,7 +825,11 @@ static void pilot_asteroid2(player* p) {
     if (is(p, "welcome")) {
         if (p->page_frames == WAIT_BEFORE && enabled_button(p) < 0) arm_claw(p);
         if (p->page_frames > WAIT_BEFORE + 300) press_next(p); /* the claw's animation */
-    } else if (!is(p, "BeginApproach")) {
+    } else if (is(p, "BeginApproach")) {
+        if (act(p)) approach(p, "GrapplingDevice", "PotatoRoid", 25.0, 0.8); /* WP-57c: the catch */
+    } else if (is(p, "lowerPe3")) {
+        if (p->page_frames == WAIT_BEFORE && p->nodes == 0) command(p, KSPCORE_CMD_MANEUVER_ADD, 0, 0, p->ut + 600.0);
+    } else {
         press_next(p);
     }
 }
@@ -844,7 +913,7 @@ int main(int argc, char** argv) {
     } else if (strcmp(mode, "asteroid1") == 0) {
         play(sim, "I_Asteroid1", pilot_asteroid1, 20000, "welcome|rendezvous|mapView|attitude1|attitude2|precision|attitude3|lowerPe3|closeToAsteroid|conclusion|", NULL);
     } else if (strcmp(mode, "asteroid2") == 0) {
-        play(sim, "J_Asteroid2", pilot_asteroid2, 20000, "welcome|grappleDeploy|BeginApproach|", "BeginApproach");
+        play(sim, "J_Asteroid2", pilot_asteroid2, 20000, "welcome|grappleDeploy|BeginApproach|asteroidCatched|alignment|attitude3|lowerPe3|closeToAsteroid|conclusion|", NULL);
     } else if (strcmp(mode, "frommun") == 0) {
         play(sim, "F_MunFlight3", pilot_from_mun, 40000,
              "welcome|eva|flightPlan|readyToLaunch|liftoff|coast|circularize|howToEject|createReturn|burnReturn|warpToKerbin|prepForReentry|reentry|drogueDep|"

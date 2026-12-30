@@ -81,7 +81,7 @@ bool Ported(const std::string& lesson) {
     for (const char* name : {"TutorialFlightBasics", "TutorialFlightSuborbital", "TutorialAscent", "TutorialOrbit101", "TutorialMunFlight1",
                              "TutorialMunDescent", "TutorialFromMun", "TutorialScience",
                              "TutorialDocking", "TutorialAsteroid1", "TutorialAsteroid2",
-                             "TutorialEditor"})
+                             "TutorialEditor", "TutorialEditorMid", "TutorialEditorAdvanced"})
         if (lesson == name) return true;
     return false;
 }
