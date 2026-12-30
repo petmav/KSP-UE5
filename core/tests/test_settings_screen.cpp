@@ -126,7 +126,7 @@ TEST_CASE("wp50b: the rows of an untouched game show the defaults of GameSetting
     GameSettings::SetDefaultValues();
     SettingsScreen s(game.Options());
     ShowAll(s);
-    std::ifstream f(fs::path(__FILE__).parent_path() / "data" / "settings_defaults_reference.json");
+    std::ifstream f(fs::path(KSPCORE_TEST_DATA_DIR) / "settings_defaults_reference.json");
     REQUIRE(f);
     const auto ref = nlohmann::json::parse(f);
     int scalars = 0, keys = 0, left = 0;
