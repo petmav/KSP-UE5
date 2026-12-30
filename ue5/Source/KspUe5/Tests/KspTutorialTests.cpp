@@ -274,7 +274,7 @@ bool FKspTutorialListTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("banner picture: %d"), int32(List->HasBannerPicture())));
 	F.ListPicture(TEXT("list_training_basics"));
 	const FKspTraining* Unported = List->GetView().Entries.FindByPredicate([](const FKspTraining& E) { return !E.bSupported; });
-	if (TestNotNull(TEXT("an entry without its lesson"), Unported))
+	if (Unported) // WP-57c: every stock lesson is ported; checked while one is not
 	{
 		const FString Name = Unported->Name;
 		F.Click(TEXT("entry_") + Name);

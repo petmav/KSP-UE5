@@ -13390,3 +13390,24 @@ Fixed on the way: `ModuleGroundPart::PlayDeployAnimation` read the KSPField `fxG
 is `string.IsNullOrEmpty`). With a part whose cfg has none (the work lamps) the deploy coroutine threw, so the part never counted as on the
 ground, kept its settling weight and no kerbal could pick it up. Same guard for `secondaryTransformName`. `capi.inventory_full` now checks
 `deployedOnGround` after every placing: it fails without the fix (30 record differences) and passes with it.
+
+## WP-57c: the last two construction lessons
+
+`TutorialEditorMid` and `TutorialEditorAdvanced` are ported (`src/tutorial/tutorial_editor_build.cpp`); no entry of the training
+lists is unsupported any more. The C# repeats the whole stack test in each of its `Check_` methods; each lesson here has one test
+that stops after the step asked for.
+
+Core additions: `KSPCORE_CMD_EDITOR_COM_MARKER` and `kspcore_editor_view.com_shown` (the pages of the advanced lesson read the
+marker; the shell has to send the command), the part list's shown category (taken from `kspcore_editor_parts` queries without a
+search), the action panel's selected group for the lesson, and `testdata/GameData-mirror/GameData/Squad/Tutorials/Hopper.craft`
+(was an empty placeholder; origin: the clean install, sha256 in the mirror's `MANIFEST.json`, key `verbatim_other_sha256`).
+
+Tests: `capi.tutorial_editor_mid` and `capi.tutorial_editor_advanced` play both lessons to their last page with the mouse and the
+editor commands (no page forced). `capi.tutorial_asteroid2` now plays to its last page too: the claw closes on the asteroid after
+a placed, slow approach (`/rendezvous`).
+
+Not reached: the docking itself in `TutorialDocking`. Placed 3 m short of the other port the two ports' axes were perpendicular
+(dot -0.08), and `/rendezvous` does not turn a vessel; it needs a player steering the ship.
+
+Known gap, not changed: `EditorLogic::AreAllPartsConnected` and `CountAllSceneParts` walk `Part::allParts`, which in the port also
+holds the part prefabs. The lessons ask the editor host's part list instead; nothing else calls the two functions.

@@ -118,6 +118,11 @@ public:
     int symmetryMode = 0;                                   // :182
     int symmetryModeTmp = 0;                                // :184
     std::string shipNameField, shipDescriptionField;        // shipNameField.text / shipDescriptionField.text
+    // WP-57c: what the construction lessons read of the panels: the part list's shown category (PartCategorizer's active buttons; group as
+    // EditorPartCatalog::Group, "Pods" of the function filter at the start) and whether the centre of mass marker is on (EditorVesselOverlays)
+    int partListGroup = 0;
+    std::string partListCategory = "Pods";
+    bool comMarkerShown = false;
     std::string FlagURL;                                    // EditorLogic.FlagURL
     // the ship being edited (ShipConstruct: the live parts are `ship->liveParts`); owned by the editor (RestoreState replaces it)
     ShipConstruct* ship = nullptr;

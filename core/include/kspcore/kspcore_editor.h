@@ -68,6 +68,7 @@ extern "C" {
 #define KSPCORE_CMD_EDITOR_STAGE_ADD 142    /* i0: stage number after which an empty stage is added (StageManager.AddStageAt) */
 #define KSPCORE_CMD_EDITOR_STAGE_REMOVE 143 /* i0: an empty stage (StageManager.RemoveStageAt) */
 #define KSPCORE_CMD_EDITOR_STAGE_MOVE_PART 144 /* i0: part id, i1: stage number: its stage icon is dropped on that stage */
+#define KSPCORE_CMD_EDITOR_COM_MARKER 184  /* WP-57c: the centre of mass overlay button (needs a part) */
 
 /* ---- scene ------------------------------------------------------------------------------------------------------------------------- */
 
@@ -276,6 +277,7 @@ typedef struct kspcore_editor_view {
     float col[3], col_direction[3];
 
     float spawn_point[3];      /* where the root part appears: the camera's first target */
+    uint8_t com_shown;         /* WP-57c: the centre of mass marker is on (KSPCORE_CMD_EDITOR_COM_MARKER) */
 } kspcore_editor_view;
 /* 1 in an editor scene (after its first frame), 0 otherwise. */
 int kspcore_editor_get(kspcore_sim* sim, kspcore_editor_view* out);
