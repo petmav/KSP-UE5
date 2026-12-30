@@ -45,7 +45,7 @@ public:
     PartTransferHost& operator=(const PartTransferHost&) = delete;
 
     void SetWindows(const uint32_t* partIds, size_t count);
-    void Update();                   // UIPartActionController.UpdateFlight; not while the game is paused
+    void UpdateActiveWindows();      // UIPartActionController.UpdateFlight; not while the game is paused
     void LateUpdate(bool escapeUp);  // PartItemTransfer.cs:205
     bool Command(const kspcore_command& c);
 
@@ -59,13 +59,13 @@ private:
 
     void Resolve();
     bool ShowTransfers(Part& part, int resourceId) const;
-    void SetupTransfer(const RowPtr& row);
-    bool CreateList(Window& w, bool clearFirst);
+    void SetupResourceTransfer(const RowPtr& row);
+    bool CreatePartList(Window& w, bool clearFirst);
     void OnOpened(Window& w);
-    bool RowValid(const Row& row) const;
-    void UpdateRow(Row& row);
+    bool IsItemValid(const Row& row) const;
+    void UpdateItem(Row& row);
     void Press(uint32_t partId, const std::string& resource, FlowState direction);
-    void StartCrew(uint32_t partId, const std::string& name);
+    void OnTransferBtn(uint32_t partId, const std::string& name);
     void FlushCrew();
 
     std::vector<std::unique_ptr<Window>> windows_, hidden_;  // UIPartActionController.windows / hiddenWindows

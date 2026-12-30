@@ -1843,7 +1843,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     }
     KSP_FRAME_LAP("update: patched conics");
     transfer.Frame(componentVessel, solver.get(), im.unscaledDeltaTime);  // WP-07b: ManeuverTool.Update
-    if (!FlightDriver::pause) partTransfer.Update();  // WP-43b: UIPartActionController.UpdateFlight (UIPartActionController.cs:227)
+    if (!FlightDriver::pause) partTransfer.UpdateActiveWindows();  // WP-43b: UIPartActionController.UpdateFlight (UIPartActionController.cs:227)
     if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
     KSP_FRAME_LAP("update: delta-v");
     models->Update();

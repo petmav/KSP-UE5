@@ -96,7 +96,7 @@ bool PartTransferHost::ShowTransfers(Part& part, int resourceId) const {
 }
 
 // UIPartActionController.cs:847
-void PartTransferHost::SetupTransfer(const RowPtr& row) {
+void PartTransferHost::SetupResourceTransfer(const RowPtr& row) {
     const auto contains = [](const std::vector<std::weak_ptr<Row>>& list, const RowPtr& r) {
         return std::any_of(list.begin(), list.end(), [&](const std::weak_ptr<Row>& w) { return w.lock() == r; });
     };
@@ -109,8 +109,8 @@ void PartTransferHost::SetupTransfer(const RowPtr& row) {
     if (!contains(transfers_, row)) transfers_.push_back(row);
 }
 
-// UIPartActionResourceTransfer.cs:84
-bool PartTransferHost::RowValid(const Row& row) const {
+// UIPartActionResourceTransfer.cs:71
+bool PartTransferHost::IsItemValid(const Row& row) const {
     if (row.part == nullptr || row.part->State() == PartStates::DEAD || row.resource == nullptr) return false;
     for (const std::weak_ptr<Row>& t : row.targets)
         if (t.expired()) return false;
@@ -118,11 +118,11 @@ bool PartTransferHost::RowValid(const Row& row) const {
 }
 
 // UIPartActionWindow.cs:351 with SetupResourceControls (:978), for the transfer rows. False: the window has nothing to work with.
-bool PartTransferHost::CreateList(Window& w, bool clearFirst) {
+bool PartTransferHost::CreatePartList(Window& w, bool clearFirst) {
     if (w.part == nullptr) return false;
     if (clearFirst) w.rows.clear();
     for (size_t i = w.rows.size(); i-- > 0;)
-        if (!RowValid(*w.rows[i])) w.rows.erase(w.rows.begin() + static_cast<std::ptrdiff_t>(i));
+        if (!IsItemValid(*w.rows[i])) w.rows.erase(w.rows.begin() + static_cast<std::ptrdiff_t>(i));
     const int count = static_cast<int>(w.part->Resources.Count());
     for (int i = 0; i < count; ++i) {
         PartResource& r = w.part->Resources.At(i);
@@ -138,18 +138,18 @@ bool PartTransferHost::CreateList(Window& w, bool clearFirst) {
             row->resourceId = id;
             row->part = w.part;
             row->resource = &r;
-            SetupTransfer(row);
+            SetupResourceTransfer(row);
             w.rows.push_back(std::move(row));
         } else if (at != w.rows.end()) {
             w.rows.erase(at);
         }
     }
-    for (size_t i = 0; i < w.rows.size(); ++i) UpdateRow(*w.rows[i]);
+    for (size_t i = 0; i < w.rows.size(); ++i) UpdateItem(*w.rows[i]);
     return true;
 }
 
-// UIPartActionResourceTransfer.cs:97 UpdateItem
-void PartTransferHost::UpdateRow(Row& row) {
+// UIPartActionResourceTransfer.cs:101
+void PartTransferHost::UpdateItem(Row& row) {
     const double universalTime = Planetarium::GetUniversalTime();
     if (row.state == FlowState::In) {
         bool stop = row.resource->amount >= row.resource->maxAmount || row.transferFraction == 0.0;
@@ -184,16 +184,16 @@ void PartTransferHost::UpdateRow(Row& row) {
     row.lastUT = universalTime;
 }
 
-// UIPartActionController.cs:485-503, after a window was made or shown again
+// The end of SelectPart (UIPartActionController.cs:485-503): after a window was made or shown again
 void PartTransferHost::OnOpened(Window& w) {
     if (w.rows.empty()) return;
     const int id = w.rows.front()->resourceId;
     for (auto& other : windows_) {
         const bool has = std::any_of(other->rows.begin(), other->rows.end(), [&](const RowPtr& r) { return r->resourceId == id; });
         if (has) {
-            for (const RowPtr& r : other->rows) SetupTransfer(r);
+            for (const RowPtr& r : other->rows) SetupResourceTransfer(r);
         } else if (other->part != nullptr) {
-            CreateList(*other, true);  // ContainsResourceControl: ShowTransfers has made sure that it has the resource
+            CreatePartList(*other, true);  // ContainsResourceControl: ShowTransfers has made sure that it has the resource
         }
     }
 }
@@ -233,26 +233,26 @@ void PartTransferHost::SetWindows(const uint32_t* partIds, size_t count) {
             windows_.push_back(std::make_unique<Window>());
             windows_.back()->partId = partIds[n];
             windows_.back()->part = part;
-            CreateList(*windows_.back(), true);
+            CreatePartList(*windows_.back(), true);
         }
         OnOpened(*windows_.back());
     }
 }
 
-// UIPartActionController.cs:276 UpdateActiveWindows
-void PartTransferHost::Update() {
+// UIPartActionController.cs:276
+void PartTransferHost::UpdateActiveWindows() {
     FlushCrew();
     if (windows_.empty()) return;
     Resolve();
     transfers_.clear();
     if (InputLockManager::IsAllLocked(ControlTypes::All)) return;  // UIPartActionWindow.cs:1789
     std::vector<bool> gone(windows_.size(), false);
-    for (size_t i = windows_.size(); i-- > 0;) gone[i] = !CreateList(*windows_[i], false);
+    for (size_t i = windows_.size(); i-- > 0;) gone[i] = !CreatePartList(*windows_[i], false);
     for (size_t i = windows_.size(); i-- > 0;)
         if (gone[i]) windows_.erase(windows_.begin() + static_cast<std::ptrdiff_t>(i));
 }
 
-// UIPartActionResourceTransfer.cs:184 / :206 / :228
+// The three buttons: OnBtnIn, OnBtnOut and OnBtnStop (UIPartActionResourceTransfer.cs:184, 206, 228)
 void PartTransferHost::Press(uint32_t partId, const std::string& resource, FlowState direction) {
     if (!InputLockManager::IsUnlocked(ControlTypes::TWEAKABLES_ANYCONTROL)) return;  // transferRequiresFullControl is never set
     Resolve();
@@ -307,8 +307,8 @@ std::vector<PartTransferHost::RowView> PartTransferHost::Rows(uint32_t partId) c
 
 // ---- crew ------------------------------------------------------------------------------------------------------------------------
 
-// CrewHatchController.cs:200 OnTransferBtn
-void PartTransferHost::StartCrew(uint32_t partId, const std::string& name) {
+// CrewHatchController.cs:185
+void PartTransferHost::OnTransferBtn(uint32_t partId, const std::string& name) {
     if (crew_ || PartItemTransfer::Instance != nullptr) return;  // CrewHatchController.cs:102: no dialog while one runs
     Part* part = loadedPart ? loadedPart(partId) : nullptr;
     if (part == nullptr || part->vessel == nullptr) return;
@@ -356,7 +356,7 @@ bool PartTransferHost::Command(const kspcore_command& c) {
             if (c.i1 >= KSPCORE_RESOURCE_TRANSFER_NONE && c.i1 <= KSPCORE_RESOURCE_TRANSFER_IN)
                 Press(static_cast<uint32_t>(c.i0), text, static_cast<FlowState>(c.i1));
             return true;
-        case KSPCORE_CMD_CREW_TRANSFER_START: StartCrew(static_cast<uint32_t>(c.i0), text); return true;
+        case KSPCORE_CMD_CREW_TRANSFER_START: OnTransferBtn(static_cast<uint32_t>(c.i0), text); return true;
         case KSPCORE_CMD_CREW_TRANSFER_PICK:
             // PartSelector: the click on a highlighted part. After the move the object waits a frame for the interiors (CrewTransfer.cs:98).
             if (crew_ && !crewDone_ && crew_->tgtPart == nullptr) {
