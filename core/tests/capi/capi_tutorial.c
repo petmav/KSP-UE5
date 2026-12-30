@@ -498,7 +498,8 @@ static void command_text(player* p, int kind, int i0, const char* text) {
 
 static const char* console(player* p, const char* line) {
     const char* text = "";
-    if (kspcore_console_execute(p->sim, line, &text) != KSPCORE_CONSOLE_OK) {
+    /* "/setposition" warns when the ground is close: it has moved the vessel all the same */
+    if (kspcore_console_execute(p->sim, line, &text) != KSPCORE_CONSOLE_OK && !(text && strncmp(text, "Warning", 7) == 0)) {
         printf("FAILED console %s: %s\n", line, text ? text : "");
         ++failures;
     }
@@ -508,7 +509,7 @@ static const char* console(player* p, const char* line) {
 /* "/setorbit body sma ecc inc lan lpe mna" */
 static void set_orbit(player* p, const char* body, double sma, double ecc, double mna) {
     char line[256];
-    snprintf(line, sizeof line, "/setorbit %s %.10g %.10g 0 0 0 %.10g", body, sma, ecc, mna);
+    snprintf(line, sizeof line, "/setorbit %s %.10g %.10g 0 0 0 %.10g force", body, sma, ecc, mna); /* force: below the safe orbit on purpose */
     console(p, line);
 }
 
@@ -552,7 +553,7 @@ static void search_node(player* p, double dv, double step_seconds) {
         if (phase == 19) command(p, KSPCORE_CMD_TUTORIAL_PRESS, enabled_button(p), (int)p->win.serial, 0.0);
         return;
     }
-    if (p->node_try > 120) return;
+    if (p->node_try > 400) return;
     if (phase == 0) {
         if (p->nodes) command(p, KSPCORE_CMD_MANEUVER_REMOVE, 0, 0, 0.0);
     } else if (phase == 1) {
@@ -607,7 +608,11 @@ static void pilot_mun_flight(player* p) {
 }
 
 static void pilot_mun_descent(player* p) {
-    if (is(p, "refineDO")) {
+    if (is(p, "burnDOI")) {
+        /* by stage: the save's node flown means the node gone */
+        if (act(p) == 2) command(p, KSPCORE_CMD_MANEUVER_REMOVE, 0, 0, 0.0);
+        if (p->acted) press_next(p);
+    } else if (is(p, "refineDO")) {
         /* by stage: periapsis 6000 m, apoapsis 30 km, at the apoapsis */
         if (act(p) == 2) set_orbit(p, "Mun", 218000.0, 24.0 / 436.0, 180.0);
         if (p->acted) press_next(p);
@@ -647,17 +652,21 @@ static void pilot_from_mun(player* p) {
         if (p->acted) press_next(p);
     } else if (is(p, "createReturn")) {
         p->gated = p->acted = 1;
-        search_node(p, 280.0, 60.0);
+        search_node(p, 280.0, 9.0);
     } else if (is(p, "burnReturn")) {
         /* by stage: the node gone, on a return orbit with its periapsis at 25 km */
         if (p->page_frames == WAIT_BEFORE) {
             command(p, KSPCORE_CMD_MANEUVER_REMOVE, 0, 0, 0.0);
-            set_orbit(p, "Kerbin", 6062500.0, 0.8969072, 180.0);
+            set_orbit(p, "Kerbin", 6062500.0, 0.8969072, 3.14159);
         }
         press_next(p);
     } else if (is(p, "warpToKerbin")) {
-        if (act(p) == 2) set_orbit(p, "Kerbin", 6062500.0, 0.8969072, 359.6);
-    } else if (is(p, "prepForReentry") || is(p, "reentry") || is(p, "drogueDep")) {
+        if (act(p) == 2) set_orbit(p, "Kerbin", 6062500.0, 0.8969072, 6.2682); /* just before the periapsis, under 120 km */
+    } else if (is(p, "prepForReentry")) {
+        p->gated = p->acted = 1; /* the save's vessel has no "stackDecoupler": the lesson's page passes by itself, as in KSP */
+        map_view(p, 0);
+    } else if (is(p, "reentry") || is(p, "drogueDep")) {
+        map_view(p, 0); /* the staging key in the flight view */
         if (act(p)) stage(p);
     } else if (is(p, "mainDep")) {
         if (act(p) == 2) set_height(p, "Kerbin", 3.0);
@@ -673,6 +682,7 @@ static void pilot_from_mun(player* p) {
 static void target_other(player* p) {
     const kspcore_snapshot_view* s = kspcore_snapshot(p->sim);
     uint32_t i;
+    for (i = 0; verbose && s && i < s->vessel_count; ++i) printf("vessel %d %s\n", (int)s->vessels[i].id, s->vessels[i].name);
     for (i = 0; s && i < s->vessel_count; ++i)
         if (p->vessel && s->vessels[i].id != p->vessel->id) {
             command(p, KSPCORE_CMD_SET_TARGET_VESSEL, s->vessels[i].id, 0, 0.0);
@@ -691,7 +701,7 @@ static void near_other(player* p, double distance) {
 
 static void pilot_docking(player* p) {
     if (is(p, "grappleDeploy")) {
-        if (act(p) == 2) map_view(p, 1);
+        if (act(p)) map_view(p, 1);
     } else if (is(p, "BeginApproach")) {
         if (act(p) == 2) target_other(p);
     } else if (is(p, "alignment")) {
@@ -700,6 +710,9 @@ static void pilot_docking(player* p) {
     } else if (is(p, "attitude3")) {
         if (p->page_frames == WAIT_BEFORE && enabled_button(p) < 0) near_other(p, 2000.0);
         if (p->page_frames > WAIT_BEFORE) press_next(p);
+    } else if (is(p, "closeToAsteroid")) {
+        if (p->page_frames == WAIT_BEFORE) near_other(p, 2000.0); /* at rest beside it */
+        press_next(p);
     } else if (is(p, "beginApproach")) {
         if (act(p) == 2) near_other(p, 50.0);
     } else {
@@ -709,7 +722,7 @@ static void pilot_docking(player* p) {
 
 static void pilot_asteroid1(player* p) {
     if (is(p, "rendezvous")) {
-        if (act(p) == 2) map_view(p, 1);
+        if (act(p)) map_view(p, 1);
     } else if (is(p, "precision")) {
         const int a = act(p);
         if (a == 2) target_other(p);
@@ -827,11 +840,11 @@ int main(int argc, char** argv) {
              "welcome|overview|burnDOI|refineDO|warpPe|warpingPe|retroBraking|finalDescent|softLanding|summary|", NULL);
     } else if (strcmp(mode, "docking") == 0) {
         play_in(sim, KSPCORE_SCENE_FLIGHT, "G_Docking", pilot_docking, 20000,
-                "welcome grappleDeploy BeginApproach asteroidCatched alignment attitude3 lowerPe3 closeToAsteroid beginApproach conclusion conclusion2 conclusion3", "conclusion3");
+                "welcome|grappleDeploy|BeginApproach|asteroidCatched|alignment|attitude3|lowerPe3|closeToAsteroid|beginApproach|conclusion|conclusion2|conclusion3|", "conclusion3");
     } else if (strcmp(mode, "asteroid1") == 0) {
-        play(sim, "I_Asteroid1", pilot_asteroid1, 20000, "welcome rendezvous mapView attitude1 attitude2 precision attitude3 lowerPe3 closeToAsteroid conclusion", NULL);
+        play(sim, "I_Asteroid1", pilot_asteroid1, 20000, "welcome|rendezvous|mapView|attitude1|attitude2|precision|attitude3|lowerPe3|closeToAsteroid|conclusion|", NULL);
     } else if (strcmp(mode, "asteroid2") == 0) {
-        play(sim, "J_Asteroid2", pilot_asteroid2, 20000, "welcome grappleDeploy BeginApproach", "BeginApproach");
+        play(sim, "J_Asteroid2", pilot_asteroid2, 20000, "welcome|grappleDeploy|BeginApproach|", "BeginApproach");
     } else if (strcmp(mode, "frommun") == 0) {
         play(sim, "F_MunFlight3", pilot_from_mun, 40000,
              "welcome|eva|flightPlan|readyToLaunch|liftoff|coast|circularize|howToEject|createReturn|burnReturn|warpToKerbin|prepForReentry|reentry|drogueDep|"

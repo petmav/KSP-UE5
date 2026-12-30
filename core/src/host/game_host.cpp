@@ -25,6 +25,7 @@
 #include "scene_hooks.hpp"
 #include "eva_host.hpp"
 #include "mission_host.hpp"
+#include "ksp/tutorial/tutorial_scenario.hpp"
 #include "tutorial_host.hpp"
 #include "career_host.hpp"
 #include "ksp/ui/settings_screen.hpp"
@@ -839,6 +840,7 @@ GameHost::Impl::Impl() {
     tutorial = std::make_unique<TutorialHost>(GameProcess::Config().gameRoot, GameProcess::Config().dataDir, GameProcess::Config().savesDir, [this] {
         if (flight) flight->EnterMapView();
     });
+    tutorial::TutorialEnvironment::Current().editorParts = [this] { return editor ? static_cast<int>(editor->CollectParts().size()) : 0; };  // WP-57b
     spaceCenter = std::make_unique<SpaceCenterHost>(career);
 }
 

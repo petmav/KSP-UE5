@@ -34,6 +34,7 @@ struct TutorialEnvironment {
     std::function<bool()> navBallManeuverMode;            // NavBallToggle.ManeuverModeActive
     std::function<float()> screenWidth;                   // Screen.width
     std::function<bool()> rndArchivesShown;               // RDController's archives panel
+    std::function<int()> editorParts;     // WP-57b: the parts of the editor scene (Part.allParts without the prefabs)
     static TutorialEnvironment& Current();
 };
 

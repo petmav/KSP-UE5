@@ -199,6 +199,7 @@ static size_t listed(void) {
     const kspcore_editor_part_resource_info* res = NULL;
     memset(&q, 0, sizeof q);
     q.struct_size = sizeof q;
+    q.group = -1; /* every part that has a category */
     return kspcore_editor_parts(sim, &q, &parts, &res);
 }
 static uint32_t ship_part(const char* name) {
@@ -323,6 +324,7 @@ int main(int argc, char** argv) {
     press();
     expect("parachuteParams");
     no_next(0);
+    set_field(chute, "deployAltitude", 500.0); /* the slider starts at the 1000 m the page wants */
     set_field(chute, "minAirPressureToOpen", 0.2);
     no_next(0);
     set_field(chute, "deployAltitude", 1000.0);

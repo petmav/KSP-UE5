@@ -544,6 +544,7 @@ private:
         Emote(warp, "anim_true_thumbsUp");
         warp->SetAdvanceCondition([] { return Av() != nullptr && Av()->mainBody()->isHomeWorld && Av()->altitude <= 120000.0; });
 
+        // the stock save's vessel has a Decoupler.1 and no "stackDecoupler" (another vessel of the save has one): the page passes at once, as in the C#
         TutorialPage* prep = Page("prepForReentry", "#autoLOC_316376", {Label(Loc("#autoLOC_316388"))});
         OnEnter(prep, [this] {
             instructor.StopRepeatingEmote();

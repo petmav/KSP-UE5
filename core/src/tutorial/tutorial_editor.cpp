@@ -41,7 +41,14 @@ bool PodWithChute(const std::vector<Part*>& list) {
     return top != nullptr && NameOf(top) == "parachuteSingle";
 }
 
-int SceneParts() { return Logic() != nullptr ? Logic()->CountAllSceneParts(false) : 0; }
+// EditorLogic.CountAllSceneParts (EditorLogic.cs:5421): KSP's part prefabs are inactive and so not in Part.allParts, the port's are; the
+// parts of the editor scene are asked from the host (a part held on the cursor is not counted, as in the C#)
+int SceneParts() {
+    const TutorialEnvironment& env = TutorialEnvironment::Current();
+    if (Logic() == nullptr || !env.editorParts) return 0;
+    const int count = env.editorParts();
+    return Logic()->SelectedPart() != nullptr ? count - 1 : count;
+}
 
 class TutorialEditor : public PagedLesson {
 public:
