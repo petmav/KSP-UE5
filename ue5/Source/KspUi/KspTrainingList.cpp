@@ -14,13 +14,13 @@
 
 namespace
 {
-	// ScenarioLoadDialog's prefab: the window, the list and the right column, the banner of the game's files and the description's height
+	// ScenarioLoadDialog's prefab: the window, the list and the right column, the banner of the game's files; the description takes what the
+	// title leaves of the height
 	constexpr float WindowWidth = 540.0f;
 	constexpr float ListWidth = 212.0f;
 	constexpr float RightWidth = 322.0f;
 	constexpr float BannerHeight = 120.0f;
 	constexpr float BodyHeight = 430.0f;
-	constexpr float DescriptionHeight = 243.0f;
 
 	const FLinearColor TitleColor(FColor(255, 209, 0));
 	const FLinearColor TextColor(FColor(199, 202, 183));
@@ -168,11 +168,11 @@ void SKspTrainingList::Rebuild()
 			SNew(SKspRichText).Text(Entry->LinkCaption + TEXT(": ") + Entry->LinkUrl).Width(RightWidth - 30.0f).Font(Font).Color(TitleColor)
 		];
 	}
-	Right->AddSlot().AutoHeight()
+	Right->AddSlot().FillHeight(1.0f)
 	[
 		SNew(SBorder).BorderImage(White()).BorderBackgroundColor(BoxFill).Padding(6.0f)
 		[
-			SNew(SBox).WidthOverride(RightWidth - 12.0f).HeightOverride(DescriptionHeight)
+			SNew(SBox).WidthOverride(RightWidth - 12.0f)
 			[
 				SNew(SScrollBox) + SScrollBox::Slot()[Text]
 			]

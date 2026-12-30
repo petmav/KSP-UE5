@@ -2,6 +2,8 @@
 
 #include "KspHudAssets.h"
 #include "KspRichText.h"
+#include "Rendering/DrawElements.h"
+#include "Widgets/SLeafWidget.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
@@ -30,6 +32,31 @@ namespace
 	{
 		return FCoreStyle::Get().GetBrush("WhiteBrush");
 	}
+
+	/** A scene capture's colour, without its alpha: a capture leaves 0 there, and the picture would not be seen. */
+	class SOpaquePicture : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SOpaquePicture) {}
+			SLATE_ATTRIBUTE(const FSlateBrush*, Image)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& Args) { Image = Args._Image; }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(PortraitPicture); }
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&, FSlateWindowElementList& Elements, int32 Layer,
+			const FWidgetStyle&, bool) const override
+		{
+			if (const FSlateBrush* Brush = Image.Get(nullptr))
+			{
+				FSlateDrawElement::MakeBox(Elements, Layer, Geometry.ToPaintGeometry(), Brush,
+					ESlateDrawEffect::NoBlending | ESlateDrawEffect::IgnoreTextureAlpha);
+			}
+			return Layer;
+		}
+
+	private:
+		TAttribute<const FSlateBrush*> Image;
+	};
 }
 
 void SKspTutorialWindow::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAssets)
@@ -72,7 +99,9 @@ void SKspTutorialWindow::Tick(const FGeometry& Geometry, double, float)
 FVector2D SKspTutorialWindow::Corner(const FVector2D& In) const
 {
 	// PopupDialog with the anchor (0, 1) and that pivot (PopupDialog.cs:169): the rect's x, y are fractions of the screen, from the bottom left
-	return FVector2D(Shown.X * In.X, (1.0 - Shown.Y) * In.Y) + Drag;
+	// a tall page starts higher, so that its buttons are on the screen (the game's canvas is taller than a small window here)
+	const double Height = Frame ? Frame->GetDesiredSize().Y : 0.0;
+	return FVector2D(Shown.X * In.X, FMath::Min((1.0 - Shown.Y) * In.Y, FMath::Max(0.0, In.Y - Height))) + Drag;
 }
 
 FString SKspTutorialWindow::Key(const FKspTutorialWindow& Window)
@@ -169,11 +198,7 @@ void SKspTutorialWindow::Rebuild(const FString& CharacterName)
 		[
 			SNew(SBorder).BorderImage(White()).BorderBackgroundColor(BoxFill).Padding((PortraitBox - PortraitPicture) * 0.5f)
 			[
-				SNew(SImage).Image_Lambda([this]() -> const FSlateBrush*
-				{
-					const FSlateBrush* Brush = Portrait.Get(nullptr);
-					return Brush ? Brush : FCoreStyle::Get().GetBrush("NoBrush");
-				})
+				SNew(SOpaquePicture).Image(Portrait)
 			]
 		]
 	];
