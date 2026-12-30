@@ -63,3 +63,4 @@
 - [WP-UE-57 tutorial shell lessons](wpue57-tutorial-shell-lessons.md) — KSP_GAME_ROOT for tests, shader wait, capture alpha, non-resumable pause menu
 - [WP-UE-68 menu scene lessons](wpue68-menu-scene-lessons.md) — dialog windows over 3D backdrops, sky mesh in captures, Slate-only pictures
 - [WP-UE-66 cockpit view lessons](wpue66-cockpit-view-lessons.md) — preview scene transforms, capture alpha in Slate, head node
+- [WP-UE-72 flight gaps lessons](wpue72-flight-gaps-lessons.md) — docking test crafts need MODULE blocks, UE module list, HDR shots, Mapped metals black
