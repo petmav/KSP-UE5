@@ -169,14 +169,14 @@ private:
             if (Part* p = FindPart(*Av(), {"liquidEngine2", "liquidEngine2.v2"})) engine = Engine(p);
         });
         gone->SetAdvanceCondition([this] {
-            return !HaveEngine() || engine->part == nullptr || engine->part->vessel != Av() || engine->flameout() ||
+            return !HaveEngine() || engine->part == nullptr || static_cast<Part*>(engine->part)->vessel != Av() || engine->flameout() ||
                    engine->Get<float>("propellantReqMet") < 10.0f;
         });
 
         TutorialPage* lowerNear = Page("lowerNear", "#autoLOC_308057",
                                        {Label(Loc("#autoLOC_308064", {c, Key(GameSettings::LAUNCH_STAGES)}))}, true);
         Emote(lowerNear, "anim_true_thumbUp");
-        lowerNear->SetAdvanceCondition([this] { return !HaveEngine() || engine->part->vessel != Av(); });
+        lowerNear->SetAdvanceCondition([this] { return !HaveEngine() || static_cast<Part*>(engine->part)->vessel != Av(); });
 
         TutorialPage* lowerGone = Page("lowerGone", "#autoLOC_308080", {Label(Loc("#autoLOC_308091"))}, true);
         OnEnter(lowerGone, [this] {
@@ -241,7 +241,7 @@ private:
             instructor.StopRepeatingEmote();
             const Orbit& orbit = Av()->orbit();
             const double ut = orbit.timeToAp + Planetarium::GetUniversalTime();
-            const double speed = std::sqrt(Planetarium::fetch->Home->gravParameter / orbit.ApR());
+            const double speed = dotnet::Math::Sqrt(Planetarium::fetch->Home->gravParameter / orbit.ApR());
             nodeDvMag = Vector3d(0.0, 0.0, speed - orbit.getOrbitalVelocityAtUT(ut).magnitude()).magnitude();
             careOffCourse = false;
         });
@@ -260,7 +260,7 @@ private:
             Vessel& v = *Av();
             const Orbit& orbit = v.orbit();
             const double ut = orbit.timeToAp + Planetarium::GetUniversalTime();
-            const double speed = std::sqrt(Planetarium::fetch->Home->gravParameter / orbit.ApR());
+            const double speed = dotnet::Math::Sqrt(Planetarium::fetch->Home->gravParameter / orbit.ApR());
             const Vector3d velocity = orbit.getOrbitalVelocityAtUT(ut);
             if (v.patchedConicSolver != nullptr) {
                 mNode = v.patchedConicSolver->AddManeuverNode(ut);

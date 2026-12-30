@@ -179,7 +179,7 @@ private:
             Vessel* v = Av();
             if (v == nullptr) return false;
             const float dot = Vector3f::Dot(v->ReferenceTransform().up(), v->obt_velocity.normalized().ToVector3f());
-            const float angle = static_cast<float>(dotnet::Acos(static_cast<double>(dot)));  // Mathf.Acos
+            const float angle = static_cast<float>(dotnet::Math::Acos(static_cast<double>(dot)));  // Mathf.Acos
             return f32store(fx(angle) * fx(57.29578f)) < 5.0f;
         });
 

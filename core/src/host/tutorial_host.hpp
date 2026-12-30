@@ -54,6 +54,8 @@ private:
 
     std::string gameRoot_, dataDir_, savesDir_;
     bool listening_ = false;
+    std::string finished_;     // the class of a lesson that has closed itself in this scene, "" none
+    bool finishedDone_ = false;  // ... after CompleteTutorial
     bool navBallExpanded_ = true, navBallManeuver_ = false, wasMap_ = false;
 
     struct Listed {

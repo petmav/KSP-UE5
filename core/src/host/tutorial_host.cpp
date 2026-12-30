@@ -136,7 +136,11 @@ void TutorialHost::Update(float deltaTime) {
     }
     // Destroy(this)
     for (TutorialScenario* t : modules)
-        if (t->DestroyRequested()) ScenarioRunner::RemoveModule(t);
+        if (t->DestroyRequested()) {
+            finished_ = t->ClassName();
+            finishedDone_ = t->Completed();
+            ScenarioRunner::RemoveModule(t);
+        }
 }
 
 void TutorialHost::FixedUpdate() {
@@ -167,6 +171,7 @@ void TutorialHost::SceneEnd() {
     DestroyLessons();
     if (listening_) events::GameEvents::onGameSceneLoadRequested.Remove(this, &TutorialHost::OnSceneLoadRequestedEvent);
     listening_ = false;
+    finished_.clear();
     navBallExpanded_ = true;
     navBallManeuver_ = false;
     wasMap_ = false;
@@ -218,7 +223,17 @@ bool TutorialHost::Allows(const kspcore_command& c) const {
 
 bool TutorialHost::State(kspcore_tutorial_state& out) {
     TutorialScenario* t = Lesson();
-    if (t == nullptr) return false;
+    if (t == nullptr) {
+        if (finished_.empty()) return false;
+        lesson_ = finished_;
+        out.completed = finishedDone_ ? 1 : 0;
+        out.lesson = lesson_.c_str();
+        out.page = out.instructor = out.character_name = out.animation = out.animation_clip = out.sound = "";
+        out.locked = 0;
+        out.navball_shown = navBallExpanded_ ? 1 : 0;
+        out.navball_maneuver = navBallManeuver_ ? 1 : 0;
+        return true;
+    }
     const tutorial::Instructor& i = t->GetInstructor();
     lesson_ = t->ClassName();
     page_ = t->Started() ? t->GetCurrentStateName() : std::string();
@@ -385,8 +400,8 @@ std::shared_ptr<Game> TutorialHost::Load(int set, const std::string& name, bool 
         fs::create_directories(resume / "Ships" / "SPH", ec);
         GamePersistence::UpdateScenarioModules(*game, KSPScenarioType::GetAllScenarioTypesInAssemblies());
         events::GameEvents::onGameStatePostLoad.Fire(upgraded.get());
-        if (GamePersistence::SaveGame(*game, "persistent", savePath, SaveMode::OVERWRITE).empty())
-            throw std::runtime_error("cannot write " + current);
+        // the menu does not look at the result: a training whose options forbid the autosave writes no persistent.sfs
+        GamePersistence::SaveGame(*game, "persistent", savePath, SaveMode::OVERWRITE);
     }
     return game;
 }

@@ -97,7 +97,8 @@ typedef struct kspcore_tutorial_state {
     int32_t navball_maneuver;     /* ... and in maneuver mode */
 } kspcore_tutorial_state;
 
-/* 1 with *out filled; 0 when the scene has no lesson. */
+/* 1 with *out filled; 0 when the scene has no lesson. After a lesson has closed itself the state says which, and whether it was
+ * completed (active 0, the strings ""). */
 int kspcore_tutorial_get_state(kspcore_sim* sim, kspcore_tutorial_state* out);
 int kspcore_tutorial_get_window(kspcore_sim* sim, kspcore_tutorial_window* out);
 

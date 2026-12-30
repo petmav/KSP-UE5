@@ -240,7 +240,7 @@ static int step(player* p, pilot_fn pilot) {
     for (i = 0; i < p->n_release; ++i) p->up[p->n_up++] = p->release[i];
     p->n_release = 0;
     if (p->frame < SETTLE || !observe(p)) return 1;
-    if (strcmp(p->page, p->tut.page) != 0) {
+    if (p->tut.active && strcmp(p->page, p->tut.page) != 0) {
         snprintf(p->page, sizeof p->page, "%s", p->tut.page);
         p->page_frames = 0;
         printf("frame %6d  %-22s alt %7.0f  ap %8.0f  pe %9.0f  stage %d  \"%s\"\n", p->frame, p->page,
@@ -477,6 +477,7 @@ int main(int argc, char** argv) {
         int set, i;
         for (set = 0; set < 2; ++set) {
             const int n = kspcore_training_count(sim, set);
+            if (n < 0) printf("%s\n", kspcore_last_error());
             CHECK(n > 0);
             printf("set %d: %d entries\n", set, n);
             for (i = 0; i < n; ++i) {

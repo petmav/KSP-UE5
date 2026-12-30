@@ -12,15 +12,16 @@ void DirectionTarget::Point(const Vector3d& dir) {
     direction = dir;
     Vessel* v = lesson::Av();
     if (v == nullptr) return;
-    PositionTarget::Update(Vector3d(v->GetTransform()->position()) + 10000.0 * dir);
+    const Vector3f at = v->GetTransform()->position;
+    PositionTarget::Update(Vector3d(at.x, at.y, at.z) + 10000.0 * dir);
 }
 
 // DirectionTarget.cs, Update(v, pitch, heading, degrees: true)
 void DirectionTarget::Point(Vessel& v, double pitch, double heading) {
     pitch = UtilMath::DegreesToRadians(pitch);
     heading = UtilMath::DegreesToRadians(heading);
-    const Vector3d flat = dotnet::Cos(heading) * v.north + dotnet::Sin(heading) * v.east;
-    Point(dotnet::Cos(pitch) * flat + dotnet::Sin(pitch) * v.up);
+    const Vector3d flat = dotnet::Math::Cos(heading) * v.north + dotnet::Math::Sin(heading) * v.east;
+    Point(dotnet::Math::Cos(pitch) * flat + dotnet::Math::Sin(pitch) * v.up);
 }
 
 namespace lesson {

@@ -1,4 +1,5 @@
 // C ABI v2, "tutorial" domain (include/kspcore/kspcore_tutorial.h, WP-57a).
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -12,9 +13,16 @@ using kspcore_capi::Guard;
 namespace {
 
 ksp::host::GameHost* Host(kspcore_sim* sim, const char* where) {
-    if (sim == nullptr || !sim->host) {
-        kspcore_capi::SetError(where, "null handle");
+    if (sim == nullptr) {
+        kspcore_capi::SetError(where, "sim is NULL");
         return nullptr;
+    }
+    if (!sim->host) {  // as kspcore_game.cpp creates it: the list is the first thing a main menu asks for
+        if (!ksp::host::GameProcess::DatabaseLoaded()) {
+            kspcore_capi::SetError(where, "the game database is not loaded (kspcore_game_init, kspcore_game_load_database)");
+            return nullptr;
+        }
+        sim->host = std::make_unique<ksp::host::GameHost>();
     }
     return sim->host.get();
 }

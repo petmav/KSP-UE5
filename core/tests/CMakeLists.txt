@@ -1514,7 +1514,7 @@ foreach(mode list basics suborbital ascent orbit101)
   file(MAKE_DIRECTORY ${_tutorial_work}/${mode})
   add_test(NAME capi.tutorial_${mode}
            COMMAND ${CMAKE_COMMAND} -DWORK=${_tutorial_work}/${mode} -DEXE=$<TARGET_FILE:capi_tutorial> -DGAME=${KSP_GAMEDATA_ROOT}
-                   -DDATA=${PROJECT_SOURCE_DIR}/data -DMODELS=${CMAKE_CURRENT_SOURCE_DIR}/data -DMODE=${mode}
+                   -DDATA=${PROJECT_SOURCE_DIR}/data -DMODELS=${CMAKE_CURRENT_SOURCE_DIR}/data/wp57 -DMODE=${mode}
                    -P ${CMAKE_CURRENT_SOURCE_DIR}/capi/run_tutorial.cmake)
   set_tests_properties(capi.tutorial_${mode} PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 endforeach()
