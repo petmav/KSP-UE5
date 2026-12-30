@@ -101,7 +101,13 @@ FVector2D SKspTutorialWindow::Corner(const FVector2D& In) const
 	// PopupDialog with the anchor (0, 1) and that pivot (PopupDialog.cs:169): the rect's x, y are fractions of the screen, from the bottom left
 	// a tall page starts higher, so that its buttons are on the screen (the game's canvas is taller than a small window here)
 	const double Height = Frame ? Frame->GetDesiredSize().Y : 0.0;
-	return FVector2D(Shown.X * In.X, FMath::Min((1.0 - Shown.Y) * In.Y, FMath::Max(0.0, In.Y - Height))) + Drag;
+	double Left = Shown.X * In.X;
+	const double Keep = RightKeep ? RightKeep(float(In.Y)) : 0.0;
+	if (Keep > 0.0 && Frame)
+	{
+		Left = FMath::Min(Left, FMath::Max(0.0, In.X - Keep - Frame->GetDesiredSize().X));
+	}
+	return FVector2D(Left, FMath::Min((1.0 - Shown.Y) * In.Y, FMath::Max(0.0, In.Y - Height))) + Drag;
 }
 
 FString SKspTutorialWindow::Key(const FKspTutorialWindow& Window)
