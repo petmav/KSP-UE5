@@ -112,10 +112,12 @@ public:
 	void StopSim();
 
 	/**
-	 * The space center (WP-UE-46): core's snapshot has no body and no camera there, so the shell draws Kerbin's scenery and sky around
-	 * its own camera, which circles the launch area (angles in degrees, distance in metres; KspCareerShell.h).
+	 * The space center (WP-UE-46): core's snapshot has no body there, so the shell draws Kerbin's scenery and sky around the camera core
+	 * moves (SpaceCenterCamera2, WP-UE-61).
 	 */
-	void PresentSpaceCenter(double Yaw, double Pitch, double Distance);
+	void PresentSpaceCenter();
+	/** CameraMouseLook.SetMouseLook hides and locks the cursor. */
+	void ApplyCursorLock(class APlayerController& InController);
 
 	/** The sim while one runs, else null. */
 	const FKspSim* GetSim() const { return Sim.Get(); }

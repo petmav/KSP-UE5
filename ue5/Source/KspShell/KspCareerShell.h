@@ -10,20 +10,6 @@ class SOverlay;
 class SKspPanel;
 struct FKspShellSession;
 
-/** The camera over the space center: it circles the launch area (KSP's own camera circles the SpaceCenter scene the same way). */
-namespace KspSpaceCenterCamera
-{
-	struct FPose
-	{
-		FVector Position;
-		FQuat Rotation;
-	};
-	/** Metres. */
-	inline constexpr double MinDistance = 50.0, MaxDistance = 5000.0, MinPitch = 5.0, MaxPitch = 85.0;
-	/** Focus and Position in UE centimetres; Up and North unit vectors at the focus; angles in degrees, distance in metres. */
-	KSPSHELL_API FPose Orbit(const FVector& Focus, const FVector& Up, const FVector& North, double YawDegrees, double PitchDegrees, double Distance);
-}
-
 /** The career screen shown (EKspShellState::SpaceCenter and the main menu's two windows). */
 enum class EKspCareerScreen : uint8
 {
@@ -171,7 +157,6 @@ private:
 	int32 LeaveEditorFrames = 0;
 
 	// the camera over the space center
-	double Yaw = 45.0, Pitch = 25.0, Distance = 800.0;
 
 	TSharedPtr<SOverlay> Root;
 	TSharedPtr<SKspPanel> WindowWidget;

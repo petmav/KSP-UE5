@@ -10,6 +10,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
+#include "KspCamera.h"
 #include "KspCareerShell.h"
 #include "KspEditorScreen.h"
 #include "KspPartWindow.h"
@@ -153,9 +154,9 @@ namespace KspEditorTest
 		/** The pointer on a point of the world: the camera's own projection, viewport pixels from the top left. */
 		void Aim(const FVector& Point)
 		{
-			const FKspEditorCamera& Camera = Editor().Camera();
-			const FVector Local = Camera.GetRotation().UnrotateVector(Point - Camera.GetLocation());
-			const double Tangent = FMath::Tan(FMath::DegreesToRadians(FKspEditorCamera::VerticalFovDegrees) * 0.5);
+			const FKspSceneCamera& Camera = Editor().Camera();
+			const FVector Local = Camera.Rotation.UnrotateVector(Point - Camera.Position);
+			const double Tangent = FMath::Tan(FMath::DegreesToRadians(double(Camera.VerticalFov)) * 0.5);
 			const double Aspect = double(ViewSize.X) / ViewSize.Y;
 			Sim->PointerOverride = FVector2D((Local.Y / (Local.X * Tangent * Aspect) + 1.0) * 0.5 * ViewSize.X, (1.0 - Local.Z / (Local.X * Tangent)) * 0.5 * ViewSize.Y);
 			Tick(3);
@@ -236,24 +237,14 @@ namespace KspEditorTest
 		/** A camera in the horizontal direction of `Yaw` degrees from the target, level with it. */
 		void LookFrom(const FVector& Target, double Yaw, double DistanceM)
 		{
-			FKspEditorCamera& Camera = Editor().Camera();
-			// find the camera's heading that puts it on that side (its own convention): sample the orbit
-			double Best = 0.0, BestDot = -2.0;
-			const FVector Want = FRotator(0.0, Yaw, 0.0).Vector();
-			for (int32 I = 0; I < 72; ++I)
-			{
-				const double Heading = I * UE_DOUBLE_PI / 36.0;
-				Camera.Orbit(Heading, 0.0, DistanceM, Target.Z / 100.0);
-				FVector To = Camera.GetLocation() - Target;
-				To.Z = 0.0;
-				const double Dot = FVector::DotProduct(To.GetSafeNormal(), Want);
-				if (Dot > BestDot)
-				{
-					BestDot = Dot;
-					Best = Heading;
-				}
-			}
-			Camera.Orbit(Best, 0.0, DistanceM, Target.Z / 100.0);
+			HoldAt(Target, Yaw, 0.0, DistanceM);
+		}
+
+		/** The view held at `DistanceM` from the target, on the horizontal side `Yaw` and `Pitch` degrees up, looking at it. */
+		void HoldAt(const FVector& Target, double Yaw, double Pitch, double DistanceM)
+		{
+			const FVector Out = FRotator(Pitch, Yaw, 0.0).Vector();
+			Editor().HoldView(Target + Out * DistanceM * 100.0, (-Out).Rotation().Quaternion());
 			Tick(2);
 		}
 
@@ -308,12 +299,12 @@ namespace KspEditorTest
 			}
 			Tick(30);   // part icons are rendered a few per frame
 			FlushRenderingCommands();
-			const FKspEditorCamera& Camera = Editor().Camera();
+			const FKspSceneCamera& Camera = Editor().Camera();
 			if (!Shot)
 			{
 				Shot = MakeUnique<FKspShot>(World.World);
 			}
-			Shot->Take(World.World, Camera.GetLocation(), Camera.GetRotation().Rotator(), FKspEditorCamera::VerticalFovDegrees);
+			Shot->Take(World.World, Camera.Position, Camera.Rotation.Rotator(), Camera.VerticalFov);
 			const FString Dir = FPaths::ProjectSavedDir() / TEXT("Editor");
 			Shot->SavePng(Dir / TEXT("_scene.png"));
 			// the view as a plain texture: a render target drawn by Slate here is gamma encoded a second time (washed out, noisy darks)
@@ -814,9 +805,6 @@ bool FKspEditorHallBuildTest::RunTest(const FString&)
 		for (int32 Level = 0; Level < 3; ++Level)
 		{
 			const FString What = FString::Printf(TEXT("%s level %d"), Facility == 2 ? TEXT("SPH") : TEXT("VAB"), Level);
-			FKspEditorCameraLimits Limits;
-			TestTrue(What + TEXT(": camera limits"), FKspEditorHall::ReadLimits(Assets, Facility, Level, Limits) && Limits.bBounds &&
-				Limits.MaxDistance > Limits.MinDistance && Limits.MaxHeight > Limits.MinHeight && !Limits.BoundsExtent.IsZero());
 			if (!TestTrue(What + TEXT(": built"), Hall.Build(World.World, Assets, Facility, Level)))
 			{
 				return false;
@@ -876,21 +864,163 @@ bool FKspEditorHallScreenTest::RunTest(const FString&)
 		if (bExtracted)
 		{
 			TestEqual(TEXT("sandbox: the highest level"), F.Editor().Interior().GetStats().Level, 2);
-			TestTrue(TEXT("the camera has the game's limits"), F.Editor().Camera().GetLimits().bBounds);
 		}
 		F.Picture(bSph ? TEXT("20_hall_sph") : TEXT("20_hall_vab"));
-		FKspEditorCamera& Camera = F.Editor().Camera();
-		const FVector Target(0.0, 0.0, Camera.GetLimits().MinHeight * 100.0 + 800.0);
-		for (const double Heading : { 90.0, 270.0 })
+		const FVector Target(0.0, 0.0, 1000.0);
+		for (const double Yaw : { 0.0, 180.0 })
 		{
-			Camera.Orbit(FMath::DegreesToRadians(Heading), 0.2, 30.0, Target.Z / 100.0);
+			F.HoldAt(Target, Yaw, 11.0, 30.0);
 			F.Tick(10);
-			F.Picture(*FString::Printf(TEXT("21_hall_%s_%.0f"), bSph ? TEXT("sph") : TEXT("vab"), Heading));
+			F.Picture(*FString::Printf(TEXT("21_hall_%s_%.0f"), bSph ? TEXT("sph") : TEXT("vab"), Yaw));
 		}
+		F.Editor().ReleaseView();
 		if (Facility == 1 && !F.LeaveToMainMenu())
 		{
 			return false;
 		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspEditorCameraInputTest, "KspUe5.Editor.Camera",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+/** WP-UE-61: core's VABCamera, SPHCamera and SpaceCenterCamera2 move the views from the keys and the mouse. */
+bool FKspEditorCameraInputTest::RunTest(const FString&)
+{
+	using namespace KspEditorTest;
+	FFlow F(*this);
+	if (!F.Start())
+	{
+		return false;
+	}
+	const auto Drag = [&F](const FKey& Button, const FVector2D& PerFrame, int32 Frames)
+	{
+		F.Sim->GetInputDevice()->KeyDown(Button);
+		for (int32 I = 0; I < Frames; ++I)
+		{
+			F.Sim->GetInputDevice()->MouseMoved(PerFrame);
+			F.Tick();
+		}
+		F.Sim->GetInputDevice()->KeyUp(Button);
+		F.Tick(60);
+	};
+	const auto Wheel = [&F](float Notches)
+	{
+		F.Sim->GetInputDevice()->MouseWheel(Notches);
+		F.Tick(60);
+	};
+	const auto Hold = [&F](const FKey& Key, int32 Frames)
+	{
+		F.Sim->GetInputDevice()->KeyDown(Key);
+		F.Tick(Frames);
+		F.Sim->GetInputDevice()->KeyUp(Key);
+		F.Tick(60);
+	};
+	for (const int32 Facility : { 1, 2 })
+	{
+		const bool bSph = Facility == 2;
+		const FString What = bSph ? TEXT("SPH") : TEXT("VAB");
+		// with a craft: an empty editor holds the camera controls until a root part is placed (EditorLogic.cs:1255)
+		const FString Craft = FPaths::Combine(KspTestPaths::RepoRoot(), TEXT("harness"), TEXT("inputs"), TEXT("Ships"), TEXT("VAB"),
+			F.bRealGame ? TEXT("Kerbal X.craft") : TEXT("Jumping Flea.craft"));
+		if (!TestTrue(What + TEXT(": open"), F.Director->StartEditor(Facility, Craft)) ||
+			!F.Pump(TEXT("the editor"), [&F, Facility] { return F.Director->GetState() == EKspShellState::Editor && F.Director->GetEditor() &&
+				F.Director->GetEditor()->View().bValid && F.Director->GetEditor()->View().Facility == Facility && F.Director->GetEditor()->Camera().bValid; }))
+		{
+			return false;
+		}
+		F.Tick(60);
+		const auto Now = [&F] { return F.Editor().Camera(); };
+		FKspSceneCamera Before = Now();
+		TestEqual(What + TEXT(": core's camera"), Before.Kind, Facility);
+		Drag(EKeys::RightMouseButton, FVector2D(10.0, 0.0), 20);
+		TestTrue(What + TEXT(": the right button orbits"), !FMath::IsNearlyEqual(Now().HeadingDegrees, Before.HeadingDegrees, 5.0f));
+		Before = Now();
+		Wheel(bSph ? -3.0f : 3.0f);
+		if (bSph)
+		{
+			TestTrue(What + TEXT(": the wheel zooms"), Now().Distance > Before.Distance + 0.5f);
+		}
+		else
+		{
+			TestTrue(What + TEXT(": the wheel moves up"), Now().Position.Z > Before.Position.Z + 20.0);
+		}
+		Before = Now();
+		Hold(EKeys::Up, 20);
+		TestTrue(What + TEXT(": the up key tilts"), Now().PitchDegrees > Before.PitchDegrees + 5.0f);
+		Before = Now();
+		Hold(EKeys::Add, 30);
+		Hold(EKeys::Subtract, 10);
+		TestTrue(What + TEXT(": the zoom keys"), !FMath::IsNearlyEqual(Now().Distance, Before.Distance, 0.5f));
+		F.Picture(bSph ? TEXT("22_camera_sph") : TEXT("22_camera_vab"));
+
+		// picking under core's camera: the pointer on the root part's middle hovers it
+		const FKspEditorPart* Root = F.View().Parts.FindByPredicate([](const FKspEditorPart& P) { return (P.Flags & KspEditorPartFlag::InShip) != 0; });
+		const FKspPartState* State = Root ? F.State(Root->Id) : nullptr;
+		if (TestNotNull(What + TEXT(": a part"), State))
+		{
+			F.Aim(State->Position);
+			TestTrue(What + TEXT(": the pointer on a part hovers one"), F.View().HoveredId != 0);
+			const uint32 Picked = F.View().HoveredId;
+			F.Click();
+			TestTrue(What + TEXT(": the click picks it up"), F.View().bHeld && Picked != 0);
+			const FVector HeldAt = F.State(F.View().SelectedId) ? F.State(F.View().SelectedId)->Position : FVector::ZeroVector;
+			F.Sim->PointerOverride = F.Sim->PointerOverride.GetValue() + FVector2D(120.0, 0.0);
+			F.Tick(5);
+			TestTrue(What + TEXT(": the held part follows the pointer"),
+				F.State(F.View().SelectedId) && !F.State(F.View().SelectedId)->Position.Equals(HeldAt, 10.0));
+			F.Tap(EKeys::Delete);
+		}
+		F.Sim->PointerOverride = FVector2D(640.0, 360.0);
+		F.Tick(5);
+		if (Facility == 1 && !F.LeaveToMainMenu())
+		{
+			return false;
+		}
+	}
+
+	// the space center: SpaceCenterCamera2
+	F.Press(TEXT("exit"));
+	if (F.Director->GetEditor() && F.Editor().Dialog().bOpen)
+	{
+		F.Press(TEXT("dialog_discard"));
+	}
+	if (!F.Pump(TEXT("the space center"), [&F] { return F.Director->GetState() == EKspShellState::SpaceCenter; }))
+	{
+		return false;
+	}
+	F.Tick(60);
+	const auto Center = [&F] { return F.Sim->GetSim()->SceneCamera(); };
+	FKspSceneCamera Before = Center();
+	if (!TestTrue(TEXT("space center: core's camera"), Before.bValid && Before.Kind == 3))
+	{
+		return false;
+	}
+	Drag(EKeys::RightMouseButton, FVector2D(10.0, 0.0), 20);
+	TestTrue(TEXT("space center: the right button turns"), !FMath::IsNearlyEqual(Center().HeadingDegrees, Before.HeadingDegrees, 5.0f));
+	Before = Center();
+	Wheel(1.0f);
+	TestTrue(TEXT("space center: the wheel zooms in"), Center().Distance < Before.Distance - 1.0f);
+	Before = Center();
+	Hold(EKeys::W, 30);
+	TestTrue(TEXT("space center: W moves the view"), FVector::Dist(Center().Position, Before.Position) > 500.0);
+	if (const AKspCamera* Shown = F.Sim->GetCamera())
+	{
+		TestTrue(TEXT("space center: the view is core's"), Shown->GetActorQuat().Equals(Center().Rotation, 1e-3));
+		if (FApp::CanEverRender())
+		{
+			if (!F.Shot)
+			{
+				F.Shot = MakeUnique<FKspShot>(F.World.World);
+			}
+			F.Shot->Take(F.World.World, Shown->GetActorLocation(), Shown->GetActorRotation(), Center().VerticalFov);
+			F.Shot->SavePng(FPaths::ProjectSavedDir() / TEXT("Editor") / TEXT("23_camera_space_center.png"));
+		}
+	}
+	else
+	{
+		AddWarning(TEXT("no extracted assets: the space center draws nothing"));
 	}
 	return true;
 }

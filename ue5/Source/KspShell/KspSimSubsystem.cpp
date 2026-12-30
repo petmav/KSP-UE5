@@ -876,7 +876,13 @@ void UKspSimSubsystem::UpdateCamera()
 	{
 		Controller->SetViewTarget(Camera);
 	}
+	ApplyCursorLock(*Controller);
+}
+
+void UKspSimSubsystem::ApplyCursorLock(APlayerController& InController)
+{
 	// CameraMouseLook.SetMouseLook hides and locks the cursor
+	APlayerController* Controller = &InController;
 	const bool bLocked = Sim->IsMouseLookLocked();
 	if (bLocked != bCursorLocked)
 	{

@@ -131,6 +131,9 @@ typedef struct kspcore_scene_camera_info {
     float pitch_degrees;    /* editor: getPitch / getYaw; space center: FlightCamera's pivot angles */
     float heading_degrees;
     float distance;         /* editor: orbit distance; space center: zoom */
+    /* appended (WP-UE-61) */
+    int32_t mouse_look_locked;  /* CameraMouseLook.MouseLocked (the shell hides the cursor) */
+    float body_rotation[4];     /* space center: Kerbin's rotation (x, y, z, w) in position's axes; identity in the editor */
 } kspcore_scene_camera_info;
 
 /* 1 = run the scene cameras, 0 = stop them. 1 on success, 0 without a game (kspcore_last_error). */
