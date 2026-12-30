@@ -13313,3 +13313,19 @@ flight of `capi.jet_flight` (its whole output) are identical with and without th
 
 Other files: of the stock crafts and saves only this training is far off; four crafts (E42, Crater Crawler, FAR Shuttle 'Montauk', Learstar A1) are off by
 1e-5 to 8e-5. A zero quaternion (stored cargo parts) becomes the identity, as in Unity.
+
+## WP-UE-65: what the air and the ground show around a ship (core part)
+
+**What**: the drawn values of `AerodynamicsFX` (the two states, their blend, the flame threshold, the replacement-shader inputs, the glow light
+and the airspeed noise) and `ModuleSurfaceFX` with `SurfaceFX` and `LaunchPadFX` (`ksp/fx/air_fx.hpp`, prefab values generated into
+`ksp/fx/air_fx_prefabs.hpp` by `tools/wpue65/extract_air_fx.py`), hosted by `src/host/air_fx_host.*` and given out by the new
+`kspcore/kspcore_fx_air.h` (`kspcore_fx_air`, `kspcore_fx_surface_view`; positions are doubles relative to the dominant body). No physics
+is touched.
+
+**Gate**: `tests/test_air_fx_wpue65.cpp` against `tools/wpue65/air_fx_reference.py` (written from the C#): 300 aerodynamic cases (150 with
+flames) and 24 surface scenarios (3388 module frames), 18618 assertions, no difference in any bit; a NaN equals a NaN whatever its sign
+(`ScaledFX` of a miss beyond the range is NaN as in the game, and Python's NaN is not the x64 default NaN). No capture of these values
+from the running game exists. State hashes did not move: `capi.flight_slice` `98776b45d794cd63`, `capi.kerbalx_orbit` `ed25afc287f3686e`.
+
+**Not gated**: the host's raycast (static world plus the launch pad's trigger boxes) and which parts it visits; the Unreal tests exercise
+them in a real flight.

@@ -153,7 +153,6 @@ bool KspAirMaterials::Create(UTexture2D* White)
 	Material->BlendMode = BLEND_Additive;
 	Material->TwoSided = false;
 	Material->bUsedWithInstancedStaticMeshes = true;
-	Material->bEnableFogging = false;
 	UMaterialEditorOnlyData* Out = Material->GetEditorOnlyData();
 	Out->EmissiveColor.Connect(0, Pixel);
 	Out->WorldPositionOffset.Connect(0, Offset);
