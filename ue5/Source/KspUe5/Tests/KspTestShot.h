@@ -176,23 +176,47 @@ namespace KspFairingLook
 		return Sum / 121.0;
 	}
 
-	/** `Shot` has just taken the closed fairing with its middle in the picture's middle. */
+	/** The share of the picture whose colour differs by more than `Levels` in one channel. */
+	inline double ChangedShare(const TArray<FColor>& A, const TArray<FColor>& B, int32 Levels)
+	{
+		int32 Changed = 0;
+		for (int32 K = 0; K < A.Num(); ++K)
+		{
+			const int32 Most = FMath::Max3(FMath::Abs(A[K].R - B[K].R), FMath::Abs(A[K].G - B[K].G), FMath::Abs(A[K].B - B[K].B));
+			Changed += Most > Levels ? 1 : 0;
+		}
+		return double(Changed) / FMath::Max(1, A.Num());
+	}
+
+	/** `Shot` has just taken the closed fairing with its middle in the picture's middle. A payload can be as grey as the shell in front of it, so
+	 *  the middle's change is held against that of two pictures of the same view, and the shell's outline must change the picture too. */
 	inline void CheckSolid(FAutomationTestBase& Test, FKspShot& Shot, TConstArrayView<const UProceduralMeshComponent*> Panels)
 	{
-		const FVector With = MiddleColour(Shot.TakeFinal());
+		const TArray<FColor> WithPixels = Shot.TakeFinal();
+		const TArray<FColor> AgainPixels = Shot.TakeFinal();
 		for (const UProceduralMeshComponent* Panel : Panels)
 		{
 			const_cast<UProceduralMeshComponent*>(Panel)->SetVisibility(false);
 		}
 		FlushRenderingCommands();
-		const FVector Without = MiddleColour(Shot.TakeFinal());
+		const TArray<FColor> WithoutPixels = Shot.TakeFinal();
 		for (const UProceduralMeshComponent* Panel : Panels)
 		{
 			const_cast<UProceduralMeshComponent*>(Panel)->SetVisibility(true);
 		}
-		Test.AddInfo(FString::Printf(TEXT("the fairing's middle %s, without its panels %s"), *With.ToCompactString(), *Without.ToCompactString()));
+		if (!Test.TestTrue(TEXT("the pictures have one size"), WithPixels.Num() == AgainPixels.Num() && WithPixels.Num() == WithoutPixels.Num()))
+		{
+			return;
+		}
+		const FVector With = MiddleColour(WithPixels), Without = MiddleColour(WithoutPixels);
+		const double Noise = FVector::Distance(With, MiddleColour(AgainPixels));
+		const double Share = ChangedShare(WithPixels, WithoutPixels, 12), NoiseShare = ChangedShare(WithPixels, AgainPixels, 12);
+		Test.AddInfo(FString::Printf(TEXT("the fairing's middle %s, without its panels %s (the same view twice: %.2f apart); %.2f %% of the picture changes (twice: %.2f %%)"),
+			*With.ToCompactString(), *Without.ToCompactString(), Noise, 100.0 * Share, 100.0 * NoiseShare));
+		Test.TestTrue(TEXT("two pictures of one view are alike"), Noise < 1.0 && NoiseShare < 0.001);
 		Test.TestTrue(TEXT("the middle of the closed fairing is light"), With.GetMin() > 90.0);
 		Test.TestTrue(TEXT("and white, not the gold inside or the payload"), With.GetMax() - With.GetMin() < 45.0);
-		Test.TestTrue(TEXT("and it is the panels one sees there"), FVector::Distance(With, Without) > 12.0);   // a payload can be as grey as the shell
+		Test.TestTrue(TEXT("and it is the panels one sees there"), FVector::Distance(With, Without) > 4.0);
+		Test.TestTrue(TEXT("and the shell covers part of the picture"), Share > 0.01);
 	}
 }
