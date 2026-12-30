@@ -40,11 +40,11 @@ void SKspTransferWindow::Construct(const FArguments& Args, TSharedRef<FKspHudAss
 	ChildSlot[Frame];
 }
 
-TSharedRef<SWidget> SKspTransferWindow::Label(const FString& Value, float Size, FName Tag, const FLinearColor& Colour) const
+TSharedRef<SWidget> SKspTransferWindow::Label(const FString& Value, float Size, FName TextTag, const FLinearColor& Colour) const
 {
 	FLinearColor Tinted = Colour;
 	const FString Plain = KspPlainText(Value, Tinted);
-	return SNew(STextBlock).Tag(Tag).Text(FText::FromString(Plain)).Font(Assets->Font(Size)).ColorAndOpacity(FSlateColor(Tinted)).AutoWrapText(true);
+	return SNew(STextBlock).Tag(TextTag).Text(FText::FromString(Plain)).Font(Assets->Font(Size)).ColorAndOpacity(FSlateColor(Tinted)).AutoWrapText(true);
 }
 
 TSharedRef<SWidget> SKspTransferWindow::Panel(const TCHAR* Sprite, TSharedRef<SWidget> Content, float Padding) const
@@ -232,7 +232,7 @@ void SKspTransferWindow::Rebuild()
 	};
 	if (bResult)
 	{
-		const auto Value = [this, &Add](const FString& Name, const FString& Text, const TCHAR* Tag) { Add(Row(Name, Label(Text, 10, Tag))); };
+		const auto Value = [this, &Add](const FString& Name, const FString& Text, const TCHAR* TextTag) { Add(Row(Name, Label(Text, 10, TextTag))); };
 		Value(V.LabelDeparture, Time(V.DepartureUt, V.DepartureText, V.DepartureOffsetText), TEXT("tm_departure"));
 		Value(V.LabelDepartureDv, V.DepartureDvText, TEXT("tm_departure_dv"));
 		Value(V.LabelArrival, Time(V.ArrivalUt, V.ArrivalText, V.ArrivalOffsetText), TEXT("tm_arrival"));

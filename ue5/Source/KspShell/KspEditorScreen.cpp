@@ -226,15 +226,15 @@ void FKspEditorScreen::UpdateTools(const TSharedPtr<FKspHudAssets>& Assets)
 		return;
 	}
 	// a single part the editor holds can be clicked into a slot
-	FString Held;
+	FString Carried;
 	if (const FKspEditorPart* Part = Data.View.Parts.FindByPredicate([](const FKspEditorPart& P) { return (P.Flags & KspEditorPartFlag::Held) != 0; }))
 	{
 		if (!Data.View.Parts.ContainsByPredicate([Part](const FKspEditorPart& P) { return P.ParentId == Part->Id && P.Id != Part->Id; }))
 		{
-			Held = Part->Name;
+			Carried = Part->Name;
 		}
 	}
-	Tools->Update({ Sim.GetWorld(), Sim.MutableSim(), Assets, &Sim.EnsurePartAssets(), nullptr, true, Held });
+	Tools->Update({ Sim.GetWorld(), Sim.MutableSim(), Assets, &Sim.EnsurePartAssets(), nullptr, true, Carried });
 	const auto Place = [](const TSharedPtr<SBox>& Box, const TSharedPtr<SWidget>& Widget)
 	{
 		if (Box && Widget && Box->GetChildren()->GetChildAt(0) != Widget)

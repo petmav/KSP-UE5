@@ -39,7 +39,7 @@ public:
 private:
 	void Rebuild();
 	TSharedRef<SWidget> Button(FName Name, const FString& Label, TFunction<void()> Click, bool bEnabled = true, bool bSelected = false);
-	TSharedRef<SWidget> Label(const FString& Value, float Size, FName Tag = NAME_None, const FLinearColor& Colour = FLinearColor::White) const;
+	TSharedRef<SWidget> Label(const FString& Value, float Size, FName TextTag = NAME_None, const FLinearColor& Colour = FLinearColor::White) const;
 	TSharedRef<SWidget> Section(const FString& Value) const;
 	TSharedRef<SWidget> Row(const FString& Name, TSharedRef<SWidget> Value) const;
 	TSharedRef<SWidget> Panel(const TCHAR* Sprite, TSharedRef<SWidget> Content, float Padding) const;

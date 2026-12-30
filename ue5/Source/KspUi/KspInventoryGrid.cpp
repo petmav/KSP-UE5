@@ -100,7 +100,7 @@ void SKspInventoryGrid::Update(const FKspInventoryGridData& Data)
 	Rebuild();
 }
 
-TSharedRef<SWidget> SKspInventoryGrid::Bar(const FString& Text, double Fraction, const FLinearColor& Colour, FName Tag) const
+TSharedRef<SWidget> SKspInventoryGrid::Bar(const FString& Text, double Fraction, const FLinearColor& Colour, FName TextTag) const
 {
 	const float Width = 3.0f * Cell + 2.0f * Spacing;
 	return SNew(SBox).WidthOverride(Width).HeightOverride(18.0f)
@@ -116,7 +116,7 @@ TSharedRef<SWidget> SKspInventoryGrid::Bar(const FString& Text, double Fraction,
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
-			SNew(STextBlock).Tag(Tag).Text(FText::FromString(Text)).Font(Assets->Font(10)).ColorAndOpacity(FSlateColor(FLinearColor::White))
+			SNew(STextBlock).Tag(TextTag).Text(FText::FromString(Text)).Font(Assets->Font(10)).ColorAndOpacity(FSlateColor(FLinearColor::White))
 				.ShadowOffset(FVector2D(1.0, 1.0))
 		]
 	];

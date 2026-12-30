@@ -67,7 +67,7 @@ public:
 private:
 	void Rebuild();
 	TSharedRef<SWidget> SlotWidget(const FKspInventory& Container, const FKspInventorySlot& Part);
-	TSharedRef<SWidget> Bar(const FString& Text, double Fraction, const FLinearColor& Colour, FName Tag) const;
+	TSharedRef<SWidget> Bar(const FString& Text, double Fraction, const FLinearColor& Colour, FName TextTag) const;
 
 	TSharedPtr<FKspHudAssets> Assets;
 	FKspSlotAction OnSlot;
