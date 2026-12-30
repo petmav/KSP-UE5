@@ -1828,10 +1828,22 @@ Exact: layers, tilings, rotation of the zoom steps, colour treatment, cliffs, ha
 Approximate, for all bodies alike: the height above the ground in the haze term is the camera's; the reflection probe and the fog under water are left out; Unreal
 filters and compresses normal maps its own way. A "-" layer is switched off by the material's keyword, as in the game.
 
-**The air** of every body now scatters its own wavelengths (`AtmosphereFromGround.waveLength`, 1 / lambda^4): Eve violet, Duna reddish, Laythe a deeper blue. It was
+**The air** of every body now scatters its own wavelengths (`AtmosphereFromGround.waveLength`, 1 / lambda^4): Eve violet, Duna a brownish pink, Laythe a deeper blue. It was
 Kerbin's for all. Kerbin does not change. The model stays this engine's (approximate, its strength is our choice).
 
-TESTRESULTS
+**Numbers** (own runs, 2026-12-31). From the button to the space center 1.59 s without the ground, 1.98 s with it, 2.80 s the first time (core's part 0.38 s, 2 ms at a return);
+a frame there 0.32 ms without, 0.38 ms with. Memory of the test run 8.6 GB.
+
+**Tests**: `KspUe5.Worlds.Materials` (shader, switches, numbers and textures of the 14 bodies against the extracted files), `.Seam` (the gap as the graphics card
+computes it), `.SpaceCenter` (508 ground and 185 sea quads stand where core has them; times), `.Landings` (Mun, Minmus, Duna, Eve and Laythe, landed and in a
+low orbit: all corners drawn against core's, the colour of the air against the file; no sky through the sea at the shore: 192 such pixels before, 0 now). Pictures
+in `Saved/Shots/wpue64`.
+
+**What the pictures show.** Space center: grass to a sandy coast, the sea with the far land behind, mountains in the west; the KSC's own grass is a little paler at the
+rims of its paved areas. The shore: no line, no dark dots. Mun: grey regolith and craters. Minmus: mint hills and flats. Duna: red dunes, soft from 2 km. Eve:
+dark purple ground, purple sea with waves; the sky violet above and yellow-green at the horizon, where the light comes through much air (this engine's
+scattering, not compared with the game). Laythe: brown-grey sand, dark blue sea, Jool over the horizon. From 2 km the repeating of the water texture shows, with the
+game's own tiling. From orbit the seas of Eve and Laythe are one flat colour, the game's `_ColorFromSpace` (grey mauve, nearly black blue).
 
 Open: the two ground points of `Tools/ground_colour_check.py` that are up to 36 of 255 off (not the choice of the layer: exchanging low and middle leaves both
 off); buildings of the other launch sites; the sun of the space center scene stands fixed; far beyond the horizon (over 300 km) KSP's own open edges between
