@@ -193,6 +193,12 @@ def main():
             biome = m.attributes[m.get_att(ore.deg2rad(ore.clamp_lat(lat)), ore.deg2rad(ore.clamp_lon(lon)))[0]][0]
             v = ore.abundance(cfgs, seed, body, body_id, "Ore", 0, biome, lat, lon, True, False, True, ore.st(1.0))
             lines.append("\t".join(["#ore", body, lat.hex(), lon.hex(), biome, "%08x" % struct.unpack("<I", struct.pack("<f", v))[0]]))
+    # the biome under the KSC launch pad, for tools/wp28c/processing_flight_reference.py (one biome all around it)
+    m = maps["kerbin_biome"]
+    lat0, lon0 = -0.0972, -74.5576
+    around = {m.attributes[m.get_att(ore.deg2rad(lat0 + i * 0.001), ore.deg2rad(lon0 + k * 0.001))[0]][0] for i in range(-2, 3) for k in range(-2, 3)}
+    assert len(around) == 1, around
+    lines.append("#pad\tKerbin\t%s\t%s\t%s" % (lat0.hex(), lon0.hex(), around.pop()))
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
     print("maps", sum(1 for x in lines if x.startswith("#map")), "points", total)

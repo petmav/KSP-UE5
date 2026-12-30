@@ -27,15 +27,15 @@ static void console(const char* line) {
     CHECK(r == KSPCORE_CONSOLE_OK);
 }
 
-/* the report of the pod: its page's title; kept, then moved into the pod's container so that the next one can be made */
+/* the report of the pod: the window is titled by the experiment (KSP does not name the place there); kept, then moved into the pod's container so that the next one can be made */
 static void crew_report(const char* place) {
     const kspcore_science_dialog* d;
     part_event("DeployExperiment", "Crew Report");
     frames(50);
     d = kspcore_science_dialog_get(sim);
     CHECK(d != NULL && d->open == 1 && d->page_count == 1);
-    printf("%s: %s | recovery %.3f\n", place, d->title, d->recovery_value);
-    CHECK(strstr(d->title, place) != NULL);
+    printf("%s: %s | %s | recovery %.3f\n", place, d->title, d->result_text, d->recovery_value);
+    CHECK(strstr(d->title, "Crew Report") != NULL);
     CHECK(d->recovery_value > 0.0f);
     command(KSPCORE_CMD_SCIENCE_KEEP, 0, 0, 0.0, 0.0, NULL);
     CHECK(kspcore_science_dialog_get(sim) == NULL);
@@ -60,6 +60,7 @@ static float science_now(void) { return kspcore_sc_get_status(sim)->science; }
 int main(int argc, char** argv) {
     static const char* const ids[5] = {"crewReport@KerbinSrfLandedLaunchPad", "crewReport@KerbinSrfLandedGrasslands",
                                        "crewReport@KerbinSrfSplashedWater", "crewReport@MunSrfLandedMidlands", "crewReport@MunSrfLandedHighlands"};
+    static const char* const places[5] = {"LaunchPad", "Grasslands", "Water", "Midlands", "Highlands"};
     float before, sum = 0.0f;
     uint32_t i, k;
 
@@ -98,6 +99,7 @@ int main(int argc, char** argv) {
             if (strcmp(a->reports[k].id, ids[i]) == 0) {
                 printf("%s: %s, biome \"%s\", science %.3f\n", ids[i], a->reports[k].title, a->reports[k].biome, a->reports[k].science);
                 CHECK(a->reports[k].science > 0.0f);
+                CHECK(strstr(a->reports[k].title, places[i]) != NULL);
                 sum += a->reports[k].science;
                 found++;
             }

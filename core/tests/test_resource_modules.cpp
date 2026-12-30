@@ -3,6 +3,7 @@
 // Expectations: derived from the decompiled source (derivations in the comments), from the game's cfg files and save (read directly
 // from the nodes), or from tools/wp15/abundance_reference.py (an independent Python implementation of ResourceMap.GetAbundance).
 #include <fstream>
+#include <set>
 #include <sstream>
 #include "ksp/terrain/biome_map.hpp"
 

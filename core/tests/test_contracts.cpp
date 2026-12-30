@@ -1476,6 +1476,12 @@ TEST_CASE("wpfix9 ContractParameter.CreateID hashes the root and every child, an
 
 // WP-FIX-30: ReachBiome.cs:79 over the game's biome map. The C# passes the vessel's degrees to GetAtt as they are (it takes radians); the rows are
 // tools/wpfix30/biome_reference.py's points with such large angles.
+// checkVesselWithinBiome is protected, as in ReachBiome.cs:79
+struct ReachBiomeProbe : Parameters::ReachBiome {
+    using Parameters::ReachBiome::ReachBiome;
+    using Parameters::ReachBiome::checkVesselWithinBiome;
+};
+
 TEST_CASE("wpfix30: a reach-biome parameter is met from the biome map") {
     Life37 L;
     const std::string dir = std::string(KSPCORE_TESTDATA_DIR) + "/biomes";
@@ -1498,10 +1504,10 @@ TEST_CASE("wpfix30: a reach-biome parameter is met from the biome map") {
         v.latitude = lat;
         v.longitude = lon;
         const std::string name = p[4];
-        Parameters::ReachBiome met(&name, "Reach ");
+        ReachBiomeProbe met(&name, "Reach ");
         CHECK(met.checkVesselWithinBiome(&v));
         const std::string other = name == mun.BiomeMap->Attributes[0].name ? mun.BiomeMap->Attributes[1].name : mun.BiomeMap->Attributes[0].name;
-        Parameters::ReachBiome notMet(&other, "Reach ");
+        ReachBiomeProbe notMet(&other, "Reach ");
         CHECK_FALSE(notMet.checkVesselWithinBiome(&v));
         checked++;
     }
