@@ -374,14 +374,16 @@ bool InteriorSystem::CameraPose(Pose& out) const {
         if (seat == nullptr) return false;
         // CameraManager.cs:303: eyeTransform.localPosition = eyeInitialPos + kerbalEyeOffset (scaled for female kerbals)
         Vector3f offset = seat->kerbalEyeOffset;
+        Vector3f eye = eyeInitialPos;
         if (activeKerbal_->gender() == ProtoCrewMember::Gender::Female) {
+            eye = eyeInitialPosFemale;
             offset *= GameSettings::FEMALE_EYE_OFFSET_SCALE;
             offset.x = f32store(fx(offset.x) + fx(GameSettings::FEMALE_EYE_OFFSET_X));
             offset.y = f32store(fx(offset.y) + fx(GameSettings::FEMALE_EYE_OFFSET_Y));
             offset.z = f32store(fx(offset.z) + fx(GameSettings::FEMALE_EYE_OFFSET_Z));
         }
         // InternalSeat.cs:58: the kerbal sits under seatTransform at kerbalOffset, scaled by kerbalScale, not rotated
-        const Vector3f inSeat = seat->kerbalOffset + Vector3f::Scale(seat->kerbalScale, eyeInitialPos + offset);
+        const Vector3f inSeat = seat->kerbalOffset + Vector3f::Scale(seat->kerbalScale, eye + offset);
         const Node* t = seat->seatTransform;
         const InternalModel& m = seat->model();
         position = t != nullptr ? t->PointToRoot(inSeat) : m.root.PointToRoot(inSeat);

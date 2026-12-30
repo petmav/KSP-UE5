@@ -177,6 +177,12 @@ const char* kspcore_game_texture_file(const char* url) {
     });
 }
 
+const char* kspcore_game_model_file(const char* url) {
+    return Guard("kspcore_game_model_file", static_cast<const char*>(nullptr), [&]() -> const char* {
+        return url != nullptr ? ksp::host::GameProcess::ModelFile(url) : nullptr;
+    });
+}
+
 int kspcore_game_new(kspcore_sim* sim, int mode, const char* save_name) {
     return HostCall(sim, "kspcore_game_new", [&](ksp::host::GameHost& h) { return h.NewGame(mode, save_name != nullptr ? save_name : ""); });
 }

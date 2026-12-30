@@ -105,7 +105,24 @@ bool InteriorHost::Command(const kspcore_command& c) {
         }
         case KSPCORE_CMD_IVA_EYE: {
             float x = 0.0f, y = 0.0f, z = 0.0f;
-            if (c.text != nullptr && std::sscanf(c.text, "%f,%f,%f", &x, &y, &z) == 3) system.eyeInitialPos = Vector3f(x, y, z);
+            if (c.text == nullptr || std::sscanf(c.text, "%f,%f,%f", &x, &y, &z) != 3) break;
+            system.eyeInitialPosFemale = Vector3f(x, y, z);
+            if (c.i0 != 1) system.eyeInitialPos = Vector3f(x, y, z);
+            break;
+        }
+        case KSPCORE_CMD_IVA_CAMERA_LIMITS: {
+            float v[8];
+            if (c.text != nullptr && std::sscanf(c.text, "%f,%f,%f,%f,%f,%f,%f,%f", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7]) == 8) {
+                interior::InternalCamera& k = system.camera;
+                k.minZoom = v[0];
+                k.baseZoom = v[1];
+                k.maxZoom = v[2];
+                k.modZoom = v[3];
+                k.minPitch = v[4];
+                k.maxPitch = v[5];
+                k.maxRot = v[6];
+                k.initialZoom = v[7];
+            }
             break;
         }
         case KSPCORE_CMD_IVA_CAMERA_FOV:
@@ -175,6 +192,9 @@ const std::vector<kspcore_interior_mesh>& InteriorHost::Meshes() {
                 Vec(o.position, e.position);
                 Quat(o.rotation, e.rotation);
                 Vec(o.scale, e.scale);
+                std::string swaps;
+                for (const std::string& t : e.textures) swaps += (swaps.empty() ? "" : ";") + t;
+                o.textures = Keep(meshText_, swaps);
                 meshes_.push_back(o);
             }
         };
@@ -225,6 +245,12 @@ const std::vector<kspcore_interior_seat>& InteriorHost::Seats() {
             Vec(o.kerbal_offset, s.kerbalOffset);
             Vec(o.kerbal_scale, s.kerbalScale);
             Vec(o.kerbal_eye_offset, s.kerbalEyeOffset);
+            Vec(o.portrait_offset, s.portraitOffset);
+            if (s.crew) {
+                o.female = s.crew->gender() == ProtoCrewMember::Gender::Female ? 1 : 0;
+                o.veteran = s.crew->veteran ? 1 : 0;
+                o.suit = static_cast<int32_t>(s.crew->suit());
+            }
             seats_.push_back(o);
         }
     return seats_;
@@ -271,6 +297,9 @@ const std::vector<kspcore_interior_button>& InteriorHost::Buttons() {
             o.taps = (b.onTap || b.onDown) ? 1 : 0;
             o.double_taps = b.onDoubleTap ? 1 : 0;
             o.drags = b.onDrag ? 1 : 0;
+            o.has_box = b.node->hasBox ? 1 : 0;
+            Vec(o.box_center, b.node->boxCenter);
+            Vec(o.box_size, b.node->boxSize);
             buttons_.push_back(o);
         }
     return buttons_;

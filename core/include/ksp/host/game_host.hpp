@@ -118,6 +118,7 @@ public:
     static std::shared_ptr<const PartModelPrototype> Prototype(uint32_t modelId);
     // The file of GameDatabase.GetTexture(url), nullptr when the database has no such texture (the string lives as long as the process)
     static const char* TextureFile(const std::string& url);
+    static const char* ModelFile(const std::string& url);  // GameDatabase.GetModelFile (WP-UE-66: the interiors' meshes)
 };
 
 class CommNetHost;

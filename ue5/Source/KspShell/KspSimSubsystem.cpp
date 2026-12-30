@@ -24,6 +24,7 @@
 #include "KspFx.h"
 #include "KspMapValues.h"
 #include "KspMapView.h"
+#include "KspInteriorHost.h"
 #include "KspPanelsHost.h"
 #include "KspTutorialHost.h"
 #include "KspPartAssets.h"
@@ -231,6 +232,8 @@ bool UKspSimSubsystem::StartSim(const FKspGameConfig& Config, FString& OutError)
 	PartWindow = MakeShared<FKspPartWindowHost>();
 	EvaHost = MakeShared<FKspEvaHost>();
 	PanelsHost = MakeShared<FKspPanelsHost>();
+	InteriorHost = MakeShared<FKspInteriorHost>();
+	PanelsHost->Interior = InteriorHost.Get();
 	Tutorial = MakeShared<FKspTutorialHost>();
 
 	// the input device sees keys and mouse before any widget, while this process has a window
@@ -317,6 +320,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 	{
 		PanelsHost->Close();
 	}
+	if (InteriorHost)
+	{
+		InteriorHost->Close();
+	}
 	if (Tutorial)
 	{
 		Tutorial->Close();
@@ -394,6 +401,7 @@ void UKspSimSubsystem::StopSim()
 	PartWindow.Reset();
 	EvaHost.Reset();
 	PanelsHost.Reset();
+	InteriorHost.Reset();
 	Tutorial.Reset();
 	RemoveMap();
 	Map.Reset();
@@ -568,7 +576,11 @@ void UKspSimSubsystem::RunFrame(double DtReal)
 			}
 			else
 			{
-				PartWindow->HandleInput(Input, *Sim);
+				// inside, the mouse is the cockpit's (WP-UE-66): no part windows (KSP hides them there)
+				if (!InteriorHost->HandleInput(Input, *Sim) && !InteriorHost->IsInside())
+				{
+					PartWindow->HandleInput(Input, *Sim);
+				}
 				EvaHost->HandleInput(Input, *Sim);
 			}
 		}
@@ -784,7 +796,7 @@ void UKspSimSubsystem::Place()
 		const double HudStart = FPlatformTime::Seconds();
 		UpdateHud();
 		HudSeconds += FPlatformTime::Seconds() - HudStart;
-		PartWindow->Update(GetWorld(), *Sim, Hud ? &Hud->GetAssets() : nullptr);
+		PartWindow->Update(GetWorld(), *Sim, Hud && !InteriorHost->IsInside() ? &Hud->GetAssets() : nullptr);
 	}
 	if (bMoved && Active)
 	{
@@ -1066,6 +1078,7 @@ void UKspSimSubsystem::UpdateHud()
 	{
 		EvaHost->Update(GetWorld(), *Sim, nullptr, {}, FrameDt);
 		PanelsHost->Close();
+		InteriorHost->Close();
 		RemoveHud();
 		Tutorial->Update(GetWorld(), *Sim, HudAssets, EnsurePartAssets(), FrameDt);
 		return;
@@ -1101,6 +1114,9 @@ void UKspSimSubsystem::UpdateHud()
 	Sim->ReadHud(Data);
 	EvaHost->SetFlightMode(Data.FlightUi.Mode);
 	// before the EVA host: a portrait's EVA button is done in the same frame
+	// the cockpit view first: the portraits show its pictures, the panels and the HUD fold away when the camera is inside
+	InteriorHost->Update(GetWorld(), *Sim, EnsurePartAssets(), FrameDt);
+	Hud->SetInside(InteriorHost->IsInside());
 	PanelsHost->Update(GetWorld(), *Sim, HudAssets, EvaHost.Get());
 	EvaHost->Update(GetWorld(), *Sim, &Hud->GetAssets(), Data.Messages, FrameDt);
 	Data.Messages.Append(EvaHost->GetMessages());   // the kerbal's key prompts, which core keeps apart

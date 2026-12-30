@@ -122,6 +122,8 @@ int kspcore_game_part_texture_replacement(uint32_t model_id, int file, int index
 /* The file GameDatabase.GetTexture(url) reads (absolute path; a url has no extension), NULL when the database has no such texture.
  * Valid for the process lifetime. */
 const char* kspcore_game_texture_file(const char* url);
+/* The .mu of GameDatabase.GetModelFile(url), as above (WP-UE-66: the url of a kspcore_interior_mesh). */
+const char* kspcore_game_model_file(const char* url);
 
 /* ---- game ------------------------------------------------------------------------------------------------------------ */
 

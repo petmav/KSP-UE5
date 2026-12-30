@@ -5,6 +5,7 @@
 #include "KspInputDevice.h"
 
 class FKspEvaHost;
+class FKspInteriorHost;
 class FKspSim;
 class UWorld;
 
@@ -23,6 +24,8 @@ public:
 	/** After core's frame: the clicks since the last call, then what is shown. Assets: the HUD's, null hides everything. */
 	void Update(UWorld* World, FKspSim& Sim, const TSharedPtr<FKspHudAssets>& Assets, FKspEvaHost* Eva);
 	void Close();
+	/** The cockpit view, for the portraits' pictures and what the panels fold away inside (WP-UE-66); null: none. */
+	const FKspInteriorHost* Interior = nullptr;
 	bool IsPointerOver() const { return Widget && Widget->IsPointerOverUi(); }
 	/** Core's action group editor is open: the flight HUD is hidden and clicks select parts. */
 	/** The map's CommNet display mode (KspCommMode); KSP's flight map starts with the path. */
