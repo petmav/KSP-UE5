@@ -69,7 +69,19 @@ public:
 	{
 		Position = Fraction;
 		bRightCorner = bInRightCorner;
+		bBeside = false;
 	}
+	/** KSP's place for a window (UIPartActionWindow.cs:1901): beside the part, which is at a fraction of the viewport, and centred on its
+	 * height. The place is worked out once, when the window has its size. */
+	void SetBeside(const FVector2D& PartFraction, bool bRight)
+	{
+		Position = PartFraction;
+		bBeside = true;
+		bBesideRight = bRight;
+		BesideTicks = 0;
+	}
+	bool IsRightOfPart() const { return bBesideRight; }
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 	/** Moves the window as a drag of the mouse does; it stays in the viewport. */
 	void DragBy(const FVector2D& Delta);
 	bool IsPinned() const { return bPinned; }
@@ -116,6 +128,8 @@ private:
 	TSharedPtr<SBorder> Swatch;
 	FVector2D Position = FVector2D::ZeroVector;
 	bool bRightCorner = false;
+	bool bBeside = false, bBesideRight = true;
+	int32 BesideTicks = 0;
 	bool bPinned = false;
 	TSharedPtr<STextBlock> PinText;
 	TSharedPtr<SBorder> Frame;

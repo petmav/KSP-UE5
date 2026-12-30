@@ -13,7 +13,7 @@ static_assert(KspEditorCmd::PartIcon == KSPCORE_CMD_EDITOR_PART_ICON && KspEdito
 	KspEditorCmd::Description == KSPCORE_CMD_EDITOR_DESCRIPTION && KspEditorCmd::Screen == KSPCORE_CMD_EDITOR_SCREEN &&
 	KspEditorCmd::LaunchSite == KSPCORE_CMD_EDITOR_LAUNCH_SITE && KspEditorCmd::TextFocus == KSPCORE_CMD_EDITOR_TEXT_FOCUS &&
 	KspEditorCmd::StageAdd == KSPCORE_CMD_EDITOR_STAGE_ADD && KspEditorCmd::StageRemove == KSPCORE_CMD_EDITOR_STAGE_REMOVE &&
-	KspEditorCmd::StageMovePart == KSPCORE_CMD_EDITOR_STAGE_MOVE_PART, "KspEditorCmd mirrors KSPCORE_CMD_EDITOR_*");
+	KspEditorCmd::StageMovePart == KSPCORE_CMD_EDITOR_STAGE_MOVE_PART && KspEditorCmd::ComMarker == KSPCORE_CMD_EDITOR_COM_MARKER, "KspEditorCmd mirrors KSPCORE_CMD_EDITOR_*");
 static_assert(KspEditorPartFlag::InShip == KSPCORE_EDITOR_PART_IN_SHIP && KspEditorPartFlag::Root == KSPCORE_EDITOR_PART_ROOT &&
 	KspEditorPartFlag::Held == KSPCORE_EDITOR_PART_HELD && KspEditorPartFlag::Selected == KSPCORE_EDITOR_PART_SELECTED &&
 	KspEditorPartFlag::Detached == KSPCORE_EDITOR_PART_DETACHED && KspEditorPartFlag::SymmetryCopy == KSPCORE_EDITOR_PART_SYMMETRY_COPY &&
@@ -371,6 +371,7 @@ bool FKspEditor::Get(FKspSim& Sim, FKspEditorView& Out)
 		const kspcore_editor_launch_site& S = EdElement(V.launch_sites, I);
 		Out.LaunchSites.Add({ EdUtf8(S.name), EdUtf8(S.title) });
 	}
+	Out.bComShown = V.com_shown != 0;
 	Out.bCom = V.com_valid != 0;
 	Out.bCot = V.cot_valid != 0;
 	Out.bCol = V.col_valid != 0;

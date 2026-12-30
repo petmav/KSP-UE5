@@ -43,6 +43,8 @@ public:
 
 	/** The nearest loaded part under a pixel (origin top left) of the flight view, 0: none. */
 	static uint32 PickPart(const FKspSim& Sim, const FVector2D& Pixel, const FVector2D& ViewSize);
+	/** Where a point of the world is in the view, as a fraction from the upper left corner (Aspect: width over height); false behind the camera. */
+	static bool Project(const FVector& Point, const FVector& CameraAt, const FQuat& CameraRotation, double VerticalFov, double Aspect, FVector2D& OutFraction);
 	/** Distance along the ray (unit direction, collider's own frame) to the proxy, negative: missed. */
 	static double RayDistance(const FKspColliderProxy& Proxy, const FVector& Origin, const FVector& Direction);
 
@@ -62,6 +64,8 @@ private:
 		bool bLeft = false;
 		TSharedPtr<SKspPartWindow> Widget;
 		bool bInViewport = false;
+		/** The window has been given its place beside the part. */
+		bool bPlaced = false;
 		/** Buttons pressed since the last Update: module index and event name. */
 		TArray<TPair<int32, FString>> Pressed;
 		/** Flow toggles pressed since then: resource name and the state asked for. */
@@ -83,6 +87,8 @@ private:
 	TArray<TSharedPtr<FOpenWindow>> Windows;
 	/** Core was told of open windows. */
 	bool bTold = false;
+	/** Width over height of the view, from the last input frame. */
+	double Aspect = 16.0 / 9.0;
 	/** The time a right button went down over the scene, negative: none is waiting. */
 	double ClickStart = -1.0;
 };

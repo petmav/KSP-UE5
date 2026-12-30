@@ -1,5 +1,8 @@
 #include "KspEditorScreen.h"
 
+#include "KspPartWindowHost.h"
+#include "KspTutorialHost.h"
+
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -176,6 +179,7 @@ void FKspEditorScreen::HandlePartWindow(const FKspInputFrame& Input)
 			WindowAt = FVector2D(Input.MousePosition.X / FMath::Max(1.0, double(Input.ScreenWidth)),
 				1.0 - Input.MousePosition.Y / FMath::Max(1.0, double(Input.ScreenHeight)));
 			Window->SetPosition(WindowAt);
+			bPlaceWindow = true;
 		}
 	}
 	if (Input.KeysDown.Contains(KeyMouseLeft) && !bOverUi && Data.View.HoveredId == 0)
@@ -204,6 +208,11 @@ void FKspEditorScreen::UpdateWindow()
 		Title = Info->Title;
 	}
 	Window->SetVisibility(EVisibility::SelfHitTestInvisible);
+	if (bPlaceWindow)
+	{
+		bPlaceWindow = false;
+		PlaceWindow(*Core);
+	}
 	TArray<FKspEditorVariant> Variants;
 	FKspEditor::Variants(*Core, WindowPart, Variants);
 	Window->SetVariants(Variants);
@@ -218,6 +227,29 @@ void FKspEditorScreen::UpdateWindow()
 	}
 }
 
+void FKspEditorScreen::PlaceWindow(const FKspSim& Core)
+{
+	// UIPartActionWindow.cs:1911-1929: right of a part that is right of the root part on screen, else left (KSP draws lots when they line up, as
+	// the root's own window does; here it goes right)
+	const auto Where = [this, &Core](uint32 Id, FVector2D& Out)
+	{
+		const FKspPartState* Found = Core.Parts().FindByPredicate([Id](const FKspPartState& P) { return P.Id == Id; });
+		int32 Width = 0, Height = 0;
+		if (APlayerController* Controller = Sim.GetWorld() ? Sim.GetWorld()->GetFirstPlayerController() : nullptr)
+		{
+			Controller->GetViewportSize(Width, Height);
+		}
+		return Found && Shot.bValid && FKspPartWindowHost::Project(Found->Position, Shot.Position, Shot.Rotation, Shot.VerticalFov,
+			Width > 0 && Height > 0 ? double(Width) / Height : 16.0 / 9.0, Out);
+	};
+	FVector2D At, Root(0.5, 0.5);
+	if (Where(WindowPart, At))
+	{
+		Where(Data.View.RootId, Root);
+		Window->SetBeside(At, At.X > Root.X - 0.001);
+	}
+}
+
 void FKspEditorScreen::UpdateTools(const TSharedPtr<FKspHudAssets>& Assets)
 {
 	FKspToolsHost* Tools = Sim.GetToolsHost();
@@ -227,14 +259,16 @@ void FKspEditorScreen::UpdateTools(const TSharedPtr<FKspHudAssets>& Assets)
 	}
 	// a single part the editor holds can be clicked into a slot
 	FString Carried;
+	bool bHolds = false;
 	if (const FKspEditorPart* Part = Data.View.Parts.FindByPredicate([](const FKspEditorPart& P) { return (P.Flags & KspEditorPartFlag::Held) != 0; }))
 	{
+		bHolds = true;
 		if (!Data.View.Parts.ContainsByPredicate([Part](const FKspEditorPart& P) { return P.ParentId == Part->Id && P.Id != Part->Id; }))
 		{
 			Carried = Part->Name;
 		}
 	}
-	Tools->Update({ Sim.GetWorld(), Sim.MutableSim(), Assets, &Sim.EnsurePartAssets(), nullptr, true, Carried });
+	Tools->Update({ Sim.GetWorld(), Sim.MutableSim(), Assets, &Sim.EnsurePartAssets(), nullptr, true, Carried, bHolds });
 	const auto Place = [](const TSharedPtr<SBox>& Box, const TSharedPtr<SWidget>& Widget)
 	{
 		if (Box && Widget && Box->GetChildren()->GetChildAt(0) != Widget)
@@ -250,8 +284,12 @@ void FKspEditorScreen::RefreshList(bool bForce)
 {
 	FKspSim* Core = Sim.MutableSim();
 	const bool bFirst = Data.View.State == TEXT("st_podSelect");
-	const FString Key = FString::Printf(TEXT("%d %d %d %d %s %d %d"), State.Group, State.Category, State.Sort, int32(State.bDescending), *State.Search,
-		int32(bFirst), int32(Data.View.PartCount == 0));
+	// a lesson's pages change which parts the list may show (EditorPartCatalog's lesson filter): read again with every page
+	const FKspTutorialHost* Lesson = Sim.GetTutorial();
+	const FString Page = Lesson && Lesson->HasLesson() ? Lesson->GetState().Page : FString();
+	State.bLesson = !Page.IsEmpty();
+	const FString Key = FString::Printf(TEXT("%d %d %d %d %s %d %d %s"), State.Group, State.Category, State.Sort, int32(State.bDescending), *State.Search,
+		int32(bFirst), int32(Data.View.PartCount == 0), *Page);
 	if (!bForce && !bListDirty && Key == ListKey)
 	{
 		return;
@@ -259,7 +297,11 @@ void FKspEditorScreen::RefreshList(bool bForce)
 	ListKey = Key;
 	bListDirty = false;
 	FKspEditor::Categories(*Core, State.Group, Data.Categories);
-	if (!Data.Categories.IsEmpty() && !Data.Categories.ContainsByPredicate([this](const FKspEditorCategory& C) { return C.Index == State.Category && C.PartCount > 0; }))
+	// in a lesson the player's category stays, empty or not, as KSP's list does: a page may wait for the player to open one
+	if (!Data.Categories.IsEmpty() && !Data.Categories.ContainsByPredicate([this, &Page](const FKspEditorCategory& C)
+		{
+			return C.Index == State.Category && (C.PartCount > 0 || !Page.IsEmpty());
+		}))
 	{
 		if (const FKspEditorCategory* First = Data.Categories.FindByPredicate([](const FKspEditorCategory& C) { return C.PartCount > 0; }))
 		{
@@ -343,6 +385,12 @@ void FKspEditorScreen::Place()
 		return;
 	}
 	Refresh();
+	State.bCom = Data.View.bComShown;
+	// OnEditorRestart and a deleted root part switch the markers off (EditorVesselOverlays.cs:74-90)
+	if (Data.View.PartCount == 0)
+	{
+		State.bCot = State.bCol = false;
+	}
 	const bool bPresent = Sim.IsPresenting();
 	if (!Data.View.bValid)
 	{
@@ -719,8 +767,17 @@ void FKspEditorScreen::Act(FName Name, int32 A, int32 B, const FString& Text)
 	}
 	else if (Name == "Overlay")
 	{
-		bool* Flags[3] = { &State.bCom, &State.bCot, &State.bCol };
-		*Flags[FMath::Clamp(A, 0, 2)] = !*Flags[FMath::Clamp(A, 0, 2)];
+		if (A == 0)
+		{
+			// EditorVesselOverlays.ToggleCoM (EditorVesselOverlays.cs:117): core holds it, shown by the view's com_shown
+			Command(KspEditorCmd::ComMarker);
+		}
+		else if (Data.View.PartCount > 0)
+		{
+			// ToggleCoT, ToggleCoL (:126, :135): only with a part
+			bool& Flag = A == 1 ? State.bCot : State.bCol;
+			Flag = !Flag;
+		}
 	}
 	else if (Name == "StageAdd")
 	{

@@ -52,6 +52,8 @@ namespace KspEditorCmd
 	/** The part window. */
 	inline constexpr int32 ResourceAmount = 181;
 	inline constexpr int32 Variant = 182;
+	/** The centre of mass overlay button (needs a part). */
+	inline constexpr int32 ComMarker = 184;
 }
 
 /** kspcore_editor_part.flags. */
@@ -143,6 +145,8 @@ struct FKspEditorView
 	TArray<FKspEditorHandle> Handles;
 	FString LaunchSite;
 	TArray<FKspEditorLaunchSite> LaunchSites;
+	/** The centre of mass marker is on (core's, KspEditorCmd::ComMarker). */
+	bool bComShown = false;
 	bool bCom = false, bCot = false, bCol = false;
 	FVector Com = FVector::ZeroVector, Cot = FVector::ZeroVector, CotDirection = FVector::UpVector;
 	FVector Col = FVector::ZeroVector, ColDirection = FVector::UpVector;

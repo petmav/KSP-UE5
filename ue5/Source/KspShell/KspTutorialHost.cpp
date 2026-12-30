@@ -100,12 +100,26 @@ void FKspTutorialHost::Press(int32 Item)
 	}
 }
 
+void FKspTutorialHost::SetLayer(int32 InLayer)
+{
+	if (InLayer == Layer)
+	{
+		return;
+	}
+	Layer = InLayer;
+	if (InViewport && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(InViewport.ToSharedRef());
+		InViewport.Reset();   // back in Update, at its new place
+	}
+}
+
 void FKspTutorialHost::Attach(UWorld* World)
 {
 	if (!InViewport && GEngine && GEngine->GameViewport && World->GetGameViewport() == GEngine->GameViewport && World->GetFirstPlayerController())
 	{
 		InViewport = Window;
-		GEngine->GameViewport->AddViewportWidgetContent(InViewport.ToSharedRef(), KspScreenLayer::Dialogs);
+		GEngine->GameViewport->AddViewportWidgetContent(InViewport.ToSharedRef(), Layer > 0 ? Layer : KspScreenLayer::Dialogs);
 	}
 }
 
