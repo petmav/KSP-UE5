@@ -16,6 +16,7 @@
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/scenario_runner.hpp"
+#include "ksp/save/game_parameters.hpp"
 #include "ksp/save/game_persistence.hpp"
 #include "ksp/save/upgrade_pipeline.hpp"
 #include "ksp/space_center/high_logic.hpp"
@@ -177,6 +178,7 @@ void TutorialHost::SceneEnd() {
     navBallExpanded_ = true;
     navBallManeuver_ = false;
     archivesShown_ = false;
+    rndOpen_ = false;
     wasMap_ = false;
 }
 
@@ -186,7 +188,14 @@ bool TutorialHost::Command(const kspcore_command& c) {
         return true;
     }
     if (c.kind == KSPCORE_CMD_TUTORIAL_PANEL) {
-        archivesShown_ = c.i0 != 0;
+        // RnDBuilding.OnClicked: the only thing of the building core has is its event
+        Game* g = HighLogic::CurrentGame();
+        if (c.i0 > 0 && !rndOpen_ && g != nullptr && g->Parameters && g->Parameters->SpaceCenter.CanGoToRnD) {
+            rndOpen_ = true;
+            events::GameEvents::onGUIRnDComplexSpawn.Fire();
+        }
+        if (c.i0 <= 0) rndOpen_ = false;
+        archivesShown_ = rndOpen_ && c.i0 == 2;
         return true;
     }
     if (c.kind == KSPCORE_CMD_TUTORIAL_NAVBALL) {

@@ -1523,7 +1523,7 @@ if(UNIX)
   target_link_libraries(capi_tutorial PRIVATE m)
 endif()
 set(_tutorial_work ${CMAKE_CURRENT_BINARY_DIR}/capi_tutorial_work)
-foreach(mode list basics suborbital ascent orbit101)
+foreach(mode list basics suborbital ascent orbit101 science munflight mundescent frommun)
   file(MAKE_DIRECTORY ${_tutorial_work}/${mode})
   add_test(NAME capi.tutorial_${mode}
            COMMAND ${CMAKE_COMMAND} -DWORK=${_tutorial_work}/${mode} -DEXE=$<TARGET_FILE:capi_tutorial> -DGAME=${KSP_GAMEDATA_ROOT}

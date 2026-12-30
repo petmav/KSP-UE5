@@ -14,6 +14,9 @@
 
 #include "capi_autosave_off.h"
 #include "kspcore/kspcore_c.h"
+#include "kspcore/kspcore_debug.h"
+#include "kspcore/kspcore_game.h"
+#include "kspcore/kspcore_space_center.h"
 #include "kspcore/kspcore_tutorial.h"
 
 #define KEY_SPACE 32
@@ -78,6 +81,8 @@ typedef struct player {
     int nodes;
     char pages[4096]; /* the pages shown, in order */
     int last_stage_press;
+    int gated, acted; /* WP-57b: a page that waits for the game: nothing may move it on before the player acts */
+    int node_try;
 } player;
 
 static void tap(player* p, int key) {
@@ -241,6 +246,11 @@ static int step(player* p, pilot_fn pilot) {
     p->n_release = 0;
     if (p->frame < SETTLE || !observe(p)) return 1;
     if (p->tut.active && strcmp(p->page, p->tut.page) != 0) {
+        if (p->gated && !p->acted) {
+            printf("FAILED: page %s moved on to %s before the player did anything\n", p->page, p->tut.page);
+            ++failures;
+        }
+        p->gated = p->acted = p->node_try = 0;
         snprintf(p->page, sizeof p->page, "%s", p->tut.page);
         p->page_frames = 0;
         printf("frame %6d  %-22s alt %7.0f  ap %8.0f  pe %9.0f  stage %d  \"%s\"\n", p->frame, p->page,
@@ -262,7 +272,7 @@ static int step(player* p, pilot_fn pilot) {
 }
 
 /* Plays the training until the window has closed for good, or, with `until`, until that page shows (the lesson is then not completed). */
-static void play(kspcore_sim* sim, const char* name, pilot_fn pilot, int max_frames, const char* expected, const char* until) {
+static void play_in(kspcore_sim* sim, int scene, const char* name, pilot_fn pilot, int max_frames, const char* expected, const char* until) {
     static player p;
     kspcore_training t;
     int i, n, found = 0;
@@ -279,7 +289,7 @@ static void play(kspcore_sim* sim, const char* name, pilot_fn pilot, int max_fra
         return;
     }
     CHECK(kspcore_frame(sim, DT) == 1);
-    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_FLIGHT) == 1);
+    CHECK(kspcore_scene_loaded(sim, scene) == 1);
     CHECK(autosave_off(sim));
     for (i = 0; i < max_frames; ++i) {
         if (!step(&p, pilot)) {
@@ -464,6 +474,197 @@ static void pilot_orbit101(player* p) {
     }
 }
 
+static void play(kspcore_sim* sim, const char* name, pilot_fn pilot, int max_frames, const char* expected, const char* until) {
+    play_in(sim, KSPCORE_SCENE_FLIGHT, name, pilot, max_frames, expected, until);
+}
+
+/* ---- WP-57b: by stage ---------------------------------------------------------------------------------------------------- */
+
+#define WAIT_BEFORE 100 /* frames a gated page is watched before the player does anything */
+
+/* 0 while the page is only watched; then 1, and 2 on the first such frame */
+static int act(player* p) {
+    p->gated = 1;
+    if (p->page_frames < WAIT_BEFORE) return 0;
+    p->acted = 1;
+    return p->page_frames == WAIT_BEFORE ? 2 : 1;
+}
+
+static void command_text(player* p, int kind, int i0, const char* text) {
+    command(p, kind, i0, 0, 0.0);
+    p->cmds[p->n_cmds - 1].text = text;
+}
+
+static const char* console(player* p, const char* line) {
+    const char* text = "";
+    if (kspcore_console_execute(p->sim, line, &text) != KSPCORE_CONSOLE_OK) {
+        printf("FAILED console %s: %s\n", line, text ? text : "");
+        ++failures;
+    }
+    return text ? text : "";
+}
+
+/* "/setorbit body sma ecc inc lan lpe mna" */
+static void set_orbit(player* p, const char* body, double sma, double ecc, double mna) {
+    char line[256];
+    snprintf(line, sizeof line, "/setorbit %s %.10g %.10g 0 0 0 %.10g", body, sma, ecc, mna);
+    console(p, line);
+}
+
+/* over the place the vessel is over now, `height` above the ground */
+static void set_height(player* p, const char* body, double height) {
+    const char* info = console(p, "/flightinfo");
+    const char* lat = strstr(info, "latitude: ");
+    const char* lon = strstr(info, "longitude: ");
+    char line[256];
+    if (!lat || !lon) {
+        printf("FAILED no position in /flightinfo\n");
+        ++failures;
+        return;
+    }
+    snprintf(line, sizeof line, "/setposition %s %.8f %.8f %.3f", body, atof(lat + 10), atof(lon + 11), height);
+    console(p, line);
+}
+
+/* time warp on rails until `seconds` are left */
+static void warp_near(player* p, double left, double seconds) {
+    const int want = left > seconds + 3000.0 ? 5 : left > seconds + 600.0 ? 3 : left > seconds + 60.0 ? 2 : 0;
+    if (p->warp_index != want && p->frame % 10 == 0) command(p, KSPCORE_CMD_TIME_WARP_INDEX, want, 0, 0.0);
+}
+
+/* the maneuver node's burn with the SAS on the node, full throttle down to `slow` m/s left */
+static void burn_node(player* p, double throttle) {
+    double angle = 3.14;
+    sas_mode(p, 9);
+    if (p->navball && p->navball->valid && p->navball->maneuver_vector_active) {
+        const float* v = p->navball->maneuver_vector;
+        angle = acos(fmax(-1.0, fmin(1.0, v[2] / sqrt((double)v[0] * v[0] + (double)v[1] * v[1] + (double)v[2] * v[2] + 1e-30))));
+    }
+    throttle_to(p, angle < 0.1 ? throttle : angle > 0.4 ? 0.0 : (p->flight && p->flight->valid ? p->flight->throttle : 0.0));
+}
+
+/* a node `dv` m/s prograde at one time after another until the page's button says the plan is good */
+static void search_node(player* p, double dv, double step_seconds) {
+    const int phase = (p->page_frames - WAIT_BEFORE) % 20;
+    if (p->page_frames < WAIT_BEFORE) return;
+    if (enabled_button(p) >= 0) {
+        if (phase == 19) command(p, KSPCORE_CMD_TUTORIAL_PRESS, enabled_button(p), (int)p->win.serial, 0.0);
+        return;
+    }
+    if (p->node_try > 120) return;
+    if (phase == 0) {
+        if (p->nodes) command(p, KSPCORE_CMD_MANEUVER_REMOVE, 0, 0, 0.0);
+    } else if (phase == 1) {
+        command(p, KSPCORE_CMD_MANEUVER_ADD, 0, 0, p->ut + 120.0 + step_seconds * p->node_try);
+        ++p->node_try;
+    } else if (phase == 3) {
+        command(p, KSPCORE_CMD_MANEUVER_SET_DV, 0, 2, dv);
+    }
+}
+
+static void pilot_science(player* p) {
+    if (is(p, "rndBuilding")) {
+        if (act(p) == 2) command(p, KSPCORE_CMD_TUTORIAL_PANEL, 1, 0, 0.0);
+    } else if (is(p, "unlockNextNode")) {
+        if (act(p) == 2) command_text(p, KSPCORE_CMD_RD_RESEARCH, 0, "basicRocketry");
+    } else if (is(p, "situations")) {
+        if (act(p) == 2) command(p, KSPCORE_CMD_TUTORIAL_PANEL, 2, 0, 0.0);
+    } else {
+        press_next(p);
+    }
+}
+
+static void pilot_mun_flight(player* p) {
+    if (is(p, "explainTMI")) {
+        if (act(p)) map_view(p, 1);
+    } else if (is(p, "mapOpen1")) {
+        if (act(p) == 2) command(p, KSPCORE_CMD_MANEUVER_ADD, 0, 0, p->ut + 600.0);
+    } else if (is(p, "maneuver2")) {
+        p->gated = p->acted = 1;
+        search_node(p, 860.0, 60.0);
+    } else if (is(p, "maneuversuccess")) {
+        if (act(p)) warp_near(p, p->node_in, 45.0);
+    } else if (is(p, "maneuverexecute")) {
+        p->gated = p->acted = 1;
+        if (p->warp_index) warp_near(p, 0.0, 0.0);
+        else if (p->node_in < 20.0) burn_node(p, 1.0);
+        else burn_node(p, 0.0);
+    } else if (is(p, "executionsuccess")) {
+        throttle_to(p, 0.0);
+        if (act(p) && p->warp_index != 5 && p->frame % 10 == 0) command(p, KSPCORE_CMD_TIME_WARP_INDEX, 5, 0, 0.0);
+    } else if (is(p, "transfersuccess2")) {
+        /* the flown transfer's periapsis may be below the ground: a fly-by that is not */
+        if (p->page_frames == WAIT_BEFORE && enabled_button(p) < 0) set_orbit(p, "Mun", -1200000.0, 1.2, 0.0);
+        press_next(p);
+    } else if (is(p, "transfersuccess2b")) {
+        if (act(p) == 2) set_orbit(p, "Mun", 600000.0, 0.6, 0.0);
+    } else if (is(p, "transfersuccess3")) {
+        if (act(p) == 2) set_orbit(p, "Mun", 250000.0, 0.001, 0.0);
+    } else {
+        press_next(p);
+    }
+}
+
+static void pilot_mun_descent(player* p) {
+    if (is(p, "refineDO")) {
+        /* by stage: periapsis 6000 m, apoapsis 30 km, at the apoapsis */
+        if (act(p) == 2) set_orbit(p, "Mun", 218000.0, 24.0 / 436.0, 180.0);
+        if (p->acted) press_next(p);
+    } else if (is(p, "warpingPe")) {
+        p->gated = p->acted = 1;
+    } else if (is(p, "retroBraking")) {
+        if (act(p) == 2) set_height(p, "Mun", 1000.0);
+    } else if (is(p, "finalDescent")) {
+        if (act(p) == 2) set_height(p, "Mun", 60.0);
+    } else if (is(p, "softLanding")) {
+        if (act(p) == 2) set_height(p, "Mun", 2.0);
+    } else {
+        press_next(p);
+    }
+}
+
+static void pilot_from_mun(player* p) {
+    if (is(p, "readyToLaunch")) {
+        sas(p, 1);
+        if (act(p)) throttle_to(p, 1.0);
+    } else if (is(p, "liftoff")) {
+        throttle_to(p, p->ap_alt < 101000.0 ? 1.0 : 0.0);
+        if (p->page_frames > 50) fly_to(p, KSPCORE_MARKER_TARGET);
+        press_next(p);
+    } else if (is(p, "coast")) {
+        let_go(p);
+        p->gated = p->acted = 1;
+        if (p->page_frames == WAIT_BEFORE && enabled_button(p) >= 0) command(p, KSPCORE_CMD_TUTORIAL_PRESS, enabled_button(p), (int)p->win.serial, 0.0);
+    } else if (is(p, "circularize")) {
+        if (p->warp_index) warp_near(p, 0.0, 0.0);
+        else if (p->node_in < 8.0) burn_node(p, p->node_dv > 15.0 ? 1.0 : p->node_dv > 0.8 ? 0.05 : 0.0);
+        else burn_node(p, 0.0);
+        press_next(p);
+    } else if (is(p, "howToEject")) {
+        throttle_to(p, 0.0);
+        if (act(p)) map_view(p, 1);
+        if (p->acted) press_next(p);
+    } else if (is(p, "createReturn")) {
+        p->gated = p->acted = 1;
+        search_node(p, 280.0, 60.0);
+    } else if (is(p, "burnReturn")) {
+        /* by stage: the node gone, on a return orbit with its periapsis at 25 km */
+        if (p->page_frames == WAIT_BEFORE) {
+            command(p, KSPCORE_CMD_MANEUVER_REMOVE, 0, 0, 0.0);
+            set_orbit(p, "Kerbin", 6062500.0, 0.8969072, 180.0);
+        }
+        press_next(p);
+    } else if (is(p, "warpToKerbin")) {
+        if (act(p) == 2) set_orbit(p, "Kerbin", 6062500.0, 0.8969072, 359.6);
+    } else if (is(p, "prepForReentry") || is(p, "reentry") || is(p, "drogueDep")) {
+        if (act(p)) stage(p);
+    } else if (is(p, "mainDep")) {
+        if (act(p) == 2) set_height(p, "Kerbin", 3.0);
+    } else {
+        press_next(p);
+    }
+}
+
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     kspcore_sim* sim;
@@ -527,6 +728,20 @@ int main(int argc, char** argv) {
              "welcome|whatsAnOrbit|mapView|attitude1|attitude2|attitude3|navball|waitForMap1|raiseAp1|waitForPeriapsis1|raiseAp2|raiseAp3a|raiseAp3b|"
              "raiseAp4|raiseAp5|raiseAp6|waitForApoapsis1|raisePe1|raisePe2|raisePe3|incChange1|NormalVectors|incChange2|incChange3|lowerPe1|lowerPe2|"
              "lowerPe3|conclusion|", NULL);
+    } else if (strcmp(mode, "science") == 0) {
+        play_in(sim, KSPCORE_SCENE_SPACECENTER, "D_Science", pilot_science, 20000,
+                "welcome|rndBuilding|insideRnD|unlockNextNode|nodeUnlocked|whereDoesIt|situations|scienceArchives|scienceArchivsPlanets|conclusion|", NULL);
+    } else if (strcmp(mode, "munflight") == 0) {
+        play(sim, "E_MunFlight1", pilot_mun_flight, 40000,
+             "welcome|explainTMI|mapOpen1|mapOpen2|maneuver1|maneuver2|maneuversuccess|maneuverexecute|executionsuccess|transfersuccess2|transfersuccess2b|"
+             "transfersuccess3|conclusion|", NULL);
+    } else if (strcmp(mode, "mundescent") == 0) {
+        play(sim, "F_MunFlight2", pilot_mun_descent, 30000,
+             "welcome|overview|burnDOI|refineDO|warpPe|warpingPe|retroBraking|finalDescent|softLanding|summary|", NULL);
+    } else if (strcmp(mode, "frommun") == 0) {
+        play(sim, "F_MunFlight3", pilot_from_mun, 40000,
+             "welcome|eva|flightPlan|readyToLaunch|liftoff|coast|circularize|howToEject|createReturn|burnReturn|warpToKerbin|prepForReentry|reentry|drogueDep|"
+             "mainDep|splashdown|", NULL);
     } else {
         printf("unknown mode %s\n", mode);
         ++failures;

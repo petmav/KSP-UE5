@@ -105,7 +105,10 @@ int kspcore_tutorial_get_window(kspcore_sim* sim, kspcore_tutorial_window* out);
 /* Commands (kspcore_command through the frame input, as every command). */
 #define KSPCORE_CMD_TUTORIAL_PRESS 450  /* i0: the item's index, i1: the window's serial */
 #define KSPCORE_CMD_TUTORIAL_NAVBALL 451 /* the map view's navball button (NavBallToggle) */
-#define KSPCORE_CMD_TUTORIAL_PANEL 452  /* WP-57b, i0: 1 the R&D science archives are the panel shown, 0 they are not */
+/* WP-57b. The shell tells which panel of the space center it shows, for the Science lesson (core has no panel state of its own).
+ * i0: 0 none, 1 the R&D building is open (RnDBuilding.OnClicked: onGUIRnDComplexSpawn, if the game lets the player in), 2 its science
+ * archives are shown. */
+#define KSPCORE_CMD_TUTORIAL_PANEL 452
 
 #ifdef __cplusplus
 }
