@@ -2111,7 +2111,7 @@ int GameHost::TrainingCount(int set) {
     }
 }
 
-// MainMenu.cs:622-668: the dialog's save becomes the current game and is started (Game.Start)
+// The dialog's save becomes the current game and is started (Game.Start), as in MainMenu.cs:622-668
 bool GameHost::StartTraining(int set, const std::string& name, bool restart) {
     try {
         // from the main menu: a running scene ends first (and Game.Load / Start need a ScenarioRunner)

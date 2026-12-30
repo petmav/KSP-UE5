@@ -87,7 +87,7 @@ void TutorialFSM::AddState(TutorialPage* st) {
     KerbalFSM::AddEvent(&st->onStepBack, {st});
 }
 
-// TutorialScenario.cs:54
+// TutorialScenario.cs:81
 void TutorialFSM::StartTutorial(TutorialPage* initialPage) {
     StartFSM(initialPage);
     lastPage = initialPage;
@@ -103,7 +103,7 @@ void TutorialFSM::StartTutorial(TutorialPage* initialPage) {
     }
 }
 
-// TutorialScenario.cs:89
+// TutorialScenario.cs:114
 void TutorialFSM::StartTutorial(const std::string& initialPageName) {
     for (int count = static_cast<int>(States.size()); count-- > 0;) {
         auto* page = dynamic_cast<TutorialPage*>(States[static_cast<size_t>(count)]);
@@ -116,7 +116,7 @@ void TutorialFSM::StartTutorial(const std::string& initialPageName) {
                              " in states list");
 }
 
-// TutorialScenario.cs:106
+// TutorialScenario.cs:131
 void TutorialFSM::GoToNextPage() {
     if (!fsmStarted) {
         log::Error("[TutorialFSM Error]: FSM not started!");
@@ -130,7 +130,7 @@ void TutorialFSM::GoToNextPage() {
     }
 }
 
-// TutorialScenario.cs:130
+// TutorialScenario.cs:155
 void TutorialFSM::GoToLastPage() {
     if (!fsmStarted) {
         log::Error("[TutorialFSM Error]: FSM not started!");
