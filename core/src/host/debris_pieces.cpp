@@ -113,7 +113,7 @@ bool DebrisPieces::Body(Start& start, Piece& piece) {
         }
     }
     // a sphere's tensor of the piece's mass and size (PhysX derives it from the colliders; nothing turns a piece but a touch of the ground)
-    const double radius2 = d.ghost ? 1.0 : std::max(0.01, std::pow(volume, 2.0 / 3.0));
+    const double radius2 = d.ghost ? 1.0 : std::max(0.01, std::pow(volume, 2.0 / 3.0));  // std-math-ok: stands in for PhysX's inertia of the colliders, not ported code
     for (int a = 0; a < 3; ++a)
         for (int b = 0; b < 3; ++b) d.inertia[a][b] = a == b ? 0.4 * start.mass * radius2 : 0.0;
     d.mass = start.mass;
@@ -172,7 +172,7 @@ void DebrisPieces::Jettison(Part& part, PartModel& model, ModuleJettison& module
     pieces_.push_back(std::move(piece));
 }
 
-// ModuleDeployablePart.cs:963 breakPanels
+// The pieces of breakPanels (ModuleDeployablePart.cs:963)
 void DebrisPieces::Break(Part& part, PartModel& model, ModuleDeployablePart& module, int root, uint32_t modelId) {
     if (part.vessel == nullptr || part.vessel->packed) return;
     const mu::PartModelRig& rig = model.Rig();
