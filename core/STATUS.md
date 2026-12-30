@@ -12926,3 +12926,52 @@ prefab model. Vertex colours are white. Nothing was drawn or built in Unreal her
 |---|---|---|
 | `testdata/space_objects/prefabs.cfg` | `tools/wp38e/extract_space_object_prefabs.py` from the game's `KSP_x64_Data/resources.assets` (18 prefabs, 5 spheres, 3 materials) | `df3f896ad98d494bda8a9aaa600093436c0c876f22795a812deccbcfff9bedbc` |
 | `tests/data/wp09b/space_object_mesh.json` | `tools/wp09b/reference.py --write` over that file | `ef31d5c6d0a1c721769a972e9d3fbbdfdb11d2abcd0432a06985a290be224249` |
+
+## WP-43d: flight information panels, core half (branch `wp43d`)
+
+**What.** `include/kspcore/kspcore_panels.h` (additions only, ABI version 2): view models of the flight panels, so that the shell only draws.
+
+- **Knowledge base** (`KSP/UI/Screens/KbApp_*.cs`): `kspcore_kb` says which of the six apps the map's focus has (in the prefab order of
+  `KnowledgeBase.appPrefabs`), `kspcore_kb_panel` gives the lines of one, texts as the C# formats them. Commands 430 / 431: resource tab and sort.
+  Built in `src/ui/kb_panels.cpp`.
+- **Action groups** (`ActionGroupsApp.cs`, `ActionGroupsPanel.cs`, `ActionGroupsFlightController.cs`): `kspcore_action_groups_app`, commands 432-434.
+  While the editor is open the game stands still after 0.5 s, staging, vessel switching and the map are locked, the pause key closes it, and the
+  `KSPCORE_CMD_EDITOR_ACTION_*` commands and `kspcore_editor_action_*` queries work on the active vessel. `EditorActionGroups` now reads its craft
+  through `ActionGroupsCraft` (the editor's ship or the vessel); the view model behind the C ABI is `src/host/action_panel.cpp`, shared by both.
+- **Temperature gauges** (`TemperatureGaugeSystem.cs`, `TemperatureGauge.cs`, `FlightOverlays.cs`): value, colour, bar and edge highlight per part;
+  F10 / F11 are read by core (commands 435 / 436 do the same), the line is screen message style 3, persistent slot 6.
+- **Crew portraits** (`KerbalPortraitGallery.cs`, `KerbalPortrait.cs`): order, window, arrows, slot buttons, names, roles, state, IVA / EVA buttons with
+  tooltips, G meter. Commands 437 / 438. The first query builds the active vessel's interiors.
+- **Time** (`UITimeWarpController.cs`, `METDisplay.cs`, `UIPlanetariumDateTime.cs`): mode, rate index, tooltips, mission / universal time, the warning
+  colour, the highest rails rate. Commands 439 (arrow button, with the difficulty check) and 440 (clock button).
+- **Prefab values**: `tests/data/wp43d_prefabs.json` (sha256 6b7609e15039a35e1b7b8a27288427456f7f93f148d8964ce19b6f2ae3ce0769), written by
+  `tools/wp43d/extract_panels.py` from `KSP_x64_Data/level7` and `sharedassets7.assets` of the game.
+
+**Two faults of the hosted game found and fixed on the way.** `KSPUtil.CacheLocalStrings` never ran after the game database had loaded, so dates,
+mission times and angles had no unit letters ("T+ 0, 0, 00:00:00"); `game_database.cpp` calls it now. The mission clock does not use
+`FlightLogger`, which the host does not create (reading it crashed); it reads the active vessel's mission time, which is what
+`FlightLogger.cs:158` copies.
+
+**Deviations.**
+- Trait names are localised where they are shown (core keeps the raw `#autoLOC` tag in the experience trait).
+- The CommNet section of the vessel panel exists while core's network runs (stations given, CommNet on). KSP makes it whenever `CommNetScenario` exists (KbApp_VesselInfo.cs:207).
+- A dead kerbal or an inactive one gets the DEAD / NO_SIGNAL picture; the 3 s static when the gallery fills is not reproduced.
+- The G meter's percentage is written `12.3%`; Mono's en-US "P1" pattern was not checked against the game.
+- Cometary objects get the asteroid's class text (`CometVessel` is not ported).
+
+**Left open.** Planet resources: the overlay controls of the panel (colour, style, cutoff) and the map overlay. Action editor: hiding part windows
+and dismissing transfers when it opens is the shell's. Nothing of the alarm clock.
+
+**Tests.** `capi.panels` (`tests/capi/capi_panels.c`) over hosted flights of Slim Shuttle and PhysProf-S: clocks against the quicksave's UT and
+Kerbin's calendar; vessel panel against the snapshot and the saved part masses (75.467 t, panel "75.47 t"), an unloaded ship and an orbit (speed
+within 0.2 m/s, altitude within 30 m); Kerbin and the Mun against their published radius, gravity, rotation and sphere of influence through
+g0 = 9.80665 and G = 6.67408e-11 (all panel strings equal); an asteroid's signal strength 0.1449433 against `DiscoveryInfo`'s formula; a tank saved
+at 1800 K under the three gauge modes; portraits with one and four aboard. `capi.panels_prefabs`: the constants in the sources equal the prefab
+values. **Not tested**: the EVA form of the gallery and of the crew panel (needs the kerbal data that is never committed), a flag's vessel panel,
+the warp refusal of a game without high warp, the launcher with a building that does not unlock action groups.
+
+**What the shell has to do.** Poll `kspcore_kb` in the map view; draw one button per app and the rows of `kspcore_kb_panel` by kind. Draw the
+action groups launcher from `kspcore_action_groups_app` and, while `editor_open`, the editor's action group screen (the one of the vehicle editor,
+fed by the same calls) with the flight UI hidden. Gauges: project each part with `gauge_shown`, nearest first; the edge highlight is already in
+`kspcore_part_state.highlight`. Portraits: render a picture per `visible` entry, show the buttons on hover. Send the commands for clicks; read F10 /
+F11 nowhere (core does). Screen messages of style 3, slot 6 replace one another.

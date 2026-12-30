@@ -36,6 +36,7 @@
 #include "space_center_host.hpp"
 #include "ksp/host/space_object_colliders.hpp"
 #include "tracking_station_host.hpp"
+#include "panels_host.hpp"
 #include "part_transfer_host.hpp"
 #include "transfer_host.hpp"
 #include "ksp/eva/kerbal_eva.hpp"
@@ -618,6 +619,7 @@ struct GameHost::Impl::Flight {
 
     TransferHost transfer;  // WP-07b: the maneuver tool
     PartTransferHost partTransfer;  // WP-43b: resources and crew between parts
+    PanelsHost panels;  // WP-43d
     Flight(Impl& i, const GameConfig& c) : im(i), cfg(c) {}
     ~Flight();
 
@@ -1125,6 +1127,20 @@ void GameHost::Impl::Flight::Compose() {
     eva = std::make_unique<EvaHost>(std::move(es));
     partTransfer.loadedPart = [this](uint32_t id) { return im.LoadedPart(id); };
     partTransfer.screenMessage = [this](const std::string& text, float duration) { im.MissionScreenMessage(text, duration); };
+    // WP-43d
+    panels.seams.mapShown = [this] { return MapShown(); };
+    panels.seams.mapFocus = [this](Vessel*& vessel, CelestialBody*& body) {
+        MapObject* target = mapCamera ? mapCamera->target : nullptr;
+        vessel = target != nullptr ? target->vessel : nullptr;
+        body = target != nullptr ? target->celestialBody : nullptr;
+    };
+    panels.seams.interiors = [this] { return interior ? &interior->system : nullptr; };
+    panels.seams.screenWidth = [] { return InputEnvironment::screenWidth; };
+    panels.seams.overlayMessage = [this](const std::string& text, float seconds) {
+        const double d[1] = {static_cast<double>(seconds)};
+        im.PostEvent(KSPCORE_EVENT_SCREEN_MESSAGE, 3, 6, 0, text.c_str(), d, 1);  // LOWER_CENTER, persistent slot 6
+    };
+    panels.seams.screenMessage = [this](const std::string& text) { im.MissionScreenMessage(text, 5.0f); };
 }
 
 // PQS sphere of Kerbin around the KSC, the KSC colliders at the sandbox facility levels, PSystemSetup's launch sites
@@ -1823,7 +1839,9 @@ void GameHost::Impl::Flight::UpdateScript() {
     cameraManager.Update();  // CameraManager.Update (CameraManager.cs:62): CAMERA_MODE / CAMERA_NEXT
     // PauseMenu.Update (PauseMenu.cs:123) reads the PAUSE key; the menu itself is the shell's
     // (:125: the key opens it only while PAUSE is not locked, a crew transfer locks it; it always closes it)
-    if (GameSettings::PAUSE->GetKeyUp() && (FlightDriver::pause || InputLockManager::IsUnlocked(ControlTypes::PAUSE))) ++im.pauseKeySerial;
+    if (GameSettings::PAUSE->GetKeyUp() && !panels.ActionEditorOpen() &&  // the open action editor takes the key (WP-43d)
+        (FlightDriver::pause || InputLockManager::IsUnlocked(ControlTypes::PAUSE)))
+        ++im.pauseKeySerial;
     if (quickSave) {
         quickSave->Update();
         quickSave->RunDelayedCalls(Time::time);
@@ -1847,6 +1865,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     }
     KSP_FRAME_LAP("update: patched conics");
     transfer.Frame(componentVessel, solver.get(), im.unscaledDeltaTime);  // WP-07b: ManeuverTool.Update
+    panels.Update(im.unscaledDeltaTime);  // WP-43d
     if (!FlightDriver::pause) partTransfer.UpdateActiveWindows();  // WP-43b: UIPartActionController.UpdateFlight (UIPartActionController.cs:227)
     if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
     KSP_FRAME_LAP("update: delta-v");
@@ -2393,6 +2412,7 @@ void GameHost::Impl::ApplyCommands() {
                 if (flight && flight->interior && flight->interior->Command(c)) break;          // kspcore_interior.h
                 if (flight && flight->transfer.Command(c)) break;                               // kspcore_transfer.h (WP-07b)
                 if (flight && flight->partTransfer.Command(c)) break;                           // kspcore_part_transfer.h (WP-43b)
+                if (flight && flight->panels.Command(c)) break;                                 // kspcore_panels.h (WP-43d)
                 if (c.kind >= KSPCORE_CMD_EDITOR_PART_ICON) {  // kspcore_editor.h (WP-41a); a refused command is only logged
                     try {
                         if (editor) editor->Command(c);
@@ -3264,6 +3284,8 @@ const kspcore_snapshot_view& GameHost::Snapshot() { return impl_->snapshot; }
 TrackingStationHost* GameHost::Tracking() { return impl_->tracking.get(); }  // WP-44c
 TransferHost* GameHost::Transfer() { return impl_->flight ? &impl_->flight->transfer : nullptr; }  // WP-07b
 PartTransferHost* GameHost::PartTransfer() { return impl_->flight ? &impl_->flight->partTransfer : nullptr; }  // WP-43b
+PanelsHost* GameHost::Panels() { return impl_->flight ? &impl_->flight->panels : nullptr; }  // WP-43d
+ActionPanelView* GameHost::FlightActionPanel() { return impl_->flight ? impl_->flight->panels.ActionEditor() : nullptr; }
 DebugHost& GameHost::Debug() { return *impl_->debug; }                        // WP-58a
 
 const kspcore_fx_view& GameHost::Fx() {
@@ -3618,15 +3640,19 @@ EditorLibrary& Library(std::unique_ptr<EditorLibrary>& l) {
 }
 }  // namespace
 bool GameHost::EditorActionGroups(const kspcore_editor_action_group** out, size_t& n) {
+    if (ActionPanelView* v = FlightActionPanel()) return n = v->Groups(out), true;  // WP-43d
     return EditorCall(error_, "kspcore_editor_action_groups", false, [&] { return n = RunningEditor(impl_->editor).ActionGroups(out), true; });
 }
 bool GameHost::EditorGroupActions(int set, const kspcore_editor_action_item** out, size_t& n) {
+    if (ActionPanelView* v = FlightActionPanel()) return n = v->GroupActions(set, out), true;  // WP-43d
     return EditorCall(error_, "kspcore_editor_group_actions", false, [&] { return n = RunningEditor(impl_->editor).GroupActions(set, out), true; });
 }
 bool GameHost::EditorPartActions(const kspcore_editor_action_item** out, size_t& n) {
+    if (ActionPanelView* v = FlightActionPanel()) return n = v->SelectedActions(out), true;  // WP-43d
     return EditorCall(error_, "kspcore_editor_part_actions", false, [&] { return n = RunningEditor(impl_->editor).PartActions(out), true; });
 }
 bool GameHost::EditorActionsOfPart(uint32_t partId, const kspcore_editor_action_item** out, size_t& n) {
+    if (ActionPanelView* v = FlightActionPanel()) return n = v->ActionsOfPart(partId, out), true;  // WP-43d
     return EditorCall(error_, "kspcore_editor_actions_of_part", false, [&] { return n = RunningEditor(impl_->editor).ActionsOfPart(partId, out), true; });
 }
 bool GameHost::EditorPartVariants(uint32_t partId, const kspcore_editor_variant** out, size_t& n) {
@@ -3636,6 +3662,7 @@ bool GameHost::EditorPartOptions(uint32_t partId, const kspcore_editor_part_opti
     return EditorCall(error_, "kspcore_editor_part_options", false, [&] { return n = RunningEditor(impl_->editor).PartOptions(partId, out), true; });
 }
 bool GameHost::EditorActionPanel(kspcore_editor_action_panel& out) {
+    if (ActionPanelView* v = FlightActionPanel()) return v->Panel(out);  // WP-43d
     return EditorCall(error_, "kspcore_editor_action_panel_get", false, [&] { return RunningEditor(impl_->editor).ActionPanel(out); });
 }
 bool GameHost::EditorSubassemblies(const kspcore_craft_file** out, size_t& n) {

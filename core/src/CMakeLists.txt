@@ -469,6 +469,7 @@ add_library(kspcore STATIC
     capi/kspcore_tracking.cpp
     capi/kspcore_transfer.cpp
     capi/kspcore_part_transfer.cpp
+    capi/kspcore_panels.cpp  # WP-43d
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
@@ -483,6 +484,9 @@ add_library(kspcore STATIC
     host/tracking_station_host.cpp
     host/transfer_host.cpp
     host/part_transfer_host.cpp
+    host/action_panel.cpp  # WP-43d
+    host/panels_host.cpp  # WP-43d
+    ui/kb_panels.cpp  # WP-43d
     host/part_window.cpp
     host/editor_pick.cpp
     host/editor_host.cpp

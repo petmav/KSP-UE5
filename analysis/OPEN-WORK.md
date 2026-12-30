@@ -32,7 +32,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 12 | Picking parts off and bolting them on during a spacewalk | WP-33c | `EVAConstructionModeEditor` host hooks | M | none | being done now |
 | 13 | Cockpit view from inside (core half done) | WP-34 | `kspcore_interior.h`, no call in `ue5/` | M | Unreal; game (prop models) | WP-34a |
 | 14 | Science result window, recovery summary and building screens in Unreal (core done; partly in #135) | WP-46 | `kspcore_career.h` | M | Unreal | row 2 |
-| 15 | Ship, planet and crew information panels, crew portraits, temperature gauges, action group panel in flight, warp and date readouts | WP-43 | `KbApp*`, `KerbalPortraitGallery`, `TemperatureGaugeSystem`, `ActionGroupsApp`, `UITimeWarpController` | L | none for the data; Unreal | nothing |
+| 15 | Ship, planet and crew information panels, crew portraits, temperature gauges, action group panel in flight, warp and date readouts: core done (WP-43d, `kspcore_panels.h`); the drawing in Unreal is left | WP-43 | `KbApp*`, `KerbalPortraitGallery`, `TemperatureGaugeSystem`, `ActionGroupsApp`, `UITimeWarpController` | L | none for the data; Unreal | nothing |
 | 16 | Planning a transfer to another planet with the maneuver tool | WP-43 / 44 | `TransferTypeSimple`, `ManeuverTool` | M | the numbers, the search and the maneuver node are in core behind `kspcore_transfer.h` (WP-07b) | the window in Unreal; the alarm of the window (alarm clock on hold) |
 | 17 | Map extras: right-click menus beyond focus and target, launch site and vessel labels, contract orbits, the resource overlay | WP-44 | `MapContextMenuOptions/*`, `SiteNode`, `VesselLabels`, `ContractOrbitRenderer`, `OverlayGenerator` | L | none for the data; Unreal | nothing |
 | 18 | Lights that switch on, windows and heat shields that change colour, docking status lights | WP-48 | Core done by WP-48a (`kspcore_lamps.h`). Open: drawing the lamps and colours in `ue5/` | M | Unreal | nothing |
@@ -88,7 +88,7 @@ Found or left by WP-FIX-24 (core):
    exhaust ray damage. Tests: target and relative values against geometry; a part held in a plume heats and explodes at the C# rate.
 6. **Lights and colour changers, core half** (M). DONE by WP-48a (STATUS "WP-48a"). Port `ModuleLight`, `ModuleColorChanger` and `ModuleStatusLight`, their actions and
    electricity use, and publish state per part. Tests: a Python reference over every stock MODULE node, 0 ULP on curve values.
-7. **Flight information panels, core half** (M). View models for the vessel, planet and crew information, temperature gauges, action group
+7. **Flight information panels, core half** (M): done in WP-43d (`core/STATUS.md`, `kspcore_panels.h`); the Unreal half is open. View models for the vessel, planet and crew information, temperature gauges, action group
    panel and warp / date readouts. Tests: each number against an independent computation from snapshot data over a scripted flight.
 8. **Transfer planner** (M). The numbers of `TransferTypeSimple` and the maneuver tool: departure time, angle and burn for a chosen body. Core done (WP-07b, `kspcore_transfer.h`); the Unreal window is open.
    Tests: against a Python reference from the C#; a warp to the window followed by the burn produces an encounter in core.

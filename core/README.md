@@ -597,6 +597,8 @@ contract into FMA.
 | `include/ksp/ui/maneuver_tool.hpp` | WP-07b: `ManeuverTool.cs` / `TransferTypeSimple.cs` without widgets: targets, refusals, result, Create and its questions, the maneuver node |
 | `include/kspcore/kspcore_transfer.h` | WP-07b: C ABI v2 transfer domain, commands 340-347 and `kspcore_transfer_get` |
 | `include/kspcore/kspcore_part_transfer.h` | WP-43b: resources and crew between parts, commands 407-410, `kspcore_part_windows`, `kspcore_resource_transfers`, `kspcore_crew_transfer_state` |
+| `include/kspcore/kspcore_panels.h` | WP-43d: the flight information panels as view models: map view knowledge base panels, action groups panel, temperature gauges, crew portraits, warp / date readouts; commands 430-440 |
+| `include/ksp/ui/kb_panels.hpp` | WP-43d: the lines of the knowledge base panels (`KbApp_*.cs`) |
 | `include/kspcore/kspcore_commnet.h`, `include/ksp/host/commnet_host.hpp` (WP-39c) | the communication network of the hosted game (`src/host/commnet_host.cpp`, `src/capi/kspcore_commnet.cpp`): ground station data, difficulty settings, the signal display's state, the map's lines. Guide for a shell: STATUS.md "WP-39c" |
 | `include/ksp/modules/space_object_prefabs.hpp` (WP-38e) | `ModuleAsteroid` / `ModuleComet.OnStart`: seed, state, radius, procedural volume and mass, from the prefab data `tools/wp38e/extract_space_object_prefabs.py` writes |
 | `include/ksp/modules/space_object_mesh.hpp` (WP-09b) | `SphereBaseSO.CreateMesh` / `CalculateNormals` and the collider solids of `SpaceObjectCollider` |

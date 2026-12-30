@@ -1424,6 +1424,22 @@ add_test(NAME capi.part_transfer
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Slim Shuttle.craft")
 set_tests_properties(capi.part_transfer PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
+# WP-43d: the flight information panels of a hosted flight (knowledge base, action groups, temperature gauges, portraits, clocks)
+add_executable(capi_panels capi/capi_panels.c)
+target_include_directories(capi_panels PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_panels PRIVATE kspcore)
+set(_panels_work ${CMAKE_CURRENT_BINARY_DIR}/capi_panels_work)
+file(MAKE_DIRECTORY ${_panels_work})
+add_test(NAME capi.panels
+         COMMAND capi_panels ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_panels_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Slim Shuttle.craft" ${PROJECT_SOURCE_DIR}/testdata/saves/physprofile/persistent.sfs
+                 ${CMAKE_CURRENT_SOURCE_DIR}/data/wp39c_stations.cfg
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-S.craft)
+set_tests_properties(capi.panels PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+add_test(NAME capi.panels_prefabs COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp43d/check_prefabs.py ${PROJECT_SOURCE_DIR})
+set_tests_properties(capi.panels_prefabs PROPERTIES LABELS capi TIMEOUT 120)
+
 # WP-FIX-24: the three construction contracts in a hosted career
 add_executable(capi_construction capi/capi_construction.c)
 target_include_directories(capi_construction PRIVATE ${PROJECT_SOURCE_DIR}/include)

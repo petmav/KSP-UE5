@@ -37,21 +37,83 @@ BaseAxisField* FieldOf(Part& p, int moduleIndex, std::string_view name) {
     if (moduleIndex < 0 || moduleIndex >= static_cast<int>(p.Modules().Count())) return nullptr;
     return dynamic_cast<BaseAxisField*>(p.Modules()[static_cast<size_t>(moduleIndex)]->Fields()[name]);
 }
-SpaceCenterFacility Facility() { return EditorEnumExtensions::ToFacility(EditorDriver::editorFacility); }
 
 }  // namespace
+
+// EditorActionGroups.cs:110-148: every property reads the editor's ship, or in flight the active vessel
+struct ActionGroupsCraft {
+    virtual ~ActionGroupsCraft() = default;
+    virtual std::vector<Part*>* Parts() = 0;  // null: nothing to edit
+    virtual std::vector<bool>& OverrideDefault() = 0;
+    virtual std::vector<KSPActionGroup>& OverrideActionControl() = 0;
+    virtual std::vector<KSPAxisGroup>& OverrideAxisControl() = 0;
+    virtual std::vector<std::optional<std::string>>& OverrideGroupNames() = 0;
+    virtual void SetBackup() {}
+    virtual SpaceCenterFacility Facility() = 0;  // whose level limits the action groups
+    bool Contains(const Part* p) {
+        std::vector<Part*>* parts = Parts();
+        return parts != nullptr && std::find(parts->begin(), parts->end(), p) != parts->end();
+    }
+};
+
+namespace {
+
+struct EditorCraft final : ActionGroupsCraft {
+    EditorLogic& editor;
+    explicit EditorCraft(EditorLogic& e) : editor(e) {}
+    std::vector<Part*>* Parts() override { return editor.ship != nullptr ? &editor.ship->liveParts : nullptr; }
+    std::vector<bool>& OverrideDefault() override { return editor.ship->OverrideDefault; }
+    std::vector<KSPActionGroup>& OverrideActionControl() override { return editor.ship->OverrideActionControl; }
+    std::vector<KSPAxisGroup>& OverrideAxisControl() override { return editor.ship->OverrideAxisControl; }
+    std::vector<std::optional<std::string>>& OverrideGroupNames() override { return editor.ship->OverrideGroupNames; }
+    void SetBackup() override { editor.SetBackup(); }
+    SpaceCenterFacility Facility() override { return EditorEnumExtensions::ToFacility(EditorDriver::editorFacility); }
+};
+
+struct VesselCraft final : ActionGroupsCraft {
+    std::function<Vessel*()> vessel;
+    explicit VesselCraft(std::function<Vessel*()> v) : vessel(std::move(v)) {}
+    Vessel& V() {
+        Vessel* v = vessel();
+        if (v == nullptr) throw std::runtime_error("there is no vessel");
+        v->OverrideDefault.resize(EditorActionGroups::NumSets);
+        v->OverrideActionControl.resize(EditorActionGroups::NumSets);
+        v->OverrideAxisControl.resize(EditorActionGroups::NumSets);
+        v->OverrideGroupNames.resize(EditorActionGroups::NumSets);
+        return *v;
+    }
+    std::vector<Part*>* Parts() override {
+        Vessel* v = vessel();
+        return v != nullptr ? &v->parts : nullptr;
+    }
+    std::vector<bool>& OverrideDefault() override { return V().OverrideDefault; }
+    std::vector<KSPActionGroup>& OverrideActionControl() override { return V().OverrideActionControl; }
+    std::vector<KSPAxisGroup>& OverrideAxisControl() override { return V().OverrideAxisControl; }
+    std::vector<std::optional<std::string>>& OverrideGroupNames() override { return V().OverrideGroupNames; }
+    SpaceCenterFacility Facility() override {  // :600-611
+        Vessel* v = vessel();
+        return v != nullptr && ScenarioUpgradeableFacilities::IsRunway(v->launchedFrom) ? SpaceCenterFacility::SpaceplaneHangar
+                                                                                       : SpaceCenterFacility::VehicleAssemblyBuilding;
+    }
+};
+
+}  // namespace
+
+EditorActionGroups::EditorActionGroups(EditorLogic& editor) : craft_(std::make_unique<EditorCraft>(editor)) {}
+EditorActionGroups::EditorActionGroups(std::function<Vessel*()> vessel) : craft_(std::make_unique<VesselCraft>(std::move(vessel))) {}
+EditorActionGroups::~EditorActionGroups() = default;
 
 bool EditorActionGroups::Mapped(const Part& p) const { return p.partInfo == nullptr || p.partInfo->mapActionsToSymmetryParts; }
 
 Part& EditorActionGroups::InShip(Part& p) const {
-    if (editor_.ship == nullptr || !editor_.ship->Contains(&p)) throw std::invalid_argument("the part is not in the ship");
+    if (!craft_->Contains(&p)) throw std::invalid_argument("the part is not in the ship");
     return p;
 }
 
 std::vector<Part*> EditorActionGroups::SelectedParts() const {
     std::vector<Part*> list;
     for (Part* p : selected_)
-        if (editor_.ship != nullptr && editor_.ship->Contains(p)) list.push_back(p);
+        if (craft_->Contains(p)) list.push_back(p);
     return list;
 }
 
@@ -75,7 +137,7 @@ void EditorActionGroups::Select(Part& p, bool keepSelection) {
 }
 
 std::vector<bool> EditorActionGroups::ActionGroupFlags() const {
-    const SpaceCenterFacility f = Facility();
+    const SpaceCenterFacility f = craft_->Facility();
     const int length = BaseAction::GetActionGroupsLength(ScenarioUpgradeableFacilities::GetFacilityLevel(f), f == SpaceCenterFacility::VehicleAssemblyBuilding);
     const std::vector<Part*> sel = SelectedParts();
     // EditorActionGroups.cs CreateGroups_Action, sic: with a selection the list has every group, whatever the building allows
@@ -99,18 +161,18 @@ void EditorActionGroups::SelectGroup(EditorActionGroupType type, int group) {
 }
 
 bool EditorActionGroups::OverrideDefaultNow() const {  // :150
-    return set_ > 0 && editor_.ship->OverrideDefault[static_cast<size_t>(set_ - 1)];
+    return set_ > 0 && craft_->OverrideDefault()[static_cast<size_t>(set_ - 1)];
 }
 
 std::vector<EditorActionGroups::Item> EditorActionGroups::GroupItems(int set) const {
     std::vector<Item> out;
-    if (editor_.ship == nullptr) return out;
+    if (craft_->Parts() == nullptr) return out;
     if (!GameSettings::ADDITIONAL_ACTION_GROUPS) set = 0;  // :496-501
     if (set < 0 || set > NumSets) throw std::invalid_argument("no such action set");
     std::unordered_set<const Part*> skip;
     Part* part = nullptr;
     if (type_ == EditorActionGroupType::Action) {
-        for (BaseAction* a : BaseAction::CreateActionList(editor_.ship->liveParts, group_, set, true, true)) {
+        for (BaseAction* a : BaseAction::CreateActionList(*craft_->Parts(), group_, set, true, true)) {
             Part* p = PartOf(*a);
             if (p != part) {
                 if (skip.count(p) != 0) continue;
@@ -123,7 +185,7 @@ std::vector<EditorActionGroups::Item> EditorActionGroups::GroupItems(int set) co
         }
         return out;
     }
-    for (BaseAxisField* f : BaseAxisField::CreateAxisList(editor_.ship->liveParts, group_, set, true, true)) {
+    for (BaseAxisField* f : BaseAxisField::CreateAxisList(*craft_->Parts(), group_, set, true, true)) {
         PartModule* m = dynamic_cast<PartModule*>(f->host());
         Part* p = dynamic_cast<Part*>(m->part);
         if (p != part) {
@@ -226,7 +288,7 @@ void EditorActionGroups::Change(Part& p, int moduleIndex, std::string_view name,
             for (Part* s : p.symmetryCounterparts)
                 if (BaseAxisField* g = FieldOf(*s, moduleIndex, name)) ChangeAxis(*g, add);
     }
-    editor_.SetBackup();  // :1340 / :1452
+    craft_->SetBackup();  // :1340 / :1452
 }
 
 void EditorActionGroups::Add(Part& p, int moduleIndex, std::string_view name) { Change(p, moduleIndex, name, true); }
@@ -268,7 +330,7 @@ void EditorActionGroups::Reset(Part* p) {
     } else {
         ResetOne(InShip(*p), true);
     }
-    editor_.SetBackup();  // :396
+    craft_->SetBackup();  // :396
 }
 
 void EditorActionGroups::SetSet(int set) {
@@ -280,7 +342,7 @@ void EditorActionGroups::SetSet(int set) {
 void EditorActionGroups::SetOverrideDefault(int set, bool on) {
     if (set < 1 || set > NumSets) throw std::invalid_argument("no such action set");
     SetSet(set);
-    editor_.ship->OverrideDefault[static_cast<size_t>(set - 1)] = on;
+    craft_->OverrideDefault()[static_cast<size_t>(set - 1)] = on;
 }
 
 bool EditorActionGroups::ControlOverrideOffered() const {
@@ -293,13 +355,18 @@ void EditorActionGroups::SetControlOverride(int set, bool on) {
     SetSet(set);
     const size_t i = static_cast<size_t>(set - 1);
     if (type_ == EditorActionGroupType::Action) {
-        const int m = static_cast<int>(editor_.ship->OverrideActionControl[i]);
-        editor_.ship->OverrideActionControl[i] = static_cast<KSPActionGroup>(on ? m | group_ : m & ~group_);
+        const int m = static_cast<int>(craft_->OverrideActionControl()[i]);
+        craft_->OverrideActionControl()[i] = static_cast<KSPActionGroup>(on ? m | group_ : m & ~group_);
     } else {
-        const int m = static_cast<int>(editor_.ship->OverrideAxisControl[i]);
-        editor_.ship->OverrideAxisControl[i] = static_cast<KSPAxisGroup>(on ? m | group_ : m & ~group_);
+        const int m = static_cast<int>(craft_->OverrideAxisControl()[i]);
+        craft_->OverrideAxisControl()[i] = static_cast<KSPAxisGroup>(on ? m | group_ : m & ~group_);
     }
 }
+
+bool EditorActionGroups::OverrideDefaultOf(size_t i) const { return craft_->OverrideDefault()[i]; }
+int EditorActionGroups::ActionControlOf(size_t i) const { return static_cast<int>(craft_->OverrideActionControl()[i]); }
+int EditorActionGroups::AxisControlOf(size_t i) const { return static_cast<int>(craft_->OverrideAxisControl()[i]); }
+std::optional<std::string> EditorActionGroups::SetNameOf(size_t i) const { return craft_->OverrideGroupNames()[i]; }
 
 void EditorActionGroups::SetAdditional(bool on) {
     GameSettings::ADDITIONAL_ACTION_GROUPS = on;
@@ -308,7 +375,7 @@ void EditorActionGroups::SetAdditional(bool on) {
 
 void EditorActionGroups::SetSetName(int set, const std::string& name) {
     if (set < 1 || set > NumSets) throw std::invalid_argument("no such action set");
-    auto& slot = editor_.ship->OverrideGroupNames[static_cast<size_t>(set - 1)];
+    auto& slot = craft_->OverrideGroupNames()[static_cast<size_t>(set - 1)];
     if (name.empty()) slot.reset();
     else slot = name;
 }

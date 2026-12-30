@@ -1,0 +1,108 @@
+{
+ "origin": "Kerbal Space Program 1.12.5, KSP_x64_Data",
+ "apps": [
+  {
+   "class": "KbApp_Null",
+   "key": "sharedassets7.assets:3403",
+   "appName": "NullName",
+   "appTitle": "NullTitle",
+   "targetType": 0
+  },
+  {
+   "class": "KbApp_PlanetInfo",
+   "key": "sharedassets7.assets:3097",
+   "appName": "Planet Info",
+   "appTitle": "#autoLOC_900629",
+   "targetType": 2
+  },
+  {
+   "class": "KbApp_PlanetParameters",
+   "key": "sharedassets7.assets:3340",
+   "appName": "Planet Parameters",
+   "appTitle": "#autoLOC_900631",
+   "targetType": 2
+  },
+  {
+   "class": "KbApp_PlanetResources",
+   "key": "sharedassets7.assets:3379",
+   "appName": "Planet Resources",
+   "appTitle": "#autoLOC_444646",
+   "targetType": 2
+  },
+  {
+   "class": "KbApp_VesselInfo",
+   "key": "sharedassets7.assets:3163",
+   "appName": "Vessel Info",
+   "appTitle": "#autoLOC_900629",
+   "targetType": 1
+  },
+  {
+   "class": "KbApp_VesselCrew",
+   "key": "sharedassets7.assets:3324",
+   "appName": "Vessel Crew",
+   "appTitle": "#autoLoc_6002189",
+   "targetType": 1
+  },
+  {
+   "class": "KbApp_UnownedInfo",
+   "key": "sharedassets7.assets:3507",
+   "appName": "Unowned Info",
+   "appTitle": "#autoLOC_900629",
+   "targetType": 3
+  }
+ ],
+ "vessel_box": {
+  "key": "sharedassets7.assets:3120",
+  "txtPartcount": "#autoLOC_900655",
+  "txtMass": "#autoLOC_900654"
+ },
+ "unowned_box": {
+  "key": "sharedassets7.assets:3311",
+  "txtSizeClass": "#autoLOC_900652",
+  "txtSignalStrength": "#autoLOC_900650",
+  "txtLastSeen": "#autoLOC_900651"
+ },
+ "time_warp": {
+  "key": "sharedassets7.assets:4275",
+  "stateTextHigh": [
+   "#autoLoc_6002188",
+   "#autoLoc_6002213",
+   "#autoLoc_6002214",
+   "#autoLoc_6002180",
+   "#autoLoc_6002181",
+   "#autoLoc_6002182",
+   "#autoLoc_6002183",
+   "#autoLoc_6002184"
+  ],
+  "stateTextLow": [
+   "#autoLoc_6002188",
+   "#autoLoc_6002185",
+   "#autoLoc_6002186",
+   "#autoLoc_6002187",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "setInstant": 0
+ },
+ "met_display": {
+  "key": "sharedassets7.assets:4249",
+  "displayUT": 0
+ },
+ "portrait_gallery": {
+  "key": "sharedassets7.assets:3269",
+  "PortraitWidth": 128.0,
+  "leftScreenEdge": 0.5,
+  "leftEdgePadding": 280.0
+ },
+ "temperature_gauge": {
+  "key": "sharedassets7.assets:3406",
+  "edgeHighlightThreshold": 0.5,
+  "gaugeThreshold": 0.7
+ },
+ "sources": {
+  "level7": "456e1767f9171c1ab312c144613555cec7c0cb95f94fa81f3271d666a92fc0b6",
+  "sharedassets7.assets": "ef22a0e6dc52a56283e5816c79d777033c5e8505bcfff6824bba7f0c49334430"
+ }
+}
