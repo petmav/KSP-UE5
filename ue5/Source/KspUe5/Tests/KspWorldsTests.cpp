@@ -625,7 +625,7 @@ bool FKspWorldsLandingsTest::RunTest(const FString& Parameters)
 		const FString Name = W.Name;
 		const TMap<FString, FString> Common = { { TEXT("landedAt"), FString() }, { TEXT("displaylandedAt"), FString() } };
 		TMap<FString, FString> Vessel = Common;
-		Vessel.Append({ { TEXT("sit"), TEXT("LANDED") }, { TEXT("landed"), TEXT("True") }, { TEXT("lat"), FString::Printf(TEXT("%.17g"), W.Latitude) },
+		Vessel.Append(TMap<FString, FString>{ { TEXT("sit"), TEXT("LANDED") }, { TEXT("landed"), TEXT("True") }, { TEXT("lat"), FString::Printf(TEXT("%.17g"), W.Latitude) },
 			{ TEXT("lon"), FString::Printf(TEXT("%.17g"), W.Longitude) } });
 		const FString Landed = KspTestSave::EditFirstVessel(PadSave, Vessel, { { TEXT("REF"), FString::FromInt(W.Body) } });
 		double Clock = 0.0;
@@ -685,7 +685,7 @@ bool FKspWorldsLandingsTest::RunTest(const FString& Parameters)
 		auto Orbit = [&](double MeanAnomaly)
 		{
 			TMap<FString, FString> Flying = Common;
-			Flying.Append({ { TEXT("sit"), TEXT("ORBITING") }, { TEXT("landed"), TEXT("False") } });
+			Flying.Append(TMap<FString, FString>{ { TEXT("sit"), TEXT("ORBITING") }, { TEXT("landed"), TEXT("False") } });
 			return KspTestSave::EditFirstVessel(PadSave, Flying,
 				{ { TEXT("REF"), FString::FromInt(W.Body) }, { TEXT("SMA"), FString::Printf(TEXT("%.17g"), Radius + W.OrbitKm * 1000.0) }, { TEXT("ECC"), TEXT("0") }, { TEXT("INC"), TEXT("0") },
 					{ TEXT("LPE"), TEXT("0") }, { TEXT("LAN"), TEXT("0") }, { TEXT("MNA"), FString::Printf(TEXT("%.17g"), MeanAnomaly) } });

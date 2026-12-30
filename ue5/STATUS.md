@@ -1206,8 +1206,8 @@ Exact: sunlit, shadowed and turned-away points, to the depth of the base colour.
 light; a lamp on a pixel with a bright highlight sees a normal that is turned towards the sun. Own choice, never compared with the game: the
 brightness of the sky and of the air around a planet (this engine's atmosphere).
 
-Open: the two ground points; the reflection probe's term; a one-pixel gap between two ocean quads off the space center, there with the old
-light too, shows more against the darker water; a comparison with a picture of the running game.
+Open: the two ground points; the reflection probe's term; a comparison with a picture of the running game. (The one-pixel gap between two
+ocean quads off the space center is closed: WP-UE-64.)
 
 ## The editor on screen: VAB and SPH (WP-UE-41, branch `wpue41`)
 
@@ -1269,8 +1269,8 @@ Deviations from KSP:
 * The launch pad lists the VAB's craft, the runway the SPH's.
 * No leave-without-saving on "Space Center": it is greyed while the game cannot be
   saved. "Recover vessel" is in the pause menu (KSP: the altimeter's button).
-* The tracking station is a list without the map. No terrain around the space center (core builds none there), the sun stands fixed,
-  and the scenery shows the top facility level whatever the game's levels are.
+* The tracking station is a list without the map. The sun stands fixed, and the scenery shows the top facility level whatever the game's
+  levels are. (The terrain around the space center is there since WP-UE-64.)
 * The windows are plain lists in the game's font, not KSP's art. Research is a list, not a tree.
 
 Left for a later package: mission control's contract archive filters, the crew's details, R&D's archive of science, part purchase from

@@ -52,6 +52,15 @@ manifest. 56 files, 20 MB, 8 s. Files that are already there and equal are left 
 harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_scatter.py --game <repo>\decompiled\KSP-dev --out ue5\GameAssets
 ```
 
+`extract_ground_pqs.py` is run separately too (WP-UE-64). It adds the ground materials of the 14 bodies other than Kerbin and the water of Eve and
+Laythe with their textures: `pqs/<Body>.json` and 98 files, 94 MB. It writes into a new empty folder; `--into` copies what is new into the
+extraction and adds it to `manifest.json`, and never writes to a file that is there. Without it these bodies show their vertex colours alone.
+
+```
+harness\tools-cache\venv\Scripts\python.exe -I ue5\Tools\extract_ground_pqs.py --game "D:\SteamLibrary\steamapps\common\Kerbal Space Program (vanilla)" ^
+    --lib harness\lib --out <new empty folder> --into ue5\GameAssets
+```
+
 ## Output layout (what the shell reads)
 
 ```
