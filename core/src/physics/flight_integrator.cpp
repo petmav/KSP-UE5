@@ -589,12 +589,12 @@ void FlightIntegrator::IntegratePhysicalObjects(const std::vector<physicalObject
         physicalObject* o = pObjs[count];
         if (o == nullptr || !o->HasRigidbody()) continue;
         const double mass = static_cast<double>(o->world->GetMass(o->rb));
-        o->world->AddForce(o->rb, Vector3d(force) * mass);  // :762 rb.AddForce(force, ForceMode.Acceleration)
+        o->AddForce(Vector3d(force) * mass);  // :762 rb.AddForce(force, ForceMode.Acceleration)
         Vector3f zero;
         if (!PhysicalObjectDrag(o->world->GetLinearVelocity(o->rb).ToVector3f(), Krakensbane::GetFrameVelocity(), o->origDrag, atmDensity, zero))
             continue;
-        if (PhysicsGlobals::DragUsesAcceleration()) o->world->AddForce(o->rb, Vector3d(zero) * mass);  // :774 Acceleration
-        else o->world->AddForce(o->rb, Vector3d(zero));                                             // :778 Force
+        if (PhysicsGlobals::DragUsesAcceleration()) o->AddForce(Vector3d(zero) * mass);  // :774 Acceleration
+        else o->AddForce(Vector3d(zero));                                             // :778 Force
     }
 }
 
