@@ -13120,3 +13120,11 @@ locale name and no Making History.
 `include/kspcore/kspcore_fairing.h` (`kspcore_fairing_panels`): the panels of every fairing as meshes, on their part while closed and
 with their body's pose after the jettison (`host/fairing_panels.hpp`). One unit test in `tests/test_fairing_colliders.cpp`. No
 simulation code changed. The Unreal side, and the open finding on ComSat Lx's lower panels, are in `ue5/STATUS.md`.
+
+## WP-UE-61: cameras, space objects, CommNet and the flight panels in Unreal (branch `wpue61`)
+
+The shell half is in `ue5/` (see `ue5/STATUS.md`). Core changes are small: `kspcore_scene_camera_info` gained `mouse_look_locked` and `body_rotation`
+(checked in `capi.scene_cameras`), and `tools/wp38e/extract_space_object_prefabs.py` now also writes into the gitignored `ue5/GameAssets`
+(before, only into `core/testdata`). A shell has to pass the CommNet stations before it makes or loads a game: a game made without them has CommNet off.
+Core makes its host on the first call that needs one, so the shell lists the saves first.
+

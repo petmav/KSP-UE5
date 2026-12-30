@@ -63,14 +63,14 @@ void FKspEngineSettings::Apply(const FString& Name)
 	}
 	else if (Name == TEXT("ANTI_ALIASING"))
 	{
-		// Unreal's own method comes back when it is on again: MSAA needs the forward renderer
-		static int32 Project = -1;
-		IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
-		if (Variable && Project < 0)
+		// KSP: off, or MSAA with 2, 4 or 8 samples (GameSettings.cs:2011). MSAA needs the forward renderer, so the three steps are Unreal's
+		// FXAA, TAA and TSR (EAntiAliasingMethod 1, 2, 4)
+		const int32 Samples = IntSetting(TEXT("ANTI_ALIASING"));
+		// DefaultEngine.ini sets the variable at project priority, above a game setting's: code priority, or nothing happens
+		if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
 		{
-			Project = Variable->GetInt();
+			Variable->Set(Samples >= 8 ? 4 : Samples >= 4 ? 2 : Samples >= 2 ? 1 : 0, ECVF_SetByCode);
 		}
-		SetCvar(TEXT("r.AntiAliasingMethod"), IntSetting(TEXT("ANTI_ALIASING")) > 0 ? float(FMath::Max(Project, 0)) : 0.0f);
 	}
 	else if (Name == TEXT("UI_SCALE"))
 	{
@@ -113,6 +113,11 @@ void FKspEngineSettings::ApplyAll(bool bWindow)
 	for (const TCHAR* Name : { TEXT("SYNC_VBL"), TEXT("FRAMERATE_LIMIT"), TEXT("TEXTURE_QUALITY"), TEXT("SHADOWS_QUALITY"), TEXT("ANTI_ALIASING"), TEXT("UI_SCALE"),
 		TEXT("SIMULATE_IN_BACKGROUND") })
 	{
+		// automation compares pixels with the project's own method (none); a test asks for this one by name
+		if (FCString::Strcmp(Name, TEXT("ANTI_ALIASING")) == 0 && GIsAutomationTesting)
+		{
+			continue;
+		}
 		Apply(Name);
 	}
 }

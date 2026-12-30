@@ -1694,3 +1694,30 @@ by key, every light and material value against core's, docking port glow), `Nigh
 picture with lamps is brighter), `Picker` (Crater Crawler with its `spotLight1` renamed to `spotLight1.v2`: swatch and slider clicks,
 core's colour), `Char` (a heat shield alone, full and nearly used up: `_BurnColor` 0.85 and 0.1075), `Fairing` (closed, Deploy from the
 part window, panels fly).
+
+## WP-UE-61: cameras, asteroids, the communication network, the flight panels over the 3D view, anti-aliasing (branch `wpue61`)
+
+**What the shell uses now**
+
+- VAB, SPH and space center cameras: core's (`FKspSim::SceneCamera`); the shell's own orbit camera is gone. `HoldView` is a seam for pictures.
+- Asteroids and comets (`KspSpaceObjects`): core's mesh, the game's textures and material values (`Tools/extract_space_objects.py`, output gitignored).
+- CommNet (`KspCommNet`): stations from `GameAssets/commnet` (`core/tools/wp39c/extract_commnet_homes.py`), the signal display under the clock, map lines.
+
+**Deviations**
+
+- The space object material is our own triplanar shader: no colour bands, saturation or specular of KSP's.
+- The mode button of the signal display steps forward only; signal bars have no tooltip; no tooltip rides on the map lines. Map lines are 2.5 px.
+- Anti-aliasing: KSP's off / 2x / 4x / 8x MSAA needs a forward renderer. Mapped to off, FXAA, TAA, TSR. The project default stays off, and
+  automation does not apply the setting at start (it compares pixels). The variable is set at code priority, since `DefaultEngine.ini` outranks a
+  game setting. A scene capture does not follow the variable, so these pictures come from `Scripts/fly.ps1` (now quoting a game root with spaces).
+
+**Fixed on the way**
+
+- The clock mode button: it had the alarm button's sprite of the same name, and no label.
+- `KspUe5.Panels.*` started with the settings file of the last run; `F10` saves its mode, so the temperature test depended on the run count.
+
+**Tests**: `KspUe5.Editor.Camera`, `KspUe5.Space.Asteroid`, `KspUe5.Panels.CommNet` / `RealScene` / `AntiAliasing`, the choices in `KspUe5.Menu.Settings`.
+
+**Not checked**: camera shake in a running flight; a comet's coma and tail (assets not extracted); the tracking station's list and network; tooltips
+as drawn (their texts are set); anything against a running KSP.
+
