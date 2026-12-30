@@ -1,4 +1,4 @@
 # WP-UE-67 progress
 
-- done: needle gauges (KspNeedle, HUD), shared window style (KspStyle: menu dialogs, training list, settings), menu music check in SceneFlow, tests
-- next: build and tests
+- done: needle gauges, shared window style, menu music check, tests (20 pass), status, open work, progress
+- not done: menu scene, loading pictures and tips, KSP dialog skin, atmosphere gauge pointer

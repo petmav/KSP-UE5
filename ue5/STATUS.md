@@ -1863,3 +1863,5 @@ quads of different size remain; a comparison with a picture of the running game.
 
 Deviations: the pointers' shape and the window style are ours. Not done from the row: the 3D main menu scene, the loading pictures and tips, KSP's
 dialog skin, the pitch / yaw / roll / translation gauges and the atmosphere gauge's pointer.
+
+Runs (this PC, rendered): KspUe5.Hud, FlightScreen, Menu, Input, Shell.SceneFlow and Tutorial.List: 20 pass, 0 fail.
