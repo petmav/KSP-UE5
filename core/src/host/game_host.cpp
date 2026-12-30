@@ -34,6 +34,7 @@
 #include "processing_host.hpp"
 #include "inventory_host.hpp"
 #include "space_center_host.hpp"
+#include "ksp/host/space_object_colliders.hpp"
 #include "tracking_station_host.hpp"
 #include "part_transfer_host.hpp"
 #include "transfer_host.hpp"
@@ -1038,7 +1039,8 @@ void GameHost::Impl::Flight::Compose() {
     const std::string root = cfg.gameRoot;
     colliders = std::make_unique<MuPartColliders>([](const std::string& path) { return LoadPartModel(path); });
     bubbleOptions.vessel.colliders = [this, prefab = colliders->Hook()](const Part& p) {
-        std::vector<ColliderProxy> c = ClampColliders(p, prefab);
+        std::vector<ColliderProxy> c;
+        if (!SpaceObjectColliders(p, c)) c = ClampColliders(p, prefab);  // WP-09b: an asteroid's or comet's own body
         if (fairings) fairings->Append(p, c);
         return c;
     };

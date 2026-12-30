@@ -35,6 +35,8 @@
 
 namespace ksp {
 
+struct SpaceObjectBody;
+
 class Part;
 class ScienceData;
 class Vessel;
@@ -143,6 +145,7 @@ class ISpaceObjectMass {
 public:
     virtual ~ISpaceObjectMass() = default;
     virtual void SetSpaceObjectMass(float nMass) = 0;
+    std::shared_ptr<const SpaceObjectBody> body;  // WP-09b: PAsteroid / PComet (null before OnStart and without prefab data)
 };
 
 // ======================================================= BaseConverter =========================================================

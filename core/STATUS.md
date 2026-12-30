@@ -12871,3 +12871,58 @@ What the Unreal shell has to do:
 - After apply / accept / reset, read `change_get`: entries with `engine` set are the engine's to carry out (resolution, full screen,
   quality, frame limit, volumes, UI scale).
 - Pass the resolutions, screen size, keyboard locale name, joystick names, in-flight and Making History to `open`.
+
+## WP-09b: bodies of asteroids and comets (branch `wp09b`)
+
+An asteroid or comet that comes to life in the hosted flight now has a mesh and colliders. In the hosted test a claw grabs an
+asteroid, a radial drill gets ore from it, the loaded save holds the same body, and a released craft that drifts into it is stopped.
+This replaces the "No procedural mesh or collider" point of the WP-38e section.
+
+### What runs
+
+| what | spec (`decompiled/KSP-Decompiled/Assembly-CSharp/`) | where |
+|---|---|---|
+| mesh of a seed and a size: sphere, height mods, normals, volume, highest point, emissive colour of a secondary object | ProceduralAsteroid.cs; ProceduralComet.cs; ProceduralSpaceObject.cs; SphereBaseSO.cs:305, :370 | `src/modules/space_object_mesh.cpp`, `space_object_prefabs.cpp` |
+| the convex pieces of the collider mesh | SpaceObjectCollider.cs | `space_object_mesh.cpp` (`BuildSpaceObjectSolids`) |
+| part setup: mass, comet centre of mass, explosion potential, max temperature, drag cube of the size class | PAsteroid.cs; PComet.cs; ModuleAsteroid.cs; ModuleComet.cs | `space_object_prefabs.cpp` |
+| colliders in the physics world | | `src/host/space_object_colliders.cpp` |
+| mesh, colliders, material, textures and values for a shell | | `include/kspcore/kspcore_space.h` (`kspcore_space_object_*`, additions only) |
+
+### Gate `golden.wp09b_space_object_mesh`
+
+Reference: `tools/wp09b/reference.py` (written from the C#, no kspcore import) over the game's prefabs; 0 ULP.
+
+| table | rows x columns | what | max ULP |
+|---|---|---|---|
+| `body` | 25 x 23 | A to I of both kinds, optimised comet colliders, two secondary objects: radius, volume, highest point, centre of mass, emissive colour, counts, hashes of positions, normals, uv, indices and solids | 0 |
+| `vertices` | 162 x 9 | every vertex of one class A asteroid | 0 |
+| `solids` | 1 x 4 | its collider solid | 0 |
+| `solid_vertices` | 43 x 8 | that solid's vertices | 0 |
+
+### Deviations
+
+- KSP builds the mesh and colliders over several frames (coroutines); here it is done at once in `OnStart`.
+- Each solid is a Jolt `ConvexHullShape`. PhysX's cooking of a convex `MeshCollider` (its 255 polygon limit and how it simplifies) is not
+  reproduced; a flat solid without volume is dropped. Contact points can therefore differ from KSP's by the hull tolerance.
+- `ProceduralAsteroid`'s single convex object (`CreateConvexCollider`) is never called by KSP and is not ported.
+- A class C to I comet has 780 to 1150 solids, so as many sub-shapes in one compound body (not profiled).
+- Some comets draw noise "octaves" in the hundreds; frequency overflows and that mod's noise is NaN for a vertex, as in C#.
+
+### For the Unreal shell
+
+Draw the mesh of `kspcore_space_object_mesh_get` (positions, normals, uv, indices, material, textures, values) in place of the part's
+prefab model. Vertex colours are white. Nothing was drawn or built in Unreal here.
+
+### Not done
+
+- Comet fragments from dynamic pressure (`ModuleComet.OnFixedUpdate`), geysers and dust, the part title rename, the sample experiment.
+- `ModuleCometDrill` runs the same code as the asteroid drill; no hosted test drills a comet, and none grabs one.
+- The mesh is not compared with KSP in the game (no capture).
+- The claw's own `Release` is locked while the craft has no control; the hosted test invokes the event directly (claw code untouched).
+
+### Data files
+
+| file | origin | sha256 |
+|---|---|---|
+| `testdata/space_objects/prefabs.cfg` | `tools/wp38e/extract_space_object_prefabs.py` from the game's `KSP_x64_Data/resources.assets` (18 prefabs, 5 spheres, 3 materials) | `df3f896ad98d494bda8a9aaa600093436c0c876f22795a812deccbcfff9bedbc` |
+| `tests/data/wp09b/space_object_mesh.json` | `tools/wp09b/reference.py --write` over that file | `ef31d5c6d0a1c721769a972e9d3fbbdfdb11d2abcd0432a06985a290be224249` |

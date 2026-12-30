@@ -44,6 +44,61 @@ int kspcore_space_message_count(const kspcore_sim* sim);
 /* 1 and fills out; 0 when there is no message of that index */
 int kspcore_space_message_get(const kspcore_sim* sim, int index, kspcore_space_message* out);
 
+/* ---- the procedural body of an asteroid or comet part (appended, WP-09b) -------------------------------------------------------- */
+
+/* The body ModuleAsteroid / ModuleComet build for a loaded part, in PART space (the snapshot part's position / rotation place it; no
+ * scale). It replaces the part model's "potatoroid" mesh: a shell must not draw that one for such a part. `indices` hold 3 per triangle in
+ * Unity's (left handed, clockwise front) winding. Vertex colours are white. Pointers live as long as the part is loaded. */
+typedef struct kspcore_space_object_mesh {
+    uint32_t struct_size;
+    int32_t comet;                  /* 1: ModuleComet, 0: ModuleAsteroid */
+    int32_t seed;
+    int32_t secondary;              /* 1: currentState 2, the secondary material with `emissive` as its _emissiveColor */
+    float radius, volume, highest_point;
+    float emissive[4];
+    uint32_t vertex_count, triangle_count;
+    const float* positions;         /* 3 per vertex */
+    const float* normals;           /* 3 per vertex */
+    const float* uv;                /* 2 per vertex */
+    const int32_t* indices;         /* 3 per triangle */
+    const char* material;           /* UnityEngine.Material of the game (KSP_x64_Data/resources.assets) */
+    const char* shader;
+    uint32_t texture_count, value_count;
+    uint32_t collider_count;        /* convex colliders, kspcore_space_object_collider_get */
+} kspcore_space_object_mesh;
+
+/* One convex MeshCollider of the body (SpaceObjectCollider "solid<i>"): the hull of its vertices is what collides. */
+typedef struct kspcore_space_object_collider {
+    uint32_t struct_size;
+    uint32_t vertex_count, triangle_count;
+    const float* positions;
+    const float* normals;
+    const int32_t* indices;         /* the C#'s triangle list, which may hold degenerate entries */
+} kspcore_space_object_collider;
+
+/* A texture of the material (a Texture2D of resources.assets) */
+typedef struct kspcore_space_object_texture {
+    uint32_t struct_size;
+    const char* property;           /* the shader's, e.g. "_lowTex" */
+    const char* texture;            /* Texture2D.name */
+    float scale[2], offset[2];
+} kspcore_space_object_texture;
+
+/* A float or colour of the material */
+typedef struct kspcore_space_object_value {
+    uint32_t struct_size;
+    int32_t is_color;               /* 0: value[0] */
+    const char* name;
+    float value[4];
+} kspcore_space_object_value;
+
+/* Each returns 1 and fills `out`, or 0: not a flight scene, no loaded part with this snapshot id, no body (no
+ * <extraction>/space_objects/prefabs.cfg with sphere triangles), or no entry of that index. */
+int kspcore_space_object_mesh_get(kspcore_sim* sim, uint32_t part_id, kspcore_space_object_mesh* out);
+int kspcore_space_object_collider_get(kspcore_sim* sim, uint32_t part_id, uint32_t index, kspcore_space_object_collider* out);
+int kspcore_space_object_texture_get(kspcore_sim* sim, uint32_t part_id, uint32_t index, kspcore_space_object_texture* out);
+int kspcore_space_object_value_get(kspcore_sim* sim, uint32_t part_id, uint32_t index, kspcore_space_object_value* out);
+
 #ifdef __cplusplus
 }
 #endif
