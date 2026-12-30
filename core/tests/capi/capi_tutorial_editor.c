@@ -271,7 +271,7 @@ static void key(int32_t k) {
     frame_all(0, &k, 1, &k, 1);
     eframes(3);
 }
-static void amount(uint32_t id, const char* resource, double value) { ecmd(KSPCORE_CMD_EDITOR_RESOURCE_AMOUNT, (int)id, 0, value, resource); }
+static void amount(uint32_t id, const char* resource, double value) { ecmd(KSPCORE_CMD_EDITOR_RESOURCE_AMOUNT, (int)id, 1, value, resource); }
 
 /* picks `name` from the list and takes it from `parent` down (dir -1) or up (1) until it snaps to one of the parent's nodes */
 static uint32_t stack_on(uint32_t parent, const char* name, int dir) {
@@ -598,6 +598,14 @@ static void lesson_advanced(void) {
             if (strcmp(v.parts[k].name, "solidBooster.v2") == 0) {
                 const uint32_t id = v.parts[k].id;
                 ecmd(KSPCORE_CMD_EDITOR_STAGE_MOVE_PART, (int)id, stage_of(t45), 0.0, NULL);
+                look();
+            }
+        no_next(0); /* the radial decouplers still fire before the boosters they carry are lit */
+        look();
+        for (k = 0; k < v.editor_part_count; ++k)
+            if (strcmp(v.parts[k].name, "radialDecoupler") == 0) {
+                const uint32_t id = v.parts[k].id;
+                ecmd(KSPCORE_CMD_EDITOR_STAGE_MOVE_PART, (int)id, stage_of(t45) - 1, 0.0, NULL);
                 look();
             }
         printf("stages now: t45 %d, radial %d, solid %d\n", stage_of(t45), stage_of(radial), stage_of(solid));

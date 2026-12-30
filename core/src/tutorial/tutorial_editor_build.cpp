@@ -241,8 +241,12 @@ bool CheckAdv(Adv step) {
     return step < Adv::Abort || AbortGroup();
 }
 
-// TutorialEditorAdvanced.cs:28 AttachedNum
-bool Attached(int n) { return Logic() != nullptr && Logic()->ship != nullptr && Logic()->AreAllPartsConnected() && SceneParts() == n; }
+// TutorialEditorAdvanced.cs:28 AttachedNum. EditorLogic::AreAllPartsConnected walks Part.allParts, which in the port holds the part prefabs
+// too, so it is asked here over the editor's parts: every one of them is in the ship (a held part is not).
+bool Attached(int n) {
+    return Logic() != nullptr && Logic()->ship != nullptr && Logic()->SelectedPart() == nullptr && SceneParts() == n &&
+           static_cast<int>(Logic()->ship->Parts().size()) == n;
+}
 
 // ---- the lessons ---------------------------------------------------------------------------------------------------------------------------
 
