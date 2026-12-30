@@ -138,6 +138,8 @@ struct CompoundBodyDesc {
     float restitution = 0.0f;
     float maxLinearVelocity = 1.0e5f;
     float maxAngularVelocity = 50.0f;
+    float linearDamping = 0.0f;                     // Rigidbody.drag, angularDrag: after the forces the step takes `damping * dt` of the velocity
+    float angularDamping = 0.0f;
     bool allowSleeping = false;
     uint32_t vesselGroup = 0;
     bool sameVesselCollision = false;

@@ -5,8 +5,11 @@
 // the physics bubble's WorldFromPhysics of the body position (ksp/physics/physics_bubble.hpp).
 //
 // Ported: the fields, Awake (FlightGlobals.addPhysicalObject), OnDestroy (removePhysicalObject; the body goes with the GameObject),
-// the Update decision (destroyed at high time warp or farther than maxDistance from the active vessel). Not ported: the 0.05 s
-// collider delay of Start (rb.detectCollisions false for colliderDelay), renderer / material cleanup (the shell's).
+// the Update decision (destroyed at high time warp or farther than maxDistance from the active vessel), the 0.05 s collider delay of
+// Start (WP-FIX-19). Not ported: renderer / material cleanup (the shell's).
+//
+// Rigidbody.AddForce does not change the velocity: PhysX gathers the forces and the next simulate turns them into one. The object keeps them until then
+// (WP-FIX-26), so a script that reads the velocity in the same tick (the drag of FlightIntegrator.IntegratePhysicalObjects) reads the old one.
 #pragma once
 
 #include "ksp/math/vector3d.hpp"
@@ -33,6 +36,12 @@ public:
     void DelayColliders();
     void AfterPhysics(float fixedDeltaTime);
 
+    // rb.AddForce / AddForceAtPosition, ForceMode.Force (kN; physics frame). They act over the whole next tick, whatever number of substeps it has
+    void AddForce(const Vector3d& force) { force_ += force; }
+    void AddForceAtPosition(const Vector3d& force, const Vector3d& position);
+    void ApplyForces();                                    // to the body, before every step of the world (VesselPhysicsHost::beforeWorldStep)
+    void ClearForces() { force_ = torque_ = Vector3d(); }  // the tick's physics is over
+
     bool HasRigidbody() const { return world != nullptr && world->IsValid(rb); }
     // physicalObject.cs:48 Update, the decision only: true when the object destroys itself (TimeWarp.CurrentRate > 1 in HIGH mode, or
     // Vector3.Distance(transform.position, ActiveVessel.transform.position) > maxDistance; float positions, Mono rule).
@@ -42,6 +51,7 @@ public:
 private:
     bool waiting_ = false;
     float waited_ = 0.0f;
+    Vector3d force_, torque_;
 };
 
 }  // namespace ksp

@@ -171,6 +171,7 @@ void VesselPhysicsHost::AfterStepAll() {
 
 void VesselPhysicsHost::Step(float dt) {
     FlushAll(dt);
+    if (beforeWorldStep) beforeWorldStep();
     world_->Step(dt);
     AfterStepAll();
 }

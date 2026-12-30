@@ -12,12 +12,15 @@
 #include "physics_bubble_fixture.hpp"
 
 #include "ksp/config/config_node.hpp"
+#include "ksp/host/model_rules.hpp"
 #include "ksp/host/moving_colliders.hpp"
 #include "ksp/host/part_model_host.hpp"
 #include "ksp/modules/deployables.hpp"
+#include "ksp/parts/compound_part.hpp"
 #include "ksp/parts/mu_model.hpp"
 #include "ksp/parts/part_model.hpp"
 #include "ksp/physics/mu_part_colliders.hpp"
+#include "ksp/unity/quaternion_native.hpp"
 
 using namespace ksp;
 using namespace ksp::physics;
@@ -398,4 +401,54 @@ TEST_CASE("WP-FIX-19 a panel that is out breaks when it hits something faster th
         CHECK(panel->deployState() == (c.breaks ? ModuleDeployablePart::DeployState::BROKEN : before));
         CHECK(s.part->State() != PartStates::DEAD);
     }
+}
+
+// CompoundParts/CModuleLinkedMesh.cs:95, :130, :179: the far end of a strut is off until it has a target, then it stands at the target
+TEST_CASE("WP-FIX-26 the sphere at a strut's far end is at the strut's target, and nowhere without one") {
+    if (!wp20b::GameAvailable()) return;
+    wp20b::World w;
+    auto v = w.CraftHead("PhysProf-S", 3);
+    const AvailablePart* info = w.data.parts.getPartInfoByName("strutConnector");
+    REQUIRE(info != nullptr);
+    const auto made = Part::Instantiate(*info->partPrefab);
+    auto* strut = dynamic_cast<CompoundPart*>(made.get());
+    REQUIRE(strut != nullptr);
+    REQUIRE(strut->FindModuleOfClass("CModuleLinkedMesh") != nullptr);
+    strut->vessel = v.get();
+    mu::Model model;
+    model.root = Node("strutConnector", Vector3f(), {});
+    mu::ColliderChunk ball = Chunk(mu::ColliderKind::Sphere, mu::EntryType::SphereCollider);
+    ball.radius = 0.08f;
+    mu::Node main = Node("obj_mainAnchor", Vector3f(), {ball}), far = Node("obj_targetAnchor", Vector3f(-1.0f, 0.5f, 0.0f), {});
+    far.children.push_back(Node("obj_targetCollider", Vector3f(0.25f, 0.0f, 0.0f), {ball}));
+    model.root.children = {main, far, Node("obj_strut", Vector3f(), {})};
+    mu::ModelInstance mi;
+    mi.model = &model;
+    const mu::PartModelRig prefab = mu::PartModelRig::Build(1.0f, {mi});
+    strut->compoundFields.targetPosition = Vector3f(0.0f, -2.0f, 3.0f);
+    strut->compoundFields.targetRotation = UnityNative::Euler(Vector3f(0.0f, 90.0f, 0.0f));  // turns +x to -z
+    const auto spheres = [&](bool applies) {
+        mu::PartModelRig rig = prefab;
+        CHECK(ksp::host::PoseLinkedMesh(*strut, rig) == applies);
+        return ProxiesFromShapes(rig.Colliders(true));
+    };
+    // before OnStart: as in the file
+    strut->fields.started = false;
+    CHECK(spheres(false).size() == 2);
+    strut->fields.started = true;
+    // no target: only the near end
+    CHECK(spheres(true).size() == 1);
+    strut->target = v->parts[1];
+    CHECK(spheres(true).size() == 1);  // not attached
+    strut->set_attachState(CompoundPart::AttachState::Attached);
+    const std::vector<ColliderProxy> linked = spheres(true);
+    REQUIRE(linked.size() == 2);
+    CHECK((linked[0].center - Vector3f()).magnitude() < 1e-6f);
+    CHECK((linked[1].center - Vector3f(0.0f, -2.0f, 2.75f)).magnitude() < 1e-6f);
+    // a target of another vessel (the joint is cut, the link not yet)
+    auto other = w.CraftHead("PhysProf-S", 1);
+    strut->target = other->rootPart;
+    CHECK(spheres(true).size() == 1);
+    strut->target = nullptr;
+    strut->set_attachState(CompoundPart::AttachState::Detached);
 }

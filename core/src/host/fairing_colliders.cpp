@@ -7,7 +7,6 @@
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/modules/module_part_variants.hpp"
 
-#include "ksp/core/unity_time.hpp"
 #include "ksp/modules/fairing_panel.hpp"
 #include "ksp/modules/module_procedural_fairing.hpp"
 #include "ksp/parts/part.hpp"
@@ -41,16 +40,6 @@ void Add(std::vector<ColliderProxy>& out, const std::vector<Vector3f>& points, c
     c.center = pivot * scale;
     c.hull = std::move(hull);
     out.push_back(std::move(c));
-}
-
-// I w = t of a symmetric positive definite tensor
-Vector3d Solve(const double (&I)[3][3], const Vector3d& t) {
-    const double c00 = I[1][1] * I[2][2] - I[1][2] * I[2][1], c01 = I[0][2] * I[2][1] - I[0][1] * I[2][2], c02 = I[0][1] * I[1][2] - I[0][2] * I[1][1];
-    const double c10 = I[1][2] * I[2][0] - I[1][0] * I[2][2], c11 = I[0][0] * I[2][2] - I[0][2] * I[2][0], c12 = I[0][2] * I[1][0] - I[0][0] * I[1][2];
-    const double c20 = I[1][0] * I[2][1] - I[1][1] * I[2][0], c21 = I[0][1] * I[2][0] - I[0][0] * I[2][1], c22 = I[0][0] * I[1][1] - I[0][1] * I[1][0];
-    const double det = I[0][0] * c00 + I[0][1] * c10 + I[0][2] * c20;
-    if (!(det > 0.0)) return Vector3d();
-    return Vector3d(c00 * t.x + c01 * t.y + c02 * t.z, c10 * t.x + c11 * t.y + c12 * t.z, c20 * t.x + c21 * t.y + c22 * t.z) * (1.0 / det);
 }
 
 float ScaleOf(const Part& part) { return static_cast<float>(part.fields.rescaleFactor); }
@@ -238,12 +227,15 @@ void FairingColliders::Jettison(ModuleProceduralFairing& m, const std::vector<st
         d.rotation = at.rotation;
         d.mass = mass;
         d.maxAngularVelocity = PhysicsGlobals::MaxAngularVelocity();
-        // AddForceAtPosition(.., ForceMode.Force) acts in the next step (a clamshell's force is per unit mass, :1840)
+        d.linearDamping = vp->Drag(*part);  // :1773-1774 the part's Rigidbody at this moment
+        d.angularDamping = vp->AngularDrag(*part);
+        d.linearVelocity = velocity;
+        d.angularVelocity = at.angularVelocity;
+        // a clamshell's force is per unit of mass (:1837). It acts in the next step (ForceMode.Force): until then the panel has the part's velocity, and the
+        // air's drag of the same tick is that of the part's velocity
         const Vector3d force = Vector3d(Vector3f::ProjectOnPlane(push.ToVector3f(), axis).normalized()) * (static_cast<double>(ejectionForce) * (clamshell ? mass : 1.0));
-        const double dt = static_cast<double>(Time::fixedDeltaTime);
-        d.linearVelocity = velocity + at.rotation * force * (dt / mass);
-        d.angularVelocity = at.angularVelocity + at.rotation * Solve(d.inertia, Vector3d::Cross(push - com, force) * dt);
         if (physicalObject* o = bubble_.CreatePhysicalObject(d)) {
+            o->AddForceAtPosition(at.rotation * force, at.position + at.rotation * push);
             ++jettisoned_;
             Flying f;
             f.body = o;
