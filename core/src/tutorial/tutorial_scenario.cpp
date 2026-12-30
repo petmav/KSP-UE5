@@ -5,6 +5,7 @@
 
 #include "ksp/core/log.hpp"
 #include "ksp/database/game_database.hpp"
+#include "ksp/dotnet/mono_float.hpp"
 #include "ksp/input/game_settings.hpp"
 #include "ksp/dotnet/number.hpp"
 #include "ksp/input/input_lock_manager.hpp"
@@ -205,14 +206,18 @@ TutorialScenario::TutorialScenario(const std::string& className) : ScenarioModul
 
 TutorialScenario::~TutorialScenario() = default;
 
-// TutorialScenario.cs, Start: the dialog's rectangle, the assets, the instructor, the pages
-void TutorialScenario::Start(const std::string& instructorsFile) {
-    started_ = true;
-    // CalcDialogXRatio
+// TutorialScenario.cs:250
+float TutorialScenario::CalcDialogXRatio() const {
     const TutorialEnvironment& env = TutorialEnvironment::Current();
     const float screen = env.screenWidth && env.screenWidth() > 0.0f ? env.screenWidth() : 1920.0f;
     const float scale = GameSettings::UI_SCALE;
-    SetDialogRect(((screen - dialogWidth * scale) - dialogPadSides) / screen / scale, 0.85f, dialogWidth, 190.0f);
+    return f32store((fx(screen) - fx(dialogWidth) * fx(scale) - fx(dialogPadSides)) / fx(screen) / fx(scale));
+}
+
+// TutorialScenario.cs, Start: the dialog's rectangle, the assets, the instructor, the pages
+void TutorialScenario::Start(const std::string& instructorsFile) {
+    started_ = true;
+    SetDialogRect(CalcDialogXRatio(), 0.85f, dialogWidth, 190.0f);
     OnAssetSetup();
     const ConfigNode::NodePtr file = ConfigNode::Load(instructorsFile);
     if (!file || !instructor.Load(*file, instructorPrefabName))

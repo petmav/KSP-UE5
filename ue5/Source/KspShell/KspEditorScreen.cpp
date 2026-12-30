@@ -87,6 +87,7 @@ FKspEditorScreen::FKspEditorScreen(UKspSimSubsystem& InSim)
 	Window->SetVisibility(EVisibility::Collapsed);
 	ToolAssets = Assets;
 	Ui->WindowLayer->AddSlot()[SAssignNew(CatcherBox, SBox).Visibility(EVisibility::SelfHitTestInvisible)];
+	Window->SetTopKeep(SKspEditorUi::TopKeep());
 	Ui->WindowLayer->AddSlot()[Window.ToSharedRef()];
 	Ui->WindowLayer->AddSlot()[SAssignNew(CursorBox, SBox).Visibility(EVisibility::SelfHitTestInvisible)];
 }

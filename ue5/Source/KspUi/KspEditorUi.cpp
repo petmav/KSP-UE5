@@ -174,6 +174,37 @@ TSharedRef<SWidget> SKspEditorUi::Button(FName Name, const FString& Label, TFunc
 	return Widget;
 }
 
+TSharedRef<SWidget> SKspEditorUi::ListDrop()
+{
+	// The part list takes a held part (the core command ListClick does nothing while none is held). It is one button under the cells, which
+	// take their own clicks; the id is that of the text button it replaces.
+	const TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
+		.ForegroundColor(FSlateColor::UseForeground()).ContentPadding(FMargin(0.0f)).HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+		.NormalPaddingOverride(FMargin(0.0f)).PressedPaddingOverride(FMargin(0.0f))
+		.ToolTipText(FText::FromString(TEXT("Click the list with a held part to delete it")))
+		.OnClicked_Lambda([this]()
+		{
+			Send("ListClick");
+			return FReply::Handled();
+		})
+		[
+			SNew(SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar())
+			+ SScrollBox::Slot()[SAssignNew(PartGrid, SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(3.0, 3.0))]
+		];
+	Controls.Add("list_drop", Widget);
+	return Widget;
+}
+
+float SKspEditorUi::TopKeep()
+{
+	return TopHeight + 4.0f;
+}
+
+float SKspEditorUi::RightKeep(float AreaHeight)
+{
+	return (RightWidth + 6.0f) * FMath::Clamp(AreaHeight / 900.0f, 1.0f, 2.4f);
+}
+
 TSharedRef<SWidget> SKspEditorUi::ArtButton(FName Name, const FString& Sprite, const FVector2D& Size, const FString& Fallback, TFunction<void()> Click,
 	bool bEnabled, const FString& ToolTip)
 {
@@ -274,10 +305,8 @@ void SKspEditorUi::Construct(const FArguments&, TSharedRef<FKspHudAssets> InAsse
 		]
 		+ SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 4.0f, 0.0f, 0.0f)
 		[
-			SNew(SScrollBox).ScrollBarStyle(&KspStyle::ScrollBar())
-			+ SScrollBox::Slot()[SAssignNew(PartGrid, SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(3.0, 3.0))]
-		]
-		+ SVerticalBox::Slot().AutoHeight()[Button("list_drop", TEXT("drop the held part here (delete)"), [this]() { Send("ListClick"); })];
+			ListDrop()
+		];
 	const TSharedRef<SVerticalBox> Left = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 4.0f)[SAssignNew(TabRow, SHorizontalBox)]
 		+ SVerticalBox::Slot().FillHeight(1.0f)

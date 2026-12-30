@@ -196,6 +196,7 @@ protected:
     void CompleteTutorial(bool destroySelf = true);
     void CloseTutorialWindow(bool destroySelf = true);
     void SetDialogRect(float x, float y, float width, float height);
+    float CalcDialogXRatio() const;
     void DismissDisplay() { display_.reset(); }           // Object.DestroyImmediate(dialogDisplay.gameObject)
 
     // pages and events live as long as the module
