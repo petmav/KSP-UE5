@@ -24,7 +24,7 @@ SpaceCenterCamera2::SpaceCenterCamera2() {
     cameraTransform.SetParent(&t, false);
 }
 
-// SpaceCenterCamera2.cs:166
+// SpaceCenterCamera2.cs:145
 void SpaceCenterCamera2::Update() {
     if (InputLockManager::IsLocked(ControlTypes::CAMERACONTROLS)) return;
     if (keyModeSwitch != 0 && InputEnvironment::Input().GetKeyDown(static_cast<KeyCode>(keyModeSwitch))) SwitchMode();
@@ -34,10 +34,10 @@ void SpaceCenterCamera2::Update() {
     UpdateTransform();
 }
 
-// SpaceCenterCamera2.cs:189
+// SpaceCenterCamera2.cs:169
 void SpaceCenterCamera2::SwitchMode() { mode = mode == CameraMode::Rover ? CameraMode::Overview : CameraMode::Rover; }
 
-// SpaceCenterCamera2.cs:201
+// SpaceCenterCamera2.cs:181
 void SpaceCenterCamera2::ResetCamera() {
     altitude = altitudeInitial;
     elevationAngle = elevationInitial;
@@ -46,7 +46,7 @@ void SpaceCenterCamera2::ResetCamera() {
     pos = Vector3f::zero();
 }
 
-// SpaceCenterCamera2.cs:218
+// SpaceCenterCamera2.cs:198
 void SpaceCenterCamera2::InputSpeedFactor() {
     const IInputDevice& input = InputEnvironment::Input();
     if (input.GetKeyDown(KeyCode::Alpha0)) speed = 0.1f;
@@ -55,7 +55,7 @@ void SpaceCenterCamera2::InputSpeedFactor() {
     if (input.GetKeyDown(KeyCode::Alpha3)) speed = 100.0f;
 }
 
-// SpaceCenterCamera2.cs:238
+// SpaceCenterCamera2.cs:218
 void SpaceCenterCamera2::InputMovement() {
     const IInputDevice& input = InputEnvironment::Input();
     const auto key = [&input](KeyCode a, KeyCode b) { return input.GetKey(a) || input.GetKey(b); };
@@ -69,7 +69,7 @@ void SpaceCenterCamera2::InputMovement() {
     if (input.GetKey(KeyCode::X)) altitude = 10.0f;
 }
 
-// SpaceCenterCamera2.cs:270
+// SpaceCenterCamera2.cs:250
 void SpaceCenterCamera2::InputCamera() {
     if (env.pointerOverUI && env.pointerOverUI()) return;
     const IInputDevice& input = InputEnvironment::Input();
@@ -95,7 +95,7 @@ void SpaceCenterCamera2::InputCamera() {
     if (axis != 0.0f) Zoom(f32store(fx(axis) * (0.0f - fx(zoomSpeed) / fx(Time::deltaTime))));
 }
 
-// SpaceCenterCamera2.cs:319
+// SpaceCenterCamera2.cs:294
 float SpaceCenterCamera2::GetSpeed() const {
     const IInputDevice& input = InputEnvironment::Input();
     const float shift = input.GetKey(KeyCode::LeftShift) ? 10.0f : 1.0f;
@@ -103,35 +103,35 @@ float SpaceCenterCamera2::GetSpeed() const {
     return f32store(fx(speed) * fx(shift) * fx(ctrl));
 }
 
-// SpaceCenterCamera2.cs:324
+// SpaceCenterCamera2.cs:299
 void SpaceCenterCamera2::Pitch(float amount) {
     mousePitch = f32store(fx(mousePitch) + fx(amount) * fx(Time::deltaTime));
     mousePitch = Mathf::Clamp(mousePitch, -85.0f, 85.0f);
 }
 
-// SpaceCenterCamera2.cs:330
+// SpaceCenterCamera2.cs:305
 void SpaceCenterCamera2::Altitude(float amount) {
     altitude = f32store(fx(altitude) + fx(amount) * fx(Time::deltaTime));
     altitude = Mathf::Clamp(altitude, altitudeMin, altitudeMax);
 }
 
-// SpaceCenterCamera2.cs:336
+// SpaceCenterCamera2.cs:311
 void SpaceCenterCamera2::Rotate(float amount) { rotationAngle = f32store(fx(rotationAngle) + fx(amount) * fx(Time::deltaTime)); }
 
-// SpaceCenterCamera2.cs:341
+// SpaceCenterCamera2.cs:316
 void SpaceCenterCamera2::Elevate(float amount) {
     elevationAngle = f32store(fx(elevationAngle) + fx(amount) * fx(Time::deltaTime));
     elevationAngle = Mathf::Clamp(elevationAngle, elevationMin, elevationMax);
 }
 
-// SpaceCenterCamera2.cs:347
+// SpaceCenterCamera2.cs:322
 void SpaceCenterCamera2::Zoom(float amount) {
     zoom = f32store(fx(zoom) + fx(amount) * fx(Time::deltaTime));
     zoom = zoom < zoomMax ? zoom : zoomMax;  // Math.Min / Math.Max of non-NaN floats
     zoom = zoom > zoomMin ? zoom : zoomMin;
 }
 
-// SpaceCenterCamera2.cs:354
+// SpaceCenterCamera2.cs:329
 void SpaceCenterCamera2::Translate(const Vector3f& movement) {
     const Vector3f vector = pos + CameraNativeOps::AngleAxis(rotationAngle, Vector3f(0.0f, 1.0f, 0.0f)) * movement;
     if (fx(vector.sqrMagnitude()) < fx(movementRadius) * fx(movementRadius))
@@ -140,7 +140,7 @@ void SpaceCenterCamera2::Translate(const Vector3f& movement) {
         pos = vector.normalized() * movementRadius;
 }
 
-// SpaceCenterCamera2.cs:367, UpdateTransformRover :382, UpdateTransformOverview :391
+// SpaceCenterCamera2.cs:342, UpdateTransformRover :382, UpdateTransformOverview :391
 void SpaceCenterCamera2::UpdateTransform() {
     const Vector3f up(0.0f, 1.0f, 0.0f), right(1.0f, 0.0f, 0.0f);
     t.SetLocalRotation(CameraNativeOps::AngleAxis(rotationAngle, up) * CameraNativeOps::AngleAxis(mousePitch, right));

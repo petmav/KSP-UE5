@@ -43,7 +43,7 @@ bool Visible(Views views, Views mask) { return (static_cast<int>(views) & static
 
 }  // namespace
 
-// Wobble.cs:36
+// Wobble.cs:37
 Vector3f Wobble::UpdateLocalPosition(const Vector3f&, const Vector3f& currPos, float m, Views viewMask) {
     if (!Has(modes, WobbleModes::Linear) || !Visible(views, viewMask) || amplitude == 0.0f || frequency == 0.0f || m == 0.0f) return currPos;
     t = f32store(fx(t) + fx(Time::deltaTime) * fx(frequency));
@@ -57,7 +57,7 @@ Vector3f Wobble::UpdateLocalPosition(const Vector3f&, const Vector3f& currPos, f
     return currPos + Vector3f(x, y, z);
 }
 
-// Wobble.cs:46
+// Wobble.cs:47
 Quaternionf Wobble::UpdateLocalRotation(const Quaternionf&, const Quaternionf& currRot, float m, Views viewMask) {
     if (!Has(modes, WobbleModes::Rot) || !Visible(views, viewMask) || amplitude == 0.0f || frequency == 0.0f || m == 0.0f) return currRot;
     t = f32store(fx(t) + fx(Time::deltaTime) * fx(frequency));
@@ -88,19 +88,19 @@ void Fade::OnFXAdded(CameraFXCollection& host) {
     host_ = &host;
 }
 
-// Fade.cs:47
+// Fade.cs:48
 Vector3f Fade::UpdateLocalPosition(const Vector3f& defaultPos, const Vector3f& currPos, float m, Views viewMask) {
     UpdateFade(CameraFXCollection::Now());
     return fxMod_->UpdateLocalPosition(defaultPos, currPos, f32store(fx(m) * fx(fxScale)), viewMask);
 }
 
-// Fade.cs:53
+// Fade.cs:54
 Quaternionf Fade::UpdateLocalRotation(const Quaternionf& defaultRot, const Quaternionf& currRot, float m, Views viewMask) {
     UpdateFade(CameraFXCollection::Now());
     return fxMod_->UpdateLocalRotation(defaultRot, currRot, f32store(fx(m) * fx(fxScale)), viewMask);
 }
 
-// Fade.cs:59
+// Fade.cs:60
 void Fade::UpdateFade(float t) {
     T = t;
     const float x = Mathf::Clamp01(f32store((fx(T) - fx(T0)) / fx(duration)));
@@ -114,7 +114,7 @@ void Fade::UpdateFade(float t) {
 // ---- CameraFXCollection ----------------------------------------------------------------------------------------------------------
 CameraFXModule* CameraFXCollection::operator[](int index) const { return fxModules_.at(static_cast<size_t>(index)); }
 
-// CameraFXCollection.cs:31
+// CameraFXCollection.cs:38
 Vector3f CameraFXCollection::GetLocalPositionFX(const Vector3f& p0, float multiplier, Views viewMask) {
     Vector3f p = p0;
     for (CameraFXModule* m : fxModules_)
@@ -122,7 +122,7 @@ Vector3f CameraFXCollection::GetLocalPositionFX(const Vector3f& p0, float multip
     return p;
 }
 
-// CameraFXCollection.cs:45
+// CameraFXCollection.cs:52
 Quaternionf CameraFXCollection::GetLocalRotationFX(const Quaternionf& r0, float multiplier, Views viewMask) {
     Quaternionf r = r0;
     for (CameraFXModule* m : fxModules_)
@@ -130,7 +130,7 @@ Quaternionf CameraFXCollection::GetLocalRotationFX(const Quaternionf& r0, float 
     return r;
 }
 
-// CameraFXCollection.cs:59
+// CameraFXCollection.cs:66
 void CameraFXCollection::AddFX(CameraFXModule* fx) {
     fxModules_.push_back(fx);
     fx->OnFXAdded(*this);
@@ -142,7 +142,7 @@ void CameraFXCollection::AddOwnedFX(std::unique_ptr<CameraFXModule> fx) {
     AddFX(p);
 }
 
-// CameraFXCollection.cs:73
+// CameraFXCollection.cs:80
 void CameraFXCollection::RemoveFX(CameraFXModule* fx) {
     const auto it = std::find(fxModules_.begin(), fxModules_.end(), fx);
     if (it != fxModules_.end()) fxModules_.erase(it);
@@ -153,7 +153,7 @@ void CameraFXCollection::RemoveFX(CameraFXModule* fx) {
                  owned_.end());
 }
 
-// CameraFXCollection.cs:80
+// CameraFXCollection.cs:87
 void CameraFXCollection::Clear() {
     for (CameraFXModule* m : fxModules_) m->OnFXRemoved(*this);
     fxModules_.clear();
@@ -220,7 +220,7 @@ FlightCameraFX::~FlightCameraFX() {
 
 float FlightCameraFX::RandomValue() { return env.randomValue ? env.randomValue() : ownRandom_.value(); }
 
-// FlightCameraFX.cs:111
+// FlightCameraFX.cs:117
 void FlightCameraFX::Start() {
     if (CameraFX::Instance == nullptr) return;
     host_ = &CameraFX::Instance->FX;
@@ -268,7 +268,7 @@ void FlightCameraFX::Listen(bool on) {
     }
 }
 
-// FlightCameraFX.cs:234
+// FlightCameraFX.cs:219
 void FlightCameraFX::OnVesselEvent(EventReport* evt) {
     if (evt == nullptr || evt->origin == nullptr || evt->origin->vessel == nullptr) return;
     if (evt->origin->vessel != handlers_->ActiveVessel()) return;
@@ -313,7 +313,7 @@ void FlightCameraFX::Splashdown(double verticalSpeed) {
     AddThump("Splashdown", fxSplashdown, f32store(fx(fxSplashdown.wobblePars.amplitude.max) * fx(num)), fxSplashdown.duration);
 }
 
-// FlightCameraFX.cs:260 OnExplosion
+// FlightCameraFX.cs:261 OnExplosion
 void FlightCameraFX::Explosion(float distance, float magnitude) {
     if (host_ == nullptr || !(distance < rangeExplosionDistance.max)) return;
     const float num = Mathf::Clamp01(rangeExplosionDistance.GetInverseLerp(distance));
@@ -343,7 +343,7 @@ bool ReadShakeVessel(CameraShakeVessel& out) {
 
 }  // namespace
 
-// FlightCameraFX.cs:173
+// FlightCameraFX.cs:175
 void FlightCameraFX::LateUpdate() {
     if (host_ == nullptr) return;
     CameraShakeVessel v;
@@ -418,14 +418,14 @@ void AerodynamicsFXCamera::Awake() {
                                                cameraFXreentry.rotFactor, cameraFXreentry.linFactor);
 }
 
-// AerodynamicsFX.cs:76
+// AerodynamicsFX.cs:75
 void AerodynamicsFXCamera::Start() {
     // OnSettingsUpdate (AerodynamicsFX.cs:100)
     densityCutoffMultiplier = std::ceil(1.0 / PhysicsGlobals::AeroFXDensityFadeStart());
     if (CameraFX::Instance != nullptr && machCameraFX) CameraFX::Instance->FX.AddFX(machCameraFX.get());
 }
 
-// AerodynamicsFX.cs:106
+// AerodynamicsFX.cs:102
 void AerodynamicsFXCamera::Update() {
     AeroCameraVessel v;
     const bool has = activeVessel ? activeVessel(v) : ReadAeroVessel(v);
@@ -448,7 +448,7 @@ void AerodynamicsFXCamera::Update() {
     }
 }
 
-// AerodynamicsFX.cs:145
+// AerodynamicsFX.cs:134
 void AerodynamicsFXCamera::LateUpdate() {
     if (densityFactor * airSpeed > 0.0) {
         heatFlux = 0.5 * densityFactor * dotnet::Math::Pow(airSpeed, PhysicsGlobals::AeroFXVelocityExponent());

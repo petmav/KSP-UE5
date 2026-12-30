@@ -70,7 +70,7 @@ void EditorCameraController::Listen(bool on) {
     }
 }
 
-// VABCamera.cs:97 OnDestroy, SPHCamera.cs:96 OnDestroy
+// the listeners go as in the OnDestroy of VABCamera.cs:90 and SPHCamera.cs:97
 EditorCameraController::~EditorCameraController() { Listen(false); }
 
 void EditorCameraController::StartCommon() {
@@ -111,14 +111,14 @@ void VABCamera::Start() {
     UpdateCamera(false);
 }
 
-// VABCamera.cs:101
+// VABCamera.cs:96
 void VABCamera::OnEditorRestart() {
     camPitch = initialPitch;
     camHdg = initialHeading;
     scrollHeight = initialHeight;
 }
 
-// VABCamera.cs:113
+// VABCamera.cs:108
 void VABCamera::SetInitialCameraPosition() {
     if (env.partCount && env.partCount() > 0) {
         const Vector3f center = env.craftCenter ? env.craftCenter() : Vector3f::zero();
@@ -137,13 +137,13 @@ void VABCamera::SetInitialCameraPosition() {
     }
 }
 
-// VABCamera.cs:132
+// VABCamera.cs:126
 void VABCamera::PlaceCamera(const Vector3f& focusPoint, float dist) {
     scrollHeight = focusPoint.y;
     distance = dist;
 }
 
-// VABCamera.cs:138
+// VABCamera.cs:132
 void VABCamera::Update() {
     const IInputDevice& input = InputEnvironment::Input();
     const float dt = Time::deltaTime;
@@ -179,7 +179,7 @@ void VABCamera::Update() {
     cam.SetLocalRotation(Quaternionf::identity());
 }
 
-// VABCamera.cs:223
+// VABCamera.cs:205
 void VABCamera::UpdateCamera(bool smooth) {
     camPitch = Mathf::Clamp(camPitch, Mathf::Max(minPitch, Mathf::Atan2(Subtracted(minHeight, scrollHeight), distance)), maxPitch);
     endRot = CameraNativeOps::AngleAxis(Times(camHdg, kRad2Deg), Up());
@@ -199,7 +199,7 @@ void VABCamera::UpdateCamera(bool smooth) {
     }
 }
 
-// VABCamera.cs:245
+// VABCamera.cs:227
 void VABCamera::ResetCamera() {
     scrollHeight = initialHeight;
     camPitch = initialPitch;
@@ -218,7 +218,7 @@ SPHCamera::SPHCamera() {
     maxDisplaceX = P::maxDisplaceX, maxDisplaceZ = P::maxDisplaceZ;
 }
 
-// SPHCamera.cs:73 Start
+// SPHCamera.cs:74 Start
 void SPHCamera::Start() {
     StartCommon();
     distance = startDistance;
