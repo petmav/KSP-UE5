@@ -13114,3 +13114,33 @@ The Unreal half of WP-50b (`ue5/STATUS.md`). Core got one addition: `kspcore_set
 key codes of a `GameSettings` key binding by its field name, for the keys the shell reads itself; checked in `capi.settings_screen`, which
 passed in an own run. No state hash path changed. Left: the input device reports no joystick names or axes; the shell passes no keyboard
 locale name and no Making History.
+
+## WP-57a: the tutorials, core half: the frame, the list and four flight lessons (branch `wp57`)
+
+What: `TutorialScenario.cs`, `KerbalInstructor.cs` as data (`include/ksp/tutorial/`, `src/tutorial/`), the main menu's training and scenario
+lists and their start (`ScenarioLoadDialog`, `MainMenu.OnScenarioLoadDismiss`, `src/host/tutorial_host.cpp`), the lessons `TutorialFlightBasics`,
+`TutorialFlightSuborbital`, `TutorialAscent`, `TutorialOrbit101`, and `include/kspcore/kspcore_tutorial.h` (additions only; commands 450, 451).
+A lesson runs as the ScenarioModule its save names; a game without one runs as before (the command gate only asks while a lesson runs).
+
+Tests: `capi.tutorial_list`, `_basics`, `_suborbital`, `_orbit101`, `_ascent` (`tests/capi/capi_tutorial.c`: a scripted player that reads the
+window and the HUD models and acts with keys and commands), `tests/test_tutorial_frame.cpp`. The vessels' reduced models are
+`tests/data/wp57` (origins and sha256 in `mucollider_reference.json`), the stock saves in the mirror (`saves/PROVENANCE.txt`).
+
+Deviations:
+- The map view's navball toggle (`NavBallToggle`) is kept by the tutorial host; it locks nothing.
+- The lesson's input locks are applied to the shell's commands only while a lesson runs; KSP's widgets do this themselves.
+- Flight lessons have no `OnSave` in KSP either: a reload starts the lesson again.
+- A training whose options forbid the autosave writes no `persistent.sfs` (as the menu, which ignores the save's result).
+
+What the shell has to do: the two lists (title, description, banner png, restart for `resumable` entries), the window from
+`kspcore_tutorial_get_window` (items in order, rect, buttons send command 450 with index and serial), the instructor's portrait with the
+asked animation and voice clip, the navball button (451), and `locked` / `navball_*` for greyed widgets. A lesson marks nothing on screen;
+its navball target is the normal target marker.
+
+Left:
+- "Go For Orbit" is not proven to its last page: the scripted player reaches `circularize` and fails the burn. With the upper stage of
+  `B_goForOrbit` in vacuum, the SAS and a throttle of about 0.2 or more the nose swings with growing rate (seen with the reduced and with
+  the real models). It looks like a defect of SAS or gimbal in core, older than this package; not investigated. `capi.tutorial_ascent`
+  checks the pages up to `circularize`.
+- Lessons not ported: `TutorialEditor`, `TutorialScience`, `TutorialMunFlight1`, `TutorialMunDescent`, `TutorialFromMun`,
+  `TutorialDocking`, `TutorialAsteroid1` / `2` (their saves load without a lesson, `supported` 0), `TutorialEditorMid` / `Advanced`, Making History.

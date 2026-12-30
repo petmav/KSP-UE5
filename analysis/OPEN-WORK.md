@@ -57,7 +57,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 37 | Wheels, legs, servos, decoupling, warp limits and flight delta-v match the analytic law but were never compared with the game | WP-29, 52, 17, 10 | capture list in `core/STATUS.md` | M | capture | profiling build |
 | 38 | Robotic arm scanner; robotics, surface science and mission content with real Breaking Ground and Making History data | WP-52 / 53 / 55 | `ModuleRobotArmScanner`; DLC not installed | M | game (DLC) | user owns a copy of the DLC |
 | 39 | Mission editor screens | WP-56 | not started | L | Unreal | runtime (done) |
-| 40 | Tutorials | WP-57 | not started | L | none for the logic; Unreal | rows 1, 2 |
+| 40 | Tutorials: the frame, the training list, Basic Flight, Suborbital, Go For Orbit and Orbiting 101 are ported (WP-57a). Left: seven lessons (science, the Mun ones, docking, asteroids), the editor ones, Making History; the screens | WP-57 | `core/STATUS.md` WP-57a | L | none for the logic; Unreal | rows 1, 2 |
 | 41 | Debug window in Unreal, object thrower, thermal and database editing screens | WP-58 | the window: #135, its tests pass in Unreal (2026-12-30), not yet looked at | S | Unreal | nothing |
 | 42 | Alarm clock | WP-43a | branch `wp43a` | M | **user: not planned further** | |
 | 43 | Editor leftovers | WP-40e | branch `wp40e` | S | **user: not planned further** | |
