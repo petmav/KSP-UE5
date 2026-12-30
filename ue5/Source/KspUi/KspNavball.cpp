@@ -245,7 +245,7 @@ int32 SKspSprite::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, con
 	if (Sprite && Sprite->Texture)
 	{
 		const FBox2f Area = PictureArea(FVector2f(Geometry.GetLocalSize()));
-		DrawSprite(Out, Layer, Geometry, *Sprite, Area.Min, Area.Max, FColor::White);
+		DrawSprite(Out, Layer, Geometry, *Sprite, Area.Min, Area.Max, Tint);
 	}
 	return Layer + 1;
 }

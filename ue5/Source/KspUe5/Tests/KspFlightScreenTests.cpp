@@ -12,6 +12,7 @@
 #include "KspEva.h"
 #include "KspEvaHost.h"
 #include "KspHud.h"
+#include "KspHudGauges.h"
 #include "KspInputDevice.h"
 #include "KspMapValues.h"
 #include "KspMapView.h"
@@ -2085,6 +2086,90 @@ bool FKspMissionScreenTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("closed and it stays closed"), Shown(TEXT("MissionEndDialog")));
 	}
 	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
+// WP-UE-72: the control gauges at the lower left and the atmosphere gauge under the altimeter, moved by real keys.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspFlightGaugesTest, "KspUe5.FlightScreen.Gauges",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspFlightGaugesTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("gauges"), false))
+		{
+			return false;
+		}
+		const TSharedPtr<SKspControlGauges> Gauges = F.Shell->GetHud()->GetControlGauges();
+		const TSharedPtr<SKspAtmosphereGauge> Air = F.Shell->GetHud()->GetAtmosphereGauge();
+		if (!TestTrue(TEXT("the gauges are there"), Gauges.IsValid() && Air.IsValid()))
+		{
+			return false;
+		}
+		TestFalse(TEXT("the staging quadrant at first"), Gauges->IsDocking());
+		TestTrue(TEXT("on the pad the air is at its densest"), Air->Shown() > 0.97f);
+		auto At = [&Gauges](SKspControlGauges::EPointer Which) { return Gauges->Pointer(Which).Current; };
+		TestEqual(TEXT("pitch rests"), At(SKspControlGauges::Pitch), 0.0f);
+		// pitch, yaw and roll together
+		for (const FKey Key : { EKeys::W, EKeys::D, EKeys::Q })
+		{
+			F.Shell->GetInputDevice()->KeyDown(Key);
+		}
+		F.Step(60);
+		FKspFlightView Flight = F.Hud().Flight;
+		TestTrue(TEXT("core has all three"), FMath::Abs(Flight.ControlPitch) > 0.9f && FMath::Abs(Flight.ControlYaw) > 0.9f && FMath::Abs(Flight.ControlRoll) > 0.9f);
+		TestTrue(TEXT("pitch: read the other way round"), FMath::Abs(At(SKspControlGauges::Pitch) + Flight.ControlPitch) < 0.05f);
+		TestTrue(TEXT("yaw"), FMath::Abs(At(SKspControlGauges::Yaw) - Flight.ControlYaw) < 0.05f);
+		TestTrue(TEXT("roll"), FMath::Abs(At(SKspControlGauges::Roll) - Flight.ControlRoll) < 0.05f);
+		Picture(F, TEXT("gauges_stage"));
+		for (const FKey Key : { EKeys::W, EKeys::D, EKeys::Q })
+		{
+			F.Shell->GetInputDevice()->KeyUp(Key);
+		}
+		F.Step(60);
+		TestTrue(TEXT("let go: the pointers go back"), FMath::Abs(At(SKspControlGauges::Pitch)) < 0.02f);
+		// the docking mode has the translation quadrant
+		F.Click(TEXT("mode_docking"));
+		TestTrue(TEXT("the docking quadrants"), Gauges->IsDocking());
+		for (const FKey Key : { EKeys::W, EKeys::A, EKeys::LeftShift })
+		{
+			F.Shell->GetInputDevice()->KeyDown(Key);
+		}
+		F.Step(60);
+		Flight = F.Hud().Flight;
+		AddInfo(FString::Printf(TEXT("translation: x %.3f y %.3f z %.3f"), Flight.ControlX, Flight.ControlY, Flight.ControlZ));
+		TestTrue(TEXT("core translates on all three axes"),
+			FMath::Abs(Flight.ControlX) > 0.9f && FMath::Abs(Flight.ControlY) > 0.9f && FMath::Abs(Flight.ControlZ) > 0.9f);
+		TestTrue(TEXT("forward and back, read the other way round"), FMath::Abs(At(SKspControlGauges::LinearZ) + Flight.ControlZ) < 0.05f);
+		TestTrue(TEXT("the cross, across"), FMath::Abs(Gauges->Cross().X + Flight.ControlX) < 0.05f);
+		TestTrue(TEXT("the cross, up and down"), FMath::Abs(Gauges->Cross().Y + Flight.ControlY) < 0.05f);
+		Picture(F, TEXT("gauges_docking"));
+		for (const FKey Key : { EKeys::W, EKeys::A, EKeys::LeftShift })
+		{
+			F.Shell->GetInputDevice()->KeyUp(Key);
+		}
+		F.Tap(EKeys::CapsLock);
+		F.Step(5);
+		TestTrue(TEXT("precision mode turns the pointers cyan"), Gauges->IsPrecision());
+		Picture(F, TEXT("gauges_precision"));
+		F.Tap(EKeys::CapsLock);
+		F.Step(5);
+		TestFalse(TEXT("and back"), Gauges->IsPrecision());
+	}
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("gaugesorbit"), true))
+		{
+			return false;
+		}
+		F.Step(100);
+		TestTrue(TEXT("in orbit there is no air"), F.Shell->GetHud()->GetAtmosphereGauge()->Shown() < 0.02f);
+		Picture(F, TEXT("gauges_orbit"));
+	}
+	FKspGame::Shutdown();
 	return true;
 }
 

@@ -65,6 +65,11 @@ public:
 		const FWidgetStyle& Style, bool bEnabled) const override;
 	virtual FVector2D ComputeDesiredSize(float) const override;
 	const FKspHudSprite* GetSprite() const { return Sprite; }
+	void SetTint(const FColor& InTint)
+	{
+		Tint = InTint;
+		Invalidate(EInvalidateWidgetReason::Paint);
+	}
 	void SetSprite(const FKspHudSprite* InSprite)
 	{
 		Sprite = InSprite;
@@ -74,4 +79,5 @@ public:
 private:
 	const FKspHudSprite* Sprite = nullptr;
 	bool bWholeCell = false;
+	FColor Tint = FColor::White;
 };

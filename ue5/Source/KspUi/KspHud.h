@@ -79,6 +79,9 @@ public:
 	const SKspBurnBar& GetBurnBar() const { return *BurnBar; }
 	/** The mode button (0 staging, 1 docking, 2 map, 3 maneuver) is lit. */
 	bool IsModeLit(int32 Index) const { return ModesLit[Index]; }
+	/** The control gauges at the lower left and the atmosphere gauge under the altimeter (KspHudGauges.h). */
+	TSharedPtr<class SKspControlGauges> GetControlGauges() const { return ControlGauges; }
+	TSharedPtr<class SKspAtmosphereGauge> GetAtmosphereGauge() const { return AtmosphereGauge; }
 	/** The filter button of a KspMapFilter bit shows its type as on. */
 	bool IsFilterLit(int32 Bit) const;
 
@@ -139,6 +142,8 @@ private:
 	TSharedPtr<STextBlock> ModeTexts[4], DockTexts[2];
 	bool ModesLit[4] = {};
 	bool bMapShown = false;
+	TSharedPtr<class SKspControlGauges> ControlGauges;
+	TSharedPtr<class SKspAtmosphereGauge> AtmosphereGauge;
 	TSharedPtr<SKspBurnBar> BurnBar;
 	TSharedPtr<STextBlock> BurnTime, BurnNodeTime, BurnStart, BurnPercent;
 	TSharedPtr<SHorizontalBox> BurnPercentRow;

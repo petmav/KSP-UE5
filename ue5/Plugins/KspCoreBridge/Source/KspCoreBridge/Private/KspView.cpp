@@ -221,6 +221,10 @@ void FKspSim::ReadHud(FKspHudData& Out) const
 		V.SasShown = F->sas_shown;
 		V.SasUsable = F->sas_usable;
 		V.SasLit = F->sas_lit;
+		V.ControlPitch = F->ctrl_pitch, V.ControlYaw = F->ctrl_yaw, V.ControlRoll = F->ctrl_roll;
+		V.ControlX = F->ctrl_x, V.ControlY = F->ctrl_y, V.ControlZ = F->ctrl_z;
+		V.bPrecision = F->precision_mode != 0;
+		V.Atmosphere = F->atmosphere;
 	}
 	kspcore_flight_ui_state Ui;
 	FMemory::Memzero(Ui);

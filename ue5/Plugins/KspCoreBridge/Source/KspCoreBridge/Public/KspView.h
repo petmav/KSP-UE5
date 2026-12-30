@@ -120,6 +120,11 @@ struct FKspFlightView
 	int32 SasMode = 0;
 	/** Bit i = mode i. */
 	uint32 SasShown = 0, SasUsable = 0, SasLit = 0;
+	/** FlightCtrlState, -1 .. 1: what the control gauges read (LinearControlGauges.cs:7). */
+	float ControlPitch = 0.0f, ControlYaw = 0.0f, ControlRoll = 0.0f, ControlX = 0.0f, ControlY = 0.0f, ControlZ = 0.0f;
+	bool bPrecision = false;
+	/** The air's density against the surface's, 0 .. 1 (LinearAtmosphereGauge.cs:18). */
+	float Atmosphere = 0.0f;
 };
 
 /** KSPCORE_FILTER_*: the vessel types the map shows. */

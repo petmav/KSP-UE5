@@ -1,6 +1,7 @@
 #include "KspHud.h"
 
 #include "KspHudAssets.h"
+#include "KspHudGauges.h"
 #include "KspNeedle.h"
 #include "KspNavball.h"
 #include "KspSim.h"
@@ -102,6 +103,7 @@ TSharedRef<SWidget> SKspHud::BuildAltimeter()
 	const FLinearColor Digits = bArt ? Ink : FLinearColor::White;
 	TSharedRef<SOverlay> Cluster = SNew(SOverlay);
 	Place(Cluster, 0.0f, 0.0f, 277.0f, 151.0f, Sprite("FlightTopBarExtended_ASL_AGL_with_shadows"));
+	Place(Cluster, 0.0f, 0.0f, 277.0f, 151.0f, SAssignNew(AtmosphereGauge, SKspAtmosphereGauge, Assets.ToSharedRef()));
 	SAssignNew(AltMode, STextBlock).Tag("alt_mode").Font(Assets->Font(Assets->HasFont() ? 10 : 8, true)).ColorAndOpacity(FSlateColor(FLinearColor::White));
 	Place(Cluster, 9.0f, 76.0f, 22.0f, 37.0f, Button("altimeter", KspCommand::AltimeterMode, 0, Centred(AltMode.ToSharedRef())));
 	AltDigits.SetNum(DigitCells);
@@ -259,9 +261,15 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom)
 		[
-			SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[BuildModes()]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Staging]
+			// the control gauges' quadrant is in the corner, as the game has it; the mode buttons and the stages stand on it
+			SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
+			[
+				SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[BuildModes()]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Staging]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[SAssignNew(ControlGauges, SKspControlGauges, Assets.ToSharedRef())]
 		]
 		// under the clock and the warp arrows of the flight panels (KspFlightPanels)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(0.0f, 72.0f, 0.0f, 0.0f)[BuildFilter()]
@@ -500,6 +508,9 @@ void SKspHud::RebuildStaging(const FKspStagingView& Staging)
 
 void SKspHud::UpdateFlight(const FKspFlightView& Flight)
 {
+	ControlGauges->SetVisibility(Flight.bValid ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
+	ControlGauges->Update(Flight, float(FApp::GetDeltaTime()));
+	AtmosphereGauge->Update(Flight, float(FApp::GetDeltaTime()));
 	Set(Throttle, Flight.bValid ? FString::Printf(TEXT("%.0f %%"), 100.0f * Flight.Throttle) : FString());
 	Set(Gee, Flight.bValid ? FString::Printf(TEXT("%.2f G"), Flight.GForce) : FString());
 	// ThrottleGauge.cs:14 and GeeGauge.cs:14 (a kerbal's jetpack has its own HUD here)
