@@ -58,6 +58,17 @@ int kspcore_sc_set_prefab_data(kspcore_sim* sim, const char* config_text) {
     });
 }
 
+int kspcore_space_center_terrain(kspcore_sim* sim, int enabled) {
+    return Guard("kspcore_space_center_terrain", 0, [&] {
+        if (sim == nullptr || !sim->host) {
+            SetError("kspcore_space_center_terrain", "no game");
+            return 0;
+        }
+        sim->host->EnableSpaceCenterTerrain(enabled != 0);
+        return 1;
+    });
+}
+
 const kspcore_sc_status* kspcore_sc_get_status(kspcore_sim* sim) {
     return With(sim, "kspcore_sc_get_status", static_cast<const kspcore_sc_status*>(nullptr), [](SpaceCenterHost&) -> const kspcore_sc_status* {
         static thread_local kspcore_sc_status o;

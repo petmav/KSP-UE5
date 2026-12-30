@@ -365,8 +365,8 @@ private:
 	void ApplyOcean();
 	/** The scatter quads of the frame (WP-UE-11d). */
 	void ApplyScatter();
-	/** Puts ksp.Scatter into the game's settings, which core reads when the flight scene starts. */
-	void ApplyScatterSetting();
+	/** Before a scene is loaded: puts ksp.Scatter into the game's settings, which core reads when a sphere starts, and asks for the space center's ground. */
+	void PrepareSurface();
 	UPROPERTY(Transient)
 	TObjectPtr<UKspScatterView> Scatter;
 	int32 GroundMaterialBody = INDEX_NONE;

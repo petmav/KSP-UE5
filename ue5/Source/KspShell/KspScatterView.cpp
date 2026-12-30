@@ -143,7 +143,7 @@ void UKspScatterView::Place(const FKspRenderAnchor& Anchor, TConstArrayView<FKsp
 	const FKspBodyState* Body = Bodies.FindByPredicate([this](const FKspBodyState& B) { return B.Id == BodyId; });
 	if (BodyFrame && Body)
 	{
-		BodyFrame->SetActorLocationAndRotation(Anchor.ToWorld(Body->Position), Body->Rotation, false, nullptr, ETeleportType::TeleportPhysics);
+		BodyFrame->SetActorTransform(Anchor.SurfaceFrame(Body->Position, Body->Rotation), false, nullptr, ETeleportType::TeleportPhysics);
 	}
 }
 

@@ -1571,3 +1571,15 @@ set_tests_properties(capi.sas_hold_cases PROPERTIES LABELS capi TIMEOUT 600 FIXT
 add_test(NAME capi.sas_hold COMMAND capi_sas_hold ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp57 ${_sas_work}/ksp/saves
                                     ${_sas_work}/stage_stock.sfs liquidEngine3.v2 -)
 set_tests_properties(capi.sas_hold PROPERTIES LABELS capi TIMEOUT 1800 FIXTURES_REQUIRED sas_hold_cases ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-UE-64: the ground, the sea and the scatter of the space center scene
+add_executable(capi_home_ground capi/capi_home_ground.c)
+target_include_directories(capi_home_ground PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_home_ground PRIVATE kspcore)
+if(UNIX)
+  target_link_libraries(capi_home_ground PRIVATE m)
+endif()
+set(_home_ground_work ${CMAKE_CURRENT_BINARY_DIR}/capi_home_ground_work)
+add_test(NAME capi.home_ground
+         COMMAND capi_home_ground ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_home_ground_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue11c)
+set_tests_properties(capi.home_ground PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")

@@ -496,22 +496,23 @@ void UKspSkyView::UpdateAtmosphere(const FKspSkyFrame& Frame, const FKspBodyStat
 			Air->RegisterComponent();
 		}
 		AirBody = Dominant->Id;
-		// ue5/DESIGN.md 3.3: a fit by construction, not KSP's scattering shader. Rayleigh follows AtmosphereFromGround's default
-		// wavelengths (AtmosphereFromGround.cs:208-211) as 1 / lambda^4 (AtmosphereFromGround.cs:176), scaled to an Earth-like vertical
+		// ue5/DESIGN.md 3.3: a fit by construction, not KSP's scattering shader. Rayleigh follows the body's AtmosphereFromGround.waveLength
+		// as 1 / lambda^4 (AtmosphereFromGround.cs:176), scaled so that Kerbin's air (the default wavelengths) has an Earth-like vertical
 		// optical depth in green; its scale height is about the body's pressure scale height (the depth / 12.5: 5.6 km on Kerbin).
-		const FVector3d Wave(0.65, 0.57, 0.475);
+		const FKspScaledBodyAsset* Asset = Assets->Bodies().FindByPredicate([&](const FKspScaledBodyAsset& B) { return B.FlightGlobalsIndex == Dominant->Id; });
+		const FVector Kerbin = FKspScaledBodyAsset().AirWaveLength, Wave = Asset ? Asset->AirWaveLength : Kerbin;
 		const FVector3d Inverse(FMath::Pow(Wave.X, -4.0), FMath::Pow(Wave.Y, -4.0), FMath::Pow(Wave.Z, -4.0));
-		const double HeightKm = Atmosphere->Depth / 12500.0;
-		const FLinearColor Ratio(float(Inverse.X / Inverse.Z), float(Inverse.Y / Inverse.Z), 1.0f);
-		const float Scale = float(0.1085 / HeightKm / Ratio.G);
+		const double HeightKm = Atmosphere->Depth / 12500.0, Unit = 0.1085 / HeightKm * FMath::Pow(Kerbin.Y, 4.0), Most = Inverse.GetMax();
+		const FLinearColor Ratio(float(Inverse.X / Most), float(Inverse.Y / Most), float(Inverse.Z / Most));
+		const float Scale = float(Unit * Most);
 		Air->TransformMode = ESkyAtmosphereTransformMode::PlanetCenterAtComponentTransform;
 		Air->BottomRadius = float(Dominant->Radius / 1000.0);
 		Air->SetAtmosphereHeight(float(Atmosphere->Depth / 1000.0));
 		Air->SetRayleighScattering(Ratio);
 		Air->SetRayleighScatteringScale(Scale);
 		Air->SetRayleighExponentialDistribution(float(HeightKm));
-		// Km / Kr of AtmosphereFromGround.Reset (AtmosphereFromGround.cs:145-146) is 0.12; g from the material (_G -0.85)
-		Air->SetMieScatteringScale(Scale * 0.12f);
+		// Km / Kr of AtmosphereFromGround.Reset (AtmosphereFromGround.cs:145-146) is 0.12, the same for all wavelengths; g from the material (_G -0.85)
+		Air->SetMieScatteringScale(float(Unit * FMath::Pow(Kerbin.Z, -4.0)) * 0.12f);
 		Air->SetMieExponentialDistribution(float(HeightKm / 4.0));
 		Air->SetMieAnisotropy(0.85f);
 		Air->MarkRenderStateDirty();
