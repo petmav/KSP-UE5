@@ -13270,8 +13270,8 @@ further than `circularize` and fell back into the atmosphere.
 
 Tests: `capi.sas_hold` (the stock stage in eight cases; thrust along the turned nozzle and as strong as the engine says, nose kept, every part's rotation a
 unit quaternion), a unit case in `tests/test_math.cpp`. `tools/wpfix28/stage_save.py` cuts the stage out of the mirrored stock save.
-With the fix switched off these two and `capi.tutorial_ascent` fail. Own run (Windows): 66 tests, 64 passed, 2 skipped for missing game data (`capi.eva_real`,
-`capi.commnet_real`), 0 failed; among them the unit tests in the random orders 11, 27 and 42 (1346 cases).
+With the fix switched off these two and `capi.tutorial_ascent` fail. Own run (Windows, main merged): 68 tests, 66 passed, 2 skipped for missing game data (`capi.eva_real`,
+`capi.commnet_real`), 0 failed; among them the unit tests in the random orders 11, 27 and 42 (1347 cases).
 
 Other craft do not change: Ion-Powered Space Probe, Viewmatic Survey Satellite and Kerbal X under SAS in orbit (six flights, state hashes) and the Aeris 3A
 flight of `capi.jet_flight` (its whole output) are identical with and without the fix. `capi.flight_slice` `98776b45d794cd63` and `capi.kerbalx_orbit`
