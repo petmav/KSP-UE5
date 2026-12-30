@@ -446,6 +446,11 @@ void EditorHost::PurchasePart(const std::string& partName) {
     GamePersistence::SaveGame("persistent", HighLogic::SaveFolder(), SaveMode::OVERWRITE);
 }
 
+void EditorHost::ShownCategory(int group, const std::string& name) {
+    s_->editor.partListGroup = group;
+    s_->editor.partListCategory = name;
+}
+
 void EditorHost::Command(const kspcore_command& c) {
     State& s = *s_;
     EditorLogic& e = s.editor;
@@ -496,6 +501,9 @@ void EditorHost::Command(const kspcore_command& c) {
             return;
         }
         case KSPCORE_CMD_EDITOR_DESCRIPTION: e.shipDescriptionField = text; return;
+        case KSPCORE_CMD_EDITOR_COM_MARKER:  // EditorVesselOverlays.ToggleCoM (EditorVesselOverlays.cs:117)
+            if (e.ship != nullptr && !e.ship->Parts().empty()) e.comMarkerShown = !e.comMarkerShown;
+            return;
         case KSPCORE_CMD_EDITOR_FLAG: e.FlagURL = text; return;
         case KSPCORE_CMD_EDITOR_SCREEN: {        // EditorLogic.cs:864-1000 SelectPanel*
             if (c.i0 < 0 || c.i0 > 3) throw std::invalid_argument("unknown editor screen");
@@ -963,6 +971,7 @@ void EditorHost::State::BuildView() {
     view.launch_sites = viewSites.data();
 
     // EditorVesselOverlays' markers (EditorMarker_CoM.cs, EditorMarker_CoL.cs, EditorMarker_CoT.cs)
+    view.com_shown = e.comMarkerShown ? 1 : 0;
     if (any && view.root_id != 0) {
         view.com_valid = 1;
         Put(view.com, EditorMarker_CoM::findCenterOfMass(root));

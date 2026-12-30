@@ -2,7 +2,7 @@
  * WP-57b: the first construction lesson (TutorialEditor.cs, training set A_VesselConstruction) through the C ABI only: the briefing, the
  * space center, the VAB; the parts are picked from the list and put on with the mouse, as capi_editor does it. No condition is forced.
  *
- *   capi_tutorial_editor <game root> <data dir> <reduced model dir> <saves dir>
+ *   capi_tutorial_editor <game root> <data dir> <reduced model dir> <saves dir> [mid | advanced]   (WP-57c: the later two lessons)
  */
 #include "capi_followups_common.h"
 
@@ -262,6 +262,407 @@ static int stage_of(uint32_t id) {
     return -99;
 }
 
+
+/* ---- WP-57c: the second and third lessons ------------------------------------------------------------------------------------------- */
+
+#define KEY_Q 113
+
+static void key(int32_t k) {
+    frame_all(0, &k, 1, &k, 1);
+    eframes(3);
+}
+static void amount(uint32_t id, const char* resource, double value) { ecmd(KSPCORE_CMD_EDITOR_RESOURCE_AMOUNT, (int)id, 0, value, resource); }
+
+/* picks `name` from the list and takes it from `parent` down (dir -1) or up (1) until it snaps to one of the parent's nodes */
+static uint32_t stack_on(uint32_t parent, const char* name, int dir) {
+    double at[3], p[3];
+    int i;
+    uint32_t id;
+    where(parent, at);
+    camera(at, 0.0, 0.0, -14.0);
+    ecmd(KSPCORE_CMD_EDITOR_PART_ICON, 0, 0, 0.0, name);
+    look();
+    CHECK(v.held == 1);
+    id = v.selected_id;
+    for (i = 1; i < 80; ++i) {
+        p[0] = at[0], p[1] = at[1] + dir * 0.1 * i, p[2] = at[2];
+        aim(p);
+        eframes(3);
+        look();
+        if (v.attach_possible == 1 && v.attach_parent_id == parent && v.attach_mode == 0) break;
+    }
+    if (i >= 80) printf("no node of part %u for %s\n", parent, name);
+    CHECK(i < 80);
+    click();
+    look();
+    CHECK(v.held == 0);
+    return id;
+}
+static void symmetry(int count) {
+    int i;
+    for (i = 0; i < 10; ++i) {
+        look();
+        if (v.symmetry_count == count) return;
+        ecmd(KSPCORE_CMD_EDITOR_SYMMETRY, 0, 0, 0.0, NULL);
+    }
+    CHECK(0);
+}
+/* puts `name` on the side of `parent`: seen from `degrees` around the axis, `dy` above the parent's origin, `count` in symmetry */
+static uint32_t side_on(uint32_t parent, const char* name, double degrees, double dy, int count) {
+    double at[3];
+    const double a = degrees * 3.14159265358979323846 / 180.0;
+    uint32_t id;
+    where(parent, at);
+    at[1] += dy;
+    camera(at, sin(a) * 7.0, 0.0, -cos(a) * 7.0);
+    symmetry(count);
+    ecmd(KSPCORE_CMD_EDITOR_PART_ICON, 0, 0, 0.0, name);
+    look();
+    CHECK(v.held == 1);
+    id = v.selected_id;
+    aim(at);
+    eframes(3);
+    look();
+    if (!(v.attach_possible == 1 && v.attach_parent_id == parent && v.attach_mode == 1))
+        printf("%s: possible %d parent %u mode %d, wanted %u\n", name, v.attach_possible, v.attach_parent_id, v.attach_mode, parent);
+    CHECK(v.attach_possible == 1 && v.attach_parent_id == parent && v.attach_mode == 1);
+    click();
+    look();
+    CHECK(v.held == 0);
+    symmetry(1);
+    return id;
+}
+/* the list shows a category of the function filter, as the shell's query does */
+static void show_category(const char* name) {
+    const kspcore_editor_category* c = NULL;
+    const kspcore_editor_part_info* parts = NULL;
+    const kspcore_editor_part_resource_info* res = NULL;
+    kspcore_editor_part_query q;
+    size_t i, n = kspcore_editor_categories(sim, KSPCORE_EDITOR_GROUP_FUNCTION, &c);
+    for (i = 0; i < n; ++i)
+        if (strcmp(c[i].name, name) == 0) break;
+    CHECK(i < n);
+    memset(&q, 0, sizeof q);
+    q.struct_size = sizeof q;
+    q.group = KSPCORE_EDITOR_GROUP_FUNCTION;
+    q.category = c[i].index;
+    kspcore_editor_parts(sim, &q, &parts, &res);
+}
+/* from the training list into the editor */
+static void begin(const char* training) {
+    int i, n, found = 0;
+    kspcore_training t;
+    n = kspcore_training_count(sim, KSPCORE_TRAINING_TUTORIALS);
+    for (i = 0; i < n; ++i)
+        if (kspcore_training_get(sim, KSPCORE_TRAINING_TUTORIALS, i, &t) == 1 && strcmp(t.name, training) == 0) found = t.supported;
+    CHECK(found);
+    CHECK(kspcore_training_start(sim, KSPCORE_TRAINING_TUTORIALS, training, 1) == 1);
+    CHECK(kspcore_frame(sim, 0.02) == 1);
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_SPACECENTER) == 1);
+    expect("welcome");
+    stays();
+    n_seen = 0;
+    CHECK(kspcore_editor_open(sim, KSPCORE_FACILITY_VAB, KSPCORE_EDITOR_START_CLEAN, NULL) == 1);
+    for (i = 0; i < 5 && requested_scene() < 0; ++i) frame_all(0, NULL, 0, NULL, 0);
+    CHECK(requested_scene() == KSPCORE_SCENE_EDITOR);
+    last_page[0] = 0;
+    CHECK(kspcore_scene_loaded(sim, KSPCORE_SCENE_EDITOR) == 1);
+    expect("overview");
+}
+static void done(const char* wanted) {
+    press();
+    eframes(5);
+    read_tutorial();
+    CHECK(tut.completed == 1);
+    CHECK(strcmp(pages, wanted) == 0);
+}
+
+static void lesson_mid(void) {
+    uint32_t pod, chute, last, tank, i;
+    const kspcore_craft_file* crafts = NULL;
+    char path[1024];
+    size_t n, k;
+    double at[3];
+    begin("B_fmidEditor");
+    press();
+    expect("newLoad");
+    no_next(0);
+    n = kspcore_editor_crafts(sim, KSPCORE_FACILITY_VAB, &crafts);
+    path[0] = 0;
+    for (k = 0; k < n; ++k)
+        if (!crafts[k].stock && strstr(crafts[k].path, "Hopper") != NULL) snprintf(path, sizeof path, "%s", crafts[k].path);
+    CHECK(path[0] != 0);
+    CHECK(kspcore_editor_load_craft(sim, path, 0) == 1);
+    eframes(10);
+    no_next(0); /* the craft has a booster under the pod, the page wants it off */
+    look();
+    pod = v.root_id;
+    last = ship_part("solidBooster.sm");
+    if (last == 0) last = ship_part("solidBooster.sm.v2");
+    CHECK(last != 0);
+    where(last, at);
+    camera(at, 0.0, 0.0, -14.0);
+    aim(at);
+    eframes(3);
+    click();
+    look();
+    CHECK(v.held == 1);
+    ecmd(KSPCORE_CMD_EDITOR_LIST_CLICK, 0, 0, 0.0, NULL);
+    press();
+    expect("fixChute");
+    no_next(0);
+    chute = ship_part("parachuteSingle");
+    set_field(chute, "minAirPressureToOpen", 0.75);
+    press();
+    expect("rename");
+    no_next(0);
+    ecmd(KSPCORE_CMD_EDITOR_SHIP_NAME, 0, 0, 0.0, "Hopper II");
+    press();
+    expect("addGoo");
+    no_next(0);
+    show_category("Science");
+    press();
+    expect("gooTest");
+    no_next(0);
+    side_on(pod, "GooExperiment", 90.0, 0.05, 2);
+    press();
+    expect("addDecoupler");
+    no_next(0);
+    last = stack_on(pod, "Decoupler.1", -1);
+    press();
+    expect("autostageExplain");
+    press();
+    expect("placeTanks");
+    no_next(0);
+    for (i = 0; i < 5; ++i) {
+        if (i == 4) no_next(0); /* four tanks are not enough */
+        last = stack_on(last, "fuelTankSmallFlat", -1);
+    }
+    tank = last;
+    press();
+    expect("placeEngine");
+    no_next(0);
+    stack_on(tank, "liquidEngine2.v2", -1);
+    press();
+    expect("placeFins");
+    no_next(0);
+    side_on(tank, "basicFin", 0.0, 0.0, 4);
+    press();
+    expect("conclusion");
+    CHECK(tut.completed == 0);
+    done("welcome overview newLoad fixChute rename addGoo gooTest addDecoupler autostageExplain placeTanks placeEngine placeFins conclusion");
+}
+
+static void lesson_advanced(void) {
+    uint32_t pod, chute, dec, mono, flat, tank, upper, lowdec, low1, low2, t45, radial, solid;
+    const kspcore_editor_action_item* items = NULL;
+    size_t n, k;
+    int added = 0;
+    begin("B_gadvancedConstr");
+    press();
+    expect("undoRedo");
+    press();
+    expect("grabPod");
+    no_next(0);
+    ecmd(KSPCORE_CMD_EDITOR_PART_ICON, 0, 0, 0.0, "mk1pod.v2");
+    look();
+    pod = v.root_id;
+    press();
+    expect("addChute");
+    no_next(0);
+    chute = stack_on(pod, "parachuteSingle", 1);
+    press();
+    expect("chuteParams");
+    no_next(0);
+    set_field(chute, "minAirPressureToOpen", 0.75);
+    press();
+    expect("overviewUpper");
+    press();
+    expect("addDecoupler");
+    no_next(0);
+    dec = stack_on(pod, "Decoupler.1", -1);
+    press();
+    expect("addRCSTank");
+    no_next(0);
+    mono = stack_on(dec, "RCSFuelTank", -1);
+    press();
+    expect("tweakRCSTank");
+    no_next(0);
+    amount(mono, "MonoPropellant", 100.0);
+    press();
+    expect("addT100");
+    no_next(0);
+    flat = stack_on(mono, "fuelTankSmallFlat", -1);
+    no_next(0);
+    tank = stack_on(flat, "fuelTank", -1);
+    press();
+    expect("add909");
+    no_next(0);
+    upper = stack_on(tank, "liquidEngine3.v2", -1);
+    press();
+    expect("turnOnCoM");
+    no_next(0);
+    ecmd(KSPCORE_CMD_EDITOR_COM_MARKER, 0, 0, 0.0, NULL);
+    press();
+    expect("moveCoM");
+    no_next(0);
+    amount(flat, "LiquidFuel", 0.0), amount(flat, "Oxidizer", 0.0);
+    amount(tank, "LiquidFuel", 0.0), amount(tank, "Oxidizer", 0.0);
+    press();
+    expect("refillTank");
+    no_next(0);
+    amount(flat, "LiquidFuel", 1.0e6), amount(flat, "Oxidizer", 1.0e6);
+    amount(tank, "LiquidFuel", 1.0e6), amount(tank, "Oxidizer", 1.0e6);
+    press();
+    expect("placeRCS");
+    press();
+    expect("placeRCS2");
+    no_next(0);
+    side_on(mono, "RCSBlock.v2", 0.0, 0.0, 4);
+    no_next(0); /* the centre of mass marker is still on */
+    ecmd(KSPCORE_CMD_EDITOR_COM_MARKER, 0, 0, 0.0, NULL);
+    press();
+    expect("placeElec");
+    press();
+    expect("placeElec2");
+    no_next(0);
+    side_on(tank, "batteryPack", 45.0, 0.5, 4);
+    no_next(0);
+    side_on(tank, "solarPanels5", 45.0, -0.3, 4);
+    press();
+    expect("summaryUpper");
+    press();
+    expect("addDecouplerLower");
+    no_next(0);
+    lowdec = stack_on(upper, "Decoupler.1", -1);
+    press();
+    expect("addLowerTanks");
+    no_next(0);
+    low1 = stack_on(lowdec, "fuelTank", -1);
+    no_next(0);
+    low2 = stack_on(low1, "fuelTank", -1);
+    press();
+    expect("addT45");
+    no_next(0);
+    t45 = stack_on(low2, "liquidEngine2.v2", -1);
+    press();
+    expect("tweakT45");
+    no_next(0);
+    set_field(t45, "thrustPercentage", 65.0);
+    press();
+    expect("addRadials");
+    no_next(0);
+    radial = side_on(low2, "radialDecoupler", 90.0, 0.0, 2);
+    press();
+    expect("addRT10s");
+    no_next(0);
+    {
+        double at[3];
+        where(radial, at);
+        camera(at, at[0] > 0.0 ? 7.0 : -7.0, 0.0, 0.0);
+        symmetry(2);
+        ecmd(KSPCORE_CMD_EDITOR_PART_ICON, 0, 0, 0.0, "solidBooster.v2");
+        look();
+        CHECK(v.held == 1);
+        solid = v.selected_id;
+        aim(at);
+        eframes(3);
+        look();
+        if (!(v.attach_possible == 1 && v.attach_parent_id == radial)) printf("booster: possible %d parent %u wanted %u\n", v.attach_possible, v.attach_parent_id, radial);
+        CHECK(v.attach_possible == 1 && v.attach_parent_id == radial);
+        click();
+        symmetry(1);
+    }
+    press();
+    expect("tweakRT10s");
+    no_next(0);
+    set_field(solid, "thrustPercentage", 50.0);
+    press();
+    expect("addNosecones");
+    no_next(0);
+    symmetry(2);
+    stack_on(solid, "noseCone", 1);
+    symmetry(1);
+    press();
+    expect("addFins");
+    no_next(0);
+    side_on(low2, "R8winglet", 45.0, -0.4, 4);
+    press();
+    expect("changeStaging");
+    look();
+    printf("stages: t45 %d, radial %d, solid %d\n", stage_of(t45), stage_of(radial), stage_of(solid));
+    if (!(stage_of(solid) == stage_of(t45) && stage_of(solid) > stage_of(radial))) {
+        no_next(0);
+        look();
+        for (k = 0; k < v.editor_part_count; ++k)
+            if (strcmp(v.parts[k].name, "solidBooster.v2") == 0) {
+                const uint32_t id = v.parts[k].id;
+                ecmd(KSPCORE_CMD_EDITOR_STAGE_MOVE_PART, (int)id, stage_of(t45), 0.0, NULL);
+                look();
+            }
+        printf("stages now: t45 %d, radial %d, solid %d\n", stage_of(t45), stage_of(radial), stage_of(solid));
+    }
+    press();
+    expect("rotateVessel");
+    no_next(0);
+    {
+        double at[3];
+        where(pod, at);
+        camera(at, 0.0, 0.0, -14.0);
+        aim(at);
+        eframes(3);
+        click();
+        look();
+        CHECK(v.held == 1);
+        key(KEY_Q);
+        click();
+        look();
+        CHECK(v.held == 0);
+    }
+    press();
+    expect("actionEditor");
+    no_next(0);
+    ecmd(KSPCORE_CMD_EDITOR_SCREEN, KSPCORE_EDITOR_SCREEN_ACTIONS, 0, 0.0, NULL);
+    press();
+    expect("actionGroups");
+    no_next(0);
+    ecmd(KSPCORE_CMD_EDITOR_ACTION_GROUP, KSPCORE_ACTION_TYPE_ACTION, 0x40, 0.0, NULL);
+    press();
+    expect("actionAbort");
+    no_next(0);
+    {
+        /* the two decouplers of the stack and the radial ones, and the two engines */
+        uint32_t ids[5];
+        const char* wanted[5] = {"DecoupleAction", "DecoupleAction", "DecoupleAction", "ShutdownAction", "ShutdownAction"};
+        int j;
+        ids[0] = dec, ids[1] = radial, ids[2] = 0, ids[3] = upper, ids[4] = t45;
+        look();
+        for (k = 0; k < v.editor_part_count; ++k)
+            if (strcmp(v.parts[k].name, "radialDecoupler") == 0 && v.parts[k].id != radial) ids[2] = v.parts[k].id;
+        CHECK(ids[2] != 0);
+        for (j = 0; j < 5; ++j) {
+            if (j == 4) no_next(0);
+            ecmd(KSPCORE_CMD_EDITOR_ACTION_PART, (int)ids[j], 0, 0.0, NULL);
+            n = kspcore_editor_actions_of_part(sim, ids[j], &items);
+            for (k = 0; k < n; ++k)
+                if (items[k].kind == KSPCORE_ACTION_ITEM_ACTION && strcmp(items[k].name, wanted[j]) == 0) break;
+            CHECK(k < n);
+            if ((items[k].groups & 0x40) == 0) {
+                char name[64];
+                const int module = items[k].module_index;
+                snprintf(name, sizeof name, "%s", items[k].name);
+                ecmd(KSPCORE_CMD_EDITOR_ACTION_ADD, (int)ids[j], module, 0.0, name);
+                ++added;
+            }
+        }
+        CHECK(added >= 4);
+    }
+    press();
+    expect("summary");
+    CHECK(tut.completed == 0);
+    done("welcome overview undoRedo grabPod addChute chuteParams overviewUpper addDecoupler addRCSTank tweakRCSTank addT100 add909 turnOnCoM moveCoM refillTank placeRCS placeRCS2 placeElec placeElec2 summaryUpper addDecouplerLower addLowerTanks addT45 tweakT45 addRadials addRT10s tweakRT10s addNosecones addFins changeStaging rotateVessel actionEditor actionGroups actionAbort summary");
+}
+
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     uint32_t pod, chute, booster;
@@ -284,6 +685,15 @@ int main(int argc, char** argv) {
     CHECK(kspcore_game_load_database(NULL, NULL) == 1);
     sim = kspcore_sim_create();
     CHECK(sim != NULL);
+    if (argc > 5) {
+        if (strcmp(argv[5], "mid") == 0)
+            lesson_mid();
+        else
+            lesson_advanced();
+        kspcore_game_shutdown();
+        printf("OK\n");
+        return 0;
+    }
     n = kspcore_training_count(sim, KSPCORE_TRAINING_TUTORIALS);
     for (i = 0; i < n; ++i)
         if (kspcore_training_get(sim, KSPCORE_TRAINING_TUTORIALS, i, &t) == 1 && strcmp(t.name, "A_VesselConstruction") == 0) found = t.supported;

@@ -35,6 +35,8 @@ struct TutorialEnvironment {
     std::function<float()> screenWidth;                   // Screen.width
     std::function<bool()> rndArchivesShown;               // RDController's archives panel
     std::function<int()> editorParts;     // WP-57b: the parts of the editor scene (Part.allParts without the prefabs)
+    std::function<int()> editorActionGroup;               // WP-57c: EditorActionGroups.Instance.SelectedGroup
+    std::string gameRoot, savesDir;                       // WP-57c: KSPUtil.ApplicationRootPath's GameData and saves of this host
     static TutorialEnvironment& Current();
 };
 
