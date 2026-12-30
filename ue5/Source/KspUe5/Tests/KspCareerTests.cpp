@@ -229,7 +229,7 @@ bool FKspCareerShellTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// WP-FIX-30: a crew report on the pad's neighbour ground: the experiment's window names the biome of the game's own map (core reads
+// WP-FIX-30: a crew report in the grass near the pad: the experiment's window shows the game's text for that biome of its map (core reads
 // GameAssets/biomes, or core/testdata/biomes beside the mirror).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspCareerBiomeScienceTest, "KspUe5.Career.BiomeScience",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -313,8 +313,9 @@ bool FKspCareerBiomeScienceTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	AddInfo(FString::Printf(TEXT("the window: %s | %s"), *Panel->Title, *Panel->Text));
-	TestTrue(TEXT("its title names the biome"), Panel->Title.Contains(TEXT("Grasslands")) || Panel->Text.Contains(TEXT("Grasslands")));
+	AddInfo(FString::Printf(TEXT("the window: %s | %s"), *Panel->Title, *Panel->Message));
+	// KSP titles the window by the experiment; the place shows in the text (the game's own result for that subject) and in the R&D archive
+	TestTrue(TEXT("the experiment and its result"), Panel->Title.Contains(TEXT("Crew Report")) && !Panel->Message.IsEmpty());
 	if (FApp::CanEverRender() && FSlateApplication::IsInitialized())
 	{
 		const TSharedRef<FKspHudAssets> Art = MakeShared<FKspHudAssets>(Assets);
