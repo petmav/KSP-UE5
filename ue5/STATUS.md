@@ -2044,3 +2044,14 @@ Open:
 - In the longest lesson pages the window reaches the bottom toolbar.
 
 Tests (2026-12-31, real game data): Lesson, Editor, Tools, Panels, Career 23 of 23; Hud, FlightScreen, Menu, Input, Shell 21 of 21.
+
+## WP-UE-74: editor windows off the controls, the part list takes a held part
+
+Only the usability parts of the package; no art of the game was extracted and the screen keeps the shell's own layout.
+
+- The editor lessons' window is at `TutorialScenario.CalcDialogXRatio` (core; it was the left-hand fallback, over the part list).
+  Deviation: in the VAB / SPH the shell also keeps it left of the staging list (`SKspTutorialWindow::SetRightKeep`).
+- The part window stays below the editor's top bar (`SKspPartWindow::SetTopKeep`).
+- A held part is deleted by clicking the part list. The "drop the held part here" button is gone; its id `list_drop` is the list.
+
+Not done: the look-alike editor screen and staging list (art, layout, marker meshes).
