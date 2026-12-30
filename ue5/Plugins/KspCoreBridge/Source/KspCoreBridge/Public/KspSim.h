@@ -288,6 +288,57 @@ struct FKspNodeState
 	FTransform Local = FTransform::Identity;
 };
 
+/** A Light component of a part's model as its modules leave it (kspcore_lamps, WP-UE-48). */
+struct FKspLamp
+{
+	uint32 PartId = 0;
+	/** Index into the part's rig. */
+	int32 Node = INDEX_NONE;
+	/** The module's switch, and Light.enabled (draw it when that is set and Intensity is above zero). */
+	bool bOn = false;
+	bool bEnabled = false;
+	/** UnityEngine.LightType: 0 spot, 1 directional, 2 point. */
+	int32 Type = 2;
+	/** Light.color, the game's gamma values. */
+	FLinearColor Color = FLinearColor::White;
+	/** Unity's intensity; range in metres; the full cone in degrees. */
+	float Intensity = 0.0f;
+	float Range = 0.0f;
+	float SpotAngle = 0.0f;
+};
+
+/** A colour a module wrote into a shader property of the renderer on a node (kspcore_material_colors, WP-UE-48), gamma values. */
+struct FKspMaterialColor
+{
+	uint32 PartId = 0;
+	int32 Node = INDEX_NONE;
+	/** Renderer.SetPropertyBlock: it wins over a value written to the material. */
+	bool bBlock = false;
+	/** _EmissiveColor, _TintColor, _BurnColor. */
+	FName Property;
+	FLinearColor Color = FLinearColor::White;
+};
+
+/** A panel of a procedural fairing (kspcore_fairing_panels, WP-UE-48). The mesh is filled only for ids the reader does not hold yet. */
+struct FKspFairingPanel
+{
+	uint32 Id = 0;
+	/** 0: jettisoned. */
+	uint32 PartId = 0;
+	bool bFlying = false;
+	bool bCap = false;
+	/** UE axes, cm. On a part: relative to it (no rotation). Flying: as FKspPartState::Position and Rotation. */
+	FVector Position = FVector::ZeroVector;
+	FQuat Rotation = FQuat::Identity;
+	bool bHasMesh = false;
+	TArray<FVector> Vertices;
+	TArray<FVector> Normals;
+	TArray<FVector2D> Uv;
+	TArray<int32> Indices;
+	FString Texture;
+	FString NormalMap;
+};
+
 /** A celestial body: its centre relative to the dominant body's centre and the rotation of its fixed frame, UE axes and centimetres. */
 struct FKspBodyState
 {
@@ -442,6 +493,13 @@ public:
 	TConstArrayView<FKspPartState> Parts() const { return PartView; }
 	/** The changed model nodes of the loaded parts, grouped by part (in the order of Parts()), ascending by node inside a part. */
 	TConstArrayView<FKspNodeState> Nodes() const { return NodeView; }
+	/** The part models' lamps and the colours their materials were given (WP-UE-48): complete lists of the last Frame(). */
+	TConstArrayView<FKspLamp> Lamps() const { return LampView; }
+	TConstArrayView<FKspMaterialColor> MaterialColors() const { return ColorView; }
+	/** The fairing panels now. Meshes only for the ids not in `Known`. */
+	void ReadFairingPanels(const TSet<uint32>& Known, TArray<FKspFairingPanel>& Out) const;
+	/** The part window's colour picker (KSPCORE_CMD_PART_COLOR): r, g, b of the game's gamma space. */
+	void SetPartColor(uint32 PartId, int32 ModuleIndex, const FLinearColor& Color);
 	TConstArrayView<FKspEvent> Events() const { return EventView; }
 	TConstArrayView<FKspBodyState> Bodies() const { return BodyView; }
 	/** The terrain stream of the last Frame() / SceneLoaded(): each entry is delivered once. */
@@ -531,6 +589,8 @@ private:
 	TArray<FKspPartState> PartView;
 	TArray<FKspNodeState> NodeView;
 	TArray<FKspEvent> EventView;
+	TArray<FKspLamp> LampView;
+	TArray<FKspMaterialColor> ColorView;
 	TArray<FKspBodyState> BodyView;
 	TArray<FKspTerrainQuad> QuadAddedView;
 	TArray<FKspTerrainRemoved> QuadRemovedView;

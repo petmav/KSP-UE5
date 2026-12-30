@@ -180,7 +180,8 @@ namespace
 		"float3 T = Tex <= 0.0031308 ? Tex * 12.92 : 1.055 * pow(max(Tex, 1e-7), 1 / 2.4) - 0.055;\n"
 		"float3 Te = Emi <= 0.0031308 ? Emi * 12.92 : 1.055 * pow(max(Emi, 1e-7), 1 / 2.4) - 0.055;\n"
 		"float3 Sm = SpecMapRgb <= 0.0031308 ? SpecMapRgb * 12.92 : 1.055 * pow(max(SpecMapRgb, 1e-7), 1 / 2.4) - 0.055;\n"
-		"float4 C = float4(T * Col.rgb, TexA * Col.a);\n"
+		// _BurnColor multiplies the whole texture sample like _Color does (the part shaders' compiled fragment programs; WP-UE-48)
+		"float4 C = float4(T * Col.rgb, TexA * Col.a) * Burn;\n"
 		"float3 Vc = lerp(float3(1, 1, 1), Vertex, VertexTint);\n"
 		"float Gloss = C.a * lerp(1, VertexA, VertexTint);\n"
 		"float3 Diff = C.rgb * Vc * (1 - Mapped * max(Sm.r, max(Sm.g, Sm.b)));\n"
@@ -199,7 +200,7 @@ namespace
 		"if (Wrap > 0.5)\n"
 		"{\n"
 		"	Amount = TexA * Shininess; Power = Amount * 128;\n"
-		"	Diff = T; Ambient = T;\n"
+		"	Diff = T * Burn.rgb; Ambient = Diff;\n"
 		"	Light = Raw * (1 - Col.rgb * 0.5) + Col.rgb * 0.5;\n"
 		"}\n"
 		"float3 Spec = Mapped > 0.5 ? float3(0, 0, 0) : pow(max(NH, 1e-6), Power) * Amount * SpecCol.rgb;\n"
@@ -244,7 +245,8 @@ namespace
 	/**
 	 * One master material. Parameters (set per part material by UKspPartAssets from the .mu material chunk; colours and factors are the
 	 * game's own numbers, gamma values):
-	 *   MainTex, MainTexST (scale xy, offset zw), Color           _MainTex with its tiling, _Color
+	 *   MainTex, MainTexST (scale xy, offset zw), Color           _MainTex with its tiling, _Color (the additive masters: _TintColor)
+	 *   BurnColor                                                _BurnColor (the charred heat shield)
 	 *   BumpMap                                                  _BumpMap in Unity's normal-map layout: x in alpha, y in green
 	 *   Emissive, EmissiveColor                                  _Emissive, _EmissiveColor
 	 *   SpecColor (black: no highlight), Shininess               _SpecColor, _Shininess
@@ -269,7 +271,8 @@ namespace
 		UMaterialExpression* Main = G.Texture(TEXT("MainTex"), White, SAMPLERTYPE_Color, Uv);
 		UMaterialExpressionVectorParameter* Color = G.Vector(TEXT("Color"), FLinearColor::White);
 		UMaterialExpression* Opacity = G.Scalar(TEXT("Opacity"), 1.0f);
-		UMaterialExpression* Alpha = G.Mul(G.Mul(Main, PinA, Color, PinA), 0, Opacity, 0);
+		UMaterialExpressionVectorParameter* BurnColor = G.Vector(TEXT("BurnColor"), FLinearColor::White);
+		UMaterialExpression* Alpha = G.Mul(G.Mul(G.Mul(Main, PinA, Color, PinA), 0, BurnColor, PinA), 0, Opacity, 0);
 		UMaterialExpression* EmissiveTexture = G.Texture(TEXT("Emissive"), Black, SAMPLERTYPE_Color, Uv);
 		UMaterialExpressionVectorParameter* EmissiveColor = G.Vector(TEXT("EmissiveColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 		UMaterialExpression* MaskValue = Alpha;
@@ -284,7 +287,7 @@ namespace
 				P->Exponent.Connect(0, G.Constant(2.2f));
 				return P;
 			};
-			UMaterialExpression* BaseColor = G.Mul(Main, PinRgb, Linear(Color), 0);
+			UMaterialExpression* BaseColor = G.Mul(G.Mul(Main, PinRgb, Linear(Color), 0), 0, Linear(BurnColor), 0);
 			UMaterialExpression* Emissive = G.Mul(G.Mul(EmissiveTexture, PinRgb, Linear(EmissiveColor), 0), 0, EmissiveColor, PinA);
 			// an additive surface adds its colour scaled by its alpha
 			UMaterialExpression* Lit = Kind == EKind::Additive ? G.Mul(BaseColor, 0, Alpha, 0) : BaseColor;
@@ -330,6 +333,7 @@ namespace
 			In(TEXT("Tex"), Main, PinRgb);
 			In(TEXT("TexA"), Main, PinA);
 			In(TEXT("Col"), Color, PinRgba);
+			In(TEXT("Burn"), BurnColor, PinRgba);
 			UMaterialExpression* Vertex = G.Add<UMaterialExpressionVertexColor>();
 			In(TEXT("Vertex"), Vertex, PinRgb);
 			In(TEXT("VertexA"), Vertex, PinA);

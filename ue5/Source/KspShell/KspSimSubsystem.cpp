@@ -20,6 +20,7 @@
 #include "KspMapValues.h"
 #include "KspMapView.h"
 #include "KspPartAssets.h"
+#include "KspPartExtras.h"
 #include "KspPartWindowHost.h"
 #include "KspScreenLayers.h"
 #include "KspCareerShell.h"
@@ -1012,6 +1013,26 @@ void UKspSimSubsystem::UpdatePartActors()
 			KspPartModel::SetColours(*Instance, Part.TemperatureColor, Highlight, bOwn ? 2.0f : Part.RimFalloff);
 		}
 	}
+	UpdatePartExtras();
+}
+
+void UKspSimSubsystem::UpdatePartExtras()
+{
+	if (!PartExtras)
+	{
+		PartExtras = NewObject<UKspPartExtras>(this);
+	}
+	UKspPartExtras::FContext Context;
+	Context.Subsystem = this;
+	Context.Actors = &PartActors;
+	Context.Parts = &PartInstances;
+	Context.Anchor = &Anchor;
+	Context.Assets = PartAssets;
+	// in the editor there is no sun to follow: its halls are lit
+	Context.SunFactor = SceneView || !Sky ? 1.0f : Sky->SunFactor();
+	Context.bMapView = Sim->Camera().bValid && Sim->Camera().bMapValid;
+	Context.Eye = Camera ? Camera->GetActorLocation() : FVector::ZeroVector;
+	PartExtras->Update(*Sim, Context);
 }
 
 AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
@@ -1078,6 +1099,10 @@ AActor* UKspSimSubsystem::SpawnPartActor(const FKspPartState& Part)
 
 void UKspSimSubsystem::DestroyPartActors()
 {
+	if (PartExtras)
+	{
+		PartExtras->Release();
+	}
 	for (const TPair<uint32, TObjectPtr<AActor>>& Pair : PartActors)
 	{
 		if (Pair.Value)

@@ -581,3 +581,8 @@
 2026-12-30 17:49:41  Scatter, rendered                                 56.7 s  rc=0
 2026-12-30 17:50:25  Scenery, Terrain, Textures, rendered              43.4 s  rc=0
 2026-12-30 17:51:02  Sky, rendered                                     35.7 s  rc=0
+2026-12-30 18:54:31  build KspUe5Editor Development                     8.3 s  rc=5
+2026-12-30 18:55:05  build KspUe5Editor Development                     2.7 s  rc=5
+2026-12-30 19:04:02  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      72.7 s  rc=0
+2026-12-30 19:06:15  commandlet KspCreateMaterials                     38.5 s  rc=0
+2026-12-30 19:10:18  wpue48-lamps                                      77.2 s  rc=255

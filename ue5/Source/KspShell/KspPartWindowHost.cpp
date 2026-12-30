@@ -358,6 +358,7 @@ void FKspPartWindowHost::MakeWidget(FOpenWindow& Window, const FKspHudAssets* As
 				: W->Changes.FindByPredicate([&](const FFieldChange& C) { return C.ModuleIndex == Module && C.Name == Name; });
 			(Change ? *Change : W->Changes.Add_GetRef({ Module, Name, 0.0 })).Value = Value;
 		})
+		.OnColour_Lambda([W](int32 Module, const FLinearColor& Colour) { W->Colours.Add(Module, Colour); })
 		.OnFlow_Lambda([W](const FString& Name, bool bOpen) { W->Flows.Emplace(Name, bOpen); })
 		.OnTransfer_Lambda([W](const FString& Name, int32 Direction) { W->Transfers.Emplace(Name, Direction); })
 		.OnClosed_Lambda([W]() { W->bCloseRequested = true; });
@@ -407,6 +408,11 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 			Sim.SetPartField(Window.PartId, Change.ModuleIndex, Change.Name, Change.Value);
 		}
 		Window.Changes.Reset();
+		for (const TPair<int32, FLinearColor>& Picked : Window.Colours)
+		{
+			Sim.SetPartColor(Window.PartId, Picked.Key, Picked.Value);
+		}
+		Window.Colours.Reset();
 		if (!Assets || bMap)
 		{
 			RemoveWidget(Window);   // back when the flight view is
@@ -419,6 +425,10 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 		TArray<FKspPartWindowItem> Items;
 		Sim.ReadPartWindow(Window.PartId, Items);
 		Sim.ReadPartResources(Window.PartId, Resources);
+		if (const FKspLamp* Lamp = Sim.Lamps().FindByPredicate([Id = Window.PartId](const FKspLamp& L) { return L.PartId == Id; }))
+		{
+			Window.Widget->SetColour(Lamp->Color);
+		}
 		Window.Widget->Update(Sim.PartTitle(Window.PartId), Items, Resources);
 		if (!Window.bInViewport && World->GetFirstPlayerController() && GEngine->GameViewport && World->GetGameViewport() == GEngine->GameViewport)
 		{
