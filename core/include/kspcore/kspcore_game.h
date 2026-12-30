@@ -79,6 +79,8 @@ typedef void (*kspcore_progress_fn)(float fraction, const char* stage, void* use
 int kspcore_game_load_database(kspcore_progress_fn progress, void* user);
 int kspcore_game_part_count(void);
 int kspcore_game_resource_count(void);
+/* The model id of a part name (WP-UE-63: the part pictures of inventory slots and the ghost of a ground part), 0 for "". */
+uint32_t kspcore_game_model_id(const char* part_name);
 /* Part name of a model id (a snapshot part's `model_id`), "" when unknown. Valid for the process lifetime. */
 const char* kspcore_game_model_name(uint32_t model_id);
 

@@ -82,6 +82,11 @@ private:
 	FKspEditorDialog Shown;
 	TSharedPtr<SKspEditorUi> Ui;
 	TSharedPtr<SKspPartWindow> Window;
+	/** The tools host's drop catcher under the window and its carried part over it (WP-UE-63). */
+	TSharedPtr<class SBox> CatcherBox, CursorBox;
+	/** The inventory tools: the part window's grids and the carried part, in the editor's layers. */
+	void UpdateTools(const TSharedPtr<class FKspHudAssets>& Assets);
+	TSharedPtr<class FKspHudAssets> ToolAssets;
 	TSharedPtr<class SWidget> InViewport;
 	TWeakObjectPtr<AKspCamera> CameraActor;
 	bool bBuilt = false, bTextFocus = false, bListDirty = true;

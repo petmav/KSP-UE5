@@ -1865,6 +1865,41 @@ Deviations: the pointers' shape and the window style are ours. Not done from the
 dialog skin, the pitch / yaw / roll / translation gauges and the atmosphere gauge's pointer.
 
 Runs (this PC, rendered): KspUe5.Hud, FlightScreen, Menu, Input, Shell.SceneFlow and Tutorial.List: 20 pass, 0 fail.
+
+Last run (2026-12-31, rendered, `origin/main` d5edee858 merged, game data from the unmodded install): groups Hud, FlightScreen, Menu, Input,
+Panels, Space, Editor, Career and `Light.SpaceCenter`, 34 of 34 passed.
+
+## WP-UE-63: maneuver tool, inventory grid, placing ground parts (branch `wpue63`)
+
+**What works** (`KspToolsHost`, `KspTransferWindow`, `KspInventoryGrid`, facade `FKspTools` over `kspcore_transfer.h` / `kspcore_inventory.h`)
+
+- Maneuver tool: a button top right in flight and map; target list, transfer window list, position, time format, departure / delta-v /
+  arrival / duration, "Create" puts core's node on the map, "Warp to departure".
+- Inventory grid in the part window (pods, containers, kerbals) and in the VAB / SPH: stack counts, volume and mass bars, click and drag,
+  Alt fills a stack, a click takes one of a stack, containers in reach, a click outside returns (flight) or deletes (editors).
+- A part off the editor's part list is clicked into a slot.
+- Ground parts from a kerbal: preview in green or red, place (Space), cancel, "Retrieve" in the part window.
+- Spacewalk construction: the panel with core's reach, mass limit and the reachable containers; parts move between them.
+
+**Deviations**
+
+- The pictures on the slots are the shell's part captures, not KSP's icon cameras.
+- The maneuver tool has no orbit side pane (its boxes are rows), and no alarm (the alarm clock is out of scope). "Warp to departure",
+  "Recalculate", "Place" and "Cancel" are buttons KSP does not have in these places.
+- Core gives a target's name as its localization tag; the bridge localizes it.
+- KSP's throw-away in flight is the construction mode's mouse drop, which is not hosted, so flight has none.
+
+**Fixed in core on the way**: a ground part whose cfg has no `fxGroupDeploy` / `secondaryTransformName` never settled, so it could
+not be picked up again (`core/STATUS.md`, WP-UE-63). A kerbal whose jetpack is aboard can put a work lamp down but not pick it up:
+that is KSP's mass limit (`ModuleInventoryPart.HasCapacity`), not a fault of the shell.
+
+**Left**: picking parts off a vessel and bolting them on with the mouse (core's construction hooks are not hosted, WP-33c); gizmos.
+
+**Tests**: `KspUe5.Tools.Transfer`, `KspUe5.Tools.Inventory` (real Slate mouse and keys; pictures `Saved/Tools/*.png` with `-Render`).
+Last local run (main at 0d3e123d3 merged): `KspUe5.Tools` / `Hud` / `FlightScreen` / `Menu` / `Input` / `Shell` rendered, 21 passed;
+`Editor` / `Variants` / `Lamps` / `Panels` / `Tutorial` rendered, 23 passed; `capi.transfer`, `capi.inventory`, `capi.inventory_full` passed.
+The complete suites were left to CI. With the inventory rows open, a pod's part window reaches the bottom of a 1600x900 screen: the
+last kerbal's mass bar is cut off (the rows scroll).
 ## The view from inside the cockpit and the crew portraits (WP-UE-66, branch `wpue66`)
 
 C goes inside and back out, V goes to the next kerbal, a portrait's IVA button to that kerbal (`CameraManager.cs`; V, not C, changes seats,

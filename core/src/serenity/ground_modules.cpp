@@ -340,7 +340,8 @@ void ModuleGroundPart::OnPartWillDie(Part* p) {
 void ModuleGroundPart::PlayDeployAnimation() {
     Part& p = NeedPart(*this);
     if (animationGroup != nullptr && animationGroup->isEnabled && !animationGroup->IsDeployed()) animationGroup->DeployModule();
-    const std::string fx = Get<std::string>("fxGroupDeploy");
+    // a KSPField without a value in the cfg is null in KSP (string.IsNullOrEmpty)
+    const std::string fx = IsNull("fxGroupDeploy") ? std::string() : Get<std::string>("fxGroupDeploy");
     if (!fx.empty() && p.findFxGroup(fx) != nullptr && beingDeployed()) RecordPhysics(p, "fxBurst:" + fx);
 }
 
@@ -538,7 +539,7 @@ void ModuleGroundSciencePart::OnUpdate() {
 void ModuleGroundSciencePart::FixedUpdate() {
     if (!TrackSun()) return;
     Part& p = NeedPart(*this);
-    const std::string secondary = Get<std::string>("secondaryTransformName");
+    const std::string secondary = IsNull("secondaryTransformName") ? std::string() : Get<std::string>("secondaryTransformName");
     const bool secondaryTransform = !secondary.empty() && SerenityEnvironment::hasModelTransform && SerenityEnvironment::hasModelTransform(p, secondary);
     const bool trackingBodyPresent = Planetarium::fetch != nullptr;
     if (deployedOnGround() && isEnabled && behaviourEnabled && secondaryTransform && trackingBodyPresent && TimeWarp::CurrentRate() == 1.0f) {

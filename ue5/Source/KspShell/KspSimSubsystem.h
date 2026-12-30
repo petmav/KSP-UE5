@@ -18,6 +18,7 @@ class FKspEvaHost;
 class FKspPanelsHost;
 class FKspInteriorHost;
 class FKspPartWindowHost;
+class FKspToolsHost;
 class FKspTutorialHost;
 class SKspHud;
 class UKspEffectsView;
@@ -142,6 +143,8 @@ public:
 	TSharedPtr<SKspMapView> GetMapView() const { return Map; }
 	/** The part action window (WP-UE-14b); null without a sim. */
 	FKspPartWindowHost* GetPartWindow() const { return PartWindow.Get(); }
+	/** The maneuver tool, the inventories, placement and the construction panel (WP-UE-63). */
+	FKspToolsHost* GetToolsHost() const { return ToolsHost.Get(); }
 	/** A running lesson's window and instructor (WP-UE-57); null without a sim. */
 	FKspTutorialHost* GetTutorial() const { return Tutorial.Get(); }
 	/** Hatches, crew list and prompts of kerbals outside (WP-UE-32). */
@@ -272,6 +275,7 @@ private:
 	/** The HUD is in the game viewport, with the cursor shown for its buttons. */
 	bool bHudInViewport = false;
 	TSharedPtr<FKspPartWindowHost> PartWindow;
+	TSharedPtr<FKspToolsHost> ToolsHost;
 	TSharedPtr<FKspEvaHost> EvaHost;
 	TSharedPtr<FKspTutorialHost> Tutorial;
 	TSharedPtr<FKspPanelsHost> PanelsHost;

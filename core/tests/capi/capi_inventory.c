@@ -41,6 +41,9 @@ static void dump_slots(const char* tag, uint32_t part, const char* kerbal) {
         if (s[i].part_name[0] != '\0')
             fprintf(out, "slot\t%s\t%s\t%d\t%s\t%d\t%d\t%.9g\t%.9g\t%u\n", tag, kerbal, s[i].slot, s[i].part_name, s[i].quantity, s[i].stack_capacity, s[i].part_mass,
                     s[i].packed_volume, s[i].deployable);
+    /* a stored part's model id is the snapshot's: its name comes back */
+    for (i = 0; i < n; ++i)
+        if (s[i].part_name[0] != '\0') CHECK(strcmp(kspcore_game_model_name(kspcore_game_model_id(s[i].part_name)), s[i].part_name) == 0);
 }
 
 static void dump(const char* tag) {
