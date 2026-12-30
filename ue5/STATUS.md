@@ -1711,3 +1711,6 @@ Tests with real clicks and keys: `KspUe5.Editor.Variants`, `.Debris`, `.Extras` 
 Left: variant textures on procedural fairing panels.
 
 The .mu tags: `Icon_Only` objects (the fairings' sample shells) are no longer drawn on parts, `Icon_Hidden` renderers no longer in icons (`mu::PartModelRig::Build`, `PartLoader.cs:934-935`, `:1426-1428`, `:1846`).
+
+Fairing panels are drawn with the opaque master: the `(Cutoff)` shaders discard on `_Opacity`, not on the texture's alpha (the gloss, 0.3 on the outer wall), so with
+the alpha test the outer wall was cut away, which the sample shell had hidden.
