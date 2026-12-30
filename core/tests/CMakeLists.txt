@@ -60,6 +60,7 @@ add_executable(kspcore_tests
     test_fx_legacy.cpp
     test_cameras.cpp
     test_cameras_wp47b.cpp
+    test_air_fx_wpue65.cpp
     test_interior.cpp
     test_hud_view.cpp
     test_part_shading.cpp
@@ -1514,6 +1515,9 @@ set_tests_properties(capi.firework PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONME
 
 # WP-47b: the camera gate's reference is reproducible from the C#-written Python
 add_test(NAME unit.wp47b_reference_files COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp47b/camera_reference.py --check)
+
+# WP-UE-65: the air / ground effect gate's reference is reproducible from the C#-written Python
+add_test(NAME unit.wpue65_reference_files COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpue65/air_fx_reference.py --check)
 
 # WP-57a: the trainings played by a scripted player (capi/capi_tutorial.c); each mode on a saves folder of its own
 add_executable(capi_tutorial capi/capi_tutorial.c)

@@ -55,6 +55,7 @@
 #include "ksp/host/editor_host.hpp"
 #include "ksp/host/scene_camera_host.hpp"
 #include "ksp/host/unique_ids_host.hpp"
+#include "air_fx_host.hpp"
 #include "ksp/host/fx_host.hpp"
 #include "ksp/host/claw_ray.hpp"
 #include "ksp/host/fairing_colliders.hpp"
@@ -573,6 +574,7 @@ struct GameHost::Impl::Flight {
     std::unique_ptr<FairingColliders> fairings;         // WP-FIX-19: a fairing's panels, on it and flying off
     std::unique_ptr<Fireworks> fireworks;               // WP-FIX-27 (kspcore_firework.h)
     std::unique_ptr<FxHost> fxHost;                         // WP-UE-16b: effects (before `models` in destruction order)
+    std::unique_ptr<AirFxHost> airFx;                       // WP-UE-65: reentry flames, vapour, engine ground effect
     std::unique_ptr<EvaHost> eva;                           // WP-32b: kerbals outside the ship
     std::unique_ptr<physics::WheelPhysicsHost> wheels;  // the wheels, gears and legs (WP-29c..e), on the same models
     FlightInputHandler fih;
@@ -659,6 +661,9 @@ struct GameHost::Impl::Flight {
     void UpdateScript();
     void LateUpdateScript();
     void UpdateTerrain();
+    // WP-UE-65: ModuleSurfaceFX's Physics.Raycast(.., 1073774592 = "Local Scenery" | layer 30) over the static world and the pad's
+    // smoke receivers (triggers, which Unity's raycasts hit in KSP)
+    bool SurfaceRay(const Vector3f& origin, const Vector3f& direction, float maxDistance, fx_air::SurfaceRayHit& hit);
 
     const PQSCityPrefab& KscPrefab() {
         for (const PQSCityPrefab& p : StockPQSCities())
@@ -675,6 +680,78 @@ struct GameHost::Impl::Flight {
     void EnterScene(Vessel& v);
 };
 
+
+bool GameHost::Impl::Flight::SurfaceRay(const Vector3f& origin, const Vector3f& direction, float maxDistance, fx_air::SurfaceRayHit& hit) {
+    bool found = false;
+    const Vector3d o(origin);
+    Vector3d d(direction);
+    d = d.normalized();
+    std::vector<physics::BodyId> ignore;
+    for (;;) {
+        const PhysicsWorld::RayHitShape h = bubble->World().RayCastIgnoring(bubble->StaticPhysicsFromWorld(o), d,
+                                                                            static_cast<double>(maxDistance), PhysicsWorld::kLayerStatic, ignore);
+        if (!h.hit) break;
+        const physics::StaticColliderInfo& info = bubble->Contacts().StaticInfo(h.userData);
+        if (info.layer != 15 && info.layer != 30) {
+            ignore.push_back(h.body);
+            continue;
+        }
+        hit.distance = static_cast<float>(h.distance);
+        hit.point = origin + d.ToVector3f() * hit.distance;
+        hit.normal = h.normal.ToVector3f();
+        hit.wheelPistonTag = info.tag == "Wheel_Piston_Collider";
+        hit.launchpadFxTag = false;
+        hit.padReceiver = -1;
+        found = true;
+        break;
+    }
+    const SceneryCity& ksc = *scenery.Find("Kerbin/KSC");
+    for (size_t i = 0; i < ksc.objects.size() && i < poses.size() && i < present.size(); ++i) {
+        const SceneryObjectSpec& obj = ksc.objects[i];
+        if (!present[i] || obj.tag != "LaunchpadFX") continue;
+        Vector3d position;
+        QuaternionD rotation;
+        WorldPose(static_cast<int>(i), position, rotation);
+        const QuaternionD inverse = QuaternionD::Inverse(rotation);
+        const Vector3f& scale = poses[i].scale;
+        for (const SceneryColliderSpec& c : obj.colliders) {
+            if (!c.enabled || c.type != SceneryColliderSpec::Type::Box) continue;
+            const Vector3d lo = inverse * (o - position), ld = inverse * d;
+            double tmin = 0.0, tmax = static_cast<double>(maxDistance);
+            int axis = -1;
+            double sign = 0.0;
+            bool miss = false;
+            for (int k = 0; k < 3 && !miss; ++k) {
+                const double centre = static_cast<double>(c.center[k]) * scale[k], half = std::abs(static_cast<double>(c.size[k]) * scale[k]) * 0.5;
+                const double a = lo[k], b = ld[k];
+                if (std::abs(b) < 1e-12) {
+                    miss = std::abs(a - centre) > half;
+                    continue;
+                }
+                double t0 = (centre - half - a) / b, t1 = (centre + half - a) / b;
+                if (t0 > t1) std::swap(t0, t1);
+                if (t0 > tmin) {
+                    tmin = t0;
+                    axis = k;
+                    sign = b > 0.0 ? -1.0 : 1.0;
+                }
+                tmax = std::min(tmax, t1);
+                miss = tmin > tmax;
+            }
+            // Unity: a ray that starts inside a collider does not hit it
+            if (miss || axis < 0 || (found && tmin >= hit.distance)) continue;
+            Vector3d n(axis == 0 ? sign : 0.0, axis == 1 ? sign : 0.0, axis == 2 ? sign : 0.0);
+            found = true;
+            hit.distance = static_cast<float>(tmin);
+            hit.point = origin + d.ToVector3f() * hit.distance;
+            hit.normal = (rotation * n).ToVector3f();
+            hit.launchpadFxTag = true;
+            hit.wheelPistonTag = false;
+            hit.padReceiver = obj.srcPathId;
+        }
+    }
+    return found;
+}
 
 // =================================================================================================================================
 // Impl: the sim's scene-independent objects
@@ -1588,6 +1665,24 @@ void GameHost::Impl::Flight::StartCameras() {
     aeroCameraFx->mapEnabled = [this] { return MapShown(); };
     aeroCameraFx->Awake();
     aeroCameraFx->Start();
+    {
+        AirFxHost::Env air;
+        air.raycast = [this](const Vector3f& o, const Vector3f& d, float dist, fx_air::SurfaceRayHit& hit) { return SurfaceRay(o, d, dist, hit); };
+        air.padPose = [this](int64_t receiver, Vector3f& position, Quaternionf& rotation) {
+            const SceneryCity& ksc = *scenery.Find("Kerbin/KSC");
+            for (size_t i = 0; i < ksc.objects.size() && i < poses.size(); ++i) {
+                if (ksc.objects[i].srcPathId != receiver) continue;
+                Vector3d p;
+                QuaternionD r;
+                WorldPose(static_cast<int>(i), p, r);
+                position = p.ToVector3f();
+                rotation = r.ToQuaternionf();
+                return true;
+            }
+            return false;
+        };
+        airFx = std::make_unique<AirFxHost>(*transforms, std::move(air));
+    }
     // Vessel.OnSaveFlightState reads FlightCamera.CamHdg / CamPitch / CamMode for the active vessel (Vessel.cs:3617)
     Vessel::env.flightCamera = [](float& camHdg, float& camPitch, int& camMode) {
         if (FlightCamera::fetch == nullptr) return;
@@ -1813,6 +1908,7 @@ void GameHost::Impl::Flight::StopCameras() {
     interior.reset();  // WP-34a
     cameraManager.OnDestroy();
     camera.reset();
+    airFx.reset();
     aeroCameraFx.reset();
     flightCameraFx.reset();
     cameraFx.reset();
@@ -2041,6 +2137,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     tw.ResumeAfterUpdate();  // the same pass: autoWarpTo's `yield return null` (TimeWarp.cs:812), CancelAutoWarp's DelayedCallback (:729)
     KSP_FRAME_LAP("update: staging, mouse coroutines");
     if (aeroCameraFx) aeroCameraFx->Update();  // AerodynamicsFX.Update (AerodynamicsFX.cs:106)
+    if (airFx) airFx->Update();  // ModuleSurfaceFX.Update
     models->UpdateAnimations(Time::deltaTime);  // Unity's animation update, between the coroutine pass and LateUpdate
 }
 
@@ -2060,6 +2157,7 @@ void GameHost::Impl::Flight::LateUpdateScript() {
     // poses of this frame
     if (flightCameraFx) flightCameraFx->LateUpdate();
     if (aeroCameraFx) aeroCameraFx->LateUpdate();
+    if (airFx && aeroCameraFx) airFx->LateUpdate(*aeroCameraFx, MapShown(), cameraFxClock);
     if (camera) camera->LateUpdate();
     if (cameraFx) cameraFx->FX.EndOfFrame();  // the fades' RemoveSelf (CameraFXModules/Fade.cs)
     if (mapCamera) {
@@ -2819,6 +2917,7 @@ void GameHost::Impl::BuildSnapshot() {
     snapEventText.clear();
     snapEventText.swap(eventText);
     const Vector3d centre = dominant != nullptr ? dominant->position : Vector3d();
+    if (flight && flight->airFx && flight->aeroCameraFx) flight->airFx->Collect(*flight->aeroCameraFx, centre);  // WP-UE-65
     auto put3 = [](double* out, const Vector3d& v) {
         out[0] = v.x;
         out[1] = v.y;
@@ -3495,6 +3594,13 @@ DebugHost& GameHost::Debug() { return *impl_->debug; }                        //
 const kspcore_fx_view& GameHost::Fx() {
     static const kspcore_fx_view kNone{static_cast<uint32_t>(sizeof(kspcore_fx_view)), nullptr, 0, nullptr, 0, nullptr, 0};
     return impl_->flight && impl_->flight->fxHost ? impl_->flight->fxHost->View() : kNone;
+}
+
+const kspcore_fx_aero* GameHost::AirFx() {
+    return impl_->flight && impl_->flight->airFx ? &impl_->flight->airFx->Aero() : nullptr;
+}
+const kspcore_fx_ground* GameHost::GroundFx() {
+    return impl_->flight && impl_->flight->airFx ? &impl_->flight->airFx->Ground() : nullptr;
 }
 
 const kspcore_ocean_view& GameHost::Ocean() { return impl_->ocean; }

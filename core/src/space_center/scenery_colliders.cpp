@@ -256,6 +256,7 @@ SceneryColliders ParseSceneryColliders(std::string_view text, std::string_view m
             o.layer = jo.value("layer", 15);
             o.tag = jo.value("tag", std::string("Untagged"));
             o.crashObjectName = jo.value("crashObjectName", std::string());
+            if (jo.contains("src") && jo["src"].is_array() && jo["src"].size() == 2) o.srcPathId = jo["src"][1].get<long long>();
             o.mobileLaunchPad = jo.value("mobileLaunchPad", false);
             o.levelGroup = jo.value("levelGroup", std::string());
             o.level = jo.value("level", -1);

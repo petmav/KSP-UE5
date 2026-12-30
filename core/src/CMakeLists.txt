@@ -34,6 +34,7 @@ add_library(kspcore STATIC
     cameras/flight_camera.cpp
     cameras/planetarium_camera.cpp
     fx/effect_audio.cpp
+    fx/air_fx.cpp
     fx/effect_particle.cpp
     fx/effect_anim.cpp
     fx/fx_group.cpp
@@ -467,6 +468,7 @@ add_library(kspcore STATIC
     capi/kspcore_settings_screen.cpp
     capi/kspcore_frame.cpp
     capi/kspcore_fx.cpp
+    capi/kspcore_fx_air.cpp
     capi/kspcore_eva.cpp
     capi/kspcore_inventory.cpp
     capi/kspcore_camera.cpp
@@ -524,6 +526,7 @@ add_library(kspcore STATIC
     host/claw_ray.cpp
     host/flight_frame.cpp
     host/fx_host.cpp
+    host/air_fx_host.cpp
     host/lamps_host.cpp
     host/scene_camera_host.cpp
     host/scene_light.cpp
