@@ -1849,3 +1849,17 @@ game's own tiling. From orbit the seas of Eve and Laythe are one flat colour, th
 Open: the two ground points of `Tools/ground_colour_check.py` that are up to 36 of 255 off (not the choice of the layer: exchanging low and middle leaves both
 off); buildings of the other launch sites; the sun of the space center scene stands fixed; far beyond the horizon (over 300 km) KSP's own open edges between
 quads of different size remain; a comparison with a picture of the running game.
+
+## Gauge pointers, one window style, menu music checked (WP-UE-67, branch `wpue67`)
+
+- **Pointers** (`KspUi/KspNeedle`): throttle and G force turn about the navball, vertical speed about its dial, with the maths of
+  `KSP/UI/Screens/RotationalGauge.cs` and the limits of `ui/map_values.json` of the user's extraction (no limit is kept in the code; without the
+  file the numbers alone are shown). Their places come from the prefab's RectTransforms (cited where they are set). The pointers themselves are
+  plain lines of this shell's shape.
+- **Window style** (`KspUi/KspStyle`): colours, window and box frames, button, check box, slider, scroll bar and text field. It is the shell's own
+  look and not a copy of KSP's dialog skin. Used by the menu dialogs (main menu, new and load game, pause, confirmations), the settings and the
+  training list; the career windows, the editor and the flight panels keep their own colours.
+- **Menu music**: already played since WP-UE-58; `KspUe5.Shell.SceneFlow` now checks it against the audio map's menu theme.
+
+Deviations: the pointers' shape and the window style are ours. Not done from the row: the 3D main menu scene, the loading pictures and tips, KSP's
+dialog skin, the pitch / yaw / roll / translation gauges and the atmosphere gauge's pointer.

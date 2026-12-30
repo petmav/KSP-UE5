@@ -226,7 +226,7 @@ bool FKspShellSceneFlowTest::RunTest(const FString&)
 		{
 			const FKspAudioSourceState& Music = Audio->GetFrame().Sources[KspAudioSource::Music1];
 			TestTrue(TEXT("music plays in the main menu"), Music.bPlaying);
-			TestEqual(TEXT("and it is the map's menu theme"), Music.Clip, Map->GetStringField(TEXT("menuTheme")));
+			TestEqual(TEXT("and it is the map's menu theme"), Music.Clip, Map->GetObjectField(TEXT("music"))->GetStringField(TEXT("menuTheme")));
 		}
 	}
 	else
