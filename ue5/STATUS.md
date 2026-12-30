@@ -1837,7 +1837,8 @@ a frame there 0.32 ms without, 0.38 ms with. Memory of the test run 8.6 GB.
 **Tests**: `KspUe5.Worlds.Materials` (shader, switches, numbers and textures of the 14 bodies against the extracted files), `.Seam` (the gap as the graphics card
 computes it), `.SpaceCenter` (508 ground and 185 sea quads stand where core has them; times), `.Landings` (Mun, Minmus, Duna, Eve and Laythe, landed and in a
 low orbit: all corners drawn against core's, the colour of the air against the file; no sky through the sea at the shore: 192 such pixels before, 0 now). Pictures
-in `Saved/Shots/wpue64`.
+in `Saved/Shots/wpue64`. Also passed: Terrain, Ocean, Scatter, Precision, Space, Light, Scenery, Sky, Career, Slice, Lamps, Effects (36 tests), and on the
+branch with `main` merged in Hud, FlightScreen, Menu, Input, Tutorial and Worlds (23 tests).
 
 **What the pictures show.** Space center: grass to a sandy coast, the sea with the far land behind, mountains in the west; the KSC's own grass is a little paler at the
 rims of its paved areas. The shore: no line, no dark dots. Mun: grey regolith and craters. Minmus: mint hills and flats. Duna: red dunes, soft from 2 km. Eve:
