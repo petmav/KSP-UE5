@@ -13326,8 +13326,13 @@ there with the camera as its target. Core now does so too: started when the scen
 station, gone when a flight starts. Changed against KSP: a flight builds its own sphere again instead of taking this one over; the noise tables and
 `UnityEngine.Random` are put back after it, so a flight does not depend on whether the scene had ground.
 `capi.home_ground`: 501 of the 508 quads there are in a flight on the pad too, the same to the last bit (the others: the two stand at different places).
-Start of the scene (`RelWithDebInfo`): 1 ms without the ground, 0.35 s the first time, 2 ms after a visit to the editor; 0.10 ms a frame.
+Start of the scene (`RelWithDebInfo`): 1 ms without the ground, 0.38 s the first time, 2 ms after a visit to the editor; 0.10 ms a frame.
 
 **Do the quads join?** Yes, near the craft: shared corners of the sea are at most one step of a float32 apart. Farther than 300 km there are open edges, all of one
 kind: a quad that a coarser neighbour keeps from dividing leaves `PQ.UpdateSubdivision` (`PQ.cs:303`) before its edges are chosen again. That is KSP's own and
 stays (exact). The thin line in the sea was not in core (`ue5/STATUS.md`, WP-UE-64).
+
+Data: `ocean_spheres.json` from `KSP_x64_Data/sharedassets9.assets` (sha256 `dbabfbe73354cfdddc5c552d5daa3d276625da5004e79db73d0fac460f260bc3`),
+`wpue64_reference.json` from the tool above (sha256 `65a532d80ede3222c6df02c5788641158c6276aa1ea9463742da578d9e06c283`; it holds the sha256 of each map read).
+Own runs, 2026-12-31: the unit suite in the random orders 11, 27 and 42, `capi.home_ground`, `.scatter`, `.flight_slice` and its twin (98776b45d794cd63),
+`.kerbalx_orbit` (ed25afc287f3686e), `.scene_cameras`, `.space_center`, `.career_shell`: all pass, the two hashes unchanged.
