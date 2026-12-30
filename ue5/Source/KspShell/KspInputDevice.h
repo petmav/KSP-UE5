@@ -58,6 +58,9 @@ public:
 	/** Escape presses while a text field had the keyboard since the previous call. */
 	int32 TakeDebugEscapes() { const int32 Out = DebugEscapes; DebugEscapes = 0; return Out; }
 
+	/** GameSettings.MODIFIER_KEY's KeyCodes, which with F12 toggle the debug window. */
+	void SetModifierKeys(TConstArrayView<int32> Codes);
+
 	// ---- raw events (the Slate handlers below call these; tests inject through them) ----
 	void KeyDown(const FKey& Key) { Press(Key); }
 	/** KeyDown, answering true when the press was the debug window's (Alt+F12, or Escape in a text field) and Slate should not pass it on. */
@@ -102,8 +105,9 @@ private:
 
 	int32 DebugToggles = 0;
 	int32 DebugEscapes = 0;
-	/** Alt as Slate reported it, tracked whether or not the press reaches core. */
-	bool bLeftAlt = false, bRightAlt = false;
+	/** The modifier key, LeftAlt or RightAlt unless rebound, and which of its codes are down, tracked whether or not the press reaches core. */
+	TArray<int32, TInlineAllocator<2>> ModifierCodes = { 308, 307 };
+	TSet<int32> ModifierHeld;
 	/** In event order; a key is in Held from its down event to its up event. */
 	TArray<int32> Down;
 	TArray<int32> Up;

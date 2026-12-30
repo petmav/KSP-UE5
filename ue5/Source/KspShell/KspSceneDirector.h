@@ -9,6 +9,7 @@
 class FKspCareerShell;
 class FKspEditorScreen;
 class FKspHudAssets;
+class FKspSettingsMenu;
 class SKspMenu;
 class SWidget;
 class UKspSimSubsystem;
@@ -47,7 +48,9 @@ enum class EKspPauseDialog : uint8
 	/** "Exit to Main Menu" (PauseMenu.ShowExitToMainConfirmation, PauseMenu.cs:687). */
 	ExitConfirm,
 	/** "Leaving Flight" (PauseMenu.drawExitWithoutSaveOptions, PauseMenu.cs:567): the game cannot be saved now. */
-	ExitWithoutSave
+	ExitWithoutSave,
+	/** MiniSettings (PauseMenu.cs:315) is open in the menu's place. */
+	Settings
 };
 
 /**
@@ -94,6 +97,8 @@ public:
 	static const FName LoadGame;
 	static const FName ToSpaceCenter;
 	static const FName RecoverVessel;
+	/** The main menu's and the pause menu's "Settings" (WP-UE-50). */
+	static const FName Settings;
 
 	/** Core frames run behind the loading screen before the scene is shown: the level-loaded events come one frame after the load. */
 	static constexpr int32 FlightReadyFrames = 3;
@@ -119,6 +124,9 @@ public:
 	TSharedPtr<SKspMenu> GetMenu() const { return Menu; }
 	/** Presses a button of the shown menu as a click does. */
 	bool Press(FName Id);
+	/** The settings screen on screen; null while none is open. */
+	FKspSettingsMenu* GetSettings() const { return IsSettingsOpen() ? SettingsMenu.Get() : nullptr; }
+	bool IsSettingsOpen() const;
 	/** The career screens; null while the shell is off. */
 	FKspCareerShell* GetCareer() const { return Career.Get(); }
 	/** Scene loads answered so far. */
@@ -165,6 +173,9 @@ private:
 	/** The loading screen, then Call (null: core was asked already); back where it was when Call fails. */
 	bool ChangeScene(TFunction<bool()> Call);
 	void ShowPauseMenu();
+	/** The main menu's screen, or the pause menu's small one over a flight. */
+	void OpenSettings(bool bInMini);
+	void CloseSettings();
 	void ShowRevertDialog();
 	void ShowExitConfirm();
 	void ShowExitWithoutSave();
@@ -203,6 +214,7 @@ private:
 	TSharedPtr<FKspHudAssets> Assets;
 	TSharedPtr<SKspMenu> Menu;
 	TSharedPtr<FKspCareerShell> Career;
+	TSharedPtr<FKspSettingsMenu> SettingsMenu;
 	/** The widget in the game viewport (null in a world without one). */
 	TSharedPtr<SWidget> InViewport;
 

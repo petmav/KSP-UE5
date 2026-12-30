@@ -335,6 +335,16 @@ const char* kspcore_settings_get(const char* name) {
     });
 }
 
+int kspcore_settings_key_codes(const char* name, int32_t* primary, int32_t* secondary) {
+    return Guard("kspcore_settings_key_codes", 0, [&]() -> int {
+        int a = 0, b = 0;
+        if (name == nullptr || primary == nullptr || secondary == nullptr || !ksp::host::SettingsKeyCodes(name, a, b)) return 0;
+        *primary = a;
+        *secondary = b;
+        return 1;
+    });
+}
+
 int kspcore_settings_set(const char* name, const char* value) {
     return Guard("kspcore_settings_set", 0, [&]() -> int { return name != nullptr && value != nullptr && ksp::host::SettingsSet(name, value) ? 1 : 0; });
 }

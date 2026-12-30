@@ -22,6 +22,21 @@ struct FKspEditorCameraLimits
 	FVector BoundsCenter = FVector::ZeroVector, BoundsExtent = FVector::ZeroVector;
 };
 
+/** The bindings VABCamera.Update reads (VABCamera.cs:138-188), with GameSettings' defaults (GameSettings.cs:1245-1251, :1333). */
+struct FKspEditorCameraKeys
+{
+	using FCodes = TArray<int32, TInlineAllocator<2>>;
+	FCodes ScrollUp = { 280 }, ScrollDown = { 281 }, ZoomIn = { 270 }, ZoomOut = { 269 };
+	FCodes OrbitUp = { 273 }, OrbitDown = { 274 }, OrbitLeft = { 276 }, OrbitRight = { 275 };
+	/** Editor_zoomScrollModifier. */
+	FCodes WheelModifier = { 304, 303 };
+	/** VAB_CAMERA_ORBIT_SENS and VAB_CAMERA_ZOOM_SENS (GameSettings.cs:970). */
+	double OrbitSens = 0.04, ZoomSens = 0.1;
+
+	/** The player's own, where a game is up; a name core does not answer keeps its value. */
+	void Read();
+};
+
 /**
  * The editor camera (core has none: WP-41a's guide, "orbit, zoom and the height slider are the shell's"), after VABCamera.cs and
  * SPHCamera.cs with their code defaults (the prefabs' values are not extracted). Right drag orbits, the wheel moves up and down
@@ -51,6 +66,7 @@ public:
 	double Heading = 0.0, Pitch = 0.0, Distance = 30.0, Height = 5.0;
 	/** SPH only: the pivot's shift on the floor (metres, Unity x and z). */
 	FVector2D Offset = FVector2D::ZeroVector;
+	FKspEditorCameraKeys Keys;
 
 private:
 	void Target(FVector& OutLocation, FQuat& OutRotation) const;
