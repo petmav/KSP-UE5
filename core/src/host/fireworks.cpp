@@ -43,7 +43,7 @@ Fireworks::~Fireworks() {
     FireworkEnvironment::configureSoundFX = nullptr;
 }
 
-// ModulePartFirework.cs:527: the part's AudioFX components, the last first. Thump plays at once; one of the Explosion effects is chosen by the
+// configureSoundFX (ModulePartFirework.cs:527): the part's AudioFX components, the last first. Thump plays at once; one of the Explosion effects is chosen by the
 // first one met (Random.Range's upper bound leaves the last effect out, sic); everything else is the whistle.
 void Fireworks::ConfigureSoundFX(PartModule& module) {
     whistle_.clear();
