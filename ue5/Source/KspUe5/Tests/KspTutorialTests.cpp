@@ -291,7 +291,11 @@ bool FKspTutorialListTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("the scenarios"), F.List()->GetView().Entries.Num(), 2);
+	// one entry per save the game data in use ships: 2 in the mirror, 16 in the whole game
+	TArray<FString> Shipped;
+	IFileManager::Get().FindFiles(Shipped, *FPaths::Combine(FKspGame::GetConfig().GameRoot, TEXT("saves"), TEXT("scenarios"), TEXT("*.sfs")), true, false);
+	TestTrue(TEXT("the game data has scenarios"), Shipped.Num() >= 2);
+	TestEqual(TEXT("the scenarios"), F.List()->GetView().Entries.Num(), Shipped.Num());
 	const FString Scenario = F.List()->GetView().Entries[0].Name;
 	F.Click(TEXT("entry_") + Scenario);
 	TestTrue(TEXT("never started: Restart is grey"), F.List()->Control(TEXT("restart")) && !F.List()->Control(TEXT("restart"))->IsEnabled());
