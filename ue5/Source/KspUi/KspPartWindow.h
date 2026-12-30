@@ -78,6 +78,9 @@ public:
 	/** What the picker shows in the next Update: the colour of the part's lamp. */
 	void SetColour(const FLinearColor& InColour) { Colour = InColour; }
 
+	/** A widget under the rows: the part's inventory grids (WP-UE-63); null: none. */
+	void SetExtra(const TSharedPtr<SWidget>& Widget);
+
 	/** The variant selector of the next Update; empty: none. */
 	void SetVariants(const TArray<FKspEditorVariant>& InVariants) { Variants = InVariants; }
 	/** A move of a resource's amount slider, as the mouse would do it; false when the row has no slider. */
@@ -118,6 +121,8 @@ private:
 	TSharedPtr<SBorder> Frame;
 	TSharedPtr<STextBlock> TitleText;
 	TSharedPtr<SVerticalBox> Rows;
+	TSharedPtr<class SBox> ExtraBox;
+	TWeakPtr<SWidget> Extra;
 	TMap<FName, TSharedPtr<SWidget>> Controls;
 	/** The value texts, in the order of the items; null for a button or a hidden item. */
 	TArray<TSharedPtr<STextBlock>> Values;

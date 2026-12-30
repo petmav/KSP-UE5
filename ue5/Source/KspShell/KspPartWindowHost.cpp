@@ -435,6 +435,10 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 			Window.Widget->SetColour(Lamp->Color);
 		}
 		Window.Widget->Update(Sim.PartTitle(Window.PartId), Items, Resources);
+		if (Extra)
+		{
+			Window.Widget->SetExtra(Extra(Window.PartId));
+		}
 		if (!Window.bInViewport && World->GetFirstPlayerController() && GEngine->GameViewport && World->GetGameViewport() == GEngine->GameViewport)
 		{
 			GEngine->GameViewport->AddViewportWidgetContent(Window.Widget.ToSharedRef(), KspScreenLayer::PartWindows);
