@@ -34,6 +34,7 @@ const FName UKspSceneDirector::MainMenu(TEXT("MainMenu"));
 const FName UKspSceneDirector::RevertToLaunch(TEXT("RevertToLaunch"));
 const FName UKspSceneDirector::Cancel(TEXT("Cancel"));
 const FName UKspSceneDirector::ExitToMenu(TEXT("ExitToMenu"));
+const FName UKspSceneDirector::QuitScenario(TEXT("QuitScenario"));
 const FName UKspSceneDirector::LeaveAnyway(TEXT("LeaveAnyway"));
 const FName UKspSceneDirector::Abandon(TEXT("Abandon"));
 const FName UKspSceneDirector::OpenVab(TEXT("OpenVab"));
@@ -485,10 +486,15 @@ void UKspSceneDirector::ShowPauseMenu()
 		Content.Buttons.Add({ Save, Text(Pause.bSaveEnabled ? TEXT("#autoLOC_360569") : TEXT("#autoLOC_8004249")), Pause.bSaveEnabled, 0 });
 	}
 	const bool bSafe = Pause.ClearToSave == 0;
-	Content.Buttons.Add({ ToSpaceCenter, Text(TEXT("#autoLOC_360586")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
+	// core's main_menu_shown is off only in a SCENARIO_NON_RESUMABLE game (the trainings); their saves also switch off the space center
+	// (PauseMenu.cs: CanLeaveToSpaceCenter), and they have no vessel to recover
+	if (Pause.bMainMenuShown)
+	{
+		Content.Buttons.Add({ ToSpaceCenter, Text(TEXT("#autoLOC_360586")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
+	}
 	const FKspSim& Running = *Sim().GetSim();
 	const FKspVesselState* Active = Running.ActiveVessel();
-	if (Active && KspCareerPanels::CanRecover(Active->Flags, Running.FrameState().DominantBodyId))
+	if (Pause.bMainMenuShown && Active && KspCareerPanels::CanRecover(Active->Flags, Running.FrameState().DominantBodyId))
 	{
 		// core saves the game on this way too, and refuses it as the one above
 		Content.Buttons.Add({ RecoverVessel, FString(TEXT("Recover vessel")) + (bSafe ? TEXT("") : TEXT(" (not possible now)")), bSafe, 1 });
@@ -497,6 +503,10 @@ void UKspSceneDirector::ShowPauseMenu()
 	if (Pause.bMainMenuShown)
 	{
 		Content.Buttons.Add({ MainMenu, Text(TEXT("#autoLOC_360644")), true, 1 });
+	}
+	else
+	{
+		Content.Buttons.Add({ QuitScenario, Text(TEXT("#autoLOC_360632")), true, 1 });
 	}
 	SetMenu(Content);
 	PauseDialog = EKspPauseDialog::Menu;
@@ -536,6 +546,18 @@ void UKspSceneDirector::ShowExitConfirm()
 	Content.Message = Text(TEXT("#autoLOC_360836"));
 	Content.Buttons.Add({ Cancel, Text(TEXT("#autoLOC_360725")), true, 0 });
 	Content.Buttons.Add({ ExitToMenu, Text(TEXT("#autoLOC_360837")), true, 1 });
+	SetMenu(Content);
+	PauseDialog = EKspPauseDialog::ExitConfirm;
+}
+
+void UKspSceneDirector::ShowExitScenario()
+{
+	// PauseMenu's "LeaveScenario" dialog and drawExitScenarioOptions
+	FKspMenuContent Content;
+	Content.Title = Text(TEXT("#autoLOC_7000034"));
+	Content.Message = Text(TEXT("#autoLOC_360812"));
+	Content.Buttons.Add({ Cancel, Text(TEXT("#autoLOC_360725")), true, 0 });
+	Content.Buttons.Add({ ExitToMenu, Text(TEXT("#autoLOC_360815")), true, 1 });
 	SetMenu(Content);
 	PauseDialog = EKspPauseDialog::ExitConfirm;
 }
@@ -919,6 +941,10 @@ void UKspSceneDirector::OnClicked(FName Id)
 		{
 			OnClicked(ExitToMenu);
 		}
+	}
+	else if (Id == QuitScenario)
+	{
+		ShowExitScenario();
 	}
 	else if (Id == ExitToMenu || Id == Abandon || Id == LeaveAnyway)
 	{

@@ -308,7 +308,7 @@ bool UKspAudioSubsystem::Cue(const FString& Name)
 
 bool UKspAudioSubsystem::Voice(const FString& Name)
 {
-	const FKspClip* Clip = GetClip(Name, Name + TEXT(".wav"));
+	const FKspClip* Clip = GetClip(Name, FString());
 	if (!Clip)
 	{
 		return false;

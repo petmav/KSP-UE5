@@ -18,7 +18,9 @@
 #include "KspTrainingList.h"
 #include "KspTutorialHost.h"
 #include "KspTutorialWindow.h"
+#include "KspSim.h"
 #include "KspView.h"
+#include "ShaderCompiler.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
 #include "RenderingThread.h"
@@ -66,6 +68,11 @@ namespace
 			Session.SaveName = TEXT("tutorials");
 			IFileManager::Get().DeleteDirectory(*Session.Config.SavesDir, false, true);
 			FString Error;
+			if (FKspGame::IsInitialised() && !(FKspGame::GetConfig() == Session.Config) && !FKspGame::Shutdown())
+			{
+				T.AddError(TEXT("core is held by someone else"));
+				return false;
+			}
 			if (!Director->Start(Session, Error))
 			{
 				T.AddError(TEXT("the shell does not start: ") + Error);
@@ -82,6 +89,11 @@ namespace
 			for (int32 I = 0; I < Frames; ++I)
 			{
 				World.Tick(0.02f);
+				// the loading screen waits for shaders, and ticks without one take no time at all
+				if (GShaderCompilingManager && Director->GetState() == EKspShellState::Loading)
+				{
+					GShaderCompilingManager->FinishAllCompilation();
+				}
 			}
 		}
 
@@ -215,7 +227,8 @@ namespace
 			{
 				return false;
 			}
-			ClickMenu(UKspSceneDirector::MainMenu);
+			const bool bScenarioQuit = Director->GetMenu() && Director->GetMenu()->FindButton(UKspSceneDirector::QuitScenario);
+			ClickMenu(bScenarioQuit ? UKspSceneDirector::QuitScenario : UKspSceneDirector::MainMenu);
 			if (Director->GetPauseDialog() == EKspPauseDialog::ExitConfirm)
 			{
 				ClickMenu(UKspSceneDirector::ExitToMenu);
@@ -404,6 +417,24 @@ bool FKspTutorialBasicsTest::RunTest(const FString&)
 			bPortrait |= Instructor->Brush() != nullptr;
 			bEmote |= Instructor->Playing().Contains(TEXT("idle:0"));
 		}
+		// the portrait's own picture: what the window shows of the instructor
+		if (PageFrames == 40 && Page == TEXT("welcome") && F.Lesson().GetInstructor() && F.Lesson().GetInstructor()->GetTarget() && FApp::CanEverRender())
+		{
+			FlushRenderingCommands();
+			UTextureRenderTarget2D* Target = F.Lesson().GetInstructor()->GetTarget();
+			TArray<FColor> Pixels;
+			Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
+			int32 Lit = 0;
+			for (FColor& Pixel : Pixels)
+			{
+				Lit += Pixel.R + Pixel.G + Pixel.B > 60 ? 1 : 0;
+				Pixel.A = 255;
+			}
+			AddInfo(FString::Printf(TEXT("portrait: %d of %d pixels lit"), Lit, Pixels.Num()));
+			TestTrue(TEXT("the portrait shows something"), Lit > Pixels.Num() / 10);
+			FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir() / TEXT("Shots") / TEXT("wpue57") / TEXT("portrait.png")),
+				FImageView(Pixels.GetData(), Target->SizeX, Target->SizeY));
+		}
 		if (PageFrames == 40 && !Pictured.Contains(Page)
 			&& (Page == TEXT("welcome") || Page == TEXT("yprdiag") || Page == TEXT("chuteColors") || Page == TEXT("readyToLaunch") || Page == TEXT("landed")))
 		{
@@ -441,14 +472,19 @@ bool FKspTutorialBasicsTest::RunTest(const FString&)
 				const TSharedPtr<SWidget> Ball = F.Sim->GetHud()->Control(TEXT("NavballPanel"));
 				const TSharedPtr<SWidget> Toggle = F.Sim->GetHud()->Control(TEXT("navball_toggle"));
 				TestTrue(TEXT("the map has the navball button"), Toggle && Toggle->GetVisibility().IsVisible());
-				TestTrue(TEXT("and the navball is closed"), Ball && !Ball->GetVisibility().IsVisible());
+				const bool bOpen = F.Lesson().GetState().bNavballShown;
+				TestEqual(TEXT("the navball is as the lesson has it"), Ball && Ball->GetVisibility().IsVisible(), bOpen);
 				TestNotNull(TEXT("the window stays over the map"), F.Window());
 				F.FlightPicture(TEXT("basics_map"));
-				StaticCastSharedPtr<SButton>(Toggle)->SimulateClick();
-				F.Tick(10);
-				TestTrue(TEXT("command 451: core's navball is open"), F.Lesson().GetState().bNavballShown);
-				TestTrue(TEXT("and shown"), Ball && Ball->GetVisibility().IsVisible());
-				F.FlightPicture(TEXT("basics_map_navball"));
+				for (int32 Click = 0; Click < 2; ++Click)
+				{
+					const bool bWas = F.Lesson().GetState().bNavballShown;
+					StaticCastSharedPtr<SButton>(Toggle)->SimulateClick();
+					F.Tick(10);
+					TestEqual(TEXT("command 451 opens and closes core's navball"), F.Lesson().GetState().bNavballShown, !bWas);
+					TestEqual(TEXT("and the HUD's"), Ball && Ball->GetVisibility().IsVisible(), !bWas);
+					F.FlightPicture(Click ? TEXT("basics_map_navball_again") : TEXT("basics_map_navball"));
+				}
 				F.Tap(EKeys::M);
 				F.Tick(20);
 				TestTrue(TEXT("back from the map"), !F.Sim->GetSim()->Camera().bMapValid);

@@ -87,6 +87,8 @@ public:
 	static const FName RevertToLaunch;
 	static const FName Cancel;
 	static const FName ExitToMenu;
+	/** The pause menu's "Quit to main menu" of a game that cannot be resumed (the trainings). */
+	static const FName QuitScenario;
 	static const FName LeaveAnyway;
 	static const FName Abandon;
 	/** The main menu's two editor entries and the revert dialog's "Revert to VAB / SPH" (WP-UE-41). */
@@ -187,6 +189,7 @@ private:
 	void CloseTraining();
 	void ShowRevertDialog();
 	void ShowExitConfirm();
+	void ShowExitScenario();
 	void ShowExitWithoutSave();
 	void ClosePauseMenu();
 	void OnClicked(FName Id);

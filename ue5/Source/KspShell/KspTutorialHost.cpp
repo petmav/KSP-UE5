@@ -123,18 +123,19 @@ void FKspTutorialHost::Update(UWorld* World, FKspSim& InSim, const TSharedPtr<FK
 	}
 	State = MoveTemp(Now);
 	bLesson = true;
+	Model = FKspTutorialWindow();   // a lesson that has finished answers nothing
 	FKspTutorial::Window(InSim, Model);
 	if (!Model.bShown || !Assets)
 	{
 		// the lesson has closed its window (its end, or between pages)
+		if (InViewport && GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->RemoveViewportWidgetContent(InViewport.ToSharedRef());
+		}
+		InViewport.Reset();
+		Window.Reset();
 		if (!State.bActive)
 		{
-			if (InViewport && GEngine && GEngine->GameViewport)
-			{
-				GEngine->GameViewport->RemoveViewportWidgetContent(InViewport.ToSharedRef());
-			}
-			InViewport.Reset();
-			Window.Reset();
 			Instructor.Reset();
 			State.Locked = 0;
 		}
