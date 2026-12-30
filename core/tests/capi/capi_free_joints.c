@@ -467,42 +467,32 @@ static void turn_case(const char* craft) {
     frames(100);
     idle = before - charge();
     set_field(port, module, "nodeIsLocked", 0.0);
-    set_field(port, module, "targetAngle", 30.0);
-    { /* DBG */
-        kspcore_part_window_item items[64];
-        uint32_t i;
-        size_t k, n;
-        for (i = 0; i < snap()->part_count; ++i) {
-            n = kspcore_part_window(sim, snap()->parts[i].id, items, 64);
-            for (k = 0; k < n && k < 64; ++k)
-                if (strstr(items[k].module_name, "Dock") != NULL) printf("DBG part %u%s %s = %s\n", (unsigned)i, snap()->parts[i].id == port ? "*" : "", items[k].name, items[k].value_text);
-        }
-    }
+    set_field(port, module, "targetAngle", 30.0); /* a port goes to 15 either way (hardMinMaxLimits, ModuleDockingNode.cs:138) */
     before = charge();
     frames(100);
     used = before - charge() - idle;
     /* traverseVelocity 2.5 deg/s (ModuleDockingNode.cs:135): 2 s, 5 degrees */
     verdict("turn: after 2 s (degrees)", turned(), 4.6, 5.2);
-    /* maxMotorOutput 200, baseResourceConsumptionRate 0.02, 2.5 / 180, efficiency 0.75, rate 1: 0.074 EC/s (ModuleDockingNode.cs:499) */
-    verdict("turn: electric charge of those 2 s", used, 0.12, 0.18);
-    frames(700);
-    verdict("turn: at its angle (degrees)", turned(), 29.8, 30.2);
+    /* maxMotorOutput 200, baseResourceConsumptionRate 0.02, 2.5 / 180, efficiency 0.75, rate 1: 0.074 EC/s for each of the two ports (both turn, ModuleDockingNode.cs:1539-1553; :499) */
+    verdict("turn: electric charge of those 2 s", used, 0.27, 0.33);
+    frames(400);
+    verdict("turn: at its limit (degrees)", turned(), 14.8, 15.2);
     verdict("turn: the load stays upright, lean", lean(), 0.0, 0.5);
     set_field(port, module, "nodeIsLocked", 1.0);
     frames(200);
-    verdict("turn: locked, it stays (degrees)", turned(), 29.8, 30.2);
+    verdict("turn: locked, it stays (degrees)", turned(), 14.8, 15.2);
     save("turn");
     fly("turn", -1);
     frames(300);
     count("turn: vessels after the load", (int)craft_in(snap()), 1);
-    verdict("turn: after the load (degrees)", turned(), 29.7, 30.3);
+    verdict("turn: after the load (degrees)", turned(), 14.7, 15.3);
     port = part_with_field("nodeIsLocked", 0, &module);
     set_field(port, module, "nodeIsLocked", 0.0);
     frames(100);
-    verdict("turn: unlocked after the load, nothing moves (degrees)", turned(), 29.7, 30.3);
-    set_field(port, module, "targetAngle", -20.0);
+    verdict("turn: unlocked after the load, nothing moves (degrees)", turned(), 14.7, 15.3);
+    set_field(port, module, "targetAngle", -10.0);
     frames(1100);
-    verdict("turn: to -20 degrees, 20 from the start", turned(), 19.7, 20.3);
+    verdict("turn: to -10 degrees, 10 from the start", turned(), 9.7, 10.3);
     press("Undock", 0);
     frames(5);
     count("turn: vessels after undocking", (int)craft_in(snap()), 2);

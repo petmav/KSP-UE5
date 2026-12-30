@@ -1130,7 +1130,16 @@ void GameHost::Impl::Flight::Compose() {
     DockingEnvironment::modelTransformPose = [this](Part& p, const std::string& name) -> std::optional<DockPose> {
         const std::shared_ptr<mu::PartModelRig> rig = models->LiveRig(p);
         const int node = rig != nullptr && rig->Valid() ? rig->Find(name) : -1;
-        if (node < 0) return std::nullopt;
+        if (node < 0) {
+            // WP-FIX-27: without a model file to read (the repository's mirror) a port's turning ring is taken to be there, as the part's
+            // own frame: the port can turn
+            if (rig == nullptr || !rig->Valid())
+                for (size_t i = 0; i < p.Modules().Count(); ++i)
+                    if (auto* port = dynamic_cast<ModuleDockingNode*>(p.Modules().GetModule(i));
+                        port != nullptr && !port->IsNull("rotationTransformName") && port->Get<std::string>("rotationTransformName") == name)
+                        return DockPose{p.partTransform.position, p.partTransform.forward(), p.partTransform.up(), p.partTransform.right()};
+            return std::nullopt;
+        }
         const auto local = rig->PartSpace(node);
         PartTransform l;
         l.position = local.position;
