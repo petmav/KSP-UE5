@@ -27,6 +27,7 @@ void SKspEvaHud::Construct(const FArguments& Args, const FKspHudAssets* InAssets
 {
 	Assets = InAssets;
 	OnLeave = Args._OnLeave;
+	OnTransfer = Args._OnTransfer;
 	OnAnswer = Args._OnAnswer;
 	CrewFrame = Frame(FLinearColor(0.02f, 0.025f, 0.03f, 0.75f));
 	TipFrame = Frame(Dark);

@@ -78,8 +78,6 @@ private:
 	TArray<TSharedPtr<FOpenWindow>> Windows;
 	/** Core was told of open windows. */
 	bool bTold = false;
-	/** The windows are out of sight because of the map. */
-	bool bHidden = false;
 	/** The time a right button went down over the scene, negative: none is waiting. */
 	double ClickStart = -1.0;
 };

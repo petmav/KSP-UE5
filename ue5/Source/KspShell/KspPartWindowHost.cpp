@@ -383,22 +383,6 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 	const FKspCameraState& View = Sim.Camera();
 	const bool bMap = View.bValid && View.bMapValid;
 	TArray<FKspPartResourceRow> Resources;
-	if (bMap && !bHidden)
-	{
-		// the map hides KSP's windows, and what flows between hidden windows stops (UIPartActionController.cs:93, UIPartActionResourceTransfer.cs:109)
-		for (const TSharedPtr<FOpenWindow>& Window : Windows)
-		{
-			Sim.ReadPartResources(Window->PartId, Resources);
-			for (const FKspPartResourceRow& Row : Resources)
-			{
-				if (Row.Transfer == KspTransfer::In)
-				{
-					Sim.TransferResource(Window->PartId, Row.Name, KspTransfer::None);
-				}
-			}
-		}
-	}
-	bHidden = bMap;
 	for (const TSharedPtr<FOpenWindow>& Entry : Windows)
 	{
 		FOpenWindow& Window = *Entry;

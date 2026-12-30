@@ -1121,6 +1121,10 @@ void GameHost::Impl::Flight::Compose() {
     eva = std::make_unique<EvaHost>(std::move(es));
     partTransfer.loadedPart = [this](uint32_t id) { return im.LoadedPart(id); };
     partTransfer.screenMessage = [this](const std::string& text, float duration) { im.MissionScreenMessage(text, duration); };
+    partTransfer.showWindows = [this] {
+        const CameraManager::CameraMode mode = cameraManager.currentCameraMode;
+        return mode != CameraManager::CameraMode::IVA && mode != CameraManager::CameraMode::Internal && mode != CameraManager::CameraMode::Map;
+    };
 }
 
 // PQS sphere of Kerbin around the KSC, the KSC colliders at the sandbox facility levels, PSystemSetup's launch sites

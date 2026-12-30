@@ -905,7 +905,10 @@ bool FKspPartTransferTest::RunTest(const FString& Parameters)
 		F.Tap(EKeys::M);
 		F.Step(5);
 		TestEqual(TEXT("both windows are back"), Host.GetOpenParts(), TArray<uint32>({ Full, Empty }));
-		TestTrue(TEXT("with their buttons"), Has(Full, TEXT("in_LiquidFuel")) && Has(Empty, TEXT("in_LiquidFuel")));
+		// the side that took is stopped, the other still offers to give, as in KSP (UIPartActionResourceTransfer.cs:104-141)
+		TestTrue(TEXT("with their buttons"), Has(Full, TEXT("in_LiquidFuel")) && Has(Empty, TEXT("stop_LiquidFuel")));
+		Press(Empty, TEXT("stop_LiquidFuel"));
+		TestTrue(TEXT("and stopped by hand"), Has(Empty, TEXT("in_LiquidFuel")));
 
 		// ---- a third window, the pin, the close button ----
 		Host.Open(Third, FVector2D(0.6, 0.4), true);
