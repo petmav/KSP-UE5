@@ -300,6 +300,32 @@ int main(int argc, char** argv) {
     }
     kspcore_sim_destroy(sim);
 
+    /* ---- a flight left while the placed vessel is still held (WP-UE-72) ----------------------------------------------------------- */
+    /* FlightGlobals.overrideOrbit holds it for two seconds; the next flight of the process has a FlightGlobals of its own */
+    for (i = 0; i < 2; ++i) {
+        sim = kspcore_sim_create();
+        CHECK(sim != NULL);
+        save_folder = i == 0 ? "dbg58aleft" : "dbg58aafter";
+        CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, save_folder) == 1);
+        n_seen = 0;
+        CHECK(kspcore_game_launch_craft(sim, craft, "LaunchPad") == 1);
+        enter_flight();
+        frames(150);
+        if (i == 0) {
+            OK("/setposition Kerbin -0.1 -75.0 600");
+            frames(1);
+        } else {
+            CHECK((active()->flags & KSPCORE_VESSEL_PACKED) == 0);
+            command(KSPCORE_CMD_THROTTLE, 0, 0, 1.0, 0.0, NULL);
+            command(KSPCORE_CMD_STAGE, 0, 0, 0.0, 0.0, NULL);
+            v0 = active()->altitude;
+            frames(200);
+            printf("after a held flight: altitude %.1f from %.1f\n", active()->altitude, v0);
+            CHECK(active()->altitude > v0 + 5.0);
+        }
+        kspcore_sim_destroy(sim);
+    }
+
     /* ---- the career cheats, through a save and a load ------------------------------------------------------------------------ */
     sim = kspcore_sim_create();
     CHECK(sim != NULL);

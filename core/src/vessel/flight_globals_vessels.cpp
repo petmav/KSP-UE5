@@ -304,6 +304,10 @@ void FlightGlobals::Clear() {
     physicalObjects.clear();
     disableOverrideAt_.clear();
     setPositionInProgress = false;
+    // WP-UE-72: both belong to the flight scene that ends here (FlightGlobals.overrideOrbit :102 is a field of its object; the pending
+    // Invoke("disableOverride") that would have ended them dies with it). Left set, the next flight never unpacks its vessel
+    overrideOrbit = false;
+    physics::CollisionEnhancer::bypass = false;
     GE::onVesselSituationChange.Remove(&g_hooksObj, &FlightGlobalsHooks::SurfaceVesselEaseIn);  // OnDestroy (FlightGlobals.cs:773)
     if (g_hooked) {
         GE::onGameSceneLoadRequested.Remove(&g_hooksObj, &FlightGlobalsHooks::OnSceneChange);
