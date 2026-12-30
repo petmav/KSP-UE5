@@ -1,6 +1,7 @@
 #include "KspMenu.h"
 
 #include "KspHudAssets.h"
+#include "KspStyle.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
@@ -39,9 +40,9 @@ void SKspMenu::Construct(const FArguments& InArgs, const FKspMenuContent& InCont
 			];
 		}
 	};
-	AddText(Content.Title, 20.0f, true, FLinearColor::White);
-	AddText(Content.SubTitle, 11.0f, false, FLinearColor(0.7f, 0.7f, 0.7f));
-	AddText(Content.Message, 13.0f, false, FLinearColor::White);
+	AddText(Content.Title, 20.0f, true, KspStyle::TitleText());
+	AddText(Content.SubTitle, 11.0f, false, KspStyle::MutedText());
+	AddText(Content.Message, 13.0f, false, KspStyle::Text());
 
 	const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
 	for (int32 Column = 0; Column < Columns; ++Column)
@@ -61,14 +62,14 @@ void SKspMenu::Construct(const FArguments& InArgs, const FKspMenuContent& InCont
 			[
 				SNew(SBox).WidthOverride(Columns > 1 ? ButtonWidth : WideButtonWidth).HeightOverride(ButtonHeight)
 				[
-					SAssignNew(Widget, SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).ContentPadding(FMargin(0.0f)).IsEnabled(Button.bEnabled).IsFocusable(false)
+					SAssignNew(Widget, SButton).ButtonStyle(&KspStyle::Button()).ForegroundColor(FSlateColor::UseForeground()).HAlign(HAlign_Center).VAlign(VAlign_Center).ContentPadding(FMargin(0.0f)).IsEnabled(Button.bEnabled).IsFocusable(false)
 						.OnClicked_Lambda([this, Id]()
 						{
 							OnClicked.ExecuteIfBound(Id);
 							return FReply::Handled();
 						})
 					[
-						SNew(STextBlock).Text(FText::FromString(Button.Label)).Font(Assets.Font(13.0f))
+						SNew(STextBlock).Text(FText::FromString(Button.Label)).Font(Assets.Font(13.0f)).ColorAndOpacity(FSlateColor::UseForeground())
 					]
 				]
 			];
@@ -81,10 +82,10 @@ void SKspMenu::Construct(const FArguments& InArgs, const FKspMenuContent& InCont
 	ChildSlot
 	[
 		SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(Content.bOpaque ? FLinearColor(0.0f, 0.0f, 0.0f, 1.0f) : FLinearColor(0.0f, 0.0f, 0.0f, 0.5f))
+			.BorderBackgroundColor(Content.bOpaque ? KspStyle::Backdrop() : KspStyle::Dim())
 			.HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
-			SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.03f, 0.033f, 0.04f, 0.97f))
+			SNew(SBorder).BorderImage(KspStyle::Window())
 				.Padding(12.0f).Visibility(Content.Title.IsEmpty() && Content.Buttons.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible)
 			[
 				Panel
