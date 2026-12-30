@@ -225,22 +225,22 @@ void UKspMenuScene::BuildLabels(const FJsonObject& Root, TFunctionRef<FString(co
 			}
 			Pen += Glyph->Advance;
 		}
-		UTexture2D* Picture = UTexture2D::CreateTransient(W, H, PF_B8G8R8A8);
-		if (!Picture)
+		UTexture2D* Art = UTexture2D::CreateTransient(W, H, PF_B8G8R8A8);
+		if (!Art)
 		{
 			continue;
 		}
-		FColor* Pixels = static_cast<FColor*>(Picture->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE));
+		FColor* Pixels = static_cast<FColor*>(Art->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE));
 		for (int32 I = 0; I < W * H; ++I)
 		{
 			Pixels[I] = FColor(255, 255, 255, Alpha[I]);
 		}
-		Picture->GetPlatformData()->Mips[0].BulkData.Unlock();
-		Picture->SRGB = true;
-		Picture->UpdateResource();
-		LabelPictures.Add(Picture);
-		Label.Picture = Picture;
-		Label.Brush.SetResourceObject(Picture);
+		Art->GetPlatformData()->Mips[0].BulkData.Unlock();
+		Art->SRGB = true;
+		Art->UpdateResource();
+		LabelPictures.Add(Art);
+		Label.Picture = Art;
+		Label.Brush.SetResourceObject(Art);
 		Label.Brush.ImageSize = FVector2f(W, H);
 		Label.Brush.DrawAs = ESlateBrushDrawType::Image;
 		Label.TextBox = FBox2D(FVector2D(-W * 0.5, -H * 0.5) * Unit, FVector2D(W * 0.5, H * 0.5) * Unit);

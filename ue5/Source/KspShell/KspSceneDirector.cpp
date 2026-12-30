@@ -155,7 +155,7 @@ bool UKspSceneDirector::Start(const FKspShellSession& InSession, FString& OutErr
 	FirstFlightReadySeconds = 0.0;
 	Sim().ApplyStartupSettings();
 	MenuScene = NewObject<UKspMenuScene>(this);
-	if (MenuScene->Load(ArtDirectory(), Session.Config.RepoRoot, [this](const FString& Tag) { return Text(*Tag); }))
+	if (MenuScene->Load(ArtDirectory(), FPaths::ConvertRelativePathToFull(FPaths::Combine(Session.Config.DataDir, TEXT(".."), TEXT(".."))), [this](const FString& Tag) { return Text(*Tag); }))
 	{
 		// entries of parts of the game this shell has nothing of: the expansions' missions and their shop
 		MenuScene->GetLabels().RemoveAll([](const FKspMenuLabel& L)
