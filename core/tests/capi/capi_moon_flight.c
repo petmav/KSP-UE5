@@ -219,7 +219,9 @@ static void descend(const flight_case* c) {
     printf("%-16s touched down after %d frames at %.2f m/s (%.2f m/s down before it), radar %.2f\n", c->name, i, speed, hardest, h);
     CHECK(active()->situation == 1);
     command(KSPCORE_CMD_THROTTLE, 0, 0, 0.0, 0.0, NULL);
-    frames(500);
+    /* 20 s to settle: the stability control is on, so its wheels let go of the ground anchor in every tick (Part.cs:8686) and the ship swings out on its
+     * legs instead of being held in the middle of it */
+    frames(1000);
     CHECK(active()->part_count == parts && active()->situation == 1);
     sample(c->name, 3, 0);
     for (i = 1; i <= 3000; ++i) {

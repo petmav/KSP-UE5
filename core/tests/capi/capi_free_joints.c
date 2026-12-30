@@ -197,7 +197,7 @@ static double angle_between(const double* a, const double* b) {
     const double d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     return acos(d > 1.0 ? 1.0 : d < -1.0 ? -1.0 : d) * 57.29577951308232;
 }
-/* how far the load leans from the stand's upright, and how far it has turned about its own axis (degrees) */
+/* how far the load leans from the stand's upright (degrees) */
 static double lean(void) {
     double a[3], b[3];
     axis_of(part_of("structuralPanel2")->rotation, 1, a);

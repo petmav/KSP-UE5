@@ -602,7 +602,7 @@ void ModuleDockingNode::SetupFSM() {
     st_docked_dockee->OnEnter = SC::Lambda(this, [this](KFSMState*) {
         if (sameVesselUndockRedock && fsm->LastState() == st_docker_sameVessel.get()) {
             DestroySameVesselJoint();
-            // changed: after a load the dockee of a pair inside one ship is "Ready" (ModuleDockingNode.cs:816) and knows no other port. The C# (:920) then
+            // changed: after a load the dockee of a pair inside one ship is "Ready" (ModuleDockingNode.cs:818) and knows no other port. The C# (:924) then
             // throws in the docker's OnEnter, and the ship cannot be undocked until it is loaded again
             if (otherNode->otherNode == nullptr) otherNode->otherNode = this;
             otherNode->DockToVessel(this);

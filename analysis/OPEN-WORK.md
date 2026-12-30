@@ -40,7 +40,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 20 | Right light of day and night (the game's ambient and sunlight): unfinished, off by default, its test fails | WP-UE-11e | `KspSceneLight` (#135) | M | Unreal | nothing |
 | 21 | Other worlds look unfinished: water only on Kerbin (Eve and Laythe not ported), detailed ground only on Kerbin, only the KSC has buildings drawn (other launch sites are bare) | WP-UE-11 / 13 | `PQSMod_RemoveQuadMap`, `extract_game_assets.py` | M | game; Unreal | nothing |
 | 22 | Asteroids and comets appear, are tracked and expire, and contracts go on outside flight (WP-38e), but: none are drawn, and an object that comes to life has no mesh and no collider (it cannot be grabbed or landed on, a drill finds nothing) | WP-09 / 38 | `ProceduralAsteroid` mesh and convex collider; drawing from `kspcore_space.h` | M | the player's game (prefab extraction); Unreal | nothing |
-| 23 | Docking: a ship cannot dock to itself (a port as the target: done by WP-FIX-20) | WP-25 | `DockingEnvironment::createSameVesselJoint` | S | none | nothing |
+| 23 | done in WP-FIX-25: a ship docks to itself, holds and undocks, also after a load. Left: a docked port does not turn by its rotation axis (`setTargetRotationLocal` and its neighbours) | WP-25 | `physics/vessel_physics_joints.cpp` | M | none | nothing |
 | 24 | done in WP-28c: engine flames heat and push what they hit | WP-23 | `src/physics/exhaust_damage.cpp` | | | |
 | 25 | Camera shake, the VAB / SPH and space center cameras as KSP moves them | WP-47 | `CameraFXModules/*`, `VABCamera`, `SPHCamera`, `SpaceCenterCamera` | M | none; Unreal to see it | nothing |
 | 26 | Thrown-off shrouds and broken panels vanish in the shell instead of falling; variant textures (no handling found in `KspShell`), animated glows | WP-UE-10 | `KspPartModel.cpp` | M | Unreal | nothing |
@@ -63,9 +63,9 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 43 | Editor leftovers | WP-40e | branch `wp40e` | S | **user: not planned further** | |
 | 44 | Planting a flag, taking surface samples, sitting in the command seat | rest of WP-32c | `FlagSite`, `KerbalSeat` | M | **user: not planned further** | |
 | 45 | Fairing panels are not drawn, neither closed nor flying off (they collide since WP-FIX-19) | WP-UE-10 | `host/fairing_colliders.hpp`; no C ABI for the panels yet | M | Unreal | nothing |
-| 46 | A claw holds like a weld: no "Free Pivot", no grab inside the same ship | WP-25 | hooks of `ModuleGrappleNode` that nobody sets | S | none | nothing |
-| 47 | A landed craft that turns with its reaction wheels sticks to the ground longer than in KSP | WP-20 | `PartAddTorque` in `physics/part_forces.cpp` lacks `ResetRBAnchor` (Part.cs:8686) | S | none | nothing |
-| 48 | A launched craft is under physics at once, in KSP after half a second (seen only with two ports of one craft within 0.5 m) | WP-20 | `OrbitPhysicsManager.Start`, FlightGlobals.cs:796 | S | none; moves every state hash | nothing |
+| 46 | done in WP-FIX-25: "Free Pivot" with its 30 degrees, "Lock Pivot", the grab inside the same ship. Left: a claw on an asteroid (it has a body since WP-09b) is not tested | WP-25 | `physics/active_joint.hpp` | S | none | WP-09b |
+| 47 | done in WP-FIX-25: reaction wheels free a landed craft from its anchor at once | WP-20 | `PartAddTorque` in `physics/part_forces.cpp` | | | |
+| 48 | A launched craft is under physics at once, in KSP after half a second. Left as it is (WP-FIX-25): it would move every state hash, and all a player would see is the ship settling on its clamps half a second later. The one case with a consequence, ports and claws of one craft that meet at the launch, now waits the half second by itself | WP-20 | `OrbitPhysicsManager.Start`, FlightGlobals.cs:796 | S | none; moves every state hash | not planned |
 | 49 | Flag parts: mass and price of the chosen size, a large one as a part with a body of its own | WP-27 | `FlagDecalBackground` | S | none | nothing |
 | 50 | To look at in a running KSP (from the code only): a load stays in the air when the door under it goes away; a loose payload in a closed fairing is pushed out; a light rover creeps on a steep ramp with its brakes on | WP-FIX-19 | `core/STATUS.md` WP-FIX-19 | S | capture | profiling build |
 

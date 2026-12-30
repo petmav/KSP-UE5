@@ -635,7 +635,7 @@ public:
     // their Part pointers are only used as keys (a part may be gone).
     // `joined` (WP-FIX-25): what Part.Couple put together in this change. Two ships are caught while they are still up to the capture range apart; KSP
     // closes that at once: ModuleDockingNode.cs:1442-1443 turns and moves the ship of the docker (`from`) so that the ports meet, the joint of a claw
-    // pulls (it is made in the closed pose, :566, then the parts are put back, :626). Here the ships are moved as rigid bodies to where orgPos / orgRot
+    // pulls (ModuleGrappleNode.cs:603 / :621 make it in the closed pose, :634 puts the parts back). Here the ships are moved as rigid bodies to where orgPos / orgRot
     // put the two parts to each other: `from` alone, or with `pulled` both, each by the other's share of the mass. The velocities stay.
     struct Joined {
         const VesselPhysics* from = nullptr;
