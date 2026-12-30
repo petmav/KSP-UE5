@@ -781,6 +781,10 @@ void FKspShurikenSystem::Emit(const FKspShurikenStep& In, float AgeInFrame, floa
 	P.Direction = Random.FRand() < D.FlipRotation ? -1.0f : 1.0f;
 	P.Rotation = D.StartRotation.Evaluate(At, Random.FRand()) * P.Direction;
 	P.Color = D.StartColor.Evaluate(At, Random.FRand());
+	if (In.StartAlpha >= 0.0f)
+	{
+		P.Color = FLinearColor(D.StartColor.ColorMax.R, D.StartColor.ColorMax.G, D.StartColor.ColorMax.B, In.StartAlpha);
+	}
 	P.SizeRandom = Random.FRand();
 	P.RotationRandom = Random.FRand();
 	P.ColorRandom = Random.FRand();
@@ -841,6 +845,23 @@ void FKspShurikenSystem::Emit(const FKspShurikenStep& In, float AgeInFrame, floa
 	P.Age = AgeInFrame;
 	Move(P, In, AgeInFrame);
 	Particles.Add(P);
+}
+
+void FKspShurikenSystem::Push(const FVector& UnityVelocity, float Threshold)
+{
+	if (!Def)
+	{
+		return;
+	}
+	const float Start = Def->StartLifetime.Scalar;
+	const FVector Add = Def->bWorldSpace ? FKspAxis::PositionToUe(UnityVelocity) : UnityVelocity;
+	for (FKspShurikenParticle& P : Particles)
+	{
+		if (Start > 0.0f)
+		{
+			P.Velocity += Add * FMath::Pow(FMath::Max(0.0f, P.Life - P.Age) / Start, Threshold);
+		}
+	}
 }
 
 void FKspShurikenSystem::Step(const FKspShurikenStep& In)

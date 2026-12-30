@@ -636,6 +636,6 @@ int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, false);   // trees, grass and rocks (WP-UE-11d)
 	bOk &= KspSurfaceMaterials::CreateScatter(Collection, WhiteLinear, FlatNormal, true);
 	bOk &= KspHallMaterials::Create(White, Black, BlackLinear);   // the editor halls (WP-UE-47)
-	bOk &= KspAirMaterials::Create(White);   // reentry flames and vapour (WP-UE-65)
+	bOk &= KspAirMaterials::Create(WhiteLinear);   // reentry flames and vapour (WP-UE-65)
 	return bOk ? 0 : 1;
 }

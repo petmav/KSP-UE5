@@ -90,11 +90,11 @@ bool KspAirMaterials::Create(UTexture2D* White)
 	UMaterialExpressionTextureObjectParameter* Flame = Add(static_cast<UMaterialExpressionTextureObjectParameter*>(nullptr));
 	Flame->ParameterName = TEXT("Flame");
 	Flame->Texture = White;
-	Flame->SamplerType = SAMPLERTYPE_Color;
+	Flame->SamplerType = SAMPLERTYPE_LinearColor;
 	UMaterialExpressionTextureObjectParameter* Depth = Add(static_cast<UMaterialExpressionTextureObjectParameter*>(nullptr));
 	Depth->ParameterName = TEXT("Depth");
 	Depth->Texture = White;
-	Depth->SamplerType = SAMPLERTYPE_Color;
+	Depth->SamplerType = SAMPLERTYPE_LinearColor;
 
 	TMap<FName, UMaterialExpression*> Values;
 	for (const TCHAR* Vector : { TEXT("Flow"), TEXT("Tint"), TEXT("P1"), TEXT("P2"), TEXT("P3"), TEXT("CamPos"), TEXT("CamRight"), TEXT("CamUp"), TEXT("CamFwd") })

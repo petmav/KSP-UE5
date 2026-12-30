@@ -1,0 +1,334 @@
+// WP-UE-65: reentry flames, transonic vapour, the engines' ground effect. State against core, on and off, frame cost, pictures.
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SceneCaptureComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "KspAirFxView.h"
+#include "KspCamera.h"
+#include "KspDebug.h"
+#include "KspEffectsView.h"
+#include "KspFxAir.h"
+#include "KspInputDevice.h"
+#include "KspSim.h"
+#include "KspSimSubsystem.h"
+#include "KspTestShot.h"
+#include "KspTestWorld.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/Paths.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace KspAirFxTest
+{
+	struct FFlight
+	{
+		FAutomationTestBase& T;
+		FKspTestWorld World;
+		UKspSimSubsystem* Shell = nullptr;
+		TUniquePtr<FKspShot> Shot;
+		double Clock = 0.0;
+
+		explicit FFlight(FAutomationTestBase& InT) : T(InT) { Shell = World.World->GetSubsystem<UKspSimSubsystem>(); }
+		~FFlight() { Shell->StopSim(); }
+
+		const FKspSim& Sim() const { return *Shell->GetSim(); }
+
+		bool Start(const TCHAR* Save, const TCHAR* CraftName)
+		{
+			FKspGameConfig Config = UKspSimSubsystem::DefaultGameConfig();
+			Config.SavesDir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ksp"), Save, TEXT("saves")));
+			Config.GuidSeed = 4242;
+			const FString Craft = FPaths::Combine(Config.GameRoot, TEXT("Ships"), TEXT("VAB"), CraftName);
+			FString Error;
+			if (!FPaths::FileExists(Craft) || !Shell->StartSandboxFlight(Config, Save, Craft, TEXT("LaunchPad"), Error))
+			{
+				T.AddError(FString::Printf(TEXT("cannot fly %s: %s (a game copy is needed: -KspGameRoot)"), *Craft, *Error));
+				return false;
+			}
+			Shell->FixedFrameDt = 0.02;
+			Shell->PresentOverride = true;
+			Shell->InputSource = [this](FKspInputFrame& Input)
+			{
+				Shell->GetInputDevice()->TakeFrame(Input, FIntPoint(1280, 720), FVector2D::ZeroVector, true, false, float(Clock));
+				return true;
+			};
+			Step(150);
+			return T.TestNotNull(TEXT("the sim runs"), Shell->GetSim()) && T.TestNotNull(TEXT("the air effects view"), Shell->GetAirFx());
+		}
+
+		void Step(int32 Frames = 1)
+		{
+			for (int32 I = 0; I < Frames && Shell->GetSim(); ++I)
+			{
+				Clock += 0.02;
+				World.Tick(0.02f);
+			}
+		}
+
+		void Tap(const FKey& Key)
+		{
+			Shell->GetInputDevice()->KeyDown(Key);
+			Step();
+			Shell->GetInputDevice()->KeyUp(Key);
+			Step();
+		}
+
+		bool Console(const FString& Line)
+		{
+			const FKspConsoleReply Reply = FKspDebug::Execute(*Shell->MutableSim(), Line);
+			return T.TestEqual(Line + TEXT(": ") + Reply.Text, Reply.Status, int32(KspConsoleStatus::Ok));
+		}
+
+		FKspAirFx Air() const
+		{
+			FKspAirFx Out;
+			Sim().ReadAirFx(Out);
+			return Out;
+		}
+
+		/** The middle and size of the active vessel's part positions, world. */
+		FBox Box() const
+		{
+			FBox B(ForceInit);
+			const FKspVesselState* Active = Sim().ActiveVessel();
+			for (const FKspPartState& Part : Sim().Parts())
+			{
+				if (Active && Part.VesselId == Active->Id)
+				{
+					B += Shell->GetAnchor().ToWorld(Part.Position);
+				}
+			}
+			return B;
+		}
+
+		FVector Up() const
+		{
+			for (const FKspBodyState& Body : Sim().Bodies())
+			{
+				if (Body.Flags & KspBodyFlag::Dominant)
+				{
+					return (Box().GetCenter() - Shell->GetAnchor().ToWorld(Body.Position)).GetSafeNormal();
+				}
+			}
+			return FVector::UpVector;
+		}
+
+		/** Seen from `Away` (unit) at `Metres` from `At`. */
+		TArray<FLinearColor> Picture(const TCHAR* Name, const FVector& At, const FVector& Away, double Metres)
+		{
+			if (!FApp::CanEverRender())
+			{
+				return TArray<FLinearColor>();
+			}
+			if (!Shot)
+			{
+				Shot = MakeUnique<FKspShot>(World.World);
+			}
+			const FVector From = At + Away.GetSafeNormal() * Metres * 100.0;
+			const FRotator Facing = FRotationMatrix::MakeFromXZ(At - From, Up()).Rotator();
+			USceneCaptureComponent::UpdateDeferredCaptures(World.World->Scene);   // the flames' depth picture
+			const TArray<FLinearColor> Pixels = Shot->Take(World.World, From, Facing, 40.0);
+			Shot->SavePng(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Shots"), TEXT("wpue65"), FString(Name) + TEXT(".png")));
+			return Pixels;
+		}
+
+		static int32 Differing(const TArray<FLinearColor>& A, const TArray<FLinearColor>& B)
+		{
+			int32 Count = 0;
+			for (int32 I = 0; I < A.Num() && I < B.Num(); ++I)
+			{
+				if (FMath::Abs(A[I].R - B[I].R) + FMath::Abs(A[I].G - B[I].G) + FMath::Abs(A[I].B - B[I].B) > 0.02f)
+				{
+					++Count;
+				}
+			}
+			return Count;
+		}
+	};
+
+	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspAirFxReentryTest, "KspUe5.AirFx.Reentry", KspAirFxTest::Flags)
+bool FKspAirFxReentryTest::RunTest(const FString& Parameters)
+{
+	KspAirFxTest::FFlight F(*this);
+	if (!F.Start(TEXT("airfx_reentry"), TEXT("Jumping Flea.craft")))
+	{
+		return false;
+	}
+	const UKspAirFxView& View = *F.Shell->GetAirFx();
+	TestEqual(TEXT("no flames on the pad"), View.GetFlameMeshes(), 0);
+	TestFalse(TEXT("no glow on the pad"), View.IsLightOn());
+	const double IdleMs = View.GetUpdateMs();
+
+	if (!F.Console(TEXT("/setorbit Kerbin 660000 0.05 0 0 0 0 force")))
+	{
+		return false;
+	}
+	F.Step(100);
+	const FKspAirFx Air = F.Air();
+	AddInfo(FString::Printf(TEXT("flags %u, FxScalar %.3f, state %.3f, lod %d, length %.2f m, intensity %.3f, light %.2f"), Air.Flags, Air.FxScalar, Air.State,
+		Air.ShaderLod, Air.Length, Air.Intensity, Air.LightIntensity));
+	TestTrue(TEXT("core shows flames"), (Air.Flags & KspAirFxFlag::Flames) != 0);
+	TestTrue(TEXT("reentry, not vapour"), Air.State > 0.99f);
+	TestTrue(TEXT("flames on the ship's meshes"), View.GetFlameMeshes() > 0);
+	TestEqual(TEXT("one instance per pass"), View.GetCopies(), (Air.ShaderLod <= 0 ? 20 : Air.ShaderLod == 1 ? 10 : 5) - 1);
+	TestEqual(TEXT("the view holds core's frame"), View.GetLast().Intensity, Air.Intensity);
+	TestEqual(TEXT("the view holds core's length"), View.GetLast().Length, Air.Length);
+
+	const FVector At = F.Box().GetCenter();
+	const FVector Flow = Air.Flow;
+	const FVector Side = FVector::CrossProduct(Flow, F.Up()).GetSafeNormal();
+	const TArray<FLinearColor> WithSide = F.Picture(TEXT("reentry_side"), At, Side, 22.0);
+	F.Picture(TEXT("reentry_behind"), At, (Flow + F.Up() * 0.25).GetSafeNormal(), 22.0);
+	F.Picture(TEXT("reentry_front"), At, (-Flow + Side * 0.6).GetSafeNormal(), 22.0);
+	IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.AeroFxDepth"))->Set(0);
+	F.Step(2);
+	F.Picture(TEXT("reentry_side_nodepth"), F.Box().GetCenter(), Side, 22.0);
+	IConsoleManager::Get().FindConsoleVariable(TEXT("ksp.AeroFxDepth"))->Set(1);
+
+	// frame cost: the view's own work and the time to draw the same picture with and without the copies
+	double OnMs = 0.0;
+	for (int32 I = 0; I < 60; ++I)
+	{
+		F.Step();
+		OnMs += View.GetUpdateMs();
+	}
+	const auto Draw = [&F, &At, &Side]()
+	{
+		if (!F.Shot)
+		{
+			return 0.0;
+		}
+		F.Shot->Take(F.World.World, At + Side * 2200.0, (-Side).Rotation(), 40.0);
+		const double Before = FPlatformTime::Seconds();
+		for (int32 I = 0; I < 40; ++I)
+		{
+			F.Shot->Take(F.World.World, At + Side * 2200.0, (-Side).Rotation(), 40.0);
+		}
+		return (FPlatformTime::Seconds() - Before) / 40.0 * 1000.0;
+	};
+	const double DrawOn = Draw();
+	TArray<UInstancedStaticMeshComponent*> Copies;
+	for (TObjectIterator<UInstancedStaticMeshComponent> It; It; ++It)
+	{
+		if (It->GetWorld() == F.World.World && It->IsVisible())
+		{
+			Copies.Add(*It);
+			It->SetVisibility(false);
+		}
+	}
+	const double DrawOff = Draw();
+	const TArray<FLinearColor> Without = F.Picture(TEXT("reentry_side_off"), At, Side, 22.0);
+	AddInfo(FString::Printf(TEXT("view update %.3f ms with flames, %.3f ms without; drawing a picture %.2f ms with, %.2f ms without the copies (%d)"),
+		OnMs / 60.0, IdleMs, DrawOn, DrawOff, Copies.Num()));
+	if (WithSide.Num())
+	{
+		const int32 Changed = KspAirFxTest::FFlight::Differing(WithSide, Without);
+		AddInfo(FString::Printf(TEXT("%d pixels differ with the flames"), Changed));
+		TestTrue(TEXT("the flames are in the picture"), Changed > 2000);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspAirFxGroundTest, "KspUe5.AirFx.Ground", KspAirFxTest::Flags)
+bool FKspAirFxGroundTest::RunTest(const FString& Parameters)
+{
+	KspAirFxTest::FFlight F(*this);
+	if (!F.Start(TEXT("airfx_ground"), TEXT("Kerbal X.craft")))
+	{
+		return false;
+	}
+	const UKspAirFxView& View = *F.Shell->GetAirFx();
+	TestTrue(TEXT("the extraction is there (Tools/extract_air_fx.py)"), View.HasParticleData());
+	TestEqual(TEXT("no ground effect without thrust"), View.GetSurfaceSystems(), 0);
+	F.Tap(EKeys::Z);
+	F.Tap(EKeys::T);
+	F.Tap(EKeys::SpaceBar);
+	F.Step(120);
+	const FKspAirFx Air = F.Air();
+	int32 Playing = 0;
+	for (const FKspAirPad& Pad : Air.Pads)
+	{
+		Playing += (Pad.Flags & KspAirFxFlag::Playing) != 0;
+	}
+	AddInfo(FString::Printf(TEXT("pad: %d surface instance(s), %d pad receiver(s) (%d playing), %d particle systems"), Air.Surfaces.Num(), Air.Pads.Num(), Playing,
+		View.GetSurfaceSystems()));
+	TestTrue(TEXT("the engines hit something over the pad"), Air.Surfaces.Num() > 0 || Playing > 0);
+	TestTrue(TEXT("its particle systems run"), View.GetSurfaceSystems() > 0);
+	FVector Up = F.Up();
+	FVector Side = FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal();
+	F.Picture(TEXT("pad"), F.Box().GetCenter() - Up * 500.0, (Side + Up * 0.3).GetSafeNormal(), 110.0);
+
+	const struct { const TCHAR* Name; const TCHAR* Place; int32 Kind; } Places[] = {
+		{ TEXT("grass"), TEXT("/setposition Kerbin -0.02 -74.70 12 force"), KspAirFxFlag::Terrain },
+		{ TEXT("water"), TEXT("/setposition Kerbin -0.10 -74.20 14 asl force"), KspAirFxFlag::Water },
+	};
+	for (const auto& Place : Places)
+	{
+		if (!F.Console(Place.Place))
+		{
+			continue;
+		}
+		F.Step(75);
+		const FKspAirFx Now = F.Air();
+		int32 Emitting = 0, OfKind = 0;
+		for (const FKspAirSurface& S : Now.Surfaces)
+		{
+			Emitting += (S.Flags & KspAirFxFlag::Emitting) != 0;
+			OfKind += S.Kind == Place.Kind && (S.Flags & KspAirFxFlag::Emitting) != 0;
+		}
+		AddInfo(FString::Printf(TEXT("%s: %d surface instance(s), %d emitting, %d of the kind, %d particle systems"), Place.Name, Now.Surfaces.Num(), Emitting, OfKind,
+			View.GetSurfaceSystems()));
+		TestTrue(FString::Printf(TEXT("the effect of the %s"), Place.Name), OfKind > 0);
+		Up = F.Up();
+		Side = FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal();
+		F.Picture(Place.Name, F.Box().GetCenter() - Up * 700.0, (Side + Up * 0.35).GetSafeNormal(), 90.0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspAirFxVapourTest, "KspUe5.AirFx.Vapour", KspAirFxTest::Flags)
+bool FKspAirFxVapourTest::RunTest(const FString& Parameters)
+{
+	KspAirFxTest::FFlight F(*this);
+	if (!F.Start(TEXT("airfx_vapour"), TEXT("Kerbal X.craft")))
+	{
+		return false;
+	}
+	const UKspAirFxView& View = *F.Shell->GetAirFx();
+	F.Tap(EKeys::Z);
+	F.Tap(EKeys::T);
+	F.Tap(EKeys::SpaceBar);
+	bool bShot = false;
+	float Mach = 0.0f;
+	for (int32 I = 0; I < 120 && !bShot; ++I)
+	{
+		F.Step(50);
+		const FKspVesselState* Active = F.Sim().ActiveVessel();
+		if (!Active)
+		{
+			break;
+		}
+		Mach = Active->Mach;
+		const FKspAirFx Air = F.Air();
+		if (Mach >= 1.0f && (Air.Flags & KspAirFxFlag::Flames) != 0)
+		{
+			AddInfo(FString::Printf(TEXT("Mach %.2f at %.0f m: FxScalar %.3f, state %.3f, intensity %.3f, length %.2f m, volume %.2f"), Mach, Active->Altitude,
+				Air.FxScalar, Air.State, Air.Intensity, Air.Length, Air.Volume));
+			TestTrue(TEXT("vapour, not flames"), Air.State < 0.5f);
+			TestTrue(TEXT("copies on the ship"), View.GetFlameMeshes() > 0);
+			TestFalse(TEXT("no glow light in vapour"), View.IsLightOn());
+			const FVector Side = FVector::CrossProduct(Air.Flow, FVector::ForwardVector).GetSafeNormal();
+			F.Picture(TEXT("mach1"), F.Box().GetCenter(), Side, 75.0);
+			bShot = true;
+		}
+	}
+	if (!bShot)
+	{
+		AddError(FString::Printf(TEXT("no vapour: Mach %.2f at the end"), Mach));
+	}
+	return true;
+}
+
+#endif
