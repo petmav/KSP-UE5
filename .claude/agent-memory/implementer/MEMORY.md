@@ -57,3 +57,5 @@
 - [WP-UE-50 settings screens lessons](wpue50-settings-screens-lessons.md) — SButton padding hides short labels, Revert resets keys, texture quality default
 - [WP-UE-43 flight panels lessons](wpue43-flight-panels-lessons.md) — fresh worktree UE build, config clash between test groups, command timing
 - [WP-UE-48 lamps and fairing lessons](wpue48-lamps-fairing-lessons.md) — picker parts, night warp, fresh-worktree UE build, ablator char
+- [WP-57 tutorial lessons](wp57-tutorial-lessons.md) — reduced models for flight tests, SAS instability under thrust, time-box scripted pilots
+- [WP-UE-62 part looks lessons](wpue62-parts-look-lessons.md) — part window clicks need ticks, material identity, flight picture angles, slow glow
