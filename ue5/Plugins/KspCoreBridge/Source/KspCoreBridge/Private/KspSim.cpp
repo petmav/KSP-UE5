@@ -795,6 +795,9 @@ void FKspSim::ReadFairingPanels(const TSet<uint32>& Known, TArray<FKspFairingPan
 		Panel.Rotation = FKspAxis::RotationToUe(FQuat(P.rotation[0], P.rotation[1], P.rotation[2], P.rotation[3])).GetNormalized();
 		Panel.Texture = UTF8_TO_TCHAR(P.texture);
 		Panel.NormalMap = UTF8_TO_TCHAR(P.normal_map);
+		Panel.Shader = UTF8_TO_TCHAR(P.shader);
+		Panel.SpecularMap = UTF8_TO_TCHAR(P.specular_map);
+		Panel.Parameters = UTF8_TO_TCHAR(P.parameters);
 		if (Known.Contains(P.id))
 		{
 			continue;

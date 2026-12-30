@@ -384,6 +384,10 @@ struct FKspFairingPanel
 	TArray<int32> Indices;
 	FString Texture;
 	FString NormalMap;
+	/** What the part variant sets on a side panel's material (kspcore_fairing.h): "" the default shader, the _SpecMap url, "name=value;". */
+	FString Shader;
+	FString SpecularMap;
+	FString Parameters;
 };
 
 /** A celestial body: its centre relative to the dominant body's centre and the rotation of its fixed frame, UE axes and centimetres. */

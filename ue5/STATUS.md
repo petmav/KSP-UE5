@@ -2007,3 +2007,25 @@ merged code with the real game's data (2026-12-31). Fixed on the way:
 - The main menu keeps an entry chosen with the arrow keys when Slate repeats the pointer's place (`SKspMenuScene::OnMouseMove`).
 - `KspUe5.Tools.Inventory` clicks between the part list and the part window to throw a part away; its old place had come to lie on a button.
 - A career's building levels in the next session: `core/STATUS.md`, last section.
+
+## Small gaps in flight (WP-UE-72, branch `wpue72`)
+
+**What works now**
+- Fireworks: shell, trail and burst with the game's particle prefabs, materials and colours (`Tools/extract_fireworks.py`), launch, whistle
+  and burst sounds, and the colour picker in the part window with the game's presets (`KspUe5.Fireworks.Launch`).
+- An unlocked docking port is seen to turn on its drawn model in flight (`KspUe5.PartState.DockingTurn`, 15.00 degrees).
+- Missions: the shell hands the kerbal name tables to core before the start (`KspUe5.FlightScreen.Mission`).
+- Control gauges at the lower left (pitch, yaw, roll; translation in docking mode; cyan in precision mode) and the atmosphere gauge under
+  the altimeter (`KspUe5.FlightScreen.Gauges`).
+- Procedural fairing panels take the variant's shader name and numbers beside its textures (`KspUe5.Lamps.FairingVariants`).
+- A flight left while `/setposition` still holds the vessel no longer blocks the next one (core).
+
+**Deviations**
+- Fireworks: the noise module is a Perlin stand-in, the collision module is ignored, stretched billboards are drawn as billboards; no doppler
+  on the whistle; the colour picker is RGB sliders plus presets, not the game's hue field; CHOOSE steps to the next burst type.
+- Gauges: the mode buttons and the staging list stand above the quadrant; no mask clipping; no stage tumbler or lamp art in the quadrant.
+- The editor does not turn a port's model: the game does not either (`ModuleDockingNode.cs:1539` returns without a joint).
+- Silver fairings keep the default shader: the `(Mapped)` master has no reflection to take a metal's colour from and drew them black. Parts
+  with `(Mapped)` materials have the same darkness (WP-UE-10).
+
+**Left**: none of it compared with the running game; `FireworkEnvironment::setPickerColor` is unset.
