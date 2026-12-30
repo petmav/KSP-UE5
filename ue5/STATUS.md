@@ -1889,6 +1889,10 @@ Panels, Space, Editor, Career and `Light.SpaceCenter`, 34 of 34 passed.
 - Core gives a target's name as its localization tag; the bridge localizes it.
 - KSP's throw-away in flight is the construction mode's mouse drop, which is not hosted, so flight has none.
 
+**Fixed in core on the way**: a ground part whose cfg has no `fxGroupDeploy` / `secondaryTransformName` never settled, so it could
+not be picked up again (`core/STATUS.md`, WP-UE-63). A kerbal whose jetpack is aboard can put a work lamp down but not pick it up:
+that is KSP's mass limit (`ModuleInventoryPart.HasCapacity`), not a fault of the shell.
+
 **Left**: picking parts off a vessel and bolting them on with the mouse (core's construction hooks are not hosted, WP-33c); gizmos.
 
 **Tests**: `KspUe5.Tools.Transfer`, `KspUe5.Tools.Inventory` (real Slate mouse and keys; pictures `Saved/Tools/*.png` with `-Render`).

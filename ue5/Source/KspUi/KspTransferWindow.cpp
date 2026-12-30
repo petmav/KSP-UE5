@@ -1,4 +1,5 @@
 #include "KspTransferWindow.h"
+#include "KspStyle.h"
 
 #include "KspHudAssets.h"
 #include "KspNavball.h"
@@ -31,7 +32,7 @@ void SKspTransferWindow::Construct(const FArguments& Args, TSharedRef<FKspHudAss
 	Rows = Box;
 	const TSharedRef<SWidget> Frame = SNew(SBox).WidthOverride(Width)
 	[
-		SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.035f, 0.039f, 0.047f, 0.97f)).Padding(0.0f)
+		SNew(SBorder).BorderImage(KspStyle::Window()).Padding(0.0f)
 		[
 			Box
 		]
