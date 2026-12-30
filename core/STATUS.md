@@ -12869,6 +12869,9 @@ Suite (fresh build, own run): 179 tests, 3 skipped without extracted data, 1 fai
 were still on its allowed list); it passes with the list shortened. Unit binary in random order, seeds 11 and 27: 1330 cases, all passed.
 No state hash moved.
 
+The `settings.cfg` in the game's own folder is read and never written, whoever saves (the F10 key of the temperature gauges wrote it when no
+other file was named; found when `capi.panels` and `capi.settings_screen` first ran together).
+
 What the Unreal shell has to do:
 - At start: `kspcore_settings_use_file(<its own settings.cfg>)`, before the first game.
 - Draw pages (tab, sub tab, columns, sections) and rows by kind; call `page_show` when a page is first opened; values come from

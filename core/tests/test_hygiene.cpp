@@ -129,6 +129,7 @@ void Restore(const std::string& test) {
     GameSettings::layoutConfigNodes.Clear();
     GameSettings::overrideSettings = false;
     GameSettings::saveOnGameSave = false;
+    GameSettings::readOnlySettingsPath.clear();
     GameSettings::settingsFileOverride.clear();  // WP-50b: a shell's own settings.cfg, the preset hooks and the preset list
     GameSettings::host = GameSettings::Host{};
     PQSCache::PresetList.reset();

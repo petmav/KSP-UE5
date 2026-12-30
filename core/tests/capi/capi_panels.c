@@ -24,6 +24,8 @@
 #define KEY_F11 292
 #define PI 3.14159265358979323846
 
+static const char* game_root;  /* argv[1] */
+
 static const char* L(const char* tag) {
     static char ring[8][1024];
     static int at;
@@ -343,6 +345,13 @@ static void check_hot_part(uint32_t hot) {
         }
     CHECK(shown > 40);
     gauges_to(0);
+    { /* F10 saves the game settings: never into the game's own folder */
+        char path[1024];
+        FILE* f;
+        snprintf(path, sizeof path, "%s/settings.cfg", game_root);
+        f = fopen(path, "rb");
+        CHECK(f == NULL);
+    }
 }
 
 /* ---- portraits ---------------------------------------------------------------------------------------------------------------- */
@@ -836,6 +845,7 @@ int main(int argc, char** argv) {
                                        "6.514E+10", "0.16606", "807.1", "2,430", {6, 2, 36}};
     kspcore_kb_view v;
     struct member crew[8];
+    game_root = argv[1];
     start_game(argc, argv, "panels_setup");
     CHECK(argc >= 9);
     { /* a game with CommNet: the stations have to be there before it is made (made-up test stations, not game data) */

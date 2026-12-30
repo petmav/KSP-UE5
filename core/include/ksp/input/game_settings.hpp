@@ -101,6 +101,9 @@ namespace GameSettings {
 inline std::string configFilePath;                       // :25 (set by Awake from Application.dataPath)
 // kspcore (WP-50b): a shell that keeps settings.cfg outside the game folder names the file; Awake then reads and every write goes there.
 inline std::string settingsFileOverride;
+// The settings.cfg found in the game's own folder when nobody named another file: it is read and never written, whoever saves (the F10 key of
+// the temperature gauges does). Only AwakeOptions::writeSettingsCfg allows it.
+inline std::string readOnlySettingsPath;
 void UseSettingsFile(const std::string& path, bool parse);  // parse: read the file now when it exists (and an instance is up)
 inline std::string controlsLayoutPath;                   // :27 (prefab value; the shipped layouts live in GameData/Squad/Controls)
 inline bool overrideSettings = false;                    // :31
