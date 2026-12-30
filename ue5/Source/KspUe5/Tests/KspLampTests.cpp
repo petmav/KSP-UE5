@@ -685,6 +685,24 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 		F.Picture(TEXT("fairing_big_closed"), Middle, 18.0);
 		if (F.Shot)
 		{
+			// the morning sun leaves one side of the shell in shade: looked at from the lightest of eight sides about the craft's axis
+			const FVector Axis = Closed[0]->GetOwner()->GetRootComponent()->GetUpVector();
+			const FVector Level = FVector::VectorPlaneProject(F.Shell->GetCamera()->GetActorLocation() - Middle, Axis).GetSafeNormal();
+			FVector Lit = Level;
+			double Light = -1.0;
+			for (int32 K = 0; K < 8; ++K)
+			{
+				const FVector Side = Level.RotateAngleAxis(45.0 * K, Axis);
+				F.Shot->Take(F.World.World, Middle + Side * 1800.0, (-Side).Rotation(), 40.0);
+				const FVector Colour = KspFairingLook::MiddleColour(F.Shot->TakeFinal());
+				if (Colour.X + Colour.Y + Colour.Z > Light)
+				{
+					Light = Colour.X + Colour.Y + Colour.Z;
+					Lit = Side;
+				}
+			}
+			F.Shot->Take(F.World.World, Middle + Lit * 1800.0, (-Lit).Rotation(), 40.0);
+			F.Shot->SavePng(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Shots"), TEXT("wpue48"), TEXT("fairing_big_lit.png")));
 			KspFairingLook::CheckSolid(*this, *F.Shot, Closed);
 		}
 	}
