@@ -65,6 +65,9 @@ struct DockingEnvironment {
     // `part.attachJoint.Joint` of a part (the ConfigurableJoint of its PartJoint, WP-20): an opaque identity, nullptr when the part has no attachJoint
     // (or no Joint). Unset: nullptr.
     static inline std::function<const void*(Part&)> attachJointOf;
+    // WP-FIX-27: DrivesJoint may answer differently now (the lock was changed, a locked port started or stopped turning): the physics makes the
+    // vessel's bodies again. Unset: nothing.
+    static inline std::function<void(Part&)> rotationJointChanged;
     // The writes on that ConfigurableJoint (SetJointHighLowLimits, UpdateAlignmentRotation, OnStartFinished)
     static inline std::function<void(const void* joint, const Quaternionf&)> setTargetRotationLocal;       // joint.SetTargetRotationLocal(q, Quaternion.identity)
     static inline std::function<void(const void* joint)> limitAngularXMotion;                                // joint.angularXMotion = ConfigurableJointMotion.Limited
@@ -200,6 +203,9 @@ public:
     std::string GetContractObjectiveType() { return "Dock"; }        // :1986
     bool CheckContractObjectiveValidity() { return true; }           // :1991
     bool IsJointUnlocked();                                          // :2051 (IJointLockState)
+    // WP-FIX-27: this port's rotation drive is what holds the attach joint of `child` to `parent` now (RotationJoint == child.attachJoint.Joint,
+    // and one of the two ports is unlocked or the drive still moves)
+    bool DrivesJoint(Part& child, const Part* parent);
 
     // ---- rotation (servo) ----
     void UpdateAlignmentRotation();                                  // :1539

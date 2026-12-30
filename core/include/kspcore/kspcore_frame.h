@@ -486,6 +486,9 @@ const char* kspcore_part_resource_label(const char* name);
 #define KSPCORE_PART_CONTROL_CHOOSE 4      /* UI_ChooseOption (WP-FIX-24: the firework launcher's trail and burst): value = the name's
                                             * number, 0 to max_value; the names are kspcore_editor_part_options' in the editor */
 
+#define KSPCORE_PART_CONTROL_COLOR 5       /* UI_ColorPicker (WP-FIX-27: the firework launcher's colours): value = 0xRRGGBB, 0 to max_value
+                                            * = 0xFFFFFF; the command takes the same number */
+
 typedef struct kspcore_part_field_control {
     uint32_t struct_size; /* in: sizeof(kspcore_part_field_control) */
     int32_t kind;         /* KSPCORE_PART_CONTROL_* */

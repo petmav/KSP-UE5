@@ -72,7 +72,11 @@ bool ProcessingHost::WindowOpen(const Part* part) const { return !windows_.empty
 void ProcessingHost::WindowRead(Part& part) {
     if (!prepared_) return;
     const bool opened = windows_.insert_or_assign(&part, frame_).second;
-    if (opened) events::GameEvents::onPartActionUICreate.Fire(&part);  // UIPartActionWindow.cs:376 (Setup)
+    if (opened) {
+        events::GameEvents::onPartActionUICreate.Fire(&part);  // UIPartActionWindow.cs:376 (Setup)
+        // WP-FIX-27: the window is on screen (a docking port then offers its rotation, ModuleDockingNode.OnPartMenuOpen)
+        events::GameEvents::onPartActionUIShown.Fire(nullptr, &part);
+    }
 }
 
 void ProcessingHost::Update(const std::function<void(const std::string& text, float duration)>& show) {

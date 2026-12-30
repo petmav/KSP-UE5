@@ -2,6 +2,8 @@
 // parts' transforms, no managed float statement decides anything here.
 #include "ksp/physics/active_joint.hpp"
 
+#include "ksp/modules/module_docking_node.hpp"
+
 #include <algorithm>
 
 #include "ksp/events/game_events.hpp"
@@ -263,6 +265,22 @@ Quaternionf ActiveJointPivot::GetLocalPivotRotation() {
 }
 
 bool ActiveJointPivot::FreePivot(const physics::PartJointSpec& j, physics::PivotSpec& out) {
+    // WP-FIX-27: the attach joint between two docked ports that are not locked, or that still turn: a hinge about the child's up axis, the one
+    // SetTargetRotationLocal(AngleAxis(angle, Vector3.up)) turns it about (ModuleDockingNode.cs:1563-1564)
+    if (j.child != nullptr && j.internalJoints >= 1 && j.kind == physics::JointKind::Attach) {
+        PartModuleList& modules = j.child->Modules();
+        for (size_t i = 0; i < modules.Count(); ++i) {
+            auto* port = dynamic_cast<ModuleDockingNode*>(modules.GetModule(i));
+            if (port == nullptr || !port->DrivesJoint(*j.child, j.parent)) continue;
+            constexpr double kDegToRad = 3.14159265358979323846 / 180.0;
+            out.driven = true;
+            out.axis = Vector3f(0.0f, 1.0f, 0.0f);
+            out.secAxis = Vector3f(1.0f, 0.0f, 0.0f);
+            out.driveAngle = static_cast<double>(port->driveTargetAngle) * kDegToRad;
+            out.breakFactor = port->partJointUnbreakable ? 10.0f : 1.0f;
+            return true;
+        }
+    }
     for (const ActiveJointPivot* p : live_) {
         if (!p->Free() || p->pJoint_->child != j.child || p->pJoint_->parent != j.parent || j.internalJoints != 1) continue;
         out.rest = p->rest_;
