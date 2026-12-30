@@ -13,6 +13,7 @@
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionConstant4Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionDivide.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
@@ -164,6 +165,12 @@ namespace
 	};
 
 	enum class EKind { Opaque, Masked, Translucent, Additive, Unlit, UnlitTranslucent };
+
+	/**
+	 * -SceneLight: the part masters also hold the game's own scene light (ksp.Light 1, WP-UE-11e, unfinished). The committed masters are made
+	 * without it: with it KspUe5.Parts.ShaderFormula fails even while the light is off.
+	 */
+	bool bSceneLight = false;
 
 	/**
 	 * The lighting of KSP's part shaders (KSP/Bumped Specular and its family), written anew from the formulas of the user's copy, in the
@@ -383,6 +390,11 @@ namespace
 			for (const TPair<const TCHAR*, const TCHAR*>& Value : { TPair<const TCHAR*, const TCHAR*>(TEXT("AmbG"), TEXT("AmbientGamma")),
 				TPair<const TCHAR*, const TCHAR*>(TEXT("SunG"), TEXT("SunGamma")) })
 			{
+				if (!bSceneLight)
+				{
+					In(Value.Key, G.Add<UMaterialExpressionConstant4Vector>());   // zeros: the formula's "Game" is off
+					continue;
+				}
 				UMaterialExpressionCollectionParameter* P = G.Add<UMaterialExpressionCollectionParameter>();
 				P->Collection = Collection;
 				P->ParameterName = Value.Value;
@@ -391,7 +403,10 @@ namespace
 			}
 			// the mark M_KspGammaLight knows these surfaces by: they are on the game's sum already. This occlusion has no other use here
 			// (no static light, no sky light)
-			Out->AmbientOcclusion.Connect(0, G.Constant(254.0f / 255.0f));
+			if (bSceneLight)
+			{
+				Out->AmbientOcclusion.Connect(0, G.Constant(254.0f / 255.0f));
+			}
 			In(TEXT("Nrm"), G.Add<UMaterialExpressionPixelNormalWS>());
 			In(TEXT("V"), G.Add<UMaterialExpressionCameraVectorWS>());
 			Out->BaseColor.Connect(0, Code);
@@ -535,6 +550,7 @@ UKspCreateMaterialsCommandlet::UKspCreateMaterialsCommandlet()
 int32 UKspCreateMaterialsCommandlet::Main(const FString& Params)
 {
 	bool bOk = true;
+	bSceneLight = FParse::Param(*Params, TEXT("SceneLight"));
 	UTexture2D* White = MakeDefaultTexture(TEXT("T_KspWhite"), FColor(255, 255, 255, 255), true);
 	UTexture2D* Black = MakeDefaultTexture(TEXT("T_KspBlack"), FColor(0, 0, 0, 255), true);
 	// Unity's normal-map layout of the flat normal: x (alpha) = y (green) = 0.5

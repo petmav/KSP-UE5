@@ -1191,7 +1191,7 @@ made (cause not found; its last build was never run), and the branch is older th
 - Leaving the flight puts the collection's defaults back, so that the space center and the editor keep their own light.
 
 **Files.** `MPC_Ksp` and `M_KspGammaLight` are WP-UE-11e's; every other material is main's file, made before this merge. They look right
-with the light off. For `ksp.Light 1` run `Scripts\create_materials.ps1` first.
+with the light off. For `ksp.Light 1` run `Scripts\create_materials.ps1 -SceneLight` first.
 
 Open: the failing test; the ocean with the light on; `ksp.Light.SkyGround` (more light from the sky than from the ground, a deviation,
 off at 0) and `Tools/ground_colour_check.py` (ground points of `KspUe5.Light.Flight` against the game's ground shader) have no recorded result.
@@ -1673,10 +1673,11 @@ Flight only; `UKspPartExtras` (KspShell) draws what `kspcore_lamps.h` and `kspco
 - **Fairing panels**: core's meshes on the fairing part while closed, on an actor of their own when jettisoned, with the values of
   Resources `Procedural/FairingsFlightMat` (resources.assets, pathID 34) and the fairing's textures.
 
-**Part masters.** `create_materials.ps1` as `main` has it also compiles the unfinished scene light (WP-UE-11e) into the part masters, which
-`main`'s committed masters do not have; regenerating with it fails `KspUe5.Parts.ShaderFormula`. The six part masters here were made
-with the commandlet of `8aec582c2` (the one that made `main`'s) plus the `BurnColor` lines. The next regeneration has the same
-problem until the scene light's code leaves those masters unchanged.
+**Part masters.** `create_materials.ps1` makes the part masters without the unfinished scene light (WP-UE-11e), as the committed ones are;
+`-SceneLight` compiles it in, and such masters fail `KspUe5.Parts.ShaderFormula` even while the light is off (the sunlit side comes out about a
+fifth too dark), so they are not committed. The six masters here were made with the commandlet of `8aec582c2` plus the `BurnColor` lines. A
+complete regeneration with today's script was tested too (2026-12-30): `Parts`, `Sky`, `Ocean`, `Scatter`, `Terrain` rendered, 15 of 15. Each run
+writes every file anew: commit only the materials you changed.
 
 Deviations and limits:
 - three RGB sliders instead of the game's colour picker widget;
