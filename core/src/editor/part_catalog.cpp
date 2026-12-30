@@ -106,6 +106,7 @@ float EditorPartCatalog::Cost(const AvailablePart& p) { return p.cost + (p.partP
 bool EditorPartCatalog::Excluded(const AvailablePart& p) const {
     if (p.partPrefab == nullptr || p.TechRequired == "Unresearcheable") return true;       // EditorLogic.cs:484 inaccessibleParts
     if (!ResearchAndDevelopment::PartTechAvailable(&p)) return true;                       // ResearchAndDevelopment.cs:264 unresearchedPartTech
+    if (lessonFilter && !lessonFilter(p)) return true;                                     // a training lesson's filter
     return p.amountAvailable <= 0;                                                         // EditorPartList.cs:50 AmountAvailableFilter
 }
 

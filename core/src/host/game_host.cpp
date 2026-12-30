@@ -25,6 +25,7 @@
 #include "scene_hooks.hpp"
 #include "eva_host.hpp"
 #include "mission_host.hpp"
+#include "ksp/tutorial/tutorial_scenario.hpp"
 #include "tutorial_host.hpp"
 #include "career_host.hpp"
 #include "ksp/ui/settings_screen.hpp"
@@ -868,6 +869,7 @@ GameHost::Impl::Impl() {
     tutorial = std::make_unique<TutorialHost>(GameProcess::Config().gameRoot, GameProcess::Config().dataDir, GameProcess::Config().savesDir, [this] {
         if (flight) flight->EnterMapView();
     });
+    tutorial::TutorialEnvironment::Current().editorParts = [this] { return editor ? static_cast<int>(editor->CollectParts().size()) : 0; };  // WP-57b
     spaceCenter = std::make_unique<SpaceCenterHost>(career);
 }
 
@@ -3561,6 +3563,7 @@ bool GameHost::Frame(double dtReal) {
             im.CommNetFrame(Time::timeScale == 0.0f ? 0.0 : dtReal * static_cast<double>(Time::timeScale));  // WP-39c
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
+            if (!im.flight) im.tutorial->Update(static_cast<float>(dtReal));  // WP-57b: the lessons of the space center and the VAB
             im.UpdateHomeGround();  // WP-UE-64: after the camera's script
             im.UpdateCareerDialogs();
             Vessel::DestroyDead();  // Unity destroys what Object.Destroy was called on at the end of the frame
