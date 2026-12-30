@@ -417,10 +417,12 @@ bool FKspMenuPlainLookTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { FCommandLine::Set(*Command); };
 
 	FKspMenuRun Run(*this);
+	const double Before = FPlatformTime::Seconds();
 	if (!Run.Start(TEXT("menu_plain")))
 	{
 		return false;
 	}
+	AddInfo(FString::Printf(TEXT("start to the main menu without the game's files: %.2f s"), FPlatformTime::Seconds() - Before));
 	UKspSceneDirector* Director = Run.Director;
 	TestNull(TEXT("no menu scene"), Director->GetMenuScene());
 	TestFalse(TEXT("the flat look"), KspStyle::HasSkin());
@@ -433,7 +435,9 @@ bool FKspMenuPlainLookTest::RunTest(const FString&)
 	TestTrue(TEXT("the sandbox"), Director->Press(UKspSceneDirector::StartSandbox));
 	TestFalse(TEXT("no loading picture"), Director->GetLoadingScreen().IsValid());
 	Run.Picture(TEXT("plain_loading"), { Director->GetMenu() });
+	const double LoadStart = FPlatformTime::Seconds();
 	Run.Pump(TEXT("menu -> flight"), [Director] { return Director->GetState() == EKspShellState::Flight; });
+	AddInfo(FString::Printf(TEXT("menu -> flight without the game's files: %.2f s"), FPlatformTime::Seconds() - LoadStart));
 	Director->Shutdown();
 	return true;
 }
