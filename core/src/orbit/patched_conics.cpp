@@ -196,6 +196,10 @@ bool PatchedConics::_CalculatePatch(Orbit& p, Orbit& nextPatch, double startEpoc
             }
         }
         if (p.patchEndTransition == PT::FINAL && !pars.debug_disableEscapeCheck) {
+            // A patch of the flight plan can have no reference body: the escape from a node's orbit found no SOI time (UTsoi NaN), so
+            // Orbit.UpdateFromOrbitAtUT (Orbit.cs:393) left the next patch untouched. The C# throws at the read below and its catch
+            // returns false (PatchedConics.cs:259); a null pointer read is no exception here.
+            if (p.referenceBody == nullptr) throw NullReferenceException("PatchedConics.CalculatePatch: p.referenceBody");
             if (!(p.ApR() > p.referenceBody->sphereOfInfluence) && p.eccentricity < 1.0) {
                 p.UTsoi = -1.0;
                 p.StartUT = startEpoch;

@@ -305,6 +305,19 @@ TEST_CASE("PatchedConics: no Planetarium -> the exception is caught and the patc
     CHECK(o.patchEndTransition == PT::FINAL);
 }
 
+// WP-57b: the flight plan of a node in the past on a hyperbola hands CalculatePatch a patch nothing was written into
+TEST_CASE("PatchedConics: a patch without a reference body -> the exception is caught, no null read") {
+    Env env;
+    Orbit o;
+    Orbit next;
+    next.StartUT = 123.0;
+    PatchedConics::SolverParameters pars;
+    CHECK_FALSE(PatchedConics::CalculatePatch(o, next, 0.0, pars, nullptr));
+    CHECK(o.nextPatch == &next);
+    CHECK(o.patchEndTransition == PT::FINAL);
+    CHECK(next.StartUT == 123.0);  // the statements after the throwing read did not run
+}
+
 TEST_CASE("PatchedConicSolver: patch list, patch limit, IDLE / pause") {
     Env env;
     OrbitDriver driver;
