@@ -10,6 +10,7 @@ class FKspCareerShell;
 class FKspEditorScreen;
 class FKspHudAssets;
 class FKspSettingsMenu;
+class FKspTrainingMenu;
 class SKspMenu;
 class SWidget;
 class UKspSimSubsystem;
@@ -99,6 +100,9 @@ public:
 	static const FName RecoverVessel;
 	/** The main menu's and the pause menu's "Settings" (WP-UE-50). */
 	static const FName Settings;
+	/** The main menu's "Training" and "Scenarios" (WP-UE-57). */
+	static const FName Training;
+	static const FName Scenarios;
 
 	/** Core frames run behind the loading screen before the scene is shown: the level-loaded events come one frame after the load. */
 	static constexpr int32 FlightReadyFrames = 3;
@@ -127,6 +131,8 @@ public:
 	/** The settings screen on screen; null while none is open. */
 	FKspSettingsMenu* GetSettings() const { return IsSettingsOpen() ? SettingsMenu.Get() : nullptr; }
 	bool IsSettingsOpen() const;
+	/** The training or scenario list on screen (WP-UE-57); null while none is open. */
+	FKspTrainingMenu* GetTraining() const;
 	/** The career screens; null while the shell is off. */
 	FKspCareerShell* GetCareer() const { return Career.Get(); }
 	/** Scene loads answered so far. */
@@ -176,6 +182,9 @@ private:
 	/** The main menu's screen, or the pause menu's small one over a flight. */
 	void OpenSettings(bool bInMini);
 	void CloseSettings();
+	/** ScenarioSet: FKspTutorial::Trainings or Scenarios, over the main menu. */
+	void OpenTraining(int32 Set);
+	void CloseTraining();
 	void ShowRevertDialog();
 	void ShowExitConfirm();
 	void ShowExitWithoutSave();
@@ -215,6 +224,7 @@ private:
 	TSharedPtr<SKspMenu> Menu;
 	TSharedPtr<FKspCareerShell> Career;
 	TSharedPtr<FKspSettingsMenu> SettingsMenu;
+	TSharedPtr<FKspTrainingMenu> TrainingMenu;
 	/** The widget in the game viewport (null in a world without one). */
 	TSharedPtr<SWidget> InViewport;
 

@@ -306,6 +306,29 @@ bool UKspAudioSubsystem::Cue(const FString& Name)
 	return Core && FKspAudio::Cue(*Core, Name);
 }
 
+bool UKspAudioSubsystem::Voice(const FString& Name)
+{
+	const FKspClip* Clip = GetClip(Name, Name + TEXT(".wav"));
+	if (!Clip)
+	{
+		return false;
+	}
+	USoundWaveProcedural* Wave = nullptr;
+	UAudioComponent* Component = MakeAudio(*Clip, false, 0.0, Wave);
+	if (!Component)
+	{
+		return false;
+	}
+	Held.Add(Component);
+	Held.Add(Wave);
+	const FString Volume = FKspGame::GetSetting(TEXT("VOICE_VOLUME"));
+	Component->SetVolumeMultiplier(Volume.IsEmpty() ? 1.0f : FCString::Atof(*Volume));
+	Component->Play();
+	++Starts;
+	OneShots.Emplace(Time + Clip->Seconds(), Component);
+	return true;
+}
+
 bool UKspAudioSubsystem::SetFacility(int32 Theme)
 {
 	UKspSimSubsystem* Subsystem = GetWorld()->GetSubsystem<UKspSimSubsystem>();
