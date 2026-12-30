@@ -376,7 +376,7 @@ bool InteriorSystem::CameraPose(Pose& out) const {
         Vector3f offset = seat->kerbalEyeOffset;
         Vector3f eye = eyeInitialPos;
         if (activeKerbal_->gender() == ProtoCrewMember::Gender::Female) {
-            eye = eyeInitialPosFemale;
+            eye = eyeInitialPosFemale.value_or(eyeInitialPos);
             offset *= GameSettings::FEMALE_EYE_OFFSET_SCALE;
             offset.x = f32store(fx(offset.x) + fx(GameSettings::FEMALE_EYE_OFFSET_X));
             offset.y = f32store(fx(offset.y) + fx(GameSettings::FEMALE_EYE_OFFSET_Y));

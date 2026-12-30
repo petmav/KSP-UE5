@@ -106,8 +106,12 @@ bool InteriorHost::Command(const kspcore_command& c) {
         case KSPCORE_CMD_IVA_EYE: {
             float x = 0.0f, y = 0.0f, z = 0.0f;
             if (c.text == nullptr || std::sscanf(c.text, "%f,%f,%f", &x, &y, &z) != 3) break;
-            system.eyeInitialPosFemale = Vector3f(x, y, z);
-            if (c.i0 != 1) system.eyeInitialPos = Vector3f(x, y, z);
+            if (c.i0 == 1) {
+                system.eyeInitialPosFemale = Vector3f(x, y, z);
+            } else {
+                system.eyeInitialPos = Vector3f(x, y, z);
+                system.eyeInitialPosFemale.reset();
+            }
             break;
         }
         case KSPCORE_CMD_IVA_CAMERA_LIMITS: {
