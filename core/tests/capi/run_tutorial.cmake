@@ -1,0 +1,7 @@
+# capi.tutorial_<mode>: a fresh saves folder every run (a resume folder left by the run before would be continued)
+file(REMOVE_RECURSE ${WORK}/ksp)
+file(MAKE_DIRECTORY ${WORK}/ksp/saves)
+execute_process(COMMAND ${EXE} ${GAME} ${DATA} ${MODELS} ${WORK}/ksp/saves ${MODE} RESULT_VARIABLE rc)
+if(NOT rc EQUAL 0)
+  message(FATAL_ERROR "capi_tutorial ${MODE}: ${rc}")
+endif()

@@ -1,5 +1,6 @@
 #include "KspCamera.h"
 #include "KspCareerShell.h"
+#include "KspSceneLight.h"
 #include "KspSceneryView.h"
 #include "KspSimSubsystem.h"
 #include "KspSkyView.h"
@@ -74,6 +75,12 @@ void UKspSimSubsystem::PresentSpaceCenter()
 	Frame.CameraPosition = Eye;
 	Frame.CameraForward = View.Rotation.GetForwardVector();
 	Frame.VerticalFov = View.VerticalFov;
+	if (!SceneLight)
+	{
+		SceneLight = NewObject<UKspSceneLight>(this);
+		SceneLight->Init(GetWorld(), FKspGame::GetConfig().ExtractionRoot);
+	}
+	Frame.Light = SceneLight->UpdateScene(5 /* GameScenes.SPACECENTER */);
 	Sky->SetSurfaceHaze(false);
 	Sky->Update(Frame);
 
