@@ -13041,3 +13041,7 @@ is the one Unreal had. Nothing in `src/` changed.
 - Evidence: a dump of UT, bodies, vessels, parts and the generator's state per frame from both programs (119,265 lines). The generator differs from frame 9446 on
   (70 km), the asteroids from frame 9763 on; the ship, its debris and the bodies are equal to the last bit to the end.
 - For anyone who compares two runs of a seeded game: both must call `kspcore_audio_update` once per frame, or neither (`kspcore_audio.h`).
+
+## WP-UE-43: flight information panels in Unreal (branch `wpue43`)
+
+The shell half of WP-43d is in `ue5/` (see `ue5/STATUS.md`); core is unchanged.

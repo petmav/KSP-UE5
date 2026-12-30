@@ -1597,3 +1597,30 @@ Not covered: sound (the tests run without a sound device), the look of the caree
 24 GB of free memory and limit themselves (32 GB, 16 threads, 8 processes): `core/tools/heavy_run.ps1`. A script may wait a while and says so. `fly.ps1` without `-Shot` does
 not wait. Run the tests in groups (`-Filter "KspUe5.Sky+KspUe5.Ocean"`) instead of the complete set at once. After a reset, the last line without an "end" in
 `%LOCALAPPDATA%\ksp-heavy-run.log` tells what was running.
+
+## Flight information panels (WP-UE-43, branch `wpue43`)
+
+The Unreal half of WP-43d (`core/STATUS.md`, `kspcore_panels.h`). Code: `KspCoreBridge/KspPanels`, `KspUi/KspFlightPanels`, `KspShell/KspPanelsHost`.
+
+* **Top left:** warp arrows (rails and physics) and the clock with its mission time / universal time button. Places from the prefabs
+  (`UITimeWarpController`, `METDisplay`, `sharedassets7.assets`). The map's vessel filter moved down under it.
+* **Lower right:** crew portraits with arrows, slot buttons, name, role on hover, IVA and EVA buttons with core's tooltips, G meter. They replace the
+  plain crew list of WP-UE-32. Sizes from `KerbalPortraitGallery` and `KerbalPortrait`.
+* **Map:** buttons for the panels of the focused vessel, planet or unowned object, with folding sections and the resource tabs and sort.
+* **Right edge:** the action group button, its set buttons and the editor in flight (three columns; a click on a part selects it). The HUD is hidden
+  and no part window opens while it is open.
+* **Over the parts:** temperature bars, nearest on top; `F10` and `F11` stay core's.
+
+| Deviation | Why |
+|---|---|
+| no kerbal face: the game's kerbal symbol on a plate; dead and no-signal are words, without the static picture | rendering the seated kerbal is a package of its own; the static pictures are not extracted |
+| plates, the editor's columns and the map panel are plain Slate with own headings | their art and layout are not extracted |
+| place of the action group button and of the map panel | own |
+| resources as a list, no pie; no overlay controls | not built |
+
+**Tests** (2026-12-30): `KspUe5.Panels.TimeAndCrew`, `.Temperature`, `.ActionGroups`, `.Map`, all `KspUe5.Eva.*` (the walk test scrolls the gallery),
+`KspUe5.FlightScreen.*`, `.Hud`, `.Input`, `.Shell`, `.Map` and `.Slice` pass; the flight to orbit still ends with `ed25afc287f3686e`. Buttons are
+pressed with `SimulateClick`; keys and the click on a part go through the input device. Pictures: `Saved/Panels/01` to `08`.
+
+Not checked: the edge highlight and the `F11` colours on the drawn parts (the panel pictures have no 3D view), the gallery of a kerbal outside, the G meter
+and the dead portrait. Left: the kerbal's face, the planet resource overlay.
