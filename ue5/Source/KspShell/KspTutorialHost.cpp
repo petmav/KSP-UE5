@@ -208,7 +208,7 @@ bool FKspTrainingMenu::Open(int32 InSet)
 	}
 	const auto Label = [&View](const TCHAR* Name, const TCHAR* Tag) { View.Labels.Add(FName(Name), FKspSceneFlow::Localize(Tag)); };
 	// ScenarioSet's descriptions, and ScenarioLoadDialog's texts (ScenarioLoadDialog.cs:185, :465, :520)
-	View.Header = FKspSceneFlow::Localize(View.bScenarios ? TEXT("#autoLOC_7001035") : TEXT("#autoLOC_7001034"));
+	View.Header = FKspSceneFlow::Localize(View.bScenarios ? TEXT("#autoLOC_7001034") : TEXT("#autoLOC_7001035"));
 	Label(TEXT("select_title"), TEXT("#autoLOC_464934"));
 	Label(TEXT("select_text"), TEXT("#autoLOC_464935"));
 	Label(TEXT("start"), TEXT("#autoLOC_5050040"));

@@ -593,8 +593,8 @@ void UKspSceneDirector::ShowMainMenu(const FString& Why)
 	Content.bOpaque = true;
 	Content.Message = Why;
 	Content.Buttons.Add({ StartSandbox, TEXT("Start pad-to-orbit sandbox"), true, 0 });
-	Content.Buttons.Add({ Training, Text(TEXT("#autoLOC_7001034")), true, 0 });
-	Content.Buttons.Add({ Scenarios, Text(TEXT("#autoLOC_7001035")), true, 0 });
+	Content.Buttons.Add({ Training, Text(TEXT("#autoLOC_7001035")), true, 0 });
+	Content.Buttons.Add({ Scenarios, Text(TEXT("#autoLOC_7001034")), true, 0 });
 	Content.Buttons.Add({ OpenVab, TEXT("Vehicle Assembly Building"), true, 0 });
 	Content.Buttons.Add({ OpenSph, TEXT("Spaceplane Hangar"), true, 0 });
 	Content.Buttons.Add({ NewGame, TEXT("New game"), true, 0 });

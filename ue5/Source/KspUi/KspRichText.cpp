@@ -112,26 +112,26 @@ void SKspRichText::Layout()
 		if (Ch == TEXT('<'))
 		{
 			const int32 End = Text.Find(TEXT(">"), ESearchCase::CaseSensitive, ESearchDir::FromStart, I);
-			const FString Tag = End == INDEX_NONE ? FString() : Text.Mid(I + 1, End - I - 1);
-			const bool bTag = !Tag.IsEmpty() && (FChar::IsAlpha(Tag[0]) || Tag[0] == TEXT('/'));
+			const FString Markup = End == INDEX_NONE ? FString() : Text.Mid(I + 1, End - I - 1);
+			const bool bTag = !Markup.IsEmpty() && (FChar::IsAlpha(Markup[0]) || Markup[0] == TEXT('/'));
 			if (bTag)
 			{
 				Flush();
-				if (Tag.StartsWith(TEXT("color="), ESearchCase::IgnoreCase))
+				if (Markup.StartsWith(TEXT("color="), ESearchCase::IgnoreCase))
 				{
 					FLinearColor C = Color;
-					ParseColor(Tag.RightChop(6), C);
+					ParseColor(Markup.RightChop(6), C);
 					Colors.Add(C);
 				}
-				else if (Tag.Equals(TEXT("/color"), ESearchCase::IgnoreCase) && !Colors.IsEmpty())
+				else if (Markup.Equals(TEXT("/color"), ESearchCase::IgnoreCase) && !Colors.IsEmpty())
 				{
 					Colors.Pop();
 				}
-				else if (Tag.Equals(TEXT("b"), ESearchCase::IgnoreCase))
+				else if (Markup.Equals(TEXT("b"), ESearchCase::IgnoreCase))
 				{
 					++Bold;
 				}
-				else if (Tag.Equals(TEXT("/b"), ESearchCase::IgnoreCase) && Bold > 0)
+				else if (Markup.Equals(TEXT("/b"), ESearchCase::IgnoreCase) && Bold > 0)
 				{
 					--Bold;
 				}

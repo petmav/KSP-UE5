@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KspInstructorView.h"
 #include "KspTrainingList.h"
 #include "KspTutorial.h"
 #include "Styling/SlateBrush.h"
@@ -10,7 +11,6 @@ class FKspHudAssets;
 class FKspSim;
 class SKspTutorialWindow;
 class SWidget;
-class UKspInstructorView;
 class UKspPartAssets;
 class UKspSimSubsystem;
 class UTexture2D;
@@ -23,6 +23,8 @@ class UWorld;
 class KSPSHELL_API FKspLessonPictures
 {
 public:
+	FKspLessonPictures() = default;
+	UE_NONCOPYABLE(FKspLessonPictures);
 	/** Relative: a file below the game folder ("saves/training/banners/x.png"), a texture url ("Squad/Tutorials/x") or an asset's name. */
 	const FSlateBrush* Get(const FString& Relative);
 	/** The extraction's root; empty: none. */
@@ -41,6 +43,7 @@ class KSPSHELL_API FKspTutorialHost
 public:
 	FKspTutorialHost();
 	~FKspTutorialHost();
+	UE_NONCOPYABLE(FKspTutorialHost);
 
 	void Update(UWorld* World, FKspSim& Sim, const TSharedPtr<FKspHudAssets>& Assets, UKspPartAssets& Parts, double Dt);
 	void Close();
@@ -79,6 +82,7 @@ class KSPSHELL_API FKspTrainingMenu
 public:
 	FKspTrainingMenu(UKspSimSubsystem& InSim, TSharedRef<FKspHudAssets> InAssets);
 	~FKspTrainingMenu();
+	UE_NONCOPYABLE(FKspTrainingMenu);
 
 	/** ScenarioSet (FKspTutorial::Trainings or Scenarios). False with core's reason. */
 	bool Open(int32 Set);
