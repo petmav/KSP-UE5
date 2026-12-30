@@ -74,7 +74,6 @@ private:
 	void RemoveWidget();
 	void Say(const FString& Text);
 	FKspEvaCrewList MenuOf(const FKspSim& Sim, uint32 PartId) const;
-	FKspEvaCrewList CrewOf(const FKspSim& Sim) const;
 
 	TSharedPtr<SKspEvaHud> Widget;
 	/** The widget draws with these: a HUD made anew has others. */
@@ -104,11 +103,6 @@ private:
 	uint32 TransferHover = 0;
 	TOptional<bool> Answer;
 	int32 LastKerbal = 0;
-	/** Seconds until the crew is read again, and the ship it was read of. */
-	double CrewAge = 0.0;
-	int32 CrewVessel = 0;
-	uint32 CrewParts = 0;
-
 	/** A refusal that core may have posted itself: known one frame later. */
 	FString Refusal;
 	TArray<TPair<FString, double>> Said;

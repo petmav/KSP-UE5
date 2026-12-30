@@ -13042,6 +13042,10 @@ is the one Unreal had. Nothing in `src/` changed.
   (70 km), the asteroids from frame 9763 on; the ship, its debris and the bodies are equal to the last bit to the end.
 - For anyone who compares two runs of a seeded game: both must call `kspcore_audio_update` once per frame, or neither (`kspcore_audio.h`).
 
+## WP-UE-43: flight information panels in Unreal (branch `wpue43`)
+
+The shell half of WP-43d is in `ue5/` (see `ue5/STATUS.md`); core is unchanged.
+
 ## WP-FIX-25: joints that change in flight, and the anchor of a landed ship (branch `wpfix25`, from `wp43b`)
 
 | item | before | now |

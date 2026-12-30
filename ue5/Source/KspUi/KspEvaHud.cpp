@@ -29,11 +29,10 @@ void SKspEvaHud::Construct(const FArguments& Args, const FKspHudAssets* InAssets
 	OnLeave = Args._OnLeave;
 	OnTransfer = Args._OnTransfer;
 	OnAnswer = Args._OnAnswer;
-	CrewFrame = Frame(FLinearColor(0.02f, 0.025f, 0.03f, 0.75f));
 	TipFrame = Frame(Dark);
 	MenuFrame = Frame(Dark);
 	QuestionFrame = Frame(Dark);
-	for (const TSharedPtr<SBorder>& Box : { CrewFrame, TipFrame, MenuFrame, QuestionFrame })
+	for (const TSharedPtr<SBorder>& Box : { TipFrame, MenuFrame, QuestionFrame })
 	{
 		Box->SetVisibility(EVisibility::Collapsed);
 	}
@@ -41,7 +40,6 @@ void SKspEvaHud::Construct(const FArguments& Args, const FKspHudAssets* InAssets
 	ChildSlot
 	[
 		SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0.0f, 0.0f, 10.0f, 10.0f)[CrewFrame.ToSharedRef()]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
 			.Padding(TAttribute<FMargin>::CreateLambda([this]() { return Beside(Shown.Pointer, TipFrame); }))[TipFrame.ToSharedRef()]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
@@ -93,7 +91,7 @@ bool SKspEvaHud::Press(FName Name)
 bool SKspEvaHud::IsPointerOver() const
 {
 	auto Over = [](const TSharedPtr<SBorder>& Box) { return Box && Box->GetVisibility().IsVisible() && Box->IsHovered(); };
-	return Over(CrewFrame) || Over(MenuFrame) || Over(QuestionFrame);
+	return Over(MenuFrame) || Over(QuestionFrame);
 }
 
 bool SKspEvaHud::IsPointerOverMenu() const
@@ -147,45 +145,6 @@ TSharedRef<SWidget> SKspEvaHud::CrewRow(const FKspEvaCrewRow& Row, FName ButtonN
 	return Line;
 }
 
-void SKspEvaHud::BuildCrew()
-{
-	Drop(TEXT("eva_"));
-	Drop(TEXT("crew_"));
-	if (!Open(CrewFrame, !Shown.Crew.Rows.IsEmpty()))
-	{
-		return;
-	}
-	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)[Text("eva_title", Shown.Crew.Title, 11, true, FLinearColor::White)]
-			+ SHorizontalBox::Slot().AutoWidth()
-			[
-				Button("crew_fold", bFolded ? TEXT("+") : TEXT("-"), true, [this]()
-				{
-					bFolded = !bFolded;
-					BuildCrew();
-				})
-			]
-		];
-	if (!bFolded)
-	{
-		if (!Shown.Crew.Note.IsEmpty())
-		{
-			Box->AddSlot().AutoHeight()[Text("eva_note", Shown.Crew.Note, 9, false, Pale)];
-		}
-		const TSharedRef<SScrollBox> Rows = SNew(SScrollBox);
-		for (const FKspEvaCrewRow& Row : Shown.Crew.Rows)
-		{
-			const FString Id = FString::Printf(TEXT("%u_%d"), Row.PartId, Row.Index);
-			Rows->AddSlot().Padding(0.0f, 2.0f)[CrewRow(Row, FName(*(TEXT("eva_") + Id)), FName(*(TEXT("eva_name_") + Id)), false)];
-		}
-		Box->AddSlot().AutoHeight()[SNew(SBox).MaxDesiredHeight(240.0f)[Rows]];
-	}
-	CrewFrame->SetContent(SNew(SBox).MinDesiredWidth(210.0f)[Box]);
-}
-
 void SKspEvaHud::BuildMenu()
 {
 	Drop(TEXT("menu_"));
@@ -228,16 +187,11 @@ void SKspEvaHud::BuildQuestion()
 void SKspEvaHud::Update(const FKspEvaHudData& Data)
 {
 	// rebuilt only when it says something else: a button must survive between the press and the release of the mouse
-	const bool bCrew = !(Data.Crew == Shown.Crew);
 	const bool bMenu = Data.bMenu != Shown.bMenu || !(Data.Menu == Shown.Menu);
 	const bool bTip = Data.Tooltip != Shown.Tooltip;
 	const bool bQuestion = Data.bQuestion != Shown.bQuestion || Data.QuestionTitle != Shown.QuestionTitle || Data.QuestionText != Shown.QuestionText ||
 		Data.QuestionYes != Shown.QuestionYes || Data.QuestionNo != Shown.QuestionNo;
 	Shown = Data;
-	if (bCrew)
-	{
-		BuildCrew();
-	}
 	if (bMenu)
 	{
 		BuildMenu();

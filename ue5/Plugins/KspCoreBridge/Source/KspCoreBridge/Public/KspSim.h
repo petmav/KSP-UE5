@@ -519,6 +519,7 @@ private:
 	friend struct FKspDebug;
 	friend struct FKspAudio;
 	friend struct FKspEva;
+	friend struct FKspPanels;
 	friend struct FKspSettings;
 
 	void RefreshViews();
