@@ -249,7 +249,7 @@ namespace
 			"float3 Glow = pow(max(RampColour, 0), 1 / 2.2) * Edge * RimBlend * Rim;\n"
 			// the game's light: its sum in gamma space (the scaled-space light has no horizon fade, Sun.cs:110), the rim added on top of it
 			"if (Ambient.w > 0.5)\n"
-			"	return float4(KSP_LIN(KSP_GAM(Tex) * KSP_GAM(Tint.rgb) * (Ambient.rgb + Light.rgb * Day) + Glow) + Air * AirInFront, Opacity);\n"
+			"	return float4(KSP_LIN(KSP_GAM(Tex) * pow(max(Tint.rgb, 0), 1 / 2.2) * (Ambient.rgb + Light.rgb * Day) + Glow) + Air * AirInFront, Opacity);\n"
 			"float White = max(Lux, 0.001) / 3.14159265;\n"
 			"float3 Colour = Albedo * (Day * White + Amb.rgb);\n"
 			"Colour = pow(pow(max(Colour / White, 0), 1 / 2.2) + Glow, 2.2) * White;\n"

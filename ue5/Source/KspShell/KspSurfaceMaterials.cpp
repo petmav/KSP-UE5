@@ -163,7 +163,7 @@ namespace
 		Out->SetScalarParameterValue(TEXT("Diff"), Number(In, TEXT("_Diff"), 1.0f));
 
 		const FLinearColor* Spec = In.Colors.Find(TEXT("_SpecColor"));
-		float Shine = 0.0f, Rough = 1.0f, Gloss = 0.0f, Dim = 1.0f;
+		float Shine = 0.0f, Rough = 1.0f, Gloss = 0.0f, Dim = 1.0f, Power = 0.0f;
 		if (bStandard && Spec)
 		{
 			Shine = FMath::Min(FMath::Pow(Spec->G, 2.2f) / 0.08f, 1.0f);   // this engine's Specular 1 is a reflectance of 0.08
@@ -174,10 +174,14 @@ namespace
 		{
 			Shine = 0.5f * Spec->GetLuminance();   // as the parts' (M_KspOpaque)
 			Rough = FMath::Lerp(0.9f, 0.3f, Number(In, TEXT("_Shininess"), 0.4f));
+			Power = Number(In, TEXT("_Shininess"), 0.4f) * 128.0f;
 		}
+		// under the game's light: the Standard shader's highlight, or (Power) Blinn-Phong
+		Out->SetVectorParameterValue(TEXT("SpecColor"), Spec && (bStandard || bShiny) ? *Spec : FLinearColor(0, 0, 0, 0));
+		Out->SetScalarParameterValue(TEXT("Power"), Power);
 		Out->SetScalarParameterValue(TEXT("Shine"), Shine);
 		Out->SetScalarParameterValue(TEXT("ShineByAlpha"), bShiny ? 1.0f : 0.0f);
-		Out->SetScalarParameterValue(TEXT("Rough"), Rough);
+		Out->SetScalarParameterValue(TEXT("RoughMax"), Rough);
 		Out->SetScalarParameterValue(TEXT("Gloss"), Gloss);
 		Out->SetScalarParameterValue(TEXT("Dim"), Dim);
 

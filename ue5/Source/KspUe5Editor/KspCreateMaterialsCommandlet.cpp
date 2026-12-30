@@ -531,7 +531,7 @@ namespace
 		UMaterialExpression* Mask = G.Texture(TEXT("BlendMask"), BlackLinear, SAMPLERTYPE_LinearColor, Uv1);
 		Mask->Desc = TEXT("red: tarmac");
 
-		// the textures and the colours come in as linear light (UKspSceneryView); the game mixes and tints display values
+		// the textures come in as linear light, the tints raised to 2.2 (UKspSceneryView); the game mixes and tints display values
 		FLitCode Code(G, Collection, TEXT(
 			KSP_LIGHT_MACROS
 			"if (AmbG.w < 0.5)\n"
@@ -540,7 +540,7 @@ namespace
 			"	Glow = B * Amb.rgb;\n"
 			"	return B;\n"
 			"}\n"
-			"float3 C = lerp(lerp(KSP_GAM(Near), KSP_GAM(Far), Fade) * KSP_GAM(GrassTint), KSP_GAM(Tarmac) * KSP_GAM(TarmacTint), Mask);\n"
+			"float3 C = lerp(lerp(KSP_GAM(Near), KSP_GAM(Far), Fade) * pow(max(GrassTint, 0), 1 / 2.2), KSP_GAM(Tarmac) * pow(max(TarmacTint, 0), 1 / 2.2), Mask);\n"
 			KSP_LIGHT_SURFACE));
 		Code.In(TEXT("Near"), Near, PinRgb);
 		Code.In(TEXT("Far"), Far, PinRgb);

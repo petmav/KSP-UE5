@@ -202,7 +202,8 @@ float UKspSceneLight::SetSun(UDirectionalLightComponent& Sun, const FKspSceneLig
 	const FVector3f Full = Light.SunColour * Light.SunIntensity;
 	const FLinearColor Over = ToLinear(Light.Ambient + Full) - ToLinear(Light.Ambient + Full * (1.0f - Light.ShadowStrength));
 	const float White = FMath::Max3(Over.R, Over.G, Over.B);
-	Sun.SetLightColor(White > 0.0f ? Over / White : FLinearColor::White, false);
+	// as sRGB bytes, which is how the engine reads them back: linear ones took 2.6 % off the red
+	Sun.SetLightColor(White > 0.0f ? Over / White : FLinearColor::White, true);
 	Sun.SetIntensity(UE_PI * White);
 	Sun.SetShadowAmount(1.0f);
 	return White;

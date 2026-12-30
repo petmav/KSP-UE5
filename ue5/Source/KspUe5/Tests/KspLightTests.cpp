@@ -50,6 +50,34 @@ namespace KspLightTest
 		return FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Shots"), TEXT("wpue11f")));
 	}
 
+	/**
+	 * What a surface gets of a light of 1 in the game: returns the part for its albedo, and the highlight. Without a highlight Lambert; with
+	 * Power Unity's legacy Blinn-Phong; else Unity's Standard shader in gamma space (its published BRDF1, in doubles; the constants are
+	 * those Tools/print_shader.py finds in the game's terrain shader).
+	 */
+	double Sunlit(const FVector& N, const FVector& V, const FVector& L, double Spec, double Smooth, double Power, double& OutHighlight)
+	{
+		const FVector H = (L + V).GetSafeNormal();
+		const double NL = FMath::Max(N | L, 0.0), NV = FMath::Abs(N | V), NH = FMath::Max(N | H, 0.0), LH = FMath::Max(L | H, 0.0);
+		OutHighlight = 0.0;
+		if (Spec <= 0.0)
+		{
+			return NL;
+		}
+		if (Power > 0.0)
+		{
+			OutHighlight = NL > 0.001 ? Spec * FMath::Pow(NH, Power) : 0.0;
+			return NL;
+		}
+		const double Rough = 1.0 - Smooth, Alpha = FMath::Max(Rough * Rough, 0.002);
+		const double Fd90 = 0.5 + 2.0 * LH * LH * Rough;
+		const double Diffuse = FMath::Lerp(1.0, Fd90, FMath::Pow(1.0 - NL, 5.0)) * FMath::Lerp(1.0, Fd90, FMath::Pow(1.0 - NV, 5.0));
+		const double Visibility = 0.5 / (NL * FMath::Lerp(NV, 1.0, Alpha) + NV * FMath::Lerp(NL, 1.0, Alpha) + 1e-5);
+		const double Distribution = Alpha * Alpha / (UE_DOUBLE_PI * FMath::Square(NH * NH * (Alpha * Alpha - 1.0) + 1.0));
+		OutHighlight = FMath::Sqrt(FMath::Max(Visibility * Distribution * UE_DOUBLE_PI, 1e-4)) * NL * (Spec + (1.0 - Spec) * FMath::Pow(1.0 - LH, 5.0));
+		return Diffuse * NL;
+	}
+
 	bool Extracted(FAutomationTestBase& Test)
 	{
 		if (FPaths::FileExists(FPaths::Combine(ExtractionRoot(), TEXT("scene_light.json"))))
@@ -99,9 +127,10 @@ bool FKspLightSurfacesTest::RunTest(const FString& Parameters)
 		TArray<TPair<const TCHAR*, FLinearColor>> Colours;
 		TArray<TPair<const TCHAR*, float>> Numbers;
 		bool bWrapped = false;
+		double Shine = 0.0, Smooth = 0.0, Power = 0.0;   // the highlight: _SpecColor, smoothness; Power not 0: Blinn-Phong
 	};
-	const float Half = UKspSceneLight::ToLinear(0.5f);
-	const FLinearColor Grey(0.5f, 0.5f, 0.5f, 1.0f), Zero(0.0f, 0.0f, 0.0f, 0.0f);
+	const float Half = FMath::Pow(0.5f, 2.2f);   // the scenery's tints are raised to 2.2 (UKspSceneryView)
+	const FLinearColor Grey(0.5f, 0.5f, 0.5f, 1.0f), Zero(0.0f, 0.0f, 0.0f, 0.0f), Fifth(0.2f, 0.2f, 0.2f, 0.2f);
 	const FSurface Surfaces[] = {
 		{ TEXT("M_KspOpaque"), TEXT("part"), 0.5, { { TEXT("Color"), Grey } }, {} },
 		{ TEXT("M_KspTerrain"), TEXT("plain ground"), 1.0, {}, {} },
@@ -111,6 +140,13 @@ bool FKspLightSurfacesTest::RunTest(const FString& Parameters)
 		// the default textures are 128 / 255 throughout; no tint, no cliffs, no highlight, no haze
 		{ TEXT("M_KspGround"), TEXT("ground"), 128.0 / 255.0, { { TEXT("_tintColor"), Zero }, { TEXT("_specularColor"), Zero } },
 			{ { TEXT("_steepPower"), 0.0f }, { TEXT("_albedoBrightness"), 1.0f }, { TEXT("_globalDensity"), 0.0f } } },
+		// with a highlight, which takes its part of the colour (1 - 0.2)
+		{ TEXT("M_KspGround"), TEXT("shining ground"), 0.8 * 128.0 / 255.0, { { TEXT("_tintColor"), Zero }, { TEXT("_specularColor"), Fifth } },
+			{ { TEXT("_steepPower"), 0.0f }, { TEXT("_albedoBrightness"), 1.0f }, { TEXT("_globalDensity"), 0.0f } }, false, 0.2, 128.0 / 255.0 },
+		{ TEXT("M_KspScatter"), TEXT("shining scatter"), 0.4, { { TEXT("Color"), Grey }, { TEXT("SpecColor"), Fifth } },
+			{ { TEXT("Dim"), 0.8f }, { TEXT("Gloss"), 0.6f } }, false, 0.2, 0.6 },
+		{ TEXT("M_KspScatter"), TEXT("Blinn-Phong scatter"), 0.5, { { TEXT("Color"), Grey }, { TEXT("SpecColor"), Fifth } },
+			{ { TEXT("Power"), 10.0f } }, false, 0.2, 0.0, 10.0 },
 	};
 
 	// the sun 60 degrees from the zenith, seen from straight above: planes turned by it have N.L = 1, 0.5 and -0.5
@@ -206,12 +242,18 @@ bool FKspLightSurfacesTest::RunTest(const FString& Parameters)
 				}
 				const int32 At = FKspShot::Height / 2 * FKspShot::Width + FMath::RoundToInt(FKspShot::Width * 0.5 * (1.0 + Offsets[I] / HalfWidth));
 				const uint8 Channel[] = { Pixels[At].R, Pixels[At].G, Pixels[At].B };
-				const double X = (Surface.bWrapped ? 0.5 + 0.5 * Facing[I] : FMath::Max(Facing[I], 0.0)) * (I == 3 ? 1.0 - Config.ShadowStrength : 1.0);
+				const double Tilts[] = { -60.0, 0.0, 60.0, 60.0 };
+				const FVector Normal(FMath::Sin(FMath::DegreesToRadians(Tilts[I])), 0.0, FMath::Cos(FMath::DegreesToRadians(Tilts[I])));
+				double Highlight = 0.0;
+				const double Shadow = I == 3 ? 1.0 - Config.ShadowStrength : 1.0;
+				const double X = Shadow * (Surface.bWrapped ? 0.5 + 0.5 * Facing[I] :
+					Sunlit(Normal, (Camera - FVector(0.0, Offsets[I], 0.0)).GetSafeNormal(), ToSun, Surface.Shine, Surface.Smooth, Surface.Power, Highlight));
+				Highlight *= Shadow;
 				FString Line;
 				for (int32 C = 0; C < 3; ++C)
 				{
 					const double A = Case.Ambient[C], L = Config.SunColour[C] * Case.Intensity;
-					const double Want = 255.0 * FMath::Clamp(Surface.Albedo * (A + L * X), 0.0, 1.0);
+					const double Want = 255.0 * FMath::Clamp(Surface.Albedo * (A + L * X) + L * Highlight, 0.0, 1.0);
 					const double InScene = Display(Scene[At].Component(C));
 					Worst = FMath::Max(Worst, FMath::Abs(Channel[C] - Want));
 					WorstScene = FMath::Max(WorstScene, FMath::Abs(InScene - Want));
@@ -220,7 +262,7 @@ bool FKspLightSurfacesTest::RunTest(const FString& Parameters)
 					Line += FString::Printf(TEXT(" %.1f/%d/%.1f"), InScene, Channel[C], Want);
 					// what the engine's linear sum alone would show
 					const double Al = UKspSceneLight::ToLinear(float(A)), E = UKspSceneLight::ToLinear(float(A + L)) - Al;
-					WorstLinear = FMath::Max(WorstLinear, FMath::Abs(Display(UKspSceneLight::ToLinear(float(Surface.Albedo)) * (Al + E * X)) - Want));
+					WorstLinear = Surface.Shine > 0.0 ? WorstLinear : FMath::Max(WorstLinear, FMath::Abs(Display(UKspSceneLight::ToLinear(float(Surface.Albedo)) * (Al + E * X)) - Want));
 				}
 				AddInfo(FString::Printf(TEXT("%s, %s, %s: scene colour / screen / the game%s"), Surface.Name, Case.Name, Where[I], *Line));
 			}
@@ -249,6 +291,13 @@ bool FKspLightFlightTest::RunTest(const FString& Parameters)
 	const FString Repo = KspTestPaths::RepoRoot();
 	FKspGameConfig Config = KspTestPaths::MirrorGameConfig(TEXT("light"));
 	Config.ExtractionRoot = ExtractionRoot();
+	// the parts of the game copy (-KspGameRoot) where there is one, as KspUe5.Eva.Pictures: else the craft is drawn as boxes
+	const FKspGameConfig Real = UKspSimSubsystem::DefaultGameConfig();
+	if (FPaths::DirectoryExists(FPaths::Combine(Real.GameRoot, TEXT("GameData"), TEXT("Squad"))))
+	{
+		Config.GameRoot = Real.GameRoot;
+		Config.ReducedModelDir.Reset();
+	}
 	if (FKspGame::IsInitialised() && !(FKspGame::GetConfig() == Config) && !FKspGame::Shutdown())
 	{
 		AddError(TEXT("core is initialised with another configuration and a sim is running"));
@@ -505,9 +554,15 @@ bool FKspLightFlightTest::RunTest(const FString& Parameters)
 				const FRotator Down = FRotationMatrix::MakeFromXZ(-Up, FVector::CrossProduct(Up, FVector::RightVector)).Rotator();
 				Shot.Take(TestWorld.World, Spot + Up * 30000.0, Down, 60.0);
 				const FColor Seen = Shot.TakeFinal()[FKspShot::Height / 2 * FKspShot::Width + FKspShot::Width / 2];
+				// the ground's own normal: under the game's light a bright highlight turns the engine's one (KspMaterialLight.h)
+				UKspSceneLight* Mutable = const_cast<UKspSceneLight*>(Subsystem->GetSceneLight());
+				const FKspSceneLight Before = *Mutable->Last();
+				TestWorld.World->GetParameterCollectionInstance(LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Ksp/Materials/MPC_Ksp.MPC_Ksp")))
+					->SetVectorParameterValue(TEXT("AmbientGamma"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 				Capture->CaptureSource = SCS_Normal;
 				Capture->CaptureScene();
 				FlushRenderingCommands();
+				Mutable->Apply(Before);
 				TArray<FLinearColor> Normals;
 				Shot.Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Normals);
 				Capture->CaptureSource = SCS_SceneColorHDR;
@@ -526,10 +581,10 @@ bool FKspLightFlightTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// a tree of the wood west of the space center, from the side the sun does not see
+	// a tree of a wood far from the space center in its afternoon, from the side the sun does not see
 	Scatter->Set(0.5f, ECVF_SetByCode);
 	{
-		if (!TestTrue(TEXT("the craft resumes in the wood"), Resume(Ashore(1, -39.63, 60.41))))
+		if (!TestTrue(TEXT("the craft resumes in the wood"), Resume(At(Ashore(1, -39.63, 60.41), (35.0 - (60.41 + 74.56)) / 360.0 * Day - Afternoon))))
 		{
 			return false;
 		}
@@ -565,21 +620,32 @@ bool FKspLightFlightTest::RunTest(const FString& Parameters)
 			const FVector Level = FVector::VectorPlaneProject(Sim.SunDirection(), Up).GetSafeNormal();
 			const FVector Eye = Tree - Level * 2000.0 + Up * 400.0;
 			const FView FromShade{ Eye, FRotationMatrix::MakeFromXZ(Tree + Up * 300.0 - Eye, Up).Rotator(), 60.0 };
+			const FView FromSun{ Tree + Level * 2500.0 + Up * 900.0, FRotationMatrix::MakeFromXZ(Up * -500.0 - Level * 2500.0, Up).Rotator(), 60.0 };
 			Pictures(TEXT("tree"), [&]() { return FromShade; });
+			Pictures(TEXT("tree_sunlit"), [&]() { return FromSun; });
 		}
-		Light(TEXT("wood"));
+		AddInfo(FString::Printf(TEXT("wood: the sun stands %.1f degrees high"), SunHeight()));
+		TestTrue(TEXT("wood: daylight"), Light(TEXT("wood")).SunFade == 1.0f);
 	}
 
-	// dusk: the sun 4 degrees high, inside the game's fade (Sun.cs: 0 to 0.1 of the sine)
+	// dusk: the sun 4 degrees high. The game keeps its light down to the horizon and fades it out below (Sun.cs:166-171, fadeStart 0, fadeEnd 0.1)
 	if (!TestTrue(TEXT("the craft resumes at dusk"), Resume(At(PadSave, 86.0 / 360.0 * Day - Afternoon))))
 	{
 		return false;
 	}
 	const FKspSceneLight Dusk = Light(TEXT("dusk"));
 	AddInfo(FString::Printf(TEXT("dusk: the sun stands %.1f degrees high"), SunHeight()));
-	TestTrue(TEXT("dusk: a part of the sunlight"), Dusk.SunFade > 0.1f && Dusk.SunFade < 1.0f);
+	TestEqual(TEXT("dusk: all of the sunlight"), Dusk.SunFade, 1.0f);
 	Pictures(TEXT("pad_dusk"), Beside(-45.0, -55.0, 12.0, 6.0));
 	Pictures(TEXT("pad_dusk_east"), Beside(70.0, 25.0, 12.0, 6.0));
+	if (!TestTrue(TEXT("the craft resumes after sunset"), Resume(At(PadSave, 93.0 / 360.0 * Day - Afternoon))))
+	{
+		return false;
+	}
+	const FKspSceneLight Twilight = Light(TEXT("twilight"));
+	AddInfo(FString::Printf(TEXT("twilight: the sun stands %.1f degrees high"), SunHeight()));
+	TestTrue(TEXT("twilight: a part of the sunlight"), Twilight.SunFade > 0.3f && Twilight.SunFade < 0.9f);
+	Pictures(TEXT("pad_twilight"), Beside(-45.0, -55.0, 12.0, 6.0));
 
 	// night: half a turn after noon
 	if (!TestTrue(TEXT("the craft resumes at night"), Resume(At(PadSave, 0.5 * Day - Afternoon))))
@@ -635,6 +701,10 @@ bool FKspLightFlightTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// a quarter of its month (138984 s) later or three quarters: one of them is day
+	const FString MunSave = Ashore(2, 5.0, 30.0);
+	TestTrue(TEXT("the craft resumes on the Mun by day"), Resume(At(MunSave, 35000.0)) && (SunHeight() > 20.0 || Resume(At(MunSave, 105000.0))));
+	AddInfo(FString::Printf(TEXT("mun: the sun stands %.1f degrees high"), SunHeight()));
 	const FKspSceneLight Mun = Light(TEXT("mun"));
 	TestTrue(TEXT("the Mun has no air"), Mun.Ambient.Equals(Values.VacuumAmbient, 1e-6f));
 	Pictures(TEXT("mun"), Beside(-25.0, -30.0, 6.0, 3.0));
