@@ -137,6 +137,9 @@ public:
 	bool IsPinned(FName NodeTag) const { return Pinned.Contains(NodeTag); }
 	static constexpr double MenuWidth = 230.0;
 	static constexpr double MenuRow = 26.0;
+	/** The first line of a menu is not above this and its last not within BottomOfMenu of the bottom (the HUD's places). */
+	static constexpr double TopOfMenu = 130.0;
+	static constexpr double BottomOfMenu = 265.0;
 	FVector2D AddMenuPosition() const { return MenuPosition; }
 	/** The UT the "Add Maneuver" button adds at. */
 	double AddMenuUt() const { return MenuUt; }
@@ -175,6 +178,7 @@ private:
 	void BuildExtras();
 	/** Core's menu for a node; leaves Menu empty when it offers nothing. */
 	void OpenObjectMenu(const FKspMapNode& Node);
+	void PlaceMenu(const FVector2D& At, const FVector2D& ViewSize);
 	void FillMenu(int32 Kind, int32 Id, double Ut, int32 TargetIndex);
 	/** The topmost node under a point, -1. */
 	int32 NodeAt(const FVector2D& At, const FVector2D& ViewSize) const;

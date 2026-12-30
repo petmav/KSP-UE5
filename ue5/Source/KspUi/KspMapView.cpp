@@ -687,7 +687,7 @@ bool SKspMapView::Press(const FVector2D& At, const FVector2D& ViewSize, bool bDo
 				OpenObjectMenu(NodeList[I]);
 				if (!Menu.IsEmpty())
 				{
-					MenuPosition = At + FVector2D(10.0, -13.0);
+					PlaceMenu(At, ViewSize);
 					return true;
 				}
 			}
@@ -699,13 +699,21 @@ bool SKspMapView::Press(const FVector2D& At, const FVector2D& ViewSize, bool bDo
 	if (PickOrbit(At, ViewSize, MenuUt))
 	{
 		FillMenu(KspMapMenu::Patch, 0, MenuUt, INDEX_NONE);
-		MenuPosition = At + FVector2D(10.0, -13.0);
+		PlaceMenu(At, ViewSize);
 		if (!Menu.IsEmpty())
 		{
 			return true;
 		}
 	}
 	return Top != INDEX_NONE;
+}
+
+// KSP's menu lies over everything; this view is under the HUD, so the menu is kept between the HUD's upper bars and the navball
+void SKspMapView::PlaceMenu(const FVector2D& At, const FVector2D& ViewSize)
+{
+	const double Height = MenuRow * Menu.Num();
+	MenuPosition.X = FMath::Clamp(At.X + 10.0, 0.0, FMath::Max(ViewSize.X - MenuWidth - 8.0, 0.0));
+	MenuPosition.Y = FMath::Clamp(At.Y - 13.0, TopOfMenu, FMath::Max(ViewSize.Y - BottomOfMenu - Height, TopOfMenu));
 }
 
 int32 SKspMapView::NodeAt(const FVector2D& At, const FVector2D& ViewSize) const
@@ -728,10 +736,10 @@ bool SKspMapView::Pin(const FVector2D& At, const FVector2D& ViewSize)
 	{
 		return false;
 	}
-	const FName Tag = NodeList[Index].Tag;
-	if (!Pinned.Remove(Tag))
+	const FName PinTag = NodeList[Index].Tag;
+	if (!Pinned.Remove(PinTag))
 	{
-		Pinned.Add(Tag);
+		Pinned.Add(PinTag);
 	}
 	return true;
 }

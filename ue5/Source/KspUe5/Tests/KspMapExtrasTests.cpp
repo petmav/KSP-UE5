@@ -528,7 +528,7 @@ bool FKspMapMenusTest::RunTest(const FString& Parameters)
 				return false;
 			}
 		}
-		return Local.X > 250.0 && Local.X < 900.0 && Local.Y > 80.0 && Local.Y < 500.0 && F.Map().PickOrbit(Local, FVector2D(Geometry.GetLocalSize()), Ut);
+		return Local.X > 250.0 && Local.X < 900.0 && Local.Y > 140.0 && Local.Y < 450.0 && F.Map().PickOrbit(Local, FVector2D(Geometry.GetLocalSize()), Ut);
 	};
 	auto FindOrbit = [&Orbit](FVector2D& Out)
 	{
@@ -562,6 +562,13 @@ bool FKspMapMenusTest::RunTest(const FString& Parameters)
 	{
 		F.ClickAt(OnOrbit);
 		const double Until = F.Map().AddMenuUt();
+		FString Offered = F.Map().MenuTitle();
+		for (const FKspMapMenuEntry& E : F.Map().MenuEntries())
+		{
+			Offered += FString::Printf(TEXT(" | %s %d %d"), *E.Label, E.Command, E.bEnabled ? 1 : 0);
+		}
+		AddInfo(FString::Printf(TEXT("second click at %s: %s"), *OnOrbit.ToString(), *Offered));
+		F.Picture(TEXT("orbit_menu_second"));
 		TestTrue(TEXT("warp to here"), F.ChooseEntry(KspMapCmd::WarpTo));
 		for (int32 I = 0; I < 200 && F.Sim().FrameState().Ut < Until - 5.0; ++I)
 		{
@@ -572,9 +579,49 @@ bool FKspMapMenusTest::RunTest(const FString& Parameters)
 	}
 
 	// ---- the planetary resources app and its overlay ----
+	// the planet's panels are there while the map looks at the planet: Tab steps the focus from the vessel on to the Sun, then Kerbin
+	const auto Focus = [&F]()
+	{
+		FKspMapData Look;
+		F.Sim().ReadMap(Look);
+		return Look.TargetIndex;
+	};
+	for (int32 I = 0; I < 40 && Focus() != 1; ++I)
+	{
+		F.Tap(EKeys::Tab);
+	}
+	TestEqual(TEXT("the map looks at Kerbin"), Focus(), 1);
+	F.Step(60);
+	// the distance stays the one of the last target: the wheel brings the planet to about a third of the picture's height
+	F.Mouse = FVector2D(400.0, 360.0);
+	for (int32 I = 0; I < 200; ++I)
+	{
+		FKspMapData Look;
+		F.Sim().ReadMap(Look);
+		const double Units = Look.CameraDistance;
+		if (Units > 250.0 && Units < 450.0)
+		{
+			break;
+		}
+		F.Shell->GetInputDevice()->MouseWheel(Units > 350.0 ? 1.0f : -1.0f);
+		F.Step(2);
+	}
+	F.Step(60);
+	{
+		FKspMapData Look;
+		F.Sim().ReadMap(Look);
+		AddInfo(FString::Printf(TEXT("map camera %.0f scaled units from Kerbin's centre (radius 100)"), Look.CameraDistance));
+	}
 	F.ClickPanel(FString::Printf(TEXT("kb_%d"), KspKbApp::PlanetResources));
 	TArray<FKspKbRowData> Rows;
 	FKspPanels::Panel(F.Sim(), KspKbApp::PlanetResources, Rows);
+	FString Listed;
+	for (const FKspKbRowData& R : Rows)
+	{
+		Listed += FString::Printf(TEXT("[%d %s %s] "), R.Kind, *R.Label, *R.Value);
+	}
+	AddInfo(FString::Printf(TEXT("planet resources: %s"), *Listed));
+	F.Picture(TEXT("resources_app"));
 	const int32 Ore = Rows.IndexOfByPredicate([](const FKspKbRowData& R) { return R.Kind == KspKbRow::Resource && R.Label.Contains(TEXT("Ore")); });
 	if (!TestTrue(TEXT("Ore is listed"), Ore != INDEX_NONE))
 	{
