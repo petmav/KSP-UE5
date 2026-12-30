@@ -24,7 +24,7 @@ namespace KspLessonTest
 		FKspTutorialHost& Host() { return *F.Sim->GetTutorial(); }
 		SKspTutorialWindow* Window() { return F.Sim->GetTutorial() ? F.Sim->GetTutorial()->GetWindow().Get() : nullptr; }
 		FString Page() { return Window() ? Window()->GetWindow().Page : FString(); }
-		FKspSim& Core() { return *F.Sim->GetSim(); }
+		FKspSim& Core() { return *F.Sim->MutableSim(); }
 
 		bool Start(const TCHAR* Training)
 		{

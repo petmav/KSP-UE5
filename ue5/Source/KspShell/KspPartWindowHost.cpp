@@ -461,9 +461,9 @@ void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets
 		{
 			Window.bPlaced = true;
 			const FKspPartState* Part = Sim.Parts().FindByPredicate([Id = Window.PartId](const FKspPartState& P) { return P.Id == Id; });
-			const FKspCameraState& View = Sim.Camera();
+			const FKspCameraState& Camera = Sim.Camera();
 			FVector2D At;
-			if (Part && View.bValid && Project(Part->Position, View.Position, View.Rotation, View.VerticalFov, Aspect, At))
+			if (Part && Camera.bValid && Project(Part->Position, Camera.Position, Camera.Rotation, Camera.VerticalFov, Aspect, At))
 			{
 				// UIPartActionWindow.cs:1924: right of a part that is right of the screen's middle, else left; KSP draws lots for a part in the
 				// middle, here it goes right. A second window on that side takes the other, or a stack of tanks would cover itself (own)
