@@ -218,6 +218,19 @@ bool FKspAirFxReentryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the view holds core's frame"), View.GetLast().Intensity, Air.Intensity);
 	TestEqual(TEXT("the view holds core's length"), View.GetLast().Length, Air.Length);
 
+	// AerodynamicsFX.airspeedNoise, through the effects view's voices
+	bool bNoise = false;
+	if (const UKspEffectsView* Effects = F.Shell->GetEffects())
+	{
+		for (const TPair<uint64, FKspVoice>& Voice : Effects->Voices())
+		{
+			if (Voice.Value.State.Clip == TEXT("reentry_burn"))
+			{
+				bNoise = Voice.Value.bPlaying && Voice.Value.Component.IsValid() && Voice.Value.AppliedVolume == Air.Volume;
+			}
+		}
+	}
+	TestTrue(TEXT("the airspeed noise plays at core's volume"), bNoise);
 	const FVector At = F.Box().GetCenter();
 	const FVector Flow = Air.Flow;
 	const FVector Side = FVector::CrossProduct(Flow, F.Up()).GetSafeNormal();
