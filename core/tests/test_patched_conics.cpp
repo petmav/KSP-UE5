@@ -327,10 +327,10 @@ TEST_CASE("BuildPatches: an active flight plan patch without a reference body is
     driver.Start();
     PatchedConicSolver solver(driver);
     solver.Update();
-    const size_t before = ui::BuildPatches(solver, *driver.orbit, nullptr, Vector3d::zero()).size();
+    for (const auto& p : solver.patches) p->activePatch = false;  // only the plan's patch is left to draw
     solver.flightPlan.push_back(std::make_shared<Orbit>());
     solver.flightPlan.back()->activePatch = true;
-    CHECK(ui::BuildPatches(solver, *driver.orbit, nullptr, Vector3d::zero()).size() == before);
+    CHECK(ui::BuildPatches(solver, *driver.orbit, nullptr, Vector3d::zero()).empty());
 }
 
 TEST_CASE("PatchedConicSolver: patch list, patch limit, IDLE / pause") {
