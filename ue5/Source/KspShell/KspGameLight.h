@@ -1,12 +1,11 @@
 #pragma once
 
 #include "Components/PointLightComponent.h"
+#include "KspSceneLight.h"
 
 /** The game's own lights that are not the sun: Unity point and spot lights as Unreal ones (the effects' lights, WP-UE-16d; a kerbal's lamp, WP-UE-32). */
 namespace KspGameLight
 {
-	/** KspSkyView.cpp: the sun's directional light, what a surface facing it gets from Unity's intensity 1. */
-	inline constexpr float Lux = 10.0f;
 	/**
 	 * The game adds a point light's display values to those of the sun; Unreal adds light. One setting cannot give both a lit surface and a
 	 * dark one the game's picture, so it follows the sunlight (mean error in display values for the blue flames' light, 0.54, along its range):
@@ -17,10 +16,16 @@ namespace KspGameLight
 	inline constexpr float Falloff = 8.0f;
 	inline constexpr float DisplayGamma = 2.2f;
 
-	/** Intensity: Unity's. SunFactor: 0 night .. 1 day (UKspSkyView::SunFactor). The light has no inverse square falloff. */
-	inline void SetIntensity(UPointLightComponent& Light, float Intensity, float SunFactor)
+	/** The engine's intensity in a scene whose light value 1 is UnitLux (UKspSceneLight::UnitLux). */
+	inline float Intensity(float Unity, float SunFactor, float UnitLux)
+	{
+		return FMath::Lerp(FMath::Pow(Unity, DisplayGamma), Unity, SunFactor) * UnitLux;
+	}
+
+	/** Unity: its intensity. SunFactor: 0 night .. 1 day (UKspSkyView::SunFactor). The light has no inverse square falloff. */
+	inline void SetIntensity(UPointLightComponent& Light, float Unity, float SunFactor)
 	{
 		Light.SetLightFalloffExponent(FMath::Lerp(Falloff * DisplayGamma, Falloff, SunFactor));
-		Light.SetIntensity(FMath::Lerp(FMath::Pow(Intensity, DisplayGamma), Intensity, SunFactor) * Lux);
+		Light.SetIntensity(Intensity(Unity, SunFactor, UKspSceneLight::UnitLux(Light.GetWorld())));
 	}
 }
