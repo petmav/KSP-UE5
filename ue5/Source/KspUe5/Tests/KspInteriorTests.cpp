@@ -11,6 +11,7 @@
 #include "KspCamera.h"
 #include "KspDebug.h"
 #include "KspEva.h"
+#include "KspFlightPanels.h"
 #include "KspHud.h"
 #include "KspInputDevice.h"
 #include "KspInterior.h"
@@ -390,7 +391,7 @@ bool FKspInteriorCrewTest::RunTest(const FString&)
 		TArray<FKspEvaCrew> Crew;
 		FKspEva::ReadCrew(F.Sim(), Other.PartId, Crew);
 		const int32 Index = Crew.IndexOfByPredicate([&Other](const FKspEvaCrew& Member) { return Member.Name == Other.Name; });
-		TestTrue(TEXT("its button"), F.Shell->GetPanelsHost()->Press(FName(*FString::Printf(TEXT("iva_%u_%d"), Other.PartId, Index))));
+		TestTrue(TEXT("its button"), F.Shell->GetPanelsHost()->GetWidget()->Press(FName(*FString::Printf(TEXT("iva_%u_%d"), Other.PartId, Index))));
 		F.Step(30);
 		State = F.State();
 		TestTrue(FString::Printf(TEXT("IVA: inside %s's head"), *Other.Name), State.CameraMode == 3 && State.Kerbal == Other.Name);
