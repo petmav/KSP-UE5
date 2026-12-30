@@ -24,6 +24,7 @@
 #include "KspFx.h"
 #include "KspMapValues.h"
 #include "KspAirFxView.h"
+#include "KspFireworkView.h"
 #include "KspMapView.h"
 #include "KspInteriorHost.h"
 #include "KspPanelsHost.h"
@@ -378,6 +379,10 @@ void UKspSimSubsystem::ReleaseSceneViews(bool bAll)
 		{
 			AirFx->Reset();
 		}
+		if (Fireworks)
+		{
+			Fireworks->Reset();
+		}
 	}
 	if (Scenery)
 	{
@@ -478,6 +483,11 @@ void UKspSimSubsystem::StopSim()
 		{
 			AirFx->Reset();
 			AirFx = nullptr;
+		}
+		if (Fireworks)
+		{
+			Fireworks->Reset();
+			Fireworks = nullptr;
 		}
 	}
 	if (Scenery)
@@ -1604,6 +1614,28 @@ void UKspSimSubsystem::UpdateEffects()
 		}
 	}
 	AirFx->AddEffects(Air, Anchor, AirContext, Frame, Fx);
+	// the fireworks' shells and bursts (WP-UE-72)
+	if (!Fireworks)
+	{
+		Fireworks = NewObject<UKspFireworkView>(this);
+		Fireworks->AssetDir = FKspGame::GetConfig().ExtractionRoot;
+	}
+	TArray<FKspFirework> Shells;
+	Sim->ReadFireworks(Shells);
+	FKspFireworkContext FireworkContext;
+	FireworkContext.Parts = &PartInstances;
+	FireworkContext.Dt = Frame.Dt;
+	FireworkContext.bPaused = Frame.bPaused;
+	FireworkContext.bHidden = Frame.bHidden;
+	FireworkContext.GameRoot = FKspGame::GetConfig().GameRoot;
+	for (const FKspFirework& Shell : Shells)
+	{
+		if (const FKspPartState* Launcher = Sim->Parts().FindByPredicate([&Shell](const FKspPartState& P) { return P.Id == Shell.PartId; }))
+		{
+			FireworkContext.PartRotations.Add(Shell.PartId, Launcher->Rotation);
+		}
+	}
+	Fireworks->AddEffects(GetWorld(), Shells, Anchor, FireworkContext, Frame, Fx);
 	Effects->Update(GetWorld(), Fx, Frame, *PartAssets, FindNode);
 	AirFx->Update(GetWorld(), Air, AirContext);
 }

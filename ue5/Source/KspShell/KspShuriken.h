@@ -209,6 +209,8 @@ public:
 	/** SurfaceFX.UpdateParticle (SurfaceFX.cs:256): velocity += push * (remaining life / start lifetime) ^ threshold; push in Unity m/s, in the
 	 * system's simulation space. */
 	void Push(const FVector& UnityVelocity, float Threshold);
+	/** A sub-emitter's particles (WP-UE-72): Count of them born at Where (body-relative UE cm), SystemTime for the curves. */
+	void EmitAt(const FKspShurikenStep& In, const FVector& Where, int32 Count);
 
 	/** World position of a particle, body-relative UE cm. */
 	FVector PositionOf(const FKspShurikenParticle& P, const FKspShurikenStep& In) const;

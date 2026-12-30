@@ -68,7 +68,8 @@ namespace
 
 static_assert(KspVesselType::Debris == KSPCORE_VESSELTYPE_DEBRIS && KspVesselType::Ship == KSPCORE_VESSELTYPE_SHIP &&
 	KspVesselType::DeployedGroundPart == KSPCORE_VESSELTYPE_DEPLOYED_GROUND_PART);
-static_assert(KspPartControl::Toggle == KSPCORE_PART_CONTROL_TOGGLE && KspPartControl::FloatRange == KSPCORE_PART_CONTROL_FLOAT_RANGE);
+static_assert(KspPartControl::Toggle == KSPCORE_PART_CONTROL_TOGGLE && KspPartControl::FloatRange == KSPCORE_PART_CONTROL_FLOAT_RANGE &&
+	KspPartControl::Choose == KSPCORE_PART_CONTROL_CHOOSE && KspPartControl::Color == KSPCORE_PART_CONTROL_COLOR);
 
 namespace
 {

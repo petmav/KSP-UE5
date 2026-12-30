@@ -237,6 +237,10 @@ namespace KspPartControl
 	inline constexpr int32 FloatRange = 2;
 	/** A button of named states: ControlValue the state (0 to ControlMax), ValueText its name; a press is one click. */
 	inline constexpr int32 Cycle = 3;
+	/** UI_ChooseOption: ControlValue the name's number (0 to ControlMax), ValueText the name. */
+	inline constexpr int32 Choose = 4;
+	/** UI_ColorPicker: ControlValue 0xRRGGBB. */
+	inline constexpr int32 Color = 5;
 }
 
 /** A mission of the Making History mission system as the flight screen shows it (kspcore_mission_get_state / _objective). */

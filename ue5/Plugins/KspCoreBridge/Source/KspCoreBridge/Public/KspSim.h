@@ -609,6 +609,8 @@ public:
 	void ReadFx(FKspFxFrame& Out) const;
 	/** Reentry flames, vapour and the ground effect of the last frame (KspFxAir.h, WP-UE-65). */
 	void ReadAirFx(FKspAirFx& Out) const;
+	/** The firework shells in the air and their bursts (KspFirework.h, WP-UE-72). */
+	void ReadFireworks(TArray<struct FKspFirework>& Out) const;
 	/** The snapshot's camera block. */
 	const FKspCameraState& Camera() const { return CameraView; }
 	/** Runs core's editor and space center cameras (kspcore_scene_camera_enable). False without a game. */

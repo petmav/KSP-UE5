@@ -368,6 +368,18 @@ void FKspPartWindowHost::MakeWidget(FOpenWindow& Window, const FKspHudAssets* As
 		.OnTransfer_Lambda([W](const FString& Name, int32 Direction) { W->Transfers.Emplace(Name, Direction); })
 		.OnClosed_Lambda([W]() { W->bCloseRequested = true; });
 	Window.Widget->SetPosition(Window.Fraction, Window.bLeft);
+	// GameSettings.GetFireworkPresetColors: "r, g, b, a" each
+	TArray<FLinearColor> Presets;
+	for (const TCHAR* Name : { TEXT("GREEN"), TEXT("LIGHT_BLUE"), TEXT("BLUE"), TEXT("PURPLE"), TEXT("PINK") })
+	{
+		TArray<FString> Parts;
+		FKspGame::GetSetting(FString(TEXT("COLOR_FIREWORK_PRESET_")) + Name).ParseIntoArray(Parts, TEXT(","));
+		if (Parts.Num() >= 3)
+		{
+			Presets.Emplace(FCString::Atof(*Parts[0].TrimStartAndEnd()), FCString::Atof(*Parts[1].TrimStartAndEnd()), FCString::Atof(*Parts[2].TrimStartAndEnd()));
+		}
+	}
+	Window.Widget->SetPresets(Presets);
 }
 
 void FKspPartWindowHost::Update(UWorld* World, FKspSim& Sim, const FKspHudAssets* Assets)

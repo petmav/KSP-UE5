@@ -180,6 +180,7 @@ public:
 	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
 	const UKspEffectsView* GetEffects() const { return Effects; }
 	const class UKspAirFxView* GetAirFx() const { return AirFx; }
+	const class UKspFireworkView* GetFireworks() const { return Fireworks; }
 	/** The kerbals outside their ship (WP-UE-32); null until there is one. */
 	const UKspEvaView* GetEva() const { return Eva; }
 	/** Where a part's rig node is in the world (node INDEX_NONE: the part transform), false when the part is not presented. */
@@ -346,6 +347,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UKspAirFxView> AirFx;
+	UPROPERTY(Transient)
+	TObjectPtr<class UKspFireworkView> Fireworks;
 	/** Kerbals outside their ship (WP-UE-32). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspEvaView> Eva;
