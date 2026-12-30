@@ -13493,6 +13493,8 @@ landed "on Kerbin" only.
   GameData mirror; a game without the files behaves as before.
 - **Reader.** `include/ksp/terrain/biome_map.hpp` (rasters, decoded per body on first use) and `CBAttributeMapSO::GetAtt`
   (CBAttributeMapSO.cs:109) with its pixel blend. `MapSO::BilinearCoordsOf` is the coordinate step, shared with the terrain maps.
+- **Cost.** 0.24 us per `GetAtt` (unit case "the cost of a look-up", release build); the rasters of all 15 bodies, if all are asked,
+  take under 3 MB (a body is decoded when it is first asked).
 - **Who asks.** The four hooks (`ScienceEnvironment::biomeAtt`, `ContractsEnvironment::biomeNameAt`,
   `ResourceProcessingEnvironment::biomeAt`, `ResourceEnvironment::getBiomeAtt`) are now answered by core itself when a host
   leaves them empty, so there is nothing to wire and nothing to clear at the end of a session. Vessel names, the situation
