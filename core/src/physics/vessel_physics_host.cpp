@@ -29,6 +29,9 @@ struct VesselPhysicsHost::SavedHooks {
     std::function<void(ModuleGrappleNode&, std::shared_ptr<void>&)> releaseSelf;
     std::function<std::shared_ptr<IGrapplePivot>(ModuleGrappleNode&, AttachNode*)> createPivot;
     std::function<void(Vessel&)> jointChanged;
+    // WP-FIX-27
+    std::function<const void*(Part&)> attachJointOf;
+    std::function<void(Part&)> rotationJointChanged;
 };
 
 VesselPhysicsHost::VesselPhysicsHost(PhysicsWorld& world, const VesselPhysicsOptions& opts) : options(opts), world_(&world) {}
@@ -399,6 +402,8 @@ void VesselPhysicsHost::Install() {
     savedHooks_->releaseSelf = GrappleEnvironment::destroySameVesselJoint;
     savedHooks_->createPivot = GrappleEnvironment::createPivot;
     savedHooks_->jointChanged = ActiveJointPivot::jointChanged;
+    savedHooks_->attachJointOf = DockingEnvironment::attachJointOf;
+    savedHooks_->rotationJointChanged = DockingEnvironment::rotationJointChanged;
     const auto rebind = [this](Part* p) {
         if (p != nullptr && p->vessel != nullptr) RequestRebind(*p->vessel);
     };
@@ -407,6 +412,10 @@ void VesselPhysicsHost::Install() {
         return std::make_shared<int>(0);
     };
     DockingEnvironment::destroySameVesselJoint = [rebind](ModuleDockingNode& port, std::shared_ptr<void>&) { rebind(port.PartOf()); };
+    // WP-FIX-27: a part's attach joint is its own to the module (a part with a parent has one); the drive itself is read from the module
+    // when the hinge is made and at every step (ActiveJointPivot::FreePivot)
+    DockingEnvironment::attachJointOf = [](Part& p) -> const void* { return p.parent != nullptr ? &p : nullptr; };
+    DockingEnvironment::rotationJointChanged = [rebind](Part& p) { rebind(&p); };
     GrappleEnvironment::createSameVesselJoint = [rebind](ModuleGrappleNode& claw, Part&) -> std::shared_ptr<void> {
         rebind(claw.PartOf());
         return std::make_shared<int>(0);
@@ -446,6 +455,8 @@ void VesselPhysicsHost::Uninstall() {
         GrappleEnvironment::destroySameVesselJoint = savedHooks_->releaseSelf;
         GrappleEnvironment::createPivot = savedHooks_->createPivot;
         ActiveJointPivot::jointChanged = savedHooks_->jointChanged;
+        DockingEnvironment::attachJointOf = savedHooks_->attachJointOf;
+        DockingEnvironment::rotationJointChanged = savedHooks_->rotationJointChanged;
         savedHooks_.reset();
     }
     GE::onPartDeCoupleNewVesselComplete.Remove(this, &VesselPhysicsHost::OnDecoupleNewVessel);

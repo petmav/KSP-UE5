@@ -1,6 +1,7 @@
 // WP-UE-02d: include/ksp/host/part_window.hpp. C# paths are relative to decompiled/KSP-Decompiled/Assembly-CSharp/.
 #include "ksp/host/part_window.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <variant>
@@ -10,6 +11,7 @@
 #include "ksp/editor/editor_logic.hpp"
 #include "ksp/events/game_events.hpp"
 #include "ksp/input/input_lock_manager.hpp"
+#include "ksp/modules/flag_decal_background.hpp"
 #include "ksp/modules/base_event.hpp"
 #include "ksp/modules/base_field.hpp"
 #include "ksp/modules/cs_expr.hpp"
@@ -45,6 +47,9 @@ std::vector<std::string> ChooseOptions(const PartModule& m, std::string_view fie
     if (const auto* firework = dynamic_cast<const ModulePartFirework*>(&m)) {
         if (fieldName == "trailType") return firework->trailDisplay;
         if (fieldName == "burstType") return firework->burstDisplay;
+    }
+    if (const auto* flag = dynamic_cast<const FlagDecalBackground*>(&m)) {  // WP-FIX-27
+        if (fieldName == "flagSize") return const_cast<FlagDecalBackground*>(flag)->SizeOptions();
     }
     return {};
 }
@@ -203,7 +208,9 @@ BaseField* ChangeableField(Part& p, int moduleIndex, std::string_view fieldName)
     const bool range = c.Is("UI_FloatRange") && std::holds_alternative<float>(f->GetValue());
     const bool cycle = c.Is("UI_Cycle") && std::holds_alternative<int32_t>(f->GetValue()) && !c.stateNames.empty();
     const bool choose = c.Is("UI_ChooseOption") && std::holds_alternative<int32_t>(f->GetValue()) && !ChooseOptions(m, fieldName).empty();
-    return toggle || range || cycle || choose ? f : nullptr;
+    // WP-FIX-27: the firework launcher's colour pickers (UIPartActionColorPicker.cs)
+    const bool color = c.Is("UI_ColorPicker") && dynamic_cast<ModulePartFirework*>(&m) != nullptr;
+    return toggle || range || cycle || choose || color ? f : nullptr;
 }
 
 // object.Equals for the value types these controls hold (bool, float, int, string)
@@ -256,7 +263,14 @@ bool GetPartFieldControl(Part& p, int moduleIndex, std::string_view fieldName, P
     out.toggle = c.Is("UI_Toggle");
     out.cycle = c.Is("UI_Cycle");
     out.choose = c.Is("UI_ChooseOption");
-    if (out.choose) {
+    out.color = c.Is("UI_ColorPicker");
+    if (out.color) {
+        auto* firework = static_cast<ModulePartFirework*>(p.Modules()[moduleIndex]);
+        const Color now = firework->GetCurrentColor(std::string(fieldName));
+        const auto byte = [](float v) { return static_cast<int>(std::min(1.0f, std::max(0.0f, v)) * 255.0f + 0.5f); };
+        out.value = byte(now.r) * 65536 + byte(now.g) * 256 + byte(now.b);
+        out.maxValue = 0xFFFFFF;
+    } else if (out.choose) {
         out.value = std::get<int32_t>(f->GetValue());
         out.maxValue = static_cast<double>(ChooseOptions(*p.Modules()[moduleIndex], fieldName).size()) - 1.0;
     } else if (out.toggle) {
@@ -277,6 +291,18 @@ bool SetPartField(Part& p, int moduleIndex, std::string_view fieldName, double v
     BaseField* f = ChangeableField(p, moduleIndex, fieldName);
     if (f == nullptr || std::isnan(value)) return false;
     const UI_Control& c = *SceneControl(*f);
+    if (c.Is("UI_ColorPicker")) {
+        if (value < 0.0 || value > 0xFFFFFF) return false;
+        const int rgb = static_cast<int>(value);
+        const Color color(static_cast<float>(rgb >> 16 & 255) / 255.0f, static_cast<float>(rgb >> 8 & 255) / 255.0f, static_cast<float>(rgb & 255) / 255.0f, 1.0f);
+        // the colour picker (UIPartActionColorPicker, OnColorChange): the module, then every firework module of the symmetry counterparts
+        static_cast<ModulePartFirework*>(p.Modules()[moduleIndex])->OnColorChanged(color, std::string(fieldName));
+        for (Part* other : p.symmetryCounterparts)
+            for (size_t i = 0; other != nullptr && i < other->Modules().Count(); ++i)
+                if (auto* m = dynamic_cast<ModulePartFirework*>(other->Modules().GetModule(i))) m->OnColorChanged(color, std::string(fieldName));
+        if (HighLogic::LoadedSceneIsEditor && EditorLogic::fetch != nullptr) GameEvents::onEditorShipModified.Fire(EditorLogic::fetch->ship);
+        return true;
+    }
     if (c.Is("UI_Toggle")) {
         SetFieldValue(p, moduleIndex, *f, ModuleValue(value != 0.0));  // UIPartActionToggle.cs:64 OnTap
         return true;
