@@ -406,12 +406,22 @@ void ReachBiome::OnUpdate() {
     }
 }
 
+namespace {
+// v.mainBody.BiomeMap.GetAtt(v.latitude, v.longitude).name of ReachBiome.cs:85 and ReachFlightEnvelope.cs:246; sic: the C# passes the
+// vessel's degrees to GetAtt, which takes radians
+std::string MapBiomeName(const Vessel& v) {
+    const CBAttributeMapSO::MapAttribute* a = v.mainBody()->BiomeMap->GetAtt(v.latitude, v.longitude);
+    return a != nullptr ? a->name : std::string();
+}
+}  // namespace
+
 // ReachBiome.cs:79
 bool ReachBiome::checkVesselWithinBiome(Vessel* v) {
     if (!BiomeName.empty()) {
         if (v->mainBody()->BiomeMap.has_value()) {
             ContractsEnvironment& env = ContractsEnvironment::Current();
-            return env.biomeNameAt && env.biomeNameAt(v->mainBody(), v->latitude, v->longitude) == BiomeName;
+            const std::string at = env.biomeNameAt ? env.biomeNameAt(v->mainBody(), v->latitude, v->longitude) : MapBiomeName(*v);
+            return at == BiomeName;
         }
         return false;
     }
@@ -644,7 +654,8 @@ bool ReachFlightEnvelope::checkVesselWithinBiome(Vessel* v) {
     if (!BiomeName.empty()) {
         if (v->mainBody()->BiomeMap.has_value()) {
             ContractsEnvironment& env = ContractsEnvironment::Current();
-            return env.biomeNameAt && env.biomeNameAt(v->mainBody(), v->latitude, v->longitude) == BiomeName;
+            const std::string at = env.biomeNameAt ? env.biomeNameAt(v->mainBody(), v->latitude, v->longitude) : MapBiomeName(*v);
+            return at == BiomeName;
         }
         return false;
     }

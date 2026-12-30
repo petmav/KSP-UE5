@@ -12,6 +12,9 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <sstream>
+#include "ksp/orbit/orbit_driver.hpp"
+#include "ksp/terrain/biome_map.hpp"
 #include <map>
 #include <set>
 
@@ -1470,3 +1473,39 @@ TEST_CASE("wpfix9 ContractParameter.CreateID hashes the root and every child, an
         CHECK(orp.CreateID() == -1081823185959LL);
     }
 }
+
+// WP-FIX-30: ReachBiome.cs:79 over the game's biome map. The C# passes the vessel's degrees to GetAtt as they are (it takes radians); the rows are
+// tools/wpfix30/biome_reference.py's points with such large angles.
+TEST_CASE("wpfix30: a reach-biome parameter is met from the biome map") {
+    Life37 L;
+    const std::string dir = std::string(KSPCORE_TESTDATA_DIR) + "/biomes";
+    biome_maps::SetDirectories({dir});
+    Contracts::ContractsEnvironment::Current().biomeNameAt = nullptr;
+    CelestialBody& mun = L.w.Body("Mun");
+    Vessel v;
+    v.orbitDriver = std::make_unique<OrbitDriver>();
+    v.orbitDriver->orbit->referenceBody = &mun;
+    std::ifstream f(dir + "/reference.tsv");
+    REQUIRE(f.good());
+    int checked = 0;
+    for (std::string line; std::getline(f, line) && checked < 40;) {
+        std::vector<std::string> p;
+        std::stringstream s(line);
+        for (std::string part; std::getline(s, part, '\t');) p.push_back(part);
+        if (p.size() != 8 || p[0] != "mun_biome") continue;
+        const double lat = std::strtod(p[1].c_str(), nullptr), lon = std::strtod(p[2].c_str(), nullptr);
+        if (std::fabs(lat) < 4.0 && std::fabs(lon) < 4.0) continue;  // the degrees-as-radians points
+        v.latitude = lat;
+        v.longitude = lon;
+        const std::string name = p[4];
+        Parameters::ReachBiome met(&name, "Reach ");
+        CHECK(met.checkVesselWithinBiome(&v));
+        const std::string other = name == mun.BiomeMap->Attributes[0].name ? mun.BiomeMap->Attributes[1].name : mun.BiomeMap->Attributes[0].name;
+        Parameters::ReachBiome notMet(&other, "Reach ");
+        CHECK_FALSE(notMet.checkVesselWithinBiome(&v));
+        checked++;
+    }
+    CHECK(checked == 40);
+    biome_maps::SetDirectories({});
+}
+

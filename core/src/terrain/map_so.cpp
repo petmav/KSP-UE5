@@ -211,19 +211,24 @@ MapSO::BilinearCoords MapSO::ConstructBilinearCoords(float x, float y) const {
 
 // MapSO.cs:780 (System.Math.Abs/Floor/Ceiling, (int) = conv.i4)
 MapSO::BilinearCoords MapSO::ConstructBilinearCoords(double x, double y) const {
+    return BilinearCoordsOf(x, y, width_, height_);
+}
+
+// MapSO.cs:780's arithmetic for a raster that is not held as a MapSO (the biome maps: ksp/terrain/biome_map.hpp)
+MapSO::BilinearCoords MapSO::BilinearCoordsOf(double x, double y, int width, int height) {
     BilinearCoords c;
     x = std::fabs(x - dotnet::Math::Floor(x));
     y = std::fabs(y - dotnet::Math::Floor(y));
-    const double centerXD = x * static_cast<double>(width_);
+    const double centerXD = x * static_cast<double>(width);
     c.minX = dotnet::ConvToInt32(dotnet::Math::Floor(centerXD));
     c.maxX = dotnet::ConvToInt32(dotnet::Math::Ceiling(centerXD));
     c.midX = f32store(centerXD - static_cast<double>(c.minX));
-    if (c.maxX == width_) c.maxX = 0;
-    const double centerYD = y * static_cast<double>(height_);
+    if (c.maxX == width) c.maxX = 0;
+    const double centerYD = y * static_cast<double>(height);
     c.minY = dotnet::ConvToInt32(dotnet::Math::Floor(centerYD));
     c.maxY = dotnet::ConvToInt32(dotnet::Math::Ceiling(centerYD));
     c.midY = f32store(centerYD - static_cast<double>(c.minY));
-    if (c.maxY == height_) c.maxY = 0;
+    if (c.maxY == height) c.maxY = 0;
     return c;
 }
 

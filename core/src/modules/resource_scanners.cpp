@@ -10,6 +10,7 @@
 #include "ksp/events/game_events.hpp"
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/resource_processing.hpp"
+#include "ksp/celestial/flight_globals.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_module_data.hpp"
 #include "ksp/resources/part_resource_library.hpp"
@@ -103,7 +104,7 @@ void ModuleResourceScanner::DisplayAbundance() {
     const double lat = ResourceUtilities::Deg2Rad(ResourceUtilities::clampLat(v.latitude));
     const double lon = ResourceUtilities::Deg2Rad(ResourceUtilities::clampLon(v.longitude));
     std::optional<ResourceProcessingEnvironment::Biome> biome;
-    if (ResourceProcessingEnvironment::biomeAt) biome = ResourceProcessingEnvironment::biomeAt(lat, lon, *PartOf(*this));
+    biome = ResourceProcessingEnvironment::BiomeAt(lat, lon, *PartOf(*this), PartOf(*this)->vessel != nullptr ? PartOf(*this)->vessel->mainBody() : nullptr);
     const int type = Get<int32_t>("ScannerType");
     std::string defaultSituation = ResourceMap::GetDefaultSituation(static_cast<HarvestTypes>(type));
     if (biome) defaultSituation = biome->name;
@@ -507,7 +508,7 @@ void ModuleBiomeScanner::RunAnalysis() {
     const double lat = ResourceUtilities::Deg2Rad(ResourceUtilities::clampLat(v.latitude));
     const double lon = ResourceUtilities::Deg2Rad(ResourceUtilities::clampLon(v.longitude));
     std::optional<ResourceProcessingEnvironment::Biome> biome;
-    if (ResourceProcessingEnvironment::biomeAt) biome = ResourceProcessingEnvironment::biomeAt(lat, lon, *PartOf(*this));
+    biome = ResourceProcessingEnvironment::BiomeAt(lat, lon, *PartOf(*this), FlightGlobals::currentMainBody);
     std::string situationString = v.SituationText();
     std::string text = situationString;
     if (biome) {
@@ -527,7 +528,7 @@ void ModuleBiomeScanner::FixedUpdate() {
         const double lat = ResourceUtilities::Deg2Rad(ResourceUtilities::clampLat(v->latitude));
         const double lon = ResourceUtilities::Deg2Rad(ResourceUtilities::clampLon(v->longitude));
         std::optional<ResourceProcessingEnvironment::Biome> biome;
-        if (ResourceProcessingEnvironment::biomeAt) biome = ResourceProcessingEnvironment::biomeAt(lat, lon, *PartOf(*this));
+        biome = ResourceProcessingEnvironment::BiomeAt(lat, lon, *PartOf(*this), FlightGlobals::currentMainBody);
         std::string situationString = v->SituationText();
         if (biome) situationString = biome->name;
         if (ResourceMap::Instance()->IsBiomeUnlocked(v->mainBody.flightGlobalsIndex, situationString)) flag = false;

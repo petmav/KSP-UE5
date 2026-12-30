@@ -393,8 +393,9 @@ ExperimentSituations ScienceUtil::GetExperimentSituation(Vessel& v) {
 // ScienceUtil.cs:35
 std::string ScienceUtil::GetExperimentBiome(const CelestialBody& body, double lat, double lon) {
     if (body.BiomeMap.has_value()) {
-        if (!ScienceEnvironment::biomeAtt) return std::string();
-        const CBAttributeMapSO::MapAttribute* a = ScienceEnvironment::biomeAtt(body, lat * 0.01745329238474369, lon * 0.01745329238474369);
+        const double latRad = lat * 0.01745329238474369, lonRad = lon * 0.01745329238474369;
+        const CBAttributeMapSO::MapAttribute* a =
+            ScienceEnvironment::biomeAtt ? ScienceEnvironment::biomeAtt(body, latRad, lonRad) : body.BiomeMap->GetAtt(latRad, lonRad);
         return a ? a->name : std::string();
     }
     return std::string();
@@ -403,8 +404,9 @@ std::string ScienceUtil::GetExperimentBiome(const CelestialBody& body, double la
 // ScienceUtil.cs:44
 std::string ScienceUtil::GetExperimentBiomeLocalized(const CelestialBody& body, double lat, double lon) {
     if (body.BiomeMap.has_value()) {
-        if (!ScienceEnvironment::biomeAtt) return std::string();
-        const CBAttributeMapSO::MapAttribute* a = ScienceEnvironment::biomeAtt(body, lat * 0.01745329238474369, lon * 0.01745329238474369);
+        const double latRad = lat * 0.01745329238474369, lonRad = lon * 0.01745329238474369;
+        const CBAttributeMapSO::MapAttribute* a =
+            ScienceEnvironment::biomeAtt ? ScienceEnvironment::biomeAtt(body, latRad, lonRad) : body.BiomeMap->GetAtt(latRad, lonRad);
         return a ? a->displayname : std::string();
     }
     return std::string();
