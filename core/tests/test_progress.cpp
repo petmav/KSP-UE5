@@ -873,6 +873,34 @@ TEST_CASE("WP-36 ScenarioUpgradeableFacilities register, load, save and level qu
     mod.CheatFacilities();
 }
 
+// the levels go with the first scene of a game without the module, although the module's object is long deleted (.cs:117-153)
+TEST_CASE("ScenarioUpgradeableFacilities forgets a career's levels in the next game") {
+    World36 w;
+    ConfigNode saved("SCENARIO");
+    saved.AddNode("SpaceCenter/VehicleAssemblyBuilding")->AddValue("lvl", 0.5f);
+    const auto level = [] { return ScenarioUpgradeableFacilities::GetFacilityLevel(SpaceCenterFacility::VehicleAssemblyBuilding); };
+    Game next;  // no scenario modules, as a sandbox game's
+    const auto play = [&] {
+        ScenarioUpgradeableFacilities mod;
+        mod.Awake();
+        mod.OnLoad(saved);
+        CHECK(level() == 0.5f);
+    };
+    Game* const before = std::exchange(SaveEnvironment::Current().currentGame, &next);
+    play();
+    CHECK(level() == 0.5f);  // until a scene has loaded
+    GE::onLevelWasLoaded.Fire(GameScenes::SPACECENTER);
+    CHECK(level() == 1.0f);
+    play();
+    GE::onLevelWasLoaded.Fire(GameScenes::MAINMENU);
+    CHECK(level() == 1.0f);
+    // the end of the session takes the listener along
+    play();
+    ScenarioUpgradeableFacilities::ClearStatics();
+    CHECK(level() == 1.0f);
+    SaveEnvironment::Current().currentGame = before;
+}
+
 // KSCFacilityLevelText.GetText: the [Tag] replacement against GameVariables
 TEST_CASE("WP-36 KSCFacilityLevelText tag replacement") {
     World36 w;

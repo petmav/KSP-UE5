@@ -134,6 +134,9 @@ static int craft_listed(const char* craft_path, int* compatible) {
     return 0;
 }
 
+#define NO_PART_LIMIT 2147483647
+static int32_t part_limit; /* the editor's, of the last launch_craft */
+
 /* FKspCareer::Launch. Returns 1 when the flight was entered; 0 when a pre-flight check refused (its type in `check`, and the space
  * center is loaded again). `proceed_all` answers the checks that can be passed. */
 static int launch_craft(const char* craft_path, const char* site, char* check, size_t size) {
@@ -145,6 +148,14 @@ static int launch_craft(const char* craft_path, const char* site, char* check, s
     CHECK(requested_scene() == SCENE_EDITOR);
     CHECK(kspcore_scene_loaded(sim, SCENE_EDITOR) == 1);
     settle();
+    {
+        static kspcore_editor_view view;
+        memset(&view, 0, sizeof view);
+        view.struct_size = sizeof view;
+        CHECK(kspcore_editor_get(sim, &view) == 1);
+        part_limit = view.part_limit;
+        printf("part limit %d\n", (int)part_limit);
+    }
     n_seen = 0;
     r = kspcore_editor_launch(sim, site);
     CHECK(r != 0);
@@ -199,6 +210,17 @@ static void give(const char* module, const char* name, const char* text) {
     store_save(root, "persistent");
     kspcore_confignode_release(root);
     load_game(save_folder);
+}
+
+/* a new sandbox game and at once a craft in the editor and on the pad; the editor's part limit */
+static int32_t launch_from_menu(const char* from, const char* name, char* craft, size_t size) {
+    char check[64];
+    ensure_main_menu();
+    save_folder = name;
+    CHECK(kspcore_game_new(sim, KSPCORE_MODE_SANDBOX, name) == 1);
+    copy_craft(from, name, craft, size);
+    CHECK(launch_craft(craft, "LaunchPad", check, sizeof check) == 1);
+    return part_limit;
 }
 
 int main(int argc, char** argv) {
@@ -366,6 +388,7 @@ int main(int argc, char** argv) {
     CHECK(craft_listed(big, &compatible) && !compatible);
     CHECK(funds_now() == 500000.0);
     CHECK(launch_craft(craft, "LaunchPad", check, sizeof check) == 1);
+    CHECK(part_limit == 30); /* a new career's assembly building */
     /* the pause menu's "Space Center" */
     CHECK(kspcore_game_current_scene(sim) == 7);
     n_seen = 0;
@@ -415,6 +438,26 @@ int main(int argc, char** argv) {
     copy_craft(argv[7], "shell46x", locked, sizeof locked);
     CHECK(craft_listed(locked, &compatible) && compatible); /* every part is there in a sandbox game */
     CHECK(launch_craft(craft, "LaunchPad", check, sizeof check) == 1); /* no funds, no limits in a sandbox game */
+    CHECK(part_limit == NO_PART_LIMIT); /* the career's building levels went with it */
+
+    /* the shell's own way into the editor and onto the pad: from the main menu, without the space center, whose buildings would set
+     * their levels anew */
+    puts("-- a sandbox game straight into the editor after a career");
+    CHECK(kspcore_game_exit_to_main_menu(sim) == 1);
+    n_seen = 0;
+    frames(1);
+    CHECK(kspcore_scene_loaded(sim, SCENE_MAINMENU) == 1);
+    settle();
+    new_game(KSPCORE_MODE_CAREER, "shell46c");
+    CHECK(launch_from_menu(argv[5], "shell46y", craft, sizeof craft) == NO_PART_LIMIT);
+
+    puts("-- the same in the session after the career's");
+    ensure_main_menu();
+    new_game(KSPCORE_MODE_CAREER, "shell46d");
+    kspcore_sim_destroy(sim);
+    sim = kspcore_sim_create();
+    CHECK(sim != NULL);
+    CHECK(launch_from_menu(argv[5], "shell46z", craft, sizeof craft) == NO_PART_LIMIT);
 
     kspcore_sim_destroy(sim);
     kspcore_game_shutdown();

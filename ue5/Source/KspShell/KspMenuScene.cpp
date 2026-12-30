@@ -1029,6 +1029,11 @@ int32 SKspMenuScene::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 
 FReply SKspMenuScene::OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {
+	// Slate repeats the pointer's place after every change of the layout; that must not take the entry chosen with the keys away
+	if (MouseEvent.GetCursorDelta().IsNearlyZero() && !Hovered.IsNone())
+	{
+		return FReply::Unhandled();
+	}
 	Hovered = HitTest(MyGeometry, FVector2D(MyGeometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition())));
 	return FReply::Unhandled();
 }

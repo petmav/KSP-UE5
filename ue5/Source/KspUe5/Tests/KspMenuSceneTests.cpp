@@ -179,6 +179,8 @@ struct FKspMenuWindow
 	}
 	void Move(const FVector2D& To)
 	{
+		// Slate's own cursor too: it repeats that one's place after changes of the layout
+		Slate.SetCursorPos(To);
 		const FPointerEvent Event(0, To, At, TSet<FKey>(), FKey(), 0.0f, FModifierKeysState());
 		At = To;
 		Slate.ProcessMouseMoveEvent(Event);

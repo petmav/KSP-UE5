@@ -188,7 +188,9 @@ public:
 
     void OnAwake() override;                           // :106
     void OnDestroy();                                  // :117
-    void CleanUpUnmanagedData(GameScenes scn);         // :129
+    // :129. A listener of the statics, not of the object: C# keeps the destroyed object alive for it, here the runner deletes the module
+    // before the next scene has loaded
+    static void CleanUpUnmanagedData(GameScenes scn);
     static bool RegisterUpgradeable(Upgradeables::UpgradeableFacility* facilityRef, const std::string& id);   // :155
     static void UnregisterUpgradeable(Upgradeables::UpgradeableFacility* facilityRef, const std::string& id);  // :176
     static std::string GetFacilityName(SpaceCenterFacility facility);        // :184
@@ -203,12 +205,11 @@ public:
     void OnLoad(ConfigNode& node) override;                                   // :313
     void CheatFacilities();                                                   // :388
     static void Register();
-    static void ClearStatics();   // tests: protoUpgradeables / the sanitize caches
+    static void ClearStatics();   // the end of a session and the tests: protoUpgradeables, the sanitize caches, the cleanup listener
 
 private:
     ConfigNode getInitialState(const ConfigNode& node);          // :343
     ConfigNode getInitialMissionState(const ConfigNode& node);   // :362
-    bool eventsAdded_ = false;
 };
 
 }  // namespace ksp

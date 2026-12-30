@@ -1997,3 +1997,13 @@ another game root.
 **Found, not changed**: a flight that is left while core still holds a vessel it has just placed (`/setposition`) leaves the next flight of
 the same process without staging for a while; the tests run on until the hold is over.
 
+## WP-UE-65, 66 and 68 together
+
+67 rendered tests over Career, Menu, Panels, Tools, Tutorial, AirFx, Interior, Hud, FlightScreen, Effects, Editor, Shell, Input and Eva passed on the
+merged code with the real game's data (2026-12-31). Fixed on the way:
+
+- `FKspTestWorld::Tick` finishes what the shader compiler has open. A test holds the engine's loop that collects compiled shaders, so the
+  loading screen's Compile step never ended in the first run after a merge.
+- The main menu keeps an entry chosen with the arrow keys when Slate repeats the pointer's place (`SKspMenuScene::OnMouseMove`).
+- `KspUe5.Tools.Inventory` clicks between the part list and the part window to throw a part away; its old place had come to lie on a button.
+- A career's building levels in the next session: `core/STATUS.md`, last section.

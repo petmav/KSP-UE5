@@ -13436,3 +13436,12 @@ from the running game exists. State hashes did not move: `capi.flight_slice` `98
 
 **Not gated**: the host's raycast (static world plus the launch pad's trigger boxes) and which parts it visits; the Unreal tests exercise
 them in a real flight.
+
+## A career's building levels stayed for the next session (found while merging WP-UE-65 / 66 / 68)
+
+`ScenarioUpgradeableFacilities.protoUpgradeables` is static. KSP clears it with the first level loaded after the module's OnDestroy
+(`ScenarioUpgradeableFacilities.cs:117-153`): the event keeps the destroyed object alive. Here the runner deletes its modules without
+OnDestroy, so nothing cleared it. A sim started in the same process after one that ended in a career, and taken straight into the editor
+or a flight, had the career's limits (30 parts, no action groups, launch refused). Now the destructor runs OnDestroy, the listener belongs to
+the statics, and the end of a session clears them. Tests: `capi.career_shell` (fails without the fix, part limit 30) and a unit case in
+`test_progress.cpp`. Within one session the main menu's way was right before too.
