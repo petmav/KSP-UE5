@@ -4,7 +4,8 @@
  * button (KSPCORE_CMD_TUTORIAL_PRESS) and flies with keys in the input frame and with the commands of kspcore_frame.h. No condition is
  * forced.
  *
- * argv: 1 game_root  2 data_dir  3 reduced_model_dir  4 saves_dir  5 mode: list | basics | suborbital | ascent | orbit101  [6: -v]
+ * argv: 1 game_root  2 data_dir  3 reduced_model_dir  4 saves_dir  5 mode: list | basics | suborbital | ascent | orbit101 |
+ * science | munflight | mundescent | frommun | docking | asteroid1 | asteroid2 (the construction lesson: capi_tutorial_editor.c)  [6: -v]
  */
 #include <math.h>
 #include <stdint.h>
@@ -665,6 +666,93 @@ static void pilot_from_mun(player* p) {
     }
 }
 
+/* ---- WP-57b: the rendezvous trainings, by stage: "/rendezvous" puts the vessel next to the other one where a page asks for it ------- */
+
+static void map_view(player* p) { command(p, KSPCORE_CMD_MAP_VIEW, 1, 0, 0.0); }
+
+/* the first other vessel of the save: the stranded ship, the asteroid */
+static void target_other(player* p) {
+    const kspcore_snapshot_view* s = kspcore_snapshot(p->sim);
+    uint32_t i;
+    for (i = 0; s && i < s->vessel_count; ++i)
+        if (p->vessel && s->vessels[i].id != p->vessel->id) {
+            command(p, KSPCORE_CMD_SET_TARGET_VESSEL, s->vessels[i].id, 0, 0.0);
+            return;
+        }
+    printf("FAILED no other vessel\n");
+    ++failures;
+}
+
+/* "/rendezvous 1 x y z vx vy vz": relative to the other vessel */
+static void near_other(player* p, double distance) {
+    char line[128];
+    snprintf(line, sizeof line, "/rendezvous 1 %.10g 0 0 0 0 0", distance);
+    console(p, line);
+}
+
+static void pilot_docking(player* p) {
+    if (is(p, "grappleDeploy")) {
+        if (act(p) == 2) map_view(p);
+    } else if (is(p, "BeginApproach")) {
+        if (act(p) == 2) target_other(p);
+    } else if (is(p, "alignment")) {
+        if (p->page_frames == WAIT_BEFORE && enabled_button(p) < 0) near_other(p, 50000.0);
+        if (p->page_frames > WAIT_BEFORE) press_next(p);
+    } else if (is(p, "attitude3")) {
+        if (p->page_frames == WAIT_BEFORE && enabled_button(p) < 0) near_other(p, 2000.0);
+        if (p->page_frames > WAIT_BEFORE) press_next(p);
+    } else if (is(p, "beginApproach")) {
+        if (act(p) == 2) near_other(p, 50.0);
+    } else {
+        press_next(p);
+    }
+}
+
+static void pilot_asteroid1(player* p) {
+    if (is(p, "rendezvous")) {
+        if (act(p) == 2) map_view(p);
+    } else if (is(p, "precision")) {
+        const int a = act(p);
+        if (a == 2) target_other(p);
+        if (p->page_frames == WAIT_BEFORE + 10) near_other(p, 20000.0);
+    } else if (is(p, "closeToAsteroid")) {
+        if (p->page_frames == WAIT_BEFORE && enabled_button(p) < 0) near_other(p, 5000.0);
+        if (p->page_frames > WAIT_BEFORE) press_next(p);
+    } else {
+        press_next(p);
+    }
+}
+
+/* arms the claw through its part window */
+static void arm_claw(player* p) {
+    const kspcore_snapshot_view* s = kspcore_snapshot(p->sim);
+    uint32_t i;
+    for (i = 0; s && i < s->part_count; ++i) {
+        kspcore_part_window_item it[64];
+        size_t n, k;
+        if (strcmp(kspcore_game_model_name(s->parts[i].model_id), "GrapplingDevice") != 0) continue;
+        n = kspcore_part_window(p->sim, s->parts[i].id, it, 64);
+        for (k = 0; k < n && k < 64; ++k) {
+            if (verbose) printf("claw item %d %s\n", (int)it[k].kind, it[k].name);
+            if (it[k].kind == KSPCORE_PART_ITEM_EVENT && strcmp(it[k].name, "Toggle") == 0) {
+                command_text(p, KSPCORE_CMD_PART_EVENT, (int)s->parts[i].id, "Toggle");
+                return;
+            }
+        }
+    }
+    printf("FAILED the claw has no arm button\n");
+    ++failures;
+}
+
+static void pilot_asteroid2(player* p) {
+    if (is(p, "welcome")) {
+        if (p->page_frames == WAIT_BEFORE && enabled_button(p) < 0) arm_claw(p);
+        if (p->page_frames > WAIT_BEFORE + 300) press_next(p); /* the claw's animation */
+    } else if (!is(p, "BeginApproach")) {
+        press_next(p);
+    }
+}
+
 int main(int argc, char** argv) {
     kspcore_game_config cfg;
     kspcore_sim* sim;
@@ -738,6 +826,13 @@ int main(int argc, char** argv) {
     } else if (strcmp(mode, "mundescent") == 0) {
         play(sim, "F_MunFlight2", pilot_mun_descent, 30000,
              "welcome|overview|burnDOI|refineDO|warpPe|warpingPe|retroBraking|finalDescent|softLanding|summary|", NULL);
+    } else if (strcmp(mode, "docking") == 0) {
+        play_in(sim, KSPCORE_SCENE_FLIGHT, "G_Docking", pilot_docking, 20000,
+                "welcome grappleDeploy BeginApproach asteroidCatched alignment attitude3 lowerPe3 closeToAsteroid beginApproach conclusion conclusion2 conclusion3", "conclusion3");
+    } else if (strcmp(mode, "asteroid1") == 0) {
+        play(sim, "I_Asteroid1", pilot_asteroid1, 20000, "welcome rendezvous mapView attitude1 attitude2 precision attitude3 lowerPe3 closeToAsteroid conclusion", NULL);
+    } else if (strcmp(mode, "asteroid2") == 0) {
+        play(sim, "J_Asteroid2", pilot_asteroid2, 20000, "welcome grappleDeploy BeginApproach", "BeginApproach");
     } else if (strcmp(mode, "frommun") == 0) {
         play(sim, "F_MunFlight3", pilot_from_mun, 40000,
              "welcome|eva|flightPlan|readyToLaunch|liftoff|coast|circularize|howToEject|createReturn|burnReturn|warpToKerbin|prepForReentry|reentry|drogueDep|"
