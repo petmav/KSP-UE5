@@ -607,6 +607,7 @@ private:
 	friend struct FKspSettings;
 	friend struct FKspSpace;
 	friend struct FKspCommNet;
+	friend struct FKspTools;
 	FString CommStations;
 
 	void RefreshViews();

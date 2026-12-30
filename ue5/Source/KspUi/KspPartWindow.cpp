@@ -96,10 +96,20 @@ void SKspPartWindow::Construct(const FArguments& Args, const FKspHudAssets* InAs
 						+ SHorizontalBox::Slot().AutoWidth().Padding(4.0f, 0.0f, 0.0f, 0.0f)[Close]
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)[SAssignNew(Rows, SVerticalBox)]
+					+ SVerticalBox::Slot().AutoHeight()[SAssignNew(ExtraBox, SBox)]
 				]
 			]
 		]
 	];
+}
+
+void SKspPartWindow::SetExtra(const TSharedPtr<SWidget>& Widget)
+{
+	if (Extra.Pin() != Widget)
+	{
+		Extra = Widget;
+		ExtraBox->SetContent(Widget ? Widget.ToSharedRef() : SNullWidget::NullWidget);
+	}
 }
 
 FVector2D SKspPartWindow::Corner() const

@@ -11,6 +11,8 @@
 #include "KspNavball.h"
 #include "KspPartModel.h"
 #include "KspPartWindow.h"
+#include "KspToolsHost.h"
+#include "Widgets/Layout/SBox.h"
 #include "KspShell.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Misc/CommandLine.h"
@@ -80,7 +82,10 @@ FKspEditorScreen::FKspEditorScreen(UKspSimSubsystem& InSim)
 			}
 		}));
 	Window->SetVisibility(EVisibility::Collapsed);
+	ToolAssets = Assets;
+	Ui->WindowLayer->AddSlot()[SAssignNew(CatcherBox, SBox).Visibility(EVisibility::SelfHitTestInvisible)];
 	Ui->WindowLayer->AddSlot()[Window.ToSharedRef()];
+	Ui->WindowLayer->AddSlot()[SAssignNew(CursorBox, SBox).Visibility(EVisibility::SelfHitTestInvisible)];
 }
 
 FKspEditorScreen::~FKspEditorScreen()
@@ -207,6 +212,38 @@ void FKspEditorScreen::UpdateWindow()
 		Window->SetColour(Lamp->Color);
 	}
 	Window->Update(Title, Items, Resources);
+	if (FKspToolsHost* Tools = Sim.GetToolsHost())
+	{
+		Window->SetExtra(Tools->PartInventory(WindowPart));
+	}
+}
+
+void FKspEditorScreen::UpdateTools(const TSharedPtr<FKspHudAssets>& Assets)
+{
+	FKspToolsHost* Tools = Sim.GetToolsHost();
+	if (!Tools || !Sim.MutableSim())
+	{
+		return;
+	}
+	// a single part the editor holds can be clicked into a slot
+	FString Held;
+	if (const FKspEditorPart* Part = Data.View.Parts.FindByPredicate([](const FKspEditorPart& P) { return (P.Flags & KspEditorPartFlag::Held) != 0; }))
+	{
+		if (!Data.View.Parts.ContainsByPredicate([Part](const FKspEditorPart& P) { return P.ParentId == Part->Id && P.Id != Part->Id; }))
+		{
+			Held = Part->Name;
+		}
+	}
+	Tools->Update({ Sim.GetWorld(), Sim.MutableSim(), Assets, &Sim.EnsurePartAssets(), nullptr, true, Held });
+	const auto Place = [](const TSharedPtr<SBox>& Box, const TSharedPtr<SWidget>& Widget)
+	{
+		if (Box && Widget && Box->GetChildren()->GetChildAt(0) != Widget)
+		{
+			Box->SetContent(Widget.ToSharedRef());
+		}
+	};
+	Place(CatcherBox, Tools->Catcher());
+	Place(CursorBox, Tools->Cursor());
 }
 
 void FKspEditorScreen::RefreshList(bool bForce)
@@ -398,6 +435,7 @@ void FKspEditorScreen::Place()
 	{
 		ShowCheck();
 	}
+	UpdateTools(ToolAssets);
 	UpdateWindow();
 	Ui->Update(Data, State, Shown);
 }
@@ -532,6 +570,12 @@ void FKspEditorScreen::Act(FName Name, int32 A, int32 B, const FString& Text)
 		Ask(TEXT("Unsaved changes"), TEXT("The vessel has changes that are not saved."),
 			{ { "discard", TEXT("Discard them") }, { "savefirst", TEXT("Save first") }, { "cancel", TEXT("Cancel") } });
 	};
+	// a carried inventory part clicked on the part list is thrown away, as the editor's own held part is
+	if ((Name == "PartIcon" || Name == "ListClick") && Sim.GetToolsHost() && Sim.GetToolsHost()->Held().bHeld)
+	{
+		FKspTools::Discard(*Core);
+		return;
+	}
 	if (Name == "PartIcon")
 	{
 		Command(KspEditorCmd::PartIcon, 0, 0, Text);
