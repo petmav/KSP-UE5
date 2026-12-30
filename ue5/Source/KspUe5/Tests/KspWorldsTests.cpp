@@ -603,7 +603,7 @@ bool FKspWorldsLandingsTest::RunTest(const FString& Parameters)
 		Shot.SavePng(FPaths::Combine(ShotFolder(), Name + TEXT(".png")));
 		TestTrue(FString::Printf(TEXT("%s is lit (%.4f)"), *Name, Bright), Bright > 0.002);
 	};
-	/** A place on land; the wide pictures look along the bearing (degrees from north, clockwise). */
+	/** A nearly level place on land, found with core's heights; the wide pictures look along the bearing (degrees from north, clockwise): to the sea on Eve and Laythe. */
 	struct FWorld
 	{
 		const TCHAR* Name;
@@ -614,11 +614,11 @@ bool FKspWorldsLandingsTest::RunTest(const FString& Parameters)
 		double OrbitKm;
 	};
 	const FWorld Worlds[] = {
-		{ TEXT("Mun"), 2, 5.0, 30.0, 90.0, 138984.38, 25.0 },
-		{ TEXT("Minmus"), 3, 5.0, 30.0, 90.0, 40400.0, 20.0 },
-		{ TEXT("Duna"), 6, 5.0, 30.0, 90.0, 65517.859, 60.0 },
-		{ TEXT("Eve"), 5, 5.0, 30.0, 90.0, 80500.0, 100.0 },
-		{ TEXT("Laythe"), 9, 5.0, 30.0, 90.0, 52980.879, 60.0 },
+		{ TEXT("Mun"), 2, -2.8, 17.8, 0.0, 138984.38, 25.0 },
+		{ TEXT("Minmus"), 3, -28.3, 169.6, 0.0, 40400.0, 20.0 },
+		{ TEXT("Duna"), 6, 4.0, 38.5, 45.0, 65517.859, 60.0 },
+		{ TEXT("Eve"), 5, 0.6, -104.1, 315.0, 80500.0, 100.0 },
+		{ TEXT("Laythe"), 9, 5.7, -175.4, 270.0, 52980.879, 60.0 },
 	};
 	for (const FWorld& W : Worlds)
 	{

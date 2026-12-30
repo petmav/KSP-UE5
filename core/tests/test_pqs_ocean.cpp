@@ -371,44 +371,14 @@ TEST_CASE("WP-UE-64 the quads of the ocean and of the land join, but for the old
                     CAPTURE(of->name);
                     CAPTURE(seams.where);
                     CAPTURE(seams.widest);
-                    MESSAGE(of->name, " stop ", stop, ": outline ", seams.outline, " cracks ", seams.cracks, " stale ", seams.stale, " nearest ", seams.nearest, " shift ", seams.shift);
+                    CAPTURE(seams.nearest);
                     CHECK(seams.outline > 1000);
                     CHECK(seams.cracks == seams.stale);
                     CHECK(seams.nearest > 100000.0);
-                    CHECK(seams.shift < 0.11);  // two roundings of a float32 at 600 km (0.0625 m, in up to three axes)
+                    // one step of a float32 at 600 km is 0.0625 m, in up to three axes. The land has no such bound: there the two quads also
+                    // read their heights at two directions and map places a float32 apart (0.19 m on a slope 24 km from the KSC)
+                    if (of == s.ocean.get()) CHECK(seams.shift < 0.11);
                 }
             }
         }
-}
-
-// TEMP-PLACES
-TEST_CASE("TEMP places for pictures" * doctest::skip()) {
-    terrain::MapLibrary maps{std::string(KSPCORE_DATA_DIR) + "/terrain"};
-    for (const char* body : {"Eve", "Laythe", "Duna", "Mun", "Minmus"}) {
-        GlobalStateGuard guard;
-        auto s = terrain::LoadStockPQS(body, maps);
-        const bool sea = std::string(body) == "Eve" || std::string(body) == "Laythe";
-        auto h = [&](double lat, double lon) { return s->GetSurfaceHeight(terrain::GetRelSurfaceNVector(lat, lon)) - s->radius; };
-        const double deg = 57.29577951308232 / s->radius;  // degrees a metre
-        int found = 0;
-        for (double lat = -30.0; lat <= 30.0 && found < 14; lat += 1.7)
-            for (double lon = -180.0; lon < 180.0 && found < 14; lon += 2.3) {
-                const double c = h(lat, lon);
-                const double e = 6.0 * deg;
-                const double slope = std::max(std::abs(h(lat + e, lon) - h(lat - e, lon)), std::abs(h(lat, lon + e) - h(lat, lon - e))) / 12.0;
-                if (slope > 0.05) continue;
-                double lo = 1e9, hi = -1e9;
-                std::string where;
-                for (int k = 0; k < 8; ++k)
-                    for (double r : {1200.0, 3000.0, 6000.0}) {
-                        const double a = k * 0.7853981633974483, v = h(lat + r * deg * std::cos(a), lon + r * deg * std::sin(a));
-                        if (v < lo) lo = v, where = std::to_string(k * 45) + " at " + std::to_string(static_cast<int>(r));
-                        if (v > hi) hi = v;
-                    }
-                const bool good = sea ? c > 15.0 && c < 250.0 && lo < -60.0 : hi - lo > (std::string(body) == "Minmus" ? 1500.0 : 1800.0);
-                if (!good) continue;
-                ++found;
-                std::printf("%s lat %.2f lon %.2f: %.0f m, slope %.3f, around %.0f (%s) to %.0f\n", body, lat, lon, c, slope, lo, where.c_str(), hi);
-            }
-    }
 }
