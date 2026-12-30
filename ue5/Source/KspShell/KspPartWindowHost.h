@@ -66,6 +66,8 @@ private:
 		/** Transfer buttons pressed since then: resource name and KspTransfer::*. */
 		TArray<TPair<FString, int32>> Transfers;
 		TArray<FFieldChange> Changes;
+		/** Colours picked since then: module index and colour; the last one per module. */
+		TMap<int32, FLinearColor> Colours;
 		bool bCloseRequested = false;
 	};
 

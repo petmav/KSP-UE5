@@ -6,6 +6,7 @@
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_frame.h"
 #include "kspcore/kspcore_game.h"
+#include "kspcore/kspcore_lamps.h"
 #include "kspcore/kspcore_part_transfer.h"
 #include "kspcore/kspcore_view.h"
 
@@ -612,6 +613,25 @@ FString FKspSim::PartTitle(uint32 PartId) const
 	}
 	FKspFpGuard Guard;
 	return Utf8(kspcore_part_title(Handle, PartId));
+}
+
+void FKspSim::SetPartColor(uint32 PartId, int32 ModuleIndex, const FLinearColor& Color)
+{
+	if (!Handle)
+	{
+		return;
+	}
+	const FString Text = FString::Printf(TEXT("%.6f,%.6f,%.6f"), Color.R, Color.G, Color.B);
+	const FTCHARToUTF8 Utf8(*Text);
+	kspcore_command Command;
+	FMemory::Memzero(Command);
+	Command.struct_size = sizeof(Command);
+	Command.kind = KSPCORE_CMD_PART_COLOR;
+	Command.i0 = int32(PartId);
+	Command.i1 = ModuleIndex;
+	Command.text = Utf8.Get();
+	FKspFpGuard Guard;
+	kspcore_commands_submit(Handle, &Command, 1);
 }
 
 void FKspSim::SetPartField(uint32 PartId, int32 ModuleIndex, const FString& Name, double Value)

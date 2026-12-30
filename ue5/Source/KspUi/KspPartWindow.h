@@ -23,6 +23,8 @@ DECLARE_DELEGATE_TwoParams(FKspPartFlowPressed, const FString&, bool);
 DECLARE_DELEGATE_TwoParams(FKspPartTransferPressed, const FString&, int32);
 /** A moved amount slider of the editor's window: the resource's name and the slider's position 0..1 (core snaps to tenths). */
 DECLARE_DELEGATE_TwoParams(FKspPartAmountChanged, const FString&, double);
+/** A moved slider of the colour picker (the lights' "colorChanger" field): the item's module index and the colour asked for. */
+DECLARE_DELEGATE_TwoParams(FKspPartColourPicked, int32, const FLinearColor&);
 /** A pressed variant of the editor's window: its index. */
 DECLARE_DELEGATE_OneParam(FKspPartVariantPressed, int32);
 
@@ -36,9 +38,13 @@ DECLARE_DELEGATE_OneParam(FKspPartVariantPressed, int32);
  * (UIPartActionResourceTransfer.cs). The window is moved by dragging it (UIPartActionWindow.cs:1941) and can be pinned (:1951). KSP's window
  * art is not extracted: plain Slate.
  *
+ * The lights' colour (field "colorChanger", UIPartActionColorPicker.cs) is a swatch that opens three sliders, red, green and blue, in
+ * place of KSP's hue field and presets.
+ *
  * Text widgets carry tags for the tests: pw_title, pw_name_<module>_<name>, pw_value_<module>_<name>, pr_name_<resource>,
  * pr_amount_<resource>, pr_flow_<resource>. Controls by name: close, pin, event_<module>_<name>, group_<group name>, flow_<resource>,
- * in_<resource>, out_<resource>, stop_<resource>, toggle_<module>_<name>, slider_<module>_<name>.
+ * in_<resource>, out_<resource>, stop_<resource>, toggle_<module>_<name>, slider_<module>_<name>, colour_<module>_<name> (the swatch),
+ * colour_r_<module>_<name>, colour_g_..., colour_b_....
  */
 class KSPUI_API SKspPartWindow : public SCompoundWidget
 {
@@ -54,6 +60,7 @@ public:
 		/** Bound in the editor only: the resource rows then have a slider. */
 		SLATE_EVENT(FKspPartAmountChanged, OnAmount)
 		SLATE_EVENT(FKspPartVariantPressed, OnVariant)
+		SLATE_EVENT(FKspPartColourPicked, OnColour)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& Args, const FKspHudAssets* InAssets);
@@ -68,6 +75,9 @@ public:
 	bool IsPinned() const { return bPinned; }
 	void Update(const FString& Title, const TArray<FKspPartWindowItem>& Items, const TArray<FKspPartResourceRow>& Resources);
 
+	/** What the picker shows in the next Update: the colour of the part's lamp. */
+	void SetColour(const FLinearColor& InColour) { Colour = InColour; }
+
 	/** The variant selector of the next Update; empty: none. */
 	void SetVariants(const TArray<FKspEditorVariant>& InVariants) { Variants = InVariants; }
 	/** A move of a resource's amount slider, as the mouse would do it; false when the row has no slider. */
@@ -81,6 +91,7 @@ public:
 private:
 	void Rebuild(const TArray<FKspPartWindowItem>& Items);
 	void RebuildResources(const TArray<FKspPartResourceRow>& Resources);
+	void AddColourPicker(const FKspPartWindowItem& Item, const FString& Id);
 	/** The window's upper left corner in the viewport. */
 	FVector2D Corner() const;
 	TSharedRef<SWidget> TextButton(FName Name, const FString& Label, TFunction<void()> Click);
@@ -93,7 +104,13 @@ private:
 	FSimpleDelegate OnClosed;
 	FKspPartAmountChanged OnAmount;
 	FKspPartVariantPressed OnVariant;
+	FKspPartColourPicked OnColour;
 	TArray<FKspEditorVariant> Variants;
+	FLinearColor Colour = FLinearColor::White;
+	bool bPickerOpen = false;
+	/** Red, green, blue; null while the picker is closed. */
+	TSharedPtr<SSlider> ColourSliders[3];
+	TSharedPtr<SBorder> Swatch;
 	FVector2D Position = FVector2D::ZeroVector;
 	bool bRightCorner = false;
 	bool bPinned = false;

@@ -57,6 +57,9 @@ namespace
 		{ TEXT("KSP/Alpha/Cutoff"), TEXT("Masked"), Heat | RimLight },
 		{ TEXT("KSP/Alpha/Cutoff Bumped"), TEXT("Masked"), Heat | RimLight },
 		{ TEXT("KSP/Alpha/CutoffBackground"), TEXT("Masked"), Heat | RimLight },
+		// the fairing panels' shaders (ModuleProceduralFairing.cs:362-388); no .mu file names them
+		{ TEXT("KSP/Bumped Specular (Cutoff)"), TEXT("Masked"), Heat | RimLight | Specular },
+		{ TEXT("KSP/Specular (Cutoff)"), TEXT("Masked"), Heat | RimLight | Specular },
 		{ TEXT("KSP/Alpha/Translucent"), TEXT("Translucent"), Heat | RimLight },
 		{ TEXT("KSP/Alpha/Translucent Specular"), TEXT("Translucent"), Heat | RimLight | Specular | SpecAlpha },
 		{ TEXT("KSP/Specular (Transparent)"), TEXT("Translucent"), Heat | RimLight | Specular | SpecAlpha },
@@ -470,7 +473,10 @@ UMaterialInstanceDynamic* UKspPartAssets::MakeMaterial(const FKspMaterialData& D
 	}
 	// the game's own numbers (gamma values): the master does the shader's arithmetic
 	const uint32 Shade = Rule->Shade;
-	Material->SetVectorParameterValue(TEXT("Color"), Colour(TEXT("_Color"), FLinearColor::White));
+	// the additive shaders tint with _TintColor where the others have _Color
+	Material->SetVectorParameterValue(TEXT("Color"), Data.Colors.Contains(FName(TEXT("_TintColor"))) && FCString::Strcmp(Rule->Master, TEXT("Additive")) == 0
+		? Colour(TEXT("_TintColor"), FLinearColor::White) : Colour(TEXT("_Color"), FLinearColor::White));
+	Material->SetVectorParameterValue(TEXT("BurnColor"), Colour(TEXT("_BurnColor"), FLinearColor::White));
 	Material->SetVectorParameterValue(TEXT("EmissiveColor"), Colour(TEXT("_EmissiveColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f)));
 	Material->SetVectorParameterValue(TEXT("SpecColor"), (Shade & Specular) ? Colour(TEXT("_SpecColor"), FLinearColor(0.5f, 0.5f, 0.5f, 1.0f)) : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 	Material->SetScalarParameterValue(TEXT("Shininess"), Scalar(TEXT("_Shininess"), Rule->Shininess));

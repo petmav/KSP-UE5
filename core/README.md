@@ -618,6 +618,7 @@ contract into FMA.
 | `include/ksp/host/audio_host.hpp`, `include/kspcore/kspcore_audio.h` | WP-49b: feeds it from the running game and serves it to the shell through the C ABI (`src/capi/kspcore_audio.cpp`) |
 | `include/ksp/modules/lighting_modules.hpp`, `include/ksp/parts/part_visuals.hpp` (WP-48a) | `ModuleLight`, `ModuleColorChanger`, `ModuleStatusLight`; the Light components and written material colours of a `PartModel` |
 | `include/kspcore/kspcore_lamps.h`, `include/ksp/host/lamps_host.hpp` (WP-48a) | lamps and material colours of the flight or editor parts for a shell; command 360 (colour picker) (`src/host/lamps_host.cpp`) |
+| `include/kspcore/kspcore_fairing.h`, `include/ksp/host/fairing_panels.hpp` (WP-UE-48) | the panels of procedural fairings as meshes for a shell, on their part and after the jettison (`src/host/fairing_panels.cpp`); tested in `tests/test_fairing_colliders.cpp` |
 | `src/host/career_host.hpp` | WP-46b: the career of the hosted game, shared by the flight, space center and editor scenes (ScenarioModules, seams, facilities, write-back into the game); commands 16 (recover) and 17 (exit to the space center) in `kspcore/kspcore_frame.h` |
 | `include/kspcore/kspcore_career.h` | WP-46c: the experiment result dialog and its questions, the editor's entry purchase of a part and the mission summary of a recovery as queries plus commands 112-127 |
 | `src/host/science_dialog.hpp` | WP-46c: the data side of ExperimentsResultDialog (pages, choices, transmit / overwrite / transfer questions) over the ScienceEnvironment seams |

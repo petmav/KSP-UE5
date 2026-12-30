@@ -12,6 +12,7 @@
 
 #include "ksp/config/config_node.hpp"
 #include "ksp/host/fairing_colliders.hpp"
+#include "ksp/host/fairing_panels.hpp"
 #include "ksp/modules/fairing_panel.hpp"
 #include "ksp/modules/module_procedural_fairing.hpp"
 #include "ksp/physics/physical_object.hpp"
@@ -309,4 +310,82 @@ TEST_CASE("WP-FIX-19 a fairing keeps its wall over a save and a load, and has no
         if (jettisoned) CHECK(hit < 0.0);
         else CHECK(hit == doctest::Approx(4.0).epsilon(0.01));
     }
+}
+
+// WP-UE-48: what a shell draws (kspcore_fairing.h): every panel as a mesh, on the part and then on the body that carries it
+TEST_CASE("WP-UE-48 the panels of a fairing are listed with their meshes, and keep them when they are jettisoned") {
+    if (!wp20b::GameAvailable()) return;
+    ConfigNode::NodePtr node = FairingNode(kClosed, false);
+    node->AddValue("TextureURL", "Squad/Parts/Aero/fairings/fairings_diff");
+    node->AddValue("TextureNormalURL", "Squad/Parts/Aero/fairings/fairings_normals");
+    node->AddValue("CapTextureURL", "Squad/Parts/Aero/fairings/fairingsCap");
+    Scene s(node);
+    ksp::host::FairingPanelLists lists;
+    lists.Begin();
+    lists.AddPart(*s.part, 7);
+    const std::vector<kspcore_fairing_panel> on = lists.End();
+    REQUIRE(on.size() == 6);
+    int caps = 0;
+    for (const kspcore_fairing_panel& p : on) {
+        CAPTURE(p.id);
+        CHECK(p.part_id == 7);
+        CHECK((p.flags & KSPCORE_FAIRING_FLYING) == 0);
+        REQUIRE(p.vertex_count > 3);
+        REQUIRE(p.index_count % 3 == 0);
+        REQUIRE(p.normals != nullptr);
+        REQUIRE(p.uvs != nullptr);
+        for (uint32_t i = 0; i < p.index_count; ++i) REQUIRE((p.indices[i] >= 0 && static_cast<uint32_t>(p.indices[i]) < p.vertex_count));
+        const bool cap = (p.flags & KSPCORE_FAIRING_CAP) != 0;
+        caps += cap ? 1 : 0;
+        CHECK(std::string(p.texture) == (cap ? "Squad/Parts/Aero/fairings/fairingsCap" : "Squad/Parts/Aero/fairings/fairings_diff"));
+        // the wall reaches the radius of its cross sections (part space: position + vertex)
+        double widest = 0.0, low = 1e9, high = -1e9;
+        for (uint32_t v = 0; v < p.vertex_count; ++v) {
+            const double x = p.position[0] + p.positions[3 * v], y = p.position[1] + p.positions[3 * v + 1] - 10.0, z = p.position[2] + p.positions[3 * v + 2];
+            widest = std::max(widest, std::sqrt(x * x + z * z));
+            low = std::min(low, y);
+            high = std::max(high, y);
+        }
+        CHECK(widest <= 1.0 + 1e-4);
+        CHECK(low > -0.2);
+        CHECK(high < Tip() + 0.2);
+    }
+    CHECK(caps == 2);
+    // the same panels, the same meshes and ids on the next read
+    lists.Begin();
+    lists.AddPart(*s.part, 7);
+    const std::vector<kspcore_fairing_panel> again = lists.End();
+    REQUIRE(again.size() == on.size());
+    for (size_t i = 0; i < on.size(); ++i) {
+        CHECK(again[i].id == on[i].id);
+        CHECK(again[i].positions == on[i].positions);
+    }
+    s.fairing->DeployFairing();
+    CHECK(s.fairing->Panels.empty());
+    REQUIRE(s.fairings->Bodies().size() == 6);
+    auto flying = [&]() {
+        lists.Begin();
+        lists.AddPart(*s.part, 7);
+        for (const FairingColliders::Flying& f : s.fairings->Bodies())
+            lists.AddBody(f, s.World().GetPosition(f.id), s.World().GetRotation(f.id).ToQuaternionf());
+        return lists.End();
+    };
+    const std::vector<kspcore_fairing_panel> off = flying();
+    REQUIRE(off.size() == 6);
+    for (const kspcore_fairing_panel& p : off) {
+        CAPTURE(p.id);
+        CHECK(p.part_id == 0);
+        CHECK((p.flags & KSPCORE_FAIRING_FLYING) != 0);
+        const auto was = std::find_if(on.begin(), on.end(), [&](const kspcore_fairing_panel& q) { return q.id == p.id; });
+        REQUIRE(was != on.end());
+        CHECK(was->vertex_count == p.vertex_count);
+        // at the jettison a panel is where it was on the part (the part's frame is the physics frame's origin)
+        const Vector3d expected = s.Vp().PartState(*s.part).position + s.Vp().PartState(*s.part).rotation * Vector3d(was->position[0], was->position[1], was->position[2]);
+        CHECK((Vector3d(p.position[0], p.position[1], p.position[2]) - expected).magnitude() < 0.05);
+    }
+    s.Tick(50);
+    const std::vector<kspcore_fairing_panel> later = flying();
+    REQUIRE(later.size() == 6);
+    for (size_t i = 0; i < later.size(); ++i)
+        CHECK((Vector3d(later[i].position[0], later[i].position[1], later[i].position[2]) - Vector3d(off[i].position[0], off[i].position[1], off[i].position[2])).magnitude() > 0.01);
 }

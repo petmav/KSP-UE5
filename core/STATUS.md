@@ -13114,3 +13114,9 @@ The Unreal half of WP-50b (`ue5/STATUS.md`). Core got one addition: `kspcore_set
 key codes of a `GameSettings` key binding by its field name, for the keys the shell reads itself; checked in `capi.settings_screen`, which
 passed in an own run. No state hash path changed. Left: the input device reports no joystick names or axes; the shell passes no keyboard
 locale name and no Making History.
+
+## WP-UE-48: fairing panels for the shell (branch `wpue48`)
+
+`include/kspcore/kspcore_fairing.h` (`kspcore_fairing_panels`): the panels of every fairing as meshes, on their part while closed and
+with their body's pose after the jettison (`host/fairing_panels.hpp`). One unit test in `tests/test_fairing_colliders.cpp`. No
+simulation code changed. The Unreal side, and the open finding on ComSat Lx's lower panels, are in `ue5/STATUS.md`.
