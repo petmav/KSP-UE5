@@ -17,5 +17,8 @@ std::unique_ptr<ScenarioModule> MakeTutorialMunFlight1();
 std::unique_ptr<ScenarioModule> MakeTutorialMunDescent();
 std::unique_ptr<ScenarioModule> MakeTutorialFromMun();
 std::unique_ptr<ScenarioModule> MakeTutorialScience();
+std::unique_ptr<ScenarioModule> MakeTutorialDocking();
+std::unique_ptr<ScenarioModule> MakeTutorialAsteroid1();
+std::unique_ptr<ScenarioModule> MakeTutorialAsteroid2();
 
 }  // namespace ksp::tutorial
