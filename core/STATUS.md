@@ -13194,3 +13194,19 @@ What the shell has to do: nothing. The panels it draws are where core has them.
 whether the lower halves are turned back for one step (97.98 m/s, then 69.9 back). The same for Z-MAP Satellite Launch Kit in a 200 km orbit (7.20 m/s, no contact expected).
 
 Left: the shell draws the tube and the far end of struts and fuel lines at the prefab's place; Unreal was not run in this package.
+
+## WP-FIX-27: turning docking port, flag parts, fireworks, mission kerbals and the runway, part upgrades (branch `wpfix27`, from main `960df675d`)
+
+**Docking port rotation** (`ModuleDockingNode.cs:1539` UpdateAlignmentRotation, `ConfigurableJointExtensions.SetTargetRotationLocal`). The docker's attach joint is a driven hinge while a port is unlocked or still turning, a weld otherwise (`physics/active_joint.cpp`, `vessel_physics.cpp`; `PivotSpec::driven`). A port goes to 15 degrees either way (`hardMinMaxLimits`, `:138`); the two ports' angles add (`JointTargetAngle`); both ports turn and use electric charge, as in the C#. The hosted part window now fires `onPartActionUIShown`, without which "Target Angle" and "Inverted" were never offered. In a host with no model file for the port (the repository's mirror) the port's turning ring is taken to be the part's own frame. Deviations: the hinge's zero is the pose at which the bodies are made, so after an undock and redock it does not jump to the absolute target angle (KSP keeps `cachedInitialAngle`); the drive spring is `PartJoint.stiffness` with a damper of 0.05 of it, not PhysX's ConfigurableJoint. Never compared with the running game.
+
+**Flag parts** (`modules/flag_decal_background.*`, `FlagDecalBackground.cs`): the chosen size, orientation and variant set mass and price; a structural panel is a part with its own body and cube drag, a flag cloth stays physicsless. `part_window` offers the size names.
+
+**Fireworks** (`include/kspcore/kspcore_firework.h`, `host/fireworks.cpp`, `ModulePartFirework.cs:473`): a launched shell is a rigid body (the prefab's CapsuleCollider, radius 0.1, height 0.25, read from the install by `tools/wpfix27/shell_prefab.py`), leaves along the cannon object, pushes the launcher back, and after "Flight Duration" bursts for "Burst Duration"; position, velocity, times and colours are published by `kspcore_fireworks`. The five colours can be set through the part window (`KSPCORE_PART_CONTROL_COLOR`, value 0xRRGGBB). Deviations: a solid cylinder's inertia stands in for PhysX's; in the mirror the cannon is the part itself. Sounds are not done.
+
+**Missions**: `kspcore_sc_set_prefab_data` installs the kerbal name tables at once, so a mission's start can generate kerbals (`ActionCreateKerbal` without a name). The tables of an unmodded install are in `testdata/crew-names/` (origin and sha256 in `crew_names.sources.json`). Craft also start on the runway (`GameHost::MissionSpawnPose`).
+
+**Part upgrades**: an unmodded `GameData` (533 cfg files) has no `PARTUPGRADE` and no `UPGRADES` node, so nothing was ported.
+
+**For the Unreal shell**: draw the shells and bursts from `kspcore_fireworks`, give the colour controls a picker, turn the port's model (core sets its local rotation only in a hosted model), and hand over the name tables before a mission starts.
+
+**Numbers** (own runs, Windows RelWithDebInfo): 35 of 35 tests of the run over `unit.*` (1,344 cases, seeds 11, 27, 42 included), `capi.free_joints`, `mission`, `firework`, `flight_slice`, `kerbalx_orbit`, `docking`, `editor`, `editor_vehicle`, `fairing_deploy`, `career_shell`, `construction`, `part_transfer`, `panels`, `processing`, `lights`, `inventory` and `tools.wpfix20_unset_hooks` passed. State hashes unchanged (`capi.flight_slice` `98776b45d794cd63`, `capi.kerbalx_orbit` `ed25afc287f3686e`). `capi.free_joints` turn: 5.050 deg after 2 s, limit 15, 10 after the reversal; firework shell 49.996 m/s. Not run: the complete suite on this PC (CI), Unreal.
