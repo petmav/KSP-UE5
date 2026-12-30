@@ -9,3 +9,7 @@
 ## Steps
 - [ ] core: prefab values, aero + surface state, host, ABI, python reference gate
 - [ ] ue: flames/vapour, surface particles, sound, tests, pictures
+
+## State at the end
+
+Core port and gate, ABI, bridge, material, view, particle hook, sound and the AirFx tests done. See the STATUS sections.
