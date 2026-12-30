@@ -277,7 +277,7 @@ bool FKspCareerBiomeScienceTest::RunTest(const FString& Parameters)
 	}
 	Tick(150);
 	// down the road from the pad: the grass west of the space center
-	for (const TCHAR* Line : { TEXT("/cheat nocrashdamage on"), TEXT("/cheat unbreakablejoints on"), TEXT("/setposition Kerbin 0.0 -77.5 4") })
+	for (const TCHAR* Line : { TEXT("/cheat nocrashdamage on"), TEXT("/cheat unbreakablejoints on"), TEXT("/setposition Kerbin 0.0 -77.5 6") })
 	{
 		const FKspConsoleReply Reply = FKspDebug::Execute(*Sim->MutableSim(), Line);
 		TestEqual(FString(Line) + TEXT(": ") + Reply.Text, Reply.Status, int32(KspConsoleStatus::Ok));
@@ -341,6 +341,8 @@ bool FKspCareerBiomeScienceTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("picture"), FImageUtils::SaveImageByExtension(*File, FImageView(Pixels.GetData(), 1280, 720)));
 	}
 	Director->Shutdown();
+	// the other career tests start core with their own configuration
+	FKspGame::Shutdown();
 	return true;
 }
 
