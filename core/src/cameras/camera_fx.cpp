@@ -81,26 +81,26 @@ Fade::Fade(std::unique_ptr<CameraFXModule> fxModule, float duration_, float fall
     T = T0;
 }
 
-// Fade.cs:36
+// CameraFXModules/Fade.cs:36
 void Fade::OnFXAdded(CameraFXCollection& host) {
     T0 = CameraFXCollection::Now();
     T = T0;
     host_ = &host;
 }
 
-// Fade.cs:48
+// CameraFXModules/Fade.cs:48
 Vector3f Fade::UpdateLocalPosition(const Vector3f& defaultPos, const Vector3f& currPos, float m, Views viewMask) {
     UpdateFade(CameraFXCollection::Now());
     return fxMod_->UpdateLocalPosition(defaultPos, currPos, f32store(fx(m) * fx(fxScale)), viewMask);
 }
 
-// Fade.cs:54
+// CameraFXModules/Fade.cs:54
 Quaternionf Fade::UpdateLocalRotation(const Quaternionf& defaultRot, const Quaternionf& currRot, float m, Views viewMask) {
     UpdateFade(CameraFXCollection::Now());
     return fxMod_->UpdateLocalRotation(defaultRot, currRot, f32store(fx(m) * fx(fxScale)), viewMask);
 }
 
-// Fade.cs:60
+// CameraFXModules/Fade.cs:60
 void Fade::UpdateFade(float t) {
     T = t;
     const float x = Mathf::Clamp01(f32store((fx(T) - fx(T0)) / fx(duration)));
