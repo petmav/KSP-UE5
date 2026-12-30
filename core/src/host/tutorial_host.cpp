@@ -129,7 +129,9 @@ void TutorialHost::Update(float deltaTime) {
     }
     for (TutorialScenario* t : modules) {
         if (!t->Started()) {
-            if (t->DestroyRequested() || !FlightGlobals::ready || FlightGlobals::ActiveVessel == nullptr) continue;
+            if (t->DestroyRequested()) continue;
+            // a lesson of the flight waits for the vessel; TutorialScenario.Start waits for nothing elsewhere
+            if (HighLogic::LoadedScene() == GameScenes::FLIGHT && (!FlightGlobals::ready || FlightGlobals::ActiveVessel == nullptr)) continue;
             if (!listening_) {  // added after the runner's listener, so it runs before the modules are destroyed
                 events::GameEvents::onGameSceneLoadRequested.Add(this, &TutorialHost::OnSceneLoadRequestedEvent);
                 listening_ = true;

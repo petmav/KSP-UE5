@@ -3470,6 +3470,7 @@ bool GameHost::Frame(double dtReal) {
             im.CommNetFrame(Time::timeScale == 0.0f ? 0.0 : dtReal * static_cast<double>(Time::timeScale));  // WP-39c
             // Time.deltaTime = unscaled x timeScale: the pause menu's timeScale 0 stops physics and leaves Update running
             im.loop->Frame(Time::timeScale == 0.0f ? 0.0f : static_cast<float>(dtReal));
+            if (!im.flight) im.tutorial->Update(static_cast<float>(dtReal));  // WP-57b: the lessons of the space center and the VAB
             im.UpdateCareerDialogs();
             Vessel::DestroyDead();  // Unity destroys what Object.Destroy was called on at the end of the frame
             ++im.frameCount;
