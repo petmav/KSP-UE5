@@ -1,7 +1,9 @@
-# WP-UE-11f: the scene's light on by default
+# WP-UE-11f: the scene's light on by default (done 2026-12-30)
 
-- Cause of the Surfaces failure (read from the recorded numbers of the last run and the engine's source; to be confirmed by the new test):
-  the picture helper's sRGB target made the tone mapper encode twice (0.06 shown as 0.026), the test left MPC_Ksp.Sun at its default,
-  and a cast shadow took light away in linear light.
-- Design: no post-process pass any more. Every lit master works out its shadowed and its lit value in gamma space (KspMaterialLight.h).
-- Code written (generators, UKspSceneLight, space center, lamps, tests). Next: first build, materials, Surfaces + ShaderFormula.
+- [x] Cause of the Surfaces failure: four of them, see `STATUS.md` "Scene light" (picture target, sun direction in the test, cast shadows,
+  the sun's colour bytes)
+- [x] No post-process pass any more: every lit master works out its shadowed and its lit value (`KspMaterialLight.h`)
+- [x] The terrain shader's own highlight (`Tools/print_shader.py` reads which formula the game compiled in)
+- [x] Space center with the light of its scene; the lamps and the glow of the air follow the light's unit
+- [x] Pictures before / after in `Saved/Shots/wpue11f`; rendered groups pass; state hashes unchanged
+- [ ] A look by a person; a comparison with pictures of the running game

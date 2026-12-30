@@ -350,7 +350,8 @@ void UKspSkyView::PlaceBody(const FKspScaledBodyAsset& Asset, const FKspSkyFrame
 		if (UMaterialInstanceDynamic* Material = Cast<UMaterialInstanceDynamic>(Component->GetMaterial(0)))
 		{
 			Material->SetVectorParameterValue(TEXT("SunDirection"), FLinearColor(ToSun.X, ToSun.Y, ToSun.Z, 0.0f));
-			Material->SetScalarParameterValue(TEXT("SunLux"), SunLux);
+			// what makes a white surface white: the glow of the air around a planet (M_KspAtmoRim) is a part of it
+			Material->SetScalarParameterValue(TEXT("SunLux"), Frame.Light ? UE_PI : SunLux);
 			Material->SetScalarParameterValue(TEXT("FadeOpacity"), Opacity);
 			Material->SetScalarParameterValue(TEXT("AirInFront"), bSurfaceHaze && !bDominant && !Frame.bMap ? 1.0f : 0.0f);
 			Material->SetScalarParameterValue(TEXT("OceanOpacity"), OceanOpacity);
