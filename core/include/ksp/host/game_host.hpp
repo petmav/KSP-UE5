@@ -48,6 +48,7 @@ class PanelsHost;       // src/host/panels_host.hpp (WP-43d)
 class ActionPanelView;  // src/host/action_panel.hpp (WP-43d)
 
 class MissionHost;
+class TutorialHost;  // src/host/tutorial_host.hpp (WP-57a)
 class EvaHost;
 class InventoryHost;  // src/host/inventory_host.hpp (WP-33b)
 class SpaceCenterHost;
@@ -145,6 +146,10 @@ public:
     // missions (WP-54e, src/host/mission_host.cpp)
     bool StartMission(const std::string& folder, int type, int flags);
     MissionHost& Missions();
+    // the tutorials (WP-57a, src/host/tutorial_host.cpp)
+    TutorialHost& Tutorial();
+    int TrainingCount(int set);
+    bool StartTraining(int set, const std::string& name, bool restart);
     // kerbals outside (WP-32b, src/host/eva_host.cpp); throws outside flight
     EvaHost& Eva();
     InventoryHost& Inventory();  // kspcore_inventory.h; throws outside a flight or editor scene

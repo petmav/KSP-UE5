@@ -25,6 +25,7 @@
 #include "scene_hooks.hpp"
 #include "eva_host.hpp"
 #include "mission_host.hpp"
+#include "tutorial_host.hpp"
 #include "career_host.hpp"
 #include "ksp/ui/settings_screen.hpp"
 #include "ksp/host/lamps_host.hpp"
@@ -414,6 +415,7 @@ std::u16string Utf8ToUtf16(const char* s) {
 struct GameHost::Impl : MissionHostScene {
     // WP-54e: the mission system and what it asks of the scene (mission_host.cpp)
     std::unique_ptr<MissionHost> missions;
+    std::unique_ptr<TutorialHost> tutorial;  // WP-57a (tutorial_host.hpp)
     CommNetHost commnet;  // WP-39c (ksp/host/commnet_host.hpp): the communication network of the scene
     void CommNetFrame(double dt);
     CareerHost career;  // WP-46b (career_host.hpp): the ScenarioModules of the flight, space center and editor scenes
@@ -834,6 +836,9 @@ GameHost::Impl::Impl() {
     tap = std::make_unique<Tap>(this);
     sceneLog = std::make_unique<SceneLog>();
     missions = std::make_unique<MissionHost>(*this);
+    tutorial = std::make_unique<TutorialHost>(GameProcess::Config().gameRoot, GameProcess::Config().dataDir, GameProcess::Config().savesDir, [this] {
+        if (flight) flight->EnterMapView();
+    });
     spaceCenter = std::make_unique<SpaceCenterHost>(career);
 }
 
@@ -893,6 +898,7 @@ GameHost::Impl::~Impl() {
     EndScene();
     runner.reset();
     missions.reset();
+    tutorial.reset();
     FlightGlobals::Clear();
     Vessel::SpawnedVessels().clear();
     FlightDriver::ResetStatics();
@@ -1907,6 +1913,7 @@ void GameHost::Impl::Flight::FixedUpdateScript() {
     KSP_FRAME_LAP("fixed: delta-v");
     ReadWarpInput();
     tw.ResumeAfterFixedUpdate();  // Unity's WaitForFixedUpdate pass, after the physics step: autoWarpTo (TimeWarp.cs:760, :804)
+    im.tutorial->FixedUpdate();  // WP-57a
     ++im.fixedSteps;
     ++im.fixedStepsLast;
 }
@@ -2007,6 +2014,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     ModuleTripLogger::TickAll();
     eva->Update(im.unscaledDeltaTime);  // WP-32b: KerbalEVA.Update
     im.missions->Update();  // MissionSystem.Update (MissionSystem.cs:133): nothing without a mission
+    im.tutorial->Update(Time::deltaTime);  // WP-57a: TutorialScenario.Update, nothing without one
     SyncVesselComponents();
     KSP_FRAME_LAP("update: physics bubble");
     if (solver) {
@@ -2039,6 +2047,7 @@ void GameHost::Impl::Flight::UpdateScript() {
 void GameHost::Impl::Flight::LateUpdateScript() {
     KSP_FRAME_LAP("loop: animations, coroutines");
     bubble->LateUpdate();
+    im.tutorial->LateUpdate();  // WP-57a
     eva->LateUpdate();  // WP-32b
     partTransfer.LateUpdate(InputEnvironment::Input().GetKeyUp(KeyCode::Escape));  // WP-43b: PartItemTransfer.LateUpdate
     ModuleDockingNode::UpdateAll(true);  // ModuleDockingNode.cs:1301, ModuleGrappleNode.cs:500
@@ -2167,6 +2176,35 @@ void GameHost::Impl::InventoryFrame() {
 EvaHost& GameHost::Eva() {
     if (!impl_->flight || !impl_->flight->eva) throw std::logic_error("no flight is running");
     return *impl_->flight->eva;
+}
+
+TutorialHost& GameHost::Tutorial() { return *impl_->tutorial; }
+
+// ScenarioLoadDialog is a main menu dialog: reading the saves clears the persistent ids, so no scene may be running
+int GameHost::TrainingCount(int set) {
+    try {
+        if (impl_->flight || impl_->tracking || impl_->editor || impl_->spaceCenter->Active())
+            throw std::runtime_error("the training list belongs to the main menu: a scene is running");
+        return impl_->tutorial->List(set);
+    } catch (const std::exception& e) {
+        error_ = std::string("kspcore_training_count: ") + e.what();
+        return -1;
+    }
+}
+
+// The dialog's save becomes the current game and is started (Game.Start), as in MainMenu.cs:622-668
+bool GameHost::StartTraining(int set, const std::string& name, bool restart) {
+    try {
+        // from the main menu: a running scene ends first (and Game.Load / Start need a ScenarioRunner)
+        if (!impl_->runner || impl_->flight || impl_->tracking || impl_->editor || impl_->spaceCenter->Active()) impl_->StartScene(GameScenes::MAINMENU);
+        const std::shared_ptr<Game> game = impl_->tutorial->Load(set, name, restart);
+        impl_->saveFolder = HighLogic::SaveFolder();
+        game->Start();
+        return true;
+    } catch (const std::exception& e) {
+        error_ = std::string("kspcore_training_start: ") + e.what();
+        return false;
+    }
 }
 
 bool GameHost::StartMission(const std::string& folder, int type, int flags) {
@@ -2367,6 +2405,7 @@ void GameHost::Impl::EndScene() {
     recovery.reset();
     StopSceneCamera();  // WP-47b: before the editor and the scene's bodies
     if (missions) missions->OnSceneEnd();
+    if (tutorial) tutorial->SceneEnd();  // WP-57a: while the scene's scenario modules exist
     commnet.SceneEnd();  // WP-39c: while the scene's vessels and scenario modules exist
     if (spaceCenter) spaceCenter->End();
     career.End();  // WP-46b: while the scene's vessels still exist
@@ -2417,6 +2456,7 @@ void GameHost::Impl::ApplyCommands() {
         const kspcore_command c = commands.front();
         commands.pop_front();
         if (tracking && tracking->Command(c)) continue;  // WP-44c
+        if (tutorial->Command(c) || !tutorial->Allows(c)) continue;  // WP-57a: its window's button; its input locks
         Vessel* av = FlightGlobals::ActiveVessel;
         if (!CommNetAllows(commnet, c)) continue;  // WP-39c
         switch (c.kind) {

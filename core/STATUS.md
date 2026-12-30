@@ -13210,3 +13210,35 @@ Left: the shell draws the tube and the far end of struts and fuel lines at the p
 **For the Unreal shell**: draw the shells and bursts from `kspcore_fireworks`, give the colour controls a picker, turn the port's model (core sets its local rotation only in a hosted model), and hand over the name tables before a mission starts.
 
 **Numbers** (own runs, Windows RelWithDebInfo): 35 of 35 tests of the run over `unit.*` (1,344 cases, seeds 11, 27, 42 included), `capi.free_joints`, `mission`, `firework`, `flight_slice`, `kerbalx_orbit`, `docking`, `editor`, `editor_vehicle`, `fairing_deploy`, `career_shell`, `construction`, `part_transfer`, `panels`, `processing`, `lights`, `inventory` and `tools.wpfix20_unset_hooks` passed. State hashes unchanged (`capi.flight_slice` `98776b45d794cd63`, `capi.kerbalx_orbit` `ed25afc287f3686e`). `capi.free_joints` turn: 5.050 deg after 2 s, limit 15, 10 after the reversal; firework shell 49.996 m/s. Not run: the complete suite on this PC (CI), Unreal.
+
+## WP-57a: the tutorials, core half: the frame, the list and four flight lessons (branch `wp57`)
+
+What: `TutorialScenario.cs`, `KerbalInstructor.cs` as data (`include/ksp/tutorial/`, `src/tutorial/`), the main menu's training and scenario
+lists and their start (`ScenarioLoadDialog`, `MainMenu.OnScenarioLoadDismiss`, `src/host/tutorial_host.cpp`), the lessons `TutorialFlightBasics`,
+`TutorialFlightSuborbital`, `TutorialAscent`, `TutorialOrbit101`, and `include/kspcore/kspcore_tutorial.h` (additions only; commands 450, 451).
+A lesson runs as the ScenarioModule its save names; a game without one runs as before (the command gate only asks while a lesson runs).
+
+Tests: `capi.tutorial_list`, `_basics`, `_suborbital`, `_orbit101`, `_ascent` (`tests/capi/capi_tutorial.c`: a scripted player that reads the
+window and the HUD models and acts with keys and commands), `tests/test_tutorial_frame.cpp`. The vessels' reduced models are
+`tests/data/wp57` (origins and sha256 in `mucollider_reference.json`), the stock saves in the mirror (`saves/PROVENANCE.txt`).
+Own run (Windows, after merging main): the five `capi.tutorial_*` tests passed, the frame tests 2 cases / 25 assertions.
+Basic Flight ran 8536 frames, Suborbital 23606, both to completion; the ascent stops at `circularize` after 9607 frames.
+
+Deviations:
+- The map view's navball toggle (`NavBallToggle`) is kept by the tutorial host; it locks nothing.
+- The lesson's input locks are applied to the shell's commands only while a lesson runs; KSP's widgets do this themselves.
+- Flight lessons have no `OnSave` in KSP either: a reload starts the lesson again.
+- A training whose options forbid the autosave writes no `persistent.sfs` (as the menu, which ignores the save's result).
+
+What the shell has to do: the two lists (title, description, banner png, restart for `resumable` entries), the window from
+`kspcore_tutorial_get_window` (items in order, rect, buttons send command 450 with index and serial), the instructor's portrait with the
+asked animation and voice clip, the navball button (451), and `locked` / `navball_*` for greyed widgets. A lesson marks nothing on screen;
+its navball target is the normal target marker.
+
+Left:
+- "Go For Orbit" is not proven to its last page: the scripted player reaches `circularize` and fails the burn. With the upper stage of
+  `B_goForOrbit` in vacuum, the SAS and a throttle of about 0.2 or more the nose swings with growing rate (seen with the reduced and with
+  the real models). It looks like a defect of SAS or gimbal in core, older than this package; not investigated. `capi.tutorial_ascent`
+  checks the pages up to `circularize`.
+- Lessons not ported: `TutorialEditor`, `TutorialScience`, `TutorialMunFlight1`, `TutorialMunDescent`, `TutorialFromMun`,
+  `TutorialDocking`, `TutorialAsteroid1` / `2` (their saves load without a lesson, `supported` 0), `TutorialEditorMid` / `Advanced`, Making History.
