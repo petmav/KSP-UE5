@@ -28,7 +28,11 @@ namespace KspAirFxTest
 		double Clock = 0.0;
 
 		explicit FFlight(FAutomationTestBase& InT) : T(InT) { Shell = World.World->GetSubsystem<UKspSimSubsystem>(); }
-		~FFlight() { Shell->StopSim(); }
+		~FFlight()
+		{
+			Shell->StopSim();
+			FKspGame::Shutdown();   // the next test brings its own saves folder
+		}
 
 		const FKspSim& Sim() const { return *Shell->GetSim(); }
 
@@ -38,6 +42,10 @@ namespace KspAirFxTest
 			Config.SavesDir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ksp"), Save, TEXT("saves")));
 			Config.GuidSeed = 4242;
 			const FString Craft = FPaths::Combine(Config.GameRoot, TEXT("Ships"), TEXT("VAB"), CraftName);
+			if (FKspGame::IsInitialised() && !(FKspGame::GetConfig() == Config))
+			{
+				FKspGame::Shutdown();
+			}
 			FString Error;
 			if (!FPaths::FileExists(Craft) || !Shell->StartSandboxFlight(Config, Save, Craft, TEXT("LaunchPad"), Error))
 			{
@@ -165,7 +173,15 @@ bool FKspAirFxReentryTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	F.Step(100);
+	for (int32 I = 0; I < 8; ++I)
+	{
+		F.Step(25);
+		if (const FKspVesselState* Now = F.Sim().ActiveVessel())
+		{
+			AddInfo(FString::Printf(TEXT("after setorbit %d: altitude %.0f m, surface speed %.0f m/s, Mach %.2f, situation %d, flags %u, air %u %.3f"), (I + 1) * 25,
+				Now->Altitude, Now->SurfaceSpeed, Now->Mach, Now->Situation, Now->Flags, F.Air().Flags, F.Air().FxScalar));
+		}
+	}
 	const FKspAirFx Air = F.Air();
 	AddInfo(FString::Printf(TEXT("flags %u, FxScalar %.3f, state %.3f, lod %d, length %.2f m, intensity %.3f, light %.2f"), Air.Flags, Air.FxScalar, Air.State,
 		Air.ShaderLod, Air.Length, Air.Intensity, Air.LightIntensity));
@@ -245,46 +261,75 @@ bool FKspAirFxGroundTest::RunTest(const FString& Parameters)
 	F.Tap(EKeys::Z);
 	F.Tap(EKeys::T);
 	F.Tap(EKeys::SpaceBar);
-	F.Step(120);
+	F.Step(60);
 	const FKspAirFx Air = F.Air();
 	int32 Playing = 0;
 	for (const FKspAirPad& Pad : Air.Pads)
 	{
 		Playing += (Pad.Flags & KspAirFxFlag::Playing) != 0;
+		AddInfo(FString::Printf(TEXT("pad receiver %d: flags %u, scale %.2f, start alpha %.2f"), Pad.Receiver, Pad.Flags, Pad.FxScale, Pad.StartAlpha));
 	}
 	AddInfo(FString::Printf(TEXT("pad: %d surface instance(s), %d pad receiver(s) (%d playing), %d particle systems"), Air.Surfaces.Num(), Air.Pads.Num(), Playing,
 		View.GetSurfaceSystems()));
 	TestTrue(TEXT("the engines hit something over the pad"), Air.Surfaces.Num() > 0 || Playing > 0);
 	TestTrue(TEXT("its particle systems run"), View.GetSurfaceSystems() > 0);
-	FVector Up = F.Up();
-	FVector Side = FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal();
+	const FVector Up = F.Up();
+	const FVector Side = FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal();
 	F.Picture(TEXT("pad"), F.Box().GetCenter() - Up * 500.0, (Side + Up * 0.3).GetSafeNormal(), 110.0);
 
-	const struct { const TCHAR* Name; const TCHAR* Place; int32 Kind; } Places[] = {
-		{ TEXT("grass"), TEXT("/setposition Kerbin -0.02 -74.70 12 force"), KspAirFxFlag::Terrain },
-		{ TEXT("water"), TEXT("/setposition Kerbin -0.10 -74.20 14 asl force"), KspAirFxFlag::Water },
-	};
-	for (const auto& Place : Places)
+	return true;
+}
+
+// the Kerbal X stood upright over a place before its engines are lit
+static bool KspAirFxOverPlace(FAutomationTestBase& T, const TCHAR* Name, const TCHAR* Place, int32 Kind)
+{
+	KspAirFxTest::FFlight F(T);
+	if (!F.Start(*FString::Printf(TEXT("airfx_%s"), Name), TEXT("Kerbal X.craft")) || !F.Console(Place))
 	{
-		if (!F.Console(Place.Place))
-		{
-			continue;
-		}
-		F.Step(75);
+		return false;
+	}
+	F.Step(2);
+	F.Tap(EKeys::Z);
+	F.Tap(EKeys::T);
+	F.Tap(EKeys::SpaceBar);
+	int32 Most = 0;
+	for (int32 Picture = 0; Picture < 2; ++Picture)
+	{
+		F.Step(Picture ? 90 : 45);
 		const FKspAirFx Now = F.Air();
-		int32 Emitting = 0, OfKind = 0;
+		int32 OfKind = 0;
+		float Scale = 0.0f;
 		for (const FKspAirSurface& S : Now.Surfaces)
 		{
-			Emitting += (S.Flags & KspAirFxFlag::Emitting) != 0;
-			OfKind += S.Kind == Place.Kind && (S.Flags & KspAirFxFlag::Emitting) != 0;
+			if (S.Kind == Kind && (S.Flags & KspAirFxFlag::Emitting) != 0)
+			{
+				++OfKind;
+				Scale = FMath::Max(Scale, S.FxScale);
+			}
 		}
-		AddInfo(FString::Printf(TEXT("%s: %d surface instance(s), %d emitting, %d of the kind, %d particle systems"), Place.Name, Now.Surfaces.Num(), Emitting, OfKind,
-			View.GetSurfaceSystems()));
-		TestTrue(FString::Printf(TEXT("the effect of the %s"), Place.Name), OfKind > 0);
-		Up = F.Up();
-		Side = FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal();
-		F.Picture(Place.Name, F.Box().GetCenter() - Up * 700.0, (Side + Up * 0.35).GetSafeNormal(), 90.0);
+		Most = FMath::Max(Most, OfKind);
+		const FKspVesselState* Active = F.Sim().ActiveVessel();
+		T.AddInfo(FString::Printf(TEXT("%s: %d surface instance(s), %d emitting of the kind, scale %.2f, %d particle systems, root at %.1f m"), Name,
+			Now.Surfaces.Num(), OfKind, Scale, F.Shell->GetAirFx()->GetSurfaceSystems(), Active ? Active->Altitude : 0.0));
+		const FVector Up = F.Up();
+		const FVector Side = FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal();
+		F.Picture(*FString::Printf(TEXT("%s_%d"), Name, Picture), F.Box().GetCenter() - Up * 500.0, (Side + Up * 0.3).GetSafeNormal(), 110.0);
 	}
+	T.TestTrue(FString::Printf(TEXT("the effect of the %s"), Name), Most > 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspAirFxGrassTest, "KspUe5.AirFx.Grass", KspAirFxTest::Flags)
+bool FKspAirFxGrassTest::RunTest(const FString& Parameters)
+{
+	KspAirFxOverPlace(*this, TEXT("grass"), TEXT("/setposition Kerbin -0.02 -74.70 32 90 90 force"), KspAirFxFlag::Terrain);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspAirFxWaterTest, "KspUe5.AirFx.Water", KspAirFxTest::Flags)
+bool FKspAirFxWaterTest::RunTest(const FString& Parameters)
+{
+	KspAirFxOverPlace(*this, TEXT("water"), TEXT("/setposition Kerbin -0.10 -74.20 34 90 90 asl force"), KspAirFxFlag::Water);
 	return true;
 }
 
@@ -300,11 +345,13 @@ bool FKspAirFxVapourTest::RunTest(const FString& Parameters)
 	F.Tap(EKeys::Z);
 	F.Tap(EKeys::T);
 	F.Tap(EKeys::SpaceBar);
-	bool bShot = false;
+	// the game's intensity grows from nothing at the threshold: pictures where it appears and well past it
+	int32 Shots = 0;
 	float Mach = 0.0f;
-	for (int32 I = 0; I < 120 && !bShot; ++I)
+	const float Wanted[] = { 1.0f, 1.3f, 1.6f };
+	for (int32 I = 0; I < 400 && Shots < 3; ++I)
 	{
-		F.Step(50);
+		F.Step(20);
 		const FKspVesselState* Active = F.Sim().ActiveVessel();
 		if (!Active)
 		{
@@ -312,19 +359,22 @@ bool FKspAirFxVapourTest::RunTest(const FString& Parameters)
 		}
 		Mach = Active->Mach;
 		const FKspAirFx Air = F.Air();
-		if (Mach >= 1.0f && (Air.Flags & KspAirFxFlag::Flames) != 0)
+		if (Mach >= Wanted[Shots] && (Air.Flags & KspAirFxFlag::Flames) != 0)
 		{
 			AddInfo(FString::Printf(TEXT("Mach %.2f at %.0f m: FxScalar %.3f, state %.3f, intensity %.3f, length %.2f m, volume %.2f"), Mach, Active->Altitude,
 				Air.FxScalar, Air.State, Air.Intensity, Air.Length, Air.Volume));
-			TestTrue(TEXT("vapour, not flames"), Air.State < 0.5f);
 			TestTrue(TEXT("copies on the ship"), View.GetFlameMeshes() > 0);
-			TestFalse(TEXT("no glow light in vapour"), View.IsLightOn());
 			const FVector Side = FVector::CrossProduct(Air.Flow, FVector::ForwardVector).GetSafeNormal();
-			F.Picture(TEXT("mach1"), F.Box().GetCenter(), Side, 75.0);
-			bShot = true;
+			F.Picture(*FString::Printf(TEXT("mach_%d"), Shots), F.Box().GetCenter(), Side, 45.0);
+			if (Shots == 0)
+			{
+				TestTrue(TEXT("vapour, not flames"), Air.State < 0.5f);
+				TestFalse(TEXT("no glow light in vapour"), View.IsLightOn());
+			}
+			++Shots;
 		}
 	}
-	if (!bShot)
+	if (Shots == 0)
 	{
 		AddError(FString::Printf(TEXT("no vapour: Mach %.2f at the end"), Mach));
 	}

@@ -787,3 +787,6 @@
 2026-12-31 03:24:52  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      50.5 s  rc=6
 2026-12-31 03:31:22  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor       6.5 s  rc=0
 2026-12-31 03:52:27  commandlet KspCreateMaterials                     14.1 s  rc=0
+2026-12-31 04:02:03  airfx                                             27.5 s  rc=255
+2026-12-31 04:11:33  build KspUe5Editor Development -Module=KspUe5      17.0 s  rc=0
+2026-12-31 04:12:55  airfx                                             46.9 s  rc=255
