@@ -12785,10 +12785,12 @@ The three gaps WP-FIX-21 found by reading. All three were real.
 
 What the shell has to do:
 - Read `kspcore_flight_ui` each frame. Lamps of the mode buttons: staging = `stage_stack`, docking = mode 1, map = the map view, maneuver = mode 3 or 4.
-- Buttons: staging sends the `Insert` key in the input frame (in the map mode it switches back, else it shows / hides the stack, as the key does); docking sends
-  `Delete`, or command 405; map sends `KSPCORE_CMD_MAP_VIEW`; maneuver sends command 405 with mode 4 or 0.
-- Docking mode: show the docking panels (translation / rotation lamps from `rotation`, LEDLin.cs:18 / LEDRot.cs:18), collapse the staging list, close the crew
-  hatch dialog on a mode change (CrewHatchDialog.cs:98).
+- Buttons: staging, docking and maneuver send command 405 with `i1` = 1, the press as FlightUIModeController.cs:307-386 handles it (added by WP-UE-14e: the
+  first plan sent the `Insert` key, which fails once a player has bound the mode to another key); map sends `KSPCORE_CMD_MAP_VIEW`.
+- Docking mode: show the docking panels (translation / rotation lamps from `rotation`, LEDLin.cs:18 / LEDRot.cs:18), close the crew hatch dialog on a mode
+  change (CrewHatchDialog.cs:98). The stage list stays: `stage_stack` alone decides over it. (`stagingQuadrant`, which KSP slides away there, is the panel
+  with the pitch, yaw and roll gauges, not the list.)
+- Done in the shell by WP-UE-14e (`ue5/STATUS.md`), without the gauges.
 
 ### Construction contracts
 The definitions were read, but no craft passed: (1) `ContractDefs::applicationRootPath` was never set in the hosted game (now the game folder); (2) the

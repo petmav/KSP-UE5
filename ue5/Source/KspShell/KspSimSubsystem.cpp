@@ -928,6 +928,7 @@ void UKspSimSubsystem::UpdateHud()
 	}
 	FKspHudData Data;
 	Sim->ReadHud(Data);
+	EvaHost->SetFlightMode(Data.FlightUi.Mode);
 	EvaHost->Update(GetWorld(), *Sim, &Hud->GetAssets(), Data.Messages, FrameDt);
 	Data.Messages.Append(EvaHost->GetMessages());   // the kerbal's key prompts, which core keeps apart
 	Hud->Update(Data);
@@ -947,7 +948,8 @@ void UKspSimSubsystem::SubmitHudCommand(int32 Kind, int32 I0)
 {
 	if (Sim)
 	{
-		Sim->SubmitCommand(Kind, I0);
+		// a mode button of the HUD is pressed, not a mode chosen: core toggles (KSPCORE_CMD_FLIGHT_UI_MODE)
+		Sim->SubmitCommand(Kind, I0, Kind == KspCommand::FlightUiMode ? 1 : 0);
 	}
 }
 

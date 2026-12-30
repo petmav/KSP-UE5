@@ -1508,3 +1508,19 @@ Over core's calls of WP-40d; the craft list uses the fields of WP-FIX-22 (`wpfix
 
 Not built: action sets 1 to 4 and their switches and names, the options of an axis (invert, incremental, speed), the switches of the part
 window (reaction wheel mode, parachute safety, engine plate nodes), and what WP-40e leaves out. Test `KspUe5.Editor.Features`.
+
+## Mode buttons of the flight screen (WP-UE-14e, branch `wpue32`)
+
+At the lower left, left of the stages: staging, docking, map, maneuver, with the game's pictures (`FlightUIModeButtons_*`, normal, under the pointer and
+pressed; the symbol glows while its mode is on). A press is core's (`KSPCORE_CMD_FLIGHT_UI_MODE` with `i1` = 1, WP-FIX-24), so the keys `Insert` and
+`Delete` and the buttons always agree. In the docking mode two lamps show whether `W A S D` move the ship (LIN) or turn it (ROT).
+
+| What | Kind |
+|---|---|
+| what each press does, what is lit, the hidden stage list that locks staging, the hatch window that closes on a change | the game's (FlightUIModeController.cs:266-386, StageManager.cs:1357, CrewHatchDialog.cs:98) |
+| places and sizes (half the pictures' size) | own: the canvas is not extracted |
+| the maneuver button's symbol | matched by its look (`ManNode_Maneuvers`): the prefab's reference is not extracted |
+| a click on LIN or ROT switches as well | own addition; in KSP only `Space` does |
+| the gauges for pitch, yaw, roll and translation, the maneuver mode's editor panel, panels that slide | not built |
+
+Code: `KspUi/KspHudModes.cpp`. Test: `KspUe5.FlightScreen.Modes`.

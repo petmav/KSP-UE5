@@ -9,6 +9,7 @@ class SBorder;
 class SKspBurnBar;
 class SHorizontalBox;
 class SKspNavball;
+class SKspSprite;
 struct FKspHudSprite;
 class SProgressBar;
 class STextBlock;
@@ -35,7 +36,8 @@ DECLARE_DELEGATE_TwoParams(FKspHudCommand, int32, int32);
  *
  * With a maneuver node the burn panel right of the navball (KspHudBurn.cpp, WP-UE-14b) shows the burn gauge with the texts burn_time,
  * burn_node_time, burn_start, burn_percent and the buttons burn_minus, burn_plus, burn_extended_on / _off, burn_warp, burn_accept,
- * burn_dismiss. In the map the bar at the top left filters the vessel types: controls filter_<KspMapFilter bit in hex>.
+ * burn_dismiss. At the lower left (KspHudModes.cpp, WP-UE-14e) the buttons mode_staging, mode_docking, mode_map, mode_maneuver, and in the
+ * docking mode dock_translate and dock_rotate with the lamps dock_lin, dock_rot. In the map the bar at the top left filters the vessel types: controls filter_<KspMapFilter bit in hex>.
  */
 class KSPUI_API SKspHud : public SCompoundWidget
 {
@@ -54,12 +56,14 @@ public:
 	/** The pointer is over one of the HUD's panels: the shell reports it as the UI hover lock of the input frame. */
 	bool IsPointerOverUi() const;
 
-	/** The panels that take the pointer, and the clickable controls, by name (buttons "speed", "altimeter", "sas", "rcs", "resource_mode", "sas_mode_<mode>"; panels "AltimeterPanel", "VerticalSpeedPanel", "NavballPanel", "TogglePanel", "GaugePanel", "SasPanel", "StagingPanel", "ResourcePanel"). */
+	/** The panels that take the pointer, and the clickable controls, by name (buttons "speed", "altimeter", "sas", "rcs", "resource_mode", "sas_mode_<mode>"; panels "AltimeterPanel", "VerticalSpeedPanel", "NavballPanel", "TogglePanel", "GaugePanel", "SasPanel", "StagingPanel", "ResourcePanel", "ModePanel", "DockingPanel"). */
 	TSharedPtr<SWidget> Control(FName Name) const { return Controls.FindRef(Name); }
 	const FKspHudAssets& GetAssets() const { return *Assets; }
 	/** SKspNavball::MarkerOffset of the HUD's navball. */
 	bool NavMarkerOffset(int32 Index, FVector2f& Out) const;
 	const SKspBurnBar& GetBurnBar() const { return *BurnBar; }
+	/** The mode button (0 staging, 1 docking, 2 map, 3 maneuver) is lit. */
+	bool IsModeLit(int32 Index) const { return ModesLit[Index]; }
 	/** The filter button of a KspMapFilter bit shows its type as on. */
 	bool IsFilterLit(int32 Bit) const;
 
@@ -73,6 +77,8 @@ private:
 	TSharedRef<STextBlock> Text(FName InTag, float Size, const FLinearColor& Color = FLinearColor::White, bool bBold = false);
 	void RebuildStaging(const FKspStagingView& Staging);
 	void UpdateFlight(const FKspFlightView& Flight);
+	TSharedRef<SWidget> BuildModes();
+	void UpdateModes(const FKspFlightUiView& Ui, bool bMapView);
 	TSharedRef<SWidget> BuildBurn();
 	void UpdateBurn(const FKspBurnView& Burn);
 	TSharedRef<SWidget> BuildFilter();
@@ -104,6 +110,11 @@ private:
 	TSharedPtr<SWidget> SasLamp, RcsLamp;
 	const FKspHudSprite* SasLampSprite = nullptr;
 	FString SasKey;
+	/** The mode buttons: plate and symbol, or a text where the pictures are missing. */
+	TSharedPtr<SKspSprite> ModePlates[4], ModeSymbols[4], DockLamps[2];
+	TSharedPtr<STextBlock> ModeTexts[4], DockTexts[2];
+	bool ModesLit[4] = {};
+	bool bMapShown = false;
 	TSharedPtr<SKspBurnBar> BurnBar;
 	TSharedPtr<STextBlock> BurnTime, BurnNodeTime, BurnStart, BurnPercent;
 	TSharedPtr<SHorizontalBox> BurnPercentRow;

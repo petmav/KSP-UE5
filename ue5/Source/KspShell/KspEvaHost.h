@@ -43,6 +43,12 @@ public:
 
 	/** As a click on the hatch: opens its dialog at a place of the viewport (fractions). */
 	void OpenMenu(uint32 PartId, int32 Hatch, const FVector2D& Fraction, const FKspSim& Sim);
+	/** The mode of the flight screen (KspFlightUi::*): another one closes the hatch's dialog (CrewHatchDialog.cs:98). */
+	void SetFlightMode(int32 Mode)
+	{
+		MenuPart = Mode != FlightMode ? 0 : MenuPart;
+		FlightMode = Mode;
+	}
 	/** As a click on an EVA button; done at the next Update. */
 	void Leave(uint32 PartId, int32 CrewIndex, int32 Hatch) { Leaving.Add({ PartId, CrewIndex, Hatch }); }
 
@@ -74,6 +80,7 @@ private:
 	/** What closes the dialog when it changes (CrewHatchDialog.cs:91, CrewHatchController.cs:239). */
 	int32 MenuVessel = 0, MenuSituation = 0, MenuCamera = 0;
 	uint32 MenuParts = 0;
+	int32 FlightMode = 0;
 
 	TArray<FLeave> Leaving;
 	TOptional<bool> Answer;

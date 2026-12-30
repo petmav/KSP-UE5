@@ -548,3 +548,5 @@
 2026-12-25 00:30:48  build KspUe5Editor Development -Module=KspUe5     325.1 s  rc=0
 2026-12-25 00:34:10  next KspUe5.Editor.Features                       38.9 s  rc=0
 2026-12-25 00:35:53  next KspUe5.Slice.KerbalXToOrbit                  25.0 s  rc=0
+2026-12-30 14:51:57  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor     509.9 s  rc=6
+2026-12-30 14:53:12  build KspUe5Editor Development -Module=KspFxRender+KspCoreBridge+KspUi+KspShell+KspUe5+KspUe5Editor      30.3 s  rc=0

@@ -152,6 +152,10 @@ namespace KspCommand
 	/** i0: a KspMapFilter bit. */
 	inline constexpr int32 MapFilterToggle = 61;
 	inline constexpr int32 MapFilterSolo = 62;
+	/** i0: KspFlightUi::Staging, Docking or ManeuverInfo; i1: 1 the press of that mode's button (it toggles), 0 the mode wanted. */
+	inline constexpr int32 FlightUiMode = 405;
+	/** i0: 1 the docking mode's keys turn the ship, 0 they move it. */
+	inline constexpr int32 DockingRotation = 406;
 }
 
 /**

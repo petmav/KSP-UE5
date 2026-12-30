@@ -21,7 +21,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 1 | Building your own rocket or plane: the VAB and SPH screens are written and compile (#135), but are not yet tried. Action groups, resource amounts, variants and subassemblies came with WP-UE-41b (compiled, not yet run); missing there: action sets, axis options, the part window's mode switches. The halls are the game's (WP-UE-47, not yet seen): no crew, trucks, cranes or ship shadow | WP-UE-41 / WP-41 | `KspUi/KspEditorUi` | L | Unreal | editor core (WP-41a, 40d: done) |
 | 2 | A career: space center, research, contracts, astronauts, recovering a ship. The screens are written and compile (#135), but are not yet tried | WP-UE-46 / WP-46 | `KspCareerShell`, `KspPanel` | L | Unreal; game (career values via `extract_career.py`) | WP-46a/b/c (done) |
 | 3 | Any sound besides engines and stage clicks: music, ambience and menu sounds are written and compile (#135), but are not yet heard | WP-UE-58 / WP-49 | `KspUi`, `kspcore_audio.h` | M | Unreal; game (audio extraction) | WP-49b (done) |
-| 4 | done in WP-FIX-21: every engine and every RCS block pushes, from the part's own model, in tests from the tables; 20 of the 39 stock engine types were silent. Docking mode done in core (WP-FIX-24); left: its buttons, lamps and panels in Unreal | WP-FIX-21 / WP-50 | `src/host/part_transforms.cpp`; `FlightUIModeController` | S | none for the key; Unreal | nothing |
+| 4 | done in WP-FIX-21: every engine and every RCS block pushes, from the part's own model, in tests from the tables; 20 of the 39 stock engine types were silent. Docking mode done in core (WP-FIX-24), its buttons and lamps in Unreal (WP-UE-14e); left: the pitch, yaw, roll and translation gauges | WP-FIX-21 / WP-50 | `src/host/part_transforms.cpp`; `FlightUIModeController` | S | none for the key; Unreal | nothing |
 | 5 | Ships that fall apart or behave wrongly at the start, and saves that lose things | WP-FIX-14, 17, 18 | host | M | none | being done now |
 | 6 | Kerbals outside: drawn since WP-UE-32, with hatch, crew list, keys and prompts (compiled, not yet run in Unreal). Left: a look by a person; the blending of several clips was never compared with the running game; faces do not move; the visor reflects no sky; the canopy does not sway; the things a kerbal holds (hammer, welding gun, golf club) are not drawn. Flags, samples, seat: row 44; portraits: row 15; crew transfer in the hatch window: row 8 | WP-UE-32 | `KspShell/KspEva*`; `kerbalExpressionSystem.cs`; list in `ue5/STATUS.md` | M | Unreal; capture (blending); game (`eva/`) | nothing |
 | 7 | Tracking station screen (our own design; core done). With #135 it is a list without the map | WP-44 | `kspcore_tracking.h` | M | Unreal | row 2 |
@@ -73,7 +73,7 @@ Found or left by WP-FIX-24 (core):
 - The contract craft files of the mirror are empty, so CI cannot test the three construction contracts (user's decision whether to add the game's files).
 - Construction contracts: meeting their parameters by building or repairing in a spacewalk is not tested.
 - Firework launcher: a launched shell is not spawned or drawn; its recoil ignores the cannon's direction; no colour picker in the part window.
-- Flight screen: the docking mode's buttons, lamps and panels in Unreal (core/STATUS.md, WP-FIX-24).
+- Flight screen: the gauges for pitch, yaw, roll and translation at the lower left (`FlightUIRotQuadrant_bg` and the like are extracted).
 
 ## Ten next packages (no Unreal, no decision needed)
 

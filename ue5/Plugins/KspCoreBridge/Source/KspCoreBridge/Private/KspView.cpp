@@ -216,6 +216,13 @@ void FKspSim::ReadHud(FKspHudData& Out) const
 		V.SasUsable = F->sas_usable;
 		V.SasLit = F->sas_lit;
 	}
+	kspcore_flight_ui_state Ui;
+	FMemory::Memzero(Ui);
+	Ui.struct_size = sizeof(Ui);
+	if (kspcore_flight_ui(Handle, &Ui) == 1)
+	{
+		Out.FlightUi = { true, Ui.mode, Ui.rotation != 0, Ui.stage_stack != 0 };
+	}
 	if (const kspcore_burn_view* B = kspcore_view_burn(Handle); B && B->valid)
 	{
 		FKspBurnView& V = Out.Burn;

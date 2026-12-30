@@ -90,6 +90,12 @@ namespace KspFlightScreen
 		return Out;
 	}
 
+	/** The vessels that are no asteroid or comet: those appear in every game (ScenarioDiscoverableObjects.cs:183), beside what a test flies. */
+	TArray<FKspVesselState> CraftOf(const FKspSim& Sim)
+	{
+		return TArray<FKspVesselState>(Sim.Vessels()).FilterByPredicate([](const FKspVesselState& V) { return V.VesselType != KspVesselType::SpaceObject; });
+	}
+
 	/** A core position (metres, core axes) in the map's units. */
 	FVector Scaled(const FVector& Core) { return FVector(Core.Z, Core.X, Core.Y) * (100.0 / 6000.0); }
 
@@ -907,7 +913,7 @@ bool FKspPartWindowSwitchTest::RunTest(const FString& Parameters)
 			CheckActors(*this, F, TEXT("while splitting"));
 		}
 		TestTrue(TEXT("core reported the structure change"), bStructure);
-		if (!TestEqual(TEXT("two vessels"), F.Sim().Vessels().Num(), 2))
+		if (!TestEqual(TEXT("two vessels"), CraftOf(F.Sim()).Num(), 2))
 		{
 			return false;
 		}
@@ -918,7 +924,8 @@ bool FKspPartWindowSwitchTest::RunTest(const FString& Parameters)
 			!Host.GetWindow()->Control(FName(*FString::Printf(TEXT("event_%d_Decouple"), 0))) &&
 			!List.ContainsByPredicate([](const FKspPartWindowItem& I) { return I.Name == TEXT("Decouple") && I.Kind == KspPartItem::Event; }));
 		Host.Close();
-		const int32 Stage = F.Sim().Vessels()[0].Id == Pod ? F.Sim().Vessels()[1].Id : F.Sim().Vessels()[0].Id;
+		const TArray<FKspVesselState> Both = CraftOf(F.Sim());
+		const int32 Stage = Both[0].Id == Pod ? Both[1].Id : Both[0].Id;
 		F.Step(100);
 
 		// ---- switching: the map's menu, then the ] key ----
@@ -1362,6 +1369,75 @@ bool FKspWarpMessageTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// The mode buttons at the lower left: what each press does in core, what is lit, the docking lamps, the hidden stage list.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspFlightModesTest, "KspUe5.FlightScreen.Modes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspFlightModesTest::RunTest(const FString& Parameters)
+{
+	using namespace KspFlightScreen;
+	FKspGame::Shutdown();
+	{
+		FFlight F(*this);
+		if (!F.Start(TEXT("modes"), true))
+		{
+			return false;
+		}
+		auto Shown = [&](const TCHAR* Name) { return F.Shell->GetHud()->Control(Name)->GetVisibility() == EVisibility::Visible; };
+		// core's mode, the four lights (staging, docking, map, maneuver), the two panels
+		auto Check = [&](const TCHAR* When, int32 Mode, bool bStages, bool bMap)
+		{
+			const FKspHudData Data = F.Hud();
+			const SKspHud& Hud = *F.Shell->GetHud();
+			TestTrue(FString::Printf(TEXT("%s: core has the mode"), When), Data.FlightUi.bValid);
+			TestEqual(FString::Printf(TEXT("%s: core's mode"), When), Data.FlightUi.Mode, Mode);
+			TestEqual(FString::Printf(TEXT("%s: core shows the map"), When), Data.bMapView, bMap);
+			TestEqual(FString::Printf(TEXT("%s: staging lit"), When), Hud.IsModeLit(0), bStages);
+			TestEqual(FString::Printf(TEXT("%s: docking lit"), When), Hud.IsModeLit(1), Mode == KspFlightUi::Docking);
+			TestEqual(FString::Printf(TEXT("%s: map lit"), When), Hud.IsModeLit(2), bMap);
+			TestEqual(FString::Printf(TEXT("%s: maneuver lit"), When), Hud.IsModeLit(3), Mode == KspFlightUi::ManeuverInfo || Mode == KspFlightUi::ManeuverEdit);
+			TestEqual(FString::Printf(TEXT("%s: the stage list"), When), Shown(TEXT("StagingPanel")), bStages);
+			TestEqual(FString::Printf(TEXT("%s: the docking lamps"), When), Shown(TEXT("DockingPanel")), Mode == KspFlightUi::Docking);
+		};
+		Check(TEXT("start"), KspFlightUi::Staging, true, false);
+		TestTrue(TEXT("the buttons are there"), Shown(TEXT("ModePanel")));
+		CheckNavballPlace(*this, F, TEXT("start"));
+		Picture(F, TEXT("modes_staging"));
+
+		F.Click(TEXT("mode_docking"));
+		Check(TEXT("docking"), KspFlightUi::Docking, true, false);
+		CheckNavballPlace(*this, F, TEXT("docking"));
+		TestFalse(TEXT("the keys move the ship at first"), F.Hud().FlightUi.bRotation);
+		F.Click(TEXT("dock_rotate"));
+		TestTrue(TEXT("a click on ROT: they turn it"), F.Hud().FlightUi.bRotation);
+		Picture(F, TEXT("modes_docking"));
+		F.Click(TEXT("dock_translate"));
+		TestFalse(TEXT("a click on LIN: they move it"), F.Hud().FlightUi.bRotation);
+		F.Step(20);
+		F.Tap(EKeys::SpaceBar);
+		TestTrue(TEXT("Space switches"), F.Hud().FlightUi.bRotation);
+
+		F.Click(TEXT("mode_staging"));   // hides the stages, the mode stays (OnStagingPress, FlightUIModeController.cs:307)
+		Check(TEXT("stages hidden"), KspFlightUi::Docking, false, false);
+		F.Click(TEXT("mode_staging"));
+		Check(TEXT("stages shown"), KspFlightUi::Docking, true, false);
+
+		F.Click(TEXT("mode_maneuver"));
+		Check(TEXT("maneuver"), KspFlightUi::ManeuverInfo, true, false);
+		F.Click(TEXT("mode_maneuver"));
+		Check(TEXT("maneuver off"), KspFlightUi::Staging, true, false);
+
+		F.Click(TEXT("mode_map"));
+		F.Step(60);
+		Check(TEXT("map"), KspFlightUi::Staging, true, true);
+		Picture(F, TEXT("modes_map"));
+		F.Click(TEXT("mode_map"));
+		F.Step(60);
+		Check(TEXT("back from the map"), KspFlightUi::Staging, true, false);
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
 // Map icons by vessel type, the numbers on the filter buttons and the orbit of a dropped stage.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspMapTypesTest, "KspUe5.FlightScreen.MapVesselTypes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -1386,11 +1462,11 @@ bool FKspMapTypesTest::RunTest(const FString& Parameters)
 		}
 		F.Shell->MutableSim()->PressPartEvent(Decoupler, Decouple->ModuleIndex, TEXT("Decouple"));
 		F.Step(100);
-		if (!TestEqual(TEXT("two vessels"), F.Sim().Vessels().Num(), 2))
+		if (!TestEqual(TEXT("two vessels"), CraftOf(F.Sim()).Num(), 2))
 		{
 			return false;
 		}
-		const FKspVesselState* Stage = F.Sim().Vessels().FindByPredicate([Pod](const FKspVesselState& V) { return V.Id != Pod; });
+		const FKspVesselState* Stage = F.Sim().Vessels().FindByPredicate([Pod](const FKspVesselState& V) { return V.Id != Pod && V.VesselType != KspVesselType::SpaceObject; });
 		const int32 Dropped = Stage->Id;
 		TestEqual(TEXT("the pod is a ship"), F.Sim().ActiveVessel()->VesselType, KspVesselType::Ship);
 		TestEqual(TEXT("the dropped stage is debris"), Stage->VesselType, KspVesselType::Debris);
@@ -1407,9 +1483,12 @@ bool FKspMapTypesTest::RunTest(const FString& Parameters)
 			Texts(*F.Shell->GetHud(), W);
 			return W.FindRef(FName(*FString::Printf(TEXT("filter_count_%x"), Bit)));
 		};
+		// an object nobody tracks yet counts as unknown: only its presence is known (MapViewFiltering.cs:213)
+		const int32 Objects = F.Sim().Vessels().Num() - CraftOf(F.Sim()).Num();
+		AddInfo(FString::Printf(TEXT("%d asteroids and comets"), Objects));
 		for (int32 Bit = 1; Bit <= KspMapFilter::DeployedScience; Bit <<= 1)
 		{
-			const int32 Expected = Bit == KspMapFilter::Debris || Bit == KspMapFilter::Ships ? 1 : 0;
+			const int32 Expected = Bit == KspMapFilter::Debris || Bit == KspMapFilter::Ships ? 1 : Bit == KspMapFilter::Unknown ? Objects : 0;
 			if (Bit != 0x2000)   // the launch site button, which the bar does not have
 			{
 				TestEqual(FString::Printf(TEXT("the number on filter %x"), Bit), CountText(Bit), FString::FromInt(Expected));

@@ -2328,6 +2328,12 @@ void GameHost::Impl::ApplyCommands() {
                 if (Part* p = LoadedPart(static_cast<uint32_t>(c.i0)); p != nullptr && c.text != nullptr) PressPartEvent(*p, c.text, c.i1 - 1);
                 break;
             case KSPCORE_CMD_FLIGHT_UI_MODE:  // WP-FIX-24
+                if (flight && flight->uiMode && c.i1 == 1) {  // the button's press, with its own check of the lock
+                    if (c.i0 == KSPCORE_FLIGHT_UI_STAGING) flight->uiMode->OnStagingPress();
+                    else if (c.i0 == KSPCORE_FLIGHT_UI_DOCKING) flight->uiMode->OnDockingPress();
+                    else if (c.i0 == KSPCORE_FLIGHT_UI_MANEUVER_INFO) flight->uiMode->OnManeuverPress();
+                    break;
+                }
                 if (flight && flight->uiMode && InputLockManager::IsUnlocked(ControlTypes::FLIGHTUIMODE) &&
                     (c.i0 == KSPCORE_FLIGHT_UI_STAGING || c.i0 == KSPCORE_FLIGHT_UI_DOCKING || c.i0 == KSPCORE_FLIGHT_UI_MANEUVER_INFO))
                     flight->uiMode->SetMode(static_cast<FlightUIMode>(c.i0));

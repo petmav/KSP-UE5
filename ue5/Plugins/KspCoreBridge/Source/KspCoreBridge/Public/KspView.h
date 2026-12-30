@@ -410,6 +410,23 @@ struct FKspScreenMessage
 	FString Text;
 };
 
+/** The mode of the flight screen (kspcore_flight_ui; FlightUIModeController.cs). */
+namespace KspFlightUi
+{
+	inline constexpr int32 Staging = 0, Docking = 1, Map = 2, ManeuverEdit = 3, ManeuverInfo = 4;
+}
+
+struct FKspFlightUiView
+{
+	bool bValid = false;
+	/** KspFlightUi::* */
+	int32 Mode = 0;
+	/** In the docking mode W A S D turn the ship; false: they move it. */
+	bool bRotation = false;
+	/** The stage list is shown; hidden, Space does not stage. */
+	bool bStageStack = true;
+};
+
 struct FKspHudData
 {
 	FKspNavballView Navball;
@@ -418,6 +435,7 @@ struct FKspHudData
 	TArray<FKspResourceRow> Resources;
 	TArray<FKspScreenMessage> Messages;
 	FKspFlightView Flight;
+	FKspFlightUiView FlightUi;
 	FKspBurnView Burn;
 	/** The map is shown; its vessel type filter (KspMapFilter bits). */
 	bool bMapView = false;

@@ -68,7 +68,7 @@ TSharedRef<SWidget> SKspHud::Sprite(const FString& Name)
 TSharedRef<SWidget> SKspHud::Button(FName Name, int32 Command, int32 I0, TSharedRef<SWidget> Content)
 {
 	// not focusable: a focused button would take Space, which is KSP's stage key
-	TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).ButtonStyle(FCoreStyle::Get(), Name == "speed" || Name == "altimeter" ? "NoBorder" : "Button").ContentPadding(0.0f).OnClicked_Lambda([this, Command, I0]()
+	TSharedRef<SButton> Widget = SNew(SButton).IsFocusable(false).ButtonStyle(FCoreStyle::Get(), Name == "speed" || Name == "altimeter" || Name == "dock_translate" || Name == "dock_rotate" ? "NoBorder" : "Button").ContentPadding(0.0f).OnClicked_Lambda([this, Command, I0]()
 	{
 		OnCommand.ExecuteIfBound(Command, I0);
 		return FReply::Handled();
@@ -230,7 +230,12 @@ void SKspHud::Construct(const FArguments& Args, TSharedRef<FKspHudAssets> InAsse
 				SNew(SBox).Visibility(EVisibility::HitTestInvisible).HeightOverride_Lambda([Ball]() { return FOptionalSize(float(Ball->GetDesiredSize().Y)); })
 			]
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom)[Staging]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom)
+		[
+			SNew(SHorizontalBox).Visibility(EVisibility::SelfHitTestInvisible)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[BuildModes()]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[Staging]
+		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)[BuildFilter()]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top)[Resources]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center)[BuildMission()]
@@ -292,6 +297,7 @@ void SKspHud::Update(const FKspHudData& Data)
 
 	RebuildStaging(Data.Staging);
 	UpdateFlight(Data.Flight);
+	UpdateModes(Data.FlightUi, Data.bMapView);
 	UpdateBurn(Data.Burn);
 	UpdateFilter(Data.bMapView, Data.MapFilter, Data.FilterCounts);
 	UpdateMission(Data.Mission);
