@@ -289,13 +289,13 @@ static bool KspAirFxOverPlace(FAutomationTestBase& T, const TCHAR* Name, const T
 		return false;
 	}
 	F.Step(2);
-	F.Tap(EKeys::Z);
+	// half throttle (a flight's start): the rocket stays near the ground
 	F.Tap(EKeys::T);
 	F.Tap(EKeys::SpaceBar);
 	int32 Most = 0;
 	for (int32 Picture = 0; Picture < 2; ++Picture)
 	{
-		F.Step(Picture ? 90 : 45);
+		F.Step(Picture ? 60 : 90);
 		const FKspAirFx Now = F.Air();
 		int32 OfKind = 0;
 		float Scale = 0.0f;
