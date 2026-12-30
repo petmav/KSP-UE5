@@ -15,6 +15,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -37,8 +38,26 @@ namespace ksp::host {
 std::vector<physics::ColliderProxy> PanelPieces(const ModuleProceduralFairing& fairing, const ProceduralFairings::FairingPanel& panel, float scale);
 std::vector<physics::ColliderProxy> ClosedSections(const ModuleProceduralFairing& fairing, float scale);
 
+// ModuleProceduralFairing.cs:353-388 the module's textures, :591 ApplyVariantToPanel (not the cap's): [0] a wall panel's, [1] a cap panel's
+struct FairingTextures {
+    std::string texture[2], normalMap[2];
+};
+FairingTextures TexturesOf(Part& part, const ModuleProceduralFairing& fairing);
+
 class FairingColliders {
 public:
+    // a jettisoned body and the panels it carries (to draw them: ksp/host/fairing_panels.hpp)
+    struct Flying {
+        physicalObject* body = nullptr;
+        physics::BodyId id = physics::kInvalidBody;
+        std::vector<std::shared_ptr<ProceduralFairings::FairingPanel>> panels;
+        Vector3f centerOfMass;  // part space, scaled: the body's origin
+        float scale = 1.0f;
+        FairingTextures textures;
+    };
+    // the bodies that still exist
+    const std::vector<Flying>& Bodies();
+
     explicit FairingColliders(physics::PhysicsBubble& bubble);  // must outlive this object
     ~FairingColliders();                                        // takes its hook back
     FairingColliders(const FairingColliders&) = delete;
@@ -60,6 +79,7 @@ private:
     void Jettison(ModuleProceduralFairing& fairing, const std::vector<std::shared_ptr<ProceduralFairings::FairingPanel>>& panels, float ejectionForce);
 
     physics::PhysicsBubble& bubble_;
+    std::vector<Flying> flying_;
     std::unordered_map<const ModuleProceduralFairing*, Known> known_;
     size_t jettisoned_ = 0;
 };
