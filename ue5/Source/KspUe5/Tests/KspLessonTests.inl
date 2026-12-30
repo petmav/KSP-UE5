@@ -846,7 +846,20 @@ bool FKspLessonAdvancedTest::RunTest(const FString&)
 		}
 		L.Picture(TEXT("lesson_adv_actions"));
 	});
-	L.Step(TEXT("summary"), [&L] { L.Picture(TEXT("lesson_adv_end")); });
+	L.Step(TEXT("summary"), [&L]
+	{
+		L.Picture(TEXT("lesson_adv_end"));
+		// all three markers on the finished ship, with the action groups panel closed
+		L.F.Press(TEXT("actions"));
+		if (!L.F.View().bComShown)
+		{
+			L.F.Press(TEXT("overlay_0"));
+		}
+		L.F.Press(TEXT("overlay_1"));
+		L.F.Press(TEXT("overlay_2"));
+		L.F.Tick(5);
+		L.Picture(TEXT("lesson_adv_markers"));
+	});
 	L.Report(TEXT("Advanced construction"));
 	if (!L.bFailed)
 	{

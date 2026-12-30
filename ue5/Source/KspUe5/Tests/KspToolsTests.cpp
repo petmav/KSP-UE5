@@ -849,7 +849,7 @@ bool FKspToolsInventoryTest::RunTest(const FString&)
 	TestEqual(TEXT("flight: moved"), FDriver::SlotOf(*F.Container(PodId, FString()), TEXT("groundLight1")), Free);
 	// carried, then clicked beside everything: back where it was
 	F.Click(FDriver::Slot(Own, Free));
-	F.ClickAt(FVector2D(900.0, 200.0));
+	F.ClickAt(FVector2D(500.0, 200.0));
 	TestFalse(TEXT("returned"), F.Tools().Held().bHeld);
 	TestEqual(TEXT("to its slot"), FDriver::SlotOf(*F.Container(PodId, FString()), TEXT("groundLight1")), Free);
 	F.Picture(TEXT("13_flight_pod_window"));

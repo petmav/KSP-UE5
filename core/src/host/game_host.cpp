@@ -25,6 +25,7 @@
 #include "scene_hooks.hpp"
 #include "eva_host.hpp"
 #include "mission_host.hpp"
+#include "ksp/editor/part_catalog.hpp"
 #include "ksp/tutorial/tutorial_scenario.hpp"
 #include "tutorial_host.hpp"
 #include "career_host.hpp"
@@ -1085,6 +1086,7 @@ GameHost::Impl::~Impl() {
     loop.reset();
     ResearchAndDevelopment::ForgetMiniBiomes();  // WP-FIX-20: they point into the bodies
     ScenarioUpgradeableFacilities::ClearStatics();  // the next session's game must not find this one's building levels
+    EditorPartCatalog::lessonFilter = nullptr;      // nor the part list of a lesson that was left
     sys.reset();
     Planetarium::Zup = Planetarium::AwakeZup(0.0);
     InputEnvironment::device = nullptr;
