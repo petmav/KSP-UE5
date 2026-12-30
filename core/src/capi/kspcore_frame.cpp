@@ -142,6 +142,15 @@ int32_t kspcore_part_field(kspcore_sim* sim, uint32_t part_id, int32_t module_in
     });
 }
 
+int32_t kspcore_flight_ui(kspcore_sim* sim, kspcore_flight_ui_state* out) {
+    return Guard("kspcore_flight_ui", 0, [&]() -> int32_t {
+        ksp::host::GameHost* h = Host(sim, "kspcore_flight_ui");
+        if (h == nullptr) return 0;
+        if (out == nullptr || out->struct_size != sizeof *out) throw std::invalid_argument("bad out");
+        return h->FlightUiState(*out) ? 1 : 0;
+    });
+}
+
 const char* kspcore_part_title(kspcore_sim* sim, uint32_t part_id) {
     return Guard("kspcore_part_title", "", [&]() -> const char* {
         ksp::host::GameHost* h = Host(sim, "kspcore_part_title");

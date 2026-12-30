@@ -13,6 +13,8 @@
 #include "nlohmann/json.hpp"
 #include "resource_fixture.hpp"
 
+#include "ksp/config/config_node.hpp"
+#include "ksp/input/game_settings.hpp"
 #include "ksp/input/input_lock_manager.hpp"
 #include "ksp/core/exceptions.hpp"
 #include "ksp/core/unity_time.hpp"
@@ -520,4 +522,92 @@ TEST_CASE("WP-30 FlagSite: the KerbalFSM, joint, locks, plaque dialog bookkeepin
     CHECK(InputLockManager::LockMask() == 0);  // both dialog locks released
     // ReadPlaque needs the vessel's name: without a vessel it is a NullReferenceException
     CHECK_THROWS_AS(f4->ReadPlaque(), NullReferenceException);
+}
+
+// WP-FIX-24: the launcher's trail and burst definitions. Expected values come from the test's own line reader of the mirror's file, not from
+// FireworkEnvironment::LoadFXDefinitions.
+TEST_CASE("WP-FIX-24 ModulePartFirework: every definition of FireworkFXDefinitions.cfg reaches the launch with its names, prefabs and effects") {
+    Reset30 r;
+    Game15 g;
+    SaveEnvironment::Current().loadedScene = GameScenes::FLIGHT;
+    LoadLocalizer30();
+    const std::string path = ksp::testing::GameRoot() + "/GameData/Squad/Resources/FireworkFXDefinitions.cfg";
+
+    std::vector<std::map<std::string, std::string>> expected;
+    {
+        std::ifstream in(path);
+        REQUIRE(in.good());
+        const auto trim = [](std::string s) {
+            const size_t a = s.find_first_not_of(" \t\r\n"), b = s.find_last_not_of(" \t\r\n");
+            return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
+        };
+        std::string line;
+        while (std::getline(in, line)) {
+            line = trim(line.substr(0, line.find("//")));
+            if (line == "FIREWORKFX_DEFINITION") expected.emplace_back();
+            const size_t eq = line.find('=');
+            if (eq != std::string::npos && !expected.empty()) expected.back()[trim(line.substr(0, eq))] = trim(line.substr(eq + 1));
+        }
+    }
+    REQUIRE(expected.size() > 1);
+    const auto value = [](const std::map<std::string, std::string>& d, const char* key, const char* otherwise) {
+        const auto it = d.find(key);
+        return it == d.end() ? std::string(otherwise) : it->second;
+    };
+
+    ConfigNode::NodePtr file = ConfigNode::Load(path);
+    REQUIRE(file != nullptr);
+    FireworkEnvironment::LoadFXDefinitions(file->GetNodes("FIREWORKFX_DEFINITION"));
+    REQUIRE(FireworkEnvironment::fxDefinitions.size() == expected.size());
+
+    auto p = g.New("fireworksLauncherSmall");
+    auto* m = Mod<ModulePartFirework>(*p, "ModulePartFirework");
+    FireworkShellLaunch last;
+    bool tertiary = false;
+    FireworkEnvironment::launchShell = [&](PartModule&, const FireworkShellLaunch& l) { last = l; };
+    FireworkEnvironment::setTertiaryColorVisible = [&](PartModule&, bool visible) { tertiary = visible; };
+    m->shellPrefabPresent = true;
+    m->OnStart(StartState::PreLaunch);
+
+    std::vector<const std::map<std::string, std::string>*> trails, bursts;
+    for (const auto& d : expected) (value(d, "fwType", "TRAIL") == "BURST" ? bursts : trails).push_back(&d);
+    REQUIRE(m->trailDisplay.size() == trails.size());
+    REQUIRE(m->burstDisplay.size() == bursts.size());
+    REQUIRE(!trails.empty());
+    REQUIRE(!bursts.empty());
+
+    int withThree = 0;
+    for (size_t t = 0; t < trails.size(); ++t) {
+        CHECK(m->trailDisplay[t] == value(*trails[t], "displayName", "Bare"));
+        for (size_t b = 0; b < bursts.size(); ++b) {
+            CHECK(m->burstDisplay[b] == value(*bursts[b], "displayName", "Bare"));
+            m->Set<int32_t>("trailType", static_cast<int32_t>(t));
+            m->Set<int32_t>("burstType", static_cast<int32_t>(b));
+            m->configureColorFields();
+            const bool three = value(*bursts[b], "color3Name", "none") != "none";
+            withThree += three ? 1 : 0;
+            CHECK(tertiary == three);
+            CHECK(m->Fields()["primaryBurstColorChanger"]->guiName == value(*bursts[b], "color1Name", "Color 1"));
+            CHECK(m->Fields()["secondaryBurstColorChanger"]->guiName == value(*bursts[b], "color2Name", "Color 2"));
+            if (three) CHECK(m->Fields()["tertiaryBurstColorChanger"]->guiName == value(*bursts[b], "color3Name", "none"));
+            m->Set<float>("fireworkShots", 1.0f);
+            m->Set<bool>("variationOnShellDirection", false);
+            m->LaunchShell();
+            const std::string trailName = value(*trails[t], "prefabName", "fx_fwTrail1"), burstName = value(*bursts[b], "prefabName", "fx_fwTrail1");
+            CHECK(last.trailPrefab == trailName);
+            CHECK(last.burstPrefab == burstName);
+            CHECK(last.crackleSFX == value(*bursts[b], "crackleSFX", "none"));
+            CHECK(last.randomizeBurstOrientation == (value(*bursts[b], "randomizeBurstOrientation", "False") == "True" ||
+                                                     value(*bursts[b], "randomizeBurstOrientation", "False") == "true"));
+            CHECK(last.minTrailLifetime == std::stof(value(*trails[t], "minTrailLifetime", "-1")));
+            CHECK(last.maxTrailLifetime == std::stof(value(*trails[t], "maxTrailLifetime", "-1")));
+            // the size and the colours are the part's own fields, whatever the definition
+            CHECK(last.burstFlareSize == m->Get<float>("burstFlareSize"));
+            CHECK(last.burstSpread == m->Get<float>("burstSpread"));
+        }
+    }
+    CHECK(withThree > 0);
+
+    // the swatches of the colour pickers: GameSettings' presets when no host set others
+    CHECK(m->PresetColors().size() == GameSettings::fireworkPresetColors.size());
 }

@@ -12765,3 +12765,41 @@ assertions, 0 failed. `pr_review.py --base origin/main`: 0 failing. `origin/main
 |---|---|---|
 | `tests/data/wp38e/space_objects/prefabs.cfg` | `tools/wp38e/reference.py --write` (synthetic, no game data) | `edc3c65897fa28e5192f84a561cb46a13aa263fa732c2350b7751f6fb75c7ff8` |
 | `tests/data/wp38e/volumes.tsv` | the same | `ee3fc0fe51aa86def1d6152de2cc0868f0d3ee8dc610349db1fd56a045372f89` |
+
+## WP-FIX-24: docking mode, construction contracts, firework choices (branch `wpfix24`, from `int17` `9cda559d`)
+
+The three gaps WP-FIX-21 found by reading. All three were real.
+
+### Docking mode
+- `input/flight_ui_mode_controller.{hpp,cpp}`: the mode logic of `FlightUIModeController.cs` (`SetMode` :451, the four button handlers :307-386, map enter / exit
+  :387-415, `Insert` / `Delete` :424). The key filtering by mode, the `Space` rotation toggle and its double tap were already ported; they had no mode to act on.
+- `StageManager::ToggleStageStack` (StageManager.cs:1357): a hidden stage stack locks staging.
+- C ABI (additions, version 2): `KSPCORE_CMD_FLIGHT_UI_MODE` 405, `KSPCORE_CMD_DOCKING_ROTATION` 406, `kspcore_flight_ui` (mode, rotation, hold switch, stage stack).
+- Test `capi.flight_mode`; with the controller's `Update` switched off it fails at the first `Delete`.
+- Deviations from KSP: `GameEvents.OnFlightUIModeChanged` fires on the frame after the change (KSP: when the panels have slid; the panels are the shell's).
+
+What the shell has to do:
+- Read `kspcore_flight_ui` each frame. Lamps of the mode buttons: staging = `stage_stack`, docking = mode 1, map = the map view, maneuver = mode 3 or 4.
+- Buttons: staging sends the `Insert` key in the input frame (in the map mode it switches back, else it shows / hides the stack, as the key does); docking sends
+  `Delete`, or command 405; map sends `KSPCORE_CMD_MAP_VIEW`; maneuver sends command 405 with mode 4 or 0.
+- Docking mode: show the docking panels (translation / rotation lamps from `rotation`, LEDLin.cs:18 / LEDRot.cs:18), collapse the staging list, close the crew
+  hatch dialog on a mode change (CrewHatchDialog.cs:98).
+
+### Construction contracts
+The definitions were read, but no craft passed: (1) `ContractDefs::applicationRootPath` was never set in the hosted game (now the game folder); (2) the
+definitions spell `PreBuiltCraft`, the folder is `PrebuiltCraft` (the path is now matched part by part without regard to case, for Linux); (3) the vessel
+spawner was never connected (`PreBuiltShipSpawner::Install` in `career_host.cpp`), so accepting a contract put no vessel into the world.
+
+**The 48 `*.craft` files of `Squad/Contracts/PrebuiltCraft` in `core/testdata/GameData-mirror` are empty (0 bytes) since the core history was imported.** They
+were not filled in this package: they are the game's own files and the repository is public; that is the user's call. `capi.construction` therefore runs only
+where an unmodded install is named at configure time (`KSP_VANILLA_ROOT`), through `tools/wpfix24/craft_root.py`, which builds a game folder in the build
+folder. **CI does not run it.** It covers, for all three types: offered (or already on offer), accepted by the Mission Control command, one more vessel in the save
+each, saved and loaded while active, completed with the cheat console. Not exercised: meeting the parameters by building or repairing in a spacewalk.
+
+### Firework launcher
+- `FireworkEnvironment::LoadFXDefinitions` (DatabaseGameObject.cs:30, FireworkFXList.cs:17, FireworkFXDefinition.cs:49), called when the game database loads.
+- The part window and `kspcore_editor_part_options` list `trailType` and `burstType` (`UI_ChooseOption`); in flight `kspcore_part_field` reports
+  `KSPCORE_PART_CONTROL_CHOOSE`. The colour pickers' presets come from `GameSettings.fireworkPresetColors`.
+- Tests: `WP-FIX-24 ModulePartFirework` (every trail x burst pair: names, prefabs, crackle, orientation, trail times, picker names), `capi.firework`.
+- Still open: a launched shell is not spawned or drawn in the hosted game (`launchShell`, `cannon` and the atmosphere hook of `FireworkEnvironment` are unset,
+  so the recoil points along a default "up" instead of the cannon's); no colour picker control in the part window.

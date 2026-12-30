@@ -1386,3 +1386,39 @@ set_tests_properties(capi.craft_list_reference PROPERTIES LABELS capi TIMEOUT 60
 find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 add_test(NAME unit.wp38e_reference_files COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wp38e/reference.py --check)
 set_tests_properties(unit.wp38e_reference_files PROPERTIES TIMEOUT 600)
+# WP-FIX-24: the docking mode of the flight screen
+add_executable(capi_flight_mode capi/capi_flight_mode.c)
+target_include_directories(capi_flight_mode PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_flight_mode PRIVATE kspcore)
+set(_mode_work ${CMAKE_CURRENT_BINARY_DIR}/capi_flight_mode_work)
+file(MAKE_DIRECTORY ${_mode_work})
+add_test(NAME capi.flight_mode
+         COMMAND capi_flight_mode ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_mode_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
+set_tests_properties(capi.flight_mode PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-FIX-24: the three construction contracts in a hosted career
+add_executable(capi_construction capi/capi_construction.c)
+target_include_directories(capi_construction PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_construction PRIVATE kspcore)
+set(_constr_work ${CMAKE_CURRENT_BINARY_DIR}/capi_construction_work)
+file(MAKE_DIRECTORY ${_constr_work})
+# Only where an unmodded install is named: the mirror's contract craft files are empty (tools/wpfix24/craft_root.py).
+if(DEFINED ENV{KSP_VANILLA_ROOT})
+  add_test(NAME capi.construction
+           COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/wpfix24/craft_root.py ${KSP_GAMEDATA_ROOT} $ENV{KSP_VANILLA_ROOT} ${_constr_work}/root
+                   $<TARGET_FILE:capi_construction> {root} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_constr_work}/ksp/saves
+                   ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
+  set_tests_properties(capi.construction PROPERTIES LABELS capi TIMEOUT 1800)
+endif()
+
+# WP-FIX-24: the firework launcher's choices in the hosted editor
+add_executable(capi_firework capi/capi_firework.c)
+target_include_directories(capi_firework PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_firework PRIVATE kspcore)
+set(_firework_work ${CMAKE_CURRENT_BINARY_DIR}/capi_firework_work)
+file(MAKE_DIRECTORY ${_firework_work})
+add_test(NAME capi.firework
+         COMMAND capi_firework ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_firework_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
+set_tests_properties(capi.firework PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")

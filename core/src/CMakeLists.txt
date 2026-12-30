@@ -233,6 +233,7 @@ add_library(kspcore STATIC
     space_center/scene_drivers.cpp
     input/input_lock_manager.cpp
     input/input_binding.cpp
+    input/flight_ui_mode_controller.cpp
     input/key_binding.cpp
     input/axis_binding.cpp
     input/extended_input.cpp
