@@ -26,6 +26,7 @@
 #include "eva_host.hpp"
 #include "mission_host.hpp"
 #include "career_host.hpp"
+#include "ksp/ui/settings_screen.hpp"
 #include "ksp/host/lamps_host.hpp"
 #include "ksp/host/commnet_host.hpp"  // WP-39c
 #include "science_dialog.hpp"
@@ -330,10 +331,9 @@ struct TerrainSphere {
         // those of the sphere's start is ever filled (PQSMod_LandClassScatterQuad.cs:135). The shell's time stands still during a frame,
         // so the frame budget of the subdivision (PQ.cs, maxFrameEnd) never runs out here.
         sphere->realtimeSinceStartup = [] { return InputEnvironment::realtimeSinceStartup; };
-        PQSCache::CreateDefaultPresetList();
+        if (!PQSCache::PresetList) PQSCache::CreateDefaultPresetList();  // WP-50b: settings.cfg's TERRAIN preset stays
         sphere->SetTarget(&target);
     }
-    ~TerrainSphere() { PQSCache::PresetList.reset(); }
     void Start() {
         sphere->Start();
         if (ocean) ocean->sphere->Start();  // PQS.Start of the child: after the parent, which has started it already (StartSphere :788)
@@ -791,6 +791,7 @@ GameHost::Impl::Impl() {
     VesselModuleManager::CompileModules();
     GameSettings::AwakeOptions so;
     so.gameRoot = GameProcess::Config().gameRoot;
+    ui::WireTerrainPresets();  // WP-50b: settings.cfg's TERRAIN node
     GameSettings::Awake(so);  // GameSettings.cs:1506
     hl.Awake();               // HighLogic.cs:112
     HighLogic::scheduler = &scheduler;
@@ -864,6 +865,7 @@ GameHost::Impl::~Impl() {
     InputEnvironment::device = nullptr;
     InputLockManager::Reset();
     GameSettings::OnDestroy();
+    PQSCache::PresetList.reset();  // WP-50b: the next game reads its own
     hl.OnDestroy();
     HighLogic::ResetStatics();
     SaveEnvironment::Reset();

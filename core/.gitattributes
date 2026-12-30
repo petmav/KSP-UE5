@@ -5,3 +5,5 @@ third_party/** -text
 data/terrain/maps/** binary
 # vendored original game data (saves, GameData mirror): byte-exact
 testdata/** -text
+# the settings screen data is ConfigNode text as KSP writes it (CRLF), its sha256 recorded
+data/settings_screen.cfg -text

@@ -221,7 +221,8 @@ void GameSettings::Awake(const AwakeOptions& options) {
     SetDefaultValues();                                                  // :1529
     if (!INPUT_DEVICES) INPUT_DEVICES = std::make_shared<InputDevices>();  // :1534-1537
     const fs::path root(options.gameRoot);
-    configFilePath = (root / "settings.cfg").string();                   // :1538
+    // :1538; WP-50b: unless the shell has named the file
+    configFilePath = settingsFileOverride.empty() ? (root / "settings.cfg").string() : settingsFileOverride;
     controlsLayoutPath = (root / options.controlsLayoutPath).string();  // :1540
     std::error_code ec;
     if (fs::is_directory(controlsLayoutPath, ec)) {                      // :1541-1544
@@ -252,6 +253,15 @@ void GameSettings::Awake(const AwakeOptions& options) {
 void GameSettings::OnDestroy() {
     g_fetch = false;  // :1575-1578
     events::GameEvents::onGameStateSaved.Remove(&SaveListener(), &GameSaveListener::OnGameSave);
+}
+
+// WP-50b (kspcore): see the header
+void GameSettings::UseSettingsFile(const std::string& path, bool parse) {
+    settingsFileOverride = path;
+    if (!g_fetch || path.empty()) return;
+    configFilePath = path;
+    std::error_code ec;
+    if (parse && std::filesystem::exists(path, ec)) ParseCfgFile();
 }
 
 // GameSettings.cs:1487

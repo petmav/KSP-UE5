@@ -99,6 +99,9 @@ namespace GameSettings {
 
 // ---- the GameSettings singleton's instance fields (GameSettings.cs:25-31) and the host seams
 inline std::string configFilePath;                       // :25 (set by Awake from Application.dataPath)
+// kspcore (WP-50b): a shell that keeps settings.cfg outside the game folder names the file; Awake then reads and every write goes there.
+inline std::string settingsFileOverride;
+void UseSettingsFile(const std::string& path, bool parse);  // parse: read the file now when it exists (and an instance is up)
 inline std::string controlsLayoutPath;                   // :27 (prefab value; the shipped layouts live in GameData/Squad/Controls)
 inline bool overrideSettings = false;                    // :31
 inline dotnet::Dictionary<std::string, ConfigNode::NodePtr> layoutConfigNodes;  // :33 (protected)

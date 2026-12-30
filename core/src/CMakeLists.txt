@@ -41,6 +41,9 @@ add_library(kspcore STATIC
     ui/orbit_renderer_view.cpp
     ui/hud_gather.cpp
     ui/hud_host.cpp
+    ui/settings_screen.cpp
+    ui/settings_screen_binding.cpp
+    ui/mini_settings.cpp
     ui/tracking_station.cpp
     ui/maneuver_tool.cpp
     ui/resource_display.cpp
@@ -455,6 +458,7 @@ add_library(kspcore STATIC
     capi/kspcore_space.cpp
     capi/kspcore_c.cpp
     capi/kspcore_game.cpp
+    capi/kspcore_settings_screen.cpp
     capi/kspcore_frame.cpp
     capi/kspcore_fx.cpp
     capi/kspcore_eva.cpp

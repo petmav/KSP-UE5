@@ -12827,3 +12827,43 @@ What the shell has to do:
 - The Transfer button of the hatch dialog (CrewHatchDialog.cs:130), highlights on `free_parts` / `full_parts`, clicks on parts as command 409.
 
 **Test programs are linked without incremental linking** (`core/CMakeLists.txt`): the linker's `*.ilk` files took 35 GB of the 91 GB of a build folder.
+
+## WP-50b: the settings screen and the pause menu's settings, core half
+
+What it does: `ksp/ui/settings_screen.hpp` and, over the C ABI, `kspcore/kspcore_settings_screen.h` list KSP's main-menu settings screen
+(tabs, screens, sections, rows with title, kind, range and value text) and the pause menu's `MiniSettings` (volume, video, gameplay),
+take the player's changes, rebind keys and axes with the rules of `SettingsInputBinding`, and apply, accept, revert, cancel or reset.
+`settings.cfg` goes to the path the shell names. `GameSettings::UseSettingsFile` / `kspcore_settings_use_file` make the game read it at
+its start. settings.cfg now keeps the `TERRAIN` preset node (the hooks to `PQSCache` were unwired; the flight's terrain no longer
+replaces a chosen preset with the defaults).
+
+Data: `core/data/settings_screen.cfg`, from `KSP_x64_Data/sharedassets3.assets` of the vanilla install by
+`tools/wp50b/extract_settings_screen.py` (sha256 `5e42d5f438d73df78f0edddb30a54cafc7104df55edf05cbc943a5a59ad98d49`; a second run
+gave the same bytes). Defaults reference: `tests/data/settings_defaults_reference.json`, read from `GameSettings.cs` by
+`tools/wp50b/reference_defaults.py` (sha256 of the source, LF line ends: `01a0ff4e00b4b7829212901695ed11c7cca31be11796b895b0adc4360fddf456`).
+
+Numbers (own runs): 11 pages and 245 rows on the main screen (123 key rows, 22 axis rows); 36 rows in the pause menu, 46 in flight.
+Defaults: 79 values and 115 key bindings compared with the C#, 39 rows have no literal default. Tests: `tests/test_settings_screen.cpp`
+(8 cases), `capi.settings_screen` (staging and full throttle rebound in the dialog; Kerbal X then ignores Space and Z and answers K and J).
+
+KSP behaviour kept that looks wrong: the first confirmed step on the layout page goes backwards whichever button was pressed; after an
+apply the screen's key and axis rows are the live bindings; Revert does not reread the terrain detail; the key rows of the 6-DOF screen
+open no dialog; default colour strings lose a trailing blank at the next save.
+
+Deviations:
+- TrackIR is not ported: its rows are listed, greyed out and store nothing.
+- Percent texts ("75%") assume Mono's en-US format without a blank; not captured.
+- Not ported: the alarm clock part of the pause menu (not wanted), its difficulty button, and the old in-game bindings dialog
+  (`MiniKeyBindings` / `InputSettings`, shown in scenarios that cannot be resumed).
+- The hosted game's input reports no joystick names. The screen lists those the shell passes, but joystick axes saved in settings.cfg
+  read "None" at a game start until the host reports them.
+
+What the Unreal shell has to do:
+- At start: `kspcore_settings_use_file(<its own settings.cfg>)`, before the first game.
+- Draw pages (tab, sub tab, columns, sections) and rows by kind; call `page_show` when a page is first opened; values come from
+  `row_get` / `choice_text`, dialog texts from `text_get`.
+- While `bind_get` says active, send the frame's input to `bind_update` and not to the game.
+- Show the layout popups (`popup` / `popup_answer`) and ask "are you sure" before `reset`.
+- After apply / accept / reset, read `change_get`: entries with `engine` set are the engine's to carry out (resolution, full screen,
+  quality, frame limit, volumes, UI scale).
+- Pass the resolutions, screen size, keyboard locale name, joystick names, in-flight and Making History to `open`.

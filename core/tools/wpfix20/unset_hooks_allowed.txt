@@ -66,7 +66,7 @@ EffectEnvironment::{findModelTransform, findModelAnimator, findEffectAnimation, 
 FlightInputHost::{activateNextStage, feedInputFeed} | core | StageManager and Vessel::FeedInputFeed
 FlightInputHost::{actionGroupsSelectNext, actionGroupsSelectPrev} | shell | the action group panel in flight is the shell's
 KeyboardLayout::{provider} | gap | S: the default key names are those of an English keyboard on every keyboard
-Host::{savePresetList, loadPresetList, applySettings, createDefaultPresetList} | shell | picture, sound and terrain presets are applied by the shell
+Host::{applySettings} | shell | picture, sound and terrain presets are applied by the shell
 SpaceNavigatorWindows::{sensorFactory} | gap | S: no 3D mouse
 UIInputExtraMouseButtons::{leftClick, rightClick, middleClick} | carrier | button callbacks of a UI object
 InternalButton::{onUp} | carrier | button callbacks of a cockpit prop

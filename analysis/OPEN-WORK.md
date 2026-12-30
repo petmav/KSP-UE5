@@ -27,7 +27,7 @@ animations), WP-FIX-18 (ships that break at the spawn), WP-33c (building during 
 | 7 | Tracking station screen (our own design; core done). With #135 it is a list without the map | WP-44 | `kspcore_tracking.h` | M | Unreal | row 2 |
 | 8 | Transferring fuel or crew between parts: done in core (WP-43b, `kspcore_part_transfer.h`); left: more than one open part window and the buttons in Unreal | WP-43 / 33 | `KspPartWindow`, `KspEvaHost` | S | Unreal | nothing |
 | 9 | A probe never loses contact: the communication network is not run in the hosted flight, and missions force it off | WP-39 | `src/host/game_host.cpp`; no `CommNetNetwork` in `src/host` | M | none | nothing |
-| 10 | Settings menu and key rebinding | WP-46 / 50 | `InputSettings`, `MiniSettings` | M | none for the core half; Unreal | nothing |
+| 10 | Settings menu and key rebinding: core done in WP-50b (`kspcore_settings_screen.h`); left: the two screens in Unreal | WP-46 / 50 | `KspUi`, `KspPanel` | M | Unreal | nothing |
 | 11 | Inventory screens and placing ground parts (core done in WP-33b) | WP-33 | `kspcore_inventory.h` | M | Unreal | WP-33b |
 | 12 | Picking parts off and bolting them on during a spacewalk | WP-33c | `EVAConstructionModeEditor` host hooks | M | none | being done now |
 | 13 | Cockpit view from inside (core half done) | WP-34 | `kspcore_interior.h`, no call in `ue5/` | M | Unreal; game (prop models) | WP-34a |
@@ -82,7 +82,7 @@ Found or left by WP-FIX-24 (core):
    control and science transmission follow it, with missions and saves obeying the difficulty setting. Tests: a probe behind Kerbin loses
    control and regains it; link strength against a Python reference; a career save round trip.
 3. **Fuel and crew transfer** (M): done in WP-43b (`core/STATUS.md`); the Unreal half is open.
-4. **Settings and key bindings** (M). A view of the game settings and input bindings the shell can list and change, written to `settings.cfg`.
+4. **Settings and key bindings** (M): done in WP-50b (`core/STATUS.md`); the Unreal half is open. A view of the game settings and input bindings the shell can list and change, written to `settings.cfg`.
    Tests: byte round trip of `settings.cfg`; a rebound key drives the flight through `capi`; defaults against a reference from the C#.
 5. **Docking targets and exhaust damage** (S). Fill the docking node's target hooks, host the same-vessel joint, and port the engines'
    exhaust ray damage. Tests: target and relative values against geometry; a part held in a plume heats and explodes at the C# rate.

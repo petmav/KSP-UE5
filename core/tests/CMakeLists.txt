@@ -143,6 +143,7 @@ add_executable(kspcore_tests
     test_input_flight.cpp
     test_input_devices.cpp
     test_input_ui.cpp
+    test_settings_screen.cpp
     test_wheels.cpp
     test_wheel_modules.cpp
     test_wheel_modules_derived.cpp
@@ -380,6 +381,15 @@ add_test(NAME capi.host
          COMMAND capi_host ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_host_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue02_kerbal_x_stages.csv)
 set_tests_properties(capi.host PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-50b: the settings screen through the pure-C ABI; a key rebound in it drives a hosted flight
+add_executable(capi_settings_screen capi/capi_settings_screen.c)
+target_include_directories(capi_settings_screen PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_settings_screen PRIVATE kspcore)
+set(_settings_work ${CMAKE_CURRENT_BINARY_DIR}/capi_settings_work)
+add_test(NAME capi.settings_screen
+         COMMAND capi_settings_screen ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data
+                 ${_settings_work}/ksp/saves "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft")
+set_tests_properties(capi.settings_screen PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-17: the scene flow of the shell (menu, flight, quicksave / quickload, pause, revert, main menu, resume) through the C ABI
 # WP-FIX-11: ids unique over play sessions, three processes on one save
 add_executable(capi_unique_ids capi/capi_unique_ids.c)
