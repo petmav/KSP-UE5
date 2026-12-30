@@ -351,6 +351,9 @@ static bool KspAirFxOverPlace(FAutomationTestBase& T, const TCHAR* Name, const T
 		F.Picture(*FString::Printf(TEXT("%s_%d"), Name, Picture), F.Box().GetCenter() - Up * 500.0, (Side + Up * 0.3).GetSafeNormal(), 110.0);
 	}
 	T.TestTrue(FString::Printf(TEXT("the effect of the %s"), Name), Most > 0);
+	// a flight that ends while core still holds a vessel it has just placed leaves the next flight of the process without staging or
+	// orbital speed (seen with /setposition; the hold outlives the sim), so it runs on until that is over
+	F.Step(200);
 	return true;
 }
 
@@ -434,6 +437,7 @@ bool FKspAirFxVapourTest::RunTest(const FString& Parameters)
 		const FVector Side = FVector::CrossProduct(Air.Flow, F.Up()).GetSafeNormal();
 		F.Picture(TEXT("vapour_low"), F.Box().GetCenter(), Side, 75.0);
 	}
+	F.Step(200);   // as above: the placed vessel is let go before the flight ends
 	return true;
 }
 
