@@ -464,6 +464,7 @@ add_library(kspcore STATIC
     capi/kspcore_view.cpp
     capi/kspcore_tracking.cpp
     capi/kspcore_transfer.cpp
+    capi/kspcore_part_transfer.cpp
     host/game_process.cpp
     host/game_host.cpp
     host/mission_host.cpp
@@ -477,6 +478,7 @@ add_library(kspcore STATIC
     host/rails_vessels.cpp  # WP-FIX-12
     host/tracking_station_host.cpp
     host/transfer_host.cpp
+    host/part_transfer_host.cpp
     host/part_window.cpp
     host/editor_pick.cpp
     host/editor_host.cpp

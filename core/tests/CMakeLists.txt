@@ -1397,6 +1397,17 @@ add_test(NAME capi.flight_mode
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-M2.craft)
 set_tests_properties(capi.flight_mode PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 
+# WP-43b: resources and crew moved between the parts of a hosted ship
+add_executable(capi_part_transfer capi/capi_part_transfer.c)
+target_include_directories(capi_part_transfer PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_part_transfer PRIVATE kspcore)
+set(_part_transfer_work ${CMAKE_CURRENT_BINARY_DIR}/capi_part_transfer_work)
+file(MAKE_DIRECTORY ${_part_transfer_work})
+add_test(NAME capi.part_transfer
+         COMMAND capi_part_transfer ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_part_transfer_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Slim Shuttle.craft")
+set_tests_properties(capi.part_transfer PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
 # WP-FIX-24: the three construction contracts in a hosted career
 add_executable(capi_construction capi/capi_construction.c)
 target_include_directories(capi_construction PRIVATE ${PROJECT_SOURCE_DIR}/include)

@@ -191,7 +191,8 @@ typedef struct kspcore_pause_menu {
     uint32_t struct_size;
     int32_t paused;            /* FlightDriver.Pause */
     int32_t pause_unlocked;    /* InputLockManager.IsUnlocked(ControlTypes.PAUSE): the PAUSE key may open the menu */
-    uint32_t pause_key_serial; /* counts the frames in which GameSettings.PAUSE went up */
+    uint32_t pause_key_serial; /* counts the frames in which GameSettings.PAUSE went up and may open or close the menu: not while ControlTypes.PAUSE
+                                * is locked, unless the game is paused (PauseMenu.cs:125; Escape also ends a crew transfer, which holds the lock) */
     int32_t revert_shown, revert_enabled; /* "Revert Flight": parameters, FlightDriver.CanRevert */
     int32_t revert_to_launch;  /* its "Revert to Launch" option (PauseMenu.cs:473) */
     int32_t load_shown, has_quicksave;
