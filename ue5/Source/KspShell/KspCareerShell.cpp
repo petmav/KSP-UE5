@@ -418,6 +418,11 @@ void FKspCareerShell::Show(TSharedPtr<SKspPanel>& Widget, const FKspPanel* Panel
 	AttachToViewport();
 }
 
+TSharedPtr<SWidget> FKspCareerShell::GetWidget() const
+{
+	return Root;
+}
+
 void FKspCareerShell::AttachToViewport()
 {
 	UWorld* World = Sim.GetWorld();

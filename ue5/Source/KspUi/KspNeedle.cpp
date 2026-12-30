@@ -1,5 +1,7 @@
 #include "KspNeedle.h"
 
+#include "KspHudAssets.h"
+
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -105,6 +107,9 @@ void SKspNeedle::Construct(const FArguments& Args, const FKspRotationalGauge& In
 	Inner = Args._Inner;
 	Outer = Args._Outer;
 	Thickness = Args._Thickness;
+	Sprite = Args._Sprite;
+	Width = Args._Width;
+	Tint = Args._Tint;
 	SetCanTick(true);
 }
 
@@ -119,6 +124,15 @@ int32 SKspNeedle::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, con
 {
 	const FVector2f Centre = FVector2f(Geometry.GetLocalSize()) * 0.5f;
 	const FVector2f Way = Direction();
+	if (Sprite && Sprite->Texture)
+	{
+		// the picture points left as it is: turned by the angle of the way less half a turn, about its own middle
+		const FVector2f Size(Outer - Inner, Width);
+		const FVector2f Middle = Centre + Way * (0.5f * (Inner + Outer));
+		FSlateDrawElement::MakeRotatedBox(Out, Layer, Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(Middle - Size * 0.5f)), Sprite->Texture,
+			ESlateDrawEffect::None, FMath::Atan2(Way.Y, Way.X) - UE_PI, TOptional<FVector2D>(), FSlateDrawElement::RelativeToElement, Tint);
+		return Layer;
+	}
 	const TArray<FVector2f> Line = { Centre + Way * Inner, Centre + Way * Outer };
 	// a dark line below the light one, so that the pointer shows on light and dark backgrounds
 	FSlateDrawElement::MakeLines(Out, Layer, Geometry.ToPaintGeometry(), Line, ESlateDrawEffect::None, FLinearColor(0.0f, 0.0f, 0.0f, 0.8f), true, Thickness + 2.0f);

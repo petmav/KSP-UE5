@@ -109,6 +109,9 @@ public:
 	/** The main menu's "Training" and "Scenarios" (WP-UE-57). */
 	static const FName Training;
 	static const FName Scenarios;
+	/** The menu scene's ids for its two stage buttons (MainMenu.startGame, cancelStartGame). */
+	static const FName StartGame;
+	static const FName BackStage;
 
 	/** Core frames run behind the loading screen before the scene is shown: the level-loaded events come one frame after the load. */
 	static constexpr int32 FlightReadyFrames = 3;
@@ -137,8 +140,6 @@ public:
 	TSharedPtr<SKspMenuScene> GetMenuSceneWidget() const { return SceneWidget; }
 	/** The game's loading screen while it is up; null otherwise. */
 	TSharedPtr<SKspLoadingScreen> GetLoadingScreen() const { return LoadingPicture; }
-	/** The menu scene's ids for its two stage buttons (MainMenu.startGame, cancelStartGame). */
-	static const FName StartGame, BackStage;
 	/** Presses a button of the shown menu as a click does. */
 	bool Press(FName Id);
 	/** The settings screen on screen; null while none is open. */

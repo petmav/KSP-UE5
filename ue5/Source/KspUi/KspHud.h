@@ -126,7 +126,7 @@ private:
 	TMap<FString, FKspRotationalGauge> RotationalGauges;
 	TSharedPtr<SKspNeedle> ThrottleNeedle, GeeNeedle, VerticalSpeedNeedle;
 	TSharedPtr<SKspNeedle> AddNeedle(const TSharedRef<SOverlay>& Cluster, const TCHAR* GameObject, const FVector2f& Centre, float RestAngle, float Inner,
-		float Outer);
+		float Outer, const TCHAR* Sprite, float Width, const FLinearColor& Tint = FLinearColor::White);
 	TSharedPtr<SWidget> SasLamp, RcsLamp;
 	const FKspHudSprite* SasLampSprite = nullptr;
 	FString SasKey;
