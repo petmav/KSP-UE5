@@ -11,7 +11,7 @@ extern "C" {
 typedef struct sas_note {
     double ut;
     int packed;
-    double error;           /* degrees between the nose and where it was at sas_arm */
+    double error;           /* degrees between the nose and what the SAS holds: its target direction, or (stability assist) where the nose was at sas_arm */
     double rate[3];         /* Vessel.angularVelocity, rad/s */
     double ctrl[3];         /* ctrlState pitch, roll, yaw */
     double gimbal[2];       /* ModuleGimbal.actuationLocal x, y of the pushing part, degrees */

@@ -1,4 +1,4 @@
-"""WP-FIX-28: the upper stage of the stock training "Go For Orbit" alone in a 100 km orbit of Kerbin, written from the mirrored stock save.
+"""WP-FIX-28: the upper stage of the stock training "Go For Orbit" alone in a 150 km orbit of Kerbin, written from the mirrored stock save.
 
     python -I stage_save.py <B_goForOrbit.sfs> <out folder>
 
@@ -101,10 +101,10 @@ def upper_stage(root):
         p.values = values
     vessel.nodes = [n for n in vessel.nodes if n.name != 'PART' or parts.index(n) not in gone]
     for k, v in (('sit', 'ORBITING'), ('landed', 'False'), ('landedAt', ''), ('splashed', 'False'), ('stg', '3'), ('lat', '0'), ('lon', '0'),
-                 ('alt', '100000'), ('hgt', '-1'), ('nrm', '0,1,0')):
+                 ('alt', '150000'), ('hgt', '-1'), ('nrm', '0,1,0')):
         vessel.set(k, v)
     orbit = next(n for n in vessel.nodes if n.name == 'ORBIT')
-    for k, v in (('SMA', '700000'), ('ECC', '0'), ('INC', '0'), ('LPE', '0'), ('LAN', '0'), ('MNA', '0'), ('EPH', state.get('UT')), ('REF', '1')):
+    for k, v in (('SMA', '750000'), ('ECC', '0'), ('INC', '0'), ('LPE', '0'), ('LAN', '0'), ('MNA', '0'), ('EPH', state.get('UT')), ('REF', '1')):
         orbit.set(k, v)
     return [p for i, p in enumerate(parts) if i not in gone]
 

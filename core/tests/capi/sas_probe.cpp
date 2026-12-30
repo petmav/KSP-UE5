@@ -56,12 +56,12 @@ void Note(Vessel& v) {
     const Vector3d nose = Turn(ref, Vector3d(0.0, 1.0, 0.0), false), com(v.CurrentCoM());
     note.ut = Planetarium::GetUniversalTime();
     note.packed = v.packed ? 1 : 0;
-    note.error = Angle(nose, nose0);
     Put(note.rate, v.angularVelocity);
     note.ctrl[0] = v.ctrlState.pitch;
     note.ctrl[1] = v.ctrlState.roll;
     note.ctrl[2] = v.ctrlState.yaw;
     auto& sas = v.Autopilot().SAS();
+    note.error = Angle(nose, sas.lockedMode ? nose0 : Vector3d(sas.targetOrientation));
     for (int i = 0; i < 3; ++i) {
         const auto at = [i](const Vector3f& a) { return static_cast<double>(i == 0 ? a.x : i == 1 ? a.y : a.z); };
         note.potential[i] = std::max(at(sas.posTorque), at(sas.negTorque));
