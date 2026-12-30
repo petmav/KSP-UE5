@@ -12827,3 +12827,60 @@ What the shell has to do:
 - The Transfer button of the hatch dialog (CrewHatchDialog.cs:130), highlights on `free_parts` / `full_parts`, clicks on parts as command 409.
 
 **Test programs are linked without incremental linking** (`core/CMakeLists.txt`): the linker's `*.ilk` files took 35 GB of the 91 GB of a build folder.
+
+## WP-FIX-25: joints that change in flight, and the anchor of a landed ship (branch `wpfix25`, from `wp43b`)
+
+| item | before | now |
+|---|---|---|
+| two ports of one ship | "Docked (same vessel)" was a word: no joint, nothing held | the joint of `DockToSameVessel` (ModuleDockingNode.cs:1703) holds, carries load, undocks, and is there again after a load |
+| "Free Pivot" of a claw | did nothing, the claw held like a weld | the load swings about the claw's point, 30 degrees at most, does not twist; "Lock Pivot" holds it where it is |
+| a claw that grabs its own ship | no joint | holds (ModuleGrappleNode.cs:722) and lets go |
+| two ships that join | kept the gap at which they were caught (claw up to 10 cm, port up to 6 cm and 3.6 degrees) until the next time warp or load | put together at once |
+| a landed ship whose reaction wheels work | stayed on its anchor up to 1.05 times its weight | the anchor goes at the first torque (Part.cs:8686) |
+| ports and claws of one craft that meet at the launch | took each other up in the first frame, through a closed shield | wait half a second, in which KSP's vessels are still packed |
+
+Code: `physics/active_joint.*` (ActiveJoint.cs, ActiveJointPivot.cs), `PhysicsWorld::CreateConeConstraint`, `VesselPhysicsOptions::freePivot`, `BuildSameVesselJoints`, `VesselPhysics::Joined`
+(argument of `Rebind`), the hooks in `VesselPhysicsHost::Install` and `game_host.cpp`. No new C ABI: the buttons are the events of the part window that were there.
+
+**Exact, approximate, changed**
+
+| what | state |
+|---|---|
+| which joint a pivot frees | exact, also where it surprises: a claw that grabbed a part of its own ship frees the joint to its own parent (`findJointAtNode`, ActiveJoint.cs:268) |
+| the 30 degrees | exact, with KSP's loss of them: `PartJoint.SetUnbreakable` writes the limits anew at every pack and unpack (PartJoint.cs:364), so after the first time warp or load a free pivot has no limit |
+| the swing | approximate: the twist is locked (KSP: a stiff spring), no rebound at the limit (KSP: bounciness 0.1) |
+| a parked pivot, the joint of a ship docked to itself | **changed**: welds, without the wobble of KSP's springs (PHYSICS-ENGINE-REVIEW.md) |
+| a free pivot whose two sides another joint holds too | approximate: that joint is the whole of it, the pivot reports no load of its own |
+| two ships that join, ports | exact: the docker's ship is turned and moved (ModuleDockingNode.cs:1442-1443) |
+| two ships that join, a claw | approximate: in KSP the stiff joint pulls the ships together within a few ticks; here both are moved at once, by their masses, the common centre of mass stays |
+| the second of two pairs of ports after a load | **changed**: KSP's docked partner is "Ready" then and knows no other port, `st_docked_docker.OnEnter` throws (ModuleDockingNode.cs:924) and the ship cannot be undocked until it is loaded once more. Here the partner is set |
+| the anchor and torque | exact |
+| the half second of ports and claws | approximate: only they wait, the rest of the ship is under physics at once (OPEN-WORK row 48) |
+
+**A fault found on the way, not of this package**: ctest `transfer` crashed in both complete suites here and in 11 of 60 runs side by side. `PatchedConicSolver::CheckNextManeuver` calculates the patch
+after the last one of the flight plan; the last one points to it (`Orbit::nextPatch`), and it was freed at once. In C# that reference keeps it. The orbit captions read it
+(`ui/flight_panels.cpp`: the name of the next body), so a player with a maneuver node could meet it. Now the solver keeps it (`flightPlanNext`); the test asks for the owner of every patch before it reads it.
+
+**Numbers** (`capi.free_joints`, five flights in the hosted game; `test_free_joints.cpp`, `test_docking.cpp`, `test_contact_scenarios.cpp`)
+
+| flight | result |
+|---|---|
+| a load on a claw, caught 0.1 m away | sits at the claw's tip (gap below 0.5 mm); free: leans 30.16 degrees at most, comes to rest at 30.00; locked: no change |
+| the same after a save and load | the same lean; loose again: 159 degrees, no limit any more (as KSP) |
+| two ports of one ship hold the load alone | 0.11 degrees, 0.11 after a save and load; undocked it falls |
+| a second claw of the ship holds the load alone | 0.00 degrees; released: 30.19 |
+| two pairs of ports between two ships | one ship, also after a save and load; the first pair undocked: still one; the second: two |
+| a ship on its anchor, 0.3 s of the Q key | turns by 54 degrees and stands still again 10 s later (without the fix: 0 degrees) |
+
+- State hashes: none moved. `capi.flight_slice` `98776b45d794cd63`, `capi.kerbalx_orbit` `03a5e7d8672dc305` and the hashes the save tests and `capi.scatter` print are those of the run before the change.
+- `capi.moon_flight_descent` waits 20 s instead of 10 after the touchdown before it measures. The lander stands there with its stability control on: the wheels now free it from the anchor in every
+  tick, so it swings out on its legs (12.5 mm, still within 0.2 mm of one place after 16 s; it does not creep) where the anchor used to stop it in the middle of the swing. The limit of the
+  reference, 1 cm in 60 s, is the old one.
+
+What the shell has to do: nothing new. The part window shows "Free Pivot" / "Lock Pivot", "Undock" and "Release" from the events.
+
+Left:
+- A docked port does not turn by its rotation axis (`setTargetRotationLocal` and its neighbours: the row `DockingEnvironment` of `tools/wpfix20/unset_hooks_allowed.txt`).
+- `ToggleRigidAttachment` (Part.cs:8620) in flight is not ported.
+- A ship whose modules have run and that joins a later ship in the same tick can run them twice in that tick (older than this package).
+- No recording from KSP exists of any of this: the C# is the only reference for the swing, and the 30 degrees are the only number in it.
