@@ -2098,3 +2098,12 @@ Only the usability parts of the package; no art of the game was extracted and th
 - A held part is deleted by clicking the part list. The "drop the held part here" button is gone; its id `list_drop` is the list.
 
 Not done: the look-alike editor screen and staging list (art, layout, marker meshes).
+
+## WP-FIX-30: biomes
+
+Nothing to wire: core reads `GameAssets/biomes` (`python -I ue5/Tools/extract_biome_maps.py <game root> --out ue5/GameAssets/biomes
+--lib <harness lib>`). The resource overlay now differs from biome to biome, the experiment window's text names the biome
+(KSP titles the window by the experiment alone), and the debug window's "biomes visible in map" cheat paints the body's biome map
+in the map view. Pictures: `KspUe5.MapExtras.MenusAndOverlay` (overlay_ore, overlay_biomes), `KspUe5.Career.BiomeScience`.
+
+**Run here** (rendered): MapExtras 2/2; Career, Hud, FlightScreen, Menu 22/22; Input, Panels, Tools, Editor, Shell 21/21.

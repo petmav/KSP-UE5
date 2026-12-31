@@ -13480,3 +13480,52 @@ Own runs (Windows): `WP-UE-71*` unit case 94 assertions passed (four textures ag
 
 Deviations: a launch site stands at its PQSCity's place (the data has no spawn transform); "View in Tracking Station" is offered but
 the shell shows it disabled. Left: `VesselLabels` (the flight view's floating labels), Making History's sites (no DLC installed).
+
+## WP-FIX-30: KSP's biome maps
+
+Until now no biome map was read in the running game, so experiments had no biome, ore was the same all over a planet and vessels
+landed "on Kerbin" only.
+
+- **Data.** `ue5/Tools/extract_biome_maps.py` reads the 15 `CBAttributeMapSO` rasters of the clean install (PathIDs from
+  `kerbol_system_data.cpp`) and writes them as run lengths per row with their palette, every colour kept (round trip checked):
+  2,795,866 bytes for all 15 in `ue5/GameAssets/biomes/`, committed again in `core/testdata/biomes/` with `manifest.json`
+  (origin file, PathID, sizes, sha256). The host reads `<extraction root>/biomes`, and `testdata/biomes` beside the repository's
+  GameData mirror; a game without the files behaves as before.
+- **Reader.** `include/ksp/terrain/biome_map.hpp` (rasters, decoded per body on first use) and `CBAttributeMapSO::GetAtt`
+  (CBAttributeMapSO.cs:109) with its pixel blend. `MapSO::BilinearCoordsOf` is the coordinate step, shared with the terrain maps.
+- **Cost.** 0.24 us per `GetAtt` (unit case "the cost of a look-up", release build); the rasters of all 15 bodies, if all are asked,
+  take under 3 MB (a body is decoded when it is first asked).
+- **Who asks.** The four hooks (`ScienceEnvironment::biomeAtt`, `ContractsEnvironment::biomeNameAt`,
+  `ResourceProcessingEnvironment::biomeAt`, `ResourceEnvironment::getBiomeAtt`) are now answered by core itself when a host
+  leaves them empty, so there is nothing to wire and nothing to clear at the end of a session. Vessel names, the situation
+  texts and science titles follow from `ScienceUtil`. The debug window's "biomes visible in map" cheat shows the map of the body
+  in the map view.
+- **Checks.** `core/tools/wpfix30/biome_reference.py` is a second implementation of the look-up, fed from the game's files:
+  18,030 points over the 15 bodies (uniform, borders between biomes, poles, date line, degrees passed as radians) and 180 ore
+  abundances; reference in `testdata/biomes/reference.tsv`. `tests/test_biome_map.cpp`, one case each in
+  `test_resource_modules.cpp` and `test_contracts.cpp`, and the hosted `capi.biomes` (crew reports on the pad, in the grass,
+  over water and in two biomes of the Mun).
+- **What changes elsewhere.** The dialog of an experiment is titled by the experiment, as in KSP; the place is in its text and in
+  the subject ("Crew Report from Kerbin's Grasslands"). The drill flight of `capi.processing` now stands in the biome under the
+  pad (Shores): `tools/wp28c/processing_flight_reference.py` takes that biome from the game's map (the `#pad` row of the
+  reference) and passes with 54,322 values, 0 wrong. The state hashes 98776b45d794cd63 and ed25afc287f3686e are unchanged.
+- **Run.** `capi.biomes`: five reports, five subjects (LaunchPad 1.5, Grasslands 1.5, Water 2.0 on Kerbin, Midlands 20 and
+  Highlands 20 on the Mun).
+- **KSP's quirks, kept.** `ReachBiome` and `ReachFlightEnvelope` hand the vessel's degrees to `GetAtt`, which takes radians, so
+  those parameters look somewhere else than the vessel is. No stock contract template creates `ReachBiome`, so it is tested in
+  C++ and not through a generated contract. The planet information window of KSP lists no biomes.
+- **Unreal shell.** Nothing to wire: its extraction root is `ue5/GameAssets`.
+- **Left.** KerbNet (which has a biome mode) is not hosted.
+
+The list "Not filled: what a player still misses" above, brought up to date from `unset_hooks.py --table` on this branch (most
+missed first; the hook names are in the tool's output):
+
+- Missing as a whole: rescue and recovery contracts (nothing is spawned); contracts that place a prepared vessel or station;
+  clicking a hatch; flying fairing panels and shielding by fairings and cargo bays; drag of procedural shapes; damage to and repair
+  of buildings; KerbNet; comet break-up; a body's highest peak; EVA mouse camera and axes, renaming a vessel in flight, flag
+  plaques; Breaking Ground surface features and ground science placement; most of Making History's hosting.
+- Partly working: construction in a spacewalk (WP-33d is at it), robotic autostruts, the far end of struts and fuel lines.
+- Filled since that list was written: biome maps, contract waypoints and their navball marker, contract orbits, the message
+  list, docking joints, the claw.
+
+Rows 51 to 61 of `analysis/OPEN-WORK.md` carry the ones that had none.

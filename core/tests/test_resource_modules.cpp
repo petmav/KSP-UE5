@@ -3,6 +3,9 @@
 // Expectations: derived from the decompiled source (derivations in the comments), from the game's cfg files and save (read directly
 // from the nodes), or from tools/wp15/abundance_reference.py (an independent Python implementation of ResourceMap.GetAbundance).
 #include <fstream>
+#include <set>
+#include <sstream>
+#include "ksp/terrain/biome_map.hpp"
 
 #include "ksp/celestial/celestial_system.hpp"
 #include "ksp/dotnet/random.hpp"
@@ -1057,7 +1060,8 @@ TEST_CASE("WP-15 ResourceMap.GetAbundance equals the independent Python referenc
     CHECK(ResourceMap::GetDefaultSituation(HarvestTypes::Atmospheric) == "FLYING");
     CHECK(ResourceMap::GetDefaultSituation(HarvestTypes::Exospheric) == "ORBITING");
 
-    // DetermineBiomeName: an explicit BiomeName wins; without the biome-map decoder the lookup falls back to the default situation
+    // DetermineBiomeName: an explicit BiomeName wins; without a biome map the lookup falls back to the default situation
+    biome_maps::SetDirectories({});
     AbundanceRequest dreq = creq;
     dreq.BiomeName = "Shores";
     CHECK(map.DetermineBiomeName(dreq) == "Shores");
@@ -1097,3 +1101,68 @@ TEST_CASE("WP-15 ResourceMap.GetAbundance equals the independent Python referenc
     ResourceCache::DestroyInstance();
     ResourceEnvironment::difficultyResourceAbundance = nullptr;
 }
+
+// WP-FIX-30: with no BiomeName in the request the biome comes from the map (ResourceMap.cs:362, ResourceUtilities.cs:15, CBAttributeMapSO.cs:109).
+// The rows are tools/wpfix30/biome_reference.py's: its own GetAtt over the game's pixels and tools/wp15's own GetAbundance.
+TEST_CASE("wpfix30: ore abundance follows the biome map") {
+    if (!GameAvailable()) return;
+    Game15 g;
+    Kerbol15 kerbol;
+    const std::string dir = std::string(KSPCORE_TESTDATA_DIR) + "/biomes";
+    biome_maps::SetDirectories({dir});
+    ResourceScenario scenario;
+    scenario.Awake();
+    ResourceMap& map = *ResourceMap::Instance();
+    ResourceEnvironment::difficultyResourceAbundance = [] { return 1.0f; };
+    ResourceEnvironment::getBiomeAtt = nullptr;
+    std::ifstream f(dir + "/reference.tsv");
+    REQUIRE(f.good());
+    int checked = 0, wrong = 0;
+    std::map<std::string, std::set<float>> values;
+    for (std::string line; std::getline(f, line);) {
+        std::vector<std::string> p;
+        std::stringstream s(line);
+        for (std::string part; std::getline(s, part, '\t');) p.push_back(part);
+        if (p.empty()) continue;
+        if (p[0] == "#seed") scenario.gameSettings()->Seed = std::stoi(p[1]);
+        if (p[0] != "#ore") continue;
+        CelestialBody* body = kerbol.sys->GetBodyByName(p[1]);
+        REQUIRE(body != nullptr);
+        AbundanceRequest req;
+        req.BodyId = body->flightGlobalsIndex;
+        req.ResourceName = "Ore";
+        req.ResourceType = HarvestTypes::Planetary;
+        req.Latitude = std::strtod(p[2].c_str(), nullptr);
+        req.Longitude = std::strtod(p[3].c_str(), nullptr);
+        req.CheckForLock = true;
+        scenario.gameSettings()->GetBiomeLockInfo().clear();
+        map.ResetCache();
+        map.UnlockBiome(body->flightGlobalsIndex, p[4]);  // unlocked: the noise of the position is added
+        CHECK(map.DetermineBiomeName(req) == p[4]);
+        const float got = map.GetAbundance(req);
+        if (Bits(got) != std::stoul(p[5], nullptr, 16)) wrong++;
+        values[p[1] + "/" + p[4]].insert(got);
+        checked++;
+    }
+    CHECK(checked == 180);
+    CHECK(wrong == 0);
+    CHECK(values.size() > 10);
+    // two biomes of one body differ (locked: the biome's own figure, without the position's noise)
+    float locked[2] = {0.0f, 0.0f};
+    const char* biomes[2] = {"Grasslands", "Highlands"};
+    for (int i = 0; i < 2; i++) {
+        AbundanceRequest req;
+        req.BodyId = kerbol.sys->GetBodyByName("Kerbin")->flightGlobalsIndex;
+        req.ResourceName = "Ore";
+        req.ResourceType = HarvestTypes::Planetary;
+        req.BiomeName = biomes[i];
+        req.ExcludeVariance = true;
+        locked[i] = map.GetAbundance(req);
+    }
+    CHECK(locked[0] != locked[1]);
+    scenario.gameSettings()->GetBiomeLockInfo().clear();
+    map.ResetCache();
+    ResourceEnvironment::difficultyResourceAbundance = nullptr;
+    biome_maps::SetDirectories({});
+}
+

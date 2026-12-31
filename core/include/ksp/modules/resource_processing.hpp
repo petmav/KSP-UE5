@@ -125,6 +125,8 @@ struct ResourceProcessingEnvironment {
         std::string name, displayname;
     };
     static inline std::function<std::optional<Biome>(double lat, double lon, const Part&)> biomeAt;
+    // biomeAt when a test sets it, else ResourceUtilities.GetBiome(lat, lon, body) (radians); body null: no biome
+    static std::optional<Biome> BiomeAt(double lat, double lon, const Part& part, CelestialBody* body);
     // the intake transform's forward (Transform.forward of FindModelTransform(intakeTransformName))
     static inline std::function<std::optional<Vector3f>(PartModule&)> intakeForward;
     // ScreenMessages.PostScreenMessage texts, in order

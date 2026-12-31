@@ -330,8 +330,8 @@ struct ScienceEnvironment {
     // connection. Unset: no curve.
     static inline std::function<std::optional<double>(Vessel&)> commNetScienceCurve;
 
-    // CBAttributeMapSO.GetAtt(lat, lon) on body.BiomeMap (the pixel reader is a later package). Unset: nullptr (logs a warning once the
-    // body has a biome map).
+    // Stands in for body.BiomeMap.GetAtt(lat, lon) in tests; unset, core reads the map itself (ksp/terrain/biome_map.hpp), which
+    // answers nullptr without the map's file.
     static inline std::function<const CBAttributeMapSO::MapAttribute*(const CelestialBody&, double latRad, double lonRad)> biomeAtt;
 
     // KerbalEVA / PopupDialog / ExperimentsResultDialog.DisplayResult(page): the user's choice is made by calling one of the page's callbacks.

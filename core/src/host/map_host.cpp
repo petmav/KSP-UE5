@@ -9,6 +9,8 @@
 #include "ksp/career/game_variables.hpp"
 #include "ksp/career/upgradeables.hpp"
 #include "ksp/celestial/celestial_body.hpp"
+#include "ksp/core/cheat_options.hpp"
+#include "ksp/terrain/biome_map.hpp"
 #include "ksp/celestial/flight_globals.hpp"
 #include "ksp/celestial/planetarium.hpp"
 #include "ksp/config/config_node.hpp"
@@ -274,6 +276,7 @@ int MapHost::SiteCount() const { return static_cast<int>(siteCache_.size()); }
 void MapHost::Update() {
     Contracts::ContractSystem* contracts = Contracts::ContractSystem::Instance;
     if (!seams.mapShown || !seams.mapShown()) return;
+    ShowBiomes();
     if (!siteCacheMade_ && seams.sites) siteCache_ = seams.sites(), siteCacheMade_ = true;
     // career only, as UpdateContractWaypoints (WaypointManager.cs:120)
     if (contracts != nullptr && HighLogic::CurrentGame() != nullptr && HighLogic::CurrentGame()->Mode == Game::Modes::CAREER) {
@@ -629,6 +632,33 @@ const PartResourceDefinition* MapHost::OverlayResource() {
         name = names.front();
     }
     return PartResourceLibrary::Instance()->GetDefinition(name);
+}
+
+// The cheat screen's "biomes visible in map" (the toggle of BiomesVisibleInMap.cs:30): the body's biome map (CompileToTexture: its pixels as they
+// are) takes the place of the resource overlay; whichever of the two is set last stays
+void MapHost::ShowBiomes() {
+    CelestialBody* body = CheatOptions::BiomesVisible ? FocusBody() : nullptr;
+    const BiomeRaster* raster = body != nullptr && body->BiomeMap ? biome_maps::Find(body->BiomeMap->origin.name) : nullptr;
+    if (raster == nullptr) {
+        if (biomeBody_ >= 0) ClearOverlay();
+        biomeBody_ = -1;
+        return;
+    }
+    if (biomeBody_ == body->flightGlobalsIndex) return;
+    biomeBody_ = overlayBody_ = body->flightGlobalsIndex;
+    const std::vector<uint8_t> rgb = raster->Decode();
+    texture_ = {};
+    texture_.width = raster->Width();
+    texture_.height = raster->Height();
+    texture_.rgba.resize(rgb.size() / 3 * 4);
+    for (size_t i = 0, j = 0; i < rgb.size(); i += 3, j += 4) {
+        texture_.rgba[j] = rgb[i];
+        texture_.rgba[j + 1] = rgb[i + 1];
+        texture_.rgba[j + 2] = rgb[i + 2];
+        texture_.rgba[j + 3] = 255;
+    }
+    overlayActive_ = true;
+    ++revision_;
 }
 
 // OverlayGenerator.cs:391 GenerateOverlay
