@@ -63,6 +63,32 @@ TEST_CASE("WP-FIX-16 the inventory host drops the grid of a container that is de
     CHECK(h.Containers(nullptr, 0) == 1);
 }
 
+// Unity compares a destroyed grid or slot equal to null; what points at one reads so here (ModuleInventoryPart.cs:1455)
+TEST_CASE("WP-33d a destroyed inventory grid is null to its module and to the cursor") {
+    if (!GameAvailable()) return;
+    Reset33 r;
+    UiWorld w;
+    auto grid = std::make_unique<UIPartActionInventory>();
+    grid->SetupConstruction(*w.a.inv);
+    CHECK(w.a.inv->constructorModeInventory.get() == grid.get());
+    auto paw = std::make_unique<UIPartActionInventory>();
+    paw->SetupPaw(*w.b.inv, 3);
+    CHECK(w.b.inv->pawInventory.get() == paw.get());
+    w.ctrl.currentInventorySlotEmptied = paw->slotButton[0].get();
+    w.ctrl.currentInventorySlotHovered = paw->slotButton[1].get();
+    grid.reset();
+    paw.reset();
+    CHECK(w.a.inv->constructorModeInventory.get() == nullptr);
+    CHECK(w.b.inv->pawInventory.get() == nullptr);
+    CHECK(w.ctrl.currentInventorySlotEmptied == nullptr);
+    CHECK(w.ctrl.currentInventorySlotHovered == nullptr);
+    w.a.inv->UpdateCapacityValues();
+    w.b.inv->UpdateCapacityValues();
+    // a later grid is not the one the module held, even at the same address
+    UIPartActionInventory other;
+    CHECK(w.a.inv->constructorModeInventory.get() == nullptr);
+}
+
 // UIPartActionInventory.cs:224-340: the slot icons follow the module events
 TEST_CASE("WP-33 UIPartActionInventory: slot icons, stack readout and limit texts follow the module") {
     if (!GameAvailable()) return;
@@ -389,12 +415,25 @@ TEST_CASE("WP-33 EVAConstructionModeController: inventory registry, range, panel
     editor.SetSelectedPartForTest(kit.get());
     CHECK(EVAConstructionModeController::MovementRestricted());  // open and a part in hand
     editor.SetSelectedPartForTest(nullptr);
+    controller.UpdateDisplayedInventories();
+    std::vector<ModuleInventoryPart*> shown;
+    for (const auto& d : controller.displayedInventories) {
+        CHECK(d.inventoryModule->constructorModeInventory == d.uiInventory);
+        shown.push_back(d.inventoryModule);
+    }
+    REQUIRE_FALSE(shown.empty());
     controller.ClosePanel();
     CHECK_FALSE(controller.IsOpen());
     CHECK(exit == 1);
     CHECK(modeEvents == 0);
     CHECK(controller.loadedModuleInventoryPart.empty());
     CHECK(controller.displayedInventories.empty());
+    // WP-33d: the grids are destroyed, so their modules read null and the next recount writes into none of them
+    // (ModuleInventoryPart.cs:1490)
+    for (ModuleInventoryPart* m : shown) {
+        CHECK(m->constructorModeInventory.get() == nullptr);
+        m->UpdateCapacityValues();
+    }
     // cargo panel: the same but fires OnEVACargoMode and keeps panelMode = Cargo
     controller.hooks.flightDriverPause = [] { return true; };
     controller.OpenCargoPanel();

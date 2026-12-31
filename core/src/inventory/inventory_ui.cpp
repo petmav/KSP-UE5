@@ -603,6 +603,7 @@ std::unique_ptr<Part> UIPartActionInventorySlot::CreatePartFromThisSlot(int slot
     std::shared_ptr<StoredPart> sp;
     if (slotIdx > -1 && moduleInventoryPart->storedParts.TryGetValue(slotIdx, sp)) {
         part = inv->CreatePartFromInventory(*sp->snapshot);
+        if (part != nullptr) part->heldSnapshot = sp->snapshot;
     }
     if (part == nullptr) return nullptr;
     if (IsFlight()) {
@@ -699,9 +700,13 @@ void UIPartActionInventorySlot::OnCargoModeToggled(bool opened) {
 // UIPartActionInventorySlot.cs:520
 void UIPartActionInventorySlot::OnDestroy() {
     UIPartActionControllerInventory* inv = UIPartActionControllerInventory::Instance;
+    // Unity compares a destroyed slot equal to null (UIPartActionInventorySlot.cs:246 tests currentInventorySlotEmptied so)
+    if (inv != nullptr && inv->currentInventorySlotEmptied == this) inv->currentInventorySlotEmptied = nullptr;
+    if (inv != nullptr && inv->currentInventorySlotHovered == this) inv->currentInventorySlotHovered = nullptr;
     if (IsFlight() && inv != nullptr && inv->currentInventorySlotClicked == this) {
         if (inv->currentPawAutoOpening) {
             inv->currentPawAutoOpening = false;
+            inv->currentInventorySlotClicked = nullptr;  // destroyed: null to the C#
             return;
         }
         inv->ReturnHeldPart();
@@ -716,8 +721,34 @@ void UIPartActionInventorySlot::OnDestroy() {
 
 // ================================================================ UIPartActionInventory
 
-UIPartActionInventory::UIPartActionInventory() = default;
-UIPartActionInventory::~UIPartActionInventory() { OnDestroy(); }
+namespace {
+// the grids that exist, by their serial number
+std::map<const UIPartActionInventory*, uint64_t>& LiveGrids() {
+    static auto* grids = new std::map<const UIPartActionInventory*, uint64_t>;  // never destroyed: grids may outlive statics
+    return *grids;
+}
+uint64_t lastGridSerial = 0;
+}  // namespace
+
+InventoryGridRef& InventoryGridRef::operator=(UIPartActionInventory* grid) {
+    grid_ = grid;
+    serial_ = grid != nullptr ? grid->serial : 0;
+    return *this;
+}
+
+UIPartActionInventory* InventoryGridRef::get() const { return UIPartActionInventory::IsLive(grid_, serial_) ? grid_ : nullptr; }
+
+bool UIPartActionInventory::IsLive(const UIPartActionInventory* grid, uint64_t serial) {
+    if (grid == nullptr) return false;
+    const auto it = LiveGrids().find(grid);
+    return it != LiveGrids().end() && it->second == serial;
+}
+
+UIPartActionInventory::UIPartActionInventory() : serial(++lastGridSerial) { LiveGrids()[this] = serial; }
+UIPartActionInventory::~UIPartActionInventory() {
+    OnDestroy();
+    LiveGrids().erase(this);
+}
 
 // UIPartActionInventory.cs:72
 bool UIPartActionInventory::AbleToPlaceParts() const { return inventoryPartModule != nullptr ? inventoryPartModule->AbleToPlaceParts() : false; }

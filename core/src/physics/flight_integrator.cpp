@@ -39,31 +39,36 @@ void AeroKernelStats::Add(const AeroKernelStats& o) {
     if (firstMismatch.empty()) firstMismatch = o.firstMismatch;
 }
 
+namespace {
+// one part's share of the block below
+void StartPartData(Vessel& vessel, Part* p) {
+    Part::StartContext ctx;
+    ctx.flight = true;
+    ctx.standardSpecificHeatCapacity = PhysicsGlobals::StandardSpecificHeatCapacity();
+    ctx.isRootOfVessel = vessel.rootPart == p;
+    // :1825-1828 FlightGlobals.getExternalTemperature(getAltitudeAtPos(partTransform.position, mainBody), mainBody)
+    if (CelestialBody* body = vessel.mainBody()) {
+        const double alt = FlightGlobals::getAltitudeAtPos(Vector3d(p->partTransform.position), body);
+        ctx.externalTemperature = FlightGlobals::getExternalTemperature(alt, body);
+    }
+    p->StartData(ctx);
+    // :1857-1866
+    p->fields.hasLiftModule = false;
+    size_t count2 = p->Modules().Count();
+    while (count2-- > 0) {
+        const auto* lift = dynamic_cast<const ILiftProvider*>(p->Modules().GetModule(count2));
+        if (lift != nullptr && lift->DisableBodyLift()) {
+            p->fields.hasLiftModule = true;
+            break;
+        }
+    }
+    p->CheckBodyLiftAttachment();  // :1867
+}
+}  // namespace
+
 // Part.cs:1663 Start, its flight-scene statements the tick depends on
 void StartPartsInFlight(Vessel& vessel) {
-    for (Part* p : vessel.parts) {
-        Part::StartContext ctx;
-        ctx.flight = true;
-        ctx.standardSpecificHeatCapacity = PhysicsGlobals::StandardSpecificHeatCapacity();
-        ctx.isRootOfVessel = vessel.rootPart == p;
-        // :1825-1828 FlightGlobals.getExternalTemperature(getAltitudeAtPos(partTransform.position, mainBody), mainBody)
-        if (CelestialBody* body = vessel.mainBody()) {
-            const double alt = FlightGlobals::getAltitudeAtPos(Vector3d(p->partTransform.position), body);
-            ctx.externalTemperature = FlightGlobals::getExternalTemperature(alt, body);
-        }
-        p->StartData(ctx);
-        // :1857-1866
-        p->fields.hasLiftModule = false;
-        size_t count2 = p->Modules().Count();
-        while (count2-- > 0) {
-            const auto* lift = dynamic_cast<const ILiftProvider*>(p->Modules().GetModule(count2));
-            if (lift != nullptr && lift->DisableBodyLift()) {
-                p->fields.hasLiftModule = true;
-                break;
-            }
-        }
-        p->CheckBodyLiftAttachment();  // :1867
-    }
+    for (Part* p : vessel.parts) StartPartData(vessel, p);
     StartPartRigidbodies(vessel);  // :1868-1885
     // WP-20f, :1915-1923: overrideSkillUpdate for a part with one of overrideSkillUpdateModules (default "ModuleSAS, ModuleWheelSteering"):
     // Part.Update then refreshes its PartValues every frame (Part.cs:4328), which is how a probe's ModuleSAS service level reaches
@@ -98,6 +103,17 @@ void StartVesselInFlight(Vessel& vessel) {
         for (size_t i = 0; i < p->Modules().Count(); ++i)
             if (auto* j = dynamic_cast<ModuleJettison*>(p->Modules().GetModule(i))) j->LateUpdate();
     if (!fresh.empty() && FlightScene::hooks.afterPartsStart) FlightScene::hooks.afterPartsStart(vessel);
+}
+
+// WP-33d: Part.Start of one part that joins a vessel already flying (Part.OnAttachFlight's WaitForStart, Part.cs:2610): the others are not
+// started again
+void StartPartInFlight(Vessel& vessel, Part& part) {
+    const std::optional<VesselSituations> situation(vessel.situation);
+    part.ModulesOnStart(part.GetModuleStartState(false, true, situation));
+    StartPartData(vessel, &part);
+    StartPartRigidbodies(vessel);
+    if (auto* compound = dynamic_cast<CompoundPart*>(&part)) compound->OnStartComplete();
+    part.ModulesOnStartFinished(part.GetModuleStartState(false, true, situation));
 }
 
 FlightIntegrator::FlightIntegrator(Vessel& v) {

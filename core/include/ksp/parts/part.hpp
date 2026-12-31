@@ -126,6 +126,7 @@ public:
     Part* originalPart = nullptr;                  // :123
     Part* potentialParent = nullptr;               // :129
     ProtoPartSnapshot* protoPartSnapshot = nullptr;  // :133
+    std::shared_ptr<ProtoPartSnapshot> heldSnapshot;  // keeps it for a part made from a stored one (the C# reference does; WP-33d)
     const AvailablePart* partInfo = nullptr;       // :135
     ModulePartVariants* variants = nullptr;        // :137 (set by PartLoader.CompilePartInfo)
     Part* parent = nullptr;                        // :154
@@ -490,6 +491,9 @@ public:
     // Part.cs:2804 decouple: splits this part and its subtree off the vessel into a new Vessel (owned by Vessel::SpawnedVessels(),
     // returned). `attachJoint.DestroyJoint()`, CreateRendererLists and the Rigidbody work of PromoteToPhysicalPart are not ported.
     Vessel* decouple(float breakForce = 0.0f);
+    // WP-33d (src/parts/part_construction.cpp): the part joins / leaves a flying vessel in EVA construction
+    void OnAttachFlight(Part* newParent);          // :2540
+    void OnDetachFlight();                         // :2652
     // Part.cs:3171 Couple: this part's vessel joins tgtPart's vessel (the source Vessel is destroyed), staging is re-sorted
     void Couple(Part* tgtPart);
     // Part.cs:3274 Undock: this part's subtree leaves its vessel as a new Vessel (or, with a DockedVesselInfo, the part it names)

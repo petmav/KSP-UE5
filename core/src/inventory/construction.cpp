@@ -1022,6 +1022,7 @@ Part* EVAConstructionModeEditor::AttachPart(Part* part, Attachment& attach) {
     SetModuleCargoPartValue(part, "beingAttached", "True");
     std::unique_ptr<Part> created = part->protoPartSnapshot->CreatePart();
     Part* part2 = AdoptPart(std::move(created));
+    part2->heldSnapshot = part->heldSnapshot;  // its protoPartSnapshot outlives the held part
     part2->set_isAttached(true);
     part2->partInfo = part->partInfo;
     int32_t value = 0;
@@ -1048,6 +1049,7 @@ Part* EVAConstructionModeEditor::AttachPart(Part* part, Attachment& attach) {
     part2->fields.attPos0 = EditorLogic::LocalPosition(*part);      // part.transform.localPosition
     part2->fields.attRotation0 = EditorLogic::LocalRotation(*part);  // part.transform.localRotation
     Effect("part:OnAttachFlight", part2);
+    HandToVessel(part2, attach.potentialParent);
     if (attach.mode == AttachModes::SRF_ATTACH) {
         part2->fields.attachMode = static_cast<int32_t>(AttachModes::SRF_ATTACH);
         part2->srfAttachNode->attachedPart = attach.potentialParent;
@@ -1095,6 +1097,7 @@ void EVAConstructionModeEditor::DetachPart(Part* part) {
     selectedPartOriginalRotation = part->partTransform.rotation;
     BackupPart(part, parent);
     Effect("part:OnDetachFlight", part);
+    TakeFromVessel(part);
     part->fields.attRotation = Quaternionf::identity();
     part->fields.attRotation0 = EditorLogic::LocalRotation(*part);
     part->fields.attPos0 = localPosition;
@@ -1155,6 +1158,7 @@ void EVAConstructionModeEditor::BackupPart(Part* part, Part* partParent, bool dr
         backedUpPart->protoPartSnapshot = ownedSnapshots.back().get();
     } else {
         backedUpPart->protoPartSnapshot = part->protoPartSnapshot;
+        backedUpPart->heldSnapshot = part->heldSnapshot;
     }
     ownedSnapshots.push_back(std::make_unique<ProtoPartSnapshot>(*part, part->vessel->protoVessel));
     backedUpPart->protoPartSnapshot = ownedSnapshots.back().get();
@@ -1185,6 +1189,8 @@ void EVAConstructionModeEditor::RestoreLastAttachedPart() {
     backedUpPart->FindAttachNode(backedUpAttachment.id);
     if (backedUpParentAttachment != nullptr) backedUpParentAttachment->attachedPart = backedUpPart;
     Effect("part:OnAttachFlight", backedUpPart);
+    if (backedUpPartOwner) ownedParts.push_back(std::move(backedUpPartOwner));
+    HandToVessel(backedUpPart, backedUpPart->parent);
     Effect("part:CreateAttachJoint", backedUpPart);
     GE::onEditorPartEvent.Fire(ConstructionEventType::PartAttached, backedUpPart);
     GE::OnEVAConstructionModePartAttached.Fire(backedUpPart->vessel, backedUpPart);
@@ -1815,5 +1821,27 @@ void EVAConstructionModeEditor::ReleaseOwned(Part* p) {
 }
 
 void EVAConstructionModeEditor::FlushDestroyed() { pendingDestroy.clear(); }
+
+// Part.OnAttachFlight (Part.cs:2540) with what Unity's object graph does by itself: the vessel owns the part from here on
+void EVAConstructionModeEditor::HandToVessel(Part* p, Part* newParent) {
+    if (newParent == nullptr || newParent->vessel == nullptr) return;
+    auto it = std::find_if(ownedParts.begin(), ownedParts.end(), [&](const std::unique_ptr<Part>& u) { return u.get() == p; });
+    if (it != ownedParts.end()) {
+        std::vector<std::unique_ptr<Part>> moved;
+        moved.push_back(std::move(*it));
+        ownedParts.erase(it);
+        newParent->vessel->AcceptOwnedParts(std::move(moved));
+    }
+    p->OnAttachFlight(newParent);
+    if (onPartJoinedVessel) onPartJoinedVessel(*p);
+}
+
+// Part.OnDetachFlight (Part.cs:2652): the part is nobody's until the cursor's owner lets it go
+void EVAConstructionModeEditor::TakeFromVessel(Part* p) {
+    Vessel* from = p->vessel;
+    if (from == nullptr) return;
+    for (std::unique_ptr<Part>& u : from->ReleaseOwnedParts({p})) ownedParts.push_back(std::move(u));
+    p->OnDetachFlight();
+}
 
 }  // namespace ksp

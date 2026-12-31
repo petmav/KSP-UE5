@@ -32,7 +32,7 @@ YieldInstruction::{predicate} | carrier | the condition a WaitUntil carries
 EditorLogicBase::{onNodeIconPose} | shell | the shell draws the node icons from the view
 EditorLogic::PendingCallback::{fn} | carrier | a queued call
 EditorEnvironment::{hasFlagDecalBackground, revealPart, referenceTransform, isValidPartCollider, compoundColliders, heldPartIsStacked} | core | the port's own answer is the stock one (models are read by the host; the parts' own transforms)
-EditorEnvironment::{nodeIconUnderCursor, surfaceRaycast, findPartSurface, cameraPosition, screenPointToRay, worldToScreenPoint, raycast} | core | set through EditorScene (editor_types.hpp:220): the host implements that
+EditorEnvironment::{nodeIconUnderCursor, surfaceRaycast, cameraPosition, screenPointToRay, worldToScreenPoint, raycast} | core | set through EditorScene (editor_types.hpp:220): the host implements that
 EditorEnvironment::{mouseOverModalArea, playOneShot, newShipDialog} | shell | the shell asks before it sends "new ship"; sounds are the shell's
 EditorEnvironment::{onEditorStartTweak, onEditorEndTweak} | gap | S: tweaking a placed strut or fuel line in the editor (moving its far end) is not hosted
 PreFlightEnvironment::{hasAirlock, hatchIsObstructedMore, editorSeatBoundsAreClear} | gap | S: the launch check never warns of an obstructed hatch or command seat (needs the editor's colliders)
@@ -67,13 +67,13 @@ Host::{applySettings} | shell | picture, sound and terrain presets are applied b
 SpaceNavigatorWindows::{sensorFactory} | gap | S: no 3D mouse
 UIInputExtraMouseButtons::{leftClick, rightClick, middleClick} | carrier | button callbacks of a UI object
 InternalButton::{onUp} | carrier | button callbacks of a cockpit prop
-EVAConstructionEnvironment::{onEffect, groundRaycast, cameraPlanePoint, surfaceRaycastAll, nodeIconUnderCursor, getBoundsPoints, cargoColliderPart, cargoColliderCount, addVessel, setPhysicsHoldExpiryOverride, uniqueFlightID, currentOrbit} | gap | M: EVA construction: a part taken from an inventory cannot be placed or attached in the world (cursor ray casts, node icons, the new vessel's ids)
-EVAConstructionModeController::Hooks::{flightDriverPause, actionGroupsOpen, repairSkillAtLeastZero, ui} | gap | M: with EVA construction
+EVAConstructionEnvironment::{setPhysicsHoldExpiryOverride} | gap | M: with EVA construction: no physics hold for a vessel dropped by a kerbal
+EVAConstructionModeController::Hooks::{flightDriverPause, actionGroupsOpen, ui} | gap | M: with EVA construction
 EVAConstructionModeEditor::{colliderTriggers} | gap | M: with EVA construction
 EVAConstructionToolsUI::{gizmoToolsLocked, anyTextFieldHasFocus} | gap | M: with EVA construction
 UIPartActionControllerInventory::{releasePartToIcon, pawWindowOpenFor, spawnPartActionWindow} | shell | the part windows are the shell's, from the view
 InventoryPanelController::{shipManifestCrew} | core | no crew manifest while in flight; the editor's inventory panel shows the cargo parts
-InventoryEnvironment::{highlightPart, destroyPartObject, placementPartCreated, partMouseOver, checkPartPersistentId, bodyPosition, persistentLoadedParts, constructionOriginalRotation, playWeldSparks, stopWeldSparks, releasePartRigidbody, activeVesselPosition} | gap | M: with EVA construction and dropping a held part (highlight, colliders, welding sparks, physics release)
+InventoryEnvironment::{highlightPart, placementPartCreated, partMouseOver, checkPartPersistentId, bodyPosition, persistentLoadedParts, constructionOriginalRotation, playWeldSparks, stopWeldSparks, releasePartRigidbody, activeVesselPosition} | gap | M: with EVA construction and dropping a held part (highlight, colliders, welding sparks, physics release)
 InventoryEnvironment::{randomRotation, editorLastEventName, randomRange} | core | seeded random numbers of core; the editor events are EditorLogic's
 KerbalInventoryScenario::{findCrew} | core | the crew roster of the current game
 CrewGenerator::{loadTextAsset, languageIdFromFile, missionEditorParameters} | core | the name lists come from the prefab data; the localizer knows the language

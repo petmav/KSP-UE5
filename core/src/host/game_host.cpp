@@ -2425,6 +2425,14 @@ InventoryHost& GameHost::Impl::Inventory() {
             return rig && rig->Valid() ? rig->Colliders() : f->colliders->Shapes(p);
         };
         s.mapShown = [f] { return f->MapShown(); };
+        // WP-33d: construction with the mouse
+        s.partRig = [f](Part& p) -> const mu::PartModelRig* { return f->models->LiveRig(p).get(); };
+        s.partFileShapes = [f](const Part& p) { return f->colliders->Shapes(p); };
+        s.pointerOverUI = [this] { return uiHover; };
+        s.soundCue = [this](const std::string& cue) {
+            const double d[1] = {1.0};
+            PostEvent(KSPCORE_EVENT_SOUND_CUE, 0, 0, 0, cue.c_str(), d, 1);
+        };
         s.adoptVessel = [f](std::unique_ptr<Vessel> v, std::shared_ptr<ProtoVessel> p) {
             f->protos.push_back(std::move(p));
             f->owned.push_back(std::move(v));

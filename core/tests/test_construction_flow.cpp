@@ -364,18 +364,19 @@ TEST_CASE("WP-33 EVAConstructionModeEditor: AttachInput / AttachPart, DetachInpu
     // the held part's Object.Destroy is deferred to the end of the frame; then only the attached part is owned
     CHECK(editor.pendingDestroy.size() == 1);
     editor.FlushDestroyed();
-    CHECK(editor.ownedParts.size() == 1);
-    CHECK(editor.ownedParts[0].get() == attached);
+    // WP-33d: Part.OnAttachFlight ran, the vessel owns the part now
+    CHECK(editor.ownedParts.empty());
+    CHECK(attached->vessel == target.get());
+    CHECK(attached->parent == parent.get());
+    CHECK(std::count(target->parts.begin(), target->parts.end(), attached) == 1);
+    CHECK(std::count(parent->children.begin(), parent->children.end(), attached) == 1);
     // the cargo module of the source part recorded beingAttached in its snapshot values
     CHECK(held == held);  // (the held part pointer is dangling now: only compared above)
     (void)bottom;
     // ---- detach: the attached part (not the vessel root) is picked up again: the backup keeps its attachment
     EVAConstructionEnvironment::mouseButtonUp0 = true;
     editor.attachSuccesful = false;
-    attached->parent = parent.get();
     attached->fields.persistentId = 204;
-    attached->vessel = target.get();
-    target->parts.push_back(attached);
     EVAConstructionEnvironment::hoveredPart = attached;
     attached->partTransform.position = Vector3f(3.0f, 0.6f, 0.0f);
     events.events.clear();
@@ -392,19 +393,24 @@ TEST_CASE("WP-33 EVAConstructionModeEditor: AttachInput / AttachPart, DetachInpu
     CHECK(editor.selectedPartOriginalRotation.w == attached->partTransform.rotation.w);
     CHECK(attached->fields.attRotation.w == 1.0f);
     CHECK_FALSE(editor.backedUpPart == attached);
+    // WP-33d: Part.OnDetachFlight took it out of the vessel's tree
+    CHECK(attached->vessel == nullptr);
+    CHECK(std::count(target->parts.begin(), target->parts.end(), attached) == 0);
+    CHECK(std::count(parent->children.begin(), parent->children.end(), attached) == 0);
+    CHECK(editor.ownedParts.size() == 1);
     // ---- closing the panel (OnConstructionMode(false)) with the detached part still in hand destroys it and puts the backup back
     editor.SetSelectedPartForTest(attached);
     Part* backup = editor.backedUpPart;
     att.attached.clear();
     events.events.clear();
     ctrl.currentInventorySlotClicked = nullptr;
-    target->parts.pop_back();  // the destroyed part leaves the vessel's list
-    attached->vessel = nullptr;
     editor.OnConstructionMode(false);
     CHECK(editor.SelectedPart() == nullptr);
     CHECK(editor.LastAttachedPart() == backup);
     CHECK(editor.backedUpPart == nullptr);
     CHECK(backup->isAttached());
+    CHECK(backup->vessel == target.get());
+    CHECK(std::count(target->parts.begin(), target->parts.end(), backup) == 1);
     CHECK(events.Count(ConstructionEventType::PartAttached) == 1);
     REQUIRE(att.attached.size() == 1);
     CHECK(att.attached[0].second == backup);

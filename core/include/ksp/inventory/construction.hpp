@@ -300,6 +300,9 @@ public:
     }
     std::vector<std::unique_ptr<Part>> pendingDestroy;  // Object.Destroy'ed parts, freed at the end of the frame
     void ReleaseOwned(Part* p);
+    void HandToVessel(Part* p, Part* newParent);          // (C++) ownership, then Part.OnAttachFlight
+    void TakeFromVessel(Part* p);                         // (C++) ownership, then Part.OnDetachFlight
+    std::function<void(Part&)> onPartJoinedVessel;        // WaitForStart (Part.cs:2610): the host starts the part's modules
     void FlushDestroyed();                                // end of frame: frees pendingDestroy
     static inline std::function<void(Part&, const AttachNode&)> onAttachFlight;  // unused slot (reserved)
     std::function<std::unique_ptr<Part>(ProtoPartSnapshot&)> createPartFromSnapshot;  // protoPartSnapshot.CreatePart() (unset: ProtoPartSnapshot::CreatePart)
@@ -548,6 +551,8 @@ public:
     std::vector<StackUI> slotStackUI;                     // EditorPartIcon.UpdateStackUI(IsStackable, CurrentStackedAmount, MaxStackedAmount)
     void SpawnLoadedPartAtSlot(int slot);                 // ModuleInventoryPart.cs:349
     bool eventsAdded_ = false;
+    const uint64_t serial;  // InventoryGridRef
+    static bool IsLive(const UIPartActionInventory* grid, uint64_t serial);
 
     UIPartActionInventory();
     ~UIPartActionInventory();

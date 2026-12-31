@@ -687,6 +687,15 @@ add_test(NAME capi.inventory_full
                  --root ${KSP_GAMEDATA_ROOT} --data ${PROJECT_SOURCE_DIR}/data --models ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b
                  --craft "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal X.craft" --work ${_inventory_full_work})
 set_tests_properties(capi.inventory_full PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+# WP-33d: building with the mouse in EVA construction
+add_executable(capi_construction_mouse capi/capi_construction_mouse.c)
+target_include_directories(capi_construction_mouse PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_construction_mouse PRIVATE kspcore)
+set(_construction_work ${CMAKE_CURRENT_BINARY_DIR}/capi_construction_mouse_work)
+file(MAKE_DIRECTORY ${_construction_work}/saves)
+add_test(NAME capi.construction_mouse
+         COMMAND capi_construction_mouse ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data/wp32b ${_construction_work}/saves ${_construction_work})
+set_tests_properties(capi.construction_mouse PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
 # WP-UE-11d: the terrain scatter: the game's setting, the ground below every instance, ids over scene, setting and body changes
 add_executable(capi_scatter capi/capi_scatter.c)
 target_include_directories(capi_scatter PRIVATE ${PROJECT_SOURCE_DIR}/include)

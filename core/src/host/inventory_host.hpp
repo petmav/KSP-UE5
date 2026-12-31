@@ -19,6 +19,7 @@
 #include "ksp/inventory/construction.hpp"
 #include "ksp/inventory/inventory.hpp"
 #include "ksp/parts/part_colliders.hpp"
+#include "ksp/physics/physics_world.hpp"
 #include "kspcore/kspcore_inventory.h"
 
 namespace ksp {
@@ -28,9 +29,17 @@ class ProtoVessel;
 namespace physics {
 class PhysicsBubble;
 }
+namespace mu {
+class PartModelRig;
+}
 }  // namespace ksp
 
 namespace ksp::host {
+
+class ConstructionHost;
+
+// a part's collider components where the part stands; `triggersOnly`: the trigger volumes, which the physics world does not hold
+std::vector<physics::PlacedShape> PlacedColliders(std::vector<mu::PartColliderShape> shapes, const PartTransform& t, bool triggersOnly);
 
 struct InventoryHostScene {
     bool editor = false;
@@ -41,6 +50,11 @@ struct InventoryHostScene {
     std::function<std::vector<mu::PartColliderShape>(Part&)> partShapes;
     std::function<bool()> mapShown;
     std::function<void(std::unique_ptr<Vessel>, std::shared_ptr<ProtoVessel>)> adoptVessel;  // the flight owns a vessel this host made
+    // WP-33d: construction with the mouse
+    std::function<const mu::PartModelRig*(Part&)> partRig;
+    std::function<std::vector<mu::PartColliderShape>(const Part&)> partFileShapes;
+    std::function<bool()> pointerOverUI;
+    std::function<void(const std::string&)> soundCue;  // an AudioClip field's name
 };
 
 class InventoryHost {
@@ -70,6 +84,7 @@ public:
     bool PlaceButton(bool confirm);
     bool ConstructionOpen(bool open);
     bool ConstructionState(kspcore_construction_state& out);
+    ConstructionHost* Construction() { return mouse_.get(); }  // flight only
 
 private:
     struct Entry {
@@ -125,6 +140,7 @@ private:
     std::unique_ptr<EVAConstructionModeController> construction_;
     std::unique_ptr<EVAConstructionModeEditor> constructionEditor_;
     std::unique_ptr<EVAConstructionToolsUI> constructionTools_;
+    std::unique_ptr<ConstructionHost> mouse_;
     std::map<ModuleInventoryPart*, std::unique_ptr<UIPartActionInventory>> grids_;
     std::set<std::shared_ptr<ProtoCrewMember>> staleCrew_;  // crew whose cached inventory module is re-read at the next call
     std::optional<Ref> origin_;                             // where the held part came from

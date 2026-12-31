@@ -630,6 +630,8 @@ public:
     // added or removed by the host): re-read the parts and their joints and rebuild the clusters from the current part states
     // (momentum-conserving per new cluster; parts new to the binding start at their vessel-frame pose relative to the root and at rest).
     void Rebuild();
+    // WP-33d: `p` was moved by hand (EVA construction): the next Rebind takes its pose from orgPos / orgRot, not from this binding's state.
+    void Repose(const Part* p) { repose_.push_back(p); }
     // Part.Couple / docking: `merged` now holds the parts of a and b (the WP-16 / WP-25 tree operation is done); a new VesselPhysics
     // over `merged` from the part states of both, joints rebuilt; momentum of both conserved (an inelastic weld).
     static std::unique_ptr<VesselPhysics> Merge(VesselPhysics& a, VesselPhysics& b, Vessel& merged);
@@ -739,6 +741,7 @@ private:
     uint32_t group_ = 0;
     bool sameVesselCollisionAll_ = false;
     std::vector<std::unique_ptr<PartRec>> parts_;  // vessel part order at build
+    std::vector<const Part*> repose_;              // WP-33d
     detail::PartIndexMap index_;
     std::vector<PartJointSpec> joints_;  // attach joints, struts, then the secured autostruts (at the end)
     std::vector<bool> cut_;

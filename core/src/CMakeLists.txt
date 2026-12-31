@@ -426,6 +426,7 @@ add_library(kspcore STATIC
     serenity/robotic_controller.cpp
     serenity/servo_register.cpp
     contracts/serenity_contracts.cpp
+    parts/part_construction.cpp
     parts/part_decouple.cpp
     parts/part_contact.cpp
     parts/part_shield.cpp
@@ -471,6 +472,7 @@ add_library(kspcore STATIC
     capi/kspcore_fx.cpp
     capi/kspcore_fx_air.cpp
     capi/kspcore_eva.cpp
+    capi/kspcore_construction.cpp
     capi/kspcore_inventory.cpp
     capi/kspcore_camera.cpp
     capi/kspcore_light.cpp
@@ -501,6 +503,7 @@ add_library(kspcore STATIC
     tutorial/tutorial_editor_build.cpp  # WP-57c
     host/unique_ids_host.cpp
     host/eva_host.cpp
+    host/construction_host.cpp
     host/inventory_host.cpp
     host/part_shading_host.cpp
     host/debug_host.cpp

@@ -533,7 +533,8 @@ std::vector<std::unique_ptr<VesselPhysics>> VesselPhysics::Rebind(PhysicsWorld& 
                                                                   const std::vector<Joined>& joined) {
     std::unordered_map<const Part*, PartPhysicsState> byPart;
     for (VesselPhysics* s : sources)
-        for (size_t i = 0; i < s->parts_.size(); ++i) byPart[s->parts_[i]->part] = s->StateAt(static_cast<int>(i));
+        for (size_t i = 0; i < s->parts_.size(); ++i)
+            if (std::find(s->repose_.begin(), s->repose_.end(), s->parts_[i]->part) == s->repose_.end()) byPart[s->parts_[i]->part] = s->StateAt(static_cast<int>(i));
     for (const Joined& j : joined) {
         const auto child = byPart.find(j.child), parent = byPart.find(j.parent);
         if (child == byPart.end() || parent == byPart.end()) continue;

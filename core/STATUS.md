@@ -13529,3 +13529,22 @@ missed first; the hook names are in the tool's output):
   list, docking joints, the claw.
 
 Rows 51 to 61 of `analysis/OPEN-WORK.md` carry the ones that had none.
+
+## WP-33d: building with the mouse in EVA construction (branch `wp33d`)
+
+With the construction panel open a part is picked off a flying or landed ship with the mouse, held, stored in an inventory or dropped as a vessel of its own, bolted onto a surface or a node, and turned and offset. Core and C ABI only; no Unreal.
+
+**Where.** `src/parts/part_construction.cpp` is `Part.OnAttachFlight` (Part.cs:2540) and `OnDetachFlight` (Part.cs:2652), which the WP-33 port had left as named effects; the editor (`src/inventory/construction.cpp`) now moves the part's ownership between itself and the vessel around them. `src/host/construction_host.*` fills the editor's hooks in the hosted flight: the rays (part colliders, the ground layer, the camera plane, node markers), the held part's contacts, the gizmos and the keys. `include/kspcore/kspcore_construction.h` is the ABI. `VesselPhysics::Repose` lets a part moved by hand keep its new pose across the physics rebind (without it the rebind put the old pose back).
+
+**For the shell.** Open with `kspcore_construction_open` (kspcore_inventory.h). Before every `kspcore_frame` call `kspcore_construction_set_camera` (position relative to `view.origin`, core's world axes) and give the mouse and keys in the input frame; set `ui_hover_lock` over the shell's own widgets. Draw from `kspcore_construction_get_view`: the held part (`held_model_id`, pose, `valid` / `attach` for the ghost's colour), `highlight_id`, the gizmo handles and the node markers (both relative to `view.origin`, drawn as the editor's). Buttons: `set_mode`, `snap`, `coord_space`, `rotate`. Inventory slots take the held part with `kspcore_inventory_put` and give one with `kspcore_inventory_pick`. `KSPCORE_EVENT_SOUND_CUE` names the game's clips.
+
+**Deviations and limits.**
+- A save or quicksave with a part held that came off the ship puts it back first (as closing the panel does); KSP's save would leave it out.
+- The held part's contacts are asked of the physics world at the ghost's pose; Unity's layer matrix is not applied.
+- `OnInventoryModeEnable` / `Disable` of modules are not ported; the `CommNetVessel` a newly bolted command part would add comes at the next load.
+- Welding gives no experience (the C# has none); the kerbal's weld animation state is `view.welding`. No weld sparks and no weld loop sound yet (`InventoryEnvironment::playWeldSparks` unfilled).
+- A vessel dropped by a kerbal gets no physics hold (`setPhysicsHoldExpiryOverride` unfilled).
+
+**Test.** `capi.construction_mouse` (`tests/capi/capi_construction_mouse.c`): a craft of a Mk1-3 pod, an FL-T400 and two batteries. On the pad: the root part, a part with a part on it and a part over the weight limit are refused; the outer battery comes off, goes into the engineer's pocket (after the parachute and jetpack have gone into the pod: 40 L), a quicksave and quickload, out again, onto the tank; rotated 90 degrees, offset, saved and loaded, off again and let go. In a 800 km orbit: the same move, the ship still orbiting. The centre of mass moves by m dp / M, M from the save file. The stand-in part and kerbal models of the test data are used, so colliders of most parts are drag-cube boxes.
+
+**A destroyed grid is null.** The panel now updates every frame, so it makes an inventory grid per module in range, and closing the panel destroys them. The C# keeps `ModuleInventoryPart.constructorModeInventory` and Unity compares a destroyed grid equal to null (ModuleInventoryPart.cs:1490); the port kept a plain pointer and the next recount wrote into freed memory (`capi.inventory` failed on CI and here about one run in two; the address sanitizer named the line). `constructorModeInventory` and `pawInventory` are now `InventoryGridRef`, which reads null once the grid is gone, and a destroyed slot clears the cursor's pointers to it. Check: unit tests in `tests/test_inventory_ui.cpp`.

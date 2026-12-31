@@ -1,13 +1,16 @@
 # One heavy run at a time on this PC (user, 2026-12-30): builds, test suites and Unreal starts side by side have reset the machine several times.
 # Dot-source this file and call Enter-HeavyRun 'label' before the work, Exit-HeavyRun after it. run_tests.ps1 (not with -Ci) and the scripts in
 # ue5\Scripts do so themselves. What it does:
-#   * waits for its turn (a mutex shared by all worktrees; a killed process gives it back), then for enough free memory. First come, first
-#     served: a waiting run leaves a ticket in %LOCALAPPDATA%\ksp-heavy-queue, and only the oldest ticket of a living process tries the mutex;
-#   * puts this process and everything it starts into a job object: at most 32 GB together, 16 of the 32 threads, below-normal priority;
+#   * waits for its turn (a mutex shared by all worktrees; a killed process gives it back), then for enough free memory, and for enough that can
+#     still be committed (a game running beside it takes a lot of that). First come, first served: a waiting run leaves a ticket in
+#     %LOCALAPPDATA%\ksp-heavy-queue, and only the oldest ticket of a living process tries the mutex;
+#   * puts this process and everything it starts into a job object: at most 32 GB together (less when little can be committed), 16 of the 32
+#     threads, below-normal priority;
 #   * tells CMake, Ninja and ctest to start fewer processes;
 #   * notes start, end and peak memory in %LOCALAPPDATA%\ksp-heavy-run.log, written through to the disk: after a reset its last line without
 #     an end is what was running.
-# Other limits: KSP_HEAVY_MAX_GB (32), KSP_HEAVY_MIN_FREE_GB (24), KSP_HEAVY_THREADS (16), KSP_HEAVY_JOBS (8). KSP_HEAVY_OFF=1 switches it off.
+# Other limits: KSP_HEAVY_MAX_GB (32), KSP_HEAVY_MIN_FREE_GB (24), KSP_HEAVY_MIN_COMMIT_GB (14), KSP_HEAVY_THREADS (16), KSP_HEAVY_JOBS (8).
+# KSP_HEAVY_OFF=1 switches it off.
 if (-not ('KspHeavy.Job' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
@@ -38,6 +41,12 @@ namespace KspHeavy {
             var m = new MemoryStatus(); m.Length = (uint)Marshal.SizeOf(m);
             if (!GlobalMemoryStatusEx(ref m)) throw new Win32Exception();
             return m.AvailPhys / 1073741824.0;
+        }
+        // What Windows can still promise to programs (memory and page file together); a game holds far more of it than it uses.
+        public static double FreeCommitGb() {
+            var m = new MemoryStatus(); m.Length = (uint)Marshal.SizeOf(m);
+            if (!GlobalMemoryStatusEx(ref m)) throw new Win32Exception();
+            return m.AvailPage / 1073741824.0;
         }
         public static void Limit(double maxGb, int threads) {
             if (job == IntPtr.Zero) {
@@ -77,11 +86,17 @@ function Write-HeavyLog([string]$Text) {
 }
 
 # The oldest ticket (file name: time, process id) whose process still runs; the tickets of ended processes are removed.
+# The oldest ticket whose writer still lives. Windows gives process ids out again: a process that started after the ticket was written is not its
+# writer (2026-12-31: a killed run's id went to the next waiting run, which then waited for itself, and everybody behind it).
 function Get-FirstHeavyTicket([string]$Folder) {
     foreach ($t in @([IO.Directory]::GetFiles($Folder) | Sort-Object)) {
-        $owner = 0
-        if (-not [int]::TryParse(([IO.Path]::GetFileName($t) -split '-')[-1], [ref]$owner)) { continue }
-        if (Get-Process -Id $owner -ErrorAction SilentlyContinue) { return $t }
+        $owner = 0; $ticks = [long]0
+        $name = [IO.Path]::GetFileName($t) -split '-'
+        if (-not [int]::TryParse($name[-1], [ref]$owner) -or -not [long]::TryParse($name[0], [ref]$ticks)) { continue }
+        $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
+        $started = $null
+        if ($process) { try { $started = $process.StartTime.ToUniversalTime().Ticks } catch { } }   # not readable: not one of ours
+        if ($null -ne $started -and $started -le $ticks) { return $t }
         try { [IO.File]::Delete($t) } catch { }
     }
     return $null
@@ -109,11 +124,18 @@ function Enter-HeavyRun([string]$Label) {
     $script:HeavyMutex = $mutex
     $need = Get-HeavySetting 'KSP_HEAVY_MIN_FREE_GB' 24
     $told = $false
-    while ([KspHeavy.Job]::FreeGb() -lt $need) {
-        if (-not $told) { $told = $true; Write-Host ("heavy run: waiting for {0:N0} GB of free memory, {1:N0} GB now" -f $need, [KspHeavy.Job]::FreeGb()) }
+    $needCommit = Get-HeavySetting 'KSP_HEAVY_MIN_COMMIT_GB' 14
+    while ([KspHeavy.Job]::FreeGb() -lt $need -or [KspHeavy.Job]::FreeCommitGb() -lt $needCommit) {
+        if (-not $told) {
+            $told = $true
+            Write-Host ("heavy run: waiting for {0:N0} GB of free memory ({1:N0} GB now) and {2:N0} GB that can be committed ({3:N0} GB now)" -f `
+                $need, [KspHeavy.Job]::FreeGb(), $needCommit, [KspHeavy.Job]::FreeCommitGb())
+        }
         Start-Sleep -Seconds 5
     }
-    [KspHeavy.Job]::Limit((Get-HeavySetting 'KSP_HEAVY_MAX_GB' 32), [int](Get-HeavySetting 'KSP_HEAVY_THREADS' 16))
+    # The run fails before the programs of the user do: 4 GB of what can be committed stay out of its reach.
+    $cap = [Math]::Min((Get-HeavySetting 'KSP_HEAVY_MAX_GB' 32), [Math]::Max(8, [KspHeavy.Job]::FreeCommitGb() - 4))
+    [KspHeavy.Job]::Limit($cap, [int](Get-HeavySetting 'KSP_HEAVY_THREADS' 16))
     $jobs = [string][int](Get-HeavySetting 'KSP_HEAVY_JOBS' 8)
     $script:HeavySaved = @{}
     foreach ($kv in @(@('KSP_HEAVY_TURN', [string]$PID), @('CMAKE_BUILD_PARALLEL_LEVEL', $jobs), @('CTEST_PARALLEL_LEVEL', $jobs))) {
@@ -122,7 +144,7 @@ function Enter-HeavyRun([string]$Label) {
     }
     $script:HeavyLabel = $Label
     $script:HeavyWatch = [Diagnostics.Stopwatch]::StartNew()
-    Write-HeavyLog ("start  {0}  (waited {1:N0} s, {2:N0} GB free)" -f $Label, $wait.Elapsed.TotalSeconds, [KspHeavy.Job]::FreeGb())
+    Write-HeavyLog ("start  {0}  (waited {1:N0} s, {2:N0} GB free, {3:N0} GB to commit, cap {4:N0} GB)" -f $Label, $wait.Elapsed.TotalSeconds, [KspHeavy.Job]::FreeGb(), [KspHeavy.Job]::FreeCommitGb(), $cap)
 }
 
 function Exit-HeavyRun {
