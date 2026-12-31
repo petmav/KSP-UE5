@@ -126,6 +126,7 @@ public:
     Part* originalPart = nullptr;                  // :123
     Part* potentialParent = nullptr;               // :129
     ProtoPartSnapshot* protoPartSnapshot = nullptr;  // :133
+    std::shared_ptr<ProtoPartSnapshot> heldSnapshot;  // keeps it for a part made from a stored one (the C# reference does; WP-33d)
     const AvailablePart* partInfo = nullptr;       // :135
     ModulePartVariants* variants = nullptr;        // :137 (set by PartLoader.CompilePartInfo)
     Part* parent = nullptr;                        // :154

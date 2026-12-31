@@ -81,6 +81,8 @@ void StartPartsInFlight(Vessel& vessel);
 // MonoBehaviour once). The physics bubble runs it on onVesselLoaded; a host that instantiates a vessel itself calls it before the first
 // flight tick.
 void StartVesselInFlight(Vessel& vessel);
+// WP-33d: the same for one part that has just joined `vessel` (EVA construction), whether it was started before or not
+void StartPartInFlight(Vessel& vessel, Part& part);
 
 // The SoA-vs-exact comparison of AeroKernel::Both, and the kernel's coverage.
 struct AeroKernelStats {

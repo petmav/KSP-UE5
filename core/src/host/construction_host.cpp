@@ -111,7 +111,7 @@ ConstructionHost::ConstructionHost(const InventoryHostScene& scene, EVAConstruct
     editor_.onPartJoinedVessel = [this](Part& p) {  // Part.OnAttachFlight's WaitForStart (Part.cs:2610)
         if (p.vessel == nullptr) return;
         scene_.bubble->Host().RequestRebind(*p.vessel);
-        physics::StartVesselInFlight(*p.vessel);
+        physics::StartPartInFlight(*p.vessel, p);
         scene_.bubble->Host().RequestRebind(*p.vessel);
     };
     InventoryEnvironment::destroyPartObject = [this](Part& p) { editor_.ReleaseOwned(&p); };
@@ -159,7 +159,11 @@ void ConstructionHost::SetCamera(const double position[3], const float rotation[
     camera_ = true;
 }
 
-Vector3f ConstructionHost::CameraPosition() const { return (BodyCentre() + Vector3d(camPos_[0], camPos_[1], camPos_[2])).ToVector3f(); }
+// relative to the active vessel: in orbit a position about the body is a frame's flight behind by the time the ray is cast
+Vector3f ConstructionHost::CameraPosition() const {
+    const Vector3f origin = FlightGlobals::ActiveVessel != nullptr ? FlightGlobals::ActiveVessel->vesselTransform.position : Vector3f();
+    return origin + Vector3f(static_cast<float>(camPos_[0]), static_cast<float>(camPos_[1]), static_cast<float>(camPos_[2]));
+}
 Vector3f ConstructionHost::CameraForward() const { return camRot_ * Vector3f::forward(); }
 
 // Camera.ScreenPointToRay

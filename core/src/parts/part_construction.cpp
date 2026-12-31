@@ -5,6 +5,7 @@
 #include "ksp/modules/module_command.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/save/game.hpp"
+#include "ksp/save/save_environment.hpp"
 #include "ksp/ship/ship_construction.hpp"
 #include "ksp/space_center/high_logic.hpp"
 #include "ksp/vessel/vessel.hpp"
@@ -36,6 +37,9 @@ void Part::OnAttachFlight(Part* newParent) {
     set_State(PartStates::IDLE);
     fields.ResumeState = static_cast<int32_t>(PartStates::IDLE);
     fields.PreFailState = static_cast<int32_t>(PartStates::IDLE);
+    // the part is loaded again: its entry among the unloaded ids is over. It names a snapshot of an earlier save's ProtoVessel, which the C#
+    // reference keeps alive and core frees (found by the sanitizer run of WP-33d)
+    SaveEnvironment::Current().persistentIds.persistentUnloadedPartIds.Remove(fields.persistentId);
     connected_ = true;
     attached_ = true;
     UpdateOrgPosAndRot(newParent->vessel->rootPart);

@@ -105,11 +105,19 @@ static void click(void) {
     hover(3);
 }
 
+static const kspcore_construction_view* view(void) {
+    static kspcore_construction_view v;
+    memset(&v, 0, sizeof v);
+    v.struct_size = sizeof v;
+    CHECK(kspcore_construction_get_view(sim, &v) == 1);
+    return &v;
+}
+
 /* the camera `back` metres out along `from` (unit, world) from `at`, looking at it */
 static void aim(const double* at, const double* from, double back) {
     double up[3], f[3];
     int i;
-    for (i = 0; i < 3; ++i) cam_pos[i] = at[i] + from[i] * back, f[i] = -from[i], up[i] = at[i];
+    for (i = 0; i < 3; ++i) cam_pos[i] = at[i] - view()->origin[i] + from[i] * back, f[i] = -from[i], up[i] = at[i];
     normalize(up); /* away from the body's centre */
     look_rotation(f, up, cam_rot);
     camera_on = 1;
@@ -168,13 +176,6 @@ static void in_pod(uint32_t pod, const double* world, double* local) {
 
 static void com_in_pod(int32_t ship, uint32_t pod, double* local) { in_pod(pod, vessel(ship)->com, local); }
 
-static const kspcore_construction_view* view(void) {
-    static kspcore_construction_view v;
-    memset(&v, 0, sizeof v);
-    v.struct_size = sizeof v;
-    CHECK(kspcore_construction_get_view(sim, &v) == 1);
-    return &v;
-}
 
 static void aim_part(uint32_t pod, uint32_t id, const double* from_local, double back) {
     const kspcore_part_state* p = part(id);

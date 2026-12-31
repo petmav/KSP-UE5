@@ -28,7 +28,8 @@
 extern "C" {
 #endif
 
-/* `vertical_fov` in degrees; the screen size is the input frame's. near_clip 0: rays start at the camera. */
+/* `position` is relative to kspcore_construction_view.origin (the active vessel), core's world axes, so that it stays right in orbit.
+ * `vertical_fov` in degrees; the screen size is the input frame's. near_clip 0: rays start at the camera. */
 int kspcore_construction_set_camera(kspcore_sim* sim, const double position[3], const float rotation[4], float vertical_fov, float near_clip);
 /* The tool buttons: 0 place, 1 offset, 2 rotate (kspcore_construction_state.mode). 0: refused (a part is held: offset and rotate work on
  * an attached part). */

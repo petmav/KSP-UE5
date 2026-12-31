@@ -1022,6 +1022,7 @@ Part* EVAConstructionModeEditor::AttachPart(Part* part, Attachment& attach) {
     SetModuleCargoPartValue(part, "beingAttached", "True");
     std::unique_ptr<Part> created = part->protoPartSnapshot->CreatePart();
     Part* part2 = AdoptPart(std::move(created));
+    part2->heldSnapshot = part->heldSnapshot;  // its protoPartSnapshot outlives the held part
     part2->set_isAttached(true);
     part2->partInfo = part->partInfo;
     int32_t value = 0;
@@ -1157,6 +1158,7 @@ void EVAConstructionModeEditor::BackupPart(Part* part, Part* partParent, bool dr
         backedUpPart->protoPartSnapshot = ownedSnapshots.back().get();
     } else {
         backedUpPart->protoPartSnapshot = part->protoPartSnapshot;
+        backedUpPart->heldSnapshot = part->heldSnapshot;
     }
     ownedSnapshots.push_back(std::make_unique<ProtoPartSnapshot>(*part, part->vessel->protoVessel));
     backedUpPart->protoPartSnapshot = ownedSnapshots.back().get();

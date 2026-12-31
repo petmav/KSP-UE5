@@ -603,6 +603,7 @@ std::unique_ptr<Part> UIPartActionInventorySlot::CreatePartFromThisSlot(int slot
     std::shared_ptr<StoredPart> sp;
     if (slotIdx > -1 && moduleInventoryPart->storedParts.TryGetValue(slotIdx, sp)) {
         part = inv->CreatePartFromInventory(*sp->snapshot);
+        if (part != nullptr) part->heldSnapshot = sp->snapshot;
     }
     if (part == nullptr) return nullptr;
     if (IsFlight()) {

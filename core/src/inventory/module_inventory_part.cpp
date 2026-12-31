@@ -318,6 +318,7 @@ Enumerator ModuleInventoryPart::CreatePartObject(std::shared_ptr<StoredPart> sto
     if (!storedPart->variantName.empty() && part_->variants != nullptr) part_->variants->SetVariant(storedPart->variantName);
     selectedPartOwner = std::move(created);
     selectedPart = part_;
+    part_->heldSnapshot = storedPart->snapshot;
     PartModule* groundModule = selectedPart->FindModuleOfClass("ModuleGroundPart");
     if (groundModule != nullptr) {
         placementAllowXRotation = groundModule->Get<bool>("placementAllowXRotation");
