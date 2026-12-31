@@ -551,6 +551,8 @@ public:
     std::vector<StackUI> slotStackUI;                     // EditorPartIcon.UpdateStackUI(IsStackable, CurrentStackedAmount, MaxStackedAmount)
     void SpawnLoadedPartAtSlot(int slot);                 // ModuleInventoryPart.cs:349
     bool eventsAdded_ = false;
+    const uint64_t serial;  // InventoryGridRef
+    static bool IsLive(const UIPartActionInventory* grid, uint64_t serial);
 
     UIPartActionInventory();
     ~UIPartActionInventory();

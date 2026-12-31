@@ -6,3 +6,4 @@
 - [x] sanitizer run (core/build/asan), unit shards and random orders, lifetime, hook list
 - [x] docs, merge of main
 - [x] final run after the merge (state hashes unchanged), PR
+- [x] CI capi.inventory crash: dangling grid pointer (InventoryGridRef); ASan clean on the three hosted inventory tests

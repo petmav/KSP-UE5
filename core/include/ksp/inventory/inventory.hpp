@@ -166,6 +166,20 @@ inline int CargoStackable(PartModule& m) { return m.Get<int32_t>("stackableQuant
 
 // ================================================================ ModuleInventoryPart (ModuleInventoryPart.cs:9)
 
+// A grid the module points at. The C# keeps the reference after the grid is destroyed and Unity compares it equal to null
+// (ModuleInventoryPart.cs:1455); here it reads as null from then on, however the grid was destroyed.
+class InventoryGridRef {
+public:
+    InventoryGridRef& operator=(UIPartActionInventory* grid);
+    UIPartActionInventory* get() const;  // nullptr once destroyed
+    operator UIPartActionInventory*() const { return get(); }
+    UIPartActionInventory* operator->() const { return get(); }
+
+private:
+    UIPartActionInventory* grid_ = nullptr;
+    uint64_t serial_ = 0;  // tells a new grid at the same address apart
+};
+
 class ModuleInventoryPart : public PartModule, public IPartMassModifier, public IPartCostModifier {
 public:
     using PartModule::PartModule;
@@ -222,9 +236,9 @@ public:
     float distanceToVessel = 0.0f;     // :147
     bool gridPresent = false;          // `grid != null`
     bool gridUpdateSlotItems = false;  // grid.updateSlotItems
-    UIPartActionInventory* pawInventory = nullptr;           // grid.pawInventory
+    InventoryGridRef pawInventory;                           // grid.pawInventory
     bool pawInventoryActive = false;                         // pawInventory.gameObject.activeInHierarchy
-    UIPartActionInventory* constructorModeInventory = nullptr;  // :58
+    InventoryGridRef constructorModeInventory;               // :58
     bool partHighlightActive = false;                        // Part.HighlightActive
     Bounds selectedPartBounds{};                             // :103
     Vector3f transformPosition{};                            // module.transform.position of a kerbal-mode module (not in the world)
