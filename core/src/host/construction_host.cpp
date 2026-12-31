@@ -37,7 +37,7 @@ constexpr float kHandleDistance = 0.12f, kHandleRadius = 0.02f;  // fractions of
 
 bool KeyDown(const std::shared_ptr<KeyBinding>& k) { return k && k->GetKeyDown(); }
 bool KeyHeld(const std::shared_ptr<KeyBinding>& k) { return k && k->GetKey(); }
-float CsRem(float a, float b) { return std::fmod(a, b); }  // C# float %: the exact remainder
+float CsRem(float a, float b) { return std::fmod(a, b); }  // std-math-ok: C# float %, the exact remainder
 
 uint32_t IdOf(const Part* p) { return p != nullptr && p->vessel != nullptr ? p->fields.flightID : 0u; }
 }  // namespace

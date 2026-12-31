@@ -1,7 +1,8 @@
 # WP-33d progress: EVA construction with the mouse
 
 - [x] Part.OnAttachFlight / OnDetachFlight (src/parts/part_construction.cpp), wired into the EVA construction editor
-- [x] src/host/construction_host.cpp: rays, contacts, camera plane, gizmos, keys, view; include/kspcore/kspcore_construction.h
-- [ ] build
-- [ ] hosted test tests/capi/capi_construction_mouse.c, unit tests of the checks
-- [ ] sanitizer run, state hashes, docs, PR
+- [x] src/host/construction_host.cpp and include/kspcore/kspcore_construction.h
+- [x] hosted test tests/capi/capi_construction_mouse.c (landed and orbit), unit test of attach / detach updated
+- [x] sanitizer run (core/build/asan), unit shards and random orders, lifetime, hook list
+- [x] docs, merge of main
+- [ ] final run after the merge (state hashes), PR
