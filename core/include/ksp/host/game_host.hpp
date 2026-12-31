@@ -49,6 +49,7 @@ class TrackingStationHost;  // src/host/tracking_station_host.hpp (WP-44c)
 class TransferHost;         // src/host/transfer_host.hpp (WP-07b)
 class PartTransferHost;     // src/host/part_transfer_host.hpp (WP-43b)
 class PanelsHost;       // src/host/panels_host.hpp (WP-43d)
+class MapHost;          // src/host/map_host.hpp (WP-UE-71)
 class ActionPanelView;  // src/host/action_panel.hpp (WP-43d)
 
 class MissionHost;
@@ -179,6 +180,7 @@ public:
     TransferHost* Transfer();         // WP-07b: null outside a flight
     PartTransferHost* PartTransfer();  // WP-43b: null outside a flight
     PanelsHost* Panels();              // WP-43d: null outside a flight
+    MapHost* Map();                    // WP-UE-71: null outside a flight
     ActionPanelView* FlightActionPanel();  // WP-43d: the action editor open in flight, else null
     size_t NodeDetails(const kspcore_node_detail** out);  // of that snapshot (kspcore_node_details)
     size_t Lamps(const kspcore_lamp** out);                          // WP-48a (kspcore_lamps.h)

@@ -36,7 +36,8 @@ private:
 };
 
 /**
- * A running lesson in the flight (WP-UE-57): the window and the instructor in it, from core's kspcore_tutorial.h. Once per presented frame.
+ * A running lesson (WP-UE-57, -69): the window and the instructor in it, from core's kspcore_tutorial.h. Once per presented frame, in the
+ * flight, the space center and the editor.
  */
 class KSPSHELL_API FKspTutorialHost
 {
@@ -48,6 +49,8 @@ public:
 	void Update(UWorld* World, FKspSim& Sim, const TSharedPtr<FKspHudAssets>& Assets, UKspPartAssets& Parts, double Dt);
 	void Close();
 	bool IsPointerOver() const;
+	/** The window's ZOrder in the viewport: above the screen the scene has (the career panels lie higher than the flight's). */
+	void SetLayer(int32 InLayer);
 	/** The lesson's input locks (ControlTypes); 0 without one. */
 	uint64 GetLocks() const { return State.Locked; }
 	/** A lesson is loaded in this flight (its window may be closed). */
@@ -72,6 +75,7 @@ private:
 	FKspTutorialWindow Model;
 	bool bLesson = false;
 	uint32 AnimationSerial = 0, SoundSerial = 0;
+	int32 Layer = 0;
 	FString Voice;
 	int32 Voices = 0;
 };

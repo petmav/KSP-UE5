@@ -2,6 +2,9 @@
 
 #include "KspCoreBridge.h"
 #include "KspSim.h"
+#include "KspCareer.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 
 #include "kspcore/kspcore_camera.h"
 #include "kspcore/kspcore_frame.h"
@@ -68,7 +71,8 @@ namespace
 
 static_assert(KspVesselType::Debris == KSPCORE_VESSELTYPE_DEBRIS && KspVesselType::Ship == KSPCORE_VESSELTYPE_SHIP &&
 	KspVesselType::DeployedGroundPart == KSPCORE_VESSELTYPE_DEPLOYED_GROUND_PART);
-static_assert(KspPartControl::Toggle == KSPCORE_PART_CONTROL_TOGGLE && KspPartControl::FloatRange == KSPCORE_PART_CONTROL_FLOAT_RANGE);
+static_assert(KspPartControl::Toggle == KSPCORE_PART_CONTROL_TOGGLE && KspPartControl::FloatRange == KSPCORE_PART_CONTROL_FLOAT_RANGE &&
+	KspPartControl::Choose == KSPCORE_PART_CONTROL_CHOOSE && KspPartControl::Color == KSPCORE_PART_CONTROL_COLOR);
 
 namespace
 {
@@ -217,6 +221,10 @@ void FKspSim::ReadHud(FKspHudData& Out) const
 		V.SasShown = F->sas_shown;
 		V.SasUsable = F->sas_usable;
 		V.SasLit = F->sas_lit;
+		V.ControlPitch = F->ctrl_pitch, V.ControlYaw = F->ctrl_yaw, V.ControlRoll = F->ctrl_roll;
+		V.ControlX = F->ctrl_x, V.ControlY = F->ctrl_y, V.ControlZ = F->ctrl_z;
+		V.bPrecision = F->precision_mode != 0;
+		V.Atmosphere = F->atmosphere;
 	}
 	kspcore_flight_ui_state Ui;
 	FMemory::Memzero(Ui);
@@ -658,6 +666,15 @@ bool FKspSim::StartMission(const FString& Folder, int32 Type, int32 Flags)
 	if (!Handle)
 	{
 		return false;
+	}
+	// the kerbal name tables a mission's start draws from (ActionCreateKerbal.cs:14 without a name): core has them from the extraction's
+	// career values, which it keeps in its game host; a sim with no game yet gets one at the main menu
+	FString Values, Refused;
+	const FString File = FPaths::Combine(FKspGame::GetConfig().ExtractionRoot, TEXT("career"), TEXT("career_prefab.cfg"));
+	if (!FKspGame::GetConfig().ExtractionRoot.IsEmpty() && FFileHelper::LoadFileToString(Values, *File) &&
+		!FKspCareer::SetPrefabData(*this, Values, Refused) && !(FKspCareer::EnsureMainMenu(*this) && FKspCareer::SetPrefabData(*this, Values, Refused)))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("the kerbal names are not handed to core: %s"), *Refused);
 	}
 	const FTCHARToUTF8 Name(*Folder);
 	FKspFpGuard Guard;

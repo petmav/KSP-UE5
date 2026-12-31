@@ -329,7 +329,9 @@ void SKspFlightPanels::Update(const FKspFlightPanelsData& Data)
 	const bool bActions = bFirst || !(Data.Actions == Shown.Actions) || Data.bInside != Shown.bInside;
 	const bool bEditor = bActions || Data.Editor.Selected != Shown.Editor.Selected || Data.Editor.Groups.Num() != Shown.Editor.Groups.Num()
 		|| Data.Actions.bEditorOpen;
-	const bool bKb = bFirst || Data.bMap != Shown.bMap || Data.OpenApp != Shown.OpenApp || !(Data.Apps == Shown.Apps) || !(Data.Rows == Shown.Rows);
+	const bool bKb = bFirst || Data.bMap != Shown.bMap || Data.OpenApp != Shown.OpenApp || !(Data.Apps == Shown.Apps) || !(Data.Rows == Shown.Rows) ||
+		Data.bOverlay != Shown.bOverlay || Data.OverlayStyle != Shown.OverlayStyle || Data.OverlayColor != Shown.OverlayColor ||
+		Data.OverlayCutoff != Shown.OverlayCutoff || Data.OverlayResource != Shown.OverlayResource;
 	// the editor's columns are rebuilt only when what they list changes: a button must live from the press to the release
 	const auto Key = [](const FKspEditorActions& A)
 	{
@@ -746,12 +748,22 @@ void SKspFlightPanels::BuildKb()
 				Value = FString::Printf(TEXT("%.0f %%"), 100.0 * R.Number);
 			}
 			bResources |= R.Kind == KspKbRow::Resource;
-			Lines->AddSlot().AutoHeight().Padding(0.0f, 1.0f)
-			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()[Label(R.Label, 10, Grey, false, LabelTag)]
-				+ SHorizontalBox::Slot().FillWidth(1.0f).HAlign(HAlign_Right).Padding(8.0f, 0.0f, 0.0f, 0.0f)[Label(Value, 10, FLinearColor::White, false, ValueTag)]
-			];
+			// KbApp_PlanetResources.cs: a resource's line is a toggle for its overlay on the body
+			const bool bResource = R.Kind == KspKbRow::Resource;
+			const bool bOverlayOn = bResource && Shown.bOverlay && Shown.OverlayResource == R.Label;
+			const TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()[Label(R.Label, 10, bOverlayOn ? FLinearColor(0.55f, 0.85f, 0.45f) : Grey, false, LabelTag)]
+				+ SHorizontalBox::Slot().FillWidth(1.0f).HAlign(HAlign_Right).Padding(8.0f, 0.0f, 0.0f, 0.0f)[Label(Value, 10, FLinearColor::White, false, ValueTag)];
+			if (bResource)
+			{
+				Lines->AddSlot().AutoHeight().Padding(0.0f, 1.0f)
+				[
+					Button(FName(*FString::Printf(TEXT("kb_resource_%d"), Index)),
+						SNew(SBox).WidthOverride(270.0f)[Line], true, FString(), "Overlay", KspMapCmd::OverlaySelect, 0, R.Label)
+				];
+				continue;
+			}
+			Lines->AddSlot().AutoHeight().Padding(0.0f, 1.0f)[Line];
 		}
 	}
 	TSharedRef<SVerticalBox> All = SNew(SVerticalBox)
@@ -771,6 +783,22 @@ void SKspFlightPanels::BuildKb()
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()[Button("kb_sort_name", Plate(TEXT("By name")), true, FString(), "KbSort", 0)]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(2.0f, 0.0f)[Button("kb_sort_value", Plate(TEXT("By amount")), true, FString(), "KbSort", 1)]
+		];
+		// the overlay's footer: its colour, its style and the cut-off in steps of ten per cent
+		const TCHAR* Colors[4] = { TEXT("Mono"), TEXT("Inverse"), TEXT("Heat green"), TEXT("Heat blue") };
+		const TCHAR* Styles[3] = { TEXT("Lines"), TEXT("Dots"), TEXT("Solid") };
+		All->AddSlot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()[Button("kb_overlay_color", Plate(Colors[FMath::Clamp(Shown.OverlayColor, 0, 3)]), true, FString(), "Overlay",
+				KspMapCmd::OverlayColor, (Shown.OverlayColor + 1) % 4)]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(2.0f, 0.0f)[Button("kb_overlay_style", Plate(Styles[FMath::Clamp(Shown.OverlayStyle - 1, 0, 2)]), true,
+				FString(), "Overlay", KspMapCmd::OverlayStyle, Shown.OverlayStyle % 3 + 1)]
+			+ SHorizontalBox::Slot().AutoWidth()[Button("kb_overlay_less", Plate(TEXT("-")), Shown.OverlayCutoff > 0, FString(), "Overlay",
+				KspMapCmd::OverlayCutoff, Shown.OverlayCutoff - 10)]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(4.0f, 2.0f)[Label(FString::Printf(TEXT("Cut-off %d %%"), Shown.OverlayCutoff), 10)]
+			+ SHorizontalBox::Slot().AutoWidth()[Button("kb_overlay_more", Plate(TEXT("+")), Shown.OverlayCutoff < 100, FString(), "Overlay",
+				KspMapCmd::OverlayCutoff, Shown.OverlayCutoff + 10)]
 		];
 	}
 	if (Shown.OpenApp != 0)

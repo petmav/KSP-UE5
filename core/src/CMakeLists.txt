@@ -482,6 +482,7 @@ add_library(kspcore STATIC
     capi/kspcore_transfer.cpp
     capi/kspcore_part_transfer.cpp
     capi/kspcore_panels.cpp  # WP-43d
+    capi/kspcore_map.cpp  # WP-UE-71
     capi/kspcore_tutorial.cpp  # WP-57a
     host/game_process.cpp
     host/game_host.cpp
@@ -513,6 +514,8 @@ add_library(kspcore STATIC
     host/part_transfer_host.cpp
     host/action_panel.cpp  # WP-43d
     host/panels_host.cpp  # WP-43d
+    host/map_host.cpp  # WP-UE-71
+    resources/resource_overlay.cpp  # WP-UE-71
     ui/kb_panels.cpp  # WP-43d
     host/part_window.cpp
     host/editor_pick.cpp

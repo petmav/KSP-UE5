@@ -710,4 +710,66 @@ bool FKspLampsFairingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// WP-UE-72: a fairing whose craft names another variant has that variant's panels (ModuleProceduralFairing.cs:591).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKspLampsFairingVariantTest, "KspUe5.Lamps.FairingVariants",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FKspLampsFairingVariantTest::RunTest(const FString& Parameters)
+{
+	using namespace KspLamp;
+	const FString Source = FPaths::Combine(UKspSimSubsystem::DefaultGameConfig().GameRoot, TEXT("Ships"), TEXT("VAB"), TEXT("ComSat Lx.craft"));
+	FString Text;
+	if (!TestTrue(TEXT("the stock craft"), FFileHelper::LoadFileToString(Text, *Source)))
+	{
+		return false;
+	}
+	const int32 Fairing = Text.Find(TEXT("part = fairingSize1_"));
+	const int32 Module = Fairing == INDEX_NONE ? INDEX_NONE : Text.Find(TEXT("name = ModulePartVariants"), ESearchCase::CaseSensitive, ESearchDir::FromStart, Fairing);
+	if (!TestTrue(TEXT("the fairing has variants"), Module != INDEX_NONE))
+	{
+		return false;
+	}
+	struct FCase
+	{
+		const TCHAR* Variant;
+		const TCHAR* Texture;
+		bool bMapped;
+	};
+	const FCase Cases[3] = { { TEXT("Silver"), TEXT("fairings_silverDiffuse"), true }, { TEXT("Orange"), TEXT("fairings_diff_orange"), false },
+		{ TEXT("Gold"), TEXT("fairings_diff"), false } };
+	for (const FCase& Case : Cases)
+	{
+		FString Changed = Text;
+		// the line goes into the module's block, before its EVENTS
+		const int32 Events = Changed.Find(TEXT("EVENTS"), ESearchCase::CaseSensitive, ESearchDir::FromStart, Module);
+		Changed.InsertAt(Events, FString::Printf(TEXT("selectedVariant = %s\r\n\t\t"), Case.Variant));
+		const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ksp"), TEXT("lamps_fairing_craft")));
+		const FString Craft = FPaths::Combine(Dir, FString(Case.Variant) + TEXT(".craft"));
+		if (!TestTrue(TEXT("the craft is written"), FFileHelper::SaveStringToFile(Changed, *Craft)))
+		{
+			return false;
+		}
+		FKspGame::Shutdown();
+		FFlight F(*this);
+		if (!F.Start(*(FString(TEXT("fairing")) + Case.Variant), Craft))
+		{
+			return false;
+		}
+		TArray<FKspFairingPanel> Panels;
+		F.Sim().ReadFairingPanels(TSet<uint32>(), Panels);
+		const FKspFairingPanel* Side = Panels.FindByPredicate([](const FKspFairingPanel& P) { return !P.bCap; });
+		if (!TestNotNull(FString::Printf(TEXT("%s: a side panel"), Case.Variant), Side))
+		{
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("%s: texture %s, shader '%s', spec map '%s', %s"), Case.Variant, *Side->Texture, *Side->Shader, *Side->SpecularMap, *Side->Parameters));
+		TestTrue(FString::Printf(TEXT("%s: its texture"), Case.Variant), Side->Texture.EndsWith(Case.Texture));
+		TestEqual(FString::Printf(TEXT("%s: its shader"), Case.Variant), Side->Shader.Contains(TEXT("(Mapped)")), Case.bMapped);
+		TestEqual(FString::Printf(TEXT("%s: its specular map"), Case.Variant), !Side->SpecularMap.IsEmpty(), Case.bMapped);
+		const FVector At = F.Shell->GetAnchor().ToWorld(F.Sim().Parts().FindByPredicate([&](const FKspPartState& P) { return P.Id == Side->PartId; })->Position);
+		F.Picture(*(FString(TEXT("fairing_variant_")) + Case.Variant), At, 14.0);
+	}
+	TestTrue(TEXT("core shuts down once the sim is gone"), FKspGame::Shutdown());
+	return true;
+}
+
 #endif

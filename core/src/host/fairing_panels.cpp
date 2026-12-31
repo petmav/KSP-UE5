@@ -17,7 +17,8 @@ void FairingPanelLists::Begin() {
 FairingPanelLists::Shape& FairingPanelLists::Of(const std::shared_ptr<FairingPanel>& panel, float scale, const FairingTextures& textures) {
     Shape& s = shapes_[panel.get()];
     // the mesh is built once (FairingPanel.cs:274 BuildMesh); a rebuilt fairing makes new panel objects, a new variant new textures
-    if (s.panel.lock() != panel || s.scale != scale || s.texture != textures.texture[panel->isCap ? 1 : 0] || s.indices.size() != panel->mesh.triangles.size() ||
+    if (s.panel.lock() != panel || s.scale != scale || s.texture != textures.texture[panel->isCap ? 1 : 0] ||
+        (!panel->isCap && (s.shader != textures.shader || s.parameters != textures.parameters)) || s.indices.size() != panel->mesh.triangles.size() ||
         s.positions.size() != 3 * panel->mesh.vertices.size()) {
         s = Shape{};
         s.panel = panel;
@@ -30,6 +31,11 @@ FairingPanelLists::Shape& FairingPanelLists::Of(const std::shared_ptr<FairingPan
         s.indices.assign(m.triangles.begin(), m.triangles.end());
         s.texture = textures.texture[panel->isCap ? 1 : 0];
         s.normalMap = textures.normalMap[panel->isCap ? 1 : 0];
+        if (!panel->isCap) {
+            s.shader = textures.shader;
+            s.specularMap = textures.specularMap;
+            s.parameters = textures.parameters;
+        }
     }
     s.listed = true;
     return s;
@@ -57,6 +63,9 @@ void FairingPanelLists::Add(const Shape& s, uint32_t partId, uint32_t flags, con
     e.indices = s.indices.data();
     e.texture = s.texture.c_str();
     e.normal_map = s.normalMap.c_str();
+    e.shader = s.shader.c_str();
+    e.specular_map = s.specularMap.c_str();
+    e.parameters = s.parameters.c_str();
     list_.push_back(e);
 }
 

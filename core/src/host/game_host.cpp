@@ -25,6 +25,7 @@
 #include "scene_hooks.hpp"
 #include "eva_host.hpp"
 #include "mission_host.hpp"
+#include "ksp/editor/part_catalog.hpp"
 #include "ksp/tutorial/tutorial_scenario.hpp"
 #include "tutorial_host.hpp"
 #include "career_host.hpp"
@@ -61,6 +62,8 @@
 #include "ksp/host/claw_ray.hpp"
 #include "ksp/host/fairing_colliders.hpp"
 #include "ksp/host/fairing_panels.hpp"
+#include "map_host.hpp"
+#include "ksp/space_center/pqs_city.hpp"
 #include "ksp/host/fireworks.hpp"
 #include "ksp/physics/physical_object.hpp"
 #include "ksp/host/model_rules.hpp"
@@ -661,6 +664,7 @@ struct GameHost::Impl::Flight {
     // MapView's state across enter / exit (MapView.cs:69-75); Start's flight branch sets it (:296-304)
     float mapCamDistance = 0.0f, mapCamHdg = 0.0f, mapCamPitch = 0.0f;
     int mapCamFocus = 0;
+    std::vector<MapSite> MapSites() const;  // WP-UE-71
     bool MapShown() const { return cameraManager.currentCameraMode == CameraManager::CameraMode::Map; }
     bool CanUseMap() const;
     void UpdateMapView();
@@ -675,6 +679,7 @@ struct GameHost::Impl::Flight {
     TransferHost transfer;  // WP-07b: the maneuver tool
     PartTransferHost partTransfer;  // WP-43b: resources and crew between parts
     PanelsHost panels;  // WP-43d
+    MapHost mapExtras;  // WP-UE-71
     Flight(Impl& i, const GameConfig& c) : im(i), cfg(c) {}
     ~Flight();
 
@@ -1085,6 +1090,7 @@ GameHost::Impl::~Impl() {
     loop.reset();
     ResearchAndDevelopment::ForgetMiniBiomes();  // WP-FIX-20: they point into the bodies
     ScenarioUpgradeableFacilities::ClearStatics();  // the next session's game must not find this one's building levels
+    EditorPartCatalog::lessonFilter = nullptr;      // nor the part list of a lesson that was left
     sys.reset();
     Planetarium::Zup = Planetarium::AwakeZup(0.0);
     InputEnvironment::device = nullptr;
@@ -1421,6 +1427,26 @@ void GameHost::Impl::Flight::Compose() {
     partTransfer.loadedPart = [this](uint32_t id) { return im.LoadedPart(id); };
     partTransfer.screenMessage = [this](const std::string& text, float duration) { im.MissionScreenMessage(text, duration); };
     // WP-43d
+    // WP-UE-71
+    mapExtras.seams.mapShown = [this] { return MapShown(); };
+    mapExtras.seams.mapFocus = [this](Vessel*& vessel, CelestialBody*& body) {
+        MapObject* target = mapCamera ? mapCamera->target : nullptr;
+        vessel = target != nullptr ? target->vessel : nullptr;
+        body = target != nullptr ? target->celestialBody : nullptr;
+    };
+    mapExtras.seams.cameraWorld = [this] {
+        if (!mapCamera) return Vector3d();
+        const Vector3f p = mapCamera->GetCameraTransform().position();
+        return Vector3d(p) * 6000.0;  // ScaledSpace.scaleFactor
+    };
+    mapExtras.seams.dominant = [this]() -> CelestialBody* {
+        for (CelestialBody* b : FlightGlobals::Bodies())
+            if (b->flightGlobalsIndex == im.snapshot.frame.dominant_body_id) return b;
+        return nullptr;
+    };
+    mapExtras.seams.home = [this] { return &im.Kerbin(); };
+    mapExtras.seams.sites = [this] { return MapSites(); };
+    mapExtras.seams.screenMessage = [this](const std::string& text, float seconds) { im.MissionScreenMessage(text, seconds); };
     panels.seams.mapShown = [this] { return MapShown(); };
     panels.seams.mapFocus = [this](Vessel*& vessel, CelestialBody*& body) {
         MapObject* target = mapCamera ? mapCamera->target : nullptr;
@@ -1526,6 +1552,42 @@ void GameHost::Impl::Flight::LaunchSetup() {
             spawnTitle = title;
         }
     }
+}
+
+// WP-UE-71: MapView.cs:470-505 CreateLaunchSiteNodes and CreateKSCNode. A site stands at its PQSCity's place (the data has no spawn
+// transform of the launch sites); Making History's are only there with the expansion, a POI's only once it was visited.
+std::vector<MapSite> GameHost::Impl::Flight::MapSites() const {
+    std::vector<MapSite> out;
+    const auto place = [](const std::string& gameObject, MapSite& site) {
+        for (const PQSCityPrefab& c : StockPQSCities()) {
+            if (gameObject != c.gameObject) continue;
+            if (c.isCity2) {
+                site.latitude = c.lat, site.longitude = c.lon;
+            } else {
+                const double x = c.repositionRadial[0], y = c.repositionRadial[1], z = c.repositionRadial[2];
+                site.latitude = dotnet::Math::Asin(y / dotnet::Math::Sqrt(x * x + y * y + z * z)) * 57.29577951308232;
+                site.longitude = dotnet::Math::Atan2(z, x) * 57.29577951308232;
+            }
+            return true;
+        }
+        return false;
+    };
+    for (const SceneryLaunchSite& s : scenery.launchSites) {
+        if (s.bundleName == "makinghistory_assets") continue;
+        if (s.requiresPOIVisit && (ProgressTracking::Instance() == nullptr || !ProgressTracking::Instance()->NodeComplete({s.poiName}))) continue;
+        MapSite site;
+        site.name = s.name;
+        site.displayName = KSP::Localization::Localizer::Format(s.launchSiteName);
+        site.nodeType = s.nodeType;
+        if (place("Kerbin/" + s.launchSiteTransformURL, site)) out.push_back(site);
+    }
+    MapSite ksc;
+    ksc.name = "KSC";
+    ksc.displayName = KSP::Localization::Localizer::Format("#autoLOC_8003001");
+    ksc.nodeType = 2;
+    ksc.ksc = true;
+    if (place("Kerbin/KSC", ksc)) out.push_back(ksc);
+    return out;
 }
 
 // the object of the spawn point of a facility (or of the point itself) of the space center, -1 without one; the facility's title
@@ -2213,6 +2275,7 @@ void GameHost::Impl::Flight::UpdateScript() {
     KSP_FRAME_LAP("update: patched conics");
     transfer.Frame(componentVessel, solver.get(), im.unscaledDeltaTime);  // WP-07b: ManeuverTool.Update
     panels.Update(im.unscaledDeltaTime);  // WP-43d
+    mapExtras.Update();  // WP-UE-71: WaypointManager, OverlayGenerator
     if (!FlightDriver::pause) partTransfer.UpdateActiveWindows();  // WP-43b: UIPartActionController.UpdateFlight (UIPartActionController.cs:227)
     if (deltaV) deltaV->FlightUpdate(im.scheduler, kDeltaVOwner);  // VesselDeltaV.cs:239
     KSP_FRAME_LAP("update: delta-v");
@@ -2820,6 +2883,7 @@ void GameHost::Impl::ApplyCommands() {
                 if (flight && flight->transfer.Command(c)) break;                               // kspcore_transfer.h (WP-07b)
                 if (flight && flight->partTransfer.Command(c)) break;                           // kspcore_part_transfer.h (WP-43b)
                 if (flight && flight->panels.Command(c)) break;                                 // kspcore_panels.h (WP-43d)
+                if (flight && flight->mapExtras.Command(c)) break;                              // kspcore_map.h (WP-UE-71)
                 if (c.kind >= KSPCORE_CMD_EDITOR_PART_ICON) {  // kspcore_editor.h (WP-41a); a refused command is only logged
                     try {
                         if (editor) editor->Command(c);
@@ -3695,6 +3759,7 @@ TrackingStationHost* GameHost::Tracking() { return impl_->tracking.get(); }  // 
 TransferHost* GameHost::Transfer() { return impl_->flight ? &impl_->flight->transfer : nullptr; }  // WP-07b
 PartTransferHost* GameHost::PartTransfer() { return impl_->flight ? &impl_->flight->partTransfer : nullptr; }  // WP-43b
 PanelsHost* GameHost::Panels() { return impl_->flight ? &impl_->flight->panels : nullptr; }  // WP-43d
+MapHost* GameHost::Map() { return impl_->flight ? &impl_->flight->mapExtras : nullptr; }  // WP-UE-71
 ActionPanelView* GameHost::FlightActionPanel() { return impl_->flight ? impl_->flight->panels.ActionEditor() : nullptr; }
 DebugHost& GameHost::Debug() { return *impl_->debug; }                        // WP-58a
 

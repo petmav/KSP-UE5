@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KspMapExtras.h"
 #include "Engine/EngineBaseTypes.h"
 #include "InputCoreTypes.h"
 #include "KspEngineSettings.h"
@@ -180,6 +181,7 @@ public:
 	/** Plumes and sounds (WP-UE-16b); null before the first presented frame. */
 	const UKspEffectsView* GetEffects() const { return Effects; }
 	const class UKspAirFxView* GetAirFx() const { return AirFx; }
+	const class UKspFireworkView* GetFireworks() const { return Fireworks; }
 	/** The kerbals outside their ship (WP-UE-32); null until there is one. */
 	const UKspEvaView* GetEva() const { return Eva; }
 	/** Where a part's rig node is in the world (node INDEX_NONE: the part transform), false when the part is not presented. */
@@ -261,7 +263,10 @@ private:
 	void CycleMapFocus(const FKspInputFrame& Input);
 	void RemoveMap();
 	void SubmitMapCommand(int32 Kind, int32 I0, int32 I1, double D0);
+	bool QueryMapMenu(int32 Kind, int32 Id, double Ut, struct FKspMapActions& Out);
 	void UpdateHud();
+	/** The interface pictures, made when the first screen asks: a lesson's window can be up before any flight. */
+	TSharedPtr<FKspHudAssets> EnsureHudAssets();
 	void RemoveHud();
 	void SubmitHudCommand(int32 Kind, int32 I0);
 
@@ -283,6 +288,7 @@ private:
 	TSharedPtr<FKspInteriorHost> InteriorHost;
 	TSharedPtr<SKspMapView> Map;
 	bool bMapInViewport = false;
+	FKspMapOverlay MapOverlay;
 	double MapSeconds = 0.0;
 	double HudSeconds = 0.0;
 	int64 MapFrames = 0;
@@ -346,6 +352,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UKspAirFxView> AirFx;
+	UPROPERTY(Transient)
+	TObjectPtr<class UKspFireworkView> Fireworks;
 	/** Kerbals outside their ship (WP-UE-32). */
 	UPROPERTY(Transient)
 	TObjectPtr<UKspEvaView> Eva;

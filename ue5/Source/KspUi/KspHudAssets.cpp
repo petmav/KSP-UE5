@@ -342,6 +342,24 @@ const FKspHudSprite* FKspHudAssets::Sprite(const FString& Name)
 		return Found->Get();
 	}
 	TUniquePtr<FKspHudSprite>& Slot = Sprites.Add(Name);
+	// a waypoint's icon (FinePrint/WaypointManager.cs:56-72: a texture of Squad/Contracts/Icons by name), extracted as a whole picture
+	// (ue5/Tools/extract_waypoint_icons.py); the game's DDS files are stored bottom row first
+	if (Name.StartsWith(TEXT("waypoints/")))
+	{
+		const bool bDds = FPaths::FileExists(FPaths::Combine(Root, TEXT("ui"), Name + TEXT(".dds")));
+		const FSlateBrush* Whole = Texture(FPaths::Combine(TEXT("ui"), Name + (bDds ? TEXT(".dds") : TEXT(".png"))));
+		if (Whole)
+		{
+			Slot = MakeUnique<FKspHudSprite>();
+			Slot->Texture = Whole;
+			Slot->Size = Slot->Cell = FVector2f(Whole->ImageSize);
+			if (bDds)
+			{
+				Slot->Uv = FBox2f(FVector2f(0.0f, 1.0f), FVector2f(1.0f, 0.0f));
+			}
+		}
+		return Slot.Get();
+	}
 	// "sprite@atlas": the sprite of that name whose texture file ends in _atlas.png
 	FString Plain = Name, Atlas;
 	if (Name.Split(TEXT("@"), &Plain, &Atlas))

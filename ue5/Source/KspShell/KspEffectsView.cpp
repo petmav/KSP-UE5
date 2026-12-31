@@ -125,6 +125,10 @@ void UKspEffectsView::Update(UWorld* World, const FKspFxFrame& Fx, const FKspEff
 	UpdatePlumes(World, Fx, Frame, Assets, FindNode);
 	Cost.PlumeMs = (FPlatformTime::Seconds() - Before) * 1000.0;
 	Cost.TotalPlumeMs += Cost.PlumeMs;
+	for (const FKspLegacySystem* System : Frame.Stepped)
+	{
+		DrawSystem(*System, Frame);
+	}
 	UpdateGuests(World, Fx, Frame);   // before the older effects: those end the frame's step (LegacySerial) and start the cost anew
 	UpdateLegacy(World, Fx, Frame, FindNode);
 	LegacySerial = Frame.FrameChangeSerial;

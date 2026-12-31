@@ -2007,3 +2007,94 @@ merged code with the real game's data (2026-12-31). Fixed on the way:
 - The main menu keeps an entry chosen with the arrow keys when Slate repeats the pointer's place (`SKspMenuScene::OnMouseMove`).
 - `KspUe5.Tools.Inventory` clicks between the part list and the part window to throw a part away; its old place had come to lie on a button.
 - A career's building levels in the next session: `core/STATUS.md`, last section.
+
+## Small gaps in flight (WP-UE-72, branch `wpue72`)
+
+**What works now**
+- Fireworks: shell, trail and burst with the game's particle prefabs, materials and colours (`Tools/extract_fireworks.py`), launch, whistle
+  and burst sounds, and the colour picker in the part window with the game's presets (`KspUe5.Fireworks.Launch`).
+- An unlocked docking port is seen to turn on its drawn model in flight (`KspUe5.PartState.DockingTurn`, 15.00 degrees).
+- Missions: the shell hands the kerbal name tables to core before the start (`KspUe5.FlightScreen.Mission`).
+- Control gauges at the lower left (pitch, yaw, roll; translation in docking mode; cyan in precision mode) and the atmosphere gauge under
+  the altimeter (`KspUe5.FlightScreen.Gauges`).
+- Procedural fairing panels take the variant's shader name and numbers beside its textures (`KspUe5.Lamps.FairingVariants`).
+- A flight left while `/setposition` still holds the vessel no longer blocks the next one (core).
+
+**Deviations**
+- Fireworks: the noise module is a Perlin stand-in, the collision module is ignored, stretched billboards are drawn as billboards; no doppler
+  on the whistle; the colour picker is RGB sliders plus presets, not the game's hue field; CHOOSE steps to the next burst type.
+- Gauges: the mode buttons and the staging list stand above the quadrant; no mask clipping; no stage tumbler or lamp art in the quadrant.
+- The editor does not turn a port's model: the game does not either (`ModuleDockingNode.cs:1539` returns without a joint).
+- Silver fairings keep the default shader: the `(Mapped)` master has no reflection to take a metal's colour from and drew them black. Parts
+  with `(Mapped)` materials have the same darkness (WP-UE-10).
+
+**Left**: none of it compared with the running game; `FireworkEnvironment::setPickerColor` is unset.
+
+## The construction lessons in the VAB, part window beside the part (WP-UE-69, branch `wpue69`)
+
+The three construction lessons run in the shell's VAB to their last page: the lesson's window over the space center and the
+editor (`FKspTutorialHost::SetLayer`, `KspScreenLayer::SceneLesson`), the part list and category buttons as core reports them
+for the lesson, the editor's centre of mass button sending `KSPCORE_CMD_EDITOR_COM_MARKER` (184) with its state from
+`com_shown`, the editor's exit leading to the main menu (a training cannot be resumed; its list entry starts it again, tested
+for the first lesson). The Launch button stays shut in these lessons, so none goes from the VAB to the pad.
+
+`KspUe5.Lesson.*` plays them with the pointer, the keys and the buttons:
+
+| lesson | pages by hand | set by command |
+|---|---|---|
+| Basic construction | 14 | 1: the booster moved to stage 1 (the staging list has no drag in the test) |
+| Intermediate construction | 13 | 0 (the ship's name goes through the call the name box sends) |
+| Advanced construction | 32 | 3: a tank's monopropellant (the slider stops at 108 of 120), the booster and decoupler stages, a part for the abort group |
+
+Fixed on the way:
+
+- A part held in the VAB with other parts on it could not be put down: the tools host took it for a carried inventory part and
+  reported the pointer as over the shell's UI (`FKspToolsHost::FContext::bEditorHolds`).
+- A lesson's part list stayed after the lesson was left, so the next editor in the same process lacked parts
+  (`EditorPartCatalog::lessonFilter`, cleared with the game session in `game_host.cpp`).
+
+Part window (OPEN-WORK row 11): it opens beside its part, is capped at the screen's height less 160, and scrolls; in flight it
+no longer covers the staging list. A second window goes to the other side. In a small VAB view a tall window overlaps the top
+bar's cost and part count. Height and place are checked in the pictures only, not by an assertion.
+
+Open:
+
+- **Core finding, not fixed.** When the symmetry count is changed while the held part already snaps to its parent, the new
+  counterpart gets no staging icon (seen with radial decouplers; reproduced in the core lesson program). The lesson test uses
+  undo and redo, which rebuild the staging list. Whether KSP does the same was not checked.
+- The CoM, CoT and CoL markers are the shell's own shapes, not the game's marker meshes.
+- In the longest lesson pages the window reaches the bottom toolbar.
+
+Tests (2026-12-31, real game data): Lesson, Editor, Tools, Panels, Career 23 of 23; Hud, FlightScreen, Menu, Input, Shell 21 of 21.
+
+## Map extras and the planetary resource overlay (WP-UE-71, branch `wpue71`)
+
+What works, each through Slate-routed clicks in `KspUe5.MapExtras.Sites` / `.MenusAndOverlay` with core's answer read back:
+
+- Launch site and KSC nodes with the game's orbit icons and a filter button; a right click pins a caption, a left click opens core's menu
+  (titled, "Activate Navigation"); the navball shows the waypoint's marker while core says so.
+- Custom waypoints with the contracts' icons (`ue5/GameAssets/ui/waypoints`, `python -I ue5/Tools/extract_waypoint_icons.py --game-root
+  <install> --out ue5/GameAssets`), their menu (navigation, delete).
+- A click on the own orbit: "Add Maneuver" and "Warp Here"; body and vessel menus come from core.
+- Planet Resources app: a resource's line switches its overlay on the body; colour, style and cut-off buttons.
+- Contract target orbits with their apsides and nodes (drawn from core's points; no rendered test has a contract in it).
+- Captions take a free place around their icon.
+
+Deviations: the menu is kept between the HUD's upper bars and the navball (the map view lies under the HUD; KSP's menus lie over it);
+captions are placed, not pushed apart as KSP does; "View in Tracking Station" is greyed (no way there from a flight); the overlay is a
+second sphere at 1.002 radii with the unlit translucent master; the footer's buttons are text, not KSP's sprites.
+
+**Run here** (rendered): `KspUe5.MapExtras` 2/2; Hud, FlightScreen, Panels, Sky 26/26; Menu, Input, Tools, Career, Editor, Shell, Tutorial,
+Eva 30/31 with no game root (`KspUe5.Tools.Inventory` needs the game's models and passed with a clean copy as the root); Map, Sim, Space,
+Camera, Bridge 8/8.
+
+## WP-UE-74: editor windows off the controls, the part list takes a held part
+
+Only the usability parts of the package; no art of the game was extracted and the screen keeps the shell's own layout.
+
+- The editor lessons' window is at `TutorialScenario.CalcDialogXRatio` (core; it was the left-hand fallback, over the part list).
+  Deviation: in the VAB / SPH the shell also keeps it left of the staging list (`SKspTutorialWindow::SetRightKeep`).
+- The part window stays below the editor's top bar (`SKspPartWindow::SetTopKeep`).
+- A held part is deleted by clicking the part list. The "drop the held part here" button is gone; its id `list_drop` is the list.
+
+Not done: the look-alike editor screen and staging list (art, layout, marker meshes).

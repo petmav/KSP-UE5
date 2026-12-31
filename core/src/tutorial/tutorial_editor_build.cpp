@@ -261,9 +261,7 @@ protected:
 
     void OnAssetSetup() override {
         instructorPrefabName = "Instructor_Wernher";
-        const TutorialEnvironment& env = TutorialEnvironment::Current();
-        const float width = env.screenWidth ? env.screenWidth() : 0.0f;
-        SetDialogRect(width > 0.0f ? dialogPadSides / width : 0.0f, 0.85f, 420.0f, 190.0f);
+        SetDialogRect(CalcDialogXRatio(), 0.85f, 420.0f, 190.0f);
     }
     void OnLoad(ConfigNode& node) override {
         if (node.HasValue("statename")) stateName = *node.GetValue("statename");

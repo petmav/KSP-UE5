@@ -139,6 +139,19 @@ void SKspNavball::SetView(const FKspNavballView& InView)
 	Invalidate(EInvalidateWidgetReason::Paint);
 }
 
+void SKspNavball::SetWaypoint(const FKspNavWaypoint& InWaypoint, const FKspHudSprite* InSprite)
+{
+	Waypoint = InWaypoint;
+	WaypointSprite = InSprite;
+	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+bool SKspNavball::WaypointOffset(FVector2f& Out) const
+{
+	Out = FVector2f(Waypoint.Position.X, -Waypoint.Position.Y) / 112.0f;
+	return View.bValid && Waypoint.bActive && Waypoint.bVisible;
+}
+
 bool SKspNavball::MarkerOffset(int32 Index, FVector2f& Out) const
 {
 	if (Index == KspMarker::Count)
@@ -232,6 +245,15 @@ int32 SKspNavball::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, co
 	{
 		DrawManeuver(View.ManeuverVector, Assets ? Assets->ManeuverMarker() : nullptr, nullptr);
 	}
+	// NavWaypoint.cs: the waypoint's icon in its colour, above the other markers
+	if (FVector2f Offset; WaypointOffset(Offset) && WaypointSprite)
+	{
+		const FVector2f At = Centre + Offset * Radius;
+		const FVector2f Half(0.15f * Radius, 0.15f * Radius);
+		FColor Tint = Waypoint.Color.ToFColor(true);
+		Tint.A = uint8(FMath::Clamp(Waypoint.Opacity, 0.0f, 1.0f) * 255.0f);
+		DrawSprite(Out, Layer + 2, Geometry, *WaypointSprite, At - Half, At + Half, Tint);
+	}
 	if (View.bManeuver && View.bManeuverArrow)
 	{
 		DrawManeuver(View.ManeuverArrowPosition, Assets ? Assets->ManeuverArrow() : nullptr, &View.ManeuverArrowRotation);
@@ -245,7 +267,7 @@ int32 SKspSprite::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, con
 	if (Sprite && Sprite->Texture)
 	{
 		const FBox2f Area = PictureArea(FVector2f(Geometry.GetLocalSize()));
-		DrawSprite(Out, Layer, Geometry, *Sprite, Area.Min, Area.Max, FColor::White);
+		DrawSprite(Out, Layer, Geometry, *Sprite, Area.Min, Area.Max, Tint);
 	}
 	return Layer + 1;
 }

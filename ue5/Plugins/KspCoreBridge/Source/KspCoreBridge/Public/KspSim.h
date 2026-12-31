@@ -384,6 +384,10 @@ struct FKspFairingPanel
 	TArray<int32> Indices;
 	FString Texture;
 	FString NormalMap;
+	/** What the part variant sets on a side panel's material (kspcore_fairing.h): "" the default shader, the _SpecMap url, "name=value;". */
+	FString Shader;
+	FString SpecularMap;
+	FString Parameters;
 };
 
 /** A celestial body: its centre relative to the dominant body's centre and the rotation of its fixed frame, UE axes and centimetres. */
@@ -609,6 +613,8 @@ public:
 	void ReadFx(FKspFxFrame& Out) const;
 	/** Reentry flames, vapour and the ground effect of the last frame (KspFxAir.h, WP-UE-65). */
 	void ReadAirFx(FKspAirFx& Out) const;
+	/** The firework shells in the air and their bursts (KspFirework.h, WP-UE-72). */
+	void ReadFireworks(TArray<struct FKspFirework>& Out) const;
 	/** The snapshot's camera block. */
 	const FKspCameraState& Camera() const { return CameraView; }
 	/** Runs core's editor and space center cameras (kspcore_scene_camera_enable). False without a game. */
@@ -640,6 +646,7 @@ private:
 	friend struct FKspAudio;
 	friend struct FKspEva;
 	friend struct FKspPanels;
+	friend struct FKspMapExtras;
 	friend class FKspInterior;
 	friend struct FKspSettings;
 	friend struct FKspTutorial;

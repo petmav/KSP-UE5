@@ -4,6 +4,7 @@ set(KSP_LOAD_LOG "${PROJECT_SOURCE_DIR}/testdata/logs/ksp-capture-capture2-final
 add_executable(kspcore_tests
     test_main.cpp
     test_flight_panels.cpp
+    test_map_overlay.cpp  # WP-UE-71
     test_dotnet_number.cpp
     test_dotnet_text.cpp
     test_math.cpp
@@ -1605,3 +1606,17 @@ add_test(NAME capi.home_ground
          COMMAND capi_home_ground ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_home_ground_work}/ksp/saves
                  "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Kerbal 1.craft" ${CMAKE_CURRENT_SOURCE_DIR}/data/wpue11c)
 set_tests_properties(capi.home_ground PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-UE-71: the map view's extras (kspcore_map.h): site nodes, navigation, custom waypoints, click menus, the resource overlay
+add_executable(capi_map capi/capi_map.c)
+target_include_directories(capi_map PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_map PRIVATE kspcore)
+if(UNIX)
+    target_link_libraries(capi_map PRIVATE m)
+endif()
+set(_map_work ${CMAKE_CURRENT_BINARY_DIR}/capi_map_work)
+file(MAKE_DIRECTORY ${_map_work})
+add_test(NAME capi.map
+         COMMAND capi_map ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_map_work}/ksp/saves
+                 ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-S.craft)
+set_tests_properties(capi.map PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")

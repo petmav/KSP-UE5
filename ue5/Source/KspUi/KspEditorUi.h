@@ -52,6 +52,8 @@ struct FKspEditorUiState
 	bool bActions = false;
 	bool bCom = false, bCot = false, bCol = false;
 	bool bDescription = false;
+	/** A lesson is running: the player's category is shown whatever it holds. */
+	bool bLesson = false;
 };
 
 /**
@@ -93,6 +95,10 @@ public:
 	TSharedPtr<SWidget> Control(FName Name) const { return Controls.FindRef(Name); }
 	/** A click on a button, as the mouse would do it; false when there is none or it is disabled. */
 	bool Press(FName Name);
+	/** What the top bar and the staging list take, for windows the shell lays over the screen. TopKeep is in the editor's layer units
+	 * (WindowLayer), RightKeep in the units of a screen-sized widget `AreaHeight` high. */
+	static float TopKeep();
+	static float RightKeep(float AreaHeight);
 	/** The text of a tagged block, empty when there is none. */
 	FString TextOf(FName Id) const;
 	/** Button labels and part captions narrower on screen than their text wants; needs a painted screen (for tests). */
@@ -102,6 +108,8 @@ public:
 
 private:
 	TSharedRef<SWidget> Button(FName Name, const FString& Label, TFunction<void()> Click, float Size = 10.0f, bool bSelected = false, bool bEnabled = true);
+	/** The part list, which takes a held part clicked on it. */
+	TSharedRef<SWidget> ListDrop();
 	TSharedRef<SWidget> ArtButton(FName Name, const FString& Sprite, const FVector2D& Size, const FString& Fallback, TFunction<void()> Click,
 		bool bEnabled = true, const FString& ToolTip = FString());
 	void Send(FName Name, int32 A = 0, int32 B = 0, const FString& Text = FString()) const;

@@ -65,9 +65,9 @@ struct FinePrintEnvironment {
     static inline NavWaypointSeam* navWaypoint = nullptr;
     // ContractOrbitRenderer.Setup(contract, orbit) / Cleanup() (map rendering, WP-46). Unset: no renderer (null)
     static inline std::function<void(Contract&, Orbit&)> setupOrbitRenderer;
-    static inline std::function<void()> cleanupOrbitRenderer;
+    static inline std::function<void(Contract&)> cleanupOrbitRenderer;
     // The orbit of the renderer's driver (orbitRenderer.driver.orbit): read by SpecificOrbitParameter.OnUpdate; unset: no driver (null)
-    static inline std::function<Orbit*()> orbitRendererDriverOrbit;
+    static inline std::function<Orbit*(Orbit&)> orbitRendererDriverOrbit;  // given the orbit the renderer was set up with
     // Vessel.Comet.typeName (CometVessel is not ported; Sentinel/comet package). Unset: ""
     static inline std::function<std::string(Vessel&)> cometTypeName;
     // R&D overrides for hosts / tests that have no loaded part database: ResearchAndDevelopment.ResearchedValidContractObjectives(types),

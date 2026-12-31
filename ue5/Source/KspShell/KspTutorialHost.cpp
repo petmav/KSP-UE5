@@ -8,6 +8,8 @@
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
 #include "KspAudioSubsystem.h"
+#include "KspEditorUi.h"
+#include "KspSceneDirector.h"
 #include "KspHudAssets.h"
 #include "KspInstructorView.h"
 #include "KspPartAssets.h"
@@ -100,12 +102,26 @@ void FKspTutorialHost::Press(int32 Item)
 	}
 }
 
+void FKspTutorialHost::SetLayer(int32 InLayer)
+{
+	if (InLayer == Layer)
+	{
+		return;
+	}
+	Layer = InLayer;
+	if (InViewport && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(InViewport.ToSharedRef());
+		InViewport.Reset();   // back in Update, at its new place
+	}
+}
+
 void FKspTutorialHost::Attach(UWorld* World)
 {
 	if (!InViewport && GEngine && GEngine->GameViewport && World->GetGameViewport() == GEngine->GameViewport && World->GetFirstPlayerController())
 	{
 		InViewport = Window;
-		GEngine->GameViewport->AddViewportWidgetContent(InViewport.ToSharedRef(), KspScreenLayer::Dialogs);
+		GEngine->GameViewport->AddViewportWidgetContent(InViewport.ToSharedRef(), Layer > 0 ? Layer : KspScreenLayer::Dialogs);
 	}
 }
 
@@ -179,6 +195,12 @@ void FKspTutorialHost::Update(UWorld* World, FKspSim& InSim, const TSharedPtr<FK
 			.OnPress_Lambda([this](int32 Item) { Press(Item); })
 			.Picture_Lambda([this](const FString& Name) { return Pictures.Get(Name); })
 			.Portrait_Lambda([this]() -> const FSlateBrush* { return Instructor.IsValid() ? Instructor->Brush() : nullptr; });
+		// in the VAB / SPH the place TutorialScenario gives is partly over the staging list, which lessons ask the player to drag in
+		Window->SetRightKeep([Where = TWeakObjectPtr<UWorld>(World)](float Height)
+		{
+			const UKspSceneDirector* Director = Where.IsValid() ? Where->GetSubsystem<UKspSceneDirector>() : nullptr;
+			return Director && Director->GetEditor() ? SKspEditorUi::RightKeep(Height) : 0.0f;
+		});
 	}
 	Window->Update(Model, State.CharacterName);
 	Attach(World);

@@ -38,13 +38,15 @@ DECLARE_DELEGATE_OneParam(FKspPartVariantPressed, int32);
  * (UIPartActionResourceTransfer.cs). The window is moved by dragging it (UIPartActionWindow.cs:1941) and can be pinned (:1951). KSP's window
  * art is not extracted: plain Slate.
  *
- * The lights' colour (field "colorChanger", UIPartActionColorPicker.cs) is a swatch that opens three sliders, red, green and blue, in
- * place of KSP's hue field and presets.
+ * The lights' colour (field "colorChanger", UIPartActionColorPicker.cs) and every colour control of core (KspPartControl::Color, the
+ * fireworks') is a swatch that opens three sliders, red, green and blue, in place of KSP's hue field; the colour controls also get the
+ * preset swatches (SetPresets, UIPartActionColorPicker.InitializeColourPresets). One picker is open at a time (CloseAllColorPickers).
+ * A choice (KspPartControl::Choose, UIPartActionChooseOption) is a button with the chosen name that goes to the next one.
  *
  * Text widgets carry tags for the tests: pw_title, pw_name_<module>_<name>, pw_value_<module>_<name>, pr_name_<resource>,
  * pr_amount_<resource>, pr_flow_<resource>. Controls by name: close, pin, event_<module>_<name>, group_<group name>, flow_<resource>,
  * in_<resource>, out_<resource>, stop_<resource>, toggle_<module>_<name>, slider_<module>_<name>, colour_<module>_<name> (the swatch),
- * colour_r_<module>_<name>, colour_g_..., colour_b_....
+ * colour_r_<module>_<name>, colour_g_..., colour_b_..., preset_<number>_<module>_<name>, choose_<module>_<name>.
  */
 class KSPUI_API SKspPartWindow : public SCompoundWidget
 {
@@ -69,7 +71,21 @@ public:
 	{
 		Position = Fraction;
 		bRightCorner = bInRightCorner;
+		bBeside = false;
 	}
+	/** KSP's place for a window (UIPartActionWindow.cs:1901): beside the part, which is at a fraction of the viewport, and centred on its
+	 * height. The place is worked out once, when the window has its size. */
+	void SetBeside(const FVector2D& PartFraction, bool bRight)
+	{
+		Position = PartFraction;
+		bBeside = true;
+		bBesideRight = bRight;
+		BesideTicks = 0;
+	}
+	bool IsRightOfPart() const { return bBesideRight; }
+	/** The window stays below this height, in its own layer's units (the editor's top bar, whose numbers it would cover). */
+	void SetTopKeep(float Height) { TopKeep = Height; }
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 	/** Moves the window as a drag of the mouse does; it stays in the viewport. */
 	void DragBy(const FVector2D& Delta);
 	bool IsPinned() const { return bPinned; }
@@ -77,6 +93,8 @@ public:
 
 	/** What the picker shows in the next Update: the colour of the part's lamp. */
 	void SetColour(const FLinearColor& InColour) { Colour = InColour; }
+	/** The preset colours of the colour controls, gamma values. */
+	void SetPresets(const TArray<FLinearColor>& InPresets) { Presets = InPresets; }
 
 	/** A widget under the rows: the part's inventory grids (WP-UE-63); null: none. */
 	void SetExtra(const TSharedPtr<SWidget>& Widget);
@@ -94,7 +112,11 @@ public:
 private:
 	void Rebuild(const TArray<FKspPartWindowItem>& Items);
 	void RebuildResources(const TArray<FKspPartResourceRow>& Resources);
-	void AddColourPicker(const FKspPartWindowItem& Item, const FString& Id);
+	/** The swatch row and, when open, the sliders of a colour: the lights' field (bControl false) or a colour control. */
+	void AddColourPicker(const FKspPartWindowItem& Item, const FString& Id, int32 Index, bool bControl);
+	/** The colour of the item: the lamp's, or the control's 0xRRGGBB. */
+	FLinearColor ColourOf(int32 Index) const;
+	void Pick(int32 Index, const FLinearColor& New);
 	/** The window's upper left corner in the viewport. */
 	FVector2D Corner() const;
 	TSharedRef<SWidget> TextButton(FName Name, const FString& Label, TFunction<void()> Click);
@@ -110,12 +132,20 @@ private:
 	FKspPartColourPicked OnColour;
 	TArray<FKspEditorVariant> Variants;
 	FLinearColor Colour = FLinearColor::White;
-	bool bPickerOpen = false;
-	/** Red, green, blue; null while the picker is closed. */
+	/** ItemKey of the item whose picker is open, empty: none. */
+	FString Picker;
+	TArray<FLinearColor> Presets;
+	/** The swatch of every colour control, by the item's index; null otherwise. */
+	TArray<TSharedPtr<SBorder>> Swatches;
+	/** Red, green, blue; null while no picker is open. */
 	TSharedPtr<SSlider> ColourSliders[3];
+	int32 PickerItem = INDEX_NONE;
 	TSharedPtr<SBorder> Swatch;
 	FVector2D Position = FVector2D::ZeroVector;
 	bool bRightCorner = false;
+	float TopKeep = 0.0f;
+	bool bBeside = false, bBesideRight = true;
+	int32 BesideTicks = 0;
 	bool bPinned = false;
 	TSharedPtr<STextBlock> PinText;
 	TSharedPtr<SBorder> Frame;
