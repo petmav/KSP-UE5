@@ -894,9 +894,13 @@ def judge(path, only):
 
 
 def pad_ore(seed, lat, lon):
-    """ResourceMap.GetAbundance of Ore on Kerbin (tools/wp15/abundance_reference.py), in the default situation: the host has no biome map"""
+    """ResourceMap.GetAbundance of Ore on Kerbin (tools/wp15/abundance_reference.py) in the biome under the KSC pad, as the game's own map
+    gives it (the "#pad" row that tools/wpfix30/biome_reference.py wrote from the game's files)"""
     a = load_module("wp15_abundance_reference", HERE.parent / "wp15/abundance_reference.py")
-    return a.abundance(a.load_resource_configs(), seed, "Kerbin", 1, "Ore", 0, "LANDED", lat, lon, False, False, False, 1.0)
+    table = (HERE.parents[1] / "testdata/biomes/reference.tsv").read_text(encoding="utf-8").splitlines()
+    _, body, lat0, lon0, biome = next(line for line in table if line.startswith("#pad\t")).split("\t")
+    assert abs(lat - float.fromhex(lat0)) < 0.002 and abs(lon - float.fromhex(lon0)) < 0.002, "the drill is not at the pad: %r %r" % (lat, lon)
+    return a.abundance(a.load_resource_configs(), seed, body, 1, "Ore", 0, biome, lat, lon, False, False, False, 1.0)
 
 
 def main():

@@ -5,4 +5,4 @@
 - [x] hosted test tests/capi/capi_construction_mouse.c (landed and orbit), unit test of attach / detach updated
 - [x] sanitizer run (core/build/asan), unit shards and random orders, lifetime, hook list
 - [x] docs, merge of main
-- [ ] final run after the merge (state hashes), PR
+- [x] final run after the merge (state hashes unchanged), PR

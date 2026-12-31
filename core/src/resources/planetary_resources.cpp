@@ -169,8 +169,8 @@ int NoiseGenerator::fastfloor(float n) {
 // ResourceUtilities.cs:15
 const CBAttributeMapSO::MapAttribute* ResourceUtilities::GetBiome(double lat, double lon, CelestialBody& body) {
     try {
-        if (!ResourceEnvironment::getBiomeAtt) return nullptr;  // (the decoder is not ported: treated as the exception path)
-        return ResourceEnvironment::getBiomeAtt(lat, lon, body);
+        if (ResourceEnvironment::getBiomeAtt) return ResourceEnvironment::getBiomeAtt(lat, lon, body);
+        return body.BiomeMap ? body.BiomeMap->GetAtt(lat, lon) : nullptr;  // body.BiomeMap null: the C# exception path
     } catch (const std::exception&) {
         return nullptr;
     }

@@ -59,6 +59,8 @@ public:
 private:
     CelestialBody* FocusBody() const;
     void SelectOverlayBody();
+    void ShowBiomes();
+    int biomeBody_ = -1;  // the body whose biome map is the overlay, -1 none
     void GenerateOverlay();
     void ClearOverlay();
     const PartResourceDefinition* OverlayResource();

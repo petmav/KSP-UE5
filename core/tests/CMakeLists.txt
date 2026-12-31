@@ -99,6 +99,7 @@ add_executable(kspcore_tests
     test_wp19c_flows.cpp
     test_command.cpp
     test_science.cpp
+    test_biome_map.cpp
     test_commnet.cpp
     test_editor.cpp
     test_science_dialog.cpp
@@ -1620,3 +1621,13 @@ add_test(NAME capi.map
          COMMAND capi_map ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_map_work}/ksp/saves
                  ${KSP_PROJECT_ROOT}/analysis/physics/craft/PhysProf-S.craft)
 set_tests_properties(capi.map PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")
+
+# WP-FIX-30: the biome maps in the hosted game: crew reports in five places, five science subjects (testdata/biomes beside the GameData mirror)
+add_executable(capi_biomes capi/capi_biomes.c)
+target_include_directories(capi_biomes PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(capi_biomes PRIVATE kspcore)
+set(_biomes_work ${CMAKE_CURRENT_BINARY_DIR}/capi_biomes_work)
+add_test(NAME capi.biomes
+         COMMAND capi_biomes ${KSP_GAMEDATA_ROOT} ${PROJECT_SOURCE_DIR}/data ${CMAKE_CURRENT_SOURCE_DIR}/data ${_biomes_work}/ksp/saves
+                 "${KSP_HARNESS_DIR}/inputs/Ships/VAB/Science Jr.craft")
+set_tests_properties(capi.biomes PROPERTIES LABELS capi TIMEOUT 1800 ENVIRONMENT "KSP_GAMEDATA_ROOT=${KSP_GAMEDATA_ROOT}")

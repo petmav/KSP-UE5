@@ -18,6 +18,7 @@
 #include "ksp/localization/localizer.hpp"
 #include "ksp/modules/base_event.hpp"
 #include "ksp/modules/resource_processing.hpp"
+#include "ksp/celestial/flight_globals.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/resources/planetary_resources.hpp"
 #include "ksp/resources/resource_flow_host.hpp"
@@ -169,7 +170,7 @@ void ModuleGPS::Update() {
         const double num3 = ResourceUtilities::Deg2Rad(num);
         const double num4 = ResourceUtilities::Deg2Rad(num2);
         std::optional<ResourceProcessingEnvironment::Biome> biome;
-        if (ResourceProcessingEnvironment::biomeAt) biome = ResourceProcessingEnvironment::biomeAt(num3, num4, *PartOfModule(*this));
+        biome = ResourceProcessingEnvironment::BiomeAt(num3, num4, *PartOfModule(*this), FlightGlobals::currentMainBody);
         // Math.Abs(x).ToString("0.000") is the fixed three-decimal text of a finite double (FormatDoubleF)
         Set<std::string>("body", Localizer::Format("#autoLOC_7001301", {v->mainBody.displayName}));
         Set<std::string>("lat", Localizer::Format("#autoLOC_6001052", {dotnet::FormatDoubleF(std::fabs(num), 3), dotnet::FormatInt64(num >= 0.0 ? 1 : 0),

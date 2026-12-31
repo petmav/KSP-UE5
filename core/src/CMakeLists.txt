@@ -120,6 +120,7 @@ add_library(kspcore STATIC
     util/misc_util.cpp
     util/simplex.cpp
     terrain/libnoise.cpp
+    terrain/biome_map.cpp
     terrain/map_so.cpp
     terrain/pqs.cpp
     terrain/pqs_mods.cpp

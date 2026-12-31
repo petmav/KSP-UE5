@@ -102,6 +102,7 @@ public:
     };
     BilinearCoords ConstructBilinearCoords(float x, float y) const;
     BilinearCoords ConstructBilinearCoords(double x, double y) const;
+    static BilinearCoords BilinearCoordsOf(double x, double y, int width, int height);
 
 private:
     bool isCompiled_ = false;

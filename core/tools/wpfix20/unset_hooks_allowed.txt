@@ -23,7 +23,6 @@ FlightGlobals::Environment::{cameraPosition, startAndFocusVessel, checkReference
 CommNetVessel::{OnNetworkUpdate} | test | an observer (CommNetVessel.OnNetworkUpdate)
 CommNetEnvironment::{bodyTransform, debugLog} | core | the network's body has a transform of its own (commnet_scene.cpp); the other is a developer's log
 ContractsEnvironment::{gameTime, newGuid, nowTicks, partModelPurchased} | core | Planetarium, a random guid, the clock and ResearchAndDevelopment are core's own
-ContractsEnvironment::{biomeNameAt} | gap | L: biome maps are not read (no pixel data in the repository, no reader in core): "reach biome" contracts are never met
 ContractsEnvironment::{spawnPreBuiltShip} | gap | M: contracts that place a prepared vessel or station (PreBuiltContract) do not spawn it
 {highestPeakProvider} | gap | M: "highest peak" of a body is 0: the walk over the PQS mods is not written; the altitude band of some science contracts is lower
 SerenityContractEnvironment::{availableDeployedScienceExpParts, availableRobotArmScannerParts} | core | both lists come from the loaded parts
@@ -137,7 +136,6 @@ ModuleServiceModule::Hooks::{findZone} | gap | M: with the cargo bays (Making Hi
 StrutEnvironment::{destroyJoint, evaConstructionOpen} | core | the joint goes with the part; construction is not hosted
 ModuleDisplaceTweak::{findModelTransform, setLocalPosition} | nobody | no stock part has the module
 ResourceProcessingEnvironment::{universalTime, animationGroupDeployed} | core | the clock is ResourceEnvironment's; the module on the part is asked itself (resource_converters.cpp)
-ResourceProcessingEnvironment::{biomeAt} | gap | L: biome maps are not read
 ScienceModuleEnvironment::{evaAction} | gap | S: golf, banana and Dzhanibekov experiments of a kerbal give their result without the animation
 ScienceModuleEnvironment::{partActionUIContains} | shell | the part window state
 ModuleScienceExperiment::{OnExperimentReset} | test | an observer
@@ -157,7 +155,6 @@ PartModuleForces::Hooks::{afterSurface} | test | observer of WP-21b's measuremen
 PhysicsBubble::{flightIntegrator, inputFeed} | test | replaced by tests
 PhysicsBubble::{preciseUpdateQuadPositions} | core | the terrain host moves its quads with the frame it is given
 WheelPhysicsOptions::{proxyUp, proxyForward} | core | the vehicle's own axes
-ResourceEnvironment::{getBiomeAtt} | gap | L: biome maps are not read
 ResourceEnvironment::{difficultyResourceAbundance} | core | the difficulty of the current game
 ResourceGameSettings::{missionSeeds} | gap | S: Making History: the ore seed of a mission
 GameParameters::ParameterType::{create} | carrier | the constructor in the registry's table
@@ -168,7 +165,6 @@ ShipConstruct::{onEditorShipLoaded} | shell | the editor's delta-v is computed b
 T::{formatValue} | carrier | a value object's own functions (VesselValues, DiscoverableInfo)
 ScienceEnvironment::{experimentLevel, universalTime} | core | the level as it is (GameVariables.cs:677); core's clock
 ScienceEnvironment::{rndFacilityDamage} | gap | M: buildings cannot be damaged in the hosted game
-ScienceEnvironment::{biomeAtt} | gap | L: biome maps are not read: an experiment has no biome
 ScienceEnvironment::{partItemTransferActive} | shell | the crew transfer window
 ScienceEnvironment::{systemRandomNext} | core | the first of the result texts of an EVA experiment
 ServoEnvironment::{sceneIsMissionBuilder, flightDriverPause, editorShipParts, serenityInstalled, universalTime, resourcePartSetContains} | core | the scene, Planetarium and the vessel are core's own

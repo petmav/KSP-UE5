@@ -121,6 +121,7 @@
 #include "ksp/space_center/scene_drivers.hpp"
 #include "ksp/space_center/scenery_colliders.hpp"
 #include "ksp/staging/stage_manager.hpp"
+#include "ksp/terrain/biome_map.hpp"
 #include "ksp/terrain/pq.hpp"
 #include "ksp/contracts/fineprint_lite.hpp"
 #include "ksp/terrain/pqs_cache.hpp"
@@ -925,6 +926,18 @@ GameHost::Impl::Impl() {
     if (data.physics) PhysicsGlobals::SetInstance(data.physics.get());
     planetarium.Awake();
     sys = CelestialSystem::Spawn(KerbolSystemPrefab(), planetarium);
+    // WP-FIX-30: the biome maps of the user's game (<extraction root>/biomes, ue5/Tools/extract_biome_maps.py); the repository's mirror has its
+    // copy beside it (testdata/biomes). Without them a body has no biome, as before.
+    {
+        std::vector<std::string> biomeDirectories;
+        const auto& config = GameProcess::Config();
+        if (!config.extractionRoot.empty()) biomeDirectories.push_back(config.extractionRoot + "/biomes");
+        const fs::path root = dotnet::PathFromUtf8(config.gameRoot);
+        if (root.filename() == "GameData-mirror") biomeDirectories.push_back(config.gameRoot + "/../biomes");
+        biome_maps::SetDirectories(std::move(biomeDirectories));
+        for (CelestialBody* body : sys->SpawnOrder())
+            if (body->BiomeMap) body->BiomeMap->FormatLocalizationTags();  // CelestialBody.cs:455 Awake
+    }
     env.localBodies = sys->SpawnOrder();
     Vessel::env = VesselEnvironment{};
     VesselModuleManager::CompileModules();
@@ -1066,6 +1079,7 @@ void GameHost::Impl::AttachHeightPqs() {
 }
 
 GameHost::Impl::~Impl() {
+    biome_maps::SetDirectories({});  // the loaded maps are this session's
     sceneLog.reset();
     tap.reset();
     EndScene();

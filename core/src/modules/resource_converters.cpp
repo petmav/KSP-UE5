@@ -18,6 +18,7 @@
 #include "ksp/math/util_math.hpp"
 #include "ksp/orbit/time_warp.hpp"
 #include "ksp/parts/cs_parse.hpp"
+#include "ksp/celestial/flight_globals.hpp"
 #include "ksp/parts/part.hpp"
 #include "ksp/parts/part_module_data.hpp"
 #include "ksp/resources/part_resource_library.hpp"
@@ -46,6 +47,20 @@ double ResourceProcessingEnvironment::UniversalTime() {
     if (universalTime) return universalTime();
     if (ResourceEnvironment::universalTime) return ResourceEnvironment::universalTime();
     return Planetarium::GetUniversalTime();
+}
+
+namespace {
+std::optional<ResourceProcessingEnvironment::Biome> MapBiome(double lat, double lon, CelestialBody* body) {
+    if (body == nullptr) return std::nullopt;
+    const CBAttributeMapSO::MapAttribute* a = ResourceUtilities::GetBiome(lat, lon, *body);
+    if (a == nullptr) return std::nullopt;
+    return ResourceProcessingEnvironment::Biome{a->name, a->displayname};
+}
+}  // namespace
+
+std::optional<ResourceProcessingEnvironment::Biome> ResourceProcessingEnvironment::BiomeAt(double lat, double lon, const Part& part,
+                                                                                         CelestialBody* body) {
+    return biomeAt ? biomeAt(lat, lon, part) : MapBiome(lat, lon, body);
 }
 
 void ResourceProcessingEnvironment::Reset() {
